@@ -1,0 +1,136 @@
+#pragma once
+// The public face of the simulation core. An engine (UE5) or the headless
+// runner owns one Simulation, calls step() on its clock, and drives the
+// player's character through PlayerApi.
+#include "ItsHistory/World.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace ih {
+
+class Simulation;
+class PlayerApi;
+
+// Decides for the player's current character. In the game this is backed by
+// player input and free will; in the headless runner by a scripted policy.
+class PlayerAgent {
+public:
+  virtual ~PlayerAgent() = default;
+  // Called once per simulated week while the player's character is alive.
+  virtual void takeTurn(PlayerApi& api) { (void)api; }
+  // Would the character accept a pair bond with `other`?
+  virtual bool acceptsBond(const World& w, const Person& self, const Person& other) = 0;
+  // Is the character trying for a child this week?
+  virtual bool wantsChild(const World& w, const Person& self) = 0;
+};
+
+// One entry of the Notebook: ink (usable in dialogue) or pencil (past life only).
+struct NotebookEntry {
+  FactId fact = kNone;
+  bool ink = false;
+  KnowledgeSource source = KnowledgeSource::Lived; // valid when ink
+  std::string text;
+};
+
+// A story an NPC tells about someone who is gone.
+struct Story {
+  bool exists = false;
+  PersonId teller = kNone;
+  PersonId subject = kNone;
+  double impression = 0.0; // as the teller holds it
+  double truth = 0.0;      // the subject's actual reputation at death
+  int hops = 0;
+  bool wrong = false;      // the story's feeling contradicts the truth
+  std::string text;
+};
+
+// Traces of the player's past lives present in the town right now.
+struct Echoes {
+  struct Rememberer { PersonId who; PersonId remembers; double impression; double strength; int hops; };
+  std::vector<Rememberer> rememberers;
+  std::vector<RecordId> records;     // legible records about or by past selves
+  std::vector<RecordId> headstones;
+  std::vector<BuildingId> homes;     // houses past selves lived in, still standing
+  std::vector<PersonId> livingDescendants;
+};
+
+class PlayerApi {
+public:
+  PlayerApi(Simulation& sim) : sim_(sim) {}
+  World& world();
+  Person& self();
+  bool alive() const;
+  int actionsLeft() const;
+
+  // --- social verbs (each costs one action) ------------------------------
+  bool befriend(PersonId target);
+  bool insult(PersonId target);
+  bool flirt(PersonId target);
+  // Spread rumors between a couple or courting pair. The player must know one of them.
+  bool sabotage(PersonId a, PersonId b);
+  // Talk about a fact. Fails (no action spent) unless the character holds it
+  // from a this-life source: knowledge gating.
+  bool tellFact(PersonId target, FactId fact);
+
+  // --- life verbs ---------------------------------------------------------
+  RecordId writeDiary(const std::string& text);              // kept at home
+  RecordId writeDeadLetter(const std::string& text, int deliverYear); // town archive
+  bool readRecord(RecordId record);                           // inks its facts if legible
+  Story hearStory(PersonId teller, PersonId subject);         // may earn "Wrong About Me"
+  void visitHeadstone(RecordId headstone);                    // may earn "Here Lies Me"
+  // Act on past-life knowledge the character can't explain (a "slip").
+  bool actOnPastLife(FactId fact, const std::vector<PersonId>& witnesses);
+  // End this life now (risk, neglect, or for test scripts).
+  void die(const std::string& cause);
+
+  // --- knowledge ----------------------------------------------------------
+  bool canDiscuss(FactId fact) const;
+  std::vector<NotebookEntry> notebook() const;
+  Echoes echoes() const;
+
+private:
+  bool spend();
+  Simulation& sim_;
+};
+
+struct StepReport {
+  int births = 0, deaths = 0;
+};
+
+class Simulation {
+public:
+  Simulation(const SimConfig& cfg, uint64_t seed);
+  ~Simulation();
+
+  // Builds the founding town (households, houses, institutions).
+  void generateTown();
+  // Starts a run: the player's first life is the next child born in town.
+  // Steps the sim until that birth. Returns the soul id.
+  SoulId startRun(PlayerAgent* agent);
+
+  // Advances one week. During the player's life this is the live clock; in
+  // the afterlife it is the time-skip, which also runs week by week.
+  void step();
+  void stepYears(int years);
+  // In the afterlife: run the time-skip until the soul is reborn or the run ends.
+  // Returns true if reborn.
+  bool resolveAfterlife();
+
+  World& world() { return *world_; }
+  const World& world() const { return *world_; }
+  RunState state() const { return world_->runState; }
+  PlayerAgent* agent() { return world_->agent; }
+  void setAgent(PlayerAgent* a) { world_->agent = a; }
+  PlayerApi& player() { return *api_; }
+  SoulId playerSoul() const { return world_->playerSoul; }
+  uint64_t stateHash() const { return hashWorld(*world_); }
+
+private:
+  std::unique_ptr<World> world_;
+  std::unique_ptr<PlayerApi> api_;
+
+};
+
+} // namespace ih

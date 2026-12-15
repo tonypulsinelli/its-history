@@ -1,0 +1,293 @@
+// People: founding, birth, aging and death.
+#include "Systems.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace ih {
+namespace sys {
+
+double weekly(double annual) {
+  if (annual <= 0) return 0;
+  if (annual >= 1) return 1;
+  return 1.0 - std::pow(1.0 - annual, 1.0 / kWeeksPerYear);
+}
+
+Traits randomTraits(World& w) {
+  Traits t;
+  auto r = [&] { return clamp01(w.rng.normal(0.5, 0.18)); };
+  t.sociability = r();
+  t.kindness = r();
+  t.ambition = r();
+  t.intelligence = r();
+  t.conscientiousness = r();
+  t.romanticism = r();
+  t.familyDesire = r();
+  return t;
+}
+
+static std::string firstNameFor(World& w, Sex s) {
+  return s == Sex::Male ? w.rng.pick(w.cfg.names.male) : w.rng.pick(w.cfg.names.female);
+}
+
+PersonId spawnPerson(World& w, Sex sex, Day birthDay, const std::string& lastName, HouseholdId hh) {
+  Person p;
+  p.sex = sex;
+  p.birthDay = birthDay;
+  p.firstName = firstNameFor(w, sex);
+  p.lastName = lastName;
+  p.traits = randomTraits(w);
+  PersonId id = w.addPerson(p);
+  if (hh != kNone) joinHousehold(w, id, hh);
+  return id;
+}
+
+static void bondFamily(World& w, PersonId a, PersonId b, double affinity, double familiarity) {
+  Opinion& x = w.touch(a, b);
+  Opinion& y = w.touch(b, a);
+  x.affinity = clamp11(affinity + w.rng.normal(0, 0.08));
+  y.affinity = clamp11(affinity + w.rng.normal(0, 0.08));
+  x.familiarity = y.familiarity = familiarity;
+}
+
+static Traits inherit(World& w, const Person& m, const Person* f) {
+  Traits t = randomTraits(w);
+  const double noise = w.cfg.romance.traitInheritanceNoise;
+  auto mixT = [&](double fresh, double mv, double fv) {
+    double parents = f ? (mv + fv) * 0.5 : mv;
+    return clamp01(parents * 0.6 + fresh * 0.4 + w.rng.normal(0, noise));
+  };
+  const Traits& mt = m.traits;
+  const Traits ft = f ? f->traits : mt;
+  t.sociability = mixT(t.sociability, mt.sociability, ft.sociability);
+  t.kindness = mixT(t.kindness, mt.kindness, ft.kindness);
+  t.ambition = mixT(t.ambition, mt.ambition, ft.ambition);
+  t.intelligence = mixT(t.intelligence, mt.intelligence, ft.intelligence);
+  t.conscientiousness = mixT(t.conscientiousness, mt.conscientiousness, ft.conscientiousness);
+  // Children absorb the town's culture: a romantic town raises romantics, a
+  // fearful one raises people who want fewer children.
+  t.romanticism = clamp01(mixT(t.romanticism, mt.romanticism, ft.romanticism) + (w.culture.romance - 0.5) * 0.3);
+  t.familyDesire = clamp01(mixT(t.familyDesire, mt.familyDesire, ft.familyDesire) - (w.culture.fear - 0.2) * 0.3);
+  return t;
+}
+
+PersonId giveBirth(World& w, PersonId motherId) {
+  Person& mother = w.person(motherId);
+  const PersonId fatherId = mother.pregnancyFather;
+  mother.pregnancyDue = kNone;
+  mother.pregnancyFather = kNone;
+
+  std::string last = mother.lastName;
+  if (mother.household != kNone) last = w.household(mother.household).familyName;
+
+  Person child;
+  child.sex = w.rng.chance(0.5) ? Sex::Female : Sex::Male;
+  child.birthDay = w.today;
+  child.firstName = firstNameFor(w, child.sex);
+  child.lastName = last;
+  child.mother = motherId;
+  child.father = fatherId;
+  child.traits = inherit(w, w.person(motherId), fatherId != kNone ? &w.person(fatherId) : nullptr);
+  const PersonId id = w.addPerson(child);
+  // (references may be invalidated by addPerson)
+  w.person(motherId).children.push_back(id);
+  if (fatherId != kNone) w.person(fatherId).children.push_back(id);
+  if (w.person(motherId).household != kNone) joinHousehold(w, id, w.person(motherId).household);
+
+  bondFamily(w, motherId, id, 0.75, 0.6);
+  if (fatherId != kNone && w.person(fatherId).alive()) bondFamily(w, fatherId, id, 0.7, 0.5);
+  if (w.person(id).household != kNone)
+    for (PersonId m : w.household(w.person(id).household).members)
+      if (m != id && m != motherId && m != fatherId) bondFamily(w, m, id, 0.4, 0.4);
+
+  std::string text = w.nameOf(id) + " was born to " + w.nameOf(motherId);
+  if (fatherId != kNone) text += " and " + w.nameOf(fatherId);
+  const FactId f = w.addFact(FactKind::Birth, 0.35, text, {id, motherId, fatherId});
+  w.witness(f);
+  w.addRecord(RecordKind::BirthRecord, id, kNone, w.townHall, "Birth: " + text + ", " + std::to_string(w.year()) + ".", {f});
+
+  w.thisYear.births++;
+  w.stats.births++;
+  w.stats.lastBirth = w.today;
+  if (fatherId != kNone && w.person(fatherId).soul != kNone) {
+    w.soul(w.person(fatherId).soul).life.childrenTotal++;
+    w.soul(w.person(fatherId).soul).ledger.childrenTotal++;
+  }
+  if (w.person(motherId).soul != kNone) {
+    w.soul(w.person(motherId).soul).life.childrenTotal++;
+    w.soul(w.person(motherId).soul).ledger.childrenTotal++;
+  }
+  w.living.push_back(id);
+  onBirth(w, id);
+  return id;
+}
+
+void kill(World& w, PersonId id, const std::string& cause) {
+  Person& p = w.person(id);
+  if (!p.alive()) return;
+  // A mother close to term: the baby is delivered and survives.
+  if (p.pregnancyDue != kNone && p.pregnancyDue - w.today <= 14) giveBirth(w, id);
+  Person& dead = w.person(id);
+  dead.deathDay = w.today;
+  dead.causeOfDeath = cause;
+  dead.pregnancyDue = kNone;
+  dead.pregnancyFather = kNone;
+  w.thisYear.deaths++;
+  w.stats.deaths++;
+  formMemoriesOf(w, id);
+  onDeathLegacy(w, id);
+  if (w.person(id).soul != kNone) {
+    onPlayerLifeEnded(w, id);
+    onPlayerDeath(w, id);
+  }
+}
+
+int desiredChildren(const World& w, const Person& p) {
+  return int(w.cfg.romance.baseDesiredChildren * p.traits.familyDesire + 0.5);
+}
+
+bool npcWantsChild(const World& w, const Person& p) {
+  return int(p.children.size()) < desiredChildren(w, p);
+}
+
+static const char* causeFor(World& w, double age) {
+  if (age < 1) return "Infant fever";
+  if (age > 70) return "Old age";
+  static const char* causes[] = {"Illness", "Accident", "Influenza", "Heart failure", "Drowning"};
+  return causes[w.rng.range(0, 4)];
+}
+
+void weeklyLife(World& w) {
+  const auto& pc = w.cfg.population;
+  const std::vector<PersonId> snapshot = w.living;
+  for (PersonId id : snapshot) {
+    if (!w.person(id).alive()) continue;
+    // Births
+    if (w.person(id).pregnancyDue != kNone && w.today >= w.person(id).pregnancyDue) {
+      giveBirth(w, id);
+      if (w.rng.chance(pc.maternalMortality)) kill(w, id, "Childbirth");
+      if (!w.person(id).alive()) continue;
+    }
+    // Mortality
+    const double age = w.person(id).ageYears(w.today);
+    double annual = pc.mortalityBase + pc.gompertzA * std::exp(pc.gompertzB * age);
+    if (age < 1) annual += pc.infantMortality;
+    if (age >= pc.maxAge) annual = 1.0;
+    if (w.rng.chance(weekly(annual))) kill(w, id, causeFor(w, age));
+  }
+  w.refreshLiving();
+}
+
+void generateTown(World& w) {
+  const auto& tc = w.cfg.town;
+  const auto& ec = w.cfg.economy;
+  w.treasury = ec.startingTreasury;
+  w.addFact(FactKind::Town, 0.9, "The town was founded", {});
+
+  auto addBuilding = [&](BuildingKind kind, const std::string& name, int def) {
+    Building b;
+    b.id = BuildingId(w.buildings.size());
+    b.kind = kind;
+    b.name = name;
+    b.workplaceDef = def;
+    b.condition = w.rng.uniform(80, 100);
+    w.buildings.push_back(b);
+    return b.id;
+  };
+  w.townHall = addBuilding(BuildingKind::TownHall, "Town Hall", -1);
+  w.school = addBuilding(BuildingKind::School, "Schoolhouse", -1);
+  w.cemetery = addBuilding(BuildingKind::Cemetery, "Cemetery", -1);
+  for (size_t i = 0; i < tc.workplaces.size(); ++i)
+    addBuilding(BuildingKind::Workplace, tc.workplaces[i].name, int(i));
+  static const char* streets[] = {"Elm Street", "Mill Road", "Church Lane", "River Street", "Oak Avenue", "Main Street"};
+  for (int i = 0; i < tc.houses; ++i)
+    addBuilding(BuildingKind::House, std::to_string(2 + 2 * (i / 6)) + " " + streets[i % 6], -1);
+
+  std::vector<std::string> familyNames = w.cfg.names.family;
+  for (int h = 0; h < tc.initialHouseholds; ++h) {
+    const BuildingId home = findFreeHouse(w);
+    std::string family;
+    if (!familyNames.empty()) {
+      const int idx = w.rng.range(0, int(familyNames.size()) - 1);
+      family = familyNames[size_t(idx)];
+      familyNames.erase(familyNames.begin() + idx);
+    } else {
+      family = w.rng.pick(w.cfg.names.family);
+    }
+    const HouseholdId hh = w.addHousehold(family, home, ec.startingWealthPerHousehold * w.rng.uniform(0.5, 1.6));
+    if (home != kNone) w.building(home).pastOwners.clear();
+
+    const double roll = w.rng.uniform();
+    auto adult = [&](Sex s, int minAge, int maxAge) {
+      const Day bd = w.today - yearsToDays(w.rng.uniform(minAge, maxAge + 1));
+      const PersonId id = spawnPerson(w, s, bd, family, hh);
+      w.person(id).education = clamp01(w.person(id).traits.intelligence * w.rng.uniform(0.4, 1.0));
+      return id;
+    };
+    PersonId a = kNone, b = kNone;
+    if (roll < 0.15) { // single adult
+      a = adult(w.rng.chance(0.5) ? Sex::Male : Sex::Female, 19, 45);
+    } else if (roll < 0.30) { // elderly couple
+      a = adult(Sex::Male, 60, 78);
+      b = adult(Sex::Female, 58, 76);
+    } else { // couple, maybe kids
+      a = adult(Sex::Male, 22, 50);
+      const double aAge = w.person(a).ageYears(w.today);
+      b = adult(Sex::Female, std::max(19, int(aAge) - 8), std::min(48, int(aAge) + 4));
+    }
+    if (b != kNone) {
+      w.person(a).partner = b;
+      w.person(b).partner = a;
+      w.person(a).married = w.person(b).married = true;
+      bondFamily(w, a, b, 0.6, 0.9);
+      w.touch(a, b).romance = 0.8;
+      w.touch(b, a).romance = 0.8;
+      const double motherAge = w.person(b).ageYears(w.today);
+      if (roll >= 0.40 && motherAge > 20) {
+        const int kids = std::min(5, w.rng.range(1, 1 + desiredChildren(w, w.person(b))));
+        for (int k = 0; k < kids; ++k) {
+          const double kidAge = w.rng.uniform(0, std::min(17.9, motherAge - 19));
+          const PersonId c = spawnPerson(w, w.rng.chance(0.5) ? Sex::Male : Sex::Female,
+                                         w.today - yearsToDays(kidAge), family, hh);
+          Person& cp = w.person(c);
+          cp.mother = b;
+          cp.father = a;
+          cp.traits = inherit(w, w.person(b), &w.person(a));
+          cp.education = clamp01((kidAge - 5) / 13.0) * cp.traits.intelligence;
+          w.person(a).children.push_back(c);
+          w.person(b).children.push_back(c);
+          bondFamily(w, a, c, 0.65, 0.8);
+          bondFamily(w, b, c, 0.7, 0.8);
+        }
+        // siblings
+        const auto& kids2 = w.person(b).children;
+        for (size_t i = 0; i < kids2.size(); ++i)
+          for (size_t j = i + 1; j < kids2.size(); ++j) bondFamily(w, kids2[i], kids2[j], 0.45, 0.8);
+      }
+      if (motherAge < w.cfg.romance.fertileMaxAge - 4 && w.rng.chance(0.3)) {
+        w.person(b).pregnancyDue = w.today + w.rng.range(7, w.cfg.romance.pregnancyDays);
+        w.person(b).pregnancyFather = a;
+      }
+    }
+    if (home != kNone) w.building(home).pastOwners.push_back(a);
+  }
+  w.refreshLiving();
+  // Acquaintances across town.
+  for (PersonId id : w.living) {
+    for (int k = 0; k < 6; ++k) {
+      const PersonId other = w.rng.pick(w.living);
+      if (other == id) continue;
+      Opinion& o = w.touch(id, other);
+      Opinion& r = w.touch(other, id);
+      if (o.familiarity < 0.2) {
+        o.familiarity = r.familiarity = w.rng.uniform(0.15, 0.45);
+        o.affinity = clamp11(w.rng.normal(0.1, 0.25));
+        r.affinity = clamp11(o.affinity + w.rng.normal(0, 0.1));
+      }
+    }
+  }
+  yearlyTown(w); // first job market, school opening
+}
+
+} // namespace sys
+} // namespace ih

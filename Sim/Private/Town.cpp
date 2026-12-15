@@ -1,0 +1,448 @@
+// The town: households, housing, jobs, school, buildings and migration.
+#include "Systems.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace ih {
+namespace sys {
+
+BuildingStage stageOf(const World& w, const Building& b) {
+  return b.stage(w.cfg.buildings.ruinBelow, w.cfg.buildings.emptyLotBelow);
+}
+
+static bool habitable(const World& w, const Building& b) {
+  return stageOf(w, b) != BuildingStage::Ruin && stageOf(w, b) != BuildingStage::EmptyLot;
+}
+
+void leaveHousehold(World& w, PersonId pid) {
+  Person& p = w.person(pid);
+  if (p.household == kNone) return;
+  Household& h = w.household(p.household);
+  h.members.erase(std::remove(h.members.begin(), h.members.end(), pid), h.members.end());
+  p.household = kNone;
+  if (h.members.empty()) {
+    h.dissolved = true;
+    if (h.home != kNone) {
+      w.building(h.home).occupant = kNone;
+      h.home = kNone;
+    }
+    w.treasury += h.wealth * 0.5; // unclaimed estates go to the town
+    h.wealth = 0;
+  }
+}
+
+void joinHousehold(World& w, PersonId pid, HouseholdId hh) {
+  if (w.person(pid).household == hh) return;
+  leaveHousehold(w, pid);
+  w.person(pid).household = hh;
+  w.household(hh).members.push_back(pid);
+  const BuildingId home = w.household(hh).home;
+  if (home != kNone && w.person(pid).soul != kNone)
+    w.soul(w.person(pid).soul).homes.push_back(HomeRef{home, w.building(home).generation, pid});
+}
+
+HouseholdId newHouseholdFor(World& w, PersonId pid, const std::string& familyName) {
+  double wealth = 0;
+  const HouseholdId old = w.person(pid).household;
+  if (old != kNone) { // take a share of the family's wealth
+    Household& h = w.household(old);
+    wealth = h.wealth / double(std::max<size_t>(1, h.members.size()));
+    h.wealth -= wealth;
+  }
+  const HouseholdId hh = w.addHousehold(familyName, kNone, wealth);
+  joinHousehold(w, pid, hh);
+  return hh;
+}
+
+BuildingId findFreeHouse(World& w) {
+  BuildingId best = kNone;
+  for (const auto& b : w.buildings) {
+    if (b.kind != BuildingKind::House || b.occupant != kNone || !habitable(w, b)) continue;
+    if (best == kNone || b.condition > w.building(best).condition) best = b.id;
+  }
+  return best;
+}
+
+void moveHousehold(World& w, HouseholdId hhId, BuildingId house) {
+  Household& hh = w.household(hhId);
+  if (hh.home != kNone) w.building(hh.home).occupant = kNone;
+  hh.home = house;
+  if (house == kNone) return;
+  Building& b = w.building(house);
+  b.occupant = hhId;
+  // New residents may throw out papers left by whoever lived here before.
+  for (auto& r : w.records) {
+    if (r.location != house || r.destroyed) continue;
+    if (r.kind != RecordKind::Diary && r.kind != RecordKind::Letter) continue;
+    bool ours = false;
+    for (PersonId m : hh.members) ours = ours || r.author == m;
+    if (!ours && w.rng.chance(w.cfg.legacy.newOccupantDiscardChance)) r.destroyed = true;
+  }
+  std::string names;
+  for (PersonId m : hh.members) {
+    const Person& p = w.person(m);
+    if (p.ageYears(w.today) >= w.cfg.population.adultAge) {
+      b.pastOwners.push_back(m);
+      names += (names.empty() ? "" : " and ") + p.fullName();
+    }
+    if (p.soul != kNone) w.soul(p.soul).homes.push_back(HomeRef{house, b.generation, m});
+  }
+  if (names.empty() && !hh.members.empty()) names = w.nameOf(hh.members[0]);
+  const FactId f = w.addFact(FactKind::MovedIn, 0.3, names + " moved into " + b.name, hh.members);
+  w.witness(f);
+  w.addRecord(RecordKind::Deed, hh.members.empty() ? kNone : hh.members[0], kNone, w.townHall,
+              "Deed: " + b.name + " to " + names + ", " + std::to_string(w.year()) + ".", {f});
+}
+
+void emigrate(World& w, PersonId pid) {
+  Person& p = w.person(pid);
+  if (!p.alive() || p.soul != kNone) return;
+  formMemoriesOf(w, pid);
+  const FactId f = w.addFact(FactKind::MovedOut, 0.3, w.nameOf(pid) + " left town", {pid});
+  w.witness(f);
+  if (p.partner != kNone) w.person(p.partner).partner = kNone;
+  p.partner = kNone;
+  p.married = false;
+  p.workplace = kNone;
+  p.pregnancyDue = kNone;
+  leaveHousehold(w, pid);
+  w.person(pid).emigrated = true;
+  w.thisYear.emigrants++;
+  w.stats.emigrants++;
+}
+
+static double wageOf(const World& w, const Person& p) {
+  const Building& b = w.building(p.workplace);
+  const double mul = b.workplaceDef >= 0 ? w.cfg.town.workplaces[size_t(b.workplaceDef)].wageMultiplier : 1.0;
+  return w.cfg.economy.baseWagePerWeek * mul * (0.6 + p.education);
+}
+
+void weeklyEconomy(World& w) {
+  const auto& ec = w.cfg.economy;
+  const auto& pc = w.cfg.population;
+  const bool schoolOpen = w.school != kNone && w.building(w.school).open;
+  for (PersonId id : w.living) {
+    Person& p = w.person(id);
+    const double age = p.ageYears(w.today);
+    if (schoolOpen && age >= pc.schoolStartAge && age < pc.schoolEndAge)
+      p.education = clamp01(p.education + ec.schoolEducationPerWeek * (0.5 + p.traits.intelligence));
+    if (p.workplace != kNone && p.household != kNone) {
+      const double wage = wageOf(w, p);
+      w.household(p.household).wealth += wage * (1.0 - ec.taxRate);
+      w.treasury += wage * ec.taxRate;
+    }
+  }
+  for (auto& h : w.households) {
+    if (h.dissolved) continue;
+    h.wealth -= ec.livingCostPerMemberPerWeek * double(h.members.size());
+    if (h.wealth < 0) h.wealth = 0;
+  }
+}
+
+static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage after) {
+  if (after <= before) return;
+  if (after < BuildingStage::Derelict) return;
+  std::string text = b.name + " is now " + toString(after);
+  const FactId f = w.addFact(FactKind::Building, after >= BuildingStage::Ruin ? 0.45 : 0.25, text, {});
+  if (b.occupant != kNone) w.witness(f, w.household(b.occupant).members);
+  if (after == BuildingStage::EmptyLot) {
+    for (auto& r : w.records)
+      if (r.location == b.id) r.destroyed = true;
+  }
+}
+
+void weeklyBuildings(World& w) {
+  const auto& bc = w.cfg.buildings;
+  const auto& ec = w.cfg.economy;
+  for (auto& b : w.buildings) {
+    const BuildingStage before = stageOf(w, b);
+    if (before == BuildingStage::EmptyLot) continue;
+    bool used = false;
+    double repairBudget = 0, diligence = 0.5, costPerPoint = ec.publicRepairCostPerPoint;
+    double* purse = nullptr;
+    if (b.kind == BuildingKind::House) {
+      used = b.occupant != kNone;
+      if (used) {
+        Household& h = w.household(b.occupant);
+        purse = &h.wealth;
+        double c = 0;
+        int adults = 0;
+        for (PersonId m : h.members)
+          if (w.person(m).ageYears(w.today) >= w.cfg.population.adultAge) {
+            c += w.person(m).traits.conscientiousness;
+            ++adults;
+          }
+        diligence = adults ? c / adults : 0.2;
+        costPerPoint = ec.houseRepairCostPerPoint;
+      }
+    } else {
+      used = b.open;
+      if (b.kind == BuildingKind::Cemetery || b.kind == BuildingKind::TownHall) used = w.population() > 0;
+      if (used) purse = &w.treasury;
+      diligence = 0.4 + w.culture.prosperity * 0.6;
+    }
+    b.condition -= used ? bc.decayOccupiedPerWeek : bc.decayEmptyPerWeek;
+    if (used && purse && b.condition < bc.maintainTarget) {
+      const double points = bc.repairPerWeek * (0.5 + diligence);
+      repairBudget = points * costPerPoint;
+      if (*purse >= repairBudget) {
+        *purse -= repairBudget;
+        b.condition += points;
+      }
+    }
+    if (b.condition < 0) b.condition = 0;
+    if (b.condition > 100) b.condition = 100;
+    stageFact(w, b, before, stageOf(w, b));
+  }
+}
+
+static void openAndClose(World& w) {
+  const int pop = w.population();
+  for (auto& b : w.buildings) {
+    bool shouldOpen = b.open;
+    if (b.kind == BuildingKind::Workplace) {
+      const auto& def = w.cfg.town.workplaces[size_t(b.workplaceDef)];
+      // Hysteresis: a closed business needs a bit more than the minimum to reopen.
+      const int need = b.open ? def.minPopulationToOpen : def.minPopulationToOpen + def.minPopulationToOpen / 10 + 1;
+      shouldOpen = pop >= need && habitable(w, b);
+    } else if (b.kind == BuildingKind::School) {
+      int kids = 0;
+      for (PersonId id : w.living) {
+        const double a = w.person(id).ageYears(w.today);
+        if (a >= w.cfg.population.schoolStartAge && a < w.cfg.population.schoolEndAge) ++kids;
+      }
+      const int need = b.open ? w.cfg.town.schoolMinChildren : w.cfg.town.schoolMinChildren + 3;
+      shouldOpen = kids >= need && habitable(w, b);
+    } else {
+      continue;
+    }
+    if (shouldOpen != b.open) {
+      b.open = shouldOpen;
+      const FactId f = w.addFact(FactKind::Town, 0.6, b.name + (shouldOpen ? " opened its doors" : " closed down"), {});
+      (void)f;
+    }
+  }
+}
+
+static void jobMarket(World& w) {
+  const auto& pc = w.cfg.population;
+  std::vector<int> used(w.buildings.size(), 0);
+  for (PersonId id : w.living) {
+    Person& p = w.person(id);
+    if (p.workplace == kNone) continue;
+    const Building& b = w.building(p.workplace);
+    if (!b.open || p.ageYears(w.today) >= pc.retireAge) p.workplace = kNone;
+    else used[size_t(p.workplace)]++;
+  }
+  std::vector<PersonId> seekers;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    const double age = p.ageYears(w.today);
+    if (p.workplace == kNone && age >= pc.adultAge && age < pc.retireAge) seekers.push_back(id);
+  }
+  std::stable_sort(seekers.begin(), seekers.end(), [&](PersonId a, PersonId b) {
+    const Person& x = w.person(a);
+    const Person& y = w.person(b);
+    return x.education * (0.5 + x.traits.ambition) > y.education * (0.5 + y.traits.ambition);
+  });
+  for (PersonId id : seekers) {
+    Person& p = w.person(id);
+    BuildingId best = kNone;
+    double bestWage = -1;
+    for (const auto& b : w.buildings) {
+      if (b.kind != BuildingKind::Workplace || !b.open) continue;
+      const auto& def = w.cfg.town.workplaces[size_t(b.workplaceDef)];
+      if (used[size_t(b.id)] >= def.jobSlots || p.education < def.minEducation) continue;
+      if (def.wageMultiplier > bestWage) {
+        bestWage = def.wageMultiplier;
+        best = b.id;
+      }
+    }
+    if (best != kNone) {
+      p.workplace = best;
+      used[size_t(best)]++;
+    }
+  }
+}
+
+static BuildingId buildOrRebuildHouse(World& w) {
+  const auto& ec = w.cfg.economy;
+  for (auto& b : w.buildings) {
+    if (b.kind != BuildingKind::House || b.occupant != kNone || habitable(w, b)) continue;
+    if (w.treasury < ec.rebuildHouseCost) return kNone;
+    w.treasury -= ec.rebuildHouseCost;
+    if (stageOf(w, b) == BuildingStage::EmptyLot) {
+      b.generation++;
+      b.pastOwners.clear();
+      b.builtOn = w.today;
+    }
+    b.condition = 80;
+    w.addFact(FactKind::Building, 0.35, b.name + " was rebuilt", {});
+    return b.id;
+  }
+  int houses = 0;
+  for (const auto& b : w.buildings) houses += b.kind == BuildingKind::House;
+  if (houses >= w.cfg.town.maxHouses || w.treasury < ec.newHouseCost) return kNone;
+  w.treasury -= ec.newHouseCost;
+  Building b;
+  b.id = BuildingId(w.buildings.size());
+  b.kind = BuildingKind::House;
+  b.name = std::to_string(2 + 2 * houses) + " New Road";
+  b.condition = 95;
+  b.builtOn = w.today;
+  w.buildings.push_back(b);
+  w.addFact(FactKind::Building, 0.35, b.name + " was built", {});
+  return b.id;
+}
+
+static void housing(World& w) {
+  // Ruined homes are abandoned.
+  for (auto& h : w.households) {
+    if (h.dissolved || h.home == kNone) continue;
+    if (!habitable(w, w.building(h.home))) {
+      w.building(h.home).occupant = kNone;
+      h.home = kNone;
+    }
+  }
+  // Homeless households look for a place, the town builds if it can.
+  for (auto& h : w.households) {
+    if (h.dissolved || h.home != kNone || h.members.empty()) continue;
+    BuildingId house = findFreeHouse(w);
+    if (house == kNone) house = buildOrRebuildHouse(w);
+    if (house != kNone) moveHousehold(w, h.id, house);
+  }
+  // Couples lodging with family get a place of their own if one can be found or built.
+  for (PersonId id : std::vector<PersonId>(w.living)) {
+    const Person& f = w.person(id);
+    if (f.sex != Sex::Female || f.partner == kNone || f.household == kNone) continue;
+    const Household& h = w.household(f.household);
+    bool others = h.home == kNone;
+    for (PersonId m : h.members) {
+      const Person& o = w.person(m);
+      if (m != id && m != f.partner && o.mother != id && o.father != id &&
+          o.ageYears(w.today) >= w.cfg.population.adultAge)
+        others = true;
+    }
+    if (!others) continue;
+    BuildingId house = findFreeHouse(w);
+    if (house == kNone) house = buildOrRebuildHouse(w);
+    if (house == kNone) break;
+    const PersonId partner = f.partner;
+    const std::vector<PersonId> kids = f.children;
+    const HouseholdId nh = newHouseholdFor(w, id, w.person(partner).lastName);
+    joinHousehold(w, partner, nh);
+    for (PersonId k : kids)
+      if (w.person(k).alive() && w.person(k).ageYears(w.today) < 18) joinHousehold(w, k, nh);
+    moveHousehold(w, nh, house);
+  }
+  // Grown children move out when there's a free house.
+  const std::vector<PersonId> snapshot = w.living;
+  for (PersonId id : snapshot) {
+    Person& p = w.person(id);
+    if (p.partner != kNone || p.household == kNone || p.ageYears(w.today) < 21) continue;
+    const Household& h = w.household(p.household);
+    if (h.members.size() < 2) continue;
+    if (!w.rng.chance(0.15 + 0.3 * p.traits.ambition)) continue;
+    const BuildingId house = findFreeHouse(w);
+    if (house == kNone) break;
+    const HouseholdId nh = newHouseholdFor(w, id, p.lastName);
+    moveHousehold(w, nh, house);
+  }
+}
+
+static void immigration(World& w) {
+  const auto& pc = w.cfg.population;
+  if (w.population() < pc.immigrationMinPopulation) return;
+  const double appeal = std::min(1.0, double(w.population()) / std::max(1, pc.immigrationFullPopulation));
+  const double expected =
+      pc.immigrationFamiliesPerYear * (0.5 + w.culture.prosperity) * (1.0 - w.culture.fear) * appeal;
+  int families = int(expected);
+  if (w.rng.chance(expected - families)) ++families;
+  for (int i = 0; i < families; ++i) {
+    const BuildingId house = findFreeHouse(w);
+    if (house == kNone) return;
+    const std::string family = w.rng.pick(w.cfg.names.family);
+    const HouseholdId hh = w.addHousehold(family, kNone, w.cfg.economy.startingWealthPerHousehold);
+    const Sex s = w.rng.chance(0.5) ? Sex::Male : Sex::Female;
+    const PersonId a = spawnPerson(w, s, w.today - yearsToDays(w.rng.uniform(20, 40)), family, hh);
+    w.person(a).education = clamp01(w.person(a).traits.intelligence * w.rng.uniform(0.5, 1.0));
+    std::vector<PersonId> members{a};
+    if (w.rng.chance(0.7)) {
+      const Sex s2 = s == Sex::Male ? Sex::Female : Sex::Male;
+      const PersonId b = spawnPerson(w, s2, w.person(a).birthDay + yearsToDays(w.rng.uniform(-4, 4)), family, hh);
+      w.person(b).education = clamp01(w.person(b).traits.intelligence * w.rng.uniform(0.5, 1.0));
+      w.person(a).partner = b;
+      w.person(b).partner = a;
+      w.person(a).married = w.person(b).married = true;
+      for (auto pr : {std::make_pair(a, b), std::make_pair(b, a)}) {
+        Opinion& o = w.touch(pr.first, pr.second);
+        o.affinity = 0.6;
+        o.familiarity = 0.9;
+        o.romance = 0.8;
+      }
+      members.push_back(b);
+      const PersonId mom = s == Sex::Female ? a : b;
+      const PersonId dad = s == Sex::Female ? b : a;
+      const int kids = w.rng.range(0, 2);
+      for (int k = 0; k < kids; ++k) {
+        const Sex kidSex = w.rng.chance(0.5) ? Sex::Male : Sex::Female;
+        const Day kidBirth = w.today - yearsToDays(w.rng.uniform(0, 12));
+        const PersonId c = spawnPerson(w, kidSex, kidBirth, family, hh);
+        w.person(c).mother = mom;
+        w.person(c).father = dad;
+        w.person(mom).children.push_back(c);
+        w.person(dad).children.push_back(c);
+        for (PersonId par : {mom, dad}) {
+          w.touch(par, c).affinity = 0.7;
+          w.touch(par, c).familiarity = 0.8;
+          w.touch(c, par).affinity = 0.6;
+          w.touch(c, par).familiarity = 0.8;
+        }
+        members.push_back(c);
+      }
+    }
+    moveHousehold(w, hh, house);
+    const FactId f = w.addFact(FactKind::MovedIn, 0.4, "The " + family + " family moved to town", members);
+    w.witness(f);
+    w.thisYear.immigrants += int(members.size());
+    w.stats.immigrants += int(members.size());
+    w.refreshLiving();
+  }
+}
+
+static void emigration(World& w) {
+  const auto& pc = w.cfg.population;
+  // Households with no home of their own may give up on the town.
+  for (auto& h : w.households) {
+    if (h.dissolved || h.home != kNone || h.members.empty()) continue;
+    bool hasPlayer = false;
+    for (PersonId m : h.members) hasPlayer = hasPlayer || w.person(m).soul != kNone;
+    if (hasPlayer || !w.rng.chance(pc.emigrationHomelessPerYear)) continue;
+    const std::vector<PersonId> members = h.members;
+    for (PersonId m : members) emigrate(w, m);
+  }
+  // Young singles leave a fearful or poor town.
+  const std::vector<PersonId> snapshot = w.living;
+  for (PersonId id : snapshot) {
+    const Person& p = w.person(id);
+    if (!p.alive() || p.partner != kNone || p.soul != kNone) continue;
+    const double age = p.ageYears(w.today);
+    if (age < 18 || age > 40) continue;
+    double chance = pc.emigrationFearPerYear * w.culture.fear * 2.0;
+    if (p.workplace == kNone) chance += pc.emigrationPovertyPerYear * (1.5 - w.culture.prosperity);
+    if (w.rng.chance(chance)) emigrate(w, id);
+  }
+  w.refreshLiving();
+}
+
+void yearlyTown(World& w) {
+  openAndClose(w);
+  jobMarket(w);
+  housing(w);
+  immigration(w);
+  emigration(w);
+}
+
+} // namespace sys
+} // namespace ih

@@ -1,0 +1,80 @@
+#include "ItsHistory/Model.h"
+#include "ItsHistory/Types.h"
+
+namespace ih {
+
+const char* toString(BuildingStage s) {
+  switch (s) {
+    case BuildingStage::Pristine: return "well kept";
+    case BuildingStage::Worn: return "worn";
+    case BuildingStage::Shabby: return "shabby";
+    case BuildingStage::Derelict: return "derelict";
+    case BuildingStage::Ruin: return "a ruin";
+    case BuildingStage::EmptyLot: return "an empty lot";
+  }
+  return "?";
+}
+
+const char* toString(BuildingKind k) {
+  switch (k) {
+    case BuildingKind::House: return "house";
+    case BuildingKind::School: return "school";
+    case BuildingKind::TownHall: return "town hall";
+    case BuildingKind::Cemetery: return "cemetery";
+    case BuildingKind::Workplace: return "workplace";
+  }
+  return "?";
+}
+
+const char* toString(RecordKind k) {
+  switch (k) {
+    case RecordKind::BirthRecord: return "birth record";
+    case RecordKind::DeathRecord: return "death record";
+    case RecordKind::MarriageRecord: return "marriage record";
+    case RecordKind::Deed: return "deed";
+    case RecordKind::Newspaper: return "newspaper";
+    case RecordKind::Diary: return "diary";
+    case RecordKind::Letter: return "letter";
+    case RecordKind::DeadLetter: return "sealed letter";
+    case RecordKind::Headstone: return "headstone";
+  }
+  return "?";
+}
+
+const char* toString(KnowledgeSource s) {
+  switch (s) {
+    case KnowledgeSource::Lived: return "lived";
+    case KnowledgeSource::Told: return "told";
+    case KnowledgeSource::Read: return "read";
+    case KnowledgeSource::PublicRecord: return "public record";
+  }
+  return "?";
+}
+
+const char* toString(LifeStage s) {
+  switch (s) {
+    case LifeStage::Infant: return "infant";
+    case LifeStage::Child: return "child";
+    case LifeStage::Adolescent: return "adolescent";
+    case LifeStage::Adult: return "adult";
+    case LifeStage::Elder: return "elder";
+  }
+  return "?";
+}
+
+BuildingStage Building::stage(double ruinBelow, double lotBelow) const {
+  if (condition < lotBelow) return BuildingStage::EmptyLot;
+  if (condition < ruinBelow) return BuildingStage::Ruin;
+  if (condition < 40) return BuildingStage::Derelict;
+  if (condition < 60) return BuildingStage::Shabby;
+  if (condition < 80) return BuildingStage::Worn;
+  return BuildingStage::Pristine;
+}
+
+bool Soul::hasAchievement(const std::string& name) const {
+  for (const auto& a : achievements)
+    if (a == name) return true;
+  return false;
+}
+
+} // namespace ih

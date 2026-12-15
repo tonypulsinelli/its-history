@@ -1,0 +1,200 @@
+IT'S HISTORY - headless run. Seed 1, policy "mixed".
+The town is founded in 1900: 111 residents in 34 households.
+
+==================================================================
+LIFE 1: Zeke Quill, born 1900 to Clara Quill and Zeke Quill
+  Home: 14 Church Lane (well kept)
+==================================================================
+  [1918] Sadie Kettle and Zeke Quill became a couple
+  [1919] Sadie Kettle married Zeke Quill
+  [1919] Ray Quill was born to Sadie Kettle and Zeke Quill
+  [1921] Hazel Quill was born to Sadie Kettle and Zeke Quill
+  [1922] Wade Quill was born to Sadie Kettle and Zeke Quill
+  [1941] Sadie Kettle and Zeke Quill moved into 146 New Road
+  [1955] Zeke Quill died (Influenza) at 55
+  Died 1955, Influenza, aged 55. Children: 3. Remembered by 45 people. Reputation 0.82.
+      | HERE LIES Zeke Quill
+      | 1900 - 1955
+      | Beloved parent, missed by all
+  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 39 diaries.
+  The soul drifts. (Rolled gap: 30 years.)
+
+  ---- 30 years later ----  (1955 to 1985)
+  Population 167 -> 171. 61 births, 79 deaths, 53 weddings, 24 moved in, 4 left.
+    [1956] 16 Elm Street is now a ruin
+    [1956] Dale Hale died (Influenza) at 54
+    [1957] 10 Elm Street is now an empty lot
+    [1958] Alice Udall died (Illness) at 20
+    [1960] Stella Sutter died (Accident) at 58
+    [1961] 16 Elm Street is now an empty lot
+    [1963] 100 New Road is now a ruin
+    [1965] 138 New Road is now a ruin
+    [1967] 104 New Road is now a ruin
+    [1970] 138 New Road is now an empty lot
+  Town culture: trust 0.59, romance 0.70, prosperity 0.67, fear 0.20, memory 0.81
+
+==================================================================
+LIFE 2: Emmett Sutter, born 1985 to Viola Kettle and Homer Sutter
+  Home: 16 River Street (well kept)
+==================================================================
+  Echoes of past lives found in this life:
+    Wes Abernathy remembers Zeke Quill (fondly, a parent's story)
+    Nell Nash remembers Zeke Quill (fondly, knew them)
+    Grace Nash remembers Zeke Quill (fondly, an old family story)
+    Floyd Udall remembers Zeke Quill (fondly, knew them)
+    Arthur Abernathy remembers Zeke Quill (fondly, a parent's story)
+    Milo Jessop remembers Zeke Quill (fondly, a parent's story)
+    ...and 9 more who remember
+    Headstone (condition 74%):
+      | HERE LIES Zeke Quill
+      | 1900 - 1955
+      | Beloved parent, missed by all
+    Old home 14 Church Lane is well kept, the Quill family lives there
+    Old home 146 New Road is well kept, the Sutter family lives there
+    Records: 17 diary pages, 2 archive entries
+    Living descendants of past selves: 22
+  [1997] Achievement: Here Lies Me
+  [2004] Iris Finch and Emmett Sutter became a couple
+  [2005] Iris Finch married Emmett Sutter
+  [2005] Emmett Sutter died (Fell from the mill roof) at 19
+  Died 2005, Fell from the mill roof, aged 19. Children: 0. Remembered by 48 people. Reputation 0.72.
+      | HERE LIES Emmett Sutter
+      | 1985 - 2005
+      | Beloved by all who knew them
+  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 4 diaries.
+  The soul is pulled toward an unborn child (own_father).
+
+  ---- 8 weeks later, the child is born ----
+
+==================================================================
+LIFE 3: Amos Finch, born 2006 to Iris Finch and Emmett Sutter
+  Home: 2 Oak Avenue (well kept)
+  ** Causal loop "own_father": no gap. You are the child of your past self. **
+  Your father was Emmett Sutter. That was you.
+==================================================================
+  Echoes of past lives found in this life:
+    Grace Nash remembers Zeke Quill (fondly, an old family story)
+    Wade Quill remembers Zeke Quill (fondly, knew them)
+    Ida Finch remembers Emmett Sutter (fondly, knew them)
+    Anna Reyes remembers Emmett Sutter (fondly, a parent's story)
+    Faye Reyes remembers Emmett Sutter (fondly, knew them)
+    Homer Sutter remembers Emmett Sutter (fondly, knew them)
+    ...and 70 more who remember
+    Headstone (condition 62%):
+      | HERE LIES Zeke Quill
+      | 1900 - 1955
+      | Beloved parent, missed by all
+    Headstone (condition 92%):
+      | HERE LIES Emmett Sutter
+      | 1985 - 2005
+      | Beloved by all who knew them
+    Old home 14 Church Lane is well kept, the Finch family lives there
+    Old home 146 New Road is well kept, the Sutter family lives there
+    Old home 16 River Street is well kept, the Sutter family lives there
+    Old home 2 Oak Avenue is well kept, the Finch family lives there
+    Records: 4 diary pages, 4 archive entries
+    Living descendants of past selves: 31
+  [2020] Dora Marsh and Calvin Finch split up amid ugly rumors
+  [2020] Iris Finch and Amos Marsh split up amid ugly rumors
+  [2020] Grace Sutter and Emmett Marsh split up amid ugly rumors
+  [2020] Amos Finch was caught spreading rumors about Wren Finch and Ned Sutter
+  [2020] Amos Finch was caught spreading rumors about Wren Finch and Ned Sutter
+  [2020] Amos Finch was caught spreading rumors about Wren Finch and Ned Sutter
+  [2020] Amos Finch was caught spreading rumors about Wren Finch and Ned Sutter
+  [2020] Clara Sutter and Leon Sutter split up amid ugly rumors
+  [2105] Amos Finch died (Old age) at 99
+  ...and 754 more rumors and break-ups (--verbose to list)
+  Died 2105, Old age, aged 99. Children: 0. Remembered by 100 people. Reputation -0.97.
+      | HERE LIES Amos Finch
+      | 2006 - 2105
+  This life: 315 bonds prevented, 58 couples broken up, 8869 sabotages, 0 diaries.
+  The soul drifts. (Rolled gap: 24 years.)
+
+  ---- 25 years later ----  (2105 to 2130)
+  Population 108 -> 104. 15 births, 41 deaths, 26 weddings, 24 moved in, 4 left.
+    [2108] Gus Garrow died (Influenza) at 65
+    [2111] Maud Orme died (Old age) at 79
+    [2111] 16 River Street is now a ruin
+    [2113] Wes Sutter died (Old age) at 70
+    [2114] 6 Church Lane is now a ruin
+    [2116] 16 River Street is now an empty lot
+    [2118] 6 Church Lane is now an empty lot
+    [2119] 130 New Road is now a ruin
+    [2122] 144 New Road is now a ruin
+    [2122] 10 Main Street is now a ruin
+  Town culture: trust 0.42, romance 0.56, prosperity 0.89, fear 0.55, memory 0.84
+
+==================================================================
+LIFE 4: Vern Nash, born 2130 to Marta Lowry and Roy Nash
+  Home: 138 New Road (well kept)
+==================================================================
+  Echoes of past lives found in this life:
+    Faye Nash remembers Amos Finch (bitterly, knew them)
+    Vern Nash remembers Amos Finch (bitterly, knew them)
+    Wade Finch remembers Amos Finch (bitterly, knew them)
+    Ruth Finch remembers Amos Finch (bitterly, knew them)
+    Bram Sutter remembers Amos Finch (bitterly, knew them)
+    Otis Bell remembers Amos Finch (bitterly, knew them)
+    ...and 37 more who remember
+    Headstone (condition 77%):
+      | HERE LIES Amos Finch
+      | 2006 - 2105
+    Old home 14 Church Lane is worn, empty
+    Old home 146 New Road is well kept, the Sutter family lives there
+    Records: 0 diary pages, 5 archive entries
+    Living descendants of past selves: 25
+  [2148] Vern Nash and Alice Kettle became a couple
+  [2151] Esther Kettle was born to Alice Kettle and Vern Nash
+  [2152] Roy Kettle was born to Alice Kettle and Vern Nash
+  [2153] Silas Kettle was born to Alice Kettle and Vern Nash
+  [2154] Vern Nash married Alice Kettle
+  [2207] Vern Nash and Sadie Ives became a couple
+  [2208] Vern Nash married Sadie Ives
+  [2208] Vern Nash died (Old age) at 78
+  [2208] Achievement: Ordinary Life
+  Died 2208, Old age, aged 78. Children: 3. Remembered by 63 people. Reputation 0.83.
+      | HERE LIES Vern Nash
+      | 2130 - 2208
+      | Beloved parent, missed by all
+  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 62 diaries.
+
+==================================================================
+RUN SUMMARY (1900 to 2208)
+  Lives lived: 4. Run end: still running.
+  Achievements: [Here Lies Me] [Home Again] [Your Own Father] [Ordinary Life]
+  Failed pair bonds in the 60 years before the last birth (2208): 23, 0 of them your doing.
+  Across all lives: 7 children, 315 bonds prevented, 58 couples broken up, 105 diaries.
+  Population by decade:
+    1900  114 ###############################
+    1910  147 ########################################
+    1920  165 #############################################
+    1930  174 ###############################################
+    1940  179 ################################################
+    1950  174 ###############################################
+    1960  166 #############################################
+    1970  162 ############################################
+    1980  169 ##############################################
+    1990  164 ############################################
+    2000  174 ###############################################
+    2010  174 ###############################################
+    2020  176 ################################################
+    2030  160 ###########################################
+    2040  149 ########################################
+    2050  152 #########################################
+    2060  145 #######################################
+    2070  134 ####################################
+    2080  125 ##################################
+    2090  119 ################################
+    2100  113 ##############################
+    2110  101 ###########################
+    2120  101 ###########################
+    2130  107 #############################
+    2140   99 ###########################
+    2150  100 ###########################
+    2160  103 ############################
+    2170  117 ###############################
+    2180  116 ###############################
+    2190  126 ##################################
+    2200  128 ##################################
+  Simulated 308 years in 1.48 s (795 people ever lived, 13723 facts, 2922 records).
+  State hash: b79cd7bd24f05426

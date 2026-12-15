@@ -1,0 +1,13 @@
+// Example override file: only the keys you want to change.
+// Run: its_history_runner --config Config/example-tuning.json
+{
+  "romance": { "bondThreshold": 0.65 },
+  "reincarnation": {
+    "gapBuckets": [
+      { "minYears": 2, "maxYears": 14, "weight": 10 },
+      { "minYears": 15, "maxYears": 40, "weight": 70 },
+      { "minYears": 41, "maxYears": 80, "weight": 20 }
+    ]
+  },
+  "player": { "actionsPerWeek": 2 }
+}

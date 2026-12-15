@@ -1,0 +1,68 @@
+#pragma once
+// Internal: the systems that advance the world. Not part of the public API.
+#include "ItsHistory/Simulation.h"
+
+namespace ih {
+namespace sys {
+
+inline double clamp01(double v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+inline double clamp11(double v) { return v < -1 ? -1 : (v > 1 ? 1 : v); }
+// Converts an annual probability to a weekly one (linear approximation is
+// avoided so long gaps stay faithful to the annual rate).
+double weekly(double annual);
+
+// --- Life.cpp: people, birth, death, town founding ------------------------
+void generateTown(World& w);
+Traits randomTraits(World& w);
+PersonId spawnPerson(World& w, Sex sex, Day birthDay, const std::string& lastName, HouseholdId hh);
+PersonId giveBirth(World& w, PersonId mother);
+void kill(World& w, PersonId p, const std::string& cause);
+void weeklyLife(World& w);
+bool npcWantsChild(const World& w, const Person& p);
+int desiredChildren(const World& w, const Person& p);
+
+// --- Social.cpp: interactions, gossip, romance, bonds ---------------------
+void weeklySocial(World& w);
+void interact(World& w, PersonId a, PersonId b, double bias);
+void formBond(World& w, PersonId a, PersonId b);
+void breakBond(World& w, PersonId a, PersonId b, SoulId causedBy, const std::string& why);
+void recordFailedBond(World& w, PersonId a, PersonId b, SoulId causedBy);
+bool romanticallyEligible(const World& w, const Person& a, const Person& b);
+void yearlySocial(World& w);
+
+// --- Town.cpp: economy, jobs, school, buildings, housing, migration -------
+void weeklyEconomy(World& w);
+void weeklyBuildings(World& w);
+void yearlyTown(World& w);
+void moveHousehold(World& w, HouseholdId hh, BuildingId house);
+void leaveHousehold(World& w, PersonId p);
+void joinHousehold(World& w, PersonId p, HouseholdId hh);
+BuildingId findFreeHouse(World& w);
+HouseholdId newHouseholdFor(World& w, PersonId p, const std::string& familyName);
+void emigrate(World& w, PersonId p);
+BuildingStage stageOf(const World& w, const Building& b);
+
+// --- Legacy.cpp: memories, stories, records, headstones -------------------
+void formMemoriesOf(World& w, PersonId gone);
+void onDeathLegacy(World& w, PersonId dead);
+void yearlyLegacy(World& w);
+void deliverDeadLetters(World& w);
+std::vector<FactId> factsAbout(const World& w, PersonId knower, PersonId subject, size_t max);
+
+// --- Afterlife.cpp: reincarnation, gap, causal rules ----------------------
+void onPlayerDeath(World& w, PersonId dead);
+void onBirth(World& w, PersonId child);
+void weeklyAfterlife(World& w);
+int rollGapYears(World& w, PersonId dead);
+
+// --- Fate.cpp: town culture, achievements, extinction ---------------------
+void grant(World& w, SoulId s, const std::string& achievement);
+void yearlyCulture(World& w);
+void yearlyAchievements(World& w);
+void checkExtinction(World& w);
+void onIncarnated(World& w, PersonId child);
+void onPlayerLifeEnded(World& w, PersonId dead);
+bool isPastSelf(const World& w, SoulId s, PersonId p);
+
+} // namespace sys
+} // namespace ih

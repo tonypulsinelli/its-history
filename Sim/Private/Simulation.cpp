@@ -1,0 +1,358 @@
+#include "ItsHistory/Simulation.h"
+
+#include "Systems.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace ih {
+
+Simulation::Simulation(const SimConfig& cfg, uint64_t seed)
+    : world_(new World(cfg, seed)), api_(new PlayerApi(*this)) {}
+
+Simulation::~Simulation() = default;
+
+void Simulation::generateTown() { sys::generateTown(*world_); }
+
+SoulId Simulation::startRun(PlayerAgent* agent) {
+  World& w = *world_;
+  w.agent = agent;
+  Soul s;
+  s.id = SoulId(w.souls.size());
+  w.souls.push_back(s);
+  w.playerSoul = s.id;
+  RebirthPlan plan;
+  plan.active = true;
+  plan.soul = s.id;
+  plan.deathDay = w.today;
+  plan.earliestBirth = w.today;
+  plan.latestBirth = w.today + w.cfg.reincarnation.maxGapYears * kDaysPerYear;
+  w.rebirth = plan;
+  w.runState = RunState::Afterlife;
+  resolveAfterlife();
+  return s.id;
+}
+
+void Simulation::step() {
+  World& w = *world_;
+  w.today += kDaysPerWeek;
+  w.playerActionsUsed = 0;
+  w.refreshLiving();
+  sys::weeklyLife(w);
+  if (w.runState == RunState::Alive && w.agent && api_->alive()) w.agent->takeTurn(*api_);
+  sys::weeklySocial(w);
+  sys::weeklyEconomy(w);
+  sys::weeklyBuildings(w);
+  sys::deliverDeadLetters(w);
+  sys::weeklyAfterlife(w);
+  w.refreshLiving();
+  if (w.today % kDaysPerYear == 0) {
+    sys::yearlySocial(w);
+    sys::yearlyTown(w);
+    sys::yearlyLegacy(w);
+    sys::yearlyCulture(w);
+    sys::yearlyAchievements(w);
+    w.refreshLiving();
+  }
+  sys::checkExtinction(w);
+}
+
+void Simulation::stepYears(int years) {
+  for (int i = 0; i < years * kWeeksPerYear; ++i) step();
+}
+
+bool Simulation::resolveAfterlife() {
+  while (world_->runState == RunState::Afterlife) step();
+  return world_->runState == RunState::Alive;
+}
+
+// --- PlayerApi -------------------------------------------------------------
+
+World& PlayerApi::world() { return sim_.world(); }
+
+Person& PlayerApi::self() {
+  World& w = sim_.world();
+  return w.person(w.soul(w.playerSoul).current);
+}
+
+bool PlayerApi::alive() const {
+  const World& w = sim_.world();
+  if (w.playerSoul == kNone) return false;
+  const PersonId cur = w.soul(w.playerSoul).current;
+  return cur != kNone && w.person(cur).alive();
+}
+
+int PlayerApi::actionsLeft() const {
+  return std::max(0, sim_.world().cfg.player.actionsPerWeek - sim_.world().playerActionsUsed);
+}
+
+bool PlayerApi::spend() {
+  if (!alive() || actionsLeft() <= 0) return false;
+  sim_.world().playerActionsUsed++;
+  return true;
+}
+
+static bool validTarget(World& w, PersonId self, PersonId t) {
+  return t != kNone && t != self && t < PersonId(w.people.size()) && w.person(t).alive();
+}
+
+bool PlayerApi::befriend(PersonId t) {
+  World& w = world();
+  if (!alive() || !validTarget(w, self().id, t) || !spend()) return false;
+  sys::interact(w, self().id, t, w.cfg.social.affinityStep * 2.0);
+  return true;
+}
+
+bool PlayerApi::insult(PersonId t) {
+  World& w = world();
+  if (!alive() || !validTarget(w, self().id, t) || !spend()) return false;
+  const PersonId me = self().id;
+  sys::interact(w, me, t, -w.cfg.social.affinityStep * 4.0);
+  const FactId f = w.addFact(FactKind::Insult, 0.3, w.nameOf(me) + " insulted " + w.nameOf(t), {me, t}, w.playerSoul);
+  w.witness(f);
+  w.soul(w.playerSoul).ledger.insults++;
+  w.soul(w.playerSoul).life.insults++;
+  return true;
+}
+
+bool PlayerApi::flirt(PersonId t) {
+  World& w = world();
+  if (!alive() || !validTarget(w, self().id, t) || !spend()) return false;
+  const PersonId me = self().id;
+  sys::interact(w, me, t, w.cfg.social.affinityStep);
+  if (sys::romanticallyEligible(w, w.person(me), w.person(t))) {
+    const auto& rc = w.cfg.romance;
+    Opinion& mine = w.touch(me, t);
+    Opinion& theirs = w.touch(t, me);
+    mine.romance = sys::clamp01(mine.romance + rc.romanceStep * 2);
+    if (theirs.affinity >= rc.attractionMinAffinity)
+      theirs.romance = sys::clamp01(theirs.romance + rc.romanceStep * 2 * (0.5 + w.person(t).traits.romanticism));
+    if (mine.romance >= rc.courtingThreshold && theirs.romance >= rc.courtingThreshold) {
+      const uint64_t key = World::pairKey(me, t);
+      if (!w.courtships.count(key)) w.courtships[key] = Courtship{w.today, kNone};
+    }
+  }
+  return true;
+}
+
+bool PlayerApi::sabotage(PersonId a, PersonId b) {
+  World& w = world();
+  if (!alive()) return false;
+  const PersonId me = self().id;
+  if (!validTarget(w, me, a) || !validTarget(w, me, b) || a == b) return false;
+  const Opinion* ka = w.opinion(me, a);
+  const Opinion* kb = w.opinion(me, b);
+  if ((!ka || ka->familiarity < 0.25) && (!kb || kb->familiarity < 0.25)) return false; // you must know them
+  if (!spend()) return false;
+  const auto& pc = w.cfg.player;
+  const SoulId sid = w.playerSoul;
+  World::SabotageHeat& heat = w.sabotageHeat[World::pairKey(a, b)];
+  if (w.today - heat.last > kDaysPerYear) heat.repeats = 0;
+  const double effect = 1.0 / (1.0 + heat.repeats * pc.sabotageRepeatResistance);
+  heat.repeats++;
+  heat.last = w.today;
+  for (auto pr : {std::make_pair(a, b), std::make_pair(b, a)}) {
+    Opinion& o = w.touch(pr.first, pr.second);
+    o.romance = sys::clamp01(o.romance - pc.sabotageRomanceHit * effect);
+    o.affinity = sys::clamp11(o.affinity - pc.sabotageAffinityHit * effect);
+  }
+  w.soul(sid).ledger.sabotages++;
+  w.soul(sid).life.sabotages++;
+  auto it = w.courtships.find(World::pairKey(a, b));
+  if (it != w.courtships.end()) it->second.sabotagedBy = sid;
+  if (w.person(a).partner == b) {
+    const double aff = std::min(w.touch(a, b).affinity, w.touch(b, a).affinity);
+    const double chance = (pc.sabotageBreakupChance + (aff < 0 ? 0.2 : 0.0)) * effect;
+    if (w.rng.chance(chance)) sys::breakBond(w, a, b, sid, " amid ugly rumors");
+  }
+  // Getting caught: the victims learn who did it, and the town hears.
+  const double sharp = (w.person(a).traits.intelligence + w.person(b).traits.intelligence) * 0.5;
+  if (w.rng.chance(pc.sabotageCaughtBase * (0.5 + sharp))) {
+    for (PersonId v : {a, b}) {
+      Opinion& o = w.touch(v, me);
+      o.affinity = sys::clamp11(o.affinity - 0.35);
+      o.familiarity = sys::clamp01(o.familiarity + 0.1);
+      w.touch(me, v);
+    }
+    const FactId f = w.addFact(FactKind::Sabotage, 0.6,
+                               w.nameOf(me) + " was caught spreading rumors about " + w.nameOf(a) + " and " + w.nameOf(b),
+                               {me, a, b}, sid);
+    w.witness(f);
+  }
+  return true;
+}
+
+bool PlayerApi::canDiscuss(FactId f) const {
+  if (!alive()) return false;
+  const World& w = sim_.world();
+  return w.knows(w.soul(w.playerSoul).current, f);
+}
+
+bool PlayerApi::tellFact(PersonId t, FactId f) {
+  World& w = world();
+  if (!alive() || !validTarget(w, self().id, t) || !canDiscuss(f)) return false;
+  if (!spend()) return false;
+  w.learn(t, f, KnowledgeSource::Told);
+  sys::interact(w, self().id, t, w.cfg.social.affinityStep * 0.5);
+  return true;
+}
+
+RecordId PlayerApi::writeDiary(const std::string& text) {
+  World& w = world();
+  if (!alive()) return kNone;
+  Person& me = self();
+  if (me.household == kNone || w.household(me.household).home == kNone) return kNone;
+  if (!spend()) return kNone;
+  // A diary holds what you lived and chose to write down.
+  std::vector<FactId> facts;
+  for (size_t i = me.knowledge.size(); i-- > 0 && facts.size() < 12;) {
+    const Fact& f = w.fact(me.knowledge[i].fact);
+    if (me.knowledge[i].source == KnowledgeSource::Lived && f.significance >= 0.3) facts.push_back(f.id);
+  }
+  const FactId diaryFact = w.addFact(FactKind::Diary, 0.15, w.nameOf(me.id) + " kept a diary", {me.id}, w.playerSoul);
+  w.learn(me.id, diaryFact, KnowledgeSource::Lived);
+  facts.push_back(diaryFact);
+  w.soul(w.playerSoul).ledger.diariesWritten++;
+  w.soul(w.playerSoul).life.diariesWritten++;
+  return w.addRecord(RecordKind::Diary, me.id, me.id, w.household(me.household).home, text, facts);
+}
+
+RecordId PlayerApi::writeDeadLetter(const std::string& text, int deliverYear) {
+  World& w = world();
+  if (!alive() || !spend()) return kNone;
+  const Person& me = self();
+  std::vector<FactId> facts;
+  for (const auto& k : me.knowledge) facts.push_back(k.fact);
+  std::stable_sort(facts.begin(), facts.end(),
+                   [&](FactId a, FactId b) { return w.fact(a).significance > w.fact(b).significance; });
+  if (facts.size() > 20) facts.resize(20);
+  const RecordId r = w.addRecord(RecordKind::DeadLetter, me.id, me.id, w.townHall, text, facts);
+  w.record(r).deliverOn = (deliverYear - w.cfg.town.startYear) * kDaysPerYear;
+  w.record(r).addressedSoul = w.playerSoul;
+  return r;
+}
+
+bool PlayerApi::readRecord(RecordId id) {
+  World& w = world();
+  if (!alive() || id < 0 || id >= RecordId(w.records.size())) return false;
+  const Record& r = w.record(id);
+  if (r.destroyed || r.condition < w.cfg.knowledge.recordLegibleBelowCondition) return false;
+  if (r.kind == RecordKind::DeadLetter && !r.delivered) return false; // sealed
+  const bool publicRecord = r.location == w.townHall || r.kind == RecordKind::Headstone;
+  for (FactId f : r.facts)
+    w.learn(self().id, f, publicRecord ? KnowledgeSource::PublicRecord : KnowledgeSource::Read);
+  return true;
+}
+
+Story PlayerApi::hearStory(PersonId teller, PersonId subject) {
+  World& w = world();
+  Story s;
+  if (!alive() || teller == kNone || subject == kNone || !w.person(teller).alive()) return s;
+  for (const auto& m : w.person(teller).memories) {
+    if (m.subject != subject) continue;
+    s.exists = true;
+    s.teller = teller;
+    s.subject = subject;
+    s.impression = m.impression;
+    s.hops = m.hops;
+    s.truth = w.reputation(subject);
+    s.wrong = (s.impression >= 0) != (s.truth >= 0) && std::fabs(s.impression - s.truth) > 0.5;
+    const char* verdict = m.impression > 0.5    ? "a saint"
+                          : m.impression > 0.15 ? "a decent sort"
+                          : m.impression > -0.15 ? "nobody special"
+                          : m.impression > -0.5  ? "trouble"
+                                                 : "a monster";
+    s.text = w.nameOf(teller) + " says " + w.nameOf(subject) + " was " + verdict;
+    if (m.toldBy != kNone) s.text += " (as " + w.nameOf(m.toldBy) + " told it)";
+    for (FactId f : m.facts) {
+      s.text += ". " + w.fact(f).text;
+      w.learn(self().id, f, KnowledgeSource::Told);
+    }
+    if (s.wrong && sys::isPastSelf(w, w.playerSoul, subject)) sys::grant(w, w.playerSoul, "Wrong About Me");
+    break;
+  }
+  return s;
+}
+
+void PlayerApi::visitHeadstone(RecordId id) {
+  World& w = world();
+  if (!alive() || id < 0 || id >= RecordId(w.records.size())) return;
+  const Record& r = w.record(id);
+  if (r.kind != RecordKind::Headstone || r.destroyed) return;
+  for (FactId f : r.facts) w.learn(self().id, f, KnowledgeSource::PublicRecord);
+  if (sys::isPastSelf(w, w.playerSoul, r.subject)) sys::grant(w, w.playerSoul, "Here Lies Me");
+}
+
+bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnesses) {
+  World& w = world();
+  if (!alive() || canDiscuss(f)) return false; // nothing uncanny about using what you know
+  const Soul& s = w.soul(w.playerSoul);
+  if (!std::binary_search(s.pastLifeFacts.begin(), s.pastLifeFacts.end(), f)) return false;
+  Person& me = self();
+  me.uncanny += w.cfg.knowledge.slipWitnessSuspicion * double(std::max<size_t>(1, witnesses.size()));
+  const FactId slip = w.addFact(FactKind::Slip, 0.5, w.nameOf(me.id) + " knew something they had no way of knowing",
+                                {me.id}, w.playerSoul);
+  w.witness(slip, witnesses);
+  for (PersonId v : witnesses) {
+    if (!validTarget(w, me.id, v)) continue;
+    Opinion& o = w.touch(v, me.id);
+    o.affinity = sys::clamp11(o.affinity + (w.person(v).traits.kindness > 0.6 ? 0.03 : -0.05));
+    o.familiarity = sys::clamp01(o.familiarity + 0.05);
+    w.touch(me.id, v);
+  }
+  w.soul(w.playerSoul).ledger.slips++;
+  w.soul(w.playerSoul).life.slips++;
+  if (self().uncanny >= 1.0) sys::grant(w, w.playerSoul, "Old Soul");
+  return true;
+}
+
+void PlayerApi::die(const std::string& cause) {
+  if (!alive()) return;
+  World& w = world();
+  sys::kill(w, self().id, cause);
+  w.refreshLiving();
+}
+
+std::vector<NotebookEntry> PlayerApi::notebook() const {
+  std::vector<NotebookEntry> out;
+  const World& w = sim_.world();
+  if (w.playerSoul == kNone) return out;
+  const Soul& s = w.soul(w.playerSoul);
+  const PersonId cur = s.current;
+  if (cur != kNone)
+    for (const auto& k : w.person(cur).knowledge) out.push_back({k.fact, true, k.source, w.fact(k.fact).text});
+  for (FactId f : s.pastLifeFacts)
+    if (cur == kNone || !w.knows(cur, f)) out.push_back({f, false, KnowledgeSource::Lived, w.fact(f).text});
+  return out;
+}
+
+Echoes PlayerApi::echoes() const {
+  Echoes e;
+  const World& w = sim_.world();
+  if (w.playerSoul == kNone) return e;
+  const SoulId sid = w.playerSoul;
+  const Soul& s = w.soul(sid);
+  for (PersonId id : w.living)
+    for (const auto& m : w.person(id).memories)
+      if (sys::isPastSelf(w, sid, m.subject)) e.rememberers.push_back({id, m.subject, m.impression, m.strength, m.hops});
+  for (const auto& r : w.records) {
+    if (r.destroyed || r.condition < w.cfg.knowledge.recordLegibleBelowCondition) continue;
+    if (!sys::isPastSelf(w, sid, r.subject) && !sys::isPastSelf(w, sid, r.author)) continue;
+    (r.kind == RecordKind::Headstone ? e.headstones : e.records).push_back(r.id);
+  }
+  for (const auto& h : s.homes) {
+    if (h.incarnation == s.current) continue;
+    const Building& b = w.building(h.building);
+    if (b.generation != h.generation || sys::stageOf(w, b) == BuildingStage::EmptyLot) continue;
+    if (std::find(e.homes.begin(), e.homes.end(), h.building) == e.homes.end()) e.homes.push_back(h.building);
+  }
+  for (PersonId id : w.living)
+    for (PersonId past : s.incarnations)
+      if (past != s.current && w.isDescendantOf(id, past, 10)) {
+        e.livingDescendants.push_back(id);
+        break;
+      }
+  return e;
+}
+
+} // namespace ih

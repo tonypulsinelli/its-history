@@ -1,0 +1,187 @@
+#pragma once
+// Plain data for everything the town holds. Entities are stored in vectors
+// and their id is their index, which keeps iteration order (and so the whole
+// simulation) deterministic.
+#include "ItsHistory/Types.h"
+
+#include <map>
+#include <string>
+#include <vector>
+
+namespace ih {
+
+struct Traits {
+  double sociability = 0.5;
+  double kindness = 0.5;
+  double ambition = 0.5;
+  double intelligence = 0.5;
+  double conscientiousness = 0.5;
+  double romanticism = 0.5; // drive to court and bond
+  double familyDesire = 0.5;
+};
+
+// One fact a character holds, and how they learned it.
+struct KnownFact {
+  FactId fact = kNone;
+  KnowledgeSource source = KnowledgeSource::Lived;
+  Day learnedOn = 0;
+};
+
+// What a person carries about someone who is gone (dead or moved away), or
+// about someone they only heard of through stories.
+struct Memory {
+  PersonId subject = kNone;
+  double impression = 0.0; // -1 hated .. +1 loved
+  double strength = 0.0;   // 0 forgotten .. 1 vivid
+  int hops = 0;            // 0 = knew them; 1 = heard from a parent; ...
+  PersonId toldBy = kNone;
+  std::vector<FactId> facts; // what the story is about (fades with retelling)
+  Day formedOn = 0;
+};
+
+struct Person {
+  PersonId id = kNone;
+  std::string firstName;
+  std::string lastName;
+  Sex sex = Sex::Female;
+  Day birthDay = 0;
+  Day deathDay = kNone;
+  std::string causeOfDeath;
+  bool emigrated = false;
+  Traits traits;
+
+  PersonId mother = kNone;
+  PersonId father = kNone;
+  std::vector<PersonId> children;
+  PersonId partner = kNone;
+  bool married = false;
+  HouseholdId household = kNone;
+  BuildingId workplace = kNone;
+  double education = 0.0;
+
+  // Pregnancy (carried by the mother).
+  Day pregnancyDue = kNone;
+  PersonId pregnancyFather = kNone;
+
+  SoulId soul = kNone; // set when this person is a player incarnation
+  RecordId headstone = kNone;
+
+  std::vector<KnownFact> knowledge;   // in learning order
+  std::vector<Memory> memories;
+  double uncanny = 0.0;               // others' sense this one "knows things"
+
+  bool alive() const { return deathDay == kNone && !emigrated; }
+  bool present() const { return alive(); }
+  double ageYears(Day today) const { return daysToYears(today - birthDay); }
+  std::string fullName() const { return firstName + " " + lastName; }
+};
+
+// Directed opinion of `from` about `to`. Relationships are two-sided.
+struct Opinion {
+  double affinity = 0.0;    // -1..1
+  double familiarity = 0.0; // 0..1
+  double romance = 0.0;     // 0..1
+  Day lastContact = 0;
+};
+
+struct Household {
+  HouseholdId id = kNone;
+  std::string familyName;
+  BuildingId home = kNone; // kNone = no home of their own (lodging)
+  std::vector<PersonId> members;
+  double wealth = 0.0;
+  bool dissolved = false;
+};
+
+struct Building {
+  BuildingId id = kNone;
+  BuildingKind kind = BuildingKind::House;
+  std::string name;
+  int workplaceDef = -1;      // index into TownConfig::workplaces
+  double condition = 100.0;   // 0..100
+  HouseholdId occupant = kNone;
+  bool open = true;           // workplaces/school: operating
+  Day builtOn = 0;
+  int generation = 0;         // bumps when an empty lot is rebuilt
+  std::vector<PersonId> pastOwners; // people who lived here, in order
+  BuildingStage stage(double ruinBelow, double lotBelow) const;
+};
+
+struct Record {
+  RecordId id = kNone;
+  RecordKind kind = RecordKind::Diary;
+  PersonId subject = kNone;
+  PersonId author = kNone;
+  BuildingId location = kNone;
+  Day writtenOn = 0;
+  std::string text;
+  std::vector<FactId> facts;
+  double condition = 100.0;
+  bool destroyed = false;
+  bool defaced = false;
+  // Dead letters: delivered to the author's soul's incarnation on this day.
+  Day deliverOn = kNone;
+  SoulId addressedSoul = kNone;
+  bool delivered = false;
+};
+
+// A chronicle entry. Every event in town is a fact characters can know.
+struct Fact {
+  FactId id = kNone;
+  Day day = 0;
+  FactKind kind = FactKind::Town;
+  double significance = 0.0; // 0..1, drives gossip and fading
+  std::string text;
+  std::vector<PersonId> actors;
+  SoulId causedBySoul = kNone; // player attribution
+};
+
+// Town-wide slow values that carry a culture across generations.
+struct TownCulture {
+  double trust = 0.5;
+  double romance = 0.5;
+  double prosperity = 0.5;
+  double fear = 0.2;
+  double memory = 0.5;
+};
+
+struct FailedBond {
+  Day day = 0;
+  PersonId a = kNone;
+  PersonId b = kNone;
+  SoulId causedBySoul = kNone; // kNone = natural causes
+};
+
+struct LedgerTotals {
+  int bondsPrevented = 0;
+  int bondsBroken = 0;
+  int sabotages = 0;
+  int insults = 0;
+  int childrenTotal = 0;
+  int diariesWritten = 0;
+  int slips = 0;
+};
+
+struct HomeRef {
+  BuildingId building = kNone;
+  int generation = 0;
+  PersonId incarnation = kNone;
+};
+
+struct Soul {
+  SoulId id = kNone;
+  std::vector<PersonId> incarnations;
+  PersonId current = kNone;
+  LedgerTotals ledger; // across all lives
+  LedgerTotals life;   // this life only
+  std::vector<std::string> achievements;
+  // Everything any past self knew: the Notebook's pencil sketches.
+  std::vector<FactId> pastLifeFacts;
+  // Buildings any incarnation lived in.
+  std::vector<HomeRef> homes;
+  int lastGapYears = 0;
+  std::string lastCausalRule;
+  bool hasAchievement(const std::string& name) const;
+};
+
+} // namespace ih

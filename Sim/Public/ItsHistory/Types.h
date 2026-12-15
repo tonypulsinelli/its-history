@@ -1,0 +1,85 @@
+// IT'S HISTORY - simulation core
+// Plain C++17, no engine dependencies, no exceptions, no RTTI, so it builds
+// headlessly and drops into an Unreal Engine 5 module unchanged.
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace ih {
+
+using PersonId = int32_t;
+using HouseholdId = int32_t;
+using BuildingId = int32_t;
+using RecordId = int32_t;
+using FactId = int32_t;
+using SoulId = int32_t;
+using Day = int32_t; // days since the town's founding (day 0)
+
+constexpr int32_t kNone = -1;
+
+// Calendar: 52 weeks of 7 days, so weekly ticks divide years exactly.
+constexpr int kDaysPerWeek = 7;
+constexpr int kWeeksPerYear = 52;
+constexpr int kDaysPerYear = kDaysPerWeek * kWeeksPerYear; // 364
+
+inline double daysToYears(Day d) { return double(d) / double(kDaysPerYear); }
+inline Day yearsToDays(double y) { return Day(y * kDaysPerYear); }
+
+enum class Sex : uint8_t { Female, Male };
+
+enum class LifeStage : uint8_t { Infant, Child, Adolescent, Adult, Elder };
+
+enum class BuildingKind : uint8_t { House, School, TownHall, Cemetery, Workplace };
+
+// Condition stages from the design bible (condition is 0..100).
+enum class BuildingStage : uint8_t { Pristine, Worn, Shabby, Derelict, Ruin, EmptyLot };
+
+enum class RecordKind : uint8_t {
+  BirthRecord,
+  DeathRecord,
+  MarriageRecord,
+  Deed,
+  Newspaper,
+  Diary,
+  Letter,
+  DeadLetter,
+  Headstone,
+};
+
+// How a character came to hold a fact. Drives dialogue gating.
+enum class KnowledgeSource : uint8_t { Lived, Told, Read, PublicRecord };
+
+enum class FactKind : uint8_t {
+  Birth,
+  Death,
+  Bond,
+  Breakup,
+  Wedding,
+  Conception,
+  Sabotage,
+  Insult,
+  Friendship,
+  Feud,
+  MovedIn,
+  MovedOut,
+  Building,
+  Diary,
+  Slip,
+  Town,
+  Achievement,
+  Reincarnation,
+};
+
+enum class RunState : uint8_t { NotStarted, Alive, Afterlife, Ended };
+
+enum class RunEnd : uint8_t { None, Extinction, NoBirths, Retired };
+
+const char* toString(BuildingStage s);
+const char* toString(BuildingKind k);
+const char* toString(RecordKind k);
+const char* toString(KnowledgeSource s);
+const char* toString(LifeStage s);
+
+} // namespace ih

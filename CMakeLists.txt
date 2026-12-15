@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.16)
+project(ItsHistory CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# The core is built the way Unreal builds modules: no exceptions, no RTTI.
+file(GLOB SIM_SOURCES CONFIGURE_DEPENDS Sim/Private/*.cpp)
+add_library(ItsHistorySim STATIC ${SIM_SOURCES})
+target_include_directories(ItsHistorySim PUBLIC Sim/Public PRIVATE Sim/Private)
+if(MSVC)
+  target_compile_options(ItsHistorySim PRIVATE /W4 /GR- /EHs-c- /fp:precise)
+  target_compile_definitions(ItsHistorySim PRIVATE _HAS_EXCEPTIONS=0)
+else()
+  # -ffp-contract=off: no fused multiply-add, so every compiler rounds the same way.
+  target_compile_options(ItsHistorySim PRIVATE -Wall -Wextra -Wpedantic -Wshadow -fno-exceptions -fno-rtti -ffp-contract=off)
+endif()
+
+add_executable(its_history_runner Runner/main.cpp Runner/Policies.cpp)
+target_link_libraries(its_history_runner PRIVATE ItsHistorySim)
+
+enable_testing()
+add_executable(its_history_tests Tests/TestMain.cpp Tests/SimTests.cpp Runner/Policies.cpp)
+target_link_libraries(its_history_tests PRIVATE ItsHistorySim)
+target_include_directories(its_history_tests PRIVATE Sim/Private Runner)
+add_test(NAME sim_tests COMMAND its_history_tests)

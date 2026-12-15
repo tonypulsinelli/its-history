@@ -1,0 +1,168 @@
+IT'S HISTORY - headless run. Seed 7, policy "saboteur".
+The town is founded in 1900: 114 residents in 35 households.
+
+==================================================================
+LIFE 1: Clara Dunn, born 1900 to Ruth Dunn and Leon Dunn
+  Home: 12 Elm Street (well kept)
+==================================================================
+  [1914] Ruth Dunn and Ray Ives split up amid ugly rumors
+  [1914] Clara Dunn was caught spreading rumors about Pearl Ives and Abel Ives
+  [1914] Clara Dunn was caught spreading rumors about Pearl Ives and Abel Ives
+  [1914] Clara Dunn was caught spreading rumors about Pearl Ives and Abel Ives
+  [1914] Clara Dunn was caught spreading rumors about Edith Bell and Otis Bell
+  [1914] Edith Bell and Otis Bell split up amid ugly rumors
+  [1914] Vera Ives and Wade Udall split up amid ugly rumors
+  [1914] Pearl Ives and Abel Ives split up amid ugly rumors
+  [1962] Clara Dunn died (Accident) at 62
+  ...and 440 more rumors and break-ups (--verbose to list)
+  Died 1962, Accident, aged 62. Children: 0. Remembered by 90 people. Reputation -0.97.
+  No headstone.
+  This life: 251 bonds prevented, 26 couples broken up, 5022 sabotages, 0 diaries.
+  The soul drifts. (Rolled gap: 65 years.)
+
+  ---- 67 years later ----  (1962 to 2030)
+  Population 92 -> 86. 43 births, 105 deaths, 50 weddings, 62 moved in, 7 left.
+    [1963] 12 Church Lane is now a ruin
+    [1964] Vera Ives died (Illness) at 68
+    [1966] Wade Udall died (Old age) at 71
+    [1968] Grace Ellery died (Old age) at 98
+    [1971] Schoolhouse closed down
+    [1988] Schoolhouse opened its doors
+    [2002] Schoolhouse closed down
+    [2011] Newspaper closed down
+    [2012] Schoolhouse opened its doors
+    [2025] Newspaper opened its doors
+  Town culture: trust 0.58, romance 0.68, prosperity 0.91, fear 0.35, memory 0.88
+
+==================================================================
+LIFE 2: Rose Jessop, born 2030 to Anna Jessop and Leon Jessop
+  Home: 10 Oak Avenue (well kept)
+==================================================================
+  Echoes of past lives found in this life:
+    Marta Finch remembers Clara Dunn (bitterly, a parent's story)
+    Records: 0 diary pages, 2 archive entries
+  [2036] Rose Jessop and Roy Orme became enemies
+  [2044] Rose Jessop was caught spreading rumors about Beatrice Kettle and Percy Abernathy
+  [2044] Lena Ives and Roy Orme split up amid ugly rumors
+  [2044] Rose Jessop was caught spreading rumors about June Dunn and Wade Orme
+  [2044] Beatrice Kettle and Percy Abernathy split up amid ugly rumors
+  [2044] Rose Jessop was caught spreading rumors about Beatrice Kettle and Percy Abernathy
+  [2044] Ida Jessop and Wes Ives split up amid ugly rumors
+  [2044] Rose Jessop was caught spreading rumors about June Dunn and Wade Orme
+  [2044] Elena Calloway and Ira Yoder split up amid ugly rumors
+  [2123] Rose Jessop died (Old age) at 93
+  ...and 584 more rumors and break-ups (--verbose to list)
+  Died 2123, Old age, aged 93. Children: 0. Remembered by 20 people. Reputation -0.72.
+      | HERE LIES Rose Jessop
+      | 2030 - 2123
+  This life: 212 bonds prevented, 25 couples broken up, 7415 sabotages, 0 diaries.
+  The soul drifts. (Rolled gap: 2 years.)
+
+  ---- 9 years later ----  (2123 to 2132)
+  Population 20 -> 26. 0 births, 5 deaths, 2 weddings, 9 moved in, 0 left.
+    [2123] 6 Main Street is now an empty lot
+    [2123] 2 Elm Street is now an empty lot
+    [2124] Hazel Orme died (Old age) at 74
+    [2124] 12 Oak Avenue is now an empty lot
+    [2124] 8 River Street is now a ruin
+    [2124] 4 Church Lane is now an empty lot
+    [2125] 114 New Road is now a ruin
+    [2126] Workshop is now a ruin
+    [2127] Dora Orme died (Old age) at 91
+    [2130] Faye Jessop died (Old age) at 82
+  Town culture: trust 0.24, romance 0.40, prosperity 0.80, fear 0.76, memory 0.89
+
+==================================================================
+LIFE 3: June Whitlock, born 2132 to Lottie Whitlock and Cyrus Whitlock
+  Home: 14 Elm Street (well kept)
+==================================================================
+  Echoes of past lives found in this life:
+    Ruth Abernathy remembers Rose Jessop (fondly, knew them)
+    Hank Orme remembers Rose Jessop (vaguely, knew them)
+    Pearl Kettle remembers Rose Jessop (vaguely, knew them)
+    Ida Whitlock remembers Rose Jessop (vaguely, knew them)
+    Dora Nash remembers Rose Jessop (vaguely, knew them)
+    Amos Dunn remembers Rose Jessop (bitterly, knew them)
+    ...and 4 more who remember
+    Headstone (condition 87%):
+      | HERE LIES Rose Jessop
+      | 2030 - 2123
+    Old home 10 Oak Avenue is a ruin, empty
+    Records: 0 diary pages, 3 archive entries
+  [2144] Achievement: Wrong About Me
+  [2144] Achievement: Here Lies Me
+  [2146] June Whitlock was caught spreading rumors about Ada Finch and Homer Marsh
+  [2146] June Whitlock was caught spreading rumors about Stella Whitlock and Roy Finch
+  [2146] Stella Whitlock and Roy Finch split up amid ugly rumors
+  [2146] June Whitlock was caught spreading rumors about Stella Whitlock and Roy Finch
+  [2146] Ada Finch and Homer Marsh split up amid ugly rumors
+  [2146] June Whitlock was caught spreading rumors about Roy Finch and Stella Whitlock
+  [2147] Stella Whitlock and Roy Finch split up amid ugly rumors
+  [2155] June Whitlock moved into 118 New Road
+  [2161] Stella Whitlock and Homer Marsh split up amid ugly rumors
+  [2169] Achievement: Ghost Town
+  [2210] June Whitlock died (Old age) at 78
+  ...and 80 more rumors and break-ups (--verbose to list)
+  Died 2210, Old age, aged 78. Children: 0. Remembered by 2 people. Reputation 0.54.
+      | HERE LIES June Whitlock
+      | 2132 - 2210
+      | Beloved by all who knew them
+  This life: 60 bonds prevented, 4 couples broken up, 1009 sabotages, 0 diaries.
+  The soul drifts. (Rolled gap: 36 years.)
+
+  ---- 26 years later ----  (2210 to 2237)
+  Population 2 -> 0. 0 births, 2 deaths, 0 weddings, 0 moved in, 0 left.
+    [2213] 2 River Street is now an empty lot
+    [2213] 4 River Street is now an empty lot
+    [2225] Roy Whitlock died (Old age) at 81
+    [2229] 126 New Road is now a ruin
+    [2231] 118 New Road is now a ruin
+    [2234] 126 New Road is now an empty lot
+    [2236] 118 New Road is now an empty lot
+    [2237] Percy Whitlock died (Old age) at 92
+    [2237] The last resident of the town is gone
+  Town culture: trust 0.47, romance 0.33, prosperity 0.27, fear 0.42, memory 0.61
+
+==================================================================
+RUN SUMMARY (1900 to 2237)
+  Lives lived: 3. Run end: the town died out.
+  Achievements: [Wrong About Me] [Here Lies Me] [Ghost Town] [Extinction]
+  Failed pair bonds in the 60 years before the last birth (2150): 57, 54 of them your doing.
+  Across all lives: 0 children, 523 bonds prevented, 55 couples broken up, 0 diaries.
+  Population by decade:
+    1900  121 #######################################
+    1910  149 ################################################
+    1920  150 ################################################
+    1930  147 ###############################################
+    1940  136 ############################################
+    1950  115 #####################################
+    1960   95 ##############################
+    1970   80 #########################
+    1980   78 #########################
+    1990   82 ##########################
+    2000   76 ########################
+    2010   71 #######################
+    2020   71 #######################
+    2030   90 #############################
+    2040   91 #############################
+    2050   90 #############################
+    2060   75 ########################
+    2070   77 #########################
+    2080   72 #######################
+    2090   63 ####################
+    2100   51 ################
+    2110   37 ############
+    2120   23 #######
+    2130   26 ########
+    2140   23 #######
+    2150   20 ######
+    2160   15 ####
+    2170   14 ####
+    2180    9 ##
+    2190    5 #
+    2200    4 #
+    2210    2 
+    2220    2 
+    2230    1 
+  Simulated 337 years in 0.71 s (408 people ever lived, 8050 facts, 1407 records).
+  State hash: 34a4f80aa55f46b8

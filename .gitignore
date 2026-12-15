@@ -4,3 +4,4 @@ out/
 *.user
 Binaries/
 Intermediate/
+build*/
