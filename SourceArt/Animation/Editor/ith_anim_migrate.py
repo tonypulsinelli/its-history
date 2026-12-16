@@ -64,6 +64,10 @@ ROOT_RULES = [
     ("/Game", "/Script/Chooser", "ChooserTable"),
     ("/Game", "/Script/IKRig", "IKRetargeter"),
     ("/Game", "/Script/IKRig", "IKRigDefinition"),
+    # GASP's runtime retarget AnimBPs (mannequin -> MetaHuman and other bodies). Not
+    # pulled in by the clips' closure, so ANM-03 found none after the first migrate.
+    ("/Game/Blueprints/RetargetedCharacters", "/Script/Engine", "AnimBlueprint"),
+    ("/Game/MetaHumans", "/Script/Engine", "AnimBlueprint"),
 ]
 
 MAX_PACKAGES = 6000  # GASP has ~1,000 clips; far more means the closure pulled in the whole sample
