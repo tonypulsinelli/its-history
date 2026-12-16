@@ -47,6 +47,7 @@ public class ItsHistoryBuild : ModuleRules
 		Define("IHB_SIM_LOT_OWNER", Where(SimApi, "HouseholdId lotOwner(BuildingId"));
 		Define("IHB_SIM_BUY_LOT", Where(SimApi, "bool buyLot(BuildingId"));
 		Define("IHB_SIM_MOVE_HOME", Where(SimApi, "bool moveHome(BuildingId"));
+		Define("IHB_SIM_MARK_BUILT", Where(SimApi, "void markBuilt(BuildingId"));
 	}
 
 	// Which class a signature sits in: 1 PlayerApi, 2 Simulation, 0 absent.

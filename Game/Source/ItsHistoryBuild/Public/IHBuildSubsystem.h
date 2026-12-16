@@ -154,6 +154,7 @@ private:
 	bool PermitPending(const FString& Key) const;
 	bool PayFromHousehold(int32 Household, double Amount); // false, nothing paid, if it can't
 	bool OwnsLot(int32 Household, int32 BuildingId) const;
+	void MarkFinishedHouses(); // sim's markBuilt for habitable plans on empty or ruined lots
 	FString KitPermitKey(int32 BuildingId, int32 Rooms, int32 Storeys) const;
 	void LoadData();
 	void LoadLots();

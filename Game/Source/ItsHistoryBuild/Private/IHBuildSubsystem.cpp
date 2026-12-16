@@ -38,6 +38,9 @@ THIRD_PARTY_INCLUDES_END
 #ifndef IHB_SIM_MOVE_HOME
 #define IHB_SIM_MOVE_HOME 0
 #endif
+#ifndef IHB_SIM_MARK_BUILT
+#define IHB_SIM_MARK_BUILT 0
+#endif
 
 namespace
 {
@@ -788,7 +791,9 @@ void UIHBuildSubsystem::HandleStepped()
 	const int64 Today = GetToday();
 	const int64 Since = LastSteppedDay;
 	LastSteppedDay = Today;
-	if (ActiveBuilding < 0 || Since < 0 || Today <= Since) return;
+	if (Since < 0 || Today <= Since) return;
+	MarkFinishedHouses();
+	if (ActiveBuilding < 0) return;
 	// A piece finishing or a permit coming through redraws the lot.
 	bool bChanged = false;
 	for (const ihb::Piece& P : PlanFor(ActiveBuilding).pieces) bChanged |= P.readyOn > Since && P.readyOn <= Today;
@@ -938,9 +943,9 @@ bool UIHBuildSubsystem::BuyLot(int32 BuildingId, FString& OutReason)
 	ih::Simulation* S = Sim->GetSimulation();
 #if IHB_SIM_BUY_LOT == 1
 	ih::PlayerApi Api(*S);
-	const bool bBought = Api.buyLot(BuildingId);
+	const bool bBought = Api.buyLot(BuildingId, double(GetLotPrice(BuildingId))); // the price the panel shows
 #else
-	const bool bBought = S->buyLot(BuildingId);
+	const bool bBought = S->buyLot(BuildingId, double(GetLotPrice(BuildingId)));
 #endif
 	if (!bBought)
 	{
@@ -1087,5 +1092,32 @@ bool UIHBuildSubsystem::MoveIn(int32 BuildingId, FString& OutReason)
 #else
 	OutReason = TEXT("Moving house isn't in the game yet.");
 	return false;
+#endif
+}
+
+void UIHBuildSubsystem::MarkFinishedHouses()
+{
+	// A house built on an empty or ruined lot counts as standing once it's
+	// habitable: the sim resets its condition (same generation, so the plan stays).
+#if IHB_SIM_MARK_BUILT
+	ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
+	if (!S) return;
+	const int64 Today = GetToday();
+	TArray<int32> Marked; // broadcast after the loop: listeners may read plans
+	for (auto& Entry : Plans)
+	{
+		FIHBuildingView View;
+		if (!Sim->GetBuilding(Entry.first, View)) continue;
+		if (View.Stage != EIHBuildingStage::EmptyLot && View.Stage != EIHBuildingStage::Ruin) continue;
+		if (!ihb::habitable(Entry.second, BuildCatalog, ihb::Day(Today))) continue;
+#if IHB_SIM_MARK_BUILT == 1
+		ih::PlayerApi Api(*S);
+		Api.markBuilt(Entry.first);
+#else
+		S->markBuilt(Entry.first);
+#endif
+		Marked.Add(Entry.first);
+	}
+	for (int32 Id : Marked) OnPlanChanged.Broadcast(Id);
 #endif
 }

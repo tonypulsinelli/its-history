@@ -110,8 +110,9 @@ before the build and refused as `CantAfford` if `spendOnBuilding` says no:
 | `IHB_SIM_PLAN_SET` | `void setBuildingPlanText(BuildingId, const std::string&)` |
 | `IHB_SIM_SPEND` | `bool spendOnBuilding(double amount)` (negative = refund to the player's household) |
 | `IHB_SIM_LOT_OWNER` | `HouseholdId lotOwner(BuildingId) const` (BLD-06: owner of a lot, lived in or not) |
-| `IHB_SIM_BUY_LOT` | `bool buyLot(BuildingId)` (BLD-06: charges `ihb::lotPrice`) |
+| `IHB_SIM_BUY_LOT` | `bool buyLot(BuildingId, double price)` (BLD-06: Build passes `ihb::lotPrice`; without it the sim charges its default) |
 | `IHB_SIM_MOVE_HOME` | `bool moveHome(BuildingId)` (BLD-06: Build checks `habitable()` first) |
+| `IHB_SIM_MARK_BUILT` | `void markBuilt(BuildingId)` (BLD-06: called each step for a habitable plan on an empty or ruined lot) |
 
 The subsystem talks to the sim only through those calls: it writes plans and
 spending to the sim once the SET and SPEND hooks exist, and otherwise reads
