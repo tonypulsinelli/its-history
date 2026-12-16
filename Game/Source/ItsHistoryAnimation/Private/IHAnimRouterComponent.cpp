@@ -192,6 +192,7 @@ void UIHAnimRouterComponent::Resolve()
 	else
 	{
 		ihanim::Intent In;
+		bool bHoldIdle = false;
 		In.verb = ToStd(Owner->ActivityAnim);
 		In.stage = Stage;
 		In.mood = MoodStr;
@@ -206,28 +207,41 @@ void UIHAnimRouterComponent::Resolve()
 			if (PartnerRole == EIHAnimRole::Partner)
 			{
 				// Side b plays the row the initiator resolved, so both halves match.
-				In.role = ihanim::Role::Partner;
+				// Rebuild the initiator's view of the pair and let the lib derive side b
+				// (ihanim::partnerIntent), so the UE path and the lib cannot drift.
 				const UIHAnimRouterComponent* Other = P->FindComponentByClass<UIHAnimRouterComponent>();
 				const FIHAnimState* OtherState = Other ? &Other->GetAnimState() : nullptr;
-				if (OtherState && OtherState->bValid && !OtherState->bLocomotion && !OtherState->bIdle
-					&& OtherState->Sync != EIHAnimSync::Solo && !OtherState->RowId.IsNone())
+				if (!OtherState || !OtherState->bValid || OtherState->bLocomotion)
 				{
-					In.verb = ToStd(OtherState->RowId);
+					// The initiator has not resolved an activity yet: hold idle rather than
+					// play our own ActivityAnim as side b. Its Resolve() re-resolves us.
+					bHoldIdle = true;
 				}
-				else if (OtherState && !OtherState->bLocomotion && OtherState->bIdle)
+				else if (OtherState->bIdle || OtherState->Sync != EIHAnimSync::Solo)
 				{
-					// The initiator's activity was refused (it holds its idle): refuse side b too.
-					In.verb.clear();
+					ihanim::Intent Init;
+					Init.stage = In.partnerStage;
+					Init.heightCm = In.partnerHeightCm;
+					Init.hasPartner = true;
+					Init.partnerStage = Stage;
+					Init.partnerHeightCm = HeightCm;
+					ihanim::Resolution InitRes;
+					// bIdle on an activity: the initiator was refused, so side b is refused too.
+					InitRes.ok = !OtherState->bIdle && !OtherState->RowId.IsNone();
+					InitRes.row = InitRes.ok ? ToStd(OtherState->RowId) : std::string();
+					In = ihanim::partnerIntent(Init, InitRes, MoodStr, MoodIntensity);
+					In.hasCane = bHasCane;
 				}
+				// A solo row on the initiator: no side b, this person plays its own activity.
 			}
 		}
 		Next.bLocomotion = false;
 		Next.bIdle = false;
-		R = ihanim::resolve(*Cat, In);
+		if (!bHoldIdle) R = ihanim::resolve(*Cat, In);
 		if (!R.ok)
 		{
 			// Nothing fits, or a content rule refused the only fit: stand in the stage idle.
-			if (!bWarnedRefused)
+			if (!bHoldIdle && !bWarnedRefused)
 			{
 				UE_LOG(LogIHAnimRouter, Verbose, TEXT("%s: %s"), *GetNameSafe(Owner), UTF8_TO_TCHAR(R.why.c_str()));
 				bWarnedRefused = true;
@@ -263,7 +277,28 @@ void UIHAnimRouterComponent::Resolve()
 	{
 		CurrentClip = Next.bValid ? Sub->FindClip(Next.RowId, FName(UTF8_TO_TCHAR(ihanim::toString(R.clipStage))), Next.Role) : nullptr;
 	}
+	const bool bPairChanged = Next.RowId != State.RowId || Next.bValid != State.bValid || Next.Role != State.Role
+		|| Next.bIdle != State.bIdle || Next.bLocomotion != State.bLocomotion;
 	State = Next;
+
+	// The initiator's row changed: side b must follow now, not at its next tick.
+	// The guard stops two routers from re-resolving each other in a loop.
+	static bool GNotifyingPartner = false;
+	if (bPairChanged && PartnerRole == EIHAnimRole::Initiator && !GNotifyingPartner)
+	{
+		if (AIHCharacter* P = Partner.Get())
+		{
+			if (UIHAnimRouterComponent* Other = P->FindComponentByClass<UIHAnimRouterComponent>())
+			{
+				if (Other != this && Other->PartnerRole == EIHAnimRole::Partner)
+				{
+					GNotifyingPartner = true;
+					Other->Resolve();
+					GNotifyingPartner = false;
+				}
+			}
+		}
+	}
 }
 
 FIHAnimDeathPlan UIHAnimRouterComponent::MakeDeathPlan(EIHDeathKind Kind, bool bInBed) const

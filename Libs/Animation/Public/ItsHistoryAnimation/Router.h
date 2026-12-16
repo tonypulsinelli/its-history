@@ -30,7 +30,7 @@ struct Intent {
   double heightCm = 175, partnerHeightCm = 175;
   // Partner: `verb` is the row the initiator resolved. It is matched exactly (no
   // mood/alias/cane swap) so both people play the same row; content rules still
-  // apply to this person's own stage. Ignored (-> Initiator) on solo rows.
+  // apply to this person's own stage (and the partner's). Ignored (-> Initiator) on solo rows.
   Role role = Role::Initiator;
 };
 
@@ -63,7 +63,9 @@ Intent partnerIntent(const Intent& initiator, const Resolution& initiatorRes, co
                      double partnerMoodIntensity);
 
 // ok=false when no row fits, or when the only fit is an adult-only or romance
-// clip borrowed for a younger stage (content rule; `why` says so).
+// clip borrowed for a younger stage (content rule; `why` says so). With a partner
+// (hasPartner), the same rule is checked for partnerStage too: nobody plays a
+// romance or adult-only row toward a partner it would be refused for.
 Resolution resolve(const Catalog& cat, const Intent& in);
 
 // ---- Locomotion ------------------------------------------------------------

@@ -137,6 +137,12 @@ static void heightBands() {
   CHECK(heightBandFor(Stage::Child, 135, Stage::Child, 120) == HeightBand::Same);
   CHECK(heightBandFor(Stage::Toddler, 85, Stage::Toddler, 80) == HeightBand::Same);
   CHECK(heightBandFor(Stage::Teen, 165, Stage::Child, 150) == HeightBand::AdultChild);
+  // Equal heights: the younger stage counts as shorter, whichever side it is on.
+  CHECK(heightBandFor(Stage::Teen, 150, Stage::Child, 150) == HeightBand::AdultChild);
+  CHECK(heightBandFor(Stage::Child, 150, Stage::Teen, 150) == HeightBand::AdultChild);
+  CHECK(heightBandFor(Stage::Adult, 100, Stage::Toddler, 100) == HeightBand::AdultToddler);
+  CHECK(heightBandFor(Stage::Toddler, 100, Stage::Adult, 100) == HeightBand::AdultToddler);
+  CHECK(heightBandFor(Stage::Elder, 165, Stage::Adult, 165) == heightBandFor(Stage::Adult, 165, Stage::Elder, 165));
 
   Intent in;
   in.verb = "social_hug"; in.stage = Stage::Adult; in.hasPartner = true;
@@ -222,15 +228,31 @@ static void partnerContentRules() {
       Resolution a = resolve(g_cat, in);
       Resolution b = resolve(g_cat, partnerIntent(in, a, "neutral", 0.5));
       if (std::strcmp(id, "social_slow_dance") == 0 && m == Stage::Teen) {
-        CHECK(b.ok && b.role == Role::Partner);  // slow dance lists teens
+        CHECK(a.ok && a.role == Role::Initiator);  // slow dance lists teens
+        CHECK(b.ok && b.role == Role::Partner);
         continue;
       }
-      CHECK(!b.ok && b.row.empty() && b.why.find("refused") != std::string::npos);
+      // The adult initiator is refused too: never a romance row toward a minor.
+      CHECK(!a.ok && a.row.empty() && a.why.find("partner") != std::string::npos);
+      CHECK(!b.ok && b.row.empty());
     }
   // Adult-only (non-romance) paired rows: a minor partner never borrows the adult clip.
   Intent in = pairIntent("work_clinic_checkup", Stage::Adult, 175, Stage::Child, 130);
+  CHECK(!resolve(g_cat, in).ok);  // the adult side is refused as well
   Resolution b = resolve(g_cat, partnerIntent(in, resolve(g_cat, in), "neutral", 0.5));
-  CHECK(!b.ok && b.why.find("refused") != std::string::npos);
+  CHECK(!b.ok);
+  // Positive: two adults play the romance row on both sides.
+  for (const char* id : romance) {
+    in = pairIntent(id, Stage::Adult, 175, Stage::YoungAdult, 168);
+    Resolution ra = resolve(g_cat, in);
+    Resolution rb = resolve(g_cat, partnerIntent(in, ra, "neutral", 0.5));
+    CHECK(ra.ok && ra.role == Role::Initiator);
+    CHECK(rb.ok && rb.role == Role::Partner && rb.row == ra.row);
+  }
+  // Both sides check the content rule directly too (an adult partner of a minor initiator).
+  in = pairIntent("social_kiss_romantic", Stage::Adult, 175, Stage::Teen, 160);
+  in.role = Role::Partner;
+  CHECK(!resolve(g_cat, in).ok);
   // Everyday paired rows still stretch for a child partner (handshake teen clip), as role b.
   in = pairIntent("social_greet_handshake", Stage::Adult, 175, Stage::Child, 130);
   b = resolve(g_cat, partnerIntent(in, resolve(g_cat, in), "neutral", 0.5));

@@ -33,7 +33,9 @@ void push(std::vector<std::string>& v, const std::string& s) {
 }  // namespace
 
 HeightBand heightBandFor(Stage a, double heightA, Stage b, double heightB) {
-  bool aTaller = heightA >= heightB;
+  // Equal heights: the younger stage is the shorter one, so the answer does not
+  // depend on argument order.
+  bool aTaller = heightA > heightB || (heightA == heightB && a >= b);
   Stage shortS = aTaller ? b : a, tallS = aTaller ? a : b;
   double tall = aTaller ? heightA : heightB, shortH = aTaller ? heightB : heightA;
   double ratio = shortH > 1 ? tall / shortH : 99.0;
@@ -54,6 +56,14 @@ static bool isRomance(const Row& r) {
   for (const char* p : kRomance)
     if (r.id.compare(0, std::strlen(p), p) == 0) return true;
   return false;
+}
+
+// Content rule for one person's stage: a minor never borrows an adult-only clip,
+// and romance rows never stretch to a stage they don't list.
+static bool allowedFor(const Row& r, Stage s) {
+  if (r.covers(s)) return true;
+  Stage clip = nearestCovered(r, s);
+  return !((s <= Stage::Teen && clip >= Stage::YoungAdult) || isRomance(r));
 }
 
 const char* toString(Role r) { return r == Role::Partner ? "b" : "a"; }
@@ -116,10 +126,14 @@ Resolution resolve(const Catalog& cat, const Intent& in) {
 
   r.exactStage = pick->covers(in.stage);
   r.clipStage = r.exactStage ? in.stage : nearestCovered(*pick, in.stage);
-  // Content rule: a minor never borrows an adult-only clip, and romance rows
-  // never stretch to a stage they don't list.
-  if (!r.exactStage && ((in.stage <= Stage::Teen && r.clipStage >= Stage::YoungAdult) || isRomance(*pick))) {
+  // Content rule, for this person's stage and, with a partner, for the partner's:
+  // nobody plays a romance or adult-only row toward someone it isn't for.
+  if (!allowedFor(*pick, in.stage)) {
     r.why += std::string("refused: ") + pick->id + " is not for " + toString(in.stage);
+    return r;
+  }
+  if (in.hasPartner && !allowedFor(*pick, in.partnerStage)) {
+    r.why += std::string("refused: ") + pick->id + " is not for a " + toString(in.partnerStage) + " partner";
     return r;
   }
   r.ok = true;

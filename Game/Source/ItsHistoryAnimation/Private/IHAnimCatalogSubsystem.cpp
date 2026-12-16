@@ -113,8 +113,11 @@ UAnimSequenceBase* UIHAnimCatalogSubsystem::FindClip(FName RowId, FName StageTok
 	if (ClipMisses.Contains(Key)) return nullptr;
 
 	// Side b of a paired/group row has its own clip; only a solo row may reuse side a's.
+	// Without the catalog we can't tell a solo row from a paired one: return null
+	// (uncached, so it resolves once the catalog loads) rather than borrow side a.
+	if (bPartner && !Catalog.IsValid()) return nullptr;
 	bool bPairedRow = false;
-	if (bPartner && Catalog.IsValid())
+	if (bPartner)
 	{
 		const ihanim::Row* CatRow = Catalog->find(std::string(TCHAR_TO_UTF8(*Row)));
 		bPairedRow = CatRow && CatRow->sync != ihanim::Sync::Solo;
