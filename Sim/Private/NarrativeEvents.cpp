@@ -158,6 +158,20 @@ bool knownValue(const std::string& v) {
 
 bool recordKindFrom(const std::string& s, RecordKind& out);
 
+// True if lhs is opinion(a->b).field and a or b is exactly "other". Roles are
+// compared whole: opinion(mother->father) names no other, though "mother->"
+// ends in "other->".
+bool opinionNamesOther(const std::string& lhs) {
+  if (lhs.compare(0, 8, "opinion(") != 0) return false;
+  const size_t close = lhs.find(").");
+  if (close == std::string::npos) return false;
+  const std::string inner = lhs.substr(8, close - 8);
+  const size_t arrow = inner.find("->");
+  if (arrow == std::string::npos) return false;
+  return inner.substr(0, arrow) == "other" || inner.substr(arrow + 2) == "other";
+}
+
+
 // Compiles one condition string. Returns false if the director can't read it.
 // What a condition may name besides config values: landmark ids from town.json.
 struct CondEnv {
@@ -1325,8 +1339,7 @@ bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfi
     // Conditions about {other} need someone cast as other.
     if (d.live && d.castOther.empty())
       for (const auto& ec : d.when)
-        if (ec.lhs.compare(0, 6, "other.") == 0 || ec.lhs.find("->other") != std::string::npos ||
-            ec.lhs.find("other->") != std::string::npos || ec.lhs == "otherWasPreviousPartner" ||
+        if (ec.lhs.compare(0, 6, "other.") == 0 || opinionNamesOther(ec.lhs) || ec.lhs == "otherWasPreviousPartner" ||
             ec.lhs == "otherIsGrandchild" || ec.lhs == "otherNotPartner" || ec.lhs == "otherIsPartner" ||
             ec.lhs == "otherDiedWithin" || (ec.lhs == "workplaceIs" && !ec.list.empty() && ec.list[0] == "other") ||
             (ec.kind == EventCond::InSet && ec.lhs == "other")) {

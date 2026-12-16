@@ -1,5 +1,6 @@
 #include "ItsHistory/Simulation.h"
 #include "Policies.h"
+#include "NarrativeText.h"
 #include "Systems.h"
 #include "TestFramework.h"
 
@@ -845,6 +846,30 @@ TEST_CASE(a_chosen_life_event_risk_is_rolled_by_the_sim_as_an_accident) {
   CHECK(!p.alive());
   CHECK(p.deathKind == DeathKind::Accident);
   CHECK(p.causeOfDeath == "Fall");
+}
+
+// opinion(mother->father) names no "other": "mother->" only ends in "other->".
+TEST_CASE(opinion_roles_are_compared_whole_not_by_substring) {
+  const char* events = R"({
+  "schema": "its-history/narrative/life_events@1",
+  "events": [
+    { "id": "t_parents", "stage": "Child", "ageRange": [3, 12],
+      "trigger": { "when": ["opinion(mother->father).affinity < 0.1"] }, "text": "x" },
+    { "id": "t_other_uncast", "stage": "Child", "ageRange": [3, 12],
+      "trigger": { "when": ["opinion(other->self).affinity < 0"] }, "text": "x" },
+    { "id": "t_self_other_uncast", "stage": "Child", "ageRange": [3, 12],
+      "trigger": { "when": ["opinion(self->other).affinity < 0"] }, "text": "x" } ]
+})";
+  NarrativeBank bank;
+  std::string err;
+  CHECK(sys::loadLifeEvents(bank, events, SimConfig{}, err));
+  CHECK(bank.events.size() == 3);
+  if (bank.events.size() != 3) return;
+  CHECK(bank.events[0].live);
+  CHECK(bank.events[0].notLiveWhy.empty());
+  CHECK(!bank.events[1].live);
+  CHECK(!bank.events[2].live);
+  CHECK(bank.events[2].notLiveWhy == "conditions on other, but no cast for other");
 }
 
 TEST_CASE(death_stage_life_events_skip_a_suicide) {
