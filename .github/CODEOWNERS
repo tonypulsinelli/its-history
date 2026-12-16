@@ -1,0 +1,46 @@
+# Who owns what in It's History (a game by Apoth/TP).
+# GitHub only accepts real accounts here, so every line names @tonypulsinelli
+# (the human reviewer of record). The studio in the comment is the owner that
+# builds there; Docs/STUDIOS.md is the full map and the rules for crossing it.
+# Later lines win, so the catch-all comes first.
+
+*                                   @tonypulsinelli   # Production (Ops) — anything unmapped
+
+# Simulation core studio
+/Sim/                               @tonypulsinelli   # Sim
+/Runner/                            @tonypulsinelli   # Sim
+/Tests/                             @tonypulsinelli   # Sim
+/Config/                            @tonypulsinelli   # Sim
+/CMakeLists.txt                     @tonypulsinelli   # Sim
+/Docs/SIMULATION.md                 @tonypulsinelli   # Sim
+
+# UE5 vertical slice studio (owns the Unreal project and every integration point)
+/Game/                              @tonypulsinelli   # Slice
+/Game/Config/                       @tonypulsinelli   # Slice + Tony sign-off (engine ini is a Gate 2 change)
+/Game/Source/ItsHistorySim/         @tonypulsinelli   # Slice + Sim (UE wrapper around Sim/)
+
+# Content studios: each owns one folder under Game/Content/ItsHistory and its source art
+/Game/Content/ItsHistory/World/     @tonypulsinelli   # World art
+/SourceArt/World/                   @tonypulsinelli   # World art
+/Game/Content/ItsHistory/Characters/ @tonypulsinelli  # Characters
+/SourceArt/Characters/              @tonypulsinelli   # Characters
+/Libs/Characters/                   @tonypulsinelli   # Characters
+/Data/Characters/                   @tonypulsinelli   # Characters
+/Game/Content/ItsHistory/UI/        @tonypulsinelli   # UI
+/Game/Source/ItsHistoryUI/          @tonypulsinelli   # UI
+/SourceArt/UI/                      @tonypulsinelli   # UI
+/Game/Content/ItsHistory/Narrative/ @tonypulsinelli   # Narrative
+/Data/Narrative/                    @tonypulsinelli   # Narrative
+/Game/Content/ItsHistory/Audio/     @tonypulsinelli   # Audio
+/SourceArt/Audio/                   @tonypulsinelli   # Audio
+/Libs/Audio/                        @tonypulsinelli   # Audio
+/Data/Audio/                        @tonypulsinelli   # Audio
+
+# Any other studio's runtime library or data follows the same pattern: /Libs/<Studio>/, /Data/<Studio>/
+
+# Production (Ops)
+/.github/                           @tonypulsinelli   # Ops
+/.gitattributes                     @tonypulsinelli   # Ops
+/Docs/STUDIOS.md                    @tonypulsinelli   # Ops
+/Docs/ROADMAP.md                    @tonypulsinelli   # Ops
+/Docs/Studios/                      @tonypulsinelli   # each studio writes its own page
