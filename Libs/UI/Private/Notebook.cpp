@@ -1,0 +1,94 @@
+// The Notebook: ink (this life, usable), pencil (past lives only), omens.
+#include "UICommon.h"
+
+namespace ih {
+namespace ui {
+
+const char* inkHint(FactKind k) {
+  switch (k) {
+    case FactKind::Birth: return "Birth records are kept at the town hall.";
+    case FactKind::Death: return "Find the headstone, or the death record at the town hall.";
+    case FactKind::Wedding: return "Marriage records are kept at the town hall.";
+    case FactKind::Bond:
+    case FactKind::Breakup:
+    case FactKind::Conception: return "Ask someone who knew them. Family remembers.";
+    case FactKind::Friendship:
+    case FactKind::Feud: return "Ask around. Someone who was there may tell the story.";
+    case FactKind::Sabotage:
+    case FactKind::Insult: return "Scandals travel. Listen to the gossip, or ask the people involved.";
+    case FactKind::MovedIn:
+    case FactKind::MovedOut: return "Deeds are kept at the town hall. Or visit the house.";
+    case FactKind::Building: return "Go and look at the place.";
+    case FactKind::Diary: return "Find the diary. It may still be in the house.";
+    case FactKind::Slip: return "Someone saw it happen. Ask around.";
+    case FactKind::Town: return "Old newspapers at the town hall may mention it.";
+    case FactKind::Achievement:
+    case FactKind::Reincarnation: return "Only you will ever know this.";
+  }
+  return "Find someone, or something, that remembers.";
+}
+
+NotebookVM buildNotebook(const World& w, SoulId soul, const std::vector<OmenInput>& omens, const NotebookOptions& opt) {
+  NotebookVM vm;
+  vm.birthChoiceCap = opt.birthChoiceCap < 0 ? 0 : opt.birthChoiceCap;
+  for (const OmenInput& o : omens) {
+    OmenVM ov;
+    ov.id = o.id;
+    ov.kind = o.kind;
+    ov.kindLabel = toString(o.kind);
+    ov.text = safeText(o.text);
+    ov.fulfilled = o.fulfilled;
+    vm.fulfilledOmens += o.fulfilled ? 1 : 0;
+    vm.omens.push_back(ov);
+  }
+  vm.birthChoiceCount = std::min(vm.fulfilledOmens, vm.birthChoiceCap);
+  if (!detail::validSoulId(w, soul)) return vm;
+  vm.valid = true;
+
+  // Same split as PlayerApi::notebook(): ink = what the current character
+  // holds; pencil = past-life facts the character doesn't hold.
+  const Soul& s = w.soul(soul);
+  const PersonId cur = s.current;
+  if (cur != kNone) {
+    const auto& knowledge = w.person(cur).knowledge;
+    for (size_t i = knowledge.size(); i-- > 0;) {
+      const KnownFact& k = knowledge[i];
+      const Fact& f = w.fact(k.fact);
+      NotebookEntryVM e;
+      e.fact = f.id;
+      e.ink = true;
+      e.kind = f.kind;
+      e.source = k.source;
+      e.stamp = sourceStamp(k.source);
+      e.text = displayFactText(w, f);
+      e.learnedOn = k.learnedOn;
+      e.learnedDate = formatMonthYear(w, k.learnedOn);
+      e.bSelectable = true;
+      vm.ink.push_back(e);
+    }
+  }
+  for (FactId id : s.pastLifeFacts) {
+    if (cur != kNone && w.knows(cur, id)) continue;
+    const Fact& f = w.fact(id);
+    NotebookEntryVM e;
+    e.fact = id;
+    e.ink = false;
+    e.kind = f.kind;
+    e.stamp = "PAST LIFE";
+    e.text = displayFactText(w, f);
+    e.learnedOn = f.day;
+    e.learnedDate = formatMonthYear(w, f.day);
+    e.hint = inkHint(f.kind);
+    e.bSelectable = false;
+    vm.pencil.push_back(e);
+  }
+  std::stable_sort(vm.pencil.begin(), vm.pencil.end(), [&](const NotebookEntryVM& a, const NotebookEntryVM& b) {
+    const double sa = w.fact(a.fact).significance, sb = w.fact(b.fact).significance;
+    if (sa != sb) return sa > sb;
+    return a.fact > b.fact;
+  });
+  return vm;
+}
+
+} // namespace ui
+} // namespace ih

@@ -1,0 +1,317 @@
+// The UI's door into the game. Reads the town only through ItsHistorySim's
+// contract (UIHSimSubsystem and the IHTypes.h views; Docs/INTEGRATION.md),
+// turns it into the view models in IhUITypes.h, and drives the screens.
+//
+// - Initialize depends on UIHSimSubsystem and binds its delegates. World::onFact
+//   and World::onAchievement belong to UIHSimSubsystem: never bound here.
+// - Verbs come from UIHSimSubsystem::GetVerbsFor(GetFocus()) and are performed
+//   only through AIHPlayerController::ChooseVerb (the character walks there first).
+// - Time speed goes through UIHSimSubsystem::SetSpeed / TogglePause.
+// - The HUD screen calls SetUIOwnsHud(true) while it is up.
+// - With IH_UI_USE_RAW_SIM (default 0, see ItsHistoryUI.Build.cs) the Libs/UI
+//   builders add detail from the raw ih::Simulation (GetSimulation()); they never
+//   run while the phase is TimeSkip, and the time-skip "before" snapshot is
+//   captured when the Dying beat starts.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "IHSimSubsystem.h"
+#include "IHTypes.h"
+#include "IhUITypes.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+
+#include "IhUISubsystem.generated.h"
+
+class APlayerController;
+class UEnhancedInputComponent;
+class UIhActivatableScreen;
+class UIhHudViewModel;
+class UIhNotebookViewModel;
+class UIhPeopleViewModel;
+class UIhPrimaryLayout;
+class UIhUITheme;
+class UIhWheelViewModel;
+class UInputAction;
+class UInputMappingContext;
+struct FInputActionValue;
+struct FIhUIRawState;
+namespace ih
+{
+	class Simulation;
+	struct Fact;
+}
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnHudChanged, const FIhHudVM&, Hud);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FIhOnNotebookChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FIhOnWheelChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnOmen, const FIhOmenVM&, Omen);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnAchievementShown, const FIhAchievementVM&, Achievement);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnNews, const FIHFactView&, Fact);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIhOnVerbResult, const FIHVerbOption&, Verb, const FIHVerbResult&, Result);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnDeath, const FIhDeathVM&, Death);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnTimeSkipReady, const FIhTimeSkipVM&, TimeSkip);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnReborn, const FIhRebirthVM&, Rebirth);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnRunEnded, const FIhDeathVM&, LastDeath);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FIhOnAccessibilityChanged);
+
+// Screens the subsystem knows how to open (classes from UIhUISettings).
+UENUM(BlueprintType)
+enum class EIhScreen : uint8
+{
+	Hud,
+	Wheel,
+	Notebook,
+	LifeOverview,
+	Death,
+	TimeSkip,
+	Rebirth,
+	Achievements,
+	Settings
+};
+
+UCLASS(DisplayName = "It's History UI Subsystem")
+class ITSHISTORYUI_API UIhUISubsystem : public UGameInstanceSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	UIhUISubsystem();
+	virtual ~UIhUISubsystem() override;
+
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	UFUNCTION(BlueprintPure, Category = "It's History|UI")
+	UIHSimSubsystem* GetSimSubsystem() const { return SimSubsystem; }
+
+	// --- time (forwarded to UIHSimSubsystem) ------------------------------------
+	UFUNCTION(BlueprintCallable, Category = "It's History|Time")
+	void SetSpeed(EIHSpeed Speed);
+
+	UFUNCTION(BlueprintCallable, Category = "It's History|Time")
+	void TogglePause();
+
+	// Screens with bPausesGame push/pop these: the clock pauses while any is
+	// open and the previous speed comes back when the last one closes.
+	void PushPause();
+	void PopPause();
+
+	// New run from the title screen: sets the life-length preset, then
+	// UIHSimSubsystem::StartNewRun(Seed).
+	UFUNCTION(BlueprintCallable, Category = "It's History|Run")
+	void StartNewRun(EIHLifePreset LifeLength, int32 Seed = 0);
+
+	// --- verbs (performed only through AIHPlayerController::ChooseVerb) -------
+	// The wheel for the current focus (UIHSimSubsystem::GetFocus()).
+	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
+	void RefreshWheel();
+
+	// Hands the verb to the player controller (walk there, then DoVerb). The
+	// result arrives later through OnVerbResult. False if it can't be chosen.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
+	bool ChooseVerb(const FIHVerbOption& Verb);
+
+	// A topic from the wheel's topic list. Gated (pencil) topics are refused.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
+	bool ChooseTopic(int32 FactId);
+
+	// Life-card stances (UIHSimSubsystem::SetOpenToRomance / SetTryingForChild).
+	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
+	void SetOpenToRomance(bool bOpen);
+	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
+	void SetTryingForChild(bool bTrying);
+
+	// --- engine-owned inputs ------------------------------------------------------
+	// Needs (0..1). Neither the sim nor the contract has needs yet; a gameplay
+	// system may feed them. Below 0.2 a need is flagged critical.
+	UFUNCTION(BlueprintCallable, Category = "It's History|UI")
+	void SetNeeds(float Hunger, float Energy, float Hygiene, float Social, float Fun, float Purpose);
+
+	// People near the character, nearest first (HUD nearby list, echo pulse).
+	UFUNCTION(BlueprintCallable, Category = "It's History|UI")
+	void SetNearbyPeople(const TArray<int32>& PersonIds);
+
+	// --- omens (this life's rare events; fed by gameplay) ---------------------------
+	UFUNCTION(BlueprintCallable, Category = "It's History|Omens")
+	void PushOmen(const FIhOmenVM& Omen);
+	UFUNCTION(BlueprintCallable, Category = "It's History|Omens")
+	void FulfillOmen(int32 OmenId);
+	// Called automatically at the start of every life.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Omens")
+	void ClearOmens();
+	UFUNCTION(BlueprintCallable, Category = "It's History|Omens")
+	void DismissOmenToast();
+	UFUNCTION(BlueprintPure, Category = "It's History|Omens")
+	int32 GetBirthChoiceCount() const;
+
+	// --- reads ------------------------------------------------------------------------
+	UFUNCTION(BlueprintPure, Category = "It's History|UI")
+	FIhHudVM GetHud() const { return LastHud; }
+
+	// Rebuilds only the clock and date (the HUD calls this a few times a second;
+	// the sim steps weekly but the visual day moves every frame).
+	UFUNCTION(BlueprintCallable, Category = "It's History|UI")
+	void RefreshClock();
+
+	UFUNCTION(BlueprintCallable, Category = "It's History|UI")
+	TArray<FIhAchievementVM> GetAchievements() const;
+
+	UFUNCTION(BlueprintPure, Category = "It's History|Life")
+	FIhDeathVM GetLastDeath() const { return LastDeath; }
+	UFUNCTION(BlueprintPure, Category = "It's History|Life")
+	FIhTimeSkipVM GetLastTimeSkip() const { return LastTimeSkip; }
+	UFUNCTION(BlueprintPure, Category = "It's History|Life")
+	FIhRebirthVM GetLastRebirth() const { return LastRebirth; }
+
+	UFUNCTION(BlueprintPure, Category = "It's History|UI")
+	FIhPalette GetActivePalette() const;
+
+	UFUNCTION(BlueprintCallable, Category = "It's History|UI")
+	void RefreshAll();
+
+	// Screens call these while they are up, so the costly lists are rebuilt only when seen.
+	void SetNotebookVisible(bool bVisible);
+	void SetPeopleVisible(bool bVisible);
+
+	// The HUD screen calls this on activate (true) and deactivate (false):
+	// forwards to UIHSimSubsystem::SetUIOwnsHud so the placeholder HUD stops drawing.
+	void SetHudActive(bool bActive);
+
+	// The wheel screen calls this while it is up: adds/removes the wheel's
+	// confirm / cancel / stick mapping context (same priority as the main one).
+	void SetWheelInputActive(bool bActive);
+
+	// --- layout and screens ---------------------------------------------------------
+	// Creates the root layout for a local player, adds it to the viewport, adds
+	// the input mapping context and pushes the HUD.
+	UFUNCTION(BlueprintCallable, Category = "It's History|UI")
+	UIhPrimaryLayout* CreatePrimaryLayout(APlayerController* Owner, TSubclassOf<UIhPrimaryLayout> LayoutClass);
+
+	UFUNCTION(BlueprintPure, Category = "It's History|UI")
+	UIhPrimaryLayout* GetPrimaryLayout() const;
+
+	// Pushes the screen (class from UIhUISettings) on its layer. Returns the
+	// open one if it is already up.
+	UFUNCTION(BlueprintCallable, Category = "It's History|UI")
+	UIhActivatableScreen* OpenScreen(EIhScreen Screen);
+
+	UFUNCTION(BlueprintCallable, Category = "It's History|UI")
+	void CloseScreen(EIhScreen Screen);
+
+	UFUNCTION(BlueprintCallable, Category = "It's History|UI")
+	void ToggleScreen(EIhScreen Screen);
+
+	UFUNCTION(BlueprintPure, Category = "It's History|UI")
+	UIhActivatableScreen* GetOpenScreen(EIhScreen Screen) const;
+
+	// --- view models and events -------------------------------------------------------
+	UPROPERTY(BlueprintReadOnly, Transient, Category = "It's History|ViewModels")
+	TObjectPtr<UIhHudViewModel> HudViewModel;
+	UPROPERTY(BlueprintReadOnly, Transient, Category = "It's History|ViewModels")
+	TObjectPtr<UIhNotebookViewModel> NotebookViewModel;
+	UPROPERTY(BlueprintReadOnly, Transient, Category = "It's History|ViewModels")
+	TObjectPtr<UIhPeopleViewModel> PeopleViewModel;
+	UPROPERTY(BlueprintReadOnly, Transient, Category = "It's History|ViewModels")
+	TObjectPtr<UIhWheelViewModel> WheelViewModel;
+
+	// Colours and fonts. Loaded from UIhUISettings::Theme; may be replaced.
+	UPROPERTY(BlueprintReadWrite, Transient, Category = "It's History|UI")
+	TObjectPtr<UIhUITheme> Theme;
+
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnHudChanged OnHudChanged;
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnNotebookChanged OnNotebookChanged;
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnWheelChanged OnWheelChanged;
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnOmen OnOmen;
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnAchievementShown OnAchievementShown;
+	// Town news worth a ticker line (significant, or about the player). Text is filtered.
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnNews OnNews;
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnVerbResult OnVerbResult;
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnDeath OnDeath;
+	// Fired when the skip is resolved, and again (richer) when it ends with IH_UI_USE_RAW_SIM.
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnTimeSkipReady OnTimeSkipReady;
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnReborn OnReborn;
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnRunEnded OnRunEnded;
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnAccessibilityChanged OnAccessibilityChanged;
+
+private:
+	// UIHSimSubsystem delegates (exact signatures from IHSimSubsystem.h).
+	UFUNCTION() void HandleStepped();
+	UFUNCTION() void HandleFact(const FIHFactView& Fact);
+	UFUNCTION() void HandleAchievement(const FString& Achievement);
+	UFUNCTION() void HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase);
+	UFUNCTION() void HandleFocusChanged(const FIHFocus& Focus);
+	UFUNCTION() void HandleVerbDone(const FIHVerbOption& Verb, const FIHVerbResult& Result);
+	UFUNCTION() void HandleSpeedChanged(EIHSpeed Speed);
+	UFUNCTION() void HandleTimeSkipResolved(const FIHTimeSkipView& Skip);
+	void HandleSimReady(ih::Simulation& Sim);
+	void HandleFactNative(const ih::Fact& Fact);
+
+	void BindSimDelegates();
+	void UnbindSimDelegates();
+
+	void RebuildHud();
+	void RebuildNotebook();
+	void RebuildPeople();
+	void BeginLife();
+	void BuildDeath();
+	void BuildTimeSkip(const FIHTimeSkipView& Skip);
+	void BuildRebirth();
+	void BuildRunEnded();
+	FIhPersonVM MakePerson(const FIHPersonView& P, const FIHLifeView& Life) const;
+	void AutoPauseForImportantEvent();
+	void HandleAccessibilityChanged();
+	FIhPalette CurrentPalette() const;
+
+	// Layout, screens and input.
+	void EnsureLayout();
+	APlayerController* GetLocalController() const;
+	TSubclassOf<UIhActivatableScreen> ScreenClass(EIhScreen Screen) const;
+	void InstallInput(APlayerController* Owner);
+	void RemoveInput();
+	void OnNotebookAction(const FInputActionValue& Value);
+	void OnLifeOverviewAction(const FInputActionValue& Value);
+	void OnWheelConfirmAction(const FInputActionValue& Value);
+	void OnWheelCancelAction(const FInputActionValue& Value);
+	void OnWheelStickAction(const FInputActionValue& Value);
+
+	UPROPERTY(Transient) TObjectPtr<UIHSimSubsystem> SimSubsystem;
+	UPROPERTY(Transient) TObjectPtr<UIhPrimaryLayout> PrimaryLayout;
+	UPROPERTY(Transient) TMap<EIhScreen, TObjectPtr<UIhActivatableScreen>> OpenScreens;
+	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> InputContext;
+	UPROPERTY(Transient) TObjectPtr<UEnhancedInputComponent> UIInput;
+	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> WheelInputContext;
+	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> InputActions;
+	TWeakObjectPtr<APlayerController> InputOwner;
+
+	// Engine-owned HUD inputs.
+	float Needs[6] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f};
+	TArray<int32> NearbyPeople;
+	TArray<FIhOmenVM> Omens;
+	bool bOmenToast = false;
+	FIhOmenVM OmenToast;
+
+	// Pause stack for bPausesGame screens.
+	int32 PauseCount = 0;
+	bool bWePaused = false;
+	EIHSpeed SpeedBeforePause = EIHSpeed::Normal;
+
+	bool bNotebookVisible = false;
+	bool bPeopleVisible = false;
+	bool bNotebookDirty = true;
+	bool bPeopleDirty = true;
+	bool bHudActive = false;
+	bool bLayoutUnavailable = false; // no WBP_PrimaryLayout asset (checked once per run)
+
+	TArray<FString> AchievementsAtLifeStart;
+	FIhHudVM LastHud;
+	FIhDeathVM LastDeath;
+	FIhTimeSkipVM LastTimeSkip;
+	FIhRebirthVM LastRebirth;
+	FDelegateHandle AccessibilityHandle;
+	FDelegateHandle SimReadyHandle;
+	FDelegateHandle FactNativeHandle;
+
+	// IH_UI_USE_RAW_SIM state (the time-skip snapshot etc.). Defined in the cpp;
+	// a raw pointer keeps Libs/UI types out of this header.
+	FIhUIRawState* Raw = nullptr;
+};
