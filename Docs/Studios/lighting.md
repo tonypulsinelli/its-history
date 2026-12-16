@@ -160,7 +160,7 @@ variation hashes the world seed, played day and house id (never `World::rng`).
   Niagara and Audio's Falls loop read it.
 - **`EvaluateRoomLight(RoomKind, bOccupied, bAsleep, WindowAzimuthDeg, WindowSize, Upkeep, HouseId)`**
   returns `FIHRoomLight` for one room through one window, now (from `interior.json`). Feed it
-  Interiors' `Data/Interiors/windows.csv` (azimuth + the lot's yaw, size).
+  Interiors' `Data/Interiors/windows.csv` (use `AIHInteriorActor::GetWindows()` WorldAzimuth, which accounts for the actor's yaw; size).
 - **Town's water (LGT-13)**: every water update is also pushed into Town's
   `/Game/ItsHistory/Town/Materials/MPC_ITH_Water` (TWN-13): scalars RiverLevel, RiverSpeed,
   Turbidity, Ripple, RiverIce, FallsFlow, FallsIce, Icicles and vector Tint (linear). Missing

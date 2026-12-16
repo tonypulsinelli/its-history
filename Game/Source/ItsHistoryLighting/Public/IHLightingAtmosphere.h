@@ -62,7 +62,7 @@ public:
 	 * LGT-08: light for one room through one window, now. RoomKind is Interiors'
 	 * rooms.csv kind (kitchen, living, dining, bedroom, bath, hall/landing,
 	 * basement, back_room, workplace, classroom); WindowAzimuthDeg is the way the
-	 * glass faces out in the world (windows.csv azimuth + the lot's yaw);
+	 * glass faces out in the world (AIHInteriorActor::GetWindows() WorldAzimuth);
 	 * WindowSize 0..1 (windows.csv size, 0 = no window); Upkeep 0..1.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
