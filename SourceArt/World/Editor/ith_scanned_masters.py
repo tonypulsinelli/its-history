@@ -42,6 +42,7 @@ except ImportError:
 
 SCANNED_TAG = "Scanned1"
 SIG_PARAM = "ScannedSig"
+GRAPH_VERSION = "g2"   # bump on any graph change so built masters rebuild (g2: per-instance wear)
 MPC_PATH = "/Game/ItsHistory/World/Materials/MPC_ITH_World"
 # The interface instances, BP and engine rely on. Never rename.
 REQUIRED_PARAMS = ("Wear", "BaseColor", "LayerIndex", "Survivor", "BuildingHeight", "UVScale")
@@ -336,7 +337,8 @@ class _Lazy(dict):
 # ---------------------------------------------------------------------------
 def _common(g, colour, kind):
     P = {}
-    P["W"] = g.scalar("Wear", 0.0)
+    # Wear + PerInstanceCustomData[0] (instanced kit: dressgen bias, Build per-piece wear; 0 otherwise)
+    P["W"] = g.sat(g.add(g.scalar("Wear", 0.0), g.node("MaterialExpressionPerInstanceCustomData", data_index=0)))
     P["base"] = g.vector("BaseColor", colour)
     P["layer"] = g.scalar("LayerIndex", 0.0)
     P["tag"] = g.scalar(SCANNED_TAG, 1.0)
@@ -599,7 +601,7 @@ def missing_required(name, avail, surfaces):
 def signature(name, avail, surfaces):
     """Small integer (exact in a float32) from the master's texture set and this tag."""
     spec = surfaces["masters"][name]
-    items = [SCANNED_TAG]
+    items = [SCANNED_TAG, GRAPH_VERSION]
     for r in spec["required"] + spec["optional"]:
         for mp, src in sorted((avail.get(r) or {}).items()):
             items.append(f"{r}:{mp}:{src['path']}:{src.get('channel')}")

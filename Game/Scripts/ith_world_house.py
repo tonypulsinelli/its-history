@@ -87,7 +87,7 @@ MASTERS = {
     "M_ITH_Foliage": ("#5E9A48", 0.8, "foliage"),
 }
 # Bump when the placeholder graph changes: masters without this parameter are rebuilt in place.
-PLACEHOLDER_TAG = "Placeholder4"
+PLACEHOLDER_TAG = "Placeholder5"   # 5: Wear + PerInstanceCustomData[0] (instanced kit, Build #162)
 MPC_PATH = "/Game/ItsHistory/World/Materials/MPC_ITH_World"
 MPC_SCALARS = ["Night", "Snow", "Wet", "Season", "Upkeep", "EchoActive"]
 # Survivor parts never vanish (Survivor = 1 on their own instances): the thread between lives.
@@ -348,13 +348,23 @@ def ensure_mpc():
     log(f"made {MPC_PATH} with {MPC_SCALARS}")
 
 
+def _instance_wear(g):
+    """PerInstanceCustomData[0]: wear added on top of the Wear parameter for instanced meshes
+    (dressgen's wear bias, Build's per-piece wear). 0 on a plain static mesh component."""
+    try:
+        return g.expr("MaterialExpressionPerInstanceCustomData", data_index=0)
+    except Exception as ex:  # noqa: BLE001
+        log(f"WARNING per-instance custom data unavailable ({ex}); instanced wear ignored")
+        return g.const(0.0)
+
+
 def _build_graph(mat, colour, rough, kind):
     """Placeholder master with a strong, staged Wear response (Docs/Materials.md, simplified).
     Returns dict of output pins -> nodes."""
     if kind == "foliage":
         return _build_foliage_graph(_G(mat), colour, rough)
     g = _G(mat)
-    W = g.scalar("Wear", 0.0)
+    W = g.sat(g.add(g.scalar("Wear", 0.0), _instance_wear(g)))
     base = g.vector("BaseColor", colour)
     layer = g.scalar("LayerIndex", 0.0)
     tag = g.scalar(PLACEHOLDER_TAG, 1.0)
@@ -454,11 +464,7 @@ def _build_foliage_graph(g, colour, rough):
     hue2 = g.frac(g.mul(clump, 7.31))            # second per-clump random (colour), decorrelated
     tree = g.frac(g.add(g.expr("MaterialExpressionPerInstanceRandom"),
                         g.noise(g.expr("MaterialExpressionObjectPositionWS"), 0.0013)))
-    try:
-        bias = g.expr("MaterialExpressionPerInstanceCustomData", data_index=0)   # dressgen wear bias
-    except Exception as ex:  # noqa: BLE001
-        log(f"WARNING per-instance custom data unavailable ({ex}); foliage ignores the dressing wear bias")
-        bias = g.const(0.0)
+    bias = _instance_wear(g)
     # street_dressing.json upkeep contract: dressed props wear with the town, sat((1 - Upkeep) * 0.9 + bias);
     # trees on a building's lot also follow the building's Wear, so take the larger of the two
     upkeep = g.mpc("Upkeep")

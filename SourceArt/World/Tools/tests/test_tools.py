@@ -861,6 +861,10 @@ class ScannedMastersTests(unittest.TestCase):
                 names = [n["props"]["parameter_name"] for n in texs]
                 self.assertEqual(len(names), len(set(names)), "one sampler per texture/tile")
                 self.assertTrue(set(plan.outputs) >= {"base", "rough", "normal", "ao"})
+                # instanced kit (street dressing, Build #162): per-instance custom data 0 adds to Wear
+                picd = [n for n in plan.nodes if n["cls"] == "MaterialExpressionPerInstanceCustomData"]
+                self.assertEqual([n["props"].get("data_index") for n in picd], [0])
+                self.assertIn(picd[0]["id"], plan.reachable(plan.outputs))
                 # instance colours really reach the colour output (not only the zero-weight "keep" sum)
                 self.assertIn("BaseColor", plan.reachable_params({"base": plan.outputs["base"]}))
                 if name != "M_ITH_Ground":
@@ -928,7 +932,7 @@ class ScannedMastersTests(unittest.TestCase):
             self.assertEqual(H.build_scanned_masters(), set())
             for n, spec in self.SM.SCANNED_MASTERS.items():
                 self.assertEqual(spec, H.MASTERS[n], "scanned and placeholder masters share defaults")
-            self.assertEqual(H.PLACEHOLDER_TAG, "Placeholder4")
+            self.assertEqual(H.PLACEHOLDER_TAG, "Placeholder5")
         finally:
             sys.path.remove(scripts)
             sys.modules.pop("ith_world_house", None)
@@ -1380,7 +1384,7 @@ class SeasonalFoliageTests(unittest.TestCase):
             "M_ITH_Building": ("#EFE4C8", 0.6, "building"), "M_ITH_Roof": ("#5D6571", 0.7, "roof"),
             "M_ITH_Glass": ("#9FC3D6", 0.08, "glass"), "M_ITH_Ground": ("#86B25C", 0.85, "ground"),
             "M_ITH_Sign": ("#D8473C", 0.4, "sign")})
-        self.assertEqual(H.PLACEHOLDER_TAG, "Placeholder4")
+        self.assertEqual(H.PLACEHOLDER_TAG, "Placeholder5")
         self.assertIn("Season", H.MPC_SCALARS)
         self.assertIn("Snow", H.MPC_SCALARS)
         # never a scanned master, so the house script's placeholder loop builds it

@@ -10,12 +10,17 @@ reviewed and rebuilt by hand in the editor.
 `AIHBuildingActor::ApplyWear` writes it into a dynamic instance of every material on the actor; in the
 editor `ith_set_wear.py <condition>` does the same. Every master reads it; nothing else drives decay.
 
+Instanced kit meshes (HISM / ISM: street dressing, Build mode's pieces) add **per-instance custom data 0**
+on top: every master uses `W = saturate(Wear + PerInstanceCustomData[0])`. A plain static mesh component
+reads 0 there. So an instanced user either leaves the instance's `Wear` at 0 and writes the piece's wear
+(0..1, e.g. `1 - Piece::condition10 / 1000`) into custom data 0, or writes a bias on top of an MI's Wear.
+
 Stage edges in 0..1: new 0.05, kept 0.20, worn 0.40, shabby 0.60, derelict 0.80, ruin 0.95.
 
 Derived masks, computed once in `MF_ITH_WearMasks` and shared by every master:
 
 ```
-W        = saturate(Wear)
+W        = saturate(Wear + PerInstanceCustomData[0])
 Fade     = smoothstep(0.05, 0.70, W)                     // paint fades toward bleach_target
 Grime    = smoothstep(0.10, 0.80, W) * (1 - VertexColor.G)^2 * Noise(WorldPos * 0.7)   // rises from the ground
 EdgeWear = smoothstep(0.05, 0.50, W) * VertexColor.R * Noise(WorldPos * 3)           // chipped chamfers
