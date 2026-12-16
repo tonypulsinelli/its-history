@@ -84,6 +84,28 @@ namespace
 	FString ToF(const std::string& S) { return UTF8_TO_TCHAR(S.c_str()); }
 	std::string ToS(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 
+	// Content rule: a suicide's method never reaches players. Sim writes deaths as
+	// "<Name> died (<cause>) at N"; for anyone who died by suicide, show "died by suicide".
+	// (Sim is asked to write it that way at the source; this guard stays either way.)
+	std::string SafeS(const ih::World& W, std::string S)
+	{
+		if (S.find(" died (") == std::string::npos) return S;
+		for (const ih::Person& P : W.people)
+		{
+			if (P.alive() || !(P.suicide || P.deathKind == ih::DeathKind::Suicide)) continue;
+			const std::string From = P.fullName() + " died (" + P.causeOfDeath + ")";
+			const std::string To = P.fullName() + " died by suicide";
+			for (size_t At = S.find(From); At != std::string::npos; At = S.find(From, At + To.size()))
+				S.replace(At, From.size(), To);
+		}
+		return S;
+	}
+	FString ToSafe(const ih::World& W, const std::string& S) { return ToF(SafeS(W, S)); }
+	FString CauseText(const ih::Person& P)
+	{
+		return (P.suicide || P.deathKind == ih::DeathKind::Suicide) ? FString(TEXT("Suicide")) : ToF(P.causeOfDeath);
+	}
+
 	const TCHAR* FactKindName(ih::FactKind K)
 	{
 		static const TCHAR* Names[] = {
@@ -528,7 +550,7 @@ void UIHSimSubsystem::DetectLifeChange()
 		LastLife.Name = ToF(P.fullName());
 		LastLife.AgeYears = float(P.ageYears(P.deathDay != ih::kNone ? P.deathDay : W.today));
 		LastLife.BirthYear = W.yearOf(P.birthDay);
-		LastLife.CauseOfDeath = P.emigrated ? TEXT("Left town") : ToF(P.causeOfDeath);
+		LastLife.CauseOfDeath = P.emigrated ? TEXT("Left town") : CauseText(P);
 		LastLife.DeathKind = EIHDeathKind(uint8(P.deathKind));
 		LastLife.BirthYearLabel = ToF(W.yearLabel(P.birthDay));
 		LastLife.DeathYearLabel = ToF(W.yearLabel(P.deathDay != ih::kNone ? P.deathDay : W.today));
@@ -729,7 +751,7 @@ FIHLifeView UIHSimSubsystem::GetPlayerLife() const
 	L.Children = int32(P.children.size());
 	L.Home = P.household != ih::kNone ? W.households[size_t(P.household)].home : -1;
 	L.LifeNumber = int32(Soul.incarnations.size());
-	L.CauseOfDeath = ToF(P.causeOfDeath);
+	L.CauseOfDeath = CauseText(P);
 	L.DeathKind = EIHDeathKind(uint8(P.deathKind));
 	L.BirthYearLabel = ToF(W.yearLabel(P.birthDay));
 	L.bOnMedicine = P.medicineUntil != ih::kNone && P.medicineUntil >= W.today;
@@ -854,7 +876,7 @@ FIHRecordView UIHSimSubsystem::MakeRecordView(int32 Id) const
 	V.Subject = R.subject;
 	V.Author = R.author;
 	V.YearWritten = W.yearOf(R.writtenOn);
-	V.Text = ToF(R.text);
+	V.Text = ToSafe(W, R.text);
 	V.Condition = float(R.condition);
 	V.bEcho = EchoRecords.Contains(Id);
 	const FString About = R.subject != ih::kNone ? ToF(W.nameOf(R.subject)) : FString();
@@ -894,7 +916,7 @@ FIHFactView UIHSimSubsystem::MakeFactView(const ih::Fact& F) const
 	V.KindName = FactKindName(F.kind);
 	V.Year = W.yearOf(F.day);
 	V.Significance = float(F.significance);
-	V.Text = ToF(F.text);
+	V.Text = ToSafe(W, F.text);
 	V.bCausedByPlayer = W.playerSoul != ih::kNone && F.causedBySoul == W.playerSoul;
 	const ih::PersonId Me = W.playerSoul != ih::kNone ? W.soul(W.playerSoul).current : ih::kNone;
 	for (ih::PersonId A : F.actors)
@@ -912,7 +934,7 @@ TArray<FIHNotebookEntryView> UIHSimSubsystem::GetNotebook() const
 		V.Fact = E.fact;
 		V.bInk = E.ink;
 		V.Source = SourceName(E.source);
-		V.Text = ToF(E.text);
+		V.Text = ToSafe(W, E.text);
 		Out.Add(V);
 	}
 	return Out;
@@ -1019,12 +1041,13 @@ TArray<FIHVerbOption> UIHSimSubsystem::GetVerbsFor(const FIHFocus& Target) const
 		const ih::Person& Self = W.person(Me);
 		const ih::LifeStage MyStage = W.stageOf(Self);
 		const ih::LifeStage TheirStage = W.stageOf(P);
-		const bool bBothGrown = MyStage >= ih::LifeStage::Adolescent && TheirStage >= ih::LifeStage::Adolescent;
 		auto ForT = [T](FIHVerbOption& O) { O.Target = T; };
 
 		Add(EIHVerb::Befriend, LOCTEXT("Befriend", "Be friendly"), ForT);
 		Add(EIHVerb::HearStory, LOCTEXT("HearStory", "Ask for a story"), ForT);
-		Add(EIHVerb::Flirt, LOCTEXT("Flirt", "Flirt"), ForT, bBothGrown && Self.partner != T, LOCTEXT("NotFlirt", "Not now"));
+		// Content rule: romance only between adults, never close kin.
+		const bool bBothAdults = MyStage >= ih::LifeStage::Adult && TheirStage >= ih::LifeStage::Adult;
+		Add(EIHVerb::Flirt, LOCTEXT("Flirt", "Flirt"), ForT, bBothAdults && !W.closeKin(Me, T) && Self.partner != T, LOCTEXT("NotFlirt", "Not now"));
 		Add(EIHVerb::Insult, LOCTEXT("Insult", "Insult"), ForT);
 
 		// Sabotage: their partner, or whoever they are courting.
@@ -1058,7 +1081,7 @@ TArray<FIHVerbOption> UIHSimSubsystem::GetVerbsFor(const FIHFocus& Target) const
 			const ih::Fact& Fact = W.fact(F);
 			if (Fact.significance < 0.3 || W.knows(T, F)) continue;
 			++InkCount;
-			Add(EIHVerb::TellFact, FText::Format(LOCTEXT("Tell", "Mention: {0}"), FText::FromString(ToF(Fact.text))),
+			Add(EIHVerb::TellFact, FText::Format(LOCTEXT("Tell", "Mention: {0}"), FText::FromString(ToSafe(W, Fact.text))),
 				[T, F](FIHVerbOption& O) { O.Target = T; O.Fact = F; });
 		}
 		const ih::Soul& Soul = W.soul(W.playerSoul);
@@ -1066,7 +1089,7 @@ TArray<FIHVerbOption> UIHSimSubsystem::GetVerbsFor(const FIHFocus& Target) const
 		{
 			const ih::FactId F = Soul.pastLifeFacts[size_t(i)];
 			if (W.knows(Me, F) || W.fact(F).significance < 0.4) continue;
-			Add(EIHVerb::TellFact, FText::Format(LOCTEXT("Slip", "Say what you shouldn't know: {0}"), FText::FromString(ToF(W.fact(F).text))),
+			Add(EIHVerb::TellFact, FText::Format(LOCTEXT("Slip", "Say what you shouldn't know: {0}"), FText::FromString(ToSafe(W, W.fact(F).text))),
 				[T, F](FIHVerbOption& O) { O.Target = T; O.Fact = F; O.bPastLife = true; });
 			break;
 		}
@@ -1149,7 +1172,7 @@ FIHVerbResult UIHSimSubsystem::DoVerb(const FIHVerbOption& Verb)
 	{
 		const ih::Story Story = Api.hearStoryFrom(Verb.Target);
 		Result.bSuccess = Story.exists;
-		Result.StoryText = ToF(Story.text);
+		Result.StoryText = ToSafe(W, Story.text);
 		Result.bStoryIsWrong = Story.wrong;
 		Result.Message = Story.exists ? FText::FromString(Result.StoryText)
 		                              : FText::Format(LOCTEXT("NoStory", "{0} has no story to tell you."), FText::FromString(Them));
@@ -1177,7 +1200,7 @@ FIHVerbResult UIHSimSubsystem::DoVerb(const FIHVerbOption& Verb)
 		for (int32 i = int32(Self.knowledge.size()) - 1; i >= 0; --i)
 		{
 			const ih::Fact& F = W.fact(Self.knowledge[size_t(i)].fact);
-			if (F.significance >= 0.3) { Text += F.text; break; }
+			if (F.significance >= 0.3) { Text += SafeS(W, F.text); break; }
 		}
 		Result.bSuccess = Api.writeDiary(Text) != ih::kNone;
 		Result.Message = LOCTEXT("DiaryDone", "You write it down, so it won't be lost.");
@@ -1193,7 +1216,7 @@ FIHVerbResult UIHSimSubsystem::DoVerb(const FIHVerbOption& Verb)
 	}
 	case EIHVerb::ReadRecord:
 		Result.bSuccess = Api.readRecord(Verb.Record);
-		Result.StoryText = Verb.Record >= 0 && Verb.Record < int32(W.records.size()) ? ToF(W.record(Verb.Record).text) : FString();
+		Result.StoryText = Verb.Record >= 0 && Verb.Record < int32(W.records.size()) ? ToSafe(W, W.record(Verb.Record).text) : FString();
 		Result.Message = Result.bSuccess ? FText::FromString(Result.StoryText) : LOCTEXT("ReadFail", "You can't make it out, or it isn't yours to read.");
 		break;
 	case EIHVerb::TakeMedicine:
@@ -1221,7 +1244,7 @@ FIHVerbResult UIHSimSubsystem::DoVerb(const FIHVerbOption& Verb)
 	case EIHVerb::VisitHeadstone:
 		Api.visitHeadstone(Verb.Record);
 		Result.bSuccess = true;
-		Result.StoryText = Verb.Record >= 0 && Verb.Record < int32(W.records.size()) ? ToF(W.record(Verb.Record).text) : FString();
+		Result.StoryText = Verb.Record >= 0 && Verb.Record < int32(W.records.size()) ? ToSafe(W, W.record(Verb.Record).text) : FString();
 		Result.Message = FText::FromString(Result.StoryText);
 		break;
 	}
