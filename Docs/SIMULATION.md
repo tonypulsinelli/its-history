@@ -289,9 +289,10 @@ not live):
   `LedgerTotals` counter: `bondsPrevented bondsBroken sabotages insults
   childrenTotal diariesWritten slips pastHeadstonesVisited pastRecordsRead
   pastStoriesHeard factsTold factsInked peakWealthRank feuds friendships
-  choicesUnlocked`. `peakWealthRank` is 1 for the richest household, 0 if never
-  ranked. `factsInked` counts past-life facts this life learned for real.
-  `feuds`/`friendships` count those the player's self is part of.
+  choicesUnlocked`. `peakWealthRank` is 1 for the richest household; a life
+  never ranked has no rank, so a comparison on it doesn't hold. `factsInked`
+  counts past-life facts this life learned for real. `feuds`/`friendships`
+  count the player's self's pairs, each pair once a life.
   `choicesUnlocked` counts lives whose omens all came to pass.
 - `soul.life.omensMet`, `soul.livingPastFacts` (also `soul.pastFactsAboutLiving`:
   past-life facts about someone still alive), `soul.rebirthChoiceUnlocked`,
@@ -308,7 +309,7 @@ not live):
 - `story.subject`, `story.tellerIsSubjectsChild`, `act.witnesses`,
   `birth.parentMemoryOfPastSelf` (the lowest impression either parent holds of
   any past self; a rule using it doesn't hold if neither parent remembers one).
-- `<person> in soul.pastSelves` and `<person> in soul.pastSelves.descendants`
+- `<person> in soul.pastSelves` (or `!<person> in ...`) and `<person> in soul.pastSelves.descendants`
   (descendants of any past self, up to 8 generations), where `<person>` is
   `self other partner mother father record.author record.subject story.subject`.
 

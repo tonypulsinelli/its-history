@@ -232,6 +232,7 @@ struct Soul {
   bool lastBirthChosen = false;     // the current life was picked by the player
   int loopStreak = 0;               // consecutive lives entered through own_father/own_mother
   std::vector<std::string> loopsFired; // distinct causal loops fired this run (sorted)
+  std::vector<uint64_t> lifeFriendPairs, lifeFeudPairs; // pairs already counted this life (sorted)
   bool hasAchievement(const std::string& name) const;
 };
 

@@ -80,6 +80,8 @@ static void incarnate(World& w, PersonId child) {
   }
   s.loopStreak = parentLoop ? s.loopStreak + 1 : 0;
   s.life = LedgerTotals{};
+  s.lifeFriendPairs.clear();
+  s.lifeFeudPairs.clear();
   w.rebirth = RebirthPlan{};
   w.runState = RunState::Alive;
   // A private fact: only the soul knows. Nobody witnesses it.

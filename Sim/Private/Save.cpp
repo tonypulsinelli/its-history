@@ -215,6 +215,8 @@ template <class A> void io(A& a, Soul& s) {
   a.b(s.lastBirthChosen);
   a.i32(s.loopStreak);
   strings(a, s.loopsFired);
+  vec(a, s.lifeFriendPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
+  vec(a, s.lifeFeudPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
 }
 
 template <class A> void io(A& a, TownCulture& c) {

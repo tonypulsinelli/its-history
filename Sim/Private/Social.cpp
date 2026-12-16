@@ -12,10 +12,16 @@ namespace sys {
 static bool isPlayer(const Person& p) { return p.soul != kNone; }
 
 // A friendship or feud the player's current self is part of goes on the soul's ledger.
+// Each pair counts once a life, however often it drifts across the line.
 static void countForPlayer(World& w, PersonId a, PersonId b, int LedgerTotals::*field) {
   if (w.playerSoul == kNone) return;
   Soul& s = w.soul(w.playerSoul);
   if (s.current == kNone || (s.current != a && s.current != b)) return;
+  std::vector<uint64_t>& seen = field == &LedgerTotals::friendships ? s.lifeFriendPairs : s.lifeFeudPairs;
+  const uint64_t key = World::pairKey(a, b);
+  const auto at = std::lower_bound(seen.begin(), seen.end(), key);
+  if (at != seen.end() && *at == key) return;
+  seen.insert(at, key);
   s.life.*field += 1;
   s.ledger.*field += 1;
 }

@@ -233,6 +233,11 @@ bool compileCond(const std::string& raw, const JVal& cfgJson, EventCond& c) {
     const size_t in = s.find(" in ");
     if (in != std::string::npos) {
       c.kind = EventCond::InSet;
+      if (s[0] == '!') {
+        c.negate = true;
+        s = trim(s.substr(1));
+        return compileCond(s, cfgJson, c) && (c.negate = true, c.kind == EventCond::InSet);
+      }
       c.lhs = trim(s.substr(0, in));
       c.rhsPath = trim(s.substr(in + 4));
       static const char* people[] = {"self", "other", "partner", "mother", "father",
@@ -356,13 +361,17 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
     return double(w.soul(w.person(sc.self).soul).incarnations.size());
   }
   {
-    const bool life = v.compare(0, 10, "soul.life.") == 0, ledger = v.compare(0, 12, "soul.ledger.") == 0;
+    const bool life = v.compare(0, 10, "soul.life.") == 0 && v != "soul.life.omensMet",
+               ledger = v.compare(0, 12, "soul.ledger.") == 0;
     if (life || ledger || v == "soul.pastFactsAboutLiving") {
       const SoulId s = sc.self != kNone ? w.person(sc.self).soul : kNone;
       if (s == kNone) return 0.0; // an NPC has no soul ledger
       if (v == "soul.pastFactsAboutLiving") return double(pastFactsAboutLiving(w, s));
       const Soul& soul = w.soul(s);
-      return ledgerField(life ? soul.life : soul.ledger, v.substr(life ? 10 : 12), ok);
+      const std::string field = v.substr(life ? 10 : 12);
+      const double value = ledgerField(life ? soul.life : soul.ledger, field, ok);
+      if (field == "peakWealthRank" && value == 0.0) ok = false; // never ranked: no rank to compare
+      return value;
     }
   }
   if (v.compare(0, 5, "soul.") == 0) {

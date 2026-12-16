@@ -1477,3 +1477,25 @@ TEST_CASE(reading_your_own_old_diary_is_seen_by_the_record_hook) {
   CHECK(f.sim.player().readRecord(diary));
   CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Dear Me"));
 }
+
+TEST_CASE(death_rules_read_omens_negated_sets_and_unranked_wealth) {
+  Fixture f(9);
+  NarrativeSources src;
+  src.achievements = R"({ "schema": "its-history/narrative/achievements@1", "achievements": [
+    { "name": "Test No Omens", "grant": [ { "hook": "death", "when": ["soul.life.omensMet == 0"] } ] },
+    { "name": "Test Not Past", "grant": [ { "hook": "death", "when": ["!self in soul.pastSelves"] } ] },
+    { "name": "Test Top Five", "grant": [ { "hook": "death", "when": ["soul.life.peakWealthRank <= 5"] } ] } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.achievementRuleGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  int met = 0;
+  for (const auto& o : s.omens) met += o.met ? 1 : 0;
+  CHECK(s.life.peakWealthRank == 0); // no new year yet: never ranked
+  f.sim.player().die("Accident", false);
+  const Soul& after = f.w().soul(f.sim.playerSoul());
+  CHECK(after.hasAchievement("Test No Omens") == (met == 0));
+  CHECK(after.hasAchievement("Test Not Past"));
+  CHECK(!after.hasAchievement("Test Top Five")); // never ranked is not a top-five rank
+}
