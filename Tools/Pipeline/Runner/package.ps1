@@ -46,6 +46,12 @@ $uatArgs = @('BuildCookRun', "-project=`"$Proj`"", '-noP4', '-platform=Win64', "
   '-target=ItsHistory', '-build', '-cook', '-stage', '-pak', '-iostore', '-compressed', '-prereqs',
   '-archive', "-archivedirectory=`"$Arch`"", '-nocompileeditor', '-skipbuildeditor', '-unattended',
   '-utf8output')
+# PIP-05: the runner loop's shader-worker cap (tools\_limits.bat) also applies to the cook.
+$limFile = Join-Path $Tools '_limits.bat'
+if (Test-Path $limFile) {
+  $m = Select-String -Path $limFile -Pattern 'IH_UE_LIMITS=([^"]+)' | Select-Object -First 1
+  if ($m) { $uatArgs += ('-additionalcookeroptions="' + $m.Matches[0].Groups[1].Value + '"') }
+}
 $t0 = Get-Date
 $p = Start-Process -FilePath 'cmd.exe' -ArgumentList (@('/c', "`"$UAT`"") + $uatArgs) -NoNewWindow `
   -RedirectStandardOutput $Log -RedirectStandardError ($Log + '.err') -PassThru

@@ -2467,6 +2467,12 @@ UIhActivatableScreen* UIhUISubsystem::OpenScreen(EIhScreen Screen)
 
 void UIhUISubsystem::CloseScreen(EIhScreen Screen)
 {
+	// A full-screen menu closing ends the hold: the poll decides from here.
+	if (Screen == EIhScreen::Title || Screen == EIhScreen::NewRun || Screen == EIhScreen::Settings ||
+		Screen == EIhScreen::Achievements)
+	{
+		MenuCoverHoldUntil = 0.0;
+	}
 	if (UIhActivatableScreen* Open = GetOpenScreen(Screen))
 	{
 		Open->DeactivateWidget();

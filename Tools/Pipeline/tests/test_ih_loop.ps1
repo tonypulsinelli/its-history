@@ -108,6 +108,78 @@ Job '1-20261216170000-slice-once.txt' 'ok'
 & pwsh -NoProfile -File $loop -Tools $toolsDir -Once
 Check ((Get-ChildItem (Join-Path $L 'queue') -File).Count -eq 0) '-Once drains the queue and exits'
 
+# 10. Memory guard (PIP-05). Doubles: scripted free RAM and Unreal processes; fast polling.
+$script:WaitPollSec = 0.1
+$script:memFree = 30.0
+$script:memCalls = 0
+$script:memPlan = $null          # when set: free GB per call, last value repeats
+$script:unreal = @()
+function Get-MemoryGB {
+  $script:memCalls++
+  $f = $script:memFree
+  if ($script:memPlan) { $i = [Math]::Min($script:memCalls - 1, $script:memPlan.Count - 1); $f = $script:memPlan[$i] }
+  return @{ free = $f; total = 32.0 }
+}
+function Get-UnrealProcesses { return $script:unreal }
+Set-Content -Path (Join-Path $toolsDir 'caps.txt') -Value "slow=0`nwait_max_min=0.02"
+Step 'heavy' "echo exit=0 > '$L/heavy.result.txt'"
+Step 'loggrep' "echo exit=0 > '$L/loggrep.result.txt'"
+
+$script:memFree = 3.0
+Set-Content (Join-Path $L 'build-request.txt') 'heavy'; $null = Invoke-Pass
+Check ((Res 'heavy') -like 'exit=91*RAM 91% used, starts under 70%*') 'heavy step gives up with exit=91 while RAM is over 70%'
+Set-Content (Join-Path $L 'build-request.txt') 'loggrep'; $null = Invoke-Pass
+Check ((Res 'loggrep') -eq 'exit=0') 'light steps still run while RAM is low'
+
+$script:memFree = 30.0
+$script:unreal = @('UnrealEditor')
+Set-Content (Join-Path $L 'build-request.txt') 'heavy'; $null = Invoke-Pass
+Check ((Res 'heavy') -like 'exit=91*Unreal already running: UnrealEditor*') 'never two Unreal processes at once'
+$script:unreal = @()
+
+$script:memCalls = 0
+$script:memPlan = @(3.0, 3.0, 3.0, 30.0)
+Set-Content -Path (Join-Path $toolsDir 'caps.txt') -Value "slow=5`nwait_max_min=1"
+Set-Content (Join-Path $L 'build-request.txt') 'heavy'; $null = Invoke-Pass
+Check ((Res 'heavy') -eq 'exit=0') 'heavy step starts once RAM frees up'
+Check ((Select-String -Path (Join-Path $L 'runner.txt') -Pattern 'wait heavy over' -Quiet)) 'runner.txt notes the wait'
+
+$script:memCalls = 0
+$script:memPlan = @(30.0, 30.0, 4.0)   # fine at start, then 88% used while running
+Set-Content -Path (Join-Path $toolsDir 'caps.txt') -Value "slow=5`nover_sec=1"
+Remove-Item (Join-Path $toolsDir 'limits-shrink.txt') -ErrorAction SilentlyContinue
+$t = Get-Date
+Set-Content (Join-Path $L 'build-request.txt') 'slow'; $null = Invoke-Pass
+Check ((Res 'slow') -like 'exit=92*RAM over 75%*') 'a step is stopped with exit=92 when RAM stays over 75%'
+Check ((Get-Content (Join-Path $toolsDir 'limits-shrink.txt')).Trim() -eq '0.70') 'next runs size themselves 30% smaller'
+Check (((Get-Date) - $t).TotalSeconds -lt 15) 'critical stop is quick'
+$script:memPlan = $null
+$script:memFree = 30.0
+
+$proj = Join-Path $root 'Game'
+New-Item -ItemType Directory -Force -Path $proj | Out-Null
+$ProjDir = $proj
+# 32 GB, 8 GB used: room under 75% = 24 - 8 = 16 GB -> 6 build actions, 10 shader workers (before core caps).
+Remove-Item (Join-Path $toolsDir 'limits-shrink.txt') -ErrorAction SilentlyContinue
+$script:memFree = 24.0
+$cores = [Environment]::ProcessorCount
+Write-UnrealLimits
+$xml = Join-Path $proj 'Saved' 'UnrealBuildTool' 'BuildConfiguration.xml'
+$wantActions = [Math]::Max(1, [Math]::Min($cores, 6))
+$wantWorkers = [Math]::Max(1, [Math]::Min([Math]::Max(1, $cores - 2), 10))
+Check ((Select-String -Path $xml -Pattern "<MaxParallelActions>$wantActions</MaxParallelActions>" -Quiet)) "build actions fill the room under 75% ($wantActions)"
+Check ((Select-String -Path (Join-Path $toolsDir '_limits.bat') -Pattern ("NumUnusedShaderCompilingThreads=" + ($cores - $wantWorkers) + '"') -Quiet)) "shader workers fill the room ($wantWorkers)"
+$script:memFree = 30.0
+Set-Content -Path (Join-Path $toolsDir 'caps.txt') -Value "max_shader_workers=4"
+Write-UnrealLimits
+Check ((Test-Path $xml) -and (Select-String -Path $xml -Pattern '<MaxParallelActions>\d+</MaxParallelActions>' -Quiet)) 'UBT BuildConfiguration.xml written'
+$cores = [Environment]::ProcessorCount
+$want = [Math]::Max(0, $cores - 4)
+Check ((Select-String -Path (Join-Path $toolsDir '_limits.bat') -Pattern "NumUnusedShaderCompilingThreads=$want`"" -Quiet)) 'shader worker cap in _limits.bat'
+Set-Content -Path $xml -Value '<Configuration>hand made</Configuration>'
+Write-UnrealLimits
+Check ((Get-Content $xml -Raw) -like '*hand made*') 'a hand-made BuildConfiguration.xml is left alone'
+
 Remove-Item -Recurse -Force $root
 if ($script:fails) { Write-Host "$script:fails FAILED"; exit 1 }
 Write-Host 'ih_loop tests OK'

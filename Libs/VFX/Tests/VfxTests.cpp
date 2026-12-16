@@ -1,0 +1,367 @@
+// Libs/VFX tests. Plain asserts, no framework. Run: its_history_vfx_tests [filter]
+#include "ItsHistoryVFX/Effects.h"
+
+#include <cmath> // tests only: checks ihv::sin against the C runtime
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+using namespace ihv;
+
+static int g_fail = 0;
+static int g_checks = 0;
+#define CHECK(cond)                                                          \
+  do {                                                                       \
+    ++g_checks;                                                              \
+    if (!(cond)) {                                                           \
+      ++g_fail;                                                              \
+      std::printf("  FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
+    }                                                                        \
+  } while (0)
+
+static std::string readFile(const std::string& path) {
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+static void testMath() {
+  for (int i = -40; i <= 40; ++i) {
+    const double x = i * 0.37;
+    CHECK(std::fabs(ihv::sin(x) - std::sin(x)) < 1e-6);
+    CHECK(std::fabs(ihv::cos(x) - std::cos(x)) < 1e-6);
+  }
+  CHECK(std::fabs(ihv::sqrt(2.0) - 1.4142135623730951) < 1e-12);
+  CHECK(ihv::sqrt(0.0) == 0.0);
+  CHECK(std::fabs(wrap(-0.5, 4.0) - 3.5) < 1e-12);
+  CHECK(std::fabs(wrapSigned(3.9, 4.0) - (-0.1)) < 1e-12);
+  const Rgb a = hexToRgb("#E8A33D");
+  CHECK(std::fabs(a.r - 232.0 / 255.0) < 1e-12 && std::fabs(a.b - 61.0 / 255.0) < 1e-12);
+  CHECK(hexToRgb("nope").r == 0.0);
+  CHECK(hash64(1) == hash64(1) && hash64(1) != hash64(2));
+}
+
+static void testDumpMatchesData() {
+  const std::string want = dumpConfig(defaultConfig());
+  const std::string have = readFile(std::string(IHV_DATA_DIR) + "/VFX/vfx.json");
+  CHECK(!have.empty());
+  CHECK(want == have);
+  if (want != have) std::printf("  Data/VFX/vfx.json is stale: run its_history_vfx_tool --dump-config > Data/VFX/vfx.json\n");
+}
+
+static void testColoursAreArtTokens() {
+  const std::string tokens = readFile(std::string(IHV_DATA_DIR) + "/World/art_tokens.json");
+  CHECK(!tokens.empty());
+  const Config& c = defaultConfig();
+  auto has = [&](const std::string& hex) { return tokens.find("\"" + hex + "\"") != std::string::npos; };
+  // The colours that claim to be tokens must still be tokens.
+  for (const std::string& h : c.fields[int(Kind::Leaves)].colours) CHECK(has(h));
+  for (const std::string& h : c.fields[int(Kind::Snow)].colours) CHECK(has(h));
+  for (const std::string& h : c.fields[int(Kind::Embers)].colours) CHECK(has(h));
+  CHECK(has(c.echo.colour));
+  CHECK(tokens.find("\"echo_amber\": \"" + c.echo.colour + "\"") != std::string::npos);
+  CHECK(has(c.smoke.colourClean));
+  CHECK(has(c.smoke.colourSoot));
+  CHECK(has(c.timeSkip.emberColour));
+}
+
+static void testConfigShape() {
+  const Config& c = defaultConfig();
+  CHECK(int(c.fields.size()) == kKindCount);
+  CHECK(int(c.rules.size()) == kKindCount);
+  for (int k = 0; k < kKindCount; ++k) {
+    CHECK(c.fields[size_t(k)].id == kindName(Kind(k)));
+    CHECK(c.fields[size_t(k)].maxCount > 0);
+    CHECK(!c.fields[size_t(k)].colours.empty());
+  }
+}
+
+static Scene clearDay(double season) {
+  Scene s;
+  s.season = season;
+  s.weather.wind = 0.4;
+  return s;
+}
+
+static void testAmbientSeasons() {
+  const Config& c = defaultConfig();
+  const Ambient autumn = evaluateAmbient(c, clearDay(2.5));
+  const Ambient winter = evaluateAmbient(c, clearDay(3.5));
+  const Ambient spring = evaluateAmbient(c, clearDay(0.35));
+  CHECK(autumn.fields[int(Kind::Leaves)].count > 200);
+  CHECK(winter.fields[int(Kind::Leaves)].count == 0);
+  CHECK(spring.fields[int(Kind::Petals)].count > 100);
+  CHECK(autumn.fields[int(Kind::Petals)].count == 0);
+  // Clear sky: no rain, snow or fog wisps, and embers are never ambient.
+  CHECK(autumn.fields[int(Kind::Rain)].count == 0);
+  CHECK(winter.fields[int(Kind::Snow)].count == 0);
+  CHECK(autumn.fields[int(Kind::FogWisps)].count == 0);
+  CHECK(autumn.fields[int(Kind::Embers)].count == 0);
+  // Fireflies: summer nights only.
+  Scene sn = clearDay(1.55);
+  sn.weather.wind = 0.0;
+  CHECK(evaluateAmbient(c, sn).fields[int(Kind::Fireflies)].count == 0);
+  sn.night = 1.0;
+  CHECK(evaluateAmbient(c, sn).fields[int(Kind::Fireflies)].count > 50);
+  sn.weather.rain = 1.0;
+  CHECK(evaluateAmbient(c, sn).fields[int(Kind::Fireflies)].count == 0);
+  // Season wheel wraps: late winter and early spring are neighbours.
+  CHECK(std::fabs(seasonWeight(3.95, 0.05, 0.5) - seasonWeight(0.15, 0.05, 0.5)) < 1e-12);
+}
+
+static void testAmbientWeather() {
+  const Config& c = defaultConfig();
+  Scene s = clearDay(1.0);
+  s.weather.rain = 1.0;
+  const Ambient a = evaluateAmbient(c, s);
+  CHECK(a.fields[int(Kind::Rain)].count == c.fields[int(Kind::Rain)].maxCount);
+  CHECK(a.fields[int(Kind::Dust)].count == 0);
+  CHECK(a.fields[int(Kind::Fluff)].count == 0);
+  s.quality = 0;
+  CHECK(evaluateAmbient(c, s).fields[int(Kind::Rain)].count < a.fields[int(Kind::Rain)].count);
+  // A neglected town is dustier.
+  Scene d1 = clearDay(1.0), d2 = clearDay(1.0);
+  d1.upkeep = 1.0;
+  d2.upkeep = 0.2;
+  CHECK(evaluateAmbient(c, d2).fields[int(Kind::Dust)].count > evaluateAmbient(c, d1).fields[int(Kind::Dust)].count);
+  // Wind direction: 90 degrees is +Y.
+  Scene w = clearDay(1.0);
+  w.weather.wind = 1.0;
+  w.weather.windDirDeg = 90.0;
+  const Ambient aw = evaluateAmbient(c, w);
+  CHECK(std::fabs(aw.windX) < 1e-6 && std::fabs(aw.windY - 1.0) < 1e-6);
+}
+
+static void testBudget() {
+  const Config& c = defaultConfig();
+  for (int q = 0; q < 4; ++q) {
+    Scene s;
+    s.season = 2.5;
+    s.night = 0.5;
+    s.upkeep = 0.0;
+    s.weather = Weather{1.0, 1.0, 1.0, 1.0, 45.0};
+    s.quality = q;
+    s.seasonBlur = 2.0;
+    s.ambientScale = 2.0;
+    const Ambient a = evaluateAmbient(c, s);
+    CHECK(a.total <= int(double(c.quality.budget) * c.quality.scale[q]) + 0);
+    int sum = 0;
+    for (int k = 0; k < kKindCount; ++k) sum += a.fields[k].count;
+    CHECK(sum == a.total);
+  }
+}
+
+static void testFieldStateless() {
+  const Config& c = defaultConfig();
+  std::vector<Particle> a, b;
+  evaluateField(c, Kind::Leaves, 300, 99, 12.5, 100.0, 200.0, 150.0, 0.3, 0.1, a);
+  evaluateField(c, Kind::Leaves, 300, 99, 12.5, 100.0, 200.0, 150.0, 0.3, 0.1, b);
+  CHECK(a.size() == 300 && b.size() == 300);
+  bool same = true;
+  for (size_t i = 0; i < a.size(); ++i) same = same && a[i].x == b[i].x && a[i].z == b[i].z && a[i].yaw == b[i].yaw;
+  CHECK(same);
+  // A different seed is a different field.
+  evaluateField(c, Kind::Leaves, 300, 100, 12.5, 100.0, 200.0, 150.0, 0.3, 0.1, b);
+  CHECK(a[0].x != b[0].x);
+}
+
+static void testFieldInBoxAndSmooth() {
+  const Config& c = defaultConfig();
+  for (int k = 0; k < kKindCount; ++k) {
+    const FieldDef& f = c.fields[size_t(k)];
+    std::vector<Particle> p0, p1;
+    const double cx = 5000.0, cy = -3000.0, cz = 200.0;
+    evaluateField(c, Kind(k), 200, 7, 100.0, cx, cy, cz, 0.5, 0.5, p0);
+    evaluateField(c, Kind(k), 200, 7, 100.0 + 1.0 / 60.0, cx, cy, cz, 0.5, 0.5, p1);
+    int jumps = 0;
+    for (size_t i = 0; i < p0.size(); ++i) {
+      CHECK(std::fabs(p0[i].x - cx) <= f.boxXY * 0.5 + 1e-6);
+      CHECK(std::fabs(p0[i].y - cy) <= f.boxXY * 0.5 + 1e-6);
+      CHECK(p0[i].z >= cz + f.boxZOffset - 1e-6 && p0[i].z <= cz + f.boxZOffset + f.boxZ + 1e-6);
+      CHECK(p0[i].alpha >= 0.0 && p0[i].alpha <= 1.0);
+      const double d = std::fabs(p1[i].x - p0[i].x) + std::fabs(p1[i].y - p0[i].y) + std::fabs(p1[i].z - p0[i].z);
+      if (d > 60.0) ++jumps; // a wrap; must be rare and is faded out at the faces
+    }
+    CHECK(jumps <= 3);
+  }
+  // Moving the camera does not move particles in the middle of the box.
+  std::vector<Particle> a, b;
+  evaluateField(c, Kind::Snow, 400, 3, 20.0, 0.0, 0.0, 0.0, 0.0, 0.0, a);
+  evaluateField(c, Kind::Snow, 400, 3, 20.0, 50.0, 0.0, 0.0, 0.0, 0.0, b);
+  int moved = 0, compared = 0;
+  for (size_t i = 0; i < a.size(); ++i) {
+    if (std::fabs(a[i].x) < 1000.0) {
+      ++compared;
+      if (std::fabs(a[i].x - b[i].x) > 1e-6) ++moved;
+    }
+  }
+  CHECK(compared > 50);
+  CHECK(moved == 0);
+}
+
+static void testEcho() {
+  const Config& c = defaultConfig();
+  EchoInput in;
+  in.strength = 5;
+  CHECK(!evaluateEcho(c, in).visible);
+  in.strength = 80;
+  in.distanceCm = 200.0;
+  const EchoGlow near = evaluateEcho(c, in);
+  CHECK(near.visible && near.intensity > 0.3 && near.intensity <= 1.0);
+  CHECK(near.motesPerSec > 0.0);
+  in.distanceCm = 5000.0;
+  CHECK(!evaluateEcho(c, in).visible);
+  in.distanceCm = 2000.0;
+  const double mid = evaluateEcho(c, in).intensity;
+  CHECK(mid > 0.0 && mid < near.intensity);
+  // Pulse stays within depth; reduce motion holds it steady and drops motes.
+  in.distanceCm = 100.0;
+  double lo = 9.0, hi = -1.0;
+  for (int i = 0; i < 200; ++i) {
+    in.timeSec = i * 0.05;
+    const double v = evaluateEcho(c, in).intensity;
+    lo = v < lo ? v : lo;
+    hi = v > hi ? v : hi;
+  }
+  CHECK(lo >= hi * (1.0 - c.echo.pulseDepth) - 1e-9);
+  CHECK(hi - lo > 0.05);
+  in.reduceMotion = true;
+  in.timeSec = 0.0;
+  const double r0 = evaluateEcho(c, in).intensity;
+  in.timeSec = 1.3;
+  CHECK(evaluateEcho(c, in).intensity == r0);
+  CHECK(evaluateEcho(c, in).motesPerSec == 0.0);
+  // First sighting blooms in from nothing.
+  in.reduceMotion = false;
+  in.secondsSinceSeen = 0.0;
+  CHECK(evaluateEcho(c, in).intensity == 0.0);
+  in.secondsSinceSeen = c.echo.revealSec * 0.5;
+  CHECK(evaluateEcho(c, in).intensity > 0.0);
+  // Colour is Echo amber.
+  CHECK(std::fabs(near.colour.g - 163.0 / 255.0) < 1e-12);
+  // Buildings glow softer than people at the same strength.
+  EchoInput p, b;
+  p.strength = b.strength = 70;
+  b.kind = EchoKind::Building;
+  CHECK(evaluateEcho(c, b).intensity < evaluateEcho(c, p).intensity);
+}
+
+static uint64_t findFireplace(const Config& c, bool want) {
+  for (uint64_t id = 1; id < 1000; ++id)
+    if (hasFireplace(c, id) == want) return id;
+  return 0;
+}
+
+static void testSmoke() {
+  const Config& c = defaultConfig();
+  int with = 0;
+  for (uint64_t id = 0; id < 2000; ++id) with += hasFireplace(c, id) ? 1 : 0;
+  CHECK(with > 1250 && with < 1550); // ~70%
+  SmokeInput m;
+  m.buildingId = findFireplace(c, true);
+  m.occupied = true;
+  m.season = 3.4;
+  m.hour = 18.5;
+  const Smoke evening = evaluateSmoke(c, m);
+  CHECK(evening.active && evening.puffsPerSec > 0.0);
+  m.hour = 13.0;
+  CHECK(evaluateSmoke(c, m).puffsPerSec < evening.puffsPerSec);
+  m.hour = 18.5;
+  m.season = 1.4;
+  CHECK(!evaluateSmoke(c, m).active); // summer
+  m.season = 3.4;
+  m.occupied = false;
+  CHECK(!evaluateSmoke(c, m).active);
+  m.occupied = true;
+  m.buildingId = findFireplace(c, false);
+  CHECK(!evaluateSmoke(c, m).active);
+  m.buildingId = findFireplace(c, true);
+  m.condition = 10.0;
+  CHECK(evaluateSmoke(c, m).colour.r < evening.colour.r); // sootier
+  m.condition = 100.0;
+  m.weather.rain = 1.0;
+  CHECK(evaluateSmoke(c, m).riseCmPerSec < evening.riseCmPerSec);
+  m.weather = Weather{0, 0, 0, 1.0, 180.0};
+  const Smoke windy = evaluateSmoke(c, m);
+  CHECK(windy.driftX < -100.0 && std::fabs(windy.driftY) < 1e-6);
+  // Puffs: bounded count, rise above the chimney, fade in and out.
+  std::vector<Puff> puffs;
+  smokePuffs(c, evening, m.buildingId, 12.0, puffs);
+  CHECK(!puffs.empty() && int(puffs.size()) <= c.smoke.maxPuffs);
+  for (const Puff& p : puffs) {
+    CHECK(p.z >= 0.0);
+    CHECK(p.alpha >= 0.0 && p.alpha <= c.smoke.puffAlpha + 1e-9);
+    CHECK(p.scale > 0.0);
+  }
+  std::vector<Puff> none;
+  smokePuffs(c, Smoke{}, 1, 12.0, none);
+  CHECK(none.empty());
+}
+
+static void testTimeSkip() {
+  const Config& c = defaultConfig();
+  SkipFrame f;
+  f.gapYears = 30;
+  f.yearsProgress = 0.5;
+  f.seasonPhase = 6.5;
+  f.echoWeight = 1.0;
+  const TimeSkipLayer mid = evaluateTimeSkip(c, f);
+  CHECK(std::fabs(mid.season - 2.5) < 1e-12);
+  CHECK(mid.ambientScale > 1.5);
+  CHECK(mid.dust > 0.7);
+  CHECK(mid.emberCount == c.timeSkip.emberCount);
+  f.fade = 1.0;
+  const TimeSkipLayer black = evaluateTimeSkip(c, f);
+  CHECK(black.ambientScale == 0.0 && black.emberCount == 0);
+  f.fade = 0.0;
+  f.runEnd = true;
+  CHECK(evaluateTimeSkip(c, f).emberCount == 0); // no life to return to: the light goes out
+  f.runEnd = false;
+  f.gapYears = 0;
+  f.loop = true;
+  f.echoWeight = 0.6;
+  const TimeSkipLayer loop = evaluateTimeSkip(c, f);
+  CHECK(loop.ambientScale == 1.0 && loop.dust == 0.0); // no years roll
+  f.loop = false;
+  f.gapYears = 30;
+  CHECK(loop.emberCount > evaluateTimeSkip(c, f).emberCount);
+  // Feeding the layer into the ambient scene keeps the budget.
+  Scene s;
+  s.season = mid.season;
+  s.seasonBlur = mid.seasonBlur;
+  s.ambientScale = mid.ambientScale;
+  const Ambient a = evaluateAmbient(c, s);
+  CHECK(a.total <= c.quality.budget);
+  CHECK(a.fields[int(Kind::Leaves)].count > 0);
+}
+
+int main(int argc, char** argv) {
+  const char* filter = argc > 1 ? argv[1] : "";
+  struct T { const char* name; void (*fn)(); } tests[] = {
+    {"math", testMath},
+    {"dump_matches_data", testDumpMatchesData},
+    {"colours_are_art_tokens", testColoursAreArtTokens},
+    {"config_shape", testConfigShape},
+    {"ambient_seasons", testAmbientSeasons},
+    {"ambient_weather", testAmbientWeather},
+    {"budget", testBudget},
+    {"field_stateless", testFieldStateless},
+    {"field_in_box_and_smooth", testFieldInBoxAndSmooth},
+    {"echo", testEcho},
+    {"smoke", testSmoke},
+    {"time_skip", testTimeSkip},
+  };
+  int ran = 0;
+  for (const T& t : tests) {
+    if (filter[0] && !std::strstr(t.name, filter)) continue;
+    const int before = g_fail;
+    t.fn();
+    ++ran;
+    std::printf("%s %s\n", g_fail == before ? "ok  " : "FAIL", t.name);
+  }
+  std::printf("%d tests, %d checks, %d failures\n", ran, g_checks, g_fail);
+  return g_fail == 0 ? 0 : 1;
+}
