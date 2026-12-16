@@ -40,6 +40,10 @@ GENERATED = os.path.join(TOWN, "Generated")
 MESHES = ("SM_ITH_Town_Landmark_Falls", "SM_ITH_Town_Landmark_School", "SM_ITH_Town_Landmark_Cemetery")
 
 
+def log(msg):
+    (unreal.log if unreal else print)("[ith_town_landmarks] " + msg)
+
+
 def label(name):
     return "ITH_Town_Landmark_" + name.rsplit("_", 1)[1]
 
@@ -54,7 +58,7 @@ def main():
     les = terrain.open_level()
     for n, m in meshes.items():
         streets.place(m, label(n))
-        streets.log("placed " + label(n))
+        log("placed " + label(n))
     if not les.save_current_level():
         raise RuntimeError("could not save " + terrain.LEVEL)
     print("ITH_TOWN_LANDMARKS=%d" % len(meshes))

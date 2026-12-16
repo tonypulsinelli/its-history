@@ -555,6 +555,15 @@ class Builder:
                 sub_uvs = uvs[run[0]:run[-1] + 2]
                 self.water_mesh.strip(slot, sub_rows, sub_uvs, (0.0, 0.0, 1.0))
         self.falls_rows = falls
+        # the pool runs on under the curtain into the cave, up to the back wall
+        foot = crest + f.get("curtainY", [-1.0, -2.2])[1]
+        back = crest + f.get("caveDepthM", 5.0) - 1.0
+        cx = (f["crest"][0][0] + f["crest"][1][0]) / 2.0
+        _, hw = self.terrain.river_dist((cx, crest))
+        zp = self.terrain.river_surface((cx, foot - 1.0))
+        xa, xb = cx - hw - 2.0, cx + hw + 2.0
+        rows = [[(xa, y, zp), (xb, y, zp)] for y in (foot - 0.5, back)]
+        self.water_mesh.strip("Water", rows, [[(xa, y), (xb, y)] for _, y, _ in [r[0] for r in rows]], (0.0, 0.0, 1.0))
 
     def build_lakes(self):
         for w in self.gen.plan.get("water", []):

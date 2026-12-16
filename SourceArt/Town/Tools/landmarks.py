@@ -215,7 +215,7 @@ class Landmarks:
         self.railing_posts = posts
         runs, cur = [], []
         for q in posts:  # a gap where the stair comes up through the rim
-            if sy0 - 1.0 <= q[1] <= sy1 + 1.0:
+            if sy0 - 1.0 <= q[1] <= sy1 + 1.0 or abs(q[1] - dare[1]) <= 3.0:  # the stair; the way to the dare rock
                 if cur:
                     runs.append(cur)
                 cur = []
@@ -252,11 +252,6 @@ class Landmarks:
         self.data["the_falls"] = {
             "mesh": mesh_path("SM_ITH_Town_Landmark_Falls"),
             "simPlace": "the_falls",
-            "placeVolume": {
-                "_doc": "Where the sim's place the_falls applies (takeRisk place, death place): the river from the dare rock down to the pool.",
-                "centre": cm3((cx, (crest - 14 + crest + cave + 6) / 2), (pool + up) / 2),
-                "size": [round((2 * hw + 10) * CM, 1), round((cave + 20) * CM, 1), round((up - bed + 6) * CM, 1)],
-                "yaw": 0.0},
             "anchors": {
                 "dare_rock": anchor(dare, dz + 1.3, bearing(dare, (cx, crest)),
                                     "Stand here to go over on a dare; the witness stands on the bank behind."),
@@ -273,9 +268,21 @@ class Landmarks:
                 "spray": anchor((cx, foot_y - 1.0), pool, -90.0, "Plunge-pool spray (Niagara)."),
                 "plunge_pool": anchor(tuple(f["plungePool"]), pool),
             },
+            "placeVolume": None,
             "curtain": {"width": round(2 * hw * CM, 1), "lipY": round(lip_y * CM, 1), "footY": round(foot_y * CM, 1),
                         "top": round(up * CM, 1), "bottom": round(pool * CM, 1)},
         }
+
+        # The sim's place the_falls: the river from above the lip to below the pool, and every
+        # anchor above (the dare rock, its witness, the overlook) with a 4 m margin.
+        pts = [a["location"] for a in self.data["the_falls"]["anchors"].values()]
+        pts += [cm3((cx - hw, crest - 20.0), bed), cm3((cx + hw, crest + cave + 8.0), up + 2.0)]
+        lo = [min(p[i] for p in pts) - 400.0 for i in range(3)]
+        hi = [max(p[i] for p in pts) + 400.0 for i in range(3)]
+        self.data["the_falls"]["placeVolume"] = {
+            "_doc": "Box (cm, axis-aligned) where the sim's place the_falls applies: takeRisk place, death place, the dare and its witness.",
+            "centre": [round((lo[i] + hi[i]) / 2, 1) for i in range(3)],
+            "size": [round(hi[i] - lo[i], 1) for i in range(3)], "yaw": 0.0}
 
     # ------------------------------------------------------------------ the Pikes' field
     def school(self):
@@ -290,11 +297,15 @@ class Landmarks:
         bx0, rows, depth, rise = x1 + 1.0, 10, 0.8, 0.45
         by0, by1 = cy - 25, cy + 25
         back = bx0 + rows * depth
+        zt = level
         for k in range(rows):
-            zt = level + rise * (k + 1)
-            box(m, "Wood", ((bx0 + k * depth + back) / 2, cy), (back - (bx0 + k * depth), by1 - by0), level - 0.3, zt)
-        top = level + rise * rows
-        box(m, "Wood", (back - 1.5, cy), (3.0, 12.0), top, top + 3.0)  # press box
+            xa = bx0 + k * depth
+            bank = max(self.h((x, y)) for x in (xa, xa + depth) for y in (by0, cy, by1))
+            zt = max(level + rise * (k + 1), bank + 0.05, zt + 0.2)
+            box(m, "Wood", ((xa + back) / 2, cy), (back - xa, by1 - by0), level - 0.3, zt)
+        top = zt
+        pb = max([top] + [self.h((x, y)) for x in (back - 3.0, back) for y in (cy - 6, cy + 6)]) + 0.05
+        box(m, "Wood", (back - 1.5, cy), (3.0, 12.0), top - 0.3, pb + 3.0)  # press box
         # goalposts at both ends
         for gy in (y0 + 1.0, y1 - 1.0):
             box(m, "Metal", (cx, gy), (0.2, 0.2), level, level + 3.0)
@@ -318,9 +329,9 @@ class Landmarks:
                 box(m, "Metal", p, (0.08, 0.08), level - 0.3, level + 1.8)
         anchors = {
             "field_centre": anchor((cx, cy), level, 90.0),
-            "home_bleachers": anchor(((bx0 + back) / 2, cy), level + rise * rows / 2, 180.0,
+            "home_bleachers": anchor(((bx0 + back) / 2, cy), (level + top) / 2, 180.0,
                                      "Facing west: the field, then the town and the Falls beyond."),
-            "press_box": anchor((back - 1.5, cy), top, 180.0),
+            "press_box": anchor((back - 1.5, cy), pb, 180.0),
             "scoreboard": anchor((cx, y1 + 4.0), self.h((cx, y1 + 4.0)), -90.0, "PIKES on the board."),
         }
         self.data["schoolhouse"] = {"mesh": mesh_path("SM_ITH_Town_Landmark_School"), "simLot": "Schoolhouse",
@@ -400,8 +411,8 @@ class Landmarks:
                 zs = [self.h(p0), self.h(p1), self.h(mid)]
                 box(m, "Path", mid, (seg / n + 0.05, 2.4), min(zs) - 0.2, max(zs) + 0.04, yaw=bearing(a, b))
 
-        # plots: founders first, then rows downhill (south), each row west to east; a plot
-        # is 1.6 m along the row and 3.0 m deep, its stone at the head, facing the Falls
+        # plots: founders first, then rows downhill (south), each row west to east; a grave
+        # runs 3.0 m along its stone's facing (about east, to the Falls), 1.6 m between rows
         plots = [{"location": cm3(p, self.h(p)), "yaw": round(bearing(p, falls), 1), "founders": True}
                  for p in founders]
         row_y = aisle_y - 3.5
@@ -411,8 +422,8 @@ class Landmarks:
                 p = (x, row_y)
                 if abs(x - aisle_x) > 2.4 and clear(p, 2.0):
                     plots.append({"location": cm3(p, self.h(p)), "yaw": round(bearing(p, falls), 1)})
-                x += 1.6
-            row_y -= 3.0
+                x += 3.0
+            row_y -= 1.6
         self.plots = plots
         self.data["cemetery"] = {
             "mesh": mesh_path("SM_ITH_Town_Landmark_Cemetery"), "simLot": "Cemetery",

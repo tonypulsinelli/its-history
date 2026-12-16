@@ -306,10 +306,11 @@
    "topZ": 30
   },
   "aboveFallsRise": {
-   "_doc": "The land steps up 7.9 m with the river. It finishes at the crest so the banks above the Falls stand clear of the upstream water, and the river below runs in a short gorge.",
-   "fromY": 296,
-   "toY": 338,
-   "dz": 7.9
+   "_doc": "The land steps up 7.9 m with the river, from fromY to toY. Within gorge.near metres of the river's edge (fading out by gorge.far) it climbs between gorge.fromY and gorge.toY instead, finishing at the crest so the banks above the Falls stand clear of the upper river and the river below runs in a short gorge; lots further out keep the gentle slope.",
+   "fromY": 320,
+   "toY": 380,
+   "dz": 7.9,
+   "gorge": {"fromY": 296, "toY": 338, "near": 16, "far": 26}
   },
   "riverBedDepth": 3.0,
   "grading": [

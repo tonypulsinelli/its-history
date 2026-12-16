@@ -215,7 +215,14 @@ class Terrain:
         b = t["bluff"]
         z += (b["topZ"] - t["flatsZ"]) * smoothstep(b["toeX"], b["topX"], x)
         a = t["aboveFallsRise"]
-        z += a["dz"] * smoothstep(a["fromY"], a["toY"], y) * (1.0 - smoothstep(-120, 60, x))
+        rise = smoothstep(a["fromY"], a["toY"], y)
+        gz = a.get("gorge")
+        if gz:
+            d, hw = self.river_dist(p)
+            w = smoothstep(hw + gz["far"], hw + gz["near"], d)
+            if w > 0:
+                rise += (smoothstep(gz["fromY"], gz["toY"], y) - rise) * w
+        z += a["dz"] * rise * (1.0 - smoothstep(-120, 60, x))
         sf = t["southFields"]
         z += (sf["z"] - z) * smoothstep(sf["fromY"], sf["toY"], y) * (1.0 - smoothstep(b["toeX"], b["topX"], x))
         return z
@@ -235,12 +242,15 @@ class Terrain:
         water = self.river_surface(p)
         bank = 14.0
         if d < hw + bank:
-            bed = self.river_bed(p)
+            # under the water the bed (with the cave under the lip); the banks carve toward
+            # the ordinary bed under the water level, so no pit opens beside the lip
+            bank_bed = water - self.t["riverBedDepth"]
+            bed = self.river_bed(p) + (bank_bed - self.river_bed(p)) * smoothstep(hw - 2.0, hw + 2.0, d)
             k = smoothstep(hw + bank, hw * 0.7, d)
             z = z + (bed - z) * k
         if self.stair:
             x0, y0, y1, z0, grade = self.stair
-            if x0 - 0.5 <= p[0] and y0 - 0.75 <= p[1] <= y1 + 0.75:
+            if x0 - 0.5 <= p[0] <= x0 + 30.0 and y0 - 0.75 <= p[1] <= y1 + 0.75:
                 z = min(z, z0 + grade * (p[0] - x0) - 0.1)
             cx0, cx1, cy0, cy1, cz = self.cave
             if cx0 <= p[0] <= cx1 + 0.5 and cy0 - 0.5 <= p[1] <= cy1 + 0.5:

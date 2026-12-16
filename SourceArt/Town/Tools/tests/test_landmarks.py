@@ -118,6 +118,36 @@ class LandmarkTests(unittest.TestCase):
         beside = max(self.t.height((x1 + 0.5, y0 - 1.5)), self.t.height((x1 + 0.5, y1 + 1.5)))
         self.assertLess(abs(z - beside), 0.4, "stair top doesn't meet the ground")
 
+    def test_the_dare_rock_is_reachable_through_the_railing(self):
+        dare = self.doc["landmarks"]["the_falls"]["anchors"]["dare_rock"]["location"]
+        ys = sorted(p[1] for p in self.b.railing_posts)
+        posts = [p for p in self.b.railing_posts if abs(p[1] - dare[1] / CM) <= 3.0]
+        self.assertTrue(any(y < dare[1] / CM for y in ys) and any(y > dare[1] / CM for y in ys))
+        # those posts exist on the rim but no railing is built across the gap
+        m = self.b.meshes["SM_ITH_Town_Landmark_Falls"]
+        rail = m.slots["Metal"][0]
+        x_rim = min(p[0] for p in self.b.railing_posts)
+        for p in rail:
+            if abs(p[1] - dare[1] / CM) < 2.0 and abs(p[0] - x_rim) < 2.0:
+                self.fail("railing across the way to the dare rock at %s" % (p,))
+
+    def test_banks_by_the_lip_are_not_a_pit(self):
+        g = self.b.falls_geo
+        crest = self.gen.plan["river"]["falls"]["crest"][0][1]
+        for x in range(int(g["x_e"]) + 1, int(g["x_e"]) + 10):
+            for y in (crest + 2.5, crest + 3.5, crest + 4.5):  # north of the stair trench
+                self.assertGreater(self.t.height((x, y)), g["lip_top"] - 0.5, "pit beside the lip at %s" % ((x, y),))
+
+    def test_bleachers_sit_on_the_bank_not_under_it(self):
+        m = self.b.meshes["SM_ITH_Town_Landmark_School"]
+        pos = m.slots["Wood"][0]
+        tops = {}
+        for p in pos:
+            key = (round(p[0], 2), round(p[1], 2))
+            tops[key] = max(tops.get(key, -1e9), p[2])
+        for (x, y), z in tops.items():
+            self.assertGreater(z + 0.01, self.t.height((x, y)), "ground over the bleachers at %s" % ((x, y, z),))
+
     def test_railing_stands_on_the_rim(self):
         for p in self.b.railing_posts:
             self.assertGreater(self.t.height(p), self.t.ground(p) - 0.31, p)
@@ -132,7 +162,7 @@ class LandmarkTests(unittest.TestCase):
         self.assertGreater(a["dare_rock"]["location"][2], up, "dare rock is on dry ground")
         self.assertIn("ASK MARROW", a["railing_carving"]["note"])
         v = f["placeVolume"]
-        for k in ("dare_rock", "behind_the_curtain", "spray"):
+        for k in a:
             p = a[k]["location"]
             for i in range(3):
                 self.assertLessEqual(abs(p[i] - v["centre"][i]), v["size"][i] / 2, "%s outside the place volume" % k)
@@ -189,6 +219,16 @@ class LandmarkTests(unittest.TestCase):
         # founders' row is the top of the grounds
         top = min(plots[k][2] for k in range(cp["founders"]))
         self.assertGreater(top, max(p[2] for p in plots[cp["founders"]:]) - 50)
+        # graves run along their stone's facing (about east): 3 m apart that way, 1.6 m across
+        rows = {}
+        for x, y, _, _ in plots[cp["founders"]:]:
+            rows.setdefault(y, []).append(x)
+        for xs in rows.values():
+            for a, b in zip(xs, xs[1:]):
+                self.assertGreaterEqual(b - a, 300 - 1)
+        ys = sorted(rows)
+        for a, b in zip(ys, ys[1:]):
+            self.assertGreaterEqual(b - a, 160 - 1)
         seen = set()
         for x, y, _, _ in plots:
             key = (round(x / 50), round(y / 50))
