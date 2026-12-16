@@ -135,12 +135,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "It's History|Run")
 	void StartNewRun(EIHLifePreset LifeLength, int32 Seed = 0);
 
-	// Townspeople talking right now and the player's person id (UI-15 bubbles).
 	// Shot runs (console ih.ui.moments hold|release): gameplay cards stay queued
-	// (the bridge parks them, Gameplay's moment stays open) and HUD toasts are not
-	// shown, so town shots aren't covered. Never used in play.
+	// and HUD toasts are not shown, so town shots aren't covered. Never used in
+	// play. A held stance/beat card, a pausing milestone or a card parked while
+	// showing keeps Gameplay's moment open: with pauseOnMoments that pauses the
+	// clock (and cancels skip or a set speed) until release. Bridge-only cards
+	// (chapter, dawn, dare, loop day) that arrive while held don't pause it.
 	UFUNCTION(BlueprintCallable, Category = "It's History|Debug") void SetMomentsHeld(bool bHold);
 	UFUNCTION(BlueprintPure, Category = "It's History|Debug") bool AreMomentsHeld() const { return bMomentsHeld; }
+	// Townspeople talking right now and the player's person id (UI-15 bubbles).
 	void GetSpeakingNow(TArray<FIhSpeakingNow>& Out);
 	int32 GetPlayerPersonId() const;
 
