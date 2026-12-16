@@ -64,7 +64,8 @@ void AIHShotDirector::Shot(const FString& Name)
 
 bool AIHShotDirector::UIConsole(const TCHAR* Command)
 {
-	const FString Name = FString(Command).Left(FString(Command).Find(TEXT(" ")));
+	FString Name = Command, Args;
+	FString(Command).Split(TEXT(" "), &Name, &Args);
 	if (!GEngine || !IConsoleManager::Get().FindConsoleObject(*Name)) return false;
 	GEngine->Exec(GetWorld(), Command);
 	UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS ui %s"), Command);
@@ -149,8 +150,8 @@ void AIHShotDirector::BuildScript()
 	{
 		if (!UIConsole(TEXT("ih.ui.close all")) && Hud()) Hud()->SetNotebookOpen(false);
 		Hour(19.6f);
-		// Look down Wren Street's district road (the overview focus sits on it), from a yaw
-		// with a clear line to the street so the camera never ends up behind a roof.
+		// Look down the overview focus (Wren Street's district road when Town's district
+		// camera exists, else the town centre), from a yaw with a clear line to it.
 		if (Cam() && Town())
 		{
 			FVector Focus; float Pitch, Dist;
