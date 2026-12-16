@@ -10,7 +10,8 @@ It's History, a game by Apoth/TP).
 
 For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
   1. opens the asset's MetaHuman editor (Epic's example: the preview actor
-     needs it) and spawn_meta_human_actor puts the preview actor in the level;
+     needs it), waits 60 ticks for it to open, then spawn_meta_human_actor
+     puts the preview actor in the level (up to 6 tries, 30 ticks apart);
   2. waits ITH_PORTRAIT_SETTLE ticks (default 90) for meshes, grooms and
      textures to stream in;
      (shots: each waits until its AutomationEditorTask reports done)
@@ -44,6 +45,8 @@ DEFAULT = ["MHC_ITH_Edie_8", "MHC_ITH_Edie_72", "MHC_ITH_Lena_8", "MHC_ITH_Lena_
            "MHC_ITH_Ivo_8", "MHC_ITH_Ivo_72", "MHC_ITH_Otis_8", "MHC_ITH_Otis_72",
            "MHC_ITH_Cleo_45", "MHC_ITH_Dev_45"]
 SHOTS = [("body", 0.0), ("face", 0.0), ("body", 90.0), ("face", 90.0)]
+OPEN_WAIT = 60      # ticks after opening the MetaHuman editor before spawning
+SPAWN_TRIES = 6     # spawn attempts, 30 ticks apart
 RIG_Z = int(os.environ.get("ITH_PORTRAIT_Z", "100000"))   # cm above the open world's origin
 FOV = 30.0
 
@@ -125,6 +128,7 @@ class Job:
         self.finished = False
         self.spawned = []
         self.waiting_logged = False
+        self.spawn_tries = 0
         self.start = time.time()
         self.timeout = float(os.environ.get("ITH_PORTRAIT_TIMEOUT", "900"))
         self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "90"))
@@ -199,16 +203,32 @@ class Job:
             return self.open_next()
         try:
             self.editors.open_editor_for_assets(assets=[self.character])
-            self.actor = self.sub.spawn_meta_human_actor(character=self.character)
-            if self.actor is None:
-                raise RuntimeError("spawn_meta_human_actor returned None")
-            self.actor.set_actor_location_and_rotation(unreal.Vector(0, 0, RIG_Z), rotator((0.0, 0.0, 0.0)), False, True)
         except Exception as exc:  # noqa: BLE001
-            C.warn("%s: spawn: %s" % (name, exc))
+            C.warn("%s: open editor: %s" % (name, exc))
             r["error"] = str(exc)
             return self.open_next()
+        # The MetaHuman editor opens over several ticks (lighting environments,
+        # preview assembly): spawning straight away returned None on the PC.
+        self.actor = None
+        self.spawn_tries = 0
         self.shot = 0
-        self.wait = self.settle
+        self.wait = OPEN_WAIT
+        return True
+
+    def try_spawn(self):
+        """True when the preview actor is in the level; False to wait and retry."""
+        r = self.results[-1]
+        try:
+            actor = self.sub.spawn_meta_human_actor(character=self.character)
+        except Exception as exc:  # noqa: BLE001
+            C.warn("%s: spawn: %s" % (r["asset"], exc))
+            actor = None
+        self.spawn_tries += 1
+        if actor is None:
+            return False
+        actor.set_actor_location_and_rotation(unreal.Vector(0, 0, RIG_Z), rotator((0.0, 0.0, 0.0)), False, True)
+        self.actor = actor
+        r["spawnTries"] = self.spawn_tries
         return True
 
     def close_current(self):
@@ -281,7 +301,19 @@ class Job:
                 if not done and self.task_ticks < 300:
                     return
                 self.task, self.task_ticks = None, 0
-            if self.shot < len(SHOTS):
+            if self.actor is None and self.character is not None:
+                if self.try_spawn():
+                    self.wait = self.settle
+                    return
+                if self.spawn_tries < SPAWN_TRIES:
+                    self.wait = 30
+                    return
+                C.warn("%s: spawn_meta_human_actor returned None %d times" % (self.results[-1]["asset"], self.spawn_tries))
+                self.results[-1]["error"] = "spawn returned None"
+                if not self.open_next():
+                    self.finish()
+                return
+            if self.actor is not None and self.shot < len(SHOTS):
                 self.take_shot()
                 self.shot += 1
                 return
