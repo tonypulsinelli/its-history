@@ -113,7 +113,18 @@ in Unreal. Fixed with this run.
 Results, seeds 1-6, 3 lives each (mean per life; hours = lean-back real hours
 for that life's actual length at the sim's presets):
 
-SIMRUN_TABLE
+| Style | Lives | Mean age at death | Brisk 12 h | Standard 18 h | Unhurried 24 h | Ever worked | Sim promotions | Dares rolled (deaths) |
+|---|---|---|---|---|---|---|---|---|
+| lean | 18 | 62.2 | 9.8 h | 14.2 h | 18.6 h | 8 of 18 | 30 | 0 |
+| diligent | 18 | 82.9 | 13.6 h | 19.7 h | 25.9 h | 11 of 18 | 43 | 0 |
+| slacker | 18 | 68.3 | 10.8 h | 15.7 h | 20.6 h | 10 of 18 | 0 | 0 |
+| daredevil | 18 | 39.4 | 5.9 h | 8.4 h | 11.0 h | 11 of 18 | 22 | 439 (11) |
+
+An 80-year lean-back life: Brisk 12.6 h, Standard 18.2 h, Unhurried 23.8 h.
+Readings: healthy habits add years; smoking and drinking cost a few (Tony:
+"just a little"); the dare cooldown and lower odds mean a daredevil rolls
+about 40 risky dares a life and dies of one in 11 of 18 lives. Only about half
+of all lives ever hold a job: a sim job-market question, raised with Sim.
 
 The slice preset (SIM-05) will show up as another column once the sim adds it
 to `pacing.presets`; the run reads the list from the sim config.
