@@ -38,16 +38,29 @@ struct FIHNpcState
 	TMap<int32, int32> LandmarkIndex; // landmark id -> index in Town.places
 	// Per gathering: the members the director shows (infants are never spawned), sorted.
 	TArray<TArray<int32>> Visible;
+	// Anim ids point into Tuning's strings: cache their FNames (cleared on reload).
+	TMap<const char*, FName> Names;
+	FName Name(const char* S)
+	{
+		if (!S || !S[0]) return NAME_None;
+		if (const FName* N = Names.Find(S)) return *N;
+		return Names.Add(S, FName(UTF8_TO_TCHAR(S)));
+	}
 };
 
 namespace
 {
 FString ReadData(const FString& Studio, const FString& File)
 {
-	const FString Candidates[] = {
-		FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data") / Studio / File,
-		FPaths::ProjectDir() / TEXT("../Data") / Studio / File,
-	};
+	// The editor reads the repo copy first so ih.npc.reload picks up edits without a
+	// build; packaged games only have the staged copy.
+	const FString Staged = FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data") / Studio / File;
+	const FString Repo = FPaths::ProjectDir() / TEXT("../Data") / Studio / File;
+#if WITH_EDITOR
+	const FString Candidates[] = { Repo, Staged };
+#else
+	const FString Candidates[] = { Staged, Repo };
+#endif
 	for (const FString& C : Candidates)
 	{
 		FString Text;
@@ -60,7 +73,6 @@ std::string Utf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 
 int32 ToPlace(ihnpc::Id Id) { return Id == ihnpc::kNone ? INDEX_NONE : int32(Id); }
 
-FName ToName(const char* S) { return (S && S[0]) ? FName(UTF8_TO_TCHAR(S)) : NAME_None; }
 
 FAutoConsoleCommandWithWorldAndArgs GReloadCmd(
 	TEXT("ih.npc.reload"), TEXT("Reload Data/NPC and Data/Town and replan the day."),
@@ -119,6 +131,7 @@ void UIHNpcLife::Deinitialize()
 void UIHNpcLife::LoadData()
 {
 	FIHNpcState& S = *State;
+	S.Names.Reset();
 	S.Tuning = ihnpc::Tuning::defaults();
 	const FString TuningText = ReadData(TEXT("NPC"), TEXT("townsfolk.json"));
 	std::string Err;
@@ -154,6 +167,7 @@ void UIHNpcLife::Reload()
 	if (!State) return;
 	LoadData();
 	PlannedDay = -1;
+	LastHour = -1.f;
 }
 
 float UIHNpcLife::CurrentHour() const
@@ -163,7 +177,8 @@ float UIHNpcLife::CurrentHour() const
 
 bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 {
-	if (!Sim || !State || Sim->GetPhase() == EIHPhase::TimeSkip) return false;
+	if (!Sim || !State) return false;
+	if (Sim->GetPhase() == EIHPhase::TimeSkip) { PlannedDay = -1; return false; }
 	if (Date.DayIndex == PlannedDay && Sim->GetRunNumber() == PlannedRun) return true;
 	ih::Simulation* Simulation = Sim->GetSimulation();
 	if (!Simulation) return false;
@@ -186,9 +201,10 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 			break;
 		}
 	}
-	// Events from the season just lived (one played day spans VisualDaySimDays sim days).
+	// Events from the season just lived (one played day spans VisualDaySimDays sim days):
+	// the Cycle days ending today, so consecutive played days never share a day.
 	const int32 Cycle = FMath::Max(1, UIHSettings::Get()->VisualDaySimDays);
-	S.Town = ihnpc::fromsim::town(W, S.Tuning, Cal, S.Layout.landmarks, W.today - Cycle, W.today + 1);
+	S.Town = ihnpc::fromsim::town(W, S.Tuning, Cal, S.Layout.landmarks, W.today - Cycle + 1, W.today + 1);
 	ihnpc::applyLayout(S.Town.places, S.Layout);
 	// The director's real doors win over the plan's lots (they're what people walk between).
 	int32 FromDirector = 0;
@@ -216,6 +232,8 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 	{
 		if (S.Town.places[size_t(i)].id >= ihnpc::kLandmarkIdBase) S.LandmarkIndex.Add(S.Town.places[size_t(i)].id, i);
 	}
+	// The director never spawns infants or the player, so they get no slot in the ring.
+	const int32 Player = Sim->GetPlayerPerson();
 	S.Visible.SetNum(int32(S.Day.gatherings.size()));
 	for (int32 g = 0; g < S.Visible.Num(); ++g)
 	{
@@ -223,7 +241,7 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 		for (ihnpc::Id M : S.Day.gatherings[size_t(g)].members)
 		{
 			const int32* Idx = S.PersonIndex.Find(M);
-			if (Idx && S.Town.people[size_t(*Idx)].stage != ihnpc::Stage::Infant) S.Visible[g].Add(M);
+			if (Idx && M != Player && S.Town.people[size_t(*Idx)].stage != ihnpc::Stage::Infant) S.Visible[g].Add(M);
 		}
 	}
 
@@ -242,6 +260,7 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 	if (!EnsurePlan(Date)) return false;
 	FIHNpcState& S = *State;
 	if (!S.PersonIndex.Contains(Person.Id)) return false; // arrived after the plan: the director's agenda
+	LastHour = Hour; // reactions use the same clock (the director may override it for shots)
 	const int Minute = S.Tuning.planMinute(double(Hour));
 	const ihnpc::Whereabouts W = ihnpc::whereabouts(S.Day, S.Town, S.Tuning, Person.Id, Minute);
 	if (!W.planned) return false;
@@ -256,22 +275,32 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 	if (Out.bTravelling)
 	{
 		// Going in at the end of the walk, or staying out (the park, a porch, the street)?
-		const ihnpc::Whereabouts Next = ihnpc::whereabouts(S.Day, S.Town, S.Tuning, Person.Id, FMath::Min(W.blockEnd, ihnpc::kMinutesPerDay - 1));
-		Out.bEntersPlace = !Next.outdoors;
+		if (W.blockEnd < ihnpc::kMinutesPerDay)
+		{
+			const ihnpc::Whereabouts Next = ihnpc::whereabouts(S.Day, S.Town, S.Tuning, Person.Id, W.blockEnd);
+			Out.bEntersPlace = !Next.outdoors;
+		}
+		else
+		{
+			// A walk that runs to the end of the day ends at a door (home for the night).
+			Out.bEntersPlace = Out.Place != INDEX_NONE && Out.Place < FIHWhereabouts::LandmarkIdBase;
+		}
 	}
 	else if (W.gathering >= 0 && S.Visible.IsValidIndex(W.gathering))
 	{
 		const TArray<int32>& Members = S.Visible[W.gathering];
 		const int32 Slot = Members.IndexOfByKey(Person.Id);
-		if (Slot != INDEX_NONE && Members.Num() > 1)
+		// Street gatherings have no shared spot (the director centres each on their own
+		// home), so only gatherings at a place form a ring.
+		if (Slot != INDEX_NONE && Members.Num() > 1 && Out.Place != INDEX_NONE)
 		{
 			Out.GatheringId = W.gathering;
 			Out.GatheringSlot = Slot;
 			Out.GatheringSize = Members.Num();
 		}
 	}
-	Out.AnimId = ToName(W.anim);
-	Out.FaceAnimId = ToName(S.Tuning.faceFor(W.mood));
+	Out.AnimId = S.Name(W.anim);
+	Out.FaceAnimId = S.Name(S.Tuning.faceFor(W.mood));
 	if (const int32* L = S.LandmarkIndex.Find(Out.Place))
 	{
 		const ihnpc::Place& P = S.Town.places[size_t(*L)];
@@ -281,13 +310,8 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 	{
 		if (const int32* L = S.LandmarkIndex.Find(Out.FromPlace))
 		{
-			// The director only knows one landmark location per answer: walking away from a
-			// landmark, start from it unless the destination is one too.
-			if (Out.Place < FIHWhereabouts::LandmarkIdBase)
-			{
-				const ihnpc::Place& P = S.Town.places[size_t(*L)];
-				Out.LandmarkLocation = FVector(P.x * 100.0, P.y * 100.0, P.z * 100.0);
-			}
+			const ihnpc::Place& P = S.Town.places[size_t(*L)];
+			Out.FromLandmarkLocation = FVector(P.x * 100.0, P.y * 100.0, P.z * 100.0);
 		}
 	}
 	const bool bEvent = W.act == ihnpc::Activity::Funeral || W.act == ihnpc::Activity::Wedding;
@@ -305,12 +329,12 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 	const ihnpc::Person& P = S.Town.people[size_t(*Idx)];
 	const ihnpc::DayPlan* Plan = S.Day.planOf(Npc.Id);
 	const ihnpc::Mood Mood = Plan ? Plan->mood : ihnpc::Mood::Neutral;
-	const int Minute = S.Tuning.planMinute(double(CurrentHour()));
+	const int Minute = S.Tuning.planMinute(double(LastHour >= 0.f ? LastHour : CurrentHour()));
 	const ihnpc::Whereabouts W = ihnpc::whereabouts(S.Day, S.Town, S.Tuning, Npc.Id, Minute);
 
 	ihnpc::PlayerTie Tie;
 	Tie.affinity = Npc.AffinityToPlayer;
-	Tie.familiarity = Npc.Familiarity;
+	Tie.familiarity = 0.0; // the NPC's familiarity with the player (the view holds the player's), read below
 	Tie.romance = Npc.RomanceToPlayer;
 	Tie.remembersPastSelf = Npc.bRemembersPastSelf;
 	const int32 Me = Sim->GetPlayerPerson();
@@ -322,6 +346,7 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 			Tie.kin = World.closeKin(Me, Npc.Id);
 			Tie.feud = World.feuds.count(ih::World::pairKey(Me, Npc.Id)) > 0;
 			Tie.uncanny = World.person(Me).uncanny;
+			if (const ih::Opinion* O = World.opinion(Npc.Id, Me)) Tie.familiarity = O->familiarity;
 		}
 	}
 	// Free = not on the way to or in the middle of something that can't wait.
@@ -332,8 +357,8 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 	const ihnpc::Reaction R = ihnpc::reactToPlayer(S.Tuning, P, Mood, Tie, bFree, Encounter);
 	if (!R.rule || R.rule->kind == "Ignore") return false;
 	Out = FIHReaction();
-	Out.AnimId = ToName(R.anim);
-	Out.FaceAnimId = ToName(R.face);
+	Out.AnimId = S.Name(R.anim);
+	Out.FaceAnimId = S.Name(R.face);
 	Out.LookSeconds = float(R.lookSeconds);
 	Out.bApproach = R.approach;
 	Out.KeepAwayCm = float(R.keepAway * 100.0);

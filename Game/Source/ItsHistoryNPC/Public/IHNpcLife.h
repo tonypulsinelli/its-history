@@ -59,6 +59,7 @@ private:
 	TSharedPtr<FIHNpcState> State;
 	int32 PlannedDay = -1;
 	int32 PlannedRun = -1;
+	float LastHour = -1.f; // last hour the director asked about
 	// The instance whose lambdas sit in FIHWhereaboutsHooks (Deinitialize clears only its own).
 	static const UIHNpcLife* HooksOwner;
 };

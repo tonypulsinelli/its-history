@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.IO;
 using UnrealBuildTool;
 
@@ -29,7 +28,7 @@ public class ItsHistoryNPC : ModuleRules
 		{
 			throw new BuildException("ItsHistoryNPC: NPC library not found at " + LibDir);
 		}
-		PublicIncludePaths.Add(Path.Combine(LibDir, "Public"));
+		PrivateIncludePaths.Add(Path.Combine(LibDir, "Public"));
 		PrivateIncludePaths.Add(Path.Combine(LibDir, "Private"));
 		PrivateIncludePaths.Add(Path.Combine(LibDir, "Adapters"));
 
