@@ -323,14 +323,28 @@ def build_house_bp():
         raise RuntimeError(f"{PARENT_CLASS} not found: build the ItsHistorySim module first")
     C.ensure_directory(BUILDINGS_PATH)
     bp_path = C.asset_path(BUILDINGS_PATH, HOUSE_BP)
-    if unreal.EditorAssetLibrary.does_asset_exist(bp_path):
-        unreal.EditorAssetLibrary.delete_asset(bp_path)
-    factory = unreal.BlueprintFactory()
-    factory.set_editor_property("parent_class", parent)
-    bp = C.asset_tools().create_asset(HOUSE_BP, BUILDINGS_PATH, None, factory)
     sds = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
     lib = unreal.SubobjectDataBlueprintFunctionLibrary
-    root = sds.k2_gather_subobject_data_for_blueprint(bp)[0]
+    bp = C.load_asset_or_none(bp_path)
+    if bp is None:
+        factory = unreal.BlueprintFactory()
+        factory.set_editor_property("parent_class", parent)
+        bp = C.asset_tools().create_asset(HOUSE_BP, BUILDINGS_PATH, None, factory)
+        if bp is None:
+            raise RuntimeError(f"could not create {bp_path}")
+        handles = sds.k2_gather_subobject_data_for_blueprint(bp)
+    else:
+        # Reuse the asset (deleting a loaded Blueprint fails unattended) and drop
+        # the components a previous run added; inherited (C++) components stay.
+        handles = sds.k2_gather_subobject_data_for_blueprint(bp)
+        ours = [h for h in handles[1:] if not lib.is_inherited_component(lib.get_data(h))]
+        if ours:
+            removed = sds.delete_subobjects(handles[0], ours, bp)
+            log(f"{HOUSE_BP} exists: removed {removed} old parts")
+        handles = sds.k2_gather_subobject_data_for_blueprint(bp)
+    if not handles:
+        raise RuntimeError(f"no subobject data for {bp_path}")
+    root = handles[0]
     meshes, mis, placed = {}, {}, 0
     for part, mesh, (x, y, z), yaw, (sx, sy, sz) in house_layout():
         if mesh not in meshes:
