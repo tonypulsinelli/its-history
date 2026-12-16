@@ -1,0 +1,824 @@
+{
+  "schema": "its-history/narrative/causal_loops@1",
+  "credit": "Apoth/TP",
+  "notes": "Deterministic outcomes: fixed, testable conditions that override the normal reincarnation roll. Never shown as a checklist; players find them through hints. Loop ids carry a loop_ prefix so they never collide with the sim rule ids (simRule.id, simConfigPatch.causalRules[].id), which must stay exactly as the sim spells them. Inside loops[].simRule the sim's rule id is written ruleId (the sim config spells it id, as simConfigPatch.causalRules does), so each id appears once in this file.",
+  "designNotes": [
+    "Each loop has its own achievement (ids in achievements.json). Causal loops are the only exception to the two-to-eighty-year rule. Suicide never satisfies any loop.",
+    "priority is the order the sim checks rules at death, lowest first. null means the loop is not a rebirth override (it fires on delivery or at naming).",
+    "Loops with relation parent or grandparent fit the sim's reincarnation.causalRules format exactly. The rest give a proposed extension shape for the same 'condition set plus override' system.",
+    "Hint kinds: legend (a town.json legend id), library_book (the school library), npc_line (a family from town.json), graffiti, headstone, courier_clipping, found_diary.",
+    "found_diary is a seeded resident's diary found in a house, written as if by someone who did it. It is never the player's own (that is Dead Letter)."
+  ],
+  "simConfigPatch": {
+    "notes": "All three parent/grandparent rules match sim-core. The sim now uses requiredDeathKind (not requiredCause); own_mother = 'childbirth' unless Tony widens it.",
+    "causalRules": [
+      {
+        "id": "own_mother",
+        "achievement": "Your Own Mother",
+        "enabled": true,
+        "relation": "parent",
+        "deceasedSex": "female",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": "childbirth"
+      },
+      {
+        "id": "own_father",
+        "achievement": "Your Own Father",
+        "enabled": true,
+        "relation": "parent",
+        "deceasedSex": "male",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": ""
+      },
+      {
+        "id": "own_grandchild",
+        "achievement": "Your Own Grandchild",
+        "enabled": true,
+        "relation": "grandparent",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": ""
+      }
+    ]
+  },
+  "loops": [
+    {
+      "id": "loop_own_father",
+      "name": "Your Own Father",
+      "status": "decided",
+      "achievement": "your_own_father",
+      "priority": 2,
+      "conditions": [
+        "The player's current character is male and the biological father of a child who is expected or being born.",
+        "He dies on the same in-game day that child is born, before or after the birth.",
+        "The child is born alive.",
+        "Any cause of death counts except suicide (the engine decides what counts as suicide).",
+        "Checked first at death, before the gap roll. When it holds, the soul is forced into that child and the two-year minimum gap is skipped."
+      ],
+      "breaksIf": [
+        "He dies any day other than the birth day: no loop, normal gap roll.",
+        "The child is stillborn or the pregnancy ends: the sim falls back to the normal gap roll from the day of death."
+      ],
+      "simRule": {
+        "ruleId": "own_father",
+        "achievement": "Your Own Father",
+        "enabled": true,
+        "relation": "parent",
+        "deceasedSex": "male",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredCause": ""
+      },
+      "simStatus": "implemented",
+      "hints": [
+        {
+          "kind": "legend",
+          "legendId": "legend_father_in_the_cradle",
+          "where": "told by founding-family elders to children",
+          "text": "Old midwives say if a man dies the very day his baby comes, he doesn't go anywhere. He just climbs into the cradle. That's why some babies look at their mothers like they're sorry."
+        },
+        {
+          "kind": "npc_line",
+          "family": "bell",
+          "speaker": "an Elder Bell who worked at the clinic",
+          "where": "clinic",
+          "text": "Nana Bell could tell who a baby used to be. The ones whose daddy went that same morning look at you like they've misplaced their keys."
+        },
+        {
+          "kind": "library_book",
+          "title": "Folk Beliefs of the Upper Marrow Valley",
+          "where": "schoolhouse",
+          "text": "Among mill families a father who died on the day of a birth was said to have 'gone into the cradle.' Widows were advised against naming the child after him. He would only answer to it."
+        },
+        {
+          "kind": "graffiti",
+          "where": "pike_bridge",
+          "text": "DIED TUESDAY. BORN TUESDAY. SAME GUY."
+        },
+        {
+          "kind": "found_diary",
+          "where": "a house on Mill Road, in a seeded founding-era diary",
+          "text": "He went at the mill at noon and the baby came at six and the baby already has his laugh. I am not well. Nobody is to read this."
+        }
+      ],
+      "reveal": {
+        "titleCard": "The same day.",
+        "firstMoments": [
+          "No pan over the town. No years to count. The same ceiling, seen from much lower down.",
+          "Somebody in the next room is crying over a man who died this morning. You were there. You were him.",
+          "The casseroles are already arriving. Half have masking tape that says SORRY. The other half say FOR THE BABY. They are for you either way."
+        ],
+        "knowledgeGating": {
+          "neverSay": [
+            "That you were your father.",
+            "How he died, until someone tells you or you read the death record.",
+            "Where he kept the spare key, the savings, or the grudges.",
+            "The private name he called your mother."
+          ],
+          "canSayOnceInked": "Anything your mother or the town tells you about 'your dad' becomes ink as hearsay. His diary, once you find and read it, lets you quote him as a source.",
+          "slips": "Finishing his sentences, opening his lockbox, or calling his friends by their old nicknames are slips. A widowed parent notices faster than anyone."
+        }
+      },
+      "simAlignmentNote": "Matches sim-core (PR #1 latest): maxDaysBeforeBirth 0 and births are resolved daily, so 'same day' is exact."
+    },
+    {
+      "id": "loop_own_mother",
+      "name": "Your Own Mother",
+      "status": "decided",
+      "achievement": "your_own_mother",
+      "priority": 1,
+      "conditions": [
+        "The player's current character is the biological mother of the child being born.",
+        "She dies on the same in-game day the child is born. Childbirth is the usual cause, but any cause that day counts.",
+        "The baby survives the birth.",
+        "Suicide never counts.",
+        "Checked first at death, before the gap roll. When it holds, the soul is forced into that child and the two-year minimum gap is skipped."
+      ],
+      "breaksIf": [
+        "The baby does not survive: no loop, normal gap roll.",
+        "She dies before the birth and the sim cannot deliver the child that day: no child, no loop."
+      ],
+      "simRule": {
+        "ruleId": "own_mother",
+        "achievement": "Your Own Mother",
+        "enabled": true,
+        "relation": "parent",
+        "deceasedSex": "female",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredCause": ""
+      },
+      "simStatus": "implemented",
+      "simMismatch": [
+        "Sim (sim-core cdcdda7) keeps Your Own Mother as a death in childbirth: requiredDeathKind 'childbirth', produced only by the maternal-mortality roll. That reads Apoth's 'yes' as agreeing to the bible's proposal. Widening it to any death on the birth day is a one-line data change (requiredDeathKind ''); the question is with Tony."
+      ],
+      "hints": [
+        {
+          "kind": "legend",
+          "legendId": "legend_father_in_the_cradle",
+          "where": "told by founding-family elders",
+          "text": "Old midwives say if a man dies the very day his baby comes, he doesn't go anywhere. He just climbs into the cradle. That's why some babies look at their mothers like they're sorry."
+        },
+        {
+          "kind": "npc_line",
+          "family": "bell",
+          "speaker": "any adult Bell, asked about the clinic",
+          "where": "clinic",
+          "text": "Gran lost two mothers in that delivery room. Both babies came out looking at her like they wanted to apologize for the mess. Fathers aren't the only ones who climb into the cradle, honey."
+        },
+        {
+          "kind": "library_book",
+          "title": "The Midwife's Almanac",
+          "where": "schoolhouse",
+          "text": "Margin note, in pencil: 'If the mother is lost and the child is not, do not tell the child it was her fault. She was there. She knows.'"
+        },
+        {
+          "kind": "headstone",
+          "where": "cemetery",
+          "text": "A shared stone on founders' row: MOTHER AND DAUGHTER. ONE DAY. ONE PAIR OF EYES."
+        }
+      ],
+      "reveal": {
+        "titleCard": "The same day.",
+        "firstMoments": [
+          "The first thing you see is the clinic ceiling, which you were staring at a minute ago from the other side of the room.",
+          "{other_first} is holding you and crying. They are not crying about you. Well. They are. They don't know it.",
+          "Somebody says 'she'd have wanted to hold her'. You did. You are."
+        ],
+        "knowledgeGating": {
+          "neverSay": [
+            "That you remember the day you were born from the other side.",
+            "What your mother wanted to name you, unless someone tells you.",
+            "Anything she meant to say and didn't."
+          ],
+          "canSayOnceInked": "Her death record, the Courier notice and whatever {other_first} tells you all become ink. You can cite them. You cannot cite yourself.",
+          "slips": "Humming the lullaby she sang to the bump is a slip. So is knowing which drawer the baby clothes are in."
+        }
+      }
+    },
+    {
+      "id": "loop_own_grandchild",
+      "name": "Your Own Grandchild",
+      "status": "proposal",
+      "achievement": "your_own_grandchild",
+      "priority": 3,
+      "conditions": [
+        "One of the player's biological children is the mother or father of a child who is expected or being born.",
+        "The player's character dies on the same in-game day that grandchild is born.",
+        "The baby survives. Suicide never counts.",
+        "Checked after the parent loops. When it holds, the soul is forced into the grandchild and the two-year minimum gap is skipped."
+      ],
+      "breaksIf": [
+        "The death falls on any other day, or the grandchild is not born alive."
+      ],
+      "simRule": {
+        "ruleId": "own_grandchild",
+        "achievement": "Your Own Grandchild",
+        "enabled": true,
+        "relation": "grandparent",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredCause": ""
+      },
+      "simStatus": "implemented",
+      "hints": [
+        {
+          "kind": "npc_line",
+          "family": "marsh",
+          "speaker": "a Marsh Elder at the Co-op bench",
+          "where": "farm_coop",
+          "text": "Grandpa went the morning little Lottie was born. She still sits in his chair like she's waiting for us to notice."
+        },
+        {
+          "kind": "library_book",
+          "title": "Three Generations Under One Roof",
+          "where": "schoolhouse",
+          "text": "My grandmother died the day I was born, and my mother never once called me by my name when she was tired. She called me Mama."
+        },
+        {
+          "kind": "graffiti",
+          "where": "water_tower",
+          "text": "GRANDPA SAYS HI (HE'S THE BABY)"
+        },
+        {
+          "kind": "legend",
+          "legendId": "legend_father_in_the_cradle",
+          "where": "told as a variant by Marsh families",
+          "text": "Old midwives say if a man dies the very day his baby comes, he doesn't go anywhere. He just climbs into the cradle.",
+          "variantNote": "Marsh tellers add: 'or his grandbaby's, if he's late.'"
+        }
+      ],
+      "reveal": {
+        "titleCard": "The same day. One generation down.",
+        "firstMoments": [
+          "Your child is holding you, eyes red. They are losing a parent and meeting their kid in the same afternoon, and only one is going well.",
+          "You raised this person. Now they will raise you. They're going to do the thing with the cold spoon. You taught them the thing with the cold spoon."
+        ],
+        "knowledgeGating": {
+          "neverSay": [
+            "Anything about your parent's childhood that they never told you.",
+            "That you know where they hid the dent in the car.",
+            "Your own last words."
+          ],
+          "canSayOnceInked": "Stories about Grandma or Grandpa are the family's favorite topic, so they ink fast. You can repeat them as hearsay, and you will be told them many, many times.",
+          "slips": "Calling your parent by their childhood nickname is a slip. Disciplining them is also a slip, and also very funny."
+        }
+      },
+      "simAlignmentNote": "Matches sim-core (PR #1 latest): maxDaysBeforeBirth 0 and births are resolved daily, so 'same day' is exact."
+    },
+    {
+      "id": "loop_your_own_heir",
+      "name": "Your Own Heir",
+      "status": "proposal",
+      "achievement": "your_own_heir",
+      "priority": 5,
+      "conditions": [
+        "The player's character owns a house and writes a will leaving it to 'the first child born in this house after my death'.",
+        "They die by any cause except suicide, and no earlier loop fires.",
+        "The house stays held by kin (a household with a descendant, spouse or sibling of the deceased) and occupied, never sold outside the family, never emptied, never an empty lot.",
+        "The first child born to a household living in that house is born at least the two-year minimum after the death and within the eighty-year cap.",
+        "When all hold, the soul is forced into that child, who inherits the house under the will."
+      ],
+      "breaksIf": [
+        "A child is born in the house before the two-year minimum: that child inherits, the loop breaks, and the normal gap roll resumes from the day of death.",
+        "The house is sold outside the family, stands empty, or becomes an empty lot before the birth."
+      ],
+      "simRule": {
+        "ruleId": "your_own_heir",
+        "achievement": "Your Own Heir",
+        "enabled": true,
+        "relation": "born_in_house",
+        "requires": {
+          "will": "first_child_born_in_house",
+          "houseHeldBy": "kin",
+          "houseOccupied": true,
+          "houseStageNotAtLeast": "EmptyLot"
+        },
+        "minYearsAfterDeath": 2,
+        "maxYearsAfterDeath": 80,
+        "skipsGapRoll": true,
+        "excludeSuicide": true,
+        "brokenBy": [
+          "earlier_birth_in_house",
+          "house_sold_outside_kin",
+          "house_empty",
+          "house_empty_lot"
+        ],
+        "onFire": {
+          "transferDeed": true
+        }
+      },
+      "simStatus": "needs_sim",
+      "simMismatch": null,
+      "simNeeds": "Wills and inheritance targeting, a house-of-birth on each birth, and a 'born_in_house' relation in the causal rule system. The sim lists these as known gaps.",
+      "hints": [
+        {
+          "kind": "legend",
+          "legendId": "legend_house_that_waits",
+          "where": "told by Elders",
+          "text": "Leave your house to the first child born in it after you're gone, and sometimes that child walks in like they're coming home late."
+        },
+        {
+          "kind": "library_book",
+          "title": "Wills, Deeds and Small Estates: A Plain Guide",
+          "where": "schoolhouse",
+          "text": "Chapter Nine, 'The Marrow Clause': a bequest to 'the first child born in this house after my death' is legal in this county, upheld more often than you would think, and contested more often than that."
+        },
+        {
+          "kind": "npc_line",
+          "family": "thorne",
+          "speaker": "an adult Thorne who practices law",
+          "where": "town_hall",
+          "text": "Strangest will I ever read left a house to a baby who didn't exist yet. Kid turned up, walked straight to the cellar, found the deed box. I still don't play cards with that family."
+        },
+        {
+          "kind": "courier_clipping",
+          "where": "town_hall archive, bound Courier volumes",
+          "text": "WILL LEAVES HOUSE TO 'FIRST CHILD BORN IN IT'. FAMILY: 'NOT SURPRISED, HONESTLY.'"
+        }
+      ],
+      "reveal": {
+        "titleCard": "{gap} years later. Home.",
+        "firstMoments": [
+          "You know the crack in this ceiling. You meant to fix it. You're going to inherit it.",
+          "Downstairs, someone is reading a will aloud. The handwriting is yours. You'll have to learn it all over again."
+        ],
+        "knowledgeGating": {
+          "neverSay": [
+            "That you wrote the will.",
+            "Where the deed box is, until someone shows you or you read the deed in the archive.",
+            "What used to be in the rooms they've since renovated."
+          ],
+          "canSayOnceInked": "The will is read aloud at your birth, so its terms are ink from day one. Claiming the house as an adult needs the will or the deed read again, in this life.",
+          "slips": "Going straight to the loose floorboard is a slip. Walking to the house as a child is not: that looks like instinct."
+        }
+      }
+    },
+    {
+      "id": "loop_dead_letter",
+      "name": "Dead Letter",
+      "status": "proposal",
+      "achievement": "dead_letter",
+      "priority": null,
+      "conditions": [
+        "The player's character writes a sealed letter at the Town Hall archive, addressed to a future date.",
+        "On or after that date the soul has a living incarnation who is not the letter's author.",
+        "The letter has not been destroyed by archive decay or the loss of Town Hall.",
+        "Delivery inks every fact the letter names for the current character, as Read. It does not change which birth the soul takes (see return_to_sender for that)."
+      ],
+      "breaksIf": [
+        "The archive rots or Town Hall becomes a ruin and the letter is destroyed before delivery."
+      ],
+      "simRule": {
+        "kind": "record_delivery",
+        "recordKind": "DeadLetter",
+        "api": "PlayerApi::writeDeadLetter(text, deliverYear)",
+        "deliveredBy": "sys::deliverDeadLetters (weekly)",
+        "deliverWhen": "today >= deliverOn and the addressed soul has a living current incarnation who is not the author",
+        "learnSource": "Read",
+        "grant": "Dead Letter"
+      },
+      "simStatus": "implemented",
+      "simMismatch": null,
+      "hints": [
+        {
+          "kind": "legend",
+          "legendId": "legend_letter_to_nobody",
+          "where": "told by Elders",
+          "text": "There's a drawer in the Town Hall basement full of letters addressed to people who haven't been born yet. The archivist delivers them anyway, and nobody's ever sent one back."
+        },
+        {
+          "kind": "npc_line",
+          "family": "ellery",
+          "speaker": "an Ellery stonecutter, asked about the family rule",
+          "where": "cemetery",
+          "text": "Family rule: never carve your own stone. My great-uncle didn't. He wrote a letter instead and filed it at Town Hall. Some kid came for it years later and signed for it like they'd done it before."
+        },
+        {
+          "kind": "library_book",
+          "title": "Letters Never Sent: An Anthology of the Upper Valley",
+          "where": "schoolhouse",
+          "text": "The last letter in the book is addressed 'To whoever I am next.' The editor's note says only that it was collected."
+        },
+        {
+          "kind": "graffiti",
+          "where": "town_hall",
+          "text": "Scratched into the archive counter: WRITE IT DOWN. YOU WON'T REMEMBER."
+        }
+      ],
+      "reveal": {
+        "titleCard": "A letter for {first}.",
+        "firstMoments": [
+          "The archivist checks the date twice, then checks you twice. 'It's not addressed to your name,' she says. 'It's addressed to you. Don't ask me how I know.'",
+          "The handwriting is old-fashioned and familiar, like a voice from another room."
+        ],
+        "knowledgeGating": {
+          "neverSay": [
+            "Who wrote the letter.",
+            "Anything about the author that the letter itself does not say."
+          ],
+          "canSayOnceInked": "Every topic in the letter is inked as Read. You may cite it freely: 'I read it in a letter.'",
+          "slips": "Acting on something the author knew but did not write down is still a slip. Write more next time."
+        }
+      }
+    },
+    {
+      "id": "loop_the_same_name",
+      "name": "The Same Name",
+      "status": "proposal",
+      "achievement": "the_same_name",
+      "priority": null,
+      "conditions": [
+        "Checked when the soul is born into any child, after the birth is chosen. It never changes which birth the soul takes.",
+        "At least one of the new parents holds a memory of one of the soul's past selves with impression at least 0.5 and strength at least 0.3 (they loved that person).",
+        "That past self's headstone exists, is legible and is not defaced.",
+        "When both hold, the child is named after that past self. If several qualify, the most strongly remembered wins; ties go to the most recent life."
+      ],
+      "breaksIf": [
+        "No headstone, a defaced or illegible stone, or parents who only liked you a bit."
+      ],
+      "simRule": {
+        "ruleId": "the_same_name",
+        "achievement": "The Same Name",
+        "enabled": true,
+        "trigger": "onIncarnated",
+        "requires": {
+          "parentMemoryOfPastSelf": {
+            "minImpression": 0.5,
+            "minStrength": 0.3
+          },
+          "pastSelfHeadstone": "exists_legible_not_defaced"
+        },
+        "effect": {
+          "firstName": "past_self_first_name",
+          "ifNameDoesNotSuitChild": "past_self_first_name_as_middle_name"
+        },
+        "tieBreak": [
+          "memory_strength_desc",
+          "most_recent_incarnation"
+        ]
+      },
+      "simStatus": "needs_sim",
+      "simMismatch": null,
+      "simNeeds": "Naming at birth with a hook in onIncarnated, a middle-name field, and a check on the past self's headstone record.",
+      "hints": [
+        {
+          "kind": "npc_line",
+          "family": "calloway",
+          "speaker": "an adult Calloway",
+          "where": "lucky_diner",
+          "text": "We named her after my Aunt Ruth. Ruth used to hum that exact song, the one she hums. Babies don't hum."
+        },
+        {
+          "kind": "headstone",
+          "where": "cemetery",
+          "text": "Two stones side by side on the downhill rows, the same name on both, a lifetime apart. Someone keeps the same kind of flowers on each."
+        },
+        {
+          "kind": "library_book",
+          "title": "What's in a Name: Naming Customs of River Towns",
+          "where": "schoolhouse",
+          "text": "In the Falls, a child named for the dear departed is said to 'carry the name home.' Families watch such children closely for the first year. Most watch for nothing."
+        },
+        {
+          "kind": "graffiti",
+          "where": "water_tower",
+          "text": "NAMED AFTER A DEAD GUY. STILL HERE."
+        }
+      ],
+      "reveal": {
+        "titleCard": "{gap} years later.",
+        "nameCard": "They named you {first}.",
+        "firstMoments": [
+          "'After somebody very dear,' your mother tells the nurse. You know. You were there. You were the somebody.",
+          "Your name is already carved on a stone on the bluff. They've just reused it."
+        ],
+        "knowledgeGating": {
+          "neverSay": [
+            "That the name was yours first.",
+            "Anything about your namesake beyond the stone and what your family tells you."
+          ],
+          "canSayOnceInked": "Families love telling a child about their namesake, so the namesake's story inks early, as hearsay, warped by love.",
+          "slips": "Answering to a nickname nobody alive has used is a slip."
+        }
+      }
+    },
+    {
+      "id": "loop_haunting",
+      "name": "Haunting",
+      "status": "proposal",
+      "achievement": "haunting",
+      "priority": 8,
+      "conditions": [
+        "The player's character dies (not by suicide) while a sworn enemy is alive: their affinity toward that person is at or below social.enemyThreshold.",
+        "No earlier loop fires. The gap is rolled as normal, including the unfinished-thread pull a sworn enemy already gives.",
+        "The rolled gap is twenty years or less.",
+        "Within that window and no later than twenty years after the death, some pregnancy is in the enemy's household (the enemy is a parent or lives there).",
+        "When all hold, the soul is forced into the first such birth."
+      ],
+      "breaksIf": [
+        "The gap rolls over twenty years.",
+        "The enemy dies or moves away and their household has no birth in the window: normal birth choice resumes."
+      ],
+      "simRule": {
+        "ruleId": "haunting",
+        "achievement": "Haunting",
+        "enabled": true,
+        "relation": "enemy_household",
+        "requires": {
+          "enemyAffinityAtMost": "social.enemyThreshold",
+          "enemyAliveAtDeath": true
+        },
+        "appliesAfterGapRoll": true,
+        "maxGapYears": 20,
+        "household": "enemy_is_parent_or_member",
+        "birthChoice": "first_in_window",
+        "excludeSuicide": true
+      },
+      "simStatus": "needs_sim",
+      "simMismatch": null,
+      "simNeeds": "Remember the sworn enemy at death on the RebirthPlan, and an enemy-household forcing step in weeklyAfterlife. The sim lists Haunting as not yet built.",
+      "hints": [
+        {
+          "kind": "legend",
+          "legendId": "legend_grudge_cradle",
+          "where": "told by Elders",
+          "text": "Die hating somebody and you'll be born under their roof, so you can finish the argument. Grandma said that about every colicky baby in the valley."
+        },
+        {
+          "kind": "npc_line",
+          "family": "thorne",
+          "speaker": "a Thorne Elder",
+          "where": "tavern",
+          "text": "Granddad swore old Dunn would die first. Dunn did. Then my aunt had a baby who screamed every time Granddad held her. Glared at him through the whole funeral, too."
+        },
+        {
+          "kind": "graffiti",
+          "where": "tavern",
+          "text": "On the bathroom wall at the Undertow: IF YOU HATE HIM, OUTLIVE HIM. IF YOU CAN'T, GET BORN AT HIS HOUSE."
+        },
+        {
+          "kind": "library_book",
+          "title": "Folk Beliefs of the Upper Marrow Valley",
+          "where": "schoolhouse",
+          "text": "A grudge was believed to be the strongest tether a soul could have, stronger than love, because love will let go and a grudge will not."
+        }
+      ],
+      "reveal": {
+        "titleCard": "{gap} years later. Oh no.",
+        "firstMoments": [
+          "You know this kitchen. You were thrown out of it once.",
+          "{other_first} leans over the crib. Older, softer, the same eyes. 'Look at that frown,' they say. 'Takes after me.'"
+        ],
+        "knowledgeGating": {
+          "neverSay": [
+            "Why you hate them.",
+            "What they did, unless it reached the Courier, the archive or someone's mouth in this life."
+          ],
+          "canSayOnceInked": "If the feud was public it's in the town's memory. Hearing about it from a neighbor lets you bring it up at dinner, which you will.",
+          "slips": "Refusing to eat their cooking is instinct. Naming the thing they did is a slip."
+        }
+      }
+    },
+    {
+      "id": "loop_marrows_bet",
+      "name": "Marrow's Bet",
+      "status": "proposal",
+      "achievement": "came_up_laughing",
+      "priority": 7,
+      "conditions": [
+        "The player's character dies by Drowning at the Falls while doing it on a dare or a bet: a risk death with at least one living witness who dared them.",
+        "Suicide never counts. Going over on purpose to trigger the loop, alone, is not a dare.",
+        "No earlier loop fires.",
+        "The gap roll is replaced by exactly twenty-six years, the height of the Falls in feet. The soul takes the first birth on or after that date."
+      ],
+      "breaksIf": [
+        "No witness, the wrong place, or a death the engine rules a suicide: normal gap roll."
+      ],
+      "simRule": {
+        "ruleId": "marrows_bet",
+        "achievement": "Came Up Laughing",
+        "enabled": true,
+        "relation": "any_birth",
+        "requiredCause": "Drowning",
+        "requiredPlace": "the_falls",
+        "requiresDareWitness": true,
+        "excludeSuicide": true,
+        "fixedGapYears": 26,
+        "birthChoice": "first_on_or_after"
+      },
+      "simStatus": "needs_sim",
+      "simMismatch": null,
+      "simNeeds": "A place of death, a dare verb (or a witness who prompted the risk), and fixedGapYears in the causal rule system.",
+      "hints": [
+        {
+          "kind": "legend",
+          "legendId": "legend_marrow_barrel",
+          "where": "the first story every child hears",
+          "text": "A man named Marrow went over the Falls in a barrel on a bet, came up laughing, and was dead by supper of something else entirely.",
+          "townJsonNote": "This legend's hints list in town.json is empty; it should list marrows_bet."
+        },
+        {
+          "kind": "graffiti",
+          "where": "the_falls",
+          "text": "Carved in the railing: TWENTY-SIX FEET. TWENTY-SIX YEARS. ASK MARROW."
+        },
+        {
+          "kind": "npc_line",
+          "family": "dunn",
+          "speaker": "a Dunn behind the bar",
+          "where": "tavern",
+          "text": "First Dunn swore Marrow came back. Kid walked in here years later, nine years old, said he was owed money on a bet. Knew the amount and everything."
+        },
+        {
+          "kind": "library_book",
+          "title": "What the River Keeps",
+          "where": "schoolhouse",
+          "text": "The schoolbook barrel story has a second half nobody prints: that the river 'pays back to the day' anyone who goes over on a dare and doesn't come up."
+        }
+      ],
+      "reveal": {
+        "titleCard": "Twenty-six years later. To the day.",
+        "firstMoments": [
+          "You come up laughing. Newborns don't laugh. The nurse writes it down anyway.",
+          "Somewhere in town, whoever dared you is a lot older and still hasn't paid."
+        ],
+        "knowledgeGating": {
+          "neverSay": [
+            "The bet, who made it, or what you were owed.",
+            "What it's like behind the curtain of the Falls, until you've stood there in this life."
+          ],
+          "canSayOnceInked": "The drowning made the Courier. Read it and you can mention 'the idiot who went over on a dare' as freely as anyone else does.",
+          "slips": "Collecting on the bet is a slip, and the most satisfying one in the game."
+        }
+      }
+    },
+    {
+      "id": "loop_return_to_sender",
+      "name": "Return to Sender",
+      "status": "proposal",
+      "achievement": "return_to_sender",
+      "priority": 6,
+      "conditions": [
+        "The player's character has a sealed dead letter in the archive (see dead_letter) and dies, not by suicide, before its delivery date.",
+        "The delivery date is at least the two-year minimum gap after the death and within the eighty-year cap.",
+        "No earlier loop fires.",
+        "The gap roll is replaced: the soul takes the first birth in town on or after the earliest such delivery date.",
+        "The letter must survive in the archive until then. It is delivered on the new character's first day, which also grants Dead Letter."
+      ],
+      "breaksIf": [
+        "The letter is destroyed first (archive decay, Town Hall a ruin): the normal gap roll resumes from the day of death."
+      ],
+      "simRule": {
+        "ruleId": "return_to_sender",
+        "achievement": "Return to Sender",
+        "enabled": true,
+        "relation": "any_birth",
+        "requires": {
+          "sealedDeadLetterBySoul": true,
+          "letterNotDestroyed": true
+        },
+        "gapFrom": "earliest_dead_letter_deliverOn",
+        "minGapYears": 2,
+        "maxGapYears": 80,
+        "birthChoice": "first_on_or_after",
+        "excludeSuicide": true
+      },
+      "simStatus": "partial",
+      "simMismatch": null,
+      "simNeeds": "Dead letters and delivery exist. Needs a gapFrom rule in the causal rule system and a check that the letter still exists while the soul waits.",
+      "hints": [
+        {
+          "kind": "legend",
+          "legendId": "legend_letter_to_nobody",
+          "where": "told by Elders",
+          "text": "There's a drawer in the Town Hall basement full of letters addressed to people who haven't been born yet. The archivist delivers them anyway, and nobody's ever sent one back."
+        },
+        {
+          "kind": "npc_line",
+          "family": "quill",
+          "speaker": "a Quill at the Courier",
+          "where": "newspaper",
+          "text": "Archive keeps a list of letters due out. Half of them go to some baby on its first day home. The archivist just tucks it in the bassinet. Nobody asks. I've stopped asking."
+        },
+        {
+          "kind": "graffiti",
+          "where": "town_hall",
+          "text": "On the basement door: WRITE TO YOURSELF. PICK THE DAY. BE ON TIME."
+        },
+        {
+          "kind": "found_diary",
+          "where": "an empty house on Wren Street",
+          "text": "Mailed one to the archive for twenty years out. If I'm right I'll be there to sign for it. If I'm wrong some poor kid gets a very strange letter."
+        }
+      ],
+      "reveal": {
+        "titleCard": "Right on time.",
+        "firstMoments": [
+          "There's an envelope in your bassinet, addressed in your own handwriting, which you can't read yet.",
+          "The archivist leaves without a word. She has done this before."
+        ],
+        "knowledgeGating": {
+          "neverSay": [
+            "That you chose the date.",
+            "Who wrote the letter, or why it found you."
+          ],
+          "canSayOnceInked": "Everything in the letter, once you can read it, is ink.",
+          "slips": "Knowing what's in the envelope before you can read is a slip. Keep it to yourself for a few years."
+        }
+      }
+    },
+    {
+      "id": "loop_killers_cradle",
+      "name": "Next of Kin",
+      "status": "proposal",
+      "achievement": "family_resemblance",
+      "priority": 4,
+      "conditions": [
+        "The player's character is killed by another character, and that person was their sworn enemy at the time.",
+        "Provoking your own death on purpose is ruled suicide by the engine and never counts.",
+        "No parent loop fires.",
+        "The soul is forced into the first child born to the killer, or to one of the killer's children, at least the two-year minimum after the death and within the eighty-year cap."
+      ],
+      "breaksIf": [
+        "The killer dies or leaves town with no such birth in the window: normal birth choice resumes."
+      ],
+      "simRule": {
+        "ruleId": "killers_cradle",
+        "achievement": "Family Resemblance",
+        "enabled": true,
+        "relation": "killer_child_or_grandchild",
+        "requiredCause": "Killed by ",
+        "requires": {
+          "killerAffinityAtMost": "social.enemyThreshold"
+        },
+        "minYearsAfterDeath": 2,
+        "maxYearsAfterDeath": 80,
+        "birthChoice": "first_in_window",
+        "excludeSuicide": true,
+        "requiredCauseMatch": "prefix"
+      },
+      "simStatus": "needs_sim",
+      "simMismatch": [
+        "The sim's cause for a killing is 'Killed by <Full Name>' (Life.cpp weeklyViolence), so requiredCause is a prefix match; Person::killedBy names the killer."
+      ],
+      "simNeeds": "The sim already records killings (cause 'Killed by <Name>', Person::killedBy); needs a prefix match on requiredCause plus a killer-descendant relation in the causal rule system.",
+      "hints": [
+        {
+          "kind": "npc_line",
+          "family": "dunn",
+          "speaker": "a Dunn Elder",
+          "where": "tavern",
+          "text": "Funny thing about this bar. Every man who ever killed somebody in a fight here ended up with a kid who looked at him exactly like the fella he killed."
+        },
+        {
+          "kind": "library_book",
+          "title": "Blood on the Marrow: True Crimes of the Upper Valley",
+          "where": "schoolhouse",
+          "text": "The killer raised the boy as his own, which he was, and in old age told the sheriff the boy 'knew.' The sheriff wrote 'senile' in the margin, then crossed it out."
+        },
+        {
+          "kind": "graffiti",
+          "where": "pike_bridge",
+          "text": "WHOEVER YOU KILL, YOU RAISE."
+        },
+        {
+          "kind": "courier_clipping",
+          "where": "town_hall archive, bound Courier volumes",
+          "text": "VICTIM'S FAMILY 'AT PEACE' AFTER KILLER NAMES NEWBORN SON AFTER HIM. KILLER 'NOT SLEEPING.'"
+        }
+      ],
+      "reveal": {
+        "titleCard": "{gap} years later. Family.",
+        "firstMoments": [
+          "The last face you saw is the first face you see. It's older. It's crying. It is so happy to meet you.",
+          "You are going to have to learn to love this person, or at least to call them for your birthday."
+        ],
+        "knowledgeGating": {
+          "neverSay": [
+            "What they did.",
+            "How it happened, where, or what you said last."
+          ],
+          "canSayOnceInked": "If it went to trial it's in the archive and the Courier. Read it and you can accuse them to their face, at dinner, as a teenager.",
+          "slips": "Flinching when they raise a hand is instinct. Naming the place it happened is a slip, and they will know."
+        }
+      }
+    }
+  ]
+}

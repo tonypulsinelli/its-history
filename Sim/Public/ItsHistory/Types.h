@@ -8,7 +8,7 @@
 #include <vector>
 
 // Export macro for the public API. Empty for static/CMake builds; the Unreal
-// module (ItsHistoryCore) defines IH_API=ITSHISTORYCORE_API so other modules
+// module (ItsHistorySim) defines IH_API=ITSHISTORYSIM_API so other modules
 // can link to the core in modular editor builds.
 #ifndef IH_API
 #define IH_API

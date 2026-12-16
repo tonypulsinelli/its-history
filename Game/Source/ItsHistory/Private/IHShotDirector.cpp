@@ -1,0 +1,345 @@
+#include "IHShotDirector.h"
+
+#include "ItsHistory.h"
+#include "IHBuildingActor.h"
+#include "IHCameraPawn.h"
+#include "IHCharacter.h"
+#include "IHDebugHUD.h"
+#include "IHPlayerController.h"
+#include "IHSimSubsystem.h"
+#include "IHTownDirector.h"
+
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "HAL/FileManager.h"
+#include "HAL/PlatformMisc.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Paths.h"
+#include "UnrealClient.h"
+#include "ShaderCompiler.h"
+#include "IHDataAssets.h"
+#include "IHSettings.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/HUD.h"
+#include "Materials/MaterialInstanceDynamic.h"
+
+AIHShotDirector::AIHShotDirector()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bTickEvenWhenPaused = true;
+}
+
+void AIHShotDirector::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!FParse::Value(FCommandLine::Get(), TEXT("-ihshotsdir="), Dir))
+	{
+		Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("IHShots"));
+	}
+	Dir = FPaths::ConvertRelativePathToFull(Dir);
+	IFileManager::Get().MakeDirectory(*Dir, true);
+	UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS begin dir=%s"), *Dir);
+	if (FParse::Param(FCommandLine::Get(), TEXT("ihwearproof"))) BuildWearProof();
+	else BuildScript();
+}
+
+void AIHShotDirector::Add(float Wait, const FString& Label, TFunction<void()> Do, TFunction<bool()> Until)
+{
+	Steps.Add({ Wait, MoveTemp(Until), MoveTemp(Do), Label });
+}
+
+void AIHShotDirector::Shot(const FString& Name)
+{
+	const FString Path = FPaths::Combine(Dir, Name + TEXT(".png"));
+	FScreenshotRequest::RequestScreenshot(Path, true, false);
+	++ShotsTaken;
+	UE_LOG(LogItsHistory, Display, TEXT("IH_SHOT %s %s"), *Name, *Path);
+}
+
+void AIHShotDirector::BuildScript()
+{
+	UWorld* World = GetWorld();
+	auto Sim = [World]() { return UIHSimSubsystem::Get(World); };
+	auto Town = [World]() { return AIHTownDirector::Get(World); };
+	auto PC = [World]() { return Cast<AIHPlayerController>(World->GetFirstPlayerController()); };
+	auto Cam = [PC]() { return PC() ? PC()->GetCameraPawn() : nullptr; };
+	auto Hud = [PC]() { return PC() ? Cast<AIHDebugHUD>(PC()->GetHUD()) : nullptr; };
+	auto Hour = [Town](float H) { if (Town()) Town()->SetHourOverride(H); };
+	auto Nearest = [Town]() -> AIHCharacter*
+	{
+		AIHTownDirector* T = Town();
+		AIHCharacter* Me = T ? T->GetPlayerCharacter() : nullptr;
+		AIHCharacter* Best = nullptr;
+		float BestD = TNumericLimits<float>::Max();
+		for (TActorIterator<AIHCharacter> It(T ? T->GetWorld() : nullptr); It; ++It)
+		{
+			if (*It == Me || It->IsHidden()) continue;
+			const float D = Me ? FVector::Dist2D(It->GetActorLocation(), Me->GetActorLocation()) : 0.f;
+			if (D < BestD) { BestD = D; Best = *It; }
+		}
+		return Best;
+	};
+	auto Phase = [Sim](EIHPhase P) { return [Sim, P]() { return Sim() && Sim()->GetPhase() == P; }; };
+
+	Add(1.5f, TEXT("setup"), [=, this]()
+	{
+		if (Hud()) Hud()->SkipTitle();
+		Sim()->SetSpeed(EIHSpeed::Paused);
+		Sim()->AdvanceToAge(26.f);
+		Hour(10.5f);
+	}, []() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
+	Add(3.0f, TEXT("overview"), [=, this]()
+	{
+		if (Cam() && Town()) Cam()->SetView(Town()->GetTownCentre(), -28.f, -36.f, Town()->GetTownExtent() * 1.15f, true);
+	});
+	Add(4.0f, TEXT("01"), [=, this]() { Shot(TEXT("01_town_day")); });
+	Add(0.5f, TEXT("close"), [=, this]() { if (PC()) PC()->FollowPlayer(); if (Cam()) Cam()->SetView(Town()->GetPlayerCharacter() ? Town()->GetPlayerCharacter()->GetActorLocation() : FVector::ZeroVector, -40.f, -24.f, 1000.f, true); if (PC()) PC()->FollowPlayer(); });
+	Add(3.0f, TEXT("02"), [=, this]() { Shot(TEXT("02_player_close")); });
+	Add(0.5f, TEXT("evening"), [=, this]() { Hour(17.2f); });
+	Add(3.0f, TEXT("focus person"), [=, this]()
+	{
+		if (AIHCharacter* C = Nearest())
+		{
+			FIHFocus F; F.Kind = EIHFocusKind::Person; F.Id = C->GetSimId();
+			Sim()->SetFocus(F);
+			if (Cam()) Cam()->SetView(C->GetActorLocation(), -40.f, -30.f, 1500.f, true);
+		}
+	});
+	Add(2.5f, TEXT("03"), [=, this]() { Shot(TEXT("03_talk_menu")); });
+	Add(0.5f, TEXT("focus home"), [=, this]()
+	{
+		const int32 Home = Sim()->GetPlayerLife().Home;
+		if (AIHBuildingActor* B = Town() ? Town()->FindBuilding(Home) : nullptr)
+		{
+			FIHFocus F; F.Kind = EIHFocusKind::Building; F.Id = Home;
+			Sim()->SetFocus(F);
+			if (Cam()) Cam()->SetView(B->GetActorLocation(), -20.f, -30.f, 2200.f, true);
+		}
+	});
+	Add(2.5f, TEXT("04"), [=, this]() { Shot(TEXT("04_home_menu")); });
+	Add(0.5f, TEXT("notebook"), [=, this]() { Sim()->SetFocus(FIHFocus()); if (Hud()) Hud()->SetNotebookOpen(true); });
+	Add(1.5f, TEXT("05"), [=, this]() { Shot(TEXT("05_notebook")); });
+	Add(0.5f, TEXT("dusk"), [=, this]()
+	{
+		if (Hud()) Hud()->SetNotebookOpen(false);
+		Hour(19.6f);
+		if (Cam() && Town()) Cam()->SetView(Town()->GetTownCentre(), 20.f, -22.f, 3200.f, true);
+	});
+	Add(4.0f, TEXT("06"), [=, this]() { Shot(TEXT("06_street_dusk")); });
+	Add(0.5f, TEXT("night"), [=, this]() { Hour(23.f); });
+	Add(4.0f, TEXT("07"), [=, this]() { Shot(TEXT("07_street_night")); });
+	Add(0.5f, TEXT("die"), [=, this]()
+	{
+		Hour(-1.f);
+		Sim()->SetSpeed(EIHSpeed::Normal);
+		if (PC()) PC()->FollowPlayer();
+		Sim()->DebugDie(TEXT("Heart failure"));
+	});
+	Add(3.0f, TEXT("08"), [=, this]() { Shot(TEXT("08_death_card")); });
+	Add(5.0f, TEXT("09"), [=, this]() { Shot(TEXT("09_time_skip")); }, Phase(EIHPhase::TimeSkip));
+	Add(1.0f, TEXT("10"), [=, this]() { Shot(TEXT("10_reborn")); }, [Sim]() { return Sim() && (Sim()->GetPhase() == EIHPhase::Reborn || Sim()->GetPhase() == EIHPhase::Ended); });
+	Add(0.5f, TEXT("grow up"), [=, this]()
+	{
+		if (Sim()->GetPhase() != EIHPhase::Living) return;
+		Sim()->SetSpeed(EIHSpeed::Paused);
+		Sim()->AdvanceToAge(14.f);
+		Hour(11.f);
+		if (Cam() && Town()) Cam()->SetView(Town()->GetTownCentre(), -28.f, -36.f, Town()->GetTownExtent() * 1.15f, true);
+	}, [Sim]() { return Sim() && (Sim()->GetPhase() == EIHPhase::Living || Sim()->GetPhase() == EIHPhase::Ended); });
+	Add(4.0f, TEXT("11"), [=, this]() { Shot(TEXT("11_next_life_town")); });
+	Add(0.5f, TEXT("past home"), [=, this]()
+	{
+		for (const FIHBuildingView& B : Sim()->GetBuildings())
+		{
+			if (!B.bPastLifeHome) continue;
+			FIHFocus F; F.Kind = EIHFocusKind::Building; F.Id = B.Id;
+			Sim()->SetFocus(F);
+			if (AIHBuildingActor* A = Town()->FindBuilding(B.Id)) if (Cam()) Cam()->SetView(A->GetActorLocation(), -20.f, -30.f, 2400.f, true);
+			break;
+		}
+	});
+	Add(3.0f, TEXT("12"), [=, this]() { Shot(TEXT("12_past_life_home")); });
+	Add(1.0f, TEXT("hash"), [=, this]()
+	{
+		UE_LOG(LogItsHistory, Display, TEXT("IH_HASHCHECK seed=1 years=100 hash=%s"), *UIHSimSubsystem::RunHashCheck(1, 100));
+		UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken);
+	});
+	Add(2.0f, TEXT("quit"), []() { FPlatformMisc::RequestExit(false); });
+}
+
+void AIHShotDirector::BuildWearProof()
+{
+	UWorld* World = GetWorld();
+	auto Sim = [World]() { return UIHSimSubsystem::Get(World); };
+	auto Town = [World]() { return AIHTownDirector::Get(World); };
+	auto PC = [World]() { return Cast<AIHPlayerController>(World->GetFirstPlayerController()); };
+	auto Cam = [PC]() { return PC() ? PC()->GetCameraPawn() : nullptr; };
+	auto Hour = [Town](float H) { if (Town()) Town()->SetHourOverride(H); };
+
+	struct FStage { const TCHAR* Name; float Condition; EIHBuildingStage Stage; };
+	static const FStage Stages[] = {
+		{ TEXT("new"), 100.f, EIHBuildingStage::Pristine }, { TEXT("kept"), 88.f, EIHBuildingStage::Pristine },
+		{ TEXT("worn"), 70.f, EIHBuildingStage::Worn }, { TEXT("shabby"), 50.f, EIHBuildingStage::Shabby },
+		{ TEXT("derelict"), 30.f, EIHBuildingStage::Derelict }, { TEXT("ruin"), 12.f, EIHBuildingStage::Ruin },
+		{ TEXT("empty"), 2.f, EIHBuildingStage::EmptyLot },
+	};
+	constexpr int32 NumStages = UE_ARRAY_COUNT(Stages);
+	TSharedRef<FVector> Origin = MakeShared<FVector>(FVector::ZeroVector);
+	TSharedRef<float> Spacing = MakeShared<float>(1400.f);
+	// Spawned houses by stage, so each close-up can frame the real bounds (roofs differ per kit).
+	TSharedRef<TArray<TWeakObjectPtr<AActor>>> Houses = MakeShared<TArray<TWeakObjectPtr<AActor>>>();
+
+	Add(1.5f, TEXT("setup"), [=, this]()
+	{
+		if (Sim()) Sim()->SetSpeed(EIHSpeed::Paused);
+		if (PC() && PC()->GetHUD()) PC()->GetHUD()->bShowHUD = false;
+		Hour(10.5f);
+
+		FString KindName = TEXT("House");
+		FParse::Value(FCommandLine::Get(), TEXT("-ihwearkind="), KindName);
+		const UEnum* KindEnum = StaticEnum<EIHBuildingKind>();
+		const int64 KindValue = KindEnum ? KindEnum->GetValueByNameString(KindName) : INDEX_NONE;
+		const EIHBuildingKind Kind = KindValue == INDEX_NONE ? EIHBuildingKind::House : EIHBuildingKind(KindValue);
+
+		FIHBuildingView Base;
+		Base.Id = 900000;
+		Base.Kind = Kind;
+		Base.Name = TEXT("Wear proof");
+		Base.bOpen = true;
+
+		UClass* Class = AIHBuildingActor::StaticClass();
+		FString ClassPath;
+		if (FParse::Value(FCommandLine::Get(), TEXT("-ihwearclass="), ClassPath) && !ClassPath.IsEmpty())
+		{
+			if (UClass* C = TSoftClassPtr<AIHBuildingActor>(FSoftObjectPath(ClassPath)).LoadSynchronous()) Class = C;
+			else UE_LOG(LogItsHistory, Warning, TEXT("IH_WEARPROOF class %s did not load; using the placeholder."), *ClassPath);
+		}
+		else if (const UIHSettings* S = UIHSettings::Get(); !S->BuildingKit.IsNull())
+		{
+			if (UIHBuildingKit* Kit = S->BuildingKit.LoadSynchronous())
+			{
+				const TSoftClassPtr<AIHBuildingActor> Soft = Kit->PickClass(Base);
+				if (UClass* C = Soft.IsNull() ? nullptr : Soft.LoadSynchronous()) Class = C;
+			}
+		}
+		UE_LOG(LogItsHistory, Display, TEXT("IH_WEARPROOF class=%s kind=%s"), *Class->GetPathName(), *KindName);
+
+		AIHBuildingActor* Probe = Class->GetDefaultObject<AIHBuildingActor>();
+		const EIHBuildingKind Saved = Probe->Kind;
+		Probe->Kind = Kind;
+		const FVector2D Footprint = Probe->GetFootprint();
+		Probe->Kind = Saved;
+		*Spacing = Footprint.X + 500.f;
+
+		// Away from the town, on its own ground.
+		const FVector Centre = Town() ? Town()->GetTownCentre() : FVector::ZeroVector;
+		const float Extent = Town() ? Town()->GetTownExtent() : 8000.f;
+		*Origin = Centre + FVector(0.f, -(Extent + 6000.f + Footprint.Y), 0.f);
+
+		if (UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
+		{
+			const float Len = *Spacing * NumStages + 4000.f;
+			AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(),
+				FTransform(FRotator::ZeroRotator, *Origin - FVector(*Spacing * (NumStages - 1) * 0.5f, 0.f, 0.f), FVector(Len / 100.f, (Footprint.Y + 2.f * *Spacing * NumStages * 1.5f + 8000.f) / 100.f, 1.f)));
+			if (Ground)
+			{
+				Ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				Ground->GetStaticMeshComponent()->SetStaticMesh(Plane);
+				if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+				{
+					UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(M, Ground);
+					Mid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.16f, 0.22f, 0.1f));
+					Ground->GetStaticMeshComponent()->SetMaterial(0, Mid);
+				}
+				ProofActors.Add(Ground);
+			}
+		}
+
+		for (int32 i = 0; i < NumStages; ++i)
+		{
+			FIHBuildingView V = Base;
+			V.Id = Base.Id + i;
+			V.Wear = 1.f - Stages[i].Condition / 100.f;
+			V.Stage = Stages[i].Stage;
+			// Seen from the street side (-Y), +X runs right to left, so stages go toward -X to read new..empty left to right.
+			const FTransform T(FRotator::ZeroRotator, *Origin - FVector(*Spacing * i, 0.f, 0.f));
+			AIHBuildingActor* B = World->SpawnActorDeferred<AIHBuildingActor>(Class, T, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			Houses->SetNum(NumStages);
+			if (!B) continue;
+			(*Houses)[i] = B;
+			B->Kind = Kind;
+			B->ApplyView(V);
+			B->FinishSpawning(T);
+			B->ApplyWear(V.Wear);
+			ProofActors.Add(B);
+			UE_LOG(LogItsHistory, Display, TEXT("IH_WEARPROOF stage=%s wear=%.2f"), Stages[i].Name, V.Wear);
+		}
+	}, []() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
+
+	auto RowCentre = [Origin, Spacing]() { return *Origin - FVector(*Spacing * (NumStages - 1) * 0.5f, 0.f, 0.f); };
+	auto RowDist = [Spacing]() { return *Spacing * NumStages * 1.45f; };
+	Add(0.5f, TEXT("row"), [=, this]() { if (Cam()) Cam()->SetView(RowCentre(), 90.f, -16.f, RowDist(), true); },
+		[]() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
+	Add(4.0f, TEXT("wear_row_day"), [=, this]() { Shot(TEXT("wear_row_day")); });
+	Add(0.5f, TEXT("dusk"), [=, this]() { Hour(19.4f); });
+	Add(4.0f, TEXT("wear_row_dusk"), [=, this]() { Shot(TEXT("wear_row_dusk")); });
+	Add(0.5f, TEXT("night"), [=, this]() { Hour(23.f); });
+	Add(4.0f, TEXT("wear_row_night"), [=, this]() { Shot(TEXT("wear_row_night")); });
+	Add(0.5f, TEXT("day"), [=, this]() { Hour(10.5f); });
+	for (int32 i = 0; i < NumStages; ++i)
+	{
+		const FString Name = FString::Printf(TEXT("wear_%d_%s"), i + 1, Stages[i].Name);
+		Add(0.5f, TEXT("frame ") + Name, [=, this]()
+		{
+			FVector Focus = *Origin - FVector(*Spacing * i, 0.f, -150.f);
+			float Dist = *Spacing * 1.25f;
+			if (AActor* H = Houses->IsValidIndex(i) ? (*Houses)[i].Get() : nullptr)
+			{
+				FVector BoxOrigin, BoxExtent;
+				H->GetActorBounds(true, BoxOrigin, BoxExtent);
+				if (!BoxExtent.IsNearlyZero())
+				{
+					// Fit the whole house (roof and chimney included) with a margin, whatever its height.
+					const float Fov = PC() && PC()->PlayerCameraManager ? PC()->PlayerCameraManager->GetFOVAngle() : 40.f;
+					const float HalfFov = FMath::DegreesToRadians(FMath::Clamp(Fov, 15.f, 120.f) * 0.5f);
+					Focus = BoxOrigin;
+					Dist = FMath::Max(BoxExtent.Size() * 1.15f / FMath::Tan(HalfFov), 800.f);
+				}
+			}
+			if (Cam()) Cam()->SetView(Focus, 65.f, -14.f, Dist, true);
+		});
+		Add(3.0f, Name, [=, this]() { Shot(Name); });
+	}
+	Add(1.0f, TEXT("done"), [=, this]() { UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken); });
+	Add(2.0f, TEXT("quit"), []() { FPlatformMisc::RequestExit(false); });
+}
+
+void AIHShotDirector::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!Steps.IsValidIndex(Index)) return;
+	FStep& Step = Steps[Index];
+	Waited += DeltaSeconds;
+	if (Step.Until && !Step.Until())
+	{
+		if (Waited > 120.f)
+		{
+			UE_LOG(LogItsHistory, Warning, TEXT("IH_SHOTS step '%s' timed out waiting; continuing."), *Step.Label);
+		}
+		else
+		{
+			Timer = 0.f;
+			return;
+		}
+	}
+	Timer += DeltaSeconds;
+	if (Timer < Step.Wait) return;
+	UE_LOG(LogItsHistory, Log, TEXT("IH_SHOTS step %s"), *Step.Label);
+	if (Step.Do) Step.Do();
+	++Index;
+	Timer = 0.f;
+	Waited = 0.f;
+}

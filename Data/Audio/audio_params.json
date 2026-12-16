@@ -1,0 +1,82 @@
+{
+  "_about": "Parameter contract between the sim, UIHAudioDirectorSubsystem and MetaSounds. Ranges are inclusive. 'from' says where the game layer gets the value. See AUDIO_BIBLE.md section 9.",
+  "snapshot_inputs": [
+    {"name": "stage", "type": "enum LifeStage", "from": "ih::Person of the player's current character"},
+    {"name": "previousDeath", "type": "enum DeathKind", "from": "Previous life's Person::deathKind via iha::deathKindFromSimKind (suicide maps to Other)"},
+    {"name": "ageYears", "type": "float", "range": [0, 110], "from": "Person age"},
+    {"name": "hour", "type": "int", "range": [0, 23], "from": "World clock"},
+    {"name": "social", "type": "float", "range": [0, 1], "from": "Game layer: in conversation or crowd"},
+    {"name": "romance", "type": "float", "range": [0, 1], "from": "Game layer: flirt/date/family interaction in progress"},
+    {"name": "mischief", "type": "float", "range": [0, 1], "from": "Decaying sum of player sabotage/insult/rumour verbs"},
+    {"name": "conflict", "type": "float", "range": [0, 1], "from": "Argument, feud target within 15 m, danger"},
+    {"name": "grief", "type": "float", "range": [0, 1], "from": "Death of a known person in last days; at a grave"},
+    {"name": "uncanny", "type": "float", "range": [0, 1], "from": "Slip fact this hour; Echoes (records, headstones, homes) in view"},
+    {"name": "celebration", "type": "float", "range": [0, 1], "from": "Wedding or festival event in progress"},
+    {"name": "population", "type": "int", "range": [0, 400], "from": "Living residents"},
+    {"name": "trust", "type": "float", "range": [0, 1], "from": "TownCulture.trust"},
+    {"name": "cultureRomance", "type": "float", "range": [0, 1], "from": "TownCulture.romance"},
+    {"name": "prosperity", "type": "float", "range": [0, 1], "from": "TownCulture.prosperity"},
+    {"name": "fear", "type": "float", "range": [0, 1], "from": "TownCulture.fear"},
+    {"name": "memory", "type": "float", "range": [0, 1], "from": "TownCulture.memory"},
+    {"name": "nearby", "type": "array {condition 0..100, distance m, occupied bool}", "from": "Buildings within 60 m of the listener"},
+    {"name": "cameraHeight", "type": "float", "range": [0, 1], "from": "Camera boom, 0 over-the-shoulder to 1 highest street view"}
+  ],
+  "metasound_inputs": {
+    "MS_Music_Director": [
+      {"name": "Mood", "type": "Int32", "range": [0, 7], "values": ["Calm", "Social", "Tender", "Mischief", "Tension", "Grief", "Uncanny", "Celebration"]},
+      {"name": "Stage", "type": "Int32", "range": [0, 4], "values": ["Infant", "Child", "Adolescent", "Adult", "Elder"]},
+      {"name": "Intensity", "type": "Float", "range": [0, 1]},
+      {"name": "LayerBed", "type": "Float", "range": [0, 1]},
+      {"name": "LayerRhythm", "type": "Float", "range": [0, 1]},
+      {"name": "LayerMelody", "type": "Float", "range": [0, 1]},
+      {"name": "LayerColour", "type": "Float", "range": [0, 1]},
+      {"name": "TonicMidi", "type": "Int32", "range": [57, 68]},
+      {"name": "TimeOfDay", "type": "Int32", "range": [0, 3]}
+    ],
+    "MS_Motif": [
+      {"name": "Notes", "type": "Int32 array", "about": "MIDI notes, head then tail (Motif::midiNotes)"},
+      {"name": "Lengths", "type": "Int32 array", "about": "Eighth-note lengths, same order"},
+      {"name": "Voice", "type": "Int32", "about": "Stage palette lead voice, or override (MusicBox for rebirth)"},
+      {"name": "Play", "type": "Trigger", "about": "Fire through Quartz on the next bar"}
+    ],
+    "MS_Amb_Bed": [
+      {"name": "Air", "type": "Float"}, {"name": "Birds", "type": "Float"}, {"name": "Insects", "type": "Float"},
+      {"name": "Walla", "type": "Float"}, {"name": "Kids", "type": "Float"}, {"name": "Traffic", "type": "Float"},
+      {"name": "Upkeep", "type": "Float"}, {"name": "Decay", "type": "Float"}, {"name": "Crows", "type": "Float"},
+      {"name": "Landmarks", "type": "Float"}, {"name": "ChurchBell", "type": "Bool"}
+    ],
+    "MS_Bld_Emitter": [
+      {"name": "Stage", "type": "Int32", "range": [0, 5], "values": ["Pristine", "Worn", "Shabby", "Derelict", "Ruin", "EmptyLot"]},
+      {"name": "Occupied", "type": "Bool"},
+      {"name": "EraMix", "type": "Float", "range": [0, 1], "about": "0 = 80s/90s objects, 1 = modern objects; per household"}
+    ],
+    "MS_Stinger_Years": [
+      {"name": "GapYears", "type": "Int32", "range": [2, 80]},
+      {"name": "BellStrikes", "type": "Int32", "range": [1, 8], "about": "timeSkipCue(gap).bellStrikes"},
+      {"name": "RewindSeconds", "type": "Float", "about": "timeSkipCue(gap).rewindSeconds"}
+    ],
+    "MS_UI_*": [
+      {"name": "TonicMidi", "type": "Int32", "range": [57, 68]}
+    ]
+  },
+  "control_buses": [
+    {"name": "CB_Miniature", "range": [0, 1], "from": "AudioParams.miniature"},
+    {"name": "CB_TapeWow", "unit": "cents", "from": "AudioParams.tape.wowDepthCents"},
+    {"name": "CB_TapeFlutter", "unit": "cents", "from": "AudioParams.tape.flutterCents"},
+    {"name": "CB_TapeLowpass", "unit": "Hz", "from": "AudioParams.tape.lowpassHz"},
+    {"name": "CB_TapeHiss", "unit": "dBFS", "from": "AudioParams.tape.hissDb"}
+  ],
+  "events": [
+    {"name": "OnPlayerDeath", "plays": "MS_Stinger_Death", "quantise": "Beat"},
+    {"name": "OnGapStart", "plays": "MS_Stinger_Years", "quantise": "None"},
+    {"name": "OnTitleCard", "plays": "MS_Stinger_TitleCard", "quantise": "None"},
+    {"name": "OnRebirth", "plays": "MS_Motif (MusicBox)", "quantise": "Bar"},
+    {"name": "OnLoopRebirth", "plays": "MS_Stinger_Loop then MS_Motif", "quantise": "Bar"},
+    {"name": "OnRunEnd", "plays": "MS_Stinger_RunEnd (extinctionVariant)", "quantise": "None"},
+    {"name": "OnEchoFramed", "plays": "MS_Stinger_MemoryBeat (ledger)", "quantise": "Bar"},
+    {"name": "OnOwnHeadstone", "plays": "MS_Stinger_HereLiesMe", "quantise": "Bar"},
+    {"name": "OnWrongStoryHeard", "plays": "MS_Motif (wrongStoryVariant)", "quantise": "Bar"},
+    {"name": "OnSlip", "plays": "MS_Stinger_Slip + CBM_Slip", "quantise": "None"},
+    {"name": "OnAchievement", "plays": "UI_ACHIEVEMENT or UI_ACHIEVEMENT_DARK", "quantise": "Bar"}
+  ]
+}

@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Validate the narrative data in Data/Narrative (NAR-01).
+
+Usage: python3 Data/Narrative/tools/validate.py [--quiet]
+Exit code 0 when clean, 1 when any check fails. Standard library only.
+It's History, a game by Apoth/TP.
+"""
+import json
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+FILES = [
+    "town", "rare_events", "life_events", "interactions", "knowledge_gating",
+    "legacy_templates", "gossip", "achievements", "causal_loops", "ui_strings",
+]
+
+TOKENS = {
+    "name", "first", "surname", "other", "other_first", "teller", "author",
+    "player", "age", "year", "born", "died", "cause", "house", "place", "job",
+    "father", "child", "children_count", "gap", "he_she", "him_her", "his_her",
+    "He_She", "His_Her", "relation", "deed",
+}
+
+FACT_KINDS = {
+    "Birth", "Death", "Bond", "Breakup", "Wedding", "Conception", "Sabotage",
+    "Insult", "Friendship", "Feud", "MovedIn", "MovedOut", "Building", "Diary",
+    "Slip", "Town", "Achievement", "Reincarnation", "Killing", "Omen",
+}
+
+RECORD_KINDS = {
+    "BirthRecord", "DeathRecord", "MarriageRecord", "Deed", "Newspaper",
+    "Diary", "Letter", "DeadLetter", "Headstone", "Almanac",
+}
+
+EFFECT_KEYS = {
+    "affinity", "familiarity", "romance", "uncanny", "wealth", "education",
+    "culture.trust", "culture.romance", "culture.prosperity", "culture.fear",
+    "culture.memory", "buildingCondition", "fact", "record", "learn",
+    "achievementProgress", "unlock", "dir",
+}
+
+# Keys whose string values a player can see. Length, year and rating checks
+# apply to these; rating also applies to every other string value.
+PLAYER_KEYS = {
+    "text", "label", "actor", "reply", "failReply", "resultText", "dream",
+    "clear", "onEarned", "unlockText", "hiddenDescription", "lines",
+    "overheard", "scratchings", "witnessLines", "titleCard", "firstMoments",
+    "openingLines", "salutation", "signoff", "flavor", "examples", "template",
+    "welcomeSign", "tagline", "story", "deedPhrase", "short", "body",
+    "loved", "liked", "neutral", "disliked", "hated", "wary", "charmed",
+    "investigating", "withChildren", "noChildren", "canSayOnceInked",
+    "notebookPencil", "notebookInk",
+}
+
+# Words that would put intimacy on screen or in public text. Fix the line;
+# never add an exception here. Matched as whole words, case-insensitive.
+BANNED = [
+    r"sex", r"sexy", r"sexual(ly)?", r"naked", r"nude", r"nudity", r"orgasm\w*",
+    r"erotic\w*", r"intercourse", r"make love", r"making love", r"made love",
+    r"slept with", r"sleep(s|ing)? with", r"hook(ed|ing)? up", r"aroused",
+    r"arousal", r"undress\w*", r"lust\w*", r"seduc\w*", r"foreplay", r"horny",
+    r"condoms?", r"porn\w*", r"genital\w*", r"breasts?", r"in bed together",
+    r"one-night stand", r"booty call", r"bedroom eyes",
+]
+BANNED_RE = re.compile(r"\b(" + "|".join(BANNED) + r")\b", re.IGNORECASE)
+TOKEN_RE = re.compile(r"\{([A-Za-z_]+)\}")
+YEAR_RE = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
+ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+
+errors = []
+SLOT_RE = re.compile(r"\[\[([a-z_]+)\]\]")
+SLOTS = {"body", "epitaph", "scratching", "opening", "closing", "signoff",
+         "salutation", "job", "headline", "children", "cause"}
+PUBLIC_KEYS = {"description", "envelope", "playerReactions", "name", "title"}
+
+
+def err(file, path, msg):
+    errors.append(f"{file}: {path}: {msg}")
+
+
+def walk(file, node, path="", key=None):
+    if isinstance(node, dict):
+        if "id" in node and isinstance(node["id"], str) and not ID_RE.match(node["id"]):
+            err(file, path, f"id '{node['id']}' is not lowercase snake_case")
+        if "factKind" in node and node["factKind"] not in FACT_KINDS:
+            err(file, path, f"unknown factKind '{node['factKind']}'")
+        if "recordKind" in node and isinstance(node["recordKind"], str) and node["recordKind"] not in RECORD_KINDS:
+            err(file, path, f"unknown recordKind '{node['recordKind']}'")
+        for k in ("effects", "success", "fail", "effectsOnFire"):
+            eff = node.get(k)
+            if isinstance(eff, dict) and isinstance(eff.get("effects"), dict):
+                eff = eff["effects"]
+            TEXT_KEYS = {"text", "resultText", "failReply", "reply", "lines", "actor", "note", "notes"}
+            if isinstance(eff, dict) and k != "effects" and any(x in TEXT_KEYS for x in eff) and not any(x in EFFECT_KEYS for x in eff):
+                continue  # a success/fail block that holds text, not effects
+            if isinstance(eff, dict):
+                for ek in eff:
+                    if ek not in EFFECT_KEYS:
+                        err(file, path + "." + k, f"unknown effect key '{ek}'")
+        for k, v in node.items():
+            walk(file, v, f"{path}.{k}" if path else k, k)
+    elif isinstance(node, list):
+        ids = [x["id"] for x in node if isinstance(x, dict) and isinstance(x.get("id"), str)]
+        dupes = {i for i in ids if ids.count(i) > 1}
+        for d in sorted(dupes):
+            err(file, path, f"duplicate id '{d}'")
+        for i, v in enumerate(node):
+            walk(file, v, f"{path}[{i}]", key)
+    elif isinstance(node, str):
+        m = BANNED_RE.search(node)
+        if m:
+            err(file, path, f"rating: '{m.group(0)}' in \"{node[:80]}\"")
+        for tok in TOKEN_RE.findall(node):
+            if tok not in TOKENS:
+                err(file, path, f"unknown token {{{tok}}}")
+        for slot in SLOT_RE.findall(node):
+            if slot not in SLOTS:
+                err(file, path, f"unknown [[{slot}]] slot")
+        if key in PLAYER_KEYS and re.search(r"suicid", node, re.I):
+            if not re.search(r"by suicide", node, re.I) or re.search(r"committ\w* suicide|kill\w* (him|her|them)sel", node, re.I):
+                err(file, path, f"suicide wording: say 'died by suicide', never a method: \"{node[:80]}\"")
+        if key in PUBLIC_KEYS and YEAR_RE.search(node):
+            err(file, path, f"numeric year in shown text: \"{node[:80]}\"")
+        if key in PLAYER_KEYS or (file == "town" and key in ("description", "geography", "folkVersion", "officialVersion")):
+            if len(node) > 220:
+                err(file, path, f"player line is {len(node)} chars (max 220)")
+            if YEAR_RE.search(node):
+                err(file, path, f"numeric year in player text: \"{node[:80]}\"")
+
+
+def main():
+    quiet = "--quiet" in sys.argv
+    data = {}
+    for stem in FILES:
+        p = ROOT / f"{stem}.json"
+        if not p.exists():
+            err(stem, "", "file missing")
+            continue
+        try:
+            d = json.loads(p.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as e:
+            err(stem, "", f"not strict JSON: {e}")
+            continue
+        data[stem] = d
+        if d.get("schema") != f"its-history/narrative/{stem}@1":
+            err(stem, "schema", f"expected its-history/narrative/{stem}@1, got {d.get('schema')!r}")
+        if d.get("credit") != "Apoth/TP":
+            err(stem, "credit", "credit must read exactly Apoth/TP")
+        walk(stem, d)
+        seen = {}
+        def collect(n, path=""):
+            if isinstance(n, dict):
+                i = n.get("id")
+                if isinstance(i, str):
+                    if i in seen:
+                        err(stem, path, f"id '{i}' also used at {seen[i]} (ids are unique per file)")
+                    else:
+                        seen[i] = path
+                for k, v in n.items():
+                    collect(v, f"{path}.{k}" if path else k)
+            elif isinstance(n, list):
+                for j, v in enumerate(n):
+                    collect(v, f"{path}[{j}]")
+        collect(d)
+
+    # Cross-references.
+    ach = {a["id"]: a for a in data.get("achievements", {}).get("achievements", [])}
+    names = {a["name"] for a in ach.values()}
+    for a in ach.values():
+        if len(a.get("description", "")) > 110:
+            err("achievements", a["id"], "description over 110 chars")
+        if not a.get("name"):
+            err("achievements", a["id"], "missing name")
+    for required in ["Extinction", "Your Own Father", "Your Own Mother", "Your Own Heir",
+                     "Your Own Grandchild", "Dead Letter", "Haunting", "Here Lies Me",
+                     "Wrong About Me", "Old Soul", "Home Again", "Unmarked", "Dynasty",
+                     "Legend", "Ghost Town", "Ordinary Life"]:
+        if ach and required not in names:
+            err("achievements", "", f"bible achievement '{required}' missing")
+    if ach:
+        multi = sum(1 for a in ach.values() if a.get("multiLife"))
+        if multi * 3 < len(ach):
+            err("achievements", "", f"only {multi}/{len(ach)} need more than one life (bible: at least a third)")
+
+    loops = data.get("causal_loops", {}).get("loops", [])
+    loop_ids = {l["id"] for l in loops}
+    for l in loops:
+        a = l.get("achievement")
+        if a and a not in ach:
+            err("causal_loops", l["id"], f"achievement '{a}' not in achievements.json")
+
+    town = data.get("town", {})
+    landmarks = {l["id"] for l in town.get("landmarks", [])}
+    for leg in town.get("legends", {}).get("items", []):
+        for h in leg.get("hints", []):
+            if h not in loop_ids and h not in ach and h != "rare_events":
+                err("town", leg["id"], f"hint '{h}' is not a loop, achievement or 'rare_events'")
+    for ev in data.get("rare_events", {}).get("events", []):
+        for lm in ev.get("requires", {}).get("landmarks", []):
+            if lm not in landmarks:
+                err("rare_events", ev["id"], f"landmark '{lm}' not in town.json")
+    for ev in data.get("life_events", {}).get("events", []):
+        loc = ev.get("location")
+        if isinstance(loc, str) and loc not in landmarks and loc not in ("home", "any", "anywhere"):
+            err("life_events", ev["id"], f"location '{loc}' not a landmark id or 'home'")
+
+    for ev in data.get("life_events", {}).get("events", []):
+        if ev.get("stage") == "Death":
+            when = " ".join(ev.get("trigger", {}).get("when", []))
+            if "suicide" not in when:
+                err("life_events", ev["id"], "Death-stage trigger must exclude DeathKind::Suicide")
+
+    if errors:
+        print(f"{len(errors)} problem(s):")
+        for e in errors:
+            print("  " + e)
+        return 1
+    if not quiet:
+        counts = {
+            "landmarks": len(landmarks),
+            "rare events": len(data["rare_events"]["events"]),
+            "life events": len(data["life_events"]["events"]),
+            "achievements": len(ach),
+            "causal loops": len(loops),
+        }
+        print("Narrative data OK: " + ", ".join(f"{v} {k}" for k, v in counts.items()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

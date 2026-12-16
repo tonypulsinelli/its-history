@@ -1,5 +1,6 @@
 // Reincarnation: the gap roll, which birth the soul takes, and causal loops.
 #include "Systems.h"
+#include "DetMath.h"
 
 #include <algorithm>
 #include <cmath>
@@ -54,7 +55,7 @@ int rollGapYears(World& w, PersonId deadId) {
     if (mine && mine->affinity <= w.cfg.social.enemyThreshold) ++threads; // a sworn enemy
   }
   threads = std::min(threads, 3);
-  gap = int(std::lround(double(gap) * std::pow(rc.unfinishedThreadPull, threads)));
+  gap = int(std::lround(double(gap) * det::powi(rc.unfinishedThreadPull, threads)));
   return std::max(rc.minGapYears, std::min(rc.maxGapYears, gap));
 }
 

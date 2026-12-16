@@ -160,7 +160,8 @@ policy), and about one in twenty-five otherwise.
 Every death carries `Person::deathKind` (illness, old age, childbirth,
 accident, killed, suicide), decided by the sim, and `Person::killedBy` when
 another character caused it. Causal loops and the game's music and UI should
-read these, not the cause text.
+read these, not the cause text. For a suicide, in-world text (the death fact,
+death record, newspaper) says only "died by suicide", never the method.
 
 ### Appearance seed
 
@@ -216,8 +217,8 @@ checked yet; do that when the UE5 module is first built on Windows.
 
 `Sim/` already uses UE's module layout (`Public/`, `Private/`). The public API
 (`Simulation`, `PlayerApi`, `World`, `Rng` and the free functions) is marked
-`IH_API`, which is empty by default; the UE plugin module `ItsHistoryCore`
-defines `IH_API=ITSHISTORYCORE_API` so other modules can link to it in modular
+`IH_API`, which is empty by default; the UE module `ItsHistorySim`
+(Game/Source/ItsHistorySim) defines `IH_API=ITSHISTORYSIM_API` so other modules can link to it in modular
 editor builds. The original plan:
 
 1. Copy or submodule `Sim/` into `Source/ItsHistorySim/` of the UE project and

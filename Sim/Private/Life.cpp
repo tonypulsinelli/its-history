@@ -1,5 +1,6 @@
 // People: founding, birth, aging and death.
 #include "Systems.h"
+#include "DetMath.h"
 
 #include <algorithm>
 #include <cmath>
@@ -10,7 +11,7 @@ namespace sys {
 double weekly(double annual) {
   if (annual <= 0) return 0;
   if (annual >= 1) return 1;
-  return 1.0 - std::pow(1.0 - annual, 1.0 / kWeeksPerYear);
+  return 1.0 - det::pow(1.0 - annual, 1.0 / kWeeksPerYear);
 }
 
 Traits randomTraits(World& w) {
@@ -175,7 +176,7 @@ double annualIllnessRisk(const World& w, const Person& p) {
   const auto& pc = w.cfg.population;
   const auto& hc = w.cfg.health;
   const double age = p.ageYears(w.today);
-  double annual = pc.mortalityBase + pc.gompertzA * std::exp(pc.gompertzB * age);
+  double annual = pc.mortalityBase + pc.gompertzA * det::exp(pc.gompertzB * age);
   if (age < 1) annual += pc.infantMortality;
   annual *= 1.0 + hc.frailtyEffect * (p.traits.frailty - 0.5);
   annual *= 1.0 - hc.medicineEffect * medicineUse(w, p);
@@ -198,7 +199,7 @@ void killBy(World& w, PersonId victim, PersonId killer, const std::string& cause
 static double daily(double annual) {
   if (annual <= 0) return 0;
   if (annual >= 1) return 1;
-  return 1.0 - std::pow(1.0 - annual, 1.0 / kDaysPerYear);
+  return 1.0 - det::pow(1.0 - annual, 1.0 / kDaysPerYear);
 }
 
 void dailyLife(World& w) {

@@ -1,0 +1,138 @@
+# Narrative studio: writer's guide
+
+*It's History*, a game by **Apoth/TP**.
+
+The Narrative studio owns `Data/Narrative/` (see `Docs/STUDIOS.md`). Everything
+the town says, remembers, carves, prints and gossips about lives there as data
+the sim and Unreal both read. The format is in
+[`Data/Narrative/SCHEMA.md`](../../Data/Narrative/SCHEMA.md); this page is how
+to write for it.
+
+## The files
+
+| File | What's in it | Size |
+|---|---|---|
+| `town.json` | Marrow Falls: founding, 8 streets, 5 districts, 18 landmarks (each with its sim building name), 12 founding families, 7 legends seeded on day 0 | canon |
+| `rare_events.json` | 36 rare events and their Signs (dream line, echoes, clear line), plus how they line up with the sim's Almanac omens | NAR-03 draft |
+| `life_events.json` | 91 authored moments from infancy to death (one for every sim cause of death), 3 choices each | |
+| `interactions.json` | 22 social verbs with lines per relationship band, effects, memory written, NPC free will | |
+| `knowledge_gating.json` | What a new life can say and how; deflections, instincts, slips, uncanny tiers, the archivist, deja vu | |
+| `legacy_templates.json` | Clerk records, the Courier (headlines, obituaries), diaries, letters, dead letters, 81 epitaphs, defacements, house traces | |
+| `gossip.json` | Gossip per fact kind, the story-fading ladder (hops 0 to 4+) warped by how the teller felt | |
+| `achievements.json` | 55 achievements, 35 of them multi-life, with public-safe text | |
+| `causal_loops.json` | 10 deterministic loops, each with 4+ hints planted in town and its reveal card | |
+| `ui_strings.json` | UI-only copy for the slice: title and credit, death card, time-skip, rebirth line, loop titles, run end | |
+| `sim/marrow-falls.config.json` | A sim config override the runner loads today: the Almanac's omen lines in the game's voice | |
+
+Check everything with `python3 Data/Narrative/tools/validate.py` before a PR.
+
+## Voice
+
+Warm, small-town, darkly funny. A dry comedy about mortality, not a tragedy.
+The town is the protagonist: it remembers, misremembers, holds grudges and
+mows the cemetery when it can afford to.
+
+- **Specific beats generic.** "The clock has run eleven minutes slow since the
+  lightning" beats "the old clock tower". Name the street, the brand of pie, the
+  late fee.
+- **Let the joke land, then the knife.** Most lines are funny. A few, placed
+  well, are not: the funeral where nobody came, the child who doesn't know who
+  you were.
+- **The game is allowed to laugh at the player.** Achievement names and unlock
+  lines are the narrator's raised eyebrow ("Extinction").
+- **The 80s and 90s are texture, not a calendar.** VHS, payphones, neon and
+  answering machines live next to smartphones. Never write a year as a number;
+  use `{year}` (the sim prints "Year 34").
+- **People talk like people.** Short sentences. Regional, not folksy. Swearing
+  is fine at an M level when a person would swear.
+
+## The hard rules
+
+1. **Intimacy is off-screen and never described**: not in dialogue, diaries,
+   gossip, achievements, store text or trailers. Write the outcome (they left
+   the Undertow together; she's expecting; the Calloway wedding had an
+   objection). The validator's word list is a floor, not a ceiling.
+2. **You only know what you'd know.** A line a character speaks must come from
+   a this-life source (lived, told, read, public record). Past-life knowledge
+   shows only in the Notebook's pencil, in instinct actions, or as a slip
+   (`knowledge_gating.json`).
+3. **Deterministic means deterministic.** Variants are picked with the sim's
+   RNG. Triggers are written as conditions the sim can test, not vibes.
+4. **The credit is "Apoth/TP"**, exactly, wherever a credit appears.
+5. **Mark inventions.** `"status": "decided"` only for things Apoth or Tony
+   decided; everything else is `"proposal"`.
+
+## How the town remembers (writing for decay)
+
+A story about a dead person is told down the generations and loses detail on
+each retelling (`gossip.json`, `ladder`). Write every memorable deed so it can
+survive being half-forgotten:
+
+- Hop 0: names and details. "Walt Hale fixed the church roof in the storm."
+- Hop 1: "My granddad said Walt Hale fixed the church roof."
+- Hop 2: "Somebody in our family fixed the church roof once."
+- Hop 3: "The church roof's been fixed by somebody's grandfather in every storm."
+- Hop 4+: superstition. "Never fix a roof in a storm unless you're a Hale."
+
+The teller's feelings warp it: a family that hated you remembers you worse.
+Strong events (a killing, a fortune, a scandal, a fire) resist fading and
+have their own sturdier lines.
+
+## Signs and the Almanac (rare events)
+
+The creator's rule: each life has its own set of rare events; meeting them
+unlocks a say in your next birth; there must be one consistent way to find
+them. The sim already ships that method: **the Almanac**, a record at Town
+Hall that lists this life's Signs. Reading it inks them onto the Signs page at
+the back of the Notebook. A dream on the seventh birthday nudges every child
+to go and look (`life_events.json`, `child_three_signs`; `town.json`,
+`legend_signs`). Echoes (radio, headlines, strangers, graffiti, a wrong number
+on the answering machine) sharpen a Sign once it is known.
+
+Today the sim deals 4 omens from 10 simple kinds (8 friends, an enemy, marry,
+3 children, live to 80, 25 diary pages, and 4 past-life ones), and meeting
+all of them unlocks a choice of 3 births. `rare_events.json` is the richer
+pool (the Falls freezing, the Rivoli showing a film nobody booked, the
+noon whistle at midnight) to grow into once the sim has places, seasons
+and weather.
+
+## Adding content
+
+1. Pick the file. Copy a neighbouring entry; keep its keys.
+2. Give it a new snake_case `id`. Use only the `{tokens}` in the schema.
+3. Write 2 to 4 variants for any line players will see more than once.
+4. Write the trigger and effects against sim fields (`SCHEMA.md`, "Effects").
+5. Set `simStatus`; if it needs the sim, say exactly what in `simNeeds`.
+6. Run the validator. Open a PR with a card id from the studio board.
+
+## What Narrative needs from Sim
+
+Requests go to Sim through the production lead, never as edits to `Sim/`.
+Most content works the moment these exist; until then it is marked `partial`
+or `needs_sim` with the precise need.
+
+| # | Request | Unlocks |
+|---|---|---|
+| 1 | **Text banks** (agreed, follow-up sim PR after this merges): load `legacy_templates.json` and `gossip.json` and pick variants with `World::rng`, instead of the strings hard-coded in `Legacy.cpp`, `Life.cpp`, `Social.cpp`, `Town.cpp` and `PlayerApi::tellStory`. Fill `[[slot]]` composition first, then `{tokens}`. | Every record, headstone, obituary, newspaper and story text |
+| 2 | **Life-event director** (agreed, same follow-up): read `life_events.json` triggers once a week per eligible person, roll by weight and cooldown, apply choice effects; NPCs choose by traits, the player through `PlayerAgent`. | 86 life events |
+| 3 | **Player verbs** for the 14 interactions marked `needs_sim` (talk, joke, argue, comfort, spread_rumor, introduce, apologize, reminisce, propose, break_up, ask_out, invite_home, threaten, forgive). `break_up` can wrap the internal `breakBond`. | The full social verb set |
+| 4 | **Places and presence**: `PlayerApi::visit(landmarkId)`, and the landmarks that aren't sim buildings (the Falls, St. Agnes, the Rivoli, the Undertow, Quarry Lake, the water tower, the mall, the Iron Bridge). | Most rare events and location-bound life events |
+| 5 | **Seasons and a seeded weather stream** (freezes, storms, floods), and town calendar events (Founders' Day, the Pike Derby, graduation). | Weather and festival events |
+| 6 | **Wills and epitaphs**: `writeWill`, `writeEpitaph` (elder), inheritance targeting. Already on the board as SIM-07. | Your Own Heir, self-chosen epitaphs |
+| 7 | **Haunting**: weight rebirth into a sworn enemy's household (SIM-07); the Next of Kin loop also needs a `requiredCause` prefix match ("Killed by "). | Haunting, Next of Kin loop |
+| 8 | **Death kinds**: done on sim-core. `causeKeys` now selects by `Person::deathKind`, then by cause string. Your Own Mother stays a death in childbirth (`requiredDeathKind: "childbirth"`); widening it to any death on the birth day is a question with Tony. | Your Own Mother (implemented) |
+| 9 | **Founding family leans**: apply `town.json` `foundingFamilies[].lean` as small trait nudges when a founding household takes that surname. | Family character across generations |
+| 10 | **Streets as data**: the six street names are hard-coded in `Life.cpp`; Wren Street (the art boards' street) isn't one of them. | Wren Street houses |
+| 11 | **Achievement grants** for the 32 achievements marked `partial` (the data the check needs already exists). | Over half the achievement list |
+
+## Decided
+
+- **Signs are all or nothing** (Tony, 2026-12-16): meet every Sign in the Almanac to choose your next birth; fewer gives a random birth.
+
+## Decisions waiting on Tony or Apoth
+
+- **"Came Up Laughing" (Marrow's Bet loop).** Dying at the Falls on a witnessed dare fixes the gap at 26 years. It rewards a deliberate fatal stunt, which sits close to the rule that suicide never pays off. Recommendation: keep it, because the sim already treats a dare as risk rather than suicide, but Tony or Apoth should say yes.
+
+- **A bar as a workplace.** The sim swapped its Tavern for a Diner (Lucky's).
+  The Undertow is still in town as a landmark; whether bartending is a job is
+  a Sim call.

@@ -326,6 +326,14 @@ TEST_CASE(your_own_father_needs_the_window_and_no_suicide) {
     setUpPregnancy(f, 0, mother);
     f.sim.player().die("Jumped from the bridge", true);
     CHECK(f.w().rebirth.causalRule.empty());
+    // In-world records say "by suicide" and never the method.
+    bool sawRecord = false;
+    for (const auto& r : f.w().records) {
+      CHECK(r.text.find("bridge") == std::string::npos);
+      if (r.kind == RecordKind::DeathRecord && r.text.find("by suicide") != std::string::npos) sawRecord = true;
+    }
+    CHECK(sawRecord);
+    for (const auto& fact : f.w().facts) CHECK(fact.text.find("bridge") == std::string::npos);
   }
   {
     SimConfig cfg; // designers can switch a loop off from data
