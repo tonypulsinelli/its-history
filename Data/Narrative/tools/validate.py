@@ -233,6 +233,8 @@ def main():
         for m in miles - {m["id"] for m in beats.get("milestones", [])}:
             err("beats", m, "milestone has no scene text")
         for m in beats.get("milestones", []):
+            if m.get("gameplayPending") and m["id"] in miles:
+                err("beats", m["id"], "gameplay.json has this milestone now: remove gameplayPending")
             if m["id"] not in miles and not m.get("gameplayPending"):
                 err("beats", m["id"], "not a gameplay.json milestone")
         gp_ch = {c["stage"]: c["title"] for c in gp.get("chapters", [])}
