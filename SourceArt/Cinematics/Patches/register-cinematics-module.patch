@@ -1,0 +1,46 @@
+diff --git a/Game/ItsHistory.uproject b/Game/ItsHistory.uproject
+index bf0df6f..982c24c 100644
+--- a/Game/ItsHistory.uproject
++++ b/Game/ItsHistory.uproject
+@@ -84,6 +84,17 @@
+ 				"ItsHistorySim",
+ 				"ItsHistory"
+ 			]
++		},
++		{
++			"Name": "ItsHistoryCinematics",
++			"Type": "Runtime",
++			"LoadingPhase": "Default",
++			"AdditionalDependencies": [
++				"Engine",
++				"CoreUObject",
++				"CinematicCamera",
++				"ItsHistorySim"
++			]
+ 		}
+ 	],
+ 	"Plugins": [
+diff --git a/Game/Source/ItsHistory.Target.cs b/Game/Source/ItsHistory.Target.cs
+index 1025638..db4c86c 100644
+--- a/Game/Source/ItsHistory.Target.cs
++++ b/Game/Source/ItsHistory.Target.cs
+@@ -7,6 +7,6 @@ public class ItsHistoryTarget : TargetRules
+ 		Type = TargetType.Game;
+ 		DefaultBuildSettings = BuildSettingsVersion.Latest;
+ 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
+-		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistoryTown", "ItsHistoryGameplay", "ItsHistoryNPC", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI" });
++		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistoryTown", "ItsHistoryGameplay", "ItsHistoryNPC", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI", "ItsHistoryCinematics" });
+ 	}
+ }
+diff --git a/Game/Source/ItsHistoryEditor.Target.cs b/Game/Source/ItsHistoryEditor.Target.cs
+index 4ab8f59..5c49dae 100644
+--- a/Game/Source/ItsHistoryEditor.Target.cs
++++ b/Game/Source/ItsHistoryEditor.Target.cs
+@@ -7,6 +7,6 @@ public class ItsHistoryEditorTarget : TargetRules
+ 		Type = TargetType.Editor;
+ 		DefaultBuildSettings = BuildSettingsVersion.Latest;
+ 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
+-		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistoryTown", "ItsHistoryGameplay", "ItsHistoryNPC", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI" });
++		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistoryTown", "ItsHistoryGameplay", "ItsHistoryNPC", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI", "ItsHistoryCinematics" });
+ 	}
+ }
