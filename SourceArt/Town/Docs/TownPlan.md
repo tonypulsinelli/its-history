@@ -20,7 +20,8 @@ the Sims-style camera. This page is the design; the data is in `Data/Town/`.
 
 Names are Narrative's (`Data/Narrative/town.json`). Anything the plan invents is marked
 `"proposal": true` for Narrative to rename or cut: Hollow Creek Road, Quarry Track,
-Rivoli Lane, Falls Trail, Bell Steps, Founders' Green, Falls Overlook.
+Rivoli Lane, Marrow's Walk, Hundred Steps, Founders' Green, Falls Overlook
+(Narrative approved these on 16 Dec and renamed the last two paths).
 
 ## Coordinates
 
@@ -120,7 +121,7 @@ curbs, lanes, speed and parking:
 | flats | 6.6 m | 1.5 m, no curb | Mill Road, River Street |
 | hill | 6.0 m | 1.5 m | Church Lane |
 | bridge | 4.2 m, one lane | 0.9 m | Pike Bridge: yield, honk before you cross |
-| county / track / path | | | Hollow Creek Road, Quarry and Rivoli tracks, Falls Trail, Bell Steps |
+| county / track / path | | | Hollow Creek Road, Quarry and Rivoli tracks, Marrow's Walk, Hundred Steps |
 
 Junction controls come from the plan where the canon names them (the Main and Wren
 light that blinks yellow forever, the working light at Main and Church Lane) and
@@ -152,8 +153,12 @@ lots by name; the graph only has to make that trip look right.
 
 ## Building it in Unreal (TWN-04, TWN-05)
 
-1. **Landscape** from `--heightmap`, river and Falls as a Water Body River spline from
-   `river.centre`, the quarry lake as a Water Body Lake.
+1. **Landscape** (TWN-05, built): `Game/Scripts/ith_town_terrain.py` writes the
+   heightfield and calls `UIHTownEditorLibrary::BuildTownLandscape` (C++, editor only) to
+   build a 2017 x 2017 Landscape labelled `ITH_Town_Landscape` into the Town-owned level
+   `/Game/ItsHistory/Town/Levels/L_Town_Terrain`, which Slice streams under its map. Z 0 is
+   Wren Street, so lot Z values land on the ground. Next: the river and Falls as a Water
+   Body River spline from `river.centre`, the quarry lake as a Water Body Lake.
 2. **One persistent map owned by Slice** (World Partition). Each district is a Level
    Instance the Town studio owns under `Game/Content/ItsHistory/Town/Levels/`, path in
    `levels.json`. Slice loads them from that list; two studios never edit one `.umap`.

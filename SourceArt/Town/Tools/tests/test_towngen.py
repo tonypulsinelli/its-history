@@ -234,6 +234,27 @@ class TownGenTests(unittest.TestCase):
         for doc in (self.plan, self.lots_doc, self.roads_doc, self.levels_doc):
             self.assertEqual(doc["credit"], "Apoth/TP")
 
+    def test_heightmap_file_and_sidecar(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t.r16")
+            info = tg.write_heightmap(self.gen, path, size=127)
+            self.assertEqual(os.path.getsize(path), 127 * 127 * 2)
+            with open(os.path.join(d, "t.json"), encoding="utf-8") as f:
+                side = json.load(f)
+            self.assertEqual(side, json.loads(json.dumps(info)))
+            self.assertAlmostEqual(side["landscapeScale"][2], (side["maxZ_m"] - side["minZ_m"]) / 512 * 100, places=3)
+            self.assertEqual(side["planHash"], tg.plan_hash())
+            # Wren Street (origin) sits at Z 0: decode the vertex at the origin.
+            b0 = self.plan["bounds"]["min"]
+            self.assertEqual(side["landscapeLocation_cm"][:2], [b0[0] * 100, b0[1] * 100])
+
+    def test_terrain_script_imports_without_unreal(self):
+        sys.path.insert(0, os.path.join(ROOT, "SourceArt", "Town", "Editor"))
+        import ith_town_terrain as tt
+        self.assertEqual(tt.LEVEL, "/Game/ItsHistory/Town/Levels/L_Town_Terrain")
+        self.assertTrue(tt.LEVEL.startswith("/Game/ItsHistory/Town/"))
+
     def test_heightfield_is_sane(self):
         t = self.gen.terrain
         self.assertLess(t.height((-272, 200)), t.height((-92, 0)), "river below downtown")

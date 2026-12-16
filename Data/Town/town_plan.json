@@ -258,18 +258,18 @@
    "points": [[300, -320], [330, -420], [360, -470]]
   },
   {
-   "id": "falls_trail",
-   "name": "Falls Trail",
+   "id": "marrows_walk",
+   "name": "Marrow's Walk",
    "proposal": true,
    "class": "path",
    "points": [[-228, 345], [-245, 362], [-250, 400], [-230, 460]]
   },
   {
-   "id": "cemetery_steps",
-   "name": "Bell Steps",
+   "id": "hundred_steps",
+   "name": "Hundred Steps",
    "proposal": true,
    "class": "path",
-   "_note": "Footpath straight down the bluff from the cemetery to the bridge: how mourners walk home.",
+   "_note": "Footpath straight down the bluff from the cemetery to the bridge: how mourners walk home. Locals count 97 steps or 103, and nobody agrees.",
    "points": [[-470, 300], [-420, 290], [-360, 250], [-298, 200]]
   }
  ],

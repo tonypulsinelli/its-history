@@ -796,8 +796,23 @@ def write_heightmap(gen, path, size=2017):
         for r in rows:
             f.write(r)
     z_scale = (hi - lo) / 512.0 * 100.0  # UE: Z scale 100 spreads 0..65535 over 512 m
-    return {"size": size, "minZ_m": lo, "maxZ_m": hi, "landscapeZScale": round(z_scale, 4),
-            "landscapeLocation_cm": [b0[0] * CM, b0[1] * CM, (lo + (hi - lo) / 2) * CM]}
+    info = {"size": size, "minZ_m": lo, "maxZ_m": hi, "landscapeZScale": round(z_scale, 4),
+            "landscapeScale": [100.0, 100.0, round(z_scale, 4)],
+            "landscapeLocation_cm": [b0[0] * CM, b0[1] * CM, (lo + (hi - lo) / 2) * CM],
+            "planHash": plan_hash()}
+    with open(os.path.splitext(path)[0] + ".json", "w", encoding="utf-8") as f:
+        json.dump(info, f, indent=1)
+    return info
+
+
+def plan_hash():
+    """Hash of everything the heightfield depends on, so editor scripts can skip a rebuild."""
+    import hashlib
+    h = hashlib.sha256()
+    for p in (PLAN, os.path.abspath(__file__)):
+        with open(p, "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()[:16]
 
 
 ZONE_COL = {"house": "#d9c7a6", "shop": "#c98f6a", "civic": "#8fb0d6", "work": "#b5a1c9"}

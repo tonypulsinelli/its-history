@@ -130,8 +130,8 @@
     4.4
    ],
    "streets": [
-    "falls_trail",
     "main_street",
+    "marrows_walk",
     "mill_road"
    ],
    "degree": 2
@@ -247,8 +247,8 @@
     2400.0
    ],
    "streets": [
-    "cemetery_steps",
-    "church_lane"
+    "church_lane",
+    "hundred_steps"
    ],
    "degree": 1
   },
@@ -260,8 +260,8 @@
     -268.9
    ],
    "streets": [
-    "cemetery_steps",
-    "church_lane"
+    "church_lane",
+    "hundred_steps"
    ],
    "degree": 2
   },
@@ -389,7 +389,7 @@
     495.1
    ],
    "streets": [
-    "falls_trail"
+    "marrows_walk"
    ],
    "degree": 0
   }
@@ -1168,8 +1168,8 @@
   },
   {
    "id": 25,
-   "street": "falls_trail",
-   "name": "Falls Trail",
+   "street": "marrows_walk",
+   "name": "Marrow's Walk",
    "from": 3,
    "to": 21,
    "class": "path",
@@ -1204,8 +1204,8 @@
   },
   {
    "id": 26,
-   "street": "cemetery_steps",
-   "name": "Bell Steps",
+   "street": "hundred_steps",
+   "name": "Hundred Steps",
    "from": 11,
    "to": 12,
    "class": "path",
