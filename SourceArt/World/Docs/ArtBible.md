@@ -14,12 +14,12 @@ The world has one job the player feels every life: **show that time passed, and 
 stayed.** Every art rule below serves that: a house you painted, a tree you planted, a headstone you
 paid for must be recognisable 40 years later, weathered or cared for.
 
-## 2. Style: "Lived-in Real" (recommended)
+## 2. Style: "Lived-in Real" (chosen by Tony, 16 Dec 2026)
 
 Physically lit, physically shaded Unreal 5 (Lumen, Nanite, Virtual Shadow Maps) built from real scanned
 surfaces, then **art-directed one notch warmer and tidier than life**:
 
-| | Lived-in Real (pick) | Model Town (was A) | Straight photoreal |
+| | Lived-in Real (chosen) | Model Town (was A) | Straight photoreal |
 |---|---|---|---|
 | Immersion at street level | High: real surfaces, real light | Low: it reads as a tabletop | Highest |
 | Readability (who lives where, what changed) | High: curated palette, clean silhouettes | Highest | Low: visual noise hides the story |
