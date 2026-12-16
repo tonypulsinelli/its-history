@@ -416,6 +416,13 @@ private:
 public:
 	// UIhTimeSkipScreen while Cinematics plays: hide the HUD and in-game panels, hold cards.
 	void SetCinematicCover(bool bCover);
+	// Cinematics' death, birth and milestone scenes (UI-20), polled by the layout
+	// every frame. OutWeight = letterbox bars 0..1 (the scene's, else the
+	// time-skip's carry-over); OutLine = the milestone's one line while the scene
+	// shows text. True while a scene plays.
+	bool GetSceneBars(float& OutWeight, FText& OutLine) const;
+	// While a scene plays: hide the HUD and in-game panels, hold cards.
+	void SetSceneCover(bool bCover);
 private:
 	// UI's Reduce motion setting, handed to the time-skip cinematic (UI-10).
 	void PushReduceMotionToCinematics();
@@ -530,6 +537,8 @@ private:
 	bool bMenuCover = false;
 	// The time-skip screen is showing Cinematics' sequence: covered like a menu (UI-10).
 	bool bCinematicCover = false;
+	// A Cinematics scene (death, birth, milestone) is playing (UI-20).
+	bool bSceneCover = false;
 	// ih.ui.moments hold (shot runs): gameplay cards wait in the queue, HUD toasts stay hidden.
 	bool bMomentsHeld = false;
 	ESlateVisibility CoveredLayerVisibility[3] = { ESlateVisibility::Visible, ESlateVisibility::Visible, ESlateVisibility::Visible };

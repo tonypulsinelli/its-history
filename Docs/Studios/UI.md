@@ -886,3 +886,23 @@ black instead of orbiting. The Settings hint now says so.
 
 To see it on the PC: `ih.ui.open timeskip` then `ih.cine.preview 34` (or
 `ih.cine.preview 0 loop`, `ih.cine.preview 40 end`).
+
+## 20. Letterbox bars and the milestone line (UI-20, Cinematics CIN-02..04)
+
+Cinematics plays three short scenes on its own camera: the death (`Dying`), the first
+look at the new family (`Reborn`) and life milestones (from Gameplay's `OnMoment`).
+The UI draws what the camera can't. `UIhPrimaryLayout` polls
+`UIhUISubsystem::GetSceneBars` every frame:
+
+| On screen | When | From |
+|---|---|---|
+| Black bars, top and bottom, each 12% of the screen's height at weight 1 (about 2.35:1 on 16:9) | while a scene plays; otherwise while the time-skip plays (the death's bars ease out over the first 1.5 s of the lift) | `GetSceneFrame().Letterbox` while `GetSceneKind() != None`, else `GetFrame().Letterbox` while `IsPlaying()` |
+| One line, centred in the lower bar, once the bars are more than half in | a Milestone scene with `bShowText` | the moment's text from Gameplay's `OnMoment` (the same `safeText`'d body as its card), matched by `MilestoneId` |
+
+The bars sit between the GameMenu and Menu layers, so a menu or the time-skip's words
+draw over them. They never take clicks. Only the code-built layout has them: a
+`WBP_PrimaryLayout` with its own tree draws none. While a scene plays, the HUD, panels
+and cards step aside the way they do under a menu (`SetSceneCover`, §17). Cards are held
+and come back when the scene ends, so a milestone's card follows its scene and never
+doubles its line. With Reduce motion on, Cinematics keeps only the bars and the line,
+and the UI does the same.
