@@ -1,14 +1,15 @@
 #include "QaPolicies.h"
 
 #include <algorithm>
+#include <limits>
 
 using namespace ih;
 
 namespace qa {
 
 const std::vector<std::string>& allPolicies() {
-  static const std::vector<std::string> names{"family", "saboteur", "ownfather", "mixed", "idle",
-                                              "yes",    "risk",     "suicide",   "medic", "completionist", "fuzz"};
+  static const std::vector<std::string> names{"family", "saboteur", "ownfather", "heir", "mixed", "idle", "yes",
+                                              "risk", "suicide", "medic", "completionist", "darer", "striver", "fuzz"};
   return names;
 }
 
@@ -20,6 +21,8 @@ std::unique_ptr<PlayerAgent> makeQaPolicy(const std::string& name) {
   if (name == "suicide") return std::unique_ptr<PlayerAgent>(new SuicidePolicy());
   if (name == "medic") return std::unique_ptr<PlayerAgent>(new MedicPolicy());
   if (name == "completionist") return std::unique_ptr<PlayerAgent>(new CompletionistPolicy());
+  if (name == "darer") return std::unique_ptr<PlayerAgent>(new DarerPolicy());
+  if (name == "striver") return std::unique_ptr<PlayerAgent>(new StriverPolicy());
   if (name == "fuzz") return std::unique_ptr<PlayerAgent>(new FuzzPolicy());
   return nullptr;
 }
@@ -96,12 +99,37 @@ void CompletionistPolicy::takeTurn(PlayerApi& api) {
   FamilyPolicy::takeTurn(api);
 }
 
+void DarerPolicy::onDay(PlayerApi& api) {
+  World& w = api.world();
+  if (age(w, api.self()) < 16 || api.riskCooldownDaysLeft() > 0) return;
+  // The friend who dares you: the closest living contact.
+  const PersonId me = api.self().id;
+  PersonId darer = kNone;
+  double best = -2;
+  for (PersonId c : w.contacts(me)) {
+    const Opinion* o = w.opinion(me, c);
+    if (o && w.person(c).alive() && o->affinity > best) { best = o->affinity; darer = c; }
+  }
+  if (darer != kNone) api.takeRisk("Went over the Falls in a barrel", 1.0, "the_falls", darer);
+}
+
+void StriverPolicy::takeTurn(PlayerApi& api) {
+  World& w = api.world();
+  api.setLifestyle(1.0);
+  api.setEducationEffort(10.0); // clamped by the sim
+  api.setWorkPerformance(1.0);
+  const int week = (w.today / kDaysPerWeek) % kWeeksPerYear;
+  if (week % 13 == 0) api.spendOnBuilding(250.0);
+  if (week == 30 && api.careerLevel() > 0 && api.self().ageYears(w.today) > 50) api.quitJob();
+  FamilyPolicy::takeTurn(api);
+}
+
 void FuzzPolicy::takeTurn(PlayerApi& api) {
   World& w = api.world();
   const int n = int(w.people.size());
   for (int i = 0; i < 6 && api.alive(); ++i) {
     // Two draws, two statements (never two draws in one expression).
-    const int verb = w.rng.range(0, 13);
+    const int verb = w.rng.range(0, 21);
     const PersonId t = PersonId(w.rng.range(0, n - 1));
     const PersonId u = PersonId(w.rng.range(0, n - 1));
     const Soul& s = w.soul(w.playerSoul);
@@ -122,6 +150,41 @@ void FuzzPolicy::takeTurn(PlayerApi& api) {
           api.actOnPastLife(s.pastLifeFacts[size_t(u) % s.pastLifeFacts.size()], {t, u});
         break;
       case 12: api.takeMedicine(); break;
+      case 14: {
+        static const double odd[] = {0.0, 1.0, -1.0, 1e300, -1e300, 0.5, std::numeric_limits<double>::quiet_NaN(),
+                                     std::numeric_limits<double>::infinity()};
+        const double v = odd[size_t(u) % 8];
+        switch (t % 4) {
+          case 0: api.setLifestyle(v); break;
+          case 1: api.setEducationEffort(v); break;
+          case 2: api.setWorkPerformance(v); break;
+          default: api.spendOnBuilding(v); break;
+        }
+        break;
+      }
+      case 15: api.quitJob(); break;
+      case 16: {
+        static const char* ids[] = {"first_child_born_in_house", "house_to_person", "savings_split", "savings_to_person",
+                                    "to_enemy_nothing", "keepsake", "epitaph_request", "no_fuss", "bogus_clause"};
+        std::vector<WillClause> will;
+        will.push_back({ids[size_t(u) % 9], t, kNone});
+        if (u % 3 == 0) will.push_back({ids[size_t(t) % 9], u, kNone});
+        api.writeWill(will);
+        break;
+      }
+      case 17: api.writeEpitaph(u % 5 == 0 ? std::string(5000, 'x') : (u % 5 == 1 ? std::string() : "Here, briefly.")); break;
+      case 18: {
+        static const char* places[] = {"the_falls", "quarry_lake", "", "nowhere"};
+        const double danger = (u % 7 == 0) ? std::numeric_limits<double>::quiet_NaN() : double(u % 11) / 8.0 - 0.1;
+        api.takeRisk("fuzz dare", danger, places[size_t(t) % 4], u % 2 ? t : kNone);
+        break;
+      }
+      case 19: {
+        const BuildingId b = BuildingId(int(u) % int(w.buildings.size() + 2) - 1);
+        sim_ ? sim_->setBuildingPlanText(b, std::string(size_t(t) % 3000, 'p')) : void();
+        break;
+      }
+      case 20: { const auto kids = api.unbornChildren(); (void)kids; (void)api.careerLevel(); (void)api.riskDeathChance(double(u) / 100.0); } break;
       default: { const Echoes e = api.echoes(); (void)e; const auto nb = api.notebook(); (void)nb; } break;
     }
   }
@@ -142,6 +205,13 @@ bool FuzzPolicy::acceptsBond(const World& w, const Person& self, const Person& o
 bool FuzzPolicy::wantsChild(const World& w, const Person& self) {
   return mix(uint64_t(w.today) * 17 + uint64_t(self.id)) % 3 == 0;
 }
+int FuzzPolicy::chooseLifeEvent(const World& w, const LifeEventOffer& offer) {
+  const uint64_t r = mix(uint64_t(w.today) * 13 + offer.choiceIds.size());
+  if (r % 5 == 0) return int(offer.choiceIds.size()) + 3; // out of range on purpose
+  if (offer.choiceIds.empty()) return -1;
+  return int(r % (offer.choiceIds.size() + 1)) - 1;
+}
+
 int FuzzPolicy::chooseBirth(const World& w, const std::vector<PersonId>& m) {
   if (m.empty()) return -1;
   return int(mix(uint64_t(w.today)) % (m.size() + 1)) - 1; // -1 = leave it to fate
