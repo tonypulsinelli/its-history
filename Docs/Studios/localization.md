@@ -80,6 +80,24 @@ Game/Source/*, Sim/). The credit "Apoth/TP" is never translated, never pseudo-lo
   add ceil(L*0.4) if L<=20 else ceil(L*0.3) tildes before the closing "]". 4. Leave {args}, plural/gender/ordinal keywords
   and selectors (one=, other=, |plural( ...) untouched, but pseudo the form texts inside them. 5. "Apoth/TP" untouched.
 
+## Translations (LOC-05a)
+- Layout: Data/Localization/Translations/<culture>/<Table>.csv, <culture> a canonical id from supportedCultures()
+  (en de fr es it pt-BR pt-PT nl sv da nb fi pl ru uk cs tr ja ko zh-Hans zh-Hant ar). Same name, header
+  (Key,SourceString,Comment,MaxChars) and CSV rules as the English table; SourceString holds the TRANSLATED text.
+  Rows pair by Key with Data/Localization/StringTables/<Table>.csv.
+- Missing row = untranslated (counted, not an error). Key no longer in English = stale (warning).
+- Checker: Libs/Localization Translation.h (checkTranslation / checkTranslationTable), run by ctest as
+  `its_history_loc_cli check-translations Data/Localization/StringTables Data/Localization/Translations`
+  (prints per culture: tables, rows translated/total, errors, warnings; exit 1 on errors).
+- Errors: target fails validate(); empty target for a non-empty source; argument sets differ; an arg is a count in
+  one text and a gender in the other; a |plural or |ordinal block lacks a form for a category in
+  requiredCategories(culture) (Plural.h; e.g. ru one/few/many/other, ar zero/one/two/few/many/other, ja other,
+  fr one/many/other, en ordinal one/two/few/other); a |gender block without 3 forms; "Apoth/TP" in the source but not
+  verbatim in the target.
+- Warnings: target identical to the English (unless the row is only args/digits/punctuation); a plural form the
+  culture never selects; stale rows; a file not in canonical CSV form.
+- Never commit placeholder or machine-copied translations: leave a row out until it is translated.
+
 ## Font coverage (measured 16 Dec 2026)
 
 French, German, Spanish, Italian, Portuguese and Polish are covered by all four UI fonts. Russian lacks only
