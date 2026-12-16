@@ -157,6 +157,11 @@ def build(name, blend, param, mask_fn, colour, rough):
     MEL.connect_material_property(_const(mat, rough, -150, 220), "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    for prop in ("material_domain", "blend_mode", "decal_blend_mode"):
+        try:
+            log(f"{name}: {prop} = {mat.get_editor_property(prop)}")
+        except Exception as ex:  # noqa: BLE001
+            log(f"{name}: {prop} unreadable ({ex.__class__.__name__})")
     try:
         st = MEL.get_statistics(mat)
         log(f"{name}: {st.get_editor_property('num_pixel_shader_instructions')} pixel instructions")
