@@ -11,7 +11,6 @@ Every file in `Data/Narrative/` follows this spec. The validator
 | File | What it holds |
 |---|---|
 | `town.json` | Marrow Falls: founding story, streets, districts, landmarks (mapped to sim buildings), founding families, starting legends. |
-| `names.json` | First and family names for the blended modern/80s/90s town. |
 | `rare_events.json` | The per-life rare-event pool, each with its omen (Sign) and the birth-choice it unlocks. |
 | `life_events.json` | Authored moments per life stage that the sim or the game can fire. |
 | `interactions.json` | Social verbs: requirements, lines by relationship band, effects, the memory each writes. |
@@ -36,7 +35,7 @@ Every data file is strict JSON (no comments) and is an object with:
 
 - `id`: lowercase `snake_case`, unique within its file **(checked)**.
 - `status`: `"decided"` (from Apoth's pitch or answers) or `"proposal"` (our invention). Default `"proposal"` when absent.
-- `simStatus` (where something depends on the sim): `"implemented"` (the sim core already does it), `"partial"`, or `"needs_sim"` (see `SIM_REQUESTS.md`).
+- `simStatus` (where something depends on the sim): `"implemented"` (the sim core already does it), `"partial"`, or `"needs_sim"` (see `Docs/Studios/narrative.md`, "What Narrative needs from Sim").
 
 ## Text and tokens (checked)
 
@@ -56,7 +55,7 @@ other `{...}` fails validation. Each maps to sim data (`Sim/Public/ItsHistory/Mo
 | `{age}` | the subject's age in whole years | `Person::ageYears` |
 | `{year}` | the current in-game year | `World::year()` |
 | `{born}` / `{died}` | years of birth and death | `World::yearOf` |
-| `{cause}` | cause of death, lower case ("influenza") | `Person::causeOfDeath` |
+| `{cause}` | cause of death as a phrase ("a fall", "pneumonia"), never the raw sim string | `legacy_templates.json` `causeKeys` matched on `Person::causeOfDeath` |
 | `{house}` | a building's name ("14 Wren Street") | `Building::name` |
 | `{place}` | a landmark's display name | `town.json` landmark |
 | `{job}` | workplace name | `Building::name` of `Person::workplace` |
@@ -66,7 +65,7 @@ other `{...}` fails validation. Each maps to sim data (`Sim/Public/ItsHistory/Mo
 | `{gap}` | years since the soul's last death | `Soul::lastGapYears` |
 | `{he_she}` `{him_her}` `{his_her}` `{He_She}` `{His_Her}` | the subject's pronouns | `Person::sex` |
 | `{relation}` | how the teller is related to the subject ("my granddad") | memory `hops` + kinship |
-| `{deed}` | a short past-tense phrase from a fact ("fixed the church roof") | `Fact::text`, or a `deedPhrase` in this content |
+| `{deed}` | a past-tense phrase without its subject ("married {other}") | `gossip.json` `deedPhrases[Fact::kind]`, or an entry's own `deedPhrase`; never `Fact::text`, which already holds names |
 
 Rules:
 
@@ -93,7 +92,7 @@ at an M level, written plainly and never for shock alone.
 Content that creates something the town can remember names a `factKind` from
 `ih::FactKind` (`Birth`, `Death`, `Bond`, `Breakup`, `Wedding`, `Conception`,
 `Sabotage`, `Insult`, `Friendship`, `Feud`, `MovedIn`, `MovedOut`, `Building`,
-`Diary`, `Slip`, `Town`, `Achievement`, `Reincarnation`) **(checked)**, and a
+`Diary`, `Slip`, `Town`, `Achievement`, `Reincarnation`, `Killing`, `Omen`) **(checked)**, and a
 `significance` from 0 to 1. Rough scale, matching the sim:
 
 | Significance | Example | What it means |
@@ -119,8 +118,16 @@ the actor), `achievementProgress`, `unlock` (a rare event or loop hint).
 ## Extra trigger fields
 
 - `alsoStages`: a life event that may also fire in the listed stages.
-- `risk` on a choice: `{ "deathChance": 0..1, "cause": "Accident" }`. Rolled with `World::rng`; a death from it is never counted as suicide.
+- `risk` on a choice: `{ "cause": "Fall", "chancePerUse": 0..1 }`, where `cause` is a real sim cause string (`Car accident`, `Fall`, `Drowning`, `Fire`). Rolled with `World::rng`; a death from it is never counted as suicide.
 - `pastLife: true`: needs Soul data, so it never rolls in a soul's first life.
+
+## Death pseudo-stage
+
+`life_events.json` uses `"stage": "Death"` for dying moments, selected by `Person::causeOfDeath` (exact string, or prefix `Killed by `). It is not an `ih::LifeStage`.
+
+## Exceptions to strict JSON
+
+`sim/*.config.json` files are sim config overrides and follow the sim's format, which allows `//` comments. They are not read by Unreal.
 
 ## Stages and ages
 

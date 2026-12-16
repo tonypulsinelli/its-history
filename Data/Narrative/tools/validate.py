@@ -14,7 +14,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 FILES = [
     "town", "rare_events", "life_events", "interactions", "knowledge_gating",
-    "legacy_templates", "gossip", "achievements", "causal_loops",
+    "legacy_templates", "gossip", "achievements", "causal_loops", "ui_strings",
 ]
 
 TOKENS = {
@@ -27,12 +27,12 @@ TOKENS = {
 FACT_KINDS = {
     "Birth", "Death", "Bond", "Breakup", "Wedding", "Conception", "Sabotage",
     "Insult", "Friendship", "Feud", "MovedIn", "MovedOut", "Building", "Diary",
-    "Slip", "Town", "Achievement", "Reincarnation",
+    "Slip", "Town", "Achievement", "Reincarnation", "Killing", "Omen",
 }
 
 RECORD_KINDS = {
     "BirthRecord", "DeathRecord", "MarriageRecord", "Deed", "Newspaper",
-    "Diary", "Letter", "DeadLetter", "Headstone",
+    "Diary", "Letter", "DeadLetter", "Headstone", "Almanac",
 }
 
 EFFECT_KEYS = {
@@ -71,6 +71,10 @@ YEAR_RE = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 errors = []
+SLOT_RE = re.compile(r"\[\[([a-z_]+)\]\]")
+SLOTS = {"body", "epitaph", "scratching", "opening", "closing", "signoff",
+         "salutation", "job", "headline", "children", "cause"}
+PUBLIC_KEYS = {"description", "envelope", "playerReactions", "name", "title"}
 
 
 def err(file, path, msg):
@@ -85,9 +89,13 @@ def walk(file, node, path="", key=None):
             err(file, path, f"unknown factKind '{node['factKind']}'")
         if "recordKind" in node and isinstance(node["recordKind"], str) and node["recordKind"] not in RECORD_KINDS:
             err(file, path, f"unknown recordKind '{node['recordKind']}'")
-        for k in ("effects", "success", "fail"):
+        for k in ("effects", "success", "fail", "effectsOnFire"):
             eff = node.get(k)
-            if isinstance(eff, dict) and k == "effects":
+            if isinstance(eff, dict) and isinstance(eff.get("effects"), dict):
+                eff = eff["effects"]
+            if isinstance(eff, dict) and k != "effects" and not any(x in EFFECT_KEYS for x in eff):
+                continue  # a success/fail block that holds text, not effects
+            if isinstance(eff, dict):
                 for ek in eff:
                     if ek not in EFFECT_KEYS:
                         err(file, path + "." + k, f"unknown effect key '{ek}'")
@@ -107,7 +115,12 @@ def walk(file, node, path="", key=None):
         for tok in TOKEN_RE.findall(node):
             if tok not in TOKENS:
                 err(file, path, f"unknown token {{{tok}}}")
-        if key in PLAYER_KEYS:
+        for slot in SLOT_RE.findall(node):
+            if slot not in SLOTS:
+                err(file, path, f"unknown [[{slot}]] slot")
+        if key in PUBLIC_KEYS and YEAR_RE.search(node):
+            err(file, path, f"numeric year in shown text: \"{node[:80]}\"")
+        if key in PLAYER_KEYS or (file == "town" and key in ("description", "geography", "folkVersion", "officialVersion")):
             if len(node) > 220:
                 err(file, path, f"player line is {len(node)} chars (max 220)")
             if YEAR_RE.search(node):
@@ -133,6 +146,21 @@ def main():
         if d.get("credit") != "Apoth/TP":
             err(stem, "credit", "credit must read exactly Apoth/TP")
         walk(stem, d)
+        seen = {}
+        def collect(n, path=""):
+            if isinstance(n, dict):
+                i = n.get("id")
+                if isinstance(i, str):
+                    if i in seen:
+                        err(stem, path, f"id '{i}' also used at {seen[i]} (ids are unique per file)")
+                    else:
+                        seen[i] = path
+                for k, v in n.items():
+                    collect(v, f"{path}.{k}" if path else k)
+            elif isinstance(n, list):
+                for j, v in enumerate(n):
+                    collect(v, f"{path}[{j}]")
+        collect(d)
 
     # Cross-references.
     ach = {a["id"]: a for a in data.get("achievements", {}).get("achievements", [])}

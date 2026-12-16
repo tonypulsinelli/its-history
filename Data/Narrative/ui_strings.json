@@ -1,0 +1,57 @@
+{
+  "schema": "its-history/narrative/ui_strings@1",
+  "credit": "Apoth/TP",
+  "notes": "UI-only copy the sim never produces: title and credits, the death card, the time-skip, the rebirth line, causal-loop title cards and the run's end. Replaces the placeholders in Game/Source/ItsHistory/Private/IHDebugHUD.cpp. Keys are stable; the UI studio picks variants with the sim's RNG so replays match. Causal-loop cards live in causal_loops.json (reveal.titleCard) and are referenced here by loop id.",
+  "strings": [
+    { "id": "title_game", "text": "It's History" },
+    { "id": "title_credit", "text": "A game by Apoth/TP" },
+    { "id": "title_press_start", "text": ["Press any key to be born.", "Press any key. Everyone else did."] },
+    { "id": "menu_new_run", "text": "Be born" },
+    { "id": "menu_continue", "text": "Keep living" },
+    { "id": "menu_quit", "text": "Leave town" },
+    { "id": "preset_brisk", "text": "Brisk: about twelve hours a life" },
+    { "id": "preset_standard", "text": "Standard: about eighteen hours a life" },
+    { "id": "preset_unhurried", "text": "Unhurried: about twenty-four hours a life" },
+
+    { "id": "death_card_name", "text": "{name}" },
+    { "id": "death_card_dates", "text": "{born} to {died}" },
+    { "id": "death_card_cause", "text": ["Died of {cause}.", "{He_She} died of {cause}."] },
+    { "id": "death_card_age", "text": "{age} years in Marrow Falls." },
+    { "id": "death_card_killed", "text": "Killed by {other}." },
+    { "id": "death_card_young", "text": ["Not long enough.", "{first} was {age}."] },
+    { "id": "death_card_old", "text": ["A whole life.", "Long enough to see the town change twice."] },
+    { "id": "death_card_alone", "text": ["Nobody came.", "The house was quiet for a week before anyone noticed."] },
+    { "id": "death_card_mourned", "text": ["The church was full.", "They ran out of chairs at St. Agnes."] },
+
+    { "id": "timeskip_card", "text": "{gap} years later." },
+    { "id": "timeskip_card_short", "text": ["{gap} years later. Not long at all.", "{gap} years later. Some of them are still here."] },
+    { "id": "timeskip_card_long", "text": ["{gap} years later. Nobody you knew is left.", "{gap} years later. The town kept going without you."] },
+    { "id": "timeskip_card_loop", "text": "See causal_loops.json reveal.titleCard for the loop that fired." },
+    { "id": "timeskip_headlines_title", "text": "While you were gone" },
+    { "id": "timeskip_pan_caption", "text": ["Marrow Falls. Still here.", "Marrow Falls. Mostly."] },
+
+    { "id": "rebirth_line", "text": ["{first} {surname} was born on {house}.", "A {surname}, this time.", "You are {first} now."] },
+    { "id": "rebirth_line_same_house", "text": "Born on {house}. You know this hallway." },
+    { "id": "rebirth_line_descendant", "text": "Born a {surname}. The family has your eyes, or you have theirs." },
+    { "id": "rebirth_choice_prompt", "text": "The Almanac kept its word. Choose where you're born." },
+    { "id": "rebirth_choice_confirm", "text": "Be born here" },
+
+    { "id": "loop_title_own_father", "text": "You are your own father's son." },
+    { "id": "loop_title_own_mother", "text": "You are your own mother's child." },
+    { "id": "loop_title_own_grandchild", "text": "You are your own grandchild." },
+    { "id": "loop_title_your_own_heir", "text": "You came home for your inheritance." },
+    { "id": "loop_title_haunting", "text": "You were born under their roof." },
+
+    { "id": "run_end_extinction_title", "text": "Extinction" },
+    { "id": "run_end_extinction_body", "text": ["Nobody was born. Nobody was left to be born as.", "The last light in Marrow Falls went out, and you were the one holding the switch."] },
+    { "id": "run_end_no_births", "text": "No child was born for you to come back as. Marrow Falls is quiet now." },
+    { "id": "run_end_epilogue_stone", "text": "Your last stone, on the bluff, facing the Falls." },
+    { "id": "run_end_credit", "text": "It's History. A game by Apoth/TP." },
+
+    { "id": "notebook_ink_header", "text": "What {first} knows" },
+    { "id": "notebook_pencil_header", "text": "What only you remember" },
+    { "id": "notebook_signs_header", "text": "Signs" },
+    { "id": "notebook_signs_empty", "text": "Your page is in the Almanac at Town Hall." },
+    { "id": "achievement_toast", "text": "Achievement: {name}" }
+  ]
+}

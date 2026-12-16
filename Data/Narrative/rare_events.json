@@ -1,25 +1,16 @@
 {
   "schema": "its-history/narrative/rare_events@1",
   "credit": "Apoth/TP",
-  "notes": "The per-life rare-event pool, its Signs (omens), and the birth choice it unlocks. Apoth decided: random birth by default; each life rolls its own rare events; earning them unlocks some control over the next birth; the set differs per life so it can't be farmed; one consistent, learnable way to find them. Everything below that mechanism is a proposal. Past-life events (pastLife true) need Soul data and can never roll in a soul's first life. bindings say what {other} or {other_first} means in that event's text. Text never names the Signs or reincarnation in facts the town keeps: to the town, these are just things that happened.",
+  "notes": "The per-life rare-event pool, its Signs (omens), and the birth choice it unlocks. Apoth decided: random birth by default; each life rolls its own rare events; earning them unlocks some control over the next birth; the set differs per life so it can't be farmed; one consistent, learnable way to find them. Everything below that mechanism is a proposal. Past-life events (pastLife true) need Soul data and can never roll in a soul's first life. bindings say what {other} or {other_first} means in that event's text. Text never names the Signs or reincarnation in facts the town keeps: to the town, these are just things that happened. The Almanac at Town Hall is the only discovery route: the seventh-birthday dream points there, and echoes and clear lines start only after the character has read their page.",
   "rules": {
     "status": "proposal",
     "roll": {
       "when": "At the character's birth, once, with World::rng (after the birth itself is resolved, so replays stay identical).",
       "count": 3,
       "slots": [
-        {
-          "slot": "early",
-          "meaning": "Completable by age 18 (stageWindow.maxAge <= 18)."
-        },
-        {
-          "slot": "any",
-          "meaning": "Can be earned in childhood or adulthood."
-        },
-        {
-          "slot": "late",
-          "meaning": "Adult or Elder only (stageWindow.minAge >= 18)."
-        }
+        { "slot": "early", "meaning": "Completable by age 18 (stageWindow.maxAge <= 18)." },
+        { "slot": "any", "meaning": "Can be earned in childhood or adulthood." },
+        { "slot": "late", "meaning": "Adult or Elder only (stageWindow.minAge >= 18)." }
       ],
       "method": "For each slot: take that slot's events, drop the previous life's set and any whose requires can't be met in this town now, then pick one by weight.",
       "firstLife": "pastLife events never roll in a soul's first life.",
@@ -28,31 +19,32 @@
       "stored": "Person (or Soul for the current life): three event ids, each with a state, its scheduled echo weeks and the log of delivered echoes."
     },
     "signs": {
-      "where": "The Almanac, a record at Town Hall (sim: implemented, rebirthChoice). Reading it inks this life's Signs onto the Signs page, always the last page of the Notebook. Same place, same layout, every life.",
-      "when": "The Almanac page exists from birth. On the night of the seventh birthday a dream shows the Sign's dream line and the character wakes wanting to go to Town Hall; that is the nudge, the Almanac is the source.",
-      "diesBeforeSeven": "The Almanac page still exists; with no nudge the player must know to look. Infants cannot read it.",
+      "where": "The Almanac, a record at Town Hall (sim: RecordKind::Almanac, Soul::almanac, implemented). It is the only way to discover a Sign. Reading it inks this life's Signs onto the Signs page, always the last page of the Notebook. Same place, same layout, every life.",
+      "when": "The Almanac page exists from birth. On the night of the seventh birthday a dream points to Town Hall and nothing else: it never shows a Sign. The character wakes wanting to go there. Signs appear only when the character reads their Almanac page.",
+      "diesBeforeSeven": "The Almanac page still exists; with no nudge the player must know to look. Infants cannot read it, and nothing about a Sign reaches them any other way.",
       "inWorld": "legend_signs in town.json.",
       "pastLives": "The previous life's Signs show in pencil on the facing page, struck through, so the player learns that they never come twice in a row.",
-      "earnOnlyAfterSigns": "Events count only once the Signs exist (age seven or more) and only if they are this life's rolled three. Pool events that are not on the page can still happen in town; they earn nothing.",
+      "earnOnlyAfterSigns": "Events count only once the Signs are inked (the character has read their Almanac page) and only if they are this life's rolled three. Pool events that are not on the page can still happen in town; they earn nothing.",
       "states": {
-        "blank": "Nothing here yet. Ask again after you turn seven.",
-        "dream": "Shown in faded ink: the dream line only.",
+        "blank": "Nothing here yet. The page fills when the character reads their Almanac at Town Hall.",
+        "dream": "Shown in faded ink once the Almanac is read: the Sign's cryptic first line (the event's sign.dream) only.",
         "echoing": "The dream line, with each echo logged underneath in the order it arrived: where it came from and what it said.",
         "clear": "The clear line appears in dark ink, underlined, and the Notebook tab gets a small mark.",
         "kept": "Stamped KEPT, with the onEarned text and the thread count.",
         "faded": "The ink runs. Shown when the event can no longer happen this life (its window closed, or its requires failed for good)."
       },
       "clarityTiers": {
-        "dream": "Cryptic one-liner, written on the seventh-birthday night.",
-        "echoes": "Two to four in-world repeats, delivered in the listed order, each sharper than the last. Each is logged under its Sign.",
+        "dream": "Cryptic one-liner, the first line the Almanac shows for the Sign. Despite the field name, it is read at Town Hall, never dreamed.",
+        "echoes": "Two to four in-world repeats, delivered in the listed order, each sharper than the last, only after the Almanac page has been read. Each is logged under its Sign.",
         "clear": "A plain instruction, shown when the event's clearWhen holds (usually: the conditions are within one season, 13 weeks)."
       },
       "echoSchedule": {
-        "placement": "When the Signs are written, World::rng places echo k of n uniformly inside the k-th equal slice of the time from now to the event's maxAge (open windows capped at age 80).",
+        "placement": "When the character first reads their Almanac page, World::rng places echo k of n uniformly inside the k-th equal slice of the time from that day to the event's maxAge (open windows capped at age 80). Before that day no echo is scheduled.",
         "channelWait": "An echo waits for its channel to be available; after 52 weeks unavailable it arrives through stranger instead.",
-        "beforeClear": "The last echo arrives no later than the clear line."
+        "beforeClear": "The last echo arrives no later than the clear line. The clear line also waits until the Almanac page has been read.",
+        "unread": "If the Almanac page is never read, no echo and no clear line ever arrive, and the Signs stay blank. The events can still happen; they earn nothing."
       },
-      "echoesNeverMissed": "Echoes find the character: the paper on the porch, the radio in the kitchen, a stranger at the bus stop. The player can't miss one by being elsewhere.",
+      "echoesNeverMissed": "Once the Almanac page has been read, echoes find the character: the paper on the porch, the radio in the kitchen, a stranger at the bus stop. The player can't miss one by being elsewhere. Before it is read, there is nothing to miss.",
       "channels": {
         "headline": "A Courier headline or small item (needs the Courier open; otherwise falls back to stranger).",
         "radio": "Local radio heard at home, in a car or at work.",
@@ -63,7 +55,12 @@
         "fortune_cookie": "From the bowl by the till at the Big Dipper, or at Lucky's.",
         "answering_machine": "A message on the household's machine, from someone who seems to have the wrong number."
       },
-      "echoes": "Echoes are extra hints that sharpen a Sign once it is inked; they never replace the Almanac."
+      "echoes": "Echoes are extra hints that sharpen a Sign the character has already read in the Almanac; they never reveal a Sign on their own and never replace the Almanac.",
+      "seventhBirthdayDream": [
+        "A dream of the Town Hall basement: a long drawer, a page with your name on it, and a clerk's hand turning it toward you.",
+        "In the dream the Town Hall clock is stopped at your bedtime, and somebody inside is holding a book open, waiting.",
+        "You dream of the stairs down under Town Hall. At the bottom, a lamp is on over one open page. You wake before you can read it."
+      ]
     },
     "presence": {
       "rule": "Witness and complete events need the character at a place in a given week.",
@@ -83,12 +80,7 @@
       "status": "proposal",
       "decidedBase": "Random by default; rare events unlock some control (Apoth).",
       "table": [
-        {
-          "threads": 0,
-          "choice": "random",
-          "candidates": 1,
-          "shown": "Nothing. The normal weighted roll."
-        },
+        { "threads": 0, "choice": "random", "candidates": 1, "shown": "Nothing. The normal weighted roll." },
         {
           "threads": 1,
           "choice": "choose",
@@ -101,21 +93,12 @@
           "candidates": 3,
           "shown": "District and season of each birth, and one line of what the house sounds like."
         },
-        {
-          "threads": "3+",
-          "choice": "choose",
-          "candidates": 3,
-          "shown": "Also each family's surname and the house ({house})."
-        }
+        { "threads": "3+", "choice": "choose", "candidates": 3, "shown": "Also each family's surname and the house ({house})." }
       ],
       "candidates": "Candidates are drawn without repeats from the normal candidate pregnancies in the birth window, by the normal weights. If there are fewer pregnancies than candidates, the player chooses among those there are.",
       "causalLoopsFirst": "A met causal loop (Your Own Father, Your Own Mother, Your Own Grandchild and later ones) overrides the choice entirely. The threads are lost.",
       "noBirths": "If the window has no pregnancies and the migrant fallback applies, the candidates are migrant families instead; choiceShapes that need past ties are ignored.",
-      "prompt": [
-        "Where to, then?",
-        "Somebody in Marrow Falls is expecting. Pick one.",
-        "You pulled some threads. Here is where they lead."
-      ]
+      "prompt": ["Where to, then?", "Somebody in Marrow Falls is expecting. Pick one.", "You pulled some threads. Here is where they lead."]
     },
     "choiceShapes": {
       "vocabulary": {
@@ -160,17 +143,12 @@
       "name": "The Falls Stands Still",
       "status": "proposal",
       "slot": "early",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 17
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 17 },
       "weight": 5,
       "kind": "witness",
       "pastLife": false,
       "requires": {
-        "landmarks": [
-          "the_falls"
-        ],
+        "landmarks": ["the_falls"],
         "conditions": [
           "A hard-freeze week falls inside the character's ages 7 to 17 (weather is pre-rolled per year, so this is known at birth)"
         ]
@@ -187,14 +165,8 @@
             "channel": "radio",
             "text": "Coldest snap in living memory coming down the valley. Folks out by the Falls say you can hear it thinking about stopping."
           },
-          {
-            "channel": "child_rhyme",
-            "text": "Ice on the river, ice on the stair, the Falls holds its breath if you're standing there."
-          },
-          {
-            "channel": "headline",
-            "text": "FALLS COULD FREEZE THIS WINTER, SAYS CO-OP BENCH. BENCH RARELY WRONG."
-          }
+          { "channel": "child_rhyme", "text": "Ice on the river, ice on the stair, the Falls holds its breath if you're standing there." },
+          { "channel": "headline", "text": "FALLS COULD FREEZE THIS WINTER, SAYS CO-OP BENCH. BENCH RARELY WRONG." }
         ],
         "clearWhen": "The hard-freeze week is within one season (13 weeks)",
         "clear": "This winter the Falls will freeze, for one week only. Be there."
@@ -202,37 +174,22 @@
       "onEarned": "The loudest thing in town went quiet, and you were standing right in front of it. You could hear people breathing on the bridge.",
       "threads": 1,
       "choiceShape": "two_tides",
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.35,
-        "text": "{name} saw the Falls freeze solid"
-      },
+      "fact": { "factKind": "Town", "significance": 0.35, "text": "{name} saw the Falls freeze solid" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Seasons and a deterministic weather stream (hard freeze)",
-        "Player presence at non-building landmarks (the_falls)"
-      ]
+      "simNeeds": ["Seasons and a deterministic weather stream (hard freeze)", "Player presence at non-building landmarks (the_falls)"]
     },
     {
       "id": "last_word",
       "name": "The Last Word",
       "status": "proposal",
       "slot": "early",
-      "stageWindow": {
-        "minAge": 14,
-        "maxAge": 18
-      },
+      "stageWindow": { "minAge": 14, "maxAge": 18 },
       "weight": 6,
       "kind": "complete",
       "pastLife": false,
       "requires": {
-        "landmarks": [
-          "water_tower",
-          "schoolhouse"
-        ],
-        "conditions": [
-          "The school is open (not Derelict or worse), so there is a graduating class to paint the tower"
-        ]
+        "landmarks": ["water_tower", "schoolhouse"],
+        "conditions": ["The school is open (not Derelict or worse), so there is a graduating class to paint the tower"]
       },
       "trigger": [
         "Character is enrolled and in their graduating school year",
@@ -246,10 +203,7 @@
             "channel": "graffiti",
             "text": "Chalk on the school steps: LAST WORD WINS. Somebody has crossed out WINS and written GOES UP LAST."
           },
-          {
-            "channel": "headline",
-            "text": "WATER TOWER VANDALS STRIKE AGAIN. COUNCIL ADMIRES THE SPELLING."
-          },
+          { "channel": "headline", "text": "WATER TOWER VANDALS STRIKE AGAIN. COUNCIL ADMIRES THE SPELLING." },
           {
             "channel": "stranger",
             "text": "Every class tries to get the last word on that tank. Trick isn't going up first, kid. It's going up last."
@@ -260,11 +214,7 @@
       },
       "onEarned": "Your word is up there now, over the whole town, under all the weather. Everybody has to look at it. Every single day.",
       "threads": 2,
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.4,
-        "text": "{name} got the last word on the water tower"
-      },
+      "fact": { "factKind": "Town", "significance": 0.4, "text": "{name} got the last word on the water tower" },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Paint verb and a persistent painted-words list on the water tower that later lives can read",
@@ -277,20 +227,13 @@
       "name": "Top of the Dark",
       "status": "proposal",
       "slot": "early",
-      "stageWindow": {
-        "minAge": 9,
-        "maxAge": 18
-      },
+      "stageWindow": { "minAge": 9, "maxAge": 18 },
       "weight": 8,
       "kind": "complete",
       "pastLife": false,
       "requires": {
-        "landmarks": [
-          "falls_mall"
-        ],
-        "conditions": [
-          "Riverbend Mall and Starlight Arcade are open (mall not Derelict or worse)"
-        ]
+        "landmarks": ["falls_mall"],
+        "conditions": ["Riverbend Mall and Starlight Arcade are open (mall not Derelict or worse)"]
       },
       "trigger": [
         "Character sets the top score on any Starlight cabinet (arcade minigame; scores stored as persistent tables)",
@@ -300,29 +243,19 @@
       "sign": {
         "dream": "Three letters, glowing, at the top of the dark.",
         "echoes": [
-          {
-            "channel": "tv",
-            "text": "Cable ad, very loud: STARLIGHT ARCADE! A NEW CHAMPION EVERY WEEK, OR YOUR QUARTER BACK!"
-          },
+          { "channel": "tv", "text": "Cable ad, very loud: STARLIGHT ARCADE! A NEW CHAMPION EVERY WEEK, OR YOUR QUARTER BACK!" },
           {
             "channel": "stranger",
             "text": "Mall janitor: I unplug the cabinets at night. The top scores are still glowing in the morning. Proud little things."
           },
-          {
-            "channel": "graffiti",
-            "text": "On the arcade bathroom mirror, in marker: WHOEVER HOLDS IT, HOLD IT TILL THE LEAVES TURN."
-          }
+          { "channel": "graffiti", "text": "On the arcade bathroom mirror, in marker: WHOEVER HOLDS IT, HOLD IT TILL THE LEAVES TURN." }
         ],
         "clearWhen": "The character holds a top score and needs at most 4 more weeks to complete the season",
         "clear": "Your initials are on top. Nobody beats them for a whole season and it counts."
       },
       "onEarned": "Three letters, yours, at the top of the dark. The janitor will see them every night until somebody better comes along. Nobody has.",
       "threads": 1,
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.2,
-        "text": "{name} held the high score at Starlight Arcade for a whole season"
-      },
+      "fact": { "factKind": "Town", "significance": 0.2, "text": "{name} held the high score at Starlight Arcade for a whole season" },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Arcade minigame and persistent high-score tables (a Record-like store)",
@@ -334,17 +267,12 @@
       "name": "Best Hiding Spot",
       "status": "proposal",
       "slot": "early",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 12
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 12 },
       "weight": 6,
       "kind": "complete",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "cemetery"
-        ],
+        "landmarks": ["cemetery"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "A past incarnation's Headstone record exists, is not destroyed, and is legible (Record::condition above the legibility threshold)",
@@ -363,10 +291,7 @@
             "channel": "child_rhyme",
             "text": "One, two, up the hill, hide where it's cold and still. Three, four, find the door, the stone that knew you before."
           },
-          {
-            "channel": "graffiti",
-            "text": "Chalk on the cemetery gate: OLLY OLLY OXEN FREE. Under it, smaller: NOT YOU."
-          },
+          { "channel": "graffiti", "text": "Chalk on the cemetery gate: OLLY OLLY OXEN FREE. Under it, smaller: NOT YOU." },
           {
             "channel": "stranger",
             "text": "Groundskeeper: Kids hide up here all summer. Always the same stone, too, if they're any good at it."
@@ -377,35 +302,26 @@
       },
       "onEarned": "Nobody found you. You kept very still, and the stone was warm on the side you were leaning on, which stones aren't.",
       "threads": 1,
-      "bindings": {
-        "other": "the past incarnation whose stone it is"
-      },
+      "bindings": { "other": "the past incarnation whose stone it is" },
       "fact": {
         "factKind": "Friendship",
         "significance": 0.15,
         "text": "{name} won hide-and-seek in Bluffside Cemetery and would not say where"
       },
       "simStatus": "partial",
-      "simNeeds": [
-        "Headstones and incarnations exist; needs a child hide-and-seek activity and cemetery presence"
-      ]
+      "simNeeds": ["Headstones and incarnations exist; needs a child hide-and-seek activity and cemetery presence"]
     },
     {
       "id": "who_you_used_to_be",
       "name": "Who You Used to Be",
       "status": "proposal",
       "slot": "early",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 17
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 17 },
       "weight": 5,
       "kind": "witness",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "clinic"
-        ],
+        "landmarks": ["clinic"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "A living person with lastName Bell holds a Memory (hops 0) of a past incarnation with strength >= 0.5"
@@ -423,10 +339,7 @@
             "channel": "stranger",
             "text": "Nana Bell used to say she could tell who a baby used to be. Then she'd say the name, right to its face, like it'd answer."
           },
-          {
-            "channel": "child_rhyme",
-            "text": "Ring the bell, ring the bell, who were you? Can you tell?"
-          },
+          { "channel": "child_rhyme", "text": "Ring the bell, ring the bell, who were you? Can you tell?" },
           {
             "channel": "answering_machine",
             "text": "It's one of the Bells, from the clinic. I saw your child at the store. I'd like a good look at them. That's all. Sorry."
@@ -438,38 +351,23 @@
       "onEarned": "A Bell looked right at you and called you {other_first}. Then said sorry, wrong child, and didn't sound sorry at all.",
       "threads": 1,
       "choiceShape": "remembered",
-      "bindings": {
-        "other": "the past incarnation the Bell remembers"
-      },
-      "effects": {
-        "uncanny": 0.05
-      },
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.25,
-        "text": "Nana Bell called {name} by the wrong name, and stuck to it"
-      },
+      "bindings": { "other": "the past incarnation the Bell remembers" },
+      "effects": { "uncanny": 0.05 },
+      "fact": { "factKind": "Town", "significance": 0.25, "text": "Nana Bell called {name} by the wrong name, and stuck to it" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Memory and surnames exist; needs a name-recognition beat on meeting"
-      ]
+      "simNeeds": ["Memory and surnames exist; needs a name-recognition beat on meeting"]
     },
     {
       "id": "word_for_word",
       "name": "Word for Word",
       "status": "proposal",
       "slot": "early",
-      "stageWindow": {
-        "minAge": 8,
-        "maxAge": 17
-      },
+      "stageWindow": { "minAge": 8, "maxAge": 17 },
       "weight": 6,
       "kind": "complete",
       "pastLife": false,
       "requires": {
-        "landmarks": [
-          "town_hall"
-        ],
+        "landmarks": ["town_hall"],
         "conditions": [
           "A living adult Whitlock exists",
           "Town Hall archive is readable (not Derelict or worse) and holds the Founders' Day speech record"
@@ -483,10 +381,7 @@
       "sign": {
         "dream": "Words you've never heard, coming out of your mouth first.",
         "echoes": [
-          {
-            "channel": "headline",
-            "text": "WHITLOCK FOUNDERS' DAY SPEECH 'BETTER THAN EVER,' SAYS WHITLOCK."
-          },
+          { "channel": "headline", "text": "WHITLOCK FOUNDERS' DAY SPEECH 'BETTER THAN EVER,' SAYS WHITLOCK." },
           {
             "channel": "stranger",
             "text": "Same speech every year. Same pauses. Swear I could say it along with him. Never had the nerve."
@@ -507,28 +402,19 @@
         "text": "{name}, aged {age}, gave the Whitlock speech before the Whitlock could"
       },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Founders' Day town event",
-        "Speech record in the archive",
-        "Recite verb"
-      ]
+      "simNeeds": ["Founders' Day town event", "Speech record in the archive", "Recite verb"]
     },
     {
       "id": "same_desk",
       "name": "Same Desk",
       "status": "proposal",
       "slot": "early",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 17
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 17 },
       "weight": 5,
       "kind": "complete",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "schoolhouse"
-        ],
+        "landmarks": ["schoolhouse"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "A past incarnation carved initials into a school desk and the school building's generation is unchanged since"
@@ -546,53 +432,29 @@
             "channel": "stranger",
             "text": "School janitor: Those desks are older than me. Kids carve them, kids sit at them, kids' kids carve them again."
           },
-          {
-            "channel": "graffiti",
-            "text": "Scratched inside a desk lid: IF YOU'RE READING THIS, CHECK UNDERNEATH."
-          },
-          {
-            "channel": "child_rhyme",
-            "text": "Lift the lid and look below, someone sat here long ago."
-          }
+          { "channel": "graffiti", "text": "Scratched inside a desk lid: IF YOU'RE READING THIS, CHECK UNDERNEATH." },
+          { "channel": "child_rhyme", "text": "Lift the lid and look below, someone sat here long ago." }
         ],
         "clearWhen": "The character has been assigned the matching desk this school year",
         "clear": "Your desk this year is an old one. Look underneath it."
       },
       "onEarned": "Initials under the desk, cut deep, letters you made once with a different hand. You added yours beside them. Neater, this time.",
       "threads": 1,
-      "bindings": {
-        "other": "the past incarnation who carved the desk"
-      },
-      "fact": {
-        "factKind": "Building",
-        "significance": 0.15,
-        "text": "{name} carved initials under an old school desk"
-      },
+      "bindings": { "other": "the past incarnation who carved the desk" },
+      "fact": { "factKind": "Building", "significance": 0.15, "text": "{name} carved initials under an old school desk" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Desk assignments and desk carvings as persistent objects"
-      ]
+      "simNeeds": ["Desk assignments and desk carvings as persistent objects"]
     },
     {
       "id": "second_trophy",
       "name": "The Second Trophy",
       "status": "proposal",
       "slot": "early",
-      "stageWindow": {
-        "minAge": 14,
-        "maxAge": 18
-      },
+      "stageWindow": { "minAge": 14, "maxAge": 18 },
       "weight": 4,
       "kind": "complete",
       "pastLife": false,
-      "requires": {
-        "landmarks": [
-          "schoolhouse"
-        ],
-        "conditions": [
-          "The school is open (not Derelict or worse)"
-        ]
-      },
+      "requires": { "landmarks": ["schoolhouse"], "conditions": ["The school is open (not Derelict or worse)"] },
       "trigger": [
         "Character is on a school team in a season the Pikes reach the state final (team strength from members' traits and education, rolled with World::rng)",
         "The Pikes win the final",
@@ -601,10 +463,7 @@
       "sign": {
         "dream": "A glass case with room for one more.",
         "echoes": [
-          {
-            "channel": "headline",
-            "text": "PIKES FALL IN SEMIFINAL. COACH BLAMES 'THE CASE.'"
-          },
+          { "channel": "headline", "text": "PIKES FALL IN SEMIFINAL. COACH BLAMES 'THE CASE.'" },
           {
             "channel": "stranger",
             "text": "That trophy case has one title in it. Coach says the second one's been sitting in the stands for years, waiting on the right kid."
@@ -619,36 +478,20 @@
       },
       "onEarned": "The case has two trophies in it now. They had to slide the first one over. It looked smaller, somehow, and a little jealous.",
       "threads": 2,
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.7,
-        "text": "The Marrow Falls Pikes won the state title with {name} on the team"
-      },
+      "fact": { "factKind": "Town", "significance": 0.7, "text": "The Marrow Falls Pikes won the state title with {name} on the team" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "School teams and sports seasons"
-      ]
+      "simNeeds": ["School teams and sports seasons"]
     },
     {
       "id": "elm_street_premiere",
       "name": "Elm Street Premiere",
       "status": "proposal",
       "slot": "early",
-      "stageWindow": {
-        "minAge": 13,
-        "maxAge": 18
-      },
+      "stageWindow": { "minAge": 13, "maxAge": 18 },
       "weight": 5,
       "kind": "complete",
       "pastLife": false,
-      "requires": {
-        "landmarks": [
-          "rivoli_drive_in"
-        ],
-        "conditions": [
-          "The Rivoli screen stands (not Ruin or EmptyLot)"
-        ]
-      },
+      "requires": { "landmarks": ["rivoli_drive_in"], "conditions": ["The Rivoli screen stands (not Ruin or EmptyLot)"] },
       "trigger": [
         "Character makes a horror film with at least three friends (affinity >= 0.4) over at least four weeks, shot on Elm Street",
         "The film plays at the Rivoli on a summer Friday (character asks the Rivoli operator; accepted if the Rivoli runs that summer)"
@@ -656,55 +499,32 @@
       "sign": {
         "dream": "Your name, huge, in the dark, and people screaming on purpose.",
         "echoes": [
-          {
-            "channel": "graffiti",
-            "text": "Sprayed on a fence on Elm Street: NOBODY SLEEPS ON ELM."
-          },
+          { "channel": "graffiti", "text": "Sprayed on a fence on Elm Street: NOBODY SLEEPS ON ELM." },
           {
             "channel": "stranger",
             "text": "Every kid on Elm makes the movie once. Nobody ever got it up on the big screen. The Rivoli man says you only have to ask."
           },
-          {
-            "channel": "tv",
-            "text": "Cable access, late: COMING SOON TO THE RIVOLI: WHATEVER YOU BRING US."
-          }
+          { "channel": "tv", "text": "Cable access, late: COMING SOON TO THE RIVOLI: WHATEVER YOU BRING US." }
         ],
         "clearWhen": "The film is finished and the Rivoli has a summer Friday open within the season",
         "clear": "The Rivoli has an empty second feature this summer. Bring your film."
       },
       "onEarned": "The whole town sat in their cars and honked at the scary parts. Your name was the size of a house. Your mother honked the loudest.",
       "threads": 1,
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.5,
-        "text": "{name}'s horror picture played at the Rivoli, to honking"
-      },
+      "fact": { "factKind": "Town", "significance": 0.5, "text": "{name}'s horror picture played at the Rivoli, to honking" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Home-movie project activity",
-        "Rivoli as a venue with summer showings"
-      ]
+      "simNeeds": ["Home-movie project activity", "Rivoli as a venue with summer showings"]
     },
     {
       "id": "cold_bottom",
       "name": "Cold Bottom",
       "status": "proposal",
       "slot": "early",
-      "stageWindow": {
-        "minAge": 13,
-        "maxAge": 18
-      },
+      "stageWindow": { "minAge": 13, "maxAge": 18 },
       "weight": 4,
       "kind": "complete",
       "pastLife": false,
-      "requires": {
-        "landmarks": [
-          "quarry_lake"
-        ],
-        "conditions": [
-          "Quarry Lake exists (always)"
-        ]
-      },
+      "requires": { "landmarks": ["quarry_lake"], "conditions": ["Quarry Lake exists (always)"] },
       "trigger": [
         "In a summer week the character uses dive at quarry_lake",
         "Success chance from age and traits; each attempt rolls drowning with World::rng (cause 'Drowning', counted as risk, never suicide)",
@@ -713,52 +533,30 @@
       "sign": {
         "dream": "A cold hand holding a stone up to you from very far down.",
         "echoes": [
-          {
-            "channel": "stranger",
-            "text": "There's a car at the bottom of the Quarry. Or a church bell. Depends who's lying to you."
-          },
-          {
-            "channel": "child_rhyme",
-            "text": "Quarry, quarry, cold and deep, bring a stone up, it's yours to keep."
-          },
-          {
-            "channel": "headline",
-            "text": "NO SWIMMING SIGN SHOT AGAIN. SIGN STANDS FIRM."
-          }
+          { "channel": "stranger", "text": "There's a car at the bottom of the Quarry. Or a church bell. Depends who's lying to you." },
+          { "channel": "child_rhyme", "text": "Quarry, quarry, cold and deep, bring a stone up, it's yours to keep." },
+          { "channel": "headline", "text": "NO SWIMMING SIGN SHOT AGAIN. SIGN STANDS FIRM." }
         ],
         "clearWhen": "It is summer and the character is 13 or older",
         "clear": "Hottest week of summer, clearest water of the year. Go down. Come back up."
       },
       "onEarned": "Down there it was cold and green and somebody's bicycle. You came back up with the stone. Not everyone does.",
       "threads": 2,
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.3,
-        "text": "{name} touched the bottom of Quarry Lake and came back up"
-      },
+      "fact": { "factKind": "Town", "significance": 0.3, "text": "{name} touched the bottom of Quarry Lake and came back up" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Seasons",
-        "Dive verb with a drowning roll counted as risk"
-      ]
+      "simNeeds": ["Seasons", "Dive verb with a drowning roll counted as risk"]
     },
     {
       "id": "wrong_drawer",
       "name": "The Wrong Drawer",
       "status": "proposal",
       "slot": "early",
-      "stageWindow": {
-        "minAge": 9,
-        "maxAge": 14
-      },
+      "stageWindow": { "minAge": 9, "maxAge": 14 },
       "weight": 6,
       "kind": "witness",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "town_hall",
-          "schoolhouse"
-        ],
+        "landmarks": ["town_hall", "schoolhouse"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "The archive holds a non-destroyed Diary, Letter or Deed record authored by a past incarnation (dead letters not yet due never count)",
@@ -777,10 +575,7 @@
             "channel": "stranger",
             "text": "Archivist: School trip every spring. I hand each child something old. Funny how often they get the right one."
           },
-          {
-            "channel": "child_rhyme",
-            "text": "Down in the basement, under the clock, there's a page for you and it isn't locked."
-          },
+          { "channel": "child_rhyme", "text": "Down in the basement, under the clock, there's a page for you and it isn't locked." },
           {
             "channel": "radio",
             "text": "Reminder: the archive at Town Hall welcomes school groups. Please do not let children lick the documents."
@@ -791,39 +586,23 @@
       },
       "onEarned": "The archivist handed you a page and you knew how it ended before you read it. Now you've read it, so you're allowed to know.",
       "threads": 1,
-      "effects": {
-        "learn": "facts of the handed record"
-      },
-      "fact": {
-        "factKind": "Diary",
-        "significance": 0.2,
-        "text": "{name} read {author}'s papers on a school trip to the archive"
-      },
+      "effects": { "learn": "facts of the handed record" },
+      "fact": { "factKind": "Diary", "significance": 0.2, "text": "{name} read {author}'s papers on a school trip to the archive" },
       "simStatus": "partial",
-      "simNeeds": [
-        "Records, authors and readRecord exist; needs the school archive visit event"
-      ]
+      "simNeeds": ["Records, authors and readRecord exist; needs the school archive visit event"]
     },
     {
       "id": "midnight_whistle",
       "name": "Noon at Midnight",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 99 },
       "weight": 6,
       "kind": "witness",
       "pastLife": false,
       "requires": {
-        "landmarks": [
-          "sawmill"
-        ],
-        "conditions": [
-          "The mill is open",
-          "At least one living person has worked at the mill 30 years or more"
-        ]
+        "landmarks": ["sawmill"],
+        "conditions": ["The mill is open", "At least one living person has worked at the mill 30 years or more"]
       },
       "trigger": [
         "A person with 30 or more years at the mill dies (any cause)",
@@ -833,18 +612,12 @@
       "sign": {
         "dream": "Noon, in the dark.",
         "echoes": [
-          {
-            "channel": "radio",
-            "text": "Listeners in the Flats report the mill whistle at an odd hour. The mill reports no such thing."
-          },
+          { "channel": "radio", "text": "Listeners in the Flats report the mill whistle at an odd hour. The mill reports no such thing." },
           {
             "channel": "stranger",
             "text": "Whistle blows at noon. Except once in a while it doesn't, and by morning somebody old from the mill is gone."
           },
-          {
-            "channel": "headline",
-            "text": "MILL DENIES WHISTLE."
-          }
+          { "channel": "headline", "text": "MILL DENIES WHISTLE." }
         ],
         "clearWhen": "An eligible mill veteran's weekly mortality chance exceeds 5 percent",
         "clear": "{other} from the mill is very old and very tired. Stay up and listen."
@@ -852,40 +625,21 @@
       "onEarned": "Midnight, and the noon whistle, long and low. You heard it all the way through. Somewhere in the Flats a porch light came on.",
       "threads": 1,
       "choiceShape": "gap_foreseen",
-      "bindings": {
-        "other": "the mill veteran who died"
-      },
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.55,
-        "text": "The mill whistle blew at midnight for {other}"
-      },
+      "bindings": { "other": "the mill veteran who died" },
+      "fact": { "factKind": "Town", "significance": 0.55, "text": "The mill whistle blew at midnight for {other}" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Job tenure per person",
-        "Player presence by district and time of night"
-      ]
+      "simNeeds": ["Job tenure per person", "Player presence by district and time of night"]
     },
     {
       "id": "unbooked_feature",
       "name": "The Unbooked Feature",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 99 },
       "weight": 5,
       "kind": "witness",
       "pastLife": false,
-      "requires": {
-        "landmarks": [
-          "rivoli_drive_in"
-        ],
-        "conditions": [
-          "The Rivoli screen stands (not Ruin or EmptyLot)"
-        ]
-      },
+      "requires": { "landmarks": ["rivoli_drive_in"], "conditions": ["The Rivoli screen stands (not Ruin or EmptyLot)"] },
       "trigger": [
         "The Rivoli has shown no film for at least 52 weeks",
         "On the summer Friday nearest the anniversary of its last showing, it runs one reel at dusk with nobody booked",
@@ -894,18 +648,9 @@
       "sign": {
         "dream": "A white screen in a field, showing you something you already saw.",
         "echoes": [
-          {
-            "channel": "tv",
-            "text": "Cable listings: RIVOLI DRIVE-IN, FRIDAY. Title: none listed. Runtime: as long as it takes."
-          },
-          {
-            "channel": "headline",
-            "text": "WHO'S RUNNING THE RIVOLI? NOBODY, SAYS EVERYBODY."
-          },
-          {
-            "channel": "child_rhyme",
-            "text": "Rivoli, Rivoli, who's at the wheel? Nobody, nobody, but the pictures are real."
-          }
+          { "channel": "tv", "text": "Cable listings: RIVOLI DRIVE-IN, FRIDAY. Title: none listed. Runtime: as long as it takes." },
+          { "channel": "headline", "text": "WHO'S RUNNING THE RIVOLI? NOBODY, SAYS EVERYBODY." },
+          { "channel": "child_rhyme", "text": "Rivoli, Rivoli, who's at the wheel? Nobody, nobody, but the pictures are real." }
         ],
         "clearWhen": "The Rivoli has been dark for at least 40 weeks and it is spring or summer",
         "clear": "The Rivoli's been dark a whole year. Be in the lot at dusk on Friday."
@@ -913,35 +658,22 @@
       "onEarned": "Nobody sold tickets. The film was grainy and somebody's, and in one shot, for a second, the camera turned and looked at the lot.",
       "threads": 1,
       "choiceShape": "two_tides",
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.6,
-        "text": "The Rivoli showed a film nobody booked, and {name} watched it"
-      },
+      "fact": { "factKind": "Town", "significance": 0.6, "text": "The Rivoli showed a film nobody booked, and {name} watched it" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Rivoli showings history",
-        "Summer Fridays",
-        "Presence"
-      ]
+      "simNeeds": ["Rivoli showings history", "Summer Fridays", "Presence"]
     },
     {
       "id": "green_light",
       "name": "Green Light",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 99 },
       "weight": 5,
       "kind": "witness",
       "pastLife": false,
       "requires": {
         "landmarks": [],
-        "conditions": [
-          "The town's population at the character's birth is at least 80 percent of its highest year-end count ever"
-        ]
+        "conditions": ["The town's population at the character's birth is at least 80 percent of its highest year-end count ever"]
       },
       "trigger": [
         "The living population exceeds its highest year-end count ever recorded (World tracks the maximum)",
@@ -955,10 +687,7 @@
             "channel": "stranger",
             "text": "That light'll go red when the last of us dies. Grandad swore it'd go green the day there were never more of us. Never seen it."
           },
-          {
-            "channel": "headline",
-            "text": "MAIN STREET LIGHT TO STAY YELLOW, COUNCIL VOTES, AGAIN."
-          },
+          { "channel": "headline", "text": "MAIN STREET LIGHT TO STAY YELLOW, COUNCIL VOTES, AGAIN." },
           {
             "channel": "radio",
             "text": "Maternity ward's busy this year, folks. The clinic is asking new fathers to stop parking on the lawn."
@@ -975,19 +704,14 @@
         "text": "The Main Street light turned green, and Marrow Falls was the biggest it had ever been"
       },
       "simStatus": "partial",
-      "simNeeds": [
-        "Population exists; needs an all-time maximum and Main Street presence"
-      ]
+      "simNeeds": ["Population exists; needs an all-time maximum and Main Street presence"]
     },
     {
       "id": "asking_after",
       "name": "Asking After",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 99 },
       "weight": 6,
       "kind": "social",
       "pastLife": true,
@@ -1010,10 +734,7 @@
             "channel": "answering_machine",
             "text": "Hi, sorry, I'm looking for {other}. This used to be the number. Didn't it? Sorry. Sorry."
           },
-          {
-            "channel": "headline",
-            "text": "PERSONALS: SEEKING {other}, LAST KNOWN IN MARROW FALLS. OLD FRIEND. NO QUESTIONS."
-          },
+          { "channel": "headline", "text": "PERSONALS: SEEKING {other}, LAST KNOWN IN MARROW FALLS. OLD FRIEND. NO QUESTIONS." },
           {
             "channel": "stranger",
             "text": "Fella at the bus stop asked if I knew where somebody lived. Name rang a bell. Couldn't place it."
@@ -1025,39 +746,21 @@
       "onEarned": "A stranger asked you for {other}. You told them the truth, more or less. They looked at you a long time before they left.",
       "threads": 1,
       "choiceShape": "remembered",
-      "bindings": {
-        "other": "the past incarnation being asked after"
-      },
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.35,
-        "text": "A stranger came back to Marrow Falls asking after {other}"
-      },
+      "bindings": { "other": "the past incarnation being asked after" },
+      "fact": { "factKind": "Town", "significance": 0.35, "text": "A stranger came back to Marrow Falls asking after {other}" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Emigrants keep aging off-map and can return"
-      ]
+      "simNeeds": ["Emigrants keep aging off-map and can return"]
     },
     {
       "id": "born_the_day",
       "name": "Out Goes One",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 99 },
       "weight": 7,
       "kind": "social",
       "pastLife": false,
-      "requires": {
-        "landmarks": [
-          "clinic"
-        ],
-        "conditions": [
-          "The clinic is open"
-        ]
-      },
+      "requires": { "landmarks": ["clinic"], "conditions": ["The clinic is open"] },
       "trigger": [
         "Someone the character knew (Opinion familiarity >= 0.4) dies",
         "A baby is born in town on the same in-game day",
@@ -1070,49 +773,30 @@
             "channel": "stranger",
             "text": "Nurse at the clinic: Hardest days are when we lose one and get one. You hold both. You don't get to pick which hand."
           },
-          {
-            "channel": "child_rhyme",
-            "text": "Out goes one and in comes one, on the same day, under the same sun."
-          },
-          {
-            "channel": "fortune_cookie",
-            "text": "Today someone leaves and someone arrives. Be the one holding the door."
-          }
+          { "channel": "child_rhyme", "text": "Out goes one and in comes one, on the same day, under the same sun." },
+          { "channel": "fortune_cookie", "text": "Today someone leaves and someone arrives. Be the one holding the door." }
         ],
         "clearWhen": "Someone the character knew is near death and a birth is due within the season",
         "clear": "{other} is fading and a baby is due soon. Stay near the clinic."
       },
       "onEarned": "{other} went in the morning. By night there was a baby in the next room. You held the door for both of them.",
       "threads": 1,
-      "bindings": {
-        "other": "the person who died"
-      },
-      "fact": {
-        "factKind": "Birth",
-        "significance": 0.4,
-        "text": "A baby was born the day {other} died, and {name} was there"
-      },
+      "bindings": { "other": "the person who died" },
+      "fact": { "factKind": "Birth", "significance": 0.4, "text": "A baby was born the day {other} died, and {name} was there" },
       "simStatus": "partial",
-      "simNeeds": [
-        "Births and deaths exist; needs presence at births"
-      ]
+      "simNeeds": ["Births and deaths exist; needs presence at births"]
     },
     {
       "id": "beside_the_old_pair",
       "name": "Beside the Old Pair",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 9,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 9, "maxAge": 99 },
       "weight": 6,
       "kind": "complete",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "pike_bridge"
-        ],
+        "landmarks": ["pike_bridge"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "A past incarnation carved initials (with a partner's) under the Iron Bridge and the carving is still legible",
@@ -1127,10 +811,7 @@
       "sign": {
         "dream": "Two old letters under a bridge, and room for two more.",
         "echoes": [
-          {
-            "channel": "graffiti",
-            "text": "Sprayed under the Iron Bridge, fresh: STILL HERE."
-          },
+          { "channel": "graffiti", "text": "Sprayed under the Iron Bridge, fresh: STILL HERE." },
           {
             "channel": "radio",
             "text": "Council has voted not to repaint the underside of the Iron Bridge, citing sentimental reasons and a lack of paint."
@@ -1145,32 +826,21 @@
       },
       "onEarned": "Two old letters and two new ones, side by side. The river reads them all, every day, out loud.",
       "threads": 1,
-      "fact": {
-        "factKind": "Bond",
-        "significance": 0.3,
-        "text": "{name} carved initials under the Iron Bridge"
-      },
+      "fact": { "factKind": "Bond", "significance": 0.3, "text": "{name} carved initials under the Iron Bridge" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Carve verb and bridge carvings as persistent objects that decay"
-      ]
+      "simNeeds": ["Carve verb and bridge carvings as persistent objects that decay"]
     },
     {
       "id": "late_fee",
       "name": "Late Fee",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 99 },
       "weight": 5,
       "kind": "complete",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "general_store"
-        ],
+        "landmarks": ["general_store"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "The Big Dipper is open",
@@ -1185,14 +855,8 @@
       "sign": {
         "dream": "A plastic box with somebody's handwriting on the label, very, very late.",
         "echoes": [
-          {
-            "channel": "headline",
-            "text": "BIG DIPPER LATE FEES 'A MATTER OF PRINCIPLE,' SAYS REYES."
-          },
-          {
-            "channel": "radio",
-            "text": "The Big Dipper reminds listeners: be kind, rewind, return. They do mean you."
-          },
+          { "channel": "headline", "text": "BIG DIPPER LATE FEES 'A MATTER OF PRINCIPLE,' SAYS REYES." },
+          { "channel": "radio", "text": "The Big Dipper reminds listeners: be kind, rewind, return. They do mean you." },
           {
             "channel": "answering_machine",
             "text": "This is the Big Dipper calling about a tape. It's been a while. We're still open. We will always be open."
@@ -1204,44 +868,33 @@
       "onEarned": "You put the tape on the counter. The clerk looked up the account, went pale, and printed a receipt longer than your arm.",
       "threads": 2,
       "choiceShape": "old_roof",
-      "effects": {
-        "wealth": -0.05
-      },
+      "effects": { "wealth": -0.05 },
       "fact": {
         "factKind": "Town",
         "significance": 0.5,
         "text": "{name} returned a tape to the Big Dipper and paid the longest late fee in town history"
       },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Rentals as persistent items that survive in houses"
-      ]
+      "simNeeds": ["Rentals as persistent items that survive in houses"]
     },
     {
       "id": "ghost_score",
       "name": "Ghost Score",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 9,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 9, "maxAge": 99 },
       "weight": 4,
       "kind": "complete",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "falls_mall"
-        ],
+        "landmarks": ["falls_mall"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "Starlight Arcade is open",
           "A top score set by a past incarnation still stands"
         ]
       },
-      "trigger": [
-        "Character beats the past incarnation's top score on that cabinet"
-      ],
+      "trigger": ["Character beats the past incarnation's top score on that cabinet"],
       "sign": {
         "dream": "Three letters at the top of the dark, and they're laughing at you.",
         "echoes": [
@@ -1253,35 +906,23 @@
             "channel": "tv",
             "text": "STARLIGHT ARCADE: there's a score up there nobody's touched since your parents were kids. Prove us wrong."
           },
-          {
-            "channel": "graffiti",
-            "text": "On the arcade bathroom mirror: WHOEVER YOU ARE, YOU PLAYED TOO GOOD. COME BACK AND LOSE."
-          }
+          { "channel": "graffiti", "text": "On the arcade bathroom mirror: WHOEVER YOU ARE, YOU PLAYED TOO GOOD. COME BACK AND LOSE." }
         ],
         "clearWhen": "The character has played the cabinet within the season",
         "clear": "The old score on the Comet cabinet can be beaten. You know how that player played."
       },
       "onEarned": "You knocked the old initials off the top of the board. It felt like winning an argument with a mirror.",
       "threads": 1,
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.25,
-        "text": "{name} broke a Starlight Arcade score that had stood for a generation"
-      },
+      "fact": { "factKind": "Town", "significance": 0.25, "text": "{name} broke a Starlight Arcade score that had stood for a generation" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Arcade high-score tables that persist across lives"
-      ]
+      "simNeeds": ["Arcade high-score tables that persist across lives"]
     },
     {
       "id": "kettle_ledger",
       "name": "The Kettle Ledger",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 9,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 9, "maxAge": 99 },
       "weight": 4,
       "kind": "complete",
       "pastLife": false,
@@ -1304,10 +945,7 @@
             "channel": "stranger",
             "text": "Great-grandma Kettle wrote down who owed who and who loved who. Book's still in town. Kettles say it's in a wall."
           },
-          {
-            "channel": "headline",
-            "text": "KETTLE HEIRS DENY LEDGER EXISTS, ASK FOR IT BACK."
-          },
+          { "channel": "headline", "text": "KETTLE HEIRS DENY LEDGER EXISTS, ASK FOR IT BACK." },
           {
             "channel": "child_rhyme",
             "text": "Who owes who and who loves who, Grandma Kettle wrote it through. Behind the wall and under the stair, find it if you dare."
@@ -1323,38 +961,22 @@
       "onEarned": "Every debt in town, in faded pencil, back to the founding. Who owed who. Who loved who. You know things now.",
       "threads": 2,
       "choiceShape": "old_roof",
-      "effects": {
-        "learn": "the ledger's facts",
-        "uncanny": 0.05
-      },
-      "fact": {
-        "factKind": "Diary",
-        "significance": 0.75,
-        "text": "{name} found Great-grandma Kettle's ledger"
-      },
+      "effects": { "learn": "the ledger's facts", "uncanny": 0.05 },
+      "fact": { "factKind": "Diary", "significance": 0.75, "text": "{name} found Great-grandma Kettle's ledger" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "A seeded hidden object at founding",
-        "Search verb",
-        "House access rules for visitors"
-      ]
+      "simNeeds": ["A seeded hidden object at founding", "Search verb", "House access rules for visitors"]
     },
     {
       "id": "the_usual",
       "name": "The Usual",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 99 },
       "weight": 5,
       "kind": "witness",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "lucky_diner"
-        ],
+        "landmarks": ["lucky_diner"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "A living person working at Lucky's holds a Memory (hops 0) of a past incarnation with strength >= 0.5"
@@ -1368,18 +990,12 @@
       "sign": {
         "dream": "A plate you didn't order, made exactly how you like it.",
         "echoes": [
-          {
-            "channel": "fortune_cookie",
-            "text": "You will be served what you deserve. Also, pie."
-          },
+          { "channel": "fortune_cookie", "text": "You will be served what you deserve. Also, pie." },
           {
             "channel": "stranger",
             "text": "Morning waitress at Lucky's never forgets an order. Says she knows folks by their eggs, not their faces."
           },
-          {
-            "channel": "headline",
-            "text": "LUCKY'S COFFEE VOTED 'STILL COFFEE' FOR ANOTHER YEAR."
-          }
+          { "channel": "headline", "text": "LUCKY'S COFFEE VOTED 'STILL COFFEE' FOR ANOTHER YEAR." }
         ],
         "clearWhen": "The staffer works the morning shift within the season",
         "clear": "The morning waitress at Lucky's knew {other_first}. Take the window booth."
@@ -1387,39 +1003,27 @@
       "onEarned": "She put down a plate you never ordered and it was exactly right. 'The usual, hon.' Then she stood there frowning at her own hand.",
       "threads": 1,
       "choiceShape": "remembered",
-      "bindings": {
-        "other": "the past incarnation who was a regular"
-      },
-      "effects": {
-        "uncanny": 0.05
-      },
+      "bindings": { "other": "the past incarnation who was a regular" },
+      "effects": { "uncanny": 0.05 },
       "fact": {
         "factKind": "Town",
         "significance": 0.2,
         "text": "The waitress at Lucky's brought {name} the wrong order, which was the right order"
       },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Lucky's as a workplace with staff",
-        "Remembered orders (habit facts)"
-      ]
+      "simNeeds": ["Lucky's as a workplace with staff", "Remembered orders (habit facts)"]
     },
     {
       "id": "your_own_voice",
       "name": "Not Here Right Now",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 9,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 9, "maxAge": 99 },
       "weight": 4,
       "kind": "complete",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "workshop"
-        ],
+        "landmarks": ["workshop"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "The Shop is open",
@@ -1434,14 +1038,8 @@
       "sign": {
         "dream": "A voice on a tape, saying you're not home right now.",
         "echoes": [
-          {
-            "channel": "answering_machine",
-            "text": "Hi, you've reached... (static)... leave a message after the..."
-          },
-          {
-            "channel": "radio",
-            "text": "Pike Auto and Radio. Fixing what nobody else could since forever. Bring us your dead."
-          },
+          { "channel": "answering_machine", "text": "Hi, you've reached... (static)... leave a message after the..." },
+          { "channel": "radio", "text": "Pike Auto and Radio. Fixing what nobody else could since forever. Bring us your dead." },
           {
             "channel": "stranger",
             "text": "The Pikes fixed my mother's machine after she passed. I call it sometimes, just to hear her say she's out."
@@ -1453,42 +1051,22 @@
       "onEarned": "The Pike pressed play. 'You've reached {other_first}. I'm not here right now.' Which was true, and then wasn't.",
       "threads": 1,
       "choiceShape": "old_roof",
-      "bindings": {
-        "other": "the past incarnation on the tape"
-      },
-      "effects": {
-        "learn": "the past incarnation's name, from a this-life source"
-      },
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.25,
-        "text": "{name} had an old answering machine brought back to life at the Shop"
-      },
+      "bindings": { "other": "the past incarnation on the tape" },
+      "effects": { "learn": "the past incarnation's name, from a this-life source" },
+      "fact": { "factKind": "Town", "significance": 0.25, "text": "{name} had an old answering machine brought back to life at the Shop" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Answering machines as persistent items holding a greeting"
-      ]
+      "simNeeds": ["Answering machines as persistent items holding a greeting"]
     },
     {
       "id": "eleven_minutes",
       "name": "Eleven Minutes",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 99 },
       "weight": 5,
       "kind": "witness",
       "pastLife": false,
-      "requires": {
-        "landmarks": [
-          "town_hall"
-        ],
-        "conditions": [
-          "Town Hall is not Ruin or EmptyLot"
-        ]
-      },
+      "requires": { "landmarks": ["town_hall"], "conditions": ["Town Hall is not Ruin or EmptyLot"] },
       "trigger": [
         "Town Hall is repaired from Worn or worse back to Pristine (Town.cpp repair)",
         "For that one week the clock is right; it drifts back to eleven minutes slow by the next week",
@@ -1497,18 +1075,12 @@
       "sign": {
         "dream": "A clock that is right, once, for you.",
         "echoes": [
-          {
-            "channel": "headline",
-            "text": "TOWN HALL CLOCK 'NOT A PRIORITY,' SAYS COUNCILMAN, LATE TO MEETING."
-          },
+          { "channel": "headline", "text": "TOWN HALL CLOCK 'NOT A PRIORITY,' SAYS COUNCILMAN, LATE TO MEETING." },
           {
             "channel": "stranger",
             "text": "Clock's been slow since the lightning. They fixed it once. Right for a week, then it slid back, like it missed being wrong."
           },
-          {
-            "channel": "radio",
-            "text": "Council approves roof work on Town Hall. The clock, once again, is included by accident."
-          }
+          { "channel": "radio", "text": "Council approves roof work on Town Hall. The clock, once again, is included by accident." }
         ],
         "clearWhen": "Town Hall repairs will finish within the season",
         "clear": "They're finishing the work on Town Hall. Look up at the clock that week."
@@ -1516,32 +1088,21 @@
       "onEarned": "You looked up and the clock was right. It felt like being told a secret by somebody who never tells secrets.",
       "threads": 1,
       "choiceShape": "gap_foreseen",
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.3,
-        "text": "{name} saw the Town Hall clock tell the right time"
-      },
+      "fact": { "factKind": "Town", "significance": 0.3, "text": "{name} saw the Town Hall clock tell the right time" },
       "simStatus": "partial",
-      "simNeeds": [
-        "Building condition and repair exist; needs presence and the clock state"
-      ]
+      "simNeeds": ["Building condition and repair exist; needs presence and the clock state"]
     },
     {
       "id": "same_day",
       "name": "Many Happy Returns",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 7,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 7, "maxAge": 99 },
       "weight": 3,
       "kind": "complete",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "cemetery"
-        ],
+        "landmarks": ["cemetery"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "The character's birthday (birthDay mod 364) equals a past incarnation's deathDay mod 364",
@@ -1555,18 +1116,12 @@
       "sign": {
         "dream": "A birthday cake and a grave, on the same hill.",
         "echoes": [
-          {
-            "channel": "fortune_cookie",
-            "text": "Your birthday is also somebody's anniversary. Bring flowers."
-          },
+          { "channel": "fortune_cookie", "text": "Your birthday is also somebody's anniversary. Bring flowers." },
           {
             "channel": "child_rhyme",
             "text": "Happy birthday, happy deathday, candles in the rain. Blow them out and say the names, the old one and the plain."
           },
-          {
-            "channel": "headline",
-            "text": "THIS WEEK IN MARROW FALLS: BORN, {name}. DIED, ON THE SAME DAY BEFORE, {other}."
-          }
+          { "channel": "headline", "text": "THIS WEEK IN MARROW FALLS: BORN, {name}. DIED, ON THE SAME DAY BEFORE, {other}." }
         ],
         "clearWhen": "The character's birthday is within the season",
         "clear": "Your birthday is {other}'s death day. Spend some of it on the bluff."
@@ -1574,35 +1129,22 @@
       "onEarned": "You had cake at home, then walked up the hill and sat with {other} a while. Two candles, technically.",
       "threads": 1,
       "choiceShape": "bloodline",
-      "bindings": {
-        "other": "the past incarnation who died on this date"
-      },
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.2,
-        "text": "{name} spent a birthday in Bluffside Cemetery"
-      },
+      "bindings": { "other": "the past incarnation who died on this date" },
+      "fact": { "factKind": "Town", "significance": 0.2, "text": "{name} spent a birthday in Bluffside Cemetery" },
       "simStatus": "partial",
-      "simNeeds": [
-        "Birthdays, deaths, headstones and visitHeadstone exist; needs household presence check"
-      ]
+      "simNeeds": ["Birthdays, deaths, headstones and visitHeadstone exist; needs household presence check"]
     },
     {
       "id": "quill_drawer",
       "name": "The Drawer",
       "status": "proposal",
       "slot": "any",
-      "stageWindow": {
-        "minAge": 12,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 12, "maxAge": 99 },
       "weight": 4,
       "kind": "social",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "newspaper"
-        ],
+        "landmarks": ["newspaper"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "The Courier is open with a living Quill working there",
@@ -1621,10 +1163,7 @@
             "channel": "stranger",
             "text": "Every Quill keeps a drawer of stories they won't print. They'll show you if they like you. Nobody's that likeable."
           },
-          {
-            "channel": "headline",
-            "text": "THE COURIER PRINTS ALL THE NEWS FIT TO PRINT. EDITOR DECLINES TO DEFINE 'FIT.'"
-          },
+          { "channel": "headline", "text": "THE COURIER PRINTS ALL THE NEWS FIT TO PRINT. EDITOR DECLINES TO DEFINE 'FIT.'" },
           {
             "channel": "tv",
             "text": "Cable access interview with the Courier's editor. Asked about the drawer, the editor laughs for nine seconds and changes the subject."
@@ -1635,43 +1174,24 @@
       },
       "onEarned": "The story was about {other}. It was mostly true. The part that wasn't was kinder.",
       "threads": 1,
-      "bindings": {
-        "other": "the past incarnation in the story"
-      },
-      "effects": {
-        "learn": "the unprinted story's facts"
-      },
-      "fact": {
-        "factKind": "Diary",
-        "significance": 0.45,
-        "text": "{name} was shown the Quill drawer"
-      },
+      "bindings": { "other": "the past incarnation in the story" },
+      "effects": { "learn": "the unprinted story's facts" },
+      "fact": { "factKind": "Diary", "significance": 0.45, "text": "{name} was shown the Quill drawer" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "A printed flag on facts (the paper prints some, not all)",
-        "The Quill drawer as a record store"
-      ]
+      "simNeeds": ["A printed flag on facts (the paper prints some, not all)", "The Quill drawer as a record store"]
     },
     {
       "id": "marrows_bet",
       "name": "Marrow's Bet",
       "status": "proposal",
       "slot": "late",
-      "stageWindow": {
-        "minAge": 61,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 61, "maxAge": 99 },
       "weight": 3,
       "kind": "complete",
       "pastLife": false,
       "requires": {
-        "landmarks": [
-          "the_falls",
-          "tavern"
-        ],
-        "conditions": [
-          "The character can reach Elder age (always true at roll; it fades if they die first)"
-        ]
+        "landmarks": ["the_falls", "tavern"],
+        "conditions": ["The character can reach Elder age (always true at roll; it fades if they die first)"]
       },
       "trigger": [
         "Character is an Elder and makes a bet with another adult (new verb, usually at the Undertow)",
@@ -1685,10 +1205,7 @@
             "channel": "stranger",
             "text": "Old Marrow went over in a barrel and came up laughing. People forget he was old. It isn't funny young."
           },
-          {
-            "channel": "headline",
-            "text": "EMPTY BARREL FOUND BELOW FALLS. COUNCIL ASKS 'WHOSE?'"
-          },
+          { "channel": "headline", "text": "EMPTY BARREL FOUND BELOW FALLS. COUNCIL ASKS 'WHOSE?'" },
           {
             "channel": "radio",
             "text": "The Sheriff reminds you that going over the Falls in any container is illegal, and in a barrel is frankly a cliche."
@@ -1706,31 +1223,18 @@
         "text": "{name}, aged {age}, went over the Falls in a barrel on a bet and came up laughing"
       },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Bet verb",
-        "Barrel stunt with a survival roll counted as risk"
-      ]
+      "simNeeds": ["Bet verb", "Barrel stunt with a survival roll counted as risk", "Undertow as a place (not a sim workplace)"]
     },
     {
       "id": "objection",
       "name": "Speak Now",
       "status": "proposal",
       "slot": "late",
-      "stageWindow": {
-        "minAge": 18,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 18, "maxAge": 99 },
       "weight": 5,
       "kind": "social",
       "pastLife": false,
-      "requires": {
-        "landmarks": [
-          "st_agnes"
-        ],
-        "conditions": [
-          "A living unmarried Calloway aged 16 or more exists"
-        ]
-      },
+      "requires": { "landmarks": ["st_agnes"], "conditions": ["A living unmarried Calloway aged 16 or more exists"] },
       "trigger": [
         "Character attends a wedding where one partner is a Calloway (weddings as attended ceremonies)",
         "Character uses object during the ceremony (counts as Sabotage toward failed bonds)",
@@ -1743,14 +1247,8 @@
             "channel": "stranger",
             "text": "Somebody objects at every Calloway wedding. Family tradition. Only one of them was ever right."
           },
-          {
-            "channel": "child_rhyme",
-            "text": "Here comes the bride, all dressed in white. Somebody stands up. Somebody's right."
-          },
-          {
-            "channel": "tv",
-            "text": "Daytime soap, the big episode: SPEAK NOW, OR FOREVER... and the power goes out in the whole valley."
-          }
+          { "channel": "child_rhyme", "text": "Here comes the bride, all dressed in white. Somebody stands up. Somebody's right." },
+          { "channel": "tv", "text": "Daytime soap, the big episode: SPEAK NOW, OR FOREVER... and the power goes out in the whole valley." }
         ],
         "clearWhen": "A Calloway wedding is announced within the season",
         "clear": "There's a Calloway wedding at St. Agnes. If you know something, speak now."
@@ -1758,36 +1256,22 @@
       "onEarned": "You stood up. Everybody turned around. By spring you'd been proven right, which nobody has thanked you for.",
       "threads": 1,
       "choiceShape": "clean_slate",
-      "effects": {
-        "culture.romance": -0.005
-      },
-      "fact": {
-        "factKind": "Sabotage",
-        "significance": 0.6,
-        "text": "{name} objected at a Calloway wedding and turned out to be right"
-      },
+      "effects": { "culture.romance": -0.005 },
+      "fact": { "factKind": "Sabotage", "significance": 0.6, "text": "{name} objected at a Calloway wedding and turned out to be right" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Weddings as ceremonies with guests",
-        "Object verb"
-      ]
+      "simNeeds": ["Weddings as ceremonies with guests", "Object verb"]
     },
     {
       "id": "rings_for_a_stranger",
       "name": "Rings for a Stranger",
       "status": "proposal",
       "slot": "late",
-      "stageWindow": {
-        "minAge": 18,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 18, "maxAge": 99 },
       "weight": 4,
       "kind": "social",
       "pastLife": true,
       "requires": {
-        "landmarks": [
-          "st_agnes"
-        ],
+        "landmarks": ["st_agnes"],
         "conditions": [
           "Soul has at least one past incarnation (Soul::incarnations size >= 2)",
           "A living person aged 10 or more is the grandchild of someone a past incarnation partnered or loved (affinity >= 0.6 or romance >= 0.5 at death)"
@@ -1805,14 +1289,8 @@
             "channel": "stranger",
             "text": "My grandmother had a sweetheart before Grandad, died young. Says I've got the same laugh. Makes no sense. I'm not related to them."
           },
-          {
-            "channel": "headline",
-            "text": "ENGAGEMENTS THIS WEEK: {other}, TO BE MARRIED AT ST. AGNES. WITNESSES STILL BEING ASKED."
-          },
-          {
-            "channel": "fortune_cookie",
-            "text": "Old love comes back as a wedding guest. Wear something nice."
-          }
+          { "channel": "headline", "text": "ENGAGEMENTS THIS WEEK: {other}, TO BE MARRIED AT ST. AGNES. WITNESSES STILL BEING ASKED." },
+          { "channel": "fortune_cookie", "text": "Old love comes back as a wedding guest. Wear something nice." }
         ],
         "clearWhen": "The grandchild is engaged",
         "clear": "{other} is getting married and needs a witness. Be the one they ask."
@@ -1820,38 +1298,21 @@
       "onEarned": "You signed as witness for {other}, who has the eyes of somebody you loved once. You didn't say so. You signed very neatly.",
       "threads": 1,
       "choiceShape": "bloodline",
-      "bindings": {
-        "other": "the grandchild who marries"
-      },
-      "fact": {
-        "factKind": "Wedding",
-        "significance": 0.55,
-        "text": "{name} stood witness at {other}'s wedding"
-      },
+      "bindings": { "other": "the grandchild who marries" },
+      "fact": { "factKind": "Wedding", "significance": 0.55, "text": "{name} stood witness at {other}'s wedding" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Wedding witnesses chosen by affinity",
-        "Marriage records listing witnesses"
-      ]
+      "simNeeds": ["Wedding witnesses chosen by affinity", "Marriage records listing witnesses"]
     },
     {
       "id": "last_who_knew",
       "name": "The Last Who Knew",
       "status": "proposal",
       "slot": "late",
-      "stageWindow": {
-        "minAge": 40,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 40, "maxAge": 99 },
       "weight": 5,
       "kind": "witness",
       "pastLife": false,
-      "requires": {
-        "landmarks": [],
-        "conditions": [
-          "The character is alive and the town has deaths (always true at roll)"
-        ]
-      },
+      "requires": { "landmarks": [], "conditions": ["The character is alive and the town has deaths (always true at roll)"] },
       "trigger": [
         "The character becomes the only living person holding a hops-0 Memory of some dead person who died at least 20 years ago",
         "The character then tells that person's story to someone at least 30 years younger (hearStoryFrom or tellFact)",
@@ -1864,14 +1325,8 @@
             "channel": "stranger",
             "text": "When the last one who knew somebody goes, that somebody dies twice. The second time's quieter."
           },
-          {
-            "channel": "radio",
-            "text": "And now a song for {other}, requested by... nobody, actually. It just came up."
-          },
-          {
-            "channel": "headline",
-            "text": "OBITUARIES: SURVIVED BY NO ONE WHO REMEMBERS {other}, EXCEPT ONE."
-          }
+          { "channel": "radio", "text": "And now a song for {other}, requested by... nobody, actually. It just came up." },
+          { "channel": "headline", "text": "OBITUARIES: SURVIVED BY NO ONE WHO REMEMBERS {other}, EXCEPT ONE." }
         ],
         "clearWhen": "Only the character and one other living person hold a hops-0 Memory of the dead person",
         "clear": "You're the last one alive who knew {other}. Tell somebody young."
@@ -1879,42 +1334,24 @@
       "onEarned": "You told a child about {other}: the laugh, the bad knee, the way they said 'well, then.' Now two people know. That's double.",
       "threads": 1,
       "choiceShape": "remembered",
-      "bindings": {
-        "other": "the dead person only the character still knew"
-      },
-      "effects": {
-        "culture.memory": 0.005
-      },
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.35,
-        "text": "{name} told the last firsthand story anyone had of {other}"
-      },
+      "bindings": { "other": "the dead person only the character still knew" },
+      "effects": { "culture.memory": 0.005 },
+      "fact": { "factKind": "Town", "significance": 0.35, "text": "{name} told the last firsthand story anyone had of {other}" },
       "simStatus": "partial",
-      "simNeeds": [
-        "Memories with hops and storytelling exist; needs a check for last firsthand holder"
-      ]
+      "simNeeds": ["Memories with hops and storytelling exist; needs a check for last firsthand holder"]
     },
     {
       "id": "pre_need",
       "name": "Pre-Need",
       "status": "proposal",
       "slot": "late",
-      "stageWindow": {
-        "minAge": 50,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 50, "maxAge": 99 },
       "weight": 4,
       "kind": "complete",
       "pastLife": false,
       "requires": {
-        "landmarks": [
-          "cemetery"
-        ],
-        "conditions": [
-          "A living Ellery works as a stonecutter",
-          "The cemetery is not Derelict or worse"
-        ]
+        "landmarks": ["cemetery"],
+        "conditions": ["A living Ellery works as a stonecutter", "The cemetery is not Derelict or worse"]
       },
       "trigger": [
         "Character commissions their own headstone and pays (wealth >= stone cost)",
@@ -1928,14 +1365,8 @@
             "channel": "stranger",
             "text": "Ellerys won't carve their own. Anybody else's, they'll carve early if you pay up front. Most folks don't like to."
           },
-          {
-            "channel": "headline",
-            "text": "CLASSIFIED: ELLERY AND SONS. STONES CUT. PLAN AHEAD."
-          },
-          {
-            "channel": "fortune_cookie",
-            "text": "Write your own last word. Nobody else will spell it right."
-          }
+          { "channel": "headline", "text": "CLASSIFIED: ELLERY AND SONS. STONES CUT. PLAN AHEAD." },
+          { "channel": "fortune_cookie", "text": "Write your own last word. Nobody else will spell it right." }
         ],
         "clearWhen": "The character has the wealth for a stone and an Ellery is working",
         "clear": "The Ellerys will cut your stone now if you ask. Pick your words."
@@ -1943,37 +1374,22 @@
       "onEarned": "Your stone is up, with a blank where the second date goes. You brought yourself flowers. The Ellery said most people don't.",
       "threads": 1,
       "choiceShape": "gap_foreseen",
-      "fact": {
-        "factKind": "Building",
-        "significance": 0.4,
-        "text": "{name} had {his_her} own headstone set while still alive"
-      },
+      "fact": { "factKind": "Building", "significance": 0.4, "text": "{name} had {his_her} own headstone set while still alive" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Stonecutter job",
-        "Headstones before death",
-        "Epitaph verb"
-      ]
+      "simNeeds": ["Stonecutter job", "Headstones before death", "Epitaph verb"]
     },
     {
       "id": "kind_words",
       "name": "Kind Words",
       "status": "proposal",
       "slot": "late",
-      "stageWindow": {
-        "minAge": 18,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 18, "maxAge": 99 },
       "weight": 5,
       "kind": "social",
       "pastLife": false,
       "requires": {
-        "landmarks": [
-          "st_agnes"
-        ],
-        "conditions": [
-          "The character can make enemies (always true at roll; it needs a feud to happen)"
-        ]
+        "landmarks": ["st_agnes"],
+        "conditions": ["The character can make enemies (always true at roll; it needs a feud to happen)"]
       },
       "trigger": [
         "The character has a Feud fact with someone and mutual affinity <= -0.6",
@@ -1987,14 +1403,8 @@
             "channel": "stranger",
             "text": "Best eulogy I ever heard came from a man who couldn't stand the deceased. Every word was true. Nobody's recovered."
           },
-          {
-            "channel": "fortune_cookie",
-            "text": "Speak well of your enemies. It confuses them, even now."
-          },
-          {
-            "channel": "radio",
-            "text": "In lieu of flowers, the family asks mourners to stop asking if it's really over."
-          }
+          { "channel": "fortune_cookie", "text": "Speak well of your enemies. It confuses them, even now." },
+          { "channel": "radio", "text": "In lieu of flowers, the family asks mourners to stop asking if it's really over." }
         ],
         "clearWhen": "The enemy's weekly mortality chance exceeds 5 percent",
         "clear": "{other} won't see out the season. Somebody will have to speak at the funeral. It should be you."
@@ -2002,42 +1412,22 @@
       "onEarned": "You stood up at {other}'s funeral and said kind things. Most of them were true. The family is still deciding how to feel.",
       "threads": 1,
       "choiceShape": "clean_slate",
-      "bindings": {
-        "other": "the enemy who died"
-      },
-      "effects": {
-        "culture.trust": 0.005
-      },
-      "fact": {
-        "factKind": "Feud",
-        "significance": 0.6,
-        "text": "{name} gave the eulogy at {other}'s funeral, which nobody expected"
-      },
+      "bindings": { "other": "the enemy who died" },
+      "effects": { "culture.trust": 0.005 },
+      "fact": { "factKind": "Feud", "significance": 0.6, "text": "{name} gave the eulogy at {other}'s funeral, which nobody expected" },
       "simStatus": "partial",
-      "simNeeds": [
-        "Feuds and deaths exist; needs funerals as attended ceremonies and a eulogy verb"
-      ]
+      "simNeeds": ["Feuds and deaths exist; needs funerals as attended ceremonies and a eulogy verb"]
     },
     {
       "id": "closing_time",
       "name": "Closing Time",
       "status": "proposal",
       "slot": "late",
-      "stageWindow": {
-        "minAge": 18,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 18, "maxAge": 99 },
       "weight": 4,
       "kind": "witness",
       "pastLife": false,
-      "requires": {
-        "landmarks": [
-          "tavern"
-        ],
-        "conditions": [
-          "The Undertow is open"
-        ]
-      },
+      "requires": { "landmarks": ["tavern"], "conditions": ["The Undertow is open"] },
       "trigger": [
         "The Undertow closes for good (Town.cpp closes the workplace, or it falls to Derelict)",
         "Closure is scheduled one season ahead so it can be foreseen",
@@ -2046,14 +1436,8 @@
       "sign": {
         "dream": "The last song on a jukebox, and you're the only one dancing.",
         "echoes": [
-          {
-            "channel": "headline",
-            "text": "UNDERTOW 'NOT CLOSING,' SAYS DUNN, FOR THE THIRD TIME THIS YEAR."
-          },
-          {
-            "channel": "radio",
-            "text": "This one goes out to everybody down at the Undertow tonight. Both of you."
-          },
+          { "channel": "headline", "text": "UNDERTOW 'NOT CLOSING,' SAYS DUNN, FOR THE THIRD TIME THIS YEAR." },
+          { "channel": "radio", "text": "This one goes out to everybody down at the Undertow tonight. Both of you." },
           {
             "channel": "stranger",
             "text": "Dunn says when the bar goes, it goes with somebody still at the rail. Always has to be somebody."
@@ -2065,15 +1449,12 @@
       "onEarned": "Last call, for real. The Dunn behind the bar poured two, one for you and one for the room, and pulled the jukebox plug mid-song.",
       "threads": 1,
       "choiceShape": "clean_slate",
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.6,
-        "text": "The Undertow closed, and {name} was the last one out"
-      },
+      "fact": { "factKind": "Town", "significance": 0.6, "text": "The Undertow closed, and {name} was the last one out" },
       "simStatus": "needs_sim",
       "simNeeds": [
-        "Workplace closure scheduled ahead",
-        "Presence"
+        "Landmark closure scheduled ahead (the Undertow is not a sim workplace)",
+        "Presence",
+        "Undertow as a place (not a sim workplace)"
       ]
     },
     {
@@ -2081,17 +1462,12 @@
       "name": "The Church Roof",
       "status": "proposal",
       "slot": "late",
-      "stageWindow": {
-        "minAge": 18,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 18, "maxAge": 99 },
       "weight": 4,
       "kind": "complete",
       "pastLife": false,
       "requires": {
-        "landmarks": [
-          "st_agnes"
-        ],
+        "landmarks": ["st_agnes"],
         "conditions": [
           "St. Agnes stands (not Ruin or EmptyLot)",
           "A storm week falls in the character's adult years (weather is pre-rolled per year)"
@@ -2109,52 +1485,28 @@
             "channel": "stranger",
             "text": "Every storm that roof goes, and every storm somebody's grandad climbs up. You'd think one of them would fix it right."
           },
-          {
-            "channel": "headline",
-            "text": "STORM SEASON: ST. AGNES ROOF 'BRACING ITSELF.'"
-          },
-          {
-            "channel": "radio",
-            "text": "Big one coming Thursday. St. Agnes asks for volunteers and, if anybody has one, a better ladder."
-          }
+          { "channel": "headline", "text": "STORM SEASON: ST. AGNES ROOF 'BRACING ITSELF.'" },
+          { "channel": "radio", "text": "Big one coming Thursday. St. Agnes asks for volunteers and, if anybody has one, a better ladder." }
         ],
         "clearWhen": "A storm week is within the season",
         "clear": "A storm is coming. St. Agnes will need somebody on the roof while it's still raining."
       },
       "onEarned": "You were up on the roof in the rain with a hammer and a prayer you made up. It held. Someday somebody's grandkid will say it was their grandad.",
       "threads": 2,
-      "fact": {
-        "factKind": "Building",
-        "significance": 0.7,
-        "text": "{name} fixed the church roof in the storm"
-      },
+      "fact": { "factKind": "Building", "significance": 0.7, "text": "{name} fixed the church roof in the storm" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Storm weather",
-        "St. Agnes as a building with condition",
-        "Repair verb with fall risk"
-      ]
+      "simNeeds": ["Storm weather", "St. Agnes as a building with condition", "Repair verb with fall risk"]
     },
     {
       "id": "seat_on_the_bench",
       "name": "A Seat on the Bench",
       "status": "proposal",
       "slot": "late",
-      "stageWindow": {
-        "minAge": 61,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 61, "maxAge": 99 },
       "weight": 5,
       "kind": "social",
       "pastLife": false,
-      "requires": {
-        "landmarks": [
-          "farm_coop"
-        ],
-        "conditions": [
-          "The Co-op is open"
-        ]
-      },
+      "requires": { "landmarks": ["farm_coop"], "conditions": ["The Co-op is open"] },
       "trigger": [
         "A bench regular (an Elder who visits the Co-op most weeks) dies",
         "Within 4 weeks the character, an Elder, visits the Co-op",
@@ -2167,51 +1519,28 @@
             "channel": "stranger",
             "text": "Co-op bench seats four. Always four. When one goes, the others pick who sits. You don't ask. Asking's how you don't get picked."
           },
-          {
-            "channel": "radio",
-            "text": "Feed prices holding steady this week, per the bench."
-          },
-          {
-            "channel": "headline",
-            "text": "CO-OP BENCH LOWERS PRICE OF HAY. HAY UNAVAILABLE FOR COMMENT."
-          }
+          { "channel": "radio", "text": "Feed prices holding steady this week, per the bench." },
+          { "channel": "headline", "text": "CO-OP BENCH LOWERS PRICE OF HAY. HAY UNAVAILABLE FOR COMMENT." }
         ],
         "clearWhen": "A seat on the bench is empty",
         "clear": "There's an empty seat on the Co-op bench. Go out there, and don't ask for it."
       },
       "onEarned": "They moved over without a word. By noon you'd set the price of feed, insulted the weather and been right about both.",
       "threads": 1,
-      "fact": {
-        "factKind": "Friendship",
-        "significance": 0.4,
-        "text": "{name} took a seat on the Co-op bench"
-      },
+      "fact": { "factKind": "Friendship", "significance": 0.4, "text": "{name} took a seat on the Co-op bench" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Regular visits to places",
-        "Bench regulars as a small group"
-      ]
+      "simNeeds": ["Regular visits to places", "Bench regulars as a small group"]
     },
     {
       "id": "cut_the_deck",
       "name": "Twice with a Garrow",
       "status": "proposal",
       "slot": "late",
-      "stageWindow": {
-        "minAge": 18,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 18, "maxAge": 99 },
       "weight": 4,
       "kind": "complete",
       "pastLife": false,
-      "requires": {
-        "landmarks": [
-          "tavern"
-        ],
-        "conditions": [
-          "A living adult Garrow exists"
-        ]
-      },
+      "requires": { "landmarks": ["tavern"], "conditions": ["A living adult Garrow exists"] },
       "trigger": [
         "Character plays cards with a Garrow (new verb, at the Undertow or a home)",
         "The same Garrow agrees to a second game (affinity >= 0.5, or the character won the first)",
@@ -2224,53 +1553,35 @@
             "channel": "stranger",
             "text": "Play cards with a Garrow once, you lose your shirt. Nobody's ever been dumb enough to sit down twice."
           },
-          {
-            "channel": "headline",
-            "text": "GARROW WINS CHARITY POKER NIGHT AGAIN. CHARITY 'CONCERNED.'"
-          },
-          {
-            "channel": "fortune_cookie",
-            "text": "Twice is a pattern. Watch the dealer's left hand."
-          }
+          { "channel": "headline", "text": "GARROW WINS CHARITY POKER NIGHT AGAIN. CHARITY 'CONCERNED.'" },
+          { "channel": "fortune_cookie", "text": "Twice is a pattern. Watch the dealer's left hand." }
         ],
         "clearWhen": "The character has played one game with a living Garrow",
         "clear": "{other} will deal you in again. Watch the left hand this time."
       },
       "onEarned": "You sat down with {other} twice. The second time you won, and {other} laughed like it had been a long time coming.",
       "threads": 1,
-      "bindings": {
-        "other": "the Garrow"
-      },
+      "bindings": { "other": "the Garrow" },
       "fact": {
         "factKind": "Friendship",
         "significance": 0.45,
         "text": "{name} played cards with a Garrow twice, which had never been done"
       },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Card game verb"
-      ]
+      "simNeeds": ["Card game verb", "Undertow as a place (not a sim workplace)"]
     },
     {
       "id": "long_whistle",
       "name": "The Long Whistle",
       "status": "proposal",
       "slot": "late",
-      "stageWindow": {
-        "minAge": 50,
-        "maxAge": 99
-      },
+      "stageWindow": { "minAge": 50, "maxAge": 99 },
       "weight": 5,
       "kind": "complete",
       "pastLife": false,
       "requires": {
-        "landmarks": [
-          "sawmill"
-        ],
-        "conditions": [
-          "The mill is open",
-          "The character works at the mill, or can still reach 30 years there before age 70"
-        ]
+        "landmarks": ["sawmill"],
+        "conditions": ["The mill is open", "The character works at the mill, or can still reach 30 years there before age 70"]
       },
       "trigger": [
         "Character has worked at the mill for 30 years or more",
@@ -2284,31 +1595,17 @@
             "channel": "stranger",
             "text": "Thirty years at the mill and they blow the whistle long for you. Thirty years and all your fingers, they blow it longer."
           },
-          {
-            "channel": "radio",
-            "text": "Retirement lunch at the mill on Friday. Bring a dish. Not a hand."
-          },
-          {
-            "channel": "headline",
-            "text": "MILL HONORS RETIREE. FINGERS 'ALL PRESENT.'"
-          }
+          { "channel": "radio", "text": "Retirement lunch at the mill on Friday. Bring a dish. Not a hand." },
+          { "channel": "headline", "text": "MILL HONORS RETIREE. FINGERS 'ALL PRESENT.'" }
         ],
         "clearWhen": "The character has 29 or more years at the mill",
         "clear": "Your last shift at the mill is coming. Keep your hands to yourself till noon."
       },
       "onEarned": "The whistle went long at noon, for you. You walked out the gate with every finger you came in with, which at the mill is a career.",
       "threads": 1,
-      "fact": {
-        "factKind": "Town",
-        "significance": 0.5,
-        "text": "{name} retired from the mill after a full career, all fingers present"
-      },
+      "fact": { "factKind": "Town", "significance": 0.5, "text": "{name} retired from the mill after a full career, all fingers present" },
       "simStatus": "needs_sim",
-      "simNeeds": [
-        "Job tenure",
-        "Retire verb",
-        "Workplace injuries"
-      ]
+      "simNeeds": ["Job tenure", "Retire verb", "Workplace injuries"]
     }
   ]
 }

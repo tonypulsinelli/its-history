@@ -1,7 +1,7 @@
 {
   "schema": "its-history/narrative/gossip@1",
   "credit": "Apoth/TP",
-  "notes": "Two banks. (1) gossip: what people say about living events, per FactKind, in the teller's voice; fired when the sim spreads a fact (knowledge.gossipChance, gossipMinSignificance). (2) Stories about the gone: the fading ladder by Memory.hops, warped by Memory.impression band, gated by Memory.strength, with sturdy templates for strong events (fact significance >= 0.7, which Legacy.cpp tellStories always keeps). Subject tokens = the person the gossip or story is about; {teller} = who speaks; {relation} = the teller's link to the subject from hops and kinship. Intimacy never appears; only outcomes.",
+  "notes": "Two banks. (1) gossip: what people say about living events, per FactKind, in the teller's voice; fired when the sim spreads a fact (knowledge.gossipChance, gossipMinSignificance). (2) Stories about the gone: the fading ladder by Memory.hops, warped by Memory.impression band, gated by Memory.strength, with sturdy templates for strong events (fact significance >= 0.7, which Legacy.cpp tellStories always keeps). Subject tokens = the person the gossip or story is about; {teller} = who speaks; {relation} = the teller's link to the subject from hops and kinship. Intimacy never appears; only outcomes. {cause} renders the causeKeys phrase from legacy_templates.json ('a fall', 'pneumonia', 'violence'), never the raw sim string; a line marked causeForm short renders the short form ('the fall') instead. {deed} is a pick from deedPhrases[fact.kind] below, or a content entry's deedPhrase (town.json); never Fact::text, which is a full sentence with names.",
   "impressionBands": {
     "notes": "Maps the sim's Memory (impression -1..1, strength 0..1, hops) to text. Choose band by Memory.impression; choose ladder rung by Memory.hops; strength picks detail: below detailStrength drop {deed}, below nameStrength drop {first}/{name} even at low hops. storyMinStrength (0.08) is where the sim forgets entirely.",
     "order": ["loved", "liked", "neutral", "disliked", "hated"],
@@ -12,64 +12,125 @@
     "hated": { "field": "Memory.impression", "min": -1.0, "max": -0.3, "minInclusive": true, "maxInclusive": false },
     "strengthGates": {
       "vivid": { "field": "Memory.strength", "min": 0.6, "effect": "all details allowed at the rung" },
-      "detailStrength": { "field": "Memory.strength", "min": 0.3, "effect": "below this, never use {deed}; fall to the next rung's wording" },
-      "nameStrength": { "field": "Memory.strength", "min": 0.18, "effect": "below this, never use {first} or {name}; use {surname} or none" },
+      "detailStrength": {
+        "field": "Memory.strength",
+        "min": 0.3,
+        "effect": "below this, never use {deed}; fall to the next rung's wording"
+      },
+      "nameStrength": {
+        "field": "Memory.strength",
+        "min": 0.18,
+        "effect": "below this, never use {first} or {name}; use {surname} or none"
+      },
       "forgotten": { "field": "Memory.strength", "min": 0.08, "effect": "matches knowledge.storyMinStrength; nothing to tell" }
     }
   },
   "gossip": {
-    "notes": "Per FactKind, 2-4 variants. Reincarnation and Achievement facts have significance 0 and are never gossiped; lines exist for the debug narrator only.",
+    "notes": "Per FactKind, 2-4 variants. Subject tokens follow Fact::actors: {name}/{first} is actors[0], {other}/{other_first} is actors[1]. Killing lists the killer first. Reincarnation and Achievement facts have significance 0 and are never gossiped; lines exist for the debug narrator only. Omen facts (the Almanac's signs) carry 0.1 or less: gossiped only if knowledge.gossipMinSignificance allows, and they never name the sign itself.",
     "Birth": [
       { "id": "gossip_birth_1", "text": "The {surname}s had the baby. {first}. Healthy, loud, looks like nobody yet." },
       { "id": "gossip_birth_2", "text": "Did you hear? {other} had the baby. Well, {first} is the baby. You know what I mean." },
       { "id": "gossip_birth_3", "text": "New one on the {surname} side. They're running out of names, I heard they asked the mailman." }
     ],
     "Death": [
-      { "id": "gossip_death_1", "text": "{name} passed. {cause}, they're saying. I saw {him_her} at the Big Dipper last week, looked fine." },
+      {
+        "id": "gossip_death_1",
+        "text": "{name} passed. It was {cause}, they're saying. I saw {him_her} at the Big Dipper last week, looked fine."
+      },
       { "id": "gossip_death_2", "text": "Funeral for {first} is on the bluff. You're going? Everybody's going. Well, nearly everybody." },
       { "id": "gossip_death_3", "text": "{first} {surname}. {age}. I keep saying it out loud like it'll start making sense." },
-      { "id": "gossip_death_4", "text": "They're already fighting over {first}'s house. {He_She}'s not even under the grass." }
+      { "id": "gossip_death_4", "text": "They're already fighting over {first}'s house. {He_She}'s not even under the grass." },
+      {
+        "id": "gossip_death_5",
+        "causeForm": "short",
+        "text": "Since {cause}, nobody's put the porch light on at the {surname} place. Somebody should. I'm not saying me."
+      }
     ],
     "Bond": [
       { "id": "gossip_bond_1", "text": "{first} and {other_first}. Holding hands at Lucky's like it's a crime scene they're proud of." },
       { "id": "gossip_bond_2", "text": "So {name} is with {other} now. I give it a year. My sister gives it two. We have money on it." },
-      { "id": "gossip_bond_3", "text": "Saw {first} and {other_first} leave the Undertow together. Don't look at me like that, I'm just saying what I saw." }
+      {
+        "id": "gossip_bond_3",
+        "text": "Saw {first} and {other_first} walking the Iron Bridge after dark, sharing one jacket. Don't look at me like that, I'm just saying what I saw."
+      }
     ],
     "Breakup": [
-      { "id": "gossip_breakup_1", "text": "{first} and {other_first} are done. {He_She} put {his_her} stuff on the lawn. All of it. Even the lamp." },
-      { "id": "gossip_breakup_2", "text": "It's over with {name} and {other}. Nobody's surprised, but everybody's acting surprised, which is polite." },
+      {
+        "id": "gossip_breakup_1",
+        "text": "{first} and {other_first} are done. {He_She} put {his_her} stuff on the lawn. All of it. Even the lamp."
+      },
+      {
+        "id": "gossip_breakup_2",
+        "text": "It's over with {name} and {other}. Nobody's surprised, but everybody's acting surprised, which is polite."
+      },
       { "id": "gossip_breakup_3", "text": "{other_first} got the dog, I heard. {first} got the Calloway records. Fair, honestly." }
     ],
     "Wedding": [
-      { "id": "gossip_wedding_1", "text": "{first} married {other_first}. St. Agnes, Saturday. The cake leaned, but it held. Like the marriage, we hope." },
-      { "id": "gossip_wedding_2", "text": "Were you at the {surname} wedding? Somebody's uncle gave a speech about the mill for twenty minutes." },
+      {
+        "id": "gossip_wedding_1",
+        "text": "{first} married {other_first}. St. Agnes, Saturday. The cake leaned, but it held. Like the marriage, we hope."
+      },
+      {
+        "id": "gossip_wedding_2",
+        "text": "Were you at the {surname} wedding? Somebody's uncle gave a speech about the mill for twenty minutes."
+      },
       { "id": "gossip_wedding_3", "text": "Nobody objected. I was ready to. Not for any reason. I just like a show." }
     ],
     "Conception": [
-      { "id": "gossip_conception_1", "text": "{first}'s expecting. Don't say I told you. Everyone already knows, but don't say I told you." },
+      {
+        "id": "gossip_conception_1",
+        "text": "{first}'s expecting. Don't say I told you. Everyone already knows, but don't say I told you."
+      },
       { "id": "gossip_conception_2", "text": "{name} and {other}, a baby on the way. That house is going to need another room." },
-      { "id": "gossip_conception_3", "text": "Expecting, and not married. Times change. My mother would've fainted. I just counted on my fingers." }
+      {
+        "id": "gossip_conception_3",
+        "text": "Expecting, and not married. Times change. My mother would've fainted. I just counted on my fingers."
+      }
     ],
     "Sabotage": [
-      { "id": "gossip_sabotage_1", "text": "Somebody did a number on {other}. Everybody's saying it was {first}. I'm not saying it. I'm just repeating it." },
-      { "id": "gossip_sabotage_2", "text": "{name} ruined {other_first}, plain as day. I'd lock my doors if I were the {surname}s. Or anybody." },
+      {
+        "id": "gossip_sabotage_1",
+        "text": "Somebody did a number on {other}. Everybody's saying it was {first}. I'm not saying it. I'm just repeating it."
+      },
+      {
+        "id": "gossip_sabotage_2",
+        "text": "{name} ruined {other_first}, plain as day. I'd lock my doors if I were the {surname}s. Or anybody."
+      },
       { "id": "gossip_sabotage_3", "text": "What {first} did to {other_first} was low. Lower than the Flats in a flood year." }
     ],
     "Insult": [
-      { "id": "gossip_insult_1", "text": "{first} said something to {other_first} on Main Street that I won't repeat. Fine, I'll repeat it. Lean in." },
-      { "id": "gossip_insult_2", "text": "{name} told {other} off in front of the whole diner. Booth three went silent. Booth three is never silent." }
+      {
+        "id": "gossip_insult_1",
+        "text": "{first} said something to {other_first} on Main Street that I won't repeat. Fine, I'll repeat it. Lean in."
+      },
+      {
+        "id": "gossip_insult_2",
+        "text": "{name} told {other} off in front of the whole diner. Booth three went silent. Booth three is never silent."
+      }
     ],
     "Friendship": [
-      { "id": "gossip_friendship_1", "text": "{first} and {other_first} are thick as thieves now. Somebody should keep an eye on those two." },
-      { "id": "gossip_friendship_2", "text": "Nice to see {first} with a friend. {He_She} needed one. We all thought so, nobody did anything." }
+      {
+        "id": "gossip_friendship_1",
+        "text": "{first} and {other_first} split a booth at Lucky's every Thursday now. Same pie, two forks. Nobody remembers it starting."
+      },
+      {
+        "id": "gossip_friendship_2",
+        "text": "Nice to see {first} with a friend. {He_She} needed one. We all thought so, nobody did anything."
+      }
     ],
     "Feud": [
-      { "id": "gossip_feud_1", "text": "{first} and {other_first} aren't speaking. Cross the street when they see each other. Both ways, it's a dance." },
+      {
+        "id": "gossip_feud_1",
+        "text": "{first} and {other_first} aren't speaking. Cross the street when they see each other. Both ways, it's a dance."
+      },
       { "id": "gossip_feud_2", "text": "Bad blood between {name} and {other}. That's going to outlive the both of them, mark me." },
       { "id": "gossip_feud_3", "text": "Don't seat {first} next to {other_first} at a funeral. Or a wedding. Or ever." }
     ],
     "MovedIn": [
-      { "id": "gossip_movedin_1", "text": "Somebody's moved into {house}. {surname}, I think. Haven't brought a casserole yet. Waiting to see if they're casserole people." },
+      {
+        "id": "gossip_movedin_1",
+        "text": "Somebody's moved into {house}. {surname}, I think. Haven't brought a casserole yet. Waiting to see if they're casserole people."
+      },
       { "id": "gossip_movedin_2", "text": "New folks at {house}. They seem nice. They'll learn." }
     ],
     "MovedOut": [
@@ -80,7 +141,10 @@
     "Building": [
       { "id": "gossip_building_1", "text": "Have you seen {house}? Roof's going. Somebody ought to do something. Not me, but somebody." },
       { "id": "gossip_building_2", "text": "They put up something new on New Road. Same as the last new thing, but newer." },
-      { "id": "gossip_building_3", "text": "{house} is falling apart. My grandmother used to say the walls in there remember things. She said that about every house." }
+      {
+        "id": "gossip_building_3",
+        "text": "{house} is falling apart. My grandmother used to say the walls in there remember things. She said that about every house."
+      }
     ],
     "Diary": [
       { "id": "gossip_diary_1", "text": "{first} writes everything down, you know. Everything. Mind what you say around {him_her}." },
@@ -88,21 +152,60 @@
     ],
     "Slip": [
       { "id": "gossip_slip_1", "text": "{first} knew where the key was. Nobody told {him_her}. Nobody." },
-      { "id": "gossip_slip_2", "text": "That {surname} kid called my mother by her pet name. The one only my father used. My father's been gone years." },
+      {
+        "id": "gossip_slip_2",
+        "text": "That {surname} kid called my mother by her pet name. The one only my father used. My father's been gone years."
+      },
       { "id": "gossip_slip_3", "text": "Lucky guess, {he_she} says. Lucky guesses don't make the hair on your arms stand up." },
       { "id": "gossip_slip_4", "text": "Nana Bell would've said {first} was somebody before. Course, Nana Bell said a lot of things." }
     ],
     "Town": [
-      { "id": "gossip_town_1", "text": "{place} is closing. Or opening. Something's happening at {place}, anyway, and it's all anyone talks about." },
-      { "id": "gossip_town_2", "text": "Big news: {deed}. Council's acting like it was their idea." }
+      {
+        "id": "gossip_town_1",
+        "text": "{place} is closing. Or opening. Something's happening at {place}, anyway, and it's all anyone talks about."
+      },
+      { "id": "gossip_town_2", "text": "Big news down at {place}. Council's acting like it was their idea." }
     ],
     "Achievement": [
       { "id": "gossip_achievement_1", "debugOnly": true, "text": "Funny thing about {first}. Can't put my finger on it." },
-      { "id": "gossip_achievement_2", "debugOnly": true, "text": "{name}'s been different lately. Like {he_she} won something and won't say what." }
+      {
+        "id": "gossip_achievement_2",
+        "debugOnly": true,
+        "text": "{name}'s been different lately. Like {he_she} won something and won't say what."
+      }
     ],
     "Reincarnation": [
       { "id": "gossip_reincarnation_1", "debugOnly": true, "text": "That baby looks at you like it's trying to place you." },
-      { "id": "gossip_reincarnation_2", "debugOnly": true, "text": "The new {surname} baby didn't cry once at the christening. Just looked around like it was checking the place still stood." }
+      {
+        "id": "gossip_reincarnation_2",
+        "debugOnly": true,
+        "text": "The new {surname} baby didn't cry once at the christening. Just looked around like it was checking the place still stood."
+      }
+    ],
+    "Killing": [
+      { "id": "gossip_killing_1", "text": "{name} killed {other}. I keep saying it and it keeps being true." },
+      {
+        "id": "gossip_killing_2",
+        "text": "{first} and {other_first} had been at each other for years. Everybody said someday. Nobody meant it."
+      },
+      {
+        "id": "gossip_killing_3",
+        "text": "The county car came for {first} at suppertime. Every porch light on the street went on, and nobody went out."
+      },
+      {
+        "id": "gossip_killing_4",
+        "text": "Don't let the kids walk past the {surname} place this week. Maybe this year. I don't care whose fault it was."
+      }
+    ],
+    "Omen": [
+      {
+        "id": "gossip_omen_1",
+        "text": "{first} was down in the Town Hall basement an hour, reading the Almanac. Nobody reads the Almanac. It's mostly frost dates."
+      },
+      {
+        "id": "gossip_omen_2",
+        "text": "{name} came out of Town Hall looking like {he_she}'d read {his_her} own horoscope and it was right."
+      }
     ]
   },
   "fadingLadder": {
@@ -119,7 +222,7 @@
             "You'd have liked {first}. Everybody did. {He_She} {deed}. I still can't drive past {house} without slowing down."
           ],
           "liked": [
-            "{name} was all right. {He_She} {deed}. Good to have around. Shame about the {cause}.",
+            "{name} was all right. {He_She} {deed}. Good to have around. Shame it was {cause} that got {him_her}.",
             "I knew {first} a little. Decent. Waved from the porch at {house}. {He_She} {deed}, I remember that."
           ],
           "neutral": [
@@ -131,7 +234,7 @@
             "{first} was hard work. {He_She} {deed}, sure, but you paid for it in speeches."
           ],
           "hated": [
-            "{name} {deed}, and that's the nicest thing I can say. The {cause} took {him_her} and I didn't send flowers.",
+            "{name} {deed}, and that's the nicest thing I can say. In the end it was {cause}, and I didn't send flowers.",
             "Don't say that name in this house. {first} {surname}. {He_She} {deed}. We know what else {he_she} did."
           ]
         }
@@ -206,12 +309,8 @@
             "Something happened at the {place} once. Someone. Something. Grandma knew, and now nobody does.",
             "There's a story about the old house on that corner. I forget it. It was probably boring."
           ],
-          "disliked": [
-            "Somebody used to make trouble at the {place}. That's why we don't go there. Well, that and the parking."
-          ],
-          "hated": [
-            "A bad one lived out by the {place}, way back. That's why Grandma crossed herself when we drove past. Habit, now."
-          ]
+          "disliked": ["Somebody used to make trouble at the {place}. That's why we don't go there. Well, that and the parking."],
+          "hated": ["A bad one lived out by the {place}, way back. That's why Grandma crossed herself when we drove past. Habit, now."]
         }
       },
       {
@@ -224,16 +323,12 @@
             "If you find a coin on the bluff, leave it. Somebody up there was good to this family, a long time ago.",
             "We say 'a good one's watching' when the bread rises right. I don't know where it started. My mother said it."
           ],
-          "liked": [
-            "Wave at the old houses as you pass. They like it. My great-great-somebody started that."
-          ],
+          "liked": ["Wave at the old houses as you pass. They like it. My great-great-somebody started that."],
           "neutral": [
             "There's a saying here: 'Everyone in the Falls was somebody before.' Don't know who said it first.",
             "Knock twice on the cemetery gate going in. Nobody knows why. Everybody does it."
           ],
-          "disliked": [
-            "Don't whistle on {place} after dark. Somebody there, long ago, didn't like it. That's all anybody knows."
-          ],
+          "disliked": ["Don't whistle on {place} after dark. Somebody there, long ago, didn't like it. That's all anybody knows."],
           "hated": [
             "Never say a name three times on the bluff. You might call back the wrong one.",
             "If a baby won't stop crying, it's a grudge come home. Old saying. Old grudge, too, probably."
@@ -248,14 +343,33 @@
       {
         "id": "strong_murder",
         "label": "murder",
-        "factKind": "Death",
-        "match": "Death fact with violence cause, significance >= 0.7",
-        "simStatus": "needs_sim",
+        "factKind": "Killing",
+        "match": "Killing fact (the sim writes it at 0.95 with actors killer, victim). The story's subject is the victim; {other} is the killer (Person::killedBy).",
+        "simStatus": "implemented",
         "byHops": {
-          "near": { "hops": { "min": 0, "max": 1 }, "lines": ["{first} {surname} was killed. Not an accident, whatever they wrote down. We all know who. We just can't say it.", "They found {first} by the river. {cause}. The sheriff closed it fast, and the town never did."] },
-          "middle": { "hops": { "min": 2, "max": 3 }, "lines": ["A {surname} was murdered in this town, back when. Nobody was ever punished. That's the part people remember.", "Someone was killed at {house}. That's why it sat empty so long."] },
-          "legend": { "hops": { "min": 4, "max": 999 }, "lines": ["Don't go down to the river alone at night. Somebody did once, and somebody else followed.", "There's a dead one who never got justice in the Falls. That's why the river's so loud."] }
-        }
+          "near": {
+            "hops": { "min": 0, "max": 1 },
+            "lines": [
+              "{first} {surname} was killed, and {other} did it. {other_first} still buys bread at the Big Dipper like a person.",
+              "They found {first} by the river. The sheriff closed it fast. The town never did."
+            ]
+          },
+          "middle": {
+            "hops": { "min": 2, "max": 3 },
+            "lines": [
+              "A {surname} was murdered in this town, back when. Nobody was ever punished. That's the part people remember.",
+              "Someone was killed at {house}. That's why it sat empty so long."
+            ]
+          },
+          "legend": {
+            "hops": { "min": 4, "max": 999 },
+            "lines": [
+              "Don't go down to the river alone at night. Somebody did once, and somebody else followed.",
+              "There's a dead one who never got justice in the Falls. That's why the river's so loud."
+            ]
+          }
+        },
+        "simNote": "Life.cpp weeklyViolence/killBy writes the fact; Legacy.cpp tellStories keeps facts >= 0.7, so the story survives every hop."
       },
       {
         "id": "strong_fortune",
@@ -264,9 +378,27 @@
         "match": "a fortune made or left: household wealth spike or large estate, significance >= 0.7",
         "simStatus": "needs_sim",
         "byHops": {
-          "near": { "hops": { "min": 0, "max": 1 }, "lines": ["{first} {surname} came into money. Real money. Bought rounds at the Undertow for a month and never said where it came from.", "When {first} died, the estate was bigger than anybody guessed. Fights at the reading of the will. Actual punches."] },
-          "middle": { "hops": { "min": 2, "max": 3 }, "lines": ["The {surname}s had money once. Somebody struck it lucky. Then somebody else spent it.", "There's supposed to be money hidden in {house}. Every kid in town has looked."] },
-          "legend": { "hops": { "min": 4, "max": 999 }, "lines": ["There's treasure buried somewhere in the Falls. Everybody's great-grandpa knew a guy who almost found it.", "Dig in your backyard long enough and you'll find somebody's fortune. Or a pipe. Usually a pipe."] }
+          "near": {
+            "hops": { "min": 0, "max": 1 },
+            "lines": [
+              "{first} {surname} came into money. Real money. Bought rounds at the Undertow for a month and never said where it came from.",
+              "When {first} died, the estate was bigger than anybody guessed. Fights at the reading of the will. Actual punches."
+            ]
+          },
+          "middle": {
+            "hops": { "min": 2, "max": 3 },
+            "lines": [
+              "The {surname}s had money once. Somebody struck it lucky. Then somebody else spent it.",
+              "There's supposed to be money hidden in {house}. Every kid in town has looked."
+            ]
+          },
+          "legend": {
+            "hops": { "min": 4, "max": 999 },
+            "lines": [
+              "There's treasure buried somewhere in the Falls. Everybody's great-grandpa knew a guy who almost found it.",
+              "Dig in your backyard long enough and you'll find somebody's fortune. Or a pipe. Usually a pipe."
+            ]
+          }
         }
       },
       {
@@ -276,22 +408,59 @@
         "match": "Sabotage or Breakup fact with significance >= 0.7, or any fact that applied knowledge.scandalOpinionHit",
         "simStatus": "partial",
         "byHops": {
-          "near": { "hops": { "min": 0, "max": 1 }, "lines": ["{first} {surname} and {other}: the whole town knew by Sunday. Church was full, nobody listened to the sermon.", "What {first} did to {other_first} ended two marriages and a bowling team. I was there for the bowling team."] },
-          "middle": { "hops": { "min": 2, "max": 3 }, "lines": ["There was a big scandal with the {surname}s. Somebody ran off, or somebody didn't, and nobody forgave anybody.", "The {surname} scandal. My grandma lowered her voice every time, even alone in the kitchen."] },
-          "legend": { "hops": { "min": 4, "max": 999 }, "lines": ["Never get married in June in the Falls. Something happened once. It's bad luck now.", "Every family in this town has one secret. One family has two. That's the saying."] }
+          "near": {
+            "hops": { "min": 0, "max": 1 },
+            "lines": [
+              "{first} {surname} and {other}: the whole town knew by Sunday. Church was full, nobody listened to the sermon.",
+              "What {first} did to {other_first} ended two marriages and a bowling team. I was there for the bowling team."
+            ]
+          },
+          "middle": {
+            "hops": { "min": 2, "max": 3 },
+            "lines": [
+              "There was a big scandal with the {surname}s. Somebody ran off, or somebody didn't, and nobody forgave anybody.",
+              "The {surname} scandal. My grandma lowered her voice every time, even alone in the kitchen."
+            ]
+          },
+          "legend": {
+            "hops": { "min": 4, "max": 999 },
+            "lines": [
+              "Never get married in June in the Falls. Something happened once. It's bad luck now.",
+              "Every family in this town has one secret. One family has two. That's the saying."
+            ]
+          }
         }
       },
       {
         "id": "strong_fire",
         "label": "fire",
         "factKind": "Building",
-        "match": "Building fact for a fire, significance >= 0.7",
-        "simStatus": "needs_sim",
+        "match": "Building fact for a fire, or a death with cause Fire (significance >= 0.7)",
+        "simStatus": "partial",
         "byHops": {
-          "near": { "hops": { "min": 0, "max": 1 }, "lines": ["The night {house} burned, {first} {surname} went back in. The whole street saw it.", "Fire took {house}. {first} was there. Some say {he_she} started it. Some say {he_she} put it out. Both, maybe."] },
-          "middle": { "hops": { "min": 2, "max": 3 }, "lines": ["There was a big fire on that street, back when. A {surname} was mixed up in it, one way or another.", "You can still see scorch on the bricks at {place} if you know where to look."] },
-          "legend": { "hops": { "min": 4, "max": 999 }, "lines": ["The town burned once, a little. We keep a bucket by the door for it. Everybody does.", "Don't light candles on that corner. Nobody remembers why. The fire department doesn't mind the rule."] }
-        }
+          "near": {
+            "hops": { "min": 0, "max": 1 },
+            "lines": [
+              "The night {house} burned, {first} {surname} went back in. The whole street saw it.",
+              "Fire took {house}. {first} was there. Some say {he_she} started it. Some say {he_she} put it out. Both, maybe."
+            ]
+          },
+          "middle": {
+            "hops": { "min": 2, "max": 3 },
+            "lines": [
+              "There was a big fire on that street, back when. A {surname} was mixed up in it, one way or another.",
+              "You can still see scorch on the bricks at {place} if you know where to look."
+            ]
+          },
+          "legend": {
+            "hops": { "min": 4, "max": 999 },
+            "lines": [
+              "The town burned once, a little. We keep a bucket by the door for it. Everybody does.",
+              "Don't light candles on that corner. Nobody remembers why. The fire department doesn't mind the rule."
+            ]
+          }
+        },
+        "simNote": "Fire deaths exist (cause 'Fire'); the sim does not yet damage the house or write a Building fact for the fire."
       }
     ]
   },
@@ -379,11 +548,46 @@
       ]
     },
     "byContext": [
-      { "id": "opener_at_grave", "context": "standing at the subject's headstone", "text": "This one? I knew {him_her}. Or my folks did. Here's the thing about {first}." },
+      {
+        "id": "opener_at_grave",
+        "context": "standing at the subject's headstone",
+        "text": "This one? I knew {him_her}. Or my folks did. Here's the thing about {first}."
+      },
       { "id": "opener_at_house", "context": "outside the subject's old house", "text": "You know who used to live there?" },
-      { "id": "opener_at_undertow", "context": "the Undertow, after a drink", "text": "Buy me another and I'll tell you the one about the {surname}s." },
-      { "id": "opener_child_listener", "context": "teller is the player's parent or grandparent, player is a child", "text": "Once upon a time, before you were born, before I was born even..." },
+      {
+        "id": "opener_at_undertow",
+        "context": "the Undertow, after a drink",
+        "text": "Buy me another and I'll tell you the one about the {surname}s."
+      },
+      {
+        "id": "opener_child_listener",
+        "context": "teller is the player's parent or grandparent, player is a child",
+        "text": "Once upon a time, before you were born, before I was born even..."
+      },
       { "id": "opener_elder", "context": "teller is an Elder", "text": "I'm the last one who remembers this, so you'd better listen." }
     ]
+  },
+  "deedPhrases": {
+    "notes": "Short past-tense phrases WITHOUT a subject, one bank per ih::FactKind. A line supplies its own subject ('{first} {deed}', 'I {deed}', 'Remember when {name} {deed}?'). The phrase is expanded against the fact first: {other}/{other_first} = Fact::actors[1], pronouns = actors[0]; {house}/{place} = the fact's building. Pick with World::rng. A content entry's deedPhrase (town.json founding families) wins over these. Never use Fact::text for {deed}.",
+    "Birth": ["was born to {other}", "came into the world at the clinic, loud"],
+    "Death": ["died, and half the street came to the service", "was buried up on the bluff"],
+    "Bond": ["fell for {other}", "took up with {other}"],
+    "Breakup": ["split up with {other}", "walked out on {other}"],
+    "Wedding": ["married {other}", "stood up at St. Agnes with {other}"],
+    "Conception": ["had a baby on the way with {other}", "found out a baby was coming"],
+    "Sabotage": ["ruined things for {other}", "did {other} dirty, and on purpose"],
+    "Insult": ["told {other} off on Main Street", "said something to {other} nobody has forgotten"],
+    "Friendship": ["became friends with {other}", "got thick as thieves with {other}"],
+    "Feud": ["fell out with {other} for good", "started a feud with {other}"],
+    "MovedIn": ["moved into {house}", "came to town with everything in one truck"],
+    "MovedOut": ["left town", "packed the car and left the Falls"],
+    "Building": ["watched {house} go up", "was there when {house} came down"],
+    "Diary": ["kept a diary", "wrote everything down"],
+    "Slip": ["knew something {he_she} had no way of knowing", "said a thing only the dead could know"],
+    "Town": ["was there the day the town changed", "saw {place} open its doors"],
+    "Achievement": ["did something nobody could put a finger on"],
+    "Reincarnation": ["looked at the world like {he_she} was checking it was all still there"],
+    "Killing": ["killed {other}", "took {other}'s life"],
+    "Omen": ["read the Almanac at Town Hall", "saw a sign come true"]
   }
 }

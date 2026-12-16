@@ -21,7 +21,7 @@
       "simNeeds": "",
       "status": "decided",
       "unlockText": "Congratulations. It's you.",
-      "causalLoop": "own_father"
+      "causalLoop": "loop_own_father"
     },
     {
       "id": "your_own_mother",
@@ -36,7 +36,7 @@
       "simNeeds": "Granted through causalRules already, but the shipped rule requires cause 'Childbirth'. Decided rule accepts any cause that day: set requiredCause to ''.",
       "status": "decided",
       "unlockText": "Your first opinion will be about the clinic's bedside manner. It will be very well informed.",
-      "causalLoop": "own_mother"
+      "causalLoop": "loop_own_mother"
     },
     {
       "id": "your_own_grandchild",
@@ -51,7 +51,7 @@
       "simNeeds": "",
       "status": "proposal",
       "unlockText": "You skipped a generation. Your child is now your parent, and has strong opinions about screen time.",
-      "causalLoop": "own_grandchild"
+      "causalLoop": "loop_own_grandchild"
     },
     {
       "id": "your_own_heir",
@@ -66,7 +66,7 @@
       "simNeeds": "Wills, inheritance targeting, house of birth, and a born_in_house relation in the causal rule system.",
       "status": "proposal",
       "unlockText": "You inherited everything you ever owned, including the leak.",
-      "causalLoop": "your_own_heir"
+      "causalLoop": "loop_your_own_heir"
     },
     {
       "id": "dead_letter",
@@ -81,7 +81,7 @@
       "simNeeds": null,
       "status": "proposal",
       "unlockText": "Dear whoever I am now: the spare key is under the ceramic frog. Love, you.",
-      "causalLoop": "dead_letter"
+      "causalLoop": "loop_dead_letter"
     },
     {
       "id": "haunting",
@@ -96,7 +96,7 @@
       "simNeeds": "Keep the sworn enemy on the RebirthPlan and force an enemy-household birth in weeklyAfterlife. The sim lists Haunting as not yet built.",
       "status": "proposal",
       "unlockText": "You have their nose. You'd like it back.",
-      "causalLoop": "haunting"
+      "causalLoop": "loop_haunting"
     },
     {
       "id": "the_same_name",
@@ -111,7 +111,7 @@
       "simNeeds": "Naming hook in onIncarnated, middle names, headstone check.",
       "status": "proposal",
       "unlockText": "They named you after someone wonderful. You agree, and can never say so.",
-      "causalLoop": "the_same_name"
+      "causalLoop": "loop_the_same_name"
     },
     {
       "id": "came_up_laughing",
@@ -126,7 +126,7 @@
       "simNeeds": "Place of death, a dare verb or dare witness, and fixedGapYears in causal rules.",
       "status": "proposal",
       "unlockText": "Twenty-six feet. Twenty-six years. Marrow says hi.",
-      "causalLoop": "marrows_bet"
+      "causalLoop": "loop_marrows_bet"
     },
     {
       "id": "return_to_sender",
@@ -141,7 +141,7 @@
       "simNeeds": "Dead letters exist. Needs a gapFrom rule in causal rules and a survival check on the letter while the soul waits.",
       "status": "proposal",
       "unlockText": "You signed for your own mail. Tip the archivist. She's seen things.",
-      "causalLoop": "return_to_sender"
+      "causalLoop": "loop_return_to_sender"
     },
     {
       "id": "family_resemblance",
@@ -156,7 +156,7 @@
       "simNeeds": "Death by another character (cause Violence, killer id) and a killer-descendant relation in causal rules.",
       "status": "proposal",
       "unlockText": "The last face you saw is the first face you see. It is thrilled to meet you.",
-      "causalLoop": "killers_cradle"
+      "causalLoop": "loop_killers_cradle"
     },
     {
       "id": "extinction",
@@ -233,14 +233,15 @@
       "name": "It Went Red",
       "description": "Be the last person living in Marrow Falls.",
       "hiddenUntilEarned": true,
-      "hiddenDescription": "That's why nobody fixes it.",
+      "hiddenDescription": "Somebody has to close the books.",
       "type": "town_fate",
       "multiLife": false,
       "condition": "The player's current incarnation is the last living resident, and their death sets population to 0 (checkExtinction runs with the player as the final death).",
       "simStatus": "partial",
       "simNeeds": "Extinction detection exists; record whether the final death was the player's incarnation and grant there.",
       "status": "proposal",
-      "unlockText": "The light on Main Street finally went red. Nobody was there to stop."
+      "unlockText": "The town ledger's last line, in red ink, in your handwriting. You turned off the lights at Town Hall on your way out.",
+      "note": "Can unlock with Extinction on the same death; Extinction keeps the Main Street light image, this one the ledger."
     },
     {
       "id": "nobody_dates_here_anymore",

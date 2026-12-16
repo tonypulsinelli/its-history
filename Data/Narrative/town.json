@@ -14,25 +14,24 @@
       "WELCOME TO MARROW FALLS. You'll be back."
     ],
     "welcomeSignNote": "The third line only appears after the soul's first death. Nobody in town admits to repainting it.",
-    "geography": "A river town in a wooded valley. The Marrow River drops twenty-six feet over a limestone shelf at the north end of town; the town grew downstream of it in a long strip, then up the east slope. The cemetery sits on the west bluff, facing the Falls, because the founders wanted the dead to have the view.",
+    "geography": "A river town in a wooded valley. The Marrow River drops twenty-six feet over a limestone shelf at the north end; the cemetery sits on the west bluff, facing the Falls, so the dead get the view.",
     "founding": {
       "summary": "Marrow Falls was founded by thirty-four households who came up the river for the timber and stayed for reasons none of them wrote down the same way.",
       "officialVersion": "The town charter says the founders chose the valley for its water power, its timber and its good soil, and that they named it for the river.",
-      "folkVersion": "Everybody's grandmother says the river was named after a man called Marrow who went over the Falls in a barrel on a bet, came up downstream laughing, and was dead by supper of something unrelated. They named the river after him because he'd have found it funny.",
+      "folkVersion": "A man called Marrow went over the Falls in a barrel on a bet, came up downstream laughing, and was dead by supper of something unrelated. They named the river after him. He'd have found it funny.",
       "truthNote": "Writers: both versions are 'true' in the town's memory. Neither is in the sim. The folk version is a seeded legend (see legends below) and is the first story every child hears.",
-      "foundingFact": {
-        "factKind": "Town",
-        "significance": 1.0,
-        "text": "The town of Marrow Falls was founded"
-      }
+      "foundingFact": { "factKind": "Town", "significance": 1.0, "text": "The town of Marrow Falls was founded" }
     },
     "eraTexture": [
       "Wood-panelled station wagons parked next to electric hatchbacks",
-      "A video store that never closed because nobody told it to",
+      "A video store that never closed because nobody told it, still renting tapes to people who also stream everything",
       "Payphones that still work, mostly for drug dealers and teenagers",
       "Neon in the diner window, a QR code taped under it",
       "Cable TV, satellite dishes, and one house with a tower antenna the size of a tree",
       "Answering machines, cassette mixtapes and smartphones in the same kitchen",
+      "A group chat for every street, and the Flats one is louder than the Courier",
+      "Tablets at the Consolidated in rubber cases, next to a globe that still has countries that aren't anymore",
+      "Doorbell cameras on porches with hand-painted NO SOLICITORS signs",
       "A mall with half its units dark and an arcade that refuses to die"
     ],
     "yearNote": "Years print as 'Year 34', counted from the founding (sim town.yearPrefix). Content never writes a year as a number."
@@ -86,7 +85,7 @@
       "simName": null,
       "district": "downtown",
       "description": "Narrow, two blocks, apartments over shops. The street on the art canvas. Where people live when they are starting over or ending up.",
-      "simNote": "Not one of the sim's six hard-coded streets yet; see SIM_REQUESTS.md (streets as data)."
+      "simNote": "Not one of the sim's six hard-coded streets yet; see Docs/Studios/narrative.md (streets as data)."
     },
     {
       "id": "new_road",
@@ -102,21 +101,9 @@
       "name": "Downtown",
       "description": "Main Street and Wren Street. Town Hall, the Courier, the diner, the video store."
     },
-    {
-      "id": "the_flats",
-      "name": "The Flats",
-      "description": "Low ground along the river. Mill families, floods, loyalty, grudges."
-    },
-    {
-      "id": "bluff",
-      "name": "The Bluff",
-      "description": "West bank. Church, cemetery, the old money and the dead."
-    },
-    {
-      "id": "east_slope",
-      "name": "East Slope",
-      "description": "Newer houses, the school, the people who moved here for the schools."
-    },
+    { "id": "the_flats", "name": "The Flats", "description": "Low ground along the river. Mill families, floods, loyalty, grudges." },
+    { "id": "bluff", "name": "The Bluff", "description": "West bank. Church, cemetery, the old money and the dead." },
+    { "id": "east_slope", "name": "East Slope", "description": "Newer houses, the school, the people who moved here for the schools." },
     {
       "id": "outskirts",
       "name": "Outskirts",
@@ -130,7 +117,7 @@
       "short": "Town Hall",
       "simBuilding": "TownHall",
       "district": "downtown",
-      "description": "Sandstone, clock tower, clock eleven minutes slow since a lightning strike nobody budgeted to fix. Holds the town archive in the basement: births, deaths, marriages, deeds and every dead letter ever left. Also holds the Almanac, where every child born in town has a page of Signs (see rare_events.json).",
+      "description": "Sandstone, with a clock tower eleven minutes slow since a lightning strike nobody budgeted to fix. The basement archive holds births, deaths, marriages, deeds, every dead letter and the Almanac.",
       "archiveNote": "The basement archive is where public records and dead letters live (sim: World::townHall). Archivist NPC line pool is in knowledge_gating.json.",
       "decayLines": {
         "Pristine": "The clock still runs eleven minutes slow, but the brass is polished.",
@@ -140,7 +127,8 @@
         "Ruin": "The clock tower stands without its face. Inside, paper.",
         "EmptyLot": "A plaque on a post: TOWN HALL STOOD HERE. Someone has added: ALLEGEDLY."
       },
-      "simName": "Town Hall"
+      "simName": "Town Hall",
+      "note": "Every child born in town has an Almanac page of Signs here (see rare_events.json). It is the only place a Sign can be discovered."
     },
     {
       "id": "schoolhouse",
@@ -247,7 +235,7 @@
       "short": "the Falls",
       "simBuilding": null,
       "district": "the_flats",
-      "description": "Twenty-six feet of loud white water over a limestone shelf. Kids dare each other to stand behind the curtain. Couples carve initials in the railing. People go over it, sometimes on purpose. The town's heart, and its most common cause of 'Drowning'.",
+      "description": "Twenty-six feet of loud white water over a limestone shelf. Kids dare each other to stand behind the curtain. Couples carve initials in the railing. The town's heart, and the river takes its share.",
       "simName": null
     },
     {
@@ -256,7 +244,7 @@
       "short": "St. Agnes",
       "simBuilding": null,
       "district": "bluff",
-      "description": "White clapboard church halfway up Church Lane. The roof has been fixed in every storm the town remembers, always by somebody's grandfather. Weddings, funerals, bake sales, and an AA meeting on Thursdays that is the most honest room in town.",
+      "description": "White clapboard church halfway up Church Lane, its roof fixed in every storm by somebody's grandfather. Weddings, funerals, bake sales, and a Thursday AA meeting: the most honest room in town.",
       "simName": null
     },
     {
@@ -315,15 +303,12 @@
     }
   ],
   "foundingFamilies": {
-    "notes": "The sim picks the founding households' surnames at random from names.json (family list). Lore applies only to families the seed actually founds; the game shows it when a family is present. Every family has a trait lean (applied as a nudge to Traits at founding, see SIM_REQUESTS.md) and a seeded story that the first generation tells their children.",
+    "notes": "The sim picks the founding households' surnames at random from the sim config (names.family). Lore applies only to families the seed actually founds; the game shows it when a family is present. Every family has a trait lean (applied as a nudge to Traits at founding, see Docs/Studios/narrative.md) and a seeded story that the first generation tells their children.",
     "families": [
       {
         "id": "garrow",
         "surname": "Garrow",
-        "lean": {
-          "ambition": 0.1,
-          "kindness": -0.05
-        },
+        "lean": { "ambition": 0.1, "kindness": -0.05 },
         "role": "Built the mill. Own half the Flats, or did.",
         "story": "Old Abel Garrow bought the timber rights with money he won at cards from a man who later swore the deck was marked. The Garrows have been rich ever since and nobody has ever played cards with them twice.",
         "deedPhrase": "built the mill"
@@ -331,9 +316,7 @@
       {
         "id": "kettle",
         "surname": "Kettle",
-        "lean": {
-          "sociability": 0.12
-        },
+        "lean": { "sociability": 0.12 },
         "role": "Ran the first boarding house, then the diner, then everyone's business.",
         "story": "The Kettles have known everything that happened in this town before it happened. Great-grandma Kettle kept a ledger of who owed who, who loved who, and who was lying. Nobody has found the ledger. Everybody has looked.",
         "deedPhrase": "kept the town's secrets"
@@ -341,9 +324,7 @@
       {
         "id": "whitlock",
         "surname": "Whitlock",
-        "lean": {
-          "conscientiousness": 0.1
-        },
+        "lean": { "conscientiousness": 0.1 },
         "role": "The first mayor, and three since.",
         "story": "Every Whitlock gives the same speech at the Founders' Day picnic, word for word, and every Whitlock thinks they wrote it.",
         "deedPhrase": "ran the town"
@@ -351,10 +332,7 @@
       {
         "id": "pike",
         "surname": "Pike",
-        "lean": {
-          "intelligence": 0.08,
-          "sociability": -0.05
-        },
+        "lean": { "intelligence": 0.08, "sociability": -0.05 },
         "role": "Tinkerers. The Shop is theirs. So is the town mascot, by a technicality.",
         "story": "A Pike pulled a forty-pound pike out of the river with his bare hands, or so the Pikes say, and the school took the fish as its mascot and never credited the family. The Pikes have not forgotten.",
         "deedPhrase": "fixed what nobody else could"
@@ -362,9 +340,7 @@
       {
         "id": "calloway",
         "surname": "Calloway",
-        "lean": {
-          "romanticism": 0.12
-        },
+        "lean": { "romanticism": 0.12 },
         "role": "Musicians, heartbreakers, five generations of the same jawline.",
         "story": "Every Calloway wedding has had somebody object. One of them, in the end, was right.",
         "deedPhrase": "broke a few hearts"
@@ -372,9 +348,7 @@
       {
         "id": "marsh",
         "surname": "Marsh",
-        "lean": {
-          "familyDesire": 0.12
-        },
+        "lean": { "familyDesire": 0.12 },
         "role": "Farmers out at the Co-op. Big families, long tables.",
         "story": "The Marsh farm has a family graveyard of its own, older than Bluffside. Some of the stones have names nobody in the family recognizes.",
         "deedPhrase": "fed half the valley"
@@ -382,10 +356,7 @@
       {
         "id": "thorne",
         "surname": "Thorne",
-        "lean": {
-          "kindness": -0.1,
-          "ambition": 0.05
-        },
+        "lean": { "kindness": -0.1, "ambition": 0.05 },
         "role": "Lawyers, landlords, collectors of grudges.",
         "story": "A Thorne once sued the river. He lost, but it took eleven years, and the river has behaved since.",
         "deedPhrase": "won the lawsuit"
@@ -393,21 +364,16 @@
       {
         "id": "bell",
         "surname": "Bell",
-        "lean": {
-          "kindness": 0.12
-        },
+        "lean": { "kindness": 0.12 },
         "role": "Nurses and midwives. Delivered most of the town.",
         "story": "Nana Bell said she could tell who a baby used to be by how it looked at her. Everybody laughed. She never did.",
         "deedPhrase": "delivered half the town",
-        "loopHint": "own_father"
+        "loopHint": "loop_own_father"
       },
       {
         "id": "quill",
         "surname": "Quill",
-        "lean": {
-          "intelligence": 0.1,
-          "conscientiousness": 0.05
-        },
+        "lean": { "intelligence": 0.1, "conscientiousness": 0.05 },
         "role": "Ran the Courier from the first issue.",
         "story": "Every Quill editor has kept a drawer of stories they would not print. The drawer has been passed down with the press key.",
         "deedPhrase": "wrote it all down"
@@ -415,10 +381,7 @@
       {
         "id": "dunn",
         "surname": "Dunn",
-        "lean": {
-          "sociability": 0.05,
-          "conscientiousness": -0.1
-        },
+        "lean": { "sociability": 0.05, "conscientiousness": -0.1 },
         "role": "Owners of the Undertow. Good for a laugh, a loan, an alibi.",
         "story": "The first Dunn opened a bar before the town had a church, and argued at the council meeting that this proved which one the town needed more.",
         "deedPhrase": "poured the first drink"
@@ -426,22 +389,16 @@
       {
         "id": "ellery",
         "surname": "Ellery",
-        "lean": {
-          "romanticism": -0.05,
-          "intelligence": 0.05
-        },
+        "lean": { "romanticism": -0.05, "intelligence": 0.05 },
         "role": "Undertakers and stonecutters. The quiet ones.",
         "story": "Ellerys carve every headstone in Bluffside. There is a family rule that you never carve your own, and a family story about the one who did.",
         "deedPhrase": "carved the stones",
-        "loopHint": "dead_letter"
+        "loopHint": "loop_dead_letter"
       },
       {
         "id": "reyes",
         "surname": "Reyes",
-        "lean": {
-          "ambition": 0.08,
-          "familyDesire": 0.05
-        },
+        "lean": { "ambition": 0.08, "familyDesire": 0.05 },
         "role": "Came for the mill, stayed to run the Big Dipper. Hardest-working family in town and they'll tell you.",
         "story": "Abuela Reyes kept every receipt the Big Dipper ever printed in shoeboxes under her bed. When the town flooded, those shoeboxes were the only record of who had lived where.",
         "deedPhrase": "kept the store open"
@@ -456,55 +413,42 @@
         "title": "Marrow and the barrel",
         "text": "A man named Marrow went over the Falls in a barrel on a bet, came up laughing, and was dead by supper of something else entirely. They named the river after him because he'd have thought it was funny.",
         "significance": 0.9,
-        "hints": [
-          "marrows_bet"
-        ]
+        "hints": ["loop_marrows_bet"]
       },
       {
         "id": "legend_father_in_the_cradle",
         "title": "The father in the cradle",
         "text": "Old midwives say if a man dies the very day his baby comes, he doesn't go anywhere. He just climbs into the cradle. That's why some babies look at their mothers like they're sorry.",
         "significance": 0.75,
-        "hints": [
-          "own_father",
-          "own_mother"
-        ]
+        "hints": ["loop_own_father", "loop_own_mother"]
       },
       {
         "id": "legend_letter_to_nobody",
         "title": "The letter to nobody",
         "text": "There's a drawer in the Town Hall basement full of letters addressed to people who haven't been born yet. The archivist delivers them anyway, and nobody's ever sent one back.",
         "significance": 0.7,
-        "hints": [
-          "dead_letter"
-        ]
+        "hints": ["loop_dead_letter"]
       },
       {
         "id": "legend_house_that_waits",
         "title": "The house that waits",
         "text": "Leave your house to the first child born in it after you're gone, and sometimes that child walks in like they're coming home late.",
         "significance": 0.65,
-        "hints": [
-          "your_own_heir"
-        ]
+        "hints": ["loop_your_own_heir"]
       },
       {
         "id": "legend_grudge_cradle",
         "title": "A grudge comes home",
         "text": "Die hating somebody and you'll be born under their roof, so you can finish the argument. Grandma said that about every colicky baby in the valley.",
         "significance": 0.6,
-        "hints": [
-          "haunting"
-        ]
+        "hints": ["loop_haunting"]
       },
       {
         "id": "legend_signs",
         "title": "The three signs",
         "text": "Every baby born in the Falls gets a page in the Almanac down at Town Hall, written in a hand nobody can match. Most folks never read theirs. The ones who do, and live it, get a say in where they go next.",
         "significance": 0.8,
-        "hints": [
-          "rare_events"
-        ],
+        "hints": ["rare_events"],
         "designNote": "In-world reason for the Almanac (sim: rebirthChoice, published at Town Hall). Reading it inks the Signs onto the Signs page of the Notebook. One method, every life."
       },
       {
@@ -512,9 +456,7 @@
         "title": "The last light on Main Street",
         "text": "When the last person in Marrow Falls dies, the yellow light on Main Street will finally go red. That's why nobody fixes it.",
         "significance": 0.6,
-        "hints": [
-          "extinction"
-        ]
+        "hints": ["extinction"]
       }
     ]
   },

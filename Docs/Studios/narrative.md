@@ -14,13 +14,14 @@ to write for it.
 |---|---|---|
 | `town.json` | Marrow Falls: founding, 8 streets, 5 districts, 18 landmarks (each with its sim building name), 12 founding families, 7 legends seeded on day 0 | canon |
 | `rare_events.json` | 36 rare events and their Signs (dream line, echoes, clear line), plus how they line up with the sim's Almanac omens | NAR-03 draft |
-| `life_events.json` | 86 authored moments from infancy to death, 3 choices each | |
+| `life_events.json` | 91 authored moments from infancy to death (one for every sim cause of death), 3 choices each | |
 | `interactions.json` | 22 social verbs with lines per relationship band, effects, memory written, NPC free will | |
 | `knowledge_gating.json` | What a new life can say and how; deflections, instincts, slips, uncanny tiers, the archivist, deja vu | |
 | `legacy_templates.json` | Clerk records, the Courier (headlines, obituaries), diaries, letters, dead letters, 81 epitaphs, defacements, house traces | |
 | `gossip.json` | Gossip per fact kind, the story-fading ladder (hops 0 to 4+) warped by how the teller felt | |
 | `achievements.json` | 55 achievements, 35 of them multi-life, with public-safe text | |
 | `causal_loops.json` | 10 deterministic loops, each with 4+ hints planted in town and its reveal card | |
+| `ui_strings.json` | UI-only copy for the slice: title and credit, death card, time-skip, rebirth line, loop titles, run end | |
 | `sim/marrow-falls.config.json` | A sim config override the runner loads today: the Almanac's omen lines in the game's voice | |
 
 Check everything with `python3 Data/Narrative/tools/validate.py` before a PR.
@@ -118,13 +119,15 @@ or `needs_sim` with the precise need.
 | 4 | **Places and presence**: `PlayerApi::visit(landmarkId)`, and the landmarks that aren't sim buildings (the Falls, St. Agnes, the Rivoli, the Undertow, Quarry Lake, the water tower, the mall, the Iron Bridge). | Most rare events and location-bound life events |
 | 5 | **Seasons and a seeded weather stream** (freezes, storms, floods), and town calendar events (Founders' Day, the Pike Derby, graduation). | Weather and festival events |
 | 6 | **Wills and epitaphs**: `writeWill`, `writeEpitaph` (elder), inheritance targeting. Already on the board as SIM-07. | Your Own Heir, self-chosen epitaphs |
-| 7 | **Haunting**: weight rebirth into a sworn enemy's household (SIM-07). | Haunting, Next of Kin loop |
+| 7 | **Haunting**: weight rebirth into a sworn enemy's household (SIM-07); the Next of Kin loop also needs a `requiredCause` prefix match ("Killed by "). | Haunting, Next of Kin loop |
 | 8 | **`own_mother` cause**: Apoth's answer is "a mother who dies on the day of the birth, with the baby surviving"; the sim requires the cause to be Childbirth. Proposed `requiredCause: ""`. Sim's call. | Your Own Mother as decided |
 | 9 | **Founding family leans**: apply `town.json` `foundingFamilies[].lean` as small trait nudges when a founding household takes that surname. | Family character across generations |
 | 10 | **Streets as data**: the six street names are hard-coded in `Life.cpp`; Wren Street (the art boards' street) isn't one of them. | Wren Street houses |
 | 11 | **Achievement grants** for the 32 achievements marked `partial` (the data the check needs already exists). | Over half the achievement list |
 
 ## Decisions waiting on Tony or Apoth
+
+- **"Came Up Laughing" (Marrow's Bet loop).** Dying at the Falls on a witnessed dare fixes the gap at 26 years. It rewards a deliberate fatal stunt, which sits close to the rule that suicide never pays off. Recommendation: keep it, because the sim already treats a dare as risk rather than suicide, but Tony or Apoth should say yes.
 
 - **Partial credit for Signs.** The sim's rule is all-or-nothing (meet every
   Sign, choose from 3 births). `rare_events.json` proposes "threads": each Sign
