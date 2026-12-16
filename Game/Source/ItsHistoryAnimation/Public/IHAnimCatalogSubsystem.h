@@ -3,6 +3,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "IHAnimTypes.h"
 #include "IHAnimCatalogSubsystem.generated.h"
 
 namespace ihanim { class Catalog; }
@@ -28,11 +29,14 @@ public:
 
 	// The imported clip for a row at a stage, by naming convention under
 	// /Game/ItsHistory/Animation: AM_IH_<row>__<stage>, AM_IH_<row>,
-	// AS_IH_<row>__<stage>, AS_IH_<row>. Null until clips exist. Hits and misses are
+	// AS_IH_<row>__<stage>, AS_IH_<row>. Role Partner (side b of a paired/group row)
+	// looks up AM/AS_IH_<row>__b__<stage> and AM/AS_IH_<row>__b instead; it only falls
+	// back to the initiator names when the row is solo (a paired row with no __b clip
+	// returns null and logs once). Null until clips exist. Hits and misses are
 	// cached for the game instance: a clip imported during PIE shows up next session.
 	// Packaged builds need /Game/ItsHistory/Animation in DirectoriesToAlwaysCook (Slice).
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
-	UAnimSequenceBase* FindClip(FName RowId, FName StageToken);
+	UAnimSequenceBase* FindClip(FName RowId, FName StageToken, EIHAnimRole Role = EIHAnimRole::Initiator);
 
 	// Folders searched for clips, in order (Retargeted/<Source> first).
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|Animation")

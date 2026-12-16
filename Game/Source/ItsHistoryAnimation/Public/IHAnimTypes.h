@@ -16,6 +16,10 @@ enum class EIHAnimLayer : uint8 { FullBody, UpperBody, Additive, Face };
 UENUM(BlueprintType)
 enum class EIHAnimSync : uint8 { Solo, Paired, Group };
 
+// Side of a paired/group row: Initiator plays AS_IH_<row>, Partner plays AS_IH_<row>__b.
+UENUM(BlueprintType)
+enum class EIHAnimRole : uint8 { Initiator, Partner };
+
 UENUM(BlueprintType)
 enum class EIHAnimGait : uint8 { Crawl, Toddle, Walk, Jog, Run };
 
@@ -46,6 +50,8 @@ struct ITSHISTORYANIMATION_API FIHAnimState
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bExactStage = true;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") EIHAnimLayer Layer = EIHAnimLayer::FullBody;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") EIHAnimSync Sync = EIHAnimSync::Solo;
+	// Partner only on a paired/group row this person joins as the second side (role b clip).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") EIHAnimRole Role = EIHAnimRole::Initiator;
 	// Locomotion: true when the row came from speed (no activity set).
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bLocomotion = true;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bIdle = true;
@@ -62,6 +68,18 @@ struct ITSHISTORYANIMATION_API FIHAnimState
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") EIHAnimTier Tier = EIHAnimTier::Near;
 	// Seconds after which the sim should give up waiting for Anim.Complete.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float TimeoutSeconds = 0.f;
+
+	// ANM-03 Motion Matching. Age motion from the Characters studio (SetAgeMotion):
+	// walk speed multiplier, stoop 0..1 and arm swing 0..1 (1 = full adult swing).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float WalkSpeedScale = 1.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float Stoop = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float ArmSwing = 1.f;
+	// Top speed (cm/s) this person should move at: the requested walk speed x WalkSpeedScale,
+	// capped by the stage's gait (Data/Animation/gait.csv; elders never run). 0 = stand, and
+	// always 0 unless bMotionMatching (only computed while Motion Matching drives the body).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float DesiredSpeedCmS = 0.f;
+	// True while UIHLocomotionComponent drives the body from the hidden GASP mannequin.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bMotionMatching = false;
 };
 
 USTRUCT(BlueprintType)

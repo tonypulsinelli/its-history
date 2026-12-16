@@ -41,6 +41,9 @@ import ith_anim_retarget as R  # noqa: E402
 check(R.catalog_name("AS_IH_AS_MX_social_laugh__a", "AS_IH_", "AS_MX_") == "AS_IH_social_laugh", "role a maps to the catalog row name")
 check(R.catalog_name("AS_IH_AS_MX_social_kiss_cheek__b", "AS_IH_", "AS_MX_") == "AS_IH_social_kiss_cheek__b", "other roles keep __<role>")
 check(R.catalog_name("AS_IH_other", "AS_IH_", "AS_MX_") == "AS_IH_other", "names without the source tag are left alone")
+check(R.catalog_name("AS_IH_AS_UAL_loco_crawl__block", "AS_IH_", "AS_UAL_") == "AS_IH_AS_UAL_loco_crawl__block",
+      "blocking-only clips keep their source tag and never get a catalog name")
+check(R.catalog_name("AS_IH_AS_UAL_work_farm_harvest__a", "AS_IH_", "AS_UAL_") == "AS_IH_work_farm_harvest", "UAL role a")
 SK = "/MetaHumanCharacter/Female/Medium/NormalWeight/Body/metahuman_base_skel"
 cands = [("/Game/Fab/MetaHumans/Jeans/meshes/m_med_nrw_CombinedSkelMesh", "/Script/Engine.Skeleton'%s.metahuman_base_skel'" % SK),
          ("/MetaHumanCharacter/Optional/Clothing/DefaultGarment/SourceBodies/archetype_SkelMesh", SK + ".metahuman_base_skel"),
@@ -88,9 +91,16 @@ with tempfile.TemporaryDirectory() as t:
     n, prob = M.copy_tree(src, dst, False)
     check(n == 2 and prob == "" and sorted(os.listdir(os.path.join(dst, "Characters"))) == ["A.uasset", "A.uexp"], "copies only asset files")
     n, prob = M.copy_tree(src, dst, False)
-    check(n == 0 and "ITH_ANM_OVERWRITE" in prob, "refuses to overwrite")
-    n, prob = M.copy_tree(src, dst, True)
-    check(n == 2, "overwrite when asked")
+    check(n == 0 and prob == "", "identical files are skipped")
+    open(os.path.join(src, "Characters", "A.uasset"), "w").write("changed")
+    open(os.path.join(src, "Characters", "B.uasset"), "w").write("new")
+    rep = {}
+    n, prob = M.copy_tree(src, dst, False, rep)
+    check(n == 1 and "ITH_ANM_OVERWRITE" in prob and rep["kept_different"] == ["Characters/A.uasset"],
+          "new files copy, changed ones are kept without overwrite: %s %s %s" % (n, prob, rep))
+    rep = {}
+    n, prob = M.copy_tree(src, dst, True, rep)
+    check(n == 1 and prob == "" and rep["replaced"] == ["Characters/A.uasset"], "overwrite replaces and lists: %s" % rep)
     n, prob = M.copy_tree(os.path.join(t, "missing"), dst, True)
     check(n == 0 and "does not exist" in prob, "missing source")
     up = os.path.join(t, "G.uproject")

@@ -59,7 +59,7 @@ PLAYER_KEYS = {
     "welcomeSign", "tagline", "story", "deedPhrase", "short", "body",
     "loved", "liked", "neutral", "disliked", "hated", "wary", "charmed",
     "investigating", "withChildren", "noChildren", "canSayOnceInked",
-    "notebookPencil", "notebookInk",
+    "notebookPencil", "notebookInk", "almanac", "met",
 }
 
 # Words that would put intimacy on screen or in public text. Fix the line;
@@ -138,6 +138,96 @@ def walk(file, node, path="", key=None):
                 err(file, path, f"player line is {len(node)} chars (max 220)")
             if YEAR_RE.search(node):
                 err(file, path, f"numeric year in player text: \"{node[:80]}\"")
+
+
+# The sim's omen pool (NAR-03). Config.h is the source of truth when the repo has
+# it; this snapshot is used only when Data/ is checked out alone.
+SIM_OMENS_SNAPSHOT = [
+    ("beloved", "friends", 8), ("sworn_enemy", "enemy", 0), ("vows", "married", 0),
+    ("heir", "child", 3), ("old_bones", "age", 80), ("ink", "diaries", 25),
+    ("own_grave", "past_headstone", 0), ("own_hand", "past_record", 0),
+    ("own_name", "past_story", 0), ("old_roof", "home_again", 0),
+]
+PAST_OMEN_KINDS = {"past_headstone", "past_record", "past_story", "home_again"}
+# Words that would name reincarnation in text the town keeps (Almanac, echoes).
+REINCARNATION_RE = re.compile(
+    r"reincarnat|rebirth|reborn|born again|\bsouls?\b|past (life|lives|self|selves)|"
+    r"previous (life|lives)|former (life|lives)|last life|other life|another life|"
+    r"used to be|came back|come back", re.IGNORECASE)
+
+
+def sim_omens():
+    cfg = ROOT.parent.parent / "Sim" / "Public" / "ItsHistory" / "Config.h"
+    if not cfg.exists():
+        return SIM_OMENS_SNAPSHOT
+    text = cfg.read_text(encoding="utf-8")
+    m = re.search(r"omenPool\{(.*?)\n\s*\};", text, re.S)
+    if not m:
+        err("rare_events", "almanacOmens", "can't find omenPool in Sim/Public/ItsHistory/Config.h")
+        return SIM_OMENS_SNAPSHOT
+    return [(a, b, int(c)) for a, b, c in re.findall(r'\{"([a-z_]+)",\s*"([a-z_]+)",\s*(-?\d+),', m.group(1))]
+
+
+def check_almanac_omens(rare):
+    if not rare:
+        return
+    F = "rare_events"
+    want = sim_omens()
+    ao = rare.get("almanacOmens")
+    if not isinstance(ao, dict) or not isinstance(ao.get("omens"), list):
+        err(F, "almanacOmens", "missing: player text for the sim's omens")
+        return
+    got = [(o.get("id"), o.get("kind"), o.get("param")) for o in ao["omens"]]
+    if got != want:
+        err(F, "almanacOmens.omens", f"ids, kinds and params must match Config.h omenPool in order: want {want}, got {got}")
+    channels = set(rare.get("rules", {}).get("signs", {}).get("channels", {}))
+    for o in ao["omens"]:
+        oid = o.get("id", "?")
+        if o.get("pastLife") is not (o.get("kind") in PAST_OMEN_KINDS):
+            err(F, oid, "pastLife must be true exactly for the past-life kinds")
+        if o.get("simStatus") != "implemented":
+            err(F, oid, "a sim omen's simStatus is implemented")
+        for k in ("almanac", "dream", "clear", "met", "simTest", "clearWhen"):
+            if not isinstance(o.get(k), str) or not o[k].strip():
+                err(F, oid, f"needs a non-empty '{k}'")
+        if isinstance(o.get("almanac"), str) and len(o["almanac"]) > 90:
+            err(F, oid, f"almanac entry is {len(o['almanac'])} chars (max 90)")
+        echoes = o.get("echoes")
+        if not isinstance(echoes, list) or not 2 <= len(echoes) <= 3:
+            err(F, oid, "needs 2 or 3 echoes")
+            echoes = []
+        for e in echoes:
+            if e.get("channel") not in channels:
+                err(F, oid, f"echo channel '{e.get('channel')}' not in rules.signs.channels")
+            if not isinstance(e.get("text"), str) or not e["text"].strip():
+                err(F, oid, "an echo has no text")
+        kept = [o.get("almanac"), o.get("met")] + [e.get("text") for e in echoes]
+        for t in kept:
+            if isinstance(t, str) and REINCARNATION_RE.search(t):
+                err(F, oid, f"the town keeps this line, so it can't name reincarnation: \"{t[:80]}\"")
+    ids = {w[0] for w in want}
+    for ev in rare.get("events", []):
+        so = ev.get("simOmen")
+        eid = ev.get("id", "?")
+        if not isinstance(so, dict) or so.get("relation") not in ("none", "implies", "related"):
+            err(F, eid, "simOmen.relation must be none, implies or related")
+            continue
+        if (so["relation"] == "none") != (so.get("omen") is None):
+            err(F, eid, "simOmen.omen is null exactly when relation is none")
+        if so.get("omen") is not None and so["omen"] not in ids:
+            err(F, eid, f"simOmen.omen '{so['omen']}' is not a sim omen id")
+        if ev.get("simStatus") != "needs_sim":
+            err(F, eid, "the sim deals only its omenPool, so a pool event's simStatus is needs_sim")
+    # The loadable sim override must keep the sim's ids, kinds and params.
+    over = ROOT / "sim" / "marrow-falls.config.json"
+    if over.exists():
+        txt = re.sub(r"^\s*//.*$", "", over.read_text(encoding="utf-8"), flags=re.M)
+        try:
+            pool = json.loads(txt)["rebirthChoice"]["omenPool"]
+            if [(x["id"], x["kind"], x["param"]) for x in pool] != want:
+                err("sim/marrow-falls.config", "omenPool", "ids, kinds and params must match Config.h omenPool")
+        except (json.JSONDecodeError, KeyError, TypeError) as e:
+            err("sim/marrow-falls.config", "", f"can't read omenPool: {e}")
 
 
 def main():
@@ -313,6 +403,8 @@ def main():
         loc = ev.get("location")
         if isinstance(loc, str) and loc not in landmarks and loc not in ("home", "any", "anywhere"):
             err("life_events", ev["id"], f"location '{loc}' not a landmark id or 'home'")
+
+    check_almanac_omens(data.get("rare_events"))
 
     for ev in data.get("life_events", {}).get("events", []):
         if ev.get("stage") == "Death":
