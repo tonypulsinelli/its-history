@@ -58,6 +58,16 @@ HouseholdId newHouseholdFor(World& w, PersonId pid, const std::string& familyNam
   const HouseholdId old = w.person(pid).household;
   if (old != kNone) { // take a share of the family's wealth
     Household& h = w.household(old);
+    // SIM-26: leaving a parent's household for one's own is leaving home (a flag
+    // the life events read; set once, never cleared).
+    Person& p = w.person(pid);
+    bool withParent = false;
+    for (PersonId m : h.members) withParent = withParent || (m != pid && (m == p.mother || m == p.father));
+    if (withParent) {
+      if (!p.hasFlag("leftHome")) p.flags.push_back("leftHome");
+      p.leftHomeOn = w.today;
+      w.addFact(FactKind::MovedOut, 0.2, w.nameOf(pid) + " moved out of the family home", {pid});
+    }
     wealth = h.wealth / double(std::max<size_t>(1, h.members.size()));
     h.wealth -= wealth;
   }

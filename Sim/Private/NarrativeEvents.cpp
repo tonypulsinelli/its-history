@@ -280,7 +280,9 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
     if (within("fact.Death of self.partner within ", "partnerDiedWithin")) return true;
     if (within("fact.Birth in self.household within ", "householdBirthWithin")) return true;
     if (within("fact.Birth of self.child within ", "childBornWithin")) return true;
+    if (within("fact.Birth of a living self.child within ", "livingChildBornWithin")) return true;
     if (within("fact.Layoff of self within ", "laidOffWithin")) return true;
+    if (within("fact.MovedOut of self within ", "leftHomeWithin")) return true; // left a parent's home (SIM-26)
   }
   if (s == "today == self.birthday") {
     c.kind = EventCond::Truthy;
@@ -782,7 +784,7 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
           for (PersonId ch : me->children)
             if (other->mother == ch || other->father == ch) r = true;
       } else if (k == "homeAgain") {
-        r = me && me->soul != kNone && livesInPastHome(w, me->soul);
+        r = me && me->soul != kNone && sys::livesInPastHome(w, me->soul);
       } else if (k == "otherNotPartner") r = me && sc.other != kNone && sc.other != me->partner;
       else if (k == "otherIsPartner") r = me && sc.other != kNone && sc.other == me->partner;
       else if (k == "homeStage") {
@@ -792,10 +794,15 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       else if (k == "partnerDiedWithin") {
         const PersonId pid = me ? me->latePartner : kNone;
         r = pid != kNone && w.person(pid).deathDay != kNone && w.today - w.person(pid).deathDay <= Day(c.rhs);
-      } else if (k == "childBornWithin") {
+      } else if (k == "childBornWithin" || k == "livingChildBornWithin") {
+        const bool living = k == "livingChildBornWithin"; // SIM-26: not after an infant death
         if (me)
           for (PersonId ch : me->children)
-            if (w.today - w.person(ch).birthDay >= 0 && w.today - w.person(ch).birthDay <= Day(c.rhs)) r = true;
+            if (w.today - w.person(ch).birthDay >= 0 && w.today - w.person(ch).birthDay <= Day(c.rhs) &&
+                (!living || w.person(ch).alive()))
+              r = true;
+      } else if (k == "leftHomeWithin") {
+        r = me && me->leftHomeOn != kNone && w.today - me->leftHomeOn <= Day(c.rhs);
       } else if (k == "laidOffWithin") {
         r = me && me->laidOffOn != kNone && w.today - me->laidOffOn <= Day(c.rhs);
       } else if (k == "otherWasPreviousPartner") {
