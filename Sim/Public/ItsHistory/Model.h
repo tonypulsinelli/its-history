@@ -78,6 +78,7 @@ struct Person {
   // Life-event director (Data/Narrative/life_events.json): flags its choices set,
   // and when each event last fired for this person (for cooldowns).
   std::vector<std::string> flags;
+  Day laidOffOn = kNone; // last time a workplace closed under them (the yearly job market)
   std::map<std::string, Day> lifeEventsFired;
   // People who have said this person has a past self's face (once each).
   std::vector<PersonId> recognizedBy;

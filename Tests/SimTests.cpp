@@ -1623,3 +1623,82 @@ TEST_CASE(a_hundredth_birthday_is_found_anywhere_in_the_season) {
   CHECK(f.sim.player().readRecord(rec));
   CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Centenary"));
 }
+
+namespace {
+const char* kTownLandmarks = R"({"landmarks": [
+  {"id": "sawmill", "simName": "Lumber Mill"}, {"id": "tavern", "simName": null}]})";
+} // namespace
+
+TEST_CASE(conditions_name_places_by_landmark_and_remember_your_last_life) {
+  SimConfig cfg;
+  cfg.health.deathChanceAtFullDanger = 1.0;
+  cfg.health.plainRiskDanger = 1.0;
+  Fixture f(9, cfg);
+  NarrativeSources src;
+  src.town = kTownLandmarks;
+  src.achievements = R"J({ "schema": "its-history/narrative/achievements@1", "achievements": [
+    { "name": "Mill Hand", "grant": [ { "hook": "readRecord", "when": ["self.workplace == sawmill", "workplace(sawmill).open", "landmark(sawmill).stage <= Ruin"] } ] },
+    { "name": "Laid Off", "grant": [ { "hook": "readRecord", "when": ["fact.Layoff of self within 30 days"] } ] },
+    { "name": "Tavern", "grant": [ { "hook": "readRecord", "when": ["landmark(tavern).open"] } ] },
+    { "name": "Daredevil", "grant": [ { "hook": "death", "when": ["self.flag.riskDeath"] } ] },
+    { "name": "Remembered", "grant": [ { "hook": "readRecord", "when": ["any(self.parents, p => p.memoryOf(soul.previous).impression >= 0.5)"] } ] },
+    { "name": "New Baby", "grant": [ { "hook": "birth", "when": ["fact.Birth of self.child within 30 days"] } ] } ] })J";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  const auto gaps = f.sim.achievementRuleGaps();
+  CHECK(gaps.size() == 1 && gaps[0].first == "Tavern"); // no sim building for the tavern yet
+  f.makeAdult(Sex::Male, 30);
+  World& w = f.w();
+  BuildingId mill = kNone;
+  for (const auto& b : w.buildings)
+    if (b.name == "Lumber Mill") mill = b.id;
+  CHECK(mill != kNone);
+  f.me().workplace = mill;
+  const RecordId rec = w.addRecord(RecordKind::Newspaper, kNone, kNone, kNone, "News", {});
+  CHECK(f.sim.player().readRecord(rec));
+  const SoulId soul = f.sim.playerSoul();
+  CHECK(w.soul(soul).hasAchievement("Mill Hand"));
+  CHECK(!w.soul(soul).hasAchievement("Laid Off"));
+  f.me().laidOffOn = w.today - 10;
+  CHECK(f.sim.player().readRecord(rec));
+  CHECK(w.soul(soul).hasAchievement("Laid Off"));
+  f.me().laidOffOn = kNone;
+  // A dare that kills marks the death as the player's own risk.
+  const PersonId old = f.me().id;
+  CHECK(f.sim.player().takeRisk("Jumped the quarry"));
+  CHECK(w.person(old).hasFlag("riskDeath"));
+  CHECK(w.soul(soul).hasAchievement("Daredevil"));
+  CHECK(f.sim.resolveAfterlife());
+  // A parent who remembers your last life fondly.
+  CHECK(!w.soul(soul).hasAchievement("Remembered"));
+  const PersonId mum = f.me().mother;
+  CHECK(mum != kNone);
+  Memory m;
+  m.subject = old;
+  m.impression = 0.8;
+  m.strength = 1.0;
+  w.person(mum).memories.push_back(m);
+  CHECK(f.sim.player().readRecord(rec));
+  CHECK(w.soul(soul).hasAchievement("Remembered"));
+}
+
+TEST_CASE(a_closed_workplace_lays_its_workers_off_and_says_when) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 30);
+  World& w = f.w();
+  BuildingId mill = kNone;
+  for (const auto& b : w.buildings)
+    if (b.name == "Lumber Mill") mill = b.id;
+  f.me().workplace = mill;
+  const PersonId me = f.me().id;
+  for (int d = 0; d < kDaysPerYear * 2 && w.person(me).alive(); ++d) {
+    w.building(mill).open = false; // keep it shut until the job market runs
+    w.building(mill).condition = 0;
+    f.sim.stepDay();
+    if (w.person(me).workplace != mill) break;
+  }
+  if (w.person(me).alive()) {
+    CHECK(w.person(me).workplace != mill);
+    CHECK(w.person(me).laidOffOn != kNone);
+  }
+}

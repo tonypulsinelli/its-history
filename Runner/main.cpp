@@ -315,6 +315,7 @@ int main(int argc, char** argv) {
     }
     slurp("life_events.json", src.lifeEvents);    // optional: without it, text only
     slurp("achievements.json", src.achievements); // optional: data-driven grant rules
+    slurp("town.json", src.town);                 // optional: landmark ids for conditions
     std::string err;
     if (!sim.loadNarrative(src, err)) {
       std::fprintf(stderr, "narrative error: %s\n", err.c_str());
