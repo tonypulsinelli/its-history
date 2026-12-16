@@ -11,6 +11,7 @@
 #include "IHAnimCatalogSubsystem.h"
 #include "IHCharacter.h"
 #include "IHLocomotionComponent.h"
+#include "IHPlayerBodyComponent.h"
 #include "Kismet/GameplayStatics.h"
 
 #include "Lib/IHAnimInclude.h"
@@ -119,6 +120,8 @@ void UIHAnimRouterComponent::BeginPlay()
 	// ih.anim.mm 1: Motion Matching locomotion (ANM-03), off by default. Read once here;
 	// turning it on later adds the component through the cvar's change callback.
 	if (UIHLocomotionComponent::IsEnabledByCVar()) UIHLocomotionComponent::EnsureOn(Cast<AIHCharacter>(GetOwner()));
+	// ANM-10 first-playable body (ih.anim.body, player by default); it decides itself when to show.
+	UIHPlayerBodyComponent::EnsureOn(Cast<AIHCharacter>(GetOwner()));
 	Resolve();
 }
 
