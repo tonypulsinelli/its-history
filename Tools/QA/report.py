@@ -245,6 +245,21 @@ def main():
         p(f"- Time-skip wall time (runs on a worker thread in UE): median {f(med([s[0] for s in skips]),2)} s, "
           f"worst {f(worst[0],2)} s for a {worst[1]}-year gap ({worst[2]} seed {worst[3]} after life {worst[4]}). "
           "Includes QA invariant checks every 13 weeks.")
+    budgets = {}
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "Unreal", "budgets.json")) as bf:
+            budgets = json.load(bf).get("sim", {})
+    except (OSError, ValueError):
+        pass
+    saveChecked = any(int(r.get("save_checks") or 0) > 0 for r in runs)
+    if budgets and skips:
+        perYear = [s[0] / s[1] for s in skips if s[1] >= 10]  # short gaps are mostly fixed cost
+        worstPer = max(perYear) if perYear else 0.0
+        over = worst[0] > budgets.get("skipSecondsWorst", 1e9) or worstPer > budgets.get("skipSecondsPerYear", 1e9)
+        p(f"- Budget (`Unreal/budgets.json` sim): skip under {budgets.get('skipSecondsWorst')} s worst and "
+          f"{budgets.get('skipSecondsPerYear')} s per gap year (gaps of 10+ years); this sweep: {f(worst[0],2)} s worst, "
+          f"{f(worstPer,3)} s per gap year: **{'OVER' if over else 'within'}**"
+          + (" (inflated: this sweep ran the save check, which doubles skip cost; re-measure with --no-save-check)" if saveChecked else "") + ".")
     yrs = [(float(r["wall_s"]) / max(1, int(r["years"])), r) for r in runs]
     if yrs:
         p(f"- Whole-run cost: median {f(med([y[0] * 1000 for y in yrs]),1)} ms per simulated year, worst "
