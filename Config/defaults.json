@@ -1,0 +1,366 @@
+{
+  "town": {
+    "startYear": 1,
+    "yearPrefix": "Year ",
+    "initialHouseholds": 34,
+    "houses": 46,
+    "maxHouses": 120,
+    "schoolMinChildren": 6,
+    "workplaces": [
+      {
+        "name": "Hollow Creek Farms",
+        "jobSlots": 20,
+        "wageMultiplier": 0.85,
+        "minEducation": 0,
+        "minPopulationToOpen": 0
+      },
+      {
+        "name": "Lumber Mill",
+        "jobSlots": 12,
+        "wageMultiplier": 1,
+        "minEducation": 0.1,
+        "minPopulationToOpen": 25
+      },
+      {
+        "name": "Corner Store",
+        "jobSlots": 6,
+        "wageMultiplier": 0.95,
+        "minEducation": 0.2,
+        "minPopulationToOpen": 30
+      },
+      {
+        "name": "Diner",
+        "jobSlots": 5,
+        "wageMultiplier": 0.9,
+        "minEducation": 0,
+        "minPopulationToOpen": 35
+      },
+      {
+        "name": "Clinic",
+        "jobSlots": 4,
+        "wageMultiplier": 1.5,
+        "minEducation": 0.7,
+        "minPopulationToOpen": 60
+      },
+      {
+        "name": "Newspaper",
+        "jobSlots": 3,
+        "wageMultiplier": 1.2,
+        "minEducation": 0.6,
+        "minPopulationToOpen": 70
+      },
+      {
+        "name": "Auto Shop",
+        "jobSlots": 8,
+        "wageMultiplier": 1.1,
+        "minEducation": 0.3,
+        "minPopulationToOpen": 45
+      }
+    ]
+  },
+  "population": {
+    "adultAge": 18,
+    "elderAge": 61,
+    "schoolStartAge": 5,
+    "schoolEndAge": 18,
+    "retireAge": 65,
+    "maxAge": 105,
+    "mortalityBase": 0.002,
+    "gompertzA": 5e-05,
+    "gompertzB": 0.085,
+    "infantMortality": 0.02,
+    "maternalMortality": 0.006,
+    "illnessMortalityFearScale": 0,
+    "immigrationFamiliesPerYear": 0.9,
+    "immigrationMinPopulation": 12,
+    "immigrationFullPopulation": 60,
+    "emigrationHomelessPerYear": 0.12,
+    "emigrationFearPerYear": 0.02,
+    "emigrationPovertyPerYear": 0.03
+  },
+  "social": {
+    "interactionsPerWeek": 2,
+    "householdWeight": 4,
+    "peerWeight": 2,
+    "neighborWeight": 1,
+    "romanceSeekWeight": 2,
+    "affinityStep": 0.05,
+    "familiarityStep": 0.03,
+    "compatibilityScale": 1,
+    "argumentBaseChance": 0.08,
+    "enemyThreshold": -0.4,
+    "friendThreshold": 0.45,
+    "opinionDecayPerYear": 0.04
+  },
+  "romance": {
+    "minAge": 18,
+    "maxAgeGapYears": 12,
+    "attractionMinAffinity": 0.2,
+    "romanceStep": 0.07,
+    "courtingThreshold": 0.35,
+    "bondThreshold": 0.7,
+    "weddingChancePerYear": 0.35,
+    "breakupAffinity": -0.15,
+    "breakupChancePerYear": 0.05,
+    "fertileMinAge": 18,
+    "fertileMaxAge": 44,
+    "conceptionChancePerWeek": 0.025,
+    "crowdedConceptionMultiplier": 0.45,
+    "pregnancyDays": 273,
+    "baseDesiredChildren": 4.6,
+    "traitInheritanceNoise": 0.12
+  },
+  "economy": {
+    "baseWagePerWeek": 10,
+    "livingCostPerMemberPerWeek": 2.2,
+    "taxRate": 0.15,
+    "houseRepairCostPerPoint": 1.5,
+    "publicRepairCostPerPoint": 2,
+    "newHouseCost": 900,
+    "rebuildHouseCost": 450,
+    "schoolEducationPerWeek": 0.0019,
+    "startingWealthPerHousehold": 120,
+    "startingTreasury": 800
+  },
+  "buildings": {
+    "decayOccupiedPerWeek": 0.05,
+    "decayEmptyPerWeek": 0.06,
+    "repairPerWeek": 0.25,
+    "maintainTarget": 85,
+    "ruinBelow": 20,
+    "emptyLotBelow": 5
+  },
+  "knowledge": {
+    "gossipChance": 0.35,
+    "gossipMinSignificance": 0.35,
+    "witnessHouseholdShare": 1,
+    "memoryMinFamiliarity": 0.3,
+    "memoryFadePerYear": 0.03,
+    "strongEventFadeResist": 0.6,
+    "storyChancePerYear": 0.5,
+    "storyRetention": 0.65,
+    "storyWarp": 0.35,
+    "storyMinStrength": 0.08,
+    "maxMemoriesPerPerson": 40,
+    "recordLegibleBelowCondition": 25,
+    "slipWitnessSuspicion": 0.15,
+    "scandalOpinionHit": 0.12,
+    "insultOpinionHit": 0.03
+  },
+  "legacy": {
+    "headstoneBaseChance": 0.25,
+    "headstonePerMourner": 0.15,
+    "headstoneWealthBonus": 0.2,
+    "hatedThreshold": -0.3,
+    "defaceChanceIfHated": 0.5,
+    "headstoneDecayPerYear": 0.6,
+    "archiveRecordDecayPerYear": 0.4,
+    "houseRecordDecayPerYear": 1.2,
+    "newOccupantDiscardChance": 0.3,
+    "maxNewspaperItemsPerYear": 6,
+    "newspaperWorkplace": "Newspaper"
+  },
+  "reincarnation": {
+    "gapBuckets": [
+      {
+        "minYears": 2,
+        "maxYears": 14,
+        "weight": 18
+      },
+      {
+        "minYears": 15,
+        "maxYears": 40,
+        "weight": 60
+      },
+      {
+        "minYears": 41,
+        "maxYears": 60,
+        "weight": 14
+      },
+      {
+        "minYears": 61,
+        "maxYears": 80,
+        "weight": 8
+      }
+    ],
+    "minGapYears": 2,
+    "maxGapYears": 80,
+    "unfinishedThreadPull": 0.85,
+    "weightDescendant": 2,
+    "weightRemembersYou": 1.5,
+    "birthWindowYears": 1,
+    "causalRules": [
+      {
+        "id": "own_father",
+        "achievement": "Your Own Father",
+        "enabled": true,
+        "relation": "parent",
+        "deceasedSex": "male",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": ""
+      },
+      {
+        "id": "own_mother",
+        "achievement": "Your Own Mother",
+        "enabled": true,
+        "relation": "parent",
+        "deceasedSex": "female",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": "childbirth"
+      },
+      {
+        "id": "own_grandchild",
+        "achievement": "Your Own Grandchild",
+        "enabled": true,
+        "relation": "grandparent",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": ""
+      }
+    ]
+  },
+  "culture": {
+    "baseline": 0.5,
+    "driftToBaselinePerYear": 0.04,
+    "maxChangePerYear": 0.04,
+    "romancePerWedding": 0.02,
+    "romancePerFailedBond": 0.006,
+    "fearPerSabotage": 0.006,
+    "fearPerFeud": 0.01,
+    "prosperityFromEmployment": 0.1,
+    "memoryPerRecord": 0.004,
+    "trustPerFriendship": 0.0004
+  },
+  "achievements": {
+    "extinctionMinPlayerShare": 0.5,
+    "extinctionWindowYears": 60,
+    "extinctionEpilogueYears": 100,
+    "extinctionMinFailedBonds": 3,
+    "dynastyShare": 0.5,
+    "legendHops": 4,
+    "ghostTownPopulation": 20,
+    "ordinaryLifeAge": 75
+  },
+  "names": {
+    "female": ["Amber", "Angela", "Ashley", "Brittany", "Carly", "Dana", "Denise", "Emma", "Erin", "Gina", "Heather", "Jenny", "Jessica", "Kayla", "Kelly", "Kim", "Lisa", "Maya", "Megan", "Michelle", "Nicole", "Paige", "Rachel", "Renee", "Sarah", "Shannon", "Stacy", "Tara", "Tina", "Zoe"],
+    "male": ["Aaron", "Brandon", "Brian", "Chad", "Chris", "Cody", "Corey", "Dale", "Derek", "Dustin", "Eric", "Gary", "Jake", "Jason", "Jeff", "Josh", "Kevin", "Kyle", "Luis", "Marcus", "Matt", "Mike", "Nate", "Ryan", "Scott", "Shane", "Travis", "Troy", "Tyler", "Wade"],
+    "family": ["Abernathy", "Bell", "Calloway", "Dunn", "Ellery", "Finch", "Garrow", "Hale", "Ives", "Jessop", "Kettle", "Lowry", "Marsh", "Nash", "Ortiz", "Pike", "Quill", "Reyes", "Sutter", "Thorne", "Udall", "Vance", "Whitlock", "Yoder"]
+  },
+  "player": {
+    "actionsPerWeek": 3,
+    "sabotageRomanceHit": 0.2,
+    "sabotageAffinityHit": 0.12,
+    "sabotageCaughtBase": 0.08,
+    "sabotageBreakupChance": 0.2,
+    "sabotageRepeatResistance": 1
+  },
+  "health": {
+    "frailtyEffect": 1,
+    "medicineEffect": 0.4,
+    "npcMedicineBase": 0.3,
+    "npcMedicineScale": 0.5,
+    "noClinicMedicineFactor": 0.4,
+    "playerMedicineDays": 364,
+    "accidentPerYear": 0.0015,
+    "accidentCausedByOtherShare": 0.35,
+    "violenceThreshold": -0.75,
+    "violencePerEnemyPerYear": 0.004,
+    "killingOpinionHit": 0.5,
+    "playerRiskDeathChance": 0.2,
+    "clinicWorkplace": "Clinic"
+  },
+  "rebirthChoice": {
+    "enabled": true,
+    "omensPerLife": 4,
+    "choices": 3,
+    "omenPool": [
+      {
+        "id": "beloved",
+        "kind": "friends",
+        "param": 8,
+        "text": "Be loved by eight friends at once."
+      },
+      {
+        "id": "sworn_enemy",
+        "kind": "enemy",
+        "param": 0,
+        "text": "Make an enemy who would see you buried."
+      },
+      {
+        "id": "vows",
+        "kind": "married",
+        "param": 0,
+        "text": "Take vows before the whole town."
+      },
+      {
+        "id": "heir",
+        "kind": "child",
+        "param": 3,
+        "text": "Bring three children into the world."
+      },
+      {
+        "id": "old_bones",
+        "kind": "age",
+        "param": 80,
+        "text": "See eighty winters."
+      },
+      {
+        "id": "ink",
+        "kind": "diaries",
+        "param": 25,
+        "text": "Fill twenty-five diaries with your days."
+      },
+      {
+        "id": "own_grave",
+        "kind": "past_headstone",
+        "param": 0,
+        "text": "Stand where your old bones lie."
+      },
+      {
+        "id": "own_hand",
+        "kind": "past_record",
+        "param": 0,
+        "text": "Read words written by a hand that was once yours."
+      },
+      {
+        "id": "own_name",
+        "kind": "past_story",
+        "param": 0,
+        "text": "Hear yourself spoken of by someone who never met you."
+      },
+      {
+        "id": "old_roof",
+        "kind": "home_again",
+        "param": 0,
+        "text": "Sleep again under an old roof."
+      }
+    ]
+  },
+  "pacing": {
+    "referenceLifeYears": 80,
+    "defaultPreset": "Standard",
+    "presets": [
+      {
+        "name": "Brisk",
+        "realHoursPerLife": 12
+      },
+      {
+        "name": "Standard",
+        "realHoursPerLife": 18
+      },
+      {
+        "name": "Unhurried",
+        "realHoursPerLife": 24
+      }
+    ]
+  }
+}

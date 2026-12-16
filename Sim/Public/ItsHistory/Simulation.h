@@ -1,0 +1,178 @@
+#pragma once
+// The public face of the simulation core. An engine (UE5) or the headless
+// runner owns one Simulation, calls step() on its clock, and drives the
+// player's character through PlayerApi.
+#include "ItsHistory/World.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace ih {
+
+class Simulation;
+class PlayerApi;
+
+// Decides for the player's current character. In the game this is backed by
+// player input and free will; in the headless runner by a scripted policy.
+class PlayerAgent {
+public:
+  virtual ~PlayerAgent() = default;
+  // Called once per simulated week while the player's character is alive.
+  virtual void takeTurn(PlayerApi& api) { (void)api; }
+  // Called every simulated day, after the day's births and deaths, while the
+  // character is alive. For things that must happen on an exact day (a real
+  // player can act at any moment; the runner's policies use this).
+  virtual void onDay(PlayerApi& api) { (void)api; }
+  // Would the character accept a pair bond with `other`?
+  virtual bool acceptsBond(const World& w, const Person& self, const Person& other) = 0;
+  // Is the character trying for a child this week?
+  virtual bool wantsChild(const World& w, const Person& self) = 0;
+  // Only when this life's omens were all fulfilled: pick the next birth. The
+  // candidates are expecting mothers; return an index, or -1 to leave it to fate.
+  virtual int chooseBirth(const World& w, const std::vector<PersonId>& mothers) {
+    (void)w;
+    (void)mothers;
+    return -1;
+  }
+};
+
+// One entry of the Notebook: ink (usable in dialogue) or pencil (past life only).
+struct NotebookEntry {
+  FactId fact = kNone;
+  bool ink = false;
+  KnowledgeSource source = KnowledgeSource::Lived; // valid when ink
+  std::string text;
+};
+
+// A story an NPC tells about someone who is gone.
+struct Story {
+  bool exists = false;
+  PersonId teller = kNone;
+  PersonId subject = kNone;
+  double impression = 0.0; // as the teller holds it
+  double truth = 0.0;      // the subject's actual reputation at death
+  int hops = 0;
+  bool wrong = false;      // the story's feeling contradicts the truth
+  std::string text;
+};
+
+// Traces of the player's past lives present in the town right now.
+struct Echoes {
+  struct Rememberer { PersonId who; PersonId remembers; double impression; double strength; int hops; };
+  std::vector<Rememberer> rememberers;
+  std::vector<RecordId> records;     // legible records about or by past selves
+  std::vector<RecordId> headstones;
+  std::vector<BuildingId> homes;     // houses past selves lived in, still standing
+  std::vector<PersonId> livingDescendants;
+};
+
+class IH_API PlayerApi {
+public:
+  PlayerApi(Simulation& sim) : sim_(sim) {}
+  World& world();
+  Person& self();
+  bool alive() const;
+  int actionsLeft() const;
+
+  // --- social verbs (each costs one action) ------------------------------
+  bool befriend(PersonId target);
+  bool insult(PersonId target);
+  bool flirt(PersonId target);
+  // Spread rumors between a couple or courting pair. The player must know one of them.
+  bool sabotage(PersonId a, PersonId b);
+  // Talk about a fact. Fails (no action spent) unless the character holds it
+  // from a this-life source: knowledge gating.
+  bool tellFact(PersonId target, FactId fact);
+
+  // --- life verbs ---------------------------------------------------------
+  // Keep taking medicine for health.playerMedicineDays (cuts illness risk).
+  void takeMedicine();
+  RecordId writeDiary(const std::string& text);              // kept at home
+  RecordId writeDeadLetter(const std::string& text, int deliverYear); // town archive
+  // Inks a record's facts if it is legible. Private papers in a house can only
+  // be read by its residents, or by anyone once it is abandoned. Whether the
+  // character is physically there is the engine's call.
+  bool readRecord(RecordId record);
+  // Ask `teller` about `subject`. Only works for someone the character has
+  // heard of in this life. May earn "Wrong About Me".
+  Story hearStory(PersonId teller, PersonId subject);
+  // Let `teller` tell the story they most want to tell (how a new life first
+  // hears about past selves).
+  Story hearStoryFrom(PersonId teller);
+  void visitHeadstone(RecordId headstone);                    // may earn "Here Lies Me"
+  // Act on past-life knowledge the character can't explain (a "slip").
+  bool actOnPastLife(FactId fact, const std::vector<PersonId>& witnesses);
+  // Do something dangerous today (climb the mill roof, swim the quarry). At most
+  // once per day; the sim rolls health.playerRiskDeathChance and, if it goes
+  // wrong, the character dies in an accident (DeathKind::Accident), which a
+  // causal loop accepts. Returns true if it killed the character. This is the
+  // legitimate way to court a same-day death; the outcome is the sim's.
+  // Like die(), may create a person (a near-term birth): don't hold a Person&.
+  bool takeRisk(const std::string& what);
+  // End this life now, for a death the game itself has already decided (e.g.
+  // the character walked into traffic). bySuicide = the player chose it: then it
+  // is DeathKind::Suicide and never satisfies a causal loop. Otherwise it is an
+  // accident. It can never be "childbirth", which only the sim decides. The game
+  // must not report a death the player chose as an accident.
+  // A near-term pregnancy is delivered first, which creates a person: don't
+  // hold a Person& across this call.
+  void die(const std::string& cause, bool bySuicide);
+
+  // --- knowledge ----------------------------------------------------------
+  bool canDiscuss(FactId fact) const;
+  std::vector<NotebookEntry> notebook() const;
+  // Designer/debug view of every trace of past lives, whether or not the
+  // character knows of it. Not for gameplay: it ignores knowledge gating.
+  Echoes echoes() const;
+
+private:
+  Story tellStory(PersonId teller, size_t memoryIndex);
+  bool spend();
+  Simulation& sim_;
+};
+
+struct StepReport {
+  int births = 0, deaths = 0;
+};
+
+class IH_API Simulation {
+public:
+  Simulation(const SimConfig& cfg, uint64_t seed);
+  ~Simulation();
+
+  // Builds the founding town (households, houses, institutions).
+  void generateTown();
+  // Starts a run: the player's first life is the next child born in town.
+  // Steps the sim until that birth. Returns the soul id.
+  SoulId startRun(PlayerAgent* agent);
+
+  // Advances one day: births on their due day, illness, accidents. Every 7th
+  // day also runs the weekly systems (the player's scripted turn, social life,
+  // economy, buildings, the afterlife) and every 364th the yearly ones. The
+  // live game drives this at the pace of a PacePreset (realSecondsPerSimDay).
+  void stepDay();
+  // Advances to the end of the current week. The time-skip runs on this.
+  void step();
+  void stepYears(int years);
+  // In the afterlife: run the time-skip until the soul is reborn or the run ends.
+  // Returns true if reborn.
+  bool resolveAfterlife();
+
+  World& world() { return *world_; }
+  const World& world() const { return *world_; }
+  RunState state() const { return world_->runState; }
+  PlayerAgent* agent() { return world_->agent; }
+  void setAgent(PlayerAgent* a) { world_->agent = a; }
+  PlayerApi& player() { return *api_; }
+  SoulId playerSoul() const { return world_->playerSoul; }
+  uint64_t stateHash() const { return hashWorld(*world_); }
+
+private:
+  void weekly();
+  std::unique_ptr<World> world_;
+  std::unique_ptr<PlayerApi> api_;
+
+};
+
+} // namespace ih

@@ -1,0 +1,247 @@
+// Reincarnation: the gap roll, which birth the soul takes, and causal loops.
+#include "Systems.h"
+
+#include <algorithm>
+#include <cmath>
+
+namespace ih {
+namespace sys {
+
+static bool matchesRelation(const World& w, const std::string& relation, PersonId dead, PersonId mother, PersonId father) {
+  if (relation == "parent") return mother == dead || father == dead;
+  if (relation == "grandparent") {
+    for (PersonId par : {mother, father}) {
+      if (par == kNone) continue;
+      const Person& p = w.person(par);
+      if (p.mother == dead || p.father == dead) return true;
+    }
+  }
+  return false;
+}
+
+static bool ruleApplies(const World& w, const CausalRuleDef& rule, const Person& dead) {
+  if (!rule.enabled) return false;
+  if (rule.deceasedSex == "male" && dead.sex != Sex::Male) return false;
+  if (rule.deceasedSex == "female" && dead.sex != Sex::Female) return false;
+  for (const auto& c : rule.excludedCauses)
+    if (c == dead.causeOfDeath) return false;
+  if (rule.excludeSuicide && (dead.suicide || dead.deathKind == DeathKind::Suicide)) return false;
+  if (!rule.requiredDeathKind.empty() && rule.requiredDeathKind != toString(dead.deathKind)) return false;
+  (void)w;
+  return true;
+}
+
+int rollGapYears(World& w, PersonId deadId) {
+  const auto& rc = w.cfg.reincarnation;
+  std::vector<double> weights;
+  for (const auto& b : rc.gapBuckets) weights.push_back(b.weight);
+  const int bi = w.rng.weighted(weights);
+  int gap = rc.minGapYears;
+  if (bi >= 0) gap = w.rng.range(rc.gapBuckets[size_t(bi)].minYears, rc.gapBuckets[size_t(bi)].maxYears);
+  // Unfinished threads pull the gap shorter.
+  const Person& dead = w.person(deadId);
+  int threads = 0;
+  for (PersonId c : dead.children)
+    if (w.person(c).alive() && w.person(c).ageYears(w.today) < 18) {
+      ++threads;
+      break;
+    }
+  for (PersonId c : w.contacts(deadId)) {
+    const Person& o = w.person(c);
+    if (!o.alive()) continue;
+    const Opinion* mine = w.opinion(deadId, c);
+    if (mine && mine->romance >= 0.6) ++threads; // a spouse or great love
+    if (mine && mine->affinity <= w.cfg.social.enemyThreshold) ++threads; // a sworn enemy
+  }
+  threads = std::min(threads, 3);
+  gap = int(std::lround(double(gap) * std::pow(rc.unfinishedThreadPull, threads)));
+  return std::max(rc.minGapYears, std::min(rc.maxGapYears, gap));
+}
+
+static void incarnate(World& w, PersonId child) {
+  RebirthPlan plan = w.rebirth;
+  Soul& s = w.soul(plan.soul);
+  Person& p = w.person(child);
+  p.soul = s.id;
+  s.current = child;
+  s.incarnations.push_back(child);
+  s.lastGapYears = plan.previous == kNone ? 0 : (w.today - plan.deathDay) / kDaysPerYear;
+  s.lastCausalRule = plan.causalRule;
+  s.lastBirthChosen = plan.chosenByPlayer;
+  s.life = LedgerTotals{};
+  w.rebirth = RebirthPlan{};
+  w.runState = RunState::Alive;
+  // A private fact: only the soul knows. Nobody witnesses it.
+  w.addFact(FactKind::Reincarnation, 0.0,
+            "A soul returned as " + w.nameOf(child) +
+                (plan.causalRule.empty() ? "" : " (" + plan.causalRule + ")"),
+            {child}, s.id);
+  onIncarnated(w, child);
+  if (!plan.causalRule.empty()) {
+    for (const auto& r : w.cfg.reincarnation.causalRules)
+      if (r.id == plan.causalRule) grant(w, s.id, r.achievement);
+  }
+}
+
+void onPlayerDeath(World& w, PersonId deadId) {
+  const Person& dead = w.person(deadId);
+  Soul& s = w.soul(dead.soul);
+  for (const auto& k : dead.knowledge) s.pastLifeFacts.push_back(k.fact);
+  std::sort(s.pastLifeFacts.begin(), s.pastLifeFacts.end());
+  s.pastLifeFacts.erase(std::unique(s.pastLifeFacts.begin(), s.pastLifeFacts.end()), s.pastLifeFacts.end());
+  s.current = kNone;
+
+  RebirthPlan plan;
+  plan.active = true;
+  plan.soul = s.id;
+  plan.previous = deadId;
+  plan.choiceUnlocked = s.rebirthChoiceUnlocked;
+  s.rebirthChoiceUnlocked = false;
+  plan.deathDay = w.today;
+  w.runState = RunState::Afterlife;
+
+  // Causal loops first: conditions fixed and testable, no dice.
+  for (const auto& rule : w.cfg.reincarnation.causalRules) {
+    if (!ruleApplies(w, rule, dead)) continue;
+    // Children born today (e.g. the deceased died in childbirth).
+    if (rule.minDaysBeforeBirth <= 0) {
+      for (PersonId id : w.living) {
+        const Person& c = w.person(id);
+        if (c.birthDay != w.today || !c.alive() || c.soul != kNone) continue;
+        if (matchesRelation(w, rule.relation, deadId, c.mother, c.father)) {
+          plan.causalRule = rule.id;
+          plan.forcedNewborn = id;
+          break;
+        }
+      }
+    }
+    if (plan.forcedNewborn != kNone) break;
+    // Unborn children.
+    for (PersonId id : w.living) {
+      const Person& m = w.person(id);
+      if (m.pregnancyDue == kNone) continue;
+      // A birth due earlier this week is delivered later in the same tick:
+      // count it as dying on the birth day.
+      const int daysBefore = std::max(0, m.pregnancyDue - w.today);
+      if (daysBefore < rule.minDaysBeforeBirth || daysBefore > rule.maxDaysBeforeBirth) continue;
+      if (matchesRelation(w, rule.relation, deadId, id, m.pregnancyFather)) {
+        plan.causalRule = rule.id;
+        plan.forcedMother = id;
+        break;
+      }
+    }
+    if (plan.forcedMother != kNone) break;
+  }
+
+  if (plan.causalRule.empty()) {
+    plan.gapYears = rollGapYears(w, deadId);
+    plan.earliestBirth = w.today + plan.gapYears * kDaysPerYear;
+  } else {
+    plan.gapYears = 0;
+    plan.earliestBirth = w.today;
+  }
+  plan.latestBirth = w.today + w.cfg.reincarnation.maxGapYears * kDaysPerYear;
+  w.rebirth = plan;
+  if (plan.forcedNewborn != kNone) incarnate(w, plan.forcedNewborn);
+}
+
+void onBirth(World& w, PersonId child) {
+  const RebirthPlan& plan = w.rebirth;
+  if (!plan.active) return;
+  const PersonId mother = w.person(child).mother;
+  if (plan.forcedMother != kNone) {
+    if (mother == plan.forcedMother) incarnate(w, child);
+    return;
+  }
+  if (plan.chosenMother != kNone && mother == plan.chosenMother && w.today >= plan.earliestBirth) incarnate(w, child);
+}
+
+static double candidateWeight(const World& w, const Soul& s, PersonId mother) {
+  const auto& rc = w.cfg.reincarnation;
+  double weight = 1.0;
+  const PersonId father = w.person(mother).pregnancyFather;
+  bool descendant = false, remembers = false;
+  for (PersonId past : s.incarnations) {
+    for (PersonId par : {mother, father}) {
+      if (par == kNone) continue;
+      if (par == past || w.isDescendantOf(par, past, 8)) descendant = true;
+      for (const auto& m : w.person(par).memories)
+        if (m.subject == past && m.strength >= 0.3) remembers = true;
+    }
+  }
+  if (descendant) weight *= rc.weightDescendant;
+  if (remembers) weight *= rc.weightRemembersYou;
+  return weight;
+}
+
+void weeklyAfterlife(World& w) {
+  RebirthPlan& plan = w.rebirth;
+  if (!plan.active || w.runState != RunState::Afterlife) return;
+  if (plan.forcedMother != kNone) {
+    const Person& m = w.person(plan.forcedMother);
+    if (m.alive() && m.pregnancyDue != kNone) return; // waiting for the birth
+    // The loop broke (miscarriage, mother died): fall back to the normal roll.
+    plan.forcedMother = kNone;
+    plan.causalRule.clear();
+    plan.gapYears = plan.previous != kNone ? rollGapYears(w, plan.previous) : 0;
+    plan.earliestBirth = plan.deathDay + plan.gapYears * kDaysPerYear;
+  }
+  if (w.today < plan.earliestBirth) return;
+  if (plan.chosenMother != kNone) {
+    const Person& m = w.person(plan.chosenMother);
+    if (!m.alive() || m.pregnancyDue == kNone) {
+      plan.chosenMother = kNone;
+      plan.chosenByPlayer = false;
+    }
+  }
+  if (plan.chosenMother == kNone && w.today > plan.latestBirth) {
+    // Nobody to be born as, up to the cap: the run ends. The soul can no longer
+    // return, but a dwindling town plays out its last years unseen first, so
+    // checkExtinction can still settle whether it died out.
+    plan.epilogue = true;
+    if (w.population() > 0 && w.today < plan.latestBirth + w.cfg.achievements.extinctionEpilogueYears * kDaysPerYear)
+      return;
+    w.runState = RunState::Ended;
+    w.runEnd = RunEnd::NoBirths;
+    plan.active = false;
+    w.addFact(FactKind::Town, 0.0, "No child was born for the soul to return as", {}, plan.soul);
+    return;
+  }
+  if (plan.chosenMother == kNone) {
+    const Day window = Day(w.cfg.reincarnation.birthWindowYears * kDaysPerYear);
+    std::vector<PersonId> candidates;
+    std::vector<double> weights;
+    const Soul& s = w.soul(plan.soul);
+    for (PersonId id : w.living) {
+      const Person& m = w.person(id);
+      if (m.pregnancyDue == kNone || m.pregnancyDue > w.today + window || m.pregnancyDue > plan.latestBirth) continue;
+      candidates.push_back(id);
+      weights.push_back(candidateWeight(w, s, id));
+    }
+    // Omens fulfilled: the player picks among the likeliest few. Wait (up to one
+    // birth window past the gap) for a full set of choices to be expecting.
+    if (plan.choiceUnlocked && w.agent && int(candidates.size()) < w.cfg.rebirthChoice.choices &&
+        w.today < plan.earliestBirth + window && w.today < plan.latestBirth)
+      return;
+    if (plan.choiceUnlocked && w.agent && !candidates.empty()) {
+      std::vector<size_t> order(candidates.size());
+      for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+      std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return weights[a] > weights[b]; });
+      std::vector<PersonId> offered;
+      for (size_t i = 0; i < order.size() && int(offered.size()) < w.cfg.rebirthChoice.choices; ++i)
+        offered.push_back(candidates[order[i]]);
+      const int choice = w.agent->chooseBirth(w, offered);
+      if (choice >= 0 && choice < int(offered.size())) {
+        plan.chosenMother = offered[size_t(choice)];
+        plan.chosenByPlayer = true;
+      }
+    }
+    if (plan.chosenMother == kNone) {
+      const int pick = w.rng.weighted(weights);
+      if (pick >= 0) plan.chosenMother = candidates[size_t(pick)];
+    }
+  }
+}
+
+} // namespace sys
+} // namespace ih

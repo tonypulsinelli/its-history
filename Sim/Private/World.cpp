@@ -1,0 +1,229 @@
+#include "ItsHistory/World.h"
+
+#include <algorithm>
+#include <cstring>
+
+namespace ih {
+
+PersonId World::addPerson(Person p) {
+  p.id = PersonId(people.size());
+  // Stable appearance seed: depends only on the world seed and the id, never on
+  // the RNG stream, so the character library can rebuild faces from a save.
+  p.seed = mix64(seed ^ mix64(uint64_t(p.id) + 1));
+  people.push_back(std::move(p));
+  contacts_.emplace_back();
+  knowIndex_.emplace_back();
+  return people.back().id;
+}
+
+HouseholdId World::addHousehold(const std::string& familyName, BuildingId home, double wealth) {
+  Household h;
+  h.id = HouseholdId(households.size());
+  h.familyName = familyName;
+  h.home = home;
+  h.wealth = wealth;
+  households.push_back(h);
+  if (home != kNone) building(home).occupant = h.id;
+  return h.id;
+}
+
+LifeStage World::stageOf(const Person& p) const {
+  const double age = p.ageYears(today);
+  if (age < 4) return LifeStage::Infant;
+  if (age < 13) return LifeStage::Child;
+  if (age < cfg.population.adultAge) return LifeStage::Adolescent;
+  if (age < cfg.population.elderAge) return LifeStage::Adult;
+  return LifeStage::Elder;
+}
+
+void World::refreshLiving() {
+  living.clear();
+  for (const auto& p : people)
+    if (p.alive()) living.push_back(p.id);
+}
+
+uint64_t World::dirKey(PersonId from, PersonId to) { return (uint64_t(uint32_t(from)) << 32) | uint32_t(to); }
+
+uint64_t World::pairKey(PersonId a, PersonId b) { return a < b ? dirKey(a, b) : dirKey(b, a); }
+
+Opinion* World::opinion(PersonId from, PersonId to) {
+  auto it = opinions_.find(dirKey(from, to));
+  return it == opinions_.end() ? nullptr : &it->second;
+}
+
+const Opinion* World::opinion(PersonId from, PersonId to) const {
+  auto it = opinions_.find(dirKey(from, to));
+  return it == opinions_.end() ? nullptr : &it->second;
+}
+
+Opinion& World::touch(PersonId from, PersonId to) {
+  auto key = dirKey(from, to);
+  auto it = opinions_.find(key);
+  if (it != opinions_.end()) return it->second;
+  contacts_[size_t(from)].push_back(to);
+  Opinion& o = opinions_[key];
+  o.lastContact = today;
+  return o;
+}
+
+const std::vector<PersonId>& World::contacts(PersonId p) const { return contacts_[size_t(p)]; }
+
+double World::reputation(PersonId p) const {
+  double sum = 0, weight = 0;
+  for (PersonId other : contacts_[size_t(p)]) {
+    const Opinion* o = opinion(other, p);
+    if (!o) continue;
+    sum += o->affinity * o->familiarity;
+    weight += o->familiarity;
+  }
+  return weight > 0 ? sum / weight : 0.0;
+}
+
+FactId World::addFact(FactKind kind, double significance, const std::string& text,
+                      const std::vector<PersonId>& actors, SoulId causedBy) {
+  Fact f;
+  f.id = FactId(facts.size());
+  f.day = today;
+  f.kind = kind;
+  f.significance = significance;
+  f.text = text;
+  f.actors = actors;
+  f.causedBySoul = causedBy;
+  facts.push_back(f);
+  if (onFact) onFact(facts.back());
+  return f.id;
+}
+
+const KnownFact* World::knowledgeOf(PersonId p, FactId f) const {
+  const auto& idx = knowIndex_[size_t(p)];
+  auto it = idx.find(f);
+  if (it == idx.end()) return nullptr;
+  return &people[size_t(p)].knowledge[it->second];
+}
+
+bool World::knows(PersonId p, FactId f) const { return knowledgeOf(p, f) != nullptr; }
+
+void World::learn(PersonId p, FactId f, KnowledgeSource src) {
+  if (p == kNone || f == kNone) return;
+  auto& idx = knowIndex_[size_t(p)];
+  if (idx.count(f)) return;
+  Person& who = people[size_t(p)];
+  idx[f] = who.knowledge.size();
+  who.knowledge.push_back(KnownFact{f, src, today});
+  // Learning of a scandal changes how you see whoever caused it.
+  const Fact& fact = facts[size_t(f)];
+  if ((fact.kind == FactKind::Sabotage || fact.kind == FactKind::Insult || fact.kind == FactKind::Killing) &&
+      !fact.actors.empty()) {
+    const PersonId culprit = fact.actors[0];
+    if (culprit != p && culprit != kNone) {
+      const double hit = fact.kind == FactKind::Sabotage ? cfg.knowledge.scandalOpinionHit
+                         : fact.kind == FactKind::Killing ? cfg.health.killingOpinionHit
+                                                          : cfg.knowledge.insultOpinionHit;
+      Opinion& o = touch(p, culprit);
+      o.affinity = o.affinity - hit < -1.0 ? -1.0 : o.affinity - hit;
+      if (o.familiarity < 0.1) o.familiarity = 0.1;
+      touch(culprit, p);
+    }
+  }
+}
+
+void World::witness(FactId f, const std::vector<PersonId>& extra) {
+  const Fact& fact = facts[size_t(f)];
+  std::vector<PersonId> ids = fact.actors;
+  ids.insert(ids.end(), extra.begin(), extra.end());
+  for (PersonId a : ids) {
+    if (a < 0 || a >= PersonId(people.size()) || !people[size_t(a)].alive()) continue;
+    learn(a, f, KnowledgeSource::Lived);
+    if (cfg.knowledge.witnessHouseholdShare > 0) {
+      const HouseholdId hh = people[size_t(a)].household;
+      if (hh != kNone)
+        for (PersonId m : households[size_t(hh)].members) learn(m, f, KnowledgeSource::Lived);
+    }
+  }
+}
+
+RecordId World::addRecord(RecordKind kind, PersonId subject, PersonId author, BuildingId location,
+                          const std::string& text, const std::vector<FactId>& factIds) {
+  Record r;
+  r.id = RecordId(records.size());
+  r.kind = kind;
+  r.subject = subject;
+  r.author = author;
+  r.location = location;
+  r.writtenOn = today;
+  r.text = text;
+  r.facts = factIds;
+  records.push_back(r);
+  thisYear.recordsWritten++;
+  return r.id;
+}
+
+std::string World::nameOf(PersonId id) const {
+  if (id == kNone) return "nobody";
+  return people[size_t(id)].fullName();
+}
+
+bool World::isDescendantOf(PersonId p, PersonId ancestor, int maxDepth) const {
+  if (p == kNone || ancestor == kNone || maxDepth <= 0) return false;
+  const Person& x = people[size_t(p)];
+  if (x.mother == ancestor || x.father == ancestor) return true;
+  return isDescendantOf(x.mother, ancestor, maxDepth - 1) || isDescendantOf(x.father, ancestor, maxDepth - 1);
+}
+
+bool World::closeKin(PersonId a, PersonId b) const {
+  if (a == b) return true;
+  const Person& x = people[size_t(a)];
+  const Person& y = people[size_t(b)];
+  if (x.mother == b || x.father == b || y.mother == a || y.father == a) return true;
+  if (x.mother != kNone && (x.mother == y.mother)) return true;
+  if (x.father != kNone && (x.father == y.father)) return true;
+  if (isDescendantOf(a, b, 3) || isDescendantOf(b, a, 3)) return true;
+  // first cousins share a grandparent
+  auto grands = [&](const Person& p) {
+    std::vector<PersonId> g;
+    for (PersonId par : {p.mother, p.father})
+      if (par != kNone) {
+        g.push_back(people[size_t(par)].mother);
+        g.push_back(people[size_t(par)].father);
+      }
+    return g;
+  };
+  auto gx = grands(x), gy = grands(y);
+  for (PersonId g : gx)
+    if (g != kNone && std::find(gy.begin(), gy.end(), g) != gy.end()) return true;
+  return false;
+}
+
+static inline uint64_t hd(double d) {
+  // Quantize so the hash is stable while still catching divergence.
+  return uint64_t(int64_t(d * 1e6));
+}
+
+uint64_t hashWorld(const World& w) {
+  uint64_t h = 0xC0FFEEull;
+  auto add = [&](uint64_t v) { h = mix64(h ^ v); };
+  add(uint64_t(w.today));
+  for (auto s : w.rng.state) add(s);
+  for (const auto& p : w.people) {
+    add(uint64_t(p.id));
+    add(uint64_t(p.deathDay + 1));
+    add(uint64_t(p.partner + 1));
+    add(uint64_t(p.household + 1));
+    add(uint64_t(p.workplace + 1));
+    add(hd(p.education));
+    add(p.knowledge.size());
+    add(p.memories.size());
+    add(p.emigrated);
+  }
+  for (const auto& b : w.buildings) {
+    add(hd(b.condition));
+    add(uint64_t(b.occupant + 1));
+  }
+  for (const auto& r : w.records) add(hd(r.condition) ^ uint64_t(r.destroyed));
+  add(w.facts.size());
+  add(hd(w.treasury));
+  add(hd(w.culture.romance) ^ hd(w.culture.fear));
+  return h;
+}
+
+} // namespace ih

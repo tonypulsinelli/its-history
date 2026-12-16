@@ -1,0 +1,123 @@
+IT'S HISTORY - headless run. Seed 7, policy "saboteur".
+The town is founded (Year 1): 103 residents in 34 households.
+
+==================================================================
+LIFE 1: Nicole Abernathy, born Year 1 to Kim Abernathy and Chris Abernathy
+  Home: 2 Oak Avenue (well kept)
+==================================================================
+  [Year 15] Jessica Garrow and Corey Thorne split up amid ugly rumors
+  [Year 15] Nicole Abernathy was caught spreading rumors about Paige Jessop and Brandon Abernathy
+  [Year 15] Nicole Abernathy was caught spreading rumors about Paige Jessop and Brandon Abernathy
+  [Year 15] Paige Jessop and Brandon Abernathy split up amid ugly rumors
+  [Year 16] Kim Abernathy and Chris Abernathy moved into 98 New Road
+  [Year 16] Nicole Abernathy was caught spreading rumors about Zoe Ortiz and Shane Vance
+  [Year 16] Nicole Abernathy was caught spreading rumors about Zoe Ortiz and Shane Vance
+  [Year 20] Michelle Sutter and Wade Ortiz split up amid ugly rumors
+  [Year 22] Michelle Sutter and Wade Ortiz split up amid ugly rumors
+  [Year 39] Nicole Abernathy moved into 112 New Road
+  [Year 103] Nicole Abernathy died (Old age) at 102
+  ...and 706 more rumors and break-ups (--verbose to list)
+  Died Year 103, Old age, aged 102. Children: 0. Remembered by 45 people. Reputation -0.94.
+  Omens of this life (from the Almanac): [unmet: sworn_enemy] [unmet: ink] [met: old_bones] [unmet: vows]
+  No headstone.
+  This life: 325 bonds prevented, 43 couples broken up, 8877 sabotages, 0 diaries.
+  The soul drifts. (Rolled gap: 13 years.)
+
+  ---- 14 years later ----  (Year 103 to Year 117)
+  Population 46 -> 41. 3 births, 21 deaths, 6 weddings, 11 moved in, 0 left.
+    [Year 104] Dustin Finch died (Old age) at 103
+    [Year 104] Troy Finch died (Pneumonia) at 101
+    [Year 104] Jeff Dunn died (Influenza) at 95
+    [Year 105] Auto Shop closed down
+    [Year 106] 2 Church Lane is now an empty lot
+    [Year 106] 102 New Road is now an empty lot
+    [Year 107] Schoolhouse is now an empty lot
+    [Year 110] 12 Elm Street is now a ruin
+    [Year 111] 16 River Street is now a ruin
+    [Year 113] 4 Church Lane is now a ruin
+  Town culture: trust 0.27, romance 0.48, prosperity 0.81, fear 0.69, memory 0.91
+
+==================================================================
+LIFE 2: Renee Jessop, born Year 117 to Denise Jessop and Josh Jessop
+  Home: 10 Church Lane (well kept)
+==================================================================
+  Echoes of past lives found in this life:
+    Carly Vance remembers Nicole Abernathy (bitterly, knew them)
+    Jake Garrow remembers Nicole Abernathy (bitterly, knew them)
+    Travis Jessop remembers Nicole Abernathy (bitterly, knew them)
+    Amber Garrow remembers Nicole Abernathy (bitterly, knew them)
+    Matt Jessop remembers Nicole Abernathy (bitterly, knew them)
+    Zoe Finch remembers Nicole Abernathy (bitterly, knew them)
+    ...and 11 more who remember
+    Old home 98 New Road is well kept, the Garrow family lives there
+    Records: 0 diary pages, 3 archive entries
+  [Year 132] Renee Jessop was caught spreading rumors about Dana Dunn and Chad Sutter
+  [Year 132] Renee Jessop was caught spreading rumors about Dana Dunn and Chad Sutter
+  [Year 132] Renee Jessop was caught spreading rumors about Jessica Finch and Jason Dunn
+  [Year 132] Renee Jessop was caught spreading rumors about Dana Dunn and Chad Sutter
+  [Year 133] Denise Sutter and Dale Garrow split up amid ugly rumors
+  [Year 133] Jenny Abernathy and Tyler Abernathy split up amid ugly rumors
+  [Year 136] Rachel Sutter and Brian Garrow split up amid ugly rumors
+  [Year 140] Denise Sutter and Kevin Bell split up amid ugly rumors
+  [Year 218] Renee Jessop died (Old age) at 100
+  ...and 406 more rumors and break-ups (--verbose to list)
+  Died Year 218, Old age, aged 100. Children: 0. Remembered by 12 people. Reputation -0.03.
+  Omens of this life (from the Almanac): [unmet: own_name] [met: old_bones] [unmet: ink] [unmet: sworn_enemy]
+      | HERE LIES Renee Jessop
+      | Year 117 - Year 218
+      | Rest in peace
+  This life: 86 bonds prevented, 13 couples broken up, 4556 sabotages, 0 diaries.
+  The soul drifts. (Rolled gap: 27 years.)
+
+  ---- 71 years later ----  (Year 218 to Year 290)
+  Population 12 -> 0. 0 births, 10 deaths, 1 weddings, 0 moved in, 2 left.
+    [Year 221] 8 Main Street is now a ruin
+    [Year 223] 10 River Street is now a ruin
+    [Year 226] 8 Main Street is now an empty lot
+    [Year 226] 6 River Street is now a ruin
+    [Year 228] 10 River Street is now an empty lot
+    [Year 230] Shannon Sutter died (Old age) at 98
+    [Year 231] 6 River Street is now an empty lot
+    [Year 238] Shannon Abernathy died (Pneumonia) at 70
+    [Year 262] Josh Finch died (Heart failure) at 89
+    [Year 290] The last resident of the town is gone
+  Town culture: trust 0.49, romance 0.49, prosperity 0.25, fear 0.26, memory 0.65
+
+==================================================================
+RUN SUMMARY (Year 1 to Year 290)
+  Lives lived: 2. Run end: the town died out.
+  Achievements: [Ghost Town] [Extinction]
+  Failed pair bonds in the 60 years before the last birth (Year 210): 44, 42 of them your doing.
+  Across all lives: 0 children, 411 bonds prevented, 56 couples broken up, 0 diaries.
+  Population by decade:
+    Year 1     106 ####################################
+    Year 11    139 ################################################
+    Year 21    139 ################################################
+    Year 31    141 ################################################
+    Year 41    131 #############################################
+    Year 51    124 ###########################################
+    Year 61    114 #######################################
+    Year 71    105 ####################################
+    Year 81     92 ###############################
+    Year 91     73 #########################
+    Year 101    52 ##################
+    Year 111    39 #############
+    Year 121    39 #############
+    Year 131    36 ############
+    Year 141    40 #############
+    Year 151    30 ##########
+    Year 161    31 ##########
+    Year 171    26 #########
+    Year 181    21 #######
+    Year 191    18 ######
+    Year 201    19 ######
+    Year 211    17 #####
+    Year 221    11 ###
+    Year 231    10 ###
+    Year 241     8 ##
+    Year 251     7 ##
+    Year 261     7 ##
+    Year 271     2 
+    Year 281     2 
+  Simulated 289 years in 0.88 s (302 people ever lived, 6283 facts, 1028 records).
+  State hash: 8a484a1525673203

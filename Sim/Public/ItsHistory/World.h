@@ -1,0 +1,177 @@
+#pragma once
+// The complete simulation state. Everything a save file needs is in here.
+#include "ItsHistory/Config.h"
+#include "ItsHistory/Model.h"
+#include "ItsHistory/Random.h"
+
+#include <functional>
+#include <map>
+#include <unordered_map>
+#include <vector>
+
+namespace ih {
+
+class PlayerAgent;
+
+struct Courtship {
+  Day since = 0;
+  SoulId sabotagedBy = kNone; // last soul to sabotage this pair
+};
+
+// What happens to the player's soul after death, decided at the moment of death.
+struct RebirthPlan {
+  bool active = false;
+  SoulId soul = kNone;
+  PersonId previous = kNone;  // the incarnation that died
+  Day deathDay = 0;
+  int gapYears = 0;           // rolled gap (0 for causal loops)
+  Day earliestBirth = 0;      // candidate births must be on/after this
+  Day latestBirth = 0;        // give up after this (death + max gap)
+  // Causal loop: forced into this mother's current pregnancy.
+  std::string causalRule;
+  PersonId forcedMother = kNone;
+  PersonId forcedNewborn = kNone; // child already born on the death day
+  // Normal roll: the chosen pregnancy, once picked.
+  PersonId chosenMother = kNone;
+  bool choiceUnlocked = false; // the player picks among candidates (omens met)
+  bool chosenByPlayer = false;
+  // Nobody is left to be born as; the town plays out unseen before the run ends.
+  bool epilogue = false;
+};
+
+// Per-year counters feeding town culture and the history graph.
+struct YearCounters {
+  int births = 0, deaths = 0, bonds = 0, weddings = 0, breakups = 0;
+  int failedBonds = 0, sabotages = 0, feuds = 0, friendships = 0;
+  int immigrants = 0, emigrants = 0, recordsWritten = 0;
+};
+
+struct YearSnapshot {
+  int year = 0;
+  int population = 0;
+  YearCounters counters;
+  TownCulture culture;
+  int standingHouses = 0;
+  int ruinedBuildings = 0;
+};
+
+struct WorldStats {
+  int births = 0;
+  int deaths = 0;
+  int bonds = 0;
+  int weddings = 0;
+  int immigrants = 0;
+  int emigrants = 0;
+  Day lastBirth = 0;
+};
+
+// Declared (and exported) before the class so the friend below matches it.
+class World;
+IH_API uint64_t hashWorld(const World& w);
+
+class IH_API World {
+public:
+  SimConfig cfg;
+  Rng rng;
+  Day today = 0;
+
+  std::vector<Person> people;
+  std::vector<Household> households;
+  std::vector<Building> buildings;
+  std::vector<Record> records;
+  std::vector<Fact> facts;
+  std::vector<Soul> souls;
+  TownCulture culture;
+  double treasury = 0.0;
+  BuildingId school = kNone, townHall = kNone, cemetery = kNone;
+  bool clinicOpen = true; // refreshed yearly with the other openings
+  Day playerRiskDay = kNone; // last day the player took a risk (once a day)
+
+  std::map<uint64_t, Courtship> courtships; // ordered: deterministic iteration
+  std::map<uint64_t, Day> feuds;            // pairs who became enemies (pair key -> day)
+  std::vector<FailedBond> failedBonds;
+  std::map<uint64_t, Day> lastFailedBond; // pair -> day, so one pair counts once a year
+  struct SabotageHeat { int repeats = 0; Day last = 0; };
+  std::map<uint64_t, SabotageHeat> sabotageHeat; // pair -> how wary they are of rumors
+  RebirthPlan rebirth;
+  RunState runState = RunState::NotStarted;
+  RunEnd runEnd = RunEnd::None;
+  WorldStats stats;
+  YearCounters thisYear;
+  std::vector<YearSnapshot> history;
+  bool extinct = false;
+  SoulId playerSoul = kNone;
+  PlayerAgent* agent = nullptr; // not owned, not saved
+  int playerActionsUsed = 0;
+
+  // Living (present) people, rebuilt each tick, ordered by id.
+  std::vector<PersonId> living;
+
+  // Hook for engine/UI: called for every new fact.
+  std::function<void(const Fact&)> onFact;
+  // Hook for engine/UI: called when the player's soul earns an achievement.
+  std::function<void(SoulId, const std::string&)> onAchievement;
+
+  explicit World(const SimConfig& c, uint64_t worldSeed) : cfg(c), rng(worldSeed), seed(worldSeed) {}
+  uint64_t seed = 0; // the world seed, for derived per-entity seeds
+
+  PersonId addPerson(Person p); // assigns the id
+  HouseholdId addHousehold(const std::string& familyName, BuildingId home, double wealth);
+
+  // --- lookups -----------------------------------------------------------
+  Person& person(PersonId id) { return people[size_t(id)]; }
+  const Person& person(PersonId id) const { return people[size_t(id)]; }
+  Household& household(HouseholdId id) { return households[size_t(id)]; }
+  Building& building(BuildingId id) { return buildings[size_t(id)]; }
+  const Building& building(BuildingId id) const { return buildings[size_t(id)]; }
+  Record& record(RecordId id) { return records[size_t(id)]; }
+  Fact& fact(FactId id) { return facts[size_t(id)]; }
+  const Fact& fact(FactId id) const { return facts[size_t(id)]; }
+  Soul& soul(SoulId id) { return souls[size_t(id)]; }
+  const Soul& soul(SoulId id) const { return souls[size_t(id)]; }
+
+  int year() const { return cfg.town.startYear + today / kDaysPerYear; }
+  int yearOf(Day d) const { return cfg.town.startYear + (d >= 0 ? d / kDaysPerYear : (d - kDaysPerYear + 1) / kDaysPerYear); }
+  std::string yearLabel(Day d) const { return cfg.town.yearPrefix + std::to_string(yearOf(d)); }
+  std::string yearLabel() const { return yearLabel(today); }
+  LifeStage stageOf(const Person& p) const;
+  void refreshLiving();
+  int population() const { return int(living.size()); }
+
+  // --- relationships (directed) ------------------------------------------
+  Opinion* opinion(PersonId from, PersonId to);             // nullptr if none
+  const Opinion* opinion(PersonId from, PersonId to) const;
+  Opinion& touch(PersonId from, PersonId to);               // creates if needed
+  const std::vector<PersonId>& contacts(PersonId p) const;  // people `p` has an opinion of
+  double reputation(PersonId p) const; // familiarity-weighted mean affinity others hold
+
+  // --- facts and knowledge -----------------------------------------------
+  FactId addFact(FactKind kind, double significance, const std::string& text,
+                 const std::vector<PersonId>& actors, SoulId causedBy = kNone);
+  bool knows(PersonId p, FactId f) const;
+  const KnownFact* knowledgeOf(PersonId p, FactId f) const;
+  void learn(PersonId p, FactId f, KnowledgeSource src);
+  // Actors and their households learn the fact as lived experience.
+  void witness(FactId f, const std::vector<PersonId>& extraWitnesses = {});
+
+  // --- records -----------------------------------------------------------
+  RecordId addRecord(RecordKind kind, PersonId subject, PersonId author, BuildingId location,
+                     const std::string& text, const std::vector<FactId>& facts);
+
+  // --- helpers -----------------------------------------------------------
+  std::string nameOf(PersonId id) const;
+  bool isDescendantOf(PersonId p, PersonId ancestor, int maxDepth = 6) const;
+  bool closeKin(PersonId a, PersonId b) const; // siblings, parent/child, grand
+  static uint64_t pairKey(PersonId a, PersonId b); // unordered
+  static uint64_t dirKey(PersonId from, PersonId to);
+
+private:
+  std::unordered_map<uint64_t, Opinion> opinions_;
+  std::vector<std::vector<PersonId>> contacts_;
+  std::vector<std::unordered_map<FactId, size_t>> knowIndex_;
+  friend uint64_t hashWorld(const World& w);
+};
+
+IH_API uint64_t hashWorld(const World& w);
+
+} // namespace ih
