@@ -39,7 +39,7 @@ public class ItsHistoryUI : ModuleRules
 	// free functions (LifeLength: ih::realSecondsPerSimDay). Checked with nm on
 	// the standalone build. Always compiled.
 	static readonly string[] SimFreeLibSources = {
-		"AchievementCatalog", "BuildPanels", "ContentSafety", "LifeLength", "Settings", "Theme"
+		"AchievementCatalog", "BuildPanels", "ContentSafety", "GameplayCards", "LifeLength", "Settings", "Theme"
 	};
 
 	const bool bUseRawSim = false;
