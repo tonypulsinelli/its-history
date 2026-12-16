@@ -152,6 +152,18 @@ variation hashes the world seed, played day and house id (never `World::rng`).
   (0 for a windowless basement). Rooms with two windows can be evaluated per
   window. The sim provides occupied, asleep, upkeep and the house id.
 
+## Season and night grade (LGT-12)
+
+`LightState` carries a light colour grade on top of the per-life grade: `gradeShadowGain`
+and `gradeShadowSat` (moonlit blue, less colourful shadows at night), `gradeHighlightGain`
+(each season's highlight warmth: spring fresh, summer warm, autumn amber, winter cool, times
+a golden-hour warmth when the sun is low on a clear evening) and `gradeMidSat` (winter muted,
+autumn rich, a little less under heavy cloud). Tunables: `seasons[].gradeHighlight` /
+`gradeMidSat` and the `"grade"` object in lighting.json (gains are `[r, g, b]`, 1 = neutral).
+`AIHLightingAtmosphere` writes them to its post-process as ColorGainShadows,
+ColorSaturationShadows, ColorSaturationMidtones and ColorGainHighlights only; the life grade
+(AIHAtmosphere: overall saturation, contrast, tint, white balance, LUT) is never touched.
+
 ## Cards
 
 LGT-01 Wren Street at dawn, noon, dusk in 4 seasons · LGT-02 daily weather ·

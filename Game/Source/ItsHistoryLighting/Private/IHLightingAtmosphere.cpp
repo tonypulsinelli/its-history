@@ -143,6 +143,12 @@ void AIHLightingAtmosphere::BeginPlay()
 	P.AutoExposureSpeedUp = 1.5f;
 	P.bOverride_AutoExposureSpeedDown = true;
 	P.AutoExposureSpeedDown = 1.0f;
+	// LGT-12 season/night grade: only the shadows/midtones/highlights wheels, so the
+	// per-life grade (saturation, contrast, tint, white balance, LUT) stays AIHAtmosphere's.
+	P.bOverride_ColorGainShadows = true;
+	P.bOverride_ColorSaturationShadows = true;
+	P.bOverride_ColorSaturationMidtones = true;
+	P.bOverride_ColorGainHighlights = true;
 }
 
 void AIHLightingAtmosphere::SetLightOverride(int32 InSeason, float InHour, int32 InWeather)
@@ -197,6 +203,13 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 
 	NightAlpha = float(L.nightAlpha);
 	LightPost->Settings.AutoExposureBias = float(L.exposureBias) + 1.5f * Flash;
+	{
+		FPostProcessSettings& P = LightPost->Settings;
+		P.ColorGainShadows = FVector4(L.gradeShadowGain.r, L.gradeShadowGain.g, L.gradeShadowGain.b, 1.0);
+		P.ColorSaturationShadows = FVector4(L.gradeShadowSat, L.gradeShadowSat, L.gradeShadowSat, 1.0);
+		P.ColorSaturationMidtones = FVector4(L.gradeMidSat, L.gradeMidSat, L.gradeMidSat, 1.0);
+		P.ColorGainHighlights = FVector4(L.gradeHighlightGain.r, L.gradeHighlightGain.g, L.gradeHighlightGain.b, 1.0);
+	}
 	Snow = float(L.snowCover);
 	Wet = float(L.wet);
 	// Only draw the full-screen surface decals when there's something on the ground.
