@@ -149,7 +149,7 @@ void AIHVfxDirector::LoadAssets()
 	UStaticMesh* Quad = QuadMesh.IsNull() ? nullptr : QuadMesh.LoadSynchronous();
 	if (!Quad)
 	{
-		Quad = LoadObject<UStaticMesh>(nullptr, EnginePlanePath);
+		Quad = LoadObject<UStaticMesh>(nullptr, EnginePlanePath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	}
 	if (!LitMat || !SoftMat || !EchoMat)
 	{
