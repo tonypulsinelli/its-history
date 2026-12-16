@@ -9,6 +9,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "Engine/TimerHandle.h"
 #include "IHStreetDressing.generated.h"
 
 class UHierarchicalInstancedStaticMeshComponent;
@@ -50,12 +51,13 @@ protected:
 
 private:
 	UFUNCTION() void HandleStepped();
+	void RefreshFromTimer();
 
 	bool LoadDressing();
 	UIHSimSubsystem* GetSim() const;
 	void RebuildMesh(int32 MeshIndex, const TArray<uint32>& Placements, float Upkeep);
 
-	TUniquePtr<ihw::Dressing> Data;
+	TSharedPtr<ihw::Dressing> Data;   // shared, not unique: UHT's generated code only sees the forward declaration
 	uint32 LayerMask = 0;
 
 	UPROPERTY(Transient) TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Components; // by mesh index, null = missing mesh
@@ -63,4 +65,6 @@ private:
 	float BuiltUpkeep = -1.f;
 	int32 VisibleCount = 0;
 	double LastRefreshSeconds = -1.0;
+	bool bHaveSimState = false;
+	FTimerHandle RefreshTimer;
 };

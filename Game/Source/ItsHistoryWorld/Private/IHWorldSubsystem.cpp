@@ -17,6 +17,7 @@ void UIHWorldSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	if (CVarWorldDressing.GetValueOnGameThread() == 0 || FParse::Param(FCommandLine::Get(), TEXT("ihnodressing"))) return;
 	FActorSpawnParameters Params;
 	Params.Name = TEXT("IHStreetDressing");
+	Params.NameMode = FActorSpawnParameters::ESpawnActorNameMode::Requested;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	Dressing = InWorld.SpawnActor<AIHStreetDressing>(AIHStreetDressing::StaticClass(), FTransform::Identity, Params);
 }

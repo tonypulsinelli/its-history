@@ -10,6 +10,7 @@
 #include "ItsHistorySim.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "TimerManager.h"
 
 THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryWorld/Dressing.h"
@@ -40,15 +41,18 @@ UIHSimSubsystem* AIHStreetDressing::GetSim() const
 
 bool AIHStreetDressing::LoadDressing()
 {
-	const FString Candidates[] = {
-		FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/World/dressing_town.txt"),
-		FPaths::ProjectDir() / TEXT("../Data/World/dressing_town.txt"),
-	};
+	const FString Staged = FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/World/dressing_town.txt");
+	const FString Repo = FPaths::ProjectDir() / TEXT("../Data/World/dressing_town.txt");
+#if WITH_EDITOR
+	const FString Candidates[] = { Repo, Staged };   // the editor reads the repo, never a stale staged copy
+#else
+	const FString Candidates[] = { Staged, Repo };
+#endif
 	for (const FString& Path : Candidates)
 	{
 		FString Text;
 		if (!FFileHelper::LoadFileToString(Text, *Path)) continue;
-		Data = MakeUnique<ihw::Dressing>();
+		Data = MakeShared<ihw::Dressing>();
 		std::string Error;
 		if (!ihw::parse(std::string(TCHAR_TO_UTF8(*Text)), *Data, Error))
 		{
@@ -96,7 +100,7 @@ void AIHStreetDressing::BeginPlay()
 		C->SetStaticMesh(Mesh);
 		C->SetMobility(EComponentMobility::Movable);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->NumCustomDataFloats = 3;
+		C->SetNumCustomDataFloats(3);
 		if ((M.layer & SmallLayers) != 0u && SmallPropCullDistance > 0.f)
 		{
 			C->SetCullDistances(int32(SmallPropCullDistance * 0.8f), int32(SmallPropCullDistance));
@@ -116,6 +120,7 @@ void AIHStreetDressing::BeginPlay()
 
 void AIHStreetDressing::EndPlay(const EEndPlayReason::Type Reason)
 {
+	GetWorldTimerManager().ClearTimer(RefreshTimer);
 	if (UIHSimSubsystem* Sim = GetSim())
 	{
 		Sim->OnStepped.RemoveDynamic(this, &AIHStreetDressing::HandleStepped);
@@ -126,7 +131,21 @@ void AIHStreetDressing::EndPlay(const EEndPlayReason::Type Reason)
 void AIHStreetDressing::HandleStepped()
 {
 	const double Now = FPlatformTime::Seconds();
-	if (LastRefreshSeconds >= 0.0 && Now - LastRefreshSeconds < MinRefreshSeconds) return;
+	const double Since = Now - LastRefreshSeconds;
+	if (LastRefreshSeconds >= 0.0 && Since < MinRefreshSeconds)
+	{
+		// Throttled: make sure the last step of a burst still lands.
+		if (!GetWorldTimerManager().IsTimerActive(RefreshTimer))
+		{
+			GetWorldTimerManager().SetTimer(RefreshTimer, this, &AIHStreetDressing::RefreshFromTimer, float(MinRefreshSeconds - Since), false);
+		}
+		return;
+	}
+	Refresh();
+}
+
+void AIHStreetDressing::RefreshFromTimer()
+{
 	Refresh();
 }
 
@@ -143,9 +162,20 @@ void AIHStreetDressing::Refresh()
 		const TArray<FIHBuildingView> Buildings = Sim->GetBuildings();
 		// No buildings = no run yet, or the time-skip worker owns the sim: keep what stands
 		// (the preview state only for the very first build).
-		if (Buildings.Num() == 0 && BuiltUpkeep >= 0.f) return;
+		if (Buildings.Num() == 0 && BuiltUpkeep >= 0.f)
+		{
+			// Until a run exists, look again every few seconds (no step event fires before it).
+			if (!bHaveSimState && !GetWorldTimerManager().IsTimerActive(RefreshTimer))
+			{
+				GetWorldTimerManager().SetTimer(RefreshTimer, this, &AIHStreetDressing::RefreshFromTimer, 2.f, false);
+			}
+			return;
+		}
 		if (Buildings.Num() > 0)
 		{
+			const bool bFirstSimState = !bHaveSimState;
+			bHaveSimState = true;
+			if (bFirstSimState) BuiltUpkeep = -1.f;   // rewrite wear from the preview state
 			Upkeep = Sim->GetTownUpkeep();
 			TMap<FString, float> ByAddress;
 			for (const FIHBuildingView& B : Buildings)
@@ -176,6 +206,11 @@ void AIHStreetDressing::Refresh()
 		++Rebuilt;
 	}
 	if (bWearMoved) BuiltUpkeep = Upkeep;
+	if (!bHaveSimState && !GetWorldTimerManager().IsTimerActive(RefreshTimer))
+	{
+		// Built at the preview state: look for a run every few seconds (no step event fires before one).
+		GetWorldTimerManager().SetTimer(RefreshTimer, this, &AIHStreetDressing::RefreshFromTimer, 2.f, false);
+	}
 	if (Rebuilt > 0)
 	{
 		UE_LOG(LogItsHistory, Display, TEXT("IH_DRESSING upkeep %.2f: %d props shown, %d meshes rebuilt"), Upkeep, VisibleCount, Rebuilt);

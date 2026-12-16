@@ -1560,6 +1560,8 @@ def main(argv=None):
         return 0 if have == want else 1
     if args.runtime:
         args.all = True
+        if args.upkeep is not None or args.lot_wear is not None:
+            ap.error("--runtime always uses the rules' preview state; drop --upkeep / --lot-wear")
     doc = generate(args.street, args.all, args.rules, preview_upkeep=args.upkeep, preview_wear=args.lot_wear)
     path = write_doc(doc, args.out)
     if args.runtime:
