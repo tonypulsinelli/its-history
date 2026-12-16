@@ -54,6 +54,16 @@
 			]
 		},
 		{
+			"Name": "ItsHistoryBuild",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"ItsHistorySim"
+			]
+		},
+		{
 			"Name": "ItsHistoryUI",
 			"Type": "Runtime",
 			"LoadingPhase": "Default",
