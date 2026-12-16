@@ -22,6 +22,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "Camera/PlayerCameraManager.h"
 #include "GameFramework/HUD.h"
 #include "Materials/MaterialInstanceDynamic.h"
 
@@ -188,6 +189,8 @@ void AIHShotDirector::BuildWearProof()
 	constexpr int32 NumStages = UE_ARRAY_COUNT(Stages);
 	TSharedRef<FVector> Origin = MakeShared<FVector>(FVector::ZeroVector);
 	TSharedRef<float> Spacing = MakeShared<float>(1400.f);
+	// Spawned houses by stage, so each close-up can frame the real bounds (roofs differ per kit).
+	TSharedRef<TArray<TWeakObjectPtr<AActor>>> Houses = MakeShared<TArray<TWeakObjectPtr<AActor>>>();
 
 	Add(1.5f, TEXT("setup"), [=, this]()
 	{
@@ -240,7 +243,7 @@ void AIHShotDirector::BuildWearProof()
 		{
 			const float Len = *Spacing * NumStages + 4000.f;
 			AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(),
-				FTransform(FRotator::ZeroRotator, *Origin - FVector(*Spacing * (NumStages - 1) * 0.5f, 0.f, 0.f), FVector(Len / 100.f, (Footprint.Y + 6000.f) / 100.f, 1.f)));
+				FTransform(FRotator::ZeroRotator, *Origin - FVector(*Spacing * (NumStages - 1) * 0.5f, 0.f, 0.f), FVector(Len / 100.f, (Footprint.Y + 2.f * *Spacing * NumStages * 1.5f + 8000.f) / 100.f, 1.f)));
 			if (Ground)
 			{
 				Ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
@@ -264,7 +267,9 @@ void AIHShotDirector::BuildWearProof()
 			// Seen from the street side (-Y), +X runs right to left, so stages go toward -X to read new..empty left to right.
 			const FTransform T(FRotator::ZeroRotator, *Origin - FVector(*Spacing * i, 0.f, 0.f));
 			AIHBuildingActor* B = World->SpawnActorDeferred<AIHBuildingActor>(Class, T, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			Houses->SetNum(NumStages);
 			if (!B) continue;
+			(*Houses)[i] = B;
 			B->Kind = Kind;
 			B->ApplyView(V);
 			B->FinishSpawning(T);
@@ -289,7 +294,22 @@ void AIHShotDirector::BuildWearProof()
 		const FString Name = FString::Printf(TEXT("wear_%d_%s"), i + 1, Stages[i].Name);
 		Add(0.5f, TEXT("frame ") + Name, [=, this]()
 		{
-			if (Cam()) Cam()->SetView(*Origin - FVector(*Spacing * i, 0.f, -150.f), 65.f, -14.f, *Spacing * 1.25f, true);
+			FVector Focus = *Origin - FVector(*Spacing * i, 0.f, -150.f);
+			float Dist = *Spacing * 1.25f;
+			if (AActor* H = Houses->IsValidIndex(i) ? (*Houses)[i].Get() : nullptr)
+			{
+				FVector BoxOrigin, BoxExtent;
+				H->GetActorBounds(true, BoxOrigin, BoxExtent);
+				if (!BoxExtent.IsNearlyZero())
+				{
+					// Fit the whole house (roof and chimney included) with a margin, whatever its height.
+					const float Fov = PC() && PC()->PlayerCameraManager ? PC()->PlayerCameraManager->GetFOVAngle() : 40.f;
+					const float HalfFov = FMath::DegreesToRadians(FMath::Clamp(Fov, 15.f, 120.f) * 0.5f);
+					Focus = BoxOrigin;
+					Dist = FMath::Max(BoxExtent.Size() * 1.15f / FMath::Tan(HalfFov), 800.f);
+				}
+			}
+			if (Cam()) Cam()->SetView(Focus, 65.f, -14.f, Dist, true);
 		});
 		Add(3.0f, Name, [=, this]() { Shot(Name); });
 	}
