@@ -316,6 +316,7 @@ private:
 	FString PickedPieceId;
 	bool bTagPositionSet = false;
 	bool bTagCentered = false; // the staged preview: no cursor to follow
+	bool bStagingPreview = false; // set only while StagePreview hands over its context
 	FVector2D TagPosition = FVector2D::ZeroVector;
 
 	// Code layout (null with a designer tree).

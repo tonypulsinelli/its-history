@@ -16,6 +16,10 @@
 #include "Misc/Paths.h"
 
 #include "Lib/IhUILibInclude.h"
+// ihb::check() collides with UE's check() macro (Misc/AssertionMacros.h).
+// This file never calls ihb::check itself; the guard only lets Edit.h parse.
+#pragma push_macro("check")
+#undef check
 IH_UI_LIB_BEGIN
 #include "ItsHistoryBuild/Catalog.h"
 #include "ItsHistoryBuild/Edit.h"
@@ -23,6 +27,7 @@ IH_UI_LIB_BEGIN
 #include "ItsHistoryBuild/Plan.h"
 #include "ItsHistoryUI/BuildViewModels.h"
 IH_UI_LIB_END
+#pragma pop_macro("check")
 
 #define LOCTEXT_NAMESPACE "ItsHistoryUI"
 
@@ -240,6 +245,7 @@ void UIhBuildBuyScreen::NativeOnInitialized()
 void UIhBuildBuyScreen::NativeOnActivated()
 {
 	Super::NativeOnActivated();
+	EnsureData(); // first open: load the catalog (ReloadBuildData rebuilds)
 	Rebuild();
 }
 
@@ -323,6 +329,10 @@ void UIhBuildBuyScreen::SetBuildContext(const ihb::Plan& InPlan, const ihb::Buil
 	State->Plan = InPlan;
 	State->Who = InWho;
 	State->bHasContext = true;
+	if (!bStagingPreview)
+	{
+		bTagCentered = false;
+	}
 	if (State->Selected != 0 && State->Plan.indexOf(State->Selected) < 0)
 	{
 		State->Selected = 0;
@@ -376,6 +386,7 @@ void UIhBuildBuyScreen::SetHoveredPlacement(FString PieceId, int32 X, int32 Y, i
 	}
 	State->Hovered = ihb::Action::place(Id, X, Y, Floor, EdgeSide, Rot);
 	State->bHasHovered = true;
+	bTagCentered = false; // a real cursor again: the tag follows it
 	Rebuild();
 }
 
@@ -388,6 +399,7 @@ void UIhBuildBuyScreen::SetHoveredDemolish(int32 PieceUid)
 	}
 	State->Hovered = ihb::Action::demolish(static_cast<uint32>(PieceUid));
 	State->bHasHovered = true;
+	bTagCentered = false;
 	Rebuild();
 }
 
@@ -446,7 +458,9 @@ void UIhBuildBuyScreen::StagePreview()
 	State->Hovered = ihb::Action::place("pool_large", 1, 4);
 	State->bHasHovered = true;
 	bTagCentered = true;
+	bStagingPreview = true;
 	SetBuildContext(PreviewPlan, PreviewWho);
+	bStagingPreview = false;
 }
 
 // --- view models ------------------------------------------------------------------------------
@@ -460,6 +474,11 @@ void UIhBuildBuyScreen::Rebuild()
 	ShownTag = FIhPlacementTagVM();
 	ShownPiece = FIhInspectPieceVM();
 	bShownPiece = false;
+	if (State && !State->bDataTried)
+	{
+		ReloadBuildData(); // loads the CSVs, then calls Rebuild again
+		return;
+	}
 	if (!State || !State->bDataLoaded)
 	{
 		SetTextIf(HeadingText, LOCTEXT("BuildNoData", "Build"));

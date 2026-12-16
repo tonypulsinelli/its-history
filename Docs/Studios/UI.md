@@ -667,3 +667,16 @@ selected (strong amber Echo). The tag sits near the centre in the preview.
   in `availability()`.
 - `check()` leaves `cost` / `buildDays` at 0 when the spot is refused, so the
   tag shows the catalog's list price then (`PlacementTagVM::priced = false`).
+
+### UE compile rules for the Build headers
+
+- `ItsHistoryBuild/Edit.h` declares `ihb::check(...)`, which UE's `check()`
+  macro (Misc/AssertionMacros.h) mangles. Any UE file that includes `Edit.h`
+  or `BuildViewModels.h` after CoreMinimal must wrap the includes in
+  `#pragma push_macro("check")` / `#undef check` ... `#pragma pop_macro("check")`
+  (see `IhBuildBuyScreen.cpp`). The Lib wrappers only see `HAL/Platform.h`
+  and don't need it.
+- `ItsHistoryUI.Build.cs` compiles Libs/Build into this module only while no
+  `ItsHistoryBuild` module exists (`ShouldCompileBuildLib`). If Build later
+  adds a module that compiles Libs/Build itself, ItsHistoryUI must depend on it
+  and stop compiling its own copy, or monolithic builds get duplicate symbols.

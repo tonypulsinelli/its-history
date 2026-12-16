@@ -126,9 +126,8 @@ void UIhButton::SetLabel(const FText& InLabel)
 		if (LabelText)
 		{
 			LabelText->SetText(Label);
-	// An Entry card's content is laid over it; an empty label takes no room.
-	LabelText->SetVisibility(Look == EIhButtonLook::Entry && Label.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 		}
+		Restyle(); // the label's visibility depends on it being empty
 	}
 }
 
@@ -331,6 +330,8 @@ void UIhButton::Restyle()
 	LabelText->SetFont(Font(this, LabelRole, LabelSize, LabelWeight));
 	LabelText->SetColorAndOpacity(FSlateColor(Tone(P, LabelTone)));
 	LabelText->SetJustification(Align == HAlign_Center ? ETextJustify::Center : ETextJustify::Left);
+	// An Entry card's content is laid over it; an empty label takes no room.
+	LabelText->SetVisibility(Look == EIhButtonLook::Entry && Label.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 
 	const bool bHint = !bKeyCap && !Hint.IsEmpty();
 	HintText->SetText(bHint ? Hint : FText::GetEmpty());

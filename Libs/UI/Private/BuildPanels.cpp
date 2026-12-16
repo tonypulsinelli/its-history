@@ -46,6 +46,23 @@ std::string buildNameOfId(const ihb::Catalog& cat, const std::string& id) {
   return d ? pieceDisplayName(*d) : id;
 }
 
+// Money the player holds: never "Free", and never below zero.
+std::string buildWealthMoney(double wealth) {
+  std::string s = formatBuildMoney(wealth < 0 ? 0.0 : wealth);
+  if (s == "Free") s = "$0";
+  return s;
+}
+
+// "a small pool" / "an upstairs room": the name mid-sentence.
+std::string buildWithArticle(const std::string& name) {
+  if (name.empty()) return "something";
+  std::string n = name;
+  if (n.size() > 1 && n[0] >= 'A' && n[0] <= 'Z' && !(n[1] >= 'A' && n[1] <= 'Z')) n[0] = char(n[0] - 'A' + 'a');
+  const char c = n[0];
+  const bool vowel = c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u';
+  return (vowel ? "an " : "a ") + n;
+}
+
 std::string buildPermitTag(int fee, int days) {
   return "Permit " + formatBuildMoney(double(fee)) + ", " + formatBuildDays(days);
 }
@@ -97,7 +114,7 @@ BuildEchoVM buildEchoFor(const ihb::Echo& e, const ihb::Catalog& cat) {
   v.missing = e.missing;
   v.note = "Only you feel this.";
   if (e.missing) {
-    v.text = v.strong ? "You built a " + buildNameOfId(cat, e.def) + " here once. It's gone."
+    v.text = v.strong ? "You built " + buildWithArticle(buildNameOfId(cat, e.def)) + " here once. It's gone."
                       : "Something is missing here.";
   } else if (v.strong) {
     v.text = "You built this.";
@@ -296,8 +313,7 @@ BuyCatalogVM buildBuyCatalog(const ihb::Catalog& cat, const ihb::Rules& rules, c
     vm.available += tab.available;
   }
   vm.anyAvailable = vm.available > 0;
-  vm.wealthTag = formatBuildMoney(who.wealth < 0 ? 0.0 : who.wealth);
-  if (vm.wealthTag == "Free") vm.wealthTag = "$0";
+  vm.wealthTag = buildWealthMoney(who.wealth);
   if (who.ageYears < rules.teenAge) {
     vm.heading = "Build";
     vm.subheading = buildRefusalCopy(ihb::Refusal::TooYoung);
@@ -345,7 +361,11 @@ PlacementTagVM buildPlacementTag(const ihb::Catalog& cat, const ihb::Rules& rule
   vm.refund = v.cost < 0;
   vm.buildDays = v.buildDays;
   const ihb::PieceDef* listed = vm.demolish ? nullptr : buildDefOf(cat, act.def);
-  if (vm.priced || !listed) {
+  if (!vm.priced && !listed) {
+    // A refused demolish or an unknown piece: no price to show (never "Free").
+    vm.costTag.clear();
+    vm.daysTag = vm.demolish ? std::string("Instant") : std::string();
+  } else if (vm.priced) {
     vm.costTag = formatBuildMoney(v.cost);
     vm.daysTag = vm.demolish ? std::string("Instant") : formatBuildDays(v.buildDays);
   } else {
@@ -371,7 +391,7 @@ PlacementTagVM buildPlacementTag(const ihb::Catalog& cat, const ihb::Rules& rule
                   formatBuildDays(v.permitDays) + " to wait.";
     else if (v.refusal == ihb::Refusal::CantAfford)
       vm.reason = "You can't afford it: " + formatBuildMoney(vm.totalDue) + ", and you have " +
-                  formatBuildMoney(who.wealth < 0 ? 0.0 : who.wealth) + ".";
+                  buildWealthMoney(who.wealth) + ".";
     else if (!vm.blockerName.empty() &&
              (v.refusal == ihb::Refusal::Occupied || v.refusal == ihb::Refusal::HoldsUp ||
               v.refusal == ihb::Refusal::NotInYard))

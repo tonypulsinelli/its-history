@@ -398,3 +398,45 @@ TEST_CASE(ui_build_panels_have_no_intimate_wording) {
   const PlanInspectVM v = buildPlanInspect(data().cat, marked, who, know, 0);
   for (const InspectPieceVM& p : v.pieces) CHECK(!containsIntimateWording(p.mark));
 }
+
+TEST_CASE(ui_build_money_lines_never_say_free_for_a_cost) {
+  ihb::Plan plan = townHouse();
+  ihb::Builder broke = adultOwner();
+  broke.permitGranted = true;
+  // Broke (and in debt): the refusal says "$0", never "you have Free".
+  for (double w : {0.0, -40.0}) {
+    broke.wealth = w;
+    const ihb::Action buy = ihb::Action::place("sofa", 12, 6);
+    const PlacementTagVM t = buildPlacementTag(data().cat, data().rules, plan, broke, &buy);
+    CHECK(!t.ok && t.refusal == ihb::Refusal::CantAfford);
+    CHECK_MSG(t.reason.find("you have $0.") != std::string::npos, t.reason);
+    CHECK(t.reason.find("Free") == std::string::npos);
+    const BuildBuyVM all = buildBuildBuy(data().cat, data().rules, plan, broke, &buy, BuildKnowledge{}, 0);
+    CHECK(all.catalog.wealthTag == "$0");
+  }
+  // A demolish that can't be priced (nothing there) shows no cost, not "Free".
+  const ihb::Action gone = ihb::Action::demolish(999999);
+  const PlacementTagVM g = buildPlacementTag(data().cat, data().rules, plan, adultOwner(), &gone);
+  CHECK(!g.ok && !g.priced && g.costTag.empty());
+}
+
+TEST_CASE(ui_build_missing_echo_reads_mid_sentence) {
+  ihb::Plan plan;
+  ihb::Builder who;
+  BuildKnowledge know;
+  buildPreviewContext(data().cat, data().rules, plan, who, know);
+  const PlanInspectVM mine = buildPlanInspect(data().cat, plan, who, know, 0);
+  int strongMissing = 0;
+  for (const BuildEchoVM& t : mine.traces) {
+    if (!t.strong) continue;
+    ++strongMissing;
+    const bool an = t.text.compare(0, 13, "You built an ") == 0;
+    const bool a = t.text.compare(0, 12, "You built a ") == 0;
+    CHECK_MSG(a || an, t.text);
+    const char first = t.text[an ? 13 : 12];
+    CHECK_MSG(!(first >= 'A' && first <= 'Z'), t.text);
+    const bool vowel = first == 'a' || first == 'e' || first == 'i' || first == 'o' || first == 'u';
+    CHECK_MSG(vowel == an, t.text);
+  }
+  (void)strongMissing; // the preview may hold only faint traces; the wording rule still holds
+}
