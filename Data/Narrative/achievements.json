@@ -124,7 +124,7 @@
       "condition": "Loop marrows_bet fires: die by Drowning at the Falls on a witnessed dare (not suicide); the gap is fixed at twenty-six years and the soul takes the first birth after.",
       "simStatus": "needs_sim",
       "simNeeds": "Place of death, a dare verb or dare witness, and fixedGapYears in causal rules.",
-      "status": "proposal",
+      "status": "decided",
       "unlockText": "Twenty-six feet. Twenty-six years. Marrow says hi.",
       "causalLoop": "loop_marrows_bet"
     },
