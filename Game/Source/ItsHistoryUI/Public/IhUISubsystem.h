@@ -15,6 +15,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/SlateWrapperTypes.h"
+#include "Containers/Ticker.h"
 #include "IHSimSubsystem.h"
 #include "IHTypes.h"
 #include "IhUITypes.h"
@@ -487,6 +489,17 @@ private:
 	FIhTimeSkipVM LastTimeSkip;
 	FIhRebirthVM LastRebirth;
 	FDelegateHandle AccessibilityHandle;
+	// A full-screen menu (title, new run, settings, achievements) is the Menu
+	// layer's active screen: the HUD layers are hidden and gameplay cards wait.
+	// Polled (CommonUI removes a closed screen only after its transition).
+	bool TickMenuCover(float DeltaSeconds);
+	void SetMenuCover(bool bCover);
+	FTSTicker::FDelegateHandle MenuCoverTicker;
+	bool bMenuCover = false;
+	ESlateVisibility CoveredLayerVisibility[3] = { ESlateVisibility::Visible, ESlateVisibility::Visible, ESlateVisibility::Visible };
+	// OpenScreen covers at once; the poll may not uncover before this (CommonUI's transition).
+	double MenuCoverHoldUntil = 0.0;
+	static constexpr double MenuCoverHoldSeconds = 1.0;
 	FDelegateHandle SimReadyHandle;
 	FDelegateHandle FactNativeHandle;
 

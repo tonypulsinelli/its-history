@@ -739,7 +739,6 @@ The wheel's **Take a risk** verb (`EIHVerb::TakeRisk`) opens the same dare confi
 
 The subsystem calls are `GetDayPlan`, `PlanActivity`, `CancelPlanned`, `SetAutopilot` and `SetHabit`, all refused outside a living life. Habits are lifestyle and never a way to choose a death. Smoking and drinking shorten a life only a little (Tony), and no text says otherwise. Console: `ih.ui.open day`.
 
-
 ## 15. Settings and New run polish (UI-11)
 
 Logic in `Libs/UI` `SettingsMenu.h` (tests `ui_settings_*`, `ui_newrun_*`).
@@ -770,3 +769,21 @@ Logic in `Libs/UI` `SettingsMenu.h` (tests `ui_settings_*`, `ui_newrun_*`).
   (null if the UI module isn't loaded: use the default). Only the UI writes
   them (subsystem start-up and Settings > Apply). A value typed in the console
   outranks SetByCode, so later Applies are ignored for that variable until restart.
+
+## 17. Menus in front of the game (UI-14)
+
+From the PC shots (batch 17:09): the HUD showed through the title, and a
+season card sat on top of it.
+
+- While the Menu layer's active screen is the title, New run, Settings or
+  Achievements, `UIhUISubsystem` hides the Game, GameMenu and card (Modal)
+  layers (the HUD, Your day, the notebook, build-buy panels) and holds gameplay cards (`UIhGameplayBridge::SetHeld`).
+  A card already up is parked unanswered at the front of the queue and comes
+  back when the menu goes. The card layer sits above the menus, so without
+  this a card would cover them and take their input. Opening one of those
+  menus covers at once (the card layer is hidden too, so a parked card still
+  fading out never shows; batch 18:50 shot 13) and keeps the cover for up to
+  1 s, until CommonUI makes it the active screen or it closes. After that it is polled every
+  0.1 s, because CommonUI changes the active screen only after its transition.
+- Your day sits under the HUD's name card and above its needs panel
+  (460 x 590 at 24, 172 in 1080 layout units). Its lists scroll.
