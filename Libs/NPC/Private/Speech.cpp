@@ -100,7 +100,7 @@ std::string pickLine(const TalkBank& bank, Band band, bool reply, const std::map
 namespace {
 const char* kFeelingNames[] = {"loved", "liked", "neutral", "disliked", "hated"};
 const char* kLineKindNames[] = {"condolence", "condolenceReply", "weddingCongrats", "weddingCongratsReply",
-                                "greeting", "greetingReply", "farewell"};
+                                "greeting", "greetingReply", "farewell", "remember"};
 const char* kTimeNames[] = {"morning", "afternoon", "evening", "night"};
 const char* kSeasonNames[] = {"spring", "summer", "autumn", "winter"};
 

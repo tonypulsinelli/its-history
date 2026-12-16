@@ -369,7 +369,7 @@ inline ih::PersonId spouseAt(const TownEvent& e, ih::PersonId newlywed) {
 // condolences and wedding congratulations from npc_lines.json (about the
 // funeral's dead, or the newlywed's spouse); gossip from the sim's gossip bank.
 // Gossip with nothing worth telling falls back to small talk. Empty when
-// nothing fits (memories at the graveside are animation only). `withinDays`:
+// nothing fits. Graveside memories use npc_lines.json's remember bank, goodbyes its farewell bank. `withinDays`:
 // how recent gossip must be.
 inline std::string chatLine(ih::Simulation& sim, const Town& town, const TownDay& day, const Tuning& t, const TalkBank& bank,
                             const NpcLines& lines, int g, const ChatTurn& c, int withinDays) {
@@ -392,10 +392,25 @@ inline std::string chatLine(ih::Simulation& sim, const Town& town, const TownDay
     }
     topic = Talk::SmallTalk;
   } else if (topic == Talk::Remember) {
-    // gossip.json's Death lines are news ("the funeral is on the bluff"), wrong
-    // at the funeral itself: mourners remember without words until Narrative
-    // writes memories for the graveside.
-    return std::string();
+    // A graveside memory of the funeral's dead, by the speaker's feeling toward them.
+    if (!event || event->kind != EventKind::Funeral) return std::string();
+    const ih::PersonId dead = ih::PersonId(event->subject);
+    if (dead < 0 || dead >= n) return std::string();
+    const ih::Person& d = w.person(dead);
+    const bool child = d.ageYears(d.deathDay != ih::kNone ? d.deathDay : w.today) < 16.0;
+    // The sim clears `partner` at death and keeps `latePartner`: a widow remembers a spouse.
+    const ih::PersonId speaker = ih::PersonId(c.speaker);
+    const ih::Opinion* o = w.opinion(speaker, dead);
+    const Feeling feeling = w.person(speaker).latePartner == dead ? feelingOf(t, Band::Partner, o ? o->affinity : 0.0)
+                                                                  : feelingBetween(w, t, speaker, dead);
+    return pickNpcLine(lines, LineKind::Remember, feeling, child,
+                       aboutTokens(w, dead, ih::PersonId(c.listener)), salt);
+  } else if (topic == Talk::Farewell) {
+    const std::map<std::string, std::string> bye = {{"other_first", w.person(ih::PersonId(c.listener)).firstName}};
+    std::string line = pickNpcLine(lines, LineKind::Farewell, feelingBetween(w, t, ih::PersonId(c.speaker), ih::PersonId(c.listener)),
+                                   false, bye, salt);
+    if (!line.empty()) return line;
+    topic = Talk::SmallTalk;
   } else if (topic == Talk::Condole) {
     if (!event || event->kind != EventKind::Funeral) return std::string();
     return condoleLine(w, t, lines, ih::PersonId(event->subject), ih::PersonId(c.speaker), ih::PersonId(c.listener), c.reply, salt);

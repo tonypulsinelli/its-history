@@ -411,7 +411,7 @@ static void testReactions() {
 static void testChatter() {
   std::printf("conversations: one voice at a time, everyone agrees who it is\n");
   const Tuning tu = Tuning::defaults();
-  int spokenTurns = 0, gossip = 0, quiet = 0, repeats = 0, turns = 0, replies = 0, pairs = 0;
+  int spokenTurns = 0, gossip = 0, quiet = 0, repeats = 0, turns = 0, replies = 0, pairs = 0, farewells = 0;
   for (int day = 0; day < 7; ++day) {
     Town t = town(30, 21, day, Season::Summer, 0.0, 0.0);
     t.people[3].player = true;
@@ -435,6 +435,13 @@ static void testChatter() {
         CHECK(!t.people[size_t(c.listener)].player);
         repeats += c.speaker == lastSpeaker ? 1 : 0;
         lastSpeaker = c.speaker;
+        if (c.topic == Talk::Farewell) {
+          ++farewells;
+          CHECK(!c.reply);
+          bool lastSpoken = true;
+          for (const ChatTurn& later : gath.chat) lastSpoken = lastSpoken && (later.turn <= c.turn || later.topic == Talk::None);
+          CHECK_MSG(lastSpoken, "goodbye before the group's last words");
+        }
         // A reply answers the opener just before it, to the one who said it.
         if (c.reply) {
           ++replies;
@@ -468,6 +475,8 @@ static void testChatter() {
               gossip, replies, pairs, quiet, repeats);
   CHECK(spokenTurns > 50 && gossip > 0 && quiet > 0 && replies > 0 && pairs > 0);
   CHECK(repeats == 0); // nobody speaks two turns running, in pairs too
+  std::printf("  %d goodbyes\n", farewells);
+  CHECK(farewells > 0);
   // The conversation never changes the plan's hash.
   {
     Town t = town(30, 21, 2, Season::Summer, 0.0, 0.0);
