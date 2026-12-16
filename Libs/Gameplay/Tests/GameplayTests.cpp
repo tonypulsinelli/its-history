@@ -728,10 +728,14 @@ static void factMilestones() {
   CHECK(!factMilestone("Birth", {10, 3, 4}, me).fires);
   FactMilestone b = factMilestone("Birth", {21, 30, 10}, me);
   CHECK(b.fires && b.child == 21);
+  CHECK(b.with == 21 && b.other == -1); // OnMomentWith: the newborn
   CHECK(factMilestone("Birth", {22, 10, -1}, me).fires);
   CHECK(!factMilestone("Birth", {23, 30, 31}, me).fires);
   // Death: family only, never the player's own.
   CHECK(factMilestone("Death", {3}, me).fires);
+  CHECK(factMilestone("Death", {3}, me).with == 3);   // OnMomentWith: the deceased
+  CHECK(factMilestone("Death", {3}, me).other == -1); // {other_first} stays unfilled for loss
+  CHECK(factMilestone("Death", {50}, me).with == -1);
   CHECK(!factMilestone("Death", {50}, me).fires);
   CHECK(!factMilestone("Death", {10}, me).fires);
   // Omen: met (names the player) yes, planted (no actors) no.
@@ -739,7 +743,8 @@ static void factMilestones() {
   CHECK(!factMilestone("Omen", {}, me).fires);
   // Friendship/Bond/Wedding: the other actor.
   FactMilestone w = factMilestone("Wedding", {10, 77}, me);
-  CHECK(w.fires && w.other == 77);
+  CHECK(w.fires && w.other == 77 && w.with == 77);
+  CHECK(factMilestone("Omen", {10}, me).with == -1);
   CHECK(factMilestone("Bond", {77, 10}, me).other == 77);
   CHECK(!factMilestone("Friendship", {77, 78}, me).fires);
   CHECK(factEventName("Omen", "A sign came to pass: a flood") == "Fact.Omen");

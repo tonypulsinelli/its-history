@@ -103,6 +103,9 @@ struct FactMilestone {
   bool fires = false;
   int64_t other = -1; // Friendship/Bond/Wedding: the other person ({other_first})
   int64_t child = -1; // Birth: the newborn ({child})
+  // The other person the moment is about (Unreal's OnMomentWith), -1 = none:
+  // other for Friendship/Bond/Wedding, the newborn for Birth, the deceased for Death.
+  int64_t with = -1;
 };
 
 // kind = the sim FactKind name ("Birth", "Death", "Omen", "Friendship", ...),
@@ -112,6 +115,7 @@ struct FactMilestone {
 //  Omen: only a sign met (the fact names the player); planting has no actors.
 //  Friendship/Bond/Wedding: the player is an actor; other = the other actor.
 //  Anything else: the player is an actor.
+// `with` is set whenever the moment has another person (see FactMilestone).
 FactMilestone factMilestone(const std::string& kind, const std::vector<int64_t>& actors, const PlayerTies& ties);
 
 // The milestone event name for a sim fact: "Fact.<Kind>", except the sim's

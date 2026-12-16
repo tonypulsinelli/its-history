@@ -28,6 +28,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnBeatRequested, const FIHObliga
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnSeasonEnded, const FIHSeasonSummary&, Summary);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnActivityChanged, const FIHActivityView&, Activity);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnGameplayMoment, FName, Id, FText, Label);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FIHOnGameplayMomentWith, FName, Id, FText, Label, int32, OtherPersonId);
 
 UCLASS()
 class ITSHISTORYGAMEPLAY_API UIHGameplaySubsystem : public UGameInstanceSubsystem, public FTickableGameObject
@@ -110,6 +111,11 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Gameplay") FIHOnActivityChanged OnActivityChanged;
 	// Milestones (age and event), omens met, loop days, dares: the UI and audio cue on these.
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Gameplay") FIHOnGameplayMoment OnMoment;
+	// Fires right alongside OnMoment, for every moment, with the same Id and Label plus
+	// the sim person id of the other person in it, or -1: the friend, partner or spouse
+	// (first_friend, first_love, wedding), the newborn (child_born), the deceased (loss).
+	// For Cinematics, who frames the scene on that person.
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Gameplay") FIHOnGameplayMomentWith OnMomentWith;
 
 	// The loaded gameplay.json path ("" = built-in defaults).
 	const FString& GetConfigPath() const { return ConfigPath; }
@@ -142,7 +148,10 @@ private:
 	void DealBeat();
 	int32 CareerLevel() const;
 	// A milestone moment: Narrative's scene text when there is one, else the label.
-	void FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child);
+	// With = the other person for OnMomentWith (-1 = none).
+	void FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child, int32 With = -1);
+	// Broadcasts OnMoment, then OnMomentWith with the same Id and Label.
+	void BroadcastMoment(FName Id, const FText& Label, int32 OtherPersonId = -1);
 
 	UPROPERTY(Transient) TObjectPtr<UIHSimSubsystem> SimSub;
 
