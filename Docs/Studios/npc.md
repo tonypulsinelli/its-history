@@ -113,11 +113,18 @@ falls back to its old agenda.
 - **Reactions to the player** (`ReactionProvider`): rules in
   `townsfolk.json` "reactions". A rule may require what the NPC is doing
   (`activity`), so funerals and weddings have their own rules.
-- **Talk (NPC-04):** groups take turns (`chats`): one speaker, the others
-  listening, and the one addressed laughs at small talk or gasps at gossip.
+- **Talk (NPC-04):** each gathering's conversation is planned with the day
+  (`Gathering::chat`, `planChats`). It doesn't count toward the plan hash.
+  - Only people present at a turn take part, and nobody speaks two turns
+    running.
+  - The one addressed may answer next turn, may laugh at small talk, or may
+    gasp at gossip.
+  - The words come from `fromsim::chatLine` and `greetLine`, which the game
+    and `ihnpc_simday` share. Gossip words borrow the sim's text RNG and put
+    it back, so speech never changes saved epitaphs or event text.
   - Narrative writes every line. Small talk uses the `talk` lines in
-    `Data/Narrative/interactions.json`, picked by the band between the two
-    people, with a reply line when they were just spoken to.
+    `Data/Narrative/interactions.json`, picked by the opener's band toward
+    the other person. `reply[i]` answers `opener[i]`.
   - Gossip is a fact the speaker knows, through `Simulation::gossipLine`
     (`fromsim::gossipFact`: recent, significant, not about the listener, never
     a suicide).
@@ -126,7 +133,8 @@ falls back to its old agenda.
   - Greetings to the player use the talk lines by band. Condolences and
     congratulations are animation only until Narrative writes their banks.
   - `UIHNpcLife::GetSpeech(PersonId)` and the `OnSpeech` event are for UI's
-    speech bubbles (and Audio, if voices come).
+    speech bubbles (and Audio, if voices come). Words are made only for
+    people on screen.
 - **Console:**
   - `ih.npc.reload`: reload the data and replan.
   - `ih.npc.where <id>`: what a person is doing now.
