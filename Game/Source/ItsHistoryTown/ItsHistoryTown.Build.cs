@@ -9,7 +9,12 @@ public class ItsHistoryTown : ModuleRules
 	public ItsHistoryTown(ReadOnlyTargetRules Target) : base(Target)
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
-		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
+		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "Landscape" });
 		PrivateDependencyModuleNames.AddRange(new string[] { "Json" });
+		// UIHTownEditorLibrary builds the valley Landscape in the editor (TWN-05).
+		if (Target.bBuildEditor)
+		{
+			PrivateDependencyModuleNames.Add("UnrealEd");
+		}
 	}
 }

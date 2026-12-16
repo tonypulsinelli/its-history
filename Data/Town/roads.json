@@ -1169,7 +1169,7 @@
   {
    "id": 25,
    "street": "falls_trail",
-   "name": "Falls Trail",
+   "name": "Marrow's Walk",
    "from": 3,
    "to": 21,
    "class": "path",
@@ -1205,7 +1205,7 @@
   {
    "id": 26,
    "street": "cemetery_steps",
-   "name": "Bell Steps",
+   "name": "Hundred Steps",
    "from": 11,
    "to": 12,
    "class": "path",
