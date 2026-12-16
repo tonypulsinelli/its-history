@@ -502,6 +502,20 @@ class Portraits(unittest.TestCase):
                 f.write('{"A": 2')                       # truncated by a kill
             self.assertEqual(P.read_ledger(d), {})
 
+    def test_person_box_ignores_parts_at_the_origin(self):
+        rig = 100000.0
+        parts = [("Body", (0.0, 6.0, rig + 80.0), (25.0, 18.0, 80.0)),
+                 ("Face", (0.0, 6.0, rig + 150.0), (10.0, 12.0, 12.0)),
+                 ("Root", (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)),          # left at the world origin
+                 ("Sky", (0.0, 0.0, 0.0), (5e5, 5e5, 5e5))]          # far too big
+        origin, extent, used = P.person_box(parts, rig)
+        self.assertEqual(used, ["Body", "Face"])
+        self.assertAlmostEqual(origin[2] - extent[2], rig)
+        self.assertAlmostEqual(origin[2] + extent[2], rig + 162.0)
+        # nobody near the rig: frame whatever is person-sized
+        self.assertEqual(P.person_box(parts[2:3], rig)[2], ["Root"])
+        self.assertIsNone(P.person_box(parts[3:], rig))
+
     def test_low_memory_shots(self):
         self.assertEqual(P.shot_size("body"), (864, 1296))
         w, h = P.shot_size("body", 0.75)

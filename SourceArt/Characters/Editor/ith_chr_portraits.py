@@ -29,11 +29,11 @@ For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
      asset editor (heavy: its own preview world) is opened only if that fails
      (ITH_PORTRAIT_EDITOR_FALLBACK=1, default) or always with
      ITH_PORTRAIT_EDITOR=1; then it waits 60 ticks and tries 6 more times;
-  2. waits ITH_PORTRAIT_SETTLE ticks (default 90) for meshes, grooms and
+  2. waits ITH_PORTRAIT_SETTLE ticks (default 240) for meshes, grooms and
      textures to stream in;
      (shots: each waits until its AutomationEditorTask reports done)
-  3. takes four high-res shots with a camera actor framed on the actor's
-     bounds: full body and face, from two sides 90 degrees apart (we don't
+  3. takes four high-res shots with a camera actor framed on the person's
+     parts near the rig (person_box; the actor's own bounds reach the origin): full body and face, from two sides 90 degrees apart (we don't
      know yet which way the preview actor faces);
   4. removes the preview actor itself (it lives in the level), closes the
      asset editor if open, and only
@@ -186,6 +186,23 @@ def portrait_batch(names, directory, per_run, tries=None, max_tries=MAX_TRIES, r
     return queue[:per_run], done, queue[per_run:], gave_up
 
 
+def person_box(parts, rig_z, near=1000.0, max_half=400.0):
+    """(origin, extent, used) around a person from component boxes
+    [(name, (ox, oy, oz), (ex, ey, ez))]. The actor's own bounds spanned the
+    world origin to the rig (PC, 16 Dec: some component stays at 0), so only
+    person-sized boxes count, preferring those near the rig height."""
+    sized = [p for p in parts if 0.5 < max(p[2]) <= max_half]
+    close = [p for p in sized if abs(p[1][2] - rig_z) <= near]
+    use = close or sized
+    if not use:
+        return None
+    lo = [min(p[1][i] - p[2][i] for p in use) for i in range(3)]
+    hi = [max(p[1][i] + p[2][i] for p in use) for i in range(3)]
+    origin = tuple((lo[i] + hi[i]) / 2.0 for i in range(3))
+    extent = tuple((hi[i] - lo[i]) / 2.0 for i in range(3))
+    return origin, extent, [p[0] for p in use]
+
+
 def out_dir():
     base = os.environ.get("ITH_RUNNER_OUT")
     d = os.path.join(base, "Characters", "portraits") if base else os.path.join(C.SAVED_DIR, "portraits")
@@ -227,7 +244,8 @@ class Job:
         self.added_by_us = False
         self.start = time.time()
         self.timeout = float(os.environ.get("ITH_PORTRAIT_TIMEOUT", "900"))
-        self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "90"))
+        self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "240"))
+        self.in_tick = False
         self.sub = unreal.get_editor_subsystem(unreal.MetaHumanCharacterEditorSubsystem)
         self.editors = unreal.get_editor_subsystem(unreal.AssetEditorSubsystem)
         self.actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -412,13 +430,17 @@ class Job:
             return True
         return False
 
-    def take_shot(self):
+    def take_shot_index(self, index):
         r = self.results[-1]
-        kind, yaw = SHOTS[self.shot]
-        origin, extent = self.actor.get_actor_bounds(False)
+        kind, yaw = SHOTS[index]
+        box = self.person_bounds()
+        if box is None:
+            C.warn("%s: no person-sized parts to frame" % r["asset"])
+            return
+        origin, extent, used = box
+        r["framedOn"] = used
         w, h = shot_size(kind, self.scale)
-        loc, rot = frame((origin.x, origin.y, origin.z), (extent.x, extent.y, extent.z), kind, yaw,
-                         aspect=float(h) / w)
+        loc, rot = frame(origin, extent, kind, yaw, aspect=float(h) / w)
         self.camera.set_actor_location_and_rotation(unreal.Vector(*loc), rotator(rot), False, True)
         f = shot_file(self.dir, r["asset"], kind, yaw)
         self.task = None
@@ -427,10 +449,44 @@ class Job:
             r["shots"].append(f)
         except Exception as exc:  # noqa: BLE001
             C.warn("%s %s: %s" % (r["asset"], kind, exc))
-        r["bounds"] = [[origin.x, origin.y, origin.z], [extent.x, extent.y, extent.z]]
+        r["bounds"] = [list(origin), list(extent)]
+
+    def person_bounds(self):
+        parts = []
+        try:
+            comps = self.actor.get_components_by_class(unreal.PrimitiveComponent)
+        except Exception as exc:  # noqa: BLE001
+            C.warn("components: %s" % exc)
+            comps = []
+        for c in comps:
+            try:
+                b = c.bounds
+                o, e = b.origin, b.box_extent
+                parts.append((c.get_name(), (o.x, o.y, o.z), (e.x, e.y, e.z)))
+            except Exception:  # noqa: BLE001
+                continue
+        if self.results and "parts" not in self.results[-1]:
+            self.results[-1]["parts"] = [[n, list(o), list(e)] for n, o, e in parts]
+        box = person_box(parts, RIG_Z)
+        if box is None:   # last resort: the actor's own bounds
+            o, e = self.actor.get_actor_bounds(False)
+            box = ((o.x, o.y, o.z), (e.x, e.y, e.z), ["actor"])
+        return box
 
     # -- tick ---------------------------------------------------------------
     def tick(self, _dt):
+        # take_high_res_screenshot can pump Slate, which calls tick again from
+        # inside take_shot before self.shot moves on (PC, 16 Dec: five copies
+        # of body_000). Never run two ticks at once.
+        if self.in_tick:
+            return
+        self.in_tick = True
+        try:
+            self.step()
+        finally:
+            self.in_tick = False
+
+    def step(self):
         try:
             if time.time() - self.start > self.timeout:
                 C.warn("timeout after %.0f s" % self.timeout)
@@ -494,8 +550,8 @@ class Job:
                     self.finish()
                 return
             if self.actor is not None and self.shot < len(SHOTS):
-                self.take_shot()
                 self.shot += 1
+                self.take_shot_index(self.shot - 1)
                 return
             if not self.open_next():
                 self.finish()
