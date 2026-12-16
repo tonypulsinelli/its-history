@@ -466,6 +466,23 @@ bool UIHVehiclesSubsystem::Rebuild(const FIHDate& Date, UIHSimSubsystem& Sim)
 #endif
 	S.Fleet = ihv::buildFleet(S.Config, S.Town);
 	std::vector<ihv::Trip> Trips = ihv::planTrips(S.Config, S.Roads, S.Town, S.Fleet, int64_t(Date.DayIndex), S.Cond);
+	if (NpcDrivesDay == Date.DayIndex && NpcDrives.Num() > 0)
+	{
+		std::vector<ihv::NpcDrive> Drives;
+		Drives.reserve(size_t(NpcDrives.Num()));
+		for (const FIHVehNpcDrive& D : NpcDrives)
+		{
+			if (D.PersonId < 0) continue;
+			ihv::NpcDrive N;
+			N.person = uint64_t(D.PersonId) + 1;
+			N.from = Utf8(D.FromName);
+			N.to = Utf8(D.ToName);
+			N.departHour = double(D.DepartHour);
+			N.bike = D.bBike;
+			Drives.push_back(N);
+		}
+		Trips = ihv::mergeNpcDrives(S.Config, S.Roads, S.Fleet, std::move(Trips), Drives);
+	}
 	S.NumTrips = int32(Trips.size());
 	S.Traffic = ihv::Traffic();
 	S.Traffic.reset(S.Config, S.Roads, S.Fleet, std::move(Trips), double(ClockHour(Sim)), S.Cond);
@@ -668,6 +685,46 @@ void UIHVehiclesSubsystem::DrawDebug() const
 	};
 	for (const ihv::ParkingSpot& P : S.Roads.kerb) Spot(P, FColor::Blue);
 	for (const ihv::ParkingSpot& P : S.Roads.driveways) Spot(P, FColor::Yellow);
+}
+
+void UIHVehiclesSubsystem::SetNpcDrives(int32 DayIndex, const TArray<FIHVehNpcDrive>& Drives)
+{
+	NpcDrives = Drives;
+	NpcDrivesDay = DayIndex;
+	if (BuiltDay == DayIndex) BuiltDay = -1; // re-plan the rest of today on the next tick
+}
+
+void UIHVehiclesSubsystem::GetAudibleVehicles(const FVector& ListenerCm, float RadiusCm, TArray<FIHAudibleVehicle>& Out) const
+{
+	Out.Reset();
+	if (!State || !bVisible) return;
+	const FIHVehState& S = *State;
+	if (!S.bTraffic) return;
+	const std::vector<ihv::VehicleState>& States = S.Traffic.states();
+	const float R2 = RadiusCm * RadiusCm;
+	for (size_t i = 0; i < States.size() && i < S.Fleet.vehicles.size(); ++i)
+	{
+		const ihv::VehicleState& St = States[i];
+		if (St.mode == ihv::VehicleState::Mode::Parked || S.Traffic.offMap(uint32_t(i))) continue;
+		const FVector Loc = Cm(St.pos);
+		if (FVector::DistSquared(Loc, ListenerCm) > R2) continue;
+		const ihv::Vehicle& V = S.Fleet.vehicles[i];
+		FIHAudibleVehicle A;
+		A.Id = int32(i);
+		if (V.model >= 0 && size_t(V.model) < S.Config.models.size())
+			A.Family = FName(UTF8_TO_TCHAR(S.Config.models[size_t(V.model)].engineSound.c_str()));
+		A.LocationCm = Loc;
+		A.SpeedMps = float(St.speed);
+		A.bBraking = St.braking;
+		A.Mode = uint8(St.mode);
+		A.Wear = float(FMath::Clamp(V.wear / 100.0, 0.0, 1.0));
+		A.Horns = int32(St.horns);
+		Out.Add(A);
+	}
+	Out.Sort([&ListenerCm](const FIHAudibleVehicle& A, const FIHAudibleVehicle& B)
+	{
+		return FVector::DistSquared(A.LocationCm, ListenerCm) < FVector::DistSquared(B.LocationCm, ListenerCm);
+	});
 }
 
 FIHVehicleStats UIHVehiclesSubsystem::GetStats() const

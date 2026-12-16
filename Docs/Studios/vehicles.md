@@ -35,11 +35,14 @@ or licence plates. Visual only: any crash with an outcome is rolled by the sim.
   (work 9–17, school 8–15, matching NPC life), errands, leisure, deliveries, bus
   loop every hour 6–21, school bus runs, patrols and out-of-town visitors on the
   county road. Fewer trips in winter and snow; bikes mostly in summer, fair
-  weather. NPC life decides who drives: when its planner publishes drives, the
-  game appends them as `Trip::person` trips.
+  weather. NPC life decides who drives: `mergeNpcDrives` swaps a home's
+  guessed trips for NPC life's journeys (`ihnpc::journeys`, Drive and Bike
+  rows; UE `UIHVehiclesSubsystem::SetNpcDrives`). Each person takes one of
+  their home's cars or bikes for the day.
 - **Traffic** (`Traffic::step`): fixed 0.1 s steps, car-following (IDM), stop
   signs in arrival order, fixed-cycle signals, the bridge one way at a time,
-  braking for the player and pedestrians (`setObstacles`). Headlights at night,
+  braking for the player and pedestrians (`setObstacles`), and a short honk
+  when someone stands in the road (`VehicleState::horns`). Headlights at night,
   wipers in rain and snow. `digest()` is the determinism check.
 
 ## Unreal contract
@@ -50,6 +53,10 @@ Per-instance custom data on every vehicle mesh (one HISM per model):
 reads these. Meshes: pivot on the ground, nose along +X. Until real meshes land
 each model is a box of its real size. Console: `ih.veh.debug`, `ih.veh.stats`,
 `ih.veh.freeze`, `ih.veh.reload`.
+
+Audio pulls `GetAudibleVehicles(ListenerCm, RadiusCm)`: id (stable for the
+played day), family (`engineSound`), location, speed, braking, mode, wear,
+horn count.
 
 ## Meeting points
 

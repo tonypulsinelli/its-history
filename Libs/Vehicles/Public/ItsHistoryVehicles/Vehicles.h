@@ -181,7 +181,9 @@ struct TrafficConfig {
   double rainTripMul = 0.85, snowTripMul = 0.55;   // fewer errands in bad weather
   double rainBikeMul = 0.2;
   double visitorsPerHour = 2.0;    // out-of-town cars on the county road at peak (x hourly shape)
-  double maxActive = 60;           // cap on moving vehicles at once (perf); extra trips are skipped
+  double maxActive = 60;
+  double hornAfterS = 2.5;         // blocked by the player/pedestrian this long: a short honk ...
+  double hornRepeatS = 15.0;       // ... and not again for this long           // cap on moving vehicles at once (perf); extra trips are skipped
   // Bus
   double busHeadwayH = 1.0;        // a bus every hour on the loop
   double busFirstHour = 6.0, busLastHour = 21.0;

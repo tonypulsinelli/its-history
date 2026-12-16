@@ -97,6 +97,22 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Vehicles")
 	void SetObstacles(const TArray<FVector>& PositionsCm, float RadiusCm = 60.f);
 
+	/**
+	 * Hook: NPC life's drives and bike rides for played day DayIndex
+	 * (UIHNpcLife::GetJourneys, Mode Drive/Bike, skip 0 m rows). Homes it names drive
+	 * exactly these instead of the guessed trips (ihv::mergeNpcDrives). Kept until the
+	 * day changes; calling it for the current day re-plans the rest of the day.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Vehicles")
+	void SetNpcDrives(int32 DayIndex, const TArray<FIHVehNpcDrive>& Drives);
+
+	/**
+	 * Vehicles Audio should voice: every vehicle within RadiusCm of ListenerCm that is
+	 * not parked with its engine off (Parked ones are left out), nearest first.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Vehicles")
+	void GetAudibleVehicles(const FVector& ListenerCm, float RadiusCm, TArray<FIHAudibleVehicle>& Out) const;
+
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Vehicles")
 	FIHVehicleStats GetStats() const;
 
@@ -119,6 +135,9 @@ private:
 	UPROPERTY(Transient) TObjectPtr<AActor> Holder;
 	/** One per ihv::Model, same index. */
 	UPROPERTY(Transient) TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Meshes;
+
+	TArray<FIHVehNpcDrive> NpcDrives;
+	int32 NpcDrivesDay = -1;
 
 	int32 BuiltDay = -1;
 	int32 BuiltRun = -1;

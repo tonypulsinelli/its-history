@@ -80,6 +80,8 @@ void visitTraffic(TrafficConfig& t, V& v) {
   v.num("rainBikeMul", t.rainBikeMul);
   v.num("visitorsPerHour", t.visitorsPerHour);
   v.num("maxActive", t.maxActive);
+  v.num("hornAfterS", t.hornAfterS);
+  v.num("hornRepeatS", t.hornRepeatS);
   v.num("busHeadwayH", t.busHeadwayH);
   v.num("busFirstHour", t.busFirstHour);
   v.num("busLastHour", t.busLastHour);
