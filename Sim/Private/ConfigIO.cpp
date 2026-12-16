@@ -420,6 +420,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
       v.f("minDaysBeforeBirth", d.minDaysBeforeBirth);
       v.f("maxDaysBeforeBirth", d.maxDaysBeforeBirth);
       v.f("excludedCauses", d.excludedCauses);
+      v.f("excludeSuicide", d.excludeSuicide);
+      v.f("requiredCause", d.requiredCause);
     });
   });
   v.obj("culture", [&] {

@@ -126,7 +126,7 @@ void World::witness(FactId f, const std::vector<PersonId>& extra) {
   std::vector<PersonId> ids = fact.actors;
   ids.insert(ids.end(), extra.begin(), extra.end());
   for (PersonId a : ids) {
-    if (a == kNone || !people[size_t(a)].alive()) continue;
+    if (a < 0 || a >= PersonId(people.size()) || !people[size_t(a)].alive()) continue;
     learn(a, f, KnowledgeSource::Lived);
     if (cfg.knowledge.witnessHouseholdShare > 0) {
       const HouseholdId hh = people[size_t(a)].household;

@@ -40,6 +40,8 @@ void joinHousehold(World& w, PersonId p, HouseholdId hh);
 BuildingId findFreeHouse(World& w);
 HouseholdId newHouseholdFor(World& w, PersonId p, const std::string& familyName);
 void emigrate(World& w, PersonId p);
+// Children left in a household with no adult are taken in by kin, else fostered.
+void rehomeOrphans(World& w, HouseholdId hh);
 BuildingStage stageOf(const World& w, const Building& b);
 
 // --- Legacy.cpp: memories, stories, records, headstones -------------------

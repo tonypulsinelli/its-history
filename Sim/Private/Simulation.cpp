@@ -238,40 +238,94 @@ bool PlayerApi::readRecord(RecordId id) {
   const Record& r = w.record(id);
   if (r.destroyed || r.condition < w.cfg.knowledge.recordLegibleBelowCondition) return false;
   if (r.kind == RecordKind::DeadLetter && !r.delivered) return false; // sealed
+  // Private papers in a house: only for whoever lives there, or anyone once it is abandoned.
+  const BuildingId at = r.location;
+  if (at != kNone && w.building(at).kind == BuildingKind::House) {
+    const HouseholdId occ = w.building(at).occupant;
+    if (occ != kNone && occ != self().household) return false;
+  }
   const bool publicRecord = r.location == w.townHall || r.kind == RecordKind::Headstone;
   for (FactId f : r.facts)
     w.learn(self().id, f, publicRecord ? KnowledgeSource::PublicRecord : KnowledgeSource::Read);
   return true;
 }
 
-Story PlayerApi::hearStory(PersonId teller, PersonId subject) {
+static bool validPerson(const World& w, PersonId p) { return p >= 0 && p < PersonId(w.people.size()); }
+
+Story PlayerApi::tellStory(PersonId teller, size_t memoryIndex) {
   World& w = world();
   Story s;
-  if (!alive() || teller == kNone || subject == kNone || !w.person(teller).alive()) return s;
-  for (const auto& m : w.person(teller).memories) {
-    if (m.subject != subject) continue;
-    s.exists = true;
-    s.teller = teller;
-    s.subject = subject;
-    s.impression = m.impression;
-    s.hops = m.hops;
-    s.truth = w.reputation(subject);
-    s.wrong = (s.impression >= 0) != (s.truth >= 0) && std::fabs(s.impression - s.truth) > 0.5;
-    const char* verdict = m.impression > 0.5    ? "a saint"
-                          : m.impression > 0.15 ? "a decent sort"
-                          : m.impression > -0.15 ? "nobody special"
-                          : m.impression > -0.5  ? "trouble"
-                                                 : "a monster";
-    s.text = w.nameOf(teller) + " says " + w.nameOf(subject) + " was " + verdict;
-    if (m.toldBy != kNone) s.text += " (as " + w.nameOf(m.toldBy) + " told it)";
-    for (FactId f : m.facts) {
-      s.text += ". " + w.fact(f).text;
-      w.learn(self().id, f, KnowledgeSource::Told);
-    }
-    if (s.wrong && sys::isPastSelf(w, w.playerSoul, subject)) sys::grant(w, w.playerSoul, "Wrong About Me");
-    break;
+  const Memory m = w.person(teller).memories[memoryIndex];
+  const PersonId subject = m.subject;
+  s.exists = true;
+  s.teller = teller;
+  s.subject = subject;
+  s.impression = m.impression;
+  s.hops = m.hops;
+  s.truth = w.reputation(subject);
+  s.wrong = (s.impression >= 0) != (s.truth >= 0) && std::fabs(s.impression - s.truth) > 0.5;
+  const char* verdict = m.impression > 0.5    ? "a saint"
+                        : m.impression > 0.15 ? "a decent sort"
+                        : m.impression > -0.15 ? "nobody special"
+                        : m.impression > -0.5  ? "trouble"
+                                               : "a monster";
+  s.text = w.nameOf(teller) + " says " + w.nameOf(subject) + " was " + verdict;
+  if (m.toldBy != kNone) s.text += " (as " + w.nameOf(m.toldBy) + " told it)";
+  const PersonId me = self().id;
+  // Hearing a story is a conversation: you get to know the teller.
+  sys::interact(w, me, teller, 0.0);
+  for (FactId f : m.facts) {
+    s.text += ". " + w.fact(f).text;
+    w.learn(me, f, KnowledgeSource::Told);
   }
+  // The character now carries the story, one retelling further from the truth.
+  bool had = false;
+  for (const auto& mine : w.person(me).memories) had = had || mine.subject == subject;
+  if (!had && subject != me) {
+    Memory heard = m;
+    heard.hops = m.hops + 1;
+    heard.toldBy = teller;
+    heard.strength = m.strength * w.cfg.knowledge.storyRetention;
+    heard.formedOn = w.today;
+    w.person(me).memories.push_back(heard);
+  }
+  if (s.wrong && sys::isPastSelf(w, w.playerSoul, subject)) sys::grant(w, w.playerSoul, "Wrong About Me");
   return s;
+}
+
+Story PlayerApi::hearStory(PersonId teller, PersonId subject) {
+  World& w = world();
+  if (!alive() || !validPerson(w, teller) || !validPerson(w, subject) || teller == self().id) return Story{};
+  if (!w.person(teller).alive()) return Story{};
+  // You can only ask about someone you have heard of in this life.
+  const PersonId me = self().id;
+  bool heardOf = false;
+  for (const auto& k : self().knowledge) {
+    const auto& actors = w.fact(k.fact).actors;
+    if (std::find(actors.begin(), actors.end(), subject) != actors.end()) {
+      heardOf = true;
+      break;
+    }
+  }
+  for (const auto& m : w.person(me).memories) heardOf = heardOf || m.subject == subject;
+  if (!heardOf) return Story{};
+  const auto& mems = w.person(teller).memories;
+  for (size_t i = 0; i < mems.size(); ++i)
+    if (mems[i].subject == subject) return tellStory(teller, i);
+  return Story{};
+}
+
+Story PlayerApi::hearStoryFrom(PersonId teller) {
+  World& w = world();
+  if (!alive() || !validPerson(w, teller) || teller == self().id || !w.person(teller).alive()) return Story{};
+  const auto& mems = w.person(teller).memories;
+  if (mems.empty()) return Story{};
+  size_t best = 0;
+  for (size_t i = 1; i < mems.size(); ++i)
+    if (mems[i].strength * (0.3 + std::fabs(mems[i].impression)) >
+        mems[best].strength * (0.3 + std::fabs(mems[best].impression)))
+      best = i;
+  return tellStory(teller, best);
 }
 
 void PlayerApi::visitHeadstone(RecordId id) {
@@ -279,22 +333,25 @@ void PlayerApi::visitHeadstone(RecordId id) {
   if (!alive() || id < 0 || id >= RecordId(w.records.size())) return;
   const Record& r = w.record(id);
   if (r.kind != RecordKind::Headstone || r.destroyed) return;
-  for (FactId f : r.facts) w.learn(self().id, f, KnowledgeSource::PublicRecord);
+  if (r.condition >= w.cfg.knowledge.recordLegibleBelowCondition)
+    for (FactId f : r.facts) w.learn(self().id, f, KnowledgeSource::PublicRecord);
   if (sys::isPastSelf(w, w.playerSoul, r.subject)) sys::grant(w, w.playerSoul, "Here Lies Me");
 }
 
-bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnesses) {
+bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn) {
   World& w = world();
-  if (!alive() || canDiscuss(f)) return false; // nothing uncanny about using what you know
+  if (!alive() || f < 0 || f >= FactId(w.facts.size()) || canDiscuss(f)) return false; // using what you know is fine
   const Soul& s = w.soul(w.playerSoul);
   if (!std::binary_search(s.pastLifeFacts.begin(), s.pastLifeFacts.end(), f)) return false;
   Person& me = self();
+  std::vector<PersonId> witnesses;
+  for (PersonId v : witnessesIn)
+    if (validTarget(w, me.id, v)) witnesses.push_back(v);
   me.uncanny += w.cfg.knowledge.slipWitnessSuspicion * double(std::max<size_t>(1, witnesses.size()));
   const FactId slip = w.addFact(FactKind::Slip, 0.5, w.nameOf(me.id) + " knew something they had no way of knowing",
                                 {me.id}, w.playerSoul);
   w.witness(slip, witnesses);
   for (PersonId v : witnesses) {
-    if (!validTarget(w, me.id, v)) continue;
     Opinion& o = w.touch(v, me.id);
     o.affinity = sys::clamp11(o.affinity + (w.person(v).traits.kindness > 0.6 ? 0.03 : -0.05));
     o.familiarity = sys::clamp01(o.familiarity + 0.05);
@@ -306,10 +363,12 @@ bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnesses) 
   return true;
 }
 
-void PlayerApi::die(const std::string& cause) {
+void PlayerApi::die(const std::string& cause, bool bySuicide) {
   if (!alive()) return;
   World& w = world();
-  sys::kill(w, self().id, cause);
+  const PersonId me = self().id;
+  w.person(me).suicide = bySuicide;
+  sys::kill(w, me, cause);
   w.refreshLiving();
 }
 

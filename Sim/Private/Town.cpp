@@ -95,6 +95,69 @@ void moveHousehold(World& w, HouseholdId hhId, BuildingId house) {
               "Deed: " + b.name + " to " + names + ", " + std::to_string(w.year()) + ".", {f});
 }
 
+void rehomeOrphans(World& w, HouseholdId hhId) {
+  if (hhId == kNone) return;
+  const Household& hh = w.household(hhId);
+  if (hh.dissolved || hh.members.empty()) return;
+  for (PersonId m : hh.members)
+    if (w.person(m).ageYears(w.today) >= w.cfg.population.adultAge) return;
+  const std::vector<PersonId> kids = hh.members;
+  auto usable = [&](PersonId p) {
+    if (p == kNone || !w.person(p).alive() || w.person(p).household == kNone || w.person(p).household == hhId) return false;
+    if (w.person(p).ageYears(w.today) < w.cfg.population.adultAge) return false;
+    return w.household(w.person(p).household).home != kNone;
+  };
+  // Kin first: grandparents, grown siblings, aunts and uncles.
+  PersonId guardian = kNone;
+  const Person& k0 = w.person(kids[0]);
+  std::vector<PersonId> kin;
+  for (PersonId par : {k0.mother, k0.father}) {
+    if (par == kNone) continue;
+    const Person& pp = w.person(par);
+    kin.push_back(pp.mother);
+    kin.push_back(pp.father);
+    for (PersonId gp : {pp.mother, pp.father})
+      if (gp != kNone)
+        for (PersonId sib : w.person(gp).children)
+          if (sib != par) kin.push_back(sib);
+    for (PersonId sib : pp.children) kin.push_back(sib);
+  }
+  for (PersonId c : kin)
+    if (usable(c)) {
+      guardian = c;
+      break;
+    }
+  HouseholdId target = guardian != kNone ? w.person(guardian).household : kNone;
+  if (target == kNone) { // foster: the smallest household with a home and an adult
+    size_t bestSize = 1000;
+    for (const auto& h : w.households) {
+      if (h.dissolved || h.home == kNone || h.id == hhId || h.members.empty()) continue;
+      bool adult = false;
+      for (PersonId m : h.members) adult = adult || w.person(m).ageYears(w.today) >= w.cfg.population.adultAge;
+      if (adult && h.members.size() < bestSize) {
+        bestSize = h.members.size();
+        target = h.id;
+      }
+    }
+  }
+  if (target == kNone) return;
+  const std::string family = w.household(target).familyName;
+  for (PersonId k : kids) {
+    joinHousehold(w, k, target);
+    for (PersonId m : w.household(target).members)
+      if (m != k) {
+        Opinion& o = w.touch(m, k);
+        if (o.familiarity < 0.4) o.familiarity = 0.4;
+        Opinion& r = w.touch(k, m);
+        if (r.familiarity < 0.4) r.familiarity = 0.4;
+      }
+  }
+  std::string names;
+  for (PersonId k : kids) names += (names.empty() ? "" : " and ") + w.nameOf(k);
+  const FactId f = w.addFact(FactKind::MovedIn, 0.4, names + " were taken in by the " + family + " family", kids);
+  w.witness(f, w.household(target).members);
+}
+
 void emigrate(World& w, PersonId pid) {
   Person& p = w.person(pid);
   if (!p.alive() || p.soul != kNone) return;
@@ -106,7 +169,9 @@ void emigrate(World& w, PersonId pid) {
   p.married = false;
   p.workplace = kNone;
   p.pregnancyDue = kNone;
+  const HouseholdId was = p.household;
   leaveHousehold(w, pid);
+  rehomeOrphans(w, was);
   w.person(pid).emigrated = true;
   w.thisYear.emigrants++;
   w.stats.emigrants++;

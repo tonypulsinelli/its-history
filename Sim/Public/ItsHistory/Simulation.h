@@ -77,20 +77,34 @@ public:
   // --- life verbs ---------------------------------------------------------
   RecordId writeDiary(const std::string& text);              // kept at home
   RecordId writeDeadLetter(const std::string& text, int deliverYear); // town archive
-  bool readRecord(RecordId record);                           // inks its facts if legible
-  Story hearStory(PersonId teller, PersonId subject);         // may earn "Wrong About Me"
+  // Inks a record's facts if it is legible. Private papers in a house can only
+  // be read by its residents, or by anyone once it is abandoned. Whether the
+  // character is physically there is the engine's call.
+  bool readRecord(RecordId record);
+  // Ask `teller` about `subject`. Only works for someone the character has
+  // heard of in this life. May earn "Wrong About Me".
+  Story hearStory(PersonId teller, PersonId subject);
+  // Let `teller` tell the story they most want to tell (how a new life first
+  // hears about past selves).
+  Story hearStoryFrom(PersonId teller);
   void visitHeadstone(RecordId headstone);                    // may earn "Here Lies Me"
   // Act on past-life knowledge the character can't explain (a "slip").
   bool actOnPastLife(FactId fact, const std::vector<PersonId>& witnesses);
-  // End this life now (risk, neglect, or for test scripts).
-  void die(const std::string& cause);
+  // End this life now. The engine decides what counts as suicide (a deliberate
+  // fatal act, as opposed to risk or neglect); suicide never satisfies a causal loop.
+  // A near-term pregnancy is delivered first, which creates a person: don't
+  // hold a Person& across this call.
+  void die(const std::string& cause, bool bySuicide);
 
   // --- knowledge ----------------------------------------------------------
   bool canDiscuss(FactId fact) const;
   std::vector<NotebookEntry> notebook() const;
+  // Designer/debug view of every trace of past lives, whether or not the
+  // character knows of it. Not for gameplay: it ignores knowledge gating.
   Echoes echoes() const;
 
 private:
+  Story tellStory(PersonId teller, size_t memoryIndex);
   bool spend();
   Simulation& sim_;
 };

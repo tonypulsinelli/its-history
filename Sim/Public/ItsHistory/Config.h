@@ -40,8 +40,12 @@ struct CausalRuleDef {
   // 0 means "died the day the child was born" (e.g. in childbirth).
   int minDaysBeforeBirth = 0;
   int maxDaysBeforeBirth = 90;
-  // Death causes that never satisfy the rule (e.g. suicide, so it isn't rewarded).
-  std::vector<std::string> excludedCauses{"Suicide"};
+  // Death causes that never satisfy the rule.
+  std::vector<std::string> excludedCauses{};
+  // Suicide never satisfies the rule, so it isn't rewarded (bible Proposal).
+  bool excludeSuicide = true;
+  // If set, the death must have this cause (e.g. "Childbirth" for Your Own Mother).
+  std::string requiredCause;
   // A met rule always skips the gap: it is the only way past the 2-year minimum.
 };
 
@@ -184,9 +188,9 @@ struct ReincarnationConfig {
   double weightRemembersYou = 1.5;
   double birthWindowYears = 1.0; // pregnancies due within this window are candidates
   std::vector<CausalRuleDef> causalRules{
-      {"own_father", "Your Own Father", true, "parent", "male", 0, 90, {"Suicide"}},
-      {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {"Suicide"}},
-      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 90, {"Suicide"}},
+      {"own_father", "Your Own Father", true, "parent", "male", 0, 90, {}, true, ""},
+      {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "Childbirth"},
+      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 90, {}, true, ""},
   };
 };
 

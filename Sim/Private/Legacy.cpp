@@ -127,7 +127,9 @@ void onDeathLegacy(World& w, PersonId deadId) {
   }
   d.partner = kNone;
   d.workplace = kNone;
+  const HouseholdId was = d.household;
   leaveHousehold(w, deadId);
+  rehomeOrphans(w, was);
 }
 
 static void fadeMemories(World& w) {

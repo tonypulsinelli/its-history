@@ -25,6 +25,8 @@ static bool ruleApplies(const World& w, const CausalRuleDef& rule, const Person&
   if (rule.deceasedSex == "female" && dead.sex != Sex::Female) return false;
   for (const auto& c : rule.excludedCauses)
     if (c == dead.causeOfDeath) return false;
+  if (rule.excludeSuicide && dead.suicide) return false;
+  if (!rule.requiredCause.empty() && rule.requiredCause != dead.causeOfDeath) return false;
   (void)w;
   return true;
 }
@@ -115,7 +117,9 @@ void onPlayerDeath(World& w, PersonId deadId) {
     for (PersonId id : w.living) {
       const Person& m = w.person(id);
       if (m.pregnancyDue == kNone) continue;
-      const int daysBefore = m.pregnancyDue - w.today;
+      // A birth due earlier this week is delivered later in the same tick:
+      // count it as dying on the birth day.
+      const int daysBefore = std::max(0, m.pregnancyDue - w.today);
       if (daysBefore < rule.minDaysBeforeBirth || daysBefore > rule.maxDaysBeforeBirth) continue;
       if (matchesRelation(w, rule.relation, deadId, id, m.pregnancyFather)) {
         plan.causalRule = rule.id;
@@ -184,6 +188,14 @@ void weeklyAfterlife(World& w) {
     const Person& m = w.person(plan.chosenMother);
     if (!m.alive() || m.pregnancyDue == kNone) plan.chosenMother = kNone;
   }
+  if (plan.chosenMother == kNone && w.today > plan.latestBirth) {
+    // Nobody to be born as, up to the cap: the run ends.
+    w.runState = RunState::Ended;
+    w.runEnd = RunEnd::NoBirths;
+    plan.active = false;
+    w.addFact(FactKind::Town, 0.0, "No child was born for the soul to return as", {}, plan.soul);
+    return;
+  }
   if (plan.chosenMother == kNone) {
     const Day window = Day(w.cfg.reincarnation.birthWindowYears * kDaysPerYear);
     std::vector<PersonId> candidates;
@@ -191,19 +203,12 @@ void weeklyAfterlife(World& w) {
     const Soul& s = w.soul(plan.soul);
     for (PersonId id : w.living) {
       const Person& m = w.person(id);
-      if (m.pregnancyDue == kNone || m.pregnancyDue > w.today + window) continue;
+      if (m.pregnancyDue == kNone || m.pregnancyDue > w.today + window || m.pregnancyDue > plan.latestBirth) continue;
       candidates.push_back(id);
       weights.push_back(candidateWeight(w, s, id));
     }
     const int pick = w.rng.weighted(weights);
     if (pick >= 0) plan.chosenMother = candidates[size_t(pick)];
-  }
-  if (plan.chosenMother == kNone && w.today > plan.latestBirth) {
-    // Nobody to be born as, up to the cap: the run ends.
-    w.runState = RunState::Ended;
-    w.runEnd = RunEnd::NoBirths;
-    plan.active = false;
-    w.addFact(FactKind::Town, 0.0, "No child was born for the soul to return as", {}, plan.soul);
   }
 }
 

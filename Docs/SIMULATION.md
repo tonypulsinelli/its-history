@@ -36,7 +36,10 @@ The game (or the headless runner) implements `PlayerAgent`:
 - `takeTurn(PlayerApi&)` once a week: social verbs (`befriend`, `insult`,
   `flirt`, `sabotage`, `tellFact`) cost one of `player.actionsPerWeek`; life
   verbs (`writeDiary`, `writeDeadLetter`, `readRecord`, `hearStory`,
-  `visitHeadstone`, `actOnPastLife`, `die`).
+  `hearStoryFrom`, `visitHeadstone`, `actOnPastLife`, `die`).
+- `die(cause, bySuicide)`: the engine decides which deliberate deaths count as
+  suicide (a fatal act, versus risk or neglect). Suicide never satisfies a
+  causal loop.
 - `acceptsBond` and `wantsChild` answer for the player's character when the
   sim asks. NPCs decide for themselves from their traits.
 
@@ -51,7 +54,13 @@ none. The soul keeps every past life's facts as `pastLifeFacts`.
 - `PlayerApi::notebook()` returns ink entries (usable) and pencil entries (past
   life only), as in the bible's Notebook.
 - Reading a legible record, visiting a headstone, hearing a story or receiving a
-  dead letter inks facts legitimately.
+  dead letter inks facts legitimately. Private papers in a house can only be read
+  by its residents, or by anyone once it stands empty. `hearStory(teller, subject)`
+  only works for someone the character has heard of in this life;
+  `hearStoryFrom(teller)` lets an NPC volunteer their story, which is how a new
+  life first hears of a past self.
+- `echoes()` is a designer/debug view that ignores gating; the runner uses it to
+  narrate, never to give the character knowledge.
 - `actOnPastLife` uses a pencil fact anyway: a slip. Witnesses notice and the
   character's `uncanny` score rises ("Old Soul" at 1.0).
 
@@ -70,11 +79,11 @@ story contradicts the subject's real reputation ("Wrong About Me").
 
 On the player's death the causal rules are checked first, in order. Each rule is
 data (`reincarnation.causalRules`): relation to the unborn child (`parent` or
-`grandparent`), the deceased's sex, a window in days before the birth, and
-excluded causes of death (suicide by default). If one holds, the soul is forced
+`grandparent`), the deceased's sex, a window in days before the birth, excluded
+causes, an optional required cause, and whether suicide is excluded (default yes). If one holds, the soul is forced
 into that child and the gap is skipped. Shipped rules: Your Own Father (die in
 the last 90 days of your child's pregnancy), Your Own Mother (die in
-childbirth, baby survives), Your Own Grandchild (die in the last 90 days of a
+childbirth, cause "Childbirth", baby survives), Your Own Grandchild (die in the last 90 days of a
 grandchild's pregnancy). Designers can add or disable rules in JSON.
 
 Otherwise the gap is rolled from `gapBuckets` (default: most rolls 15 to 40
@@ -83,6 +92,10 @@ love, a sworn enemy). When the gap ends, every pregnancy due within
 `birthWindowYears` is a candidate; if there are none, the sim keeps going week
 by week until there is one, up to 80 years after death. With no births at all,
 the run ends.
+
+Children left with no adult in their household (parents dead or gone) are
+taken in by kin (grandparents, grown siblings, aunts and uncles), or fostered by
+the smallest household with a home.
 
 ## Long-term consequences
 

@@ -11,10 +11,16 @@ void FamilyPolicy::explore(PlayerApi& api) {
   Person& me = api.self();
   if (exploredFor_ == me.id || age(w, me) < 12) return;
   exploredFor_ = me.id;
-  const Echoes e = api.echoes();
-  for (const auto& r : e.rememberers) api.hearStory(r.who, r.remembers);
-  for (RecordId h : e.headstones) api.visitHeadstone(h);
-  for (RecordId r : e.records) api.readRecord(r);
+  // Only what a curious kid could really do: listen to people they know,
+  // walk the cemetery, read the town archive and the papers at home.
+  for (PersonId c : std::vector<PersonId>(w.contacts(me.id))) {
+    const Opinion* o = w.opinion(me.id, c);
+    if (o && o->familiarity >= 0.3) api.hearStoryFrom(c);
+  }
+  for (const auto& r : w.records) {
+    if (r.kind == RecordKind::Headstone) api.visitHeadstone(r.id);
+    else api.readRecord(r.id);
+  }
 }
 
 void FamilyPolicy::takeTurn(PlayerApi& api) {
@@ -90,7 +96,7 @@ void OwnFatherPolicy::takeTurn(PlayerApi& api) {
   if (me.sex == Sex::Male && me.partner != kNone) {
     const Person& partner = w.person(me.partner);
     if (partner.pregnancyDue != kNone && partner.pregnancyFather == me.id && partner.pregnancyDue - w.today <= 60) {
-      api.die("Fell from the mill roof");
+      api.die("Fell from the mill roof", false);
       return;
     }
   }

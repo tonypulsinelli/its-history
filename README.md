@@ -14,7 +14,7 @@ headlessly and drops into an Unreal Engine 5 module unchanged (see
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
-./build/its_history_tests                      # 17 test cases
+./build/its_history_tests                      # 20 test cases
 ./build/its_history_runner --seed 1 --lives 4  # play four lives, print the history
 ```
 
@@ -34,7 +34,7 @@ Runner options:
 
 Sample output without building: [Docs/sample-run-mixed.txt](Docs/sample-run-mixed.txt)
 (an ordinary life, a "Your Own Father" loop, a saboteur life, a family life) and
-[Docs/sample-run-saboteur.txt](Docs/sample-run-saboteur.txt) (three lives of
+[Docs/sample-run-saboteur.txt](Docs/sample-run-saboteur.txt) (two lives of
 sabotage that end in Extinction).
 
 ## Layout

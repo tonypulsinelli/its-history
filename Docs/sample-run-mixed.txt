@@ -5,196 +5,194 @@ The town is founded in 1900: 111 residents in 34 households.
 LIFE 1: Zeke Quill, born 1900 to Clara Quill and Zeke Quill
   Home: 14 Church Lane (well kept)
 ==================================================================
-  [1918] Sadie Kettle and Zeke Quill became a couple
-  [1919] Sadie Kettle married Zeke Quill
-  [1919] Ray Quill was born to Sadie Kettle and Zeke Quill
-  [1921] Hazel Quill was born to Sadie Kettle and Zeke Quill
-  [1922] Wade Quill was born to Sadie Kettle and Zeke Quill
-  [1941] Sadie Kettle and Zeke Quill moved into 146 New Road
-  [1955] Zeke Quill died (Influenza) at 55
-  Died 1955, Influenza, aged 55. Children: 3. Remembered by 45 people. Reputation 0.82.
+  [1918] Alice Yoder and Zeke Quill became a couple
+  [1918] Roy Yoder was born to Alice Yoder and Zeke Quill
+  [1920] Alice Yoder married Zeke Quill
+  [1920] Gus Yoder was born to Alice Yoder and Zeke Quill
+  [1983] Stella Ives and Zeke Quill became a couple
+  [1985] Zeke Quill died (Old age) at 85
+  [1985] Achievement: Ordinary Life
+  Died 1985, Old age, aged 85. Children: 2. Remembered by 39 people. Reputation 0.77.
       | HERE LIES Zeke Quill
-      | 1900 - 1955
+      | 1900 - 1985
       | Beloved parent, missed by all
-  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 39 diaries.
-  The soul drifts. (Rolled gap: 30 years.)
+  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 70 diaries.
+  The soul drifts. (Rolled gap: 5 years.)
 
-  ---- 30 years later ----  (1955 to 1985)
-  Population 167 -> 171. 61 births, 79 deaths, 53 weddings, 24 moved in, 4 left.
-    [1956] 16 Elm Street is now a ruin
-    [1956] Dale Hale died (Influenza) at 54
-    [1957] 10 Elm Street is now an empty lot
-    [1958] Alice Udall died (Illness) at 20
-    [1960] Stella Sutter died (Accident) at 58
-    [1961] 16 Elm Street is now an empty lot
-    [1963] 100 New Road is now a ruin
-    [1965] 138 New Road is now a ruin
-    [1967] 104 New Road is now a ruin
-    [1970] 138 New Road is now an empty lot
-  Town culture: trust 0.59, romance 0.70, prosperity 0.67, fear 0.20, memory 0.81
+  ---- 5 years later ----  (1985 to 1990)
+  Population 165 -> 174. 19 births, 15 deaths, 13 weddings, 7 moved in, 0 left.
+    [1986] 14 Mill Road is now an empty lot
+    [1987] June Hale died (Accident) at 17
+    [1987] Ira Abernathy died (Old age) at 79
+    [1990] Viola Hale died (Childbirth) at 21
+  Town culture: trust 0.60, romance 0.66, prosperity 0.69, fear 0.20, memory 0.85
 
 ==================================================================
-LIFE 2: Emmett Sutter, born 1985 to Viola Kettle and Homer Sutter
-  Home: 16 River Street (well kept)
+LIFE 2: Jasper Hale, born 1990 to Viola Reyes and Emmett Hale
+  Home: 14 Elm Street (well kept)
 ==================================================================
   Echoes of past lives found in this life:
-    Wes Abernathy remembers Zeke Quill (fondly, a parent's story)
-    Nell Nash remembers Zeke Quill (fondly, knew them)
-    Grace Nash remembers Zeke Quill (fondly, an old family story)
-    Floyd Udall remembers Zeke Quill (fondly, knew them)
-    Arthur Abernathy remembers Zeke Quill (fondly, a parent's story)
-    Milo Jessop remembers Zeke Quill (fondly, a parent's story)
-    ...and 9 more who remember
-    Headstone (condition 74%):
+    Ray Whitlock remembers Zeke Quill (fondly, knew them)
+    Walt Reyes remembers Zeke Quill (fondly, knew them)
+    Calvin Bell remembers Zeke Quill (fondly, knew them)
+    Gus Yoder remembers Zeke Quill (fondly, knew them)
+    Alice Dunn remembers Zeke Quill (fondly, knew them)
+    Anna Dunn remembers Zeke Quill (fondly, knew them)
+    ...and 12 more who remember
+    Headstone (condition 89%):
       | HERE LIES Zeke Quill
-      | 1900 - 1955
+      | 1900 - 1985
       | Beloved parent, missed by all
-    Old home 14 Church Lane is well kept, the Quill family lives there
-    Old home 146 New Road is well kept, the Sutter family lives there
-    Records: 17 diary pages, 2 archive entries
-    Living descendants of past selves: 22
-  [1997] Achievement: Here Lies Me
-  [2004] Iris Finch and Emmett Sutter became a couple
-  [2005] Iris Finch married Emmett Sutter
-  [2005] Emmett Sutter died (Fell from the mill roof) at 19
-  Died 2005, Fell from the mill roof, aged 19. Children: 0. Remembered by 48 people. Reputation 0.72.
-      | HERE LIES Emmett Sutter
-      | 1985 - 2005
+    Old home 12 Mill Road is well kept, the Nash family lives there
+    Old home 148 New Road is shabby, the Ellery family lives there
+    Records: 34 diary pages, 6 archive entries
+    Living descendants of past selves: 18
+  [2002] Achievement: Here Lies Me
+  [2008] Opal Nash and Jasper Hale became a couple
+  [2008] Opal Nash and Jasper Hale moved into 140 New Road
+  [2009] Jasper Hale died (Fell from the mill roof) at 18
+  Died 2009, Fell from the mill roof, aged 18. Children: 0. Remembered by 47 people. Reputation 0.63.
+      | HERE LIES Jasper Hale
+      | 1990 - 2009
       | Beloved by all who knew them
-  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 4 diaries.
+  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 3 diaries.
   The soul is pulled toward an unborn child (own_father).
 
   ---- 8 weeks later, the child is born ----
 
 ==================================================================
-LIFE 3: Amos Finch, born 2006 to Iris Finch and Emmett Sutter
-  Home: 2 Oak Avenue (well kept)
+LIFE 3: Roy Hale, born 2009 to Opal Nash and Jasper Hale
+  Home: 140 New Road (well kept)
   ** Causal loop "own_father": no gap. You are the child of your past self. **
-  Your father was Emmett Sutter. That was you.
+  Your father was Jasper Hale. That was you.
 ==================================================================
   Echoes of past lives found in this life:
-    Grace Nash remembers Zeke Quill (fondly, an old family story)
-    Wade Quill remembers Zeke Quill (fondly, knew them)
-    Ida Finch remembers Emmett Sutter (fondly, knew them)
-    Anna Reyes remembers Emmett Sutter (fondly, a parent's story)
-    Faye Reyes remembers Emmett Sutter (fondly, knew them)
-    Homer Sutter remembers Emmett Sutter (fondly, knew them)
-    ...and 70 more who remember
-    Headstone (condition 62%):
+    Anna Dunn remembers Zeke Quill (fondly, knew them)
+    Grace Kettle remembers Zeke Quill (fondly, knew them)
+    Marta Orme remembers Zeke Quill (fondly, knew them)
+    Felix Ellery remembers Zeke Quill (fondly, knew them)
+    June Abernathy remembers Zeke Quill (fondly, knew them)
+    Zeke Nash remembers Zeke Quill (fondly, knew them)
+    ...and 68 more who remember
+    Headstone (condition 78%):
       | HERE LIES Zeke Quill
-      | 1900 - 1955
+      | 1900 - 1985
       | Beloved parent, missed by all
     Headstone (condition 92%):
-      | HERE LIES Emmett Sutter
-      | 1985 - 2005
+      | HERE LIES Jasper Hale
+      | 1990 - 2009
       | Beloved by all who knew them
-    Old home 14 Church Lane is well kept, the Finch family lives there
-    Old home 146 New Road is well kept, the Sutter family lives there
-    Old home 16 River Street is well kept, the Sutter family lives there
-    Old home 2 Oak Avenue is well kept, the Finch family lives there
-    Records: 4 diary pages, 4 archive entries
-    Living descendants of past selves: 31
-  [2020] Dora Marsh and Calvin Finch split up amid ugly rumors
-  [2020] Iris Finch and Amos Marsh split up amid ugly rumors
-  [2020] Grace Sutter and Emmett Marsh split up amid ugly rumors
-  [2020] Amos Finch was caught spreading rumors about Wren Finch and Ned Sutter
-  [2020] Amos Finch was caught spreading rumors about Wren Finch and Ned Sutter
-  [2020] Amos Finch was caught spreading rumors about Wren Finch and Ned Sutter
-  [2020] Amos Finch was caught spreading rumors about Wren Finch and Ned Sutter
-  [2020] Clara Sutter and Leon Sutter split up amid ugly rumors
-  [2105] Amos Finch died (Old age) at 99
-  ...and 754 more rumors and break-ups (--verbose to list)
-  Died 2105, Old age, aged 99. Children: 0. Remembered by 100 people. Reputation -0.97.
-      | HERE LIES Amos Finch
-      | 2006 - 2105
-  This life: 315 bonds prevented, 58 couples broken up, 8869 sabotages, 0 diaries.
-  The soul drifts. (Rolled gap: 24 years.)
+    Old home 12 Mill Road is well kept, the Nash family lives there
+    Old home 148 New Road is well kept, the Sutter family lives there
+    Old home 14 Elm Street is well kept, the Hale family lives there
+    Old home 140 New Road is well kept, the Hale family lives there
+    Records: 24 diary pages, 8 archive entries
+    Living descendants of past selves: 23
+  [2023] Sadie Whitlock and Wade Abernathy split up amid ugly rumors
+  [2023] Opal Nash and Wade Hale split up amid ugly rumors
+  [2024] Roy Hale was caught spreading rumors about Wren Abernathy and Silas Sutter
+  [2024] Lena Abernathy and Leon Whitlock split up amid ugly rumors
+  [2024] Roy Hale was caught spreading rumors about Wren Abernathy and Silas Sutter
+  [2024] Roy Hale was caught spreading rumors about Edith Sutter and Roy Whitlock
+  [2024] Roy Hale was caught spreading rumors about Wren Abernathy and Silas Sutter
+  [2024] Roy Hale died (Influenza) at 14
+  ...and 2 more rumors and break-ups (--verbose to list)
+  Died 2024, Influenza, aged 14. Children: 0. Remembered by 42 people. Reputation -0.02.
+      | HERE LIES Roy Hale
+      | 2009 - 2024
+      | Rest in peace
+  This life: 9 bonds prevented, 3 couples broken up, 72 sabotages, 0 diaries.
+  The soul drifts. (Rolled gap: 19 years.)
 
-  ---- 25 years later ----  (2105 to 2130)
-  Population 108 -> 104. 15 births, 41 deaths, 26 weddings, 24 moved in, 4 left.
-    [2108] Gus Garrow died (Influenza) at 65
-    [2111] Maud Orme died (Old age) at 79
-    [2111] 16 River Street is now a ruin
-    [2113] Wes Sutter died (Old age) at 70
-    [2114] 6 Church Lane is now a ruin
-    [2116] 16 River Street is now an empty lot
-    [2118] 6 Church Lane is now an empty lot
-    [2119] 130 New Road is now a ruin
-    [2122] 144 New Road is now a ruin
-    [2122] 10 Main Street is now a ruin
-  Town culture: trust 0.42, romance 0.56, prosperity 0.89, fear 0.55, memory 0.84
+  ---- 19 years later ----  (2024 to 2044)
+  Population 197 -> 204. 55 births, 53 deaths, 38 weddings, 5 moved in, 3 left.
+    [2024] 150 New Road is now an empty lot
+    [2025] Ned Hale died (Accident) at 56
+    [2025] 124 New Road is now a ruin
+    [2025] Ray Dunn died (Old age) at 73
+    [2027] 14 Mill Road is now a ruin
+    [2027] Dale Thorne died (Heart failure) at 20
+    [2032] 8 River Street is now a ruin
+    [2036] 114 New Road is now a ruin
+    [2040] 2 Mill Road is now a ruin
+    [2040] 152 New Road is now a ruin
+  Town culture: trust 0.57, romance 0.68, prosperity 0.60, fear 0.21, memory 0.81
 
 ==================================================================
-LIFE 4: Vern Nash, born 2130 to Marta Lowry and Roy Nash
-  Home: 138 New Road (well kept)
+LIFE 4: Vern Whitlock, born 2044 to Faye Whitlock and Cyrus Whitlock
+  Home: 16 Mill Road (well kept)
 ==================================================================
   Echoes of past lives found in this life:
-    Faye Nash remembers Amos Finch (bitterly, knew them)
-    Vern Nash remembers Amos Finch (bitterly, knew them)
-    Wade Finch remembers Amos Finch (bitterly, knew them)
-    Ruth Finch remembers Amos Finch (bitterly, knew them)
-    Bram Sutter remembers Amos Finch (bitterly, knew them)
-    Otis Bell remembers Amos Finch (bitterly, knew them)
-    ...and 37 more who remember
-    Headstone (condition 77%):
-      | HERE LIES Amos Finch
-      | 2006 - 2105
-    Old home 14 Church Lane is worn, empty
-    Old home 146 New Road is well kept, the Sutter family lives there
-    Records: 0 diary pages, 5 archive entries
-    Living descendants of past selves: 25
-  [2148] Vern Nash and Alice Kettle became a couple
-  [2151] Esther Kettle was born to Alice Kettle and Vern Nash
-  [2152] Roy Kettle was born to Alice Kettle and Vern Nash
-  [2153] Silas Kettle was born to Alice Kettle and Vern Nash
-  [2154] Vern Nash married Alice Kettle
-  [2207] Vern Nash and Sadie Ives became a couple
-  [2208] Vern Nash married Sadie Ives
-  [2208] Vern Nash died (Old age) at 78
-  [2208] Achievement: Ordinary Life
-  Died 2208, Old age, aged 78. Children: 3. Remembered by 63 people. Reputation 0.83.
-      | HERE LIES Vern Nash
-      | 2130 - 2208
+    Leon Hale remembers Jasper Hale (fondly, a parent's story)
+    Viola Bell remembers Jasper Hale (fondly, a parent's story)
+    Elena Bell remembers Jasper Hale (fondly, a parent's story)
+    June Reyes remembers Jasper Hale (fondly, a parent's story)
+    Ruth Nash remembers Jasper Hale (fondly, knew them)
+    Dora Abernathy remembers Jasper Hale (fondly, knew them)
+    ...and 68 more who remember
+    Headstone (condition 57%):
+      | HERE LIES Zeke Quill
+      | 1900 - 1985
       | Beloved parent, missed by all
-  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 62 diaries.
+    Headstone (condition 71%):
+      | HERE LIES Jasper Hale
+      | 1990 - 2009
+      | Beloved by all who knew them
+    Headstone (condition 80%):
+      | HERE LIES Roy Hale
+      | 2009 - 2024
+      | Rest in peace
+    Old home 12 Mill Road is derelict, the Pike family lives there
+    Old home 148 New Road is well kept, the Sutter family lives there
+    Old home 14 Elm Street is well kept, the Hale family lives there
+    Old home 140 New Road is well kept, the Abernathy family lives there
+    Records: 3 diary pages, 10 archive entries
+    Living descendants of past selves: 56
+  [2063] Vern Whitlock and Wren Whitlock became a couple
+  [2064] Wren Whitlock and Vern Whitlock moved into 174 New Road
+  [2064] Nell Whitlock was born to Wren Whitlock and Vern Whitlock
+  [2065] Vern Whitlock married Wren Whitlock
+  [2066] Wren Whitlock was born to Wren Whitlock and Vern Whitlock
+  [2067] Jasper Whitlock was born to Wren Whitlock and Vern Whitlock
+  [2122] Achievement: Dynasty
+  [2131] Wren Whitlock and Vern Whitlock moved into 2 Elm Street
+  [2134] Vern Whitlock died (Old age) at 90
+  Died 2134, Old age, aged 90. Children: 3. Remembered by 5 people. Reputation 0.49.
+      | HERE LIES Vern Whitlock
+      | 2044 - 2134
+      | Beloved parent, missed by all
+  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 75 diaries.
 
 ==================================================================
-RUN SUMMARY (1900 to 2208)
+RUN SUMMARY (1900 to 2134)
   Lives lived: 4. Run end: still running.
-  Achievements: [Here Lies Me] [Home Again] [Your Own Father] [Ordinary Life]
-  Failed pair bonds in the 60 years before the last birth (2208): 23, 0 of them your doing.
-  Across all lives: 7 children, 315 bonds prevented, 58 couples broken up, 105 diaries.
+  Achievements: [Ordinary Life] [Dead Letter] [Here Lies Me] [Home Again] [Your Own Father] [Dynasty]
+  Failed pair bonds in the 60 years before the last birth (2134): 43, 0 of them your doing.
+  Across all lives: 6 children, 9 bonds prevented, 3 couples broken up, 148 diaries.
   Population by decade:
-    1900  114 ###############################
-    1910  147 ########################################
-    1920  165 #############################################
-    1930  174 ###############################################
-    1940  179 ################################################
-    1950  174 ###############################################
-    1960  166 #############################################
-    1970  162 ############################################
-    1980  169 ##############################################
-    1990  164 ############################################
-    2000  174 ###############################################
-    2010  174 ###############################################
-    2020  176 ################################################
-    2030  160 ###########################################
-    2040  149 ########################################
-    2050  152 #########################################
-    2060  145 #######################################
-    2070  134 ####################################
-    2080  125 ##################################
-    2090  119 ################################
-    2100  113 ##############################
-    2110  101 ###########################
-    2120  101 ###########################
-    2130  107 #############################
-    2140   99 ###########################
-    2150  100 ###########################
-    2160  103 ############################
-    2170  117 ###############################
-    2180  116 ###############################
-    2190  126 ##################################
-    2200  128 ##################################
-  Simulated 308 years in 1.48 s (795 people ever lived, 13723 facts, 2922 records).
-  State hash: b79cd7bd24f05426
+    1900  114 ########################
+    1910  147 ###############################
+    1920  166 ###################################
+    1930  163 ##################################
+    1940  171 ####################################
+    1950  167 ###################################
+    1960  166 ###################################
+    1970  172 ####################################
+    1980  160 ##################################
+    1990  177 #####################################
+    2000  183 #######################################
+    2010  192 #########################################
+    2020  199 ##########################################
+    2030  197 ##########################################
+    2040  203 ###########################################
+    2050  206 ############################################
+    2060  210 #############################################
+    2070  208 ############################################
+    2080  211 #############################################
+    2090  207 ############################################
+    2100  212 #############################################
+    2110  224 ################################################
+    2120  215 ##############################################
+    2130  233 ##################################################
+  Simulated 234 years in 1.77 s (823 people ever lived, 11217 facts, 2844 records).
+  State hash: ab1a1e986d8cbf14

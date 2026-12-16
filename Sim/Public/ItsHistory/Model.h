@@ -47,6 +47,7 @@ struct Person {
   Day birthDay = 0;
   Day deathDay = kNone;
   std::string causeOfDeath;
+  bool suicide = false; // the player chose to end this life
   bool emigrated = false;
   Traits traits;
 
