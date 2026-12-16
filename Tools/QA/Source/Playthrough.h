@@ -5,6 +5,9 @@
 #include "Invariants.h"
 
 #include <cstdint>
+#include <functional>
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -14,6 +17,14 @@ struct PlayOptions {
   int lives = 12;       // stop after this many lives
   int maxYears = 700;   // stop after this many years since the founding
   int checkEvery = 13;  // full invariant check every N weeks
+  // Narrative data (Data/Narrative) as the game loads it; null = built-in text only.
+  const ih::NarrativeSources* narrative = nullptr;
+  // Plugs the character library's likeness hook into a world (optional; the
+  // CMake build passes Runner/CharacterLikeness). Called for every sim it builds.
+  std::function<std::shared_ptr<void>(ih::World&)> attachLikeness;
+  // At each death that enters the time-skip: save, load into a fresh sim, and play both through the
+  // time-skip in lockstep (up to 90 years, so the whole skip). Any difference is a save bug (SIM-03).
+  bool saveCheck = false;
 };
 
 // Per-life numbers for the pacing report.
@@ -37,6 +48,7 @@ struct LifeRow {
   int achievementsEarned = 0;
   double realMinutesStandard = 0; // this life at the Standard pace
   double skipWallSec = -1;        // wall time of the time-skip after this life (UE runs it on a worker)
+  int lifeEvents = 0;             // authored life events (life_events.json) that happened to the player
 };
 
 struct RunRow {
@@ -52,6 +64,8 @@ struct RunRow {
   int facts = 0, records = 0, peopleEver = 0;
   bool stuck = false;
   std::string stuckWhy;
+  std::map<std::string, int> eventCounts; // life event id -> times it fired for the player
+  int saveChecks = 0;                     // save/load round trips done
 };
 
 RunRow playRun(const ih::SimConfig& cfg, const std::string& policyName, uint64_t seed, const PlayOptions& opt,

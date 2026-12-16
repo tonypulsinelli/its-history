@@ -328,6 +328,13 @@ void UIhHudScreen::NativeOnInitialized()
 			if (UIhUISubsystem* UI = GetUISubsystem()) { UI->ToggleScreen(EIhScreen::LifeOverview); }
 		});
 	}
+	if (DayButton)
+	{
+		DayButton->OnClicked().AddWeakLambda(this, [this]()
+		{
+			if (UIhUISubsystem* UI = GetUISubsystem()) { UI->ToggleScreen(EIhScreen::Day); }
+		});
+	}
 	if (SkipAheadButton)
 	{
 		SkipAheadButton->OnClicked().AddWeakLambda(this, [this]()
@@ -345,7 +352,7 @@ void UIhHudScreen::NativeOnInitialized()
 	// The HUD never takes keyboard focus: a clicked speed or chip button would
 	// otherwise swallow Space (Slate's Accept), arrows and Tab that Slice's
 	// camera and pause bindings need.
-	for (UCommonButtonBase* B : { PauseButton.Get(), NormalSpeedButton.Get(), FastSpeedButton.Get(), FasterSpeedButton.Get(), UltraSpeedButton.Get(), NotebookButton.Get(), LifeOverviewButton.Get(), SkipAheadButton.Get(), LiveOutButton.Get() })
+	for (UCommonButtonBase* B : { PauseButton.Get(), NormalSpeedButton.Get(), FastSpeedButton.Get(), FasterSpeedButton.Get(), UltraSpeedButton.Get(), NotebookButton.Get(), LifeOverviewButton.Get(), DayButton.Get(), SkipAheadButton.Get(), LiveOutButton.Get() })
 	{
 		if (B)
 		{
@@ -865,7 +872,8 @@ void UIhWheelScreen::HandleWedgeChosen(int32 WedgeIndex, FName WedgeId)
 		return;
 	}
 	// Performed only through AIHPlayerController::ChooseVerb; it clears the
-	// focus, which closes this screen.
+	// focus, which closes this screen. "Take a risk" asks first (the dare
+	// confirm), so for it this event means the card opened, not the act.
 	if (UI->ChooseVerb(Verb.Option))
 	{
 		OnVerbChosen(Verb.Option);

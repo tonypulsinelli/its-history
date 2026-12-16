@@ -716,13 +716,28 @@ The Gameplay studio's asks (Docs/Studios/gameplay.md) are bound to `UIHGameplayS
 | Mood, needs | needs panel bars and the mood word in its header (`GetMood`) |
 | Current activity | line above the needs: "Eating · about an hour left" (+ "Autopilot") |
 | Skip ahead / Live out the years | pill buttons under the needs, shown only while `GetPacing` offers them |
-| Habits menu | not yet: a later card |
+| Habits menu | "Your day" screen (§14) |
 
 Words come from `Libs/UI` `GameplayCards` (tested, sim-free, every string through `safeText`). One card at a time on `UIhGameplayCardScreen` (`EIhScreen::GameplayCard`, Modal layer, `WBP_GameplayCard` optional), stance and beat cards first.
 
 The clock: Gameplay's director pauses for its own moments (`BeginMoment`). For the UI's own cards (dawn, chapter, dare, a beat's result) the bridge calls `BeginMoment` and calls `EndMoment` when the last card closes. Card screens never use the UI's pause stack: a UI `SetSpeed` would count as the player's override and switch the director off. With no layout (headless runs) every card takes Gameplay's default at once, so nothing ever waits on an unseen card.
 
 Console: `ih.ui.open card` stages a stance card.
+
+The wheel's **Take a risk** verb (`EIHVerb::TakeRisk`) opens the same dare confirm before anything happens (UI-12). The card always says "This could kill you." The sim's own chance and cooldown are added once Gameplay publishes `GetRiskChance(float Danger)` and `GetRiskCooldownSeasons()`: Build.cs switches `IH_UI_GPL_RISK_CHANCE` / `IH_UI_GPL_RISK_COOLDOWN` on when those declarations appear (the header is an external dependency of the module rules). Only one risk card is up or queued at a time. "Do it" goes to `UIhUISubsystem::PerformConfirmedVerb` (the player controller walks there, the sim rolls).
+
+## 14. Your day (UI-09)
+
+`UIhDayScreen` (`EIhScreen::Day`, GameMenu layer, `WBP_Day` optional) opens with **Y** or the HUD's "Your day" chip, and the game keeps running behind it. It re-reads Gameplay every 0.5 s. The words come from `Libs/UI` `DayPlan` (tested, sim-free, through `safeText`).
+
+| Part | Gameplay call |
+|---|---|
+| Next up: the plan queue, Autopilot's picks tagged. Click a row to take it off | `GetQueue`, `CancelQueued(i)` |
+| Add to your day: everything this life stage may do, with how long and where | `GetActivities`, `QueueActivity(id)` |
+| Autopilot switch with a one-line explanation | `IsAutopilot`, `SetAutopilot` |
+| Habits: on or off, "Healthier over the years" or "Hard on your health over the years", greyed with "Not old enough yet." | `GetHabits`, `SetHabit` |
+
+The subsystem calls are `GetDayPlan`, `PlanActivity`, `CancelPlanned`, `SetAutopilot` and `SetHabit`, all refused outside a living life. Habits are lifestyle and never a way to choose a death. Smoking and drinking shorten a life only a little (Tony), and no text says otherwise. Console: `ih.ui.open day`.
 
 ## 16. Live build mode and "Build a house" (UI-13)
 

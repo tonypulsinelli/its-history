@@ -56,6 +56,20 @@ public:
   bool wantsChild(const ih::World&, const ih::Person& self) override { return self.children.size() < 4; }
 };
 
+// Goes over the Falls on a dare from a friend at every chance from 16
+// (Came Up Laughing), otherwise a family life.
+class DarerPolicy : public ih::FamilyPolicy {
+public:
+  void onDay(ih::PlayerApi& api) override;
+};
+
+// Plays the gameplay levers hard: lives healthily, studies and works at full
+// effort, sinks money into the house every season, quits a job now and then.
+class StriverPolicy : public ih::FamilyPolicy {
+public:
+  void takeTurn(ih::PlayerApi& api) override;
+};
+
 // Random verbs with random (sometimes nonsense but in-range) arguments.
 class FuzzPolicy : public ih::PlayerAgent {
 public:
@@ -64,6 +78,9 @@ public:
   bool acceptsBond(const ih::World& w, const ih::Person&, const ih::Person&) override;
   bool wantsChild(const ih::World& w, const ih::Person&) override;
   int chooseBirth(const ih::World& w, const std::vector<ih::PersonId>& m) override;
+  int chooseLifeEvent(const ih::World& w, const ih::LifeEventOffer& offer) override;
+  // Lets the fuzzer reach Simulation-level calls (building plans). Optional.
+  ih::Simulation* sim_ = nullptr;
 };
 
 } // namespace qa

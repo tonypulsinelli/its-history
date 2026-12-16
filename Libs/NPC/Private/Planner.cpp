@@ -730,6 +730,7 @@ TownDay planDay(const Town& town, const Tuning& tuning) {
     plan.blocks = s.blocks;
     day.plans.push_back(plan);
   }
+  planChats(day, town, tuning);
   return day;
 }
 
