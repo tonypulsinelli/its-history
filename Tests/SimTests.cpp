@@ -705,8 +705,7 @@ TEST_CASE(life_length_presets_set_the_real_time_pace) {
   // A reference 80-year life at "Brisk" takes 12 real hours.
   const double hours = day12 * cfg.pacing.referenceLifeYears * kDaysPerYear / 3600.0;
   CHECK(hours > 11.99 && hours < 12.01);
-  // SIM-05: the demo pace plays an 80-year life in 37.5 real minutes, and a
-  // 64-96-year life in 30-45.
+  // SIM-05: at the demo pace the sim clock runs an 80-year life in 37.5 real minutes.
   const double demo = realSecondsPerSimDay(cfg, "Demo") * cfg.pacing.referenceLifeYears * kDaysPerYear / 60.0;
   CHECK(demo > 37.49 && demo < 37.51);
 }

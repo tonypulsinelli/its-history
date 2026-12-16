@@ -401,8 +401,12 @@ int main(int argc, char** argv) {
   }
   const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
   printSummary(sim, secs);
+  bool paceKnown = false;
+  for (const auto& p : w.cfg.pacing.presets) paceKnown = paceKnown || p.name == opt.pace;
+  if (!opt.pace.empty() && !paceKnown)
+    std::printf("\nPace \"%s\" is not a preset; using \"%s\".\n", opt.pace.c_str(), w.cfg.pacing.defaultPreset.c_str());
   if (!opt.pace.empty()) {
-    // Timing proof: real time per life at the preset, and what a simulated day
+    // Timing proof (sim clock only; Gameplay's cards and beats come on top): real time per life at the preset, and what a simulated day
     // cost this machine against the real time the preset gives it.
     const double perDay = realSecondsPerSimDay(w.cfg, opt.pace);
     std::printf("\nPace \"%s\": %.4f real s per sim day (%.1f real min per %g-year life).\n", opt.pace.c_str(), perDay,
