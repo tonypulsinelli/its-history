@@ -24,7 +24,7 @@ season. Births, deaths, omens and loops keep their exact sim days.
 | Path | What it is |
 |---|---|
 | `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity and bands), `SimSigns.h` (header-only: reads this life's Signs out of a running sim; only the UE glue and the sim run include it), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
-| `Libs/Gameplay/Tests/GameplayTests.cpp` | 31 tests; `./its_history_gameplay_tests [name-filter]` |
+| `Libs/Gameplay/Tests/GameplayTests.cpp` | 34 tests; `./its_history_gameplay_tests [name-filter]` |
 | `Libs/Gameplay/Tools/GameplayProto.cpp` | headless prototype: life length per preset, one Autopilot day per stage, `--dump-config` |
 | `Data/Gameplay/gameplay.json` | the shipped tuning, a dump of the C++ defaults (a test checks they match) |
 
@@ -304,6 +304,19 @@ These are worth a look when Sim next tunes the economy.
   `-ihpreset=Demo`) to start a run at Demo; keep `SetPaceScale`'s 0.1 floor
   (Gameplay passes 0.5). Nothing in Gameplay needs to change: brief cards follow
   the pace.
+- **Sim (GPL-10):** (1) Give the "every sign of this life has come to pass"
+  fact a kind or flag (a new `FactKind`, or a flag on `ih::Fact`), so
+  Gameplay and LOC stop matching `kAllOmensMetFactText`. (2) Give
+  `ih::WorkplaceDef` a stable `id` (e.g. `"lumber_mill"`), kept in saves, so
+  gameplay.json ladders and Narrative's beat decks can key by id, not by the
+  English display name.
+- **Narrative (GPL-10):** a `name` per chapter in beats.json `chapters[]`
+  ("Small Hands"), so the title isn't parsed out of "Chapter 2: Small Hands";
+  and the Sign hint lines (see Signs, Asks).
+- **Slice (GPL-10):** the M1 tour can call `ih.gpl.autopilot 1` and
+  `ih.gpl.nextmilestone` (or `SetAutopilotForced`, `SkipToNextMilestone`).
+  The skip only asks `SetSpeed(Ultra)`; if the tour sets a speed itself, that
+  cancels the skip, as a player's speed would.
 - **UI:** Demo is not offered on the new-run screen (SIM-05); `IhUIConverters`'
   preset list and the life-length picker should skip it, or show it only in the
   demo build. With `FIHSeasonSummary::bBrief`, show the season as a toast; with
