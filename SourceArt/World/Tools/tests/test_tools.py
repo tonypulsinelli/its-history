@@ -32,6 +32,8 @@ import lutgen  # noqa: E402
 
 
 def load(name):
+    if name == "kit.json":  # merged with its module_files, as every consumer sees it
+        return kitgen.load_kit(os.path.join(DATA, name))
     with open(os.path.join(DATA, name), "r", encoding="utf-8") as f:
         return json.load(f)
 
@@ -111,6 +113,20 @@ def validate_glb(path):
             out[pi] = dict(pos=pos, nrm=nrm, uv=uv, col=col, idx=idx,
                            material=doc["materials"][prim["material"]]["name"])
     return doc, out
+
+
+class ModuleFilesTests(unittest.TestCase):
+    """kit.json's module_files merge cleanly: unique ids, known slots, and a real builder for each piece."""
+
+    def test_merged_kit(self):
+        kit = load("kit.json")
+        ids = [m["id"] for m in kit["modules"]]
+        self.assertEqual(len(ids), len(set(ids)), "duplicate module id across kit files")
+        for fname in kit.get("module_files", []):
+            for m in load(fname).get("modules", []):
+                self.assertIn(m["id"], kitgen.BUILDERS, f"{fname}: {m['id']} has no builder in kit_*.py")
+                for s in m["slots"]:
+                    self.assertIn(s, kit["material_slots"], f"{m['id']}: unknown slot {s}")
 
 
 class KitTests(unittest.TestCase):

@@ -66,7 +66,15 @@ def load_data(name: str) -> dict:
     if not name.endswith(".json"):
         name += ".json"
     with open(os.path.join(DATA_DIR, name), "r", encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    # kit.json splits its modules across "module_files" (see kitgen.merge_module_files)
+    for fname in data.get("module_files", []):
+        with open(os.path.join(DATA_DIR, fname), "r", encoding="utf-8") as f:
+            extra = json.load(f)
+        data["modules"] = data["modules"] + extra.get("modules", [])
+        for slot, spec in extra.get("material_slots", {}).items():
+            data.setdefault("material_slots", {}).setdefault(slot, spec)
+    return data
 
 
 def srgb_hex_to_linear(hexstr: str):

@@ -1,0 +1,4 @@
+{
+  "_doc": "Build and buy pieces (BLD-04 / COL-13): yard, structure and furniture modules named in Data/Build/catalog.csv. Merged into kit.json via module_files. Builders: SourceArt/World/Tools/kit_build.py.",
+  "modules": []
+}
