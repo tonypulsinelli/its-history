@@ -18,5 +18,7 @@ Rules for the simulation core (`Sim/`):
   - GCC and Clang must print the same `State hash` for the same seed.
 - Every tunable number lives in `Config.h` and is listed once in `visitConfig()`
   in `ConfigIO.cpp`; regenerate `Config/defaults.json` with `--dump-config`.
+- A new field in `World` or the model (`Model.h`) must go into `Sim/Private/Save.cpp`
+  (its type's `io()`), with `save::kVersion` bumped, or saves will silently drop it.
 - Entity ids are vector indices. `World::addPerson` can reallocate `people`, so
   don't hold a `Person&` across anything that may create a person (births, immigration).

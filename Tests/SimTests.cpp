@@ -1016,6 +1016,132 @@ TEST_CASE(deeply_nested_json_is_rejected_not_a_crash) {
   CHECK(!err.empty());
 }
 
+// ---- Save and load (SIM-03) ---------------------------------------------------
+
+namespace {
+// No memory of its own, so a loaded game gets an identical player.
+struct StatelessPlayer : PlayerAgent {
+  bool acceptsBond(const World&, const Person&, const Person&) override { return true; }
+  bool wantsChild(const World&, const Person&) override { return true; }
+};
+
+void fakeFaces(PersonId a, PersonId b, std::vector<std::string>& out) {
+  // Pure function of the two ids, like the real library is of their genomes.
+  if ((uint32_t(a) * 2654435761u ^ uint32_t(b) * 40503u) % 7 == 0) out = {"eyes", "chin"};
+}
+
+NarrativeSources allNarrative() {
+  NarrativeSources src = realTextBanks();
+  src.lifeEvents = readData("life_events.json");
+  return src;
+}
+} // namespace
+
+TEST_CASE(a_loaded_game_continues_bit_for_bit) {
+  StatelessPlayer player;
+  std::string err;
+  Simulation a(SimConfig{}, 77);
+  CHECK(a.loadNarrative(allNarrative(), err));
+  a.world().likeness = fakeFaces;
+  a.generateTown();
+  a.startRun(&player);
+  a.stepYears(35);
+  const std::string snapshot = a.save();
+  CHECK(snapshot.size() > 1000);
+
+  // A different seed and an empty town: everything must come from the file.
+  Simulation b(SimConfig{}, 1);
+  CHECK(b.loadNarrative(allNarrative(), err));
+  b.world().likeness = fakeFaces;
+  b.setAgent(&player);
+  CHECK(b.load(snapshot, err));
+  CHECK(b.save() == snapshot); // the round trip is exact
+  CHECK(b.stateHash() == a.stateHash());
+
+  a.stepYears(40);
+  b.stepYears(40);
+  CHECK(a.stateHash() == b.stateHash());
+  CHECK(a.save() == b.save()); // every field, not just what the hash samples
+  CHECK(b.world().agent == &player);
+}
+
+TEST_CASE(a_broken_save_is_refused_and_changes_nothing) {
+  Simulation a(SimConfig{}, 5);
+  a.generateTown();
+  StatelessPlayer player;
+  a.startRun(&player);
+  a.stepYears(10);
+  const std::string good = a.save();
+  const uint64_t before = a.stateHash();
+  std::string err;
+  // Every truncation fails cleanly.
+  for (size_t cut = 0; cut < good.size(); cut += 1 + good.size() / 300) {
+    err.clear();
+    CHECK(!a.load(good.substr(0, cut), err));
+    CHECK(!err.empty());
+  }
+  CHECK(!a.load(good + "x", err));
+  std::string wrongVersion = good;
+  wrongVersion[6] = char(99);
+  CHECK(!a.load(wrongVersion, err));
+  CHECK(err.find("not supported") != std::string::npos);
+  // Flipped bytes either load (a changed number) or are refused, never crash.
+  Rng r(3);
+  for (int i = 0; i < 200; ++i) {
+    std::string bad = good;
+    bad[size_t(r.range(10, int(bad.size()) - 1))] ^= char(1 << r.range(0, 7));
+    Simulation c(SimConfig{}, 5);
+    if (c.load(bad, err)) c.stepYears(1); // a loaded file must also run
+  }
+  CHECK(a.stateHash() == before);
+  CHECK(a.load(good, err));
+}
+
+TEST_CASE(loading_keeps_the_world_object_and_its_hooks) {
+  StatelessPlayer player;
+  Simulation a(SimConfig{}, 6);
+  a.generateTown();
+  a.startRun(&player);
+  a.stepYears(8);
+  const std::string snap = a.save();
+  Simulation b(SimConfig{}, 2);
+  b.generateTown();
+  b.startRun(&player);
+  World* before = &b.world();
+  int asked = 0;
+  // A hook that holds the world by reference, like the likeness adapter does.
+  b.world().likeness = [&b, before, &asked](PersonId x, PersonId y, std::vector<std::string>&) {
+    CHECK(&b.world() == before);
+    if (x >= 0 && y >= 0 && size_t(x) < before->people.size()) ++asked;
+  };
+  std::string err;
+  CHECK(b.load(snap, err));
+  CHECK(&b.world() == before);
+  CHECK(b.world().likeness != nullptr);
+  b.stepYears(10);
+  CHECK(asked > 0);
+}
+
+TEST_CASE(a_save_with_impossible_ids_is_refused) {
+  StatelessPlayer player;
+  Simulation a(SimConfig{}, 5);
+  a.generateTown();
+  a.startRun(&player);
+  a.stepYears(5);
+  World& w = a.world();
+  const PersonId someone = w.living.front();
+  w.feuds[World::pairKey(someone, PersonId(w.people.size()) + 7)] = w.today;
+  std::string err;
+  Simulation b(SimConfig{}, 1);
+  CHECK(!b.load(a.save(), err));
+  w.feuds.clear();
+  w.person(someone).children.push_back(kNone);
+  CHECK(!b.load(a.save(), err));
+  w.person(someone).children.pop_back();
+  w.person(someone).birthDay = -2000000000;
+  CHECK(!b.load(a.save(), err));
+}
+
 // ---- QA-01..04: player verbs hold against bad input ---------------------------
 
 TEST_CASE(player_verbs_refuse_any_negative_id) {
