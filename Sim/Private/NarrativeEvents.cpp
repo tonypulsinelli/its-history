@@ -23,6 +23,7 @@
 #include "Systems.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 
@@ -65,11 +66,35 @@ std::string unquote(const std::string& s) {
   return s;
 }
 
+// A LedgerTotals counter by name (soul.life.X / soul.ledger.X).
+double ledgerField(const LedgerTotals& l, const std::string& f, bool& ok) {
+  ok = true;
+  if (f == "bondsPrevented") return l.bondsPrevented;
+  if (f == "bondsBroken") return l.bondsBroken;
+  if (f == "sabotages") return l.sabotages;
+  if (f == "insults") return l.insults;
+  if (f == "childrenTotal") return l.childrenTotal;
+  if (f == "diariesWritten") return l.diariesWritten;
+  if (f == "slips") return l.slips;
+  if (f == "pastHeadstonesVisited") return l.pastHeadstonesVisited;
+  if (f == "pastRecordsRead") return l.pastRecordsRead;
+  if (f == "pastStoriesHeard") return l.pastStoriesHeard;
+  if (f == "factsTold") return l.factsTold;
+  if (f == "factsInked") return l.factsInked;
+  if (f == "feuds") return l.feuds;
+  if (f == "friendships") return l.friendships;
+  if (f == "choicesUnlocked") return l.choicesUnlocked;
+  if (f == "peakWealthRank") return l.peakWealthRank;
+  ok = false;
+  return 0.0;
+}
+
 bool knownValue(const std::string& v) {
   static const char* roots[] = {"self.", "other.", "partner.", "mother.", "father."};
   static const char* fields[] = {"age", "ageDays", "education", "uncanny", "married", "suicide", "present",
                                  "partner", "workplace", "killedBy", "household.home", "household.wealth",
-                                 "household.members.count", "deathKind", "mother.present", "father.present"};
+                                 "household.members.count", "deathKind", "mother.present", "father.present",
+                                 "friends.count", "headstone.ownEpitaph"};
   for (const char* r : roots) {
     const std::string rs(r);
     if (v.compare(0, rs.size(), rs) != 0) continue;
@@ -86,6 +111,20 @@ bool knownValue(const std::string& v) {
     return false;
   }
   if (v == "soul.lives" || v == "school.open" || v == "town_hall.open" || v == "cause") return true;
+  if (v == "soul.pastFactsAboutLiving") return true;
+  static const char* extras[] = {"soul.livingPastFacts", "soul.rebirthChoiceUnlocked", "soul.lastBirthChosen",
+                                 "soul.homes.lost", "soul.loopStreak", "soul.loopsFired.count", "soul.life.omensMet",
+                                 "town.population", "record.kind", "record.author", "record.subject",
+                                 "record.defaced", "record.mentionsPastSelf", "record.subject.yearsSinceBirth",
+                                 "record.subject.birthdayToday", "record.subject.birthdayThisSeason", "story.subject", "story.tellerIsSubjectsChild",
+                                 "act.witnesses", "birth.parentMemoryOfPastSelf"};
+  for (const char* e : extras)
+    if (v == e) return true;
+  if (v.compare(0, 10, "soul.life.") == 0 || v.compare(0, 12, "soul.ledger.") == 0) {
+    bool ok = false;
+    ledgerField(LedgerTotals{}, v.substr(v.find('.', 5) + 1), ok);
+    return ok;
+  }
   if (v.compare(0, 8, "culture.") == 0) {
     const std::string c = v.substr(8);
     return c == "trust" || c == "romance" || c == "prosperity" || c == "fear" || c == "memory";
@@ -105,6 +144,8 @@ bool knownValue(const std::string& v) {
   }
   return false;
 }
+
+bool recordKindFrom(const std::string& s, RecordKind& out);
 
 // Compiles one condition string. Returns false if the director can't read it.
 bool compileCond(const std::string& raw, const JVal& cfgJson, EventCond& c) {
@@ -152,6 +193,10 @@ bool compileCond(const std::string& raw, const JVal& cfgJson, EventCond& c) {
     if (s.compare(0, homeStage.size(), homeStage) == 0)
       for (int i = 0; i < 6; ++i)
         if (s.substr(homeStage.size()) == stages[i]) return special("homeStage", i);
+    const std::string hallStage = "building(town_hall).stage == ";
+    if (s.compare(0, hallStage.size(), hallStage) == 0)
+      for (int i = 0; i < 6; ++i)
+        if (s.substr(hallStage.size()) == stages[i]) return special("townHallStage", i);
     auto within = [&](const std::string& prefix, const char* key) {
       if (s.compare(0, prefix.size(), prefix) != 0) return false;
       const std::string rest = s.substr(prefix.size());
@@ -182,6 +227,25 @@ bool compileCond(const std::string& raw, const JVal& cfgJson, EventCond& c) {
       start = comma + 1;
     }
     return !c.list.empty();
+  }
+  {
+    // "<person> in <set>": sets of people the soul has a stake in.
+    const size_t in = s.find(" in ");
+    if (in != std::string::npos) {
+      c.kind = EventCond::InSet;
+      if (s[0] == '!') {
+        c.negate = true;
+        s = trim(s.substr(1));
+        return compileCond(s, cfgJson, c) && (c.negate = true, c.kind == EventCond::InSet);
+      }
+      c.lhs = trim(s.substr(0, in));
+      c.rhsPath = trim(s.substr(in + 4));
+      static const char* people[] = {"self", "other", "partner", "mother", "father",
+                                     "record.author", "record.subject", "story.subject"};
+      bool who = false;
+      for (const char* p : people) who = who || c.lhs == p;
+      return who && (c.rhsPath == "soul.pastSelves" || c.rhsPath == "soul.pastSelves.descendants");
+    }
   }
   if (s.compare(0, 17, "cause startsWith ") == 0) {
     c.kind = EventCond::CausePrefix;
@@ -223,6 +287,10 @@ bool compileCond(const std::string& raw, const JVal& cfgJson, EventCond& c) {
     if (c.rhsPath == "none" || knownValue(c.rhsPath)) return true;
     // A bare word is only meaningful against text the sim keeps (cause, deathKind);
     // anything else ("self.workplace == newspaper") would silently never hold.
+    if (c.lhs == "record.kind") {
+      RecordKind k;
+      return (c.op == "==" || c.op == "!=") && recordKindFrom(c.rhsPath, k) && (c.rhsPath = toString(k), true);
+    }
     const bool stringy = c.lhs == "cause" ||
                          (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
     return stringy && (c.op == "==" || c.op == "!=");
@@ -241,11 +309,42 @@ bool compileCond(const std::string& raw, const JVal& cfgJson, EventCond& c) {
 struct Scene {
   PersonId self = kNone;
   PersonId other = kNone;
+  const HookCtx* ctx = nullptr; // achievement hooks: the record, story or slip at hand
 };
+
+SoulId soulOf(const World& w, const Scene& sc) { return sc.self != kNone ? w.person(sc.self).soul : kNone; }
+
+// Past selves: the soul's incarnations other than the current one.
+bool isPastSelfOf(const World& w, SoulId s, PersonId p) {
+  return s != kNone && p != kNone && w.person(p).soul == s && w.soul(s).current != p;
+}
+
+// A descendant (child .. depth 8 generations down) of any past self.
+bool descendsFromPastSelf(const World& w, SoulId s, PersonId p) {
+  if (s == kNone || p == kNone) return false;
+  std::vector<PersonId> line{p};
+  for (int depth = 0; depth < 8 && !line.empty(); ++depth) {
+    std::vector<PersonId> up;
+    for (PersonId q : line)
+      for (PersonId par : {w.person(q).mother, w.person(q).father}) {
+        if (par == kNone) continue;
+        if (isPastSelfOf(w, s, par)) return true;
+        if (std::find(up.begin(), up.end(), par) == up.end()) up.push_back(par);
+      }
+    line.swap(up);
+  }
+  return false;
+}
 
 PersonId roleOf(const World& w, const Scene& sc, const std::string& role) {
   if (role == "self") return sc.self;
   if (role == "other") return sc.other;
+  if (role == "record.author" || role == "record.subject") {
+    if (!sc.ctx || sc.ctx->record == kNone) return kNone;
+    const Record& r = w.records[size_t(sc.ctx->record)];
+    return role == "record.author" ? r.author : r.subject;
+  }
+  if (role == "story.subject") return sc.ctx ? sc.ctx->storySubject : kNone;
   if (sc.self == kNone) return kNone;
   const Person& p = w.person(sc.self);
   if (role == "partner") return p.partner;
@@ -260,6 +359,119 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
   if (v == "soul.lives") {
     if (w.playerSoul == kNone || sc.self == kNone || w.person(sc.self).soul == kNone) return 1.0; // NPCs: one life
     return double(w.soul(w.person(sc.self).soul).incarnations.size());
+  }
+  {
+    const bool life = v.compare(0, 10, "soul.life.") == 0 && v != "soul.life.omensMet",
+               ledger = v.compare(0, 12, "soul.ledger.") == 0;
+    if (life || ledger || v == "soul.pastFactsAboutLiving") {
+      const SoulId s = sc.self != kNone ? w.person(sc.self).soul : kNone;
+      if (s == kNone) return 0.0; // an NPC has no soul ledger
+      if (v == "soul.pastFactsAboutLiving") return double(pastFactsAboutLiving(w, s));
+      const Soul& soul = w.soul(s);
+      const std::string field = v.substr(life ? 10 : 12);
+      const double value = ledgerField(life ? soul.life : soul.ledger, field, ok);
+      if (field == "peakWealthRank" && value == 0.0) ok = false; // never ranked: no rank to compare
+      return value;
+    }
+  }
+  if (v.compare(0, 5, "soul.") == 0) {
+    const SoulId s = soulOf(w, sc);
+    if (v == "soul.livingPastFacts") return s == kNone ? 0.0 : double(pastFactsAboutLiving(w, s));
+    if (s == kNone) return 0.0; // an NPC: no omens, loops or homes
+    const Soul& soul = w.soul(s);
+    if (v == "soul.rebirthChoiceUnlocked") return soul.rebirthChoiceUnlocked ? 1.0 : 0.0;
+    if (v == "soul.lastBirthChosen") return soul.lastBirthChosen ? 1.0 : 0.0;
+    if (v == "soul.loopStreak") return double(soul.loopStreak);
+    if (v == "soul.loopsFired.count") return double(soul.loopsFired.size());
+    if (v == "soul.life.omensMet") {
+      int n = 0;
+      for (const auto& o : soul.omens) n += o.met ? 1 : 0;
+      return double(n);
+    }
+    if (v == "soul.homes.lost") {
+      int n = 0;
+      for (const HomeRef& h : soul.homes)
+        if (isPastSelfOf(w, s, h.incarnation) && stageOf(w, w.building(h.building)) == BuildingStage::EmptyLot) ++n;
+      return double(n);
+    }
+  }
+  if (v == "town.population") {
+    int n = 0;
+    for (PersonId id : w.living) n += w.person(id).alive() ? 1 : 0;
+    return double(n);
+  }
+  if (v.compare(0, 7, "record.") == 0) {
+    if (!sc.ctx || sc.ctx->record == kNone) {
+      ok = false;
+      return 0.0;
+    }
+    const Record& r = w.records[size_t(sc.ctx->record)];
+    const SoulId s = soulOf(w, sc);
+    if (v == "record.author") return r.author != kNone ? 1.0 : 0.0;
+    if (v == "record.subject") return r.subject != kNone ? 1.0 : 0.0;
+    if (v == "record.defaced") return r.defaced ? 1.0 : 0.0;
+    if (v == "record.mentionsPastSelf") {
+      for (FactId f : r.facts)
+        for (PersonId a : w.fact(f).actors)
+          if (isPastSelfOf(w, s, a)) return 1.0;
+      return 0.0;
+    }
+    if (r.subject == kNone) {
+      ok = false;
+      return 0.0;
+    }
+    const Day since = w.today - w.person(r.subject).birthDay;
+    if (v == "record.subject.yearsSinceBirth") return double(since / kDaysPerYear);
+    if (v == "record.subject.birthdayToday") return since > 0 && since % kDaysPerYear == 0 ? 1.0 : 0.0;
+    if (v == "record.subject.birthdayThisSeason") {
+      // Which birthday (1st, 2nd, ... 100th) falls in the season being played, or 0.
+      // A played day is a whole season, so "today" alone would almost never match.
+      const Day quarter = kDaysPerYear / 4;
+      const Day dayOfYear = ((w.today % kDaysPerYear) + kDaysPerYear) % kDaysPerYear;
+      const Day start = w.today - dayOfYear % quarter, end = start + quarter; // [start, end)
+      const Day born = w.person(r.subject).birthDay;
+      const Day gap = start - born;
+      Day n = gap <= 0 ? 0 : (gap + kDaysPerYear - 1) / kDaysPerYear; // first birthday on or after start
+      if (n < 1) n = 1;
+      return born + n * kDaysPerYear < end && born + n * kDaysPerYear >= start ? double(n) : 0.0;
+    }
+    ok = false; // record.kind is text
+    return 0.0;
+  }
+  if (v == "story.subject" || v == "story.tellerIsSubjectsChild") {
+    if (!sc.ctx || sc.ctx->storySubject == kNone) {
+      ok = false;
+      return 0.0;
+    }
+    if (v == "story.subject") return 1.0;
+    const PersonId t = sc.ctx->storyTeller;
+    return t != kNone && (w.person(t).mother == sc.ctx->storySubject || w.person(t).father == sc.ctx->storySubject)
+               ? 1.0
+               : 0.0;
+  }
+  if (v == "act.witnesses") {
+    if (!sc.ctx || sc.ctx->witnesses < 0) {
+      ok = false;
+      return 0.0;
+    }
+    return double(sc.ctx->witnesses);
+  }
+  if (v == "birth.parentMemoryOfPastSelf") {
+    // The lowest impression either parent holds of any past self; none: not answerable.
+    const SoulId s = soulOf(w, sc);
+    bool any = false;
+    double low = 0.0;
+    if (s != kNone)
+      for (PersonId par : {w.person(sc.self).mother, w.person(sc.self).father}) {
+        if (par == kNone) continue;
+        for (const Memory& m : w.person(par).memories)
+          if (isPastSelfOf(w, s, m.subject) && (!any || m.impression < low)) {
+            low = m.impression;
+            any = true;
+          }
+      }
+    ok = any;
+    return low;
   }
   if (v == "school.open") return w.school != kNone && w.building(w.school).open ? 1.0 : 0.0;
   if (v == "town_hall.open") return w.townHall != kNone && w.building(w.townHall).open ? 1.0 : 0.0;
@@ -322,6 +534,19 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
   if (f == "killedBy") return p.killedBy != kNone ? 1.0 : 0.0;
   if (f == "household.home") return p.household != kNone && w.households[size_t(p.household)].home != kNone ? 1.0 : 0.0;
   if (f == "household.wealth") return p.household != kNone ? w.households[size_t(p.household)].wealth : 0.0;
+  if (f == "friends.count") {
+    if (!p.alive()) return 0.0;
+    const double t = w.cfg.social.friendThreshold;
+    int n = 0;
+    for (PersonId c : w.contacts(id)) {
+      if (!w.person(c).alive()) continue;
+      const Opinion* mine = w.opinion(id, c);
+      const Opinion* theirs = w.opinion(c, id);
+      if (mine && theirs && mine->affinity >= t && theirs->affinity >= t) ++n;
+    }
+    return double(n);
+  }
+  if (f == "headstone.ownEpitaph") return p.headstone != kNone && !p.epitaph.empty() ? 1.0 : 0.0;
   if (f == "household.members.count")
     return p.household != kNone ? double(w.households[size_t(p.household)].members.size()) : 0.0;
   if (f.compare(0, 5, "flag.") == 0) return p.hasFlag(f.substr(5)) ? 1.0 : 0.0;
@@ -342,6 +567,8 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
 }
 
 std::string stringOf(const World& w, const Scene& sc, const std::string& v) {
+  if (v == "record.kind")
+    return sc.ctx && sc.ctx->record != kNone ? std::string(toString(w.records[size_t(sc.ctx->record)].kind)) : std::string();
   if (v == "cause") return sc.self != kNone ? w.person(sc.self).causeOfDeath : std::string();
   if (v.size() > 10 && v.compare(v.size() - 10, 10, ".deathKind") == 0) {
     const PersonId id = roleOf(w, sc, v.substr(0, v.size() - 10));
@@ -366,6 +593,12 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       const double a = valueOf(w, sc, c.lhs, ok1);
       const double b = valueOf(w, sc, c.rhsPath, ok2);
       r = ok1 && ok2 && std::fabs(a - b) <= c.rhs;
+      break;
+    }
+    case EventCond::InSet: {
+      const PersonId p = roleOf(w, sc, c.lhs);
+      const SoulId s = soulOf(w, sc);
+      r = c.rhsPath == "soul.pastSelves" ? isPastSelfOf(w, s, p) : descendsFromPastSelf(w, s, p);
       break;
     }
     case EventCond::Or:
@@ -414,7 +647,7 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       break;
     }
     case EventCond::Compare: {
-      const bool stringy = c.lhs == "cause" || (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
+      const bool stringy = c.lhs == "cause" || c.lhs == "record.kind" || (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
       if (stringy) {
         const std::string a = stringOf(w, sc, c.lhs);
         r = c.op == "==" ? a == c.rhsPath : c.op == "!=" ? a != c.rhsPath : false;
@@ -911,6 +1144,107 @@ bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfi
     bank.events.push_back(d);
   }
   return true;
+}
+
+int pastFactsAboutLiving(const World& w, SoulId soul) {
+  if (soul == kNone) return 0;
+  int n = 0;
+  for (FactId f : w.soul(soul).pastLifeFacts)
+    for (PersonId a : w.fact(f).actors)
+      if (a != kNone && w.person(a).alive()) {
+        ++n;
+        break;
+      }
+  return n;
+}
+
+// record.*, story.* and act.* only mean something at the hooks that carry them.
+static bool mentions(const std::string& cond, const char* root) {
+  const std::string r(root);
+  for (size_t at = cond.find(r); at != std::string::npos; at = cond.find(r, at + 1)) {
+    const char before = at == 0 ? ' ' : cond[at - 1];
+    if (!std::isalnum(static_cast<unsigned char>(before)) && before != '_' && before != '.') return true;
+  }
+  return false;
+}
+
+static bool hookKnows(const std::string& hook, const std::string& cond) {
+  if (mentions(cond, "record.") && hook != "readRecord" && hook != "visitHeadstone") return false;
+  if (mentions(cond, "story.") && hook != "hearStory") return false;
+  if (mentions(cond, "act.") && hook != "actOnPastLife") return false;
+  return true;
+}
+
+bool loadAchievementRules(NarrativeBank& bank, const std::string& text, const SimConfig& cfg, std::string& error) {
+  if (text.empty()) return true;
+  json::Parser parser(text);
+  JVal root;
+  std::string err;
+  if (!parser.parse(root, err)) {
+    error = "achievements.json: " + err;
+    return false;
+  }
+  const JVal* schema = root.type == JVal::Obj ? root.get("schema") : nullptr;
+  if (!schema || schema->type != JVal::Str || schema->str.compare(0, 35, "its-history/narrative/achievements@") != 0) {
+    error = "achievements.json: schema must start with \"its-history/narrative/achievements@\"";
+    return false;
+  }
+  bank.achievements = std::move(root);
+  JVal cfgJson;
+  {
+    std::string e;
+    const std::string cfgText = configToJson(cfg); // the parser keeps a reference: keep it alive
+    json::Parser p(cfgText);
+    p.parse(cfgJson, e);
+  }
+  static const char* hooks[] = {"yearly", "death", "incarnation", "birth", "readRecord", "visitHeadstone",
+                                "actOnPastLife", "hearStory"};
+  const JVal* list = bank.achievements.get("achievements");
+  if (!list || list->type != JVal::Arr) return true;
+  for (const auto& a : list->arr) {
+    const JVal* name = a.get("name");
+    const JVal* grant = a.get("grant");
+    if (!name || name->type != JVal::Str || !grant || grant->type != JVal::Arr) continue;
+    for (const auto& g : grant->arr) {
+      AchievementRule r;
+      r.name = name->str;
+      const JVal* hook = g.get("hook");
+      r.hook = hook && hook->type == JVal::Str ? hook->str : std::string();
+      bool hookOk = false;
+      for (const char* h : hooks) hookOk = hookOk || r.hook == h;
+      if (!hookOk) {
+        r.live = false;
+        r.notLiveWhy = "hook: " + (r.hook.empty() ? std::string("(none)") : r.hook);
+      }
+      if (const JVal* when = g.get("when"))
+        for (const auto& c : when->arr) {
+          EventCond ec;
+          if (c.type != JVal::Str || !compileCond(c.str, cfgJson, ec)) {
+            if (r.live) r.notLiveWhy = "condition: " + (c.type == JVal::Str ? c.str : std::string("?"));
+            r.live = false;
+          } else if (!hookKnows(r.hook, c.str)) {
+            if (r.live) r.notLiveWhy = "condition needs another hook: " + c.str;
+            r.live = false;
+          } else {
+            r.when.push_back(ec);
+          }
+        }
+      bank.achievementRules.push_back(r);
+    }
+  }
+  return true;
+}
+
+void achievementHook(World& w, const char* hook, PersonId self, PersonId other, const HookCtx& ctx) {
+  if (!w.narrative || w.narrative->achievementRules.empty() || w.playerSoul == kNone || self == kNone) return;
+  if (w.person(self).soul != w.playerSoul) return;
+  const Soul& soul = w.soul(w.playerSoul);
+  const std::string h(hook);
+  // Rules run in file order; each achievement is granted once per soul.
+  for (const auto& r : w.narrative->achievementRules) {
+    if (!r.live || r.hook != h || soul.hasAchievement(r.name)) continue;
+    if (allHold(w, Scene{self, other, &ctx}, r.when)) grant(w, w.playerSoul, r.name);
+  }
 }
 
 void weeklyLifeEvents(World& w) {

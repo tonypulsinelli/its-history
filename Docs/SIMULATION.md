@@ -203,7 +203,8 @@ roughly 150 and 260 people for centuries.
 
 Extinction, Your Own Father, Your Own Mother, Your Own Grandchild, Dead Letter,
 Here Lies Me, Wrong About Me, Old Soul, Home Again, Unmarked, Dynasty, Legend,
-Ghost Town, Ordinary Life. Not yet: Your Own Heir and Haunting (need wills and
+Ghost Town, Ordinary Life, plus every achievement narrative grants through
+`achievements.json` rules (below). Not yet: Your Own Heir and Haunting (need wills and
 enemy-household birth weighting).
 
 ## Tuning
@@ -273,6 +274,59 @@ Effects applied: `affinity`, `familiarity`, `romance` (a number, or
 `{value, with, dir}`), `uncanny`, `education`, `wealth`, `culture.*`,
 `buildingCondition` (home only), `fact`, and `record` (Diary or Letter).
 `learn`, `unlock` and `achievementProgress` wait on sim features.
+
+**Achievement grant rules** (`achievements.json`, schema
+`its-history/narrative/achievements@...`) are data: each achievement's `grant`
+list holds `{hook, when[]}` entries, and `when` uses the condition grammar
+above. When the sim reaches a hook it runs every live rule for that hook in file
+order and grants each achievement once per soul, only to the player's soul.
+`self` is always the current incarnation (the dying one at `death`); the yearly
+hook skips the gap between lives. `--narrative-report` lists rules the sim can't
+run yet, and `Simulation::achievementRuleGaps()` gives the same list.
+
+| Hook | When | `other` | Extra values |
+|---|---|---|---|
+| `yearly` | each new year, after the built-in achievements | none | |
+| `death` | the player's death, before the afterlife | none | |
+| `birth` | a child of the player's self is born | the newborn | |
+| `incarnation` | the soul enters its new body | the previous self | `birth.parentMemoryOfPastSelf` |
+| `readRecord` | `PlayerApi::readRecord` succeeds | the record's subject | `record.*` |
+| `visitHeadstone` | `PlayerApi::visitHeadstone` | the stone's subject | `record.*` |
+| `hearStory` | `PlayerApi::tellStory` | the teller | `story.*` |
+| `actOnPastLife` | `PlayerApi::actOnPastLife` (a slip) | the first witness | `act.witnesses` |
+
+Values the rules can read, beyond the life-event grammar (a rule that uses
+`record.`, `story.` or `act.` at a hook that doesn't carry them is reported as
+not live):
+- `soul.life.X` (this life) and `soul.ledger.X` (all lives) for every
+  `LedgerTotals` counter: `bondsPrevented bondsBroken sabotages insults
+  childrenTotal diariesWritten slips pastHeadstonesVisited pastRecordsRead
+  pastStoriesHeard factsTold factsInked peakWealthRank feuds friendships
+  choicesUnlocked`. `peakWealthRank` is 1 for the richest household; a life
+  never ranked has no rank, so a comparison on it doesn't hold. `factsInked`
+  counts past-life facts this life learned for real. `feuds`/`friendships`
+  count the player's self's pairs, each pair once a life.
+  `choicesUnlocked` counts lives whose omens all came to pass.
+- `soul.life.omensMet`, `soul.livingPastFacts` (also `soul.pastFactsAboutLiving`:
+  past-life facts about someone still alive), `soul.rebirthChoiceUnlocked`,
+  `soul.lastBirthChosen`, `soul.homes.lost` (past selves' homes now an empty lot),
+  `soul.loopStreak` (lives in a row entered through a parent loop such as
+  own_father or own_mother), `soul.loopsFired.count` (distinct causal loops this run).
+- `town.population` (people alive now), `building(town_hall).stage == X`,
+  `self.friends.count` (living contacts at `social.friendThreshold` both ways),
+  `self.headstone.ownEpitaph` (a stone carrying the epitaph chosen in life).
+- `record.kind == Diary|Newspaper|...`, `record.author`, `record.subject`,
+  `record.defaced`, `record.mentionsPastSelf` (a fact on it has a past self
+  among its actors), `record.subject.yearsSinceBirth`,
+  `record.subject.birthdayToday` (the same exact-day test as `self.birthday`),
+  `record.subject.birthdayThisSeason` (which birthday, 1st to Nth, falls in the
+  season being played, or 0: a played day is a whole season).
+- `story.subject`, `story.tellerIsSubjectsChild`, `act.witnesses`,
+  `birth.parentMemoryOfPastSelf` (the lowest impression either parent holds of
+  any past self; a rule using it doesn't hold if neither parent remembers one).
+- `<person> in soul.pastSelves` (or `!<person> in ...`) and `<person> in soul.pastSelves.descendants`
+  (descendants of any past self, up to 8 generations), where `<person>` is
+  `self other partner mother father record.author record.subject story.subject`.
 
 ## Likeness (faces)
 

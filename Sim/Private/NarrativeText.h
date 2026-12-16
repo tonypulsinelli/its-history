@@ -20,11 +20,11 @@ namespace ih {
 // forms listed in NarrativeEvents.cpp. An event with any condition it doesn't
 // understand never fires (it is reported, so Narrative or Sim can close the gap).
 struct EventCond {
-  enum Kind { Compare, Truthy, CauseIn, CausePrefix, AgeWithin, Or, Special } kind = Truthy;
+  enum Kind { Compare, Truthy, CauseIn, CausePrefix, AgeWithin, Or, Special, InSet } kind = Truthy;
   bool negate = false;
   std::string lhs;           // value path ("self.age", "opinion(other->self).affinity", "cause")
   std::string op;            // ">=", "<=", "==", "!=", ">", "<"
-  std::string rhsPath;       // a value path or a string on the right, if not a number
+  std::string rhsPath;       // a value path or a string on the right, if not a number (InSet: the set)
   double rhs = 0.0;          // numbers (and config values, resolved at load)
   bool rhsIsNumber = false;
   std::vector<std::string> list; // CauseIn
@@ -60,11 +60,22 @@ struct LifeEventDef {
   std::string notLiveWhy; // first thing the director couldn't understand
 };
 
+// One achievements.json grant rule: grant `name` when every `when` holds at `hook`.
+struct AchievementRule {
+  std::string name;
+  std::string hook; // yearly, death, incarnation, birth, readRecord, visitHeadstone, actOnPastLife, hearStory
+  std::vector<EventCond> when;
+  bool live = true;
+  std::string notLiveWhy;
+};
+
 struct NarrativeBank {
   json::JVal legacy; // legacy_templates.json (Obj when loaded)
   json::JVal gossip; // gossip.json
   json::JVal lifeEvents; // life_events.json (the defs below point into it)
   std::vector<LifeEventDef> events;
+  json::JVal achievements; // achievements.json
+  std::vector<AchievementRule> achievementRules;
   NarrativeSources sources; // kept so a loaded save can recompile under its own config
   bool hasLegacy() const { return legacy.type == json::JVal::Obj; }
   bool hasGossip() const { return gossip.type == json::JVal::Obj; }
@@ -101,6 +112,20 @@ bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfi
 void weeklyLifeEvents(World& w);
 // At the player's death, before the afterlife: a dying moment (never for suicide).
 void deathLifeEvent(World& w, PersonId dead);
+// Achievement grant rules: run every rule for `hook` against the player's soul.
+// `self` is the incarnation (the dying one at "death"); `other` the hook's other
+// person (the newborn, the teller, a record's subject, ...), or kNone.
+// What a hook knows beyond its two people (record.*, story.*, act.*).
+struct HookCtx {
+  RecordId record = kNone;        // readRecord, visitHeadstone
+  PersonId storySubject = kNone;  // hearStory
+  PersonId storyTeller = kNone;   // hearStory
+  int witnesses = -1;             // actOnPastLife: how many saw the slip
+};
+void achievementHook(World& w, const char* hook, PersonId self, PersonId other, const HookCtx& ctx = HookCtx{});
+bool loadAchievementRules(NarrativeBank& bank, const std::string& text, const SimConfig& cfg, std::string& error);
+// Pencil facts the soul holds that are about someone alive (actors include them).
+int pastFactsAboutLiving(const World& w, SoulId soul);
 
 // Each returns false when no bank covers it: the caller keeps its fallback.
 bool narrDeathRecord(World& w, PersonId dead, std::string& out);

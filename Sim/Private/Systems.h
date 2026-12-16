@@ -67,6 +67,7 @@ int rollGapYears(World& w, PersonId dead);
 void grant(World& w, SoulId s, const std::string& achievement);
 void yearlyCulture(World& w);
 void yearlyAchievements(World& w);
+void updateWealthRank(World& w);
 // Likeness (World::likeness): a newborn said to have an ancestor's face, and
 // people who remember a past self seeing it in the player's current one.
 void remarkOnLikeness(World& w, PersonId newborn);

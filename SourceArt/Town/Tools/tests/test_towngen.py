@@ -230,9 +230,58 @@ class TownGenTests(unittest.TestCase):
         for l in self.lots:
             self.assertIn(l["district"], ids)
 
+    def test_every_street_and_park_has_a_name(self):
+        for st in self.plan["streets"]:
+            self.assertNotEqual(self.gen.street_name(st["id"]), st["id"], "no name for " + st["id"])
+        for pk in self.plan.get("parks", []):
+            self.assertNotEqual(self.gen.park_name(pk), pk["id"], "no name for " + pk["id"])
+            self.assertIn(pk["district"], [d["id"] for d in self.narr["districts"]])
+
     def test_credit(self):
         for doc in (self.plan, self.lots_doc, self.roads_doc, self.levels_doc):
             self.assertEqual(doc["credit"], "Apoth/TP")
+
+    def test_heightmap_file_and_sidecar(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t.r16")
+            win = [-330, 280]  # river, Falls crest and bluff foot: height varies along both axes
+            info = tg.write_heightmap(self.gen, path, size=127, origin=win)
+            self.assertEqual(os.path.getsize(path), 127 * 127 * 2)
+            with open(os.path.join(d, "t.json"), encoding="utf-8") as f:
+                side = json.load(f)
+            self.assertEqual(side, json.loads(json.dumps(info)))
+            self.assertAlmostEqual(side["landscapeScale"][2], (side["maxZ_m"] - side["minZ_m"]) / 512 * 100, places=3)
+            self.assertEqual(side["planHash"], tg.plan_hash())
+            # Z 0 (Wren Street) decodes back to world Z 0 at the actor's location.
+            zero = round((0 - side["minZ_m"]) / (side["maxZ_m"] - side["minZ_m"]) * 65535)
+            world = side["landscapeLocation_cm"][2] + (zero - 32768) / 128.0 * side["landscapeScale"][2]
+            self.assertAlmostEqual(world, 0.0, delta=1.0)
+            b0 = win
+            self.assertEqual(side["landscapeLocation_cm"][:2], [b0[0] * 100, b0[1] * 100])
+            # Little-endian, row 0 = min Y, 1 m per vertex: decode samples and compare to the terrain.
+            import struct
+            with open(path, "rb") as f:
+                raw = f.read()
+
+            def z_at(i, j):
+                v = struct.unpack_from("<H", raw, 2 * (j * 127 + i))[0]
+                return side["minZ_m"] + v / 65535 * (side["maxZ_m"] - side["minZ_m"])
+            samples = ((0, 0), (40, 10), (10, 40), (60, 70), (120, 30))
+            self.assertGreater(len({round(z_at(i, j), 1) for i, j in samples}), 3, "window must not be flat")
+            for i, j in samples:
+                want = min(max(self.gen.terrain.height((b0[0] + i, b0[1] + j)), side["minZ_m"]), side["maxZ_m"])
+                self.assertAlmostEqual(z_at(i, j), want, delta=0.01)
+
+    def test_terrain_script_imports_without_unreal(self):
+        saved = list(sys.path)
+        sys.path.insert(0, os.path.join(ROOT, "SourceArt", "Town", "Editor"))
+        try:
+            import ith_town_terrain as tt
+        finally:
+            sys.path[:] = saved
+        self.assertEqual(tt.LEVEL, "/Game/ItsHistory/Town/Levels/L_Town_Terrain")
+        self.assertTrue(tt.LEVEL.startswith("/Game/ItsHistory/Town/"))
 
     def test_heightfield_is_sane(self):
         t = self.gen.terrain

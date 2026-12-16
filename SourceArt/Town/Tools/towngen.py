@@ -232,13 +232,19 @@ class Gen:
         self.blockers = []      # Box: roads, river, water, sites, lots
         self.warnings = []
         self.narr_names = {s["id"]: s["name"] for s in narrative["streets"]}
+        self.park_names = {p["id"]: p["name"] for p in narrative.get("parks", [])}
 
     # ---- helpers
     def street_name(self, sid):
+        """Narrative's name wins (Data/Narrative/town.json); the plan's own name is a fallback."""
         s = self.streets[sid]
-        if "name" in s:
-            return s["name"]
-        return self.narr_names.get(s.get("addressAs", sid), sid)
+        key = s.get("addressAs", sid)
+        if key in self.narr_names:
+            return self.narr_names[key]
+        return s.get("name", sid)
+
+    def park_name(self, pk):
+        return self.park_names.get(pk["id"], pk.get("name", pk["id"]))
 
     def road_half(self, s):
         c = self.classes[s["class"]]
@@ -779,25 +785,45 @@ def dump(doc):
 
 # --------------------------------------------------------------------------- renders
 
-def write_heightmap(gen, path, size=2017):
+def write_heightmap(gen, path, size=2017, origin=None):
+    """origin (metres) defaults to the plan's bounds min; tests pass a smaller window."""
     import struct
-    b0 = gen.plan["bounds"]["min"]
+    b0 = origin or gen.plan["bounds"]["min"]
     lo, hi = -20.0, 60.0  # metres above Wren Street mapped onto 0..65535
     rows = []
+    clamped = 0
     for j in range(size):
         y = b0[1] + j  # 1 m per vertex
         row = bytearray()
         for i in range(size):
             z = gen.terrain.height((b0[0] + i, y))
             v = int(round((z - lo) / (hi - lo) * 65535))
+            clamped += v < 0 or v > 65535
             row += struct.pack("<H", min(max(v, 0), 65535))
         rows.append(bytes(row))
+    if clamped:
+        print("warning: %d heightfield vertices outside %.0f..%.0f m were clamped" % (clamped, lo, hi), file=sys.stderr)
     with open(path, "wb") as f:
         for r in rows:
             f.write(r)
     z_scale = (hi - lo) / 512.0 * 100.0  # UE: Z scale 100 spreads 0..65535 over 512 m
-    return {"size": size, "minZ_m": lo, "maxZ_m": hi, "landscapeZScale": round(z_scale, 4),
-            "landscapeLocation_cm": [b0[0] * CM, b0[1] * CM, (lo + (hi - lo) / 2) * CM]}
+    info = {"size": size, "minZ_m": lo, "maxZ_m": hi, "landscapeZScale": round(z_scale, 4),
+            "landscapeScale": [100.0, 100.0, round(z_scale, 4)],
+            "landscapeLocation_cm": [b0[0] * CM, b0[1] * CM, (lo + (hi - lo) / 2) * CM],
+            "planHash": plan_hash()}
+    with open(os.path.splitext(path)[0] + ".json", "w", encoding="utf-8") as f:
+        json.dump(info, f, indent=1)
+    return info
+
+
+def plan_hash():
+    """Hash of everything the heightfield depends on, so editor scripts can skip a rebuild."""
+    import hashlib
+    h = hashlib.sha256()
+    for p in (PLAN, os.path.abspath(__file__)):
+        with open(p, "rb") as f:
+            h.update(f.read().replace(b"\r\n", b"\n"))  # same hash on a CRLF checkout
+    return h.hexdigest()[:16]
 
 
 ZONE_COL = {"house": "#d9c7a6", "shop": "#c98f6a", "civic": "#8fb0d6", "work": "#b5a1c9"}
@@ -854,7 +880,7 @@ def svg(gen, scale=0.5):
         cx = sum(q[0] for q in pk["polygon"]) / len(pk["polygon"])
         cy = sum(q[1] for q in pk["polygon"]) / len(pk["polygon"])
         x, y = P((cx, cy)).split(",")
-        o.append('<text x="%s" y="%s" font-size="11" text-anchor="middle" fill="#2f4a22" font-style="italic">%s</text>' % (x, y, pk["name"]))
+        o.append('<text x="%s" y="%s" font-size="11" text-anchor="middle" fill="#2f4a22" font-style="italic">%s</text>' % (x, y, gen.park_name(pk)))
     # river
     rc = gen.plan["river"]["centre"]
     for i in range(len(rc) - 1):
@@ -907,7 +933,7 @@ def svg(gen, scale=0.5):
         o.append('<text x="%s" y="%s" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" '
                  'paint-order="stroke">%s</text>' % (x, y, label))
     for s in gen.plan["streets"]:
-        if s["class"] == "path" and not s.get("name"):
+        if s["class"] == "path" and gen.street_name(s["id"]) == s["id"]:
             continue
         pts = s["points"]
         mid = len(pts) // 2
