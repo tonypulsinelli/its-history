@@ -945,7 +945,7 @@ TArray<FIHNotebookEntryView> UIHSimSubsystem::GetNotebook() const
 		V.Fact = E.fact;
 		V.bInk = E.ink;
 		V.Source = SourceName(E.source);
-		V.Text = ToSafe(W, E.text);
+		V.Text = ToSafe(Sim->world(), E.text);
 		Out.Add(V);
 	}
 	return Out;
