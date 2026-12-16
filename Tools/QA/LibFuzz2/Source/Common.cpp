@@ -1,3 +1,4 @@
+#include <algorithm>
 // QA LibFuzz2 shared helpers (It's History, a game by Apoth/TP).
 #include "Common.h"
 
@@ -83,6 +84,8 @@ std::string Mix::mutate(const std::string& text) {
 
 bool Report::check(bool ok, const std::string& what, const std::string& repro, const char* knownId) {
   ++checks_;
+  if (knownId && std::find(knownChecked_.begin(), knownChecked_.end(), knownId) == knownChecked_.end())
+    knownChecked_.push_back(knownId);
   if (ok) return true;
   if (knownId) {
     for (size_t i = 0; i < knownSeen_.size(); ++i)
@@ -111,6 +114,10 @@ void Report::summary() const {
     std::printf(")");
   }
   std::printf("\n");
+  // A filed finding whose checks all passed: the owning studio fixed it.
+  for (const std::string& id : knownChecked_)
+    if (std::find(knownSeen_.begin(), knownSeen_.end(), id) == knownSeen_.end())
+      std::printf("NOTE %s [%s] no longer reproduces: confirm the fix and drop it from the known list\n", lib_, id.c_str());
 }
 
 const char* toString(ProbeResult r) {

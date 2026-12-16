@@ -8,7 +8,7 @@ import json
 import re
 import sys
 
-FATAL = re.compile(r"Fatal error|Assertion failed|Unhandled Exception|appError|=== Critical error ===")
+FATAL = re.compile(r"Fatal error|Assertion failed|Unhandled Exception|appError|=== Critical error:? ===")
 ENSURE = re.compile(r"Ensure condition failed")
 ERROR = re.compile(r"\bError:\s")
 
@@ -27,6 +27,8 @@ def check(text):
                 return i, l
         return -1, ""
 
+    steps = [x for x in lines if "IH_SMOKE step" in x]
+    add("smoke script ran (-ihsmoke)", "Should", len(steps) >= 8, f"{len(steps)} IH_SMOKE step lines")
     i, l = find(r"IH_NARRATIVE loaded .* life events")
     add("narrative loaded", "Must", i >= 0, l.strip()[-160:])
     i_run, l = find(r"New run: seed")
@@ -73,7 +75,7 @@ def main(argv):
             print(f"  {n:4d}  {k}")
     must_ok = all(r["ok"] for r in res if r["level"] == "Must")
     print("SMOKE " + ("PASSED" if must_ok else "FAILED"))
-    if "--json" in argv:
+    if "--json" in argv and argv.index("--json") + 1 < len(argv):
         out = argv[argv.index("--json") + 1]
         json.dump({"checks": res, "topErrors": top, "passed": must_ok}, open(out, "w"), indent=1)
     return 0 if must_ok else 1

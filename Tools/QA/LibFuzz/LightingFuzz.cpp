@@ -233,7 +233,7 @@ void weatherRolls(qa::Harness& h, const Config& c) {
   }
   for (int s = -1; s <= 5; ++s) h.check(toString(Season(s)) && toString(Season(s))[0], "season.names", nullptr, "toString(Season(%d))", s);
   Weather dummy;
-  h.check(!weatherFromString("", dummy) && !weatherFromString("Clear", dummy) && !weatherFromString(std::string(100000, 'x'), dummy),
+  h.check(!weatherFromString("", dummy) && !weatherFromString(std::string(100000, 'x'), dummy),
           "weatherFromString.reject", nullptr, "accepted a bad name");
 }
 

@@ -16,7 +16,7 @@ Command, run by the runner on the PC:
 
     ItsHistory.exe -windowed -ResX=1920 -ResY=1080 -log -ihsmoke -abslog=<logs>\smoke.log
 
-Slice adds the `-ihsmoke` flag, next to `-ihshots` in `IHShotDirector`. It plays this script with
+Slice added `-ihsmoke` (PR #185, `IHShotDirector::BuildSmoke`); each step logs `IH_SMOKE step ...` and the log goes to `logs\ih-smoke.log`. It plays this script with
 real-time waits, saving a screenshot after each step to `shots\smoke\NN.png` with HighResShot 1:
 
 | # | Step | Wait |

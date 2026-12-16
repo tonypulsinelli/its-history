@@ -57,6 +57,7 @@ private:
   int checks_ = 0, fails_ = 0, failsPrinted_ = 0;
   std::vector<std::string> knownSeen_;
   std::vector<int> knownCount_;
+  std::vector<std::string> knownChecked_; // known ids whose checks ran (hit or not)
 };
 
 enum class ProbeResult { Ok, Crashed, Hung, Skipped };
