@@ -20,7 +20,10 @@ def check(cond, what):
 
 m = C.load_manifest()
 check(C.validate_manifest(m) == [], "shipped manifest is valid: %s" % C.validate_manifest(m))
-check(all(not j.get("enabled") for j in m["jobs"]), "every job starts disabled until the inventory shows its inputs")
+check({j["name"] for j in m["jobs"] if j.get("enabled")} <= {"mixamo_everyday"},
+      "only jobs whose inputs a PC run confirmed are enabled")
+check(all(j.get("target_mesh") for j in m["jobs"] if j.get("enabled")), "every enabled job names a target mesh")
+check(not C.validate_manifest(m), "shipped manifest validates: %s" % C.validate_manifest(m))
 bad = {"jobs": [{"name": "a", "source": "/x", "retargeter": "r", "source_ids": ["lafan"], "dest": "/Game/Elsewhere"},
                 {"name": "a", "source": "/x"}]}
 p = C.validate_manifest(bad)

@@ -1,0 +1,151 @@
+// VFX-01: draws the VFX studio's effects from Libs/VFX every frame.
+//
+//  - Ambient fields (leaves, petals, fluff, fireflies, rain, snow, dust, fog
+//    wisps, embers): one instanced-quad component each, around the camera.
+//    Every particle is a pure function of time (ihv::evaluateField), so a
+//    paused game freezes them and nothing is simulated or saved.
+//  - Chimney smoke on occupied houses (ihv::evaluateSmoke / smokePuffs).
+//  - Echo glow: Echo amber overlay on people and houses from the player's
+//    past lives (ihv::evaluateEcho). Player-only by design.
+//  - Time-skip layer: seasons racing, dust and amber embers, driven by
+//    Cinematics' frame (SetSkipFrame) or, until that lands, the sim phase.
+//
+// Weather comes from Lighting (LGT). Until its module lands, the director
+// reads AIHAtmosphere::Snow and the console variables ih.vfx.Rain / Snow /
+// Fog / Wind / WindDir / Season (negative = off), which also serve shots.
+//
+// Materials (built by Game/Scripts/ith_vfx_build.py, see SourceArt/VFX):
+//   M_ITH_VfxLit (leaves, petals), M_ITH_VfxSoft (everything else, smoke),
+//   M_ITH_EchoOverlay. Per-instance custom data: 0 r, 1 g, 2 b, 3 alpha, 4 emissive.
+//   Echo overlay parameters: EchoIntensity, EchoRim (scalars), EchoColour (vector).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "IHVfxDirector.generated.h"
+
+class UInstancedStaticMeshComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UMeshComponent;
+class UStaticMesh;
+
+// Cinematics' FIHSkipFrame, as the VFX layer reads it (names match).
+USTRUCT(BlueprintType)
+struct ITSHISTORYVFX_API FIHVfxSkipFrame
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|VFX") float SequenceAlpha = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|VFX") float YearsProgress = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|VFX") int32 GapYears = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|VFX") float SeasonPhase = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|VFX") float EchoWeight = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|VFX") float Fade = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|VFX") bool bLoop = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|VFX") bool bRunEnd = false;
+};
+
+UCLASS(Blueprintable)
+class ITSHISTORYVFX_API AIHVfxDirector : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AIHVfxDirector();
+
+	static AIHVfxDirector* Get(const UObject* WorldContext);
+
+	// Cinematics calls this every frame of the time-skip (or VFX binds to its
+	// OnSkipFrame once that module lands). A frame older than 0.25 s is dropped.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|VFX")
+	void SetSkipFrame(const FIHVfxSkipFrame& Frame);
+
+	// Accessibility (UI's Reduce Motion): no Echo pulse, no motes, half embers.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|VFX")
+	void SetReduceMotion(bool bOn) { bReduceMotion = bOn; }
+
+	// 0 Low, 1 Medium, 2 High, 3 Epic (scales particle counts).
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|VFX")
+	void SetQuality(int32 InQuality) { Quality = FMath::Clamp(InQuality, 0, 3); }
+
+	// Particles drawn last frame, all fields and smoke (for the debug HUD and perf runs).
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|VFX")
+	int32 GetParticleCount() const { return LastParticleCount; }
+
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UMaterialInterface> LitMaterial;
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UMaterialInterface> SoftMaterial;
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UMaterialInterface> EchoMaterial;
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UStaticMesh> QuadMesh;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	struct FMoment
+	{
+		double Season = 0.0, Night = 0.0, Hour = 12.0, Upkeep = 1.0;
+		double Rain = 0.0, Snow = 0.0, Fog = 0.0, Wind = 0.0, WindDirDeg = 0.0;
+		FVector Camera = FVector::ZeroVector;
+		FVector Player = FVector::ZeroVector;
+		bool bHasPlayer = false;
+	};
+	FMoment ReadMoment() const;
+	bool CurrentSkipFrame(FIHVfxSkipFrame& Out) const;
+
+	void LoadAssets();
+	int32 UpdateFields(const FMoment& M, double Time, bool bSkipping, double SkipSeason, double SkipBlur, double SkipScale, double SkipDust, int32 EmberCount, double EmberAlpha);
+	int32 UpdateSmoke(const FMoment& M, double Time, bool bSkipping);
+	void UpdateEchoes(const FMoment& M, double Time);
+	void WriteInstances(UInstancedStaticMeshComponent* Ism, const TArray<FTransform>& Xf, const TArray<FLinearColor>& Colour, const TArray<float>& Emissive);
+
+	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Fields;
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> SmokeField;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> LitMat;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SoftMat;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> EchoMat;
+	// Keeps every live echo overlay referenced (the map below holds weak pointers).
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> EchoMids;
+
+	// Echo state per actor: its dynamic overlay, the meshes wearing it, and
+	// when the player first saw it.
+	struct FEchoState
+	{
+		TWeakObjectPtr<UMaterialInstanceDynamic> Mid;
+		TArray<TWeakObjectPtr<UMeshComponent>> Meshes;
+		double FirstSeen = -1.0;
+		uint64 Id = 0;
+		int32 Strength = 0;
+		int32 Kind = 0;
+		bool bLive = false; // still an echo at the last scan
+	};
+	TMap<TWeakObjectPtr<AActor>, FEchoState> Echoes;
+	void ClearEcho(FEchoState& State);
+
+	// Chimneys, refreshed with the echo scan.
+	struct FChimney
+	{
+		FVector Top = FVector::ZeroVector;
+		uint64 Id = 0;
+		bool bOccupied = false;
+		bool bHasChimney = false;
+		float Condition = 100.f;
+	};
+	TArray<FChimney> Chimneys;
+	void Scan(const FMoment& M);
+	double ScanAt = -100.0;
+
+	FIHVfxSkipFrame ExternalSkip;
+	double ExternalSkipAt = -100.0;
+	double SkipStartSeason = 0.0;
+	double LastLiveSeason = 0.0; // the season while living, held through the skip
+	bool bEffectsHidden = false;
+	bool bWasSkipping = false;
+
+	bool bReduceMotion = false;
+	int32 Quality = 3;
+	int32 LastParticleCount = 0;
+	bool bWarnedNoMaterials = false;
+	uint64 Seed = 1;
+};
