@@ -35,7 +35,18 @@ endif()
 
 # The character library, for the sim's likeness hook (Family Resemblance), as
 # the runner uses it. Only qa_playtest links it.
-add_subdirectory(${IH_ROOT}/Libs/Characters ${CMAKE_CURRENT_BINARY_DIR}/libs-characters EXCLUDE_FROM_ALL)
+# Libs/Characters (the likeness hook), compiled here rather than through
+# add_subdirectory so its own ctest (character_tests) isn't registered in QA's
+# build; local-ci runs that test in Libs/Characters' own build.
+file(GLOB QA_CHARACTERS_SOURCES CONFIGURE_DEPENDS ${IH_ROOT}/Libs/Characters/Private/*.cpp)
+add_library(ItsHistoryCharacters STATIC ${QA_CHARACTERS_SOURCES})
+target_include_directories(ItsHistoryCharacters PUBLIC ${IH_ROOT}/Libs/Characters/Public)
+if(MSVC)
+  target_compile_options(ItsHistoryCharacters PRIVATE /GR- /EHs-c- /fp:precise)
+  target_compile_definitions(ItsHistoryCharacters PRIVATE _HAS_EXCEPTIONS=0)
+else()
+  target_compile_options(ItsHistoryCharacters PRIVATE -fno-exceptions -fno-rtti -ffp-contract=off)
+endif()
 
 add_executable(qa_playtest
   Source/main.cpp Source/Playthrough.cpp Source/Invariants.cpp Source/Probes.cpp Source/QaPolicies.cpp
