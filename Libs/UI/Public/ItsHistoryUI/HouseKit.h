@@ -60,6 +60,17 @@ HouseKitOfferVM buildHouseKitOffer(int rooms, int storeys, const HouseKitQuote& 
 int clampKitRooms(int rooms);
 int clampKitStoreys(int storeys);
 
+// What ihb::houseKit can actually build on this lot: storeys by the lot kind
+// (rules max_storeys_house / _shop), rooms by coverage and the depth behind
+// the setback. The steppers stop here, so the card never offers a size the
+// kit would quietly shrink (and a permit filed for 3 storeys isn't asked for
+// again at 2). Never below the minimums.
+struct HouseKitLimits {
+  int maxRooms = kHouseKitMaxRooms;
+  int maxStoreys = kHouseKitMaxStoreys;
+};
+HouseKitLimits houseKitLimits(const ihb::Plan& plan, const ihb::Rules& rules);
+
 std::vector<std::string> houseKitStrings(const HouseKitOfferVM& v);
 
 } // namespace ui

@@ -284,6 +284,16 @@ public:
 	FIhHouseKitHandler HouseKitHandler;
 	// Re-prices the house card (call after binding or unbinding the handler).
 	void RefreshHouseKit();
+	// House card actions (also for a designer layout's own buttons).
+	UFUNCTION(BlueprintCallable, Category = "It's History|Build") void StepKitRooms(int32 Delta);
+	UFUNCTION(BlueprintCallable, Category = "It's History|Build") void StepKitStoreys(int32 Delta);
+	UFUNCTION(BlueprintCallable, Category = "It's History|Build") void BuildHouseFromCard();
+
+	// Build's own verdict for the hovered action (after SetHoveredPlacement /
+	// SetHoveredDemolish): it knows permits the screen's local check can't see
+	// (filed and waiting, or granted), so it has the last word on the tag.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Build")
+	void SetHoveredBuildVerdict(bool bOk, FName Refusal, const FString& Reason, bool bPermitPending);
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -329,6 +339,7 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> HouseKitStoreysText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> HouseKitPriceText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> HouseKitPermitText;
+	// Red for a hard no, amber for "file the permit first".
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> HouseKitReasonText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> HouseKitButton;
 
@@ -349,15 +360,18 @@ private:
 	void PlaceTag(const FGeometry& MyGeometry);
 	void ShowEntryDetail(int32 EntryIndex);
 	void HandleCardClicked(int32 RowIndex);
-	void StepKitRooms(int32 Delta);
-	void StepKitStoreys(int32 Delta);
-	void HandleBuildHouse();
 
 	int32 KitRooms = 3;
 	int32 KitStoreys = 1;
 	FIhHouseKitQuote ShownKitQuote;
 	int32 KitAction = 0; // ih::ui::HouseKitAction
-	TWeakObjectPtr<UTextBlock> KitWarnText; // the permit note (amber); HouseKitReasonText is the hard no (red)
+	// Build's verdict for the hovered action (SetHoveredBuildVerdict).
+	bool bHoverVerdict = false;
+	bool bHoverVerdictOk = false;
+	bool bHoverPermitPending = false;
+	FName HoverRefusal;
+	FString HoverReason;
+	void ApplyBuildVerdictToTag();
 
 	FIhBuildBuyState* State = nullptr;
 

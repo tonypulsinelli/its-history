@@ -92,3 +92,25 @@ TEST_CASE(ui_housekit_empty_lot_ignores_remnants) {
   plan.pieces.back().remnant = false;
   CHECK(!isEmptyLot(plan, cat));
 }
+
+TEST_CASE(ui_housekit_limits_follow_the_lot_rules) {
+  ihb::Rules rules;
+  rules.maxStoreysHouse = 2;
+  rules.maxStoreysShop = 3;
+  rules.maxCoveragePct = 60;
+  rules.setbackCells = 1;
+  ihb::Plan plan;
+  plan.lot.width = 6;
+  plan.lot.depth = 8;
+  plan.lot.kind = ihb::LotKind::House;
+  HouseKitLimits l = houseKitLimits(plan, rules);
+  CHECK(l.maxStoreys == 2);
+  CHECK(l.maxRooms == kHouseKitMaxRooms); // 60% of 48 = 28, 6 x 7 = 42: the card's own cap
+  plan.lot.kind = ihb::LotKind::Shop;
+  CHECK(houseKitLimits(plan, rules).maxStoreys == 3);
+  plan.lot.width = 2;
+  plan.lot.depth = 3; // 60% of 6 = 3, 2 x 2 = 4
+  CHECK(houseKitLimits(plan, rules).maxRooms == 3);
+  plan.lot.width = 0; // no lot data: still at least one room
+  CHECK(houseKitLimits(plan, rules).maxRooms == kHouseKitMinRooms);
+}

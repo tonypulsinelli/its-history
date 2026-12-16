@@ -7,7 +7,8 @@
 //   OnBuildCursorChanged(Act, V)  -> SetHoveredDemolish / SetHoveredPlacement / ClearHovered
 //   the screen's house card       -> CheckHouseKit / BuildHouseKit (empty lots)
 //
-// Closing the screen (Esc, Close) leaves build mode (EndBuildMode).
+// Closing the screen (Esc, Close) leaves build mode (EndBuildMode); being
+// covered by another screen on the same layer does not.
 // Owned by UIhUISubsystem; private to the module.
 #pragma once
 
@@ -42,6 +43,10 @@ private:
 	UFUNCTION() void HandlePieceChosen(const FString& PieceId);
 	FIhHouseKitQuote HandleHouseKit(int32 Rooms, int32 Storeys, bool bBuild);
 	void HandleScreenDeactivated();
+	// A frame after deactivation: still in its layer = only covered (Notebook,
+	// wheel on the same stack), keep building; gone = closed, leave build mode.
+	void CheckScreenClosed(TWeakObjectPtr<UIhBuildBuyScreen> Screen);
+	bool IsInAnyLayer(const UIhBuildBuyScreen* Screen) const;
 
 	void BindScreen(UIhBuildBuyScreen* Screen);
 	void UnbindScreen();

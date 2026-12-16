@@ -1,7 +1,11 @@
 #include "IhBuildBridge.h"
 
+#include "CommonActivatableWidget.h"
+#include "Containers/Ticker.h"
 #include "IHBuildSubsystem.h"
+#include "IhPrimaryLayout.h"
 #include "IhUISubsystem.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 #include "ItsHistoryUIModule.h"
 
 THIRD_PARTY_INCLUDES_START
@@ -59,12 +63,14 @@ void UIhBuildBridge::HandleModeChanged(int32 BuildingId)
 	if (BuildingId < 0)
 	{
 		// Build left build mode (or the player closed the screen and we asked it to).
-		if (BoundScreen.IsValid() && BoundScreen->IsActivated())
+		// Close it even if another screen covers it (CloseScreen handles that).
+		UIhBuildBuyScreen* Bound = BoundScreen.Get();
+		UnbindScreen();
+		if (Bound && (Bound->IsActivated() || IsInAnyLayer(Bound)))
 		{
 			TGuardValue<bool> Guard(bClosingFromBuild, true);
 			UI->CloseScreen(EIhScreen::BuildBuy);
 		}
-		UnbindScreen();
 		return;
 	}
 	UIhBuildBuyScreen* Screen = Cast<UIhBuildBuyScreen>(UI->OpenScreen(EIhScreen::BuildBuy));
@@ -85,9 +91,10 @@ void UIhBuildBridge::HandlePlanChanged(int32 BuildingId)
 	}
 }
 
-void UIhBuildBridge::HandleCursorChanged(const FIHBuildAction& Action, const FIHBuildVerdict& /*Verdict*/)
+void UIhBuildBridge::HandleCursorChanged(const FIHBuildAction& Action, const FIHBuildVerdict& Verdict)
 {
-	// The screen prices the tag itself from the plan (same ihb::check), so only the action is passed.
+	// The screen prices the tag from the plan (same ihb::check); Build's verdict
+	// then corrects what only Build knows (a permit filed or granted).
 	UIhBuildBuyScreen* Screen = BoundScreen.Get();
 	if (!Screen)
 	{
@@ -106,6 +113,10 @@ void UIhBuildBridge::HandleCursorChanged(const FIHBuildAction& Action, const FIH
 		// Edge pieces (walls, doors, windows, fences) take their side as Rot: N/E/S/W = 0..3.
 		const int32 Rot = Action.Side != EIHBuildSide::None ? static_cast<int32>(Action.Side) : Action.Rotation;
 		Screen->SetHoveredPlacement(Action.Piece, Action.X, Action.Y, Action.Floor, Rot);
+	}
+	if (Action.bDemolish || !Action.Piece.IsEmpty())
+	{
+		Screen->SetHoveredBuildVerdict(Verdict.bOk, Verdict.Refusal, Verdict.Reason, Verdict.bPermitPending);
 	}
 }
 
@@ -140,13 +151,62 @@ FIhHouseKitQuote UIhBuildBridge::HandleHouseKit(int32 Rooms, int32 Storeys, bool
 
 void UIhBuildBridge::HandleScreenDeactivated()
 {
-	UnbindScreen();
+	if (bClosingFromBuild)
+	{
+		return; // HandleModeChanged(-1) is closing it and has unbound already
+	}
+	// CommonUI also deactivates a screen that another screen on the same stack
+	// covers. Decide next frame, once a closing screen has left its stack.
+	TWeakObjectPtr<UIhBuildBuyScreen> Screen = BoundScreen;
+	TWeakObjectPtr<UIhBuildBridge> WeakThis(this);
+	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakThis, Screen](float) -> bool
+	{
+		if (UIhBuildBridge* Self = WeakThis.Get())
+		{
+			Self->CheckScreenClosed(Screen);
+		}
+		return false; // once
+	}));
+}
+
+void UIhBuildBridge::CheckScreenClosed(TWeakObjectPtr<UIhBuildBuyScreen> Screen)
+{
+	UIhBuildBuyScreen* S = Screen.Get();
+	if (!S || BoundScreen.Get() != S)
+	{
+		return; // rebound or unbound meanwhile
+	}
+	if (S->IsActivated() || IsInAnyLayer(S))
+	{
+		return; // only covered: it comes back bound when the other screen closes
+	}
 	// The player closed the panels: leave build mode too.
-	if (!bClosingFromBuild && IsInBuildMode())
+	UnbindScreen();
+	if (IsInBuildMode())
 	{
 		TGuardValue<bool> Guard(bClosingFromBuild, true);
 		Build->EndBuildMode();
 	}
+}
+
+bool UIhBuildBridge::IsInAnyLayer(const UIhBuildBuyScreen* Screen) const
+{
+	const UIhUISubsystem* UI = Owner.Get();
+	const UIhPrimaryLayout* Layout = UI ? UI->GetPrimaryLayout() : nullptr;
+	if (!Layout || !Screen)
+	{
+		return false;
+	}
+	for (EIhUILayer L : { EIhUILayer::Game, EIhUILayer::GameMenu, EIhUILayer::Menu, EIhUILayer::Modal })
+	{
+		const UCommonActivatableWidgetStack* Stack = Layout->GetLayer(L);
+		UCommonActivatableWidget* AsWidget = const_cast<UIhBuildBuyScreen*>(Screen);
+		if (Stack && Stack->GetWidgetList().Contains(AsWidget))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void UIhBuildBridge::BindScreen(UIhBuildBuyScreen* Screen)

@@ -44,6 +44,23 @@ int clampKitStoreys(int storeys) {
                                        : (storeys > kHouseKitMaxStoreys ? kHouseKitMaxStoreys : storeys);
 }
 
+HouseKitLimits houseKitLimits(const ihb::Plan& plan, const ihb::Rules& rules) {
+  HouseKitLimits l;
+  const ihb::Lot& lot = plan.lot;
+  const int storeys = lot.kind == ihb::LotKind::House ? rules.maxStoreysHouse : rules.maxStoreysShop;
+  if (storeys < l.maxStoreys) l.maxStoreys = storeys;
+  const int w = lot.width > 0 ? lot.width : 0;
+  const int d = lot.depth > 0 ? lot.depth : 0;
+  const int cover = rules.maxCoveragePct * w * d / 100;
+  const int depthFree = d - rules.setbackCells;
+  const int fit = w * (depthFree > 0 ? depthFree : 0);
+  if (cover < l.maxRooms) l.maxRooms = cover;
+  if (fit < l.maxRooms) l.maxRooms = fit;
+  if (l.maxRooms < kHouseKitMinRooms) l.maxRooms = kHouseKitMinRooms;
+  if (l.maxStoreys < kHouseKitMinStoreys) l.maxStoreys = kHouseKitMinStoreys;
+  return l;
+}
+
 bool isEmptyLot(const ihb::Plan& plan, const ihb::Catalog& cat) {
   for (const ihb::Piece& p : plan.pieces) {
     if (p.remnant) continue;

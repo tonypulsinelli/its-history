@@ -103,9 +103,10 @@ public class ItsHistoryUI : ModuleRules
 	// Whether this module compiles its own copy of Libs/Build. Environment
 	// variable IH_UI_COMPILE_BUILD_LIB=0/1 overrides. Otherwise: always in a
 	// modular build; in a monolithic build unless an ItsHistoryBuild module
-	// compiles Libs/Build itself (its Build.cs names the Libs/Build folder). If
-	// that module depends on this one, linking back would be a cycle: then it
-	// must not compile Libs/Build in monolithic builds and uses this copy.
+	// compiles Libs/Build itself (its Build.cs names the Libs/Build folder).
+	// This module always depends on ItsHistoryBuild (UI-13), so ItsHistoryBuild
+	// must never depend on ItsHistoryUI: that would be a module cycle, and the
+	// rules below refuse it.
 	static bool ShouldCompileBuildLib(ReadOnlyTargetRules Target, string RepoRoot)
 	{
 		string Env = System.Environment.GetEnvironmentVariable("IH_UI_COMPILE_BUILD_LIB");
@@ -116,8 +117,11 @@ public class ItsHistoryUI : ModuleRules
 		if (!File.Exists(Rules)) return true;
 		string Text = File.ReadAllText(Rules);
 		bool bTheirs = (Text.Contains("\"Libs\"") && Text.Contains("\"Build\"")) || Text.Contains("Libs/Build");
-		bool bDependsOnUs = Text.Contains("\"ItsHistoryUI\"");
-		return !bTheirs || bDependsOnUs;
+		if (Text.Contains("\"ItsHistoryUI\""))
+		{
+			throw new BuildException("ItsHistoryUI: ItsHistoryBuild must not depend on ItsHistoryUI (UI depends on Build since UI-13).");
+		}
+		return !bTheirs;
 	}
 
 	void WriteMissingBuildLibWrappers(string BuildLibDir)

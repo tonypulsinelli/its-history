@@ -237,6 +237,10 @@ void UIhBuildBuyScreen::NativeOnInitialized()
 	{
 		CloseButton->OnClicked().AddWeakLambda(this, [this]() { DeactivateWidget(); });
 	}
+	if (HouseKitButton)
+	{
+		HouseKitButton->OnClicked().AddUObject(this, &UIhBuildBuyScreen::BuildHouseFromCard);
+	}
 }
 
 void UIhBuildBuyScreen::NativeOnActivated()
@@ -340,6 +344,52 @@ void UIhBuildBuyScreen::SetBuildContext(const ihb::Plan& InPlan, const ihb::Buil
 	RefreshHouseKit(); // a new plan: the lot may have a house now, or a new price
 }
 
+// --- Build's verdict for the hovered action (UI-13) ----------------------------------------
+
+void UIhBuildBuyScreen::SetHoveredBuildVerdict(bool bOk, FName Refusal, const FString& Reason, bool bPermitPending)
+{
+	bHoverVerdict = true;
+	bHoverVerdictOk = bOk;
+	HoverRefusal = Refusal;
+	HoverReason = Reason;
+	bHoverPermitPending = bPermitPending;
+	Rebuild();
+}
+
+void UIhBuildBuyScreen::ApplyBuildVerdictToTag()
+{
+	if (!bHoverVerdict || !ShownTag.bVisible)
+	{
+		return;
+	}
+	if (bHoverPermitPending)
+	{
+		ShownTag.bOk = false;
+		ShownTag.bNeedsPermitFirst = true;
+		ShownTag.PermitTag = LOCTEXT("TagPermitPending", "Permit filed, waiting for the town");
+		ShownTag.TotalTag = FText::GetEmpty();
+		ShownTag.Reason = LOCTEXT("TagPermitPendingReason", "You can build this once the permit is granted.");
+	}
+	else if (bHoverVerdictOk && !ShownTag.bOk)
+	{
+		// Build knows the permit is granted (or something else the local check can't see).
+		ShownTag.bOk = true;
+		ShownTag.bNeedsPermitFirst = false;
+		ShownTag.Reason = FText::GetEmpty();
+		ShownTag.TotalTag = FText::GetEmpty();
+		if (!ShownTag.PermitTag.IsEmpty())
+		{
+			ShownTag.PermitTag = LOCTEXT("TagPermitGranted", "Permit granted");
+		}
+	}
+	else if (!bHoverVerdictOk && ShownTag.bOk)
+	{
+		ShownTag.bOk = false;
+		ShownTag.bNeedsPermitFirst = HoverRefusal == FName(TEXT("NeedsPermit"));
+		ShownTag.Reason = HoverReason.IsEmpty() ? LOCTEXT("TagBuildSaysNo", "You can't build this here.") : IhUI::SafeText(HoverReason);
+	}
+}
+
 // --- house kit (UI-13) ---------------------------------------------------------------------
 
 void UIhBuildBuyScreen::RefreshHouseKit()
@@ -347,6 +397,13 @@ void UIhBuildBuyScreen::RefreshHouseKit()
 	using namespace IhBuildBuyImpl;
 	KitRooms = ih::ui::clampKitRooms(KitRooms);
 	KitStoreys = ih::ui::clampKitStoreys(KitStoreys);
+	if (State && State->bDataLoaded && State->bHasContext)
+	{
+		// Only sizes the kit can really build on this lot (same house, same permit).
+		const ih::ui::HouseKitLimits Limits = ih::ui::houseKitLimits(State->Plan, State->Rules);
+		KitRooms = FMath::Min(KitRooms, Limits.maxRooms);
+		KitStoreys = FMath::Min(KitStoreys, Limits.maxStoreys);
+	}
 	const bool bShown = HouseKitHandler.IsBound() && State && State->bHasContext && State->bDataLoaded &&
 		ih::ui::isEmptyLot(State->Plan, State->Catalog);
 	ShownKitQuote = bShown ? HouseKitHandler.Execute(KitRooms, KitStoreys, false) : FIhHouseKitQuote();
@@ -370,8 +427,8 @@ void UIhBuildBuyScreen::RefreshHouseKit()
 	const std::string Price = V.costTag.empty() ? std::string() : V.costTag + " · " + V.daysTag;
 	SetLine(HouseKitPriceText, T(Price));
 	SetLine(HouseKitPermitText, T(V.permitTag));
-	SetLine(HouseKitReasonText, V.reasonIsWarning ? FText::GetEmpty() : T(V.reason));
-	SetLine(KitWarnText.Get(), V.reasonIsWarning ? T(V.reason) : FText::GetEmpty());
+	SetLine(HouseKitReasonText, T(V.reason));
+	SetTextTone(HouseKitReasonText, V.reasonIsWarning ? EIhTone::Warning : EIhTone::Danger);
 	if (UIhButton* B = Cast<UIhButton>(HouseKitButton.Get()))
 	{
 		B->SetLabel(T(V.buttonLabel));
@@ -382,7 +439,7 @@ void UIhBuildBuyScreen::RefreshHouseKit()
 
 void UIhBuildBuyScreen::StepKitRooms(int32 Delta)
 {
-	KitRooms = ih::ui::clampKitRooms(KitRooms + Delta);
+	KitRooms = ih::ui::clampKitRooms(KitRooms + Delta); // RefreshHouseKit caps it to the lot
 	RefreshHouseKit();
 }
 
@@ -392,7 +449,7 @@ void UIhBuildBuyScreen::StepKitStoreys(int32 Delta)
 	RefreshHouseKit();
 }
 
-void UIhBuildBuyScreen::HandleBuildHouse()
+void UIhBuildBuyScreen::BuildHouseFromCard()
 {
 	if (KitAction == static_cast<int32>(ih::ui::HouseKitAction::None) || !HouseKitHandler.IsBound())
 	{
@@ -460,6 +517,7 @@ void UIhBuildBuyScreen::SetHoveredPlacement(FString PieceId, int32 X, int32 Y, i
 	}
 	State->Hovered = ihb::Action::place(Id, X, Y, Floor, EdgeSide, Rot);
 	State->bHasHovered = true;
+	bHoverVerdict = false; // a new spot: Build's verdict for it follows (SetHoveredBuildVerdict)
 	bTagCentered = false; // a real cursor again: the tag follows it
 	Rebuild();
 }
@@ -473,12 +531,14 @@ void UIhBuildBuyScreen::SetHoveredDemolish(int32 PieceUid)
 	}
 	State->Hovered = ihb::Action::demolish(static_cast<uint32>(PieceUid));
 	State->bHasHovered = true;
+	bHoverVerdict = false;
 	bTagCentered = false;
 	Rebuild();
 }
 
 void UIhBuildBuyScreen::ClearHovered()
 {
+	bHoverVerdict = false;
 	if (State && State->bHasHovered)
 	{
 		State->bHasHovered = false;
@@ -586,6 +646,7 @@ void UIhBuildBuyScreen::Rebuild()
 	SetTextIf(WealthText, T(VM.catalog.subheading));
 
 	ShownTag = ToTag(VM.placement);
+	ApplyBuildVerdictToTag();
 	if (VM.inspect.selected >= 0)
 	{
 		ShownPiece = ToPiece(VM.inspect.pieces[size_t(VM.inspect.selected)]);
@@ -1058,11 +1119,7 @@ void UIhBuildBuyScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 		IhSlot::V(Box, HouseKitPermitText, FMargin(0.f, 2.f, 0.f, 0.f));
 		HouseKitReasonText = Build.Para(FText::GetEmpty(), EIhFontRole::UI, 13.f, IhStyle::Medium, EIhTone::Danger, 1.f, TEXT("HouseKitReasonText"));
 		IhSlot::V(Box, HouseKitReasonText, FMargin(0.f, 6.f, 0.f, 0.f));
-		UTextBlock* Warn = Build.Para(FText::GetEmpty(), EIhFontRole::UI, 13.f, IhStyle::Medium, EIhTone::Warning);
-		IhSlot::V(Box, Warn, FMargin(0.f, 6.f, 0.f, 0.f));
-		KitWarnText = Warn;
 		UIhButton* BuildIt = Build.Button(T(Words.buttonLabel), EIhButtonLook::Primary, FText::GetEmpty(), TEXT("HouseKitButton"));
-		BuildIt->OnClicked().AddUObject(this, &UIhBuildBuyScreen::HandleBuildHouse);
 		IhSlot::V(Box, BuildIt, FMargin(0.f, 12.f, 0.f, 0.f), HAlign_Left);
 		HouseKitButton = BuildIt;
 		Card->SetContent(Build.Sized(Box, 420.f, 0.f));
