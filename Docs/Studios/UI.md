@@ -333,7 +333,7 @@ panels at the edges, 24 px in, the centre left to the town.
 |---|---|---|---|---|
 | `Layout/WBP_PrimaryLayout` | `UIhPrimaryLayout` | n/a | four full-screen stacks in an overlay | `GameLayer`, `GameMenuLayer`, `MenuLayer`, `ModalLayer` (CommonActivatableWidgetStack) |
 | `Screens/WBP_Title` | `UIhTitleScreen` | Menu | left-shaded town; "it's HISTORY" wordmark, "A game by Apoth/TP" under it, menu (Continue with the life line, New run, Achievements n/m, Settings, Quit), key footer | `NewRunButton`, `ContinueButton`, `ContinueInfoText`, `SettingsButton`, `AchievementsButton`, `QuitButton`, `CreatorText` |
-| `Screens/WBP_NewRun` | `UIhNewRunScreen` | Menu | "How long is a life?", three pace cards (Brisk / Standard / Unhurried with hours), Begin life, Back | `BriskButton`, `StandardButton`, `UnhurriedButton`, `BeginButton`, `LifeLengthText` |
+| `Screens/WBP_NewRun` | `UIhNewRunScreen` | Menu | "How long is a life?", three pace cards (Brisk / Standard / Unhurried with hours), Begin life, Back | `BriskButton`, `StandardButton`, `UnhurriedButton`, `BeginButton`, `LifeLengthText`, `WarningText` |
 | `Screens/WBP_Hud` | `UIhHudScreen` | Game | top left identity (name, life / stage / age, actions left); top right date, weekday and time, town and population, speed buttons II > >> >>> >>>> with keys; nearby list (5, echo ring); amber echo card; bottom left six needs ("—" until the game sends them); top centre omen / achievement / news and verb-result toasts; bottom centre context prompt ("Click  Talk to Rosa Diaz" from the hovered person or building); bottom right N Notebook / Tab People chips | `NameText`, `AgeText`, `DateText`, `TimeText`, `TownText`, `SpeedText`, `ActionsText`, `EchoIndicator`, `PauseButton`, `NormalSpeedButton`, `FastSpeedButton`, `FasterSpeedButton`, `UltraSpeedButton`, `NotebookButton`, `LifeOverviewButton` |
 | `Screens/WBP_Wheel` | `UIhWheelScreen` | GameMenu | light veil; the radial menu (480 px) with the person's name, relation and echo in the hub; "Talk about · page n/m" over it in topic mode (More... wedge pages); reason panel and actions left under it; Choose / Back chips | `RadialMenu` (UIhRadialMenu), `TargetNameText`, `RelationText`, `ReasonText`, `ActionsText`, `EchoText`, `ModeText` |
 | `Screens/WBP_People` | `UIhPeopleScreen` | GameMenu | right-edge full-height panel: count, a pooled card per person (initial disc, relation and age, closeness bar, echo note) | `CountText`, `PeopleList` (VerticalBox) |
@@ -342,7 +342,7 @@ panels at the edges, 24 px in, the centre left to the town.
 | `Screens/WBP_TimeSkip` | `UIhTimeSkipScreen` | Menu | full screen: gap title, years, progress bar on `GetPhaseAlpha()`, population / births / deaths, what changed (headlines, buildings, people you knew); the birth choice when unlocked (cards per mother, amber when tied to a past life, Leave it to fate) | `ContinueButton`, `GapTitleText`, `YearsText`, `PopulationText`, `ChangesText`, `BirthChoicePanel`, `BirthChoiceList`, `FateButton` |
 | `Screens/WBP_Rebirth` | `UIhRebirthScreen` | Menu | paper birth certificate: life number, name, date, parents, house, gap line, causal-loop line; Be born | `ContinueButton`, `GapTitleText`, `NameText`, `BirthText`, `ParentsText`, `HouseText`, `LifeText`, `CausalText` |
 | `Screens/WBP_Achievements` | `UIhAchievementsScreen` | Menu | centre panel, count, two-column pooled cards (category, earned in amber; hidden ones "???") , Back | `CountText`, `AchievementList`, `CloseButton` |
-| `Screens/WBP_Settings` | `UIhSettingsScreen` | Menu | centre panel: text size and interface size steppers, palette (Change), on/off pills for every accessibility flag, Back / Apply | `TextScaleSlider`, `UIScaleSlider`, `PaletteButton`, `PaletteText`, `HighContrastCheck`, `ReduceMotionCheck`, `PlainNotebookFontCheck`, `SubtitlesCheck`, `HoldToToggleCheck`, `NarrationCheck`, `AutoPauseCheck`, `FlashingOffCheck`, `ApplyButton`, `CloseButton` |
+| `Screens/WBP_Settings` | `UIhSettingsScreen` | Menu | centre panel: text size and interface size steppers, palette (Change), on/off pills for every accessibility flag, Back / Apply | `TextScaleSlider`, `UIScaleSlider`, `PaletteButton`, `PaletteText`, `HighContrastCheck`, `ReduceMotionCheck`, `PlainNotebookFontCheck`, `SubtitlesCheck`, `HoldToToggleCheck`, `NarrationCheck`, `AutoPauseCheck`, `FlashingOffCheck`, `ApplyButton`, `CloseButton`, `ResetButton`, `StatusText` |
 | `Screens/WBP_BuildBuy` | `UIhBuildBuyScreen` | GameMenu (no pause, input All) | build and buy mode (section 12): bottom-left catalog panel (heading, money, category tabs, a grid of entry cards with cost tag, days, PERMIT / YOUR MARK badges, greyed with the reason), a placement tag at the build cursor (cost, days, permit, refusal), bottom-right inspect card (built by / year / condition, amber Echo block), Close | `HeadingText`, `WealthText`, `TabBar`, `EntryList`, `EntryDetailText`, `PlacementTag`, `TagTitleText`, `TagCostText`, `TagDaysText`, `TagPermitText`, `TagReasonText`, `TagAlsoText`, `InspectCard`, `InspectNameText`, `InspectBuiltText`, `InspectConditionText`, `InspectMarkText`, `EchoPanel`, `EchoText`, `CloseButton` |
 | `Theme/DA_IH_UITheme` | `UIhUITheme` (data asset) | | | |
 
@@ -739,6 +739,36 @@ The wheel's **Take a risk** verb (`EIHVerb::TakeRisk`) opens the same dare confi
 
 The subsystem calls are `GetDayPlan`, `PlanActivity`, `CancelPlanned`, `SetAutopilot` and `SetHabit`, all refused outside a living life. Habits are lifestyle and never a way to choose a death. Smoking and drinking shorten a life only a little (Tony), and no text says otherwise. Console: `ih.ui.open day`.
 
+## 15. Settings and New run polish (UI-11)
+
+Logic in `Libs/UI` `SettingsMenu.h` (tests `ui_settings_*`, `ui_newrun_*`).
+
+- **Settings rows say what they do.** One muted line under every row
+  (`toggleHint`, `textScaleHint`, `uiScaleHint`, `paletteHint`). A setting
+  that nothing in the game acts on yet is saved but says "Coming in a later
+  build." (`SettingHintVM::live = false`, drawn at 75%). Today that is
+  Subtitles, Hold-to-toggle, Narration and No flashing. Reduce motion is live
+  (HUD notices skip the fade) and says the time-skip cut comes later (UI-10
+  hands it to Cinematics). When a studio starts honouring one, flip its
+  `live` flag and wording in `SettingsMenu.cpp`.
+- **Apply is dimmed until something changes**; the footer says "2 changes not
+  applied yet." Back (button, Esc or gamepad B) with unapplied edits stays
+  once and says "Press Back again to leave without applying."; the second Back
+  leaves and drops the edits. Any new edit disarms it. Focus starts on Back.
+- **Reset to defaults** loads the shipped defaults as an edit (Apply saves).
+- **New run while a life is under way** (same test as the title's Continue):
+  the first Begin press shows `WarningText` ("A new run starts a new town. The
+  run you are in (life 3, Mara) ends and can't be continued.") and relabels
+  the button "End this run and begin"; the second press starts. The config's
+  default pace card says "... · Recommended".
+- **Other modules can read the player's choices without depending on the UI**:
+  `UIhAccessibilitySettings::Apply` (start-up and every Apply) sets console
+  variables `ih.access.ReduceMotion`, `ih.access.FlashingOff`,
+  `ih.access.Subtitles`, `ih.access.HighContrast`, `ih.access.AutoPause`. Read
+  with `IConsoleManager::Get().FindConsoleVariable(TEXT("ih.access.FlashingOff"))`
+  (null if the UI module isn't loaded: use the default). Only the UI writes
+  them (subsystem start-up and Settings > Apply). A value typed in the console
+  outranks SetByCode, so later Applies are ignored for that variable until restart.
 ## 17. Menus in front of the game (UI-14)
 
 From the PC shots (batch 17:09): the HUD showed through the title, and a
