@@ -518,7 +518,7 @@
       "weight": 10.0,
       "cooldownYears": 99,
       "location": "home",
-      "text": "It's the night {first} turns seven. {He_She} dreams of Town Hall's basement and a page with {his_her} name on it, in handwriting nobody alive could have done.",
+      "text": "It's the night {first} turns seven, and the dream comes: Town Hall's basement, and a page with {his_her} name on it, in handwriting nobody alive could have done.",
       "choices": [
         {
           "id": "child_three_signs_watch",
@@ -592,7 +592,7 @@
       "weight": 2.0,
       "cooldownYears": 99,
       "location": "falls_mall",
-      "text": "Starlight Arcade's high-score table still shows your old initials at number one. The machine has outlived you by {gap} years and two owners.",
+      "text": "Starlight Arcade's high-score table still shows your old initials at number one. The machine has outlived you, and two owners.",
       "choices": [
         {
           "id": "child_arcade_initials_beat",
@@ -1209,7 +1209,7 @@
       "weight": 1.0,
       "cooldownYears": 1,
       "location": "tavern",
-      "text": "{first} has a fake ID that says {he_she} is twenty-six and from a state nobody here has visited. The Undertow's door is open.",
+      "text": "{first} has a fake ID that says twenty-six, from a state nobody here has visited. The Undertow's door is open.",
       "choices": [
         {
           "id": "teen_fake_id_undertow_confident",
@@ -2207,7 +2207,7 @@
           "id": "pl_old_house_walk",
           "label": "Keep walking",
           "effects": {},
-          "resultText": "It's somebody else's house. It's been somebody else's house for {gap} years. You keep walking. It takes effort."
+          "resultText": "It's somebody else's house. It's been somebody else's house for a long time now. You keep walking. It takes effort."
         },
         {
           "id": "pl_old_house_look",
@@ -3101,7 +3101,7 @@
       "choices": [
         {
           "id": "elder_choose_epitaph_meant",
-          "label": "HERE LIES {name}. {He_She} MEANT WELL.",
+          "label": "Here lies {name}. Meant well.",
           "effects": { "record": { "recordKind": "Headstone", "template": "{He_She} meant well." } },
           "resultText": "The stonecutter says it's honest. Honest has been paid for before."
         },
@@ -3527,7 +3527,7 @@
       "cooldownYears": 0,
       "location": "home",
       "text": [
-        "The house is full, or it isn't. {first} has lived {age} years, and the clock on the wall has been wrong for most of them.",
+        "The house is full, or it isn't. {first} made it to {age}, and the clock on the wall has been wrong for most of them.",
         "{first} is very old and very tired and, for the first time in years, not in any hurry."
       ],
       "choices": [
@@ -4081,7 +4081,7 @@
       "location": "home",
       "text": [
         "A clerk from Town Hall stands in the front room holding a deed made out to a baby. The baby is {first}. The family looks at the deed, then at you, then at the deed.",
-        "Under the will of somebody who lived here and died {gap} years ago, {house} now belongs to {first}, who can't hold up {his_her} own head."
+        "Under the will of somebody who lived here and died before {first} was born, {house} now belongs to {first}, who can't hold up {his_her} own head."
       ],
       "choices": [
         {
@@ -4206,7 +4206,7 @@
           "label": "Correct the story",
           "effects": {
             "uncanny": 0.05,
-            "fact": { "factKind": "Slip", "significance": 0.25, "text": "{name} corrected a family story from before {he_she} was born" }
+            "fact": { "factKind": "Slip", "significance": 0.25, "text": "{name} corrected a family story from before {his_her} birth" }
           },
           "resultText": "'It wasn't a bear. It was a raccoon, and it was in the pantry.' The table goes quiet. Somebody passes the potatoes very slowly."
         }
@@ -4413,7 +4413,7 @@
             "fact": {
               "factKind": "Slip",
               "significance": 0.35,
-              "text": "{name}, age {age}, corrected {other}'s story about a feud from before {he_she} was born"
+              "text": "{name}, age {age}, corrected {other}'s story about a feud from before {his_her} birth"
             }
           },
           "resultText": "'The fence was a foot over. Everybody knew.' Silence. {other_first} puts down the fork and looks at you a long time. They never tell that story again."

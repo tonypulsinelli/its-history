@@ -130,7 +130,7 @@
       "id": "rebirth_line",
       "text": [
         "{first} {surname} was born on {house}.",
-        "A {surname}, this time.",
+        "The {surname} family, this time.",
         "You are {first} now."
       ]
     },
@@ -140,7 +140,7 @@
     },
     {
       "id": "rebirth_line_descendant",
-      "text": "Born a {surname}. The family has your eyes, or you have theirs."
+      "text": "Born into the {surname} family. They have your eyes, or you have theirs."
     },
     {
       "id": "rebirth_choice_prompt",
@@ -224,7 +224,7 @@
     {
       "id": "almanac_page_header",
       "text": [
-        "Four Signs for {first}, written the year {he_she} was born.",
+        "Four Signs for {first}, written the year of {his_her} birth.",
         "{name}: four Signs, in a hand nobody in town can match."
       ]
     },

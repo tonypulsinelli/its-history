@@ -80,6 +80,29 @@ Rules:
 - No years written as numbers in templates: use `{year}`, `{born}`, `{died}`.
   The look is a blend of modern with 80s and 90s; the calendar never decides the era.
 
+### Translation-safe text (NAR-13, LOC audit)
+
+Localization extracts every string to a table, turns the pronoun tokens into a
+three-form gender argument (he / she / they) and lets translators reorder the
+sentence. The sim's renderer (`Sim/Private/NarrativeText.cpp`, `expandText`) only
+knows the tokens above: no `|gender(...)`, no `|plural(...)`. So write:
+
+- **No verb that agrees with a pronoun token.** Not `{He_She} was`, `{he_she} is`,
+  `{He_She}'s`, `{he_she} knows`. Use the name (`{first} was`), the object or
+  possessive (`The river took {him_her}`, `before {his_her} birth`), plain past tense
+  (`{He_She} died`, `{He_She} left`), or drop the subject (`Survived by {child}.`).
+  `{he_she}'d` is fine.
+- **No number token followed by a noun that inflects** (`{gap} years`, `{children_count} children`).
+  Say `made it to {age}`, `aged {age}`, or drop the count. The time-skip cards
+  (`{gap} years later`) wait on a plural form in Sim (see `Docs/Studios/narrative-localization.md`).
+- **No article or plural glued to a name.** Not `a {surname}` or `the {surname}s`:
+  write `somebody from the {surname} family`, `the {surname} family`, `any {surname}`.
+- **Prefer the full verb to a contraction on a name** (`{first} is expecting`, not `{first}'s expecting`).
+  A possessive (`{first}'s house`) is allowed; prefer `of`/`from` when it reads as well.
+- **No ALL-CAPS line with a token in it**: names render in mixed case. Write
+  headlines and stones in headline/sentence case; the UI may upper-case the whole
+  line (`ETextTransformPolicy::ToUpper`).
+
 ## Rating rule (checked)
 
 Rating is M. Intimacy is **off-screen and never described**, in the game and in

@@ -64,6 +64,10 @@ mows the cemetery when it can afford to.
 4. **The credit is "Apoth/TP"**, exactly, wherever a credit appears.
 5. **Mark inventions.** `"status": "decided"` only for things Apoth or Tony
    decided; everything else is `"proposal"`.
+6. **Write for translation.** No verb agreeing with `{He_She}`/`{he_she}`, no
+   `{gap} years`-style counts, no `a {surname}` or `{surname}s`, no ALL-CAPS
+   lines with tokens. Rules and examples in `SCHEMA.md` ("Translation-safe text");
+   what is still open is in [narrative-localization.md](narrative-localization.md) (NAR-13).
 
 ## How the town remembers (writing for decay)
 
