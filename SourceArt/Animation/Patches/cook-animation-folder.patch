@@ -1,0 +1,9 @@
+diff --git a/Game/Config/DefaultGame.ini b/Game/Config/DefaultGame.ini
+index df00f0e..f9df982 100644
+--- a/Game/Config/DefaultGame.ini
++++ b/Game/Config/DefaultGame.ini
+@@ -14,3 +14,4 @@ bMiniatureTiltShift=False
+ 
+ [/Script/UnrealEd.ProjectPackagingSettings]
+ +DirectoriesToAlwaysStageAsNonUFS=(Path="ItsHistory/Core/Data")
+++DirectoriesToAlwaysCook=(Path="/Game/ItsHistory/Animation")
