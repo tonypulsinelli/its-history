@@ -247,8 +247,8 @@ struct Tuning {
   double streetSnapMetres = 60.0; // farther than this from any street: walk straight
   double streetDirectMetres = 12.0; // closer than this: just walk over (next door)
   double streetMiterLimit = 3.0;  // corner joins reach at most this many lane offsets past the end
-  double streetSpeedCap = 1.6;
-  double greetingAsideShare = 0.2; // greetings that remark on the time of day or season instead    // walk at most this much faster when the real street is longer than the plan's walk
+  double streetSpeedCap = 1.6;    // walk at most this much faster when the real street is longer than the plan's walk
+  double greetingAsideShare = 0.2; // greetings that remark on the time of day or season instead
 
   // --- formation (conversation circles) --------------------------------
   double circleBase = 0.55;      // metres for a pair

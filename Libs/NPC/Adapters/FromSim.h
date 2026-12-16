@@ -434,20 +434,24 @@ inline std::string greetLine(const ih::World& w, const Tuning& t, const TalkBank
 }
 
 // What an NPC says to the player at the player's family funeral or own wedding
-// (Reaction::say == Condole / Congratulate). Empty when the player isn't
-// bereaved / isn't the newlywed today, or nothing fits.
-inline std::string honourLine(const ih::World& w, const Tuning& t, const NpcLines& lines, const Town& town, Talk say,
-                              ih::PersonId npc, ih::PersonId player, int minute, uint64_t salt) {
-  for (const TownEvent& e : town.events) {
-    if (minute < e.startMin || minute >= e.startMin + e.durationMin + 120) continue; // at it, or just after
-    bool principal = false;
-    for (Id p : e.principals) principal = principal || p == player;
-    if (!principal) continue;
-    if (say == Talk::Condole && e.kind == EventKind::Funeral)
-      return condoleLine(w, t, lines, ih::PersonId(e.subject), npc, player, false, salt);
-    if (say == Talk::Congratulate && e.kind == EventKind::Wedding)
-      return congratsLine(w, t, lines, spouseAt(e, player), npc, player, false, salt);
+// (Reaction::say == Condole / Congratulate): the event of the NPC's gathering
+// `g`, when the player is among its family or couple and the NPC isn't. Empty
+// otherwise, or when nothing fits.
+inline std::string honourLine(const ih::World& w, const Tuning& t, const NpcLines& lines, const Town& town, const TownDay& day,
+                              int g, Talk say, ih::PersonId npc, ih::PersonId player, uint64_t salt) {
+  if (g < 0 || size_t(g) >= day.gatherings.size()) return std::string();
+  const TownEvent* e = eventOf(town, day.gatherings[size_t(g)]);
+  if (!e) return std::string();
+  bool playerHonoured = false, npcHonoured = false;
+  for (Id p : e->principals) {
+    playerHonoured = playerHonoured || p == player;
+    npcHonoured = npcHonoured || p == npc;
   }
+  if (!playerHonoured || npcHonoured) return std::string(); // family don't condole family; the spouse doesn't congratulate
+  if (say == Talk::Condole && e->kind == EventKind::Funeral)
+    return condoleLine(w, t, lines, ih::PersonId(e->subject), npc, player, false, salt);
+  if (say == Talk::Congratulate && e->kind == EventKind::Wedding)
+    return congratsLine(w, t, lines, spouseAt(*e, player), npc, player, false, salt);
   return std::string();
 }
 

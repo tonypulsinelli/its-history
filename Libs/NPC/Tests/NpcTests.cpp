@@ -571,6 +571,7 @@ static void testSpeech() {
   CHECK(asides + hellos == 1000 && asides > 120 && asides < 280); // greetingAsideShare 0.2
   CHECK(feelingOf(tu, Band::Partner, 0.0) == Feeling::Loved && feelingOf(tu, Band::Enemy, -0.9) == Feeling::Hated);
   CHECK(feelingOf(tu, Band::Family, -0.6) == Feeling::Hated && feelingOf(tu, Band::Family, 0.2) == Feeling::Liked);
+  CHECK(feelingOf(tu, Band::Family, 0.8) == Feeling::Loved && feelingOf(tu, Band::Partner, -0.5) == Feeling::Hated);
   CHECK(feelingOf(tu, Band::Stranger, -0.2) == Feeling::Disliked && feelingOf(tu, Band::Acquaintance, 0.1) == Feeling::Neutral);
   NpcLines empty;
   CHECK(!loadNpcLines("{\"banks\":{}}", empty, err));

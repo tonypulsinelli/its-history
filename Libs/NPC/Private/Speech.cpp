@@ -126,13 +126,14 @@ const char* toString(LineKind k) { return size_t(k) < size_t(LineKind::Count) ? 
 
 Feeling feelingOf(const Tuning& t, Band band, double affinity) {
   switch (band) {
-    case Band::Partner:
     case Band::Close: return Feeling::Loved;
+    case Band::Partner:
     case Band::Family:
-      // Kin who can't stand each other still don't say "I love you".
+      // Kin and spouses who can't stand each other still don't say "I love you".
       if (affinity <= t.bands.enemyAffinity) return Feeling::Hated;
       if (affinity <= t.bands.dislikedAffinity) return Feeling::Disliked;
-      return affinity >= t.bands.friendAffinity ? Feeling::Loved : Feeling::Liked;
+      if (band == Band::Partner) return Feeling::Loved;
+      return affinity >= t.bands.closeAffinity ? Feeling::Loved : Feeling::Liked;
     case Band::Enemy: return Feeling::Hated;
     case Band::Friend: return Feeling::Liked;
     default: return affinity <= t.bands.dislikedAffinity ? Feeling::Disliked : Feeling::Neutral;

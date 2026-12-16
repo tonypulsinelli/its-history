@@ -622,7 +622,7 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 			}
 			else if (R.say == ihnpc::Talk::Condole || R.say == ihnpc::Talk::Congratulate)
 			{
-				Line = ihnpc::fromsim::honourLine(World, S.Tuning, S.Lines, S.Town, R.say, Npc.Id, Me, Minute, Salt);
+				Line = ihnpc::fromsim::honourLine(World, S.Tuning, S.Lines, S.Town, S.Day, W.gathering, R.say, Npc.Id, Me, Salt);
 			}
 			FIHNpcSpeech Sp;
 			Sp.Key = -int64(Encounter) - 1;

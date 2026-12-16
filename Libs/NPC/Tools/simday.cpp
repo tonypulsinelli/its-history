@@ -189,6 +189,27 @@ int main(int argc, char** argv) {
         }
       }
     }
+    // What guests would say to the family / couple if one of them were the player.
+    int honours = 0, honourWords = 0;
+    for (size_t g = 0; g < day.gatherings.size(); ++g) {
+      const TownEvent* e = eventOf(town, day.gatherings[g]);
+      if (!e) continue;
+      const Talk say = e->kind == EventKind::Funeral ? Talk::Condole : Talk::Congratulate;
+      for (Id honoured : e->principals) {
+        for (Id npc : day.gatherings[g].members) {
+          if (npc == honoured) continue;
+          bool family = false;
+          for (Id p : e->principals) family = family || p == npc;
+          const std::string line = fromsim::honourLine(w, tuning, lines, town, day, int(g), say, npc, honoured, uint64_t(npc));
+          if (family && !line.empty()) { ++wrongTalk; std::printf("  BUG: %s from family: %s\n", toString(say), line.c_str()); }
+          if (line.find('{') != std::string::npos) { ++wrongTalk; std::printf("  BUG: unfilled token: %s\n", line.c_str()); }
+          if (!family) { ++honours; honourWords += line.empty() ? 0 : 1; }
+          if (!family && honours <= 3 && !line.empty())
+            std::printf("  to %s, %s says: %s\n", w.nameOf(honoured).c_str(), w.nameOf(npc).c_str(), line.c_str());
+        }
+      }
+    }
+    std::printf("  guests' words to the family or couple: %d of %d\n", honourWords, honours);
     for (const TownEvent& e : town.events)
       if (e.kind == EventKind::Funeral && e.subject != kNone && fromsim::deathFactOf(w, e.subject) == ih::kNone) {
         ++wrongTalk;
