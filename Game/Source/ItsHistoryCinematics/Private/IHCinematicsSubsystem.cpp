@@ -274,8 +274,16 @@ void UIHCinematicsSubsystem::PlanFrom(const FIHTimeSkipView& Skip)
 	In.populationBefore = Skip.PopulationBefore;
 	In.populationAfter = Skip.PopulationAfter;
 	In.preRollSeconds = PreRoll;
+	// Only headlines UI will show get a card (and a pause in the counter).
 	In.headlines.clear();
-	for (const FIHFactView& H : Skip.Headlines) In.headlines.push_back(ihcine::SkipHeadline{H.Id, H.Year, double(H.Significance)});
+	HeadlineMap.Reset();
+	for (int32 i = 0; i < Skip.Headlines.Num(); ++i)
+	{
+		const FIHFactView& H = Skip.Headlines[i];
+		if (HeadlineFilter && !HeadlineFilter(H)) continue;
+		In.headlines.push_back(ihcine::SkipHeadline{H.Id, H.Year, double(H.Significance)});
+		HeadlineMap.Add(i);
+	}
 
 	// Buildings: wear before the gap (from the view), after it (from the town now).
 	In.buildings.clear();
@@ -429,7 +437,8 @@ void UIHCinematicsSubsystem::FillFrame(double Time)
 	Frame.HeadlineAlpha = 0.f;
 	if (F.card >= 0 && F.card < int(Plan.cards.size()))
 	{
-		Frame.HeadlineIndex = Plan.cards[size_t(F.card)].headline;
+		const int32 Local = Plan.cards[size_t(F.card)].headline;
+		Frame.HeadlineIndex = HeadlineMap.IsValidIndex(Local) ? HeadlineMap[Local] : -1;
 		Frame.HeadlineFact = int32(Plan.cards[size_t(F.card)].fact);
 		Frame.HeadlineAlpha = float(F.cardAlpha);
 	}

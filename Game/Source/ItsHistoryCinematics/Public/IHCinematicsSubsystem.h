@@ -67,6 +67,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Cinematics") void SkipAhead();
 	// UI's Reduce motion setting: no orbit, fades instead of camera moves. Read at the next skip.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Cinematics") void SetReduceMotion(bool bOn) { bReduceMotion = bOn; }
+	// Which gap headlines may get a card (UI's content filters). Unset = all. Read
+	// when the gap resolves; a rejected headline gets no card and no counter pause.
+	// FIHSkipFrame::HeadlineIndex still indexes FIHTimeSkipView::Headlines.
+	void SetHeadlineFilter(TFunction<bool(const FIHFactView&)> Allow) { HeadlineFilter = MoveTemp(Allow); }
 	// A building's wear (0..1) in the sequence now; false if it isn't tracked.
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Cinematics") bool GetBuildingWear(int32 BuildingId, float& OutWear) const;
 	// Debug: play the sequence for any gap without dying (ih.cine.preview <gap> [loop|end]).
@@ -96,6 +100,8 @@ private:
 
 	FIHCinematicsState* State = nullptr; // owned
 	FIHSkipFrame Frame;
+	TFunction<bool(const FIHFactView&)> HeadlineFilter;
+	TArray<int32> HeadlineMap; // plan headline -> FIHTimeSkipView::Headlines index
 	TMap<int32, FIHBuildingView> ViewsAfter; // buildings after the gap, for stage swaps
 	TSet<int32> StageApplied;
 	bool bActive = false;
