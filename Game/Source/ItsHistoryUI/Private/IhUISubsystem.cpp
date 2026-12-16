@@ -1912,6 +1912,21 @@ bool UIhUISubsystem::ChooseVerb(const FIHVerbOption& Verb)
 			return false;
 		}
 	}
+	// A risk shows its odds before the sim rolls (the dare confirm), never after.
+	if (Verb.Verb == EIHVerb::TakeRisk && GameplayBridge)
+	{
+		GameplayBridge->OpenRiskConfirm(Verb);
+		return true;
+	}
+	return PerformConfirmedVerb(Verb);
+}
+
+bool UIhUISubsystem::PerformConfirmedVerb(const FIHVerbOption& Verb)
+{
+	if (!Verb.bAvailable)
+	{
+		return false;
+	}
 	AIHPlayerController* PC = Cast<AIHPlayerController>(GetLocalController());
 	if (!PC)
 	{

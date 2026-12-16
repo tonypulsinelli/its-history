@@ -138,6 +138,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
 	bool ChooseVerb(const FIHVerbOption& Verb);
 
+	// The player controller path, after any confirm (the wheel's "Take a risk"
+	// asks first: UIhGameplayBridge::OpenRiskConfirm). Not for Blueprints: use ChooseVerb.
+	bool PerformConfirmedVerb(const FIHVerbOption& Verb);
+
 	// A topic from the wheel's topic list. Gated (pencil) topics are refused.
 	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
 	bool ChooseTopic(int32 FactId);

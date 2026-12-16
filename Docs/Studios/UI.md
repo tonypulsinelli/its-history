@@ -724,6 +724,8 @@ The clock: Gameplay's director pauses for its own moments (`BeginMoment`). For t
 
 Console: `ih.ui.open card` stages a stance card.
 
+The wheel's **Take a risk** verb (`EIHVerb::TakeRisk`) opens the same dare confirm before anything happens (UI-12). The card always says "This could kill you." The sim's own chance and cooldown are added once Gameplay publishes `GetRiskChance(float Danger)` and `GetRiskCooldownSeasons()`: Build.cs switches `IH_UI_GPL_RISK_CHANCE` / `IH_UI_GPL_RISK_COOLDOWN` on when those declarations appear (the header is an external dependency of the module rules). Only one risk card is up or queued at a time. "Do it" goes to `UIhUISubsystem::PerformConfirmedVerb` (the player controller walks there, the sim rolls).
+
 ## 14. Your day (UI-09)
 
 `UIhDayScreen` (`EIhScreen::Day`, GameMenu layer, `WBP_Day` optional) opens with **Y** or the HUD's "Your day" chip, and the game keeps running behind it. It re-reads Gameplay every 0.5 s. The words come from `Libs/UI` `DayPlan` (tested, sim-free, through `safeText`).

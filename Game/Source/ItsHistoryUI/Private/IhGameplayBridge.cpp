@@ -416,6 +416,40 @@ bool UIhGameplayBridge::OpenDareConfirm(FName DareId)
 	return false;
 }
 
+void UIhGameplayBridge::OpenRiskConfirm(const FIHVerbOption& Verb)
+{
+	// One risk card at a time (the wheel stays up behind it, and Enter could pick the wedge again).
+	if (bShowing && Current.Action == EAction::RiskVerb)
+	{
+		return;
+	}
+	for (const FPending& Q : Queue)
+	{
+		if (Q.Action == EAction::RiskVerb)
+		{
+			return;
+		}
+	}
+	ih::ui::DareInput In;
+	In.label = IhGameplayBridgeImpl::S(Verb.Label);
+	// Any TakeRisk can kill: the sim rolls it. The card always says so.
+	In.tier = ih::ui::GplDareTier::Deadly;
+	In.available = Verb.bAvailable;
+	In.reason = IhGameplayBridgeImpl::S(Verb.Reason);
+#if IH_UI_GPL_RISK_CHANCE
+	In.deathChance = Gameplay ? double(Gameplay->GetRiskChance(Verb.Danger)) : 0.0;
+#endif
+#if IH_UI_GPL_RISK_COOLDOWN
+	In.cooldownSeasonsLeft = Gameplay ? int(Gameplay->GetRiskCooldownSeasons()) : 0;
+#endif
+	FPending P;
+	P.Card = IhGameplayBridgeImpl::ToVM(ih::ui::buildDareCard(In));
+	P.Action = EAction::RiskVerb;
+	P.Id = TEXT("risk");
+	P.Verb = Verb;
+	Enqueue(MoveTemp(P));
+}
+
 void UIhGameplayBridge::StagePreview()
 {
 	FIHObligationView O;
@@ -602,6 +636,13 @@ void UIhGameplayBridge::OnChoice(int32 Index)
 		if (Gameplay && Index == 0)
 		{
 			Gameplay->TryDare(Current.Id);
+		}
+		break;
+	case EAction::RiskVerb:
+		// The character walks there first; the sim rolls when the verb is done.
+		if (Owner && Index == 0)
+		{
+			Owner->PerformConfirmedVerb(Current.Verb);
 		}
 		break;
 	default:
