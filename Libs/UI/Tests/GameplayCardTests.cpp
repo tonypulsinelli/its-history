@@ -38,6 +38,8 @@ TEST_CASE(ui_gpl_stance_card_has_five_distinct_choices) {
   }
   CHECK(buildStanceCard(GplObligation::School, "", 0, false, GplStance::HeadDown).title == "How do you go about school?");
   CHECK(buildStanceCard(GplObligation::Work, "Line cook", 2, false, GplStance::HeadDown).body == "Line cook, level 2.");
+  CHECK(buildStanceCard(GplObligation::School, "", 0, true, GplStance::Coast).continueLabel == "Same as last season");
+  CHECK(buildStanceCard(GplObligation::School, "", 0, false, GplStance::HeadDown).continueLabel == "Choose for me");
   CHECK(stanceLabel(GplStance::Skip, GplObligation::Work) == "Call in sick");
   CHECK(stanceLabel(GplStance::Skip, GplObligation::School) == "Skip");
 }

@@ -264,7 +264,9 @@ void UIhGameplayBridge::HandleMoment(FName Id, FText Label)
 	P.Id = Id;
 	// Milestones: Gameplay calls BeginMoment right after this broadcast. The
 	// loop-day line has no moment of its own; the bridge holds one while it shows.
-	P.bGameplayMoment = Id != TEXT("loop_day");
+	// The dare line and the loop day have no moment of their own (TryDare and the
+	// loop-day check broadcast without BeginMoment); the bridge holds one.
+	P.bGameplayMoment = Id != TEXT("loop_day") && Id != TEXT("dare");
 	Enqueue(MoveTemp(P));
 }
 
@@ -401,6 +403,7 @@ void UIhGameplayBridge::ShowNext()
 	TWeakObjectPtr<UIhGameplayBridge> WeakThis(this);
 	Screen->OnChoiceChosen = [WeakThis](int32 Index) { if (WeakThis.IsValid()) { WeakThis->OnChoice(Index); } };
 	Screen->OnContinued = [WeakThis]() { if (WeakThis.IsValid()) { WeakThis->OnContinue(); } };
+	Screen->OnClosed = [WeakThis]() { if (WeakThis.IsValid()) { WeakThis->OnScreenClosed(); } };
 	Screen->ShowCard(Current.Card);
 }
 
@@ -435,6 +438,27 @@ void UIhGameplayBridge::ResolveUnseen(const FPending& P)
 		break;
 	default:
 		break; // dawn, chapter, dare: nothing waits on them
+	}
+}
+
+void UIhGameplayBridge::OnScreenClosed()
+{
+	if (!bShowing)
+	{
+		return; // the bridge closed it itself
+	}
+	// Closed from outside: every card left takes Gameplay's default.
+	bShowing = false;
+	ResolveUnseen(Current);
+	for (const FPending& P : Queue)
+	{
+		ResolveUnseen(P);
+	}
+	Queue.Reset();
+	if (bOurMoment && Gameplay)
+	{
+		bOurMoment = false;
+		Gameplay->EndMoment();
 	}
 }
 
@@ -498,7 +522,7 @@ void UIhGameplayBridge::OnContinue()
 	switch (Current.Action)
 	{
 	case EAction::Stance:
-		// "Decide later": Gameplay keeps last season's stance (or the default).
+		// "Same as last season" / "Choose for me": Gameplay keeps last season's stance (or the default).
 		if (Gameplay)
 		{
 			const FIHObligationView O = Gameplay->GetObligation();

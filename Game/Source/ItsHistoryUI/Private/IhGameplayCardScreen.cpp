@@ -138,8 +138,9 @@ void UIhGameplayCardScreen::ShowCard(const FIhGameplayCardVM& Card)
 			Focus = B;
 		}
 	}
-	// Continue shows when there is nothing to choose, or when the card can be put off.
-	const bool bContinue = Card.Choices.Num() == 0 || Card.bDismissable;
+	// Continue shows when there is nothing to choose, or when the card can be put
+	// off, or when a designer tree has no choice buttons (Continue then answers).
+	const bool bContinue = Card.Choices.Num() == 0 || Card.bDismissable || ChoiceButtons.Num() == 0;
 	if (ContinueButton)
 	{
 		ContinueButton->SetVisibility(bContinue ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -171,19 +172,65 @@ void UIhGameplayCardScreen::HandleChoice(int32 Index)
 	}
 }
 
+int32 UIhGameplayCardScreen::FallbackChoice() const
+{
+	// A designer tree without choice buttons can't show a card that must be
+	// answered: Continue takes the recommended (or first) enabled choice.
+	if (ChoiceButtons.Num() > 0 || Shown.bDismissable)
+	{
+		return INDEX_NONE;
+	}
+	int32 First = INDEX_NONE;
+	for (int32 i = 0; i < Shown.Choices.Num(); ++i)
+	{
+		if (!Shown.Choices[i].bEnabled)
+		{
+			continue;
+		}
+		if (Shown.Choices[i].bRecommended)
+		{
+			return i;
+		}
+		if (First == INDEX_NONE)
+		{
+			First = i;
+		}
+	}
+	return First;
+}
+
 void UIhGameplayCardScreen::HandleContinue()
 {
+	const int32 Fallback = FallbackChoice();
+	if (Fallback != INDEX_NONE)
+	{
+		HandleChoice(Fallback);
+		return;
+	}
 	if (OnContinued)
 	{
+		// The bridge shows the next card on this screen, or closes it when none is left.
 		OnContinued();
+		return;
 	}
 	DeactivateWidget();
+}
+
+void UIhGameplayCardScreen::NativeOnDeactivated()
+{
+	Super::NativeOnDeactivated();
+	// Closed by something else (ih.ui.close all, a layer reset): tell the bridge,
+	// so Gameplay never waits on a card that is gone.
+	if (OnClosed)
+	{
+		OnClosed();
+	}
 }
 
 bool UIhGameplayCardScreen::NativeOnHandleBackAction()
 {
 	// A card that must be answered (a beat) ignores back; others close as Continue.
-	if (!Shown.bDismissable && Shown.Choices.Num() > 0)
+	if (!Shown.bDismissable && Shown.Choices.Num() > 0 && ChoiceButtons.Num() > 0)
 	{
 		return true;
 	}

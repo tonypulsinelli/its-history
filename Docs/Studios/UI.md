@@ -704,7 +704,7 @@ The Gameplay studio's asks (Docs/Studios/gameplay.md) are bound to `UIHGameplayS
 
 | Ask | Where |
 |---|---|
-| Stance picker (`OnStanceRequested`) | card: five stances, last one marked, "Decide later" keeps it; `ChooseStance` |
+| Stance picker (`OnStanceRequested`) | card: five stances, last one marked, "Same as last season" (or "Choose for me") keeps it for the season; `ChooseStance` |
 | Beat card (`OnBeatRequested`, 2nd param) | card that must be answered; `AnswerBeatChoice(i)`, then the result line on the same card |
 | Dawn card (`OnSeasonEnded`) | card: report card or job outcome, how work went, health, "Start the day" |
 | Chapter card | when the HUD sees this life's stage change: `GetChapterTitle` / `GetChapterSubtitle` |

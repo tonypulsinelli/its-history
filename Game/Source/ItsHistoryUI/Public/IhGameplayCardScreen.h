@@ -30,6 +30,8 @@ public:
 	// Set by UIhGameplayBridge: a choice (index into Card.Choices) and Continue.
 	TFunction<void(int32)> OnChoiceChosen;
 	TFunction<void()> OnContinued;
+	// The screen was deactivated (by the bridge's own close or anything else).
+	TFunction<void()> OnClosed;
 
 	// Most choice buttons a card can show (a stance card has five).
 	static constexpr int32 MaxChoices = 6;
@@ -38,6 +40,7 @@ protected:
 	virtual void NativeOnInitialized() override;
 	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
 	virtual bool NativeOnHandleBackAction() override;
+	virtual void NativeOnDeactivated() override;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnCardShown(const FIhGameplayCardVM& Card, bool bReduceMotion);
 
@@ -50,6 +53,7 @@ protected:
 private:
 	void HandleChoice(int32 Index);
 	void HandleContinue();
+	int32 FallbackChoice() const;
 
 	FIhGameplayCardVM Shown;
 	TArray<TWeakObjectPtr<UIhButton>> ChoiceButtons;

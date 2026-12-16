@@ -77,7 +77,8 @@ GameplayCardVM buildStanceCard(GplObligation o, const std::string& jobTitle, int
     ch.recommended = hasCurrent && GplStance(i) == current;
     c.choices.push_back(ch);
   }
-  c.continueLabel = "Decide later";
+  // Gameplay keeps last season's stance (or the default) for this season.
+  c.continueLabel = hasCurrent ? "Same as last season" : "Choose for me";
   c.dismissable = true;
   return c;
 }
@@ -120,7 +121,7 @@ GameplayCardVM buildDawnCard(const SeasonInput& s) {
   c.kicker = "Dawn";
   c.title = "Another season behind you";
   if (s.obligation == GplObligation::School) {
-    if (!s.grade.empty()) c.lines.push_back("Report card: " + s.grade + ".");
+    if (!s.grade.empty()) c.lines.push_back(safeText("Report card: " + s.grade + "."));
   } else if (s.obligation == GplObligation::Work) {
     const std::string job = safeText(s.jobTitle);
     if (s.careerOutcome == "promoted") c.lines.push_back(job.empty() ? "You were promoted." : "Promoted: " + job + ".");

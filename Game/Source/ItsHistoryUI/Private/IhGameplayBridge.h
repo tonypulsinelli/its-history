@@ -78,6 +78,7 @@ private:
 	void ShowNext();
 	void OnChoice(int32 Index);
 	void OnContinue();
+	void OnScreenClosed();
 	// No screen to show it on: Gameplay's default for that card.
 	void ResolveUnseen(const FPending& P);
 	UIhGameplayCardScreen* OpenCardScreen();
