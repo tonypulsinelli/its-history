@@ -2338,6 +2338,7 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 	// New layers start uncovered: TickMenuCover decides again from scratch.
 	bMenuCover = false;
 	MenuCoverHoldUntil = 0.0;
+	bCinematicCover = false;
 	if (!PrimaryLayout)
 	{
 		return nullptr;

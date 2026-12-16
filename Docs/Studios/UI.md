@@ -855,7 +855,8 @@ reach the town) and draws only a few words over the picture, read every frame
 from `GetFrame()`. `Libs/UI` `SkipOverlay` decides them (tests `ui_skip_*`). The HUD and in-game
 panels step aside the way they do under a full-screen menu
 (`UIhUISubsystem::SetCinematicCover`, §17; batch 7 shot 16 had the HUD over
-the sequence), and come back when the screen closes:
+the sequence), and come back when the screen closes, when a birth choice brings
+the card back, or when the layout is rebuilt:
 
 | On screen | When | From the frame |
 |---|---|---|
