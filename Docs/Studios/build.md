@@ -47,3 +47,12 @@ The test prints `Build plan hash`; GCC, Clang and MSVC must print the same.
 Call `ihb::checkAction()`, not `ihb::check()`. Unreal's `check` macro would
 swallow the old name; `Edit.h` hides it wherever that macro is defined, so
 `Edit.h` can be included after `CoreMinimal.h` with no `push_macro` guard.
+
+## Decisions (Apoth/TP, 16 Dec 2026)
+
+- Room grid of 3 m cells; furniture on a 50 cm snap.
+- A whole new house on an empty lot: yes (phase 2, once the sim sells lots).
+- Cash only for now; loans and mortgages are a later phase (ops card for the next gate review).
+- Teens (13-17): any interior work anywhere in the home (catalog pieces marked `teen`), no additions.
+- Heritage listing: a rare civic event can list a building (`GapInput::listed`); later owners then
+  remove only `listed_keep_pct` (25%) as often.

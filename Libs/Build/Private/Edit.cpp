@@ -7,7 +7,7 @@
 namespace ihb {
 
 const char* refusalName(Refusal r) {
-  static const char* const k[] = {"Ok", "TooYoung", "TeenOwnRoomOnly", "NotOwner", "TenantOwnRoomOnly",
+  static const char* const k[] = {"Ok", "TooYoung", "TeenInteriorOnly", "NotOwner", "TenantOwnRoomOnly",
                                   "UnknownPiece", "OutsideLot", "InSetback", "Occupied", "NoSupport",
                                   "NotTouching", "NotInRoom", "NotInYard", "TooTall", "TooMuchCover",
                                   "NeedsRepair", "NeedsPermit", "CantAfford", "NoSuchPiece", "HoldsUp",
@@ -20,7 +20,7 @@ const char* refusalText(Refusal r) {
   switch (r) {
     case Refusal::Ok: return "";
     case Refusal::TooYoung: return "You're too young to build.";
-    case Refusal::TeenOwnRoomOnly: return "You can only decorate your own room.";
+    case Refusal::TeenInteriorOnly: return "Teens can only work on the inside of the house.";
     case Refusal::NotOwner: return "Your family doesn't own this place.";
     case Refusal::TenantOwnRoomOnly: return "You rent here: only your own room is yours to change.";
     case Refusal::UnknownPiece: return "That isn't something you can build.";
@@ -82,10 +82,8 @@ bool allInOwnRoom(const Plan& plan, const Catalog& cat, const Builder& who, cons
 // target sits in the builder's own room (computed by the caller when it matters).
 Refusal personCheck(const Rules& rules, const Builder& who, const PieceDef& d, bool ownRoomOk) {
   if (who.ageYears < rules.teenAge) return Refusal::TooYoung;
-  if (who.ageYears < rules.adultAge) {
-    if (!d.teen || !ownRoomOk) return Refusal::TeenOwnRoomOnly;
-    return Refusal::Ok;
-  }
+  // Teens (Apoth/TP, 16 Dec 2026): any interior work anywhere in the home, no additions.
+  if (who.ageYears < rules.adultAge && !d.teen) return Refusal::TeenInteriorOnly;
   if (!who.owns) {
     if (!who.tenant) return Refusal::NotOwner;
     const bool indoorDecor = (d.category == Category::Furniture && !d.outdoor) || d.category == Category::Surface;

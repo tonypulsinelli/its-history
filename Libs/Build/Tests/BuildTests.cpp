@@ -133,14 +133,27 @@ static void ageAndOwnership() {
   child.ageYears = 9;
   CHECK_EQ_REF(why(p, child, Action::place("poster", 12, 12)), Refusal::TooYoung);
 
+  // Teens (Apoth/TP, 16 Dec 2026): any interior work anywhere in the home, no additions.
   Builder teen = adult();
   teen.ageYears = 15;
-  teen.ownRoom = {cellKey(2, 2, 0)};
   CHECK_EQ_REF(why(p, teen, Action::place("poster", 12, 12)), Refusal::Ok);
-  CHECK_EQ_REF(why(p, teen, Action::place("sofa", 12, 12)), Refusal::TeenOwnRoomOnly);   // not a teen piece
-  CHECK_EQ_REF(why(p, teen, Action::place("room", 3, 2)), Refusal::TeenOwnRoomOnly);
-  teen.ownRoom.clear();
-  CHECK_EQ_REF(why(p, teen, Action::place("poster", 12, 12)), Refusal::TeenOwnRoomOnly); // not their room
+  CHECK_EQ_REF(why(p, teen, Action::place("sofa", 12, 12)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, teen, Action::place("paint", 2, 2)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, teen, Action::place("window", 2, 2, 0, Side::E)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, teen, Action::place("room", 3, 2)), Refusal::TeenInteriorOnly);
+  CHECK_EQ_REF(why(p, teen, Action::place("pool_small", 2, 4)), Refusal::TeenInteriorOnly);
+  CHECK_EQ_REF(why(p, teen, Action::place("grill", 0, 30)), Refusal::TeenInteriorOnly);   // outdoor furniture
+  CHECK_EQ_REF(why(p, teen, Action::demolish(room)), Refusal::TeenInteriorOnly);
+  CHECK(Refusal::TeenOwnRoomOnly == Refusal::TeenInteriorOnly); // old name still compiles
+  for (const PieceDef& d : g_cat.pieces) {
+    const bool interior = d.category == Category::Wall || d.category == Category::Door || d.category == Category::Window ||
+                          d.category == Category::Surface || (d.category == Category::Furniture && !d.outdoor);
+    CHECK(d.teen == interior);
+  }
+  Builder teenTenant = teen;
+  teenTenant.owns = false;
+  teenTenant.tenant = true;
+  CHECK_EQ_REF(why(p, teenTenant, Action::place("sofa", 12, 12)), Refusal::TenantOwnRoomOnly);
 
   Builder stranger = adult();
   stranger.owns = false;
@@ -671,6 +684,24 @@ static void panelAgreesWithCursor() {
     }
 }
 
+// Heritage listing (Apoth/TP, 16 Dec 2026): later owners keep far more.
+static void heritageListing() {
+  int keptListed = 0, keptPlain = 0;
+  for (uint64_t s = 1; s <= 300; ++s) {
+    GapInput g;
+    g.seed = s * 104729;
+    g.conditionAfter = 80;
+    g.owners = {OwnerSpan{600, 100, 0, {Regard{101, -1.0, false}}}};
+    Plan plain = sampleHouse(), listed = sampleHouse();
+    ageThroughGap(plain, g_cat, g_rules, g);
+    g.listed = true;
+    ageThroughGap(listed, g_cat, g_rules, g);
+    keptPlain += int(plain.pieces.size());
+    keptListed += int(listed.pieces.size());
+  }
+  CHECK(keptListed > keptPlain);
+}
+
 // A fixed scenario whose hash GCC, Clang and MSVC must all print the same.
 static void goldenHash() {
   Plan p = sampleHouse();
@@ -706,6 +737,7 @@ int main() {
   townParcels();
   checkerRegressions();
   panelAgreesWithCursor();
+  heritageListing();
   CHECK(ihbUnrealMacroTest());
   // The old name still works for plain C++ callers.
   CHECK(check(lot(), g_cat, g_rules, adult(), Action::place("room", 2, 2)).ok());

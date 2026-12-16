@@ -13,7 +13,7 @@ namespace ihb {
 enum class Refusal : uint8_t {
   Ok,
   TooYoung,        // a child
-  TeenOwnRoomOnly, // teens: only teen pieces, only in their own room
+  TeenInteriorOnly, // teens: interior work only (pieces marked `teen`), no additions
   NotOwner,        // the household doesn't own this building
   TenantOwnRoomOnly,
   UnknownPiece,
@@ -33,7 +33,8 @@ enum class Refusal : uint8_t {
   HoldsUp,         // demolish: something rests on it (a room above, stairs)
   SignatureUsed,   // one signature piece per life
   TooSteep,        // a pool on a sloping lot
-  Count
+  Count,
+  TeenOwnRoomOnly = TeenInteriorOnly // old name (before Apoth/TP's 16 Dec 2026 decision)
 };
 const char* refusalName(Refusal r);
 const char* refusalText(Refusal r); // plain English fallback for the UI
@@ -46,7 +47,7 @@ struct Builder {
   double wealth = 0;           // household wealth
   bool owns = false;           // household owns the building
   bool tenant = false;         // lives there without owning it
-  std::vector<int> ownRoom;    // cells of their own room: x + y * 1000 + (floor + 1) * 1000000
+  std::vector<int> ownRoom;    // a tenant's own room: x + y * 1000 + (floor + 1) * 1000000
   double buildingCondition = 100; // the sim's Building::condition, 0..100
   bool permitGranted = false;  // the sim granted a permit for this exact action
   bool signatureUsed = false;  // already placed a signature piece this life
