@@ -93,7 +93,7 @@ struct ITSHISTORYUI_API FIhPlacementTagVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bDemolish = false;
 	// Fine apart from the permit, which must be filed first (a warning, not a no).
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bNeedsPermitFirst = false;
-	// False: check() didn't price it (the spot is wrong); CostTag is the list price.
+	// False only for an unknown piece or a demolish of nothing; CostTag and DaysTag are empty then.
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bPriced = false;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Title;
 	// Verdict::cost (negative = refund).

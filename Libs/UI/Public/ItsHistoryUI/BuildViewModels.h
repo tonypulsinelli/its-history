@@ -182,6 +182,9 @@ struct BuildEchoVM {
 };
 constexpr int kStrongBuildEcho = 60;
 
+// The player-only line for one recognise() hit (also used by the panels).
+BuildEchoVM buildEchoLine(const ihb::Echo& e, const ihb::Catalog& cat);
+
 struct InspectPieceVM {
   uint32_t uid = 0;
   std::string def;

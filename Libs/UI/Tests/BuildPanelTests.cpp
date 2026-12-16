@@ -403,16 +403,27 @@ TEST_CASE(ui_build_money_lines_never_say_free_for_a_cost) {
   ihb::Plan plan = townHouse();
   ihb::Builder broke = adultOwner();
   broke.permitGranted = true;
-  // Broke (and in debt): the refusal says "$0", never "you have Free".
+  // Broke: the refusal says "$0", never "you have Free". In debt: says the debt.
   for (double w : {0.0, -40.0}) {
     broke.wealth = w;
     const ihb::Action buy = ihb::Action::place("sofa", 12, 6);
     const PlacementTagVM t = buildPlacementTag(data().cat, data().rules, plan, broke, &buy);
     CHECK(!t.ok && t.refusal == ihb::Refusal::CantAfford);
-    CHECK_MSG(t.reason.find("you have $0.") != std::string::npos, t.reason);
+    if (w == 0.0) CHECK_MSG(t.reason.find("you have $0.") != std::string::npos, t.reason);
+    else CHECK_MSG(t.reason.find("$40 in debt") != std::string::npos, t.reason);
     CHECK(t.reason.find("Free") == std::string::npos);
     const BuildBuyVM all = buildBuildBuy(data().cat, data().rules, plan, broke, &buy, BuildKnowledge{}, 0);
     CHECK(all.catalog.wealthTag == "$0");
+  }
+  // A free signature piece refused in debt never reads "can't afford: Free".
+  for (const ihb::PieceDef& d : data().cat.pieces) {
+    if (!d.signature) continue;
+    for (int y = 0; y < 8; ++y)
+      for (int x = 0; x < 6; ++x) {
+        const ihb::Action a = ihb::Action::place(d.id, x, y);
+        const PlacementTagVM t = buildPlacementTag(data().cat, data().rules, plan, broke, &a);
+        if (t.refusal == ihb::Refusal::CantAfford) CHECK_MSG(t.reason.find("Free") == std::string::npos, t.reason);
+      }
   }
   // A demolish that can't be priced (nothing there) shows no cost, not "Free".
   const ihb::Action gone = ihb::Action::demolish(999999);
@@ -421,22 +432,21 @@ TEST_CASE(ui_build_money_lines_never_say_free_for_a_cost) {
 }
 
 TEST_CASE(ui_build_missing_echo_reads_mid_sentence) {
-  ihb::Plan plan;
-  ihb::Builder who;
-  BuildKnowledge know;
-  buildPreviewContext(data().cat, data().rules, plan, who, know);
-  const PlanInspectVM mine = buildPlanInspect(data().cat, plan, who, know, 0);
-  int strongMissing = 0;
-  for (const BuildEchoVM& t : mine.traces) {
-    if (!t.strong) continue;
-    ++strongMissing;
-    const bool an = t.text.compare(0, 13, "You built an ") == 0;
-    const bool a = t.text.compare(0, 12, "You built a ") == 0;
-    CHECK_MSG(a || an, t.text);
-    const char first = t.text[an ? 13 : 12];
-    CHECK_MSG(!(first >= 'A' && first <= 'Z'), t.text);
-    const bool vowel = first == 'a' || first == 'e' || first == 'i' || first == 'o' || first == 'u';
-    CHECK_MSG(vowel == an, t.text);
+  struct Case { const char* def; const char* want; };
+  for (const Case& c : {Case{"room_upper", "You built an upstairs room here once. It's gone."},
+                        Case{"pool_small", "You built a small pool here once. It's gone."}}) {
+    ihb::Echo e;
+    e.uid = 9;
+    e.def = c.def;
+    e.strength = kStrongBuildEcho + 10;
+    e.missing = true;
+    const BuildEchoVM v = buildEchoLine(e, data().cat);
+    CHECK(v.present && v.bPlayerOnly && v.strong && v.missing);
+    CHECK_MSG(v.text == c.want, v.text);
   }
-  (void)strongMissing; // the preview may hold only faint traces; the wording rule still holds
+  ihb::Echo faint;
+  faint.def = "pool_small";
+  faint.strength = kStrongBuildEcho - 1;
+  faint.missing = true;
+  CHECK(buildEchoLine(faint, data().cat).text == "Something is missing here.");
 }

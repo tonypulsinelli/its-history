@@ -128,6 +128,8 @@ BuildEchoVM buildEchoFor(const ihb::Echo& e, const ihb::Catalog& cat) {
 
 } // namespace
 
+BuildEchoVM buildEchoLine(const ihb::Echo& e, const ihb::Catalog& cat) { return buildEchoFor(e, cat); }
+
 // --- shared ---------------------------------------------------------------------
 
 std::string buildRefusalCopy(ihb::Refusal r) {
@@ -386,9 +388,15 @@ PlacementTagVM buildPlacementTag(const ihb::Catalog& cat, const ihb::Rules& rule
     if (v.refusal == ihb::Refusal::NeedsPermit)
       vm.reason = "File a permit at the town hall first: " + formatBuildMoney(double(v.permitFee)) + ", then " +
                   formatBuildDays(v.permitDays) + " to wait.";
-    else if (v.refusal == ihb::Refusal::CantAfford)
-      vm.reason = "You can't afford it: " + formatBuildMoney(vm.totalDue) + ", and you have " +
-                  buildWealthMoney(who.wealth) + ".";
+    else if (v.refusal == ihb::Refusal::CantAfford) {
+      if (who.wealth < 0)
+        vm.reason = "You're " + formatBuildMoney(-who.wealth) + " in debt. Pay that off first.";
+      else if (vm.totalDue <= 0)
+        vm.reason = buildRefusalCopy(v.refusal);
+      else
+        vm.reason = "You can't afford it: " + formatBuildMoney(vm.totalDue) + ", and you have " +
+                    buildWealthMoney(who.wealth) + ".";
+    }
     else if (!vm.blockerName.empty() &&
              (v.refusal == ihb::Refusal::Occupied || v.refusal == ihb::Refusal::HoldsUp ||
               v.refusal == ihb::Refusal::NotInYard))
