@@ -1,0 +1,61 @@
+{
+  "_doc": "Lighting and weather (Lighting studio, LGT). Generated from Libs/Lighting defaults by its_history_lighting_proto --dump-config; edit the C++ defaults or tune here and read it back (Unreal loads this file at startup). Hours are clock-face hours; one played day is one season. sunKeys: the light at each sun elevation (degrees), intensities are multipliers on the project's noon values, colours are sRGB hex. seasons: declination sets how high the sun climbs; weights pick each day's weather (clear, hazy, cloudy, overcast, fog, rain, storm, snow). weather: windowed types happen between a start and end hour (hours since dawn) and are 'around' outside it.",
+  "site": {
+    "latitudeDeg": 42.4,
+    "solarNoonClockHour": 12.5,
+    "dawnClockHour": 5,
+    "seasonBlendHours": 3,
+    "rampHours": 1.25
+  },
+  "moon": { "elevDeg": 38, "lux": 0.12, "phaseSwing": 0.6, "cycleDays": 8 },
+  "ground": { "wetRisePerHour": 1.6, "dryPerHour": 0.35, "dryShadePerHour": 0.06, "snowRisePerHour": 0.35, "puddleStart": 0.45 },
+  "nightLights": { "streetLightsElevDeg": 3, "streetLightsCloud": 0.85, "streetLightsCloudElevDeg": 12 },
+  "proof": { "dawnElevDeg": 3, "duskElevDeg": -2 },
+  "sunKeys": [
+    { "elevDeg": -18, "sun": 0, "sunColor": "#FFFFFF", "sky": 0.08, "fogDensity": 0.018, "fogColor": "#0B1222", "exposureBias": -1.6, "night": 1 },
+    { "elevDeg": -8, "sun": 0, "sunColor": "#FFFFFF", "sky": 0.14, "fogDensity": 0.019, "fogColor": "#1E2A44", "exposureBias": -1.5, "night": 1 },
+    { "elevDeg": -4, "sun": 0, "sunColor": "#FFC49A", "sky": 0.26, "fogDensity": 0.021, "fogColor": "#4F4A6E", "exposureBias": -1, "night": 0.8 },
+    { "elevDeg": -1, "sun": 0.03, "sunColor": "#FFC49A", "sky": 0.42, "fogDensity": 0.024, "fogColor": "#9C8FB0", "exposureBias": -0.45, "night": 0.45 },
+    { "elevDeg": 2, "sun": 0.2, "sunColor": "#FFD2A8", "sky": 0.55, "fogDensity": 0.026, "fogColor": "#E9C9B8", "exposureBias": -0.15, "night": 0.12 },
+    { "elevDeg": 6, "sun": 0.42, "sunColor": "#FFE0C0", "sky": 0.68, "fogDensity": 0.02, "fogColor": "#F1D2AE", "exposureBias": 0, "night": 0 },
+    { "elevDeg": 15, "sun": 0.7, "sunColor": "#FFEAD4", "sky": 0.84, "fogDensity": 0.014, "fogColor": "#DCE4EA", "exposureBias": 0, "night": 0 },
+    { "elevDeg": 30, "sun": 0.88, "sunColor": "#FFF1E2", "sky": 0.94, "fogDensity": 0.011, "fogColor": "#D8E3EC", "exposureBias": 0, "night": 0 },
+    { "elevDeg": 60, "sun": 1, "sunColor": "#FFF6EA", "sky": 1, "fogDensity": 0.01, "fogColor": "#D8E3EC", "exposureBias": 0, "night": 0 }
+  ],
+  "seasons": [
+    { "id": "spring", "declinationDeg": 10, "sunMul": 1, "skyMul": 1, "fogMul": 1.25, "mieScale": 1.1,
+      "sunTint": "#FFFFFA", "fogTint": "#F7FFFA", "dew": 0.35, "snowBase": 0, "meltPerHour": 0.3,
+      "weights": { "clear": 28, "hazy": 8, "cloudy": 22, "overcast": 10, "fog": 10, "rain": 19, "storm": 3, "snow": 0 } },
+    { "id": "summer", "declinationDeg": 23.44, "sunMul": 1.08, "skyMul": 1, "fogMul": 0.8, "mieScale": 1.4,
+      "sunTint": "#FFFAF0", "fogTint": "#FFFAF0", "dew": 0.12, "snowBase": 0, "meltPerHour": 0.3,
+      "weights": { "clear": 42, "hazy": 20, "cloudy": 14, "overcast": 4, "fog": 3, "rain": 7, "storm": 10, "snow": 0 } },
+    { "id": "autumn", "declinationDeg": -8, "sunMul": 0.95, "skyMul": 0.97, "fogMul": 1.4, "mieScale": 1.15,
+      "sunTint": "#FFF2DB", "fogTint": "#FFF5E6", "dew": 0.3, "snowBase": 0, "meltPerHour": 0.3,
+      "weights": { "clear": 26, "hazy": 8, "cloudy": 20, "overcast": 15, "fog": 13, "rain": 16, "storm": 2, "snow": 0 } },
+    { "id": "winter", "declinationDeg": -23.44, "sunMul": 0.85, "skyMul": 1.02, "fogMul": 1.5, "mieScale": 0.75,
+      "sunTint": "#F7FAFF", "fogTint": "#F0F7FF", "dew": 0, "snowBase": 0.55, "meltPerHour": 0.015,
+      "weights": { "clear": 26, "hazy": 2, "cloudy": 16, "overcast": 18, "fog": 10, "rain": 4, "storm": 0, "snow": 24 } }
+  ],
+  "weather": [
+    { "id": "clear", "cloud": 0.08, "sunMul": 1, "skyMul": 1, "fogMul": 1, "fog": 0, "mieMul": 1,
+      "rain": 0, "snow": 0, "wind": 0.15, "lightning": 0 },
+    { "id": "hazy", "cloud": 0.2, "sunMul": 0.9, "skyMul": 1.05, "fogMul": 1.6, "fog": 0.15, "mieMul": 1.6,
+      "rain": 0, "snow": 0, "wind": 0.1, "lightning": 0 },
+    { "id": "cloudy", "cloud": 0.55, "sunMul": 0.7, "skyMul": 0.95, "fogMul": 1.1, "fog": 0, "mieMul": 1,
+      "rain": 0, "snow": 0, "wind": 0.3, "lightning": 0 },
+    { "id": "overcast", "cloud": 0.95, "sunMul": 0.18, "skyMul": 0.8, "fogMul": 1.3, "fog": 0.05, "mieMul": 1,
+      "rain": 0, "snow": 0, "wind": 0.35, "lightning": 0 },
+    { "id": "fog", "cloud": 0.7, "sunMul": 0.35, "skyMul": 0.85, "fogMul": 7, "fog": 1, "mieMul": 1.2,
+      "rain": 0, "snow": 0, "wind": 0.05, "lightning": 0,
+      "windowed": true, "around": "hazy", "startMin": -2, "startMax": -2, "durationMin": 5, "durationMax": 7.5 },
+    { "id": "rain", "cloud": 0.92, "sunMul": 0.12, "skyMul": 0.7, "fogMul": 1.8, "fog": 0.25, "mieMul": 1,
+      "rain": 0.7, "snow": 0, "wind": 0.45, "lightning": 0,
+      "windowed": true, "around": "cloudy", "startMin": 2, "startMax": 15, "durationMin": 2, "durationMax": 7 },
+    { "id": "storm", "cloud": 1, "sunMul": 0.05, "skyMul": 0.5, "fogMul": 2, "fog": 0.2, "mieMul": 1,
+      "rain": 1, "snow": 0, "wind": 0.9, "lightning": 0.7,
+      "windowed": true, "around": "cloudy", "startMin": 6, "startMax": 14, "durationMin": 1.5, "durationMax": 4 },
+    { "id": "snow", "cloud": 0.9, "sunMul": 0.22, "skyMul": 0.9, "fogMul": 2.2, "fog": 0.3, "mieMul": 1,
+      "rain": 0, "snow": 0.8, "wind": 0.35, "lightning": 0,
+      "windowed": true, "around": "overcast", "startMin": 1, "startMax": 14, "durationMin": 3, "durationMax": 9 }
+  ]
+}
