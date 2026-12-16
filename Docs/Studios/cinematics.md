@@ -108,3 +108,50 @@ to the descent so the camera still lands on the new home.
 - CIN-03 birth / Reborn beat (first look at the new family, the new life's motif).
 - CIN-04 milestone scenes from Narrative's `beats.json` milestones (first day of school, wedding, first child) as short camera moves.
 - CIN-05 Sequencer pass: author the camera rig as Level Sequences once World art's town is in, with this plan as the fallback.
+
+## Death scene (CIN-02)
+
+`Libs/Cinematics/Public/ItsHistoryCinematics/Death.h`: `planDeath(DeathInput, DeathTuning)` once
+when Dying starts, `sampleDeath(plan, t)` every frame, `cuesBetween(plan, t0, t1)`. Tuning:
+`Data/Cinematics/death.json` (`its_history_cinematics_death_tests --dump-tuning`). Tests:
+`its_history_cinematics_death_tests`. No text on screen, ever; nothing graphic.
+
+The plan lasts exactly `secondsAvailable` (UE's `DyingSeconds`, 5 s): each kind's natural beats
+are scaled down to fit, and any extra time goes to Linger. It always ends with the camera at rest
+(the last half of Release), colour mostly drained, the world slowed, fade 0: the time-skip's
+lift rises from that pose.
+
+### Beats
+
+| Beat | What |
+|---|---|
+| **Settle** | The cinematic takes the camera; the world slows to `slowTimeScale` (0.3), letterbox bars come in |
+| **Linger** | The held moment; colour and light fall away |
+| **Release** | The camera comes to rest; `death.release` tells the game the skip may follow |
+
+| Kind | Beats (s, at 5 s) | Camera | Saturation at end |
+|---|---|---|---|
+| Illness, OldAge, None | 1.6 / 2.4 / 1.0 | Eases from the gameplay camera to re-frame the body (drawn 40% toward kin within 25 m), then drifts up and away; children framed 1.5x further | 0.3, over Settle+Linger |
+| Childbirth | 1.4 / 2.6 / 1.0 | As gentle, but the frame slides to the newborn (40% at Settle, 85% at the end): life continues. No newborn: gentle | 0.45 |
+| Accident, Killed | 0.8 / 3.0 / 1.2 | Cut on frame 0 (under a dip) to a still wide of the place, 32 m back and 14 m up, never under 20 m from the body; a 1.2 m rise. Never the act, never close | 0.2, by the end of Settle |
+| Suicide | 0.6 / 3.2 / 1.2 | Cut on frame 0 to the home from outside (the door, from the first of 8 sides where the body is out of frame and 15 m away), else a high wide looking out over the sky. Held still. Never the body or the place | 0.25, by the end of Settle |
+
+Variety (the away direction turns up to 25° either way; which side of the home) comes only
+from a hash of `personId`. **Reduce motion**: no moves; gentle kinds hold the gameplay camera
+through Settle, then cut to the end pose; the others cut at frame 0. Every cut sits under a
+short dip (0.85 deep, 0.35 s each side), never full black.
+
+### Frame and cues
+
+`DeathFrame`: `beat` (Settle, Linger, Release, Done), `beatAlpha`, `camera` (position, target,
+`fovDeg`, `fstop`, `focusCm`), `saturation` (1 full colour), `vignette` (0.4, +0.15 at night),
+`fade` (dips only), `worldTimeScale` (1 -> 0.3, held: global time dilation), `letterbox` (0..1).
+The plan also lists `cuts` and the `shot` it chose (Gentle, Newborn, Wide, Home, Sky).
+
+Cues: `death.settle` (0, Arg = kind), `death.music_stop` (0; Audio stops the music on its next
+beat), `death.silence` (0.5 s, Arg = silence ms, 2000), `death.release` (Release start, Arg = ms).
+
+UE supplies: the sim's death kind and age, the body's place, the gameplay camera pose, people
+present (place + kin), the newborn's place (childbirth), the home door, night 0..1,
+`DyingSeconds`, the Reduce motion setting and the person id. UE restores time dilation and
+letterbox during the lift.
