@@ -770,6 +770,49 @@ Logic in `Libs/UI` `SettingsMenu.h` (tests `ui_settings_*`, `ui_newrun_*`).
   them (subsystem start-up and Settings > Apply). A value typed in the console
   outranks SetByCode, so later Applies are ignored for that variable until restart.
 
+## 16. Live build mode and "Build a house" (UI-13)
+
+`Private/IhBuildBridge` (owned by `UIhUISubsystem`) binds only the Build
+studio's `UIHBuildSubsystem`, as Docs/Studios/build.md "How UI binds" asks:
+
+| Build | UI |
+|---|---|
+| `OnBuildModeChanged(Id)` | opens `WBP_BuildBuy`; `-1` closes it |
+| `OnPlanChanged(Id)` (the building in build mode) | `GetBuildContext` -> `SetBuildKnowledge(soul)` + `SetBuildContext` |
+| `OnBuildCursorChanged(Action, Verdict)` | `SetHoveredDemolish(PieceUid)` when `bDemolish`; empty `Piece` -> `ClearHovered`; else `SetHoveredPlacement(Piece, X, Y, Floor, Rot)` with Rot = side (N/E/S/W 0..3) for edge pieces, else `Rotation` |
+| `SetToolFromUI(PieceId)` | the screen's `OnPieceChosen` |
+| `EndBuildMode()` | the player closes the screen (Esc, Close). Being covered by another screen on the same layer (Notebook, People, the wheel) is not closing: the bridge sees a newer widget above it in its stack |
+| the cursor's `Verdict` | `SetHoveredBuildVerdict`: Build has the last word on the tag (a permit filed and waiting, or granted) |
+| `CheckHouseKit` / `BuildHouseKit` | the house card, below |
+
+`ih.ui.open buildbuy` while build mode is on shows the live plan; otherwise
+it still stages the preview.
+
+**Build a house.** On an empty lot (`ih::ui::isEmptyLot`: no standing ground
+or upper room; remnants don't count) a card at top centre offers a starter
+house. It has rooms and storeys steppers that stop at what the kit can
+really build on this lot (`houseKitLimits`: storeys by the lot kind's
+`max_storeys_*`, rooms by coverage and the depth behind the setback, never
+more than 8), so the price and the permit are for the house shown. Below them: the price and days, the permit, a reason and one button. Words come
+from `Libs/UI` `HouseKit` (tests `ui_housekit_*`).
+
+| Build's verdict | Button | Note |
+|---|---|---|
+| Ok | "Build it" (`BuildHouseKit`) | |
+| NeedsPermit, not filed | "File the permit ($15)" (`BuildHouseKit` pays the fee and files) | amber: one permit covers the whole house |
+| NeedsPermit, pending | "Waiting for the permit", dimmed | |
+| anything else | dimmed | red reason ("You can't afford this house yet.", "A house won't fit on this lot.") |
+
+The screen knows nothing about Build's types: the bridge binds
+`UIhBuildBuyScreen::HouseKitHandler` and copies `FIHBuildVerdict` into
+`FIhHouseKitQuote`. Optional bindings: `HouseKitCard`,
+`HouseKitRoomsText`, `HouseKitStoreysText`, `HouseKitPriceText`,
+`HouseKitPermitText`, `HouseKitReasonText` (in the code layout red, or amber for the permit),
+`HouseKitButton`; Blueprint event `OnHouseKitUpdated` and callable
+`StepKitRooms`, `StepKitStoreys`, `BuildHouseFromCard`. Not yet: buying the lot (`BuyLot`) and moving in
+(`MoveIn`), and naming builders the character knows (`SetBuildKnowledge`
+gets the soul only).
+
 ## 17. Menus in front of the game (UI-14)
 
 From the PC shots (batch 17:09): the HUD showed through the title, and a
@@ -787,3 +830,18 @@ season card sat on top of it.
   0.1 s, because CommonUI changes the active screen only after its transition.
 - Your day sits under the HUD's name card and above its needs panel
   (460 x 590 at 24, 172 in 1080 layout units). Its lists scroll.
+## 18. Townsfolk speech bubbles (UI-15)
+
+When a townsperson says something (NPC life's `UIHNpcLife::OnSpeech`), a small bubble floats over their head on the HUD. `UIhSpeechBridge` (owned by `UIhUISubsystem`) remembers who spoke and asks `GetSpeech` for each speaker's current line; a speaker whose line has ended is dropped. The HUD asks `UIhUISubsystem::GetSpeakingNow` five times a second; it returns nothing unless a life is being lived.
+
+`Libs/UI` `SpeechBubbles` (tested, sim-free, every line through `safeText`) picks who shows:
+
+| Rule | Value |
+|---|---|
+| Most bubbles at once | 4 (the HUD keeps a pool of 4) |
+| Lines spoken to the player | always first, with an ink outline |
+| Then | nearest to the camera, ties by person id |
+| Fade | from 15 m, down to 35% at 30 m; hidden past 30 m or off screen |
+| Length | 140 bytes of UTF-8 (about 140 letters in English; NPC life's authored lines all fit), cut at the last space past halfway (else mid-word) with "...", never inside a character |
+
+Every frame the HUD projects each speaker's head (capsule top + 35 cm, from `AIHTownDirector::FindCharacter`) into the viewport and moves the bubble there. Bubbles draw behind every HUD panel (negative ZOrder), nearer bubbles on top. Every character a renderer draws as a gap (tabs, line breaks, no-break, thin and ideographic spaces, Braille blank) is collapsed to one space, and every invisible one (Unicode default-ignorables such as zero-width spaces, bidi marks, variation selectors and tag characters, soft hyphens, control characters) is dropped, before the safety pass, and the trimmed line is checked again. The player's own character never gets a bubble from NPC life. Bubbles are hit-test invisible and never take focus. The words are NPC life's; the UI only trims them, and its usual rules (no intimate wording, no suicide method) still apply through `safeText`.

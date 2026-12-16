@@ -28,6 +28,8 @@ class APlayerController;
 class UEnhancedInputComponent;
 class UIhActivatableScreen;
 class UIhGameplayBridge;
+class UIhBuildBridge;
+class UIhSpeechBridge;
 class UIhHudViewModel;
 class UIhNotebookViewModel;
 class UIhPeopleViewModel;
@@ -93,6 +95,14 @@ enum class EIhScreen : uint8
 	Day // "Your day": plan queue, Autopilot, habits (UI-09); keep last
 };
 
+// A townsperson talking right now (UI-15 speech bubbles; NPC life's words).
+struct FIhSpeakingNow
+{
+	int32 PersonId = INDEX_NONE;
+	FString Line;
+	int32 ToPerson = INDEX_NONE;
+};
+
 UCLASS(meta = (DisplayName = "It's History UI Subsystem"))
 class ITSHISTORYUI_API UIhUISubsystem : public UGameInstanceSubsystem
 {
@@ -124,6 +134,10 @@ public:
 	// UIHSimSubsystem::StartNewRun(Seed).
 	UFUNCTION(BlueprintCallable, Category = "It's History|Run")
 	void StartNewRun(EIHLifePreset LifeLength, int32 Seed = 0);
+
+	// Townspeople talking right now and the player's person id (UI-15 bubbles).
+	void GetSpeakingNow(TArray<FIhSpeakingNow>& Out);
+	int32 GetPlayerPersonId() const;
 
 	// The three life-length presets with the sim's hours (SimConfig::pacing):
 	// the running sim's config on the raw path, the shipped defaults otherwise.
@@ -419,6 +433,10 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UIHSimSubsystem> SimSubsystem;
 	UPROPERTY(Transient) TObjectPtr<UIhGameplayBridge> GameplayBridge;
+	// Build mode (UI-13): opens the build-buy screen for UIHBuildSubsystem and feeds it.
+	UPROPERTY(Transient) TObjectPtr<UIhBuildBridge> BuildBridge;
+	// Townsfolk speech (UI-15): who is talking, for the HUD's bubbles.
+	UPROPERTY(Transient) TObjectPtr<UIhSpeechBridge> SpeechBridge;
 	// The life stage the HUD last showed, for the chapter card.
 	int32 HudStagePerson = INDEX_NONE;
 	EIHLifeStage HudStage = EIHLifeStage::Infant;
