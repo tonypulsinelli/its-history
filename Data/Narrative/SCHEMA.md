@@ -162,7 +162,7 @@ reports any rule it can't compile:
 | `town.population`, `building(town_hall).stage` | any hook | population after this death; Town Hall's building stage |
 | `self.friends.count` | any hook | living contacts above `social.friendThreshold` affinity both ways |
 | `self.headstone.ownEpitaph` | `death` | the stone carries the epitaph this person wrote (needs epitaphs) |
-| `record.kind`, `.author`, `.subject`, `.defaced`, `record.mentionsPastSelf` (a newspaper fact's actors include a past self), `record.subject.yearsSinceBirth`, `record.subject.birthdayToday` | `readRecord`, `visitHeadstone` | the record read or the stone visited |
+| `record.kind`, `.author`, `.subject`, `.defaced`, `record.mentionsPastSelf` (a newspaper fact's actors include a past self), `record.subject.yearsSinceBirth`, `record.subject.birthdayThisSeason` (a number: which birthday of the subject falls in the current season, the length of one played day; 0 if none) | `readRecord`, `visitHeadstone` | the record read or the stone visited |
 | `story.subject`, `story.tellerIsSubjectsChild` | `hearStory` | the story heard; whether its teller is a child of its subject |
 | `act.witnesses` | `actOnPastLife` | how many saw the slip |
 | `birth.parentMemoryOfPastSelf` | `incarnation` | the lowest impression either parent holds of a past self |
