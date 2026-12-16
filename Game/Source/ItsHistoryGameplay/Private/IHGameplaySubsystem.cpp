@@ -238,6 +238,7 @@ void UIHGameplaySubsystem::ResetForLife(int32 Person)
 	LastAge = 0.f;
 	bPlayerOverride = false;
 	bMoment = bMomentPauses = bStancePending = bBeatAsked = bSkipping = false;
+	bSkipToMilestone = false;
 	CalmHours = 0.0;
 	DaresToday = 0;
 	bMilestoneMoment = false;
@@ -397,7 +398,8 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 			if (!bStancePending)
 			{
 				bStancePending = true;
-				const bool bAsk = !(S.bBrief && S.Cfg.pacing.brief.skipStance);
+				// Brief cards and the demo's skip to the next milestone don't stop for the picker.
+				const bool bAsk = !(S.bBrief && S.Cfg.pacing.brief.skipStance) && !bSkipToMilestone;
 				if (bAsk && OnStanceRequested.IsBound())
 				{
 					BeginMoment(TEXT("stance"), true);
@@ -418,9 +420,9 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 		if (S.Stance != ihg::Stance::Skip && St)
 		{
 			const float BeatAt = float(S.Ob.startClock + (S.Ob.hours() * 0.45));
-			if (!bBeatAsked && ClockHour >= BeatAt && S.bBrief && S.Cfg.pacing.brief.skipBeats)
+			if (!bBeatAsked && ClockHour >= BeatAt && ((S.bBrief && S.Cfg.pacing.brief.skipBeats) || bSkipToMilestone))
 			{
-				bBeatAsked = true; // brief cards: no beat this season
+				bBeatAsked = true; // brief cards, or skipping to a milestone: no beat this season
 			}
 			if (!bBeatAsked && ClockHour >= BeatAt)
 			{
@@ -740,8 +742,12 @@ void UIHGameplaySubsystem::RunDirector()
 	Pacing.bPlayerOverride = bPlayerOverride;
 	Pacing.bOfferSkip = Out.offerSkip && !bSkipping;
 	Pacing.bOfferLiveOut = Out.offerLiveOut;
-	Pacing.bSkipping = bSkipping;
+	Pacing.bSkipping = bSkipping || bSkipToMilestone;
+	Pacing.bSkippingToMilestone = bSkipToMilestone;
 
+	// The demo's skip to the next milestone (GPL-06) runs until a milestone moment
+	// begins (FireMilestone ends it); other moments and loop days don't stop it.
+	if (bSkipToMilestone && !(bMoment && bMomentPauses)) { ApplySpeed(EIHSpeed::Ultra); return; }
 	if (bSkipping && (bMoment || Pacing.bLoopDay)) bSkipping = false;
 	if (bSkipping) { ApplySpeed(EIHSpeed::Ultra); return; }
 	if (!bPlayerOverride || bMoment || Pacing.bLoopDay) ApplySpeed(Pacing.DirectorSpeed);
@@ -751,6 +757,7 @@ void UIHGameplaySubsystem::SetPlayerSpeed(EIHSpeed NewSpeed)
 {
 	bPlayerOverride = true;
 	bSkipping = false;
+	bSkipToMilestone = false;
 	if (Pacing.bLoopDay && NewSpeed != EIHSpeed::Paused && int32(NewSpeed) > int32(EIHSpeed::Normal)) NewSpeed = EIHSpeed::Normal;
 	ApplySpeed(NewSpeed);
 }
@@ -794,6 +801,35 @@ void UIHGameplaySubsystem::LiveOutTheYears()
 	SetPlayerSpeed(EIHSpeed::Faster);
 }
 
+void UIHGameplaySubsystem::SetAutopilotForced(bool bOn)
+{
+	if (!State) return;
+	SetAutopilot(bOn);
+	// On: an idle character (nothing queued, no activity) lets Autopilot pick at once.
+	if (bOn && !State->Act && State->Queue.empty()) State->ActLeft = 0.0;
+	UE_LOG(LogItsHistory, Log, TEXT("IHG demo: Autopilot forced %s"), bOn ? TEXT("on") : TEXT("off"));
+}
+
+bool UIHGameplaySubsystem::SkipToNextMilestone()
+{
+	if (!State || !SimSub || SimSub->GetPhase() != EIHPhase::Living || LifePerson < 0) return false;
+	const FIHGameplayState& S = *State;
+	// The next age milestone is the one we can name ahead; an event milestone
+	// (a wedding, a birth) may come first, and ends the skip the same way.
+	const ihg::MilestoneDef* Next = nullptr;
+	for (const ihg::MilestoneDef& M : S.Cfg.milestones)
+		if (M.kind == "age" && M.age > S.Age && (!Next || M.age < Next->age)) Next = &M;
+	if (bMoment && !bMomentPauses) EndMoment(); // a moment that doesn't hold the clock: move on
+	bSkipToMilestone = true;
+	bSkipping = false;
+	bPlayerOverride = false;
+	Pacing.SkipTo = NSLOCTEXT("ItsHistoryGameplay", "ToNextMilestone", "The next milestone");
+	UE_LOG(LogItsHistory, Log, TEXT("IHG demo: skipping to the next milestone (age %.1f; next age milestone %s)"), S.Age,
+	       Next ? *FString::Printf(TEXT("%s at %.0f"), *ToF(Next->id), Next->age) : TEXT("none left"));
+	RunDirector();
+	return true;
+}
+
 void UIHGameplaySubsystem::BeginMoment(FName Id, bool bPause)
 {
 	bMoment = true;
@@ -818,6 +854,7 @@ void UIHGameplaySubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPha
 	if (NewPhase != EIHPhase::Living)
 	{
 		bSkipping = false;
+		bSkipToMilestone = false;
 		bMoment = bMomentPauses = false;
 	}
 	if (NewPhase == EIHPhase::Dying)
@@ -834,6 +871,7 @@ void UIHGameplaySubsystem::HandleSpeedChanged(EIHSpeed NewSpeed)
 	// Someone else changed the speed (the player's keys or a UI button).
 	bPlayerOverride = true;
 	bSkipping = false;
+	bSkipToMilestone = false;
 }
 
 void UIHGameplaySubsystem::HandleFactId(int32 FactId)
@@ -900,6 +938,11 @@ void UIHGameplaySubsystem::FireMilestone(FName Id, int32 SimDay, int32 Other, in
 		ChildFirst = NameOf(Child);
 	}
 	const std::string Scene = ihg::milestoneText(S.Book, MId, S.Seed, SimDay, First, OtherFirst, ChildFirst);
+	if (bSkipToMilestone)
+	{
+		bSkipToMilestone = false; // the demo's skip ends here; the moment takes the clock
+		UE_LOG(LogItsHistory, Log, TEXT("IHG demo: reached milestone %s"), *Id.ToString());
+	}
 	OnMoment.Broadcast(Id, FText::FromString(ToF(Scene.empty() ? M->label : Scene)));
 	BeginMoment(Id, M->pause);
 	bMilestoneMoment = true;

@@ -82,6 +82,8 @@ struct ITSHISTORYGAMEPLAY_API FIHPacingView
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText SkipTo;       // "School", "Bedtime"
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bOfferLiveOut = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSkipping = false;
+	// SkipToNextMilestone (demo hook, GPL-06) is running: Ultra until the next milestone fires.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSkippingToMilestone = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bLoopDay = false; // a causal-loop day: no faster than Normal
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float ClockHour = 5.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") int32 PlayedDay = 0;

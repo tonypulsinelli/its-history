@@ -356,6 +356,24 @@ through the sim.
 - Config: `Content/ItsHistory/Core/Data/Gameplay/gameplay.json` when staged,
   else `Data/Gameplay/gameplay.json` next to the project.
 
+### Demo hooks for the M1 tour (GPL-06, GPL-10)
+
+Slice drives the demo tour; Gameplay gives it two switches, as console commands
+(`Private/IHGameplayConsole.cpp`) and as BlueprintCallable functions:
+
+| Console | Blueprint | What it does |
+|---|---|---|
+| `ih.gpl.autopilot 0\|1` (no argument: logs the state) | `SetAutopilotForced(bool)` | Autopilot on or off now. On, an idle character picks at once. A later `SetAutopilot` from the UI still wins. |
+| `ih.gpl.nextmilestone` | `SkipToNextMilestone()` (returns false outside a living life) | Runs at Ultra until the next milestone moment fires (an age milestone, or an event one such as a wedding if it comes first). That moment then holds the clock as usual (brief cards end it after `MilestoneSeconds`), and after `EndMoment` the director paces again. |
+
+The skip goes through the same speed request as Skip ahead
+(`UIHSimSubsystem::SetSpeed(Ultra)`); Gameplay never steps the sim, Slice's
+subsystem runs the clock. While it runs, stance pickers and beat cards are
+skipped (last stance kept), a loop day doesn't slow it, and
+`FIHPacingView::bSkipping` and `bSkippingToMilestone` are true (`SkipTo` is
+"The next milestone"). The player picking a speed, any outside `SetSpeed`, or
+the life ending cancels it. `IsSkippingToMilestone()` reads the state.
+
 ### Sim hooks that are not merged yet
 
 `ItsHistoryGameplay.Build.cs` reads the sim and Slice headers and defines a
