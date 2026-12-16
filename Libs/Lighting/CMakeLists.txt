@@ -12,7 +12,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(its_history_lighting STATIC
   Private/Json.cpp
   Private/Config.cpp
-  Private/Lighting.cpp)
+  Private/Lighting.cpp
+  Private/Interior.cpp
+  Private/Water.cpp)
 target_include_directories(its_history_lighting PUBLIC Public)
 
 function(ihl_flags target)
@@ -32,6 +34,20 @@ ihl_flags(its_history_lighting_tests)
 target_compile_definitions(its_history_lighting_tests PRIVATE
   IHL_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Lighting")
 add_test(NAME lighting_tests COMMAND its_history_lighting_tests)
+add_executable(its_history_water_tests Tests/WaterTests.cpp)
+target_link_libraries(its_history_water_tests PRIVATE its_history_lighting)
+ihl_flags(its_history_water_tests)
+target_compile_definitions(its_history_water_tests PRIVATE
+  IHL_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Lighting")
+add_test(NAME water_tests COMMAND its_history_water_tests)
+
+# LGT-08 indoor light.
+add_executable(its_history_lighting_interior_tests Tests/InteriorTests.cpp)
+target_link_libraries(its_history_lighting_interior_tests PRIVATE its_history_lighting)
+ihl_flags(its_history_lighting_interior_tests)
+target_compile_definitions(its_history_lighting_interior_tests PRIVATE
+  IHL_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Lighting")
+add_test(NAME lighting_interior_tests COMMAND its_history_lighting_interior_tests)
 
 # Headless tool: --dump-config (regenerates Data/Lighting/lighting.json),
 # --script (the light script table as JSON, for the look-dev page),
@@ -39,3 +55,13 @@ add_test(NAME lighting_tests COMMAND its_history_lighting_tests)
 add_executable(its_history_lighting_proto Tools/LightingProto.cpp)
 target_link_libraries(its_history_lighting_proto PRIVATE its_history_lighting)
 ihl_flags(its_history_lighting_proto)
+
+# LGT-08: --dump-interior (regenerates Data/Lighting/interior.json), --interior (one room, hour by hour).
+add_executable(its_history_lighting_interior_proto Tools/InteriorProto.cpp)
+target_link_libraries(its_history_lighting_interior_proto PRIVATE its_history_lighting)
+ihl_flags(its_history_lighting_interior_proto)
+
+# LGT-05 water: --dump-config (regenerates Data/Lighting/water.json), --day D (the Falls hour by hour).
+add_executable(its_history_water_proto Tools/WaterProto.cpp)
+target_link_libraries(its_history_water_proto PRIVATE its_history_lighting)
+ihl_flags(its_history_water_proto)

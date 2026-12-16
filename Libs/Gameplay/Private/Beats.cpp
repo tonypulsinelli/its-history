@@ -186,11 +186,15 @@ FactMilestone factMilestone(const std::string& kind, const std::vector<int64_t>&
         (actors[1] == ties.self || (actors.size() >= 3 && actors[2] == ties.self))) {
       m.fires = true;
       m.child = actors[0];
+      m.with = m.child;
     }
     return m;
   }
   if (kind == "Death") {
-    if (!actors.empty() && actors[0] != ties.self && has(ties.family, actors[0])) m.fires = true;
+    if (!actors.empty() && actors[0] != ties.self && has(ties.family, actors[0])) {
+      m.fires = true;
+      m.with = actors[0]; // the deceased
+    }
     return m;
   }
   if (!has(actors, ties.self)) return m; // Omen planting has no actors
@@ -198,6 +202,7 @@ FactMilestone factMilestone(const std::string& kind, const std::vector<int64_t>&
   if (kind == "Friendship" || kind == "Bond" || kind == "Wedding")
     for (int64_t a : actors)
       if (a != ties.self) { m.other = a; break; }
+  m.with = m.other;
   return m;
 }
 

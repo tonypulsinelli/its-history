@@ -233,6 +233,7 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 	State.Wet = float(L.wet);
 	State.Puddles = float(L.puddles);
 	State.SnowCover = float(L.snowCover);
+	State.AirTempC = float(L.airTempC);
 	if (bWeatherChanged)
 	{
 		bHaveWeather = true;

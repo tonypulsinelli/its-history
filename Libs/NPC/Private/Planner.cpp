@@ -211,6 +211,7 @@ void planEvents(Ctx& c, Sched& s) {
     const TownEvent& ev = c.town.events[e];
     const EventTuning* et = c.t.eventFor(ev.kind);
     if (!et || p.stage == Stage::Infant) continue;
+    if (!eventInDay(ev)) continue; // not a real slot today
     const bool principal = isPrincipal(ev, p.id);
     bool go = principal;
     Roll roll(p.seed, uint64_t(c.town.cal.dayIndex) * 64u + e, kSaltEvent);
@@ -654,18 +655,33 @@ void carryInfant(Ctx& c, Sched& s) {
 
 } // namespace
 
-int travelMinutes(const Town& town, const Tuning& t, Id from, Id to, Stage stage) {
-  if (from == to) return 0;
+double walkMetres(const Town& town, const Tuning& t, Id from, Id to) {
+  if (from == to) return 0.0;
   const Place* a = nullptr;
   const Place* b = nullptr;
   for (const Place& p : town.places) {
-    if (p.id == from) a = &p;
-    if (p.id == to) b = &p;
+    if (p.id == from && !a) a = &p; // first place wins a repeated id, as in fillWalkDistances
+    if (p.id == to && !b) b = &p;
   }
+  if (!a || !b) return -1.0;
+  if (!town.walks.empty()) {
+    WalkDistance key;
+    key.a = from < to ? from : to;
+    key.b = from < to ? to : from;
+    auto it = std::lower_bound(town.walks.begin(), town.walks.end(), key, [](const WalkDistance& x, const WalkDistance& y) {
+      return x.a != y.a ? x.a < y.a : x.b < y.b;
+    });
+    if (it != town.walks.end() && it->a == key.a && it->b == key.b) return it->metres;
+  }
+  const double dx = a->x - b->x, dy = a->y - b->y;
+  return std::sqrt(dx * dx + dy * dy) * t.detour;
+}
+
+int travelMinutes(const Town& town, const Tuning& t, Id from, Id to, Stage stage) {
+  if (from == to) return 0;
   double m = t.travelMinMinutes;
-  if (a && b) {
-    double dx = a->x - b->x, dy = a->y - b->y;
-    double metres = std::sqrt(dx * dx + dy * dy) * t.detour;
+  const double metres = walkMetres(town, t, from, to);
+  if (metres >= 0.0) {
     double speed = t.rhythmFor(stage).walkSpeed;
     if (speed > 0.0) m = metres / (speed * 60.0);
   }
@@ -680,7 +696,9 @@ TownDay planDay(const Town& town, const Tuning& tuning) {
   for (const Place& p : town.places) c.places[p.id] = &p;
   std::vector<const Person*> order;
   for (const Person& p : town.people) order.push_back(&p);
-  std::sort(order.begin(), order.end(), [](const Person* a, const Person* b) { return a->id < b->id; });
+  std::stable_sort(order.begin(), order.end(), [](const Person* a, const Person* b) { return a->id < b->id; });
+  // A repeated person id plans once (the first in the town's list): one plan per person.
+  order.erase(std::unique(order.begin(), order.end(), [](const Person* a, const Person* b) { return a->id == b->id; }), order.end());
   Id hall = kNone;
   for (const Place& p : town.places) if (p.role == Role::TownHall && (hall == kNone || p.id < hall)) hall = p.id;
   for (const Person* p : order) {

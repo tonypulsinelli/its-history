@@ -738,7 +738,7 @@ void UIHGameplaySubsystem::RefreshLoopDay(int32 SimDay)
 	if (Pacing.bLoopDay && !bWas)
 	{
 		S.Needs.addMoodlet(S.Cfg, "stillness");
-		OnMoment.Broadcast(TEXT("loop_day"), NSLOCTEXT("ItsHistoryGameplay", "LoopDay", "Something about today feels familiar."));
+		BroadcastMoment(TEXT("loop_day"), NSLOCTEXT("ItsHistoryGameplay", "LoopDay", "Something about today feels familiar."));
 	}
 }
 
@@ -884,6 +884,7 @@ bool UIHGameplaySubsystem::SkipToNextMilestone()
 void UIHGameplaySubsystem::BeginMoment(FName Id, bool bPause)
 {
 	bMoment = true;
+	OpenMomentId = Id;
 	bMomentPauses = bPause && State && State->Pace.pauseOnMoments;
 	bMilestoneMoment = false; // FireMilestone sets it after this
 	MomentHeldSeconds = 0.f;
@@ -895,6 +896,7 @@ void UIHGameplaySubsystem::BeginMoment(FName Id, bool bPause)
 void UIHGameplaySubsystem::EndMoment()
 {
 	bMoment = false;
+	OpenMomentId = NAME_None;
 	bMomentPauses = false;
 	bMilestoneMoment = false;
 	if (State) RunDirector();
@@ -912,7 +914,7 @@ void UIHGameplaySubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPha
 	{
 		const FIHMoodView M = GetMood();
 		(void)M;
-		OnMoment.Broadcast(TEXT("deathbed"), NSLOCTEXT("ItsHistoryGameplay", "Deathbed", "The last day"));
+		BroadcastMoment(TEXT("deathbed"), NSLOCTEXT("ItsHistoryGameplay", "Deathbed", "The last day"));
 	}
 }
 
@@ -961,10 +963,16 @@ void UIHGameplaySubsystem::HandleFactId(int32 FactId)
 	const ihg::FactMilestone Hit = ihg::factMilestone(Kind, Actors, Ties);
 	if (!Hit.fires) return;
 	if (Kind == "Omen") State->Needs.addMoodlet(State->Cfg, "omen_met");
-	FireMilestone(ToN(M->id), int32(F.day), int32(Hit.other), int32(Hit.child));
+	FireMilestone(ToN(M->id), int32(F.day), int32(Hit.other), int32(Hit.child), int32(Hit.with));
 }
 
-void UIHGameplaySubsystem::FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child)
+void UIHGameplaySubsystem::BroadcastMoment(FName Id, const FText& Label, int32 OtherPersonId)
+{
+	OnMoment.Broadcast(Id, Label);
+	OnMomentWith.Broadcast(Id, Label, OtherPersonId);
+}
+
+void UIHGameplaySubsystem::FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child, int32 With)
 {
 	FIHGameplayState& S = *State;
 	const std::string MId = ToS(Id.ToString());
@@ -994,7 +1002,7 @@ void UIHGameplaySubsystem::FireMilestone(FName Id, int32 SimDay, int32 Other, in
 		bSkipToMilestone = false; // the demo's skip ends here; the moment takes the clock
 		UE_LOG(LogItsHistory, Log, TEXT("IHG demo: reached milestone %s"), *Id.ToString());
 	}
-	OnMoment.Broadcast(Id, FText::FromString(ToF(Scene.empty() ? M->label : Scene)));
+	BroadcastMoment(Id, FText::FromString(ToF(Scene.empty() ? M->label : Scene)), With);
 	BeginMoment(Id, M->pause);
 	bMilestoneMoment = true;
 }
@@ -1112,7 +1120,7 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 	{
 		const bool bHurt = ihg::thrillHurts(S.Cfg, S.Seed, S.SimDay, Dare->id);
 		S.Needs.addMoodlet(S.Cfg, bHurt ? "hurt" : "thrilled");
-		OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
+		BroadcastMoment(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
 		return true;
 	}
 	// Reckless and Deadly: the sim's own TakeRisk verb rolls, and the sim subsystem plays any death.
@@ -1133,7 +1141,7 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 		S.Needs.addMoodlet(S.Cfg, "thrilled");
 		S.Needs.addMoodlet(S.Cfg, "proud");
 	}
-	OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
+	BroadcastMoment(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
 	return true;
 }
 

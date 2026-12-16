@@ -1,3 +1,4 @@
 # Files here are copied to the Windows PC runner as-is.
 *.bat text eol=crlf
 *.ps1 text eol=crlf
+how_to_play_launch.txt eol=crlf
