@@ -304,7 +304,19 @@ Esc, gamepad B), added at priority 2 only while a closable screen is open; it
 calls `UIhActivatableScreen::RequestBack` on the top one. N, Tab and the wheel
 contexts work the same with or without CommonUI. Setting the viewport client
 to `CommonGameViewportClient` (Project Settings > Engine > General Settings >
-Game Viewport Client Class) switches back to CommonUI's own routing.
+Game Viewport Client Class) switches input modes to CommonUI's own routing.
+
+Back uses CommonUI's binding (`bIsBackHandler`) only when CommonInputSettings
+also has a **Default Back Action**: a field on the `UCommonUIInputData`
+Blueprint assigned as "Input Data" in Project Settings > Common Input.
+(CommonUI's Enhanced Input back action isn't checked yet; set the data table
+row too if you use it.) Without one, CommonUI logs "Cannot create action binding
+for widget ... no action provided" for every back-handling screen, so the UI
+keeps back to itself (`UIhUISubsystem::UsesCommonUIBack`): `IA_UI_Back` while
+the HUD has the keys, and the focused screen's own Esc / gamepad B
+(`UIhActivatableScreen::NativeOnKeyDown`, which steps back on the top screen
+via `RequestBackOnTop`) while a menu holds focus. Menu screens are focusable
+themselves, so clicking their empty space doesn't strand the back keys.
 
 ## 7. Screens: code-first, Widget Blueprints optional
 
