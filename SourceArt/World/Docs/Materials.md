@@ -88,9 +88,68 @@ Emissive neon and painted sign bands. `Neon` intensity from night alpha; at `Wea
 and drop out (seeded per letter, via a letter-index mask); at `>= 0.6` neon is off and the paint is
 faded. Sign text comes from narrative data as a texture or text-render, never baked in.
 
+## M_ITH_Foliage (leaves, WLD-09)
+
+Leaves follow the season; bark does not (limbs are on the Wood slot, `M_ITH_Building` with the
+`MI_ITH_Wood_Foliage_Bark` / `_BarkBirch` instances). Built by `Game/Scripts/ith_world_house.py`
+(`MASTERS["M_ITH_Foliage"]`, kind `foliage`, `_build_foliage_graph`) as a **Masked, two-sided** placeholder
+master; it is never a scanned master, so the house script's placeholder loop always covers it.
+
+Parameters: `BaseColor` (summer green), `Wear` (0..1), `Evergreen` (0/1), `LeafHue` (centre of the autumn
+gradient: 0 yellow, 0.5 orange, 1 red), `LeafHueVariation` (per-clump spread around it), the placeholder
+tag, and `SeasonPreview` only when `MPC_ITH_World` is missing.
+
+Inputs per pixel:
+
+- `s` = `MPC_ITH_World.Season` (0..4: whole part 0 Spring, 1 Summer, 2 Autumn, 3 Winter; the fraction is
+  the overnight blend into the next season, `seasonBlendHours` = 3 in Libs/Lighting).
+- `r` = **vertex colour B**: kitgen writes one stable random in 0.02..0.98 per Foliage solid, and every
+  leaf clump of the kit trees, hedges and saplings is one solid (`kitgen.PART_RANDOM_SLOTS`), so `r` is
+  constant over a clump. No world-position noise is needed for the clump order. `h2 = frac(r * 7.31)` is a
+  second, decorrelated per-clump value for colour.
+- `t` = per-tree random: `frac(PerInstanceRandom + Noise(ObjectPositionWS))` (HISM instances and plain actors).
+- `G` = vertex colour G (height in the mesh): crown tops turn first.
+- `W = saturate(Wear + PerInstanceCustomData[0])` (dressgen's wear bias; 0 on non-instanced meshes).
+
+Season weights: `wSum = ramp(s, 0, 1)`, `wAut = ramp(s, 1, 2)`, `wWin = ramp(s, 2, 3)`, `wSpr = ramp(s, 3, 4)`.
+A clump shows while `r > drop` (opacity mask, clip 0.333):
+
+```
+seasonal = 0.15 wAut + 0.95 wWin - 1.10 wSpr + 0.16 (t - 0.5)(wAut - wSpr)
+drop     = seasonal * (1 - Evergreen) + 0.85 * ramp(W, 0.3, 1.0)
+mask     = saturate((r - drop) * 1000)
+```
+
+| Season value | Deciduous leaves | Evergreen (conifer, hedge, ivy) |
+|---|---|---|
+| 0 Spring | fresh light green (`foliage.spring`), every clump | BaseColor + 18 % spring tint |
+| 0..1 | spring green -> BaseColor | tint fades |
+| 1 Summer | BaseColor (full green), every clump | BaseColor |
+| 1..2 (overnight) | crown tops first, clumps turn to the autumn gradient (yellow `autumn_c` -> orange `autumn_a` -> red `autumn_b`, by `LeafHue + (h2 - 0.5) LeafHueVariation + (t - 0.5) 0.3`) | unchanged |
+| 2 Autumn | full autumn colour, about 5-22 % of clumps already down (varies per tree) | unchanged |
+| 2..3 | what is left browns toward `dead_leaf`; clumps drop by `r` until none is left | darkens |
+| 3 Winter | **bare**: every clump clipped, the Wood-slot limbs remain | 45 % toward a dark grey-green |
+| 3..4 | buds back: returning clumps are spring green, highest `r` first | spring tint returns |
+
+Also: clump brightness `x (0.85 + 0.3 h2)`; **Wear** browns from 0.2 (`dead_leaf`, 85 % at 0.8) and thins
+from 0.3 (85 % of clumps gone at Wear 1, evergreens too: a dead tree); **Snow** (`MPC_ITH_World.Snow`)
+whitens up-facing leaves (`ramp(N.z, 0.2, 0.8)`, 90 %). Snow on bare branches comes from the Wood slot's
+master: the scanned `M_ITH_Building` settles snow on up-faces; the placeholder one does not.
+
+Instances (`ith_make_materials.FOLIAGE_PRESETS`; the season drives colour, so there are no per-season
+presets): `MI_ITH_Foliage` (slot default, deciduous), `MI_ITH_Foliage_Deciduous`, `_Maple` (LeafHue 0.75),
+`_Oak` (0.45, narrower spread), `_Birch` (0.05, yellow), and `Evergreen = 1`: `_Conifer`, `_Hedge`, `_Ivy`.
+Kit modules name their instance in `materials`; `ith_import_kit.py` makes it the mesh's slot default, so a
+tree spawned as a plain static mesh is already right.
+
+Graph check without Unreal: `SeasonalFoliageTests` records the graph through a stub `unreal`, then evaluates
+it per clump to assert the table above (bare at 3, evergreen kept, monotonic drop, colours).
+`/mnt/project-files/world-art/wld09-tree-seasons.png` shows a maple rendered with the evaluated graph.
+
 ## Parameter collection MPC_ITH_World
 
-`Night` (0..1, from `AIHAtmosphere::GetNightAlpha`), `Snow`, `Wet`, `Season` (0 spring .. 3 winter),
+`Night` (0..1, from `AIHAtmosphere::GetNightAlpha`), `Snow`, `Wet`, `Season` (0 spring .. 3 winter, 0..4 float: the
+fraction blends into the next season overnight; read by `M_ITH_Foliage`),
 `Upkeep` (town average condition / 100), `EchoActive`. Slice writes it once per frame from the atmosphere
 (a request on the Slice card SLC-03).
 

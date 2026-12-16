@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import importlib
 import json
+import math
 import os
 import py_compile
 import shutil
@@ -143,7 +144,14 @@ class BuildCatalogKitTests(unittest.TestCase):
         cls.rows = list(csv.DictReader(rows))
         cls.kit = load("kit.json")
         cls.mods = {m["id"]: m for m in cls.kit["modules"]}
-        cls.tbd = [r for r in cls.rows if r["kit_module"].startswith("TBD:")]
+        # BLD-04 dropped the "TBD:" prefixes: the rows checked here are the ones that were TBD, i.e. those
+        # naming a build-and-buy module (a kit module carrying a 'catalog' list); kept as "TBD:<id>" below.
+        build_ids = {m["id"] for m in cls.kit["modules"] if m.get("catalog")}
+        cls.tbd = []
+        for r in cls.rows:
+            mid = r["kit_module"][4:] if r["kit_module"].startswith("TBD:") else r["kit_module"]
+            if r["kit_module"].startswith("TBD:") or mid in build_ids:
+                cls.tbd.append(dict(r, kit_module="TBD:" + mid))
 
     def expected_size(self, row, mod):
         unit = self.FURN_UNIT if row["category"] == "Furniture" else self.YARD_CELL
@@ -1073,3 +1081,392 @@ class InteriorKitTests(unittest.TestCase):
                 sys.modules.pop("unreal", None)
             else:
                 sys.modules["unreal"] = saved
+
+
+# ---------------------------------------------------------------------------
+# WLD-09: seasonal foliage
+# ---------------------------------------------------------------------------
+def make_named_unreal_stub():
+    """Like make_unreal_stub, but every attribute is its own class named after it (so a recorder can tell
+    MaterialExpressionAdd from MaterialExpressionLerp), constructible with any arguments."""
+    mod = types.ModuleType("unreal")
+    cache = {}
+
+    def getattr_(name):
+        if name not in cache:
+            cache[name] = type(name, (), {"__init__": lambda self, *a, **k: None})
+        return cache[name]
+    mod.__getattr__ = getattr_
+    mod.log = mod.log_warning = mod.log_error = lambda *a, **k: None
+    return mod
+
+
+class _GraphNode:
+    def __init__(self, op, props):
+        self.op, self.props, self.inputs = op, dict(props), {}
+
+
+def make_recorder(H):
+    """A _G that records the node graph instead of calling MaterialEditingLibrary, and can evaluate it."""
+
+    class Recorder(H._G):
+        def __init__(self, mpc_names=("Season", "Snow", "Wet", "Night", "Upkeep")):
+            self.n, self.nodes, self.mpc_names = 0, [], set(mpc_names)
+
+        def node(self, cls, **props):
+            e = _GraphNode(cls.__name__.replace("MaterialExpression", ""), props)
+            self.nodes.append(e)
+            return e
+
+        def link(self, src, dst, pin, out=""):
+            if isinstance(src, (int, float)):
+                src = self.const(src)
+            dst.inputs[pin] = src
+
+        def col(self, hexstr):
+            return self.node(type("MaterialExpressionConstant3Vector", (), {}), hex=hexstr)
+
+        def vector(self, name, hexstr):
+            return self.node(type("MaterialExpressionVectorParameter", (), {}), parameter_name=name, hex=hexstr)
+
+        def mpc(self, name):
+            if name not in self.mpc_names:
+                return None
+            return self.node(type("MaterialExpressionCollectionParameter", (), {}), parameter_name=name)
+
+    return Recorder
+
+
+def graph_params(root, kinds=("ScalarParameter", "VectorParameter", "CollectionParameter")):
+    seen, out, stack = set(), set(), [root]
+    while stack:
+        n = stack.pop()
+        if id(n) in seen:
+            continue
+        seen.add(id(n))
+        if n.op in kinds:
+            out.add(n.props["parameter_name"])
+        out.add("op:" + n.op)
+        stack.extend(n.inputs.values())
+    return out
+
+
+def graph_eval(root, env):
+    """Evaluate a recorded material graph for one pixel. env: parameter / MPC values plus
+    'vc' (vertex colour rgb), 'normal', 'instance_random', 'noise', 'custom0'."""
+    from kitgen import srgb_hex_to_linear
+    memo = {}
+
+    def ev(n):
+        if id(n) in memo:
+            return memo[id(n)]
+        a = lambda pin: ev(n.inputs[pin])  # noqa: E731
+        op, P = n.op, n.props
+        if op == "Constant":
+            v = float(P["r"])
+        elif op == "Constant3Vector":
+            v = np.array(srgb_hex_to_linear(P["hex"]))
+        elif op == "ScalarParameter":
+            v = float(env.get(P["parameter_name"], P["default_value"]))
+        elif op == "VectorParameter":
+            v = np.array(env.get(P["parameter_name"], srgb_hex_to_linear(P["hex"])), dtype=float)
+        elif op == "CollectionParameter":
+            v = float(env.get(P["parameter_name"], 0.0))
+        elif op in ("Add", "Subtract", "Multiply", "Divide", "Max", "Min"):
+            x, y = a("A"), a("B")
+            v = {"Add": np.add, "Subtract": np.subtract, "Multiply": np.multiply, "Divide": np.divide,
+                 "Max": np.maximum, "Min": np.minimum}[op](x, y)
+        elif op == "LinearInterpolate":
+            x, y, t = a("A"), a("B"), a("Alpha")
+            v = x + (y - x) * t
+        elif op == "Saturate":
+            v = np.clip(a(""), 0.0, 1.0)
+        elif op == "OneMinus":
+            v = 1.0 - a("")
+        elif op == "Frac":
+            x = a("")
+            v = x - np.floor(x)
+        elif op == "ComponentMask":
+            x = np.asarray(a(""), dtype=float)
+            v = float(x["rgb".index(next(c for c in "rgb" if P.get(c)))])
+        elif op == "VertexColor":
+            v = np.array(env["vc"], dtype=float)
+        elif op == "VertexNormalWS":
+            v = np.array(env.get("normal", (0.0, 0.0, 1.0)), dtype=float)
+        elif op == "PerInstanceRandom":
+            v = float(env.get("instance_random", 0.25))
+        elif op == "PerInstanceCustomData":
+            v = float(env.get("custom0", 0.0))
+        elif op == "ObjectPositionWS" or op == "WorldPosition":
+            v = np.zeros(3)
+        elif op == "Noise":
+            v = float(env.get("noise", 0.25))
+        else:
+            raise AssertionError(f"graph_eval: no rule for {op}")
+        memo[id(n)] = v
+        return v
+    return ev(root)
+
+
+class SeasonalFoliageTests(unittest.TestCase):
+    """WLD-09: tree modules (kit_street), per-clump random in vertex colour B, M_ITH_Foliage season logic
+    (recorded and evaluated), Foliage slot -> M_ITH_Foliage with instances, street and yard trees in dressgen."""
+    TREES = ["SM_StreetTree_Maple", "SM_StreetTree_Oak", "SM_YardTree_Birch", "SM_Tree_Conifer"]
+    HEIGHTS = {"SM_StreetTree_Maple": (800, 950), "SM_StreetTree_Oak": (950, 1100),
+               "SM_YardTree_Birch": (500, 700), "SM_Tree_Conifer": (800, 1000)}
+    WREN_MIN_TREES = 15        # 17 today
+
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = load("kit.json")
+        cls.mods = {m["id"]: m for m in cls.kit["modules"]}
+        cls.tmp = tempfile.mkdtemp(prefix="ith_trees_")
+        cls.meshes = {}
+        for mid in cls.TREES:
+            mod = cls.mods[mid]
+            vs = mod.get("variants") or []
+            for var in [None] + vs:
+                name = mid if var is None else kitgen.variant_mesh_name(mid, var)
+                m = kitgen.build_module(mod, var if var else (vs[0] if vs else None))
+                path = os.path.join(cls.tmp, name + ".glb")
+                kitgen.write_glb(m, path)
+                doc, prims = validate_glb(path)
+                cls.meshes[name] = (mid, var, m, prims)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_tree_modules_exist_with_builders_and_valid_glbs(self):
+        for mid in self.TREES:
+            with self.subTest(module=mid):
+                mod = self.mods[mid]
+                self.assertIn(mid, kitgen.BUILDERS)
+                self.assertEqual(mod.get("layer"), "trees")
+                self.assertIn("Foliage", mod["slots"])
+                lo_h, hi_h = self.HEIGHTS[mid]
+                self.assertTrue(lo_h <= mod["size"][2] <= hi_h, mod["size"])
+                _, _, m, prims = self.meshes[mid]
+                self.assertLess(m.triangle_count(), 12000)
+                ue = kitgen.gltf_to_ue_points(np.concatenate([p["pos"] for p in prims.values()]).astype(np.float64))
+                np.testing.assert_allclose(ue.min(axis=0), 0.0, atol=0.01)
+                np.testing.assert_allclose(ue.max(axis=0), mod["size"], atol=8.0)
+                self.assertEqual([p["material"] for p in prims.values()], mod["slots"])
+
+    def test_leaf_clumps_in_foliage_trunk_in_bark_slot(self):
+        for name, (mid, var, m, prims) in sorted(self.meshes.items()):
+            with self.subTest(mesh=name):
+                by = {p["material"]: p for p in prims.values()}
+                leaves, bark = by["Foliage"], by["Wood"]
+                lz = kitgen.gltf_to_ue_points(leaves["pos"].astype(np.float64))[:, 2]
+                bz = kitgen.gltf_to_ue_points(bark["pos"].astype(np.float64))[:, 2]
+                self.assertAlmostEqual(float(bz.min()), 0.0, places=2)          # the trunk stands on the ground
+                self.assertGreater(float(lz.min()), 60.0)                        # no leaves at the root
+                if mid != "SM_Tree_Conifer":   # deciduous: clear trunk, limbs reach well up into the crown
+                    self.assertGreater(float(lz.min()), 150.0)
+                    self.assertGreater(float(bz.max()), 0.6 * self.mods[mid]["size"][2])
+                # per-clump random: one value per clump, constant over each triangle, in 0.02..0.98
+                b = leaves["col"][:, 2]
+                tri_b = b[leaves["idx"].reshape(-1, 3)]
+                self.assertTrue(np.all(tri_b.max(axis=1) == tri_b.min(axis=1)))
+                vals = np.unique(b)
+                self.assertGreaterEqual(len(vals), 15)
+                self.assertTrue(float(vals.min()) >= 0.0199 and float(vals.max()) <= 0.9801, vals)
+                self.assertEqual(len(vals), m.part_count["Foliage"])
+                self.assertGreater(float(np.std(vals)), 0.15)                    # spread, not a ramp to one end
+                for slot, p in by.items():
+                    if slot != "Foliage":
+                        self.assertTrue(np.all(p["col"][:, 2] == 0.0), slot)
+        # stable: rebuilding gives the same clump values
+        mod = self.mods["SM_StreetTree_Maple"]
+        a = kitgen.build_module(mod, "grate").primitive_arrays("Foliage")[3]
+        b = kitgen.build_module(mod, "grate").primitive_arrays("Foliage")[3]
+        np.testing.assert_array_equal(a, b)
+
+    def _house(self, stub):
+        repo = os.path.abspath(os.path.join(WORLDART, "..", ".."))
+        scripts = os.path.join(repo, "Game", "Scripts")
+        saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = stub
+        sys.path[:0] = [EDITOR, scripts]
+        for n in ("ith_common", "ith_world_house", "ith_make_materials", "ith_import_kit"):
+            sys.modules.pop(n, None)
+
+        def restore():
+            sys.path.remove(EDITOR)
+            sys.path.remove(scripts)
+            for n in ("ith_common", "ith_world_house", "ith_make_materials", "ith_import_kit"):
+                sys.modules.pop(n, None)
+            if saved is None:
+                sys.modules.pop("unreal", None)
+            else:
+                sys.modules["unreal"] = saved
+        self.addCleanup(restore)
+        return importlib.import_module("ith_world_house")
+
+    def test_foliage_master_registered_and_others_unchanged(self):
+        H = self._house(make_unreal_stub())
+        self.assertEqual(H.MASTERS["M_ITH_Foliage"][2], "foliage")
+        self.assertEqual({k: v for k, v in H.MASTERS.items() if k != "M_ITH_Foliage"}, {
+            "M_ITH_Building": ("#EFE4C8", 0.6, "building"), "M_ITH_Roof": ("#5D6571", 0.7, "roof"),
+            "M_ITH_Glass": ("#9FC3D6", 0.08, "glass"), "M_ITH_Ground": ("#86B25C", 0.85, "ground"),
+            "M_ITH_Sign": ("#D8473C", 0.4, "sign")})
+        self.assertEqual(H.PLACEHOLDER_TAG, "Placeholder4")
+        self.assertIn("Season", H.MPC_SCALARS)
+        self.assertIn("Snow", H.MPC_SCALARS)
+        # never a scanned master, so the house script's placeholder loop builds it
+        sys.path.insert(0, EDITOR)
+        SM = importlib.import_module("ith_scanned_masters")
+        self.addCleanup(lambda: sys.modules.pop("ith_scanned_masters", None))
+        self.assertNotIn("M_ITH_Foliage", SM.SCANNED_MASTERS)
+        sys.path.remove(EDITOR)
+
+    def test_foliage_master_node_plan_and_season_logic(self):
+        H = self._house(make_named_unreal_stub())
+        R = make_recorder(H)
+        out = H._build_foliage_graph(R(), "#5E9A48", 0.8)
+        self.assertEqual(set(out), {"base", "rough", "mask"})
+        mask, base = graph_params(out["mask"]), graph_params(out["base"])
+        for p in ("Season", "Evergreen", "Wear", "op:VertexColor"):
+            self.assertIn(p, mask)
+        for p in ("Season", "Snow", "BaseColor", "Wear", "Evergreen", "LeafHue", "LeafHueVariation"):
+            self.assertIn(p, base)
+        self.assertIn(H.PLACEHOLDER_TAG, graph_params(out["rough"]))   # _master_ok needs the tag exposed
+        # without the MPC it still builds, with a look-dev season parameter
+        lean = H._build_foliage_graph(R(mpc_names=()), "#5E9A48", 0.8)
+        self.assertIn("SeasonPreview", graph_params(lean["mask"]))
+
+        rs = np.linspace(0.02, 0.98, 49)
+
+        def shown(season, ever=0.0, wear=0.0, **kw):
+            return np.array([graph_eval(out["mask"], dict(kw, Season=season, Evergreen=ever, Wear=wear,
+                                                          vc=(0.0, 0.7, r))) for r in rs])
+
+        def colour(season, ever=0.0, r=0.4, **kw):
+            return graph_eval(out["base"], dict(kw, Season=season, Evergreen=ever, vc=(0.0, 0.7, r)))
+
+        # deciduous: full in spring and summer, ~15 % down at autumn, bare in winter, buds back in the spring blend
+        self.assertTrue(np.all(shown(0.0) == 1.0))
+        self.assertTrue(np.all(shown(1.0) == 1.0))
+        a = shown(2.0).mean()
+        self.assertTrue(0.7 < a < 0.95, a)
+        self.assertLess(shown(2.5).mean(), a)
+        self.assertTrue(np.all(shown(3.0) == 0.0))
+        self.assertTrue(0.2 < shown(3.5).mean() < 0.8)
+        self.assertTrue(np.all(shown(3.999) >= shown(3.5)))
+        # clump by clump: a clump that is down stays down as the season advances
+        for s0, s1 in ((2.0, 2.3), (2.3, 2.7), (2.7, 3.0)):
+            self.assertTrue(np.all(shown(s1) <= shown(s0)))
+        # every tree drops at its own pace (per-instance random)
+        self.assertNotEqual(shown(2.0, instance_random=0.0, noise=0.0).sum(), shown(2.0, instance_random=0.45, noise=0.0).sum())
+        # evergreen keeps everything all year; Wear thins it anyway (dead tree)
+        for s in (0.0, 1.0, 2.0, 2.5, 3.0, 3.5):
+            self.assertTrue(np.all(shown(s, ever=1.0) == 1.0), s)
+        self.assertLess(shown(1.0, wear=1.0).mean(), 0.25)
+        self.assertLess(shown(1.0, ever=1.0, wear=1.0).mean(), 0.25)
+        self.assertTrue(np.all(shown(1.0, wear=0.25) == 1.0))   # a little wear only browns
+        # colours: spring light green, summer = BaseColor, autumn warm, evergreen darker in winter
+        spring, summer, autumn = colour(0.0), colour(1.0), colour(2.0)
+        self.assertGreater(spring[1], spring[0])
+        self.assertGreater(summer[1], summer[0])
+        self.assertGreater(spring.sum(), summer.sum())                 # fresh, lighter green
+        self.assertGreater(autumn[0], autumn[1])                       # yellow/orange/red: R > G
+        reds = [colour(2.0, r=r)[1] / colour(2.0, r=r)[0] for r in rs]
+        self.assertGreater(max(reds) - min(reds), 0.2)                 # clumps vary along the gradient
+        self.assertLess(colour(3.0, ever=1.0).sum(), colour(1.0, ever=1.0).sum())
+        self.assertGreater(colour(3.0, ever=1.0)[1], colour(3.0, ever=1.0)[0])   # still green
+        brown = colour(1.0, Wear=0.9)
+        self.assertGreater(brown[0], brown[1])                         # Wear browns the leaves
+        snowy = colour(1.0, Snow=1.0)
+        side = colour(1.0, Snow=1.0, normal=(1.0, 0.0, 0.0))
+        self.assertGreater(snowy.min(), 0.7)                           # up-facing leaves go white
+        self.assertLess(side.min(), 0.3)
+
+    def test_foliage_slot_masters_and_instances(self):
+        self.assertEqual(self.kit["material_slots"]["Foliage"]["master"], "M_ITH_Foliage")
+        H = self._house(make_unreal_stub())
+        M = importlib.import_module("ith_make_materials")
+        IK = importlib.import_module("ith_import_kit")
+        plans = {p["name"]: p for p in M.plan_instances(self.kit, load("art_tokens.json"))}
+        self.assertEqual(plans["MI_ITH_Foliage"]["master"], "M_ITH_Foliage")
+        for name, ever in (("MI_ITH_Foliage_Deciduous", 0.0), ("MI_ITH_Foliage_Maple", 0.0),
+                           ("MI_ITH_Foliage_Oak", 0.0), ("MI_ITH_Foliage_Birch", 0.0),
+                           ("MI_ITH_Foliage_Conifer", 1.0), ("MI_ITH_Foliage_Hedge", 1.0)):
+            with self.subTest(mi=name):
+                self.assertEqual(plans[name]["master"], "M_ITH_Foliage")
+                self.assertEqual(plans[name]["scalars"]["Evergreen"], ever)
+                self.assertIsNotNone(plans[name]["color"])
+        self.assertFalse([n for n in plans if n.startswith("MI_ITH_Foliage_Foliage_Autumn")],
+                         "the season drives autumn colour; no autumn presets")
+        for mid in self.TREES + ["SM_Hedge_1x1"]:
+            mod = self.mods[mid]
+            for slot, mi in mod.get("materials", {}).items():
+                self.assertIn(slot, mod["slots"], mid)
+                self.assertIn(mi, plans, mid)
+            self.assertNotEqual(plans[IK.slot_material_name("Wood", mod.get("materials"))]["master"]
+                                if "Wood" in mod["slots"] else "", "M_ITH_Foliage")
+        self.assertEqual(IK.slot_material_name("Foliage", self.mods["SM_Hedge_1x1"]["materials"]), "MI_ITH_Foliage_Hedge")
+        self.assertEqual(IK.slot_material_name("Foliage_1", None), "MI_ITH_Foliage")
+        self.assertEqual(plans[self.mods["SM_Tree_Conifer"]["materials"]["Foliage"]]["scalars"]["Evergreen"], 1.0)
+        self.assertEqual(plans["MI_ITH_Wood_Foliage_Bark"]["master"], self.kit["material_slots"]["Wood"]["master"])
+
+    def test_street_trees_on_wren_street(self):
+        import dressgen
+        doc = dressgen.generate("Wren Street", kit=self.kit)
+        town = doc["_town"]
+        trees = [p for p in doc["placements"] if p["layer"] == "trees"]
+        self.assertGreaterEqual(len(trees), self.WREN_MIN_TREES)
+        self.assertEqual({p["module"] for p in trees}, {"SM_StreetTree_Maple"})   # small maples downtown
+        self.assertEqual({p["mesh"] for p in trees}, {"SM_StreetTree_Maple"})     # base mesh = the grate
+        e = town.edges[0]
+        self.assertEqual(e["street"], "wren_street")
+        line, hw, sw = town.lines[e["id"]], e["width"] / 2.0, float(e["sidewalk"])
+        lo, hi = dressgen.Dresser(town, [e], [], []).span(e)
+        hyd = [p for p in doc["placements"] if p["module"] == "SM_Hydrant"]
+        lamps = [p for p in doc["placements"] if p["module"] == "SM_PostLamp_Acorn" and not p["rule"].endswith(":tilted")]
+        for p in trees:
+            with self.subTest(centre=p["centre"]):
+                self.assertTrue(dressgen.visible(p, 0.7, 15) and dressgen.visible(p, 0.05, 100))
+                self.assertEqual(p["zone"], "furniture")
+                d, s, _ = line.project(*p["centre"])
+                self.assertTrue(hw + 30 + 60 - 1 <= d <= hw + sw - 90 - 60 + 1, d)   # grate clear of curb, walk left
+                self.assertTrue(lo + 600 - 1 <= s <= hi - 600 + 1, s)              # junction sight lines
+                for h in hyd:
+                    self.assertGreater(math.dist(h["centre"], p["centre"]), 250.0)
+                for q in lamps:
+                    self.assertGreater(math.dist(q["centre"], p["centre"]), 120.0)
+                ring = [(p["centre"][0] + 60 * math.cos(k * 0.785), p["centre"][1] + 60 * math.sin(k * 0.785)) for k in range(8)]
+                for q in ring + [tuple(p["centre"])]:
+                    self.assertIsNone(town.in_carriageway(q))
+                    self.assertIsNone(town.in_building(q))
+                    self.assertIsNone(town.in_driveway(q))
+        # both sides are planted (staggered like the acorn lamps they fall between)
+        sides = {}
+        for p in trees:
+            sides.setdefault(p["source"]["side"], []).append(p["source"]["s"])
+        self.assertEqual(set(sides), {"left", "right"})
+
+    def test_yard_and_verge_trees_town_wide(self):
+        import dressgen
+        doc = dressgen.generate(None, all_town=True, kit=self.kit)
+        town = doc["_town"]
+        trees = [p for p in doc["placements"] if p["layer"] == "trees"]
+        lot = [p for p in trees if p["rule"].startswith("lot:")]
+        verge = [p for p in trees if p["zone"] == "verge"]
+        self.assertGreater(len(lot), 50)
+        self.assertGreater(len(verge), 100)
+        self.assertTrue({"SM_YardTree_Birch", "SM_Tree_Conifer"} <= {p["module"] for p in lot})
+        self.assertTrue({"SM_StreetTree_Maple", "SM_StreetTree_Oak"} <= {p["module"] for p in verge})
+        for p in lot + verge:
+            if self.mods[p["module"]].get("variants"):
+                self.assertTrue(p["mesh"].endswith("_Lawn"), p["mesh"])     # no sidewalk grates in yards
+            for q in [tuple(p["centre"])]:
+                self.assertIsNone(town.in_carriageway(q))
+                self.assertIsNone(town.in_building(q))
+                self.assertIsNone(town.in_driveway(q))
+        # yard trees keep their crowns mostly off the house
+        for p in lot:
+            fr = town.lot_frames[p["source"]["lot"]]
+            u, v = fr.to_local(*p["centre"])
+            gap_u, gap_v = abs(u) - fr.fx / 2.0, abs(v) - fr.fy / 2.0
+            self.assertGreater(max(gap_u, gap_v), 0.4 * self.mods[p["module"]]["crown"] - 1.0, p["centre"])

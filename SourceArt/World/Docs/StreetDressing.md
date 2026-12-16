@@ -10,9 +10,9 @@ leans a little more each life, the wagon that has not moved in years. Dressing i
 ## Run it
 
 ```sh
-python3 SourceArt/World/Tools/kitgen.py -q          # street kit meshes (34 modules, 2 with variants)
+python3 SourceArt/World/Tools/kitgen.py -q          # street kit meshes (38 modules incl. 4 trees)
 python3 SourceArt/World/Tools/dressgen.py           # Wren Street -> Generated/Dressing/wren_street.json + .png
-python3 SourceArt/World/Tools/dressgen.py --all     # whole town -> town.json (~12.7k placements, 5 s)
+python3 SourceArt/World/Tools/dressgen.py --all     # whole town -> town.json (~13.6k placements, 2-5 s)
 python3 SourceArt/World/Tools/dressgen.py --street "Elm Street" --upkeep 0.3 --lot-wear 60   # preview another state
 ```
 
@@ -42,6 +42,7 @@ strip (planters, shop clutter, bus shelters) | lot. Roads without a sidewalk get
 | Furniture | bins, benches, planters, bike racks, news boxes at block ends, mailbox, payphones | bins, benches, news boxes | none (lots carry the life) |
 | Bus stops | - | shelter + flag every 250 m, alternating, 15 m no-parking zone | - |
 | Parking | both sides, 6.2 m stalls | both | one side |
+| Trees | small maples in iron grates every 15 m, staggered between the lamps | maples in grates every 16 m | maples and oaks behind the walk every 11-16 m |
 | Surface | curb tiles 2 m, slabs 1.5 m (scaled to the sidewalk), manholes, curb-inlet drains at block ends | same | same (flats: no curb) |
 
 Junctions (from `roads.json` node `control`): `signal` = a mast per approach on the right-hand curb, arm
@@ -81,9 +82,47 @@ the runtime, keeps the placements whose bands contain the current values.
 - **Lot clutter** follows the lot's Wear the way `decay_rules.json` does: toys and hoses only on kept lots,
   bags and cones on shabby ones.
 
-Wren Street at the preview state (upkeep 0.7, lot wear 15): 820 of 878 placements visible, 184 of them props
+Wren Street at the preview state (upkeep 0.7, lot wear 15): 837 of 895 placements visible, 201 of them props
 (the rest curb, slabs, manholes, drains). At upkeep 0.1 and lot wear 80 it is still 180 props: fewer cars,
 more litter.
+
+## Trees (WLD-09)
+
+Four kit trees in `kit_street.json` (layer `trees`, builders in `kit_street.py`): bark and limbs on the
+Wood slot, leaves as separate chunky clumps on the Foliage slot (`M_ITH_Foliage`, see Materials.md), so the
+season clips the clumps away and leaves visible bare limbs in winter.
+
+| Module | Size (cm) | Tris | Where | Autumn |
+|---|---|---|---|---|
+| `SM_StreetTree_Maple` (variants `grate`, `lawn`) | 700 x 700 x 880, 61 clumps | 7.7k / 7.1k | downtown + arterial grates, residential verges, yards | red-leaning (`MI_ITH_Foliage_Maple`) |
+| `SM_StreetTree_Oak` (`grate`, `lawn`) | 1000 x 1000 x 1000, 77 clumps | 9.4k / 8.8k | residential verges (too wide for downtown) | orange-brown |
+| `SM_YardTree_Birch` | 450 x 450 x 600, 45 clumps, white bark | 5.3k | front and back yards | yellow |
+| `SM_Tree_Conifer` | 450 x 450 x 900, 7 tiers + skirt | 1.6k | mostly back yards | evergreen, darker in winter |
+
+Pivot as every kit module (bottom-left-back), so the trunk is at (sx/2, sy/2); `base` is the trunk
+footprint (dressgen collision), `crown` the crown diameter (lot placement and the PNG preview).
+
+Rules (`classes.<class>.trees` in `street_dressing.json`, `Dresser.dress_trees`): street trees go in after
+lights, hydrants, bus stops and furniture, so they fill the gaps between them.
+
+- **Downtown / arterial**: zone `furniture`, a 120 cm tree grate 38 cm behind the curb face (walk of >= 90 cm
+  left behind it); downtown at the lamp spacing with phase +0.5 and the same stagger, so trees fall between
+  the acorn lamps; small maples (scale 0.80-0.92) for the narrow sidewalks.
+- **Residential, hill, flats**: zone `verge`, 130 cm behind the back of the sidewalk (Town has no separate
+  tree lawn and the 180 cm residential walk is too narrow for a grate), maples 3 : oaks 2, `lawn` variant.
+- Kept clear of: junction sight lines (`junction_clear`, 6-8 m past the usual corner clearance), driveway
+  curb cuts and driveways (a 60 cm ring around the trunk), bus-stop zones, hydrants (3 m), buildings,
+  carriageways, and every solid prop by 80 cm. A blocked station tries +-2 m and +-4 m along the street.
+- **Yard trees** (House lots): `pool:yard_trees` in the back yard (two tries, 80 %; birch 3 : conifer 3 :
+  maple 1) and `pool:yard_trees_front` in the front yard (50 %); trunks 120 cm off the house, driveway and
+  road, and 40 % of the crown kept off the house and the parcel edge. Lot trees use the module's
+  `lot_variant` (`lawn`, never a sidewalk grate) and are layer `trees`.
+- Trees never vanish with upkeep; they wear: material Wear `= saturate(Wear + custom data 0)` browns and
+  thins the crown (a dead street tree at low upkeep / high lot wear).
+
+Counts: Wren Street 17 maples (Wren is downtown and has no house lots); the whole town 836 trees (608
+street, 228 yard). `ith_dress_street.py` spawns them like every other placement (one HISM per tree mesh,
+the module's `materials` overrides on the component).
 
 ## Determinism
 
@@ -99,3 +138,42 @@ always dresses the same, so a later life finds the same leaning sign.
   Wire spans do not pitch with the slope.
 - Chain-link mesh is modelled as wires (opaque Metal); a masked chain-link material would be cheaper.
 - Slab and curb pieces may duplicate surfaces Slice built by hand on Wren Street: spawn with `skip=surface`.
+
+## Slice handoff: kit trees on Wren Street (WLD-09)
+
+Today `AIHTownDirector::BuildGround` (`Game/Source/ItsHistory/Private/IHTownDirector.cpp`, the two
+`TreeT`/`TreeC` pairs in the lamp-and-tree loops, ~line 258 for the slice rows and ~line 356 for the
+roads.json streets) spawns a cylinder trunk and a green sphere, so trees are full and green in winter.
+Smallest change (Slice owns the file; World art did not touch it):
+
+1. In `BuildGround`, once: `UStaticMesh* TreeMesh = LoadObject<UStaticMesh>(nullptr,
+   TEXT("/Game/ItsHistory/World/Kit/SM_StreetTree_Maple.SM_StreetTree_Maple"));` (the `grate` variant;
+   `nullptr` if World's kit is not imported -> keep today's primitives as the fallback).
+2. In both tree branches, when `TreeMesh` is set, replace the two `Add(...)` calls with one component that
+   does **not** go through `Add` (that lambda overrides slot 0 with BasicShapeMaterial; the kit mesh must
+   keep its own slot materials: `MI_ITH_Wood_Foliage_Bark`, `MI_ITH_Foliage_Maple`, iron grate):
+
+   ```cpp
+   const float TS = 0.85f;                                           // downtown size, as dressgen
+   const FRotator TR(0.f, float((k * 7919 + S * 104729) % 360), 0.f);  // any stable yaw
+   const FVector TAt = At + Outward * 60.f;                         // 100 cm from the road edge: the grate clears the curb
+   UStaticMeshComponent* T = NewObject<UStaticMeshComponent>(this, *(TEXT("Tree") + N));
+   T->SetupAttachment(Root);
+   T->SetStaticMesh(TreeMesh);
+   T->SetRelativeScale3D(FVector(TS));
+   T->SetRelativeRotation(TR);
+   T->SetRelativeLocation(TAt - TR.RotateVector(FVector(350.f, 350.f, 0.f) * TS));   // kit pivot is the corner
+   T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+   T->RegisterComponent();
+   ```
+   (`Outward` = the unit vector from the road toward that pavement: `Side * (S == 0 ? 1 : -1)` in the
+   roads.json loop, `FVector(0, Side == 0 ? 1 : -1, 0)` in the row loop; `N`/`k`/`S` as in the loops.)
+3. Editor, once: run `Game/Scripts/ith_world_house.py` (builds `M_ITH_Foliage` and the foliage instances
+   via `ith_make_materials.py`), then
+   `py ".../SourceArt/World/Editor/ith_import_kit.py" SM_StreetTree_Maple SM_StreetTree_Maple_Lawn`.
+
+The leaves then follow `MPC_ITH_World.Season`, which `AIHLightingAtmosphere::WriteWorldParameters` already
+writes; nothing else is needed at runtime. Alternative with no C++ beyond deleting the two tree branches:
+dress the level with `ith_dress_street.py wren_street layers=trees` (17 maples between the acorn lamps, as
+HISM), but that bakes trees into the level instead of the director's runtime layout.
+
