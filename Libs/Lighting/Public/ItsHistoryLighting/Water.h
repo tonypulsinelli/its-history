@@ -107,7 +107,8 @@ std::string dumpWaterConfig(const WaterConfig& c);
 struct WaterInput {
   uint64_t worldSeed = 1;
   int64_t playedDay = 0;
-  bool simFlood = false;      // the sim says the river is in flood
+  bool simFlood = false;      // the sim says the river is in flood (Input::simFlood)
+  bool simStorm = false;      // the sim's storm (Input::simStorm): its rain feeds the runoff
   int forceSeason = -1;       // same as Input (shots); -1 = from the day
   int forceWeather = -1;      // same as Input; -1 = rolled
   const Config* lighting = nullptr; // the lighting config the outdoor state came from (null = defaults)

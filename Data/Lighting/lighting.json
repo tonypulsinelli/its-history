@@ -13,6 +13,7 @@
   "nightLights": { "streetLightColor": "#FFB25E", "streetLightCandela": 320, "streetLightsElevDeg": 3, "streetLightsCloud": 0.85, "streetLightsCloudElevDeg": 12 },
   "proof": { "dawnElevDeg": 3, "duskElevDeg": -2 },
   "simWeather": { "blizzardSnow": 1, "blizzardWind": 0.9, "blizzardGust": 0.1, "floodRain": 0.6, "floodCloud": 0.95 },
+  "airTemp": { "sunLowDeg": -6, "sunHighDeg": 30, "cloudDamp": 0.6, "rainC": -2, "snowCapC": 0.5, "blizzardC": -6 },
   "sunKeys": [
     { "elevDeg": -18, "sun": 0, "sunColor": "#FFFFFF", "sky": 0.08, "fogDensity": 0.018, "fogColor": "#0B1222", "exposureBias": -1.6, "night": 1 },
     { "elevDeg": -8, "sun": 0, "sunColor": "#FFFFFF", "sky": 0.14, "fogDensity": 0.019, "fogColor": "#1E2A44", "exposureBias": -1.5, "night": 1 },
@@ -26,16 +27,16 @@
   ],
   "seasons": [
     { "id": "spring", "declinationDeg": 10, "sunMul": 1, "skyMul": 1, "fogMul": 1.25, "mieScale": 1.1,
-      "sunTint": "#FFFFFA", "fogTint": "#F7FFFA", "dew": 0.35, "snowBase": 0, "meltPerHour": 0.3,
+      "sunTint": "#FFFFFA", "fogTint": "#F7FFFA", "dew": 0.35, "snowBase": 0, "meltPerHour": 0.3, "tempMeanC": 10, "tempSwingC": 6,
       "weights": { "clear": 28, "hazy": 8, "cloudy": 22, "overcast": 10, "fog": 10, "rain": 19, "storm": 3, "snow": 0 } },
     { "id": "summer", "declinationDeg": 23.44, "sunMul": 1.08, "skyMul": 1, "fogMul": 0.8, "mieScale": 1.4,
-      "sunTint": "#FFFAF0", "fogTint": "#FFFAF0", "dew": 0.12, "snowBase": 0, "meltPerHour": 0.3,
+      "sunTint": "#FFFAF0", "fogTint": "#FFFAF0", "dew": 0.12, "snowBase": 0, "meltPerHour": 0.3, "tempMeanC": 22, "tempSwingC": 6,
       "weights": { "clear": 42, "hazy": 20, "cloudy": 14, "overcast": 4, "fog": 3, "rain": 7, "storm": 10, "snow": 0 } },
     { "id": "autumn", "declinationDeg": -8, "sunMul": 0.95, "skyMul": 0.97, "fogMul": 1.4, "mieScale": 1.15,
-      "sunTint": "#FFF2DB", "fogTint": "#FFF5E6", "dew": 0.3, "snowBase": 0, "meltPerHour": 0.3,
+      "sunTint": "#FFF2DB", "fogTint": "#FFF5E6", "dew": 0.3, "snowBase": 0, "meltPerHour": 0.3, "tempMeanC": 11, "tempSwingC": 6,
       "weights": { "clear": 26, "hazy": 8, "cloudy": 20, "overcast": 15, "fog": 13, "rain": 16, "storm": 2, "snow": 0 } },
     { "id": "winter", "declinationDeg": -23.44, "sunMul": 0.85, "skyMul": 1.02, "fogMul": 1.5, "mieScale": 0.75,
-      "sunTint": "#F7FAFF", "fogTint": "#F0F7FF", "dew": 0, "snowBase": 0.55, "meltPerHour": 0.015,
+      "sunTint": "#F7FAFF", "fogTint": "#F0F7FF", "dew": 0, "snowBase": 0.55, "meltPerHour": 0.015, "tempMeanC": -3, "tempSwingC": 4.5,
       "weights": { "clear": 26, "hazy": 2, "cloudy": 16, "overcast": 18, "fog": 10, "rain": 4, "storm": 0, "snow": 24 } }
   ],
   "weather": [

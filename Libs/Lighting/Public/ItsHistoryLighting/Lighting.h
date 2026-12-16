@@ -63,6 +63,8 @@ struct SeasonParams {
   double dew = 0.0;            // ground wetness at dawn, dries in sun
   double snowBase = 0.0;       // snow lying on the ground at dawn
   double meltPerHour = 0.0;    // snow cover lost per sunny hour
+  double tempMeanC = 10.0;     // air temperature, degrees C, halfway between night low and day high
+  double tempSwingC = 5.0;     // half the day-night range (clear sky)
   double weights[size_t(Weather::Count)] = {}; // chance of each weather, any scale
 };
 
@@ -113,6 +115,13 @@ struct Config {
   double blizzardGust = 0.1;        // gusts swing blizzard wind by +-half this
   double floodRain = 0.6;           // a sim flood rains at least this hard (after noise)
   double floodCloud = 0.95;         // and the sky is at least this cloudy
+  // Air temperature (VFX breath fog, NPC life coats, Audio): season mean +- swing by sun height.
+  double tempSunLowDeg = -6.0;      // sun at or below this = night low ...
+  double tempSunHighDeg = 30.0;     // ... at or above this = day high
+  double tempCloudDamp = 0.6;       // full cloud shrinks the day-night swing by this share
+  double tempRainC = -2.0;          // full rain cools by this much
+  double tempSnowCapC = 0.5;        // falling snow pulls the air toward this (never warmer)
+  double tempBlizzardC = -6.0;      // a sim blizzard cools by this much more
   std::vector<SunKey> sunKeys;
   std::vector<SeasonParams> seasons;   // Spring, Summer, Autumn, Winter
   std::vector<WeatherParams> weather;  // one per Weather, in enum order
@@ -186,6 +195,8 @@ struct LightState {
   double rain = 0.0, snow = 0.0, fog = 0.0, wind = 0.0, windDirDeg = 0.0, lightning = 0.0;
   // Surfaces (MPC_ITH_World Wet / Snow)
   double wet = 0.0, puddles = 0.0, snowCover = 0.0;
+  // Air temperature, degrees C (breath fog below ~7, frost, coats)
+  double airTempC = 10.0;
 };
 
 LightState evaluate(const Config& c, const Input& in);

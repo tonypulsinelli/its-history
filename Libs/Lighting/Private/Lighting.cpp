@@ -140,6 +140,8 @@ SeasonParams lerp(const SeasonParams& a, const SeasonParams& b, double t) {
   o.mieScale = lerp(a.mieScale, b.mieScale, t);
   o.sunTint = lerp(a.sunTint, b.sunTint, t);
   o.fogTint = lerp(a.fogTint, b.fogTint, t);
+  o.tempMeanC = lerp(a.tempMeanC, b.tempMeanC, t);
+  o.tempSwingC = lerp(a.tempSwingC, b.tempSwingC, t);
   return o;
 }
 
@@ -460,6 +462,14 @@ LightState evaluate(const Config& c, const Input& in) {
   o.wet = g.wet;
   o.snowCover = g.snow;
   o.puddles = smoothstep(c.puddleStart, 1.0, g.wet);
+
+  // Air temperature: season mean, swung by sun height (less under cloud), cooled by rain and snow.
+  const double day = smoothstep(c.tempSunLowDeg, c.tempSunHighDeg, o.sunElevDeg) * 2.0 - 1.0;
+  double air = sp.tempMeanC + sp.tempSwingC * day * (1.0 - c.tempCloudDamp * o.cloudCover);
+  air += c.tempRainC * o.rain;
+  if (today.blizzard) air += c.tempBlizzardC * (1.0 - t);
+  if (air > c.tempSnowCapC) air = lerp(air, c.tempSnowCapC, o.snow);
+  o.airTempC = air;
   return o;
 }
 

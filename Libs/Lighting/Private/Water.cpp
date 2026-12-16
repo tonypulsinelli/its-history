@@ -186,6 +186,8 @@ WaterInput waterInputFor(const Input& in, const Config* lighting) {
   w.playedDay = in.playedDay;
   w.forceSeason = in.forceSeason;
   w.forceWeather = in.forceWeather;
+  w.simFlood = in.simFlood;
+  w.simStorm = in.simStorm;
   w.lighting = lighting;
   return w;
 }
@@ -207,6 +209,8 @@ WaterState evaluateWater(const WaterConfig& c, const LightState& outdoor, const 
   li.playedDay = in.playedDay;
   li.forceSeason = in.forceSeason;
   li.forceWeather = in.forceWeather;
+  li.simStorm = in.simStorm;
+  li.simFlood = in.simFlood;
   li.clockHour = wrap24(lc.dawnClockHour);
   const LightState dawn = evaluate(lc, li);
   double runoff = 0.0, thaw = 0.0, prevSnow = dawn.snowCover;

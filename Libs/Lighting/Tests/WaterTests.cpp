@@ -81,6 +81,20 @@ static void testIce() {
   CHECK(water(at(3, dawnClock(3)), false, noIce).roar > dawn.roar);
 }
 
+static void testSimStorm() {
+  // A summer sim storm (no forced weather): its all-day rain swells the Falls by afternoon.
+  for (uint64_t seed = 1; seed <= 4; ++seed) {
+    Input storm = at(1, 16.0, -1, seed, 1);
+    storm.simStorm = true;
+    const WaterInput wi = waterInputFor(storm, &light());
+    CHECK(wi.simStorm && !wi.simFlood);
+    const WaterState s = evaluateWater(defaultWaterConfig(), evaluate(light(), storm), wi);
+    const WaterState calm = water(at(1, 16.0, int(Weather::Clear), seed, 1));
+    CHECK(s.runoff > 1.0 && calm.runoff == 0.0);
+    CHECK(s.fallsFlow > calm.fallsFlow + 0.1 && s.turbidity > calm.turbidity + 0.15);
+  }
+}
+
 static void testRain() {
   // A spring rain day: before the front the river is at its baseline; after it, muddier and fuller.
   int tried = 0;
@@ -189,7 +203,7 @@ static void testConfig() {
 int main(int argc, char** argv) {
   const char* filter = argc > 1 ? argv[1] : "";
   struct { const char* name; void (*fn)(); } tests[] = {
-      {"seasons", testSeasons}, {"ice", testIce},     {"rain", testRain},           {"flood", testFlood},
+      {"seasons", testSeasons}, {"ice", testIce},     {"rain", testRain}, {"simstorm", testSimStorm}, {"flood", testFlood},
       {"mist", testMistAndRainbow}, {"determinism", testDeterminism}, {"config", testConfig},
   };
   for (auto& t : tests) {

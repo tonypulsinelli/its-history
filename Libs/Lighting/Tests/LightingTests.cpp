@@ -256,6 +256,30 @@ static void testSimWeather() {
   CHECK(sameState(r1, r2));
 }
 
+static void testAirTemp() {
+  const Config& c = defaultConfig();
+  const double noon = noonClockHour(c);
+  auto temp = [&](int season, double clock, int weather) { return evaluate(c, at(season, clock, weather)).airTempC; };
+  // Summer noon is warm, winter noon is cold, nights are colder than days.
+  CHECK(temp(1, noon, int(Weather::Clear)) > 24.0);
+  CHECK(temp(3, noon, int(Weather::Clear)) < 3.0);
+  for (int s = 0; s < 4; ++s) CHECK(temp(s, noon, int(Weather::Clear)) > temp(s, 3.0, int(Weather::Clear)) + 4.0);
+  // Breath-fog weather (< 7 C): every winter hour, spring and autumn small hours; never a summer afternoon.
+  for (double h = 0.0; h < 24.0; h += 0.5) CHECK(temp(3, h, int(Weather::Clear)) < 7.0);
+  CHECK(temp(0, 4.0, int(Weather::Clear)) < 7.0 && temp(2, 4.0, int(Weather::Clear)) < 7.0);
+  CHECK(temp(1, 15.0, int(Weather::Clear)) > 20.0);
+  // Cloud narrows the swing; a sim blizzard is bitter.
+  CHECK(temp(1, noon, int(Weather::Overcast)) < temp(1, noon, int(Weather::Clear)));
+  CHECK(temp(3, noon, int(Weather::Overcast)) > temp(3, 3.0, int(Weather::Clear)));
+  for (uint64_t seed = 1; seed <= 4; ++seed) {
+    Input in = at(3, noon, -1);
+    in.worldSeed = seed;
+    in.simStorm = true;
+    const LightState b = evaluate(c, in);
+    CHECK(b.snow > 0.5 && b.airTempC < -6.0);
+  }
+}
+
 static void testSeasonBlend() {
   const Config c = defaultConfig();
   // Played day 3 is winter; in its last hours (clock 2..5) it blends toward spring.
@@ -305,7 +329,7 @@ int main(int argc, char** argv) {
   struct { const char* name; void (*fn)(); } tests[] = {
       {"math", testMath},           {"sun_path", testSunPath},       {"light_script", testLightScript},
       {"weather", testWeather},     {"season_blend", testSeasonBlend}, {"config", testConfigRoundTrip},
-      {"sim_weather", testSimWeather},
+      {"sim_weather", testSimWeather}, {"air_temp", testAirTemp},
   };
   for (auto& t : tests) {
     if (*filter && !std::strstr(t.name, filter)) continue;
