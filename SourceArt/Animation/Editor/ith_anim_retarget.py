@@ -129,10 +129,19 @@ skeleton_of = _skeleton_of
 _skeleton_of_anim = _skeleton_of
 
 
+# Roles that are never catalog clips: their retargeted copy keeps its source tag
+# (AS_IH_AS_UAL_loco_crawl__block), so the game's FindClip can never pick it up.
+NON_CATALOG_ROLES = ("__block",)
+
+
 def catalog_name(name: str, prefix: str, strip: str) -> str:
     """AS_IH_AS_MX_<row>__a -> AS_IH_<row>; other roles keep their __<role>
-    (the catalog looks up AS_IH_<row> and AS_IH_<row>__<stage>)."""
-    if not name.startswith(prefix + strip):
+    (AS_IH_<row>__b). The catalog (UIHAnimCatalogSubsystem::FindClip) looks up
+    AS_IH_<row>__<stage> / AS_IH_<row> for role a (Initiator) and
+    AS_IH_<row>__b__<stage> / AS_IH_<row>__b for role b (Partner) of a
+    paired/group row; side b never falls back to side a's clip. Blocking-only
+    roles (__block) are not renamed at all."""
+    if not name.startswith(prefix + strip) or name.endswith(NON_CATALOG_ROLES):
         return name
     rest = name[len(prefix + strip):]
     if rest.endswith("__a"):

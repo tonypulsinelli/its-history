@@ -2357,6 +2357,8 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 	OpenScreen(EIhScreen::Hud);
 	RefreshAll();
 	ApplyFallbackInput();
+	// ih.ui.hud hide lasts across a rebuilt layout (the new layer starts shown).
+	ApplyHudHidden();
 	// The new layout is up: cards held for the old one may show (TickMenuCover holds them again under a menu).
 	if (GameplayBridge)
 	{
@@ -2589,6 +2591,56 @@ void UIhUISubsystem::SetMenuCover(bool bCover)
 	if (GameplayBridge)
 	{
 		GameplayBridge->SetHeld(bCover || bMomentsHeld);
+	}
+	// Uncovering restores what the HUD layer had; a hidden HUD stays hidden.
+	ApplyHudHidden();
+}
+
+void UIhUISubsystem::SetHudHidden(bool bHide)
+{
+	if (bHudHidden == bHide)
+	{
+		return;
+	}
+	bHudHidden = bHide;
+	UE_LOG(LogItsHistoryUI, Display, TEXT("IH_UI_HUD %s"), bHide ? TEXT("hidden") : TEXT("shown"));
+	ApplyHudHidden();
+}
+
+void UIhUISubsystem::ApplyHudHidden()
+{
+	UCommonActivatableWidgetStack* Stack = PrimaryLayout ? PrimaryLayout->GetLayer(EIhUILayer::Game) : nullptr;
+	if (!Stack)
+	{
+		return;
+	}
+	// Under a menu cover the layer is already collapsed: change what the cover restores.
+	const ESlateVisibility Current = bMenuCover ? CoveredLayerVisibility[0] : Stack->GetVisibility();
+	if (bHudHidden)
+	{
+		if (Current != ESlateVisibility::Collapsed)
+		{
+			HudShownVisibility = Current;
+			if (bMenuCover)
+			{
+				CoveredLayerVisibility[0] = ESlateVisibility::Collapsed;
+			}
+			else
+			{
+				Stack->SetVisibility(ESlateVisibility::Collapsed);
+			}
+		}
+	}
+	else if (Current == ESlateVisibility::Collapsed)
+	{
+		if (bMenuCover)
+		{
+			CoveredLayerVisibility[0] = HudShownVisibility;
+		}
+		else
+		{
+			Stack->SetVisibility(HudShownVisibility);
+		}
 	}
 }
 

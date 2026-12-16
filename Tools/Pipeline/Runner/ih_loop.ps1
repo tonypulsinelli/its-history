@@ -1,4 +1,4 @@
-# It's History build runner loop, v2 (a game by Apoth/TP). Owner: Pipeline (PIP-03), installed by Slice.
+# It's History build runner loop, v3 (a game by Apoth/TP). Owner: Pipeline (PIP-03/05/06), installed by Slice.
 #
 # Inputs (both in logs\):
 #   build-request.txt  ONE step name, exactly as in v1. It runs before anything queued. stop_loop stops the loop.
@@ -25,6 +25,7 @@
 #   - while a step runs, RAM over max_used_pct for over_sec (60) stops its process tree: exit=92. The next
 #     runs then size themselves 30% smaller (tools\limits-shrink.txt), growing back 10% per clean heavy step.
 #   All settings are numbers in tools\caps.txt ("key=value").
+# Parallel jobs (v3, PIP-06): see the scheduler block below and Tools/Pipeline/README.md.
 # Exit codes: a step fails if its process exits non-zero OR the first line of the result file it wrote
 # during this run reads exit=N with N not 0 (most steps report through that file).
 param(
@@ -42,8 +43,7 @@ $script:RunLog = Join-Path $script:Logs 'runner.txt'
 $script:Status = Join-Path $script:Logs 'runner-status.json'
 $script:DefaultCapMin = 180
 $script:History = @()
-$script:CurrentJob = $null
-$script:Waiting = $null
+$script:OverSince = $null
 $script:WaitPollSec = 15
 
 function Log($m) { Add-Content -Path $script:RunLog -Value ("{0} [loop] {1}" -f (Get-Date -Format 'HH:mm:ss'), $m) }
@@ -67,7 +67,7 @@ function Get-Cap($name) { return Get-Setting $name $script:DefaultCapMin }
 
 # Steps that start no Unreal process and use little memory: they skip the memory guard.
 function Get-LightSteps {
-  return @('loggrep', 'sync', 'unpack', 'close_editor', 'enginefile', 'listdl', 'findfab', 'wait_no_editor')
+  return @('loggrep', 'close_editor', 'enginefile', 'listdl', 'findfab', 'wait_no_editor')
 }
 
 # Overridable in tests. Physical memory in GB: @{ free = ...; total = ... }, or $null if unknown.
@@ -98,23 +98,6 @@ function Get-BlockReason {
     if ($used -gt $start) { return ('RAM {0:N0}% used, starts under {1}%' -f $used, $start) }
   }
   return $null
-}
-
-# Waits until a heavy step may start. Returns $null, or the reason it gave up.
-function Wait-ForResources($name) {
-  if ((Get-LightSteps) -contains $name) { return $null }
-  $t0 = Get-Date
-  $maxMin = Get-Setting 'wait_max_min' 120
-  $last = $null
-  while ($true) {
-    $why = Get-BlockReason
-    if (-not $why) { if ($last) { Log "wait $name over" }; return $null }
-    if ($why -ne $last) { Log "wait $name ($why)"; $last = $why }
-    $script:Waiting = $why
-    Write-Status ([ordered]@{ job = $script:CurrentJob; step = $name; waiting = $why; started = $t0.ToString('s') })
-    if (((Get-Date) - $t0).TotalMinutes -ge $maxMin) { return $why }
-    Start-Sleep -Milliseconds ([int]($script:WaitPollSec * 1000))
-  }
 }
 
 function Get-Shrink {
@@ -211,70 +194,6 @@ function Get-QueueFiles {
   return @(Get-ChildItem -Path $script:Queue -File -Filter '*.txt' | Sort-Object Name)
 }
 
-# Runs one step like v1 does. Returns its exit code.
-function Invoke-Step($name) {
-  $res = Join-Path $script:Logs ($name + '.result.txt')
-  $bat = Join-Path $Tools ($name + '.bat')
-  if (-not (Test-Path $bat -PathType Leaf)) { Log "no such step $name"; return 127 }
-  if ($name -like 'build*' -and (Test-EditorOpen)) {
-    Log "run $name"
-    Set-Content $res 'exit=90 editor open'
-    Log "done $name exit=90"
-    return 90
-  }
-  $why = Wait-ForResources $name
-  if ($why) {
-    Log "run $name"
-    Set-Content $res "exit=91 gave up waiting ($why)"
-    Log "done $name exit=91"
-    return 91
-  }
-  Log "run $name"
-  $t0 = Get-Date
-  $cap = Get-Cap $name
-  $maxPct = Get-Setting 'max_used_pct' 75
-  $overSec = Get-Setting 'over_sec' 60
-  $lowSince = $null
-  $light = (Get-LightSteps) -contains $name
-  if (-not $light) { try { Write-UnrealLimits } catch { Log "limits failed: $_" } }
-  $p = $null
-  try { $p = Start-StepProcess $bat } catch { Log "start failed: $_" }
-  if ($null -eq $p) { Set-Content $res 'exit=126 could not start'; Log "done $name exit=126"; return 126 }
-  $null = $p.Handle  # without this, ExitCode can come back empty
-  while (-not $p.HasExited) {
-    if (((Get-Date) - $t0).TotalMinutes -ge $cap) {
-      Stop-StepTree $p
-      Set-Content $res "exit=124 capped after $cap min"
-      Log "done $name exit=124"
-      return 124
-    }
-    if (-not $light) {
-      $m = Get-MemoryGB
-      if ($m -and (Get-UsedPct $m) -gt $maxPct) {
-        if (-not $lowSince) { $lowSince = Get-Date; Log ("RAM over $maxPct% during $name ({0:N0}%)" -f (Get-UsedPct $m)) }
-        elseif (((Get-Date) - $lowSince).TotalSeconds -ge $overSec) {
-          Stop-StepTree $p
-          Set-Shrink ((Get-Shrink) * 0.7)
-          Set-Content $res ("exit=92 stopped: RAM over $maxPct% for $overSec s; next runs use fewer workers")
-          Log "done $name exit=92"
-          return 92
-        }
-      } else { $lowSince = $null }
-    }
-    Start-Sleep -Milliseconds 500
-  }
-  $p.WaitForExit()
-  $rc = $p.ExitCode
-  if ($null -eq $rc) { $rc = 0 }
-  if ($rc -eq 0 -and (Test-Path $res) -and (Get-Item $res).LastWriteTime -ge $t0.AddSeconds(-2)) {
-    $first = (Get-Content $res -TotalCount 1)
-    if ($first -match '^exit=(-?\d+)') { $rc = [int]$Matches[1] }
-  }
-  if ($rc -eq 0 -and -not $light) { Set-Shrink ((Get-Shrink) * 1.1) }
-  Log ("done $name exit=" + $rc)
-  return $rc
-}
-
 function Move-Bounded($file, $dir, $keep) {
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   Move-Item -Force $file.FullName (Join-Path $dir $file.Name)
@@ -282,34 +201,312 @@ function Move-Bounded($file, $dir, $keep) {
   foreach ($o in $old) { Remove-Item $o.FullName -Force }
 }
 
-# Runs one queued job file. Returns the job's history entry.
-function Invoke-Job($file) {
-  $name = $file.Name
-  if ($name -notmatch '^[1-5]-\d{14}-[A-Za-z0-9_-]{1,80}\.txt$') {
-    Log "rejected job $name (bad name)"; Move-Bounded $file (Join-Path $script:Queue 'rejected') 50; return $null
+# ---------------------------------------------------------------------------------------------
+# v3 scheduler (PIP-06): several jobs at once under the RAM ceiling.
+# A step's class comes from tools\steps.txt ("name=shared,30", "name=exclusive", "name=light"):
+#   light      starts no Unreal process; never gated (loggrep, sync of logs, close_editor...).
+#   exclusive  runs alone: nothing else of ours runs beside it, and it waits for foreign Unreal
+#              processes to end. Every step not listed is exclusive, so v2 behaviour is the default.
+#              build*, sync*, unpack* and package* are always exclusive: they change the one shared tree
+#              in C:\ItsHistory or relink DLLs a running editor or game holds.
+#   shared     may overlap other shared steps. The number is its expected RAM peak in percentage
+#              points (MetaHuman editor ~30, -game shots ~10). Only list a step as shared once it
+#              reads its inputs per job (%IH_JOB%) and writes its result to %IH_RESULT%.
+# Jobs: one per studio at a time (the studio is the 3rd part of the job name), at most max_jobs (3).
+# A step starts only if RAM use + the peaks of steps started in the last ramp_sec (180) + its own peak
+# stays under max_used_pct, and RAM use itself is under max_used_pct - start_margin_pct.
+# Over max_used_pct for over_sec: the NEWEST running step is stopped (exit=92). If other jobs were running,
+# its job goes back in the queue once from that step ("# requeued"); limits shrink 30% either way.
+# Each step gets IH_JOB (job name without .txt) and IH_RESULT (logs\jobs\<job>\<step>.result.txt).
+# ---------------------------------------------------------------------------------------------
+$script:Running = @()       # jobs with a step running: hashtables (see New-JobState)
+$script:Waiting = @{}       # job file name -> time it first waited
+$script:Stopping = $false
+
+function Get-StepClass($name) {
+  if ((Get-LightSteps) -contains $name) { return @{ class = 'light'; est = 0 } }
+  $f = Join-Path $Tools 'steps.txt'
+  # Steps that change the shared tree in C:\ItsHistory or relink its DLLs always run alone.
+  $treeStep = ($name -like 'build*') -or ($name -like 'sync*') -or ($name -like 'unpack*') -or ($name -like 'package*')
+  if ((-not $treeStep) -and (Test-Path $f)) {
+    foreach ($l in Get-Content $f) {
+      if ($l -match '^\s*([A-Za-z0-9_-]+)\s*=\s*(shared|exclusive|light)\s*(,\s*(\d+))?\s*$' -and $Matches[1] -eq $name) {
+        $est = 20; if ($Matches[4]) { $est = [int]$Matches[4] }
+        if ($Matches[2] -eq 'light') { $est = 0 }
+        return @{ class = $Matches[2]; est = $est }
+      }
+    }
   }
-  $steps = @(Get-Content $file.FullName | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
-  $bad = @($steps | Where-Object { -not (Test-StepName $_) -or $_ -eq 'stop_loop' })
-  if ($steps.Count -eq 0 -or $steps.Count -gt 12 -or $bad.Count -gt 0) {
-    Log "rejected job $name (needs 1-12 plain step names)"; Move-Bounded $file (Join-Path $script:Queue 'rejected') 50; return $null
+  return @{ class = 'exclusive'; est = 0 }
+}
+
+function Get-JobStudio($jobName) {
+  $parts = $jobName -split '-'
+  if ($parts.Count -ge 3) { return $parts[2] }
+  return $jobName
+}
+
+function Get-ResultPath($job, $step) { return Join-Path (Join-Path (Join-Path $script:Logs 'jobs') $job) ($step + '.result.txt') }
+
+function Set-StepResult($js, $text) {
+  # The loop's own verdicts (90/91/92/124/126) go to both the per-job and the v1 result file.
+  $r = Get-ResultPath $js.id $js.steps[$js.idx]
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $r) | Out-Null
+  Set-Content $r $text
+  Set-Content (Join-Path $script:Logs ($js.steps[$js.idx] + '.result.txt')) $text
+}
+
+function New-JobState($file, $steps, $isRequest) {
+  $id = [IO.Path]::GetFileNameWithoutExtension($file)
+  return @{ file = $file; id = $id; steps = $steps; idx = 0; proc = $null; started = $null; jobStart = (Get-Date)
+    studio = (Get-JobStudio $id); request = $isRequest; results = @(); exit = 0; failed = $null; cls = $null
+    waitSince = $null; overSince = $null; requeued = $false }
+}
+
+# Ramping RAM (percentage points) of our steps that started recently and may not have peaked yet.
+function Get-RampPct {
+  $ramp = Get-Setting 'ramp_sec' 180
+  $sum = 0
+  foreach ($j in $script:Running) {
+    if ($j.proc -and $j.started -and ((Get-Date) - $j.started).TotalSeconds -lt $ramp) { $sum += $j.cls.est }
   }
-  Log ("job ${name}: " + ($steps -join ' '))
-  $t0 = Get-Date
-  $results = @()
-  $exit = 0; $failed = $null
-  $script:CurrentJob = $name
-  foreach ($s in $steps) {
-    Write-Status ([ordered]@{ job = $name; step = $s; steps = $steps; started = $t0.ToString('s') })
-    $rc = Invoke-Step $s
-    $results += "$s exit=$rc"
-    if ($rc -ne 0) { $exit = $rc; $failed = $s; break }
+  return $sum
+}
+
+# Why the next step of job $js can't start now, or $null. $cls from Get-StepClass.
+function Get-AdmitBlock($js, $cls) {
+  $others = @($script:Running | Where-Object { $_ -ne $js -and $_.proc })
+  if ($cls.class -eq 'light') { return $null }
+  if (@($others | Where-Object { $_.cls.class -eq 'exclusive' }).Count -gt 0) { return 'an exclusive step is running' }
+  if ($cls.class -eq 'exclusive') {
+    if ($others.Count -gt 0) { return 'exclusive step waits for running jobs to finish' }
+    return Get-BlockReason
   }
-  $entry = [ordered]@{ job = $name; steps = ($steps -join ' '); exit = $exit; failed_step = $failed
-    minutes = [Math]::Round(((Get-Date) - $t0).TotalMinutes, 1); finished = (Get-Date).ToString('s') }
-  Log ("job $name done exit=$exit")
-  Add-Content -Path $file.FullName -Value (@('# results') + ($results | ForEach-Object { "# $_" }))
-  Move-Bounded $file (Join-Path $script:Queue 'done') 50
-  return $entry
+  $m = Get-MemoryGB
+  if ($m) {
+    $max = Get-Setting 'max_used_pct' 75
+    $used = Get-UsedPct $m
+    $start = $max - (Get-Setting 'start_margin_pct' 5)
+    if ($used -gt $start) { return ('RAM {0:N0}% used, starts under {1}%' -f $used, $start) }
+    $proj = $used + (Get-RampPct) + $cls.est
+    if ($proj -gt $max) { return ('projected RAM {0:N0}% (now {1:N0}% + starting {2} + this {3}) over {4}%' -f $proj, $used, (Get-RampPct), $cls.est, $max) }
+  }
+  return $null
+}
+
+function Start-JobStep($js) {
+  $name = $js.steps[$js.idx]
+  $bat = Join-Path $Tools ($name + '.bat')
+  if (-not (Test-Path $bat -PathType Leaf)) { Log "no such step $name"; Complete-JobStep $js 127; return }
+  if ($js.cls.class -eq 'exclusive' -and $name -like 'build*' -and (Test-EditorOpen)) {
+    Log "run $name"; Set-StepResult $js 'exit=90 editor open'; Log "done $name exit=90"; Complete-JobStep $js 90; return
+  }
+  Log "run $name"
+  if ($js.cls.class -ne 'light') { try { Write-UnrealLimits } catch { Log "limits failed: $_" } }
+  $res = Get-ResultPath $js.id $name
+  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $res) | Out-Null
+  if (Test-Path $res) { Remove-Item $res -Force }
+  $env:IH_JOB = $js.id
+  $env:IH_RESULT = $res
+  $p = $null
+  try { $p = Start-StepProcess $bat } catch { Log "start failed: $_" }
+  if ($null -eq $p) { Set-StepResult $js 'exit=126 could not start'; Log "done $name exit=126"; Complete-JobStep $js 126; return }
+  $null = $p.Handle  # without this, ExitCode can come back empty
+  $js.proc = $p; $js.started = Get-Date; $js.waitSince = $null
+}
+
+# Records a finished step; advances the job or finishes it.
+function Complete-JobStep($js, $rc) {
+  $name = $js.steps[$js.idx]
+  $js.results += "$name exit=$rc"
+  $js.proc = $null
+  if ($rc -ne 0) { $js.exit = $rc; $js.failed = $name; Close-Job $js; return }
+  $js.idx++
+  if ($js.idx -ge $js.steps.Count) { Close-Job $js }
+}
+
+function Close-Job($js) {
+  $script:Running = @($script:Running | Where-Object { $_ -ne $js })
+  $entry = [ordered]@{ job = $(if ($js.request) { 'build-request.txt' } else { $js.id + '.txt' })
+    steps = ($js.steps -join ' '); exit = $js.exit; failed_step = $js.failed
+    minutes = [Math]::Round(((Get-Date) - $js.jobStart).TotalMinutes, 1); finished = (Get-Date).ToString('s') }
+  if (-not $js.request) {
+    Log ("job " + $entry.job + " done exit=" + $js.exit)
+    if ($js.file -and (Test-Path $js.file)) {
+      Add-Content -Path $js.file -Value (@('# results') + ($js.results | ForEach-Object { "# $_" }))
+      Move-Bounded (Get-Item $js.file) (Join-Path $script:Queue 'done') 50
+    }
+  }
+  Add-History $entry
+}
+
+function Read-StepExit($js) {
+  $name = $js.steps[$js.idx]
+  $p = $js.proc
+  $p.WaitForExit()
+  $rc = $p.ExitCode
+  if ($null -eq $rc) { $rc = 0 }
+  if ($rc -eq 0) {
+    $per = Get-ResultPath $js.id $name
+    $legacy = Join-Path $script:Logs ($name + '.result.txt')
+    $src = $null
+    if (Test-Path $per) { $src = $per }
+    elseif ($js.cls.class -ne 'shared' -and (Test-Path $legacy) -and (Get-Item $legacy).LastWriteTime -ge $js.started.AddSeconds(-2)) { $src = $legacy }
+    if ($src) {
+      $first = (Get-Content $src -TotalCount 1)
+      if ($first -match '^exit=(-?\d+)') { $rc = [int]$Matches[1] }
+    }
+  }
+  return $rc
+}
+
+function Stop-JobStep($js, $rc, $text) {
+  Stop-StepTree $js.proc
+  Set-StepResult $js $text
+  Log ("done " + $js.steps[$js.idx] + " exit=$rc")
+}
+
+# Puts the rest of a stopped job back in the queue once, from the step that was stopped.
+function Requeue-Job($js) {
+  $rest = @($js.steps[$js.idx..($js.steps.Count - 1)])
+  $name = [IO.Path]::GetFileName($js.file)
+  if ($js.request) { $name = '1-' + (Get-Date -Format 'yyyyMMddHHmmss') + '-request-retry.txt' }
+  elseif (Test-Path $js.file) {
+    # The stopped run goes to done\ with its results; the same name comes back with the steps left.
+    Add-Content -Path $js.file -Value (@('# results') + ($js.results | ForEach-Object { "# $_" }) + @('# ' + $js.steps[$js.idx] + ' exit=92 (stopped, requeued)'))
+    Move-Bounded (Get-Item $js.file) (Join-Path $script:Queue 'done') 50
+  }
+  $js.file = $null
+  $dest = Join-Path $script:Queue $name
+  Set-Content -Path $dest -Value (@('# requeued after RAM stop') + $rest)
+  Log ("requeued $name from " + $rest[0])
+}
+
+# One scheduler tick: reap finished steps, enforce caps and the RAM ceiling, start what may start.
+function Invoke-Tick {
+  $did = $false
+  # 1. finished or capped steps
+  foreach ($js in @($script:Running)) {
+    if (-not $js.proc) { continue }
+    $name = $js.steps[$js.idx]
+    if ($js.proc.HasExited) {
+      $rc = Read-StepExit $js
+      if ($rc -eq 0 -and $js.cls.class -ne 'light') { Set-Shrink ((Get-Shrink) * 1.1) }
+      Log ("done $name exit=" + $rc)
+      Complete-JobStep $js $rc
+      $did = $true
+      continue
+    }
+    $cap = Get-Cap $name
+    if (((Get-Date) - $js.started).TotalMinutes -ge $cap) {
+      Stop-JobStep $js 124 "exit=124 capped after $cap min"
+      Complete-JobStep $js 124
+      $did = $true
+    }
+  }
+  # 2. RAM ceiling: stop only the newest heavy step
+  $heavy = @($script:Running | Where-Object { $_.proc -and $_.cls.class -ne 'light' })
+  if ($heavy.Count -gt 0) {
+    $m = Get-MemoryGB
+    $max = Get-Setting 'max_used_pct' 75
+    if ($m -and (Get-UsedPct $m) -gt $max) {
+      if (-not $script:OverSince) { $script:OverSince = Get-Date; Log ("RAM over $max% ({0:N0}%) with {1} step(s) running" -f (Get-UsedPct $m), $heavy.Count) }
+      elseif (((Get-Date) - $script:OverSince).TotalSeconds -ge (Get-Setting 'over_sec' 60)) {
+        $newest = $heavy | Sort-Object { $_.started } -Descending | Select-Object -First 1
+        $alone = ($heavy.Count -eq 1)
+        Stop-JobStep $newest 92 ("exit=92 stopped: RAM over $max% for $(Get-Setting 'over_sec' 60) s; " + $(if ($alone) { 'next runs use fewer workers' } else { 'newest job stopped and requeued' }))
+        Set-Shrink ((Get-Shrink) * 0.7)
+        if (-not $alone -and -not $newest.requeued) { Requeue-Job $newest }
+        Complete-JobStep $newest 92
+        $script:OverSince = $null
+        $did = $true
+      }
+    } else { $script:OverSince = $null }
+  }
+  # 3. next steps of running jobs
+  foreach ($js in @($script:Running)) {
+    if ($js.proc) { continue }
+    $js.cls = Get-StepClass $js.steps[$js.idx]
+    $why = Get-AdmitBlock $js $js.cls
+    if (-not $why) { Start-JobStep $js; $did = $true; continue }
+    if (-not $js.waitSince) { $js.waitSince = Get-Date; Log ("wait " + $js.steps[$js.idx] + " ($why)") }
+    elseif (((Get-Date) - $js.waitSince).TotalMinutes -ge (Get-Setting 'wait_max_min' 120)) {
+      Log ("run " + $js.steps[$js.idx]); Set-StepResult $js "exit=91 gave up waiting ($why)"; Log ("done " + $js.steps[$js.idx] + " exit=91")
+      Complete-JobStep $js 91; $did = $true
+    }
+  }
+  if ($script:Stopping) { return $did }
+  # 4. new jobs: the v1 request file first, then the queue in order. A waiting head-of-queue
+  #    exclusive job stops later jobs from starting, so it can't starve.
+  $maxJobs = Get-Setting 'max_jobs' 3
+  if (Test-Path $script:Req) {
+    $name = $null
+    try { $name = (Get-Content -Path $script:Req -Raw).Trim() } catch { Log "read failed: $_" }
+    if ($name -eq 'stop_loop') { Remove-Item $script:Req -Force; Log 'stopping'; $script:Stopping = $true; return $true }
+    if ($name -and -not (Test-StepName $name)) { Remove-Item $script:Req -Force; Log ("refused bad name " + $name.Substring(0, [Math]::Min(80, $name.Length))); return $true }
+    if ($name) {
+      $js = New-JobState ('0-00000000000000-request-' + $name + '.txt') @($name) $true
+      $js.cls = Get-StepClass $name
+      if ($script:Running.Count -lt $maxJobs -and -not (Get-AdmitBlock $js $js.cls)) {
+        Remove-Item $script:Req -Force
+        $script:Waiting.Remove('request')
+        $script:Running += $js
+        Start-JobStep $js
+        return $true
+      }
+      if (-not $script:Waiting.ContainsKey('request')) { $script:Waiting['request'] = Get-Date; Log ("wait $name (" + (Get-AdmitBlock $js $js.cls) + ")") }
+      elseif (((Get-Date) - $script:Waiting['request']).TotalMinutes -ge (Get-Setting 'wait_max_min' 120)) {
+        $why = Get-AdmitBlock $js $js.cls
+        Remove-Item $script:Req -Force; $script:Waiting.Remove('request')
+        $script:Running += $js; Log "run $name"; Set-StepResult $js "exit=91 gave up waiting ($why)"; Log "done $name exit=91"; Complete-JobStep $js 91
+      }
+      return $did   # the request file waits at the head; nothing queued jumps it
+    }
+  }
+  foreach ($f in Get-QueueFiles) {
+    if ($script:Running.Count -ge $maxJobs) { break }
+    $fname = $f.Name
+    if (@($script:Running | Where-Object { -not $_.request -and ($_.id + '.txt') -eq $fname }).Count) { continue }
+    if ($fname -notmatch '^[1-5]-\d{14}-[A-Za-z0-9_-]{1,80}\.txt$') {
+      Log "rejected job $fname (bad name)"; Move-Bounded $f (Join-Path $script:Queue 'rejected') 50; $did = $true; continue
+    }
+    $steps = @(Get-Content $f.FullName | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
+    $bad = @($steps | Where-Object { -not (Test-StepName $_) -or $_ -eq 'stop_loop' })
+    if ($steps.Count -eq 0 -or $steps.Count -gt 12 -or $bad.Count -gt 0) {
+      Log "rejected job $fname (needs 1-12 plain step names)"; Move-Bounded $f (Join-Path $script:Queue 'rejected') 50; $did = $true; continue
+    }
+    $js = New-JobState $f.FullName $steps $false
+    $js.requeued = [bool](Select-String -Path $f.FullName -Pattern '^# requeued' -Quiet)
+    if (@($script:Running | Where-Object { $_.studio -eq $js.studio }).Count) { continue }   # one job per studio
+    $js.cls = Get-StepClass $steps[0]
+    $why = Get-AdmitBlock $js $js.cls
+    if (-not $why) {
+      $script:Waiting.Remove($fname)
+      Log ("job ${fname}: " + ($steps -join ' '))
+      $script:Running += $js
+      Start-JobStep $js
+      $did = $true
+      continue
+    }
+    if (-not $script:Waiting.ContainsKey($fname)) { $script:Waiting[$fname] = Get-Date; Log "wait job $fname ($why)" }
+    elseif (((Get-Date) - $script:Waiting[$fname]).TotalMinutes -ge (Get-Setting 'wait_max_min' 120)) {
+      $script:Waiting.Remove($fname)
+      Log ("job ${fname}: " + ($steps -join ' '))
+      $script:Running += $js
+      Log ("run " + $steps[0]); Set-StepResult $js "exit=91 gave up waiting ($why)"; Log ("done " + $steps[0] + " exit=91")
+      Complete-JobStep $js 91; $did = $true
+      continue
+    }
+    if ($js.cls.class -eq 'exclusive') { break }   # don't let later jobs starve a waiting exclusive job
+  }
+  return $did
+}
+
+function Get-RunningStatus {
+  return @($script:Running | ForEach-Object {
+    [ordered]@{ job = $_.id; step = $_.steps[$_.idx]; class = $(if ($_.cls) { $_.cls.class } else { $null })
+      est_pct = $(if ($_.cls) { $_.cls.est } else { 0 }); started = $(if ($_.started) { $_.started.ToString('s') } else { $null })
+      waiting = [bool]$_.waitSince; steps = ($_.steps -join ' ') } })
 }
 
 function Add-History($entry) {
@@ -317,28 +514,20 @@ function Add-History($entry) {
   $script:History = @(@($entry) + @($script:History) | Select-Object -First 20)
 }
 
-# One pass: the v1 request file first, then one queued job. Returns 'stop', 'idle' or 'ran'.
+# Runs ticks until nothing is running and nothing new can start (tests and -Once).
+# Returns 'stop' (stop_loop seen and drained), 'ran' or 'idle'.
 function Invoke-Pass {
-  if (Test-Path $script:Req) {
-    try { $name = (Get-Content -Path $script:Req -Raw).Trim(); Remove-Item $script:Req -Force } catch { Log "read failed: $_"; return 'idle' }
-    if ($name -eq 'stop_loop') { Log 'stopping'; return 'stop' }
-    if (-not (Test-StepName $name)) { Log ("refused bad name " + $name.Substring(0, [Math]::Min(80, $name.Length))); return 'ran' }
-    $t0 = Get-Date
-    $script:CurrentJob = 'build-request.txt'
-    Write-Status ([ordered]@{ job = 'build-request.txt'; step = $name; steps = @($name); started = $t0.ToString('s') })
-    $rc = Invoke-Step $name
-    $failedStep = $null
-    if ($rc -ne 0) { $failedStep = $name }
-    Add-History ([ordered]@{ job = 'build-request.txt'; steps = $name; exit = $rc; failed_step = $failedStep
-      minutes = [Math]::Round(((Get-Date) - $t0).TotalMinutes, 1); finished = (Get-Date).ToString('s') })
-    Write-Status $null
-    return 'ran'
+  $ran = $false
+  while ($true) {
+    $did = Invoke-Tick
+    if ($did) { $ran = $true; Write-Status (Get-RunningStatus) }
+    $pending = ($script:Waiting.Count -gt 0) -or (Test-Path $script:Req)
+    if ($script:Running.Count -eq 0 -and $script:Stopping) { $script:Stopping = $false; Write-Status $null; return 'stop' }
+    if ($script:Running.Count -eq 0 -and -not $pending -and -not $did) { break }
+    if (-not $did) { Start-Sleep -Milliseconds 200 }
   }
-  $next = Get-QueueFiles | Select-Object -First 1
-  if (-not $next) { return 'idle' }
-  Add-History (Invoke-Job $next)
   Write-Status $null
-  return 'ran'
+  if ($ran) { return 'ran' } else { return 'idle' }
 }
 
 if ($Library) { return }
@@ -354,11 +543,13 @@ if (-not $Once) {
   Set-Content -Path $pidFile -Value $PID
 }
 Read-History
-Log ("loop started (pid $PID, v2 queue" + $(if ($Once) { ', once' } else { '' }) + ')')
+Log ("loop started (pid $PID, v3 parallel queue" + $(if ($Once) { ', once' } else { '' }) + ')')
 Write-Status $null
+if ($Once) { $null = Invoke-Pass; exit 0 }
 while ($true) {
-  $r = Invoke-Pass
-  if ($r -eq 'stop') { break }
-  if ($r -eq 'idle') { if ($Once) { break }; Start-Sleep -Seconds 2 }
+  $did = Invoke-Tick
+  if ($did) { Write-Status (Get-RunningStatus) }
+  if ($script:Stopping -and $script:Running.Count -eq 0) { break }
+  if (-not $did) { Start-Sleep -Seconds 2 }
 }
 Write-Status $null

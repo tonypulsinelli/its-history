@@ -22,6 +22,11 @@ Studio README, licences and pipeline: [`SourceArt/Animation/`](../../SourceArt/A
   `Content/ItsHistory/Core/Data/` when packaged or the repo's `Data/` in the editor.
   `FindClip(row, stage)` finds an imported clip by name under `/Game/ItsHistory/Animation/...`
   (`AM_IH_<row>__<stage>`, `AM_IH_<row>`, `AS_IH_<row>__<stage>`, `AS_IH_<row>`). It returns null until clips exist.
+  `FindClip(row, stage, EIHAnimRole::Partner)` is side b of a paired/group row: it tries
+  `AS_IH_<row>__b__<stage>` and `AS_IH_<row>__b` (and the `AM_` forms). It never borrows side a's clip
+  for a paired row; it logs once and returns null instead. Before the catalog has loaded it can't tell
+  a solo row from a paired one, so a Partner lookup returns null (not cached).
+  In group rows every non-initiator plays the same `__b` clip; there is no `__c`, `__d`.
 - `UIHAnimAttachSubsystem` (game world): gives every `AIHCharacter` a `UIHAnimRouterComponent`
   as it spawns. No other module has to call anything.
 - `UIHAnimRouterComponent`: at the crowd tier's rate (hero 60 Hz, near 30, mid 15, far 10, off-lot 2),
@@ -31,6 +36,13 @@ Studio README, licences and pipeline: [`SourceArt/Animation/`](../../SourceArt/A
   - With no activity, `bLocomotion`, `Gait`, `bIdle` and `PlayRate` come from the speed and the person's height.
   - `MoodTag` (Motion Matching), `BodyAdditiveRow` + weight, and `FaceRow` (the planner's face wins).
   - `HeightBand` when `SetPartner` names the other person.
+  - `Role`: call `SetPartner(other, Initiator)` on the person who starts the row and
+    `SetPartner(other, Partner)` on the other. The partner plays the initiator's row
+    (`ihanim::partnerIntent`, role b clip). Content rules are checked for both stages on both
+    sides: an adult never plays a romance or adult-only row toward a minor (slow dance still lists teens).
+    If the initiator is refused, the partner is refused too. Until the initiator has resolved an
+    activity the partner holds its idle; whenever the initiator's row, refusal or role changes it
+    re-resolves the partner straight away.
   - `Tier`, and `TimeoutSeconds` for the sim's fallback.
 
   `GetCurrentClip()` is the imported clip for that row, if there is one.
@@ -59,3 +71,51 @@ Clips are found by name, so the cooker can't see them: packaged builds need
 | `BodyAdditiveRow` | Layered on top at `BodyAdditiveWeight` |
 | `FaceRow` | Drives the head AnimBP |
 | `Tier` | Set as the Budget Allocator significance |
+
+## ANM-03 Motion Matching
+
+*** Untested in UE until the PC builds and runs it. Off by default, so the build and the
+existing shots are unchanged.
+
+How it works (GASP's own MetaHuman path): a hidden UEFN mannequin ("driver") runs GASP's
+Motion Matching AnimBP, and the visible MetaHuman body (`ACharacter::GetMesh()`) copies the
+pose through a retarget AnimBP whose AnimGraph is **Retarget Pose From Mesh** (Use Attached
+Parent, `RTG_UEFN_to_Metahuman_nrw`). `UIHLocomotionComponent` adds the driver where the body
+sat and re-attaches the body under it; turning it off restores the body.
+
+1. **Assets.** `run_script ith_anim_mm_setup` (`SourceArt/Animation/Editor/ith_anim_mm_setup.py`).
+   It logs the migrated GASP AnimBPs, character Blueprints, Pose Search databases by skeleton and
+   retargeters, then makes under `/Game/ItsHistory/Animation/MM/`: `ABP_IH_MM_Driver` (copy of
+   `SandboxCharacter_CMC_ABP`) and `ABP_IH_MM_MetaHumanRetarget` (copy of GASP's retarget AnimBP if
+   one came across). Existing copies are kept; GASP's originals are never saved. Report:
+   `logs\Animation\mm_setup.json`. If `missing` names the retarget AnimBP, build it by hand as it says.
+2. **Enable.** Console `ih.anim.mm 1` (or `[ConsoleVariables] ih.anim.mm=1` in `DefaultEngine.ini`,
+   or `bForceEnable` on a character Blueprint's `UIHLocomotionComponent`). The router adds the
+   component to each `AIHCharacter`; `ih.anim.mm 0` tears it down. Paths are soft and editable:
+   `DriverMesh`, `DriverAnimClass` (default our copy `ABP_IH_MM_Driver`; if it is missing, GASP's
+   `SandboxCharacter_CMC_ABP` with one warning), `BodyAnimClass`, `BodyMesh` (only used when the
+   body has no mesh: then it goes at the capsule bottom, yaw -90, and the peg placeholder parts
+   are hidden until teardown). Missing assets: one warning (`LogIHAnimMM`), then nothing changes.
+   While the person has an `ActivityAnim` (or a montage plays on the body) MM is torn down, the
+   body gets its own AnimBP back, and MM is rebuilt when the activity ends.
+3. **Speed.** While MM drives the body, the router fills `DesiredSpeedCmS` (0 otherwise) = the director's walk speed x
+   `WalkSpeedScale`, capped by the stage's gait (`Data/Animation/gait.csv` via `chooseGait`).
+   `SetAgeMotion(WalkSpeedScale, Stoop, ArmSwing)` (router or locomotion component) stores the
+   Characters studio's age motion in `FIHAnimState`. `bApplySpeedToMovement` (off) caps
+   `MaxWalkSpeed` at it; leave it off until the sim agrees, since it changes walk times.
+
+What the PC run must check:
+
+- `mm_setup.json`: `ready` true; Pose Search databases all on the UEFN mannequin skeleton;
+  both `RTG_UEFN_to_Metahuman_*` exist; `retarget_abp.action` is `duplicated` or `kept`.
+- The module builds (new `IHLocomotionComponent.*`, `FIHAnimState` fields).
+- With `ih.anim.mm 0`: the 14 shots match the previous run.
+- With `ih.anim.mm 1` in PIE: a walking person's MetaHuman body moves its feet (no T-pose, no
+  slide), the mannequin is invisible and casts no shadow, and the log has one
+  `Motion Matching on` line per person and no `assets missing` warning.
+- Pawn interface: GASP's AnimBP gets gait/stance/overlay from the pawn through the Blueprint
+  interface `BPI_SandboxCharacter_Pawn` (`Get_PropertiesForAnimation`). C++ can't implement a
+  Blueprint interface, so `AIHCharacter` gives it defaults. `mm_setup.json` `pawn_interface`
+  says whether the driver references it, and `missing` then carries the manual step: a
+  Blueprint subclass of `AIHCharacter` implementing it, gait from the router's `DesiredSpeedCmS`.
+- `outputs.retarget_abp.ik_retargeters` names the IK Retargeter the retarget copy uses (warns if none).
