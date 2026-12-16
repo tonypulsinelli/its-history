@@ -105,6 +105,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> LitMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SoftMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> EchoMat;
+	// Keeps every live echo overlay referenced (the map below holds weak pointers).
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> EchoMids;
 
 	// Echo state per actor: its dynamic overlay, the meshes wearing it, and
 	// when the player first saw it.
@@ -137,6 +139,8 @@ protected:
 	FIHVfxSkipFrame ExternalSkip;
 	double ExternalSkipAt = -100.0;
 	double SkipStartSeason = 0.0;
+	double LastLiveSeason = 0.0; // the season while living, held through the skip
+	bool bEffectsHidden = false;
 	bool bWasSkipping = false;
 
 	bool bReduceMotion = false;

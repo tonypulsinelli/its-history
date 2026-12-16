@@ -6,7 +6,7 @@ namespace {
 
 constexpr double kDeg = 180.0 / kPi;
 
-// atan on [-1, 1] (error < 1e-5 rad), then the usual quadrant fix-ups.
+// atan on [-1, 1] (error < 4e-3 rad: plenty for facing a quad), then the usual quadrant fix-ups.
 double atanUnit(double x) {
   // x * (pi/4) + 0.273 * x * (1 - |x|): a classic, smooth and monotonic.
   return x * (kPi * 0.25) + 0.273 * x * (1.0 - absd(x));
@@ -47,7 +47,7 @@ Ambient evaluateAmbient(const Config& c, const Scene& s) {
   a.windX = cos(rad) * wind;
   a.windY = sin(rad) * wind;
 
-  double want[kKindCount];
+  double want[kKindCount] = {};
   double total = 0.0;
   for (int k = 0; k < kKindCount && k < int(c.rules.size()) && k < int(c.fields.size()); ++k) {
     const FieldRule& r = c.rules[size_t(k)];
@@ -90,15 +90,19 @@ void evaluateField(const Config& c, Kind kind, int count, uint64_t seed, double 
   if (count > f.maxCount * 2) count = f.maxCount * 2; // time-skip boost headroom
   out.reserve(size_t(count));
 
-  std::vector<Rgb> colours;
-  for (const std::string& h : f.colours) colours.push_back(hexToRgb(h.c_str()));
-  if (colours.empty()) colours.push_back(Rgb{1.0, 1.0, 1.0});
+  // Up to 4 colours, parsed once per call on the stack (no allocation).
+  Rgb colours[4];
+  size_t nColours = 0;
+  for (const std::string& hx : f.colours) {
+    if (nColours == 4) break;
+    colours[nColours++] = hexToRgb(hx.c_str());
+  }
+  if (nColours == 0) colours[nColours++] = Rgb{1.0, 1.0, 1.0};
 
   const bool billboard = f.spinHz <= 0.0;
   const double half = f.boxXY * 0.5;
   const double bottom = camZ + f.boxZOffset;
   const uint64_t base = hashCombine(seed, uint64_t(k) + 1);
-  const double windLen = sqrt(windX * windX + windY * windY);
 
   for (int i = 0; i < count; ++i) {
     const uint64_t h = hashCombine(base, uint64_t(i));
@@ -133,11 +137,8 @@ void evaluateField(const Config& c, Kind kind, int count, uint64_t seed, double 
       p.yaw = atan2d(camY - p.y, camX - p.x) * kDeg;
       p.scaleX = size * f.stretch;
       p.scaleY = size;
-      if (f.stretch > 1.0 && speed > 0.0) {
-        // Lean streaks with the wind (small-angle, clamped).
-        const double lean = atanUnit(clamp(windLen * carry / speed, -1.0, 1.0)) * kDeg;
-        p.roll = lean;
-      }
+      // Streaks stay upright for now; leaning them with the wind needs a
+      // rotation about the quad normal (VFX-02).
     } else {
       const double spin = f.spinHz * (0.6 + 0.8 * u(h, 9)) * 360.0 * t;
       p.yaw = 360.0 * u(h, 10) + spin * 0.5;
@@ -147,8 +148,8 @@ void evaluateField(const Config& c, Kind kind, int count, uint64_t seed, double 
       p.scaleY = size;
     }
 
-    const size_t ci = size_t(u(h, 13) * double(colours.size()));
-    p.colour = colours[ci < colours.size() ? ci : colours.size() - 1];
+    const size_t ci = size_t(u(h, 13) * double(nColours));
+    p.colour = colours[ci < nColours ? ci : nColours - 1];
     p.alpha = f.alpha * fade;
     p.emissive = f.emissive;
     if (f.blinkHz > 0.0) {
@@ -210,7 +211,7 @@ Smoke evaluateSmoke(const Config& c, const SmokeInput& in) {
   const double peak = maxd(1.0 - smoothstep(0.0, w, absd(hour - m.morningPeak)),
                            1.0 - smoothstep(0.0, w, absd(hour - m.eveningPeak)));
   double tod = m.offPeak + (1.0 - m.offPeak) * peak;
-  const bool night = hour < 5.0 || hour >= 22.5;
+  const bool night = hour < m.nightEndHour || hour >= m.nightStartHour;
   if (night) tod = m.nightUse; // banked overnight; season use still scales it
 
   double use = use0 * tod * (0.8 + 0.4 * unit(hashCombine(in.buildingId, 2)));

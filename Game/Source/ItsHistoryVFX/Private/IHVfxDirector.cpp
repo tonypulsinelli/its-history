@@ -164,11 +164,9 @@ AIHVfxDirector::FMoment AIHVfxDirector::ReadMoment() const
 
 	const UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
 	const bool bLive = Sim && Sim->HasRun() && Sim->GetPhase() != EIHPhase::TimeSkip;
-	if (bLive)
-	{
-		// Same season reading as AIHAtmosphere::WriteWorldParameters.
-		M.Season = FMath::Fmod(float(Sim->GetDate().Week) / 13.f, 4.f);
-	}
+	// Same season reading as AIHAtmosphere::WriteWorldParameters; held through
+	// the skip (the sim runs on a worker then, so its date is not read).
+	M.Season = bLive ? FMath::Fmod(float(Sim->GetDate().Week) / 13.f, 4.f) : LastLiveSeason;
 	M.Upkeep = Sim ? Sim->GetTownUpkeep() : 1.0;
 
 	M.Rain = 0.0;
@@ -220,10 +218,29 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 		if (F) F->SetHiddenInGame(!bEnabled);
 	}
 	if (SmokeField) SmokeField->SetHiddenInGame(!bEnabled);
-	if (!bEnabled) return;
+	if (!bEnabled)
+	{
+		if (!bEffectsHidden)
+		{
+			for (TPair<TWeakObjectPtr<AActor>, FEchoState>& E : Echoes) ClearEcho(E.Value);
+			Echoes.Reset();
+			EchoMids.Reset();
+			bEffectsHidden = true;
+		}
+		return;
+	}
+	if (bEffectsHidden)
+	{
+		bEffectsHidden = false;
+		ScanAt = -100.0; // rescan now: echoes come back
+	}
 
 	const double Time = GetWorld()->GetTimeSeconds();
 	const FMoment M = ReadMoment();
+	{
+		const UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
+		if (Sim && Sim->HasRun() && Sim->GetPhase() != EIHPhase::TimeSkip) LastLiveSeason = M.Season;
+	}
 
 	FIHVfxSkipFrame Frame;
 	const bool bSkipping = CurrentSkipFrame(Frame);
@@ -318,30 +335,36 @@ void AIHVfxDirector::Scan(const FMoment& M)
 {
 	UWorld* World = GetWorld();
 	for (TPair<TWeakObjectPtr<AActor>, FEchoState>& E : Echoes) E.Value.bLive = false;
+	EchoMids.Reset();
 
 	auto Mark = [this](AActor* Actor, uint64 Id, int32 Strength, int32 Kind)
 	{
+		if (!EchoMat) return;
 		FEchoState& S = Echoes.FindOrAdd(Actor);
 		S.bLive = true;
 		S.Id = Id;
 		S.Strength = Strength;
 		S.Kind = Kind;
-		if (!S.Mid.IsValid() && EchoMat)
+		UMaterialInstanceDynamic* Mid = S.Mid.Get();
+		if (!Mid)
 		{
-			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(EchoMat, this);
+			Mid = UMaterialInstanceDynamic::Create(EchoMat, this);
 			const ihv::Rgb C = ihv::hexToRgb(ihv::defaultConfig().echo.colour.c_str());
 			Mid->SetVectorParameterValue(TEXT("EchoColour"), ToLinear(C, 1.0));
 			Mid->SetScalarParameterValue(TEXT("EchoIntensity"), 0.f);
 			S.Mid = Mid;
-			TArray<UMeshComponent*> Meshes;
-			Actor->GetComponents<UMeshComponent>(Meshes);
-			for (UMeshComponent* Mesh : Meshes)
-			{
-				// Skip flat parts (lot, paths, markers): the glow belongs on the thing itself.
-				if (Mesh->IsA<UInstancedStaticMeshComponent>() || Mesh->Bounds.BoxExtent.Z < 25.f) continue;
-				Mesh->SetOverlayMaterial(Mid);
-				S.Meshes.Add(Mesh);
-			}
+		}
+		EchoMids.Add(Mid);
+		// Re-collect every scan: actors rebuild their parts (wear stages, kits).
+		TArray<UMeshComponent*> Meshes;
+		Actor->GetComponents<UMeshComponent>(Meshes);
+		S.Meshes.Reset();
+		for (UMeshComponent* Mesh : Meshes)
+		{
+			// Skip flat parts (lot, paths, markers): the glow belongs on the thing itself.
+			if (Mesh->IsA<UInstancedStaticMeshComponent>() || Mesh->Bounds.BoxExtent.Z < 25.f) continue;
+			if (Mesh->GetOverlayMaterial() != Mid) Mesh->SetOverlayMaterial(Mid);
+			S.Meshes.Add(Mesh);
 		}
 	};
 
@@ -505,11 +528,8 @@ void AIHVfxDirector::WriteInstances(UInstancedStaticMeshComponent* Ism, const TA
 	for (int32 i = 0; i < N; ++i)
 	{
 		const FLinearColor& C = Colour[i];
-		Ism->SetCustomDataValue(i, 0, C.R, false);
-		Ism->SetCustomDataValue(i, 1, C.G, false);
-		Ism->SetCustomDataValue(i, 2, C.B, false);
-		Ism->SetCustomDataValue(i, 3, C.A, false);
-		Ism->SetCustomDataValue(i, 4, Emissive[i], false);
+		const float Data[5] = { C.R, C.G, C.B, C.A, Emissive[i] };
+		Ism->SetCustomData(i, TArrayView<const float>(Data, 5), false);
 	}
 	Ism->MarkRenderStateDirty();
 }

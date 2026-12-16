@@ -38,7 +38,7 @@ is a pure function of the moment, so replays look the same.
 ## Fields
 
 Particle kinds, in order: leaves, petals, fluff, fireflies, rain, snow, dust,
-fog wisps, embers. Each lives in a box that wraps around the camera. A
+fog wisps, embers, plus chimney smoke. Each lives in a box that wraps around the camera. A
 particle's position is a pure function of (seed, index, time), so there is no
 simulation state, nothing to save, and a paused game freezes them. Counts come
 from season bumps on a 0..4 season wheel, time of day and weather, times the
@@ -78,6 +78,14 @@ blossom from `SeasonPhase`), every field thickens up to 1.6x, dust peaks mid
 roll, and amber embers rise off the old life, following `EchoWeight`. A
 causal loop has no years roll and glows brighter; when the run ends there
 are no embers: the light goes out.
+
+## Registering the module (Slice)
+
+`ItsHistoryVFX` must be listed in `Game/ItsHistory.uproject` (Runtime,
+Default, after ItsHistorySim) and in `ExtraModuleNames` in both Target.cs
+files. Those are Slice's files, so Slice adds it, as for Gameplay and Build.
+Then run `Game/Scripts/ith_vfx_build.py` once (run_script_editor) to make the
+materials; until they exist the director logs a warning and draws nothing.
 
 ## Console variables
 

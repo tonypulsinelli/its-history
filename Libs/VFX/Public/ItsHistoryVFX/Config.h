@@ -49,7 +49,7 @@ struct FieldDef {
   double alpha = 1.0;        // opacity at intensity 1
   double emissive = 0.0;     // 0 lit by the scene, >0 glows (fireflies)
   double blinkHz = 0.0;      // brightness blink (fireflies), 0 = steady
-  std::vector<std::string> colours; // picked per particle
+  std::vector<std::string> colours; // picked per particle (first 4 used)
 };
 
 // When a field is on, from season, hour and weather. Every factor is 0..1 and
@@ -109,7 +109,8 @@ struct SmokeDef {
   double seasonUse[4] = {0.25, 0.0, 0.55, 1.0}; // spring, summer, autumn, winter
   double morningPeak = 7.5, eveningPeak = 18.5, peakWidthHours = 2.5;
   double offPeak = 0.35;               // share of peak burning outside the peaks
-  double nightUse = 0.5;               // banked fire overnight (winter only, scaled by season use)
+  double nightUse = 0.5;               // banked fire overnight (scaled by season use)
+  double nightStartHour = 22.5, nightEndHour = 5.0; // the banked-fire window
   double puffsPerSec = 6.0;            // at use 1
   double riseCmPerSec = 120.0;
   double rainDamp = 0.5;               // rise and spread reduced in rain

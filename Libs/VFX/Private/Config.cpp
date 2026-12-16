@@ -230,6 +230,8 @@ std::string dumpConfig(const Config& c) {
   o.kv("peak_width_hours", num(m.peakWidthHours));
   o.kv("off_peak", num(m.offPeak));
   o.kv("night_use", num(m.nightUse));
+  o.kv("night_start_hour", num(m.nightStartHour));
+  o.kv("night_end_hour", num(m.nightEndHour));
   o.kv("puffs_per_sec", num(m.puffsPerSec));
   o.kv("rise_cm_per_sec", num(m.riseCmPerSec));
   o.kv("rain_damp", num(m.rainDamp));

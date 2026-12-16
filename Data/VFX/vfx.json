@@ -330,6 +330,8 @@
     "peak_width_hours": 2.5,
     "off_peak": 0.35,
     "night_use": 0.5,
+    "night_start_hour": 22.5,
+    "night_end_hour": 5,
     "puffs_per_sec": 6,
     "rise_cm_per_sec": 120,
     "rain_damp": 0.5,

@@ -104,14 +104,49 @@ class Graph:
 
 
 def fresh_material(name):
+    """The material with an empty graph: reuses an existing asset (deleting a
+    loaded material can fail, and reuse keeps references valid)."""
     path = DEST + "/" + name
+    mel = unreal.MaterialEditingLibrary
     if unreal.EditorAssetLibrary.does_asset_exist(path):
-        unreal.EditorAssetLibrary.delete_asset(path)
+        mat = unreal.EditorAssetLibrary.load_asset(path)
+        if mat:
+            mel.delete_all_material_expressions(mat)
+            return mat
     tools = unreal.AssetToolsHelpers.get_asset_tools()
     mat = tools.create_asset(name, DEST, unreal.Material, unreal.MaterialFactoryNew())
     if not mat:
         raise RuntimeError("could not create " + path)
     return mat
+
+
+def substrate_on():
+    """Substrate projects read the Front Material pin, not the legacy ones."""
+    try:
+        return unreal.SystemLibrary.get_console_variable_int_value("r.Substrate") > 0
+    except Exception:
+        return False
+
+
+def wire_substrate(g, emissive, base=None, rough=None):
+    """Also feed Front Material when Substrate is on (World art's house script does the same)."""
+    if not substrate_on():
+        return True
+    MP = unreal.MaterialProperty
+    if base is not None and hasattr(unreal, "MaterialExpressionSubstrateSlabBSDF"):
+        slab = g.node(unreal.MaterialExpressionSubstrateSlabBSDF)
+        ok = [g.mel.connect_material_expressions(base, "", slab, "Diffuse Albedo"),
+              g.mel.connect_material_expressions(rough, "", slab, "Roughness"),
+              g.mel.connect_material_expressions(emissive, "", slab, "Emissive Color")]
+    elif hasattr(unreal, "MaterialExpressionSubstrateUnlitBSDF"):
+        slab = g.node(unreal.MaterialExpressionSubstrateUnlitBSDF)
+        ok = [g.mel.connect_material_expressions(emissive, "", slab, "Emissive Color")]
+    else:
+        log("Substrate is on but no Substrate BSDF class in Python")
+        return False
+    ok.append(g.out(slab, MP.MP_FRONT_MATERIAL))
+    log("  Substrate front material wired %s" % ok)
+    return all(ok)
 
 
 def instance_colour(g):
@@ -128,15 +163,16 @@ def build_lit():
     g = Graph(mat)
     MP = unreal.MaterialProperty
     colour = instance_colour(g)
+    rough = g.const(0.75)
+    emissive = g.mul(colour, g.custom(4))
     ok = [
         g.out(colour, MP.MP_BASE_COLOR),
-        g.out(g.const(0.75), MP.MP_ROUGHNESS),
+        g.out(rough, MP.MP_ROUGHNESS),
         # Leaf/petal outline: a soft disc squashed by the quad scale reads as an oval.
         g.out(g.mul(g.radial(0.6), g.custom(3)), MP.MP_OPACITY_MASK),
-        g.out(g.mul(colour, g.custom(4)), MP.MP_EMISSIVE_COLOR),
-        # Thin leaves let light through.
-        g.out(g.mul(colour, 0.35), MP.MP_SUBSURFACE_COLOR),
+        g.out(emissive, MP.MP_EMISSIVE_COLOR),
     ]
+    ok.append(wire_substrate(g, emissive, colour, rough))
     unreal.MaterialEditingLibrary.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     log("M_ITH_VfxLit built, links ok=%s" % all(ok))
@@ -160,6 +196,7 @@ def build_soft():
     opacity = g.mul(g.mul(g.radial(1.6), g.custom(3)), 1.0)
     g.link(opacity, depth_fade, "Opacity")
     ok = [g.out(glow, MP.MP_EMISSIVE_COLOR), g.out(depth_fade, MP.MP_OPACITY)]
+    ok.append(wire_substrate(g, glow))
     unreal.MaterialEditingLibrary.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     log("M_ITH_VfxSoft built, links ok=%s" % all(ok))
@@ -184,12 +221,18 @@ def build_echo():
     g.link(rim, expo, "B")
     g.link(expo, fres, "ExponentIn")
     edge = g.mul(fres, intensity)
+    glow = g.mul(amber, g.mul(edge, 4.0))
     ok = [
-        g.out(g.mul(amber, g.mul(edge, 4.0)), MP.MP_EMISSIVE_COLOR),
+        g.out(glow, MP.MP_EMISSIVE_COLOR),
         g.out(g.sat(g.mul(edge, 0.9)), MP.MP_OPACITY),
     ]
+    ok.append(wire_substrate(g, glow))
     unreal.MaterialEditingLibrary.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    vec = {str(n) for n in (unreal.MaterialEditingLibrary.get_scalar_parameter_names(mat) or [])}
+    if "EchoIntensity" not in vec:
+        log("WARNING M_ITH_EchoOverlay: EchoIntensity not exposed after compile")
+        ok.append(False)
     log("M_ITH_EchoOverlay built, links ok=%s" % all(ok))
     return all(ok)
 
