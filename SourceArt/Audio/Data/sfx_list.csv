@@ -1,0 +1,152 @@
+id,category,name,what it sounds like,trigger,variations,tier,notes
+UI_RADIAL_OPEN,UI,Radial menu open,Small wooden toy box lid lifting; soft felt thump,Click person or object,3,Slice,Wood = model town. Pitched to life tonic.
+UI_RADIAL_HOVER,UI,Radial hover,Dry wooden bead tick,Hover a verb,6,Slice,Round-robin; pitch walks the motif head notes
+UI_RADIAL_SELECT,UI,Radial select,Wooden peg pushed into a board plus a short tuned tone,Pick a verb,3,Slice,Tone = 5th of life key
+UI_RADIAL_CANCEL,UI,Radial cancel,Peg pulled out; airy,Close menu,2,Slice,
+UI_ERROR,UI,Not allowed,Soft pencil eraser rub,Invalid action,3,Slice,Never a buzzer
+UI_GATED_TOPIC,UI,Topic you can't say,Pencil tap on paper then a held breath,Try a pencil-only topic,2,Slice,Knowledge gating feedback
+UI_NOTEBOOK_OPEN,UI,Notebook open,Leather-bound book opening; spine creak,N key,2,Slice,Ducks music -6 dB via CBM_Notebook
+UI_NOTEBOOK_CLOSE,UI,Notebook close,Book shut; small dust puff,Close,2,Slice,
+UI_PAGE_TURN,UI,Page turn,Paper page turn,Page nav,8,Slice,
+UI_INK_WRITE,UI,Ink entry written,Fountain-pen nib scratch; dry and close,New ink topic,6,Slice,Ink blue #2F7FD1 events
+UI_INK_FROM_PENCIL,UI,Pencil becomes ink,Pencil scratch that turns into nib scratch then a low tuned ink-drop,Pencil topic inked,3,Slice,Signature UI moment; plays one motif note
+UI_PENCIL_SKETCH,UI,Pencil memory,Graphite sketch strokes; airy and distant,Pencil entry revealed,6,Slice,Pencil grey #8B867C events
+UI_ECHO_HIGHLIGHT,UI,Echo object,Vinyl crackle tick plus tape-saturated bell,Past-life object highlighted,3,Slice,Echo amber #E8A33D events
+UI_TIME_PAUSE,UI,Pause,Brass clock escapement stops,Key 1,1,Slice,
+UI_TIME_NORMAL,UI,Normal speed,Clock ticking resumes,Key 2,1,Slice,
+UI_TIME_FAST,UI,Fast forward,Clock gears spin up; ratchet,Key 3,1,Slice,Ambience/music do NOT pitch up; only this cue
+UI_NEED_LOW,UI,Need warning,Soft wooden block double-knock,Need under 20%,4,Slice,One per need family pitch
+UI_NEED_CRITICAL,UI,Need critical,Wood knock plus low felt piano note,Need under 5%,2,EA,
+UI_GOAL_SET,UI,Goal set,Pencil underline,Set a goal,2,EA,
+UI_GOAL_DONE,UI,Goal done,Pen tick plus 3-note rise from motif,Goal complete,2,EA,
+UI_LIFE_OVERVIEW,UI,Life overview,Photo album page; plastic sleeve,Tab,2,EA,
+UI_RELATIONSHIP_UP,UI,Relationship up,Two soft wooden chimes a third apart,Opinion threshold up,3,Slice,
+UI_RELATIONSHIP_DOWN,UI,Relationship down,Two wooden chimes a tritone apart,Opinion threshold down,3,Slice,
+UI_ACHIEVEMENT,UI,Achievement,Town brass band 2-bar fanfare from motif head,Achievement,1 per type,Slice,Dark ones (Extinction / Unmarked) use music-box wind-down instead
+UI_ACHIEVEMENT_DARK,UI,Dark achievement,Music box winding down and stopping mid-phrase,Extinction / Unmarked,1,EA,
+UI_SAVE,UI,Saved,Rubber stamp on paper,Autosave,1,Slice,
+UI_MENU_MOVE,UI,Menu move,Typewriter key (no bell),Front-end nav,6,Slice,80s office object
+UI_MENU_CONFIRM,UI,Menu confirm,Typewriter carriage return bell,Front-end confirm,2,Slice,
+UI_MENU_BACK,UI,Menu back,Typewriter backspace,Front-end back,2,Slice,
+UI_OMEN_NEW,UI,Omen appears,Faint radio tuning sweep plus music-box note,Rare event omen added to Notebook,3,EA,Consistent cue for rare events (decided rule: one way to discover them)
+UI_OMEN_FULFILLED,UI,Omen fulfilled,Omen cue resolving upward,Rare event completed,2,EA,
+UI_BIRTH_CHOICE,UI,Birth choice offered,Three music-box notes; each candidate a different note,Choice of next birth,1,EA,
+MS_DEATH,Music stinger,Death,Music stops on next beat; head on felt piano; last note tape-slows to silence,Player death,per stage,Slice,Quartz: next beat
+MS_TIMESKIP,Music stinger,The Years,Tape rewind wash plus accelerating clock ticks; church bell strikes once per decade,Gap sim starts,scaled,Slice,timeSkipCue(gap)
+MS_TITLECARD,Music stinger,N years later,Single low church bell plus room tone of the new era,Title card,1,Slice,
+MS_REBIRTH,Music stinger,Rebirth,Music box plays the new life's motif; first breath,Birth,1,Slice,New key = tonicForLife
+MS_LOOP_REBIRTH,Music stinger,Closed loop,Death stinger reversed then motif forward (palindrome tail),Causal loop met,1 per loop,Slice,Skips MS_TIMESKIP
+MS_RUN_END,Music stinger,Nobody left,Wind; music box head missing its last note,Run ends,1,EA,extinctionVariant
+MS_CREDITS,Music stinger,Credits,The only resolved motif (thread ties off on the tonic),End credits,1,Full,creditsResolution
+MS_MEMORY_BEAT,Music stinger,Memory beat,Ledger tails in amber timbre; long tape reverb,Headstone / diary / old house framed shot,per trace,Slice,
+MS_HERE_LIES_ME,Music stinger,Own headstone,That life's tail alone on felt piano then silence,Stand at own headstone,1,Slice,Vertical slice success moment
+MS_WRONG_STORY,Music stinger,Wrong About Me,Motif with a flat 2: slightly off,Overhear a wrong story,1,EA,wrongStoryVariant
+MS_SLIP,Music stinger,Slip,Music ducks; reversed cymbal; one held detuned note,Past-life knowledge used,3,EA,
+MS_UNCANNY_REP,Music stinger,Old Soul,Detuned music box chord,Uncanny reputation tier up,2,Full,
+MS_WEDDING,Music stinger,Wedding,Town band plays motif in waltz time,Player wedding,1,EA,
+MS_BIRTH_CHILD,Music stinger,Your child is born,Celesta plus strings: head then a new tail note,Player becomes parent,1,Slice,
+MS_FUNERAL,Music stinger,Funeral,Brass chorale of the motif,Attend funeral,1,EA,
+MS_GRADUATION,Music stinger,Diploma,Kazoo-and-band joke version,Graduate school,1,Full,Darkly funny tone
+MS_FIRED,Music stinger,Fired,Tuba descending; deadpan,Lose job,1,Full,
+AMB_AIR_DAY,Ambience,Air - day,Light wind and distant room tone of a small town,Always,loop,Slice,Gain from AmbLayer::Air
+AMB_AIR_NIGHT,Ambience,Air - night,Still air; distant highway,Night,loop,Slice,
+AMB_WIND_EMPTY,Ambience,Wind - empty town,Hollow wind through streets,Low population,loop,Slice,Rises as walla falls
+AMB_BIRDS_MORNING,Ambience,Dawn chorus,Mixed songbirds,Morning,loop+one-shots,Slice,
+AMB_BIRDS_DAY,Ambience,Day birds,Sparse songbirds,Day,one-shots,Slice,
+AMB_INSECTS_NIGHT,Ambience,Crickets,Crickets and katydids,Night / decay,loop,Slice,
+AMB_CICADAS,Ambience,Cicadas,Summer cicada swell,Summer afternoons,loop,EA,
+AMB_WALLA_LIGHT,Ambience,Walla light,A few distant voices in Townspeak,Low population,loop,Slice,Townspeak = invented gibberish
+AMB_WALLA_BUSY,Ambience,Walla busy,Main-street chatter,High population,loop,Slice,
+AMB_KIDS_PLAY,Ambience,Kids playing,Distant playground,Daytime with kids in town,loop,Slice,Gone when fear is high
+AMB_SCHOOL_BELL,Ambience,School bell,Electric school bell,Class times,2,Slice,Stops if school closes
+AMB_CHURCH_BELL,Ambience,Church bell,Single bronze bell; hour strikes,Hourly,3,Slice,Stops below 20 people or church derelict
+AMB_TRAFFIC_LIGHT,Ambience,Traffic light,Occasional car pass-bys,Low traffic,one-shots,Slice,
+AMB_TRAFFIC_BUSY,Ambience,Traffic busy,Steady road,High pop x prosperity,loop,EA,
+AMB_CAR_80S,Ambience,Old car pass-by,Carburetor sedan; loose exhaust,Pass-by,6,Slice,80s/90s cars still on the road
+AMB_CAR_MODERN,Ambience,Modern car pass-by,Quiet petrol hatchback,Pass-by,6,Slice,
+AMB_CAR_EV,Ambience,EV pass-by,Electric whine and tyre hiss,Pass-by,4,EA,
+AMB_TRAIN_DISTANT,Ambience,Distant train,Freight horn and rumble,Random hourly,3,EA,
+AMB_DOG_DISTANT,Ambience,Distant dog,Dog barking far away,Random,6,Slice,More frequent with high fear
+AMB_LAWNMOWER,Ambience,Lawnmower,Two-stroke mower,Weekend mornings; upkeep,2,Slice,Upkeep layer
+AMB_SPRINKLER,Ambience,Sprinkler,Pulsing lawn sprinkler,Summer; kept houses,2,Slice,Upkeep layer
+AMB_HOSE_WASH,Ambience,Car wash,Hose on car,Weekends,2,EA,Upkeep layer
+AMB_CONSTRUCTION,Ambience,Construction,Hammering and saw,New buildings / renovation,loop,EA,Prosperity
+AMB_PORCH_RADIO,Ambience,Porch radio,Original 80s/90s-style pastiche pop on a small radio,Kept houses; high romance,6 songs,EA,Original songs only
+AMB_TV_THROUGH_WINDOW,Ambience,TV through window,Muffled sitcom laughter and ads,Occupied houses evenings,6,Slice,Townspeak
+AMB_VIDEO_STORE_NEON,Ambience,Neon buzz,Neon tube buzz and flicker,Video store / diner signs,2,Slice,Era anchor
+AMB_ARCADE,Ambience,Arcade,Chiptune bleeps through a door,Arcade open,loop,EA,Original chiptunes
+AMB_DINER,Ambience,Diner interior,Cutlery; grill; jukebox,Diner,loop,EA,
+AMB_CRT_HUM,Ambience,CRT whine,15.7 kHz-ish faint whine (filtered to be comfortable),Near old TVs,1,EA,Keep under -40 dBFS
+BLD_PRISTINE_HVAC,Building,AC unit hum,Window AC unit,Pristine / kept,2,Slice,
+BLD_WORN_SCREEN_DOOR,Building,Screen door,Squeaky screen door slap,Worn,4,Slice,
+BLD_WORN_GUTTER_DRIP,Building,Gutter drip,Drip from a sagging gutter,Worn after rain,3,Slice,
+BLD_SHABBY_TARP,Building,Flapping tarp,Tarp on a roof in wind,Shabby,3,Slice,
+BLD_SHABBY_SHUTTER,Building,Loose shutter,Shutter banging,Shabby,4,Slice,
+BLD_DERELICT_GLASS_WIND,Building,Broken-window whistle,Wind across broken glass,Derelict,3,Slice,
+BLD_DERELICT_PIGEONS,Building,Pigeons,Pigeons cooing inside,Derelict,4,Slice,
+BLD_DERELICT_CHAIN,Building,Rattling chain,Chain on a gate,Derelict,3,Slice,
+BLD_RUIN_TIMBER,Building,Timber creak,Old timber groaning,Ruin,4,Slice,
+BLD_RUIN_RUBBLE,Building,Rubble settle,Small debris falling,Ruin,4,Slice,
+BLD_RUIN_CROWS,Building,Crows,Crows calling,Ruin / empty town,6,Slice,
+BLD_LOT_GRASS,Building,Tall grass,Grass rustle; insects,Empty lot,2,Slice,
+BLD_DOOR_OPEN,Building,Door open,House door by era (wood / aluminium storm door),Interact,4 per kind,Slice,
+BLD_DOOR_CLOSE,Building,Door close,Matching close,Interact,4 per kind,Slice,
+BLD_DOOR_LOCK,Building,Door lock,Deadbolt,High fear,3,EA,
+BLD_DOORBELL_80S,Building,Doorbell,Two-tone ding-dong,Visit,2,Slice,
+BLD_DOORBELL_MODERN,Building,Smart doorbell,Short chime,Visit,2,EA,
+FOL_FOOT_GRASS,Foley,Footsteps grass,Per character size and age,Walk,8,Slice,Infant crawl; child light; elder shuffle
+FOL_FOOT_CONCRETE,Foley,Footsteps concrete,,Walk,8,Slice,
+FOL_FOOT_WOOD,Foley,Footsteps wood floor,,Walk,8,Slice,
+FOL_FOOT_CARPET,Foley,Footsteps carpet,,Walk,8,Slice,
+FOL_FOOT_GRAVEL,Foley,Footsteps gravel,Cemetery paths,Walk,8,Slice,
+FOL_FOOT_LINO,Foley,Footsteps linoleum,Kitchens / school,Walk,8,EA,
+FOL_CLOTH,Foley,Cloth movement,Per outfit weight,Move,6,EA,
+FOL_SIT,Foley,Sit down,Chair / sofa / bench,Sit,4 per seat,Slice,
+FOL_BED,Foley,Lie down,Mattress springs,Sleep,3,Slice,
+FOL_EAT,Foley,Eating,Cutlery on plate; chewing kept subtle,Eat,6,Slice,
+FOL_DRINK,Foley,Drinking,Mug / can / glass,Drink,4,Slice,
+FOL_COOK,Foley,Cooking,Pan sizzle; chopping,Cook,loop,Slice,
+FOL_SHOWER,Foley,Shower,Shower run,Hygiene,loop,Slice,
+FOL_TOILET,Foley,Toilet,Flush (off-screen framing),Hygiene,2,Slice,
+FOL_PHONE_ROTARY,Foley,Rotary phone,Dial and bell ring,Phone (era object),3,Slice,
+FOL_PHONE_MOBILE,Foley,Mobile phone,Vibrate and short tone,Phone (modern),3,Slice,
+FOL_TYPEWRITER,Foley,Typewriter,Typing,Write a will / letter,loop,EA,
+FOL_PEN_WRITE,Foley,Writing by hand,Pen on paper,Write diary,loop,Slice,Diegetic twin of UI_INK_WRITE
+FOL_ENVELOPE,Foley,Envelope,Seal and drop,Dead letter / letter,2,EA,
+FOL_DIARY_OPEN,Foley,Old diary,Brittle pages; dust,Read a record,3,Slice,Pairs with MS_MEMORY_BEAT
+FOL_SHOVEL,Foley,Digging,Shovel in earth,Dig,4,EA,Digging where you buried something
+FOL_SAFE_DIAL,Foley,Safe dial,Dial clicks; bolt,Open safe,2,EA,Classic slip trigger
+FOL_TOOLS_REPAIR,Foley,Repair,Hammer; drill; sanding,Fix / build,loop,Slice,
+FOL_CASH,Foley,Money,Register drawer; coins,Buy,4,Slice,
+FOL_BABY_RATTLE,Foley,Rattle,Toy rattle,Infant play,3,Slice,
+FOL_TOY_BLOCKS,Foley,Toy blocks,Wooden blocks,Child play,4,EA,
+FOL_BIKE,Foley,Bicycle,Chain and bell,Ride,3,EA,
+FOL_SKATEBOARD,Foley,Skateboard,Wheels on asphalt,Teen ride,3,Full,
+FOL_CASSETTE,Foley,Cassette,Insert; play click; rewind,Play music at home,3,EA,Same tape palette as MS_TIMESKIP
+FOL_VCR,Foley,VCR,Tape load; whirr,Watch a tape,2,Full,
+FOL_GAME_CONSOLE,Foley,Console,Cartridge click; boot jingle (original),Play games,2,Full,
+VO_BABY,Voice,Baby,Coos; cry; laugh,Infant,20,Slice,Non-verbal
+VO_CHILD,Voice,Child,Townspeak child voice set,Child,40 per voice,Slice,
+VO_TEEN,Voice,Teen,Townspeak teen voice set,Adolescent,40 per voice,EA,
+VO_ADULT,Voice,Adult,Townspeak adult voice sets (6 voices min),Adult,60 per voice,Slice,
+VO_ELDER,Voice,Elder,Townspeak elder voice sets,Elder,40 per voice,Slice,
+VO_EMOTE_LAUGH,Voice,Laugh,By age and voice,Joke,6 per voice,Slice,
+VO_EMOTE_ARGUE,Voice,Argue,Raised Townspeak,Argue / insult,6 per voice,Slice,
+VO_EMOTE_WHISPER,Voice,Gossip whisper,Hushed Townspeak,Gossip / rumour,6 per voice,Slice,Mischief cue
+VO_EMOTE_FLIRT,Voice,Flirt,Warm playful Townspeak,Flirt,6 per voice,Slice,Never suggestive
+VO_EMOTE_CRY,Voice,Cry,Grief,Grief,4 per voice,Slice,
+VO_EMOTE_GASP,Voice,Gasp,Surprise,Slip witnessed,4 per voice,EA,
+VO_SICK,Voice,Cough / sneeze,Illness,Disease,6 per voice,EA,Grows with propensity
+VO_LAST_BREATH,Voice,Last breath,Soft exhale,Death,3 per age,Slice,Gentle; never graphic
+EV_STORM,Event,Storm,Thunder; heavy rain on roofs (material aware),Weather,loop+one-shots,EA,
+EV_RAIN,Event,Rain,Rain on roofs / umbrellas / streets,Weather,loop,Slice,
+EV_SNOW,Event,Snow,Muffled world; boots in snow,Winter,loop,Full,Snow lowers all ambience HF
+EV_FIRE,Event,House fire,Crackle; sirens,Fire event,loop,EA,
+EV_SIREN_80S,Event,Old siren,Mechanical siren,Emergency,2,EA,
+EV_SIREN_MODERN,Event,Modern siren,Electronic wail,Emergency,2,EA,
+EV_FESTIVAL,Event,Town festival,Brass band; crowd; fairground,Festival,loop,EA,Celebration mood
+EV_WEDDING_BELLS,Event,Wedding bells,Church peal,Wedding,1,EA,
+EV_FUNERAL_TOLL,Event,Funeral toll,Single slow bell,Funeral,1,EA,
+EV_HOSPITAL,Event,Hospital,Monitors; PA in Townspeak,Hospital visit,loop,EA,
+EV_ACCIDENT,Event,Accident,Impact cut short by music stop,Accidental death,3,EA,Never graphic; the cut does the work
+EV_SCANDAL,Event,Scandal,Murmur swell; newspaper rustle,Scandal fact spreads,2,EA,

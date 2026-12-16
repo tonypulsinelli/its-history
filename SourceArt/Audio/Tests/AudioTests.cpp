@@ -1,0 +1,144 @@
+// Small self-contained tests for the audio core. Run: ./build/its_history_audio_tests
+#include "ItsHistoryAudio/AudioState.h"
+#include "ItsHistoryAudio/Motif.h"
+
+#include <cstdio>
+#include <set>
+
+using namespace iha;
+
+static int g_fail = 0, g_pass = 0;
+#define CHECK(cond)                                                       \
+  do {                                                                    \
+    if (cond) ++g_pass;                                                   \
+    else { ++g_fail; std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); } \
+  } while (0)
+
+static void headIsInvariant() {
+  for (int life = 0; life < 30; ++life) {
+    Motif m = motifForLife({life, DeathKind::Accident, RebirthKind::Normal});
+    CHECK(m.head == motifHead());
+  }
+  // pickup + one 4/4 bar
+  int e = 0;
+  for (const Note& n : motifHead()) e += n.eighths;
+  CHECK(e == 9);
+}
+
+static void tailsFillOneBar() {
+  const DeathKind kinds[] = {DeathKind::None, DeathKind::OldAge, DeathKind::Illness, DeathKind::Accident,
+                             DeathKind::Violence, DeathKind::Childbirth, DeathKind::Other};
+  for (DeathKind k : kinds) {
+    int e = 0;
+    for (const Note& n : motifTail(k, RebirthKind::Normal)) e += n.eighths;
+    CHECK(e == 8);
+  }
+  int e = 0;
+  for (const Note& n : motifTail(DeathKind::OldAge, RebirthKind::CausalLoop)) e += n.eighths;
+  CHECK(e == 8);
+}
+
+static void threadNeverTiesOffDuringARun() {
+  const DeathKind kinds[] = {DeathKind::None, DeathKind::OldAge, DeathKind::Illness, DeathKind::Accident,
+                             DeathKind::Violence, DeathKind::Childbirth, DeathKind::Other};
+  for (DeathKind k : kinds)
+    for (RebirthKind r : {RebirthKind::Normal, RebirthKind::CausalLoop})
+      CHECK(motifTail(k, r).back().degree != 0);
+  CHECK(creditsResolution(62).tail.back().degree == 0);
+}
+
+static void loopTailIsHeadReversed() {
+  auto t = motifTail(DeathKind::None, RebirthKind::CausalLoop);
+  const auto& h = motifHead();
+  CHECK(t.size() == h.size());
+  for (size_t i = 0; i < t.size(); ++i) CHECK(t[i].degree == h[h.size() - 1 - i].degree);
+}
+
+static void keysWalkFourthsAndStayInRegister() {
+  CHECK(tonicForLife(0) == 62); // D
+  CHECK(tonicForLife(1) == 67); // G
+  CHECK(tonicForLife(2) == 60); // C
+  CHECK(tonicForLife(3) == 65); // F
+  CHECK(tonicForLife(12) == 62); // full circle after 12 lives
+  std::set<int> pcs;
+  for (int i = 0; i < 12; ++i) {
+    int t = tonicForLife(i);
+    CHECK(t >= 57 && t <= 68);
+    pcs.insert(t % 12);
+  }
+  CHECK(pcs.size() == 12); // every key visited once per cycle
+}
+
+static void causesMap() {
+  CHECK(deathKindFromCause("Old age", false) == DeathKind::OldAge);
+  CHECK(deathKindFromCause("Illness", false) == DeathKind::Illness);
+  CHECK(deathKindFromCause("Accident", false) == DeathKind::Accident);
+  CHECK(deathKindFromCause("Fell from the mill roof", false) == DeathKind::Accident);
+  CHECK(deathKindFromCause("Childbirth", false) == DeathKind::Childbirth);
+  CHECK(deathKindFromCause("Accident", true) == DeathKind::Violence);
+  CHECK(deathKindFromCause("something odd", false) == DeathKind::Other);
+}
+
+static void variants() {
+  Motif m = motifForLife({0, DeathKind::None, RebirthKind::Normal});
+  Motif w = wrongStoryVariant(m);
+  CHECK(w.head[2].degree == 1);
+  Motif e = extinctionVariant(m);
+  CHECK(e.head.size() == 3 && e.tail.empty());
+  std::vector<LifeContext> past;
+  for (int i = 0; i < 6; ++i) past.push_back({i, DeathKind::OldAge, RebirthKind::Normal});
+  auto l = ledger(past, 4);
+  CHECK(l.size() == 4);
+  CHECK(l.front().tonicMidi == tonicForLife(2));
+}
+
+static void tapeAgesAndTimeSkipScales() {
+  TapeWear young = tapeWearForAge(5), old = tapeWearForAge(85);
+  CHECK(old.wowDepthCents > young.wowDepthCents);
+  CHECK(old.lowpassHz < young.lowpassHz);
+  CHECK(timeSkipCue(2).bellStrikes == 1);
+  CHECK(timeSkipCue(34).bellStrikes == 3);
+  CHECK(timeSkipCue(80).bellStrikes == 8);
+  CHECK(timeSkipCue(80).rewindSeconds > timeSkipCue(10).rewindSeconds);
+}
+
+static void moodHysteresis() {
+  MoodSelector sel(0.15, 4.0);
+  Snapshot s;
+  CHECK(sel.update(s, 1.0) == Mood::Calm);
+  s.mischief = 0.9;
+  CHECK(sel.update(s, 1.0) == Mood::Calm);   // must hold 4s
+  sel.update(s, 2.0);
+  CHECK(sel.update(s, 1.5) == Mood::Mischief);
+  s.mischief = 0; s.grief = 0.8;
+  CHECK(sel.update(s, 0.1) == Mood::Grief);  // grief lands at once
+}
+
+static void ambienceFollowsTheTown() {
+  Snapshot thriving; thriving.population = 280; thriving.nearby = {{95, 5, true}, {90, 12, true}};
+  Snapshot dying;    dying.population = 12;     dying.nearby = {{15, 5, false}, {3, 12, false}};
+  AudioParams a = computeParams(thriving, Mood::Calm), b = computeParams(dying, Mood::Calm);
+  CHECK(a.amb[size_t(AmbLayer::Walla)] > b.amb[size_t(AmbLayer::Walla)]);
+  CHECK(b.amb[size_t(AmbLayer::Decay)] > a.amb[size_t(AmbLayer::Decay)]);
+  CHECK(b.amb[size_t(AmbLayer::Crows)] > a.amb[size_t(AmbLayer::Crows)]);
+  CHECK(b.amb[size_t(AmbLayer::Air)] > a.amb[size_t(AmbLayer::Air)]);
+  CHECK(a.churchBellActive && !b.churchBellActive);
+  Snapshot hi = thriving; hi.cameraHeight = 1.0;
+  CHECK(computeParams(hi, Mood::Calm).miniature > 0.99);
+  CHECK(computeParams(thriving, Mood::Calm).miniature == 0.0);
+}
+
+int main() {
+  headIsInvariant();
+  tailsFillOneBar();
+  threadNeverTiesOffDuringARun();
+  loopTailIsHeadReversed();
+  keysWalkFourthsAndStayInRegister();
+  causesMap();
+  variants();
+  tapeAgesAndTimeSkipScales();
+  moodHysteresis();
+  ambienceFollowsTheTown();
+  std::printf("%d passed, %d failed\n", g_pass, g_fail);
+  return g_fail ? 1 : 0;
+}
