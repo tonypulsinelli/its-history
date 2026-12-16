@@ -126,6 +126,8 @@ void UIhButton::SetLabel(const FText& InLabel)
 		if (LabelText)
 		{
 			LabelText->SetText(Label);
+	// An Entry card's content is laid over it; an empty label takes no room.
+	LabelText->SetVisibility(Look == EIhButtonLook::Entry && Label.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 		}
 	}
 }
@@ -154,6 +156,15 @@ void UIhButton::SetDimmed(bool bInDimmed)
 	{
 		bDimmed = bInDimmed;
 		SetIsInteractionEnabled(!bDimmed);
+		Restyle();
+	}
+}
+
+void UIhButton::SetGreyed(bool bInGreyed)
+{
+	if (bGreyed != bInGreyed)
+	{
+		bGreyed = bInGreyed;
 		Restyle();
 	}
 }
@@ -288,6 +299,14 @@ void UIhButton::Restyle()
 		HintTone = EIhTone::Muted;
 		bWrapHint = true;
 		break;
+	case EIhButtonLook::Entry:
+		Fill = bHot ? EIhTone::Track : EIhTone::PanelRaised;
+		FillAlpha = 0.96f;
+		Outline = bActive ? EIhTone::InkOnDark : EIhTone::Clear;
+		OutlineWidth = bActive ? 2.f : 0.f;
+		Radius = 10.f;
+		BgPadding = FMargin(0.f);
+		break;
 	case EIhButtonLook::Chip:
 		Fill = bHot ? EIhTone::PanelRaised : EIhTone::Clear;
 		BgPadding = FMargin(6.f, 4.f, 10.f, 4.f);
@@ -297,7 +316,7 @@ void UIhButton::Restyle()
 		bKeyCap = true;
 		break;
 	}
-	if (bDimmed && Look != EIhButtonLook::Primary)
+	if ((bDimmed || bGreyed) && Look != EIhButtonLook::Primary)
 	{
 		LabelTone = EIhTone::Muted;
 		FillAlpha *= 0.6f;

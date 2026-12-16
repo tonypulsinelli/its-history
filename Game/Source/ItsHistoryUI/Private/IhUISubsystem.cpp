@@ -23,6 +23,7 @@
 #include "IhPrimaryLayout.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 #include "IhScreens.h"
+#include "IhBuildBuyScreen.h"
 #include "IhUIConverters.h"
 #include "IhUISettings.h"
 #include "IhUITheme.h"
@@ -2166,6 +2167,7 @@ TSubclassOf<UIhActivatableScreen> UIhUISubsystem::NativeScreenClass(EIhScreen Sc
 	case EIhScreen::Settings: return UIhSettingsScreen::StaticClass();
 	case EIhScreen::Title: return UIhTitleScreen::StaticClass();
 	case EIhScreen::NewRun: return UIhNewRunScreen::StaticClass();
+	case EIhScreen::BuildBuy: return UIhBuildBuyScreen::StaticClass();
 	}
 	return nullptr;
 }
@@ -2187,6 +2189,7 @@ TSubclassOf<UIhActivatableScreen> UIhUISubsystem::ScreenClass(EIhScreen Screen) 
 	case EIhScreen::Settings: Soft = &S->SettingsScreenClass; break;
 	case EIhScreen::Title: Soft = &S->TitleScreenClass; break;
 	case EIhScreen::NewRun: Soft = &S->NewRunScreenClass; break;
+	case EIhScreen::BuildBuy: Soft = &S->BuildBuyScreenClass; break;
 	}
 	// The Widget Blueprint wins when it exists.
 	if (Soft && !Soft->IsNull() && FPackageName::DoesPackageExist(Soft->ToSoftObjectPath().GetLongPackageName()))
@@ -2206,7 +2209,8 @@ bool UIhUISubsystem::ParseScreen(const FString& Name, EIhScreen& Out)
 		{TEXT("people"), EIhScreen::LifeOverview}, {TEXT("lifeoverview"), EIhScreen::LifeOverview},
 		{TEXT("death"), EIhScreen::Death}, {TEXT("timeskip"), EIhScreen::TimeSkip}, {TEXT("rebirth"), EIhScreen::Rebirth},
 		{TEXT("achievements"), EIhScreen::Achievements}, {TEXT("settings"), EIhScreen::Settings},
-		{TEXT("title"), EIhScreen::Title}, {TEXT("newrun"), EIhScreen::NewRun}};
+		{TEXT("title"), EIhScreen::Title}, {TEXT("newrun"), EIhScreen::NewRun},
+		{TEXT("buildbuy"), EIhScreen::BuildBuy}, {TEXT("build"), EIhScreen::BuildBuy}, {TEXT("buy"), EIhScreen::BuildBuy}};
 	const FString Key = Name.Replace(TEXT("_"), TEXT("")).Replace(TEXT("-"), TEXT(""));
 	for (const TPair<const TCHAR*, EIhScreen>& N : Names)
 	{
@@ -2248,7 +2252,8 @@ UIhActivatableScreen* UIhUISubsystem::OpenScreen(EIhScreen Screen)
 	case EIhScreen::Hud: Layer = EIhUILayer::Game; break;
 	case EIhScreen::Wheel:
 	case EIhScreen::Notebook:
-	case EIhScreen::LifeOverview: Layer = EIhUILayer::GameMenu; break;
+	case EIhScreen::LifeOverview:
+	case EIhScreen::BuildBuy: Layer = EIhUILayer::GameMenu; break;
 	default: Layer = EIhUILayer::Menu; break;
 	}
 	UIhActivatableScreen* Widget = Cast<UIhActivatableScreen>(PrimaryLayout->PushScreen(Layer, Class));
@@ -2699,6 +2704,17 @@ UIhActivatableScreen* UIhUISubsystem::StageScreen(EIhScreen Screen)
 		if (S)
 		{
 			S->ShowRebirth(R);
+		}
+		return S;
+	}
+	case EIhScreen::BuildBuy:
+	{
+		// Until the sim stores plans (BLD-05): the town's house with a past
+		// life's pieces, a hovered pool and a selected signed step.
+		UIhBuildBuyScreen* S = Cast<UIhBuildBuyScreen>(OpenScreen(EIhScreen::BuildBuy));
+		if (S && !S->HasBuildContext())
+		{
+			S->StagePreview();
 		}
 		return S;
 	}
