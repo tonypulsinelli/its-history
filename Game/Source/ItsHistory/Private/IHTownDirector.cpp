@@ -111,10 +111,29 @@ void AIHTownDirector::BeginPlay()
 		Sim->OnFocusChanged.AddDynamic(this, &AIHTownDirector::HandleFocusChanged);
 		if (Sim->HasRun()) HandleStepped();
 	}
+	// Let planners (NPC life) ask where places are.
+	TWeakObjectPtr<AIHTownDirector> Weak(this);
+	FIHWhereaboutsHooks::DoorOf = [Weak](int32 BuildingId, FVector& Out)
+	{
+		const AIHTownDirector* D = Weak.Get();
+		if (!D || !D->Buildings.Contains(BuildingId)) return false;
+		Out = D->DoorOf(BuildingId);
+		return true;
+	};
+	FIHWhereaboutsHooks::LotOf = [Weak](int32 BuildingId, FTransform& Out)
+	{
+		const AIHTownDirector* D = Weak.Get();
+		const FTransform* T = D ? D->Lots.Find(BuildingId) : nullptr;
+		if (!T) return false;
+		Out = *T;
+		return true;
+	};
 }
 
 void AIHTownDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
+	FIHWhereaboutsHooks::DoorOf = nullptr;
+	FIHWhereaboutsHooks::LotOf = nullptr;
 	if (Sim)
 	{
 		Sim->OnStepped.RemoveAll(this);
@@ -609,6 +628,7 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 
 	struct FWant { int32 Id; FVector From; FVector To; bool bIndoorGoal; int32 Priority; };
 	TArray<FWant> Wants;
+	Whereabouts.Reset();
 	const int32 Hall = Sim->GetTownHall();
 	const int32 Cemetery = Sim->GetCemetery();
 	TArray<int32> Places;
@@ -623,6 +643,30 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 		if (Id == Me) continue;
 		FIHPersonView P;
 		if (!Sim->GetPerson(Id, P) || P.Stage == EIHLifeStage::Infant) continue;
+
+		// NPC life's planner, when its module is loaded; the simple agenda below otherwise.
+		FIHWhereabouts WA;
+		if (FIHWhereaboutsHooks::Provider && FIHWhereaboutsHooks::Provider(P, Date, Hour, WA))
+		{
+			Whereabouts.Add(Id, WA);
+			const bool bEngagedNow = EngagedUntil.FindRef(Id) > Now;
+			if (!WA.bOutdoors && !bEngagedNow) continue;
+			const int32 HomeId = P.Home >= 0 ? P.Home : Hall;
+			const uint32 WSeed = Hash2(uint32(Id), uint32(Date.DayIndex) + 91u);
+			FWant W{ Id, FVector::ZeroVector, FVector::ZeroVector, false, 0 };
+			if (WA.bOutdoors)
+			{
+				W.bIndoorGoal = WA.bTravelling && WA.bEntersPlace && WA.Place >= 0 && WA.Place < FIHWhereabouts::LandmarkIdBase;
+				W.To = W.bIndoorGoal ? DoorOf(WA.Place) : PlaceSpot(WA.Place, HomeId, WA, WSeed);
+				const FVector FromSpot = WA.bTravelling ? PlaceSpot(WA.FromPlace, HomeId, FIHWhereabouts(), WSeed + 3u) : W.To;
+				W.From = FMath::Lerp(FromSpot, W.To, FMath::Clamp(WA.TravelAlpha, 0.f, 1.f));
+			}
+			W.Priority = WA.Priority + (Focus.Kind == EIHFocusKind::Person && Focus.Id == Id ? 100 : 0) + (bEngagedNow ? 50 : 0) +
+				(P.bRemembersPastSelf || P.bDescendantOfPastSelf ? 20 : 0) + (P.Familiarity > 0.2f ? 10 : 0) + (P.Home == Sim->GetPlayerLife().Home ? 10 : 0);
+			WalkSpeedMul.Add(Id, FMath::Clamp(WA.WalkSpeedMul, 0.2f, 3.f));
+			Wants.Add(W);
+			continue;
+		}
 
 		FAgenda& A = Agendas.FindOrAdd(Id);
 		if (A.Day != Date.DayIndex)
@@ -693,7 +737,8 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 			People.Add(W.Id, C);
 			C->MoveAlong(Route(W.From, W.To), W.bIndoorGoal ? 70.f : 40.f);
 		}
-		C->SetPace(Pace);
+		C->SetPace(Pace * WalkSpeedMul.FindRef(W.Id, 1.f));
+		if (const FIHWhereabouts* WA = Whereabouts.Find(W.Id)) C->SetActivity(WA->AnimId, WA->FaceAnimId);
 		if (bEngaged) continue;
 		const FVector Goal = C->GetMoveGoal();
 		if (!W.To.IsZero() && FVector::Dist2D(Goal, W.To) > 200.f)
@@ -710,7 +755,8 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 	{
 		if (!Keep.Contains(P.Key)) Gone.Add(P.Key);
 	}
-	for (int32 Id : Gone) DespawnPerson(Id);
+	for (int32 Id : Gone) { DespawnPerson(Id); ReactedTo.Remove(Id); }
+	UpdateReactions();
 
 	// Refresh looks occasionally (ageing, echo rings).
 	for (TPair<int32, TObjectPtr<AIHCharacter>>& P : People)
@@ -719,6 +765,54 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 		if (P.Value && Sim->GetPerson(P.Key, V)) P.Value->ApplyPersonView(V);
 	}
 	(void)DeltaSeconds;
+}
+
+FVector AIHTownDirector::PlaceSpot(int32 Place, int32 Home, const FIHWhereabouts& W, uint32 Seed) const
+{
+	FVector Spot;
+	if (Place >= FIHWhereabouts::LandmarkIdBase) Spot = W.LandmarkLocation;
+	else if (Place == INDEX_NONE) Spot = StreetPointNear(DoorOf(Home), 500.f, Seed);
+	else Spot = W.GatheringSize > 0 ? DoorOf(Place) : StreetPointNear(DoorOf(Place), 350.f, Seed);
+	if (W.GatheringSize > 0)
+	{
+		// A ring around the spot, one slot each, wider for bigger groups.
+		const float Angle = 2.f * PI * float(W.GatheringSlot) / float(FMath::Max(W.GatheringSize, 1));
+		const float Radius = 120.f + 25.f * FMath::Min(W.GatheringSize, 24);
+		Spot += FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.f);
+	}
+	return Spot;
+}
+
+void AIHTownDirector::UpdateReactions()
+{
+	if (!FIHWhereaboutsHooks::ReactionProvider || !PlayerCharacter || !Sim) return;
+	const FVector Me = PlayerCharacter->GetActorLocation();
+	const float R = FIHWhereaboutsHooks::ReactionRadiusCm;
+	for (TPair<int32, TObjectPtr<AIHCharacter>>& P : People)
+	{
+		AIHCharacter* C = P.Value;
+		if (!C || C->IsIndoors()) continue;
+		const float Dist = FVector::Dist2D(C->GetActorLocation(), Me);
+		if (Dist > R * 1.5f) { ReactedTo.Remove(P.Key); continue; }
+		if (Dist > R || ReactedTo.Contains(P.Key)) continue;
+		ReactedTo.Add(P.Key);
+		FIHReaction Re;
+		if (!FIHWhereaboutsHooks::ReactionProvider(C->GetPersonView(), Dist, Re)) continue;
+		C->ReactToPlayer(Re, Me);
+		// Hold their walk for the reaction (engaged people aren't re-routed).
+		const float Hold = FMath::Max(Re.LookSeconds, (Re.bApproach || Re.KeepAwayCm > Dist) ? 4.f : 0.f);
+		if (Hold > 0.f) EngagedUntil.Add(P.Key, FMath::Max(EngagedUntil.FindRef(P.Key), GetWorld()->GetTimeSeconds() + Hold));
+		if (Re.bApproach)
+		{
+			const FVector Dir = (C->GetActorLocation() - Me).GetSafeNormal2D();
+			C->MoveAlong({ Me + Dir * 160.f }, 40.f);
+		}
+		else if (Re.KeepAwayCm > Dist)
+		{
+			const FVector Dir = (C->GetActorLocation() - Me).GetSafeNormal2D();
+			C->MoveAlong({ Me + Dir * Re.KeepAwayCm }, 40.f);
+		}
+	}
 }
 
 void AIHTownDirector::UpdateLamps()

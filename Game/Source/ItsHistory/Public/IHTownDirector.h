@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "IHTypes.h"
+#include "IHWhereabouts.h"
 #include "IHTownDirector.generated.h"
 
 class AIHBuildingActor;
@@ -109,6 +110,11 @@ protected:
 	};
 	TMap<int32, FAgenda> Agendas;
 	TMap<int32, float> EngagedUntil; // people stopped by the player, by world time
+	TSet<int32> ReactedTo; // NPCs that already reacted to the player on this approach
+	TMap<int32, float> WalkSpeedMul; // from the whereabouts provider
+	TMap<int32, FIHWhereabouts> Whereabouts; // this update's answers from the provider
+	FVector PlaceSpot(int32 Place, int32 Home, const FIHWhereabouts& W, uint32 Seed) const;
+	void UpdateReactions();
 
 	// The verb the player's character is walking toward.
 	bool bHasPendingVerb = false;
