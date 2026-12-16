@@ -75,6 +75,8 @@ static void testLightScript() {
   CHECK(noon.nightAlpha == 0.0 && noon.streetLights == 0.0);
   CHECK(night.nightAlpha == 1.0 && night.streetLights == 1.0 && night.windowLights == 1.0);
   CHECK(night.sunIntensity == 0.0 && night.moonIntensity > 0.0);
+  CHECK(night.streetLightCandela == c.streetLightCandela && noon.streetLightCandela == 0.0);
+  CHECK(night.streetLightColor.r == 1.0 && night.streetLightColor.b < 0.5); // sodium, not white
   // Seasons read differently at the same hour: winter noon dimmer and lower than summer noon.
   const LightState winterNoon = evaluate(c, at(3, c.solarNoonClockHour));
   CHECK(winterNoon.sunIntensity < noon.sunIntensity * 0.85);
@@ -134,6 +136,9 @@ static void testWeather() {
   const LightState wet = evaluate(c, in);
   CHECK(wet.rain > 0.4 && wet.weather == Weather::Rain && wet.wet > 0.5 && wet.cloudCover > 0.85);
   CHECK(wet.streetLights >= 0.0);
+  // Overcast by day is exposed down so the white sky doesn't blow out.
+  CHECK(wet.exposureBias < -0.5);
+  CHECK(evaluate(c, at(1, 12.5)).exposureBias > -0.1);
   in.clockHour = c.dawnClockHour + w.start - c.rampHours - 0.1;
   if (w.start - c.rampHours - 0.1 > 0) {
     const LightState before = evaluate(c, in);

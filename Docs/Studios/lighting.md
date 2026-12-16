@@ -32,8 +32,18 @@ Lighting decides the weather they draw.
 - **Surfaces**: wetness rises in rain and dries in sun; snow lies on the ground
   all winter, deepens on snow days and melts a little in sun. Both go to
   `MPC_ITH_World` (`Wet`, `Snow`), which World art's materials read.
+- **Snow and wet on every surface (LGT-04)**: two huge decals that the
+  lighting atmosphere projects straight down over the valley, so World art's
+  materials don't need to change. `M_ITH_LGT_SnowDecal` covers up-facing
+  surfaces as `Snow` rises (flat ground first, steeper roofs as it deepens);
+  `M_ITH_LGT_WetDecal` darkens and glosses them by `Wet`. Built by
+  `Game/Scripts/ith_lgt_surfaces.py` (runner `run_script`), source in
+  `SourceArt/Lighting/Editor/`. Characters should not receive decals.
+- **Exposure** drops under heavy cloud by day (`exposure.cloud`), so an
+  overcast sky doesn't blow out to white.
 - **Night lights**: `StreetLights` and `WindowLights` 0..1 (lamps come on at
-  sundown, or early under a heavy sky). Which windows light is the sim's call
+  sundown, or early under a heavy sky), plus `StreetLightColor` (sodium
+  `#FFB25E`) and `StreetLightCandela` per lamp, which Slice's lamps read. Which windows light is the sim's call
   (occupied homes only).
 - **The last three hours of the night** blend into tomorrow's season, so the
   change happens while the town sleeps.

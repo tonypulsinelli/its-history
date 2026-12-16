@@ -113,14 +113,15 @@ WeatherParams windowed(WeatherParams w, const char* around, double s0, double s1
 
 Config defaultConfig() {
   Config c;
+  c.streetLightColor = hex("#FFB25E"); // sodium, as the art direction asks
   // The light script: what the sky looks like at each sun height. Sun colours
   // are a gentle warm tint on top of the sky atmosphere's own reddening
   // ("Lived-in Real": real light, warmed by our palette). Night is blue, never grey.
   c.sunKeys = {
       key(-18, 0.00, "#FFFFFF", 0.08, 0.018, "#0B1222", -1.6, 1.00),
       key(-8, 0.00, "#FFFFFF", 0.14, 0.019, "#1E2A44", -1.5, 1.00),
-      key(-4, 0.00, "#FFC49A", 0.26, 0.021, "#4F4A6E", -1.0, 0.80),
-      key(-1, 0.03, "#FFC49A", 0.42, 0.024, "#9C8FB0", -0.45, 0.45),
+      key(-4, 0.00, "#FFC49A", 0.26, 0.021, "#4F4A6E", -1.25, 0.80),
+      key(-1, 0.03, "#FFC49A", 0.42, 0.024, "#9C8FB0", -0.8, 0.45),
       key(2, 0.20, "#FFD2A8", 0.55, 0.026, "#E9C9B8", -0.15, 0.12),
       key(6, 0.42, "#FFE0C0", 0.68, 0.020, "#F1D2AE", 0.0, 0.00),
       key(15, 0.70, "#FFEAD4", 0.84, 0.014, "#DCE4EA", 0.0, 0.00),
@@ -215,7 +216,9 @@ std::string dumpConfig(const Config& c) {
   s += "  \"ground\": { \"wetRisePerHour\": " + num(c.wetRisePerHour) + ", \"dryPerHour\": " + num(c.dryPerHour) +
        ", \"dryShadePerHour\": " + num(c.dryShadePerHour) + ", \"snowRisePerHour\": " + num(c.snowRisePerHour) +
        ", \"puddleStart\": " + num(c.puddleStart) + " },\n";
-  s += "  \"nightLights\": { \"streetLightsElevDeg\": " + num(c.streetLightsElevDeg) +
+  s += "  \"exposure\": { \"cloud\": " + num(c.exposureCloud) + " },\n";
+  s += "  \"nightLights\": { \"streetLightColor\": " + quote(toHex(c.streetLightColor)) +
+       ", \"streetLightCandela\": " + num(c.streetLightCandela) + ", \"streetLightsElevDeg\": " + num(c.streetLightsElevDeg) +
        ", \"streetLightsCloud\": " + num(c.streetLightsCloud) +
        ", \"streetLightsCloudElevDeg\": " + num(c.streetLightsCloudElevDeg) + " },\n";
   s += "  \"proof\": { \"dawnElevDeg\": " + num(c.proofDawnElevDeg) + ", \"duskElevDeg\": " + num(c.proofDuskElevDeg) +
@@ -287,6 +290,9 @@ bool loadConfig(const std::string& text, Config& c, std::string& err) {
   readNum(ground, "puddleStart", c.puddleStart);
   const json::Value* lights = root.get("nightLights");
   readNum(lights, "streetLightsElevDeg", c.streetLightsElevDeg);
+  readNum(lights, "streetLightCandela", c.streetLightCandela);
+  if (!readColor(lights, "streetLightColor", c.streetLightColor, err)) return false;
+  readNum(root.get("exposure"), "cloud", c.exposureCloud);
   readNum(lights, "streetLightsCloud", c.streetLightsCloud);
   readNum(lights, "streetLightsCloudElevDeg", c.streetLightsCloudElevDeg);
   const json::Value* proof = root.get("proof");

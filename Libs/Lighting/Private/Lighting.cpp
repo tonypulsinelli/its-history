@@ -380,7 +380,7 @@ LightState evaluate(const Config& c, const Input& in) {
   const Rgb fc = mul(k.fogColor, sp.fogTint);
   const double grey = 0.3 * fc.r + 0.55 * fc.g + 0.15 * fc.b;
   o.fogColor = clampRgb(lerp(fc, Rgb{grey, grey, grey * 1.04}, o.cloudCover * 0.6));
-  o.exposureBias = k.exposureBias;
+  o.exposureBias = k.exposureBias + c.exposureCloud * o.cloudCover * (1.0 - clamp01(k.night));
   o.nightAlpha = clamp01(k.night);
 
   // Moon: opposite the sun, phase by played day.
@@ -398,6 +398,8 @@ LightState evaluate(const Config& c, const Input& in) {
   const double byCloud = smoothstep(c.streetLightsCloud, 1.0, o.cloudCover) *
                          smoothstep(c.streetLightsCloudElevDeg, c.streetLightsCloudElevDeg - 3.0, o.sunElevDeg);
   o.streetLights = byDark > byCloud ? byDark : byCloud;
+  o.streetLightColor = c.streetLightColor;
+  o.streetLightCandela = c.streetLightCandela * o.streetLights;
   const double winDark = smoothstep(4.0, -2.0, o.sunElevDeg);
   const double winCloud = 0.6 * smoothstep(0.8, 1.0, o.cloudCover);
   o.windowLights = winDark > winCloud ? winDark : winCloud;
