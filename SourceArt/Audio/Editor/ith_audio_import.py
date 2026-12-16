@@ -75,7 +75,11 @@ def load_or_create_set():
 
 def main():
     with open(MANIFEST, "r", encoding="utf-8") as f:
-        sounds = json.load(f)["sounds"]
+        manifest = json.load(f)
+    sounds = manifest["sounds"]
+    # Keys the manifest says must stay silent here (e.g. moved to the audio
+    # director) are removed from the set, so an older import can't double them.
+    unmapped = set(manifest.get("eventsNotMapped", {}).keys())
 
     imported, missing = {}, []
     for s in sounds:
@@ -102,8 +106,12 @@ def main():
         return 1
 
     # Merge into what the asset already holds, so a partial run or hand edits survive.
-    events = dict(audio_set.get_editor_property("events") or {})
-    stage_music = dict(audio_set.get_editor_property("stage_music") or {})
+    # Keys come back as unreal.Name: key by plain str so a re-import replaces
+    # entries instead of adding a second key for the same event.
+    events = {str(k): v for k, v in (audio_set.get_editor_property("events") or {}).items()}
+    for key in [k for k in events if k in unmapped]:
+        del events[key]
+    stage_music = dict(audio_set.get_editor_property("stage_music") or {})  # keys are IHLifeStage enum values
     for sid, (s, asset) in sorted(imported.items()):
         for ev in s.get("events", []):
             events[ev] = asset
@@ -118,7 +126,7 @@ def main():
     audio_set.set_editor_property("stage_music", stage_music)
     unreal.EditorAssetLibrary.save_loaded_asset(audio_set, only_if_is_dirty=False)
 
-    log("events: %s" % ", ".join(sorted(events)))
+    log("events: %s" % ", ".join(sorted(str(e) for e in events)))
     log("stage music: %d stages" % len(stage_music))
     if missing:
         log("missing: %s" % ", ".join(missing))

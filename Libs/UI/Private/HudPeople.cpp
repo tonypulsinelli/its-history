@@ -19,7 +19,8 @@ std::string hudTimeOfDay(int minuteOfDay) {
   return std::to_string(h12) + ":" + (m < 10 ? "0" : "") + std::to_string(m) + (h24 < 12 ? " AM" : " PM");
 }
 
-float hudClamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
+// NaN counts as 0 (QA fuzz).
+float hudClamp01(float v) { return !(v > 0.0f) ? 0.0f : (v > 1.0f ? 1.0f : v); }
 
 } // namespace
 

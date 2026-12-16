@@ -52,7 +52,7 @@ CSV_PATH = os.path.join(C.DATA_DIR, "mixamo_downloads.csv")
 BANNED_WORDS = ("dying", "death", "dead", "dies", "die", "kill", "killed", "fall", "falling", "knocked", "knockout",
                 "injured", "hit", "faint", "collapse", "drunk", "slap", "boxing", "brawl", "blood", "knife", "shot",
                 "grenade", "stabbed", "seductive", "pole", "rude", "middle", "finger", "fight", "punch", "kick", "gun", "rifle", "pistol",
-                "sword", "stab", "shoot", "zombie", "twerk", "strip", "sexy")
+                "sword", "stab", "shoot", "zombie", "twerk", "strip", "sexy", "melee", "spell", "shield", "attack")
 
 
 # Exact phrases that name a banned word only to rule it out.
@@ -105,14 +105,20 @@ def asset_name_for(file_name: str) -> str:
 
 
 def mixamo_dir():
-    env = os.environ.get("ITH_MIXAMO_DIR", "").strip().strip('"')
+    return source_dir("ITH_MIXAMO_DIR", "mixamo_dir.txt")
+
+
+def source_dir(env_name: str, txt_name: str) -> str:
+    """Download folder: $<env_name>, else the first line of <ITH_RUNNER_OUT>/Animation/<txt_name>,
+    else Game/Saved/ITH/Animation/<txt_name>. Shared with the UAL importer."""
+    env = os.environ.get(env_name, "").strip().strip('"')
     if env:
         return env
     cands = []
     extra = os.environ.get("ITH_RUNNER_OUT")
     if extra:
-        cands.append(os.path.join(extra, "Animation", "mixamo_dir.txt"))
-    cands.append(os.path.join(C.SAVED_DIR, "mixamo_dir.txt"))
+        cands.append(os.path.join(extra, "Animation", txt_name))
+    cands.append(os.path.join(C.SAVED_DIR, txt_name))
     for p in cands:
         try:
             with open(p, "r", encoding="utf-8-sig") as f:
@@ -130,7 +136,9 @@ def _cvar(cmd: str):
     unreal.SystemLibrary.execute_console_command(None, cmd)
 
 
-def _import(fbx_path: str, name: str, skeleton=None):
+def _import(fbx_path: str, name: str, skeleton=None, dest=DEST, scale: float = 1.0):
+    """Legacy FBX import. scale: uniform import scale for mesh and animation alike
+    (UAL's Unity FBX is authored in metres at 0.01: 100 brings it to centimetres)."""
     ui = unreal.FbxImportUI()
     ui.set_editor_property("automated_import_should_detect_type", False)
     if skeleton is None:  # the proxy: mesh + skeleton, no animation
@@ -148,9 +156,12 @@ def _import(fbx_path: str, name: str, skeleton=None):
         ui.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_ANIMATION)
         ui.anim_sequence_import_data.set_editor_property("import_bone_tracks", True)
         ui.anim_sequence_import_data.set_editor_property("remove_redundant_keys", False)
+    if scale != 1.0:
+        ui.skeletal_mesh_import_data.set_editor_property("import_uniform_scale", float(scale))
+        ui.anim_sequence_import_data.set_editor_property("import_uniform_scale", float(scale))
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", fbx_path)
-    task.set_editor_property("destination_path", DEST)
+    task.set_editor_property("destination_path", dest)
     task.set_editor_property("destination_name", name)
     task.set_editor_property("automated", True)
     task.set_editor_property("replace_existing", False)
@@ -174,12 +185,12 @@ def _call(obj, name, *args, report=None):
     return fn(*args)
 
 
-def _ensure_rig(mesh, report):
-    path = DEST + "/" + RIG_NAME
+def _ensure_rig(mesh, report, dest=DEST, name=RIG_NAME):
+    path = dest + "/" + name
     rig = _load(path)
     if rig is None:
         rig = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-            RIG_NAME, DEST, unreal.IKRigDefinition, unreal.IKRigDefinitionFactory())
+            name, dest, unreal.IKRigDefinition, unreal.IKRigDefinitionFactory())
         if rig is None:
             C.warn("could not create %s" % path)
             return None
@@ -203,8 +214,8 @@ def _metahuman_rig():
     return hits, (hits[0].get_asset() if hits else None)
 
 
-def _ensure_retargeter(src_rig, report):
-    path = DEST + "/" + RTG_NAME
+def _ensure_retargeter(src_rig, report, dest=DEST, name=RTG_NAME):
+    path = dest + "/" + name
     rtg = _load(path)
     if rtg is not None:
         return rtg
@@ -214,7 +225,7 @@ def _ensure_retargeter(src_rig, report):
         C.warn("no MetaHuman IK Rig found (set ITH_MH_IKRIG, or run the GASP migrate first)")
         return None
     rtg = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-        RTG_NAME, DEST, unreal.IKRetargeter, unreal.IKRetargetFactory())
+        name, dest, unreal.IKRetargeter, unreal.IKRetargetFactory())
     if rtg is None:
         C.warn("could not create %s" % path)
         return None
@@ -227,7 +238,7 @@ def _ensure_retargeter(src_rig, report):
         ctl.assign_ik_rig_to_all_ops(unreal.RetargetSourceOrTarget.SOURCE, src_rig)
         ctl.assign_ik_rig_to_all_ops(unreal.RetargetSourceOrTarget.TARGET, mh)
     _call(ctl, "auto_map_chains", unreal.AutoMapChainType.FUZZY, True, report=report)
-    # Mixamo is a T-pose, MetaHuman an A-pose: align the retarget poses or the arms come out offset.
+    # Mixamo (and UAL) are T-poses, MetaHuman an A-pose: align the retarget poses or the arms come out offset.
     _call(ctl, "auto_align_all_bones", unreal.RetargetSourceOrTarget.SOURCE, report=report)
     _call(ctl, "auto_align_all_bones", unreal.RetargetSourceOrTarget.TARGET, report=report)
     unreal.EditorAssetLibrary.save_loaded_asset(rtg)
@@ -266,19 +277,80 @@ def main():
     C.log("mixamo import report: %s" % path)
 
 
-def run(rows, folder, report):
+def _proxy_skeleton_missing() -> str:
+    """The proxy's Skeleton tag path when that package is not on disk, else ''.
+    Reads the registry only, so probing a broken proxy raises no problem."""
+    import ith_anim_retarget as R
+    for ad in C.registry().get_assets_by_package_name(DEST + "/" + PROXY_NAME) or []:
+        path = R.skeleton_path_from_tag(C.tag(ad, "Skeleton"))
+        if path and not unreal.EditorAssetLibrary.does_asset_exist(path):
+            return path
+    return ""
+
+
+def _missing_sources(rows, folder):
+    return [r["file"] for r in rows if not os.path.isfile(os.path.join(folder, r["file"]))]
+
+
+def _save_all(dirty_only=False, dest=DEST):
+    # import_asset_tasks(save=True) saved the mesh but not its new Skeleton package on
+    # the PC (16 Dec): the proxy came back with a dangling skeleton. Save the folder.
+    unreal.EditorAssetLibrary.save_directory(dest, only_if_is_dirty=dirty_only, recursive=True)
+
+
+def _proxy_file_missing(folder) -> bool:
+    return not os.path.isfile(os.path.join(folder, PROXY_FILE))
+
+
+def _import_proxy(folder):
+    proxy = os.path.join(folder, PROXY_FILE)
+    if not os.path.isfile(proxy):
+        C.warn("download %s (Y Bot, With Skin, T-pose) first" % PROXY_FILE)
+        return None
+    got = _import(proxy, PROXY_NAME)
+    _save_all()
     mesh = _load(DEST + "/" + PROXY_NAME)
     if mesh is None:
-        proxy = os.path.join(folder, PROXY_FILE)
-        if not os.path.isfile(proxy):
-            C.warn("download %s (Y Bot, With Skin, T-pose) first" % PROXY_FILE)
+        C.warn("proxy import made no %s (got %s)" % (PROXY_NAME, got[:3]))
+    return mesh
+
+
+def run(rows, folder, report):
+    import importlib
+    import ith_anim_retarget as R  # same robust skeleton read (property, get_skeleton, registry tag)
+    importlib.reload(R)  # an editor session may hold an older copy
+
+    mesh = _load(DEST + "/" + PROXY_NAME)
+    lost = _proxy_skeleton_missing() if mesh is not None else ""
+    if lost:
+        # A proxy whose skeleton package is gone makes every clip under it useless
+        # ("Invalid USkeleton supplied"). DEST is ours and rebuilt from the FBX files,
+        # but only start it over when every file it came from is still on disk.
+        gone = _missing_sources(rows, folder)
+        imported_before = {str(a.asset_name) for a in C.assets_of("/Script/Engine", "AnimSequence", (DEST,))}
+        unrecoverable = [f for f in gone if asset_name_for(f) in imported_before]
+        if _proxy_file_missing(folder) or unrecoverable:
+            C.warn("%s lost its skeleton %s, but %s are not on disk to rebuild from; not deleting anything"
+                   % (PROXY_NAME, lost, ", ".join(([PROXY_FILE] if _proxy_file_missing(folder) else []) + unrecoverable[:10])))
             return
-        got = _import(proxy, PROXY_NAME)
-        mesh = _load(DEST + "/" + PROXY_NAME)
+        C.log("%s lost its skeleton %s: deleting %s and importing everything again" % (PROXY_NAME, lost, DEST))
+        report["reimported_folder"] = True
+        mesh = None
+        unreal.SystemLibrary.collect_garbage()
+        if not unreal.EditorAssetLibrary.delete_directory(DEST) or unreal.EditorAssetLibrary.does_directory_have_assets(DEST):
+            C.warn("could not delete %s (files locked?); stopping" % DEST)
+            return
+        unreal.SystemLibrary.collect_garbage()
+    if mesh is None:
+        mesh = _import_proxy(folder)
         if mesh is None:
-            C.warn("proxy import made no %s (got %s)" % (PROXY_NAME, got[:3]))
             return
-    skeleton = mesh.get_editor_property("skeleton")
+    skeleton = R.skeleton_of(mesh)
+    report["proxy_skeleton"] = skeleton.get_path_name() if skeleton else None
+    if skeleton is None:
+        # Importing clips with skeleton=None would import them as skeletal meshes.
+        C.warn("%s has no skeleton even after import: check the proxy FBX (With Skin)" % PROXY_NAME)
+        return
     for r in rows:
         if r["row"] == "_proxy":
             continue
@@ -298,9 +370,16 @@ def run(rows, folder, report):
             C.warn("%s imported somewhere else (%s): Interchange may have handled it" % (name, got[:2]))
         else:
             report["imported"].append(name)
+    _save_all(dirty_only=True)
     rig = _ensure_rig(mesh, report)
     if rig is not None:
         _ensure_retargeter(rig, report)
+    _save_all(dirty_only=True)
+    clips = C.assets_of("/Script/Engine", "AnimSequence", (DEST,))
+    bad = [str(a.asset_name) for a in clips if R.skeleton_of(a.get_asset()) is None]
+    report["clips_without_skeleton"] = bad
+    if bad:
+        C.warn("%d imported clips have no skeleton (e.g. %s)" % (len(bad), bad[0]))
     C.log("mixamo: %d imported, %d kept, %d files missing" % (
         len(report["imported"]), len(report["kept"]), len(report["missing_files"])))
 

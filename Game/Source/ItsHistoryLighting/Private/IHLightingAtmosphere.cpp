@@ -2,11 +2,13 @@
 
 #include "ItsHistorySim.h"
 #include "IHSimSubsystem.h"
+#include "Components/DecalComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PostProcessComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Materials/MaterialInterface.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -75,6 +77,20 @@ AIHLightingAtmosphere::AIHLightingAtmosphere()
 	LightPost->bUnbound = true;
 	LightPost->Priority = 1.f; // above AIHAtmosphere's Grade (0): only the fields set here win
 
+	// Surface decals project down (-Z): decal X axis points along the projection.
+	auto MakeDecal = [this](const TCHAR* Name, int32 Order)
+	{
+		UDecalComponent* D = CreateDefaultSubobject<UDecalComponent>(Name);
+		D->SetupAttachment(RootComponent);
+		D->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
+		D->SortOrder = Order;
+		D->SetFadeScreenSize(0.f);
+		D->SetVisibility(false);
+		return D;
+	};
+	WetDecal = MakeDecal(TEXT("WetDecal"), 10);
+	SnowDecal = MakeDecal(TEXT("SnowDecal"), 11); // snow over wet
+
 	// Sun colour comes from the light script; the sky atmosphere adds its own reddening on top.
 	if (Sun) Sun->bUseTemperature = false;
 }
@@ -91,6 +107,23 @@ void AIHLightingAtmosphere::BeginPlay()
 {
 	Super::BeginPlay();
 	if (!bConfigLoaded) ReloadConfig();
+
+	// LGT-04 materials (built by Game/Scripts/ith_lgt_surfaces.py); without them the town just stays dry.
+	const FVector Extent(SurfaceDecalHalfSize, SurfaceDecalHalfSize, SurfaceDecalHalfSize); // X = projection depth (down)
+	struct FDecalSlot { UDecalComponent* Decal; const TCHAR* Path; };
+	for (const FDecalSlot& Slot : { FDecalSlot{ SnowDecal, TEXT("/Game/ItsHistory/Lighting/Materials/M_ITH_LGT_SnowDecal.M_ITH_LGT_SnowDecal") },
+	                                FDecalSlot{ WetDecal, TEXT("/Game/ItsHistory/Lighting/Materials/M_ITH_LGT_WetDecal.M_ITH_LGT_WetDecal") } })
+	{
+		UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, Slot.Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Mat)
+		{
+			UE_LOG(LogItsHistory, Log, TEXT("Lighting: %s not built yet; no snow/wet surfaces."), Slot.Path);
+			continue;
+		}
+		Slot.Decal->SetDecalMaterial(Mat);
+		Slot.Decal->DecalSize = Extent;
+		Slot.Decal->SetWorldLocation(FVector(0.f, 0.f, 0.f));
+	}
 
 	FPostProcessSettings& P = LightPost->Settings;
 	// Lumen: the look depends on bounce light off wet asphalt and painted siding.
@@ -166,6 +199,9 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 	LightPost->Settings.AutoExposureBias = float(L.exposureBias) + 1.5f * Flash;
 	Snow = float(L.snowCover);
 	Wet = float(L.wet);
+	// Only draw the full-screen surface decals when there's something on the ground.
+	if (SnowDecal->GetDecalMaterial()) SnowDecal->SetVisibility(Snow > 0.01f);
+	if (WetDecal->GetDecalMaterial()) WetDecal->SetVisibility(Wet > 0.01f);
 	// AIHAtmosphere wrote MPC_ITH_World with its own Night/Wet/Snow; write ours over it.
 	const float Upkeep = Sim ? Sim->GetTownUpkeep() : 1.f;
 	WriteWorldParameters(float(L.season), Upkeep, Sim && Sim->HasEchoes());
@@ -182,6 +218,8 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 	State.MoonPhase = float(L.moonPhase);
 	State.NightAlpha = NightAlpha;
 	State.StreetLights = float(L.streetLights);
+	State.StreetLightColor = ToLinear(L.streetLightColor);
+	State.StreetLightCandela = float(L.streetLightCandela);
 	State.WindowLights = float(L.windowLights);
 	State.CloudCover = float(L.cloudCover);
 	State.Weather = NewWeather;
@@ -195,6 +233,7 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 	State.Wet = float(L.wet);
 	State.Puddles = float(L.puddles);
 	State.SnowCover = float(L.snowCover);
+	State.AirTempC = float(L.airTempC);
 	if (bWeatherChanged)
 	{
 		bHaveWeather = true;

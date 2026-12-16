@@ -56,6 +56,7 @@ struct Person {
   PersonId id = kNone;
   std::string firstName;
   std::string lastName;
+  std::string middleName; // The Same Name: a past self's name that is the other sex's
   Sex sex = Sex::Female;
   Day birthDay = 0;
   Day deathDay = kNone;
@@ -113,6 +114,9 @@ struct Person {
   int careerLevel = 0;            // 1..career.maxLevel while employed there
   Day careerSince = kNone;        // day of the last promotion (or hiring)
   Day jobBarredUntil = kNone;     // quit or fired: no new job before this day
+  // SIM-22: the player keeps to themselves (PlayerApi::keepToYourself). Nobody
+  // outside the household starts anything with them, and they fade from memory.
+  bool keepsToSelf = false;
   bool hasFlag(const std::string& f) const {
     for (const auto& x : flags)
       if (x == f) return true;
@@ -122,7 +126,7 @@ struct Person {
   bool alive() const { return deathDay == kNone && !emigrated; }
   bool present() const { return alive(); }
   double ageYears(Day today) const { return daysToYears(today - birthDay); }
-  std::string fullName() const { return firstName + " " + lastName; }
+  std::string fullName() const { return firstName + (middleName.empty() ? "" : " " + middleName) + " " + lastName; }
 };
 
 // Directed opinion of `from` about `to`. Relationships are two-sided.
@@ -140,6 +144,17 @@ struct Household {
   std::vector<PersonId> members;
   double wealth = 0.0;
   bool dissolved = false;
+  // self.household.flag.<name>. The sim sets "pet" when the household first gets
+  // a pet (and keeps it: a pet household); life-event choices set others with
+  // setsFlag "household.<name>".
+  std::vector<std::string> flags;
+  Day petDiesOn = kNone; // the living pet's last day (kNone: no pet now)
+  Day petDiedOn = kNone; // when the last pet died (pet.died)
+  bool hasFlag(const std::string& f) const {
+    for (const auto& x : flags)
+      if (x == f) return true;
+    return false;
+  }
 };
 
 struct Building {
@@ -153,11 +168,23 @@ struct Building {
   Day builtOn = 0;
   int generation = 0;         // bumps when an empty lot is rebuilt
   std::vector<PersonId> pastOwners; // people who lived here, in order
+  // A household that bought this lot (BLD-06) and may not live here (yet). The
+  // town never gives an owned lot to anyone else or rebuilds it. kNone = the
+  // occupants, if any, own it.
+  HouseholdId owner = kNone;
   // Build mode's lot plan (Libs/Build ihb::Plan save text). Opaque to the sim and
   // kept in the save, also across a rebuild (remnants and history stay; build
   // mode tells a new house by `generation`).
   std::string planText;
   BuildingStage stage(double ruinBelow, double lotBelow) const;
+};
+
+// The state of one TownConfig::landmarks place (same index). Natural places
+// stay at 100 and always open.
+struct Landmark {
+  std::string name;
+  double condition = 100.0; // 0..100, like a building
+  bool open = true;         // kept up and in use (the bar pours, the drive-in runs)
 };
 
 struct Record {
@@ -256,6 +283,7 @@ struct Soul {
   bool lastBirthChosen = false;     // the current life was picked by the player
   int loopStreak = 0;               // consecutive lives entered through own_father/own_mother
   std::vector<std::string> loopsFired; // distinct causal loops fired this run (sorted)
+  std::vector<PersonId> pastEnemies;   // sworn enemies of past selves, at each death (sorted)
   std::vector<uint64_t> lifeFriendPairs, lifeFeudPairs; // pairs already counted this life (sorted)
   bool hasAchievement(const std::string& name) const;
 };

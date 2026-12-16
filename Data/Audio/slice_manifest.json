@@ -1,5 +1,5 @@
 {
- "_about": "Slice sound set (card AUD-02). Every file is original, synthesised by SourceArt/Audio/Demo/index.html and rendered by SourceArt/Audio/Tools/render.mjs into SourceArt/Audio/Renders/<folder>/<asset>.wav (44.1 kHz, 16-bit). The Unreal import (Game/Scripts/ith_audio_import.py) brings them into /Game/ItsHistory/Audio/<folder>/ and fills DA_ITH_AudioSet: 'events' are UIHAudioSet.Events keys, audioSetField names the other UIHAudioSet field. Loops are seamless. Key is life 1 (D). Keys Footstep.<Surface>.<n> and Amb.Decayed.<Day|Night> are not fired by the sim: the audio director (AUD-03) looks them up in Events.",
+ "_about": "Slice sound set (card AUD-02). Every file is original, synthesised by SourceArt/Audio/Demo/index.html and rendered by SourceArt/Audio/Tools/render.mjs into SourceArt/Audio/Renders/<folder>/<asset>.wav (44.1 kHz, 16-bit). The Unreal import (Game/Scripts/ith_audio_import.py) brings them into /Game/ItsHistory/Audio/<folder>/ and fills DA_ITH_AudioSet: 'events' are UIHAudioSet.Events keys, audioSetField names the other UIHAudioSet field. Loops are seamless. Key is life 1 (D). Keys Footstep.<Surface>.<n> and Amb.Decayed.<Day|Night> are not fired by the sim: the audio director (AUD-03) looks them up in Events. Keys in eventsNotMapped are removed from DA_ITH_AudioSet by the import, so a sound moved to the director never plays twice.",
  "eventsNotMapped": {
   "Fact.Conception": "Never voiced: intimacy stays off-screen",
   "Fact.Sabotage": "Verb.Sabotage already plays",
@@ -8,10 +8,12 @@
   "Phase.Living": "Silent: the stage music returns",
   "Phase.Boot": "Silent",
   "Fact.Diary": "Verb.WriteDiary already plays",
-  "Fact.Town": "Silent for now: town news gets a cue with the director (AUD-03)",
-  "Fact.Reincarnation": "Phase.Reborn already plays",
+  "Fact.Town": "Silent for now: town news needs its own cue (later card)",
+  "Fact.Reincarnation": "Skip.Land / Skip.Loop already play",
   "Fact.Unknown": "Fallback name, silent",
-  "Speed.Ultra": "Debug speed, silent"
+  "Speed.Ultra": "Debug speed, silent",
+  "Phase.TimeSkip": "The audio director plays the time-skip on the cinematic's cues (Skip.*); Skip.Fallback when no cinematic runs",
+  "Phase.Reborn": "The audio director plays Skip.Land on the cinematic's skip.land cue, or on Reborn if it never came"
  },
  "sounds": [
   {
@@ -337,7 +339,7 @@
    "mono": false,
    "seed": 110,
    "events": [
-    "Phase.TimeSkip"
+    "Skip.Fallback"
    ],
    "peakDb": -3
   },
@@ -350,7 +352,7 @@
    "mono": false,
    "seed": 111,
    "events": [
-    "Phase.Reborn"
+    "Skip.Land"
    ],
    "peakDb": -3
   },
@@ -364,6 +366,58 @@
    "seed": 112,
    "events": [
     "Phase.Ended"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SKIP_Years",
+   "kind": "oneshot",
+   "folder": "Stingers",
+   "asset": "SW_ITH_SKIP_Years",
+   "loop": false,
+   "mono": false,
+   "seed": 140,
+   "events": [
+    "Skip.Years"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SKIP_Bell",
+   "kind": "oneshot",
+   "folder": "Stingers",
+   "asset": "SW_ITH_SKIP_Bell",
+   "loop": false,
+   "mono": false,
+   "seed": 141,
+   "events": [
+    "Skip.Bell"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SKIP_Title",
+   "kind": "oneshot",
+   "folder": "Stingers",
+   "asset": "SW_ITH_SKIP_Title",
+   "loop": false,
+   "mono": false,
+   "seed": 142,
+   "events": [
+    "Skip.Title"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "SKIP_Loop",
+   "kind": "oneshot",
+   "folder": "Stingers",
+   "asset": "SW_ITH_SKIP_Loop",
+   "loop": false,
+   "mono": false,
+   "seed": 143,
+   "events": [
+    "Skip.Loop"
    ],
    "peakDb": -3
   },

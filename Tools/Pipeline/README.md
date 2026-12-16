@@ -69,9 +69,25 @@ Install: Slice copies `Runner/package.bat`, `Runner/package.ps1`, `Runner/packag
 5. If `shotdiff.py` is installed, it compares `shots-packaged\` with the editor build's `shots\`
    into `logs\shotdiff-packaged\` and `logs\shotdiff-packaged.txt`. This is information only and doesn't change the exit.
 
+The report also counts cooked packages (.uasset/.umap) per content folder (`ItsHistory/<Studio>`, and any
+other top-level folder such as Megascans) against the source in `Game\Content`. It flags a folder that has
+source assets but nothing cooked: the packaged game won't have them (only soft-referenced and outside
+`DirectoriesToAlwaysCook`). Step `package_report` (`Runner/steps/package_report.bat`) re-runs only the report on the
+last package output.
+
 `logs\package.txt` containing `shipping` makes a Shipping package instead (no logs in the smoke run).
 Nightly means: Slice queues `package` once a day in the QA nightly slot (queue order 5 in
 `Docs/STUDIOS.md`), while Tony is away from the PC. Nothing is scheduled on the PC itself.
+
+### Publishing a playable build (step `publish_playable`, PIP-09)
+
+Install `Runner/steps/publish_playable.bat` and `Runner/how_to_play_launch.txt` into `tools\`.
+The step publishes only when the last `logs\package.result.txt` starts with `exit=0`. It mirrors
+`packaged\Windows` into `builds\FirstPlayable\`, replacing any older copy, and writes `HOW-TO-PLAY.txt`
+beside `ItsHistory.exe`. That file is built from `how_to_play_launch.txt` (how to launch, where the logs go,
+the console), Gameplay's controls in `logs\how_to_play_controls.txt` if that file exists, and the package's
+result line. The step never starts the game. Queue it right after `package`:
+a job file with the two lines `package` and `publish_playable`.
 
 ## Runner loop v2 and the job queue (PIP-03)
 
@@ -101,7 +117,7 @@ its own `logs\<step>.result.txt`. What v2 adds:
 
 Tony's rule (16 Dec): keep his PC under about 75% RAM, and use that whole budget. Don't throttle below it.
 
-- **Start:** a heavy step (anything not in the light list: `loggrep`, `sync`, `unpack`, `close_editor`,
+- **Start:** a heavy step (anything not in the light list: `loggrep`, `close_editor`,
   `enginefile`, `listdl`, `findfab`, `wait_no_editor`) waits while RAM use is over 70% (`max_used_pct` 75 minus
   `start_margin_pct` 5), or while any other Unreal process runs (editor, commandlet, shader workers, UBT,
   AutomationTool, UnrealPak, the packaged game), so two never run at once. It fails with `exit=91` after `wait_max_min` (120).
@@ -114,6 +130,37 @@ Tony's rule (16 Dec): keep his PC under about 75% RAM, and use that whole budget
 - **Settings:** set any of these as numbers in `tools\caps.txt`: `max_used_pct`, `start_margin_pct`, `over_sec`, `wait_max_min`,
   `per_action_gb`, `per_shader_worker_gb`, `max_build_actions`, `max_shader_workers` (the last two pin the
   counts). A hand-written `BuildConfiguration.xml` without the `ih-pipeline` marker is never overwritten.
+
+### Parallel jobs (v3, PIP-06)
+
+Tony, 16 Dec: "you can do more than one at a time just dont go over 80% ram usage". Slice set
+`max_used_pct=80` in `caps.txt`. The loop now runs several jobs at once under that ceiling.
+
+- **Step classes** come from `tools\steps.txt`, one `name=class[,peak]` per line:
+  - `light`: never gated (the built-in light list is always light).
+  - `exclusive`: runs alone. Nothing of ours runs beside it, and it waits for foreign Unreal processes to end.
+    **Every step not listed is exclusive**, so an empty `steps.txt` behaves like v2. `build*`, `sync*`,
+    `unpack*` and `package*` are always exclusive, whatever `steps.txt` says. They change the one shared tree in
+    `C:\ItsHistory`, or relink DLLs that a running editor or game holds.
+  - **How overlap actually happens:** there's one working tree, so a job that unpacks its own delta always runs
+    alone. Overlap comes from splitting work into one exclusive `unpack`/`sync`/`build` job, followed by several
+    shared jobs that only read that tree. `Runner/steps/job_script.bat` and `job_shots.bat` are ready-made shared steps.
+  - `shared,N`: may overlap other shared steps. N is its expected RAM peak in percentage points
+    (MetaHuman editor about 30, a build about 20, `-game` shots about 10; default 20).
+    Only list a step as shared once it reads its inputs per job (`%IH_JOB%`) and writes its verdict to
+    `%IH_RESULT%`. Shared steps' results come only from `%IH_RESULT%` (or their exit code).
+- **Per job:** each step gets `IH_JOB` (the job file name without `.txt`) and
+  `IH_RESULT` (`logs\jobs\<job>\<step>.result.txt`). The loop's own verdicts (90, 91, 92, 124, 126) go to
+  that file and to the v1 `logs\<step>.result.txt`.
+- **Admission:** at most `max_jobs` (3) jobs, and one job per studio (the 3rd part of the job name), so two
+  editors never save into the same studio folder. A step starts only if RAM use is under
+  `max_used_pct - start_margin_pct` and **RAM now + peaks of steps started in the last `ramp_sec`
+  (180) + its own peak ≤ `max_used_pct`**. An exclusive job waiting at the head of the queue holds back the jobs
+  behind it, so it can't starve. The request file still goes first.
+- **Over the ceiling** for `over_sec` (60): only the **newest** running step is stopped (`exit=92`). If other
+  jobs were running, its job goes back into the queue once, from the stopped step (`# requeued after RAM stop`;
+  the stopped run goes to `queue\done\`). If it was alone, it fails as in v2. Limits shrink 30% either way.
+- `runner-status.json` `running` is now a list: job, step, class, est_pct, started, waiting.
 
 Dry run: `powershell -NoProfile -ExecutionPolicy Bypass -File ih_loop.ps1 -Once` handles what's pending and
 then exits. The tests (`tests/test_ih_loop.ps1`) run under pwsh on Linux with sh scripts standing in for the steps.

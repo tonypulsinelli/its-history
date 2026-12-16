@@ -101,6 +101,7 @@ struct FIhSpeakingNow
 	int32 PersonId = INDEX_NONE;
 	FString Line;
 	int32 ToPerson = INDEX_NONE;
+	FName Topic; // NPC life's FIHNpcSpeech::Topic (Condole, Remember, Farewell get the quiet style)
 };
 
 UCLASS(meta = (DisplayName = "It's History UI Subsystem"))
@@ -135,6 +136,20 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "It's History|Run")
 	void StartNewRun(EIHLifePreset LifeLength, int32 Seed = 0);
 
+	// Shot runs (console ih.ui.moments hold|release): gameplay cards stay queued
+	// and HUD toasts are not shown, so town shots aren't covered. Never used in
+	// play. A held stance/beat card, a pausing milestone or a card parked while
+	// showing keeps Gameplay's moment open: with pauseOnMoments that pauses the
+	// clock (and cancels skip or a set speed) until release. Bridge-only cards
+	// (chapter, dawn, dare, loop day) that arrive while held don't pause it.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Debug") void SetMomentsHeld(bool bHold);
+	UFUNCTION(BlueprintPure, Category = "It's History|Debug") bool AreMomentsHeld() const { return bMomentsHeld; }
+	// Proof runs (console ih.ui.hud hide|show): the whole HUD layer (name plate,
+	// needs, clock, nearby, key hints, bubbles, toasts) is collapsed until shown
+	// again. Panels and cards are untouched (use ih.ui.moments for cards). Lasts
+	// across a menu cover and a rebuilt layout. Never used in play.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Debug") void SetHudHidden(bool bHide);
+	UFUNCTION(BlueprintPure, Category = "It's History|Debug") bool IsHudHidden() const { return bHudHidden; }
 	// Townspeople talking right now and the player's person id (UI-15 bubbles).
 	void GetSpeakingNow(TArray<FIhSpeakingNow>& Out);
 	int32 GetPlayerPersonId() const;
@@ -405,6 +420,12 @@ private:
 	void PublishWheelTopicPage();
 	void AutoPauseForImportantEvent();
 	void HandleAccessibilityChanged();
+public:
+	// UIhTimeSkipScreen while Cinematics plays: hide the HUD and in-game panels, hold cards.
+	void SetCinematicCover(bool bCover);
+private:
+	// UI's Reduce motion setting, handed to the time-skip cinematic (UI-10).
+	void PushReduceMotionToCinematics();
 	FIhPalette CurrentPalette() const;
 	// Sim text as the UI may show it: the content filter, and no method in a
 	// death text about a past self who died by suicide. Every sim string the UE
@@ -514,6 +535,14 @@ private:
 	void SetMenuCover(bool bCover);
 	FTSTicker::FDelegateHandle MenuCoverTicker;
 	bool bMenuCover = false;
+	// The time-skip screen is showing Cinematics' sequence: covered like a menu (UI-10).
+	bool bCinematicCover = false;
+	// ih.ui.moments hold (shot runs): gameplay cards wait in the queue, HUD toasts stay hidden.
+	bool bMomentsHeld = false;
+	// ih.ui.hud hide (proof runs). HudShownVisibility = the Game layer's own visibility to restore.
+	void ApplyHudHidden();
+	bool bHudHidden = false;
+	ESlateVisibility HudShownVisibility = ESlateVisibility::Visible;
 	ESlateVisibility CoveredLayerVisibility[3] = { ESlateVisibility::Visible, ESlateVisibility::Visible, ESlateVisibility::Visible };
 	// OpenScreen covers at once; the poll may not uncover before this (CommonUI's transition).
 	double MenuCoverHoldUntil = 0.0;

@@ -33,6 +33,11 @@ static bool ruleApplies(const World& w, const CausalRuleDef& rule, const Person&
     return false;
   if (!rule.requiredPlace.empty() && dead.deathPlace != rule.requiredPlace) return false;
   if (rule.requiresDareWitness && (dead.daredBy == kNone || !w.person(dead.daredBy).alive())) return false;
+  if (rule.minAgeYears > 0 && dead.ageYears(w.today) < double(rule.minAgeYears)) return false;
+  if (rule.oncePerRun && dead.soul != kNone) {
+    const auto& fired = w.soul(dead.soul).loopsFired;
+    if (std::binary_search(fired.begin(), fired.end(), rule.id)) return false;
+  }
   return true;
 }
 
@@ -91,6 +96,59 @@ void keepHeirHouseInFamily(World& w, PersonId testator, BuildingId house) {
   if (pick != kNone) moveHousehold(w, pick, house);
 }
 
+// Haunting: the people the deceased hated (affinity at or below enemyThreshold)
+// who are still in town, lowest id first.
+static std::vector<PersonId> swornEnemies(const World& w, PersonId deadId) {
+  std::vector<PersonId> out;
+  for (PersonId c : w.contacts(deadId)) {
+    if (c == deadId || !w.person(c).alive()) continue;
+    const Opinion* mine = w.opinion(deadId, c);
+    if (mine && mine->affinity <= w.cfg.social.enemyThreshold) out.push_back(c);
+  }
+  std::sort(out.begin(), out.end());
+  out.erase(std::unique(out.begin(), out.end()), out.end());
+  return out;
+}
+
+// Return to Sender: the deceased's earliest sealed dead letter to their own soul,
+// due between the minimum gap and the cap; kNone if none.
+static RecordId sealedLetterFor(const World& w, const Person& dead) {
+  const auto& rc = w.cfg.reincarnation;
+  const Day from = w.today + Day(rc.minGapYears) * kDaysPerYear, to = w.today + Day(rc.maxGapYears) * kDaysPerYear;
+  RecordId best = kNone;
+  for (const auto& r : w.records) {
+    if (r.kind != RecordKind::DeadLetter || r.author != dead.id || r.addressedSoul != dead.soul) continue;
+    if (r.delivered || r.destroyed || r.deliverOn == kNone || r.deliverOn < from || r.deliverOn > to) continue;
+    if (best == kNone || r.deliverOn < w.record(best).deliverOn) best = r.id;
+  }
+  return best;
+}
+
+// Family Resemblance: a child of the killer, or of one of the killer's children.
+static bool inKillerLine(const World& w, PersonId killer, PersonId mother, PersonId father) {
+  for (PersonId par : {mother, father}) {
+    if (par == kNone) continue;
+    if (par == killer) return true;
+    const Person& p = w.person(par);
+    if (p.mother == killer || p.father == killer) return true;
+  }
+  return false;
+}
+
+static bool isEnemy(const RebirthPlan& plan, PersonId p) {
+  return p != kNone && std::find(plan.enemies.begin(), plan.enemies.end(), p) != plan.enemies.end();
+}
+
+// A birth "under their roof": an enemy is a parent, or lives in the child's household.
+static bool inEnemyHousehold(const World& w, const RebirthPlan& plan, PersonId child) {
+  const Person& c = w.person(child);
+  if (isEnemy(plan, c.mother) || isEnemy(plan, c.father)) return true;
+  if (c.household == kNone) return false;
+  for (PersonId m : w.household(c.household).members)
+    if (isEnemy(plan, m) && w.person(m).alive()) return true;
+  return false;
+}
+
 int rollGapYears(World& w, PersonId deadId) {
   const auto& rc = w.cfg.reincarnation;
   std::vector<double> weights;
@@ -118,6 +176,62 @@ int rollGapYears(World& w, PersonId deadId) {
   return std::max(rc.minGapYears, std::min(rc.maxGapYears, gap));
 }
 
+// The Same Name: a new parent who loved a past self whose stone still reads names
+// the child after them. Most strongly remembered wins; ties go to the latest life.
+static void sameName(World& w, SoulId soul, PersonId child) {
+  const auto& rc = w.cfg.reincarnation;
+  if (!rc.sameNameEnabled) return;
+  const Soul& s = w.soul(soul);
+  PersonId best = kNone, bestParent = kNone;
+  double bestStrength = -1.0;
+  size_t bestLife = 0;
+  for (size_t i = 0; i < s.incarnations.size(); ++i) {
+    const PersonId past = s.incarnations[i];
+    if (past == child) continue;
+    const Person& pp = w.person(past);
+    if (pp.headstone == kNone) continue;
+    const Record& stone = w.record(pp.headstone);
+    if (stone.destroyed || stone.defaced || stone.condition < w.cfg.knowledge.recordLegibleBelowCondition) continue;
+    for (PersonId par : {w.person(child).mother, w.person(child).father}) {
+      if (par == kNone) continue;
+      for (const auto& m : w.person(par).memories) {
+        if (m.subject != past || m.impression < rc.sameNameMinImpression || m.strength < rc.sameNameMinStrength) continue;
+        if (m.strength > bestStrength || (m.strength == bestStrength && i > bestLife)) {
+          best = past;
+          bestParent = par;
+          bestStrength = m.strength;
+          bestLife = i;
+        }
+      }
+    }
+  }
+  if (best == kNone) return;
+  const std::string oldName = w.nameOf(child);
+  Person& c = w.person(child);
+  const Person& namesake = w.person(best);
+  if (namesake.sex == c.sex) c.firstName = namesake.firstName;
+  else c.middleName = namesake.firstName;
+  // The birth was written down a moment ago under the old name: the town knows the new one.
+  const std::string newName = w.nameOf(child);
+  auto rename = [&](std::string& text) {
+    const size_t at = text.find(oldName);
+    if (at != std::string::npos) text.replace(at, oldName.size(), newName);
+  };
+  for (auto& f : w.facts)
+    if (f.kind == FactKind::Birth && !f.actors.empty() && f.actors[0] == child) rename(f.text);
+  for (auto& r : w.records)
+    if (r.kind == RecordKind::BirthRecord && r.subject == child) rename(r.text);
+  const FactId f = w.addFact(FactKind::Birth, 0.3,
+                             w.nameOf(bestParent) + " named " + (namesake.sex == c.sex ? "the baby" : w.nameOf(child)) +
+                                 " after " + w.nameOf(best) + (namesake.sex == c.sex ? ": " + w.nameOf(child) : ""),
+                             {child, bestParent, best});
+  w.witness(f);
+  Soul& s2 = w.soul(soul);
+  auto at = std::lower_bound(s2.loopsFired.begin(), s2.loopsFired.end(), std::string("the_same_name"));
+  if (at == s2.loopsFired.end() || *at != "the_same_name") s2.loopsFired.insert(at, "the_same_name");
+  grant(w, soul, "The Same Name");
+}
+
 static void incarnate(World& w, PersonId child) {
   RebirthPlan plan = w.rebirth;
   Soul& s = w.soul(plan.soul);
@@ -140,13 +254,24 @@ static void incarnate(World& w, PersonId child) {
   s.life = LedgerTotals{};
   s.lifeFriendPairs.clear();
   s.lifeFeudPairs.clear();
+  w.endGap(child, plan.causalRule); // reads w.rebirth, so before it is cleared
   w.rebirth = RebirthPlan{};
   w.runState = RunState::Alive;
+  sameName(w, s.id, child); // first, so the facts and hooks below use the name
   // A private fact: only the soul knows. Nobody witnesses it.
   w.addFact(FactKind::Reincarnation, 0.0,
             "A soul returned as " + w.nameOf(child) +
                 (plan.causalRule.empty() ? "" : " (" + plan.causalRule + ")"),
             {child}, s.id);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::Rebirth;
+    e.subject = child;
+    e.other = plan.previous;
+    e.id = plan.causalRule;
+    e.household = w.person(child).household;
+    w.emit(std::move(e));
+  }
   onIncarnated(w, child);
   achievementHook(w, "incarnation", child, plan.previous);
   if (!plan.causalRule.empty()) {
@@ -168,6 +293,10 @@ static void incarnate(World& w, PersonId child) {
 static void breakLoop(World& w, RebirthPlan& plan) {
   plan.forcedMother = kNone;
   plan.heirHouse = kNone;
+  plan.enemies.clear();
+  plan.hauntUntil = kNone;
+  plan.letter = kNone;
+  plan.killer = kNone;
   plan.causalRule.clear();
   plan.gapYears = plan.previous != kNone ? rollGapYears(w, plan.previous) : 0;
   plan.earliestBirth = plan.deathDay + plan.gapYears * kDaysPerYear;
@@ -180,6 +309,12 @@ void onPlayerDeath(World& w, PersonId deadId) {
   std::sort(s.pastLifeFacts.begin(), s.pastLifeFacts.end());
   s.pastLifeFacts.erase(std::unique(s.pastLifeFacts.begin(), s.pastLifeFacts.end()), s.pastLifeFacts.end());
   s.current = kNone;
+  {
+    const std::vector<PersonId> enemies = swornEnemies(w, deadId);
+    s.pastEnemies.insert(s.pastEnemies.end(), enemies.begin(), enemies.end());
+    std::sort(s.pastEnemies.begin(), s.pastEnemies.end());
+    s.pastEnemies.erase(std::unique(s.pastEnemies.begin(), s.pastEnemies.end()), s.pastEnemies.end());
+  }
 
   RebirthPlan plan;
   plan.active = true;
@@ -193,8 +328,27 @@ void onPlayerDeath(World& w, PersonId deadId) {
   // Causal loops first: conditions fixed and testable, no dice.
   for (const auto& rule : w.cfg.reincarnation.causalRules) {
     if (!ruleApplies(w, rule, dead)) continue;
+    // Rarity: rolled once ruleApplies passes (a rule at 1.0 never draws). For family
+    // relations this is before the child is matched, so a miss there also draws.
+    if (rule.chance < 1.0 && !w.rng.chance(rule.chance)) continue;
     if (rule.relation == "any_birth") { // no family tie: a fixed gap, then the first birth
+      if (rule.gapFrom == "dead_letter") { // Return to Sender: the gap ends when your letter is delivered
+        const RecordId letter = sealedLetterFor(w, dead);
+        if (letter == kNone) continue;
+        plan.letter = letter;
+      } else if (!rule.gapFrom.empty()) {
+        continue; // a gapFrom this sim doesn't know
+      }
       plan.causalRule = rule.id;
+      break;
+    }
+    if (rule.relation == "killer_child_or_grandchild") { // Family Resemblance: killed by a sworn enemy
+      const PersonId killer = dead.killedBy;
+      if (killer == kNone || killer == deadId || !w.person(killer).alive()) continue;
+      const Opinion* o = w.opinion(deadId, killer);
+      if (!o || o->affinity > w.cfg.social.enemyThreshold) continue;
+      plan.causalRule = rule.id;
+      plan.killer = killer;
       break;
     }
     if (rule.relation == "born_in_house") { // Your Own Heir: the will's house waits for its first child
@@ -239,17 +393,33 @@ void onPlayerDeath(World& w, PersonId deadId) {
   if (plan.causalRule.empty()) {
     plan.gapYears = rollGapYears(w, deadId);
     plan.earliestBirth = w.today + plan.gapYears * kDaysPerYear;
+    // Haunting comes after the roll: a short enough gap, and a living sworn enemy.
+    for (const auto& rule : w.cfg.reincarnation.causalRules) {
+      if (rule.relation != "enemy_household" || !ruleApplies(w, rule, w.person(deadId))) continue;
+      if (plan.gapYears > rule.windowYears) continue;
+      std::vector<PersonId> enemies = swornEnemies(w, deadId);
+      if (enemies.empty()) continue;
+      plan.causalRule = rule.id;
+      plan.enemies = enemies;
+      plan.hauntUntil = w.today + std::min(rule.windowYears, w.cfg.reincarnation.maxGapYears) * kDaysPerYear;
+      break;
+    }
   } else {
     plan.gapYears = 0;
     for (const auto& r : w.cfg.reincarnation.causalRules)
       if (r.id == plan.causalRule && r.relation == "any_birth")
         plan.gapYears = std::max(0, std::min(r.fixedGapYears, w.cfg.reincarnation.maxGapYears));
-    // Your Own Heir keeps the normal minimum: an earlier birth in the house breaks it.
-    if (plan.heirHouse != kNone) plan.gapYears = w.cfg.reincarnation.minGapYears;
+    // Your Own Heir and Family Resemblance keep the normal minimum.
+    if (plan.heirHouse != kNone || plan.killer != kNone) plan.gapYears = w.cfg.reincarnation.minGapYears;
     plan.earliestBirth = w.today + plan.gapYears * kDaysPerYear;
+    if (plan.letter != kNone) { // Return to Sender: the letter's own day
+      plan.earliestBirth = w.record(plan.letter).deliverOn;
+      plan.gapYears = (plan.earliestBirth - w.today) / kDaysPerYear;
+    }
   }
   plan.latestBirth = w.today + w.cfg.reincarnation.maxGapYears * kDaysPerYear;
   w.rebirth = plan;
+  w.beginGap();
   if (plan.forcedNewborn != kNone) incarnate(w, plan.forcedNewborn);
 }
 
@@ -269,6 +439,20 @@ void onBirth(World& w, PersonId child) {
     if (w.today < plan.earliestBirth || !c.alive() || c.soul != kNone || !heldByKin(w, plan.previous, plan.heirHouse))
       breakLoop(w, w.rebirth);
     else
+      incarnate(w, child);
+    return;
+  }
+  if (plan.killer != kNone) { // Family Resemblance: the first child of the killer's line after the gap
+    const Person& c = w.person(child);
+    if (w.today >= plan.earliestBirth && w.today <= plan.latestBirth && c.alive() && c.soul == kNone &&
+        inKillerLine(w, plan.killer, c.mother, c.father))
+      incarnate(w, child);
+    return;
+  }
+  if (!plan.enemies.empty()) { // Haunting: the first birth under an enemy's roof, in the window
+    const Person& c = w.person(child);
+    if (w.today >= plan.earliestBirth && w.today <= plan.hauntUntil && c.alive() && c.soul == kNone &&
+        inEnemyHousehold(w, plan, child))
       incarnate(w, child);
     return;
   }
@@ -312,6 +496,41 @@ void weeklyAfterlife(World& w) {
     if (w.today <= plan.latestBirth && heldByKin(w, plan.previous, plan.heirHouse)) return;
     breakLoop(w, plan);
   }
+  if (plan.letter != kNone && w.record(plan.letter).destroyed) {
+    // Return to Sender: the letter was lost before it could be delivered.
+    breakLoop(w, plan);
+  }
+  if (plan.killer != kNone) {
+    // Family Resemblance holds while the killer is in town, or a child of their line is on the way.
+    bool expecting = false;
+    for (PersonId id : w.living) {
+      const Person& m = w.person(id);
+      expecting = expecting || (m.pregnancyDue != kNone && inKillerLine(w, plan.killer, id, m.pregnancyFather));
+    }
+    if (w.today > plan.latestBirth || (!w.person(plan.killer).alive() && !expecting)) breakLoop(w, plan);
+    else return;
+  }
+  if (!plan.enemies.empty()) {
+    // Haunting holds, until the window closes, while a child is on the way under an
+    // enemy's roof (an enemy is a parent, or lives with the mother), or, for one
+    // birth window after the gap, while an enemy is still in town. Then the
+    // ordinary choice resumes, on the gap already rolled.
+    bool expecting = false, enemyHere = false;
+    for (PersonId e : plan.enemies) enemyHere = enemyHere || w.person(e).alive();
+    for (PersonId id : w.living) {
+      const Person& m = w.person(id);
+      if (m.pregnancyDue == kNone) continue;
+      bool roof = isEnemy(plan, id) || isEnemy(plan, m.pregnancyFather);
+      if (!roof && m.household != kNone)
+        for (PersonId x : w.household(m.household).members) roof = roof || (isEnemy(plan, x) && w.person(x).alive());
+      expecting = expecting || roof;
+    }
+    const Day grace = plan.earliestBirth + Day(w.cfg.reincarnation.birthWindowYears * kDaysPerYear);
+    if (w.today <= plan.hauntUntil && (expecting || (enemyHere && w.today < grace))) return;
+    plan.enemies.clear();
+    plan.hauntUntil = kNone;
+    plan.causalRule.clear();
+  }
   if (w.today < plan.earliestBirth) return;
   if (plan.chosenMother != kNone) {
     const Person& m = w.person(plan.chosenMother);
@@ -329,7 +548,14 @@ void weeklyAfterlife(World& w) {
       return;
     w.runState = RunState::Ended;
     w.runEnd = RunEnd::NoBirths;
+    w.endGap(kNone, plan.causalRule);
     plan.active = false;
+    if (w.eventFeed) {
+      SimEvent e;
+      e.kind = SimEventKind::RunEnded;
+      e.id = "no_births";
+      w.emit(std::move(e));
+    }
     w.addFact(FactKind::Town, 0.0, "No child was born for the soul to return as", {}, plan.soul);
     return;
   }

@@ -12,6 +12,12 @@ BuildingStage stageOf(const World& w, const Building& b) {
   return b.stage(w.cfg.buildings.ruinBelow, w.cfg.buildings.emptyLotBelow);
 }
 
+BuildingStage landmarkStage(const World& w, const Landmark& l) {
+  Building b; // same thresholds as a building
+  b.condition = l.condition;
+  return stageOf(w, b);
+}
+
 static bool habitable(const World& w, const Building& b) {
   return stageOf(w, b) != BuildingStage::Ruin && stageOf(w, b) != BuildingStage::EmptyLot;
 }
@@ -31,6 +37,8 @@ void leaveHousehold(World& w, PersonId pid) {
     }
     w.treasury += h.wealth * 0.5; // unclaimed estates go to the town
     h.wealth = 0;
+    for (auto& b : w.buildings) // lots it owned go back to the town
+      if (b.owner == h.id) b.owner = kNone;
     // A house a will left to the first child born in it stays in the family.
     if (home != kNone && w.rebirth.active && w.rebirth.heirHouse == home) keepHeirHouseInFamily(w, w.rebirth.previous, home);
   }
@@ -38,6 +46,11 @@ void leaveHousehold(World& w, PersonId pid) {
 
 void joinHousehold(World& w, PersonId pid, HouseholdId hh) {
   if (w.person(pid).household == hh) return;
+  // Lots the player bought follow them to their new household (only the player buys).
+  const HouseholdId old = w.person(pid).household;
+  if (old != kNone && w.person(pid).soul != kNone)
+    for (auto& b : w.buildings)
+      if (b.owner == old) b.owner = hh;
   leaveHousehold(w, pid);
   w.person(pid).household = hh;
   w.household(hh).members.push_back(pid);
@@ -62,7 +75,7 @@ HouseholdId newHouseholdFor(World& w, PersonId pid, const std::string& familyNam
 BuildingId findFreeHouse(World& w) {
   BuildingId best = kNone;
   for (const auto& b : w.buildings) {
-    if (b.kind != BuildingKind::House || b.occupant != kNone || !habitable(w, b)) continue;
+    if (b.kind != BuildingKind::House || b.occupant != kNone || b.owner != kNone || !habitable(w, b)) continue;
     if (best == kNone || b.condition > w.building(best).condition) best = b.id;
   }
   return best;
@@ -70,6 +83,15 @@ BuildingId findFreeHouse(World& w) {
 
 void moveHousehold(World& w, HouseholdId hhId, BuildingId house) {
   Household& hh = w.household(hhId);
+  if (w.eventFeed && hh.home != house) {
+    SimEvent e;
+    e.kind = SimEventKind::Moved;
+    e.household = hhId;
+    e.subject = hh.members.empty() ? kNone : hh.members[0];
+    e.building = house;
+    e.fromBuilding = hh.home;
+    w.emit(std::move(e));
+  }
   if (hh.home != kNone) w.building(hh.home).occupant = kNone;
   hh.home = house;
   if (house == kNone) return;
@@ -170,6 +192,14 @@ void emigrate(World& w, PersonId pid) {
   formMemoriesOf(w, pid);
   const FactId f = w.addFact(FactKind::MovedOut, 0.3, w.nameOf(pid) + " left town", {pid});
   w.witness(f);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::LeftTown;
+    e.subject = pid;
+    e.household = p.household;
+    e.fact = f;
+    w.emit(std::move(e));
+  }
   if (p.partner != kNone) w.person(p.partner).partner = kNone;
   p.partner = kNone;
   p.married = false;
@@ -264,7 +294,20 @@ void weeklyEconomy(World& w) {
   }
 }
 
+void emitStage(World& w, const Building& b, BuildingStage before, BuildingStage after) {
+  if (!w.eventFeed || before == after) return;
+  SimEvent e;
+  e.kind = SimEventKind::BuildingStage;
+  e.building = b.id;
+  e.household = b.occupant;
+  e.stageBefore = before;
+  e.stageAfter = after;
+  e.text = b.name;
+  w.emit(std::move(e));
+}
+
 static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage after) {
+  emitStage(w, b, before, after);
   if (after <= before) return;
   if (after < BuildingStage::Derelict) return;
   std::string text = b.name + " is now " + toString(after);
@@ -276,7 +319,10 @@ static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage
   }
 }
 
+static void weeklyLandmarks(World& w);
+
 void weeklyBuildings(World& w) {
+  weeklyLandmarks(w);
   const auto& bc = w.cfg.buildings;
   const auto& ec = w.cfg.economy;
   for (auto& b : w.buildings) {
@@ -321,7 +367,61 @@ void weeklyBuildings(World& w) {
   }
 }
 
+// Landmarks wear like public buildings and are kept up from the treasury while
+// they're in use; natural ones (the falls, the lake) never change.
+static void weeklyLandmarks(World& w) {
+  const auto& bc = w.cfg.buildings;
+  const size_t n = std::min(w.landmarks.size(), w.cfg.town.landmarks.size());
+  for (size_t i = 0; i < n; ++i) {
+    if (w.cfg.town.landmarks[i].natural) continue;
+    Landmark& l = w.landmarks[i];
+    const BuildingStage before = landmarkStage(w, l);
+    if (before == BuildingStage::EmptyLot) continue;
+    const bool used = l.open && w.population() > 0;
+    l.condition -= used ? bc.decayOccupiedPerWeek : bc.decayEmptyPerWeek;
+    if (used && l.condition < bc.maintainTarget) {
+      const double diligence = 0.4 + w.culture.prosperity * 0.6; // as for other public buildings
+      const double points = bc.repairPerWeek * (0.5 + diligence);
+      const double cost = points * w.cfg.economy.publicRepairCostPerPoint;
+      if (w.treasury >= cost) {
+        w.treasury -= cost;
+        l.condition += points;
+      }
+    }
+    l.condition = std::max(0.0, std::min(100.0, l.condition));
+    const BuildingStage after = landmarkStage(w, l);
+    if (after > before && after >= BuildingStage::Derelict)
+      w.addFact(FactKind::Building, after >= BuildingStage::Ruin ? 0.45 : 0.25, l.name + " is now " + toString(after), {});
+  }
+}
+
+static void openAndCloseLandmarks(World& w) {
+  const int pop = w.population();
+  const size_t n = std::min(w.landmarks.size(), w.cfg.town.landmarks.size());
+  for (size_t i = 0; i < n; ++i) {
+    const LandmarkDef& def = w.cfg.town.landmarks[i];
+    if (def.natural) continue;
+    Landmark& l = w.landmarks[i];
+    const int need = l.open ? def.minPopulationToOpen : def.minPopulationToOpen + def.minPopulationToOpen / 10 + 1;
+    BuildingStage st = landmarkStage(w, l);
+    if ((st == BuildingStage::Ruin || st == BuildingStage::EmptyLot) && pop >= need &&
+        w.treasury >= w.cfg.economy.rebuildLandmarkCost) {
+      // The town grew back into it.
+      w.treasury -= w.cfg.economy.rebuildLandmarkCost;
+      l.condition = 80;
+      w.addFact(FactKind::Building, 0.45, l.name + " was rebuilt", {});
+      st = landmarkStage(w, l);
+    }
+    const bool standing = st != BuildingStage::Ruin && st != BuildingStage::EmptyLot;
+    const bool shouldOpen = pop >= need && standing;
+    if (shouldOpen == l.open) continue;
+    l.open = shouldOpen;
+    w.addFact(FactKind::Town, 0.6, l.name + (shouldOpen ? " opened its doors" : " closed down"), {});
+  }
+}
+
 static void openAndClose(World& w) {
+  openAndCloseLandmarks(w);
   const int pop = w.population();
   for (auto& b : w.buildings) {
     bool shouldOpen = b.open;
@@ -408,15 +508,17 @@ static void jobMarket(World& w) {
 static BuildingId buildOrRebuildHouse(World& w) {
   const auto& ec = w.cfg.economy;
   for (auto& b : w.buildings) {
-    if (b.kind != BuildingKind::House || b.occupant != kNone || habitable(w, b)) continue;
+    if (b.kind != BuildingKind::House || b.occupant != kNone || b.owner != kNone || habitable(w, b)) continue;
     if (w.treasury < ec.rebuildHouseCost) return kNone;
     w.treasury -= ec.rebuildHouseCost;
-    if (stageOf(w, b) == BuildingStage::EmptyLot) {
+    const BuildingStage before = stageOf(w, b);
+    if (before == BuildingStage::EmptyLot) {
       b.generation++;
       b.pastOwners.clear();
       b.builtOn = w.today;
     }
     b.condition = 80;
+    emitStage(w, b, before, stageOf(w, b));
     w.addFact(FactKind::Building, 0.35, b.name + " was rebuilt", {});
     return b.id;
   }
@@ -441,6 +543,7 @@ static BuildingId buildOrRebuildHouse(World& w) {
   b.condition = 95;
   b.builtOn = w.today;
   w.buildings.push_back(b);
+  emitStage(w, w.buildings.back(), BuildingStage::EmptyLot, stageOf(w, w.buildings.back()));
   w.addFact(FactKind::Building, 0.35, b.name + " was built", {});
   return b.id;
 }
@@ -450,6 +553,14 @@ static void housing(World& w) {
   for (auto& h : w.households) {
     if (h.dissolved || h.home == kNone) continue;
     if (!habitable(w, w.building(h.home))) {
+      if (w.eventFeed) {
+        SimEvent e;
+        e.kind = SimEventKind::Moved;
+        e.household = h.id;
+        e.subject = h.members.empty() ? kNone : h.members[0];
+        e.fromBuilding = h.home; // building stays kNone: homeless until a house is found
+        w.emit(std::move(e));
+      }
       w.building(h.home).occupant = kNone;
       h.home = kNone;
     }
@@ -592,6 +703,95 @@ void yearlyTown(World& w) {
   housing(w);
   immigration(w);
   emigration(w);
+}
+
+
+// ---- calendar, weather and pets (NAR-11) ------------------------------------
+
+static int dayOfYearOf(Day d) { return int(((d % kDaysPerYear) + kDaysPerYear) % kDaysPerYear); }
+
+// "12 River Street" is on "River Street".
+static bool addressOnStreet(const std::string& address, const std::string& street) {
+  size_t i = 0;
+  while (i < address.size() && address[i] >= '0' && address[i] <= '9') ++i;
+  return i > 0 && i + 1 < address.size() && address[i] == ' ' && address.compare(i + 1, std::string::npos, street) == 0;
+}
+
+bool townEventOn(const World& w, const std::string& name) {
+  const int doy = dayOfYearOf(w.today);
+  for (const TownEventDef& e : w.cfg.calendar.events) {
+    if (e.name != name) continue;
+    if (doy < e.startDayOfYear || doy >= e.startDayOfYear + e.lengthDays) return false;
+    const auto it = w.townEventsHeld.find(name);
+    return it != w.townEventsHeld.end() && it->second >= w.today - (doy - e.startDayOfYear);
+  }
+  return false;
+}
+
+// The river rises: houses on the flood streets take damage and their people live it.
+static void flood(World& w) {
+  const auto& kc = w.cfg.calendar;
+  w.floodUntil = w.today + kc.floodDays;
+  std::vector<PersonId> actors;
+  for (Building& b : w.buildings) {
+    if (b.kind != BuildingKind::House) continue;
+    bool wet = false;
+    for (const std::string& st : kc.floodStreets) wet = wet || addressOnStreet(b.name, st);
+    if (!wet) continue;
+    b.condition = std::max(0.0, b.condition - kc.floodHouseDamage);
+    if (b.occupant == kNone) continue;
+    for (PersonId m : w.household(b.occupant).members)
+      if (w.person(m).present()) actors.push_back(m);
+  }
+  std::string where;
+  for (size_t i = 0; i < kc.floodStreets.size(); ++i)
+    where += (i == 0 ? "" : i + 1 == kc.floodStreets.size() ? " and " : ", ") + kc.floodStreets[i];
+  const FactId f = w.addFact(FactKind::Town, 0.6, "The river flooded " + (where.empty() ? std::string("the low streets") : where), actors);
+  w.witness(f);
+}
+
+void weeklyTownLife(World& w) {
+  const auto& kc = w.cfg.calendar;
+  const int doy = dayOfYearOf(w.today);
+  // Calendar events: held once a year when their window opens, if the town is big enough.
+  for (const TownEventDef& e : kc.events) {
+    if (doy < e.startDayOfYear || doy >= e.startDayOfYear + e.lengthDays) continue;
+    const Day windowStart = w.today - (doy - e.startDayOfYear);
+    const auto it = w.townEventsHeld.find(e.name);
+    if (it != w.townEventsHeld.end() && it->second >= windowStart) continue; // already on this year
+    if (w.population() < e.minPopulation) continue; // too small a town this week
+    w.townEventsHeld[e.name] = w.today;
+    w.addFact(FactKind::Town, 0.3, e.title + " was held", {});
+  }
+  // Weather: exactly one World::rng draw per week, whatever the season or the town.
+  // u < storm chance is a storm (for the week); u < chance x floodShareOfStorms also floods.
+  const int season = doy / (kDaysPerYear / 4); // 0 spring .. 3 winter
+  const double chance = season == 0 ? kc.stormChanceSpring : season == 1 ? kc.stormChanceSummer
+                      : season == 2 ? kc.stormChanceAutumn : kc.stormChanceWinter;
+  const double u = w.rng.uniform();
+  if (u < chance) {
+    w.stormUntil = w.today + kDaysPerWeek;
+    if (u < chance * kc.floodShareOfStorms) {
+      if (w.floodUntil != kNone && w.today < w.floodUntil) w.floodUntil = w.today + kc.floodDays; // still under water
+      else flood(w);
+    }
+  }
+  // Pets: one dies when its days are up; once a year, households may take one in.
+  for (Household& h : w.households)
+    if (h.petDiesOn != kNone && w.today >= h.petDiesOn) {
+      h.petDiesOn = kNone;
+      h.petDiedOn = w.today;
+    }
+  if (w.today % kDaysPerYear == 0) {
+    const auto& pc = w.cfg.pets;
+    for (Household& h : w.households) {
+      if (h.dissolved || h.home == kNone || h.members.empty() || h.petDiesOn != kNone) continue;
+      if (!w.rng.chance(pc.chancePerYear)) continue;
+      const double years = w.rng.uniform(pc.lifespanYearsMin, pc.lifespanYearsMax);
+      h.petDiesOn = w.today + std::max(Day(kDaysPerWeek), yearsToDays(years));
+      if (!h.hasFlag("pet")) h.flags.push_back("pet");
+    }
+  }
 }
 
 } // namespace sys

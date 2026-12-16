@@ -2,6 +2,7 @@
 #include "ItsHistoryLighting/Lighting.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -75,6 +76,8 @@ static void testLightScript() {
   CHECK(noon.nightAlpha == 0.0 && noon.streetLights == 0.0);
   CHECK(night.nightAlpha == 1.0 && night.streetLights == 1.0 && night.windowLights == 1.0);
   CHECK(night.sunIntensity == 0.0 && night.moonIntensity > 0.0);
+  CHECK(night.streetLightCandela == c.streetLightCandela && noon.streetLightCandela == 0.0);
+  CHECK(night.streetLightColor.r == 1.0 && night.streetLightColor.b < 0.5); // sodium, not white
   // Seasons read differently at the same hour: winter noon dimmer and lower than summer noon.
   const LightState winterNoon = evaluate(c, at(3, c.solarNoonClockHour));
   CHECK(winterNoon.sunIntensity < noon.sunIntensity * 0.85);
@@ -134,6 +137,9 @@ static void testWeather() {
   const LightState wet = evaluate(c, in);
   CHECK(wet.rain > 0.4 && wet.weather == Weather::Rain && wet.wet > 0.5 && wet.cloudCover > 0.85);
   CHECK(wet.streetLights >= 0.0);
+  // Overcast by day is exposed down so the white sky doesn't blow out.
+  CHECK(wet.exposureBias < -0.5);
+  CHECK(evaluate(c, at(1, 12.5)).exposureBias > -0.1);
   in.clockHour = c.dawnClockHour + w.start - c.rampHours - 0.1;
   if (w.start - c.rampHours - 0.1 > 0) {
     const LightState before = evaluate(c, in);
@@ -150,6 +156,182 @@ static void testWeather() {
   CHECK(evaluate(c, snowy).snowCover > winter.snowCover);
   // Summer never has snow on the ground.
   CHECK(evaluate(c, at(1, 12.0)).snowCover == 0.0);
+}
+
+// Everything the readers see, summed (compares states without touching padding bytes).
+static double stateSum(const LightState& s) {
+  return s.sunIntensity + s.skyIntensity + s.cloudCover + s.fogDensity + s.rain + s.snow + s.fog + s.wind +
+         s.windDirDeg / 360.0 + s.lightning + s.wet + s.puddles + s.snowCover + s.exposureBias +
+         double(int(s.weather));
+}
+static bool sameState(const LightState& a, const LightState& b) {
+  return a.weather == b.weather && a.rain == b.rain && a.snow == b.snow && a.fog == b.fog && a.wind == b.wind &&
+         a.windDirDeg == b.windDirDeg && a.lightning == b.lightning && a.wet == b.wet && a.puddles == b.puddles &&
+         a.snowCover == b.snowCover && a.cloudCover == b.cloudCover && a.sunIntensity == b.sunIntensity &&
+         a.skyIntensity == b.skyIntensity && a.fogDensity == b.fogDensity && a.exposureBias == b.exposureBias &&
+         a.streetLights == b.streetLights && a.windowLights == b.windowLights;
+}
+
+// LGT-09: the sim's storms and floods replace the rolled weather all day.
+static void testSimWeather() {
+  const Config c = defaultConfig();
+  for (uint64_t seed = 1; seed <= 6; ++seed) {
+    // Summer storm: Storm through every daylight hour, lightning and heavy rain.
+    Input in;
+    in.worldSeed = seed;
+    in.playedDay = 1 + 4 * int64_t(seed); // summer, not pinned
+    in.simStorm = true;
+    const double rise = clockHourAtSunElevation(c, Season::Summer, 0, true);
+    const double set = clockHourAtSunElevation(c, Season::Summer, 0, false);
+    for (double hr = rise; hr <= set; hr += 0.5) {
+      in.clockHour = hr;
+      const LightState s = evaluate(c, in);
+      CHECK(s.weather == Weather::Storm && s.lightning > 0.0 && s.rain > 0.7 && s.cloudCover > 0.95);
+    }
+    // Winter storm: a blizzard, Snow with high wind and no lightning.
+    in.playedDay = 3 + 4 * int64_t(seed);
+    const double wRise = clockHourAtSunElevation(c, Season::Winter, 0, true);
+    const double wSet = clockHourAtSunElevation(c, Season::Winter, 0, false);
+    for (double hr = wRise; hr <= wSet; hr += 0.5) {
+      in.clockHour = hr;
+      const LightState s = evaluate(c, in);
+      CHECK(s.weather == Weather::Snow && s.wind >= 0.8 && s.lightning == 0.0 && s.snow > 0.6 && s.rain == 0.0);
+    }
+    // Flood (any season): steady rain on soaked ground, heavy cloud, all day.
+    Input fl;
+    fl.worldSeed = seed;
+    fl.simFlood = true;
+    for (int64_t d = 0; d < 4; ++d) {
+      fl.playedDay = d + 4 * int64_t(seed);
+      for (double hr = 5.0; hr < 29.0; hr += 1.0) {
+        fl.clockHour = hr >= 24.0 ? hr - 24.0 : hr;
+        const LightState s = evaluate(c, fl);
+        CHECK(s.wet == 1.0 && s.puddles == 1.0 && s.rain >= 0.5 && s.cloudCover >= c.floodCloud);
+      }
+    }
+    // Storm + flood: the storm's look on flooded ground (a blizzard keeps its snow).
+    Input both = in;
+    both.simFlood = true;
+    both.playedDay = 1 + 4 * int64_t(seed);
+    both.clockHour = 12.5;
+    const LightState sb = evaluate(c, both);
+    CHECK(sb.weather == Weather::Storm && sb.lightning > 0.0 && sb.wet == 1.0 && sb.puddles == 1.0);
+    both.playedDay = 3 + 4 * int64_t(seed);
+    const LightState wb = evaluate(c, both);
+    CHECK(wb.weather == Weather::Snow && wb.wind >= 0.8 && wb.wet == 1.0 && wb.puddles == 1.0);
+    for (int64_t d = 0; d < 8; ++d) {
+      const DayWeather dw = weatherForDay(c, seed, d);
+      CHECK(!dw.allDay && !dw.blizzard && !dw.flood);
+    }
+    // forceWeather (shots) beats the sim's storm and flood.
+    Input shot;
+    shot.worldSeed = seed;
+    shot.forceSeason = 1;
+    shot.forceWeather = int(Weather::Clear);
+    shot.clockHour = 12.5;
+    const LightState clear = evaluate(c, shot);
+    shot.simStorm = true;
+    shot.simFlood = true;
+    const LightState forced = evaluate(c, shot);
+    CHECK(forced.weather == Weather::Clear && forced.lightning == 0.0 && forced.rain == 0.0);
+    CHECK(sameState(clear, forced));
+  }
+  // Flags off: exactly the rolled weather from before LGT-09 (sum taken with the pre-LGT-09 build),
+  // outside the night blend (the dawn-continuity fix changed wind and noise inside it on purpose).
+  double sum = 0.0;
+  for (uint64_t seed = 1; seed <= 3; ++seed)
+    for (int64_t d = 0; d < 8; ++d)
+      for (int k = 0; k < 48; ++k) {
+        Input in;
+        in.worldSeed = seed;
+        in.playedDay = d;
+        in.clockHour = k * 0.5;
+        const LightState s = evaluate(c, in);
+        if (s.hoursSinceDawn >= 24.0 - c.seasonBlendHours) continue;
+        sum += stateSum(s);
+      }
+  CHECK(near(sum, 3172.3206402190817, 1e-9));
+  // Same flags, same answer (deterministic).
+  Input r;
+  r.playedDay = 5;
+  r.simStorm = r.simFlood = true;
+  r.clockHour = 15.0;
+  const LightState r1 = evaluate(c, r), r2 = evaluate(c, r);
+  CHECK(sameState(r1, r2));
+}
+
+static void testAirTemp() {
+  const Config& c = defaultConfig();
+  const double noon = noonClockHour(c);
+  auto temp = [&](int season, double clock, int weather) { return evaluate(c, at(season, clock, weather)).airTempC; };
+  // Summer noon is warm, winter noon is cold, nights are colder than days.
+  CHECK(temp(1, noon, int(Weather::Clear)) > 24.0);
+  CHECK(temp(3, noon, int(Weather::Clear)) < 3.0);
+  for (int s = 0; s < 4; ++s) CHECK(temp(s, noon, int(Weather::Clear)) > temp(s, 3.0, int(Weather::Clear)) + 4.0);
+  // Breath-fog weather (< 7 C): every winter hour, spring and autumn small hours; never a summer afternoon.
+  for (double h = 0.0; h < 24.0; h += 0.5) CHECK(temp(3, h, int(Weather::Clear)) < 7.0);
+  CHECK(temp(0, 4.0, int(Weather::Clear)) < 7.0 && temp(2, 4.0, int(Weather::Clear)) < 7.0);
+  CHECK(temp(1, 15.0, int(Weather::Clear)) > 20.0);
+  // Cloud narrows the swing; a sim blizzard is bitter.
+  CHECK(temp(1, noon, int(Weather::Overcast)) < temp(1, noon, int(Weather::Clear)));
+  CHECK(temp(3, noon, int(Weather::Overcast)) > temp(3, 3.0, int(Weather::Clear)));
+  for (uint64_t seed = 1; seed <= 4; ++seed) {
+    Input in = at(3, noon, -1);
+    in.worldSeed = seed;
+    in.simStorm = true;
+    const LightState b = evaluate(c, in);
+    CHECK(b.snow > 0.5 && b.airTempC < -6.0);
+  }
+}
+
+static double angleGap(double a, double b) {
+  double d = std::fabs(a - b);
+  while (d > 360.0) d -= 360.0;
+  return d > 180.0 ? 360.0 - d : d;
+}
+
+// QA fuzz findings (2026-12-16): dawn continuity, bad inputs, loading into an empty Config.
+static void testRobustness() {
+  const Config& c = defaultConfig();
+  // Nothing jumps at dawn: the end of day D's night matches day D+1's dawn.
+  for (uint64_t seed = 1; seed <= 8; ++seed) {
+    for (int64_t day = 0; day < 8; ++day) {
+      Input late;
+      late.worldSeed = seed;
+      late.playedDay = day;
+      late.clockHour = c.dawnClockHour - 1e-7;
+      Input dawn = late;
+      dawn.playedDay = day + 1;
+      dawn.clockHour = c.dawnClockHour;
+      const LightState a = evaluate(c, late), b = evaluate(c, dawn);
+      CHECK(angleGap(a.windDirDeg, b.windDirDeg) < 0.01);
+      CHECK(near(a.wind, b.wind, 1e-3) && near(a.rain, b.rain, 1e-3) && near(a.snow, b.snow, 1e-3));
+    }
+  }
+  // Bad clocks never give NaN or broken vectors, and return quickly.
+  const double nan = std::nan("");
+  const double clocks[] = {nan, 1e300, -1e300, 5.6e41, 1e17, 1e9 + 0.5, -3.0};
+  for (double clock : clocks) {
+    Input in;
+    in.clockHour = clock;
+    in.playedDay = INT64_MAX;
+    const LightState s = evaluate(c, in);
+    const double len = std::sqrt(s.sunDir[0] * s.sunDir[0] + s.sunDir[1] * s.sunDir[1] + s.sunDir[2] * s.sunDir[2]);
+    const double mlen = std::sqrt(s.moonDir[0] * s.moonDir[0] + s.moonDir[1] * s.moonDir[1] + s.moonDir[2] * s.moonDir[2]);
+    CHECK(s.hoursSinceDawn >= 0.0 && s.hoursSinceDawn < 24.0);
+    CHECK(near(len, 1.0, 1e-9) && near(mlen, 1.0, 1e-9));
+    CHECK(s.rain == s.rain && s.wind == s.wind && s.exposureBias == s.exposureBias && s.airTempC == s.airTempC);
+  }
+  // Loading into an empty Config fills the tables; a failed load changes nothing.
+  Config empty;
+  std::string err;
+  CHECK(loadConfig(dumpConfig(c), empty, err));
+  CHECK(dumpConfig(empty) == dumpConfig(c));
+  Config kept = c;
+  kept.latitudeDeg = 10.0;
+  CHECK(!loadConfig("{\"site\": {\"latitudeDeg\": 50}, \"weather\": [1,2,3,4,5,6,7,8]}", kept, err));
+  CHECK(kept.latitudeDeg == 10.0);
+  CHECK(!loadConfig("{\"weather\": [1,2,3,4,5,6,7,8]}", empty, err));
 }
 
 static void testSeasonBlend() {
@@ -201,6 +383,8 @@ int main(int argc, char** argv) {
   struct { const char* name; void (*fn)(); } tests[] = {
       {"math", testMath},           {"sun_path", testSunPath},       {"light_script", testLightScript},
       {"weather", testWeather},     {"season_blend", testSeasonBlend}, {"config", testConfigRoundTrip},
+      {"sim_weather", testSimWeather}, {"air_temp", testAirTemp},
+      {"robust", testRobustness},
   };
   for (auto& t : tests) {
     if (*filter && !std::strstr(t.name, filter)) continue;

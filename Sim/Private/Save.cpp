@@ -16,10 +16,19 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 8; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 14; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
-                                  // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will)
+                                  // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
+                                  // 9: Haunting (RebirthPlan::enemies, hauntUntil);
+                                  // 10: Building::owner (BLD-06);
+                                  // 11: Person::keepsToSelf (SIM-22);
+                                  // 12: Return to Sender, Family Resemblance, The Same Name (RebirthPlan::letter,
+                                  //     killer, Person::middleName, Soul::pastEnemies)
+                                  // 13: World::landmarks, town.landmarks, economy.rebuildLandmarkCost and
+                                  //     narrative.newNeighborDays/nextDoorNumberGap in the config (NAR-11)
+                                  // 14: Household flags and pets, World::townEventsHeld, stormUntil, floodUntil,
+                                  //     weddings; calendar, pets, romance.weddingDelayWeeks in the config (NAR-11)
 } // namespace
 
 struct Access {
@@ -112,6 +121,7 @@ template <class A> void io(A& a, Person& p) {
   refs(a, p.recognizedBy, Ref::Person);
   a.str(p.epitaph);
   a.ref(p.latePartner, Ref::Person);
+  a.str(p.middleName);
   vec(a, p.will, 12, [](A& ar, WillClause& c) {
     ar.str(c.id);
     ar.ref(c.beneficiary, Ref::Person);
@@ -126,6 +136,7 @@ template <class A> void io(A& a, Person& p) {
   a.i32(p.careerLevel);
   a.day(p.careerSince);
   a.day(p.jobBarredUntil);
+  a.b(p.keepsToSelf);
 }
 
 template <class A> void io(A& a, Opinion& o) {
@@ -142,6 +153,9 @@ template <class A> void io(A& a, Household& h) {
   refs(a, h.members, Ref::Person);
   a.f64(h.wealth);
   a.b(h.dissolved);
+  strings(a, h.flags);
+  a.day(h.petDiesOn);
+  a.day(h.petDiedOn);
 }
 
 template <class A> void io(A& a, Building& b) {
@@ -156,6 +170,7 @@ template <class A> void io(A& a, Building& b) {
   a.i32(b.generation);
   refs(a, b.pastOwners, Ref::Person);
   a.str(b.planText);
+  a.ref(b.owner, Ref::Household);
 }
 
 template <class A> void io(A& a, Record& r) {
@@ -235,6 +250,7 @@ template <class A> void io(A& a, Soul& s) {
   strings(a, s.loopsFired);
   vec(a, s.lifeFriendPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
   vec(a, s.lifeFeudPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
+  refs(a, s.pastEnemies, Ref::Person);
 }
 
 template <class A> void io(A& a, TownCulture& c) {
@@ -271,6 +287,10 @@ template <class A> void io(A& a, RebirthPlan& r) {
   a.b(r.chosenByPlayer);
   a.b(r.epilogue);
   a.ref(r.heirHouse, Ref::Building);
+  refs(a, r.enemies, Ref::Person);
+  a.day(r.hauntUntil);
+  a.ref(r.letter, Ref::Record);
+  a.ref(r.killer, Ref::Person);
 }
 
 template <class A> void io(A& a, Rng& r) {
@@ -318,6 +338,11 @@ template <class A> void Access::world(A& a, World& w) {
   vec(a, w.people, 60, [](A& ar, Person& p) { io(ar, p); });
   vec(a, w.households, 20, [](A& ar, Household& h) { io(ar, h); });
   vec(a, w.buildings, 30, [](A& ar, Building& b) { io(ar, b); });
+  vec(a, w.landmarks, 10, [](A& ar, Landmark& l) {
+    ar.str(l.name);
+    ar.f64(l.condition);
+    ar.b(l.open);
+  });
   vec(a, w.records, 40, [](A& ar, Record& r) { io(ar, r); });
   vec(a, w.facts, 20, [](A& ar, Fact& f) { io(ar, f); });
   vec(a, w.souls, 40, [](A& ar, Soul& s) { io(ar, s); });
@@ -328,6 +353,35 @@ template <class A> void Access::world(A& a, World& w) {
   a.ref(w.cemetery, Ref::Building);
   a.b(w.clinicOpen);
   a.day(w.playerRiskDay);
+  {
+    // map<string, Day>: written in key order, read back the same way.
+    size_t n = w.townEventsHeld.size();
+    if (a.count(n, 8)) {
+      if (A::kReading) {
+        w.townEventsHeld.clear();
+        for (size_t i = 0; i < n && a.ok(); ++i) {
+          std::string k;
+          Day d = 0;
+          a.str(k);
+          a.day(d);
+          w.townEventsHeld[k] = d;
+        }
+      } else {
+        for (auto& kv : w.townEventsHeld) {
+          std::string k = kv.first;
+          a.str(k);
+          a.day(kv.second);
+        }
+      }
+    }
+  }
+  a.day(w.stormUntil);
+  a.day(w.floodUntil);
+  vec(a, w.weddings, 12, [](A& ar, Wedding& wd) {
+    ar.ref(wd.a, Ref::Person);
+    ar.ref(wd.b, Ref::Person);
+    ar.day(wd.day);
+  });
   keyed(a, w.courtships, 12, [](A& ar, Courtship& c) {
     ar.day(c.since);
     ar.ref(c.sabotagedBy, Ref::Soul);
@@ -431,6 +485,7 @@ bool validate(const World& w, std::string& error) {
     if (w.souls[i].id != SoulId(i)) return bad("soul ids");
   for (const Building& b : w.buildings)
     if (b.workplaceDef < -1 || b.workplaceDef >= int(w.cfg.town.workplaces.size())) return bad("workplace kind");
+  if (!w.landmarks.empty() && w.landmarks.size() != w.cfg.town.landmarks.size()) return bad("landmarks");
   for (const Soul& s : w.souls)
     for (const OmenState& o : s.omens)
       if (o.def < -1 || o.def >= int(w.cfg.rebirthChoice.omenPool.size())) return bad("omen");
@@ -523,7 +578,9 @@ bool Simulation::load(const std::string& bytes, std::string& error) {
   auto onLifeEvent = std::move(w.onLifeEvent);
   auto onAchievement = std::move(w.onAchievement);
   auto likeness = std::move(w.likeness);
+  const bool eventFeed = w.eventFeed; // the switch is the game's; the list and gap start over
   w = std::move(*fresh);
+  w.eventFeed = eventFeed;
   w.agent = agent;
   w.onFact = std::move(onFact);
   w.onLifeEvent = std::move(onLifeEvent);

@@ -113,14 +113,15 @@ WeatherParams windowed(WeatherParams w, const char* around, double s0, double s1
 
 Config defaultConfig() {
   Config c;
+  c.streetLightColor = hex("#FFB25E"); // sodium, as the art direction asks
   // The light script: what the sky looks like at each sun height. Sun colours
   // are a gentle warm tint on top of the sky atmosphere's own reddening
   // ("Lived-in Real": real light, warmed by our palette). Night is blue, never grey.
   c.sunKeys = {
       key(-18, 0.00, "#FFFFFF", 0.08, 0.018, "#0B1222", -1.6, 1.00),
       key(-8, 0.00, "#FFFFFF", 0.14, 0.019, "#1E2A44", -1.5, 1.00),
-      key(-4, 0.00, "#FFC49A", 0.26, 0.021, "#4F4A6E", -1.0, 0.80),
-      key(-1, 0.03, "#FFC49A", 0.42, 0.024, "#9C8FB0", -0.45, 0.45),
+      key(-4, 0.00, "#FFC49A", 0.26, 0.021, "#4F4A6E", -1.25, 0.80),
+      key(-1, 0.03, "#FFC49A", 0.42, 0.024, "#9C8FB0", -0.8, 0.45),
       key(2, 0.20, "#FFD2A8", 0.55, 0.026, "#E9C9B8", -0.15, 0.12),
       key(6, 0.42, "#FFE0C0", 0.68, 0.020, "#F1D2AE", 0.0, 0.00),
       key(15, 0.70, "#FFEAD4", 0.84, 0.014, "#DCE4EA", 0.0, 0.00),
@@ -138,6 +139,12 @@ Config defaultConfig() {
       season("winter", -23.44, 0.85, 1.02, 1.50, 0.75, "#F7FAFF", "#F0F7FF", 0.0, 0.55, 0.015,
              {26, 2, 16, 18, 10, 4, 0, 24}),
   };
+  // Air temperature (New England town): mean, half day-night range.
+  const double temps[4][2] = {{10.0, 6.0}, {22.0, 6.0}, {11.0, 6.0}, {-3.0, 4.5}};
+  for (size_t i = 0; i < 4; ++i) {
+    c.seasons[i].tempMeanC = temps[i][0];
+    c.seasons[i].tempSwingC = temps[i][1];
+  }
   c.weather = {
       weather("clear", 0.08, 1.00, 1.00, 1.0, 0.00, 1.0, 0.0, 0.0, 0.15, 0.0),
       weather("hazy", 0.20, 0.90, 1.05, 1.6, 0.15, 1.6, 0.0, 0.0, 0.10, 0.0),
@@ -168,6 +175,9 @@ void readNum(const json::Value* o, const char* k, double& v) {
 void readInt(const json::Value* o, const char* k, int& v) {
   double d = v;
   readNum(o, k, d);
+  if (!(d == d)) return;           // NaN: keep the default
+  if (d > 1e9) d = 1e9;            // keep the int cast defined
+  if (d < -1e9) d = -1e9;
   v = int(d);
 }
 bool readColor(const json::Value* o, const char* k, Rgb& v, std::string& err) {
@@ -202,7 +212,8 @@ std::string dumpConfig(const Config& c) {
                               "multipliers on the project's noon values, colours are sRGB hex. seasons: declination "
                               "sets how high the sun climbs; weights pick each day's weather (clear, hazy, cloudy, "
                               "overcast, fog, rain, storm, snow). weather: windowed types happen between a start and "
-                              "end hour (hours since dawn) and are 'around' outside it.") + ",\n";
+                              "end hour (hours since dawn) and are 'around' outside it. simWeather: the sim's storms (a blizzard in "
+                              "winter) and floods, which replace the rolled weather all day.") + ",\n";
   s += "  \"site\": {\n";
   s += "    \"latitudeDeg\": " + num(c.latitudeDeg) + ",\n";
   s += "    \"solarNoonClockHour\": " + num(c.solarNoonClockHour) + ",\n";
@@ -215,11 +226,19 @@ std::string dumpConfig(const Config& c) {
   s += "  \"ground\": { \"wetRisePerHour\": " + num(c.wetRisePerHour) + ", \"dryPerHour\": " + num(c.dryPerHour) +
        ", \"dryShadePerHour\": " + num(c.dryShadePerHour) + ", \"snowRisePerHour\": " + num(c.snowRisePerHour) +
        ", \"puddleStart\": " + num(c.puddleStart) + " },\n";
-  s += "  \"nightLights\": { \"streetLightsElevDeg\": " + num(c.streetLightsElevDeg) +
+  s += "  \"exposure\": { \"cloud\": " + num(c.exposureCloud) + " },\n";
+  s += "  \"nightLights\": { \"streetLightColor\": " + quote(toHex(c.streetLightColor)) +
+       ", \"streetLightCandela\": " + num(c.streetLightCandela) + ", \"streetLightsElevDeg\": " + num(c.streetLightsElevDeg) +
        ", \"streetLightsCloud\": " + num(c.streetLightsCloud) +
        ", \"streetLightsCloudElevDeg\": " + num(c.streetLightsCloudElevDeg) + " },\n";
   s += "  \"proof\": { \"dawnElevDeg\": " + num(c.proofDawnElevDeg) + ", \"duskElevDeg\": " + num(c.proofDuskElevDeg) +
        " },\n";
+  s += "  \"simWeather\": { \"blizzardSnow\": " + num(c.blizzardSnow) + ", \"blizzardWind\": " + num(c.blizzardWind) +
+       ", \"blizzardGust\": " + num(c.blizzardGust) + ", \"floodRain\": " + num(c.floodRain) +
+       ", \"floodCloud\": " + num(c.floodCloud) + " },\n";
+  s += "  \"airTemp\": { \"sunLowDeg\": " + num(c.tempSunLowDeg) + ", \"sunHighDeg\": " + num(c.tempSunHighDeg) +
+       ", \"cloudDamp\": " + num(c.tempCloudDamp) + ", \"rainC\": " + num(c.tempRainC) +
+       ", \"snowCapC\": " + num(c.tempSnowCapC) + ", \"blizzardC\": " + num(c.tempBlizzardC) + " },\n";
   s += "  \"sunKeys\": [\n";
   for (size_t i = 0; i < c.sunKeys.size(); ++i) {
     const SunKey& k = c.sunKeys[i];
@@ -236,7 +255,8 @@ std::string dumpConfig(const Config& c) {
          ", \"sunMul\": " + num(p.sunMul) + ", \"skyMul\": " + num(p.skyMul) + ", \"fogMul\": " + num(p.fogMul) +
          ", \"mieScale\": " + num(p.mieScale) + ",\n      \"sunTint\": " + quote(toHex(p.sunTint)) +
          ", \"fogTint\": " + quote(toHex(p.fogTint)) + ", \"dew\": " + num(p.dew) +
-         ", \"snowBase\": " + num(p.snowBase) + ", \"meltPerHour\": " + num(p.meltPerHour) + ",\n      \"weights\": {";
+         ", \"snowBase\": " + num(p.snowBase) + ", \"meltPerHour\": " + num(p.meltPerHour) +
+         ", \"tempMeanC\": " + num(p.tempMeanC) + ", \"tempSwingC\": " + num(p.tempSwingC) + ",\n      \"weights\": {";
     for (int w = 0; w < int(Weather::Count); ++w) {
       s += std::string(w ? ", " : " ") + quote(toString(Weather(w))) + ": " + num(p.weights[w]);
     }
@@ -261,7 +281,24 @@ std::string dumpConfig(const Config& c) {
   return s;
 }
 
-bool loadConfig(const std::string& text, Config& c, std::string& err) {
+namespace {
+bool loadConfigInto(const std::string& text, Config& c, std::string& err);
+}
+
+// Reads into a copy (short tables filled from the defaults) and only commits on success.
+bool loadConfig(const std::string& text, Config& out, std::string& err) {
+  Config c = out;
+  const Config d = defaultConfig();
+  if (c.sunKeys.empty()) c.sunKeys = d.sunKeys;
+  if (c.seasons.size() < d.seasons.size()) c.seasons = d.seasons;
+  if (c.weather.size() < d.weather.size()) c.weather = d.weather;
+  if (!loadConfigInto(text, c, err)) return false;
+  out = c;
+  return true;
+}
+
+namespace {
+bool loadConfigInto(const std::string& text, Config& c, std::string& err) {
   json::Value root;
   if (!json::parse(text, root, err)) return false;
   if (root.type != json::Value::Type::Object) {
@@ -287,11 +324,27 @@ bool loadConfig(const std::string& text, Config& c, std::string& err) {
   readNum(ground, "puddleStart", c.puddleStart);
   const json::Value* lights = root.get("nightLights");
   readNum(lights, "streetLightsElevDeg", c.streetLightsElevDeg);
+  readNum(lights, "streetLightCandela", c.streetLightCandela);
+  if (!readColor(lights, "streetLightColor", c.streetLightColor, err)) return false;
+  readNum(root.get("exposure"), "cloud", c.exposureCloud);
   readNum(lights, "streetLightsCloud", c.streetLightsCloud);
   readNum(lights, "streetLightsCloudElevDeg", c.streetLightsCloudElevDeg);
   const json::Value* proof = root.get("proof");
   readNum(proof, "dawnElevDeg", c.proofDawnElevDeg);
   readNum(proof, "duskElevDeg", c.proofDuskElevDeg);
+  const json::Value* simWeather = root.get("simWeather");
+  readNum(simWeather, "blizzardSnow", c.blizzardSnow);
+  readNum(simWeather, "blizzardWind", c.blizzardWind);
+  readNum(simWeather, "blizzardGust", c.blizzardGust);
+  readNum(simWeather, "floodRain", c.floodRain);
+  readNum(simWeather, "floodCloud", c.floodCloud);
+  const json::Value* airTemp = root.get("airTemp");
+  readNum(airTemp, "sunLowDeg", c.tempSunLowDeg);
+  readNum(airTemp, "sunHighDeg", c.tempSunHighDeg);
+  readNum(airTemp, "cloudDamp", c.tempCloudDamp);
+  readNum(airTemp, "rainC", c.tempRainC);
+  readNum(airTemp, "snowCapC", c.tempSnowCapC);
+  readNum(airTemp, "blizzardC", c.tempBlizzardC);
 
   if (const json::Value* keys = root.get("sunKeys")) {
     if (keys->type != json::Value::Type::Array || keys->items.size() < 2) {
@@ -333,6 +386,8 @@ bool loadConfig(const std::string& text, Config& c, std::string& err) {
       readNum(&v, "dew", p.dew);
       readNum(&v, "snowBase", p.snowBase);
       readNum(&v, "meltPerHour", p.meltPerHour);
+      readNum(&v, "tempMeanC", p.tempMeanC);
+      readNum(&v, "tempSwingC", p.tempSwingC);
       if (!readColor(&v, "sunTint", p.sunTint, err) || !readColor(&v, "fogTint", p.fogTint, err)) return false;
       if (const json::Value* w = v.get("weights")) {
         for (int k = 0; k < int(Weather::Count); ++k) readNum(w, toString(Weather(k)), p.weights[k]);
@@ -346,6 +401,10 @@ bool loadConfig(const std::string& text, Config& c, std::string& err) {
     }
     for (size_t i = 0; i < weather->items.size(); ++i) {
       const json::Value& v = weather->items[i];
+      if (v.type != json::Value::Type::Object) {
+        err = "lighting.json: each weather entry must be an object";
+        return false;
+      }
       WeatherParams& w = c.weather[i];
       readStr(&v, "id", w.id);
       Weather check;
@@ -380,5 +439,6 @@ bool loadConfig(const std::string& text, Config& c, std::string& err) {
   }
   return true;
 }
+} // namespace
 
 } // namespace ihl

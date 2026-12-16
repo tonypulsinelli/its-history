@@ -25,6 +25,7 @@ find_program(PWSH_EXE pwsh PATHS /opt/pwsh /opt/microsoft/powershell/7)
 if(PWSH_EXE)
   add_test(NAME pipeline_ih_loop
            COMMAND ${PWSH_EXE} -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_ih_loop.ps1)
+  set_tests_properties(pipeline_ih_loop PROPERTIES ENVIRONMENT "POWERSHELL_TELEMETRY_OPTOUT=1" TIMEOUT 180)
 else()
   message(STATUS "pwsh not found: skipping pipeline_ih_loop (see Tools/Pipeline/README.md)")
 endif()

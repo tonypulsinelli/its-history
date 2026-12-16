@@ -89,6 +89,7 @@ void Simulation::weekly() {
   w.playerActionsUsed = 0;
   w.refreshLiving();
   if (w.runState == RunState::Alive && w.agent && api_->alive()) w.agent->takeTurn(*api_);
+  sys::weeklyTownLife(w); // before the life events: this week's calendar and weather
   sys::weeklyLifeEvents(w);
   sys::weeklyOmens(w);
   sys::weeklyViolence(w);
@@ -546,6 +547,17 @@ void PlayerApi::setLifestyle(double healthScore) {
   self().lifestyle = healthScore == healthScore ? sys::clamp01(healthScore) : 0.5; // NaN -> ordinary
 }
 
+void PlayerApi::keepToYourself(bool on) {
+  if (!alive()) return;
+  self().keepsToSelf = on;
+}
+
+bool PlayerApi::keepsToSelf() const {
+  if (!alive()) return false;
+  const World& w = sim_.world();
+  return w.person(w.soul(w.playerSoul).current).keepsToSelf;
+}
+
 void PlayerApi::setEducationEffort(double m) {
   if (!alive()) return;
   const auto& k = world().cfg.career;
@@ -564,14 +576,78 @@ int PlayerApi::careerLevel() const {
   return sys::careerLevelOf(w, w.person(w.soul(w.playerSoul).current));
 }
 
-bool PlayerApi::spendOnBuilding(double amount) {
-  if (!alive() || !std::isfinite(amount) || self().household == kNone) return false;
-  World& w = world();
-  Household& h = w.households[size_t(self().household)];
+namespace {
+// Pay `amount` from a household (negative = a refund). False, and nothing
+// changes, if it is gone, the amount isn't finite, or it can't afford it.
+bool spendFrom(World& w, HouseholdId id, double amount) {
+  if (id < 0 || id >= HouseholdId(w.households.size()) || !std::isfinite(amount)) return false;
+  Household& h = w.households[size_t(id)];
+  if (h.dissolved || h.members.empty()) return false;
   if (amount > 0.0 && h.wealth < amount) return false;
   if (!std::isfinite(h.wealth - amount)) return false; // an absurd refund
   h.wealth -= amount;
   return true;
+}
+} // namespace
+
+bool PlayerApi::spendOnBuilding(double amount) {
+  if (!alive() || self().household == kNone) return false;
+  return spendFrom(world(), self().household, amount);
+}
+
+bool Simulation::spendForHousehold(HouseholdId household, double amount) {
+  return spendFrom(world(), household, amount);
+}
+
+bool PlayerApi::buyLot(BuildingId building, double price) {
+  World& w = world();
+  if (!alive() || self().household == kNone) return false;
+  if (building < 0 || building >= BuildingId(w.buildings.size())) return false;
+  if (!std::isfinite(price) || price < 0.0) price = w.cfg.economy.defaultLotPrice;
+  Building& b = w.buildings[size_t(building)];
+  if (b.kind != BuildingKind::House || b.occupant != kNone || b.owner != kNone) return false;
+  if (sys::stageOf(w, b) != BuildingStage::EmptyLot) return false;
+  const HouseholdId hh = self().household;
+  if (w.households[size_t(hh)].wealth < price) return false;
+  w.households[size_t(hh)].wealth -= price;
+  w.treasury += price;
+  b.owner = hh;
+  const PersonId me = self().id;
+  const FactId f = w.addFact(FactKind::Building, 0.3, w.nameOf(me) + " bought the empty lot at " + b.name, {me},
+                             w.playerSoul);
+  w.witness(f);
+  w.addRecord(RecordKind::Deed, me, kNone, w.townHall,
+              "Deed: the lot at " + b.name + " to " + w.nameOf(me) + ", " + w.yearLabel() + ".", {f});
+  return true;
+}
+
+bool PlayerApi::moveHome(BuildingId building) {
+  World& w = world();
+  if (!alive() || self().household == kNone) return false;
+  if (building < 0 || building >= BuildingId(w.buildings.size())) return false;
+  const HouseholdId hh = self().household;
+  Building& b = w.buildings[size_t(building)];
+  if (b.kind != BuildingKind::House || b.owner != hh || b.occupant != kNone) return false;
+  sim_.markBuilt(building); // the player built it back, if it was down
+  sys::moveHousehold(w, hh, building);
+  return true;
+}
+
+HouseholdId Simulation::lotOwner(BuildingId building) const {
+  const World& w = *world_;
+  if (building < 0 || building >= BuildingId(w.buildings.size())) return kNone;
+  const Building& b = w.buildings[size_t(building)];
+  return b.owner != kNone ? b.owner : b.occupant;
+}
+
+void Simulation::markBuilt(BuildingId building) {
+  World& w = *world_;
+  if (building < 0 || building >= BuildingId(w.buildings.size())) return;
+  Building& b = w.buildings[size_t(building)];
+  const BuildingStage st = sys::stageOf(w, b);
+  if (b.kind != BuildingKind::House || (st != BuildingStage::EmptyLot && st != BuildingStage::Ruin)) return;
+  b.condition = 100.0;
+  b.builtOn = w.today;
 }
 
 std::string Simulation::buildingPlanText(BuildingId building) const {

@@ -272,6 +272,27 @@ static void readWill(World& w, PersonId deadId, const std::vector<PersonId>& kin
   }
 }
 
+int peopleWhoKnew(const World& w, PersonId deadId) {
+  const Person& dead = w.person(deadId);
+  int n = 0;
+  for (PersonId c : dead.children) n += w.person(c).alive();
+  if (dead.partner != kNone && w.person(dead.partner).alive()) ++n;
+  if (dead.household != kNone)
+    for (PersonId m : w.household(dead.household).members) n += m != deadId && w.person(m).alive();
+  if (n > 0) return n;
+  for (PersonId c : w.contacts(deadId)) {
+    if (c == deadId || !w.person(c).alive()) continue;
+    const Opinion* o = w.opinion(c, deadId);
+    if (!o || o->familiarity < w.cfg.legacy.unmarkedMinFamiliarity) continue;
+    for (const auto& m : w.person(c).memories)
+      if (m.subject == deadId && m.hops == 0) {
+        ++n;
+        break;
+      }
+  }
+  return n;
+}
+
 void onDeathLegacy(World& w, PersonId deadId) {
   const auto& lc = w.cfg.legacy;
   const double rep = w.reputation(deadId);
@@ -309,6 +330,7 @@ void onDeathLegacy(World& w, PersonId deadId) {
   if (wealth > 150) chance += lc.headstoneWealthBonus;
   if (!kin.empty()) chance += 0.25;
   if (kin.empty() && mourners == 0 && wealth < 150) chance = 0; // alone and broke
+  else if (peopleWhoKnew(w, deadId) == 0) chance = std::min(chance, lc.headstoneUnknownChance); // nobody really knew them
   if (stageOf(w, w.building(w.cemetery)) >= BuildingStage::Ruin) chance *= 0.3;
   const bool prepaid = !w.person(deadId).epitaph.empty(); // chosen and paid for in life
   if (w.rng.chance(chance) || prepaid) {
@@ -473,14 +495,21 @@ void yearlyLegacy(World& w) {
 }
 
 void deliverDeadLetters(World& w) {
-  for (auto& r : w.records) {
+  // By index: a moment fired on delivery may write new records.
+  for (size_t i = 0; i < w.records.size(); ++i) {
+    Record& r = w.records[i];
     if (r.kind != RecordKind::DeadLetter || r.delivered || r.destroyed || r.deliverOn == kNone) continue;
     if (w.today < r.deliverOn || r.addressedSoul == kNone) continue;
     const PersonId cur = w.soul(r.addressedSoul).current;
     if (cur == kNone || cur == r.author || !w.person(cur).alive()) continue;
+    // It waits until the new self can read it (and can meet the moment that comes with it).
+    if (w.person(cur).ageYears(w.today) < w.cfg.population.schoolStartAge) continue;
     r.delivered = true;
     for (FactId f : r.facts) w.learn(cur, f, KnowledgeSource::Read);
     grant(w, r.addressedSoul, "Dead Letter");
+    HookCtx ctx;
+    ctx.record = RecordId(i);
+    recordLifeEvent(w, cur, ctx); // may add records: `r` is not used after this
   }
 }
 

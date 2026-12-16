@@ -1,0 +1,18 @@
+{
+  "_doc": "The Falls and the Marrow river (Lighting studio, LGT-05). Generated from Libs/Lighting defaults by its_history_water_proto --dump-config; edit the C++ defaults or tune here and read it back. Outputs are 0..1. seasons: the water on a dry day (flow, level, turbidity, dawn ice after a clear night, icicles, cold air, sRGB tint). history: rain and melting snow since dawn reach the river after lagHours and fade over decayHours; runoff is counted in hours of full rain.",
+  "history": { "stepHours": 0.5, "lagHours": 2, "decayHours": 4, "meltRunoff": 6, "flowPerRunoff": 0.13, "levelPerRunoff": 0.1, "turbidityPerRunoff": 0.22, "dayJitter": 0.06 },
+  "river": { "speedBase": 0.15, "speedPerFlow": 0.55, "speedPerLevel": 0.25 },
+  "ice": { "cloudLoss": 0.35, "thawSunHours": 3, "thawMax": 0.5, "refreezePerHour": 0.12, "fallsRatio": 0.55, "icicleThaw": 0.4 },
+  "mist": { "sprayPerFlow": 1, "base": 0.45, "coldBoost": 0.9, "lowSunBoost": 0.5, "lowSunElevDeg": 20, "warmElevDeg": 35, "windLoss": 0.6, "fromFog": 0.3, "sunMix": 0.65 },
+  "rainbow": { "minElevDeg": 5, "maxElevDeg": 42, "edgeDeg": 3, "sprayMin": 0.2, "sprayFull": 0.6, "cloudClear": 0.3, "cloudNone": 0.7 },
+  "surface": { "foamPerFlow": 0.75, "foamPerTurbidity": 0.2, "ripplePerRain": 0.8, "ripplePerWind": 0.45, "muddyMix": 0.85 },
+  "roar": { "base": 0.12, "perFlow": 0.85, "iceDamp": 0.35 },
+  "flood": { "level": 0.97, "flow": 1, "turbidity": 0.9, "iceKeep": 0.3 },
+  "muddyTint": "#6B5536",
+  "seasons": [
+    { "id": "spring", "flow": 0.95, "level": 0.8, "turbidity": 0.4, "ice": 0, "icicles": 0, "cold": 0.35, "tint": "#4A6452" },
+    { "id": "summer", "flow": 0.35, "level": 0.3, "turbidity": 0.08, "ice": 0, "icicles": 0, "cold": 0.05, "tint": "#2F6B66" },
+    { "id": "autumn", "flow": 0.58, "level": 0.5, "turbidity": 0.15, "ice": 0.1, "icicles": 0, "cold": 0.45, "tint": "#3B5A52" },
+    { "id": "winter", "flow": 0.25, "level": 0.35, "turbidity": 0.05, "ice": 0.8, "icicles": 0.85, "cold": 1, "tint": "#6E7A80" }
+  ]
+}

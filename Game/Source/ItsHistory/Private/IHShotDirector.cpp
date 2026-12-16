@@ -101,6 +101,7 @@ void AIHShotDirector::BuildScript()
 	{
 		if (Hud()) Hud()->SkipTitle();
 		UIConsole(TEXT("ih.npc.speech 1")); // NPC's talk lines in the street shots (skipped without the NPC module)
+		UIConsole(TEXT("ih.ui.moments hold")); // keep Gameplay's cards and toasts off the town shots (UI-16)
 		Sim()->SetSpeed(EIHSpeed::Paused);
 		Sim()->AdvanceToAge(26.f);
 		if (Sim()->GetPhase() != EIHPhase::Living) Sim()->SetSpeed(EIHSpeed::Normal); // let the time skip and rebirth play out
@@ -266,6 +267,7 @@ void AIHShotDirector::BuildScript()
 	});
 	Add(1.0f, TEXT("hash"), [=, this]()
 	{
+		UIConsole(TEXT("ih.ui.moments release"));
 		UE_LOG(LogItsHistory, Display, TEXT("IH_HASHCHECK seed=1 years=100 hash=%s"), *UIHSimSubsystem::RunHashCheck(1, 100));
 		UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken);
 	});
@@ -298,6 +300,9 @@ void AIHShotDirector::BuildWearProof()
 	{
 		if (Sim()) Sim()->SetSpeed(EIHSpeed::Paused);
 		if (PC() && PC()->GetHUD()) PC()->GetHUD()->bShowHUD = false;
+		UIConsole(TEXT("ih.ui.moments hold")); // no Gameplay cards over the proof (UI-16)
+		UIConsole(TEXT("ih.ui.close all"));
+		UIConsole(TEXT("ih.ui.hud hide"));      // UI's HUD layer off for proofs (skipped until UI adds it)
 		Hour(10.5f);
 
 		FString KindName = TEXT("House");
@@ -454,6 +459,9 @@ void AIHShotDirector::BuildCastProof()
 		if (!Sim()) return;
 		Sim()->SetSpeed(EIHSpeed::Paused);
 		if (PC() && PC()->GetHUD()) PC()->GetHUD()->bShowHUD = false;
+		UIConsole(TEXT("ih.ui.moments hold")); // no Gameplay cards over the proof (UI-16)
+		UIConsole(TEXT("ih.ui.close all"));
+		UIConsole(TEXT("ih.ui.hud hide"));      // UI's HUD layer off for proofs (skipped until UI adds it)
 		Hour(10.5f);
 
 		const FVector Centre = Town() ? Town()->GetTownCentre() : FVector::ZeroVector;

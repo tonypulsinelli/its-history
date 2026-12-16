@@ -1,0 +1,61 @@
+# Clutter that tells the household's story and ages with Wear. Owner: Interiors (INT). Read by Libs/Interiors.
+# For each rule, on each surface of kind 'on' in rooms of the listed kinds:
+#   ramp  = step(wear_from, wear_full, Wear) * (1 - step(fade_from, fade_full, Wear)) when fade_full > 0,
+#           where step is smoothstep, or a hard step at wear_from when wear_from == wear_full;
+#   count = min(max, floor(per_m2 * area_m2 * ramp + u)), u seeded per surface and rule (stochastic rounding).
+# 'on': a prop surface kind (props.csv 'surface'), or floor (room floor minus furniture and keep-outs),
+#   wall (low on a wall, for stains and peel), ceiling (corners, for cobwebs).
+# max caps each surface (or room, for floor/wall/ceiling); house_max caps the whole home (0 = no cap).
+# area for floor/wall/ceiling is the room's floor area. rooms: room kinds joined by '|', or '*'.
+# echo: 1 = the object belonged to one of the player's own past lives (tag 'echo'); Unreal gives it the
+#   Echo amber glint, the only UI colour allowed in the world.
+# needs: as in slots.csv. Seeds: hash(building id, generation, rule id, surface), so a lot that comes
+#   back thirty years later has the same mug on the same table, dustier.
+id,group,on,rooms,per_m2,max,house_max,wear_from,wear_full,fade_from,fade_full,needs,echo,note
+mugs,mug,table|counter|nightstand|desk,*,1.2,1,6,0,0,0,0,!vacant,0,a cup left where someone stopped
+plates_out,plates,counter,kitchen,2.0,1,2,0,0,0,0,!vacant+!tidy,0,dishes not put away
+dish_rack,dish_rack,counter,kitchen,2.0,1,1,0,0,0,0,!vacant,0,
+fruit,fruit_bowl,table,kitchen|dining,1.5,1,1,0,0,30,45,!vacant+!poor,0,fruit while there's money and care
+cereal,cereal,counter|table,kitchen,1.5,1,1,0,0,0,0,!vacant+child|teen,0,
+radio,radio,counter,kitchen,1.0,1,1,0,0,0,0,-,0,
+paper,newspaper,table,living|dining|kitchen,1.5,1,1,0,0,0,0,!vacant,0,today's town paper
+magazines,magazine,table,living,3.0,1,2,0,0,0,0,!vacant,0,
+crossword,crossword,table,living|kitchen,2.0,1,1,0,0,0,0,elder+!vacant,0,
+books_reader,books,table|nightstand|desk|floor,living|bedroom|back_room,0.6,3,12,0,0,0,0,reader,0,books everywhere in a reader's house
+book_open,book,nightstand|bed,bedroom,2.0,1,2,0,0,0,0,!vacant,0,
+family_photos,photo,mantel|shelf|dresser|nightstand,*,2.0,3,6,0,0,0,0,family|married,0,
+your_photo,echo_photo,mantel|dresser|shelf,living|bedroom,4.0,1,1,0,0,0,0,echo,1,someone kept a picture of a person you were
+your_keepsake,echo_keepsake,shelf|desk,back_room|bedroom,4.0,1,1,0,0,0,0,echo,1,
+toys_floor,toys,floor,living|bedroom|back_room,0.35,4,10,0,0,0,0,child|toddler+!vacant,0,
+toys_left,toys,floor,bedroom|back_room,0.2,2,2,0,0,0,0,vacant+was_family,0,a toy nobody took
+school_bag,school_bag,floor,bedroom|living,0.3,1,2,0,0,0,0,child|teen+!vacant,0,
+shoes,shoes,floor,living|bedroom,0.3,2,4,0,0,0,0,!vacant+!tidy,0,
+laundry,laundry,floor|bed,bedroom,0.4,2,3,0,0,0,0,!vacant+!tidy,0,
+laundry_teen,laundry,floor,bedroom,0.5,3,3,0,0,0,0,teen+!vacant,0,
+cassettes,cassettes,desk|shelf|floor,bedroom|back_room,0.6,2,3,0,0,0,0,teen,0,
+vinyl,vinyl,shelf|table,living|back_room,1.0,1,1,0,0,0,0,!child+!poor,0,
+console,console,floor,living,0.15,1,1,0,0,0,0,child|teen+!poor+!vacant,0,
+baby,baby,table|counter|nightstand,*,2.0,1,4,0,0,0,0,baby+!vacant,0,
+pills,pills,nightstand|counter,bedroom|bath|kitchen,3.0,2,3,0,0,0,0,elder|unhealthy,0,
+sympathy,cards,mantel|shelf|table,living|dining,4.0,1,1,0,0,0,0,mourning+!vacant,0,someone in this house died this year
+flowers_fresh,flowers,table|mantel,living|dining,2.0,1,2,0,0,25,40,tidy|romantic|mourning,0,
+flowers_dead,flowers_dead,table|mantel,living|dining,2.0,1,2,25,40,0,0,mourning|vacant,0,the same vase; nobody to change the water
+keys,keys,shelf|table,living,1.0,1,1,0,0,0,0,!vacant,0,
+mail,mail,table|shelf,living|kitchen|dining,1.5,1,2,0,0,0,0,!vacant,0,
+mail_unopened,mail_old,floor,living,0.05,1,1,20,45,0,0,vacant,0,mail piles under the door
+knitting,knitting,floor,living,0.2,1,1,0,0,0,0,elder+!vacant,0,
+candles,candles,mantel|table,living|dining,1.5,1,2,0,0,0,0,romantic|wealthy,0,
+trophy,trophy,shelf|mantel,living|bedroom,2.0,1,2,0,0,0,0,ambitious,0,
+diploma,diploma,wall,living|back_room,0.08,1,1,0,0,0,0,educated,0,
+toolbox,toolbox,floor,kitchen|back_room,0.15,1,1,0,0,0,0,job_auto_shop|job_lumber_mill|job_hollow_creek_farms,0,
+boots,boots,floor,kitchen,0.3,1,1,0,0,0,0,job_lumber_mill|job_hollow_creek_farms+!vacant,0,
+apron,apron,wall,kitchen,0.2,1,1,0,0,0,0,job_diner,0,
+doctor_bag,doctor_bag,floor|table,living|back_room,0.3,1,1,0,0,0,0,job_clinic,0,
+reporter,notebook,table|desk,living|back_room|kitchen,2.0,1,1,0,0,0,0,job_newspaper,0,
+bottles,bottles,floor|table,living|kitchen,0.15,2,3,0,0,0,0,unhealthy|vacant,0,
+cobwebs,cobweb,ceiling,*,0.25,2,10,25,60,0,0,-,0,
+damp,stain,wall,*,0.12,3,8,35,75,0,0,-,0,leak stains spread down from the ceiling
+peel,peel,wall,living|dining|bedroom|back_room|landing,0.15,4,10,40,80,0,0,-,0,
+plaster,debris,floor,*,0.25,4,8,55,85,0,0,-,0,
+leaves,leaves,floor,*,0.3,5,10,60,85,0,0,vacant,0,blown in through broken panes
+glass,glass,floor,living|dining|kitchen|bedroom|back_room,0.12,2,5,58,75,0,0,vacant,0,

@@ -19,6 +19,11 @@ TownDay planDay(const Town& town, const Tuning& tuning);
 // (kNone = the street near home: a short walk).
 int travelMinutes(const Town& town, const Tuning& tuning, Id from, Id to, Stage stage);
 
+// The metres the plan times a walk by: the real street distance when
+// town.walks has the pair, else the straight line x Tuning::detour.
+// -1 when either place is unknown.
+double walkMetres(const Town& town, const Tuning& tuning, Id from, Id to);
+
 // A stable 64-bit hash of a whole TownDay (tests and cross-compiler checks).
 uint64_t hashTownDay(const TownDay& day);
 

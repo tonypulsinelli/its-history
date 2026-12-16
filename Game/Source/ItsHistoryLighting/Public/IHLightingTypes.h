@@ -41,6 +41,9 @@ struct ITSHISTORYLIGHTING_API FIHLightState
 	// Night
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float NightAlpha = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float StreetLights = 0.f;
+	/** Street lamp colour (sodium) and candela per lamp right now: Slice's lamps read these. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor StreetLightColor = FLinearColor(1.f, 0.45f, 0.1f);
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float StreetLightCandela = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float WindowLights = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float CloudCover = 0.f;
 
@@ -61,4 +64,6 @@ struct ITSHISTORYLIGHTING_API FIHLightState
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Wet = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Puddles = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float SnowCover = 0.f;
+	/** Air temperature, degrees C (breath fog below ~7, frost, coats). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float AirTempC = 10.f;
 };

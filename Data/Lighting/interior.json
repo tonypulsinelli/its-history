@@ -1,0 +1,22 @@
+{
+  "_doc": "Indoor light (Lighting studio, LGT-08). Generated from Libs/Lighting defaults by its_history_lighting_interior_proto --dump-interior; edit the C++ defaults or tune here and read it back. Intensities are multipliers on the project's noon values, colours are sRGB hex, hours are clock-face hours. Lamps, TV and lit windows need someone home (the sim decides); bedtime turns lamps off, except a hall light some nights. rooms: one per room kind (Libs/Interiors kind names).",
+  "site": { "dawnClockHour": 5 },
+  "daylight": { "windowTransmission": 0.55, "skyShare": 0.6, "sunShare": 0.5, "skyColor": "#C9DBF2", "sunPatchFullDot": 0.35, "sunPatchMinElevDeg": 0.5, "sunPatchFadeDeg": 4 },
+  "bounce": { "daylight": 0.35, "lamp": 0.3, "tv": 0.15 },
+  "lamps": { "onDaylight": 0.05, "offDaylight": 0.14, "nightFrom": 0.25, "nightFull": 0.7, "tungstenColor": "#FFC98A", "fluorescentColor": "#F2F5FF", "candela": 180, "runDownDim": 0.65, "flickerChanceRunDown": 0.5, "hallLeftOnChance": 0.12, "hallLeftOnLevel": 0.35 },
+  "tv": { "chance": 0.7, "startClockHour": 18, "endClockHour": 23.5, "fadeHours": 0.25, "level": 0.6, "color": "#9CC8FF" },
+  "window": { "fromLamp": 1, "fromTv": 0.45, "dayVisible": 0.1 },
+  "exposure": { "lampBrightness": 0.12, "key": 0.25, "strength": 0.6, "min": -1, "max": 2 },
+  "rooms": [
+    { "id": "kitchen", "lampLevel": 1, "fluorescentChance": 0.35, "candelaMul": 1 },
+    { "id": "living", "lampLevel": 0.85, "fluorescentChance": 0, "candelaMul": 1 },
+    { "id": "dining", "lampLevel": 0.8, "fluorescentChance": 0, "candelaMul": 1 },
+    { "id": "bedroom", "lampLevel": 0.6, "fluorescentChance": 0, "candelaMul": 0.7 },
+    { "id": "bath", "lampLevel": 0.9, "fluorescentChance": 0.3, "candelaMul": 0.8 },
+    { "id": "hall", "lampLevel": 0.7, "fluorescentChance": 0, "candelaMul": 0.7 },
+    { "id": "basement", "lampLevel": 0.7, "fluorescentChance": 0.5, "candelaMul": 0.8 },
+    { "id": "back_room", "lampLevel": 0.65, "fluorescentChance": 0.1, "candelaMul": 0.8 },
+    { "id": "workplace", "lampLevel": 1, "fluorescentChance": 0.85, "candelaMul": 1.4 },
+    { "id": "classroom", "lampLevel": 1, "fluorescentChance": 0.9, "candelaMul": 1.4 }
+  ]
+}

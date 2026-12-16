@@ -1,0 +1,152 @@
+# Interior props for It's History (a game by Apoth/TP). Owner: Interiors (INT). Read by Libs/Interiors.
+# w,d,h: bounding box in cm (w across the front, d front to back, h up).
+# surface: what clutter may sit on (clutter.csv 'on'); surface_z: its height above the prop's base.
+# flat: 1 = rugs and mats; other props may stand on them and they never block.
+# catalog: Build's buy catalog id (Data/Build/catalog.csv) when the player can also buy it; then
+#   the mesh is shared and a piece the player placed replaces the slot.
+# Only matters in a house nobody lives in (tag 'vacant'), all as Wear 0..100, jittered +-8 per prop:
+#   taken_at: heirs or scavengers have carried it off by this Wear (0 = never taken),
+#   tips_at:  knocked over or slumped by this Wear (0 = never),
+#   cover_at: someone threw a dust sheet over it when they closed the house (0 = never).
+# needs: as in slots.csv. Among a group, the dresser takes the props with the most needs met.
+# source: where the final mesh comes from. Only free assets we may ship in a sold game
+#   (Fab Megascans under the Fab Standard licence, CC0 from Poly Haven or ambientCG, or our own).
+#   'plan' means not chosen yet; every chosen asset goes in SourceArt/Interiors/LICENSES.md.
+id,group,w,d,h,surface,surface_z,flat,catalog,taken_at,tips_at,cover_at,needs,source,label
+fireplace_brick,fireplace,140,35,120,mantel,118,0,-,0,0,0,-,plan: own model on Megascans brick,Brick fireplace with mantel
+picture_landscape,picture_large,90,4,60,-,0,0,-,40,0,0,!echo,plan: own frame + CC0 painting,Painted landscape
+picture_portrait_you,picture_large,60,4,75,-,0,0,-,0,0,0,echo,plan: own frame,Portrait of someone you were
+sofa_floral,sofa,200,90,85,-,0,0,sofa,0,0,25,elder|poor,plan: Poly Haven CC0 sofa + floral fabric,Floral sofa with antimacassars
+sofa_corduroy,sofa,200,90,82,-,0,0,sofa,0,0,25,-,plan: Poly Haven CC0 sofa + corduroy,Brown corduroy sofa
+sofa_leather,sofa,210,92,80,-,0,0,sofa,0,0,25,wealthy,plan: Poly Haven CC0 sofa,Leather sofa
+coffee_table_wood,coffee_table,100,55,42,table,42,0,-,0,55,0,-,plan: Poly Haven CC0,Oak coffee table
+coffee_table_glass,coffee_table,100,55,40,table,40,0,-,0,50,0,wealthy,plan: own model,Glass-topped coffee table
+rug_oriental,rug,240,200,1,-,0,1,-,0,0,0,-,plan: own mesh + Megascans fabric,Worn oriental rug
+rug_shag,rug,220,180,2,-,0,1,-,0,0,0,young_home,plan: own mesh,Shag rug
+armchair_wingback,armchair,85,85,105,-,0,0,armchair,0,70,25,elder|reader,plan: Poly Haven CC0,Wingback armchair
+armchair_recliner,armchair,90,95,100,-,0,0,armchair,0,0,25,-,plan: own model,Recliner
+side_table_round,side_table,50,50,55,table,55,0,-,50,60,0,-,plan: Poly Haven CC0,Round side table
+table_lamp_brass,table_lamp,30,30,55,-,0,0,-,45,55,0,-,plan: Poly Haven CC0,Brass lamp with a pleated shade
+tv_crt_cabinet,tv,75,55,95,table,95,0,tv_crt,45,0,0,!wealthy,plan: Poly Haven CC0 CRT,Wood-cased CRT on a stand
+tv_crt_big,tv,90,55,110,table,110,0,tv_crt,45,0,0,wealthy,plan: own model,Big-screen CRT console
+bookcase_pine,bookcase,80,32,180,shelf,150,0,bookcase,0,70,0,-,plan: own model,Pine bookcase
+floor_lamp_arc,floor_lamp,40,40,165,-,0,0,-,50,55,0,-,plan: Poly Haven CC0,Floor lamp
+coat_rack_bentwood,coat_rack,50,50,180,-,0,0,-,60,55,0,-,plan: own model,Bentwood coat rack
+door_mat_coir,door_mat,80,50,2,-,0,1,-,0,0,0,!vacant,plan: Megascans fabric,Coir door mat
+door_mat_welcome,door_mat,80,50,2,-,0,1,-,0,0,0,social+!vacant,plan: own,Welcome mat (no words: a sun motif)
+curtains_lace,curtains,160,10,220,-,0,0,-,0,0,0,elder,plan: own cloth sim,Lace curtains
+curtains_plain,curtains,160,10,220,-,0,0,-,0,0,0,-,plan: own cloth sim,Lined curtains
+curtains_cafe_gingham,curtains_cafe,100,8,60,-,0,0,-,0,0,0,-,plan: own cloth sim,Gingham cafe curtain
+house_plant_fern,house_plant,45,45,90,-,0,0,-,0,0,0,-,plan: Megascans plant,Fern in a pot
+house_plant_rubber,house_plant,45,45,130,-,0,0,-,0,0,0,tidy,plan: Megascans plant,Rubber plant
+ceiling_light_shade,ceiling_light,45,45,30,-,0,0,-,0,0,0,-,plan: Poly Haven CC0,Fabric pendant shade
+ceiling_light_glass,ceiling_light,35,35,20,-,0,0,-,0,0,0,!poor,plan: own model,Frosted glass ceiling light
+playpen_wood,playpen,110,110,70,-,0,0,-,0,0,0,-,plan: own model,Wooden playpen
+dining_table_oak,dining_table,90,150,75,table,75,0,table_dining,0,0,30,-,plan: Poly Haven CC0,Oak dining table
+dining_table_formica,dining_table,90,150,75,table,75,0,table_dining,0,0,30,young_home|poor,plan: own model,Formica table with chrome legs
+dining_chair_spindle,dining_chair,45,45,90,-,0,0,-,55,60,0,-,plan: Poly Haven CC0,Spindle-back chair
+dining_chair_vinyl,dining_chair,45,45,88,-,0,0,-,55,60,0,young_home|poor,plan: own model,Chrome and vinyl chair
+sideboard_walnut,sideboard,150,40,85,shelf,85,0,-,0,0,30,-,plan: own model,Walnut sideboard
+wall_clock_sunburst,wall_clock,40,6,40,-,0,0,-,40,0,0,!elder,plan: own model,Sunburst wall clock
+wall_clock_regulator,wall_clock,30,10,70,-,0,0,-,40,0,0,elder,plan: own model,Pendulum wall clock
+high_chair_wood,high_chair,50,55,95,-,0,0,-,0,60,0,-,plan: own model,High chair
+sink_unit_steel,sink_unit,100,60,90,counter,90,0,-,0,0,0,-,plan: own model on Megascans metal,Steel sink unit
+counter_laminate,counter,90,60,90,counter,90,0,-,0,0,0,-,plan: own model,Laminate counter
+counter_laminate_w,counter,95,60,90,counter,90,0,-,0,0,0,-,plan: own model,Laminate counter
+stove_enamel,stove,76,65,92,counter,92,0,stove,0,0,0,-,plan: own model,Enamel stove
+fridge_almond,fridge,75,70,170,shelf,170,0,fridge,70,0,0,-,plan: own model,Almond fridge with magnets
+kitchen_table_small,kitchen_table,70,70,75,table,75,0,-,0,0,0,-,plan: own model,Small kitchen table
+kitchen_chair_wood,kitchen_chair,42,42,88,-,0,0,-,55,60,0,-,plan: Poly Haven CC0,Kitchen chair
+wall_phone_rotary,wall_phone,20,12,25,-,0,0,-,50,0,0,elder,plan: own model,Rotary wall phone with a long cord
+wall_phone_push,wall_phone,20,12,25,-,0,0,-,50,0,0,-,plan: own model,Push-button wall phone with a long cord
+calendar_paper,calendar,35,2,50,-,0,0,-,0,0,0,-,plan: own (no real brands),Paper calendar
+bin_pedal,bin,35,35,50,-,0,0,-,60,50,0,-,plan: own model,Pedal bin
+laundry_hamper_wicker,laundry_hamper,45,35,60,-,0,0,-,60,0,0,-,plan: Megascans wicker,Wicker hamper
+bed_double_brass,bed_double,140,205,110,bed,55,0,bed_double,0,0,30,elder|romantic,plan: own model,Brass bed with a quilt
+bed_double_wood,bed_double,140,205,95,bed,55,0,bed_double,0,0,30,-,plan: own model,Wooden bed with a candlewick spread
+nightstand_wood,nightstand,40,40,60,nightstand,60,0,-,60,0,0,-,plan: Poly Haven CC0,Nightstand
+dresser_wood,dresser,120,50,85,dresser,85,0,-,0,0,30,-,plan: own model,Dresser with a mirror
+wardrobe_wood,wardrobe,90,60,195,-,0,0,-,0,75,0,-,plan: own model,Wardrobe
+chair_cane,chair,45,48,85,-,0,0,-,60,60,0,-,plan: own model,Cane chair (clothes pile on it)
+picture_wedding,picture,45,4,55,-,0,0,-,35,0,0,married,plan: own frame,Wedding photo
+bath_tub_claw,bath_tub,170,75,60,-,0,0,-,0,0,0,elder|wealthy,plan: own model,Claw-foot tub
+bath_tub_built,bath_tub,170,75,55,-,0,0,-,0,0,0,-,plan: own model,Built-in tub with a shower curtain
+toilet_ceramic,toilet,40,70,80,-,0,0,-,0,0,0,-,plan: own model,Toilet (lid down)
+basin_pedestal,basin,60,45,85,counter,85,0,-,0,0,0,-,plan: own model,Pedestal basin
+cabinet_mirror_wood,cabinet_mirror,60,15,70,-,0,0,-,0,0,0,-,plan: own model,Mirror cabinet
+bath_mat_cotton,bath_mat,70,45,1,-,0,1,-,40,0,0,!vacant,plan: own,Bath mat
+bed_single_pine,bed_single,95,200,90,bed,50,0,bed_single,0,0,30,-,plan: own model,Pine single bed
+bed_single_bunk,bed_single,95,200,160,bed,50,0,bed_single,0,0,30,child+family_big,plan: own model,Bunk bed
+desk_school,desk,110,55,75,desk,75,0,desk,0,0,0,-,plan: own model,Desk
+desk_chair_wood,desk_chair,42,42,85,-,0,0,-,55,60,0,-,plan: Poly Haven CC0,Desk chair
+toy_chest_painted,toy_chest,80,45,50,table,50,0,-,40,0,0,child|toddler,plan: own model,Painted toy chest
+trunk_old,toy_chest,80,45,50,table,50,0,-,0,0,0,-,plan: Megascans or own,Old travel trunk
+bookcase_small_pine,bookcase_small,70,30,110,shelf,110,0,bookcase,0,70,0,-,plan: own model,Low shelf
+poster_band,poster,60,1,85,-,0,0,poster,0,0,0,teen,plan: original art only (no real bands),Poster of a made-up band
+poster_animals,poster,60,1,85,-,0,0,poster,0,0,0,child,plan: original art,Animal alphabet poster
+poster_space,poster,60,1,85,-,0,0,poster,0,0,0,child+reader,plan: original art,Planets poster
+rug_small_rag,rug_small,140,100,1,-,0,1,-,0,0,0,-,plan: own,Rag rug
+back_crib,back_room_main,70,130,100,-,0,0,-,0,0,0,baby|toddler,plan: own model,Crib with a mobile
+back_teen_bed,back_room_main,95,200,50,bed,50,0,bed_single,0,0,30,teen+family_big,plan: own model,Second teen's bed
+back_study_desk,back_room_main,130,65,76,desk,76,0,desk,0,0,0,reader|ambitious,plan: own model,Study desk with a typewriter
+back_sewing,back_room_main,100,55,78,desk,78,0,-,40,0,0,elder,plan: own model,Sewing table
+back_spare_bed,back_room_main,95,200,50,bed,50,0,bed_single,0,0,30,-,plan: own model,Spare bed
+back_changing,back_room_side,80,50,90,table,90,0,-,0,0,0,baby|toddler+family,plan: own model,Changing table
+back_stereo,back_room_side,60,40,95,table,95,0,record_player,40,0,0,teen,plan: own model (no brands),Stereo and tapes
+back_filing,back_room_side,45,60,105,table,105,0,-,0,0,0,reader|ambitious,plan: own model,Filing cabinet
+back_armchair_old,back_room_side,80,80,95,-,0,0,armchair,0,65,25,-,plan: Poly Haven CC0,Old armchair
+boxes_cardboard,boxes,60,50,70,table,70,0,-,0,50,0,-,plan: Megascans cardboard,Stacked moving boxes
+mug_enamel,mug,9,9,10,-,0,0,-,0,30,0,-,plan: Megascans or own,Mug
+mug_tea_cup,mug,10,10,8,-,0,0,-,0,30,0,elder,plan: own,Teacup on a saucer
+plates_stack,plates,25,25,8,-,0,0,-,0,0,0,-,plan: own,Stack of plates
+newspaper_folded,newspaper,30,40,2,-,0,0,-,0,0,0,-,plan: own (the town paper; no real titles),Folded newspaper
+magazine_pile,magazine,22,30,4,-,0,0,-,0,0,0,-,plan: own (made-up covers),Magazines
+book_single,book,15,22,4,-,0,0,-,0,0,0,-,plan: Megascans books,Book left open
+book_stack,books,20,26,18,-,0,0,-,0,0,0,-,plan: Megascans books,Stack of books
+photo_frame_family,photo,15,8,20,-,0,0,-,30,25,0,-,plan: own frame,Framed family photo
+photo_frame_you,echo_photo,15,8,20,-,0,0,-,0,0,0,-,plan: own frame,A photo of someone you were
+keepsake_box,echo_keepsake,20,14,10,-,0,0,-,0,0,0,-,plan: own,A tin of keepsakes you once hid
+toys_blocks,toys,30,30,10,-,0,0,-,0,0,0,-,plan: own,Wooden blocks
+toys_car,toys,15,8,6,-,0,0,-,0,0,0,-,plan: own (no brands),Toy truck
+toys_doll,toys,15,30,8,-,0,0,-,0,0,0,-,plan: own,Rag doll
+school_bag_canvas,school_bag,30,15,40,-,0,0,-,0,0,0,-,plan: own,School bag
+shoes_pair,shoes,30,30,12,-,0,0,-,0,0,0,-,plan: Megascans or own,Shoes kicked off
+laundry_pile,laundry,50,40,20,-,0,0,-,0,0,0,-,plan: own cloth sim,Clothes pile
+pill_bottles,pills,12,8,10,-,0,0,-,0,0,0,-,plan: own (no brands),Pill bottles
+cards_sympathy,cards,30,10,15,-,0,0,-,0,0,0,-,plan: own (no words),Sympathy cards stood open
+flowers_vase,flowers,15,15,40,-,0,0,-,0,0,0,-,plan: Megascans plants,Flowers in a vase
+flowers_dead,flowers_dead,15,15,35,-,0,0,-,0,0,0,-,plan: Megascans plants,Dead flowers in a vase
+baby_bottle,baby,8,8,18,-,0,0,-,0,0,0,-,plan: own,Baby bottle
+cassettes_pile,cassettes,15,12,8,-,0,0,-,0,0,0,-,plan: own (made-up labels),Cassette tapes
+vinyl_stack,vinyl,32,32,10,-,0,0,-,40,0,0,-,plan: own (made-up sleeves),Record sleeves
+game_console_generic,console,30,25,8,-,0,0,-,35,0,0,-,plan: original design (no real consoles),Home game console and pads
+cereal_box,cereal,20,8,30,-,0,0,-,0,0,0,-,plan: own (made-up brand),Cereal box
+dish_rack,dish_rack,40,30,15,-,0,0,-,0,0,0,-,plan: own,Dish rack with drying plates
+fruit_bowl,fruit_bowl,30,30,15,-,0,0,-,0,0,0,-,plan: Megascans food,Fruit bowl
+keys_bowl,keys,15,15,5,-,0,0,-,0,0,0,-,plan: own,Keys in a dish
+mail_pile,mail,25,15,4,-,0,0,-,0,0,0,-,plan: own (no real names),Opened mail
+mail_unopened,mail_old,30,40,8,-,0,0,-,0,0,0,-,plan: own,Unopened mail under the door
+debris_plaster,debris,60,50,10,-,0,0,-,0,0,0,-,plan: Megascans debris,Fallen plaster
+leaves_indoor,leaves,60,60,3,-,0,1,-,0,0,0,-,plan: Megascans leaves,Leaves blown in
+glass_shards,glass,40,40,2,-,0,1,-,0,0,0,-,plan: own,Broken glass
+bottles_empty,bottles,25,20,30,-,0,0,-,0,0,0,-,plan: own (no labels),Empty bottles
+cobweb_corner,cobweb,40,40,40,-,0,0,-,0,0,0,-,plan: own decal/mesh,Cobwebs
+stain_damp,stain,120,1,120,-,0,1,-,0,0,0,-,plan: Megascans leak decals (claimed),Damp stain
+wallpaper_peel,peel,80,1,120,-,0,1,-,0,0,0,-,plan: own decal on Megascans peel,Peeling wallpaper
+toolbox_metal,toolbox,50,22,22,-,0,0,-,40,0,0,-,plan: Megascans metal,Toolbox
+apron_diner,apron,30,5,60,-,0,0,-,0,0,0,-,plan: own cloth,Diner apron on a hook
+doctor_bag,doctor_bag,40,20,28,-,0,0,-,30,0,0,-,plan: own,Clinic doctor's bag
+notebook_reporter,notebook,10,15,2,-,0,0,-,0,0,0,-,plan: own,Reporter's notebook and pencil
+work_boots,boots,30,32,25,-,0,0,-,0,0,0,-,plan: Megascans or own,Muddy work boots
+knitting_basket,knitting,35,30,25,-,0,0,-,0,0,0,-,plan: Megascans wicker,Knitting in a basket
+crossword_pen,crossword,22,30,1,-,0,0,-,0,0,0,-,plan: own,Half-done crossword
+trophy_small,trophy,12,12,25,-,0,0,-,30,0,0,-,plan: own (no logos),Small trophy
+diploma_frame,diploma,40,3,30,-,0,0,-,0,0,0,-,plan: own (no real schools),Framed diploma
+radio_kitchen,radio,30,15,18,-,0,0,-,40,0,0,-,plan: own (no brands),Kitchen radio
+candles_holder,candles,20,10,25,-,0,0,-,0,0,0,-,plan: own,Candlesticks
+record_diary,record_diary,15,21,3,-,0,0,-,0,0,0,-,plan: own,A diary (readable record)
+record_letters,record_letters,18,12,5,-,0,0,-,0,0,0,-,plan: own,A bundle of letters (readable record)
+record_dead_letter,record_dead_letter,16,11,1,-,0,0,-,0,0,0,-,plan: own,A sealed letter never sent (readable record)
+record_deed,record_deed,24,32,2,-,0,0,-,0,0,0,-,plan: own,The house deed in a folder (readable record)
+record_newspaper,record_newspaper,30,40,2,-,0,0,-,0,0,0,-,plan: own,A kept newspaper (readable record)
+record_will,record_will,23,11,1,-,0,0,-,0,0,0,-,plan: own,A will in an envelope (readable record)

@@ -63,6 +63,8 @@ struct SeasonParams {
   double dew = 0.0;            // ground wetness at dawn, dries in sun
   double snowBase = 0.0;       // snow lying on the ground at dawn
   double meltPerHour = 0.0;    // snow cover lost per sunny hour
+  double tempMeanC = 10.0;     // air temperature, degrees C, halfway between night low and day high
+  double tempSwingC = 5.0;     // half the day-night range (clear sky)
   double weights[size_t(Weather::Count)] = {}; // chance of each weather, any scale
 };
 
@@ -99,11 +101,27 @@ struct Config {
   double dryShadePerHour = 0.06;
   double snowRisePerHour = 0.35;    // per hour of full snowfall
   double puddleStart = 0.45;        // wet above this pools in puddles
+  double exposureCloud = -0.8;      // EV under full cloud by day (a bright overcast sky must not blow out)
+  Rgb streetLightColor;             // sodium lamps (set in defaultConfig)
+  double streetLightCandela = 320.0;// per lamp at full
   double streetLightsElevDeg = 3.0; // lamps on below this sun height ...
   double streetLightsCloud = 0.85;  // ... or under heavy cloud before this height:
   double streetLightsCloudElevDeg = 12.0;
   double proofDawnElevDeg = 3.0;    // LGT-01 shots: "dawn" = sun this high, rising
   double proofDuskElevDeg = -2.0;   // "dusk" = sun this far down, setting (sky still glowing, lamps on)
+  // LGT-09: storms and floods the sim owns (Input::simStorm / simFlood).
+  double blizzardSnow = 1.0;        // a winter sim storm is a blizzard: snowfall at this strength ...
+  double blizzardWind = 0.9;        // ... with this wind (before gusts) and no lightning
+  double blizzardGust = 0.1;        // gusts swing blizzard wind by +-half this
+  double floodRain = 0.6;           // a sim flood rains at least this hard (after noise)
+  double floodCloud = 0.95;         // and the sky is at least this cloudy
+  // Air temperature (VFX breath fog, NPC life coats, Audio): season mean +- swing by sun height.
+  double tempSunLowDeg = -6.0;      // sun at or below this = night low ...
+  double tempSunHighDeg = 30.0;     // ... at or above this = day high
+  double tempCloudDamp = 0.6;       // full cloud shrinks the day-night swing by this share
+  double tempRainC = -2.0;          // full rain cools by this much
+  double tempSnowCapC = 0.5;        // falling snow pulls the air toward this (never warmer)
+  double tempBlizzardC = -6.0;      // a sim blizzard cools by this much more
   std::vector<SunKey> sunKeys;
   std::vector<SeasonParams> seasons;   // Spring, Summer, Autumn, Winter
   std::vector<WeatherParams> weather;  // one per Weather, in enum order
@@ -121,6 +139,10 @@ struct DayWeather {
   Season season = Season::Spring;
   double start = 0.0, end = 0.0; // window, hours since dawn (windowed types)
   double windDirDeg = 0.0;       // direction the wind blows TOWARD: 0 = +X east, 90 = +Y north
+  // LGT-09: set when the sim's storm/flood flags decided the day (see Input).
+  bool allDay = false;           // no front window: full strength from dawn to dawn
+  bool blizzard = false;         // winter sim storm: Snow with blizzard snow and wind, no lightning
+  bool flood = false;            // sim flood: steady rain floor, ground soaked (wet = puddles = 1)
 };
 Season seasonOfDay(int64_t playedDay); // playedDay % 4 (one season per played day, year starts in spring)
 DayWeather weatherForDay(const Config& c, uint64_t worldSeed, int64_t playedDay,
@@ -132,6 +154,13 @@ struct Input {
   double clockHour = 12.0; // FIHDate::Hour, 0..24 clock face (day starts at dawnClockHour)
   int forceSeason = -1;    // 0..3 to pin the season (shots), -1 = from the day
   int forceWeather = -1;   // Weather value to pin the weather, -1 = rolled
+  // LGT-09: the sim owns storms and floods as town history (World::stormUntil /
+  // World::floodUntil); pass "is it storming / flooded now" so what players see
+  // matches what the town remembers. They replace the rolled weather for the
+  // whole day (forceWeather still wins, for shots). A storm in winter is a
+  // blizzard; a flood is steady rain on soaked ground; both = storm + flood ground.
+  bool simStorm = false;
+  bool simFlood = false;
 };
 
 struct LightState {
@@ -158,12 +187,16 @@ struct LightState {
   // Night lights
   double nightAlpha = 0.0;
   double streetLights = 0.0;  // 0..1
+  Rgb streetLightColor;       // sRGB
+  double streetLightCandela = 0.0; // per lamp, now (streetLights x the config's full value)
   double windowLights = 0.0;  // 0..1 (occupied homes only: the sim decides which)
   // Weather (VFX, Audio, NPC life read these)
   Weather weather = Weather::Clear;
   double rain = 0.0, snow = 0.0, fog = 0.0, wind = 0.0, windDirDeg = 0.0, lightning = 0.0;
   // Surfaces (MPC_ITH_World Wet / Snow)
   double wet = 0.0, puddles = 0.0, snowCover = 0.0;
+  // Air temperature, degrees C (breath fog below ~7, frost, coats)
+  double airTempC = 10.0;
 };
 
 LightState evaluate(const Config& c, const Input& in);

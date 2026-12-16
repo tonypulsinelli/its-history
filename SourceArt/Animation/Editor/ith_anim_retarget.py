@@ -63,12 +63,7 @@ def pick_mesh_for_skeleton(candidates, want_skeleton: str) -> str:
     want_skeleton: a plain body mesh first, then anything not clothing, then
     clothing meshes (same skeleton, extra cloth). '' when none matches."""
     want = want_skeleton.split(".")[0]
-    def pkg(tag_value):
-        v = (tag_value or "").strip().strip('"')
-        if "'" in v:  # /Script/Engine.Skeleton'/Path/Name.Name'
-            v = v.split("'")[1]
-        return v.split(".")[0]
-    hits = [p for p, sk in candidates if sk and pkg(sk) == want]
+    hits = [p for p, sk in candidates if skeleton_path_from_tag(sk) == want]
 
     def rank(p):
         leaf = p.rsplit("/", 1)[-1].lower()
@@ -86,27 +81,67 @@ def _mesh_on_skeleton(want_skeleton: str):
     return (unreal.load_asset(path) if path else None), len(rows)
 
 
+def skeleton_path_from_tag(tag_value: str) -> str:
+    """Package path of a 'Skeleton' asset-registry tag ('' for None/empty)."""
+    v = (tag_value or "").strip().strip('"')
+    if "'" in v:  # /Script/Engine.Skeleton'/Path/Name.Name'
+        v = v.split("'")[1]
+    v = v.split(".")[0]
+    return "" if v in ("", "None") else v
+
+
 def _skeleton_of(obj):
-    """The Skeleton of a SkeletalMesh or AnimSequence, or None. A failed read is
-    logged, so it can't silently pass for 'no skeleton'."""
+    """The Skeleton of a SkeletalMesh or AnimSequence, or None. Tries the
+    property, get_skeleton() and the asset-registry tag, and logs what each saw,
+    so a failed read can't silently pass for 'no skeleton'."""
     if obj is None:
         return None
-    for read in (lambda o: o.get_editor_property("skeleton"), lambda o: o.get_skeleton()):
+    seen = []
+    for label, read in (("property", lambda o: o.get_editor_property("skeleton")),
+                        ("get_skeleton", lambda o: o.get_skeleton())):
         try:
-            return read(obj)
+            got = read(obj)
         except Exception as exc:  # noqa: BLE001
-            last = exc
-    C.warn("could not read the skeleton of %s: %s" % (obj.get_path_name(), last))
+            seen.append("%s: %s" % (label, exc))
+            continue
+        if got is not None:
+            return got
+        seen.append("%s: None" % label)
+    try:
+        pkg = obj.get_outermost().get_name() if hasattr(obj, "get_outermost") else obj.get_path_name().split(".")[0]
+        for ad in C.registry().get_assets_by_package_name(pkg) or []:
+            path = skeleton_path_from_tag(C.tag(ad, "Skeleton"))
+            if path:
+                skel = unreal.load_asset(path)
+                if skel is not None:
+                    C.log("skeleton of %s came from its registry tag: %s" % (obj.get_path_name(), path))
+                    return skel
+                seen.append("tag %s did not load" % path)
+            else:
+                seen.append("tag: none")
+    except Exception as exc:  # noqa: BLE001
+        seen.append("tag: %s" % exc)
+    C.warn("no skeleton on %s [%s] (%s)" % (obj.get_path_name(), obj.get_class().get_name(), "; ".join(seen)))
     return None
 
 
+skeleton_of = _skeleton_of
 _skeleton_of_anim = _skeleton_of
+
+
+# Roles that are never catalog clips: their retargeted copy keeps its source tag
+# (AS_IH_AS_UAL_loco_crawl__block), so the game's FindClip can never pick it up.
+NON_CATALOG_ROLES = ("__block",)
 
 
 def catalog_name(name: str, prefix: str, strip: str) -> str:
     """AS_IH_AS_MX_<row>__a -> AS_IH_<row>; other roles keep their __<role>
-    (the catalog looks up AS_IH_<row> and AS_IH_<row>__<stage>)."""
-    if not name.startswith(prefix + strip):
+    (AS_IH_<row>__b). The catalog (UIHAnimCatalogSubsystem::FindClip) looks up
+    AS_IH_<row>__<stage> / AS_IH_<row> for role a (Initiator) and
+    AS_IH_<row>__b__<stage> / AS_IH_<row>__b for role b (Partner) of a
+    paired/group row; side b never falls back to side a's clip. Blocking-only
+    roles (__block) are not renamed at all."""
+    if not name.startswith(prefix + strip) or name.endswith(NON_CATALOG_ROLES):
         return name
     rest = name[len(prefix + strip):]
     if rest.endswith("__a"):
@@ -213,8 +248,20 @@ def run_job(job) -> dict:
     if want_src == FROM_RETARGETER and src_mesh is None:
         C.warn("%s: the retargeter has no source preview mesh; retargeting without one" % name)
     if src_mesh is not None and _skeleton_of(src_mesh) is None:
-        C.warn("%s: source mesh %s has no skeleton; refusing to retarget" % (name, src_mesh.get_path_name()))
-        return out
+        # The clips carry their own skeleton; a source mesh is only the preview.
+        clip_skel = _skeleton_of(clips[0].get_asset())
+        out["source_clip_skeleton"] = clip_skel.get_path_name() if clip_skel else None
+        if clip_skel is None:
+            C.warn("%s: neither the source mesh %s nor the clip %s has a skeleton; reimport the source"
+                   % (name, src_mesh.get_path_name(), clips[0].package_name))
+            return out
+        alt, _n = _mesh_on_skeleton(clip_skel.get_path_name())
+        # Keep the proxy unless a mesh on the clips' skeleton turned up: the batch
+        # retarget needs a source mesh to initialise.
+        C.warn("%s: source mesh %s (%s) reads no skeleton; using %s (clips' skeleton %s)"
+               % (name, src_mesh.get_path_name(), src_mesh.get_class().get_name(),
+                  (alt or src_mesh).get_path_name(), clip_skel.get_path_name()))
+        src_mesh = alt or src_mesh
 
     if not hasattr(unreal.IKRetargetBatchOperation, "run_batch_retarget"):
         C.warn("%s: this engine has no IKRetargetBatchOperation.run_batch_retarget (needs UE 5.6+)" % name)

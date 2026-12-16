@@ -88,6 +88,36 @@ def dir_sizes(root):
     return round(total / 1048576, 1), round(containers / 1048576, 1)
 
 
+def content_counts(root):
+    """Asset packages (.uasset/.umap) per content folder: ItsHistory/<Studio> for the game's own folders,
+    the top-level folder name for anything else (Megascans, Fab, Characters, ...)."""
+    counts = {}
+    if root and os.path.isdir(root):
+        for d, _, files in os.walk(root):
+            n = sum(1 for f in files if f.lower().endswith((".uasset", ".umap")))
+            if not n:
+                continue
+            parts = os.path.relpath(d, root).replace("\\", "/").split("/")
+            if parts[0] == ".":
+                key = "(root)"
+            elif parts[0] == "ItsHistory" and len(parts) > 1:
+                key = "ItsHistory/" + parts[1]
+            else:
+                key = parts[0]
+            counts[key] = counts.get(key, 0) + n
+    return counts
+
+
+def cooked_vs_source(content, cooked):
+    """Rows of folder, source packages, cooked packages. A folder with source assets but nothing cooked
+    is what a packaged game silently lacks (only soft-referenced and outside DirectoriesToAlwaysCook)."""
+    if not content or not cooked:
+        return None
+    src, out = content_counts(content), content_counts(cooked)
+    rows = [{"folder": k, "source": src.get(k, 0), "cooked": out.get(k, 0)} for k in sorted(set(src) | set(out))]
+    return {"rows": rows, "missing": [r["folder"] for r in rows if r["source"] and not r["cooked"]]}
+
+
 def parse_smoke(text, shots_dir):
     pictures = 0
     if shots_dir and os.path.isdir(shots_dir):
@@ -121,6 +151,11 @@ def summarise(a):
     smoke = parse_smoke(read(a.smoke_log), a.shots)
     s = {"config": a.config, "exit": a.exit, "minutes": a.minutes, "archive_mb": archive_mb,
          "containers_mb": containers_mb, "uat": uat, "smoke": smoke, "flags": []}
+    cooked = cooked_vs_source(getattr(a, "content", None), getattr(a, "cooked", None))
+    if cooked is not None:
+        s["cooked"] = cooked
+        for f in cooked["missing"]:
+            s["flags"].append(f"nothing cooked from /Game/{f} (has source assets)")
     if smoke["crashed"]:
         s["flags"].append("smoke run log shows a crash or assertion")
     if a.history:
@@ -151,6 +186,10 @@ def render(s):
         out.append(f"  {n:5} {k}")
     for msg, n in u["top_warnings"][:5]:
         out.append(f"  top warning x{n}: {msg}")
+    if s.get("cooked"):
+        out.append("cooked packages per content folder (cooked / source):")
+        for r in s["cooked"]["rows"]:
+            out.append(f"  {r['cooked']:6} / {r['source']:<6} {r['folder']}")
     out += [f"FLAG {f}" for f in s["flags"]]
     return "\n".join(out)
 
@@ -212,6 +251,19 @@ def selftest():
         s2 = summarise(ns)
         assert any(f.startswith("archive_mb grew") for f in s2["flags"]), s2["flags"]
         assert render(s2)
+        # Cooked vs source: Megascans has source but nothing cooked -> flagged.
+        content, cooked = os.path.join(t, "Content"), os.path.join(t, "Cooked")
+        for root, rel in ((content, "ItsHistory/Slice/A.uasset"), (content, "ItsHistory/Slice/Map.umap"),
+                          (content, "Megascans/Brick/T.uasset"), (cooked, "ItsHistory/Slice/A.uasset"),
+                          (cooked, "ItsHistory/Slice/A.uexp"), (cooked, "ItsHistory/Slice/Map.umap")):
+            os.makedirs(os.path.dirname(os.path.join(root, rel)), exist_ok=True)
+            put(os.path.join(root, rel), b"x")
+        ns.content, ns.cooked, ns.history = content, cooked, None
+        s3 = summarise(ns)
+        assert s3["cooked"]["rows"] == [{"folder": "ItsHistory/Slice", "source": 2, "cooked": 2},
+                                        {"folder": "Megascans", "source": 1, "cooked": 0}], s3["cooked"]
+        assert s3["cooked"]["missing"] == ["Megascans"], s3["cooked"]
+        assert "FLAG nothing cooked from /Game/Megascans (has source assets)" in render(s3)
     print("package_report selftest OK")
     return 0
 
@@ -225,6 +277,8 @@ def main(argv=None):
     ap.add_argument("--config", default="Development")
     ap.add_argument("--minutes", type=float, default=0.0)
     ap.add_argument("--exit", type=int, default=0)
+    ap.add_argument("--content", help="project Content dir (source assets)")
+    ap.add_argument("--cooked", help="cooked Content dir, e.g. Saved/Cooked/Windows/ItsHistory/Content")
     ap.add_argument("--json")
     ap.add_argument("--history")
     ap.add_argument("--selftest", action="store_true")

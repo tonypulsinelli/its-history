@@ -1,0 +1,18 @@
+# Tuning for Libs/Interiors (a game by Apoth/TP). Owner: Interiors (INT). Defaults in
+# ihi::Tuning (Interiors.h) must match: the tests fail if they drift.
+key,value
+elder_age,65
+young_home_max_age,40
+reader_min,0.65
+ambitious_min,0.7
+social_min,0.65
+romantic_min,0.7
+tidy_min,0.6
+messy_max,0.4
+unhealthy_max,0.3
+educated_min,0.6
+wealthy_min,400
+poor_max,40
+mourning_days,365
+wear_jitter,8
+clutter_gap_cm,4
