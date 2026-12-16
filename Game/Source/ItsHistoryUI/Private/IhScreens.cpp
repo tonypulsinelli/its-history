@@ -1260,6 +1260,13 @@ void UIhNotebookScreen::SelectTab(EIhNotebookTab Tab)
 	IhScreensImpl::SetActive(InkTabButton, !bOmens);
 	IhScreensImpl::SetActive(PencilTabButton, Tab == EIhNotebookTab::Pencil);
 	IhScreensImpl::SetActive(OmensTabButton, bOmens);
+	if (bOmens)
+	{
+		if (UIhUISubsystem* UI = GetUISubsystem())
+		{
+			UI->MarkSignsSeen(); // rebuilds the Notebook, which clears the tab's dot
+		}
+	}
 	OnTabSelected(Tab);
 }
 
@@ -1302,6 +1309,15 @@ void UIhNotebookScreen::HandleNotebookChanged()
 		return;
 	}
 	const UIhNotebookViewModel* VM = UI->NotebookViewModel;
+	// A Sign stirred since the Omens page was last read: a dot on its tab (UI-21).
+	if (UI->HasNewSigns() && CurrentTab == EIhNotebookTab::Omens && IsActivated())
+	{
+		UI->MarkSignsSeen();
+	}
+	if (OmensTabButton)
+	{
+		OmensTabButton->SetLabel(UI->HasNewSigns() ? LOCTEXT("NotebookOmensNew", "Omens \u2022") : LOCTEXT("NotebookOmens", "Omens"));
+	}
 	IhScreensImpl::SetTextIf(InkCountText, FText::AsNumber(VM->GetInk().Num()));
 	IhScreensImpl::SetTextIf(PencilCountText, FText::AsNumber(VM->GetPencil().Num()));
 	// The birth-choice meter: omens met of omens dealt, from the sim. Omens are

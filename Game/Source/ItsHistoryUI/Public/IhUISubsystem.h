@@ -244,6 +244,12 @@ public:
 	// Omens met of omens dealt, and whether the next birth is the player's choice.
 	UFUNCTION(BlueprintPure, Category = "It's History|Omens")
 	FIhOmenMeterVM GetOmenMeter() const { return OmenMeter; }
+	// A Sign stirred since the Notebook's Omens page was last opened (UI-21):
+	// the tab shows a dot. Never says which Sign or what it is.
+	UFUNCTION(BlueprintPure, Category = "It's History") bool HasNewSigns() const { return bNewSigns; }
+	UFUNCTION(BlueprintCallable, Category = "It's History") void MarkSignsSeen();
+	// Gameplay's OnSignsChanged (via the gameplay bridge).
+	void HandleSignsChanged();
 
 	// --- reads ------------------------------------------------------------------------
 	UFUNCTION(BlueprintPure, Category = "It's History|UI")
@@ -514,6 +520,9 @@ private:
 	bool bNotebookVisible = false;
 	bool bPeopleVisible = false;
 	bool bNotebookDirty = true;
+	bool bNewSigns = false;
+	// Gameplay's Signs drive the Omens page and gate the omen toasts (UI-21).
+	bool bSignsDriven = false;
 	bool bPeopleDirty = true;
 	bool bHudActive = false;
 	bool bLayoutUnavailable = false; // no WBP_PrimaryLayout asset (checked once per run)

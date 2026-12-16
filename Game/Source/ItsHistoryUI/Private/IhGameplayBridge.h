@@ -37,6 +37,8 @@ public:
 	void Start(UIhUISubsystem* InOwner, UIHGameplaySubsystem* InGameplay);
 	void Stop();
 	bool IsRunning() const { return Gameplay != nullptr; }
+	// Gameplay's Signs for this life (UI-21). False when Gameplay isn't running.
+	bool GetSigns(TArray<FIHSignView>& Out) const;
 
 	// HUD fields: mood band, activity line, Skip ahead / Live out the years.
 	// Needs go through UIhUISubsystem::SetNeeds. Returns true when something
@@ -80,6 +82,7 @@ private:
 	UFUNCTION() void HandleStanceRequested(const FIHObligationView& Obligation);
 	UFUNCTION() void HandleBeatRequested(const FIHObligationView& Obligation, const FIHBeatView& Beat);
 	UFUNCTION() void HandleSeasonEnded(const FIHSeasonSummary& Summary);
+	UFUNCTION() void HandleSignsChanged(const TArray<FIHSignView>& Signs);
 	UFUNCTION() void HandleActivityChanged(const FIHActivityView& Activity);
 	UFUNCTION() void HandleMoment(FName Id, FText Label);
 

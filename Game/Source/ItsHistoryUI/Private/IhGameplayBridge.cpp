@@ -75,6 +75,7 @@ void UIhGameplayBridge::Start(UIhUISubsystem* InOwner, UIHGameplaySubsystem* InG
 	Gameplay->OnSeasonEnded.AddUniqueDynamic(this, &UIhGameplayBridge::HandleSeasonEnded);
 	Gameplay->OnActivityChanged.AddUniqueDynamic(this, &UIhGameplayBridge::HandleActivityChanged);
 	Gameplay->OnMoment.AddUniqueDynamic(this, &UIhGameplayBridge::HandleMoment);
+	Gameplay->OnSignsChanged.AddUniqueDynamic(this, &UIhGameplayBridge::HandleSignsChanged);
 	LiveOutLabel = IhUI::ToText(ih::ui::liveOutLabel());
 }
 
@@ -87,6 +88,7 @@ void UIhGameplayBridge::Stop()
 		Gameplay->OnSeasonEnded.RemoveDynamic(this, &UIhGameplayBridge::HandleSeasonEnded);
 		Gameplay->OnActivityChanged.RemoveDynamic(this, &UIhGameplayBridge::HandleActivityChanged);
 		Gameplay->OnMoment.RemoveDynamic(this, &UIhGameplayBridge::HandleMoment);
+		Gameplay->OnSignsChanged.RemoveDynamic(this, &UIhGameplayBridge::HandleSignsChanged);
 	}
 	Queue.Reset();
 	bShowing = false;
@@ -720,3 +722,24 @@ void UIhGameplayBridge::OnContinue()
 }
 
 #undef LOCTEXT_NAMESPACE
+
+bool UIhGameplayBridge::GetSigns(TArray<FIHSignView>& Out) const
+{
+	Out.Reset();
+	if (!Gameplay)
+	{
+		return false;
+	}
+	Out = Gameplay->GetSigns();
+	return true;
+}
+
+void UIhGameplayBridge::HandleSignsChanged(const TArray<FIHSignView>& /*Signs*/)
+{
+	// A Sign changed band at the season's close: the Notebook re-reads and the
+	// HUD gives a quiet cue (UI-21). Never what the Sign is.
+	if (Owner)
+	{
+		Owner->HandleSignsChanged();
+	}
+}

@@ -2153,6 +2153,27 @@ void UIhUISubsystem::HandleAccessibilityChanged()
 
 // --- omens -----------------------------------------------------------------------
 
+// Gameplay's Signs as Libs/UI inputs (UI-21). False when Gameplay isn't running.
+static bool GatherSignInputs(const UIhGameplayBridge* Bridge, std::vector<ih::ui::SignInput>& Out)
+{
+	Out.clear();
+	TArray<FIHSignView> Signs;
+	if (!Bridge || !Bridge->GetSigns(Signs))
+	{
+		return false;
+	}
+	for (const FIHSignView& S : Signs)
+	{
+		ih::ui::SignInput& In = Out.emplace_back();
+		In.id = IhUI::ToUtf8(S.Id.ToString());
+		In.kind = IhUI::ToUtf8(S.Kind.ToString());
+		In.read = S.bRead;
+		In.met = S.bMet;
+		In.almanacText = S.bRead ? IhUI::ToUtf8(S.AlmanacText.ToString()) : std::string();
+	}
+	return true;
+}
+
 void UIhUISubsystem::RefreshOmens()
 {
 	if (!SimSubsystem)
@@ -2172,9 +2193,28 @@ void UIhUISubsystem::RefreshOmens()
 		return;
 	}
 #endif
+	// Gameplay's Signs (UI-21): the Almanac's line only once the current self has
+	// read it; otherwise only where to read it. Never a Sign's kind or progress.
+	std::vector<ih::ui::SignInput> SignInputs;
+	bSignsDriven = GatherSignInputs(GameplayBridge, SignInputs);
+	if (bSignsDriven)
+	{
+		Omens.Reset();
+		for (const ih::ui::SignRowVM& R : ih::ui::buildSignRows(SignInputs))
+		{
+			FIhOmenVM& O = Omens.AddDefaulted_GetRef();
+			O.Index = R.index;
+			O.OmenId = R.id.empty() ? NAME_None : FName(IhUI::ToFString(R.id));
+			O.Kind = R.kind.empty() ? NAME_None : FName(IhUI::ToFString(R.kind));
+			O.Text = IhUI::ToText(R.text);
+			O.Hint = IhUI::ToText(R.hint);
+			O.bFulfilled = R.met;
+			O.bReadInAlmanac = R.read;
+		}
+	}
 	// Contract path: the newest Almanac record at the town hall lists this
 	// life's signs (written at birth); omen facts mark them met (ApplyOmenFact).
-	if (Omens.Num() == 0 && SimSubsystem->GetPhase() != EIHPhase::TimeSkip && SimSubsystem->HasRun())
+	else if (Omens.Num() == 0 && SimSubsystem->GetPhase() != EIHPhase::TimeSkip && SimSubsystem->HasRun())
 	{
 		const FIHRecordView* Newest = nullptr;
 		const TArray<FIHRecordView> Records = SimSubsystem->GetRecordsAt(SimSubsystem->GetTownHall());
@@ -2208,6 +2248,31 @@ void UIhUISubsystem::RefreshOmens()
 	OmenMeter.BirthChoices = ih::SimConfig().rebirthChoice.choices; // shipped default; the contract has no config view
 }
 
+void UIhUISubsystem::HandleSignsChanged()
+{
+	bNewSigns = true;
+	RefreshOmens();
+	bNotebookDirty = true;
+	if (bNotebookVisible)
+	{
+		RebuildNotebook();
+	}
+	RebuildHud();
+}
+
+void UIhUISubsystem::MarkSignsSeen()
+{
+	if (bNewSigns)
+	{
+		bNewSigns = false;
+		bNotebookDirty = true;
+		if (bNotebookVisible)
+		{
+			RebuildNotebook();
+		}
+	}
+}
+
 void UIhUISubsystem::ApplyOmenFact(const FIHFactView& Fact)
 {
 	// Only the player's soul's omens (the sim attributes them to the soul).
@@ -2215,7 +2280,10 @@ void UIhUISubsystem::ApplyOmenFact(const FIHFactView& Fact)
 	{
 		return;
 	}
-	const FIhOmenToastVM Toast = IhUI::MakeOmenToast(Fact.Id, Fact.Text);
+	std::vector<ih::ui::SignInput> SignInputs;
+	const bool bGated = GatherSignInputs(GameplayBridge, SignInputs);
+	// With Gameplay's Signs, a sign not yet read in the Almanac shows only where it is written (UI-21).
+	const FIhOmenToastVM Toast = bGated ? IhUI::MakeGatedOmenToast(Fact.Id, Fact.Text, SignInputs) : IhUI::MakeOmenToast(Fact.Id, Fact.Text);
 	if (Toast.News == EIhOmenNews::None)
 	{
 		return;
@@ -2231,14 +2299,14 @@ void UIhUISubsystem::ApplyOmenFact(const FIHFactView& Fact)
 		}
 		LastDealtOmenFact = Fact.Id;
 	}
-	if (Toast.News == EIhOmenNews::Dealt && !Omens.ContainsByPredicate([&](const FIhOmenVM& O) { return O.Text.EqualTo(Toast.Text); }))
+	if (!bGated && Toast.News == EIhOmenNews::Dealt && !Omens.ContainsByPredicate([&](const FIhOmenVM& O) { return O.Text.EqualTo(Toast.Text); }))
 	{
 		FIhOmenVM& O = Omens.AddDefaulted_GetRef();
 		O.Index = Omens.Num() - 1;
 		O.Text = Toast.Text;
 		O.Hint = IhUI::AlmanacHint(false);
 	}
-	else if (Toast.News == EIhOmenNews::CameToPass)
+	else if (Toast.News == EIhOmenNews::CameToPass && !bGated)
 	{
 		for (FIhOmenVM& O : Omens)
 		{
