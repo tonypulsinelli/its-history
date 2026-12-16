@@ -74,7 +74,7 @@
     "Birth": [
       {
         "id": "gossip_birth_1",
-        "text": "The {surname}s had the baby. {first}. Healthy, loud, looks like nobody yet."
+        "text": "The {surname} family had the baby. {first}. Healthy, loud, looks like nobody yet."
       },
       {
         "id": "gossip_birth_2",
@@ -100,7 +100,7 @@
       },
       {
         "id": "gossip_death_4",
-        "text": "They're already fighting over {first}'s house. {He_She}'s not even under the grass."
+        "text": "They're already fighting over {first}'s house. {first} isn't even under the grass yet."
       },
       {
         "id": "gossip_death_5",
@@ -153,7 +153,7 @@
     "Conception": [
       {
         "id": "gossip_conception_1",
-        "text": "{first}'s expecting. Don't say I told you. Everyone already knows, but don't say I told you."
+        "text": "{first} is expecting. Don't say I told you. Everyone already knows, but don't say I told you."
       },
       {
         "id": "gossip_conception_2",
@@ -171,7 +171,7 @@
       },
       {
         "id": "gossip_sabotage_2",
-        "text": "{name} ruined {other_first}, plain as day. I'd lock my doors if I were the {surname}s. Or anybody."
+        "text": "{name} ruined {other_first}, plain as day. I'd lock my doors if my name was {surname}. Or anybody."
       },
       {
         "id": "gossip_sabotage_3",
@@ -229,7 +229,7 @@
       },
       {
         "id": "gossip_movedout_2",
-        "text": "{name}'s gone to the city. They always come back. Or they don't, and we talk about them more."
+        "text": "{name} has gone to the city. They always come back. Or they don't, and we talk about them more."
       },
       {
         "id": "gossip_movedout_3",
@@ -271,7 +271,7 @@
       },
       {
         "id": "gossip_slip_3",
-        "text": "Lucky guess, {he_she} says. Lucky guesses don't make the hair on your arms stand up."
+        "text": "Lucky guess, says {first}. Lucky guesses don't make the hair on your arms stand up."
       },
       {
         "id": "gossip_slip_4",
@@ -297,7 +297,7 @@
       {
         "id": "gossip_achievement_2",
         "debugOnly": true,
-        "text": "{name}'s been different lately. Like {he_she} won something and won't say what."
+        "text": "{name} has been different lately. Like {he_she} won something and won't say what."
       }
     ],
     "Reincarnation": [
@@ -359,7 +359,7 @@
         ],
         "byBand": {
           "loved": [
-            "I knew {name}. {He_She} {deed}, and never once mentioned it after. That's who {he_she} was.",
+            "I knew {name}. {He_She} {deed}, and never once mentioned it after. That was {first} all over.",
             "{first}? Best person on this street. When {he_she} died of {cause}, the whole Falls went quiet for a week.",
             "You'd have liked {first}. Everybody did. {He_She} {deed}. I still can't drive past {house} without slowing down."
           ],
@@ -394,15 +394,15 @@
         ],
         "byBand": {
           "loved": [
-            "My folks talked about {first} all the time. {relation}. {He_She} {deed}. They said {he_she} was the best of them.",
+            "My folks talked about {first} all the time. {relation}. {He_She} {deed}. They said {first} was the best of them.",
             "{first} {surname}? Mom said {he_she} {deed} in the worst weather anybody remembers. Saved the day, the way she told it."
           ],
           "liked": [
             "Dad used to mention {first}. {He_She} {deed}, I think. Nice, by all accounts.",
-            "{relation}, {first}. My mother said {he_she} was kind to her once and she never forgot it."
+            "{relation}, {first}. My mother said {first} was kind to her once and she never forgot it."
           ],
           "neutral": [
-            "I heard about a {first} {surname} who lived at {house}. {He_She} {deed}, or something like it.",
+            "I heard about somebody called {first} {surname} who lived at {house}. {He_She} {deed}, or something like it.",
             "{relation}, I think. {first}. Before my time. {He_She} did something with the {place}, maybe."
           ],
           "disliked": [
@@ -431,19 +431,19 @@
             "Whoever lived at {house} back then was a saint. Everybody's grandma says so, so it must be true."
           ],
           "liked": [
-            "One of the {surname}s did something good for the town, way back. Fixed something, I think.",
-            "There was a {surname} who was nice to my grandpa. That's all I got. It's a nice story, though."
+            "Somebody from the {surname} family did something good for the town, way back. Fixed something, I think.",
+            "Somebody named {surname} was nice to my grandpa once. That's all I got. It's a nice story, though."
           ],
           "neutral": [
-            "One of the old {surname}s lived at {house}. Did something there. Don't know what.",
-            "There was a {surname}, back when. Grandma mentioned it. Can't remember the first name. Can't remember why she mentioned it."
+            "Somebody from the old {surname} family lived at {house}. Did something there. Don't know what.",
+            "There was somebody named {surname}, back when. Grandma mentioned it. Can't remember the first name. Can't remember why she mentioned it."
           ],
           "disliked": [
             "Some {surname} caused trouble back in the day. Grandpa said they were all like that. Grandpa said that about everybody.",
             "Whoever lived at {house} back then was a piece of work. That's the family line, anyway."
           ],
           "hated": [
-            "A {surname} did something terrible in this town once. My family still won't buy from them.",
+            "Somebody from the {surname} family did something terrible in this town once. My family still won't buy from them.",
             "Nobody wanted {house} for years after the {surname} business. Bad luck in the walls, they said."
           ]
         }
@@ -537,7 +537,7 @@
               "max": 3
             },
             "lines": [
-              "A {surname} was murdered in this town, back when. Nobody was ever punished. That's the part people remember.",
+              "Somebody from the {surname} family was murdered in this town, back when. Nobody was ever punished. That's the part people remember.",
               "Someone was killed at {house}. That's why it sat empty so long."
             ]
           },
@@ -577,7 +577,7 @@
               "max": 3
             },
             "lines": [
-              "The {surname}s had money once. Somebody struck it lucky. Then somebody else spent it.",
+              "The {surname} family had money once. Somebody struck it lucky. Then somebody else spent it.",
               "There's supposed to be money hidden in {house}. Every kid in town has looked."
             ]
           },
@@ -616,7 +616,7 @@
               "max": 3
             },
             "lines": [
-              "There was a big scandal with the {surname}s. Somebody ran off, or somebody didn't, and nobody forgave anybody.",
+              "There was a big scandal with the {surname} family. Somebody ran off, or somebody didn't, and nobody forgave anybody.",
               "The {surname} scandal. My grandma lowered her voice every time, even alone in the kitchen."
             ]
           },
@@ -655,7 +655,7 @@
               "max": 3
             },
             "lines": [
-              "There was a big fire on that street, back when. A {surname} was mixed up in it, one way or another.",
+              "There was a big fire on that street, back when. Somebody from the {surname} family was mixed up in it, one way or another.",
               "You can still see scorch on the bricks at {place} if you know where to look."
             ]
           },
@@ -683,7 +683,7 @@
         "overheard": [
           "{first} {surname}? A saint. Never raised {his_her} voice once in {his_her} life.",
           "Grandpa says {first} paid for the church roof with {his_her} own money. Every penny.",
-          "There's nobody like {first} anymore. Kind to everyone. Even the {surname}s, and they didn't deserve it."
+          "There's nobody like {first} anymore. Kind to everyone. Even the {surname} family, and they didn't deserve it."
         ]
       },
       {
@@ -804,7 +804,7 @@
       {
         "id": "opener_at_undertow",
         "context": "the Undertow, after a drink",
-        "text": "Buy me another and I'll tell you the one about the {surname}s."
+        "text": "Buy me another and I'll tell you the one about the {surname} family."
       },
       {
         "id": "opener_child_listener",
@@ -888,11 +888,11 @@
       "did something nobody could put a finger on"
     ],
     "Reincarnation": [
-      "looked at the world like {he_she} was checking it was all still there"
+      "looked at the world like somebody checking it was all still there"
     ],
     "Killing": [
       "killed {other}",
-      "took {other}'s life"
+      "took the life of {other}"
     ],
     "Omen": [
       "read the Almanac at Town Hall",
