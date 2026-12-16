@@ -134,6 +134,11 @@ namespace IhScreensImpl
 				return FText::Format(LOCTEXT("LifeLength", "{0}: {1}."), P.Name, P.HoursText);
 			}
 		}
+		// Slice's Demo preset (packaged first playable) isn't on the picker.
+		if (static_cast<uint8>(Preset) > static_cast<uint8>(EIHLifePreset::Unhurried))
+		{
+			return LOCTEXT("LifeLengthDemo", "Demo: a whole life in about 40 minutes.");
+		}
 		return FText::GetEmpty();
 	}
 }
