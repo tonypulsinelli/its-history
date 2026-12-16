@@ -155,6 +155,8 @@
   },
   "legacy": {
     "headstoneBaseChance": 0.25,
+    "unmarkedMinFamiliarity": 0.7,
+    "headstoneUnknownChance": 0.1,
     "headstonePerMourner": 0.15,
     "headstoneWealthBonus": 0.2,
     "hatedThreshold": -0.3,
