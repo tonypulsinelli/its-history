@@ -140,8 +140,9 @@ void AIHPlayerController::OnRotate(const FInputActionValue& Value)
 void AIHPlayerController::OnZoom(const FInputActionValue& Value)
 {
 	const float V = Value.Get<float>();
-	// Wheel gives a step per notch; keys give 1 per frame while held.
-	if (AIHCameraPawn* Cam = GetCameraPawn()) Cam->Zoom(FMath::Abs(V) >= 1.f ? FMath::Sign(V) : V);
+	const bool bKeys = IsInputKeyDown(EKeys::Equals) || IsInputKeyDown(EKeys::Add) || IsInputKeyDown(EKeys::Hyphen) || IsInputKeyDown(EKeys::Subtract);
+	// Wheel: one step per notch. Keys held: about three steps a second.
+	if (AIHCameraPawn* Cam = GetCameraPawn()) Cam->Zoom(bKeys ? V * 3.f * GetWorld()->GetDeltaSeconds() : FMath::Sign(V));
 }
 
 FIHFocus AIHPlayerController::FocusFromActor(AActor* Actor) const
@@ -164,8 +165,9 @@ void AIHPlayerController::OnClick(const FInputActionValue& Value)
 {
 	UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
 	if (!Sim) return;
-	FVector2D Mouse;
-	if (!GetMousePosition(Mouse.X, Mouse.Y)) return;
+	float MX = 0.f, MY = 0.f;
+	if (!GetMousePosition(MX, MY)) return;
+	const FVector2D Mouse(MX, MY);
 
 	// The HUD gets first say (buttons, menus).
 	if (AIHDebugHUD* Hud = Cast<AIHDebugHUD>(GetHUD()))
@@ -180,8 +182,9 @@ void AIHPlayerController::OnClick(const FInputActionValue& Value)
 	const FIHFocus Clicked = FocusFromActor(Hit.GetActor());
 	if (Clicked.Kind == EIHFocusKind::Person && Clicked.Id == Sim->GetPlayerPerson())
 	{
-		Sim->SetFocus(FIHFocus());
+		// Yourself: follow, and open your own menu (medicine, risks).
 		FollowPlayer();
+		Sim->SetFocus(Clicked);
 		return;
 	}
 	if (Clicked.IsSet())
@@ -261,9 +264,10 @@ void AIHPlayerController::UpdateHover()
 {
 	FIHFocus NewHover;
 	AActor* NewActor = nullptr;
-	FVector2D Mouse;
-	if (GetMousePosition(Mouse.X, Mouse.Y))
+	float MX = 0.f, MY = 0.f;
+	if (GetMousePosition(MX, MY))
 	{
+		const FVector2D Mouse(MX, MY);
 		FHitResult Hit;
 		if (GetHitResultAtScreenPosition(Mouse, ECC_Visibility, true, Hit))
 		{
@@ -295,8 +299,9 @@ void AIHPlayerController::PlayerTick(float DeltaTime)
 	UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
 
 	// Right-drag orbits and tilts; middle-drag pans.
-	FVector2D Mouse;
-	const bool bHaveMouse = GetMousePosition(Mouse.X, Mouse.Y);
+	float MX = 0.f, MY = 0.f;
+	const bool bHaveMouse = GetMousePosition(MX, MY);
+	const FVector2D Mouse(MX, MY);
 	if (Cam && bHaveMouse && bHadLastMouse)
 	{
 		const FVector2D Delta = Mouse - LastMouse;

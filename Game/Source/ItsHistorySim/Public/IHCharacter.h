@@ -99,6 +99,7 @@ protected:
 
 	FIHPersonView Person;
 	bool bHasView = false;
+	bool bStageApplied = false;
 	FVector MoveTarget = FVector::ZeroVector;
 	TArray<FVector> Path; // remaining points after MoveTarget
 	float BaseWalkSpeed = 180.f;

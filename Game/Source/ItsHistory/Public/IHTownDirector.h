@@ -15,6 +15,7 @@ class UIHSimSubsystem;
 class UIHBuildingKit;
 class UIHCharacterKit;
 class UStaticMesh;
+class UStaticMeshComponent;
 class UMaterialInterface;
 class UInstancedStaticMeshComponent;
 class UPointLightComponent;

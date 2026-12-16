@@ -10,6 +10,9 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
+#include "Misc/DateTime.h"
+#include "Misc/Parse.h"
+#include "Misc/ScopeLock.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Sound/SoundBase.h"
@@ -48,7 +51,8 @@ namespace
 		static const TCHAR* Names[] = {
 			TEXT("Birth"), TEXT("Death"), TEXT("Bond"), TEXT("Breakup"), TEXT("Wedding"), TEXT("Conception"),
 			TEXT("Sabotage"), TEXT("Insult"), TEXT("Friendship"), TEXT("Feud"), TEXT("MovedIn"), TEXT("MovedOut"),
-			TEXT("Building"), TEXT("Diary"), TEXT("Slip"), TEXT("Town"), TEXT("Achievement"), TEXT("Reincarnation") };
+			TEXT("Building"), TEXT("Diary"), TEXT("Slip"), TEXT("Town"), TEXT("Achievement"), TEXT("Reincarnation"),
+			TEXT("Killing"), TEXT("Omen") };
 		const int32 I = int32(K);
 		return I >= 0 && I < int32(UE_ARRAY_COUNT(Names)) ? Names[I] : TEXT("Unknown");
 	}
@@ -78,6 +82,7 @@ namespace
 		case ih::RecordKind::Letter: return TEXT("Letter");
 		case ih::RecordKind::DeadLetter: return TEXT("Sealed letter");
 		case ih::RecordKind::Headstone: return TEXT("Headstone");
+		case ih::RecordKind::Almanac: return TEXT("Almanac");
 		}
 		return TEXT("Record");
 	}
@@ -89,6 +94,9 @@ namespace
 		H ^= H >> 15; H *= 2246822519u; H ^= H >> 13;
 		return float(H & 0xFFFFFF) / float(0xFFFFFF);
 	}
+
+	// The dangerous things a character can choose to do (TakeRisk; Fact holds the index).
+	const TCHAR* const Risks[] = { TEXT("Swim the quarry"), TEXT("Climb the mill roof"), TEXT("Race the train to the crossing") };
 
 	bool IsPastSelf(const ih::World& W, ih::PersonId P)
 	{
@@ -184,6 +192,7 @@ void UIHSimSubsystem::StartNewRun(int32 Seed)
 
 	delete Sim;
 	Sim = new ih::Simulation(Config, uint64(uint32(Seed)));
+	SecondsPerSimDay = FMath::Max(0.01, ih::realSecondsPerSimDay(Config, ToS(Settings->GetPresetName())));
 	ih::World& W = Sim->world();
 	W.onFact = [this](const ih::Fact& F)
 	{
@@ -216,12 +225,14 @@ void UIHSimSubsystem::StartNewRun(int32 Seed)
 		RunSeed, *Settings->TownName, W.cfg.town.startYear, TownPop, W.year());
 
 	TrackedPerson = GetPlayerPerson();
-	WeekAccumulator = 0.f;
+	DayAccumulator = 0.f;
 	Focus = FIHFocus();
 	LastSkip = FIHTimeSkipView();
 	LastLife = FIHLifeView();
 	RefreshEchoes();
 	OnSimReadyNative.Broadcast(*Sim);
+	// Listeners always see a fresh run as (Living or Ended) from Boot, so they rebuild.
+	Phase = EIHPhase::Boot;
 	SetPhase(Sim->state() == ih::RunState::Alive ? EIHPhase::Living : EIHPhase::Ended);
 	OnStepped.Broadcast();
 }
@@ -291,12 +302,12 @@ FIHDate UIHSimSubsystem::GetDate() const
 	const ih::World& W = Sim->world();
 	D.SimDay = W.today;
 	D.Year = W.year();
+	D.YearLabel = ToF(W.yearLabel());
 	D.Week = (W.today % ih::kDaysPerYear) / ih::kDaysPerWeek;
-	D.WeekAlpha = FMath::Clamp(WeekAccumulator / UIHSettings::Get()->GetSecondsPerWeek(), 0.f, 0.999f);
-	const int32 Cycle = FMath::Max(1, UIHSettings::Get()->VisualDayWeeks);
-	const int32 AbsWeek = W.today / ih::kDaysPerWeek;
-	D.DayIndex = AbsWeek / Cycle;
-	D.DayAlpha = (float(AbsWeek % Cycle) + D.WeekAlpha) / float(Cycle);
+	D.SimDayAlpha = FMath::Clamp(float(DayAccumulator / SecondsPerSimDay), 0.f, 0.999f);
+	const int32 Cycle = FMath::Max(1, UIHSettings::Get()->VisualDaySimDays);
+	D.DayIndex = W.today / Cycle;
+	D.DayAlpha = (float(W.today % Cycle) + D.SimDayAlpha) / float(Cycle);
 	D.Hour = FMath::Fmod(5.f + D.DayAlpha * 24.f, 24.f);
 	return D;
 }
@@ -311,16 +322,16 @@ void UIHSimSubsystem::Tick(float DeltaTime)
 	case EIHPhase::Living:
 	{
 		const float Mult = S->GetSpeedMultiplier(GetEffectiveSpeed());
-		WeekAccumulator += DeltaTime * Mult;
-		const float Spw = S->GetSecondsPerWeek();
+		DayAccumulator += DeltaTime * Mult;
+		const float Spd = float(SecondsPerSimDay);
 		int32 Steps = 0;
-		while (WeekAccumulator >= Spw && Steps < S->MaxWeeksPerFrame && Phase == EIHPhase::Living)
+		while (DayAccumulator >= Spd && Steps < S->MaxDaysPerFrame && Phase == EIHPhase::Living)
 		{
-			WeekAccumulator -= Spw;
-			StepOneWeek();
+			DayAccumulator -= Spd;
+			StepOneDay();
 			++Steps;
 		}
-		if (Steps >= S->MaxWeeksPerFrame) WeekAccumulator = FMath::Min(WeekAccumulator, Spw);
+		if (Steps >= S->MaxDaysPerFrame) DayAccumulator = FMath::Min(DayAccumulator, Spd);
 		if (Steps > 0) AfterSteps();
 		break;
 	}
@@ -345,7 +356,13 @@ void UIHSimSubsystem::Tick(float DeltaTime)
 	}
 }
 
-void UIHSimSubsystem::StepOneWeek()
+void UIHSimSubsystem::StepOneDay()
+{
+	Sim->stepDay();
+	DetectLifeChange();
+}
+
+void UIHSimSubsystem::StepToWeekEnd()
 {
 	Sim->step();
 	DetectLifeChange();
@@ -363,7 +380,7 @@ void UIHSimSubsystem::AdvanceWeeks(int32 Weeks)
 	if (!IsSimReadable() || Phase != EIHPhase::Living) return;
 	for (int32 i = 0; i < Weeks && Phase == EIHPhase::Living; ++i)
 	{
-		StepOneWeek();
+		StepToWeekEnd();
 		if (i % 52 == 51) FlushPendingFacts(); // keep the queue small on long jumps
 	}
 	AfterSteps();
@@ -376,7 +393,7 @@ void UIHSimSubsystem::AdvanceToAge(float Years)
 	{
 		const FIHLifeView Life = GetPlayerLife();
 		if (Life.Person < 0 || Life.AgeYears >= Years) break;
-		StepOneWeek();
+		StepToWeekEnd();
 		if (Guard % 52 == 51) FlushPendingFacts();
 	}
 	AfterSteps();
@@ -400,6 +417,9 @@ void UIHSimSubsystem::DetectLifeChange()
 		LastLife.AgeYears = float(P.ageYears(P.deathDay != ih::kNone ? P.deathDay : W.today));
 		LastLife.BirthYear = W.yearOf(P.birthDay);
 		LastLife.CauseOfDeath = P.emigrated ? TEXT("Left town") : ToF(P.causeOfDeath);
+		LastLife.DeathKind = EIHDeathKind(uint8(P.deathKind));
+		LastLife.BirthYearLabel = ToF(W.yearLabel(P.birthDay));
+		LastLife.DeathYearLabel = ToF(W.yearLabel(P.deathDay != ih::kNone ? P.deathDay : W.today));
 		LastLife.Children = int32(P.children.size());
 		for (int32 i = 0; i < int32(Soul.incarnations.size()); ++i)
 			if (Soul.incarnations[size_t(i)] == Died) LastLife.LifeNumber = i + 1;
@@ -411,6 +431,7 @@ void UIHSimSubsystem::DetectLifeChange()
 
 	LastSkip = FIHTimeSkipView();
 	LastSkip.FromYear = W.year();
+	LastSkip.YearPrefix = ToF(W.cfg.town.yearPrefix);
 	LastSkip.PopulationBefore = W.population();
 	if (W.runState == ih::RunState::Alive && Soul.current != Died)
 	{
@@ -575,6 +596,9 @@ FIHLifeView UIHSimSubsystem::GetPlayerLife() const
 	L.Home = P.household != ih::kNone ? W.households[size_t(P.household)].home : -1;
 	L.LifeNumber = int32(Soul.incarnations.size());
 	L.CauseOfDeath = ToF(P.causeOfDeath);
+	L.DeathKind = EIHDeathKind(uint8(P.deathKind));
+	L.BirthYearLabel = ToF(W.yearLabel(P.birthDay));
+	L.bOnMedicine = P.medicineUntil != ih::kNone && P.medicineUntil >= W.today;
 	return L;
 }
 
@@ -592,6 +616,11 @@ bool UIHSimSubsystem::GetPerson(int32 Id, FIHPersonView& Out) const
 	Out.Stage = EIHLifeStage(uint8(W.stageOf(P)));
 	Out.AgeYears = float(P.ageYears(P.deathDay != ih::kNone ? P.deathDay : W.today));
 	Out.bAlive = P.alive();
+	Out.Seed = int64(P.seed);
+	Out.Mother = P.mother;
+	Out.Father = P.father;
+	Out.DeathKind = EIHDeathKind(uint8(P.deathKind));
+	Out.KilledBy = P.killedBy;
 	Out.Partner = P.partner;
 	Out.bPregnant = P.pregnancyDue != ih::kNone;
 	Out.Home = P.household != ih::kNone ? W.households[size_t(P.household)].home : -1;
@@ -836,7 +865,22 @@ TArray<FIHVerbOption> UIHSimSubsystem::GetVerbsFor(const FIHFocus& Target) const
 	if (Target.Kind == EIHFocusKind::Person)
 	{
 		const int32 T = Target.Id;
-		if (T < 0 || T >= int32(W.people.size()) || T == Me || !W.person(T).alive()) return Out;
+		if (T < 0 || T >= int32(W.people.size()) || !W.person(T).alive()) return Out;
+		if (T == Me)
+		{
+			// Yourself: health and risk.
+			const ih::Person& Self = W.person(Me);
+			const bool bOnMeds = Self.medicineUntil != ih::kNone && Self.medicineUntil >= W.today;
+			Add(EIHVerb::TakeMedicine, LOCTEXT("Medicine", "Take your medicine"), [](FIHVerbOption&) {}, !bOnMeds, LOCTEXT("OnMeds", "Already taking it"));
+			const bool bOld = W.stageOf(Self) >= ih::LifeStage::Child;
+			const bool bRiskToday = W.playerRiskDay != W.today;
+			for (int32 i = 0; i < int32(UE_ARRAY_COUNT(Risks)); ++i)
+			{
+				Add(EIHVerb::TakeRisk, FText::FromString(Risks[i]), [i](FIHVerbOption& O) { O.Fact = i; }, bOld && bRiskToday,
+					bOld ? LOCTEXT("RiskToday", "Once is enough for today") : LOCTEXT("RiskYoung", "Too young"));
+			}
+			return Out;
+		}
 		const ih::Person& P = W.person(T);
 		const ih::Person& Self = W.person(Me);
 		const ih::LifeStage MyStage = W.stageOf(Self);
@@ -1018,6 +1062,28 @@ FIHVerbResult UIHSimSubsystem::DoVerb(const FIHVerbOption& Verb)
 		Result.StoryText = Verb.Record >= 0 && Verb.Record < int32(W.records.size()) ? ToF(W.record(Verb.Record).text) : FString();
 		Result.Message = Result.bSuccess ? FText::FromString(Result.StoryText) : LOCTEXT("ReadFail", "You can't make it out, or it isn't yours to read.");
 		break;
+	case EIHVerb::TakeMedicine:
+		Api.takeMedicine();
+		Result.bSuccess = true;
+		Result.Message = LOCTEXT("MedicineDone", "You take your medicine. It might buy you some years.");
+		break;
+	case EIHVerb::TakeRisk:
+	{
+		const int32 Index = FMath::Clamp(Verb.Fact, 0, int32(UE_ARRAY_COUNT(Risks)) - 1);
+		const bool bKilled = Api.takeRisk(ToS(Risks[Index]));
+		Result.bSuccess = !bKilled;
+		Result.Message = bKilled ? LOCTEXT("RiskDied", "It goes wrong.") : LOCTEXT("RiskLived", "Your heart pounds. You get away with it.");
+		if (bKilled)
+		{
+			// The sim killed the character (an accident). Play the death beat.
+			PlayEventSound(TEXT("Verb.TakeRisk"));
+			OnVerbDone.Broadcast(Verb, Result);
+			DetectLifeChange();
+			AfterSteps();
+			return Result;
+		}
+		break;
+	}
 	case EIHVerb::VisitHeadstone:
 		Api.visitHeadstone(Verb.Record);
 		Result.bSuccess = true;

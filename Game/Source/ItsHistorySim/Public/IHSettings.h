@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DeveloperSettings.h"
+#include "UObject/SoftObjectPtr.h"
 #include "IHTypes.h"
 #include "IHSettings.generated.h"
 
@@ -31,11 +32,6 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Run")
 	EIHLifePreset LifePreset = EIHLifePreset::Standard;
 
-	// Real seconds per sim week at Normal speed, per preset (Short, Standard, Long).
-	// A 75-year life is ~3,900 weeks: 11 s = ~12 h, 16.6 s = ~18 h, 22 s = ~24 h.
-	UPROPERTY(config, EditAnywhere, Category = "Run")
-	TArray<float> SecondsPerWeek;
-
 	// Multipliers for Normal, Fast, Faster, Ultra.
 	UPROPERTY(config, EditAnywhere, Category = "Run")
 	TArray<float> SpeedMultipliers;
@@ -44,15 +40,15 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Run")
 	EIHSpeed InfancySpeed = EIHSpeed::Faster;
 
-	// Sim weeks per visual day/night cycle. A life is ~4,000 weeks and plays for
-	// hours, so a day per week would flash by; 13 weeks (a season) gives a
-	// ~3.6-minute day at Normal speed on the Standard preset.
+	// Sim days per visual day/night cycle. The sim clock is daily and a life plays
+	// for hours (about 2.4 s per sim day on Standard), so one sim day per visual
+	// day would flash by; 91 days (a season) gives a ~3.6-minute day at Normal.
 	UPROPERTY(config, EditAnywhere, Category = "Run")
-	int32 VisualDayWeeks = 13;
+	int32 VisualDaySimDays = 91;
 
-	// Most sim weeks stepped in one frame (bounds hitches at high speed).
+	// Most sim days stepped in one frame (bounds hitches at high speed).
 	UPROPERTY(config, EditAnywhere, Category = "Run")
-	int32 MaxWeeksPerFrame = 6;
+	int32 MaxDaysPerFrame = 40;
 
 	// Optional sim tuning overrides (JSON, same keys as Config/defaults.json),
 	// relative to the project's Content folder.
@@ -115,6 +111,7 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Studios")
 	TSoftClassPtr<AIHAtmosphere> AtmosphereClass;
 
-	float GetSecondsPerWeek() const;
+	// The sim's preset name ("Brisk", "Standard", "Unhurried").
+	FString GetPresetName() const;
 	float GetSpeedMultiplier(EIHSpeed Speed) const;
 };

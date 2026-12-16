@@ -106,10 +106,12 @@ void AIHCharacter::BeginPlay()
 
 void AIHCharacter::ApplyPersonView(const FIHPersonView& View)
 {
-	const bool bStageChanged = !bHasView || View.Stage != Person.Stage;
+	// Before BeginPlay only store the view; the first real apply always counts as a stage change.
+	const bool bStageChanged = !bStageApplied || View.Stage != Person.Stage;
 	Person = View;
 	bHasView = true;
 	if (!HasActorBegunPlay()) return;
+	bStageApplied = true;
 
 	if (bStageChanged)
 	{
@@ -246,7 +248,7 @@ void AIHCharacter::Tick(float DeltaSeconds)
 		// A little hop (good) or a recoil (bad) on the head.
 		ReactionTime += DeltaSeconds;
 		const float A = FMath::Clamp(ReactionTime / 0.6f, 0.f, 1.f);
-		const float Hop = FMath::Sin(A * PI) * (bReactionGood ? 14.f : -8.f);
+		const float Hop = FMath::Sin(A * UE_PI) * (bReactionGood ? 14.f : -8.f);
 		HeadMesh->SetRelativeLocation(FVector(0, 0, 60.f + Hop));
 		HairMesh->SetRelativeLocation(FVector(-3.f, 0, 70.f + Hop));
 		if (A >= 1.f) ReactionTime = -1.f;

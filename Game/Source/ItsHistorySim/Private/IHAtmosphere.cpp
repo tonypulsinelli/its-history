@@ -96,11 +96,9 @@ void AIHAtmosphere::ApplyGrade(const FIHGrade& G)
 	P.ColorGradingLUT = Lut;
 	P.bOverride_ColorGradingIntensity = Lut != nullptr;
 	P.ColorGradingIntensity = G.LutIntensity;
-	// Gentle, fixed-ish exposure so night reads as night, not grey day.
-	P.bOverride_AutoExposureMinBrightness = true;
-	P.AutoExposureMinBrightness = 0.25f;
-	P.bOverride_AutoExposureMaxBrightness = true;
-	P.AutoExposureMaxBrightness = 2.f;
+	// Auto exposure stays free; night is pulled down so it reads as night, not grey day.
+	P.bOverride_AutoExposureBias = true;
+	P.AutoExposureBias = -1.5f * NightAlpha;
 }
 
 void AIHAtmosphere::Tick(float DeltaSeconds)
@@ -109,7 +107,7 @@ void AIHAtmosphere::Tick(float DeltaSeconds)
 	UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
 	const EIHPhase Phase = Sim ? Sim->GetPhase() : EIHPhase::Boot;
 
-	// The visual day (UIHSettings::VisualDayWeeks sim weeks), from 5 AM. The clock holds still in
+	// The visual day (UIHSettings::VisualDaySimDays sim days), from 5 AM. The clock holds still in
 	// the death and time-skip beats (golden hour for the death, dusk for the skip).
 	if (HourOverride >= 0.f)
 	{
@@ -126,7 +124,7 @@ void AIHAtmosphere::Tick(float DeltaSeconds)
 
 	// Sun arc: up at 6, peak at noon, down at 18.
 	const float DayT = (Hour - 6.f) / 12.f;
-	const float Elevation = FMath::Sin(DayT * PI) * 58.f; // degrees; negative at night
+	const float Elevation = FMath::Sin(DayT * UE_PI) * 58.f; // degrees; negative at night
 	const float Azimuth = -90.f + DayT * 180.f;
 	Sun->SetWorldRotation(FRotator(-FMath::Max(Elevation, -8.f), Azimuth, 0.f));
 	NightAlpha = FMath::Clamp((-Elevation + 4.f) / 14.f, 0.f, 1.f);

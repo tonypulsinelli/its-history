@@ -36,6 +36,7 @@ view structs in `IHTypes.h`. Only the UI view-model layer may hold the raw
 | Player verbs | `GetVerbsFor(FIHFocus)` lists what can be done (with reasons when not), `DoVerb(Option)` does it. Walking there first is the town director's job: call `AIHPlayerController::ChooseVerb(Option)` from UI |
 | Focus | `SetFocus` / `GetFocus` (person, building or record the player selected) |
 | Stances | `SetOpenToRomance`, `SetTryingForChild` |
+| Yourself | Focus the player's own person: `TakeMedicine`, `TakeRisk` (once a sim day; the sim rolls whether it kills, and an accident can close a causal loop) |
 | Events | `OnStepped`, `OnFact`, `OnAchievement`, `OnPhaseChanged`, `OnFocusChanged`, `OnVerbDone`, `OnSpeedChanged`, `OnTimeSkipResolved` (Blueprint-assignable) |
 | Native | `GetSimulation()` (null during the time-skip), `OnSimReadyNative(ih::Simulation&)`, `OnFactNative(const ih::Fact&)` |
 | Debug console | `ih.speed 0-4`, `ih.weeks N`, `ih.age N`, `ih.die`, `ih.newrun [seed]`, `ih.hashcheck [seed] [years]` |
@@ -43,11 +44,13 @@ view structs in `IHTypes.h`. Only the UI view-model layer may hold the raw
 The subsystem owns `World::onFact` and `World::onAchievement`; studios bind
 the subsystem's delegates instead.
 
-**Time.** One sim week is `SecondsPerWeek` real seconds at Normal speed
-(presets: Short ~12 h, Standard ~18 h, Long ~24 h for a 75-year life).
-The visual day/night cycle spans `VisualDayWeeks` sim weeks (13, about
-3.6 minutes at Normal), so people have time to walk to work. Infancy plays
-at Faster automatically.
+**Time.** The clock steps one sim day (`stepDay()`) every
+`ih::realSecondsPerSimDay(preset)` real seconds at Normal speed (the sim's
+presets: Brisk ~12 h, Standard ~18 h, Unhurried ~24 h per life), so a death
+can land on an exact day (Your Own Father). The visual day/night cycle spans
+`VisualDaySimDays` sim days (91, about 3.6 minutes at Normal), so people have
+time to walk to work. Infancy plays at Faster automatically. Dates show as the
+sim's `yearLabel()` ("Year 34"): the era is a blend, not a real calendar.
 
 **Time-skip.** `resolveAfterlife()` runs on a worker thread. The sequence
 lasts at least `TimeSkipSeconds`; `FIHTimeSkipView` carries from/to year,
@@ -81,8 +84,9 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
 - Subclass **`AIHCharacter`** (an `ACharacter`; no AI controller, the
   director drives `MoveTo`/`MoveAlong`). Turn off `bUsePlaceholder`, add the
   skeletal mesh and anim BP (drive locomotion from velocity).
-- `OnPersonViewChanged(View, bStageChanged)`: sex, life stage, age, pregnancy,
-  `AppearanceSeed` (stable 0..1 for skin/hair/outfit variation). The player
+- `OnPersonViewChanged(View, bStageChanged)`: sex, life stage, continuous
+  `AgeYears`, pregnancy, the sim's stable 64-bit `Seed` with `Mother`/`Father`
+  ids (inherited faces), `AppearanceSeed` (0..1 convenience), death kind. The player
   is `bIsPlayer`. `PlayReaction(Verb, bSuccess)` is the talk/emote beat.
 - Register one class per life stage in a **`UIHCharacterKit`**. A person is
   respawned with the new class when their stage changes.
@@ -99,9 +103,9 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
 - Input: Slice's mapping context is priority 0 (camera, click, speed keys
   Space/1-4, N, Esc). Put UI actions at priority 1 or higher; Enhanced Input
   consumes keys at the higher priority.
-- Raw sim access (`GetSimulation()`) links only once `Sim/` marks its API
-  with `IH_API` (requested from Sim; the wrapper defines it to
-  `ITSHISTORYSIM_API`). The UE views above work today.
+- Raw sim access (`GetSimulation()`) links in editor builds because `Sim/`
+  marks its API with `IH_API`, which the wrapper defines to
+  `ITSHISTORYSIM_API`.
 
 ### Narrative
 - Text in the slice comes from the sim's fact and record text. Narrative
@@ -129,6 +133,7 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
   scripted tour (day, close-up, talk menu, home menu, notebook, dusk, night,
   death, time-skip, rebirth, next life, past-life home), saves 12 PNGs, logs
   `IH_SHOT <name> <path>` and `IH_HASHCHECK`, and quits.
-- **Determinism:** `IH_HASHCHECK seed=1 years=100` must equal the GCC/Clang
-  value for the same `Sim/` commit. At sim commit `a32b599`:
-  seed 1 → `493fd8a582a97e2e`, seed 7 → `e729f7f1f9e868fb`.
+- **Determinism:** the module builds with precise floating point
+  (`FPSemantics = Precise`). `IH_HASHCHECK seed=1 years=100` (a town with no
+  player) must equal the GCC/Clang value for the same `Sim/` commit. At sim
+  commit `fdc73ff`: seed 1 → `ba80796760bc899d`, seed 7 → `a97ad152c786acaa`.

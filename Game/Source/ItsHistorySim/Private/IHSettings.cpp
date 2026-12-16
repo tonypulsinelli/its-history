@@ -2,15 +2,17 @@
 
 UIHSettings::UIHSettings()
 {
-	SecondsPerWeek = { 11.f, 16.6f, 22.f };
 	SpeedMultipliers = { 1.f, 4.f, 20.f, 120.f };
 }
 
-float UIHSettings::GetSecondsPerWeek() const
+FString UIHSettings::GetPresetName() const
 {
-	const int32 Index = int32(LifePreset);
-	const float Value = SecondsPerWeek.IsValidIndex(Index) ? SecondsPerWeek[Index] : 16.6f;
-	return FMath::Max(0.01f, Value);
+	switch (LifePreset)
+	{
+	case EIHLifePreset::Brisk: return TEXT("Brisk");
+	case EIHLifePreset::Unhurried: return TEXT("Unhurried");
+	default: return TEXT("Standard");
+	}
 }
 
 float UIHSettings::GetSpeedMultiplier(EIHSpeed Speed) const

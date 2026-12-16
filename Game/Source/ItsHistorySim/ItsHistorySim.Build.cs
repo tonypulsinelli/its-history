@@ -20,6 +20,9 @@ public class ItsHistorySim : ModuleRules
 		// The sim is written without exceptions or RTTI (see repo CLAUDE.md).
 		bEnableExceptions = false;
 		bUseRTTI = false;
+		// Determinism (repo CLAUDE.md): no fused multiply-add or fast-math
+		// reassociation, so MSVC matches GCC/Clang's State hash.
+		FPSemantics = FPSemanticsMode.Precise;
 
 		string RepoRoot = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", ".."));
 		string SimDir = Path.Combine(RepoRoot, "Sim");

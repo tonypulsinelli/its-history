@@ -1,6 +1,6 @@
 // Sky, sun, moon, fog, clouds and the global colour grade. Spawned by the game
 // mode when the level has none. It reads the sim clock: one visual day spans
-// UIHSettings::VisualDayWeeks sim weeks. Grades come from the
+// UIHSettings::VisualDaySimDays sim days. Grades come from the
 // UIHEraLook in settings, blended with the time-skip and death grades.
 //
 // World art / lighting: subclass this (set UIHSettings::AtmosphereClass) or

@@ -246,7 +246,7 @@ void AIHDebugHUD::DrawTopBar()
 	Panel(0.f, 0.f, W, 58.f, WithA(PaperC, 0.92f));
 	const FIHDate D = Sim->GetDate();
 	Text(FString::Printf(TEXT("%s, %s"), *Set->StreetName, *Set->TownName), 24.f, 10.f, InkC, BodyFont, 1.1f);
-	Text(FString::Printf(TEXT("Week %d, %d   %s"), D.Week + 1, D.Year, *ClockText(D.Hour)), 24.f, 34.f, IHColors::PencilGrey, SmallFont, 1.f);
+	Text(FString::Printf(TEXT("%s, week %d   %s"), *D.YearLabel, D.Week + 1, *ClockText(D.Hour)), 24.f, 34.f, IHColors::PencilGrey, SmallFont, 1.f);
 
 	const EIHSpeed Speed = Sim->GetSpeed();
 	const EIHSpeed Effective = Sim->GetEffectiveSpeed();
@@ -274,7 +274,8 @@ void AIHDebugHUD::DrawLifeCard()
 	Panel(X, Y, W, PH, WithA(PaperC, 0.94f));
 	DrawRect(IHColors::InkBlue, X * S, Y * S, 6.f * S, PH * S);
 	Text(L.Name, X + 22.f, Y + 12.f, IHColors::InkBlue, BigFont, 1.f);
-	Text(FString::Printf(TEXT("Life %d   %s   age %s   born %d"), L.LifeNumber, StageName(L.Stage), *AgeText(L.AgeYears), L.BirthYear),
+	Text(FString::Printf(TEXT("Life %d   %s   age %s   born %s%s"), L.LifeNumber, StageName(L.Stage), *AgeText(L.AgeYears), *L.BirthYearLabel,
+		L.bOnMedicine ? TEXT("   on medicine") : TEXT("")),
 		X + 22.f, Y + 52.f, InkC, SmallFont, 1.f);
 
 	// Actions left this week as dots.
@@ -359,7 +360,7 @@ void AIHDebugHUD::DrawFocusMenu()
 		FIHPersonView P;
 		if (!Sim->GetPerson(Focus.Id, P)) return;
 		Target = Director ? Director->FindCharacter(Focus.Id) : nullptr;
-		Title = P.FullName();
+		Title = P.bIsPlayer ? FString::Printf(TEXT("%s (you)"), *P.FullName()) : P.FullName();
 		Sub = FString::Printf(TEXT("%s, %s"), StageName(P.Stage), *AgeText(P.AgeYears));
 		if (P.Familiarity > 0.05f)
 		{
@@ -479,7 +480,7 @@ void AIHDebugHUD::DrawDying()
 	const float A = FMath::Clamp(Sim->GetPhaseAlpha() * 2.f, 0.f, 1.f);
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f * A), 0.f, (H * 0.5f - 130.f) * S, Canvas->ClipX, 260.f * S);
 	Text(L.Name, W * 0.5f, H * 0.5f - 100.f, WithA(PaperC, A), BigFont, 1.8f, true);
-	Text(FString::Printf(TEXT("%d - %d"), L.BirthYear, L.BirthYear + int32(L.AgeYears)), W * 0.5f, H * 0.5f - 20.f, WithA(PaperC, A), BodyFont, 1.3f, true);
+	Text(FString::Printf(TEXT("%s - %s"), *L.BirthYearLabel, *L.DeathYearLabel), W * 0.5f, H * 0.5f - 20.f, WithA(PaperC, A), BodyFont, 1.3f, true);
 	Text(L.CauseOfDeath, W * 0.5f, H * 0.5f + 30.f, WithA(IHColors::PencilGrey, A), BodyFont, 1.1f, true);
 	if (L.Children > 0)
 	{
@@ -507,7 +508,7 @@ void AIHDebugHUD::DrawTimeSkip()
 	}
 	const float YearT = FMath::SmoothStep(0.05f, 0.85f, A);
 	const int32 Year = FMath::RoundToInt(FMath::Lerp(float(K.FromYear), float(K.ToYear), YearT));
-	Text(FString::Printf(TEXT("%d"), Year), W * 0.5f, H * 0.18f, PaperC, BigFont, 4.f, true);
+	Text(FString::Printf(TEXT("%s%d"), *K.YearPrefix, Year), W * 0.5f, H * 0.18f, PaperC, BigFont, 4.f, true);
 	Text(FString::Printf(TEXT("%d years pass"), K.GapYears), W * 0.5f, H * 0.18f + 150.f, IHColors::EchoAmber, BodyFont, 1.4f, true);
 	// Headlines appear as the years go by.
 	float Y = H * 0.18f + 220.f;
@@ -515,7 +516,7 @@ void AIHDebugHUD::DrawTimeSkip()
 	for (int32 i = 0; i < Shown; ++i)
 	{
 		const FIHFactView& F = K.Headlines[i];
-		Y += Text(FString::Printf(TEXT("%d   %s"), F.Year, *F.Text), W * 0.5f, Y, WithA(PaperC, 0.9f), SmallFont, 1.15f, true) + 6.f;
+		Y += Text(FString::Printf(TEXT("%s%d   %s"), *K.YearPrefix, F.Year, *F.Text), W * 0.5f, Y, WithA(PaperC, 0.9f), SmallFont, 1.15f, true) + 6.f;
 	}
 	if (A > 0.85f)
 	{

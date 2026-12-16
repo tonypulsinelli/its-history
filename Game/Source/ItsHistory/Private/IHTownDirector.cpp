@@ -383,8 +383,8 @@ AIHCharacter* AIHTownDirector::SpawnPerson(const FIHPersonView& View, const FVec
 			if (UClass* Loaded = Soft->LoadSynchronous()) Class = Loaded;
 		}
 	}
-	const float Half = 85.f * AIHCharacter::StageScale(View.Stage);
-	const FTransform T(FRotator::ZeroRotator, At + FVector(0, 0, Half + 4.f));
+	// Spawned at full capsule height; ApplyPersonView then scales it and lowers it to the ground.
+	const FTransform T(FRotator::ZeroRotator, At + FVector(0, 0, 85.f + 4.f));
 	AIHCharacter* C = GetWorld()->SpawnActorDeferred<AIHCharacter>(Class, T, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!C) return nullptr;
 	C->ApplyPersonView(View);

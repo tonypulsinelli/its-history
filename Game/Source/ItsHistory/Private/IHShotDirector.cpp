@@ -16,6 +16,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Paths.h"
 #include "UnrealClient.h"
+#include "ShaderCompiler.h"
 
 AIHShotDirector::AIHShotDirector()
 {
@@ -74,22 +75,22 @@ void AIHShotDirector::BuildScript()
 	};
 	auto Phase = [Sim](EIHPhase P) { return [Sim, P]() { return Sim() && Sim()->GetPhase() == P; }; };
 
-	Add(1.5f, TEXT("setup"), [=]()
+	Add(1.5f, TEXT("setup"), [=, this]()
 	{
 		if (Hud()) Hud()->SkipTitle();
 		Sim()->SetSpeed(EIHSpeed::Paused);
 		Sim()->AdvanceToAge(26.f);
 		Hour(10.5f);
-	});
-	Add(1.0f, TEXT("overview"), [=]()
+	}, []() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
+	Add(1.0f, TEXT("overview"), [=, this]()
 	{
 		if (Cam() && Town()) Cam()->SetView(Town()->GetTownCentre(), -28.f, -36.f, Town()->GetTownExtent() * 1.15f, true);
 	});
-	Add(4.0f, TEXT("01"), [=]() { Shot(TEXT("01_town_day")); });
-	Add(0.5f, TEXT("close"), [=]() { if (PC()) PC()->FollowPlayer(); if (Cam()) Cam()->SetView(Town()->GetPlayerCharacter() ? Town()->GetPlayerCharacter()->GetActorLocation() : FVector::ZeroVector, -40.f, -24.f, 1000.f, true); if (PC()) PC()->FollowPlayer(); });
-	Add(3.0f, TEXT("02"), [=]() { Shot(TEXT("02_player_close")); });
-	Add(0.5f, TEXT("evening"), [=]() { Hour(17.2f); });
-	Add(3.0f, TEXT("focus person"), [=]()
+	Add(4.0f, TEXT("01"), [=, this]() { Shot(TEXT("01_town_day")); });
+	Add(0.5f, TEXT("close"), [=, this]() { if (PC()) PC()->FollowPlayer(); if (Cam()) Cam()->SetView(Town()->GetPlayerCharacter() ? Town()->GetPlayerCharacter()->GetActorLocation() : FVector::ZeroVector, -40.f, -24.f, 1000.f, true); if (PC()) PC()->FollowPlayer(); });
+	Add(3.0f, TEXT("02"), [=, this]() { Shot(TEXT("02_player_close")); });
+	Add(0.5f, TEXT("evening"), [=, this]() { Hour(17.2f); });
+	Add(3.0f, TEXT("focus person"), [=, this]()
 	{
 		if (AIHCharacter* C = Nearest())
 		{
@@ -98,8 +99,8 @@ void AIHShotDirector::BuildScript()
 			if (Cam()) Cam()->SetView(C->GetActorLocation(), -40.f, -30.f, 1500.f, true);
 		}
 	});
-	Add(2.5f, TEXT("03"), [=]() { Shot(TEXT("03_talk_menu")); });
-	Add(0.5f, TEXT("focus home"), [=]()
+	Add(2.5f, TEXT("03"), [=, this]() { Shot(TEXT("03_talk_menu")); });
+	Add(0.5f, TEXT("focus home"), [=, this]()
 	{
 		const int32 Home = Sim()->GetPlayerLife().Home;
 		if (AIHBuildingActor* B = Town() ? Town()->FindBuilding(Home) : nullptr)
@@ -109,29 +110,29 @@ void AIHShotDirector::BuildScript()
 			if (Cam()) Cam()->SetView(B->GetActorLocation(), -20.f, -30.f, 2200.f, true);
 		}
 	});
-	Add(2.5f, TEXT("04"), [=]() { Shot(TEXT("04_home_menu")); });
-	Add(0.5f, TEXT("notebook"), [=]() { Sim()->SetFocus(FIHFocus()); if (Hud()) Hud()->SetNotebookOpen(true); });
-	Add(1.5f, TEXT("05"), [=]() { Shot(TEXT("05_notebook")); });
-	Add(0.5f, TEXT("dusk"), [=]()
+	Add(2.5f, TEXT("04"), [=, this]() { Shot(TEXT("04_home_menu")); });
+	Add(0.5f, TEXT("notebook"), [=, this]() { Sim()->SetFocus(FIHFocus()); if (Hud()) Hud()->SetNotebookOpen(true); });
+	Add(1.5f, TEXT("05"), [=, this]() { Shot(TEXT("05_notebook")); });
+	Add(0.5f, TEXT("dusk"), [=, this]()
 	{
 		if (Hud()) Hud()->SetNotebookOpen(false);
 		Hour(19.6f);
 		if (Cam() && Town()) Cam()->SetView(Town()->GetTownCentre(), 20.f, -22.f, 3200.f, true);
 	});
-	Add(4.0f, TEXT("06"), [=]() { Shot(TEXT("06_street_dusk")); });
-	Add(0.5f, TEXT("night"), [=]() { Hour(23.f); });
-	Add(4.0f, TEXT("07"), [=]() { Shot(TEXT("07_street_night")); });
-	Add(0.5f, TEXT("die"), [=]()
+	Add(4.0f, TEXT("06"), [=, this]() { Shot(TEXT("06_street_dusk")); });
+	Add(0.5f, TEXT("night"), [=, this]() { Hour(23.f); });
+	Add(4.0f, TEXT("07"), [=, this]() { Shot(TEXT("07_street_night")); });
+	Add(0.5f, TEXT("die"), [=, this]()
 	{
 		Hour(-1.f);
 		Sim()->SetSpeed(EIHSpeed::Normal);
 		if (PC()) PC()->FollowPlayer();
 		Sim()->DebugDie(TEXT("Heart failure"));
 	});
-	Add(3.0f, TEXT("08"), [=]() { Shot(TEXT("08_death_card")); });
-	Add(5.0f, TEXT("09"), [=]() { Shot(TEXT("09_time_skip")); }, Phase(EIHPhase::TimeSkip));
-	Add(1.0f, TEXT("10"), [=]() { Shot(TEXT("10_reborn")); }, [Sim]() { return Sim() && (Sim()->GetPhase() == EIHPhase::Reborn || Sim()->GetPhase() == EIHPhase::Ended); });
-	Add(0.5f, TEXT("grow up"), [=]()
+	Add(3.0f, TEXT("08"), [=, this]() { Shot(TEXT("08_death_card")); });
+	Add(5.0f, TEXT("09"), [=, this]() { Shot(TEXT("09_time_skip")); }, Phase(EIHPhase::TimeSkip));
+	Add(1.0f, TEXT("10"), [=, this]() { Shot(TEXT("10_reborn")); }, [Sim]() { return Sim() && (Sim()->GetPhase() == EIHPhase::Reborn || Sim()->GetPhase() == EIHPhase::Ended); });
+	Add(0.5f, TEXT("grow up"), [=, this]()
 	{
 		if (Sim()->GetPhase() != EIHPhase::Living) return;
 		Sim()->SetSpeed(EIHSpeed::Paused);
@@ -139,8 +140,8 @@ void AIHShotDirector::BuildScript()
 		Hour(11.f);
 		if (Cam() && Town()) Cam()->SetView(Town()->GetTownCentre(), -28.f, -36.f, Town()->GetTownExtent() * 1.15f, true);
 	}, [Sim]() { return Sim() && (Sim()->GetPhase() == EIHPhase::Living || Sim()->GetPhase() == EIHPhase::Ended); });
-	Add(4.0f, TEXT("11"), [=]() { Shot(TEXT("11_next_life_town")); });
-	Add(0.5f, TEXT("past home"), [=]()
+	Add(4.0f, TEXT("11"), [=, this]() { Shot(TEXT("11_next_life_town")); });
+	Add(0.5f, TEXT("past home"), [=, this]()
 	{
 		for (const FIHBuildingView& B : Sim()->GetBuildings())
 		{
@@ -151,8 +152,8 @@ void AIHShotDirector::BuildScript()
 			break;
 		}
 	});
-	Add(3.0f, TEXT("12"), [=]() { Shot(TEXT("12_past_life_home")); });
-	Add(1.0f, TEXT("hash"), [=]()
+	Add(3.0f, TEXT("12"), [=, this]() { Shot(TEXT("12_past_life_home")); });
+	Add(1.0f, TEXT("hash"), [=, this]()
 	{
 		UE_LOG(LogItsHistory, Display, TEXT("IH_HASHCHECK seed=1 years=100 hash=%s"), *UIHSimSubsystem::RunHashCheck(1, 100));
 		UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken);

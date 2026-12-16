@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UObject/SoftObjectPtr.h"
 #include "IHTypes.generated.h"
 
 UENUM(BlueprintType)
@@ -27,12 +28,13 @@ enum class EIHSpeed : uint8
 	Ultra   // debug and shots
 };
 
+// The sim's pace presets (SimConfig::pacing): real hours for a full life.
 UENUM(BlueprintType)
 enum class EIHLifePreset : uint8
 {
-	Short,     // about 12 real hours for a long life
+	Brisk,     // about 12 real hours
 	Standard,  // about 18 hours
-	Long       // about 24 hours
+	Unhurried  // about 24 hours
 };
 
 UENUM(BlueprintType)
@@ -51,8 +53,12 @@ enum class EIHBuildingStage : uint8 { Pristine, Worn, Shabby, Derelict, Ruin, Em
 UENUM(BlueprintType)
 enum class EIHRecordKind : uint8
 {
-	BirthRecord, DeathRecord, MarriageRecord, Deed, Newspaper, Diary, Letter, DeadLetter, Headstone
+	BirthRecord, DeathRecord, MarriageRecord, Deed, Newspaper, Diary, Letter, DeadLetter, Headstone, Almanac
 };
+
+// How a death came about (ih::DeathKind). Suicide = a death the player chose.
+UENUM(BlueprintType)
+enum class EIHDeathKind : uint8 { None, Illness, OldAge, Childbirth, Accident, Killed, Suicide };
 
 UENUM(BlueprintType)
 enum class EIHFocusKind : uint8 { None, Person, Building, Record };
@@ -69,7 +75,9 @@ enum class EIHVerb : uint8
 	WriteDiary,      // at home
 	ReadRecord,      // Record
 	VisitHeadstone,  // Record (a headstone)
-	WriteDeadLetter  // at the town hall: a letter to a future self
+	WriteDeadLetter, // at the town hall: a letter to a future self
+	TakeMedicine,    // on yourself: cuts illness risk for a while
+	TakeRisk         // on yourself: something dangerous (Label says what); the sim rolls whether it kills
 };
 
 USTRUCT(BlueprintType)
@@ -90,11 +98,13 @@ struct ITSHISTORYSIM_API FIHDate
 	GENERATED_BODY()
 
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Year = 0;
+	// The calendar as the game shows it ("Year 34"): the era is a blend, not a real date.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString YearLabel;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Week = 0;      // 0..51
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 SimDay = 0;    // days since founding
-	// 0..1 through the current week.
-	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float WeekAlpha = 0.f;
-	// The visual day/night cycle spans UIHSettings::VisualDayWeeks sim weeks
+	// 0..1 through the current sim day (the clock steps one sim day at a time).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float SimDayAlpha = 0.f;
+	// The visual day/night cycle spans UIHSettings::VisualDaySimDays sim days
 	// (a season by default). DayAlpha is 0..1 through it from 5 AM; DayIndex counts them.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float DayAlpha = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 DayIndex = 0;
@@ -112,8 +122,15 @@ struct ITSHISTORYSIM_API FIHPersonView
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString LastName;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") EIHSex Sex = EIHSex::Female;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") EIHLifeStage Stage = EIHLifeStage::Adult;
+	// Continuous age (years with fractions) for smooth ageing between stages.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float AgeYears = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bAlive = true;
+	// Stable per-person seed from the sim (inherited looks: combine with the parents').
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int64 Seed = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Mother = -1;   // -1 for founders and immigrants
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Father = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") EIHDeathKind DeathKind = EIHDeathKind::None;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 KilledBy = -1;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bIsPlayer = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Home = -1;       // building id
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Workplace = -1;  // building id (school for pupils)
@@ -223,6 +240,10 @@ struct ITSHISTORYSIM_API FIHLifeView
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bOpenToRomance = true;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bTryingForChild = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString CauseOfDeath;     // set once dead
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") EIHDeathKind DeathKind = EIHDeathKind::None;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString BirthYearLabel;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString DeathYearLabel;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bOnMedicine = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") TArray<FString> Achievements; // across all lives
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Population = 0;
 };
@@ -234,6 +255,8 @@ struct ITSHISTORYSIM_API FIHTimeSkipView
 
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 FromYear = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 ToYear = 0;
+	// The calendar's prefix ("Year "), for showing FromYear/ToYear as the game does.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString YearPrefix;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 GapYears = 0;
 	// Empty for an ordinary rebirth; the rule id (own_father, ...) for a causal loop.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString CausalRule;

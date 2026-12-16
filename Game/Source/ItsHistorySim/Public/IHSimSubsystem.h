@@ -1,6 +1,6 @@
 // Owns the simulation for the whole game session and is the one door into it.
 //
-// - Runs the clock: one sim week per GetSecondsPerWeek() real seconds at Normal speed.
+// - Runs the clock: one sim day per ih::realSecondsPerSimDay(preset) real seconds at Normal speed.
 // - Turns sim state into UE views (IHTypes.h) for the town, HUD, audio and art.
 // - Carries out player verbs through ih::PlayerApi.
 // - Plays the life beats: Living -> Dying -> TimeSkip -> Reborn -> Living (or Ended).
@@ -15,6 +15,7 @@
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "Tickable.h"
+#include "HAL/CriticalSection.h"
 #include "Async/Future.h"
 #include <atomic>
 #include "IHTypes.h"
@@ -109,6 +110,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Clock")
 	FIHDate GetDate() const;
+
+	// Real seconds per sim day at Normal speed (from the sim's pace preset).
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Clock")
+	float GetSecondsPerSimDay() const { return float(SecondsPerSimDay); }
 
 	// Steps whole weeks right now (debug, shots). Stops early if the player dies.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Clock")
@@ -217,7 +222,8 @@ public:
 	void DebugDie(const FString& Cause);
 
 private:
-	void StepOneWeek();
+	void StepOneDay();
+	void StepToWeekEnd();
 	void AfterSteps();
 	void DetectLifeChange();
 	void SetPhase(EIHPhase NewPhase);
@@ -239,7 +245,8 @@ private:
 	EIHPhase Phase = EIHPhase::Boot;
 	float PhaseTime = 0.f;
 	EIHSpeed Speed = EIHSpeed::Normal;
-	float WeekAccumulator = 0.f;
+	float DayAccumulator = 0.f;
+	double SecondsPerSimDay = 2.4;
 	bool bUIOwnsHud = false;
 	FIHFocus Focus;
 

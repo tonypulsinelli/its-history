@@ -253,10 +253,11 @@ void AIHBuildingActor::CollectMaterials()
 
 void AIHBuildingActor::ApplyView(const FIHBuildingView& NewView)
 {
-	const bool bStageChanged = !bHasView || NewView.Stage != View.Stage || NewView.Generation != View.Generation;
+	const bool bStageChanged = !bStageApplied || NewView.Stage != View.Stage || NewView.Generation != View.Generation;
 	View = NewView;
 	bHasView = true;
 	if (!bBuilt) return;
+	bStageApplied = true;
 	if (bUsePlaceholder) UpdatePlaceholder();
 	ApplyWear(View.Wear);
 	EchoMarker->SetVisibility(View.bPastLifeHome);

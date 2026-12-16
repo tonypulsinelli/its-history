@@ -98,6 +98,7 @@ protected:
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> RoofParts; // hidden at Ruin
 	FIHBuildingView View;
 	bool bHasView = false;
+	bool bStageApplied = false;
 	bool bBuilt = false;
 	bool bHighlighted = false;
 	float CurrentWear = 0.f;
