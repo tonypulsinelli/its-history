@@ -117,6 +117,9 @@ struct Person {
   // SIM-22: the player keeps to themselves (PlayerApi::keepToYourself). Nobody
   // outside the household starts anything with them, and they fade from memory.
   bool keepsToSelf = false;
+  // SIM-26: the last day they left a parent's household for one of their own
+  // (with a MovedOut fact and the leftHome flag); kNone if they never have.
+  Day leftHomeOn = kNone;
   // Who attended this birth (Nana Bell Knew): a clinic worker, the family midwife
   // (narrative.midwifeFamily) or the mother's mother; kNone if nobody did.
   PersonId deliveredBy = kNone;
@@ -265,6 +268,9 @@ struct LedgerTotals {
 struct OmenState {
   int def = -1; // index into RebirthChoiceConfig::omenPool
   bool met = false;
+  // SIM-26: this incarnation has read its own Almanac (PlayerApi::readRecord on
+  // Soul::almanac), so it knows this sign. Cleared when new omens are drawn.
+  bool readInAlmanac = false;
 };
 
 struct HomeRef {

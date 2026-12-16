@@ -16,7 +16,7 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 15; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 16; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
                                   // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
@@ -28,8 +28,9 @@ constexpr uint32_t kVersion = 15; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   // 13: World::landmarks, town.landmarks, economy.rebuildLandmarkCost and
                                   //     narrative.newNeighborDays/nextDoorNumberGap in the config (NAR-11)
                                   // 14: Household flags and pets, World::townEventsHeld, stormUntil, floodUntil,
-                                  //     weddings; calendar, pets, romance.weddingDelayWeeks in the config (NAR-11)
-                                  // 15: Person::deliveredBy, Building::foundedBy/foundedPopulation, ledger
+                                  //     weddings; calendar, pets, romance.weddingDelayWeeks in the config (NAR-11);
+                                  // 15: OmenState::readInAlmanac, Person::leftHomeOn (SIM-26)
+                                  // 16: Person::deliveredBy, Building::foundedBy/foundedPopulation, ledger
                                   //     matchesMade/recordsCorrected, Soul::lifeIntroductions/lifeWrongStories,
                                   //     economy.startBusinessCost, narrative.midwifeFamily (QA-19)
 } // namespace
@@ -140,6 +141,7 @@ template <class A> void io(A& a, Person& p) {
   a.day(p.careerSince);
   a.day(p.jobBarredUntil);
   a.b(p.keepsToSelf);
+  a.day(p.leftHomeOn);
   a.ref(p.deliveredBy, Ref::Person);
 }
 
@@ -250,6 +252,7 @@ template <class A> void io(A& a, Soul& s) {
   vec(a, s.omens, 5, [](A& ar, OmenState& o) {
     ar.i32(o.def);
     ar.b(o.met);
+    ar.b(o.readInAlmanac);
   });
   a.ref(s.almanac, Ref::Record);
   a.b(s.rebirthChoiceUnlocked);
