@@ -99,6 +99,9 @@ struct Config {
   double dryShadePerHour = 0.06;
   double snowRisePerHour = 0.35;    // per hour of full snowfall
   double puddleStart = 0.45;        // wet above this pools in puddles
+  double exposureCloud = -0.8;      // EV under full cloud by day (a bright overcast sky must not blow out)
+  Rgb streetLightColor;             // sodium lamps (set in defaultConfig)
+  double streetLightCandela = 320.0;// per lamp at full
   double streetLightsElevDeg = 3.0; // lamps on below this sun height ...
   double streetLightsCloud = 0.85;  // ... or under heavy cloud before this height:
   double streetLightsCloudElevDeg = 12.0;
@@ -158,6 +161,8 @@ struct LightState {
   // Night lights
   double nightAlpha = 0.0;
   double streetLights = 0.0;  // 0..1
+  Rgb streetLightColor;       // sRGB
+  double streetLightCandela = 0.0; // per lamp, now (streetLights x the config's full value)
   double windowLights = 0.0;  // 0..1 (occupied homes only: the sim decides which)
   // Weather (VFX, Audio, NPC life read these)
   Weather weather = Weather::Clear;

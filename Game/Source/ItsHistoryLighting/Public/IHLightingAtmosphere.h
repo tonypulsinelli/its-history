@@ -15,6 +15,7 @@
 #include "IHLightingAtmosphere.generated.h"
 
 class UPostProcessComponent;
+class UDecalComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnLightningStrike, float, Strength);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnWeatherChanged, EIHLgtWeather, Weather);
@@ -70,6 +71,12 @@ protected:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "ItsHistory|Lighting")
 	FIHLightState State;
+
+	/** LGT-04: snow and wet projected straight down over the valley (materials read MPC_ITH_World Snow/Wet). */
+	UPROPERTY(VisibleAnywhere, Category = "ItsHistory|Lighting") TObjectPtr<UDecalComponent> SnowDecal;
+	UPROPERTY(VisibleAnywhere, Category = "ItsHistory|Lighting") TObjectPtr<UDecalComponent> WetDecal;
+	/** Half-extent of the surface decals, cm (the valley is about 2 km across). */
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|Lighting") float SurfaceDecalHalfSize = 150000.f;
 
 	int32 OverrideSeason = -1;
 	int32 OverrideWeather = -1;
