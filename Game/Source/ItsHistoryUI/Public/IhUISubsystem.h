@@ -54,6 +54,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnTimeSkipReady, const FIhTimeSki
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnReborn, const FIhRebirthVM&, Rebirth);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnRunEnded, const FIhDeathVM&, LastDeath);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FIhOnAccessibilityChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FIhOnPeopleChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhUIOnBirthChoice, const TArray<FIHBirthChoiceView>&, Choices);
 
 // One of this run's past selves who died by suicide (only the player's
 // character can). Their death text is matched exactly, by name, cause and age,
@@ -67,7 +69,8 @@ struct FIhSuicideSelf
 	int32 DeathYear = 0;
 };
 
-// Screens the subsystem knows how to open (classes from UIhUISettings).
+// Screens the subsystem knows how to open (classes from UIhUISettings; the
+// native C++ class with its code-built layout when no WBP_* exists).
 UENUM(BlueprintType)
 enum class EIhScreen : uint8
 {
@@ -79,7 +82,9 @@ enum class EIhScreen : uint8
 	TimeSkip,
 	Rebirth,
 	Achievements,
-	Settings
+	Settings,
+	Title,
+	NewRun
 };
 
 UCLASS(meta = (DisplayName = "It's History UI Subsystem"))
@@ -198,9 +203,25 @@ public:
 	void SetNotebookVisible(bool bVisible);
 	void SetPeopleVisible(bool bVisible);
 
-	// The HUD screen calls this on activate (true) and deactivate (false):
-	// forwards to UIHSimSubsystem::SetUIOwnsHud so the placeholder HUD stops drawing.
+	// The HUD screen calls this once it is actually on screen (its first tick)
+	// with true, and on deactivate with false: forwards to
+	// UIHSimSubsystem::SetUIOwnsHud so the placeholder HUD stops drawing.
 	void SetHudActive(bool bActive);
+
+	// The HUD's nearby list from the town itself (characters within
+	// UIhUISettings::NearbyRadiusCm of the player's), unless a gameplay system
+	// feeds SetNearbyPeople. The HUD calls this a few times a second.
+	void RefreshNearbyFromWorld();
+
+	// --- birth choice (all omens met: UIHSimSubsystem::OnBirthChoiceRequested) ---
+	// The time-skip screen shows these; answer with ChooseBirth.
+	UFUNCTION(BlueprintPure, Category = "It's History|Rebirth")
+	TArray<FIHBirthChoiceView> GetBirthChoices() const;
+	UFUNCTION(BlueprintPure, Category = "It's History|Rebirth")
+	bool IsAwaitingBirthChoice() const;
+	// An index into GetBirthChoices(), or -1 to leave it to fate.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Rebirth")
+	void ChooseBirth(int32 Index);
 
 	// The wheel screen calls this while it is up: adds/removes the wheel's
 	// confirm / cancel / stick mapping context (same priority as the main one).
@@ -229,6 +250,23 @@ public:
 	UFUNCTION(BlueprintPure, Category = "It's History|UI")
 	UIhActivatableScreen* GetOpenScreen(EIhScreen Screen) const;
 
+	// The class OpenScreen uses: the WBP_* from UIhUISettings when it exists,
+	// else the native class (code-built layout).
+	TSubclassOf<UIhActivatableScreen> ScreenClass(EIhScreen Screen) const;
+	static TSubclassOf<UIhActivatableScreen> NativeScreenClass(EIhScreen Screen);
+	static bool ParseScreen(const FString& Name, EIhScreen& Out);
+
+	// CommonUI routes input (back, input modes) only through
+	// UCommonGameViewportClient. Without it (DefaultEngine.ini not set) the UI
+	// falls back to APlayerController::SetInputMode and its own back action.
+	static bool IsCommonUIInputRouted(const UObject* WorldContext);
+
+	// Screens report activation here (input mode fallback, back routing).
+	void NotifyScreenActive(UIhActivatableScreen* Screen, bool bActive);
+
+	// Opens a screen for a screenshot or a look (console: ih.ui.open / ih.ui.shot).
+	// Life-beat screens with nothing to show yet get a preview of this life.
+	UIhActivatableScreen* StageScreen(EIhScreen Screen);
 	// --- view models and events -------------------------------------------------------
 	UPROPERTY(BlueprintReadOnly, Transient, Category = "It's History|ViewModels")
 	TObjectPtr<UIhHudViewModel> HudViewModel;
@@ -257,6 +295,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnReborn OnReborn;
 	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnRunEnded OnRunEnded;
 	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnAccessibilityChanged OnAccessibilityChanged;
+	// PeopleViewModel was rebuilt (while the People screen is up).
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnPeopleChanged OnPeopleChanged;
+	// The time-skip paused for the player to pick a birth.
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhUIOnBirthChoice OnBirthChoice;
 
 private:
 	// UIHSimSubsystem delegates (exact signatures from IHSimSubsystem.h).
@@ -268,6 +310,7 @@ private:
 	UFUNCTION() void HandleVerbDone(const FIHVerbOption& Verb, const FIHVerbResult& Result);
 	UFUNCTION() void HandleSpeedChanged(EIHSpeed Speed);
 	UFUNCTION() void HandleTimeSkipResolved(const FIHTimeSkipView& Skip);
+	UFUNCTION() void HandleBirthChoiceRequested(const TArray<FIHBirthChoiceView>& Choices);
 	void HandleSimReady(ih::Simulation& Sim);
 	void HandleFactNative(const ih::Fact& Fact);
 
@@ -307,8 +350,10 @@ private:
 	// Layout, screens and input.
 	void EnsureLayout();
 	APlayerController* GetLocalController() const;
-	TSubclassOf<UIhActivatableScreen> ScreenClass(EIhScreen Screen) const;
 	void InstallInput(APlayerController* Owner);
+	// No CommonGameViewportClient: input mode and back routing done here.
+	void ApplyFallbackInput();
+	void OnBackAction(const FInputActionValue& Value);
 	void RemoveInput();
 	void OnNotebookAction(const FInputActionValue& Value);
 	void OnLifeOverviewAction(const FInputActionValue& Value);
@@ -322,12 +367,23 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> InputContext;
 	UPROPERTY(Transient) TObjectPtr<UEnhancedInputComponent> UIInput;
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> WheelInputContext;
+	// Fallback only: Esc / gamepad B while a closable screen is up.
+	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> BackInputContext;
+	// Activation order of the open screens (top last), for the fallback.
+	TArray<TWeakObjectPtr<UIhActivatableScreen>> ActiveScreens;
+	bool bBackContextOn = false;
+	bool bWarnedNoCommonViewport = false;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> InputActions;
 	TWeakObjectPtr<APlayerController> InputOwner;
 
 	// Engine-owned HUD inputs.
 	float Needs[6] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f};
+	bool bHasNeeds = false;
 	TArray<int32> NearbyPeople;
+	// Set once a gameplay system calls SetNearbyPeople: the HUD stops reading the town itself.
+	bool bNearbyExternal = false;
+	// A past-life home within reach of the player's character (RefreshNearbyFromWorld).
+	FText NearbyPlaceEcho;
 
 	// This life's omens, refreshed from the sim (raw path) or from the Almanac
 	// record and the sim's omen facts (contract path).
