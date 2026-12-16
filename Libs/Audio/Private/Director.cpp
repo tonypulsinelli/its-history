@@ -61,6 +61,14 @@ BedMix bedMix(const DirectorInput& in) {
   const double kept = powerA(decay), worn = powerB(decay);
   m.stageMusic = music;
   m.timeSkipMusic = skip;
+  // Weather plays wherever the street does, and quiets the street.
+  const WeatherMix wx = weatherMix(in.weather);
+  m.rainLight = street * wx.rainLight;
+  m.rainHeavy = street * wx.rainHeavy;
+  m.wind = street * wx.wind;
+  m.drips = street * wx.drips;
+  m.snow = street * wx.snow;
+  street *= wx.streetDuck;
   m.thrivingDay = street * kept * day;
   m.thrivingNight = street * kept * nite;
   m.decayedDay = street * worn * day;
@@ -128,6 +136,44 @@ int FootstepPicker::next(Surface s) {
   }
   last_[i] = pick;
   return pick;
+}
+
+WeatherMix weatherMix(const WeatherInput& in) {
+  WeatherMix m;
+  const double rain = clamp01(in.rain), snow = clamp01(in.snow), wind = clamp01(in.wind);
+  const double wet = clamp01(in.wet);
+  // Light rain fades in first, heavy rain takes over above ~0.45 (equal power).
+  const double heavy = smoothstep(0.35, 0.75, rain);
+  const double present = smoothstep(0.02, 0.2, rain);
+  m.rainLight = present * powerA(heavy);
+  m.rainHeavy = present * powerB(heavy);
+  // Wind is audible from a breeze up; rain masks a little of it.
+  m.wind = smoothstep(0.15, 0.9, wind) * (1.0 - 0.3 * heavy);
+  // Drips: the street is still wet but the rain has stopped (or nearly).
+  m.drips = smoothstep(0.1, 0.5, wet) * (1.0 - present);
+  m.snow = smoothstep(0.05, 0.4, snow);
+  // People go in when it pours or snows; never below 35% so the town lives.
+  double duck = 1.0 - 0.55 * rain - 0.35 * m.snow - 0.15 * smoothstep(0.6, 1.0, wind);
+  m.streetDuck = duck < 0.35 ? 0.35 : duck;
+  return m;
+}
+
+Thunder thunderForStrike(uint32_t seed, int strike, double lightning) {
+  // splitmix-style hash of (seed, strike): presentation only, never World::rng.
+  uint64_t z = (uint64_t(seed) << 32) ^ uint64_t(uint32_t(strike)) ^ 0x9E3779B97F4A7C15ull;
+  z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+  z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+  z ^= z >> 31;
+  const double u = double(z >> 11) * (1.0 / 9007199254740992.0); // 0..1
+  // Stronger storms put strikes closer: distance 300 m .. 4 km.
+  const double storm = clamp01(lightning);
+  const double km = 0.3 + 3.7 * u * (1.0 - 0.5 * storm);
+  Thunder t;
+  t.near = km < 1.2;
+  t.variation = 1 + int((z >> 7) & 1u);
+  t.delaySeconds = km * 1000.0 / 343.0;
+  t.gain = t.near ? 1.0 : (1.0 - 0.12 * (km - 1.2)); // ~0.66 at 4 km
+  return t;
 }
 
 SkipAction skipCueAction(const char* cue) {

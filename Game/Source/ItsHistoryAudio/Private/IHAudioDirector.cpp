@@ -7,6 +7,7 @@
 #include "HAL/IConsoleManager.h"
 #include "IHCinematicsSubsystem.h"
 #include "IHDataAssets.h"
+#include "IHLightingAtmosphere.h"
 #include "IHSettings.h"
 #include "IHSimSubsystem.h"
 #include "Kismet/GameplayStatics.h"
@@ -161,6 +162,11 @@ USoundBase* UIHAudioDirector::BedSound(int32 Bed)
 	case ThrivingNight: return LoadSound(S->AmbienceNight);
 	case DecayedDay: return EventSound(TEXT("Amb.Decayed.Day"));
 	case DecayedNight: return EventSound(TEXT("Amb.Decayed.Night"));
+	case RainLight: return EventSound(TEXT("WX_Rain_Light"));
+	case RainHeavy: return EventSound(TEXT("WX_Rain_Heavy"));
+	case Wind: return EventSound(TEXT("WX_Wind"));
+	case Drips: return EventSound(TEXT("WX_Drips"));
+	case Snow: return EventSound(TEXT("WX_Snow"));
 	default: return nullptr;
 	}
 }
@@ -175,6 +181,10 @@ void UIHAudioDirector::StopAll()
 	if (IsValid(OutgoingMusic)) OutgoingMusic->Stop();
 	if (IsValid(Years)) Years->Stop();
 	Years = nullptr;
+	PendingThunder.Reset();
+	LastFlash = 0.f;
+	Atmo = nullptr;
+	AtmoRetry = 0.f;
 	YearsLeft = 0.f;
 	bYearsFading = false;
 	OutgoingMusic = nullptr;
@@ -218,14 +228,56 @@ UIHCinematicsSubsystem* UIHAudioDirector::GetCinematics() const
 	return Cine.Get();
 }
 
-void UIHAudioDirector::PlayOneShot(FName Event, float Pitch)
+void UIHAudioDirector::PlayOneShot(FName Event, float Pitch, float Volume)
 {
 	UWorld* World = BedWorld.Get();
 	if (!World) return;
 	if (USoundBase* Sound = EventSound(Event))
 	{
-		UGameplayStatics::PlaySound2D(World, Sound, 1.f, Pitch);
+		UGameplayStatics::PlaySound2D(World, Sound, Volume, Pitch);
 	}
+}
+
+void UIHAudioDirector::UpdateWeather(float DeltaTime, iha::WeatherInput& Out)
+{
+	// Thunder already on its way keeps coming, whatever the weather does now.
+	for (int32 I = PendingThunder.Num() - 1; I >= 0; --I)
+	{
+		PendingThunder[I].Seconds -= DeltaTime;
+		if (PendingThunder[I].Seconds <= 0.f)
+		{
+			PlayOneShot(PendingThunder[I].Event, 1.f, PendingThunder[I].Gain * BedVolume);
+			PendingThunder.RemoveAtSwap(I);
+		}
+	}
+	// Look the sky up once a second until found (an actor iterator), then keep it.
+	AtmoRetry -= DeltaTime;
+	if (!Atmo.IsValid() && AtmoRetry <= 0.f)
+	{
+		AtmoRetry = 1.f;
+		Atmo = AIHLightingAtmosphere::Get(BedWorld.Get());
+	}
+	if (!Atmo.IsValid())
+	{
+		LastFlash = 0.f;
+		return; // no lighting in this world: fair weather
+	}
+	const FIHLightState& L = Atmo.Get()->GetLightState();
+	Out.rain = L.Rain;
+	Out.snow = L.Snow;
+	Out.wind = L.Wind;
+	Out.wet = L.Wet;
+	Out.lightning = L.Lightning;
+	// A flash's rising edge is a strike. Only while the street is audible.
+	const EIHPhase Phase = Sim ? Sim->GetPhase() : EIHPhase::Boot;
+	const bool bStreet = Phase == EIHPhase::Living || Phase == EIHPhase::Reborn;
+	if (bStreet && L.LightningFlash > 0.5f && LastFlash <= 0.2f && PendingThunder.Num() < 4)
+	{
+		const iha::Thunder T = iha::thunderForStrike(uint32(Sim->GetSeed()), Strikes++, L.Lightning);
+		const FName Event(*FString::Printf(TEXT("WX_Thunder_%s_%02d"), T.near ? TEXT("Near") : TEXT("Far"), T.variation));
+		PendingThunder.Add({ float(T.delaySeconds), Event, float(T.gain) });
+	}
+	LastFlash = L.LightningFlash;
 }
 
 void UIHAudioDirector::FadeOutYears(float Seconds)
@@ -290,6 +342,7 @@ void UIHAudioDirector::RefreshFromSim()
 	{
 		StepsRun = Sim->GetRunNumber();
 		Steps.reseed(uint32(Sim->GetSeed()) ^ 0xA0D10u);
+		Strikes = 0;
 	}
 	if (!SimReadable(Sim->GetPhase())) return;
 	const FIHLifeView Life = Sim->GetPlayerLife();
@@ -404,9 +457,11 @@ void UIHAudioDirector::Tick(float DeltaTime)
 	In.townUpkeep = Upkeep;
 	In.population = Population;
 	In.paused = Sim->GetSpeed() == EIHSpeed::Paused;
+	UpdateWeather(DeltaTime, In.weather);
 	const iha::BedMix Mix = iha::bedMix(In);
 	const double Targets[BedCount] = {
-		Mix.stageMusic, Mix.timeSkipMusic, Mix.thrivingDay, Mix.thrivingNight, Mix.decayedDay, Mix.decayedNight
+		Mix.stageMusic, Mix.timeSkipMusic, Mix.thrivingDay, Mix.thrivingNight, Mix.decayedDay, Mix.decayedNight,
+		Mix.rainLight, Mix.rainHeavy, Mix.wind, Mix.drips, Mix.snow
 	};
 
 	for (int32 B = 0; B < BedCount; ++B)
@@ -467,7 +522,8 @@ void UIHAudioDirector::PlayUISound(FName Event)
 FString UIHAudioDirector::GetDebugString() const
 {
 	static const TCHAR* Names[BedCount] = {
-		TEXT("music"), TEXT("skip"), TEXT("day"), TEXT("night"), TEXT("worn day"), TEXT("worn night")
+		TEXT("music"), TEXT("skip"), TEXT("day"), TEXT("night"), TEXT("worn day"), TEXT("worn night"),
+		TEXT("rain"), TEXT("downpour"), TEXT("wind"), TEXT("drips"), TEXT("snow")
 	};
 	FString Out = FString::Printf(TEXT("stage %d hour %.1f upkeep %.2f pop %d |"),
 		int32(MusicStage), Hour, Upkeep, Population);
@@ -476,6 +532,7 @@ FString UIHAudioDirector::GetDebugString() const
 		Out += FString::Printf(TEXT(" %s %.2f%s"), Names[B], Gains[B], Beds.IsValidIndex(B) && Beds[B] ? TEXT("*") : TEXT(""));
 	}
 	if (OutgoingMusic) Out += FString::Printf(TEXT(" | out %.2f"), OutgoingGain);
+	Out += FString::Printf(TEXT(" | strikes %d thunder %d"), Strikes, PendingThunder.Num());
 	Out += FString::Printf(TEXT(" | cine %s years %s %.1fs land %s"),
 		Cine.IsValid() ? TEXT("yes") : TEXT("no"), Years ? TEXT("on") : TEXT("off"), YearsLeft, bLandPlayed ? TEXT("yes") : TEXT("no"));
 	return Out;

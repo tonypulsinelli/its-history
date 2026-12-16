@@ -18,6 +18,7 @@ class USoundBase;
 class UIHAudioSet;
 class UIHSimSubsystem;
 class UIHCinematicsSubsystem;
+class AIHLightingAtmosphere;
 
 /**
  * Plays the looping beds of the game and footsteps:
@@ -29,6 +30,9 @@ class UIHCinematicsSubsystem;
  *  - the time-skip itself, on the cinematic's cues (UIHCinematicsSubsystem::OnSkipCue):
  *    Skip.Years stretched to the years roll, Skip.Bell per decade, Skip.Title,
  *    Skip.Land or Skip.Loop. Without a cinematic: Skip.Fallback and Skip.Land.
+ *  - weather from the Lighting studio's AIHLightingAtmosphere light state: rain
+ *    (light/heavy), wind, drips after rain, snow hush, the street quieting in bad
+ *    weather, and thunder after each lightning flash, delayed by its distance.
  * One-shot events (Fact.*, Verb.*, Phase.*, ...) stay with UIHSimSubsystem.
  * The mix rules are Libs/Audio Director.h (tested there); this class applies them.
  */
@@ -71,7 +75,8 @@ public:
 	FString GetDebugString() const;
 
 private:
-	enum EBed : int32 { StageMusic, TimeSkipMusic, ThrivingDay, ThrivingNight, DecayedDay, DecayedNight, BedCount };
+	enum EBed : int32 { StageMusic, TimeSkipMusic, ThrivingDay, ThrivingNight, DecayedDay, DecayedNight,
+		RainLight, RainHeavy, Wind, Drips, Snow, BedCount };
 
 	const UIHAudioSet* GetSet();
 	USoundBase* LoadSound(const TSoftObjectPtr<USoundBase>& Ptr);
@@ -91,7 +96,8 @@ private:
 	void HandleSkipCue(FName Cue, int32 Arg);
 
 	void BindCinematics(UWorld* World);
-	void PlayOneShot(FName Event, float Pitch = 1.f);
+	void PlayOneShot(FName Event, float Pitch = 1.f, float Volume = 1.f);
+	void UpdateWeather(float DeltaTime, iha::WeatherInput& Out);
 	void FadeOutYears(float Seconds);
 	UIHCinematicsSubsystem* GetCinematics() const;
 
@@ -120,6 +126,15 @@ private:
 	// The rebirth sound played for this skip (cue or fallback), so it never plays twice.
 	bool bLandPlayed = false;
 	float LogTimer = 0.f;
+
+	// Weather: last flash level (rising edge = a strike), strikes so far this run,
+	// and thunder waiting for its sound to arrive.
+	float LastFlash = 0.f;
+	int32 Strikes = 0;
+	struct FPendingThunder { float Seconds; FName Event; float Gain; };
+	TArray<FPendingThunder> PendingThunder;
+	TWeakObjectPtr<AIHLightingAtmosphere> Atmo;
+	float AtmoRetry = 0.f;
 
 	TWeakObjectPtr<UIHCinematicsSubsystem> Cine;
 	TWeakObjectPtr<UWorld> BedWorld;
