@@ -533,6 +533,7 @@ bool PlayerApi::takeRisk(const std::string& what, double danger, const std::stri
     }
     return false;
   }
+  if (!self().hasFlag("riskDeath")) self().flags.push_back("riskDeath"); // the player's own dare
   self().deathPlace = place;
   self().daredBy = daredBy;
   sys::kill(w, me, what, DeathKind::Accident);

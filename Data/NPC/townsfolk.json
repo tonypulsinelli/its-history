@@ -63,6 +63,9 @@
 "circleBase": 0.55,
 "circlePerMember": 0.15,
 "circleRingStep": 0.9,
+"priorityEvent": 30,
+"priorityGrieving": 10,
+"priorityGathering": 5,
 "roles": [
   { "role": "School", "open": 8, "close": 15, "days": "1111100", "shiftHours": 7, "shiftJitter": 0.1, "outdoor": false },
   { "role": "Work", "open": 9, "close": 17, "days": "1111110", "shiftHours": 8, "shiftJitter": 0.25, "outdoor": false },
@@ -217,5 +220,13 @@
   { "kind": "Wave", "stages": "child", "minAffinity": -1, "maxAffinity": 1, "minFamiliarity": 0.12, "minRomance": 0, "minUncanny": 0, "minSociability": 0, "needKin": false, "needFeud": false, "needRemembers": false, "notGrieving": false, "chance": 1, "anim": "social_greet_wave", "face": "", "lookSeconds": 1, "approach": false, "keepAway": 0 },
   { "kind": "Glance", "stages": "all", "minAffinity": -1, "maxAffinity": 1, "minFamiliarity": 0, "minRomance": 0, "minUncanny": 0, "minSociability": 0.55, "needKin": false, "needFeud": false, "needRemembers": false, "notGrieving": false, "chance": 0.6, "anim": "", "face": "", "lookSeconds": 0.8, "approach": false, "keepAway": 0 },
   { "kind": "Ignore", "stages": "all", "minAffinity": -1, "maxAffinity": 1, "minFamiliarity": 0, "minRomance": 0, "minUncanny": 0, "minSociability": 0, "needKin": false, "needFeud": false, "needRemembers": false, "notGrieving": false, "chance": 1, "anim": "", "face": "", "lookSeconds": 0, "approach": false, "keepAway": 0 }
+],
+"faces": [
+  { "mood": "Happy", "anim": "emote_face_happy" },
+  { "mood": "Sad", "anim": "emote_face_sad" },
+  { "mood": "Angry", "anim": "emote_face_angry" },
+  { "mood": "Tired", "anim": "emote_face_tired" },
+  { "mood": "Grieving", "anim": "emote_face_grief" },
+  { "mood": "Elated", "anim": "emote_face_joy_big" }
 ]
 }

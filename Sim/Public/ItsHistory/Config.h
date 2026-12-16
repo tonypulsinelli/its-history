@@ -276,9 +276,10 @@ struct ReincarnationConfig {
       {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, "", "", "", false, 0},
       {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "childbirth", "", "", false, 0},
       {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, "", "", "", false, 0},
-      // Apoth/TP kept "Came Up Laughing": drown at the Falls on a dare with a living
-      // witness who dared you, and come back exactly 26 years later.
-      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "Drowning", "the_falls", true, 26},
+      // Apoth/TP kept "Came Up Laughing": go over the Falls on a dare with a living
+      // witness who dared you, and come back exactly 26 years later. The place
+      // decides (a dare at the Falls is a drowning), not the dare's label.
+      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26},
   };
 };
 

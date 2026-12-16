@@ -42,6 +42,8 @@ struct ITSHISTORYSIM_API FIHWhereabouts
 	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") float TravelAlpha = 0.f;
 	// Only for landmark places: world location of the landmark's spot.
 	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") FVector LandmarkLocation = FVector::ZeroVector;
+	// Where a walk starts when FromPlace is a landmark (LandmarkIdBase + n).
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") FVector FromLandmarkLocation = FVector::ZeroVector;
 	// Higher = kept when more people want to be outside than the director shows.
 	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") int32 Priority = 0;
 };

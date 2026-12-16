@@ -87,6 +87,7 @@ template <class A> void io(A& a, Person& p) {
   vec(a, p.memories, 40, [](A& ar, Memory& m) { io(ar, m); });
   a.f64(p.uncanny);
   strings(a, p.flags);
+  a.day(p.laidOffOn);
   // map<string, Day>: written in key order, read back the same way.
   size_t n = p.lifeEventsFired.size();
   if (a.count(n, 8)) {

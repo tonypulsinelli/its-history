@@ -182,7 +182,8 @@ Causal rules can also ask for `requiredCause` (a prefix of the cause),
 With `relation: "any_birth"` and `fixedGapYears`, the gap is exactly that long,
 and the soul takes the first birth due on or after that day, with no dice and
 no player choice. The default `marrows_bet` rule (Came Up Laughing) is:
-drowning at `the_falls` on a dare, then 26 years.
+a fatal dare at `the_falls` (whatever the dare's label) with a living darer,
+then 26 years.
 
 `kAllOmensMetFactText` (Types.h) is the exact text of the "every sign has
 come to pass" fact. Match on it; it won't be reworded.
@@ -286,6 +287,31 @@ and the report says which condition):
   `self.household.home in soul.homes`, `building(self.household.home).stage == X`,
   `fact.Birth with self as parent today`, `fact.Death of other|self.partner within N days`,
   `fact.Birth in self.household within N days`.
+- `fact.Birth of self.child within N days` (a child of self, not a sibling).
+- `fact.Layoff of self within N days`: their workplace closed under them
+  (the yearly job market lets everyone go in the tick it closes, so a
+  "workplace not open" test would never see them still employed).
+- `!<any condition>`. A value that can't be read (no such person, no memory)
+  never holds, negated or not.
+- Your last life: `soul.previous` is the incarnation before this one.
+  `<role>.memoryOf(soul.previous).impression|strength|hops` (doesn't hold when
+  they hold no memory of it), `soul.previous.headstone.legible`,
+  `other was partner of soul.previous`.
+- `any(<set>, v => <condition on v>)` over `self.household.members`,
+  `self.children` or `self.parents` (yourself excluded).
+- Places by `town.json` landmark id, for landmarks with a `simName`:
+  `landmark(<id>).exists|open`, `landmark(<id>).stage <= Shabby` (any compare,
+  stages Pristine..EmptyLot), `workplace(<id>).open`, `<role>.workplace == <id>`. Landmarks with
+  no sim building yet keep their event not live. Pass `town.json` as
+  `NarrativeSources::town` (the runner's `--narrative` loads it).
+- `self.flag.riskDeath`: set when the death came from a risk the player chose
+  (a dare or a life-event choice with a risk).
+
+Casts the director understands also include exactly `a grandchild`,
+`an adult child`, `the killer` (`Person::killedBy`, for death events) and
+`... former partner of a past incarnation` (your last life's partner or late
+partner, alive and in town). Other grandchildren and former partners ("a
+grandchild of someone ...") aren't castable yet.
 
 Effects applied: `affinity`, `familiarity`, `romance` (a number, or
 `{value, with, dir}`), `uncanny`, `education`, `wealth`, `culture.*`,

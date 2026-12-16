@@ -613,6 +613,7 @@ static bool parseBank(const std::string& text, const char* file, const char* sch
 bool loadNarrativeBank(NarrativeBank& bank, const NarrativeSources& src, const SimConfig& cfg, std::string& error) {
   if (!parseBank(src.legacyTemplates, "legacy_templates.json", "legacy_templates", bank.legacy, error)) return false;
   if (!parseBank(src.gossip, "gossip.json", "gossip", bank.gossip, error)) return false;
+  if (!loadLandmarks(bank, src.town, error)) return false;
   if (!loadLifeEvents(bank, src.lifeEvents, cfg, error)) return false;
   if (!loadAchievementRules(bank, src.achievements, cfg, error)) return false;
   bank.sources = src;

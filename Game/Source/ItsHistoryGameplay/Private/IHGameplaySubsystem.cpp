@@ -33,6 +33,16 @@ THIRD_PARTY_INCLUDES_END
 #ifndef IHG_SIM_RISK_COOLDOWN
 #define IHG_SIM_RISK_COOLDOWN 0
 #endif
+#ifndef IHG_SLICE_VERB_PLACE
+#define IHG_SLICE_VERB_PLACE 0
+#endif
+#ifndef IHG_SLICE_VERB_DANGER
+#define IHG_SLICE_VERB_DANGER 0
+#endif
+// A dare can carry its own danger once the sim takes one (SIM-10) and the
+// TakeRisk verb passes it (Slice: FIHVerbOption::Danger). Until then Reckless
+// stays off and Deadly is the plain takeRisk.
+#define IHG_DARE_DANGER (IHG_SIM_RISK_COOLDOWN == 1 && IHG_SLICE_VERB_DANGER)
 #ifndef IHG_SLICE_PACE_SCALE
 #define IHG_SLICE_PACE_SCALE 0
 #endif
@@ -859,8 +869,7 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 	FIHGameplayState& S = *State;
 	const ihg::DareDef* Dare = S.Cfg.dareDef(ToS(Id.ToString()));
 	if (!Dare) return false;
-	const double Deadly = SimRiskChance();
-	const ihg::DareCheck Check = ihg::checkDare(S.Cfg, *Dare, S.Age, DaresToday, Deadly, false);
+	const ihg::DareCheck Check = ihg::checkDare(S.Cfg, *Dare, S.Age, DaresToday, DareChance(Dare->danger), bool(IHG_DARE_DANGER));
 	if (!Check.allowed) return false;
 	// The sim refuses TakeRisk once a day or with no actions left: check before spending the dare.
 	if (Check.callsSim && !SimTakesRisk()) return false;
@@ -874,12 +883,18 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 		OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
 		return true;
 	}
-	// Deadly: the sim's own TakeRisk verb rolls, and the subsystem plays any death.
+	// Reckless and Deadly: the sim's own TakeRisk verb rolls, and the sim subsystem plays any death.
 	FIHVerbOption Verb;
 	Verb.Verb = EIHVerb::TakeRisk;
 	Verb.Label = FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label)));
 	Verb.Target = LifePerson;
 	Verb.Fact = 0;
+#if IHG_DARE_DANGER
+	Verb.Danger = float(Dare->danger);
+#endif
+#if IHG_SLICE_VERB_PLACE
+	Verb.Place = ToN(Dare->place); // the sim records where it happened (and who dared)
+#endif
 	const FIHVerbResult Result = SimSub->DoVerb(Verb);
 	if (Result.bSuccess)
 	{
@@ -895,6 +910,18 @@ bool UIHGameplaySubsystem::SimTakesRisk() const
 	ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
 	if (!Sim || SimSub->GetPhase() != EIHPhase::Living || SimSub->GetPlayerLife().ActionsLeft <= 0) return false;
 	return SimRiskCooldownDays() <= 0;
+}
+
+// The chance this dare kills, as the sim will roll it.
+double UIHGameplaySubsystem::DareChance(double Danger) const
+{
+#if IHG_DARE_DANGER
+	if (ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr) return Sim->player().riskDeathChance(Danger);
+	return 0.0;
+#else
+	(void)Danger;
+	return SimRiskChance();
+#endif
 }
 
 // The chance the plain TakeRisk verb kills, as the sim will roll it.
@@ -1015,10 +1042,9 @@ TArray<FIHDareView> UIHGameplaySubsystem::GetDares() const
 	TArray<FIHDareView> Out;
 	if (!State || !SimSub) return Out;
 	const FIHGameplayState& S = *State;
-	const double Deadly = SimRiskChance();
 	for (const ihg::DareDef& D : S.Cfg.dares)
 	{
-		const ihg::DareCheck C = ihg::checkDare(S.Cfg, D, S.Age, DaresToday, Deadly, false);
+		const ihg::DareCheck C = ihg::checkDare(S.Cfg, D, S.Age, DaresToday, DareChance(D.danger), bool(IHG_DARE_DANGER));
 		FIHDareView V;
 		V.Id = ToN(D.id);
 		V.Label = FText::FromString(ToF(ihg::dareLabel(S.Book, D.place, D.label)));

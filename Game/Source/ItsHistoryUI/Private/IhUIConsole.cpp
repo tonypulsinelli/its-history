@@ -5,6 +5,8 @@
 //   ih.ui.close <screen|all>     close it (all: every screen but the HUD)
 //   ih.ui.shot <screen> [name]   open it, wait a moment, take a screenshot
 //   ih.ui.list                   which class each screen uses (WBP or native)
+//   ih.ui.backtest [screen ...]  open each screen (default: notebook), press Esc
+//                                through Slate like a real key, log whether it closed
 //
 // Screens: hud, wheel, notebook, people, death, timeskip, rebirth,
 // achievements, settings, title, newrun, buildbuy (build and buy panels; with
@@ -12,8 +14,13 @@
 // stages a stance card when none is up).
 // Shots go where Slice's -ihshots tour puts its own: -ihshotsdir=<dir>, or
 // Saved/IHShots. Each logs "IH_UI_SHOT <name> <path>".
+// The back test logs "IH_UI_BACKTEST <screen> PASS|FAIL ..." per screen, then
+// "IH_UI_BACKTEST_DONE <passed>/<total>". It needs a game viewport (not -nullrhi
+// headless commandlets); no mouse is needed.
 
 #include "Containers/Ticker.h"
+#include "Framework/Application/SlateApplication.h"
+#include "InputCoreTypes.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "HAL/FileManager.h"
@@ -116,6 +123,143 @@ namespace IhUIConsoleImpl
 		}), 0.75f);
 	}
 
+	// --- back test: Esc closes the screen ---------------------------------------------------
+
+	struct FBackTestRun
+	{
+		TWeakObjectPtr<UIhUISubsystem> UI;
+		TArray<EIhScreen> Screens;
+		TArray<FString> Names;
+		int32 Index = 0;
+		int32 Passed = 0;
+	};
+
+	// Delay helper: runs Fn once after Seconds on the core ticker.
+	static void After(float Seconds, TFunction<void()> Fn)
+	{
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Once = MoveTemp(Fn)](float) -> bool
+		{
+			Once();
+			return false;
+		}), Seconds);
+	}
+
+	// Esc the way a keyboard sends it: down then up through FSlateApplication,
+	// so it takes the real route (focused widget, CommonUI action router, the
+	// game viewport, Enhanced Input), not a shortcut into the UI subsystem.
+	static void PressEscape(TFunction<void()> Then)
+	{
+		if (!FSlateApplication::IsInitialized())
+		{
+			Then();
+			return;
+		}
+		const FKeyEvent Down(EKeys::Escape, FSlateApplication::Get().GetModifierKeys(), 0, false, 0, 0);
+		FSlateApplication::Get().ProcessKeyDownEvent(Down);
+		After(0.05f, [Next = MoveTemp(Then)]()
+		{
+			if (FSlateApplication::IsInitialized())
+			{
+				const FKeyEvent Up(EKeys::Escape, FSlateApplication::Get().GetModifierKeys(), 0, false, 0, 0);
+				FSlateApplication::Get().ProcessKeyUpEvent(Up);
+			}
+			Next();
+		});
+	}
+
+	static void BackTestStep(TSharedRef<FBackTestRun> Run)
+	{
+		UIhUISubsystem* UI = Run->UI.Get();
+		if (!UI || Run->Index >= Run->Screens.Num())
+		{
+			UE_LOG(LogItsHistoryUI, Display, TEXT("IH_UI_BACKTEST_DONE %d/%d"), Run->Passed, Run->Screens.Num());
+			return;
+		}
+		const EIhScreen Screen = Run->Screens[Run->Index];
+		const FString Name = Run->Names[Run->Index];
+		const FString Route = UIhUISubsystem::UsesCommonUIBack(UI) ? TEXT("commonui")
+			: UIhUISubsystem::IsCommonUIInputRouted(UI) ? TEXT("commonui-viewport+ia_ui_back") : TEXT("fallback+ia_ui_back");
+		UIhActivatableScreen* Opened = UI->StageScreen(Screen);
+		if (!Opened)
+		{
+			UE_LOG(LogItsHistoryUI, Warning, TEXT("IH_UI_BACKTEST %s FAIL not-opened route=%s"), *Name, *Route);
+			++Run->Index;
+			BackTestStep(Run);
+			return;
+		}
+		// Let it activate, take focus and bind its back action first.
+		After(0.5f, [Run, Screen, Name, Route]()
+		{
+			UIhUISubsystem* Live = Run->UI.Get();
+			const UIhActivatableScreen* Before = Live ? Live->GetOpenScreen(Screen) : nullptr;
+			if (!Before || !Before->IsActivated())
+			{
+				UE_LOG(LogItsHistoryUI, Warning, TEXT("IH_UI_BACKTEST %s FAIL not-active-before-esc route=%s"), *Name, *Route);
+				if (Live)
+				{
+					Live->CloseScreen(Screen);
+				}
+				++Run->Index;
+				BackTestStep(Run);
+				return;
+			}
+			PressEscape([Run, Screen, Name, Route]()
+			{
+				// Enhanced Input acts on the next player tick: give it a few frames.
+				After(0.4f, [Run, Screen, Name, Route]()
+				{
+					UIhUISubsystem* Now = Run->UI.Get();
+					const UIhActivatableScreen* Still = Now ? Now->GetOpenScreen(Screen) : nullptr;
+					const bool bClosed = !Still || !Still->IsActivated();
+					if (bClosed)
+					{
+						++Run->Passed;
+						UE_LOG(LogItsHistoryUI, Display, TEXT("IH_UI_BACKTEST %s PASS route=%s"), *Name, *Route);
+					}
+					else
+					{
+						UE_LOG(LogItsHistoryUI, Warning, TEXT("IH_UI_BACKTEST %s FAIL still-open route=%s"), *Name, *Route);
+						if (Now)
+						{
+							Now->CloseScreen(Screen); // leave the next screen a clean stack
+						}
+					}
+					++Run->Index;
+					After(0.2f, [Run]() { BackTestStep(Run); });
+				});
+			});
+		});
+	}
+
+	static void BackTest(const TArray<FString>& Args, UWorld* World)
+	{
+		UIhUISubsystem* UI = GetUI(World);
+		if (!UI)
+		{
+			UE_LOG(LogItsHistoryUI, Warning, TEXT("IH_UI_BACKTEST_DONE 0/0 (no UI subsystem)"));
+			return;
+		}
+		TSharedRef<FBackTestRun> Run = MakeShared<FBackTestRun>();
+		Run->UI = UI;
+		TArray<FString> Names = Args;
+		if (Names.Num() == 0)
+		{
+			Names.Add(TEXT("notebook"));
+		}
+		for (const FString& N : Names)
+		{
+			EIhScreen Screen;
+			if (!UIhUISubsystem::ParseScreen(N, Screen) || Screen == EIhScreen::Hud)
+			{
+				UE_LOG(LogItsHistoryUI, Warning, TEXT("ih.ui.backtest: '%s' is not a screen that closes on back (%s)"), *N, ScreenNames);
+				continue;
+			}
+			Run->Screens.Add(Screen);
+			Run->Names.Add(N.ToLower());
+		}
+		BackTestStep(Run);
+	}
+
 	static void List(const TArray<FString>& Args, UWorld* World)
 	{
 		UIhUISubsystem* UI = GetUI(World);
@@ -147,6 +291,11 @@ static FAutoConsoleCommandWithWorldAndArgs GIhUIShot(
 	TEXT("ih.ui.shot"),
 	TEXT("Open a UI screen and screenshot it to -ihshotsdir (or Saved/IHShots). ih.ui.shot <screen> [name]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&IhUIConsoleImpl::Shot));
+
+static FAutoConsoleCommandWithWorldAndArgs GIhUIBackTest(
+	TEXT("ih.ui.backtest"),
+	TEXT("Open each screen (default notebook), press Esc through Slate and log IH_UI_BACKTEST <screen> PASS|FAIL, then IH_UI_BACKTEST_DONE <passed>/<total>. ih.ui.backtest [screen ...]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&IhUIConsoleImpl::BackTest));
 
 static FAutoConsoleCommandWithWorldAndArgs GIhUIList(
 	TEXT("ih.ui.list"),

@@ -253,7 +253,7 @@
         "excludedCauses": [],
         "excludeSuicide": true,
         "requiredDeathKind": "",
-        "requiredCause": "Drowning",
+        "requiredCause": "",
         "requiredPlace": "the_falls",
         "requiresDareWitness": true,
         "fixedGapYears": 26
