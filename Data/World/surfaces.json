@@ -1,0 +1,560 @@
+{
+  "_doc": "WLD-06 scanned surfaces. Each wear-layer role the scanned masters (SourceArt/World/Editor/ith_scanned_masters.py) sample, mapped to the Megascans asset that feeds it (name + Fab listing uid; every asset is logged in SourceArt/World/LICENSES.md). maps: canonical map names the role uses (BaseColor, Normal, Roughness, AO, Height, Cavity, Opacity). tile_cm: centimetres per texture repeat on world-aligned UVs (UVScale multiplies the density). fallback: a role used in its place when its own textures are missing. masters: a missing required role keeps that master on its placeholder graph; a missing optional role falls back (or to a constant). Textures are imported by ith_import_megascans.py into content_path/<asset slug>/ and never committed raw. A role counts as found when its asset has every listed map except AO and Cavity (optional: constants stand in); maps_any: any one listed map is enough.",
+  "credit": "A game by Apoth/TP",
+  "content_path": "/Game/ItsHistory/World/Textures/Megascans",
+  "search_roots": [
+    "/Game/Fab",
+    "/Game/ItsHistory/World/Textures/Megascans"
+  ],
+  "max_texture_size": 4096,
+  "assets": {
+    "PaintedWoodenFacade": {
+      "name": "Painted Wooden Facade",
+      "fab_uid": "85574d38-5a8e-44c0-b397-a7475fcdd328",
+      "fab_url": "https://www.fab.com/listings/85574d38-5a8e-44c0-b397-a7475fcdd328",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "PaintedWoodenPlanks": {
+      "name": "Painted Wooden Planks",
+      "fab_uid": "71b1478e-e329-4d8c-a07b-1f726d36ae7c",
+      "fab_url": "https://www.fab.com/listings/71b1478e-e329-4d8c-a07b-1f726d36ae7c",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "PaintedPlanks": {
+      "name": "Painted Planks",
+      "fab_uid": "7db1db55-2cf3-4309-b3f9-994fa3e1522b",
+      "fab_url": "https://www.fab.com/listings/7db1db55-2cf3-4309-b3f9-994fa3e1522b",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "FlakedPaintWall": {
+      "name": "Flaked Paint Wall",
+      "fab_uid": "1524e0fe-6010-4645-a97c-9256dcda7d57",
+      "fab_url": "https://www.fab.com/listings/1524e0fe-6010-4645-a97c-9256dcda7d57",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "OldPaintedWall": {
+      "name": "Old Painted Wall",
+      "fab_uid": "ebacf53c-cab7-4bb9-a2c8-884812352b99",
+      "fab_url": "https://www.fab.com/listings/ebacf53c-cab7-4bb9-a2c8-884812352b99",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "BrickWallWorn": {
+      "name": "Brick Wall Worn",
+      "fab_uid": "499d9ba7-f361-491c-b66e-c16c89bac34a",
+      "fab_url": "https://www.fab.com/listings/499d9ba7-f361-491c-b66e-c16c89bac34a",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "RedBrickWall": {
+      "name": "Red Brick Wall",
+      "fab_uid": "7d5b8684-bd22-44a6-892d-b2c2d872a248",
+      "fab_url": "https://www.fab.com/listings/7d5b8684-bd22-44a6-892d-b2c2d872a248",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "SmoothConcrete": {
+      "name": "Smooth Concrete",
+      "fab_uid": "e703ecbc-53cc-46a7-bbbd-9a564dabb321",
+      "fab_url": "https://www.fab.com/listings/e703ecbc-53cc-46a7-bbbd-9a564dabb321",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "ConcreteDamaged": {
+      "name": "Concrete Damaged",
+      "fab_uid": "f3886d7c-0698-49c5-ba07-d5d86e463876",
+      "fab_url": "https://www.fab.com/listings/f3886d7c-0698-49c5-ba07-d5d86e463876",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "DirtySidewalkTiles": {
+      "name": "Dirty Sidewalk Tiles",
+      "fab_uid": "56e29fef-54e0-4218-adc2-b7093d2209bd",
+      "fab_url": "https://www.fab.com/listings/56e29fef-54e0-4218-adc2-b7093d2209bd",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "AsphaltRoad": {
+      "name": "Asphalt Road",
+      "fab_uid": "fc52e5d3-8c95-4e0e-af45-0763cbd3ffd9",
+      "fab_url": "https://www.fab.com/listings/fc52e5d3-8c95-4e0e-af45-0763cbd3ffd9",
+      "kind": "surface",
+      "tile_cm": 400,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "DriedAsphalt": {
+      "name": "Dried Asphalt",
+      "fab_uid": "77704e75-4f0a-40cf-9f91-4e6a4b9869f9",
+      "fab_url": "https://www.fab.com/listings/77704e75-4f0a-40cf-9f91-4e6a4b9869f9",
+      "kind": "surface",
+      "tile_cm": 400,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "WoodRoofShingles": {
+      "name": "Wood Roof Shingles",
+      "fab_uid": "b629335f-a242-486c-9897-6c6f1c793f0a",
+      "fab_url": "https://www.fab.com/listings/b629335f-a242-486c-9897-6c6f1c793f0a",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "RustyCorrugatedMetal": {
+      "name": "Rusty Corrugated Metal",
+      "fab_uid": "8def5dc1-da65-4e55-bc1d-248a2babd06b",
+      "fab_url": "https://www.fab.com/listings/8def5dc1-da65-4e55-bc1d-248a2babd06b",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "IndustrialDecalLeak02": {
+      "name": "Industrial Decal Leak 02",
+      "fab_uid": "ff00c083-8e31-435e-8dfc-6b2c4528eea3",
+      "fab_url": "https://www.fab.com/listings/ff00c083-8e31-435e-8dfc-6b2c4528eea3",
+      "kind": "decal",
+      "tile_cm": null,
+      "tile_source": "n/a (decal, placed by PCG)"
+    },
+    "Leakage": {
+      "name": "Leakage",
+      "fab_uid": "222f00a8-11a2-4e82-b429-d40d836de0c7",
+      "fab_url": "https://www.fab.com/listings/222f00a8-11a2-4e82-b429-d40d836de0c7",
+      "kind": "decal",
+      "tile_cm": null,
+      "tile_source": "n/a (decal, placed by PCG)"
+    },
+    "TileableLeakage": {
+      "name": "Tileable Leakage",
+      "fab_uid": "85ea60fc-f408-4cdc-bb35-422a0a00af0b",
+      "fab_url": "https://www.fab.com/listings/85ea60fc-f408-4cdc-bb35-422a0a00af0b",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "Dirt": {
+      "name": "Dirt",
+      "fab_uid": "da059d0b-6fcd-44fc-b48c-9e308fb00f08",
+      "fab_url": "https://www.fab.com/listings/da059d0b-6fcd-44fc-b48c-9e308fb00f08",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "RustDebris": {
+      "name": "Rust Debris",
+      "fab_uid": "9643892a-6039-4bad-bb3f-ae494e90d3c2",
+      "fab_url": "https://www.fab.com/listings/9643892a-6039-4bad-bb3f-ae494e90d3c2",
+      "kind": "decal",
+      "tile_cm": null,
+      "tile_source": "n/a (decal, placed by PCG)"
+    },
+    "LawnGrass": {
+      "name": "Lawn Grass",
+      "fab_uid": "f50d1f4a-d91a-41c2-86ad-10c4ffe7f658",
+      "fab_url": "https://www.fab.com/listings/f50d1f4a-d91a-41c2-86ad-10c4ffe7f658",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "GrassLawn": {
+      "name": "Grass Lawn",
+      "fab_uid": "7c3a681a-2833-4d6e-a749-af3264f024cd",
+      "fab_url": "https://www.fab.com/listings/7c3a681a-2833-4d6e-a749-af3264f024cd",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "Soil": {
+      "name": "Soil",
+      "fab_uid": "cacb0763-0cc1-40e0-9f4b-2d3767e8027b",
+      "fab_url": "https://www.fab.com/listings/cacb0763-0cc1-40e0-9f4b-2d3767e8027b",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    },
+    "MossySoil": {
+      "name": "Mossy Soil",
+      "fab_uid": "774099d3-41c4-4a2a-bf06-61f8b5459d79",
+      "fab_url": "https://www.fab.com/listings/774099d3-41c4-4a2a-bf06-61f8b5459d79",
+      "kind": "surface",
+      "tile_cm": 200,
+      "tile_source": "assumed: Megascans tileable surfaces are mostly 2 x 2 m scans; confirm against the listing's scan area and edit here"
+    }
+  },
+  "roles": {
+    "wall_paint_new": {
+      "asset": "PaintedWoodenFacade",
+      "name": "Painted Wooden Facade",
+      "fab_uid": "85574d38-5a8e-44c0-b397-a7475fcdd328",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness",
+        "AO",
+        "Height",
+        "Cavity"
+      ],
+      "tile_cm": 200,
+      "use": "M_ITH_Building siding (LayerIndex 0): albedo desaturated and tinted by the palette BaseColor; AO/cavity gate grime and edge wear",
+      "fallback": null
+    },
+    "trim_paint": {
+      "asset": "PaintedPlanks",
+      "name": "Painted Planks",
+      "fab_uid": "7db1db55-2cf3-4309-b3f9-994fa3e1522b",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness",
+        "AO"
+      ],
+      "tile_cm": 200,
+      "use": "M_ITH_Building paint (LayerIndex 4: trim, porch, fence), palette-tinted",
+      "fallback": "wall_paint_new"
+    },
+    "wall_plaster_old": {
+      "asset": "OldPaintedWall",
+      "name": "Old Painted Wall",
+      "fab_uid": "ebacf53c-cab7-4bb9-a2c8-884812352b99",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness",
+        "AO",
+        "Height"
+      ],
+      "tile_cm": 200,
+      "use": "M_ITH_Building stucco (LayerIndex 3), palette-tinted; peels to brick",
+      "fallback": "wall_paint_new"
+    },
+    "wall_paint_peel": {
+      "asset": "FlakedPaintWall",
+      "name": "Flaked Paint Wall",
+      "fab_uid": "1524e0fe-6010-4645-a97c-9256dcda7d57",
+      "maps": [
+        "Normal",
+        "Height"
+      ],
+      "tile_cm": 200,
+      "use": "peel driver: paint lifts where this scan's height is low as Wear rises; its normal shows the flake edges",
+      "fallback": null
+    },
+    "wood_bare": {
+      "asset": "PaintedWoodenPlanks",
+      "name": "Painted Wooden Planks",
+      "fab_uid": "71b1478e-e329-4d8c-a07b-1f726d36ae7c",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness"
+      ],
+      "tile_cm": 200,
+      "use": "weathered wood shown under peeled paint (siding and trim); albedo desaturated toward wood.weathered",
+      "fallback": null
+    },
+    "brick_new": {
+      "asset": "RedBrickWall",
+      "name": "Red Brick Wall",
+      "fab_uid": "7d5b8684-bd22-44a6-892d-b2c2d872a248",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness",
+        "AO",
+        "Height"
+      ],
+      "tile_cm": 200,
+      "use": "M_ITH_Building brick (LayerIndex 1) at new..kept",
+      "fallback": "brick_worn"
+    },
+    "brick_worn": {
+      "asset": "BrickWallWorn",
+      "name": "Brick Wall Worn",
+      "fab_uid": "499d9ba7-f361-491c-b66e-c16c89bac34a",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness",
+        "AO",
+        "Height"
+      ],
+      "tile_cm": 200,
+      "use": "brick from worn on (blended in where its height is low: mortar first), and the brick revealed under peeled stucco",
+      "fallback": "brick_new"
+    },
+    "concrete": {
+      "asset": "SmoothConcrete",
+      "name": "Smooth Concrete",
+      "fab_uid": "e703ecbc-53cc-46a7-bbbd-9a564dabb321",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness"
+      ],
+      "tile_cm": 200,
+      "use": "M_ITH_Building stone (LayerIndex 2): plinth, foundations, headstones",
+      "fallback": "concrete_damaged"
+    },
+    "concrete_damaged": {
+      "asset": "ConcreteDamaged",
+      "name": "Concrete Damaged",
+      "fab_uid": "f3886d7c-0698-49c5-ba07-d5d86e463876",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness",
+        "Height"
+      ],
+      "tile_cm": 200,
+      "use": "stone layer from shabby on, where its height is low",
+      "fallback": "concrete"
+    },
+    "metal_rust": {
+      "asset": "RustyCorrugatedMetal",
+      "name": "Rusty Corrugated Metal",
+      "fab_uid": "8def5dc1-da65-4e55-bc1d-248a2babd06b",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness"
+      ],
+      "tile_cm": 200,
+      "use": "rust on the metal layer (LayerIndex 5), gated by cavity, edges and Wear",
+      "fallback": null
+    },
+    "grime_dirt": {
+      "asset": "Dirt",
+      "name": "Dirt",
+      "fab_uid": "da059d0b-6fcd-44fc-b48c-9e308fb00f08",
+      "maps": [
+        "BaseColor",
+        "Roughness",
+        "Height"
+      ],
+      "tile_cm": 200,
+      "use": "grime colour and roughness (rises from the ground, sits in AO/cavity and under rain streaks); macro variation at 7x its tile",
+      "fallback": null
+    },
+    "rain_streak_mask": {
+      "asset": "TileableLeakage",
+      "name": "Tileable Leakage",
+      "fab_uid": "85ea60fc-f408-4cdc-bb35-422a0a00af0b",
+      "maps": [
+        "Opacity",
+        "BaseColor"
+      ],
+      "tile_cm": 200,
+      "use": "world-aligned vertical streak mask for grime and leaks (Opacity; inverted BaseColor luminance if no Opacity)",
+      "fallback": null,
+      "maps_any": true
+    },
+    "moss_soil": {
+      "asset": "MossySoil",
+      "name": "Mossy Soil",
+      "fab_uid": "774099d3-41c4-4a2a-bf06-61f8b5459d79",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness",
+        "Height"
+      ],
+      "tile_cm": 200,
+      "use": "moss on up-faces and creeping up from the ground at derelict+ (walls, roof, yard)",
+      "fallback": null
+    },
+    "roof_shingle": {
+      "asset": "WoodRoofShingles",
+      "name": "Wood Roof Shingles",
+      "fab_uid": "b629335f-a242-486c-9897-6c6f1c793f0a",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness",
+        "AO",
+        "Height"
+      ],
+      "tile_cm": 200,
+      "use": "M_ITH_Roof: palette-tinted shingles; darkening and missing tiles (opacity mask) driven by its height",
+      "fallback": null
+    },
+    "lawn_kept": {
+      "asset": "LawnGrass",
+      "name": "Lawn Grass",
+      "fab_uid": "f50d1f4a-d91a-41c2-86ad-10c4ffe7f658",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness",
+        "AO"
+      ],
+      "tile_cm": 200,
+      "use": "M_ITH_Ground kept lawn (dries toward ground.grass_dry with Wear)",
+      "fallback": null
+    },
+    "lawn_kept_alt": {
+      "asset": "GrassLawn",
+      "name": "Grass Lawn",
+      "fab_uid": "7c3a681a-2833-4d6e-a749-af3264f024cd",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness"
+      ],
+      "tile_cm": 200,
+      "use": "second lawn scan blended by macro noise to break tiling",
+      "fallback": "lawn_kept"
+    },
+    "soil": {
+      "asset": "Soil",
+      "name": "Soil",
+      "fab_uid": "cacb0763-0cc1-40e0-9f4b-2d3767e8027b",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness",
+        "Height"
+      ],
+      "tile_cm": 200,
+      "use": "lawn_dry/soil: bare patches from worn on, the empty lot at ruin",
+      "fallback": null
+    },
+    "asphalt": {
+      "asset": "AsphaltRoad",
+      "name": "Asphalt Road",
+      "fab_uid": "fc52e5d3-8c95-4e0e-af45-0763cbd3ffd9",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness"
+      ],
+      "tile_cm": 400,
+      "use": "M_ITH_Ground LayerIndex 1 (streets), new",
+      "fallback": "asphalt_worn"
+    },
+    "asphalt_worn": {
+      "asset": "DriedAsphalt",
+      "name": "Dried Asphalt",
+      "fab_uid": "77704e75-4f0a-40cf-9f91-4e6a4b9869f9",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness",
+        "Height"
+      ],
+      "tile_cm": 400,
+      "use": "streets as Wear rises",
+      "fallback": "asphalt"
+    },
+    "sidewalk": {
+      "asset": "DirtySidewalkTiles",
+      "name": "Dirty Sidewalk Tiles",
+      "fab_uid": "56e29fef-54e0-4218-adc2-b7093d2209bd",
+      "maps": [
+        "BaseColor",
+        "Normal",
+        "Roughness"
+      ],
+      "tile_cm": 200,
+      "use": "M_ITH_Ground LayerIndex 2 (sidewalks)",
+      "fallback": null
+    },
+    "grime_leak_decal": {
+      "asset": "IndustrialDecalLeak02",
+      "name": "Industrial Decal Leak 02",
+      "fab_uid": "ff00c083-8e31-435e-8dfc-6b2c4528eea3",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Normal",
+        "Roughness"
+      ],
+      "tile_cm": null,
+      "use": "decal under windows and gutters (PCG decal set, WLD-05); not sampled by the masters",
+      "fallback": null
+    },
+    "leak_decal": {
+      "asset": "Leakage",
+      "name": "Leakage",
+      "fab_uid": "222f00a8-11a2-4e82-b429-d40d836de0c7",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Normal",
+        "Roughness"
+      ],
+      "tile_cm": null,
+      "use": "decal variant (PCG decal set, WLD-05); not sampled by the masters",
+      "fallback": null
+    },
+    "rust_debris_decal": {
+      "asset": "RustDebris",
+      "name": "Rust Debris",
+      "fab_uid": "9643892a-6039-4bad-bb3f-ae494e90d3c2",
+      "maps": [
+        "BaseColor",
+        "Opacity",
+        "Normal",
+        "Roughness"
+      ],
+      "tile_cm": null,
+      "use": "rust drip decal under metal fixtures (PCG decal set, WLD-05); not sampled by the masters",
+      "fallback": null
+    }
+  },
+  "masters": {
+    "M_ITH_Building": {
+      "required": [
+        "wall_paint_new",
+        "wall_paint_peel",
+        "grime_dirt"
+      ],
+      "optional": [
+        "trim_paint",
+        "wall_plaster_old",
+        "wood_bare",
+        "brick_new",
+        "brick_worn",
+        "concrete",
+        "concrete_damaged",
+        "metal_rust",
+        "rain_streak_mask",
+        "moss_soil"
+      ]
+    },
+    "M_ITH_Roof": {
+      "required": [
+        "roof_shingle"
+      ],
+      "optional": [
+        "moss_soil",
+        "grime_dirt"
+      ]
+    },
+    "M_ITH_Ground": {
+      "required": [
+        "lawn_kept",
+        "soil"
+      ],
+      "optional": [
+        "lawn_kept_alt",
+        "moss_soil",
+        "grime_dirt",
+        "asphalt",
+        "asphalt_worn",
+        "sidewalk"
+      ]
+    }
+  }
+}

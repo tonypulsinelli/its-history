@@ -273,7 +273,7 @@ Target: UE 5.8 (the version on Tony's PC). The UE5 vertical-slice studio owns in
 
 ### Slice first, director second
 
-For the vertical slice, Slice's `UIHAudioSet` data asset maps event names to sounds. `UIHSimSubsystem` fires `Fact.<Kind>`, `Verb.<Verb>`, `Verb.Failed`, `Phase.<Phase>`, `Achievement`, `UI.Focus` and `Speed.<Speed>` (see Slice's `Docs/INTEGRATION.md`, in their vertical-slice PR). Audio fills that asset with the slice sounds from `Data/Audio/sfx_list.csv` (UI events map to the `UI_*` rows, `Phase.*` to the `MS_*` stingers, `Fact.*` and `Verb.*` to foley and voice). The full director below is a follow-up card after the slice PR merges, binding the same subsystem delegates and seeding its `FRandomStream` from the subsystem's `GetSeed()` plus the life number.
+For the vertical slice, Slice's `UIHAudioSet` data asset maps event names to sounds. `UIHSimSubsystem` fires `Fact.<Kind>`, `Verb.<Verb>`, `Verb.Failed`, `Phase.<Phase>`, `Achievement`, `UI.Focus` and `Speed.<Speed>` (see Slice's `Docs/INTEGRATION.md`, in their vertical-slice PR). Audio fills that asset with the slice sounds from `Data/Audio/sfx_list.csv` (UI events map to the `UI_*` rows, `Phase.*` to the `MS_*` stingers, `Fact.*` and `Verb.*` to foley and voice). The slice set is 64 files listed in `Data/Audio/slice_manifest.json`, rendered by `Tools/render.mjs` and imported by `Game/Scripts/ith_audio_import.py` into `DA_ITH_AudioSet` (card AUD-02). The full director below is a follow-up card after the slice PR merges, binding the same subsystem delegates and seeding its `FRandomStream` from the subsystem's `GetSeed()` plus the life number.
 
 ### Architecture
 
@@ -281,7 +281,7 @@ For the vertical slice, Slice's `UIHAudioSet` data asset maps event names to sou
 Sim (ih::Simulation)                    engine-independent, deterministic
    |  snapshot each frame + events (death, birth, loop, fact, slip)
    v
-UIHAudioDirectorSubsystem (UWorldSubsystem, owned by UE5 studio)
+UIHAudioDirector (UGameInstanceSubsystem, module ItsHistoryAudio, Audio studio; card AUD-03)
    |-- builds iha::Snapshot from the sim + camera
    |-- iha::MoodSelector  -> mood
    |-- iha::computeParams -> layer gains, tape wear, miniature, bpm

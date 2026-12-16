@@ -32,6 +32,8 @@ import lutgen  # noqa: E402
 
 
 def load(name):
+    if name == "kit.json":  # merged with its module_files, as every consumer sees it
+        return kitgen.load_kit(os.path.join(DATA, name))
     with open(os.path.join(DATA, name), "r", encoding="utf-8") as f:
         return json.load(f)
 
@@ -111,6 +113,94 @@ def validate_glb(path):
             out[pi] = dict(pos=pos, nrm=nrm, uv=uv, col=col, idx=idx,
                            material=doc["materials"][prim["material"]]["name"])
     return doc, out
+
+
+class ModuleFilesTests(unittest.TestCase):
+    """kit.json's module_files merge cleanly: unique ids, known slots, and a real builder for each piece."""
+
+    def test_merged_kit(self):
+        kit = load("kit.json")
+        ids = [m["id"] for m in kit["modules"]]
+        self.assertEqual(len(ids), len(set(ids)), "duplicate module id across kit files")
+        for fname in kit.get("module_files", []):
+            for m in load(fname).get("modules", []):
+                self.assertIn(m["id"], kitgen.BUILDERS, f"{fname}: {m['id']} has no builder in kit_*.py")
+                for s in m["slots"]:
+                    self.assertIn(s, kit["material_slots"], f"{m['id']}: unknown slot {s}")
+
+
+class BuildCatalogKitTests(unittest.TestCase):
+    """Every "TBD:" kit_module in Build's Data/Build/catalog.csv exists in the merged kit with the
+    catalog footprint, has a builder, and generates valid glbs (base, variants, survivor remnants)."""
+    CATALOG = os.path.join(WORLDART, "..", "..", "Data", "Build", "catalog.csv")
+    YARD_CELL, FURN_UNIT = 300, 50
+
+    @classmethod
+    def setUpClass(cls):
+        import csv
+        with open(cls.CATALOG, encoding="utf-8") as f:
+            rows = [ln for ln in f if ln.strip() and not ln.startswith("#")]
+        cls.rows = list(csv.DictReader(rows))
+        cls.kit = load("kit.json")
+        cls.mods = {m["id"]: m for m in cls.kit["modules"]}
+        cls.tbd = [r for r in cls.rows if r["kit_module"].startswith("TBD:")]
+
+    def expected_size(self, row, mod):
+        unit = self.FURN_UNIT if row["category"] == "Furniture" else self.YARD_CELL
+        size = mod["size"]
+        var = mod.get("catalog_variant", {}).get(row["id"])
+        if var:
+            size = mod["variant_sizes"][var]
+        return int(row["d"]) * unit, int(row["w"]) * unit, size
+
+    def test_catalog_modules_exist_with_footprint(self):
+        self.assertTrue(self.tbd, "catalog has no TBD modules?")
+        for row in self.tbd:
+            mid = row["kit_module"][4:]
+            with self.subTest(piece=row["id"], module=mid):
+                self.assertIn(mid, self.mods, "catalog names a module the kit lacks")
+                self.assertIn(mid, kitgen.BUILDERS)
+                mod = self.mods[mid]
+                self.assertIn(row["id"], mod.get("catalog", []), "kit_build.json 'catalog' must list the piece")
+                x, y, size = self.expected_size(row, mod)
+                # edge pieces (fence-like) and wall-mounted pieces: X is a thickness, not a footprint
+                if mod.get("mount") not in ("edge", "wall"):
+                    self.assertEqual(size[0], x, "X (catalog d)")
+                self.assertEqual(size[1], y, "Y (catalog w)")
+                if row["survivor"] == "1":
+                    self.assertTrue(any(v.endswith("remnant") for v in mod.get("variants", [])),
+                                    "survivor needs a remnant variant")
+
+    def test_catalog_modules_generate(self):
+        tol = float(self.kit["grid"]["bevel"]) * 2
+        tmp = tempfile.mkdtemp(prefix="ith_build_")
+        try:
+            for mid in sorted({r["kit_module"][4:] for r in self.tbd}):
+                mod = self.mods[mid]
+                for var in [None] + list(mod.get("variants", [])):
+                    name = mid if var is None else kitgen.variant_mesh_name(mid, var)
+                    with self.subTest(mesh=name):
+                        m = kitgen.build_module(mod, var if var else (mod.get("variants") or [None])[0])
+                        path = os.path.join(tmp, name + ".glb")
+                        kitgen.write_glb(m, path)
+                        doc, prims = validate_glb(path)
+                        ue = kitgen.gltf_to_ue_points(
+                            np.concatenate([p["pos"] for p in prims.values()]).astype(np.float64))
+                        lo, hi = ue.min(axis=0), ue.max(axis=0)
+                        size = np.array(mod.get("variant_sizes", {}).get(var, mod["size"]), dtype=float)
+                        self.assertTrue(np.all(lo >= -0.01) and np.all(hi <= size + 0.01), (lo, hi, size))
+                        slots = [mt["name"] for mt in doc["materials"]]
+                        self.assertTrue(set(slots) <= set(mod["slots"]), slots)
+                        if var is None or var in mod.get("variant_sizes", {}) and not var.endswith("remnant"):
+                            np.testing.assert_allclose(lo, 0.0, atol=0.01)
+                            np.testing.assert_allclose(hi, size, atol=tol)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_new_slots_have_materials(self):
+        for slot in ("Floor", "Wood", "Fabric", "Foliage", "Water", "Decal"):
+            self.assertIn(slot, self.kit["material_slots"])
+            self.assertIn(slot, kitgen.SLOT_PREVIEW)
 
 
 class KitTests(unittest.TestCase):
@@ -332,8 +422,10 @@ class EditorScriptTests(unittest.TestCase):
             self.assertEqual(C.wear_from_condition(35), 65)
             self.assertEqual(C.wear_from_condition(150), 0)
             self.assertEqual(C.wear_stage(0)["id"], "new")
-            self.assertEqual(C.wear_stage(80)["id"], "derelict")   # condition 20 is not < ruinBelow
-            self.assertEqual(C.wear_stage(81)["id"], "ruin")
+            self.assertEqual(C.wear_stage(79.9)["id"], "derelict")
+            self.assertEqual(C.wear_stage(80)["id"], "ruin")      # [min,max): an edge is the higher stage
+            self.assertEqual(C.wear_stage(5)["id"], "kept")       # ihb::wearStage(950) == "kept"
+            self.assertEqual(C.wear_stage(95)["id"], "empty_lot")
             self.assertEqual(C.wear_stage(100)["id"], "empty_lot")
             for w in range(0, 101):
                 C.wear_stage(w)
@@ -423,6 +515,15 @@ class HouseScriptTests(unittest.TestCase):
                             self.assertLessEqual(abs(py), lot[1] / 2 + 0.01)
                     for slot in kit[mesh]["slots"]:
                         self.assertIn(H.part_material(part, slot), names)
+            # the house run imports only the building kit (not build/street/interior families)
+            base = set(H.base_kit_ids())
+            self.assertTrue({m for _, m, *_ in H.house_layout()} <= base)
+            self.assertNotIn("SM_Pool", base)
+            # street ground instances pick M_ITH_Ground's asphalt / sidewalk layers
+            plans = {p["name"]: p for p in M.plan_instances(C.load_data("kit"), C.load_data("art_tokens"))}
+            self.assertEqual(C.LAYER_INDEX[plans["MI_ITH_Ground_Street_Asphalt"]["layer"]], 1)
+            self.assertEqual(C.LAYER_INDEX[plans["MI_ITH_Ground_Street_Sidewalk"]["layer"]], 2)
+            self.assertEqual(C.LAYER_INDEX[plans["MI_ITH_Ground_Street_Curb"]["layer"]], 2)
         finally:
             sys.path.remove(EDITOR)
             sys.path.remove(os.path.dirname(script))
@@ -431,5 +532,544 @@ class HouseScriptTests(unittest.TestCase):
             else:
                 sys.modules.pop("unreal", None)
 
+
+class StreetDressingTests(unittest.TestCase):
+    """WLD-07: dressgen is deterministic, keeps props off carriageways, buildings and driveways, stays inside
+    sidewalks, only uses kit modules, dresses Wren Street densely, and the editor plan works under the stub."""
+    WREN_MIN_VISIBLE = 800     # placements visible at the preview state (upkeep 0.7, lot wear 15); 820 today
+    WREN_MIN_PROPS = 170       # the same without curb/slab/manhole/drain surface pieces; 184 today
+
+    @classmethod
+    def setUpClass(cls):
+        import dressgen
+        cls.dg = dressgen
+        cls.kit = load("kit.json")
+        cls.doc = dressgen.generate("Wren Street", kit=cls.kit)
+        cls.town = cls.doc["_town"]
+        cls.mods = {m["id"]: m for m in cls.kit["modules"]}
+
+    def _clean(self, doc):
+        return json.dumps({k: v for k, v in doc.items() if k != "_town"}, sort_keys=True)
+
+    def test_deterministic_in_process_and_across_hash_seeds(self):
+        again = self.dg.generate("Wren Street", kit=self.kit)
+        self.assertEqual(self._clean(self.doc), self._clean(again))
+        import subprocess
+        outs = []
+        for seed in ("1", "977"):
+            tmp = tempfile.mkdtemp(prefix="ith_dress_")
+            try:
+                env = dict(os.environ, PYTHONHASHSEED=seed, PYTHONDONTWRITEBYTECODE="1")
+                subprocess.run([sys.executable, os.path.join(TOOLS, "dressgen.py"), "--out", tmp, "--no-png", "-q"],
+                               check=True, env=env, stdout=subprocess.DEVNULL)
+                with open(os.path.join(tmp, "wren_street.json"), "rb") as f:
+                    outs.append(f.read())
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+        self.assertEqual(outs[0], outs[1], "output depends on PYTHONHASHSEED")
+
+    def test_modules_exist_in_kit(self):
+        for p in self.doc["placements"]:
+            m = self.mods.get(p["module"])
+            self.assertIsNotNone(m, p["module"])
+            vs = m.get("variants") or []
+            names = {m["id"]} | {kitgen.variant_mesh_name(m["id"], v) for v in vs}
+            self.assertIn(p["mesh"], names)
+            if p.get("variant") is not None:
+                self.assertIn(p["variant"], vs)
+            self.assertEqual(len(p["location"]), 3)
+            self.assertEqual(len(p["rotation"]), 3)
+
+    def test_off_carriageways_buildings_and_driveways(self):
+        dg, town = self.dg, self.town
+        road_ok = {"parking": {"SM_Car_Sedan80s", "SM_Car_Wagon80s", "SM_Car_Pickup80s"},
+                   "gutter": {"SM_StormDrain", "SM_TrafficCone", "SM_LeafPile"},
+                   "roadway": {"SM_Manhole"}}
+        for p in self.doc["placements"]:
+            m = self.mods[p["module"]]
+            if m.get("overhead"):
+                continue
+            sx, sy, _ = m["size"]
+            b = m.get("base") or [0, 0, sx, sy]
+            poly = dg.rect_corners(p["centre"][0], p["centre"][1], (b[2] - b[0]) * p["scale"][0] / 2.0,
+                                   (b[3] - b[1]) * p["scale"][1] / 2.0, p["rotation"][1])
+            with self.subTest(module=p["module"], rule=p["rule"], centre=p["centre"]):
+                if p["zone"] in road_ok:
+                    self.assertIn(p["module"], road_ok[p["zone"]])
+                for q in dg.sample_points(poly):
+                    if p["zone"] not in road_ok:
+                        self.assertIsNone(town.in_carriageway(q), "on a carriageway")
+                    self.assertIsNone(town.in_building(q), "inside a lot's building footprint")
+                    if p["zone"] != "driveway":
+                        self.assertIsNone(town.in_driveway(q), "on a driveway")
+
+    def test_street_props_stay_on_their_sidewalk(self):
+        for p in self.doc["placements"]:
+            src = p["source"]
+            if "edge" not in src or p["zone"] not in ("furniture", "frontage", "sidewalk", "curb"):
+                continue
+            e = next(x for x in self.town.edges if x["id"] == src["edge"])
+            hw, sw = e["width"] / 2.0, float(e["sidewalk"])
+            m = self.mods[p["module"]]
+            b = m.get("base") or [0, 0, m["size"][0], m["size"][1]]
+            poly = self.dg.rect_corners(p["centre"][0], p["centre"][1], (b[2] - b[0]) * p["scale"][0] / 2.0,
+                                        (b[3] - b[1]) * p["scale"][1] / 2.0, p["rotation"][1])
+            line = self.town.lines[e["id"]]
+            for q in poly:
+                d = abs(line.project(*q)[0])
+                self.assertGreaterEqual(d, hw - 1.0, (p["module"], p["centre"]))
+                self.assertLessEqual(d, hw + sw + 1.0, (p["module"], p["centre"]))
+
+    def test_wren_street_is_dense(self):
+        doc = self.doc
+        vis = [p for p in doc["placements"] if self.dg.visible(p, 0.7, 15)]
+        props = [p for p in vis if p["layer"] != "surface"]
+        self.assertGreaterEqual(len(vis), self.WREN_MIN_VISIBLE)
+        self.assertGreaterEqual(len(props), self.WREN_MIN_PROPS)
+        have = {p["module"] for p in vis}
+        for mid in ("SM_PostLamp_Acorn", "SM_StreetLight_Cobra", "SM_Hydrant", "SM_TrashCan", "SM_Bench",
+                    "SM_Planter", "SM_NewsBox", "SM_Payphone", "SM_CollectionMailbox", "SM_BikeRack",
+                    "SM_TrafficSignalMast", "SM_StreetNameSign", "SM_Curb", "SM_SidewalkSlab", "SM_Manhole",
+                    "SM_StormDrain", "SM_Car_Sedan80s"):
+            self.assertIn(mid, have)
+        self.assertEqual(doc["scope"]["street"], "wren_street")
+
+    def test_upkeep_bands(self):
+        vis = lambda u, w, pred: sum(1 for p in self.doc["placements"] if self.dg.visible(p, u, w) and pred(p))
+        litter = lambda p: p["layer"] == "clutter"
+        cars = lambda p: p["layer"] == "parking"
+        self.assertGreater(vis(0.15, 70, litter), vis(0.9, 5, litter))
+        self.assertLess(vis(0.15, 70, cars), vis(0.9, 5, cars))
+        tilted = [p for p in self.doc["placements"] if p["rule"].endswith(":tilted")]
+        self.assertTrue(tilted, "low upkeep should lean some poles/signs")
+        for p in tilted:
+            self.assertTrue(abs(p["rotation"][0]) > 1 or abs(p["rotation"][2]) > 1)
+            self.assertIsNotNone(p["show"]["upkeep"][1])
+
+    def test_material_overrides_exist(self):
+        saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = make_unreal_stub()
+        sys.path.insert(0, EDITOR)
+        try:
+            for n in ("ith_common", "ith_make_materials"):
+                sys.modules.pop(n, None)
+            M = importlib.import_module("ith_make_materials")
+            names = {p["name"] for p in M.plan_instances(self.kit, load("art_tokens.json"))}
+            for m in load("kit_street.json")["modules"]:
+                for slot, mi in m.get("materials", {}).items():
+                    self.assertIn(slot, m["slots"], m["id"])
+                    self.assertIn(mi, names, m["id"])
+        finally:
+            sys.path.remove(EDITOR)
+            for n in ("ith_common", "ith_make_materials"):
+                sys.modules.pop(n, None)
+            if saved is None:
+                sys.modules.pop("unreal", None)
+            else:
+                sys.modules["unreal"] = saved
+
+    def test_editor_plan_under_stub(self):
+        script = os.path.join(EDITOR, "ith_dress_street.py")
+        py_compile.compile(script, doraise=True, cfile=os.path.join(tempfile.gettempdir(), "ith_dress_street.pyc"))
+        with open(script, encoding="utf-8") as f:
+            self.assertIn("UNTESTED IN UE", f.read())
+        saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = make_unreal_stub()
+        sys.path.insert(0, EDITOR)
+        try:
+            for n in ("ith_common", "ith_dress_street"):
+                sys.modules.pop(n, None)
+            D = importlib.import_module("ith_dress_street")
+            doc = json.loads(self._clean(self.doc))
+            plan = D.plan_spawn(doc, self.kit)
+            n = sum(len(g["instances"]) for g in plan["groups"])
+            self.assertEqual(n, self.doc["visible_at_preview"])
+            meshes = [g["mesh"] for g in plan["groups"]]
+            self.assertEqual(meshes, sorted(meshes))
+            for g in plan["groups"]:
+                self.assertTrue(g["asset"].startswith("/Game/ItsHistory/World/Kit/"))
+                self.assertTrue(g["label"].startswith("ITH_Dress_wren_street_"))
+                for inst in g["instances"]:
+                    self.assertEqual(len(inst["custom"]), 3)
+            low = D.plan_spawn(doc, self.kit, upkeep=0.1, lot_wear=80, skip_layers=["surface"])
+            self.assertFalse(any(g["module"] in ("SM_Curb", "SM_SidewalkSlab") for g in low["groups"]))
+            a = D.parse_args(["town", "upkeep=0.3", "wear=60", "skip=surface"])
+            self.assertEqual((a["scope"], a["upkeep"], a["lot_wear"], a["skip"]), ("town", 0.3, 60.0, ["surface"]))
+        finally:
+            sys.path.remove(EDITOR)
+            for n in ("ith_common", "ith_dress_street"):
+                sys.modules.pop(n, None)
+            if saved is None:
+                sys.modules.pop("unreal", None)
+            else:
+                sys.modules["unreal"] = saved
+
+
+class ScannedMastersTests(unittest.TestCase):
+    """WLD-06: Megascans surfaces (Data/World/surfaces.json), the import planner and the scanned masters' node plan."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = make_unreal_stub()
+        sys.path.insert(0, EDITOR)
+        for n in ("ith_common", "ith_import_megascans", "ith_scanned_masters"):
+            sys.modules.pop(n, None)
+        cls.IM = importlib.import_module("ith_import_megascans")
+        cls.SM = importlib.import_module("ith_scanned_masters")
+        cls.S = load("surfaces.json")
+        cls.full = {r: {m: {"path": f"/Game/Test/{spec['asset']}/T_{m}", "channel": None} for m in spec["maps"]}
+                    for r, spec in cls.S["roles"].items()}
+
+    @classmethod
+    def tearDownClass(cls):
+        sys.path.remove(EDITOR)
+        for n in ("ith_common", "ith_import_megascans", "ith_scanned_masters"):
+            sys.modules.pop(n, None)
+        if cls.saved is None:
+            sys.modules.pop("unreal", None)
+        else:
+            sys.modules["unreal"] = cls.saved
+
+    def test_scripts_compile_and_marked(self):
+        for s in ("ith_import_megascans.py", "ith_scanned_masters.py"):
+            py_compile.compile(os.path.join(EDITOR, s), doraise=True, cfile=os.path.join(tempfile.gettempdir(), s + "c"))
+            with open(os.path.join(EDITOR, s), encoding="utf-8") as f:
+                self.assertIn("UNTESTED IN UE", f.read())
+
+    def test_surfaces_cover_roles_and_licences(self):
+        S = self.S
+        with open(os.path.join(WORLDART, "LICENSES.md"), encoding="utf-8") as f:
+            lic = f.read()
+        rows = [l for l in lic.splitlines() if l.startswith("| Megascans:")]
+        for slug, a in S["assets"].items():
+            with self.subTest(asset=slug):
+                self.assertTrue(any(f"Megascans: {a['name']} " in r and a["fab_uid"] in r for r in rows),
+                                f"{a['name']} ({a['fab_uid']}) has no row in LICENSES.md")
+                self.assertEqual(a["fab_url"], "https://www.fab.com/listings/" + a["fab_uid"])
+        for role, spec in S["roles"].items():
+            with self.subTest(role=role):
+                a = S["assets"][spec["asset"]]
+                self.assertEqual((spec["name"], spec["fab_uid"]), (a["name"], a["fab_uid"]))
+                self.assertTrue(spec["maps"] and set(spec["maps"]) <= set(self.IM.MAPS))
+                self.assertTrue(spec["fallback"] is None or spec["fallback"] in S["roles"])
+                if a["kind"] == "surface":
+                    self.assertGreater(spec["tile_cm"], 0)
+        for m, spec in S["masters"].items():
+            self.assertIn(m, self.SM.SCANNED_MASTERS)
+            for r in spec["required"] + spec["optional"]:
+                self.assertIn(r, S["roles"], f"{m} references unknown role {r}")
+        # every listed Megascans asset feeds some role, and the roles named in the card are there
+        self.assertEqual({r["asset"] for r in S["roles"].values()}, set(S["assets"]))
+        for r in ("wall_paint_new", "wall_paint_peel", "wood_bare", "brick_new", "brick_worn", "concrete", "roof_shingle",
+                  "metal_rust", "grime_leak_decal", "rain_streak_mask", "moss_soil", "lawn_kept", "soil", "asphalt"):
+            self.assertIn(r, S["roles"])
+
+    def test_zip_and_project_planning(self):
+        IM, S = self.IM, self.S
+        names = {"painted_wooden_facade_vdlmeh0_8k.zip": "PaintedWoodenFacade",
+                 "painted_wooden_planks_x1_4k.zip": "PaintedWoodenPlanks",
+                 "Painted-Planks-2K.zip": "PaintedPlanks",
+                 "tileable_leakage_ab_4k.zip": "TileableLeakage", "leakage_ab_4k.zip": "Leakage",
+                 "lawn_grass_q_2k.zip": "LawnGrass", "grass_lawn_q_2k.zip": "GrassLawn",
+                 "mossy_soil_4k.zip": "MossySoil", "soil_4k.zip": "Soil", "dirty_sidewalk_tiles_4k.zip": "DirtySidewalkTiles",
+                 "industrial_decal_leak_2_4k.zip": "IndustrialDecalLeak02", "unrelated_rock_4k.zip": None}
+        for n, slug in names.items():
+            self.assertEqual(IM.match_asset(n, S), slug, n)
+        members = ["vdlmeh0_8K_Albedo.jpg", "vdlmeh0_8K_Normal.jpg", "vdlmeh0_8K_NormalBump.jpg", "vdlmeh0_8K_Roughness.jpg",
+                   "vdlmeh0_8K_AO.jpg", "vdlmeh0_8K_Displacement.exr", "vdlmeh0_8K_Displacement.jpg", "vdlmeh0_8K_Cavity.jpg",
+                   "vdlmeh0_8K_Gloss.jpg", "vdlmeh0_Preview.png", "vdlmeh0.json"]
+        picked = IM.pick_members(members)
+        self.assertEqual({k: v[0] for k, v in picked.items()},
+                         {"BaseColor": "vdlmeh0_8K_Albedo.jpg", "Normal": "vdlmeh0_8K_Normal.jpg",
+                          "Roughness": "vdlmeh0_8K_Roughness.jpg", "AO": "vdlmeh0_8K_AO.jpg",
+                          "Height": "vdlmeh0_8K_Displacement.jpg", "Cavity": "vdlmeh0_8K_Cavity.jpg"})
+        for n, m in (("x_BaseColor.png", "BaseColor"), ("x_Normal.png", "Normal"), ("x_Roughness.png", "Roughness"),
+                     ("x_AO.png", "AO"), ("x_Displacement.png", "Height"), ("x_Opacity.png", "Opacity")):
+            self.assertEqual(IM.classify_map(n), [(m, None, 3)], n)
+        # texture settings: colour sRGB, normal map, masks linear + grayscale
+        self.assertEqual(IM.texture_settings("BaseColor")["srgb"], True)
+        n = IM.texture_settings("Normal")
+        self.assertEqual((n["srgb"], n["compression"], n["flip_green"]), (False, "TC_NORMALMAP", True))
+        self.assertFalse(IM.texture_settings("Normal", flip_green=False)["flip_green"])
+        for m in ("Roughness", "AO", "Height", "Cavity", "Opacity"):
+            st = IM.texture_settings(m)
+            self.assertEqual((st["srgb"], st["compression"]), (False, "TC_GRAYSCALE"), m)
+        self.assertEqual(IM.sampler_type_name("TC_NORMALMAP", False), "SAMPLERTYPE_NORMAL")
+        self.assertEqual(IM.sampler_type_name("TC_GRAYSCALE", False), "SAMPLERTYPE_LINEAR_GRAYSCALE")
+        self.assertEqual(IM.sampler_type_name("TC_MASKS", False, True), "SAMPLERTYPE_VIRTUAL_MASKS")
+        self.assertEqual(IM.sampler_type_name("TC_DEFAULT", True), "SAMPLERTYPE_COLOR")
+        # containers: the resolution nearest at/above the cap wins
+        plans = IM.plan_containers([("/d/painted_wooden_facade_v_8k.zip", members, ""),
+                                    ("/d/painted_wooden_facade_v_4k.zip", [m.replace("8K", "4K") for m in members], ""),
+                                    ("/d/painted_wooden_facade_v_1k.zip", [m.replace("8K", "1K") for m in members], ""),
+                                    ("/d/vdlmeh0.zip", ["vdlmeh0_2K_Albedo.jpg"], "Flaked Paint Wall vdlmeh0")], S, 4096)
+        self.assertEqual(plans["PaintedWoodenFacade"]["container"], "/d/painted_wooden_facade_v_4k.zip")
+        self.assertIn("FlakedPaintWall", plans)    # named only by the json inside the zip
+        # project: Fab plugin layout with packed ORDp, and our own imports winning
+        tex = ["/Game/Fab/Megascans/Surfaces/Flaked_Paint_Wall_ub3/Textures/T_ub3_4K_B",
+               "/Game/Fab/Megascans/Surfaces/Flaked_Paint_Wall_ub3/Textures/T_ub3_4K_N",
+               "/Game/Fab/Megascans/Surfaces/Flaked_Paint_Wall_ub3/Textures/T_ub3_4K_ORDp",
+               "/Game/Fab/Megascans/Surfaces/Soil/Mossy_Soil_k2/T_k2_2K_D",
+               "/Game/ItsHistory/World/Textures/Megascans/FlakedPaintWall/T_ITH_FlakedPaintWall_Normal"]
+        found = IM.plan_project(tex, S)
+        self.assertEqual(found["FlakedPaintWall"]["Height"], {"path": tex[2], "channel": "b"})
+        self.assertEqual(found["FlakedPaintWall"]["Normal"]["path"], tex[4])
+        self.assertIn("MossySoil", found)
+        self.assertNotIn("Soil", found)
+        # roles resolve with fallbacks; a master's report lists its missing required roles
+        by_asset = {"PaintedWoodenFacade": {m: {"path": "p", "channel": None} for m in ("BaseColor", "Normal", "Roughness", "Height")},
+                    "BrickWallWorn": {m: {"path": "b", "channel": None} for m in ("BaseColor", "Normal", "Roughness", "Height")}}
+        res = IM.resolve_roles(S, by_asset)
+        self.assertEqual(res["wall_paint_new"]["from"], "wall_paint_new")   # AO/Cavity optional
+        self.assertEqual(res["trim_paint"]["from"], "wall_paint_new")
+        self.assertEqual(res["brick_new"]["from"], "brick_worn")
+        self.assertNotIn("roof_shingle", res)
+        rep = IM.report(S, by_asset, res, {})
+        self.assertFalse(rep["masters"]["M_ITH_Building"]["scanned"])
+        self.assertIn("wall_paint_peel", rep["masters"]["M_ITH_Building"]["missing_required"])
+        with tempfile.TemporaryDirectory() as d:
+            import zipfile
+            with zipfile.ZipFile(os.path.join(d, "soil_q_2k.zip"), "w") as z:
+                z.writestr("q_2K_Albedo.jpg", b"x")
+            self.assertEqual([(os.path.basename(a), b) for a, b, _ in IM.scan_drop_dir(d)], [("soil_q_2k.zip", ["q_2K_Albedo.jpg"])])
+
+    def test_master_node_plans(self):
+        SM, S = self.SM, self.S
+        for name in SM.SCANNED_MASTERS:
+            with self.subTest(master=name):
+                spec = S["masters"][name]
+                plan = SM.plan_master(name, self.full, S)
+                reach = plan.reachable_params(plan.outputs)
+                for p in SM.REQUIRED_PARAMS + (SM.SCANNED_TAG,):
+                    self.assertIn(p, reach, f"{name} lost parameter {p}")
+                roles = plan.roles()
+                self.assertTrue(roles <= set(S["roles"]))
+                self.assertTrue(roles <= set(spec["required"] + spec["optional"]), roles - set(spec["required"] + spec["optional"]))
+                self.assertTrue(set(spec["required"]) <= plan.reachable_roles(plan.outputs))
+                texs = [n for n in plan.nodes if n["cls"] == "MaterialExpressionTextureSampleParameter2D"]
+                self.assertTrue(all(n["props"]["sampler_source"] == SM.SHARED_SAMPLER for n in texs))
+                self.assertLessEqual(len(texs), 64)
+                names = [n["props"]["parameter_name"] for n in texs]
+                self.assertEqual(len(names), len(set(names)), "one sampler per texture/tile")
+                self.assertTrue(set(plan.outputs) >= {"base", "rough", "normal", "ao"})
+                # instance colours really reach the colour output (not only the zero-weight "keep" sum)
+                self.assertIn("BaseColor", plan.reachable_params({"base": plan.outputs["base"]}))
+                if name != "M_ITH_Ground":
+                    self.assertIn("mask", plan.outputs)   # break-away / roof holes stay masked
+                # only the required roles: still builds, optional ones fall back to constants
+                only = {r: self.full[r] for r in spec["required"]}
+                self.assertEqual(SM.missing_required(name, only, S), [])
+                lean = SM.plan_master(name, only, S)
+                self.assertTrue(lean.roles() <= set(spec["required"]))
+                self.assertTrue(set(SM.REQUIRED_PARAMS) <= lean.reachable_params(lean.outputs))
+                self.assertEqual(SM.missing_required(name, {}, S), spec["required"])
+                self.assertNotEqual(SM.signature(name, only, S), SM.signature(name, self.full, S))
+
+    def test_house_hook_skips_and_keeps_placeholders(self):
+        repo = os.path.abspath(os.path.join(WORLDART, "..", ".."))
+        scripts = os.path.join(repo, "Game", "Scripts")
+        sys.path.insert(0, scripts)
+        old = os.environ.get("ITH_SCANNED")
+        try:
+            sys.modules.pop("ith_world_house", None)
+            H = importlib.import_module("ith_world_house")
+            os.environ["ITH_SCANNED"] = "0"
+            self.assertEqual(H.build_scanned_masters(), set())
+            for n, spec in self.SM.SCANNED_MASTERS.items():
+                self.assertEqual(spec, H.MASTERS[n], "scanned and placeholder masters share defaults")
+            self.assertEqual(H.PLACEHOLDER_TAG, "Placeholder4")
+        finally:
+            sys.path.remove(scripts)
+            sys.modules.pop("ith_world_house", None)
+            if old is None:
+                os.environ.pop("ITH_SCANNED", None)
+            else:
+                os.environ["ITH_SCANNED"] = old
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class InteriorKitTests(unittest.TestCase):
+    """WLD-08: House A interior pieces (kit_interior.json / kit_interior.py) line up with the grid and the
+    exterior kit, the doorway is passable, stairs rise one storey with uniform in-code risers, glbs are valid."""
+    IDS = ["SM_Wall_Interior_1x1", "SM_Wall_InteriorDoorway_1x1", "SM_Floor_Interior_1x1", "SM_Stairs_L"]
+    MAX_RISER, MIN_GOING = 19.0, 25.0
+    DOOR_W, DOOR_H = 80.0, 200.0
+
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = load("kit.json")
+        cls.grid = cls.kit["grid"]
+        cls.mods = {m["id"]: m for m in cls.kit["modules"]}
+        cls.tmp = tempfile.mkdtemp(prefix="ith_interior_")
+        cls.meshes = {}  # mesh name -> (module id, variant, doc, prims)
+        for mid in cls.IDS + ["SM_Stairs_1x1"]:
+            mod = cls.mods[mid]
+            for var in [None] + list(mod.get("variants", [])):
+                name = mid if var is None else kitgen.variant_mesh_name(mid, var)
+                m = kitgen.build_module(mod, var if var else (mod.get("variants") or [None])[0])
+                path = os.path.join(cls.tmp, name + ".glb")
+                kitgen.write_glb(m, path)
+                doc, prims = validate_glb(path)
+                cls.meshes[name] = (mid, var, doc, prims)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def tris(self, name, slots=None):
+        """[(tri UE cm (k,3,3), normals UE (k,3))] for a mesh, optionally limited to slots."""
+        _, _, _, prims = self.meshes[name]
+        ts, ns = [], []
+        for p in prims.values():
+            if slots and p["material"] not in slots:
+                continue
+            ue = kitgen.gltf_to_ue_points(p["pos"].astype(np.float64))
+            ts.append(ue[p["idx"].reshape(-1, 3)])
+            ns.append(p["nrm"][p["idx"].reshape(-1, 3)][:, 0][:, [0, 2, 1]].astype(np.float64))
+        return np.concatenate(ts), np.concatenate(ns)
+
+    def test_registered_and_slots(self):
+        self.assertIn("kit_interior.json", self.kit["module_files"])
+        for mid in self.IDS:
+            self.assertIn(mid, kitgen.BUILDERS)
+        self.assertIn("Plaster", self.kit["material_slots"])
+        self.assertIn("Plaster", kitgen.SLOT_PREVIEW)
+
+    def test_grid_alignment(self):
+        g = self.grid
+        cell, storey, snap, wall_t = g["cell"], g["storey"], g["snap"], g["wall_thickness"]
+        ext_wall = self.mods["SM_Wall_Solid_1x1"]["size"]
+        ext_floor = self.mods["SM_Floor_1x1"]["size"]
+        for mid in ("SM_Wall_Interior_1x1", "SM_Wall_InteriorDoorway_1x1"):
+            self.assertEqual(self.mods[mid]["size"], [wall_t, cell, storey], mid)
+            self.assertEqual(self.mods[mid]["size"][1:], ext_wall[1:], f"{mid} must line up with exterior walls")
+        self.assertEqual(self.mods["SM_Floor_Interior_1x1"]["size"], [cell, cell, ext_floor[2]],
+                         "interior floor must stack like SM_Floor_1x1")
+        sx, sy, sz = self.mods["SM_Stairs_L"]["size"]
+        self.assertEqual((sx % cell, sy % cell, sz % snap), (0, 0, 0))
+        self.assertEqual(self.mods["SM_Stairs_L"]["stair"]["rise"], storey)
+        interior = load("kit_interior.json")["interior"]
+        self.assertEqual(interior["ceiling_z"], storey - ext_floor[2])
+        self.assertEqual(interior["wall_module"], wall_t)
+
+    def test_glbs_valid_and_in_bounds(self):
+        for name, (mid, var, doc, prims) in self.meshes.items():
+            mod = self.mods[mid]
+            size = np.array(mod["size"], dtype=float)
+            with self.subTest(mesh=name):
+                ue, _ = self.tris(name)
+                lo, hi = ue.reshape(-1, 3).min(0), ue.reshape(-1, 3).max(0)
+                self.assertTrue(np.all(lo >= -0.01) and np.all(hi <= size + 0.01), (lo, hi, size))
+                slots = [mt["name"] for mt in doc["materials"]]
+                self.assertTrue(set(slots) <= set(mod["slots"]), slots)
+                if var is None:
+                    self.assertEqual(slots, mod["slots"])
+                    np.testing.assert_allclose(lo, 0.0, atol=0.01)
+                    np.testing.assert_allclose(hi, size, atol=0.01)
+                self.assertEqual(doc["asset"]["copyright"], "Apoth/TP")
+
+    def test_floor_variants_fill_the_cell(self):
+        for var in self.mods["SM_Floor_Interior_1x1"]["variants"]:
+            name = kitgen.variant_mesh_name("SM_Floor_Interior_1x1", var)
+            ue, n = self.tris(name, ("Floor",))
+            top = ue[n[:, 2] > 0.999]
+            with self.subTest(variant=var):
+                self.assertAlmostEqual(float(top[..., 2].max()), 20.0, places=2)
+                pts = top.reshape(-1, 3)
+                np.testing.assert_allclose(pts[:, :2].min(0), 0.0, atol=1.0)
+                np.testing.assert_allclose(pts[:, :2].max(0), 300.0, atol=1.0)
+
+    def test_doorway_passable(self):
+        for var in self.mods["SM_Wall_InteriorDoorway_1x1"]["variants"]:
+            name = kitgen.variant_mesh_name("SM_Wall_InteriorDoorway_1x1", var)
+            ue, _ = self.tris(name)
+            lo, hi = ue.min(axis=1), ue.max(axis=1)
+            # the closed leaf and its hardware (fully inside the jamb, on the leaf line) swing out of the way
+            leaf = (lo[:, 1] > 107.4) & (hi[:, 1] < 192.6) & (lo[:, 0] > 4.9) & (hi[:, 0] < 15.1) & (lo[:, 2] < 206)
+            keep = ~leaf if var == "door" else np.ones(len(ue), bool)
+            with self.subTest(variant=var):
+                band = keep & (hi[:, 2] > 1.0) & (lo[:, 2] < self.DOOR_H) & (hi[:, 1] > 60) & (lo[:, 1] < 240)
+                cy = 0.5 * (lo[:, 1] + hi[:, 1])
+                left = hi[band & (cy < 150), 1].max()
+                right = lo[band & (cy > 150), 1].min()
+                self.assertFalse(np.any(band & (lo[:, 1] < 150) & (hi[:, 1] > 150)), "something spans the opening")
+                self.assertGreaterEqual(right - left, self.DOOR_W, (left, right))
+                over = keep & (hi[:, 1] > 150 - self.DOOR_W / 2) & (lo[:, 1] < 150 + self.DOOR_W / 2) & (hi[:, 2] > 1.0)
+                self.assertGreaterEqual(lo[over, 2].min(), self.DOOR_H)
+
+    def stair_levels(self, name):
+        """Tread/landing top levels: [(z, (xmin, ymin), (xmax, ymax))] from upward Floor faces."""
+        ue, n = self.tris(name, ("Floor",))
+        up = ue[n[:, 2] > 0.999]
+        z = np.round(up[:, 0, 2], 2)
+        out = []
+        for lv in sorted(set(z.tolist())):
+            pts = up[z == lv].reshape(-1, 3)
+            out.append((lv, pts[:, :2].min(0), pts[:, :2].max(0)))
+        return out
+
+    def test_stairs_rise_one_storey_within_code(self):
+        storey = float(self.grid["storey"])
+        for name in ("SM_Stairs_L", "SM_Stairs_L_Wall", "SM_Stairs_L_Open", "SM_Stairs_1x1"):
+            with self.subTest(mesh=name):
+                lv = self.stair_levels(name)
+                z = np.array([0.0] + [l[0] for l in lv] + [storey])
+                risers = np.diff(z)
+                self.assertTrue(np.all(np.abs(risers - risers.mean()) < 0.05), risers)
+                self.assertLessEqual(risers.max(), self.MAX_RISER)
+                self.assertAlmostEqual(float(risers.sum()), storey, places=2)
+                if name.startswith("SM_Stairs_L"):
+                    st = self.mods["SM_Stairs_L"]["stair"]
+                    self.assertEqual(len(risers), st["risers"])
+                    self.assertAlmostEqual(float(risers.mean()), st["riser_cm"], places=2)
+                for (za, a0, a1), (zb, b0, b1) in zip(lv, lv[1:]):
+                    depth = min(a1 - a0)  # walkable depth of each tread top (landing: its smaller side)
+                    self.assertGreaterEqual(depth, self.MIN_GOING, (za, a0, a1))
+                    step = max(np.abs(b0 - a0).max(), np.abs(b1 - a1).max())
+                    self.assertGreaterEqual(step, self.MIN_GOING, (za, zb))
+
+    def test_stairs_l_layout_and_headroom(self):
+        st = self.mods["SM_Stairs_L"]["stair"]
+        storey, floor_t = self.grid["storey"], self.mods["SM_Floor_1x1"]["size"][2]
+        for name in ("SM_Stairs_L_Wall", "SM_Stairs_L_Open"):
+            with self.subTest(mesh=name):
+                lv = self.stair_levels(name)
+                # going between flight treads matches the data
+                g = [abs(b[1][1] - a[1][1]) for a, b in zip(lv[:7], lv[1:8])]
+                np.testing.assert_allclose(g, st["going_cm"], atol=0.05)
+                # last tread ends at the arrival face; nothing of the stair occupies the floor slab over cell 0
+                self.assertAlmostEqual(float(lv[-1][2][0]), st["arrival"]["x"], places=2)
+                ue, _ = self.tris(name)
+                lo, hi = ue.min(axis=1), ue.max(axis=1)
+                slab = (hi[:, 2] > storey - floor_t + 0.01) & (lo[:, 1] < 300 - 0.01)
+                self.assertFalse(np.any(slab), "geometry where the floor above cell 0 goes")
+                # headroom under that floor for every tread in cell 0
+                tops = [l[0] for l in lv if l[1][1] < 300]
+                self.assertGreaterEqual(storey - floor_t - max(tops), 200.0)
+
+    def test_plaster_and_variant_materials_planned(self):
+        saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = make_unreal_stub()
+        sys.path.insert(0, EDITOR)
+        try:
+            for n in ("ith_common", "ith_make_materials"):
+                sys.modules.pop(n, None)
+            M = importlib.import_module("ith_make_materials")
+            plans = {p["name"]: p for p in M.plan_instances(self.kit, load("art_tokens.json"))}
+            self.assertEqual(plans["MI_ITH_Plaster"]["layer"], "paint")
+            self.assertIsNotNone(plans["MI_ITH_Plaster"]["color"])
+            vm = self.mods["SM_Floor_Interior_1x1"]["variant_materials"]
+            for var in self.mods["SM_Floor_Interior_1x1"]["variants"]:
+                self.assertIn(vm[var], plans, var)
+        finally:
+            sys.path.remove(EDITOR)
+            for n in ("ith_common", "ith_make_materials"):
+                sys.modules.pop(n, None)
+            if saved is None:
+                sys.modules.pop("unreal", None)
+            else:
+                sys.modules["unreal"] = saved

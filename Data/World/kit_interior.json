@@ -1,0 +1,30 @@
+{
+ "_doc": "Interior kit for House A (WLD-08, for Interiors' INT-01). Merged into kit.json via module_files. Builders: SourceArt/World/Tools/kit_interior.py. Same grid as the building kit (cell 300, storey 300, pivot bottom-left-back, UE axes). Walls are 20 cm modules like the exterior walls (12 cm plaster core centred at X 4..16, baseboard/casing/crown on both faces); floors are 20 cm like SM_Floor_1x1 (top = storey line, underside = ceiling of the room below at storey - 20). Snapping rules: SourceArt/World/Docs/BuildingKit.md 'Interior pieces (WLD-08)'.",
+ "material_slots": {
+  "Plaster": {"master": "M_ITH_Building", "layer": "paint|stucco", "_use": "interior wall and ceiling finish (painted drywall / plaster); palette from siding pastels and trim white"}
+ },
+ "interior": {
+  "wall_module": 20,
+  "wall_core": [4, 16],
+  "ceiling_z": 280,
+  "floor_thickness": 20,
+  "door_clear_cm": {"width": 86, "height": 208, "y": [107, 193]},
+  "_placement": "Partitions sit centred on a cell line: module X = line - 10 (core faces at line -/+ 6). Floors at Z = storey_base - 20 (ground storey: plinth - 19, 1 cm proud of the plinth top)."
+ },
+ "modules": [
+  {"id": "SM_Wall_Interior_1x1", "size": [20, 300, 300], "slots": ["Plaster", "Trim"], "variants": ["plain", "chair_rail"],
+   "use": "Interior partition: 12 cm plaster core, baseboard and crown moulding (under the 280 cm ceiling) on both faces; Z 280..300 hides inside the floor above. chair_rail = 80s dining-room rail at 84-92 cm."},
+  {"id": "SM_Wall_InteriorDoorway_1x1", "size": [20, 300, 300], "slots": ["Plaster", "Trim", "Metal"], "variants": ["door", "open"],
+   "use": "Partition with a cased opening at Y 105..195 (rough 90 x 210, clear 86 x 208 inside the jamb lining). door = closed six-panel leaf on the stop line (X 8..12), knob on the +Y side, hinges on the -Y jamb; open = cased opening only."},
+  {"id": "SM_Floor_Interior_1x1", "size": [300, 300, 20], "slots": ["Floor", "Wood", "Plaster"], "variants": ["wood", "carpet", "tile", "linoleum"],
+   "use": "Interior floor cell: finish (Floor slot, Z 18..20) on plywood subfloor and joists at 40 cm centres along Y (Wood), ceiling board underneath (Plaster). Tiles seamlessly in X and Y.",
+   "variant_materials": {"_doc": "Suggested MI for the Floor slot per variant (finish materials); Interiors may override.",
+                         "wood": "MI_ITH_Wood_Wood_Fresh", "carpet": "MI_ITH_Fabric_Siding_Sage", "tile": "MI_ITH_Floor_Masonry_Stone", "linoleum": "MI_ITH_Fabric_Siding_Butter"}},
+  {"id": "SM_Stairs_L", "size": [300, 600, 400], "slots": ["Trim", "Floor", "Metal"], "variants": ["wall", "open"],
+   "use": "L stair in a 1 x 2 cell strip: flight 1 +Y along the back wall (X 0..100) from Y 271, quarter landing X 0..100 Y 500..600, flight 2 +X along the end wall arriving at X 300 onto the next cell's floor. Upper storey: cell Y 0..300 keeps its floor, cell Y 300..600 is the well (fascia + gallery guard included, Z 280..400). wall = walls at X 0 and Y 600 (skirt boards, wall rails); open = balustrades on every side.",
+   "stair": {"rise": 300, "risers": 17, "riser_cm": 17.647, "going_cm": 28.571, "flight_width_cm": 100,
+             "flights": [8, 7], "first_riser_y": 271.429, "landing": {"x": [0, 100], "y": [500, 600]},
+             "arrival": {"face": "+X", "x": 300, "y": [500, 600]}, "well_cells": [[0, 1]], "floored_cells_above": [[0, 0]],
+             "headroom_min_cm": 244}}
+ ]
+}
