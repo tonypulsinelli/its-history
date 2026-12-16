@@ -177,6 +177,16 @@ lots by name; the graph only has to make that trip look right.
    the landscape was built from an older plan. Their slots are Road, Curb, Sidewalk, Verge, Path, BridgeDeck,
    Water and Falls, ready for World art's materials. The UE Water plugin (spline river
    with flow) can replace the water mesh later; that needs Slice to enable the plugin.
+   **Water material** (TWN-13): `Game/Scripts/ith_town_water.py` builds
+   `/Game/ItsHistory/Town/Materials/MPC_ITH_Water` and the materials `M_ITH_Town_River`
+   (slot Water: river, plunge pool, quarry lake) and `M_ITH_Town_Falls` (slot Falls),
+   and sets them on the water mesh; `ith_town_streets` sets them again after each
+   re-import. The MPC holds Lighting's water model (`ihl::evaluateWater`): scalars
+   RiverLevel, RiverSpeed, Turbidity, Ripple, RiverIce, FallsFlow, FallsIce, Icicles and
+   the vector Tint, defaulting to a summer afternoon. RiverLevel raises or drops the
+   calm water by up to 0.6 m; RiverIce grows ice in from the banks, because the water
+   mesh's UV V is metres in from its edge (the edge runs 2 m under the banks) and U is
+   metres downstream.
 3. **One persistent map owned by Slice** (World Partition). Each district is a Level
    Instance the Town studio owns under `Game/Content/ItsHistory/Town/Levels/`, path in
    `levels.json`. Slice loads them from that list; two studios never edit one `.umap`.

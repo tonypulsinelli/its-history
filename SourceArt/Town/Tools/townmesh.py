@@ -12,6 +12,8 @@ Builds, from Data/Town/roads.json and the plan's terrain and river:
 
 Material slots (World art can swap the placeholder materials by slot name):
 Road, Curb, Sidewalk, Verge, Path, BridgeDeck, Water, Falls.
+Water UVs: U = metres downstream (world X on the quarry lake), V = metres in from the
+mesh's edge (0 under the banks); Editor/ith_town_water.py's ice reads V.
 
 Units: written as glTF metres, Y up; Unreal's importer maps glTF (x, y, z) to UE (X, Z, Y)
 (same convention as SourceArt/World/Tools/kitgen.py), so the meshes import at world
@@ -90,14 +92,15 @@ class Mesh:
                 tris.append((a, d, cc))
                 hints.append(h)
 
-    def fan(self, slot, centre, ring, hint=(0, 0, 1)):
+    def fan(self, slot, centre, ring, hint=(0, 0, 1), centre_uv=None, ring_uvs=None):
+        """Triangle fan. UVs default to world (x, y) metres."""
         pos, uv, tris, hints = self._slot(slot)
         base = len(pos)
         pos.append(centre)
-        uv.append((centre[0], centre[1]))
-        for p in ring:
+        uv.append(centre_uv if centre_uv is not None else (centre[0], centre[1]))
+        for i, p in enumerate(ring):
             pos.append(p)
-            uv.append((p[0], p[1]))
+            uv.append(ring_uvs[i] if ring_uvs is not None else (p[0], p[1]))
         n = len(ring)
         for i in range(n):
             tris.append((base, base + 1 + i, base + 1 + (i + 1) % n))
@@ -543,7 +546,9 @@ class Builder:
             z = self.terrain.river_surface(p)
             rows.append([(p[0] + left[0] * hw, p[1] + left[1] * hw, z), (p[0], p[1], z),
                          (p[0] - left[0] * hw, p[1] - left[1] * hw, z)])
-            uvs.append([(along, hw), (along, 0.0), (along, -hw)])
+            # Water UVs: U = metres along the river, V = metres in from the mesh edge
+            # (0 under the banks, hw mid-stream). M_ITH_Town_River grows ice in from V 0.
+            uvs.append([(along, 0.0), (along, hw), (along, 0.0)])
         # split rows into calm water and the Falls (where the surface drops steeply)
         calm, falls = [], []
         for i in range(len(rows) - 1):
@@ -562,8 +567,9 @@ class Builder:
         _, hw = self.terrain.river_dist((cx, crest))
         zp = self.terrain.river_surface((cx, foot - 1.0))
         xa, xb = cx - hw - 2.0, cx + hw + 2.0
-        rows = [[(xa, y, zp), (xb, y, zp)] for y in (foot, back)]
-        self.water_mesh.strip("Water", rows, [[(xa, y), (xb, y)] for _, y, _ in [r[0] for r in rows]], (0.0, 0.0, 1.0))
+        rows = [[(xa, y, zp), (cx, y, zp), (xb, y, zp)] for y in (foot, back)]
+        self.water_mesh.strip("Water", rows, [[(y, 0.0), (y, hw + 2.0), (y, 0.0)] for y in (foot, back)],
+                              (0.0, 0.0, 1.0))
 
     def build_lakes(self):
         for w in self.gen.plan.get("water", []):
@@ -580,7 +586,9 @@ class Builder:
                     k += 0.02
                 k = min(k + 0.04, 1.3)
                 ring.append((cx + rx * k * math.cos(a), cy + ry * k * math.sin(a), z))
-            self.water_mesh.fan("Water", (cx, cy, z), ring)
+            # V = metres in from the edge (0 on the ring, the radius at the centre)
+            self.water_mesh.fan("Water", (cx, cy, z), ring, centre_uv=(cx, min(rx, ry)),
+                                ring_uvs=[(p[0], 0.0) for p in ring])
 
     def run(self):
         self.junction_radii()
