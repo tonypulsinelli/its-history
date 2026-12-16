@@ -18,10 +18,11 @@ For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
      bounds: full body and face, from two sides 90 degrees apart (we don't
      know yet which way the preview actor faces);
   4. closes the asset editor, which removes the preview actor.
-Lighting: a sun, sky atmosphere and a real-time sky light, in our own scratch
-level /Game/ItsHistory/Characters/Scratch/L_ITH_Portraits (made or reused and
-cleared; if it can't be opened, nothing is done, so the game's maps are never
-touched). PNGs go to $ITH_RUNNER_OUT/Characters/portraits (else
+Lighting: the open world's own sun, or (if it has none) a sun, sky atmosphere
+and real-time sky light that the script adds. It never creates, loads or saves
+a level (a level switch crashes this editor), works ITH_PORTRAIT_Z cm (default
+100000) above the open world's origin, and removes what it spawned. Run the
+editor with -unattended so quitting never asks to save the open map. PNGs go to $ITH_RUNNER_OUT/Characters/portraits (else
 Game/Saved/ITH/Characters/portraits). Report portraits.json; last line:
 ITH_CHR_PORTRAITS=<shots written>/<shots planned> <report path>.
 """
@@ -42,7 +43,7 @@ DEFAULT = ["MHC_ITH_Edie_8", "MHC_ITH_Edie_72", "MHC_ITH_Lena_8", "MHC_ITH_Lena_
            "MHC_ITH_Ivo_8", "MHC_ITH_Ivo_72", "MHC_ITH_Otis_8", "MHC_ITH_Otis_72",
            "MHC_ITH_Cleo_45", "MHC_ITH_Dev_45"]
 SHOTS = [("body", 0.0), ("face", 0.0), ("body", 90.0), ("face", 90.0)]
-LEVEL = "/Game/ItsHistory/Characters/Scratch/L_ITH_Portraits"
+RIG_Z = int(os.environ.get("ITH_PORTRAIT_Z", "100000"))   # cm above the open world's origin
 FOV = 30.0
 
 
@@ -121,6 +122,7 @@ class Job:
         self.task = None
         self.task_ticks = 0
         self.finished = False
+        self.spawned = []
         self.start = time.time()
         self.timeout = float(os.environ.get("ITH_PORTRAIT_TIMEOUT", "900"))
         self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "90"))
@@ -130,34 +132,23 @@ class Job:
 
     # -- setup -------------------------------------------------------------
     def setup(self):
-        """Our own scratch level, never the game's maps: create it, or load it
-        if an earlier run made it (and clear it). Returns False if neither works."""
-        les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-        ok = False
-        try:
-            if unreal.EditorAssetLibrary.does_asset_exist(LEVEL):
-                ok = les.load_level(LEVEL)
-                if ok:
-                    for a in self.actors.get_all_level_actors():
-                        self.actors.destroy_actor(a)
-            else:
-                # new_level can't save into a folder that doesn't exist yet (PC, 16 Dec)
-                unreal.EditorAssetLibrary.make_directory(LEVEL.rsplit("/", 1)[0])
-                ok = les.new_level(LEVEL)
-                if not ok or not self.in_our_level():
-                    C.warn("new_level failed; trying new_blank_map + save_map")
-                    world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
-                    ok = bool(world) and unreal.EditorLoadingAndSavingUtils.save_map(world, LEVEL)
-        except Exception as exc:  # noqa: BLE001
-            C.warn("level: %s" % exc)
-        if not ok or not self.in_our_level():
-            C.warn("could not open %s; no portraits (the game's maps are left alone)" % LEVEL)
-            return False
-        for cls, loc, rot in ((unreal.DirectionalLight, (0, 0, 500), (-35.0, -40.0, 0.0)),
-                              (unreal.SkyAtmosphere, (0, 0, 0), (0.0, 0.0, 0.0)),
-                              (unreal.SkyLight, (0, 0, 300), (0.0, 0.0, 0.0))):
+        """Never creates, loads or saves a level: switching levels in this
+        editor crashes ("World Memory Leaks", MassEntity keeps the old world;
+        PC, 16 Dec). Works in whatever world is open, RIG_Z cm up and out of
+        the way, adds a sun, sky and sky light only if the world has no
+        directional light, and removes everything it spawned at the end."""
+        world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+        C.log("portraits in the open world %s at z=%d (not saved)" %
+              (world.get_path_name() if world else None, RIG_Z))
+        have_sun = any(isinstance(a, unreal.DirectionalLight) for a in self.actors.get_all_level_actors())
+        lights = [] if have_sun else [
+            (unreal.DirectionalLight, (0, 0, RIG_Z + 500), (-35.0, -40.0, 0.0)),
+            (unreal.SkyAtmosphere, (0, 0, 0), (0.0, 0.0, 0.0)),
+            (unreal.SkyLight, (0, 0, RIG_Z + 300), (0.0, 0.0, 0.0))]
+        for cls, loc, rot in lights:
             try:
                 a = self.actors.spawn_actor_from_class(cls, unreal.Vector(*loc), rotator(rot))
+                self.spawned.append(a)
                 if cls is unreal.DirectionalLight:
                     comp = a.get_component_by_class(unreal.DirectionalLightComponent)
                     comp.set_editor_property("atmosphere_sun_light", True)
@@ -167,8 +158,9 @@ class Job:
                     comp.set_editor_property("real_time_capture", True)
             except Exception as exc:  # noqa: BLE001
                 C.warn("light %s: %s" % (cls, exc))
-        self.camera = self.actors.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(300, 0, 100),
+        self.camera = self.actors.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(300, 0, RIG_Z + 100),
                                                          rotator((0.0, 180.0, 0.0)))
+        self.spawned.append(self.camera)
         try:
             cc = self.camera.get_component_by_class(unreal.CameraComponent)
             cc.set_editor_property("field_of_view", FOV)
@@ -177,13 +169,13 @@ class Job:
             C.warn("camera: %s" % exc)
         return True
 
-    def in_our_level(self):
-        try:
-            world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-            return world is not None and world.get_path_name().split(".", 1)[0] == LEVEL
-        except Exception as exc:  # noqa: BLE001
-            C.warn("which level: %s" % exc)
-            return False
+    def remove_spawned(self):
+        for a in self.spawned:
+            try:
+                self.actors.destroy_actor(a)
+            except Exception:  # noqa: BLE001
+                pass
+        self.spawned = []
 
     # -- per character ----------------------------------------------------
     def open_next(self):
@@ -203,7 +195,7 @@ class Job:
         try:
             self.editors.open_editor_for_assets(assets=[self.character])
             self.actor = self.sub.spawn_meta_human_actor(character=self.character)
-            self.actor.set_actor_location_and_rotation(unreal.Vector(0, 0, 0), rotator((0.0, 0.0, 0.0)), False, True)
+            self.actor.set_actor_location_and_rotation(unreal.Vector(0, 0, RIG_Z), rotator((0.0, 0.0, 0.0)), False, True)
         except Exception as exc:  # noqa: BLE001
             C.warn("%s: spawn: %s" % (name, exc))
             r["error"] = str(exc)
@@ -301,11 +293,7 @@ class Job:
         line = "ITH_CHR_PORTRAITS=%d/%d %s" % (written, planned, path)
         print(line)
         C.log(line)
-        if self.in_our_level():  # a saved level means no "save changes?" prompt on quit
-            try:
-                unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
-            except Exception as exc:  # noqa: BLE001
-                C.warn("save level: %s" % exc)
+        self.remove_spawned()   # the open world is never saved
         if os.environ.get("ITH_PORTRAIT_NO_QUIT") != "1":
             unreal.SystemLibrary.quit_editor()
 
