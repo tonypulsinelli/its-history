@@ -1,6 +1,6 @@
 # Modular building kit (WLD-02)
 
-*A game by Apoth/TP.* Contract: `../Data/kit.json`. Placeholders: `python3 SourceArt/World/Tools/kitgen.py`
+*A game by Apoth/TP.* Contract: `../../../Data/World/kit.json`. Placeholders: `python3 SourceArt/World/Tools/kitgen.py`
 (42 .glb files, tested). Final meshes replace placeholders **with the same names, sizes, pivots and
 material slots**, so recipes and actors never change.
 

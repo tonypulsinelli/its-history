@@ -1,6 +1,6 @@
 # Decay dressing with PCG (WLD-05)
 
-*A game by Apoth/TP.* Rules: `../Data/decay_rules.json`. Materials handle the continuous look (Materials.md);
+*A game by Apoth/TP.* Rules: `../../../Data/World/decay_rules.json`. Materials handle the continuous look (Materials.md);
 PCG adds and removes **things**: grass, weeds, ivy, junk, rubble, meadow.
 
 ## Graph: PCG_ITH_LotDecay

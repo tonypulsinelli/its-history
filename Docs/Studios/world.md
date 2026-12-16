@@ -3,7 +3,7 @@
 *It's History, a game by Apoth/TP.* Owns `SourceArt/World/` and `Game/Content/ItsHistory/World/`.
 
 - Art bible: [SourceArt/World/Docs/ArtBible.md](../../SourceArt/World/Docs/ArtBible.md)
-- Contract data (palette, Wear stages, life grades, kit, decay rules, lighting): `SourceArt/World/Data/`
+- Contract data (palette, Wear stages, life grades, kit, decay rules, lighting): `Data/World/`
 - Tools and tests: `python3 -m unittest discover SourceArt/World/Tools/tests`
 - Unreal editor scripts: `SourceArt/World/Editor/` (untested in UE until the PC runner, OPS-04)
 - Look-dev page: `SourceArt/World/Preview/index.html` (open in a browser)

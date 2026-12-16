@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """kitgen -- placeholder modular-kit meshes for "It's History" (Apoth/TP).
 
-Reads SourceArt/World/Data/kit.json and writes one binary glTF (.glb) per kit module
+Reads Data/World/kit.json and writes one binary glTF (.glb) per kit module
 (plus one per listed variant) into SourceArt/World/Generated/Meshes/ (gitignored).
 
 Only the Python standard library and numpy are used; the .glb container is
@@ -73,7 +73,7 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLDART = os.path.dirname(HERE)
-DATA_DIR = os.path.join(WORLDART, "Data")
+DATA_DIR = os.path.join(WORLDART, "..", "..", "Data", "World")
 DEFAULT_OUT = os.path.join(WORLDART, "Generated", "Meshes")
 
 CM_TO_M = 0.01

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """lutgen -- per-life colour-grade LUTs for "It's History" (Apoth/TP).
 
-Reads SourceArt/World/Data/grades.json (+ art_tokens.json for the preview) and writes
+Reads Data/World/grades.json (+ art_tokens.json for the preview) and writes
 into SourceArt/World/Generated/LUTs/ (gitignored):
 
   LUT_ITH_<id>.png        Unreal colour LUT: 256x16 RGB strip of 16 slices of
@@ -77,7 +77,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORLDART = os.path.dirname(HERE)
-DATA_DIR = os.path.join(WORLDART, "Data")
+DATA_DIR = os.path.join(WORLDART, "..", "..", "Data", "World")
 DEFAULT_OUT = os.path.join(WORLDART, "Generated", "LUTs")
 
 LUT_SIZE = 16

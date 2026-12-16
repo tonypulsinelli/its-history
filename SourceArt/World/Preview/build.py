@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Build SourceArt/World/Preview/index.html from template.html + the SourceArt/World/Data contract.
+"""Build SourceArt/World/Preview/index.html from template.html + the Data/World contract.
 
 The template holds marker pairs like
 
     <!-- @data:art_tokens --> ... <!-- @end:art_tokens -->
 
 and everything between a pair is replaced by a <script type="application/json">
-block holding the matching SourceArt/World/Data/<name>.json file, so the preview always
+block holding the matching Data/World/<name>.json file, so the preview always
 shows the colours, wear stages, grades and kit sizes the game reads.
 
 Usage:  python3 SourceArt/World/Preview/build.py          (writes index.html)
@@ -19,7 +19,7 @@ import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-DATA = HERE.parent / "Data"
+DATA = HERE.parent.parent.parent / "Data" / "World"
 TEMPLATE = HERE / "template.html"
 OUT = HERE / "index.html"
 NAMES = ["art_tokens", "wear_stages", "grades", "kit"]
@@ -61,7 +61,7 @@ def main():
         if current != html:
             print("index.html is out of date: run python3 SourceArt/World/Preview/build.py")
             sys.exit(1)
-        print("index.html matches template + SourceArt/World/Data")
+        print("index.html matches template + Data/World")
         return
     OUT.write_text(html, encoding="utf-8")
     print(f"wrote {OUT.relative_to(HERE.parent.parent)} ({len(html) // 1024} KB)")

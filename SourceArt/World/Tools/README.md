@@ -2,11 +2,11 @@
 
 *A game by Apoth/TP.*
 
-These tools turn the art contract in `SourceArt/World/Data/*.json` into files Unreal can import:
+These tools turn the art contract in `Data/World/*.json` into files Unreal can import:
 placeholder kit meshes, per-life colour-grade LUTs, and the editor scripts that bring both
 into the project. They need Python 3, numpy and Pillow. Nothing else is required.
 
-Do not edit generated files. Change the JSON in `SourceArt/World/Data/` and run the tools again.
+Do not edit generated files. Change the JSON in `Data/World/` and run the tools again.
 Everything is written to `SourceArt/World/Generated/`, which git ignores (`SourceArt/World/.gitignore`).
 
 ## Run

@@ -1,7 +1,7 @@
 # Master materials and Wear (WLD-03)
 
 *A game by Apoth/TP.* Masters live at `/Game/ItsHistory/World/Materials/Masters/`. Instances are made by
-`../Editor/ith_make_materials.py` from `../Data/art_tokens.json`. Graphs are given as text so they can be
+`../Editor/ith_make_materials.py` from `../../../Data/World/art_tokens.json`. Graphs are given as text so they can be
 reviewed and rebuilt by hand in the editor.
 
 ## The one parameter

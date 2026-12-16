@@ -27,7 +27,7 @@ if HERE not in sys.path:
 
 REPO_ROOT = os.path.abspath(os.environ.get("ITH_REPO_ROOT") or os.path.join(HERE, "..", "..", ".."))
 WORLDART_DIR = os.path.join(REPO_ROOT, "SourceArt", "World")
-DATA_DIR = os.path.join(WORLDART_DIR, "Data")
+DATA_DIR = os.path.join(REPO_ROOT, "Data", "World")
 GENERATED_DIR = os.path.join(WORLDART_DIR, "Generated")
 MESH_DIR = os.path.join(GENERATED_DIR, "Meshes")
 LUT_DIR = os.path.join(GENERATED_DIR, "LUTs")
@@ -62,7 +62,7 @@ def warn(msg: str) -> None:
 
 
 def load_data(name: str) -> dict:
-    """Read SourceArt/World/Data/<name>(.json)."""
+    """Read Data/World/<name>(.json)."""
     if not name.endswith(".json"):
         name += ".json"
     with open(os.path.join(DATA_DIR, name), "r", encoding="utf-8") as f:

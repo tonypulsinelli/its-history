@@ -1,5 +1,5 @@
 """ith_make_materials -- create the It's History material instances from
-SourceArt/World/Data/kit.json + art_tokens.json (A game by Apoth/TP).
+Data/World/kit.json + art_tokens.json (A game by Apoth/TP).
 
 *** UNTESTED IN UE: written against the UE 5.4+ Python API in a cloud
 *** container that cannot run Unreal. Check the Output Log on first run.

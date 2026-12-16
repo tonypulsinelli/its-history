@@ -22,7 +22,7 @@ from PIL import Image
 TESTS = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(TESTS)
 WORLDART = os.path.dirname(TOOLS)
-DATA = os.path.join(WORLDART, "Data")
+DATA = os.path.join(WORLDART, "..", "..", "Data", "World")
 EDITOR = os.path.join(WORLDART, "Editor")
 sys.path.insert(0, TOOLS)
 

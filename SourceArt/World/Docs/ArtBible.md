@@ -1,7 +1,7 @@
 # It's History: world art bible
 
 *A game by Apoth/TP.* World art studio, cards WLD-02 to WLD-05. Status: **draft for Tony's review**.
-Data that tools and the engine read lives in `../Data/`; this page explains it. Where this page and a
+Data that tools and the engine read lives in `../../../Data/World/`; this page explains it. Where this page and a
 JSON file disagree, the JSON wins and this page is the bug.
 
 ## 1. The bar
@@ -35,7 +35,7 @@ default, `UIHEraLook::TiltShiftFStop`) for the town overview and the time-skip s
 
 - **The palette of a lived-in American-ish small town that never quite left 1989**: painted clapboard in
   sage, powder blue, butter and salmon; red brick main street; chrome diner; neon only on commerce.
-  Exact colours: `../Data/art_tokens.json`.
+  Exact colours: `../../../Data/World/art_tokens.json`.
 - **Wear as storytelling**: every building has a visible history (repainted trim over old colour,
   patched roof, a newer door). See section 6.
 - **Per-life grade** (section 8), not a fixed filter.
@@ -62,7 +62,7 @@ default, `UIHEraLook::TiltShiftFStop`) for the town overview and the time-skip s
 
 ## 4. Palette
 
-Source of truth: `../Data/art_tokens.json`. Rules:
+Source of truth: `../../../Data/World/art_tokens.json`. Rules:
 
 - **Sidings are mid-value pastels** (sage, powder, butter, salmon, mint, lilac, clay, cream). No pure
   white walls, no saturated primaries on walls. Trim is off-white or a dark accent (forest, navy,
@@ -86,7 +86,7 @@ written by the engine into every material of a building actor.
 ## 6. Wear: seven stages, one number
 
 The sim keeps `condition` 0..100 per building. Art uses **Wear = 100 - condition** (materials receive
-Wear/100). Stages and their looks: `../Data/wear_stages.json`.
+Wear/100). Stages and their looks: `../../../Data/World/wear_stages.json`.
 
 | Wear | Stage | Reads as |
 |---|---|---|
@@ -112,7 +112,7 @@ shed). The town remembers.
 ## 7. Lighting
 
 Lumen GI + reflections, Nanite, Virtual Shadow Maps, sky atmosphere, volumetric clouds, height fog.
-Presets per time of day and season: `../Data/lighting_presets.json`.
+Presets per time of day and season: `../../../Data/World/lighting_presets.json`.
 
 - **Golden hour is the hero hour** (title screen, key art, rebirth). Noon is the readable gameplay
   default.
@@ -126,7 +126,7 @@ Presets per time of day and season: `../Data/lighting_presets.json`.
 ## 8. Colour grades per life
 
 The era never advances, so **grades are not calendar years**. Each life gets a grade chosen by **how many
-years passed since your last life**, softened by town upkeep (`../Data/grades.json`):
+years passed since your last life**, softened by town upkeep (`../../../Data/World/grades.json`):
 
 | Gap | Grade | Mood |
 |---|---|---|
@@ -157,7 +157,7 @@ Per 10 m of street frontage at the default camera, a **kept** lot shows at least
 - 1 piece of history (repainted trim, patched roof, older fence, initials carved in a post),
 - 1 animated thing (laundry, flag, wind in leaves, sprinkler, cat).
 
-Lower-wear lots trade lived-in props for decay dressing (`../Data/decay_rules.json`), so density never
+Lower-wear lots trade lived-in props for decay dressing (`../../../Data/World/decay_rules.json`), so density never
 drops; only its meaning changes. Main street adds signage, awnings, window displays and parked cars.
 
 ## 11. Budgets (PC, RTX 3070-class at 1440p, 60 fps target)
@@ -177,7 +177,7 @@ need Tony.
 
 ## 13. Pipeline
 
-`../Data/*.json` (contract) -> `../Tools/` (placeholder meshes, LUTs, tests) -> `../Editor/` (UE Python import
+`../../../Data/World/*.json` (contract) -> `../Tools/` (placeholder meshes, LUTs, tests) -> `../Editor/` (UE Python import
 and setup) -> `Game/Content/ItsHistory/World/` (assets, our sub-level of Wren Street) -> Slice's
 `AIHBuildingActor` subclasses registered in `UIHBuildingKit`. Kit details: [BuildingKit.md](BuildingKit.md).
 Decay: [DecayDressing.md](DecayDressing.md). Look-dev preview: `../Preview/index.html`.
