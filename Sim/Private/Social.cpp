@@ -368,6 +368,7 @@ static void fadeTheSolitary(World& w) {
 }
 
 void weeklySocial(World& w) {
+  holdWeddings(w); // after the week's life events, which saw the wedding as upcoming
   const auto& sc = w.cfg.social;
   // Contexts: who shares a workplace or a classroom this week.
   std::map<BuildingId, std::vector<PersonId>> work;
@@ -413,26 +414,54 @@ void weeklySocial(World& w) {
   conceptions(w);
 }
 
+bool weddingOn(const World& w, const Wedding& wd) {
+  if (wd.a == kNone || wd.b == kNone) return false;
+  const Person& a = w.person(wd.a);
+  const Person& b = w.person(wd.b);
+  return a.present() && b.present() && a.partner == wd.b && b.partner == wd.a && !a.married && !b.married;
+}
+
+void holdWeddings(World& w) {
+  std::vector<Wedding> later;
+  for (const Wedding& wd : w.weddings) {
+    if (wd.day > w.today) {
+      if (weddingOn(w, wd)) later.push_back(wd);
+      continue;
+    }
+    if (!weddingOn(w, wd)) continue; // they parted, died or left before the day
+    const PersonId id = wd.a, bId = wd.b;
+    w.person(id).married = w.person(bId).married = true;
+    const FactId f = w.addFact(FactKind::Wedding, 0.6, w.nameOf(id) + " married " + w.nameOf(bId), {id, bId});
+    w.witness(f);
+    std::string record;
+    if (!narrMarriageRecord(w, id, bId, record))
+      record = "Marriage of " + w.nameOf(id) + " and " + w.nameOf(bId) + ", " + w.yearLabel() + ".";
+    w.addRecord(RecordKind::MarriageRecord, id, kNone, w.townHall, record, {f});
+    w.thisYear.weddings++;
+    w.stats.weddings++;
+  }
+  w.weddings.swap(later);
+}
+
 void yearlySocial(World& w) {
-  // Weddings, and opinions of people you no longer see soften.
+  // Weddings are set (held weddingDelayWeeks later, holdWeddings), and opinions
+  // of people you no longer see soften.
   const auto& rc = w.cfg.romance;
   for (PersonId id : w.living) {
     Person& a = w.person(id);
     if (a.partner == kNone || a.married || a.partner < id) continue;
+    bool set = false;
+    for (const Wedding& wd : w.weddings) set = set || wd.a == id || wd.b == id;
+    if (set) continue; // already engaged
     if (w.rng.chance(rc.weddingChancePerYear * (0.6 + 0.8 * w.culture.trust))) {
-      Person& b = w.person(a.partner);
-      a.married = b.married = true;
-      const FactId f = w.addFact(FactKind::Wedding, 0.6, w.nameOf(id) + " married " + w.nameOf(b.id), {id, b.id});
-      w.witness(f);
-      const PersonId bId = b.id;
-      std::string record;
-      if (!narrMarriageRecord(w, id, bId, record))
-        record = "Marriage of " + w.nameOf(id) + " and " + w.nameOf(bId) + ", " + w.yearLabel() + ".";
-      w.addRecord(RecordKind::MarriageRecord, id, kNone, w.townHall, record, {f});
-      w.thisYear.weddings++;
-      w.stats.weddings++;
+      Wedding wd;
+      wd.a = id;
+      wd.b = a.partner;
+      wd.day = w.today + std::max(0, rc.weddingDelayWeeks) * kDaysPerWeek;
+      w.weddings.push_back(wd);
     }
   }
+  holdWeddings(w); // a delay of 0 weeks marries them today, as before
   const double decay = w.cfg.social.opinionDecayPerYear;
   for (PersonId id : w.living) {
     for (PersonId other : w.contacts(id)) {

@@ -39,6 +39,8 @@ public class ItsHistoryAudio : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "ItsHistorySim"
 		});
+		// The time-skip cinematic's cues (UIHCinematicsSubsystem::OnSkipCue).
+		PrivateDependencyModuleNames.Add("ItsHistoryCinematics");
 	}
 
 	void WriteMissingLibWrappers(string LibDir)

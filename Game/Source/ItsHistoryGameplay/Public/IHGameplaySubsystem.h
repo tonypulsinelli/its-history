@@ -28,6 +28,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnBeatRequested, const FIHObliga
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnSeasonEnded, const FIHSeasonSummary&, Summary);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnActivityChanged, const FIHActivityView&, Activity);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnGameplayMoment, FName, Id, FText, Label);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnSignsChanged, const TArray<FIHSignView>&, Signs);
 
 UCLASS()
 class ITSHISTORYGAMEPLAY_API UIHGameplaySubsystem : public UGameInstanceSubsystem, public FTickableGameObject
@@ -68,6 +69,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") FText GetChapterSubtitle(EIHLifeStage Stage) const;
 	// Today's beat card (bValid false outside a school or work beat).
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") const FIHBeatView& GetBeat() const { return Beat; }
+	// Signs (GPL-05): one entry per omen of the current life, in the Almanac's
+	// order, read live from the sim. Empty between lives and during a time skip.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") TArray<FIHSignView> GetSigns() const;
 
 	// --- the plan ------------------------------------------------------------
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") bool QueueActivity(FName Id);
@@ -110,6 +114,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Gameplay") FIHOnActivityChanged OnActivityChanged;
 	// Milestones (age and event), omens met, loop days, dares: the UI and audio cue on these.
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Gameplay") FIHOnGameplayMoment OnMoment;
+	// At a season close, when any Sign changed band (None, Faint, Strong, Peak:
+	// edges at progress signs.signsFrom, intensity signs.strongFrom and 1). Carries GetSigns().
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Gameplay") FIHOnSignsChanged OnSignsChanged;
 
 	// The loaded gameplay.json path ("" = built-in defaults).
 	const FString& GetConfigPath() const { return ConfigPath; }
@@ -143,6 +150,8 @@ private:
 	int32 CareerLevel() const;
 	// A milestone moment: Narrative's scene text when there is one, else the label.
 	void FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child);
+	// Season close: fire OnSignsChanged if any Sign's band moved since the last close.
+	void RefreshSigns(bool bBroadcast);
 
 	UPROPERTY(Transient) TObjectPtr<UIHSimSubsystem> SimSub;
 
@@ -172,4 +181,7 @@ private:
 	FIHActivityView Current;
 	FIHPacingView Pacing;
 	FIHSeasonSummary LastSeason;
+	// Each Sign's band (EIHSignBand) and id at the last season close, in GetSigns() order.
+	TArray<uint8> SignBands;
+	TArray<FName> SignIds;
 };

@@ -51,6 +51,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	void SetCaneOverride(bool bUseOverride, bool bHasCane);
 
+	// ANM-05 age motion (Characters studio, ihc::Motion, plus the look's Posture). Stored in
+	// GetAnimState(); drives DesiredSpeedCmS through ihanim::desiredGait.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
+	void SetAgeMotionFull(const FIHAgeMotion& Motion);
+
+	// ANM-03 short form, kept for old callers: forwards to SetAgeMotionFull with the other
+	// fields at adult defaults. WalkSpeedScale is kept >= 0.1 here (never crawls).
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
+	void SetAgeMotion(float WalkSpeedScale, float Stoop, float ArmSwing);
+
+	// Walk speed (cm/s) asked of this person before the gait cap; <0 = read the
+	// character movement's MaxWalkSpeed. UIHLocomotionComponent sets it while it caps movement.
+	void SetRequestedSpeedCmS(float InSpeed) { RequestedSpeedCmS = InSpeed; }
+	void SetMotionMatchingActive(bool bActive) { bMotionMatchingActive = bActive; State.bMotionMatching = bActive; }
+
 	// Re-resolve now (otherwise it runs at the crowd tier's rate).
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	void Refresh();
@@ -83,4 +98,11 @@ private:
 	bool bCaneValue = false;
 	float SinceResolve = 0.f; // carries the remainder so 60/30 Hz tiers keep their rate
 	bool bWarnedRefused = false;
+	FIHAgeMotion AgeMotion;
+	// SetAgeMotionFull's clamped body values (StrideScale .. PlayRateScale only), copied each Resolve.
+	FIHAnimState AgeBody;
+	// True once SetAgeMotion/SetAgeMotionFull ran: only then does the look's posture feed Stoop.
+	bool bAgeMotionSet = false;
+	float RequestedSpeedCmS = -1.f;
+	bool bMotionMatchingActive = false;
 };

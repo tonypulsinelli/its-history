@@ -50,12 +50,17 @@ struct LifeEventDef {
   double cooldownYears = 99.0;
   bool pastLife = false;
   std::string castOther;  // how {other} is chosen ("" = nobody)
-  std::string castTeller;
+  std::string castTeller;  // how {teller} is chosen ("" = nobody); castOther "the teller" = the same person
+  bool needsRecord = false; // a condition reads record.*: fires only at a hook carrying a record (a dead letter's delivery)
   std::string location;
   const json::JVal* text = nullptr;
   const json::JVal* fact = nullptr;          // event-level fact, written when it fires
   const json::JVal* effectsOnFire = nullptr;
   std::vector<EventCond> when;
+  // Casts that read the event's own conditions (set at load):
+  std::string castFamily; // "being married": prefer the partner of this family (wedding.family, or "the X being married")
+  EventCond castFact;     // "the author of the rumor fact": the any(fact in last N days, ...) condition
+  bool hasCastFact = false;
   std::vector<LifeEventChoice> choices;
   bool live = true;       // every condition and the cast are understood
   std::string notLiveWhy; // first thing the director couldn't understand
@@ -78,6 +83,7 @@ struct NarrativeBank {
   json::JVal achievements; // achievements.json
   std::vector<AchievementRule> achievementRules;
   std::map<std::string, std::string> landmarks; // town.json landmark id -> sim building name ("" = none yet)
+  std::map<std::string, std::string> streets;   // town.json street id -> street name in sim addresses ("" = none)
   NarrativeSources sources; // kept so a loaded save can recompile under its own config
   bool hasLegacy() const { return legacy.type == json::JVal::Obj; }
   bool hasGossip() const { return gossip.type == json::JVal::Obj; }
@@ -126,6 +132,9 @@ struct HookCtx {
   int witnesses = -1;             // actOnPastLife: how many saw the slip
 };
 void achievementHook(World& w, const char* hook, PersonId self, PersonId other, const HookCtx& ctx = HookCtx{});
+// A moment that needs a record in hand (record.* conditions): run when the record
+// reaches `self` (a dead letter delivered). Fires at most one such event.
+void recordLifeEvent(World& w, PersonId self, const HookCtx& ctx);
 bool loadAchievementRules(NarrativeBank& bank, const std::string& text, const SimConfig& cfg, std::string& error);
 // Pencil facts the soul holds that are about someone alive (actors include them).
 int pastFactsAboutLiving(const World& w, SoulId soul);

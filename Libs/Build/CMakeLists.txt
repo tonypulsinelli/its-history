@@ -12,7 +12,8 @@ add_library(its_history_build STATIC
   Private/Geometry.cpp
   Private/History.cpp
   Private/Plan.cpp
-  Private/Text.cpp)
+  Private/Text.cpp
+  Private/Town.cpp)
 target_include_directories(its_history_build PUBLIC Public PRIVATE Private)
 
 # The sim's flags, on the library and everything linked with it, so no

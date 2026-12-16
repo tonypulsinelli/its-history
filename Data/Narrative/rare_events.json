@@ -1,7 +1,7 @@
 {
   "schema": "its-history/narrative/rare_events@1",
   "credit": "Apoth/TP",
-  "notes": "The per-life rare-event pool, its Signs (omens), and the birth choice it unlocks. Apoth decided: random birth by default; each life rolls its own rare events; earning them unlocks some control over the next birth; the set differs per life so it can't be farmed; one consistent, learnable way to find them. Everything below that mechanism is a proposal. Past-life events (pastLife true) need Soul data and can never roll in a soul's first life. bindings say what {other} or {other_first} means in that event's text. Text never names the Signs or reincarnation in facts the town keeps: to the town, these are just things that happened. The Almanac at Town Hall is the only discovery route: the seventh-birthday dream points there, and echoes and clear lines start only after the character has read their page.",
+  "notes": "The per-life rare-event pool, its Signs (omens), and the birth choice it unlocks. Apoth decided: random birth by default; each life rolls its own rare events; earning them unlocks some control over the next birth; the set differs per life so it can't be farmed; one consistent, learnable way to find them. Everything below that mechanism is a proposal. Past-life events (pastLife true) need Soul data and can never roll in a soul's first life. bindings say what {other} or {other_first} means in that event's text. Text never names the Signs or reincarnation in facts the town keeps: to the town, these are just things that happened. The Almanac at Town Hall is the only discovery route: the seventh-birthday dream points there, and echoes and clear lines start only after the character has read their page. NAR-03: almanacOmens gives player text for the sim's 10 omens (the only Signs dealt today). Each event below says in simOmen whether it is one of those 10 (none is) and how it relates; the 36 are a future pool.",
   "rules": {
     "status": "proposal",
     "roll": {
@@ -157,10 +157,319 @@
       "plan": [
         "Decided by Tony (2026-12-16): all or nothing. Meeting every Sign in the Almanac unlocks a choice of rebirthChoice.choices births; meeting fewer gives a random birth, as the sim does now.",
         "This file's events are the richer pool for NAR-03. Each one can become a sim omen once the sim adds its trigger kind; simNeeds lists what is missing.",
-        "Per-event threads and choiceShapes are kept only as tuning notes; they do not change the unlock rule."
+        "Per-event threads and choiceShapes are kept only as tuning notes; they do not change the unlock rule.",
+        "NAR-03: almanacOmens holds the player text for the 10 sim omens. None of the 36 events below is a sim omen; each one's simOmen says which sim omen, if any, it would also meet (implies) or only resembles (related)."
       ],
-      "loadableNow": "sim/marrow-falls.config.json rewrites the sim's 10 omen texts in the game's voice with the same ids, kinds and params, so `its_history_runner --config Data/Narrative/sim/marrow-falls.config.json` loads them today."
+      "loadableNow": "sim/marrow-falls.config.json rewrites the sim's 10 omen texts in the game's voice with the same ids, kinds and params, so `its_history_runner --config Data/Narrative/sim/marrow-falls.config.json` loads them today. Its texts predate NAR-03; next pass, copy each almanacOmens.omens[].almanac into it (ids, kinds and params already match; the validator checks them)."
+    },
+    "simMapping": {
+      "status": "decided",
+      "rule": "The sim deals only the 10 omens in almanacOmens. Every event in events is a future pool item: the sim can't deal it as a Sign until OmenDef gets its trigger kind, so every event's simStatus is needs_sim. Before NAR-03 eight were marked partial because some of their building blocks exist; their simNeeds still say which.",
+      "simOmen": "Each event carries simOmen: {omen, relation, note}. relation 'none' (omen null): no sim omen covers it. 'implies' (omen set): earning the event would also meet that sim omen, but it is not that omen. 'related' (omen set): same theme, but earning it does not meet the sim omen.",
+      "rollDiffers": "rules.roll (3 per life, by slot, no repeats) is the pool's proposal. The sim today deals 4 per life from almanacOmens, with no slots and repeats allowed."
     }
+  },
+  "almanacOmens": {
+    "status": "proposal",
+    "simStatus": "implemented",
+    "source": "Sim/Public/ItsHistory/Config.h (RebirthChoiceConfig::omenPool) and Sim/Private/Fate.cpp (drawOmens, omenMet, weeklyOmens). ids, kinds, params and order match Config.h exactly; the validator checks it.",
+    "notes": "Player-facing text for the sim's 10 omens, the only Signs the sim deals today (NAR-03). almanac: the line as written in the Almanac at Town Hall, under 90 chars, cryptic but fair. dream: the faded-ink line the Notebook shows under the Sign once its page has been read, like the 'dream' state in rules.signs.states; it never reveals a Sign on its own. echoes: in-world repeats on the channels in rules.signs.channels, delivered only after the page has been read. clear: the plain instruction, shown in the Notebook when clearWhen holds. met: what the Almanac page shows beside the Sign once it has come to pass. Anything the town keeps (almanac, met, echoes) never names reincarnation; dream and clear lines for past-life Signs are the Notebook's, which only the player sees. The sim decides dealt and met (simStatus implemented); the dream, echo and clear delivery is the game layer's (Slice/UI), using the state the sim exposes.",
+    "simFacts": {
+      "deal": "At each incarnation the sim deals rebirthChoice.omensPerLife (4) different omens from the omens possible at that birth, with World::rng, and writes them in one Almanac record at Town Hall (RecordKind::Almanac, Soul::almanac). The record is permanent: it never decays or burns.",
+      "firstLife": "The four past-life omens (own_grave, own_hand, own_name, old_roof) are never dealt in a soul's first life, and later only when what they point at exists at that birth (dealtOnlyIf). A first life draws 4 of the other 6.",
+      "met": "Checked weekly while the player is alive. Once met, a Sign stays met for the rest of that life even if the friends drift, the enemy dies or the marriage ends.",
+      "allOrNothing": "Decided (Tony, 2026-12-16): when every dealt Sign is met, the sim writes the fact ih::kAllOmensMetFactText (Gameplay's all_omens_met beat) and the next birth is chosen from rebirthChoice.choices (3) expecting mothers, the likeliest first. Fewer met, even 3 of 4, means a random birth. There is no partial credit.",
+      "fewerCandidates": "If fewer than 3 mothers are expecting, the sim waits up to one birth window for more, then offers those there are.",
+      "unreadStillCounts": "The sim counts a Sign whether or not the Almanac has been read. rules.signs.earnOnlyAfterSigns (count only after reading) is a proposal the sim does not do; reading only changes what the player knows.",
+      "repeats": "The sim can deal the same omen in two lives in a row; rules.roll.noRepeat applies only to the proposal pool below.",
+      "discovery": "The Almanac at Town Hall is the only way to learn a Sign. The seventh-birthday dream (life_events.json child_three_signs) points there and shows no Sign. Echoes and clear lines come only after the page is read and always point back to it."
+    },
+    "omens": [
+      {
+        "id": "beloved",
+        "kind": "friends",
+        "param": 8,
+        "pastLife": false,
+        "status": "proposal",
+        "simStatus": "implemented",
+        "simTest": "At a weekly check, 8 or more living people and the character each hold affinity >= social.friendThreshold (0.45) toward the other, at the same time.",
+        "almanac": "Eight at your table at once, and every one of them glad you came.",
+        "dream": "A long table, every chair taken, and nobody looking at the door.",
+        "echoes": [
+          {
+            "channel": "fortune_cookie",
+            "text": "COUNT YOUR FRIENDS ON YOUR FINGERS. IF YOU NEED BOTH HANDS, YOU ARE CLOSE."
+          },
+          {
+            "channel": "stranger",
+            "text": "You know what rich is? Needing a second table at your own birthday. The old book at Town Hall counts friends, not money. Smart book."
+          },
+          {
+            "channel": "tv",
+            "text": "Cable access, a Lucky's Diner ad: \"Booths for eight! You bring the friends. We bring the pie. Nobody brings a ninth.\""
+          }
+        ],
+        "clearWhen": "The character has 6 or more friends by the same both-ways test",
+        "clear": "Have eight friends at the same time: people you like who like you right back, all of them alive. Keep the ones you've got.",
+        "met": "Come to pass: eight chairs, all filled. Somebody brought a folding one anyway."
+      },
+      {
+        "id": "sworn_enemy",
+        "kind": "enemy",
+        "param": 0,
+        "pastLife": false,
+        "status": "proposal",
+        "simStatus": "implemented",
+        "simTest": "At a weekly check, a living contact and the character each hold affinity <= social.enemyThreshold (-0.4) toward the other.",
+        "almanac": "Someone in this town will hate you, and you'll hate them right back.",
+        "dream": "Two people on opposite sides of Main Street, both refusing to cross first.",
+        "echoes": [
+          {
+            "channel": "radio",
+            "text": "Caller on the morning show wants it on record: somebody in this town knows what they did. Caller would not give a name. Caller gave several."
+          },
+          {
+            "channel": "child_rhyme",
+            "text": "Cross my heart and spit on the stair, you hate me back, so now we're square."
+          },
+          {
+            "channel": "graffiti",
+            "text": "Carved into a booth at Lucky's: YOU KNOW WHO YOU ARE. Under it, in a different knife: SO DO YOU."
+          }
+        ],
+        "clearWhen": "Someone and the character each hold affinity <= -0.2 toward the other",
+        "clear": "Make an enemy and mean it. It only counts if you hate each other at the same time, and both of you are still breathing.",
+        "met": "Come to pass: one grudge, returned in full. Neither party has apologized."
+      },
+      {
+        "id": "vows",
+        "kind": "married",
+        "param": 0,
+        "pastLife": false,
+        "status": "proposal",
+        "simStatus": "implemented",
+        "simTest": "At a weekly check, Person::married is true (any wedding, any size).",
+        "almanac": "Say \"I do\" where it counts, and let the clerk write it down.",
+        "dream": "Rice in your hair, and a pen that won't stop shaking.",
+        "echoes": [
+          {
+            "channel": "headline",
+            "text": "WEDDING SEASON AT ST. AGNES: PEWS BOOKED, ORGANIST EXHAUSTED"
+          },
+          {
+            "channel": "answering_machine",
+            "text": "Hi, it's me. Just calling to ask. Not pressuring. Just asking. Is there anyone? Okay. Oh. Is this the wrong number? Well. The question stands."
+          },
+          {
+            "channel": "stranger",
+            "text": "Every wedding in the Falls goes in the big book at Town Hall. The ink doesn't care if you're happy. It just wants the names."
+          }
+        ],
+        "clearWhen": "The character has a partner (Person::partner is set)",
+        "clear": "Get married. Big wedding or a quick one at Town Hall, it counts the week you're married.",
+        "met": "Come to pass: two names on one line. The clerk underlined it twice."
+      },
+      {
+        "id": "heir",
+        "kind": "child",
+        "param": 3,
+        "pastLife": false,
+        "status": "proposal",
+        "simStatus": "implemented",
+        "simTest": "Person::children holds 3 or more: every child born to the character this life, living or not.",
+        "almanac": "Bring three children into the world, and learn all their names.",
+        "dream": "Three pairs of muddy boots by the door, and none of them yours.",
+        "echoes": [
+          {
+            "channel": "child_rhyme",
+            "text": "One for the cradle, two for the stair, three for the Almanac, waiting there."
+          },
+          {
+            "channel": "stranger",
+            "text": "Three's the number. One, you're a parent. Two, you're outnumbered. Three, you're a town."
+          },
+          {
+            "channel": "fortune_cookie",
+            "text": "A FULL HOUSE BEATS A QUIET ONE. LUCKY NUMBERS: 1, 2, 3."
+          }
+        ],
+        "clearWhen": "Person::children holds 2",
+        "clear": "Have three children of your own. You have {children_count}. It's a lovely number. It is not three.",
+        "met": "Come to pass: three children, counted and named. The Almanac does not ask how you're sleeping."
+      },
+      {
+        "id": "old_bones",
+        "kind": "age",
+        "param": 80,
+        "pastLife": false,
+        "status": "proposal",
+        "simStatus": "implemented",
+        "simTest": "Person::ageYears >= 80 at a weekly check.",
+        "almanac": "See eighty winters, and complain about most of them.",
+        "dream": "A cake so bright with candles the fire department comes to watch.",
+        "echoes": [
+          {
+            "channel": "tv",
+            "text": "Cable access birthday corner: \"Happy eightieth to everybody turning eighty this week! Stay off ladders.\""
+          },
+          {
+            "channel": "stranger",
+            "text": "Secret to eighty? Don't die at seventy-nine. The rest is showing up."
+          },
+          {
+            "channel": "radio",
+            "text": "Fun fact for your drive: the Almanac at Town Hall is older than anybody in town. Several of you are working on that."
+          }
+        ],
+        "clearWhen": "Person::ageYears >= 75",
+        "clear": "Live to eighty. You're {age}. Eat something green and stay off ladders.",
+        "met": "Come to pass: eighty winters. The eighty-first is on the house."
+      },
+      {
+        "id": "ink",
+        "kind": "diaries",
+        "param": 25,
+        "pastLife": false,
+        "status": "proposal",
+        "simStatus": "implemented",
+        "simTest": "Soul::life.diariesWritten >= 25: each PlayerApi::writeDiary counts one, and it can only be written at home.",
+        "almanac": "Twenty-five diaries in your own hand, kept under your own roof.",
+        "dream": "A drawer that won't shut for all the paper in it.",
+        "echoes": [
+          {
+            "channel": "graffiti",
+            "text": "In pen on a school desk: WRITE IT DOWN OR IT DIDN'T HAPPEN. Somebody has added: IT DIDN'T."
+          },
+          {
+            "channel": "stranger",
+            "text": "Keep a diary. Town Hall keeps its book on all of us. Least you can do is keep yours."
+          },
+          {
+            "channel": "fortune_cookie",
+            "text": "YOUR LIFE IS A STORY. WRITE IT DOWN BEFORE SOMEONE ELSE DOES."
+          }
+        ],
+        "clearWhen": "Soul::life.diariesWritten >= 20",
+        "clear": "Write twenty-five diaries this life, at home. Every one counts, even the boring ones.",
+        "met": "Come to pass: twenty-five diaries. Somebody will read them. Probably the wrong somebody."
+      },
+      {
+        "id": "own_grave",
+        "kind": "past_headstone",
+        "param": 0,
+        "pastLife": true,
+        "status": "proposal",
+        "simStatus": "implemented",
+        "simTest": "PlayerApi::visitHeadstone on a headstone whose subject is a past incarnation (Soul::life.pastHeadstonesVisited > 0).",
+        "dealtOnlyIf": "At this birth a past incarnation's headstone exists, is not destroyed and is legible.",
+        "almanac": "Stand at a stone on the bluff that has been expecting you.",
+        "dream": "Your own feet on your own grave, and the grass not minding.",
+        "echoes": [
+          {
+            "channel": "stranger",
+            "text": "Nobody visits Bluffside anymore. The dead don't mind. Some of them are closer than you'd think."
+          },
+          {
+            "channel": "child_rhyme",
+            "text": "Step on a crack on the bluffside stair, say hello to who's sleeping there."
+          },
+          {
+            "channel": "headline",
+            "text": "BLUFFSIDE CEMETERY ASKS VISITORS TO STAY ON THE PATH, NOT ON THE RESIDENTS"
+          }
+        ],
+        "clearWhen": "13 weeks after the Almanac page is read, or as soon as the character enters Bluffside Cemetery",
+        "clear": "Go to Bluffside Cemetery and stand at the headstone of someone you used to be.",
+        "met": "Come to pass: a visitor on the bluff. The stone looked pleased. Stones can't, but it did.",
+        "note": "Past-life Sign: never dealt in a soul's first life (Fate.cpp omenPossible: there is nothing to find yet)."
+      },
+      {
+        "id": "own_hand",
+        "kind": "past_record",
+        "param": 0,
+        "pastLife": true,
+        "status": "proposal",
+        "simStatus": "implemented",
+        "simTest": "PlayerApi::readRecord succeeds on any record authored by a past incarnation (Soul::life.pastRecordsRead > 0). Private papers in a lived-in house are readable only by its household, or by anyone once it's abandoned.",
+        "dealtOnlyIf": "At this birth a legible, undestroyed record authored by a past incarnation exists.",
+        "almanac": "Read a page in handwriting you'd swear was your own.",
+        "dream": "Your hand, older, writing faster than you can read.",
+        "echoes": [
+          {
+            "channel": "answering_machine",
+            "text": "Hi, this is the archive at Town Hall. Somebody left old letters here years ago, no claim ticket. If they're yours, come get them. If they're not, come anyway."
+          },
+          {
+            "channel": "stranger",
+            "text": "Funny thing, handwriting. Mine's my mom's, and hers was Grandma's. Some hands just keep turning up."
+          }
+        ],
+        "clearWhen": "13 weeks after the Almanac page is read",
+        "clear": "Find something a past you wrote, a diary, a letter, a deed, and read it. Town Hall's archive is a start. An old house is another.",
+        "met": "Come to pass: an old page, read at last by the right eyes.",
+        "note": "Past-life Sign: never dealt in a soul's first life (Fate.cpp omenPossible: there is nothing to find yet)."
+      },
+      {
+        "id": "own_name",
+        "kind": "past_story",
+        "param": 0,
+        "pastLife": true,
+        "status": "proposal",
+        "simStatus": "implemented",
+        "simTest": "PlayerApi::hearStory or hearStoryFrom tells a story whose subject is a past incarnation, from a teller who heard it secondhand (Memory::hops > 0: the teller never met them).",
+        "dealtOnlyIf": "At this birth somebody alive holds a memory of a past incarnation.",
+        "almanac": "Hear a secondhand story about someone you'll recognize too well.",
+        "dream": "A stranger telling your story wrong, and you laughing at the right parts.",
+        "echoes": [
+          {
+            "channel": "stranger",
+            "text": "My granddad knew a person who knew a person. Best stories in this town come thirdhand. Firsthand, people lie."
+          },
+          {
+            "channel": "radio",
+            "text": "Tonight's call-in: tell us about somebody you never met but heard all about. Lines are open. Exaggerate responsibly."
+          },
+          {
+            "channel": "graffiti",
+            "text": "Painted under the Iron Bridge: EVERYBODY HERE IS SOMEBODY'S STORY."
+          }
+        ],
+        "clearWhen": "13 weeks after the Almanac page is read",
+        "clear": "Get someone to tell you about one of your past lives. It only counts from someone who never met that person: a grandchild, a friend of a friend.",
+        "met": "Come to pass: an old story, told secondhand, to a very good listener.",
+        "note": "Past-life Sign: never dealt in a soul's first life (Fate.cpp omenPossible: there is nothing to find yet)."
+      },
+      {
+        "id": "old_roof",
+        "kind": "home_again",
+        "param": 0,
+        "pastLife": true,
+        "status": "proposal",
+        "simStatus": "implemented",
+        "simTest": "The character's household lives in a building a past incarnation lived in, the same building generation (not torn down and rebuilt since). Being born into it meets the Sign in the first week.",
+        "dealtOnlyIf": "At this birth a past home still stands (not an EmptyLot) and has not been rebuilt since.",
+        "almanac": "Live under a roof that already knows where you keep the spoons.",
+        "dream": "A staircase you climb in the dark without counting, because you never had to.",
+        "echoes": [
+          {
+            "channel": "stranger",
+            "text": "Houses remember who lived in them. Ask anyone who's had a door swing open by itself. It's the draft. Usually."
+          },
+          {
+            "channel": "answering_machine",
+            "text": "Hello? Is this still the old number? I'm calling for whoever lives there now. Just tell the house hi."
+          },
+          {
+            "channel": "fortune_cookie",
+            "text": "HOME IS WHERE YOU LEFT IT."
+          }
+        ],
+        "clearWhen": "13 weeks after the Almanac page is read",
+        "clear": "Live again in a house you lived in before: move back in, or be born there. Same building, not a new one on the old lot.",
+        "met": "Come to pass: an old roof, a new tenant, the same creak on the third stair.",
+        "note": "Past-life Sign: never dealt in a soul's first life (Fate.cpp omenPossible: there is nothing to find yet)."
+      }
+    ]
   },
   "events": [
     {
@@ -214,6 +523,11 @@
         "factKind": "Town",
         "significance": 0.35,
         "text": "{name} saw the Falls freeze solid"
+      },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -273,6 +587,11 @@
         "significance": 0.4,
         "text": "{name} got the last word on the water tower"
       },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Paint verb and a persistent painted-words list on the water tower that later lives can read",
@@ -330,6 +649,11 @@
         "factKind": "Town",
         "significance": 0.2,
         "text": "{name} held the high score at Starlight Arcade for a whole season"
+      },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -393,7 +717,12 @@
         "significance": 0.15,
         "text": "{name} won hide-and-seek in Bluffside Cemetery and would not say where"
       },
-      "simStatus": "partial",
+      "simOmen": {
+        "omen": "own_grave",
+        "relation": "related",
+        "note": "Hiding at a past self's stone is not a visitHeadstone; it would meet own_grave only if the game also counts the hide as a visit."
+      },
+      "simStatus": "needs_sim",
       "simNeeds": [
         "Headstones and incarnations exist; needs a child hide-and-seek activity and cemetery presence"
       ]
@@ -457,6 +786,11 @@
         "significance": 0.25,
         "text": "Nana Bell called {name} by the wrong name, and stuck to it"
       },
+      "simOmen": {
+        "omen": "own_name",
+        "relation": "related",
+        "note": "The Bell met the past self (Memory hops 0), so the sim's own_name, which needs a secondhand teller, doesn't count it."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Memory and surnames exist; needs a name-recognition beat on meeting"
@@ -513,6 +847,11 @@
         "factKind": "Insult",
         "significance": 0.45,
         "text": "{name}, aged {age}, gave the Whitlock speech before the Whitlock could"
+      },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -576,6 +915,11 @@
         "significance": 0.15,
         "text": "{name} carved initials under an old school desk"
       },
+      "simOmen": {
+        "omen": "own_hand",
+        "relation": "related",
+        "note": "Initials carved in a desk aren't a Record, so own_hand doesn't count them."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Desk assignments and desk carvings as persistent objects"
@@ -632,6 +976,11 @@
         "significance": 0.7,
         "text": "The Marrow Falls Pikes won the state title with {name} on the team"
       },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "School teams and sports seasons"
@@ -686,6 +1035,11 @@
         "factKind": "Town",
         "significance": 0.5,
         "text": "{name}'s horror picture played at the Rivoli, to honking"
+      },
+      "simOmen": {
+        "omen": "beloved",
+        "relation": "related",
+        "note": "Three friends at 0.4 is a long way from eight at 0.45 both ways."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -743,6 +1097,11 @@
         "factKind": "Town",
         "significance": 0.3,
         "text": "{name} touched the bottom of Quarry Lake and came back up"
+      },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -807,7 +1166,12 @@
         "significance": 0.2,
         "text": "{name} read {author}'s papers on a school trip to the archive"
       },
-      "simStatus": "partial",
+      "simOmen": {
+        "omen": "own_hand",
+        "relation": "implies",
+        "note": "Reading a record authored by a past incarnation is exactly the own_hand test, so earning this meets own_hand too."
+      },
+      "simStatus": "needs_sim",
       "simNeeds": [
         "Records, authors and readRecord exist; needs the school archive visit event"
       ]
@@ -868,6 +1232,11 @@
         "significance": 0.55,
         "text": "The mill whistle blew at midnight for {other}"
       },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Job tenure per person",
@@ -926,6 +1295,11 @@
         "significance": 0.6,
         "text": "The Rivoli showed a film nobody booked, and {name} watched it"
       },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Rivoli showings history",
@@ -982,7 +1356,12 @@
         "significance": 0.65,
         "text": "The Main Street light turned green, and Marrow Falls was the biggest it had ever been"
       },
-      "simStatus": "partial",
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
+      },
+      "simStatus": "needs_sim",
       "simNeeds": [
         "Population exists; needs an all-time maximum and Main Street presence"
       ]
@@ -1040,6 +1419,11 @@
         "factKind": "Town",
         "significance": 0.35,
         "text": "A stranger came back to Marrow Falls asking after {other}"
+      },
+      "simOmen": {
+        "omen": "own_name",
+        "relation": "related",
+        "note": "Being asked after is not a story told; own_name doesn't count it."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -1100,7 +1484,12 @@
         "significance": 0.4,
         "text": "A baby was born the day {other} died, and {name} was there"
       },
-      "simStatus": "partial",
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
+      },
+      "simStatus": "needs_sim",
       "simNeeds": [
         "Births and deaths exist; needs presence at births"
       ]
@@ -1157,6 +1546,11 @@
         "factKind": "Bond",
         "significance": 0.3,
         "text": "{name} carved initials under the Iron Bridge"
+      },
+      "simOmen": {
+        "omen": "own_hand",
+        "relation": "related",
+        "note": "A bridge carving isn't a Record, so own_hand doesn't count it."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -1220,6 +1614,11 @@
         "significance": 0.5,
         "text": "{name} returned a tape to the Big Dipper and paid the longest late fee in town history"
       },
+      "simOmen": {
+        "omen": "own_hand",
+        "relation": "related",
+        "note": "A tape label isn't a Record, so own_hand doesn't count it."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Rentals as persistent items that survive in houses"
@@ -1275,6 +1674,11 @@
         "factKind": "Town",
         "significance": 0.25,
         "text": "{name} broke a Starlight Arcade score that had stood for a generation"
+      },
+      "simOmen": {
+        "omen": "own_hand",
+        "relation": "related",
+        "note": "Arcade initials aren't a Record, so own_hand doesn't count them."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -1339,6 +1743,11 @@
         "factKind": "Diary",
         "significance": 0.75,
         "text": "{name} found Great-grandma Kettle's ledger"
+      },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -1406,6 +1815,11 @@
         "significance": 0.2,
         "text": "The waitress at Lucky's brought {name} the wrong order, which was the right order"
       },
+      "simOmen": {
+        "omen": "own_name",
+        "relation": "related",
+        "note": "The cook met the past self (Memory hops 0) and tells no story; own_name doesn't count it."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Lucky's as a workplace with staff",
@@ -1472,6 +1886,11 @@
         "significance": 0.25,
         "text": "{name} had an old answering machine brought back to life at the Shop"
       },
+      "simOmen": {
+        "omen": "own_hand",
+        "relation": "related",
+        "note": "A taped greeting isn't a Record, so own_hand doesn't count it."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Answering machines as persistent items holding a greeting"
@@ -1529,7 +1948,12 @@
         "significance": 0.3,
         "text": "{name} saw the Town Hall clock tell the right time"
       },
-      "simStatus": "partial",
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
+      },
+      "simStatus": "needs_sim",
       "simNeeds": [
         "Building condition and repair exist; needs presence and the clock state"
       ]
@@ -1590,7 +2014,12 @@
         "significance": 0.2,
         "text": "{name} spent a birthday in Bluffside Cemetery"
       },
-      "simStatus": "partial",
+      "simOmen": {
+        "omen": "own_grave",
+        "relation": "implies",
+        "note": "It ends with visitHeadstone on a past incarnation's stone, which is exactly the own_grave test."
+      },
+      "simStatus": "needs_sim",
       "simNeeds": [
         "Birthdays, deaths, headstones and visitHeadstone exist; needs household presence check"
       ]
@@ -1654,6 +2083,11 @@
         "significance": 0.45,
         "text": "{name} was shown the Quill drawer"
       },
+      "simOmen": {
+        "omen": "own_name",
+        "relation": "related",
+        "note": "Reading the Quill's unprinted story is reading, not hearing, and the Quill wrote it; neither own_name nor own_hand counts it."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "A printed flag on facts (the paper prints some, not all)",
@@ -1712,6 +2146,11 @@
         "factKind": "Town",
         "significance": 0.85,
         "text": "{name}, aged {age}, went over the Falls in a barrel on a bet and came up laughing"
+      },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -1775,6 +2214,11 @@
         "significance": 0.6,
         "text": "{name} objected at a Calloway wedding and turned out to be right"
       },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Weddings as ceremonies with guests",
@@ -1836,6 +2280,11 @@
         "factKind": "Wedding",
         "significance": 0.55,
         "text": "{name} stood witness at {other}'s wedding"
+      },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -1899,7 +2348,12 @@
         "significance": 0.35,
         "text": "{name} told the last firsthand story anyone had of {other}"
       },
-      "simStatus": "partial",
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
+      },
+      "simStatus": "needs_sim",
       "simNeeds": [
         "Memories with hops and storytelling exist; needs a check for last firsthand holder"
       ]
@@ -1956,6 +2410,11 @@
         "factKind": "Building",
         "significance": 0.4,
         "text": "{name} had {his_her} own headstone set while still alive"
+      },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -2022,7 +2481,12 @@
         "significance": 0.6,
         "text": "{name} gave the eulogy at {other}'s funeral, which nobody expected"
       },
-      "simStatus": "partial",
+      "simOmen": {
+        "omen": "sworn_enemy",
+        "relation": "implies",
+        "note": "Its feud (mutual affinity <= -0.6, both alive) passes the sim's enemy test (-0.4) at the next weekly check, so in practice sworn_enemy is met first."
+      },
+      "simStatus": "needs_sim",
       "simNeeds": [
         "Feuds and deaths exist; needs funerals as attended ceremonies and a eulogy verb"
       ]
@@ -2078,6 +2542,11 @@
         "factKind": "Town",
         "significance": 0.6,
         "text": "The Undertow closed, and {name} was the last one out"
+      },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -2138,6 +2607,11 @@
         "significance": 0.7,
         "text": "{name} fixed the church roof in the storm"
       },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Storm weather",
@@ -2195,6 +2669,11 @@
         "factKind": "Friendship",
         "significance": 0.4,
         "text": "{name} took a seat on the Co-op bench"
+      },
+      "simOmen": {
+        "omen": "beloved",
+        "relation": "related",
+        "note": "The bench's average liking is not eight mutual friends."
       },
       "simStatus": "needs_sim",
       "simNeeds": [
@@ -2256,6 +2735,11 @@
         "significance": 0.45,
         "text": "{name} played cards with a Garrow twice, which had never been done"
       },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
+      },
       "simStatus": "needs_sim",
       "simNeeds": [
         "Card game verb",
@@ -2313,6 +2797,11 @@
         "factKind": "Town",
         "significance": 0.5,
         "text": "{name} retired from the mill after a full career, all fingers present"
+      },
+      "simOmen": {
+        "omen": null,
+        "relation": "none",
+        "note": "No sim omen covers this. A future pool item: it needs its own trigger kind in OmenDef."
       },
       "simStatus": "needs_sim",
       "simNeeds": [

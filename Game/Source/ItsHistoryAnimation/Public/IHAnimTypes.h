@@ -68,6 +68,59 @@ struct ITSHISTORYANIMATION_API FIHAnimState
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") EIHAnimTier Tier = EIHAnimTier::Near;
 	// Seconds after which the sim should give up waiting for Anim.Complete.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float TimeoutSeconds = 0.f;
+
+	// ANM-03/ANM-05 age motion from the Characters studio (SetAgeMotionFull, ihc::Motion).
+	// Walk speed multiplier (0 = cannot walk yet: crawls).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float WalkSpeedScale = 1.f;
+	// Stride length vs the authored clip (toddlers < 1).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float StrideScale = 1.f;
+	// 0..1: max(ihc::Motion stoop, the look's posture).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float Stoop = 0.f;
+	// 0..1, 1 = full adult arm swing.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float ArmSwing = 1.f;
+	// 0..1 vertical bounce per step (children).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float Bounce = 0.f;
+	// 0..1 side-to-side wobble (toddlers, cruising babies).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float ToddleWobble = 0.f;
+	// Idle fidgets per minute.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float IdleFidgetPerMin = 0.f;
+	// Jog/run allowed (ihc::Motion canRun, no cane, and non-zero in gait.csv).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bCanRun = true;
+	// Crawling: WalkSpeedScale is 0 (under 0.75 years), or a baby set to crawl (bPreferCrawl).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bCrawl = false;
+	// Clip play-rate multiplier from stride: 1 / StrideScale kept to 0.7..1.4 (shorter strides
+	// at the same speed = more steps). Multiply PlayRate by it on non-MM tiers.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float PlayRateScale = 1.f;
+	// Speed (cm/s) this person should move at (ihanim::desiredGait, ANM-05): the director's
+	// pace capped at this person's gait speed (walk = gait.csv walk_mps x legScale x
+	// WalkSpeedScale; babies crawl at the baby row unscaled). 0 = stand, and always 0 unless
+	// bMotionMatching (only computed while Motion Matching drives the body).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float DesiredSpeedCmS = 0.f;
+	// True while UIHLocomotionComponent drives the body from the hidden GASP mannequin.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bMotionMatching = false;
+};
+
+// ANM-05: the Characters studio's ihc::Motion (motionFor(table, ageYears, fitness, bodyMass))
+// plus the look's posture, field for field. Pass to UIHAnimRouterComponent::SetAgeMotionFull.
+USTRUCT(BlueprintType)
+struct ITSHISTORYANIMATION_API FIHAgeMotion
+{
+	GENERATED_BODY()
+
+	// x gait.csv walk_mps x legScale. 0 = cannot walk yet (under 0.75 years): crawls.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Animation") float WalkSpeedScale = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Animation") float StrideScale = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Animation") float Stoop = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Animation") float ArmSwing = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Animation") float Bounce = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Animation") float ToddleWobble = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Animation") float IdleFidgetPerMin = 0.f;
+	// false: walk only (a 0 in Data/Animation/gait.csv forbids jog/run regardless).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Animation") bool bCanRun = true;
+	// FIHCharacterLook::Posture 0..1; the router stoops at max(Stoop, Posture).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Animation") float Posture = 0.f;
+	// Babies (0.75..1 y) only: crawl even though WalkSpeedScale > 0. Default upright.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Animation") bool bPreferCrawl = false;
 };
 
 USTRUCT(BlueprintType)
