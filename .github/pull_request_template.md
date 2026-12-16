@@ -9,7 +9,7 @@
 <!-- Only your studio's folders. If you touch another studio's folder, name it and link their OK. -->
 
 ## Proof
-<!-- Tests, CI run, a runner seed + State hash, a screenshot or a PC build log. "Done" needs proof. -->
+<!-- GitHub Actions is off (no paid CI). Paste the last lines of `.github/local-ci.sh` (LOCAL CI PASSED at <sha>), plus a PC build log if you touch Sim/, Libs/ or Game/, a runner seed + State hash, or a screenshot. "Done" needs proof. -->
 
 ## Checker
 <!-- Fresh reviewer (not the builder): who checked, what they found, what was fixed. -->

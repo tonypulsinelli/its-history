@@ -6,7 +6,7 @@ namespace ihc {
 
 namespace {
 
-const char* kHeader = "id,slot,name,eras,classes,jobs,stages,cut,seasons,formality,weight,palette";
+const char* kHeader = "id,slot,name,eras,classes,jobs,stages,cut,seasons,formality,weight,palette,dress";
 
 std::vector<std::string> split(const std::string& s, char sep) {
   std::vector<std::string> out;
@@ -118,8 +118,8 @@ Catalogue parseWardrobeCsv(const std::string& textIn) {
   for (size_t i = 1; i < lines.size(); ++i) {
     const std::string where = "line " + std::to_string(i + 1) + ": ";
     const std::vector<std::string> f = split(lines[i], ',');
-    if (f.size() != 12) {
-      cat.errors.push_back(where + "expected 12 fields, got " + std::to_string(f.size()));
+    if (f.size() != 13) {
+      cat.errors.push_back(where + "expected 13 fields, got " + std::to_string(f.size()));
       continue;
     }
     Garment g;
@@ -140,6 +140,9 @@ Catalogue parseWardrobeCsv(const std::string& textIn) {
       else ok = false;
       if (g.cut != "fitted" && g.cut != "straight" && g.cut != "any") ok = false;
       if (!parseWeight(f[10], g.weight) || g.weight <= 0.0) ok = false;
+      if (f[12] == "f") g.dress = Dress::Feminine;
+      else if (f[12] == "m") g.dress = Dress::Masculine;
+      else if (f[12] != "any") ok = false;
       g.palette = split(f[11], '|');
       if (g.palette.empty() || g.palette[0].empty()) ok = false;
     }
@@ -155,6 +158,8 @@ Catalogue parseWardrobeCsv(const std::string& textIn) {
   }
   return cat;
 }
+
+Dress conventionalDress(Sex s) { return s == Sex::Male ? Dress::Masculine : Dress::Feminine; }
 
 Outfit pickOutfit(const Catalogue& c, const OutfitRequest& r) {
   Outfit out;
@@ -172,6 +177,7 @@ Outfit pickOutfit(const Catalogue& c, const OutfitRequest& r) {
   auto fits = [&](const Garment& g) {
     if (!(g.stages & stageBit) || !(g.classes & classBit)) return false;
     if (g.season != Season::Any && r.season != Season::Any && g.season != r.season) return false;
+    if (r.wearer != Dress::Any && g.dress != Dress::Any && g.dress != r.wearer) return false;
     return eraWeight(g) > 0.0;
   };
   // Candidates for a slot: job uniform first at work, then the formality's own items.

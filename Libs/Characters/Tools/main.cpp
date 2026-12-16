@@ -47,6 +47,7 @@ static void printLook(const Genome& g, Sex sex, double age, uint64_t seed, Era f
   if (!gCat.garments.empty()) {
     OutfitRequest r;
     r.stage = a.stage;
+    r.wearer = conventionalDress(sex);
     r.formativeEra = formative;
     r.currentEra = Era::Modern;
     r.seed = seed;
@@ -73,12 +74,14 @@ static void printPerson(const char* name, const Genome& g, Sex sex, uint64_t see
 
 static int families(uint64_t seed, int count) {
   static const double ages[] = {0.5, 2.5, 8, 16, 27, 45, 72, 88};
-  static const char* firsts[] = {"Ada", "Bram", "Cleo", "Dev", "Edie", "Finn", "Gus", "Hana", "Ivo", "June", "Kit",
-                                 "Lena", "Milo", "Nell", "Otis", "Pia", "Quin", "Rosa", "Sol", "Tess"};
+  // Names follow the person's sex (conventional, like the town's dress).
+  static const char* herNames[] = {"Ada", "Cleo", "Edie", "Hana", "June", "Lena", "Nell", "Pia", "Rosa", "Tess"};
+  static const char* hisNames[] = {"Bram", "Dev", "Finn", "Gus", "Ivo", "Kit", "Milo", "Otis", "Quin", "Sol"};
   static const char* jobs[] = {"farm", "sawmill", "store", "tavern", "clinic", "newspaper", "workshop", "school"};
   const int ac = int(sizeof(ages) / sizeof(ages[0]));
   std::printf("{\"families\":[\n");
-  int nameAt = 0;
+  int herAt = 0, hisAt = 0;
+  auto nameFor = [&](Sex sx) { return sx == Sex::Male ? hisNames[hisAt++ % 10] : herNames[herAt++ % 10]; };
   for (int f = 0; f < count; ++f) {
     const uint64_t s = mix64(seed + uint64_t(f) * 1315423911ull);
     const Genome gm = makeFounder(s + 1), gf = makeFounder(s + 2);
@@ -86,17 +89,18 @@ static int families(uint64_t seed, int count) {
     const Genome dad = makeFounder(s + 4);
     const Genome kids[3] = {inherit(mom, dad, s + 5), inherit(mom, dad, s + 6), inherit(mom, dad, s + 7)};
     std::printf("%s{\"grandparents\":[", f ? ",\n" : "");
-    printPerson(firsts[nameAt++ % 20], gm, Sex::Female, s + 10, Era::Eighties, jobs[f % 8], ages, ac);
+    printPerson(nameFor(Sex::Female), gm, Sex::Female, s + 10, Era::Eighties, jobs[f % 8], ages, ac);
     std::printf(",");
-    printPerson(firsts[nameAt++ % 20], gf, Sex::Male, s + 20, Era::Eighties, jobs[(f + 3) % 8], ages, ac);
+    printPerson(nameFor(Sex::Male), gf, Sex::Male, s + 20, Era::Eighties, jobs[(f + 3) % 8], ages, ac);
     std::printf("],\"parents\":[");
-    printPerson(firsts[nameAt++ % 20], mom, Sex::Female, s + 30, Era::Nineties, jobs[(f + 1) % 8], ages, ac);
+    printPerson(nameFor(Sex::Female), mom, Sex::Female, s + 30, Era::Nineties, jobs[(f + 1) % 8], ages, ac);
     std::printf(",");
-    printPerson(firsts[nameAt++ % 20], dad, Sex::Male, s + 40, Era::Nineties, jobs[(f + 5) % 8], ages, ac);
+    printPerson(nameFor(Sex::Male), dad, Sex::Male, s + 40, Era::Nineties, jobs[(f + 5) % 8], ages, ac);
     std::printf("],\"children\":[");
     for (int k = 0; k < 3; ++k) {
       if (k) std::printf(",");
-      printPerson(firsts[nameAt++ % 20], kids[k], (s >> k) & 1u ? Sex::Male : Sex::Female, s + 50 + uint64_t(k) * 10,
+      const Sex kidSex = (s >> k) & 1u ? Sex::Male : Sex::Female;
+      printPerson(nameFor(kidSex), kids[k], kidSex, s + 50 + uint64_t(k) * 10,
                   Era::Modern, jobs[(f + k + 2) % 8], ages, ac);
     }
     std::printf("],\"resemblance\":{\"momKid\":%.3f,\"sibs\":%.3f,\"grandKid\":%.3f,\"dadMom\":%.3f},\"shared\":[",
