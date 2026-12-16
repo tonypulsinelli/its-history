@@ -17,11 +17,13 @@ Output, all under /Game/ItsHistory/Animation/Source/UAL:
   SK_IH_UALProxy (+ its skeleton), from the UAL1 file;
   _Takes/UAL1/*, _Takes/UAL2/*: every take, on the proxy's skeleton, as imported;
   AS_UAL_<row>__<role>: a copy of the mapped take for each ual_map.csv line
-  (role a = UAL is the row's main source, role ual = an alternate to the Mixamo take);
+  (role a = UAL is the row's main source, role ual = an alternate to the Mixamo take,
+  role block = adult blocking only, never a catalog clip, e.g. loco_crawl);
   IK_IH_UAL and RTG_IH_UAL_to_MetaHuman (helpers shared with the Mixamo importer).
 Takes whose names carry a banned word (death, hit, sword, zombie...) are deleted
 after they are listed. Report: logs\\Animation\\ual_import.json, with every take
-name found in each file, so the map can be fixed after the first run.
+name found in each file, so the map can be fixed after the first run (the first
+run's list is kept in <UAL folder>/ual_takes_first_run.json for later runs).
 
 Licence: CC0 (SourceArt/Animation/LICENSES.md, source id `ual`). Only the free
 Standard tier is approved.
@@ -29,6 +31,7 @@ Standard tier is approved.
 from __future__ import annotations
 
 import csv
+import json
 import os
 import re
 import sys
@@ -50,7 +53,13 @@ RTG_NAME = "RTG_IH_UAL_to_MetaHuman"
 MAP_PATH = os.path.join(C.DATA_DIR, "ual_map.csv")
 PACKS = ("UAL1", "UAL2")
 PROXY_PACK = "UAL1"
-ROLES = ("a", "ual")
+ROLES = ("a", "ual", "block")
+# Roles whose retargeted clip takes a catalog name the game looks up (AS_IH_<row>[__b]).
+FINAL_ROLES = ("a", "b")
+# Extra words refused in UAL take names (on top of the Mixamo list), matched as
+# case-insensitive substrings so CamelCase takes like HitReact are caught too.
+UAL_BANNED = ("melee", "spell", "shield", "punch", "kick", "attack", "sword", "gun", "shoot", "die", "death", "hit")
+SIDECAR = "ual_takes_first_run.json"
 NOTE_TAGS = ("seen:", "official:", "guess:")
 # Rows UAL never supplies: deaths, private moments, babies carried, aging, birth cutaways.
 FORBIDDEN_ROW_PREFIXES = ("death_", "camera_moment_", "aging_", "carry_baby", "life_birth")
@@ -75,8 +84,19 @@ def parse_clip(text: str):
 
 
 def asset_name_for(row: str, role: str) -> str:
-    """('loco_crawl', 'a') -> AS_UAL_loco_crawl__a (the retarget job turns it into AS_IH_loco_crawl)."""
+    """('work_farm_harvest', 'a') -> AS_UAL_work_farm_harvest__a (the retarget job turns it into
+    AS_IH_work_farm_harvest). Role block (AS_UAL_loco_crawl__block) never gets a catalog name."""
     return "AS_UAL_%s__%s" % (row, role)
+
+
+def banned_take(name: str) -> str:
+    """First banned word inside a take name, as a case-insensitive substring
+    ('HitReact' -> 'hit'); '' if none."""
+    low = (name or "").lower()
+    for w in sorted(set(UAL_BANNED) | set(M.BANNED_WORDS)):
+        if w in low:
+            return w
+    return ""
 
 
 def validate_map(rows, sources, stages=None):
@@ -98,19 +118,23 @@ def validate_map(rows, sources, stages=None):
             out.append("%s: role must be one of %s" % (where, "/".join(ROLES)))
         elif role == "a" and src.get("primary") != "ual":
             out.append("%s: role a is for rows whose primary source is ual" % where)
-        elif role == "ual" and "ual" not in (src.get("primary"), src.get("fallback")):
+        elif role in ("ual", "block") and "ual" not in (src.get("primary"), src.get("fallback")):
             out.append("%s: sources.csv does not list ual for this row" % where)
         if rid.startswith(FORBIDDEN_ROW_PREFIXES) or any(w in rid for w in FORBIDDEN_ROW_WORDS):
             out.append("%s: this row is never taken from UAL (content rules)" % where)
         st = stages.get(rid)
         if st and st <= MINOR_STAGES and src.get("method") != "retarget":
             out.append("%s: baby/toddler-only row the studio keyframes in-house" % where)
+        if st and st <= MINOR_STAGES and role in FINAL_ROLES and "blocking" not in (r.get("notes") or "").lower():
+            out.append("%s: baby/toddler-only row with a final role; use role block (adult UAL as blocking only)" % where)
+        if role == "block" and "blocking" not in (r.get("notes") or "").lower():
+            out.append("%s: role block needs 'blocking' in its notes" % where)
         pack, clip = parse_clip(r.get("ual_clip", ""))
         if not clip:
             out.append("%s: empty ual_clip" % where)
         if pack and pack not in PACKS:
             out.append("%s: unknown pack %s (use %s)" % (where, pack, " or ".join(PACKS)))
-        bad = M.banned_word(clip)
+        bad = banned_take(clip)
         if bad:
             out.append("%s: clip '%s' has the banned word '%s' (content rules)" % (where, clip, bad))
         if r.get("in_place") not in ("yes", "no"):
@@ -169,15 +193,65 @@ def take_names(asset_names, stem: str):
     return out
 
 
+def shared_prefix(takes) -> str:
+    """A prefix every take carries, cut at its last '_' or '|' ('Armature_'), so it
+    can be stripped before matching; '' for fewer than two takes or none shared."""
+    takes = list(takes)
+    if len(takes) < 2:
+        return ""
+    pre = os.path.commonprefix([t.lower() for t in takes])
+    cut = max(pre.rfind("_"), pre.rfind("|"))
+    if cut < 0:
+        return ""
+    pre = pre[:cut + 1]
+    if any(len(t) <= len(pre) for t in takes):
+        return ""
+    return pre
+
+
 def match_take(clip: str, takes):
-    """The take that is `clip` (case-insensitive), else the one take ending in
-    '_<clip>'; '' if none or more than one."""
+    """The take that is `clip` (case-insensitive) once a prefix shared by every take
+    (Armature_) is stripped; else, of the takes ending in '_<clip>' or '|<clip>', the
+    shortest; '' if none, or if two shortest tie."""
     low = clip.lower()
-    exact = [t for t in takes if t.lower() == low]
+    takes = sorted(takes)
+    pre = shared_prefix(takes)
+    bare = {t: t.lower()[len(pre):] for t in takes}
+    exact = [t for t in takes if t.lower() == low] or [t for t in takes if bare[t] == low]
     if exact:
         return exact[0]
-    ends = [t for t in takes if t.lower().endswith("_" + low)]
-    return ends[0] if len(ends) == 1 else ""
+    ends = [t for t in takes if bare[t].endswith("_" + low) or bare[t].endswith("|" + low)]
+    if not ends:
+        return ""
+    ends.sort(key=lambda t: (len(bare[t]), t))
+    if len(ends) > 1 and len(bare[ends[0]]) == len(bare[ends[1]]):
+        return ""
+    return ends[0]
+
+
+def merge_first_run(folder: str, takes_by_pack: dict) -> dict:
+    """Keep the first run's full take list: read <folder>/ual_takes_first_run.json,
+    add any pack not yet in it from `takes_by_pack` (lists of take names, taken
+    BEFORE banned takes are deleted), write it back and return {pack: sorted takes}
+    (saved names plus any new ones)."""
+    path = os.path.join(folder, SIDECAR)
+    saved = {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            saved = json.load(f).get("takes", {})
+    except (OSError, ValueError):
+        saved = {}
+    out = {}
+    for pack in sorted(set(saved) | set(takes_by_pack)):
+        out[pack] = sorted(set(saved.get(pack, [])) | set(takes_by_pack.get(pack, [])))
+    if out != saved:
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({"about": "Every UAL take name seen, kept across re-runs (banned ones are deleted "
+                                    "from the project after the first run).", "takes": out}, f, indent=2, sort_keys=True)
+        except OSError:
+            pass
+    return out
 
 
 def resolve(rows, takes_by_pack):
@@ -309,7 +383,8 @@ def run(files, report):
             M._save_all(dest=folder)
         ads = _anims_in(folder)
         by_take = take_names([str(a.asset_name) for a in ads], pack)
-        report["takes"][pack] = sorted(by_take)  # every take, before banned ones go
+        # Every take, before banned ones go; kept across re-runs in a sidecar json.
+        report["takes"][pack] = merge_first_run(report["folder"], {pack: sorted(by_take)})[pack]
         off = []
         for a in ads:
             sk = R.skeleton_of(a.get_asset())
@@ -318,7 +393,7 @@ def run(files, report):
         if off:
             report.setdefault("takes_on_other_skeleton", {})[pack] = off
             C.warn("%s: %d takes are not on the proxy's skeleton (e.g. %s)" % (pack, len(off), off[0]))
-        banned = [t for t in sorted(by_take) if M.banned_word(t)]
+        banned = [t for t in sorted(by_take) if banned_take(t)]
         for t in banned:
             unreal.EditorAssetLibrary.delete_asset(folder + "/" + by_take[t])
         report["deleted_banned"][pack] = banned

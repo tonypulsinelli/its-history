@@ -52,7 +52,7 @@ CSV_PATH = os.path.join(C.DATA_DIR, "mixamo_downloads.csv")
 BANNED_WORDS = ("dying", "death", "dead", "dies", "die", "kill", "killed", "fall", "falling", "knocked", "knockout",
                 "injured", "hit", "faint", "collapse", "drunk", "slap", "boxing", "brawl", "blood", "knife", "shot",
                 "grenade", "stabbed", "seductive", "pole", "rude", "middle", "finger", "fight", "punch", "kick", "gun", "rifle", "pistol",
-                "sword", "stab", "shoot", "zombie", "twerk", "strip", "sexy")
+                "sword", "stab", "shoot", "zombie", "twerk", "strip", "sexy", "melee", "spell", "shield", "attack")
 
 
 # Exact phrases that name a banned word only to rule it out.

@@ -12,9 +12,10 @@ clip per catalog row with [`Data/Animation/ual_map.csv`](../../../Data/Animation
 
 ## Folder
 
-Save and unzip into one folder outside the synced repo copy, for example
-`Claude outputs\ItsHistory\ual\`, and write that folder as one line to
-`logs\Animation\ual_dir.txt`. Keep the zips too.
+The browser saves the zips to Tony's **Downloads** folder. Move them to
+`C:\Users\tonyp\Music\Homebase\Claude outputs\ItsHistory\ual\` (outside the synced repo
+copy), unzip them there, and keep the zips too. Write that folder as one line to
+`C:\Users\tonyp\Music\Homebase\Claude outputs\ItsHistory\logs\Animation\ual_dir.txt`.
 
 ## Steps (on Tony's PC, in the browser)
 
@@ -22,10 +23,11 @@ Save and unzip into one folder outside the synced repo copy, for example
    https://quaternius.com/packs/universalanimationlibrary.html links there). Click
    **Download Now**, then **No thanks, just take me to the downloads** (enter 0 if it asks for a
    price). Download only **`Universal Animation Library[Standard].zip`** (about 15 MB). Not
-   `[Pro]`, not `[Source]`.
+   `[Pro]`, not `[Source]`. **If the page shows only a paid button** (no free Standard file, or
+   no way to enter 0), stop and ask Tony. Never pay.
 2. **UAL2.** Same on https://quaternius.itch.io/universal-animation-library-2: download only
    **`Universal Animation Library 2[Standard].zip`** (about 17 MB).
-3. **Unzip** both into the folder (keep their inner folders as they are). The importer finds the
+3. **Move and unzip** both from Downloads into `Claude outputs\ItsHistory\ual\` (keep their inner folders as they are). The importer finds the
    files itself: any `.fbx`, `.glb` or `.gltf` whose name contains `UAL1`/`UAL2` (or
    "Animation Library" / "Animation Library 2"). Other people's projects name them
    `UAL1_Standard.glb` and `UAL2_Standard.glb`; the zips' real layout is **not yet seen**.
@@ -42,6 +44,16 @@ like the Mixamo import). It imports into `/Game/ItsHistory/Animation/Source/UAL`
 - `IK_IH_UAL` and `RTG_IH_UAL_to_MetaHuman`;
 - the report `logs\Animation\ual_import.json`: `takes` lists **every take name found** in each
   file, `missing_clips` the map lines that found no take, `deleted_banned` the takes it removed.
+  The first run's full take list is also kept in `ual_takes_first_run.json` in the UAL folder, so
+  later runs still list the takes that were deleted as banned.
+
+Take names are matched case-insensitively, after stripping a prefix every take shares (such as
+`Armature_`). If no take is named exactly, the shortest take ending in `_<name>` wins (so
+`Dance_Loop` picks `Dance_Loop`, not `X_Dance_Loop`).
+
+**If the proxy loses its skeleton** (the report warns `SK_IH_UALProxy has no skeleton`, or
+`clips_without_skeleton` is not empty), close the editor, delete the folder
+`Game\Content\ItsHistory\Animation\Source\UAL` on disk, and run the import again.
 
 Formats: `.fbx` is preferred (the legacy FBX importer, proven by the Mixamo run). If the report's
 `proxy_height_cm` warns about scale, or there is no FBX, run again with `ITH_UAL_FORMAT=glb`
@@ -59,11 +71,14 @@ that fits, and run the import again: kept clips are not touched.
 
 Then enable the `ual_cc0` retarget job in `Editor/retarget_manifest.json`. It retargets only the
 `AS_UAL_` copies; role `a` becomes `AS_IH_<row>`, role `ual` (an alternate to the Mixamo take)
-becomes `AS_IH_<row>__ual`.
+becomes `AS_IH_<row>__ual`. Role `block` (blocking only) is never renamed: it stays
+`AS_IH_AS_UAL_<row>__block`, which the game never looks up.
 
 ## Never
 
-No death, hit, fight, weapon or zombie takes are mapped; the importer deletes takes with those
-words after listing them (check the rest by eye). UAL is never used for deaths, intimacy, private
-moments, or baby/toddler rows the studio keyframes. `loco_crawl` uses an adult crawl only as
-blocking under the studio's baby keyframes, as `sources.csv` plans.
+No death, hit, fight, weapon, spell or zombie takes are mapped; the importer deletes takes whose
+names contain those words anywhere (case-insensitive, so `HitReact` goes too) after listing them
+(check the rest by eye). UAL is never used for deaths, intimacy, private
+moments, or baby/toddler rows the studio keyframes. `loco_crawl` has role `block`: adult UAL crawl
+as blocking only; the studio keyframes the baby body over it (`sources.csv`). A baby/toddler-only
+row may never have a final role (`a`/`b`) unless its notes say blocking.

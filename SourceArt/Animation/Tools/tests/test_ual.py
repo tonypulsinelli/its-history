@@ -36,8 +36,11 @@ check({k for k, v in src.items() if v["primary"] == "ual"} <= mapped, "every ual
 for r in rows:
     rid = r["row"]
     check(not rid.startswith(("death_", "camera_moment_", "aging_", "carry_baby")), "no %s from UAL" % rid)
-    check(r["role"] == ("a" if src[rid]["primary"] == "ual" else "ual"), "%s: role a only for ual-primary rows" % rid)
     st = stages.get(rid, set())
+    minor = bool(st) and st <= {"baby", "toddler"}
+    want = ("block" if minor else "a") if src[rid]["primary"] == "ual" else "ual"
+    check(r["role"] == want, "%s: role %s (a only for ual-primary adult rows, block for baby rows)" % (rid, want))
+    check(not U.banned_take(U.parse_clip(r["ual_clip"])[1]), "%s: mapped take %s is not banned" % (rid, r["ual_clip"]))
     check(not (st and st <= {"baby", "toddler"}) or src[rid]["method"] == "retarget",
           "%s: baby/toddler rows only when sources.csv retargets them" % rid)
 
@@ -58,6 +61,19 @@ for want in ("never taken from UAL", "banned word 'death'", "unknown pack UAL3",
     check(want in joined, "validate_map reports '%s': %s" % (want, joined))
 fake_src["loco_toddle"] = dict(src["loco_toddle"], fallback="ual")
 check(any("keyframes in-house" in s for s in U.validate_map(bad[5:], fake_src, stages)), "toddler keyframe rows refused")
+
+# Baby/toddler-only rows never get a final role unless the notes say blocking.
+crawl = [r for r in rows if r["row"] == "loco_crawl"]
+check(crawl and crawl[0]["role"] == "block", "loco_crawl is blocking only: %s" % crawl)
+check(U.asset_name_for("loco_crawl", "block") == "AS_UAL_loco_crawl__block", "block asset name")
+for role, notes, flagged in (("a", "seen: adult crawl", True), ("b", "seen: x", True),
+                             ("a", "seen: adult crawl as Blocking only", False), ("block", "seen: blocking only", False)):
+    got = U.validate_map([{"row": "loco_crawl", "role": role, "ual_clip": "Crawl_Fwd_Loop", "in_place": "yes",
+                           "notes": notes}], src, stages)
+    check(any("final role" in g for g in got) == flagged, "loco_crawl role %s notes %r flagged=%s: %s" % (role, notes, flagged, got))
+got = U.validate_map([{"row": "loco_crawl", "role": "block", "ual_clip": "Crawl_Fwd_Loop", "in_place": "yes",
+                       "notes": "seen: crawl"}], src, stages)
+check(any("needs 'blocking'" in g for g in got), "role block needs blocking in notes: %s" % got)
 
 check(U.parse_clip("UAL2:Farm_Harvest") == ("UAL2", "Farm_Harvest"), "pack prefix")
 check(U.parse_clip(" ual1 : Idle_Loop ") == ("UAL1", "Idle_Loop"), "pack prefix is trimmed and upper-cased")
@@ -86,6 +102,16 @@ check(U.match_take("Sitting_Idle_Loop", takes) == "Sitting_Idle_Loop", "exact")
 check(U.match_take("Farm_Harvest", ["X_Farm_Harvest"]) == "X_Farm_Harvest", "unique suffix")
 check(U.match_take("Loop", ["A_Loop", "B_Loop"]) == "", "ambiguous suffix")
 check(U.match_take("Crawl_Fwd_Loop", takes) == "", "missing")
+check(U.shared_prefix(["Armature_Idle_Loop", "Armature_Walk"]) == "armature_", "shared prefix")
+check(U.shared_prefix(["Idle_Loop"]) == "" and U.shared_prefix(["A_Loop", "B_Loop"]) == "", "no shared prefix")
+arm = ["Armature_Idle_Loop", "Armature_Sitting_Idle_Loop", "Armature_Dance_Loop", "Armature_X_Dance_Loop"]
+check(U.match_take("Idle_Loop", arm) == "Armature_Idle_Loop", "Idle_Loop after stripping Armature_: %s" % U.match_take("Idle_Loop", arm))
+check(U.match_take("Sitting_Idle_Loop", arm) == "Armature_Sitting_Idle_Loop", "Sitting_Idle_Loop after strip")
+check(U.match_take("Dance_Loop", arm) == "Armature_Dance_Loop", "Dance_Loop, not X_Dance_Loop")
+check(U.match_take("Dance_Loop", ["UAL1_X_Dance_Loop", "UAL1_Dance_Loop", "Idle"]) == "UAL1_Dance_Loop",
+      "suffix fallback prefers the shortest")
+check(U.match_take("Idle_Loop", ["P_Sitting_Idle_Loop", "Q_Idle_Loop", "Walk"]) == "Q_Idle_Loop", "shortest suffix match")
+check(U.match_take("Farm_Harvest", ["Armature|Farm_Harvest", "Idle"]) == "Armature|Farm_Harvest", "'|' separator")
 got, missing = U.resolve(
     [{"row": "idle_sit_chair", "role": "ual", "ual_clip": "Sitting_Idle_Loop"},
      {"row": "x", "role": "a", "ual_clip": "Walk"},
@@ -97,10 +123,11 @@ check("UAL2:Walk" in missing.get("AS_UAL_x__a", "") and "no take named" in missi
       "resolve explains misses: %s" % missing)
 
 # Takes with banned words are deleted on import.
-for take in ("Death01", "Hit_Chest", "Sword_Attack", "Zombie_Walk_Fwd_Loop", "Pistol_Shoot", "Punch_Jab"):
-    check(U.M.banned_word(take), "%s is refused" % take)
+for take in ("Death01", "Hit_Chest", "Sword_Attack", "Zombie_Walk_Fwd_Loop", "Pistol_Shoot", "Punch_Jab", "HitReact",
+             "Melee_Hook", "Spell_Simple_Shoot", "Shield_Block", "Kick", "GunFire", "Die", "OneHandAttack"):
+    check(U.banned_take(take), "%s is refused" % take)
 for take in ("Sitting_Idle_Loop", "Farm_Harvest", "Fixing_Kneeling", "Idle_No_Loop", "Walk_Carry_Loop"):
-    check(not U.M.banned_word(take), "%s is fine" % take)
+    check(not U.banned_take(take), "%s is fine" % take)
 
 m = C.load_manifest()
 job = [j for j in m["jobs"] if j["name"] == "ual_cc0"][0]
@@ -124,6 +151,12 @@ with tempfile.TemporaryDirectory() as t:
     open(os.path.join(t, "u", "UAL1.fbx"), "w").write("x")
     check(U.list_files(os.path.join(t, "u")) == [os.path.join(t, "u", "UAL1.fbx"), os.path.join(t, "u", "b", "UAL2.glb")],
           "lists the folder in a fixed order")
+    # The first run's full take list survives re-runs (banned takes are deleted after it).
+    first = U.merge_first_run(t, {"UAL1": ["Idle_Loop", "Death01"]})
+    check(first == {"UAL1": ["Death01", "Idle_Loop"]}, "first run saved: %s" % first)
+    check(os.path.isfile(os.path.join(t, U.SIDECAR)), "sidecar written")
+    again = U.merge_first_run(t, {"UAL1": ["Idle_Loop"], "UAL2": ["Farm_Harvest"]})
+    check(again == {"UAL1": ["Death01", "Idle_Loop"], "UAL2": ["Farm_Harvest"]}, "re-run keeps the first list: %s" % again)
 
 print("ok" if fails == 0 else "%d failed" % fails)
 sys.exit(1 if fails else 0)
