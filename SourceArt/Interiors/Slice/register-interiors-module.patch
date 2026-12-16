@@ -32,19 +32,6 @@ index 4be1c4d..7464805 100644
 +		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistoryTown", "ItsHistoryGameplay", "ItsHistoryNPC", "ItsHistoryAnimation", "ItsHistory", "ItsHistoryBuild", "ItsHistoryInteriors", "ItsHistoryUI", "ItsHistoryCinematics", "ItsHistoryVFX", "ItsHistoryLighting", "ItsHistoryAudio" });
  	}
  }
-diff --git a/Game/Source/ItsHistory/ItsHistory.Build.cs b/Game/Source/ItsHistory/ItsHistory.Build.cs
-index e0ec33b..08c2fcc 100644
---- a/Game/Source/ItsHistory/ItsHistory.Build.cs
-+++ b/Game/Source/ItsHistory/ItsHistory.Build.cs
-@@ -23,7 +23,7 @@ public class ItsHistory : ModuleRules
- 		// the copies are gitignored. Edits made between builds (ih.town.reload) need a rebuild or
- 		// a fresh copy, and new JSON files need UBT to re-run.
- 		string RepoData = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "..", "Data"));
--		foreach (string Studio in new string[] { "Narrative", "Town", "Gameplay", "Build" })
-+		foreach (string Studio in new string[] { "Narrative", "Town", "Gameplay", "Build", "Interiors" })
- 		{
- 			string Dir = Path.Combine(RepoData, Studio);
- 			if (!Directory.Exists(Dir)) continue;
 diff --git a/Game/Source/ItsHistoryEditor.Target.cs b/Game/Source/ItsHistoryEditor.Target.cs
 index 5f358fb..b56404a 100644
 --- a/Game/Source/ItsHistoryEditor.Target.cs

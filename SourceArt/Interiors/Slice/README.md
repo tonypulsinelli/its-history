@@ -7,16 +7,16 @@ for Slice to apply, as Build did with `SourceArt/Build/Slice/register-build-modu
 git apply SourceArt/Interiors/Slice/register-interiors-module.patch
 ```
 
-It does four things:
+It does these things:
 
 1. `Game/ItsHistory.uproject`: adds the `ItsHistoryInteriors` runtime module (Default phase,
    after `ItsHistoryBuild`, which it reads for placed furniture).
 2. `ItsHistory.Target.cs` and `ItsHistoryEditor.Target.cs`: add it to `ExtraModuleNames`,
    after `ItsHistoryBuild`.
-3. `Game/Source/ItsHistory/ItsHistory.Build.cs`: stages `Data/Interiors` (`*.csv`) into
-   `Content/ItsHistory/Core/Data/Interiors/` like the other studios' data. The subsystem reads
-   that copy first and falls back to the repo's `Data/Interiors`, as Build's loader does.
-   (`proof/*.json` is staged too; harmless, and the editor blockout reads it from the repo.)
+3. Data staging: nothing here. Slice's #185 (SLC-14) already adds "Interiors" to the staging list in
+   `Game/Source/ItsHistory/ItsHistory.Build.cs`, which copies `Data/Interiors` (`*.csv`, `*.json`) into
+   `Content/ItsHistory/Core/Data/Interiors/`. The subsystem reads that copy first and falls back to
+   the repo's `Data/Interiors`. Apply this patch after #185.
 4. Nothing for cooking: `DefaultGame.ini` already always cooks `/Game/ItsHistory`, so the
    `SM_INT_*` prop meshes, which are loaded by path, are packaged.
 
