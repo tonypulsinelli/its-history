@@ -17,6 +17,10 @@ const char* kActivityNames[] = {"Sleep", "AtHome", "Travel", "Work", "School", "
                                 "Funeral", "Mourn", "Wedding", "Clinic", "Carried"};
 const char* kMoodNames[] = {"Neutral", "Happy", "Sad", "Angry", "Tired", "Grieving", "Elated", "any"};
 const char* kEventNames[] = {"Funeral", "Wedding", "Birth", "Festival"};
+const char* kTalkNames[] = {"None", "SmallTalk", "Gossip", "Remember", "Greet", "Condole", "Congratulate"};
+const char* kBandNames[] = {"partner", "family", "enemy", "close", "friend", "acquaintance", "stranger"};
+static_assert(sizeof(kTalkNames) / sizeof(*kTalkNames) == size_t(Talk::Count), "talk names");
+static_assert(sizeof(kBandNames) / sizeof(*kBandNames) == size_t(Band::Count), "band names");
 
 static_assert(sizeof(kRoleNames) / sizeof(*kRoleNames) == size_t(Role::Count) + 1, "role names");
 static_assert(sizeof(kActivityNames) / sizeof(*kActivityNames) == size_t(Activity::Count), "activity names");
@@ -38,6 +42,9 @@ const char* toString(Activity a) { return size_t(a) < size_t(Activity::Count) ? 
 const char* toString(Mood m) { return kMoodNames[size_t(m) <= size_t(Mood::Count) ? size_t(m) : size_t(Mood::Count)]; }
 const char* toString(EventKind k) { return size_t(k) < 4 ? kEventNames[size_t(k)] : "?"; }
 
+const char* toString(Talk t) { return size_t(t) < size_t(Talk::Count) ? kTalkNames[size_t(t)] : "?"; }
+const char* toString(Band b) { return size_t(b) < size_t(Band::Count) ? kBandNames[size_t(b)] : "?"; }
+bool parseTalk(const std::string& s, Talk& out) { return parseName(kTalkNames, size_t(Talk::Count), s, out); }
 bool parseRole(const std::string& s, Role& out) { return parseName(kRoleNames, size_t(Role::Count) + 1, s, out); }
 bool parseStage(const std::string& s, Stage& out) { return parseName(kStageNames, 5, s, out); }
 bool parseActivity(const std::string& s, Activity& out) { return parseName(kActivityNames, size_t(Activity::Count), s, out); }
@@ -89,6 +96,11 @@ const EventTuning* Tuning::eventFor(EventKind k) const {
 const char* Tuning::faceFor(Mood m) const {
   for (const MoodFace& f : faces) if (f.mood == m) return f.anim.c_str();
   return "";
+}
+
+const ChatTuning* Tuning::chatFor(Activity a) const {
+  for (const ChatTuning& c : chats) if (c.act == a) return &c;
+  return nullptr;
 }
 
 Role Tuning::roleForName(const std::string& simName, Role fallback) const {
@@ -304,6 +316,19 @@ Tuning Tuning::defaults() {
   {
     std::vector<ReactionRule> R;
     ReactionRule r;
+    // At a funeral: the bereaved comfort kin and dear friends; other mourners
+    // nod; nobody waves. At a wedding: the guests' congratulations.
+    r = rr("Hug", "social_hug_long_comfort", "emote_face_grief", 3.0); r.activity = Activity::Funeral; r.stages = mask({C, T, A, E});
+    r.needKin = true; r.minFamiliarity = 0.3; r.say = Talk::Condole; R.push_back(r);
+    r = rr("Hug", "social_hug_long_comfort", "emote_face_grief", 3.0); r.activity = Activity::Funeral; r.stages = mask({T, A, E});
+    r.minAffinity = 0.6; r.minFamiliarity = 0.5; r.say = Talk::Condole; R.push_back(r);
+    r = rr("Nod", "social_greet_nod", "emote_face_grief", 2.0); r.activity = Activity::Funeral; r.stages = mask({T, A, E});
+    r.minFamiliarity = 0.1; r.say = Talk::Condole; r.chance = 0.5; R.push_back(r);
+    r = rr("Glance", "", "emote_face_sad", 1.5); r.activity = Activity::Funeral; R.push_back(r);
+    r = rr("Hug", "social_greet_hug_quick", "emote_face_joy_big", 2.0); r.activity = Activity::Wedding; r.stages = mask({C, T, A, E});
+    r.needKin = true; r.minFamiliarity = 0.3; r.say = Talk::Congratulate; R.push_back(r);
+    r = rr("Wave", "social_greet_wave", "emote_face_happy", 1.5); r.activity = Activity::Wedding; r.minFamiliarity = 0.1;
+    r.say = Talk::Congratulate; R.push_back(r);
     // Infants only look.
     r = rr("Glance", "", "emote_face_surprised", 2.0); r.stages = mask({I}); R.push_back(r);
     // Someone who remembers a past self of the player: the uncanny double take.
@@ -314,17 +339,30 @@ Tuning Tuning::defaults() {
     r = rr("Avoid", "social_feud_glare", "emote_face_angry", 2.0); r.needFeud = true; r.keepAway = 6.0; R.push_back(r);
     r = rr("Glare", "social_feud_glare", "emote_face_angry", 1.5); r.maxAffinity = -0.35; r.minFamiliarity = 0.15; R.push_back(r);
     // Family and sweethearts.
-    r = rr("Hug", "social_greet_hug_quick", "emote_face_happy", 2.0); r.needKin = true; r.minAffinity = 0.3; r.minFamiliarity = 0.4; r.notGrieving = true; r.chance = 0.6; r.approach = true; R.push_back(r);
-    r = rr("Smitten", "social_greet_wave", "emote_face_smitten", 2.5); r.stages = mask({T, A, E}); r.minRomance = 0.45; r.minAffinity = 0.2; R.push_back(r);
+    r = rr("Hug", "social_greet_hug_quick", "emote_face_happy", 2.0); r.needKin = true; r.minAffinity = 0.3; r.minFamiliarity = 0.4; r.notGrieving = true; r.chance = 0.6; r.approach = true; r.say = Talk::Greet; R.push_back(r);
+    r = rr("Smitten", "social_greet_wave", "emote_face_smitten", 2.5); r.stages = mask({T, A, E}); r.minRomance = 0.45; r.minAffinity = 0.2; r.say = Talk::Greet; R.push_back(r);
     // Friends.
-    r = rr("Approach", "social_greet_wave", "emote_face_happy", 2.0); r.minAffinity = 0.4; r.minFamiliarity = 0.4; r.minSociability = 0.6; r.notGrieving = true; r.chance = 0.35; r.approach = true; R.push_back(r);
-    r = rr("Wave", "social_greet_wave", "emote_face_happy", 1.5); r.minAffinity = 0.25; r.minFamiliarity = 0.3; R.push_back(r);
+    r = rr("Approach", "social_greet_wave", "emote_face_happy", 2.0); r.minAffinity = 0.4; r.minFamiliarity = 0.4; r.minSociability = 0.6; r.notGrieving = true; r.chance = 0.35; r.approach = true; r.say = Talk::Greet; R.push_back(r);
+    r = rr("Wave", "social_greet_wave", "emote_face_happy", 1.5); r.minAffinity = 0.25; r.minFamiliarity = 0.3; r.say = Talk::Greet; R.push_back(r);
     r = rr("Nod", "social_greet_nod", "", 1.0); r.stages = mask({T, A, E}); r.minAffinity = -0.35; r.minFamiliarity = 0.12; R.push_back(r);
     r = rr("Wave", "social_greet_wave", "", 1.0); r.stages = mask({C}); r.minFamiliarity = 0.12; R.push_back(r);
     // Strangers.
     r = rr("Glance", "", "", 0.8); r.minSociability = 0.55; r.chance = 0.6; R.push_back(r);
     r = rr("Ignore", "", "", 0.0); R.push_back(r);
     t.reactions = R;
+  }
+  {
+    ChatTuning c;
+    c.act = Activity::Socialise; t.chats.push_back(c);
+    c = ChatTuning(); c.act = Activity::Meal; c.turnMinutes = 4.0; c.quietShare = 0.3; c.gossipShare = 0.3; t.chats.push_back(c);
+    c = ChatTuning(); c.act = Activity::Visit; c.turnMinutes = 4.0; c.gossipShare = 0.4; t.chats.push_back(c);
+    c = ChatTuning(); c.act = Activity::Stroll; c.turnMinutes = 3.0; c.quietShare = 0.4; c.gossipShare = 0.25; t.chats.push_back(c);
+    c = ChatTuning(); c.act = Activity::Porch; c.turnMinutes = 5.0; c.quietShare = 0.3; c.gossipShare = 0.45; t.chats.push_back(c);
+    c = ChatTuning(); c.act = Activity::Wedding; c.turnMinutes = 2.5; c.gossipShare = 0.15; c.topic = Talk::Congratulate; t.chats.push_back(c);
+    // Mourners mostly stand quiet; when someone speaks it's a memory of the dead.
+    c = ChatTuning(); c.act = Activity::Funeral; c.turnMinutes = 6.0; c.quietShare = 0.6; c.gossipShare = 0.0; c.topic = Talk::Remember;
+    c.talkAnim = "social_chat_talk_loop"; c.listenAnim = "life_funeral_mourn_stand"; c.laughAnim = ""; c.gaspAnim = ""; c.reactChance = 0.0;
+    t.chats.push_back(c);
   }
   auto mf = [](Mood m, const char* a) { MoodFace f; f.mood = m; f.anim = a; return f; };
   t.faces = {mf(Mood::Happy, "emote_face_happy"), mf(Mood::Sad, "emote_face_sad"), mf(Mood::Angry, "emote_face_angry"),
@@ -358,6 +396,8 @@ struct Writer {
   void place(const char* k, Role& v) { role(k, v); }
   void stage(const char* k, Stage& v) { raw(k, quoteJson(toString(v))); }
   void act(const char* k, Activity& v) { raw(k, quoteJson(toString(v))); }
+  void actAny(const char* k, Activity& v) { raw(k, quoteJson(v == Activity::Count ? "any" : toString(v))); }
+  void talk(const char* k, Talk& v) { raw(k, quoteJson(toString(v))); }
   void mood(const char* k, Mood& v) { raw(k, quoteJson(toString(v))); }
   void event(const char* k, EventKind& v) { raw(k, quoteJson(toString(v))); }
   void stages(const char* k, StageMask& v) { raw(k, quoteJson(stageMaskToString(v))); }
@@ -418,6 +458,13 @@ struct Reader {
   void place(const char* k, Role& v) { role(k, v); if (v == Role::Count) bad(k, "can't be 'any' here"); }
   void stage(const char* k, Stage& v) { en(k, v, parseStage); }
   void act(const char* k, Activity& v) { en(k, v, parseActivity); }
+  void actAny(const char* k, Activity& v) {
+    if (auto* j = at(k, JsonValue::Type::String)) {
+      if (j->string == "any") v = Activity::Count;
+      else if (!parseActivity(j->string, v)) bad(k, ("has an unknown name '" + j->string + "'").c_str());
+    }
+  }
+  void talk(const char* k, Talk& v) { en(k, v, parseTalk); }
   void mood(const char* k, Mood& v) { en(k, v, parseMood); }
   void event(const char* k, EventKind& v) { en(k, v, parseEvent); }
   void stages(const char* k, StageMask& v) { en(k, v, parseStageMask); }
@@ -557,9 +604,19 @@ void visit(V& v, Tuning& t) {
     w.f("minSociability", r.minSociability); w.b("needKin", r.needKin); w.b("needFeud", r.needFeud);
     w.b("needRemembers", r.needRemembers); w.b("notGrieving", r.notGrieving); w.f("chance", r.chance);
     w.s("anim", r.anim); w.s("face", r.face); w.f("lookSeconds", r.lookSeconds); w.b("approach", r.approach);
-    w.f("keepAway", r.keepAway);
+    w.f("keepAway", r.keepAway); w.actAny("activity", r.activity); w.talk("say", r.say);
   });
   v.list("faces", t.faces, [](V& w, MoodFace& f) { w.mood("mood", f.mood); w.s("anim", f.anim); });
+  v.list("chats", t.chats, [](V& w, ChatTuning& c) {
+    w.act("act", c.act); w.f("turnMinutes", c.turnMinutes); w.f("quietShare", c.quietShare); w.f("gossipShare", c.gossipShare);
+    w.talk("topic", c.topic); w.s("talkAnim", c.talkAnim); w.s("gossipAnim", c.gossipAnim); w.s("listenAnim", c.listenAnim);
+    w.s("laughAnim", c.laughAnim); w.s("gaspAnim", c.gaspAnim); w.f("reactChance", c.reactChance);
+  });
+  v.f("bandEnemyAffinity", t.bands.enemyAffinity);
+  v.f("bandCloseAffinity", t.bands.closeAffinity);
+  v.f("bandCloseFamiliarity", t.bands.closeFamiliarity);
+  v.f("bandFriendAffinity", t.bands.friendAffinity);
+  v.f("bandAcquaintanceFamiliarity", t.bands.acquaintanceFamiliarity);
 }
 
 } // namespace

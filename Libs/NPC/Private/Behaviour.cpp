@@ -3,6 +3,8 @@
 
 #include "Hash.h"
 
+#include <utility>
+
 namespace ihnpc {
 
 using namespace detail;
@@ -147,15 +149,104 @@ Whereabouts whereabouts(const TownDay& day, const Town& town, const Tuning& t, I
   } else {
     w.outdoors = outdoorAct(b.act) || (b.act != Activity::Sleep && b.act != Activity::AtHome && b.act != Activity::Visit && outdoorRole(t, role));
     w.anim = idleAnim(t, b.act, role, p->stage, plan->mood, p->seed, minute);
+    if (b.gathering >= 0 && p->stage != Stage::Infant && !p->player) {
+      const Gathering& g = day.gatherings[size_t(b.gathering)];
+      const ChatTurn turn = g.act == b.act ? chatAt(day, town, t, b.gathering, minute) : ChatTurn();
+      const ChatTuning* c = t.chatFor(b.act);
+      if (c && turn.topic != Talk::None) {
+        w.talk = turn.topic;
+        w.speaker = turn.speaker;
+        w.talkingTo = turn.listener;
+        w.chatTurn = turn.turn;
+        w.speaking = turn.speaker == person;
+        const std::string* a = nullptr;
+        if (w.speaking) a = turn.topic == Talk::Gossip ? &c->gossipAnim : &c->talkAnim;
+        else if (person == turn.listener && turn.reacts) a = turn.topic == Talk::Gossip ? &c->gaspAnim : &c->laughAnim;
+        else a = &c->listenAnim;
+        // A late laugh: the listener reacts in the turn's second half.
+        if (a == &c->laughAnim || a == &c->gaspAnim) {
+          if (minute < (turn.start + turn.end) / 2) a = &c->listenAnim;
+        }
+        if (a && !a->empty()) w.anim = a->c_str();
+      }
+    }
   }
   return w;
 }
 
-Reaction reactToPlayer(const Tuning& t, const Person& npc, Mood mood, const PlayerTie& tie, bool free, uint64_t encounter) {
+Band bandOf(const Tuning& t, double affinity, double familiarity, bool partner, bool kin) {
+  if (partner) return Band::Partner;
+  if (kin) return Band::Family;
+  if (affinity <= t.bands.enemyAffinity) return Band::Enemy;
+  if (affinity >= t.bands.closeAffinity && familiarity >= t.bands.closeFamiliarity) return Band::Close;
+  if (affinity >= t.bands.friendAffinity) return Band::Friend;
+  if (familiarity >= t.bands.acquaintanceFamiliarity) return Band::Acquaintance;
+  return Band::Stranger;
+}
+
+ChatTurn chatAt(const TownDay& day, const Town& town, const Tuning& t, int g, int minute) {
+  ChatTurn out;
+  if (g < 0 || size_t(g) >= day.gatherings.size()) return out;
+  const Gathering& gath = day.gatherings[size_t(g)];
+  const ChatTuning* c = t.chatFor(gath.act);
+  if (!c || c->turnMinutes <= 0.0 || minute < gath.start || minute >= gath.end) return out;
+  // Who can talk: not infants, not the player (the player speaks for themselves).
+  Id talkers[16];
+  int n = 0;
+  for (Id m : gath.members) {
+    const Person* p = findPerson(town, m);
+    if (!p || p->player || p->stage == Stage::Infant) continue;
+    if (n < 16) talkers[n++] = m;
+  }
+  if (n < 2) return out;
+  const int turnLen = int(c->turnMinutes + 0.5) < 1 ? 1 : int(c->turnMinutes + 0.5);
+  const int turn = (minute - gath.start) / turnLen;
+  out.turn = turn;
+  out.start = gath.start + turn * turnLen;
+  out.end = out.start + turnLen < gath.end ? out.start + turnLen : gath.end;
+  const uint64_t key = (uint64_t(uint32_t(day.dayIndex)) << 20) ^ uint64_t(uint32_t(g));
+  Roll topic(key, uint64_t(turn), kSaltChatTopic);
+  if (topic.next() < c->quietShare) return out;
+  // Speakers go round in a shuffled order, a new shuffle each round, never the
+  // same voice twice running across rounds.
+  auto speakerOf = [&](int tn) {
+    const int round = tn / n, pos = tn % n;
+    int order[16];
+    for (int k = 0; k < n; ++k) order[k] = k;
+    Roll sh(key, uint64_t(round), kSaltChat);
+    for (int k = n - 1; k > 0; --k) {
+      const int j = int(sh.next() * double(k + 1));
+      const int tmp = order[k]; order[k] = order[j]; order[j] = tmp;
+    }
+    if (round > 0) {
+      // The last voice of the round before must not open this one.
+      Roll prev(key, uint64_t(round - 1), kSaltChat);
+      int po[16];
+      for (int k = 0; k < n; ++k) po[k] = k;
+      for (int k = n - 1; k > 0; --k) {
+        const int j = int(prev.next() * double(k + 1));
+        const int tmp = po[k]; po[k] = po[j]; po[j] = tmp;
+      }
+      if (order[0] == po[n - 1]) { const int tmp = order[0]; order[0] = order[1]; order[1] = tmp; }
+    }
+    return std::pair<int, int>(order[pos], order[(pos + 1) % n]);
+  };
+  const std::pair<int, int> who = speakerOf(turn);
+  out.speaker = talkers[who.first];
+  out.listener = talkers[who.second];
+  out.topic = topic.next() < c->gossipShare ? Talk::Gossip : c->topic;
+  out.reacts = topic.next() < c->reactChance;
+  return out;
+}
+
+Reaction reactToPlayer(const Tuning& t, const Person& npc, Mood mood, const PlayerTie& tie, bool free, uint64_t encounter,
+                       Activity doing) {
   Reaction out;
+  out.band = bandOf(t, tie.affinity, tie.familiarity, tie.partner, tie.kin);
   for (size_t k = 0; k < t.reactions.size(); ++k) {
     const ReactionRule& r = t.reactions[k];
     if (!(r.stages & stageBit(npc.stage))) continue;
+    if (r.activity != Activity::Count && r.activity != doing) continue;
     if (tie.affinity < r.minAffinity || tie.affinity > r.maxAffinity) continue;
     if (tie.familiarity < r.minFamiliarity || tie.romance < r.minRomance || tie.uncanny < r.minUncanny) continue;
     if (npc.sociability < r.minSociability) continue;
@@ -174,8 +265,10 @@ Reaction reactToPlayer(const Tuning& t, const Person& npc, Mood mood, const Play
     out.lookSeconds = r.lookSeconds;
     out.approach = r.approach && free;
     out.keepAway = r.keepAway;
-    // Grief mutes a greeting to a nod.
-    if ((mood == Mood::Grieving) && out.anim[0] && r.kind != "Avoid" && r.kind != "Glare" && r.kind != "Stare") {
+    out.say = r.say;
+    // Grief mutes a greeting to a nod (rules written for grief keep theirs).
+    if ((mood == Mood::Grieving) && out.anim[0] && r.activity == Activity::Count && r.kind != "Avoid" && r.kind != "Glare" &&
+        r.kind != "Stare") {
       out.anim = "social_greet_nod";
       out.face = "emote_face_grief";
       out.approach = false;

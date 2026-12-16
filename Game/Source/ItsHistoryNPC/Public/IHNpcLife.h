@@ -13,6 +13,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "IHTypes.h"
 #include "IHWhereabouts.h"
@@ -20,6 +21,28 @@
 
 class UIHSimSubsystem;
 struct FIHNpcState;
+
+// What a townsperson is saying right now. Narrative writes every line; NPC life
+// picks it (Data/Narrative/interactions.json talk lines by band, gossip and
+// memories of the dead through the sim's gossip bank).
+USTRUCT(BlueprintType)
+struct ITSHISTORYNPC_API FIHNpcSpeech
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FString Line;
+	// SmallTalk, Gossip, Remember, Greet, Condole, Congratulate.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FName Topic;
+	// Who they're talking to (the player's person id when it's a greeting).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int32 ToPerson = INDEX_NONE;
+	// World time the line started, and when it ends (0 = while their turn lasts).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float StartedAt = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float Until = 0.f;
+	int64 Key = -1; // which conversation turn (or greeting) this line belongs to
+};
+
+// A townsperson started saying something (for speech bubbles and voices).
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnNpcSpeech, int32, PersonId, const FIHNpcSpeech&, Speech);
 
 ITSHISTORYNPC_API DECLARE_LOG_CATEGORY_EXTERN(LogItsHistoryNPC, Log, All);
 
@@ -50,8 +73,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
 	void Reload();
 
+	// What this person is saying now; false when they're quiet.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
+	bool GetSpeech(int32 PersonId, FIHNpcSpeech& Out) const;
+
+	// Fires when someone starts a line. UI binds speech bubbles here; Audio may voice it.
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|NPC")
+	FIHOnNpcSpeech OnSpeech;
+
 private:
 	bool EnsurePlan(const FIHDate& Date);
+	void Say(int32 PersonId, const FIHNpcSpeech& Speech);
+	FString ChatLine(int32 Gathering, int32 Turn, int32 Speaker, int32 Listener, uint8 Topic, int32 Minute);
+	float WorldTime() const;
+	bool DrawSpeech(float DeltaSeconds);
+	FTSTicker::FDelegateHandle SpeechTicker;
 	void LoadData();
 	float CurrentHour() const;
 

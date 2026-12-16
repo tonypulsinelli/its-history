@@ -96,42 +96,45 @@ rejects unknown keys and names so typos don't pass silently.
 
 ## Plugging into Unreal
 
-Agreed with Slice: a static `AIHTownDirector::WhereaboutsProvider` hook
-(like `AIHCharacter::LookProvider`), set by this studio's module
-`Game/Source/ItsHistoryNPC/` in `StartupModule`. The director keeps
-spawning, pathing and the visibility cap; returning false falls back to its
-old agenda. The steps below are what the provider does inside.
+`Game/Source/ItsHistoryNPC/` (NPC-02, merged in PR #57) wraps the library like
+`ItsHistoryCharacters`. Its game-instance subsystem `UIHNpcLife` answers Slice's
+`FIHWhereaboutsHooks` (`IHWhereabouts.h`). It sets them in `Initialize`,
+because they need the sim, and the module clears them on shutdown. The
+director keeps spawning, pathing and the 70-person cap. When the provider
+returns false (no plan yet, a baby born today, the time-skip), the director
+falls back to its old agenda.
 
-The sim's town reaches the library through `Libs/NPC/Adapters/FromSim.h`
-(header-only; the library never includes `Sim/`). Proposed card for Slice
-(or a Townsfolk wrapper module `Game/Source/ItsHistoryNPC/`, built like
-`ItsHistoryCharacters`):
+- **One plan per played day** (`FIHDate::DayIndex`), built from the sim with
+  `fromsim::town` and the events of the 91 sim days ending today. Data/Town
+  places the people; the director's real doors (`DoorOf`) take precedence.
+- **Where and what:** `whereabouts` covers the place, the walk, whether the
+  person goes in at the end of it, their gathering slot, body and face anims,
+  and a crowd priority.
+- **Reactions to the player** (`ReactionProvider`): rules in
+  `townsfolk.json` "reactions". A rule may require what the NPC is doing
+  (`activity`), so funerals and weddings have their own rules.
+- **Talk (NPC-04):** groups take turns (`chats`): one speaker, the others
+  listening, and the one addressed laughs at small talk or gasps at gossip.
+  - Narrative writes every line. Small talk uses the `talk` lines in
+    `Data/Narrative/interactions.json`, picked by the band between the two
+    people, with a reply line when they were just spoken to.
+  - Gossip is a fact the speaker knows, through `Simulation::gossipLine`
+    (`fromsim::gossipFact`: recent, significant, not about the listener, never
+    a suicide).
+  - At a funeral, mourners mostly stand quiet, and when one speaks it's a
+    memory of the dead (`fromsim::deathFactOf`).
+  - Greetings to the player use the talk lines by band. Condolences and
+    congratulations are animation only until Narrative writes their banks.
+  - `UIHNpcLife::GetSpeech(PersonId)` and the `OnSpeech` event are for UI's
+    speech bubbles (and Audio, if voices come).
+- **Console:**
+  - `ih.npc.reload`: reload the data and replan.
+  - `ih.npc.where <id>`: what a person is doing now.
+  - `ih.npc.speech 1`: draw what people say above their heads (debug).
 
-1. **Plan once per visual day.** When `FIHDate::DayIndex` changes (and never
-   while `Phase == TimeSkip`), build the `Town` with
-   `fromsim::town(World, Tuning, Calendar, Layout.landmarks, today - VisualDaySimDays, today + 1)`,
-   `applyLayout(town.places, Layout)`, and call `planDay`. Calendar: season
-   from `FIHDate::Week` (`fromsim::seasonOfWeek`), weather from the
-   atmosphere's `Wet`/`Snow`; `weekday` only matters with `weekdays` on.
-   After loading the tuning, call `fromsim::syncTuning` (retire age comes from
-   the sim). The adapter finds the widowed from Bond/Wedding facts, because the
-   sim clears `Person::partner` at a death.
-2. **Replace `FAgenda`** in `AIHTownDirector::UpdatePeople` with
-   `whereabouts(Day, Town, Tuning, Id, Tuning.planMinute(Hour))`:
-   `outdoors` decides who is spawned (keep the 70 cap and its priorities);
-   `Travel` walks `DoorOf(from) → DoorOf(place)` at `walkSpeedMul`;
-   `place == kNone` means the street near home (`StreetPointNear`);
-   members of a gathering stand at `formationSlot` around the place's spot.
-3. **Animation ids** (`Whereabouts::anim`, `Reaction::anim/face`) are the
-   Characters studio's ids; their anim BP maps id → montage/pose.
-4. **Landmarks** the sim doesn't model are found by their Data/Town id
-   (`kLandmarkIdBase` + index); the director places them at their
-   `levels.json` site. Without them, church, park and bar activities simply
-   don't happen.
-5. **Reactions:** when the player's character passes within a few metres of a
-   visible NPC, call `reactToPlayer` with the `FIHPersonView` fields
-   (`AffinityToPlayer`, `Familiarity`, `RomanceToPlayer`, `bRemembersPastSelf`)
-   and play the result; `keepAway` offsets their path.
+Gossip needs the sim's gossip bank, so the game must call
+`Simulation::loadNarrative` (asked of Slice, 16 Dec). Without it, gossip
+falls back to small talk.
 
 Cost (GCC -O2, this container): planning 179 people takes about 2.4 ms, once
 per visual day (every ~3.6 minutes at Normal), so it can run on the game
@@ -144,6 +147,9 @@ thread; `whereabouts` takes about 0.3 µs per person per call.
 - **Town:** more landmarks could join town life (the mall, the drive-in,
   Quarry Lake for teens in summer) once they have roles.
 
+- **Narrative:** short banks for condolences at a funeral, congratulations
+  at a wedding, and more greetings that need no `{job}` token (asked 16 Dec).
+- **UI:** a speech bubble bound to `UIHNpcLife::OnSpeech` / `GetSpeech`.
 - **Sim:** nothing required. Nice to have later: a festival fact (town fair,
   Pike Derby) so `EventKind::Festival` fires from the sim, not the game.
 - **Characters:** some idles reuse the closest existing id (porch sitting uses

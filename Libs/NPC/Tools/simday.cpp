@@ -7,6 +7,7 @@
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryNPC/Behaviour.h"
 #include "ItsHistoryNPC/Planner.h"
+#include "ItsHistoryNPC/Speech.h"
 
 #include <cstdio>
 #include <fstream>
@@ -119,6 +120,64 @@ int main(int argc, char** argv) {
       std::printf("  %02d:%02d-%02d:%02d %-9s %s%s\n", s / 60, s % 60, e / 60, e % 60, toString(b.act), name(b.place).c_str(),
                   b.with != kNone ? (" with " + w.nameOf(b.with)).c_str() : "");
     }
+  }
+  // What they're saying (NPC-04): Narrative's talk lines; gossip and memories
+  // of the dead through the sim's gossip bank (text only, never the history).
+  {
+    const std::string nar = std::string(IHNPC_DATA_DIR) + "/Narrative/";
+    ih::NarrativeSources src;
+    src.gossip = read(nar + "gossip.json");
+    src.legacyTemplates = read(nar + "legacy_templates.json");
+    std::string nerr;
+    if (!sim.loadNarrative(src, nerr)) std::printf("\n(narrative not loaded: %s)\n", nerr.c_str());
+    TalkBank bank;
+    if (!loadTalkBank(read(nar + "interactions.json"), bank, nerr)) std::printf("(talk lines: %s)\n", nerr.c_str());
+    std::printf("\nConversations:\n");
+    int said = 0, gossipSaid = 0, fallbacks = 0;
+    std::map<std::string, int> kinds;
+    for (size_t g = 0; g < day.gatherings.size(); ++g) {
+      const Gathering& gath = day.gatherings[g];
+      if (!tuning.chatFor(gath.act)) continue;
+      for (int m = gath.start; m < gath.end; ++m) {
+        const ChatTurn c = chatAt(day, town, tuning, int(g), m);
+        if (c.turn < 0) break;
+        if (m != c.start || c.topic == Talk::None) continue;
+        const uint64_t salt = (uint64_t(uint32_t(day.dayIndex)) << 32) ^ (uint64_t(g) << 12) ^ uint64_t(c.turn);
+        std::string line;
+        Talk topic = c.topic;
+        if (topic == Talk::Gossip) {
+          const ih::FactId f = fromsim::gossipFact(w, c.speaker, c.listener, 4 * visualDaySimDays, salt);
+          if (f != ih::kNone) line = sim.gossipLine(f, c.speaker);
+          if (line.empty()) { topic = Talk::SmallTalk; ++fallbacks; } else ++gossipSaid;
+        } else if (topic == Talk::Remember) {
+          for (const TownEvent& e : town.events)
+            if (e.kind == EventKind::Funeral && e.place == gath.place && e.subject != kNone && line.empty() &&
+                e.startMin < gath.end && gath.start < e.startMin + e.durationMin) {
+              const ih::FactId f = fromsim::deathFactOf(w, e.subject);
+              if (f != ih::kNone) line = sim.gossipLine(f, c.speaker);
+            }
+        }
+        if (topic == Talk::SmallTalk || topic == Talk::Congratulate) {
+          const ih::Opinion* o = w.opinion(c.speaker, c.listener);
+          const Band b = bandOf(tuning, o ? o->affinity : 0.0, o ? o->familiarity : 0.0, w.person(c.speaker).partner == c.listener,
+                                w.closeKin(c.speaker, c.listener));
+          const std::map<std::string, std::string> tok = {{"first", w.person(c.speaker).firstName},
+                                                          {"other_first", w.person(c.listener).firstName}};
+          // Answering whoever just spoke to them: a reply line.
+          const ChatTurn prev = c.turn > 0 ? chatAt(day, town, tuning, int(g), c.start - 1) : ChatTurn();
+          line = pickLine(bank, b, prev.listener == c.speaker && prev.topic != Talk::None, tok, salt);
+        }
+        ++kinds[std::string(toString(gath.act)) + "/" + toString(topic) + (line.empty() ? " (no words)" : "")];
+        if (said >= 14 || (said % 3 != 0 && topic != Talk::Gossip && gath.act != Activity::Funeral)) { ++said; continue; }
+        int hh = (c.start + 300) % 1440;
+        std::printf("  %02d:%02d %-9s %s to %s (%s): %s\n", hh / 60, hh % 60, toString(gath.act), w.nameOf(c.speaker).c_str(),
+                    w.nameOf(c.listener).c_str(), toString(topic), line.empty() ? "(no words)" : line.c_str());
+        ++said;
+      }
+    }
+    std::printf("  gossip told %d, gossip fell back to small talk %d; turns by kind:", gossipSaid, fallbacks);
+    for (const auto& k : kinds) std::printf(" %s %d,", k.first.c_str(), k.second);
+    std::printf("\n");
   }
   std::printf("\nTownDay hash %016llx\n", (unsigned long long)hashTownDay(day));
   return bad.empty() ? 0 : 1;

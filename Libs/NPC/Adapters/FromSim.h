@@ -18,7 +18,11 @@ namespace fromsim {
 
 
 // Copies the numbers the sim owns into the tuning (call after loading it).
-inline void syncTuning(Tuning& t, const ih::World& w) { t.retireAge = double(w.cfg.population.retireAge); }
+inline void syncTuning(Tuning& t, const ih::World& w) {
+  t.retireAge = double(w.cfg.population.retireAge);
+  t.bands.enemyAffinity = w.cfg.social.enemyThreshold;
+  t.bands.friendAffinity = w.cfg.social.friendThreshold;
+}
 
 // Who each person's partner was most recently (Bond/Wedding facts, cleared by
 // a Breakup). The sim clears Person::partner at a death, so this is how the
@@ -203,6 +207,50 @@ inline Town town(const ih::World& w, const Tuning& t, const Calendar& cal, const
   for (ih::PersonId id : w.living) out.people.push_back(person(w, t, w.person(id), partners));
   out.events = events(w, t, eventsFrom, eventsTo, church, partners);
   return out;
+}
+
+// --- what people talk about (NPC-04) ---------------------------------------
+
+// The Death fact of `subject` (single-actor Death facts only; caused accidents
+// carry {killer, victim}), newest first; kNone if none.
+inline ih::FactId deathFactOf(const ih::World& w, ih::PersonId subject) {
+  for (size_t k = w.facts.size(); k-- > 0;) {
+    const ih::Fact& f = w.facts[k];
+    if (f.kind == ih::FactKind::Death && f.actors.size() == 1 && f.actors[0] == subject) return f.id;
+  }
+  return ih::kNone;
+}
+
+// A fact `speaker` might gossip about to `listener`: something they know that
+// is worth telling (knowledge.gossipMinSignificance), learned within
+// `withinDays`, not about the listener (that's not gossip, that's rude), not a
+// suicide (whose method never appears in text). The newest `pool` candidates
+// are kept and one is chosen by `salt`. kNone if nothing fits.
+inline ih::FactId gossipFact(const ih::World& w, ih::PersonId speaker, ih::PersonId listener, ih::Day withinDays, uint64_t salt,
+                             int pool = 6) {
+  if (speaker < 0 || size_t(speaker) >= w.people.size()) return ih::kNone;
+  const ih::Person& p = w.person(speaker);
+  ih::FactId picks[16];
+  int n = 0;
+  if (pool > 16) pool = 16;
+  for (size_t k = p.knowledge.size(); k-- > 0 && n < pool;) {
+    const ih::KnownFact& kf = p.knowledge[k];
+    if (kf.fact < 0 || size_t(kf.fact) >= w.facts.size()) continue;
+    if (w.today - kf.learnedOn > withinDays) break; // learning order: older from here on
+    const ih::Fact& f = w.fact(kf.fact);
+    if (f.significance < w.cfg.knowledge.gossipMinSignificance) continue;
+    bool aboutListener = false;
+    for (ih::PersonId a : f.actors) aboutListener = aboutListener || a == listener;
+    if (aboutListener) continue;
+    if (f.kind == ih::FactKind::Death && f.actors.size() == 1 && w.person(f.actors[0]).deathKind == ih::DeathKind::Suicide) continue;
+    picks[n++] = f.id;
+  }
+  if (n == 0) return ih::kNone;
+  uint64_t h = salt + 0x9E3779B97F4A7C15ull;
+  h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9ull;
+  h = (h ^ (h >> 27)) * 0x94D049BB133111EBull;
+  h ^= h >> 31;
+  return picks[h % uint64_t(n)];
 }
 
 // The season from the sim's week (13 weeks each, spring first).
