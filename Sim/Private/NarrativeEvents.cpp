@@ -1301,7 +1301,7 @@ PersonId castFor(World& w, PersonId self, const LifeEventDef& ev) {
       for (const Wedding* wd : ws)
         for (PersonId q : {wd->a, wd->b})
           if (w.person(q).lastName == ev.castFamily) return q;
-    if (ws.empty()) return kNone;
+    if (!ev.castFamily.empty() || ws.empty()) return kNone; // "the Calloway being married": a Calloway or nobody
     const Opinion* oa = w.opinion(self, ws[0]->a);
     const Opinion* ob = w.opinion(self, ws[0]->b);
     return (ob ? ob->familiarity : 0.0) > (oa ? oa->familiarity : 0.0) ? ws[0]->b : ws[0]->a;

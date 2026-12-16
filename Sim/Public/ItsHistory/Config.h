@@ -449,7 +449,7 @@ struct CalendarConfig {
   double stormChanceSummer = 0.07;
   double stormChanceAutumn = 0.05;
   double stormChanceWinter = 0.03;
-  double floodShareOfStorms = 0.06;   // about one flood a decade
+  double floodShareOfStorms = 0.06;   // about 2.7 storms a year x 0.06: a flood every 6 years or so
   int floodDays = 14;                  // town.flood holds this long
   double floodHouseDamage = 4.0;       // condition points off each house on a flood street
   std::vector<std::string> floodStreets{"River Street", "Mill Road"}; // house address streets by the river
