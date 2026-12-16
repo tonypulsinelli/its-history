@@ -2328,6 +2328,124 @@ TEST_CASE(haunting_waits_for_a_child_under_their_roof_and_no_longer) {
   }
 }
 
+// ---- BLD-06: lots owned apart from living there -----------------------------
+
+TEST_CASE(a_household_buys_an_empty_lot_builds_and_moves_in) {
+  Fixture f(12);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  // Make one house an empty lot nobody lives on.
+  BuildingId lot = kNone;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::House && b.occupant == kNone) {
+      lot = b.id;
+      break;
+    }
+  if (lot == kNone) {
+    for (auto& b : w.buildings)
+      if (b.kind == BuildingKind::House && b.occupant != f.me().household && b.occupant != kNone) {
+        sys::moveHousehold(w, b.occupant, kNone);
+        lot = b.id;
+        break;
+      }
+  }
+  CHECK(lot != kNone);
+  w.building(lot).condition = 0.0;
+  const int gen = w.building(lot).generation;
+  CHECK(sys::stageOf(w, w.building(lot)) == BuildingStage::EmptyLot);
+  const HouseholdId hh = f.me().household;
+  CHECK(hh != kNone);
+  CHECK(f.sim.lotOwner(lot) == kNone);
+  CHECK(f.sim.lotOwner(-3) == kNone);
+  w.household(hh).wealth = 100;
+  CHECK(!api.buyLot(lot, 500));                       // can't afford it
+  CHECK(!api.buyLot(lot, std::nan("")));              // NaN reads as the default price (still too dear)
+  CHECK(w.building(lot).owner == kNone);
+  CHECK(!api.moveHome(lot));                          // not theirs
+  w.household(hh).wealth = 1000;
+  const double town = w.treasury;
+  CHECK(api.buyLot(lot, 500));
+  CHECK(f.sim.lotOwner(lot) == hh);
+  CHECK(w.household(hh).wealth == 500 && w.treasury == town + 500);
+  CHECK(w.records.back().kind == RecordKind::Deed);
+  CHECK(!api.buyLot(lot, 0));                         // already owned
+  // The town neither hands it to anyone nor rebuilds it.
+  // Build mode finished the house: it stands again, and still the town gives it to
+  // nobody, even with a family looking for a home.
+  f.sim.markBuilt(lot);
+  CHECK(sys::stageOf(w, w.building(lot)) != BuildingStage::EmptyLot);
+  CHECK(sys::findFreeHouse(w) != lot);
+  const PersonId lodger = f.findSingle(Sex::Male, 25, 60);
+  CHECK(lodger != kNone);
+  const HouseholdId homeless = sys::newHouseholdFor(w, lodger, "Lodger");
+  for (int i = 0; i < 8; ++i) f.sim.step();
+  CHECK(w.building(lot).occupant == kNone);
+  CHECK(w.household(homeless).home != lot);
+  CHECK(w.building(lot).generation == gen);
+  // Saved and loaded.
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.sim.lotOwner(lot) == hh);
+  }
+  World& w2 = f.w();
+  if (f.sim.player().alive()) {
+    CHECK(f.sim.player().moveHome(lot));
+    CHECK(w2.household(hh).home == lot && w2.building(lot).occupant == hh);
+    CHECK(sys::stageOf(w2, w2.building(lot)) != BuildingStage::EmptyLot);
+    CHECK(w2.building(lot).condition > 90);
+    CHECK(w2.building(lot).generation == gen); // build mode keeps its plan
+    CHECK(!f.sim.player().moveHome(lot));       // already home
+  }
+}
+
+TEST_CASE(an_owned_lot_returns_to_the_town_when_its_household_is_gone) {
+  Fixture f(12);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  BuildingId lot = kNone;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::House && b.occupant != f.me().household && b.occupant != kNone) {
+      sys::moveHousehold(w, b.occupant, kNone);
+      lot = b.id;
+      break;
+    }
+  CHECK(lot != kNone);
+  w.building(lot).condition = 0.0;
+  const PersonId me = f.me().id;
+  const HouseholdId solo = sys::newHouseholdFor(w, me, "Solo");
+  w.household(solo).wealth = 5000;
+  CHECK(f.sim.player().buyLot(lot));                  // the default price
+  CHECK(w.household(solo).wealth == 5000 - w.cfg.economy.defaultLotPrice);
+  f.sim.player().die("Fell", false);                  // the household dies with her
+  CHECK(w.building(lot).owner == kNone);
+}
+
+TEST_CASE(a_bought_lot_follows_the_player_to_a_new_household) {
+  Fixture f(12);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  BuildingId lot = kNone;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::House && b.occupant != f.me().household && b.occupant != kNone) {
+      sys::moveHousehold(w, b.occupant, kNone);
+      lot = b.id;
+      break;
+    }
+  CHECK(lot != kNone);
+  w.building(lot).condition = 0.0;
+  const HouseholdId parents = f.me().household;
+  w.household(parents).wealth = 5000;
+  CHECK(f.sim.player().buyLot(lot, 300));
+  const HouseholdId mine = sys::newHouseholdFor(w, f.me().id, "Mine"); // she moves out
+  CHECK(f.sim.lotOwner(lot) == mine);
+  f.sim.markBuilt(lot);
+  CHECK(f.sim.player().moveHome(lot));
+  CHECK(w.household(mine).home == lot);
+}
+
 TEST_CASE(an_achievement_during_the_time_skip_keeps_the_save_loadable) {
   Fixture f(5);
   f.makeAdult(Sex::Male, 40);
