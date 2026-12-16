@@ -158,6 +158,7 @@ private:
 	// Every sim fact, by id (bound to the sim's native fact event).
 	void HandleFactId(int32 FactId);
 	void LoadBeats();
+	void LoadSignHints();
 	void DealBeat();
 	int32 CareerLevel() const;
 	// A milestone moment: Narrative's scene text when there is one, else the label.

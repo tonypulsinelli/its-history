@@ -46,6 +46,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -101,6 +102,9 @@ struct LifeLog {
   int bandChanges = 0;   // seasons where some Sign changed band (OnSignsChanged in Unreal)
   int signMismatches = 0; // the sim says met but the counts disagree (kinds that never go back)
   std::vector<uint8_t> bands;
+  // GPL-10: each omen's id and the highest band it reached while the sim had not met it.
+  std::vector<std::string> signIds;
+  std::vector<uint8_t> unmetPeak;
   EconSnap econ[kEconAgeCount];
 };
 
@@ -246,6 +250,13 @@ private:
     }
     if (!log.bands.empty() && bands != log.bands) ++log.bandChanges;
     log.bands = bands;
+    if (log.signIds.size() != signs.size()) {
+      log.signIds.clear();
+      log.unmetPeak.assign(signs.size(), 0);
+      for (const ihg::SimSign& g : signs) log.signIds.push_back(g.id);
+    }
+    for (size_t i = 0; i < signs.size(); ++i)
+      if (!signs[i].met) log.unmetPeak[i] = std::max(log.unmetPeak[i], uint8_t(signs[i].reading.band));
   }
 
   // Wealth and income at each of kEconAges, the first season start at or past it.
@@ -605,6 +616,8 @@ int main(int argc, char** argv) {
       if (check) ok = false;
     }
   std::vector<Totals> totals(styles.size());
+  // GPL-10: per omen id, lives dealt and lives where it hinted (Faint or Strong) before the sim met it.
+  std::map<std::string, std::pair<int, int>> hinted;
   for (size_t si = 0; si < styles.size(); ++si) {
     const Style style = styles[si];
     Totals& t = totals[si];
@@ -635,6 +648,11 @@ int main(int argc, char** argv) {
         t.signs += l.signs;
         t.signsMet += l.signsMet;
         t.signMismatches += l.signMismatches;
+        for (size_t i = 0; i < l.signIds.size(); ++i) {
+          auto& h = hinted[l.signIds[i]];
+          ++h.first;
+          if (l.unmetPeak[i] >= uint8_t(ihg::SignBand::Faint)) ++h.second;
+        }
         if (l.diedOfDare) {
           ++t.dareDeaths;
           if (!l.place.empty()) ++t.accidentDareDeaths;
@@ -702,6 +720,9 @@ int main(int argc, char** argv) {
                 hoursText(ihg::estimateLife(cfg, model, sec, yrs, ihg::PlayStyle::Skipper).realHours).c_str(),
                 ihg::briefCards(cfg.pacing, sec) ? " (brief cards)" : "");
   }
+  std::printf("\n");
+  std::printf("Signs that hinted (Faint or Strong) before the sim met them, lives hinted/dealt:");
+  for (const auto& h : hinted) std::printf("  %s %d/%d", h.first.c_str(), h.second.second, h.second.first);
   std::printf("\n");
   if (economy) printEconomySummary(econLives, prices);
 

@@ -483,6 +483,7 @@ std::string validate(const GameplayConfig& c) {
   if (b.referenceLifeYears <= 0) return "pacing.brief.referenceLifeYears must be > 0";
   if (!(c.signs.signsFrom > 0 && c.signs.signsFrom <= 1)) return "signs.signsFrom must be in (0, 1]";
   if (!(c.signs.strongFrom > 0 && c.signs.strongFrom < 1)) return "signs.strongFrom must be in (0, 1)";
+  if (!(c.signs.hintsFromAge >= 0)) return "signs.hintsFromAge must be 0 or more";
   return "";
 }
 

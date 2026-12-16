@@ -184,6 +184,7 @@
   "signs": {
     "signsFrom": 0.75,
     "strongFrom": 0.5,
-    "markDaysBefore": 0
+    "markDaysBefore": 0,
+    "hintsFromAge": 7
   }
 }

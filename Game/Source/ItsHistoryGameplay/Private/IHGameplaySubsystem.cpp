@@ -88,6 +88,8 @@ struct FIHGameplayState
 	int32 SimDay = 0;
 	// Narrative's cards (kept across lives) and this life's deal history.
 	ihg::BeatBook Book;
+	// Narrative's Sign hint lines (rare_events.json almanacOmens hints; kept across lives).
+	ihg::SignHintBank Hints;
 	ihg::BeatHistory Dealt;
 	const ihg::BeatCard* Card = nullptr;
 	int32 LifeNumber = 1;
@@ -134,6 +136,7 @@ void UIHGameplaySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	State = new FIHGameplayState();
 	LoadConfig();
 	LoadBeats();
+	LoadSignHints();
 	if (SimSub)
 	{
 		SimSub->OnPhaseChanged.AddDynamic(this, &UIHGameplaySubsystem::HandlePhaseChanged);
@@ -222,15 +225,43 @@ void UIHGameplaySubsystem::LoadBeats()
 	UE_LOG(LogItsHistory, Warning, TEXT("beats.json not found; school and work beats have no cards."));
 }
 
+void UIHGameplaySubsystem::LoadSignHints()
+{
+	// Narrative owns the file (Data/Narrative/rare_events.json, almanacOmens.<omen>.hints); staged copy first.
+	const FString Candidates[] = {
+		FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/Narrative/rare_events.json"),
+		FPaths::ProjectDir() / TEXT("../Data/Narrative/rare_events.json"),
+	};
+	for (const FString& C : Candidates)
+	{
+		FString Json;
+		if (!FPaths::FileExists(C) || !FFileHelper::LoadFileToString(Json, *C)) continue;
+		ihg::SignHintBank Hints;
+		std::string Problem;
+		if (!ihg::parseSignHints(ToS(Json), Hints, Problem))
+		{
+			UE_LOG(LogItsHistory, Error, TEXT("rare_events.json at %s rejected: %s (no Sign hints)"), *C, *ToF(Problem));
+			return;
+		}
+		State->Hints = Hints;
+		UE_LOG(LogItsHistory, Log, TEXT("Sign hints for %d omens loaded from %s"), int32(Hints.omens.size()),
+		       *FPaths::ConvertRelativePathToFull(C));
+		return;
+	}
+	UE_LOG(LogItsHistory, Warning, TEXT("rare_events.json not found; Signs have no hint lines."));
+}
+
 // --- the loop --------------------------------------------------------------------
 
 void UIHGameplaySubsystem::ResetForLife(int32 Person)
 {
 	const ihg::GameplayConfig Cfg = State->Cfg;
 	const ihg::BeatBook Book = State->Book;
+	const ihg::SignHintBank Hints = State->Hints;
 	*State = FIHGameplayState();
 	State->Cfg = Cfg;
 	State->Book = Book;
+	State->Hints = Hints;
 	Beat = FIHBeatView();
 	LifePerson = Person;
 	LastSimTime = -1.0;
@@ -632,7 +663,14 @@ TArray<FIHSignView> UIHGameplaySubsystem::GetSigns() const
 		V.bRead = G.read;
 		// Only what the Almanac told this self: the one way to learn a Sign.
 		if (G.read && G.def >= 0 && G.def < int(Pool.size())) V.AlmanacText = FText::FromString(ToF(Pool[size_t(G.def)].text));
-		// HintText stays empty until Narrative ships a sign hint bank (Docs/Studios/gameplay.md, Signs).
+		// Narrative's hint line for this band (from age signs.hintsFromAge, read or not); empty
+		// when the bank has none for this omen and band.
+		const double Age = (LifePerson >= 0 && LifePerson < int32(W.people.size())) ? W.person(LifePerson).ageYears(W.today) : State->Age;
+		if (const ihg::SignHintLine* H = ihg::pickSignHint(State->Hints, State->Cfg.signs, G.id, G.reading.band, Age, State->Seed, G.index))
+		{
+			V.HintText = FText::FromString(ToF(H->text));
+			V.HintChannel = H->channel.empty() ? NAME_None : ToN(H->channel);
+		}
 		Out.Add(V);
 	}
 	return Out;

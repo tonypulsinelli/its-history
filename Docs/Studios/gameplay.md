@@ -390,7 +390,8 @@ compiles and runs with all of them missing.
 | `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` (the glue passes `1 / normalScale`) | Normal runs at the raw clock (lives ~half length) |
 | `IHG_SLICE_SECONDS_PER_DAY`, `IHG_SLICE_PACE_READ` | Slice `GetSecondsPerSimDay()`, `GetPaceScale()` | the glue can't see the preset's pace: never brief cards (GPL-04) |
 | `IHG_SLICE_VERB_PLACE` | Slice `FIHVerbOption::Place` | the sim records no place for a dare death |
-| `IHG_SIM_OMEN_READ` | asked of Sim: `bool readInAlmanac` on `ih::OmenState` (Model.h) | read state comes from the Almanac record's facts the player's self knows (see Signs) |
+| `IHG_SIM_OMEN_READ` | SIM-26 (PR #188): `bool readInAlmanac` on `ih::OmenState` (Model.h) | read state comes from the Almanac record's facts the player's self knows (see Signs) |
+| `IHG_SIM_PAST_HOME` | SIM-26 (PR #188): public `bool livesInPastHome(const World&, SoulId)` in Simulation.h | `SimSigns.h` keeps its copy of Fate.cpp's rule. Without the define (the sim run) `SimSigns.h` finds the sim's function by argument-dependent lookup when Simulation.h declares it, and its template copy otherwise |
 | `IHG_SLICE_VERB_DANGER` | Slice `FIHVerbOption::Danger` (`float Danger` in IHTypes.h) | Reckless dares off; Deadly is the plain takeRisk |
 
 Dares go through `DoVerb(TakeRisk)`. With `IHG_SIM_RISK_COOLDOWN == 1` and
@@ -453,7 +454,13 @@ the Almanac has been read**: the world doesn't know what you've read.
   `omenReadInAlmanac(world, soul, index)` and `simSigns(world, signsCfg)`, one
   `SimSign` per omen of the player's current life. The UE glue and the sim run
   share it, so both read the sim the same way. It only reads.
-- Tests: `everyOmenKindHasACase`, `signBandsAndReadings`, `omensAndSigns`.
+- Partial steps (GPL-10, below): `OmenCounts` also carries the sim steps
+  towards the yes/no omens, `omenNearBand` turns them into a band, and
+  `omenProgress(cfg, ...)` / `readSign` raise progress to that band's floor
+  (`bandFloorProgress`). Met is still only the sim's.
+- Hint lines (GPL-10, below): `parseSignHints`, `pickSignHint`.
+- Tests: `everyOmenKindHasACase`, `signBandsAndReadings`, `omensAndSigns`,
+  `partialSigns`, `signHintLines`, `shippedSignHints`.
 - The sim run prints each life's Signs (dealt, met, read, seasons with a band
   change). `--check` fails if a sim omen kind has no case, or if the sim met an
   omen whose counts never go back down (age, diaries, child, past_*) while the
@@ -472,6 +479,57 @@ Counts can reach 1 up to a week before the sim's weekly check marks the omen
 met; until then the Sign stays Strong. Both edges are in `gameplay.json`
 (`signs.signsFrom`, `signs.strongFrom`).
 
+### Partial progress for the yes/no omens (GPL-10)
+
+Narrative found that the yes/no omens jumped from 0 to met, so their Faint and
+Strong hints never played, and `heir` at 2 of 3 children (0.667) sat under
+`signsFrom` (0.75). Each now reads a step the sim keeps (`SimSigns.h`
+`omenCountsFromSim`). A step only raises progress to its band's floor; the sim
+alone decides met, and only met is Peak.
+
+| Omen (kind) | Faint | Strong | Read from |
+|---|---|---|---|
+| `sworn_enemy` (enemy) | progress = the closest mutual dislike / `social.enemyThreshold` (Faint from 0.75 of the way, Strong from about 0.84) | | living contacts; the milder side of the two opinions counts, as the sim's test needs both |
+| `vows` (married) | courting | a partner, not married yet (waiting for the sim's yearly wedding roll) | `World::courtships`, `Person::partner` |
+| `heir` (child) | one child short (2 of 3) | | `Person::children` |
+| `own_grave` (past_headstone) | knows a fact written on a past self's standing headstone | | `Record` (Headstone, subject a past self), `World::knows` |
+| `own_hand` (past_record) | knows a fact held in a legible record by a past self's hand | such a record lies in the current home | `Record::author`, `location`, `condition` (as `PlayerApi::readRecord` checks) |
+| `own_name` (past_story) | a living contact carries a second-hand memory of a past self (`Memory::hops > 0`, as the sim's count needs) | a household member does | `Person::memories` |
+| `old_roof` (home_again) | none | none | |
+
+Not done, and why: the sim keeps no position for the player, so "near or at the
+place" (a past self's grave, an old home) can't be read; it is Unreal's to
+know. `old_roof` has no honest step: a past home still standing is true from
+birth in most second lives, so it would hint all life long without the player
+getting any closer. `beloved`, `old_bones` and `ink` were already fractions.
+
+Seeds 1-6, 3 lives each, all four styles: lives where the Sign hinted (Faint or
+Strong) before the sim met it, of lives it was dealt (before GPL-10, every
+yes/no omen was 0): beloved 25/31, sworn_enemy 4/34, vows 28/33, heir 34/42,
+old_bones 20/36, ink 36/48, own_grave 0/17, own_hand 12/13, own_name 17/19,
+old_roof 0/15. The sim run prints this line after its summary.
+
+### Hint lines (GPL-10)
+
+Narrative's hint bank lives in `Data/Narrative/rare_events.json`, under
+`almanacOmens`: per omen id, `hints.faint` and `hints.strong`, each an array of
+`{channel, text}`. `parseSignHints` reads `almanacOmens.<omen id>.hints` and
+also `almanacOmens.omens[]` entries with `id` and `hints` (the file's current
+layout). A file without hints gives an empty bank; that is not an error.
+
+`pickSignHint` gives the line for a Sign at Faint or Strong (none at None or
+Peak; Peak is the `omen_met` milestone), from age `signs.hintsFromAge` (7),
+whether or not the Almanac was read. The pick is
+`roll01(person seed, omen index, salt("sign_hint_faint" / "sign_hint_strong"))`,
+so a band keeps its line for the whole life. In Unreal the glue loads the bank
+at start (`Content/ItsHistory/Core/Data/Narrative/rare_events.json` when
+staged, else `Data/Narrative/rare_events.json`) and fills
+`FIHSignView::HintText` (the name stays `HintText`) and `HintChannel` (FName:
+radio, stranger, tv...). When the bank lacks the omen or band, both stay
+empty. As of GPL-10, `origin/main`'s rare_events.json has no `hints` yet, so
+every `HintText` is empty until Narrative ships them; the loader is tested
+against a fixture.
+
 ### Unreal
 
 - `TArray<FIHSignView> UIHGameplaySubsystem::GetSigns() const` (BlueprintPure):
@@ -480,7 +538,8 @@ met; until then the Sign stays Strong. Both edges are in `gameplay.json`
   (IHGameplayTypes.h): `Id` and `Kind` (FName: the sim's OmenDef id and kind),
   `Param`, `Progress` 0..1, `Intensity` 0..1, `Band` (`EIHSignBand`: None,
   Faint, Strong, Peak), `bMet`, `bRead`, `AlmanacText` (the Almanac's line,
-  filled only once `bRead`), `HintText` (empty until Narrative's bank, below).
+  filled only once `bRead`), `HintText` and `HintChannel` (Narrative's hint
+  line and how it is delivered; see Hint lines).
 - `OnSignsChanged(const TArray<FIHSignView>& Signs)`: fired at a season close
   when any Sign's band changed since the last close. A new life snapshots its
   bands without firing, so the first close fires only on a real crossing.
@@ -488,34 +547,25 @@ met; until then the Sign stays Strong. Both edges are in `gameplay.json`
   writes one Omen fact per omen into the Almanac record (`Soul::almanac`), in
   `Soul::omens` order, and `PlayerApi::readRecord` teaches them to the reader.
   So `bRead` means the player's current self knows that fact from a record
-  (`KnowledgeSource::PublicRecord` or `Read`). If Sim adds
-  `bool readInAlmanac` to `OmenState`, the Build.cs switches
-  `IHG_SIM_OMEN_READ` on and the glue reads that instead.
+  (`KnowledgeSource::PublicRecord` or `Read`). Sim's PR #188 (SIM-26) adds
+  `bool readInAlmanac` to `OmenState`; once it is merged, the Build.cs
+  switches `IHG_SIM_OMEN_READ` on and the glue reads that instead.
 - UI owns every widget. Audio cues on `Intensity` or `Band`; World art and Town
   dress the set by `Kind` and `Band`.
 
 ### Asks
 
-- **Sim:** (1) Add `bool readInAlmanac = false;` to `ih::OmenState`. Set it in
-  `PlayerApi::readRecord` when the current self reads its own Almanac, and save
-  it in `Save.cpp` (bump `save::kVersion`). Today Gameplay works out the read
-  state from the Almanac record's facts, which relies on them staying one per
-  omen in `Soul::omens` order. That order is not a written contract. (2) If
-  that flag isn't wanted, write the order down as a contract in
-  `Fate.cpp drawOmens` and Model.h. (3) Make
-  `bool livesInPastHome(const World&, SoulId)` public (it is in Sim/Private
-  today), so `SimSigns.h` doesn't have to copy it. No omen kind lacks data:
-  every kind's count can be read from `Sim/Public`.
-- **Narrative:** Gameplay needs a Sign hint bank in Data/Narrative, keyed by the
-  sim's omen ids (`beloved`, `sworn_enemy`, `vows`, `heir`, `old_bones`, `ink`,
-  `own_grave`, `own_hand`, `own_name`, `old_roof`) or by kind. It should hold
-  lines for each band (Faint and Strong; Peak is the existing `omen_met`
-  milestone) and say how each line is delivered (radio, stranger, headline...).
-  None exists today: `rare_events.json` has dreams and echoes, but for its own
-  36 proposed events, not the sim's omen pool. Please also settle a conflict:
-  `rare_events.json` says echoes come only after the Almanac is read, while the
-  Signs design hints whether or not it was read. Every Sign carries `bRead`,
-  so the UI can follow either rule.
+- **Sim:** PR #188 (SIM-26) answers the earlier asks: `OmenState::readInAlmanac`
+  and a public `livesInPastHome`. Gameplay switches to both by itself when it
+  merges (`IHG_SIM_OMEN_READ`, `IHG_SIM_PAST_HOME`). Please keep the
+  signature `bool livesInPastHome(const World& w, SoulId soul)` in
+  `namespace ih` in Simulation.h, as the Build.cs looks for that text.
+- **Narrative:** add the hint lines under `almanacOmens` in `rare_events.json`:
+  for each omen, `hints.faint` and `hints.strong`, arrays of `{channel, text}`,
+  either on the `almanacOmens.omens[]` entry or as `almanacOmens.<omen id>.hints`.
+  Gameplay reads both shapes. Lines play from age 7, read or not; one is picked
+  per life, omen and band. `old_roof` never reaches Faint or Strong before it
+  is met, and `own_grave` rarely does, so those two need only a line or two.
 - **UI:** build the Notebook's Signs page from `GetSigns()`. Show `AlmanacText`
   only when `bRead`; otherwise show `notebook_signs_empty`. Add a cue on
   `OnSignsChanged`. Never show `Kind`, `Param` or `Progress` for a Sign whose

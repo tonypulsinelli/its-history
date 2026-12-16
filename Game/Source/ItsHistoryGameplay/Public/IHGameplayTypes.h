@@ -209,7 +209,12 @@ struct ITSHISTORYGAMEPLAY_API FIHSignView
 	// The Almanac's line for this Sign (OmenDef::text); empty until bRead, so
 	// the Almanac stays the one way to learn it.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText AlmanacText;
-	// Narrative's in-world hint for this Sign at its band. Empty until Narrative
-	// ships a sign hint bank in Data/Narrative (asked in Docs/Studios/gameplay.md).
+	// Narrative's in-world hint for this Sign at its band (Faint or Strong), from
+	// rare_events.json almanacOmens.<Id>.hints. Picked per life, omen and band
+	// (the same line while the band holds); from age signs.hintsFromAge (7),
+	// read in the Almanac or not. Empty at None and Peak, and when the bank has no line.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText HintText;
+	// How HintText reaches the player (Narrative's channel: radio, stranger, tv,
+	// graffiti...). None when HintText is empty or the line names no channel.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName HintChannel;
 };

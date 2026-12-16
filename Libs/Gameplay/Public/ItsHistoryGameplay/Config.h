@@ -365,10 +365,12 @@ struct SignsConfig {
   double signsFrom = 0.75;   // omen progress where the world starts hinting
   double strongFrom = 0.5;   // Sign intensity where a hint turns from Faint to Strong (SignBand)
   double markDaysBefore = 0; // loop day marking starts this many sim days before the due day
+  double hintsFromAge = 7;   // Narrative's hint lines play from this age (read in the Almanac or not)
   template <class V> void visit(V& v) {
     v.num("signsFrom", signsFrom);
     v.num("strongFrom", strongFrom);
     v.num("markDaysBefore", markDaysBefore);
+    v.num("hintsFromAge", hintsFromAge);
   }
 };
 
