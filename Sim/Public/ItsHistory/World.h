@@ -46,6 +46,10 @@ struct RebirthPlan {
   // and the last day a birth into one of their households can take the soul.
   std::vector<PersonId> enemies;
   Day hauntUntil = kNone;
+  // Return to Sender: the sealed dead letter whose delivery day the soul waits for.
+  RecordId letter = kNone;
+  // Family Resemblance: the killer whose child or grandchild the soul waits for.
+  PersonId killer = kNone;
   // Nobody is left to be born as; the town plays out unseen before the run ends.
   bool epilogue = false;
 };

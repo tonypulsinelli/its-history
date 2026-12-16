@@ -205,6 +205,32 @@ for one `birthWindowYears` after the gap while an enemy is still in town; after
 that, or once the window (capped at `maxGapYears`) closes, the ordinary birth
 choice resumes on the gap already rolled. Suicide never counts.
 
+**Family Resemblance** (relation `killer_child_or_grandchild`, Narrative's
+`loop_killers_cradle`, checked before the parent loops): the deceased was killed
+(DeathKind `killed`) by someone they held at or below `social.enemyThreshold`.
+After the minimum gap the soul takes the first child born to the killer or to one
+of the killer's children, up to the cap. It breaks back to the normal roll once
+the killer is dead or gone and no child of their line is on the way.
+
+**Return to Sender** (relation `any_birth` with `gapFrom: "dead_letter"`,
+Narrative's `loop_return_to_sender`): the deceased left a sealed dead letter to
+their own soul (`PlayerApi::writeDeadLetter`) due between `minGapYears` and
+`maxGapYears` after the death. The soul takes the first birth on or after the
+earliest such delivery day (`RebirthPlan::letter`), and the letter reaches the new
+self in its first week (Dead Letter). If the letter is destroyed first, the loop
+breaks to the normal roll from the death. Suicide never counts.
+
+**The Same Name** (not a rule: it never changes which birth). At every rebirth,
+if a new parent fondly remembers a past self (`sameNameMinImpression` 0.5,
+`sameNameMinStrength` 0.3) whose headstone still stands legible and undefaced,
+the child is named after them: first name if the sexes match, otherwise
+`Person::middleName`. The most strongly remembered wins; ties go to the latest
+life. A fact records it and the soul earns The Same Name.
+
+Each death also adds that self's sworn enemies (living, affinity at or below
+`social.enemyThreshold`) to `Soul::pastEnemies`, for achievements such as Some
+Things Never Change and Water Under the Bridge.
+
 Otherwise the gap is rolled from `gapBuckets` (default: most rolls 15 to 40
 years), shortened by up to three unfinished threads (a young child, a great
 love, a sworn enemy). When the gap ends, every pregnancy due within
@@ -287,6 +313,21 @@ before the town's last birth, at least 3 of them, and no incarnation alive in
 that window had children. In testing, a dedicated saboteur policy ends the town
 in two to six lives, and earned Extinction on all 8 seeds tried; a town left alone stays between
 roughly 150 and 260 people for centuries.
+
+### Who "knew you" (QA-21) and big families (QA-20)
+
+`sys::peopleWhoKnew(w, dead)` counts living kin (children, partner, household)
+or, without kin, living people with a first-hand memory of the dead whose
+familiarity with them is at least `legacy.unmarkedMinFamiliarity` (0.7). With
+nobody like that, a headstone goes up only `legacy.headstoneUnknownChance` (0.1)
+of the time, and an adult who dies that way with no stone earns **Unmarked**.
+Measured with QA's hermit policy: 2 of 16 runs earn it; mixed, idle and family
+players: 0 of 16.
+
+A conception needs both partners to want a child. When the player wants one, an
+NPC partner who has had all the children they wanted still goes along if their
+affinity to the player is at least `romance.partnerYieldMinAffinity` (0.4), for
+up to `romance.partnerYieldExtraChildren` (3) more.
 
 ## Achievements implemented
 
@@ -508,6 +549,7 @@ The game sets these from its season beats; the sim rolls every outcome.
 | `riskCooldownDaysLeft()` | Days until the next risk is allowed (0 = ready), for the dare card. |
 | `riskDeathChance(danger)` | The exact chance above, for the dare card. |
 | `setLifestyle(score)` | 0..1, 0.5 = ordinary. Illness risk × `lifestyleWorst` (1.8) at 0, ×1 at 0.5, × `lifestyleBest` (0.6) at 1. Persists. |
+| `keepToYourself(on)` / `keepsToSelf()` | SIM-22 lifestyle setting. While on, nobody outside the household starts an interaction with the character (either side of `weeklySocial`), everyone outside it loses `social.keepToSelfFadePerWeek` (0.01) familiarity toward them each week, and a social life event casts them (as "other", or their own events casting a non-household contact) only at `social.keepToSelfCastChance` (0.25). Their own social verbs still work. Persists for the life (save v9). No random draws while nobody uses it, so the hash is unchanged. With it, a hermit who has no stone earns Unmarked. |
 | `setEducationEffort(mult)` | Multiplies school learning, clamped to `career.educationEffortMin..Max` (0.25..2). |
 | `setWorkPerformance(p)` | 0..1. Yearly, above `career.promoteAbove` (0.6) and after `yearsPerPromotion` (3) at a level, a `promoteChance` (0.5) roll promotes; below `fireBelow` (0.25) a `fireChance` (0.3) roll fires. NPCs' performance comes from conscientiousness, ambition and education. |
 | `careerLevel()` | 0 without a job, else 1..5. Wage × (1 + `wageStepPerLevel` × (level − 1)). A new workplace starts at 1. |
