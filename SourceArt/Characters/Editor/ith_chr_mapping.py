@@ -1,0 +1,181 @@
+"""ith_chr_mapping -- pure functions that turn a cast entry (our genetic look,
+from Libs/Characters via Data/Characters/cast.json) into a MetaHuman edit plan.
+No `unreal` here: unit-tested in SourceArt/Characters/Tools/tests.
+It's History, a game by Apoth/TP.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+
+ADULT_BANDS = ("teen", "adult")
+
+
+def asset_name(entry) -> str:
+    name = re.sub(r"[^A-Za-z0-9]", "", entry["name"]) or "Person"
+    age = entry["age"]
+    age_txt = ("%g" % age).replace(".", "p")
+    return "MHC_ITH_%s_%s" % (name, age_txt)
+
+
+def stable_index(key: str, count: int) -> int:
+    """Deterministic pick from a string key (Python's hash() is salted per run)."""
+    if count <= 0:
+        return -1
+    digest = hashlib.sha256(key.encode("utf-8")).digest()
+    return int.from_bytes(digest[:8], "big") % count
+
+
+def tokens(text: str):
+    return [t for t in re.split(r"[^a-z0-9]+", str(text).lower()) if t]
+
+
+def leaf(path: str) -> str:
+    """Asset name only: '/A/B/WI_Tee.WI_Tee' -> 'WI_Tee'. Folder names never match."""
+    return str(path).replace("\\", "/").rsplit("/", 1)[-1].split(".", 1)[0]
+
+
+def keyword_hit(keyword: str, candidate: str) -> bool:
+    """True when every token of keyword appears in the candidate's asset name
+    (not its folders), as a word or a word prefix ('sneaker' hits 'Sneakers_Low')."""
+    cand = tokens(leaf(candidate))
+    for k in tokens(keyword):
+        if not any(c.startswith(k) for c in cand):
+            return False
+    return True
+
+
+def pick_item(keywords, items, key: str):
+    """First keyword with any match wins; ties between matches broken by a stable
+    pick on key so a family doesn't all wear the same item."""
+    for kw in keywords:
+        hits = sorted(i for i in items if keyword_hit(kw, i))
+        if hits:
+            return hits[stable_index(key + "|" + kw, len(hits))]
+    return None
+
+
+def garment_keywords(slot_rules, garment_name: str):
+    """MetaHuman keywords for one of our garments, or [] if the slot is skipped."""
+    ours = tokens(garment_name)
+    for rule in slot_rules.get("rules", []):
+        if any(any(t.startswith(o.replace("-", "")) or t == o for t in ours) for o in rule["ours"]):
+            return list(rule["metahuman"])
+    return list(slot_rules.get("fallback", []))
+
+
+def body_plan(entry):
+    mh = entry["metahuman"]
+    band = mh["bodyBand"]
+    plan = {
+        "band": band,
+        "constraints": {"height": entry["heightCm"], "chest": mh["chestCm"],
+                        "waist": mh["waistCm"], "hip": mh["hipsCm"]},
+        # Unitless body sliders (UE 5.8.4): sex, and fat from our body mass.
+        # GUESS until the PC shots confirm the sign: + is feminine.
+        "shape": {"masculine/feminine": (-1.2 if entry["sex"] == "m" else 1.2) * (0.25 if entry["age"] < 12 else 1.0),
+                  "fat": round((entry.get("bodyMass", 0.5) - 0.5) * 3.0, 3)},
+        # Child bands: MetaHuman can't make child bodies. Build at the smallest
+        # adult body with the child's girth shares; body_bands.json gives the
+        # child proportions at runtime (see CHARACTERS.md section 6).
+        "needsBodyBands": band not in ADULT_BANDS,
+    }
+    if plan["needsBodyBands"]:
+        # Keep the child's chest/waist/hip shares of height but on the shortest
+        # adult frame (the script clamps to the probe's real minimum).
+        h = entry["heightCm"]
+        plan["constraints"] = {"height": 0.0,  # 0 = use the constraint's minimum
+                               "chestShare": mh["chestCm"] / h,
+                               "waistShare": mh["waistCm"] / h,
+                               "hipShare": mh["hipsCm"] / h}
+    return plan
+
+
+def srgb_to_linear(hexstr: str):
+    h = hexstr.lstrip("#")
+    out = []
+    for i in range(3):
+        c = int(h[2 * i:2 * i + 2], 16) / 255.0
+        out.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+    return tuple(out)
+
+
+def outfit_plan(entry, sets, outfit_items, key):
+    """MetaHuman wears one whole outfit: build one keyword list from our pieces
+    (in outfitOrder) and pick the first item that matches."""
+    slots = sets["slots"]
+    pieces = sorted((p for p in entry.get("outfit", []) if slots.get(p["slot"], {}).get("usedForOutfit")),
+                    key=lambda p: sets["outfitOrder"].index(p["slot"]))
+    keywords = []
+    for p in pieces:
+        for kw in garment_keywords(slots[p["slot"]], p["name"]):
+            if kw not in keywords:
+                keywords.append(kw)
+    for kw in sets.get("outfitFallback", []):
+        if kw not in keywords:
+            keywords.append(kw)
+    colours = [p.get("colour") for p in pieces if p.get("colour") in sets["palette"]]
+    return {
+        "ours": [p["name"] for p in pieces],
+        "keywords": keywords,
+        "item": pick_item(keywords, outfit_items, key + "|outfit") if outfit_items else None,
+        "primary": colours[0] if colours else None,
+        "secondary": colours[1] if len(colours) > 1 else None,
+        "skipped": [p["name"] for p in entry.get("outfit", []) if p not in pieces],
+    }
+
+
+def pick_pool(keywords, items, key: str):
+    """Stable pick from every item that matches any keyword (variety across a
+    family, but the same person always gets the same item)."""
+    hits = sorted({i for i in items for kw in keywords if keyword_hit(kw, i)})
+    return hits[stable_index(key, len(hits))] if hits else None
+
+
+def hair_keywords(entry, sets):
+    h = sets["grooms"]["hair"]
+    if entry["age"] < h["youngUntil"]:
+        return h["young"]
+    by_sex = h["m" if entry["sex"] == "m" else "f"]
+    if entry.get("bald", 0.0) >= h["baldFrom"]:
+        return by_sex["bald"]
+    if entry["age"] >= h["elderFrom"]:
+        return by_sex["elder"]
+    return by_sex.get(entry["metahuman"]["groom"], by_sex["straight"])
+
+
+def groom_plan(entry, sets, groom_items, key):
+    """groom_items: {slot: [wardrobe item paths]}. Returns {slot: {keywords, item}}."""
+    g = sets["grooms"]
+    sex = "m" if entry["sex"] == "m" else "f"
+    want = {"Hair": hair_keywords(entry, sets), "Eyebrows": g["eyebrows"][sex], "Eyelashes": g["eyelashes"][sex]}
+    rule = g["beardFrom"]
+    if sex == "m" and entry["age"] >= rule["minAge"] and entry.get("beard", 0.0) >= rule["minBeard"]:
+        want["Beard"] = g["beard"]
+    out = {}
+    for slot, kws in sorted(want.items()):
+        items = list(groom_items.get(slot, []))
+        out[slot] = {"keywords": list(kws), "item": pick_pool(kws, items, key + "|" + slot) if items else None}
+    return out
+
+
+def plan_for(entry, sets, outfit_items=(), groom_items=None):
+    """Full edit plan for one cast entry. outfit_items / groom_items are what
+    the asset registry holds (empty outside the editor)."""
+    mh = entry["metahuman"]
+    key = entry.get("faceKey") or mh.get("faceKey") or entry["name"]
+    hair = {"family": mh["groom"], "melanin": mh["melanin"], "redness": mh["redness"],
+            "whiteness": mh["whiteness"], "bald": entry.get("bald", 0.0)}
+    return {
+        "asset": asset_name(entry),
+        "sex": entry["sex"],
+        "age": entry["age"],
+        "body": body_plan(entry),
+        "skin": {"u": mh["skinTone"], "v": mh["skinUndertone"],
+                 "freckles": entry.get("freckles", 0.0), "wrinkles": entry.get("wrinkles", 0.0)},
+        "eyes": {"iris": mh["iris"], "left": entry.get("eyeL"), "right": entry.get("eyeR")},
+        "hair": hair,
+        "grooms": groom_plan(entry, sets, groom_items or {}, key),
+        "outfit": outfit_plan(entry, sets, outfit_items, key),
+        "faceKey": key,
+    }

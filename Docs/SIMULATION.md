@@ -431,6 +431,22 @@ before; careers apply to everyone, so NPC wages now rise with promotions.
 Invalid input (NaN) counts as the neutral value: ordinary lifestyle and effort,
 performance judged from traits, a harmless dare.
 
+## Build mode hooks (BLD-05)
+
+Build mode's lot plans (`Libs/Build`'s `ihb::Plan`) live in the sim as opaque
+save text, one per building, so they travel in the run save; the sim never
+reads them and never depends on `Libs/`. `Simulation::buildingPlanText(id)`
+returns it (empty = no plan yet: build mode seeds one with `startingPlan()`),
+and `setBuildingPlanText(id, text)` stores it (unknown ids and text over
+`kMaxBuildingPlanBytes`, 1 MiB, are ignored). A plan outlives a rebuild of its
+lot, so remnants and history stay; build mode sees a new house by
+`Building::generation`. Build mode ages plans through the time-skip itself
+(read, `ageThroughGap`, write back), since the sim can't use `Libs/`. `PlayerApi::spendOnBuilding(amount)` pays from
+the player's household (negative = refund); it refuses, changing nothing, when
+the player isn't alive, has no household, the amount isn't finite, or the
+household can't afford it, or a refund would overflow. NPC building and echo
+facts are still on the Build module's side.
+
 ## Save files
 
 

@@ -1,0 +1,45 @@
+diff --git a/Game/ItsHistory.uproject b/Game/ItsHistory.uproject
+index cc357d9..77f020f 100644
+--- a/Game/ItsHistory.uproject
++++ b/Game/ItsHistory.uproject
+@@ -34,6 +34,16 @@
+ 				"ItsHistorySim"
+ 			]
+ 		},
++		{
++			"Name": "ItsHistoryBuild",
++			"Type": "Runtime",
++			"LoadingPhase": "Default",
++			"AdditionalDependencies": [
++				"Engine",
++				"CoreUObject",
++				"ItsHistorySim"
++			]
++		},
+ 		{
+ 			"Name": "ItsHistoryUI",
+ 			"Type": "Runtime",
+diff --git a/Game/Source/ItsHistory.Target.cs b/Game/Source/ItsHistory.Target.cs
+index 3e29ab8..f12805a 100644
+--- a/Game/Source/ItsHistory.Target.cs
++++ b/Game/Source/ItsHistory.Target.cs
+@@ -7,6 +7,6 @@ public class ItsHistoryTarget : TargetRules
+ 		Type = TargetType.Game;
+ 		DefaultBuildSettings = BuildSettingsVersion.Latest;
+ 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
+-		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistory", "ItsHistoryUI" });
++		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI" });
+ 	}
+ }
+diff --git a/Game/Source/ItsHistoryEditor.Target.cs b/Game/Source/ItsHistoryEditor.Target.cs
+index 134e3b9..34d60c4 100644
+--- a/Game/Source/ItsHistoryEditor.Target.cs
++++ b/Game/Source/ItsHistoryEditor.Target.cs
+@@ -7,6 +7,6 @@ public class ItsHistoryEditorTarget : TargetRules
+ 		Type = TargetType.Editor;
+ 		DefaultBuildSettings = BuildSettingsVersion.Latest;
+ 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
+-		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistory", "ItsHistoryUI" });
++		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI" });
+ 	}
+ }
