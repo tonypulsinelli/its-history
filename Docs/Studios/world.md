@@ -5,7 +5,7 @@
 - Art bible: [SourceArt/World/Docs/ArtBible.md](../../SourceArt/World/Docs/ArtBible.md)
 - Contract data (palette, Wear stages, life grades, kit, decay rules, lighting): `Data/World/`
 - Tools and tests: `python3 -m unittest discover SourceArt/World/Tools/tests`
-- Unreal editor scripts: `SourceArt/World/Editor/` (untested in UE until the PC runner, OPS-04)
+- Unreal editor scripts: `SourceArt/World/Editor/`, driven by `Game/Scripts/ith_world_house.py` (Slice-approved), which builds the placeholder masters, imports the kit and assembles `BP_ITH_House_A` for the Wear proof. Proven on Tony's PC through the runner (16 Dec); set `ITH_REBUILD_MASTERS=1` to force-rebuild placeholder masters.
 - Look-dev page: `SourceArt/World/Preview/index.html` (open in a browser)
 - Licences: `SourceArt/World/LICENSES.md`
 

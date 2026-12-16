@@ -115,6 +115,7 @@ def _drop_scene_folder(name: str) -> None:
         if not unreal.EditorAssetLibrary.delete_directory(folder):
             C.warn(f"could not delete {folder}")
 
+
 def import_kit(names=None, save: bool = True):
     entries = read_manifest()
     if names:
@@ -143,12 +144,15 @@ def import_kit(names=None, save: bool = True):
         got = set(_slot_names(sm))
         if not set(e["slots"]).issubset({s.split("_")[0] for s in got}):
             C.warn(f"{e['name']}: slots {sorted(got)} != expected {e['slots']}")
-        assign_slot_materials(sm)
+        assigned = assign_slot_materials(sm)
         if ENABLE_NANITE:
             enable_nanite(sm)
         if save:
             unreal.EditorAssetLibrary.save_loaded_asset(sm)
-        _drop_scene_folder(e["name"])
+        if assigned >= len(_slot_names(sm)):
+            _drop_scene_folder(e["name"])  # only once no slot still uses an imported glTF material
+        else:
+            C.warn(f"{e['name']}: {assigned}/{len(_slot_names(sm))} slots assigned; kept Kit/{e['name']}/ materials")
         done.append(e["name"])
     C.log(f"ith_import_kit: {len(done)}/{len(tasks)} meshes imported and set up")
     return done

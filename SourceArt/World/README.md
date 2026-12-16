@@ -16,3 +16,5 @@ python3 -m unittest discover SourceArt/World/Tools/tests
 python3 SourceArt/World/Preview/build.py --check
 ```
 Generated files go to `Generated/` (gitignored).
+
+In Unreal: `Game/Scripts/ith_world_house.py` (run by the PC runner) runs the tools and editor scripts and builds `/Game/ItsHistory/World/Buildings/BP_ITH_House_A` for the Wear proof.

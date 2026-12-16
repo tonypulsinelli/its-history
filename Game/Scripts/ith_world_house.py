@@ -1,18 +1,19 @@
 """ith_world_house -- build the World art house for the Wear proof (A game by Apoth/TP).
 
-*** UNTESTED IN UE until its first runner pass: written against the UE 5.x
-*** Python API in a cloud container that cannot run Unreal.
+Proven on Tony's PC (UE 5.8) through the Unreal runner, runs 4-6 on 16 Dec 2026.
+Every change after the last runner pass needs a new run before it counts as proven.
 
 What it does, in order (safe to re-run; it only replaces its own assets):
   1. Makes sure numpy is importable (UE's Python may not ship it; installs it
      into <Project>/Saved/PythonDeps with the engine's own pip if missing).
   2. Generates the placeholder kit meshes from Data/World/kit.json
      (SourceArt/World/Tools/kitgen.py -> SourceArt/World/Generated/Meshes).
-  3. Creates simple master materials in /Game/ItsHistory/World/Materials/Masters
-     if they don't exist yet (BaseColor, Wear 0..1, LayerIndex). They read
-     Wear: paint fades, grime rises from the ground, roughness goes up.
-     Hand-authored masters (SourceArt/World/Docs/Materials.md) replace them later;
-     an existing master is never overwritten.
+  3. Creates placeholder master materials in /Game/ItsHistory/World/Materials/Masters
+     (BaseColor, Wear 0..1, LayerIndex, Survivor, BuildingHeight) with a staged
+     Wear response, plus MPC_ITH_World. A master is rebuilt in place only when it
+     carries an older Placeholder* tag parameter (or ITH_REBUILD_MASTERS=1 is set);
+     any other existing master, such as a hand-authored one from
+     SourceArt/World/Docs/Materials.md, is never touched.
   4. Makes the palette material instances (Editor/ith_make_materials.py) and
      imports the kit into /Game/ItsHistory/World/Kit (Editor/ith_import_kit.py).
   5. Builds BP_ITH_House_A, a subclass of AIHBuildingActor with
@@ -66,10 +67,8 @@ PART_MATERIALS = {
     "Plinth": {"Wall": "MI_ITH_Wall_Masonry_Brick"},
     "Chimney": {"Wall": "MI_ITH_Wall_Masonry_Brick"},
     "Lawn": {"Wall": "MI_ITH_Ground_Ground_Grass"},
-    "Steps": {"Wall": "MI_ITH_Wall_Masonry_Concrete"},
 }
 
-# Master materials made here only if missing: name -> (default colour sRGB, base roughness, emissive)
 MASTERS = {
     # name: (default colour sRGB, base roughness, kind)
     "M_ITH_Building": ("#EFE4C8", 0.6, "building"),
@@ -83,6 +82,8 @@ PLACEHOLDER_TAG = "Placeholder4"
 MPC_PATH = "/Game/ItsHistory/World/Materials/MPC_ITH_World"
 MPC_SCALARS = ["Night", "Snow", "Wet", "Season", "Upkeep", "EchoActive"]
 # Survivor parts never vanish (Survivor = 1 on their own instances): the thread between lives.
+# The chimney sits on the roof here, so it can't survive alone; front steps are inside the porch
+# mesh. Both become survivors when the final kit has them as free-standing parts.
 SURVIVOR_PARTS = {"Plinth", "Mailbox"}
 GRIME = "#5C4F3D"
 BLEACH = "#D9D3C3"
@@ -143,7 +144,7 @@ def house_layout():
     # porch in front of the door cell (x 0..300), deck from the ground
     P.append(("Porch", "SM_Porch_1x1", (0, -200, 0), -90, (1, 1, 1)))
     P.append(("Chimney", "SM_Chimney", (180, 260, roof_z - 20), 0, (1, 1, 1)))
-    P.append(("Mailbox", "SM_Mailbox", (-380, -420, 0), -90, (1, 1, 1)))
+    P.append(("Mailbox", "SM_Mailbox", (-380, -400, 0), -90, (1, 1, 1)))
     P.append(("Fence_L", "SM_Fence_Picket_1x1", (-450, -430, 0), -90, (1, 1, 1)))
     P.append(("Fence_R", "SM_Fence_Picket_1x1", (300, -430, 0), -90, (1, 0.5, 1)))
     return P
@@ -178,7 +179,10 @@ def ensure_numpy():
     except ImportError:
         pass
     engine = unreal.Paths.convert_relative_path_to_full(unreal.Paths.engine_dir())
-    exe = os.path.join(engine, "Binaries", "ThirdParty", "Python3", "Win64", "python.exe")
+    plat = {"win32": ("Win64", "python.exe"), "darwin": ("Mac", "bin/python3")}.get(sys.platform, ("Linux", "bin/python3"))
+    exe = os.path.join(engine, "Binaries", "ThirdParty", "Python3", plat[0], plat[1])
+    if not os.path.exists(exe):
+        raise RuntimeError(f"numpy is missing and the engine's Python was not found at {exe}")
     log(f"numpy missing: installing into {target} with {exe}")
     subprocess.run([exe, "-m", "pip", "install", "--disable-pip-version-check", "--target", target, "numpy"], check=True)
     importlib.invalidate_caches()
@@ -429,8 +433,7 @@ def make_master(name, colour, rough, kind):
             log(f"{name} is current ({PLACEHOLDER_TAG}), kept")
             return
         vec, sca = _param_names(existing)
-        ours = (vec <= {"BaseColor"} and sca <= {"Wear", "LayerIndex", "BuildingHeight", "Survivor"}) \
-            or any(n.startswith("Placeholder") for n in sca) or os.environ.get("ITH_REBUILD_MASTERS") == "1"
+        ours = any(n.startswith("Placeholder") for n in sca) or os.environ.get("ITH_REBUILD_MASTERS") == "1"
         if not ours:
             log(f"{name} looks hand-authored (params {sorted(vec | sca)}): kept")
             return
@@ -530,7 +533,8 @@ def build_house_bp():
             log(f"WARNING could not add {part}: {fail}")
             continue
         sds.rename_subobject(handle, unreal.Text(part))
-        comp = lib.get_object(lib.get_data(handle))
+        data = lib.get_data(handle)
+        comp = lib.get_associated_object(data) if hasattr(lib, "get_associated_object") else lib.get_object(data)
         comp.set_editor_property("static_mesh", sm)
         comp.set_editor_property("relative_location", unreal.Vector(x, y, z))
         comp.set_editor_property("relative_rotation", unreal.Rotator(roll=0.0, pitch=0.0, yaw=float(yaw)))
