@@ -18,11 +18,11 @@ the Sims-style camera. This page is the design; the data is in `Data/Town/`.
 | `Data/Town/levels.json` | `towngen.py` | District id to Level Instance path, district camera anchors, landmark sites |
 | `SourceArt/Town/Tools/towngen.py` | Town | The generator. Pure Python, no randomness: same inputs, byte-identical outputs |
 
-Names are Narrative's (`Data/Narrative/town.json`). Anything the plan invents is marked
-`"proposal": true` for Narrative to rename or cut: Hollow Creek Road, Quarry Track,
-Rivoli Lane, Marrow's Walk, Hundred Steps, Founders' Green, Falls Overlook
-(Narrative picked these on 16 Dec, including the two path names, and will add them to
-`town.json`; until then they keep `"proposal": true` here).
+Names are Narrative's (`Data/Narrative/town.json`), including the streets, paths and
+parks this plan added: Hollow Creek Road, Quarry Track, Rivoli Lane, Marrow's Walk,
+Hundred Steps, Founders' Green and Falls Overlook (adopted by Narrative on 16 Dec). The
+generator always takes the name from `town.json` by id; a plan-side `name` with
+`"proposal": true` is only a placeholder until Narrative adopts it.
 
 ## Coordinates
 
