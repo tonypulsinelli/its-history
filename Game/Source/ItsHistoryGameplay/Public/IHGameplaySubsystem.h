@@ -123,6 +123,8 @@ private:
 	// The sim would run TakeRisk now (living, actions left, not yet today).
 	bool SimTakesRisk() const;
 	double SimRiskChance() const;
+	// The sim's death chance for a dare of this danger (0..1).
+	double DareChance(double Danger) const;
 	int32 SimRiskCooldownDays() const;
 
 	UFUNCTION() void HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase);

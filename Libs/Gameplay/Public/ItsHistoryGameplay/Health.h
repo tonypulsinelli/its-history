@@ -27,13 +27,12 @@ struct DareCheck {
   bool callsSim = false;       // true: run PlayerApi::takeRisk(label)
 };
 
-// simDeadlyChance = the sim's own chance for the risk, from
-// PlayerApi::riskDeathChance(danger) = health.deathChanceAtFullDanger x danger^3
-// (the plain takeRisk uses danger health.plainRiskDanger). The sim then refuses
-// another risk for health.riskCooldownDays (91).
-// simHasDangerParam = the sim offers takeRisk(what, danger) (SIM-10).
+// simChance = the sim's death chance for this dare: PlayerApi::riskDeathChance(d.danger)
+// when the sim takes a danger (simHasDangerParam), else the plain takeRisk's chance
+// (riskDeathChance(health.plainRiskDanger)). Reckless needs the danger param.
+// A chance of 1 or more is never offered (that would be a chosen death).
 DareCheck checkDare(const GameplayConfig& cfg, const DareDef& d, double ageYears, int daresToday,
-                    double simDeadlyChance, bool simHasDangerParam);
+                    double simChance, bool simHasDangerParam);
 
 // A Thrill dare's scrape (gameplay only): deterministic per person and day.
 bool thrillHurts(const GameplayConfig& cfg, uint64_t personSeed, int64_t simDay, const std::string& dareId);

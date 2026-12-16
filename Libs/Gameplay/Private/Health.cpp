@@ -5,7 +5,7 @@
 namespace ihg {
 
 DareCheck checkDare(const GameplayConfig& cfg, const DareDef& d, double age, int daresToday,
-                    double simDeadlyChance, bool simHasDangerParam) {
+                    double simChance, bool simHasDangerParam) {
   DareCheck c;
   if (!dareTierFromString(d.tier.c_str(), c.tier)) { c.reason = "unknown dare"; return c; }
   int minAge = cfg.dare.thrillMinAge;
@@ -16,18 +16,18 @@ DareCheck checkDare(const GameplayConfig& cfg, const DareDef& d, double age, int
       break;
     case DareTier::Reckless:
       minAge = cfg.dare.recklessMinAge;
-      c.deathChance = cfg.dare.recklessDeathChance;
+      c.deathChance = simChance;
       c.callsSim = true;
       if (!simHasDangerParam) { c.reason = "not in this build"; return c; }
       break;
     case DareTier::Deadly:
       minAge = cfg.dare.deadlyMinAge;
-      c.deathChance = simDeadlyChance;
+      c.deathChance = simChance;
       c.callsSim = true;
-      // A certain death isn't a dare: it would be a chosen death.
-      if (!(simDeadlyChance < 1.0)) { c.reason = "not in this build"; return c; }
       break;
   }
+  // A certain death isn't a dare: it would be a chosen death.
+  if (c.callsSim && !(simChance < 1.0)) { c.reason = "not in this build"; return c; }
   if (age < double(minAge)) { c.reason = "too young"; return c; }
   if (daresToday >= cfg.dare.perPlayedDay) { c.reason = "enough for one day"; return c; }
   c.allowed = true;
