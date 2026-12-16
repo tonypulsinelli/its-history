@@ -194,7 +194,7 @@ public:
   bool buyLot(BuildingId building, double price = -1.0);
   // Start a business: reopen a closed, standing workplace under the character's
   // name for economy.startBusinessCost from the household. The character works
-  // there, and it stays open while they are around (Boom Town).
+  // there, and it stays open while they are around (Boom Town). Costs one action.
   bool startBusiness(BuildingId workplace);
   // Move the player's household into a house it owns that nobody else lives in
   // (build mode checks the plan is habitable first). A lot that was empty or in

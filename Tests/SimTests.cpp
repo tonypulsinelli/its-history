@@ -3770,6 +3770,8 @@ TEST_CASE(introduced_couples_who_marry_count_as_matches) {
     CHECK(!api.introduce(a, a));
     w.person(a).partner = b;
     w.person(b).partner = a;
+    w.playerActionsUsed = 0;
+    CHECK(!api.introduce(a, b)); // already a couple
     w.weddings.push_back(Wedding{a, b, w.today});
     sys::holdWeddings(w);
     CHECK(w.person(a).married);
@@ -3809,12 +3811,12 @@ TEST_CASE(a_started_business_stays_open_and_boom_town_reads_its_growth) {
   w.household(f.me().household).wealth = 10;
   CHECK(!api.startBusiness(shop)); // can't afford it
   w.household(f.me().household).wealth = 5000;
+  w.playerActionsUsed = 0;
   CHECK(api.startBusiness(shop));
   const Building& b = w.building(shop);
   CHECK(b.open && b.foundedBy == f.me().id && b.foundedPopulation == w.population());
   CHECK(f.me().workplace == shop);
   // The town alone would close it in a town this size; the founder keeps it going.
-  const int founded = b.foundedPopulation;
   for (auto& def : w.cfg.town.workplaces) def.minPopulationToOpen = 100000;
   for (int d = 0; d < 14; ++d) f.sim.stepDay();
   CHECK(w.building(shop).open);
@@ -3824,7 +3826,6 @@ TEST_CASE(a_started_business_stays_open_and_boom_town_reads_its_growth) {
   w.buildings[size_t(shop)].foundedPopulation = std::max(1, w.population() * 2 / 3);
   sys::achievementHook(w, "yearly", f.me().id, kNone);
   CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Boom Town"));
-  (void)founded;
   // Once the founder is gone the town's rules apply again.
   f.sim.player().die("Accident", false);
   CHECK(f.sim.resolveAfterlife());
@@ -3963,4 +3964,70 @@ TEST_CASE(any_household_can_pay_for_building_work) {
   w.household(hh).dissolved = true; // gone
   CHECK(!f.sim.spendForHousehold(hh, 1.0));
   CHECK(w.household(hh).wealth == now);
+}
+
+TEST_CASE(qa19_fields_survive_a_save_and_load) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 35);
+  World& w = f.w();
+  Soul& s = w.soul(f.sim.playerSoul());
+  const PersonId p0 = w.living[0] == f.me().id ? w.living[1] : w.living[0];
+  w.person(p0).deliveredBy = f.me().id;
+  w.buildings[0].foundedBy = f.me().id;
+  w.buildings[0].foundedPopulation = 42;
+  s.life.matchesMade = 2;
+  s.ledger.recordsCorrected = 1;
+  s.lifeIntroductions = {7, 9};
+  s.lifeWrongStories = {11};
+  const std::string snap = f.sim.save();
+  Simulation b(SimConfig{}, 1);
+  std::string err;
+  CHECK(b.load(snap, err));
+  const World& v = b.world();
+  const Soul& t = v.soul(b.playerSoul());
+  CHECK(v.person(p0).deliveredBy == f.me().id);
+  CHECK(v.buildings[0].foundedBy == f.me().id && v.buildings[0].foundedPopulation == 42);
+  CHECK(t.life.matchesMade == 2 && t.ledger.recordsCorrected == 1);
+  CHECK(t.lifeIntroductions == std::vector<uint64_t>({7, 9}) && t.lifeWrongStories == std::vector<uint64_t>({11}));
+}
+
+TEST_CASE(clinic_staff_attend_births_and_a_bell_on_staff_comes_first) {
+  Fixture f(31);
+  World& w = f.w();
+  BuildingId clinic = kNone;
+  for (const auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace && b.workplaceDef >= 0 &&
+        w.cfg.town.workplaces[size_t(b.workplaceDef)].name == w.cfg.health.clinicWorkplace)
+      clinic = b.id;
+  CHECK(clinic != kNone);
+  w.buildings[size_t(clinic)].open = true;
+  PersonId mother = kNone;
+  setUpPregnancy(f, 3, mother);
+  std::vector<PersonId> staff;
+  for (PersonId id : w.living) {
+    Person& p = w.person(id);
+    if (id == mother || id == f.me().id || !p.present() || p.ageYears(w.today) < 20 || staff.size() == 2) continue;
+    if (p.lastName == "Bell") p.lastName = "Notbell";
+    p.workplace = clinic;
+    staff.push_back(id);
+  }
+  CHECK(staff.size() == 2);
+  for (PersonId id : w.living)
+    if (w.person(id).workplace == clinic && std::find(staff.begin(), staff.end(), id) == staff.end())
+      w.person(id).workplace = kNone;
+  const PersonId first = sys::giveBirth(w, mother);
+  const PersonId att = w.person(first).deliveredBy;
+  CHECK(att == staff[0] || att == staff[1]);
+  w.person(staff[1]).lastName = "Bell";
+  w.person(mother).pregnancyDue = w.today;
+  w.person(mother).pregnancyFather = f.me().id;
+  const PersonId second = sys::giveBirth(w, mother);
+  CHECK(w.person(second).deliveredBy == staff[1]);
+  // No clinic and no Bells: the mother's mother, if she is around.
+  for (PersonId id : staff) w.person(id).workplace = kNone;
+  for (PersonId id : w.living)
+    if (w.person(id).lastName == "Bell") w.person(id).lastName = "Notbell";
+  const PersonId gran = w.person(mother).mother;
+  const PersonId third = sys::giveBirth(w, mother);
+  CHECK(w.person(third).deliveredBy == (gran != kNone && w.person(gran).present() ? gran : kNone));
 }

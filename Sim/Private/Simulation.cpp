@@ -280,6 +280,10 @@ bool PlayerApi::introduce(PersonId a, PersonId b) {
   // You can only introduce people you have met.
   if (!w.opinion(me, a) || !w.opinion(me, b)) return false;
   if (w.person(a).keepsToSelf || w.person(b).keepsToSelf) return false;
+  // Already a couple, or already engaged: nothing to introduce.
+  if (w.person(a).partner == b || w.person(b).partner == a) return false;
+  for (const Wedding& wd : w.weddings)
+    if ((wd.a == a && wd.b == b) || (wd.a == b && wd.b == a)) return false;
   if (!spend()) return false;
   sys::interact(w, a, b, w.cfg.social.affinityStep);
   auto& made = w.soul(w.playerSoul).lifeIntroductions;
@@ -674,6 +678,7 @@ bool PlayerApi::startBusiness(BuildingId building) {
   const HouseholdId hh = self().household;
   const double cost = w.cfg.economy.startBusinessCost;
   if (w.households[size_t(hh)].wealth < cost) return false;
+  if (!spend()) return false;
   w.households[size_t(hh)].wealth -= cost;
   w.treasury += cost;
   const PersonId me = self().id;
