@@ -359,10 +359,12 @@ Tuning Tuning::defaults() {
     c = ChatTuning(); c.act = Activity::Visit; c.turnMinutes = 4.0; c.gossipShare = 0.4; t.chats.push_back(c);
     c = ChatTuning(); c.act = Activity::Stroll; c.turnMinutes = 3.0; c.quietShare = 0.4; c.gossipShare = 0.25; t.chats.push_back(c);
     c = ChatTuning(); c.act = Activity::Porch; c.turnMinutes = 5.0; c.quietShare = 0.3; c.gossipShare = 0.45; t.chats.push_back(c);
-    c = ChatTuning(); c.act = Activity::Wedding; c.turnMinutes = 2.5; c.gossipShare = 0.15; c.topic = Talk::Congratulate; t.chats.push_back(c);
+    c = ChatTuning(); c.act = Activity::Wedding; c.turnMinutes = 2.5; c.gossipShare = 0.15; c.topic = Talk::Congratulate; c.principalShare = 0.5;
+    t.chats.push_back(c);
     // Mourners mostly stand quiet; when someone speaks it's a memory of the dead.
     c = ChatTuning(); c.act = Activity::Funeral; c.turnMinutes = 6.0; c.quietShare = 0.6; c.gossipShare = 0.0; c.topic = Talk::Remember;
-    c.talkAnim = "social_chat_talk_loop"; c.listenAnim = "life_funeral_mourn_stand"; c.laughAnim = ""; c.gaspAnim = ""; c.reactChance = 0.0; c.replyShare = 0.0;
+    c.talkAnim = "social_chat_talk_loop"; c.listenAnim = "life_funeral_mourn_stand"; c.laughAnim = ""; c.gaspAnim = ""; c.reactChance = 0.0; c.replyShare = 0.6;
+    c.principalShare = 0.5; // condolences to the family (they may answer); other turns are memories
     t.chats.push_back(c);
   }
   auto mf = [](Mood m, const char* a) { MoodFace f; f.mood = m; f.anim = a; return f; };
@@ -614,6 +616,7 @@ void visit(V& v, Tuning& t) {
     w.act("act", c.act); w.f("turnMinutes", c.turnMinutes); w.f("quietShare", c.quietShare); w.f("gossipShare", c.gossipShare);
     w.talk("topic", c.topic); w.s("talkAnim", c.talkAnim); w.s("gossipAnim", c.gossipAnim); w.s("listenAnim", c.listenAnim);
     w.s("laughAnim", c.laughAnim); w.s("gaspAnim", c.gaspAnim); w.f("reactChance", c.reactChance); w.f("replyShare", c.replyShare);
+    w.f("principalShare", c.principalShare);
   });
   v.f("streetLaneInset", t.streetLaneInset);
   v.f("streetVergeMetres", t.streetVergeMetres);
@@ -621,11 +624,13 @@ void visit(V& v, Tuning& t) {
   v.f("streetDirectMetres", t.streetDirectMetres);
   v.f("streetMiterLimit", t.streetMiterLimit);
   v.f("streetSpeedCap", t.streetSpeedCap);
+  v.f("greetingAsideShare", t.greetingAsideShare);
   v.f("bandEnemyAffinity", t.bands.enemyAffinity);
   v.f("bandCloseAffinity", t.bands.closeAffinity);
   v.f("bandCloseFamiliarity", t.bands.closeFamiliarity);
   v.f("bandFriendAffinity", t.bands.friendAffinity);
   v.f("bandAcquaintanceFamiliarity", t.bands.acquaintanceFamiliarity);
+  v.f("bandDislikedAffinity", t.bands.dislikedAffinity);
 }
 
 } // namespace

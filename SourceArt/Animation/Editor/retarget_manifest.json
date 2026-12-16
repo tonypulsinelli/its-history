@@ -1,5 +1,5 @@
 {
-  "about": "Batch retarget jobs for ith_anim_retarget.py. Asset names are found by name in the asset registry; folders are where each pack lands after it is claimed or imported. Every job starts disabled until ith_anim_inventory.py shows its inputs exist. A game by Apoth/TP.",
+  "about": "Batch retarget jobs for ith_anim_retarget.py. Asset names are found by name in the asset registry; folders are where each pack lands after it is claimed or imported. A job is enabled only once a PC import or inventory run has shown its inputs exist, and it must name a target mesh. A game by Apoth/TP.",
   "jobs": [
     {
       "name": "gasp_locomotion",
@@ -11,21 +11,28 @@
       "include": "",
       "retargeter": "RTG_UEFN_to_Metahuman_nrw",
       "source_mesh": "SKM_UEFN_Mannequin",
-      "target_mesh": "",
+      "target_mesh": "@retargeter",
       "dest": "/Game/ItsHistory/Animation/Retargeted/GASP",
-      "note": "Motion Matching can also run GASP's databases live on the mannequin and retarget at runtime (GASP's own MetaHuman path). Offline retarget is for montages and Animation Sharing states. GASP arrives through ith_anim_migrate.py, so its clips live under /Game/ItsHistory/Animation/GASP."
+      "note": "Motion Matching can also run GASP's databases live on the mannequin and retarget at runtime (GASP's own MetaHuman path). Offline retarget is for montages and Animation Sharing states. GASP arrives through ith_anim_migrate.py, so its clips live under /Game/ItsHistory/Animation/GASP.",
+      "expect_skeleton": "/MetaHumanCharacter/Female/Medium/NormalWeight/Body/metahuman_base_skel"
     },
     {
       "name": "mixamo_everyday",
-      "enabled": false,
+      "enabled": true,
       "source_ids": [
         "mixamo"
       ],
       "source": "/Game/ItsHistory/Animation/Source/Mixamo",
       "retargeter": "RTG_IH_Mixamo_to_MetaHuman",
       "source_mesh": "SK_IH_MixamoProxy",
-      "target_mesh": "",
-      "dest": "/Game/ItsHistory/Animation/Retargeted/Mixamo"
+      "target_mesh": "@retargeter",
+      "dest": "/Game/ItsHistory/Animation/Retargeted/Mixamo",
+      "note": "Enabled 16 Dec after the PC import made 48 AS_MX_* clips, IK_IH_Mixamo and RTG_IH_Mixamo_to_MetaHuman (target rig GASP's IK_metahuman).",
+      "overwrite": true,
+      "prefix": "AS_IH_",
+      "rename_to_rows": "AS_MX_",
+      "expect_skeleton": "/MetaHumanCharacter/Female/Medium/NormalWeight/Body/metahuman_base_skel",
+      "chunk": 10
     },
     {
       "name": "ual_cc0",
