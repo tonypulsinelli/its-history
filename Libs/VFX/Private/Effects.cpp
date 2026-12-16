@@ -380,6 +380,12 @@ FallsLevels evaluateFalls(const Config& c, const FallsInput& in) {
   return L;
 }
 
+double rainbowOpacity(const Config& c, const FallsLevels& lv, double viewCos) {
+  const FallsDef& f = c.falls;
+  const double v = clamp(finiteOr(viewCos, -1.0), -1.0, 1.0);
+  return clamp01(finiteOr(lv.rainbowAlpha, 0.0)) * smoothstep(f.rainbowViewMin, f.rainbowViewFull, v);
+}
+
 void fallsPuffs(const Config& c, const FallsInput& in, const FallsLevels& lv, FallsPart part, double t,
                 std::vector<Puff>& out) {
   out.clear();

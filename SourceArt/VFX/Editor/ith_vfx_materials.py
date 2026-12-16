@@ -4,6 +4,8 @@ a game by Apoth/TP). Run through the PC runner: Game/Scripts/ith_vfx_build.py.
   M_ITH_VfxLit       leaves, petals: masked, two-sided, lit by the scene.
   M_ITH_VfxSoft      rain, snow, dust, fluff, fireflies, fog wisps, embers, chimney
                      smoke: translucent, unlit, soft round falloff.
+  M_ITH_VfxRainbow   the Falls' rainbow: one translucent unlit quad, a soft
+                     spectrum ring, upper half only (parameter RainbowAlpha set by C++).
   M_ITH_EchoOverlay  the Echo amber rim on past-life people and houses (overlay
                      material: translucent, unlit, fresnel rim, breathing set by C++).
 
@@ -237,6 +239,49 @@ def build_echo():
     return all(ok)
 
 
+def build_rainbow():
+    mat = fresh_material("M_ITH_VfxRainbow")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    g = Graph(mat)
+    MP = unreal.MaterialProperty
+    alpha = g.scalar("RainbowAlpha", 0.0)
+    # A ring around the quad centre (t runs 0 inner, violet .. 1 outer, red); only
+    # the half above the centre shows, judged in world space so the quad's UV
+    # orientation doesn't matter.
+    uv = g.node(unreal.MaterialExpressionTextureCoordinate)
+    centre = g.node(unreal.MaterialExpressionConstant2Vector, r=0.5, g=0.5)
+    d = g.node(unreal.MaterialExpressionDistance)
+    g.link(uv, d, "A")
+    g.link(centre, d, "B")
+    t = g.mul(g.sub(d, 0.36), 10.0)
+
+    def hue(at):
+        a = g.node(unreal.MaterialExpressionAbs)
+        g.link(g.sub(t, at), a, "")
+        return g.sat(g.sub(1.5, g.mul(a, 3.0)))
+
+    colour = g.append3(hue(1.0), hue(0.5), hue(0.0))
+    band = g.node(unreal.MaterialExpressionAbs)
+    g.link(g.sub(g.mul(t, 2.0), 1.0), band, "")
+    mask = g.sat(g.one_minus(band))
+    # Fade the feet of the bow into the mist: 0 at the centre's height, 1 at 2.5 m above.
+    wz = g.node(unreal.MaterialExpressionComponentMask, r=False, g=False, b=True, a=False)
+    g.link(g.node(unreal.MaterialExpressionWorldPosition), wz, "")
+    oz = g.node(unreal.MaterialExpressionComponentMask, r=False, g=False, b=True, a=False)
+    g.link(g.node(unreal.MaterialExpressionObjectPositionWS), oz, "")
+    feet = g.sat(g.mul(g.sub(wz, oz), 1.0 / 250.0))
+    opacity = g.mul(g.mul(mask, feet), g.mul(alpha, 0.8))
+    glow = g.mul(colour, 1.2)
+    ok = [g.out(glow, MP.MP_EMISSIVE_COLOR), g.out(opacity, MP.MP_OPACITY)]
+    ok.append(wire_substrate(g, glow))
+    unreal.MaterialEditingLibrary.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    log("M_ITH_VfxRainbow built, links ok=%s" % all(ok))
+    return all(ok)
+
+
 def write_report(ok):
     out = os.environ.get("ITH_RUNNER_OUT")
     if not out:
@@ -252,7 +297,7 @@ def main():
     del REPORT[:]
     unreal.EditorAssetLibrary.make_directory(DEST)
     results = []
-    for step in (build_lit, build_soft, build_echo):
+    for step in (build_lit, build_soft, build_echo, build_rainbow):
         try:
             results.append(step())
         except Exception as e:  # report every step, keep going

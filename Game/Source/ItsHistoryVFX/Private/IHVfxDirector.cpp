@@ -48,6 +48,7 @@ namespace
 	const TCHAR* LitPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxLit.M_ITH_VfxLit");
 	const TCHAR* SoftPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxSoft.M_ITH_VfxSoft");
 	const TCHAR* EchoPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_EchoOverlay.M_ITH_EchoOverlay");
+	const TCHAR* RainbowPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxRainbow.M_ITH_VfxRainbow");
 	const TCHAR* QuadPath = TEXT("/Engine/BasicShapes/Plane.Plane");
 
 	constexpr float ScanSeconds = 0.5f;
@@ -79,6 +80,7 @@ AIHVfxDirector::AIHVfxDirector()
 	LitMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(LitPath));
 	SoftMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(SoftPath));
 	EchoMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(EchoPath));
+	RainbowMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(RainbowPath));
 	QuadMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(QuadPath));
 }
 
@@ -191,6 +193,21 @@ void AIHVfxDirector::LoadAssets()
 	FallsFields.Add(MakeField(TEXT("Vfx_falls_spray"), SoftMat));
 	FallsFields.Add(MakeField(TEXT("Vfx_falls_mist"), SoftMat));
 	FallsFields.Add(MakeField(TEXT("Vfx_falls_foam"), SoftMat));
+
+	// The rainbow: optional (older material builds lack it), hidden until it shows.
+	UMaterialInterface* RainbowMat = RainbowMaterial.IsNull() ? nullptr : RainbowMaterial.LoadSynchronous();
+	RainbowQuad = NewObject<UStaticMeshComponent>(this, TEXT("Vfx_falls_rainbow"));
+	RainbowQuad->SetupAttachment(RootComponent);
+	RainbowQuad->SetMobility(EComponentMobility::Movable);
+	RainbowQuad->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	RainbowQuad->SetCanEverAffectNavigation(false);
+	RainbowQuad->SetCastShadow(false);
+	RainbowQuad->bReceivesDecals = false;
+	RainbowQuad->SetStaticMesh(Quad);
+	RainbowMid = RainbowMat ? UMaterialInstanceDynamic::Create(RainbowMat, this) : nullptr;
+	if (RainbowMid) RainbowQuad->SetMaterial(0, RainbowMid);
+	RainbowQuad->SetVisibility(false);
+	RainbowQuad->RegisterComponent();
 }
 
 AIHVfxDirector::FMoment AIHVfxDirector::ReadMoment() const
@@ -250,6 +267,7 @@ AIHVfxDirector::FMoment AIHVfxDirector::ReadMoment() const
 		M.FallsFlow = W.FallsFlow;
 		M.FallsIce = W.FallsIce;
 		M.FallsRainbow = W.Rainbow;
+		M.RainbowAzimuthDeg = W.RainbowAzimuthDeg;
 		M.MistColor = W.MistColor;
 #endif
 	}
@@ -309,6 +327,7 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	if (SmokeField) SmokeField->SetHiddenInGame(!bEnabled);
 	if (BreathField) BreathField->SetHiddenInGame(!bEnabled);
 	if (MoteField) MoteField->SetHiddenInGame(!bEnabled);
+	if (RainbowQuad) RainbowQuad->SetHiddenInGame(!bEnabled);
 	for (UInstancedStaticMeshComponent* F : FallsFields)
 	{
 		if (F) F->SetHiddenInGame(!bEnabled);
@@ -762,6 +781,25 @@ int32 AIHVfxDirector::UpdateFalls(const FMoment& M, double Time)
 	const ihv::FallsLevels Lv = ihv::evaluateFalls(C, In);
 	const ihv::Rgb Pale = ihv::hexToRgb(C.falls.colour.c_str());
 	const FLinearColor Tint = M.MistColor;
+
+	// The rainbow hangs in the mist downstream and faces the camera; it shows only
+	// with the sun behind the viewer (Town axes: +X east, +Y north).
+	if (RainbowQuad && RainbowMid)
+	{
+		const FVector Bow = FallsAnchor + Out * C.falls.rainbowOutCm + FVector(0.0, 0.0, C.falls.rainbowUpCm);
+		const double Az = FMath::DegreesToRadians(M.RainbowAzimuthDeg);
+		const FVector Anti = FVector(FMath::Sin(Az), FMath::Cos(Az), 0.0);
+		const FVector Sight = FVector(Bow.X - M.Camera.X, Bow.Y - M.Camera.Y, 0.0).GetSafeNormal();
+		const double A = Dist < FallsFarCm ? ihv::rainbowOpacity(C, Lv, FVector::DotProduct(Sight, Anti)) : 0.0;
+		RainbowMid->SetScalarParameterValue(TEXT("RainbowAlpha"), float(A));
+		RainbowQuad->SetVisibility(A > 0.002);
+		if (A > 0.002)
+		{
+			// Plane faces +Z: pitch it upright, then turn it to the camera.
+			const FRotator Face = FRotator(-90.0, (M.Camera - Bow).Rotation().Yaw, 0.0);
+			RainbowQuad->SetWorldTransform(FTransform(Face, Bow, FVector(C.falls.rainbowScale)));
+		}
+	}
 
 	int32 Count = 0;
 	std::vector<ihv::Puff> Puffs;

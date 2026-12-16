@@ -183,6 +183,11 @@ struct FallsLevels {
 };
 FallsLevels evaluateFalls(const Config& c, const FallsInput& in);
 
+// How much of the rainbow shows from where the camera stands: a bow only
+// appears with the sun behind you. viewCos = cosine between the camera's line
+// of sight to the bow and Lighting's RainbowAzimuthDeg (antisolar) direction.
+double rainbowOpacity(const Config& c, const FallsLevels& lv, double viewCos);
+
 // The particles of one part at time t, in the Falls' frame. Stateless like
 // smoke: fixed slots on a clock, a slot shows when its hash is under the
 // level (fading in near the threshold), and its spot is re-drawn each cycle.
