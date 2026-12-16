@@ -296,7 +296,7 @@
         "When all hold, the soul is forced into that child, and a deed passes the house to them."
       ],
       "breaksIf": [
-        "A child is born in the house before the two-year minimum: that child inherits, the loop breaks, and the normal gap roll resumes from the day of death.",
+        "A child is born in the house before the two-year minimum: the will is spent on them, the loop breaks, and the normal gap roll resumes from the day of death. (The sim doesn't yet pass that child a deed; asked.)",
         "The house is sold outside the family, stands empty, or becomes an empty lot before the birth."
       ],
       "simRule": {
@@ -357,7 +357,7 @@
         "titleCard": "{gap} years later. Home.",
         "firstMoments": [
           "You know the crack in this ceiling. You meant to fix it. You're going to inherit it.",
-          "Downstairs, someone is reading a will aloud. The handwriting is yours. You'll have to learn it all over again."
+          "Downstairs, a clerk is explaining a deed to your parents. It carries out a will. The handwriting on it is yours. You'll have to learn it all over again."
         ],
         "knowledgeGating": {
           "neverSay": [
@@ -375,7 +375,7 @@
         "notebookInk": "{house}: to the first child born in it after you're gone. Filed at Town Hall. Keep it in the family.",
         "clearWhen": "The character's will at Town Hall is legible and carries first_child_born_in_house for the home they live in, kin live with them or nearby, and the character is an Elder.",
         "clear": "Keep {house} standing and in the family. The first baby born there after you is the one it's been waiting for.",
-        "faded": "A baby was born in {house} too soon, or the house left the family. It has an heir now. It isn't going to be you."
+        "faded": "A baby was born in {house} too soon, or the house left the family. The will is spent. It isn't going to be you."
       }
     },
     {

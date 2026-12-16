@@ -3055,7 +3055,7 @@
               "template": "The last will of {name}: everything I own to my children, to split without fighting. They'll fight."
             }
           },
-          "resultText": "The lawyer nods. \"They'll fight,\" he says, the way a doctor says \"this'll pinch.\""
+          "resultText": "The lawyer nods and says \"They'll fight\" the way a doctor says \"this'll pinch.\""
         },
         {
           "id": "elder_write_will_house",
@@ -3079,11 +3079,11 @@
             "fact": { "factKind": "Town", "significance": 0.6, "text": "{name} made a will leaving everything to the town" },
             "record": { "recordKind": "Letter", "template": "The last will of {name}: everything to Marrow Falls. Fix the clock." }
           },
-          "resultText": "The lawyer stamps it. \"Council will fix the clock with it, when the time comes,\" he says. \"It'll still run slow. Some things are the town's choice.\""
+          "resultText": "The lawyer stamps it. \"Council will fix the clock with it, when the time comes,\" the lawyer says. \"It'll still run slow. Some things are the town's choice.\""
         }
       ],
-      "simStatus": "needs_sim",
-      "note": "Wills, inheritance targeting and Your Own Heir are not in the sim yet (SIMULATION.md known limits)."
+      "simStatus": "partial",
+      "note": "Runs on the director today (cooldown 99, once per life). Its record effects don't file a sim Will yet: for Your Own Heir the game should call PlayerApi::writeWill with clause first_child_born_in_house when the second choice is picked."
     },
     {
       "id": "elder_choose_epitaph",
@@ -4060,43 +4060,6 @@
       "note": "Risk, not suicide: the engine classifies via die(cause, bySuicide=false). The risk's own cause decides which: Fall at the water tower or sawmill, Drowning at the_falls or quarry_lake, Car accident on Mill Road. Location follows where the risk was taken."
     },
     {
-      "id": "pl_heir_elder_clause",
-      "stage": "Elder",
-      "ageRange": [61, 105],
-      "status": "proposal",
-      "trigger": { "when": ["self.household.home != none"] },
-      "weight": 1.5,
-      "cooldownYears": 99,
-      "location": "home",
-      "text": [
-        "{first} sits at the kitchen table with a blank will from Town Hall and a pen that skips. The house creaks like it's reading over your shoulder.",
-        "The clerk at Town Hall said take your time. At {age}, {first} isn't sure how much of that is left. The line where the house goes is still blank."
-      ],
-      "choices": [
-        {
-          "id": "pl_heir_elder_clause_first_child",
-          "label": "Leave {house} to the first child born in it after you're gone",
-          "setsFlag": "willedToFirstChild",
-          "effects": { "unlock": "loop:loop_your_own_heir", "culture.memory": 0.001 },
-          "resultText": "Not to the kids. Not to the dog. To whoever is born under this roof next. You sign it. The clerk will read it twice. You smile and can't say why."
-        },
-        {
-          "id": "pl_heir_elder_clause_family",
-          "label": "Leave it to the family, plain and simple",
-          "effects": { "affinity": { "value": 0.04, "with": "household" } },
-          "resultText": "{house} to the family, split even. Nobody will fight about the house. They'll fight about the lawn mower instead."
-        },
-        {
-          "id": "pl_heir_elder_clause_later",
-          "label": "Put the form in the drawer for next year",
-          "effects": {},
-          "resultText": "The form goes in the drawer with the warranty for a toaster you threw out. Next year, you tell the drawer. The drawer has heard that before."
-        }
-      ],
-      "simStatus": "partial",
-      "note": "Live today: fires for any Elder with a home. The first choice sets flag willedToFirstChild; the game should then open PlayerApi::writeWill with first_child_born_in_house preselected, because no life-event effect files a will (see NOTES.md, ask H4). Works in a soul's first life on purpose: that is where the loop is usually set up."
-    },
-    {
       "id": "pl_heir_deed_at_birth",
       "stage": "Infant",
       "ageRange": [0, 0],
@@ -4108,7 +4071,7 @@
       "location": "home",
       "text": [
         "A clerk from Town Hall stands in the front room holding a deed made out to a baby. The baby is {first}. The family looks at the deed, then at you, then at the deed.",
-        "Under the will of somebody who died in this house {gap} years ago, {house} now belongs to {first}, who can't hold up {his_her} own head."
+        "Under the will of somebody who lived here and died {gap} years ago, {house} now belongs to {first}, who can't hold up {his_her} own head."
       ],
       "choices": [
         {
@@ -4171,7 +4134,16 @@
         {
           "id": "pl_heir_house_after_gap_leak",
           "label": "Show the family where the water gets in",
-          "effects": { "buildingCondition": 2, "uncanny": 0.02, "affinity": { "value": 0.03, "with": "household" } },
+          "effects": {
+            "buildingCondition": 2,
+            "uncanny": 0.02,
+            "affinity": { "value": 0.03, "with": "household" },
+            "fact": {
+              "factKind": "Slip",
+              "significance": 0.3,
+              "text": "{name} knew where the water got into {house} before anyone showed {him_her}"
+            }
+          },
           "resultText": "You lead them to the corner of the cellar like a tour guide. The leak is right where you said. Nobody asks how you knew. Everybody wonders."
         },
         {
@@ -4206,7 +4178,7 @@
       "choices": [
         {
           "id": "pl_heir_kin_kept_house_nickname",
-          "label": "Use the nickname you gave your parent when they were small",
+          "label": "Use a family nickname nobody's said in years",
           "effects": {
             "uncanny": 0.07,
             "fact": { "factKind": "Slip", "significance": 0.3, "text": "{name} used a family nickname nobody alive had said in years" }
@@ -4239,7 +4211,9 @@
       "alsoStages": ["Adult"],
       "status": "proposal",
       "pastLife": true,
-      "trigger": { "when": ["soul.lives >= 2", "town_hall.open", "soul.previous.will.legible"] },
+      "trigger": {
+        "when": ["soul.lives >= 2", "town_hall.open", "soul.previous.will.legible", "soul.previous.will.has(first_child_born_in_house)"]
+      },
       "weight": 2.0,
       "cooldownYears": 99,
       "location": "town_hall",
@@ -4524,7 +4498,7 @@
               "text": "{name} picked up an argument {other} had with somebody long dead, word for word"
             }
           },
-          "resultText": "You say the line you were saving. You saved it a long time. {other_first} drops the fork, then laughs until the waitress brings water. 'Oh, it's you.'"
+          "resultText": "You say the line you were saving. You saved it a long time. {other_first} drops the fork, then laughs until the server brings water. 'Oh, it's you.'"
         },
         {
           "id": "pl_haunt_sunday_pie_check",
