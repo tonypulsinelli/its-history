@@ -206,6 +206,9 @@ struct DareDef {
   std::string tier = "thrill"; // thrill, reckless, deadly
   double fun = 0.3;            // Fun gained
   double respect = 0.02;       // peers' affinity nudge (sim verb side, via the engine)
+  // Reckless/Deadly: the danger passed to the sim's takeRisk(what, danger), 0..1.
+  // The sim turns it into the death chance (riskDeathChance); Thrill ignores it.
+  double danger = 0.0;
   template <class V> void visit(V& v) {
     v.str("id", id);
     v.str("label", label);
@@ -213,6 +216,7 @@ struct DareDef {
     v.str("tier", tier);
     v.num("fun", fun);
     v.num("respect", respect);
+    v.num("danger", danger);
   }
 };
 
@@ -221,14 +225,12 @@ struct DareConfig {
   double thrillHurtChance = 0.15;    // a Hurt moodlet, never death
   // Reckless dares need the sim's per-dare danger (asked as a SIM card); until
   // the sim has it they stay hidden, so the shown danger is never a lie.
-  double recklessDeathChance = 0.03;
   int perPlayedDay = 1;
   template <class V> void visit(V& v) {
     v.integer("thrillMinAge", thrillMinAge);
     v.integer("recklessMinAge", recklessMinAge);
     v.integer("deadlyMinAge", deadlyMinAge);
     v.num("thrillHurtChance", thrillHurtChance);
-    v.num("recklessDeathChance", recklessDeathChance);
     v.integer("perPlayedDay", perPlayedDay);
   }
 };
