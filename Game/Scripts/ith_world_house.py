@@ -187,14 +187,20 @@ def _expr(mat, cls, x, y):
     return unreal.MaterialEditingLibrary.create_material_expression(mat, cls, x, y)
 
 
-def make_master(name, colour, rough, emissive):
-    import ith_common as C
-    path = C.master_path(name)
-    if C.load_asset_or_none(path) is not None:
-        log(f"{name} exists, kept")
-        return
-    C.ensure_directory(C.MASTERS_PATH)
-    mat = C.asset_tools().create_asset(name, C.MASTERS_PATH, unreal.Material, unreal.MaterialFactoryNew())
+def _param_names(mat):
+    mel = unreal.MaterialEditingLibrary
+    vec = {str(n) for n in (mel.get_vector_parameter_names(mat) or [])}
+    sca = {str(n) for n in (mel.get_scalar_parameter_names(mat) or [])}
+    return vec, sca
+
+
+def _master_ok(mat):
+    vec, sca = _param_names(mat)
+    return "BaseColor" in vec and "Wear" in sca
+
+
+def _build_graph(mat, colour, rough, emissive):
+    """Placeholder master graph. Returns (base_colour_node, roughness_node, emissive_node or None)."""
     mel = unreal.MaterialEditingLibrary
     base = _expr(mat, unreal.MaterialExpressionVectorParameter, -900, -200)
     base.set_editor_property("parameter_name", "BaseColor")
@@ -228,24 +234,80 @@ def make_master(name, colour, rough, emissive):
     mel.connect_material_expressions(fade, "", dirty, "A")
     mel.connect_material_expressions(grime, "", dirty, "B")
     mel.connect_material_expressions(galpha, "", dirty, "Alpha")
-    mel.connect_material_property(dirty, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    # roughness rises with wear
-    r = _expr(mat, unreal.MaterialExpressionLinearInterpolate, -200, 250)
+    # roughness rises with wear; LayerIndex * 0 is added so the parameter is
+    # reachable (unreachable parameters are dropped from the instance list)
+    r = _expr(mat, unreal.MaterialExpressionLinearInterpolate, -400, 200)
     r.set_editor_property("const_a", rough)
     r.set_editor_property("const_b", 0.95)
     mel.connect_material_expressions(wear, "", r, "Alpha")
-    mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
+    zero = _expr(mat, unreal.MaterialExpressionMultiply, -600, 320)
+    zero.set_editor_property("const_b", 0.0)
+    mel.connect_material_expressions(layer, "", zero, "A")
+    rough_out = _expr(mat, unreal.MaterialExpressionAdd, -200, 250)
+    mel.connect_material_expressions(r, "", rough_out, "A")
+    mel.connect_material_expressions(zero, "", rough_out, "B")
+    em_out = None
     if emissive:
         dim = _expr(mat, unreal.MaterialExpressionOneMinus, -400, 550)
         mel.connect_material_expressions(wear, "", dim, "")
         em = _expr(mat, unreal.MaterialExpressionMultiply, -200, 500)
         mel.connect_material_expressions(base, "", em, "A")
         mel.connect_material_expressions(dim, "", em, "B")
-        em4 = _expr(mat, unreal.MaterialExpressionMultiply, -50, 500)
-        em4.set_editor_property("const_b", 4.0)
-        mel.connect_material_expressions(em, "", em4, "A")
-        mel.connect_material_property(em4, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+        em_out = _expr(mat, unreal.MaterialExpressionMultiply, -50, 500)
+        em_out.set_editor_property("const_b", 4.0)
+        mel.connect_material_expressions(em, "", em_out, "A")
+    return dirty, rough_out, em_out
+
+
+def _wire_legacy(mat, nodes):
+    mel = unreal.MaterialEditingLibrary
+    col, rough, em = nodes
+    ok = [mel.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR),
+          mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)]
+    if em is not None:
+        ok.append(mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR))
+    return ok
+
+
+def _wire_substrate(mat, nodes):
+    """Substrate projects read the Front Material pin, not the legacy pins."""
+    mel = unreal.MaterialEditingLibrary
+    col, rough, em = nodes
+    slab = _expr(mat, unreal.MaterialExpressionSubstrateSlabBSDF, 100, 0)
+    ok = [mel.connect_material_expressions(col, "", slab, "Diffuse Albedo"),
+          mel.connect_material_expressions(rough, "", slab, "Roughness")]
+    if em is not None:
+        ok.append(mel.connect_material_expressions(em, "", slab, "Emissive Color"))
+    ok.append(mel.connect_material_property(slab, "", unreal.MaterialProperty.MP_FRONT_MATERIAL))
+    return ok
+
+
+def make_master(name, colour, rough, emissive):
+    import ith_common as C
+    path = C.master_path(name)
+    existing = C.load_asset_or_none(path)
+    if existing is not None:
+        if _master_ok(existing):
+            log(f"{name} exists with BaseColor and Wear, kept")
+            return
+        log(f"{name} exists but exposes {_param_names(existing)}: rebuilding its graph in place")
+    C.ensure_directory(C.MASTERS_PATH)
+    mel = unreal.MaterialEditingLibrary
+    if existing is not None:
+        mat = existing  # keep the asset so instances stay parented to it
+        mel.delete_all_material_expressions(mat)
+    else:
+        mat = C.asset_tools().create_asset(name, C.MASTERS_PATH, unreal.Material, unreal.MaterialFactoryNew())
+    nodes = _build_graph(mat, colour, rough, emissive)
+    wired = _wire_legacy(mat, nodes)
     mel.recompile_material(mat)
+    log(f"{name}: legacy pins connected {wired}, params {_param_names(mat)}")
+    if not _master_ok(mat) and hasattr(unreal, "MaterialExpressionSubstrateSlabBSDF"):
+        wired = _wire_substrate(mat, nodes)
+        mel.recompile_material(mat)
+        log(f"{name}: Substrate slab connected {wired}, params {_param_names(mat)}")
+    if not _master_ok(mat):
+        log(f"WARNING {name}: BaseColor/Wear still not exposed; instances will keep default colours")
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     log(f"made placeholder master {name}")
 

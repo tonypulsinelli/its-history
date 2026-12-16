@@ -105,6 +105,7 @@ def make_materials(save: bool = True):
     mel = unreal.MaterialEditingLibrary
     masters = {}
     made, skipped = [], []
+    warned = set()
     for plan in plan_instances(kit, tokens):
         mname = plan["master"]
         if mname not in masters:
@@ -122,14 +123,18 @@ def make_materials(save: bool = True):
             skipped.append(plan["name"])
             continue
         mel.set_material_instance_parent(mi, parent)
+        # Judge success by the parent's parameter list, not the setter's return
+        # value (which varies by engine version).
+        vec_names = {str(n) for n in (mel.get_vector_parameter_names(parent) or [])}
+        sca_names = {str(n) for n in (mel.get_scalar_parameter_names(parent) or [])}
         if plan["color"]:
-            ok = mel.set_material_instance_vector_parameter_value(mi, C.PARAM_BASE_COLOR, C.linear_color(plan["color"]))
-            if not ok:
-                C.warn(f"{plan['name']}: parent {mname} has no vector param '{C.PARAM_BASE_COLOR}'")
-        if plan["layer"] in C.LAYER_INDEX:
-            ok = mel.set_material_instance_scalar_parameter_value(mi, C.PARAM_LAYER, float(C.LAYER_INDEX[plan["layer"]]))
-            if not ok:
-                C.warn(f"{plan['name']}: parent {mname} has no scalar param '{C.PARAM_LAYER}'")
+            if C.PARAM_BASE_COLOR in vec_names:
+                mel.set_material_instance_vector_parameter_value(mi, C.PARAM_BASE_COLOR, C.linear_color(plan["color"]))
+            elif mname not in warned:
+                warned.add(mname)
+                C.warn(f"{mname} exposes no vector param '{C.PARAM_BASE_COLOR}' (vectors: {sorted(vec_names)}, scalars: {sorted(sca_names)})")
+        if plan["layer"] in C.LAYER_INDEX and C.PARAM_LAYER in sca_names:
+            mel.set_material_instance_scalar_parameter_value(mi, C.PARAM_LAYER, float(C.LAYER_INDEX[plan["layer"]]))
         mel.update_material_instance(mi)
         if save:
             unreal.EditorAssetLibrary.save_loaded_asset(mi)

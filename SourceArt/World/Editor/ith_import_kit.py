@@ -90,6 +90,31 @@ def enable_nanite(sm) -> None:
         sm.set_editor_property("nanite_settings", settings)
 
 
+
+def _adopt_scene_import(task, wanted_path: str, name: str):
+    """Interchange imports a .glb as a scene: the mesh lands at
+    Kit/<Name>/StaticMeshes/<Name> with its glTF materials in Kit/<Name>/Materials
+    (seen on UE 5.8, 16 Dec). Move the StaticMesh to Kit/<Name>."""
+    for obj_path in list(task.get_editor_property("imported_object_paths") or []):
+        obj_path = str(obj_path)
+        asset = unreal.EditorAssetLibrary.load_asset(obj_path)
+        if isinstance(asset, unreal.StaticMesh):
+            src = obj_path.split(".")[0]
+            if src != wanted_path and unreal.EditorAssetLibrary.rename_asset(src, wanted_path):
+                C.log(f"moved {src} -> {wanted_path}")
+                return C.load_asset_or_none(wanted_path)
+            return asset
+    return None
+
+
+def _drop_scene_folder(name: str) -> None:
+    """Remove Kit/<Name>/ (leftover glTF materials and redirectors) once the mesh
+    lives at Kit/<Name> and uses our material instances."""
+    folder = f"{C.KIT_PATH}/{name}"
+    if unreal.EditorAssetLibrary.does_directory_exist(folder):
+        if not unreal.EditorAssetLibrary.delete_directory(folder):
+            C.warn(f"could not delete {folder}")
+
 def import_kit(names=None, save: bool = True):
     entries = read_manifest()
     if names:
@@ -110,6 +135,8 @@ def import_kit(names=None, save: bool = True):
         path = C.asset_path(C.KIT_PATH, e["name"])
         sm = C.load_asset_or_none(path)
         if sm is None or not isinstance(sm, unreal.StaticMesh):
+            sm = _adopt_scene_import(task, path, e["name"])
+        if sm is None or not isinstance(sm, unreal.StaticMesh):
             # Interchange can name the asset after the glTF mesh/node; both are e['name'].
             C.warn(f"{path} not found after import (imported: {list(task.get_editor_property('imported_object_paths'))})")
             continue
@@ -121,6 +148,7 @@ def import_kit(names=None, save: bool = True):
             enable_nanite(sm)
         if save:
             unreal.EditorAssetLibrary.save_loaded_asset(sm)
+        _drop_scene_folder(e["name"])
         done.append(e["name"])
     C.log(f"ith_import_kit: {len(done)}/{len(tasks)} meshes imported and set up")
     return done
