@@ -17,7 +17,7 @@ const char* kActivityNames[] = {"Sleep", "AtHome", "Travel", "Work", "School", "
                                 "Funeral", "Mourn", "Wedding", "Clinic", "Carried"};
 const char* kMoodNames[] = {"Neutral", "Happy", "Sad", "Angry", "Tired", "Grieving", "Elated", "any"};
 const char* kEventNames[] = {"Funeral", "Wedding", "Birth", "Festival"};
-const char* kTalkNames[] = {"None", "SmallTalk", "Gossip", "Remember", "Greet", "Condole", "Congratulate"};
+const char* kTalkNames[] = {"None", "SmallTalk", "Gossip", "Remember", "Greet", "Condole", "Congratulate", "Farewell"};
 const char* kBandNames[] = {"partner", "family", "enemy", "close", "friend", "acquaintance", "stranger"};
 static_assert(sizeof(kTalkNames) / sizeof(*kTalkNames) == size_t(Talk::Count), "talk names");
 static_assert(sizeof(kBandNames) / sizeof(*kBandNames) == size_t(Band::Count), "band names");
@@ -365,6 +365,7 @@ Tuning Tuning::defaults() {
     c = ChatTuning(); c.act = Activity::Funeral; c.turnMinutes = 6.0; c.quietShare = 0.6; c.gossipShare = 0.0; c.topic = Talk::Remember;
     c.talkAnim = "social_chat_talk_loop"; c.listenAnim = "life_funeral_mourn_stand"; c.laughAnim = ""; c.gaspAnim = ""; c.reactChance = 0.0; c.replyShare = 0.6;
     c.principalShare = 0.5; // condolences to the family (they may answer); other turns are memories
+    c.farewell = false;
     t.chats.push_back(c);
   }
   auto mf = [](Mood m, const char* a) { MoodFace f; f.mood = m; f.anim = a; return f; };
@@ -616,7 +617,7 @@ void visit(V& v, Tuning& t) {
     w.act("act", c.act); w.f("turnMinutes", c.turnMinutes); w.f("quietShare", c.quietShare); w.f("gossipShare", c.gossipShare);
     w.talk("topic", c.topic); w.s("talkAnim", c.talkAnim); w.s("gossipAnim", c.gossipAnim); w.s("listenAnim", c.listenAnim);
     w.s("laughAnim", c.laughAnim); w.s("gaspAnim", c.gaspAnim); w.f("reactChance", c.reactChance); w.f("replyShare", c.replyShare);
-    w.f("principalShare", c.principalShare);
+    w.f("principalShare", c.principalShare); w.b("farewell", c.farewell);
   });
   v.f("streetLaneInset", t.streetLaneInset);
   v.f("streetVergeMetres", t.streetVergeMetres);

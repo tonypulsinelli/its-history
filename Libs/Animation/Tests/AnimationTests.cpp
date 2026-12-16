@@ -1,5 +1,6 @@
 // Tests for the animation router. It's History, a game by Apoth/TP.
 // Run: cmake -S Libs/Animation -B build/anim && cmake --build build/anim && ctest --test-dir build/anim
+#include "ItsHistoryAnimation/AgeMotion.h"
 #include "ItsHistoryAnimation/Catalog.h"
 #include "ItsHistoryAnimation/Router.h"
 
@@ -307,6 +308,100 @@ static void gaitEdgeCases() {
   CHECK(!g.idle && g.gait == GaitKind::Walk);
 }
 
+static bool near(double a, double b) { return a - b < 1e-9 && b - a < 1e-9; }
+
+// ANM-05: ihc::Motion (Characters studio) -> speed and gait. gait.csv: baby 0.35/0/0,
+// toddler 0.7/0/0, adult 1.35/2.6/3.8, elder 1.05/0/0.
+static void ageMotion() {
+  // Baby under 0.75 y: walkSpeedScale 0 -> crawls at the baby row's walk_mps unscaled.
+  AgeMotionIn baby;
+  baby.walkSpeedScale = 0;
+  baby.canRun = false;
+  AgeGait a = desiredGait(g_cat, Stage::Baby, 0.4, baby, 1.8, false);
+  CHECK(a.crawl && a.gait == GaitKind::Crawl && !a.idle);
+  CHECK(near(a.desiredSpeed, 0.35) && near(a.topSpeed, 0.35) && !a.canJog && !a.canRun);
+  a = desiredGait(g_cat, Stage::Baby, 0.4, baby, 0.0, false);
+  CHECK(a.idle && a.crawl && a.desiredSpeed == 0);
+
+  // 0.75..1 y: walkSpeedScale > 0 -> upright cruising at 0.35 x walkSpeedScale (no legScale).
+  AgeMotionIn cruiser;
+  cruiser.walkSpeedScale = 0.6;
+  cruiser.strideScale = 0.5;
+  cruiser.toddleWobble = 0.9;
+  cruiser.canRun = false;
+  a = desiredGait(g_cat, Stage::Baby, 0.42, cruiser, 1.8, false);
+  CHECK(!a.crawl && a.gait == GaitKind::Toddle && near(a.desiredSpeed, 0.35 * 0.6));
+  CHECK(near(a.toddleWobble, 0.9) && near(a.playRateScale, 1.4));  // 1/0.5 = 2, kept to 1.4
+  cruiser.preferCrawl = true;  // crawl is still available to a cruiser
+  a = desiredGait(g_cat, Stage::Baby, 0.42, cruiser, 1.8, false);
+  CHECK(a.crawl && a.gait == GaitKind::Crawl && near(a.desiredSpeed, 0.35));
+
+  // Toddler: walk_mps x legScale x walkSpeedScale, never jogs (gait.csv 0) even if canRun.
+  AgeMotionIn toddler;
+  toddler.walkSpeedScale = 0.8;
+  toddler.strideScale = 0.8;
+  toddler.bounce = 0.6;
+  a = desiredGait(g_cat, Stage::Toddler, 0.5, toddler, 9.0, false);
+  CHECK(a.gait == GaitKind::Toddle && !a.crawl && !a.canJog && !a.canRun);
+  CHECK(near(a.desiredSpeed, 0.7 * 0.5 * 0.8) && near(a.playRateScale, 1.25) && near(a.bounce, 0.6));
+
+  // Adult: natural walk, director's faster walk capped at their walk, jog and run allowed.
+  AgeMotionIn adult;
+  a = desiredGait(g_cat, Stage::Adult, 1.0, adult, -1, false);
+  CHECK(a.gait == GaitKind::Walk && near(a.desiredSpeed, 1.35) && near(a.playRateScale, 1.0));
+  a = desiredGait(g_cat, Stage::Adult, 1.0, adult, 1.8, false);
+  CHECK(a.gait == GaitKind::Walk && near(a.desiredSpeed, 1.35));
+  a = desiredGait(g_cat, Stage::Adult, 1.0, adult, 2.5, false);
+  CHECK(a.gait == GaitKind::Jog && near(a.desiredSpeed, 2.5));
+  a = desiredGait(g_cat, Stage::Adult, 1.0, adult, 9.0, false);
+  CHECK(a.gait == GaitKind::Run && near(a.desiredSpeed, 3.8) && near(a.topSpeed, 3.8));
+  a = desiredGait(g_cat, Stage::Adult, 1.0, adult, 0.5, false);
+  CHECK(a.gait == GaitKind::Walk && near(a.desiredSpeed, 0.5));
+  // canRun 0 on an adult (a frail 50-year-old): walk only.
+  AgeMotionIn frail;
+  frail.canRun = false;
+  a = desiredGait(g_cat, Stage::Adult, 1.0, frail, 9.0, false);
+  CHECK(a.gait == GaitKind::Walk && near(a.desiredSpeed, 1.35) && !a.canJog && !a.canRun);
+  // A cane forbids jog/run too.
+  a = desiredGait(g_cat, Stage::Adult, 1.0, adult, 9.0, true);
+  CHECK(a.gait == GaitKind::Walk && !a.canRun);
+
+  // Elder with canRun 0: slow walk, stoop = max(motion stoop, look posture).
+  AgeMotionIn elder;
+  elder.walkSpeedScale = 0.8;
+  elder.stoop = 0.3;
+  elder.posture = 0.55;
+  elder.armSwing = 0.4;
+  elder.canRun = false;
+  a = desiredGait(g_cat, Stage::Elder, 0.97, elder, 9.0, false);
+  CHECK(a.gait == GaitKind::Walk && near(a.desiredSpeed, 1.05 * 0.97 * 0.8) && !a.canRun);
+  CHECK(near(a.stoop, 0.55) && near(a.armSwing, 0.4));
+  elder.posture = 0.1;
+  CHECK(near(desiredGait(g_cat, Stage::Elder, 0.97, elder, 9.0, false).stoop, 0.3));
+
+  // gait.csv zero wins over canRun: an elder who could run still only walks.
+  AgeMotionIn spry;
+  spry.canRun = true;
+  a = desiredGait(g_cat, Stage::Elder, 1.0, spry, 9.0, false);
+  CHECK(a.gait == GaitKind::Walk && near(a.desiredSpeed, 1.05) && !a.canJog && !a.canRun);
+  Gait noRun{1.35, 2.6, 0};  // a table with jog but no run
+  a = desiredGait(noRun, Stage::Adult, 1.0, spry, 9.0, false);
+  CHECK(a.gait == GaitKind::Jog && near(a.desiredSpeed, 2.6) && a.canJog && !a.canRun);
+
+  // Garbage in: finite, sane out; same answer twice.
+  double nan = std::numeric_limits<double>::quiet_NaN();
+  AgeMotionIn bad;
+  bad.walkSpeedScale = nan;
+  bad.strideScale = nan;
+  bad.stoop = 7;
+  bad.posture = nan;
+  a = desiredGait(g_cat, Stage::Adult, nan, bad, nan, false);
+  CHECK(a.idle && a.desiredSpeed == 0 && !a.crawl && near(a.stoop, 1.0) && near(a.playRateScale, 1.0));
+  AgeGait b = desiredGait(g_cat, Stage::Elder, 0.97, elder, 1.2, false);
+  AgeGait c = desiredGait(g_cat, Stage::Elder, 0.97, elder, 1.2, false);
+  CHECK(b.desiredSpeed == c.desiredSpeed && b.gait == c.gait && b.stoop == c.stoop);
+}
+
 static void interrupts() {
   CHECK(interruptFor(3, 3) == InterruptAction::Now);
   CHECK(interruptFor(3, 1) == InterruptAction::Now);
@@ -415,6 +510,49 @@ static void parserRejectsBadData() {
   CHECK(!c.loadSources("id,priority,method,primary,fallback,child_route,status,hint\nmissing,P0,retarget,a,b,c,d,e\n", err));
 }
 
+// QA fuzz findings (2026-12-16, main 50ba3c9).
+static void qaFuzzFindings() {
+  // S3: a catalog without moods must not crash resolve().
+  Catalog bare;
+  std::string err;
+  CHECK(bare.loadAnimations("id,category,name,stages,loop,priority,layer,sync,duration_s,notes\n"
+                            "loco_walk,x,Walk,adult,yes,P0,full_body,solo,1.0,n\n", err));
+  Intent in;
+  in.verb = "loco_walk";
+  in.stage = Stage::Adult;
+  in.mood = "happy";
+  Resolution r = resolve(bare, in);
+  CHECK(r.ok && r.row == "loco_walk" && r.bodyAdditive.empty());
+  in.verb = "idle_stand";
+  CHECK(!resolve(bare, in).ok);
+  Catalog empty;
+  CHECK(!resolve(empty, in).ok);
+  // S4: inf / nan numbers are rejected by the parser.
+  Catalog c;
+  CHECK(!c.loadAnimations("id,category,name,stages,loop,priority,layer,sync,duration_s,notes\n"
+                          "a,x,A,adult,yes,P0,full_body,solo,nan,n\n", err));
+  CHECK(!c.loadAnimations("id,category,name,stages,loop,priority,layer,sync,duration_s,notes\n"
+                          "b,x,B,adult,yes,P0,full_body,solo,inf,n\n", err));
+  const char* gaitHead = "stage,walk_mps,jog_mps,run_mps\n";
+  CHECK(!c.loadGait(std::string(gaitHead) + "adult,inf,2.6,3.8\n", err) && err.find("finite") != std::string::npos);
+  CHECK(!c.loadGait(std::string(gaitHead) + "adult,1.3,nan,3.8\n", err));
+  CHECK(!c.loadGait(std::string(gaitHead) + "adult,1.3,2.6,-1\n", err));
+  // S4: a NaN mood intensity never gives a NaN additive weight.
+  Intent m;
+  m.verb = "social_hug";
+  m.stage = Stage::Elder;
+  m.mood = "grief";
+  m.moodIntensity = std::numeric_limits<double>::quiet_NaN();
+  Resolution g = resolve(g_cat, m);
+  CHECK(g.additiveWeight == g.additiveWeight);
+  CHECK(g.additiveWeight >= 0 && g.additiveWeight <= 1);
+  // S4: height-band ties do not depend on argument order.
+  for (int a = 0; a < int(Stage::Count); ++a)
+    for (int b = 0; b < int(Stage::Count); ++b)
+      for (double h : {50.0, 120.0, 170.0, std::numeric_limits<double>::quiet_NaN()})
+        CHECK(heightBandFor(Stage(a), h, Stage(b), h) == heightBandFor(Stage(b), h, Stage(a), h));
+}
+
 static void deterministic() {
   // Same intent, same answer: a pure function of the data.
   Resolution a = go("social_hug", Stage::Elder, "grief");
@@ -440,12 +578,14 @@ int main() {
   partnerContentRules();
   gaits();
   gaitEdgeCases();
+  ageMotion();
   interrupts();
   tiers();
   deathsAreTasteful();
   intimacyIsOffScreen();
   babiesAreNeverCaptured();
   parserRejectsBadData();
+  qaFuzzFindings();
   deterministic();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail == 0 ? 0 : 1;

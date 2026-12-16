@@ -123,6 +123,7 @@ struct ChatTuning {
   // the couple (then the topic is Condole / Congratulate; to anyone else, a
   // funeral's `topic` or a wedding's small talk).
   double principalShare = 0.0;
+  bool farewell = true;        // the group's last words are a goodbye (when they're small talk)
 };
 
 // Interaction bands (Data/Narrative/interactions.json), on the speaker's opinion

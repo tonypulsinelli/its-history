@@ -17,6 +17,29 @@ struct WorkplaceDef {
   int minPopulationToOpen = 20; // a shrinking town loses shops first
 };
 
+// A place in town that isn't a home or a workplace (town.json landmarks with a
+// simName): a bar, a church, a drive-in, the falls. Built ones wear and get
+// repaired from the treasury like other public buildings, and close when the
+// town is too small to keep them; natural ones (the falls, a lake) never change.
+struct LandmarkDef {
+  std::string name = "Landmark";
+  int minPopulationToOpen = 0;
+  bool natural = false;
+};
+
+// A yearly town event (town.event == '<name>' in life events): held from
+// startDayOfYear for lengthDays (day 0 = the first day of spring; seasons are 91
+// days), if the town has at least minPopulation people when the window opens.
+// Windows should start on a week boundary (a multiple of 7) and last at least
+// 7 days, or no weekly tick falls inside them.
+struct TownEventDef {
+  std::string name = "event";
+  std::string title = "The event"; // for the fact ("The Pike Derby was held")
+  int startDayOfYear = 0;
+  int lengthDays = 7;
+  int minPopulation = 0;
+};
+
 struct GapBucket {
   int minYears = 2;
   int maxYears = 80;
@@ -108,6 +131,12 @@ struct TownConfig {
       {"Clinic", 4, 1.5, 0.7, 60},
       {"Newspaper", 3, 1.2, 0.6, 70},
       {"Auto Shop", 8, 1.1, 0.3, 45},
+  };
+  // Names are town.json simName values (Data/Narrative/town.json landmarks).
+  std::vector<LandmarkDef> landmarks{
+      {"The Undertow", 40, false},    {"The Falls", 0, true},   {"St. Agnes", 15, false},
+      {"Rivoli Drive-In", 80, false}, {"Quarry Lake", 0, true}, {"Water Tower", 0, false},
+      {"Riverbend Mall", 70, false},  {"Iron Bridge", 0, false},
   };
 
   int schoolMinChildren = 6; // then the school closes
@@ -209,6 +238,9 @@ struct RomanceConfig {
   double courtingThreshold = 0.35;
   double bondThreshold = 0.7;
   double weddingChancePerYear = 0.35;
+  // A couple the yearly roll decides will marry is married this many weeks later
+  // (World::weddings holds the date), unless they part, die or leave first.
+  int weddingDelayWeeks = 8;
   double breakupAffinity = -0.15;
   double breakupChancePerYear = 0.05;
   int fertileMinAge = 18;
@@ -235,6 +267,8 @@ struct EconomyConfig {
   double newHouseCost = 900.0;
   double rebuildHouseCost = 450.0;
   double defaultLotPrice = 800.0; // PlayerApi::buyLot when build mode gives no price
+  // A fallen landmark (bar, drive-in, mall) the town has grown back into, paid by the treasury.
+  double rebuildLandmarkCost = 1200.0;
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
   double startingWealthPerHousehold = 120.0;
   double startingTreasury = 800.0;
@@ -448,6 +482,46 @@ struct NarrativeConfig {
   double eventChancePerWeek = 0.012;       // per townsperson: about one moment in 1.6 years
   double playerEventChancePerWeek = 0.08;  // the player's life is the one we watch
   double npcRiskAversion = 1.0;            // NPCs avoid risky choices by conscientiousness x this
+  // "the new neighbor" cast: someone whose household moved in next door this many days ago or less.
+  int newNeighborDays = 60;
+  // Next door: same street, house numbers at most this far apart (4 = two lots either side, or across the road).
+  int nextDoorNumberGap = 4;
+  // wedding.attending: self knows one of the couple at least this well (familiarity, 0..1).
+  double weddingGuestMinFamiliarity = 0.3;
+  // pet.died holds this many days after the household's pet died.
+  int petDiedDays = 30;
+};
+
+// The town's calendar and weather (NAR-11). The sim owns them because they are
+// history: who was at the Derby, whose house the river took.
+//
+// Storm odds: the Lighting/World data has no storm odds to mirror (checked
+// 2026-12-16: Data/World/lighting_presets.json only gives each season a visual
+// "wet" level, and IHAtmosphere's Wet/Snow are set from Blueprint, "no weather
+// system yet"). These are the sim's own numbers; the atmosphere should read
+// World::stormUntil / floodUntil rather than roll its own.
+struct CalendarConfig {
+  std::vector<TownEventDef> events{
+      {"pike_derby", "The Pike Derby", 42, 14, 30},     // spring (days 0-90): weeks 7-8
+      {"founders_day", "Founders' Day", 140, 14, 12},  // summer (days 91-181): weeks 21-22
+  };
+  // Weekly chance of a storm by season. One World::rng draw per week decides both
+  // the storm and the flood: storm if u < chance, flood if u < chance x floodShareOfStorms.
+  double stormChanceSpring = 0.06;
+  double stormChanceSummer = 0.07;
+  double stormChanceAutumn = 0.05;
+  double stormChanceWinter = 0.03;
+  double floodShareOfStorms = 0.06;   // about 2.7 storms a year x 0.06: a flood every 6 years or so
+  int floodDays = 14;                  // town.flood holds this long
+  double floodHouseDamage = 4.0;       // condition points off each house on a flood street
+  std::vector<std::string> floodStreets{"River Street", "Mill Road"}; // house address streets by the river
+};
+
+// Household pets (pet.died, self.household.flag.pet).
+struct PetConfig {
+  double chancePerYear = 0.12;  // a household with a home and no pet gets one
+  double lifespanYearsMin = 2.0; // drawn once when the pet arrives
+  double lifespanYearsMax = 14.0;
 };
 
 // Family resemblance and past-life recognition (only with World::likeness set).
@@ -483,6 +557,8 @@ struct SimConfig {
   NarrativeConfig narrative;
   LikenessConfig likeness;
   CareerConfig career;
+  CalendarConfig calendar;
+  PetConfig pets;
 };
 
 // Applies overrides from a JSON document to cfg. Keys mirror the struct

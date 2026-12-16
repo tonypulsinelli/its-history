@@ -30,7 +30,9 @@ copy), unzip them there, and keep the zips too. Write that folder as one line to
 3. **Move and unzip** both from Downloads into `Claude outputs\ItsHistory\ual\` (keep their inner folders as they are). The importer finds the
    files itself: any `.fbx`, `.glb` or `.gltf` whose name contains `UAL1`/`UAL2` (or
    "Animation Library" / "Animation Library 2"). Other people's projects name them
-   `UAL1_Standard.glb` and `UAL2_Standard.glb`; the zips' real layout is **not yet seen**.
+   `UAL1_Standard.glb` and `UAL2_Standard.glb`. Seen on the PC (2026-12-16): each zip holds
+   `Unity\UAL<n>_Standard.fbx` (+`_RM`) and `Unreal-Godot\UAL<n>_Standard.glb` (+`_RM`). The Unity
+   FBX imports at 1.8 cm, so use **`ITH_UAL_FORMAT=glb`** (the Unreal export).
 4. **Log it.** Send back the folder listing (every file, with sizes) and the download date, and
    add the date to the `ual` row of `LICENSES.md`.
 
@@ -79,6 +81,7 @@ becomes `AS_IH_<row>__ual`. Role `block` (blocking only) is never renamed: it st
 No death, hit, fight, weapon, spell or zombie takes are mapped; the importer deletes takes whose
 names contain those words anywhere (case-insensitive, so `HitReact` goes too) after listing them
 (check the rest by eye). UAL is never used for deaths, intimacy, private
-moments, or baby/toddler rows the studio keyframes. `loco_crawl` has role `block`: adult UAL crawl
-as blocking only; the studio keyframes the baby body over it (`sources.csv`). A baby/toddler-only
+moments, or baby/toddler rows the studio keyframes. The free packs have no crawl, wave, cheer,
+ground sit, kneeling pickup or counter give (PC import 2026-12-16), so those rows stay on Mixamo or
+in-house keyframes and `loco_crawl` is keyframed outright. A baby/toddler-only
 row may never have a final role (`a`/`b`) unless its notes say blocking.
