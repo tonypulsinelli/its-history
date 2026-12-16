@@ -84,7 +84,7 @@ sim's `realSecondsPerSimDay` by `normalScale`. Numbers come from
 ## Asks to other studios
 
 - **Sim** (future SIM cards via the coordinator): `takeRisk(what, danger)`;
-  `setLifestyle(healthScore)` (illness multiplier from `illnessMultiplier`);
+  `setLifestyle(double 0..1, 1 = healthiest)` (illness multiplier from `illnessMultiplier`);
   education effort multiplier and a career level 1-5 with wage multiplier,
   quit and fired; the player's unborn children and due days.
 - **UI:** dawn card, chapter card, stance picker, beat card, dare confirm
