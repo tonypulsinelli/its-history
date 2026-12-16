@@ -1,5 +1,5 @@
 #pragma once
-// Outfit picking from the garment catalogue (SourceArt/Characters/Data/wardrobe.csv).
+// Outfit picking from the garment catalogue (Data/Characters/wardrobe.csv).
 // See SourceArt/Characters/Docs/WARDROBE.md for the rules this follows.
 #include "ItsHistoryCharacters/Appearance.h"
 

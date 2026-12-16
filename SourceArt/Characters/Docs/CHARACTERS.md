@@ -45,7 +45,7 @@ fills the screen in a close-up. Both must work.
 
 ## 3. Genetics: kids look like their parents
 
-Code: `SourceArt/Characters/Appearance/` (`Genome.h`).
+Code: `Libs/Characters/` (`Genome.h`).
 
 - Every person carries **134 gene sites, two copies each** (one from each parent).
   32 traits are polygenic and blend: skin, hair and eye colour, curl, height, build,
@@ -62,6 +62,8 @@ Code: `SourceArt/Characters/Appearance/` (`Genome.h`).
   remark on ("she has old Walter's nose"). The sim can turn these into gossip, and into the
   uncanny moment when a reincarnated player meets a descendant of a past life. That needs a
   sim hook (request goes to the Sim studio through Production, not edited here).
+- Identity comes from the sim: `Lineage` takes each person's id, seed and parent ids from
+  `Sim/Public` and never invents its own, so faces follow the sim's family tree.
 - Everything is deterministic from seeds (counter-based hashing, no `<random>`), so a replay or
   a guaranteed causal loop rebuilds the same faces. GCC and Clang print the same
   `Appearance hash` in the tests.
@@ -138,8 +140,9 @@ subclass `AIHCharacter`, one class per stage registered in a `UIHCharacterKit`, 
 `OnPersonViewChanged`. Requests sent to Slice (2026-12-16):
 
 1. A stable 64-bit person seed plus mother and father ids in the person view (the current
-   0..1 `AppearanceSeed` cannot carry inheritance). The wrapper then caches one `Genome` per
-   person: `makeFounder(seed)` or `inherit(mother, father, seed)`.
+   0..1 `AppearanceSeed` cannot carry inheritance). The sim thread is adding these. The
+   wrapper feeds them, in birth order, to `ihc::Lineage::add(id, seed, mother, father)`
+   (`Lineage.h`), which keeps one genome per person; identity always comes from the sim.
 2. Continuous age in years, so looks change between stage swaps.
 3. Five mesh classes by `BodyBand` (baby, toddler, child, teen, adult; elders use the adult
    class with posture), and capsule scale from `heightCm` rather than a fixed per-stage factor.

@@ -2,7 +2,7 @@
 
 *It's History*, created by Apoth/TP. Character studio, costume design.
 
-The data lives in `SourceArt/Characters/Data/wardrobe.csv`: 314 garments in 7 slots, 3 eras, 3 classes and 7 age stages.
+The data lives in `Data/Characters/wardrobe.csv`: 314 garments in 7 slots, 3 eras, 3 classes and 7 age stages.
 This document explains how the outfit picker reads the CSV, the colour rules that keep people readable from the high gameplay camera, the 20 palette tokens, the UE5 mesh plan, and how clothes wear over time.
 Anything marked **(proposal)** is a design invention that has not been signed off yet. Tune it in playtests.
 
@@ -39,7 +39,7 @@ The picker runs once per character per **context**: daywear, work, formal event 
 6. **Pick by slot** with weighted random choice, in this order: fullbody *or* top+bottom, then outer, shoes, headwear (about 35% chance), and accessory (about 50% chance, at most 2) **(proposal)**.
 7. **Tint.** Choose palette tokens using the colour rules in section 3.
 
-> **What the code does today** (`Appearance/Private/Wardrobe.cpp`, checked 2026-12-16). Steps 1 to 5 and 7
+> **What the code does today** (`Libs/Characters/Private/Wardrobe.cpp`, checked 2026-12-16). Steps 1 to 5 and 7
 > as written, with these differences: outer in warm weather 10%; headwear 12% warm, 35% cold; accessory 20%,
 > at most one; a job's uniform pieces always win their slot at work, and a job's formal pieces (such as the
 > mayor's chain) are worn only at formal events. Era weight is 0.6 if a garment carries the formative era plus

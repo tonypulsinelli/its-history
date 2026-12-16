@@ -2,6 +2,7 @@
 // a function; CHECK records failures and the run returns non-zero on any.
 #include "ItsHistoryCharacters/Appearance.h"
 #include "ItsHistoryCharacters/Genome.h"
+#include "ItsHistoryCharacters/Lineage.h"
 #include "ItsHistoryCharacters/MetaHuman.h"
 #include "ItsHistoryCharacters/Wardrobe.h"
 
@@ -319,6 +320,29 @@ static void testBadInputs() {
   CHECK(toHex(fromHex(nullptr)) == "#000000");
 }
 
+static void testLineageFollowsTheSimsFamilyTree() {
+  Lineage book;
+  const Genome& gran = book.add(10, 1001);                 // founders: no parents known
+  const Genome& gramps = book.add(11, 1002);
+  CHECK(fingerprint(gran) == fingerprint(makeFounder(1001)));
+  const Genome mom = book.add(20, 2001, 10, 11);           // copy: map nodes are stable, but be explicit
+  CHECK(fingerprint(mom) == fingerprint(inherit(gran, gramps, 2001)));
+  book.add(21, 2002);
+  const Genome kid = book.add(30, 3001, 20, 21);
+  CHECK(fingerprint(kid) == fingerprint(inherit(mom, *book.find(21), 3001)));
+  // Idempotent: re-adding (e.g. after a load) returns the same genome, even with other args.
+  CHECK(fingerprint(book.add(30, 9999, kNoPerson, kNoPerson)) == fingerprint(kid));
+  // Unknown parent -> founder.
+  CHECK(fingerprint(book.add(40, 4001, 20, 777)) == fingerprint(makeFounder(4001)));
+  const Genome& twin = book.addIdenticalTwin(31, 3002, 30);
+  CHECK(resemblance(twin, kid) > 0.999 && twin.devSeed != kid.devSeed);
+  CHECK(book.size() == 7 && book.contains(31) && !book.contains(kNoPerson));
+  // Same inputs in the same order on a fresh book: same faces.
+  Lineage again;
+  again.add(10, 1001); again.add(11, 1002); again.add(20, 2001, 10, 11); again.add(21, 2002);
+  CHECK(fingerprint(again.add(30, 3001, 20, 21)) == fingerprint(kid));
+}
+
 static void testStateHash() {
   // One number for "same seeds, same town of faces and clothes" across compilers.
   const Catalogue cat = loadCatalogue();
@@ -357,6 +381,7 @@ int main(int argc, char** argv) {
       {"csv_rejects_bad_rows", testCsvRejectsBadRows},
       {"look_profiles_and_metahuman", testLookProfilesAndMetaHuman},
       {"bad_inputs", testBadInputs},
+      {"lineage", testLineageFollowsTheSimsFamilyTree},
       {"state_hash", testStateHash},
   };
   int ran = 0;

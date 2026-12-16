@@ -12,7 +12,8 @@ file(GLOB IHC_SOURCES CONFIGURE_DEPENDS Private/*.cpp)
 add_library(ItsHistoryCharacters STATIC ${IHC_SOURCES})
 target_include_directories(ItsHistoryCharacters PUBLIC Public)
 
-set(IHC_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Data")
+# Runtime data lives in Data/Characters (repo rule: data the game reads goes in Data/<Studio>/).
+set(IHC_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Characters")
 
 
 

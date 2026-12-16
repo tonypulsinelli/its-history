@@ -4,28 +4,29 @@
 
 | Path | What |
 |---|---|
-| `Docs/CHARACTERS.md` | The character bible: direction, two proportion profiles, genetics, aging, MetaHuman pipeline, child bodies |
-| `Docs/ANIMATION.md` | Rig strategy and animation pipeline |
-| `Docs/WARDROBE.md` | How outfits are picked, palette, garment mesh plan |
-| `Data/animations.csv` | 259 animations (117 for the vertical slice) |
-| `Data/wardrobe.csv` | 314 garments by slot, era, class, job, age band, season, formality, colours |
-| `Appearance/` | Genetics, aging and outfit picking: engine-independent C++17 |
-| `LICENSES.md` | Every outside asset and its licence |
+| `SourceArt/Characters/Docs/CHARACTERS.md` | The character bible: direction, two proportion profiles, genetics, aging, MetaHuman pipeline, child bodies |
+| `SourceArt/Characters/Docs/ANIMATION.md` | Rig strategy and animation pipeline |
+| `SourceArt/Characters/Docs/WARDROBE.md` | How outfits are picked, palette, garment mesh plan |
+| `SourceArt/Characters/LICENSES.md` | Every outside asset and its licence |
+| `Libs/Characters/` | Genetics, lineage, aging, MetaHuman mapping and outfit picking: engine-independent C++17 (ships in the game) |
+| `Data/Characters/animations.csv` | 259 animations (117 for the vertical slice) |
+| `Data/Characters/wardrobe.csv` | 314 garments by slot, era, class, job, age band, season, formality, colours |
 
-## Build and test the appearance library
+## Build and test the library
 
 ```
-cmake -S SourceArt/Characters/Appearance -B build-characters -DCMAKE_BUILD_TYPE=Release
+cmake -S Libs/Characters -B build-characters -DCMAKE_BUILD_TYPE=Release
 cmake --build build-characters -j
-./build-characters/ihc_tests            # 12 tests; prints the Appearance hash
-./build-characters/ihc_tool families 11 6   # JSON families for the style guide boards
-./build-characters/ihc_tool person 5 m 40   # one person's look and MetaHuman values
-./build-characters/ihc_tool wardrobe 3      # outfits by era x class, and each job's uniform
+ctest --test-dir build-characters --output-on-failure   # what CI runs
+./build-characters/ihc_tests              # 13 tests; prints the Appearance hash
+./build-characters/ihc_tool families 11 6 # JSON families for the style guide boards
+./build-characters/ihc_tool person 5 m 40 # one person's look and MetaHuman values
+./build-characters/ihc_tool wardrobe 3    # outfits by era x class, and each job's uniform
 ```
 
 Same rules as the sim core: no exceptions, no RTTI, no `<random>`, no iteration over
 unordered containers, `-ffp-contract=off`. GCC and Clang must print the same Appearance hash
-(`f1d376d91336a869` today).
+(`f1d376d91336a869` today). Who a person is (id, seed, parents) always comes from the sim.
 
-This library is not wired into the sim or Unreal yet. The Unreal module that calls it belongs
-to the Slice studio (`Game/Source/`), and the sim hook (a genome per birth) to the Sim studio.
+Not wired in yet: the Unreal module that calls this library belongs to Slice
+(`Game/Source/ItsHistoryCharacters/`), and the person seed and parent ids come from the Sim.
