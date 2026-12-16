@@ -13,6 +13,7 @@
 | `Source/Probes.*` | Targeted player-API probes: action budget, slip witnesses, Old Soul farming, risk once a day, dead-player verbs, knowledge gating, dead-letter year range, sabotage pairs, negative ids |
 | `Source/main.cpp` | `qa_playtest`: sweeps policies x seeds, each run in its own process (a crash is a finding), reruns some for determinism, writes CSVs |
 | `report.py` | CSVs to a markdown playtest report (health, probes, achievement reachability vs `Data/Narrative/achievements.json`, loops, pacing, sim cost) |
+| `LibFuzz/` | Standalone edge-input harness for the engine-independent studio libs (Audio, Cinematics, Lighting, VFX, Interiors): compiles their `Private/*.cpp` read-only, one deterministic driver per lib checks what the headers promise. ctest `qa_libfuzz`; filed findings print `KNOWN`, probes that hang or are UB run with `--probe-known`; `-DQA_SANITIZE=ON` for ASan + UBSan. Run with `.github/local-ci.sh Tools/QA/LibFuzz` |
 | `Expected/runs-seed1.csv` | Hashes for seed 1, 3 lives, 300 years, every policy (GCC = Clang). The Unreal tests compare MSVC against it |
 | `Unreal/` | Perf budgets (`budgets.json`), CSV-profile parser (`perf_report.py`) and the PC runbook (`Unreal/README.md`) |
 | `../../Game/Source/ItsHistoryQA/` | Editor-only automation tests (`ItsHistory.QA.*`) built from the same sources |
