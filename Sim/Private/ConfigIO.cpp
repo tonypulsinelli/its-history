@@ -261,6 +261,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("maxMemoriesPerPerson", k.maxMemoriesPerPerson);
     v.f("recordLegibleBelowCondition", k.recordLegibleBelowCondition);
     v.f("slipWitnessSuspicion", k.slipWitnessSuspicion);
+    v.f("slipMaxWitnessesCounted", k.slipMaxWitnessesCounted);
+    v.f("deadLetterMaxYears", k.deadLetterMaxYears);
     v.f("scandalOpinionHit", k.scandalOpinionHit);
     v.f("insultOpinionHit", k.insultOpinionHit);
   });
