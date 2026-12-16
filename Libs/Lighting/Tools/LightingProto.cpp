@@ -13,6 +13,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <vector>
 
 using namespace ihl;
 
@@ -28,11 +29,11 @@ static void printState(const LightState& s, double clock, bool json) {
     std::printf("{\"hour\":%.2f,\"elev\":%.2f,\"az\":%.1f,\"sun\":%.3f,\"sunColor\":\"%s\",\"sky\":%.3f,"
                 "\"fog\":%.4f,\"fogColor\":\"%s\",\"mie\":%.2f,\"cloud\":%.2f,\"exposure\":%.2f,\"night\":%.2f,"
                 "\"street\":%.2f,\"windows\":%.2f,\"moon\":%.3f,\"rain\":%.2f,\"snow\":%.2f,\"wet\":%.2f,"
-                "\"snowCover\":%.2f,\"weather\":\"%s\"}",
+                "\"snowCover\":%.2f,\"fogAmt\":%.2f,\"wind\":%.2f,\"weather\":\"%s\"}",
                 clock, s.sunElevDeg, s.sunAzimuthDeg, s.sunIntensity, hex(s.sunColor).c_str(), s.skyIntensity,
                 s.fogDensity, hex(s.fogColor).c_str(), s.mieScale, s.cloudCover, s.exposureBias, s.nightAlpha,
-                s.streetLights, s.windowLights, s.moonIntensity, s.rain, s.snow, s.wet, s.snowCover,
-                toString(s.weather));
+                s.streetLights, s.windowLights, s.moonIntensity, s.rain, s.snow, s.wet, s.snowCover, s.fog,
+                s.wind, toString(s.weather));
   } else {
     std::printf("%5.2f  elev %6.1f az %5.1f  sun %.2f %s  sky %.2f  fog %.4f %s  cloud %.2f  night %.2f  lamps %.2f"
                 "  %-8s rain %.2f snow %.2f wind %.2f  wet %.2f snowCover %.2f\n",
@@ -87,10 +88,19 @@ int main(int argc, char** argv) {
         std::printf("]}");
       }
       std::printf("],\"shots\":[");
+      std::vector<ProofShot> all = proofShots(c);
+      for (const ProofShot& p : weatherShots(c, seed, 0)) all.push_back(p);
       bool first = true;
-      for (const ProofShot& p : proofShots(c)) {
-        std::printf("%s{\"name\":\"%s\",\"season\":\"%s\",\"hour\":%.3f}", first ? "" : ",", p.name.c_str(),
-                    toString(p.season), p.clockHour);
+      for (const ProofShot& p : all) {
+        Input in;
+        in.worldSeed = seed;
+        in.forceSeason = int(p.season);
+        in.forceWeather = int(p.weather);
+        in.clockHour = p.clockHour;
+        std::printf("%s{\"name\":\"%s\",\"season\":\"%s\",\"state\":", first ? "" : ",", p.name.c_str(),
+                    toString(p.season));
+        printState(evaluate(c, in), p.clockHour, true);
+        std::printf("}");
         first = false;
       }
       std::printf("]}\n");
