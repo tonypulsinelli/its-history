@@ -187,6 +187,11 @@ Nobody Dates Here Anymore and Lock Your Doors count either kind of deed to five,
 because rules can't add. Sim doesn't need `slipsWhileKnowing`: Poker Face reads `soul.life.slips`
 and `soul.livingPastFacts` at death.
 
+After Sim's engine (#48): Full Circle needs three distinct loops, not five, because only three
+loops run by default; raise it to five when wills, Haunting and Marrow's Bet land. Happy
+Birthday, Me counts a visit in the played day (one season) that holds the hundredth birthday,
+because an exact-day test would almost never line up; it needs `record.subject.birthdayThisSeason`.
+
 ## Decided
 
 - **Signs are all or nothing** (Tony, 2026-12-16): meet every Sign in the Almanac to choose your next birth; fewer gives a random birth.
