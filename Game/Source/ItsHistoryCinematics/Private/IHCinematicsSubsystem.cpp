@@ -74,7 +74,11 @@ void UIHCinematicsSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	Sim = GI ? GI->GetSubsystem<UIHSimSubsystem>() : nullptr;
 	if (UIHGameplaySubsystem* Gameplay = GI ? GI->GetSubsystem<UIHGameplaySubsystem>() : nullptr)
 	{
+#if IHCIN_GPL_MOMENT_WITH
+		Gameplay->OnMomentWith.AddDynamic(this, &UIHCinematicsSubsystem::HandleMomentWith);
+#else
 		Gameplay->OnMoment.AddDynamic(this, &UIHCinematicsSubsystem::HandleMoment);
+#endif
 	}
 	if (Sim)
 	{
@@ -105,7 +109,14 @@ void UIHCinematicsSubsystem::Deinitialize()
 	}
 	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
 	{
-		if (UIHGameplaySubsystem* Gameplay = GI->GetSubsystem<UIHGameplaySubsystem>()) Gameplay->OnMoment.RemoveDynamic(this, &UIHCinematicsSubsystem::HandleMoment);
+		if (UIHGameplaySubsystem* Gameplay = GI->GetSubsystem<UIHGameplaySubsystem>())
+		{
+#if IHCIN_GPL_MOMENT_WITH
+			Gameplay->OnMomentWith.RemoveDynamic(this, &UIHCinematicsSubsystem::HandleMomentWith);
+#else
+			Gameplay->OnMoment.RemoveDynamic(this, &UIHCinematicsSubsystem::HandleMoment);
+#endif
+		}
 	}
 	ApplyTimeScale(1.f);
 	if (PreviewCommand)

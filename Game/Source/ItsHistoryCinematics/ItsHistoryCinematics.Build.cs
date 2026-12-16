@@ -18,7 +18,10 @@ using UnrealBuildTool;
 //                           this module drives each building on its window.
 //   IHCIN_SLICE_REBORN_HOLD UIHSimSubsystem::SetRebornHold(float Seconds): the
 //                           Reborn phase lasts long enough for the first look.
-// Milestone scenes start from ItsHistoryGameplay's UIHGameplaySubsystem::OnMoment.
+//   IHCIN_GPL_MOMENT_WITH   UIHGameplaySubsystem::OnMomentWith(Id, Label, OtherPersonId):
+//                           the two-shot frames the moment's real other person.
+// Milestone scenes start from ItsHistoryGameplay's UIHGameplaySubsystem::OnMoment
+// (or OnMomentWith when it exists; it fires right after OnMoment).
 public class ItsHistoryCinematics : ModuleRules
 {
 	public ItsHistoryCinematics(ReadOnlyTargetRules Target) : base(Target)
@@ -47,6 +50,8 @@ public class ItsHistoryCinematics : ModuleRules
 		PrivateDefinitions.Add("IHCIN_SLICE_SKIP_HOLD=" + (SimSub.Contains("void SetTimeSkipHold(float") ? 1 : 0));
 		PrivateDefinitions.Add("IHCIN_SLICE_OWNS_SKIP=" + (SimSub.Contains("void SetCinematicOwnsSkip(bool") ? 1 : 0));
 		PrivateDefinitions.Add("IHCIN_SLICE_REBORN_HOLD=" + (SimSub.Contains("void SetRebornHold(float") ? 1 : 0));
+		string GplSub = ReadOrEmpty(Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplaySubsystem.h"));
+		PrivateDefinitions.Add("IHCIN_GPL_MOMENT_WITH=" + (GplSub.Contains("FIHOnGameplayMomentWith OnMomentWith") ? 1 : 0));
 	}
 
 	static string ReadOrEmpty(string File)

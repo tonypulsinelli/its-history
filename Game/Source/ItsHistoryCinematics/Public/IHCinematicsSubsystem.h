@@ -100,6 +100,8 @@ private:
 	UFUNCTION() void HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase);
 	UFUNCTION() void HandleTimeSkipResolved(const FIHTimeSkipView& Skip);
 	UFUNCTION() void HandleMoment(FName Id, FText Label);
+	UFUNCTION() void HandleMomentWith(FName Id, FText Label, int32 OtherPersonId);
+	bool PlayMilestoneWith(FName MilestoneId, int32 OtherPersonId);
 
 	// Scenes (IHCinematicsScenes.cpp).
 	void LoadSceneTuning();

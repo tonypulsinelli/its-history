@@ -341,7 +341,17 @@ void UIHCinematicsSubsystem::HandleMoment(FName Id, FText Label)
 	PlayMilestone(Id);
 }
 
+void UIHCinematicsSubsystem::HandleMomentWith(FName Id, FText Label, int32 OtherPersonId)
+{
+	PlayMilestoneWith(Id, OtherPersonId);
+}
+
 bool UIHCinematicsSubsystem::PlayMilestone(FName MilestoneId)
+{
+	return PlayMilestoneWith(MilestoneId, -1);
+}
+
+bool UIHCinematicsSubsystem::PlayMilestoneWith(FName MilestoneId, int32 OtherPersonId)
 {
 	UWorld* World = GetWorld();
 	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
@@ -366,8 +376,9 @@ bool UIHCinematicsSubsystem::PlayMilestone(FName MilestoneId)
 	float GFov = 40.f;
 	if (!GetGameplayPose(GLoc, GTarget, GFov)) return false;
 	In.startPose = Pose(GLoc, GTarget, GFov, State->MilestoneTuning.fstopWide);
-	// The other person: the partner, else a parent nearby (first steps, first word).
-	const int32 OtherId = Me.Partner >= 0 ? Me.Partner : (Me.Mother >= 0 ? Me.Mother : Me.Father);
+	// The other person: Gameplay's (friend, love, newborn, the one lost), else the partner,
+	// else a parent nearby (first steps, first word).
+	const int32 OtherId = OtherPersonId >= 0 ? OtherPersonId : (Me.Partner >= 0 ? Me.Partner : (Me.Mother >= 0 ? Me.Mother : Me.Father));
 	if (const AIHCharacter* Other = FindCharacter(OtherId))
 	{
 		if (FVector::Dist(Other->GetActorLocation(), Pawn->GetActorLocation()) < 2500.0 && !Other->IsIndoors())
