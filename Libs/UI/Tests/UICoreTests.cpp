@@ -596,7 +596,9 @@ TEST_CASE(ui_perform_verb_respects_knowledge_gating) {
       const WheelVM wh = buildWheel(sw, lifeOwner->soul(), id);
       FactId g = kNone, i = kNone;
       for (const auto& t : wh.topics) {
-        if (t.bGated && g == kNone) g = t.fact;
+        // A gated topic they weren't already told (the refusal must be what keeps it from them).
+        const bool toldAlready = sw.knows(id, t.fact) && sw.knowledgeOf(id, t.fact)->source == KnowledgeSource::Told;
+        if (t.bGated && g == kNone && !toldAlready) g = t.fact;
         if (!t.bGated && i == kNone && !sw.knows(id, t.fact)) i = t.fact;
       }
       if (g != kNone && i != kNone) {
