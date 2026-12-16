@@ -21,7 +21,8 @@ Checks (ids appear in every finding):
   LFS-QUOTA        total LFS size is over 80% (warning) or 100% (error) of the free 1 GiB quota
                    (Tony's GitHub budget is $0: going over blocks pushes, it is not billed).
   JUNK         committed Unreal or IDE build output (Binaries/, Intermediate/, Saved/,
-               DerivedDataCache/, .vs/) or executables (.exe .dll .pdb .lib .so .dylib).
+               DerivedDataCache/, .vs/), Python caches (__pycache__/, .pyc) or executables
+               (.exe .dll .pdb .lib .so .dylib).
   UE-PATH      a .uasset/.umap outside Game/Content/ItsHistory/<Studio>/, or a .umap outside
                Slice's Core/ or Slice/ or a studio's Levels/ folder (STUDIOS.md: maps belong to Slice).
   DATA-PARSE   a JSON file under Data/ or Config/ does not parse, or a CSV under Data/ has rows
@@ -47,8 +48,8 @@ THIRD_PARTY_EXT = {
     ".ttf", ".otf", ".woff", ".woff2",
     ".mp4", ".mov", ".bvh",
 }
-JUNK_DIRS = {"Binaries", "Intermediate", "Saved", "DerivedDataCache", ".vs"}
-JUNK_EXT = {".exe", ".dll", ".pdb", ".lib", ".so", ".dylib"}
+JUNK_DIRS = {"Binaries", "Intermediate", "Saved", "DerivedDataCache", ".vs", "__pycache__"}
+JUNK_EXT = {".exe", ".dll", ".pdb", ".lib", ".so", ".dylib", ".pyc", ".pyo"}
 LFS_FREE_BYTES = 1 << 30
 LFS_SIGNATURE = b"version https://git-lfs.github.com/spec/v1"
 

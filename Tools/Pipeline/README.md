@@ -29,7 +29,7 @@ python3 Tools/Pipeline/validate_assets.py --json a.json
 | `LFS-NOT-POINTER` | A type `.gitattributes` sends to Git LFS was committed raw (`git lfs install` was skipped). |
 | `BLOB-TOO-BIG` | Any other blob is over 5 MB. |
 | `LFS-QUOTA` | LFS content passes 80% (warning) or 100% (error) of GitHub's free 1 GiB. The budget is $0, so going over blocks pushes. |
-| `JUNK` | Unreal/IDE output (`Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`, `.vs/`) or `.exe/.dll/.pdb/.lib/.so/.dylib` is committed. |
+| `JUNK` | Unreal/IDE output (`Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`, `.vs/`), Python caches (`__pycache__/`, `.pyc`) or `.exe/.dll/.pdb/.lib/.so/.dylib` is committed. |
 | `UE-PATH` | A `.uasset`/`.umap` sits outside `Game/Content/ItsHistory/<Studio>/`, or a map is outside Slice's `Core/`/`Slice/` or a studio's `Levels/` (maps belong to Slice). |
 | `DATA-PARSE` | JSON under `Data/` or `Config/` doesn't parse (whole-line `//` comments are allowed, as the sim allows them), or a `Data/` CSV row has a different column count from its header (`#` lines are comments). |
 | `CREDIT` | `README.md` lacks the creator credit "Apoth/TP". |

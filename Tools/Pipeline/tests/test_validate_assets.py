@@ -129,7 +129,11 @@ class ValidateAssetsTest(unittest.TestCase):
     def test_junk(self):
         self.r.write("Game/Binaries/Win64/ItsHistory.exe", b"MZ")
         self.r.write("Game/Saved/Logs/x.log", "log")
+        self.r.write("Tools/X/__pycache__/m.cpython-313.pyc", b"\0")
+        self.r.write("Tools/X/old.pyc", b"\0")
         errs = self.r.checks()[0]
+        self.assertIn(("JUNK", "Tools/X/__pycache__/m.cpython-313.pyc"), errs)
+        self.assertIn(("JUNK", "Tools/X/old.pyc"), errs)
         self.assertIn(("JUNK", "Game/Binaries/Win64/ItsHistory.exe"), errs)
         self.assertIn(("JUNK", "Game/Saved/Logs/x.log"), errs)
 
