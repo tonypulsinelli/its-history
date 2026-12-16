@@ -659,8 +659,8 @@ double walkMetres(const Town& town, const Tuning& t, Id from, Id to) {
   const Place* a = nullptr;
   const Place* b = nullptr;
   for (const Place& p : town.places) {
-    if (p.id == from) a = &p;
-    if (p.id == to) b = &p;
+    if (p.id == from && !a) a = &p; // first place wins a repeated id, as in fillWalkDistances
+    if (p.id == to && !b) b = &p;
   }
   if (!a || !b) return -1.0;
   if (!town.walks.empty()) {

@@ -39,6 +39,10 @@ struct FIHNpcState
 	ihnpc::Tuning Tuning = ihnpc::Tuning::defaults();
 	ihnpc::TownLayout Layout;
 	ihnpc::StreetGraph Streets;    // Data/Town/roads.json, metres
+	// Street lengths between doors, kept day to day: a replan only routes pairs that
+	// are new or whose doors moved (keyed by place-id pair, with both doors' x, y, z).
+	// Cleared with the graph and tuning on load and reload.
+	ihnpc::WalkCache WalkCache;
 	ihnpc::Town Town;
 	ihnpc::TownDay Day;
 	TMap<int32, int32> PersonIndex;  // person id -> index in Town.people
@@ -193,6 +197,7 @@ void UIHNpcLife::LoadData()
 		S.Layout = ihnpc::TownLayout();
 	}
 	S.Streets = ihnpc::StreetGraph();
+	S.WalkCache.clear(); // routed on the old graph and tuning
 	S.StreetDetour.Reset();
 	const FString Roads = ReadData(TEXT("Town"), TEXT("roads.json"));
 	if (Roads.IsEmpty())
@@ -290,7 +295,8 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 		}
 	}
 	// Time walks by the real streets between those doors, so walkers keep a natural pace.
-	ihnpc::fillWalkDistances(S.Town, S.Streets, S.Tuning);
+	// Only new pairs and moved doors are routed (S.WalkCache); the rest are looked up.
+	ihnpc::fillWalkDistances(S.Town, S.Streets, S.Tuning, &S.WalkCache);
 	S.Day = ihnpc::planDay(S.Town, S.Tuning);
 	S.Speech.Reset(); // yesterday's words
 

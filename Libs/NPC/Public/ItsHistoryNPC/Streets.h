@@ -7,7 +7,10 @@
 
 #include "ItsHistoryNPC/Types.h"
 
+#include <cstdint>
+#include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ihnpc {
@@ -61,13 +64,30 @@ bool pavementNear(const StreetGraph& g, const Tuning& t, const Pt& p, double shi
 
 double routeLength(const std::vector<Pt>& route);
 
+// Street lengths from earlier fills, so a replan only routes the pairs that are
+// new or whose doors moved. Keyed by (a, b), a < b; each entry keeps both doors
+// as they were routed. Only valid for one graph and one Tuning: clear() it
+// whenever either changes (the game clears it on load and reload).
+struct WalkCache {
+  struct Entry {
+    Pt a, b;              // the doors routed between (place a, place b)
+    double metres = 0.0;  // routeLength(walkRoute(g, t, a, b))
+    uint32_t seen = 0;    // the fill that last used it (older ones are dropped)
+  };
+  std::map<std::pair<Id, Id>, Entry> pairs;
+  uint32_t fills = 0;
+  void clear() { pairs.clear(); fills = 0; }
+};
+
 // Fills town.walks with the walkRoute length between every pair of places the
 // planner may send someone between: standing public places (any role but Home)
 // and everyone's home and work. Call once the places have their positions
 // (doors); the planner then times walks by the real streets. With an empty
 // graph it clears town.walks (walks stay straight x Tuning::detour).
-// Returns the number of pairs filled.
-int fillWalkDistances(Town& town, const StreetGraph& g, const Tuning& t);
+// With a cache, only pairs missing from it or whose doors moved are routed; the
+// table comes out identical to a fill without one. Pairs this fill doesn't use
+// leave the cache. Returns the number of pairs filled.
+int fillWalkDistances(Town& town, const StreetGraph& g, const Tuning& t, WalkCache* cache = nullptr);
 // The point `alpha` (0..1) of the way along a route.
 Pt pointAlong(const std::vector<Pt>& route, double alpha);
 
