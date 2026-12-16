@@ -228,6 +228,11 @@ std::string dumpConfig(const Config& c) {
   o.kv("strong_at", num(e.strongAt));
   o.kv("motes_per_sec", num(e.motesPerSec));
   o.kv("mote_rise_cm_per_sec", num(e.moteRiseCmPerSec));
+  o.kv("mote_life_sec", num(e.moteLifeSec));
+  o.kv("mote_sway_cm", num(e.moteSwayCm));
+  o.kv("mote_scale", num(e.moteScale));
+  o.kv("mote_alpha", num(e.moteAlpha));
+  o.kv("mote_emissive", num(e.moteEmissive));
   o.kv("kind_scale_person_building_record_headstone_built", list(e.kindScale, 5));
   o.close();
   const SmokeDef& m = c.smoke;

@@ -108,6 +108,7 @@ struct EchoGlow {
 
 EchoGlow evaluateEcho(const Config& c, const EchoInput& in);
 
+
 // ---- Chimney smoke ------------------------------------------------------------
 
 struct SmokeInput {
@@ -152,6 +153,14 @@ void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, 
 // facing, z is up; y stays 0. Wind drift is world-space, so the caller adds
 // it (windCarry * age, see BreathDef::windCarryCmPerSec and breathAge).
 void breathPuffs(const Config& c, double intensity, uint64_t personId, double t, std::vector<Puff>& out);
+
+// Amber motes rising off a strong echo (EchoGlow::motesPerSec > 0), stateless:
+// slots born on a fixed clock, shown when their hash is under the rate (fading
+// in near the threshold). Offsets are cm from the object's bounds centre; motes
+// start inside the lower half of its box (extent = half sizes) and rise.
+// Puff::scale is the quad scale; colour is EchoDef::colour. `out` is cleared first.
+void echoMotes(const Config& c, const EchoGlow& g, uint64_t objectId, double extentX, double extentY, double extentZ,
+               double t, std::vector<Puff>& out);
 
 // ---- The Falls ------------------------------------------------------------------
 

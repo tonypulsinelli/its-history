@@ -361,6 +361,11 @@
     "strong_at": 60,
     "motes_per_sec": 3,
     "mote_rise_cm_per_sec": 18,
+    "mote_life_sec": 4,
+    "mote_sway_cm": 6,
+    "mote_scale": 0.035,
+    "mote_alpha": 0.85,
+    "mote_emissive": 4,
     "kind_scale_person_building_record_headstone_built": [1, 0.55, 0.9, 1, 0.7]
   },
   "chimney_smoke": {

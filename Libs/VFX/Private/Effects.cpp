@@ -226,6 +226,47 @@ EchoGlow evaluateEcho(const Config& c, const EchoInput& in) {
   return g;
 }
 
+void echoMotes(const Config& c, const EchoGlow& g, uint64_t objectId, double extentX, double extentY, double extentZ,
+               double t, std::vector<Puff>& out) {
+  out.clear();
+  const EchoDef& e = c.echo;
+  const double rate = finiteOr(g.motesPerSec, 0.0);
+  if (rate <= 0.0 || e.motesPerSec <= 0.0 || e.moteLifeSec <= 0.0) return;
+  const double level = clamp01(rate / e.motesPerSec);
+  int slots = int(roundd(e.motesPerSec * e.moteLifeSec));
+  if (slots < 1) slots = 1;
+  if (slots > 64) slots = 64;
+  const double ex = clamp(absd(finiteOr(extentX, 0.0)), 0.0, 5000.0);
+  const double ey = clamp(absd(finiteOr(extentY, 0.0)), 0.0, 5000.0);
+  const double ez = clamp(absd(finiteOr(extentZ, 0.0)), 0.0, 5000.0);
+  const double life = e.moteLifeSec;
+  const double step = life / double(slots);
+  const double tt = finiteOr(t, 0.0) + unit(hashCombine(objectId, 0x307Eull)) * life; // desync objects
+  const uint64_t base = hashCombine(objectId, 0xA0B3ull);
+  for (int i = 0; i < slots; ++i) {
+    // Slot i is born at i*step + n*life; cycle n re-draws its spot.
+    const double clk = wrap(tt - double(i) * step, life * 1099511627776.0);
+    const double cyc = clk / life;
+    const double whole = cyc - frac(cyc);
+    const double age = clk - whole * life;
+    const uint64_t hc = hashCombine(hashCombine(base, uint64_t(i)), uint64_t(int64_t(whole)));
+    const double gate = unit(hashCombine(hc, 9));
+    if (gate >= level) continue;
+    const double k = age / life;
+    const double u1 = unit(hashCombine(hc, 1)), u2 = unit(hashCombine(hc, 2)), u3 = unit(hashCombine(hc, 3));
+    const double sway = e.moteSwayCm * sin(kTwoPi * (age / 2.6 + u3));
+    Puff p;
+    p.age = age;
+    p.x = (u1 - 0.5) * 1.6 * ex + sway;
+    p.y = (u2 - 0.5) * 1.6 * ey + 0.6 * e.moteSwayCm * cos(kTwoPi * (age / 3.1 + u3));
+    p.z = -ez + ez * u3 + finiteOr(g.moteRiseCmPerSec, 0.0) * age;
+    p.scale = e.moteScale * (0.7 + 0.6 * u1);
+    const double show = smoothstep(0.0, 1.0, (level - gate) / 0.08);
+    p.alpha = e.moteAlpha * show * smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.6, 1.0, k));
+    out.push_back(p);
+  }
+}
+
 bool hasFireplace(const Config& c, uint64_t buildingId) {
   return unit(hashCombine(buildingId, 0xF12Eull)) < c.smoke.fireplaceShare;
 }

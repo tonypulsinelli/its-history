@@ -493,6 +493,45 @@ static void testFalls() {
   for (const Puff& p : a) CHECK(p.x == p.x && p.z == p.z);
 }
 
+static void testEchoMotes() {
+  const Config& c = defaultConfig();
+  EchoInput in;
+  in.strength = 100; in.distanceCm = 100.0; in.timeSec = 5.0; in.objectId = 42;
+  EchoGlow g = evaluateEcho(c, in);
+  CHECK(g.motesPerSec > 0.0);
+  std::vector<Puff> a, b;
+  echoMotes(c, g, 42, 50.0, 50.0, 100.0, 7.0, a);
+  echoMotes(c, g, 42, 50.0, 50.0, 100.0, 7.0, b);
+  CHECK(!a.empty() && a.size() == b.size());
+  for (const Puff& p : a) CHECK(p.alpha >= 0.0 && p.alpha <= 1.0 && p.z >= -100.0);
+  // Weak echoes and Reduce Motion shed nothing.
+  in.strength = 40; CHECK(evaluateEcho(c, in).motesPerSec == 0.0);
+  in.strength = 100; in.reduceMotion = true;
+  echoMotes(c, evaluateEcho(c, in), 42, 50.0, 50.0, 100.0, 7.0, a);
+  CHECK(a.empty());
+  // Smooth: every visible mote has a near neighbour a frame later.
+  EchoGlow half = g; half.motesPerSec = g.motesPerSec * 0.5;
+  int pops = 0;
+  for (int f = 0; f < 600; ++f) {
+    echoMotes(c, half, 7, 40.0, 40.0, 90.0, f / 60.0, a);
+    echoMotes(c, half, 7, 40.0, 40.0, 90.0, (f + 1) / 60.0, b);
+    for (const Puff& p : a) {
+      if (p.alpha < 0.03) continue;
+      double best = 1e30;
+      for (const Puff& q : b) {
+        const double d = std::fabs(p.x - q.x) + std::fabs(p.y - q.y) + std::fabs(p.z - q.z);
+        if (d < best) best = d;
+      }
+      if (best > 5.0) ++pops;
+    }
+  }
+  CHECK(pops == 0);
+  // Garbage in, nothing bad out.
+  EchoGlow bad = g; bad.moteRiseCmPerSec = std::nan("");
+  echoMotes(c, bad, 1, std::nan(""), -1e300, 1e300, 1e300, a);
+  for (const Puff& p : a) CHECK(p.x == p.x && p.z == p.z);
+}
+
 static void testRainLean() {
   const Config& c = defaultConfig();
   std::vector<Particle> still, windy;
@@ -527,6 +566,7 @@ int main(int argc, char** argv) {
     {"drift_and_breath", testDriftAndBreath},
     {"robust_and_smooth", testRobustAndSmooth},
     {"falls", testFalls},
+    {"echo_motes", testEchoMotes},
   };
   int ran = 0;
   for (const T& t : tests) {

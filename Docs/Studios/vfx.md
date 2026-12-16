@@ -123,3 +123,9 @@ Spray, mist and foam at the foot of the Falls, driven by Lighting's `FIHWaterSta
 - `IHV_LGT_WATER` switches on automatically when Lighting's `GetWaterState()` lands. Until then, the director uses a steady default pour.
 - Console: `ih.vfx.Falls 0..1` overrides all three levels.
 - Not yet built: the rainbow quad. `FallsLevels::rainbowAlpha` is ready, but it still needs a material.
+
+## Echo motes (VFX-09)
+
+Strong echoes (strength at or above `EchoDef::strongAt`, 60) shed slow amber motes that rise from the lower half of the object's bounds. The rate comes from `EchoGlow::motesPerSec`, which already fades with distance. Reduce Motion turns motes off.
+
+`ihv::echoMotes` is stateless: slots run on a clock and fade in near the rate threshold. In UE they draw in the `Vfx_echo_motes` field with the soft material, at `moteEmissive` glow, in Echo amber (#E8A33D).
