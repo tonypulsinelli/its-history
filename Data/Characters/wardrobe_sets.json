@@ -1,0 +1,503 @@
+{
+  "about": "Maps It's History garments (Data/Characters/wardrobe.csv) to MetaHuman Creator's built-in wardrobe items, which ship with the engine's MetaHuman Character plugin under the Unreal Engine EULA (see SourceArt/Characters/LICENSES.md). MetaHuman dresses a character with one whole outfit in the 'Outfits' slot, so a person's top, bottom and full-body pieces are turned into one keyword list (full-body first, then top, then bottom, then outer, then shoes) and the first outfit item whose asset name matches wins. The outfit is tinted with our palette: PrimaryColor* parameters get the first piece's colour, SecondaryColor* the next one. A game by Apoth/TP.",
+  "version": 2,
+  "status": "Slots and paths confirmed by ith_chr_probe on UE 5.8.4 (16 Dec 2026). Item names are matched by keyword because the probe could not list them yet.",
+  "slots": {
+    "top": {
+      "rules": [
+        {
+          "ours": [
+            "hoodie",
+            "sweatshirt",
+            "fleece"
+          ],
+          "metahuman": [
+            "hoodie",
+            "sweat",
+            "pullover",
+            "top"
+          ]
+        },
+        {
+          "ours": [
+            "knit",
+            "sweater",
+            "cardigan",
+            "jumper"
+          ],
+          "metahuman": [
+            "sweater",
+            "knit",
+            "cardigan",
+            "pullover",
+            "top"
+          ]
+        },
+        {
+          "ours": [
+            "shirt",
+            "blouse",
+            "flannel",
+            "polo"
+          ],
+          "metahuman": [
+            "shirt",
+            "button",
+            "polo",
+            "top"
+          ]
+        },
+        {
+          "ours": [
+            "tee",
+            "top",
+            "vest",
+            "tank"
+          ],
+          "metahuman": [
+            "tee",
+            "tshirt",
+            "t_shirt",
+            "top"
+          ]
+        }
+      ],
+      "fallback": [
+        "tee",
+        "tshirt",
+        "top",
+        "shirt"
+      ],
+      "usedForOutfit": true
+    },
+    "bottom": {
+      "rules": [
+        {
+          "ours": [
+            "jeans",
+            "denim"
+          ],
+          "metahuman": [
+            "jean",
+            "denim",
+            "pant",
+            "trouser"
+          ]
+        },
+        {
+          "ours": [
+            "skirt"
+          ],
+          "metahuman": [
+            "skirt",
+            "pant"
+          ]
+        },
+        {
+          "ours": [
+            "shorts"
+          ],
+          "metahuman": [
+            "short",
+            "pant"
+          ]
+        },
+        {
+          "ours": [
+            "trousers",
+            "slacks",
+            "cord",
+            "chinos",
+            "leggings",
+            "joggers",
+            "sweatpants"
+          ],
+          "metahuman": [
+            "trouser",
+            "pant",
+            "chino",
+            "jogger"
+          ]
+        }
+      ],
+      "fallback": [
+        "pant",
+        "trouser",
+        "jean"
+      ],
+      "usedForOutfit": true
+    },
+    "fullbody": {
+      "rules": [
+        {
+          "ours": [
+            "dress",
+            "gown",
+            "pinafore",
+            "frock"
+          ],
+          "metahuman": [
+            "dress",
+            "gown"
+          ]
+        },
+        {
+          "ours": [
+            "suit",
+            "tuxedo"
+          ],
+          "metahuman": [
+            "suit",
+            "blazer",
+            "jacket"
+          ]
+        },
+        {
+          "ours": [
+            "overalls",
+            "dungarees",
+            "coverall",
+            "boiler",
+            "scrubs",
+            "uniform"
+          ],
+          "metahuman": [
+            "overall",
+            "coverall",
+            "uniform",
+            "work"
+          ]
+        },
+        {
+          "ours": [
+            "onesie",
+            "romper",
+            "sleep",
+            "pyjamas",
+            "babygro"
+          ],
+          "metahuman": [
+            "onesie",
+            "romper",
+            "pajama",
+            "pyjama",
+            "sleep"
+          ]
+        }
+      ],
+      "fallback": [],
+      "usedForOutfit": true
+    },
+    "outer": {
+      "rules": [
+        {
+          "ours": [
+            "coat",
+            "parka",
+            "trench",
+            "overcoat"
+          ],
+          "metahuman": [
+            "coat",
+            "parka",
+            "jacket"
+          ]
+        },
+        {
+          "ours": [
+            "jacket",
+            "blazer",
+            "bomber",
+            "windbreaker",
+            "puffer",
+            "quilted",
+            "shell",
+            "rain"
+          ],
+          "metahuman": [
+            "jacket",
+            "blazer",
+            "bomber",
+            "coat"
+          ]
+        },
+        {
+          "ours": [
+            "cardigan",
+            "knit"
+          ],
+          "metahuman": [
+            "cardigan",
+            "sweater"
+          ]
+        }
+      ],
+      "fallback": [],
+      "usedForOutfit": true
+    },
+    "shoes": {
+      "rules": [
+        {
+          "ours": [
+            "sneakers",
+            "trainers",
+            "canvas",
+            "velcro",
+            "high-tops"
+          ],
+          "metahuman": [
+            "sneaker",
+            "trainer",
+            "shoe"
+          ]
+        },
+        {
+          "ours": [
+            "boots",
+            "wellies"
+          ],
+          "metahuman": [
+            "boot",
+            "shoe"
+          ]
+        },
+        {
+          "ours": [
+            "sandals",
+            "flip"
+          ],
+          "metahuman": [
+            "sandal",
+            "flip",
+            "shoe"
+          ]
+        },
+        {
+          "ours": [
+            "heels",
+            "pumps",
+            "loafers",
+            "oxfords",
+            "brogues",
+            "flats",
+            "shoes"
+          ],
+          "metahuman": [
+            "heel",
+            "loafer",
+            "oxford",
+            "dress_shoe",
+            "shoe"
+          ]
+        }
+      ],
+      "fallback": [
+        "shoe",
+        "sneaker",
+        "boot"
+      ],
+      "usedForOutfit": true
+    },
+    "headwear": {
+      "rules": [],
+      "fallback": [],
+      "note": "Studio-built (no MetaHuman headwear expected). Skipped by the cast script.",
+      "usedForOutfit": false
+    },
+    "accessory": {
+      "rules": [],
+      "fallback": [],
+      "note": "Studio-built props. Skipped by the cast script.",
+      "usedForOutfit": false
+    }
+  },
+  "grooms": {
+    "params": {
+      "melanin": "Melanin",
+      "redness": "Redness",
+      "whiteness": [
+        "Whiteness",
+        "WhitenessAmount",
+        "GreyAmount"
+      ]
+    },
+    "root": "/MetaHumanCharacter/Optional/Grooms/Bindings",
+    "slots": {
+      "Hair": "Hair",
+      "Eyebrows": "Eyebrows",
+      "Eyelashes": "Eyelashes",
+      "Beard": "Beards",
+      "Mustache": "Mustaches",
+      "Peachfuzz": "Peachfuzz"
+    },
+    "beardFrom": {
+      "minAge": 18,
+      "minBeard": 0.55
+    },
+    "version": "Item names from the UE 5.8.4 run on Tony's PC (16 Dec 2026). Conventional by sex. A person gets a stable pick from the whole pool that fits.",
+    "hair": {
+      "f": {
+        "straight": [
+          "L_Straight",
+          "L_StraightBangs",
+          "M_BobStraight",
+          "M_BobBangs",
+          "M_Layered",
+          "M_BobSlick",
+          "S_LowPonytail",
+          "S_Pixie"
+        ],
+        "wavy": [
+          "L_MessyClumps",
+          "M_BobMessy",
+          "M_Layered",
+          "S_BobLayered",
+          "S_SweptUp"
+        ],
+        "curly": [
+          "M_BobCurly",
+          "L_AfroCurly",
+          "L_MessyClumps"
+        ],
+        "coily": [
+          "L_AfroCurly",
+          "M_TwistedBraids",
+          "S_UpdoBraids",
+          "S_Coil",
+          "S_Cornrows"
+        ],
+        "elder": [
+          "S_Updo",
+          "S_UpdoBuns",
+          "S_PulledBack",
+          "M_BobSlick",
+          "S_BobLayered",
+          "S_Pixie"
+        ],
+        "bald": [
+          "S_Pixie",
+          "S_PulledBack"
+        ]
+      },
+      "m": {
+        "straight": [
+          "S_Casual",
+          "S_Clean",
+          "S_SlickBack",
+          "S_SideSweptFringe",
+          "S_BrushCut",
+          "M_SideSweptFringe"
+        ],
+        "wavy": [
+          "S_Messy",
+          "S_Casual",
+          "M_SideSweptFringe"
+        ],
+        "curly": [
+          "S_CurlyFade",
+          "S_Messy"
+        ],
+        "coily": [
+          "S_AfroFade",
+          "S_360Waves",
+          "S_CoilBuzzCut",
+          "S_Coil",
+          "S_Cornrows"
+        ],
+        "elder": [
+          "S_Clean",
+          "S_SlickBack",
+          "S_RecedeMessy",
+          "S_BrushCut"
+        ],
+        "bald": [
+          "S_BaldingStubble",
+          "S_HairLoss",
+          "S_RecedeMessy",
+          "S_BuzzCut"
+        ]
+      },
+      "young": [
+        "S_Clean",
+        "S_Casual",
+        "S_Messy"
+      ],
+      "youngUntil": 2.0,
+      "elderFrom": 65.0,
+      "baldFrom": 0.7
+    },
+    "eyebrows": {
+      "f": [
+        "M_Fine",
+        "M_Thin",
+        "M_SlightArch",
+        "M_Shaded",
+        "M_Natural",
+        "S_FlatThin"
+      ],
+      "m": [
+        "M_Dense",
+        "M_Full",
+        "M_Thick",
+        "M_Natural",
+        "M_FlatThick",
+        "M_Messy",
+        "M_Wide",
+        "M_Unruly"
+      ]
+    },
+    "eyelashes": {
+      "f": [
+        "L_Curl",
+        "L_SlightCurl",
+        "L_ThickCurl"
+      ],
+      "m": [
+        "S_Fine",
+        "S_Sparse",
+        "S_Thin"
+      ]
+    },
+    "beard": [
+      "Beard",
+      "Goatee"
+    ]
+  },
+  "outfitSlot": "Outfits",
+  "outfitRoot": "/MetaHumanCharacter/Optional/Clothing",
+  "outfitOrder": [
+    "fullbody",
+    "top",
+    "bottom",
+    "outer",
+    "shoes"
+  ],
+  "outfitFallback": [
+    "default",
+    "garment",
+    "outfit"
+  ],
+  "palette": {
+    "cream": "#F1E6CF",
+    "ink": "#23263A",
+    "rust": "#B5552E",
+    "mustard": "#D9A33A",
+    "teal": "#2F8C8A",
+    "sage": "#9DB08A",
+    "plum": "#7A3E63",
+    "denim": "#4E6D93",
+    "brick": "#9A3B30",
+    "olive": "#6F7340",
+    "coral": "#E9775F",
+    "sky": "#8EB8D6",
+    "charcoal": "#4A4A4F",
+    "blush": "#E5B3A8",
+    "forest": "#2F5A3E",
+    "sand": "#CDB48C",
+    "navy": "#273B5C",
+    "cherry": "#C2303A",
+    "white": "#F5F2EA",
+    "black": "#2A2828"
+  },
+  "outfitNote": "UE 5.8.4 ships exactly one built-in outfit (WI_DefaultGarment: shirt and shorts, tinted by PrimaryColorShirt/Short, SecondaryColorShirt/Short). Real wardrobe variety needs free, commercially shippable outfit assets (Fab free or studio-built); until then everyone wears it in our palette."
+}

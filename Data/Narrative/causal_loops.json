@@ -326,7 +326,7 @@
       },
       "simStatus": "needs_sim",
       "simMismatch": null,
-      "simNeeds": "Wills and inheritance targeting, a house-of-birth on each birth, and a 'born_in_house' relation in the causal rule system. The sim lists these as known gaps.",
+      "simNeeds": "Wills and inheritance targeting, a house-of-birth on each birth, and a 'born_in_house' relation in the causal rule system. The sim lists these as known gaps. The will's clause id is first_child_born_in_house (legacy_templates.json templates.Will).",
       "hints": [
         {
           "kind": "legend",
@@ -599,7 +599,7 @@
     {
       "id": "loop_marrows_bet",
       "name": "Marrow's Bet",
-      "status": "proposal",
+      "status": "decided",
       "achievement": "came_up_laughing",
       "priority": 7,
       "conditions": [
@@ -625,7 +625,7 @@
       },
       "simStatus": "needs_sim",
       "simMismatch": null,
-      "simNeeds": "A place of death, a dare verb (or a witness who prompted the risk), and fixedGapYears in the causal rule system.",
+      "simNeeds": "A place of death, a dare verb (or a witness who prompted the risk), and fixedGapYears in the causal rule system. Gameplay needs a Deadly dare at the Falls (place the_falls) whose takeRisk records the dared-by witness.",
       "hints": [
         {
           "kind": "legend",
