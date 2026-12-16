@@ -541,6 +541,7 @@ Console commands (module `ItsHistoryUI`, `Private/IhUIConsole.cpp`):
 | `ih.ui.shot <screen> [name]` | opens it, waits 0.75 s, screenshots with UI to `-ihshotsdir=` or `Saved/IHShots` as `<name>.png` (default `ui_<screen>`), logs `IH_UI_SHOT <name> <path>` |
 | `ih.ui.list` | each screen's class (WBP or native), whether it is open and code-built, and whether CommonUI routing is on |
 | `ih.ui.backtest [screen ...]` | for each screen (default `notebook`): opens it, waits 0.5 s, presses Esc through `FSlateApplication` (key down, then up: the real route through focus, CommonUI and Enhanced Input), waits 0.4 s and logs `IH_UI_BACKTEST <screen> PASS route=…` or `FAIL <not-opened\|not-active-before-esc\|still-open> route=<commonui\|commonui-viewport+ia_ui_back\|fallback+ia_ui_back>`, then `IH_UI_BACKTEST_DONE <passed>/<total>`. No mouse needed. Run it in a standalone or packaged game (not PIE, where an unhandled Esc can stop the session), with the window focused and the full console closed (use `-ExecCmds` or the one-line console). "Closed" means the screen is no longer active. For `wheel`, Slice's IA_Cancel also closes it |
+| `ih.ui.moments hold\|release` | shot runs only: `hold` keeps gameplay cards queued (the bridge parks them, Gameplay's moment stays open, so nothing is decided for the player) and hides HUD toasts (omens, achievements, news); `release` shows the waiting cards again. Toasts that came while held are not replayed (omens are in the Notebook anyway). The clock: a held stance or beat card, a milestone that pauses, or a card parked while showing keeps Gameplay's moment open, so with `pauseOnMoments` on the clock stays paused (and skip or a set speed is cancelled) until `release`; bridge-only cards (chapter, dawn, dare, loop day) that arrive while held don't pause it. Logs `IH_UI_MOMENTS held\|released`. A menu cover still holds cards on its own |
 
 Screens: `hud wheel notebook people death timeskip rebirth achievements settings title newrun buildbuy`.
 On the runner: start the game with `-ihshots -ihshotsdir=<dir>` for the tour,
@@ -747,9 +748,9 @@ Logic in `Libs/UI` `SettingsMenu.h` (tests `ui_settings_*`, `ui_newrun_*`).
   (`toggleHint`, `textScaleHint`, `uiScaleHint`, `paletteHint`). A setting
   that nothing in the game acts on yet is saved but says "Coming in a later
   build." (`SettingHintVM::live = false`, drawn at 75%). Today that is
-  Subtitles, Hold-to-toggle, Narration and No flashing. Reduce motion is live
-  (HUD notices skip the fade) and says the time-skip cut comes later (UI-10
-  hands it to Cinematics). When a studio starts honouring one, flip its
+  Subtitles, Hold-to-toggle, Narration and No flashing. Reduce motion is live:
+  HUD notices skip the fade, and UI-10 hands it to Cinematics (the time-skip
+  cuts under a dip to black instead of orbiting). When a studio starts honouring one, flip its
   `live` flag and wording in `SettingsMenu.cpp`.
 - **Apply is dimmed until something changes**; the footer says "2 changes not
   applied yet." Back (button, Esc or gamepad B) with unapplied edits stays
@@ -845,3 +846,43 @@ When a townsperson says something (NPC life's `UIHNpcLife::OnSpeech`), a small b
 | Length | 140 bytes of UTF-8 (about 140 letters in English; NPC life's authored lines all fit), cut at the last space past halfway (else mid-word) with "...", never inside a character |
 
 Every frame the HUD projects each speaker's head (capsule top + 35 cm, from `AIHTownDirector::FindCharacter`) into the viewport and moves the bubble there. Bubbles draw behind every HUD panel (negative ZOrder), nearer bubbles on top. Every character a renderer draws as a gap (tabs, line breaks, no-break, thin and ideographic spaces, Braille blank) is collapsed to one space, and every invisible one (Unicode default-ignorables such as zero-width spaces, bidi marks, variation selectors and tag characters, soft hyphens, control characters) is dropped, before the safety pass, and the trimmed line is checked again. The player's own character never gets a bubble from NPC life. Bubbles are hit-test invisible and never take focus. The words are NPC life's; the UI only trims them, and its usual rules (no intimate wording, no suicide method) still apply through `safeText`.
+
+## 19. The time-skip over Cinematics' sequence (UI-10)
+
+Cinematics (`UIHCinematicsSubsystem`, Docs/Studios/cinematics.md) owns the
+camera, the timing and the fade. While it plays, `UIhTimeSkipScreen` hides its
+card and veil (the veil stays hit-testable, at zero opacity, so clicks never
+reach the town) and draws only a few words over the picture, read every frame
+from `GetFrame()`. `Libs/UI` `SkipOverlay` decides them (tests `ui_skip_*`). The HUD and in-game
+panels step aside the way they do under a full-screen menu
+(`UIhUISubsystem::SetCinematicCover`, §17; batch 7 shot 16 had the HUD over
+the sequence), and come back when the screen closes, when a birth choice brings
+the card back, or when the layout is rebuilt:
+
+| On screen | When | From the frame |
+|---|---|---|
+| "Year 68" and "1,204 people" on a dark plate, bottom centre | the Years and Title beats (never in a loop) | `YearShown`, `PopulationShown` |
+| One headline clipping, lower left, faded by Cinematics | the Years beat, and only a fact the UI allows | `HeadlineFact`, `HeadlineAlpha` |
+| "34 years later", the loop's name, or "Nobody left to be born as" | while `bTitleVisible` | `Kind`, `GapYears` |
+| Skip (the focused button, so Enter; or Esc / gamepad B) | Lift, Years, Title of a gap or run end, once Cinematics has a plan (`Duration > 0`); never a loop | calls `SkipAhead()` |
+
+Cinematics picks its cards from the sim's raw headline list, so the UI
+matches by fact id against `FIhTimeSkipVM::AllowedHeadlines` (every headline
+past the UI's filters: no conception, omens, soul bookkeeping or intimate
+text) and runs each through `safeText`. A card the UI does not allow simply
+doesn't show.
+
+The birth choice still takes the card (the lift holds while the sim waits),
+with the "What happened" list hidden so the years stay a surprise. Once a
+cinematic has played, the card never comes back for that skip: the screen
+stays clear until the rebirth card (Cinematics holds its last frame; Enter and
+Esc do nothing then). At a birth choice Esc is "Leave it to fate"; on the card
+it is Continue. With no cinematic (no Cinematics module,
+headless runs, `ih.ui.open timeskip`) the card works as before.
+
+Reduce motion goes to Cinematics with `SetReduceMotion` when the setting
+changes, at the start of every life and of every death, so the next skip cuts under a dip to
+black instead of orbiting. The Settings hint now says so.
+
+To see it on the PC: `ih.ui.open timeskip` then `ih.cine.preview 34` (or
+`ih.cine.preview 0 loop`, `ih.cine.preview 40 end`).

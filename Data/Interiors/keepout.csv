@@ -1,0 +1,18 @@
+# Floor areas scattered clutter may not cover (stairs, door swings, walk lines). Owner: Interiors (INT).
+# Hand-placed slots (slots.csv) are trusted and ignore these; the tests check slots on their own.
+# Same space as rooms.csv. Wall-hung and ceiling props ignore keep-outs.
+house,id,floor,x0,y0,x1,y1,why
+house_a,stair_a,0,5,160,95,380,stair flight up the partition
+house_a,stair_b,0,95,290,280,380,stair flight along the back wall
+house_a,stair_foot,0,200,230,280,290,foot of the stairs
+house_a,front_door,0,100,-180,200,-90,front door swing
+house_a,back_door,0,-205,290,-95,380,back door swing
+house_a,din_liv,0,-40,-180,40,95,open side between dining and front room
+house_a,din_kit,0,-150,70,-60,130,dining to kitchen doorway
+house_a,void_a,1,5,160,95,380,stairwell
+house_a,void_b,1,95,290,280,380,stairwell
+house_a,lnd_walk,1,5,60,95,160,landing walk line
+house_a,bm_door,1,20,-10,95,55,main bedroom door
+house_a,bath_door,1,95,110,140,155,bathroom door
+house_a,bf_door,1,-45,50,0,95,front bedroom door
+house_a,bb_door,1,-45,105,0,170,back room door

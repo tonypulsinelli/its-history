@@ -1,0 +1,14 @@
+# Where the sim's readable records end up inside a home. Owner: Interiors (INT). Read by Libs/Interiors.
+# A Record whose location is this building and that isn't destroyed becomes one prop, put on the first
+# surface kind in 'on' (in order) that has room, so a later resident can find and read it.
+# kind: the sim's RecordKind name (Sim/Public/ItsHistory/Types.h toString). Unlisted kinds stay out of homes.
+# hide_below: Wear under which the record is tucked away (in a drawer or under a mattress); 0 = always
+#   on show. It shows on its surface only once the house is this worn (things get turned out) or when the
+#   occupant is the one who wrote it.
+kind,group,on,hide_below
+Diary,record_diary,nightstand|desk|bed|shelf,40
+Letter,record_letters,desk|dresser|shelf|table,0
+DeadLetter,record_dead_letter,desk|dresser|nightstand|shelf,45
+Deed,record_deed,desk|shelf|dresser,0
+Newspaper,record_newspaper,table|shelf,0
+Will,record_will,desk|dresser|shelf,0

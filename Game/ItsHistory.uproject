@@ -106,6 +106,16 @@
 			]
 		},
 		{
+			"Name": "ItsHistoryLighting",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"ItsHistorySim"
+			]
+		},
+		{
 			"Name": "ItsHistoryCinematics",
 			"Type": "Runtime",
 			"LoadingPhase": "Default",
@@ -113,6 +123,16 @@
 				"Engine",
 				"CoreUObject",
 				"CinematicCamera",
+				"ItsHistorySim"
+			]
+		},
+		{
+			"Name": "ItsHistoryAudio",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
 				"ItsHistorySim"
 			]
 		}
