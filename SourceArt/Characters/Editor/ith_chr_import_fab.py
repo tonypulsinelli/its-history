@@ -21,7 +21,9 @@ Packages already imported are skipped: in our ledger
 known to create is under the destination (KNOWN_ASSETS). Writes fab_import.json (per file: what was imported,
 seconds, problems; then every wardrobe item found under /Game). Only ITH_FAB_BATCH (default 3) new packages per run, and none is started while
 Windows reports RAM in use at ITH_FAB_RAM_STOP percent (default 62) or more;
-garbage is collected after each. Re-run until left=0. Last line:
+garbage is collected after each. Re-run until left=0. ITH_FAB_FORCE (package
+keys such as yogapantsvariants, ';'-separated) re-imports those over what is
+there, for a package left half-written. Last line:
 ITH_CHR_FAB=<imported so far>/<files listed> left=<for later runs> <report path>.
 """
 from __future__ import annotations
@@ -195,7 +197,7 @@ def assets_under(path=DEST):
     return {str(a.package_name) for a in reg.get_assets_by_path(path, recursive=True)}
 
 
-def import_one(path):
+def import_one(path, replace=False):
     """Returns (imported object or package paths, how). The fallback only runs
     if the first try left nothing new under DEST, so a big package is never
     imported twice. Saves only what is under DEST."""
@@ -206,13 +208,13 @@ def import_one(path):
     task.set_editor_property("destination_path", DEST)
     task.set_editor_property("automated", True)
     task.set_editor_property("save", True)
-    task.set_editor_property("replace_existing", False)
+    task.set_editor_property("replace_existing", bool(replace))
     task.set_editor_property("factory", unreal.MetaHumanPackageFactory())
     tools.import_asset_tasks([task])
     got = [str(p) for p in (task.get_editor_property("imported_object_paths") or [])]
     new = sorted(assets_under() - before)
     how = "AssetImportTask+MetaHumanPackageFactory"
-    if not got and not new:
+    if not got and not new and not replace:
         data = unreal.AutomatedAssetImportData()
         data.set_editor_property("filenames", [path])
         data.set_editor_property("destination_path", DEST)
@@ -224,6 +226,9 @@ def import_one(path):
     if got or new:
         unreal.EditorAssetLibrary.save_directory(DEST, only_if_is_dirty=True, recursive=True)
         return got or new, how
+    if replace:  # a re-import over existing assets may report no paths and add nothing new
+        unreal.EditorAssetLibrary.save_directory(DEST, only_if_is_dirty=True, recursive=True)
+        return ["(re-imported over existing assets; no paths reported)"], how + " replace"
     return [], "none"
 
 
@@ -249,7 +254,11 @@ def main():
     ledger = read_ledger()
     batch = max(1, env_int("ITH_FAB_BATCH", "3"))
     ram_stop = env_int("ITH_FAB_RAM_STOP", "62")  # don't start a package at or above this
-    done_keys = {package_key(p) for p in paths if already_imported(package_key(p), before, ledger)}
+    # ITH_FAB_FORCE=key1;key2 re-imports those packages over what is there
+    # (e.g. one half-written when the editor was ended: "Invalid PACKAGE_FILE_TAG").
+    force = set(parse_package_list(os.environ.get("ITH_FAB_FORCE", "")))
+    done_keys = {package_key(p) for p in paths
+                 if package_key(p) not in force and already_imported(package_key(p), before, ledger)}
     todo, skipped, later = batch_plan(paths, done_keys, batch)
     C.log("batch %d: %d to import, %d already imported, %d left for later runs" %
           (batch, len(todo), len(skipped), len(later)))
@@ -270,7 +279,7 @@ def main():
         else:
             t0 = time.time()
             try:
-                got, how = import_one(p)
+                got, how = import_one(p, replace=r["key"] in force)
                 r.update({"imported": got, "how": how})
                 if got:
                     done += 1

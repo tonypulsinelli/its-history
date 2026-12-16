@@ -1,0 +1,263 @@
+"""ith_chr_portraits -- render PNG portraits of our MetaHuman cast assets
+(/Game/ItsHistory/Characters/MetaHumans/Cast) so the Characters studio can see
+faces, outfits and aging without a person at the PC (cards CHR-02, CHR-06,
+It's History, a game by Apoth/TP).
+
+*** UNTESTED IN UE until the PC runner logs a pass. Needs the FULL editor
+*** with rendering (runner step run_script_editor), and the editor must stay
+*** open while it works: it runs across editor ticks and quits the editor
+*** itself when done (or after ITH_PORTRAIT_TIMEOUT seconds, default 900).
+
+For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
+  1. opens the asset's MetaHuman editor (Epic's example: the preview actor
+     needs it) and spawn_meta_human_actor puts the preview actor in the level;
+  2. waits ITH_PORTRAIT_SETTLE ticks (default 90) for meshes, grooms and
+     textures to stream in;
+  3. takes four high-res shots with a camera actor framed on the actor's
+     bounds: full body and face, from two sides 90 degrees apart (we don't
+     know yet which way the preview actor faces);
+  4. closes the asset editor, which removes the preview actor.
+Lighting: a sun, sky atmosphere and a real-time sky light are added to a new
+temporary level. PNGs go to $ITH_RUNNER_OUT/Characters/portraits (else
+Game/Saved/ITH/Characters/portraits). Report portraits.json; last line:
+ITH_CHR_PORTRAITS=<shots written>/<shots planned> <report path>.
+"""
+from __future__ import annotations
+
+import os
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import ith_chr_common as C  # noqa: E402
+
+unreal = C.unreal
+DEFAULT = ["MHC_ITH_Edie_8", "MHC_ITH_Edie_72", "MHC_ITH_Lena_8", "MHC_ITH_Lena_72",
+           "MHC_ITH_Ivo_8", "MHC_ITH_Ivo_72", "MHC_ITH_Otis_8", "MHC_ITH_Otis_72",
+           "MHC_ITH_Cleo_45", "MHC_ITH_Dev_45"]
+SHOTS = [("body", 0.0), ("face", 0.0), ("body", 90.0), ("face", 90.0)]
+FOV = 30.0
+
+
+def portrait_names(env_value):
+    if not env_value:
+        return list(DEFAULT)
+    out = []
+    for part in env_value.replace("\n", ";").split(";"):
+        p = part.strip()
+        if p and p not in out:
+            out.append(p)
+    return out
+
+
+def frame(origin, extent, kind, yaw_deg, fov_deg=FOV):
+    """Camera (location, (pitch, yaw, roll)) looking at a standing person whose
+    bounds are origin/extent (x, y, z; cm). 'body' fits the whole height,
+    'face' the top 16% (head). The camera sits on the +X side rotated by
+    yaw_deg about the person, at eye level of the target, looking back."""
+    import math
+    ox, oy, oz = origin
+    ex, ey, ez = extent
+    height = 2.0 * ez
+    if kind == "face":
+        tz = oz + ez - 0.09 * height     # mid-head
+        span = 0.24 * height             # head plus a little shoulder
+    else:
+        tz = oz
+        span = 1.12 * height
+    dist = (span / 2.0) / math.tan(math.radians(fov_deg) / 2.0)
+    yaw = math.radians(yaw_deg)
+    loc = (ox + dist * math.cos(yaw), oy + dist * math.sin(yaw), tz)
+    look_yaw = (yaw_deg + 180.0) % 360.0
+    return loc, (0.0, look_yaw, 0.0)
+
+
+def shot_file(out_dir, asset, kind, yaw):
+    return os.path.join(out_dir, "%s_%s_%03d.png" % (asset, kind, int(yaw)))
+
+
+def out_dir():
+    base = os.environ.get("ITH_RUNNER_OUT")
+    d = os.path.join(base, "Characters", "portraits") if base else os.path.join(C.SAVED_DIR, "portraits")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+class Job:
+    """State machine driven by the Slate post-tick callback."""
+
+    def __init__(self, names):
+        self.names = names
+        self.dir = out_dir()
+        self.results = []
+        self.i = -1
+        self.wait = 0
+        self.phase = "setup"
+        self.shot = 0
+        self.actor = None
+        self.character = None
+        self.camera = None
+        self.handle = None
+        self.start = time.time()
+        self.timeout = float(os.environ.get("ITH_PORTRAIT_TIMEOUT", "900"))
+        self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "90"))
+        self.sub = unreal.get_editor_subsystem(unreal.MetaHumanCharacterEditorSubsystem)
+        self.editors = unreal.get_editor_subsystem(unreal.AssetEditorSubsystem)
+        self.actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+
+    # -- setup -------------------------------------------------------------
+    def setup(self):
+        try:
+            les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+            if not les.new_level("/Game/ItsHistory/Characters/Scratch/L_ITH_Portraits"):
+                C.warn("new_level failed; using the open level")
+        except Exception as exc:  # noqa: BLE001
+            C.warn("new level: %s" % exc)
+        for cls, loc, rot in ((unreal.DirectionalLight, (0, 0, 500), (-35.0, -40.0, 0.0)),
+                              (unreal.SkyAtmosphere, (0, 0, 0), (0, 0, 0)),
+                              (unreal.SkyLight, (0, 0, 300), (0, 0, 0))):
+            try:
+                a = self.actors.spawn_actor_from_class(cls, unreal.Vector(*loc), unreal.Rotator(*rot))
+                if cls is unreal.DirectionalLight:
+                    comp = a.get_component_by_class(unreal.DirectionalLightComponent)
+                    comp.set_editor_property("atmosphere_sun_light", True)
+                    comp.set_editor_property("intensity", 8.0)
+                if cls is unreal.SkyLight:
+                    comp = a.get_component_by_class(unreal.SkyLightComponent)
+                    comp.set_editor_property("real_time_capture", True)
+            except Exception as exc:  # noqa: BLE001
+                C.warn("light %s: %s" % (cls, exc))
+        self.camera = self.actors.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(300, 0, 100),
+                                                         unreal.Rotator(0, 180, 0))
+        try:
+            cc = self.camera.get_component_by_class(unreal.CameraComponent)
+            cc.set_editor_property("field_of_view", FOV)
+            cc.set_editor_property("constrain_aspect_ratio", False)
+        except Exception as exc:  # noqa: BLE001
+            C.warn("camera: %s" % exc)
+
+    # -- per character ----------------------------------------------------
+    def open_next(self):
+        self.close_current()
+        self.i += 1
+        if self.i >= len(self.names):
+            return False
+        name = self.names[self.i]
+        r = {"asset": name, "shots": []}
+        self.results.append(r)
+        path = "%s/%s" % (C.CAST_PATH, name)
+        self.character = unreal.load_asset(path)
+        if self.character is None:
+            C.warn("%s: not found" % path)
+            r["error"] = "not found"
+            return self.open_next()
+        try:
+            self.editors.open_editor_for_assets(assets=[self.character])
+            self.actor = self.sub.spawn_meta_human_actor(character=self.character)
+            self.actor.set_actor_location_and_rotation(unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0), False, True)
+        except Exception as exc:  # noqa: BLE001
+            C.warn("%s: spawn: %s" % (name, exc))
+            r["error"] = str(exc)
+            return self.open_next()
+        self.shot = 0
+        self.wait = self.settle
+        return True
+
+    def close_current(self):
+        if self.character is not None:
+            try:
+                self.editors.close_all_editors_for_asset(self.character)
+            except Exception as exc:  # noqa: BLE001
+                C.warn("close editor: %s" % exc)
+        self.character = None
+        self.actor = None
+        try:
+            unreal.SystemLibrary.collect_garbage()
+        except Exception:  # noqa: BLE001
+            pass
+
+    def take_shot(self):
+        r = self.results[-1]
+        kind, yaw = SHOTS[self.shot]
+        origin, extent = self.actor.get_actor_bounds(False)
+        loc, rot = frame((origin.x, origin.y, origin.z), (extent.x, extent.y, extent.z), kind, yaw)
+        self.camera.set_actor_location_and_rotation(unreal.Vector(*loc), unreal.Rotator(*rot), False, True)
+        f = shot_file(self.dir, r["asset"], kind, yaw)
+        w, h = (768, 768) if kind == "face" else (864, 1296)
+        try:
+            unreal.AutomationLibrary.take_high_res_screenshot(w, h, f, camera=self.camera)
+            r["shots"].append(f)
+        except Exception as exc:  # noqa: BLE001
+            C.warn("%s %s: %s" % (r["asset"], kind, exc))
+        r["bounds"] = [[origin.x, origin.y, origin.z], [extent.x, extent.y, extent.z]]
+
+    # -- tick ---------------------------------------------------------------
+    def tick(self, _dt):
+        try:
+            if time.time() - self.start > self.timeout:
+                C.warn("timeout after %.0f s" % self.timeout)
+                self.finish()
+                return
+            if self.wait > 0:
+                self.wait -= 1
+                return
+            if self.phase == "setup":
+                self.setup()
+                self.phase = "shoot"
+                if not self.open_next():
+                    self.finish()
+                return
+            if self.shot < len(SHOTS):
+                self.take_shot()
+                self.shot += 1
+                self.wait = 20          # let the screenshot write before moving the camera
+                return
+            if not self.open_next():
+                self.wait = 30
+                self.phase = "done"
+                self.finish()
+        except Exception as exc:  # noqa: BLE001
+            C.warn("tick: %s" % exc)
+            self.finish()
+
+    def finish(self):
+        if self.handle is not None:
+            unreal.unregister_slate_post_tick_callback(self.handle)
+            self.handle = None
+        self.close_current()
+        planned = sum(len(SHOTS) for _ in self.names)
+        written = 0
+        for r in self.results:
+            r["written"] = [f for f in r["shots"] if os.path.isfile(f)]
+            written += len(r["written"])
+        path = C.write_report("portraits.json", {"script": "ith_chr_portraits", "dir": self.dir,
+                                                 "results": self.results, "problems": C.problems()})
+        line = "ITH_CHR_PORTRAITS=%d/%d %s" % (written, planned, path)
+        print(line)
+        C.log(line)
+        try:  # a saved level means no "save changes?" prompt on quit
+            unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+        except Exception as exc:  # noqa: BLE001
+            C.warn("save level: %s" % exc)
+        if os.environ.get("ITH_PORTRAIT_NO_QUIT") != "1":
+            unreal.SystemLibrary.quit_editor()
+
+
+def main():
+    if unreal is None:
+        print("ith_chr_portraits needs the Unreal Editor (runner run_script_editor).")
+        return 2
+    if getattr(unreal, "MetaHumanCharacterEditorSubsystem", None) is None:
+        print("ITH_CHR_PORTRAITS=0/0 plugin-missing")
+        return 1
+    job = Job(portrait_names(os.environ.get("ITH_PORTRAITS")))
+    job.handle = unreal.register_slate_post_tick_callback(job.tick)
+    C.log("portraits: %d assets queued; the editor quits when done" % len(job.names))
+    return 0
+
+
+if __name__ == "__main__":
+    main()

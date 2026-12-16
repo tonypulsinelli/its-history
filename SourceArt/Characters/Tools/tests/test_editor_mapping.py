@@ -12,6 +12,7 @@ sys.path.insert(0, EDITOR)
 import ith_chr_common as C  # noqa: E402
 import ith_chr_mapping as M  # noqa: E402
 import ith_chr_import_fab as F  # noqa: E402
+import ith_chr_portraits as P  # noqa: E402
 
 DATA = os.path.join(REPO, "Data", "Characters")
 OPT = "/MetaHumanCharacter/Optional"
@@ -389,6 +390,30 @@ class RealFabItems(unittest.TestCase):
                     self.assertFalse(any(w in item for w in ("crop", "yoga")), (e["name"], e["age"], item))
         for want in ("wi_oa_cargopants", "wi_oa_runningshoes"):  # run-together names now match
             self.assertIn(want, used)
+
+
+class Portraits(unittest.TestCase):
+    def test_names(self):
+        self.assertEqual(P.portrait_names(""), P.DEFAULT)
+        self.assertEqual(P.portrait_names("MHC_ITH_Edie_8; MHC_ITH_Edie_8;MHC_ITH_Lena_72"),
+                         ["MHC_ITH_Edie_8", "MHC_ITH_Lena_72"])
+        cast = {M.asset_name(e) for e in load("cast.json")["cast"]}
+        self.assertTrue(set(P.DEFAULT) <= cast)
+
+    def test_framing(self):
+        import math
+        origin, extent = (0.0, 0.0, 85.0), (25.0, 25.0, 85.0)     # a 170 cm person
+        loc, rot = P.frame(origin, extent, "body", 0.0)
+        half = math.radians(P.FOV) / 2
+        self.assertAlmostEqual(math.atan((1.12 * 170 / 2) / loc[0]), half, places=6)
+        self.assertEqual(rot, (0.0, 180.0, 0.0))
+        face, rot = P.frame(origin, extent, "face", 90.0)
+        self.assertAlmostEqual(face[0], 0.0, places=6)
+        self.assertGreater(face[1], 0.0)
+        self.assertEqual(rot[1], 270.0)
+        self.assertAlmostEqual(face[2], 170 - 0.09 * 170)
+        self.assertLess(face[1], loc[0])                          # face shot is closer
+        self.assertTrue(P.shot_file("d", "MHC_ITH_Edie_8", "face", 90.0).endswith("MHC_ITH_Edie_8_face_090.png"))
 
 
 class FabImport(unittest.TestCase):
