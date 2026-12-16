@@ -283,6 +283,27 @@ public:
   // Returns true if reborn.
   bool resolveAfterlife();
 
+  // Event feed (SIM-04): one ordered list of typed events (SimEvent), for the
+  // game layer to drain once per tick or frame. Off by default; turning it on
+  // changes nothing in the history or the State hash. Not saved: load() keeps the
+  // switch and empties the list. lastGap() is the latest time-skip's summary
+  // (GapSummary::valid false until one ends with the feed on).
+  void enableEventFeed(bool on) {
+    world_->eventFeed = on;
+    if (!on) {
+      world_->events.clear();
+      world_->lastGap = GapSummary{};
+      world_->gapStart.clear();
+    }
+  }
+  bool eventFeedEnabled() const { return world_->eventFeed; }
+  std::vector<SimEvent> takeEvents() {
+    std::vector<SimEvent> out;
+    out.swap(world_->events);
+    return out;
+  }
+  const GapSummary& lastGap() const { return world_->lastGap; }
+
   World& world() { return *world_; }
   const World& world() const { return *world_; }
   RunState state() const { return world_->runState; }

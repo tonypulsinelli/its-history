@@ -215,6 +215,7 @@ const TAU = Math.PI * 2;
 /* ------------------------------------------------------- contract data */
 const STAGES = WEAR.stages;
 const E = {}; STAGES.forEach((s) => { E[s.id] = s.wear_min; });
+// [wear_min, wear_max): an edge value is the higher stage (ihb::wearStage); the last stage holds 100.
 const stageOf = (w) => STAGES.find((s, i) => w < s.wear_max || i === STAGES.length - 1);
 const stageLabel = (s) => s.id.replace('_', ' ').replace(/^./, (c) => c.toUpperCase());
 const MOD = {}; KITD.modules.forEach((m) => { MOD[m.id] = { d: m.size[0] / 100, w: m.size[1] / 100, h: m.size[2] / 100 }; });

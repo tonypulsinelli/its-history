@@ -33,8 +33,17 @@ town, forever. There is no real-world date anywhere in the core.
 A life should take 12 to 24 real hours. The core only counts days; the game
 maps them to real time with `realSecondsPerSimDay(cfg, preset)`. Presets live in
 `pacing.presets` (Brisk 12 h, Standard 18 h, Unhurried 24 h, each for a
-`pacing.referenceLifeYears` = 80-year life). How long a given life really lasts
-then depends on how it is lived:
+`pacing.referenceLifeYears` = 80-year life). A fourth preset, **Demo** (SIM-05,
+0.625 h = 37.5 real minutes of *sim clock* per 80-year life), is for the M1
+demo. It is not on the new-run screen. Two things are outside the sim: the
+game must be able to pick it by name (EIHLifePreset knows three presets today),
+and Gameplay's dawn cards and beats add real seconds that don't scale with pace
+(Libs/Gameplay's model puts an 80-year Demo life at about 1.9 h with them), so
+the demo build must shorten or skip them to land at 30-45 minutes. `its_history_runner --pace
+Demo` prints each life's real length at a preset and what a sim day cost against
+its budget (seed 1: lives of 43, 33, 27 and 7 minutes; 0.12 ms per sim day,
+about 650x headroom). How long a given life really lasts then depends on how it
+is lived:
 
 - **Disease propensity**: every person has a `frailty` trait (inherited). Yearly
   illness risk is the Gompertz curve × (1 + `health.frailtyEffect` × (frailty − 0.5)).
@@ -185,6 +194,17 @@ house emptying, leaving the family or becoming an empty lot, or reaching
 `maxGapYears`, breaks the loop: the gap is rolled as normal from the death day.
 Suicide never counts.
 
+**Haunting** (relation `enemy_household`, Narrative's `loop_haunting`): checked
+after the gap roll, only if no other rule held. The deceased had a sworn enemy in
+town (their own affinity at or below `social.enemyThreshold`) and the rolled gap
+is at most the rule's `windowYears` (20). The soul then takes the first birth
+from the end of the gap until death + 20 years where an enemy is a parent or
+lives in the child's household. It holds while a child is on the way under an
+enemy's roof (an enemy is a parent or lives with the mother), and otherwise only
+for one `birthWindowYears` after the gap while an enemy is still in town; after
+that, or once the window (capped at `maxGapYears`) closes, the ordinary birth
+choice resumes on the gap already rolled. Suicide never counts.
+
 Otherwise the gap is rolled from `gapBuckets` (default: most rolls 15 to 40
 years), shortened by up to three unfinished threads (a young child, a great
 love, a sworn enemy). When the gap ends, every pregnancy due within
@@ -273,8 +293,7 @@ roughly 150 and 260 people for centuries.
 Extinction, Your Own Father, Your Own Mother, Your Own Grandchild, Dead Letter,
 Here Lies Me, Wrong About Me, Old Soul, Home Again, Unmarked, Dynasty, Legend,
 Ghost Town, Ordinary Life, plus every achievement narrative grants through
-`achievements.json` rules (below), Your Own Heir and Came Up Laughing. Not yet:
-Haunting (needs enemy-household birth weighting).
+`achievements.json` rules (below), Your Own Heir, Came Up Laughing and Haunting.
 
 ## Tuning
 
@@ -516,6 +535,53 @@ the player isn't alive, has no household, the amount isn't finite, or the
 household can't afford it, or a refund would overflow. NPC building and echo
 facts are still on the Build module's side.
 
+## Event feed (SIM-04)
+
+One ordered list of what happened, for everything that stages the sim:
+cinematics, the UI, audio, world art and NPCs. Turn it on with
+`Simulation::enableEventFeed(true)` and drain it once per tick (or frame) with
+`takeEvents()`. It is transient. It is never saved or hashed, and recording it
+never draws from `rng` or `textRng`, so a run has the same history and the same
+State hash with the feed on or off (tested).
+
+Each `SimEvent` has a `kind`, a `day` and the ids that fit the kind:
+
+| kind | fields |
+|---|---|
+| `Fact` | every new fact: `fact`, `factKind`, `text`, `subject` = first actor |
+| `LifeEvent` | `id` = event id, `choice`, `subject`, `other`, `text` = the moment |
+| `Achievement` | `id` = name, `subject` = current self (kNone in the time-skip) |
+| `Birth` | `subject` = child, `other` = mother, `household`, `building`, `fact` |
+| `Death` | `subject`, `deathKind`, `text` = cause, `household`, `building` |
+| `Moved` | `household` moved from `fromBuilding` to `building` (kNone = none) |
+| `LeftTown` | `subject` emigrated, `fact` |
+| `BuildingStage` | `building`, `stageBefore` -> `stageAfter` (decay, rebuilds, new houses) |
+| `Rebirth` | `subject` = new self, `other` = previous self, `id` = causal rule |
+| `RunEnded` | `id` = `extinction` or `no_births` |
+
+Typed events are in addition to their facts. A birth emits a `Fact` (Birth)
+and a `Birth` event.
+
+`Simulation::lastGap()` is a `GapSummary` of the latest time-skip. It is filled
+when the soul is reborn, or when the run ends with nobody to be reborn as. It
+holds:
+
+- the soul, the previous self and who they are reborn as
+- the death day, the end day, the gap in years and the causal rule
+- every building's condition, stage, generation and occupant, before and after
+- who was born and who died in the gap, in id order
+- the MovedIn and MovedOut facts of the gap
+- what the soul remembers (`Soul::pastLifeFacts`)
+
+A save loaded mid-gap still gets the births, deaths and moves, but the "before"
+building states are lost: `beforeKnown` is false and before = after. "After"
+means at the moment of rebirth. The rest of that week's upkeep comes later, as
+`BuildingStage` events.
+
+A load keeps the feed switch on or off, and empties the list. The list grows
+until drained: after `resolveAfterlife()` one `takeEvents()` returns the whole
+time-skip (years of events), in order.
+
 ## Save files
 
 
@@ -527,7 +593,7 @@ exact bits, so a loaded game continues bit for bit: the tests save mid-run,
 load into a different `Simulation`, run 40 more years on both, and compare the
 two saves byte for byte.
 
-- **Not in the file:** the player agent, the hooks (`onFact`, `onLifeEvent`,
+- **Not in the file:** the event feed (SIM-04), the player agent, the hooks (`onFact`, `onLifeEvent`,
   `onAchievement`, `likeness`) and the narrative banks. They belong to the
   running game; `load()` keeps the ones already set. Load the same narrative
   files and plug in the same likeness hook, or the future will differ. A
@@ -545,6 +611,6 @@ two saves byte for byte.
 
 - Pair bonds are opposite-sex only, because bonding currently doubles as the
   reproduction model. Same-sex couples and adoption need a decoupled family model.
-- No Haunting loop yet. Only the player writes wills; NPCs don't.
+- Only the player writes wills; NPCs don't.
 - Town culture effects are first-pass numbers; the design crew should tune them
   with the runner.

@@ -138,8 +138,20 @@ falls back to its old agenda.
   - Gossip never concerns the speaker or the listener, never breaks a death
     to the family, never tells a caused accident from the wrong side, and
     never mentions a suicide.
-  - Greetings to the player use the talk lines by band. Condolences and
-    congratulations are animation only until Narrative writes their banks.
+  - Condolences and wedding congratulations (NPC-05) come from Narrative's
+    `Data/Narrative/npc_lines.json`, by the speaker's feeling toward the
+    listener (`feelingOf`: loved, liked, neutral, disliked, hated; tuning
+    `bandDislikedAffinity`). At a funeral or wedding, guests turn to the
+    family or the couple (`principalShare`) to condole or congratulate, and
+    they may answer (`condolenceReply`, `weddingCongratsReply`). Lines about
+    a child under 16 use the child banks. To anyone else, a funeral turn is
+    a silent memory and a wedding turn is small talk.
+  - Greetings to the player use `npc_lines.json` greetings by feeling. One
+    in five (`greetingAsideShare`) remarks on the time of day or the season
+    instead. Without the file, they use the talk lines by band. At the
+    player's family funeral or own wedding, the townsfolk's reactions speak
+    their condolences or congratulations to the player
+    (`fromsim::honourLine`).
   - `UIHNpcLife::GetSpeech(PersonId)` and the `OnSpeech` event are for UI's
     speech bubbles (and Audio, if voices come). Words are made only for
     people on screen.
@@ -180,9 +192,10 @@ thread; `whereabouts` takes about 0.3 µs per person per call.
 - **Town:** more landmarks could join town life (the mall, the drive-in,
   Quarry Lake for teens in summer) once they have roles.
 
-- **Narrative:** short banks for condolences at a funeral, congratulations
-  at a wedding, graveside memories of the dead, and more talk lines that need
-  no `{job}` token (asked 16 Dec).
+- **Narrative:** graveside memories of the dead, and more talk lines that need
+  no `{job}` token. A few condolence lines assume the funeral is still to
+  come ("Is the service at St. Agnes?", "I'll sign the book at the funeral
+  home"), but they're said at the graveside.
 - **UI:** a speech bubble bound to `UIHNpcLife::OnSpeech` / `GetSpeech`.
 - **Sim:** nothing required. Nice to have later: a festival fact (town fair,
   Pike Derby) so `EventKind::Festival` fires from the sim, not the game.

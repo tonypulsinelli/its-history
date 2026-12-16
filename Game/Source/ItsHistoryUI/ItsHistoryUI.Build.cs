@@ -39,7 +39,7 @@ public class ItsHistoryUI : ModuleRules
 	// free functions (LifeLength: ih::realSecondsPerSimDay). Checked with nm on
 	// the standalone build. Always compiled.
 	static readonly string[] SimFreeLibSources = {
-		"AchievementCatalog", "BuildPanels", "ContentSafety", "DayPlan", "GameplayCards", "LifeLength", "Settings", "SettingsMenu", "Theme"
+		"AchievementCatalog", "BuildPanels", "ContentSafety", "DayPlan", "GameplayCards", "HouseKit", "LifeLength", "Settings", "SettingsMenu", "SkipOverlay", "SpeechBubbles", "Theme"
 	};
 
 	const bool bUseRawSim = false;
@@ -76,11 +76,12 @@ public class ItsHistoryUI : ModuleRules
 		PrivateIncludePaths.Add(Path.Combine(RepoRoot, "Libs"));
 		bool bCompileBuildLib = ShouldCompileBuildLib(Target, RepoRoot);
 		PublicDefinitions.Add("IH_UI_COMPILE_BUILD_LIB=" + (bCompileBuildLib ? "1" : "0"));
-		if (!bCompileBuildLib)
-		{
-			// Monolithic, and ItsHistoryBuild compiles Libs/Build: link to its copy.
-			PrivateDependencyModuleNames.Add("ItsHistoryBuild");
-		}
+		// UIHBuildSubsystem (Build studio): build mode opens the build-buy screen
+		// and prices house kits (UI-13, Private/IhBuildBridge). When this module
+		// compiles its own Libs/Build copy (modular builds) the two copies are
+		// separate DLL-private symbols; GetBuildContext fills our ihb::Plan from
+		// the same headers. Monolithic: only ItsHistoryBuild's copy is compiled.
+		PrivateDependencyModuleNames.Add("ItsHistoryBuild");
 		WriteMissingBuildLibWrappers(BuildLibDir);
 
 		bool bRaw = bUseRawSim || System.Environment.GetEnvironmentVariable("IH_UI_USE_RAW_SIM") == "1";
@@ -97,6 +98,11 @@ public class ItsHistoryUI : ModuleRules
 		PrivateDependencyModuleNames.Add("ItsHistory");
 		// UIHGameplaySubsystem (Gameplay studio): stance, beats, dawn cards, mood, pacing (UI-07).
 		PrivateDependencyModuleNames.Add("ItsHistoryGameplay");
+		// UIHNpcLife (NPC life studio): townsfolk speech for the HUD's bubbles (UI-15).
+		PrivateDependencyModuleNames.Add("ItsHistoryNPC");
+		// UIHCinematicsSubsystem (Cinematics studio): the time-skip sequence the
+		// time-skip screen dresses (UI-10). Cinematics depends only on ItsHistorySim.
+		PrivateDependencyModuleNames.Add("ItsHistoryCinematics");
 		// The wheel's "Take a risk" confirm shows the sim's chance and cooldown once
 		// Gameplay publishes them (asked 16 Dec); switched on when the signatures appear.
 		string GplHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplaySubsystem.h");
@@ -124,9 +130,10 @@ public class ItsHistoryUI : ModuleRules
 	// Whether this module compiles its own copy of Libs/Build. Environment
 	// variable IH_UI_COMPILE_BUILD_LIB=0/1 overrides. Otherwise: always in a
 	// modular build; in a monolithic build unless an ItsHistoryBuild module
-	// compiles Libs/Build itself (its Build.cs names the Libs/Build folder). If
-	// that module depends on this one, linking back would be a cycle: then it
-	// must not compile Libs/Build in monolithic builds and uses this copy.
+	// compiles Libs/Build itself (its Build.cs names the Libs/Build folder).
+	// This module always depends on ItsHistoryBuild (UI-13), so ItsHistoryBuild
+	// must never depend on ItsHistoryUI: that would be a module cycle, and the
+	// rules below refuse it.
 	static bool ShouldCompileBuildLib(ReadOnlyTargetRules Target, string RepoRoot)
 	{
 		string Env = System.Environment.GetEnvironmentVariable("IH_UI_COMPILE_BUILD_LIB");
@@ -137,8 +144,11 @@ public class ItsHistoryUI : ModuleRules
 		if (!File.Exists(Rules)) return true;
 		string Text = File.ReadAllText(Rules);
 		bool bTheirs = (Text.Contains("\"Libs\"") && Text.Contains("\"Build\"")) || Text.Contains("Libs/Build");
-		bool bDependsOnUs = Text.Contains("\"ItsHistoryUI\"");
-		return !bTheirs || bDependsOnUs;
+		if (Text.Contains("\"ItsHistoryUI\""))
+		{
+			throw new BuildException("ItsHistoryUI: ItsHistoryBuild must not depend on ItsHistoryUI (UI depends on Build since UI-13).");
+		}
+		return !bTheirs;
 	}
 
 	void WriteMissingBuildLibWrappers(string BuildLibDir)

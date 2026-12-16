@@ -1,0 +1,920 @@
+{
+ "_about": "Slice sound set (card AUD-02). Every file is original, synthesised by SourceArt/Audio/Demo/index.html and rendered by SourceArt/Audio/Tools/render.mjs into SourceArt/Audio/Renders/<folder>/<asset>.wav (44.1 kHz, 16-bit). The Unreal import (Game/Scripts/ith_audio_import.py) brings them into /Game/ItsHistory/Audio/<folder>/ and fills DA_ITH_AudioSet: 'events' are UIHAudioSet.Events keys, audioSetField names the other UIHAudioSet field. Loops are seamless. Key is life 1 (D). Keys Footstep.<Surface>.<n> and Amb.Decayed.<Day|Night> are not fired by the sim: the audio director (AUD-03) looks them up in Events.",
+ "eventsNotMapped": {
+  "Fact.Conception": "Never voiced: intimacy stays off-screen",
+  "Fact.Sabotage": "Verb.Sabotage already plays",
+  "Fact.Insult": "Verb.Insult already plays",
+  "Fact.Achievement": "Achievement already plays",
+  "Phase.Living": "Silent: the stage music returns",
+  "Phase.Boot": "Silent",
+  "Fact.Diary": "Verb.WriteDiary already plays",
+  "Fact.Town": "Silent for now: town news needs its own cue (later card)",
+  "Fact.Reincarnation": "Phase.Reborn already plays",
+  "Fact.Unknown": "Fallback name, silent",
+  "Speed.Ultra": "Debug speed, silent"
+ },
+ "sounds": [
+  {
+   "id": "MUS_Stage_Infant",
+   "kind": "music",
+   "folder": "Music",
+   "asset": "SW_ITH_MUS_Stage_Infant",
+   "loop": true,
+   "mono": false,
+   "seed": 10,
+   "events": [],
+   "seconds": 26.6667,
+   "audioSetField": "StageMusic.Infant",
+   "stage": 0,
+   "mood": "Calm",
+   "intensity": 0.5,
+   "rmsDb": -20,
+   "peakDb": -1
+  },
+  {
+   "id": "MUS_Stage_Child",
+   "kind": "music",
+   "folder": "Music",
+   "asset": "SW_ITH_MUS_Stage_Child",
+   "loop": true,
+   "mono": false,
+   "seed": 11,
+   "events": [],
+   "seconds": 20.8696,
+   "audioSetField": "StageMusic.Child",
+   "stage": 1,
+   "mood": "Calm",
+   "intensity": 0.5,
+   "rmsDb": -20,
+   "peakDb": -1
+  },
+  {
+   "id": "MUS_Stage_Adolescent",
+   "kind": "music",
+   "folder": "Music",
+   "asset": "SW_ITH_MUS_Stage_Adolescent",
+   "loop": true,
+   "mono": false,
+   "seed": 12,
+   "events": [],
+   "seconds": 19.2,
+   "audioSetField": "StageMusic.Adolescent",
+   "stage": 2,
+   "mood": "Calm",
+   "intensity": 0.5,
+   "rmsDb": -20,
+   "peakDb": -1
+  },
+  {
+   "id": "MUS_Stage_Adult",
+   "kind": "music",
+   "folder": "Music",
+   "asset": "SW_ITH_MUS_Stage_Adult",
+   "loop": true,
+   "mono": false,
+   "seed": 13,
+   "events": [],
+   "seconds": 22.8571,
+   "audioSetField": "StageMusic.Adult",
+   "stage": 3,
+   "mood": "Calm",
+   "intensity": 0.5,
+   "rmsDb": -20,
+   "peakDb": -1
+  },
+  {
+   "id": "MUS_Stage_Elder",
+   "kind": "music",
+   "folder": "Music",
+   "asset": "SW_ITH_MUS_Stage_Elder",
+   "loop": true,
+   "mono": false,
+   "seed": 14,
+   "events": [],
+   "seconds": 26.6667,
+   "audioSetField": "StageMusic.Elder",
+   "stage": 4,
+   "mood": "Calm",
+   "intensity": 0.5,
+   "rmsDb": -20,
+   "peakDb": -1
+  },
+  {
+   "id": "MUS_Theme",
+   "kind": "music",
+   "folder": "Music",
+   "asset": "SW_ITH_MUS_Theme",
+   "loop": true,
+   "mono": false,
+   "seed": 20,
+   "events": [],
+   "seconds": 22.8571,
+   "stage": 3,
+   "mood": "Tender",
+   "intensity": 0.8,
+   "rmsDb": -19,
+   "peakDb": -1,
+   "note": "Title screen theme (UI studio's title screen can use it)"
+  },
+  {
+   "id": "AMB_Thriving_Day",
+   "kind": "amb",
+   "folder": "Ambience",
+   "asset": "SW_ITH_AMB_Thriving_Day",
+   "loop": true,
+   "mono": false,
+   "seed": 30,
+   "events": [],
+   "seconds": 40,
+   "audioSetField": "AmbienceDay",
+   "state": {
+    "pop": 230,
+    "wear": 90,
+    "fear": 0.1,
+    "hour": 10
+   },
+   "rmsDb": -30,
+   "peakDb": -3
+  },
+  {
+   "id": "AMB_Thriving_Night",
+   "kind": "amb",
+   "folder": "Ambience",
+   "asset": "SW_ITH_AMB_Thriving_Night",
+   "loop": true,
+   "mono": false,
+   "seed": 31,
+   "events": [],
+   "seconds": 40,
+   "audioSetField": "AmbienceNight",
+   "state": {
+    "pop": 230,
+    "wear": 90,
+    "fear": 0.1,
+    "hour": 22
+   },
+   "rmsDb": -30,
+   "peakDb": -3
+  },
+  {
+   "id": "AMB_Decayed_Day",
+   "kind": "amb",
+   "folder": "Ambience",
+   "asset": "SW_ITH_AMB_Decayed_Day",
+   "loop": true,
+   "mono": false,
+   "seed": 32,
+   "events": [
+    "Amb.Decayed.Day"
+   ],
+   "seconds": 40,
+   "state": {
+    "pop": 35,
+    "wear": 22,
+    "fear": 0.45,
+    "hour": 14
+   },
+   "rmsDb": -30,
+   "peakDb": -3
+  },
+  {
+   "id": "AMB_Decayed_Night",
+   "kind": "amb",
+   "folder": "Ambience",
+   "asset": "SW_ITH_AMB_Decayed_Night",
+   "loop": true,
+   "mono": false,
+   "seed": 33,
+   "events": [
+    "Amb.Decayed.Night"
+   ],
+   "seconds": 40,
+   "state": {
+    "pop": 35,
+    "wear": 22,
+    "fear": 0.45,
+    "hour": 23
+   },
+   "rmsDb": -30,
+   "peakDb": -3
+  },
+  {
+   "id": "UI_Focus",
+   "kind": "oneshot",
+   "folder": "UI",
+   "asset": "SW_ITH_UI_Focus",
+   "loop": false,
+   "mono": true,
+   "seed": 100,
+   "events": [
+    "UI.Focus"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "UI_Click",
+   "kind": "oneshot",
+   "folder": "UI",
+   "asset": "SW_ITH_UI_Click",
+   "loop": false,
+   "mono": true,
+   "seed": 101,
+   "events": [
+    "UI.Click"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "UI_Failed",
+   "kind": "oneshot",
+   "folder": "UI",
+   "asset": "SW_ITH_UI_Failed",
+   "loop": false,
+   "mono": true,
+   "seed": 102,
+   "events": [
+    "Verb.Failed"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "UI_Achievement",
+   "kind": "oneshot",
+   "folder": "UI",
+   "asset": "SW_ITH_UI_Achievement",
+   "loop": false,
+   "mono": true,
+   "seed": 103,
+   "events": [
+    "Achievement"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "UI_RebirthChosen",
+   "kind": "oneshot",
+   "folder": "UI",
+   "asset": "SW_ITH_UI_RebirthChosen",
+   "loop": false,
+   "mono": true,
+   "seed": 104,
+   "events": [
+    "RebirthChosen"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "UI_SpeedPaused",
+   "kind": "oneshot",
+   "folder": "UI",
+   "asset": "SW_ITH_UI_SpeedPaused",
+   "loop": false,
+   "mono": true,
+   "seed": 105,
+   "events": [
+    "Speed.Paused"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "UI_SpeedNormal",
+   "kind": "oneshot",
+   "folder": "UI",
+   "asset": "SW_ITH_UI_SpeedNormal",
+   "loop": false,
+   "mono": true,
+   "seed": 106,
+   "events": [
+    "Speed.Normal"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "UI_SpeedFast",
+   "kind": "oneshot",
+   "folder": "UI",
+   "asset": "SW_ITH_UI_SpeedFast",
+   "loop": false,
+   "mono": true,
+   "seed": 107,
+   "events": [
+    "Speed.Fast"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "UI_SpeedFaster",
+   "kind": "oneshot",
+   "folder": "UI",
+   "asset": "SW_ITH_UI_SpeedFaster",
+   "loop": false,
+   "mono": true,
+   "seed": 108,
+   "events": [
+    "Speed.Faster"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "MS_Dying",
+   "kind": "oneshot",
+   "folder": "Stingers",
+   "asset": "SW_ITH_MS_Dying",
+   "loop": false,
+   "mono": false,
+   "seed": 109,
+   "events": [
+    "Phase.Dying"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "MS_TimeSkip",
+   "kind": "oneshot",
+   "folder": "Stingers",
+   "asset": "SW_ITH_MS_TimeSkip",
+   "loop": false,
+   "mono": false,
+   "seed": 110,
+   "events": [
+    "Phase.TimeSkip"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "MS_Reborn",
+   "kind": "oneshot",
+   "folder": "Stingers",
+   "asset": "SW_ITH_MS_Reborn",
+   "loop": false,
+   "mono": false,
+   "seed": 111,
+   "events": [
+    "Phase.Reborn"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "MS_Ended",
+   "kind": "oneshot",
+   "folder": "Stingers",
+   "asset": "SW_ITH_MS_Ended",
+   "loop": false,
+   "mono": false,
+   "seed": 112,
+   "events": [
+    "Phase.Ended"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "VERB_Befriend",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_Befriend",
+   "loop": false,
+   "mono": true,
+   "seed": 113,
+   "events": [
+    "Verb.Befriend"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "VERB_Insult",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_Insult",
+   "loop": false,
+   "mono": true,
+   "seed": 114,
+   "events": [
+    "Verb.Insult"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "VERB_Flirt",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_Flirt",
+   "loop": false,
+   "mono": true,
+   "seed": 115,
+   "events": [
+    "Verb.Flirt"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "VERB_Sabotage",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_Sabotage",
+   "loop": false,
+   "mono": true,
+   "seed": 116,
+   "events": [
+    "Verb.Sabotage"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "VERB_HearStory",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_HearStory",
+   "loop": false,
+   "mono": true,
+   "seed": 117,
+   "events": [
+    "Verb.HearStory"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "VERB_TellFact",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_TellFact",
+   "loop": false,
+   "mono": true,
+   "seed": 118,
+   "events": [
+    "Verb.TellFact"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "VERB_WriteDiary",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_WriteDiary",
+   "loop": false,
+   "mono": true,
+   "seed": 119,
+   "events": [
+    "Verb.WriteDiary"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "VERB_ReadRecord",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_ReadRecord",
+   "loop": false,
+   "mono": true,
+   "seed": 120,
+   "events": [
+    "Verb.ReadRecord"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "VERB_VisitHeadstone",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_VisitHeadstone",
+   "loop": false,
+   "mono": true,
+   "seed": 121,
+   "events": [
+    "Verb.VisitHeadstone"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "VERB_WriteDeadLetter",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_WriteDeadLetter",
+   "loop": false,
+   "mono": true,
+   "seed": 122,
+   "events": [
+    "Verb.WriteDeadLetter"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "VERB_TakeMedicine",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_TakeMedicine",
+   "loop": false,
+   "mono": true,
+   "seed": 123,
+   "events": [
+    "Verb.TakeMedicine"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "VERB_TakeRisk",
+   "kind": "oneshot",
+   "folder": "Verbs",
+   "asset": "SW_ITH_VERB_TakeRisk",
+   "loop": false,
+   "mono": true,
+   "seed": 124,
+   "events": [
+    "Verb.TakeRisk"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_Birth",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_Birth",
+   "loop": false,
+   "mono": false,
+   "seed": 125,
+   "events": [
+    "Fact.Birth"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_Death",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_Death",
+   "loop": false,
+   "mono": false,
+   "seed": 126,
+   "events": [
+    "Fact.Death"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_Wedding",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_Wedding",
+   "loop": false,
+   "mono": false,
+   "seed": 127,
+   "events": [
+    "Fact.Wedding"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_Bond",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_Bond",
+   "loop": false,
+   "mono": false,
+   "seed": 128,
+   "events": [
+    "Fact.Bond"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_Breakup",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_Breakup",
+   "loop": false,
+   "mono": false,
+   "seed": 129,
+   "events": [
+    "Fact.Breakup"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_Friendship",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_Friendship",
+   "loop": false,
+   "mono": false,
+   "seed": 130,
+   "events": [
+    "Fact.Friendship"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_Feud",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_Feud",
+   "loop": false,
+   "mono": false,
+   "seed": 131,
+   "events": [
+    "Fact.Feud"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_Slip",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_Slip",
+   "loop": false,
+   "mono": false,
+   "seed": 132,
+   "events": [
+    "Fact.Slip"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_Omen",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_Omen",
+   "loop": false,
+   "mono": false,
+   "seed": 133,
+   "events": [
+    "Fact.Omen"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_Killing",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_Killing",
+   "loop": false,
+   "mono": false,
+   "seed": 134,
+   "events": [
+    "Fact.Killing"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_MovedIn",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_MovedIn",
+   "loop": false,
+   "mono": false,
+   "seed": 135,
+   "events": [
+    "Fact.MovedIn"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_MovedOut",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_MovedOut",
+   "loop": false,
+   "mono": false,
+   "seed": 136,
+   "events": [
+    "Fact.MovedOut"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FACT_Building",
+   "kind": "oneshot",
+   "folder": "Facts",
+   "asset": "SW_ITH_FACT_Building",
+   "loop": false,
+   "mono": false,
+   "seed": 137,
+   "events": [
+    "Fact.Building"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "FS_Grass_01",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Grass_01",
+   "loop": false,
+   "mono": true,
+   "seed": 201,
+   "events": [
+    "Footstep.Grass.1"
+   ],
+   "peakDb": -8,
+   "surface": "Grass"
+  },
+  {
+   "id": "FS_Grass_02",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Grass_02",
+   "loop": false,
+   "mono": true,
+   "seed": 202,
+   "events": [
+    "Footstep.Grass.2"
+   ],
+   "peakDb": -8,
+   "surface": "Grass"
+  },
+  {
+   "id": "FS_Grass_03",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Grass_03",
+   "loop": false,
+   "mono": true,
+   "seed": 203,
+   "events": [
+    "Footstep.Grass.3"
+   ],
+   "peakDb": -8,
+   "surface": "Grass"
+  },
+  {
+   "id": "FS_Grass_04",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Grass_04",
+   "loop": false,
+   "mono": true,
+   "seed": 204,
+   "events": [
+    "Footstep.Grass.4"
+   ],
+   "peakDb": -8,
+   "surface": "Grass"
+  },
+  {
+   "id": "FS_Concrete_01",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Concrete_01",
+   "loop": false,
+   "mono": true,
+   "seed": 211,
+   "events": [
+    "Footstep.Concrete.1"
+   ],
+   "peakDb": -8,
+   "surface": "Concrete"
+  },
+  {
+   "id": "FS_Concrete_02",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Concrete_02",
+   "loop": false,
+   "mono": true,
+   "seed": 212,
+   "events": [
+    "Footstep.Concrete.2"
+   ],
+   "peakDb": -8,
+   "surface": "Concrete"
+  },
+  {
+   "id": "FS_Concrete_03",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Concrete_03",
+   "loop": false,
+   "mono": true,
+   "seed": 213,
+   "events": [
+    "Footstep.Concrete.3"
+   ],
+   "peakDb": -8,
+   "surface": "Concrete"
+  },
+  {
+   "id": "FS_Concrete_04",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Concrete_04",
+   "loop": false,
+   "mono": true,
+   "seed": 214,
+   "events": [
+    "Footstep.Concrete.4"
+   ],
+   "peakDb": -8,
+   "surface": "Concrete"
+  },
+  {
+   "id": "FS_Wood_01",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Wood_01",
+   "loop": false,
+   "mono": true,
+   "seed": 221,
+   "events": [
+    "Footstep.Wood.1"
+   ],
+   "peakDb": -8,
+   "surface": "Wood"
+  },
+  {
+   "id": "FS_Wood_02",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Wood_02",
+   "loop": false,
+   "mono": true,
+   "seed": 222,
+   "events": [
+    "Footstep.Wood.2"
+   ],
+   "peakDb": -8,
+   "surface": "Wood"
+  },
+  {
+   "id": "FS_Wood_03",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Wood_03",
+   "loop": false,
+   "mono": true,
+   "seed": 223,
+   "events": [
+    "Footstep.Wood.3"
+   ],
+   "peakDb": -8,
+   "surface": "Wood"
+  },
+  {
+   "id": "FS_Wood_04",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Wood_04",
+   "loop": false,
+   "mono": true,
+   "seed": 224,
+   "events": [
+    "Footstep.Wood.4"
+   ],
+   "peakDb": -8,
+   "surface": "Wood"
+  },
+  {
+   "id": "FS_Gravel_01",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Gravel_01",
+   "loop": false,
+   "mono": true,
+   "seed": 231,
+   "events": [
+    "Footstep.Gravel.1"
+   ],
+   "peakDb": -8,
+   "surface": "Gravel"
+  },
+  {
+   "id": "FS_Gravel_02",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Gravel_02",
+   "loop": false,
+   "mono": true,
+   "seed": 232,
+   "events": [
+    "Footstep.Gravel.2"
+   ],
+   "peakDb": -8,
+   "surface": "Gravel"
+  },
+  {
+   "id": "FS_Gravel_03",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Gravel_03",
+   "loop": false,
+   "mono": true,
+   "seed": 233,
+   "events": [
+    "Footstep.Gravel.3"
+   ],
+   "peakDb": -8,
+   "surface": "Gravel"
+  },
+  {
+   "id": "FS_Gravel_04",
+   "kind": "oneshot",
+   "folder": "Footsteps",
+   "asset": "SW_ITH_FS_Gravel_04",
+   "loop": false,
+   "mono": true,
+   "seed": 234,
+   "events": [
+    "Footstep.Gravel.4"
+   ],
+   "peakDb": -8,
+   "surface": "Gravel"
+  }
+ ]
+}

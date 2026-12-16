@@ -15,6 +15,8 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/SlateWrapperTypes.h"
+#include "Containers/Ticker.h"
 #include "IHSimSubsystem.h"
 #include "IHTypes.h"
 #include "IhUITypes.h"
@@ -26,6 +28,8 @@ class APlayerController;
 class UEnhancedInputComponent;
 class UIhActivatableScreen;
 class UIhGameplayBridge;
+class UIhBuildBridge;
+class UIhSpeechBridge;
 class UIhHudViewModel;
 class UIhNotebookViewModel;
 class UIhPeopleViewModel;
@@ -91,6 +95,14 @@ enum class EIhScreen : uint8
 	Day // "Your day": plan queue, Autopilot, habits (UI-09); keep last
 };
 
+// A townsperson talking right now (UI-15 speech bubbles; NPC life's words).
+struct FIhSpeakingNow
+{
+	int32 PersonId = INDEX_NONE;
+	FString Line;
+	int32 ToPerson = INDEX_NONE;
+};
+
 UCLASS(meta = (DisplayName = "It's History UI Subsystem"))
 class ITSHISTORYUI_API UIhUISubsystem : public UGameInstanceSubsystem
 {
@@ -122,6 +134,18 @@ public:
 	// UIHSimSubsystem::StartNewRun(Seed).
 	UFUNCTION(BlueprintCallable, Category = "It's History|Run")
 	void StartNewRun(EIHLifePreset LifeLength, int32 Seed = 0);
+
+	// Shot runs (console ih.ui.moments hold|release): gameplay cards stay queued
+	// and HUD toasts are not shown, so town shots aren't covered. Never used in
+	// play. A held stance/beat card, a pausing milestone or a card parked while
+	// showing keeps Gameplay's moment open: with pauseOnMoments that pauses the
+	// clock (and cancels skip or a set speed) until release. Bridge-only cards
+	// (chapter, dawn, dare, loop day) that arrive while held don't pause it.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Debug") void SetMomentsHeld(bool bHold);
+	UFUNCTION(BlueprintPure, Category = "It's History|Debug") bool AreMomentsHeld() const { return bMomentsHeld; }
+	// Townspeople talking right now and the player's person id (UI-15 bubbles).
+	void GetSpeakingNow(TArray<FIhSpeakingNow>& Out);
+	int32 GetPlayerPersonId() const;
 
 	// The three life-length presets with the sim's hours (SimConfig::pacing):
 	// the running sim's config on the raw path, the shipped defaults otherwise.
@@ -389,6 +413,12 @@ private:
 	void PublishWheelTopicPage();
 	void AutoPauseForImportantEvent();
 	void HandleAccessibilityChanged();
+public:
+	// UIhTimeSkipScreen while Cinematics plays: hide the HUD and in-game panels, hold cards.
+	void SetCinematicCover(bool bCover);
+private:
+	// UI's Reduce motion setting, handed to the time-skip cinematic (UI-10).
+	void PushReduceMotionToCinematics();
 	FIhPalette CurrentPalette() const;
 	// Sim text as the UI may show it: the content filter, and no method in a
 	// death text about a past self who died by suicide. Every sim string the UE
@@ -417,6 +447,10 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UIHSimSubsystem> SimSubsystem;
 	UPROPERTY(Transient) TObjectPtr<UIhGameplayBridge> GameplayBridge;
+	// Build mode (UI-13): opens the build-buy screen for UIHBuildSubsystem and feeds it.
+	UPROPERTY(Transient) TObjectPtr<UIhBuildBridge> BuildBridge;
+	// Townsfolk speech (UI-15): who is talking, for the HUD's bubbles.
+	UPROPERTY(Transient) TObjectPtr<UIhSpeechBridge> SpeechBridge;
 	// The life stage the HUD last showed, for the chapter card.
 	int32 HudStagePerson = INDEX_NONE;
 	EIHLifeStage HudStage = EIHLifeStage::Infant;
@@ -487,6 +521,21 @@ private:
 	FIhTimeSkipVM LastTimeSkip;
 	FIhRebirthVM LastRebirth;
 	FDelegateHandle AccessibilityHandle;
+	// A full-screen menu (title, new run, settings, achievements) is the Menu
+	// layer's active screen: the HUD layers are hidden and gameplay cards wait.
+	// Polled (CommonUI removes a closed screen only after its transition).
+	bool TickMenuCover(float DeltaSeconds);
+	void SetMenuCover(bool bCover);
+	FTSTicker::FDelegateHandle MenuCoverTicker;
+	bool bMenuCover = false;
+	// The time-skip screen is showing Cinematics' sequence: covered like a menu (UI-10).
+	bool bCinematicCover = false;
+	// ih.ui.moments hold (shot runs): gameplay cards wait in the queue, HUD toasts stay hidden.
+	bool bMomentsHeld = false;
+	ESlateVisibility CoveredLayerVisibility[3] = { ESlateVisibility::Visible, ESlateVisibility::Visible, ESlateVisibility::Visible };
+	// OpenScreen covers at once; the poll may not uncover before this (CommonUI's transition).
+	double MenuCoverHoldUntil = 0.0;
+	static constexpr double MenuCoverHoldSeconds = 1.0;
 	FDelegateHandle SimReadyHandle;
 	FDelegateHandle FactNativeHandle;
 

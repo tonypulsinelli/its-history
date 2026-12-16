@@ -6,8 +6,8 @@
 
 | Method | All rows | P0 |
 |---|---|---|
-| retarget | 174 | 72 |
-| keyframe | 54 | 29 |
+| retarget | 159 | 57 |
+| keyframe | 69 | 44 |
 | face_pose | 17 | 9 |
 | procedural | 2 | 1 |
 | camera | 12 | 6 |
@@ -17,18 +17,18 @@
 | Source | P0 rows |
 |---|---|
 | gasp | 7 |
-| mixamo | 60 |
-| studio | 45 |
+| mixamo | 45 |
+| studio | 60 |
 | style100 | 3 |
 | ual | 2 |
 
 ## P0 rows by primary source and method
 
 - **gasp / retarget**: `loco_walk`, `loco_jog`, `loco_run`, `loco_start_stop_set`, `loco_sit_down_chair`, `loco_stand_up_chair`, `idle_stand_neutral`
-- **mixamo / retarget**: `loco_elder_shuffle_cane`, `loco_sit_down_sofa`, `loco_stand_up_sofa`, `loco_door_open_through`, `idle_stand_happy`, `idle_stand_sad`, `idle_elder_stand_cane`, `idle_sit_chair`, `idle_sit_sofa`, `needs_eat_table`, `needs_drink_cup`, `needs_cook_stove`, `needs_sleep_bed_get_in`, `needs_sleep_bed_loop`, `needs_sleep_bed_wake`, `needs_read_book_sit`, `needs_read_newspaper`, `needs_watch_tv`, `needs_play_blocks`, `needs_write_diary`, `social_greet_wave`, `social_greet_handshake`, `social_chat_talk_loop`, `social_chat_listen_loop`, `social_laugh`, `social_argue_loop`, `social_insult`, `social_insult_receive`, `social_apologise`, `social_hug`, `social_kiss_cheek`, `social_propose`, `social_propose_accept`, `social_slow_dance`, `social_gossip_whisper`, `social_comfort`, `social_high_five`, `social_shove`, `emote_body_cheer`, `work_store_register`, `work_tavern_pour`, `work_news_typewriter`, `school_desk_sit_listen`, `school_raise_hand`, `school_homework_table`, `life_birthday_blow_candles`, `life_wedding_walk_aisle`, `life_wedding_vows`, `life_wedding_kiss_cutaway`, `life_move_carry_box`, `life_funeral_mourn_stand`, `life_grave_visit_kneel`, `life_read_headstone`, `life_read_diary_found`, `life_uncanny_recognition`, `object_pickup_floor`, `object_pickup_counter`, `object_putdown_counter`, `object_handoff_give`, `object_mailbox_check`
+- **mixamo / retarget**: `loco_elder_shuffle_cane`, `loco_sit_down_sofa`, `loco_stand_up_sofa`, `loco_door_open_through`, `idle_stand_happy`, `idle_stand_sad`, `idle_elder_stand_cane`, `idle_sit_chair`, `idle_sit_sofa`, `needs_drink_cup`, `needs_sleep_bed_get_in`, `needs_sleep_bed_loop`, `needs_play_blocks`, `needs_write_diary`, `social_greet_wave`, `social_greet_handshake`, `social_chat_talk_loop`, `social_chat_listen_loop`, `social_laugh`, `social_argue_loop`, `social_apologise`, `social_kiss_cheek`, `social_propose_accept`, `social_slow_dance`, `social_gossip_whisper`, `social_comfort`, `social_high_five`, `emote_body_cheer`, `work_store_register`, `work_tavern_pour`, `work_news_typewriter`, `school_desk_sit_listen`, `school_raise_hand`, `school_homework_table`, `life_wedding_walk_aisle`, `life_wedding_vows`, `life_move_carry_box`, `life_funeral_mourn_stand`, `life_grave_visit_kneel`, `life_read_headstone`, `life_uncanny_recognition`, `object_pickup_floor`, `object_pickup_counter`, `object_putdown_counter`, `object_mailbox_check`
 - **studio / camera**: `needs_toilet_door_close`, `camera_moment_soul_lift`, `camera_moment_reincarnate_arrival`, `camera_moment_uncanny_push`, `camera_moment_fade_door`, `camera_moment_birth_doors`
 - **studio / face_pose**: `social_gossip_gasp`, `emote_face_happy`, `emote_face_joy_big`, `emote_face_sad`, `emote_face_cry`, `emote_face_angry`, `emote_face_surprised`, `emote_face_grief`, `emote_face_uncanny`
-- **studio / keyframe**: `loco_toddle`, `idle_baby_lie`, `idle_baby_sit`, `idle_toddler_stand`, `needs_eat_highchair`, `needs_sleep_crib`, `needs_shower_curtain`, `emote_body_mood_happy_add`, `emote_body_mood_sad_add`, `emote_body_mood_angry_add`, `life_birth_baby_handoff`, `life_birth_parent_first_hold`, `life_first_steps`, `carry_baby_hold_idle`, `carry_baby_walk`, `carry_baby_pickup`, `carry_baby_putdown`, `carry_baby_rock`, `carry_baby_feed_bottle`, `aging_baby_to_toddler`, `aging_toddler_to_child`, `aging_child_to_teen`, `aging_teen_to_young_adult`, `aging_young_adult_to_adult`, `aging_adult_to_elder`, `death_old_age_chair`, `death_old_age_bed`, `death_ghost_rise`, `death_ghost_dissolve`
+- **studio / keyframe**: `loco_toddle`, `idle_baby_lie`, `idle_baby_sit`, `idle_toddler_stand`, `needs_eat_table`, `needs_eat_highchair`, `needs_cook_stove`, `needs_sleep_bed_wake`, `needs_sleep_crib`, `needs_shower_curtain`, `needs_read_book_sit`, `needs_read_newspaper`, `needs_watch_tv`, `social_insult`, `social_insult_receive`, `social_hug`, `social_propose`, `social_shove`, `emote_body_mood_happy_add`, `emote_body_mood_sad_add`, `emote_body_mood_angry_add`, `life_birth_baby_handoff`, `life_birth_parent_first_hold`, `life_first_steps`, `life_birthday_blow_candles`, `life_wedding_kiss_cutaway`, `life_read_diary_found`, `carry_baby_hold_idle`, `carry_baby_walk`, `carry_baby_pickup`, `carry_baby_putdown`, `carry_baby_rock`, `carry_baby_feed_bottle`, `object_handoff_give`, `aging_baby_to_toddler`, `aging_toddler_to_child`, `aging_child_to_teen`, `aging_teen_to_young_adult`, `aging_young_adult_to_adult`, `aging_adult_to_elder`, `death_old_age_chair`, `death_old_age_bed`, `death_ghost_rise`, `death_ghost_dissolve`
 - **studio / procedural**: `idle_breath_additive`
 - **style100 / retarget**: `loco_walk_happy`, `loco_walk_sad`, `loco_elder_walk`
 - **ual / retarget**: `loco_crawl`, `work_farm_hoe`

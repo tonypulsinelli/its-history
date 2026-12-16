@@ -159,17 +159,44 @@ lots by name; the graph only has to make that trip look right.
    heightfield and calls `UIHTownEditorLibrary::BuildTownLandscape` (C++, editor only) to
    build a 2017 x 2017 Landscape labelled `ITH_Town_Landscape` into the Town-owned level
    `/Game/ItsHistory/Town/Levels/L_Town_Terrain`, which Slice streams under its map. Z 0 is
-   Wren Street, so lot Z values land on the ground. Next: the river and Falls as a Water
-   Body River spline from `river.centre`, the quarry lake as a Water Body Lake.
-2. **One persistent map owned by Slice** (World Partition). Each district is a Level
+   Wren Street, so lot Z values land on the ground.
+2. **Streets and water** (TWN-09): `Game/Scripts/ith_town_streets.py` runs
+   `Tools/townmesh.py`, which drapes every street but Wren on the terrain. Asphalt has a
+   3 cm crown. Curbs are 15 cm with raised sidewalks where the road class has curbs, and
+   gravel verges where it doesn't. Junction pads cover the sidewalks, and streets ease into
+   them over their last 8 m. Slice hand-builds Wren over X -85..+85; the end junctions at
+   X +-92 (Main, Elm) and Wren's 7 m stubs from X +-85 out to them are Town's (pads cut
+   at X +-85). Street and pad skirts run down to the ground however high the street rides. The Iron Bridge deck is a 0.5 m
+   slab that meets the bank-top junctions with a 0.6 m arch. The river follows
+   `river.centre` and drops 7.9 m at the Falls; for now the drop is a 12 m ramp (the
+   terrain's `aboveFallsRise` blend), and the real curtain is the TWN-08 set piece. The
+   quarry lake sits just under the lowest point of its rim, over a flat pit floor
+   (`depthM` under that point; the terrain carves it). Both meshes import under
+   `/Game/ItsHistory/Town/Meshes/<Name>/` (Interchange's layout, kept so re-runs import
+   over the same asset) and are placed in `L_Town_Terrain`. The script refuses to run if
+   the landscape was built from an older plan. Their slots are Road, Curb, Sidewalk, Verge, Path, BridgeDeck,
+   Water and Falls, ready for World art's materials. The UE Water plugin (spline river
+   with flow) can replace the water mesh later; that needs Slice to enable the plugin.
+3. **One persistent map owned by Slice** (World Partition). Each district is a Level
    Instance the Town studio owns under `Game/Content/ItsHistory/Town/Levels/`, path in
    `levels.json`. Slice loads them from that list; two studios never edit one `.umap`.
-3. **`UIHTownLayout`** (GameInstance subsystem, `Game/Source/ItsHistoryTown`) loads
+   District blockouts (TWN-07): `Game/Scripts/ith_town_districts.py` runs
+   `Tools/districts.py` and builds each district's level (`LI_Town_Downtown`, `_Flats`,
+   `_Bluff`, `_EastSlope`, `_Outskirts`) with one mesh holding what the sim doesn't build:
+   - Main Street's shopfronts: two or three storeys, a parapet, a glass storefront band
+     and a sign band.
+   - Reserve-lot dressing: a hedge, a garage, a shed or nothing, picked by a hash of the
+     address.
+   - St. Agnes (nave and spire), the Undertow on pilings, the water tower, the Rivoli's
+     screen and booth, the Falls Mall, and the Iron Bridge's truss.
+   Sim buildings and Wren Street stay Slice's. Slice streams each level like
+   `L_Town_Terrain` (`ULevelStreamingDynamic::LoadLevelInstance` at the origin).
+4. **`UIHTownLayout`** (GameInstance subsystem, `Game/Source/ItsHistoryTown`) loads
    `lots.json` and answers `FindLot(Address, OutTransform, OutFootprint)`. Slice's
    follow-up: register the module (uproject, both Target.cs files), call `FindLot` at
    the top of `AIHTownDirector::LotTransform` with its rows as the fallback, and stage
    `Data/Town` into `Content/ItsHistory/Core/Data/Town` for packaged builds.
-4. **PCG, driven by the data:**
+5. **PCG, driven by the data:**
    - *Street* graph per road edge: curbs, gutters, street lights every 30 m, hydrants,
      mailboxes, power poles on the Flats and outskirts (wires, not buried), parked cars
      from the era mix (station wagons beside hatchbacks).
@@ -179,7 +206,32 @@ lots by name; the graph only has to make that trip look right.
      vacant lot, chosen by a hash of the address so they never change between runs.
    - *Wild* graph outside lots: woods on the bluff and valley sides, fields south,
      riverbank reeds, with exclusion corridors for sightlines.
-5. **Hand-built set pieces** for the landmarks: the Falls (mesh, spray, the curtain kids
+6. **Landmark blockouts** (TWN-08): `Game/Scripts/ith_town_landmarks.py` runs
+   `Tools/landmarks.py` and places grey-box set pieces in `L_Town_Terrain`, with named
+   anchors in `Data/Town/landmarks.json` (cm, UE axes) for Gameplay, Narrative, VFX and
+   Slice:
+   - *The Falls* (the Came Up Laughing spot, sim place `the_falls`). The water slides
+     0.3 m over a limestone lip and drops 7.9 m almost straight down
+     (`river.falls.curtainY`). Behind the curtain is a 5 m deep cave with a ledge 0.9 m
+     above the pool, and a stone stair is cut into the town bank up to the overlook. The
+     terrain carves the cave floor and the stair's trench, because a Landscape can't
+     overhang. The valley floor climbs 7.9 m between y 300 and 360 (`aboveFallsRise`,
+     not on the bluff top), and above the crest the banks near the water are lifted to
+     1.5 m over the upper river (`bankBoost`), so it never floods them. Mill Road's
+     houses start below the climb (`lotsFrom`). Anchors: `dare_rock`, `dare_witness`, `behind_the_curtain`,
+     `stair_top`, `railing_carving` (TWENTY-SIX FEET...), `coin_viewer`, `curtain_top`,
+     `spray`, `plunge_pool`, plus a `placeVolume` for the sim's place.
+   - *The Pikes' field* behind the Schoolhouse. It is graded level into the East Slope
+     (`terrain.grading`), with home bleachers in the east bank facing west over the field
+     to the town and the Falls, a press box, goalposts, lights and a fence.
+   - *The cemetery grounds* behind the gate lodge. A fieldstone wall runs round them,
+     broken where roads and the lodge are. Twelve founders' stones stand at the top,
+     facing the Falls, with gravel aisles between. `cemeteryPlots` lists 2,879 graves in
+     burial order (founders first, then rows downhill), each stone facing the Falls, so
+     headstones can be placed as the sim buries people.
+   - *Town Hall* gets anchors only, because it stands on Slice's Wren Street and its
+     building is World's `town_hall` recipe.
+7. **Hand-built set pieces** for the landmarks: the Falls (mesh, spray, the curtain kids
    stand behind, carved railing), the Iron Bridge, St. Agnes, the cemetery terraces, the
    Undertow on pilings, the mill and log pond, the water tower, the Rivoli, the mall,
    the quarry. Each is its own Level Instance inside its district.
@@ -192,6 +244,7 @@ logged in `SourceArt/Town/LICENSES.md` before import.
 ```sh
 python3 SourceArt/Town/Tools/towngen.py              # rewrite Data/Town/*.json
 python3 SourceArt/Town/Tools/towngen.py --check      # fail if they are stale
+python3 SourceArt/Town/Tools/landmarks.py            # rewrite Data/Town/landmarks.json (+ .glb)
 python3 SourceArt/Town/Tools/towngen.py --svg SourceArt/Town/Preview/town_plan.svg
 python3 SourceArt/Town/Tools/towngen.py --heightmap Generated/marrow_falls.r16
 python3 -m unittest discover SourceArt/Town/Tools/tests
