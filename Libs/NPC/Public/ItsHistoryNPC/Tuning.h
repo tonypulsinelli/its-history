@@ -233,6 +233,15 @@ struct Tuning {
   int priorityEvent = 30;        // at a funeral or wedding
   int priorityGrieving = 10;
   int priorityGathering = 5;     // in any group
+  int priorityNear = 40;         // right by the camera, fading to 0 at priorityNearMetres:
+  double priorityNearMetres = 120.0; // the crowd follows the player round town
+
+  // --- walking on the streets (Data/Town/roads.json) ------------------
+  double streetLaneInset = 0.5;   // where on the pavement people walk: 0 kerb .. 1 house side
+  double streetVergeMetres = 0.8; // beside the road where there's no pavement
+  double streetSnapMetres = 60.0; // farther than this from any street: walk straight
+  double streetDirectMetres = 12.0; // closer than this: just walk over (next door)
+  double streetMiterLimit = 3.0;  // corner joins reach at most this many lane gaps
 
   // --- formation (conversation circles) --------------------------------
   double circleBase = 0.55;      // metres for a pair
