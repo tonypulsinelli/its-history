@@ -32,7 +32,7 @@ copy), unzip them there, and keep the zips too. Write that folder as one line to
    "Animation Library" / "Animation Library 2"). Other people's projects name them
    `UAL1_Standard.glb` and `UAL2_Standard.glb`. Seen on the PC (2026-12-16): each zip holds
    `Unity\UAL<n>_Standard.fbx` (+`_RM`) and `Unreal-Godot\UAL<n>_Standard.glb` (+`_RM`). The Unity
-   FBX imports at 1.8 cm, so use **`ITH_UAL_FORMAT=glb`** (the Unreal export).
+   FBX is authored in metres at 0.01, so the importer scales it by 100 (`ITH_UAL_FBX_SCALE`).
 4. **Log it.** Send back the folder listing (every file, with sizes) and the download date, and
    add the date to the `ual` row of `LICENSES.md`.
 
@@ -57,9 +57,11 @@ Take names are matched case-insensitively, after stripping a prefix every take s
 `clips_without_skeleton` is not empty), close the editor, delete the folder
 `Game\Content\ItsHistory\Animation\Source\UAL` on disk, and run the import again.
 
-Formats: `.fbx` is preferred (the legacy FBX importer, proven by the Mixamo run). If the report's
-`proxy_height_cm` warns about scale, or there is no FBX, run again with `ITH_UAL_FORMAT=glb`
-(Quaternius' Unreal export, imported through Interchange; untested here).
+Formats: `.fbx` (default, the legacy FBX importer proven by the Mixamo run, scaled by
+`ITH_UAL_FBX_SCALE`, default 100). Do **not** use `ITH_UAL_FORMAT=glb`: tried on the PC
+2026-12-16, Interchange gives each pack its own skeleton, so UAL2's takes never bind to the
+UAL1 proxy (0 mapped). After a bad run, wipe `Content/ItsHistory/Animation/Source/UAL` on disk
+(editor closed) and `ual_takes_first_run.json`, then run again: the proxy is only imported when missing.
 
 ## Fixing the map after the first run
 

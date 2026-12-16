@@ -252,9 +252,14 @@
         { "path": "events[id].sign.clear", "context": "The Sign's plain instruction, in dark ink once it is close." },
         { "path": "events[id].onEarned", "context": "Narration when the rare event happens (second person)." },
         { "path": "events[id].fact.text", "context": "Fact text the event writes to memory; shown in the notebook and retold." },
-        { "path": "rules.signs.seventhBirthdayDream", "context": "The dream on the night of the seventh birthday that points at the Almanac." }
+        { "path": "rules.signs.seventhBirthdayDream", "context": "The dream on the night of the seventh birthday that points at the Almanac." },
+        { "path": "almanacOmens.omens[id].almanac", "context": "An omen as written in the Almanac at Town Hall: cryptic but fair, under 90 characters. Never names reincarnation." },
+        { "path": "almanacOmens.omens[id].dream", "context": "Faded-ink Notebook line under the omen once its Almanac page has been read. Never reveals the omen on its own." },
+        { "path": "almanacOmens.omens[id].echoes[channel].text", "context": "An in-world repeat of the omen on the channel named in the key (fortune_cookie, stranger, tv...). Never names reincarnation." },
+        { "path": "almanacOmens.omens[id].clear", "context": "The omen's plain instruction, shown in the Notebook when it is close." },
+        { "path": "almanacOmens.omens[id].met", "context": "Shown on the Almanac page beside the omen once it has come to pass." }
       ],
-      "internal": [ "rules.**", "events[].slot", "events[].kind", "events[].requires.**", "events[].trigger[]", "events[].sign.echoes[].channel", "events[].sign.clearWhen", "events[].choiceShape", "events[].fact.factKind", "events[].simNeeds[]", "events[].bindings.*", "events[].effects.*" ]
+      "internal": [ "rules.**", "events[].slot", "events[].kind", "events[].requires.**", "events[].trigger[]", "events[].sign.echoes[].channel", "events[].sign.clearWhen", "events[].choiceShape", "events[].fact.factKind", "events[].simNeeds[]", "events[].bindings.*", "events[].effects.*", "events[].simOmen.*", "almanacOmens.source", "almanacOmens.simFacts.*", "almanacOmens.omens[].kind", "almanacOmens.omens[].simTest", "almanacOmens.omens[].clearWhen", "almanacOmens.omens[].dealtOnlyIf", "almanacOmens.omens[].echoes[].channel" ]
     },
     {
       "file": "town.json",

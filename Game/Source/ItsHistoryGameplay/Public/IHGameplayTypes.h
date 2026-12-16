@@ -85,6 +85,13 @@ struct ITSHISTORYGAMEPLAY_API FIHPacingView
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bLoopDay = false; // a causal-loop day: no faster than Normal
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float ClockHour = 5.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") int32 PlayedDay = 0;
+	// Brief cards (GPL-04): the pace preset is under pacing.brief.belowHoursPerLife (the sim's
+	// Demo). No stance picker or beat cards; the dawn card is a toast (FIHSeasonSummary::bBrief);
+	// a milestone card holds the clock for MilestoneSeconds, then the clock goes on by itself.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bBriefCards = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float MilestoneSeconds = 20.f;
+	// Real hours a full life takes at this preset (Brisk 12, Standard 18, Unhurried 24, Demo 0.625).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float PresetHoursPerLife = 18.f;
 };
 
 USTRUCT(BlueprintType)
@@ -147,6 +154,8 @@ struct ITSHISTORYGAMEPLAY_API FIHSeasonSummary
 	// True when the sim applied it (its hook exists); false = shown only.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSimAppliedEducation = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSimAppliedHealth = false;
+	// Brief cards (Demo preset, GPL-04): show this as a toast, not a dawn card.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bBrief = false;
 };
 
 // One choice on a beat card (Narrative, Data/Narrative/beats.json).

@@ -16,7 +16,8 @@ add_library(its_history_localization STATIC
   Private/Format.cpp
   Private/Measure.cpp
   Private/Pseudo.cpp
-  Private/StringTable.cpp)
+  Private/StringTable.cpp
+  Private/Translation.cpp)
 target_include_directories(its_history_localization PUBLIC Public)
 
 function(ihloc_flags target)
@@ -38,7 +39,12 @@ target_compile_definitions(its_history_localization_tests PRIVATE
 add_test(NAME localization_tests COMMAND its_history_localization_tests)
 
 # Small CLI: format <pattern> name=value... [--culture xx] | pseudo <pattern> |
-# validate <csv>...
+# validate <csv>... | check-translations <StringTablesDir> <TranslationsDir>
 add_executable(its_history_loc_cli Tools/LocCli.cpp)
 target_link_libraries(its_history_loc_cli PRIVATE its_history_localization)
 ihloc_flags(its_history_loc_cli)
+# LOC-05a: every committed translation must pass (passes with no culture folders).
+add_test(NAME check_translations
+  COMMAND its_history_loc_cli check-translations
+          ${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Localization/StringTables
+          ${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Localization/Translations)

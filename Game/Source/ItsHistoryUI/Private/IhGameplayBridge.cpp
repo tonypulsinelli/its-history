@@ -360,6 +360,9 @@ void UIhGameplayBridge::HandleMoment(FName Id, FText Label)
 	P.Card = IhGameplayBridgeImpl::ToVM(ih::ui::buildMomentCard(IhGameplayBridgeImpl::S(Id.ToString()), IhGameplayBridgeImpl::S(Label)));
 	P.Action = EAction::Moment;
 	P.Id = Id;
+	LastMomentId = Id;
+	LastMomentLine = P.Card.Body; // safeText'd by buildMomentCard
+
 	// Milestones: Gameplay calls BeginMoment right after this broadcast.
 	// The dare line and the loop day have no moment of their own (TryDare and the
 	// loop-day check broadcast without BeginMoment); the bridge holds one.
