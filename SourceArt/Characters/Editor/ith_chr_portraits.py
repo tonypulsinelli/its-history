@@ -29,8 +29,10 @@ For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
      asset editor (heavy: its own preview world) is opened only if that fails
      (ITH_PORTRAIT_EDITOR_FALLBACK=1, default) or always with
      ITH_PORTRAIT_EDITOR=1; then it waits 60 ticks and tries 6 more times;
-  2. waits ITH_PORTRAIT_SETTLE ticks (default 240) for meshes, grooms and
-     textures to stream in;
+  2. waits ITH_PORTRAIT_SETTLE ticks (default 240), at least
+     ITH_PORTRAIT_SETTLE_MIN_S seconds (20), and until no skinned mesh is
+     compiling (up to ITH_PORTRAIT_SETTLE_MAX_S, 300 s; 120 s when this build
+     can't tell), so meshes, grooms and textures are in;
      (shots: each waits until its AutomationEditorTask reports done)
   3. takes four high-res shots with a camera actor framed on the person's
      parts near the rig (person_box; the actor's own bounds reach the origin): full body and face, from two sides 90 degrees apart (we don't
@@ -246,6 +248,13 @@ class Job:
         self.timeout = float(os.environ.get("ITH_PORTRAIT_TIMEOUT", "900"))
         self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "240"))
         self.in_tick = False
+        self.spawned_at = 0.0
+        # Without the asset editor nobody waits for the meshes: on the PC (16 Dec)
+        # the shots fired ~10 s after spawning, before the skinned meshes were
+        # built, and showed an empty sky. Wait for them (seconds, not ticks).
+        self.settle_min_s = float(os.environ.get("ITH_PORTRAIT_SETTLE_MIN_S", "20"))
+        self.settle_max_s = float(os.environ.get("ITH_PORTRAIT_SETTLE_MAX_S", "300"))
+        self.settle_blind_s = float(os.environ.get("ITH_PORTRAIT_SETTLE_BLIND_S", "120"))
         self.sub = unreal.get_editor_subsystem(unreal.MetaHumanCharacterEditorSubsystem)
         self.editors = unreal.get_editor_subsystem(unreal.AssetEditorSubsystem)
         self.actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -451,6 +460,68 @@ class Job:
             C.warn("%s %s: %s" % (r["asset"], kind, exc))
         r["bounds"] = [list(origin), list(extent)]
 
+    def meshes_compiling(self):
+        """True while any skinned mesh of the actor is still compiling, False
+        when none is, None when this build doesn't tell us."""
+        known, busy = False, False
+        try:
+            comps = self.actor.get_components_by_class(unreal.SkinnedMeshComponent)
+        except Exception:  # noqa: BLE001
+            return None
+        for c in comps:
+            mesh = None
+            for getter in ("get_skinned_asset", "get_skeletal_mesh_asset"):
+                fn = getattr(c, getter, None)
+                if fn is not None:
+                    try:
+                        mesh = fn()
+                        break
+                    except Exception:  # noqa: BLE001
+                        continue
+            if mesh is None:
+                continue
+            fn = getattr(mesh, "is_compiling", None)
+            if fn is None:
+                continue
+            try:
+                busy = busy or bool(fn())
+                known = True
+            except Exception:  # noqa: BLE001
+                continue
+        mgr = getattr(unreal, "AssetCompilingManager", None)
+        if mgr is not None:
+            for name in ("get_num_remaining_assets", "get_num_remaining_jobs"):
+                fn = getattr(mgr, name, None)
+                if fn is None:
+                    continue
+                try:
+                    busy = busy or fn() > 0
+                    known = True
+                    break
+                except Exception:  # noqa: BLE001
+                    continue
+        return busy if known else None
+
+    def ready(self):
+        """Meshes built (or the time limits reached): shoot."""
+        r = self.results[-1]
+        age = time.time() - self.spawned_at
+        if age < self.settle_min_s:
+            return False
+        compiling = self.meshes_compiling()
+        limit = self.settle_max_s if compiling is not None else self.settle_blind_s
+        if compiling is not False and age < limit:
+            if not r.get("settleLogged"):
+                C.log("%s: waiting for meshes (compiling=%s, up to %.0f s)" % (r["asset"], compiling, limit))
+                r["settleLogged"] = True
+            return False
+        r["settleSeconds"] = round(age, 1)
+        r["compiling"] = compiling
+        box = self.person_bounds()
+        C.log("%s: shooting after %.0f s (compiling=%s); framed on %s, box origin %s extent %s" %
+              (r["asset"], age, compiling, ",".join(box[2]), [round(v) for v in box[0]], [round(v) for v in box[1]]))
+        return True
+
     def person_bounds(self):
         parts = []
         try:
@@ -467,6 +538,8 @@ class Job:
                 continue
         if self.results and "parts" not in self.results[-1]:
             self.results[-1]["parts"] = [[n, list(o), list(e)] for n, o, e in parts]
+            for n, o, e in parts:
+                C.log("  part %s origin %s extent %s" % (n, [round(v) for v in o], [round(v) for v in e]))
         box = person_box(parts, RIG_Z)
         if box is None:   # last resort: the actor's own bounds
             o, e = self.actor.get_actor_bounds(False)
@@ -527,6 +600,7 @@ class Job:
             if self.actor is None and self.character is not None:
                 if self.try_spawn():
                     self.wait = self.settle
+                    self.spawned_at = time.time()
                     return
                 if self.spawn_tries < SPAWN_TRIES:
                     self.wait = 30
@@ -548,6 +622,9 @@ class Job:
                 self.results[-1]["error"] = "spawn returned None"
                 if not self.open_next():
                     self.finish()
+                return
+            if self.actor is not None and self.shot == 0 and not self.ready():
+                self.wait = 30
                 return
             if self.actor is not None and self.shot < len(SHOTS):
                 self.shot += 1
