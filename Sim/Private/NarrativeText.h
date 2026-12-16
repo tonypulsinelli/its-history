@@ -56,6 +56,10 @@ struct LifeEventDef {
   const json::JVal* fact = nullptr;          // event-level fact, written when it fires
   const json::JVal* effectsOnFire = nullptr;
   std::vector<EventCond> when;
+  // Casts that read the event's own conditions (set at load):
+  std::string castFamily; // "being married": prefer the partner of this family (wedding.family, or "the X being married")
+  EventCond castFact;     // "the author of the rumor fact": the any(fact in last N days, ...) condition
+  bool hasCastFact = false;
   std::vector<LifeEventChoice> choices;
   bool live = true;       // every condition and the cast are understood
   std::string notLiveWhy; // first thing the director couldn't understand

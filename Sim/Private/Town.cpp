@@ -657,5 +657,94 @@ void yearlyTown(World& w) {
   emigration(w);
 }
 
+
+// ---- calendar, weather and pets (NAR-11) ------------------------------------
+
+static int dayOfYearOf(Day d) { return int(((d % kDaysPerYear) + kDaysPerYear) % kDaysPerYear); }
+
+// "12 River Street" is on "River Street".
+static bool addressOnStreet(const std::string& address, const std::string& street) {
+  size_t i = 0;
+  while (i < address.size() && address[i] >= '0' && address[i] <= '9') ++i;
+  return i > 0 && i + 1 < address.size() && address[i] == ' ' && address.compare(i + 1, std::string::npos, street) == 0;
+}
+
+bool townEventOn(const World& w, const std::string& name) {
+  const int doy = dayOfYearOf(w.today);
+  for (const TownEventDef& e : w.cfg.calendar.events) {
+    if (e.name != name) continue;
+    if (doy < e.startDayOfYear || doy >= e.startDayOfYear + e.lengthDays) return false;
+    const auto it = w.townEventsHeld.find(name);
+    return it != w.townEventsHeld.end() && it->second >= w.today - (doy - e.startDayOfYear);
+  }
+  return false;
+}
+
+// The river rises: houses on the flood streets take damage and their people live it.
+static void flood(World& w) {
+  const auto& kc = w.cfg.calendar;
+  w.floodUntil = w.today + kc.floodDays;
+  std::vector<PersonId> actors;
+  for (Building& b : w.buildings) {
+    if (b.kind != BuildingKind::House) continue;
+    bool wet = false;
+    for (const std::string& st : kc.floodStreets) wet = wet || addressOnStreet(b.name, st);
+    if (!wet) continue;
+    b.condition = std::max(0.0, b.condition - kc.floodHouseDamage);
+    if (b.occupant == kNone) continue;
+    for (PersonId m : w.household(b.occupant).members)
+      if (w.person(m).present()) actors.push_back(m);
+  }
+  std::string where;
+  for (size_t i = 0; i < kc.floodStreets.size(); ++i)
+    where += (i == 0 ? "" : i + 1 == kc.floodStreets.size() ? " and " : ", ") + kc.floodStreets[i];
+  const FactId f = w.addFact(FactKind::Town, 0.6, "The river flooded " + (where.empty() ? std::string("the low streets") : where), actors);
+  w.witness(f);
+}
+
+void weeklyTownLife(World& w) {
+  const auto& kc = w.cfg.calendar;
+  const int doy = dayOfYearOf(w.today);
+  // Calendar events: held once a year when their window opens, if the town is big enough.
+  for (const TownEventDef& e : kc.events) {
+    if (doy < e.startDayOfYear || doy >= e.startDayOfYear + e.lengthDays) continue;
+    const Day windowStart = w.today - (doy - e.startDayOfYear);
+    const auto it = w.townEventsHeld.find(e.name);
+    if (it != w.townEventsHeld.end() && it->second >= windowStart) continue; // already on this year
+    if (w.population() < e.minPopulation) continue; // too small a town this week
+    w.townEventsHeld[e.name] = w.today;
+    w.addFact(FactKind::Town, 0.3, e.title + " was held", {});
+  }
+  // Weather: exactly one World::rng draw per week, whatever the season or the town.
+  // u < storm chance is a storm (for the week); u < chance x floodShareOfStorms also floods.
+  const int season = doy / (kDaysPerYear / 4); // 0 spring .. 3 winter
+  const double chance = season == 0 ? kc.stormChanceSpring : season == 1 ? kc.stormChanceSummer
+                      : season == 2 ? kc.stormChanceAutumn : kc.stormChanceWinter;
+  const double u = w.rng.uniform();
+  if (u < chance) {
+    w.stormUntil = w.today + kDaysPerWeek;
+    if (u < chance * kc.floodShareOfStorms) {
+      if (w.floodUntil != kNone && w.today < w.floodUntil) w.floodUntil = w.today + kc.floodDays; // still under water
+      else flood(w);
+    }
+  }
+  // Pets: one dies when its days are up; once a year, households may take one in.
+  for (Household& h : w.households)
+    if (h.petDiesOn != kNone && w.today >= h.petDiesOn) {
+      h.petDiesOn = kNone;
+      h.petDiedOn = w.today;
+    }
+  if (w.today % kDaysPerYear == 0) {
+    const auto& pc = w.cfg.pets;
+    for (Household& h : w.households) {
+      if (h.dissolved || h.home == kNone || h.members.empty() || h.petDiesOn != kNone) continue;
+      if (!w.rng.chance(pc.chancePerYear)) continue;
+      const double years = w.rng.uniform(pc.lifespanYearsMin, pc.lifespanYearsMax);
+      h.petDiesOn = w.today + std::max(Day(kDaysPerWeek), yearsToDays(years));
+      if (!h.hasFlag("pet")) h.flags.push_back("pet");
+    }
+  }
+}
+
 } // namespace sys
 } // namespace ih

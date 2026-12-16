@@ -841,7 +841,7 @@ TEST_CASE(a_chosen_life_event_risk_is_rolled_by_the_sim_as_an_accident) {
   CHECK(f.sim.loadNarrative(src, err));
   f.makeAdult(Sex::Male, 30);
   const PersonId me = f.me().id;
-  for (int d = 0; d < 14 && f.w().person(me).alive(); ++d) f.sim.stepDay();
+  for (int d = 0; d < 7 * 10 && f.w().person(me).alive(); ++d) f.sim.stepDay();
   const Person& p = f.w().person(me);
   CHECK(!p.alive());
   CHECK(p.deathKind == DeathKind::Accident);
@@ -2315,4 +2315,369 @@ TEST_CASE(a_will_moves_money_and_the_house_and_holds_only_while_it_is_true) {
     CHECK(f.w().household(to).wealth == toBefore);
     CHECK(f.w().household(hh).dissolved || f.w().household(hh).wealth == 500);
   }
+}
+
+// ---- NAR-11 part 4: the town's calendar, weather, weddings, pets, rumors, classmates ----
+
+namespace {
+std::string oneStageEvents(const std::string& body) {
+  return std::string(R"({ "schema": "its-history/narrative/life_events@1", "events": [)") + body + "] }";
+}
+int dayOfYear(Day d) { return int(((d % kDaysPerYear) + kDaysPerYear) % kDaysPerYear); }
+} // namespace
+
+TEST_CASE(town_calendar_events_hold_in_their_window_and_skip_a_small_town) {
+  auto run = [](int derbyMinPopulation, int& derby, int& founders, bool& inWindows, bool& derbyFact) {
+    SimConfig cfg = everyWeekForThePlayer();
+    cfg.calendar.events[0].minPopulation = derbyMinPopulation;
+    Fixture f(9, cfg);
+    NarrativeSources src;
+    src.lifeEvents = oneStageEvents(R"(
+      { "id": "t_derby", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+        "trigger": { "when": ["season.spring", "town.event == 'pike_derby'"] }, "text": "x" },
+      { "id": "t_founders", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+        "trigger": { "when": ["season.summer", "town.event == 'founders_day'"] }, "text": "x" })");
+    std::string err;
+    CHECK(f.sim.loadNarrative(src, err));
+    CHECK(f.sim.lifeEventGaps().empty());
+    f.makeAdult(Sex::Female, 30);
+    World& w = f.w();
+    derby = founders = 0;
+    inWindows = true;
+    w.onLifeEvent = [&](const LifeEventReport& r) {
+      const int doy = dayOfYear(r.day);
+      if (r.eventId == "t_derby") {
+        ++derby;
+        inWindows = inWindows && doy >= 42 && doy < 56;
+      } else if (r.eventId == "t_founders") {
+        ++founders;
+        inWindows = inWindows && doy >= 140 && doy < 154;
+      }
+    };
+    for (int d = 0; d < kDaysPerYear * 2 && f.me().alive(); ++d) f.sim.stepDay();
+    derbyFact = false;
+    for (const Fact& fact : w.facts) derbyFact = derbyFact || (fact.kind == FactKind::Town && fact.text == "The Pike Derby was held");
+  };
+  int derby = 0, founders = 0;
+  bool inWindows = false, derbyFact = false;
+  run(0, derby, founders, inWindows, derbyFact);
+  CHECK(derby >= 2);
+  CHECK(founders >= 2);
+  CHECK(inWindows);
+  CHECK(derbyFact);
+  // A town too small for the Derby doesn't hold it (Founders' Day still happens).
+  run(100000, derby, founders, inWindows, derbyFact);
+  CHECK(derby == 0);
+  CHECK(!derbyFact);
+  CHECK(founders >= 2);
+  // An event the sim doesn't hold parks the life event.
+  NarrativeBank bank;
+  std::string err;
+  CHECK(sys::loadLifeEvents(bank, oneStageEvents(R"({ "id": "t_x", "stage": "Adult",
+    "trigger": { "when": ["town.event == 'graduation'"] }, "text": "x" })"), SimConfig{}, err));
+  CHECK(bank.events.size() == 1 && !bank.events[0].live);
+}
+
+TEST_CASE(storms_take_one_draw_a_week_and_floods_hit_the_river_streets) {
+  // Exactly one weather draw a week, storm or not: calm and stormy towns stay in step.
+  SimConfig calm, stormy;
+  calm.calendar.stormChanceSpring = calm.calendar.stormChanceSummer = 0.0;
+  calm.calendar.stormChanceAutumn = calm.calendar.stormChanceWinter = 0.0;
+  stormy.calendar.stormChanceSpring = stormy.calendar.stormChanceSummer = 1.0;
+  stormy.calendar.stormChanceAutumn = stormy.calendar.stormChanceWinter = 1.0;
+  stormy.calendar.floodShareOfStorms = 0.0;
+  Simulation a(calm, 5), b(stormy, 5);
+  a.generateTown();
+  b.generateTown();
+  a.stepYears(1);
+  b.stepYears(1);
+  for (int i = 0; i < 4; ++i) CHECK(a.world().rng.state[i] == b.world().rng.state[i]);
+  CHECK(a.world().stormUntil == kNone);
+  CHECK(b.world().stormUntil > b.world().today);
+  CHECK(b.world().floodUntil == kNone);
+
+  SimConfig wet = everyWeekForThePlayer();
+  wet.calendar = stormy.calendar;
+  Fixture f(9, wet);
+  NarrativeSources src;
+  src.town = readData("town.json");
+  src.lifeEvents = oneStageEvents(R"(
+    { "id": "t_storm", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["weather.storm", "self.household.home != none"] }, "text": "x" },
+    { "id": "t_flood", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01, "weight": 1000,
+      "trigger": { "when": ["self.household.home on mill_road or river_street", "town.flood"] }, "text": "x" })");
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Male, 30);
+  World& w = f.w();
+  const BuildingId home = w.household(f.me().household).home;
+  CHECK(home != kNone);
+  if (home == kNone) return;
+  w.building(home).name = "14 River Street";
+  int storm = 0, flooded = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    storm += r.eventId == "t_storm";
+    flooded += r.eventId == "t_flood";
+  };
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(storm >= 2);
+  CHECK(flooded == 0);
+  const double before = w.building(home).condition;
+  const size_t factsBefore = w.facts.size();
+  w.cfg.calendar.floodShareOfStorms = 1.0;
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(flooded >= 2);
+  CHECK(w.building(home).condition < before);
+  bool fact = false, lived = false;
+  for (size_t i = factsBefore; i < w.facts.size(); ++i)
+    if (w.facts[i].text == "The river flooded River Street and Mill Road") {
+      fact = true;
+      for (PersonId p : w.facts[i].actors) lived = lived || p == f.me().id;
+    }
+  CHECK(fact);
+  CHECK(lived);
+  CHECK(w.floodUntil > w.today);
+  // Weather lives in the save.
+  Simulation copy(wet, 1);
+  CHECK(copy.load(f.sim.save(), err));
+  CHECK(copy.world().stormUntil == w.stormUntil);
+  CHECK(copy.world().floodUntil == w.floodUntil);
+}
+
+TEST_CASE(a_wedding_is_set_weeks_ahead_and_its_guests_can_be_cast) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 30);
+  const PersonId me = f.me().id;
+  const PersonId groom = f.findSingle(Sex::Male, 20, 45);
+  CHECK(groom != kNone);
+  if (groom == kNone) return;
+  w.person(groom).partner = me;
+  w.person(me).partner = groom;
+  const PersonId a = f.findSingle(Sex::Male, 18, 60);
+  const PersonId b = f.findSingle(Sex::Female, 18, 60);
+  CHECK(a != kNone && b != kNone);
+  if (a == kNone || b == kNone) return;
+  w.person(a).partner = b;
+  w.person(b).partner = a;
+  w.person(a).lastName = "Ives";
+  w.person(b).lastName = "Calloway";
+  w.touch(me, a).familiarity = 0.9; // the guest knows the groom best...
+  w.touch(me, b).familiarity = 0.1; // ...but the cast prefers the Calloway
+  NarrativeSources src;
+  src.lifeEvents = oneStageEvents(R"(
+    { "id": "t_sched", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["self.partner != none", "!self.married", "wedding.scheduled"] }, "text": "x" },
+    { "id": "t_attend", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01, "weight": 1000,
+      "trigger": { "when": ["wedding.attending", "wedding.family == 'Calloway'"], "cast": { "other": "a person being married" } },
+      "text": "x" })");
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  int sched = 0, attend = 0;
+  bool schedBefore = true, attendInWeek = true, castCalloway = true;
+  Day day = kNone;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_sched") {
+      ++sched;
+      schedBefore = schedBefore && day != kNone && r.day <= day;
+    } else if (r.eventId == "t_attend") {
+      ++attend;
+      attendInWeek = attendInWeek && day != kNone && r.day >= day && r.day < day + kDaysPerWeek;
+      castCalloway = castCalloway && r.other == b;
+    }
+  };
+  // The yearly roll decides; the wedding is held weddingDelayWeeks later.
+  w.cfg.romance.weddingChancePerYear = 100.0;
+  sys::yearlySocial(w);
+  CHECK(!w.person(me).married);
+  CHECK(!w.person(a).married);
+  for (const Wedding& wd : w.weddings)
+    if (wd.a == a || wd.b == a) day = wd.day;
+  CHECK(day == w.today + w.cfg.romance.weddingDelayWeeks * kDaysPerWeek);
+  // The weddings live in the save.
+  Simulation copy(everyWeekForThePlayer(), 1);
+  CHECK(copy.load(f.sim.save(), err));
+  CHECK(copy.world().weddings.size() == w.weddings.size());
+  while (w.today < day + kDaysPerWeek) f.sim.stepDay();
+  CHECK(sched >= 3);
+  CHECK(schedBefore);
+  CHECK(attend == 1);
+  CHECK(attendInWeek);
+  CHECK(castCalloway);
+  CHECK(w.person(me).married && w.person(groom).married);
+  CHECK(w.person(a).married && w.person(b).married);
+  // A couple who part before the day aren't married.
+  const PersonId c = f.findSingle(Sex::Male, 18, 70);
+  const PersonId d = f.findSingle(Sex::Female, 18, 70);
+  if (c != kNone && d != kNone) {
+    w.person(c).partner = d;
+    w.person(d).partner = c;
+    sys::yearlySocial(w);
+    w.person(c).partner = w.person(d).partner = kNone;
+    for (int i = 0; i < 7 * 10; ++i) f.sim.stepDay();
+    CHECK(!w.person(c).married && !w.person(d).married);
+  }
+  CHECK(w.weddings.empty());
+}
+
+TEST_CASE(a_rumor_about_you_is_cast_with_its_author) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 30);
+  const PersonId me = f.me().id;
+  NarrativeSources src;
+  src.lifeEvents = oneStageEvents(R"J(
+    { "id": "t_rumor", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["any(fact in last 30 days, kind in [Sabotage, Insult], actors contains self)"],
+                   "cast": { "other": "the author of the rumor fact" } }, "text": "x" })J");
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  std::vector<PersonId> others;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_rumor") others.push_back(r.other);
+  };
+  for (int i = 0; i < 7 * 5; ++i) f.sim.stepDay();
+  CHECK(others.empty());
+  PersonId author = kNone, bystander = kNone;
+  for (PersonId id : w.living)
+    if (id != me && w.person(id).present() && w.person(id).ageYears(w.today) >= 18 && w.person(id).ageYears(w.today) < 50) {
+      if (author == kNone) author = id;
+      else if (bystander == kNone) bystander = id;
+    }
+  CHECK(author != kNone && bystander != kNone);
+  if (author == kNone || bystander == kNone) return;
+  w.addFact(FactKind::Insult, 0.3, "insult", {author, me});
+  w.addFact(FactKind::Insult, 0.3, "insult back", {me, bystander}); // newer, but self wrote it
+  w.addFact(FactKind::Sabotage, 0.6, "about others", {bystander, author}); // not about self
+  for (int i = 0; i < 7 * 2; ++i) f.sim.stepDay();
+  CHECK(!others.empty());
+  for (PersonId o : others) CHECK(o == author);
+  for (int i = 0; i < 35; ++i) f.sim.stepDay();
+  others.clear();
+  for (int i = 0; i < 7 * 2; ++i) f.sim.stepDay();
+  CHECK(others.empty());
+  // The cast needs the condition it reads.
+  NarrativeBank bank;
+  CHECK(sys::loadLifeEvents(bank, oneStageEvents(R"({ "id": "t_x", "stage": "Adult",
+    "trigger": { "when": ["self.present"], "cast": { "other": "the author of the rumor fact" } }, "text": "x" })"),
+                            SimConfig{}, err));
+  CHECK(bank.events.size() == 1 && !bank.events[0].live);
+}
+
+TEST_CASE(pets_die_of_age_and_households_keep_flags) {
+  // The sim gives households pets (pets.chancePerYear) and they die of age.
+  {
+    SimConfig cfg;
+    cfg.pets.chancePerYear = 1.0;
+    cfg.pets.lifespanYearsMin = cfg.pets.lifespanYearsMax = 1.0;
+    Simulation s(cfg, 3);
+    s.generateTown();
+    s.stepYears(2);
+    int withPets = 0, mourned = 0;
+    for (const Household& h : s.world().households) {
+      withPets += h.hasFlag("pet") ? 1 : 0;
+      mourned += h.petDiedOn != kNone ? 1 : 0;
+      if (h.petDiedOn != kNone) CHECK(h.hasFlag("pet"));
+    }
+    CHECK(withPets >= 10);
+    CHECK(mourned >= 10);
+    SimConfig none;
+    none.pets.chancePerYear = 0.0;
+    Simulation t(none, 3);
+    t.generateTown();
+    t.stepYears(2);
+    for (const Household& h : t.world().households) CHECK(!h.hasFlag("pet"));
+  }
+  SimConfig cfg = everyWeekForThePlayer();
+  cfg.pets.chancePerYear = 0.0;
+  Fixture f(9, cfg);
+  World& w = f.w();
+  NarrativeSources src;
+  src.lifeEvents = oneStageEvents(R"(
+    { "id": "t_pet", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01, "weight": 1000,
+      "trigger": { "when": ["self.household.flag.pet", "pet.died"] }, "text": "x" },
+    { "id": "t_church", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["self.household.flag.churchgoing"] }, "text": "x" },
+    { "id": "t_join", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 99,
+      "trigger": { "when": ["self.household.flag.churchgoing"] }, "text": "x",
+      "choices": [ { "id": "t_join_yes", "label": "Join", "resultText": "x", "setsFlag": "household.quiet" } ] })");
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  const HouseholdId hh = f.me().household;
+  int pet = 0, church = 0, join = 0;
+  bool afterDeath = true;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_pet") {
+      ++pet;
+      const Day died = w.household(hh).petDiedOn;
+      afterDeath = afterDeath && died != kNone && r.day >= died && r.day - died <= w.cfg.narrative.petDiedDays;
+    }
+    church += r.eventId == "t_church";
+    join += r.eventId == "t_join";
+  };
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(pet == 0 && church == 0);
+  // The household's pet dies of age in three days.
+  w.household(hh).flags.push_back("pet");
+  w.household(hh).petDiesOn = w.today + 3;
+  for (int d = 0; d < 7 * 7; ++d) f.sim.stepDay();
+  CHECK(w.household(hh).petDiedOn != kNone);
+  CHECK(w.household(hh).petDiesOn == kNone);
+  CHECK(pet >= 2);
+  CHECK(afterDeath);
+  CHECK(church == 0);
+  w.household(hh).flags.push_back("churchgoing");
+  for (int d = 0; d < 7 * 6; ++d) f.sim.stepDay();
+  CHECK(church >= 1);
+  CHECK(join == 1);
+  CHECK(f.me().household == hh);
+  // A choice's setsFlag "household.<name>" goes on the household, not the person.
+  CHECK(w.household(hh).hasFlag("quiet"));
+  CHECK(!f.me().hasFlag("household.quiet"));
+  Simulation copy(cfg, 1);
+  CHECK(copy.load(f.sim.save(), err));
+  CHECK(copy.world().household(hh).flags == w.household(hh).flags);
+  CHECK(copy.world().household(hh).petDiedOn == w.household(hh).petDiedOn);
+}
+
+TEST_CASE(the_last_of_a_class_is_the_one_whose_classmates_are_all_gone) {
+  SimConfig cfg = everyWeekForThePlayer();
+  cfg.population.mortalityBase = cfg.population.gompertzA = 0.0; // nobody dies of age during the test
+  Fixture f(9, cfg);
+  World& w = f.w();
+  NarrativeSources src;
+  src.lifeEvents = oneStageEvents(R"(
+    { "id": "t_zero", "stage": "Elder", "ageRange": [61, 200], "cooldownYears": 0.01,
+      "trigger": { "when": ["self.classmates.remaining == 0", "self.classmates.count >= 1"] }, "text": "x" },
+    { "id": "t_alias", "stage": "Elder", "ageRange": [61, 200], "cooldownYears": 0.01,
+      "trigger": { "when": ["all classmates of self are dead or gone"] }, "text": "x" })");
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Male, 85); // older than any founder: nobody else in town was born then
+  const PersonId me = f.me().id;
+  PersonId mate = kNone;
+  for (PersonId id : w.living)
+    if (id != me && w.person(id).soul == kNone) {
+      mate = id;
+      break;
+    }
+  CHECK(mate != kNone);
+  if (mate == kNone) return;
+  int fired = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) { fired += r.eventId == "t_zero" || r.eventId == "t_alias"; };
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(fired == 0); // no class at all: not the last of one
+  w.person(mate).birthDay = f.me().birthDay + 200; // a classmate, still here
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(fired == 0);
+  sys::emigrate(w, mate);
+  w.refreshLiving();
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(fired >= 2);
 }

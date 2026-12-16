@@ -140,6 +140,17 @@ struct Household {
   std::vector<PersonId> members;
   double wealth = 0.0;
   bool dissolved = false;
+  // self.household.flag.<name>. The sim sets "pet" when the household first gets
+  // a pet (and keeps it: a pet household); life-event choices set others with
+  // setsFlag "household.<name>".
+  std::vector<std::string> flags;
+  Day petDiesOn = kNone; // the living pet's last day (kNone: no pet now)
+  Day petDiedOn = kNone; // when the last pet died (pet.died)
+  bool hasFlag(const std::string& f) const {
+    for (const auto& x : flags)
+      if (x == f) return true;
+    return false;
+  }
 };
 
 struct Building {

@@ -222,6 +222,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("courtingThreshold", r.courtingThreshold);
     v.f("bondThreshold", r.bondThreshold);
     v.f("weddingChancePerYear", r.weddingChancePerYear);
+    v.f("weddingDelayWeeks", r.weddingDelayWeeks);
     v.f("breakupAffinity", r.breakupAffinity);
     v.f("breakupChancePerYear", r.breakupChancePerYear);
     v.f("fertileMinAge", r.fertileMinAge);
@@ -392,6 +393,32 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("npcRiskAversion", n.npcRiskAversion);
     v.f("newNeighborDays", n.newNeighborDays);
     v.f("nextDoorNumberGap", n.nextDoorNumberGap);
+    v.f("weddingGuestMinFamiliarity", n.weddingGuestMinFamiliarity);
+    v.f("petDiedDays", n.petDiedDays);
+  });
+  v.obj("calendar", [&] {
+    auto& k = c.calendar;
+    v.template arr<TownEventDef>("events", k.events, [&](TownEventDef& d) {
+      v.f("name", d.name);
+      v.f("title", d.title);
+      v.f("startDayOfYear", d.startDayOfYear);
+      v.f("lengthDays", d.lengthDays);
+      v.f("minPopulation", d.minPopulation);
+    });
+    v.f("stormChanceSpring", k.stormChanceSpring);
+    v.f("stormChanceSummer", k.stormChanceSummer);
+    v.f("stormChanceAutumn", k.stormChanceAutumn);
+    v.f("stormChanceWinter", k.stormChanceWinter);
+    v.f("floodShareOfStorms", k.floodShareOfStorms);
+    v.f("floodDays", k.floodDays);
+    v.f("floodHouseDamage", k.floodHouseDamage);
+    v.f("floodStreets", k.floodStreets);
+  });
+  v.obj("pets", [&] {
+    auto& p = c.pets;
+    v.f("chancePerYear", p.chancePerYear);
+    v.f("lifespanYearsMin", p.lifespanYearsMin);
+    v.f("lifespanYearsMax", p.lifespanYearsMax);
   });
   v.obj("career", [&] {
     auto& k = c.career;
