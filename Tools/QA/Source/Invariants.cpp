@@ -171,6 +171,7 @@ void checkRunEnd(const Simulation& sim, Violations& v) {
     const bool loopBirth = parentOf(cur.father) || parentOf(cur.mother);
     // A descendant can also be an ordinary rebirth after a normal gap; only a
     // birth inside the 2-year gap has to be a same-day loop.
+    if (prev.deathDay == kNone) v.add("soul.previous_still_alive", prev.fullName() + " -> " + cur.fullName());
     const bool insideGap = prev.deathDay != kNone && cur.birthDay - prev.deathDay < 2 * kDaysPerYear;
     const bool sameDayLoop = loopBirth && prev.deathDay == cur.birthDay;
     if (sameDayLoop && prev.suicide) v.add("loop.rewarded_suicide", prev.fullName() + " -> " + cur.fullName());

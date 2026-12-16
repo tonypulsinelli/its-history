@@ -23,7 +23,7 @@ std::unique_ptr<PlayerAgent> makeQaPolicy(const std::string& name) {
   if (name == "medic") return std::unique_ptr<PlayerAgent>(new MedicPolicy());
   if (name == "completionist") return std::unique_ptr<PlayerAgent>(new CompletionistPolicy());
   if (name == "darer") return std::unique_ptr<PlayerAgent>(new DarerPolicy());
-  if (name == "latedarer") return std::unique_ptr<PlayerAgent>(new DarerPolicy(61)); // Came Up Laughing needs 61+
+  if (name == "latedarer") return std::unique_ptr<PlayerAgent>(new DarerPolicy(61)); // Sim QA-16 (d781276): Came Up Laughing needs 61+
   if (name == "striver") return std::unique_ptr<PlayerAgent>(new StriverPolicy());
   if (name == "grandparent") return std::unique_ptr<PlayerAgent>(new GrandparentPolicy());
   if (name == "bigfamily") return std::unique_ptr<PlayerAgent>(new BigFamilyPolicy());
