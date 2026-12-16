@@ -113,6 +113,47 @@ class DistrictTests(unittest.TestCase):
                          c[1] + sx * (half[0] - 0.5) * math.sin(a) + sy * (half[1] - 0.5) * math.cos(a))
                     self.assertLess(base, self.gen.terrain.height(q), "%s %s floats" % (kind, key))
 
+    def test_gable_roofs_close_and_face_out(self):
+        for ridge_x in (True, False):
+            m = tm.Mesh("t")
+            dist.gable(m, "Roof", (10.0, 20.0), (6.0, 4.0), 3.0, 2.0, yaw=30.0, ridge_along_x=ridge_x, overhang=0.0)
+            path = os.path.join(self.dir, "g%d.glb" % ridge_x)
+            tm.write_glb(m, path)
+            doc, binary = tm.read_glb(path)
+            prim = doc["meshes"][0]["primitives"][0]
+            pos = [(q[0], q[2], q[1]) for q in accessor(doc, binary, prim["attributes"]["POSITION"])]
+            idx = accessor(doc, binary, prim["indices"])
+            slope_area, end_area = 0.0, 0.0
+            for k in range(0, len(idx), 3):
+                a, b_, c = (pos[i] for i in idx[k:k + 3])
+                n = tm._cross(tm._sub(b_, a), tm._sub(c, a))  # in UE axes the mirror flips it
+                n = (-n[0], -n[1], -n[2])
+                area = math.sqrt(tm._dot(n, n)) / 2
+                cen = ((a[0] + b_[0] + c[0]) / 3 - 10.0, (a[1] + b_[1] + c[1]) / 3 - 20.0)
+                if abs(n[2]) / (2 * area) < 0.05:  # gable end: vertical, facing away from the centre
+                    end_area += area
+                    self.assertGreater(n[0] * cen[0] + n[1] * cen[1], 0, ridge_x)
+                elif n[2] > 0:
+                    slope_area += area
+            span = 4.0 if ridge_x else 6.0
+            length = 6.0 if ridge_x else 4.0
+            self.assertAlmostEqual(end_area, 2 * span * 2.0 / 2, 3, ridge_x)
+            self.assertAlmostEqual(slope_area, 2 * length * math.hypot(span / 2, 2.0), 3, ridge_x)
+
+    def test_st_agnes_faces_church_lane(self):
+        tower, street = self.d.st_agnes_front
+        c = [s for s in self.gen.sites if s["id"] == "st_agnes"][0]["box"].c
+        self.assertLess(math.hypot(tower[0] - street[0], tower[1] - street[1]),
+                        math.hypot(c[0] - street[0], c[1] - street[1]))
+
+    def test_truss_stands_on_the_deck(self):
+        b = tm.Builder(self.gen).run()
+        deck = b.streets_mesh.slots["Sidewalk"][0] + b.streets_mesh.slots["BridgeDeck"][0]
+        for q, z in self.d.truss_posts:
+            near = [p for p in deck if math.hypot(p[0] - q[0], p[1] - q[1]) < 0.6]
+            self.assertTrue(near, "truss post off the deck at %s" % (q,))
+            self.assertLess(abs(max(p[2] for p in near) - z), 0.2, q)
+
     def test_landmarks_are_built(self):
         kinds = {k for _, k, *_ in self.d.placed}
         self.assertTrue({"st_agnes", "tavern", "water_tower", "rivoli", "mall", "iron_bridge"} <= kinds)

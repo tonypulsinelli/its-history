@@ -66,7 +66,7 @@ def gable(mesh, slot, c, size, z_eave, rise, yaw=0.0, ridge_along_x=True, overha
     """A gable roof over a box: two slopes plus the two gable ends (in the wall slot)."""
     sx, sy = size[0] / 2 + overhang, size[1] / 2 + overhang
     if ridge_along_x:
-        a = [local(c, yaw, -sx, -sy), local(c, yaw, sx, -sy), local(c, yaw, sx, 0), local(c, yaw, -sx, 0),
+        a = [local(c, yaw, -sx, -sy), local(c, yaw, sx, -sy), local(c, yaw, -sx, 0), local(c, yaw, sx, 0),
              local(c, yaw, -sx, sy), local(c, yaw, sx, sy)]
         eave_l, eave_r, ridge_l, ridge_r, far_l, far_r = a
     else:
@@ -179,6 +179,22 @@ class Districts:
         b = self.site(sid)["box"]
         return b.c, math.degrees(math.atan2(b.u[1], b.u[0])), b.hu, b.hv
 
+    def nearest_street_point(self, p, street):
+        best = None
+        for e in self.gen.roads["edges"]:
+            if e["street"] != street:
+                continue
+            pts = [(q[0] / CM, q[1] / CM) for q in e["shape"]]
+            for a, b in zip(pts, pts[1:]):
+                ab = (b[0] - a[0], b[1] - a[1])
+                l2 = ab[0] ** 2 + ab[1] ** 2
+                t = min(max(((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / l2, 0.0), 1.0)
+                q = (a[0] + ab[0] * t, a[1] + ab[1] * t)
+                d = math.hypot(p[0] - q[0], p[1] - q[1])
+                if best is None or d < best[0]:
+                    best = (d, q)
+        return best[1]
+
     def st_agnes(self):
         c, yaw, hu, hv = self.site_frame("st_agnes")
         m = self.meshes[self.site("st_agnes")["district"]]
@@ -186,12 +202,17 @@ class Districts:
         lo, hi = self.footing(c, yaw, nx / 2, ny / 2)
         box(m, "WallB", c, (nx, ny), lo - 0.4, hi + 9.0, yaw=yaw)
         gable(m, "Roof", c, (nx, ny), hi + 9.0, 6.0, yaw=yaw, ridge_along_x=False)
-        tower = local(c, yaw, 0, -ny / 2 - 2.2)
+        # the door and the tower face Church Lane
+        street = self.nearest_street_point(c, "church_lane")
+        side = 1.0 if ((street[0] - c[0]) * -math.sin(math.radians(yaw)) + (street[1] - c[1]) * math.cos(math.radians(yaw))) > 0 else -1.0
+        tower = local(c, yaw, 0, side * (ny / 2 + 2.2))
         tlo, thi = self.footing(tower, yaw, 2.5, 2.5)
         box(m, "WallB", tower, (5.0, 5.0), tlo - 0.4, thi + 19.0, yaw=yaw)
         ring = prism(m, "Roof", tower, 3.0, 8, thi + 19.0, thi + 19.2)
         cone(m, "Roof", tower, ring, thi + 19.2, thi + 31.0)
-        self.placed.append(("bluff", "st_agnes", "st_agnes", c, (hu, hv + 5), yaw, lo - 0.4))
+        self.st_agnes_front = (tower, street)
+        self.placed.append(("bluff", "st_agnes", "st_agnes", c, (nx / 2, ny / 2), yaw, lo - 0.4))
+        self.placed.append(("bluff", "st_agnes_tower", "st_agnes", tower, (2.5, 2.5), yaw, tlo - 0.4))
 
     def undertow(self):
         c, yaw, hu, hv = self.site_frame("tavern")
@@ -225,7 +246,7 @@ class Districts:
         screen = (c[0], c[1] - hv + 8.0)  # at the south end, its face to the north (the cars)
         g = self.h(screen)
         for sx in (-12, -4, 4, 12):
-            p = (screen[0] + sx, screen[1] + 1.0)
+            p = (screen[0] + sx, screen[1] - 1.0)  # behind the screen
             box(m, "Trim", p, (0.5, 0.5), self.h(p) - 0.5, g + 18.0)
         box(m, "Screen", screen, (32.0, 0.6), g + 4.0, g + 18.0)
         booth = (c[0], c[1] + 10.0)
@@ -246,32 +267,41 @@ class Districts:
         self.placed.append(("outskirts", "mall", "falls_mall", c, (sx / 2 + 0.5, sy / 2 + 0.5), yaw, lo - 0.5))
 
     def iron_bridge(self):
+        """Through-truss over the Iron Bridge deck: posts on the slab's edges following the
+        deck (arch included), a top chord from post top to post top, braces overhead."""
         b = tm.Builder(self.gen)
         b.junction_radii()
         e = [e for e in self.gen.roads["edges"] if e["class"] == "bridge"][0]
-        pts = [(q[0] / CM, q[1] / CM) for q in e["shape"]]
+        raw = [(q[0] / CM, q[1] / CM) for q in e["shape"]]
+        pts = tm.trim(tm.resample(raw, tm.STEP), b.end_trim(e["from"]), b.end_trim(e["to"]))
         zs = b.edge_z(e, pts, 1.0)
+        fr = tm.frames(pts)
         m = self.meshes["the_flats"]
-        half = e["width"] / 200.0 + e["sidewalk"] / 100.0 + 0.3
-        a, z_a, bb, z_b = pts[0], zs[0], pts[-1], zs[-1]
+        sw = e["sidewalk"] / 100.0
+        top = tm.CURB if sw > 0 else 0.0
+        half = e["width"] / 200.0 + sw - 0.15
+        H = 5.0
+        self.truss_posts = []
+        for side in (-1, 1):
+            tops = []
+            for p, (t, left), z in zip(pts, fr, zs):
+                q = (p[0] + left[0] * half * side, p[1] + left[1] * half * side)
+                yaw = math.degrees(math.atan2(t[1], t[0]))
+                box(m, "Trim", q, (0.3, 0.3), z + top, z + top + H, yaw=yaw)
+                tops.append((q, z + top + H, yaw))
+                self.truss_posts.append((q, z + top))
+            for (qa, za, _), (qb, zb, _) in zip(tops, tops[1:]):
+                mid = ((qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2)
+                L = math.hypot(qb[0] - qa[0], qb[1] - qa[1])
+                yaw = math.degrees(math.atan2(qb[1] - qa[1], qb[0] - qa[0]))
+                box(m, "Trim", mid, (L + 0.3, 0.35), min(za, zb), max(za, zb) + 0.4, yaw=yaw)
+        for k, (p, (t, left), z) in enumerate(zip(pts, fr, zs)):
+            if k % 2:
+                yaw = math.degrees(math.atan2(t[1], t[0]))
+                box(m, "Trim", p, (0.3, 2 * half), z + top + H, z + top + H + 0.3, yaw=yaw)
+        a, bb = pts[0], pts[-1]
         L = math.hypot(bb[0] - a[0], bb[1] - a[1])
         yaw = math.degrees(math.atan2(bb[1] - a[1], bb[0] - a[0]))
-        n = max(2, int(L / 4.0))
-        for side in (-1, 1):
-            for i in range(n + 1):
-                t = i / n
-                p = local((a[0] + (bb[0] - a[0]) * t, a[1] + (bb[1] - a[1]) * t), yaw, 0, side * half)
-                z = z_a + (z_b - z_a) * t + tm.BRIDGE_ARCH * math.sin(math.pi * t)
-                box(m, "Trim", p, (0.3, 0.3), z, z + 5.0, yaw=yaw)
-            mid = local(((a[0] + bb[0]) / 2, (a[1] + bb[1]) / 2), yaw, 0, side * half)
-            zt = (z_a + z_b) / 2 + 5.0
-            box(m, "Trim", mid, (L, 0.35), zt, zt + 0.4, yaw=yaw)
-        # overhead cross braces
-        for i in range(1, n, 2):
-            t = i / n
-            p = (a[0] + (bb[0] - a[0]) * t, a[1] + (bb[1] - a[1]) * t)
-            z = (z_a + z_b) / 2 + 5.0
-            box(m, "Trim", p, (0.3, 2 * half), z, z + 0.3, yaw=yaw)
         self.placed.append(("the_flats", "iron_bridge", "pike_bridge", ((a[0] + bb[0]) / 2, (a[1] + bb[1]) / 2),
                             (L / 2, half + 0.3), yaw, None))
 
