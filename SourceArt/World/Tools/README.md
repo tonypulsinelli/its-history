@@ -190,7 +190,7 @@ Shared paths and JSON loading live in `ith_common.py`.
 - **`Wear`**: plain scalar parameter, **0..1** (0 new .. 1 ruin) = Wear/100. This is the
   engine contract (Docs/INTEGRATION.md): `AIHBuildingActor::ApplyWear` writes it into a dynamic
   instance of every material on the actor. `ith_set_wear.py` does the same in the editor
-  (`dmi`, default); `cpd` additionally writes Custom Primitive Data[0] for masters that opt in.
+  (`dmi`, default); `cpd` writes Custom Primitive Data[0] instead, for masters that opt in.
   See `Docs/Materials.md`.
 - Use vertex colour R as the edge-wear mask and G as the height (grime) mask.
 - Wear stages are `(wear_min, wear_max]`, and `new` also includes 0. The sim thresholds are

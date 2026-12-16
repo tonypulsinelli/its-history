@@ -758,7 +758,7 @@ def b_awning(m, sx, sy, sz, v):
 
 
 def b_porch(m, sx, sy, sz, v):
-    deck_x = 200.0
+    deck_x = sx - 40.0  # deck depth; the last 40 cm are the steps
     m.box("Wall", (0, 4, 0), (deck_x - 6, sy - 4, 36), 0)
     m.box("Trim", (0, 0, 36), (deck_x, sy, 48), BEVEL, ("-x",))
     # steps (concrete) centred on the stair gap

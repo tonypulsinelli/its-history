@@ -130,16 +130,18 @@ years passed since your last life**, softened by town upkeep (`../Data/grades.js
 
 | Gap | Grade | Mood |
 |---|---|---|
-| first life, 2-15 years | Clear Day | clean cool daylight, honest colour |
-| 15-35 | Sunprint | warm saturated slide film, cream highlights |
-| 35-55 | Tape Glow | soft magenta-teal bloom, lifted blacks, neon reads hot |
-| 55-80 | Goldleaf | amber, muted greens, nostalgic |
+| first life, 2-14 years | Clear Day | clean cool daylight, honest colour |
+| 15-40 | Sunprint | warm saturated slide film, cream highlights |
+| 41-60 | Tape Glow | soft magenta-teal bloom, lifted blacks, neon reads hot |
+| 61-80 | Goldleaf | amber, muted greens, nostalgic |
 | inspecting a past-life object | Echo | world desaturated, Echo-amber objects in full colour |
 
 A run-down town pulls saturation down by up to 25%. The time skip blends through Echo. LUTs are
 generated (`../Tools/lutgen.py`, 256x16 UE strips) and plug into `FIHGrade.Lut`; temperature is baked
 into the LUT, so `FIHGrade.WhiteTemp` stays 6500 (see grades.json `_doc`). Vignette and grain come from
-the `PP_ITH_<id>.json` sidecars.
+the `PP_ITH_<id>.json` sidecars. Leave `Tint` white, `Bloom` at its default and `LutIntensity` 1.
+
+Engine gap: `UIHEraLook` picks grades by sim year only. Per-life selection by gap and the upkeep desaturation need a small Slice change (requested); until then Slice can add the chosen grade as an `EraKey` at the new life's start year.
 
 ## 9. Camera and composition
 

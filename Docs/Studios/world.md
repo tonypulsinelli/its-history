@@ -11,3 +11,7 @@
 
 Contracts we read: `AIHBuildingActor`, `UIHBuildingKit`, `UIHEraLook`/`FIHGrade` (Slice, Docs/INTEGRATION.md).
 Contracts we own: the look of Wear stages, the life grades, the palette.
+
+Open items for Ops: `Docs/STUDIOS.md` still lists era LUTs for 1985/1996/2011/2026 and "7 condition stages".
+Grades now follow the years between lives (no calendar), and the sim has 6 stages (art splits Pristine
+into new and kept, so the art table has 7). Board card WLD-04 needs the same wording.

@@ -7,7 +7,7 @@ PCG adds and removes **things**: grass, weeds, ivy, junk, rubble, meadow.
 
 One PCG component per building actor (`Generation Trigger: On Demand`). Inputs:
 
-- `Wear` (0..100) and `Generation` from the actor's `FIHBuildingView`,
+- Wear in 0..100, computed as `100 - View.Condition` (or `View.Wear * 100`; the view's `Wear` field is 0..1), and `Generation`, from the actor's `FIHBuildingView`,
 - the lot footprint and the building's surface tags (`yard`, `paths`, `facade_base`, `facade`, `roof`,
   `openings`, `interior_floor`, `footprint`), set as component tags on the kit pieces and lot splines,
 - `Season` from `MPC_ITH_World`.

@@ -354,5 +354,39 @@ class EditorScriptTests(unittest.TestCase):
                 sys.modules["unreal"] = saved
 
 
+
+class KitFitTests(unittest.TestCase):
+    """Every recipe's body + deepest front extra + 50 cm yard fits the engine's lot footprint."""
+    FRONT_DEPTH = {"SM_Porch_1x1": 200, "SM_Portico": 240, "SM_Awning_1x1": 120, "SM_Steps_1x1": 120}
+    YARD = 50
+
+    def test_recipes_fit_lots(self):
+        with open(os.path.join(DATA, "kit.json")) as f:
+            kit = json.load(f)
+        cell = kit["grid"]["cell"]
+        lots = kit["assembly"]["lot_footprints_cm"]
+        kinds = dict(kit["assembly"]["sim_kind_to_recipe"])
+        pairs = []
+        for kind, rec in kinds.items():
+            if isinstance(rec, dict):
+                pairs += [(kind, r) for r in sorted(set(rec.values()))]
+            else:
+                pairs.append((kind, rec))
+        for kind, name in pairs:
+            with self.subTest(kind=kind, recipe=name):
+                rec = kit["recipes"][name]
+                deep, wide = rec["footprint"]
+                front = max([self.FRONT_DEPTH.get(e, 0) for e in rec.get("extras", [])] + [0])
+                lot_x, lot_y = lots[kind]
+                self.assertLessEqual(wide * cell + 2 * self.YARD, lot_x)
+                self.assertLessEqual(deep * cell + front + 2 * self.YARD, lot_y)
+
+    def test_grade_bands_cover_sim_gaps(self):
+        with open(os.path.join(DATA, "grades.json")) as f:
+            g = json.load(f)
+        for years in range(2, 81):
+            hits = [x["id"] for x in g["grades"] if x["gap_years"][0] <= years <= x["gap_years"][1]]
+            self.assertEqual(len(hits), 1, (years, hits))
+
 if __name__ == "__main__":
     unittest.main()

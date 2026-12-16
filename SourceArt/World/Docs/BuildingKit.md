@@ -18,17 +18,19 @@ material slots**, so recipes and actors never change.
 
 Engine contract (Slice, `Docs/INTEGRATION.md`): subclass `AIHBuildingActor`, turn off
 `bUsePlaceholder`, stay inside `GetFootprint()`, pivot at ground centre, front door facing local -Y.
-Facade rows are placed with yaw -90 deg. Register each class in the `UIHBuildingKit` data asset.
+Facade rows are placed with yaw -90 deg. Register each class in the `UIHBuildingKit` data asset (workplaces by the sim's names in `Config/defaults.json`).
+
+Cells are given as deep x wide. Body + deepest front extra + 50 cm yard on every side must fit the lot; `Tools/tests` checks every recipe against the lot sizes. Houses are small boxes for now: bigger homes come from L-plans and side wings in the final kit, still inside 800 x 800.
 
 | Sim kind | Lot (cm) | Recipe | Body (cells) | Notes |
 |---|---|---|---|---|
-| House | 900 x 900 | house | 2 x 3, 1-2 storeys + porch | gable or hip; variants by `AppearanceSeed`, new design when `Generation` changes |
-| School | 1800 x 1300 | school | 4 x 6, 2 storeys | brick, portico, flagpole, parapet |
-| TownHall | 1700 x 1400 | town_hall | 4 x 5, 2 storeys | stone, hip roof, clock cupola (survivor); records live here |
-| Cemetery | 1900 x 1500 | cemetery | 6 x 5 | iron fence and gate; headstones placed by the sim |
-| Workplace "General Store", "Newspaper", "Clinic" | 1300 x 1100 | storefront | 3 x 4, 2-3 storeys | brick, shopfront glass, sign band, awning |
-| Workplace "Tavern" | 1300 x 1100 | diner | 2 x 4, 1 storey | chrome, rounded corners, ribbon windows, rooftop neon |
-| Workplace "Workshop", "Sawmill", "Farm Cooperative" | 1300 x 1100 | workshop | 3 x 4, 1 storey | barn-like shed, roller doors |
+| House | 900 x 900 | house | 2 x 2, 1-2 storeys + 200 cm porch | gable or hip; variants by `AppearanceSeed`, new design when `Generation` changes |
+| School | 1800 x 1300 | school | 3 x 5, 2 storeys | brick, portico, flagpole, parapet |
+| TownHall | 1700 x 1400 | town_hall | 3 x 4, 2 storeys | stone, hip roof, clock cupola (survivor); records live here |
+| Cemetery | 1900 x 1500 | cemetery | 4 x 6 | iron fence and gate; headstones placed by the sim |
+| Workplace "Corner Store", "Clinic", "Newspaper" | 1300 x 1100 | storefront | 2 x 4, 2-3 storeys | brick, shopfront glass, sign band, awning |
+| Workplace "Diner" | 1300 x 1100 | diner | 2 x 4, 1 storey | chrome, rounded corners, ribbon windows, rooftop neon |
+| Workplace "Lumber Mill", "Auto Shop" | 1300 x 1100 | workshop | 3 x 4, 1 storey | barn-like shed, roller doors |
 | (dressing) | - | church | 5 x 3 | stone nave, steeple, lancets; not a sim building, lives in our Wren Street sub-level |
 
 ## Modules

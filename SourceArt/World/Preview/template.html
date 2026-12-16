@@ -2058,8 +2058,8 @@ function timeSkip(forceYears) {
   if (fromW >= E.empty_lot - 0.5) { rebuilt = true; toW = 2 + Math.random() * 12; }
   else toW = Math.min(100, fromW + years * (0.75 + Math.random() * 0.45));
   const cur = S.grade === 'echo' ? S.lastGrade : S.grade;
-  // grades.json selection: the grade whose gap_years band holds the gap (first match, upper bound inclusive).
-  const band = (GRADES.grades || []).find(g => g.gap_years && years > g.gap_years[0] - (g.gap_years[0] <= 2 ? 1 : 0) && years <= g.gap_years[1]);
+  // grades.json selection: the grade whose gap_years band holds the gap (both ends inclusive).
+  const band = (GRADES.grades || []).find(g => g.gap_years && years >= g.gap_years[0] && years <= g.gap_years[1]);
   const nextGrade = band ? band.id : GRADE_LIST[(GRADE_LIST.indexOf(cur) + 1) % GRADE_LIST.length];
   SK = { t0: performance.now(), years, fromW, toW, rebuilt, gFrom: gradeCur, gTo: gradeVals(nextGrade), nextGrade, applied: false, rnd: mulberry(Date.now() >>> 0) };
   wantSnap = true; ui.skip.disabled = true; ui.wear.disabled = true;

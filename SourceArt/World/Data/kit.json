@@ -1,5 +1,5 @@
 {
-  "_doc": "Modular building kit contract. Units: centimetres, UE axes (X forward/out of the facade, Y right along the facade, Z up). Every module's pivot is bottom-left-back on the grid. Meshes are generated as placeholders by WorldArt/Tools/kitgen and later replaced by hand-made Nanite meshes with the same names, sizes, pivots and material slots, so recipes never change.",
+  "_doc": "Modular building kit contract. Units: centimetres, UE axes (X forward/out of the facade, Y right along the facade, Z up). Every module's pivot is bottom-left-back on the grid. Meshes are generated as placeholders by SourceArt/World/Tools/kitgen and later replaced by hand-made Nanite meshes with the same names, sizes, pivots and material slots, so recipes never change.",
   "grid": {
     "cell": 300,
     "snap": 50,
@@ -258,7 +258,7 @@
     {
       "id": "SM_Porch_1x1",
       "size": [
-        240,
+        200,
         300,
         300
       ],
@@ -413,11 +413,11 @@
     }
   ],
   "recipes": {
-    "_doc": "Footprint in grid cells (x deep, y wide). 'facade' lists front-wall modules left to right per storey. Builders mirror/vary with the building's seed. Colour choice: 'siding_pick' etc. name a palette group in art_tokens.json; pick = seeded by building id.",
+    "_doc": "Footprint in grid cells [x deep, y wide] in module space; in the actor, 'wide' runs along actor X and 'deep' along actor Y (facade faces -Y). Body + the deepest front extra (porch 200, portico 240, awning or steps 120; steps sit inside a porch or portico) + 50 cm yard each side must fit assembly.lot_footprints_cm (tested in Tools/tests). Builders mirror/vary with the building's seed. Colour choice: 'siding_pick' etc. name a palette group in art_tokens.json; pick = seeded by building id.",
     "house": {
       "footprint": [
         2,
-        3
+        2
       ],
       "storeys": [
         1,
@@ -426,12 +426,10 @@
       "facade": [
         [
           "SM_Wall_Window_1x1",
-          "SM_Wall_Door_1x1",
-          "SM_Wall_Window_1x1"
+          "SM_Wall_Door_1x1"
         ],
         [
           "SM_Wall_Window_1x1",
-          "SM_Wall_Solid_1x1",
           "SM_Wall_Window_1x1"
         ]
       ],
@@ -451,11 +449,11 @@
         "shingle",
         "terracotta"
       ],
-      "_fit": "600 x 900 body + 240 porch inside the 900 x 900 lot"
+      "_fit": "600 x 600 body + 200 porch (steps inside it) = 800 deep, 50 cm yard front and back, in the 900 x 900 lot. Wider houses come from L-plans and side wings in the final kit."
     },
     "storefront": {
       "footprint": [
-        3,
+        2,
         4
       ],
       "storeys": [
@@ -517,8 +515,8 @@
     },
     "school": {
       "footprint": [
-        4,
-        6
+        3,
+        5
       ],
       "storeys": [
         2,
@@ -527,13 +525,11 @@
       "facade": [
         [
           "SM_Wall_Window_1x1",
-          "SM_Wall_Window_1x1",
           "SM_Portico",
           "SM_Wall_Window_1x1",
           "SM_Wall_Window_1x1"
         ],
         [
-          "SM_Wall_Window_1x1",
           "SM_Wall_Window_1x1",
           "SM_Wall_Window_1x1",
           "SM_Wall_Window_1x1",
@@ -547,7 +543,8 @@
         "SM_Steps_1x1",
         "flagpole"
       ],
-      "wall_layer": "brick"
+      "wall_layer": "brick",
+      "_fit": "1500 x 900 body + 240 portico (steps inside) in the 1800 x 1300 lot. The portico spans 2 cells."
     },
     "church": {
       "footprint": [
@@ -582,8 +579,8 @@
     },
     "cemetery": {
       "footprint": [
-        6,
-        5
+        4,
+        6
       ],
       "storeys": [
         0,
@@ -600,8 +597,8 @@
     },
     "town_hall": {
       "footprint": [
-        4,
-        5
+        3,
+        4
       ],
       "storeys": [
         2,
@@ -610,12 +607,10 @@
       "facade": [
         [
           "SM_Wall_Window_1x1",
-          "SM_Wall_Window_1x1",
           "SM_Portico",
           "SM_Wall_Window_1x1"
         ],
         [
-          "SM_Wall_Window_1x1",
           "SM_Wall_Window_1x1",
           "SM_Wall_Window_1x1",
           "SM_Wall_Window_1x1",
@@ -633,7 +628,8 @@
         "slate",
         "copper_new"
       ],
-      "_note": "Records live here (sim RecordKind). The clock cupola is a survivor object."
+      "_note": "Records live here (sim RecordKind). The clock cupola is a survivor object.",
+      "_fit": "1200 x 900 body + 240 portico in the 1700 x 1400 lot."
     },
     "workshop": {
       "footprint": [
@@ -657,7 +653,7 @@
         "SM_Chimney"
       ],
       "wall_layer": "siding",
-      "_note": "Barn-like shed for Workshop / Sawmill / Farm Cooperative; door variant 'double' as roller doors."
+      "_note": "Barn-like shed for Lumber Mill / Auto Shop; door variant 'double' as roller doors."
     }
   },
   "assembly": {
@@ -690,15 +686,15 @@
       "TownHall": "town_hall",
       "Cemetery": "cemetery",
       "Workplace": {
-        "General Store": "storefront",
-        "Newspaper": "storefront",
+        "Corner Store": "storefront",
         "Clinic": "storefront",
-        "Tavern": "diner",
-        "Workshop": "workshop",
-        "Sawmill": "workshop",
-        "Farm Cooperative": "workshop"
+        "Newspaper": "storefront",
+        "Diner": "diner",
+        "Lumber Mill": "workshop",
+        "Auto Shop": "workshop"
       }
     },
-    "not_sim_buildings": "church (and the street itself) are town dressing in the World art sub-level of Wren Street, not sim buildings."
+    "not_sim_buildings": "church (and the street itself) are town dressing in the World art sub-level of Wren Street, not sim buildings.",
+    "_workplace_names": "Keys are the sim's workplace names (Config/defaults.json 'workplaces'). An unknown name falls back to storefront."
   }
 }
