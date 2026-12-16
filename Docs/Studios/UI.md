@@ -459,6 +459,15 @@ Colour-safe palettes (deuteranopia, protanopia, tritanopia) keep pencil < ink
 - **Creator credit** is exactly "Apoth/TP" (`UIHSettings::CreatorCredit`,
   shown on the title screen).
 
+### Type names (UHT is case-insensitive)
+
+UHT treats `EIhNeed` and `EIHNeed` as the same type, and our `Ih` prefix
+differs from the other modules' `IH` only by case. Before adding a UCLASS,
+USTRUCT, UENUM or dynamic delegate, check that no `IH` type has the same name
+ignoring case. Clashes found so far were renamed with `IhUI`:
+`EIhUINeed` (was `EIhNeed`, clashed with Gameplay) and `FIhUIOnBirthChoice`
+(was `FIhOnBirthChoice`, clashed with Slice's `FIHOnBirthChoice`).
+
 ## 10. Known gaps
 
 - The UE module has never been compiled here (no engine in this environment).

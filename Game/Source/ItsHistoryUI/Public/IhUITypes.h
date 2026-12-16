@@ -13,7 +13,7 @@
 #include "IhUITypes.generated.h"
 
 UENUM(BlueprintType)
-enum class EIhNeed : uint8 { Hunger, Energy, Hygiene, Social, Fun, Purpose };
+enum class EIhUINeed : uint8 { Hunger, Energy, Hygiene, Social, Fun, Purpose };
 
 UENUM(BlueprintType)
 enum class EIhRelation : uint8 { Parent, Child, Partner, Sibling, Friend, Crush, Rival, Enemy, Acquaintance };
@@ -76,7 +76,7 @@ struct ITSHISTORYUI_API FIhNeedVM
 {
 	GENERATED_BODY()
 
-	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhNeed Need = EIhNeed::Hunger;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhUINeed Need = EIhUINeed::Hunger;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Label;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") float Value = 1.f;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bCritical = false;

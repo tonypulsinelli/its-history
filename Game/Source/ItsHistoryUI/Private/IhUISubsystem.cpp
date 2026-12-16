@@ -1188,7 +1188,7 @@ void UIhUISubsystem::RebuildHud()
 	for (int32 i = 0; i < 6; ++i)
 	{
 		FIhNeedVM& N = H.Needs.AddDefaulted_GetRef();
-		N.Need = static_cast<EIhNeed>(i);
+		N.Need = static_cast<EIhUINeed>(i);
 		N.Label = NeedLabels[i];
 		N.Value = Needs[i];
 		N.bCritical = Needs[i] < 0.2f;
