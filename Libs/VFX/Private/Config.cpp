@@ -275,6 +275,7 @@ std::string dumpConfig(const Config& c) {
   o.kv("puff_life_sec", num(b.puffLifeSec));
   o.kv("rise_cm_per_sec", num(b.riseCmPerSec));
   o.kv("out_cm_per_sec", num(b.outCmPerSec));
+  o.kv("wind_carry_cm_per_sec", num(b.windCarryCmPerSec));
   o.kv("start_scale", num(b.startScale));
   o.kv("end_scale", num(b.endScale));
   o.kv("alpha", num(b.alpha));

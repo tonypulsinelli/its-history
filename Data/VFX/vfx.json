@@ -405,6 +405,7 @@
     "puff_life_sec": 1.6,
     "rise_cm_per_sec": 6,
     "out_cm_per_sec": 35,
+    "wind_carry_cm_per_sec": 60,
     "start_scale": 0.04,
     "end_scale": 0.22,
     "alpha": 0.32,

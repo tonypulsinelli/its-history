@@ -84,6 +84,7 @@ struct BreathDef {
   double puffLifeSec = 1.6;
   double riseCmPerSec = 6.0;
   double outCmPerSec = 35.0;  // pushed forward from the mouth
+  double windCarryCmPerSec = 60.0; // world-space drift at wind 1 (the caller applies it with Puff::age)
   double startScale = 0.04, endScale = 0.22;
   double alpha = 0.32;
   int puffsPerBreath = 3;

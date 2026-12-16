@@ -268,6 +268,7 @@ void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, 
     const double k = age / life; // 0 born .. 1 gone
     const uint64_t h = hashCombine(buildingId, uint64_t(j) + 77);
     Puff p;
+    p.age = age;
     // Rise slows as the puff cools; wind carries it more as it rises.
     p.z = s.riseCmPerSec * age * (1.0 - 0.45 * k);
     const double sway = 18.0 * sin(kTwoPi * (0.15 * t + u(h, 1)));
@@ -279,8 +280,7 @@ void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, 
   }
 }
 
-void breathPuffs(const Config& c, double intensity, uint64_t personId, double t,
-                 double windX, double windY, std::vector<Puff>& out) {
+void breathPuffs(const Config& c, double intensity, uint64_t personId, double t, std::vector<Puff>& out) {
   out.clear();
   const BreathDef& b = c.breath;
   if (intensity <= 0.0 || b.periodSec <= 0.0 || b.puffsPerBreath <= 0) return;
@@ -292,8 +292,9 @@ void breathPuffs(const Config& c, double intensity, uint64_t personId, double t,
     if (age < 0.0 || age > b.puffLifeSec) continue;
     const double k = age / b.puffLifeSec;
     Puff p;
-    p.x = b.outCmPerSec * age * (1.0 - 0.5 * k) + windX * 60.0 * age;
-    p.y = windY * 60.0 * age;
+    p.age = age;
+    p.x = b.outCmPerSec * age * (1.0 - 0.5 * k);
+    p.y = 0.0;
     p.z = b.riseCmPerSec * age;
     p.scale = lerp(b.startScale, b.endScale, k);
     p.alpha = b.alpha * clamp01(intensity) * smoothstep(0.0, 0.1, k) * (1.0 - smoothstep(0.35, 1.0, k));

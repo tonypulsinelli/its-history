@@ -41,6 +41,16 @@ static uint64_t golden() {
     std::vector<Puff> puffs;
     smokePuffs(c, sm, m.buildingId, s * 3.3, puffs);
     for (const Puff& p : puffs) { mixd(p.x); mixd(p.z); mixd(p.scale); mixd(p.alpha); }
+    // Newer paths: drift, breath, dying.
+    Scene w = sc;
+    w.season = 3.4; w.weather.snow = 0.0; w.weather.snowCover = 0.2 + s * 0.05; w.weather.wind = 0.4 + s * 0.04;
+    w.hour = s * 1.5; w.weather.hasAirTemp = (s % 2) == 0; w.weather.airTempC = 8.0 - s;
+    const Ambient aw = evaluateAmbient(c, w);
+    mixd(aw.breath); h = hashCombine(h, uint64_t(aw.fields[int(Kind::Drift)].count));
+    breathPuffs(c, aw.breath, uint64_t(s), s * 0.77, puffs);
+    for (const Puff& p : puffs) { mixd(p.x); mixd(p.z); mixd(p.scale); mixd(p.alpha); mixd(p.age); }
+    const TimeSkipLayer dl = evaluateDying(c, s / 15.0, (s % 3) == 0);
+    mixd(dl.ambientScale); h = hashCombine(h, uint64_t(dl.emberCount));
   }
   return h;
 }

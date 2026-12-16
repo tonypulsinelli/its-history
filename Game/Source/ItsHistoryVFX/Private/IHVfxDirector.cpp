@@ -126,6 +126,14 @@ void AIHVfxDirector::HandleDyingFrame(float Alpha)
 
 void AIHVfxDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
+	if (UWorld* World = GetWorld())
+	{
+		if (UIHCinematicsSubsystem* Cine = World->GetSubsystem<UIHCinematicsSubsystem>())
+		{
+			Cine->OnSkipFrame.RemoveAll(this);
+			Cine->OnDyingFrame.RemoveAll(this);
+		}
+	}
 	for (TPair<TWeakObjectPtr<AActor>, FEchoState>& E : Echoes) ClearEcho(E.Value);
 	Echoes.Reset();
 	Super::EndPlay(Reason);
@@ -299,7 +307,12 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	bWasSkipping = bSkipping;
 
 	ihv::TimeSkipLayer L;
-	const bool bDying = !bSkipping && GetWorld()->GetRealTimeSeconds() - DyingAt < 0.25;
+	// Hold the last dying layer for the whole Dying phase (and its frames), so the
+	// world doesn't snap back between the last dying frame and the first skip frame.
+	const UIHSimSubsystem* PhaseSim = UIHSimSubsystem::Get(this);
+	const bool bDyingPhase = PhaseSim && PhaseSim->GetPhase() == EIHPhase::Dying;
+	const bool bDying = !bSkipping && DyingAt > -50.0 && (bDyingPhase || GetWorld()->GetRealTimeSeconds() - DyingAt < 0.25);
+	if (!bDying && !bDyingPhase && !bSkipping && GetWorld()->GetRealTimeSeconds() - DyingAt >= 0.25) DyingAt = -100.0;
 	if (bSkipping)
 	{
 		ihv::SkipFrame F;
@@ -605,11 +618,12 @@ int32 AIHVfxDirector::UpdateBreath(const FMoment& M, double Time, double Breath)
 			P->GetActorBounds(true, Origin, Extent);
 			const FVector Fwd = P->GetActorForwardVector();
 			const FVector Mouth = FVector(Loc.X, Loc.Y, Origin.Z + Extent.Z - 14.0) + Fwd * 12.0;
-			ihv::breathPuffs(C, Breath, uint64(P->GetSimId()) + 77, Time, Wx, Wy, Puffs);
+			ihv::breathPuffs(C, Breath, uint64(P->GetSimId()) + 77, Time, Puffs);
 			for (const ihv::Puff& B : Puffs)
 			{
-				// x is "out of the mouth": along the character's forward.
-				const FVector At = Mouth + Fwd * B.x + FVector(0.0, B.y, B.z);
+				// x is "out of the mouth" along the character's forward; wind drift is world-space.
+				const FVector Drift = FVector(Wx, Wy, 0.0) * (C.breath.windCarryCmPerSec * B.age);
+				const FVector At = Mouth + Fwd * B.x + FVector(0.0, 0.0, B.z) + Drift;
 				const FRotator Face = FRotator(-90.0, (M.Camera - At).Rotation().Yaw, 0.0);
 				Xf.Add(FTransform(Face, At, FVector(B.scale)));
 				Col.Add(ToLinear(Colour, B.alpha));

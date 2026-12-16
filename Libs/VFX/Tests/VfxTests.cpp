@@ -375,11 +375,11 @@ static void testDriftAndBreath() {
   std::vector<Puff> puffs;
   int seen = 0;
   for (int i = 0; i < 60; ++i) {
-    breathPuffs(c, 1.0, 42, i * 0.1, 0.0, 0.0, puffs);
-    for (const Puff& p : puffs) { CHECK(p.alpha <= c.breath.alpha + 1e-12); CHECK(p.x >= 0.0); ++seen; }
+    breathPuffs(c, 1.0, 42, i * 0.1, puffs);
+    for (const Puff& p : puffs) { CHECK(p.alpha <= c.breath.alpha + 1e-12); CHECK(p.x >= 0.0); CHECK(p.y == 0.0); CHECK(p.age >= 0.0); ++seen; }
   }
   CHECK(seen > 0);
-  breathPuffs(c, 0.0, 42, 1.0, 0.0, 0.0, puffs);
+  breathPuffs(c, 0.0, 42, 1.0, puffs);
   CHECK(puffs.empty());
 }
 

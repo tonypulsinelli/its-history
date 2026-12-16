@@ -138,15 +138,17 @@ Smoke evaluateSmoke(const Config& c, const SmokeInput& in);
 // swells and fades. `out` is cleared first.
 struct Puff {
   double x = 0.0, y = 0.0, z = 0.0; // offset from the chimney top, cm
+  double age = 0.0;                 // seconds since this puff was born
   double scale = 1.0;               // UE quad scale (1 = 100 cm)
   double alpha = 0.0;
 };
 void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, std::vector<Puff>& out);
 
 // Breath fog on one person (Ambient::breath as intensity): a small puff each
-// breath from the mouth (offsets relative to the head), drifting with the wind.
-void breathPuffs(const Config& c, double intensity, uint64_t personId, double t,
-                 double windX, double windY, std::vector<Puff>& out);
+// breath from the mouth. Puff::x is "out of the mouth" along the person's
+// facing, z is up; y stays 0. Wind drift is world-space, so the caller adds
+// it (windCarry * age, see BreathDef::windCarryCmPerSec and breathAge).
+void breathPuffs(const Config& c, double intensity, uint64_t personId, double t, std::vector<Puff>& out);
 
 // ---- Time-skip layer ------------------------------------------------------------
 
