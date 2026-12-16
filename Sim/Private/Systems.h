@@ -17,7 +17,11 @@ Traits randomTraits(World& w);
 PersonId spawnPerson(World& w, Sex sex, Day birthDay, const std::string& lastName, HouseholdId hh);
 PersonId giveBirth(World& w, PersonId mother);
 void kill(World& w, PersonId p, const std::string& cause);
-void weeklyLife(World& w);
+void dailyLife(World& w);      // births on the due day, illness and accidents
+void weeklyViolence(World& w); // feuds that turn deadly
+double medicineUse(const World& w, const Person& p);
+double annualIllnessRisk(const World& w, const Person& p);
+void killBy(World& w, PersonId victim, PersonId killer, const std::string& cause, bool intentional);
 bool npcWantsChild(const World& w, const Person& p);
 int desiredChildren(const World& w, const Person& p);
 
@@ -65,6 +69,8 @@ void checkExtinction(World& w);
 void onIncarnated(World& w, PersonId child);
 void onPlayerLifeEnded(World& w, PersonId dead);
 bool isPastSelf(const World& w, SoulId s, PersonId p);
+void drawOmens(World& w, PersonId child);
+void weeklyOmens(World& w);
 
 } // namespace sys
 } // namespace ih

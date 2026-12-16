@@ -1,5 +1,7 @@
 # IT'S HISTORY — simulation core
 
+**Game created by Apoth/TP.**
+
 The engine-independent heart of *It's History* (working title): a town that lives
 on for centuries, a player who lives one life at a time in it, and a soul that
 comes back 2 to 80 years later to find what the last life left behind.
@@ -14,7 +16,7 @@ headlessly and drops into an Unreal Engine 5 module unchanged (see
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
-./build/its_history_tests                      # 20 test cases
+./build/its_history_tests                      # 27 test cases
 ./build/its_history_runner --seed 1 --lives 4  # play four lives, print the history
 ```
 
@@ -33,9 +35,17 @@ Runner options:
 | `--verbose` | List every event of each life. |
 
 Sample output without building: [Docs/sample-run-mixed.txt](Docs/sample-run-mixed.txt)
-(an ordinary life, a "Your Own Father" loop, a saboteur life, a family life) and
-[Docs/sample-run-saboteur.txt](Docs/sample-run-saboteur.txt) (two lives of
+(a family life; a "Your Own Father" loop; the son that life was reborn as, living as a saboteur; another family life) and
+[Docs/sample-run-saboteur.txt](Docs/sample-run-saboteur.txt) (lives of
 sabotage that end in Extinction).
+
+What the core covers: a seeded town (people, traits, households, jobs, school,
+buildings that wear down), daily births, illness, medicine, accidents and
+killings, the 2 to 80 year time-skip, reincarnation, knowledge gating, legacy
+(memories, stories, records, headstones), long-term town culture, causal loops
+(Your Own Father: die on your child's birth day), omens published in the
+Almanac that unlock choosing your next birth, and life-length presets for
+12 to 24 real hours per life. Details: [Docs/SIMULATION.md](Docs/SIMULATION.md).
 
 ## Layout
 
@@ -47,3 +57,7 @@ Tests/                   dependency-free unit tests
 Config/                  defaults.json (every tunable) and an example override
 Docs/SIMULATION.md       how the simulation works and how to extend it
 ```
+
+## Credits
+
+Game creator: **Apoth/TP**.

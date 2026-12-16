@@ -89,18 +89,88 @@ void yearlyCulture(World& w) {
   w.thisYear = YearCounters{};
 }
 
-static void checkHomeAgain(World& w, SoulId sid) {
+static bool livesInPastHome(const World& w, SoulId sid) {
   const Soul& s = w.soul(sid);
-  if (s.current == kNone) return;
+  if (s.current == kNone) return false;
   const Person& p = w.person(s.current);
-  if (p.household == kNone) return;
-  const BuildingId home = w.household(p.household).home;
-  if (home == kNone) return;
+  if (p.household == kNone) return false;
+  const BuildingId home = w.households[size_t(p.household)].home;
+  if (home == kNone) return false;
   for (const auto& h : s.homes)
-    if (h.building == home && h.generation == w.building(home).generation && h.incarnation != s.current) {
-      grant(w, sid, "Home Again");
-      return;
+    if (h.building == home && h.generation == w.building(home).generation && h.incarnation != s.current) return true;
+  return false;
+}
+
+static void checkHomeAgain(World& w, SoulId sid) {
+  if (livesInPastHome(w, sid)) grant(w, sid, "Home Again");
+}
+
+void drawOmens(World& w, PersonId child) {
+  const auto& rc = w.cfg.rebirthChoice;
+  Soul& s = w.soul(w.person(child).soul);
+  s.omens.clear();
+  s.almanac = kNone;
+  if (!rc.enabled || rc.omenPool.empty() || rc.omensPerLife <= 0) return;
+  std::vector<int> pool;
+  for (size_t i = 0; i < rc.omenPool.size(); ++i) pool.push_back(int(i));
+  std::vector<FactId> facts;
+  std::string text = "THE ALMANAC, " + w.yearLabel() + "\nSigns for the one who came back this year:";
+  for (int k = 0; k < rc.omensPerLife && !pool.empty(); ++k) {
+    const int pick = w.rng.range(0, int(pool.size()) - 1);
+    const int def = pool[size_t(pick)];
+    pool.erase(pool.begin() + pick);
+    s.omens.push_back(OmenState{def, false});
+    const std::string& omen = rc.omenPool[size_t(def)].text;
+    text += "\n- " + omen;
+    facts.push_back(w.addFact(FactKind::Omen, 0.1, "The Almanac's sign: " + omen, {}, s.id));
+  }
+  text += "\nShould every sign come to pass, the next door is yours to choose.";
+  s.almanac = w.addRecord(RecordKind::Almanac, kNone, kNone, w.townHall, text, facts);
+}
+
+static bool omenMet(const World& w, const Soul& s, const OmenDef& o) {
+  const Person& p = w.person(s.current);
+  const auto& sc = w.cfg.social;
+  if (o.kind == "friends" || o.kind == "enemy") {
+    int friends = 0;
+    for (PersonId c : w.contacts(p.id)) {
+      if (!w.person(c).alive()) continue;
+      const Opinion* mine = w.opinion(p.id, c);
+      const Opinion* theirs = w.opinion(c, p.id);
+      if (!mine || !theirs) continue;
+      if (o.kind == "enemy" && mine->affinity <= sc.enemyThreshold && theirs->affinity <= sc.enemyThreshold) return true;
+      if (mine->affinity >= sc.friendThreshold && theirs->affinity >= sc.friendThreshold) ++friends;
     }
+    return o.kind == "friends" && friends >= o.param;
+  }
+  if (o.kind == "married") return p.married;
+  if (o.kind == "child") return int(p.children.size()) >= std::max(1, o.param);
+  if (o.kind == "age") return p.ageYears(w.today) >= o.param;
+  if (o.kind == "diaries") return s.life.diariesWritten >= o.param;
+  if (o.kind == "past_headstone") return s.life.pastHeadstonesVisited > 0;
+  if (o.kind == "past_record") return s.life.pastRecordsRead > 0;
+  if (o.kind == "past_story") return s.life.pastStoriesHeard > 0;
+  if (o.kind == "home_again") return livesInPastHome(w, s.id);
+  return false;
+}
+
+void weeklyOmens(World& w) {
+  if (w.playerSoul == kNone || w.runState != RunState::Alive) return;
+  Soul& s = w.soul(w.playerSoul);
+  if (s.current == kNone || s.omens.empty() || s.rebirthChoiceUnlocked) return;
+  bool all = true;
+  for (auto& o : s.omens) {
+    if (!o.met && omenMet(w, s, w.cfg.rebirthChoice.omenPool[size_t(o.def)])) {
+      o.met = true;
+      w.addFact(FactKind::Omen, 0.0, "A sign came to pass: " + w.cfg.rebirthChoice.omenPool[size_t(o.def)].text,
+                {s.current}, s.id);
+    }
+    all = all && o.met;
+  }
+  if (all) {
+    s.rebirthChoiceUnlocked = true;
+    w.addFact(FactKind::Omen, 0.0, "Every sign of this life has come to pass. Next time, you choose.", {s.current}, s.id);
+  }
 }
 
 void onIncarnated(World& w, PersonId child) {
@@ -110,6 +180,7 @@ void onIncarnated(World& w, PersonId child) {
     const BuildingId home = w.household(p.household).home;
     s.homes.push_back(HomeRef{home, w.building(home).generation, child});
   }
+  drawOmens(w, child);
   checkHomeAgain(w, p.soul);
 }
 

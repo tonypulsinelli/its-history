@@ -67,6 +67,7 @@ static void incarnate(World& w, PersonId child) {
   s.incarnations.push_back(child);
   s.lastGapYears = plan.previous == kNone ? 0 : (w.today - plan.deathDay) / kDaysPerYear;
   s.lastCausalRule = plan.causalRule;
+  s.lastBirthChosen = plan.chosenByPlayer;
   s.life = LedgerTotals{};
   w.rebirth = RebirthPlan{};
   w.runState = RunState::Alive;
@@ -94,6 +95,8 @@ void onPlayerDeath(World& w, PersonId deadId) {
   plan.active = true;
   plan.soul = s.id;
   plan.previous = deadId;
+  plan.choiceUnlocked = s.rebirthChoiceUnlocked;
+  s.rebirthChoiceUnlocked = false;
   plan.deathDay = w.today;
   w.runState = RunState::Afterlife;
 
@@ -189,7 +192,11 @@ void weeklyAfterlife(World& w) {
     if (!m.alive() || m.pregnancyDue == kNone) plan.chosenMother = kNone;
   }
   if (plan.chosenMother == kNone && w.today > plan.latestBirth) {
-    // Nobody to be born as, up to the cap: the run ends.
+    // Nobody to be born as, up to the cap: the run ends. The soul can no longer
+    // return, but a dwindling town plays out its last years unseen first, so
+    // checkExtinction can still settle whether it died out.
+    if (w.population() > 0 && w.today < plan.latestBirth + w.cfg.achievements.extinctionEpilogueYears * kDaysPerYear)
+      return;
     w.runState = RunState::Ended;
     w.runEnd = RunEnd::NoBirths;
     plan.active = false;
@@ -207,8 +214,28 @@ void weeklyAfterlife(World& w) {
       candidates.push_back(id);
       weights.push_back(candidateWeight(w, s, id));
     }
-    const int pick = w.rng.weighted(weights);
-    if (pick >= 0) plan.chosenMother = candidates[size_t(pick)];
+    // Omens fulfilled: the player picks among the likeliest few. Wait (up to one
+    // birth window past the gap) for a full set of choices to be expecting.
+    if (plan.choiceUnlocked && w.agent && int(candidates.size()) < w.cfg.rebirthChoice.choices &&
+        w.today < plan.earliestBirth + window && w.today < plan.latestBirth)
+      return;
+    if (plan.choiceUnlocked && w.agent && !candidates.empty()) {
+      std::vector<size_t> order(candidates.size());
+      for (size_t i = 0; i < order.size(); ++i) order[i] = i;
+      std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return weights[a] > weights[b]; });
+      std::vector<PersonId> offered;
+      for (size_t i = 0; i < order.size() && int(offered.size()) < w.cfg.rebirthChoice.choices; ++i)
+        offered.push_back(candidates[order[i]]);
+      const int choice = w.agent->chooseBirth(w, offered);
+      if (choice >= 0 && choice < int(offered.size())) {
+        plan.chosenMother = offered[size_t(choice)];
+        plan.chosenByPlayer = true;
+      }
+    }
+    if (plan.chosenMother == kNone) {
+      const int pick = w.rng.weighted(weights);
+      if (pick >= 0) plan.chosenMother = candidates[size_t(pick)];
+    }
   }
 }
 

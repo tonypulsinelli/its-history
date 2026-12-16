@@ -278,6 +278,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
   v.obj("town", [&] {
     auto& t = c.town;
     v.f("startYear", t.startYear);
+    v.f("yearPrefix", t.yearPrefix);
     v.f("initialHouseholds", t.initialHouseholds);
     v.f("houses", t.houses);
     v.f("maxHouses", t.maxHouses);
@@ -441,6 +442,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     auto& a = c.achievements;
     v.f("extinctionMinPlayerShare", a.extinctionMinPlayerShare);
     v.f("extinctionWindowYears", a.extinctionWindowYears);
+    v.f("extinctionEpilogueYears", a.extinctionEpilogueYears);
     v.f("extinctionMinFailedBonds", a.extinctionMinFailedBonds);
     v.f("dynastyShare", a.dynastyShare);
     v.f("legendHops", a.legendHops);
@@ -461,9 +463,56 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("sabotageBreakupChance", p.sabotageBreakupChance);
     v.f("sabotageRepeatResistance", p.sabotageRepeatResistance);
   });
+  v.obj("health", [&] {
+    auto& h = c.health;
+    v.f("frailtyEffect", h.frailtyEffect);
+    v.f("medicineEffect", h.medicineEffect);
+    v.f("npcMedicineBase", h.npcMedicineBase);
+    v.f("npcMedicineScale", h.npcMedicineScale);
+    v.f("noClinicMedicineFactor", h.noClinicMedicineFactor);
+    v.f("playerMedicineDays", h.playerMedicineDays);
+    v.f("accidentPerYear", h.accidentPerYear);
+    v.f("accidentCausedByOtherShare", h.accidentCausedByOtherShare);
+    v.f("violenceThreshold", h.violenceThreshold);
+    v.f("violencePerEnemyPerYear", h.violencePerEnemyPerYear);
+    v.f("killingOpinionHit", h.killingOpinionHit);
+  });
+  v.obj("rebirthChoice", [&] {
+    auto& r = c.rebirthChoice;
+    v.f("enabled", r.enabled);
+    v.f("omensPerLife", r.omensPerLife);
+    v.f("choices", r.choices);
+    v.template arr<OmenDef>("omenPool", r.omenPool, [&](OmenDef& d) {
+      v.f("id", d.id);
+      v.f("kind", d.kind);
+      v.f("param", d.param);
+      v.f("text", d.text);
+    });
+  });
+  v.obj("pacing", [&] {
+    auto& p = c.pacing;
+    v.f("referenceLifeYears", p.referenceLifeYears);
+    v.f("defaultPreset", p.defaultPreset);
+    v.template arr<PacePreset>("presets", p.presets, [&](PacePreset& d) {
+      v.f("name", d.name);
+      v.f("realHoursPerLife", d.realHoursPerLife);
+    });
+  });
 }
 
 } // namespace
+
+double realSecondsPerSimDay(const SimConfig& cfg, const std::string& preset) {
+  const auto& pc = cfg.pacing;
+  double hours = 18.0;
+  bool found = false;
+  for (const auto& p : pc.presets)
+    if (p.name == preset) { hours = p.realHoursPerLife; found = true; }
+  if (!found)
+    for (const auto& p : pc.presets)
+      if (p.name == pc.defaultPreset) hours = p.realHoursPerLife;
+  return hours * 3600.0 / (pc.referenceLifeYears * kDaysPerYear);
+}
 
 bool applyConfigJson(const std::string& json, SimConfig& cfg, std::string& error) {
   JVal root;

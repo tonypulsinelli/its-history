@@ -18,6 +18,7 @@ struct Traits {
   double conscientiousness = 0.5;
   double romanticism = 0.5; // drive to court and bond
   double familyDesire = 0.5;
+  double frailty = 0.5;     // propensity to get diseases
 };
 
 // One fact a character holds, and how they learned it.
@@ -48,6 +49,8 @@ struct Person {
   Day deathDay = kNone;
   std::string causeOfDeath;
   bool suicide = false; // the player chose to end this life
+  PersonId killedBy = kNone; // someone else caused this death (accident or violence)
+  Day medicineUntil = kNone; // the player is taking medicine until this day
   bool emigrated = false;
   Traits traits;
 
@@ -161,6 +164,14 @@ struct LedgerTotals {
   int childrenTotal = 0;
   int diariesWritten = 0;
   int slips = 0;
+  int pastHeadstonesVisited = 0;
+  int pastRecordsRead = 0;
+  int pastStoriesHeard = 0;
+};
+
+struct OmenState {
+  int def = -1; // index into RebirthChoiceConfig::omenPool
+  bool met = false;
 };
 
 struct HomeRef {
@@ -182,6 +193,10 @@ struct Soul {
   std::vector<HomeRef> homes;
   int lastGapYears = 0;
   std::string lastCausalRule;
+  std::vector<OmenState> omens;     // this life's omens
+  RecordId almanac = kNone;         // where this life's omens are written
+  bool rebirthChoiceUnlocked = false; // earned this life, used at the next rebirth
+  bool lastBirthChosen = false;     // the current life was picked by the player
   bool hasAchievement(const std::string& name) const;
 };
 

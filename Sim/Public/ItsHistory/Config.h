@@ -50,19 +50,23 @@ struct CausalRuleDef {
 };
 
 struct TownConfig {
-  int startYear = 1900;
+  // The era is one blended look (modern with 80s-90s elements), not an advancing
+  // calendar, so years are counted from the town's founding: "Year 1", "Year 34".
+  int startYear = 1;
+  std::string yearPrefix = "Year ";
   int initialHouseholds = 34;
   int houses = 46;
   int maxHouses = 120;
   std::vector<WorkplaceDef> workplaces{
-      {"Farm Cooperative", 20, 0.85, 0.0, 0},
-      {"Sawmill", 12, 1.0, 0.1, 25},
-      {"General Store", 6, 0.95, 0.2, 30},
-      {"Tavern", 5, 0.9, 0.0, 35},
+      {"Hollow Creek Farms", 20, 0.85, 0.0, 0},
+      {"Lumber Mill", 12, 1.0, 0.1, 25},
+      {"Corner Store", 6, 0.95, 0.2, 30},
+      {"Diner", 5, 0.9, 0.0, 35},
       {"Clinic", 4, 1.5, 0.7, 60},
       {"Newspaper", 3, 1.2, 0.6, 70},
-      {"Workshop", 8, 1.1, 0.3, 45},
+      {"Auto Shop", 8, 1.1, 0.3, 45},
   };
+
   int schoolMinChildren = 6; // then the school closes
 };
 
@@ -86,6 +90,34 @@ struct PopulationConfig {
   double emigrationHomelessPerYear = 0.12;
   double emigrationFearPerYear = 0.02;
   double emigrationPovertyPerYear = 0.03;
+};
+
+// Health (Apoth): how long a life lasts depends on medicine, a person's
+// propensity for disease, and accidental or intentional deaths caused by others.
+struct HealthConfig {
+  double frailtyEffect = 1.0;         // illness risk x (1 - effect/2 .. 1 + effect/2) by frailty
+  double medicineEffect = 0.4;        // illness risk cut by this much at full medicine use
+  double npcMedicineBase = 0.3;       // NPC medicine use = base + conscientiousness * scale
+  double npcMedicineScale = 0.5;
+  double noClinicMedicineFactor = 0.4; // medicine is less available when the clinic is closed
+  int playerMedicineDays = 364;       // how long one takeMedicine() keeps you on medicine
+  double accidentPerYear = 0.0015;
+  double accidentCausedByOtherShare = 0.35; // share of accidents someone else caused
+  double violenceThreshold = -0.75;   // mutual hatred at or below this can turn deadly
+  double violencePerEnemyPerYear = 0.004; // scaled up by town fear
+  double killingOpinionHit = 0.5;     // what hearing of a killing does to your view of the killer
+};
+
+// Life-length presets (Apoth): players pick how long a life takes in real time.
+struct PacePreset {
+  std::string name = "Standard";
+  double realHoursPerLife = 18.0;
+};
+
+struct PacingConfig {
+  double referenceLifeYears = 80.0; // a typical full life the presets are sized for
+  std::string defaultPreset = "Standard";
+  std::vector<PacePreset> presets{{"Brisk", 12.0}, {"Standard", 18.0}, {"Unhurried", 24.0}};
 };
 
 struct SocialConfig {
@@ -188,9 +220,10 @@ struct ReincarnationConfig {
   double weightRemembersYou = 1.5;
   double birthWindowYears = 1.0; // pregnancies due within this window are candidates
   std::vector<CausalRuleDef> causalRules{
-      {"own_father", "Your Own Father", true, "parent", "male", 0, 90, {}, true, ""},
+      // Apoth: the father must die on the day the child is born; it skips the gap.
+      {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, ""},
       {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "Childbirth"},
-      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 90, {}, true, ""},
+      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, ""},
   };
 };
 
@@ -211,6 +244,9 @@ struct AchievementConfig {
   double extinctionMinPlayerShare = 0.5; // share of failed bonds you caused
   int extinctionWindowYears = 60;        // "the town's final generations"
   int extinctionMinFailedBonds = 3;
+  // When the run ends because no child was born, the town still plays out (unseen)
+  // for up to this many years, so a dying town can still earn Extinction.
+  int extinctionEpilogueYears = 100;
   double dynastyShare = 0.5;
   int legendHops = 4;
   int ghostTownPopulation = 20;
@@ -218,14 +254,15 @@ struct AchievementConfig {
 };
 
 struct NameConfig {
-  std::vector<std::string> female{"Ada", "Alice", "Anna", "Beatrice", "Clara", "Dora", "Edith", "Elena", "Esther", "Faye",
-                                  "Grace", "Hazel", "Ida", "Iris", "June", "Lena", "Lottie", "Mabel", "Marta", "Maud",
-                                  "Nell", "Opal", "Pearl", "Rose", "Ruth", "Sadie", "Stella", "Vera", "Viola", "Wren"};
-  std::vector<std::string> male{"Abel", "Amos", "Arthur", "Bram", "Calvin", "Cyrus", "Dale", "Eli", "Emmett", "Felix",
-                                "Floyd", "Gus", "Hank", "Homer", "Ira", "Jasper", "Leon", "Milo", "Ned", "Otis",
-                                "Percy", "Ray", "Roy", "Silas", "Tobias", "Vern", "Walt", "Wade", "Wes", "Zeke"};
+  // A mix of names you'd meet in a small town from the 80s to now.
+  std::vector<std::string> female{"Amber", "Angela", "Ashley", "Brittany", "Carly", "Dana", "Denise", "Emma", "Erin", "Gina",
+                                  "Heather", "Jenny", "Jessica", "Kayla", "Kelly", "Kim", "Lisa", "Maya", "Megan", "Michelle",
+                                  "Nicole", "Paige", "Rachel", "Renee", "Sarah", "Shannon", "Stacy", "Tara", "Tina", "Zoe"};
+  std::vector<std::string> male{"Aaron", "Brandon", "Brian", "Chad", "Chris", "Cody", "Corey", "Dale", "Derek", "Dustin",
+                                "Eric", "Gary", "Jake", "Jason", "Jeff", "Josh", "Kevin", "Kyle", "Luis", "Marcus",
+                                "Matt", "Mike", "Nate", "Ryan", "Scott", "Shane", "Travis", "Troy", "Tyler", "Wade"};
   std::vector<std::string> family{"Abernathy", "Bell", "Calloway", "Dunn", "Ellery", "Finch", "Garrow", "Hale",
-                                  "Ives", "Jessop", "Kettle", "Lowry", "Marsh", "Nash", "Orme", "Pike",
+                                  "Ives", "Jessop", "Kettle", "Lowry", "Marsh", "Nash", "Ortiz", "Pike",
                                   "Quill", "Reyes", "Sutter", "Thorne", "Udall", "Vance", "Whitlock", "Yoder"};
 };
 
@@ -238,6 +275,38 @@ struct PlayerConfig {
   // Couples grow wary of rumors: each repeat within a year works less well
   // (effect / (1 + repeats * resistance)).
   double sabotageRepeatResistance = 1.0;
+};
+
+// Rebirth is random, but each life draws a few rare omens (Apoth). Fulfil all
+// of them in that life and you choose your next birth from a few candidates.
+// Every life's omens are written in the Almanac kept at the town hall, so
+// players always have the same in-world way to find them.
+struct OmenDef {
+  std::string id;
+  // What has to happen: friends (param = how many at once), enemy, married,
+  // child, age (param = years), diaries (param = how many), past_headstone,
+  // past_record, past_story, home_again.
+  std::string kind;
+  int param = 0;
+  std::string text;
+};
+
+struct RebirthChoiceConfig {
+  bool enabled = true;
+  int omensPerLife = 4;
+  int choices = 3; // candidate births offered when unlocked
+  std::vector<OmenDef> omenPool{
+      {"beloved", "friends", 8, "Be loved by eight friends at once."},
+      {"sworn_enemy", "enemy", 0, "Make an enemy who would see you buried."},
+      {"vows", "married", 0, "Take vows before the whole town."},
+      {"heir", "child", 3, "Bring three children into the world."},
+      {"old_bones", "age", 80, "See eighty winters."},
+      {"ink", "diaries", 25, "Fill twenty-five diaries with your days."},
+      {"own_grave", "past_headstone", 0, "Stand where your old bones lie."},
+      {"own_hand", "past_record", 0, "Read words written by a hand that was once yours."},
+      {"own_name", "past_story", 0, "Hear yourself spoken of by someone who never met you."},
+      {"old_roof", "home_again", 0, "Sleep again under an old roof."},
+  };
 };
 
 struct SimConfig {
@@ -254,14 +323,21 @@ struct SimConfig {
   AchievementConfig achievements;
   NameConfig names;
   PlayerConfig player;
+  HealthConfig health;
+  PacingConfig pacing;
+  RebirthChoiceConfig rebirthChoice;
 };
 
 // Applies overrides from a JSON document to cfg. Keys mirror the struct
 // fields (e.g. {"romance": {"bondThreshold": 0.65}}). Unknown keys are
 // reported as errors so typos are caught. Returns false on any error.
-bool applyConfigJson(const std::string& json, SimConfig& cfg, std::string& error);
+// Real seconds one simulated day should take for a pacing preset, so a
+// reference life lasts the preset's hours. Unknown names use the default preset.
+IH_API double realSecondsPerSimDay(const SimConfig& cfg, const std::string& preset);
+
+IH_API bool applyConfigJson(const std::string& json, SimConfig& cfg, std::string& error);
 
 // Serializes the full config (all defaults) to JSON, for designers to edit.
-std::string configToJson(const SimConfig& cfg);
+IH_API std::string configToJson(const SimConfig& cfg);
 
 } // namespace ih

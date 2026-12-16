@@ -33,6 +33,8 @@ struct RebirthPlan {
   PersonId forcedNewborn = kNone; // child already born on the death day
   // Normal roll: the chosen pregnancy, once picked.
   PersonId chosenMother = kNone;
+  bool choiceUnlocked = false; // the player picks among candidates (omens met)
+  bool chosenByPlayer = false;
 };
 
 // Per-year counters feeding town culture and the history graph.
@@ -61,7 +63,11 @@ struct WorldStats {
   Day lastBirth = 0;
 };
 
-class World {
+// Declared (and exported) before the class so the friend below matches it.
+class World;
+IH_API uint64_t hashWorld(const World& w);
+
+class IH_API World {
 public:
   SimConfig cfg;
   Rng rng;
@@ -76,8 +82,10 @@ public:
   TownCulture culture;
   double treasury = 0.0;
   BuildingId school = kNone, townHall = kNone, cemetery = kNone;
+  bool clinicOpen = true; // refreshed yearly with the other openings
 
   std::map<uint64_t, Courtship> courtships; // ordered: deterministic iteration
+  std::map<uint64_t, Day> feuds;            // pairs who became enemies (pair key -> day)
   std::vector<FailedBond> failedBonds;
   std::map<uint64_t, Day> lastFailedBond; // pair -> day, so one pair counts once a year
   struct SabotageHeat { int repeats = 0; Day last = 0; };
@@ -119,7 +127,9 @@ public:
   const Soul& soul(SoulId id) const { return souls[size_t(id)]; }
 
   int year() const { return cfg.town.startYear + today / kDaysPerYear; }
-  int yearOf(Day d) const { return cfg.town.startYear + d / kDaysPerYear; }
+  int yearOf(Day d) const { return cfg.town.startYear + (d >= 0 ? d / kDaysPerYear : (d - kDaysPerYear + 1) / kDaysPerYear); }
+  std::string yearLabel(Day d) const { return cfg.town.yearPrefix + std::to_string(yearOf(d)); }
+  std::string yearLabel() const { return yearLabel(today); }
   LifeStage stageOf(const Person& p) const;
   void refreshLiving();
   int population() const { return int(living.size()); }
@@ -158,6 +168,6 @@ private:
   friend uint64_t hashWorld(const World& w);
 };
 
-uint64_t hashWorld(const World& w);
+IH_API uint64_t hashWorld(const World& w);
 
 } // namespace ih

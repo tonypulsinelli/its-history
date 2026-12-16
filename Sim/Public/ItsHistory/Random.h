@@ -6,9 +6,11 @@
 #include <cstdint>
 #include <vector>
 
+#include "ItsHistory/Types.h" // IH_API
+
 namespace ih {
 
-class Rng {
+class IH_API Rng {
 public:
   explicit Rng(uint64_t seed = 0x1234ABCDull) { reseed(seed); }
 
@@ -30,6 +32,6 @@ public:
 };
 
 // Stable 64-bit mix, used for hashing state and deriving sub-seeds.
-uint64_t mix64(uint64_t x);
+IH_API uint64_t mix64(uint64_t x);
 
 } // namespace ih

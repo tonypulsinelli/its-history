@@ -109,10 +109,13 @@ void World::learn(PersonId p, FactId f, KnowledgeSource src) {
   who.knowledge.push_back(KnownFact{f, src, today});
   // Learning of a scandal changes how you see whoever caused it.
   const Fact& fact = facts[size_t(f)];
-  if ((fact.kind == FactKind::Sabotage || fact.kind == FactKind::Insult) && !fact.actors.empty()) {
+  if ((fact.kind == FactKind::Sabotage || fact.kind == FactKind::Insult || fact.kind == FactKind::Killing) &&
+      !fact.actors.empty()) {
     const PersonId culprit = fact.actors[0];
     if (culprit != p && culprit != kNone) {
-      const double hit = fact.kind == FactKind::Sabotage ? cfg.knowledge.scandalOpinionHit : cfg.knowledge.insultOpinionHit;
+      const double hit = fact.kind == FactKind::Sabotage ? cfg.knowledge.scandalOpinionHit
+                         : fact.kind == FactKind::Killing ? cfg.health.killingOpinionHit
+                                                          : cfg.knowledge.insultOpinionHit;
       Opinion& o = touch(p, culprit);
       o.affinity = o.affinity - hit < -1.0 ? -1.0 : o.affinity - hit;
       if (o.familiarity < 0.1) o.familiarity = 0.1;

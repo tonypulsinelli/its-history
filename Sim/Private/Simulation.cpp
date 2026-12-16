@@ -33,13 +33,27 @@ SoulId Simulation::startRun(PlayerAgent* agent) {
   return s.id;
 }
 
-void Simulation::step() {
+void Simulation::stepDay() {
   World& w = *world_;
-  w.today += kDaysPerWeek;
+  w.today += 1;
+  sys::dailyLife(w);
+  if (w.runState == RunState::Alive && w.agent && api_->alive()) w.agent->onDay(*api_);
+  if (w.today % kDaysPerWeek == 0) weekly();
+}
+
+void Simulation::step() {
+  do {
+    stepDay();
+  } while (world_->today % kDaysPerWeek != 0);
+}
+
+void Simulation::weekly() {
+  World& w = *world_;
   w.playerActionsUsed = 0;
   w.refreshLiving();
-  sys::weeklyLife(w);
   if (w.runState == RunState::Alive && w.agent && api_->alive()) w.agent->takeTurn(*api_);
+  sys::weeklyOmens(w);
+  sys::weeklyViolence(w);
   sys::weeklySocial(w);
   sys::weeklyEconomy(w);
   sys::weeklyBuildings(w);
@@ -244,6 +258,8 @@ bool PlayerApi::readRecord(RecordId id) {
     const HouseholdId occ = w.building(at).occupant;
     if (occ != kNone && occ != self().household) return false;
   }
+  if (sys::isPastSelf(w, w.playerSoul, r.author) || sys::isPastSelf(w, w.playerSoul, r.subject))
+    w.soul(w.playerSoul).life.pastRecordsRead++;
   const bool publicRecord = r.location == w.townHall || r.kind == RecordKind::Headstone;
   for (FactId f : r.facts)
     w.learn(self().id, f, publicRecord ? KnowledgeSource::PublicRecord : KnowledgeSource::Read);
@@ -289,7 +305,10 @@ Story PlayerApi::tellStory(PersonId teller, size_t memoryIndex) {
     heard.formedOn = w.today;
     w.person(me).memories.push_back(heard);
   }
-  if (s.wrong && sys::isPastSelf(w, w.playerSoul, subject)) sys::grant(w, w.playerSoul, "Wrong About Me");
+  if (sys::isPastSelf(w, w.playerSoul, subject)) {
+    w.soul(w.playerSoul).life.pastStoriesHeard++;
+    if (s.wrong) sys::grant(w, w.playerSoul, "Wrong About Me");
+  }
   return s;
 }
 
@@ -335,7 +354,10 @@ void PlayerApi::visitHeadstone(RecordId id) {
   if (r.kind != RecordKind::Headstone || r.destroyed) return;
   if (r.condition >= w.cfg.knowledge.recordLegibleBelowCondition)
     for (FactId f : r.facts) w.learn(self().id, f, KnowledgeSource::PublicRecord);
-  if (sys::isPastSelf(w, w.playerSoul, r.subject)) sys::grant(w, w.playerSoul, "Here Lies Me");
+  if (sys::isPastSelf(w, w.playerSoul, r.subject)) {
+    w.soul(w.playerSoul).life.pastHeadstonesVisited++;
+    sys::grant(w, w.playerSoul, "Here Lies Me");
+  }
 }
 
 bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn) {
@@ -361,6 +383,12 @@ bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn
   w.soul(w.playerSoul).life.slips++;
   if (self().uncanny >= 1.0) sys::grant(w, w.playerSoul, "Old Soul");
   return true;
+}
+
+void PlayerApi::takeMedicine() {
+  if (!alive()) return;
+  World& w = world();
+  self().medicineUntil = w.today + w.cfg.health.playerMedicineDays;
 }
 
 void PlayerApi::die(const std::string& cause, bool bySuicide) {

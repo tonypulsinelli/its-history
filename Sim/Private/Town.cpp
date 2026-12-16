@@ -92,7 +92,7 @@ void moveHousehold(World& w, HouseholdId hhId, BuildingId house) {
   const FactId f = w.addFact(FactKind::MovedIn, 0.3, names + " moved into " + b.name, hh.members);
   w.witness(f);
   w.addRecord(RecordKind::Deed, hh.members.empty() ? kNone : hh.members[0], kNone, w.townHall,
-              "Deed: " + b.name + " to " + names + ", " + std::to_string(w.year()) + ".", {f});
+              "Deed: " + b.name + " to " + names + ", " + w.yearLabel() + ".", {f});
 }
 
 void rehomeOrphans(World& w, HouseholdId hhId) {
@@ -264,6 +264,11 @@ void weeklyBuildings(World& w) {
 
 static void openAndClose(World& w) {
   const int pop = w.population();
+  bool clinic = false;
+  for (const auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace && b.open && w.cfg.town.workplaces[size_t(b.workplaceDef)].name == "Clinic")
+      clinic = true;
+  w.clinicOpen = clinic;
   for (auto& b : w.buildings) {
     bool shouldOpen = b.open;
     if (b.kind == BuildingKind::Workplace) {
