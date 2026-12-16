@@ -1,5 +1,6 @@
 #include "ItsHistory/Simulation.h"
 #include "Policies.h"
+#include "NarrativeText.h"
 #include "Systems.h"
 #include "TestFramework.h"
 
@@ -848,6 +849,200 @@ TEST_CASE(a_chosen_life_event_risk_is_rolled_by_the_sim_as_an_accident) {
   CHECK(!p.alive());
   CHECK(p.deathKind == DeathKind::Accident);
   CHECK(p.causeOfDeath == "Fall");
+}
+
+// NAR-11: town.json landmarks the sim keeps (bar, church, drive-in, falls, ...).
+TEST_CASE(landmarks_open_close_wear_and_answer_landmark_conditions) {
+  SimConfig cfg = everyWeekForThePlayer();
+  Fixture f(9, cfg);
+  World& w = f.w();
+  CHECK(w.landmarks.size() == cfg.town.landmarks.size());
+  int bar = -1, falls = -1;
+  for (size_t i = 0; i < w.landmarks.size(); ++i) {
+    if (w.landmarks[i].name == "The Undertow") bar = int(i);
+    if (w.landmarks[i].name == "The Falls") falls = int(i);
+  }
+  CHECK(bar >= 0 && falls >= 0);
+  if (bar < 0 || falls < 0) return;
+  NarrativeSources src;
+  src.town = readData("town.json");
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_bar", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["landmark(tavern).open", "landmark(the_falls).exists", "landmark(rivoli_drive_in).stage <= Worn"] },
+      "text": "x" } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  int fired = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) { fired += r.eventId == "t_bar"; };
+  w.landmarks[size_t(bar)].open = false;
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired == 0);
+  w.landmarks[size_t(bar)].open = true;
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired >= 2);
+
+  // A founding town too small for a place opens without it, and says nothing.
+  {
+    SimConfig tiny;
+    tiny.town.landmarks[size_t(bar)].minPopulationToOpen = 100000;
+    Simulation s(tiny, 4);
+    s.generateTown();
+    CHECK(!s.world().landmarks[size_t(bar)].open);
+    CHECK(s.world().landmarks[size_t(falls) + 1].open); // St. Agnes needs only a handful
+  }
+  // A town that shrinks below its bar closes it, with a fact; the falls never wear;
+  // a kept-up place holds its condition while a closed one goes to ruin.
+  Simulation small(SimConfig{}, 4);
+  small.generateTown();
+  CHECK(small.world().landmarks[size_t(bar)].open);
+  small.world().cfg.town.landmarks[size_t(bar)].minPopulationToOpen = 100000;
+  small.stepYears(40);
+  World& sw = small.world();
+  CHECK(!sw.landmarks[size_t(bar)].open);
+  CHECK(sw.landmarks[size_t(falls)].condition == 100.0);
+  CHECK(sw.landmarks[size_t(falls)].open);
+  bool closedFact = false;
+  for (const Fact& fact : sw.facts) closedFact = closedFact || fact.text == "The Undertow closed down";
+  CHECK(closedFact);
+  const Landmark& church = sw.landmarks[size_t(falls) + 1];
+  CHECK(church.open && church.condition >= sw.cfg.buildings.maintainTarget - 5); // the treasury kept it up
+  CHECK(church.condition < 100.0);
+  CHECK(sys::landmarkStage(sw, sw.landmarks[size_t(bar)]) >= BuildingStage::Derelict);
+  // The town grows back into it: rebuilt from the treasury, then open again.
+  sw.landmarks[size_t(bar)].condition = 0.0;
+  sw.cfg.town.landmarks[size_t(bar)].minPopulationToOpen = 0;
+  sw.treasury = sw.cfg.economy.rebuildLandmarkCost + 1.0;
+  small.stepYears(1);
+  CHECK(sw.landmarks[size_t(bar)].open);
+  CHECK(sw.landmarks[size_t(bar)].condition > 60.0);
+  bool rebuilt = false;
+  for (const Fact& fact : sw.facts) rebuilt = rebuilt || fact.text == "The Undertow was rebuilt";
+  CHECK(rebuilt);
+}
+
+TEST_CASE(home_on_street_matches_house_addresses) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  NarrativeSources src;
+  src.town = readData("town.json");
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_street", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["self.household.home on mill_road or river_street"] }, "text": "x" } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Male, 30);
+  const BuildingId home = w.household(f.me().household).home;
+  CHECK(home != kNone);
+  if (home == kNone) return;
+  int fired = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) { fired += r.eventId == "t_street"; };
+  w.building(home).name = "14 Oak Avenue";
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired == 0);
+  w.building(home).name = "14 River Street";
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired >= 2);
+  // A street the sim names no houses on can't be asked about.
+  NarrativeBank bank;
+  CHECK(sys::loadLandmarks(bank, readData("town.json"), err));
+  CHECK(sys::loadLifeEvents(bank, R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_trail", "stage": "Adult", "trigger": { "when": ["self.household.home on falls_trail"] }, "text": "x" } ] })",
+                            SimConfig{}, err));
+  CHECK(bank.events.size() == 1 && !bank.events[0].live);
+  // Other's street needs someone cast as other; the form also works after an "or".
+  NarrativeBank bank2;
+  CHECK(sys::loadLandmarks(bank2, readData("town.json"), err));
+  CHECK(sys::loadLifeEvents(bank2, R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_other_street", "stage": "Adult", "trigger": { "when": ["other.household.home on elm_street"] }, "text": "x" },
+    { "id": "t_or_street", "stage": "Adult", "trigger": { "when": ["school.open or self.household.home on elm_street"] }, "text": "x" } ] })",
+                            SimConfig{}, err));
+  CHECK(bank2.events.size() == 2);
+  if (bank2.events.size() != 2) return;
+  CHECK(!bank2.events[0].live);
+  CHECK(bank2.events[1].live);
+}
+
+TEST_CASE(the_new_neighbor_is_a_recent_arrival_next_door) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  NarrativeSources src;
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_nb", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["fact.MovedIn of other within 60 days"], "cast": { "other": "the new neighbor" } },
+      "text": "x" },
+    { "id": "t_nd", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["fact.MovedIn next door within 60 days"] }, "text": "x" } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  const BuildingId home = w.household(f.me().household).home;
+  HouseholdId them = kNone;
+  for (const Household& h : w.households)
+    if (!h.dissolved && h.home != kNone && h.id != f.me().household && h.members.size() >= 1) {
+      bool grown = false;
+      for (PersonId m : h.members) grown = grown || w.person(m).ageYears(w.today) >= 18;
+      if (grown) {
+        them = h.id;
+        break;
+      }
+    }
+  CHECK(home != kNone && them != kNone);
+  if (home == kNone || them == kNone) return;
+  w.building(home).name = "10 Elm Street";
+  w.building(w.household(them).home).name = "40 Elm Street"; // same street, too far along
+  w.addFact(FactKind::MovedIn, 0.3, "They moved in", w.household(them).members);
+  std::vector<PersonId> others;
+  int nextDoor = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_nb") others.push_back(r.other);
+    nextDoor += r.eventId == "t_nd";
+  };
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(others.empty());
+  CHECK(nextDoor == 0);
+  w.building(w.household(them).home).name = "12 Elm Street";
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(!others.empty());
+  CHECK(nextDoor > 0);
+  for (PersonId o : others) {
+    CHECK(o != kNone && w.person(o).household == them);
+    CHECK(w.person(o).ageYears(w.today) >= 18);
+  }
+  // Past the window nobody is new any more.
+  for (int d = 0; d < 70; ++d) f.sim.stepDay();
+  others.clear();
+  nextDoor = 0;
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(others.empty());
+  CHECK(nextDoor == 0);
+}
+
+// opinion(mother->father) names no "other": "mother->" only ends in "other->".
+TEST_CASE(opinion_roles_are_compared_whole_not_by_substring) {
+  const char* events = R"({
+  "schema": "its-history/narrative/life_events@1",
+  "events": [
+    { "id": "t_parents", "stage": "Child", "ageRange": [3, 12],
+      "trigger": { "when": ["opinion(mother->father).affinity < 0.1"] }, "text": "x" },
+    { "id": "t_other_uncast", "stage": "Child", "ageRange": [3, 12],
+      "trigger": { "when": ["opinion(other->self).affinity < 0"] }, "text": "x" },
+    { "id": "t_self_other_uncast", "stage": "Child", "ageRange": [3, 12],
+      "trigger": { "when": ["opinion(self->other).affinity < 0"] }, "text": "x" } ]
+})";
+  NarrativeBank bank;
+  std::string err;
+  CHECK(sys::loadLifeEvents(bank, events, SimConfig{}, err));
+  CHECK(bank.events.size() == 3);
+  if (bank.events.size() != 3) return;
+  CHECK(bank.events[0].live);
+  CHECK(bank.events[0].notLiveWhy.empty());
+  CHECK(!bank.events[1].live);
+  CHECK(!bank.events[2].live);
+  CHECK(bank.events[2].notLiveWhy == "conditions on other, but no cast for other");
 }
 
 TEST_CASE(death_stage_life_events_skip_a_suicide) {

@@ -171,6 +171,7 @@ public:
   std::vector<Person> people;
   std::vector<Household> households;
   std::vector<Building> buildings;
+  std::vector<Landmark> landmarks; // one per cfg.town.landmarks, same order
   std::vector<Record> records;
   std::vector<Fact> facts;
   std::vector<Soul> souls;

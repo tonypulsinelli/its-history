@@ -17,6 +17,16 @@ struct WorkplaceDef {
   int minPopulationToOpen = 20; // a shrinking town loses shops first
 };
 
+// A place in town that isn't a home or a workplace (town.json landmarks with a
+// simName): a bar, a church, a drive-in, the falls. Built ones wear and get
+// repaired from the treasury like other public buildings, and close when the
+// town is too small to keep them; natural ones (the falls, a lake) never change.
+struct LandmarkDef {
+  std::string name = "Landmark";
+  int minPopulationToOpen = 0;
+  bool natural = false;
+};
+
 struct GapBucket {
   int minYears = 2;
   int maxYears = 80;
@@ -108,6 +118,12 @@ struct TownConfig {
       {"Clinic", 4, 1.5, 0.7, 60},
       {"Newspaper", 3, 1.2, 0.6, 70},
       {"Auto Shop", 8, 1.1, 0.3, 45},
+  };
+  // Names are town.json simName values (Data/Narrative/town.json landmarks).
+  std::vector<LandmarkDef> landmarks{
+      {"The Undertow", 40, false},    {"The Falls", 0, true},   {"St. Agnes", 15, false},
+      {"Rivoli Drive-In", 80, false}, {"Quarry Lake", 0, true}, {"Water Tower", 0, false},
+      {"Riverbend Mall", 70, false},  {"Iron Bridge", 0, false},
   };
 
   int schoolMinChildren = 6; // then the school closes
@@ -235,6 +251,8 @@ struct EconomyConfig {
   double newHouseCost = 900.0;
   double rebuildHouseCost = 450.0;
   double defaultLotPrice = 800.0; // PlayerApi::buyLot when build mode gives no price
+  // A fallen landmark (bar, drive-in, mall) the town has grown back into, paid by the treasury.
+  double rebuildLandmarkCost = 1200.0;
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
   double startingWealthPerHousehold = 120.0;
   double startingTreasury = 800.0;
@@ -448,6 +466,10 @@ struct NarrativeConfig {
   double eventChancePerWeek = 0.012;       // per townsperson: about one moment in 1.6 years
   double playerEventChancePerWeek = 0.08;  // the player's life is the one we watch
   double npcRiskAversion = 1.0;            // NPCs avoid risky choices by conscientiousness x this
+  // "the new neighbor" cast: someone whose household moved in next door this many days ago or less.
+  int newNeighborDays = 60;
+  // Next door: same street, house numbers at most this far apart (4 = two lots either side, or across the road).
+  int nextDoorNumberGap = 4;
 };
 
 // Family resemblance and past-life recognition (only with World::likeness set).

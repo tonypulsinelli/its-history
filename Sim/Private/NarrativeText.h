@@ -78,6 +78,7 @@ struct NarrativeBank {
   json::JVal achievements; // achievements.json
   std::vector<AchievementRule> achievementRules;
   std::map<std::string, std::string> landmarks; // town.json landmark id -> sim building name ("" = none yet)
+  std::map<std::string, std::string> streets;   // town.json street id -> street name in sim addresses ("" = none)
   NarrativeSources sources; // kept so a loaded save can recompile under its own config
   bool hasLegacy() const { return legacy.type == json::JVal::Obj; }
   bool hasGossip() const { return gossip.type == json::JVal::Obj; }

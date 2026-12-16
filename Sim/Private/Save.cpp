@@ -16,7 +16,7 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 12; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 13; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
                                   // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
@@ -25,6 +25,8 @@ constexpr uint32_t kVersion = 12; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   // 11: Person::keepsToSelf (SIM-22);
                                   // 12: Return to Sender, Family Resemblance, The Same Name (RebirthPlan::letter,
                                   //     killer, Person::middleName, Soul::pastEnemies)
+                                  // 13: World::landmarks, town.landmarks, economy.rebuildLandmarkCost and
+                                  //     narrative.newNeighborDays/nextDoorNumberGap in the config (NAR-11)
 } // namespace
 
 struct Access {
@@ -331,6 +333,11 @@ template <class A> void Access::world(A& a, World& w) {
   vec(a, w.people, 60, [](A& ar, Person& p) { io(ar, p); });
   vec(a, w.households, 20, [](A& ar, Household& h) { io(ar, h); });
   vec(a, w.buildings, 30, [](A& ar, Building& b) { io(ar, b); });
+  vec(a, w.landmarks, 10, [](A& ar, Landmark& l) {
+    ar.str(l.name);
+    ar.f64(l.condition);
+    ar.b(l.open);
+  });
   vec(a, w.records, 40, [](A& ar, Record& r) { io(ar, r); });
   vec(a, w.facts, 20, [](A& ar, Fact& f) { io(ar, f); });
   vec(a, w.souls, 40, [](A& ar, Soul& s) { io(ar, s); });
@@ -444,6 +451,7 @@ bool validate(const World& w, std::string& error) {
     if (w.souls[i].id != SoulId(i)) return bad("soul ids");
   for (const Building& b : w.buildings)
     if (b.workplaceDef < -1 || b.workplaceDef >= int(w.cfg.town.workplaces.size())) return bad("workplace kind");
+  if (!w.landmarks.empty() && w.landmarks.size() != w.cfg.town.landmarks.size()) return bad("landmarks");
   for (const Soul& s : w.souls)
     for (const OmenState& o : s.omens)
       if (o.def < -1 || o.def >= int(w.cfg.rebirthChoice.omenPool.size())) return bad("omen");

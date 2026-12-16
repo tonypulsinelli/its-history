@@ -51,6 +51,7 @@ void emigrate(World& w, PersonId p);
 // Children left in a household with no adult are taken in by kin, else fostered.
 void rehomeOrphans(World& w, HouseholdId hh);
 BuildingStage stageOf(const World& w, const Building& b);
+BuildingStage landmarkStage(const World& w, const Landmark& l);
 
 // --- Legacy.cpp: memories, stories, records, headstones -------------------
 void formMemoriesOf(World& w, PersonId gone);
