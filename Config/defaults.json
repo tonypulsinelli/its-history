@@ -58,6 +58,48 @@
         "minEducation": 0.3,
         "minPopulationToOpen": 45
       }
+    ],
+    "landmarks": [
+      {
+        "name": "The Undertow",
+        "minPopulationToOpen": 40,
+        "natural": false
+      },
+      {
+        "name": "The Falls",
+        "minPopulationToOpen": 0,
+        "natural": true
+      },
+      {
+        "name": "St. Agnes",
+        "minPopulationToOpen": 15,
+        "natural": false
+      },
+      {
+        "name": "Rivoli Drive-In",
+        "minPopulationToOpen": 80,
+        "natural": false
+      },
+      {
+        "name": "Quarry Lake",
+        "minPopulationToOpen": 0,
+        "natural": true
+      },
+      {
+        "name": "Water Tower",
+        "minPopulationToOpen": 0,
+        "natural": false
+      },
+      {
+        "name": "Riverbend Mall",
+        "minPopulationToOpen": 70,
+        "natural": false
+      },
+      {
+        "name": "Iron Bridge",
+        "minPopulationToOpen": 0,
+        "natural": false
+      }
     ]
   },
   "population": {
@@ -104,6 +146,7 @@
     "courtingThreshold": 0.35,
     "bondThreshold": 0.7,
     "weddingChancePerYear": 0.35,
+    "weddingDelayWeeks": 8,
     "breakupAffinity": -0.15,
     "breakupChancePerYear": 0.05,
     "fertileMinAge": 18,
@@ -126,6 +169,7 @@
     "newHouseCost": 900,
     "rebuildHouseCost": 450,
     "defaultLotPrice": 800,
+    "rebuildLandmarkCost": 1200,
     "schoolEducationPerWeek": 0.0019,
     "startingWealthPerHousehold": 120,
     "startingTreasury": 800
@@ -440,7 +484,42 @@
   "narrative": {
     "eventChancePerWeek": 0.012,
     "playerEventChancePerWeek": 0.08,
-    "npcRiskAversion": 1
+    "npcRiskAversion": 1,
+    "newNeighborDays": 60,
+    "nextDoorNumberGap": 4,
+    "weddingGuestMinFamiliarity": 0.3,
+    "petDiedDays": 30
+  },
+  "calendar": {
+    "events": [
+      {
+        "name": "pike_derby",
+        "title": "The Pike Derby",
+        "startDayOfYear": 42,
+        "lengthDays": 14,
+        "minPopulation": 30
+      },
+      {
+        "name": "founders_day",
+        "title": "Founders' Day",
+        "startDayOfYear": 140,
+        "lengthDays": 14,
+        "minPopulation": 12
+      }
+    ],
+    "stormChanceSpring": 0.06,
+    "stormChanceSummer": 0.07,
+    "stormChanceAutumn": 0.05,
+    "stormChanceWinter": 0.03,
+    "floodShareOfStorms": 0.06,
+    "floodDays": 14,
+    "floodHouseDamage": 4,
+    "floodStreets": ["River Street", "Mill Road"]
+  },
+  "pets": {
+    "chancePerYear": 0.12,
+    "lifespanYearsMin": 2,
+    "lifespanYearsMax": 14
   },
   "career": {
     "maxLevel": 5,

@@ -495,14 +495,21 @@ void yearlyLegacy(World& w) {
 }
 
 void deliverDeadLetters(World& w) {
-  for (auto& r : w.records) {
+  // By index: a moment fired on delivery may write new records.
+  for (size_t i = 0; i < w.records.size(); ++i) {
+    Record& r = w.records[i];
     if (r.kind != RecordKind::DeadLetter || r.delivered || r.destroyed || r.deliverOn == kNone) continue;
     if (w.today < r.deliverOn || r.addressedSoul == kNone) continue;
     const PersonId cur = w.soul(r.addressedSoul).current;
     if (cur == kNone || cur == r.author || !w.person(cur).alive()) continue;
+    // It waits until the new self can read it (and can meet the moment that comes with it).
+    if (w.person(cur).ageYears(w.today) < w.cfg.population.schoolStartAge) continue;
     r.delivered = true;
     for (FactId f : r.facts) w.learn(cur, f, KnowledgeSource::Read);
     grant(w, r.addressedSoul, "Dead Letter");
+    HookCtx ctx;
+    ctx.record = RecordId(i);
+    recordLifeEvent(w, cur, ctx); // may add records: `r` is not used after this
   }
 }
 
