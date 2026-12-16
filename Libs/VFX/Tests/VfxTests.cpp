@@ -383,6 +383,58 @@ static void testDriftAndBreath() {
   CHECK(puffs.empty());
 }
 
+static void testRobustAndSmooth() {
+  const Config& c = defaultConfig();
+  const double nan = std::nan(""), inf = HUGE_VAL;
+  Scene s;
+  s.season = nan; s.night = inf; s.ambientScale = inf; s.seasonBlur = nan; s.hour = nan;
+  s.weather.rain = nan; s.weather.wind = -inf; s.weather.windDirDeg = nan; s.weather.snowCover = nan;
+  s.weather.hasAirTemp = true; s.weather.airTempC = nan;
+  const Ambient a = evaluateAmbient(c, s);
+  CHECK(a.total >= 0 && a.total <= c.quality.budget);
+  for (int k = 0; k < kKindCount; ++k) CHECK(a.fields[k].count >= 0);
+  std::vector<Particle> ps;
+  evaluateField(c, Kind::Snow, 50, 1, nan, inf, nan, 0.0, nan, inf, ps);
+  for (const Particle& p : ps) CHECK(p.x == p.x && p.z == p.z);
+  EchoInput e; e.strength = 80; e.distanceCm = nan; e.timeSec = inf;
+  const EchoGlow g = evaluateEcho(c, e);
+  CHECK(g.intensity == g.intensity);
+  EchoInput e100, e900; e100.strength = 100; e900.strength = 900;
+  CHECK(evaluateEcho(c, e900).motesPerSec == evaluateEcho(c, e100).motesPerSec);
+  // Smoke: a small change in burn rate never moves an existing puff.
+  Smoke sm; sm.active = true; sm.use = 1.0; sm.riseCmPerSec = 100.0; sm.puffsPerSec = 2.0;
+  std::vector<Puff> p0, p1;
+  smokePuffs(c, sm, 9, 33.0, p0);
+  sm.puffsPerSec = 2.15;
+  smokePuffs(c, sm, 9, 33.0, p1);
+  int matched = 0;
+  for (const Puff& a0 : p0)
+    for (const Puff& b0 : p1)
+      if (a0.age == b0.age) { CHECK(a0.x == b0.x && a0.z == b0.z); ++matched; }
+  CHECK(matched == int(p0.size()));
+  // And puffs move continuously frame to frame.
+  smokePuffs(c, sm, 9, 33.0 + 1.0 / 60.0, p0);
+  int big = 0;
+  for (const Puff& a0 : p1) {
+    double best = 1e9;
+    for (const Puff& b0 : p0) { const double d = std::fabs(a0.z - b0.z) + std::fabs(a0.x - b0.x); best = d < best ? d : best; }
+    if (best > 20.0) ++big;
+  }
+  CHECK(big == 0);
+  // Night edges are eased: no step at 22:30.
+  uint64_t id = 0;
+  for (uint64_t i = 1; i < 1000 && !id; ++i) if (hasFireplace(c, i)) id = i;
+  SmokeInput m; m.buildingId = id; m.occupied = true; m.season = 3.5;
+  double prev = -1.0, maxStep = 0.0;
+  for (int i = 0; i <= 240; ++i) {
+    m.hour = 21.0 + i * (3.0 / 240.0);
+    const double u = evaluateSmoke(c, m).use;
+    if (prev >= 0.0) maxStep = std::fabs(u - prev) > maxStep ? std::fabs(u - prev) : maxStep;
+    prev = u;
+  }
+  CHECK(maxStep < 0.02);
+}
+
 static void testRainLean() {
   const Config& c = defaultConfig();
   std::vector<Particle> still, windy;
@@ -415,6 +467,7 @@ int main(int argc, char** argv) {
     {"time_skip", testTimeSkip},
     {"rain_lean", testRainLean},
     {"drift_and_breath", testDriftAndBreath},
+    {"robust_and_smooth", testRobustAndSmooth},
   };
   int ran = 0;
   for (const T& t : tests) {
