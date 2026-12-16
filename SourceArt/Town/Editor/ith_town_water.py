@@ -63,7 +63,7 @@ ICE_REACH_M = 6.0        # full RiverIce reaches this far out from the bank
 MUD = (0.16, 0.10, 0.05)
 ICE = (0.70, 0.78, 0.82)
 FOAM = (0.85, 0.88, 0.88)
-FLOW_DIR_SPEED_CM = 250.0   # surface pattern speed at RiverSpeed 1 (cm/s, world space)
+FLOW_DIR_SPEED_CM = 250.0   # surface pattern speed at RiverSpeed 1 (cm/s, drifting south)
 FALLS_SPEED_CM = 600.0      # streak speed at FallsFlow 1
 
 
@@ -166,7 +166,9 @@ def river_graph(g):
     roughness by Ripple, ice in from the banks by RiverIce, height by RiverLevel."""
     v = g.mask(g.node("MaterialExpressionTextureCoordinate"), "g")
     drift = g.mul(g.mul(g.node("MaterialExpressionTime"), g.mpc("RiverSpeed")), FLOW_DIR_SPEED_CM)
-    shift = g.append(g.append(drift, g.mul(drift, -1.0)), 0.0)  # world-space drift toward +X/-Y (a fixed diagonal, not along U)
+    # noise sampled at p + (0, d, 0) shows a feature at q where p = q - shift: the pattern
+    # drifts south (-Y), the way the Marrow runs (world space, not along U's bends)
+    shift = g.append(g.append(0.0, drift), 0.0)
     swirl = g.noise(g.add(g.node("MaterialExpressionWorldPosition"), shift), 0.004)
     water = g.lerp(g.tint(), g.vec3(MUD), g.mpc("Turbidity"))
     water = g.mul(water, g.add(0.85, g.mul(swirl, 0.3)))
