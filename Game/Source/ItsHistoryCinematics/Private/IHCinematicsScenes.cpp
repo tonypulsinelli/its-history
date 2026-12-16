@@ -189,6 +189,7 @@ void UIHCinematicsSubsystem::BeginDeathScene()
 		// No actor for the dead (not placed, or already gone): use what the camera looks at.
 		FHitResult Hit;
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(IHCineBodyPlace), false);
+		Params.AddIgnoredActor(PC->GetPawn());
 		if (World->LineTraceSingleByChannel(Hit, CamLoc, CamLoc + CamFwd * 20000.0, ECC_Visibility, Params)) BodyPlace = Hit.ImpactPoint;
 		UE_LOG(LogItsHistory, Warning, TEXT("IH_CINE death: no character for person %d, body place guessed"), Life.Person);
 	}

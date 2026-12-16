@@ -159,7 +159,7 @@ void UIHCinematicsSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldP
 		if (bActive) EndSkip(true);
 		if (SceneKind != EIHSceneKind::None) EndScene(false);
 	}
-	// A death that doesn't go on to the time-skip (the run ended there): stop the slow-motion;
+	// Defensive (the sim today only goes Dying -> TimeSkip): a death that doesn't go on to the time-skip: stop the slow-motion;
 	// the run's end keeps its last still frame, anything else gets the player's view back.
 	if (OldPhase == EIHPhase::Dying && NewPhase != EIHPhase::TimeSkip && SceneKind == EIHSceneKind::Death)
 	{
@@ -253,6 +253,7 @@ void UIHCinematicsSubsystem::BeginSkip()
 		FVector Target = Loc + Fwd * 1000.0;
 		FHitResult Hit;
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(IHCineDeathPlace), false);
+		Params.AddIgnoredActor(PC->GetPawn());
 		if (World->LineTraceSingleByChannel(Hit, Loc, Loc + Fwd * 20000.0, ECC_Visibility, Params)) Target = Hit.ImpactPoint;
 		In.hasStartPose = true;
 		In.startPose.position = ToV(Loc);
@@ -572,6 +573,8 @@ void UIHCinematicsSubsystem::Preview(int32 GapYears, EIHSkipKind Kind)
 {
 	if (!State || (Sim && Sim->GetPhase() != EIHPhase::Living)) return;
 	if (bActive) EndSkip(true);
+	// A milestone on screen gives way first, so it can't hand the view back mid-preview.
+	if (SceneKind != EIHSceneKind::None) EndScene(false);
 	bPreview = true;
 	if (Sim) StartSeason = SeasonOf(Sim->GetDate());
 	BeginSkip();
