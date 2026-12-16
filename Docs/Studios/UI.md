@@ -779,8 +779,10 @@ season card sat on top of it.
   Your day, the notebook) and holds gameplay cards (`UIhGameplayBridge::SetHeld`).
   A card already up is parked unanswered at the front of the queue and comes
   back when the menu goes. The card layer sits above the menus, so without
-  this a card would cover them and take their input. This is polled every
-  0.1 s, because CommonUI removes a closed screen only after its transition.
+  this a card would cover them and take their input. Opening one of those
+  menus covers at once (the card layer is hidden too, so a parked card still
+  fading out never shows; batch 18:50 shot 13). After that it is polled every
+  0.1 s, because CommonUI changes the active screen only after its transition.
 - Your day sits under the HUD's name card and above its needs panel
   (460 x 590 at 24, 172 in 1080 layout units). Its lists scroll.
 ## 18. Townsfolk speech bubbles (UI-15)

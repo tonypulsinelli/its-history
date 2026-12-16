@@ -8,6 +8,7 @@
 #include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "HAL/PlatformTime.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -2303,6 +2304,7 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 	PrimaryLayout = CreateWidget<UIhPrimaryLayout>(Owner, LayoutClass);
 	// New layers start uncovered: TickMenuCover decides again from scratch.
 	bMenuCover = false;
+	MenuCoverHoldUntil = 0.0;
 	if (!PrimaryLayout)
 	{
 		return nullptr;
@@ -2450,6 +2452,15 @@ UIhActivatableScreen* UIhUISubsystem::OpenScreen(EIhScreen Screen)
 	if (Widget)
 	{
 		OpenScreens.Add(Screen, Widget);
+		// A full-screen menu covers the game at once: CommonUI makes it the
+		// layer's active screen only after its transition, and a card fading
+		// out on the Modal layer would show over the menu until then.
+		if (Screen == EIhScreen::Title || Screen == EIhScreen::NewRun || Screen == EIhScreen::Settings ||
+			Screen == EIhScreen::Achievements)
+		{
+			MenuCoverHoldUntil = FPlatformTime::Seconds() + MenuCoverHoldSeconds;
+			SetMenuCover(true);
+		}
 	}
 	return Widget;
 }
@@ -2489,6 +2500,12 @@ bool UIhUISubsystem::TickMenuCover(float /*DeltaSeconds*/)
 	const UCommonActivatableWidget* Active = Menu ? Menu->GetActiveWidget() : nullptr;
 	const bool bCover = Active && (Active->IsA<UIhTitleScreen>() || Active->IsA<UIhNewRunScreen>() ||
 		Active->IsA<UIhSettingsScreen>() || Active->IsA<UIhAchievementsScreen>());
+	// Just opened (OpenScreen covered already): wait for CommonUI's transition
+	// to make it the active screen before trusting the poll.
+	if (!bCover && bMenuCover && FPlatformTime::Seconds() < MenuCoverHoldUntil)
+	{
+		return true;
+	}
 	SetMenuCover(bCover);
 	return true; // keep ticking
 }
@@ -2501,8 +2518,9 @@ void UIhUISubsystem::SetMenuCover(bool bCover)
 	}
 	bMenuCover = bCover;
 	// Only what is drawn and clicked: the HUD and in-game panels underneath keep their state.
-	const EIhUILayer Layers[2] = { EIhUILayer::Game, EIhUILayer::GameMenu };
-	for (int32 i = 0; i < 2; ++i)
+	// The card layer goes too, so a parked card still fading out never shows over the menu.
+	const EIhUILayer Layers[3] = { EIhUILayer::Game, EIhUILayer::GameMenu, EIhUILayer::Modal };
+	for (int32 i = 0; i < 3; ++i)
 	{
 		if (UCommonActivatableWidgetStack* Stack = PrimaryLayout ? PrimaryLayout->GetLayer(Layers[i]) : nullptr)
 		{

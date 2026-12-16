@@ -511,7 +511,10 @@ private:
 	void SetMenuCover(bool bCover);
 	FTSTicker::FDelegateHandle MenuCoverTicker;
 	bool bMenuCover = false;
-	ESlateVisibility CoveredLayerVisibility[2] = { ESlateVisibility::Visible, ESlateVisibility::Visible };
+	ESlateVisibility CoveredLayerVisibility[3] = { ESlateVisibility::Visible, ESlateVisibility::Visible, ESlateVisibility::Visible };
+	// OpenScreen covers at once; the poll may not uncover before this (CommonUI's transition).
+	double MenuCoverHoldUntil = 0.0;
+	static constexpr double MenuCoverHoldSeconds = 1.0;
 	FDelegateHandle SimReadyHandle;
 	FDelegateHandle FactNativeHandle;
 
