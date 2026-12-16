@@ -2534,6 +2534,7 @@
     {
       "id": "adult_fence_line",
       "stage": "Adult",
+      "alsoStages": ["Elder"],
       "ageRange": [28, 80],
       "status": "proposal",
       "trigger": { "when": ["self.household.home != none", "opinion(self->other).affinity < 0.1"], "cast": { "other": "a neighbor" } },
@@ -2601,9 +2602,10 @@
     {
       "id": "adult_old_friend_drift",
       "stage": "Adult",
+      "alsoStages": ["Elder"],
       "ageRange": [33, 80],
       "status": "proposal",
-      "trigger": { "when": ["opinion(self->other).familiarity < 0.5"], "cast": { "other": "a friend" } },
+      "trigger": { "when": ["opinion(self->other).familiarity < 0.5", "opinion(self->other).affinity >= 0.5"], "cast": { "other": "a friend" } },
       "weight": 2.5,
       "cooldownYears": 12,
       "location": "any",
@@ -2640,6 +2642,7 @@
     {
       "id": "adult_main_street_dark",
       "stage": "Adult",
+      "alsoStages": ["Elder"],
       "ageRange": [25, 90],
       "status": "proposal",
       "trigger": { "when": ["culture.prosperity <= 0.4"] },
@@ -2673,6 +2676,7 @@
     {
       "id": "adult_neighborhood_watch",
       "stage": "Adult",
+      "alsoStages": ["Elder"],
       "ageRange": [25, 90],
       "status": "proposal",
       "trigger": { "when": ["culture.fear >= 0.35", "culture.fear < 0.65"] },
@@ -2706,6 +2710,7 @@
     {
       "id": "adult_good_year",
       "stage": "Adult",
+      "alsoStages": ["Elder"],
       "ageRange": [25, 90],
       "status": "proposal",
       "trigger": { "when": ["culture.trust >= 0.62"] },
@@ -2739,6 +2744,7 @@
     {
       "id": "adult_shovel_the_walk",
       "stage": "Adult",
+      "alsoStages": ["Elder"],
       "ageRange": [25, 85],
       "status": "proposal",
       "trigger": { "when": ["season.winter", "self.household.home != none"], "cast": { "other": "a neighbor" } },
@@ -2772,6 +2778,7 @@
     {
       "id": "adult_teenager_asks",
       "stage": "Adult",
+      "alsoStages": ["Elder"],
       "ageRange": [38, 85],
       "status": "proposal",
       "trigger": { "when": ["self.age >= 38"], "cast": { "other": "a teenager" } },
@@ -2811,6 +2818,7 @@
     {
       "id": "adult_enemy_in_line",
       "stage": "Adult",
+      "alsoStages": ["Elder"],
       "ageRange": [25, 95],
       "status": "proposal",
       "trigger": { "when": ["opinion(self->other).affinity <= social.enemyThreshold"], "cast": { "other": "an enemy" } },
@@ -2844,6 +2852,7 @@
     {
       "id": "adult_spring_attic",
       "stage": "Adult",
+      "alsoStages": ["Elder"],
       "ageRange": [30, 90],
       "status": "proposal",
       "trigger": { "when": ["season.spring", "self.household.home != none"] },
@@ -2883,6 +2892,7 @@
     {
       "id": "adult_anniversary",
       "stage": "Adult",
+      "alsoStages": ["Elder"],
       "ageRange": [35, 95],
       "status": "proposal",
       "trigger": { "when": ["self.married"], "cast": { "other": "spouse" } },
@@ -2916,7 +2926,7 @@
     {
       "id": "adult_jury_duty",
       "stage": "Adult",
-      "ageRange": [25, 75],
+      "ageRange": [25, 60],
       "status": "proposal",
       "trigger": { "when": ["town_hall.open"] },
       "weight": 1.0,
@@ -3356,7 +3366,7 @@
         },
         {
           "id": "elder_pill_organizer_ask",
-          "label": "Ask the grandkids to set it up",
+          "label": "Ask the family to set it up",
           "effects": { "familiarity": { "value": 0.04, "with": "household" } },
           "resultText": "They put an alarm on your phone that plays a song you hate. You take every pill, out of spite."
         },
@@ -3375,7 +3385,7 @@
       "stage": "Elder",
       "ageRange": [65, 105],
       "status": "proposal",
-      "trigger": { "when": ["season.winter", "!self.partner"] },
+      "trigger": { "when": ["season.winter", "!self.partner", "self.household.members.count == 1"] },
       "weight": 2.0,
       "cooldownYears": 5,
       "location": "home",
@@ -3420,7 +3430,7 @@
       "weight": 2.0,
       "cooldownYears": 10,
       "location": "farm_coop",
-      "text": "There's a space on the bench outside the Co-op. The men and women on it have been deciding what everything costs since before the elevator was painted.",
+      "text": "There's a space on the bench outside the Co-op, next to {other_first}. The men and women on it have been deciding what everything costs since before the elevator was painted.",
       "choices": [
         {
           "id": "elder_coop_bench_sit",
