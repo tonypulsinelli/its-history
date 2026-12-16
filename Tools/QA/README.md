@@ -7,9 +7,9 @@
 
 | Path | What it is |
 |---|---|
-| `Source/QaPolicies.*` | Scripted players beyond the runner's four: `idle` (AFK), `yes` (accepts everything), `risk` (takes a risk daily from 16), `suicide` (ends each life at 18), `medic` (medicine every week), `completionist` (chases omens and echoes), `fuzz` (random verbs, random in-range ids, random deaths) |
+| `Source/QaPolicies.*` | Scripted players beyond the runner's five (family, saboteur, ownfather, heir, mixed): `idle` (AFK), `yes` (accepts everything), `risk` (takes every risk allowed from 16), `suicide` (ends each life at 18), `medic` (medicine every week), `completionist` (chases omens and echoes), `darer` (over the Falls on a friend's dare: Came Up Laughing), `striver` (lifestyle, study, work and build-mode spending at full tilt), `fuzz` (random verbs and arguments, NaN and huge numbers, bad will clauses, odd dares, building plans, out-of-range life-event choices, random deaths) |
 | `Source/Invariants.*` | World invariants checked every 13 weeks (living list, partners, pregnancies, households, buildings, opinions, memories, records, culture, run state) and at run end (loops never reward suicide, loops are same-day, no gap under 2 years without a loop, achievements earned the way the rules say) |
-| `Source/Playthrough.*` | One seeded playthrough with per-life metrics (beats, quiet stretches, omens, gaps, echoes). Shared with the Unreal tests so MSVC plays the identical game |
+| `Source/Playthrough.*` | One seeded playthrough with per-life metrics (beats, life events, quiet stretches, omens, gaps, echoes) and the **save check**: at each death that enters the time-skip it saves, loads into a fresh sim and plays both through the time-skip in lockstep, so any field `Save.cpp` drops shows up as a divergence. Shared with the Unreal tests so MSVC plays the identical game |
 | `Source/Probes.*` | Targeted player-API probes: action budget, slip witnesses, Old Soul farming, risk once a day, dead-player verbs, knowledge gating, dead-letter year range, sabotage pairs, negative ids |
 | `Source/main.cpp` | `qa_playtest`: sweeps policies x seeds, each run in its own process (a crash is a finding), reruns some for determinism, writes CSVs |
 | `report.py` | CSVs to a markdown playtest report (health, probes, achievement reachability vs `Data/Narrative/achievements.json`, loops, pacing, sim cost) |
@@ -26,6 +26,10 @@ python3 Tools/QA/report.py qa-out > qa-out/report.md
 ctest --test-dir build-qa          # smoke: probes + every policy on 2 seeds
 ```
 
+By default runs load `Data/Narrative` (life events, achievement rules, town),
+plug in the character library's likeness hook and do the save check, like the
+game. `--no-narrative`, `--no-likeness` and `--no-save-check` turn them off.
+
 Sanitizers (ASan + UBSan, Linux/macOS): add `-DQA_SANITIZE=ON` and run with
 `ASAN_OPTIONS=detect_leaks=0`. Output lands in each run's stderr.
 
@@ -38,11 +42,14 @@ finishes; the report lists them.
 After any change to `Sim/` or `Runner/Policies.cpp`:
 
 ```sh
-./build-qa/qa_playtest --no-probes --seeds 1 --policies all --lives 3 --max-years 300 --determinism 0 --out /tmp/exp
+./build-qa/qa_playtest --no-probes --no-narrative --no-likeness --no-save-check --seeds 1 --policies all --lives 3 --max-years 300 --determinism 0 --out /tmp/exp
 cut -d, -f1-9 /tmp/exp/runs.csv > Tools/QA/Expected/runs-seed1.csv
 ```
 
-Build with GCC and Clang and check both produce the same file.
+Build with GCC and Clang and check both produce the same file. (The Unreal
+tests play without narrative data or likeness, so the expectations do too.)
+
+File bugs with [`bug-template.md`](bug-template.md).
 
 ## Rules
 
