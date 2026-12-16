@@ -1096,3 +1096,48 @@ TEST_CASE(a_broken_save_is_refused_and_changes_nothing) {
   CHECK(a.stateHash() == before);
   CHECK(a.load(good, err));
 }
+
+TEST_CASE(loading_keeps_the_world_object_and_its_hooks) {
+  StatelessPlayer player;
+  Simulation a(SimConfig{}, 6);
+  a.generateTown();
+  a.startRun(&player);
+  a.stepYears(8);
+  const std::string snap = a.save();
+  Simulation b(SimConfig{}, 2);
+  b.generateTown();
+  b.startRun(&player);
+  World* before = &b.world();
+  int asked = 0;
+  // A hook that holds the world by reference, like the likeness adapter does.
+  b.world().likeness = [&b, before, &asked](PersonId x, PersonId y, std::vector<std::string>&) {
+    CHECK(&b.world() == before);
+    if (x >= 0 && y >= 0 && size_t(x) < before->people.size()) ++asked;
+  };
+  std::string err;
+  CHECK(b.load(snap, err));
+  CHECK(&b.world() == before);
+  CHECK(b.world().likeness != nullptr);
+  b.stepYears(10);
+  CHECK(asked > 0);
+}
+
+TEST_CASE(a_save_with_impossible_ids_is_refused) {
+  StatelessPlayer player;
+  Simulation a(SimConfig{}, 5);
+  a.generateTown();
+  a.startRun(&player);
+  a.stepYears(5);
+  World& w = a.world();
+  const PersonId someone = w.living.front();
+  w.feuds[World::pairKey(someone, PersonId(w.people.size()) + 7)] = w.today;
+  std::string err;
+  Simulation b(SimConfig{}, 1);
+  CHECK(!b.load(a.save(), err));
+  w.feuds.clear();
+  w.person(someone).children.push_back(kNone);
+  CHECK(!b.load(a.save(), err));
+  w.person(someone).children.pop_back();
+  w.person(someone).birthDay = -2000000000;
+  CHECK(!b.load(a.save(), err));
+}

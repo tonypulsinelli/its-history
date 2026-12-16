@@ -6,6 +6,7 @@
 // reads. When a field is added to the model, add it here and bump kVersion
 // (older saves then need a migration branch in the reader).
 #include "ItsHistory/Simulation.h"
+#include "NarrativeText.h"
 #include "SaveIO.h"
 
 #include <algorithm>
@@ -38,7 +39,7 @@ template <class A> void io(A& a, Traits& t) {
 template <class A> void io(A& a, KnownFact& k) {
   a.ref(k.fact, Ref::Fact);
   a.e(k.source, KnowledgeSource::PublicRecord);
-  a.i32(k.learnedOn);
+  a.day(k.learnedOn);
 }
 
 template <class A> void io(A& a, Memory& m) {
@@ -48,7 +49,7 @@ template <class A> void io(A& a, Memory& m) {
   a.i32(m.hops);
   a.ref(m.toldBy, Ref::Person);
   refs(a, m.facts, Ref::Fact);
-  a.i32(m.formedOn);
+  a.day(m.formedOn);
 }
 
 template <class A> void io(A& a, Person& p) {
@@ -56,14 +57,14 @@ template <class A> void io(A& a, Person& p) {
   a.str(p.firstName);
   a.str(p.lastName);
   a.e(p.sex, Sex::Male);
-  a.i32(p.birthDay);
-  a.i32(p.deathDay);
+  a.day(p.birthDay);
+  a.day(p.deathDay);
   a.str(p.causeOfDeath);
   a.u64(p.seed);
   a.e(p.deathKind, DeathKind::Suicide);
   a.b(p.suicide);
   a.ref(p.killedBy, Ref::Person);
-  a.i32(p.medicineUntil);
+  a.day(p.medicineUntil);
   a.b(p.emigrated);
   io(a, p.traits);
   a.ref(p.mother, Ref::Person);
@@ -74,7 +75,7 @@ template <class A> void io(A& a, Person& p) {
   a.ref(p.household, Ref::Household);
   a.ref(p.workplace, Ref::Building);
   a.f64(p.education);
-  a.i32(p.pregnancyDue);
+  a.day(p.pregnancyDue);
   a.ref(p.pregnancyFather, Ref::Person);
   a.ref(p.soul, Ref::Soul);
   a.ref(p.headstone, Ref::Record);
@@ -91,14 +92,14 @@ template <class A> void io(A& a, Person& p) {
         std::string k;
         Day d = 0;
         a.str(k);
-        a.i32(d);
+        a.day(d);
         p.lifeEventsFired[k] = d;
       }
     } else {
       for (auto& kv : p.lifeEventsFired) {
         std::string k = kv.first;
         a.str(k);
-        a.i32(kv.second);
+        a.day(kv.second);
       }
     }
   }
@@ -111,7 +112,7 @@ template <class A> void io(A& a, Opinion& o) {
   a.f64(o.affinity);
   a.f64(o.familiarity);
   a.f64(o.romance);
-  a.i32(o.lastContact);
+  a.day(o.lastContact);
 }
 
 template <class A> void io(A& a, Household& h) {
@@ -131,7 +132,7 @@ template <class A> void io(A& a, Building& b) {
   a.f64(b.condition);
   a.ref(b.occupant, Ref::Household);
   a.b(b.open);
-  a.i32(b.builtOn);
+  a.day(b.builtOn);
   a.i32(b.generation);
   refs(a, b.pastOwners, Ref::Person);
 }
@@ -143,20 +144,20 @@ template <class A> void io(A& a, Record& r) {
   a.ref(r.subject, Ref::Person);
   a.ref(r.author, Ref::Person);
   a.ref(r.location, Ref::Building);
-  a.i32(r.writtenOn);
+  a.day(r.writtenOn);
   a.str(r.text);
   refs(a, r.facts, Ref::Fact);
   a.f64(r.condition);
   a.b(r.destroyed);
   a.b(r.defaced);
-  a.i32(r.deliverOn);
+  a.day(r.deliverOn);
   a.ref(r.addressedSoul, Ref::Soul);
   a.b(r.delivered);
 }
 
 template <class A> void io(A& a, Fact& f) {
   a.ref(f.id, Ref::Fact);
-  a.i32(f.day);
+  a.day(f.day);
   a.e(f.kind, FactKind::Resemblance);
   a.f64(f.significance);
   a.str(f.text);
@@ -223,10 +224,10 @@ template <class A> void io(A& a, RebirthPlan& r) {
   a.b(r.active);
   a.ref(r.soul, Ref::Soul);
   a.ref(r.previous, Ref::Person);
-  a.i32(r.deathDay);
+  a.day(r.deathDay);
   a.i32(r.gapYears);
-  a.i32(r.earliestBirth);
-  a.i32(r.latestBirth);
+  a.day(r.earliestBirth);
+  a.day(r.latestBirth);
   a.str(r.causalRule);
   a.ref(r.forcedMother, Ref::Person);
   a.ref(r.forcedNewborn, Ref::Person);
@@ -241,6 +242,9 @@ template <class A> void io(A& a, Rng& r) {
 }
 
 // std::map<uint64_t, T> in key order.
+template <class A> bool keyHoldsPeople(A& a, uint64_t k);
+
+// Every keyed map in World is keyed by a pair of person ids.
 template <class A, class T, class F> void keyed(A& a, std::map<uint64_t, T>& m, size_t minItemBytes, F fn) {
   size_t n = m.size();
   if (!a.count(n, minItemBytes)) return;
@@ -250,7 +254,7 @@ template <class A, class T, class F> void keyed(A& a, std::map<uint64_t, T>& m, 
     for (size_t i = 0; i < n && a.ok(); ++i) {
       uint64_t k = 0;
       a.u64(k);
-      if (i > 0 && k <= prev) a.fail("map keys out of order");
+      if ((i > 0 && k <= prev) || !keyHoldsPeople(a, k)) a.fail("bad pair key");
       prev = k;
       fn(a, m[k]);
     }
@@ -271,7 +275,7 @@ template <class A> bool keyHoldsPeople(A& a, uint64_t k) {
 }
 
 template <class A> void Access::world(A& a, World& w) {
-  a.i32(w.today);
+  a.day(w.today);
   a.u64(w.seed);
   io(a, w.rng);
   io(a, w.textRng);
@@ -287,22 +291,22 @@ template <class A> void Access::world(A& a, World& w) {
   a.ref(w.townHall, Ref::Building);
   a.ref(w.cemetery, Ref::Building);
   a.b(w.clinicOpen);
-  a.i32(w.playerRiskDay);
+  a.day(w.playerRiskDay);
   keyed(a, w.courtships, 12, [](A& ar, Courtship& c) {
-    ar.i32(c.since);
+    ar.day(c.since);
     ar.ref(c.sabotagedBy, Ref::Soul);
   });
-  keyed(a, w.feuds, 12, [](A& ar, Day& d) { ar.i32(d); });
+  keyed(a, w.feuds, 12, [](A& ar, Day& d) { ar.day(d); });
   vec(a, w.failedBonds, 16, [](A& ar, FailedBond& f) {
-    ar.i32(f.day);
+    ar.day(f.day);
     ar.ref(f.a, Ref::Person);
     ar.ref(f.b, Ref::Person);
     ar.ref(f.causedBySoul, Ref::Soul);
   });
-  keyed(a, w.lastFailedBond, 12, [](A& ar, Day& d) { ar.i32(d); });
+  keyed(a, w.lastFailedBond, 12, [](A& ar, Day& d) { ar.day(d); });
   keyed(a, w.sabotageHeat, 16, [](A& ar, World::SabotageHeat& h) {
     ar.i32(h.repeats);
-    ar.i32(h.last);
+    ar.day(h.last);
   });
   io(a, w.rebirth);
   a.e(w.runState, RunState::Ended);
@@ -315,7 +319,7 @@ template <class A> void Access::world(A& a, World& w) {
     a.i32(s.weddings);
     a.i32(s.immigrants);
     a.i32(s.emigrants);
-    a.i32(s.lastBirth);
+    a.day(s.lastBirth);
   }
   io(a, w.thisYear);
   vec(a, w.history, 100, [](A& ar, YearSnapshot& y) {
@@ -465,15 +469,31 @@ bool Simulation::load(const std::string& bytes, std::string& error) {
   if (!save::validate(f, error)) return false;
   save::Access::rebuildIndexes(*fresh);
 
-  // The running game's parts carry over; the history comes from the file.
-  World& old = *world_;
-  fresh->agent = old.agent;
-  fresh->onFact = old.onFact;
-  fresh->onLifeEvent = old.onLifeEvent;
-  fresh->onAchievement = old.onAchievement;
-  fresh->likeness = old.likeness;
-  fresh->narrative = old.narrative;
-  world_ = std::move(fresh);
+  // Life-event conditions resolve config values when compiled: recompile the
+  // banks under the save's config if it differs from the one they were built for.
+  std::shared_ptr<const NarrativeBank> bank = world_->narrative;
+  if (bank && configToJson(world_->cfg) != configToJson(fresh->cfg)) {
+    std::shared_ptr<NarrativeBank> rebuilt(new NarrativeBank());
+    if (!sys::loadNarrativeBank(*rebuilt, bank->sources, fresh->cfg, error)) return false;
+    bank = rebuilt;
+  }
+
+  // The running game's parts carry over; the history comes from the file. The
+  // World object itself stays where it is, so hooks and callers that hold
+  // `World&` (the likeness adapter, UI bindings) stay valid.
+  World& w = *world_;
+  PlayerAgent* agent = w.agent;
+  auto onFact = std::move(w.onFact);
+  auto onLifeEvent = std::move(w.onLifeEvent);
+  auto onAchievement = std::move(w.onAchievement);
+  auto likeness = std::move(w.likeness);
+  w = std::move(*fresh);
+  w.agent = agent;
+  w.onFact = std::move(onFact);
+  w.onLifeEvent = std::move(onLifeEvent);
+  w.onAchievement = std::move(onAchievement);
+  w.likeness = std::move(likeness);
+  w.narrative = bank;
   return true;
 }
 

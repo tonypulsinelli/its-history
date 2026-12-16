@@ -41,7 +41,8 @@ public:
     bytes.append(s);
   }
   template <class E> void e(E& v, E) { uint8_t x = uint8_t(v); u8(x); }
-  void ref(int32_t& v, Ref) { i32(v); }
+  void ref(int32_t& v, Ref, bool = true) { i32(v); }
+  void day(int32_t& v) { i32(v); }
   // A count for a vector the caller then fills or walks item by item.
   bool count(size_t& n, size_t) {
     uint32_t c = uint32_t(n);
@@ -99,13 +100,25 @@ public:
     }
     v = E(x);
   }
-  void ref(int32_t& v, Ref kind) {
+  // `allowNone`: false inside id lists (members, children, living), where an
+  // empty slot is corruption.
+  void ref(int32_t& v, Ref kind, bool allowNone = true) {
     i32(v);
-    if (v != kNone && (v < 0 || v >= limits[int(kind)])) {
+    if ((v == kNone && !allowNone) || (v != kNone && (v < 0 || v >= limits[int(kind)]))) {
       fail("reference out of range");
-      v = kNone;
+      v = allowNone ? kNone : 0;
     }
   }
+  // Days: kNone or within a sane span of the founding, so date arithmetic in
+  // the sim can't overflow on a corrupt file.
+  void day(int32_t& v) {
+    i32(v);
+    if (v != kNone && (v < -kDaySpan || v > kDaySpan)) {
+      fail("day out of range");
+      v = 0;
+    }
+  }
+  static constexpr int32_t kDaySpan = 1 << 24; // about 46,000 years
   // Reads a count; refuses counts the remaining bytes can't possibly hold
   // (each item takes at least `minItemBytes`), so a corrupt count can't make
   // us allocate gigabytes.
@@ -160,7 +173,7 @@ template <class A> void strings(A& a, std::vector<std::string>& v) {
 }
 
 template <class A> void refs(A& a, std::vector<int32_t>& v, Ref kind) {
-  vec(a, v, 4, [kind](A& ar, int32_t& x) { ar.ref(x, kind); });
+  vec(a, v, 4, [kind](A& ar, int32_t& x) { ar.ref(x, kind, false); });
 }
 
 } // namespace save

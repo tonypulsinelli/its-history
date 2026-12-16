@@ -65,6 +65,7 @@ struct NarrativeBank {
   json::JVal gossip; // gossip.json
   json::JVal lifeEvents; // life_events.json (the defs below point into it)
   std::vector<LifeEventDef> events;
+  NarrativeSources sources; // kept so a loaded save can recompile under its own config
   bool hasLegacy() const { return legacy.type == json::JVal::Obj; }
   bool hasGossip() const { return gossip.type == json::JVal::Obj; }
 };
