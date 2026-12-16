@@ -87,8 +87,24 @@ static void dataFilesLoad() {
 }
 
 static void kitModulesExist() {
-  const std::string kit = readFile(std::string(IHB_DATA_DIR) + "/../World/kit.json");
+  // kit.json plus every file in its "module_files" list (World art splits the kit).
+  const std::string worldDir = std::string(IHB_DATA_DIR) + "/../World/";
+  std::string kit = readFile(worldDir + "kit.json");
   CHECK(!kit.empty());
+  const size_t list = kit.find("\"module_files\"");
+  if (list != std::string::npos) {
+    const size_t open = kit.find('[', list), close = kit.find(']', list);
+    size_t q = kit.find('"', open);
+    while (open != std::string::npos && q != std::string::npos && q < close) {
+      const size_t e = kit.find('"', q + 1);
+      if (e == std::string::npos || e > close) break;
+      const std::string more = readFile(worldDir + kit.substr(q + 1, e - q - 1));
+      if (more.empty()) std::printf("  kit module file %s missing\n", kit.substr(q + 1, e - q - 1).c_str());
+      CHECK(!more.empty());
+      kit += more;
+      q = kit.find('"', e + 1);
+    }
+  }
   for (const PieceDef& d : g_cat.pieces) {
     if (d.kitModule.empty() || d.kitModule.compare(0, 4, "TBD:") == 0) continue;
     size_t a = 0;
@@ -97,7 +113,7 @@ static void kitModulesExist() {
       if (b == std::string::npos) b = d.kitModule.size();
       const std::string id = d.kitModule.substr(a, b - a);
       const bool found = kit.find("\"" + id + "\"") != std::string::npos;
-      if (!found) std::printf("  %s: kit module %s not in Data/World/kit.json\n", d.id.c_str(), id.c_str());
+      if (!found) std::printf("  %s: kit module %s not in Data/World/kit*.json\n", d.id.c_str(), id.c_str());
       CHECK(found);
       a = b + 1;
     }
