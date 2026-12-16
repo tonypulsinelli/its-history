@@ -701,7 +701,7 @@
       "simMismatch": [
         "The sim's cause for a killing is 'Killed by <Full Name>' (Life.cpp weeklyViolence), so requiredCause is a prefix match; Person::killedBy names the killer."
       ],
-      "simNeeds": "Death by another character (cause 'Violence' and a killer id on Person), plus a killer-descendant relation in the causal rule system.",
+      "simNeeds": "The sim already records killings (cause 'Killed by <Name>', Person::killedBy); needs a prefix match on requiredCause plus a killer-descendant relation in the causal rule system.",
       "hints": [
         {
           "kind": "npc_line",

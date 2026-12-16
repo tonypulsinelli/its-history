@@ -93,7 +93,8 @@ def walk(file, node, path="", key=None):
             eff = node.get(k)
             if isinstance(eff, dict) and isinstance(eff.get("effects"), dict):
                 eff = eff["effects"]
-            if isinstance(eff, dict) and k != "effects" and not any(x in EFFECT_KEYS for x in eff):
+            TEXT_KEYS = {"text", "resultText", "failReply", "reply", "lines", "actor", "note", "notes"}
+            if isinstance(eff, dict) and k != "effects" and any(x in TEXT_KEYS for x in eff) and not any(x in EFFECT_KEYS for x in eff):
                 continue  # a success/fail block that holds text, not effects
             if isinstance(eff, dict):
                 for ek in eff:

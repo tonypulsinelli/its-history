@@ -147,7 +147,7 @@
         "key": "other",
         "simCause": "anything unmatched",
         "match": "fallback",
-        "phrase": "causes the family keeps to itself",
+        "phrase": "something the family keeps to itself",
         "short": "whatever it was",
         "simStatus": "implemented"
       }
