@@ -16,7 +16,6 @@ const std::vector<qa::Known> kKnown = {
               "is false so it is silently invisible"},
     {"VFX-6", "evaluateEcho: strength > 100 (EchoInput says 0..100, but nothing clamps it) sheds more motes than the "
               "strength-100 maximum: motesPerSec * strength / 100"},
-    {"VFX-4", "Math.h promises sin/cos 'to ~1e-9'; the degree-11 polynomial is off by up to ~6e-8 (Math.cpp's own comment)"},
     {"VFX-5", "chimney smoke steps at the banked-fire edges: use jumps from offPeak to nightUse at nightStartHour (22:30) and "
               "back at nightEndHour (5:00) instead of blending"},
 };
@@ -334,7 +333,9 @@ void maths(qa::Harness& h, const Config& c) {
     worst = std::max(worst, std::fabs(ihv::cos(x) - std::cos(x)));
   }
   h.check(worst < 1e-7, "sin.accuracy", nullptr, "worst sin/cos error %g", worst);
-  h.check(worst < 2e-9, "sin.headerPromise", "VFX-4", "Math.h says ~1e-9; worst sin/cos error is %g", worst);
+  // VFX-4 was the header promising ~1e-9 (a comment, fixed in #161); the code's
+  // real accuracy is ~6e-8, which is what must hold.
+  h.check(worst < 1e-7, "sin.accuracy", nullptr, "worst sin/cos error is %g", worst);
   double worstSqrt = 0;
   for (double x : {1e-300, 1e-10, 0.25, 1.0, 2.0, 1e10, 1e300, 1.7e308, 4.9e-324}) {
     const double r = ihv::sqrt(x), want = std::sqrt(x);

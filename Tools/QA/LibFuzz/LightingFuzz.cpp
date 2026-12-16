@@ -64,8 +64,13 @@ void checkState(qa::Harness& h, const Config& c, const Input& in, const LightSta
           int(o.weather), int(o.seasonIndex));
   const bool pinned = in.forceSeason >= 0 && in.forceSeason < 4;
   const Season want = pinned ? Season(in.forceSeason) : seasonOfDay(in.playedDay);
-  h.check(o.seasonIndex == want, "evaluate.season", nullptr, "%s: season %d want %d", id, int(o.seasonIndex), int(want));
-  h.check(o.playedDay == in.playedDay, "evaluate.day", nullptr, "%s: playedDay echoed wrong", id);
+  // Lighting may clamp absurd days (LGT fix #171 clamps to +-2^62); only days in
+  // that range must echo and map to their season.
+  const bool dayInRange = in.playedDay > -(int64_t(1) << 62) && in.playedDay < (int64_t(1) << 62);
+  if (dayInRange) {
+    h.check(o.seasonIndex == want, "evaluate.season", nullptr, "%s: season %d want %d", id, int(o.seasonIndex), int(want));
+    h.check(o.playedDay == in.playedDay, "evaluate.day", nullptr, "%s: playedDay echoed wrong", id);
+  }
 }
 
 void evaluateEdges(qa::Harness& h, const Config& c) {
@@ -379,7 +384,10 @@ void configJson(qa::Harness& h) {
     Config c;  // no seasons, no weather
     std::string err;
     const bool ok = loadConfig(text, c, err);
-    h.probed("LGT-5", ok, "loaded into an empty Config (ASan reports the overflow)");
+    // Fixed = the load fills a proper 4-season / 8-weather config; on the old
+    // code it "succeeds" with the vectors still empty (writing past them).
+    const bool filled = c.seasons.size() == 4 && c.weather.size() == size_t(Weather::Count);
+    h.probed("LGT-5", ok && !filled, "loaded into an empty Config (ASan reports the overflow)");
   } else {
     const Config c;
     h.check(c.seasons.size() == 4 && c.weather.size() == size_t(Weather::Count), "config.emptyTarget", "LGT-5",

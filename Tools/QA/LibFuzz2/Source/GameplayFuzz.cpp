@@ -370,7 +370,9 @@ void pacingChecks(Report& r, Mix& m, int scale, const GameplayConfig& cfg) {
       for (const SkipTarget& t : ts)
         if (t.playedHour > now) r.check(!(t.playedHour < ts[size_t(k)].playedHour), "pickSkip picks the earliest", rp, ts[size_t(k)].playedHour == ts[size_t(k)].playedHour ? nullptr : "GPL-Q5 pickSkip can pick a NaN target");
     } else {
-      for (const SkipTarget& t : ts) r.check(!(t.playedHour > now), "pickSkip finds a target ahead when there is one", rp);
+      // An infinite target is not a real place to skip to (GPL-09 skips it).
+      for (const SkipTarget& t : ts)
+        if (std::isfinite(t.playedHour)) r.check(!(t.playedHour > now), "pickSkip finds a target ahead when there is one", rp);
     }
     std::vector<int64_t> due(size_t(m.range(0, 4)));
     for (int64_t& d : due) d = int64_t(m.next() % 5000) - 1000;

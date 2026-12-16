@@ -109,6 +109,8 @@ public:
 class HermitPolicy : public ih::PlayerAgent {
 public:
   void takeTurn(ih::PlayerApi& api) override;
+  // Turns the stone down when offered (elder_choose_epitaph's "_none" choice).
+  int chooseLifeEvent(const ih::World& w, const ih::LifeEventOffer& offer) override;
   bool acceptsBond(const ih::World&, const ih::Person&, const ih::Person&) override { return false; }
   bool wantsChild(const ih::World&, const ih::Person&) override { return false; }
 };
