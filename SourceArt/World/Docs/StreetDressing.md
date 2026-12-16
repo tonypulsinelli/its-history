@@ -178,3 +178,27 @@ writes; nothing else is needed at runtime. Alternative with no C++ beyond deleti
 dress the level with `ith_dress_street.py wren_street layers=trees` (17 maples between the acorn lamps, as
 HISM), but that bakes trees into the level instead of the director's runtime layout.
 
+
+## Runtime street dressing (WLD-10)
+
+The packaged game builds the town at runtime, so the dressing now ships as data, not level actors.
+
+- `python3 SourceArt/World/Tools/dressgen.py --runtime` writes `Data/World/dressing_town.txt`. It holds the
+  whole town (about 13,500 placements) as compact tab-separated text, with every state's props and their
+  visibility bands. Rerun it whenever `Data/Town/roads.json`, `lots.json`, `Data/World/street_dressing.json` or
+  the kit changes. `ctest` in `Libs/World` fails while the file is stale (`--check-runtime`).
+- `Libs/World` (C++17, sim-core rules) parses the file (`ihw::parse`) and picks the props for a town state
+  (`ihw::select(d, upkeep, lotWear[])`). Bands are `[lo, hi)`. A lot with no wear entry uses the file's
+  preview wear. `ihw::instanceWear` is the custom-data-0 value: `saturate((1 - upkeep) * 0.9 + wear_bias)`
+  for street props, the bias alone for trees (M_ITH_Foliage folds upkeep in itself).
+- `Game/Source/ItsHistoryWorld` spawns `AIHStreetDressing` in every game world (`UIHWorldSubsystem`). It
+  makes one HISM per kit mesh from `/Game/ItsHistory/World/Kit/` with no collision, 3 custom data floats
+  (wear, tint, fails_below), and small props culled past 90 m. It refreshes at most once a second on
+  `UIHSimSubsystem::OnStepped`, rebuilding only meshes whose shown set changed, and keeps what stands
+  while the time-skip worker owns the sim. `ih.world.dressing 0` or `-ihnodressing` turns it off.
+- Default `ExcludeLayers = surface, lighting, trees`: the town director still draws pavements, lamp posts
+  and street trees itself. When the director drops those primitives, clear the list (keep the director's
+  point lights; the kit lamps carry no lights).
+- Needs: the kit imported (`Game/Scripts/ith_world_kit.py`) and `Data/World/` staged to
+  `Content/ItsHistory/Core/Data/World/` like the other studios' data (fallback in the editor:
+  `<Project>/../Data/World/`).
