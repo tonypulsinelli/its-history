@@ -8,6 +8,8 @@
 #
 # MSVC is checked on Tony's PC through Slice's runner queue, not here.
 set -u
+# pipefail: a failing test before a '| tail' must still fail the run (it didn't before 16 Dec).
+set -o pipefail
 cd "$(git rev-parse --show-toplevel)"
 fail=0
 jobs=$(nproc 2>/dev/null || echo 4)
@@ -44,7 +46,8 @@ for d in "$@"; do
   note "$d"
   b="build-ci-$(echo "$d" | tr / -)"
   cmake -S "$d" -B "$b" -DCMAKE_BUILD_TYPE=Release >/dev/null && cmake --build "$b" -j"$jobs" >/dev/null &&
-    ctest --test-dir "$b" --output-on-failure --no-tests=error | tail -3 || { echo "FAIL $d"; fail=1; }
+    { ctest --test-dir "$b" --output-on-failure --no-tests=error > "$b/ctest.log" 2>&1 && tail -3 "$b/ctest.log"; } ||
+    { tail -40 "$b/ctest.log" 2>/dev/null; echo "FAIL $d"; fail=1; }
 done
 
 if [ -d SourceArt/Town/Tools/tests ]; then
