@@ -67,6 +67,8 @@ struct Action {
   static Action demolish(uint32_t uid);
 };
 
+// cost, buildDays and the permit fields are filled in whenever the piece is
+// known, even when the action is refused (only UnknownPiece leaves them 0).
 struct Verdict {
   Refusal refusal = Refusal::Ok;
   double cost = 0;          // money to pay (negative = refund)

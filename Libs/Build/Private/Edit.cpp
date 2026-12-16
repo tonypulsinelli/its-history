@@ -304,6 +304,13 @@ Verdict check(const Plan& plan, const Catalog& cat, const Rules& rules, const Bu
   const int di = cat.find(a.def);
   if (di < 0) { v.refusal = Refusal::UnknownPiece; return v; }
   const PieceDef& d = cat.pieces[size_t(di)];
+  // Price, time and permit are filled in even when the action is refused, so
+  // the UI can show the real tag next to the reason.
+  v.cost = d.signature ? 0.0 : double(d.cost);
+  v.buildDays = d.buildDays;
+  v.permit = d.permit;
+  v.permitFee = rules.permitFee;
+  v.permitDays = rules.permitDays;
   v.refusal = personCheck(rules, who, d, allInOwnRoom(plan, cat, who, d, a.x, a.y, a.floor, a.rot));
   if (!v.ok()) return v;
   if (extendsBuilding(d) && who.buildingCondition < rules.minConditionToExtend) { v.refusal = Refusal::NeedsRepair; return v; }
@@ -311,11 +318,6 @@ Verdict check(const Plan& plan, const Catalog& cat, const Rules& rules, const Bu
   v.refusal = placeGeometry(plan, cat, rules, d, a, v.blocker);
   if (!v.ok()) return v;
   v.blocker = 0;
-  v.cost = d.signature ? 0.0 : double(d.cost);
-  v.buildDays = d.buildDays;
-  v.permit = d.permit;
-  v.permitFee = rules.permitFee;
-  v.permitDays = rules.permitDays;
   const double due = v.cost + ((v.permit && !who.permitGranted) ? rules.permitFee : 0);
   if (due > who.wealth) { v.refusal = Refusal::CantAfford; return v; }
   if (v.permit && !who.permitGranted) { v.refusal = Refusal::NeedsPermit; return v; }
@@ -404,7 +406,8 @@ std::vector<Refusal> availability(const Plan& plan, const Catalog& cat, const Ru
     Refusal r = personCheck(rules, who, d, !who.ownRoom.empty());
     if (r == Refusal::Ok && extendsBuilding(d) && who.buildingCondition < rules.minConditionToExtend) r = Refusal::NeedsRepair;
     if (r == Refusal::Ok && d.signature && who.signatureUsed) r = Refusal::SignatureUsed;
-    if (r == Refusal::Ok && !d.signature && d.cost > who.wealth) r = Refusal::CantAfford;
+    const double due = (d.signature ? 0.0 : double(d.cost)) + ((d.permit && !who.permitGranted) ? rules.permitFee : 0);
+    if (r == Refusal::Ok && due > who.wealth) r = Refusal::CantAfford; // same sum as check()
     if (r == Refusal::Ok && (d.category == Category::UpperRoom || d.category == Category::Basement ||
                              d.category == Category::Roof || d.category == Category::Stairs) &&
         topFloor(plan, cat) < 0)
