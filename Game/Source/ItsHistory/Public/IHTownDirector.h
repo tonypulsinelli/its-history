@@ -59,6 +59,8 @@ protected:
 	UFUNCTION() void HandleFocusChanged(const FIHFocus& Focus);
 
 	void BuildGround();
+	// Streams the Town studio's valley Landscape (TWN-05) if it exists; true when it does.
+	bool StreamTerrain();
 	FTransform LotTransform(int32 BuildingId, const FString& Address, EIHBuildingKind Kind, const FVector2D& Footprint);
 	void SyncBuildings(bool bForce);
 	AIHBuildingActor* SpawnBuilding(const FIHBuildingView& View);

@@ -8,6 +8,8 @@
 #include "IHSimSubsystem.h"
 #include "IHAtmosphere.h"
 #include "IHTownLayout.h"
+#include "Engine/LevelStreamingDynamic.h"
+#include "Misc/PackageName.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -90,7 +92,16 @@ void AIHTownDirector::BeginPlay()
 	BuildingKit = S->BuildingKit.IsNull() ? nullptr : S->BuildingKit.LoadSynchronous();
 	CharacterKit = S->CharacterKit.IsNull() ? nullptr : S->CharacterKit.LoadSynchronous();
 	Rows.SetNum(1);
+	const bool bTerrain = StreamTerrain();
 	BuildGround();
+	if (bTerrain)
+	{
+		// The Landscape is the floor now (Z 0 = Wren Street); the flat placeholder meadow would z-fight with it.
+		if (UActorComponent* Meadow = FindComponentByTag<UStaticMeshComponent>(TEXT("Meadow")))
+		{
+			Meadow->DestroyComponent();
+		}
+	}
 	if (Sim)
 	{
 		Sim->OnStepped.AddDynamic(this, &AIHTownDirector::HandleStepped);
@@ -117,6 +128,20 @@ void AIHTownDirector::EndPlay(const EEndPlayReason::Type Reason)
 
 // --- ground and streets ---------------------------------------------------
 
+bool AIHTownDirector::StreamTerrain()
+{
+	static const TCHAR* TerrainLevel = TEXT("/Game/ItsHistory/Town/Levels/L_Town_Terrain");
+	if (!FPackageName::DoesPackageExist(TerrainLevel)) return false;
+	bool bOk = false;
+	ULevelStreamingDynamic* Streamed = ULevelStreamingDynamic::LoadLevelInstance(GetWorld(), TerrainLevel, FVector::ZeroVector, FRotator::ZeroRotator, bOk);
+	if (!bOk || !Streamed) return false;
+	Streamed->SetShouldBeVisible(true);
+	// Shots and the first frame need the ground under the town at once.
+	GetWorld()->FlushLevelStreaming(EFlushLevelStreamingType::Full);
+	UE_LOG(LogItsHistory, Display, TEXT("IH_TERRAIN streamed %s"), TerrainLevel);
+	return true;
+}
+
 void AIHTownDirector::BuildGround()
 {
 	auto Add = [this](const TCHAR* Name, UStaticMesh* Mesh, const FVector& Loc, const FVector& Scale, const FLinearColor& Color, bool bCollide)
@@ -139,7 +164,7 @@ void AIHTownDirector::BuildGround()
 
 	const float SpanY = RowSpacing * (MaxRows + 2);
 	// Meadow under everything: the walkable floor.
-	Add(TEXT("Ground"), CubeMesh, FVector(0, SpanY * 0.5f - RowSpacing, -50.f), FVector(800.f, SpanY / 100.f + 200.f, 1.f), Hex(0x7E9F62), true);
+	Add(TEXT("Ground"), CubeMesh, FVector(0, SpanY * 0.5f - RowSpacing, -50.f), FVector(800.f, SpanY / 100.f + 200.f, 1.f), Hex(0x7E9F62), true)->ComponentTags.Add(TEXT("Meadow"));
 
 	const FLinearColor Asphalt = Hex(0x4B4A4F);
 	const FLinearColor Kerb = Hex(0xD8D1C2);
