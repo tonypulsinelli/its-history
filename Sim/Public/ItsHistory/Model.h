@@ -160,6 +160,14 @@ struct Building {
   BuildingStage stage(double ruinBelow, double lotBelow) const;
 };
 
+// The state of one TownConfig::landmarks place (same index). Natural places
+// stay at 100 and always open.
+struct Landmark {
+  std::string name;
+  double condition = 100.0; // 0..100, like a building
+  bool open = true;         // kept up and in use (the bar pours, the drive-in runs)
+};
+
 struct Record {
   RecordId id = kNone;
   bool permanent = false; // never decays or burns (the Almanac)

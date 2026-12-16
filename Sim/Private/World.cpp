@@ -227,6 +227,7 @@ uint64_t hashWorld(const World& w) {
     add(hd(b.condition));
     add(uint64_t(b.occupant + 1));
   }
+  for (const auto& l : w.landmarks) add(hd(l.condition) ^ uint64_t(l.open));
   for (const auto& r : w.records) add(hd(r.condition) ^ uint64_t(r.destroyed));
   add(w.facts.size());
   add(hd(w.treasury));

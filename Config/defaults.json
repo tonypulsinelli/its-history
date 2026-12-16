@@ -58,6 +58,48 @@
         "minEducation": 0.3,
         "minPopulationToOpen": 45
       }
+    ],
+    "landmarks": [
+      {
+        "name": "The Undertow",
+        "minPopulationToOpen": 60,
+        "natural": false
+      },
+      {
+        "name": "The Falls",
+        "minPopulationToOpen": 0,
+        "natural": true
+      },
+      {
+        "name": "St. Agnes",
+        "minPopulationToOpen": 20,
+        "natural": false
+      },
+      {
+        "name": "Rivoli Drive-In",
+        "minPopulationToOpen": 120,
+        "natural": false
+      },
+      {
+        "name": "Quarry Lake",
+        "minPopulationToOpen": 0,
+        "natural": true
+      },
+      {
+        "name": "Water Tower",
+        "minPopulationToOpen": 0,
+        "natural": false
+      },
+      {
+        "name": "Riverbend Mall",
+        "minPopulationToOpen": 150,
+        "natural": false
+      },
+      {
+        "name": "Iron Bridge",
+        "minPopulationToOpen": 0,
+        "natural": false
+      }
     ]
   },
   "population": {
@@ -341,7 +383,9 @@
   "narrative": {
     "eventChancePerWeek": 0.012,
     "playerEventChancePerWeek": 0.08,
-    "npcRiskAversion": 1
+    "npcRiskAversion": 1,
+    "newNeighborDays": 60,
+    "nextDoorNumberGap": 4
   },
   "career": {
     "maxLevel": 5,

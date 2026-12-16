@@ -307,6 +307,12 @@ void generateTown(World& w) {
   w.cemetery = addBuilding(BuildingKind::Cemetery, "Cemetery", -1);
   for (size_t i = 0; i < tc.workplaces.size(); ++i)
     addBuilding(BuildingKind::Workplace, tc.workplaces[i].name, int(i));
+  w.landmarks.clear();
+  for (const LandmarkDef& d : tc.landmarks) { // no draw: founding the town's places costs no randomness
+    Landmark l;
+    l.name = d.name;
+    w.landmarks.push_back(l);
+  }
   static const char* streets[] = {"Elm Street", "Mill Road", "Church Lane", "River Street", "Oak Avenue", "Main Street"};
   // (house names only; the town itself is always the same town)
   auto taken = [&](const std::string& n) {

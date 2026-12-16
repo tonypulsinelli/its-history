@@ -1,5 +1,6 @@
 #include "ItsHistory/Simulation.h"
 #include "Policies.h"
+#include "NarrativeText.h"
 #include "Systems.h"
 #include "TestFramework.h"
 
@@ -845,6 +846,134 @@ TEST_CASE(a_chosen_life_event_risk_is_rolled_by_the_sim_as_an_accident) {
   CHECK(!p.alive());
   CHECK(p.deathKind == DeathKind::Accident);
   CHECK(p.causeOfDeath == "Fall");
+}
+
+// NAR-11: town.json landmarks the sim keeps (bar, church, drive-in, falls, ...).
+TEST_CASE(landmarks_open_close_wear_and_answer_landmark_conditions) {
+  SimConfig cfg = everyWeekForThePlayer();
+  Fixture f(9, cfg);
+  World& w = f.w();
+  CHECK(w.landmarks.size() == cfg.town.landmarks.size());
+  int bar = -1, falls = -1;
+  for (size_t i = 0; i < w.landmarks.size(); ++i) {
+    if (w.landmarks[i].name == "The Undertow") bar = int(i);
+    if (w.landmarks[i].name == "The Falls") falls = int(i);
+  }
+  CHECK(bar >= 0 && falls >= 0);
+  if (bar < 0 || falls < 0) return;
+  NarrativeSources src;
+  src.town = readData("town.json");
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_bar", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["landmark(tavern).open", "landmark(the_falls).exists", "landmark(rivoli_drive_in).stage <= Worn"] },
+      "text": "x" } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  int fired = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) { fired += r.eventId == "t_bar"; };
+  w.landmarks[size_t(bar)].open = false;
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired == 0);
+  w.landmarks[size_t(bar)].open = true;
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired >= 2);
+
+  // A town too small for its bar closes it, with a fact; the falls never wear.
+  Simulation small(SimConfig{}, 4);
+  small.world().cfg.town.landmarks[size_t(bar)].minPopulationToOpen = 100000;
+  small.generateTown();
+  small.stepYears(30);
+  const World& sw = small.world();
+  CHECK(!sw.landmarks[size_t(bar)].open);
+  CHECK(sw.landmarks[size_t(falls)].condition == 100.0);
+  CHECK(sw.landmarks[size_t(falls)].open);
+  bool closedFact = false;
+  for (const Fact& fact : sw.facts) closedFact = closedFact || fact.text == "The Undertow closed down";
+  CHECK(closedFact);
+  // Built landmarks wear and are kept up from the treasury like other public buildings.
+  CHECK(sw.landmarks[size_t(falls) + 1].condition < 100.0);
+}
+
+TEST_CASE(home_on_street_matches_house_addresses) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  NarrativeSources src;
+  src.town = readData("town.json");
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_street", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["self.household.home on mill_road or river_street"] }, "text": "x" } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Male, 30);
+  const BuildingId home = w.household(f.me().household).home;
+  CHECK(home != kNone);
+  if (home == kNone) return;
+  int fired = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) { fired += r.eventId == "t_street"; };
+  w.building(home).name = "14 Oak Avenue";
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired == 0);
+  w.building(home).name = "14 River Street";
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired >= 2);
+  // A street the sim names no houses on can't be asked about.
+  NarrativeBank bank;
+  CHECK(sys::loadLandmarks(bank, readData("town.json"), err));
+  CHECK(sys::loadLifeEvents(bank, R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_trail", "stage": "Adult", "trigger": { "when": ["self.household.home on falls_trail"] }, "text": "x" } ] })",
+                            SimConfig{}, err));
+  CHECK(bank.events.size() == 1 && !bank.events[0].live);
+}
+
+TEST_CASE(the_new_neighbor_is_a_recent_arrival_next_door) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  NarrativeSources src;
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_nb", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["fact.MovedIn of other within 60 days"], "cast": { "other": "the new neighbor" } },
+      "text": "x" } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  const BuildingId home = w.household(f.me().household).home;
+  HouseholdId them = kNone;
+  for (const Household& h : w.households)
+    if (!h.dissolved && h.home != kNone && h.id != f.me().household && h.members.size() >= 1) {
+      bool grown = false;
+      for (PersonId m : h.members) grown = grown || w.person(m).ageYears(w.today) >= 18;
+      if (grown) {
+        them = h.id;
+        break;
+      }
+    }
+  CHECK(home != kNone && them != kNone);
+  if (home == kNone || them == kNone) return;
+  w.building(home).name = "10 Elm Street";
+  w.building(w.household(them).home).name = "40 Elm Street"; // same street, too far along
+  w.addFact(FactKind::MovedIn, 0.3, "They moved in", w.household(them).members);
+  std::vector<PersonId> others;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_nb") others.push_back(r.other);
+  };
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(others.empty());
+  w.building(w.household(them).home).name = "12 Elm Street";
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(!others.empty());
+  for (PersonId o : others) {
+    CHECK(o != kNone && w.person(o).household == them);
+    CHECK(w.person(o).ageYears(w.today) >= 18);
+  }
+  // Past the window nobody is new any more.
+  for (int d = 0; d < 70; ++d) f.sim.stepDay();
+  others.clear();
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(others.empty());
 }
 
 TEST_CASE(death_stage_life_events_skip_a_suicide) {

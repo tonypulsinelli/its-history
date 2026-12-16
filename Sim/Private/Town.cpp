@@ -12,6 +12,12 @@ BuildingStage stageOf(const World& w, const Building& b) {
   return b.stage(w.cfg.buildings.ruinBelow, w.cfg.buildings.emptyLotBelow);
 }
 
+BuildingStage landmarkStage(const World& w, const Landmark& l) {
+  Building b; // same thresholds as a building
+  b.condition = l.condition;
+  return stageOf(w, b);
+}
+
 static bool habitable(const World& w, const Building& b) {
   return stageOf(w, b) != BuildingStage::Ruin && stageOf(w, b) != BuildingStage::EmptyLot;
 }
@@ -276,7 +282,10 @@ static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage
   }
 }
 
+static void weeklyLandmarks(World& w);
+
 void weeklyBuildings(World& w) {
+  weeklyLandmarks(w);
   const auto& bc = w.cfg.buildings;
   const auto& ec = w.cfg.economy;
   for (auto& b : w.buildings) {
@@ -321,7 +330,53 @@ void weeklyBuildings(World& w) {
   }
 }
 
+// Landmarks wear like public buildings and are kept up from the treasury while
+// they're in use; natural ones (the falls, the lake) never change.
+static void weeklyLandmarks(World& w) {
+  const auto& bc = w.cfg.buildings;
+  const size_t n = std::min(w.landmarks.size(), w.cfg.town.landmarks.size());
+  for (size_t i = 0; i < n; ++i) {
+    if (w.cfg.town.landmarks[i].natural) continue;
+    Landmark& l = w.landmarks[i];
+    const BuildingStage before = landmarkStage(w, l);
+    if (before == BuildingStage::EmptyLot) continue;
+    const bool used = l.open && w.population() > 0;
+    l.condition -= used ? bc.decayOccupiedPerWeek : bc.decayEmptyPerWeek;
+    if (used && l.condition < bc.maintainTarget) {
+      const double diligence = 0.4 + w.culture.prosperity * 0.6; // as for other public buildings
+      const double points = bc.repairPerWeek * (0.5 + diligence);
+      const double cost = points * w.cfg.economy.publicRepairCostPerPoint;
+      if (w.treasury >= cost) {
+        w.treasury -= cost;
+        l.condition += points;
+      }
+    }
+    l.condition = std::max(0.0, std::min(100.0, l.condition));
+    const BuildingStage after = landmarkStage(w, l);
+    if (after > before && after >= BuildingStage::Derelict)
+      w.addFact(FactKind::Building, after >= BuildingStage::Ruin ? 0.45 : 0.25, l.name + " is now " + toString(after), {});
+  }
+}
+
+static void openAndCloseLandmarks(World& w) {
+  const int pop = w.population();
+  const size_t n = std::min(w.landmarks.size(), w.cfg.town.landmarks.size());
+  for (size_t i = 0; i < n; ++i) {
+    const LandmarkDef& def = w.cfg.town.landmarks[i];
+    if (def.natural) continue;
+    Landmark& l = w.landmarks[i];
+    const BuildingStage st = landmarkStage(w, l);
+    const bool standing = st != BuildingStage::Ruin && st != BuildingStage::EmptyLot;
+    const int need = l.open ? def.minPopulationToOpen : def.minPopulationToOpen + def.minPopulationToOpen / 10 + 1;
+    const bool shouldOpen = pop >= need && standing;
+    if (shouldOpen == l.open) continue;
+    l.open = shouldOpen;
+    w.addFact(FactKind::Town, 0.6, l.name + (shouldOpen ? " opened its doors" : " closed down"), {});
+  }
+}
+
 static void openAndClose(World& w) {
+  openAndCloseLandmarks(w);
   const int pop = w.population();
   for (auto& b : w.buildings) {
     bool shouldOpen = b.open;
