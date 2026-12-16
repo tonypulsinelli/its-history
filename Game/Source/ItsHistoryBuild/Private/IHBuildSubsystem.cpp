@@ -206,6 +206,7 @@ ihb::Plan& UIHBuildSubsystem::PlanFor(int32 BuildingId) const
 		{
 			UIHBuildSubsystem* Self = const_cast<UIHBuildSubsystem*>(this);
 			Self->FallAndRebuild(BuildingId, It->second, Now);
+			if (BuildingId == UndoBuilding) Self->Undo.clear(); // undo would put back the fallen house
 			Self->Generations.Add(BuildingId, Now.Generation);
 			Self->PushPlanToSim(BuildingId, It->second);
 		}
@@ -552,9 +553,11 @@ FIHBuildVerdict UIHBuildSubsystem::DoAction(const FIHBuildAction& Action)
 		Spend(-Check.cost); // give it back; apply agreed with checkAction a moment ago, so this shouldn't happen
 		return ToVerdict(Done, false);
 	}
-	if (Done.cost != Check.cost && !Spend(Done.cost - Check.cost))
+	double Charged = Check.cost; // what the household actually paid, for undo
+	if (Done.cost != Check.cost)
 	{
-		UE_LOG(LogItsHistory, Warning, TEXT("Build: price changed between check and build on building %d; difference not paid."), ActiveBuilding);
+		if (Spend(Done.cost - Check.cost)) Charged = Done.cost;
+		else UE_LOG(LogItsHistory, Warning, TEXT("Build: price changed between check and build on building %d; difference not paid."), ActiveBuilding);
 	}
 	PermitsReadyOn.Remove(Key);
 	{
@@ -563,7 +566,7 @@ FIHBuildVerdict UIHBuildSubsystem::DoAction(const FIHBuildAction& Action)
 		const int32 Pi = Before.indexOf(A.uid);
 		const std::string Def = A.kind == ihb::Action::Kind::Place ? A.def : (Pi >= 0 ? Before.pieces[size_t(Pi)].def : std::string());
 		const char* Verb = A.kind == ihb::Action::Kind::Demolish ? "demolish " : A.kind == ihb::Action::Kind::Move ? "move " : A.kind == ihb::Action::Kind::Restore ? "restore " : "";
-		ihb::record(Undo, Before, Done.cost, Who.today, std::string(Verb) + Def);
+		ihb::record(Undo, Before, Charged, Who.today, std::string(Verb) + Def);
 		UndoBuilding = ActiveBuilding;
 	}
 	const int32 PlacedDef = NewUid ? BuildCatalog.find(A.def) : -1;
@@ -1133,12 +1136,15 @@ FIHBuildVerdict UIHBuildSubsystem::BuildHouseKit(int32 Rooms, int32 Storeys)
 		Check.refusal = ihb::Refusal::CantAfford;
 		return ToVerdict(Check, false);
 	}
+	const ihb::Plan Before = Plan; // for undo, like DoAction
 	const ihb::Verdict Done = ihb::applyKit(Plan, BuildCatalog, BuildRules, Who, Kit);
 	if (!Done.ok())
 	{
 		PayFromHousehold(Household, -Check.cost); // give it back
 		return ToVerdict(Done, false);
 	}
+	ihb::record(Undo, Before, Check.cost, Who.today, "house");
+	UndoBuilding = ActiveBuilding;
 	PermitsReadyOn.Remove(Key);
 	PushPlanToSim(ActiveBuilding, Plan);
 	OnPlanChanged.Broadcast(ActiveBuilding);
@@ -1181,6 +1187,7 @@ bool UIHBuildSubsystem::MoveIn(int32 BuildingId, FString& OutReason)
 		OutReason = TEXT("The move didn't go through.");
 		return false;
 	}
+	if (BuildingId == UndoBuilding) Undo.clear(); // moved in: the house is real now
 	OnPlanChanged.Broadcast(BuildingId);
 	return true;
 #else

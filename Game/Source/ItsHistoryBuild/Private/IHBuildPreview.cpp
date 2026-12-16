@@ -534,12 +534,7 @@ void AIHBuildPreview::OnUndoKey(const FInputActionValue&)
 {
 	const APlayerController* PC = DrivenBy.Get();
 	if (!PC || !(PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl))) return;
-	if (BuildOwner && BuildOwner->UndoLastEdit())
-	{
-		// Carrying a piece that the undo just put back somewhere else: start over.
-		if (CursorAction.bMove) SetMoveTool();
-		else RefreshCursor();
-	}
+	if (BuildOwner) BuildOwner->UndoLastEdit(); // HandlePlanChanged redraws and drops a carried piece that's gone
 }
 
 void AIHBuildPreview::SendCursor(const FIHBuildAction& Shown)
@@ -559,6 +554,17 @@ void AIHBuildPreview::HandlePlanChanged(int32 InBuildingId)
 {
 	if (InBuildingId != BuildingId) return;
 	Rebuild();
+	if (CursorAction.bMove && BuildOwner)
+	{
+		// An undo (from any caller) may have taken away the piece being carried.
+		bool bStillThere = false;
+		for (const FIHBuildPieceView& P : BuildOwner->GetPieces(BuildingId)) bStillThere |= P.Uid == CursorAction.PieceUid && P.Piece == CursorAction.Piece;
+		if (!bStillThere)
+		{
+			SetMoveTool();
+			return;
+		}
+	}
 	RefreshCursor();
 }
 

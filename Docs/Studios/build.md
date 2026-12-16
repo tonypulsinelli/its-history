@@ -208,7 +208,7 @@ change the floor (-1 basement to 3); **Delete** picks the demolish tool; **M** p
 (click picks up furniture or a garden bed, click again puts it down, free and
 instant); **Ctrl+Z** undoes today's last edit in this session for a full refund
 (`CanUndo` / `GetUndoLabel` / `UndoLastEdit` on the subsystem for UI's button;
-`ih.build.move`, `ih.build.undo` on the console); **B** leaves
+`ih.build.move`, `ih.build.undo` on the console; a used permit isn't given back, so an undone room needs a new filing; moving in, a new day or leaving build mode makes the work final); **B** leaves
 build mode. Esc stays UI's back action, so closing the build-buy screen should call
 `EndBuildMode`. **Build camera:** while it drives, the preview also blends the view
 (0.35 s) to its own `AIHBuildCamera` over the lot (pitch -50°, arm 2200) and back to
