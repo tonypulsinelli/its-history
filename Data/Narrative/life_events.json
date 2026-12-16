@@ -1646,24 +1646,23 @@
           "id": "adult_baby_born_grand",
           "label": "Name the baby after a grandparent",
           "effects": { "affinity": { "value": 0.05, "with": "household" }, "culture.memory": 0.001 },
-          "resultText": "{child}. A name with somebody already in it. The grandparent pretends to be fine about it and isn't, in the good way."
+          "resultText": "A name with somebody already in it. The grandparent pretends to be fine about it and isn't, in the good way."
         },
         {
           "id": "adult_baby_born_new",
           "label": "Pick a name nobody in town has",
           "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
-          "resultText": "{child}. The Courier spells it wrong twice. By the third baby announcement they've given up."
+          "resultText": "The Courier spells it wrong twice. By the third baby announcement in town, they've given up."
         },
         {
           "id": "adult_baby_born_bell",
           "label": "Let the old nurse name the baby",
           "effects": { "uncanny": 0.01, "affinity": { "value": 0.05, "with": "other" } },
-          "resultText": "She looks at {child} a long time before she says it. You don't ask why that name. You probably should."
+          "resultText": "The old nurse looks at the baby a long time before saying it. You don't ask why that name. You probably should."
         }
       ],
-      "fact": { "factKind": "Birth", "significance": 0.2, "text": "{child} was born to {name}" },
-      "simStatus": "partial",
-      "note": "Needs a parent-scoped window (SIM-09): a same-day condition rarely meets the weekly roll, and a household window would catch a parent's new baby.",
+      "simStatus": "implemented",
+      "note": "fact.Birth of self.child within 60 days: the sim already writes the Birth fact, so the event adds none; {child} is the first living child, not the newborn, so the text doesn't name the baby.",
       "alsoStages": ["Adolescent", "Elder"]
     },
     {
@@ -2899,7 +2898,7 @@
           "id": "adult_anniversary_diner",
           "label": "Book the window booth at Lucky's",
           "effects": { "affinity": { "value": 0.07, "dir": "both" }, "wealth": -12 },
-          "resultText": "Same booth as the first date. Same pie. The waitress pretends to remember you, which is the kindest thing anyone does all year."
+          "resultText": "Same booth as the first date. Same pie. The server pretends to remember you, which is the kindest thing anyone does all year."
         },
         {
           "id": "adult_anniversary_falls",
@@ -4564,12 +4563,12 @@
       "stage": "Adult",
       "ageRange": [18, 22],
       "status": "proposal",
-      "trigger": { "when": ["!self.flag.leftHome", "self.household.members.count >= 3"] },
+      "trigger": { "when": ["!self.flag.leftHome", "self.household.members.count >= 3", "self.partner == none", "!self.married"] },
       "weight": 5.0,
       "cooldownYears": 99,
       "location": "home",
       "text": [
-        "Every box in {house} that says KITCHEN is full of your stuff. Your parents are being very normal about it. Too normal.",
+        "Every box in {house} that says KITCHEN is full of your stuff. The family is being very normal about it. Too normal.",
         "You've found a place. It's small, it smells like the last tenant's cigarettes, and it's yours. Now you have to say so at dinner.",
         "Somebody has to tell the family you're moving out. The car is already packed, which makes it harder to pretend it's a discussion."
       ],
@@ -4639,7 +4638,10 @@
       "stage": "Adult",
       "ageRange": [18, 25],
       "status": "proposal",
-      "trigger": { "when": ["!self.flag.leftHome", "other.age within 5 of self.age"], "cast": { "other": "a friend" } },
+      "trigger": {
+        "when": ["!self.flag.leftHome", "other.age within 5 of self.age", "self.partner == none", "!self.married"],
+        "cast": { "other": "a friend" }
+      },
       "weight": 4.0,
       "cooldownYears": 99,
       "location": "home",
@@ -4684,7 +4686,10 @@
       "stage": "Adult",
       "ageRange": [19, 32],
       "status": "proposal",
-      "trigger": { "when": ["other.partner != none", "!other.married", "other.age within 6 of self.age"], "cast": { "other": "a friend" } },
+      "trigger": {
+        "when": ["other.partner != none", "!other.married", "other.age within 6 of self.age", "self.partner == none"],
+        "cast": { "other": "a friend" }
+      },
       "weight": 2.0,
       "cooldownYears": 7,
       "location": "st_agnes",
@@ -4720,7 +4725,7 @@
       "stage": "Adult",
       "ageRange": [18, 25],
       "status": "proposal",
-      "trigger": { "when": ["self.flag.leftHome or self.household.members.count <= 2"] },
+      "trigger": { "when": ["self.flag.leftHome or self.household.members.count <= 2", "self.partner == none"] },
       "weight": 2.0,
       "cooldownYears": 99,
       "location": "home",
@@ -4733,7 +4738,8 @@
           "id": "adult_learning_to_cook_call",
           "label": "Call home for the recipe",
           "effects": { "affinity": { "value": 0.05, "with": "mother" }, "familiarity": { "value": 0.03, "with": "mother" } },
-          "resultText": "Forty minutes on the phone, half of it about other things. The casserole is almost right. Almost right is how it tastes from now on."
+          "resultText": "Forty minutes on the phone, half of it about other things. The casserole is almost right. Almost right is how it tastes from now on.",
+          "requires": ["mother.present"]
         },
         {
           "id": "adult_learning_to_cook_wing",
@@ -4745,7 +4751,7 @@
           "id": "adult_learning_to_cook_diner",
           "label": "Give up and go to Lucky's",
           "effects": { "wealth": -6 },
-          "resultText": "The waitress calls you hon and asks no questions. You will come here a lot. She will notice you come here a lot."
+          "resultText": "The server calls you hon and asks no questions. You will come here a lot. Lucky's will notice."
         }
       ],
       "simStatus": "implemented",
@@ -4761,7 +4767,7 @@
       "cooldownYears": 99,
       "location": "workshop",
       "text": [
-        "Your car makes a sound like a shopping cart full of forks, then stops making any sound at all, on County Road, in the rain.",
+        "Your car makes a sound like a shopping cart full of forks, then stops making any sound at all, on Hollow Creek Road, in the rain.",
         "The check engine light has been on so long you'd stopped seeing it. Today the car sees it too. It quits outside the Big Dipper."
       ],
       "choices": [
@@ -4960,7 +4966,8 @@
           "id": "adult_short_month_borrow",
           "label": "Ask family for a loan",
           "effects": { "wealth": 15, "affinity": { "value": -0.02, "with": "mother" } },
-          "resultText": "They lend it. They also mention it at Thanksgiving. And the next Thanksgiving."
+          "resultText": "They lend it. They also mention it at Thanksgiving. And the next Thanksgiving.",
+          "requires": ["mother.present"]
         },
         {
           "id": "adult_short_month_shift",
@@ -5032,7 +5039,7 @@
           "id": "adult_teen_driver_pay",
           "label": "Pay for real lessons",
           "effects": { "wealth": -30 },
-          "resultText": "An instructor with a mustache and a second brake pedal takes the job. They have seen things. They won't say what."
+          "resultText": "An instructor with a second brake pedal and a very calm voice takes the job. They have seen things. They won't say what."
         },
         {
           "id": "adult_teen_driver_wait",
@@ -5062,7 +5069,7 @@
           "id": "adult_clinic_checkup_listen",
           "label": "Do everything they tell you",
           "effects": { "wealth": -15, "education": 0.01 },
-          "resultText": "Less salt, more walking. You walk the Falls Trail at dawn with the other people the doctor talked to. You all nod. It's a club."
+          "resultText": "Less salt, more walking. You walk Marrow's Walk at dawn with the other people the doctor talked to. You all nod. It's a club."
         },
         {
           "id": "adult_clinic_checkup_half",
@@ -5195,7 +5202,7 @@
       "status": "proposal",
       "trigger": { "when": ["school.open"] },
       "weight": 1.2,
-      "cooldownYears": 10,
+      "cooldownYears": 15,
       "location": "schoolhouse",
       "text": [
         "The reunion is in the school gym. Somebody blew up a photo of your yearbook class to the size of a garage door. You look terrible in it.",
@@ -5716,7 +5723,7 @@
           "id": "elder_tuesday_booth_keep",
           "label": "Keep the booth anyway",
           "effects": { "culture.memory": 0.001 },
-          "resultText": "The waitress brings coffee for one and pours a refill on the empty side, out of habit. You let her. She lets you."
+          "resultText": "The server brings coffee for one and pours a refill on the empty side, out of habit. You let it happen. So does the server."
         },
         {
           "id": "elder_tuesday_booth_invite",

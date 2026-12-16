@@ -1,5 +1,7 @@
 # The first life, as the slice plays it (NAR-02)
 
+> Baseline taken before NAR-12 (35 new life events). Re-run `python3 Data/Narrative/tools/first_life.py --seeds 20` for current numbers; NAR-12 targets the gaps listed below.
+
 *It's History*, a game by **Apoth/TP**.
 
 What the vertical slice's first life actually says to a player, read from seeded headless
