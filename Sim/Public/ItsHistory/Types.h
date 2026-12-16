@@ -7,6 +7,13 @@
 #include <string>
 #include <vector>
 
+// Export macro for the public API. Empty for static/CMake builds; the Unreal
+// module (ItsHistoryCore) defines IH_API=ITSHISTORYCORE_API so other modules
+// can link to the core in modular editor builds.
+#ifndef IH_API
+#define IH_API
+#endif
+
 namespace ih {
 
 using PersonId = int32_t;
@@ -46,6 +53,7 @@ enum class RecordKind : uint8_t {
   Letter,
   DeadLetter,
   Headstone,
+  Almanac,
 };
 
 // How a character came to hold a fact. Drives dialogue gating.
@@ -70,16 +78,24 @@ enum class FactKind : uint8_t {
   Town,
   Achievement,
   Reincarnation,
+  Killing,
+  Omen,
 };
+
+// How a death came about, decided by the sim (stable for audio, UI and loops).
+// Suicide = a death the player chose. Accident and Killed carry Person::killedBy
+// when another character caused it.
+enum class DeathKind : uint8_t { None, Illness, OldAge, Childbirth, Accident, Killed, Suicide };
 
 enum class RunState : uint8_t { NotStarted, Alive, Afterlife, Ended };
 
 enum class RunEnd : uint8_t { None, Extinction, NoBirths, Retired };
 
-const char* toString(BuildingStage s);
-const char* toString(BuildingKind k);
-const char* toString(RecordKind k);
-const char* toString(KnowledgeSource s);
-const char* toString(LifeStage s);
+IH_API const char* toString(BuildingStage s);
+IH_API const char* toString(BuildingKind k);
+IH_API const char* toString(RecordKind k);
+IH_API const char* toString(KnowledgeSource s);
+IH_API const char* toString(LifeStage s);
+IH_API const char* toString(DeathKind k);
 
 } // namespace ih

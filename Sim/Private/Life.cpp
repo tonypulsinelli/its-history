@@ -23,6 +23,7 @@ Traits randomTraits(World& w) {
   t.conscientiousness = r();
   t.romanticism = r();
   t.familyDesire = r();
+  t.frailty = r();
   return t;
 }
 
@@ -64,6 +65,7 @@ static Traits inherit(World& w, const Person& m, const Person* f) {
   t.ambition = mixT(t.ambition, mt.ambition, ft.ambition);
   t.intelligence = mixT(t.intelligence, mt.intelligence, ft.intelligence);
   t.conscientiousness = mixT(t.conscientiousness, mt.conscientiousness, ft.conscientiousness);
+  t.frailty = mixT(t.frailty, mt.frailty, ft.frailty);
   // Children absorb the town's culture: a romantic town raises romantics, a
   // fearful one raises people who want fewer children.
   t.romanticism = clamp01(mixT(t.romanticism, mt.romanticism, ft.romanticism) + (w.culture.romance - 0.5) * 0.3);
@@ -104,7 +106,7 @@ PersonId giveBirth(World& w, PersonId motherId) {
   if (fatherId != kNone) text += " and " + w.nameOf(fatherId);
   const FactId f = w.addFact(FactKind::Birth, 0.35, text, {id, motherId, fatherId});
   w.witness(f);
-  w.addRecord(RecordKind::BirthRecord, id, kNone, w.townHall, "Birth: " + text + ", " + std::to_string(w.year()) + ".", {f});
+  w.addRecord(RecordKind::BirthRecord, id, kNone, w.townHall, "Birth: " + text + ", " + w.yearLabel() + ".", {f});
 
   w.thisYear.births++;
   w.stats.births++;
@@ -122,7 +124,7 @@ PersonId giveBirth(World& w, PersonId motherId) {
   return id;
 }
 
-void kill(World& w, PersonId id, const std::string& cause) {
+void kill(World& w, PersonId id, const std::string& cause, DeathKind kind) {
   Person& p = w.person(id);
   if (!p.alive()) return;
   // A mother close to term: the baby is delivered and survives.
@@ -130,6 +132,8 @@ void kill(World& w, PersonId id, const std::string& cause) {
   Person& dead = w.person(id);
   dead.deathDay = w.today;
   dead.causeOfDeath = cause;
+  dead.deathKind = kind;
+  if (kind == DeathKind::Suicide) dead.suicide = true;
   dead.pregnancyDue = kNone;
   dead.pregnancyFather = kNone;
   w.thisYear.deaths++;
@@ -150,32 +154,117 @@ bool npcWantsChild(const World& w, const Person& p) {
   return int(p.children.size()) < desiredChildren(w, p);
 }
 
-static const char* causeFor(World& w, double age) {
-  if (age < 1) return "Infant fever";
-  if (age > 70) return "Old age";
-  static const char* causes[] = {"Illness", "Accident", "Influenza", "Heart failure", "Drowning"};
+static const char* illnessFor(World& w, double age) {
+  if (age < 1) return "Infant illness";
+  if (age > 70 && w.rng.chance(0.6)) return "Old age";
+  static const char* causes[] = {"Illness", "Influenza", "Heart failure", "Cancer", "Pneumonia"};
   return causes[w.rng.range(0, 4)];
 }
 
-void weeklyLife(World& w) {
+double medicineUse(const World& w, const Person& p) {
+  const auto& hc = w.cfg.health;
+  // The player's own medicine covers them fully; otherwise everyone (the player
+  // included, before or after a course) gets the habitual rate of their temperament.
+  if (p.soul != kNone && p.medicineUntil != kNone && p.medicineUntil >= w.today) return 1.0;
+  double use = hc.npcMedicineBase + hc.npcMedicineScale * p.traits.conscientiousness;
+  if (!w.clinicOpen) use *= hc.noClinicMedicineFactor;
+  return clamp01(use);
+}
+
+double annualIllnessRisk(const World& w, const Person& p) {
   const auto& pc = w.cfg.population;
+  const auto& hc = w.cfg.health;
+  const double age = p.ageYears(w.today);
+  double annual = pc.mortalityBase + pc.gompertzA * std::exp(pc.gompertzB * age);
+  if (age < 1) annual += pc.infantMortality;
+  annual *= 1.0 + hc.frailtyEffect * (p.traits.frailty - 0.5);
+  annual *= 1.0 - hc.medicineEffect * medicineUse(w, p);
+  if (age >= pc.maxAge) annual = 1.0;
+  return annual;
+}
+
+void killBy(World& w, PersonId victim, PersonId killer, const std::string& cause, bool intentional) {
+  if (!w.person(victim).alive()) return;
+  w.person(victim).killedBy = killer;
+  const SoulId soul = killer != kNone ? w.person(killer).soul : kNone;
+  const std::string text = intentional ? w.nameOf(killer) + " killed " + w.nameOf(victim)
+                                       : w.nameOf(victim) + " died in an accident caused by " + w.nameOf(killer);
+  const FactId f = w.addFact(intentional ? FactKind::Killing : FactKind::Death, intentional ? 0.95 : 0.6, text,
+                             {killer, victim}, soul);
+  w.witness(f);
+  kill(w, victim, cause, intentional ? DeathKind::Killed : DeathKind::Accident);
+}
+
+static double daily(double annual) {
+  if (annual <= 0) return 0;
+  if (annual >= 1) return 1;
+  return 1.0 - std::pow(1.0 - annual, 1.0 / kDaysPerYear);
+}
+
+void dailyLife(World& w) {
+  const auto& pc = w.cfg.population;
+  const auto& hc = w.cfg.health;
+  const int deathsBefore = w.stats.deaths;
   const std::vector<PersonId> snapshot = w.living;
   for (PersonId id : snapshot) {
     if (!w.person(id).alive()) continue;
-    // Births
+    // Births happen on the due day.
     if (w.person(id).pregnancyDue != kNone && w.today >= w.person(id).pregnancyDue) {
       giveBirth(w, id);
-      if (w.rng.chance(pc.maternalMortality)) kill(w, id, "Childbirth");
+      if (w.rng.chance(pc.maternalMortality)) kill(w, id, "Childbirth", DeathKind::Childbirth);
       if (!w.person(id).alive()) continue;
     }
-    // Mortality
-    const double age = w.person(id).ageYears(w.today);
-    double annual = pc.mortalityBase + pc.gompertzA * std::exp(pc.gompertzB * age);
-    if (age < 1) annual += pc.infantMortality;
-    if (age >= pc.maxAge) annual = 1.0;
-    if (w.rng.chance(weekly(annual))) kill(w, id, causeFor(w, age));
+    if (w.rng.chance(daily(annualIllnessRisk(w, w.person(id))))) {
+      const std::string cause = illnessFor(w, w.person(id).ageYears(w.today));
+      kill(w, id, cause, cause == "Old age" ? DeathKind::OldAge : DeathKind::Illness);
+      continue;
+    }
+    if (w.rng.chance(daily(hc.accidentPerYear))) {
+      // Sometimes someone else is to blame.
+      const auto& known = w.contacts(id);
+      PersonId culprit = kNone;
+      if (!known.empty() && w.rng.chance(hc.accidentCausedByOtherShare)) {
+        const PersonId c = known[size_t(w.rng.range(0, int(known.size()) - 1))];
+        if (w.person(c).alive() && w.person(c).ageYears(w.today) >= 16) culprit = c;
+      }
+      static const char* accidents[] = {"Car accident", "Fall", "Drowning", "Fire"};
+      const char* what = accidents[w.rng.range(0, 3)];
+      if (culprit != kNone) killBy(w, id, culprit, what, false);
+      else kill(w, id, what, DeathKind::Accident);
+    }
   }
-  w.refreshLiving();
+  if (w.stats.deaths != deathsBefore) w.refreshLiving();
+}
+
+void weeklyViolence(World& w) {
+  const auto& hc = w.cfg.health;
+  const double p = weekly(hc.violencePerEnemyPerYear * (1.0 + 2.0 * w.culture.fear));
+  std::vector<uint64_t> over;
+  std::vector<std::pair<PersonId, PersonId>> killings;
+  for (const auto& kv : w.feuds) {
+    const PersonId a = PersonId(kv.first >> 32), b = PersonId(kv.first & 0xFFFFFFFFu);
+    if (!w.person(a).alive() || !w.person(b).alive()) {
+      over.push_back(kv.first);
+      continue;
+    }
+    const Opinion* ab = w.opinion(a, b);
+    const Opinion* ba = w.opinion(b, a);
+    if (!ab || !ba || ab->affinity > hc.violenceThreshold || ba->affinity > hc.violenceThreshold) continue;
+    // Either may strike; the less kind one is likelier to. The player never
+    // kills on their own: that is the engine's call.
+    const Person& pa = w.person(a);
+    const Person& pb = w.person(b);
+    const double ka = (pa.soul == kNone && pa.ageYears(w.today) >= 16) ? p * (1.5 - pa.traits.kindness) : 0;
+    const double kb = (pb.soul == kNone && pb.ageYears(w.today) >= 16) ? p * (1.5 - pb.traits.kindness) : 0;
+    const double roll = w.rng.uniform();
+    if (roll < ka) killings.emplace_back(a, b);
+    else if (roll < ka + kb) killings.emplace_back(b, a);
+  }
+  for (uint64_t k : over) w.feuds.erase(k);
+  for (const auto& kv : killings)
+    if (w.person(kv.first).alive() && w.person(kv.second).alive())
+      killBy(w, kv.second, kv.first, "Killed by " + w.nameOf(kv.first), true);
+  if (!killings.empty()) w.refreshLiving();
 }
 
 void generateTown(World& w) {
@@ -200,6 +289,7 @@ void generateTown(World& w) {
   for (size_t i = 0; i < tc.workplaces.size(); ++i)
     addBuilding(BuildingKind::Workplace, tc.workplaces[i].name, int(i));
   static const char* streets[] = {"Elm Street", "Mill Road", "Church Lane", "River Street", "Oak Avenue", "Main Street"};
+  // (house names only; the town itself is always the same town)
   for (int i = 0; i < tc.houses; ++i)
     addBuilding(BuildingKind::House, std::to_string(2 + 2 * (i / 6)) + " " + streets[i % 6], -1);
 

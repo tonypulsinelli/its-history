@@ -37,6 +37,7 @@ const char* toString(RecordKind k) {
     case RecordKind::Letter: return "letter";
     case RecordKind::DeadLetter: return "sealed letter";
     case RecordKind::Headstone: return "headstone";
+    case RecordKind::Almanac: return "almanac";
   }
   return "?";
 }
@@ -47,6 +48,19 @@ const char* toString(KnowledgeSource s) {
     case KnowledgeSource::Told: return "told";
     case KnowledgeSource::Read: return "read";
     case KnowledgeSource::PublicRecord: return "public record";
+  }
+  return "?";
+}
+
+const char* toString(DeathKind k) {
+  switch (k) {
+    case DeathKind::None: return "none";
+    case DeathKind::Illness: return "illness";
+    case DeathKind::OldAge: return "old age";
+    case DeathKind::Childbirth: return "childbirth";
+    case DeathKind::Accident: return "accident";
+    case DeathKind::Killed: return "killed";
+    case DeathKind::Suicide: return "suicide";
   }
   return "?";
 }

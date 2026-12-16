@@ -20,10 +20,21 @@ public:
   virtual ~PlayerAgent() = default;
   // Called once per simulated week while the player's character is alive.
   virtual void takeTurn(PlayerApi& api) { (void)api; }
+  // Called every simulated day, after the day's births and deaths, while the
+  // character is alive. For things that must happen on an exact day (a real
+  // player can act at any moment; the runner's policies use this).
+  virtual void onDay(PlayerApi& api) { (void)api; }
   // Would the character accept a pair bond with `other`?
   virtual bool acceptsBond(const World& w, const Person& self, const Person& other) = 0;
   // Is the character trying for a child this week?
   virtual bool wantsChild(const World& w, const Person& self) = 0;
+  // Only when this life's omens were all fulfilled: pick the next birth. The
+  // candidates are expecting mothers; return an index, or -1 to leave it to fate.
+  virtual int chooseBirth(const World& w, const std::vector<PersonId>& mothers) {
+    (void)w;
+    (void)mothers;
+    return -1;
+  }
 };
 
 // One entry of the Notebook: ink (usable in dialogue) or pencil (past life only).
@@ -56,7 +67,7 @@ struct Echoes {
   std::vector<PersonId> livingDescendants;
 };
 
-class PlayerApi {
+class IH_API PlayerApi {
 public:
   PlayerApi(Simulation& sim) : sim_(sim) {}
   World& world();
@@ -75,6 +86,8 @@ public:
   bool tellFact(PersonId target, FactId fact);
 
   // --- life verbs ---------------------------------------------------------
+  // Keep taking medicine for health.playerMedicineDays (cuts illness risk).
+  void takeMedicine();
   RecordId writeDiary(const std::string& text);              // kept at home
   RecordId writeDeadLetter(const std::string& text, int deliverYear); // town archive
   // Inks a record's facts if it is legible. Private papers in a house can only
@@ -90,8 +103,18 @@ public:
   void visitHeadstone(RecordId headstone);                    // may earn "Here Lies Me"
   // Act on past-life knowledge the character can't explain (a "slip").
   bool actOnPastLife(FactId fact, const std::vector<PersonId>& witnesses);
-  // End this life now. The engine decides what counts as suicide (a deliberate
-  // fatal act, as opposed to risk or neglect); suicide never satisfies a causal loop.
+  // Do something dangerous today (climb the mill roof, swim the quarry). At most
+  // once per day; the sim rolls health.playerRiskDeathChance and, if it goes
+  // wrong, the character dies in an accident (DeathKind::Accident), which a
+  // causal loop accepts. Returns true if it killed the character. This is the
+  // legitimate way to court a same-day death; the outcome is the sim's.
+  // Like die(), may create a person (a near-term birth): don't hold a Person&.
+  bool takeRisk(const std::string& what);
+  // End this life now, for a death the game itself has already decided (e.g.
+  // the character walked into traffic). bySuicide = the player chose it: then it
+  // is DeathKind::Suicide and never satisfies a causal loop. Otherwise it is an
+  // accident. It can never be "childbirth", which only the sim decides. The game
+  // must not report a death the player chose as an accident.
   // A near-term pregnancy is delivered first, which creates a person: don't
   // hold a Person& across this call.
   void die(const std::string& cause, bool bySuicide);
@@ -113,7 +136,7 @@ struct StepReport {
   int births = 0, deaths = 0;
 };
 
-class Simulation {
+class IH_API Simulation {
 public:
   Simulation(const SimConfig& cfg, uint64_t seed);
   ~Simulation();
@@ -124,8 +147,12 @@ public:
   // Steps the sim until that birth. Returns the soul id.
   SoulId startRun(PlayerAgent* agent);
 
-  // Advances one week. During the player's life this is the live clock; in
-  // the afterlife it is the time-skip, which also runs week by week.
+  // Advances one day: births on their due day, illness, accidents. Every 7th
+  // day also runs the weekly systems (the player's scripted turn, social life,
+  // economy, buildings, the afterlife) and every 364th the yearly ones. The
+  // live game drives this at the pace of a PacePreset (realSecondsPerSimDay).
+  void stepDay();
+  // Advances to the end of the current week. The time-skip runs on this.
   void step();
   void stepYears(int years);
   // In the afterlife: run the time-skip until the soul is reborn or the run ends.
@@ -142,6 +169,7 @@ public:
   uint64_t stateHash() const { return hashWorld(*world_); }
 
 private:
+  void weekly();
   std::unique_ptr<World> world_;
   std::unique_ptr<PlayerApi> api_;
 

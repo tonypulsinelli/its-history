@@ -86,7 +86,7 @@ void onDeathLegacy(World& w, PersonId deadId) {
   const std::string text = dead.fullName() + " died (" + dead.causeOfDeath + ") at " + std::to_string(age);
   const FactId f = w.addFact(FactKind::Death, std::min(1.0, 0.35 + 0.08 * mourners), text, {deadId});
   w.witness(f, kin);
-  w.addRecord(RecordKind::DeathRecord, deadId, kNone, w.townHall, "Death: " + text + ", " + std::to_string(w.year()) + ".",
+  w.addRecord(RecordKind::DeathRecord, deadId, kNone, w.townHall, "Death: " + text + ", " + w.yearLabel() + ".",
               {f});
 
   // Headstone: only on some paths. Someone has to pay for it and care.
@@ -97,8 +97,8 @@ void onDeathLegacy(World& w, PersonId deadId) {
   if (kin.empty() && mourners == 0 && wealth < 150) chance = 0; // alone and broke
   if (stageOf(w, w.building(w.cemetery)) >= BuildingStage::Ruin) chance *= 0.3;
   if (w.rng.chance(chance)) {
-    std::string stone = "HERE LIES " + dead.fullName() + "\n" + std::to_string(w.yearOf(dead.birthDay)) + " - " +
-                        std::to_string(w.year());
+    std::string stone = "HERE LIES " + dead.fullName() + "\n" + w.yearLabel(dead.birthDay) + " - " +
+                        w.yearLabel();
     const std::string epitaph = epitaphFor(w, dead, rep);
     if (!epitaph.empty()) stone += "\n" + epitaph;
     const RecordId r = w.addRecord(RecordKind::Headstone, deadId, kNone, w.cemetery, stone, {f});
@@ -198,7 +198,7 @@ static void tellStories(World& w) {
 static void decayRecords(World& w) {
   const auto& lc = w.cfg.legacy;
   for (auto& r : w.records) {
-    if (r.destroyed) continue;
+    if (r.destroyed || r.permanent) continue;
     double rate;
     const Building& where = w.building(r.location == kNone ? w.townHall : r.location);
     const BuildingStage st = stageOf(w, where);
@@ -234,7 +234,7 @@ static void printNewspaper(World& w, Day yearStart) {
                    [&](FactId a, FactId b) { return w.fact(a).significance > w.fact(b).significance; });
   if (int(items.size()) > w.cfg.legacy.maxNewspaperItemsPerYear) items.resize(size_t(w.cfg.legacy.maxNewspaperItemsPerYear));
   if (items.empty()) return;
-  std::string text = "THE TOWN COURIER, " + std::to_string(w.year() - 1) + " in review:";
+  std::string text = "THE TOWN COURIER, " + w.yearLabel(w.today - kDaysPerYear) + " in review:";
   for (FactId f : items) text += "\n- " + w.fact(f).text;
   w.addRecord(RecordKind::Newspaper, kNone, kNone, w.townHall, text, items);
 }

@@ -70,7 +70,7 @@ void printLifeStart(Simulation& sim, int lifeNo) {
   const Soul& s = w.soul(sim.playerSoul());
   const Person& me = w.person(s.current);
   std::printf("\n==================================================================\n");
-  std::printf("LIFE %d: %s, born %d", lifeNo, me.fullName().c_str(), w.year());
+  std::printf("LIFE %d: %s, born %s", lifeNo, me.fullName().c_str(), w.yearLabel().c_str());
   if (me.mother != kNone) std::printf(" to %s", w.nameOf(me.mother).c_str());
   if (me.father != kNone) std::printf(" and %s", w.nameOf(me.father).c_str());
   std::printf("\n");
@@ -79,6 +79,7 @@ void printLifeStart(Simulation& sim, int lifeNo) {
     std::printf("  Home: %s (%s)\n", home.name.c_str(), stageName(w, home));
   }
   if (lifeNo > 1) {
+    if (s.lastBirthChosen) std::printf("  ** The omens of the last life were all met: you chose this birth. **\n");
     if (!s.lastCausalRule.empty())
       std::printf("  ** Causal loop \"%s\": no gap. You are the child of your past self. **\n", s.lastCausalRule.c_str());
     if (me.father != kNone && w.person(me.father).soul == s.id)
@@ -136,7 +137,7 @@ void printLifeEvents(Simulation& sim, size_t fromFact, PersonId me, bool verbose
       ++hidden;
       continue;
     }
-    std::printf("  [%d] %s\n", w.yearOf(f.day), f.text.c_str());
+    std::printf("  [%s] %s\n", w.yearLabel(f.day).c_str(), f.text.c_str());
   }
   if (hidden) std::printf("  ...and %d more rumors and break-ups (--verbose to list)\n", hidden);
 }
@@ -149,8 +150,15 @@ void printDeath(Simulation& sim, PersonId me) {
   for (PersonId id : w.living)
     for (const auto& m : w.person(id).memories)
       if (m.subject == me) ++remember;
-  std::printf("  Died %d, %s, aged %d. Children: %d. Remembered by %d people. Reputation %.2f.\n", w.yearOf(p.deathDay),
+  std::printf("  Died %s, %s, aged %d. Children: %d. Remembered by %d people. Reputation %.2f.\n", w.yearLabel(p.deathDay).c_str(),
               p.causeOfDeath.c_str(), int(p.ageYears(p.deathDay)), int(p.children.size()), remember, w.reputation(me));
+  {
+    const Soul& so = w.soul(sim.playerSoul());
+    std::printf("  Omens of this life (from the Almanac):");
+    for (const auto& o : so.omens)
+      std::printf(" [%s %s]", o.met ? "met:" : "unmet:", w.cfg.rebirthChoice.omenPool[size_t(o.def)].id.c_str());
+    std::printf("\n");
+  }
   if (p.headstone != kNone) std::printf("%s\n", indent(w.records[size_t(p.headstone)].text, "      | ").c_str());
   else std::printf("  No headstone.\n");
   std::printf("  This life: %d bonds prevented, %d couples broken up, %d sabotages, %d diaries.\n",
@@ -160,7 +168,7 @@ void printDeath(Simulation& sim, PersonId me) {
 void printGap(Simulation& sim, Day from, int popBefore, size_t fromFact) {
   World& w = sim.world();
   const int years = (w.today - from) / kDaysPerYear;
-  std::printf("\n  ---- %d years later ----  (%d to %d)\n", years, w.yearOf(from), w.year());
+  std::printf("\n  ---- %d years later ----  (%s to %s)\n", years, w.yearLabel(from).c_str(), w.yearLabel().c_str());
   int births = 0, deaths = 0, inMig = 0, outMig = 0, weddings = 0;
   for (const auto& h : w.history)
     if (h.year >= w.yearOf(from) && h.year < w.year()) {
@@ -189,7 +197,7 @@ void printGap(Simulation& sim, Day from, int popBefore, size_t fromFact) {
   notable = mourned;
   notable.insert(notable.end(), other.begin(), other.end());
   std::stable_sort(notable.begin(), notable.end(), [](const Fact* a, const Fact* b) { return a->day < b->day; });
-  for (const Fact* f : notable) std::printf("    [%d] %s\n", w.yearOf(f->day), f->text.c_str());
+  for (const Fact* f : notable) std::printf("    [%s] %s\n", w.yearLabel(f->day).c_str(), f->text.c_str());
   const TownCulture& c = w.culture;
   std::printf("  Town culture: trust %.2f, romance %.2f, prosperity %.2f, fear %.2f, memory %.2f\n", c.trust, c.romance,
               c.prosperity, c.fear, c.memory);
@@ -199,7 +207,7 @@ void printSummary(Simulation& sim, double seconds) {
   World& w = sim.world();
   const Soul& s = w.soul(sim.playerSoul());
   std::printf("\n==================================================================\n");
-  std::printf("RUN SUMMARY (%d to %d)\n", w.cfg.town.startYear, w.year());
+  std::printf("RUN SUMMARY (%s to %s)\n", w.yearLabel(0).c_str(), w.yearLabel().c_str());
   const char* end = w.runEnd == RunEnd::Extinction ? "the town died out"
                     : w.runEnd == RunEnd::NoBirths ? "no child was born to return as"
                                                    : "still running";
@@ -215,8 +223,8 @@ void printSummary(Simulation& sim, double seconds) {
         ++total;
         yours += fb.causedBySoul == s.id;
       }
-    std::printf("\n  Failed pair bonds in the %d years before the last birth (%d): %d, %d of them your doing.",
-                w.cfg.achievements.extinctionWindowYears, w.yearOf(w.stats.lastBirth), total, yours);
+    std::printf("\n  Failed pair bonds in the %d years before the last birth (%s): %d, %d of them your doing.",
+                w.cfg.achievements.extinctionWindowYears, w.yearLabel(w.stats.lastBirth).c_str(), total, yours);
   }
   std::printf("\n  Across all lives: %d children, %d bonds prevented, %d couples broken up, %d diaries.\n",
               s.ledger.childrenTotal, s.ledger.bondsPrevented, s.ledger.bondsBroken, s.ledger.diariesWritten);
@@ -224,9 +232,9 @@ void printSummary(Simulation& sim, double seconds) {
   int maxPop = 1;
   for (const auto& h : w.history) maxPop = std::max(maxPop, h.population);
   for (const auto& h : w.history) {
-    if (h.year % 10 != 0) continue;
+    if (h.year % 10 != 1) continue;
     const int bar = h.population * 50 / maxPop;
-    std::printf("    %d %4d %s\n", h.year, h.population, std::string(size_t(bar), '#').c_str());
+    std::printf("    %-9s %4d %s\n", (w.cfg.town.yearPrefix + std::to_string(h.year)).c_str(), h.population, std::string(size_t(bar), '#').c_str());
   }
   std::printf("  Simulated %d years in %.2f s (%zu people ever lived, %zu facts, %zu records).\n",
               w.year() - w.cfg.town.startYear, seconds, w.people.size(), w.facts.size(), w.records.size());
@@ -268,7 +276,7 @@ int main(int argc, char** argv) {
   sim.generateTown();
   World& w = sim.world();
   std::printf("IT'S HISTORY - headless run. Seed %llu, policy \"%s\".\n", (unsigned long long)opt.seed, opt.policy.c_str());
-  std::printf("The town is founded in %d: %d residents in %d households.\n", w.year(), w.population(),
+  std::printf("The town is founded (%s): %d residents in %d households.\n", w.yearLabel().c_str(), w.population(),
               int(w.households.size()));
 
   sim.startRun(policy.get());
@@ -276,9 +284,11 @@ int main(int argc, char** argv) {
     const PersonId me = w.soul(sim.playerSoul()).current;
     const size_t factStart = w.facts.size();
     printLifeStart(sim, life);
-    while (sim.state() == RunState::Alive) {
+    // A same-day loop (Your Own Father, Your Own Mother) re-incarnates inside the
+    // death itself, so the state never leaves Alive: watch the soul's body too.
+    while (sim.state() == RunState::Alive && w.soul(sim.playerSoul()).current == me) {
       sim.step();
-      if (life > 1 && sim.state() == RunState::Alive && w.person(me).ageYears(w.today) >= 12.0 &&
+      if (life > 1 && sim.state() == RunState::Alive && w.person(me).alive() && w.person(me).ageYears(w.today) >= 12.0 &&
           w.person(me).ageYears(w.today) < 12.0 + 7.0 / kDaysPerYear)
         printEchoes(sim);
     }

@@ -92,7 +92,7 @@ void moveHousehold(World& w, HouseholdId hhId, BuildingId house) {
   const FactId f = w.addFact(FactKind::MovedIn, 0.3, names + " moved into " + b.name, hh.members);
   w.witness(f);
   w.addRecord(RecordKind::Deed, hh.members.empty() ? kNone : hh.members[0], kNone, w.townHall,
-              "Deed: " + b.name + " to " + names + ", " + std::to_string(w.year()) + ".", {f});
+              "Deed: " + b.name + " to " + names + ", " + w.yearLabel() + ".", {f});
 }
 
 void rehomeOrphans(World& w, HouseholdId hhId) {
@@ -213,7 +213,7 @@ static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage
   if (b.occupant != kNone) w.witness(f, w.household(b.occupant).members);
   if (after == BuildingStage::EmptyLot) {
     for (auto& r : w.records)
-      if (r.location == b.id) r.destroyed = true;
+      if (r.location == b.id && !r.permanent) r.destroyed = true;
   }
 }
 
@@ -288,6 +288,12 @@ static void openAndClose(World& w) {
       (void)f;
     }
   }
+  bool clinic = false;
+  for (const auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace && b.open &&
+        w.cfg.town.workplaces[size_t(b.workplaceDef)].name == w.cfg.health.clinicWorkplace)
+      clinic = true;
+  w.clinicOpen = clinic;
 }
 
 static void jobMarket(World& w) {

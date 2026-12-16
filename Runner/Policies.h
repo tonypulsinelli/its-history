@@ -14,6 +14,8 @@ public:
   void takeTurn(PlayerApi& api) override;
   bool acceptsBond(const World& w, const Person& self, const Person& other) override;
   bool wantsChild(const World& w, const Person& self) override;
+  // Given the choice, be born to the likeliest family (often your own descendants).
+  int chooseBirth(const World&, const std::vector<PersonId>&) override { return 0; }
 protected:
   void explore(PlayerApi& api);
   PersonId exploredFor_ = kNone;
@@ -31,7 +33,7 @@ public:
 // die in the last weeks of the pregnancy. As a woman, lives a family life.
 class OwnFatherPolicy : public FamilyPolicy {
 public:
-  void takeTurn(PlayerApi& api) override;
+  void onDay(PlayerApi& api) override;
 };
 
 // Picks a different policy for each life.
@@ -40,6 +42,8 @@ public:
   void takeTurn(PlayerApi& api) override;
   bool acceptsBond(const World& w, const Person& self, const Person& other) override;
   bool wantsChild(const World& w, const Person& self) override;
+  int chooseBirth(const World& w, const std::vector<PersonId>& m) override { return pick(w).chooseBirth(w, m); }
+  void onDay(PlayerApi& api) override { pick(api.world()).onDay(api); }
 private:
   PlayerAgent& pick(const World& w);
   FamilyPolicy family_;

@@ -90,17 +90,18 @@ void SaboteurPolicy::takeTurn(PlayerApi& api) {
   }
 }
 
-void OwnFatherPolicy::takeTurn(PlayerApi& api) {
-  World& w = api.world();
-  Person& me = api.self();
-  if (me.sex == Sex::Male && me.partner != kNone) {
-    const Person& partner = w.person(me.partner);
-    if (partner.pregnancyDue != kNone && partner.pregnancyFather == me.id && partner.pregnancyDue - w.today <= 60) {
-      api.die("Fell from the mill roof", false);
+// Lives a family life, and as a man courts death on the day each child is born
+// (Apoth: the father's death must occur the same day). Whether the risk kills
+// him is the sim's roll, so the loop is earned, not scripted.
+void OwnFatherPolicy::onDay(PlayerApi& api) {
+  const World& w = api.world();
+  const Person& me = api.self();
+  if (me.sex != Sex::Male) return;
+  for (PersonId c : me.children)
+    if (w.person(c).birthDay == w.today) {
+      api.takeRisk("Fell from the mill roof");
       return;
     }
-  }
-  FamilyPolicy::takeTurn(api);
 }
 
 PlayerAgent& MixedPolicy::pick(const World& w) {

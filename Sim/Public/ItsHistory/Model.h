@@ -18,6 +18,7 @@ struct Traits {
   double conscientiousness = 0.5;
   double romanticism = 0.5; // drive to court and bond
   double familyDesire = 0.5;
+  double frailty = 0.5;     // propensity to get diseases
 };
 
 // One fact a character holds, and how they learned it.
@@ -47,7 +48,11 @@ struct Person {
   Day birthDay = 0;
   Day deathDay = kNone;
   std::string causeOfDeath;
-  bool suicide = false; // the player chose to end this life
+  uint64_t seed = 0; // stable per-person seed (appearance); with mother/father ids
+  DeathKind deathKind = DeathKind::None; // set by the sim at death
+  bool suicide = false; // the player chose to end this life (deathKind == Suicide)
+  PersonId killedBy = kNone; // someone else caused this death (accident or violence)
+  Day medicineUntil = kNone; // the player is taking medicine until this day
   bool emigrated = false;
   Traits traits;
 
@@ -110,6 +115,7 @@ struct Building {
 
 struct Record {
   RecordId id = kNone;
+  bool permanent = false; // never decays or burns (the Almanac)
   RecordKind kind = RecordKind::Diary;
   PersonId subject = kNone;
   PersonId author = kNone;
@@ -161,6 +167,14 @@ struct LedgerTotals {
   int childrenTotal = 0;
   int diariesWritten = 0;
   int slips = 0;
+  int pastHeadstonesVisited = 0;
+  int pastRecordsRead = 0;
+  int pastStoriesHeard = 0;
+};
+
+struct OmenState {
+  int def = -1; // index into RebirthChoiceConfig::omenPool
+  bool met = false;
 };
 
 struct HomeRef {
@@ -182,6 +196,10 @@ struct Soul {
   std::vector<HomeRef> homes;
   int lastGapYears = 0;
   std::string lastCausalRule;
+  std::vector<OmenState> omens;     // this life's omens
+  RecordId almanac = kNone;         // where this life's omens are written
+  bool rebirthChoiceUnlocked = false; // earned this life, used at the next rebirth
+  bool lastBirthChosen = false;     // the current life was picked by the player
   bool hasAchievement(const std::string& name) const;
 };
 

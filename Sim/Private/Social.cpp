@@ -97,6 +97,7 @@ void interact(World& w, PersonId aId, PersonId bId, double bias) {
                                {aId, bId});
     w.witness(f);
     w.thisYear.feuds++;
+    w.feuds[World::pairKey(aId, bId)] = w.today;
   }
 
   if (w.rng.chance(w.cfg.knowledge.gossipChance * a.traits.sociability)) gossip(w, aId, bId);
@@ -377,7 +378,7 @@ void yearlySocial(World& w) {
       const FactId f = w.addFact(FactKind::Wedding, 0.6, w.nameOf(id) + " married " + w.nameOf(b.id), {id, b.id});
       w.witness(f);
       w.addRecord(RecordKind::MarriageRecord, id, kNone, w.townHall,
-                  "Marriage of " + w.nameOf(id) + " and " + w.nameOf(b.id) + ", " + std::to_string(w.year()) + ".",
+                  "Marriage of " + w.nameOf(id) + " and " + w.nameOf(b.id) + ", " + w.yearLabel() + ".",
                   {f});
       w.thisYear.weddings++;
       w.stats.weddings++;
