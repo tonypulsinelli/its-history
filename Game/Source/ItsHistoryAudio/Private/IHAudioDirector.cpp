@@ -81,7 +81,7 @@ void UIHAudioDirector::Deinitialize()
 		C->OnSkipCue.RemoveDynamic(this, &UIHAudioDirector::HandleSkipCue);
 	}
 	Cine = nullptr;
-	StopAll();
+	StopAll(); // also unbinds the sky's OnLightningStrike
 	Loaded.Reset();
 	Set = nullptr;
 	Super::Deinitialize();
@@ -182,7 +182,7 @@ void UIHAudioDirector::StopAll()
 	if (IsValid(Years)) Years->Stop();
 	Years = nullptr;
 	PendingThunder.Reset();
-	LastFlash = 0.f;
+	if (AIHLightingAtmosphere* A = Atmo.Get()) A->OnLightningStrike.RemoveDynamic(this, &UIHAudioDirector::HandleLightningStrike);
 	Atmo = nullptr;
 	AtmoRetry = 0.f;
 	YearsLeft = 0.f;
@@ -240,7 +240,11 @@ void UIHAudioDirector::PlayOneShot(FName Event, float Pitch, float Volume)
 
 void UIHAudioDirector::UpdateWeather(float DeltaTime, iha::WeatherInput& Out)
 {
-	// Thunder already on its way keeps coming, whatever the weather does now.
+	// Thunder on its way plays only while the street is heard (not over the
+	// death beat or the time-skip).
+	const EIHPhase Phase = Sim ? Sim->GetPhase() : EIHPhase::Boot;
+	const bool bStreet = Phase == EIHPhase::Living || Phase == EIHPhase::Reborn;
+	if (!bStreet) PendingThunder.Reset();
 	for (int32 I = PendingThunder.Num() - 1; I >= 0; --I)
 	{
 		PendingThunder[I].Seconds -= DeltaTime;
@@ -250,34 +254,44 @@ void UIHAudioDirector::UpdateWeather(float DeltaTime, iha::WeatherInput& Out)
 			PendingThunder.RemoveAtSwap(I);
 		}
 	}
-	// Look the sky up once a second until found (an actor iterator), then keep it.
-	AtmoRetry -= DeltaTime;
-	if (!Atmo.IsValid() && AtmoRetry <= 0.f)
-	{
-		AtmoRetry = 1.f;
-		Atmo = AIHLightingAtmosphere::Get(BedWorld.Get());
-	}
+	// Find the sky once a second until found (an actor iterator), then keep it
+	// and hear its strikes (OnLightningStrike: exactly one per strike).
 	if (!Atmo.IsValid())
 	{
-		LastFlash = 0.f;
-		return; // no lighting in this world: fair weather
+		AtmoRetry -= DeltaTime;
+		if (AtmoRetry <= 0.f)
+		{
+			AtmoRetry = 1.f;
+			if (AIHLightingAtmosphere* A = AIHLightingAtmosphere::Get(BedWorld.Get()))
+			{
+				Atmo = A;
+				A->OnLightningStrike.AddUniqueDynamic(this, &UIHAudioDirector::HandleLightningStrike);
+			}
+		}
 	}
-	const FIHLightState& L = Atmo.Get()->GetLightState();
+	const AIHLightingAtmosphere* A = Atmo.Get();
+	if (!A) return; // no lighting in this world: fair weather
+	const FIHLightState& L = A->GetLightState();
 	Out.rain = L.Rain;
 	Out.snow = L.Snow;
 	Out.wind = L.Wind;
 	Out.wet = L.Wet;
 	Out.lightning = L.Lightning;
-	// A flash's rising edge is a strike. Only while the street is audible.
-	const EIHPhase Phase = Sim ? Sim->GetPhase() : EIHPhase::Boot;
-	const bool bStreet = Phase == EIHPhase::Living || Phase == EIHPhase::Reborn;
-	if (bStreet && L.LightningFlash > 0.5f && LastFlash <= 0.2f && PendingThunder.Num() < 4)
-	{
-		const iha::Thunder T = iha::thunderForStrike(uint32(Sim->GetSeed()), Strikes++, L.Lightning);
-		const FName Event(*FString::Printf(TEXT("WX_Thunder_%s_%02d"), T.near ? TEXT("Near") : TEXT("Far"), T.variation));
-		PendingThunder.Add({ float(T.delaySeconds), Event, float(T.gain) });
-	}
-	LastFlash = L.LightningFlash;
+}
+
+void UIHAudioDirector::HandleLightningStrike(float Strength)
+{
+	if (!Sim) return;
+	const EIHPhase Phase = Sim->GetPhase();
+	if (Phase != EIHPhase::Living && Phase != EIHPhase::Reborn) return;
+	if (PendingThunder.Num() >= 4) return;
+	const AIHLightingAtmosphere* A = Atmo.Get();
+	const double Storm = A ? double(A->GetLightState().Lightning) : double(Strength);
+	const iha::Thunder T = iha::thunderForStrike(uint32(Sim->GetSeed()), Strikes++, Storm);
+	const FName Event(*FString::Printf(TEXT("WX_Thunder_%s_%02d"), T.isNear ? TEXT("Near") : TEXT("Far"), T.variation));
+	// A stronger flash is a bigger strike: up to 1.0, never below 0.6 of the distance gain.
+	const float Gain = float(T.gain) * FMath::Lerp(0.6f, 1.f, FMath::Clamp(Strength, 0.f, 1.f));
+	PendingThunder.Add({ float(T.delaySeconds), Event, Gain });
 }
 
 void UIHAudioDirector::FadeOutYears(float Seconds)

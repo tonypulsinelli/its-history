@@ -94,6 +94,8 @@ private:
 	void HandleStepped();
 	UFUNCTION()
 	void HandleSkipCue(FName Cue, int32 Arg);
+	UFUNCTION()
+	void HandleLightningStrike(float Strength);
 
 	void BindCinematics(UWorld* World);
 	void PlayOneShot(FName Event, float Pitch = 1.f, float Volume = 1.f);
@@ -127,9 +129,7 @@ private:
 	bool bLandPlayed = false;
 	float LogTimer = 0.f;
 
-	// Weather: last flash level (rising edge = a strike), strikes so far this run,
-	// and thunder waiting for its sound to arrive.
-	float LastFlash = 0.f;
+	// Weather: strikes so far this run, and thunder waiting for its sound to arrive.
 	int32 Strikes = 0;
 	struct FPendingThunder { float Seconds; FName Event; float Gain; };
 	TArray<FPendingThunder> PendingThunder;

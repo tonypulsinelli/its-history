@@ -275,15 +275,15 @@ static void weather() {
   int nearCount = 0, farCount = 0, v1 = 0, v2 = 0;
   for (int i = 0; i < 200; ++i) {
     Thunder a = thunderForStrike(42, i, 0.5), b = thunderForStrike(42, i, 0.5);
-    CHECK(a.near == b.near && a.delaySeconds == b.delaySeconds && a.variation == b.variation);
+    CHECK(a.isNear == b.isNear && a.delaySeconds == b.delaySeconds && a.variation == b.variation);
     CHECK(a.delaySeconds > 0.8 && a.delaySeconds < 12.0 && a.gain > 0.6 && a.gain <= 1.0);
-    CHECK(a.near == (a.delaySeconds < 1200.0 / 343.0));
-    (a.near ? nearCount : farCount)++;
+    CHECK(a.isNear == (a.delaySeconds < 1200.0 / 343.0));
+    (a.isNear ? nearCount : farCount)++;
     (a.variation == 1 ? v1 : v2)++;
   }
   CHECK(nearCount > 10 && farCount > 10 && v1 > 50 && v2 > 50);
   int nearStorm = 0;
-  for (int i = 0; i < 200; ++i) nearStorm += thunderForStrike(42, i, 1.0).near ? 1 : 0;
+  for (int i = 0; i < 200; ++i) nearStorm += thunderForStrike(42, i, 1.0).isNear ? 1 : 0;
   CHECK(nearStorm > nearCount); // a fierce storm strikes closer
   // In the bed mix: weather follows the phase and ducks the street.
   DirectorInput live; live.phase = Phase::Living; live.hour = 12; live.population = 200; live.weather.rain = 1;

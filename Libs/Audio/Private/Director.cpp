@@ -169,10 +169,10 @@ Thunder thunderForStrike(uint32_t seed, int strike, double lightning) {
   const double storm = clamp01(lightning);
   const double km = 0.3 + 3.7 * u * (1.0 - 0.5 * storm);
   Thunder t;
-  t.near = km < 1.2;
+  t.isNear = km < 1.2;
   t.variation = 1 + int((z >> 7) & 1u);
   t.delaySeconds = km * 1000.0 / 343.0;
-  t.gain = t.near ? 1.0 : (1.0 - 0.12 * (km - 1.2)); // ~0.66 at 4 km
+  t.gain = t.isNear ? 1.0 : (1.0 - 0.12 * (km - 1.2)); // ~0.66 at 4 km
   return t;
 }
 

@@ -100,7 +100,7 @@ WeatherMix weatherMix(const WeatherInput& in);
 // gets a deterministic distance from a strike counter (no sim RNG): near
 // strikes crack, far ones roll. delaySeconds = distance / 343 m/s.
 struct Thunder {
-  bool near = false;
+  bool isNear = false;
   int variation = 1;       // 1..2
   double delaySeconds = 0;
   double gain = 1;         // far thunder is softer
