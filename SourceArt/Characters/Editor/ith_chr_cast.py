@@ -144,11 +144,22 @@ def apply_body(sub, character, body, applied):
     sub.commit_body_state(character)
 
 
-def apply_skin(sub, character, skin, applied):
+def apply_skin(sub, character, skin, applied, textures=None):
+    """Our skin tone (u, v) and freckles. textures: the face blend's base
+    preset's skin info ({"faceTexture", "bodyTexture"}), so each person gets
+    that preset's scanned skin detail instead of everyone sharing index 0
+    (MetaHuman synthesises the texture from the index and our tone)."""
     s = character.skin_settings
     props = s.skin              # structs come back as copies: edit, then assign back
     props.u = float(skin["u"])
     props.v = float(skin["v"])
+    if textures:
+        try:
+            props.face_texture_index = int(textures["faceTexture"])
+            props.body_texture_index = int(textures["bodyTexture"])
+            applied["skinTextures"] = [props.face_texture_index, props.body_texture_index]
+        except Exception as exc:  # noqa: BLE001
+            C.warn("skin textures: %s" % exc)
     s.skin = props
     if skin["freckles"] > 0.05:
         f = s.freckles
@@ -276,6 +287,15 @@ def preset_face(sub, preset, scratch):
                                          if v[0].get("coeffs") or v[0].get("lm")})
     C.collect_garbage()
     return data
+
+
+def base_skin(plan):
+    """Skin texture info of the face blend's base preset (read during the face step)."""
+    face = plan.get("face") or {}
+    base = face.get("base")
+    if not base or base not in FACE_CACHE:
+        return None
+    return FACE_CACHE[base][1].get("skin")
 
 
 def apply_face(sub, character, face, scratch, applied):
@@ -475,7 +495,7 @@ def build_one(sub, entry, sets, outfits, grooms, bank=None):
     try:
         for step, fn in (("face", lambda: apply_face(sub, character, plan["face"], scratch, applied)),
                          ("body", lambda: apply_body(sub, character, plan["body"], applied)),
-                         ("skin", lambda: apply_skin(sub, character, plan["skin"], applied)),
+                         ("skin", lambda: apply_skin(sub, character, plan["skin"], applied, base_skin(plan))),
                          ("wardrobe", lambda: add_wardrobe(sub, character, plan, sets, applied))):
             try:
                 fn()

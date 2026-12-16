@@ -232,6 +232,11 @@ nothing copied into the repo). Each person's face is a blend of three of them:
   indices. The first run confirmed + on the Masculine/Feminine slider is feminine and
   corrected four guessed preset sexes (Aoi, Bo and Cameron are men; Asha is borderline).
 
+Skin detail follows the face: each person takes the face and body texture index of their
+blend's base preset (MetaHuman synthesises the texture from that index and our own tone), so
+townsfolk no longer share texture 0. PC run 7 (16 Dec): all 38 faces blended by coefficients,
+13 different blends for 13 people.
+
 The cast now has a **townsfolk line-up**: the player (Edie) and six townsfolk from two
 other families (three women, three men; in one family a parent is the grandparents'
 child) at 8, 16, 45 and 72. 38 MetaHuman assets in all.
