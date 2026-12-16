@@ -246,12 +246,18 @@ void UIHGameplaySubsystem::RefreshLife()
 	if (SimSub->GetPerson(Life.Person, P))
 	{
 		S.Seed = uint64(P.Seed);
-		if (P.Workplace >= 0)
+		// Pupils have no workplace in the sim: it teaches everyone of school age
+		// while the school is open (weeklyEconomy). The school is only a teacher's job.
+		if (const ih::Simulation* Sim = SimSub->GetSimulation())
 		{
-			// The school is a pupil's "workplace" and a teacher's job.
-			const bool bPupilAge = S.Stage == ihg::Stage::Child || S.Stage == ihg::Stage::Adolescent;
-			S.bEnrolled = bPupilAge && P.Workplace == SimSub->GetSchool();
-			S.bEmployed = !S.bEnrolled;
+			const ih::World& W = Sim->world();
+			const bool bSchoolOpen = W.school != ih::kNone && W.building(W.school).open;
+			S.bEnrolled = bSchoolOpen && S.Age >= double(W.cfg.population.schoolStartAge) &&
+			              S.Age < double(W.cfg.population.schoolEndAge);
+		}
+		if (!S.bEnrolled && P.Workplace >= 0)
+		{
+			S.bEmployed = true;
 			FIHBuildingView B;
 			if (S.bEmployed && SimSub->GetBuilding(P.Workplace, B)) S.Workplace = ToS(B.Name);
 		}
@@ -950,6 +956,19 @@ int32 UIHGameplaySubsystem::SimRiskCooldownDays() const
 	const ih::World& W = Sim->world();
 	return W.playerRiskDay == W.today ? 1 : 0;
 #endif
+}
+
+float UIHGameplaySubsystem::GetRiskChance(float Danger) const
+{
+	return float(Danger > 0.f ? DareChance(double(Danger)) : SimRiskChance());
+}
+
+int32 UIHGameplaySubsystem::GetRiskCooldownSeasons() const
+{
+	const int32 Days = SimRiskCooldownDays();
+	if (Days <= 0) return 0;
+	const int32 VisualDay = FMath::Max(1, int32(State ? State->Cfg.clock.simDaysPerPlayedDay : 91));
+	return (Days + VisualDay - 1) / VisualDay;
 }
 
 bool UIHGameplaySubsystem::SetHabit(FName Id, bool bOn)

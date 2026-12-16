@@ -207,7 +207,7 @@ GameplayConfig defaultGameplayConfig() {
   };
   //  id             label           perf   var   social energy fun  attendance
   c.stances = {
-      {"headDown", "Head down", 0.08, 0.02, -0.01, 1.3, 1.1, 1.0},
+      {"headDown", "Head down", 0.12, 0.02, -0.01, 1.3, 1.1, 1.0},
       {"shine", "Shine", 0.05, 0.15, 0.02, 1.1, 1.0, 1.0},
       {"makeFriends", "Make friends", -0.02, 0.03, 0.08, 1.0, 0.9, 1.0},
       {"coast", "Coast", -0.05, 0.02, 0.02, 0.8, 0.6, 1.0},
