@@ -125,6 +125,16 @@
 				"CinematicCamera",
 				"ItsHistorySim"
 			]
+		},
+		{
+			"Name": "ItsHistoryAudio",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"ItsHistorySim"
+			]
 		}
 	],
 	"Plugins": [

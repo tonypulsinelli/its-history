@@ -1,0 +1,315 @@
+// It's History, a game by Apoth/TP. Audio studio (card AUD-03).
+#include "IHAudioDirector.h"
+
+#include "Components/AudioComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "IHDataAssets.h"
+#include "IHSettings.h"
+#include "IHSimSubsystem.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
+
+namespace
+{
+	// Below this a bed is silent: stop it to free the voice.
+	constexpr float kSilent = 0.001f;
+
+	iha::Phase ToLib(EIHPhase P)
+	{
+		switch (P)
+		{
+		case EIHPhase::Living: return iha::Phase::Living;
+		case EIHPhase::Dying: return iha::Phase::Dying;
+		case EIHPhase::TimeSkip: return iha::Phase::TimeSkip;
+		case EIHPhase::Reborn: return iha::Phase::Reborn;
+		case EIHPhase::Ended: return iha::Phase::Ended;
+		case EIHPhase::Boot: default: return iha::Phase::Boot;
+		}
+	}
+
+	iha::LifeStage ToLib(EIHLifeStage S)
+	{
+		switch (S)
+		{
+		case EIHLifeStage::Infant: return iha::LifeStage::Infant;
+		case EIHLifeStage::Child: return iha::LifeStage::Child;
+		case EIHLifeStage::Adolescent: return iha::LifeStage::Adolescent;
+		case EIHLifeStage::Elder: return iha::LifeStage::Elder;
+		case EIHLifeStage::Adult: default: return iha::LifeStage::Adult;
+		}
+	}
+
+	// The sim may be read in these phases (during the time-skip a worker owns it).
+	bool SimReadable(EIHPhase P)
+	{
+		return P == EIHPhase::Living || P == EIHPhase::Dying || P == EIHPhase::Reborn;
+	}
+}
+
+void UIHAudioDirector::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	Sim = Collection.InitializeDependency<UIHSimSubsystem>();
+	if (Sim)
+	{
+		Sim->OnPhaseChanged.AddDynamic(this, &UIHAudioDirector::HandlePhaseChanged);
+		Sim->OnStepped.AddDynamic(this, &UIHAudioDirector::HandleStepped);
+	}
+	Beds.SetNum(BedCount);
+}
+
+void UIHAudioDirector::Deinitialize()
+{
+	if (Sim)
+	{
+		Sim->OnPhaseChanged.RemoveDynamic(this, &UIHAudioDirector::HandlePhaseChanged);
+		Sim->OnStepped.RemoveDynamic(this, &UIHAudioDirector::HandleStepped);
+	}
+	StopAll();
+	Loaded.Reset();
+	Set = nullptr;
+	Super::Deinitialize();
+}
+
+TStatId UIHAudioDirector::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UIHAudioDirector, STATGROUP_Tickables);
+}
+
+bool UIHAudioDirector::IsTickable() const
+{
+	return !IsTemplate() && Sim != nullptr;
+}
+
+UWorld* UIHAudioDirector::GetTickableGameObjectWorld() const
+{
+	return GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+}
+
+const UIHAudioSet* UIHAudioDirector::GetSet()
+{
+	if (!Set)
+	{
+		const UIHSettings* S = UIHSettings::Get();
+		if (S && !S->AudioSet.IsNull())
+		{
+			Set = S->AudioSet.LoadSynchronous();
+		}
+	}
+	return Set;
+}
+
+USoundBase* UIHAudioDirector::LoadSound(const TSoftObjectPtr<USoundBase>& Ptr)
+{
+	if (Ptr.IsNull()) return nullptr;
+	const FSoftObjectPath Path = Ptr.ToSoftObjectPath();
+	if (TObjectPtr<USoundBase>* Hit = Loaded.Find(Path)) return *Hit;
+	USoundBase* Sound = Ptr.LoadSynchronous();
+	Loaded.Add(Path, Sound); // a miss is cached too, so a bad path isn't retried every frame
+	return Sound;
+}
+
+USoundBase* UIHAudioDirector::EventSound(FName Event)
+{
+	const UIHAudioSet* S = GetSet();
+	if (!S) return nullptr;
+	const TSoftObjectPtr<USoundBase>* Ptr = S->Events.Find(Event);
+	return Ptr ? LoadSound(*Ptr) : nullptr;
+}
+
+USoundBase* UIHAudioDirector::BedSound(int32 Bed)
+{
+	const UIHAudioSet* S = GetSet();
+	if (!S) return nullptr;
+	switch (Bed)
+	{
+	case StageMusic:
+	{
+		if (!bHasMusicStage) return nullptr;
+		const TSoftObjectPtr<USoundBase>* Ptr = S->StageMusic.Find(MusicStage);
+		return Ptr ? LoadSound(*Ptr) : nullptr;
+	}
+	case TimeSkipMusic: return LoadSound(S->TimeSkipMusic);
+	case ThrivingDay: return LoadSound(S->AmbienceDay);
+	case ThrivingNight: return LoadSound(S->AmbienceNight);
+	case DecayedDay: return EventSound(TEXT("Amb.Decayed.Day"));
+	case DecayedNight: return EventSound(TEXT("Amb.Decayed.Night"));
+	default: return nullptr;
+	}
+}
+
+void UIHAudioDirector::StopAll()
+{
+	for (TObjectPtr<UAudioComponent>& C : Beds)
+	{
+		if (C) C->Stop();
+		C = nullptr;
+	}
+	if (OutgoingMusic) OutgoingMusic->Stop();
+	OutgoingMusic = nullptr;
+	for (float& G : Gains) G = 0.f;
+	OutgoingGain = 0.f;
+}
+
+void UIHAudioDirector::EnsureWorld()
+{
+	UWorld* World = GetTickableGameObjectWorld();
+	if (BedWorld.Get() != World)
+	{
+		// Components belong to a world: a map change starts the beds afresh.
+		StopAll();
+		BedWorld = World;
+	}
+	if (Beds.Num() != BedCount) Beds.SetNum(BedCount);
+}
+
+void UIHAudioDirector::RefreshFromSim()
+{
+	if (!Sim || !Sim->HasRun()) return;
+	if (StepsRun != Sim->GetRunNumber())
+	{
+		StepsRun = Sim->GetRunNumber();
+		Steps.reseed(uint32(Sim->GetSeed()) ^ 0xA0D10u);
+	}
+	if (!SimReadable(Sim->GetPhase())) return;
+	Stage = Sim->GetPlayerLife().Stage;
+	Upkeep = Sim->GetTownUpkeep();
+	Population = Sim->GetLivingPeople().Num();
+}
+
+void UIHAudioDirector::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
+{
+	RefreshFromSim();
+}
+
+void UIHAudioDirector::HandleStepped()
+{
+	RefreshFromSim();
+}
+
+void UIHAudioDirector::UpdateStageMusic(float DeltaTime)
+{
+	// A new stage hands over: the playing piece fades out on its own while the
+	// next one fades in from silence.
+	const EIHPhase Phase = Sim->GetPhase();
+	const bool bLiving = Phase == EIHPhase::Living;
+	if (bLiving && (!bHasMusicStage || Stage != MusicStage))
+	{
+		if (OutgoingMusic) OutgoingMusic->Stop();
+		OutgoingMusic = Beds[StageMusic];
+		OutgoingGain = Gains[StageMusic];
+		Beds[StageMusic] = nullptr;
+		Gains[StageMusic] = 0.f;
+		MusicStage = Stage;
+		bHasMusicStage = true;
+	}
+	if (OutgoingMusic)
+	{
+		OutgoingGain = float(iha::approach(OutgoingGain, 0.0, DeltaTime, iha::kStageCrossfadeSeconds));
+		if (OutgoingGain <= kSilent)
+		{
+			OutgoingMusic->Stop();
+			OutgoingMusic = nullptr;
+		}
+		else
+		{
+			OutgoingMusic->SetVolumeMultiplier(OutgoingGain * BedVolume);
+		}
+	}
+}
+
+void UIHAudioDirector::Tick(float DeltaTime)
+{
+	EnsureWorld();
+	UWorld* World = BedWorld.Get();
+	if (!World || !Sim || !GetSet()) return;
+
+	const EIHPhase Phase = Sim->GetPhase();
+	if (SimReadable(Phase))
+	{
+		Hour = Sim->GetDate().Hour;
+	}
+	UpdateStageMusic(DeltaTime);
+
+	iha::DirectorInput In;
+	In.phase = ToLib(Phase);
+	In.stage = ToLib(Stage);
+	In.hour = Hour;
+	In.townUpkeep = Upkeep;
+	In.population = Population;
+	In.paused = Sim->GetEffectiveSpeed() == EIHSpeed::Paused;
+	const iha::BedMix Mix = iha::bedMix(In);
+	const double Targets[BedCount] = {
+		Mix.stageMusic, Mix.timeSkipMusic, Mix.thrivingDay, Mix.thrivingNight, Mix.decayedDay, Mix.decayedNight
+	};
+
+	for (int32 B = 0; B < BedCount; ++B)
+	{
+		// Stage music fades in over the hand-over time, everything else over the bed fade.
+		const double Seconds = B == StageMusic ? iha::kStageCrossfadeSeconds : iha::kBedFadeSeconds;
+		Gains[B] = float(iha::approach(Gains[B], Targets[B], DeltaTime, Seconds));
+		const float Volume = Gains[B] * BedVolume;
+		TObjectPtr<UAudioComponent>& Comp = Beds[B];
+		if (Volume <= kSilent)
+		{
+			if (Comp)
+			{
+				Comp->Stop();
+				Comp = nullptr;
+			}
+			continue;
+		}
+		if (!Comp)
+		{
+			USoundBase* Sound = BedSound(B);
+			if (!Sound) continue;
+			Comp = UGameplayStatics::CreateSound2D(World, Sound, Volume, 1.f, 0.f, nullptr,
+				/*bPersistAcrossLevelTransition*/ false, /*bAutoDestroy*/ false);
+			if (!Comp) continue;
+			Comp->Play();
+		}
+		else
+		{
+			Comp->SetVolumeMultiplier(Volume);
+		}
+	}
+}
+
+void UIHAudioDirector::PlayFootstep(FName Surface, FVector Location, float Volume)
+{
+	UWorld* World = GetTickableGameObjectWorld();
+	if (!World) return;
+	const iha::Surface S = iha::surfaceFromName(TCHAR_TO_ANSI(*Surface.ToString()));
+	const int32 Variation = Steps.next(S);
+	const FName Event(*FString::Printf(TEXT("Footstep.%s.%d"), ANSI_TO_TCHAR(iha::surfaceName(S)), Variation));
+	if (USoundBase* Sound = EventSound(Event))
+	{
+		UGameplayStatics::PlaySoundAtLocation(World, Sound, Location, FMath::Clamp(Volume, 0.f, 2.f));
+	}
+}
+
+void UIHAudioDirector::PlayUISound(FName Event)
+{
+	UWorld* World = GetTickableGameObjectWorld();
+	if (!World) return;
+	if (USoundBase* Sound = EventSound(Event))
+	{
+		UGameplayStatics::PlaySound2D(World, Sound);
+	}
+}
+
+FString UIHAudioDirector::GetDebugString() const
+{
+	static const TCHAR* Names[BedCount] = {
+		TEXT("music"), TEXT("skip"), TEXT("day"), TEXT("night"), TEXT("worn day"), TEXT("worn night")
+	};
+	FString Out = FString::Printf(TEXT("stage %d hour %.1f upkeep %.2f pop %d |"),
+		int32(MusicStage), Hour, Upkeep, Population);
+	for (int32 B = 0; B < BedCount; ++B)
+	{
+		Out += FString::Printf(TEXT(" %s %.2f%s"), Names[B], Gains[B], Beds.IsValidIndex(B) && Beds[B] ? TEXT("*") : TEXT(""));
+	}
+	if (OutgoingMusic) Out += FString::Printf(TEXT(" | out %.2f"), OutgoingGain);
+	return Out;
+}
