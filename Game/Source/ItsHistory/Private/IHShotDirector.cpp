@@ -240,7 +240,7 @@ void AIHShotDirector::BuildWearProof()
 		{
 			const float Len = *Spacing * NumStages + 4000.f;
 			AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(),
-				FTransform(FRotator::ZeroRotator, *Origin + FVector(*Spacing * (NumStages - 1) * 0.5f, 0.f, 0.f), FVector(Len / 100.f, (Footprint.Y + 6000.f) / 100.f, 1.f)));
+				FTransform(FRotator::ZeroRotator, *Origin - FVector(*Spacing * (NumStages - 1) * 0.5f, 0.f, 0.f), FVector(Len / 100.f, (Footprint.Y + 6000.f) / 100.f, 1.f)));
 			if (Ground)
 			{
 				Ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
@@ -261,7 +261,8 @@ void AIHShotDirector::BuildWearProof()
 			V.Id = Base.Id + i;
 			V.Wear = 1.f - Stages[i].Condition / 100.f;
 			V.Stage = Stages[i].Stage;
-			const FTransform T(FRotator::ZeroRotator, *Origin + FVector(*Spacing * i, 0.f, 0.f));
+			// Seen from the street side (-Y), +X runs right to left, so stages go toward -X to read new..empty left to right.
+			const FTransform T(FRotator::ZeroRotator, *Origin - FVector(*Spacing * i, 0.f, 0.f));
 			AIHBuildingActor* B = World->SpawnActorDeferred<AIHBuildingActor>(Class, T, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 			if (!B) continue;
 			B->Kind = Kind;
@@ -273,8 +274,8 @@ void AIHShotDirector::BuildWearProof()
 		}
 	}, []() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
 
-	auto RowCentre = [Origin, Spacing]() { return *Origin + FVector(*Spacing * (NumStages - 1) * 0.5f, 0.f, 0.f); };
-	auto RowDist = [Spacing]() { return *Spacing * NumStages * 0.95f; };
+	auto RowCentre = [Origin, Spacing]() { return *Origin - FVector(*Spacing * (NumStages - 1) * 0.5f, 0.f, 0.f); };
+	auto RowDist = [Spacing]() { return *Spacing * NumStages * 1.45f; };
 	Add(0.5f, TEXT("row"), [=, this]() { if (Cam()) Cam()->SetView(RowCentre(), 90.f, -16.f, RowDist(), true); },
 		[]() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
 	Add(4.0f, TEXT("wear_row_day"), [=, this]() { Shot(TEXT("wear_row_day")); });
@@ -288,7 +289,7 @@ void AIHShotDirector::BuildWearProof()
 		const FString Name = FString::Printf(TEXT("wear_%d_%s"), i + 1, Stages[i].Name);
 		Add(0.5f, TEXT("frame ") + Name, [=, this]()
 		{
-			if (Cam()) Cam()->SetView(*Origin + FVector(*Spacing * i, 0.f, 150.f), 65.f, -14.f, *Spacing * 1.25f, true);
+			if (Cam()) Cam()->SetView(*Origin - FVector(*Spacing * i, 0.f, -150.f), 65.f, -14.f, *Spacing * 1.25f, true);
 		});
 		Add(3.0f, Name, [=, this]() { Shot(Name); });
 	}
