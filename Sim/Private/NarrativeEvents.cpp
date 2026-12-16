@@ -1189,6 +1189,16 @@ void fire(World& w, const LifeEventDef& ev, PersonId self, PersonId other, bool 
     }
   }
   if (w.onLifeEvent) w.onLifeEvent(rep);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::LifeEvent;
+    e.subject = rep.subject;
+    e.other = rep.other;
+    e.id = rep.eventId;
+    e.choice = rep.choiceId;
+    e.text = rep.text;
+    w.emit(std::move(e));
+  }
 }
 
 bool eligible(const World& w, const LifeEventDef& ev, PersonId self, const std::string& stage) {

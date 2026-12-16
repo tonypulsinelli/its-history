@@ -89,6 +89,71 @@ struct LifeEventReport {
   bool died = false;      // a risky choice went wrong
 };
 
+// --- Event feed (SIM-04) ----------------------------------------------------
+// One ordered list of what happened, for the game layer (cinematics, UI, audio,
+// world art, NPC staging). Opt-in (Simulation::enableEventFeed), transient: not
+// saved, not hashed, and recording it never touches `rng` or `textRng`, so a run
+// with the feed on has the same history and State hash as one without.
+enum class SimEventKind : uint8_t {
+  Fact,          // every new fact (fact, factKind, text; subject = first actor)
+  LifeEvent,     // a life event fired (id = event id, other, text = the moment, choice in `choice`)
+  Achievement,   // the player's soul earned one (id = achievement, subject = current self or kNone)
+  Birth,         // subject = child, other = mother, household
+  Death,         // subject, deathKind, text = cause, household
+  Moved,         // household moved: building = new home (kNone = homeless), fromBuilding = old home
+  LeftTown,      // subject emigrated
+  BuildingStage, // building changed stage (stageBefore -> stageAfter; either direction)
+  Rebirth,       // the player's soul returned: subject = new self, other = previous self, id = causal rule
+  RunEnded,      // the run is over (id = "extinction" or "no_births")
+};
+IH_API const char* toString(SimEventKind k);
+
+struct SimEvent {
+  SimEventKind kind = SimEventKind::Fact;
+  Day day = 0;
+  PersonId subject = kNone;
+  PersonId other = kNone;
+  HouseholdId household = kNone;
+  BuildingId building = kNone;
+  BuildingId fromBuilding = kNone;
+  FactId fact = kNone;
+  FactKind factKind = FactKind::Town;
+  DeathKind deathKind = DeathKind::None;
+  BuildingStage stageBefore = BuildingStage::Pristine;
+  BuildingStage stageAfter = BuildingStage::Pristine;
+  std::string id;     // life event id, achievement name, causal rule, run end
+  std::string choice; // LifeEvent: the choice taken (empty if none)
+  std::string text;
+};
+
+// What the time-skip changed, from the player's death to the rebirth (or the end
+// of the run). Filled when the feed is on. Built from the town's state, so a save
+// loaded mid-gap still gets births/deaths/moves; only the buildings' "before"
+// state is lost then (beforeKnown = false, and before = after).
+struct GapSummary {
+  bool valid = false;
+  SoulId soul = kNone;
+  PersonId previous = kNone; // the self who died
+  PersonId rebornAs = kNone; // kNone: the run ended
+  Day deathDay = 0;
+  Day endDay = 0;            // rebirth (or run end) day
+  int gapYears = 0;          // whole years between them
+  std::string causalRule;    // the loop that placed the soul, if any
+  bool beforeKnown = false;
+  struct BuildingChange {
+    BuildingId building = kNone;
+    double conditionBefore = 0, conditionAfter = 0;
+    BuildingStage stageBefore = BuildingStage::Pristine, stageAfter = BuildingStage::Pristine;
+    int generationBefore = 0, generationAfter = 0; // differs = rebuilt in the gap
+    HouseholdId occupantBefore = kNone, occupantAfter = kNone;
+  };
+  std::vector<BuildingChange> buildings; // every building; new ones have stageBefore = EmptyLot
+  std::vector<PersonId> births;          // born in the gap (excluding rebornAs), in id order
+  std::vector<PersonId> deaths;          // died in the gap (excluding previous), in id order
+  std::vector<FactId> moves;             // MovedIn/MovedOut facts of the gap, in order
+  std::vector<FactId> remembered;        // what the soul carries over (Soul::pastLifeFacts)
+};
+
 class IH_API World {
 public:
   SimConfig cfg;
@@ -140,6 +205,19 @@ public:
   std::function<void(PersonId a, PersonId b, std::vector<std::string>& features)> likeness;
   // Hook for engine/UI: called when the player's soul earns an achievement.
   std::function<void(SoulId, const std::string&)> onAchievement;
+
+  // Event feed (SIM-04): transient, see SimEvent. Off by default.
+  bool eventFeed = false;
+  std::vector<SimEvent> events;
+  GapSummary lastGap;
+  std::vector<GapSummary::BuildingChange> gapStart; // building states at the player's death
+  void emit(SimEvent e) {
+    if (!eventFeed) return;
+    e.day = today;
+    events.push_back(std::move(e));
+  }
+  void beginGap();                   // at the player's death
+  void endGap(PersonId rebornAs, const std::string& causalRule); // at rebirth or run end
 
   explicit World(const SimConfig& c, uint64_t worldSeed)
       : cfg(c), rng(worldSeed), seed(worldSeed), textRng(mix64(worldSeed ^ 0x7E47B4A1C0DE5EEDull)) {}

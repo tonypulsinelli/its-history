@@ -70,6 +70,15 @@ BuildingId findFreeHouse(World& w) {
 
 void moveHousehold(World& w, HouseholdId hhId, BuildingId house) {
   Household& hh = w.household(hhId);
+  if (w.eventFeed && hh.home != house) {
+    SimEvent e;
+    e.kind = SimEventKind::Moved;
+    e.household = hhId;
+    e.subject = hh.members.empty() ? kNone : hh.members[0];
+    e.building = house;
+    e.fromBuilding = hh.home;
+    w.emit(std::move(e));
+  }
   if (hh.home != kNone) w.building(hh.home).occupant = kNone;
   hh.home = house;
   if (house == kNone) return;
@@ -170,6 +179,14 @@ void emigrate(World& w, PersonId pid) {
   formMemoriesOf(w, pid);
   const FactId f = w.addFact(FactKind::MovedOut, 0.3, w.nameOf(pid) + " left town", {pid});
   w.witness(f);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::LeftTown;
+    e.subject = pid;
+    e.household = p.household;
+    e.fact = f;
+    w.emit(std::move(e));
+  }
   if (p.partner != kNone) w.person(p.partner).partner = kNone;
   p.partner = kNone;
   p.married = false;
@@ -264,7 +281,20 @@ void weeklyEconomy(World& w) {
   }
 }
 
+static void emitStage(World& w, const Building& b, BuildingStage before, BuildingStage after) {
+  if (!w.eventFeed || before == after) return;
+  SimEvent e;
+  e.kind = SimEventKind::BuildingStage;
+  e.building = b.id;
+  e.household = b.occupant;
+  e.stageBefore = before;
+  e.stageAfter = after;
+  e.text = b.name;
+  w.emit(std::move(e));
+}
+
 static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage after) {
+  emitStage(w, b, before, after);
   if (after <= before) return;
   if (after < BuildingStage::Derelict) return;
   std::string text = b.name + " is now " + toString(after);
@@ -411,12 +441,14 @@ static BuildingId buildOrRebuildHouse(World& w) {
     if (b.kind != BuildingKind::House || b.occupant != kNone || habitable(w, b)) continue;
     if (w.treasury < ec.rebuildHouseCost) return kNone;
     w.treasury -= ec.rebuildHouseCost;
-    if (stageOf(w, b) == BuildingStage::EmptyLot) {
+    const BuildingStage before = stageOf(w, b);
+    if (before == BuildingStage::EmptyLot) {
       b.generation++;
       b.pastOwners.clear();
       b.builtOn = w.today;
     }
     b.condition = 80;
+    emitStage(w, b, before, stageOf(w, b));
     w.addFact(FactKind::Building, 0.35, b.name + " was rebuilt", {});
     return b.id;
   }
@@ -441,6 +473,7 @@ static BuildingId buildOrRebuildHouse(World& w) {
   b.condition = 95;
   b.builtOn = w.today;
   w.buildings.push_back(b);
+  emitStage(w, w.buildings.back(), BuildingStage::EmptyLot, stageOf(w, w.buildings.back()));
   w.addFact(FactKind::Building, 0.35, b.name + " was built", {});
   return b.id;
 }
