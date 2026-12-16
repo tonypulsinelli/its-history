@@ -423,8 +423,10 @@ def make_master(name, colour, rough, kind):
             log(f"{name} is current ({PLACEHOLDER_TAG}), kept")
             return
         vec, sca = _param_names(existing)
-        if "BaseColor" in vec and PLACEHOLDER_TAG not in sca and not any(n.startswith("Placeholder") for n in sca):
-            log(f"{name} looks hand-authored (no Placeholder tag): kept")
+        ours = (vec <= {"BaseColor"} and sca <= {"Wear", "LayerIndex", "BuildingHeight", "Survivor"}) \
+            or any(n.startswith("Placeholder") for n in sca) or os.environ.get("ITH_REBUILD_MASTERS") == "1"
+        if not ours:
+            log(f"{name} looks hand-authored (params {sorted(vec | sca)}): kept")
             return
         log(f"{name}: older placeholder, rebuilding its graph in place")
     C.ensure_directory(C.MASTERS_PATH)
