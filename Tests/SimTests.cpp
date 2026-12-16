@@ -1637,11 +1637,23 @@ PersonId makeFriend(Fixture& f) {
   }
   return kNone;
 }
+CausalRuleDef& laughingRule(SimConfig& cfg) {
+  for (auto& r : cfg.reincarnation.causalRules)
+    if (r.id == "marrows_bet") return r;
+  return cfg.reincarnation.causalRules.front();
+}
+// The loop's conditions, without its rarity (age, once a run, the roll).
+SimConfig sureLaughing() {
+  SimConfig cfg;
+  cfg.health.deathChanceAtFullDanger = 1.0;
+  laughingRule(cfg).minAgeYears = 0;
+  laughingRule(cfg).chance = 1.0;
+  return cfg;
+}
 } // namespace
 
 TEST_CASE(came_up_laughing_drowning_on_a_dare_at_the_falls_returns_in_26_years) {
-  SimConfig cfg;
-  cfg.health.deathChanceAtFullDanger = 1.0;
+  SimConfig cfg = sureLaughing();
   Fixture f(9, cfg);
   f.makeAdult(Sex::Male, 25);
   const PersonId friendId = makeFriend(f);
@@ -1665,8 +1677,7 @@ TEST_CASE(came_up_laughing_drowning_on_a_dare_at_the_falls_returns_in_26_years) 
 }
 
 TEST_CASE(came_up_laughing_needs_the_place_and_a_living_darer) {
-  SimConfig cfg;
-  cfg.health.deathChanceAtFullDanger = 1.0;
+  SimConfig cfg = sureLaughing();
   {
     Fixture f(9, cfg); // nobody dared you: an ordinary gap
     f.makeAdult(Sex::Male, 25);
@@ -1717,6 +1728,47 @@ TEST_CASE(came_up_laughing_needs_the_place_and_a_living_darer) {
     CHECK(f.w().rebirth.causalRule.empty());
   }
   CHECK(std::string(kAllOmensMetFactText).compare(0, 25, "Every sign of this life h") == 0);
+}
+
+TEST_CASE(came_up_laughing_is_rare_an_elder_once_a_run_and_one_time_in_four) {
+  {
+    SimConfig cfg; // the shipped rule
+    const CausalRuleDef& r = laughingRule(cfg);
+    CHECK(r.minAgeYears == 61 && r.oncePerRun && r.chance == 0.25);
+  }
+  {
+    SimConfig cfg = sureLaughing(); // too young: an ordinary drowning
+    laughingRule(cfg).minAgeYears = 61;
+    Fixture f(9, cfg);
+    f.makeAdult(Sex::Male, 25);
+    CHECK(makeFriend(f) != kNone);
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "the_falls"));
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig cfg = sureLaughing(); // once a run: the second time it's a drowning
+    Fixture f(9, cfg);
+    f.makeAdult(Sex::Male, 25);
+    CHECK(makeFriend(f) != kNone);
+    f.w().soul(f.sim.playerSoul()).loopsFired.push_back("marrows_bet");
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "the_falls"));
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  { // the roll: over many falls about one in four comes back
+    int fired = 0, tries = 0;
+    for (uint64_t seed = 1; seed <= 40; ++seed) {
+      SimConfig cfg = sureLaughing();
+      laughingRule(cfg).chance = 0.25;
+      Fixture f(seed, cfg);
+      f.makeAdult(Sex::Male, 25);
+      if (makeFriend(f) == kNone) continue;
+      if (!f.sim.player().takeRisk("Drowning", 1.0, "the_falls")) continue;
+      ++tries;
+      fired += f.w().rebirth.causalRule == "marrows_bet";
+    }
+    CHECK(tries >= 30);
+    CHECK(fired >= 3 && fired <= 18);
+  }
 }
 
 namespace {
