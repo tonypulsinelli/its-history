@@ -172,6 +172,8 @@ void UIHCinematicsSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldP
 	{
 		if (bActive) EndSkip(true);
 		if (SceneKind != EIHSceneKind::None) EndScene(false);
+		RecognizedLife = -1; // a new run or a load: recognition starts over
+		Recognized.Reset();
 	}
 	// Defensive (the sim today only goes Dying -> TimeSkip): a death that doesn't go on to the time-skip: stop the slow-motion;
 	// the run's end keeps its last still frame, anything else gets the player's view back.
@@ -463,7 +465,8 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 		// The skip key works in the packaged game without any UI: Enter or gamepad B.
 		APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 		// A press meant for the death scene can't also skip the whole time-skip: ignore the first 0.3 s of the lift.
-		const bool bJustLifted = bActive && SceneKind == EIHSceneKind::None && CarryTime < 0.3;
+		// Nor can the press that opened something (a record's panel) skip the scene it started.
+		const bool bJustLifted = (bActive && SceneKind == EIHSceneKind::None && CarryTime < 0.3) || (SceneKind != EIHSceneKind::None && SceneTime < 0.3);
 		if (PC && !bJustLifted && (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right)))
 		{
 			SkipCurrent();

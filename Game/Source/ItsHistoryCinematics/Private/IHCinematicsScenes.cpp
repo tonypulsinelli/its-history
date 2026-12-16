@@ -564,6 +564,8 @@ bool UIHCinematicsSubsystem::Recognize(FName Id, int32 OtherPersonId, const FVec
 		Recognized.Reset();
 	}
 	if (Recognized.Contains(Id)) return false;
+	FIHPersonView Me;
+	if (!Sim->GetPerson(Life.Person, Me) || Me.AgeYears < 4.f) return false; // too young to feel it
 	if (!PlayMilestoneWith(Id, OtherPersonId, Place)) return false;
 	Recognized.Add(Id);
 	UE_LOG(LogItsHistory, Log, TEXT("IH_CINE recognition %s (person %d)"), *Id.ToString(), Life.Person);
@@ -592,8 +594,6 @@ void UIHCinematicsSubsystem::CheckRecognition(double RealDelta)
 	UWorld* World = GetWorld();
 	if (!World || !Sim || !State || Sim->GetPhase() != EIHPhase::Living) return;
 	const FIHLifeView Life = Sim->GetPlayerLife();
-	FIHPersonView Me;
-	if (!Sim->GetPerson(Life.Person, Me) || Me.AgeYears < 4.f) return; // too young to feel it
 	const AIHCharacter* Pawn = FindCharacter(Life.Person);
 	if (!Pawn || Pawn->IsIndoors()) return;
 	const FVector At = Pawn->GetActorLocation();
