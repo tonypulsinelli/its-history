@@ -62,7 +62,7 @@ The second bar answers the head, and its shape comes from how the previous life 
 | Childbirth | 5, 6, 5 | A turn around the same note: given, not taken |
 | Any rebirth through a causal loop | the head's notes backwards (6, 2, 3, low 5) | The loop closes on itself: the melody turns back the way it came |
 
-The game maps the sim's `causeOfDeath` text to these rows with `iha::deathKindFromCause()`: Infant fever, Illness, Influenza and Heart failure are Illness; Accident and Drowning are Accident. The sim has no "killed by another" flag yet, so the Violence tail waits on a Sim contract change (requested on the board).
+The game maps the sim's `Person::deathKind` (illness, old age, childbirth, accident, killed, suicide) to these rows with `iha::deathKindFromSimKind()`. Suicide gets the neutral open tail: the music never marks it. `iha::deathKindFromCause()` is a fallback for free cause text.
 
 ### Keys walk around the circle
 

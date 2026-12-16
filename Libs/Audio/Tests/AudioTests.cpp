@@ -82,6 +82,19 @@ static void causesMap() {
   CHECK(deathKindFromCause("Influenza", false) == DeathKind::Illness);
   CHECK(deathKindFromCause("Heart failure", false) == DeathKind::Illness);
   CHECK(deathKindFromCause("Drowning", false) == DeathKind::Accident);
+  CHECK(deathKindFromCause("Infant illness", false) == DeathKind::Illness);
+  CHECK(deathKindFromCause("Pneumonia", false) == DeathKind::Illness);
+  CHECK(deathKindFromCause("Car accident", false) == DeathKind::Accident);
+  CHECK(deathKindFromCause("Fall", false) == DeathKind::Accident);
+  CHECK(deathKindFromCause("Fire", false) == DeathKind::Accident);
+  CHECK(deathKindFromCause("Killed by Walter Hale", false) == DeathKind::Violence);
+  // the sim's own deathKind names (Person::deathKind toString)
+  CHECK(deathKindFromSimKind("old age") == DeathKind::OldAge);
+  CHECK(deathKindFromSimKind("illness") == DeathKind::Illness);
+  CHECK(deathKindFromSimKind("accident") == DeathKind::Accident);
+  CHECK(deathKindFromSimKind("killed") == DeathKind::Violence);
+  CHECK(deathKindFromSimKind("childbirth") == DeathKind::Childbirth);
+  CHECK(deathKindFromSimKind("suicide") == DeathKind::Other);
 }
 
 static void variants() {

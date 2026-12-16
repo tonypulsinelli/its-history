@@ -2,6 +2,7 @@
   "_about": "Parameter contract between the sim, UIHAudioDirectorSubsystem and MetaSounds. Ranges are inclusive. 'from' says where the game layer gets the value. See AUDIO_BIBLE.md section 9.",
   "snapshot_inputs": [
     {"name": "stage", "type": "enum LifeStage", "from": "ih::Person of the player's current character"},
+    {"name": "previousDeath", "type": "enum DeathKind", "from": "Previous life's Person::deathKind via iha::deathKindFromSimKind (suicide maps to Other)"},
     {"name": "ageYears", "type": "float", "range": [0, 110], "from": "Person age"},
     {"name": "hour", "type": "int", "range": [0, 23], "from": "World clock"},
     {"name": "social", "type": "float", "range": [0, 1], "from": "Game layer: in conversation or crowd"},

@@ -55,10 +55,15 @@ struct LifeContext {
   RebirthKind rebirth = RebirthKind::Normal;
 };
 
-// Map the sim's causeOfDeath text ("Infant fever", "Old age", "Illness",
-// "Accident", "Influenza", "Heart failure", "Drowning", "Childbirth", or free
-// text such as "Fell from the mill roof"). The sim has no "killed by another"
-// flag yet; until it does, pass false and Violence comes only from the text.
+// Preferred: map the sim's Person::deathKind, by its toString() name
+// ("illness", "old age", "childbirth", "accident", "killed", "suicide").
+// Suicide gets the neutral Other tail: the music never marks it.
+DeathKind deathKindFromSimKind(const std::string& simKindName);
+
+// Fallback for free text (the player's own death, older saves): the sim's
+// causeOfDeath strings ("Infant illness", "Pneumonia", "Car accident", "Fall",
+// "Fire", "Killed by <name>", ...). killedByAnother = Person::killedBy != kNone
+// for a Killed death.
 DeathKind deathKindFromCause(const std::string& cause, bool killedByAnother);
 
 // The head (four notes): low 5, up a major sixth to 3, step to 2, leap to 6. Never changes.

@@ -32,6 +32,16 @@ std::vector<int> Motif::midiNotes() const {
   return out;
 }
 
+DeathKind deathKindFromSimKind(const std::string& simKindName) {
+  const std::string k = lower(simKindName);
+  if (k == "old age") return DeathKind::OldAge;
+  if (k == "illness") return DeathKind::Illness;
+  if (k == "accident") return DeathKind::Accident;
+  if (k == "killed") return DeathKind::Violence;
+  if (k == "childbirth") return DeathKind::Childbirth;
+  return DeathKind::Other; // "suicide", "none", unknown
+}
+
 DeathKind deathKindFromCause(const std::string& cause, bool killedByAnother) {
   if (killedByAnother) return DeathKind::Violence;
   const std::string c = lower(cause);
@@ -39,9 +49,10 @@ DeathKind deathKindFromCause(const std::string& cause, bool killedByAnother) {
   if (has(c, "old age")) return DeathKind::OldAge;
   if (has(c, "childbirth")) return DeathKind::Childbirth;
   if (has(c, "illness") || has(c, "disease") || has(c, "sick") || has(c, "fever") || has(c, "influenza") ||
-      has(c, "flu") || has(c, "heart") || has(c, "cancer")) return DeathKind::Illness;
+      has(c, "flu") || has(c, "heart") || has(c, "cancer") || has(c, "pneumonia")) return DeathKind::Illness;
   if (has(c, "murder") || has(c, "killed by") || has(c, "shot") || has(c, "stabbed")) return DeathKind::Violence;
-  if (has(c, "accident") || has(c, "fell") || has(c, "crash") || has(c, "drown")) return DeathKind::Accident;
+  if (has(c, "accident") || has(c, "fell") || has(c, "fall") || has(c, "crash") || has(c, "drown") ||
+      has(c, "fire")) return DeathKind::Accident;
   return DeathKind::Other;
 }
 
