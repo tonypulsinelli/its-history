@@ -315,8 +315,22 @@ class Builder:
             return (math.copysign(SLICE_WREN_X, p[0]), p[1])
         return p
 
+    def slice_stubs(self, e):
+        """The parts of a Slice street outside |x| < SLICE_WREN_X, as untrimmed edges."""
+        shape = [tuple(q) for q in e["shape"]]
+        out = []
+        for end, nid in ((shape[0], e["from"]), (shape[-1], e["to"])):
+            if abs(end[0]) / 100.0 <= SLICE_WREN_X:
+                continue
+            seam = (math.copysign(SLICE_WREN_X * 100.0, end[0]), end[1], 0.0)
+            stub = dict(e, shape=[seam, end], stub=True, street=e["street"] + "_town_stub")
+            stub["from"], stub["to"] = None, nid
+            out.append(stub)
+        return out
+
     def ease_ends(self, e, pts, zs):
-        """Lift a street's last EASE metres into the pad it ends on, so there is no step."""
+        """Lift a street's last stretch into the pad it ends on, so there is no step:
+        over EASE metres, or longer so the added grade stays under 12 %."""
         for nid, order in ((e["from"], range(len(pts))), (e["to"], range(len(pts) - 1, -1, -1))):
             if nid not in self.pad_radius:
                 continue
@@ -324,14 +338,15 @@ class Builder:
             delta = self.node_z[nid] + PAD_LIFT - zs[idx[0]]
             if delta <= 0:
                 continue
+            ease = max(EASE, delta / 0.12)
             run = 0.0
             for k, i in enumerate(idx):
                 if k:
                     j = idx[k - 1]
                     run += math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1])
-                if run >= EASE:
+                if run >= ease:
                     break
-                zs[i] = max(zs[i], zs[i] + delta * (1.0 - run / EASE))
+                zs[i] = zs[i] + delta * (1.0 - run / ease)
 
     def edge_z(self, e, pts, half):
         """Height of each cross-section: flat across, never below the ground under either edge."""
@@ -361,12 +376,13 @@ class Builder:
         sw = e["sidewalk"] / 100.0
         raw = [(p[0] / 100.0, p[1] / 100.0) for p in e["shape"]]
         pts = resample(raw, STEP)
-        pts = trim(pts, self.end_trim(e["from"]), self.end_trim(e["to"]))
+        if not e.get("stub"):
+            pts = trim(pts, self.end_trim(e["from"]), self.end_trim(e["to"]))
         if len(pts) < 2:
             return
         half = w / 2 + sw
         zs = self.edge_z(e, pts, half)
-        if e["class"] != "bridge":
+        if e["class"] != "bridge" and not e.get("stub"):
             self.ease_ends(e, pts, zs)
         fr = frames(pts)
         along = [0.0]
@@ -441,12 +457,14 @@ class Builder:
         return hint
 
     def skirts(self, slot, pts, fr, zs, half, lift=0.0):
+        """Side walls from the street's edge down into the ground, however high it rides."""
         for side in (1, -1):
             rows, uvs = [], []
             for p, (t, left), z in zip(pts, fr, zs):
                 q = (p[0] + left[0] * half * side, p[1] + left[1] * half * side)
-                rows.append([(q[0], q[1], z + lift), (q[0], q[1], z + lift - SKIRT)])
-                uvs.append([(0, 0), (0, SKIRT)])
+                depth = max(SKIRT, z + lift - self.h(q) + 0.3)
+                rows.append([(q[0], q[1], z + lift), (q[0], q[1], z + lift - depth)])
+                uvs.append([(0, 0), (0, depth)])
             self.streets_mesh.strip(slot, rows, uvs, self.side_hint(fr, side))
 
     def build_pads(self):
@@ -527,7 +545,11 @@ class Builder:
         self.junction_radii()
         for e in self.roads["edges"]:
             if e["street"] in SLICE_STREETS:
-                continue  # Slice hand-builds Wren Street (SLC-04)
+                # Slice hand-builds Wren over X -85..+85 (SLC-04); Town paves the short
+                # stubs from there to the end junctions.
+                for stub in self.slice_stubs(e):
+                    self.build_edge(stub)
+                continue
             self.build_edge(e)
         self.build_pads()
         self.build_river()

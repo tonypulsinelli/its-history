@@ -139,6 +139,48 @@ class TownMeshTests(unittest.TestCase):
             if "wren_street" in n.get("streets", []):
                 self.assertIn(n["id"], b.pad_radius, "no pad at Wren's end junction %s" % n["id"])
 
+    def test_wren_ends_are_paved_up_to_slice(self):
+        # Between Slice's seam at X +-85 and the end junctions, every point of Wren's
+        # width (road and sidewalks) has a Town surface over it.
+        tris = []
+        for slot in ("Road", "Sidewalk", "Curb"):
+            pos, _, idx = self.prims("SM_ITH_Town_Streets")[slot]
+            for k in range(0, len(idx), 3):
+                tris.append([(pos[i][0], pos[i][2]) for i in idx[k:k + 3]])
+
+        def covered(x, y):
+            for a, b, c in tris:
+                if max(a[0], b[0], c[0]) < x - 1e-6 or min(a[0], b[0], c[0]) > x + 1e-6:
+                    continue
+                if max(a[1], b[1], c[1]) < y - 1e-6 or min(a[1], b[1], c[1]) > y + 1e-6:
+                    continue
+                d1 = (x - b[0]) * (a[1] - b[1]) - (a[0] - b[0]) * (y - b[1])
+                d2 = (x - c[0]) * (b[1] - c[1]) - (b[0] - c[0]) * (y - c[1])
+                d3 = (x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])
+                if not ((d1 < -1e-9 or d2 < -1e-9 or d3 < -1e-9) and (d1 > 1e-9 or d2 > 1e-9 or d3 > 1e-9)):
+                    return True
+            return False
+
+        holes = []
+        for sgn in (1, -1):
+            for i in range(0, 15):
+                x = sgn * (tm.SLICE_WREN_X + 0.05 + i * 0.5)
+                for j in range(-13, 14):
+                    y = j * 0.5
+                    if not covered(x, y):
+                        holes.append((x, y))
+        self.assertEqual(holes, [], "%d holes at Wren's ends, e.g. %s" % (len(holes), holes[:5]))
+
+    def test_street_skirts_reach_the_ground(self):
+        b = tm.build(self.gen)
+        for slot in ("Road", "Sidewalk", "Verge", "Path"):
+            pos = b.streets_mesh.slots[slot][0]
+            # skirt bottoms come in pairs with their tops straight above them
+            for top, bottom in zip(pos[0::2], pos[1::2]):
+                if top[0] == bottom[0] and top[1] == bottom[1] and top[2] - bottom[2] >= tm.SKIRT - 1e-9:
+                    self.assertLess(bottom[2], b.h((bottom[0], bottom[1])) + 1e-6,
+                                    "%s skirt stops above the ground at %s" % (slot, bottom))
+
     def test_lake_floors_are_under_water(self):
         b = tm.build(self.gen)
         pos, _, _ = self.prims("SM_ITH_Town_Water")["Water"]

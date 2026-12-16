@@ -165,7 +165,8 @@ lots by name; the graph only has to make that trip look right.
    3 cm crown. Curbs are 15 cm with raised sidewalks where the road class has curbs, and
    gravel verges where it doesn't. Junction pads cover the sidewalks, and streets ease into
    them over their last 8 m. Slice hand-builds Wren over X -85..+85; the end junctions at
-   X +-92 (Main, Elm) are Town's, with pads cut at X +-85. The Iron Bridge deck is a 0.5 m
+   X +-92 (Main, Elm) and Wren's 7 m stubs from X +-85 out to them are Town's (pads cut
+   at X +-85). Street and pad skirts run down to the ground however high the street rides. The Iron Bridge deck is a 0.5 m
    slab that meets the bank-top junctions with a 0.6 m arch. The river follows
    `river.centre` and drops 7.9 m at the Falls; for now the drop is a 12 m ramp (the
    terrain's `aboveFallsRise` blend), and the real curtain is the TWN-08 set piece. The
