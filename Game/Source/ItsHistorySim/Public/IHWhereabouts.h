@@ -83,4 +83,13 @@ struct ITSHISTORYSIM_API FIHWhereaboutsHooks
 	static FDoorOf DoorOf;
 	using FLotOf = TFunction<bool(int32 BuildingId, FTransform& OutLot)>;
 	static FLotOf LotOf;
+
+	// Set by ItsHistoryNPC when Data/Town/roads.json loaded: a walk on the real
+	// streets (pavement, corners, crossings; never through a house) from From to To,
+	// starting and ending exactly there; and a pavement spot near a point, moved
+	// ShiftCm along the street. False = use the director's own.
+	using FRouteProvider = TFunction<bool(const FVector& From, const FVector& To, TArray<FVector>& Out)>;
+	static FRouteProvider RouteProvider;
+	using FPavementNear = TFunction<bool(const FVector& Near, float ShiftCm, FVector& Out)>;
+	static FPavementNear PavementNear;
 };
