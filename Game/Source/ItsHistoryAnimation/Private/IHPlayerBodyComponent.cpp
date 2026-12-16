@@ -270,7 +270,7 @@ void UIHPlayerBodyComponent::Hide()
 	}
 	for (const TWeakObjectPtr<UStaticMeshComponent>& P : HiddenPegs)
 	{
-		if (UStaticMeshComponent* Part = P.Get()) Part->SetVisibility(true);
+		if (UStaticMeshComponent* Part = P.Get(); Part && !bTakenOver) Part->SetVisibility(true);  // MM keeps them hidden
 	}
 	HiddenPegs.Reset();
 	bAssignedMesh = false;
