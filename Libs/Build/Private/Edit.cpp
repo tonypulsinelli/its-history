@@ -406,8 +406,8 @@ std::vector<Refusal> availability(const Plan& plan, const Catalog& cat, const Ru
   std::vector<Refusal> out;
   out.reserve(cat.pieces.size());
   for (const PieceDef& d : cat.pieces) {
-    // Own-room pieces are possible for teens and tenants somewhere, so pass
-    // "in own room" as true when they have one.
+    // A tenant can place own-room pieces somewhere when they have a room, so
+    // pass "in own room" as true then.
     Refusal r = personCheck(rules, who, d, !who.ownRoom.empty());
     if (r == Refusal::Ok && extendsBuilding(d) && who.buildingCondition < rules.minConditionToExtend) r = Refusal::NeedsRepair;
     if (r == Refusal::Ok && d.signature && who.signatureUsed) r = Refusal::SignatureUsed;
