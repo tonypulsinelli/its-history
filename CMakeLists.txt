@@ -33,3 +33,13 @@ add_executable(its_history_tests Tests/TestMain.cpp Tests/SimTests.cpp Runner/Po
 target_link_libraries(its_history_tests PRIVATE ItsHistorySim)
 target_include_directories(its_history_tests PRIVATE Sim/Private Runner)
 add_test(NAME sim_tests COMMAND its_history_tests)
+
+# MSVC only: compile the public headers as an importing DLL module would, so
+# inconsistent IH_API linkage (C4273) breaks CI rather than the Unreal build.
+if(MSVC)
+  add_library(ih_api_linkage_check OBJECT Tests/ApiCheck/ApiLinkage.cpp)
+  target_include_directories(ih_api_linkage_check PRIVATE Sim/Public)
+  target_compile_definitions(ih_api_linkage_check PRIVATE "IH_API=__declspec(dllimport)")
+  target_compile_options(ih_api_linkage_check PRIVATE /W4 /we4273 /GR- /EHs-c-)
+  add_dependencies(its_history_tests ih_api_linkage_check)
+endif()
