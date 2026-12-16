@@ -20,14 +20,14 @@ Build and test the core: `cmake -S SourceArt/Audio -B build/audio && cmake --bui
 
 ## 1. The sound of the game in one paragraph
 
-The town is a miniature you can hold in your hand, and it sounds like one: warm, close, a little worn, like a home recording of a place you used to live. The score is small-ensemble and acoustic at heart (parlour piano, nylon guitar, celesta, a string quartet, a town brass band) with the 80s and 90s woven through it the same way they're woven through the streets: a Juno-style pad under the piano, an FM electric piano for teenagers, cassette wow on everything. One short melody, **The Thread**, belongs to the player's soul and comes back in every life, changed by how the last life ended. The town's own sound tells you how it's doing before anyone says a word: lawnmowers and porch radios when it's thriving, wind, pigeons and an unrung church bell when it isn't. The tone is the game's tone: warm, small-town, and allowed to be darkly funny.
+The town should be a place you lose yourself in, and it sounds like one: rich, close and alive, warm and a little worn, like a home recording of a place you used to live. The score is small-ensemble and acoustic at heart (parlour piano, nylon guitar, celesta, a string quartet, a town brass band) with the 80s and 90s woven through it the same way they're woven through the streets: a Juno-style pad under the piano, an FM electric piano for teenagers, cassette wow on everything. One short melody, **The Thread**, belongs to the player's soul and comes back in every life, changed by how the last life ended. The town's own sound tells you how it's doing before anyone says a word: lawnmowers and porch radios when it's thriving, wind, pigeons and an unrung church bell when it isn't. The tone is the game's tone: warm, small-town, and allowed to be darkly funny.
 
 ### Pillars
 
 1. **The Thread is you.** One motif, heard in every life, never quite resolving while the run lasts.
 2. **The town is audible.** Every building's upkeep, the population, and the town's culture are in the ambience mix. A player with eyes closed should be able to tell a thriving town from a dying one.
 3. **The music ages with you.** A life's score starts fresh and picks up tape wear as the character grows old. Rebirth wipes the tape clean.
-4. **Miniature, not toy.** Pull the camera out and the mix becomes a diorama: tighter, drier, gentler. Push in and it becomes life-size. Never cute for its own sake.
+4. **Immersion first.** Close to your character the town is full-size and detailed: every house, car and voice placed in space. Pull the camera out to street view and the mix calms and tightens so the score and the town's overall health read clearly. Never cute for its own sake.
 5. **Ink, pencil, amber.** The three UI colours have three sound materials, so the player hears what their character knows (ink), what only they remember (pencil) and what a past life left behind (amber).
 6. **Original everything.** All music is composed for the game. Era colour comes from instruments and production (drum machines, FM keys, tape), never from quoting or imitating existing songs. Porch radios, arcade machines and TV jingles are original pastiche written in-house.
 
@@ -205,9 +205,9 @@ Building emitters choose their sound set from the sim's `BuildingStage` (thresho
 
 The 80s and 90s live in specific objects that keep sounding into the modern day: neon buzz at the video store and diner, rotary phones in older houses, carburetor sedans, an arcade's chiptunes through a door, typewriters at the town hall. Modern objects (EV hum, phone vibrations, smart doorbells) sit next to them. The mix of old and new object sounds is per building and per household, not a global era switch, matching the decision that the era is one blended look.
 
-### The miniature mix
+### The street-view mix
 
-The tilt-shift look has an audio twin. As the camera rises above 40% of its height range, a "diorama" control-bus mix fades in: dynamic range compresses, stereo width narrows, distant sources lose low end, reverb gets shorter and drier, and the music sits a little more forward. It sounds like a beautiful model of a town on a table. Close to the character the mix is life-size again. Memory beats always force the close mix.
+The mix follows the camera. As the camera rises above 40% of its height range, a street-view control-bus mix fades in: dynamic range compresses, stereo width narrows, distant sources lose low end, reverb gets shorter and drier, and the music sits a little more forward, so the town reads as a whole. Close to the character the mix is fully immersive again. Memory beats always force the close mix. (If World art keeps a tilt-shift look, this mix leans further toward a gentle diorama sound; the amount is one control bus.)
 
 ---
 
@@ -267,7 +267,7 @@ Target: UE 5.7 (current at time of writing). The UE5 vertical-slice studio owns 
 | MetaSounds | Every music, ambience and UI source |
 | Quartz (built into the audio mixer) | Sample-accurate music clock; stinger and UI quantisation |
 | Harmonix | Music Clock component and MIDI playback inside MetaSounds, for the motif and stems as MIDI driving sampled instruments |
-| Audio Modulation | Control buses and bus mixes for the miniature mix, Notebook duck, memory beats, time-skip |
+| Audio Modulation | Control buses and bus mixes for the street-view mix, Notebook duck, memory beats, time-skip |
 | Audio Gameplay Volumes | Interiors, the cemetery, building emitters |
 | Audio Insights | Profiling and debugging in editor |
 
@@ -307,12 +307,12 @@ UIHAudioDirectorSubsystem (UWorldSubsystem, owned by UE5 studio)
 | Submix | Contents | Notes |
 |---|---|---|
 | Music | Score, stingers | Tape-wear chain here (wow/flutter delay mod, low-pass, hiss) |
-| Ambience | Bed, building emitters, landmarks | Miniature mix applies here hardest |
+| Ambience | Bed, building emitters, landmarks | Street-view mix applies here hardest |
 | World | Foley, events | |
 | Voice | Townspeak | Ducks Music -4 dB and Ambience -3 dB |
-| UI | All UI | Never affected by miniature or tape |
+| UI | All UI | Never affected by the street-view mix or tape |
 
-Bus mixes: `CBM_Miniature` (camera height), `CBM_Notebook` (music -6 dB, ambience low-passed while the Notebook is open), `CBM_MemoryBeat` (ambience -10 dB, Ledger up, force close mix), `CBM_TimeSkip` (everything but the stinger out), `CBM_Slip` (brief music duck).
+Bus mixes: `CBM_Miniature` (street-view mix, camera height), `CBM_Notebook` (music -6 dB, ambience low-passed while the Notebook is open), `CBM_MemoryBeat` (ambience -10 dB, Ledger up, force close mix), `CBM_TimeSkip` (everything but the stinger out), `CBM_Slip` (brief music duck).
 
 Loudness target: -23 LUFS integrated for home play (in line with common console guidance), true peak -1 dBTP. Dialogue (Townspeak) sits around -24 LUFS short-term.
 
