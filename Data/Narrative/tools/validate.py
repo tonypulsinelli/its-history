@@ -36,6 +36,7 @@ FACT_KINDS = {
 RECORD_KINDS = {
     "BirthRecord", "DeathRecord", "MarriageRecord", "Deed", "Newspaper",
     "Diary", "Letter", "DeadLetter", "Headstone", "Almanac",
+    "Will",  # requested for SIM-07 (wills); not a sim RecordKind yet
 }
 
 EFFECT_KEYS = {
@@ -48,6 +49,7 @@ EFFECT_KEYS = {
 # Keys whose string values a player can see. Length, year and rating checks
 # apply to these; rating also applies to every other string value.
 PLAYER_KEYS = {
+    "readingReaction", "noWill", "clerkFiling",
     "result", "subtitle", "labelOverride",
     "text", "label", "actor", "reply", "failReply", "resultText", "dream",
     "clear", "onEarned", "unlockText", "hiddenDescription", "lines",
@@ -77,7 +79,7 @@ ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 errors = []
 SLOT_RE = re.compile(r"\[\[([a-z_]+)\]\]")
 SLOTS = {"body", "epitaph", "scratching", "opening", "closing", "signoff",
-         "salutation", "job", "headline", "children", "cause"}
+         "salutation", "job", "headline", "children", "cause", "clauses"}
 PUBLIC_KEYS = {"description", "envelope", "playerReactions", "name", "title"}
 
 

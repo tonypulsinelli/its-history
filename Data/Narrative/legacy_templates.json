@@ -1393,6 +1393,142 @@
         "Ruin": "Cracked across the middle. Half a name in the grass.",
         "EmptyLot": "Gone. A dent in the ground where it stood."
       }
+    },
+    "Will": {
+      "id": "will",
+      "recordKind": "Will",
+      "status": "proposal",
+      "simStatus": "needs_sim",
+      "notes": "For SIM-07 (wills and inheritance). The player writes a will with PlayerApi; each clause id below is a choice the sim understands. The sim keeps the record at Town Hall; at death the household hears it read. heir_first_born_in_house is the clause the Your Own Heir loop (causal_loops.json loop_your_own_heir) checks. {other} is the named beneficiary; {house} the testator's home; {name} the testator.",
+      "voice": "Plain, a little formal, written at the kitchen table. The testator's own words, not a lawyer's.",
+      "format": "THE LAST WILL OF {name}\n[[opening]]\n[[clauses]]\n[[closing]]\nWitnessed at Marrow Falls Town Hall, {year}.",
+      "opening": [
+        "I, {name}, being of sound mind and mostly sound body, leave the following.",
+        "This is my will. I wrote it myself, so if the spelling's off, that's on me and nobody else.",
+        "To whoever reads this out loud: take your time. Some of these took me years.",
+        "I don't have much. Here is where it goes."
+      ],
+      "clauses": [
+        {
+          "id": "heir_first_born_in_house",
+          "needsHouse": true,
+          "loop": "loop_your_own_heir",
+          "text": [
+            "{house} goes to the first child born under its roof after I'm gone. Not before. Not someone who moves in with one already. The first one born there.",
+            "I leave {house} to the first baby born in it after my funeral. Whoever that is, I hope they like the creaky step."
+          ],
+          "readingReaction": [
+            "A strange clause, the family agrees. Nobody argues with it for long.",
+            "Somebody laughs. Nobody else does. The lawyer reads it twice."
+          ]
+        },
+        {
+          "id": "house_to_person",
+          "needsHouse": true,
+          "text": [
+            "{house}, and everything in it that isn't nailed down, to {other}.",
+            "{house} goes to {other}. Fix the gutter first."
+          ],
+          "readingReaction": [
+            "{other_first} looks at the floor for a long time.",
+            "Nobody is surprised. {other_first} is, a little."
+          ]
+        },
+        {
+          "id": "savings_split",
+          "text": [
+            "What's in the bank gets split evenly between my children. Evenly. I know who's going to check.",
+            "My savings to my family, in equal shares. Don't spend it all at once. Do spend some of it at once."
+          ],
+          "readingReaction": [
+            "Everyone does the math in their heads. Everyone gets the same answer, eventually."
+          ]
+        },
+        {
+          "id": "savings_to_person",
+          "text": [
+            "My savings to {other}, who knows why.",
+            "Everything in the account to {other}. The rest of you know what you did."
+          ],
+          "readingReaction": [
+            "A silence you could stand a spoon in.",
+            "{other_first} starts to say something and then doesn't."
+          ]
+        },
+        {
+          "id": "to_enemy_nothing",
+          "text": [
+            "To {other}, I leave nothing, and I want it read out loud.",
+            "{other} gets nothing. I've given it a lot of thought. Still nothing."
+          ],
+          "readingReaction": [
+            "Somebody at the back says 'Well.' That's all anybody says.",
+            "{other_first} wasn't invited to the reading. Somehow they hear about it by supper."
+          ]
+        },
+        {
+          "id": "keepsake",
+          "text": [
+            "My watch to {other}. It runs four minutes slow. So did I.",
+            "To {other}: the good scissors. You know the ones. Nobody else touches them."
+          ],
+          "readingReaction": [
+            "Of all of it, this is the one that makes people cry."
+          ]
+        },
+        {
+          "id": "town_bequest",
+          "text": [
+            "Something to the town: a bench by the Falls, if the money stretches. Facing the water, not the road.",
+            "A little to St. Agnes, for the roof. It's been leaking on the same pew since I was a child."
+          ],
+          "readingReaction": [
+            "The Courier runs a line about it the next week. The bench, if it happens, outlasts the line."
+          ]
+        },
+        {
+          "id": "epitaph_request",
+          "text": [
+            "On my stone, please, exactly this, and spell it right: [[epitaph]]",
+            "Put this on the stone and nothing clever: [[epitaph]]"
+          ],
+          "readingReaction": [
+            "Somebody writes it down so the stonemason gets it right."
+          ],
+          "notes": "[[epitaph]] is the epitaph the player chose (Headstone pool in this file). The In Your Own Words achievement reads self.headstone.ownEpitaph."
+        },
+        {
+          "id": "no_fuss",
+          "text": [
+            "No fuss. A short service, a long lunch, and somebody tell the story about the canoe.",
+            "Don't make a speech about me. Make sandwiches."
+          ],
+          "readingReaction": [
+            "Everyone agrees, and then they make a speech anyway, and sandwiches."
+          ]
+        }
+      ],
+      "closing": [
+        "That's all. Be kind to each other, or at least to the house.",
+        "Signed in my own hand. Don't fight over the rest. There isn't any.",
+        "If I've forgotten anyone, it wasn't on purpose. Probably."
+      ],
+      "reading": {
+        "voice": "Read aloud at the house by the Town Hall clerk, to whoever turns up.",
+        "opening": [
+          "The clerk clears her throat, unfolds the paper, and the kitchen goes quiet.",
+          "Everyone sits where they always sat. One chair stays empty and nobody mentions it.",
+          "The will is read at {house} on a gray afternoon, with the good cups out."
+        ],
+        "noWill": [
+          "There's no will. The family divides things up the way families do: badly, and then all right.",
+          "{name} never wrote anything down. The town's rules decide where the house goes, and the town has never been sentimental."
+        ]
+      },
+      "clerkFiling": [
+        "Filed at Town Hall, {year}. One copy. Read once, aloud. Kept forever, or until the basement floods.",
+        "Will of {name}, received and stamped. Witnessed by the clerk, who has seen stranger."
+      ]
     }
   },
   "houseTraces": {
