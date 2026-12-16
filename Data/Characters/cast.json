@@ -157,8 +157,8 @@
     },
     {
      "slot": "bottom",
-     "name": "Knife-Pleat Skirt",
-     "colour": "plum"
+     "name": "Elastic-Waist Trousers",
+     "colour": "charcoal"
     },
     {
      "slot": "shoes",
@@ -339,8 +339,8 @@
    "outfit": [
     {
      "slot": "fullbody",
-     "name": "Ditsy Floral Midi Dress",
-     "colour": "forest"
+     "name": "Utility Boiler Suit",
+     "colour": "sky"
     },
     {
      "slot": "outer",
@@ -349,8 +349,8 @@
     },
     {
      "slot": "shoes",
-     "name": "Ballet Flats",
-     "colour": "blush"
+     "name": "Minimal White Sneakers",
+     "colour": "white"
     },
     {
      "slot": "accessory",
@@ -364,7 +364,7 @@
   {
    "group": "family",
    "role": "children",
-   "name": "Edie",
+   "name": "Finn",
    "sex": "m",
    "job": "store",
    "genome": "af2609a967697139",
@@ -430,18 +430,18 @@
    "outfit": [
     {
      "slot": "top",
-     "name": "Cropped Hoodie",
-     "colour": "sage"
+     "name": "Plain Crew Tee",
+     "colour": "white"
     },
     {
      "slot": "bottom",
-     "name": "Performance Leggings",
-     "colour": "plum"
+     "name": "Cropped Wide Trousers",
+     "colour": "olive"
     },
     {
      "slot": "shoes",
-     "name": "Ballet Flats",
-     "colour": "blush"
+     "name": "Minimal White Sneakers",
+     "colour": "white"
     }
    ],
    "stage": "teen",
@@ -450,7 +450,7 @@
   {
    "group": "family",
    "role": "children",
-   "name": "Finn",
+   "name": "Edie",
    "sex": "f",
    "job": "tavern",
    "genome": "061c9ab926fe6da3",
@@ -536,7 +536,7 @@
   {
    "group": "family",
    "role": "children",
-   "name": "Gus",
+   "name": "Hana",
    "sex": "f",
    "job": "clinic",
    "genome": "7511e21f2fd56dbc",
@@ -617,7 +617,7 @@
   {
    "group": "lineup",
    "role": "children",
-   "name": "Finn",
+   "name": "Edie",
    "sex": "f",
    "job": "tavern",
    "genome": "061c9ab926fe6da3",
@@ -698,7 +698,7 @@
   {
    "group": "lineup",
    "role": "children",
-   "name": "Finn",
+   "name": "Edie",
    "sex": "f",
    "job": "tavern",
    "genome": "061c9ab926fe6da3",
@@ -789,7 +789,7 @@
   {
    "group": "lineup",
    "role": "children",
-   "name": "Finn",
+   "name": "Edie",
    "sex": "f",
    "job": "tavern",
    "genome": "061c9ab926fe6da3",
@@ -875,7 +875,7 @@
   {
    "group": "lineup",
    "role": "children",
-   "name": "Finn",
+   "name": "Edie",
    "sex": "f",
    "job": "tavern",
    "genome": "061c9ab926fe6da3",
@@ -971,7 +971,7 @@
   {
    "group": "lineup",
    "role": "children",
-   "name": "Finn",
+   "name": "Edie",
    "sex": "f",
    "job": "tavern",
    "genome": "061c9ab926fe6da3",
@@ -1067,7 +1067,7 @@
   {
    "group": "lineup",
    "role": "children",
-   "name": "Finn",
+   "name": "Edie",
    "sex": "f",
    "job": "tavern",
    "genome": "061c9ab926fe6da3",
@@ -1148,7 +1148,7 @@
   {
    "group": "lineup",
    "role": "children",
-   "name": "Finn",
+   "name": "Edie",
    "sex": "f",
    "job": "tavern",
    "genome": "061c9ab926fe6da3",
@@ -1234,35 +1234,35 @@
  ],
  "lineup": [
   {
-   "name": "Finn",
+   "name": "Edie",
    "age": 0.5
   },
   {
-   "name": "Finn",
+   "name": "Edie",
    "age": 2.5
   },
   {
-   "name": "Finn",
+   "name": "Edie",
    "age": 8.0
   },
   {
-   "name": "Finn",
+   "name": "Edie",
    "age": 16.0
   },
   {
-   "name": "Finn",
+   "name": "Edie",
    "age": 27.0
   },
   {
-   "name": "Finn",
+   "name": "Edie",
    "age": 45.0
   },
   {
-   "name": "Finn",
+   "name": "Edie",
    "age": 72.0
   },
   {
-   "name": "Finn",
+   "name": "Edie",
    "age": 88.0
   }
  ]
