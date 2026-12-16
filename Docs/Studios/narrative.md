@@ -26,7 +26,8 @@ to write for it.
 | `ui_strings.json` | UI-only copy for the slice: title and credit, death card, time-skip, rebirth line and birth choice, the Almanac page and the Notebook's Signs tab, loop titles, run end | |
 | `sim/marrow-falls.config.json` | A sim config override the runner loads today: the Almanac's omen lines in the game's voice | |
 
-Check everything with `python3 Data/Narrative/tools/validate.py` before a PR.
+Check everything with `python3 Data/Narrative/tools/validate.py` before a PR, and see how a
+first life reads with `python3 Data/Narrative/tools/first_life.py` ([NAR-02](narrative-first-life.md)).
 
 ## Voice
 
@@ -237,6 +238,20 @@ is never told to fetch the foreman. Gate with `minLevel`/`maxLevel`.
 Gameplay never repeats a card within 8 played days, so every band (school child, school teen,
 each job level 1-5) needs at least 9 first-life cards; the validator enforces it. A job deck
 still meets up to 160 work days in a life, so keep growing decks toward about 20 per band.
+
+## The first life in a seeded run (NAR-02)
+
+[`narrative-first-life.md`](narrative-first-life.md) reads the slice's first life as a player
+gets it (seed 1, Kyle Ives) and covers seeds 1-20: life events per stage, quiet stretches,
+repeats, and the gaps to write next. Re-run it after adding life events:
+
+    python3 Data/Narrative/tools/first_life.py --seeds 20 --check
+
+`--check` fails a life with an empty stage, more than 8 quiet years, or one event over 4
+fires. Today every stage is covered and no gap passes 7 years, but 18 of 20 lives fail on
+Adult repeats (`adult_good_year`, `adult_anniversary`, `adult_try_for_a_baby`, ...), every
+life opens with the same 3 infant moments, and ages 18-25 are the quietest stretch in 12 of 20.
+Beat cards don't show in a headless run yet (no tool deals from `beats.json`).
 
 ## Decided
 
