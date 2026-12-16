@@ -543,9 +543,15 @@ void UIHVehiclesSubsystem::UpdateInstances(bool bForce)
 
 		ihv::Rgb Paint;
 		if (V.paint >= 0 && size_t(V.paint) < S.Config.paints.size()) Paint = S.Config.paints[size_t(V.paint)].color;
+		// World art's slot rule: [0] is Wear in every instanced master; paint goes
+		// in linear (converted here from the data's sRGB).
+		const FLinearColor Lin = FLinearColor::FromSRGBColor(FColor(
+			uint8(FMath::Clamp(Paint.r, 0.0, 1.0) * 255.0 + 0.5),
+			uint8(FMath::Clamp(Paint.g, 0.0, 1.0) * 255.0 + 0.5),
+			uint8(FMath::Clamp(Paint.b, 0.0, 1.0) * 255.0 + 0.5)));
 		const float Data[NumCustomData] = {
-			float(Paint.r), float(Paint.g), float(Paint.b),
 			float(FMath::Clamp(V.wear / 100.0, 0.0, 1.0)),
+			Lin.R, Lin.G, Lin.B,
 			float(FMath::Clamp(V.dirt, 0.0, 1.0)),
 			bHeadlights ? 1.f : 0.f,
 			bBraking ? 1.f : 0.f,

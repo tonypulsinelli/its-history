@@ -67,12 +67,20 @@ draws every colour and every wear stage without new instances:
 
 | Custom data | Meaning | Range |
 |---|---|---|
-| 0, 1, 2 | Paint RGB (from `Config` paints, e.g. `harvest_tan`, `school_yellow`) | 0..1 linear |
-| 3 | Wear | 0..1 (sim Wear 0..100 / 100) |
+| 0 | Wear (World's rule: every instanced master reads wear from slot 0, `W = saturate(Wear + PerInstanceCustomData[0])`) | 0..1 (Wear 0..100 / 100) |
+| 1, 2, 3 | Paint RGB (from `Config` paints, e.g. `harvest_tan`, `school_yellow`; converted sRGB -> linear on the CPU) | 0..1 linear |
 | 4 | Dirt | 0..1 (sim `dirt`, wear plus a per-car hash) |
 | 5 | Headlights on | 0 or 1 |
 | 6 | Braking (tail lamps bright) | 0 or 1 |
 | 7 | On blocks | 0 or 1 |
+
+World art's rules (16 Dec): `M_ITH_Vehicle` is ours, in `Game/Content/ItsHistory/Vehicles/`.
+Read `MPC_ITH_World` (`/Game/ItsHistory/World/Materials/MPC_ITH_World`: Wet, Snow, Night, Season,
+Upkeep); Wet and Snow darken and whiten paint as the building masters do. Echo amber `#E8A33D` is
+for past-life objects only, never a paint. Meshes: cm, UE axes, pivot on the ground at the centre,
+nose +X, Nanite on, material slots named so body paint, trim, glass, tyre and metal are told apart.
+Megascans (rust, dirt, leakage): reference World's textures in place at
+`/Game/ItsHistory/World/Textures/Megascans/<Slug>/T_ITH_<Slug>_<Map>`, never copy or move them.
 
 Stage edges are the building ones (`Data/World/wear_stages.json`, `Libs/Vehicles` `wearStage()`):
 new < 0.05 <= kept < 0.20 <= worn < 0.40 <= shabby < 0.60 <= derelict < 0.80 <= ruin < 0.95 <=

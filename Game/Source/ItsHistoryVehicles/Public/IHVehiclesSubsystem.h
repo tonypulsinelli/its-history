@@ -14,8 +14,9 @@
 //
 // Per-instance custom data (World art's vehicle material reads these with
 // PerInstanceCustomData, slot index in brackets):
-//   [0] PaintR  [1] PaintG  [2] PaintB   paint colour, sRGB 0..1 (Data/Vehicles paints)
-//   [3] Wear    vehicle Wear / 100, 0 new .. 1 ruin (same stages as buildings)
+//   [0] Wear    vehicle Wear / 100, 0 new .. 1 ruin (same slot and stages as
+//               every World master: W = saturate(Wear + PerInstanceCustomData[0]))
+//   [1] PaintR  [2] PaintG  [3] PaintB   paint colour, LINEAR (data is sRGB, converted on the CPU)
 //   [4] Dirt    0..1 extra grime
 //   [5] Headlights  0/1
 //   [6] Braking     0/1 (brake lights)

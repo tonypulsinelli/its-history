@@ -45,7 +45,7 @@ or licence plates. Visual only: any crash with an outcome is rolled by the sim.
 ## Unreal contract
 
 Per-instance custom data on every vehicle mesh (one HISM per model):
-`[0..2]` paint sRGB, `[3]` Wear 0..1, `[4]` dirt 0..1, `[5]` headlights,
+`[0]` Wear 0..1 (World's slot rule), `[1..3]` paint linear, `[4]` dirt 0..1, `[5]` headlights,
 `[6]` braking, `[7]` on blocks. World art's master material `M_ITH_Vehicle`
 reads these. Meshes: pivot on the ground, nose along +X. Until real meshes land
 each model is a box of its real size. Console: `ih.veh.debug`, `ih.veh.stats`,
