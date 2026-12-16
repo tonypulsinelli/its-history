@@ -41,6 +41,34 @@ enum class EIhColorSafePalette : uint8 { Off, Deuteranopia, Protanopia, Tritanop
 UENUM(BlueprintType)
 enum class EIhFontRole : uint8 { Title, UI, Record, Handwriting };
 
+// Colour roles for the code-built layouts (UIhUITheme::ToneColor). "OnDark"
+// tones sit on the dark panels, "OnPaper" ones on the Notebook and certificates.
+UENUM(BlueprintType)
+enum class EIhTone : uint8
+{
+	PanelText,    // #F3EAD8
+	Muted,        // #A9A191
+	InkOnDark,    // Ink blue on a panel #5AA0EA: the player, what this life knows
+	Echo,         // Echo amber #E8A33D: past lives, player-only
+	PencilOnDark, // #B5AFA4: what only the player remembers
+	OmenOnDark,   // #B9A2EE
+	Good,
+	Warning,
+	Danger,
+	Panel,        // rgba(29,27,24,0.88)
+	PanelRaised,  // #2B2823: hovered rows, keycaps, inner cards
+	Track,        // #3D3933: bar tracks, rules
+	PaperText,    // #1D1B18 on paper
+	InkOnPaper,   // #2F7FD1
+	PencilOnPaper,// #8B867C
+	OmenOnPaper,  // #9B7BD8
+	Paper,        // Notebook paper #F4EEDF
+	PaperDeep,    // #E3D8BF: Notebook tabs, the facing page
+	Scrim,        // Ink, used with an alpha to dim the town
+	White,
+	Clear
+};
+
 // --- HUD / people -------------------------------------------------------------
 
 USTRUCT(BlueprintType)
@@ -179,9 +207,14 @@ struct ITSHISTORYUI_API FIhHudVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bOpenToRomance = true;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bTryingForChild = false;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhNeedVM> Needs;
+	// False until something feeds UIhUISubsystem::SetNeeds (neither the sim nor
+	// the contract has needs yet): the HUD then shows "—" instead of full bars.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHasNeeds = false;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bAnyNeedCritical = false;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhPersonVM> Nearby;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEchoNearby = false;
+	// Player-only line for the echo panel ("Someone here remembers someone you used to be.").
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText EchoNote;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FIhOmenMeterVM Omens;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHasOmenToast = false;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FIhOmenToastVM OmenToast;

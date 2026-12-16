@@ -16,8 +16,9 @@ Folder ownership is in [STUDIOS.md](../STUDIOS.md); the Unreal contract is
 |---|---|
 | `Libs/UI/` | Plain C++17 view-model library under the sim core's rules (no engine headers, no exceptions, no RTTI, deterministic). Builds view models from a **const** `ih::World`. Own `CMakeLists.txt`, tested with `ctest`. |
 | `Game/Source/ItsHistoryUI/` | UE 5.8 runtime module: CommonUI screens, MVVM view models, the radial menu (Slate), theme data asset, accessibility settings, input, and `UIhUISubsystem`, the UI's door into `ItsHistorySim`. |
-| `Game/Content/ItsHistory/UI/` | Widget Blueprints, theme asset, fonts, textures (Git LFS). |
-| `SourceArt/UI/` | Source files and `LICENSES.md` for every font and image. |
+| `Game/Content/ItsHistory/UI/` | Widget Blueprints, theme asset, fonts, textures (Git LFS), all made by `Game/Scripts/ith_ui_widgets.py`. |
+| `Game/Scripts/ith_ui_widgets.py` | Editor script: imports the fonts, makes `DA_IH_UITheme` and the empty `WBP_*` (section 7a). |
+| `SourceArt/UI/` | Fonts (`Fonts/<Family>/`, OFL, Git LFS), `LICENSES.md`, and `Tools/tests` for the editor script. |
 | `Docs/Studios/UI.md` | This page. |
 
 ```
@@ -30,8 +31,10 @@ Game/Source/ItsHistoryUI/
   ItsHistoryUI.Build.cs          IH_UI_USE_RAW_SIM switch, Libs/UI wrappers
   Public/   ItsHistoryUIModule.h IhUITypes.h IhUISubsystem.h IhUISettings.h IhViewModels.h
             IhActivatableScreen.h IhPrimaryLayout.h IhScreens.h IhRadialMenu.h SIhRadialMenu.h
-            IhUITheme.h IhAccessibilitySettings.h
+            IhUITheme.h IhAccessibilitySettings.h IhButton.h
   Private/  matching .cpp files, IhUIConverters.h/.cpp (Libs/UI <-> UE, module-private)
+            IhScreenLayouts.cpp (every screen's code-first layout), IhUIStyle.h/.cpp
+            (rounded brushes, palette tones, FIhLayoutBuilder), IhUIConsole.cpp (ih.ui.*)
   Private/Lib/  IhUILibInclude.h + one UILib_<Name>.cpp wrapper per Libs/UI/Private/<Name>.cpp
 ```
 
@@ -134,14 +137,20 @@ assets exist:
 | Setting | Default |
 |---|---|
 | `PrimaryLayoutClass` | `/Game/ItsHistory/UI/Layout/WBP_PrimaryLayout` |
-| `HudScreenClass` ... `SettingsScreenClass` | `/Game/ItsHistory/UI/Screens/WBP_<Name>` (table below) |
-| `Theme` | `/Game/ItsHistory/UI/Theme/DA_UITheme` |
+| `HudScreenClass` ... `NewRunScreenClass` | `/Game/ItsHistory/UI/Screens/WBP_<Name>` (table below; includes `WBP_Title`, `WBP_NewRun`) |
+| `Theme` | `/Game/ItsHistory/UI/Theme/DA_IH_UITheme` |
 | `bAutoCreateLayout` | on: layout + HUD for the first local player when a run starts |
 | `bAutoScreens` | on: life-beat screens and the wheel open by themselves |
 | `bAddInputMappingContext`, `InputMappingPriority` | on, 1 |
+| `NearbyRadiusCm` | 1500 (15 m): who the HUD lists as nearby, and the past-life-home echo range (x1.5) |
 
-Until `WBP_PrimaryLayout` exists the UI stays out of the way and the
-placeholder HUD keeps drawing.
+**Fallback classes.** A path that doesn't resolve is not an error any more:
+the subsystem uses the native C++ class (`UIhPrimaryLayout`, `UIhHudScreen`,
+...), each of which builds its designed layout in code. A `WBP_*` wins when it
+exists. No theme asset: a code-default `UIhUITheme` is used. So the UI comes
+up on a project with no UI content at all, and `SetUIOwnsHud(true)` (Slice's
+placeholder HUD stops drawing) is sent only from the HUD's first painted
+frame, never before our HUD is on screen.
 
 ## 5. The `IH_UI_USE_RAW_SIM` switch
 
@@ -269,32 +278,78 @@ the speed keys (Space, 1-4), Esc and Enter. Ours is built in code at
 The mouse picks wedges by angle and clicks; gamepad A/D-pad also work through
 Slate. The wheel screen uses input mode **All** so its context reaches
 Enhanced Input; the HUD uses **Game**; other menus **Menu** (CommonUI back
-handling closes them).
+handling closes them). Right mouse button is a second wheel cancel.
 
-## 7. Widget Blueprints to author
+**Without `CommonGameViewportClient`** (the project's Game Viewport Client
+Class is not set to it): CommonUI's action router gets no input, so CommonUI
+input configs and back bindings do nothing. The subsystem detects this
+(`UIhUISubsystem::IsCommonUIInputRouted`), logs one Warning, adds the layout
+to the viewport as usual and handles input itself:
 
-All screens derive from a `UIhActivatableScreen` subclass. **BindWidget**
-names are required; *optional* ones may be left out. Layouts, styles and
-motion follow the [design canvas](https://claude.ai/artifact/HJf9aPYMFVU5Ld8UQ8cbUK).
+| Top screen | Input mode | Mouse | Focus |
+|---|---|---|---|
+| HUD only | `FInputModeGameAndUI`, no lock, cursor not hidden on capture | visible | the viewport (the town keeps the keys) |
+| a menu / wheel / card | `FInputModeGameAndUI`, no lock | visible | the screen's desired focus target (its main button) |
 
-| Blueprint (`/Game/ItsHistory/UI/...`) | Parent class | Layer | BindWidget | BindWidgetOptional |
+The HUD deliberately does **not** use `GameOnly`: GameOnly captures the mouse
+on click, which would stop clicks reaching the HUD buttons and the people in
+the town (Slice's controller uses GameAndUI for the same reason).
+Back / Esc comes from a third context, `IMC_ItsHistoryUI_Back` (`IA_UI_Back`:
+Esc, gamepad B), added at priority 2 only while a closable screen is open; it
+calls `UIhActivatableScreen::RequestBack` on the top one. N, Tab and the wheel
+contexts work the same with or without CommonUI. Setting the viewport client
+to `CommonGameViewportClient` (Project Settings > Engine > General Settings >
+Game Viewport Client Class) switches back to CommonUI's own routing.
+
+## 7. Screens: code-first, Widget Blueprints optional
+
+Every screen is a native class that **builds its designed layout in C++**
+(`Private/IhScreenLayouts.cpp`) when its widget tree is empty: the native
+class itself, or an empty `WBP_*` from the editor script. A `WBP_*` with its
+own designer tree wins; then it may provide any of the names below (all
+**BindWidgetOptional** now, so an empty WBP compiles) and the code layout is
+skipped. An empty root panel counts as an empty tree. Layouts follow the
+[design canvas](https://claude.ai/artifact/HJf9aPYMFVU5Ld8UQ8cbUK): small dark
+panels at the edges, 24 px in, the centre left to the town.
+
+| Blueprint (`/Game/ItsHistory/UI/...`) | Parent class | Layer | What the code layout shows | Bound names (all optional) |
 |---|---|---|---|---|
-| `Layout/WBP_PrimaryLayout` | `UIhPrimaryLayout` | n/a | `GameLayer`, `GameMenuLayer`, `MenuLayer`, `ModalLayer` (CommonActivatableWidgetStack) | |
-| `Screens/WBP_Title` | `UIhTitleScreen` | Menu | `NewRunButton` | `ContinueButton`, `SettingsButton`, `AchievementsButton`, `QuitButton`, `CreatorText` |
-| `Screens/WBP_NewRun` | `UIhNewRunScreen` | Menu | `BriskButton`, `StandardButton`, `UnhurriedButton`, `BeginButton` | `LifeLengthText` |
-| `Screens/WBP_Hud` | `UIhHudScreen` | Game | | `NameText`, `AgeText`, `DateText`, `TimeText`, `TownText`, `SpeedText`, `ActionsText`, `EchoIndicator`, `PauseButton`, `NormalSpeedButton`, `FastSpeedButton`, `FasterSpeedButton`, `NotebookButton`, `LifeOverviewButton` |
-| `Screens/WBP_Wheel` | `UIhWheelScreen` | GameMenu | `RadialMenu` (UIhRadialMenu) | `TargetNameText`, `RelationText`, `ReasonText`, `ActionsText`, `EchoText` |
-| `Screens/WBP_People` | `UIhPeopleScreen` | GameMenu | | `CountText` |
-| `Screens/WBP_Notebook` | `UIhNotebookScreen` | GameMenu | | `InkTabButton`, `PencilTabButton`, `OmensTabButton`, `InkCountText`, `PencilCountText`, `BirthChoiceText` |
-| `Screens/WBP_Death` | `UIhDeathScreen` | Menu | `ContinueButton` | `NameText`, `YearsText`, `CauseText`, `EpitaphText`, `LedgerText`, `RunEndText`, `CareText` |
-| `Screens/WBP_TimeSkip` | `UIhTimeSkipScreen` | Menu | `ContinueButton` | `GapTitleText`, `YearsText`, `PopulationText` |
-| `Screens/WBP_Rebirth` | `UIhRebirthScreen` | Menu | `ContinueButton` | `GapTitleText`, `NameText`, `BirthText`, `ParentsText`, `HouseText` |
-| `Screens/WBP_Achievements` | `UIhAchievementsScreen` | Menu | | `CountText` |
-| `Screens/WBP_Settings` | `UIhSettingsScreen` | Menu | | `TextScaleSlider`, `UIScaleSlider`, `PaletteButton`, `PaletteText`, `HighContrastCheck`, `ReduceMotionCheck`, `PlainNotebookFontCheck`, `SubtitlesCheck`, `HoldToToggleCheck`, `NarrationCheck`, `AutoPauseCheck`, `FlashingOffCheck`, `ApplyButton` |
-| `Theme/DA_UITheme` | `UIhUITheme` (data asset) | | | |
+| `Layout/WBP_PrimaryLayout` | `UIhPrimaryLayout` | n/a | four full-screen stacks in an overlay | `GameLayer`, `GameMenuLayer`, `MenuLayer`, `ModalLayer` (CommonActivatableWidgetStack) |
+| `Screens/WBP_Title` | `UIhTitleScreen` | Menu | left-shaded town; "it's HISTORY" wordmark, "A game by Apoth/TP" under it, menu (Continue with the life line, New run, Achievements n/m, Settings, Quit), key footer | `NewRunButton`, `ContinueButton`, `ContinueInfoText`, `SettingsButton`, `AchievementsButton`, `QuitButton`, `CreatorText` |
+| `Screens/WBP_NewRun` | `UIhNewRunScreen` | Menu | "How long is a life?", three pace cards (Brisk / Standard / Unhurried with hours), Begin life, Back | `BriskButton`, `StandardButton`, `UnhurriedButton`, `BeginButton`, `LifeLengthText` |
+| `Screens/WBP_Hud` | `UIhHudScreen` | Game | top left identity (name, life / stage / age, actions left); top right date, weekday and time, town and population, speed buttons II > >> >>> >>>> with keys; nearby list (5, echo ring); amber echo card; bottom left six needs ("—" until the game sends them); top centre omen / achievement / news and verb-result toasts; bottom centre context prompt ("Click  Talk to Rosa Diaz" from the hovered person or building); bottom right N Notebook / Tab People chips | `NameText`, `AgeText`, `DateText`, `TimeText`, `TownText`, `SpeedText`, `ActionsText`, `EchoIndicator`, `PauseButton`, `NormalSpeedButton`, `FastSpeedButton`, `FasterSpeedButton`, `UltraSpeedButton`, `NotebookButton`, `LifeOverviewButton` |
+| `Screens/WBP_Wheel` | `UIhWheelScreen` | GameMenu | light veil; the radial menu (480 px) with the person's name, relation and echo in the hub; "Talk about · page n/m" over it in topic mode (More... wedge pages); reason panel and actions left under it; Choose / Back chips | `RadialMenu` (UIhRadialMenu), `TargetNameText`, `RelationText`, `ReasonText`, `ActionsText`, `EchoText`, `ModeText` |
+| `Screens/WBP_People` | `UIhPeopleScreen` | GameMenu | right-edge full-height panel: count, a pooled card per person (initial disc, relation and age, closeness bar, echo note) | `CountText`, `PeopleList` (VerticalBox) |
+| `Screens/WBP_Notebook` | `UIhNotebookScreen` | GameMenu | paper sheet; tabs Topics / Omens; Topics: ink column ("In ink · this life") and pencil column ("In pencil · another life") of handwritten entries with stamps; Omens: the birth-choice meter and the signs (violet, grey once met) | `InkTabButton`, `PencilTabButton`, `OmensTabButton`, `InkCountText`, `PencilCountText`, `BirthChoiceText`, `TopicsPage`, `OmensPage`, `InkList`, `PencilList`, `OmenList` |
+| `Screens/WBP_Death` | `UIhDeathScreen` | Menu | full screen: In memory, name, years, cause (plain words), care note after a suicide (no motion), epitaph in amber, ledger card, run-end title and text, Let go / Begin a new run | `ContinueButton`, `NameText`, `YearsText`, `CauseText`, `EpitaphText`, `LedgerText`, `RunEndTitleText`, `RunEndText`, `CareText` |
+| `Screens/WBP_TimeSkip` | `UIhTimeSkipScreen` | Menu | full screen: gap title, years, progress bar on `GetPhaseAlpha()`, population / births / deaths, what changed (headlines, buildings, people you knew); the birth choice when unlocked (cards per mother, amber when tied to a past life, Leave it to fate) | `ContinueButton`, `GapTitleText`, `YearsText`, `PopulationText`, `ChangesText`, `BirthChoicePanel`, `BirthChoiceList`, `FateButton` |
+| `Screens/WBP_Rebirth` | `UIhRebirthScreen` | Menu | paper birth certificate: life number, name, date, parents, house, gap line, causal-loop line; Be born | `ContinueButton`, `GapTitleText`, `NameText`, `BirthText`, `ParentsText`, `HouseText`, `LifeText`, `CausalText` |
+| `Screens/WBP_Achievements` | `UIhAchievementsScreen` | Menu | centre panel, count, two-column pooled cards (category, earned in amber; hidden ones "???") , Back | `CountText`, `AchievementList`, `CloseButton` |
+| `Screens/WBP_Settings` | `UIhSettingsScreen` | Menu | centre panel: text size and interface size steppers, palette (Change), on/off pills for every accessibility flag, Back / Apply | `TextScaleSlider`, `UIScaleSlider`, `PaletteButton`, `PaletteText`, `HighContrastCheck`, `ReduceMotionCheck`, `PlainNotebookFontCheck`, `SubtitlesCheck`, `HoldToToggleCheck`, `NarrationCheck`, `AutoPauseCheck`, `FlashingOffCheck`, `ApplyButton`, `CloseButton` |
+| `Theme/DA_IH_UITheme` | `UIhUITheme` (data asset) | | | |
 
-Buttons are `UCommonButtonBase`, text is `UTextBlock`, sliders `USlider`,
-toggles `UCheckBox`. Lists (people, ink, pencil, omens, topics, time-skip
+The code layouts use `UIhButton` (a `UCommonButtonBase` that draws its own
+rounded, palette-coloured look: Menu, Primary, Pill, Speed, Tab, Card, Chip)
+and register every text and box with the screen, so a palette, high-contrast
+or text-scale change restyles them live. Title's buttons do the obvious thing
+themselves (open New run / Settings / Achievements, close, quit) unless a
+Blueprint implements the matching `On...Requested` event.
+
+### 7a. Editor script: `Game/Scripts/ith_ui_widgets.py`
+
+Run once per checkout (and after adding a screen); safe to re-run, touches only
+`/Game/ItsHistory/UI`. It imports the fonts as Font Faces
+(`/Game/ItsHistory/UI/Fonts/<Family>/FF_IH_<Family>_<Weight>`), tries to make
+composite fonts `F_IH_<Family>` (skipped if UE's Python can't fill
+`FCompositeFont`; the theme then builds the composite at runtime from the
+Font Faces), creates `Theme/DA_IH_UITheme` and every `WBP_*` above with the
+right parent class and an empty tree, compiles and saves. Last line:
+`IH_UI_WIDGETS=OK <n> assets` (27: 14 Font Faces, the theme, 12 WBPs; 31 if the composites were made) or
+`IH_UI_WIDGETS=FAIL <reason>`. Tests (no engine needed):
+`python3 -B -m unittest discover SourceArt/UI/Tools/tests`.
+
+In a designer tree, buttons are any `UCommonButtonBase`, text is
+`UTextBlock`, sliders `USlider`, toggles `UCheckBox`. Lists (people, ink, pencil, omens, topics, time-skip
 beats) come through the BlueprintImplementableEvents (`OnPeopleUpdated`,
 `OnNotebookUpdated`, `OnTopicPickerRequested`, `OnTimeSkipShown`, ...) or MVVM
 bindings to `UIhUISubsystem::HudViewModel / NotebookViewModel /
@@ -326,7 +381,13 @@ The three contract tokens are shared with every studio (STUDIOS.md).
 Fonts: **Big Shoulders Display** (titles), **Inter** (UI), **IBM Plex Mono**
 (records, dates, ledgers), **Caveat** (the Notebook; Inter when "plain
 notebook font" is on). All four are SIL Open Font License: free to ship in a
-sold game; record them in `SourceArt/UI/LICENSES.md` when added.
+sold game. The static TTFs are in `SourceArt/UI/Fonts/<Family>/` with their
+`OFL.txt`; sources in `SourceArt/UI/LICENSES.md`. Font lookup
+(`UIhUITheme::MakeFont`): the theme asset's font, then `F_IH_<Family>`, then
+the `FF_IH_` Font Faces, then the TTFs straight from `SourceArt/UI/Fonts`
+(editor / development builds), then Roboto. Sizes are design px; the
+player's text scale multiplies them. The code layouts draw the Notebook paper
+as `#F4EEDF` (design canvas) and raised panels as `#2B2823`.
 Colour-safe palettes (deuteranopia, protanopia, tritanopia) keep pencil < ink
 < omen < echo apart by lightness as well as hue and pass 4.5:1 on the panel
 (tested in `UICoreTests.cpp`).
@@ -403,10 +464,14 @@ Colour-safe palettes (deuteranopia, protanopia, tritanopia) keep pencil < ink
   be a dependency of `ItsHistoryUI` (it is only needed for
   `AIHPlayerController::ChooseVerb`).
 - Needs (hunger etc.) have no source in the sim or the contract yet:
-  `SetNeeds` is Blueprint-callable for whoever adds them.
-- Birth choice: the sim supports it (`PlayerAgent::chooseBirth`), but Slice's
-  agent doesn't forward it to the UI yet; `UIhRebirthScreen::ChooseCandidate`
-  reports the pick for when it does.
+  `SetNeeds` is Blueprint-callable for whoever adds them. Until then the HUD
+  shows each need as "—" with an empty bar, never a guess.
+- Nearby: nothing calls `SetNearbyPeople` yet, so the HUD reads the 5 nearest
+  `AIHCharacter`s within `NearbyRadiusCm` itself (`RefreshNearbyFromWorld`,
+  twice a second); a caller of `SetNearbyPeople` takes over.
+- Birth choice: Slice now raises `UIHSimSubsystem::OnBirthChoiceRequested`;
+  the time-skip card shows the choices and answers with `ChooseBirth`
+  ("Leave it to fate" = -1). With no card able to show it, fate decides.
 - UI-02 renamed Blueprint-facing things (no assets used them yet):
   `ShortButton`/`LongButton` → `BriskButton`/`UnhurriedButton`;
   `FIhOmenVM` is read-only now (`Index`, `OmenId`, `Kind`, `Text`,
@@ -414,3 +479,34 @@ Colour-safe palettes (deuteranopia, protanopia, tritanopia) keep pencil < ink
   `FIhOmenToastVM`; `GetBirthChoiceCount` → `GetOmenMeter`; the notebook view
   model's `FulfilledOmens`/`BirthChoiceCount` → `OmenMeter`.
 - Text from the sim is runtime English (`FText::FromString`), not localizable.
+
+## 11. Shots and console commands
+
+Shots the UI needs for review, and whether Slice's `-ihshots` tour
+(`AIHShotDirector`) already captures them with our screens on top:
+
+| Shot | Screen | In `-ihshots`? |
+|---|---|---|
+| HUD | `WBP_Hud` | yes, in every town shot (`01_town_day`, `02_player_close`, `06`/`07` dusk and night, `11_next_life_town`) once our layout is up |
+| Wheel | `WBP_Wheel` | yes: `03_talk_menu` (focus on a person) and `04_home_menu` (focus on a building) open our wheel |
+| Notebook | `WBP_Notebook` | **no**: `05_notebook` opens Slice's debug-HUD notebook (`SetNotebookOpen`), not ours. Use `ih.ui.shot notebook` |
+| People | `WBP_People` | **no**. Use `ih.ui.shot people` |
+| Death | `WBP_Death` | yes: `08_death_card` (`DebugDie` -> Dying opens our card) |
+| Time-skip | `WBP_TimeSkip` | yes: `09_time_skip` (the birth choice is auto-answered under `-ihshots`) |
+| Rebirth | `WBP_Rebirth` | yes: `10_reborn` |
+| Title, New run, Achievements, Settings | | **no**. Use `ih.ui.shot <screen>` |
+
+Console commands (module `ItsHistoryUI`, `Private/IhUIConsole.cpp`):
+
+| Command | Does |
+|---|---|
+| `ih.ui.open <screen>` | opens a screen with live data, or a preview when that beat hasn't happened (death, time-skip, rebirth); `wheel` focuses the nearest person first |
+| `ih.ui.close <screen\|all>` | closes it (`all`: everything but the HUD) |
+| `ih.ui.shot <screen> [name]` | opens it, waits 0.75 s, screenshots with UI to `-ihshotsdir=` or `Saved/IHShots` as `<name>.png` (default `ui_<screen>`), logs `IH_UI_SHOT <name> <path>` |
+| `ih.ui.list` | each screen's class (WBP or native), whether it is open and code-built, and whether CommonUI routing is on |
+
+Screens: `hud wheel notebook people death timeskip rebirth achievements settings title newrun`.
+On the runner: start the game with `-ihshots -ihshotsdir=<dir>` for the tour,
+or play and run e.g. `ih.ui.shot notebook`, `ih.ui.shot people`,
+`ih.ui.close all`, `ih.ui.shot title`, `ih.ui.shot settings` from the console
+(or `-ExecCmds="ih.ui.shot notebook"` once a run is going).
