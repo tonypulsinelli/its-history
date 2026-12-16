@@ -59,6 +59,43 @@ Lighting decides the weather they draw.
 - **The last three hours of the night** blend into tomorrow's season, so the
   change happens while the town sleeps.
 
+## The Falls and the river (LGT-05)
+
+`ihl::evaluateWater(WaterConfig, LightState outdoor, WaterInput)` in
+`Libs/Lighting/Public/ItsHistoryLighting/Water.h` turns the outdoor light and
+the day's weather into the Marrow's state; tunables in
+`Data/Lighting/water.json` (regenerate with `its_history_water_proto
+--dump-config`).
+
+- **Seasons**: the Falls pour full with spring melt (flow ~1, silty green),
+  drop to ~0.35 in summer (low, clear, green-blue), run medium in autumn
+  (frosty edges at dawn) and low and grey in winter, with ice on the edges and
+  an icicle curtain on the lip. Each played day varies a few percent (hash of
+  seed and day).
+- **Rain has a lag**: rain and melting snow since dawn are integrated
+  statelessly (the outdoor state is re-evaluated at earlier hours), reach the
+  river about two hours later and fade over the evening: flow, level and
+  turbidity rise, the tint turns brown. Each day starts from its season's
+  baseline at dawn.
+- **Ice** is thickest after a clear night, thaws partly in afternoon sun and
+  refreezes after dark; a part-frozen Falls is quieter.
+- **Mist and spray** scale with flow; mist shows more on cold mornings and
+  backlit by a low sun, less in wind; `mistColor` comes from the sun colour
+  when sunlit and the fog colour otherwise. **Rainbow** (0..1) needs the sun
+  5..42 degrees up, spray and a mostly clear sky; it shows at
+  `rainbowAzimuthDeg`, opposite the sun.
+- **simFlood** (from the sim) forces the level, flow and turbidity high and
+  breaks up the ice.
+
+Readers: Town's water material reads `riverLevel` (water plane height),
+`riverSpeed` (flowmap pan), `turbidity` and `tint` (depth fade, colour),
+`ripple` (normal strength), `riverIce` (edge ice mask); the Falls mesh reads
+`fallsFlow` and `fallsIce`, the lip `icicles`. VFX's Falls Niagara reads
+`spray` (spawn rate), `mist` and `mistColor` (opacity, colour), `foam` (plunge
+pool white water) and `rainbow`/`rainbowAzimuthDeg`. Audio's Falls loop reads
+`roar`. `its_history_water_proto --water <day> [--seed N] [--flood]` prints a
+day hour by hour; `--seasons` prints dawn, noon and dusk per season.
+
 ## Readers (the contract)
 
 `AIHLightingAtmosphere::GetLightState()` returns `FIHLightState`: season, sun
