@@ -13,7 +13,9 @@ Package list, one path per line ('#' comments allowed), from the first that exis
   Game/Saved/ITH/Characters/fab_packages.txt.
 Each file goes through an automated AssetImportTask with the MetaHuman SDK's
 MetaHumanPackageFactory (UE 5.8 Python API: "import MetaHuman asset group
-packages"). If that imports nothing, it tries AssetTools.import_assets_automated.
+packages"). Only if nothing new appears under the destination does it try
+AssetTools.import_assets_automated (factory_name). Only the destination folder
+is saved; nothing is deleted or replaced.
 Packages already imported (a wardrobe item named after them under the
 destination) are skipped. Writes fab_import.json (per file: what was imported,
 seconds, problems; then every wardrobe item found under /Game). Last line:
@@ -94,9 +96,22 @@ def wardrobe_items(path="/Game"):
     return sorted("%s.%s" % (a.package_name, a.asset_name) for a in reg.get_assets(flt))
 
 
+def assets_under(path=DEST):
+    """Every asset package under path (any class), after a fresh scan."""
+    reg = unreal.AssetRegistryHelpers.get_asset_registry()
+    try:
+        reg.scan_paths_synchronous([path], True)
+    except Exception:  # noqa: BLE001
+        pass
+    return {str(a.package_name) for a in reg.get_assets_by_path(path, recursive=True)}
+
+
 def import_one(path):
-    """Returns (imported object paths, how)."""
+    """Returns (imported object or package paths, how). The fallback only runs
+    if the first try left nothing new under DEST, so a big package is never
+    imported twice. Saves only what is under DEST."""
     tools = unreal.AssetToolsHelpers.get_asset_tools()
+    before = assets_under()
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", path)
     task.set_editor_property("destination_path", DEST)
@@ -106,17 +121,21 @@ def import_one(path):
     task.set_editor_property("factory", unreal.MetaHumanPackageFactory())
     tools.import_asset_tasks([task])
     got = [str(p) for p in (task.get_editor_property("imported_object_paths") or [])]
-    if got:
-        return got, "AssetImportTask+MetaHumanPackageFactory"
-    data = unreal.AutomatedAssetImportData()
-    data.set_editor_property("filenames", [path])
-    data.set_editor_property("destination_path", DEST)
-    data.set_editor_property("factory", unreal.MetaHumanPackageFactory())
-    objs = tools.import_assets_automated(data) or []
-    got = [o.get_path_name() for o in objs if o is not None]
-    if got:
-        unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
-    return got, "import_assets_automated" if got else "none"
+    new = sorted(assets_under() - before)
+    how = "AssetImportTask+MetaHumanPackageFactory"
+    if not got and not new:
+        data = unreal.AutomatedAssetImportData()
+        data.set_editor_property("filenames", [path])
+        data.set_editor_property("destination_path", DEST)
+        data.set_editor_property("factory_name", "MetaHumanPackageFactory")
+        objs = tools.import_assets_automated(data) or []
+        got = [o.get_path_name() for o in objs if o is not None]
+        new = sorted(assets_under() - before)
+        how = "import_assets_automated"
+    if got or new:
+        unreal.EditorAssetLibrary.save_directory(DEST, only_if_is_dirty=True, recursive=True)
+        return got or new, how
+    return [], "none"
 
 
 def main():
@@ -133,7 +152,11 @@ def main():
         C.warn("factory formats: %s" % exc)
     paths, source = package_list()
     C.log("%d packages from %s" % (len(paths), source))
-    before = wardrobe_items(DEST)
+    try:
+        before = wardrobe_items(DEST)
+    except Exception as exc:  # noqa: BLE001
+        C.warn("wardrobe scan: %s" % exc)
+        before = []
     results, done = [], 0
     for p in paths:
         r = {"file": p, "key": package_key(p)}
@@ -158,7 +181,11 @@ def main():
             r["seconds"] = round(time.time() - t0, 1)
         results.append(r)
         C.log("%s -> %s" % (r["key"], {k: v for k, v in r.items() if k not in ("file", "key")}))
-    after = wardrobe_items("/Game")
+    try:
+        after = wardrobe_items("/Game")
+    except Exception as exc:  # noqa: BLE001
+        C.warn("wardrobe scan: %s" % exc)
+        after = []
     path = C.write_report("fab_import.json", {"script": "ith_chr_import_fab", "source": source,
                                               "results": results, "wardrobeItemsUnderGame": after,
                                               "problems": C.problems()})
