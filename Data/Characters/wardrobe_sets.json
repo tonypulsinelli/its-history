@@ -1,0 +1,70 @@
+{
+  "about": "Maps It's History garments (Data/Characters/wardrobe.csv) to MetaHuman Creator's built-in wardrobe items, which ship with the engine's MetaHuman Character plugin under the Unreal Engine EULA (see SourceArt/Characters/LICENSES.md). Items are matched by keyword against the wardrobe item asset names the probe finds, so this file survives Epic renaming an item. First rule whose 'ours' keyword appears in our garment name wins; then each 'metahuman' keyword is tried in order. A game by Apoth/TP.",
+  "version": 1,
+  "status": "provisional until ith_chr_probe lists the real item names on Tony's PC",
+  "slots": {
+    "top": {
+      "metahumanSlot": ["Top", "Upper", "Outfit", "Clothing"],
+      "rules": [
+        {"ours": ["hoodie", "sweatshirt", "fleece"], "metahuman": ["hoodie", "sweat", "pullover", "top"]},
+        {"ours": ["knit", "sweater", "cardigan", "jumper"], "metahuman": ["sweater", "knit", "cardigan", "pullover", "top"]},
+        {"ours": ["shirt", "blouse", "flannel", "polo"], "metahuman": ["shirt", "button", "polo", "top"]},
+        {"ours": ["tee", "top", "vest", "tank"], "metahuman": ["tee", "tshirt", "t_shirt", "top"]}
+      ],
+      "fallback": ["tee", "tshirt", "top", "shirt"]
+    },
+    "bottom": {
+      "metahumanSlot": ["Bottom", "Lower", "Pants", "Outfit", "Clothing"],
+      "rules": [
+        {"ours": ["jeans", "denim"], "metahuman": ["jean", "denim", "pant", "trouser"]},
+        {"ours": ["skirt"], "metahuman": ["skirt", "pant"]},
+        {"ours": ["shorts"], "metahuman": ["short", "pant"]},
+        {"ours": ["trousers", "slacks", "cord", "chinos", "leggings", "joggers", "sweatpants"], "metahuman": ["trouser", "pant", "chino", "jogger"]}
+      ],
+      "fallback": ["pant", "trouser", "jean"]
+    },
+    "fullbody": {
+      "metahumanSlot": ["Outfit", "Full", "Clothing"],
+      "rules": [
+        {"ours": ["dress", "gown", "pinafore", "frock"], "metahuman": ["dress", "gown"]},
+        {"ours": ["suit", "tuxedo"], "metahuman": ["suit", "blazer", "jacket"]},
+        {"ours": ["overalls", "dungarees", "coverall", "boiler", "scrubs", "uniform"], "metahuman": ["overall", "coverall", "uniform", "work"]},
+        {"ours": ["onesie", "romper", "sleep", "pyjamas", "babygro"], "metahuman": ["onesie", "romper", "pajama", "pyjama", "sleep"]}
+      ],
+      "fallback": [],
+      "splitIfMissing": {"top": "tee", "bottom": "trousers"}
+    },
+    "outer": {
+      "metahumanSlot": ["Outerwear", "Jacket", "Outer", "Clothing"],
+      "rules": [
+        {"ours": ["coat", "parka", "trench", "overcoat"], "metahuman": ["coat", "parka", "jacket"]},
+        {"ours": ["jacket", "blazer", "bomber", "windbreaker", "puffer", "quilted", "shell", "rain"], "metahuman": ["jacket", "blazer", "bomber", "coat"]},
+        {"ours": ["cardigan", "knit"], "metahuman": ["cardigan", "sweater"]}
+      ],
+      "fallback": []
+    },
+    "shoes": {
+      "metahumanSlot": ["Shoes", "Footwear", "Feet"],
+      "rules": [
+        {"ours": ["sneakers", "trainers", "canvas", "velcro", "high-tops"], "metahuman": ["sneaker", "trainer", "shoe"]},
+        {"ours": ["boots", "wellies"], "metahuman": ["boot", "shoe"]},
+        {"ours": ["sandals", "flip"], "metahuman": ["sandal", "flip", "shoe"]},
+        {"ours": ["heels", "pumps", "loafers", "oxfords", "brogues", "flats", "shoes"], "metahuman": ["heel", "loafer", "oxford", "dress_shoe", "shoe"]}
+      ],
+      "fallback": ["shoe", "sneaker", "boot"]
+    },
+    "headwear": {"metahumanSlot": [], "rules": [], "fallback": [], "note": "Studio-built (no MetaHuman headwear expected). Skipped by the cast script."},
+    "accessory": {"metahumanSlot": [], "rules": [], "fallback": [], "note": "Studio-built props. Skipped by the cast script."}
+  },
+  "grooms": {
+    "metahumanSlot": ["Hair", "Head Hair", "Scalp"],
+    "byFamily": {
+      "straight": ["straight", "bob", "long", "short"],
+      "wavy": ["wavy", "wave", "long", "bob"],
+      "curly": ["curl", "curly", "afro", "wavy"],
+      "coily": ["coil", "afro", "kink", "curl", "braid"]
+    },
+    "bald": ["buzz", "shaved", "bald"],
+    "params": {"melanin": "Melanin", "redness": "Redness", "whiteness": ["Whiteness", "WhitenessAmount", "GreyAmount"]}
+  }
+}
