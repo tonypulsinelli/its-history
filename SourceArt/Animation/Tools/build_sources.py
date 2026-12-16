@@ -54,7 +54,7 @@ OVERRIDES = {
     "loco_walk_sneak": ("retarget", "gasp", "mixamo", "GASP crouch walk, raised"),
     "loco_elder_walk": ("retarget", "style100", "mixamo", "100STYLE Old walk + elder stoop additive"),
     "loco_elder_shuffle_cane": ("retarget", "mixamo", "studio", "Mixamo old-man cane walk; cane IK from studio"),
-    "loco_crawl": ("retarget", "ual", "studio", "UAL crawl, keyframe polish on baby body band"),
+    "loco_crawl": ("retarget", "ual", "studio", "Adult UAL crawl as blocking only; studio keyframes the baby body over it"),
     "loco_toddle": ("keyframe", "studio", "cmu", "Wide base, arms up; adult walk retarget as blocking"),
     "loco_toddle_stumble_recover": ("keyframe", "studio", "", "Sit-down stumble"),
     "loco_stairs_toddler_climb": ("keyframe", "studio", "", "Hands-and-knees stair climb"),

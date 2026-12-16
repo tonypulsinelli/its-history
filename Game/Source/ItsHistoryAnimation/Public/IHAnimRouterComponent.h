@@ -42,12 +42,24 @@ public:
 	void SetMood(FName InMood, float InIntensity);
 
 	// The other person in a paired or group row (picks the height band). Null clears it.
+	// Call it on both people: the one who starts the row as Initiator (side a), the
+	// other as Partner (side b), which plays the initiator's row with the __b clip.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
-	void SetPartner(AIHCharacter* InPartner);
+	void SetPartner(AIHCharacter* InPartner, EIHAnimRole InRole = EIHAnimRole::Initiator);
 
 	// Elders with a cane walk and stand with it. Defaults to the look's posture (>= 0.7).
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	void SetCaneOverride(bool bUseOverride, bool bHasCane);
+
+	// Age motion (Characters studio, ihc::Motion): walk speed multiplier (1 = adult),
+	// stoop 0..1, arm swing 0..1. Stored in GetAnimState(); scales DesiredSpeedCmS.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
+	void SetAgeMotion(float WalkSpeedScale, float Stoop, float ArmSwing);
+
+	// Walk speed (cm/s) asked of this person before the gait cap; <0 = read the
+	// character movement's MaxWalkSpeed. UIHLocomotionComponent sets it while it caps movement.
+	void SetRequestedSpeedCmS(float InSpeed) { RequestedSpeedCmS = InSpeed; }
+	void SetMotionMatchingActive(bool bActive) { bMotionMatchingActive = bActive; State.bMotionMatching = bActive; }
 
 	// Re-resolve now (otherwise it runs at the crowd tier's rate).
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
@@ -74,10 +86,16 @@ private:
 	UPROPERTY(Transient) FIHAnimState State;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> CurrentClip;
 	UPROPERTY(Transient) TWeakObjectPtr<AIHCharacter> Partner;
+	EIHAnimRole PartnerRole = EIHAnimRole::Initiator;
 	FName Mood = TEXT("neutral");
 	float MoodIntensity = 0.5f;
 	bool bCaneOverride = false;
 	bool bCaneValue = false;
 	float SinceResolve = 0.f; // carries the remainder so 60/30 Hz tiers keep their rate
 	bool bWarnedRefused = false;
+	float AgeWalkSpeedScale = 1.f;
+	float AgeStoop = 0.f;
+	float AgeArmSwing = 1.f;
+	float RequestedSpeedCmS = -1.f;
+	bool bMotionMatchingActive = false;
 };

@@ -182,6 +182,7 @@ GameplayConfig defaultGameplayConfig() {
       {"promoted", "Promoted", 0.3, 24},     {"demoted", "Demoted", -0.25, 24},
       {"let_go", "Let go", -0.35, 36},       {"graduated", "Graduated", 0.3, 24},
       {"truant", "Truant", -0.05, 4},        {"stillness", "Stillness", 0.0, 24},
+      {"lonely", "Lonely", -0.1, 24},
   };
   //               id               label                 place       minStage      h    auto  hung  ener  hyg   soc   fun   purp
   c.activities = {
@@ -233,13 +234,16 @@ GameplayConfig defaultGameplayConfig() {
       {"bridge_girders", "Walk the Iron Bridge girders at night", "trestle", "deadly", 0.6, 0.06, 0.6},
       {"falls_jump", "Jump from the top of the Falls on a dare", "the_falls", "deadly", 0.65, 0.08, 0.6},
   };
-  //  id              label             health/season  minAge  performance  scoreFloor
+  //  id              label             health/season  minAge  performance  scoreFloor  socialDrain  avoidCompany  seasonMoodlet  simLever
   c.habits = {
-      {"exercise", "Exercise", 2.0, 8, 0.0},
-      {"eat_well", "Eat well", 1.0, 13, 0.0},
-      {"smoking", "Smoke", -1.0, 16, 0.0, -15.0},
-      {"heavy_drinking", "Drink heavily", -1.0, 18, -0.03, -15.0},
-      {"overwork", "Overwork", -2.0, 16, 0.05},
+      {"exercise", "Exercise", 2.0, 8, 0.0, -100.0, 1.0, false, "", ""},
+      {"eat_well", "Eat well", 1.0, 13, 0.0, -100.0, 1.0, false, "", ""},
+      {"smoking", "Smoke", -1.0, 16, 0.0, -15.0, 1.0, false, "", ""},
+      {"heavy_drinking", "Drink heavily", -1.0, 18, -0.03, -15.0, 1.0, false, "", ""},
+      {"overwork", "Overwork", -2.0, 16, 0.05, -100.0, 1.0, false, "", ""},
+      // Keep to yourself (SIM-22): the town stops seeking you out and forgets you
+      // (the Unmarked achievement). Costs Social and a Lonely season; household stays.
+      {"keep_to_self", "Keep to yourself", 0.0, 13, 0.0, -100.0, 1.5, true, "lonely", "keepToYourself"},
   };
   c.milestones = {
       {"first_word", "First word", "age", 1.0, "", true},
@@ -445,6 +449,10 @@ std::string validate(const GameplayConfig& c) {
     if (a.hours <= 0) return "activity " + a.id + ": hours must be > 0";
     if (a.simAction && a.autopilot) return "activity " + a.id + ": a sim action can't be on Autopilot";
     if (!a.moodlet.empty() && !c.moodlet(a.moodlet)) return "activity " + a.id + ": unknown moodlet " + a.moodlet;
+  }
+  for (const HabitDef& h : c.habits) {
+    if (!h.seasonMoodlet.empty() && !c.moodlet(h.seasonMoodlet)) return "habit " + h.id + ": unknown moodlet " + h.seasonMoodlet;
+    if (!(h.socialDrain >= 0.0)) return "habit " + h.id + ": socialDrain must be >= 0";
   }
   DareTier tier;
   for (const DareDef& d : c.dares)

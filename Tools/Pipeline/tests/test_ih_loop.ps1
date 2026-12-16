@@ -142,7 +142,7 @@ $script:memPlan = @(3.0, 3.0, 3.0, 30.0)
 Set-Content -Path (Join-Path $toolsDir 'caps.txt') -Value "slow=5`nwait_max_min=1"
 Set-Content (Join-Path $L 'build-request.txt') 'heavy'; $null = Invoke-Pass
 Check ((Res 'heavy') -eq 'exit=0') 'heavy step starts once RAM frees up'
-Check ((Select-String -Path (Join-Path $L 'runner.txt') -Pattern 'wait heavy over' -Quiet)) 'runner.txt notes the wait'
+Check ((Select-String -Path (Join-Path $L 'runner.txt') -Pattern 'wait heavy \(RAM' -Quiet)) 'runner.txt notes the wait'
 
 $script:memCalls = 0
 $script:memPlan = @(30.0, 30.0, 4.0)   # fine at start, then 88% used while running
@@ -179,6 +179,74 @@ Check ((Select-String -Path (Join-Path $toolsDir '_limits.bat') -Pattern "NumUnu
 Set-Content -Path $xml -Value '<Configuration>hand made</Configuration>'
 Write-UnrealLimits
 Check ((Get-Content $xml -Raw) -like '*hand made*') 'a hand-made BuildConfiguration.xml is left alone'
+
+# 11. v3 parallel jobs (PIP-06). shared steps overlap; studios, exclusive steps and RAM projection gate them.
+$script:memPlan = $null
+$script:memFree = 30.0
+$script:unreal = @()
+Set-Content -Path (Join-Path $toolsDir 'caps.txt') -Value "max_used_pct=80`nstart_margin_pct=5`nover_sec=1`nramp_sec=60"
+Set-Content -Path (Join-Path $toolsDir 'steps.txt') -Value "# step classes`npar=shared,10`nparslow=shared,10`nperjob=shared,5"
+# Each run of 'par' records start/end times per job; it writes its verdict to %IH_RESULT%.
+Step 'par' "echo start `$(date +%s.%N) >> '$L/ts-'`$IH_JOB; sleep 2; echo end `$(date +%s.%N) >> '$L/ts-'`$IH_JOB; echo exit=0 > `"`$IH_RESULT`""
+Step 'parslow' "sleep 8; echo exit=0 > `"`$IH_RESULT`""
+Step 'perjob' "echo 'exit=5 per-job verdict' > `"`$IH_RESULT`""
+Step 'excl' "echo start `$(date +%s.%N) >> '$L/ts-excl'; echo exit=0 > '$L/excl.result.txt'"
+function TS($job, $what) { $f = Join-Path $L ("ts-" + $job); [double](((Get-Content $f) | Where-Object { $_ -like "$what *" } | Select-Object -First 1) -split ' ')[1] }
+
+Job '3-20261216180000-ui-p.txt' 'par'
+Job '3-20261216180001-chr-p.txt' 'par'
+Job '3-20261216180002-ui-q.txt' 'par'
+$null = Invoke-Pass
+$a = '3-20261216180000-ui-p'; $b = '3-20261216180001-chr-p'; $c = '3-20261216180002-ui-q'
+Check ((TS $b 'start') -lt (TS $a 'end')) 'shared steps of two studios overlap'
+Check ((TS $c 'start') -ge (TS $a 'end')) 'one job per studio at a time'
+
+Job '2-20261216180100-qa-p.txt' 'par'
+Job '2-20261216180101-slice-x.txt' 'excl'
+$null = Invoke-Pass
+Check ((TS 'excl' 'start') -ge (TS '2-20261216180100-qa-p' 'end')) 'an exclusive step waits for running jobs to finish'
+
+# RAM projection: 60% used; each 'par' adds 10 points while ramping; ceiling 80 -> two start, the third waits.
+$script:memFree = 12.8
+Job '3-20261216180200-aa-p.txt' 'par'
+Job '3-20261216180201-bb-p.txt' 'par'
+Job '3-20261216180202-cc-p.txt' 'par'
+$null = Invoke-Pass
+Check ((TS '3-20261216180201-bb-p' 'start') -lt (TS '3-20261216180200-aa-p' 'end')) 'second job starts while projected RAM fits'
+Check ((TS '3-20261216180202-cc-p' 'start') -ge (TS '3-20261216180200-aa-p' 'end')) 'third job waits: projected RAM over 80%'
+Check ((Select-String -Path (Join-Path $L 'runner.txt') -Pattern 'wait job 3-20261216180202-cc-p.txt \(projected RAM' -Quiet)) 'runner.txt says why it waits'
+$script:memFree = 30.0
+
+# Over 80% for over_sec: only the newest step is stopped; its job is requeued once.
+Remove-Item (Join-Path $toolsDir 'limits-shrink.txt') -ErrorAction SilentlyContinue
+Job '3-20261216180300-dd-slow.txt' 'parslow'
+Start-Sleep -Milliseconds 1100
+Job '3-20261216180301-ee-slow.txt' 'parslow'
+$script:memCalls = 0
+$script:memPlan = @(30.0, 30.0, 30.0, 30.0, 30.0, 30.0, 4.0)
+$script:ticks = 0
+$t = Get-Date
+while ((Get-Date) - $t -lt [TimeSpan]::FromSeconds(20)) {
+  $null = Invoke-Tick
+  if ((Test-Path (Join-Path $L 'queue' 'done' '3-20261216180301-ee-slow.txt')) -or (Test-Path (Join-Path $L 'queue' 'done' '3-20261216180300-dd-slow.txt'))) { break }
+  Start-Sleep -Milliseconds 200
+}
+$first = $script:Running | ForEach-Object { $_.id }
+Check (($first -contains '3-20261216180300-dd-slow') -and -not ($first -contains '3-20261216180301-ee-slow')) 'over the ceiling, only the newest job is stopped'
+Check ((Get-Content (Join-Path $L 'jobs' '3-20261216180301-ee-slow' 'parslow.result.txt')) -like 'exit=92*requeued*') 'stopped job result says exit=92 and requeued'
+Check ((Test-Path (Join-Path $L 'queue' '3-20261216180301-ee-slow.txt')) -and ((Get-Content (Join-Path $L 'queue' '3-20261216180301-ee-slow.txt')) -contains '# requeued after RAM stop')) 'stopped job is back in the queue'
+$script:memPlan = $null; $script:memFree = 30.0
+$null = Invoke-Pass   # the older job finishes; the requeued one runs again and finishes
+Check ($script:History[0].exit -eq 0 -and $script:History[0].job -eq '3-20261216180301-ee-slow.txt') 'the requeued job runs again and passes'
+
+# Per-job result files: a shared step's %IH_RESULT% verdict counts.
+Job '3-20261216180400-ff-r.txt' 'perjob'
+$null = Invoke-Pass
+Check ($script:History[0].exit -eq 5 -and (Test-Path (Join-Path $L 'jobs' '3-20261216180400-ff-r' 'perjob.result.txt'))) 'per-job result file decides the exit'
+Check ((Get-RunningStatus).Count -eq 0) 'nothing left running'
+Set-Content -Path (Join-Path $toolsDir 'steps.txt') -Value "sync=shared,5`nunpack_d9=light`nbuild_x=shared,10`npackage=shared,10`njob_shots=shared,10"
+Check ((@('sync', 'unpack_d9', 'build_x', 'package') | ForEach-Object { (Get-StepClass $_).class }) -join ',' -eq 'exclusive,exclusive,exclusive,exclusive') 'tree-changing steps stay exclusive whatever steps.txt says'
+Check ((Get-StepClass 'job_shots').class -eq 'shared' -and (Get-StepClass 'job_shots').est -eq 10) 'steps.txt makes a step shared with its peak'
 
 Remove-Item -Recurse -Force $root
 if ($script:fails) { Write-Host "$script:fails FAILED"; exit 1 }
