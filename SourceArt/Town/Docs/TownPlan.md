@@ -92,22 +92,23 @@ Every parcel is one of:
 | `zoning: shop` | 42 | Downtown shopfronts on Main and Wren with flats above, numbered from 100. Not sim buildings |
 | `wren_street: true` | 19 | Lots on Wren Street. Slice dresses them in SLC-04; Town never edits inside Wren's box |
 
-**Addresses follow the sim exactly.** `Sim/Private/Life.cpp` deals founding houses
-round-robin over Elm, Mill, Church, River, Oak and Main, numbered 2, 4 ... 16; `Town.cpp`
-names each new house `2 + 2 * (houses in town)` New Road, so New Road starts at 94. Even
+**The sim reads its addresses from `lots.json`** (since SIM-14, `ih::applyTownLots`):
+founding houses (`simPhase: founding`) in file order, then growth houses (`growth`) as the
+town builds, and it checks every civic and workplace lot names a building it has. Its
+house counts come from these lists. The plan keeps the names the sim used before it read
+the file (and still uses as a fallback without it): founding houses dealt round-robin over
+Elm, Mill, Church, River, Oak and Main, numbered 2, 4 ... 16; New Road from 94. Even
 numbers are on the right walking from a street's first point, odd on the left (River
-Street flips this, because its right side is the river). A test reads both `.cpp` files
-and fails if the sim changes its naming without the plan.
+Street flips this, because its right side is the river). The tests run the same checks
+as the sim's loader.
 
 A lot keeps its address and place for the whole run. When the sim's building ages,
 falls to ruin, becomes an empty lot and is rebuilt (generation + 1), the lot does not
 move; only what stands on it changes. That is the promise the reincarnation loop needs:
 the house you died in is where you left it.
 
-**Proposed sim card** (for Sim): read house addresses from `lots.json` instead of the
-hard-coded list, so the reserve parcels and Wren Street's flats can be lived in, New
-Road can number from 2, and the founding layout can vary per seed while every address
-stays a real place.
+Now that the sim reads the file, Town can promote reserve parcels or Wren Street flats to
+sim lots, or renumber New Road, by editing the plan alone.
 
 ## Roads, traffic and paths
 
