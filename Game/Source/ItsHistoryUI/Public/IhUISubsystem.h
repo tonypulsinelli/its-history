@@ -87,7 +87,8 @@ enum class EIhScreen : uint8
 	Title,
 	NewRun,
 	BuildBuy, // build and buy mode panels (COL-15)
-	GameplayCard // stance, beat, dawn, chapter, milestone and dare cards (UI-07); keep last
+	GameplayCard, // stance, beat, dawn, chapter, milestone and dare cards (UI-07)
+	Day // "Your day": plan queue, Autopilot, habits (UI-09); keep last
 };
 
 UCLASS(meta = (DisplayName = "It's History UI Subsystem"))
@@ -178,9 +179,27 @@ public:
 	bool SkipAhead();
 	UFUNCTION(BlueprintCallable, Category = "It's History|Gameplay")
 	void LiveOutTheYears();
+	// "Your day" (UI-09). The plan is empty (bAvailable false) without a life.
+	UFUNCTION(BlueprintPure, Category = "It's History|Gameplay")
+	FIhDayPlanVM GetDayPlan() const;
+	UFUNCTION(BlueprintCallable, Category = "It's History|Gameplay")
+	bool PlanActivity(FName ActivityId);
+	// Index into GetDayPlan().Queue.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Gameplay")
+	bool CancelPlanned(int32 Index);
+	UFUNCTION(BlueprintCallable, Category = "It's History|Gameplay")
+	void SetAutopilot(bool bOn);
+	// Refused for a habit the character is too young for.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Gameplay")
+	bool SetHabit(FName HabitId, bool bOn);
 	// Pulls mood, needs, activity and pacing from Gameplay; rebuilds the HUD
 	// only when something shown changed. RefreshClock calls it.
 	void RefreshGameplayHud();
+
+private:
+	bool IsLivingForGameplay() const;
+
+public:
 
 	// --- omens (the sim's: ih::Soul::omens, written in the Almanac at the town hall) ---
 	// Read-only: gameplay never authors omens. Shown in the Notebook's Omens tab.
@@ -387,6 +406,7 @@ private:
 	void RemoveInput();
 	void OnNotebookAction(const FInputActionValue& Value);
 	void OnLifeOverviewAction(const FInputActionValue& Value);
+	void OnDayAction(const FInputActionValue& Value);
 	void OnWheelConfirmAction(const FInputActionValue& Value);
 	void OnWheelCancelAction(const FInputActionValue& Value);
 	void OnWheelStickAction(const FInputActionValue& Value);
