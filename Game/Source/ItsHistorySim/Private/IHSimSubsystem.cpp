@@ -143,6 +143,7 @@ namespace
 		case ih::RecordKind::DeadLetter: return TEXT("Sealed letter");
 		case ih::RecordKind::Headstone: return TEXT("Headstone");
 		case ih::RecordKind::Almanac: return TEXT("Almanac");
+		case ih::RecordKind::Will: return TEXT("Will");
 		}
 		return TEXT("Record");
 	}
