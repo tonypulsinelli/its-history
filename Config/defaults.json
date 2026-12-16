@@ -5,6 +5,8 @@
     "initialHouseholds": 34,
     "houses": 46,
     "maxHouses": 120,
+    "houseAddresses": [],
+    "newHouseAddresses": [],
     "schoolMinChildren": 6,
     "workplaces": [
       {

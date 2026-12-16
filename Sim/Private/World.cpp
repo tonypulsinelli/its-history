@@ -110,6 +110,14 @@ void World::learn(PersonId p, FactId f, KnowledgeSource src) {
   Person& who = people[size_t(p)];
   idx[f] = who.knowledge.size();
   who.knowledge.push_back(KnownFact{f, src, today});
+  // A past life's pencil fact, now known for real in this life: inked.
+  if (who.soul != kNone && soul(who.soul).current == p) {
+    Soul& s = soul(who.soul);
+    if (std::binary_search(s.pastLifeFacts.begin(), s.pastLifeFacts.end(), f)) {
+      s.life.factsInked++;
+      s.ledger.factsInked++;
+    }
+  }
   // Learning of a scandal changes how you see whoever caused it.
   const Fact& fact = facts[size_t(f)];
   if ((fact.kind == FactKind::Sabotage || fact.kind == FactKind::Insult || fact.kind == FactKind::Killing) &&

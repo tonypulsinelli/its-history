@@ -1,5 +1,7 @@
-// Root widget: four CommonUI stacks, bottom to top. WBP_PrimaryLayout must
-// contain UCommonActivatableWidgetStack widgets with exactly these names.
+// Root widget: four CommonUI stacks, bottom to top. A WBP_PrimaryLayout with
+// its own tree should contain UCommonActivatableWidgetStack widgets with
+// exactly these names; with an empty tree (or no WBP at all) the layout
+// builds the four stacks itself, full screen, in this order.
 #pragma once
 
 #include "CommonUserWidget.h"
@@ -19,7 +21,7 @@ enum class EIhUILayer : uint8
 	Modal,    // confirmations
 };
 
-UCLASS(Abstract, meta = (DisplayName = "It's History Primary Layout"))
+UCLASS(meta = (DisplayName = "It's History Primary Layout"))
 class ITSHISTORYUI_API UIhPrimaryLayout : public UCommonUserWidget
 {
 	GENERATED_BODY()
@@ -38,15 +40,17 @@ public:
 	UCommonActivatableWidgetStack* GetLayer(EIhUILayer Layer) const;
 
 protected:
-	UPROPERTY(BlueprintReadOnly, Category = "It's History|UI", meta = (BindWidget))
+	virtual void NativeOnInitialized() override;
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History|UI", meta = (BindWidgetOptional))
 	TObjectPtr<UCommonActivatableWidgetStack> GameLayer;
 
-	UPROPERTY(BlueprintReadOnly, Category = "It's History|UI", meta = (BindWidget))
+	UPROPERTY(BlueprintReadOnly, Category = "It's History|UI", meta = (BindWidgetOptional))
 	TObjectPtr<UCommonActivatableWidgetStack> GameMenuLayer;
 
-	UPROPERTY(BlueprintReadOnly, Category = "It's History|UI", meta = (BindWidget))
+	UPROPERTY(BlueprintReadOnly, Category = "It's History|UI", meta = (BindWidgetOptional))
 	TObjectPtr<UCommonActivatableWidgetStack> MenuLayer;
 
-	UPROPERTY(BlueprintReadOnly, Category = "It's History|UI", meta = (BindWidget))
+	UPROPERTY(BlueprintReadOnly, Category = "It's History|UI", meta = (BindWidgetOptional))
 	TObjectPtr<UCommonActivatableWidgetStack> ModalLayer;
 };

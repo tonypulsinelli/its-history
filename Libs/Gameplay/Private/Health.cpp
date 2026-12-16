@@ -62,7 +62,10 @@ bool setHabit(const GameplayConfig& cfg, HealthState& s, const std::string& id, 
 double seasonHealthDelta(const GameplayConfig& cfg, const HealthState& s, double miserableShare) {
   double d = 0.0;
   for (const std::string& id : s.habits)
-    if (const HabitDef* h = cfg.habit(id)) d += h->healthPerSeason;
+    if (const HabitDef* h = cfg.habit(id)) {
+      if (h->healthPerSeason < 0.0 && s.score <= h->scoreFloor) continue; // small, capped harm
+      d += h->healthPerSeason;
+    }
   if (miserableShare >= cfg.health.hardLivingShare) d += cfg.health.hardLivingPerSeason;
   return d;
 }

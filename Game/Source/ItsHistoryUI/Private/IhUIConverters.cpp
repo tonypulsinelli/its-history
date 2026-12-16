@@ -7,7 +7,7 @@ namespace IhUI
 {
 	using namespace ih::ui; // scoped to IhUI
 
-	static_assert(uint8(EIhNeed::Purpose) == uint8(NeedKind::Purpose), "EIhNeed must mirror ih::ui::NeedKind");
+	static_assert(uint8(EIhUINeed::Purpose) == uint8(NeedKind::Purpose), "EIhUINeed must mirror ih::ui::NeedKind");
 	static_assert(uint8(EIhRelation::Acquaintance) == uint8(RelationLabel::Acquaintance), "EIhRelation must mirror RelationLabel");
 	static_assert(uint8(EIHLifeStage::Elder) == uint8(ih::LifeStage::Elder), "EIHLifeStage must mirror ih::LifeStage");
 	static_assert(uint8(EIhKnowledgeSource::PublicRecord) == uint8(ih::KnowledgeSource::PublicRecord), "EIhKnowledgeSource must mirror KnowledgeSource");
