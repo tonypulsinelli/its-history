@@ -252,6 +252,40 @@ bool PlayerApi::tellFact(PersonId t, FactId f) {
   w.soul(w.playerSoul).life.factsTold++;
   w.soul(w.playerSoul).ledger.factsTold++;
   sys::interact(w, self().id, t, w.cfg.social.affinityStep * 0.5);
+  // Setting the Record Straight: the teller of a wrong story about a past self
+  // hears, from you, something about that self you read in a record.
+  KnowledgeSource src = KnowledgeSource::Told;
+  for (const auto& k : self().knowledge)
+    if (k.fact == f) src = k.source;
+  if (src == KnowledgeSource::Read || src == KnowledgeSource::PublicRecord) {
+    Soul& s = w.soul(w.playerSoul);
+    for (PersonId subject : w.fact(f).actors) {
+      const uint64_t key = (uint64_t(uint32_t(t)) << 32) | uint32_t(subject);
+      auto at = std::lower_bound(s.lifeWrongStories.begin(), s.lifeWrongStories.end(), key);
+      if (at == s.lifeWrongStories.end() || *at != key) continue;
+      s.lifeWrongStories.erase(at);
+      s.life.recordsCorrected++;
+      s.ledger.recordsCorrected++;
+      break;
+    }
+  }
+  return true;
+}
+
+bool PlayerApi::introduce(PersonId a, PersonId b) {
+  World& w = world();
+  const PersonId me = alive() ? self().id : kNone;
+  if (me == kNone || a == b || !validTarget(w, me, a) || !validTarget(w, me, b)) return false;
+  if (!w.person(a).present() || !w.person(b).present()) return false;
+  // You can only introduce people you have met.
+  if (!w.opinion(me, a) || !w.opinion(me, b)) return false;
+  if (w.person(a).keepsToSelf || w.person(b).keepsToSelf) return false;
+  if (!spend()) return false;
+  sys::interact(w, a, b, w.cfg.social.affinityStep);
+  auto& made = w.soul(w.playerSoul).lifeIntroductions;
+  const uint64_t key = World::pairKey(a, b);
+  auto at = std::lower_bound(made.begin(), made.end(), key);
+  if (at == made.end() || *at != key) made.insert(at, key);
   return true;
 }
 
@@ -361,7 +395,14 @@ Story PlayerApi::tellStory(PersonId teller, size_t memoryIndex, bool volunteered
   }
   if (sys::isPastSelf(w, w.playerSoul, subject)) {
     if (m.hops > 0) w.soul(w.playerSoul).life.pastStoriesHeard++; // from someone who never met you
-    if (s.wrong) sys::grant(w, w.playerSoul, "Wrong About Me");
+    if (s.wrong) {
+      sys::grant(w, w.playerSoul, "Wrong About Me");
+      // Setting the Record Straight: remember who told it, until it's answered.
+      auto& told = w.soul(w.playerSoul).lifeWrongStories;
+      const uint64_t key = (uint64_t(uint32_t(teller)) << 32) | uint32_t(subject);
+      auto at = std::lower_bound(told.begin(), told.end(), key);
+      if (at == told.end() || *at != key) told.insert(at, key);
+    }
   }
   sys::HookCtx ctx;
   ctx.storySubject = subject;
@@ -605,6 +646,36 @@ bool PlayerApi::buyLot(BuildingId building, double price) {
   w.witness(f);
   w.addRecord(RecordKind::Deed, me, kNone, w.townHall,
               "Deed: the lot at " + b.name + " to " + w.nameOf(me) + ", " + w.yearLabel() + ".", {f});
+  return true;
+}
+
+bool PlayerApi::startBusiness(BuildingId building) {
+  World& w = world();
+  if (!alive() || self().household == kNone) return false;
+  if (building < 0 || building >= BuildingId(w.buildings.size())) return false;
+  if (self().ageYears(w.today) < w.cfg.population.adultAge) return false;
+  Building& b = w.buildings[size_t(building)];
+  if (b.kind != BuildingKind::Workplace || b.open || b.workplaceDef < 0) return false;
+  const BuildingStage st = sys::stageOf(w, b);
+  if (st == BuildingStage::Ruin || st == BuildingStage::EmptyLot) return false;
+  const HouseholdId hh = self().household;
+  const double cost = w.cfg.economy.startBusinessCost;
+  if (w.households[size_t(hh)].wealth < cost) return false;
+  w.households[size_t(hh)].wealth -= cost;
+  w.treasury += cost;
+  const PersonId me = self().id;
+  b.open = true;
+  b.foundedBy = me;
+  b.foundedPopulation = w.population();
+  Person& p = self();
+  p.workplace = building;
+  if (p.careerWorkplace != building) {
+    p.careerWorkplace = building;
+    p.careerLevel = 1; // the owner starts at the first rung like any hire
+    p.careerSince = w.today;
+  }
+  const FactId f = w.addFact(FactKind::Town, 0.6, w.nameOf(me) + " opened " + b.name + " again", {me}, w.playerSoul);
+  w.witness(f);
   return true;
 }
 

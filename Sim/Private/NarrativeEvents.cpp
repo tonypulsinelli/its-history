@@ -90,6 +90,8 @@ double ledgerField(const LedgerTotals& l, const std::string& f, bool& ok) {
   if (f == "friendships") return l.friendships;
   if (f == "choicesUnlocked") return l.choicesUnlocked;
   if (f == "peakWealthRank") return l.peakWealthRank;
+  if (f == "matchesMade") return l.matchesMade;
+  if (f == "recordsCorrected") return l.recordsCorrected;
   ok = false;
   return 0.0;
 }
@@ -110,7 +112,8 @@ bool knownValue(const std::string& v) {
                                  "partner", "workplace", "killedBy", "household.home", "household.wealth",
                                  "household.members.count", "deathKind", "mother.present", "father.present",
                                  "friends.count", "headstone.ownEpitaph", "classmates.remaining",
-                                 "classmates.count"};
+                                 "classmates.count", "business.growth", "friends.pastEnemies",
+                                 "enemies.pastEnemies"};
   for (const char* r : roots) {
     const std::string rs(r);
     if (v.compare(0, rs.size(), rs) != 0) continue;
@@ -135,7 +138,7 @@ bool knownValue(const std::string& v) {
                                  "town.population", "record.kind", "record.author", "record.subject",
                                  "record.defaced", "record.mentionsPastSelf", "record.subject.yearsSinceBirth",
                                  "record.subject.birthdayToday", "record.subject.birthdayThisSeason", "story.subject", "story.tellerIsSubjectsChild",
-                                 "act.witnesses", "birth.parentMemoryOfPastSelf"};
+                                 "act.witnesses", "birth.parentMemoryOfPastSelf", "birth.attendantRemembersPastSelf"};
   for (const char* e : extras)
     if (v == e) return true;
 
@@ -301,7 +304,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
     if (s == "pet.died") return special("petDied", 0);
     for (const char* op : {" == ", " != "}) {
       // town.event == '<name>': a calendar.events name. wedding.family == '<family>': a last name.
-      for (const char* lhs : {"town.event", "wedding.family"}) {
+      for (const char* lhs : {"town.event", "wedding.family", "birth.attendant.family"}) {
         const std::string head = std::string(lhs) + op;
         if (s.compare(0, head.size(), head) != 0) continue;
         const std::string word = unquote(trim(s.substr(head.size())));
@@ -314,7 +317,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
                 if (const JVal* nm = e.type == JVal::Obj ? e.get("name") : nullptr) known = known || (nm->type == JVal::Str && nm->str == word);
           if (!known) return false; // not an event the sim holds
         }
-        special(lhs[0] == 't' ? "townEvent" : "weddingFamily", 0);
+        special(lhs[0] == 't' ? "townEvent" : lhs[0] == 'w' ? "weddingFamily" : "attendantFamily", 0);
         c.rhsPath = word;
         c.negate = op[1] == '!';
         return true;
@@ -906,6 +909,18 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
     ok = any;
     return low;
   }
+  if (v == "birth.attendantRemembersPastSelf") {
+    // Whoever attended self's birth holds a memory of one of the soul's past selves.
+    const SoulId s = soulOf(w, sc);
+    const PersonId at = sc.self != kNone ? w.person(sc.self).deliveredBy : kNone;
+    if (s == kNone || at == kNone) {
+      ok = false;
+      return 0.0;
+    }
+    for (const Memory& m : w.person(at).memories)
+      if (isPastSelfOf(w, s, m.subject)) return 1.0;
+    return 0.0;
+  }
   if (v == "school.open") return w.school != kNone && w.building(w.school).open ? 1.0 : 0.0;
   if (v == "town_hall.open") return w.townHall != kNone && w.building(w.townHall).open ? 1.0 : 0.0;
   if (v.compare(0, 8, "culture.") == 0) {
@@ -978,6 +993,30 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
       if (mine && theirs && mine->affinity >= t && theirs->affinity >= t) ++n;
     }
     return double(n);
+  }
+  if (f == "friends.pastEnemies" || f == "enemies.pastEnemies") {
+    // Living people who were sworn enemies of a past self (Soul::pastEnemies) and are
+    // now friends both ways / at or below social.enemyThreshold in this self's eyes.
+    if (!p.alive() || p.soul == kNone) return 0.0;
+    const auto& past = w.soul(p.soul).pastEnemies;
+    int n = 0;
+    for (PersonId c : past) {
+      if (c == id || !w.person(c).alive()) continue;
+      const Opinion* mine = w.opinion(id, c);
+      const Opinion* theirs = w.opinion(c, id);
+      if (f[0] == 'f') n += mine && theirs && mine->affinity >= w.cfg.social.friendThreshold &&
+                            theirs->affinity >= w.cfg.social.friendThreshold;
+      else n += mine && mine->affinity <= w.cfg.social.enemyThreshold;
+    }
+    return double(n);
+  }
+  if (f == "business.growth") {
+    // The best open business this person started: population now / population the day it opened.
+    double best = 0.0;
+    const double pop = double(w.population());
+    for (const auto& b : w.buildings)
+      if (b.foundedBy == id && b.open && b.foundedPopulation > 0) best = std::max(best, pop / double(b.foundedPopulation));
+    return best;
   }
   if (f == "headstone.ownEpitaph") return p.headstone != kNone && !p.epitaph.empty() ? 1.0 : 0.0;
   if (f == "household.members.count")
@@ -1166,6 +1205,9 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
         if (me)
           for (const Wedding* wd : attendedWeddings(w, sc.self))
             if (w.person(wd->a).lastName == c.rhsPath || w.person(wd->b).lastName == c.rhsPath) r = true;
+      } else if (k == "attendantFamily") {
+        const PersonId at = me ? me->deliveredBy : kNone;
+        r = at != kNone && w.person(at).lastName == c.rhsPath;
       } else if (k == "petDied") {
         if (me && me->household != kNone) {
           const Day died = w.households[size_t(me->household)].petDiedOn;

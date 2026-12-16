@@ -430,6 +430,8 @@ static void openAndClose(World& w) {
       // Hysteresis: a closed business needs a bit more than the minimum to reopen.
       const int need = b.open ? def.minPopulationToOpen : def.minPopulationToOpen + def.minPopulationToOpen / 10 + 1;
       shouldOpen = pop >= need && habitable(w, b);
+      // A business the player started stays open while its founder is around to run it.
+      if (b.foundedBy != kNone && w.person(b.foundedBy).present()) shouldOpen = habitable(w, b);
     } else if (b.kind == BuildingKind::School) {
       int kids = 0;
       for (PersonId id : w.living) {
