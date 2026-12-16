@@ -20,11 +20,11 @@ namespace ih {
 // forms listed in NarrativeEvents.cpp. An event with any condition it doesn't
 // understand never fires (it is reported, so Narrative or Sim can close the gap).
 struct EventCond {
-  enum Kind { Compare, Truthy, CauseIn, CausePrefix, AgeWithin, Or, Special } kind = Truthy;
+  enum Kind { Compare, Truthy, CauseIn, CausePrefix, AgeWithin, Or, Special, InSet } kind = Truthy;
   bool negate = false;
   std::string lhs;           // value path ("self.age", "opinion(other->self).affinity", "cause")
   std::string op;            // ">=", "<=", "==", "!=", ">", "<"
-  std::string rhsPath;       // a value path or a string on the right, if not a number
+  std::string rhsPath;       // a value path or a string on the right, if not a number (InSet: the set)
   double rhs = 0.0;          // numbers (and config values, resolved at load)
   bool rhsIsNumber = false;
   std::vector<std::string> list; // CauseIn
@@ -115,7 +115,14 @@ void deathLifeEvent(World& w, PersonId dead);
 // Achievement grant rules: run every rule for `hook` against the player's soul.
 // `self` is the incarnation (the dying one at "death"); `other` the hook's other
 // person (the newborn, the teller, a record's subject, ...), or kNone.
-void achievementHook(World& w, const char* hook, PersonId self, PersonId other);
+// What a hook knows beyond its two people (record.*, story.*, act.*).
+struct HookCtx {
+  RecordId record = kNone;        // readRecord, visitHeadstone
+  PersonId storySubject = kNone;  // hearStory
+  PersonId storyTeller = kNone;   // hearStory
+  int witnesses = -1;             // actOnPastLife: how many saw the slip
+};
+void achievementHook(World& w, const char* hook, PersonId self, PersonId other, const HookCtx& ctx = HookCtx{});
 bool loadAchievementRules(NarrativeBank& bank, const std::string& text, const SimConfig& cfg, std::string& error);
 // Pencil facts the soul holds that are about someone alive (actors include them).
 int pastFactsAboutLiving(const World& w, SoulId soul);

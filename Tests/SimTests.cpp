@@ -1406,3 +1406,74 @@ TEST_CASE(a_past_life_fact_learned_for_real_is_inked) {
   CHECK(s.life.factsInked == 1);
   CHECK(s.ledger.factsInked == 1);
 }
+
+namespace {
+const char* kHookRules = R"({
+  "schema": "its-history/narrative/achievements@1",
+  "achievements": [
+    { "name": "Test Family", "grant": [ { "hook": "incarnation", "when": ["self in soul.pastSelves.descendants"] } ] },
+    { "name": "Test Streak", "grant": [ { "hook": "incarnation", "when": ["soul.loopStreak >= 1", "soul.loopsFired.count == 1"] } ] },
+    { "name": "Test Dear Me", "grant": [ { "hook": "readRecord", "when": ["record.kind == Diary", "record.author in soul.pastSelves", "record.defaced"] } ] },
+    { "name": "Test Front Page", "grant": [ { "hook": "readRecord", "when": ["record.kind == Newspaper"] } ] },
+    { "name": "Test Town", "grant": [ { "hook": "death", "when": ["town.population >= 1", "self.friends.count >= 0", "soul.homes.lost == 0"] } ] },
+    { "name": "Test Misplaced", "grant": [ { "hook": "yearly", "when": ["record.defaced"] } ] },
+    { "name": "Test Bad Kind", "grant": [ { "hook": "readRecord", "when": ["record.kind == Horoscope"] } ] } ]
+})";
+
+void loadHookRules(Fixture& f) {
+  NarrativeSources src;
+  src.achievements = kHookRules;
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+}
+} // namespace
+
+TEST_CASE(achievement_rules_only_read_records_where_a_record_is_read) {
+  Fixture f(9);
+  loadHookRules(f);
+  const auto gaps = f.sim.achievementRuleGaps();
+  CHECK(gaps.size() == 2);
+  if (gaps.size() == 2) {
+    CHECK(gaps[0].first == "Test Misplaced");
+    CHECK(gaps[0].second.find("another hook") != std::string::npos);
+    CHECK(gaps[1].first == "Test Bad Kind");
+  }
+}
+
+TEST_CASE(a_loop_birth_counts_its_streak_and_its_family) {
+  SimConfig cfg;
+  cfg.health.deathChanceAtFullDanger = 1.0;
+  cfg.health.plainRiskDanger = 1.0;
+  Fixture f(21, cfg);
+  loadHookRules(f);
+  PersonId mother;
+  setUpPregnancy(f, 1, mother);
+  f.sim.stepDay();
+  CHECK(f.sim.player().takeRisk("Fell from the mill roof"));
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "own_father");
+  CHECK(s.loopStreak == 1);
+  CHECK(s.loopsFired.size() == 1 && s.loopsFired[0] == "own_father");
+  CHECK(s.hasAchievement("Test Family")); // your own father's child is his descendant
+  CHECK(s.hasAchievement("Test Streak"));
+  CHECK(s.hasAchievement("Test Town"));   // the death hook ran too
+}
+
+TEST_CASE(reading_your_own_old_diary_is_seen_by_the_record_hook) {
+  Fixture f(9);
+  loadHookRules(f);
+  f.makeAdult(Sex::Male, 30);
+  const PersonId old = f.me().id;
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  World& w = f.w();
+  const RecordId paper = w.addRecord(RecordKind::Newspaper, kNone, kNone, kNone, "News", {});
+  CHECK(f.sim.player().readRecord(paper));
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Front Page"));
+  const RecordId diary = w.addRecord(RecordKind::Diary, old, old, kNone, "Dear diary", {});
+  CHECK(f.sim.player().readRecord(diary));
+  CHECK(!w.soul(f.sim.playerSoul()).hasAchievement("Test Dear Me")); // not defaced yet
+  w.record(diary).defaced = true;
+  CHECK(f.sim.player().readRecord(diary));
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Dear Me"));
+}

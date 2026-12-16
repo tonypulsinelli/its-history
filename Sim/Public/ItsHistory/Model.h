@@ -196,7 +196,9 @@ struct LedgerTotals {
   // Achievement counters (narrative's group B).
   int factsTold = 0;          // tellFact successes
   int factsInked = 0;         // past-life (pencil) facts this life learned for real
-  int slipsWhileKnowing = 0;  // slips made while holding 10+ pencil facts about the living
+  int feuds = 0;              // the player's self became sworn enemies with someone
+  int friendships = 0;        // the player's self became friends with someone
+  int choicesUnlocked = 0;    // lives whose omens all came to pass (rebirth choice earned)
   int peakWealthRank = 0;     // best yearly rank of the household by wealth (1 = richest; 0 = never ranked)
 };
 
@@ -228,6 +230,8 @@ struct Soul {
   RecordId almanac = kNone;         // where this life's omens are written
   bool rebirthChoiceUnlocked = false; // earned this life, used at the next rebirth
   bool lastBirthChosen = false;     // the current life was picked by the player
+  int loopStreak = 0;               // consecutive lives entered through own_father/own_mother
+  std::vector<std::string> loopsFired; // distinct causal loops fired this run (sorted)
   bool hasAchievement(const std::string& name) const;
 };
 

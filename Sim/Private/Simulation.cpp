@@ -309,7 +309,9 @@ bool PlayerApi::readRecord(RecordId id) {
   const bool publicRecord = r.location == w.townHall || r.kind == RecordKind::Headstone;
   for (FactId f : r.facts)
     w.learn(self().id, f, publicRecord ? KnowledgeSource::PublicRecord : KnowledgeSource::Read);
-  sys::achievementHook(w, "readRecord", self().id, w.record(id).subject);
+  sys::HookCtx ctx;
+  ctx.record = id;
+  sys::achievementHook(w, "readRecord", self().id, w.record(id).subject, ctx);
   return true;
 }
 
@@ -360,7 +362,10 @@ Story PlayerApi::tellStory(PersonId teller, size_t memoryIndex, bool volunteered
     if (m.hops > 0) w.soul(w.playerSoul).life.pastStoriesHeard++; // from someone who never met you
     if (s.wrong) sys::grant(w, w.playerSoul, "Wrong About Me");
   }
-  sys::achievementHook(w, "hearStory", self().id, teller);
+  sys::HookCtx ctx;
+  ctx.storySubject = subject;
+  ctx.storyTeller = teller;
+  sys::achievementHook(w, "hearStory", self().id, teller, ctx);
   return s;
 }
 
@@ -410,7 +415,9 @@ void PlayerApi::visitHeadstone(RecordId id) {
     w.soul(w.playerSoul).life.pastHeadstonesVisited++;
     sys::grant(w, w.playerSoul, "Here Lies Me");
   }
-  sys::achievementHook(w, "visitHeadstone", self().id, w.record(id).subject);
+  sys::HookCtx ctx;
+  ctx.record = id;
+  sys::achievementHook(w, "visitHeadstone", self().id, w.record(id).subject, ctx);
 }
 
 bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn) {
@@ -441,12 +448,10 @@ bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn
   }
   w.soul(w.playerSoul).ledger.slips++;
   w.soul(w.playerSoul).life.slips++;
-  if (sys::pastFactsAboutLiving(w, w.playerSoul) >= 10) {
-    w.soul(w.playerSoul).ledger.slipsWhileKnowing++;
-    w.soul(w.playerSoul).life.slipsWhileKnowing++;
-  }
   if (self().uncanny >= 1.0) sys::grant(w, w.playerSoul, "Old Soul");
-  sys::achievementHook(w, "actOnPastLife", self().id, witnesses.empty() ? kNone : witnesses[0]);
+  sys::HookCtx ctx;
+  ctx.witnesses = int(witnesses.size());
+  sys::achievementHook(w, "actOnPastLife", self().id, witnesses.empty() ? kNone : witnesses[0], ctx);
   return true;
 }
 

@@ -70,6 +70,15 @@ static void incarnate(World& w, PersonId child) {
   s.lastGapYears = plan.previous == kNone ? 0 : (w.today - plan.deathDay) / kDaysPerYear;
   s.lastCausalRule = plan.causalRule;
   s.lastBirthChosen = plan.chosenByPlayer;
+  // Loops: which ones this run has seen, and how many lives in a row began as your own child.
+  bool parentLoop = false;
+  if (!plan.causalRule.empty()) {
+    auto at = std::lower_bound(s.loopsFired.begin(), s.loopsFired.end(), plan.causalRule);
+    if (at == s.loopsFired.end() || *at != plan.causalRule) s.loopsFired.insert(at, plan.causalRule);
+    for (const auto& r : w.cfg.reincarnation.causalRules)
+      if (r.id == plan.causalRule) parentLoop = r.relation == "parent";
+  }
+  s.loopStreak = parentLoop ? s.loopStreak + 1 : 0;
   s.life = LedgerTotals{};
   w.rebirth = RebirthPlan{};
   w.runState = RunState::Alive;

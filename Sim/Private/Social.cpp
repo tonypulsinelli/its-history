@@ -11,6 +11,15 @@ namespace sys {
 
 static bool isPlayer(const Person& p) { return p.soul != kNone; }
 
+// A friendship or feud the player's current self is part of goes on the soul's ledger.
+static void countForPlayer(World& w, PersonId a, PersonId b, int LedgerTotals::*field) {
+  if (w.playerSoul == kNone) return;
+  Soul& s = w.soul(w.playerSoul);
+  if (s.current == kNone || (s.current != a && s.current != b)) return;
+  s.life.*field += 1;
+  s.ledger.*field += 1;
+}
+
 bool romanticallyEligible(const World& w, const Person& a, const Person& b) {
   const auto& rc = w.cfg.romance;
   if (!a.alive() || !b.alive()) return false;
@@ -93,11 +102,13 @@ void interact(World& w, PersonId aId, PersonId bId, double bias) {
                                {aId, bId});
     w.witness(f);
     w.thisYear.friendships++;
+    countForPlayer(w, aId, bId, &LedgerTotals::friendships);
   } else if (before > sc.enemyThreshold && ab.affinity <= sc.enemyThreshold && ba.affinity <= sc.enemyThreshold) {
     const FactId f = w.addFact(FactKind::Feud, 0.45, w.nameOf(aId) + " and " + w.nameOf(bId) + " became enemies",
                                {aId, bId});
     w.witness(f);
     w.thisYear.feuds++;
+    countForPlayer(w, aId, bId, &LedgerTotals::feuds);
     w.feuds[World::pairKey(aId, bId)] = w.today;
   }
 
