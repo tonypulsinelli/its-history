@@ -89,7 +89,7 @@ enum class EIHBuildingStage : uint8 { Pristine, Worn, Shabby, Derelict, Ruin, Em
 UENUM(BlueprintType)
 enum class EIHRecordKind : uint8
 {
-	BirthRecord, DeathRecord, MarriageRecord, Deed, Newspaper, Diary, Letter, DeadLetter, Headstone, Almanac
+	BirthRecord, DeathRecord, MarriageRecord, Deed, Newspaper, Diary, Letter, DeadLetter, Headstone, Almanac, Will
 };
 
 // How a death came about (ih::DeathKind). Suicide = a death the player chose.
