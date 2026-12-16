@@ -11,6 +11,7 @@ namespace {
 // Rounds to the nearest half hour without libm.
 int halfHours(double hours) {
   if (!(hours > 0)) return 0;
+  if (hours > 1e6) hours = 1e6; // keeps the cast in range (QA fuzz)
   return int(hours * 2.0 + 0.5);
 }
 

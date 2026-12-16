@@ -160,7 +160,10 @@ std::string buildAvailabilityCopy(ihb::Refusal r, const ihb::PieceDef& def, cons
 
 std::string formatBuildMoney(double amount) {
   const bool refund = amount < 0;
-  const double a = refund ? -amount : amount;
+  double a = refund ? -amount : amount;
+  // NaN shows as free and absurd sums are capped, so the cast below can't overflow (QA fuzz).
+  if (!(a > 0)) a = 0;
+  if (a > 1e15) a = 1e15;
   const long long cents = (long long)(a * 100.0 + 0.5);
   if (cents == 0) return "Free";
   std::string out = refund ? "+$" : "$";
