@@ -479,9 +479,22 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 			S.ActLeft = 0.0;
 			const bool bChanged = Current.Kind != EIHActivityKind::Working;
 			Current.Id = ToN(At.id);
-			Current.Label = FText::FromString(S.Ob.kind == ihg::ObligationKind::School
-				? TEXT("At school")
-				: FString::Printf(TEXT("At work, %s"), *ToF(ihg::jobTitle(Cfg, S.Workplace, S.Career.level))));
+			if (S.Ob.kind == ihg::ObligationKind::School)
+			{
+				Current.Label = NSLOCTEXT("ItsHistoryGameplay", "AtSchool", "At school");
+			}
+			else
+			{
+				// Both args go to both patterns, so a translation can use either.
+				// The values are data (gameplay.json ladders, the sim's workplace names).
+				const std::string Title = ihg::jobTitle(Cfg, S.Workplace, S.Career.level);
+				FFormatNamedArguments Args;
+				Args.Add(TEXT("Workplace"), FText::FromString(ToF(S.Workplace)));
+				Args.Add(TEXT("JobTitle"), FText::FromString(ToF(Title)));
+				Current.Label = Title.empty()
+					? FText::Format(NSLOCTEXT("ItsHistoryGameplay", "AtWorkplace", "At work, {Workplace}"), Args)
+					: FText::Format(NSLOCTEXT("ItsHistoryGameplay", "AtWorkAs", "At work, {JobTitle}"), Args);
+			}
 			Current.Place = S.Ob.kind == ihg::ObligationKind::School ? FName(TEXT("school")) : FName(TEXT("work"));
 			Current.Kind = EIHActivityKind::Working;
 			Current.bFromAutopilot = false;
@@ -921,10 +934,10 @@ void UIHGameplaySubsystem::HandleFactId(int32 FactId)
 	if (FactId < 0 || FactId >= int32(W.facts.size()) || LifePerson >= int32(W.people.size())) return;
 	const ih::Fact& F = W.fact(FactId);
 	const std::string Kind = ih::toString(F.kind);
-	// The sim's "every sign has come to pass" fact is a stable contract (ih::kAllOmensMetFactText):
-	// it shows all_omens_met, never omen_met.
-	const bool bAllOmens = F.kind == ih::FactKind::Omen && F.text == ih::kAllOmensMetFactText;
-	const ihg::MilestoneDef* M = ihg::milestoneForEvent(State->Cfg, bAllOmens ? std::string("Fact.Omen.All") : "Fact." + Kind);
+	// The sim's "every sign has come to pass" fact shows all_omens_met, never omen_met.
+	// ihg::factEventName is the one place that tells it apart (by its text until Sim
+	// gives it a kind or flag: a TODO there).
+	const ihg::MilestoneDef* M = ihg::milestoneForEvent(State->Cfg, ihg::factEventName(Kind, F.text));
 	if (!M) return;
 
 	// Who counts as family for "loss": parents, siblings, partner, children.
@@ -1333,8 +1346,19 @@ TArray<FIHHabitView> UIHGameplaySubsystem::GetHabits() const
 FText UIHGameplaySubsystem::GetChapterTitle(EIHLifeStage Stage) const
 {
 	if (!State) return FText::GetEmpty();
-	if (const ihg::ChapterCard* N = State->Book.chapter(ihg::Stage(uint8(Stage)))) return FText::FromString(ToF(N->title));
-	if (const ihg::ChapterDef* C = State->Cfg.chapter(ihg::Stage(uint8(Stage)))) return FText::FromString(ToF(C->title));
+	const ihg::Stage St = ihg::Stage(uint8(Stage));
+	// A localized pattern around the chapter's own name; a title the data gives
+	// only whole (not "Chapter N: Name") is shown as it is.
+	const auto Card = [St](const std::string& Name, const std::string& Title) {
+		const std::string Own = ihg::chapterName(Name, Title);
+		if (Own.empty()) return FText::FromString(ToF(Title));
+		FFormatNamedArguments Args;
+		Args.Add(TEXT("Number"), FText::AsNumber(ihg::chapterNumber(St)));
+		Args.Add(TEXT("Name"), FText::FromString(ToF(Own)));
+		return FText::Format(NSLOCTEXT("ItsHistoryGameplay", "ChapterTitle", "Chapter {Number}: {Name}"), Args);
+	};
+	if (const ihg::ChapterCard* N = State->Book.chapter(St)) return Card(N->name, N->title);
+	if (const ihg::ChapterDef* C = State->Cfg.chapter(St)) return Card(C->name, C->title);
 	return FText::GetEmpty();
 }
 

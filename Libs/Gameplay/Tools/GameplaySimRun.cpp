@@ -727,6 +727,13 @@ int main(int argc, char** argv) {
   if (economy) printEconomySummary(econLives, prices);
 
   if (check) {
+    // Gameplay tells the "every sign has come to pass" fact by its text (Beats.cpp
+    // factEventName, until Sim gives it a kind or flag): the copy must match the sim's.
+    if (ihg::factEventName("Omen", ih::kAllOmensMetFactText) != "Fact.Omen.All" ||
+        ihg::factEventName("Omen", "A sign came to pass: x") != "Fact.Omen") {
+      std::printf("FAIL factEventName no longer matches ih::kAllOmensMetFactText\n");
+      ok = false;
+    }
     for (size_t si = 0; si < styles.size(); ++si) {
       const Totals& t = totals[si];
       if (t.leversLost) { std::printf("FAIL %s: the sim didn't keep a lever %d times\n", toString(styles[si]), t.leversLost); ok = false; }

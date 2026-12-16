@@ -431,6 +431,32 @@ Narrative owns `Data/Narrative/beats.json`; Gameplay reads it (`Libs/Gameplay` `
 - Staging: `Content/ItsHistory/Core/Data/Narrative/beats.json`, else
   `Data/Narrative/beats.json` next to the project.
 
+## Localization (GPL-10)
+
+What Gameplay changed for the LOC studio's asks, and what waits on others:
+
+- **School and work labels.** `FIHActivityView::Label` during school is
+  `NSLOCTEXT("ItsHistoryGameplay", "AtSchool", "At school")`. At work it is
+  `FText::Format` with named args `{Workplace}` (the sim's workplace name) and
+  `{JobTitle}` (the ladder title): key `AtWorkAs` "At work, {JobTitle}", or
+  `AtWorkplace` "At work, {Workplace}" when the workplace has no ladder. Both
+  args are passed to both patterns, so a translation may use either. The values
+  themselves are still data in English (gameplay.json ladders, the sim's names).
+- **Chapter titles.** `GetChapterTitle` formats
+  `NSLOCTEXT("ItsHistoryGameplay", "ChapterTitle", "Chapter {Number}: {Name}")`.
+  `{Number}` is 1 (infant) to 5 (elder) (`ihg::chapterNumber`). `{Name}` is
+  the chapter's `name`: gameplay.json `chapters[].name` (new; `title` stays for
+  older readers) or beats.json `chapters[].name`, else the title without its
+  leading "Chapter N: " (`ihg::chapterName`). A title in another form is shown
+  as it is.
+- **"Every sign has come to pass".** Sim has no fact kind or flag for it yet,
+  so `ihg::factEventName` (Beats.cpp) is the one place that matches the text,
+  with a TODO; the glue calls it, and `simrun --check` fails if the copy drifts
+  from `ih::kAllOmensMetFactText`.
+- **Ladders by workplace id.** `TownConfig::workplaces` (`ih::WorkplaceDef`) has
+  no id, only `name`, so `gameplay.json` ladders and beat decks still join by
+  display name. Asked of Sim below.
+
 ## Signs (GPL-05)
 
 Each life draws a few omens (`ih::Soul::omens`, from

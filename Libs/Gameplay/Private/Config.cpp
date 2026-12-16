@@ -264,11 +264,11 @@ GameplayConfig defaultGameplayConfig() {
       {"deathbed", "The last day", "event", 0, "Phase.Dying", true},
   };
   c.chapters = {
-      {"infant", "Chapter 1: First Light"},
-      {"child", "Chapter 2: Small Hands"},
-      {"adolescent", "Chapter 3: The Restless Years"},
-      {"adult", "Chapter 4: Making a Life"},
-      {"elder", "Chapter 5: Long Shadows"},
+      {"infant", "Chapter 1: First Light", "First Light"},
+      {"child", "Chapter 2: Small Hands", "Small Hands"},
+      {"adolescent", "Chapter 3: The Restless Years", "The Restless Years"},
+      {"adult", "Chapter 4: Making a Life", "Making a Life"},
+      {"elder", "Chapter 5: Long Shadows", "Long Shadows"},
   };
   return c;
 }

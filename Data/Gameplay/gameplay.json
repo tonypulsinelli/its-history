@@ -175,11 +175,11 @@
     { "id": "deathbed", "label": "The last day", "kind": "event", "age": 0, "event": "Phase.Dying", "pause": true }
   ],
   "chapters": [
-    { "stage": "infant", "title": "Chapter 1: First Light" },
-    { "stage": "child", "title": "Chapter 2: Small Hands" },
-    { "stage": "adolescent", "title": "Chapter 3: The Restless Years" },
-    { "stage": "adult", "title": "Chapter 4: Making a Life" },
-    { "stage": "elder", "title": "Chapter 5: Long Shadows" }
+    { "stage": "infant", "title": "Chapter 1: First Light", "name": "First Light" },
+    { "stage": "child", "title": "Chapter 2: Small Hands", "name": "Small Hands" },
+    { "stage": "adolescent", "title": "Chapter 3: The Restless Years", "name": "The Restless Years" },
+    { "stage": "adult", "title": "Chapter 4: Making a Life", "name": "Making a Life" },
+    { "stage": "elder", "title": "Chapter 5: Long Shadows", "name": "Long Shadows" }
   ],
   "signs": {
     "signsFrom": 0.75,

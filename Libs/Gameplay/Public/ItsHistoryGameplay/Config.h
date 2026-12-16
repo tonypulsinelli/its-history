@@ -299,10 +299,14 @@ struct MilestoneDef {
 
 struct ChapterDef {
   std::string stage; // infant .. elder
+  // The whole English title, kept for older readers. Unreal builds the card from
+  // `name` with a localized pattern ("Chapter {Number}: {Name}"), see chapterName.
   std::string title;
+  std::string name; // "First Light"; empty = taken from title (chapterName)
   template <class V> void visit(V& v) {
     v.str("stage", stage);
     v.str("title", title);
+    v.str("name", name);
   }
 };
 

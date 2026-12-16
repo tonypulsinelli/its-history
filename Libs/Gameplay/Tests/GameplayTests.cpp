@@ -989,6 +989,17 @@ static void beatCards() {
   // Chapters, dare places.
   CHECK(book.chapter(Stage::Child) && book.chapter(Stage::Child)->subtitle == "Skinned knees.");
   CHECK(book.chapter(Stage::Elder) == nullptr);
+  // Chapter titles as patterns (LOC): the name, from the data or the title's "Chapter N: " form.
+  CHECK(chapterNumber(Stage::Infant) == 1 && chapterNumber(Stage::Elder) == 5);
+  CHECK(chapterName("", book.chapter(Stage::Child)->title) == "Small Hands");
+  CHECK(chapterName("Own", "Chapter 2: Small Hands") == "Own");
+  CHECK(chapterName("", "Small Hands").empty() && chapterName("", "Chapter : X").empty() && chapterName("", "Chapter 2: ").empty());
+  const GameplayConfig cc = C();
+  for (const ChapterDef& ch : cc.chapters) {
+    Stage st = Stage::Infant;
+    CHECK(stageFromString(ch.stage, st));
+    CHECK(!ch.name.empty() && ch.title == "Chapter " + std::to_string(chapterNumber(st)) + ": " + ch.name);
+  }
   CHECK(dareLabel(book, "trestle", "old") == "Walk the Iron Bridge girders at night");
   CHECK(dareLabel(book, "creek", "Jump the creek") == "Jump the creek");
   CHECK(dareLabel(book, "nowhere", "x") == "x");

@@ -113,7 +113,7 @@ bool parseBeatBook(const std::string& text, BeatBook& out, std::string& error) {
     }
   }
   if (const auto* cs = arr(root, "chapters"))
-    for (const json::Value& c : *cs) b.chapters.push_back({str(c, "stage"), str(c, "title"), str(c, "subtitle")});
+    for (const json::Value& c : *cs) b.chapters.push_back({str(c, "stage"), str(c, "title"), str(c, "subtitle"), str(c, "name")});
   if (const auto* ps = arr(root, "darePlaces"))
     for (const json::Value& p : *ps)
       b.darePlaces.push_back({str(p, "place"), str(p, "name"), str(p, "landmark"), str(p, "labelOverride")});
@@ -201,9 +201,25 @@ FactMilestone factMilestone(const std::string& kind, const std::vector<int64_t>&
   return m;
 }
 
+int chapterNumber(Stage s) { return int(s) + 1; }
+
+std::string chapterName(const std::string& name, const std::string& title) {
+  if (!name.empty()) return name;
+  static const char kPrefix[] = "Chapter ";
+  const size_t n = sizeof(kPrefix) - 1;
+  if (title.compare(0, n, kPrefix) != 0) return std::string();
+  size_t at = n;
+  while (at < title.size() && title[at] >= '0' && title[at] <= '9') ++at;
+  if (at == n || title.compare(at, 2, ": ") != 0 || at + 2 >= title.size()) return std::string();
+  return title.substr(at + 2);
+}
+
 std::string factEventName(const std::string& kind, const std::string& text) {
-  // Mirrors ih::kAllOmensMetFactText (Sim Types.h); Libs can't include Sim/. The
-  // Unreal module compares against the sim's constant directly.
+  // The one place Gameplay tells the "every sign has come to pass" fact by its
+  // English text (the Unreal glue calls this too). Mirrors ih::kAllOmensMetFactText
+  // (Sim Types.h); Libs can't include Sim/, and the sim run checks the two agree.
+  // TODO(SIM ask, LOC): match a fact kind or flag once Sim adds one
+  // (e.g. FactKind::OmensAll, or a flag on ih::Fact), not the text.
   static const char kAllSigns[] = "Every sign of this life has come to pass";
   if (kind == "Omen" && text.compare(0, sizeof(kAllSigns) - 1, kAllSigns) == 0) return "Fact.Omen.All";
   return "Fact." + kind;
