@@ -51,7 +51,7 @@ check(trunc, "closure stops at the limit")
 with tempfile.TemporaryDirectory() as t:
     src, dst = os.path.join(t, "s"), os.path.join(t, "d")
     os.makedirs(os.path.join(src, "Characters"))
-    for n in ("A.uasset", "A.uexp", "notes.txt"):
+    for n in ("A.uasset", "A.uexp", "notes.txt", "L_Map.umap"):
         open(os.path.join(src, "Characters", n), "w").write("x")
     n, prob = M.copy_tree(src, dst, False)
     check(n == 2 and prob == "" and sorted(os.listdir(os.path.join(dst, "Characters"))) == ["A.uasset", "A.uexp"], "copies only asset files")
@@ -68,6 +68,41 @@ with tempfile.TemporaryDirectory() as t:
     check(M.enabled_plugins(os.path.join(t, "nope.uproject")) == [], "unreadable uproject")
     check(M.missing_plugins(["Extra"], ["PoseSearch", "Chooser"], ["PoseSearch", "Chooser", "IKRig"]) == ["Extra", "IKRig"],
           "lists plugins ItsHistory lacks")
+    proj = os.path.join(t, "P")
+    os.makedirs(os.path.join(proj, "Config"))
+    os.makedirs(os.path.join(proj, "Content", "Config"))
+    open(os.path.join(proj, "Config", "DefaultEngine.ini"), "w").write("GlobalDefaultGameMode=/Game/Blueprints/GM_Sandbox.GM_Sandbox_C\nPawn=SandboxCharacter_Mover\n")
+    open(os.path.join(proj, "Content", "Config", "x.ini"), "w").write("AS_Walk\n")  # Content is not scanned
+    check(M.names_in_project_text(proj, ["SandboxCharacter_Mover", "SandboxCharacter", "GM_Sandbox", "AS_Walk", ""])
+          == ["GM_Sandbox", "SandboxCharacter_Mover"], "finds names in config, whole words only: %s"
+          % M.names_in_project_text(proj, ["SandboxCharacter_Mover", "SandboxCharacter", "GM_Sandbox", "AS_Walk"]))
+    os.makedirs(os.path.join(proj, "plugins", "MoverExamples", "config"))
+    os.makedirs(os.path.join(proj, "Plugins", "MoverExamples", "Content"))
+    open(os.path.join(proj, "plugins", "MoverExamples", "config", "DefaultMover.INI"), "w").write("Anim=AS_Run_F\n")
+    open(os.path.join(proj, "Plugins", "MoverExamples", "Content", "y.ini"), "w").write("AS_Idle\n")
+    open(os.path.join(proj, "Game.uproject"), "w").write('{"Note": "PSD Idle Transitions"}')
+    got = M.names_in_project_text(proj, ["AS_Run_F", "AS_Idle", "PSD Idle Transitions", "PSD Walk"])
+    check(got == ["AS_Run_F", "PSD Idle Transitions"], "scans plugin config case-insensitively, skips plugin Content: %s" % got)
+
+    # chunked rename: one package always refuses (a Cancel'd prompt aborts the whole call)
+    at = set()
+    calls = []
+
+    def fake_rename(datas):
+        calls.append(len(datas))
+        if "bad" in datas:
+            return False
+        at.update(datas)
+        return True
+
+    items = [("p%d" % i, "p%d" % i) for i in range(250)] + [("bad", "bad")] + [("q%d" % i, "q%d" % i) for i in range(30)]
+    moved, refused = M.rename_in_chunks(items, fake_rename, lambda p: p in at, chunk=100)
+    check(refused == ["bad"], "bisect finds the refusing package: %s" % refused)
+    check(len(moved) == 280 and len(set(moved)) == 280, "everything else moves: %d" % len(moved))
+    check(len(calls) < 30, "bisect stays cheap: %d calls" % len(calls))
+    moved, refused = M.rename_in_chunks([], fake_rename, lambda p: True)
+    check(moved == [] and refused == [], "empty batch is a no-op")
+
     os.environ["ITH_GASP_PROJECT"] = ""
     os.environ["ITH_RUNNER_OUT"] = t
     os.makedirs(os.path.join(t, "Animation"))
