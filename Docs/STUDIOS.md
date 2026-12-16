@@ -1,0 +1,100 @@
+# How the studios work in this repo
+
+*It's History* — a game by **Apoth/TP**. This page is the rulebook every studio
+(human or agent) follows. Production (Ops) owns it. The roadmap and the live
+board are linked from the [README](../README.md) once it lands; until then:
+
+- Roadmap and quality gates: Claude Doc "It's History: roadmap and quality gates"
+- Studio board: sheet "It's History: studio board"
+
+## Studios and the folders they own
+
+| Studio | Owns (may edit freely) | Reads (never edits) |
+|---|---|---|
+| **Sim** — simulation core | `Sim/`, `Runner/`, `Tests/`, `Config/`, `CMakeLists.txt`, `Docs/SIMULATION.md` | `Data/` |
+| **Slice** — UE5 vertical slice and integration | `Game/` (the `.uproject`, `Game/Config/`, `Game/Source/ItsHistory/`, `Game/Content/ItsHistory/Core/`, maps), `Game/Source/ItsHistorySim/` (UE wrapper, shared with Sim) | everything |
+| **World art** | `Game/Content/ItsHistory/World/`, `SourceArt/World/` | `Data/`, UI tokens |
+| **Characters** | `Game/Content/ItsHistory/Characters/`, `SourceArt/Characters/` | `Data/` |
+| **UI** | `Game/Content/ItsHistory/UI/`, `Game/Source/ItsHistoryUI/`, `SourceArt/UI/` | `Sim/Public/`, `Data/` |
+| **Narrative / content** | `Data/Narrative/` (JSON the sim and UE both read), `Game/Content/ItsHistory/Narrative/` | `Sim/Public/` |
+| **Audio** | `Game/Content/ItsHistory/Audio/`, `SourceArt/Audio/` | `Data/` |
+| **Ops** — production | `.github/`, `.gitattributes`, `Docs/STUDIOS.md`, `Docs/ROADMAP.md` | everything |
+
+Each studio may also write its own page at `Docs/Studios/<studio>.md`.
+`.github/CODEOWNERS` mirrors this table.
+
+**Maps (`.umap`) belong to Slice.** Content studios place their work in a map
+through a sub-level they own (`Game/Content/ItsHistory/<Studio>/Levels/`) or
+by asking Slice on the board. Two studios never edit the same `.umap`.
+
+## Contracts (where studios meet)
+
+A *contract* is anything one studio builds and another reads. Changing one
+needs a board card that names every reader, and the PR's "Contract changes"
+section filled in.
+
+| Contract | Owner | Readers |
+|---|---|---|
+| `Sim/Public/ItsHistory/*.h` (sim API) | Sim | Slice, UI |
+| `Game/Source/ItsHistorySim/` (UE wrapper: sim state as UObjects/events) | Slice + Sim | UI, World, Characters, Audio |
+| `Data/Narrative/*.json` schemas | Narrative | Sim, Slice, UI |
+| Building `Wear` 0–100 and the 7 condition stages | Sim (number) / World (look) | World, Slice |
+| UI colour tokens: Echo amber `#E8A33D`, Ink blue `#2F7FD1`, pencil grey `#8B867C`; fonts Big Shoulders Display / Inter / IBM Plex Mono | UI | everyone |
+| Era colour grades (LUT per era: 1985 / 1996 / 2011 / 2026) | World | Slice, UI |
+| Creator credit, exactly "Apoth/TP" | Ops | everyone (title screen, credits, README, store text) |
+
+## Branches and pull requests
+
+- `main` is always green and always builds. Nobody pushes to it directly.
+- One card, one branch, one PR. Name branches `<studio>/<card-id>-<slug>`,
+  e.g. `sim/SIM-04-save-load`, `world/WLD-02-wren-street-kit`.
+  (Agent sessions that are assigned a branch name use that name and put the
+  card id in the PR title.)
+- PR titles start with the card id: `SIM-04: Save and load a town`.
+- A PR touches only its studio's folders. Crossing into another studio's
+  folder needs that studio's OK linked in the PR, or a card for them instead.
+- Small and often: aim for PRs a reviewer reads in 15 minutes.
+  Rebase or merge `main` before asking for review.
+- "Done" needs proof attached (tests, CI, seed + State hash, screenshots,
+  PC build log) and a **Checker** — a fresh reviewer who is not the builder.
+- Squash-merge. Tony is the reviewer of record (CODEOWNERS).
+
+## Binary assets
+
+- `.uasset`, `.umap` and source art go through **Git LFS** (`.gitattributes`).
+  Run `git lfs install` once per machine.
+- Binary files can't be merged. Lock before editing:
+  `git lfs lock <path>`, unlock when your PR merges.
+- Only licences we may ship commercially: no GPL, no NC (non-commercial),
+  no SA (share-alike). Record the source and licence of every bought or
+  downloaded asset in `SourceArt/<Studio>/LICENSES.md`.
+
+## CI
+
+- **Sim CI** (`.github/workflows/sim-ci.yml`) runs on any change to the sim:
+  builds with GCC, Clang and MSVC, runs the tests, then runs 12 seeded
+  histories on each and fails if any compiler prints a different
+  `State hash`. Determinism is a feature; a hash mismatch is a bug.
+- Unreal builds can't run on GitHub's free runners (no engine). They run on
+  Tony's PC through the Unreal runner; the build log is the proof.
+
+## Gates (priced by how hard they are to undo)
+
+- **Free:** branches, sandbox work, tests, reviews, PRs.
+- **Gate 1 — on Tony's PC:** builds, shots, perf runs. One at a time, only
+  after the last built clean.
+- **Gate 2 — ask Tony first:** engine `.ini` changes, anything paid
+  (assets, LFS data packs, tools), accounts and keys, anything public.
+- **Never:** secrets in the repo; intimate content anywhere public-facing.
+
+## Check-ins
+
+- **Daily, 9 AM ET** — Ops sweeps the board: stale cards, stuck builders,
+  failing CI, PRs that collide, results waiting for a Checker. Posts only
+  what changed.
+- **On every PR** — Ops checks the folders it touches against this map and
+  raises a card for any collision.
+- **Friday, 4 PM ET** — weekly receipt: what each studio finished, what
+  needed Tony, repeated failures, rough cost per finished card.
+- **Each milestone** — gate review against the roadmap's quality bar,
+  with a playable build and screenshots.
