@@ -253,6 +253,13 @@ Verdict checkDemolish(const Plan& plan, const Catalog& cat, const Rules& rules, 
   const Piece& p = plan.pieces[size_t(i)];
   const PieceDef* d = defOf(cat, p);
   if (!d) { v.refusal = Refusal::UnknownPiece; return v; }
+  // Price and permit first, so a refusal still carries them (refined below
+  // once the pieces that go with it are known).
+  v.cost = d->category == Category::Furniture ? -double(d->cost) * rules.refundPct / 100.0 * p.condition10 / 1000.0
+                                              : double(d->cost) * rules.demolishPct / 100.0;
+  v.permit = d->permit && !p.remnant;
+  v.permitFee = rules.permitFee;
+  v.permitDays = rules.permitDays;
   v.refusal = personCheck(rules, who, *d, allInOwnRoom(plan, cat, who, *d, p.x, p.y, p.floor, p.rot));
   if (!v.ok()) return v;
   if (d->category == Category::Room || d->category == Category::UpperRoom || d->category == Category::Basement) {

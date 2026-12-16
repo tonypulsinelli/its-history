@@ -68,7 +68,8 @@ struct Action {
 };
 
 // cost, buildDays and the permit fields are filled in whenever the piece is
-// known, even when the action is refused (only UnknownPiece leaves them 0).
+// known, even when the action is refused (UnknownPiece and NoSuchPiece leave
+// them 0). A refused demolish prices the piece alone, without what goes with it.
 struct Verdict {
   Refusal refusal = Refusal::Ok;
   double cost = 0;          // money to pay (negative = refund)

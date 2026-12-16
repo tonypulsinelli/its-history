@@ -652,13 +652,21 @@ static void panelAgreesWithCursor() {
   const Verdict k = check(p, g_cat, g_rules, kid, Action::place("pool_small", 2, 4));
   CHECK(k.refusal == Refusal::TooYoung && k.cost == 270 && k.buildDays == 7);
   CHECK(check(p, g_cat, g_rules, b, Action::place("castle", 1, 1)).cost == 0);
+  // A refused demolish still carries its price and permit.
+  Builder owner = adult();
+  const uint32_t r1 = p.pieces[0].uid;
+  put(p, owner, Action::place("room_upper", 2, 2, 1));
+  const Verdict dv = check(p, g_cat, g_rules, owner, Action::demolish(r1));
+  CHECK(dv.refusal == Refusal::HoldsUp && dv.cost == 6 && dv.permit && dv.permitFee == g_rules.permitFee);
   // Every piece: the panel says Ok exactly when the cheapest spot is affordable.
-  for (const PieceDef& d : g_cat.pieces) {
-    Builder w = adult(double(d.cost) + 14);
-    w.permitGranted = false;
-    const bool affordable = d.signature || !d.permit || double(d.cost) + g_rules.permitFee <= w.wealth;
-    CHECK((availability(p, g_cat, g_rules, w)[size_t(g_cat.find(d.id))] != Refusal::CantAfford) == affordable);
-  }
+  for (const PieceDef& d : g_cat.pieces)
+    for (int granted = 0; granted < 2; ++granted) {
+      Builder w = adult(double(d.cost) + 14);
+      w.permitGranted = granted != 0;
+      const bool affordable = d.signature || !d.permit || w.permitGranted || double(d.cost) + g_rules.permitFee <= w.wealth;
+      const Refusal r = availability(p, g_cat, g_rules, w)[size_t(g_cat.find(d.id))];
+      CHECK(r == (affordable ? Refusal::Ok : Refusal::CantAfford));
+    }
 }
 
 // A fixed scenario whose hash GCC, Clang and MSVC must all print the same.
