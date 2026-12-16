@@ -3083,6 +3083,54 @@ TEST_CASE(narrative_hooks_newest_child_living_birth_and_leaving_home) {
   CHECK(n == 1);
   CHECK(w.facts.size() == factsBefore + 1); // no parent in that household: no second fact
 
+  // A partner who leaves their parents to join the couple's new home has left home too.
+  PersonId bride = kNone;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (id == child || p.soul != kNone || p.household == kNone || p.hasFlag("leftHome")) continue;
+    for (PersonId m : w.household(p.household).members)
+      if (m == p.mother || m == p.father) bride = id;
+    if (bride != kNone) break;
+  }
+  CHECK(bride != kNone);
+  if (bride != kNone) {
+    sys::joinHousehold(w, bride, w.person(child).household);
+    CHECK(w.person(bride).hasFlag("leftHome") && w.person(bride).leftHomeOn == w.today);
+  }
+  // Moving in with a parent (a lodger going back to mum) is not leaving home.
+  PersonId mum = w.person(child).mother != kNone ? w.person(child).mother : w.person(child).father;
+  if (mum != kNone && w.person(mum).alive() && w.person(mum).household != kNone) {
+    const Day was = w.person(child).leftHomeOn;
+    w.person(child).leftHomeOn = kNone;
+    sys::joinHousehold(w, child, w.person(mum).household);
+    CHECK(w.person(child).leftHomeOn == kNone);
+    w.person(child).leftHomeOn = was;
+  }
+  // Emigrating sets nothing.
+  PersonId leaver = kNone;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (p.soul != kNone || p.household == kNone || p.hasFlag("leftHome")) continue;
+    for (PersonId m : w.household(p.household).members)
+      if (m == p.mother || m == p.father) leaver = id;
+    if (leaver != kNone) break;
+  }
+  if (leaver != kNone) {
+    sys::emigrate(w, leaver);
+    CHECK(!w.person(leaver).hasFlag("leftHome") && w.person(leaver).leftHomeOn == kNone);
+  }
+  // Both new fields survive a save.
+  f.me().leftHomeOn = w.today - 3;
+  if (!w.soul(soul).omens.empty()) w.soul(soul).omens[0].readInAlmanac = true;
+  const std::string snap = f.sim.save();
+  Simulation g(SimConfig{}, 1);
+  TestAgent agent2;
+  g.setAgent(&agent2);
+  CHECK(g.load(snap, err));
+  CHECK(g.player().self().leftHomeOn == w.today - 3);
+  if (!w.soul(soul).omens.empty()) CHECK(g.world().soul(soul).omens[0].readInAlmanac);
+  CHECK(!livesInPastHome(w, SoulId(-1)));
+
   // livesInPastHome is public and safe on a bad soul id.
   CHECK(!livesInPastHome(w, SoulId(w.souls.size())));
   CHECK(livesInPastHome(w, soul) == sys::livesInPastHome(w, soul));

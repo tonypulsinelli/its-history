@@ -400,10 +400,10 @@ and the report says which condition):
   `fact.Birth in self.household within N days`.
 - `fact.Birth of self.child within N days` (a child of self, not a sibling).
 - `fact.Layoff of self within N days`: their workplace closed under them
-- `fact.Birth of a living self.child within N days`: like the plain form, but only a child still alive (SIM-26)
-- `fact.MovedOut of self within N days`: they left a parent's household for their own (SIM-26; `Person::leftHomeOn`, a MovedOut fact and the permanent flag `leftHome`; emigration doesn't count)
   (the yearly job market lets everyone go in the tick it closes, so a
   "workplace not open" test would never see them still employed).
+- `fact.Birth of a living self.child within N days`: like the plain form, but only a child still alive (SIM-26)
+- `fact.MovedOut of self within N days`: they left a household holding a parent of theirs for one with no parent in it (own home, a partner's, a couple's new house) (SIM-26; `Person::leftHomeOn`, a witnessed MovedOut fact and the permanent flag `leftHome`; emigration doesn't count)
 - `!<any condition>`. A value that can't be read (no such person, no memory)
   never holds, negated or not.
 - Your last life: `soul.previous` is the incarnation before this one.

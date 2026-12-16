@@ -38,10 +38,30 @@ void leaveHousehold(World& w, PersonId pid) {
   }
 }
 
+// SIM-26: does this household hold a (living, present) parent of pid?
+static bool hasParentOf(const World& w, HouseholdId hh, PersonId pid) {
+  if (hh == kNone) return false;
+  const Person& p = w.person(pid);
+  for (PersonId m : w.household(hh).members)
+    if (m != pid && (m == p.mother || m == p.father)) return true;
+  return false;
+}
+
 void joinHousehold(World& w, PersonId pid, HouseholdId hh) {
   if (w.person(pid).household == hh) return;
   // Lots the player bought follow them to their new household (only the player buys).
   const HouseholdId old = w.person(pid).household;
+  // SIM-26: leaving a parent's household for one without a parent in it is
+  // leaving home: a fact, the day, and a permanent flag the life events read.
+  // (Covers a new household, a partner's home, a couple's new house; children who
+  // move with a parent join after that parent, so they don't count.)
+  if (hasParentOf(w, old, pid) && !hasParentOf(w, hh, pid)) {
+    Person& p = w.person(pid);
+    if (!p.hasFlag("leftHome")) p.flags.push_back("leftHome");
+    p.leftHomeOn = w.today;
+    const FactId f = w.addFact(FactKind::MovedOut, 0.2, w.nameOf(pid) + " moved out of the family home", {pid});
+    w.witness(f);
+  }
   if (old != kNone && w.person(pid).soul != kNone)
     for (auto& b : w.buildings)
       if (b.owner == old) b.owner = hh;
@@ -58,16 +78,6 @@ HouseholdId newHouseholdFor(World& w, PersonId pid, const std::string& familyNam
   const HouseholdId old = w.person(pid).household;
   if (old != kNone) { // take a share of the family's wealth
     Household& h = w.household(old);
-    // SIM-26: leaving a parent's household for one's own is leaving home (a flag
-    // the life events read; set once, never cleared).
-    Person& p = w.person(pid);
-    bool withParent = false;
-    for (PersonId m : h.members) withParent = withParent || (m != pid && (m == p.mother || m == p.father));
-    if (withParent) {
-      if (!p.hasFlag("leftHome")) p.flags.push_back("leftHome");
-      p.leftHomeOn = w.today;
-      w.addFact(FactKind::MovedOut, 0.2, w.nameOf(pid) + " moved out of the family home", {pid});
-    }
     wealth = h.wealth / double(std::max<size_t>(1, h.members.size()));
     h.wealth -= wealth;
   }
