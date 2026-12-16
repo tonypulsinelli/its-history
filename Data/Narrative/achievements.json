@@ -62,8 +62,8 @@
       "type": "causal_loop",
       "multiLife": true,
       "condition": "Causal loop your_own_heir fires: will names 'the first child born in this house after my death', the house stays with kin, and the soul is born as that first child.",
-      "simStatus": "needs_sim",
-      "simNeeds": "Wills, inheritance targeting, house of birth, and a born_in_house relation in the causal rule system.",
+      "simStatus": "implemented",
+      "simNeeds": "",
       "status": "proposal",
       "unlockText": "You inherited everything you ever owned, including the leak.",
       "causalLoop": "loop_your_own_heir"
