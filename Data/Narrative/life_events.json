@@ -2631,10 +2631,10 @@
           "effects": {
             "culture.prosperity": 0.003,
             "culture.memory": 0.002,
-            "fact": { "factKind": "Town", "significance": 0.6, "text": "{name} left everything to the town" },
+            "fact": { "factKind": "Town", "significance": 0.6, "text": "{name} made a will leaving everything to the town" },
             "record": { "recordKind": "Letter", "template": "The last will of {name}: everything to Marrow Falls. Fix the clock." }
           },
-          "resultText": "The council fixes the clock with it. It runs eleven minutes slow anyway. Some things are the town's choice."
+          "resultText": "The lawyer stamps it. \"Council will fix the clock with it, when the time comes,\" he says. \"It'll still run slow. Some things are the town's choice.\""
         }
       ],
       "simStatus": "needs_sim",
@@ -2678,7 +2678,7 @@
       "stage": "Elder",
       "ageRange": [61, 105],
       "status": "decided",
-      "trigger": { "when": ["other in self.grandchildren", "other.age in [6, 14]"], "cast": { "other": "a grandchild" } },
+      "trigger": { "when": ["other in self.grandchildren", "other.age >= 6", "other.age <= 14"], "cast": { "other": "a grandchild" } },
       "weight": 3.0,
       "cooldownYears": 2,
       "location": "home",

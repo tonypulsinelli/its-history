@@ -125,6 +125,24 @@ or `needs_sim` with the precise need.
 | 10 | **Streets as data**: the six street names are hard-coded in `Life.cpp`; Wren Street (the art boards' street) isn't one of them. | Wren Street houses |
 | 11 | **Achievement grants** for the 32 achievements marked `partial` (the data the check needs already exists). | Over half the achievement list |
 
+## Conditions the life-event director should add (ranked)
+
+The sim's director (SIM-09) runs 36 of the 91 life events today. Ranked by
+how many events each unlocks and how close it sits to the game's core idea.
+Counts come from scanning `life_events.json` triggers; an event can need more
+than one.
+
+| Rank | Condition | Events | Why this rank |
+|---|---|---|---|
+| 1 | **Places**: `workplace(<landmark>).open` mapped through `town.json` `simName` (the sim already has `Building::open`), then `landmark(<id>)` state for places that aren't sim buildings (the Falls, St. Agnes, the Rivoli, the Undertow, the Iron Bridge) | 15 | Biggest unlock; the workplace half is cheap |
+| 2 | **Past-self checks**: `other.memoryOf(soul.previous)`, `soul.homes`, the teller cast for stories about a past self | 10 | The game's core fantasy: the town remembering you |
+| 3 | **Event flags**: per-person flags that event choices set and later triggers read (`self.flag.firstWord`, `epitaphChosen`), plus household flags (pet, lookingToMove) | 11 | Cheap: the director owns them; no new sim system |
+| 4 | **Seasons and seeded weather**: 13-week seasons; freezes, storms and floods rolled per year from the seed | 12 | Also needed by rare events (NAR-03) |
+| 5 | **`any()` / `count()` over a set of people** (children, household, contacts) with a simple predicate | 8 | Unblocks family and crowd moments |
+| 6 | **Fact recency**: "a fact of kind K about X in the last N days" | 7 | Reactions to things that just happened |
+| 7 | **Town calendar and attendance**: Founders' Day, the Pike Derby, who attends a wedding or funeral | 3 | Festivals and objections |
+| 8 | **Streets** as data (Wren Street, the Flats) | 3 | Also asked for in request 10 above |
+
 ## Decided
 
 - **Signs are all or nothing** (Tony, 2026-12-16): meet every Sign in the Almanac to choose your next birth; fewer gives a random birth.
