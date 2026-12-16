@@ -94,6 +94,13 @@ struct Echoes {
   std::vector<PersonId> livingDescendants;
 };
 
+// A pregnancy the player's current self is a parent of (PlayerApi::unbornChildren).
+struct UnbornChild {
+  PersonId mother = kNone;
+  PersonId father = kNone; // kNone if not known
+  Day dueDay = kNone;
+};
+
 class IH_API PlayerApi {
 public:
   PlayerApi(Simulation& sim) : sim_(sim) {}
@@ -137,6 +144,29 @@ public:
   // legitimate way to court a same-day death; the outcome is the sim's.
   // Like die(), may create a person (a near-term birth): don't hold a Person&.
   bool takeRisk(const std::string& what);
+  // A dare with a danger level (SIM-10): 0 = harmless .. 1 = reckless. The sim
+  // rolls riskDeathChance(danger); same once-a-day rule and accident death.
+  bool takeRisk(const std::string& what, double danger);
+  // The exact chance takeRisk(what, danger) kills, for the dare card.
+  double riskDeathChance(double danger) const;
+
+  // --- gameplay levers (SIM-11..13); set once a season by the game ----------
+  // How healthily the character lives, 0..1 (0.5 = ordinary). Scales illness risk
+  // between health.lifestyleWorst and health.lifestyleBest. Free; it persists.
+  void setLifestyle(double healthScore);
+  // How hard the character studies: multiplies school learning, clamped to
+  // career.educationEffortMin..Max. Free; it persists.
+  void setEducationEffort(double multiplier);
+  // How well the character works, 0..1. The sim rolls promotions (above
+  // career.promoteAbove) and firings (below career.fireBelow) once a year.
+  void setWorkPerformance(double performance);
+  // 0 without a job, else 1..career.maxLevel at the current workplace.
+  int careerLevel() const;
+  // Leave the job (a fact; no new job for career.jobBarDays). Costs an action.
+  bool quitJob();
+  // Every pregnancy the current self is mother or father of, soonest first:
+  // the window for Your Own Father / Mother.
+  std::vector<UnbornChild> unbornChildren() const;
   // End this life now, for a death the game itself has already decided (e.g.
   // the character walked into traffic). bySuicide = the player chose it: then it
   // is DeathKind::Suicide and never satisfies a causal loop. Otherwise it is an

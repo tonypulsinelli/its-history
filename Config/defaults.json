@@ -278,12 +278,31 @@
     "violencePerEnemyPerYear": 0.004,
     "killingOpinionHit": 0.5,
     "playerRiskDeathChance": 0.2,
+    "deathChanceAtFullDanger": 0.25,
+    "riskDangerExponent": 3,
+    "lifestyleBest": 0.6,
+    "lifestyleWorst": 1.8,
     "clinicWorkplace": "Clinic"
   },
   "narrative": {
     "eventChancePerWeek": 0.012,
     "playerEventChancePerWeek": 0.08,
     "npcRiskAversion": 1
+  },
+  "career": {
+    "maxLevel": 5,
+    "wageStepPerLevel": 0.18,
+    "yearsPerPromotion": 3,
+    "promoteAbove": 0.6,
+    "promoteChance": 0.5,
+    "fireBelow": 0.25,
+    "fireChance": 0.3,
+    "jobBarDays": 91,
+    "npcConscientiousness": 0.5,
+    "npcAmbition": 0.3,
+    "npcEducation": 0.2,
+    "educationEffortMin": 0.25,
+    "educationEffortMax": 2
   },
   "likeness": {
     "birthRemarkChance": 0.35,
