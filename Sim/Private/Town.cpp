@@ -359,7 +359,10 @@ static void jobMarket(World& w) {
     Person& p = w.person(id);
     if (p.workplace == kNone) continue;
     const Building& b = w.building(p.workplace);
-    if (!b.open || p.ageYears(w.today) >= pc.retireAge) p.workplace = kNone;
+    if (!b.open) {
+      p.workplace = kNone;
+      p.laidOffOn = w.today; // the place closed under them
+    } else if (p.ageYears(w.today) >= pc.retireAge) p.workplace = kNone;
     else used[size_t(p.workplace)]++;
   }
   std::vector<PersonId> seekers;

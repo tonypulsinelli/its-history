@@ -1598,7 +1598,7 @@ TEST_CASE(conditions_name_places_by_landmark_and_remember_your_last_life) {
   src.town = kTownLandmarks;
   src.achievements = R"J({ "schema": "its-history/narrative/achievements@1", "achievements": [
     { "name": "Mill Hand", "grant": [ { "hook": "readRecord", "when": ["self.workplace == sawmill", "workplace(sawmill).open", "landmark(sawmill).stage <= Ruin"] } ] },
-    { "name": "Laid Off", "grant": [ { "hook": "readRecord", "when": ["!workplace(self.workplace).open"] } ] },
+    { "name": "Laid Off", "grant": [ { "hook": "readRecord", "when": ["fact.Layoff of self within 30 days"] } ] },
     { "name": "Tavern", "grant": [ { "hook": "readRecord", "when": ["landmark(tavern).open"] } ] },
     { "name": "Daredevil", "grant": [ { "hook": "death", "when": ["self.flag.riskDeath"] } ] },
     { "name": "Remembered", "grant": [ { "hook": "readRecord", "when": ["any(self.parents, p => p.memoryOf(soul.previous).impression >= 0.5)"] } ] },
@@ -1619,9 +1619,10 @@ TEST_CASE(conditions_name_places_by_landmark_and_remember_your_last_life) {
   const SoulId soul = f.sim.playerSoul();
   CHECK(w.soul(soul).hasAchievement("Mill Hand"));
   CHECK(!w.soul(soul).hasAchievement("Laid Off"));
-  w.building(mill).open = false;
+  f.me().laidOffOn = w.today - 10;
   CHECK(f.sim.player().readRecord(rec));
   CHECK(w.soul(soul).hasAchievement("Laid Off"));
+  f.me().laidOffOn = kNone;
   // A dare that kills marks the death as the player's own risk.
   const PersonId old = f.me().id;
   CHECK(f.sim.player().takeRisk("Jumped the quarry"));
@@ -1639,4 +1640,25 @@ TEST_CASE(conditions_name_places_by_landmark_and_remember_your_last_life) {
   w.person(mum).memories.push_back(m);
   CHECK(f.sim.player().readRecord(rec));
   CHECK(w.soul(soul).hasAchievement("Remembered"));
+}
+
+TEST_CASE(a_closed_workplace_lays_its_workers_off_and_says_when) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 30);
+  World& w = f.w();
+  BuildingId mill = kNone;
+  for (const auto& b : w.buildings)
+    if (b.name == "Lumber Mill") mill = b.id;
+  f.me().workplace = mill;
+  const PersonId me = f.me().id;
+  for (int d = 0; d < kDaysPerYear * 2 && w.person(me).alive(); ++d) {
+    w.building(mill).open = false; // keep it shut until the job market runs
+    w.building(mill).condition = 0;
+    f.sim.stepDay();
+    if (w.person(me).workplace != mill) break;
+  }
+  if (w.person(me).alive()) {
+    CHECK(w.person(me).workplace != mill);
+    CHECK(w.person(me).laidOffOn != kNone);
+  }
 }

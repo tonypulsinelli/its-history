@@ -16,8 +16,8 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 4; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
-                                  // 4: town house addresses in the config (SIM-14)
+constexpr uint32_t kVersion = 5; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+                                  // 4: town house addresses in the config (SIM-14); 5: Person::laidOffOn
 } // namespace
 
 struct Access {
@@ -84,6 +84,7 @@ template <class A> void io(A& a, Person& p) {
   vec(a, p.memories, 40, [](A& ar, Memory& m) { io(ar, m); });
   a.f64(p.uncanny);
   strings(a, p.flags);
+  a.day(p.laidOffOn);
   // map<string, Day>: written in key order, read back the same way.
   size_t n = p.lifeEventsFired.size();
   if (a.count(n, 8)) {

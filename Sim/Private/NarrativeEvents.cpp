@@ -219,7 +219,8 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
         if (s.substr(homeStage.size()) == stages[i]) return special("homeStage", i);
     if (s == "other was partner of soul.previous") return special("otherWasPreviousPartner", 0);
     // Places by town.json landmark id: landmark(<id>) / workplace(<id>) .exists, .open, .stage OP <Stage>.
-    if (s == "workplace(self.workplace).open") return special("ownWorkplaceOpen", 0);
+    // (No "workplace(self.workplace).open": the yearly job market lets everyone at a
+    // closed workplace go in the same tick, so it could never hold. Use the layoff window.)
     for (const char* fn : {"landmark(", "workplace("}) {
       const std::string f(fn);
       if (s.compare(0, f.size(), f) != 0) continue;
@@ -279,6 +280,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
     if (within("fact.Death of self.partner within ", "partnerDiedWithin")) return true;
     if (within("fact.Birth in self.household within ", "householdBirthWithin")) return true;
     if (within("fact.Birth of self.child within ", "childBornWithin")) return true;
+    if (within("fact.Layoff of self within ", "laidOffWithin")) return true;
   }
   if (s == "today == self.birthday") {
     c.kind = EventCond::Truthy;
@@ -794,11 +796,12 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
         if (me)
           for (PersonId ch : me->children)
             if (w.today - w.person(ch).birthDay >= 0 && w.today - w.person(ch).birthDay <= Day(c.rhs)) r = true;
+      } else if (k == "laidOffWithin") {
+        r = me && me->laidOffOn != kNone && w.today - me->laidOffOn <= Day(c.rhs);
       } else if (k == "otherWasPreviousPartner") {
         const PersonId prev = previousSelf(w, soulOf(w, sc));
-        r = other && prev != kNone && (w.person(prev).partner == sc.other || w.person(prev).latePartner == sc.other);
-      } else if (k == "ownWorkplaceOpen") {
-        r = me && me->workplace != kNone && w.building(me->workplace).open;
+        if (!other || prev == kNone) return false; // nobody to ask about: never holds, negated or not
+        r = w.person(prev).partner == sc.other || w.person(prev).latePartner == sc.other;
       } else if (k == "placeExists" || k == "placeOpen" || k == "placeStage") {
         const BuildingId b = buildingNamed(w, c.rhsPath);
         if (b != kNone) {
@@ -824,7 +827,8 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
     }
     case EventCond::Truthy: {
       bool ok = true;
-      r = valueOf(w, sc, c.lhs, ok) != 0.0 && ok;
+      r = valueOf(w, sc, c.lhs, ok) != 0.0;
+      if (!ok) return false; // a value that can't be read never holds, negated or not
       break;
     }
     case EventCond::Compare: {
@@ -865,7 +869,12 @@ bool allHold(const World& w, const Scene& sc, const std::vector<EventCond>& cs) 
 // ---- casting {other} ------------------------------------------------------------
 
 bool castUnderstood(const std::string& d) {
-  static const char* keys[] = {"grandchild", "killer", "adult child", "late partner", "partner", "spouse", "classmate", "neighbor", "enemy", "friend", "crush",
+  if (d.compare(0, 10, "the killer") == 0 || d == "a grandchild" || d == "an adult child" ||
+      d.find("former partner of a past incarnation") != std::string::npos)
+    return true;
+  if (d.find("grandchild of") != std::string::npos || d.find("former partner") != std::string::npos)
+    return false; // someone else's grandchild, someone else's ex: not castable yet
+  static const char* keys[] = { "late partner", "partner", "spouse", "classmate", "neighbor", "enemy", "friend", "crush",
                                "someone you like", "coworker", "newborn sibling", "the deceased", "customer",
                                "clerk", "single adult", "new neighbor", "teenager"};
   for (const char* k : keys)
@@ -888,15 +897,23 @@ bool closeKin(const World& w, PersonId a, PersonId b) {
 
 PersonId castOther(World& w, PersonId self, const std::string& d) {
   const Person& me = w.person(self);
-  if (d.find("killer") != std::string::npos) return me.killedBy;
-  if (d.find("adult child") != std::string::npos) {
+  if (d.compare(0, 10, "the killer") == 0) return me.killedBy;
+  if (d.find("former partner of a past incarnation") != std::string::npos) {
+    // Your last life's partner, still alive and about.
+    const PersonId prev = previousSelf(w, me.soul);
+    if (prev == kNone) return kNone;
+    for (PersonId p : {w.person(prev).partner, w.person(prev).latePartner})
+      if (p != kNone && p != self && w.person(p).present()) return p;
+    return kNone;
+  }
+  if (d == "an adult child") {
     std::vector<PersonId> pool;
     for (PersonId ch : me.children)
       if (w.person(ch).present() && w.person(ch).ageYears(w.today) >= w.cfg.population.adultAge) pool.push_back(ch);
     if (pool.empty()) return kNone;
     return pool[size_t(w.rng.range(0, int(pool.size()) - 1))];
   }
-  if (d.find("grandchild") != std::string::npos) {
+  if (d == "a grandchild") {
     std::vector<PersonId> pool;
     for (PersonId ch : me.children)
       for (PersonId g : w.person(ch).children)
@@ -1309,7 +1326,10 @@ bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfi
     if (d.live && d.castOther.empty())
       for (const auto& ec : d.when)
         if (ec.lhs.compare(0, 6, "other.") == 0 || ec.lhs.find("->other") != std::string::npos ||
-            ec.lhs.find("other->") != std::string::npos) {
+            ec.lhs.find("other->") != std::string::npos || ec.lhs == "otherWasPreviousPartner" ||
+            ec.lhs == "otherIsGrandchild" || ec.lhs == "otherNotPartner" || ec.lhs == "otherIsPartner" ||
+            ec.lhs == "otherDiedWithin" || (ec.lhs == "workplaceIs" && !ec.list.empty() && ec.list[0] == "other") ||
+            (ec.kind == EventCond::InSet && ec.lhs == "other")) {
           d.live = false;
           d.notLiveWhy = "conditions on other, but no cast for other";
           break;
