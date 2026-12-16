@@ -87,6 +87,9 @@ class AgeMotion(unittest.TestCase):
         tool = find_tool()
         if not tool:
             self.skipTest("no built ihc_tool (set IHC_TOOL)")
+        sources = [os.path.join(REPO, "Libs", "Characters", "Tools", "main.cpp"), CPP_PATH]
+        if any(os.path.getmtime(tool) < os.path.getmtime(s) for s in sources if os.path.isfile(s)):
+            self.skipTest("ihc_tool is older than its sources (rebuild it)")
         doc = load_json()
         for k in doc["knots"]:
             out = json.loads(subprocess.check_output([tool, "motion", repr(k["ageYears"])], text=True))
