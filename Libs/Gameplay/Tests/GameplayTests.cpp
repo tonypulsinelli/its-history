@@ -811,6 +811,172 @@ static void shippedBeatsMatchConfig() {
 }
 #endif
 
+// --- QA edge-input sweep (QA-LF-GPL, 2026-12-16) ---------------------------------
+// Each of these hung, or let a NaN or a negative chance through, before the fix.
+
+static void fuzzClockHoursWrapAndValidate() {
+  const double inf = HUGE_VAL, nan = std::nan("");
+  GameplayConfig c = C();
+  c.clock.dawnHour = 1e300; // QA-LF-GPL-1: passed validate() and hung wrap24
+  CHECK(!validate(c).empty());
+  const SeasonClock big(c.clock); // the clock itself must not hang either
+  const ClockTime t = big.at(1000, 0.5);
+  CHECK(t.clockHour >= 0.0 && t.clockHour < 24.0);
+  c = C();
+  c.clock.dawnHour = 24.0;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.clock.dawnHour = nan;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.clock.wakeHour.adult = -1.0;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.clock.bedtimeHour.elder = inf;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.career.schoolStartHour = 1e300;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.career.workEndHour = 25.0;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.activities[0].hours = nan;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.activities[0].hours = 1e300;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.moodlets[0].hours = inf;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.pacing.calmHoursForSkip = nan;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.pacing.beatSeconds = -1.0;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.pacing.normalScale = nan;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.pacing.ultraMultiplier = inf;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.signs.markDaysBefore = nan;
+  CHECK(!validate(c).empty());
+  c = C();
+  c.milestones[0].age = nan;
+  CHECK(!validate(c).empty());
+
+  // Huge, negative and non-finite hours at runtime wrap into [0, 24).
+  const GameplayConfig d = C();
+  const SeasonClock clock(d.clock);
+  const ClockTime now = clock.at(0);
+  const double odd[] = {1e300, -1e300, 5.6e41, -1e-20, inf, -inf, nan, 48.0, -24.0};
+  for (double h : odd) {
+    const double u = clock.hoursUntil(now, h);
+    CHECK(u >= 0.0 && u < 24.0);
+    const double w = clock.hoursUntilWake(Stage::Adult, h);
+    CHECK(w >= 0.0 && w < 24.0);
+    (void)clock.isNight(Stage::Adult, h);
+    CHECK(std::isfinite(clock.simDayAtClockHour(3, h)));
+  }
+  // Ordinary hours still wrap exactly as before.
+  NEAR(clock.hoursUntil(now, 4.0), 23.0, 1e-12);
+  NEAR(clock.hoursUntil(now, 29.0), 0.0, 1e-12);
+  NEAR(clock.hoursUntilWake(Stage::Adult, 23.0), 7.5, 1e-12);
+}
+
+static void fuzzNeedsTickAndClamps() {
+  const GameplayConfig cfg = C();
+  const double inf = HUGE_VAL, nan = std::nan("");
+  Needs n;
+  const Needs before = n;
+  n.tick(cfg, Stage::Adult, nan);
+  n.tick(cfg, Stage::Adult, -5.0);
+  n.tick(cfg, Stage::Adult, -inf);
+  for (int i = 0; i < kNeedCount; ++i) CHECK(n.get(Need(i)) == before.get(Need(i)));
+  double total = 0.0;
+  for (double h : n.bandHours()) total += h;
+  CHECK(total == 0.0);
+
+  // QA-LF-GPL-3: an infinite tick used to hang; it now counts as kMaxTickHours.
+  n.addMoodlet(cfg, "thrilled");
+  n.tick(cfg, Stage::Adult, inf);
+  total = 0.0;
+  for (double h : n.bandHours()) total += h;
+  NEAR(total, Needs::kMaxTickHours, 1e-6);
+  CHECK(n.moodlets().empty());
+  for (int i = 0; i < kNeedCount; ++i) CHECK(n.get(Need(i)) >= 0.0 && n.get(Need(i)) <= 1.0);
+  Needs huge;
+  huge.tick(cfg, Stage::Child, 1e300, cfg.activity("play"));
+  for (int i = 0; i < kNeedCount; ++i) CHECK(std::isfinite(huge.get(Need(i))));
+
+  // A long settled tick lands where the step-by-step one does.
+  Needs a, b;
+  a.tick(cfg, Stage::Adult, 4000.0);
+  for (int i = 0; i < 4; ++i) b.tick(cfg, Stage::Adult, 1000.0 - 1e-6);
+  for (int i = 0; i < kNeedCount; ++i) NEAR(a.get(Need(i)), b.get(Need(i)), 1e-12);
+  NEAR(a.miserableShare(), b.miserableShare(), 1e-6);
+
+  // Needs.cpp:7: NaN no longer gets through the clamp.
+  Needs s;
+  s.set(Need::Fun, 0.4);
+  s.set(Need::Fun, nan);
+  CHECK(s.get(Need::Fun) == 0.4);
+  s.set(Need::Fun, inf);
+  CHECK(s.get(Need::Fun) == 1.0);
+  s.set(Need::Fun, -inf);
+  CHECK(s.get(Need::Fun) == 0.0);
+  ActivityDef bad;
+  bad.fun = nan;
+  Needs t;
+  t.tick(cfg, Stage::Adult, 2.0, &bad);
+  for (int i = 0; i < kNeedCount; ++i) CHECK(!std::isnan(t.get(Need(i))));
+  CHECK(!std::isnan(t.mood(cfg)));
+}
+
+static void fuzzCareerClampIsNanSafe() {
+  const GameplayConfig cfg = C();
+  const double nan = std::nan("");
+  SeasonInput in;
+  in.moodModifier = nan; // Career.cpp:7
+  const double p = seasonPerformance(cfg, in);
+  CHECK(p >= 0.0 && p <= 1.0);
+  const double e = educationMultiplier(cfg.career, nan);
+  CHECK(e == cfg.career.eduMultAtZero);
+}
+
+static void fuzzDareChanceShownIn01() {
+  const GameplayConfig cfg = C();
+  const DareDef* deadly = nullptr;
+  for (const DareDef& d : cfg.dares)
+    if (d.tier == "deadly") deadly = &d;
+  CHECK(deadly != nullptr);
+  if (!deadly) return;
+  const DareCheck neg = checkDare(cfg, *deadly, 30.0, 0, -0.25, true); // Health.cpp:19,25
+  CHECK(neg.deathChance == 0.0);
+  CHECK(neg.allowed);
+  const DareCheck nan = checkDare(cfg, *deadly, 30.0, 0, std::nan(""), true);
+  CHECK(nan.deathChance >= 0.0 && nan.deathChance <= 1.0);
+  CHECK(!nan.allowed);
+  const DareCheck over = checkDare(cfg, *deadly, 30.0, 0, 7.0, true);
+  CHECK(over.deathChance == 1.0);
+  CHECK(!over.allowed);
+  const DareCheck ok = checkDare(cfg, *deadly, 30.0, 0, 0.02, true);
+  CHECK(ok.deathChance == 0.02 && ok.allowed);
+}
+
+static void fuzzPickSkipIgnoresNan() {
+  const double nan = std::nan("");
+  std::vector<SkipTarget> t{{nan, "nan"}, {HUGE_VAL, "inf"}, {6.0, "School"}, {-HUGE_VAL, "past"}};
+  CHECK(pickSkip(4.0, t) == 2); // Pacing.cpp:52 used to pick the NaN target
+  CHECK(pickSkip(nan, t) == -1);
+  CHECK(pickSkip(7.0, t) == -1);
+  std::vector<SkipTarget> onlyNan{{nan, "nan"}};
+  CHECK(pickSkip(0.0, onlyNan) == -1);
+}
+
 int main(int argc, char** argv) {
   const TestCase tests[] = {
       {"enumOrdersMatchContracts", enumOrdersMatchContracts},
@@ -840,6 +1006,11 @@ int main(int argc, char** argv) {
       {"rollsAreStable", rollsAreStable},
       {"beatCards", beatCards},
       {"factMilestones", factMilestones},
+      {"fuzzClockHoursWrapAndValidate", fuzzClockHoursWrapAndValidate},
+      {"fuzzNeedsTickAndClamps", fuzzNeedsTickAndClamps},
+      {"fuzzCareerClampIsNanSafe", fuzzCareerClampIsNanSafe},
+      {"fuzzDareChanceShownIn01", fuzzDareChanceShownIn01},
+      {"fuzzPickSkipIgnoresNan", fuzzPickSkipIgnoresNan},
 #ifdef IHG_DATA_DIR
       {"shippedBeatsMatchConfig", shippedBeatsMatchConfig},
 #endif

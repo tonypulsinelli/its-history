@@ -6,6 +6,7 @@
 //   its_history_gameplay_proto --seed N        person seed for the day traces (default 1)
 #include "ItsHistoryGameplay/Gameplay.h"
 
+#include <cerrno>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -115,7 +116,18 @@ int main(int argc, char** argv) {
   bool dump = false;
   for (int i = 1; i < argc; ++i) {
     if (!std::strcmp(argv[i], "--dump-config")) dump = true;
-    else if (!std::strcmp(argv[i], "--seed") && i + 1 < argc) seed = std::strtoull(argv[++i], nullptr, 10);
+    else if (!std::strcmp(argv[i], "--seed") && i + 1 < argc) {
+      // Whole decimal number only, like the sim run (QA-LF-GPL): "abc" is not seed 0.
+      const char* v = argv[++i];
+      char* end = nullptr;
+      errno = 0;
+      const unsigned long long n = std::strtoull(v, &end, 10);
+      if (*v < '0' || *v > '9' || errno == ERANGE || *end != '\0') {
+        std::fprintf(stderr, "bad --seed %s\n", v);
+        return 2;
+      }
+      seed = uint64_t(n);
+    }
     else if (!std::strcmp(argv[i], "--config") && i + 1 < argc) {
       std::ifstream f(argv[++i], std::ios::binary);
       std::stringstream ss;

@@ -2,6 +2,7 @@
 
 #include "Json.h"
 
+#include <cmath>
 #include <cstring>
 
 namespace ihg {
@@ -434,9 +435,39 @@ std::string gameplayConfigToJson(const GameplayConfig& cfg) {
   return w.out;
 }
 
+// Clock-face hours: [0, 24), or [0, 24] for an end hour. NaN and inf fail.
+static bool clockHour(double h) { return h >= 0.0 && h < 24.0; }
+static bool endHour(double h) { return h >= 0.0 && h <= 24.0; }
+static bool finiteAtLeast0(double v) { return std::isfinite(v) && v >= 0.0; }
+static std::string perStageHours(const char* what, const PerStage& p) {
+  const double v[] = {p.infant, p.child, p.adolescent, p.adult, p.elder};
+  for (int i = 0; i < 5; ++i)
+    if (!clockHour(v[i])) return std::string(what) + "." + toString(Stage(i)) + " must be a clock hour in [0, 24)";
+  return "";
+}
+
 std::string validate(const GameplayConfig& c) {
   if (c.credit.find("Apoth/TP") == std::string::npos) return "credit must read Apoth/TP";
   if (c.clock.simDaysPerPlayedDay < 1) return "clock.simDaysPerPlayedDay must be >= 1";
+  // Every hour and time field is range-checked (QA-LF-GPL-1): a dawnHour of
+  // 1e300 used to pass here and then hang the clock.
+  if (!clockHour(c.clock.dawnHour)) return "clock.dawnHour must be a clock hour in [0, 24)";
+  {
+    std::string e = perStageHours("clock.bedtimeHour", c.clock.bedtimeHour);
+    if (e.empty()) e = perStageHours("clock.wakeHour", c.clock.wakeHour);
+    if (!e.empty()) return e;
+  }
+  if (!clockHour(c.career.schoolStartHour) || !endHour(c.career.schoolEndHour))
+    return "career: school hours must be clock hours (0..24)";
+  if (!clockHour(c.career.workStartHour) || !endHour(c.career.workEndHour))
+    return "career: work hours must be clock hours (0..24)";
+  for (const MoodletDef& ml : c.moodlets)
+    if (!(std::isfinite(ml.hours) && ml.hours > 0.0)) return "moodlet " + ml.id + ": hours must be > 0";
+  if (!finiteAtLeast0(c.pacing.calmHoursForSkip)) return "pacing.calmHoursForSkip must be >= 0";
+  if (!finiteAtLeast0(c.pacing.dawnCardSeconds) || !finiteAtLeast0(c.pacing.beatSeconds) ||
+      !finiteAtLeast0(c.pacing.milestoneSeconds))
+    return "pacing: card and moment seconds must be >= 0";
+  if (!finiteAtLeast0(c.signs.markDaysBefore)) return "signs.markDaysBefore must be >= 0";
   if (c.needs.size() != size_t(kNeedCount)) return "needs: exactly six, in Need order";
   for (int i = 0; i < kNeedCount; ++i)
     if (c.needs[size_t(i)].need != toString(Need(i)))
@@ -446,7 +477,7 @@ std::string validate(const GameplayConfig& c) {
   Stage st;
   for (const ActivityDef& a : c.activities) {
     if (!stageFromString(a.minStage, st)) return "activity " + a.id + ": unknown minStage " + a.minStage;
-    if (a.hours <= 0) return "activity " + a.id + ": hours must be > 0";
+    if (!(a.hours > 0.0 && a.hours <= 24.0)) return "activity " + a.id + ": hours must be in (0, 24]";
     if (a.simAction && a.autopilot) return "activity " + a.id + ": a sim action can't be on Autopilot";
     if (!a.moodlet.empty() && !c.moodlet(a.moodlet)) return "activity " + a.id + ": unknown moodlet " + a.moodlet;
   }
@@ -466,16 +497,19 @@ std::string validate(const GameplayConfig& c) {
       return "ladder " + l.workplace + ": needs " + std::to_string(c.career.levels) + " titles";
   for (const ChapterDef& ch : c.chapters)
     if (!stageFromString(ch.stage, st)) return "chapter: unknown stage " + ch.stage;
-  for (const MilestoneDef& m : c.milestones)
+  for (const MilestoneDef& m : c.milestones) {
     if (m.kind != "age" && m.kind != "event") return "milestone " + m.id + ": kind must be age or event";
+    if (!finiteAtLeast0(m.age)) return "milestone " + m.id + ": age must be >= 0";
+  }
   const MoodConfig& m = c.mood;
   if (!(m.miserableBelow < m.lowBelow && m.lowBelow < m.okayBelow && m.okayBelow < m.goodBelow))
     return "mood: band edges must increase";
   if (!(c.career.poorBelow < c.career.goodAtOrAbove)) return "career: poorBelow must be < goodAtOrAbove";
   if (c.career.levels < 1) return "career.levels must be >= 1";
-  if (c.pacing.fastMultiplier < 1 || c.pacing.ultraMultiplier < c.pacing.fastMultiplier)
+  if (!(c.pacing.fastMultiplier >= 1 && c.pacing.ultraMultiplier >= c.pacing.fastMultiplier &&
+        std::isfinite(c.pacing.ultraMultiplier)))
     return "pacing: need 1 <= fast <= ultra";
-  if (c.pacing.normalScale <= 0) return "pacing.normalScale must be > 0";
+  if (!(std::isfinite(c.pacing.normalScale) && c.pacing.normalScale > 0)) return "pacing.normalScale must be > 0";
   return "";
 }
 
