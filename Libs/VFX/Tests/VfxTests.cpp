@@ -336,6 +336,118 @@ static void testTimeSkip() {
   const Ambient a = evaluateAmbient(c, s);
   CHECK(a.total <= c.quality.budget);
   CHECK(a.fields[int(Kind::Leaves)].count > 0);
+  // Dying: particles thin, a few embers start to rise.
+  const TimeSkipLayer d0 = evaluateDying(c, 0.0, false), d1 = evaluateDying(c, 1.0, false);
+  CHECK(d0.ambientScale == 1.0 && d0.emberCount == 0);
+  CHECK(d1.ambientScale < 1.0 && d1.emberCount > 0 && d1.emberCount < c.timeSkip.emberCount);
+  CHECK(evaluateDying(c, 1.0, true).emberCount < d1.emberCount);
+}
+
+static void testDriftAndBreath() {
+  const Config& c = defaultConfig();
+  Scene s;
+  s.season = 3.5;
+  s.weather.snowCover = 0.8;
+  s.weather.wind = 0.9;
+  CHECK(evaluateAmbient(c, s).fields[int(Kind::Drift)].count > 100);
+  s.weather.snow = 0.5; // fresh snowfall: it's snowing, not drifting
+  CHECK(evaluateAmbient(c, s).fields[int(Kind::Drift)].count == 0);
+  s.weather.snow = 0.0;
+  s.weather.wind = 0.2;
+  CHECK(evaluateAmbient(c, s).fields[int(Kind::Drift)].count == 0);
+  // Breath: temperature when given, else winter / shoulder hours.
+  Scene b;
+  b.season = 1.5;
+  CHECK(evaluateAmbient(c, b).breath == 0.0);
+  b.season = 3.2;
+  CHECK(evaluateAmbient(c, b).breath == 1.0);
+  b.season = 2.2;
+  b.hour = 21.0;
+  CHECK(evaluateAmbient(c, b).breath > 0.0);
+  b.weather.hasAirTemp = true;
+  b.weather.airTempC = 12.0;
+  CHECK(evaluateAmbient(c, b).breath == 0.0);
+  b.weather.airTempC = -4.0;
+  CHECK(evaluateAmbient(c, b).breath == 1.0);
+  b.weather.airTempC = 3.5;
+  const double mid = evaluateAmbient(c, b).breath;
+  CHECK(mid > 0.0 && mid < 1.0);
+  std::vector<Puff> puffs;
+  int seen = 0;
+  for (int i = 0; i < 60; ++i) {
+    breathPuffs(c, 1.0, 42, i * 0.1, puffs);
+    for (const Puff& p : puffs) { CHECK(p.alpha <= c.breath.alpha + 1e-12); CHECK(p.x >= 0.0); CHECK(p.y == 0.0); CHECK(p.age >= 0.0); ++seen; }
+  }
+  CHECK(seen > 0);
+  breathPuffs(c, 0.0, 42, 1.0, puffs);
+  CHECK(puffs.empty());
+}
+
+static void testRobustAndSmooth() {
+  const Config& c = defaultConfig();
+  const double nan = std::nan(""), inf = HUGE_VAL;
+  Scene s;
+  s.season = nan; s.night = inf; s.ambientScale = inf; s.seasonBlur = nan; s.hour = nan;
+  s.weather.rain = nan; s.weather.wind = -inf; s.weather.windDirDeg = nan; s.weather.snowCover = nan;
+  s.weather.hasAirTemp = true; s.weather.airTempC = nan;
+  const Ambient a = evaluateAmbient(c, s);
+  CHECK(a.total >= 0 && a.total <= c.quality.budget);
+  for (int k = 0; k < kKindCount; ++k) CHECK(a.fields[k].count >= 0);
+  std::vector<Particle> ps;
+  evaluateField(c, Kind::Snow, 50, 1, nan, inf, nan, 0.0, nan, inf, ps);
+  for (const Particle& p : ps) CHECK(p.x == p.x && p.z == p.z);
+  EchoInput e; e.strength = 80; e.distanceCm = nan; e.timeSec = inf;
+  const EchoGlow g = evaluateEcho(c, e);
+  CHECK(g.intensity == g.intensity);
+  EchoInput e100, e900; e100.strength = 100; e900.strength = 900;
+  CHECK(evaluateEcho(c, e900).motesPerSec == evaluateEcho(c, e100).motesPerSec);
+  // Smoke: a small change in burn rate never moves an existing puff.
+  Smoke sm; sm.active = true; sm.use = 1.0; sm.riseCmPerSec = 100.0; sm.puffsPerSec = 2.0;
+  std::vector<Puff> p0, p1;
+  smokePuffs(c, sm, 9, 33.0, p0);
+  sm.puffsPerSec = 2.15;
+  smokePuffs(c, sm, 9, 33.0, p1);
+  int matched = 0;
+  for (const Puff& a0 : p0)
+    for (const Puff& b0 : p1)
+      if (a0.age == b0.age) { CHECK(a0.x == b0.x && a0.z == b0.z); ++matched; }
+  CHECK(matched == int(p0.size()));
+  // And puffs move continuously frame to frame.
+  smokePuffs(c, sm, 9, 33.0 + 1.0 / 60.0, p0);
+  int big = 0;
+  for (const Puff& a0 : p1) {
+    double best = 1e9;
+    for (const Puff& b0 : p0) { const double d = std::fabs(a0.z - b0.z) + std::fabs(a0.x - b0.x); best = d < best ? d : best; }
+    if (best > 20.0) ++big;
+  }
+  CHECK(big == 0);
+  // Night edges are eased: no step at 22:30.
+  uint64_t id = 0;
+  for (uint64_t i = 1; i < 1000 && !id; ++i) if (hasFireplace(c, i)) id = i;
+  SmokeInput m; m.buildingId = id; m.occupied = true; m.season = 3.5;
+  double prev = -1.0, maxStep = 0.0;
+  for (int i = 0; i <= 240; ++i) {
+    m.hour = 21.0 + i * (3.0 / 240.0);
+    const double u = evaluateSmoke(c, m).use;
+    if (prev >= 0.0) maxStep = std::fabs(u - prev) > maxStep ? std::fabs(u - prev) : maxStep;
+    prev = u;
+  }
+  CHECK(maxStep < 0.02);
+}
+
+static void testRainLean() {
+  const Config& c = defaultConfig();
+  std::vector<Particle> still, windy;
+  evaluateField(c, Kind::Rain, 200, 5, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0, still);
+  evaluateField(c, Kind::Rain, 200, 5, 3.0, 0.0, 0.0, 0.0, 0.0, 1.0, windy);
+  double maxStill = 0.0, maxWindy = 0.0;
+  for (const Particle& p : still) { CHECK(p.billboard); maxStill = std::fabs(p.roll) > maxStill ? std::fabs(p.roll) : maxStill; }
+  for (const Particle& p : windy) maxWindy = std::fabs(p.roll) > maxWindy ? std::fabs(p.roll) : maxWindy;
+  CHECK(maxStill == 0.0);
+  CHECK(maxWindy > 5.0 && maxWindy <= c.timeSkip.maxLeanDeg + 1e-9);
+  std::vector<Particle> leaves;
+  evaluateField(c, Kind::Leaves, 10, 5, 3.0, 0.0, 0.0, 0.0, 0.0, 1.0, leaves);
+  CHECK(!leaves.empty() && !leaves[0].billboard);
 }
 
 int main(int argc, char** argv) {
@@ -353,6 +465,9 @@ int main(int argc, char** argv) {
     {"echo", testEcho},
     {"smoke", testSmoke},
     {"time_skip", testTimeSkip},
+    {"rain_lean", testRainLean},
+    {"drift_and_breath", testDriftAndBreath},
+    {"robust_and_smooth", testRobustAndSmooth},
   };
   int ran = 0;
   for (const T& t : tests) {

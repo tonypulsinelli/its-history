@@ -66,6 +66,17 @@ if (IHG_SIM_RUN AND EXISTS "${IHG_ROOT}/Sim/Public/ItsHistory/Simulation.h")
   target_include_directories(its_history_gameplay_simrun PRIVATE ${IHG_ROOT}/Runner)
   target_link_libraries(its_history_gameplay_simrun PRIVATE its_history_gameplay ihg_sim)
   ihg_flags(its_history_gameplay_simrun)
+  # --economy (GPL-07) prices lots and kits with Build's own library and CSVs
+  # (read-only: Libs/Build and Data/Build belong to Build).
+  if (EXISTS "${IHG_ROOT}/Libs/Build/Public/ItsHistoryBuild/Edit.h")
+    file(GLOB IHG_BUILD_SOURCES CONFIGURE_DEPENDS ${IHG_ROOT}/Libs/Build/Private/*.cpp)
+    add_library(ihg_build STATIC ${IHG_BUILD_SOURCES})
+    target_include_directories(ihg_build PUBLIC ${IHG_ROOT}/Libs/Build/Public PRIVATE ${IHG_ROOT}/Libs/Build/Private)
+    ihg_flags(ihg_build)
+    target_link_libraries(its_history_gameplay_simrun PRIVATE ihg_build)
+    target_compile_definitions(its_history_gameplay_simrun PRIVATE IHG_WITH_BUILD=1
+      "IHG_BUILD_DATA_DIR=\"${IHG_ROOT}/Data/Build\"")
+  endif()
   # Determinism (each run played twice) and the wiring checks, one seed (~40 s).
   add_test(NAME gameplay_simrun COMMAND its_history_gameplay_simrun --seeds 1-1 --lives 2 --quiet --check)
   # Bad numbers exit 2 before any life is played (QA-LF-GPL: "abc" was seed 0,
@@ -80,4 +91,8 @@ if (IHG_SIM_RUN AND EXISTS "${IHG_ROOT}/Sim/Public/ItsHistory/Simulation.h")
              COMMAND ${CMAKE_COMMAND} -DEXE=$<TARGET_FILE:its_history_gameplay_simrun> "-DARGS=${bad}"
                      "-DMATCH=bad ${flag}" -P ${CMAKE_CURRENT_SOURCE_DIR}/Tests/ExpectExit2.cmake)
   endforeach()
+  # The economy read (GPL-07): prices from Data/Build, wealth and income by age.
+  if (TARGET ihg_build)
+    add_test(NAME gameplay_simrun_economy COMMAND its_history_gameplay_simrun --seeds 1-1 --lives 1 --style lean --economy --quiet)
+  endif()
 endif()

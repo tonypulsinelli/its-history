@@ -1,0 +1,197 @@
+{
+  "schema": "its-history/localization/pseudo_vectors@1",
+  "credit": "Apoth/TP",
+  "notes": "Pseudo-localization rules shared by Libs/Localization (C++) and Tools/Localization (Python). Both must produce exactly 'expected' for every case. Rules: Data/Localization/README.md and Docs/Studios/localization.md.",
+  "map": {
+    "a": "á",
+    "b": "b",
+    "c": "ç",
+    "d": "ð",
+    "e": "é",
+    "f": "ƒ",
+    "g": "ĝ",
+    "h": "ĥ",
+    "i": "í",
+    "j": "ĵ",
+    "k": "ķ",
+    "l": "ļ",
+    "m": "m",
+    "n": "ñ",
+    "o": "ö",
+    "p": "þ",
+    "q": "q",
+    "r": "ŕ",
+    "s": "š",
+    "t": "ŧ",
+    "u": "ü",
+    "v": "v",
+    "w": "ŵ",
+    "x": "x",
+    "y": "ý",
+    "z": "ž",
+    "A": "Á",
+    "B": "B",
+    "C": "Ç",
+    "D": "Ð",
+    "E": "É",
+    "F": "F",
+    "G": "Ĝ",
+    "H": "Ĥ",
+    "I": "Í",
+    "J": "Ĵ",
+    "K": "Ķ",
+    "L": "Ļ",
+    "M": "M",
+    "N": "Ñ",
+    "O": "Ö",
+    "P": "Þ",
+    "Q": "Q",
+    "R": "Ŕ",
+    "S": "Š",
+    "T": "Ŧ",
+    "U": "Ü",
+    "V": "V",
+    "W": "Ŵ",
+    "X": "X",
+    "Y": "Ý",
+    "Z": "Ž"
+  },
+  "cases": [
+    {
+      "source": "",
+      "expected": "[]"
+    },
+    {
+      "source": "Hello",
+      "expected": "[Ĥéļļö~~]"
+    },
+    {
+      "source": "Rest in peace",
+      "expected": "[Ŕéšŧ íñ þéáçé~~~~~~]"
+    },
+    {
+      "source": "It's History",
+      "expected": "[Íŧ'š Ĥíšŧöŕý~~~~~]"
+    },
+    {
+      "source": "Press any key to be born.",
+      "expected": "[Þŕéšš áñý ķéý ŧö bé böŕñ.~~~~~~~~]"
+    },
+    {
+      "source": "WELCOME TO MARROW FALLS. Drive slow, we know your mother.",
+      "expected": "[ŴÉĻÇÖMÉ ŦÖ MÁŔŔÖŴ FÁĻĻŠ. Ðŕívé šļöŵ, ŵé ķñöŵ ýöüŕ möŧĥéŕ.~~~~~~~~~~~~~~~~~~]"
+    },
+    {
+      "source": "The Marrow River drops twenty-six feet over the Falls, and the town has argued about the Falls ever since.",
+      "expected": "[Ŧĥé Máŕŕöŵ Ŕívéŕ ðŕöþš ŧŵéñŧý-šíx ƒééŧ övéŕ ŧĥé Fáļļš, áñð ŧĥé ŧöŵñ ĥáš áŕĝüéð áböüŧ ŧĥé Fáļļš évéŕ šíñçé.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]"
+    },
+    {
+      "source": "{name}",
+      "expected": "[{name}]"
+    },
+    {
+      "source": "Killed by {other}.",
+      "expected": "[Ķíļļéð bý {other}.~~~~~]"
+    },
+    {
+      "source": "{first} married {other_first}. St. Agnes, Saturday.",
+      "expected": "[{first} máŕŕíéð {other_first}. Šŧ. Áĝñéš, Šáŧüŕðáý.~~~~~~~~~~]"
+    },
+    {
+      "source": "{name}, {age}, DIES",
+      "expected": "[{name}, {age}, ÐÍÉŠ~~~~]"
+    },
+    {
+      "source": "{subject_g}|gender(He,She,They) died by suicide.",
+      "expected": "[{subject_g}|gender(Ĥé,Šĥé,Ŧĥéý) ðíéð bý šüíçíðé.~~~~~~~]"
+    },
+    {
+      "source": "I knew {name}. {subject_g}|gender(He,She,They) {deed}, and never once mentioned it after.",
+      "expected": "[Í ķñéŵ {name}. {subject_g}|gender(Ĥé,Šĥé,Ŧĥéý) {deed}, áñð ñévéŕ öñçé méñŧíöñéð íŧ áƒŧéŕ.~~~~~~~~~~~~~~~]"
+    },
+    {
+      "source": "Beloved by all who knew {subject_g}|gender(him,her,them)",
+      "expected": "[Béļövéð bý áļļ ŵĥö ķñéŵ {subject_g}|gender(ĥím,ĥéŕ,ŧĥém)~~~~~~~~~]"
+    },
+    {
+      "source": "{subject_g}|gender(\"He, at last\",\"She, at last\",\"They, at last\") rests.",
+      "expected": "[{subject_g}|gender(\"Ĥé, áŧ ļášŧ\",\"Šĥé, áŧ ļášŧ\",\"Ŧĥéý, áŧ ļášŧ\") ŕéšŧš.~~~~~~~~]"
+    },
+    {
+      "source": "{n}|plural(one=One year later.,other={n} years later.)",
+      "expected": "[{n}|plural(one=Öñé ýéáŕ ļáŧéŕ.,other={n} ýéáŕš ļáŧéŕ.)~~~~~~]"
+    },
+    {
+      "source": "{gap}|plural(zero=No time at all.,one=A year later. {first} is still here.,other=\"{gap} years later, and {first} is gone.\")",
+      "expected": "[{gap}|plural(zero=Ñö ŧímé áŧ áļļ.,one=Á ýéáŕ ļáŧéŕ. {first} íš šŧíļļ ĥéŕé.,other=\"{gap} ýéáŕš ļáŧéŕ, áñð {first} íš ĝöñé.\")~~~~~~~~~]"
+    },
+    {
+      "source": "{children_count}|plural(one=\"one child, {child}\",other=\"{children_count} children, among them {child}\")",
+      "expected": "[{children_count}|plural(one=\"öñé çĥíļð, {child}\",other=\"{children_count} çĥíļðŕéñ, ámöñĝ ŧĥém {child}\")~~~~~~~]"
+    },
+    {
+      "source": "You finished {n}|ordinal(one=st,two=nd,few=rd,other=th).",
+      "expected": "[Ýöü ƒíñíšĥéð {n}|ordinal(one=šŧ,two=ñð,few=ŕð,other=ŧĥ).~~~~~~~]"
+    },
+    {
+      "source": "{n}|plural(one=\"one {subject_g}|gender(son,daughter,child)\",other=\"{n} {subject_g}|gender(sons,daughters,children)\")",
+      "expected": "[{n}|plural(one=\"öñé {subject_g}|gender(šöñ,ðáüĝĥŧéŕ,çĥíļð)\",other=\"{n} {subject_g}|gender(šöñš,ðáüĝĥŧéŕš,çĥíļðŕéñ)\")~~~~~]"
+    },
+    {
+      "source": "Braces `{like this`} and a pipe `| and a backtick ``.",
+      "expected": "[Bŕáçéš `{ļíķé ŧĥíš`} áñð á þíþé `| áñð á báçķŧíçķ ``.~~~~~~~~~~~~~~~]"
+    },
+    {
+      "source": "`{name`} is not an arg.",
+      "expected": "[`{ñámé`} íš ñöŧ áñ áŕĝ.~~~~~~~]"
+    },
+    {
+      "source": "Café au lait, naïve über straße — 日本",
+      "expected": "[Çáƒé áü ļáíŧ, ñáïvé übéŕ šŧŕáßé — 日本~~~~~~~~~~~]"
+    },
+    {
+      "source": "Été à Marrow Falls",
+      "expected": "[Éŧé à Máŕŕöŵ Fáļļš~~~~~~~~]"
+    },
+    {
+      "source": "A game by {credit}",
+      "expected": "[Á ĝámé bý {credit}~~~~]"
+    },
+    {
+      "source": "A game by Apoth/TP",
+      "expected": "[Á ĝámé bý Apoth/TP~~~~~~~~]"
+    },
+    {
+      "source": "It's History. A game by Apoth/TP.",
+      "expected": "[Íŧ'š Ĥíšŧöŕý. Á ĝámé bý Apoth/TP.~~~~~~~~~~]"
+    },
+    {
+      "source": "Apoth/TP",
+      "expected": "[Apoth/TP~~~~]"
+    },
+    {
+      "source": "TOWN OF MARROW FALLS / REGISTER OF BIRTHS\n{slot_body}\n{slot_clerkNote}",
+      "expected": "[ŦÖŴÑ ÖF MÁŔŔÖŴ FÁĻĻŠ / ŔÉĜÍŠŦÉŔ ÖF BÍŔŦĤŠ\n{slot_body}\n{slot_clerkNote}~~~~~~~~~~~~~]"
+    },
+    {
+      "source": "Exactly twenty chars",
+      "expected": "[Éxáçŧļý ŧŵéñŧý çĥáŕš~~~~~~~~]"
+    },
+    {
+      "source": "Exactly twenty-one c.",
+      "expected": "[Éxáçŧļý ŧŵéñŧý-öñé ç.~~~~~~~]"
+    },
+    {
+      "source": "a \"quoted\" word, and a comma",
+      "expected": "[á \"qüöŧéð\" ŵöŕð, áñð á çömmá~~~~~~~~~]"
+    },
+    {
+      "source": "A stray } and | pipe, then an {unclosed brace",
+      "expected": "[Á šŧŕáý } áñð | þíþé, ŧĥéñ áñ {üñçļöšéð bŕáçé~~~~~~~~~~~~~~]"
+    },
+    {
+      "source": "{n}|plural(one=one,other=many",
+      "expected": "[{n}|plural(one=öñé,other=máñý~~]"
+    }
+  ]
+}

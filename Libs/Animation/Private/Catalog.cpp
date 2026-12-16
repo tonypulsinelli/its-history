@@ -51,6 +51,9 @@ bool parseStages(const std::string& s, StageMask& mask) {
   return mask != 0;
 }
 
+// strtod accepts "inf" and "nan"; catalog numbers must be ordinary values.
+bool finiteNum(double v) { return v == v && v < 1e9 && v > -1e9; }
+
 bool fail(std::string& error, const char* file, size_t lineNo, const std::string& why) {
   error = std::string(file) + ":" + std::to_string(lineNo + 1) + ": " + why;
   return false;
@@ -139,6 +142,7 @@ bool Catalog::loadAnimations(const std::string& csv, std::string& error) {
     else if (v[7] == "group") r.sync = Sync::Group;
     else return fail(error, f, i, "bad sync");
     r.durationS = std::strtod(v[8].c_str(), nullptr);
+    if (!finiteNum(r.durationS)) return fail(error, f, i, "duration must be a finite number");
     if (!(r.durationS > 0)) r.durationS = 1.0;
     if (index_.count(r.id)) return fail(error, f, i, "duplicate id " + r.id);
     index_[r.id] = rows_.size();
@@ -249,7 +253,10 @@ bool Catalog::loadGait(const std::string& csv, std::string& error) {
     g.walk = std::strtod(v[1].c_str(), nullptr);
     g.jog = std::strtod(v[2].c_str(), nullptr);
     g.run = std::strtod(v[3].c_str(), nullptr);
+    if (!finiteNum(g.walk) || !finiteNum(g.jog) || !finiteNum(g.run))
+      return fail(error, f, i, "speeds must be finite numbers");
     if (!(g.walk > 0)) return fail(error, f, i, "walk speed must be > 0");
+    if (g.jog < 0 || g.run < 0) return fail(error, f, i, "speeds must be >= 0");
     if (seen[int(s)]) return fail(error, f, i, "duplicate stage " + v[0]);
     seen[int(s)] = true;
     gait_[int(s)] = g;

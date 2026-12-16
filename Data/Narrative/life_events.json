@@ -44,7 +44,7 @@
       "stage": "Infant",
       "ageRange": [0, 1],
       "status": "proposal",
-      "trigger": { "when": ["self.ageDays <= 180", "landmark(st_agnes).stage <= Shabby", "self.household.flag.churchgoing"] },
+      "trigger": { "when": ["self.ageDays <= 180", "landmark(st_agnes).stage <= Shabby"] },
       "weight": 1.0,
       "cooldownYears": 99,
       "location": "st_agnes",
@@ -54,13 +54,13 @@
           "id": "inf_baptism_st_agnes_scream",
           "label": "Scream through the entire thing",
           "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
-          "resultText": "The reverend raises his voice to match. Nobody hears the name. Half the church has to ask after."
+          "resultText": "The reverend just gets louder. Nobody hears the name. Half the church has to ask after."
         },
         {
           "id": "inf_baptism_st_agnes_sleep",
           "label": "Sleep through it like a professional",
           "effects": { "affinity": { "value": 0.03, "with": "everyone_present" } },
-          "resultText": "Grandma Bell says that's an old soul, sleeping through water. She means it as a compliment. Probably."
+          "resultText": "An old woman in the second pew says that's an old soul, sleeping through water. It's meant as a compliment. Probably."
         },
         {
           "id": "inf_baptism_st_agnes_glasses",
@@ -72,7 +72,8 @@
           "resultText": "The glasses are baptized too. The reverend reads the rest from memory and gets two names wrong."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented",
+      "note": "Nothing in the sim or the data sets household.flag.churchgoing yet, so the flag was dropped: any family near a standing St. Agnes may baptize."
     },
     {
       "id": "inf_colic_grudge",
@@ -203,10 +204,10 @@
           "id": "inf_storm_outage_laugh",
           "label": "Laugh at the thunder",
           "effects": { "affinity": { "value": 0.05, "with": "household" } },
-          "resultText": "Grandpa declares {first} fearless. It becomes a family fact, the kind people bring up at your funeral."
+          "resultText": "Somebody at the window declares {first} fearless. It becomes a family fact, the kind people bring up at your funeral."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "inf_same_name",
@@ -475,7 +476,7 @@
           "resultText": "{other_first} goes. {other_first} comes back. Barely. You never dare anyone again, and you never say why."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "child_barrel_legend",
@@ -518,13 +519,13 @@
       "weight": 10.0,
       "cooldownYears": 99,
       "location": "home",
-      "text": "It's the night {first} turns seven. {He_She} dreams of Town Hall's basement and a page with {his_her} name on it, in handwriting nobody alive could have done.",
+      "text": "It's the night {first} turns seven, and the dream comes: Town Hall's basement, and a page with {his_her} name on it, in handwriting nobody alive could have done.",
       "choices": [
         {
           "id": "child_three_signs_watch",
           "label": "Beg to go to Town Hall first thing",
           "effects": { "unlock": "rare_events", "learn": ["legend_signs"] },
-          "resultText": "The archivist finds the Almanac, finds your page, and reads it to you twice. You make {him_her} read it a third time.",
+          "resultText": "The archivist finds the Almanac, finds your page, and reads it to you twice. You make the archivist read it a third time.",
           "simVerb": "readRecord(Almanac)"
         },
         {
@@ -556,9 +557,9 @@
       "stage": "Child",
       "ageRange": [6, 12],
       "status": "proposal",
-      "trigger": { "when": ["workplace(general_store).open", "self.flag.rentedTape"], "cast": { "other": "the Big Dipper clerk" } },
+      "trigger": { "when": ["workplace(general_store).open"], "cast": { "other": "the Big Dipper clerk" } },
       "weight": 1.0,
-      "cooldownYears": 3,
+      "cooldownYears": 99,
       "location": "general_store",
       "text": "The tape is called NIGHT OF THE PIKE and it is somewhere in the river. The Big Dipper's late fee is legendary and permanent.",
       "choices": [
@@ -581,7 +582,8 @@
           "resultText": "It is, in fact, under the couch in a house you'll never live in again. The fee is still running."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented",
+      "note": "Nothing sets self.flag.rentedTape, so the flag was dropped: the tape is rented and lost inside the event. Once a life."
     },
     {
       "id": "child_arcade_initials",
@@ -592,7 +594,7 @@
       "weight": 2.0,
       "cooldownYears": 99,
       "location": "falls_mall",
-      "text": "Starlight Arcade's high-score table still shows your old initials at number one. The machine has outlived you by {gap} years and two owners.",
+      "text": "Starlight Arcade's high-score table still shows your old initials at number one. The machine has outlived you, and two owners.",
       "choices": [
         {
           "id": "child_arcade_initials_beat",
@@ -627,7 +629,8 @@
           "resultText": "Some records should outlast their owners. You get a slushie instead."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "needs_sim",
+      "note": "Waits on the sim: no arcade or high-score table exists. Needs a record of a past self's score at Starlight Arcade (e.g. a Building fact written by a mall event) and a condition that finds it."
     },
     {
       "id": "child_sled_church_lane",
@@ -674,13 +677,13 @@
       "weight": 1.0,
       "cooldownYears": 4,
       "location": "home",
-      "text": "Mr. Biscuits the hamster has died of what Dad calls \"hamster reasons.\"",
+      "text": "Mr. Biscuits the hamster has died of what the grown-ups call \"hamster reasons.\"",
       "choices": [
         {
           "id": "child_hamster_funeral_full",
           "label": "Hold a full funeral with a eulogy",
           "effects": { "culture.memory": 0.001, "familiarity": { "value": 0.03, "with": "household" } },
-          "resultText": "Shoebox, popsicle-stick cross, a eulogy that runs long. Your father removes his cap. It's a real cap. It's a real funeral."
+          "resultText": "Shoebox, popsicle-stick cross, a eulogy that runs long. Somebody takes off a cap. It's a real cap. It's a real funeral."
         },
         {
           "id": "child_hamster_funeral_porch",
@@ -695,7 +698,7 @@
           "resultText": "Mom says they come back as other things, somewhere nearby. She has no idea how right she is."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "child_parents_fight",
@@ -778,7 +781,7 @@
           "id": "child_lemonade_stand_fair",
           "label": "Charge a fair price",
           "effects": { "wealth": 1, "culture.trust": 0.001 },
-          "resultText": "You make four dollars and a regular. The regular is the mayor. He tips in campaign buttons."
+          "resultText": "You make four dollars and a regular. The regular is the mayor, who tips in campaign buttons."
         },
         {
           "id": "child_lemonade_stand_coop",
@@ -793,16 +796,16 @@
           "resultText": "Free lemonade on Main Street. People talk about it for a week like you invented weather."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "implemented"
     },
     {
       "id": "child_payphone_prank",
       "stage": "Child",
       "ageRange": [8, 12],
       "status": "proposal",
-      "trigger": { "when": ["landmark(main_street).payphone.working"] },
+      "trigger": { "when": ["workplace(newspaper).open"] },
       "weight": 1.0,
-      "cooldownYears": 3,
+      "cooldownYears": 5,
       "location": "newspaper",
       "text": "The payphone outside the Courier still takes quarters. {first} has two quarters and no supervision.",
       "choices": [
@@ -832,7 +835,8 @@
           "resultText": "The quarter doesn't come back. The payphone has been doing this to kids since before your parents."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented",
+      "note": "The payphone isn't simulated; it works whenever the Courier is open."
     },
     {
       "id": "child_pike_derby",
@@ -867,7 +871,7 @@
           "resultText": "No trophy. But an old man on the bridge nods at you like you passed a test nobody told you about."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "child_halloween_locked",
@@ -1013,7 +1017,7 @@
           "resultText": "From the top you can see the whole town, and the whole town, it turns out, can see you."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "teen_first_job_big_dipper",
@@ -1091,7 +1095,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.summer", "landmark(quarry_lake).exists"] },
       "weight": 2.0,
-      "cooldownYears": 1,
+      "cooldownYears": 2,
       "location": "quarry_lake",
       "text": "Quarry Lake. NO SWIMMING, shot through in three places. Everybody's here, and the high ledge is waiting.",
       "choices": [
@@ -1119,7 +1123,7 @@
           "resultText": "Somebody has to. Every summer, somebody doesn't come back from Quarry Lake. It's never the one guarding the cooler."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "teen_bridge_initials",
@@ -1161,7 +1165,7 @@
           "resultText": "Don't what? You're not sure yet. Someone will read it later, someone who might be you."
         }
       ],
-      "simStatus": "needs_sim",
+      "simStatus": "implemented",
       "note": "Creates the trace that adult_old_initials_bridge finds in a later life."
     },
     {
@@ -1207,9 +1211,9 @@
       "status": "proposal",
       "trigger": { "when": ["landmark(tavern).open"] },
       "weight": 1.0,
-      "cooldownYears": 1,
+      "cooldownYears": 3,
       "location": "tavern",
-      "text": "{first} has a fake ID that says {he_she} is twenty-six and from a state nobody here has visited. The Undertow's door is open.",
+      "text": "{first} has a fake ID that says twenty-six, from a state nobody here has visited. The Undertow's door is open.",
       "choices": [
         {
           "id": "teen_fake_id_undertow_confident",
@@ -1221,7 +1225,7 @@
           "id": "teen_fake_id_undertow_coworker",
           "label": "Get spotted by your mom's coworker",
           "effects": { "affinity": { "value": -0.05, "with": "mother" } },
-          "resultText": "She doesn't say anything. She just buys you a soda and sits with you till your mom comes. Worse than yelling."
+          "resultText": "Not a word. Just a soda, and company till your mom comes. Worse than yelling."
         },
         {
           "id": "teen_fake_id_undertow_jukebox",
@@ -1230,8 +1234,7 @@
           "resultText": "Nothing on it is newer than the town's last good year. You pick the saddest one. The whole bar sings."
         }
       ],
-      "simStatus": "needs_sim",
-      "simNeeds": "Undertow as a place (not a sim workplace)"
+      "simStatus": "implemented"
     },
     {
       "id": "teen_rumor_about_you",
@@ -1269,7 +1272,7 @@
           "resultText": "It was {other_first}. Of course it was. You don't forget, and neither will your kids."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "implemented"
     },
     {
       "id": "teen_driving_test",
@@ -1383,7 +1386,7 @@
       "status": "decided",
       "trigger": { "when": ["self.workplace == sawmill", "workplace(sawmill).open"], "cast": { "other": "a coworker at the mill" } },
       "weight": 1.0,
-      "cooldownYears": 10,
+      "cooldownYears": 25,
       "location": "sawmill",
       "text": "The noon whistle is late. Then it isn't a whistle. A saw jumps its guide and {other_first} is under the log carriage.",
       "choices": [
@@ -1418,7 +1421,7 @@
         }
       ],
       "fact": { "factKind": "Town", "significance": 0.7, "text": "There was an accident at the mill" },
-      "simStatus": "needs_sim",
+      "simStatus": "implemented",
       "effectsOnFire": { "culture.fear": 0.004 }
     },
     {
@@ -1427,7 +1430,7 @@
       "ageRange": [18, 60],
       "status": "decided",
       "trigger": { "when": ["self.household.home on mill_road or river_street", "town.flood"] },
-      "weight": 1.0,
+      "weight": 20.0,
       "cooldownYears": 25,
       "location": "home",
       "text": "The river comes up Mill Road overnight like it was invited. It floods every thirty years and everyone acts surprised.",
@@ -1454,9 +1457,8 @@
           "resultText": "The Flats call you a traitor in the warm way. You still drive down for the fish fry."
         }
       ],
-      "fact": { "factKind": "Town", "significance": 0.8, "text": "The river flooded the Flats" },
-      "simStatus": "needs_sim",
-      "note": "town.json: Mill Road 'floods every thirty years.' Sim has no flood or weather event yet."
+      "simStatus": "implemented",
+      "note": "town.json: Mill Road 'floods every thirty years.' Runs on the sim's flood (town.flood, a rare outcome of a storm week) for households on Mill Road or River Street."
     },
     {
       "id": "adult_buy_house",
@@ -1510,10 +1512,7 @@
       "stage": "Adult",
       "ageRange": [18, 90],
       "status": "proposal",
-      "trigger": {
-        "when": ["attending wedding", "bride or groom lastName == 'Calloway'"],
-        "cast": { "other": "the Calloway being married" }
-      },
+      "trigger": { "when": ["wedding.attending", "wedding.family == 'Calloway'"], "cast": { "other": "the Calloway being married" } },
       "weight": 4.0,
       "cooldownYears": 2,
       "location": "st_agnes",
@@ -1527,10 +1526,7 @@
             "culture.romance": -0.002,
             "fact": { "factKind": "Town", "significance": 0.6, "text": "{name} objected at the Calloway wedding" }
           },
-          "resultText": [
-            "The wedding stops. People will argue for decades over whether you were right. One of you was.",
-            "You stand up and say it. The bride sits down. The groom looks at you like he's been waiting years for somebody to."
-          ]
+          "resultText": "You stand up and say it. {other_first} sits down. The wedding stops, and people will argue for decades over whether you were right. One of you was."
         },
         {
           "id": "adult_calloway_objection_joke",
@@ -1542,10 +1538,10 @@
           "id": "adult_calloway_objection_silent",
           "label": "Stay quiet and let someone else",
           "effects": {},
-          "resultText": "Someone in the back objects. It's the groom's mother. Tradition kept, and the reception is very tense."
+          "resultText": "Someone in the back objects. It's a Calloway. Tradition kept, and the reception is very tense."
         }
       ],
-      "simStatus": "needs_sim",
+      "simStatus": "implemented",
       "note": "Calloway family story in town.json: every Calloway wedding has had somebody object; one of them, in the end, was right."
     },
     {
@@ -1553,11 +1549,8 @@
       "stage": "Adult",
       "ageRange": [18, 75],
       "status": "decided",
-      "trigger": {
-        "when": ["self.partner != none", "!self.married", "wedding scheduled (romance.weddingChancePerYear)"],
-        "cast": { "other": "partner" }
-      },
-      "weight": 5.0,
+      "trigger": { "when": ["self.partner != none", "!self.married", "wedding.scheduled"], "cast": { "other": "partner" } },
+      "weight": 25.0,
       "cooldownYears": 99,
       "location": "st_agnes",
       "text": "St. Agnes, full. {other_first} at the end of the aisle. The organ finds its dead key on the first note and everyone pretends it's a choice.",
@@ -1584,8 +1577,8 @@
           "resultText": "Two witnesses, one judge, a truck honking on the deck above. Your families sulk. Your initials go up on the steel."
         }
       ],
-      "fact": { "factKind": "Wedding", "significance": 0.6, "text": "{name} married {other}" },
-      "simStatus": "partial"
+      "simStatus": "implemented",
+      "note": "Fires in the weeks before the day the sim has set (wedding.scheduled, romance.weddingDelayWeeks). The sim writes the Wedding fact itself when the couple marries, so the event writes none."
     },
     {
       "id": "adult_try_for_a_baby",
@@ -1628,14 +1621,14 @@
     {
       "id": "adult_baby_born",
       "stage": "Adult",
-      "ageRange": [18, 50],
+      "ageRange": [16, 70],
       "status": "decided",
       "trigger": {
-        "when": ["fact.Birth with self as parent today"],
+        "when": ["fact.Birth of self.child within 60 days"],
         "cast": { "other": "a clerk (the delivering nurse, a Bell if the family is present)" }
       },
       "weight": 10.0,
-      "cooldownYears": 0,
+      "cooldownYears": 0.2,
       "location": "clinic",
       "text": [
         "A baby, at the Falls Family Clinic, at four in the morning, delivered by a doctor who was supposed to be off this week.",
@@ -1646,24 +1639,24 @@
           "id": "adult_baby_born_grand",
           "label": "Name the baby after a grandparent",
           "effects": { "affinity": { "value": 0.05, "with": "household" }, "culture.memory": 0.001 },
-          "resultText": "{child}. A name with somebody already in it. The grandparent pretends to be fine about it and isn't, in the good way."
+          "resultText": "A name with somebody already in it. The grandparent pretends to be fine about it and isn't, in the good way."
         },
         {
           "id": "adult_baby_born_new",
           "label": "Pick a name nobody in town has",
           "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
-          "resultText": "{child}. The Courier spells it wrong twice. By the third baby announcement they've given up."
+          "resultText": "The Courier spells it wrong twice. By the third baby announcement in town, they've given up."
         },
         {
           "id": "adult_baby_born_bell",
           "label": "Let the old nurse name the baby",
           "effects": { "uncanny": 0.01, "affinity": { "value": 0.05, "with": "other" } },
-          "resultText": "She looks at {child} a long time before she says it. You don't ask why that name. You probably should."
+          "resultText": "The old nurse looks at the baby a long time before saying it. You don't ask why that name. You probably should."
         }
       ],
-      "fact": { "factKind": "Birth", "significance": 0.2, "text": "{child} was born to {name}" },
-      "simStatus": "partial",
-      "note": "Needs a parent-scoped window (SIM-09): a same-day condition rarely meets the weekly roll, and a household window would catch a parent's new baby."
+      "simStatus": "implemented",
+      "note": "fact.Birth of self.child within 60 days: the sim already writes the Birth fact, so the event adds none; {child} is the first living child, not the newborn, so the text doesn't name the baby.",
+      "alsoStages": ["Adolescent", "Elder"]
     },
     {
       "id": "adult_divorce",
@@ -1754,7 +1747,7 @@
       "status": "proposal",
       "trigger": { "when": ["self.workplace == newspaper", "week == last of year"] },
       "weight": 5.0,
-      "cooldownYears": 1,
+      "cooldownYears": 10,
       "location": "newspaper",
       "text": "The year-in-review issue: six stories, and this town will remember them as the only things that happened.",
       "choices": [
@@ -1768,7 +1761,7 @@
           "id": "adult_courier_year_review_wedding",
           "label": "Lead with a wedding",
           "effects": { "culture.romance": 0.002, "culture.memory": 0.001 },
-          "resultText": "The bride buys forty copies. The town decides it was a good year, mostly because you said so."
+          "resultText": "The newlyweds buy forty copies. The town decides it was a good year, mostly because you said so."
         },
         {
           "id": "adult_courier_year_review_kindness",
@@ -1777,20 +1770,17 @@
           "resultText": "Nobody buys extra copies. One person cuts it out and keeps it in a wallet until the wallet is buried with them."
         }
       ],
-      "simStatus": "needs_sim",
-      "note": "Sim prints legacy.maxNewspaperItemsPerYear items. This lets the player pick which one leads."
+      "simStatus": "implemented",
+      "note": "Sim prints legacy.maxNewspaperItemsPerYear items. This lets the player pick the year's tone; the choice doesn't reorder the sim's items."
     },
     {
       "id": "adult_undertow_fight",
       "stage": "Adult",
       "ageRange": [18, 60],
       "status": "proposal",
-      "trigger": {
-        "when": ["landmark(tavern).open", "enemy present at tavern"],
-        "cast": { "other": "an enemy (affinity <= social.enemyThreshold)" }
-      },
-      "weight": 1.5,
-      "cooldownYears": 1,
+      "trigger": { "when": ["landmark(tavern).open"], "cast": { "other": "an enemy (affinity <= social.enemyThreshold)" } },
+      "weight": 1.0,
+      "cooldownYears": 15,
       "location": "tavern",
       "text": "{other_first} is at the Undertow, at your end of the bar, on your stool, playing your song on the jukebox. On purpose.",
       "choices": [
@@ -1817,8 +1807,8 @@
           "resultText": "You drive home in a rage and sit in the car in the driveway till the song ends on the radio too."
         }
       ],
-      "simStatus": "needs_sim",
-      "simNeeds": "Undertow as a place (not a sim workplace)"
+      "simStatus": "implemented",
+      "note": "The sim has no one standing in a place, so the enemy is placed at the Undertow by the event itself."
     },
     {
       "id": "adult_shop_old_tape",
@@ -1850,8 +1840,8 @@
           "resultText": "Some of you was on there. Now the Pikes lose by twenty on it. Somehow that's fitting."
         }
       ],
-      "simStatus": "needs_sim",
-      "note": "Needs a Video record kind, or a Letter/Diary record flagged as a tape."
+      "simStatus": "partial",
+      "note": "Runs (self.workplace == workshop). The learn effect waits, and a Video record kind (or a Letter/Diary flagged as a tape) would let the tape exist in the world."
     },
     {
       "id": "adult_laid_off",
@@ -2012,7 +2002,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.summer", "town.event == 'founders_day'"], "cast": { "other": "the Whitlock speaker" } },
       "weight": 1.5,
-      "cooldownYears": 1,
+      "cooldownYears": 20,
       "location": "town_hall",
       "text": "Founders' Day picnic. A Whitlock gives the speech, the same one every Whitlock thinks they wrote.",
       "choices": [
@@ -2029,7 +2019,7 @@
             "affinity": { "value": -0.05, "with": "other" },
             "fact": { "factKind": "Insult", "significance": 0.3, "text": "{name} heckled the Founders' Day speech" }
           },
-          "resultText": "\"Marrow went over on a BET, Walt. Say the bet part.\" The Whitlocks write you down somewhere."
+          "resultText": "\"Marrow went over on a BET, {other_first}. Say the bet part.\" The Whitlocks write you down somewhere."
         },
         {
           "id": "adult_founders_day_salad",
@@ -2038,7 +2028,7 @@
           "resultText": "Twelve potato salads, twelve families, twelve grudges about mayonnaise. You eat all of them, diplomatically."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "adult_house_decay",
@@ -2077,12 +2067,9 @@
       "stage": "Adult",
       "ageRange": [18, 60],
       "status": "proposal",
-      "trigger": {
-        "when": ["season.summer", "someone drowning at quarry_lake", "self present"],
-        "cast": { "other": "a teenager in danger" }
-      },
-      "weight": 1.0,
-      "cooldownYears": 10,
+      "trigger": { "when": ["season.summer", "landmark(quarry_lake).exists"], "cast": { "other": "a teenager in danger" } },
+      "weight": 0.25,
+      "cooldownYears": 99,
       "location": "quarry_lake",
       "text": "A kid has gone under at Quarry Lake and hasn't come up. Everyone on the rocks is looking at everyone else.",
       "choices": [
@@ -2112,7 +2099,8 @@
           "resultText": "The payphone works. The ambulance comes. Too slow or not, you'll never be sure, and neither will the town."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented",
+      "note": "The sim has no drowning in progress; the event stages it with a teenager the player knows (cast 'teenager': 13 to 17). The dive's risk is rolled by the sim."
     },
     {
       "id": "adult_mall_closing",
@@ -2147,7 +2135,7 @@
           "resultText": "It clinks on concrete. The janitor laughs, then stops sweeping for a second, then makes one too."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "implemented"
     },
     {
       "id": "adult_new_neighbors",
@@ -2183,31 +2171,28 @@
           "resultText": "It takes a week and most of a ham. The dog now loves you more than its owners, which is a problem for later."
         }
       ],
-      "simStatus": "needs_sim",
-      "note": "Waits on the sim: a fact.MovedIn of other within N days condition (MovedIn facts already exist in Town.cpp) and a 'new neighbor' cast that picks a recent arrival next door. Without them it fires every two years about people you've known for decades."
+      "simStatus": "implemented",
+      "note": "Runs on fact.MovedIn of other within 60 days and the 'new neighbor' cast: a grown-up of a household that moved in next door lately."
     },
     {
       "id": "pl_old_house",
       "stage": "Adult",
       "ageRange": [6, 105],
       "status": "decided",
-      "trigger": {
-        "when": ["soul.lives >= 2", "building B in soul.homes", "B.stage != EmptyLot", "self.household.home != B"],
-        "cast": { "other": "the current occupant" }
-      },
-      "weight": 3.0,
-      "cooldownYears": 5,
+      "trigger": { "when": ["soul.lives >= 2", "soul.homes.standingElsewhere >= 1"], "cast": { "other": "the current occupant" } },
+      "weight": 1.5,
+      "cooldownYears": 35,
       "location": "home",
       "text": [
-        "The house at {house} has a new porch, a satellite dish and a garden gnome. The front step still dips where you wore it down.",
-        "You walk past {house} on the way to somewhere else, and your feet slow down without asking you."
+        "Your old house has a new porch, a satellite dish and a garden gnome. {other_first} lives there now. The front step still dips where you wore it down.",
+        "You walk past your old house on the way to somewhere else, and your feet slow down without asking you."
       ],
       "choices": [
         {
           "id": "pl_old_house_walk",
           "label": "Keep walking",
           "effects": {},
-          "resultText": "It's somebody else's house. It's been somebody else's house for {gap} years. You keep walking. It takes effort."
+          "resultText": "It's somebody else's house. It's been somebody else's house since before you were born. You keep walking. It takes effort."
         },
         {
           "id": "pl_old_house_look",
@@ -2225,11 +2210,12 @@
       "simStatus": "partial",
       "alsoStages": ["Child", "Adolescent", "Elder"],
       "textByBuildingStage": {
-        "Worn": "{house} needs paint. So did it when you lived there. Some things you take with you; some you leave on the siding.",
-        "Shabby": "{house} has plywood on one window and your rosebush gone wild along the fence. The roses didn't wait for you.",
-        "Derelict": "{house} is empty. The door's open a crack. Inside you can see the wallpaper you chose, peeling like a sunburn.",
-        "Ruin": "Two walls of {house} and a chimney. A tree is growing where the kitchen was. It's a good tree."
-      }
+        "Worn": "Your old house needs paint. So did it when you lived there. Some things you take with you; some you leave on the siding.",
+        "Shabby": "Your old house has plywood on one window and your rosebush gone wild along the fence. The roses didn't wait for you.",
+        "Derelict": "Your old house looks empty, though {other_first} still gets mail there. Through the window you can see the wallpaper you chose, peeling like a sunburn.",
+        "Ruin": "Your old house is two walls and a chimney, and somehow {other_first} still calls it home. A tree is growing where the kitchen was. It's a good tree."
+      },
+      "note": "Runs on soul.homes.standingElsewhere and the 'current occupant' cast (a grown-up living in a past self's house, still standing). The sim renders {house} as the player's own home, so the text says 'your old house'. textByBuildingStage is for the game layer; the sim prints the plain text."
     },
     {
       "id": "pl_former_spouse_looks",
@@ -2318,26 +2304,21 @@
       "alsoStages": ["Child", "Adolescent", "Elder"],
       "textVariants": {
         "warningCarved": "Under the Iron Bridge, old letters in old steel: DON'T. You carved that. You still don't know what you meant."
-      }
+      },
+      "note": "Waits on the sim: no condition finds a fact by a past self. Needs e.g. any(fact ever, kind in [Building], actors contains a past self, text has 'under the Iron Bridge'); teen_bridge_initials already writes those facts."
     },
     {
       "id": "pl_headstone",
       "stage": "Adult",
       "ageRange": [6, 105],
       "status": "decided",
-      "trigger": {
-        "when": [
-          "soul.incarnations.size >= 2",
-          "a Headstone record whose subject is a past incarnation (Record::subject in soul.incarnations, not soul.current) and !record.destroyed",
-          "record.condition >= knowledge.recordLegibleBelowCondition"
-        ]
-      },
-      "weight": 4.0,
-      "cooldownYears": 10,
+      "trigger": { "when": ["soul.lives >= 2", "soul.pastHeadstones.legible >= 1"] },
+      "weight": 2.0,
+      "cooldownYears": 35,
       "location": "cemetery",
       "text": [
         "Your old headstone leans a little toward the Falls, like it's still trying to see.",
-        "There it is, halfway down the bluff: {name}, {born} to {died}. Somebody's been mowing around it. Somebody hasn't."
+        "There it is, halfway down the bluff: your old name and two dates you remember differently. Somebody's been mowing around it. Somebody hasn't."
       ],
       "choices": [
         {
@@ -2362,7 +2343,7 @@
       "simStatus": "partial",
       "alsoStages": ["Child", "Adolescent", "Elder"],
       "textVariants": { "defaced": "Your old stone has a word scratched into it. You can guess who did it. You can't say how you'd know." },
-      "note": "PlayerApi::visitHeadstone (implemented) grants Here Lies Me for any past self's stone that is not destroyed, and inks its facts when record.condition >= knowledge.recordLegibleBelowCondition. The event director, its choices and the defaced variant are the game layer."
+      "note": "Runs on soul.pastHeadstones.legible. Still waiting: achievementProgress and learn (PlayerApi::visitHeadstone grants Here Lies Me and inks the stone's facts when the player visits it), and the defaced variant (game layer)."
     },
     {
       "id": "pl_dead_letter",
@@ -2411,13 +2392,13 @@
       "ageRange": [8, 105],
       "status": "decided",
       "trigger": {
-        "when": ["soul.lives >= 2", "teller holds a memory of soul.previous", "hearStory(teller, soul.previous).wrong"],
+        "when": ["soul.lives >= 2", "other.memoryOf(soul.previous).wrong"],
         "cast": { "teller": "an NPC holding a memory of a past incarnation", "other": "the teller" }
       },
       "weight": 3.0,
       "cooldownYears": 3,
       "location": "pike_bridge",
-      "text": "On the Iron Bridge, {teller} is telling a bunch of kids a story about {name}, who died before you were born. {teller} has it completely wrong.",
+      "text": "On the Iron Bridge, {teller} is telling a bunch of kids a story about somebody who died before you were born. It's about you. {teller} has it completely wrong.",
       "choices": [
         {
           "id": "pl_wrong_story_correct",
@@ -2426,7 +2407,11 @@
             "uncanny": 0.08,
             "affinity": { "value": -0.03, "with": "other" },
             "achievementProgress": { "achievement": "Wrong About Me", "amount": 1 },
-            "fact": { "factKind": "Slip", "significance": 0.4, "text": "{player} corrected a story about {name} on the Iron Bridge" }
+            "fact": {
+              "factKind": "Slip",
+              "significance": 0.4,
+              "text": "{name} corrected an old story on the Iron Bridge, about someone long dead"
+            }
           },
           "resultText": "\"And how would you know?\" says {teller}. You don't have an answer that isn't the truth."
         },
@@ -2448,7 +2433,7 @@
       ],
       "simStatus": "partial",
       "alsoStages": ["Child", "Adolescent", "Elder"],
-      "note": "The sim has the feature, but the life-event director can't read these conditions or this cast yet, so the scene waits (QA-18; asked Sim)."
+      "note": "Runs on the teller cast and other.memoryOf(soul.previous).wrong (tellStory's rule). achievementProgress still waits; Wrong About Me is granted by the hearStory hook."
     },
     {
       "id": "pl_older_descendant",
@@ -2898,7 +2883,7 @@
           "id": "adult_anniversary_diner",
           "label": "Book the window booth at Lucky's",
           "effects": { "affinity": { "value": 0.07, "dir": "both" }, "wealth": -12 },
-          "resultText": "Same booth as the first date. Same pie. The waitress pretends to remember you, which is the kindest thing anyone does all year."
+          "resultText": "Same booth as the first date. Same pie. The server pretends to remember you, which is the kindest thing anyone does all year."
         },
         {
           "id": "adult_anniversary_falls",
@@ -2999,9 +2984,9 @@
     {
       "id": "elder_retirement",
       "stage": "Elder",
-      "ageRange": [61, 75],
+      "ageRange": [64, 75],
       "status": "decided",
-      "trigger": { "when": ["self.age >= population.retireAge", "self.workplace != none"] },
+      "trigger": { "when": ["self.age >= 64", "self.workplace != none"] },
       "weight": 5.0,
       "cooldownYears": 99,
       "location": "lucky_diner",
@@ -3034,7 +3019,8 @@
         }
       ],
       "fact": { "factKind": "Town", "significance": 0.3, "text": "{name} retired from {job}" },
-      "simStatus": "partial"
+      "simStatus": "partial",
+      "note": "64 stands for population.retireAge - 1 (the grammar has no arithmetic); change it if retireAge changes."
     },
     {
       "id": "elder_write_will",
@@ -3100,7 +3086,7 @@
       "choices": [
         {
           "id": "elder_choose_epitaph_meant",
-          "label": "HERE LIES {name}. {He_She} MEANT WELL.",
+          "label": "Here lies {name}. Meant well.",
           "effects": { "record": { "recordKind": "Headstone", "template": "{He_She} meant well." } },
           "resultText": "The stonecutter says it's honest. Honest has been paid for before."
         },
@@ -3165,7 +3151,7 @@
       "stage": "Elder",
       "ageRange": [65, 105],
       "status": "proposal",
-      "trigger": { "when": ["a regular of the Lucky's window booth died this year"], "cast": { "other": "an elderly friend" } },
+      "trigger": { "when": ["workplace(lucky_diner).open", "other.age >= population.elderAge"], "cast": { "other": "an elderly friend" } },
       "weight": 1.5,
       "cooldownYears": 99,
       "location": "lucky_diner",
@@ -3190,7 +3176,8 @@
           "resultText": "The counter is for people who still have somewhere to be. You'd like to be one of those a little longer."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented",
+      "note": "The death that opens the seat is anyone's in town: the sim doesn't keep who sits in the booth. Once a life."
     },
     {
       "id": "elder_dead_letter",
@@ -3258,23 +3245,23 @@
           "id": "elder_last_of_class_names",
           "label": "Read every name aloud",
           "effects": { "culture.memory": 0.002, "affinity": { "value": 0.05, "with": "everyone_present" } },
-          "resultText": "The whole food court goes quiet for the roll call. A security guard takes his cap off at the end."
+          "resultText": "The whole food court goes quiet for the roll call. A security guard takes off the uniform cap at the end."
         },
         {
           "id": "elder_last_of_class_toast",
           "label": "Toast the empty chairs",
           "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
-          "resultText": "Coffee, raised to nobody. The kid with the mop raises the mop. He's off the clock in five minutes and doesn't have to."
+          "resultText": "Coffee, raised to nobody. The kid with the mop raises the mop, five minutes from the end of the shift, and doesn't have to."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "elder_widowed",
       "stage": "Elder",
-      "ageRange": [61, 105],
+      "ageRange": [45, 105],
       "status": "decided",
-      "trigger": { "when": ["fact.Death of self.partner within 30 days"], "cast": { "other": "the late partner" } },
+      "trigger": { "when": ["fact.Death of self.partner within 120 days"], "cast": { "other": "the late partner" } },
       "weight": 10.0,
       "cooldownYears": 99,
       "location": "home",
@@ -3302,7 +3289,8 @@
           "resultText": "Same rock, same sunset. You bring two sodas out of habit and open both. The second one goes in the lake, for the principle of it."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "partial",
+      "alsoStages": ["Adult"]
     },
     {
       "id": "elder_car_keys",
@@ -3525,7 +3513,7 @@
       "cooldownYears": 0,
       "location": "home",
       "text": [
-        "The house is full, or it isn't. {first} has lived {age} years, and the clock on the wall has been wrong for most of them.",
+        "The house is full, or it isn't. {first} made it to {age}, and the clock on the wall has been wrong for most of them.",
         "{first} is very old and very tired and, for the first time in years, not in any hurry."
       ],
       "choices": [
@@ -4079,7 +4067,7 @@
       "location": "home",
       "text": [
         "A clerk from Town Hall stands in the front room holding a deed made out to a baby. The baby is {first}. The family looks at the deed, then at you, then at the deed.",
-        "Under the will of somebody who lived here and died {gap} years ago, {house} now belongs to {first}, who can't hold up {his_her} own head."
+        "Under the will of somebody who lived here and died before {first} was born, {house} now belongs to {first}, who can't hold up {his_her} own head."
       ],
       "choices": [
         {
@@ -4101,8 +4089,8 @@
           "resultText": "The crack is longer now. It goes all the way to the light. You meant to fix that. Now it's your problem again, legally."
         }
       ],
-      "simStatus": "needs_sim",
-      "note": "Needs condition soul.lastCausalRule == your_own_heir (Soul::lastCausalRule as a text compare, like cause). The deed and the Building fact already exist in the sim (incarnate() writes them when the heir loop fires); this scene dresses that moment."
+      "simStatus": "implemented",
+      "note": "soul.lastCausalRule == your_own_heir now compiles (#129). The deed and Building fact are written by the sim's incarnate(); this scene dresses that moment."
     },
     {
       "id": "pl_heir_house_after_gap",
@@ -4204,7 +4192,7 @@
           "label": "Correct the story",
           "effects": {
             "uncanny": 0.05,
-            "fact": { "factKind": "Slip", "significance": 0.25, "text": "{name} corrected a family story from before {he_she} was born" }
+            "fact": { "factKind": "Slip", "significance": 0.25, "text": "{name} corrected a family story from before {his_her} birth" }
           },
           "resultText": "'It wasn't a bear. It was a raccoon, and it was in the pantry.' The table goes quiet. Somebody passes the potatoes very slowly."
         }
@@ -4253,7 +4241,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "Needs condition soul.previous.will.legible: the previous self's Person::willRecord exists, is not destroyed and is above knowledge.recordLegibleBelowCondition (mirrors soul.previous.headstone.legible). learn record:will waits on the learn effect like every other learn."
+      "note": "Waits on the sim: soul.previous.will.legible runs, but soul.previous.will.has(<clause>, <role>) only matches clauses with a beneficiary, and first_child_born_in_house never has one (WillClause::beneficiary stays none). Needs a one-argument soul.previous.will.has(first_child_born_in_house). learn record:will waits on the learn effect."
     },
     {
       "id": "pl_heir_meet_the_other_heir",
@@ -4336,7 +4324,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "Needs condition soul.lastCausalRule == haunting and the cast 'the one a past incarnation died hating' (the enemy the Haunting rule used, kept on the Soul after incarnate() clears the RebirthPlan). The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
     },
     {
       "id": "pl_haunt_left_nothing",
@@ -4381,7 +4369,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "Needs soul.lastCausalRule == haunting, the enemy cast, and soul.previous.will.has(to_enemy_nothing, other): the previous self's legible will carries to_enemy_nothing naming the cast person."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
     },
     {
       "id": "pl_haunt_dinner_story",
@@ -4411,7 +4399,7 @@
             "fact": {
               "factKind": "Slip",
               "significance": 0.35,
-              "text": "{name}, age {age}, corrected {other}'s story about a feud from before {he_she} was born"
+              "text": "{name}, age {age}, corrected {other}'s story about a feud from before {his_her} birth"
             }
           },
           "resultText": "'The fence was a foot over. Everybody knew.' Silence. {other_first} puts down the fork and looks at you a long time. They never tell that story again."
@@ -4430,7 +4418,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "The memoryOf condition is live today; it needs soul.lastCausalRule == haunting and the enemy cast. The feud is told aloud here, so it becomes hearsay ink for later lines."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
     },
     {
       "id": "pl_haunt_stone",
@@ -4471,7 +4459,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "soul.previous.headstone.legible is live today; needs soul.lastCausalRule == haunting and the enemy cast."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
     },
     {
       "id": "pl_haunt_sunday_pie",
@@ -4516,7 +4504,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "other.age >= population.elderAge is live today; needs soul.lastCausalRule == haunting and the enemy cast. Lucky's Diner has a sim building (Diner)."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy. Its learn effect waits too."
     },
     {
       "id": "pl_haunt_eulogy",
@@ -4554,7 +4542,1261 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "fact.Death of other within 30 days is live today. Needs soul.lastCausalRule == haunting, and the enemy cast must also resolve when the enemy has just died (today's keyword casts take only people who are present). Never names the cause: if the death was a suicide the game's funeral copy uses the bySuicide lines."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy. Never names the cause: if the death was a suicide, the game's funeral copy uses the bySuicide lines."
+    },
+    {
+      "id": "adult_leaving_home",
+      "stage": "Adult",
+      "ageRange": [18, 22],
+      "status": "proposal",
+      "trigger": { "when": ["!self.flag.leftHome", "self.household.members.count >= 3", "self.partner == none", "!self.married"] },
+      "weight": 5.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": [
+        "Every box in {house} that says KITCHEN is full of your stuff. The family is being very normal about it. Too normal.",
+        "You've found a place. It's small, it smells like the last tenant's cigarettes, and it's yours. Now you have to say so at dinner.",
+        "Somebody has to tell the family you're moving out. The car is already packed, which makes it harder to pretend it's a discussion."
+      ],
+      "choices": [
+        {
+          "id": "adult_leaving_home_car",
+          "label": "Load the car and go tonight",
+          "effects": { "familiarity": { "value": -0.03, "with": "household" }, "wealth": -15 },
+          "resultText": "You make it in two trips. The second time you come back for the lamp, somebody has already turned your room into a sewing room.",
+          "setsFlag": "leftHome"
+        },
+        {
+          "id": "adult_leaving_home_slow",
+          "label": "Move one box a week",
+          "effects": { "affinity": { "value": 0.04, "with": "household" } },
+          "resultText": "It takes all summer. Nobody says it, but everyone likes it this way. The last box is mostly tapes.",
+          "setsFlag": "leftHome"
+        },
+        {
+          "id": "adult_leaving_home_stay",
+          "label": "Stay one more year. Rent is high.",
+          "effects": { "wealth": 20, "affinity": { "value": -0.02, "with": "household" } },
+          "resultText": "You save money. You also hear the phrase 'under my roof' more than any grown person should."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_first_week_job",
+      "stage": "Adult",
+      "ageRange": [18, 24],
+      "status": "proposal",
+      "trigger": { "when": ["self.workplace != none"], "cast": { "other": "a coworker" } },
+      "weight": 3.0,
+      "cooldownYears": 99,
+      "location": "any",
+      "text": [
+        "First week at {job}. Your name tag is spelled wrong and {other_first} is the only one who has told you where the bathroom is.",
+        "Day three at {job}. You still don't know where anything goes. {other_first} keeps saying 'you'll get it', which is not the same as showing you."
+      ],
+      "choices": [
+        {
+          "id": "adult_first_week_job_ask",
+          "label": "Ask {other_first} every question you have",
+          "effects": { "affinity": { "value": 0.05 }, "familiarity": { "value": 0.05, "dir": "both" }, "education": 0.01 },
+          "resultText": "{other_first} answers all of them, then buys you a coffee from the machine that takes nickels. You owe them, and you both know it."
+        },
+        {
+          "id": "adult_first_week_job_fake",
+          "label": "Act like you know what you're doing",
+          "effects": { "education": 0.01 },
+          "resultText": "By Friday you actually do, mostly. Nobody finds the thing you broke on Tuesday. Not yet."
+        },
+        {
+          "id": "adult_first_week_job_early",
+          "label": "Show up early every single day",
+          "effects": { "wealth": 5, "affinity": { "value": 0.02, "with": "everyone_present" } },
+          "resultText": "The manager notices. So does everyone else, who now have to show up early too. They notice that more."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_roommates",
+      "stage": "Adult",
+      "ageRange": [18, 25],
+      "status": "proposal",
+      "trigger": {
+        "when": ["!self.flag.leftHome", "other.age within 5 of self.age", "self.partner == none", "!self.married"],
+        "cast": { "other": "a friend" }
+      },
+      "weight": 4.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": [
+        "{other_first} found a two-bedroom over the laundromat on River Street. The rent is fine if you split it. The floor is slanted if you put a marble on it.",
+        "{other_first} needs a roommate by the first of the month and is asking you with the face of someone who has already asked four people."
+      ],
+      "choices": [
+        {
+          "id": "adult_roommates_yes",
+          "label": "Move in with {other_first}",
+          "effects": { "affinity": { "value": 0.06, "dir": "both" }, "familiarity": { "value": 0.08, "dir": "both" }, "wealth": -10 },
+          "resultText": "There's a chore wheel for a week. Then there's a sink. You learn everything about {other_first}, including things you didn't need.",
+          "setsFlag": "leftHome"
+        },
+        {
+          "id": "adult_roommates_rules",
+          "label": "Move in, but write the house rules first",
+          "effects": {
+            "affinity": { "value": 0.02, "dir": "both" },
+            "familiarity": { "value": 0.05, "dir": "both" },
+            "record": {
+              "recordKind": "Diary",
+              "template": "Rules for the apartment, agreed by {first} and {other_first}: label your food. No band practice after ten. Whoever kills the spider gets the good towel."
+            }
+          },
+          "resultText": "Three pages, signed by both of you. It's taped to the fridge for years, getting yellower, never once obeyed.",
+          "setsFlag": "leftHome"
+        },
+        {
+          "id": "adult_roommates_no",
+          "label": "Say you need your own space",
+          "effects": { "affinity": { "value": -0.03 } },
+          "resultText": "{other_first} finds someone else in a week. You hear the parties through the Main Street windows on your way home."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_friends_wedding",
+      "stage": "Adult",
+      "ageRange": [19, 32],
+      "status": "proposal",
+      "trigger": {
+        "when": ["other.partner != none", "!other.married", "other.age within 6 of self.age", "self.partner == none"],
+        "cast": { "other": "a friend" }
+      },
+      "weight": 2.0,
+      "cooldownYears": 7,
+      "location": "st_agnes",
+      "text": [
+        "{other_first} is getting married at St. Agnes and you are on the list. Plus nobody. The reply card has a box for chicken or fish.",
+        "The invitation is cream with gold edges and spells your name right. {other_first} is getting married. You thought you all had more time."
+      ],
+      "choices": [
+        {
+          "id": "adult_friends_wedding_toast",
+          "label": "Give a toast nobody asked for",
+          "effects": { "affinity": { "value": 0.05 }, "familiarity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "You start with a story about the quarry and end somewhere unplanned. People clap. {other_first} laughs so hard the photographer gives up."
+        },
+        {
+          "id": "adult_friends_wedding_dance",
+          "label": "Close down the dance floor",
+          "effects": { "familiarity": { "value": 0.04, "with": "everyone_present" }, "culture.romance": 0.001 },
+          "resultText": "You dance with an aunt, a groomsman and a folding chair. Somebody's cousin gets your number. Nothing comes of it, which is fine."
+        },
+        {
+          "id": "adult_friends_wedding_gift",
+          "label": "Send a gift and skip it",
+          "effects": { "affinity": { "value": -0.03 }, "wealth": -10 },
+          "resultText": "You send a toaster. Everyone sends a toaster. In the photos there's a gap at your table the shape of you."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_learning_to_cook",
+      "stage": "Adult",
+      "ageRange": [18, 25],
+      "status": "proposal",
+      "trigger": { "when": ["self.flag.leftHome or self.household.members.count <= 2", "self.partner == none"] },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": [
+        "You are cooking. Something is smoking. The recipe card says 'brown the meat' and you are fairly sure it didn't mean this brown.",
+        "Week four of feeding yourself. You have eaten cereal for dinner eleven times. Tonight you're going to make an actual casserole, if it kills you."
+      ],
+      "choices": [
+        {
+          "id": "adult_learning_to_cook_call",
+          "label": "Call home for the recipe",
+          "effects": { "affinity": { "value": 0.05, "with": "mother" }, "familiarity": { "value": 0.03, "with": "mother" } },
+          "resultText": "Forty minutes on the phone, half of it about other things. The casserole is almost right. Almost right is how it tastes from now on.",
+          "requires": ["mother.present"]
+        },
+        {
+          "id": "adult_learning_to_cook_wing",
+          "label": "Keep going and believe in yourself",
+          "effects": { "education": 0.01 },
+          "resultText": "The smoke detector goes off twice. The result is edible in the legal sense. You eat all of it out of spite."
+        },
+        {
+          "id": "adult_learning_to_cook_diner",
+          "label": "Give up and go to Lucky's",
+          "effects": { "wealth": -6 },
+          "resultText": "The server calls you hon and asks no questions. You will come here a lot. Lucky's will notice."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_car_trouble",
+      "stage": "Adult",
+      "ageRange": [18, 26],
+      "status": "proposal",
+      "trigger": { "when": ["landmark(workshop).open"] },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "workshop",
+      "text": [
+        "Your car makes a sound like a shopping cart full of forks, then stops making any sound at all, on Hollow Creek Road, in the rain.",
+        "The check engine light has been on so long you'd stopped seeing it. Today the car sees it too. It quits outside the Big Dipper."
+      ],
+      "choices": [
+        {
+          "id": "adult_car_trouble_pike",
+          "label": "Have it towed to Pike Auto",
+          "effects": { "wealth": -40 },
+          "resultText": "The Pike looks under the hood for one second and says 'well.' That one word costs you forty bucks. The car runs. Mostly."
+        },
+        {
+          "id": "adult_car_trouble_fix",
+          "label": "Fix it yourself with a library book",
+          "effects": { "wealth": -10, "education": 0.02 },
+          "resultText": "Two weekends, three skinned knuckles, one leftover bolt you can't place. It runs. You never find out what the bolt was for."
+        },
+        {
+          "id": "adult_car_trouble_walk",
+          "label": "Leave it and walk for a while",
+          "effects": { "familiarity": { "value": 0.02, "with": "everyone_present" } },
+          "resultText": "You walk everywhere for a month. You learn every dog on Elm Street. The car sits there growing a ticket like moss."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_night_on_main",
+      "stage": "Adult",
+      "ageRange": [18, 25],
+      "status": "proposal",
+      "trigger": { "when": ["season.summer or season.autumn", "other.age within 5 of self.age"], "cast": { "other": "a friend" } },
+      "weight": 2.0,
+      "cooldownYears": 4,
+      "location": "tavern",
+      "text": [
+        "Friday night. {other_first} says one drink at the Undertow, then the Rivoli for the late show. It is never one drink.",
+        "{other_first} calls the house: everyone's going out on Main Street tonight. The payphone outside the Undertow is already ringing for somebody."
+      ],
+      "choices": [
+        {
+          "id": "adult_night_on_main_go",
+          "label": "Go, and stay out too late",
+          "effects": {
+            "affinity": { "value": 0.05, "dir": "both" },
+            "familiarity": { "value": 0.04, "with": "everyone_present" },
+            "wealth": -8
+          },
+          "resultText": "You end up on the hood of somebody's car at the Falls at three in the morning, explaining your whole life. It's a good night. You'll be useless tomorrow."
+        },
+        {
+          "id": "adult_night_on_main_driver",
+          "label": "Go, but be the driver",
+          "effects": { "affinity": { "value": 0.04, "dir": "both" }, "culture.trust": 0.001 },
+          "resultText": "You drink Coke all night and get everybody home. They forget you did it. You don't."
+        },
+        {
+          "id": "adult_night_on_main_home",
+          "label": "Stay in and rent a movie",
+          "effects": { "wealth": -2 },
+          "resultText": "The Big Dipper only has one copy of anything good. You watch the bad one. On Monday you hear about the night you missed."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_autumn_storm",
+      "stage": "Adult",
+      "ageRange": [29, 60],
+      "status": "proposal",
+      "trigger": { "when": ["season.autumn", "self.household.home != none"], "cast": { "other": "a neighbor" } },
+      "weight": 1.5,
+      "cooldownYears": 14,
+      "location": "home",
+      "text": [
+        "A storm comes up the river in the night. By morning the power is out on half the street and a branch is lying across {other_first}'s car.",
+        "The wind takes the lights out at seven. Candles, a transistor radio, and {other_first} knocking to ask if you've got any D batteries."
+      ],
+      "choices": [
+        {
+          "id": "adult_autumn_storm_help",
+          "label": "Help {other_first} clear the branch",
+          "effects": { "affinity": { "value": 0.06 }, "familiarity": { "value": 0.05, "dir": "both" } },
+          "resultText": "You saw for an hour with a borrowed saw. {other_first} brings out a thermos of something. The street feels like a street again."
+        },
+        {
+          "id": "adult_autumn_storm_own",
+          "label": "Deal with your own gutters first",
+          "effects": { "buildingCondition": 3, "wealth": -5 },
+          "resultText": "Your gutters are clear. Theirs aren't. Next storm, they remember."
+        },
+        {
+          "id": "adult_autumn_storm_candles",
+          "label": "Light candles and wait it out",
+          "effects": { "buildingCondition": -3 },
+          "resultText": "It's oddly nice. You play cards by candlelight. The water in the basement isn't nice, but that's a tomorrow problem."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_heat_wave",
+      "stage": "Adult",
+      "ageRange": [26, 60],
+      "status": "proposal",
+      "trigger": { "when": ["season.summer"] },
+      "weight": 1.5,
+      "cooldownYears": 14,
+      "location": "quarry_lake",
+      "text": [
+        "Third week over ninety. The asphalt on Main Street is soft. Everybody who can is at Quarry Lake.",
+        "The heat won't break. The Big Dipper sold out of fans on Tuesday and of ice on Wednesday. Somebody is frying an egg on the Iron Bridge for the Courier."
+      ],
+      "choices": [
+        {
+          "id": "adult_heat_wave_lake",
+          "label": "Swim out to the old raft at Quarry Lake",
+          "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "The water is cold enough to stop your heart for one good second. You lie on the raft and feel twenty again.",
+          "risk": { "cause": "Drowning", "chancePerUse": 0.005 }
+        },
+        {
+          "id": "adult_heat_wave_store",
+          "label": "Stand in the Big Dipper's freezer aisle",
+          "effects": { "wealth": -3 },
+          "resultText": "You read every ice cream label twice. Half the town is in the aisle with you. Nobody admits that's why."
+        },
+        {
+          "id": "adult_heat_wave_porch",
+          "label": "Sit on the porch with a hose",
+          "effects": { "familiarity": { "value": 0.02, "with": "everyone_present" } },
+          "resultText": "The neighborhood kids come by. You hose them down. Someone's parent brings you a beer for the service."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_tax_letter",
+      "stage": "Adult",
+      "ageRange": [31, 60],
+      "status": "proposal",
+      "trigger": { "when": ["town_hall.open", "self.household.home != none"] },
+      "weight": 1.5,
+      "cooldownYears": 15,
+      "location": "town_hall",
+      "text": [
+        "A letter from Town Hall: your property has been reassessed. The new number has a comma in a place you weren't expecting.",
+        "There's a pink envelope in the mailbox from the assessor's office. Nothing good has ever come in a pink envelope."
+      ],
+      "choices": [
+        {
+          "id": "adult_tax_letter_pay",
+          "label": "Pay it and complain at dinner",
+          "effects": { "wealth": -30 },
+          "resultText": "You write the check. You describe the assessor to the family in detail. The kids learn three new words."
+        },
+        {
+          "id": "adult_tax_letter_appeal",
+          "label": "Appeal it at Town Hall",
+          "effects": { "wealth": -10, "culture.trust": 0.001, "familiarity": { "value": 0.02, "with": "everyone_present" } },
+          "resultText": "Two hours in a hallway, one hearing, a clerk who says 'I'll see what I can do.' They do. It comes down a little. You feel like a lawyer."
+        },
+        {
+          "id": "adult_tax_letter_ignore",
+          "label": "Put it in the drawer with the other letters",
+          "effects": { "wealth": -45 },
+          "resultText": "The second letter has a late fee. The third one has a tone. You pay all of it, plus interest, plus a lesson."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_short_month",
+      "stage": "Adult",
+      "ageRange": [26, 60],
+      "status": "proposal",
+      "trigger": { "when": ["self.household.wealth < 200"] },
+      "weight": 1.5,
+      "cooldownYears": 12,
+      "location": "home",
+      "text": [
+        "It's the twenty-sixth and there's eleven dollars in the account. Payday is the first. You do the math on a napkin. You do it again.",
+        "The car payment, the phone bill and a birthday all land in the same week. The checkbook has opinions."
+      ],
+      "choices": [
+        {
+          "id": "adult_short_month_beans",
+          "label": "Eat rice and beans until payday",
+          "effects": { "wealth": 5 },
+          "resultText": "Rice and beans, beans and rice. You get creative with hot sauce. You make it, barely, and feel oddly proud."
+        },
+        {
+          "id": "adult_short_month_borrow",
+          "label": "Ask family for a loan",
+          "effects": { "wealth": 15, "affinity": { "value": -0.02, "with": "mother" } },
+          "resultText": "They lend it. They also mention it at Thanksgiving. And the next Thanksgiving.",
+          "requires": ["mother.present"]
+        },
+        {
+          "id": "adult_short_month_shift",
+          "label": "Pick up extra shifts",
+          "effects": { "wealth": 10, "familiarity": { "value": 0.02, "with": "everyone_present" } },
+          "resultText": "You work three doubles in a row. You see more of your coworkers than your family. The rent gets paid. You sleep all Sunday."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_science_fair",
+      "stage": "Adult",
+      "ageRange": [28, 55],
+      "status": "proposal",
+      "trigger": { "when": ["school.open", "any(self.household.members, v => v.age == 9 or v.age == 10 or v.age == 11 or v.age == 12)"] },
+      "weight": 2.0,
+      "cooldownYears": 8,
+      "location": "schoolhouse",
+      "text": [
+        "The science fair is Thursday. The kid has a volcano, a dream, and no baking soda. It is Wednesday night.",
+        "The school science fair. Your kid's project is 'Which Soda Dissolves A Tooth.' You did not know there was a tooth in the house."
+      ],
+      "choices": [
+        {
+          "id": "adult_science_fair_help",
+          "label": "Stay up and build it together",
+          "effects": { "affinity": { "value": 0.06, "with": "household" }, "wealth": -5 },
+          "resultText": "The volcano erupts on cue. It doesn't win. In the car on the way home, the kid says it was the best one. It was."
+        },
+        {
+          "id": "adult_science_fair_take_over",
+          "label": "Quietly take over the project",
+          "effects": { "affinity": { "value": -0.03, "with": "household" }, "education": 0.01 },
+          "resultText": "It wins second place. Every other parent in the gym knows exactly what you did. So does the kid."
+        },
+        {
+          "id": "adult_science_fair_let",
+          "label": "Let the kid handle it",
+          "effects": { "affinity": { "value": 0.02, "with": "household" } },
+          "resultText": "The volcano is a lump with a straw in it. The kid is so proud you have to go sit in the car for a minute."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_teen_driver",
+      "stage": "Adult",
+      "ageRange": [33, 60],
+      "status": "proposal",
+      "trigger": { "when": ["any(self.household.members, v => v.age == 15 or v.age == 16 or v.age == 17)"] },
+      "weight": 1.8,
+      "cooldownYears": 8,
+      "location": "home",
+      "text": [
+        "There's a learner's permit on the fridge and a teenager in the hall holding your car keys like a winning ticket.",
+        "Driving lessons. The empty lot behind the Riverbend Mall, a Sunday morning, and your whole life passing in front of your eyes at eleven miles an hour."
+      ],
+      "choices": [
+        {
+          "id": "adult_teen_driver_teach",
+          "label": "Teach them yourself",
+          "effects": { "affinity": { "value": 0.04, "with": "household" }, "wealth": -5 },
+          "resultText": "Your right foot presses a brake that isn't there for six weeks. They pass first time. You take full credit, privately."
+        },
+        {
+          "id": "adult_teen_driver_pay",
+          "label": "Pay for real lessons",
+          "effects": { "wealth": -30 },
+          "resultText": "An instructor with a second brake pedal and a very calm voice takes the job. They have seen things. They won't say what."
+        },
+        {
+          "id": "adult_teen_driver_wait",
+          "label": "Say 'when you're older'",
+          "effects": { "affinity": { "value": -0.04, "with": "household" } },
+          "resultText": "They are older every day. They remind you every day. You hold out until spring."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_clinic_checkup",
+      "stage": "Adult",
+      "ageRange": [40, 60],
+      "status": "proposal",
+      "trigger": { "when": ["landmark(clinic).open"] },
+      "weight": 1.5,
+      "cooldownYears": 15,
+      "location": "clinic",
+      "text": [
+        "The Falls Family Clinic sends a postcard: you are due for a checkup. You were due for one three postcards ago.",
+        "The doctor at the clinic is looking at your chart and making a small noise. It is the noise of a number that went up."
+      ],
+      "choices": [
+        {
+          "id": "adult_clinic_checkup_listen",
+          "label": "Do everything they tell you",
+          "effects": { "wealth": -15, "education": 0.01 },
+          "resultText": "Less salt, more walking. You walk Marrow's Walk at dawn with the other people the doctor talked to. You all nod. It's a club."
+        },
+        {
+          "id": "adult_clinic_checkup_half",
+          "label": "Do about half of it",
+          "effects": { "wealth": -5 },
+          "resultText": "You switch to diet soda and change nothing else. The next checkup, the noise is a little louder."
+        },
+        {
+          "id": "adult_clinic_checkup_skip",
+          "label": "Skip it. You feel fine.",
+          "effects": {},
+          "resultText": "You feel fine. You feel fine for years. You put the postcards in a drawer you don't open."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_reading_glasses",
+      "stage": "Adult",
+      "ageRange": [42, 60],
+      "status": "proposal",
+      "trigger": { "when": ["self.age >= 42"] },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "lucky_diner",
+      "text": [
+        "The menu at Lucky's is printed smaller than it used to be. Everyone's is. You're holding it at arm's length and it's still not enough.",
+        "You can't read the back of the aspirin bottle. Your arms aren't long enough anymore. That's the problem. Your arms."
+      ],
+      "choices": [
+        {
+          "id": "adult_reading_glasses_buy",
+          "label": "Buy drugstore glasses at the Big Dipper",
+          "effects": { "wealth": -4 },
+          "resultText": "Plus one-point-five, on a spinner rack. You buy three pairs and lose all three in a month. One turns up in the freezer."
+        },
+        {
+          "id": "adult_reading_glasses_deny",
+          "label": "Hold everything further away",
+          "effects": {},
+          "resultText": "You read the whole newspaper with your arms out like a captain steering a ship. People notice. Nobody says anything. Yet."
+        },
+        {
+          "id": "adult_reading_glasses_proper",
+          "label": "Get a real eye exam",
+          "effects": { "wealth": -20, "education": 0.01 },
+          "resultText": "The leaves on the trees have edges again. You didn't know they'd stopped. You stand in the parking lot looking at a tree for a while."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_performance_review",
+      "stage": "Adult",
+      "ageRange": [27, 60],
+      "status": "proposal",
+      "trigger": { "when": ["self.workplace != none"], "cast": { "other": "a coworker" } },
+      "weight": 1.5,
+      "cooldownYears": 13,
+      "location": "any",
+      "text": [
+        "Review week at {job}. The boss has a folder with your name on it and {other_first} has the same folder, but thicker.",
+        "There's one raise going at {job} this year and everyone knows it. {other_first} has started bringing in donuts. That's how you know."
+      ],
+      "choices": [
+        {
+          "id": "adult_performance_review_ask",
+          "label": "Ask for the raise straight out",
+          "effects": { "wealth": 15, "affinity": { "value": -0.03 } },
+          "resultText": "You say the number. The boss says 'let me see.' A week later it shows up, smaller. {other_first} brings in more donuts."
+        },
+        {
+          "id": "adult_performance_review_praise",
+          "label": "Put in a good word for {other_first}",
+          "effects": { "affinity": { "value": 0.07, "dir": "both" } },
+          "resultText": "{other_first} gets it. You don't. They pick up lunch for a month, and the next time there's a choice to make, they make it for you."
+        },
+        {
+          "id": "adult_performance_review_coast",
+          "label": "Keep your head down",
+          "effects": {},
+          "resultText": "'Meets expectations,' says the folder. You have no idea what the expectations were. That's sort of the point."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_mother_older",
+      "stage": "Adult",
+      "ageRange": [32, 60],
+      "status": "proposal",
+      "trigger": { "when": ["mother.present", "mother.age >= 70"] },
+      "weight": 1.5,
+      "cooldownYears": 12,
+      "location": "any",
+      "text": [
+        "Your mother calls to ask how to work the new remote. Then again. On the third call she's quiet before she hangs up.",
+        "Your mother has left the stove on twice this month. She says it's nothing. Your mother has never once said anything was nothing."
+      ],
+      "choices": [
+        {
+          "id": "adult_mother_older_visit",
+          "label": "Go over every Sunday",
+          "effects": { "affinity": { "value": 0.07, "with": "mother" }, "familiarity": { "value": 0.05, "with": "mother" } },
+          "resultText": "Sunday dinners again, like you're twelve. She tells the same stories. You start writing them down."
+        },
+        {
+          "id": "adult_mother_older_call",
+          "label": "Call more often",
+          "effects": { "affinity": { "value": 0.03, "with": "mother" } },
+          "resultText": "A call every other night. Mostly weather. Some nights it's the best part of your day, and you don't tell her that."
+        },
+        {
+          "id": "adult_mother_older_ask",
+          "label": "Ask the family to share the load",
+          "effects": { "affinity": { "value": -0.02, "with": "household" }, "familiarity": { "value": 0.03, "with": "mother" } },
+          "resultText": "There's a schedule on the fridge. Nobody keeps to it but you. You keep the schedule anyway."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "adult_class_reunion",
+      "stage": "Adult",
+      "ageRange": [30, 55],
+      "status": "proposal",
+      "trigger": { "when": ["school.open"] },
+      "weight": 1.2,
+      "cooldownYears": 15,
+      "location": "schoolhouse",
+      "text": [
+        "The reunion is in the school gym. Somebody blew up a photo of your yearbook class to the size of a garage door. You look terrible in it.",
+        "A letter from the reunion committee. They've found everyone but you, apparently. There is a nametag with your old face on it."
+      ],
+      "choices": [
+        {
+          "id": "adult_class_reunion_go",
+          "label": "Go, and wear the good shirt",
+          "effects": { "familiarity": { "value": 0.04, "with": "everyone_present" }, "wealth": -10 },
+          "resultText": "The bully is a dentist now. The prom king sells insurance. You dance to the song from senior year and it still works on you."
+        },
+        {
+          "id": "adult_class_reunion_brag",
+          "label": "Go, and exaggerate a little",
+          "effects": {
+            "familiarity": { "value": 0.03, "with": "everyone_present" },
+            "affinity": { "value": -0.02, "with": "everyone_present" }
+          },
+          "resultText": "By the end of the night you run a company. People will ask you about the company for the rest of your life."
+        },
+        {
+          "id": "adult_class_reunion_skip",
+          "label": "Skip it and hear about it",
+          "effects": {},
+          "resultText": "You hear everything at the Big Dipper the next week, in more detail than if you'd gone. Somebody cried by the bleachers. Somebody always does."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+    },
+    {
+      "id": "inf_bath_time",
+      "stage": "Infant",
+      "ageRange": [0, 2],
+      "status": "proposal",
+      "trigger": { "when": ["self.ageDays >= 60"] },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": [
+        "Bath night in the kitchen sink, between the dish rack and the radio. The water is exactly right, according to an elbow. {first} has notes.",
+        "{first} gets a bath in the kitchen sink while the radio reads the farm report. Corn is up. {first} is not impressed."
+      ],
+      "choices": [
+        {
+          "id": "inf_bath_time_splash",
+          "label": "Splash everyone",
+          "effects": { "familiarity": { "value": 0.03, "with": "household" } },
+          "resultText": "The floor, the window, the radio, the farm report. You get them all. Somebody takes a photo that comes out at every birthday you ever have."
+        },
+        {
+          "id": "inf_bath_time_duck",
+          "label": "Hold on to the rubber duck",
+          "effects": { "affinity": { "value": 0.03, "with": "household" } },
+          "resultText": "You hold the duck like it owes you money. Nobody can get it off you. It sleeps in the crib that night."
+        },
+        {
+          "id": "inf_bath_time_scream",
+          "label": "Scream like it's a crime",
+          "effects": { "affinity": { "value": -0.02, "with": "household" } },
+          "resultText": "The porch light next door comes on. Somebody calls across the yard to ask if everything's okay. It is. You're just clean against your will."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "inf_first_haircut",
+      "stage": "Infant",
+      "ageRange": [1, 3],
+      "status": "proposal",
+      "trigger": { "when": ["self.age >= 1"] },
+      "weight": 1.5,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": "First haircut. A kitchen chair, a phone book to sit on, a dish towel for a cape, and the scissors that also cut coupons.",
+      "choices": [
+        {
+          "id": "inf_first_haircut_still",
+          "label": "Sit very still",
+          "effects": { "affinity": { "value": 0.03, "with": "mother" } },
+          "resultText": "It comes out almost straight. One curl goes in an envelope in a drawer, where it will outlast the drawer."
+        },
+        {
+          "id": "inf_first_haircut_grab",
+          "label": "Grab for the scissors",
+          "effects": { "familiarity": { "value": 0.03, "with": "household" } },
+          "resultText": "Nobody gets hurt except the bangs. They go up on one side like a question. Every photo from that year has the same question in it."
+        },
+        {
+          "id": "inf_first_haircut_cry",
+          "label": "Cry through the whole thing",
+          "effects": {},
+          "resultText": "They give up halfway. You go to the Co-op with half a haircut, and three old-timers on the bench tell you it's very modern."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "inf_other_small_person",
+      "stage": "Infant",
+      "ageRange": [2, 3],
+      "status": "proposal",
+      "trigger": { "when": ["any(self.household.members, m => m.age within 9 of self.age)"] },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": "There is another small person in this house, and they have {first}'s blanket.",
+      "choices": [
+        {
+          "id": "inf_other_small_person_share",
+          "label": "Share the blanket",
+          "effects": { "affinity": { "value": 0.04, "with": "household" } },
+          "resultText": "You both fit under it if nobody moves. Nobody moves. It's the longest either of you has ever been quiet."
+        },
+        {
+          "id": "inf_other_small_person_take",
+          "label": "Take it back",
+          "effects": { "affinity": { "value": -0.02, "with": "household" } },
+          "resultText": "You win. Someone else in the house cries. You learn the feeling of winning and the feeling right after it, which is different."
+        },
+        {
+          "id": "inf_other_small_person_no",
+          "label": "Yell the one word you know",
+          "effects": { "familiarity": { "value": 0.03, "with": "household" } },
+          "resultText": "The word is \"no.\" It works on everyone in the house. You will get a lot of use out of it."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "inf_storm_night",
+      "stage": "Infant",
+      "ageRange": [0, 3],
+      "status": "proposal",
+      "trigger": { "when": ["season.summer", "self.household.home != none"] },
+      "weight": 1.5,
+      "cooldownYears": 2,
+      "location": "home",
+      "text": [
+        "Thunder rolls down the river at two in the morning. The power goes, then the fridge hum, then it's just rain and somebody looking for a flashlight.",
+        "A summer storm parks over Marrow Falls. The lights flicker twice and quit. Downstairs, a candle is being lit with a lot of swearing."
+      ],
+      "choices": [
+        {
+          "id": "inf_storm_night_sleep",
+          "label": "Sleep through all of it",
+          "effects": { "affinity": { "value": 0.03, "with": "household" } },
+          "resultText": "You sleep through a tree coming down on Elm Street. In the morning everyone looks wrecked and you look fantastic."
+        },
+        {
+          "id": "inf_storm_night_scream",
+          "label": "Scream at every thunderclap",
+          "effects": { "familiarity": { "value": 0.04, "with": "household" } },
+          "resultText": "Somebody walks you up and down the hall till dawn, counting the seconds between the flash and the boom. You learn counting before talking."
+        },
+        {
+          "id": "inf_storm_night_window",
+          "label": "Stare at the window",
+          "effects": { "uncanny": 0.01 },
+          "resultText": "Every flash lights up the yard. You watch it like you've seen it before. Whoever's holding you notices, and holds you a little tighter."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "inf_main_street",
+      "stage": "Infant",
+      "ageRange": [0, 3],
+      "status": "proposal",
+      "trigger": { "when": ["self.ageDays >= 120"] },
+      "weight": 1.5,
+      "cooldownYears": 99,
+      "location": "lucky_diner",
+      "text": "{first} gets carried down Main Street on somebody's hip: past the blinking yellow light, past the Courier, into Lucky's, where everyone has to say who you look like.",
+      "choices": [
+        {
+          "id": "inf_main_street_smile",
+          "label": "Smile at everybody",
+          "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "Lucky's gives you a free pancake you can't eat. Four people say you have your grandfather's chin. Two of them never met him."
+        },
+        {
+          "id": "inf_main_street_stare",
+          "label": "Give everybody the stare",
+          "effects": { "familiarity": { "value": 0.02, "with": "everyone_present" }, "uncanny": 0.01 },
+          "resultText": "A regular in the window booth stops mid-sip and says you look at a person like you already know their business. Nobody laughs as hard as they mean to."
+        },
+        {
+          "id": "inf_main_street_sleep",
+          "label": "Fall asleep on the hip",
+          "effects": { "affinity": { "value": 0.03, "with": "household" } },
+          "resultText": "You miss all of it. The town meets you anyway. By Friday it has decided what kind of kid you'll be."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "child_best_friend",
+      "stage": "Child",
+      "ageRange": [7, 12],
+      "status": "proposal",
+      "trigger": { "when": ["other.age within 1 of self.age", "opinion(other->self).affinity >= 0.3"], "cast": { "other": "a friend" } },
+      "weight": 2.5,
+      "cooldownYears": 99,
+      "location": "schoolhouse",
+      "text": "{other_first} saves {first} a seat on the bus for the third day in a row. At this age, that's basically a contract.",
+      "choices": [
+        {
+          "id": "child_best_friend_bracelets",
+          "label": "Trade friendship bracelets",
+          "effects": {
+            "affinity": { "value": 0.08, "with": "other", "dir": "both" },
+            "fact": { "factKind": "Friendship", "significance": 0.15, "text": "{name} and {other} swore to be best friends" }
+          },
+          "resultText": "You tie yours too tight and wear it until it falls apart in the spring. You keep the pieces in a pencil case for years."
+        },
+        {
+          "id": "child_best_friend_secret",
+          "label": "Tell {other_first} a real secret",
+          "effects": { "familiarity": { "value": 0.06, "with": "other", "dir": "both" } },
+          "resultText": "{other_first} keeps it a whole week, then tells one person, the only one it mattered to. You forgive them. Mostly."
+        },
+        {
+          "id": "child_best_friend_cool",
+          "label": "Play it cool",
+          "effects": { "affinity": { "value": -0.02, "with": "other" } },
+          "resultText": "You sit somewhere else to prove a point. The point is lost on everyone. On Monday the seat is still saved."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "child_lost_tooth",
+      "stage": "Child",
+      "ageRange": [7, 9],
+      "status": "proposal",
+      "trigger": { "when": ["self.age >= 7"] },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": "A front tooth comes out in a caramel apple at the kitchen table. {first} holds it up like a prize from the claw machine.",
+      "choices": [
+        {
+          "id": "child_lost_tooth_pillow",
+          "label": "Put it under the pillow",
+          "effects": { "wealth": 1 },
+          "resultText": "In the morning there's a quarter under there. One. The tooth fairy in this house is on the same budget as everyone else."
+        },
+        {
+          "id": "child_lost_tooth_keep",
+          "label": "Keep it in a film canister",
+          "effects": { "culture.memory": 0.001 },
+          "resultText": "It rattles around the junk drawer for decades. Someone finds it after you're gone and has to sit down for a minute."
+        },
+        {
+          "id": "child_lost_tooth_sell",
+          "label": "Sell it at recess",
+          "effects": { "wealth": 1, "affinity": { "value": -0.02, "with": "household" } },
+          "resultText": "You get thirty cents and a pencil topper. The principal calls home to ask a question no principal has had to ask before."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "child_paper_route",
+      "stage": "Child",
+      "ageRange": [9, 12],
+      "status": "proposal",
+      "trigger": { "when": ["season.summer", "workplace(newspaper).open"] },
+      "weight": 2.0,
+      "cooldownYears": 2,
+      "location": "newspaper",
+      "text": "The Courier needs somebody to throw papers on Oak Avenue before seven. The pay is three dollars a week and all the rubber bands you can steal.",
+      "choices": [
+        {
+          "id": "child_paper_route_take",
+          "label": "Take the route",
+          "effects": { "wealth": 3, "culture.trust": 0.001 },
+          "resultText": "You learn every dog, every porch and every house that pays late. By August you can hit a screen door from a moving bike."
+        },
+        {
+          "id": "child_paper_route_read",
+          "label": "Take it, and read every paper first",
+          "effects": { "wealth": 2, "education": 0.005 },
+          "resultText": "You know who got married and who got pulled over on Mill Road before their own families do. You learn to keep your face blank."
+        },
+        {
+          "id": "child_paper_route_pass",
+          "label": "Spend the summer at the Falls Overlook instead",
+          "effects": { "familiarity": { "value": 0.02, "with": "everyone_present" } },
+          "resultText": "Another kid takes the route and buys a Walkman by Labor Day. You have a tan and an expert opinion of the coin viewer."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "child_library_card",
+      "stage": "Child",
+      "ageRange": [7, 12],
+      "status": "proposal",
+      "trigger": { "when": ["town_hall.open"] },
+      "weight": 1.5,
+      "cooldownYears": 99,
+      "location": "town_hall",
+      "text": "Marrow Falls has no real library, just a reading room in the Town Hall basement next to the archive. It smells like a church. {first} gets a card.",
+      "choices": [
+        {
+          "id": "child_library_card_read",
+          "label": "Check out the limit, which is four",
+          "effects": { "education": 0.01 },
+          "resultText": "You finish all four by Thursday. The clerk lets you take a fifth, which in this building is close to a felony."
+        },
+        {
+          "id": "child_library_card_archive",
+          "label": "Wander into the archive by mistake",
+          "effects": { "uncanny": 0.01 },
+          "resultText": "Rows of birth records, death records and bound Couriers back to the founding. One drawer is open. You close it, and don't know why your hands shake."
+        },
+        {
+          "id": "child_library_card_lose",
+          "label": "Lose the first book within a week",
+          "effects": { "wealth": -1 },
+          "resultText": "It turns up two years later under the back seat of the car. The fine is still on file. Town Hall forgets nothing."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "child_yard_sale_bike",
+      "stage": "Child",
+      "ageRange": [7, 11],
+      "status": "proposal",
+      "trigger": { "when": ["season.spring"] },
+      "weight": 1.5,
+      "cooldownYears": 99,
+      "location": "general_store",
+      "text": "A bike from a yard sale on Elm Street: two sizes too big, painted a blue that doesn't quite hide the red. The training wheels are already gone. Nobody asked {first}.",
+      "choices": [
+        {
+          "id": "child_yard_sale_bike_hill",
+          "label": "Ride it down Church Lane",
+          "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "You make it from the cemetery gates to St. Agnes without touching the brakes. There are no brakes, technically. You tell everyone you meant it."
+        },
+        {
+          "id": "child_yard_sale_bike_store",
+          "label": "Ride to the Big Dipper alone",
+          "effects": { "wealth": -1, "affinity": { "value": -0.01, "with": "household" } },
+          "resultText": "You buy a pack of gum and a freedom you can't spend anywhere else. You're home before anyone notices, which is the best part and the worst."
+        },
+        {
+          "id": "child_yard_sale_bike_fix",
+          "label": "Take it apart to see how it works",
+          "effects": { "education": 0.005 },
+          "resultText": "It goes back together with three parts left over. It rides fine. The three parts live in a coffee can in the garage forever."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "child_spelling_bee",
+      "stage": "Child",
+      "ageRange": [8, 11],
+      "status": "proposal",
+      "trigger": { "when": ["school.open"] },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "schoolhouse",
+      "text": "The school spelling bee, in a gym that smells like floor wax and old lunches. {first} makes the last three. The word is \"rhythm.\"",
+      "choices": [
+        {
+          "id": "child_spelling_bee_slow",
+          "label": "Spell it slow and careful",
+          "effects": { "education": 0.005, "familiarity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "R-H-Y-T-H-M. You win a dictionary with the school's name stamped inside. It holds up a wobbly table for the rest of your life."
+        },
+        {
+          "id": "child_spelling_bee_fast",
+          "label": "Spell it fast to look sure",
+          "effects": { "familiarity": { "value": 0.02, "with": "everyone_present" } },
+          "resultText": "R-H-Y-T-H-U-M. The bell dings. In the parking lot your family agrees it ought to be spelled that way, and that's settled."
+        },
+        {
+          "id": "child_spelling_bee_wave",
+          "label": "Wave to your family in the bleachers",
+          "effects": { "affinity": { "value": 0.04, "with": "household" } },
+          "resultText": "Somebody waves back too hard. You lose your place in the word and the bee. You don't remember losing. You remember the wave."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "elder_grandkid_drives",
+      "stage": "Elder",
+      "ageRange": [61, 105],
+      "status": "proposal",
+      "trigger": { "when": ["other in self.grandchildren", "other.age >= 16"], "cast": { "other": "a grandchild" } },
+      "weight": 2.0,
+      "cooldownYears": 15,
+      "location": "home",
+      "text": "{other_first} drives over to visit. {other_first} can drive now. You were there for the first word, and now there's a learner's permit in the glove box.",
+      "choices": [
+        {
+          "id": "elder_grandkid_drives_ride",
+          "label": "Ask for a ride down Main Street",
+          "effects": { "affinity": { "value": 0.06, "with": "other", "dir": "both" } },
+          "resultText": "Both hands on the wheel, full stop at the blinking yellow. You grip the door handle the whole way, and you're proud anyway."
+        },
+        {
+          "id": "elder_grandkid_drives_money",
+          "label": "Slip {other_first} a folded twenty",
+          "effects": { "wealth": -2, "affinity": { "value": 0.08, "with": "other" } },
+          "resultText": "\"Don't tell your parents.\" They know. They got the same twenty from their own grandparents, folded the same way."
+        },
+        {
+          "id": "elder_grandkid_drives_advice",
+          "label": "Give the speech about the Iron Bridge",
+          "effects": { "familiarity": { "value": 0.05, "with": "other", "dir": "both" }, "culture.memory": 0.001 },
+          "resultText": "Honk before you cross. Never race the train. Nobody needs to see the Falls at night. {other_first} nods at all of it and keeps none of it."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "elder_clinic_checkup",
+      "stage": "Elder",
+      "ageRange": [66, 105],
+      "status": "proposal",
+      "trigger": { "when": ["workplace(clinic).open"] },
+      "weight": 1.5,
+      "cooldownYears": 15,
+      "location": "clinic",
+      "text": "Checkup at the Falls Family Clinic. The waiting room magazines are older than your friends' grandkids. The doctor who's always about to retire still hasn't.",
+      "choices": [
+        {
+          "id": "elder_clinic_checkup_honest",
+          "label": "Answer every question honestly",
+          "effects": { "affinity": { "value": 0.02, "with": "household" } },
+          "resultText": "Yes to the stairs, no to the vegetables, sometimes to the dizzy spells. The doctor writes it all down in handwriting nobody will ever read."
+        },
+        {
+          "id": "elder_clinic_checkup_fine",
+          "label": "Say you feel fine",
+          "effects": {},
+          "resultText": "You feel fine. You say so twice. The doctor nods the way doctors nod right before they call your family."
+        },
+        {
+          "id": "elder_clinic_checkup_stories",
+          "label": "Trade stories with the doctor",
+          "effects": { "familiarity": { "value": 0.04, "with": "everyone_present" } },
+          "resultText": "You both remember the flood the same wrong way. The appointment runs forty minutes over. The waiting room knows exactly why."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "elder_bench_space",
+      "stage": "Elder",
+      "ageRange": [65, 105],
+      "status": "proposal",
+      "trigger": {
+        "when": ["fact.Death of other within 90 days", "other.age >= 61", "opinion(self->other).familiarity >= 0.3"],
+        "cast": { "other": "the deceased" }
+      },
+      "weight": 2.0,
+      "cooldownYears": 12,
+      "location": "farm_coop",
+      "text": "There's a space on the Co-op bench that nobody sits in. It was {other_first}'s. The price of feed hasn't been the same.",
+      "choices": [
+        {
+          "id": "elder_bench_space_sit",
+          "label": "Sit in it",
+          "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "Somebody clears their throat. Nobody stops you. By Friday it's your spot, and you understand that's how it's always worked."
+        },
+        {
+          "id": "elder_bench_space_leave",
+          "label": "Leave something on it",
+          "effects": { "culture.memory": 0.002 },
+          "resultText": "A cap, a thermos, a folded Courier. It stays until the first snow. Then somebody takes it home to keep, and never mentions it."
+        },
+        {
+          "id": "elder_bench_space_argue",
+          "label": "Argue {other_first}'s side, since nobody else will",
+          "effects": { "affinity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "You take {other_first}'s position on the price of feed. You win the argument. It doesn't feel like winning."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "elder_tuesday_booth",
+      "stage": "Elder",
+      "ageRange": [80, 105],
+      "status": "proposal",
+      "trigger": { "when": ["self.age >= 80"] },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "lucky_diner",
+      "text": "There used to be eight of you at the Tuesday breakfast at Lucky's. The booth seats eight. Today it seats {first} and a lot of elbow room.",
+      "choices": [
+        {
+          "id": "elder_tuesday_booth_keep",
+          "label": "Keep the booth anyway",
+          "effects": { "culture.memory": 0.001 },
+          "resultText": "The server brings coffee for one and pours a refill on the empty side, out of habit. You let it happen. So does the server."
+        },
+        {
+          "id": "elder_tuesday_booth_invite",
+          "label": "Invite somebody younger",
+          "effects": { "familiarity": { "value": 0.04, "with": "everyone_present" } },
+          "resultText": "Somebody from the mill comes out of politeness, then out of habit. Every story you tell has someone dead in it. Soon they're telling them back."
+        },
+        {
+          "id": "elder_tuesday_booth_quit",
+          "label": "Stop going",
+          "effects": {},
+          "resultText": "You eat at home. The coffee is better. You hate that the coffee is better."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "elder_obituary_page",
+      "stage": "Elder",
+      "ageRange": [70, 105],
+      "status": "proposal",
+      "trigger": { "when": ["workplace(newspaper).open"] },
+      "weight": 1.5,
+      "cooldownYears": 12,
+      "location": "newspaper",
+      "text": "Thursday's Courier. {first} reads it back to front now: obituaries first, then everything else, which is mostly obituaries of things.",
+      "choices": [
+        {
+          "id": "elder_obituary_page_count",
+          "label": "Count the ones you knew",
+          "effects": { "culture.memory": 0.001 },
+          "resultText": "Three this week. You knew two. The third was younger than you, which you take personally."
+        },
+        {
+          "id": "elder_obituary_page_draft",
+          "label": "Draft your own, to save them the trouble",
+          "effects": {
+            "record": {
+              "recordKind": "Diary",
+              "template": "My obituary, draft one. {name}. Lived here. Mostly fine. Do not use the photo from the Founders' Day picnic. {first}"
+            }
+          },
+          "resultText": "It's shorter than you expected. You add a line, then take it out. It goes in the drawer where somebody will find it."
+        },
+        {
+          "id": "elder_obituary_page_crossword",
+          "label": "Skip to the crossword",
+          "effects": {},
+          "resultText": "Seven across: \"mortal,\" six letters. You fill it in and don't think about it. You think about it all day."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "elder_last_trip",
+      "stage": "Elder",
+      "ageRange": [68, 88],
+      "status": "proposal",
+      "trigger": { "when": ["self.household.wealth >= 100"] },
+      "weight": 1.5,
+      "cooldownYears": 99,
+      "location": "lucky_diner",
+      "text": "A charter bus leaves from in front of Lucky's on Saturday: the ocean, four days, one gift shop the size of Town Hall. There's one seat left.",
+      "choices": [
+        {
+          "id": "elder_last_trip_go",
+          "label": "Go",
+          "effects": { "wealth": -15, "affinity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "The ocean is bigger than the Falls and quieter, which you didn't expect. You bring some back in a jelly jar. It sits on the sill for the rest of your life."
+        },
+        {
+          "id": "elder_last_trip_give",
+          "label": "Give the seat to someone who's never been",
+          "effects": { "affinity": { "value": 0.05, "with": "everyone_present" }, "culture.trust": 0.001 },
+          "resultText": "They send a postcard of the ocean that says only WOW. It goes on your fridge. Best trip you never took."
+        },
+        {
+          "id": "elder_last_trip_stay",
+          "label": "Stay home. You've seen enough",
+          "effects": {},
+          "resultText": "The bus leaves without you. You wave from the diner window. The town looks the way it always has, which is the point of staying."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written to fill the thin first-life infant, late-childhood and elder pools. Uses only conditions and casts the SIM-09 director understands."
     }
   ]
 }

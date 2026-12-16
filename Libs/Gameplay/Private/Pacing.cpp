@@ -90,20 +90,40 @@ Stage LifeModel::stageAt(double age) const {
   return Stage::Elder;
 }
 
+double presetHoursPerLife(const PacingConfig& cfg, double realSecondsPerSimDay) {
+  return realSecondsPerSimDay * cfg.brief.referenceLifeYears * 364.0 / 3600.0;
+}
+
+bool briefCards(const PacingConfig& cfg, double realSecondsPerSimDay) {
+  return presetHoursPerLife(cfg, realSecondsPerSimDay) < cfg.brief.belowHoursPerLife;
+}
+
+PacingConfig paceFor(const PacingConfig& cfg, double realSecondsPerSimDay) {
+  PacingConfig p = cfg;
+  if (!briefCards(cfg, realSecondsPerSimDay)) return p;
+  const BriefCardsConfig& b = cfg.brief;
+  p.dawnCardSeconds = b.skipDawnCards ? 0.0 : cfg.dawnCardSeconds * b.cardScale;
+  p.beatSeconds = b.skipBeats ? 0.0 : cfg.beatSeconds * b.cardScale;
+  p.milestoneSeconds = cfg.milestoneSeconds * b.cardScale;
+  p.normalScale = b.normalScale;
+  return p;
+}
+
 LifeEstimate estimateLife(const GameplayConfig& cfg, const LifeModel& life, double realSecondsPerSimDay,
                           double lifeYears, PlayStyle style) {
   LifeEstimate e;
   const SeasonClock clock(cfg.clock);
-  const double secPerHourNormal = clock.realSecondsPerPlayedHour(realSecondsPerSimDay) * cfg.pacing.normalScale;
-  const double fast = cfg.pacing.fastMultiplier, ultra = cfg.pacing.ultraMultiplier;
+  const PacingConfig pace = paceFor(cfg.pacing, realSecondsPerSimDay);
+  const double secPerHourNormal = clock.realSecondsPerPlayedHour(realSecondsPerSimDay) * pace.normalScale;
+  const double fast = pace.fastMultiplier, ultra = pace.ultraMultiplier;
   const double daysPerYear = clock.playedDaysPerYear();
   const int totalDays = int(lifeYears * daysPerYear + 0.5);
   const double skipShare = style == PlayStyle::Skipper ? 0.4 : 0.0;
   for (int d = 0; d < totalDays; ++d) {
     const double age = (double(d) + 0.5) / daysPerYear;
     const Stage st = life.stageAt(age);
-    double normalH = 0, fastH = 0, ultraH = 0, cardS = cfg.pacing.dawnCardSeconds;
-    if (st == Stage::Infant && cfg.pacing.infancyFast) {
+    double normalH = 0, fastH = 0, ultraH = 0, cardS = pace.dawnCardSeconds;
+    if (st == Stage::Infant && pace.infancyFast) {
       fastH = 24.0;
     } else {
       double sleepH = 0;
@@ -113,7 +133,7 @@ LifeEstimate estimateLife(const GameplayConfig& cfg, const LifeModel& life, doub
       const bool work = age >= life.workFrom && age < life.retireAt;
       const Obligation ob = obligationFor(cfg, st, school, work);
       const double obH = ob.kind == ObligationKind::None ? 0.0 : ob.hours();
-      if (ob.kind != ObligationKind::None) cardS += cfg.pacing.beatSeconds;
+      if (ob.kind != ObligationKind::None) cardS += pace.beatSeconds;
       const double freeH = 24.0 - sleepH - obH;
       ultraH = sleepH + obH + freeH * skipShare;
       normalH = freeH * (1.0 - skipShare);
@@ -123,7 +143,7 @@ LifeEstimate estimateLife(const GameplayConfig& cfg, const LifeModel& life, doub
     e.ultraHours += ultraH * secPerHourNormal / ultra / 3600.0;
     e.cardHours += cardS / 3600.0;
   }
-  e.cardHours += double(life.ageMilestones + life.eventMilestones) * cfg.pacing.milestoneSeconds / 3600.0;
+  e.cardHours += double(life.ageMilestones + life.eventMilestones) * pace.milestoneSeconds / 3600.0;
   e.playedDays = double(totalDays);
   e.realHours = e.normalHours + e.fastHours + e.ultraHours + e.cardHours;
   return e;
@@ -133,6 +153,7 @@ double calibrateNormalScale(const GameplayConfig& cfg, const LifeModel& life, do
                             double lifeYears, double presetHours) {
   GameplayConfig c = cfg;
   c.pacing.normalScale = 1.0;
+  c.pacing.brief.normalScale = 1.0;
   const LifeEstimate e = estimateLife(c, life, realSecondsPerSimDay, lifeYears, PlayStyle::LeanBack);
   const double clockHours = e.realHours - e.cardHours; // cards don't scale with the clock
   if (clockHours <= 0) return 1.0;

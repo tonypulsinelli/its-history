@@ -1,5 +1,6 @@
 #include "IHBuildPreview.h"
 
+#include "IHBuildKit.h"
 #include "IHBuildSubsystem.h"
 #include "ItsHistorySim.h"
 
@@ -12,12 +13,14 @@
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
+#include "UObject/UObjectIterator.h"
 
 using namespace IHBuildGrid;
 
@@ -55,6 +58,21 @@ namespace
 	}
 
 	const FLinearColor ScaffoldLook = Hex(0xE0B040);
+	// Kit meshes (BLD-04): state outlines, and where meshes sit.
+	constexpr float ScaffoldBarCm = 8.f;     // scaffold frame around a piece under construction
+	constexpr float OutlineBarCm = 3.f;      // remnant / past-life outline
+	constexpr float SizeToleranceCm = 1.f;   // a mesh is scaled only when its footprint is off by more
+	constexpr float RoomSlabCm = 20.f;       // SM_Floor_1x1 height
+	constexpr float PlinthCm = 40.f;         // SM_Plinth_1x1: the ground storey's walking level (BuildingKit.md "Floors")
+	// Kit meshes: the storey base (walking level, top of the floor, wall base) of a floor.
+	// Ground = plinth top; each storey 300 above. Yard pieces stand on grade instead.
+	float StoreyBaseZ(int32 Floor) { return PlinthCm + Floor * StoreyCm; }
+	constexpr float BasementSlabCm = 10.f;   // SM_Basement_1x1's slab (kit_build.py b_basement)
+	constexpr float RoofLiftCm = 120.f;      // roofs float above the top floor while building, as the blocks do
+	constexpr float WallHangCm = 120.f;      // wall-mounted pieces shorter than WallHangBelowCm hang this high
+	constexpr float WallHangBelowCm = 100.f; // (the poster); taller ones (height chart) stand on the floor
+	const FName RuinStage(TEXT("ruin"));
+	const FName EmptyLotStage(TEXT("empty_lot"));
 	const FLinearColor RemnantLook = Hex(0x8B867C); // pencil grey
 	const FLinearColor GhostOk = Hex(0x4FBF6A);
 	const FLinearColor GhostNo = Hex(0xD0483C);
@@ -72,6 +90,52 @@ namespace
 		       A.BuildDays == B.BuildDays && A.bNeedsPermit == B.bNeedsPermit && A.PermitFee == B.PermitFee &&
 		       A.PermitDays == B.PermitDays && A.bPermitPending == B.bPermitPending && A.Blocker == B.Blocker &&
 		       A.PlacedUid == B.PlacedUid && A.AlsoRemoved == B.AlsoRemoved;
+	}
+
+	// ih.build.kitmeshes: 1 draws World art's kit meshes, 0 placeholder blocks only.
+	void OnKitMeshesChanged(IConsoleVariable*)
+	{
+		if (!UObjectInitialized()) return; // set from an ini before UObjects exist
+		for (TObjectIterator<AIHBuildPreview> It; It; ++It)
+		{
+			AIHBuildPreview* Preview = *It;
+			if (IsValid(Preview) && !Preview->IsTemplate() && Preview->GetWorld())
+			{
+				Preview->Redraw();
+			}
+		}
+	}
+
+	TAutoConsoleVariable<int32> CVarKitMeshes(TEXT("ih.build.kitmeshes"), 1,
+		TEXT("Build mode: 1 draws World art's kit meshes where they are imported, 0 placeholder blocks only."),
+		FConsoleVariableDelegate::CreateStatic(&OnKitMeshesChanged), ECVF_Default);
+
+	// One warning per thing, per session.
+	void WarnOnce(const FString& Key, const FString& Message)
+	{
+		static TSet<FString> Warned;
+		if (Warned.Contains(Key)) return;
+		Warned.Add(Key);
+		UE_LOG(LogItsHistory, Warning, TEXT("Build kit: %s"), *Message);
+	}
+
+	// "SM_Plinth_1x1+SM_Floor_1x1" -> both ids; empty or "TBD:" -> none.
+	TArray<FString> KitModuleIds(const FString& KitModule)
+	{
+		TArray<FString> Ids;
+		KitModule.ParseIntoArray(Ids, TEXT("+"), true);
+		for (FString& Id : Ids)
+		{
+			Id.TrimStartAndEndInline();
+		}
+		Ids.RemoveAll([](const FString& Id) { return Id.IsEmpty() || Id.StartsWith(TEXT("TBD")); });
+		return Ids;
+	}
+
+	// Quarter turns of a module whose front (+X) faces the street (-Y) at plan rotation 0.
+	int32 FacingTurns(int32 Rotation)
+	{
+		return ((3 + Rotation) % 4 + 4) % 4;
 	}
 }
 
@@ -388,9 +452,19 @@ void AIHBuildPreview::PieceBox(const FIHBuildPieceView& P, FVector& Min, FVector
 	}
 }
 
+void AIHBuildPreview::Redraw()
+{
+	Rebuild();
+	RefreshCursor();
+}
+
 void AIHBuildPreview::Rebuild()
 {
 	for (UInstancedStaticMeshComponent* G : Groups)
+	{
+		if (G) G->ClearInstances();
+	}
+	for (UInstancedStaticMeshComponent* G : KitGroups)
 	{
 		if (G) G->ClearInstances();
 	}
@@ -405,15 +479,49 @@ void AIHBuildPreview::Rebuild()
 	AddBlock(Edge, FVector(-W * 0.5f, -D * 0.5f, 0.f), FVector(-W * 0.5f + 6.f, D * 0.5f, 4.f), 0.f);
 	AddBlock(Edge, FVector(W * 0.5f - 6.f, -D * 0.5f, 0.f), FVector(W * 0.5f, D * 0.5f, 4.f), 0.f);
 
-	int32 TopFloor = -2;
+	const bool bKit = CVarKitMeshes.GetValueOnGameThread() != 0 && FIHBuildKit::Get().Num() > 0;
 	const TArray<FIHBuildPieceView> Pieces = BuildOwner->GetPieces(BuildingId);
+
+	// The top floor (for the roof), and where furniture on kit meshes stands:
+	// a room's slab, the basement's slab, else the floor's own level.
+	int32 TopFloor = -2;
+	TMap<FIntVector, float> FloorTops;
+	for (const FIHBuildPieceView& P : Pieces)
+	{
+		const bool bRoom = P.Category == EIHBuildCategory::Room || P.Category == EIHBuildCategory::UpperRoom;
+		if (!P.bRemnant && bRoom) TopFloor = FMath::Max(TopFloor, P.Floor);
+		if (!bRoom && P.Category != EIHBuildCategory::Basement) continue;
+		float Top = StoreyBaseZ(P.Floor) + (P.Floor == 0 ? 1.f : 0.f); // ground floor sits 1 cm proud of the plinth
+		if (P.Category == EIHBuildCategory::Basement)
+		{
+			const TArray<FString> Ids = KitModuleIds(P.KitModule);
+			const FIHBuildKitModule* M = Ids.Num() > 0 ? FIHBuildKit::Get().Find(Ids[0]) : nullptr;
+			if (M && M->GradeZ > 0.f) Top = -M->GradeZ + BasementSlabCm; // the basement hangs from grade
+		}
+		const bool bTurned = (P.Rotation & 1) != 0;
+		const int32 Pw = bTurned ? P.Size.Y : P.Size.X, Pd = bTurned ? P.Size.X : P.Size.Y;
+		for (int32 Dx = 0; Dx < Pw; ++Dx)
+		{
+			for (int32 Dy = 0; Dy < Pd; ++Dy)
+			{
+				FloorTops.Add(FIntVector(P.X + Dx, P.Y + Dy, P.Floor), Top);
+			}
+		}
+	}
+
 	for (const FIHBuildPieceView& P : Pieces)
 	{
 		if (P.Category == EIHBuildCategory::Surface) continue; // tints, drawn by the kit later
 		if (P.Category == EIHBuildCategory::Roof) continue;    // drawn once over the top floor below
-		if (!P.bRemnant && (P.Category == EIHBuildCategory::Room || P.Category == EIHBuildCategory::UpperRoom))
-			TopFloor = FMath::Max(TopFloor, P.Floor);
 		FVector Min, Max;
+		if (bKit && DrawKitPiece(P, FloorTops, Min, Max))
+		{
+			// The mesh shows the piece and its Wear; what it can't show is an outline.
+			if (P.bRemnant) AddOutline(RemnantLook, Min, Max, OutlineBarCm);
+			else if (P.bUnderConstruction) AddOutline(ScaffoldLook, Min, Max, ScaffoldBarCm);
+			else if (P.bBuiltByPastSelf) AddOutline(IHColors::EchoAmber, Min, Max, OutlineBarCm); // only the player sees this
+			continue;
+		}
 		PieceBox(P, Min, Max);
 		FLinearColor Look = LookFor(P.Category);
 		if (P.bRemnant) Look = RemnantLook;
@@ -421,7 +529,7 @@ void AIHBuildPreview::Rebuild()
 		else if (P.bBuiltByPastSelf) Look = IHColors::EchoAmber; // only the player sees this
 		AddBlock(Look, Min, Max, P.Wear);
 	}
-	// Roof: a thin slab over every room on the top floor, lifted out of the way while building.
+	// Roof: over every room on the top floor, lifted out of the way while building.
 	for (const FIHBuildPieceView& P : Pieces)
 	{
 		if (P.Category != EIHBuildCategory::Roof || P.bRemnant) continue;
@@ -429,8 +537,250 @@ void AIHBuildPreview::Rebuild()
 		{
 			if (R.bRemnant || R.Floor != TopFloor) continue;
 			if (R.Category != EIHBuildCategory::Room && R.Category != EIHBuildCategory::UpperRoom) continue;
-			const FVector C = CellMin(R.X, R.Y, R.Floor + 1) + FVector(0.f, 0.f, 120.f);
+			if (bKit && DrawKitRoof(P, R, TopFloor)) continue;
+			const FVector C = CellMin(R.X, R.Y, R.Floor + 1) + FVector(0.f, 0.f, RoofLiftCm);
 			AddBlock(LookFor(EIHBuildCategory::Roof), C, C + FVector(CellCm, CellCm, 12.f), P.Wear);
+		}
+	}
+}
+
+// --- kit meshes (BLD-04) ----------------------------------------------------------
+//
+// Plan space: cells from the lot's street-side corner, +X along the street,
+// +Y away from it (CellMin). Module space (Data/World/kit.json): X out of the
+// front, Y along it, pivot bottom-left-back. A module turned by Q quarter
+// turns (yaw Q * 90) has its front along (1,0), (0,1), (-1,0), (0,-1) for
+// Q = 0..3. Placement puts the pivot on the corner of the piece's footprint
+// that is at the back and on the left, so the mesh covers the footprint.
+//
+// - Footprint pieces (rooms, basement, stairs, porch, pool, paving, garden,
+//   trees) and furniture: plan rotation 0 faces the street (Q 3, like the
+//   building kit's facade row), each rotation turns a quarter more. Catalog
+//   w runs along module Y, d along module X (kit_build.json), so the
+//   footprint is the same box PieceBox() spans. Furniture backs onto the
+//   footprint's back edge.
+// - Edge pieces (wall, door, window, fence, hedge, garden wall): centred on
+//   their cell edge, front facing out of the cell (N Q1, E Q0, S Q3, W Q2),
+//   module X = thickness.
+// - Z: the floor's level; below-grade modules at grade - grade_z (basement
+//   from floor 0's level, pool from its own); furniture on the slab under it.
+// - Composites ("A+B"): the first module is the main mesh; the others go at
+//   the same transform, except SM_Plinth_*, a foundation, which goes under it.
+// - Scaled only along axes the kit promises to match the catalog (Y always;
+//   X for kit_build.json modules that aren't edge or wall mounted), and only
+//   when off by more than 1 cm (logged once per mesh).
+
+bool AIHBuildPreview::DrawKitPiece(const FIHBuildPieceView& P, const TMap<FIntVector, float>& FloorTops, FVector& Min, FVector& Max)
+{
+	const TArray<FString> Ids = KitModuleIds(P.KitModule);
+	if (Ids.Num() == 0) return false;
+	const FIHBuildKit& Kit = FIHBuildKit::Get();
+	// kit_build.json _remnant_rule: remnants, and pieces at ruin or empty_lot, use the remnant mesh where there is one.
+	const bool bRemnantLook = P.bRemnant || P.WearStage == RuinStage || P.WearStage == EmptyLotStage;
+	auto Pick = [this, &Kit, &P, bRemnantLook](const FString& Id, FIHBuildKitMesh& Out) -> UStaticMesh*
+	{
+		if (bRemnantLook && Kit.Resolve(Id, P.Piece, true, Out))
+		{
+			if (UStaticMesh* Found = LoadKitMesh(Out.MeshName)) return Found;
+		}
+		if (!Kit.Resolve(Id, P.Piece, false, Out))
+		{
+			WarnOnce(Id, FString::Printf(TEXT("%s (piece %s) isn't in Data/World/kit.json; drawing a block."), *Id, *P.Piece));
+			return nullptr;
+		}
+		return LoadKitMesh(Out.MeshName);
+	};
+
+	FIHBuildKitMesh Main;
+	UStaticMesh* MainMesh = Pick(Ids[0], Main);
+	if (!MainMesh) return false;
+	const FIHBuildKitModule& Mod = *Main.Module;
+
+	const bool bTurned = (P.Rotation & 1) != 0;
+	const int32 Pw = bTurned ? P.Size.Y : P.Size.X;
+	const int32 Pd = bTurned ? P.Size.X : P.Size.Y;
+	const FVector C = CellMin(P.X, P.Y, P.Floor);
+	FVector BoxMin, BoxMax;
+	float BaseZ = P.Floor * StoreyCm;
+	int32 Turns = FacingTurns(P.Rotation);
+	bool bEdge = false;
+	switch (P.Category)
+	{
+	case EIHBuildCategory::Wall:
+	case EIHBuildCategory::Door:
+	case EIHBuildCategory::Window:
+	case EIHBuildCategory::Fence:
+	{
+		bEdge = true;
+		if (P.Category != EIHBuildCategory::Fence) BaseZ = StoreyBaseZ(P.Floor); // fences stand on grade
+		const float T = Main.Size.X * 0.5f;
+		switch (P.Side)
+		{
+		case EIHBuildSide::N: Turns = 1; BoxMin = C + FVector(0.f, CellCm - T, 0.f); BoxMax = C + FVector(CellCm, CellCm + T, 0.f); break;
+		case EIHBuildSide::E: Turns = 0; BoxMin = C + FVector(CellCm - T, 0.f, 0.f); BoxMax = C + FVector(CellCm + T, CellCm, 0.f); break;
+		case EIHBuildSide::W: Turns = 2; BoxMin = C + FVector(-T, 0.f, 0.f); BoxMax = C + FVector(T, CellCm, 0.f); break;
+		default: Turns = 3; BoxMin = C + FVector(0.f, -T, 0.f); BoxMax = C + FVector(CellCm, T, 0.f); break;
+		}
+		break;
+	}
+	case EIHBuildCategory::Furniture:
+	{
+		// Furniture X/Y are 50 cm units from the lot corner, 6 to a cell.
+		BoxMin = FVector(-LotCells.X * CellCm * 0.5f + P.X * SubCm, -LotCells.Y * CellCm * 0.5f + P.Y * SubCm, 0.f);
+		BoxMax = BoxMin + FVector(Pw * SubCm, Pd * SubCm, 0.f);
+		const int32 PerCell = FMath::RoundToInt(CellCm / SubCm);
+		const float* Top = FloorTops.Find(FIntVector(FMath::DivideAndRoundDown(P.X, PerCell), FMath::DivideAndRoundDown(P.Y, PerCell), P.Floor));
+		BaseZ = Top ? *Top : P.Floor * StoreyCm;
+		if (Mod.Mount == EIHBuildKitMount::Wall && Main.Size.Z < WallHangBelowCm) BaseZ += WallHangCm;
+		break;
+	}
+	default:
+	{
+		BoxMin = C;
+		BoxMax = C + FVector(Pw * CellCm, Pd * CellCm, 0.f);
+		if (P.Category == EIHBuildCategory::Stairs || P.Category == EIHBuildCategory::UpperRoom) BaseZ = StoreyBaseZ(P.Floor);
+		if (Mod.GradeZ > 0.f)
+		{
+			const float Grade = P.Floor < 0 ? 0.f : P.Floor * StoreyCm; // a basement hangs from floor 0's level
+			BaseZ = Grade - Mod.GradeZ;
+		}
+		break;
+	}
+	}
+
+	const bool bComposite = Ids.Num() > 1;
+	FBox Placed(ForceInit);
+	for (int32 i = 0; i < Ids.Num(); ++i)
+	{
+		FIHBuildKitMesh Part = Main;
+		UStaticMesh* PartMesh = MainMesh;
+		if (i > 0)
+		{
+			PartMesh = Pick(Ids[i], Part);
+			if (!PartMesh) continue; // a missing extra is left out; the main mesh still stands
+		}
+		const FIHBuildKitModule& PartMod = *Part.Module;
+		const bool bFitX = !bEdge && PartMod.bCatalogSized && PartMod.Mount == EIHBuildKitMount::None;
+		// Y only where the kit promises it matches the catalog (catalog-sized or edge/wall mounted),
+		// so small props like a 30 cm mailbox on a 50 cm unit aren't stretched.
+		const bool bFitY = PartMod.bCatalogSized || PartMod.Mount != EIHBuildKitMount::None;
+		// Rooms (World's BuildingKit.md "Floors"): the plinth stands on grade (0..40) on the
+		// ground storey; the 20 cm floor goes at plinth - 19 there (1 cm proud, inside the
+		// plinth), and at storey base - 20 upstairs, so its top is the walking level.
+		float Z = BaseZ;
+		if (PartMod.Id.StartsWith(TEXT("SM_Plinth")))
+		{
+			Z = P.Floor <= 0 ? 0.f : StoreyBaseZ(P.Floor) - PlinthCm;
+		}
+		else if (PartMod.Id.StartsWith(TEXT("SM_Floor")))
+		{
+			Z = P.Floor == 0 ? PlinthCm - (RoomSlabCm - 1.f) : StoreyBaseZ(P.Floor) - RoomSlabCm;
+		}
+		(void)bComposite;
+		Placed += AddKitInstance(PartMesh, Part.Size, Turns, BoxMin, BoxMax, Z, bFitX, bFitY, P.Wear, Part.MeshName);
+	}
+	if (!Placed.IsValid) return false;
+	Min = Placed.Min;
+	Max = Placed.Max;
+	return true;
+}
+
+bool AIHBuildPreview::DrawKitRoof(const FIHBuildPieceView& Roof, const FIHBuildPieceView& Room, int32 TopFloor)
+{
+	const TArray<FString> Ids = KitModuleIds(Roof.KitModule);
+	if (Ids.Num() == 0) return false;
+	FIHBuildKitMesh M;
+	if (!FIHBuildKit::Get().Resolve(Ids[0], Roof.Piece, false, M))
+	{
+		WarnOnce(Ids[0], FString::Printf(TEXT("%s (piece %s) isn't in Data/World/kit.json; drawing a block."), *Ids[0], *Roof.Piece));
+		return false;
+	}
+	UStaticMesh* RoofMesh = LoadKitMesh(M.MeshName);
+	if (!RoofMesh) return false;
+	const FVector C = CellMin(Room.X, Room.Y, TopFloor + 1);
+	AddKitInstance(RoofMesh, M.Size, FacingTurns(Roof.Rotation), C, C + FVector(CellCm, CellCm, 0.f), StoreyBaseZ(TopFloor + 1) + RoofLiftCm,
+		false, true, Roof.Wear, M.MeshName);
+	return true;
+}
+
+UStaticMesh* AIHBuildPreview::LoadKitMesh(const FString& MeshName)
+{
+	const FName Key(*MeshName);
+	if (const TObjectPtr<UStaticMesh>* Cached = KitMeshCache.Find(Key))
+	{
+		return Cached->Get();
+	}
+	// Synchronous, once per mesh per build mode: a lot uses a few dozen small meshes.
+	// NoWarn | Quiet: a mesh World art hasn't imported yet is one warning below, not a log flood.
+	const FString Path = FIHBuildKit::MeshObjectPath(MeshName);
+	UStaticMesh* Loaded = LoadObject<UStaticMesh>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	KitMeshCache.Add(Key, Loaded);
+	if (!Loaded)
+	{
+		WarnOnce(MeshName, FString::Printf(TEXT("%s isn't imported (run SourceArt/World/Editor/ith_import_kit.py); drawing a block."), *Path));
+	}
+	return Loaded;
+}
+
+UInstancedStaticMeshComponent* AIHBuildPreview::KitGroup(UStaticMesh* Mesh)
+{
+	for (int32 i = 0; i < KitGroupMeshes.Num(); ++i)
+	{
+		if (KitGroupMeshes[i] == Mesh) return KitGroups[i];
+	}
+	UInstancedStaticMeshComponent* G = NewObject<UInstancedStaticMeshComponent>(this);
+	G->SetupAttachment(Root);
+	G->SetStaticMesh(Mesh); // keeps the mesh's MI_ITH_<Slot> materials
+	G->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	G->SetNumCustomDataFloats(1); // Wear, for kit materials
+	G->RegisterComponent();
+	KitGroups.Add(G);
+	KitGroupMeshes.Add(Mesh);
+	return G;
+}
+
+FBox AIHBuildPreview::AddKitInstance(UStaticMesh* Mesh, const FVector& ModuleSize, int32 QuarterTurns, const FVector& BoxMin,
+                                     const FVector& BoxMax, float BaseZ, bool bFitX, bool bFitY, float Wear, const FString& MeshName)
+{
+	static const int32 FrontX[4] = {1, 0, -1, 0};
+	static const int32 FrontY[4] = {0, 1, 0, -1};
+	const int32 Q = (QuarterTurns % 4 + 4) % 4;
+	const int32 Fx = FrontX[Q], Fy = FrontY[Q]; // module +X in plan space
+	const int32 Rx = -Fy, Ry = Fx;              // module +Y in plan space
+	const float AlongFront = Fx != 0 ? BoxMax.X - BoxMin.X : BoxMax.Y - BoxMin.Y;
+	const float AlongSide = Rx != 0 ? BoxMax.X - BoxMin.X : BoxMax.Y - BoxMin.Y;
+	FVector Scale(1.f, 1.f, 1.f);
+	if (bFitX && ModuleSize.X > 1.f && FMath::Abs(ModuleSize.X - AlongFront) > SizeToleranceCm) Scale.X = AlongFront / ModuleSize.X;
+	if (bFitY && ModuleSize.Y > 1.f && FMath::Abs(ModuleSize.Y - AlongSide) > SizeToleranceCm) Scale.Y = AlongSide / ModuleSize.Y;
+	if (Scale.X != 1.f || Scale.Y != 1.f)
+	{
+		WarnOnce(MeshName + TEXT("#scale"), FString::Printf(TEXT("%s is %.0f x %.0f cm but its plan footprint is %.0f x %.0f; scaled to fit."),
+			*MeshName, ModuleSize.X, ModuleSize.Y, AlongFront, AlongSide));
+	}
+	// Pivot (bottom-left-back) on the footprint corner at the back and on the left.
+	const float PivotX = (Fx + Rx) > 0 ? BoxMin.X : BoxMax.X;
+	const float PivotY = (Fy + Ry) > 0 ? BoxMin.Y : BoxMax.Y;
+	const FTransform T(FRotator(0.f, Q * 90.f, 0.f), FVector(PivotX, PivotY, BaseZ), Scale);
+	UInstancedStaticMeshComponent* G = KitGroup(Mesh);
+	const int32 Index = G->AddInstance(T);
+	G->SetCustomDataValue(Index, 0, Wear, true);
+	return FBox(FVector::ZeroVector, ModuleSize).TransformBy(T);
+}
+
+void AIHBuildPreview::AddOutline(const FLinearColor& Color, const FVector& Min, const FVector& Max, float Thickness)
+{
+	// The box's twelve edges as thin bars (the mesh inside stays visible).
+	const float H = Thickness * 0.5f;
+	const double Xs[2] = {Min.X, Max.X};
+	const double Ys[2] = {Min.Y, Max.Y};
+	const double Zs[2] = {Min.Z, Max.Z};
+	for (int32 i = 0; i < 2; ++i)
+	{
+		for (int32 j = 0; j < 2; ++j)
+		{
+			AddBlock(Color, FVector(Min.X - H, Ys[i] - H, Zs[j] - H), FVector(Max.X + H, Ys[i] + H, Zs[j] + H), 0.f);
+			AddBlock(Color, FVector(Xs[i] - H, Min.Y - H, Zs[j] - H), FVector(Xs[i] + H, Max.Y + H, Zs[j] + H), 0.f);
+			AddBlock(Color, FVector(Xs[i] - H, Ys[j] - H, Min.Z - H), FVector(Xs[i] + H, Ys[j] + H, Max.Z + H), 0.f);
 		}
 	}
 }

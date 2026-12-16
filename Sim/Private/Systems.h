@@ -35,6 +35,10 @@ void breakBond(World& w, PersonId a, PersonId b, SoulId causedBy, const std::str
 void recordFailedBond(World& w, PersonId a, PersonId b, SoulId causedBy);
 bool romanticallyEligible(const World& w, const Person& a, const Person& b);
 void yearlySocial(World& w);
+// Marries the couples whose World::weddings day has come (and drops broken ones).
+void holdWeddings(World& w);
+// The wedding is still on: the two are each other's partners, unmarried and present.
+bool weddingOn(const World& w, const Wedding& wd);
 
 // --- Town.cpp: economy, jobs, school, buildings, housing, migration -------
 void weeklyEconomy(World& w);
@@ -51,6 +55,11 @@ void emigrate(World& w, PersonId p);
 // Children left in a household with no adult are taken in by kin, else fostered.
 void rehomeOrphans(World& w, HouseholdId hh);
 BuildingStage stageOf(const World& w, const Building& b);
+BuildingStage landmarkStage(const World& w, const Landmark& l);
+// Calendar, weather and pets (NAR-11): run each week before the life events.
+void weeklyTownLife(World& w);
+// A TownConfig calendar event is on today (inside its window and held this year).
+bool townEventOn(const World& w, const std::string& name);
 
 // --- Legacy.cpp: memories, stories, records, headstones -------------------
 void formMemoriesOf(World& w, PersonId gone);

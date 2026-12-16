@@ -4,14 +4,23 @@
 #include "Components/AudioComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
+#include "IHCinematicsSubsystem.h"
 #include "IHDataAssets.h"
 #include "IHSettings.h"
 #include "IHSimSubsystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 
+DEFINE_LOG_CATEGORY_STATIC(LogIHAudio, Log, All);
+
 namespace
 {
+	// ih.audio.log 1: log GetDebugString every two seconds (PC proof captures).
+	TAutoConsoleVariable<int32> CVarAudioLog(
+		TEXT("ih.audio.log"), 0,
+		TEXT("1 = log the audio director's bed gains and time-skip state (category LogIHAudio, line IH_AUDIO) every 2 s."));
+
 	// Below this a bed is silent: stop it to free the voice.
 	constexpr float kSilent = 0.001f;
 
@@ -66,6 +75,11 @@ void UIHAudioDirector::Deinitialize()
 		Sim->OnPhaseChanged.RemoveDynamic(this, &UIHAudioDirector::HandlePhaseChanged);
 		Sim->OnStepped.RemoveDynamic(this, &UIHAudioDirector::HandleStepped);
 	}
+	if (UIHCinematicsSubsystem* C = Cine.Get())
+	{
+		C->OnSkipCue.RemoveDynamic(this, &UIHAudioDirector::HandleSkipCue);
+	}
+	Cine = nullptr;
 	StopAll();
 	Loaded.Reset();
 	Set = nullptr;
@@ -153,6 +167,10 @@ void UIHAudioDirector::StopAll()
 		C = nullptr;
 	}
 	if (IsValid(OutgoingMusic)) OutgoingMusic->Stop();
+	if (IsValid(Years)) Years->Stop();
+	Years = nullptr;
+	YearsLeft = 0.f;
+	bYearsFading = false;
 	OutgoingMusic = nullptr;
 	for (float& G : Gains) G = 0.f;
 	OutgoingGain = 0.f;
@@ -166,8 +184,97 @@ void UIHAudioDirector::EnsureWorld()
 		// Components belong to a world: a map change starts the beds afresh.
 		StopAll();
 		BedWorld = World;
+		BindCinematics(World);
+	}
+	else if (World && !Cine.IsValid())
+	{
+		// The world's subsystems weren't there yet (or the cinematic was torn down): try again.
+		BindCinematics(World);
 	}
 	if (Beds.Num() != BedCount) Beds.SetNum(BedCount);
+}
+
+void UIHAudioDirector::BindCinematics(UWorld* World)
+{
+	if (UIHCinematicsSubsystem* Old = Cine.Get())
+	{
+		Old->OnSkipCue.RemoveDynamic(this, &UIHAudioDirector::HandleSkipCue);
+	}
+	Cine = World ? World->GetSubsystem<UIHCinematicsSubsystem>() : nullptr;
+	if (UIHCinematicsSubsystem* New = Cine.Get())
+	{
+		New->OnSkipCue.AddUniqueDynamic(this, &UIHAudioDirector::HandleSkipCue);
+	}
+}
+
+UIHCinematicsSubsystem* UIHAudioDirector::GetCinematics() const
+{
+	return Cine.Get();
+}
+
+void UIHAudioDirector::PlayOneShot(FName Event, float Pitch)
+{
+	UWorld* World = BedWorld.Get();
+	if (!World) return;
+	if (USoundBase* Sound = EventSound(Event))
+	{
+		UGameplayStatics::PlaySound2D(World, Sound, 1.f, Pitch);
+	}
+}
+
+void UIHAudioDirector::FadeOutYears(float Seconds)
+{
+	if (!IsValid(Years) || bYearsFading) return;
+	Years->FadeOut(FMath::Max(Seconds, 0.05f), 0.f);
+	bYearsFading = true;
+}
+
+void UIHAudioDirector::HandleSkipCue(FName Cue, int32 Arg)
+{
+	EnsureWorld();
+	UWorld* World = BedWorld.Get();
+	if (!World) return;
+	switch (iha::skipCueAction(TCHAR_TO_ANSI(*Cue.ToString())))
+	{
+	case iha::SkipAction::Lift:
+		bLandPlayed = false;
+		break;
+	case iha::SkipAction::StartYears:
+	{
+		if (IsValid(Years)) Years->Stop();
+		Years = nullptr;
+		bYearsFading = false;
+		YearsLeft = FMath::Max(Arg, 0) / 1000.f;
+		if (USoundBase* Sound = EventSound(TEXT("Skip.Years")))
+		{
+			Years = UGameplayStatics::CreateSound2D(World, Sound, 1.f, 1.f, 0.f, nullptr, false, false);
+			if (Years) Years->Play();
+		}
+		if (YearsLeft <= iha::kYearsFadeSeconds) FadeOutYears(YearsLeft);
+		break;
+	}
+	case iha::SkipAction::Bell:
+		PlayOneShot(TEXT("Skip.Bell"), float(iha::bellPitch(Arg)));
+		break;
+	case iha::SkipAction::Title:
+		PlayOneShot(TEXT("Skip.Title"));
+		break;
+	case iha::SkipAction::Descend:
+		FadeOutYears(1.f);
+		break;
+	case iha::SkipAction::Land:
+		if (!bLandPlayed) PlayOneShot(TEXT("Skip.Land"));
+		bLandPlayed = true;
+		break;
+	case iha::SkipAction::Loop:
+		FadeOutYears(0.5f);
+		if (!bLandPlayed) PlayOneShot(TEXT("Skip.Loop"));
+		bLandPlayed = true;
+		break;
+	case iha::SkipAction::None:
+	default:
+		break;
+	}
 }
 
 void UIHAudioDirector::RefreshFromSim()
@@ -197,6 +304,27 @@ void UIHAudioDirector::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 {
 	RefreshFromSim();
 	Preload();
+	EnsureWorld();
+	UIHCinematicsSubsystem* C = GetCinematics();
+	if (NewPhase == EIHPhase::TimeSkip)
+	{
+		bLandPlayed = false;
+		// No cinematic in this world: the old all-in-one time-skip stinger.
+		if (!C) PlayOneShot(TEXT("Skip.Fallback"));
+	}
+	else if (NewPhase == EIHPhase::Reborn)
+	{
+		// The cinematic lands on its own cue; without one (or after it ended early) land here.
+		if (!bLandPlayed && !(C && C->IsPlaying()))
+		{
+			PlayOneShot(TEXT("Skip.Land"));
+			bLandPlayed = true;
+		}
+	}
+	else if (NewPhase == EIHPhase::Living || NewPhase == EIHPhase::Boot || NewPhase == EIHPhase::Ended)
+	{
+		FadeOutYears(1.f);
+	}
 }
 
 void UIHAudioDirector::HandleStepped()
@@ -245,6 +373,21 @@ void UIHAudioDirector::Tick(float DeltaTime)
 	if (SimReadable(Phase))
 	{
 		Hour = Sim->GetDate().Hour;
+	}
+	if (IsValid(Years))
+	{
+		YearsLeft -= DeltaTime;
+		if (YearsLeft <= iha::kYearsFadeSeconds) FadeOutYears(FMath::Max(YearsLeft, 0.05f));
+		if (bYearsFading && !Years->IsPlaying()) Years = nullptr;
+	}
+	if (CVarAudioLog.GetValueOnGameThread() != 0)
+	{
+		LogTimer -= DeltaTime;
+		if (LogTimer <= 0.f)
+		{
+			LogTimer = 2.f;
+			UE_LOG(LogIHAudio, Log, TEXT("IH_AUDIO %s"), *GetDebugString());
+		}
 	}
 	UpdateStageMusic(DeltaTime);
 
@@ -327,5 +470,7 @@ FString UIHAudioDirector::GetDebugString() const
 		Out += FString::Printf(TEXT(" %s %.2f%s"), Names[B], Gains[B], Beds.IsValidIndex(B) && Beds[B] ? TEXT("*") : TEXT(""));
 	}
 	if (OutgoingMusic) Out += FString::Printf(TEXT(" | out %.2f"), OutgoingGain);
+	Out += FString::Printf(TEXT(" | cine %s years %s %.1fs land %s"),
+		Cine.IsValid() ? TEXT("yes") : TEXT("no"), Years ? TEXT("on") : TEXT("off"), YearsLeft, bLandPlayed ? TEXT("yes") : TEXT("no"));
 	return Out;
 }

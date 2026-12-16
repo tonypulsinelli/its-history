@@ -4,7 +4,7 @@ namespace ihv {
 
 double frac(double x) {
   // Truncate toward zero through int64 (exact below 2^52), then fix negatives.
-  if (x >= 4503599627370496.0 || x <= -4503599627370496.0) return 0.0;
+  if (!(x < 4503599627370496.0 && x > -4503599627370496.0)) return 0.0; // also NaN and inf
   const double t = double(int64_t(x));
   double f = x - t;
   if (f < 0.0) f += 1.0;

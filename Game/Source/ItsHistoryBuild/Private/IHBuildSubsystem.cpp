@@ -188,6 +188,7 @@ void UIHBuildSubsystem::ResetIfNewRun() const
 	Self->Generations.Reset();
 	Self->LastRun = Sim->GetRunNumber();
 	Self->LastSteppedDay = -1;
+	Self->LastTownYear = INDEX_NONE;
 }
 
 ihb::Plan& UIHBuildSubsystem::PlanFor(int32 BuildingId) const
@@ -788,6 +789,7 @@ void UIHBuildSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 void UIHBuildSubsystem::HandleStepped()
 {
 	// OnStepped fires once per batch of days, so look at every day since the last call.
+	StepTownBuilders(); // townsfolk fix up their homes once a year (IHBuildTownBuilders.cpp)
 	const int64 Today = GetToday();
 	const int64 Since = LastSteppedDay;
 	LastSteppedDay = Today;
@@ -801,27 +803,31 @@ void UIHBuildSubsystem::HandleStepped()
 	if (bChanged) OnPlanChanged.Broadcast(ActiveBuilding);
 }
 
-void UIHBuildSubsystem::AgeThroughSkip(int32 Id, ihb::Plan& Plan, int32 Life)
+void UIHBuildSubsystem::AgeThroughSkip(int32 Id, ihb::Plan& Plan, int32 Life, int32 FromYear, int32 ToYear)
 {
 	const ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
 	FIHBuildingView View;
 	if (!S || !Sim->GetBuilding(Id, View)) return;
 	const ih::BuildingConfig& BuildingCfg = S->world().cfg.buildings;
 	// Build ages plans (Sim/ can't depend on Libs/). Until the sim passes a
-	// World::rng draw and the real owners, the seed is a hash of the run, the
-	// life and the building, and each lived-in building counts one stranger
-	// owner, so replays still match.
+	// World::rng draw and the real owners through the gap, the seed is a hash
+	// of the run, the life and the building, and each lived-in building counts
+	// one owner: the household living there now (its eldest adult and wealth),
+	// or a stranger when that can't be told, so replays still match.
 	ihb::GapInput Gap;
 	Gap.seed = GapSeed(Id, Life);
 	Gap.conditionAfter = View.Condition;
 	Gap.ruinBelow = BuildingCfg.ruinBelow;
 	Gap.emptyLotBelow = BuildingCfg.emptyLotBelow;
 	Gap.dayAfter = S->world().today;
+	const int32 Occupant = size_t(Id) < S->world().buildings.size() ? S->world().buildings[size_t(Id)].occupant : ih::kNone;
+	ihb::Builder Head;
+	const bool bHead = TownOwner(Occupant, 0.0, Head);
 	if (View.Residents > 0)
 	{
 		ihb::OwnerSpan Owner;
-		Owner.owner = -2; // someone the plan never recorded
-		Owner.wealth = 100.0;
+		Owner.owner = bHead ? Head.person : -2; // -2: someone the plan never recorded
+		Owner.wealth = bHead ? Head.wealth : 100.0;
 		Gap.owners.push_back(Owner);
 	}
 	// A new generation means the old building fell to an empty lot before the
@@ -833,6 +839,9 @@ void UIHBuildSubsystem::AgeThroughSkip(int32 Id, ihb::Plan& Plan, int32 Life)
 	if (!Before) Before = GenerationsBeforeSkip.Find(Id);
 	const bool bRebuilt = Before && *Before != View.Generation;
 	if (bRebuilt) Gap.conditionAfter = FMath::Min(Gap.conditionAfter, FMath::Max(0.0, Gap.emptyLotBelow - 1.0));
+	// The household living here fixed it up year by year first (not on a lot
+	// that fell and was rebuilt: that house is gone). Ageing then wears it all.
+	if (!bRebuilt) TownProjectsThroughGap(Id, Plan, FromYear, ToYear);
 	ihb::ageThroughGap(Plan, BuildCatalog, BuildRules, Gap);
 	if (bRebuilt) RebuildLot(Plan, View, Gap.dayAfter);
 	Generations.Add(Id, View.Generation);
@@ -867,16 +876,18 @@ void UIHBuildSubsystem::HandleTimeSkip(const FIHTimeSkipView& Skip)
 					if (Cached == Cache.end()) continue;
 					Plan = Cached->second;
 				}
-				AgeThroughSkip(Id, Plan, Life);
+				AgeThroughSkip(Id, Plan, Life, Skip.FromYear, Skip.ToYear);
 				Plans.emplace(Id, Plan);
 			}
 		}
 		else
 		{
-			for (auto& Entry : Plans) AgeThroughSkip(Entry.first, Entry.second, Life);
+			for (auto& Entry : Plans) AgeThroughSkip(Entry.first, Entry.second, Life, Skip.FromYear, Skip.ToYear);
 		}
 	}
 	GenerationsBeforeSkip.Reset();
+	// The gap's years are done (TownProjectsThroughGap); the next life's years count from now.
+	LastTownYear = S ? S->world().year() : INDEX_NONE;
 }
 
 // --- money and lots ------------------------------------------------------------

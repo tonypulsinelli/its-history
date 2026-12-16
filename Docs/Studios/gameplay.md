@@ -23,8 +23,8 @@ season. Births, deaths, omens and loops keep their exact sim days.
 
 | Path | What it is |
 |---|---|
-| `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
-| `Libs/Gameplay/Tests/GameplayTests.cpp` | 33 tests; `./its_history_gameplay_tests [name-filter]` |
+| `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity and bands), `SimSigns.h` (header-only: reads this life's Signs out of a running sim; only the UE glue and the sim run include it), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
+| `Libs/Gameplay/Tests/GameplayTests.cpp` | 36 tests; `./its_history_gameplay_tests [name-filter]` |
 | `Libs/Gameplay/Tools/GameplayProto.cpp` | headless prototype: life length per preset, one Autopilot day per stage, `--dump-config` |
 | `Data/Gameplay/gameplay.json` | the shipped tuning, a dump of the C++ defaults (a test checks they match) |
 
@@ -84,8 +84,48 @@ clock so the director's choices land on the preset:
 
 At Standard and 2.0, one played hour at Normal is 16.9 real seconds and a
 free evening (8 played hours) about 2.3 minutes. The UE glue multiplies the
-sim's `realSecondsPerSimDay` by `normalScale`. Numbers come from
-`its_history_gameplay_proto` and move with the data.
+sim's `realSecondsPerSimDay` by `normalScale` (it passes `1 / normalScale` to
+Slice's `SetPaceScale`, which speeds sim time up by its argument; before GPL-04
+it passed `normalScale` itself, so Unreal's clock ran four times faster than
+this model). Numbers come from `its_history_gameplay_proto` and move with the data.
+
+### The Demo preset and brief cards (GPL-04)
+
+SIM-05 added a fourth sim preset, **Demo** (0.625 real hours per 80-year life),
+for the M1 demo (GPL-06): one whole life in 30 to 45 real minutes. The clock
+scales with the preset but the cards don't: 2 s dawn cards (320 a life), 15 s
+school and work beats (about 190) and 20 s milestones put about 76 minutes of
+cards on top of a 35-minute clock, so a Demo life ran about 1.9 h.
+
+`pacing.brief` (in `gameplay.json`) is the rule: a preset under
+`belowHoursPerLife` (**4**) real hours per `referenceLifeYears` (80) life plays
+with **brief cards**: no dawn card (`skipDawnCards`; the season summary is a
+toast), no beat card (`skipBeats`), no stance picker (`skipStance`; last
+season's stance is kept), milestone cards at `cardScale` (**0.5**, so 10 s) and
+`brief.normalScale` (**2.0**) instead of `normalScale`. `ihg::paceFor(pacing,
+realSecondsPerSimDay)` gives the pacing in effect; `estimateLife` uses it. The
+rule reads the preset's pace, not its name, so Brisk, Standard and Unhurried
+(12 h and up) never change, and a new short preset gets brief cards by itself.
+
+| Preset (80-year life) | Before GPL-04, lean-back / skipper | GPL-04, lean-back / skipper |
+|---|---|---|
+| Brisk 12 h | 12.6 h / 9.1 h | 12.6 h / 9.1 h |
+| Standard 18 h | 18.2 h / 13.0 h | 18.2 h / 13.0 h |
+| Unhurried 24 h | 23.8 h / 17.0 h | 23.8 h / 17.0 h |
+| Demo 0.625 h | 1.86 h / 1.68 h (76 min of cards) | **38 min** / 27 min (3 min of cards) |
+
+In Unreal (`UIHGameplaySubsystem`), the glue reads the preset's pace from
+Slice (`GetSecondsPerSimDay() x GetPaceScale()`, guards `IHG_SLICE_SECONDS_PER_DAY`
+and `IHG_SLICE_PACE_READ`) at each new life and whenever it changes. With brief
+cards it skips the stance picker and the beat card, sets
+`FIHSeasonSummary::bBrief` (UI: a toast instead of the dawn card), and ends a
+pausing milestone moment by itself after `FIHPacingView::MilestoneSeconds` real
+seconds (the UI can still dismiss it sooner with `EndMoment`).
+`FIHPacingView::bBriefCards` and `PresetHoursPerLife` tell the UI which mode is on.
+
+Slice and UI still know only three presets (`EIHLifePreset`,
+`UIHSettings::PresetName`), so Unreal can't pick Demo yet; see "Asks to other
+studios".
 
 ### Seeded run in the real sim (GPL-02, GPL-04)
 
@@ -111,23 +151,137 @@ have no workplace (the school is a teacher's job). The UE glue used to wait for
 in Unreal. Fixed with this run.
 
 Results, seeds 1-6, 3 lives each (mean per life; hours = lean-back real hours
-for that life's actual length at the sim's presets):
+for that life's actual length at the sim's presets; Demo with brief cards):
 
-| Style | Lives | Mean age at death | Brisk 12 h | Standard 18 h | Unhurried 24 h | Ever worked | Sim promotions | Dares rolled (deaths) |
-|---|---|---|---|---|---|---|---|---|
-| lean | 18 | 62.2 | 9.8 h | 14.2 h | 18.6 h | 8 of 18 | 30 | 0 |
-| diligent | 18 | 82.9 | 13.6 h | 19.7 h | 25.9 h | 11 of 18 | 43 | 0 |
-| slacker | 18 | 68.3 | 10.8 h | 15.7 h | 20.6 h | 10 of 18 | 0 | 0 |
-| daredevil | 18 | 39.4 | 5.9 h | 8.4 h | 11.0 h | 11 of 18 | 22 | 439 (11) |
+| Style | Lives | Mean age at death | Brisk 12 h | Standard 18 h | Unhurried 24 h | Demo 0.625 h | Ever worked | Sim promotions | Dares rolled (deaths) |
+|---|---|---|---|---|---|---|---|---|---|
+| lean | 18 | 62.2 | 9.8 h | 14.2 h | 18.6 h | 30 min | 8 of 18 | 30 | 0 |
+| diligent | 18 | 82.9 | 13.6 h | 19.7 h | 25.9 h | 41 min | 11 of 18 | 43 | 0 |
+| slacker | 18 | 68.3 | 10.8 h | 15.7 h | 20.6 h | 33 min | 10 of 18 | 0 | 0 |
+| daredevil | 18 | 42.0 | 6.3 h | 9.0 h | 11.8 h | 20 min | 12 of 18 | 30 | 511 (11) |
 
-An 80-year lean-back life: Brisk 12.6 h, Standard 18.2 h, Unhurried 23.8 h.
+An 80-year life, lean-back / skipper: Brisk 12.6 h / 9.1 h, Standard 18.2 h /
+13.0 h, Unhurried 23.8 h / 17.0 h, Demo 38 min / 27 min.
 Readings: healthy habits add years; smoking and drinking cost a few (Tony:
 "just a little"); the dare cooldown and lower odds mean a daredevil rolls
 about 24 risky dares a life and dies of one in 11 of 18 lives. Only about half
 of all lives ever hold a job: a sim job-market question, raised with Sim.
 
-The slice preset (SIM-05) will show up as another column once the sim adds it
-to `pacing.presets`; the run reads the list from the sim config.
+The run reads the preset list from the sim config, so SIM-05's Demo is a
+column of its own (printed in minutes).
+
+## Economy (GPL-07)
+
+Ops and Build reported that lots look too dear next to kits (an 8x12 lot 1,920,
+a 2-room kit about 180). Ops' target: in seeded runs a mid-career adult can
+afford an extension (a room or two) after a few seasons to a couple of years of
+ordinary saving (read here as 0.5-2 years), and a lot plus a starter house
+takes about 5-15 years.
+
+**How it is measured.** `its_history_gameplay_simrun --economy` (ctest
+`gameplay_simrun_economy`) prices four things with Build's own library and CSVs
+(`ihb::lotPrice`, `houseKit` + `priceKit`, `checkAction`; the CMake links
+`Libs/Build` read-only), permit fee included:
+
+- 1-room extension: one `room` beside the town's 2x2 one-storey house on an 8x12 lot;
+- 2-room kit: `houseKit(empty 8x12 lot, 2 rooms, 1 storey)`;
+- 8x12 lot: `lotPrice`;
+- lot + starter house: the lot plus a 4-room one-storey kit (the town's 2x2 footprint).
+
+At the first season start at or past 25, 35, 45 and 55 it reads the player
+household's wealth, the player's take-home wage (the sim's `wageOf` formula
+after `taxRate`), the household's weekly net (every member's take-home less
+`livingCostPerMemberPerWeek` x members) and the wealth change over the past
+year, then prints weeks of the player's wage and years of household saving per
+item. "Mid-career" = ages 35 and 45 with a job and a positive household net.
+The agent never spends, so State hashes are unchanged by `--economy`.
+`--build-data DIR` reads other copies of `catalog.csv` and `rules.csv`;
+`--sim-config F` applies a sim config JSON like the runner's `--config`.
+
+**Finding.** Lots aren't too dear for the sim's wages. Everything is too cheap.
+A mid-career household saves about 20-30 a week: two earners, a career level
+or two, and living costs of only 2.2 a member. A room is a few weeks' wage,
+and a lot plus a house is little more than a year of saving. Wealth piles up
+with nothing to spend it on: the median lean household has about 21,000 at 35
+and 37,000 at 55. Lots look dear only next to kits: a lot costs about 11 times
+a 2-room kit.
+
+**Smaller change: Build's prices.** Changing the sim can't meet both targets.
+It scales all four items by the same factor, so their ratios stay fixed: the
+lot plus a house costs 29 times a 1-room extension. Over 0.5-2 years for the
+extension and 5-15 for the lot plus house, that leaves a window of about 2%
+(extension 0.50-0.51 years). It would also hit every NPC household. A trial with
+`livingCostPerMemberPerWeek` 2.2 -> 7.4 (`--sim-config`, seeds 1-6, lean) left
+the median player household at 0 wealth at 25 and 35. 27 of its readings had
+wealth 0 (4 before). The households that still saved went on saving fast
+(extension 0.07 years, lot + house 1.97). It also changed every State hash. Build's prices only
+touch build mode. Scaling every catalog price and the permit fee by 15 keeps the
+catalog's internal balance. Setting the lot price per cell to 90 brings the lot
+down to about 3 times a 2-room kit and 2 times a starter house.
+
+Before and after, seeds 1-6, 3 lives each, median years of household saving at
+mid-career [p25-p75]:
+
+| | 1-room extension | 2-room kit | 8x12 lot | lot + starter house |
+|---|---|---|---|---|
+| Price before | 75 | 179 | 1,920 | 2,207 |
+| Price after | 1,125 | 2,682 | 8,640 | 12,942 |
+| Lean (14 samples), before | 0.04 [0.03-0.05] | 0.11 [0.08-0.11] | 1.13 [0.89-1.20] | 1.30 [1.03-1.38] |
+| Lean (14 samples), after | **0.66** [0.52-0.71] | **1.58** [1.25-1.68] | 5.10 [4.02-5.42] | **7.64** [6.02-8.12] |
+| All four styles (57 samples), before | 0.05 [0.04-0.09] | 0.12 [0.10-0.21] | 1.24 [1.04-2.26] | 1.42 [1.19-2.59] |
+| All four styles (57 samples), after | **0.73** [0.61-1.32] | **1.73** [1.45-3.15] | 5.57 [4.66-10.16] | **8.35** [6.98-15.21] |
+| Target | 0.5-2 | 0.5-2 | | 5-15 |
+
+Lean, medians by age (wealth; weekly take-home and household net; weeks of the
+player's take-home wage, before -> after):
+
+| Age | Lives | Wealth | Take-home /wk | Household net /wk | 1-room ext | 2-room kit | 8x12 lot | lot + house |
+|---|---|---|---|---|---|---|---|---|
+| 25 | 14 | 9,286 | 0.0 | 15.9 | 5 -> 72 | 11 -> 172 | 123 -> 553 | 141 -> 828 |
+| 35 | 14 | 21,482 | 6.5 | 23.9 | 4 -> 57 | 9 -> 135 | 97 -> 435 | 111 -> 651 |
+| 45 | 13 | 25,247 | 15.0 | 30.7 | 3 -> 51 | 8 -> 121 | 86 -> 389 | 99 -> 582 |
+| 55 | 12 | 37,416 | 9.9 | 30.6 | 3 -> 52 | 8 -> 123 | 88 -> 397 | 101 -> 595 |
+
+(Take-home medians count players without a job as 0. Only about half of lives
+ever hold a job, see GPL-02. Weeks of wage use only lives with a job.)
+
+Per seed (lean, after), the medians spread: extension 0.48-1.01 years and lot +
+house 5.6-11.6 years over seeds 1 and 3-6. Seed 2 has a single mid-career
+sample, a low earner (2.05 and 23.6). The pooled medians meet both targets, for
+lean alone and for all four styles.
+
+To reproduce: `its_history_gameplay_simrun --seeds 1-6 --lives 3 --style lean
+--economy`, then the same with `--build-data DIR`, where DIR holds the edited
+copies below.
+
+**Proposed edits (for Build; Sim: none).**
+
+- `Data/Build/rules.csv`: `permit_fee` 15 -> 225; `lot_price_per_cell` 20 -> 90.
+- `Libs/Build/Public/ItsHistoryBuild/Catalog.h` (`Rules` defaults must match
+  rules.csv): `permitFee` 15 -> 225; `lotPricePerCell` 20 -> 90, and its comment
+  "about a third of a room" becomes "about a tenth of a room".
+- `Data/Build/catalog.csv`, column `cost`, every row x15:
+  `room` 60 -> 900, `room_upper` 80 -> 1200, `basement` 90 -> 1350, `wall` 4 -> 60, `door` 6 -> 90,
+  `window` 8 -> 120, `stairs` 25 -> 375, `roof_gable` 40 -> 600, `roof_hip` 45 -> 675, `roof_flat` 30 -> 450,
+  `porch` 30 -> 450, `deck` 25 -> 375, `pool_small` 270 -> 4050, `pool_large` 540 -> 8100, `path` 6 -> 90,
+  `driveway` 14 -> 210, `patio` 10 -> 150, `fence_picket` 3 -> 45, `fence_iron` 7 -> 105, `hedge` 2 -> 30,
+  `garden_wall` 7 -> 105, `garden_bed` 4 -> 60, `tree` 10 -> 150, `treehouse` 35 -> 525, `initials_step` 5 -> 75,
+  `height_chart` 1 -> 15, `paint` 3 -> 45, `wallpaper` 4 -> 60, `floor_wood` 6 -> 90, `bed_single` 12 -> 180,
+  `bed_double` 20 -> 300, `sofa` 18 -> 270, `armchair` 8 -> 120, `table_dining` 14 -> 210, `desk` 10 -> 150,
+  `bookcase` 9 -> 135, `tv_crt` 22 -> 330, `record_player` 15 -> 225, `poster` 2 -> 30, `fridge` 25 -> 375,
+  `stove` 20 -> 300, `grandfather_clock` 40 -> 600, `piano` 60 -> 900, `bench_garden` 8 -> 120, `grill` 10 -> 150,
+  `swing_set` 18 -> 270, `mailbox` 4 -> 60.
+  The targets only need the build pieces (rooms, door, window, roof, permit). Build may keep furniture
+  cheaper if it wants; scaling every row keeps the catalog's balance.
+- Build's tests that hard-code today's prices: `Libs/Build/Tests/BuildTests.cpp`
+  lines 200 and 680 (`v.cost == 60` -> 900) and 775 (the "a third of a room per
+  cell" check; with 90 a cell is a tenth of a room). Build's own run will find others.
+
+**Notes for Sim and Build (not part of the proposal).** Wealth has no real sink:
+it reaches tens of thousands by middle age. So Build's `renovate_min_wealth` (300,
+"well-off") counts nearly every household as well-off. Sim's `newHouseCost` 900
+and `rebuildHouseCost` 450 sit below the new player starter house (4,302).
+These are worth a look when Sim next tunes the economy.
 
 ## Edge inputs (QA-LF-GPL, GPL-09)
 
@@ -166,6 +320,18 @@ with a test (`fuzz*` in `GameplayTests.cpp`, `gameplay_simrun_rejects_*` in ctes
 - **Audio:** loop-day stillness, Sign cues by `signIntensity`.
 - **World art / Town:** Sign set dressing, dare locations.
 - **Slice:** direct control and the Shoulder camera in the player controller.
+  For the Demo preset (GPL-04, GPL-06): add `Demo` to `EIHLifePreset` (after
+  Unhurried, so saved values keep their meaning) and `"Demo"` to
+  `UIHSettings::PresetName`, so `SetLifePreset(Demo)` reaches
+  `ih::realSecondsPerSimDay(cfg, "Demo")`; a demo-build switch (settings or
+  `-ihpreset=Demo`) to start a run at Demo; keep `SetPaceScale`'s 0.1 floor
+  (Gameplay passes 0.5). Nothing in Gameplay needs to change: brief cards follow
+  the pace.
+- **UI:** Demo is not offered on the new-run screen (SIM-05); `IhUIConverters`'
+  preset list and the life-length picker should skip it, or show it only in the
+  demo build. With `FIHSeasonSummary::bBrief`, show the season as a toast; with
+  `FIHPacingView::bBriefCards`, milestone cards close themselves after
+  `MilestoneSeconds`.
 
 ## Web prototype (GPL-02)
 
@@ -204,9 +370,9 @@ through the sim.
   reads the sim through `UIHSimSubsystem`, runs needs, the action queue,
   Autopilot, school and work blocks, the season close and the pacing director.
 - UI reads views (`GetMood`, `GetActivity`, `GetQueue`, `GetPacing`,
-  `GetObligation`, `GetDares`, `GetHabits`, `GetLastSeason`) and listens to
+  `GetObligation`, `GetDares`, `GetHabits`, `GetLastSeason`, `GetSigns`) and listens to
   `OnStanceRequested`, `OnBeatRequested`, `OnSeasonEnded`, `OnActivityChanged`,
-  `OnMoment` and `OnMomentWith` (below). UI owns every widget.
+  `OnMoment`, `OnMomentWith` (below) and `OnSignsChanged`. UI owns every widget.
 - The player controller (Slice) calls `QueueActivity`, `SetAutopilot`,
   `ChooseStance`, `AnswerBeat`, `TryDare`, `SetHabit`, `SetPlayerSpeed`,
   `ReturnToDirector`, `SkipAhead` and `LiveOutTheYears`.
@@ -226,8 +392,10 @@ compiles and runs with all of them missing.
 | `IHG_SIM_LIFESTYLE` | SIM-11 `setLifestyle(double)` (the glue passes 0..1, 1 = healthiest) | health score shown, sim health unchanged |
 | `IHG_SIM_UNBORN` | SIM-13 `unbornChildren()` | no loop-day marking for due dates |
 | `IHG_SIM_KEEP_TO_SELF` | SIM-22 `keepToYourself(bool)` / `keepsToSelf()` | the habit costs Social and Autopilot avoids company, but the town still seeks you out |
-| `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` | Normal runs at the raw clock (lives ~half length) |
+| `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` (the glue passes `1 / normalScale`) | Normal runs at the raw clock (lives ~half length) |
+| `IHG_SLICE_SECONDS_PER_DAY`, `IHG_SLICE_PACE_READ` | Slice `GetSecondsPerSimDay()`, `GetPaceScale()` | the glue can't see the preset's pace: never brief cards (GPL-04) |
 | `IHG_SLICE_VERB_PLACE` | Slice `FIHVerbOption::Place` | the sim records no place for a dare death |
+| `IHG_SIM_OMEN_READ` | asked of Sim: `bool readInAlmanac` on `ih::OmenState` (Model.h) | read state comes from the Almanac record's facts the player's self knows (see Signs) |
 | `IHG_SLICE_VERB_DANGER` | Slice `FIHVerbOption::Danger` (`float Danger` in IHTypes.h) | Reckless dares off; Deadly is the plain takeRisk |
 
 Dares go through `DoVerb(TakeRisk)`. With `IHG_SIM_RISK_COOLDOWN == 1` and
@@ -280,3 +448,94 @@ Narrative owns `Data/Narrative/beats.json`; Gameplay reads it (`Libs/Gameplay` `
   `labelOverride` at runtime.
 - Staging: `Content/ItsHistory/Core/Data/Narrative/beats.json`, else
   `Data/Narrative/beats.json` next to the project.
+
+## Signs (GPL-05)
+
+Each life draws a few omens (`ih::Soul::omens`, from
+`RebirthChoiceConfig::omenPool`); meeting all of them lets the player choose
+the next birth. The Almanac at the town hall is the one way to learn what they
+are. Signs are the world hinting as the character nears one, **whether or not
+the Almanac has been read**: the world doesn't know what you've read.
+
+### Library (`Libs/Gameplay`)
+
+- `Omens.h`: `omenProgress(kind, param, OmenCounts)` has a case for every kind
+  the sim can roll (`kOmenKinds`: friends, enemy, married, child, age, diaries,
+  past_headstone, past_record, past_story, home_again; `isKnownOmenKind`).
+  Each count mirrors the sim's own test in `Fate.cpp omenMet` (friends and
+  enemies are mutual and living; "child" needs at least one even with param 0).
+  `signIntensity(SignsConfig, progress)` is 0 below `signs.signsFrom`, then
+  0.2 rising to 1 at met. `signBand` turns intensity into a band;
+  `readSign(cfg, kind, param, counts, met)` gives progress, intensity and band,
+  with the sim's `met` winning (met stays met; a friend lost later doesn't undo it).
+- `SimSigns.h` (header-only, needs the sim's headers): `omenCountsFromSim(world, person)`,
+  `omenReadInAlmanac(world, soul, index)` and `simSigns(world, signsCfg)`, one
+  `SimSign` per omen of the player's current life. The UE glue and the sim run
+  share it, so both read the sim the same way. It only reads.
+- Tests: `everyOmenKindHasACase`, `signBandsAndReadings`, `omensAndSigns`.
+- The sim run prints each life's Signs (dealt, met, read, seasons with a band
+  change). `--check` fails if a sim omen kind has no case, or if the sim met an
+  omen whose counts never go back down (age, diaries, child, past_*) while the
+  counts say otherwise.
+
+### Bands
+
+| Band | When | Entered at |
+|---|---|---|
+| None | progress below `signs.signsFrom` (0.75) | intensity 0 |
+| Faint | intensity above 0 and below `signs.strongFrom` (0.5) | progress crossing `signsFrom` (intensity jumps to 0.2) |
+| Strong | intensity from `strongFrom` up to 1 | intensity 0.5 |
+| Peak | the sim marked the omen met | intensity 1 |
+
+Counts can reach 1 up to a week before the sim's weekly check marks the omen
+met; until then the Sign stays Strong. Both edges are in `gameplay.json`
+(`signs.signsFrom`, `signs.strongFrom`).
+
+### Unreal
+
+- `TArray<FIHSignView> UIHGameplaySubsystem::GetSigns() const` (BlueprintPure):
+  one entry per omen of the current life in the Almanac's order, read live from
+  the sim; empty between lives and during a time skip. `FIHSignView`
+  (IHGameplayTypes.h): `Id` and `Kind` (FName: the sim's OmenDef id and kind),
+  `Param`, `Progress` 0..1, `Intensity` 0..1, `Band` (`EIHSignBand`: None,
+  Faint, Strong, Peak), `bMet`, `bRead`, `AlmanacText` (the Almanac's line,
+  filled only once `bRead`), `HintText` (empty until Narrative's bank, below).
+- `OnSignsChanged(const TArray<FIHSignView>& Signs)`: fired at a season close
+  when any Sign's band changed since the last close. A new life snapshots its
+  bands without firing, so the first close fires only on a real crossing.
+- **Read in the Almanac:** the sim keeps no per-omen flag. `Fate.cpp drawOmens`
+  writes one Omen fact per omen into the Almanac record (`Soul::almanac`), in
+  `Soul::omens` order, and `PlayerApi::readRecord` teaches them to the reader.
+  So `bRead` means the player's current self knows that fact from a record
+  (`KnowledgeSource::PublicRecord` or `Read`). If Sim adds
+  `bool readInAlmanac` to `OmenState`, the Build.cs switches
+  `IHG_SIM_OMEN_READ` on and the glue reads that instead.
+- UI owns every widget. Audio cues on `Intensity` or `Band`; World art and Town
+  dress the set by `Kind` and `Band`.
+
+### Asks
+
+- **Sim:** (1) Add `bool readInAlmanac = false;` to `ih::OmenState`. Set it in
+  `PlayerApi::readRecord` when the current self reads its own Almanac, and save
+  it in `Save.cpp` (bump `save::kVersion`). Today Gameplay works out the read
+  state from the Almanac record's facts, which relies on them staying one per
+  omen in `Soul::omens` order. That order is not a written contract. (2) If
+  that flag isn't wanted, write the order down as a contract in
+  `Fate.cpp drawOmens` and Model.h. (3) Make
+  `bool livesInPastHome(const World&, SoulId)` public (it is in Sim/Private
+  today), so `SimSigns.h` doesn't have to copy it. No omen kind lacks data:
+  every kind's count can be read from `Sim/Public`.
+- **Narrative:** Gameplay needs a Sign hint bank in Data/Narrative, keyed by the
+  sim's omen ids (`beloved`, `sworn_enemy`, `vows`, `heir`, `old_bones`, `ink`,
+  `own_grave`, `own_hand`, `own_name`, `old_roof`) or by kind. It should hold
+  lines for each band (Faint and Strong; Peak is the existing `omen_met`
+  milestone) and say how each line is delivered (radio, stranger, headline...).
+  None exists today: `rare_events.json` has dreams and echoes, but for its own
+  36 proposed events, not the sim's omen pool. Please also settle a conflict:
+  `rare_events.json` says echoes come only after the Almanac is read, while the
+  Signs design hints whether or not it was read. Every Sign carries `bRead`,
+  so the UI can follow either rule.
+- **UI:** build the Notebook's Signs page from `GetSigns()`. Show `AlmanacText`
+  only when `bRead`; otherwise show `notebook_signs_empty`. Add a cue on
+  `OnSignsChanged`. Never show `Kind`, `Param` or `Progress` for a Sign whose
+  `bRead` is false, or the Almanac stops being the one way to learn it.

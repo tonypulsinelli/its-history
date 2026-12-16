@@ -1,7 +1,7 @@
 {
   "schema": "its-history/narrative/ui_strings@1",
   "credit": "Apoth/TP",
-  "notes": "UI-only copy the sim never produces: title and credits, the death card, the time-skip, the rebirth line, causal-loop title cards and the run's end. Replaces the placeholders in Game/Source/ItsHistory/Private/IHDebugHUD.cpp. Keys are stable; the UI studio picks variants with the sim's RNG so replays match. Causal-loop cards live in causal_loops.json (reveal.titleCard) and are referenced here by loop id. When a loop fires, the time-skip card is that loop's reveal.titleCard instead of timeskip_card. Suicide rule (sim f652b51): in-world text says 'died by suicide' and never names or hints at a method. A {cause} template is never used for this death: pick from the bank's bySuicide lines instead. death_card_suicide replaces death_card_cause for that death.",
+  "notes": "UI-only copy the sim never produces: title and credits, the death card, the time-skip, the rebirth line, causal-loop title cards and the run's end. Replaces the placeholders in Game/Source/ItsHistory/Private/IHDebugHUD.cpp. Keys are stable; the UI studio picks variants with the sim's RNG so replays match. Causal-loop cards live in causal_loops.json (reveal.titleCard) and are referenced here by loop id. When a loop fires, the time-skip card is that loop's reveal.titleCard instead of timeskip_card. Suicide rule (sim f652b51): in-world text says 'died by suicide' and never names or hints at a method. A {cause} template is never used for this death: pick from the bank's bySuicide lines instead. death_card_suicide replaces death_card_cause for that death. NAR-03 Almanac copy: almanac_* is the Almanac page at Town Hall (in-world: never names reincarnation); almanac_page_header says four because rebirthChoice.omensPerLife is 4 (change it if that config changes; the sim deals fewer only if the pool runs short, which the default pool can't). Per-Sign lines (the Almanac entry, dream, echoes, clear, met) live in rare_events.json almanacOmens by sim omen id. notebook_signs_* is the Notebook's Signs tab; the met-of-dealt count is drawn by the UI, not written here. rebirth_choice_three/_fewer go above the candidates when the choice is unlocked (all Signs met; _fewer when under rebirthChoice.choices mothers are expecting); rebirth_choice_locked is shown at death when it isn't. rebirth_choice_prompt and _confirm are unchanged.",
   "strings": [
     {
       "id": "title_game",
@@ -43,6 +43,10 @@
       "text": "Unhurried: about twenty-four hours a life"
     },
     {
+      "id": "preset_demo",
+      "text": "Demo: about forty minutes a life"
+    },
+    {
       "id": "death_card_name",
       "text": "{name}"
     },
@@ -73,7 +77,7 @@
       "id": "death_card_young",
       "text": [
         "Not long enough.",
-        "{first} was {age}."
+        "Too soon. Far too soon."
       ]
     },
     {
@@ -129,18 +133,18 @@
     {
       "id": "rebirth_line",
       "text": [
-        "{first} {surname} was born on {house}.",
-        "A {surname}, this time.",
+        "{first} {surname} was born at {house}.",
+        "The {surname} family, this time.",
         "You are {first} now."
       ]
     },
     {
       "id": "rebirth_line_same_house",
-      "text": "Born on {house}. You know this hallway."
+      "text": "Born at {house}. You know this hallway."
     },
     {
       "id": "rebirth_line_descendant",
-      "text": "Born a {surname}. The family has your eyes, or you have theirs."
+      "text": "Born into the {surname} family. They have your eyes, or you have theirs."
     },
     {
       "id": "rebirth_choice_prompt",
@@ -212,6 +216,77 @@
     {
       "id": "achievement_toast",
       "text": "Achievement: {name}"
+    },
+    {
+      "id": "almanac_title",
+      "text": "The Almanac of Marrow Falls"
+    },
+    {
+      "id": "almanac_subtitle",
+      "text": "Kept at Town Hall. Not to be removed. Not that anyone has managed."
+    },
+    {
+      "id": "almanac_page_header",
+      "text": [
+        "Four Signs for {first}, written the year of {his_her} birth.",
+        "{name}: four Signs, in a hand nobody in town can match."
+      ]
+    },
+    {
+      "id": "almanac_page_footer",
+      "text": "Should every Sign come to pass, the next door is yours to choose. All of them, mind. Not most."
+    },
+    {
+      "id": "almanac_sign_unmet",
+      "text": [
+        "Not yet.",
+        "Still waiting."
+      ]
+    },
+    {
+      "id": "almanac_sign_met",
+      "text": "Come to pass."
+    },
+    {
+      "id": "almanac_all_met",
+      "text": "Every Sign on this page has come to pass."
+    },
+    {
+      "id": "notebook_signs_place",
+      "text": "Written in the Almanac at Town Hall. Anyone can read it there."
+    },
+    {
+      "id": "notebook_signs_unread",
+      "text": "You haven't read your page yet. It's at Town Hall, and it isn't going anywhere."
+    },
+    {
+      "id": "notebook_signs_all_met",
+      "text": [
+        "Every Sign, kept. Next time, you choose.",
+        "All of them. The next door is yours."
+      ]
+    },
+    {
+      "id": "notebook_signs_some_unmet",
+      "text": "All or nothing: one Sign left undone and fate picks the house."
+    },
+    {
+      "id": "rebirth_choice_three",
+      "text": [
+        "Three families in Marrow Falls are expecting. Pick one.",
+        "Three doors. Behind each, somebody is painting a nursery. Choose."
+      ]
+    },
+    {
+      "id": "rebirth_choice_fewer",
+      "text": "Fewer families are expecting than the Almanac hoped. Choose from these."
+    },
+    {
+      "id": "rebirth_choice_locked",
+      "text": [
+        "Not every Sign came to pass. Fate picks the house this time.",
+        "The Almanac wanted all of them. You'll go where you're sent."
+      ]
     }
   ]
 }
