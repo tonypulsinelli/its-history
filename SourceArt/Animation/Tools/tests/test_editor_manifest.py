@@ -63,8 +63,8 @@ check(R.skeleton_path_from_tag("None") == "" and R.skeleton_path_from_tag("") ==
 check(R.skeleton_path_from_tag("/Script/Engine.Skeleton'/Game/A/SK.SK'") == "/Game/A/SK", "quoted tag form")
 check(R.skeleton_path_from_tag("/Game/A/SK.SK") == "/Game/A/SK", "bare tag form")
 mx = [j for j in m["jobs"] if j["name"] == "mixamo_everyday"][0]
-check(mx["target_mesh"] == R.FROM_RETARGETER and mx.get("rename_to_rows") == "AS_MX_",
-      "Mixamo job takes its target mesh from the retargeter and renames to catalog names")
+check(mx["target_mesh"].startswith("/MetaHumanCharacter/") and mx.get("rename_to_rows") == "AS_MX_",
+      "Mixamo job names the MetaHuman body the PC run proved, and renames to catalog names")
 import tempfile  # noqa: E402
 
 check(M.dest_path_for("/Game/Characters/UEFN_Mannequin/Animations/AS_Walk")
