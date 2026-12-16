@@ -125,14 +125,14 @@ or `needs_sim` with the precise need.
 | 10 | **Streets as data**: the six street names are hard-coded in `Life.cpp`; Wren Street (the art boards' street) isn't one of them. | Wren Street houses |
 | 11 | **Achievement grants** for the 32 achievements marked `partial` (the data the check needs already exists). | Over half the achievement list |
 
+## Decided
+
+- **Signs are all or nothing** (Tony, 2026-12-16): meet every Sign in the Almanac to choose your next birth; fewer gives a random birth.
+
 ## Decisions waiting on Tony or Apoth
 
 - **"Came Up Laughing" (Marrow's Bet loop).** Dying at the Falls on a witnessed dare fixes the gap at 26 years. It rewards a deliberate fatal stunt, which sits close to the rule that suicide never pays off. Recommendation: keep it, because the sim already treats a dare as risk rather than suicide, but Tony or Apoth should say yes.
 
-- **Partial credit for Signs.** The sim's rule is all-or-nothing (meet every
-  Sign, choose from 3 births). `rare_events.json` proposes "threads": each Sign
-  met widens the choice a little. Recommendation: ship all-or-nothing for the
-  slice, revisit after playtests.
 - **A bar as a workplace.** The sim swapped its Tavern for a Diner (Lucky's).
   The Undertow is still in town as a landmark; whether bartending is a job is
   a Sim call.
