@@ -711,7 +711,10 @@ void UIHGameplaySubsystem::HandleFactId(int32 FactId)
 	if (FactId < 0 || FactId >= int32(W.facts.size()) || LifePerson >= int32(W.people.size())) return;
 	const ih::Fact& F = W.fact(FactId);
 	const std::string Kind = ih::toString(F.kind);
-	const ihg::MilestoneDef* M = ihg::milestoneForEvent(State->Cfg, ihg::factEventName(Kind, F.text));
+	// The sim's "every sign has come to pass" fact is a stable contract (ih::kAllOmensMetFactText):
+	// it shows all_omens_met, never omen_met.
+	const bool bAllOmens = F.kind == ih::FactKind::Omen && F.text == ih::kAllOmensMetFactText;
+	const ihg::MilestoneDef* M = ihg::milestoneForEvent(State->Cfg, bAllOmens ? std::string("Fact.Omen.All") : "Fact." + Kind);
 	if (!M) return;
 
 	// Who counts as family for "loss": parents, siblings, partner, children.
