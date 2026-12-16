@@ -8,3 +8,6 @@ DerivedDataCache/
 *.opensdf
 *.sdf
 *.suo
+
+# Epic Fab/MetaHuman content imported on the PC (Fab licence, 0.2-1.9 GB each): never commit.
+Content/Fab/

@@ -17,6 +17,8 @@
 #include "IhScreens.h"
 #include "IhUIStyle.h"
 #include "IhUITheme.h"
+#include "IhUIConverters.h"
+#include "ItsHistoryUI/SettingsMenu.h"
 
 #define LOCTEXT_NAMESPACE "ItsHistoryUI"
 
@@ -241,6 +243,11 @@ void UIhNewRunScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 
 	LifeLengthText = Centered(Build.Text(FText::GetEmpty(), EIhFontRole::Record, 12.f, IhStyle::Medium, EIhTone::Muted, 1.f, TEXT("LifeLengthText")));
 	IhSlot::V(Column, LifeLengthText, FMargin(0.f, 18.f, 0.f, 22.f), HAlign_Center);
+	// UI-11: what Begin ends, after the first press while a life is under way.
+	WarningText = Build.Para(FText::GetEmpty(), EIhFontRole::UI, 15.f, IhStyle::Medium, EIhTone::Warning, 1.f, TEXT("WarningText"));
+	WarningText->SetJustification(ETextJustify::Center);
+	WarningText->SetVisibility(ESlateVisibility::Collapsed);
+	IhSlot::V(Column, Build.Sized(WarningText, 620.f, 0.f), FMargin(0.f, 0.f, 0.f, 14.f), HAlign_Center);
 	BeginButton = Build.Button(LOCTEXT("NewRunBegin", "Begin life"), EIhButtonLook::Primary, FText::GetEmpty(), TEXT("BeginButton"));
 	IhSlot::V(Column, BeginButton, FMargin(0.f), HAlign_Center);
 	UIhButton* Back = Build.Button(LOCTEXT("NewRunBack", "Back"), EIhButtonLook::Chip, LOCTEXT("KeyEsc", "Esc"));
@@ -465,6 +472,8 @@ void UIhHudScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 		LifeOverviewButton = Build.Button(LOCTEXT("HudPeople", "People"), EIhButtonLook::Chip, LOCTEXT("KeyTab", "Tab"), TEXT("LifeOverviewButton"));
 		IhSlot::H(Row, NotebookButton);
 		IhSlot::H(Row, LifeOverviewButton, FMargin(4.f, 0.f, 0.f, 0.f));
+		DayButton = Build.Button(LOCTEXT("HudDay", "Your day"), EIhButtonLook::Chip, LOCTEXT("KeyY", "Y"), TEXT("DayButton"));
+		IhSlot::H(Row, DayButton, FMargin(4.f, 0.f, 0.f, 0.f));
 		Legend->SetContent(Row);
 		IhSlot::Pin(Root, Legend, BottomRight, FVector2D(1.f, 1.f), FVector2D(-Edge, -Edge));
 	}
@@ -800,6 +809,13 @@ void UIhSettingsScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 		Value = Text;
 		return S;
 	};
+	// UI-11: one line under each row saying what it does (and, for settings
+	// nothing acts on yet, that they come in a later build).
+	auto AddHint = [&](const ih::ui::SettingHintVM& H)
+	{
+		UTextBlock* T = Build.Para(IhUI::ToText(H.hint), EIhFontRole::UI, 12.f, IhStyle::Regular, EIhTone::Muted, H.live ? 1.f : 0.75f);
+		IhSlot::V(Rows, T, FMargin(0.f, 0.f, 84.f, 6.f));
+	};
 	auto AddToggle = [&](const FText& Label, int32 Field)
 	{
 		UIhButton* B = Build.Button(LOCTEXT("ToggleOff", "Off"), EIhButtonLook::Pill);
@@ -809,13 +825,16 @@ void UIhSettingsScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 		Row.Field = Field;
 		Row.Label = Label;
 		IhSlot::V(Rows, IhLayoutImpl::Row(Build, Label, B), FMargin(0.f, 3.f));
+		AddHint(ih::ui::toggleHint(static_cast<ih::ui::SettingToggle>(Field)));
 	};
 
 	Section(LOCTEXT("SettingsReading", "Reading"));
 	IhSlot::V(Rows, IhLayoutImpl::Row(Build, LOCTEXT("SettingsTextSize", "Text size"),
 		Stepper(TextScaleValue, [this](float D) { StepTextScale(D); })), FMargin(0.f, 3.f));
+	AddHint(ih::ui::textScaleHint());
 	IhSlot::V(Rows, IhLayoutImpl::Row(Build, LOCTEXT("SettingsUISize", "Interface size"),
 		Stepper(UIScaleValue, [this](float D) { StepUIScale(D); })), FMargin(0.f, 3.f));
+	AddHint(ih::ui::uiScaleHint());
 	AddToggle(LOCTEXT("SettingsPlainFont", "Plain Notebook font"), 2);
 	AddToggle(LOCTEXT("SettingsSubtitles", "Subtitles"), 3);
 	AddToggle(LOCTEXT("SettingsNarration", "Narration"), 5);
@@ -828,6 +847,7 @@ void UIhSettingsScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 		PaletteButton = Build.Button(LOCTEXT("SettingsPaletteChange", "Change"), EIhButtonLook::Pill, FText::GetEmpty(), TEXT("PaletteButton"));
 		IhSlot::H(PaletteRow, PaletteButton);
 		IhSlot::V(Rows, IhLayoutImpl::Row(Build, LOCTEXT("SettingsPalette", "Colour-safe palette"), PaletteRow), FMargin(0.f, 3.f));
+		AddHint(ih::ui::paletteHint());
 	}
 	AddToggle(LOCTEXT("SettingsContrast", "High contrast"), 0);
 	AddToggle(LOCTEXT("SettingsMotion", "Reduce motion"), 1);
@@ -839,18 +859,23 @@ void UIhSettingsScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 
 	IhSlot::V(Box, Build.Sized(Scroll, 0.f, 520.f), FMargin(0.f));
 	UHorizontalBox* Footer = Build.HBox();
-	IhSlot::H(Footer, Build.Space(1.f, 1.f), FMargin(0.f), VAlign_Center, 1.f);
+	UIhButton* ResetBtn = Build.Button(LOCTEXT("SettingsReset", "Reset to defaults"), EIhButtonLook::Pill, FText::GetEmpty(), TEXT("ResetButton"));
+	IhSlot::H(Footer, ResetBtn, FMargin(0.f, 0.f, 12.f, 0.f), VAlign_Center);
+	// "2 changes not applied yet." / "Not applied. Press Back again to leave without applying."
+	StatusText = Build.Para(FText::GetEmpty(), EIhFontRole::UI, 13.f, IhStyle::Medium, EIhTone::Warning, 1.f, TEXT("StatusText"));
+	IhSlot::H(Footer, StatusText, FMargin(0.f, 0.f, 12.f, 0.f), VAlign_Center, 1.f);
 	UIhButton* Close = Build.Button(LOCTEXT("SettingsBack", "Back"), EIhButtonLook::Pill, LOCTEXT("KeyEsc", "Esc"), TEXT("CloseButton"));
 	UIhButton* Apply = Build.Button(LOCTEXT("SettingsApply", "Apply"), EIhButtonLook::Pill, FText::GetEmpty(), TEXT("ApplyButton"));
-	Apply->SetActive(true);
-	IhSlot::H(Footer, Close, FMargin(0.f, 0.f, 8.f, 0.f));
-	IhSlot::H(Footer, Apply);
+	IhSlot::H(Footer, Close, FMargin(0.f, 0.f, 8.f, 0.f), VAlign_Center);
+	IhSlot::H(Footer, Apply, FMargin(0.f), VAlign_Center);
 	CloseButton = Close;
 	ApplyButton = Apply;
+	ResetButton = ResetBtn;
 	IhSlot::V(Box, Footer, FMargin(0.f, 16.f, 0.f, 0.f));
 	Panel->SetContent(Build.Sized(Box, 680.f, 0.f));
 	IhSlot::Pin(Root, Panel, Center, FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
-	SetDefaultFocus(Apply);
+	// Apply is dimmed until something changes, so focus starts on Back.
+	SetDefaultFocus(Close);
 }
 
 #undef LOCTEXT_NAMESPACE

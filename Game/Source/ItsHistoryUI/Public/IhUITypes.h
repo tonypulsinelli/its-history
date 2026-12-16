@@ -566,3 +566,40 @@ struct ITSHISTORYUI_API FIhGameplayCardVM
 	// A Deadly dare: the card says so plainly.
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bWarning = false;
 };
+
+// --- Your day (UI-09) --------------------------------------------------------------------------
+
+// One row of the plan: a queued or addable activity, or a habit (Libs/UI DayPlan).
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhDayRowVM
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FName Id;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Label;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Hint;   // "1 hour, at the diner"
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Tag;    // "Autopilot", "On", "Off"
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEnabled = true;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Reason; // "Not old enough yet."
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bOn = false;   // habits
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bGood = false; // habit helps health
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhDayPlanVM
+{
+	GENERATED_BODY()
+	// False when the gameplay layer isn't running (no life being played).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bAvailable = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Title;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText QueueHeading;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText QueueEmpty;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhDayRowVM> Queue;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText AddHeading;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhDayRowVM> Activities;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText AutopilotLabel;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText AutopilotHint;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bAutopilot = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText HabitsHeading;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText HabitsHint;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhDayRowVM> Habits;
+};

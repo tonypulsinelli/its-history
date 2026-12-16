@@ -1,7 +1,9 @@
 // It's History, a game by Apoth/TP. NPC life studio.
 #include "IHNpcLife.h"
 
+#include "DrawDebugHelpers.h"
 #include "EngineUtils.h"
+#include "IHCharacter.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "IHAtmosphere.h"
@@ -11,12 +13,16 @@
 #include "Misc/Paths.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 
 THIRD_PARTY_INCLUDES_START
 #include "FromSim.h"
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryNPC/Behaviour.h"
 #include "ItsHistoryNPC/Planner.h"
+#include "ItsHistoryNPC/Speech.h"
+#include "ItsHistoryNPC/Streets.h"
 #include "ItsHistoryNPC/TownLayout.h"
 #include "ItsHistoryNPC/Tuning.h"
 THIRD_PARTY_INCLUDES_END
@@ -32,12 +38,21 @@ struct FIHNpcState
 {
 	ihnpc::Tuning Tuning = ihnpc::Tuning::defaults();
 	ihnpc::TownLayout Layout;
+	ihnpc::StreetGraph Streets;    // Data/Town/roads.json, metres
 	ihnpc::Town Town;
 	ihnpc::TownDay Day;
 	TMap<int32, int32> PersonIndex;  // person id -> index in Town.people
 	TMap<int32, int32> LandmarkIndex; // landmark id -> index in Town.places
+	TMap<int32, int32> PlaceIndex;    // any place id -> index in Town.places
+	TMap<uint64, float> StreetDetour; // (from, to) -> real street walk / planned walk (cleared on replan)
+	FVector Eye = FVector::ZeroVector; // the camera, refreshed by the speech ticker
+	bool bHasEye = false;
 	// Per gathering: the members the director shows (infants are never spawned), sorted.
 	TArray<TArray<int32>> Visible;
+	ihnpc::TalkBank Talk;          // Data/Narrative/interactions.json talk lines
+	TMap<int32, FIHNpcSpeech> Speech; // who is saying what right now
+	TSet<int32> OnScreen;             // people the director has spawned (refreshed by the speech ticker)
+	FName Topics[size_t(ihnpc::Talk::Count)];
 	// Anim ids point into Tuning's strings: cache their FNames (cleared on reload).
 	TMap<const char*, FName> Names;
 	FName Name(const char* S)
@@ -72,6 +87,10 @@ FString ReadData(const FString& Studio, const FString& File)
 std::string Utf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 
 int32 ToPlace(ihnpc::Id Id) { return Id == ihnpc::kNone ? INDEX_NONE : int32(Id); }
+
+
+TAutoConsoleVariable<int32> CVarSpeech(TEXT("ih.npc.speech"), 0,
+	TEXT("1: draw what townsfolk say above their heads (debug; UI owns the real speech bubbles)."));
 
 
 FAutoConsoleCommandWithWorldAndArgs GReloadCmd(
@@ -112,7 +131,18 @@ void UIHNpcLife::Initialize(FSubsystemCollectionBase& Collection)
 		UIHNpcLife* Self = Weak.Get();
 		return Self && Self->GetReaction(Npc, Distance, Out);
 	};
+	FIHWhereaboutsHooks::RouteProvider = [Weak](const FVector& From, const FVector& To, TArray<FVector>& Out)
+	{
+		const UIHNpcLife* Self = Weak.Get();
+		return Self && Self->GetRoute(From, To, Out);
+	};
+	FIHWhereaboutsHooks::PavementNear = [Weak](const FVector& Near, float ShiftCm, FVector& Out)
+	{
+		const UIHNpcLife* Self = Weak.Get();
+		return Self && Self->GetPavementNear(Near, ShiftCm, Out);
+	};
 	HooksOwner = this;
+	SpeechTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UIHNpcLife::DrawSpeech), 0.2f);
 }
 
 void UIHNpcLife::Deinitialize()
@@ -121,8 +151,11 @@ void UIHNpcLife::Deinitialize()
 	{
 		FIHWhereaboutsHooks::Provider = nullptr;
 		FIHWhereaboutsHooks::ReactionProvider = nullptr;
+		FIHWhereaboutsHooks::RouteProvider = nullptr;
+		FIHWhereaboutsHooks::PavementNear = nullptr;
 		HooksOwner = nullptr;
 	}
+	FTSTicker::GetCoreTicker().RemoveTicker(SpeechTicker);
 	State.Reset();
 	Sim = nullptr;
 	Super::Deinitialize();
@@ -158,8 +191,32 @@ void UIHNpcLife::LoadData()
 		UE_LOG(LogItsHistoryNPC, Warning, TEXT("IH_NPC: Data/Town unreadable (%s)."), UTF8_TO_TCHAR(Err.c_str()));
 		S.Layout = ihnpc::TownLayout();
 	}
-	UE_LOG(LogItsHistoryNPC, Log, TEXT("IH_NPC: tuning loaded (%d free-time choices, %d idles), %d lots, %d landmarks."),
-		int32(S.Tuning.free.size()), int32(S.Tuning.idles.size()), int32(S.Layout.byName.size()), int32(S.Layout.landmarks.size()));
+	S.Streets = ihnpc::StreetGraph();
+	S.StreetDetour.Reset();
+	const FString Roads = ReadData(TEXT("Town"), TEXT("roads.json"));
+	if (Roads.IsEmpty())
+	{
+		UE_LOG(LogItsHistoryNPC, Warning, TEXT("IH_NPC: Data/Town/roads.json not found; townsfolk walk the director's own routes."));
+	}
+	else if (!ihnpc::loadStreets(Utf8(Roads), S.Streets, Err))
+	{
+		UE_LOG(LogItsHistoryNPC, Warning, TEXT("IH_NPC: roads.json unreadable (%s); townsfolk walk the director's own routes."), UTF8_TO_TCHAR(Err.c_str()));
+		S.Streets = ihnpc::StreetGraph();
+	}
+	S.Talk = ihnpc::TalkBank();
+	S.Speech.Reset();
+	for (size_t k = 0; k < size_t(ihnpc::Talk::Count); ++k) S.Topics[k] = FName(UTF8_TO_TCHAR(ihnpc::toString(ihnpc::Talk(k))));
+	const FString Interactions = ReadData(TEXT("Narrative"), TEXT("interactions.json"));
+	if (Interactions.IsEmpty() || !ihnpc::loadTalkBank(Utf8(Interactions), S.Talk, Err))
+	{
+		UE_LOG(LogItsHistoryNPC, Warning, TEXT("IH_NPC: no talk lines (%s); townsfolk talk without words."),
+			Interactions.IsEmpty() ? TEXT("Data/Narrative/interactions.json not found") : UTF8_TO_TCHAR(Err.c_str()));
+	}
+	int32 TalkLines = 0;
+	for (size_t b = 0; b < size_t(ihnpc::Band::Count); ++b) TalkLines += int32(S.Talk.opener[b].size() + S.Talk.reply[b].size());
+	UE_LOG(LogItsHistoryNPC, Log, TEXT("IH_NPC: tuning loaded (%d free-time choices, %d idles, %d chats), %d lots, %d landmarks, %d streets, %d talk lines."),
+		int32(S.Tuning.free.size()), int32(S.Tuning.idles.size()), int32(S.Tuning.chats.size()), int32(S.Layout.byName.size()),
+		int32(S.Layout.landmarks.size()), int32(S.Streets.edges.size()), TalkLines);
 }
 
 void UIHNpcLife::Reload()
@@ -178,7 +235,7 @@ float UIHNpcLife::CurrentHour() const
 bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 {
 	if (!Sim || !State) return false;
-	if (Sim->GetPhase() == EIHPhase::TimeSkip) { PlannedDay = -1; return false; }
+	if (Sim->GetPhase() == EIHPhase::TimeSkip) { PlannedDay = -1; State->Speech.Reset(); return false; }
 	if (Date.DayIndex == PlannedDay && Sim->GetRunNumber() == PlannedRun) return true;
 	ih::Simulation* Simulation = Sim->GetSimulation();
 	if (!Simulation) return false;
@@ -224,10 +281,14 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 		}
 	}
 	S.Day = ihnpc::planDay(S.Town, S.Tuning);
+	S.Speech.Reset(); // yesterday's words
 
 	S.PersonIndex.Reset();
 	for (int32 i = 0; i < int32(S.Town.people.size()); ++i) S.PersonIndex.Add(S.Town.people[size_t(i)].id, i);
 	S.LandmarkIndex.Reset();
+	S.PlaceIndex.Reset();
+	S.StreetDetour.Reset();
+	for (int32 i = 0; i < int32(S.Town.places.size()); ++i) S.PlaceIndex.Add(S.Town.places[size_t(i)].id, i);
 	for (int32 i = 0; i < int32(S.Town.places.size()); ++i)
 	{
 		if (S.Town.places[size_t(i)].id >= ihnpc::kLandmarkIdBase) S.LandmarkIndex.Add(S.Town.places[size_t(i)].id, i);
@@ -272,6 +333,31 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 	Out.FromPlace = ToPlace(W.from);
 	Out.TravelAlpha = float(W.travelAlpha);
 	Out.WalkSpeedMul = float(W.walkSpeedMul);
+	if (Out.bTravelling && !S.Streets.empty())
+	{
+		// The plan times walks as `detour` x the straight line; the real streets can be
+		// longer. Walk that much faster so people still arrive when the plan says (and
+		// never vanish at a door half way down the street).
+		const uint64 Key = (uint64(uint32(W.from)) << 32) | uint64(uint32(W.place));
+		float* Ratio = S.StreetDetour.Find(Key);
+		if (!Ratio)
+		{
+			float R = 1.f;
+			const int32* A = S.PlaceIndex.Find(int32(W.from));
+			const int32* B = S.PlaceIndex.Find(int32(W.place));
+			if (A && B)
+			{
+				const ihnpc::Place& PA = S.Town.places[size_t(*A)];
+				const ihnpc::Place& PB = S.Town.places[size_t(*B)];
+				const ihnpc::Pt From{ PA.x, PA.y, PA.z }, To{ PB.x, PB.y, PB.z };
+				const double Planned = FMath::Sqrt(FMath::Square(PA.x - PB.x) + FMath::Square(PA.y - PB.y)) * S.Tuning.detour;
+				const double Real = ihnpc::routeLength(ihnpc::walkRoute(S.Streets, S.Tuning, From, To));
+				if (Planned > 1.0) R = float(FMath::Clamp(Real / Planned, 1.0, FMath::Max(1.0, S.Tuning.streetSpeedCap)));
+			}
+			Ratio = &S.StreetDetour.Add(Key, R);
+		}
+		Out.WalkSpeedMul *= *Ratio;
+	}
 	if (Out.bTravelling)
 	{
 		// Going in at the end of the walk, or staying out (the park, a porch, the street)?
@@ -317,6 +403,151 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 	const bool bEvent = W.act == ihnpc::Activity::Funeral || W.act == ihnpc::Activity::Wedding;
 	Out.Priority = (bEvent ? S.Tuning.priorityEvent : 0) + (W.mood == ihnpc::Mood::Grieving ? S.Tuning.priorityGrieving : 0) +
 		(Out.GatheringSize > 0 ? S.Tuning.priorityGathering : 0);
+	// The crowd follows the camera: people near it win the director's few slots, so the
+	// street the player is on stays busy wherever in town that is.
+	if (S.bHasEye && S.Tuning.priorityNear > 0 && S.Tuning.priorityNearMetres > 0.0)
+	{
+		const int32* To = S.PlaceIndex.Find(int32(W.place));
+		const int32* From = Out.bTravelling ? S.PlaceIndex.Find(int32(W.from)) : nullptr;
+		if (To)
+		{
+			const ihnpc::Place& B = S.Town.places[size_t(*To)];
+			double X = B.x, Y = B.y;
+			if (From)
+			{
+				const ihnpc::Place& A = S.Town.places[size_t(*From)];
+				X = A.x + (B.x - A.x) * W.travelAlpha;
+				Y = A.y + (B.y - A.y) * W.travelAlpha;
+			}
+			const double D = FMath::Sqrt(FMath::Square(X - S.Eye.X / 100.0) + FMath::Square(Y - S.Eye.Y / 100.0));
+			const double Near = FMath::Max(0.0, 1.0 - D / S.Tuning.priorityNearMetres);
+			Out.Priority += int32(FMath::RoundToInt(S.Tuning.priorityNear * Near));
+		}
+	}
+
+	// Their turn in the group's conversation. The words are made only for people
+	// on screen (or when someone asks GetSpeech), never for the whole town.
+	if (W.speaking && W.talk != ihnpc::Talk::None)
+	{
+		const int64 Key = (int64(W.gathering) << 16) | int64(W.chatTurn & 0xFFFF);
+		const FIHNpcSpeech* Now = S.Speech.Find(Person.Id);
+		if (!Now || Now->Key != Key)
+		{
+			FIHNpcSpeech Sp;
+			Sp.Key = Key;
+			Sp.Gathering = W.gathering;
+			Sp.Turn = W.chatTurn;
+			Sp.ToPerson = int32(W.talkingTo);
+			Sp.Topic = S.Topics[size_t(W.talk)];
+			if (S.OnScreen.Contains(Person.Id)) MakeWords(Sp);
+			Say(Person.Id, Sp);
+		}
+	}
+	else if (const FIHNpcSpeech* Now = S.Speech.Find(Person.Id))
+	{
+		if (Now->Until <= 0.0) S.Speech.Remove(Person.Id); // their turn is over (greetings time out on their own)
+	}
+	return true;
+}
+
+double UIHNpcLife::WorldTime() const
+{
+	const UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	return World ? World->GetTimeSeconds() : 0.0;
+}
+
+void UIHNpcLife::Say(int32 PersonId, FIHNpcSpeech& Speech)
+{
+	if (!State) return;
+	Speech.StartedAt = WorldTime();
+	State->Speech.Add(PersonId, Speech);
+	if (!Speech.Line.IsEmpty()) OnSpeech.Broadcast(PersonId, Speech);
+}
+
+void UIHNpcLife::MakeWords(FIHNpcSpeech& Speech)
+{
+	FIHNpcState& S = *State;
+	// Never while the time-skip runs the sim on its worker thread, nor without today's plan.
+	if (!Sim || Sim->GetPhase() == EIHPhase::TimeSkip || PlannedDay < 0) return;
+	ih::Simulation* Simulation = Sim->GetSimulation();
+	if (!Simulation || !S.Day.gatherings.size() || Speech.Gathering < 0 || size_t(Speech.Gathering) >= S.Day.gatherings.size()) return;
+	const ihnpc::Gathering& G = S.Day.gatherings[size_t(Speech.Gathering)];
+	if (Speech.Turn < 0 || size_t(Speech.Turn) >= G.chat.size()) return;
+	const int32 Cycle = FMath::Max(1, UIHSettings::Get()->VisualDaySimDays);
+	const std::string Line = ihnpc::fromsim::chatLine(*Simulation, S.Town, S.Day, S.Tuning, S.Talk, Speech.Gathering,
+		G.chat[size_t(Speech.Turn)], 4 * Cycle);
+	Speech.Line = UTF8_TO_TCHAR(Line.c_str());
+}
+
+bool UIHNpcLife::GetSpeech(int32 PersonId, FIHNpcSpeech& Out)
+{
+	if (!State) return false;
+	FIHNpcSpeech* Sp = State->Speech.Find(PersonId);
+	if (!Sp) return false;
+	if (Sp->Until > 0.0 && WorldTime() > Sp->Until) return false;
+	if (Sp->Line.IsEmpty() && Sp->Gathering != INDEX_NONE)
+	{
+		if (!Sim || Sim->GetPhase() == EIHPhase::TimeSkip || PlannedDay < 0) return false;
+		MakeWords(*Sp);
+		Sp->Gathering = INDEX_NONE; // made once, even if nothing fits
+		Out = *Sp; // copy first: a handler may change the speech map
+		if (!Out.Line.IsEmpty()) OnSpeech.Broadcast(PersonId, Out);
+		return !Out.Line.IsEmpty();
+	}
+	if (Sp->Line.IsEmpty()) return false;
+	Out = *Sp;
+	return true;
+}
+
+bool UIHNpcLife::DrawSpeech(float DeltaSeconds)
+{
+	(void)DeltaSeconds;
+	if (!State) return true;
+	FIHNpcState& S = *State;
+	if (!Sim || Sim->GetPhase() == EIHPhase::TimeSkip || PlannedDay < 0)
+	{
+		S.Speech.Reset(); // the sim runs on the time-skip thread: hands off the world
+		S.OnScreen.Reset();
+		return true;
+	}
+	const double Now = WorldTime();
+	// Greetings end on their own clock.
+	for (auto It = S.Speech.CreateIterator(); It; ++It)
+	{
+		if (It->Value.Until > 0.0 && Now > It->Value.Until) It.RemoveCurrent();
+	}
+	// Who is on screen: their turns get words (and an OnSpeech) as they start.
+	UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	S.OnScreen.Reset();
+	S.bHasEye = false;
+	if (!World) return true;
+	if (const APlayerController* PC = World->GetFirstPlayerController())
+	{
+		if (PC->PlayerCameraManager)
+		{
+			S.Eye = PC->PlayerCameraManager->GetCameraLocation();
+			S.bHasEye = true;
+		}
+	}
+	for (TActorIterator<AIHCharacter> It(World); It; ++It)
+	{
+		const int32 Id = It->GetPersonView().Id;
+		S.OnScreen.Add(Id);
+		FIHNpcSpeech Unused;
+		GetSpeech(Id, Unused); // makes the words of a turn that began off screen
+	}
+#if ENABLE_DRAW_DEBUG
+	if (CVarSpeech.GetValueOnGameThread() == 0) return true;
+	for (TActorIterator<AIHCharacter> It(World); It; ++It)
+	{
+		const FIHNpcSpeech* Sp = S.Speech.Find(It->GetPersonView().Id);
+		if (!Sp || Sp->Line.IsEmpty()) continue;
+		const FName Gossip = S.Topics[size_t(ihnpc::Talk::Gossip)];
+		const bool bSolemn = Sp->Topic == S.Topics[size_t(ihnpc::Talk::Remember)] || Sp->Topic == S.Topics[size_t(ihnpc::Talk::Condole)];
+		const FColor Color = Sp->Topic == Gossip ? FColor(255, 214, 140) : bSolemn ? FColor(170, 190, 230) : FColor::White;
+		DrawDebugString(World, It->GetActorLocation() + FVector(0.f, 0.f, 120.f), Sp->Line, nullptr, Color, 0.25f, true, 1.1f);
+	}
+#endif
 	return true;
 }
 
@@ -347,6 +578,7 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 			Tie.feud = World.feuds.count(ih::World::pairKey(Me, Npc.Id)) > 0;
 			Tie.uncanny = World.person(Me).uncanny;
 			if (const ih::Opinion* O = World.opinion(Npc.Id, Me)) Tie.familiarity = O->familiarity;
+			Tie.partner = ihnpc::fromsim::partnered(World, Npc.Id, Me);
 		}
 	}
 	// Free = not on the way to or in the middle of something that can't wait.
@@ -354,7 +586,7 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 	const bool bFree = W.act == Activity::Stroll || W.act == Activity::Play || W.act == Activity::Porch ||
 		W.act == Activity::Yard || W.act == Activity::Socialise || W.act == Activity::AtHome;
 	const uint64 Encounter = uint64(uint32(PlannedDay)) * 64u + uint64(Minute / 30);
-	const ihnpc::Reaction R = ihnpc::reactToPlayer(S.Tuning, P, Mood, Tie, bFree, Encounter);
+	const ihnpc::Reaction R = ihnpc::reactToPlayer(S.Tuning, P, Mood, Tie, bFree, Encounter, W.act);
 	if (!R.rule || R.rule->kind == "Ignore") return false;
 	Out = FIHReaction();
 	Out.AnimId = S.Name(R.anim);
@@ -363,6 +595,23 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 	Out.bApproach = R.approach;
 	Out.KeepAwayCm = float(R.keepAway * 100.0);
 	(void)DistanceToPlayerCm;
+
+	// What they say to the player. Greetings use Narrative's talk lines by band;
+	// condolences and congratulations wait for Narrative's own banks (anim only for now).
+	if (R.say == ihnpc::Talk::Greet && !(W.speaking && W.talk != ihnpc::Talk::None))
+	{
+		ih::Simulation* Simulation = Sim->GetSimulation();
+		if (Simulation)
+		{
+			FIHNpcSpeech Sp;
+			Sp.Key = -int64(Encounter) - 1;
+			Sp.ToPerson = Me;
+			Sp.Topic = S.Topics[size_t(R.say)];
+			Sp.Line = UTF8_TO_TCHAR(ihnpc::fromsim::greetLine(Simulation->world(), S.Talk, R.band, Npc.Id, Me, Encounter ^ uint64(P.seed)).c_str());
+			Sp.Until = WorldTime() + FMath::Max(2.5, double(Out.LookSeconds) + 1.5);
+			if (!Sp.Line.IsEmpty()) Say(Npc.Id, Sp);
+		}
+	}
 	return true;
 }
 
@@ -381,4 +630,47 @@ FString UIHNpcLife::DescribePerson(int32 PersonId)
 	return FString::Printf(TEXT("%d: %s at %s (%s, %s), %d min left%s%s"), PersonId, UTF8_TO_TCHAR(ihnpc::toString(W.act)), *Where,
 		UTF8_TO_TCHAR(ihnpc::toString(W.mood)), W.outdoors ? TEXT("outdoors") : TEXT("indoors"), W.minutesLeft,
 		W.gathering >= 0 ? TEXT(", in a group: ") : TEXT(""), W.gathering >= 0 ? *FString::FromInt(W.gathering) : TEXT(""));
+}
+
+// --- walking on the streets --------------------------------------------------
+
+namespace
+{
+ihnpc::Pt ToPt(const FVector& V) { return ihnpc::Pt{ V.X / 100.0, V.Y / 100.0, V.Z / 100.0 }; }
+FVector ToVector(const ihnpc::Pt& P) { return FVector(P.x * 100.0, P.y * 100.0, P.z * 100.0); }
+} // namespace
+
+bool UIHNpcLife::GetRoute(const FVector& From, const FVector& To, TArray<FVector>& Out) const
+{
+	if (!State || State->Streets.empty()) return false;
+	const std::vector<ihnpc::Pt> Route = ihnpc::walkRoute(State->Streets, State->Tuning, ToPt(From), ToPt(To));
+	Out.Reset(int32(Route.size()));
+	for (const ihnpc::Pt& P : Route) Out.Add(ToVector(P));
+	// The ends are exactly the caller's (doors sit on the lot, not the street). Heights
+	// run evenly from one end to the other, as the director's own routes did, so a
+	// spawn part-way never lands at the road's centre-line height.
+	if (Out.Num() > 0)
+	{
+		Out[0] = From;
+		Out.Last() = To;
+		float Total = 0.f;
+		for (int32 i = 1; i < Out.Num(); ++i) Total += FVector::Dist2D(Out[i - 1], Out[i]);
+		float Run = 0.f;
+		for (int32 i = 1; i + 1 < Out.Num(); ++i)
+		{
+			Run += FVector::Dist2D(Out[i - 1], Out[i]);
+			Out[i].Z = FMath::Lerp(From.Z, To.Z, Total > 0.f ? Run / Total : 1.f);
+		}
+	}
+	return Out.Num() > 0;
+}
+
+bool UIHNpcLife::GetPavementNear(const FVector& Near, float ShiftCm, FVector& Out) const
+{
+	if (!State || State->Streets.empty()) return false;
+	ihnpc::Pt P;
+	if (!ihnpc::pavementNear(State->Streets, State->Tuning, ToPt(Near), ShiftCm / 100.0, P)) return false;
+	Out = ToVector(P);
+	Out.Z = Near.Z; // the director stands people at the place's height, as before
+	return true;
 }
