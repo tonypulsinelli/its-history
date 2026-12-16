@@ -37,6 +37,7 @@ if(IHNPC_WITH_SIM)
   add_executable(ihnpc_simday Tools/simday.cpp)
   target_include_directories(ihnpc_simday PRIVATE Adapters)
   target_link_libraries(ihnpc_simday PRIVATE ItsHistoryNPC ihnpc_sim)
+  target_compile_definitions(ihnpc_simday PRIVATE IHNPC_DATA_DIR="${IHNPC_DATA_DIR}")
   list(APPEND IHNPC_TARGETS ihnpc_sim ihnpc_simday)
 endif()
 

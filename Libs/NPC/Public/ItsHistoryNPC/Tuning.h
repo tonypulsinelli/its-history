@@ -116,7 +116,13 @@ struct EventTuning {
 struct Tuning {
   // --- the day ---------------------------------------------------------
   double dayStartHour = 5.0;   // the slice's visual day starts at 5 AM
-  int restWeekday = 6;         // the day off (church, no school)
+  // A played day is a whole season (Gameplay's season-day clock), a typical
+  // working day with weekends averaged in, so by default there is no week:
+  // everyone works and goes to school every played day. weekdays = true
+  // brings back a 7-day week (Calendar::weekday, rest day restWeekday).
+  bool weekdays = false;
+  int restWeekday = 6;         // the day off (church, no school), when weekdays is on
+  std::string schoolSeasons = "1111"; // school is in session in [spring, summer, autumn, winter]
   double retireAge = 65.0;     // the sim's retireAge (fromsim::syncTuning copies it)
   double wakeConscientiousness = 0.6; // hours earlier, most to least conscientious
   double minAwakeHours = 2.0;
@@ -148,6 +154,8 @@ struct Tuning {
   // --- worship ---------------------------------------------------------
   double churchHour = 10.0, churchHours = 1.25;
   double churchBase = 0.3;       // chance on the rest day, by a stable per-person devotion
+  double serviceHour = 7.0, serviceHours = 0.75; // without weekdays: a short morning service every day
+  double serviceScale = 0.35;    // ...that this share of the rest-day congregation attends
   double churchElderBonus = 0.3;
   double churchGriefBonus = 0.3;
   double familyDevotion = 0.6;   // how much of devotion is the household's (the rest is the person's)

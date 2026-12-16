@@ -2,6 +2,7 @@
 #include "ItsHistoryNPC/Behaviour.h"
 #include "ItsHistoryNPC/Json.h"
 #include "ItsHistoryNPC/Planner.h"
+#include "ItsHistoryNPC/TownLayout.h"
 #include "ItsHistoryNPC/Tuning.h"
 #include "SyntheticTown.h"
 
@@ -133,21 +134,21 @@ static void testDeterminism() {
     h ^= hashTownDay(planDay(x, tu)) + uint64_t(day);
   }
   std::printf("  week hash %016llx\n", (unsigned long long)h);
-  CHECK_MSG(h == 0xa56ab53b0f2ce76dull, "the week hash changed: if on purpose, pin the new value here");
+  CHECK_MSG(h == 0x226b687843069456ull, "the week hash changed: if on purpose, pin the new value here");
 }
 
-static void testRoutines() {
-  std::printf("work, school and sleep\n");
-  const Tuning tu = Tuning::defaults();
-  int pupils = 0, atSchool = 0, workers = 0, atWork = 0;
-  for (int day = 0; day < 6; ++day) { // weekdays 0..5
-    Town t = town(30, 11, day, Season::Autumn, 0.0, 0.0);
+// Who is at school / work at 10 AM over `days` played days.
+static void countAtTen(const Tuning& tu, int days, Season season, int& pupils, int& atSchool, int& workers, int& atWork, int& worship) {
+  pupils = atSchool = workers = atWork = worship = 0;
+  for (int day = 0; day < days; ++day) {
+    Town t = town(30, 11, day, season, 0.0, 0.0);
     TownDay d = planDay(t, tu);
     const int ten = tu.planMinute(10.0), three = tu.planMinute(3.0);
     for (const Person& p : t.people) {
       const DayPlan* dp = d.planOf(p.id);
       CHECK(dp != nullptr);
       if (!dp) continue;
+      for (const Block& b : dp->blocks) worship += b.act == Activity::Worship ? 1 : 0;
       const Block& night = blockAt(*dp, three);
       CHECK_MSG(night.act == Activity::Sleep, std::to_string(p.id) + " at 3 AM: " + toString(night.act));
       if (p.work == kNone) continue;
@@ -155,18 +156,37 @@ static void testRoutines() {
       for (const Place& pl : t.places) if (pl.id == p.work) r = pl.role;
       const Block& b = blockAt(*dp, ten);
       if (r == Role::School && (p.stage == Stage::Child || p.stage == Stage::Teen)) {
-        if (day < 5) { ++pupils; atSchool += b.act == Activity::School ? 1 : 0; }
-        else CHECK(b.act != Activity::School); // Saturday: no school
+        ++pupils;
+        atSchool += b.act == Activity::School ? 1 : 0;
       } else if ((r == Role::Work || r == Role::Store || r == Role::Clinic) && p.stage != Stage::Child) {
         ++workers;
         atWork += b.act == Activity::Work ? 1 : 0;
       }
     }
   }
-  std::printf("  pupils at school 10 AM: %d/%d, workers at work: %d/%d\n", atSchool, pupils, atWork, workers);
+}
+
+static void testRoutines() {
+  std::printf("work, school and sleep\n");
+  int pupils, atSchool, workers, atWork, worship;
+  // Default: a played day is a season, a working day every day (Gameplay's clock).
+  Tuning tu = Tuning::defaults();
+  CHECK(!tu.weekdays);
+  countAtTen(tu, 7, Season::Autumn, pupils, atSchool, workers, atWork, worship);
+  std::printf("  every played day: pupils at school 10 AM %d/%d, workers at work %d/%d, at the morning service %d\n",
+              atSchool, pupils, atWork, workers, worship);
   CHECK(pupils > 20 && atSchool * 100 >= pupils * 90);
   CHECK(workers > 20 && atWork * 100 >= workers * 85);
-  // The rest day: nobody at school or the mill, some at church.
+  CHECK(worship >= 7); // a few of the devout every morning
+  // A school break when Gameplay wants one.
+  tu.schoolSeasons = "1011";
+  countAtTen(tu, 3, Season::Summer, pupils, atSchool, workers, atWork, worship);
+  CHECK(pupils > 0 && atSchool == 0);
+  // With a 7-day week: school on weekdays 0..4, the rest day has church and no school.
+  tu = Tuning::defaults();
+  tu.weekdays = true;
+  countAtTen(tu, 5, Season::Autumn, pupils, atSchool, workers, atWork, worship);
+  CHECK(pupils > 20 && atSchool * 100 >= pupils * 90);
   Town t = town(30, 11, 6, Season::Autumn, 0.0, 0.0);
   TownDay d = planDay(t, tu);
   int church = 0;
@@ -408,6 +428,32 @@ static void testJson() {
   CHECK(formatNumber(0.1) == "0.1" && formatNumber(5) == "5" && formatNumber(-2.25) == "-2.25");
 }
 
+static void testTownLayout() {
+  std::printf("town layout from Data/Town\n");
+  std::string lots, plan, levels, err;
+  const std::string dir = std::string(IHNPC_DATA_DIR) + "/Town/";
+  CHECK(readFile(dir + "lots.json", lots) && readFile(dir + "town_plan.json", plan) && readFile(dir + "levels.json", levels));
+  const Tuning tu = Tuning::defaults();
+  TownLayout layout;
+  CHECK_MSG(loadTownLayout(lots, plan, levels, tu, layout, err), err);
+  // The sim's institutions and workplaces, by their sim names.
+  for (const char* n : {"Diner", "Corner Store", "Clinic", "Lumber Mill", "Hollow Creek Farms", "Cemetery", "Town Hall", "Schoolhouse"})
+    CHECK_MSG(layout.byName.count(n) == 1, n);
+  CHECK(layout.byName.size() > 100); // houses by address
+  // Church, bar and the Falls as landmarks with roles.
+  std::set<Role> roles;
+  for (const Place& p : layout.landmarks) { roles.insert(p.role); CHECK(p.id >= kLandmarkIdBase); }
+  CHECK(roles.count(Role::Church) && roles.count(Role::Bar) && roles.count(Role::Park));
+  // Real distances make the farm a long walk and the diner a short one.
+  Town t;
+  Place home; home.id = 0; home.name = "2 Church Lane"; t.places.push_back(home);
+  Place farm; farm.id = 1; farm.name = "Hollow Creek Farms"; t.places.push_back(farm);
+  Place diner; diner.id = 2; diner.name = "Diner"; t.places.push_back(diner);
+  CHECK(applyLayout(t.places, layout) == 3);
+  CHECK(travelMinutes(t, tu, 0, 1, Stage::Adult) > travelMinutes(t, tu, 0, 2, Stage::Adult));
+  CHECK(!loadTownLayout("{", plan, levels, tu, layout, err) && err.find("lots.json") != std::string::npos);
+}
+
 int main() {
   testJson();
   testTuningFile();
@@ -422,6 +468,7 @@ int main() {
   testReactions();
   testFormation();
   testWalks();
+  testTownLayout();
   std::printf("\n%d checks, %d failed\n", g_checks, g_failed);
   return g_failed == 0 ? 0 : 1;
 }

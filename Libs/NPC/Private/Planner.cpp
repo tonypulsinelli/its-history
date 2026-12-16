@@ -99,15 +99,22 @@ void addAround(Sched& s, Block b, int minBlock) {
   for (const Block& part : parts) if (part.end - part.start >= minBlock) s.blocks.push_back(part);
 }
 
-bool openOn(const RoleHours* h, int weekday) {
+// Open today? Without weekdays every played day is a working day.
+bool openOn(const Ctx& c, const RoleHours* h) {
   if (!h) return true; // roles without hours (Home, Street) are always open
+  if (h->role == Role::School) {
+    size_t s = size_t(c.town.cal.season) & 3u;
+    if (s < c.t.schoolSeasons.size() && c.t.schoolSeasons[s] != '1') return false;
+  }
+  if (!c.t.weekdays) return true;
+  const int weekday = c.town.cal.weekday;
   return weekday >= 0 && weekday < int(h->days.size()) && h->days[size_t(weekday)] == '1';
 }
 
 bool openAt(const Ctx& c, Role r, int a, int b) {
   const RoleHours* h = c.t.hoursFor(r);
   if (!h) return true;
-  if (!openOn(h, c.town.cal.weekday)) return false;
+  if (!openOn(c, h)) return false;
   int o = c.t.planMinute(h->open);
   int cl = c.t.planMinute(h->close);
   if (cl <= o) cl += kMinutesPerDay; // closes after midnight
@@ -251,7 +258,7 @@ void planWork(Ctx& c, Sched& s) {
   const bool pupil = w->role == Role::School && (p.stage == Stage::Child || p.stage == Stage::Teen);
   if (!pupil && (p.stage == Stage::Child || p.age >= c.t.retireAge)) return;
   const RoleHours* h = c.t.hoursFor(w->role);
-  if (!h || !openOn(h, c.town.cal.weekday)) return;
+  if (!h || !openOn(c, h)) return;
   Roll roll(p.seed, uint64_t(c.town.cal.dayIndex), kSaltShift);
   double j = roll.signedNext();
   double startHour = h->open + (pupil ? 0.0 : j * h->shiftJitter);
@@ -291,7 +298,8 @@ void planWork(Ctx& c, Sched& s) {
 
 void planWorship(Ctx& c, Sched& s) {
   const Person& p = *s.p;
-  if (!c.restDay || s.sick || p.stage == Stage::Infant) return;
+  const bool daily = !c.t.weekdays; // no week: a short morning service every played day
+  if ((!c.restDay && !daily) || s.sick || p.stage == Stage::Infant) return;
   Id church = pickPlace(c, Role::Church, s);
   if (church == kNone) return;
   // Families go together: devotion is mostly the household's, a little the person's.
@@ -299,13 +307,15 @@ void planWorship(Ctx& c, Sched& s) {
   double own = unitOf(hash3(p.seed, 0, kSaltDevotion));
   double devotion = family * c.t.familyDevotion + own * (1.0 - c.t.familyDevotion);
   double chance = c.t.churchBase + (p.stage == Stage::Elder ? c.t.churchElderBonus : 0.0) + p.grief * c.t.churchGriefBonus;
+  if (daily) chance *= c.t.serviceScale;
   if (devotion >= chance) return;
   Block b;
-  b.start = c.t.planMinute(c.t.churchHour);
-  b.end = b.start + roundTo5(c.t.churchHours * 60.0);
+  b.start = c.t.planMinute(daily ? c.t.serviceHour : c.t.churchHour);
+  b.end = b.start + roundTo5((daily ? c.t.serviceHours : c.t.churchHours) * 60.0);
   b.act = Activity::Worship;
   b.place = church;
-  if (!isFree(s, b.start, b.end)) return;
+  if (clashes(s, b.start, b.end) || b.end > s.bed) return;
+  if (b.start < s.wake) s.wake = std::max(0, b.start - minutes(c.t.eventWakeMargin) / 2); // up early for it
   b.gathering = gatheringFor(c, Activity::Worship, church, b.start, b.end);
   joinGathering(c, b.gathering, p.id);
   s.blocks.push_back(b);
@@ -666,7 +676,7 @@ int travelMinutes(const Town& town, const Tuning& t, Id from, Id to, Stage stage
 
 TownDay planDay(const Town& town, const Tuning& tuning) {
   Ctx c(town, tuning);
-  c.restDay = town.cal.weekday == tuning.restWeekday;
+  c.restDay = tuning.weekdays && town.cal.weekday == tuning.restWeekday;
   for (const Place& p : town.places) c.places[p.id] = &p;
   std::vector<const Person*> order;
   for (const Person& p : town.people) order.push_back(&p);

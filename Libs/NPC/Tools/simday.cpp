@@ -9,6 +9,8 @@
 #include "ItsHistoryNPC/Planner.h"
 
 #include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <cstdlib>
 #include <map>
 #include <string>
@@ -36,32 +38,33 @@ int main(int argc, char** argv) {
   Tuning tuning = Tuning::defaults();
   fromsim::syncTuning(tuning, w);
 
-  // Landmarks the level would add, near the middle of town.
-  std::vector<Place> landmarks;
-  const char* names[] = {"St. Agnes", "Riverside Park", "Tavern"};
-  for (int k = 0; k < 3; ++k) {
-    Place p;
-    p.id = fromsim::kLandmarkIdBase + k;
-    p.name = names[k];
-    p.role = tuning.roleForName(names[k], Role::Park);
-    landmarks.push_back(p);
+  // Positions and landmarks from the Town studio's plan (Data/Town).
+  auto read = [](const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    std::stringstream ss;
+    ss << f.rdbuf();
+    return ss.str();
+  };
+  const std::string dir = std::string(IHNPC_DATA_DIR) + "/Town/";
+  TownLayout layout;
+  std::string err;
+  if (!loadTownLayout(read(dir + "lots.json"), read(dir + "town_plan.json"), read(dir + "levels.json"), tuning, layout, err)) {
+    std::fprintf(stderr, "can't read Data/Town: %s\n", err.c_str());
+    return 1;
   }
+  const std::vector<Place>& landmarks = layout.landmarks;
   Calendar cal;
   cal.dayIndex = w.today / visualDaySimDays;
-  cal.weekday = cal.dayIndex % 7;
+  cal.weekday = cal.dayIndex % 7; // only used when tuning.weekdays is on
   cal.season = fromsim::seasonOfWeek((w.today / ih::kDaysPerWeek) % ih::kWeeksPerYear);
   Town town = fromsim::town(w, tuning, cal, landmarks, w.today - visualDaySimDays, w.today + 1);
-  // Lay lots out like the slice's director: two rows, 30 m apart; civic buildings at the ends.
-  for (Place& p : town.places) {
-    if (p.id >= fromsim::kLandmarkIdBase) { p.x = 200.0 + 60.0 * double(p.id - fromsim::kLandmarkIdBase); p.y = 70.0; continue; }
-    p.x = double(p.id / 2) * 22.0;
-    p.y = (p.id % 2) ? 30.0 : -30.0;
-  }
+  int placed = applyLayout(town.places, layout);
+  std::printf("Placed %d sim buildings from Data/Town lots, plus %zu landmarks\n", placed, landmarks.size());
 
   TownDay day = planDay(town, tuning);
   std::string bad = validate(day);
-  std::printf("Seed %llu, %s (sim day %d), visual day %d, weekday %d, %s: %zu people, %zu places, %zu events, %zu gatherings%s\n",
-              (unsigned long long)seed, w.yearLabel().c_str(), w.today, cal.dayIndex, cal.weekday, toString(cal.season),
+  std::printf("Seed %llu, %s (sim day %d), visual day %d, %s: %zu people, %zu places, %zu events, %zu gatherings%s\n",
+              (unsigned long long)seed, w.yearLabel().c_str(), w.today, cal.dayIndex, toString(cal.season),
               town.people.size(), town.places.size(), town.events.size(), day.gatherings.size(),
               bad.empty() ? "" : (" INVALID: " + bad).c_str());
   for (const TownEvent& e : town.events) {

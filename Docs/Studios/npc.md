@@ -21,25 +21,25 @@ normal Tuesday.
 **A plan for every person, every visual day** (`planDay`, `Planner.h`), in
 three passes over people in id order:
 
-1. **Commitments.** Sleep (by life stage, nudged by conscientiousness, a lie-in
-   on the rest day). Sickness (by frailty and age; some go to the clinic).
+1. **Commitments.** Sleep (by life stage, nudged by conscientiousness). Sickness (by frailty and age; some go to the clinic).
    Today's town events: **funerals** (close kin always; friends by affinity;
    acquaintances by chance and the death's significance), **weddings**,
    **new babies** (kin call on the family). **Work** at the sim's workplace on
-   that role's hours and days, with a lunch at the diner now and then;
-   **school** for pupils on school days; **church** on the rest day (families
-   go together: devotion is mostly the household's).
+   that role's hours (offices, farm and mill 9 to 17 like the player's job in
+   `Data/Gameplay`), with a lunch at the diner now and then; **school** 8 to
+   15; a short **morning service** at St. Agnes for the devout (families go
+   together: devotion is mostly the household's).
 2. **Free time.** Gaps fill with weighted choices: a meal at the diner,
    errands at the store, a stroll, the park, the bar, a friend's kitchen,
    the porch, the yard, a grave. Weights move with season, rain and snow,
-   sociability, grief and the rest day; each has a per-day cap. Social choices
+   sociability and grief; each has a per-day cap. Social choices
    **invite a friend who is still free** (never an enemy, partners first), or
    **join friends already out** — that is how groups of 2 to 5 form.
 3. **Finishing.** Walking time between places (from the level's positions,
    by life-stage walk speed), **infants carried** on a parent's outings from
    home (they stay home when the parent goes to work, lunch from work included),
    and **moods**: Grieving, Sad, Elated (the couple, the new parents),
-   Tired (sick), Happy (a fine rest day), Angry (a feud enemy in the group).
+   Tired (sick), Happy (a fine day), Angry (a feud enemy in the group).
 
 **Moment to moment** (`Behaviour.h`):
 
@@ -59,6 +59,24 @@ person's day never shifts because someone else moved to town. GCC and Clang
 plan identical days (checked here, also against real sim towns on several
 seeds); the tests pin a week hash, so CI fails if MSVC ever disagrees.
 
+## The calendar
+
+A played day is a whole season (Gameplay's season-day clock): a typical
+working day with weekends averaged in. So by default there is no week:
+everyone works and goes to school every played day, and church is a short
+morning service. Tuning switches: `schoolSeasons` (e.g. `"1011"` for a
+summer break, agreed with Gameplay first so the player's schedule matches)
+and `weekdays` (a 7-day week with a rest day, if Tony picks week-per-day).
+
+## Where things are
+
+`TownLayout.h` reads the Town studio's generated plan: `Data/Town/lots.json`
+(every sim lot by address, which is the sim's `Building::name`) and the
+landmarks in `town_plan.json` + `levels.json`. Landmarks the sim doesn't
+model get ids `kLandmarkIdBase + index` in `town_plan.json` order; today the
+Undertow (bar), St. Agnes (church) and the Falls (park) take part in town
+life. Walking times come from real distances (`detour` x straight line).
+
 ## Try it
 
 ```
@@ -76,7 +94,13 @@ then `ihnpc_tool --dump-config Data/NPC/townsfolk.json` (a test fails
 when the file is stale). The game loads the JSON with `fromJson`, which
 rejects unknown keys and names so typos don't pass silently.
 
-## Plugging into Unreal (for Slice)
+## Plugging into Unreal
+
+Agreed with Slice: a static `AIHTownDirector::WhereaboutsProvider` hook
+(like `AIHCharacter::LookProvider`), set by this studio's module
+`Game/Source/ItsHistoryNPC/` in `StartupModule`. The director keeps
+spawning, pathing and the visibility cap; returning false falls back to its
+old agenda. The steps below are what the provider does inside.
 
 The sim's town reaches the library through `Libs/NPC/Adapters/FromSim.h`
 (header-only; the library never includes `Sim/`). Proposed card for Slice
@@ -85,10 +109,10 @@ The sim's town reaches the library through `Libs/NPC/Adapters/FromSim.h`
 
 1. **Plan once per visual day.** When `FIHDate::DayIndex` changes (and never
    while `Phase == TimeSkip`), build the `Town` with
-   `fromsim::town(World, Tuning, Calendar, Landmarks, today - VisualDaySimDays, today + 1)`,
-   set each `Place`'s `x, y` (metres) from the director's lots, and call
-   `planDay`. Calendar: `weekday = DayIndex % 7`, season from `FIHDate::Week`
-   (`fromsim::seasonOfWeek`), weather from the atmosphere's `Wet`/`Snow`.
+   `fromsim::town(World, Tuning, Calendar, Layout.landmarks, today - VisualDaySimDays, today + 1)`,
+   `applyLayout(town.places, Layout)`, and call `planDay`. Calendar: season
+   from `FIHDate::Week` (`fromsim::seasonOfWeek`), weather from the
+   atmosphere's `Wet`/`Snow`; `weekday` only matters with `weekdays` on.
    After loading the tuning, call `fromsim::syncTuning` (retire age comes from
    the sim). The adapter finds the widowed from Bond/Wedding facts, because the
    sim clears `Person::partner` at a death.
@@ -100,10 +124,10 @@ The sim's town reaches the library through `Libs/NPC/Adapters/FromSim.h`
    members of a gathering stand at `formationSlot` around the place's spot.
 3. **Animation ids** (`Whereabouts::anim`, `Reaction::anim/face`) are the
    Characters studio's ids; their anim BP maps id → montage/pose.
-4. **Landmarks** the sim doesn't model (St. Agnes, Riverside Park, the
-   Tavern, named in `Tuning::placeNames`) are level actors with ids from
-   `fromsim::kLandmarkIdBase` (100000). Without them, church, park and bar
-   activities simply don't happen.
+4. **Landmarks** the sim doesn't model are found by their Data/Town id
+   (`kLandmarkIdBase` + index); the director places them at their
+   `levels.json` site. Without them, church, park and bar activities simply
+   don't happen.
 5. **Reactions:** when the player's character passes within a few metres of a
    visible NPC, call `reactToPlayer` with the `FIHPersonView` fields
    (`AffinityToPlayer`, `Familiarity`, `RomanceToPlayer`, `bRemembersPastSelf`)
@@ -115,12 +139,10 @@ thread; `whereabouts` takes about 0.3 µs per person per call.
 
 ## Open asks
 
-- **Gameplay:** a played day is a season (91 sim days), so there is no real
-  week. The planner takes `Calendar::weekday` from the game; today the
-  suggestion is `DayIndex % 7` with weekday 6 as the rest day (church, no
-  school). If Gameplay owns a calendar, NPC life will read it instead.
-- **Town:** landmark ids (church, park, bar) should come from
-  `Data/Town/lots.json` once it lands, instead of `kLandmarkIdBase`.
+- **Gameplay:** a summer school break is one setting away (`schoolSeasons`);
+  say if the player's school should break too, and both switch together.
+- **Town:** more landmarks could join town life (the mall, the drive-in,
+  Quarry Lake for teens in summer) once they have roles.
 
 - **Sim:** nothing required. Nice to have later: a festival fact (town fair,
   Pike Derby) so `EventKind::Festival` fires from the sim, not the game.

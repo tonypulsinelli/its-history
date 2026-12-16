@@ -49,7 +49,7 @@ inline Town makeTown(int households, uint64_t seed, const Tuning& tuning) {
     p.x = 80.0 + 120.0 * k; p.y = 90.0;
     town.places.push_back(p);
   }
-  const char* work[] = {"Hollow Creek Farms", "Lumber Mill", "Corner Store", "Diner", "Clinic", "Newspaper", "Auto Shop", "St. Agnes", "Riverside Park", "Tavern"};
+  const char* work[] = {"Hollow Creek Farms", "Lumber Mill", "Corner Store", "Diner", "Clinic", "Newspaper", "Auto Shop", "st_agnes", "the_falls", "tavern"};
   for (int k = 0; k < 10; ++k) {
     Place p; p.id = id++; p.name = work[k]; p.role = tuning.roleForName(work[k], Role::Work);
     p.x = 40.0 + 70.0 * k; p.y = (k % 2) ? -110.0 : 110.0;

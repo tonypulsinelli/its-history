@@ -141,7 +141,7 @@ Tuning Tuning::defaults() {
   };
   t.roles = {
       rh(Role::School, 8.0, 15.0, "1111100", 7.0, 0.1, false),
-      rh(Role::Work, 7.5, 17.0, "1111110", 8.0, 0.5, false),
+      rh(Role::Work, 9.0, 17.0, "1111110", 8.0, 0.25, false), // Data/Gameplay career hours
       rh(Role::Diner, 6.0, 21.0, "1111111", 7.5, 1.5, false),
       rh(Role::Store, 8.0, 19.0, "1111110", 7.5, 1.0, false),
       rh(Role::Church, 7.0, 19.0, "1111111", 6.0, 0.5, false),
@@ -157,8 +157,9 @@ Tuning Tuning::defaults() {
   t.placeNames = {
       pn("Hollow Creek Farms", Role::Work), pn("Lumber Mill", Role::Work), pn("Corner Store", Role::Store),
       pn("Diner", Role::Diner),             pn("Clinic", Role::Clinic),    pn("Newspaper", Role::Work),
-      pn("Auto Shop", Role::Work),          pn("Tavern", Role::Bar),       pn("St. Agnes", Role::Church),
-      pn("Riverside Park", Role::Park),
+      pn("Auto Shop", Role::Work),
+      // Landmarks by Data/Town/town_plan.json id.
+      pn("tavern", Role::Bar),               pn("st_agnes", Role::Church),  pn("the_falls", Role::Park),
   };
 
   auto sr = [](Stage s, double w, double wj, double b, double bj, double lie, double speed) {
@@ -450,7 +451,9 @@ struct Reader {
 template <class V>
 void visit(V& v, Tuning& t) {
   v.f("dayStartHour", t.dayStartHour);
+  v.b("weekdays", t.weekdays);
   v.i("restWeekday", t.restWeekday);
+  v.s("schoolSeasons", t.schoolSeasons);
   v.f("retireAge", t.retireAge);
   v.f("wakeConscientiousness", t.wakeConscientiousness);
   v.f("minAwakeHours", t.minAwakeHours);
@@ -478,6 +481,9 @@ void visit(V& v, Tuning& t) {
   v.f("churchHour", t.churchHour);
   v.f("churchHours", t.churchHours);
   v.f("churchBase", t.churchBase);
+  v.f("serviceHour", t.serviceHour);
+  v.f("serviceHours", t.serviceHours);
+  v.f("serviceScale", t.serviceScale);
   v.f("churchElderBonus", t.churchElderBonus);
   v.f("churchGriefBonus", t.churchGriefBonus);
   v.f("familyDevotion", t.familyDevotion);
@@ -579,6 +585,7 @@ bool fromJson(const std::string& text, Tuning& out, std::string& error) {
   if (error.empty()) {
     if (t.restWeekday < 0 || t.restWeekday > 6) error = "tuning.restWeekday must be 0..6";
     else if (t.maxGroup < 2) error = "tuning.maxGroup must be at least 2";
+    else if (t.schoolSeasons.size() != 4) error = "tuning.schoolSeasons needs 4 characters";
     for (const RoleHours& h : t.roles)
       if (error.empty() && h.days.size() != 7) error = std::string("tuning.roles: ") + toString(h.role) + " days needs 7 characters";
     for (const FreeActivity& f : t.free)

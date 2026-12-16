@@ -7,6 +7,7 @@
 
 #include "ItsHistory/World.h"
 #include "ItsHistoryNPC/Types.h"
+#include "ItsHistoryNPC/TownLayout.h"
 #include "ItsHistoryNPC/Tuning.h"
 
 #include <algorithm>
@@ -15,9 +16,6 @@
 namespace ihnpc {
 namespace fromsim {
 
-// Landmarks the sim doesn't model (church, park, bar) get ids from here up;
-// the game maps them to level actors.
-constexpr Id kLandmarkIdBase = 100000;
 
 // Copies the numbers the sim owns into the tuning (call after loading it).
 inline void syncTuning(Tuning& t, const ih::World& w) { t.retireAge = double(w.cfg.population.retireAge); }

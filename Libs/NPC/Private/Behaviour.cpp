@@ -62,7 +62,8 @@ Mood moodFor(const Town& town, const Tuning& t, const Person& p, bool sick) {
   if (sick && t.sickTired > 0.0) return Mood::Tired;
   if (p.grief >= t.griefSad) return Mood::Sad;
   const Weather& w = town.cal.weather;
-  if (town.cal.weekday == t.restWeekday && w.rain < t.happyMaxRain && w.snow < t.happyMaxSnow) {
+  const bool dayOff = t.weekdays ? town.cal.weekday == t.restWeekday : true; // no week: any fine day
+  if (dayOff && w.rain < t.happyMaxRain && w.snow < t.happyMaxSnow) {
     double r = unitOf(hash3(p.seed, uint64_t(town.cal.dayIndex), kSaltMood));
     if (r < t.happyChance * p.sociability * 2.0) return Mood::Happy;
   }
