@@ -16,6 +16,8 @@ $Shots  = Join-Path $Out 'shots-packaged'
 $Log    = Join-Path $Logs 'package.log'
 $Smoke  = Join-Path $Logs 'package-smoke.log'
 $Res    = Join-Path $Logs 'package.result.txt'
+# Cooked output stays in place between runs (DDC and Saved\Cooked are never cleared here), so a rerun reuses it.
+$Cooked = Join-Path (Split-Path -Parent $Proj) 'Saved\Cooked\Windows\ItsHistory\Content'
 
 function Stop-Tree($p) { if ($p -and -not $p.HasExited) { & taskkill.exe /T /F /PID $p.Id | Out-Null } }
 function Finish($code, $why) {
@@ -23,6 +25,7 @@ function Finish($code, $why) {
   if (Test-Path $Py) {
     $sum = & $Py (Join-Path $Tools 'package_report.py') --log $Log --smoke-log $Smoke --archive $Arch `
       --shots $Shots --config $Config --minutes $Minutes --exit $code `
+      --content (Join-Path (Split-Path -Parent $Proj) 'Content') --cooked $Cooked `
       --json (Join-Path $Logs 'package-summary.json') --history (Join-Path $Logs 'package-history.csv') 2>&1 | Out-String
   }
   Set-Content $Res ("exit=$code $why`r`n" + $sum)

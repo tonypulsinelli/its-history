@@ -69,6 +69,12 @@ Install: Slice copies `Runner/package.bat`, `Runner/package.ps1`, `Runner/packag
 5. If `shotdiff.py` is installed, it compares `shots-packaged\` with the editor build's `shots\`
    into `logs\shotdiff-packaged\` and `logs\shotdiff-packaged.txt`. This is information only and doesn't change the exit.
 
+The report also counts cooked packages (.uasset/.umap) per content folder (`ItsHistory/<Studio>`, and any
+other top-level folder such as Megascans) against the source in `Game\Content`. It flags a folder that has
+source assets but nothing cooked: the packaged game won't have them (only soft-referenced and outside
+`DirectoriesToAlwaysCook`). Step `package_report` (`Runner/steps/package_report.bat`) re-runs only the report on the
+last package output.
+
 `logs\package.txt` containing `shipping` makes a Shipping package instead (no logs in the smoke run).
 Nightly means: Slice queues `package` once a day in the QA nightly slot (queue order 5 in
 `Docs/STUDIOS.md`), while Tony is away from the PC. Nothing is scheduled on the PC itself.
