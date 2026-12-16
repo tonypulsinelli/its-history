@@ -75,6 +75,21 @@ struct Person {
   std::vector<KnownFact> knowledge;   // in learning order
   std::vector<Memory> memories;
   double uncanny = 0.0;               // others' sense this one "knows things"
+  // Life-event director (Data/Narrative/life_events.json): flags its choices set,
+  // and when each event last fired for this person (for cooldowns).
+  std::vector<std::string> flags;
+  std::map<std::string, Day> lifeEventsFired;
+  // People who have said this person has a past self's face (once each).
+  std::vector<PersonId> recognizedBy;
+  // An inscription the character chose and paid for (life events); it goes on the stone.
+  std::string epitaph;
+  // The partner who died most recently (Person::partner is cleared at a death).
+  PersonId latePartner = kNone;
+  bool hasFlag(const std::string& f) const {
+    for (const auto& x : flags)
+      if (x == f) return true;
+    return false;
+  }
 
   bool alive() const { return deathDay == kNone && !emigrated; }
   bool present() const { return alive(); }

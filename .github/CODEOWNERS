@@ -30,12 +30,43 @@
 /Game/Content/ItsHistory/UI/        @tonypulsinelli   # UI
 /Game/Source/ItsHistoryUI/          @tonypulsinelli   # UI
 /SourceArt/UI/                      @tonypulsinelli   # UI
+/Libs/UI/                           @tonypulsinelli   # UI
 /Game/Content/ItsHistory/Narrative/ @tonypulsinelli   # Narrative
 /Data/Narrative/                    @tonypulsinelli   # Narrative
 /Game/Content/ItsHistory/Audio/     @tonypulsinelli   # Audio
 /SourceArt/Audio/                   @tonypulsinelli   # Audio
 /Libs/Audio/                        @tonypulsinelli   # Audio
 /Data/Audio/                        @tonypulsinelli   # Audio
+
+/Game/Content/ItsHistory/NPC/       @tonypulsinelli   # NPC life
+/Game/Source/ItsHistoryNPC/         @tonypulsinelli   # NPC life (built with Slice)
+/SourceArt/NPC/                     @tonypulsinelli   # NPC life
+/Libs/NPC/                          @tonypulsinelli   # NPC life
+/Data/NPC/                          @tonypulsinelli   # NPC life
+/Game/Content/ItsHistory/Town/      @tonypulsinelli   # Town (level design: district sub-levels, PCG graphs, landmarks)
+/Game/Source/ItsHistoryTown/        @tonypulsinelli   # Town (thin UE lot reader, built with Slice)
+/SourceArt/Town/                    @tonypulsinelli   # Town
+/Libs/Town/                         @tonypulsinelli   # Town
+/Data/Town/                         @tonypulsinelli   # Town (town plan, lots.json)
+/Game/Content/ItsHistory/Animation/ @tonypulsinelli   # Animation
+/SourceArt/Animation/               @tonypulsinelli   # Animation
+/Libs/Animation/                    @tonypulsinelli   # Animation (anim router library)
+/Data/Animation/                    @tonypulsinelli   # Animation
+/Game/Content/ItsHistory/Gameplay/  @tonypulsinelli   # Gameplay
+/Game/Source/ItsHistoryGameplay/    @tonypulsinelli   # Gameplay (built with Slice)
+/SourceArt/Gameplay/                @tonypulsinelli   # Gameplay
+/Libs/Gameplay/                     @tonypulsinelli   # Gameplay
+/Data/Gameplay/                     @tonypulsinelli   # Gameplay
+/Game/Content/ItsHistory/Build/     @tonypulsinelli   # Build (build and buy mode)
+/Game/Source/ItsHistoryBuild/       @tonypulsinelli   # Build (UE build tools, built with Slice)
+/SourceArt/Build/                   @tonypulsinelli   # Build
+/Libs/Build/                        @tonypulsinelli   # Build (lot edit model)
+/Data/Build/                        @tonypulsinelli   # Build (buy catalog, build rules)
+
+# QA and playtest
+/Tools/QA/                          @tonypulsinelli   # QA (headless playtest harness, report script; reads Sim/ and Runner/Policies.cpp)
+/Game/Source/ItsHistoryQA/          @tonypulsinelli   # QA (editor-only Unreal automation tests, built with Slice; Slice OKs the module)
+/Game/Content/ItsHistory/QA/        @tonypulsinelli   # QA (test maps' sub-levels, perf views)
 
 # Any other studio's runtime library or data follows the same pattern: /Libs/<Studio>/, /Data/<Studio>/
 

@@ -25,13 +25,18 @@ else()
   target_compile_options(ItsHistorySim PRIVATE -Wall -Wextra -Wpedantic -Wshadow -fno-exceptions -fno-rtti -ffp-contract=off)
 endif()
 
+# The runner can plug the character library into the sim's likeness hook
+# (--likeness). Only the runner links it: Sim/ never depends on Libs/.
+add_subdirectory(Libs/Characters EXCLUDE_FROM_ALL)
+
 add_executable(its_history_runner Runner/main.cpp Runner/Policies.cpp)
-target_link_libraries(its_history_runner PRIVATE ItsHistorySim)
+target_link_libraries(its_history_runner PRIVATE ItsHistorySim ItsHistoryCharacters)
 
 enable_testing()
 add_executable(its_history_tests Tests/TestMain.cpp Tests/SimTests.cpp Runner/Policies.cpp)
 target_link_libraries(its_history_tests PRIVATE ItsHistorySim)
 target_include_directories(its_history_tests PRIVATE Sim/Private Runner)
+target_compile_definitions(its_history_tests PRIVATE IH_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME sim_tests COMMAND its_history_tests)
 
 # MSVC only: compile the public headers as an importing DLL module would, so

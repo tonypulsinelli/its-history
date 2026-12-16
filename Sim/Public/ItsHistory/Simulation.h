@@ -11,10 +11,30 @@
 namespace ih {
 
 class Simulation;
+
+// The Narrative studio's data files (Data/Narrative/*.json), as text. The engine
+// or the runner reads the files; the core never touches the file system. Leave
+// a field empty to keep the core's plain built-in text for it.
+struct NarrativeSources {
+  std::string legacyTemplates; // legacy_templates.json: records, stones, the paper
+  std::string gossip;          // gossip.json: gossip lines and how stories fade
+  std::string lifeEvents;      // life_events.json: authored moments (the director)
+};
 class PlayerApi;
 
 // Decides for the player's current character. In the game this is backed by
 // player input and free will; in the headless runner by a scripted policy.
+// A life event's choice, as offered to PlayerAgent::chooseLifeEvent.
+struct LifeEventOffer {
+  std::string eventId;
+  PersonId subject = kNone;
+  PersonId other = kNone;
+  std::string text; // the moment, rendered
+  std::vector<std::string> choiceIds;
+  std::vector<std::string> choiceLabels;
+  std::vector<bool> risky; // the choice can kill (an accident, never suicide)
+};
+
 class PlayerAgent {
 public:
   virtual ~PlayerAgent() = default;
@@ -28,6 +48,13 @@ public:
   virtual bool acceptsBond(const World& w, const Person& self, const Person& other) = 0;
   // Is the character trying for a child this week?
   virtual bool wantsChild(const World& w, const Person& self) = 0;
+  // A life event (Data/Narrative/life_events.json) offers the character a choice.
+  // Return an index into offer.choiceIds, or -1 to let the character's nature decide.
+  virtual int chooseLifeEvent(const World& w, const LifeEventOffer& offer) {
+    (void)w;
+    (void)offer;
+    return -1;
+  }
   // Only when this life's omens were all fulfilled: pick the next birth. The
   // candidates are expecting mothers; return an index, or -1 to leave it to fate.
   virtual int chooseBirth(const World& w, const std::vector<PersonId>& mothers) {
@@ -127,7 +154,7 @@ public:
   Echoes echoes() const;
 
 private:
-  Story tellStory(PersonId teller, size_t memoryIndex);
+  Story tellStory(PersonId teller, size_t memoryIndex, bool volunteered);
   bool spend();
   Simulation& sim_;
 };
@@ -155,6 +182,17 @@ public:
   // Advances to the end of the current week. The time-skip runs on this.
   void step();
   void stepYears(int years);
+  // Load narrative text banks (and the life-event director's events). Wording is
+  // picked with a separate RNG, so text alone never changes the history; life
+  // events do, by design. Returns false with `error` set if a file is malformed.
+  bool loadNarrative(const NarrativeSources& sources, std::string& error);
+  // A line a townsperson might say about a fact (gossip.json), told by `teller`
+  // (kNone for anyone). Empty when no gossip bank is loaded or none fits.
+  std::string gossipLine(FactId fact, PersonId teller = kNone);
+  // Life events the director can't fire yet, with the first reason (a trigger
+  // condition or cast it doesn't understand). Empty when all are live.
+  std::vector<std::pair<std::string, std::string>> lifeEventGaps() const;
+  int lifeEventCount() const;
   // In the afterlife: run the time-skip until the soul is reborn or the run ends.
   // Returns true if reborn.
   bool resolveAfterlife();
