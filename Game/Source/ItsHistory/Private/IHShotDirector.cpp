@@ -356,12 +356,13 @@ void AIHShotDirector::BuildCastProof()
 		const FVector Centre = Town() ? Town()->GetTownCentre() : FVector::ZeroVector;
 		const float Extent = Town() ? Town()->GetTownExtent() : 8000.f;
 		*AgesOrigin = Centre + FVector(0.f, -(Extent + 5000.f), 0.f);
-		*FamilyOrigin = *AgesOrigin + FVector(0.f, -900.f, 0.f);
+		// Rows run toward -X so they read left to right from the camera; the family stands apart.
+		*FamilyOrigin = *AgesOrigin - FVector(Spacing * (NumAges + 3), 0.f, 0.f);
 
 		if (UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
 		{
 			AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(),
-				FTransform(FRotator::ZeroRotator, *AgesOrigin + FVector(Spacing * 4.f, -500.f, 0.f), FVector(60.f, 60.f, 1.f)));
+				FTransform(FRotator::ZeroRotator, *AgesOrigin + FVector(-Spacing * 8.f, 0.f, 2.f), FVector(60.f, 40.f, 1.f)));
 			if (Ground)
 			{
 				Ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
@@ -399,7 +400,7 @@ void AIHShotDirector::BuildCastProof()
 				V.AgeYears = Ages[i];
 				V.Stage = StageFor(Ages[i]);
 				V.bIsPlayer = false; // no ink ring: we're comparing bodies
-				SpawnAt(V, *AgesOrigin + FVector(Spacing * i, 0.f, 0.f));
+				SpawnAt(V, *AgesOrigin - FVector(Spacing * i, 0.f, 0.f));
 			}
 		}
 
@@ -431,7 +432,7 @@ void AIHShotDirector::BuildCastProof()
 		for (int32 i = 0; i < Family.Num(); ++i)
 		{
 			FIHPersonView V;
-			if (Sim()->GetPerson(Family[i], V)) { V.bIsPlayer = false; SpawnAt(V, *FamilyOrigin + FVector(Spacing * i, 0.f, 0.f)); }
+			if (Sim()->GetPerson(Family[i], V)) { V.bIsPlayer = false; SpawnAt(V, *FamilyOrigin - FVector(Spacing * i, 0.f, 0.f)); }
 		}
 		*FamilyCount = Family.Num();
 		UE_LOG(LogItsHistory, Display, TEXT("IH_CASTPROOF family of %d around person %d"), Family.Num(), Best);
@@ -439,7 +440,7 @@ void AIHShotDirector::BuildCastProof()
 
 	auto Frame = [=](const FVector& Origin, int32 Count, float Yaw, float Pitch, float Extra)
 	{
-		const FVector Mid = Origin + FVector(Spacing * (FMath::Max(Count, 1) - 1) * 0.5f, 0.f, 80.f);
+		const FVector Mid = Origin - FVector(Spacing * (FMath::Max(Count, 1) - 1) * 0.5f, 0.f, -80.f);
 		if (Cam()) Cam()->SetView(Mid, Yaw, Pitch, FMath::Max(Spacing * Count * 1.6f, 700.f) + Extra, true);
 	};
 	Add(0.5f, TEXT("frame ages"), [=]() { Frame(*AgesOrigin, NumAges, 90.f, -8.f, 0.f); },
@@ -449,7 +450,7 @@ void AIHShotDirector::BuildCastProof()
 	Add(3.0f, TEXT("cast_ages_3q"), [=, this]() { Shot(TEXT("cast_ages_3q")); });
 	Add(0.5f, TEXT("frame family"), [=]() { Frame(*FamilyOrigin, *FamilyCount, 90.f, -8.f, 0.f); });
 	Add(3.0f, TEXT("cast_family"), [=, this]() { Shot(TEXT("cast_family")); });
-	Add(0.5f, TEXT("frame both"), [=]() { Frame(*AgesOrigin + FVector(0.f, -450.f, 0.f), FMath::Max(NumAges, *FamilyCount), 90.f, -30.f, 400.f); });
+	Add(0.5f, TEXT("frame both"), [=]() { Frame(*AgesOrigin, NumAges + 3 + *FamilyCount, 90.f, -22.f, 0.f); });
 	Add(3.0f, TEXT("cast_both"), [=, this]() { Shot(TEXT("cast_both")); });
 	Add(1.0f, TEXT("done"), [=, this]() { UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken); });
 	Add(2.0f, TEXT("quit"), []() { FPlatformMisc::RequestExit(false); });
