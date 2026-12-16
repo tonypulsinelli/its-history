@@ -5,7 +5,8 @@ Start with [Docs/TownPlan.md](Docs/TownPlan.md).
 | Folder | What |
 |---|---|
 | `../../Data/Town/` | The contract. `town_plan.json` is hand-written; `lots.json`, `roads.json`, `levels.json` are generated |
-| `Tools/` | `towngen.py` (plan -> lots, roads, levels, heightmap, SVG) and its tests |
+| `Tools/` | `towngen.py` (plan -> lots, roads, levels, heightmap, SVG), `townmesh.py` (streets and water .glb), `landmarks.py` (landmark blockouts .glb + landmarks.json anchors), `districts.py` (one blockout .glb per district level) and tests |
+| `Editor/` | Unreal editor scripts run by `Game/Scripts/ith_town_*.py`: terrain, streets and water |
 | `Preview/` | `town_plan.svg`, the top-down plan (regenerate with `--svg`) |
 | `Docs/` | The town plan |
 

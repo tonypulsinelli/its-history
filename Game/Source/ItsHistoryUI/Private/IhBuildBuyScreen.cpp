@@ -22,6 +22,7 @@ IH_UI_LIB_BEGIN
 #include "ItsHistoryBuild/History.h"
 #include "ItsHistoryBuild/Plan.h"
 #include "ItsHistoryUI/BuildViewModels.h"
+#include "ItsHistoryUI/HouseKit.h"
 IH_UI_LIB_END
 
 #define LOCTEXT_NAMESPACE "ItsHistoryUI"
@@ -49,6 +50,7 @@ namespace IhBuildBuyImpl
 	static const FAnchors TopLeft(0.f, 0.f);
 	static const FAnchors BottomLeft(0.f, 1.f);
 	static const FAnchors BottomRight(1.f, 1.f);
+	static const FAnchors TopCenter(0.5f, 0.f);
 	static constexpr float Edge = 24.f;
 	static constexpr float CardWidth = 196.f;
 	static constexpr float CardGap = 8.f;
@@ -235,6 +237,10 @@ void UIhBuildBuyScreen::NativeOnInitialized()
 	{
 		CloseButton->OnClicked().AddWeakLambda(this, [this]() { DeactivateWidget(); });
 	}
+	if (HouseKitButton)
+	{
+		HouseKitButton->OnClicked().AddUObject(this, &UIhBuildBuyScreen::BuildHouseFromCard);
+	}
 }
 
 void UIhBuildBuyScreen::NativeOnActivated()
@@ -242,6 +248,7 @@ void UIhBuildBuyScreen::NativeOnActivated()
 	Super::NativeOnActivated();
 	EnsureData(); // first open: load the catalog (ReloadBuildData rebuilds)
 	Rebuild();
+	RefreshHouseKit();
 }
 
 // --- data ---------------------------------------------------------------------------------
@@ -302,6 +309,7 @@ bool UIhBuildBuyScreen::ReloadBuildData()
 	State->bDataLoaded = true;
 	UE_LOG(LogItsHistoryUI, Log, TEXT("Build and buy: %d catalog pieces from %s."), static_cast<int32>(State->Catalog.pieces.size()), *State->DataDir);
 	Rebuild();
+	RefreshHouseKit();
 	return true;
 }
 
@@ -333,6 +341,124 @@ void UIhBuildBuyScreen::SetBuildContext(const ihb::Plan& InPlan, const ihb::Buil
 		State->Selected = 0;
 	}
 	Rebuild();
+	RefreshHouseKit(); // a new plan: the lot may have a house now, or a new price
+}
+
+// --- Build's verdict for the hovered action (UI-13) ----------------------------------------
+
+void UIhBuildBuyScreen::SetHoveredBuildVerdict(bool bOk, FName Refusal, const FString& Reason, bool bPermitPending)
+{
+	bHoverVerdict = true;
+	bHoverVerdictOk = bOk;
+	HoverRefusal = Refusal;
+	HoverReason = Reason;
+	bHoverPermitPending = bPermitPending;
+	Rebuild();
+}
+
+void UIhBuildBuyScreen::ApplyBuildVerdictToTag()
+{
+	if (!bHoverVerdict || !ShownTag.bVisible)
+	{
+		return;
+	}
+	if (bHoverPermitPending && HoverRefusal == FName(TEXT("NeedsPermit")))
+	{
+		ShownTag.bOk = false;
+		ShownTag.bNeedsPermitFirst = true;
+		ShownTag.PermitTag = LOCTEXT("TagPermitPending", "Permit filed, waiting for the town");
+		ShownTag.TotalTag = FText::GetEmpty();
+		ShownTag.Reason = LOCTEXT("TagPermitPendingReason", "You can build this once the permit is granted.");
+	}
+	else if (bHoverVerdictOk && !ShownTag.bOk)
+	{
+		// Build knows the permit is granted (or something else the local check can't see).
+		ShownTag.bOk = true;
+		ShownTag.bNeedsPermitFirst = false;
+		ShownTag.Reason = FText::GetEmpty();
+		ShownTag.TotalTag = FText::GetEmpty();
+		if (!ShownTag.PermitTag.IsEmpty())
+		{
+			ShownTag.PermitTag = LOCTEXT("TagPermitGranted", "Permit granted");
+		}
+	}
+	else if (!bHoverVerdictOk && ShownTag.bOk)
+	{
+		ShownTag.bOk = false;
+		ShownTag.bNeedsPermitFirst = HoverRefusal == FName(TEXT("NeedsPermit"));
+		ShownTag.Reason = HoverReason.IsEmpty() ? LOCTEXT("TagBuildSaysNo", "You can't build this here.") : IhUI::SafeText(HoverReason);
+	}
+}
+
+// --- house kit (UI-13) ---------------------------------------------------------------------
+
+void UIhBuildBuyScreen::RefreshHouseKit()
+{
+	using namespace IhBuildBuyImpl;
+	KitRooms = ih::ui::clampKitRooms(KitRooms);
+	KitStoreys = ih::ui::clampKitStoreys(KitStoreys);
+	if (State && State->bDataLoaded && State->bHasContext)
+	{
+		// Only sizes the kit can really build on this lot (same house, same permit).
+		const ih::ui::HouseKitLimits Limits = ih::ui::houseKitLimits(State->Plan, State->Rules);
+		KitRooms = FMath::Min(KitRooms, Limits.maxRooms);
+		KitStoreys = FMath::Min(KitStoreys, Limits.maxStoreys);
+	}
+	const bool bShown = HouseKitHandler.IsBound() && State && State->bHasContext && State->bDataLoaded &&
+		ih::ui::isEmptyLot(State->Plan, State->Catalog);
+	ShownKitQuote = bShown ? HouseKitHandler.Execute(KitRooms, KitStoreys, false) : FIhHouseKitQuote();
+	ih::ui::HouseKitQuote Q;
+	Q.known = ShownKitQuote.bKnown;
+	Q.ok = ShownKitQuote.bOk;
+	Q.refusal = IhUI::ToUtf8(ShownKitQuote.Refusal.ToString());
+	Q.reason = IhUI::ToUtf8(ShownKitQuote.Reason);
+	Q.cost = ShownKitQuote.Cost;
+	Q.buildDays = ShownKitQuote.BuildDays;
+	Q.needsPermit = ShownKitQuote.bNeedsPermit;
+	Q.permitFee = ShownKitQuote.PermitFee;
+	Q.permitDays = ShownKitQuote.PermitDays;
+	Q.permitPending = ShownKitQuote.bPermitPending;
+	const ih::ui::HouseKitOfferVM V = ih::ui::buildHouseKitOffer(KitRooms, KitStoreys, Q);
+	KitAction = bShown ? static_cast<int32>(V.action) : 0;
+
+	ShowIf(HouseKitCard.Get(), bShown, ESlateVisibility::Visible);
+	SetTextIf(HouseKitRoomsText, T(V.roomsLine));
+	SetTextIf(HouseKitStoreysText, T(V.storeysLine));
+	const std::string Price = V.costTag.empty() ? std::string() : V.costTag + " · " + V.daysTag;
+	SetLine(HouseKitPriceText, T(Price));
+	SetLine(HouseKitPermitText, T(V.permitTag));
+	SetLine(HouseKitReasonText, T(V.reason));
+	SetTextTone(HouseKitReasonText, V.reasonIsWarning ? EIhTone::Warning : EIhTone::Danger);
+	if (UIhButton* B = Cast<UIhButton>(HouseKitButton.Get()))
+	{
+		B->SetLabel(T(V.buttonLabel));
+		B->SetDimmed(V.action == ih::ui::HouseKitAction::None);
+	}
+	OnHouseKitUpdated(bShown, KitRooms, KitStoreys, ShownKitQuote);
+}
+
+void UIhBuildBuyScreen::StepKitRooms(int32 Delta)
+{
+	KitRooms = ih::ui::clampKitRooms(KitRooms + Delta); // RefreshHouseKit caps it to the lot
+	RefreshHouseKit();
+}
+
+void UIhBuildBuyScreen::StepKitStoreys(int32 Delta)
+{
+	KitStoreys = ih::ui::clampKitStoreys(KitStoreys + Delta);
+	RefreshHouseKit();
+}
+
+void UIhBuildBuyScreen::BuildHouseFromCard()
+{
+	if (KitAction == static_cast<int32>(ih::ui::HouseKitAction::None) || !HouseKitHandler.IsBound())
+	{
+		return;
+	}
+	// Builds it (or files the one permit for the whole house). Build then fires
+	// OnPlanChanged, the bridge hands over the new plan and the card goes away.
+	HouseKitHandler.Execute(KitRooms, KitStoreys, true);
+	RefreshHouseKit();
 }
 
 void UIhBuildBuyScreen::SetBuildKnowledge(int64 PlayerSoul, const TMap<int64, FString>& KnownNames)
@@ -391,6 +517,7 @@ void UIhBuildBuyScreen::SetHoveredPlacement(FString PieceId, int32 X, int32 Y, i
 	}
 	State->Hovered = ihb::Action::place(Id, X, Y, Floor, EdgeSide, Rot);
 	State->bHasHovered = true;
+	bHoverVerdict = false; // a new spot: Build's verdict for it follows (SetHoveredBuildVerdict)
 	bTagCentered = false; // a real cursor again: the tag follows it
 	Rebuild();
 }
@@ -404,12 +531,14 @@ void UIhBuildBuyScreen::SetHoveredDemolish(int32 PieceUid)
 	}
 	State->Hovered = ihb::Action::demolish(static_cast<uint32>(PieceUid));
 	State->bHasHovered = true;
+	bHoverVerdict = false;
 	bTagCentered = false;
 	Rebuild();
 }
 
 void UIhBuildBuyScreen::ClearHovered()
 {
+	bHoverVerdict = false;
 	if (State && State->bHasHovered)
 	{
 		State->bHasHovered = false;
@@ -517,6 +646,7 @@ void UIhBuildBuyScreen::Rebuild()
 	SetTextIf(WealthText, T(VM.catalog.subheading));
 
 	ShownTag = ToTag(VM.placement);
+	ApplyBuildVerdictToTag();
 	if (VM.inspect.selected >= 0)
 	{
 		ShownPiece = ToPiece(VM.inspect.pieces[size_t(VM.inspect.selected)]);
@@ -954,6 +1084,47 @@ void UIhBuildBuyScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 		EchoPanel = Echo;
 		EchoLabelText = EchoLabel;
 		EchoNoteText = EchoNote;
+	}
+	// Top centre, only on an empty lot in build mode (UI-13): build a whole house at once.
+	{
+		UBorder* Card = Build.Panel(FMargin(20.f, 16.f), 16.f, TEXT("HouseKitCard"));
+		Card->SetVisibility(ESlateVisibility::Collapsed);
+		UVerticalBox* Box = Build.VBox();
+		const ih::ui::HouseKitOfferVM Words = ih::ui::buildHouseKitOffer(KitRooms, KitStoreys, ih::ui::HouseKitQuote{});
+		IhSlot::V(Box, Build.Label(T(Words.kicker), EIhTone::InkOnDark));
+		IhSlot::V(Box, Build.Text(T(Words.title), EIhFontRole::Title, 32.f, IhStyle::Black, EIhTone::PanelText));
+		IhSlot::V(Box, Build.Para(T(Words.body), EIhFontRole::UI, 13.f, IhStyle::Regular, EIhTone::Muted), FMargin(0.f, 4.f, 0.f, 10.f));
+		auto Stepper = [&](TObjectPtr<UTextBlock>& Value, FName Name, TFunction<void(int32)> Step)
+		{
+			UHorizontalBox* Row = Build.HBox();
+			UIhButton* Less = Build.Button(LOCTEXT("KitLess", "-"), EIhButtonLook::Pill);
+			UIhButton* More = Build.Button(LOCTEXT("KitMore", "+"), EIhButtonLook::Pill);
+			Less->OnClicked().AddWeakLambda(this, [Step]() { Step(-1); });
+			More->OnClicked().AddWeakLambda(this, [Step]() { Step(1); });
+			UTextBlock* Text = Build.Text(FText::GetEmpty(), EIhFontRole::UI, 15.f, IhStyle::SemiBold, EIhTone::PanelText, 1.f, Name);
+			Text->SetJustification(ETextJustify::Center);
+			IhSlot::H(Row, Less, FMargin(0.f), VAlign_Center);
+			IhSlot::H(Row, Build.Sized(Text, 110.f, 0.f), FMargin(6.f, 0.f), VAlign_Center);
+			IhSlot::H(Row, More, FMargin(0.f), VAlign_Center);
+			Value = Text;
+			return Row;
+		};
+		UHorizontalBox* Size = Build.HBox();
+		IhSlot::H(Size, Stepper(HouseKitRoomsText, TEXT("HouseKitRoomsText"), [this](int32 D) { StepKitRooms(D); }), FMargin(0.f, 0.f, 16.f, 0.f));
+		IhSlot::H(Size, Stepper(HouseKitStoreysText, TEXT("HouseKitStoreysText"), [this](int32 D) { StepKitStoreys(D); }));
+		IhSlot::V(Box, Size);
+		HouseKitPriceText = Build.Text(FText::GetEmpty(), EIhFontRole::Title, 26.f, IhStyle::Black, EIhTone::PanelText, 1.f, TEXT("HouseKitPriceText"));
+		IhSlot::V(Box, HouseKitPriceText, FMargin(0.f, 12.f, 0.f, 0.f));
+		HouseKitPermitText = Build.Text(FText::GetEmpty(), EIhFontRole::Record, 12.f, IhStyle::Medium, EIhTone::Warning, 1.f, TEXT("HouseKitPermitText"));
+		IhSlot::V(Box, HouseKitPermitText, FMargin(0.f, 2.f, 0.f, 0.f));
+		HouseKitReasonText = Build.Para(FText::GetEmpty(), EIhFontRole::UI, 13.f, IhStyle::Medium, EIhTone::Danger, 1.f, TEXT("HouseKitReasonText"));
+		IhSlot::V(Box, HouseKitReasonText, FMargin(0.f, 6.f, 0.f, 0.f));
+		UIhButton* BuildIt = Build.Button(T(Words.buttonLabel), EIhButtonLook::Primary, FText::GetEmpty(), TEXT("HouseKitButton"));
+		IhSlot::V(Box, BuildIt, FMargin(0.f, 12.f, 0.f, 0.f), HAlign_Left);
+		HouseKitButton = BuildIt;
+		Card->SetContent(Build.Sized(Box, 420.f, 0.f));
+		IhSlot::Pin(Root, Card, TopCenter, FVector2D(0.5f, 0.f), FVector2D(0.f, Edge + 120.f));
+		HouseKitCard = Card;
 	}
 	SetDefaultFocus(CloseButton.Get());
 }

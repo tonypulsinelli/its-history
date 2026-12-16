@@ -177,6 +177,16 @@ public:
   // player isn't alive, has no household, the amount isn't finite, or the
   // household can't afford it. Free (no action): build mode decides the time.
   bool spendOnBuilding(double amount);
+  // Lots (BLD-06). Buy an empty lot for the player's household: it must be a
+  // house lot at the EmptyLot stage that nobody lives on or owns. Pays `price`
+  // (build mode's ihb::lotPrice; a negative or missing price means
+  // economy.defaultLotPrice) to the town and records a deed. Free (no action).
+  bool buyLot(BuildingId building, double price = -1.0);
+  // Move the player's household into a house it owns that nobody else lives in
+  // (build mode checks the plan is habitable first). A lot that was empty or in
+  // ruins counts as standing again (condition reset, same generation, so build
+  // mode keeps its plan). Free.
+  bool moveHome(BuildingId building);
   // Wills (SIM-07). Write (or rewrite) the character's will: clause ids from
   // Narrative's templates.Will, each with its own beneficiary where the clause
   // names one (house_to_person, savings_to_person, to_enemy_nothing, keepsake).
@@ -278,10 +288,38 @@ public:
   // are ignored on set; so is text over kMaxBuildingPlanBytes.
   static constexpr size_t kMaxBuildingPlanBytes = size_t(1) << 20;
   std::string buildingPlanText(BuildingId building) const;
+  // Who owns a lot (BLD-06): the household that bought it, else the household
+  // living there, else kNone. kNone for an unknown id.
+  HouseholdId lotOwner(BuildingId building) const;
+  // Build mode finished a house on an empty or ruined lot (its plan is habitable):
+  // the sim counts it as standing again (condition 100, built today, same
+  // generation so build mode keeps its plan). Ignored for other buildings.
+  void markBuilt(BuildingId building);
   void setBuildingPlanText(BuildingId building, const std::string& text);
   // In the afterlife: run the time-skip until the soul is reborn or the run ends.
   // Returns true if reborn.
   bool resolveAfterlife();
+
+  // Event feed (SIM-04): one ordered list of typed events (SimEvent), for the
+  // game layer to drain once per tick or frame. Off by default; turning it on
+  // changes nothing in the history or the State hash. Not saved: load() keeps the
+  // switch and empties the list. lastGap() is the latest time-skip's summary
+  // (GapSummary::valid false until one ends with the feed on).
+  void enableEventFeed(bool on) {
+    world_->eventFeed = on;
+    if (!on) {
+      world_->events.clear();
+      world_->lastGap = GapSummary{};
+      world_->gapStart.clear();
+    }
+  }
+  bool eventFeedEnabled() const { return world_->eventFeed; }
+  std::vector<SimEvent> takeEvents() {
+    std::vector<SimEvent> out;
+    out.swap(world_->events);
+    return out;
+  }
+  const GapSummary& lastGap() const { return world_->lastGap; }
 
   World& world() { return *world_; }
   const World& world() const { return *world_; }

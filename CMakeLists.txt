@@ -38,6 +38,11 @@ target_link_libraries(its_history_tests PRIVATE ItsHistorySim)
 target_include_directories(its_history_tests PRIVATE Sim/Private Runner)
 target_compile_definitions(its_history_tests PRIVATE IH_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME sim_tests COMMAND its_history_tests)
+# Libs/Characters registers character_tests (ihc_tests) but is EXCLUDE_FROM_ALL:
+# build it with the sim tests so a root ctest runs it instead of "Not Run".
+if(TARGET ihc_tests)
+  add_dependencies(its_history_tests ihc_tests)
+endif()
 
 # MSVC only: compile the public headers as an importing DLL module would, so
 # inconsistent IH_API linkage (C4273) breaks CI rather than the Unreal build.

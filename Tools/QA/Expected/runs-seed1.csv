@@ -10,8 +10,8 @@ risk,1,3,cap_lives,83,191,196,92,e7812fce9f43b56a
 suicide,1,3,cap_lives,162,171,196,92,486aeaf1ea11981c
 medic,1,3,cap_alive,300,230,231,92,94a5fe147aab76ce
 completionist,1,3,cap_lives,243,185,197,92,d674f6100cda9352
-darer,1,3,cap_lives,110,161,178,92,d2438a9b91de9889
-latedarer,1,3,cap_lives,239,214,222,92,b93db618c8ea3a36
+darer,1,3,cap_lives,105,184,193,92,a95d81248bf9e910
+latedarer,1,3,cap_lives,232,206,221,92,f53e90eed24e35df
 striver,1,3,cap_lives,287,194,203,92,2187630c14c5e374
 grandparent,1,4,cap_lives,212,164,187,92,f99ed55a2784f804
 bigfamily,1,3,cap_lives,266,180,184,92,ed5badb7d872b688
@@ -19,4 +19,4 @@ hermit,1,3,cap_alive,300,174,197,92,ba020512822f3b3b
 omens,1,3,cap_lives,282,184,203,92,cbac57642f091b48
 grudge,1,3,cap_lives,196,175,179,92,220c246c12e9929e
 looper,1,4,cap_lives,99,158,176,92,dbe4c6cd0f4b5f52
-fuzz,1,3,cap_lives,31,159,160,92,b20f33db6bc55ddb
+fuzz,1,3,cap_lives,87,192,196,92,2368f571511e6a93
