@@ -11,6 +11,7 @@ EDITOR = os.path.join(REPO, "SourceArt", "Characters", "Editor")
 sys.path.insert(0, EDITOR)
 import ith_chr_common as C  # noqa: E402
 import ith_chr_mapping as M  # noqa: E402
+import ith_chr_import_fab as F  # noqa: E402
 
 DATA = os.path.join(REPO, "Data", "Characters")
 OPT = "/MetaHumanCharacter/Optional"
@@ -347,6 +348,19 @@ class FaceBank(unittest.TestCase):
         self.assertTrue(all("faceAdult" in e for e in self.cast))
         sexes = {e["name"]: e["sex"] for e in self.cast}
         self.assertEqual(sorted(sexes[t["name"]] for t in town if not t["player"]), ["f", "f", "f", "m", "m", "m"])
+
+
+class FabImport(unittest.TestCase):
+    def test_package_list(self):
+        text = '# Tony\'s launcher cache\n"C:\\Cache\\oa_jeans.mhpkg"\n\nC:\\Cache\\oa_boots.mhpkg  # boots\nC:\\Cache\\oa_jeans.mhpkg\n'
+        self.assertEqual(F.parse_package_list(text), ["C:\\Cache\\oa_jeans.mhpkg", "C:\\Cache\\oa_boots.mhpkg"])
+        self.assertEqual(F.parse_package_list("a.mhpkg;b.mhpkg; ;"), ["a.mhpkg", "b.mhpkg"])
+
+    def test_package_key_and_skip(self):
+        self.assertEqual(F.package_key("C:\\X\\UE_5.7\\oa_tshirtvariants.mhpkg"), "tshirtvariants")
+        items = ["/Game/Fab/MetaHumans/SlimJeans/WI_SlimJeans.WI_SlimJeans"]
+        self.assertFalse(F.already_imported("jeans", items))
+        self.assertTrue(F.already_imported("slimjeans", items))
 
 
 class Common(unittest.TestCase):
