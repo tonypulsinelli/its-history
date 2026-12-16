@@ -62,7 +62,11 @@ namespace
 	constexpr float ScaffoldBarCm = 8.f;     // scaffold frame around a piece under construction
 	constexpr float OutlineBarCm = 3.f;      // remnant / past-life outline
 	constexpr float SizeToleranceCm = 1.f;   // a mesh is scaled only when its footprint is off by more
-	constexpr float RoomSlabCm = 20.f;       // SM_Floor_1x1 height: furniture stands on it
+	constexpr float RoomSlabCm = 20.f;       // SM_Floor_1x1 height
+	constexpr float PlinthCm = 40.f;         // SM_Plinth_1x1: the ground storey's walking level (BuildingKit.md "Floors")
+	// Kit meshes: the storey base (walking level, top of the floor, wall base) of a floor.
+	// Ground = plinth top; each storey 300 above. Yard pieces stand on grade instead.
+	float StoreyBaseZ(int32 Floor) { return PlinthCm + Floor * StoreyCm; }
 	constexpr float BasementSlabCm = 10.f;   // SM_Basement_1x1's slab (kit_build.py b_basement)
 	constexpr float RoofLiftCm = 120.f;      // roofs float above the top floor while building, as the blocks do
 	constexpr float WallHangCm = 120.f;      // wall-mounted pieces shorter than WallHangBelowCm hang this high
@@ -487,7 +491,7 @@ void AIHBuildPreview::Rebuild()
 		const bool bRoom = P.Category == EIHBuildCategory::Room || P.Category == EIHBuildCategory::UpperRoom;
 		if (!P.bRemnant && bRoom) TopFloor = FMath::Max(TopFloor, P.Floor);
 		if (!bRoom && P.Category != EIHBuildCategory::Basement) continue;
-		float Top = P.Floor * StoreyCm + RoomSlabCm;
+		float Top = StoreyBaseZ(P.Floor) + (P.Floor == 0 ? 1.f : 0.f); // ground floor sits 1 cm proud of the plinth
 		if (P.Category == EIHBuildCategory::Basement)
 		{
 			const TArray<FString> Ids = KitModuleIds(P.KitModule);
@@ -608,6 +612,7 @@ bool AIHBuildPreview::DrawKitPiece(const FIHBuildPieceView& P, const TMap<FIntVe
 	case EIHBuildCategory::Fence:
 	{
 		bEdge = true;
+		if (P.Category != EIHBuildCategory::Fence) BaseZ = StoreyBaseZ(P.Floor); // fences stand on grade
 		const float T = Main.Size.X * 0.5f;
 		switch (P.Side)
 		{
@@ -633,6 +638,7 @@ bool AIHBuildPreview::DrawKitPiece(const FIHBuildPieceView& P, const TMap<FIntVe
 	{
 		BoxMin = C;
 		BoxMax = C + FVector(Pw * CellCm, Pd * CellCm, 0.f);
+		if (P.Category == EIHBuildCategory::Stairs || P.Category == EIHBuildCategory::UpperRoom) BaseZ = StoreyBaseZ(P.Floor);
 		if (Mod.GradeZ > 0.f)
 		{
 			const float Grade = P.Floor < 0 ? 0.f : P.Floor * StoreyCm; // a basement hangs from floor 0's level
@@ -658,8 +664,19 @@ bool AIHBuildPreview::DrawKitPiece(const FIHBuildPieceView& P, const TMap<FIntVe
 		// Y only where the kit promises it matches the catalog (catalog-sized or edge/wall mounted),
 		// so small props like a 30 cm mailbox on a 50 cm unit aren't stretched.
 		const bool bFitY = PartMod.bCatalogSized || PartMod.Mount != EIHBuildKitMount::None;
-		const bool bFoundation = bComposite && PartMod.Id.StartsWith(TEXT("SM_Plinth"));
-		const float Z = bFoundation ? BaseZ - Part.Size.Z : BaseZ;
+		// Rooms (World's BuildingKit.md "Floors"): the plinth stands on grade (0..40) on the
+		// ground storey; the 20 cm floor goes at plinth - 19 there (1 cm proud, inside the
+		// plinth), and at storey base - 20 upstairs, so its top is the walking level.
+		float Z = BaseZ;
+		if (PartMod.Id.StartsWith(TEXT("SM_Plinth")))
+		{
+			Z = P.Floor <= 0 ? 0.f : StoreyBaseZ(P.Floor) - PlinthCm;
+		}
+		else if (PartMod.Id.StartsWith(TEXT("SM_Floor")))
+		{
+			Z = P.Floor == 0 ? PlinthCm - (RoomSlabCm - 1.f) : StoreyBaseZ(P.Floor) - RoomSlabCm;
+		}
+		(void)bComposite;
 		Placed += AddKitInstance(PartMesh, Part.Size, Turns, BoxMin, BoxMax, Z, bFitX, bFitY, P.Wear, Part.MeshName);
 	}
 	if (!Placed.IsValid) return false;
@@ -681,7 +698,7 @@ bool AIHBuildPreview::DrawKitRoof(const FIHBuildPieceView& Roof, const FIHBuildP
 	UStaticMesh* RoofMesh = LoadKitMesh(M.MeshName);
 	if (!RoofMesh) return false;
 	const FVector C = CellMin(Room.X, Room.Y, TopFloor + 1);
-	AddKitInstance(RoofMesh, M.Size, FacingTurns(Roof.Rotation), C, C + FVector(CellCm, CellCm, 0.f), C.Z + RoofLiftCm,
+	AddKitInstance(RoofMesh, M.Size, FacingTurns(Roof.Rotation), C, C + FVector(CellCm, CellCm, 0.f), StoreyBaseZ(TopFloor + 1) + RoofLiftCm,
 		false, true, Roof.Wear, M.MeshName);
 	return true;
 }
