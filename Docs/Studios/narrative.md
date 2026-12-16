@@ -111,10 +111,13 @@ Signs tab. Nothing else reveals a Sign.
 - **The nudge.** On the seventh birthday a dream shows Town Hall and a page with
   the child's name, and nothing more (`child_three_signs`). A child who dies before
   seven, or sleeps through it, still has a page waiting.
-- **Echoes are flavor.** Once the page is read, the radio, the Courier, a stranger,
+- **Echoes are flavor.** Read or unread, the radio, the Courier, a stranger,
   a fortune cookie or a wrong number on the answering machine repeat a Sign in
   other words. They sharpen it and often point back to "the big book at Town Hall";
-  they never reveal one on their own.
+  they never reveal one on their own. Only the clear line waits for the page to be read.
+- **Hints** (`almanacOmens.*.hints`, GPL-05's Signs screen): `faint` lines when the
+  character is a little way toward a Sign, `strong` when close; the `met` line is the
+  peak. In-world like echoes, and played whether or not the page has been read.
 - **The clear line** is the Notebook's plain instruction near the end ("Live to
   eighty. You're 76."). Past-life Signs get theirs in the Notebook only, which the
   town never sees.

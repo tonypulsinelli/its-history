@@ -135,8 +135,16 @@ the actor), `achievementProgress`, `unlock` (a rare event or loop hint).
 in `Sim/Public/ItsHistory/Config.h`): the same `id`, `kind` and `param`, in the same order.
 Each has `pastLife` (true exactly for `past_headstone`, `past_record`, `past_story`,
 `home_again`), `simTest`, `almanac` (the Almanac's line, at most 90 chars), `dream`, 2 or 3
-`echoes` on `rules.signs.channels`, `clearWhen`, `clear` and `met`. `almanac`, `met` and echo
-text are kept by the town, so they never name reincarnation.
+`echoes` on `rules.signs.channels`, `hints`, `clearWhen`, `clear` and `met`. `almanac`, `met`,
+echo and hint text are kept by the town, so they never name reincarnation.
+
+`hints` feeds GPL-05's Signs screen (`FIHSignView::HintText`): `{ "faint": [ {"channel",
+"text"}, ... ], "strong": [ ... ] }`, at least 2 lines in each, channels from
+`rules.signs.channels`, each line at most 110 chars, no tokens. `faint` plays when the
+character is a little way toward the Sign (an oblique nudge), `strong` when close (clearer,
+still in-world); the `met` line is the peak. Hints and echoes play whether or not the
+Almanac has been read; only the `clear` line needs it read. Past-life hints point at the
+place or thing, never at "your old" anything.
 
 Every pool event in `events` carries `simOmen`: `{ "omen": <sim omen id or null>, "relation":
 "none" | "implies" | "related", "note" }`. `implies`: earning the event also meets that sim
