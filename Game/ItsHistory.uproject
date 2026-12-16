@@ -8,24 +8,65 @@
 			"Name": "ItsHistorySim",
 			"Type": "Runtime",
 			"LoadingPhase": "PreDefault",
-			"AdditionalDependencies": [ "Engine", "CoreUObject", "DeveloperSettings" ]
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"DeveloperSettings"
+			]
 		},
 		{
 			"Name": "ItsHistoryCharacters",
 			"Type": "Runtime",
 			"LoadingPhase": "Default",
-			"AdditionalDependencies": [ "Engine", "CoreUObject", "ItsHistorySim" ]
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"ItsHistorySim"
+			]
 		},
 		{
 			"Name": "ItsHistory",
 			"Type": "Runtime",
 			"LoadingPhase": "Default",
-			"AdditionalDependencies": [ "Engine", "EnhancedInput", "ItsHistorySim" ]
+			"AdditionalDependencies": [
+				"Engine",
+				"EnhancedInput",
+				"ItsHistorySim"
+			]
+		},
+		{
+			"Name": "ItsHistoryUI",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CommonUI",
+				"EnhancedInput",
+				"ItsHistorySim",
+				"ItsHistory"
+			]
 		}
 	],
 	"Plugins": [
-		{ "Name": "EnhancedInput", "Enabled": true },
-		{ "Name": "PythonScriptPlugin", "Enabled": true },
-		{ "Name": "EditorScriptingUtilities", "Enabled": true }
+		{
+			"Name": "EnhancedInput",
+			"Enabled": true
+		},
+		{
+			"Name": "PythonScriptPlugin",
+			"Enabled": true
+		},
+		{
+			"Name": "EditorScriptingUtilities",
+			"Enabled": true
+		},
+		{
+			"Name": "CommonUI",
+			"Enabled": true
+		},
+		{
+			"Name": "ModelViewViewModel",
+			"Enabled": true
+		}
 	]
 }
