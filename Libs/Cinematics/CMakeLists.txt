@@ -13,7 +13,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(its_history_cinematics STATIC
   Private/TimeSkip.cpp
   Private/Death.cpp
-  Private/Birth.cpp)
+  Private/Birth.cpp
+  Private/Milestone.cpp)
 target_include_directories(its_history_cinematics PUBLIC Public)
 
 function(ihcine_flags target)
@@ -54,3 +55,11 @@ ihcine_flags(its_history_cinematics_birth_tests)
 target_compile_definitions(its_history_cinematics_birth_tests PRIVATE
   IHCINE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Cinematics")
 add_test(NAME cinematics_birth_tests COMMAND its_history_cinematics_birth_tests)
+# Milestone scenes (CIN-04); --dump-tuning regenerates Data/Cinematics/milestones.json.
+add_executable(its_history_cinematics_milestone_tests Tests/MilestoneTests.cpp)
+target_link_libraries(its_history_cinematics_milestone_tests PRIVATE its_history_cinematics)
+ihcine_flags(its_history_cinematics_milestone_tests)
+target_compile_definitions(its_history_cinematics_milestone_tests PRIVATE
+  IHCINE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Cinematics"
+  IHCINE_BEATS_JSON="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Narrative/beats.json")
+add_test(NAME cinematics_milestone_tests COMMAND its_history_cinematics_milestone_tests)
