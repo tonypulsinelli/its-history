@@ -356,7 +356,99 @@ const char* f = "%d %s";
             t.close()
 
 
+def glossary_doc(terms=None):
+    return {"schema": loc.GLOSSARY_SCHEMA, "credit": "Apoth/TP", "terms": terms if terms is not None else [
+        {"id": "credit", "term": "Apoth/TP", "kind": "doNotTranslate", "definition": "d", "note": "n"},
+        {"id": "town", "term": "Marrow Falls", "kind": "properNoun", "definition": "d", "note": "n"},
+        {"id": "tavern", "term": "The Undertow", "kind": "properNoun", "definition": "d", "note": "n",
+         "forms": ["Undertow Bar"]},
+    ]}
+
+
+class GlossaryTests(unittest.TestCase):
+    def test_valid(self):
+        self.assertEqual(loc.validate_glossary(glossary_doc()), [])
+
+    def test_schema_errors(self):
+        doc = glossary_doc()
+        doc["schema"] = "x"
+        doc["credit"] = "Apoth"
+        errs = loc.validate_glossary(doc)
+        self.assertTrue(any("schema" in e for e in errs))
+        self.assertTrue(any("credit" in e for e in errs))
+        terms = glossary_doc()["terms"] + [
+            {"id": "town", "term": "Elsewhere", "kind": "properNoun", "definition": "d", "note": "n"},
+            {"id": "bad_kind", "term": "X", "kind": "maybe", "definition": "d", "note": "n"},
+            {"id": "empty", "term": " ", "kind": "properNoun", "definition": "d", "note": "n"},
+            {"id": "dup_term", "term": "Marrow Falls", "kind": "properNoun", "definition": "d", "note": "n"},
+            {"id": "forms", "term": "Y", "kind": "properNoun", "definition": "d", "note": "n", "forms": [""]},
+            {"id": "extra", "term": "Z", "kind": "properNoun", "definition": "d", "note": "n", "colour": "red"},
+        ]
+        errs = "\n".join(loc.validate_glossary(glossary_doc(terms)))
+        self.assertIn("duplicate id 'town'", errs)
+        self.assertIn("bad_kind kind must be one of", errs)
+        self.assertIn("empty needs a non-empty 'term'", errs)
+        self.assertIn("duplicate term 'Marrow Falls'", errs)
+        self.assertIn("forms forms must be", errs)
+        self.assertIn("unknown field(s) colour", errs)
+        no_credit = [t for t in glossary_doc()["terms"] if t["id"] != "credit"]
+        self.assertTrue(any("doNotTranslate" in e for e in loc.validate_glossary(glossary_doc(no_credit))))
+        self.assertTrue(loc.validate_glossary(glossary_doc([])))
+
+    def test_matching_like_cpp(self):
+        self.assertTrue(loc.contains_term("at the Undertow.", "Undertow"))
+        self.assertFalse(loc.contains_term("Undertows", "Undertow"))
+        self.assertTrue(loc.contains_term("(Marrow Falls)", "Marrow Falls"))
+        self.assertFalse(loc.contains_term("marrow falls", "Marrow Falls"))
+        self.assertEqual(loc.glossary_forms(glossary_doc()["terms"][2]), ["Undertow", "Undertow Bar"])
+
+    def test_do_not_translate_survives_pseudo(self):
+        tables = {"T": [{"Key": "a", "SourceString": "A game by Apoth/TP"},
+                        {"Key": "b", "SourceString": "By the Acme Works"}]}
+        errs, uses = loc.glossary_vs_tables(glossary_doc(), tables, CMAP)
+        self.assertEqual(errs, [])
+        self.assertEqual(uses, {"credit": 1})
+        terms = glossary_doc()["terms"] + [
+            {"id": "acme", "term": "Acme Works", "kind": "doNotTranslate", "definition": "d", "note": "n"}]
+        errs, uses = loc.glossary_vs_tables(glossary_doc(terms), tables, CMAP)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("'Acme Works' in T b is altered by pseudo-localization", errs[0])
+
+    def test_check_reports_glossary(self):
+        t = TempRepo()
+        try:
+            quiet(loc.cmd_extract, t.paths, Args())
+            quiet(loc.cmd_pseudo, t.paths, Args())
+            quiet(loc.cmd_budgets, t.paths, Args(update_baseline=True))
+            rc, out = quiet(loc.cmd_check, t.paths, Args(strict=True))
+            self.assertEqual(rc, 0, out)
+            self.assertIn("no glossary.json", out)
+            TempRepo.write(t.paths.glossary, glossary_doc())
+            rc, out = quiet(loc.cmd_check, t.paths, Args(strict=True))
+            self.assertEqual(rc, 0, out)
+            self.assertIn("3 terms (doNotTranslate 1, translateConsistently 0, properNoun 2)", out)
+            bad = glossary_doc()
+            bad["terms"][1]["kind"] = "nope"
+            TempRepo.write(t.paths.glossary, bad)
+            rc, out = quiet(loc.cmd_check, t.paths, Args())
+            self.assertEqual(rc, 1, out)
+            self.assertIn("ERROR glossary: town kind must be one of", out)
+        finally:
+            t.close()
+
+
 class RealRepoTests(unittest.TestCase):
+    def test_glossary_is_valid(self):
+        doc = loc.load_json(REAL.glossary)
+        self.assertEqual(loc.validate_glossary(doc), [])
+        self.assertGreaterEqual(len(doc["terms"]), 40)
+        town = json.load(open(os.path.join(REAL.narrative, "town.json"), encoding="utf-8"))
+        names = {t["term"] for t in doc["terms"]}
+        for group in ("streets", "parks", "districts", "landmarks"):
+            for e in town[group]:
+                self.assertIn(e["name"], names, "%s %s" % (group, e["id"]))
+        self.assertIn(town["town"]["name"], names)
+
     def test_no_credit_in_any_source_string(self):
         tables, _ = loc.load_tables(REAL)
         for name, rows in tables.items():

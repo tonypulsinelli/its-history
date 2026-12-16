@@ -14,7 +14,8 @@ integer math only). The binding rules are in the LOC contract, which is to be wr
 | `Pseudo.h` | `pseudoLocalize()`. It must give the same output as the Python tool (`Data/Localization/pseudo_vectors.json`). |
 | `Measure.h` | `visibleLength()` and `fits()` for overflow checks against MaxChars. |
 | `StringTable.h` | Reads and writes the string-table CSV (`Key,SourceString,Comment,MaxChars`). |
-| `Translation.h` | `checkTranslation()` and `checkTranslationTable()`: a translated row or table against English (args, required plural/ordinal forms from `requiredCategories()` in `Plural.h`, gender forms, the credit, untranslated and stale rows). Layout in `Data/Localization/Translations/README.md`. |
+| `Translation.h` | `checkTranslation()` and `checkTranslationTable()`: a translated row or table against English (args, required plural/ordinal forms from `requiredCategories()` in `Plural.h`, gender forms, selectors the English does not use, the credit, MaxChars, glossary, untranslated and stale rows). Layout in `Data/Localization/Translations/README.md`. |
+| `Glossary.h` | `readGlossaryJson()` and `checkGlossary()` for `Data/Localization/glossary.json`: `doNotTranslate` terms must stay verbatim (error), `properNoun` terms should (warning). JSON is read by the small private reader `Private/MiniJson.h`. |
 
 ## Build and test
 
@@ -34,7 +35,7 @@ CLI (`its_history_loc_cli`):
     format '{n}|plural(one=a cat,other={n} cats)' n=3 --culture en
     pseudo 'Hello {first}'
     validate Data/Localization/StringTables/*.csv
-    check-translations Data/Localization/StringTables Data/Localization/Translations
+    check-translations Data/Localization/StringTables Data/Localization/Translations [--glossary Data/Localization/glossary.json]
 
 ## Pseudo-localization details (shared with Tools/Localization)
 
