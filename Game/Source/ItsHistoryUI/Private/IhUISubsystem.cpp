@@ -3,6 +3,8 @@
 #include "Algo/Reverse.h"
 #include "Blueprint/UserWidget.h"
 #include "CommonGameViewportClient.h"
+#include "CommonInputSettings.h"
+#include "ICommonInputModule.h"
 #include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -2318,6 +2320,30 @@ bool UIhUISubsystem::IsCommonUIInputRouted(const UObject* WorldContext)
 	return Cast<UCommonGameViewportClient>(Viewport) != nullptr;
 }
 
+bool UIhUISubsystem::UsesCommonUIBack(const UObject* WorldContext)
+{
+	return IsCommonUIInputRouted(WorldContext) && !ICommonInputModule::GetSettings().GetDefaultBackAction().IsNull();
+}
+
+void UIhUISubsystem::SetBackContext(APlayerController* PC, bool bOn)
+{
+	ULocalPlayer* LP = PC ? PC->GetLocalPlayer() : nullptr;
+	UEnhancedInputLocalPlayerSubsystem* EI = LP ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(LP) : nullptr;
+	if (EI && BackInputContext && bOn != bBackContextOn)
+	{
+		bBackContextOn = bOn;
+		if (bOn)
+		{
+			// One above the wheel's context, so Esc closes the Notebook before the wheel under it.
+			EI->AddMappingContext(BackInputContext, UIhUISettings::Get()->InputMappingPriority + 1);
+		}
+		else
+		{
+			EI->RemoveMappingContext(BackInputContext);
+		}
+	}
+}
+
 void UIhUISubsystem::NotifyScreenActive(UIhActivatableScreen* Screen, bool bActive)
 {
 	ActiveScreens.RemoveAll([Screen](const TWeakObjectPtr<UIhActivatableScreen>& S) { return !S.IsValid() || S.Get() == Screen; });
@@ -2331,11 +2357,25 @@ void UIhUISubsystem::NotifyScreenActive(UIhActivatableScreen* Screen, bool bActi
 void UIhUISubsystem::ApplyFallbackInput()
 {
 	ActiveScreens.RemoveAll([](const TWeakObjectPtr<UIhActivatableScreen>& S) { return !S.IsValid() || !S->IsActivated(); });
+	APlayerController* PC = InputOwner.IsValid() ? InputOwner.Get() : GetLocalController();
 	if (IsCommonUIInputRouted(this))
 	{
-		return; // CommonUI's action router applies each screen's GetDesiredInputConfig.
+		// CommonUI's action router applies each screen's GetDesiredInputConfig.
+		// Back is ours unless CommonInputSettings has a default back action.
+		bool bOurBack = false;
+		if (!UsesCommonUIBack(this))
+		{
+			for (const TWeakObjectPtr<UIhActivatableScreen>& W : ActiveScreens)
+			{
+				bOurBack |= W->WantsBack() && !W->IsA<UIhWheelScreen>();
+			}
+		}
+		if (PC && PC->IsLocalController())
+		{
+			SetBackContext(PC, bOurBack);
+		}
+		return;
 	}
-	APlayerController* PC = InputOwner.IsValid() ? InputOwner.Get() : GetLocalController();
 	if (!PC || !PC->IsLocalController())
 	{
 		return;
@@ -2373,21 +2413,7 @@ void UIhUISubsystem::ApplyFallbackInput()
 	PC->SetInputMode(Mode);
 	PC->SetShowMouseCursor(true);
 
-	ULocalPlayer* LP = PC->GetLocalPlayer();
-	UEnhancedInputLocalPlayerSubsystem* EI = LP ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(LP) : nullptr;
-	if (EI && BackInputContext && bBack != bBackContextOn)
-	{
-		bBackContextOn = bBack;
-		if (bBack)
-		{
-			// One above the wheel's context, so Esc closes the Notebook before the wheel under it.
-			EI->AddMappingContext(BackInputContext, UIhUISettings::Get()->InputMappingPriority + 1);
-		}
-		else
-		{
-			EI->RemoveMappingContext(BackInputContext);
-		}
-	}
+	SetBackContext(PC, bBack);
 }
 
 void UIhUISubsystem::OnBackAction(const FInputActionValue& /*Value*/)

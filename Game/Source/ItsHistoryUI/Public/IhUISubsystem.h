@@ -262,6 +262,13 @@ public:
 	// falls back to APlayerController::SetInputMode and its own back action.
 	static bool IsCommonUIInputRouted(const UObject* WorldContext);
 
+	// CommonUI's own back binding needs a default back action row in
+	// CommonInputSettings (Project Settings > Common Input). Without one,
+	// every bIsBackHandler screen logs "Cannot create action binding ... no
+	// action provided" on activation, so screens keep back to the UI's own
+	// Enhanced Input action (IA_UI_Back: Esc, gamepad B) instead.
+	static bool UsesCommonUIBack(const UObject* WorldContext);
+
 	// Screens report activation here (input mode fallback, back routing).
 	void NotifyScreenActive(UIhActivatableScreen* Screen, bool bActive);
 
@@ -373,6 +380,7 @@ private:
 	// Activation order of the open screens (top last), for the fallback.
 	TArray<TWeakObjectPtr<UIhActivatableScreen>> ActiveScreens;
 	bool bBackContextOn = false;
+	void SetBackContext(APlayerController* PC, bool bOn);
 	bool bWarnedNoCommonViewport = false;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> InputActions;
 	TWeakObjectPtr<APlayerController> InputOwner;
