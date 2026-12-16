@@ -101,7 +101,9 @@ def main():
         print("ITH_AUDIO_IMPORT=error")
         return 1
 
-    events, stage_music = {}, {}
+    # Merge into what the asset already holds, so a partial run or hand edits survive.
+    events = dict(audio_set.get_editor_property("events") or {})
+    stage_music = dict(audio_set.get_editor_property("stage_music") or {})
     for sid, (s, asset) in sorted(imported.items()):
         for ev in s.get("events", []):
             events[ev] = asset

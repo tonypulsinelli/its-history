@@ -12,4 +12,8 @@ which writes `SourceArt/Audio/Renders/<folder>/SW_ITH_<id>.wav` (needs Node and 
 
 On the PC, with the files in place, run the runner entry `Game/Scripts/ith_audio_import.py`. It imports them to `/Game/ItsHistory/Audio/` and fills `DA_ITH_AudioSet`. Set `ITH_AUDIO_RENDERS` if the files live elsewhere.
 
+Two things the import does not do:
+- Register the set. `Game/Config/DefaultGame.ini` (Slice-owned) needs `AudioSet=/Game/ItsHistory/Audio/DA_ITH_AudioSet.DA_ITH_AudioSet` under `[/Script/ItsHistorySim.IHSettings]`, or nothing plays.
+- Play music and ambience. Today the slice only plays the `Events` map (UI, verbs, facts, phase stingers). `StageMusic`, `AmbienceDay` and `AmbienceNight` are filled but nothing reads them until the audio director (AUD-03) lands. Footsteps and `UI.Click` likewise wait for AUD-03.
+
 All sounds are original (see `../LICENSES.md`). *A game by Apoth/TP.*

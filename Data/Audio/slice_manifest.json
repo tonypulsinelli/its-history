@@ -6,7 +6,12 @@
   "Fact.Insult": "Verb.Insult already plays",
   "Fact.Achievement": "Achievement already plays",
   "Phase.Living": "Silent: the stage music returns",
-  "Phase.Boot": "Silent"
+  "Phase.Boot": "Silent",
+  "Fact.Diary": "Verb.WriteDiary already plays",
+  "Fact.Town": "Silent for now: town news gets a cue with the director (AUD-03)",
+  "Fact.Reincarnation": "Phase.Reborn already plays",
+  "Fact.Unknown": "Fallback name, silent",
+  "Speed.Ultra": "Debug speed, silent"
  },
  "sounds": [
   {
