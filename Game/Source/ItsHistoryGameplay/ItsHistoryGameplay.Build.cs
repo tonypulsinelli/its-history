@@ -44,6 +44,7 @@ public class ItsHistoryGameplay : ModuleRules
 		Define("IHG_SIM_UNBORN", Where(SimApi, "std::vector<UnbornChild> unbornChildren() const")); // SIM-13
 		Define("IHG_SIM_CAREER_LEVEL", Where(SimApi, "int careerLevel() const"));               // SIM-12
 		Define("IHG_SIM_RISK_COOLDOWN", Where(SimApi, "int riskCooldownDaysLeft() const"));   // SIM-10 + Tony's cooldown
+		Define("IHG_SIM_KEEP_TO_SELF", Where(SimApi, "void keepToYourself(bool"));             // SIM-22 (habit keep_to_self)
 		string SimTypes = ReadOrEmpty(Path.Combine(RepoRoot, "Game", "Source", "ItsHistorySim", "Public", "IHTypes.h"));
 		Define("IHG_SLICE_VERB_DANGER", SimTypes.Contains("float Danger") ? 1 : 0);              // FIHVerbOption::Danger for TakeRisk
 		Define("IHG_SLICE_VERB_PLACE", SimTypes.Contains("FName Place") ? 1 : 0);                // FIHVerbOption::Place (deathPlace, Came Up Laughing)

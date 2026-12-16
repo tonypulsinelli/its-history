@@ -59,6 +59,13 @@ Action Action::demolish(uint32_t uid) {
   return a;
 }
 
+Action Action::restore(uint32_t uid) {
+  Action a;
+  a.kind = Kind::Restore;
+  a.uid = uid;
+  return a;
+}
+
 namespace {
 
 bool inOwnRoom(const Builder& who, int x, int y, int floor) {
@@ -301,10 +308,47 @@ Verdict checkDemolish(const Plan& plan, const Catalog& cat, const Rules& rules, 
   return v;
 }
 
+Verdict checkRestore(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who, const Action& a) {
+  Verdict v;
+  const int i = plan.indexOf(a.uid);
+  if (i < 0) { v.refusal = Refusal::NoSuchPiece; return v; }
+  const Piece& p = plan.pieces[size_t(i)];
+  const PieceDef* d = defOf(cat, p);
+  if (!d) { v.refusal = Refusal::UnknownPiece; return v; }
+  v.permitFee = rules.permitFee;
+  v.permitDays = rules.permitDays;
+  if (p.remnant) {
+    // Rebuilt where it stood: a new piece's price, days and permit.
+    v.cost = double(d->cost);
+    v.buildDays = d->buildDays;
+    v.permit = d->permit;
+  } else {
+    // The worn share of its price, whole units, rounded up.
+    const int worn = 1000 - (p.condition10 < 0 ? 0 : p.condition10 > 1000 ? 1000 : p.condition10);
+    v.cost = double((d->cost * worn + 999) / 1000);
+  }
+  v.refusal = personCheck(rules, who, *d, allInOwnRoom(plan, cat, who, *d, p.x, p.y, p.floor, p.rot));
+  if (!v.ok()) return v;
+  if (p.remnant) {
+    if (extendsBuilding(*d) && who.buildingCondition < rules.minConditionToExtend) { v.refusal = Refusal::NeedsRepair; return v; }
+    // The spot must still be free: check it as a new piece on the plan without the remnant.
+    Plan without = plan;
+    without.pieces.erase(without.pieces.begin() + i);
+    v.refusal = placeGeometry(without, cat, rules, *d, Action::place(p.def, p.x, p.y, p.floor, p.side, p.rot), v.blocker);
+    if (!v.ok()) return v;
+    v.blocker = 0;
+  }
+  const double due = v.cost + ((v.permit && !who.permitGranted) ? rules.permitFee : 0);
+  if (due > who.wealth) { v.refusal = Refusal::CantAfford; return v; }
+  if (v.permit && !who.permitGranted) { v.refusal = Refusal::NeedsPermit; return v; }
+  return v;
+}
+
 } // namespace
 
 Verdict checkAction(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who, const Action& a) {
   if (a.kind == Action::Kind::Demolish) return checkDemolish(plan, cat, rules, who, a);
+  if (a.kind == Action::Kind::Restore) return checkRestore(plan, cat, rules, who, a);
   Verdict v;
   const int di = cat.find(a.def);
   if (di < 0) { v.refusal = Refusal::UnknownPiece; return v; }
@@ -349,6 +393,16 @@ Verdict apply(Plan& plan, const Catalog& cat, const Rules& rules, const Builder&
   if (a.kind == Action::Kind::Demolish) {
     for (uint32_t u : v.alsoRemoved) removePiece(plan, u, Gone::Demolished, who.person, who.today);
     removePiece(plan, a.uid, Gone::Demolished, who.person, who.today);
+    return v;
+  }
+  if (a.kind == Action::Kind::Restore) {
+    Piece& p = plan.pieces[size_t(plan.indexOf(a.uid))];
+    if (p.remnant) {
+      p.remnant = false;
+      p.readyOn = who.today + v.buildDays;
+    }
+    p.condition10 = 1000;
+    p.renovator = who.person; // builder, soul and mark stay
     return v;
   }
   const PieceDef& d = cat.pieces[size_t(cat.find(a.def))];

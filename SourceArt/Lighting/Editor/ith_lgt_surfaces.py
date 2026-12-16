@@ -10,9 +10,12 @@ Builds two deferred-decal materials in /Game/ItsHistory/Lighting/Materials/:
   M_ITH_LGT_WetDecal   DBuffer colour+roughness. Darkens and glosses up-facing
                        surfaces by MPC_ITH_World.Wet (rain, melt, dew).
 
+Built from plain material nodes (no Custom HLSL: in UE 5.8 that version shaded
+everything olive, batch 9).
+
 AIHLightingAtmosphere projects both straight down over the whole valley with
 two huge decal components. The surface's facing comes from the screen-space
-derivative of world position (works in any decal pixel shader, no GBuffer read).
+derivatives (DDX/DDY) of its position (no GBuffer read).
 
 *** UNTESTED IN UE until the PC runner logs a pass. Run through the runner:
     run_script ith_lgt_surfaces   (or run_script_editor)
@@ -24,17 +27,6 @@ import unreal  # type: ignore
 MPC_PATH = "/Game/ItsHistory/World/Materials/MPC_ITH_World"
 FOLDER = "/Game/ItsHistory/Lighting/Materials"
 MEL = unreal.MaterialEditingLibrary
-
-# Facing from position derivatives; 1 = faces straight up (or down: undersides are rarely seen from above).
-FACING = "float3 n = normalize(cross(ddx(P), ddy(P)));\nfloat up = abs(n.z);\n"
-SNOW_CODE = FACING + (
-    "// Gentle breakup so edges aren't ruler-straight (stable in world space).\n"
-    "float b = frac(sin(dot(floor(P.xy / 37.0), float2(12.9898, 78.233))) * 43758.5453);\n"
-    "float th = lerp(0.97, 0.45, saturate(S)) - b * 0.06;\n"
-    "return saturate((up - th) * 8.0) * saturate(S * 2.5);"
-)
-WET_CODE = FACING + "return saturate((up - 0.55) * 4.0) * saturate(W) * 0.6;"
-
 
 def log(msg):
     unreal.log("[ITH LGT] " + msg)
@@ -48,19 +40,6 @@ def _material(name):
         unreal.EditorAssetLibrary.make_directory(FOLDER)
     tools = unreal.AssetToolsHelpers.get_asset_tools()
     return tools.create_asset(name, FOLDER, unreal.Material, unreal.MaterialFactoryNew())
-
-
-def _custom(mat, code, inputs, x, y):
-    node = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, x, y)
-    node.set_editor_property("code", code)
-    node.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
-    pins = []
-    for n in inputs:  # UE 5.8: struct constructors take no keyword arguments
-        pin = unreal.CustomInput()
-        pin.set_editor_property("input_name", n)
-        pins.append(pin)
-    node.set_editor_property("inputs", pins)
-    return node
 
 
 def _collection(mat, mpc, name, x, y):
@@ -82,36 +61,124 @@ def _const(mat, v, x, y):
     return node
 
 
-def build(name, blend, param, code, colour, rough):
+def _node(mat, cls, x, y, **props):
+    node = MEL.create_material_expression(mat, cls, x, y)
+    for k, v in props.items():
+        node.set_editor_property(k, v)
+    return node
+
+
+def _link(src, dst, pin=""):
+    if not MEL.connect_material_expressions(src, "", dst, pin):
+        unreal.log_warning(f"[ITH LGT] could not connect {src.get_name()} -> {dst.get_name()}.{pin}")
+
+
+def _facing_up(mat):
+    """abs(normal.z) of the surface under the decal, from screen-space derivatives of its
+    camera-relative position (plain nodes; batch 9's Custom node shaded everything olive)."""
+    pos = _node(mat, unreal.MaterialExpressionWorldPosition, -1400, 0)
+    try:
+        pos.set_editor_property("world_position_shader_offset",
+                                unreal.WorldPositionIncludedOffsets.WPT_CAMERA_RELATIVE)
+    except Exception as ex:  # noqa: BLE001
+        log(f"camera-relative position not available ({ex.__class__.__name__}); using absolute")
+    dx = _node(mat, unreal.MaterialExpressionDDX, -1200, -60)
+    dy = _node(mat, unreal.MaterialExpressionDDY, -1200, 60)
+    _link(pos, dx)
+    _link(pos, dy)
+    cross = _node(mat, unreal.MaterialExpressionCrossProduct, -1050, 0)
+    _link(dx, cross, "A")
+    _link(dy, cross, "B")
+    norm = _node(mat, unreal.MaterialExpressionNormalize, -900, 0)
+    _link(cross, norm)
+    z = _node(mat, unreal.MaterialExpressionComponentMask, -750, 0, r=False, g=False, b=True, a=False)
+    _link(norm, z)
+    up = _node(mat, unreal.MaterialExpressionAbs, -620, 0)
+    _link(z, up)
+    return up
+
+
+def _ramp(mat, value, threshold_node_or_const, gain, x, y):
+    """saturate((value - threshold) * gain)"""
+    sub = _node(mat, unreal.MaterialExpressionSubtract, x, y)
+    _link(value, sub, "A")
+    if isinstance(threshold_node_or_const, float):
+        sub.set_editor_property("const_b", threshold_node_or_const)
+    else:
+        _link(threshold_node_or_const, sub, "B")
+    mul = _node(mat, unreal.MaterialExpressionMultiply, x + 130, y, const_b=gain)
+    _link(sub, mul, "A")
+    sat = _node(mat, unreal.MaterialExpressionSaturate, x + 260, y)
+    _link(mul, sat)
+    return sat
+
+
+def _times(mat, a, b, x, y, const_b=None):
+    mul = _node(mat, unreal.MaterialExpressionMultiply, x, y)
+    _link(a, mul, "A")
+    if const_b is None:
+        _link(b, mul, "B")
+    else:
+        mul.set_editor_property("const_b", const_b)
+    return mul
+
+
+def _snow_mask(mat, amount):
+    up = _facing_up(mat)
+    # Light snow settles on flat ground only; deep snow creeps onto steeper roofs.
+    th = _node(mat, unreal.MaterialExpressionLinearInterpolate, -620, 160, const_a=0.97, const_b=0.45)
+    _link(amount, th, "Alpha")
+    lay = _ramp(mat, up, th, 8.0, -480, 0)
+    depth = _node(mat, unreal.MaterialExpressionSaturate, -350, 160)
+    _link(_times(mat, amount, None, -480, 160, const_b=2.5), depth)
+    return _times(mat, lay, depth, -150, 40)
+
+
+def _wet_mask(mat, amount):
+    lay = _ramp(mat, _facing_up(mat), 0.55, 4.0, -480, 0)
+    return _times(mat, _times(mat, lay, amount, -300, 40), None, -150, 40, const_b=0.6)
+
+
+def build(name, blend, param, mask_fn, colour, rough):
     mpc = unreal.load_asset(MPC_PATH)
     if mpc is None:
         unreal.log_error(f"[ITH LGT] {MPC_PATH} missing: run World art's ith_world_house first")
         return False
     mat = _material(name)
     mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    # UE 5.8 only compiles DeferredDecal materials with Translucent, AlphaComposite or
+    # Modulate. Opaque (the default) fails and the engine draws its grey default decal.
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     try:  # UE 5.8 makes this protected: the DBuffer outputs follow from which pins are wired
         mat.set_editor_property("decal_blend_mode", blend)
     except Exception as ex:  # noqa: BLE001
         log(f"{name}: decal blend comes from the wired outputs ({ex.__class__.__name__})")
-    pos = MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -700, 0)
-    amt = _collection(mat, mpc, param, -700, 140)
-    mask = _custom(mat, code, ["P", param[0]], -400, 40)
-    MEL.connect_material_expressions(pos, "", mask, "P")
-    MEL.connect_material_expressions(amt, "", mask, param[0])
+    amt = _collection(mat, mpc, param, -900, 220)
+    mask = mask_fn(mat, amt)
     MEL.connect_material_property(mask, "", unreal.MaterialProperty.MP_OPACITY)
-    MEL.connect_material_property(_const3(mat, colour, -400, -160), "", unreal.MaterialProperty.MP_BASE_COLOR)
-    MEL.connect_material_property(_const(mat, rough, -400, 220), "", unreal.MaterialProperty.MP_ROUGHNESS)
+    MEL.connect_material_property(_const3(mat, colour, -150, -160), "", unreal.MaterialProperty.MP_BASE_COLOR)
+    MEL.connect_material_property(_const(mat, rough, -150, 220), "", unreal.MaterialProperty.MP_ROUGHNESS)
     MEL.recompile_material(mat)
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    for prop in ("material_domain", "blend_mode", "decal_blend_mode"):
+        try:
+            log(f"{name}: {prop} = {mat.get_editor_property(prop)}")
+        except Exception as ex:  # noqa: BLE001
+            log(f"{name}: {prop} unreadable ({ex.__class__.__name__})")
+    try:
+        st = MEL.get_statistics(mat)
+        log(f"{name}: {st.get_editor_property('num_pixel_shader_instructions')} pixel instructions")
+    except Exception as ex:  # noqa: BLE001
+        log(f"{name}: no statistics ({ex.__class__.__name__})")
     log(f"built {FOLDER}/{name}")
     return True
 
 
 def main():
     ok = build("M_ITH_LGT_SnowDecal", unreal.DecalBlendMode.DBM_D_BUFFER_COLOR_NORMAL_ROUGHNESS, "Snow",
-               SNOW_CODE, (0.86, 0.89, 0.93), 0.6)
+               _snow_mask, (0.86, 0.89, 0.93), 0.6)
     ok = build("M_ITH_LGT_WetDecal", unreal.DecalBlendMode.DBM_D_BUFFER_COLOR_ROUGHNESS, "Wet",
-               WET_CODE, (0.02, 0.02, 0.025), 0.08) and ok
+               _wet_mask, (0.02, 0.02, 0.025), 0.08) and ok
     log("IH_LGT_SURFACES " + ("ok" if ok else "FAILED"))
 
 

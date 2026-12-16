@@ -138,6 +138,8 @@ private:
 	// The sim's death chance for a dare of this danger (0..1).
 	double DareChance(double Danger) const;
 	int32 SimRiskCooldownDays() const;
+	// Switches the sim levers that habits carry (HabitDef::simLever: keepToYourself).
+	void SyncSimLevers();
 
 	UFUNCTION() void HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase);
 	UFUNCTION() void HandleSpeedChanged(EIHSpeed NewSpeed);

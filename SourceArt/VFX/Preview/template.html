@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>It's History - VFX preview</title>
+<meta name="claude:search" content="An interactive preview of a life-sim game's weather and season particle effects on a small street of houses. Sliders set season, hour, rain, snow, fog and wind; toggles show an amber rim glow on past-life objects and play a time-skip. Canvas drawing of falling leaves, snow, rain, fireflies and chimney smoke.">
+<style>
+:root{--bg:#15171b;--card:#1d2026;--ink:#ece8df;--soft:#a39e93;--line:#30343c;--amber:#E8A33D;--blue:#2F7FD1}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:baseline;gap:14px;padding:10px 18px 6px}
+header h1{font:800 22px/1 Impact,"Arial Narrow",sans-serif;letter-spacing:.04em;text-transform:uppercase;margin:0}
+header span{color:var(--soft)}
+main{flex:1;display:flex;gap:14px;padding:0 18px 8px;min-height:0}
+.stage{position:relative;flex:1;min-width:0;border-radius:12px;overflow:hidden;background:#000}
+canvas{display:block;width:100%;height:100%}
+.readout{position:absolute;left:10px;bottom:10px;background:rgba(14,16,20,.62);border-radius:8px;padding:7px 10px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#e6e1d6;pointer-events:none;min-width:190px}
+.readout b{color:#fff;font-weight:600}
+.readout .dim{color:#8f8a80}
+.skipcap{position:absolute;right:12px;top:10px;font:600 13px ui-monospace,Menlo,Consolas,monospace;color:var(--amber);background:rgba(14,16,20,.55);padding:4px 9px;border-radius:6px;display:none}
+aside{width:270px;flex:none;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;overflow:auto}
+aside h2{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);margin:12px 0 6px;font-weight:600}
+aside h2:first-child{margin-top:0}
+label.r{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin:4px 0 7px}
+label.r output{color:var(--soft);font-variant-numeric:tabular-nums}
+label.r input{grid-column:1/3;width:100%;accent-color:var(--blue)}
+label.c{display:flex;align-items:center;gap:8px;margin:6px 0}
+label.c input{accent-color:var(--amber);width:16px;height:16px}
+select{width:100%;background:#262a31;color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:5px 6px;font:inherit}
+button{width:100%;margin-top:10px;padding:9px;border-radius:8px;border:0;background:var(--amber);color:#1b1408;font:600 14px system-ui,sans-serif;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.presets{display:flex;flex-wrap:wrap;gap:5px}
+.presets a{font-size:12px;color:var(--ink);background:#262a31;border:1px solid var(--line);border-radius:6px;padding:3px 7px;text-decoration:none;cursor:pointer}
+.presets a:hover{border-color:var(--blue)}
+footer{padding:4px 18px 10px;color:var(--soft);font-size:12px;display:flex;justify-content:space-between}
+@media(max-width:820px){main{flex-direction:column}aside{width:auto}.stage{min-height:56vw}}
+</style>
+</head>
+<body>
+<header><h1>It's History</h1><span>VFX preview: season, weather and Echo particles, ported from Libs/VFX</span></header>
+<main>
+<div class="stage" id="stage"><canvas id="cv"></canvas><div class="readout" id="readout"></div><div class="skipcap" id="skipcap"></div></div>
+<aside id="ui">
+<h2>Moment</h2>
+<label class="r">Season <output id="o_season"></output><input id="season" type="range" min="0" max="4" step="0.01" value="2.3"></label>
+<label class="r">Hour <output id="o_hour"></output><input id="hour" type="range" min="0" max="24" step="0.05" value="12"></label>
+<h2>Weather</h2>
+<label class="r">Rain <output id="o_rain"></output><input id="rain" type="range" min="0" max="1" step="0.01" value="0"></label>
+<label class="r">Snow <output id="o_snow"></output><input id="snow" type="range" min="0" max="1" step="0.01" value="0"></label>
+<label class="r">Fog <output id="o_fog"></output><input id="fog" type="range" min="0" max="1" step="0.01" value="0"></label>
+<label class="r">Wind <output id="o_wind"></output><input id="wind" type="range" min="0" max="1" step="0.01" value="0.3"></label>
+<label class="r">Wind direction <output id="o_dir"></output><input id="dir" type="range" min="0" max="360" step="1" value="0"></label>
+<h2>Town and player</h2>
+<label class="r">Town upkeep <output id="o_upkeep"></output><input id="upkeep" type="range" min="0" max="1" step="0.01" value="0.8"></label>
+<label class="r">Player to echoes <output id="o_dist"></output><input id="dist" type="range" min="2" max="40" step="0.5" value="8"></label>
+<label class="r" style="display:block">Quality <select id="q"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3" selected>Epic</option></select></label>
+<label class="c"><input id="echo" type="checkbox" checked> Echo (past-life rim glow)</label>
+<label class="c"><input id="rm" type="checkbox"> Reduce motion</label>
+<button id="skip">Play time-skip</button>
+<h2>Presets</h2>
+<div class="presets" id="presets"></div>
+</aside>
+</main>
+<footer><span>Particles are pure functions of (seed, index, time), as in game. Shots from Unreal will replace this.</span><span>A game by Apoth/TP</span></footer>
+<script>
+"use strict";
+const VFX = __VFX__;
+const TOK = __TOKENS__;
+const P = TOK.palette;
+
+// ---------- Math.h / Math.cpp ----------
+const kPi = Math.PI, kTwoPi = 2 * Math.PI;
+const clamp = (v, lo, hi) => v < lo ? lo : (v > hi ? hi : v);
+const clamp01 = v => clamp(v, 0, 1);
+const lerp = (a, b, t) => a + (b - a) * t;
+function smoothstep(e0, e1, x) { if (e1 === e0) return x < e0 ? 0 : 1; const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); }
+function frac(x) { let f = x - Math.trunc(x); if (f < 0) f += 1; if (f >= 1) f = 0; return f; }
+const wrap = (x, p) => p <= 0 ? 0 : frac(x / p) * p;
+const wrapSigned = (x, p) => p <= 0 ? 0 : wrap(x + p * 0.5, p) - p * 0.5;
+const roundd = v => v >= 0 ? Math.floor(v + 0.5) : Math.ceil(v - 0.5);
+const M64 = (1n << 64n) - 1n;
+function hash64(x) {
+  x = (x + 0x9E3779B97F4A7C15n) & M64;
+  x = ((x ^ (x >> 30n)) * 0xBF58476D1CE4E5B9n) & M64;
+  x = ((x ^ (x >> 27n)) * 0x94D049BB133111EBn) & M64;
+  return x ^ (x >> 31n);
+}
+const hashCombine = (a, b) => hash64(BigInt.asUintN(64, a) ^ ((hash64(BigInt.asUintN(64, b)) + 0x632BE59BD9B4E019n) & M64));
+const unit = h => Number(h >> 11n) / 9007199254740992;
+const uh = (h, k) => unit(hash64((h + BigInt(k) * 0x9E3779B97F4A7C15n) & M64));
+function hexToRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+const mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const mulc = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const css = (c, a = 1) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const H = hexToRgb;
+
+// ---------- Config (Data/VFX/vfx.json) ----------
+const KINDS = ["leaves", "petals", "fluff", "fireflies", "rain", "snow", "dust", "fog_wisps", "embers"];
+const K = Object.fromEntries(KINDS.map((n, i) => [n, i]));
+const C = {
+  qScale: VFX.quality.scale_low_medium_high_epic, budget: VFX.quality.budget,
+  fields: KINDS.map(n => VFX.fields[n]), echo: VFX.echo, smoke: VFX.chimney_smoke, skip: VFX.time_skip,
+};
+
+// ---------- Effects.cpp ports ----------
+function seasonWeight(season, peak, width) {
+  if (width <= 0) return 1;
+  const d = Math.abs(wrapSigned(season - peak, 4));
+  return 1 - smoothstep(0, width, d);
+}
+
+function evaluateAmbient(s) {
+  const q = clamp(s.quality | 0, 0, 3), qs = C.qScale[q];
+  const rain = clamp01(s.rain), snow = clamp01(s.snow), fog = clamp01(s.fog), wind = clamp01(s.wind);
+  const night = clamp01(s.night), day = 1 - night, upkeep = clamp01(s.upkeep);
+  const rad = s.windDirDeg * kPi / 180;
+  const a = { windX: Math.cos(rad) * wind, windY: Math.sin(rad) * wind, fields: [], total: 0 };
+  const want = []; let total = 0;
+  C.fields.forEach((f, k) => {
+    const r = f.rule;
+    const width = r.season_width > 0 ? r.season_width + s.seasonBlur : 0;
+    let i = r.baseline * seasonWeight(s.season, r.season_peak, width);
+    if (r.daylight > 0) i *= day; else if (r.daylight < 0) i *= night;
+    i *= 1 - r.rain_kill * rain;
+    i *= 1 - r.snow_kill * snow;
+    i *= 1 - r.wind_boost + r.wind_boost * wind;
+    i *= 1 - r.wind_kill * wind;
+    i *= 1 + r.upkeep_boost * (1 - upkeep);
+    if (r.by_rain) i *= rain;
+    if (r.by_snow) i *= snow;
+    if (r.by_fog) i *= fog;
+    i = clamp01(i);
+    a.fields[k] = { intensity: i, count: 0 };
+    want[k] = i * f.max_count * qs * Math.max(0, s.ambientScale);
+    total += want[k];
+  });
+  const budget = C.budget * qs;
+  const scale = total > budget && total > 0 ? budget / total : 1;
+  C.fields.forEach((f, k) => {
+    const n = want[k] * scale;
+    a.fields[k].count = scale < 1 ? Math.trunc(n) : roundd(n);
+    a.total += a.fields[k].count;
+  });
+  return a;
+}
+
+// Per-particle hash draws depend only on (seed, kind, index): computed once, then evaluateField is cheap.
+const SEED = 2n; // UE: Sim seed + 1 (seed 1)
+const NR = 16, rndCache = [];
+function rnd(k, count) {
+  let c = rndCache[k];
+  if (c && c.n >= count) return c.v;
+  const base = hashCombine(SEED, BigInt(k + 1)), v = new Float64Array(count * NR);
+  for (let i = 0; i < count; ++i) {
+    const h = hashCombine(base, BigInt(i));
+    for (let j = 1; j < NR; ++j) v[i * NR + j] = uh(h, j);
+  }
+  rndCache[k] = { n: count, v };
+  return v;
+}
+
+function evaluateField(kind, count, t, cam, windX, windY, out) {
+  out.length = 0;
+  const f = C.fields[kind];
+  if (!f || count <= 0) return out;
+  if (count > f.max_count * 2) count = f.max_count * 2;
+  const R = rnd(kind, count);
+  const cols = (f.colours.length ? f.colours.slice(0, 4) : ["#FFFFFF"]).map(H);
+  const billboard = f.spin_hz <= 0, half = f.box_xy * 0.5, bottom = cam.z + f.box_z_offset;
+  for (let i = 0; i < count; ++i) {
+    const u = j => R[i * NR + j];
+    const speed = f.fall_speed * (1 - f.fall_jitter * 0.5 + f.fall_jitter * u(3));
+    const carry = f.wind_carry * (0.7 + 0.6 * u(4));
+    const swayRate = f.sway_hz * (0.8 + 0.4 * u(5));
+    const sw = kTwoPi * (swayRate * t + u(6));
+    const x = u(1) * f.box_xy + windX * carry * t + f.sway_amp * Math.sin(sw);
+    const y = u(2) * f.box_xy + windY * carry * t + f.sway_amp * Math.cos(sw * 0.83);
+    const z = u(7) * f.box_z - speed * t + f.sway_amp * 0.25 * Math.sin(sw * 1.31 + 1);
+    const dx = wrapSigned(x - cam.x, f.box_xy), dy = wrapSigned(y - cam.y, f.box_xy);
+    const p = { x: cam.x + dx, y: cam.y + dy, z: bottom + wrap(z - bottom, f.box_z), dx, dy, yaw: 0, pitch: 0, roll: 0 };
+    const edge = Math.max(Math.abs(dx), Math.abs(dy)) / Math.max(half, 1);
+    const h01 = (p.z - bottom) / Math.max(f.box_z, 1);
+    const fade = (1 - smoothstep(0.75, 1, edge)) * smoothstep(0, 0.08, h01) * (1 - smoothstep(0.9, 1, h01));
+    const size = f.size * (1 - f.size_jitter * 0.5 + f.size_jitter * u(8));
+    if (billboard) { p.pitch = -90; p.scaleX = size * f.stretch; p.scaleY = size; }
+    else {
+      const spin = f.spin_hz * (0.6 + 0.8 * u(9)) * 360 * t;
+      p.yaw = 360 * u(10) + spin * 0.5; p.pitch = 360 * u(11) + spin; p.roll = 360 * u(12) + spin * 0.7;
+      p.scaleX = size; p.scaleY = size;
+    }
+    const ci = Math.min(Math.floor(u(13) * cols.length), cols.length - 1);
+    p.colour = cols[ci]; p.ci = ci;
+    p.alpha = f.alpha * fade;
+    p.emissive = f.emissive;
+    if (f.blink_hz > 0) {
+      const b = 0.5 + 0.5 * Math.sin(kTwoPi * (f.blink_hz * (0.7 + 0.6 * u(14)) * t + u(15)));
+      p.emissive *= b * b * b;
+    }
+    out.push(p);
+  }
+  return out;
+}
+
+function evaluateEcho(inp) {
+  const e = C.echo, g = { visible: false, intensity: 0, rimWidth: 0, motesPerSec: 0, moteRise: 0 };
+  if (inp.strength < e.min_strength) return g;
+  const s = clamp01((inp.strength - e.min_strength) / Math.max(100 - e.min_strength, 1));
+  const ki = inp.kind < 0 || inp.kind > 4 ? 0 : inp.kind;
+  const base = lerp(e.min_intensity, e.max_intensity, s) * e.kind_scale_person_building_record_headstone_built[ki];
+  const fade = 1 - smoothstep(e.near_cm, e.far_cm, inp.distanceCm);
+  let reveal = 1;
+  if (inp.secondsSinceSeen >= 0 && inp.secondsSinceSeen < e.reveal_sec && e.reveal_sec > 0) {
+    const k = inp.secondsSinceSeen / e.reveal_sec;
+    reveal = smoothstep(0, 0.5, k) * (1 + (inp.reduceMotion ? 0 : e.reveal_overshoot) * Math.sin(kPi * k));
+  }
+  let pulse = 1;
+  if (!inp.reduceMotion && e.period_sec > 0) {
+    const phase = unit(hashCombine(inp.objectId, 0xEC40n));
+    pulse = 1 - e.pulse_depth * (0.5 - 0.5 * Math.cos(kTwoPi * (inp.timeSec / e.period_sec + phase)));
+  }
+  g.intensity = clamp01(base * fade * reveal * pulse);
+  g.visible = g.intensity > 0.002;
+  g.rimWidth = e.rim_width * (0.6 + 0.4 * s);
+  if (!inp.reduceMotion && inp.strength >= e.strong_at) { g.motesPerSec = e.motes_per_sec * inp.strength / 100 * fade; g.moteRise = e.mote_rise_cm_per_sec; }
+  return g;
+}
+
+const hasFireplace = id => unit(hashCombine(id, 0xF12En)) < C.smoke.fireplace_share;
+
+function evaluateSmoke(inp) {
+  const m = C.smoke, s = { active: false, use: 0, colour: H(m.colour_clean), puffsPerSec: 0, rise: 0, driftX: 0, driftY: 0 };
+  if (!inp.occupied || !inp.hasChimney || !hasFireplace(inp.id)) return s;
+  const su = m.season_use_spring_summer_autumn_winter;
+  const season = wrap(inp.season, 4), si = Math.trunc(season) & 3;
+  const use0 = lerp(su[si], su[(si + 1) & 3], smoothstep(0.75, 1, season - Math.trunc(season)));
+  const hour = wrap(inp.hour, 24), w = Math.max(m.peak_width_hours, 0.01);
+  const peak = Math.max(1 - smoothstep(0, w, Math.abs(hour - m.morning_peak)), 1 - smoothstep(0, w, Math.abs(hour - m.evening_peak)));
+  let tod = m.off_peak + (1 - m.off_peak) * peak;
+  if (hour < m.night_end_hour || hour >= m.night_start_hour) tod = m.night_use;
+  let use = clamp01(use0 * tod * (0.8 + 0.4 * unit(hashCombine(inp.id, 2n))));
+  if (use < 0.02) return s;
+  s.active = true; s.use = use;
+  const sootT = inp.condition < m.soot_below_condition && m.soot_below_condition > 0
+    ? (m.soot_below_condition - clamp(inp.condition, 0, 100)) / m.soot_below_condition : 0;
+  s.sootT = sootT;
+  s.colour = mixc(H(m.colour_clean), H(m.colour_soot), 0.8 * sootT);
+  const rain = clamp01(inp.rain);
+  s.puffsPerSec = m.puffs_per_sec * use * (1 + 0.5 * sootT);
+  s.rise = m.rise_cm_per_sec * (1 - m.rain_damp * rain) * (0.6 + 0.4 * use);
+  const rad = inp.windDirDeg * kPi / 180, wind = clamp01(inp.wind);
+  s.driftX = Math.cos(rad) * wind * m.wind_lean_cm_per_sec;
+  s.driftY = Math.sin(rad) * wind * m.wind_lean_cm_per_sec;
+  return s;
+}
+
+const puffRnd = new Map();
+function smokePuffs(s, id, t) {
+  const m = C.smoke, out = [];
+  if (!s.active || m.puff_life_sec <= 0) return out;
+  let n = Math.min(roundd(s.puffsPerSec * m.puff_life_sec), m.max_puffs);
+  if (n <= 0) return out;
+  const life = m.puff_life_sec;
+  if (!puffRnd.has(id)) {
+    const r = { off: unit(hashCombine(id, 0x5E0Bn)) * life, u: [] };
+    for (let j = 0; j < m.max_puffs; ++j) { const h = hashCombine(id, BigInt(j + 77)); r.u.push([0, uh(h, 1), uh(h, 2), uh(h, 3)]); }
+    puffRnd.set(id, r);
+  }
+  const r = puffRnd.get(id);
+  for (let j = 0; j < n; ++j) {
+    const age = wrap(t + r.off + j * life / n, life), k = age / life, u = r.u[j];
+    out.push({
+      z: s.rise * age * (1 - 0.45 * k),
+      x: s.driftX * age * (0.4 + 0.6 * k) + 18 * Math.sin(kTwoPi * (0.15 * t + u[1])),
+      y: s.driftY * age * (0.4 + 0.6 * k) + 18 * Math.cos(kTwoPi * (0.11 * t + u[2])),
+      scale: lerp(m.puff_start_scale, m.puff_end_scale, k) * (0.85 + 0.3 * u[3]),
+      alpha: m.puff_alpha * smoothstep(0, 0.12, k) * (1 - smoothstep(0.45, 1, k)) * (0.5 + 0.5 * s.use),
+    });
+  }
+  return out;
+}
+
+function evaluateTimeSkip(f) {
+  const d = C.skip, L = { season: wrap(f.seasonPhase, 4), seasonBlur: 0, ambientScale: 1, dust: 0, emberCount: 0, emberAlpha: 0 };
+  const yp = clamp01(f.yearsProgress);
+  const rolling = f.gapYears > 0 && !f.loop && yp > 0 && yp < 1;
+  const racing = rolling ? Math.sin(kPi * yp) : 0, live = 1 - clamp01(f.fade);
+  L.seasonBlur = d.season_blur * racing;
+  L.ambientScale = (1 + (d.ambient_boost - 1) * racing) * live;
+  L.dust = d.dust_peak * racing * live;
+  if (!f.runEnd) {
+    const a = clamp01(clamp01(f.echoWeight) * live * (f.loop || f.gapYears === 0 ? d.loop_ember_scale : 1));
+    L.emberAlpha = a;
+    L.emberCount = roundd(d.ember_count * a * (f.reduceMotion ? 0.5 : 1));
+  }
+  return L;
+}
+
+// Stand-in for Cinematics' sampleTimeSkip: a 12 s skip of 24 years.
+const SKIP_SEC = 12, SKIP_YEARS = 24;
+function skipFrame(a, startSeason, reduceMotion) {
+  const yp = smoothstep(0.12, 0.86, a);
+  return {
+    sequenceAlpha: a, yearsProgress: yp, gapYears: SKIP_YEARS,
+    seasonPhase: startSeason + yp * 4 * 6, // six visible years of seasons racing past
+    echoWeight: smoothstep(0.0, 0.14, a) * (1 - smoothstep(0.68, 0.9, a)),
+    fade: smoothstep(0.9, 0.97, a) * (1 - smoothstep(0.97, 1, a)),
+    loop: false, runEnd: false, reduceMotion,
+  };
+}
+
+// ---------- scene ----------
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+let W = 0, Hh = 0, F = 1, HOR = 0;
+const CAM = { x: 0, y: 0, z: 170 };
+const HOUSE_D = 2600;
+function resize() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  W = r.width; Hh = r.height; F = Hh * 1.15; HOR = Hh * 0.56;
+}
+const sx = (x, d) => W / 2 + x * F / d;
+const sy = (z, d) => HOR - (z - CAM.z) * F / d;
+
+// Houses on the far side of the street. Conditions differ so soot shows; town upkeep pulls them all down.
+const HOUSES = [
+  { id: 101n, x: -2150, w: 760, h: 560, roof: 300, siding: "sage", roofC: "slate", trim: "white", cond: 88, chim: 0.7 },
+  { id: 102n, x: -1180, w: 860, h: 600, roof: 330, siding: "butter", roofC: "shingle", trim: "white", cond: 40, chim: 0.25 },
+  { id: 103n, x: -120, w: 900, h: 640, roof: 360, siding: "salmon", roofC: "terracotta", trim: "oxblood", cond: 72, chim: 0.72, echo: true },
+  { id: 104n, x: 970, w: 760, h: 560, roof: 300, siding: "powder", roofC: "slate", trim: "navy", cond: 18, chim: 0.3 },
+  { id: 105n, x: 1960, w: 820, h: 600, roof: 330, siding: "cream", roofC: "tarpaper", trim: "forest", cond: 55, chim: 0.68 },
+  { id: 106n, x: 2950, w: 760, h: 560, roof: 300, siding: "lilac", roofC: "shingle", trim: "white", cond: 64, chim: 0.3 },
+];
+const TREES = [{ x: -660, d: 2050, h: 720, r: 250 }, { x: 470, d: 2000, h: 800, r: 280 }, { x: 1450, d: 2100, h: 690, r: 235 }];
+const PERSON = { id: 1000004n, x: -420, d: 1250 };
+
+function nightFromHour(h) {
+  const day = smoothstep(5.2, 7.6, h) * (1 - smoothstep(17.6, 20.4, h));
+  return 1 - day;
+}
+function duskFromHour(h) { return Math.max(1 - Math.abs(h - 6.6) / 1.6, 1 - Math.abs(h - 18.9) / 1.8, 0); }
+
+function seasonColours(season) {
+  const sp = seasonWeight(season, 0.3, 1.0), su = seasonWeight(season, 1.25, 1.0), au = seasonWeight(season, 2.4, 0.95), wi = seasonWeight(season, 3.35, 0.9);
+  const tot = sp + su + au + wi + 1e-6;
+  const fol = [H(P.foliage.spring), H(P.foliage.summer), mixc(H(P.foliage.autumn_a), H(P.foliage.autumn_b), 0.35), H(P.foliage.bark)];
+  const gr = [H(P.ground.grass), mixc(H(P.ground.grass), H(P.ground.grass_dry), 0.25), H(P.ground.grass_dry), H(P.ground.grass_dead)];
+  const w = [sp, su, au, wi].map(v => v / tot);
+  const blend = arr => arr.reduce((acc, c, i) => [acc[0] + c[0] * w[i], acc[1] + c[1] * w[i], acc[2] + c[2] * w[i]], [0, 0, 0]);
+  return { foliage: blend(fol), grass: blend(gr), leafDensity: 1 - 0.85 * w[3] - 0.25 * w[2] * 0, winter: w[3], autumn: w[2] };
+}
+
+// Light: how bright lit surfaces are, plus a cool night tint.
+function lighting(night, dusk, fog, rain) {
+  const k = lerp(1, 0.22, night) * (1 - 0.18 * rain) * (1 - 0.06 * fog);
+  return { k, tint: mixc([255, 255, 255], [150, 165, 215], night * 0.85), dusk };
+}
+function lit(c, L, haze) {
+  let o = [c[0] * L.k * L.tint[0] / 255, c[1] * L.k * L.tint[1] / 255, c[2] * L.k * L.tint[2] / 255];
+  if (L.dusk > 0) o = mixc(o, mixc(o, H(P.sky.dusk), 0.5), L.dusk * 0.35);
+  return haze ? mixc(o, haze.c, haze.a) : o;
+}
+
+// Soft round sprites, cached per colour.
+const spriteCache = new Map();
+function dot(c, hard) {
+  const key = (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + (hard ? "h" : "");
+  let s = spriteCache.get(key);
+  if (s) return s;
+  if (spriteCache.size > 400) spriteCache.clear();
+  s = document.createElement("canvas"); s.width = s.height = 64;
+  const g = s.getContext("2d"), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, css(c, 1)); gr.addColorStop(hard ? 0.45 : 0.25, css(c, hard ? 0.9 : 0.65)); gr.addColorStop(1, css(c, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  spriteCache.set(key, s);
+  return s;
+}
+const quantC = c => [Math.round(c[0] / 6) * 6, Math.round(c[1] / 6) * 6, Math.round(c[2] / 6) * 6];
+
+function drawSky(night, dusk, fog, rain, snow) {
+  const top = mixc(mixc(H(P.sky.day), [140, 170, 196], 0.25), H(P.sky.night), night);
+  let low = mixc(H(P.sky.haze), H(P.sky.dusk), dusk * 0.9);
+  low = mixc(low, mixc(H(P.sky.night), [70, 80, 110], 0.4), night * 0.92);
+  const overcast = clamp01(rain * 0.9 + snow * 0.6 + fog * 0.5);
+  const grey = mixc([170, 176, 182], [40, 44, 54], night);
+  const g = ctx.createLinearGradient(0, 0, 0, HOR + 40);
+  g.addColorStop(0, css(mixc(top, grey, overcast * 0.7)));
+  g.addColorStop(1, css(mixc(low, grey, overcast * 0.55)));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, HOR + 60);
+  if (night > 0.5) { // a few stars
+    ctx.fillStyle = css([240, 236, 220], (night - 0.5) * 1.4 * (1 - overcast));
+    for (let i = 0; i < 70; ++i) { const a = Math.sin(i * 127.1) * 43758.5, b = Math.sin(i * 311.7) * 12345.6; ctx.fillRect(frac(a) * W, frac(b) * HOR * 0.7, 1.2, 1.2); }
+  }
+  return { top, low, overcast };
+}
+
+function treePath(t, S, L, haze, bare, density) {
+  const d = t.d, bx = sx(t.x, d), by = sy(0, d), s = F / d;
+  ctx.fillStyle = css(lit(H(P.foliage.bark), L, haze));
+  ctx.beginPath(); ctx.moveTo(bx - 16 * s, by); ctx.lineTo(bx - 9 * s, by - t.h * 0.55 * s); ctx.lineTo(bx + 9 * s, by - t.h * 0.55 * s); ctx.lineTo(bx + 16 * s, by); ctx.fill();
+  ctx.strokeStyle = css(lit(H(P.foliage.bark), L, haze)); ctx.lineCap = "round";
+  for (let i = 0; i < 7; ++i) {
+    const a = -kPi / 2 + (i - 3) * 0.38, len = t.r * (0.8 + 0.3 * frac(i * 0.618)) * s;
+    ctx.lineWidth = Math.max(1, (7 - Math.abs(i - 3)) * 1.4 * s);
+    const ox = bx, oy = by - t.h * (0.42 + 0.05 * (i % 3)) * s;
+    ctx.beginPath(); ctx.moveTo(ox, oy); ctx.quadraticCurveTo(ox + Math.cos(a) * len * 0.5, oy + Math.sin(a) * len * 0.7, ox + Math.cos(a) * len, oy + Math.sin(a) * len); ctx.stroke();
+  }
+  if (density > 0.03) {
+    const cy = by - t.h * s * 0.74, R = t.r * s, base = lit(S.foliage, L, haze);
+    const layer = (blobs, c, a) => {
+      ctx.fillStyle = css(c, a); ctx.beginPath();
+      for (const [ox, oy, rr] of blobs) { ctx.moveTo(bx + ox * R + rr * R, cy + oy * R); ctx.arc(bx + ox * R, cy + oy * R, rr * R, 0, kTwoPi); }
+      ctx.fill();
+    };
+    layer([[0, 0.05, 0.72], [-0.55, 0.25, 0.52], [0.55, 0.22, 0.55], [-0.3, -0.35, 0.5], [0.3, -0.3, 0.52], [0, -0.6, 0.38], [-0.75, -0.05, 0.36], [0.78, -0.05, 0.36]], mulc(base, 0.8), density);
+    const hi = S.autumn > 0.3 ? mixc(base, lit(H(P.foliage.autumn_c), L, haze), 0.45 * S.autumn) : mixc(base, [255, 248, 220], 0.1);
+    layer([[-0.2, -0.3, 0.42], [0.25, -0.42, 0.34], [-0.5, -0.05, 0.3], [0.48, -0.12, 0.3], [0, -0.66, 0.25]], hi, density * 0.9);
+  }
+}
+
+function housePath(h, s, bx, by) {
+  const hw = h.w / 2 * s, wall = (h.h - h.roof) * s, top = by - h.h * s;
+  ctx.beginPath();
+  ctx.moveTo(bx - hw, by); ctx.lineTo(bx - hw, by - wall); ctx.lineTo(bx - hw - 30 * s, by - wall);
+  ctx.lineTo(bx, top); ctx.lineTo(bx + hw + 30 * s, by - wall); ctx.lineTo(bx + hw, by - wall); ctx.lineTo(bx + hw, by); ctx.closePath();
+}
+function chimneyTop(h) {
+  const s = F / HOUSE_D, d = HOUSE_D, bx = sx(h.x, d), by = sy(0, d);
+  const cx = bx + (h.chim - 0.5) * h.w * s, frac01 = 1 - Math.abs(h.chim - 0.5) * 2;
+  const roofY = by - (h.h - h.roof) * s - h.roof * s * frac01;
+  return { x: cx, y: roofY - 120 * s, roofY, s };
+}
+
+function drawHouse(h, L, haze, night, upkeep, snowCover) {
+  const d = HOUSE_D, s = F / d, bx = sx(h.x, d), by = sy(0, d);
+  const cond = h.condNow, worn = clamp01((70 - cond) / 70);
+  let siding = mixc(H(P.siding[h.siding]), H(P.wood.weathered), worn * 0.55);
+  siding = mixc(siding, H(P.decay.grime), worn * 0.18);
+  const roofC = cond < 30 ? mixc(H(P.roof[h.roofC]), H(P.roof.tarpaper), 0.5) : H(P.roof[h.roofC]);
+  const hw = h.w / 2 * s, wall = (h.h - h.roof) * s, top = by - h.h * s;
+  // chimney behind the roof line
+  const ch = chimneyTop(h);
+  ctx.fillStyle = css(lit(mixc(H(P.masonry.brick), H(P.masonry.brick_dark), worn), L, haze));
+  ctx.fillRect(ch.x - 24 * s, ch.y, 48 * s, ch.roofY - ch.y + 30 * s);
+  ctx.fillStyle = css(lit(H(P.masonry.brick_dark), L, haze)); ctx.fillRect(ch.x - 28 * s, ch.y - 6 * s, 56 * s, 12 * s);
+  // walls
+  ctx.fillStyle = css(lit(siding, L, haze)); ctx.fillRect(bx - hw, by - wall, hw * 2, wall);
+  // shaded right side band
+  ctx.fillStyle = css([0, 0, 0], 0.07); ctx.fillRect(bx + hw * 0.55, by - wall, hw * 0.45, wall);
+  // roof
+  ctx.fillStyle = css(lit(roofC, L, haze));
+  ctx.beginPath(); ctx.moveTo(bx - hw - 34 * s, by - wall + 4 * s); ctx.lineTo(bx, top); ctx.lineTo(bx + hw + 34 * s, by - wall + 4 * s); ctx.closePath(); ctx.fill();
+  if (snowCover > 0.05) {
+    ctx.fillStyle = css(lit(H(P.ground.snow), L, haze), snowCover * 0.9);
+    ctx.beginPath(); ctx.moveTo(bx - hw - 34 * s, by - wall + 4 * s); ctx.lineTo(bx, top - 4 * s); ctx.lineTo(bx + hw + 34 * s, by - wall + 4 * s);
+    ctx.lineTo(bx + hw + 34 * s - 60 * s, by - wall + 4 * s - 40 * s * snowCover); ctx.lineTo(bx, top + 70 * s * snowCover); ctx.lineTo(bx - hw - 34 * s + 60 * s, by - wall + 4 * s - 40 * s * snowCover); ctx.closePath(); ctx.fill();
+  }
+  // windows and door
+  const trim = lit(H(P.trim[h.trim]), L, haze);
+  const lit01 = clamp01((night - 0.25) * 1.6);
+  const glassDay = lit(H(P.glass.day), L, haze), glassNight = H(P.glass.night_lit);
+  const wins = [[-0.32, 0.62], [0.32, 0.62], [-0.32, 0.25], [0.28, 0.25]];
+  wins.forEach(([fx, fy], i) => {
+    const ww = 120 * s, wh = 150 * s, x = bx + fx * h.w * s - ww / 2, y = by - wall * fy - wh / 2;
+    if (i === 3) { // door, standing on the ground
+      const dh = 230 * s, dy = by - dh;
+      ctx.fillStyle = css(trim); ctx.fillRect(x - 8 * s, dy - 12 * s, ww + 16 * s, dh + 12 * s);
+      ctx.fillStyle = css(lit(H(P.trim[h.trim === "white" ? "forest" : h.trim]), L, haze)); ctx.fillRect(x + 6 * s, dy, ww - 12 * s, dh);
+      return;
+    }
+    ctx.fillStyle = css(trim); ctx.fillRect(x - 8 * s, y - 8 * s, ww + 16 * s, wh + 16 * s);
+    const boarded = cond < 25 && i === 1;
+    const on = lit01 * (frac(Number(h.id) * 0.37 + i * 0.41) > 0.3 ? 1 : 0.15);
+    ctx.fillStyle = css(boarded ? lit(H(P.glass.boarded), L, haze) : mixc(cond < 40 ? lit(H(P.glass.dirty), L, haze) : glassDay, glassNight, on));
+    ctx.fillRect(x, y, ww, wh);
+    if (on > 0.5 && !boarded) { // a warm spill of light
+      ctx.save(); ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(dot([255, 190, 110]), x - ww * 0.8, y - wh * 0.8, ww * 2.6, wh * 2.6); ctx.restore();
+    }
+  });
+  return { bx, by, s };
+}
+
+function personPath(p) {
+  const d = p.d, s = F / d, x = sx(p.x, d), y = sy(0, d);
+  ctx.beginPath();
+  ctx.moveTo(x - 20 * s, y); ctx.lineTo(x - 22 * s, y - 85 * s); ctx.lineTo(x - 26 * s, y - 140 * s);
+  ctx.quadraticCurveTo(x - 24 * s, y - 150 * s, x - 10 * s, y - 151 * s); ctx.lineTo(x + 10 * s, y - 151 * s);
+  ctx.quadraticCurveTo(x + 24 * s, y - 150 * s, x + 26 * s, y - 140 * s); ctx.lineTo(x + 22 * s, y - 85 * s); ctx.lineTo(x + 20 * s, y);
+  ctx.lineTo(x + 4 * s, y); ctx.lineTo(x, y - 70 * s); ctx.lineTo(x - 4 * s, y); ctx.closePath();
+  ctx.moveTo(x + 12 * s, y - 164 * s); ctx.arc(x, y - 164 * s, 12 * s, 0, kTwoPi);
+  return { x, y, s };
+}
+
+function echoRim(pathFn, g, extraBlur) {
+  if (!g.visible) return;
+  const amber = H(VFX.echo.colour);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.shadowColor = css(amber, Math.min(1, g.intensity * 1.4));
+  ctx.strokeStyle = css(amber, g.intensity);
+  ctx.lineJoin = "round";
+  for (let pass = 0; pass < 2; ++pass) {
+    ctx.shadowBlur = (pass ? 6 : 22 * extraBlur) * (0.5 + g.rimWidth * 3);
+    ctx.lineWidth = pass ? 1.4 : 3.5 * g.rimWidth * 4;
+    pathFn(); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// Project a field particle: box X -> screen x (spread across the frame), Z -> height, box Y -> depth.
+function project(p, f) {
+  const half = f.box_xy * 0.5, depth01 = (p.dy + half) / f.box_xy;
+  const d = 280 + depth01 * 2900;
+  return { x: W / 2 + (p.dx / half) * W * 0.56, y: sy(p.z, d), s: F / d, depth01 };
+}
+
+const scratch = [];
+const counts = new Array(KINDS.length).fill(0);
+function drawField(kind, n, t, amb, L, alphaScale, night, fog) {
+  const f = C.fields[kind];
+  const ps = evaluateField(kind, n, t, CAM, amb.windX, amb.windY, scratch);
+  counts[kind] = ps.length;
+  if (!ps.length) return;
+  const name = KINDS[kind];
+  const depthFade = d01 => 1 - 0.55 * d01 * (0.4 + 0.6 * fog);
+  if (name === "rain") {
+    ctx.save(); ctx.lineCap = "round";
+    const lean = amb.windX * f.wind_carry / Math.max(f.fall_speed, 1);
+    ctx.strokeStyle = css(lit(H(f.colours[1] || f.colours[0]), { k: lerp(1, 0.55, night), tint: [255, 255, 255], dusk: 0 }));
+    for (let b = 0; b < 3; ++b) {
+      ctx.beginPath(); ctx.lineWidth = [1.6, 1.1, 0.7][b]; ctx.globalAlpha = [0.55, 0.42, 0.3][b];
+      for (const p of ps) {
+        const q = project(p, f); if ((q.depth01 * 3 | 0) !== b || p.z < 0) continue;
+        const len = Math.max(4, p.scaleX * 100 * q.s * 2.2);
+        if (p.alpha < 0.05) continue;
+        ctx.moveTo(q.x, q.y); ctx.lineTo(q.x + lean * len * 0.6, q.y + len);
+      }
+      ctx.stroke();
+    }
+    ctx.restore(); return;
+  }
+  const emissive = name === "fireflies" || name === "embers";
+  ctx.save();
+  // Additive only in the dark: on a bright sky "lighter" turns amber to white.
+  const additive = emissive && night > 0.45;
+  if (additive) ctx.globalCompositeOperation = "lighter";
+  const sorted = name === "fog_wisps" ? ps.slice().sort((a, b) => b.dy - a.dy) : ps;
+  for (const p of sorted) {
+    const q = project(p, f);
+    if (name !== "fog_wisps" && p.z < -5) continue;
+    const ground = name === "fog_wisps" ? 1 : smoothstep(-5, 30, p.z);
+    let a = p.alpha * alphaScale * ground * depthFade(q.depth01);
+    if (a < 0.01 || q.y < -60 || q.y > Hh + 60) continue;
+    let r = Math.max(0.7, p.scaleX * 100 * q.s * 0.5);
+    if (name === "leaves" || name === "petals") {
+      const tilt = Math.cos(p.pitch * kPi / 180), side = tilt >= 0;
+      const base = lit(p.colour, L, null), c = side ? base : mulc(base, 0.72);
+      ctx.globalAlpha = Math.min(1, a);
+      ctx.fillStyle = css(c);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const dpr = cv.width / W;
+      ctx.translate(q.x * dpr, q.y * dpr); ctx.rotate(p.roll * kPi / 180);
+      const rs = r * (name === "petals" ? 2.3 : 1.6) * dpr;
+      ctx.scale(rs, rs * Math.max(0.16, Math.abs(tilt)));
+      ctx.beginPath();
+      if (name === "leaves") { ctx.moveTo(-1, 0); ctx.quadraticCurveTo(-0.2, -0.75, 1, 0); ctx.quadraticCurveTo(-0.2, 0.75, -1, 0); }
+      else { ctx.moveTo(0.95, 0.12); ctx.bezierCurveTo(0.6, 0.9, -1, 0.75, -0.9, 0); ctx.bezierCurveTo(-1, -0.75, 0.6, -0.9, 0.95, -0.12); ctx.lineTo(0.75, 0); ctx.closePath(); }
+      ctx.fill();
+      if (name === "leaves" && r > 3) { ctx.strokeStyle = css(mulc(c, 0.7), 0.6); ctx.lineWidth = 0.08; ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(0.9, 0); ctx.stroke(); }
+      ctx.setTransform(cv.width / W, 0, 0, cv.width / W, 0, 0);
+      continue;
+    }
+    if (name === "fog_wisps") {
+      const c = lit(p.colour, L, null);
+      ctx.globalAlpha = Math.min(1, a * 1.15);
+      const rw = p.scaleX * 100 * q.s * 1.25, rh = rw * 0.32;
+      ctx.drawImage(dot(quantC(c)), q.x - rw, q.y - rh, rw * 2, rh * 2);
+      continue;
+    }
+    if (emissive) {
+      const e = p.emissive, glow = name === "fireflies" ? e / f.emissive : 0.35 + 0.65 * e / f.emissive;
+      if (glow < 0.02) continue;
+      ctx.globalAlpha = Math.min(1, a * glow * (additive ? 1 : 0.55));
+      const rr = Math.max(1.2, r) * (name === "fireflies" ? 7 : 5);
+      ctx.drawImage(dot(p.colour), q.x - rr, q.y - rr, rr * 2, rr * 2);
+      ctx.globalAlpha = Math.min(1, a * glow);
+      const rc = Math.max(0.8, r * 1.1);
+      ctx.drawImage(dot(quantC(mixc(p.colour, [255, 250, 225], 0.55)), true), q.x - rc, q.y - rc, rc * 2, rc * 2);
+      continue;
+    }
+    // snow, fluff, dust: soft round motes; emissive adds a little self-light at night
+    const light = { k: Math.max(lerp(1, 0.3, night), Math.min(1, p.emissive)), tint: L.tint, dusk: L.dusk };
+    let c = lit(p.colour, light, null);
+    if (name === "dust") { r = Math.max(0.5, r * 0.8); a *= 0.45; }
+    if (name === "snow") r = Math.max(1, r * 1.35);
+    if (name === "fluff") r = Math.max(1, r * 1.6);
+    ctx.globalAlpha = Math.min(1, a);
+    const rr = r * 2;
+    ctx.drawImage(dot(quantC(c), name === "snow"), q.x - rr, q.y - rr, rr * 2, rr * 2);
+  }
+  ctx.restore();
+}
+
+function drawPuffs(h, sm, t, q, L, haze) {
+  const ps = smokePuffs(sm, h.id, t);
+  const keep = ps.length ? Math.max(1, roundd(ps.length * q)) : 0;
+  const ch = chimneyTop(h);
+  const c = quantC(lit(sm.colour, { k: lerp(1, 0.4, L.night), tint: L.tint, dusk: L.dusk }, haze));
+  const spr = dot(c);
+  ctx.save();
+  for (let i = 0; i < keep; ++i) {
+    const p = ps[i], r = p.scale * 100 * ch.s * 0.62;
+    ctx.globalAlpha = Math.min(1, p.alpha * 0.95);
+    const x = ch.x + p.x * ch.s, y = ch.y - p.z * ch.s;
+    ctx.drawImage(spr, x - r, y - r * 0.85, r * 2, r * 1.7);
+  }
+  ctx.restore();
+  return keep;
+}
+
+function drawMotes(g, px, py, s, t, rm) {
+  if (!g.motesPerSec || rm) return 0;
+  const life = 4, n = Math.max(1, Math.round(g.motesPerSec * life));
+  ctx.save(); ctx.globalCompositeOperation = "lighter";
+  for (let j = 0; j < n; ++j) {
+    const age = wrap(t + j * life / n, life), k = age / life;
+    const x = px + Math.sin(j * 2.39996 + t * 0.7) * 26 * s, y = py - 40 * s - age * g.moteRise * s * 2.2;
+    ctx.globalAlpha = g.intensity * Math.sin(kPi * k);
+    const r = 4 + 3 * Math.sin(kPi * k);
+    ctx.drawImage(dot(H(VFX.echo.colour)), x - r, y - r, r * 2, r * 2);
+  }
+  ctx.restore();
+  return n;
+}
+
+// ---------- UI state ----------
+const ids = ["season", "hour", "rain", "snow", "fog", "wind", "dir", "upkeep", "dist"];
+const el = id => document.getElementById(id);
+const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
+const fmt = {
+  season: v => { const s = wrap(v, 4); return SEASONS[Math.floor(s) & 3] + " " + s.toFixed(2); },
+  hour: v => { const h = Math.floor(v) % 24, m = Math.floor((v - Math.floor(v)) * 60); return String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0"); },
+  dir: v => v + "°", upkeep: v => Math.round(v * 100) + "%", dist: v => v + " m",
+};
+const st = {};
+function readUI() {
+  for (const id of ids) { st[id] = +el(id).value; el("o_" + id).textContent = (fmt[id] || (v => (+v).toFixed(2)))(st[id]); }
+  st.q = +el("q").value; st.echo = el("echo").checked; st.rm = el("rm").checked;
+}
+const params = new URLSearchParams(location.search + "&" + location.hash.slice(1));
+for (const id of ids) if (params.has(id)) el(id).value = params.get(id);
+if (params.has("q")) el("q").value = params.get("q");
+if (params.has("echo")) el("echo").checked = params.get("echo") !== "0";
+if (params.has("rm")) el("rm").checked = params.get("rm") !== "0";
+const FIXED_T = params.has("t") ? +params.get("t") : null;
+const FIXED_SKIP = params.has("skip") ? +params.get("skip") : null;
+let echoSince = 0, skipStart = null, skipSeason = 0;
+document.querySelectorAll("#ui input, #ui select").forEach(i => i.addEventListener("input", () => { readUI(); if (i.id === "echo" && i.checked) echoSince = clock(); }));
+el("skip").onclick = () => { skipStart = clock(); skipSeason = st.season; el("skip").disabled = true; };
+const PRESETS = {
+  "Autumn noon, windy": { season: 2.4, hour: 12, rain: 0, snow: 0, fog: 0, wind: 0.85, dir: 20 },
+  "Spring blossom": { season: 0.35, hour: 10, rain: 0, snow: 0, fog: 0, wind: 0.45, dir: 0 },
+  "Rain": { season: 1.9, hour: 15, rain: 0.85, snow: 0, fog: 0.2, wind: 0.35, dir: 200 },
+  "Winter dusk snow": { season: 3.2, hour: 18.4, rain: 0, snow: 0.8, fog: 0.15, wind: 0.2, dir: 160 },
+  "Summer night": { season: 1.5, hour: 22.2, rain: 0, snow: 0, fog: 0, wind: 0.05, dir: 0 },
+  "Foggy morning": { season: 2.8, hour: 7.4, rain: 0, snow: 0, fog: 0.9, wind: 0.1, dir: 0 },
+  "Run-down town": { season: 1.2, hour: 14, rain: 0, snow: 0, fog: 0, wind: 0.1, dir: 0, upkeep: 0.1 },
+};
+for (const [name, v] of Object.entries(PRESETS)) {
+  const a = document.createElement("a"); a.textContent = name; a.tabIndex = 0;
+  a.onclick = () => { for (const k in v) el(k).value = v[k]; if (!("upkeep" in v)) el("upkeep").value = 0.8; readUI(); };
+  el("presets").appendChild(a);
+}
+readUI();
+const t0 = performance.now();
+const clock = () => FIXED_T !== null ? FIXED_T : (performance.now() - t0) / 1000;
+
+// ---------- frame ----------
+function frame() {
+  const t = clock();
+  let skipA = FIXED_SKIP;
+  if (skipA === null && skipStart !== null) {
+    skipA = (t - skipStart) / SKIP_SEC;
+    if (skipA >= 1) { skipStart = null; skipA = null; el("skip").disabled = false; }
+  }
+  const skipping = skipA !== null;
+  let Lk = null;
+  if (skipping) Lk = evaluateTimeSkip(skipFrame(skipA, FIXED_SKIP !== null ? st.season : skipSeason, st.rm));
+  const season = skipping ? Lk.season : st.season;
+  const night = nightFromHour(st.hour), dusk = duskFromHour(st.hour);
+  const scene = {
+    season, night, upkeep: st.upkeep, quality: st.q, rain: st.rain, snow: st.snow, fog: st.fog, wind: st.wind, windDirDeg: st.dir,
+    seasonBlur: skipping ? Lk.seasonBlur : 0, ambientScale: skipping ? Lk.ambientScale : 1,
+  };
+  const amb = evaluateAmbient(scene);
+  const L = lighting(night, dusk, st.fog, st.rain); L.night = night;
+  const S = seasonColours(season);
+
+  ctx.setTransform(cv.width / W, 0, 0, cv.width / W, 0, 0);
+  const sky = drawSky(night, dusk, st.fog, st.rain, st.snow);
+  const hazeCol = mixc(sky.low, [200, 205, 210], 0.2 * st.fog);
+  const haze = { c: hazeCol, a: 0.18 + 0.45 * st.fog };
+  // far hills
+  ctx.fillStyle = css(mixc(lit(mixc(S.grass, H(P.foliage.summer), 0.4), L, null), hazeCol, 0.6 + 0.3 * st.fog));
+  ctx.beginPath(); ctx.moveTo(0, HOR + 8);
+  for (let x = 0; x <= W; x += 16) ctx.lineTo(x, HOR - 18 - 14 * Math.sin(x * 0.007 + 1) - 8 * Math.sin(x * 0.019));
+  ctx.lineTo(W, HOR + 30); ctx.lineTo(0, HOR + 30); ctx.fill();
+  // ground
+  const snowCover = clamp01(S.winter * 1.25 * (0.5 + 0.5 * clamp01(st.snow * 2 + 0.5)) + st.snow * 0.5 - st.rain * 0.4);
+  const grass = mixc(S.grass, H(P.ground.snow), snowCover);
+  ctx.fillStyle = css(lit(grass, L, { c: hazeCol, a: 0.25 + 0.4 * st.fog })); ctx.fillRect(0, HOR, W, Hh - HOR);
+  // houses and trees behind the street
+  for (const h of HOUSES) h.condNow = clamp(h.cond - (1 - st.upkeep) * 55 + (st.upkeep - 0.8) * 30, 0, 100);
+  let houseRects = [];
+  for (const h of HOUSES) houseRects.push(drawHouse(h, L, haze, night, st.upkeep, snowCover));
+  // smoke
+  let puffTotal = 0, smokeInfo = [];
+  for (const h of HOUSES) {
+    const sm = evaluateSmoke({ id: h.id, occupied: true, hasChimney: true, condition: h.condNow, season, hour: st.hour, rain: st.rain, wind: st.wind, windDirDeg: st.dir });
+    smokeInfo.push(sm);
+    puffTotal += drawPuffs(h, sm, t, C.qScale[st.q], L, haze);
+  }
+  const leafy = clamp01(1 - 1.6 * S.winter);
+  for (const tr of TREES) treePath(tr, S, L, { c: hazeCol, a: haze.a * 0.8 }, 0, leafy < 0.12 ? 0 : leafy);
+  // sidewalk + street (nearer)
+  const band = (d0, d1, c) => { ctx.fillStyle = css(c); const y0 = sy(0, d0), y1 = sy(0, d1); ctx.fillRect(0, y0, W, y1 - y0); };
+  band(2250, 1950, lit(H(P.street.sidewalk), L, { c: hazeCol, a: haze.a * 0.8 }));
+  band(1950, 1900, lit(H(P.street.curb), L, { c: hazeCol, a: haze.a * 0.7 }));
+  const wet = clamp01(st.rain * 1.2);
+  band(1900, 900, mulc(lit(mixc(H(P.street.asphalt), H(P.street.asphalt_new), wet * 0.6), L, { c: hazeCol, a: haze.a * 0.6 }), 1));
+  // centre line
+  ctx.fillStyle = css(lit(H(P.street.line_paint), L, null), 0.75);
+  const ly = sy(0, 1300);
+  for (let x = -W; x < W * 2; x += 120) ctx.fillRect(x + (W / 2) % 120, ly - 1, 60, 3);
+  if (wet > 0.05) { // a sheen on wet asphalt
+    const g = ctx.createLinearGradient(0, sy(0, 1900), 0, sy(0, 900));
+    g.addColorStop(0, css(sky.low, 0.25 * wet)); g.addColorStop(1, css(sky.low, 0.05 * wet));
+    ctx.fillStyle = g; ctx.fillRect(0, sy(0, 1900), W, sy(0, 900) - sy(0, 1900));
+  }
+  band(900, 820, lit(H(P.street.curb), L, null));
+  band(820, 560, lit(H(P.street.sidewalk), L, null));
+  if (snowCover > 0.05) { ctx.fillStyle = css(lit(H(P.ground.snow), L, null), snowCover * 0.55); ctx.fillRect(0, sy(0, 820), W, sy(0, 560) - sy(0, 820)); ctx.fillRect(0, sy(0, 2250), W, sy(0, 1900) - sy(0, 2250)); }
+  // near tree, person
+  // Echo glow on the house and the person.
+  const echoT = t - echoSince;
+  let gH = null, gP = null;
+  if (st.echo) {
+    const dist = st.dist * 100;
+    gH = evaluateEcho({ strength: 80, kind: 1, objectId: HOUSES[2].id + 1n, distanceCm: dist + 300, timeSec: t, secondsSinceSeen: echoT, reduceMotion: st.rm });
+    gP = evaluateEcho({ strength: 70, kind: 0, objectId: PERSON.id, distanceCm: dist, timeSec: t, secondsSinceSeen: echoT, reduceMotion: st.rm });
+    const h = HOUSES[2], s = F / HOUSE_D;
+    echoRim(() => housePath(h, s, sx(h.x, HOUSE_D), sy(0, HOUSE_D)), gH, 1.4);
+  }
+  ctx.fillStyle = css(lit([58, 52, 50], L, null));
+  const pp = personPath(PERSON); ctx.fill();
+  let motes = 0;
+  if (gP) { echoRim(() => personPath(PERSON), gP, 1); motes = drawMotes(gP, pp.x, pp.y - 120 * pp.s, pp.s, t, st.rm); }
+
+  // fields, back to front-ish: fog, then the rest
+  const order = [K.fog_wisps, K.dust, K.fluff, K.petals, K.leaves, K.snow, K.rain, K.fireflies, K.embers];
+  const qs = C.qScale[st.q];
+  for (const k of order) {
+    let n = amb.fields[k].count, aScale = 1;
+    if (k === K.dust && skipping && Lk.dust > 0) n += Math.trunc(Lk.dust * C.fields[k].max_count * qs);
+    if (k === K.embers) { n = skipping ? Lk.emberCount : 0; aScale = skipping ? Lk.emberAlpha : 0; }
+    drawField(k, n, t, amb, L, aScale, night, st.fog);
+  }
+  // fog veil
+  if (st.fog > 0.01) {
+    const g = ctx.createLinearGradient(0, HOR - Hh * 0.3, 0, Hh);
+    g.addColorStop(0, css(hazeCol, 0)); g.addColorStop(0.35, css(hazeCol, 0.45 * st.fog)); g.addColorStop(1, css(hazeCol, 0.12 * st.fog));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, Hh);
+  }
+  // soft vignette
+  const vg = ctx.createRadialGradient(W / 2, Hh * 0.55, Hh * 0.35, W / 2, Hh * 0.55, Math.max(W, Hh) * 0.8);
+  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, `rgba(0,0,0,${0.22 + 0.15 * night})`);
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, Hh);
+  if (skipping) {
+    const fr = skipFrame(skipA, 0, st.rm);
+    if (fr.fade > 0) { ctx.fillStyle = `rgba(0,0,0,${fr.fade})`; ctx.fillRect(0, 0, W, Hh); }
+    el("skipcap").style.display = "block";
+    el("skipcap").textContent = "Time-skip  +" + Math.round(fr.yearsProgress * SKIP_YEARS) + " years  ·  " + fmt.season(season);
+  } else el("skipcap").style.display = "none";
+
+  // readout
+  const names = { fog_wisps: "fog wisps" };
+  let html = "<b>Particles</b> <span class=dim>(" + ["Low", "Medium", "High", "Epic"][st.q] + ", budget " + Math.round(C.budget * qs) + ")</span><br>";
+  KINDS.forEach((n, k) => { if (counts[k]) html += (names[n] || n).padEnd(10, " ") + " " + String(counts[k]).padStart(5, " ") + "<br>"; });
+  const total = counts.reduce((a, b) => a + b, 0);
+  if (!total) html += "<span class=dim>(no fields at this moment)</span><br>";
+  html += "smoke      " + String(puffTotal).padStart(5, " ") + " <span class=dim>puffs, " + smokeInfo.filter(s => s.active).length + "/" + HOUSES.length + " fires</span><br>";
+  html += "<b>total      " + String(total + puffTotal).padStart(5, " ") + "</b>";
+  if (gP) html += "<br><span class=dim>echo person " + gP.intensity.toFixed(2) + ", house " + gH.intensity.toFixed(2) + (motes ? ", motes " + motes : "") + "</span>";
+  el("readout").innerHTML = html;
+  if (FIXED_T === null) requestAnimationFrame(frame);
+}
+window.addEventListener("resize", () => { resize(); if (FIXED_T !== null) frame(); });
+resize();
+frame();
+</script>
+</body>
+</html>

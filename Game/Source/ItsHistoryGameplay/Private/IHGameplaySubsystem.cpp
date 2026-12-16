@@ -34,6 +34,9 @@ THIRD_PARTY_INCLUDES_END
 #ifndef IHG_SIM_RISK_COOLDOWN
 #define IHG_SIM_RISK_COOLDOWN 0
 #endif
+#ifndef IHG_SIM_KEEP_TO_SELF
+#define IHG_SIM_KEEP_TO_SELF 0
+#endif
 #ifndef IHG_SLICE_VERB_PLACE
 #define IHG_SLICE_VERB_PLACE 0
 #endif
@@ -377,6 +380,7 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 			ihg::DrainScale Drain;
 			Drain.scale[size_t(ihg::Need::Energy)] = St->energyDrain;
 			Drain.scale[size_t(ihg::Need::Fun)] = St->funDrain;
+			Drain.scale[size_t(ihg::Need::Social)] = ihg::habitSocialDrain(Cfg, S.Health);
 			ihg::ActivityDef At; // the block itself: company and a little purpose
 			At.id = S.Ob.kind == ihg::ObligationKind::School ? "school" : "work";
 			At.social = St->social;
@@ -400,7 +404,9 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 	}
 
 	if (!S.Act || S.ActLeft <= 0.0) StartNextActivity(ClockHour);
-	S.Needs.tick(Cfg, S.Stage, Hours, S.Act);
+	ihg::DrainScale Ways; // ways of living (Keep to yourself drains Social faster)
+	Ways.scale[size_t(ihg::Need::Social)] = ihg::habitSocialDrain(Cfg, S.Health);
+	S.Needs.tick(Cfg, S.Stage, Hours, S.Act, &Ways);
 	S.ActLeft -= Hours;
 	Current.HoursLeft = float(FMath::Max(0.0, S.ActLeft));
 	CalmHours = (Current.Kind == EIHActivityKind::Awake && (S.bActAuto || !S.Act)) ? CalmHours + Hours : 0.0;
@@ -434,6 +440,7 @@ void UIHGameplaySubsystem::StartNextActivity(float ClockHour)
 		Ctx.companyNearby = ClockHour >= 16.f && ClockHour < 22.f;
 		Ctx.familyHome = ClockHour >= 17.f && ClockHour < 20.f;
 		Ctx.hasYoungChildren = SimSub->GetPlayerLife().Children > 0;
+		Ctx.avoidCompany = ihg::habitsAvoidCompany(Cfg, S.Health);
 		if (const ihg::ActivityDef* A = ihg::autopilotPick(Cfg, Clock, S.Needs, Ctx))
 		{
 			S.Act = A;
@@ -515,6 +522,8 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 
 	const double Before = S.Health.score;
 	ihg::applyHealthSeason(Cfg, S.Health, S.Needs.miserableShare());
+	for (const std::string& M : ihg::habitSeasonMoodlets(Cfg, S.Health)) S.Needs.addMoodlet(Cfg, M); // e.g. Lonely
+	SyncSimLevers();
 	Sum.HealthDelta = float(S.Health.score - Before);
 	Sum.HealthScore = float(S.Health.score);
 	Sum.IllnessMultiplier = float(ihg::illnessMultiplier(Cfg.health, S.Health.score));
@@ -1033,7 +1042,19 @@ int32 UIHGameplaySubsystem::GetRiskCooldownSeasons() const
 bool UIHGameplaySubsystem::SetHabit(FName Id, bool bOn)
 {
 	FIHGameplayState& S = *State;
-	return ihg::setHabit(S.Cfg, S.Health, ToS(Id.ToString()), bOn, S.Age);
+	const bool bOk = ihg::setHabit(S.Cfg, S.Health, ToS(Id.ToString()), bOn, S.Age);
+	if (bOk) SyncSimLevers(); // free and immediate, like the toggle in the panel
+	return bOk;
+}
+
+void UIHGameplaySubsystem::SyncSimLevers()
+{
+#if IHG_SIM_KEEP_TO_SELF == 1
+	ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
+	if (!State || !Sim || !Sim->player().alive()) return;
+	const bool bOn = ihg::habitLeverOn(State->Cfg, State->Health, "keepToYourself");
+	if (Sim->player().keepsToSelf() != bOn) Sim->player().keepToYourself(bOn);
+#endif
 }
 
 // --- views ---------------------------------------------------------------------------------

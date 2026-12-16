@@ -64,8 +64,8 @@ protected:
 	UFUNCTION() void HandleFocusChanged(const FIHFocus& Focus);
 
 	void BuildGround();
-	template <typename FAddFn>
-	void BuildLayoutRoads(const class UIHTownLayout& Layout, FAddFn& Add, const FLinearColor& Asphalt, const FLinearColor& Kerb, const FLinearColor& Paint);
+	template <typename FAddFn, typename FTreeFn>
+	void BuildLayoutRoads(const class UIHTownLayout& Layout, FAddFn& Add, FTreeFn& AddTree, const FLinearColor& Asphalt, const FLinearColor& Kerb, const FLinearColor& Paint);
 	// Streams the Town studio's valley Landscape (TWN-05) if it exists; true when it does.
 	bool StreamTerrain();
 	FTransform LotTransform(int32 BuildingId, const FString& Address, EIHBuildingKind Kind, const FVector2D& Footprint);

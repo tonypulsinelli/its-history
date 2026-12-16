@@ -13,6 +13,7 @@
 //
 //   its_history_gameplay_simrun [--seeds A-B] [--lives N] [--style lean|diligent|slacker|daredevil|all]
 //                               [--config Data/Gameplay/gameplay.json] [--quiet] [--check]
+//                               [--economy] [--build-data DIR] [--sim-config F]
 //
 // --check: exits non-zero unless the run is deterministic (each seed and style
 // played twice gives the same State hash) and the wiring shows up: the sim keeps
@@ -21,11 +22,24 @@
 // dares reach the sim, and every dare death carries its place. Signs (GPL-05):
 // every omen kind in the sim's pool has a gameplay case, and an omen the sim
 // marks met reads as met from the counts too (for kinds that never go back).
+//
+// --economy (GPL-07): per life, the player household's wealth and weekly net
+// income at ages 25, 35, 45 and 55, and how many weeks of the player's wage
+// (and of the household's saving) buy a 1-room extension, a 2-room kit, an 8x12
+// lot and a lot plus a starter house. Prices come from Libs/Build and its CSVs
+// (Data/Build, or --build-data DIR); --sim-config F applies a sim config JSON
+// override the way the runner's --config does. Read-only: the agent never
+// spends, so State hashes don't change.
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryGameplay/Gameplay.h"
 #include "ItsHistoryGameplay/SimSigns.h"
 #include "Policies.h"
+#if IHG_WITH_BUILD
+#include "ItsHistoryBuild/Catalog.h"
+#include "ItsHistoryBuild/Edit.h"
+#endif
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -44,6 +58,20 @@ enum class Style : uint8_t { Lean, Diligent, Slacker, Daredevil };
 const char* toString(Style s) {
   return s == Style::Lean ? "lean" : s == Style::Diligent ? "diligent" : s == Style::Slacker ? "slacker" : "daredevil";
 }
+
+// The economy read (GPL-07) at one age.
+constexpr int kEconAges[] = {25, 35, 45, 55};
+constexpr int kEconAgeCount = 4;
+struct EconSnap {
+  bool taken = false;
+  double age = 0.0;
+  double wealth = 0.0;
+  double takeHome = 0.0;     // the player's wage after tax, per week (0 = no job)
+  double householdNet = 0.0; // every member's wage after tax less living costs, per week
+  double observed = 0.0;     // household wealth change per week over the past year (all sinks)
+  int members = 0;
+  int level = 0;
+};
 
 struct LifeLog {
   ih::PersonId person = ih::kNone;
@@ -64,7 +92,21 @@ struct LifeLog {
   int bandChanges = 0;   // seasons where some Sign changed band (OnSignsChanged in Unreal)
   int signMismatches = 0; // the sim says met but the counts disagree (kinds that never go back)
   std::vector<uint8_t> bands;
+  EconSnap econ[kEconAgeCount];
 };
+
+// What the sim pays `p` per week before tax: Town.cpp's wageOf, read from
+// Sim/Public (workplace multiplier, education, career level).
+double weeklyWage(const ih::World& w, const ih::Person& p) {
+  if (p.workplace == ih::kNone) return 0.0;
+  const ih::Building& b = w.building(p.workplace);
+  const double mul = b.workplaceDef >= 0 ? w.cfg.town.workplaces[size_t(b.workplaceDef)].wageMultiplier : 1.0;
+  int level = p.careerWorkplace == p.workplace ? p.careerLevel : 1;
+  if (level < 1) level = 1;
+  if (level > 99) level = 99;
+  const double career = 1.0 + w.cfg.career.wageStepPerLevel * double(level - 1);
+  return w.cfg.economy.baseWagePerWeek * mul * (0.6 + p.education) * career;
+}
 
 // The scripted player: the family policy's social life, plus the gameplay
 // layer's seasonal levers.
@@ -82,6 +124,7 @@ public:
       log.person = me.id;
       health_ = ihg::HealthState();
       lastSeason_ = -1;
+      wealthBySeason_.clear();
     }
     const int64_t perSeason = cfg_.clock.simDaysPerPlayedDay;
     const int64_t season = int64_t(w.today - me.birthDay) / perSeason;
@@ -110,6 +153,7 @@ private:
     const double age = w.person(meId).ageYears(w.today);
     const uint64_t seed = w.person(meId).seed;
     ++log.seasons;
+    readEconomy(w, meId, age);
 
     // Habits by style; setHabit refuses until the habit's minimum age.
     if (style_ == Style::Diligent) {
@@ -195,6 +239,35 @@ private:
     log.bands = bands;
   }
 
+  // Wealth and income at each of kEconAges, the first season start at or past it.
+  void readEconomy(const ih::World& w, ih::PersonId meId, double age) {
+    const ih::Person& me = w.person(meId);
+    const ih::Household* h = me.household != ih::kNone ? &w.household(me.household) : nullptr;
+    const double wealth = h ? h->wealth : 0.0;
+    wealthBySeason_.push_back(wealth);
+    const double weeksPerSeason = double(cfg_.clock.simDaysPerPlayedDay) / double(ih::kDaysPerWeek);
+    const size_t seasonsPerYear = size_t(double(ih::kWeeksPerYear) / weeksPerSeason + 0.5);
+    for (int i = 0; i < kEconAgeCount; ++i) {
+      EconSnap& e = log.econ[i];
+      if (e.taken || age < double(kEconAges[i])) continue;
+      e.taken = true;
+      e.age = age;
+      e.wealth = wealth;
+      const double keep = 1.0 - w.cfg.economy.taxRate;
+      e.takeHome = weeklyWage(w, me) * keep;
+      e.level = me.workplace != ih::kNone ? (me.careerWorkplace == me.workplace ? me.careerLevel : 1) : 0;
+      if (h) {
+        e.members = int(h->members.size());
+        double net = -w.cfg.economy.livingCostPerMemberPerWeek * double(h->members.size());
+        for (ih::PersonId m : h->members) net += weeklyWage(w, w.person(m)) * keep;
+        e.householdNet = net;
+      }
+      const size_t n = wealthBySeason_.size();
+      if (seasonsPerYear > 0 && n > seasonsPerYear)
+        e.observed = (wealth - wealthBySeason_[n - 1 - seasonsPerYear]) / (double(seasonsPerYear) * weeksPerSeason);
+    }
+  }
+
   ihg::Stance stanceFor(int64_t season) const {
     switch (style_) {
     case Style::Diligent: return ihg::Stance::Shine;
@@ -227,6 +300,7 @@ private:
   Style style_;
   ihg::HealthState health_;
   int64_t lastSeason_ = -1;
+  std::vector<double> wealthBySeason_;
 };
 
 struct Totals {
@@ -274,13 +348,191 @@ bool readFile(const char* path, std::string& out) {
   return true;
 }
 
+// ---------------------------------------------------------------- economy (GPL-07)
+
+// What the player can buy, priced by Build's library (permit fees included).
+enum { kExt1, kKit2, kLot, kLotHouse, kItemCount };
+const char* const kItemNames[kItemCount] = {"1-room extension", "2-room kit", "8x12 lot", "lot + starter house"};
+const char* const kItemShort[kItemCount] = {"ext1", "kit2", "lot", "lot+house"};
+constexpr int kStarterRooms = 4; // the town's 2x2 footprint, one storey
+
+struct Prices {
+  double item[kItemCount] = {0, 0, 0, 0};
+  double starter = 0.0; // the starter house kit alone
+  int lotPricePerCell = 0, roomCost = 0, permitFee = 0, kitDiscountPct = 0;
+};
+
+#if IHG_WITH_BUILD
+bool loadPrices(const std::string& dir, Prices& out, std::string& err) {
+  std::string text;
+  ihb::Catalog cat;
+  ihb::Rules rules;
+  const std::string catPath = dir + "/catalog.csv", rulesPath = dir + "/rules.csv";
+  if (!readFile(catPath.c_str(), text)) { err = "can't read " + catPath; return false; }
+  if (!cat.parseCsv(text, err)) { err = catPath + ": " + err; return false; }
+  if (!readFile(rulesPath.c_str(), text)) { err = "can't read " + rulesPath; return false; }
+  if (!rules.parseCsv(text, err)) { err = rulesPath + ": " + err; return false; }
+
+  ihb::Builder rich;
+  rich.ageYears = 40;
+  rich.wealth = 1e12;
+  rich.owns = true;
+  rich.permitGranted = true; // fees are added below, as the player pays them
+  ihb::Lot lot;
+  lot.width = 8;
+  lot.depth = 12;
+  lot.kind = ihb::LotKind::House;
+  out.item[kLot] = double(ihb::lotPrice(lot, rules));
+
+  // A kit on the empty lot: priceKit (discount) plus its one permit fee.
+  auto kitPrice = [&](int rooms, double& price) -> bool {
+    ihb::Plan empty;
+    empty.lot = lot;
+    const std::vector<ihb::Action> kit = ihb::houseKit(empty, cat, rules, rooms, 1);
+    if (kit.empty()) return false;
+    const ihb::Verdict v = ihb::priceKit(empty, cat, rules, rich, kit);
+    if (!v.ok()) return false;
+    price = v.cost + (v.permit ? double(v.permitFee) : 0.0);
+    return true;
+  };
+  if (!kitPrice(2, out.item[kKit2])) { err = "no 2-room kit fits an 8x12 lot"; return false; }
+  if (!kitPrice(kStarterRooms, out.starter)) { err = "no starter kit fits an 8x12 lot"; return false; }
+  out.item[kLotHouse] = out.item[kLot] + out.starter;
+
+  // One room onto the town's house (2x2, one storey): the first cell that
+  // takes a room, at catalog price plus its permit fee.
+  const ihb::Plan home = ihb::startingPlan(lot, cat, rules, 2, 2, 1, 0);
+  bool found = false;
+  for (int y = 0; y < lot.depth && !found; ++y)
+    for (int x = 0; x < lot.width && !found; ++x) {
+      const ihb::Verdict v = ihb::checkAction(home, cat, rules, rich, ihb::Action::place("room", x, y));
+      if (!v.ok()) continue;
+      out.item[kExt1] = v.cost + (v.permit ? double(v.permitFee) : 0.0);
+      found = true;
+    }
+  if (!found) { err = "no room fits beside the town's 2x2 house on an 8x12 lot"; return false; }
+  out.lotPricePerCell = rules.lotPricePerCell;
+  out.permitFee = rules.permitFee;
+  out.kitDiscountPct = rules.kitDiscountPct;
+  const int room = cat.find("room");
+  out.roomCost = room >= 0 ? cat.pieces[size_t(room)].cost : 0;
+  return true;
+}
+#else
+bool loadPrices(const std::string&, Prices&, std::string& err) {
+  err = "built without Libs/Build (it isn't next door): --economy can't price anything";
+  return false;
+}
+#endif
+
+// The q-th quantile (0..1) of v, linear between ranks; 0 when empty.
+double quantile(std::vector<double> v, double q) {
+  if (v.empty()) return 0.0;
+  std::sort(v.begin(), v.end());
+  const double pos = q * double(v.size() - 1);
+  const size_t lo = size_t(pos);
+  const size_t hi = lo + 1 < v.size() ? lo + 1 : lo;
+  return v[lo] + (v[hi] - v[lo]) * (pos - double(lo));
+}
+double median(const std::vector<double>& v) { return quantile(v, 0.5); }
+
+void printEconomyLife(const LifeLog& l, const Prices& pr) {
+  for (int i = 0; i < kEconAgeCount; ++i) {
+    const EconSnap& e = l.econ[i];
+    if (!e.taken) {
+      std::printf("    economy at %d: not reached\n", kEconAges[i]);
+      continue;
+    }
+    std::printf("    economy at %d: wealth %.0f, take-home %.1f/wk (level %d), household net %+.1f/wk (%d members), past year %+.1f/wk\n",
+                kEconAges[i], e.wealth, e.takeHome, e.level, e.householdNet, e.members, e.observed);
+    std::printf("      weeks of wage:");
+    for (int k = 0; k < kItemCount; ++k) {
+      if (e.takeHome > 0) std::printf("  %s %.0f", kItemShort[k], pr.item[k] / e.takeHome);
+      else std::printf("  %s -", kItemShort[k]);
+    }
+    std::printf("   | years of household saving:");
+    for (int k = 0; k < kItemCount; ++k) {
+      if (e.householdNet > 0) std::printf("  %s %.1f", kItemShort[k], pr.item[k] / e.householdNet / double(ih::kWeeksPerYear));
+      else std::printf("  %s -", kItemShort[k]);
+    }
+    std::printf("\n");
+  }
+}
+
+// Years of household saving per item, for a mid-career adult: ages 35 and 45,
+// employed, household saving. Returns the number of samples.
+int midCareerYears(const std::vector<LifeLog>& lives, const Prices& pr, std::vector<double> (&years)[kItemCount]) {
+  int samples = 0;
+  for (const LifeLog& l : lives)
+    for (int i = 1; i <= 2; ++i) {
+      const EconSnap& e = l.econ[i];
+      if (!e.taken || e.takeHome <= 0 || e.householdNet <= 0) continue;
+      ++samples;
+      for (int k = 0; k < kItemCount; ++k) years[k].push_back(pr.item[k] / e.householdNet / double(ih::kWeeksPerYear));
+    }
+  return samples;
+}
+
+// Medians over every life, then Ops' targets for a mid-career adult (ages 35
+// and 45, employed, household saving): an extension (1 room or a 2-room kit)
+// in 0.5-2 years of saving, a lot plus a starter house in 5-15.
+bool printEconomySummary(const std::vector<LifeLog>& lives, const Prices& pr) {
+  std::printf("\nEconomy (GPL-07). Prices from Build (permit fee included):");
+  for (int k = 0; k < kItemCount; ++k) std::printf("  %s %.0f", kItemNames[k], pr.item[k]);
+  std::printf("\n  (lot_price_per_cell %d, room %d, permit_fee %d, kit_discount_pct %d; starter house = %d-room kit, 1 storey)\n",
+              pr.lotPricePerCell, pr.roomCost, pr.permitFee, pr.kitDiscountPct, kStarterRooms);
+  std::printf("%-4s %5s %8s %10s %10s %10s", "age", "lives", "wealth", "take-home", "hh net", "past yr");
+  for (int k = 0; k < kItemCount; ++k) std::printf(" %9s", kItemShort[k]);
+  std::printf("   (medians; items in weeks of take-home wage)\n");
+  for (int i = 0; i < kEconAgeCount; ++i) {
+    std::vector<double> wealth, take, net, obs, weeks[kItemCount];
+    for (const LifeLog& l : lives) {
+      const EconSnap& e = l.econ[i];
+      if (!e.taken) continue;
+      wealth.push_back(e.wealth);
+      take.push_back(e.takeHome);
+      net.push_back(e.householdNet);
+      obs.push_back(e.observed);
+      if (e.takeHome > 0)
+        for (int k = 0; k < kItemCount; ++k) weeks[k].push_back(pr.item[k] / e.takeHome);
+    }
+    std::printf("%-4d %5d %8.0f %10.1f %10.1f %10.1f", kEconAges[i], int(wealth.size()), median(wealth), median(take),
+                median(net), median(obs));
+    for (int k = 0; k < kItemCount; ++k) std::printf(" %9.0f", median(weeks[k]));
+    std::printf("\n");
+  }
+  std::vector<double> years[kItemCount];
+  const int samples = midCareerYears(lives, pr, years);
+  std::printf("Mid-career (ages 35 and 45, employed, %d samples), years of household saving, median [p25-p75]:\n ", samples);
+  for (int k = 0; k < kItemCount; ++k)
+    std::printf("  %s %.2f [%.2f-%.2f]", kItemShort[k], median(years[k]), quantile(years[k], 0.25), quantile(years[k], 0.75));
+  std::printf("\n");
+  if (samples == 0) {
+    std::printf("TARGETS: no mid-career sample\n");
+    return false;
+  }
+  const double ext1 = median(years[kExt1]), kit2 = median(years[kKit2]), lh = median(years[kLotHouse]);
+  const bool extOk = ext1 >= 0.5 && ext1 <= 2.0 && kit2 >= 0.5 && kit2 <= 2.0;
+  const bool lotOk = lh >= 5.0 && lh <= 15.0;
+  std::printf("TARGETS: extension 0.5-2 years (ext1 %.2f, kit2 %.2f) %s; lot + starter house 5-15 years (%.2f) %s\n", ext1,
+              kit2, extOk ? "MET" : "MISSED", lh, lotOk ? "MET" : "MISSED");
+  return extOk && lotOk;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
   uint64_t seedFrom = 1, seedTo = 4;
   int lives = 3;
   std::vector<Style> styles{Style::Lean, Style::Diligent, Style::Slacker, Style::Daredevil};
-  bool quiet = false, check = false;
+  bool quiet = false, check = false, economy = false;
+  std::string buildDir =
+#ifdef IHG_BUILD_DATA_DIR
+      IHG_BUILD_DATA_DIR;
+#else
+      "Data/Build";
+#endif
+  ih::SimConfig simCfg;
   ihg::GameplayConfig cfg = ihg::defaultGameplayConfig();
   for (int i = 1; i < argc; ++i) {
     const std::string a = argv[i];
@@ -304,10 +556,18 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "config: %s\n", err.empty() ? "can't read file" : err.c_str());
         return 2;
       }
-    } else if (a == "--quiet") quiet = true;
+    } else if (a == "--sim-config" && more) {
+      std::string text, err;
+      if (!readFile(argv[++i], text) || !ih::applyConfigJson(text, simCfg, err)) {
+        std::fprintf(stderr, "sim config: %s\n", err.empty() ? "can't read file" : err.c_str());
+        return 2;
+      }
+    } else if (a == "--build-data" && more) buildDir = argv[++i];
+    else if (a == "--economy") economy = true;
+    else if (a == "--quiet") quiet = true;
     else if (a == "--check") check = true;
     else {
-      std::fprintf(stderr, "usage: %s [--seeds A-B] [--lives N] [--style lean|diligent|slacker|daredevil|all] [--config F] [--quiet] [--check]\n", argv[0]);
+      std::fprintf(stderr, "usage: %s [--seeds A-B] [--lives N] [--style lean|diligent|slacker|daredevil|all] [--config F] [--quiet] [--check] [--economy] [--build-data DIR] [--sim-config F]\n", argv[0]);
       return 2;
     }
   }
@@ -315,7 +575,12 @@ int main(int argc, char** argv) {
   const std::string bad = ihg::validate(cfg);
   if (!bad.empty()) { std::fprintf(stderr, "invalid gameplay config: %s\n", bad.c_str()); return 2; }
 
-  const ih::SimConfig simCfg;
+  Prices prices;
+  if (economy) {
+    std::string err;
+    if (!loadPrices(buildDir, prices, err)) { std::fprintf(stderr, "economy: %s\n", err.c_str()); return 2; }
+  }
+  std::vector<LifeLog> econLives;
   const auto& presets = simCfg.pacing.presets;
   const ihg::LifeModel model;
   std::printf("IT'S HISTORY gameplay x sim run - a game by Apoth/TP\n");
@@ -387,6 +652,16 @@ int main(int argc, char** argv) {
           std::printf("  %s %.1f/%.1f", presets[p].name.c_str(), lean.realHours, skip.realHours);
         }
         std::printf("\n");
+        if (economy) printEconomyLife(l, prices);
+      }
+      if (economy) {
+        econLives.insert(econLives.end(), r.lives.begin(), r.lives.end());
+        std::vector<double> years[kItemCount];
+        const int n = midCareerYears(r.lives, prices, years);
+        std::printf("  economy seed %llu, %s: mid-career years of saving (%d samples):", (unsigned long long)seed,
+                    toString(style), n);
+        for (int k = 0; k < kItemCount; ++k) std::printf("  %s %.2f", kItemShort[k], median(years[k]));
+        std::printf("\n");
       }
       for (const LifeLog& l : r.lives)
         for (size_t p = 0; p < presets.size(); ++p)
@@ -414,6 +689,7 @@ int main(int argc, char** argv) {
                 ihg::estimateLife(cfg, model, ih::realSecondsPerSimDay(simCfg, p.name), simCfg.pacing.referenceLifeYears,
                                   ihg::PlayStyle::LeanBack).realHours);
   std::printf("\n");
+  if (economy) printEconomySummary(econLives, prices);
 
   if (check) {
     for (size_t si = 0; si < styles.size(); ++si) {
