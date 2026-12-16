@@ -5,7 +5,8 @@
 namespace iha {
 namespace {
 
-double clamp01(double x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
+// NaN counts as 0.
+double clamp01(double x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 
 double smoothstep(double e0, double e1, double x) {
   const double t = clamp01((x - e0) / (e1 - e0));
@@ -27,6 +28,7 @@ bool equalsNoCase(const char* a, const char* b) {
 } // namespace
 
 double nightAmount(double hour) {
+  if (!std::isfinite(hour)) return 0.0; // a broken clock reads as day
   double h = std::fmod(hour, 24.0);
   if (h < 0) h += 24.0;
   if (h < 12.0) return 1.0 - smoothstep(5.0, 7.0, h); // dawn
@@ -34,6 +36,7 @@ double nightAmount(double hour) {
 }
 
 double decayMix(double townUpkeep, int population) {
+  if (!std::isfinite(townUpkeep)) townUpkeep = 1.0; // unknown upkeep reads as kept
   // Same 100..5 ramp the per-building layers use (decayAmountForCondition).
   const double worn = clamp01((100.0 - clamp01(townUpkeep) * 100.0) / 95.0);
   // The street empties below ~150 people and is a ghost town by 35.
@@ -66,6 +69,9 @@ BedMix bedMix(const DirectorInput& in) {
 }
 
 double approach(double current, double target, double dtSeconds, double seconds) {
+  if (!std::isfinite(target)) return std::isfinite(current) ? current : 0.0;
+  if (!std::isfinite(current)) return target;
+  if (!std::isfinite(dtSeconds) || !std::isfinite(seconds)) return current;
   if (seconds <= 0 || dtSeconds <= 0) return seconds <= 0 ? target : current;
   const double step = dtSeconds / seconds;
   if (target > current) return current + step >= target ? target : current + step;
