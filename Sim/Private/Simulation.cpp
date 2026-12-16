@@ -133,7 +133,7 @@ bool PlayerApi::spend() {
 }
 
 static bool validTarget(World& w, PersonId self, PersonId t) {
-  return t != kNone && t != self && t < PersonId(w.people.size()) && w.person(t).alive();
+  return t >= 0 && t != self && t < PersonId(w.people.size()) && w.person(t).alive(); // QA-01: any negative id
 }
 
 bool PlayerApi::befriend(PersonId t) {
@@ -267,7 +267,10 @@ RecordId PlayerApi::writeDeadLetter(const std::string& text, int deliverYear) {
                    [&](FactId a, FactId b) { return w.fact(a).significance > w.fact(b).significance; });
   if (facts.size() > 20) facts.resize(20);
   const RecordId r = w.addRecord(RecordKind::DeadLetter, me.id, me.id, w.townHall, text, facts);
-  w.record(r).deliverOn = (deliverYear - w.cfg.town.startYear) * kDaysPerYear;
+  // QA-04: clamp first, so a huge year can't overflow into a day in the past.
+  const int64_t first = w.cfg.town.startYear, last = first + w.cfg.knowledge.deadLetterMaxYears;
+  const int64_t year = std::min<int64_t>(std::max<int64_t>(deliverYear, first), last);
+  w.record(r).deliverOn = Day((year - first) * kDaysPerYear);
   w.record(r).addressedSoul = w.playerSoul;
   return r;
 }
@@ -395,11 +398,18 @@ bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn
   if (!alive() || f < 0 || f >= FactId(w.facts.size()) || canDiscuss(f)) return false; // using what you know is fine
   const Soul& s = w.soul(w.playerSoul);
   if (!std::binary_search(s.pastLifeFacts.begin(), s.pastLifeFacts.end(), f)) return false;
+  // QA-03: a slip is an action like any other.
+  if (!spend()) return false;
   Person& me = self();
+  // QA-02: each witness counts once (and never yourself).
   std::vector<PersonId> witnesses;
   for (PersonId v : witnessesIn)
-    if (validTarget(w, me.id, v)) witnesses.push_back(v);
-  me.uncanny += w.cfg.knowledge.slipWitnessSuspicion * double(std::max<size_t>(1, witnesses.size()));
+    if (validTarget(w, me.id, v) && std::find(witnesses.begin(), witnesses.end(), v) == witnesses.end())
+      witnesses.push_back(v);
+  // A crowd doesn't make one slip stranger than a few people would.
+  const size_t counted = std::min<size_t>(std::max<size_t>(1, witnesses.size()),
+                                          size_t(std::max(1, w.cfg.knowledge.slipMaxWitnessesCounted)));
+  me.uncanny += w.cfg.knowledge.slipWitnessSuspicion * double(counted);
   const FactId slip = w.addFact(FactKind::Slip, 0.5, w.nameOf(me.id) + " knew something they had no way of knowing",
                                 {me.id}, w.playerSoul);
   w.witness(slip, witnesses);
