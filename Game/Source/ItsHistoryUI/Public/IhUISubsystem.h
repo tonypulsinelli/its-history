@@ -136,6 +136,11 @@ public:
 	void StartNewRun(EIHLifePreset LifeLength, int32 Seed = 0);
 
 	// Townspeople talking right now and the player's person id (UI-15 bubbles).
+	// Shot runs (console ih.ui.moments hold|release): gameplay cards stay queued
+	// (the bridge parks them, Gameplay's moment stays open) and HUD toasts are not
+	// shown, so town shots aren't covered. Never used in play.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Debug") void SetMomentsHeld(bool bHold);
+	UFUNCTION(BlueprintPure, Category = "It's History|Debug") bool AreMomentsHeld() const { return bMomentsHeld; }
 	void GetSpeakingNow(TArray<FIhSpeakingNow>& Out);
 	int32 GetPlayerPersonId() const;
 
@@ -514,6 +519,8 @@ private:
 	void SetMenuCover(bool bCover);
 	FTSTicker::FDelegateHandle MenuCoverTicker;
 	bool bMenuCover = false;
+	// ih.ui.moments hold (shot runs): gameplay cards wait in the queue, HUD toasts stay hidden.
+	bool bMomentsHeld = false;
 	ESlateVisibility CoveredLayerVisibility[3] = { ESlateVisibility::Visible, ESlateVisibility::Visible, ESlateVisibility::Visible };
 	// OpenScreen covers at once; the poll may not uncover before this (CommonUI's transition).
 	double MenuCoverHoldUntil = 0.0;
