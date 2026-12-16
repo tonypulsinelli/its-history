@@ -91,9 +91,16 @@ with tempfile.TemporaryDirectory() as t:
     n, prob = M.copy_tree(src, dst, False)
     check(n == 2 and prob == "" and sorted(os.listdir(os.path.join(dst, "Characters"))) == ["A.uasset", "A.uexp"], "copies only asset files")
     n, prob = M.copy_tree(src, dst, False)
-    check(n == 0 and "ITH_ANM_OVERWRITE" in prob, "refuses to overwrite")
-    n, prob = M.copy_tree(src, dst, True)
-    check(n == 2, "overwrite when asked")
+    check(n == 0 and prob == "", "identical files are skipped")
+    open(os.path.join(src, "Characters", "A.uasset"), "w").write("changed")
+    open(os.path.join(src, "Characters", "B.uasset"), "w").write("new")
+    rep = {}
+    n, prob = M.copy_tree(src, dst, False, rep)
+    check(n == 1 and "ITH_ANM_OVERWRITE" in prob and rep["kept_different"] == ["Characters/A.uasset"],
+          "new files copy, changed ones are kept without overwrite: %s %s %s" % (n, prob, rep))
+    rep = {}
+    n, prob = M.copy_tree(src, dst, True, rep)
+    check(n == 1 and prob == "" and rep["replaced"] == ["Characters/A.uasset"], "overwrite replaces and lists: %s" % rep)
     n, prob = M.copy_tree(os.path.join(t, "missing"), dst, True)
     check(n == 0 and "does not exist" in prob, "missing source")
     up = os.path.join(t, "G.uproject")
