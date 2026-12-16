@@ -1,0 +1,220 @@
+"""Builds the VFX studio's materials in /Game/ItsHistory/VFX/Materials (It's History,
+a game by Apoth/TP). Run through the PC runner: Game/Scripts/ith_vfx_build.py.
+
+  M_ITH_VfxLit       leaves, petals: masked, two-sided, lit by the scene.
+  M_ITH_VfxSoft      rain, snow, dust, fluff, fireflies, fog wisps, embers, chimney
+                     smoke: translucent, unlit, soft round falloff.
+  M_ITH_EchoOverlay  the Echo amber rim on past-life people and houses (overlay
+                     material: translucent, unlit, fresnel rim, breathing set by C++).
+
+Particle materials read per-instance custom data written by AIHVfxDirector:
+  0 r, 1 g, 2 b (sRGB->linear colour), 3 alpha, 4 emissive.
+Echo overlay parameters: EchoIntensity, EchoRim (scalars), EchoColour (vector).
+
+Everything is built from engine expressions only: no textures, no third-party
+assets, so there is nothing to license (SourceArt/VFX/LICENSES.md).
+Rebuilds a material from scratch if it already exists, so re-running is safe.
+
+*** UNTESTED IN UE until the PC runner logs a pass.
+"""
+import os
+
+import unreal
+
+DEST = "/Game/ItsHistory/VFX/Materials"
+REPORT = []
+
+
+def log(msg):
+    unreal.log("[ITH VFX] " + msg)
+    REPORT.append(msg)
+
+
+class Graph:
+    """Small graph builder over MaterialEditingLibrary (same shape as World art's)."""
+
+    def __init__(self, mat):
+        self.mat, self.mel, self.n = mat, unreal.MaterialEditingLibrary, 0
+
+    def node(self, cls, **props):
+        self.n += 1
+        e = self.mel.create_material_expression(self.mat, cls, -1400 + 240 * (self.n % 6), -600 + 140 * (self.n // 6))
+        for k, v in props.items():
+            e.set_editor_property(k, v)
+        return e
+
+    def link(self, src, dst, pin, out=""):
+        if isinstance(src, (int, float)):
+            src = self.const(src)
+        self.mel.connect_material_expressions(src, out, dst, pin)
+
+    def const(self, v):
+        return self.node(unreal.MaterialExpressionConstant, r=float(v))
+
+    def custom(self, index):
+        return self.node(unreal.MaterialExpressionPerInstanceCustomData, data_index=index)
+
+    def scalar(self, name, default):
+        return self.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=float(default))
+
+    def vector(self, name, colour):
+        return self.node(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=colour)
+
+    def _bin(self, cls, a, b):
+        e = self.node(cls)
+        self.link(a, e, "A")
+        self.link(b, e, "B")
+        return e
+
+    def add(self, a, b): return self._bin(unreal.MaterialExpressionAdd, a, b)
+    def sub(self, a, b): return self._bin(unreal.MaterialExpressionSubtract, a, b)
+    def mul(self, a, b): return self._bin(unreal.MaterialExpressionMultiply, a, b)
+
+    def one(self, cls, x):
+        e = self.node(cls)
+        self.link(x, e, "")
+        return e
+
+    def sat(self, x): return self.one(unreal.MaterialExpressionSaturate, x)
+    def one_minus(self, x): return self.one(unreal.MaterialExpressionOneMinus, x)
+
+    def append3(self, r, g, b):
+        rg = self.node(unreal.MaterialExpressionAppendVector)
+        self.link(r, rg, "A")
+        self.link(g, rg, "B")
+        rgb = self.node(unreal.MaterialExpressionAppendVector)
+        self.link(rg, rgb, "A")
+        self.link(b, rgb, "B")
+        return rgb
+
+    def radial(self, power):
+        """1 at the quad centre, 0 at the edge circle, raised to `power` (soft disc)."""
+        uv = self.node(unreal.MaterialExpressionTextureCoordinate)
+        centre = self.node(unreal.MaterialExpressionConstant2Vector, r=0.5, g=0.5)
+        d = self.node(unreal.MaterialExpressionDistance)
+        self.link(uv, d, "A")
+        self.link(centre, d, "B")
+        disc = self.sat(self.one_minus(self.mul(d, 2.0)))
+        p = self.node(unreal.MaterialExpressionPower, const_exponent=float(power))
+        self.link(disc, p, "Base")
+        return p
+
+    def out(self, src, prop):
+        return self.mel.connect_material_property(src, "", prop)
+
+
+def fresh_material(name):
+    path = DEST + "/" + name
+    if unreal.EditorAssetLibrary.does_asset_exist(path):
+        unreal.EditorAssetLibrary.delete_asset(path)
+    tools = unreal.AssetToolsHelpers.get_asset_tools()
+    mat = tools.create_asset(name, DEST, unreal.Material, unreal.MaterialFactoryNew())
+    if not mat:
+        raise RuntimeError("could not create " + path)
+    return mat
+
+
+def instance_colour(g):
+    return g.append3(g.custom(0), g.custom(1), g.custom(2))
+
+
+def build_lit():
+    mat = fresh_material("M_ITH_VfxLit")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    mat.set_editor_property("opacity_mask_clip_value", 0.33)
+    g = Graph(mat)
+    MP = unreal.MaterialProperty
+    colour = instance_colour(g)
+    ok = [
+        g.out(colour, MP.MP_BASE_COLOR),
+        g.out(g.const(0.75), MP.MP_ROUGHNESS),
+        # Leaf/petal outline: a soft disc squashed by the quad scale reads as an oval.
+        g.out(g.mul(g.radial(0.6), g.custom(3)), MP.MP_OPACITY_MASK),
+        g.out(g.mul(colour, g.custom(4)), MP.MP_EMISSIVE_COLOR),
+        # Thin leaves let light through.
+        g.out(g.mul(colour, 0.35), MP.MP_SUBSURFACE_COLOR),
+    ]
+    unreal.MaterialEditingLibrary.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    log("M_ITH_VfxLit built, links ok=%s" % all(ok))
+    return all(ok)
+
+
+def build_soft():
+    mat = fresh_material("M_ITH_VfxSoft")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("used_with_instanced_static_meshes", True)
+    g = Graph(mat)
+    MP = unreal.MaterialProperty
+    colour = instance_colour(g)
+    # Unlit: a little of the colour always shows, emissive pushes it past 1 for glows.
+    glow = g.mul(colour, g.add(0.85, g.custom(4)))
+    # Soft particles: fade where the quad meets opaque geometry, so smoke and fog
+    # never show a hard line against walls and the ground.
+    depth_fade = g.node(unreal.MaterialExpressionDepthFade, fade_distance_default=60.0)
+    opacity = g.mul(g.mul(g.radial(1.6), g.custom(3)), 1.0)
+    g.link(opacity, depth_fade, "Opacity")
+    ok = [g.out(glow, MP.MP_EMISSIVE_COLOR), g.out(depth_fade, MP.MP_OPACITY)]
+    unreal.MaterialEditingLibrary.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    log("M_ITH_VfxSoft built, links ok=%s" % all(ok))
+    return all(ok)
+
+
+def build_echo():
+    mat = fresh_material("M_ITH_EchoOverlay")
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    mat.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    mat.set_editor_property("used_with_skeletal_mesh", True)
+    mat.set_editor_property("used_with_static_lighting", False)
+    g = Graph(mat)
+    MP = unreal.MaterialProperty
+    intensity = g.scalar("EchoIntensity", 0.0)
+    rim = g.scalar("EchoRim", 0.22)
+    amber = g.vector("EchoColour", unreal.LinearColor(0.807, 0.366, 0.046, 1.0))  # #E8A33D linear
+    # Fresnel rim: exponent shrinks as the rim widens (rim 0.1 -> 8, 0.4 -> 2).
+    fres = g.node(unreal.MaterialExpressionFresnel, base_reflect_fraction=0.0)
+    expo = g.node(unreal.MaterialExpressionDivide)
+    g.link(0.8, expo, "A")
+    g.link(rim, expo, "B")
+    g.link(expo, fres, "ExponentIn")
+    edge = g.mul(fres, intensity)
+    ok = [
+        g.out(g.mul(amber, g.mul(edge, 4.0)), MP.MP_EMISSIVE_COLOR),
+        g.out(g.sat(g.mul(edge, 0.9)), MP.MP_OPACITY),
+    ]
+    unreal.MaterialEditingLibrary.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_loaded_asset(mat)
+    log("M_ITH_EchoOverlay built, links ok=%s" % all(ok))
+    return all(ok)
+
+
+def write_report(ok):
+    out = os.environ.get("ITH_RUNNER_OUT")
+    if not out:
+        return
+    folder = os.path.join(out, "VFX")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "vfx_build.txt"), "w", encoding="utf-8") as f:
+        f.write("VFX materials %s\n" % ("OK" if ok else "FAILED"))
+        f.write("\n".join(REPORT) + "\n")
+
+
+def main():
+    del REPORT[:]
+    unreal.EditorAssetLibrary.make_directory(DEST)
+    results = []
+    for step in (build_lit, build_soft, build_echo):
+        try:
+            results.append(step())
+        except Exception as e:  # report every step, keep going
+            log("%s FAILED: %s" % (step.__name__, e))
+            results.append(False)
+    ok = all(results)
+    log("VFX build %s" % ("OK" if ok else "FAILED"))
+    write_report(ok)

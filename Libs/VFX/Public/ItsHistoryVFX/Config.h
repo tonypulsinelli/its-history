@@ -1,0 +1,151 @@
+// Every tunable number the VFX studio uses. Data/VFX/vfx.json is a dump of
+// these defaults (its_history_vfx_tool --dump-config); a test byte-compares
+// the two, so change a value here and regenerate the JSON in the same PR.
+//
+// Units: centimetres, seconds, counts. Colours are sRGB hex strings taken from
+// Data/World/art_tokens.json (a test checks they still match the tokens).
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace ihv {
+
+// The ambient particle kinds. Order is the order of Ambient::fields and of
+// the UE module's instanced fields; append only.
+enum class Kind : int {
+  Leaves = 0,   // autumn leaves tumbling down (art tokens foliage.autumn_a/b/c)
+  Petals,       // spring blossom petals
+  Fluff,        // summer seed fluff and pollen, drifting in sun
+  Fireflies,    // summer nights, calm and dry
+  Rain,         // streaks, tilted by wind
+  Snow,         // flakes, slow and swaying
+  Dust,         // sunbeam motes; thicker in a run-down town
+  FogWisps,     // low, slow, large soft sheets in fog
+  Embers,       // Echo amber embers rising: time-skip and strong echoes. Never ambient (baseline 0).
+  Count
+};
+constexpr int kKindCount = int(Kind::Count);
+const char* kindName(Kind k);
+
+// One particle field: a box of particles that wraps around the camera, each
+// particle's position a pure function of (seed, index, time). No state, so
+// any frame can be evaluated on its own and replays look the same.
+struct FieldDef {
+  std::string id;
+  int maxCount = 0;          // particles at intensity 1, quality Epic
+  double boxXY = 4000.0;     // box side around the camera, cm
+  double boxZ = 1500.0;      // box height, cm
+  double boxZOffset = -200.0;// box bottom relative to camera z, cm
+  double fallSpeed = 0.0;    // cm/s downward (negative rises)
+  double fallJitter = 0.0;   // 0..1 per-particle speed spread
+  double windCarry = 0.0;    // cm/s of drift at wind 1
+  double swayAmp = 0.0;      // cm, side-to-side sway
+  double swayHz = 0.0;       // sways per second
+  double spinHz = 0.0;       // tumbles per second (leaves, petals)
+  double size = 1.0;         // UE scale of the unit quad (1 = 100 cm)
+  double sizeJitter = 0.0;   // 0..1
+  double stretch = 1.0;      // length / width along velocity (rain streaks)
+  double alpha = 1.0;        // opacity at intensity 1
+  double emissive = 0.0;     // 0 lit by the scene, >0 glows (fireflies)
+  double blinkHz = 0.0;      // brightness blink (fireflies), 0 = steady
+  std::vector<std::string> colours; // picked per particle
+};
+
+// When a field is on, from season, hour and weather. Every factor is 0..1 and
+// they multiply.
+struct FieldRule {
+  // Season bump: peak position on the 0..4 season wheel and half-width.
+  // width <= 0 means "every season".
+  double seasonPeak = 0.0;
+  double seasonWidth = 0.0;
+  // Time of day: 0 = any, 1 = day only (fades with night), -1 = night only.
+  int daylight = 0;
+  double rainKill = 0.0;     // intensity *= 1 - rainKill * rain
+  double snowKill = 0.0;
+  double windBoost = 0.0;    // intensity *= 1 - windBoost + windBoost * wind (gusts shake leaves loose)
+  double windKill = 0.0;     // intensity *= 1 - windKill * wind (fireflies hide in wind)
+  double baseline = 1.0;     // intensity before weather when in season
+  double upkeepBoost = 0.0;  // intensity *= 1 + upkeepBoost * (1 - upkeep) (dust in a neglected town)
+  // Weather drivers: if set, intensity also multiplies by that weather amount.
+  bool byRain = false;
+  bool bySnow = false;
+  bool byFog = false;
+};
+
+struct Quality {
+  // Count multiplier per quality level Low, Medium, High, Epic.
+  double scale[4] = {0.2, 0.45, 0.75, 1.0};
+  // Hard ceiling on all ambient particles together at Epic; lower levels scale it.
+  int budget = 9000;
+};
+
+// Echo glow: the amber rim on things from the player's past lives. Player-only
+// by design (UI token rule: the only UI colour allowed in the world).
+struct EchoDef {
+  std::string colour = "#E8A33D"; // art_tokens ui.echo_amber
+  double minStrength = 10.0;      // Echo::strength below this shows nothing
+  double minIntensity = 0.18;     // at minStrength
+  double maxIntensity = 0.85;     // at strength 100
+  double nearCm = 400.0;          // full strength within this distance
+  double farCm = 3500.0;          // gone beyond this distance
+  double periodSec = 3.6;         // one slow breath
+  double pulseDepth = 0.35;       // 0 steady .. 1 fully off at the low point
+  double rimWidth = 0.22;         // fresnel width at full intensity (material param)
+  double revealSec = 2.4;         // first sighting: bloom in over this long
+  double revealOvershoot = 0.4;   // brief extra brightness on first sighting
+  double strongAt = 60.0;         // matches UI's kStrongBuildEcho: strong echoes shed motes
+  double motesPerSec = 3.0;       // amber motes rising off a strong echo at strength 100
+  double moteRiseCmPerSec = 18.0;
+  // Per kind intensity scale: person, building, record, headstone, built piece.
+  double kindScale[5] = {1.0, 0.55, 0.9, 1.0, 0.7};
+};
+
+// Chimney smoke on occupied homes.
+struct SmokeDef {
+  std::string colourClean = "#D9D3C3"; // art_tokens decay.bleach_target: pale wood smoke
+  std::string colourSoot = "#2F2C29";  // art_tokens decay.soot: a neglected stove
+  double fireplaceShare = 0.7;         // share of homes that burn wood at all (stable per building)
+  double seasonUse[4] = {0.25, 0.0, 0.55, 1.0}; // spring, summer, autumn, winter
+  double morningPeak = 7.5, eveningPeak = 18.5, peakWidthHours = 2.5;
+  double offPeak = 0.35;               // share of peak burning outside the peaks
+  double nightUse = 0.5;               // banked fire overnight (winter only, scaled by season use)
+  double puffsPerSec = 6.0;            // at use 1
+  double riseCmPerSec = 120.0;
+  double rainDamp = 0.5;               // rise and spread reduced in rain
+  double windLeanCmPerSec = 260.0;     // horizontal drift at wind 1
+  double sootBelowCondition = 45.0;    // condition below this darkens smoke toward soot
+  double puffLifeSec = 7.0;            // each puff lives this long
+  int maxPuffs = 24;                   // per chimney, at Epic
+  double puffStartScale = 0.35;        // quad scale at birth (1 = 1 m)
+  double puffEndScale = 2.8;           // and at death
+  double puffAlpha = 0.45;             // peak opacity
+};
+
+// Particle layer during the time-skip. Cinematics owns the sequence and hands
+// us one frame of numbers (FIHSkipFrame); this turns them into particle levels.
+struct TimeSkipDef {
+  double ambientBoost = 1.6;     // field counts at the height of the years roll
+  double seasonBlur = 0.25;      // how far each field's season bump widens while racing
+  double dustPeak = 0.8;         // dust motes at mid-roll ("the air of years")
+  std::string emberColour = "#E8A33D";
+  int emberCount = 240;          // amber embers rising off the old life, at EchoWeight 1
+  double emberRiseCmPerSec = 60.0;
+  double loopEmberScale = 1.4;   // a causal loop (GapYears 0) glows brighter: no years roll
+};
+
+struct Config {
+  Quality quality;
+  std::vector<FieldDef> fields;  // kKindCount entries, in Kind order
+  std::vector<FieldRule> rules;  // kKindCount entries, in Kind order
+  EchoDef echo;
+  SmokeDef smoke;
+  TimeSkipDef timeSkip;
+};
+
+const Config& defaultConfig();
+
+// The config as JSON (stable formatting, ends with a newline).
+std::string dumpConfig(const Config& c);
+
+} // namespace ihv

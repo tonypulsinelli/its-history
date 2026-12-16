@@ -1,0 +1,92 @@
+# VFX studio
+
+*It's History*, a game by **Apoth/TP**.
+
+Weather and season particles, chimney smoke, the Echo amber glow on things
+from your past lives, and the particle layer of the time-skip. The look is
+"Lived-in Real": subtle and immersive. Effects should feel like air and
+weather, never like a game's power-ups. Echo amber `#E8A33D` is the only UI
+colour allowed in the world, and only the player sees it.
+
+Folder ownership is in [STUDIOS.md](../STUDIOS.md) (row "VFX").
+
+## Who decides what
+
+| Thing | Owner | VFX reads |
+|---|---|---|
+| Weather state (when it rains, how hard, wind) | Lighting, `Libs/Lighting` (`ihl::LightState`), UE `FIHLightState` | rain, snow, fog, wind, windDirDeg, season |
+| Time-skip sequence (camera, timing, grade) | Cinematics, `UIHCinematicsSubsystem::OnSkipFrame(FIHSkipFrame)` | SequenceAlpha, YearsProgress, GapYears, SeasonPhase, EchoWeight, Fade, bLoop, bRunEnd |
+| Echo colour and the player-only rule | UI tokens (`Data/World/art_tokens.json` `ui.echo_amber`) | the hex, checked by a test |
+| Leaf, snow, soot colours | World art tokens | the hex, checked by a test |
+| Which people and houses are echoes | the sim (`bRemembersPastSelf`, `bDescendantOfPastSelf`, `bPastLifeHome`) | flags, mapped to a strength |
+
+VFX never decides weather and never changes a life's outcome: everything here
+is a pure function of the moment, so replays look the same.
+
+## What's here
+
+| Path | What it is |
+|---|---|
+| `Libs/VFX/Public/ItsHistoryVFX/Effects.h` | `evaluateAmbient` (which fields, how many), `evaluateField` (stateless particles around the camera), `evaluateEcho`, `evaluateSmoke` + `smokePuffs`, `evaluateTimeSkip` |
+| `Libs/VFX/Public/ItsHistoryVFX/Config.h` | every tunable; `Data/VFX/vfx.json` is its dump (a test byte-compares) |
+| `Libs/VFX/Public/ItsHistoryVFX/Math.h` | deterministic sin/cos/sqrt/hash, no `<cmath>` |
+| `Libs/VFX/Tests/VfxTests.cpp` | 12 tests; `its_history_vfx_tests [filter]` |
+| `Libs/VFX/Tools/VfxTool.cpp` | `--dump-config`, `--year` (a year of particle counts), `--golden` (GCC, Clang and MSVC must print the same value; ctest checks it) |
+| `Game/Source/ItsHistoryVFX/` | `AIHVfxDirector` (draws it all), `UIHVfxSubsystem` (spawns it in game worlds) |
+| `SourceArt/VFX/Editor/ith_vfx_materials.py` | builds the three materials; runner entry `Game/Scripts/ith_vfx_build.py` |
+
+## Fields
+
+Particle kinds, in order: leaves, petals, fluff, fireflies, rain, snow, dust,
+fog wisps, embers. Each lives in a box that wraps around the camera. A
+particle's position is a pure function of (seed, index, time), so there is no
+simulation state, nothing to save, and a paused game freezes them. Counts come
+from season bumps on a 0..4 season wheel, time of day and weather, times the
+quality level, under one shared budget (9,000 at Epic).
+
+| Kind | When |
+|---|---|
+| Leaves | autumn, more in gusts, fewer in rain |
+| Petals | early spring |
+| Fluff | summer days, dry |
+| Fireflies | summer nights, calm and dry |
+| Rain, snow, fog wisps | Lighting's rain, snow, fog |
+| Dust | sunny days; up to 2.5x thicker in a run-down town |
+| Embers | Echo amber, only in the time-skip (and later strong echoes) |
+
+## Echo glow
+
+An overlay material on the meshes of echo people and houses: an amber
+fresnel rim that breathes on a 3.6 s cycle, desynced per object, fades out
+past 35 m, and blooms in with a brief overshoot the first time the player
+comes near. Reduce Motion holds it steady and drops motes and half the
+embers. Houses glow softer than people (they are big).
+
+## Chimney smoke
+
+About 70% of houses burn wood (stable per building). Occupied ones smoke
+by season (none in summer, most in winter), peaking at breakfast and supper,
+banked overnight. Neglected stoves (condition under 45) smoke darker and
+more. Rain flattens it, wind leans it. Art kits mark the flue with a scene
+component tagged `Chimney`; otherwise the director uses the top of the
+actor's bounds.
+
+## Time-skip layer
+
+Cinematics drives it. While the years roll, seasons race past (leaves, snow,
+blossom from `SeasonPhase`), every field thickens up to 1.6x, dust peaks mid
+roll, and amber embers rise off the old life, following `EchoWeight`. A
+causal loop has no years roll and glows brighter; when the run ends there
+are no embers: the light goes out.
+
+## Console variables
+
+`ih.vfx.Enable`, and stand-ins until Lighting's module lands (also for shots):
+`ih.vfx.Rain`, `ih.vfx.Snow`, `ih.vfx.Fog`, `ih.vfx.Wind`, `ih.vfx.WindDir`,
+`ih.vfx.Season` (negative = off).
+
+## Cards
+
+VFX-01 season particles + Echo glow (this), VFX-02 weather particles on
+Lighting's state, VFX-03 chimney smoke and dust look-dev with real
+textures, VFX-04 time-skip binding to Cinematics, VFX-05 PC proof shots.
