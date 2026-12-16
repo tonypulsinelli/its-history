@@ -17,7 +17,7 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **Characters** | `Game/Content/ItsHistory/Characters/`, `SourceArt/Characters/`, `Libs/Characters/`, `Data/Characters/` | `Sim/Public/`, `Data/` |
 | **UI** | `Game/Content/ItsHistory/UI/`, `Game/Source/ItsHistoryUI/`, `SourceArt/UI/`, `Libs/UI/` | `Sim/Public/`, `Data/` |
 | **Narrative / content** | `Data/Narrative/` (JSON the sim and UE both read), `Game/Content/ItsHistory/Narrative/` | `Sim/Public/` |
-| **Audio** | `Game/Content/ItsHistory/Audio/`, `SourceArt/Audio/`, `Libs/Audio/`, `Data/Audio/` | `Sim/Public/`, `Data/` |
+| **Audio** | `Game/Content/ItsHistory/Audio/`, `Game/Source/ItsHistoryAudio/`, `SourceArt/Audio/`, `Libs/Audio/`, `Data/Audio/` | `Sim/Public/`, `Data/` |
 | **NPC life** — townsfolk routines, navigation, crowds | `Game/Content/ItsHistory/NPC/`, `Game/Source/ItsHistoryNPC/`, `SourceArt/NPC/`, `Libs/NPC/`, `Data/NPC/` | `Sim/Public/`, `Data/` |
 | **Town** — level design: Marrow Falls town plan, lots, PCG town generator, landmarks | `Game/Content/ItsHistory/Town/` (district Level Instances, PCG graphs), `Game/Source/ItsHistoryTown/` (thin lot reader, built with Slice), `SourceArt/Town/`, `Libs/Town/`, `Data/Town/` (town plan, `lots.json`) | `Data/World/`, World art's kit |
 | **Animation** — shippable free animations, MetaHuman retargets incl. child bands, locomotion | `Game/Content/ItsHistory/Animation/`, `Game/Source/ItsHistoryAnimation/` (UIHAnimRouter, built with Slice), `SourceArt/Animation/`, `Libs/Animation/` (anim router), `Data/Animation/` (`anim_sets.json`), runner entries `Game/Scripts/ith_anim_*.py` | Characters' bodies and skeletons |

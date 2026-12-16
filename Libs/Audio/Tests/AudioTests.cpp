@@ -1,10 +1,13 @@
 // Small self-contained tests for the audio core.
 // Run: cmake -S Libs/Audio -B build/audio && cmake --build build/audio && ctest --test-dir build/audio
 #include "ItsHistoryAudio/AudioState.h"
+#include "ItsHistoryAudio/Director.h"
 #include "ItsHistoryAudio/Motif.h"
 
+#include <cmath>
 #include <cstdio>
 #include <set>
+#include <string>
 
 using namespace iha;
 
@@ -150,6 +153,71 @@ static void ambienceFollowsTheTown() {
   CHECK(computeParams(thriving, Mood::Calm).miniature == 0.0);
 }
 
+static bool near(double a, double b, double eps = 1e-9) { return std::fabs(a - b) < eps; }
+
+static void directorBeds() {
+  // Day and night, with smooth twilight.
+  CHECK(nightAmount(12) == 0.0 && nightAmount(0) == 1.0 && nightAmount(23) == 1.0);
+  CHECK(nightAmount(6) > 0.0 && nightAmount(6) < 1.0 && nightAmount(20) > 0.0 && nightAmount(20) < 1.0);
+  CHECK(nightAmount(36) == nightAmount(12) && nightAmount(-1) == nightAmount(23));
+  // Thriving vs decayed: worn buildings or an emptied town.
+  CHECK(decayMix(1.0, 250) == 0.0);
+  CHECK(decayMix(0.05, 250) == 1.0);
+  CHECK(decayMix(1.0, 20) == 1.0);
+  CHECK(decayMix(0.6, 250) > 0.3 && decayMix(0.6, 250) < 0.5);
+  // Equal power: the street keeps its loudness through both crossfades.
+  for (double hour : {3.0, 6.0, 12.0, 20.0})
+    for (double upkeep : {1.0, 0.7, 0.4, 0.1}) {
+      DirectorInput in; in.phase = Phase::Living; in.hour = hour; in.townUpkeep = upkeep; in.population = 200;
+      BedMix m = bedMix(in);
+      double power = m.thrivingDay * m.thrivingDay + m.thrivingNight * m.thrivingNight +
+                     m.decayedDay * m.decayedDay + m.decayedNight * m.decayedNight;
+      CHECK(near(power, 1.0, 1e-6));
+      CHECK(m.stageMusic == 1.0 && m.timeSkipMusic == 0.0);
+    }
+  DirectorInput in; in.hour = 12; in.townUpkeep = 1; in.population = 200;
+  in.phase = Phase::Living; in.paused = true; CHECK(bedMix(in).stageMusic == 0.6 && bedMix(in).thrivingDay == 1.0);
+  in.paused = false;
+  in.phase = Phase::Dying;    CHECK(bedMix(in).stageMusic == 0.0 && near(bedMix(in).thrivingDay, 0.5));
+  in.phase = Phase::TimeSkip; CHECK(bedMix(in).thrivingDay == 0.0 && bedMix(in).timeSkipMusic == 1.0);
+  in.phase = Phase::Reborn;   CHECK(bedMix(in).stageMusic == 0.0 && bedMix(in).thrivingDay == 1.0);
+  in.phase = Phase::Ended;    CHECK(bedMix(in).thrivingDay == 0.0 && bedMix(in).stageMusic == 0.0);
+  // Slew.
+  CHECK(near(approach(0, 1, 1, 4), 0.25) && approach(0.9, 1, 1, 4) == 1.0);
+  CHECK(near(approach(1, 0, 0.5, 2), 0.75) && approach(0.1, 0, 1, 2) == 0.0);
+  CHECK(approach(0.3, 1, 0.1, 0) == 1.0 && approach(0.3, 1, 0, 2) == 0.3);
+}
+
+static void footsteps() {
+  CHECK(surfaceFromName("grass") == Surface::Grass && surfaceFromName("GRAVEL") == Surface::Gravel);
+  CHECK(surfaceFromName("Asphalt") == Surface::Concrete && surfaceFromName("Planks") == Surface::Wood);
+  CHECK(surfaceFromName("Dirt") == Surface::Grass && surfaceFromName("lava") == Surface::Concrete);
+  CHECK(surfaceFromName(nullptr) == Surface::Concrete);
+  CHECK(surfaceFromName("PM_Grass") == Surface::Grass && surfaceFromName("pm_wood") == Surface::Wood);
+  CHECK(surfaceFromName("P") == Surface::Concrete && surfaceFromName("") == Surface::Concrete);
+  { // Interleaved surfaces never repeat per surface either.
+    FootstepPicker p(7); int lastG = 0, lastW = 0, rep = 0;
+    for (int i = 0; i < 100; ++i) { int g = p.next(Surface::Grass), w = p.next(Surface::Wood);
+      if (g == lastG || w == lastW) ++rep; lastG = g; lastW = w; }
+    CHECK(rep == 0);
+  }
+  CHECK(std::string(surfaceName(Surface::Wood)) == "Wood");
+  FootstepPicker a(1234), b(1234);
+  std::set<int> seen;
+  int prev = 0, repeats = 0, differ = 0;
+  for (int i = 0; i < 200; ++i) {
+    int x = a.next(Surface::Wood), y = b.next(Surface::Wood);
+    CHECK(x >= 1 && x <= kFootstepVariations);
+    if (x != y) ++differ;
+    if (x == prev) ++repeats;
+    prev = x; seen.insert(x);
+  }
+  CHECK(differ == 0 && repeats == 0 && int(seen.size()) == kFootstepVariations);
+  FootstepPicker c(99); int fromC = 0; for (int i = 0; i < 8; ++i) fromC = fromC * 5 + c.next(Surface::Grass);
+  FootstepPicker d(1234); int fromD = 0; for (int i = 0; i < 8; ++i) fromD = fromD * 5 + d.next(Surface::Grass);
+  CHECK(fromC != fromD); // seeds matter
+}
+
 int main() {
   headIsInvariant();
   tailsFillOneBar();
@@ -161,6 +229,8 @@ int main() {
   tapeAgesAndTimeSkipScales();
   moodHysteresis();
   ambienceFollowsTheTown();
+  directorBeds();
+  footsteps();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

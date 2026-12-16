@@ -1,0 +1,121 @@
+// It's History, a game by Apoth/TP. Audio studio (card AUD-03).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/GameInstanceSubsystem.h"
+#include "Tickable.h"
+#include "IHTypes.h"
+
+// Libs/Audio (plain C++17, public include path of this module).
+THIRD_PARTY_INCLUDES_START
+#include "ItsHistoryAudio/Director.h"
+THIRD_PARTY_INCLUDES_END
+
+#include "IHAudioDirector.generated.h"
+
+class UAudioComponent;
+class USoundBase;
+class UIHAudioSet;
+class UIHSimSubsystem;
+
+/**
+ * Plays the looping beds of the game and footsteps:
+ *  - stage music (UIHAudioSet::StageMusic), handed over between life stages,
+ *  - Wren Street ambience: AmbienceDay/AmbienceNight (thriving) and the Events
+ *    keys Amb.Decayed.Day/Amb.Decayed.Night, mixed by hour and by the town's
+ *    upkeep and population,
+ *  - TimeSkipMusic during the time-skip, when the set has one.
+ * One-shot events (Fact.*, Verb.*, Phase.*, ...) stay with UIHSimSubsystem.
+ * The mix rules are Libs/Audio Director.h (tested there); this class applies them.
+ */
+UCLASS()
+class ITSHISTORYAUDIO_API UIHAudioDirector : public UGameInstanceSubsystem, public FTickableGameObject
+{
+	GENERATED_BODY()
+
+public:
+	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
+	virtual void Deinitialize() override;
+
+	// FTickableGameObject
+	virtual void Tick(float DeltaTime) override;
+	virtual TStatId GetStatId() const override;
+	virtual bool IsTickable() const override;
+	virtual ETickableTickType GetTickableTickType() const override { return ETickableTickType::Conditional; }
+	virtual bool IsTickableWhenPaused() const override { return true; }
+	virtual UWorld* GetTickableGameObjectWorld() const override;
+
+	/**
+	 * A footstep at a location. Surface: Grass, Concrete, Wood, Gravel, or a
+	 * physical-material name (Dirt, Asphalt, Planks, ...; unknown = Concrete).
+	 * Call it from an animation notify. Plays Events "Footstep.<Surface>.<1-4>",
+	 * never the same variation twice in a row, seeded from the run.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Audio")
+	void PlayFootstep(FName Surface, FVector Location, float Volume = 1.f);
+
+	/** A 2D one-shot from the audio set's Events map, for UI code (e.g. UI.Click). UI calls this; the sim's own events stay in UIHSimSubsystem. */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Audio")
+	void PlayUISound(FName Event);
+
+	/** Master gain for the beds (music and ambience), 0..1, for a settings slider. */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Audio")
+	void SetBedVolume(float Volume) { BedVolume = FMath::Clamp(Volume, 0.f, 1.f); }
+
+	/** One line on what the director is playing, for debug overlays. */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Audio")
+	FString GetDebugString() const;
+
+private:
+	enum EBed : int32 { StageMusic, TimeSkipMusic, ThrivingDay, ThrivingNight, DecayedDay, DecayedNight, BedCount };
+
+	const UIHAudioSet* GetSet();
+	USoundBase* LoadSound(const TSoftObjectPtr<USoundBase>& Ptr);
+	USoundBase* EventSound(FName Event);
+	USoundBase* BedSound(int32 Bed);
+	void EnsureWorld();
+	void StopAll();
+	void RefreshFromSim();
+	void Preload();
+	void UpdateStageMusic(float DeltaTime);
+
+	UFUNCTION()
+	void HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase);
+	UFUNCTION()
+	void HandleStepped();
+
+	UPROPERTY()
+	TObjectPtr<UIHSimSubsystem> Sim;
+
+	UPROPERTY()
+	TObjectPtr<UIHAudioSet> Set;
+
+	// Loaded sounds stay referenced so they aren't collected mid-loop.
+	UPROPERTY()
+	TMap<FSoftObjectPath, TObjectPtr<USoundBase>> Loaded;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UAudioComponent>> Beds;
+
+	// The stage piece fading out while the next one fades in.
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> OutgoingMusic;
+
+	TWeakObjectPtr<UWorld> BedWorld;
+	bool bSetFailed = false;
+	float Gains[BedCount] = {};
+	float OutgoingGain = 0.f;
+	float BedVolume = 1.f;
+	EIHLifeStage MusicStage = EIHLifeStage::Infant;
+	bool bHasMusicStage = false;
+
+	// Cached from the sim on each step (never read during the time-skip).
+	EIHLifeStage Stage = EIHLifeStage::Infant;
+	float Hour = 12.f;
+	float Upkeep = 1.f;
+	int32 Population = 150;
+
+	// Libs/Audio's picker (no repeats, seeded from the run); reseeded per run.
+	iha::FootstepPicker Steps;
+	int32 StepsRun = -1;
+};

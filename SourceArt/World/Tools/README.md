@@ -17,6 +17,7 @@ From the repo root:
 python3 SourceArt/World/Tools/kitgen.py       # -> SourceArt/World/Generated/Meshes/*.glb + kit_manifest.json
 python3 SourceArt/World/Tools/kitpreview.py   # -> SourceArt/World/Generated/Meshes/kit_preview.png (contact sheet)
 python3 SourceArt/World/Tools/lutgen.py       # -> SourceArt/World/Generated/LUTs/*.png, PP_ITH_*.json, grade_preview.png
+python3 SourceArt/World/Tools/dressgen.py     # -> SourceArt/World/Generated/Dressing/wren_street.json + .png (--all: town)
 python3 -m unittest discover SourceArt/World/Tools/tests     # or: python3 -m pytest SourceArt/World/Tools/tests
 ```
 
@@ -193,5 +194,6 @@ Shared paths and JSON loading live in `ith_common.py`.
   (`dmi`, default); `cpd` writes Custom Primitive Data[0] instead, for masters that opt in.
   See `Docs/Materials.md`.
 - Use vertex colour R as the edge-wear mask and G as the height (grime) mask.
-- Wear stages are `(wear_min, wear_max]`, and `new` also includes 0. The sim thresholds are
-  "condition *below* N", so condition 20 is not a ruin and Wear 80 counts as `derelict`.
+- Wear stages are `[wear_min, wear_max)`, and `empty_lot` also includes 100: a value exactly on a
+  boundary belongs to the *higher* stage, as in Build's `ihb::wearStage`, so Wear 80 counts as `ruin`.
+  (Sim `Building::stage()` keeps condition 20.0 exactly in Derelict; only exact edges differ.)

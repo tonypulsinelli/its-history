@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Marrow Falls light script</title>
+<meta name="claude:search" content="An interactive light script for a small-town life sim: one street drawn under the sun, sky, fog and weather the game's lighting library computes for each season and hour. Pick a season, drag the clock, or open one of the sixteen planned proof shots. A colour script strip shows every half hour of all four seasons.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4efe6,#14181f);--ink:light-dark(#1d2129,#ece6da);--mute:light-dark(#6b665c,#a39d90);--line:light-dark(#d9d1c3,#2a303a);--amber:#E8A33D;--blue:#2F7FD1;--card:light-dark(#fffaf1,#1b2029)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Big Shoulders Display',Impact,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}h2{font-size:30px;margin:0 0 12px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+header{padding:22px 0 10px}
+header p{margin:6px 0 0;color:var(--mute);max-width:70ch}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+@media(max-width:860px){.stage{grid-template-columns:minmax(0,1fr)}}
+canvas.hero{width:100%;aspect-ratio:16/9;display:block;border-radius:6px;background:#0b1222}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px}
+.seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
+button{font:600 14px Inter,sans-serif;min-height:44px;border-radius:6px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+label{font-weight:600;display:block;margin-bottom:4px}
+input[type=range]{width:100%;height:44px;accent-color:var(--amber)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:12px 0 0;font-size:14px}dt{color:var(--mute)}dd{margin:0;font-variant-numeric:tabular-nums}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
+@media(max-width:600px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fact b{font:800 30px 'Big Shoulders Display',sans-serif;display:block}.fact span{color:var(--mute);font-size:14px}
+section{padding:26px 0}
+.script{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;align-items:center}
+.cells{display:grid;grid-template-columns:repeat(48,minmax(0,1fr));height:46px;border-radius:4px;overflow:hidden;cursor:pointer}
+.cells i{display:block}
+.axis{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;font-size:13px;color:var(--mute)}
+.axis div{display:flex;justify-content:space-between}
+.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.shot{padding:0;text-align:left;overflow:hidden;background:var(--card)}
+.shot canvas{width:100%;aspect-ratio:16/9;display:block}
+.shot span{display:block;padding:8px 10px;font-weight:600;font-size:14px}
+.note{font-size:13px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<div class="wrap">
+<header><h1>The light script: one street, four seasons</h1>
+<p>Each played day is a season, so the light has to say which one at a glance. This is Wren Street under the sun path, sky, fog and weather that the game's lighting library computes. Pick a season, drag the clock, or open one of the planned proof shots.</p></header>
+<div class="stage">
+<canvas class="hero" id="hero" width="1280" height="720" aria-label="Wren Street under the chosen light"></canvas>
+<div class="panel">
+<div class="seg" id="seasons" role="group" aria-label="Season"></div>
+<label for="hour">Clock <span id="hourLabel"></span></label>
+<input id="hour" type="range" min="0" max="47" step="1" value="25">
+<dl id="readout"></dl>
+<p class="note">Clear weather on the slider; the weather cards below show fog, rain, storm and snow. A flat drawing, not the engine: it shows the numbers, the PC renders show the look.</p>
+</div>
+</div>
+<div class="facts" id="facts"></div>
+</div>
+<section><div class="wrap"><h2>Colour script, every half hour</h2>
+<div class="script" id="script"></div></div></section>
+<section><div class="wrap"><h2>The sixteen proof shots</h2>
+<p class="note">LGT-01 (dawn, noon, dusk in each season) and LGT-02 (weather). The same hours the Unreal proof run uses.</p>
+<div class="shots" id="shots"></div></div></section>
+<footer class="wrap note" style="padding:20px 16px 40px">It's History, a game by Apoth/TP. Lighting studio look-dev, generated from Libs/Lighting.</footer>
+<script>
+{
+const D=__DATA__;
+const $=i=>document.getElementById(i);
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+const mul=(a,k)=>a.map(v=>v*k);
+const css=(c,a=1)=>`rgba(${c.map(v=>Math.round(Math.max(0,Math.min(1,v))*255)).join(',')},${a})`;
+const cl=v=>Math.max(0,Math.min(1,v));
+const fmt=h=>{const H=Math.floor(h),M=Math.round((h-H)*60);return `${(H%12)||12}:${String(M).padStart(2,'0')} ${H<12?'AM':'PM'}`};
+function skyCols(s){
+  const low=cl(1-s.elev/18), fog=hex(s.fogColor);
+  let zen=mix([0.22,0.45,0.80],[0.03,0.05,0.12],s.night), hor=mix([0.78,0.87,0.94],fog,low*0.9);
+  hor=mix(hor,mul(fog,0.55),s.night*0.7);
+  const grey=mul([0.62,0.65,0.69],0.5+0.5*s.sky);
+  zen=mix(zen,mix(grey,[0.05,0.06,0.09],s.night),s.cloud*0.85);hor=mix(hor,mix(grey,mul(fog,0.5),s.night),s.cloud*0.7);
+  return [mul(zen,0.55+0.45*s.sky),mul(hor,0.55+0.45*s.sky)];
+}
+const houses=[[0.02,0.30,0.22,'#c9b79c'],[0.25,0.25,0.18,'#8fa3a8'],[0.43,0.35,0.24,'#b5694f'],[0.66,0.24,0.2,'#d8cfb8'],[0.84,0.29,0.24,'#7f8f6f']];
+function draw(cv,s){
+  const g=cv.getContext('2d'),W=cv.width,H=cv.height,hz=H*0.62;
+  const [zen,hor]=skyCols(s);
+  let gr=g.createLinearGradient(0,0,0,hz);gr.addColorStop(0,css(zen));gr.addColorStop(1,css(hor));g.fillStyle=gr;g.fillRect(0,0,W,hz);
+  // stars and moon
+  if(s.night>0.5&&s.cloud<0.6){g.fillStyle=css([1,1,1],(s.night-0.5)*1.2);for(let i=0;i<70;i++){const x=(i*733%997)/997*W,y=(i*389%613)/613*hz*0.7;g.fillRect(x,y,1.6*W/1280,1.6*W/1280)}}
+  // sun: camera looks south, east on the left
+  const sx=W/2+(s.az-180)/110*W/2, sy=hz-(s.elev/75)*hz*0.95, sunC=hex(s.sunColor);
+  if(s.elev>-3&&sx>-W*0.1&&sx<W*1.1){const r=W*0.022,a=cl(1-s.cloud*0.9);
+    let sg=g.createRadialGradient(sx,sy,0,sx,sy,r*9);sg.addColorStop(0,css(sunC,0.55*a));sg.addColorStop(1,css(sunC,0));g.fillStyle=sg;g.fillRect(0,0,W,hz);
+    g.fillStyle=css(mix(sunC,[1,1,1],0.4),a);g.beginPath();g.arc(sx,sy,r,0,7);g.fill()}
+  // light on things
+  const amb=mul(mix(hor,zen,0.5),0.55), sunK=s.sun*Math.max(0.2,Math.min(1,(s.elev+2)/12))*(1-s.cloud*0.6);
+  const lit=c=>{const b=hex(c);return b.map((v,i)=>v*(amb[i]*1.1+sunC[i]*sunK*0.85))};
+  // ground and street
+  g.fillStyle=css(lit('#6f7a5a'));g.fillRect(0,hz,W,H-hz);
+  const road=lit('#4a4c50').map((v,i)=>v*(1-s.wet*0.45));
+  g.fillStyle=css(road);g.beginPath();g.moveTo(W*0.38,hz+4);g.lineTo(W*0.62,hz+4);g.lineTo(W*1.05,H);g.lineTo(-W*0.05,H);g.fill();
+  if(s.snowCover>0){g.fillStyle=css(mul([0.95,0.97,1],0.35+0.65*(amb[2]+sunK)),cl(s.snowCover*0.95));g.fillRect(0,hz,W*0.22,H-hz);g.fillRect(W*0.78,hz,W*0.22,H-hz)}
+  // houses
+  for(const [x,w,h,c] of houses){const X=x*W,Y=hz-h*H*0.62,Wd=w*W*0.86,Hh=h*H*0.62;
+    g.fillStyle=css(lit(c));g.fillRect(X,Y,Wd,Hh);
+    g.fillStyle=css(lit('#3b3330'));g.beginPath();g.moveTo(X-8,Y);g.lineTo(X+Wd/2,Y-Hh*0.42);g.lineTo(X+Wd+8,Y);g.fill();
+    if(s.snowCover>0.05){g.fillStyle=css(mul([0.96,0.97,1],0.4+0.6*(amb[2]*1.2+sunK)),cl(s.snowCover));g.beginPath();g.moveTo(X-8,Y);g.lineTo(X+Wd/2,Y-Hh*0.42);g.lineTo(X+Wd+8,Y);g.lineTo(X+Wd/2,Y-Hh*0.34);g.fill()}
+    for(let r=0;r<2;r++)for(let k=0;k<3;k++){const wx=X+Wd*(0.14+k*0.29),wy=Y+Hh*(0.18+r*0.42),ww=Wd*0.15,wh=Hh*0.24,on=((k+r+Math.round(x*10))%3)!==0;
+      g.fillStyle=on&&s.windows>0.02?css(mix(lit('#283038'),hex('#FFD58A'),s.windows),1):css(lit('#283038'));g.fillRect(wx,wy,ww,wh)}}
+  // lamps
+  for(const lx of [0.2,0.5,0.8]){const X=lx*W,Y=hz-H*0.2;g.fillStyle=css(lit('#2a2a2a'));g.fillRect(X-2,Y,4,H*0.2+6);
+    if(s.street>0.02){let lg=g.createRadialGradient(X,Y,0,X,Y,W*0.08);lg.addColorStop(0,css(hex('#FFB25E'),0.9*s.street));lg.addColorStop(1,css(hex('#FFB25E'),0));g.fillStyle=lg;g.fillRect(X-W*0.1,Y-W*0.1,W*0.2,W*0.2);
+      if(s.wet>0.2){g.fillStyle=css(hex('#FFB25E'),0.35*s.street*s.wet);g.fillRect(X-6,hz+10,12,(H-hz)*0.8)}}}
+  // fog
+  const fa=cl(s.fog*9+s.fogAmt*0.55);if(fa>0.02){let fg=g.createLinearGradient(0,hz-H*0.4,0,H);const fc=hex(s.fogColor).map((v,i)=>v*(0.35+0.65*(1-s.night)));
+    fg.addColorStop(0,css(fc,0));fg.addColorStop(0.45,css(fc,Math.min(0.9,fa)));fg.addColorStop(1,css(fc,fa*0.4));g.fillStyle=fg;g.fillRect(0,0,W,H)}
+  // rain, snow
+  if(s.rain>0.02){g.strokeStyle=css([0.8,0.85,0.9],0.35);g.lineWidth=W/1280;g.beginPath();for(let i=0;i<Math.round(260*s.rain);i++){const x=(i*571%1009)/1009*W,y=(i*263%797)/797*H;g.moveTo(x,y);g.lineTo(x-H*0.012*(1+s.wind),y+H*0.05)}g.stroke()}
+  if(s.snow>0.02){g.fillStyle=css([1,1,1],0.85);for(let i=0;i<Math.round(300*s.snow);i++){const x=(i*571%1009)/1009*W,y=(i*263%797)/797*H;g.beginPath();g.arc(x,y,(1+(i%3))*W/1280,0,7);g.fill()}}
+  // exposure: night darkens, flashes aside
+  if(s.exposure<0){g.fillStyle=css([0,0,0.02],cl(-s.exposure*0.12));g.fillRect(0,0,W,H)}
+}
+let season=0,idx=25,override=null;
+const names=D.seasons.map(s=>s.id);
+$('seasons').innerHTML=names.map((n,i)=>`<button data-i="${i}" aria-pressed="${i===0}">${n[0].toUpperCase()+n.slice(1)}</button>`).join('');
+function render(){
+  const s=override||D.seasons[season].hours[idx];
+  draw($('hero'),s);
+  $('hourLabel').textContent=fmt(s.hour);
+  for(const b of $('seasons').children)b.setAttribute('aria-pressed',String(+b.dataset.i===season));
+  const rows=[['Weather',s.weather],['Sun height',s.elev.toFixed(1)+'°'],['Sun from',Math.round(s.az)+'° (180 = south)'],['Sun strength',Math.round(s.sun*100)+'% of noon'],['Sky light',Math.round(s.sky*100)+'%'],['Fog density',s.fog.toFixed(4)],['Night',Math.round(s.night*100)+'%'],['Street lamps',Math.round(s.street*100)+'%'],['Wet / snow',`${Math.round(s.wet*100)}% / ${Math.round(s.snowCover*100)}%`]];
+  $('readout').innerHTML=rows.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+}
+$('seasons').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;season=+b.dataset.i;override=null;render()});
+$('hour').addEventListener('input',e=>{idx=+e.target.value;override=null;render()});
+const day=s=>((s.sunset-s.sunrise)).toFixed(1);
+$('facts').innerHTML=D.seasons.map(s=>`<div class="fact"><b>${day(s)} h</b><span>${s.id[0].toUpperCase()+s.id.slice(1)} daylight, sun up ${fmt(s.sunrise)}, down ${fmt(s.sunset)}, noon ${s.hours[25].elev.toFixed(0)}° high</span></div>`).join('');
+$('script').innerHTML=D.seasons.map((s,si)=>`<div class="row"><b>${s.id[0].toUpperCase()+s.id.slice(1)}</b><div class="cells" data-s="${si}">${s.hours.map((h,i)=>{const [z,o]=skyCols(h);return `<i data-h="${i}" title="${fmt(h.hour)}" style="background:linear-gradient(${css(z)},${css(o)})"></i>`}).join('')}</div></div>`).join('')+`<div class="axis"><span></span><div><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>12 AM</span></div></div>`;
+$('script').addEventListener('click',e=>{const c=e.target.closest('i');if(!c)return;season=+c.parentNode.dataset.s;idx=+c.dataset.h;$('hour').value=idx;override=null;render();$('hero').scrollIntoView({behavior:'smooth',block:'center'})});
+const label=n=>n.replace(/^lgt0\d_/,'').replace('_',' ');
+$('shots').innerHTML=D.shots.map((s,i)=>`<button class="shot" data-i="${i}"><canvas width="400" height="225"></canvas><span>${label(s.name)}, ${fmt(s.state.hour)}</span></button>`).join('');
+[...$('shots').querySelectorAll('canvas')].forEach((c,i)=>draw(c,D.shots[i].state));
+$('shots').addEventListener('click',e=>{const b=e.target.closest('.shot');if(!b)return;const s=D.shots[+b.dataset.i];season=names.indexOf(s.season);override=s.state;render();$('hero').scrollIntoView({behavior:'smooth',block:'center'})});
+render();
+}
+</script></body></html>
