@@ -86,10 +86,10 @@
     {
       "id": "wren_street",
       "name": "Wren Street",
-      "simName": null,
+      "simName": "Wren Street",
       "district": "downtown",
       "description": "Narrow, two blocks, apartments over shops. The street on the art canvas. Where people live when they are starting over or ending up.",
-      "simNote": "Not one of the sim's six hard-coded streets yet; see Docs/Studios/narrative.md (streets as data)."
+      "simNote": "Address suffix for sim houses on this street (no founding sim lots here yet)."
     },
     {
       "id": "new_road",
@@ -265,11 +265,11 @@
       "id": "tavern",
       "name": "The Undertow",
       "short": "the Undertow",
-      "simBuilding": null,
+      "simBuilding": "Landmark:0",
       "district": "the_flats",
       "description": "River bar. Jukebox with nothing newer than the town's last good year. Pool table with a lean everyone local knows how to play. Where fights start, couples start, and both end.",
-      "simName": null,
-      "simNote": "Not a sim workplace since the sim swapped Tavern for Diner; a landmark the game places. Ask Sim for an 8th workplace if bartending should be a job."
+      "simName": "The Undertow",
+      "simNote": "A sim landmark (TownConfig::landmarks), not a workplace: it opens, closes and wears with the town. Ask Sim for an 8th workplace if bartending should be a job."
     },
     {
       "id": "clinic",
@@ -303,28 +303,28 @@
       "id": "the_falls",
       "name": "Marrow Falls",
       "short": "the Falls",
-      "simBuilding": null,
+      "simBuilding": "Landmark:1",
       "district": "the_flats",
       "description": "Twenty-six feet of loud white water over a limestone shelf. Kids dare each other to stand behind the curtain. Couples carve initials in the railing. The town's heart, and the river takes its share.",
-      "simName": null
+      "simName": "The Falls"
     },
     {
       "id": "st_agnes",
       "name": "St. Agnes of the Falls",
       "short": "St. Agnes",
-      "simBuilding": null,
+      "simBuilding": "Landmark:2",
       "district": "bluff",
       "description": "White clapboard church halfway up Church Lane, its roof fixed in every storm by somebody's grandfather. Weddings, funerals, bake sales, and a Thursday AA meeting: the most honest room in town.",
-      "simName": null
+      "simName": "St. Agnes"
     },
     {
       "id": "rivoli_drive_in",
       "name": "The Rivoli Drive-In",
       "short": "the Rivoli",
-      "simBuilding": null,
+      "simBuilding": "Landmark:3",
       "district": "outskirts",
       "description": "Screen still standing, speakers on posts, gravel lot. Runs double features on summer Fridays when somebody remembers to. Where the town goes to be in the dark together.",
-      "simName": null
+      "simName": "Rivoli Drive-In"
     },
     {
       "id": "lucky_diner",
@@ -339,37 +339,37 @@
       "id": "quarry_lake",
       "name": "Quarry Lake",
       "short": "the Quarry",
-      "simBuilding": null,
+      "simBuilding": "Landmark:4",
       "district": "outskirts",
       "description": "Flooded limestone quarry, cold and deep, NO SWIMMING sign shot through in three places. Teenagers swim there every summer and every few summers one doesn't come back.",
-      "simName": null
+      "simName": "Quarry Lake"
     },
     {
       "id": "water_tower",
       "name": "The Water Tower",
       "short": "the water tower",
-      "simBuilding": null,
+      "simBuilding": "Landmark:5",
       "district": "east_slope",
       "description": "MARROW FALLS painted on the tank, plus whatever this year's graduating class added. The last word up there is a record the town keeps without meaning to.",
-      "simName": null
+      "simName": "Water Tower"
     },
     {
       "id": "falls_mall",
       "name": "Riverbend Mall",
       "short": "the mall",
-      "simBuilding": null,
+      "simBuilding": "Landmark:6",
       "district": "outskirts",
       "description": "Built for a town twice this size. Half the units dark, a fountain full of pennies, and Starlight Arcade, whose high-score tables are the longest-surviving written record of some residents.",
-      "simName": null
+      "simName": "Riverbend Mall"
     },
     {
       "id": "pike_bridge",
       "name": "Iron Bridge",
       "short": "the bridge",
-      "simBuilding": null,
+      "simBuilding": "Landmark:7",
       "district": "the_flats",
       "description": "Single-lane iron truss over the river below the Falls. Honk before you cross. The underside is a guestbook of spray paint, initials and one marriage proposal that said yes.",
-      "simName": null
+      "simName": "Iron Bridge"
     }
   ],
   "foundingFamilies": {
@@ -557,7 +557,7 @@
       },
       {
         "id": "legend_signs",
-        "title": "The three signs",
+        "title": "The four signs",
         "text": "Every baby born in the Falls gets a page in the Almanac down at Town Hall, written in a hand nobody can match. Most folks never read theirs. The ones who do, and live it, get a say in where they go next.",
         "significance": 0.8,
         "hints": [

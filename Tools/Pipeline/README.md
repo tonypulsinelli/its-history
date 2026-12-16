@@ -69,9 +69,25 @@ Install: Slice copies `Runner/package.bat`, `Runner/package.ps1`, `Runner/packag
 5. If `shotdiff.py` is installed, it compares `shots-packaged\` with the editor build's `shots\`
    into `logs\shotdiff-packaged\` and `logs\shotdiff-packaged.txt`. This is information only and doesn't change the exit.
 
+The report also counts cooked packages (.uasset/.umap) per content folder (`ItsHistory/<Studio>`, and any
+other top-level folder such as Megascans) against the source in `Game\Content`. It flags a folder that has
+source assets but nothing cooked: the packaged game won't have them (only soft-referenced and outside
+`DirectoriesToAlwaysCook`). Step `package_report` (`Runner/steps/package_report.bat`) re-runs only the report on the
+last package output.
+
 `logs\package.txt` containing `shipping` makes a Shipping package instead (no logs in the smoke run).
 Nightly means: Slice queues `package` once a day in the QA nightly slot (queue order 5 in
 `Docs/STUDIOS.md`), while Tony is away from the PC. Nothing is scheduled on the PC itself.
+
+### Publishing a playable build (step `publish_playable`, PIP-09)
+
+Install `Runner/steps/publish_playable.bat` and `Runner/how_to_play_launch.txt` into `tools\`.
+The step publishes only when the last `logs\package.result.txt` starts with `exit=0`. It mirrors
+`packaged\Windows` into `builds\FirstPlayable\`, replacing any older copy, and writes `HOW-TO-PLAY.txt`
+beside `ItsHistory.exe`. That file is built from `how_to_play_launch.txt` (how to launch, where the logs go,
+the console), Gameplay's controls in `logs\how_to_play_controls.txt` if that file exists, and the package's
+result line. The step never starts the game. Queue it right after `package`:
+a job file with the two lines `package` and `publish_playable`.
 
 ## Runner loop v2 and the job queue (PIP-03)
 
@@ -101,7 +117,7 @@ its own `logs\<step>.result.txt`. What v2 adds:
 
 Tony's rule (16 Dec): keep his PC under about 75% RAM, and use that whole budget. Don't throttle below it.
 
-- **Start:** a heavy step (anything not in the light list: `loggrep`, `sync`, `unpack`, `close_editor`,
+- **Start:** a heavy step (anything not in the light list: `loggrep`, `close_editor`,
   `enginefile`, `listdl`, `findfab`, `wait_no_editor`) waits while RAM use is over 70% (`max_used_pct` 75 minus
   `start_margin_pct` 5), or while any other Unreal process runs (editor, commandlet, shader workers, UBT,
   AutomationTool, UnrealPak, the packaged game), so two never run at once. It fails with `exit=91` after `wait_max_min` (120).
@@ -123,8 +139,12 @@ Tony, 16 Dec: "you can do more than one at a time just dont go over 80% ram usag
 - **Step classes** come from `tools\steps.txt`, one `name=class[,peak]` per line:
   - `light`: never gated (the built-in light list is always light).
   - `exclusive`: runs alone. Nothing of ours runs beside it, and it waits for foreign Unreal processes to end.
-    **Every step not listed is exclusive**, so an empty `steps.txt` behaves like v2. `build*` is always
-    exclusive, because UBT can't relink DLLs that a running editor or game holds.
+    **Every step not listed is exclusive**, so an empty `steps.txt` behaves like v2. `build*`, `sync*`,
+    `unpack*` and `package*` are always exclusive, whatever `steps.txt` says. They change the one shared tree in
+    `C:\ItsHistory`, or relink DLLs that a running editor or game holds.
+  - **How overlap actually happens:** there's one working tree, so a job that unpacks its own delta always runs
+    alone. Overlap comes from splitting work into one exclusive `unpack`/`sync`/`build` job, followed by several
+    shared jobs that only read that tree. `Runner/steps/job_script.bat` and `job_shots.bat` are ready-made shared steps.
   - `shared,N`: may overlap other shared steps. N is its expected RAM peak in percentage points
     (MetaHuman editor about 30, a build about 20, `-game` shots about 10; default 20).
     Only list a step as shared once it reads its inputs per job (`%IH_JOB%`) and writes its verdict to
@@ -146,3 +166,21 @@ Dry run: `powershell -NoProfile -ExecutionPolicy Bypass -File ih_loop.ps1 -Once`
 then exits. The tests (`tests/test_ih_loop.ps1`) run under pwsh on Linux with sh scripts standing in for the steps.
 
 Run the tests: `.github/local-ci.sh Tools/Pipeline` (or `ctest` in a build of this folder).
+
+## Editor asset audit (PIP-04)
+
+`Game/Scripts/ith_pipeline_audit.py` (Slice OK'd the name) runs under `run_script` or `job_script` in the commandlet.
+It reads the asset registry only. It never loads, saves or dirties an asset, so it is light on RAM even with GASP's
+~2,700 assets. The rules are in `Editor/asset_audit.py` and are tested on Linux by `tests/test_asset_audit.py`. The PC
+needs that file at `C:\ItsHistory\Tools\Pipeline\Editor\` (include it in the sync delta).
+The report goes to `logs\Pipeline\asset-audit.{json,md}` (or `Saved\Pipeline\`) and lists:
+
+| Code | Meaning |
+|---|---|
+| BROKEN-REF | a /Game package hard-references a /Game package that doesn't exist |
+| TEX-BIG | texture side over 4096 |
+| TEX-NPOT | texture side not a power of two (no mips or streaming) |
+| MESH-HEAVY | static mesh over 100k triangles with Nanite off |
+| NOT-COOKED | top-level folder outside /Game/ItsHistory that nothing in /Game/ItsHistory hard-references (a packaged game lacks it unless it is in DirectoriesToAlwaysCook) |
+
+A missing registry tag never produces a finding. It is counted under "unknown". Material compiles are not checked.

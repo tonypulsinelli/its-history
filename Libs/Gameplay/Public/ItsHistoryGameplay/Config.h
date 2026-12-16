@@ -244,6 +244,11 @@ struct HabitDef {
   // A harmful habit stops pushing once the score is at or below this floor, so
   // it only shortens life a little (Tony, 2026-12-16).
   double scoreFloor = -100.0;
+  // A way of living rather than a vice (Keep to yourself, SIM-22):
+  double socialDrain = 1.0;  // multiplies the Social need's drain while active
+  bool avoidCompany = false; // Autopilot skips social activities away from home
+  std::string seasonMoodlet; // started at every season close while active, "" = none
+  std::string simLever;      // the sim lever the engine switches with it, "" = none ("keepToYourself")
   template <class V> void visit(V& v) {
     v.str("id", id);
     v.str("label", label);
@@ -251,6 +256,10 @@ struct HabitDef {
     v.num("scoreFloor", scoreFloor);
     v.integer("minAge", minAge);
     v.num("performance", performance);
+    v.num("socialDrain", socialDrain);
+    v.boolean("avoidCompany", avoidCompany);
+    v.str("seasonMoodlet", seasonMoodlet);
+    v.str("simLever", simLever);
   }
 };
 
@@ -297,6 +306,31 @@ struct ChapterDef {
   }
 };
 
+// Brief cards (GPL-04): a pace preset that fits a whole life into under an
+// hour (the sim's "Demo", 0.625 h) can't spend 2 s on every dawn card and 15 s
+// on every school or work beat: those fixed cards alone add about an hour.
+// Below `belowHoursPerLife` (real hours for a referenceLifeYears life at the
+// preset's pace) the cards shrink and the clock gets its own normalScale.
+// The three player presets (12, 18, 24 h) are far above it and don't change.
+struct BriefCardsConfig {
+  double belowHoursPerLife = 4.0;
+  double referenceLifeYears = 80.0; // the sim's pacing.referenceLifeYears
+  double cardScale = 0.5;           // milestone (and any kept dawn/beat) card seconds x this
+  bool skipDawnCards = true;        // the season summary shows as a toast, no card
+  bool skipBeats = true;            // no school/work beat card (performance from stance and mood)
+  bool skipStance = true;           // keep last season's stance, no picker
+  double normalScale = 2.0;         // replaces pacing.normalScale for these presets
+  template <class V> void visit(V& v) {
+    v.num("belowHoursPerLife", belowHoursPerLife);
+    v.num("referenceLifeYears", referenceLifeYears);
+    v.num("cardScale", cardScale);
+    v.boolean("skipDawnCards", skipDawnCards);
+    v.boolean("skipBeats", skipBeats);
+    v.boolean("skipStance", skipStance);
+    v.num("normalScale", normalScale);
+  }
+};
+
 struct PacingConfig {
   double fastMultiplier = 3.0;
   double ultraMultiplier = 10.0;
@@ -312,6 +346,7 @@ struct PacingConfig {
   // real hours). 1.0 = the sim's raw pace; 2.0 puts a lean-back Standard life
   // at about 18 h (its_history_gameplay_proto). See Docs/Studios/gameplay.md.
   double normalScale = 2.0;
+  BriefCardsConfig brief; // very short presets (Demo): see BriefCardsConfig
   template <class V> void visit(V& v) {
     v.num("fastMultiplier", fastMultiplier);
     v.num("ultraMultiplier", ultraMultiplier);
@@ -322,14 +357,17 @@ struct PacingConfig {
     v.num("beatSeconds", beatSeconds);
     v.num("milestoneSeconds", milestoneSeconds);
     v.num("normalScale", normalScale);
+    v.object("brief", brief);
   }
 };
 
 struct SignsConfig {
   double signsFrom = 0.75;   // omen progress where the world starts hinting
+  double strongFrom = 0.5;   // Sign intensity where a hint turns from Faint to Strong (SignBand)
   double markDaysBefore = 0; // loop day marking starts this many sim days before the due day
   template <class V> void visit(V& v) {
     v.num("signsFrom", signsFrom);
+    v.num("strongFrom", strongFrom);
     v.num("markDaysBefore", markDaysBefore);
   }
 };

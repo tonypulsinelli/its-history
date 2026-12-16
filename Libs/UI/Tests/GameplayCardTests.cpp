@@ -3,6 +3,7 @@
 #include "ItsHistoryUI/GameplayCards.h"
 #include "TestFramework.h"
 
+#include <limits>
 #include <set>
 
 using namespace ih::ui;
@@ -125,6 +126,11 @@ TEST_CASE(ui_gpl_hud_lines) {
   CHECK(activityLine("Sleeping", 6.4, true) == "Sleeping \xC2\xB7 about 6 hours left \xC2\xB7 Autopilot");
   CHECK(activityLine("Chatting", 0.2, false) == "Chatting \xC2\xB7 almost done");
   CHECK(activityLine("Idle", 0, false) == "Idle");
+  // Fuzzed hours (QA): NaN shows no time, absurd values are capped, never undefined.
+  CHECK(activityLine("Idle", std::numeric_limits<double>::quiet_NaN(), false) == "Idle");
+  CHECK(activityLine("Waiting", std::numeric_limits<double>::infinity(), false) == "Waiting \xC2\xB7 about 1000000 hours left");
+  CHECK(activityLine("Waiting", 1e300, false) == "Waiting \xC2\xB7 about 1000000 hours left");
+  CHECK(formatDeathChance(1e-300) == "About 1 in 1000000000000000");
   CHECK(activityLine("", 2, true).empty());
   CHECK(skipAheadLabel("School") == "Skip to School");
   CHECK(skipAheadLabel("") == "Skip ahead");

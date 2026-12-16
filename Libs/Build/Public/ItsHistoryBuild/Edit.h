@@ -56,16 +56,24 @@ struct Builder {
 // Cells are 0..999 on a lot (lots are far smaller), floors -1..
 inline int cellKey(int x, int y, int floor) { return x + y * 1000 + (floor + 1) * 1000000; }
 
+// Restore fixes up a piece that is already there, keeping who built it, their
+// soul and mark: a worn piece goes back to new for the share of its price it
+// has worn (no permit), and a remnant (pool outline, basement hole) is rebuilt
+// where it stood for its full price, with its permit and build days, if the
+// spot is still free. The restorer becomes Piece::renovator, which is how a
+// later life sees its past work "restored by someone else" (recognise()).
+// Restoring needs the same person rules as building that piece.
 struct Action {
-  enum class Kind : uint8_t { Place, Demolish } kind = Kind::Place;
+  enum class Kind : uint8_t { Place, Demolish, Restore } kind = Kind::Place;
   std::string def;          // Place
   int x = 0, y = 0, floor = 0;
   Side side = Side::None;
   int rot = 0;
   std::string mark;         // signature text
-  uint32_t uid = 0;         // Demolish
+  uint32_t uid = 0;         // Demolish, Restore
   static Action place(const std::string& def, int x, int y, int floor = 0, Side side = Side::None, int rot = 0);
   static Action demolish(uint32_t uid);
+  static Action restore(uint32_t uid);
 };
 
 // cost, buildDays and the permit fields are filled in whenever the piece is

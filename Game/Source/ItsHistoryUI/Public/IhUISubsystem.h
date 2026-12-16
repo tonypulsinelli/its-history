@@ -101,6 +101,7 @@ struct FIhSpeakingNow
 	int32 PersonId = INDEX_NONE;
 	FString Line;
 	int32 ToPerson = INDEX_NONE;
+	FName Topic; // NPC life's FIHNpcSpeech::Topic (Condole, Remember, Farewell get the quiet style)
 };
 
 UCLASS(meta = (DisplayName = "It's History UI Subsystem"))
@@ -143,6 +144,12 @@ public:
 	// (chapter, dawn, dare, loop day) that arrive while held don't pause it.
 	UFUNCTION(BlueprintCallable, Category = "It's History|Debug") void SetMomentsHeld(bool bHold);
 	UFUNCTION(BlueprintPure, Category = "It's History|Debug") bool AreMomentsHeld() const { return bMomentsHeld; }
+	// Proof runs (console ih.ui.hud hide|show): the whole HUD layer (name plate,
+	// needs, clock, nearby, key hints, bubbles, toasts) is collapsed until shown
+	// again. Panels and cards are untouched (use ih.ui.moments for cards). Lasts
+	// across a menu cover and a rebuilt layout. Never used in play.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Debug") void SetHudHidden(bool bHide);
+	UFUNCTION(BlueprintPure, Category = "It's History|Debug") bool IsHudHidden() const { return bHudHidden; }
 	// Townspeople talking right now and the player's person id (UI-15 bubbles).
 	void GetSpeakingNow(TArray<FIhSpeakingNow>& Out);
 	int32 GetPlayerPersonId() const;
@@ -532,6 +539,10 @@ private:
 	bool bCinematicCover = false;
 	// ih.ui.moments hold (shot runs): gameplay cards wait in the queue, HUD toasts stay hidden.
 	bool bMomentsHeld = false;
+	// ih.ui.hud hide (proof runs). HudShownVisibility = the Game layer's own visibility to restore.
+	void ApplyHudHidden();
+	bool bHudHidden = false;
+	ESlateVisibility HudShownVisibility = ESlateVisibility::Visible;
 	ESlateVisibility CoveredLayerVisibility[3] = { ESlateVisibility::Visible, ESlateVisibility::Visible, ESlateVisibility::Visible };
 	// OpenScreen covers at once; the poll may not uncover before this (CommonUI's transition).
 	double MenuCoverHoldUntil = 0.0;

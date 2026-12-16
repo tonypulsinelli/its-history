@@ -162,6 +162,13 @@ public:
   // How healthily the character lives, 0..1 (0.5 = ordinary). Scales illness risk
   // between health.lifestyleWorst and health.lifestyleBest. Free; it persists.
   void setLifestyle(double healthScore);
+  // Keep to yourself (SIM-22), a lifestyle setting. While on, nobody outside the
+  // household starts an interaction with the character, everyone else forgets
+  // them a little each week (social.keepToSelfFadePerWeek), and social life events
+  // cast them only at social.keepToSelfCastChance. The player's own social verbs
+  // still work. Free; it persists for this life.
+  void keepToYourself(bool on);
+  bool keepsToSelf() const;
   // How hard the character studies: multiplies school learning, clamped to
   // career.educationEffortMin..Max. Free; it persists.
   void setEducationEffort(double multiplier);
@@ -260,6 +267,11 @@ public:
   // picked with a separate RNG, so text alone never changes the history; life
   // events do, by design. Returns false with `error` set if a file is malformed.
   bool loadNarrative(const NarrativeSources& sources, std::string& error);
+  // Build mode for townsfolk (BLD-08): spendOnBuilding for any household. Pays
+  // `amount` from it (negative = a refund to it). False, and nothing changes, if
+  // the household doesn't exist, is dissolved or empty, the amount isn't finite,
+  // or it can't afford it. No random draws.
+  bool spendForHousehold(HouseholdId household, double amount);
   // A line a townsperson might say about a fact (gossip.json), told by `teller`
   // (kNone for anyone). Empty when no gossip bank is loaded or none fits.
   std::string gossipLine(FactId fact, PersonId teller = kNone);

@@ -300,6 +300,9 @@ void AIHShotDirector::BuildWearProof()
 	{
 		if (Sim()) Sim()->SetSpeed(EIHSpeed::Paused);
 		if (PC() && PC()->GetHUD()) PC()->GetHUD()->bShowHUD = false;
+		UIConsole(TEXT("ih.ui.moments hold")); // no Gameplay cards over the proof (UI-16)
+		UIConsole(TEXT("ih.ui.close all"));
+		UIConsole(TEXT("ih.ui.hud hide"));      // UI's HUD layer off for proofs (skipped until UI adds it)
 		Hour(10.5f);
 
 		FString KindName = TEXT("House");
@@ -456,6 +459,9 @@ void AIHShotDirector::BuildCastProof()
 		if (!Sim()) return;
 		Sim()->SetSpeed(EIHSpeed::Paused);
 		if (PC() && PC()->GetHUD()) PC()->GetHUD()->bShowHUD = false;
+		UIConsole(TEXT("ih.ui.moments hold")); // no Gameplay cards over the proof (UI-16)
+		UIConsole(TEXT("ih.ui.close all"));
+		UIConsole(TEXT("ih.ui.hud hide"));      // UI's HUD layer off for proofs (skipped until UI adds it)
 		Hour(10.5f);
 
 		const FVector Centre = Town() ? Town()->GetTownCentre() : FVector::ZeroVector;

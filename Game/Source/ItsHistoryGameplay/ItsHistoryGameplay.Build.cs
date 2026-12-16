@@ -44,10 +44,19 @@ public class ItsHistoryGameplay : ModuleRules
 		Define("IHG_SIM_UNBORN", Where(SimApi, "std::vector<UnbornChild> unbornChildren() const")); // SIM-13
 		Define("IHG_SIM_CAREER_LEVEL", Where(SimApi, "int careerLevel() const"));               // SIM-12
 		Define("IHG_SIM_RISK_COOLDOWN", Where(SimApi, "int riskCooldownDaysLeft() const"));   // SIM-10 + Tony's cooldown
+		Define("IHG_SIM_KEEP_TO_SELF", Where(SimApi, "void keepToYourself(bool"));             // SIM-22 (habit keep_to_self)
 		string SimTypes = ReadOrEmpty(Path.Combine(RepoRoot, "Game", "Source", "ItsHistorySim", "Public", "IHTypes.h"));
 		Define("IHG_SLICE_VERB_DANGER", SimTypes.Contains("float Danger") ? 1 : 0);              // FIHVerbOption::Danger for TakeRisk
 		Define("IHG_SLICE_VERB_PLACE", SimTypes.Contains("FName Place") ? 1 : 0);                // FIHVerbOption::Place (deathPlace, Came Up Laughing)
 		Define("IHG_SLICE_PACE_SCALE", SimSub.Contains("void SetPaceScale(float") ? 1 : 0);   // normalScale
+		// The preset's pace, for brief cards at the Demo preset (GPL-04): GetSecondsPerSimDay() is
+		// the preset's pace divided by GetPaceScale().
+		Define("IHG_SLICE_SECONDS_PER_DAY", SimSub.Contains("float GetSecondsPerSimDay() const") ? 1 : 0);
+		Define("IHG_SLICE_PACE_READ", SimSub.Contains("float GetPaceScale() const") ? 1 : 0);
+		// GPL-05 Signs: an explicit per-omen "read in the Almanac" flag (asked of Sim). Without it
+		// SimSigns.h reads it from the Almanac record's facts the player's self knows.
+		string SimModel = ReadOrEmpty(Path.Combine(RepoRoot, "Sim", "Public", "ItsHistory", "Model.h"));
+		Define("IHG_SIM_OMEN_READ", SimModel.Contains("bool readInAlmanac") ? 1 : 0);
 	}
 
 	// Which class a signature sits in: 1 PlayerApi, 2 Simulation, 0 absent.

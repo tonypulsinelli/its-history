@@ -25,3 +25,10 @@ renovated_condition,85
 affinity_effect_pct,60
 kin_keep_pct,50
 listed_keep_pct,25
+# Town builders: townsfolk fix up their own homes. Chance per lived-in building per year;
+# cost cap as a share of the household's wealth; share of non-repair projects that try a room first.
+town_project_chance_bp,800
+town_project_max_cost_pct,25
+town_extension_share_bp,1000
+town_worn_below_pct,50
+town_npc_permits,1

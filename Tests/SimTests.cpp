@@ -1,5 +1,6 @@
 #include "ItsHistory/Simulation.h"
 #include "Policies.h"
+#include "NarrativeText.h"
 #include "Systems.h"
 #include "TestFramework.h"
 
@@ -371,7 +372,10 @@ TEST_CASE(dead_letter_reaches_the_next_self) {
   f.sim.player().die("Accident", false);
   CHECK(f.sim.resolveAfterlife());
   f.sim.step();
+  CHECK(!f.w().record(letter).delivered); // a newborn can't read it: it waits until school age
+  for (int i = 0; i < 6 * 52 && !f.w().record(letter).delivered; ++i) f.sim.step();
   CHECK(f.w().record(letter).delivered);
+  CHECK(f.me().ageYears(f.w().today) >= f.w().cfg.population.schoolStartAge);
   CHECK(f.sim.player().canDiscuss(f1));
   CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("Dead Letter"));
 }
@@ -843,11 +847,326 @@ TEST_CASE(a_chosen_life_event_risk_is_rolled_by_the_sim_as_an_accident) {
   CHECK(f.sim.loadNarrative(src, err));
   f.makeAdult(Sex::Male, 30);
   const PersonId me = f.me().id;
-  for (int d = 0; d < 14 && f.w().person(me).alive(); ++d) f.sim.stepDay();
+  for (int d = 0; d < 7 * 10 && f.w().person(me).alive(); ++d) f.sim.stepDay();
   const Person& p = f.w().person(me);
   CHECK(!p.alive());
   CHECK(p.deathKind == DeathKind::Accident);
   CHECK(p.causeOfDeath == "Fall");
+}
+
+// NAR-11: town.json landmarks the sim keeps (bar, church, drive-in, falls, ...).
+TEST_CASE(landmarks_open_close_wear_and_answer_landmark_conditions) {
+  SimConfig cfg = everyWeekForThePlayer();
+  Fixture f(9, cfg);
+  World& w = f.w();
+  CHECK(w.landmarks.size() == cfg.town.landmarks.size());
+  int bar = -1, falls = -1;
+  for (size_t i = 0; i < w.landmarks.size(); ++i) {
+    if (w.landmarks[i].name == "The Undertow") bar = int(i);
+    if (w.landmarks[i].name == "The Falls") falls = int(i);
+  }
+  CHECK(bar >= 0 && falls >= 0);
+  if (bar < 0 || falls < 0) return;
+  NarrativeSources src;
+  src.town = readData("town.json");
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_bar", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["landmark(tavern).open", "landmark(the_falls).exists", "landmark(rivoli_drive_in).stage <= Worn"] },
+      "text": "x" } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  int fired = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) { fired += r.eventId == "t_bar"; };
+  w.landmarks[size_t(bar)].open = false;
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired == 0);
+  w.landmarks[size_t(bar)].open = true;
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired >= 2);
+
+  // A founding town too small for a place opens without it, and says nothing.
+  {
+    SimConfig tiny;
+    tiny.town.landmarks[size_t(bar)].minPopulationToOpen = 100000;
+    Simulation s(tiny, 4);
+    s.generateTown();
+    CHECK(!s.world().landmarks[size_t(bar)].open);
+    CHECK(s.world().landmarks[size_t(falls) + 1].open); // St. Agnes needs only a handful
+  }
+  // A town that shrinks below its bar closes it, with a fact; the falls never wear;
+  // a kept-up place holds its condition while a closed one goes to ruin.
+  Simulation small(SimConfig{}, 4);
+  small.generateTown();
+  CHECK(small.world().landmarks[size_t(bar)].open);
+  small.world().cfg.town.landmarks[size_t(bar)].minPopulationToOpen = 100000;
+  small.stepYears(40);
+  World& sw = small.world();
+  CHECK(!sw.landmarks[size_t(bar)].open);
+  CHECK(sw.landmarks[size_t(falls)].condition == 100.0);
+  CHECK(sw.landmarks[size_t(falls)].open);
+  bool closedFact = false;
+  for (const Fact& fact : sw.facts) closedFact = closedFact || fact.text == "The Undertow closed down";
+  CHECK(closedFact);
+  const Landmark& church = sw.landmarks[size_t(falls) + 1];
+  CHECK(church.open && church.condition >= sw.cfg.buildings.maintainTarget - 5); // the treasury kept it up
+  CHECK(church.condition < 100.0);
+  CHECK(sys::landmarkStage(sw, sw.landmarks[size_t(bar)]) >= BuildingStage::Derelict);
+  // The town grows back into it: rebuilt from the treasury, then open again.
+  sw.landmarks[size_t(bar)].condition = 0.0;
+  sw.cfg.town.landmarks[size_t(bar)].minPopulationToOpen = 0;
+  sw.treasury = sw.cfg.economy.rebuildLandmarkCost + 1.0;
+  small.stepYears(1);
+  CHECK(sw.landmarks[size_t(bar)].open);
+  CHECK(sw.landmarks[size_t(bar)].condition > 60.0);
+  bool rebuilt = false;
+  for (const Fact& fact : sw.facts) rebuilt = rebuilt || fact.text == "The Undertow was rebuilt";
+  CHECK(rebuilt);
+}
+
+TEST_CASE(home_on_street_matches_house_addresses) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  NarrativeSources src;
+  src.town = readData("town.json");
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_street", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["self.household.home on mill_road or river_street"] }, "text": "x" } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Male, 30);
+  const BuildingId home = w.household(f.me().household).home;
+  CHECK(home != kNone);
+  if (home == kNone) return;
+  int fired = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) { fired += r.eventId == "t_street"; };
+  w.building(home).name = "14 Oak Avenue";
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired == 0);
+  w.building(home).name = "14 River Street";
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired >= 2);
+  // A street the sim names no houses on can't be asked about.
+  NarrativeBank bank;
+  CHECK(sys::loadLandmarks(bank, readData("town.json"), err));
+  CHECK(sys::loadLifeEvents(bank, R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_trail", "stage": "Adult", "trigger": { "when": ["self.household.home on falls_trail"] }, "text": "x" } ] })",
+                            SimConfig{}, err));
+  CHECK(bank.events.size() == 1 && !bank.events[0].live);
+  // Other's street needs someone cast as other; the form also works after an "or".
+  NarrativeBank bank2;
+  CHECK(sys::loadLandmarks(bank2, readData("town.json"), err));
+  CHECK(sys::loadLifeEvents(bank2, R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_other_street", "stage": "Adult", "trigger": { "when": ["other.household.home on elm_street"] }, "text": "x" },
+    { "id": "t_or_street", "stage": "Adult", "trigger": { "when": ["school.open or self.household.home on elm_street"] }, "text": "x" } ] })",
+                            SimConfig{}, err));
+  CHECK(bank2.events.size() == 2);
+  if (bank2.events.size() != 2) return;
+  CHECK(!bank2.events[0].live);
+  CHECK(bank2.events[1].live);
+}
+
+TEST_CASE(the_new_neighbor_is_a_recent_arrival_next_door) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  NarrativeSources src;
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_nb", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["fact.MovedIn of other within 60 days"], "cast": { "other": "the new neighbor" } },
+      "text": "x" },
+    { "id": "t_nd", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["fact.MovedIn next door within 60 days"] }, "text": "x" } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  const BuildingId home = w.household(f.me().household).home;
+  HouseholdId them = kNone;
+  for (const Household& h : w.households)
+    if (!h.dissolved && h.home != kNone && h.id != f.me().household && h.members.size() >= 1) {
+      bool grown = false;
+      for (PersonId m : h.members) grown = grown || w.person(m).ageYears(w.today) >= 18;
+      if (grown) {
+        them = h.id;
+        break;
+      }
+    }
+  CHECK(home != kNone && them != kNone);
+  if (home == kNone || them == kNone) return;
+  w.building(home).name = "10 Elm Street";
+  w.building(w.household(them).home).name = "40 Elm Street"; // same street, too far along
+  w.addFact(FactKind::MovedIn, 0.3, "They moved in", w.household(them).members);
+  std::vector<PersonId> others;
+  int nextDoor = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_nb") others.push_back(r.other);
+    nextDoor += r.eventId == "t_nd";
+  };
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(others.empty());
+  CHECK(nextDoor == 0);
+  w.building(w.household(them).home).name = "12 Elm Street";
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(!others.empty());
+  CHECK(nextDoor > 0);
+  for (PersonId o : others) {
+    CHECK(o != kNone && w.person(o).household == them);
+    CHECK(w.person(o).ageYears(w.today) >= 18);
+  }
+  // Past the window nobody is new any more.
+  for (int d = 0; d < 70; ++d) f.sim.stepDay();
+  others.clear();
+  nextDoor = 0;
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(others.empty());
+  CHECK(nextDoor == 0);
+}
+
+// opinion(mother->father) names no "other": "mother->" only ends in "other->".
+TEST_CASE(opinion_roles_are_compared_whole_not_by_substring) {
+  const char* events = R"({
+  "schema": "its-history/narrative/life_events@1",
+  "events": [
+    { "id": "t_parents", "stage": "Child", "ageRange": [3, 12],
+      "trigger": { "when": ["opinion(mother->father).affinity < 0.1"] }, "text": "x" },
+    { "id": "t_other_uncast", "stage": "Child", "ageRange": [3, 12],
+      "trigger": { "when": ["opinion(other->self).affinity < 0"] }, "text": "x" },
+    { "id": "t_self_other_uncast", "stage": "Child", "ageRange": [3, 12],
+      "trigger": { "when": ["opinion(self->other).affinity < 0"] }, "text": "x" } ]
+})";
+  NarrativeBank bank;
+  std::string err;
+  CHECK(sys::loadLifeEvents(bank, events, SimConfig{}, err));
+  CHECK(bank.events.size() == 3);
+  if (bank.events.size() != 3) return;
+  CHECK(bank.events[0].live);
+  CHECK(bank.events[0].notLiveWhy.empty());
+  CHECK(!bank.events[1].live);
+  CHECK(!bank.events[2].live);
+  CHECK(bank.events[2].notLiveWhy == "conditions on other, but no cast for other");
+}
+
+// NAR-11 / QA-18: a dead letter's moment fires when the letter arrives, never weekly.
+TEST_CASE(a_dead_letter_moment_fires_on_delivery_with_the_archivist) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  NarrativeSources src;
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_letter", "stage": "Adult", "ageRange": [2, 105], "cooldownYears": 0,
+      "trigger": { "when": ["record.kind == DeadLetter", "record.addressedSoul == soul", "today >= record.deliverOn"],
+                   "cast": { "other": "the archivist" } }, "text": "{other} hands {first} an envelope." } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  std::vector<LifeEventReport> seen;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_letter") seen.push_back(r);
+  };
+  PersonId author = kNone;
+  for (PersonId id : w.living)
+    if (id != f.me().id) author = id;
+  const RecordId letter = w.addRecord(RecordKind::DeadLetter, author, author, w.townHall, "Dear me", {});
+  w.records[size_t(letter)].addressedSoul = f.sim.playerSoul();
+  w.records[size_t(letter)].deliverOn = w.today + 21;
+  for (int d = 0; d < 14; ++d) f.sim.stepDay();
+  CHECK(seen.empty()); // weekly rolls never pick it: no record in hand
+  for (int d = 0; d < 21; ++d) f.sim.stepDay();
+  CHECK(w.records[size_t(letter)].delivered);
+  CHECK(seen.size() == 1);
+  if (seen.size() == 1) {
+    CHECK(seen[0].other != kNone && seen[0].other != f.me().id);
+    CHECK(seen[0].text.find("{") == std::string::npos);
+  }
+  for (int d = 0; d < 28; ++d) f.sim.stepDay();
+  CHECK(seen.size() == 1);
+}
+
+BuildingId homeOfForTest(const World& w, PersonId id) {
+  return w.person(id).household != kNone ? w.household(w.person(id).household).home : kNone;
+}
+
+// Past-life finds and Narrative's heir scenes: a fake past self made by hand.
+TEST_CASE(past_life_conditions_and_casts_read_the_last_life) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 30);
+  const SoulId soul = f.sim.playerSoul();
+  const PersonId me = f.me().id;
+  PersonId prev = kNone, teller = kNone;
+  for (PersonId id : w.living) {
+    if (id == me || w.person(id).household == f.me().household) continue;
+    if (prev == kNone) prev = id;
+    else if (teller == kNone && w.person(id).ageYears(w.today) >= 18) teller = id;
+  }
+  CHECK(prev != kNone && teller != kNone);
+  if (prev == kNone || teller == kNone) return;
+  w.person(prev).soul = soul;
+  w.soul(soul).incarnations.insert(w.soul(soul).incarnations.begin(), prev);
+  w.soul(soul).lastCausalRule = "your_own_heir";
+  // The teller remembers your last life the opposite way to how the town does.
+  const double truth = w.reputation(prev);
+  for (Memory& m : w.person(teller).memories)
+    if (m.subject == prev) m.subject = kNone;
+  Memory m;
+  m.subject = prev;
+  m.impression = truth >= 0 ? -0.9 : 0.9;
+  m.strength = 1.0;
+  w.person(teller).memories.push_back(m);
+  w.person(prev).will.push_back(WillClause{"to_enemy_nothing", teller, kNone});
+  w.person(prev).willRecord = w.addRecord(RecordKind::Will, prev, prev, w.townHall, "Will", {});
+
+  NarrativeSources src;
+  src.lifeEvents = R"J({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_story", "stage": "Adult", "ageRange": [8, 105], "cooldownYears": 0.01,
+      "trigger": { "when": ["soul.lives >= 2", "other.memoryOf(soul.previous).wrong",
+                            "soul.lastCausalRule == your_own_heir", "soul.previous.will.legible",
+                            "soul.previous.will.has(to_enemy_nothing, other)"],
+                   "cast": { "teller": "an NPC holding a memory of a past incarnation", "other": "the teller" } },
+      "text": "{teller} tells it wrong." },
+    { "id": "t_wrong_rule", "stage": "Adult", "ageRange": [8, 105], "cooldownYears": 0.01,
+      "trigger": { "when": ["soul.lastCausalRule == own_father"] }, "text": "x" },
+    { "id": "t_uncast_will", "stage": "Adult", "trigger": { "when": ["soul.previous.will.has(keepsake, other)"] }, "text": "x" } ] })J";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  const auto gaps = f.sim.lifeEventGaps();
+  CHECK(gaps.size() == 1); // only the will clause about an uncast other
+  std::vector<LifeEventReport> seen;
+  int wrongRule = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_story") seen.push_back(r);
+    wrongRule += r.eventId == "t_wrong_rule";
+  };
+  for (int d = 0; d < 7 * 6; ++d) f.sim.stepDay();
+  CHECK(!seen.empty());
+  for (const auto& r : seen) {
+    CHECK(r.other == teller);
+    CHECK(r.text.find("{") == std::string::npos);
+  }
+  CHECK(wrongRule == 0);
+
+  // The old house (someone else lives there now) and a legible stone.
+  const BuildingId old = w.household(w.person(teller).household).home;
+  CHECK(old != kNone);
+  if (old == kNone) return;
+  w.soul(soul).homes.push_back(HomeRef{old, w.building(old).generation, prev});
+  w.addRecord(RecordKind::Headstone, prev, prev, w.cemetery, "Here lies", {});
+  Simulation& sim = f.sim;
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_house", "stage": "Adult", "ageRange": [8, 105], "cooldownYears": 0.01,
+      "trigger": { "when": ["soul.homes.standingElsewhere >= 1", "soul.pastHeadstones.legible >= 1"],
+                   "cast": { "other": "the current occupant" } }, "text": "x" } ] })";
+  CHECK(sim.loadNarrative(src, err));
+  CHECK(sim.lifeEventGaps().empty());
+  std::vector<PersonId> occupants;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_house") occupants.push_back(r.other);
+  };
+  for (int d = 0; d < 7 * 4; ++d) sim.stepDay();
+  CHECK(!occupants.empty());
+  for (PersonId o : occupants) CHECK(o != kNone && homeOfForTest(w, o) == old);
 }
 
 TEST_CASE(death_stage_life_events_skip_a_suicide) {
@@ -2192,6 +2511,371 @@ TEST_CASE(a_will_moves_money_and_the_house_and_holds_only_while_it_is_true) {
   }
 }
 
+// ---- NAR-11 part 4: the town's calendar, weather, weddings, pets, rumors, classmates ----
+
+namespace {
+std::string oneStageEvents(const std::string& body) {
+  return std::string(R"({ "schema": "its-history/narrative/life_events@1", "events": [)") + body + "] }";
+}
+int dayOfYear(Day d) { return int(((d % kDaysPerYear) + kDaysPerYear) % kDaysPerYear); }
+} // namespace
+
+TEST_CASE(town_calendar_events_hold_in_their_window_and_skip_a_small_town) {
+  auto run = [](int derbyMinPopulation, int& derby, int& founders, bool& inWindows, bool& derbyFact) {
+    SimConfig cfg = everyWeekForThePlayer();
+    cfg.calendar.events[0].minPopulation = derbyMinPopulation;
+    Fixture f(9, cfg);
+    NarrativeSources src;
+    src.lifeEvents = oneStageEvents(R"(
+      { "id": "t_derby", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+        "trigger": { "when": ["season.spring", "town.event == 'pike_derby'"] }, "text": "x" },
+      { "id": "t_founders", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+        "trigger": { "when": ["season.summer", "town.event == 'founders_day'"] }, "text": "x" })");
+    std::string err;
+    CHECK(f.sim.loadNarrative(src, err));
+    CHECK(f.sim.lifeEventGaps().empty());
+    f.makeAdult(Sex::Female, 30);
+    World& w = f.w();
+    derby = founders = 0;
+    inWindows = true;
+    w.onLifeEvent = [&](const LifeEventReport& r) {
+      const int doy = dayOfYear(r.day);
+      if (r.eventId == "t_derby") {
+        ++derby;
+        inWindows = inWindows && doy >= 42 && doy < 56;
+      } else if (r.eventId == "t_founders") {
+        ++founders;
+        inWindows = inWindows && doy >= 140 && doy < 154;
+      }
+    };
+    for (int d = 0; d < kDaysPerYear * 2 && f.me().alive(); ++d) f.sim.stepDay();
+    derbyFact = false;
+    for (const Fact& fact : w.facts) derbyFact = derbyFact || (fact.kind == FactKind::Town && fact.text == "The Pike Derby was held");
+  };
+  int derby = 0, founders = 0;
+  bool inWindows = false, derbyFact = false;
+  run(0, derby, founders, inWindows, derbyFact);
+  CHECK(derby >= 2);
+  CHECK(founders >= 2);
+  CHECK(inWindows);
+  CHECK(derbyFact);
+  // A town too small for the Derby doesn't hold it (Founders' Day still happens).
+  run(100000, derby, founders, inWindows, derbyFact);
+  CHECK(derby == 0);
+  CHECK(!derbyFact);
+  CHECK(founders >= 2);
+  // An event the sim doesn't hold parks the life event.
+  NarrativeBank bank;
+  std::string err;
+  CHECK(sys::loadLifeEvents(bank, oneStageEvents(R"({ "id": "t_x", "stage": "Adult",
+    "trigger": { "when": ["town.event == 'graduation'"] }, "text": "x" })"), SimConfig{}, err));
+  CHECK(bank.events.size() == 1 && !bank.events[0].live);
+}
+
+TEST_CASE(storms_take_one_draw_a_week_and_floods_hit_the_river_streets) {
+  // Exactly one weather draw a week, storm or not: calm and stormy towns stay in step.
+  SimConfig calm, stormy;
+  calm.calendar.stormChanceSpring = calm.calendar.stormChanceSummer = 0.0;
+  calm.calendar.stormChanceAutumn = calm.calendar.stormChanceWinter = 0.0;
+  stormy.calendar.stormChanceSpring = stormy.calendar.stormChanceSummer = 1.0;
+  stormy.calendar.stormChanceAutumn = stormy.calendar.stormChanceWinter = 1.0;
+  stormy.calendar.floodShareOfStorms = 0.0;
+  Simulation a(calm, 5), b(stormy, 5);
+  a.generateTown();
+  b.generateTown();
+  a.stepYears(1);
+  b.stepYears(1);
+  for (int i = 0; i < 4; ++i) CHECK(a.world().rng.state[i] == b.world().rng.state[i]);
+  CHECK(a.world().stormUntil == kNone);
+  CHECK(b.world().stormUntil > b.world().today);
+  CHECK(b.world().floodUntil == kNone);
+
+  SimConfig wet = everyWeekForThePlayer();
+  wet.calendar = stormy.calendar;
+  Fixture f(9, wet);
+  NarrativeSources src;
+  src.town = readData("town.json");
+  src.lifeEvents = oneStageEvents(R"(
+    { "id": "t_storm", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["weather.storm", "self.household.home != none"] }, "text": "x" },
+    { "id": "t_flood", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01, "weight": 1000,
+      "trigger": { "when": ["self.household.home on mill_road or river_street", "town.flood"] }, "text": "x" })");
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Male, 30);
+  World& w = f.w();
+  const BuildingId home = w.household(f.me().household).home;
+  CHECK(home != kNone);
+  if (home == kNone) return;
+  w.building(home).name = "14 River Street";
+  int storm = 0, flooded = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    storm += r.eventId == "t_storm";
+    flooded += r.eventId == "t_flood";
+  };
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(storm >= 2);
+  CHECK(flooded == 0);
+  const double before = w.building(home).condition;
+  const size_t factsBefore = w.facts.size();
+  w.cfg.calendar.floodShareOfStorms = 1.0;
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(flooded >= 2);
+  CHECK(w.building(home).condition < before);
+  bool fact = false, lived = false;
+  for (size_t i = factsBefore; i < w.facts.size(); ++i)
+    if (w.facts[i].text == "The river flooded River Street and Mill Road") {
+      fact = true;
+      for (PersonId p : w.facts[i].actors) lived = lived || p == f.me().id;
+    }
+  CHECK(fact);
+  CHECK(lived);
+  CHECK(w.floodUntil > w.today);
+  // Weather lives in the save.
+  Simulation copy(wet, 1);
+  CHECK(copy.load(f.sim.save(), err));
+  CHECK(copy.world().stormUntil == w.stormUntil);
+  CHECK(copy.world().floodUntil == w.floodUntil);
+}
+
+TEST_CASE(a_wedding_is_set_weeks_ahead_and_its_guests_can_be_cast) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 30);
+  const PersonId me = f.me().id;
+  const PersonId groom = f.findSingle(Sex::Male, 20, 45);
+  CHECK(groom != kNone);
+  if (groom == kNone) return;
+  w.person(groom).partner = me;
+  w.person(me).partner = groom;
+  const PersonId a = f.findSingle(Sex::Male, 18, 60);
+  const PersonId b = f.findSingle(Sex::Female, 18, 60);
+  CHECK(a != kNone && b != kNone);
+  if (a == kNone || b == kNone) return;
+  w.person(a).partner = b;
+  w.person(b).partner = a;
+  w.person(a).lastName = "Ives";
+  w.person(b).lastName = "Calloway";
+  w.touch(me, a).familiarity = 0.9; // the guest knows the groom best...
+  w.touch(me, b).familiarity = 0.1; // ...but the cast prefers the Calloway
+  NarrativeSources src;
+  src.lifeEvents = oneStageEvents(R"(
+    { "id": "t_sched", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["self.partner != none", "!self.married", "wedding.scheduled"] }, "text": "x" },
+    { "id": "t_attend", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01, "weight": 1000,
+      "trigger": { "when": ["wedding.attending", "wedding.family == 'Calloway'"], "cast": { "other": "a person being married" } },
+      "text": "x" })");
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  int sched = 0, attend = 0;
+  bool schedBefore = true, attendInWeek = true, castCalloway = true;
+  Day day = kNone;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_sched") {
+      ++sched;
+      schedBefore = schedBefore && day != kNone && r.day <= day;
+    } else if (r.eventId == "t_attend") {
+      ++attend;
+      attendInWeek = attendInWeek && day != kNone && r.day >= day && r.day < day + kDaysPerWeek;
+      castCalloway = castCalloway && r.other == b;
+    }
+  };
+  // The yearly roll decides; the wedding is held weddingDelayWeeks later.
+  w.cfg.romance.weddingChancePerYear = 100.0;
+  sys::yearlySocial(w);
+  CHECK(!w.person(me).married);
+  CHECK(!w.person(a).married);
+  for (const Wedding& wd : w.weddings)
+    if (wd.a == a || wd.b == a) day = wd.day;
+  CHECK(day == w.today + w.cfg.romance.weddingDelayWeeks * kDaysPerWeek);
+  // The weddings live in the save.
+  Simulation copy(everyWeekForThePlayer(), 1);
+  CHECK(copy.load(f.sim.save(), err));
+  CHECK(copy.world().weddings.size() == w.weddings.size());
+  while (w.today < day + kDaysPerWeek) f.sim.stepDay();
+  CHECK(sched >= 3);
+  CHECK(schedBefore);
+  CHECK(attend == 1);
+  CHECK(attendInWeek);
+  CHECK(castCalloway);
+  CHECK(w.person(me).married && w.person(groom).married);
+  CHECK(w.person(a).married && w.person(b).married);
+  // A couple who part before the day aren't married.
+  const PersonId c = f.findSingle(Sex::Male, 18, 70);
+  const PersonId d = f.findSingle(Sex::Female, 18, 70);
+  if (c != kNone && d != kNone) {
+    w.person(c).partner = d;
+    w.person(d).partner = c;
+    sys::yearlySocial(w);
+    w.person(c).partner = w.person(d).partner = kNone;
+    for (int i = 0; i < 7 * 10; ++i) f.sim.stepDay();
+    CHECK(!w.person(c).married && !w.person(d).married);
+  }
+  CHECK(w.weddings.empty());
+}
+
+TEST_CASE(a_rumor_about_you_is_cast_with_its_author) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 30);
+  const PersonId me = f.me().id;
+  NarrativeSources src;
+  src.lifeEvents = oneStageEvents(R"J(
+    { "id": "t_rumor", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["any(fact in last 30 days, kind in [Sabotage, Insult], actors contains self)"],
+                   "cast": { "other": "the author of the rumor fact" } }, "text": "x" })J");
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  std::vector<PersonId> others;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_rumor") others.push_back(r.other);
+  };
+  for (int i = 0; i < 7 * 5; ++i) f.sim.stepDay();
+  CHECK(others.empty());
+  PersonId author = kNone, bystander = kNone;
+  for (PersonId id : w.living)
+    if (id != me && w.person(id).present() && w.person(id).ageYears(w.today) >= 18 && w.person(id).ageYears(w.today) < 50) {
+      if (author == kNone) author = id;
+      else if (bystander == kNone) bystander = id;
+    }
+  CHECK(author != kNone && bystander != kNone);
+  if (author == kNone || bystander == kNone) return;
+  w.addFact(FactKind::Insult, 0.3, "insult", {author, me});
+  w.addFact(FactKind::Insult, 0.3, "insult back", {me, bystander}); // newer, but self wrote it
+  w.addFact(FactKind::Sabotage, 0.6, "about others", {bystander, author}); // not about self
+  for (int i = 0; i < 7 * 2; ++i) f.sim.stepDay();
+  CHECK(!others.empty());
+  for (PersonId o : others) CHECK(o == author);
+  for (int i = 0; i < 35; ++i) f.sim.stepDay();
+  others.clear();
+  for (int i = 0; i < 7 * 2; ++i) f.sim.stepDay();
+  CHECK(others.empty());
+  // The cast needs the condition it reads.
+  NarrativeBank bank;
+  CHECK(sys::loadLifeEvents(bank, oneStageEvents(R"({ "id": "t_x", "stage": "Adult",
+    "trigger": { "when": ["self.present"], "cast": { "other": "the author of the rumor fact" } }, "text": "x" })"),
+                            SimConfig{}, err));
+  CHECK(bank.events.size() == 1 && !bank.events[0].live);
+}
+
+TEST_CASE(pets_die_of_age_and_households_keep_flags) {
+  // The sim gives households pets (pets.chancePerYear) and they die of age.
+  {
+    SimConfig cfg;
+    cfg.pets.chancePerYear = 1.0;
+    cfg.pets.lifespanYearsMin = cfg.pets.lifespanYearsMax = 1.0;
+    Simulation s(cfg, 3);
+    s.generateTown();
+    s.stepYears(2);
+    int withPets = 0, mourned = 0;
+    for (const Household& h : s.world().households) {
+      withPets += h.hasFlag("pet") ? 1 : 0;
+      mourned += h.petDiedOn != kNone ? 1 : 0;
+      if (h.petDiedOn != kNone) CHECK(h.hasFlag("pet"));
+    }
+    CHECK(withPets >= 10);
+    CHECK(mourned >= 10);
+    SimConfig none;
+    none.pets.chancePerYear = 0.0;
+    Simulation t(none, 3);
+    t.generateTown();
+    t.stepYears(2);
+    for (const Household& h : t.world().households) CHECK(!h.hasFlag("pet"));
+  }
+  SimConfig cfg = everyWeekForThePlayer();
+  cfg.pets.chancePerYear = 0.0;
+  Fixture f(9, cfg);
+  World& w = f.w();
+  NarrativeSources src;
+  src.lifeEvents = oneStageEvents(R"(
+    { "id": "t_pet", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01, "weight": 1000,
+      "trigger": { "when": ["self.household.flag.pet", "pet.died"] }, "text": "x" },
+    { "id": "t_church", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 0.01,
+      "trigger": { "when": ["self.household.flag.churchgoing"] }, "text": "x" },
+    { "id": "t_join", "stage": "Adult", "ageRange": [18, 120], "cooldownYears": 99,
+      "trigger": { "when": ["self.household.flag.churchgoing"] }, "text": "x",
+      "choices": [ { "id": "t_join_yes", "label": "Join", "resultText": "x", "setsFlag": "household.quiet" } ] })");
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  const HouseholdId hh = f.me().household;
+  int pet = 0, church = 0, join = 0;
+  bool afterDeath = true;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_pet") {
+      ++pet;
+      const Day died = w.household(hh).petDiedOn;
+      afterDeath = afterDeath && died != kNone && r.day >= died && r.day - died <= w.cfg.narrative.petDiedDays;
+    }
+    church += r.eventId == "t_church";
+    join += r.eventId == "t_join";
+  };
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(pet == 0 && church == 0);
+  // The household's pet dies of age in three days.
+  w.household(hh).flags.push_back("pet");
+  w.household(hh).petDiesOn = w.today + 3;
+  for (int d = 0; d < 7 * 7; ++d) f.sim.stepDay();
+  CHECK(w.household(hh).petDiedOn != kNone);
+  CHECK(w.household(hh).petDiesOn == kNone);
+  CHECK(pet >= 2);
+  CHECK(afterDeath);
+  CHECK(church == 0);
+  w.household(hh).flags.push_back("churchgoing");
+  for (int d = 0; d < 7 * 6; ++d) f.sim.stepDay();
+  CHECK(church >= 1);
+  CHECK(join == 1);
+  CHECK(f.me().household == hh);
+  // A choice's setsFlag "household.<name>" goes on the household, not the person.
+  CHECK(w.household(hh).hasFlag("quiet"));
+  CHECK(!f.me().hasFlag("household.quiet"));
+  Simulation copy(cfg, 1);
+  CHECK(copy.load(f.sim.save(), err));
+  CHECK(copy.world().household(hh).flags == w.household(hh).flags);
+  CHECK(copy.world().household(hh).petDiedOn == w.household(hh).petDiedOn);
+}
+
+TEST_CASE(the_last_of_a_class_is_the_one_whose_classmates_are_all_gone) {
+  SimConfig cfg = everyWeekForThePlayer();
+  cfg.population.mortalityBase = cfg.population.gompertzA = 0.0; // nobody dies of age during the test
+  Fixture f(9, cfg);
+  World& w = f.w();
+  NarrativeSources src;
+  src.lifeEvents = oneStageEvents(R"(
+    { "id": "t_zero", "stage": "Elder", "ageRange": [61, 200], "cooldownYears": 0.01,
+      "trigger": { "when": ["self.classmates.remaining == 0", "self.classmates.count >= 1"] }, "text": "x" },
+    { "id": "t_alias", "stage": "Elder", "ageRange": [61, 200], "cooldownYears": 0.01,
+      "trigger": { "when": ["all classmates of self are dead or gone"] }, "text": "x" })");
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Male, 85); // older than any founder: nobody else in town was born then
+  const PersonId me = f.me().id;
+  PersonId mate = kNone;
+  for (PersonId id : w.living)
+    if (id != me && w.person(id).soul == kNone) {
+      mate = id;
+      break;
+    }
+  CHECK(mate != kNone);
+  if (mate == kNone) return;
+  int fired = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) { fired += r.eventId == "t_zero" || r.eventId == "t_alias"; };
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(fired == 0); // no class at all: not the last of one
+  w.person(mate).birthDay = f.me().birthDay + 200; // a classmate, still here
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(fired == 0);
+  sys::emigrate(w, mate);
+  w.refreshLiving();
+  for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
+  CHECK(fired >= 2);
+}
+
 // ---- Haunting (loop_haunting) -----------------------------------------------
 
 namespace {
@@ -2580,6 +3264,124 @@ TEST_CASE(unmarked_needs_no_stone_and_nobody_who_really_knew_you) {
   }
 }
 
+TEST_CASE(keep_to_yourself_shuts_out_everyone_but_the_household) {
+  // Off by default, and the switch changes nothing until it's used.
+  {
+    Fixture a(21), b(21);
+    CHECK(!a.sim.player().keepsToSelf());
+    b.sim.player().keepToYourself(false);
+    a.sim.stepYears(3);
+    b.sim.stepYears(3);
+    CHECK(a.sim.stateHash() == b.sim.stateHash());
+  }
+  Fixture f(21);
+  f.makeAdult(Sex::Female, 30);
+  const PersonId me = f.me().id;
+  PlayerApi& api = f.sim.player();
+  api.keepToYourself(true);
+  CHECK(api.keepsToSelf());
+  CHECK(f.w().person(me).keepsToSelf);
+
+  auto inMyHouse = [&](PersonId c) {
+    const HouseholdId h = f.w().person(me).household;
+    return h != kNone && f.w().person(c).household == h;
+  };
+  // Someone outside who knew the character well.
+  PersonId outsider = kNone;
+  for (PersonId id : f.w().living)
+    if (id != me && !inMyHouse(id) && f.w().person(id).ageYears(f.w().today) >= 20) {
+      outsider = id;
+      break;
+    }
+  CHECK(outsider != kNone);
+  if (outsider == kNone) return;
+  f.w().touch(outsider, me).familiarity = 0.9;
+  f.w().touch(me, outsider).familiarity = 0.9;
+
+  PersonId housemate = kNone;
+  for (PersonId id : f.w().living)
+    if (id != me && inMyHouse(id) && f.w().person(id).ageYears(f.w().today) >= 3) housemate = id;
+  std::map<PersonId, double> before;
+  for (PersonId c : f.w().contacts(me))
+    if (const Opinion* o = f.w().opinion(c, me)) before[c] = o->familiarity;
+  const Day start = f.w().today;
+  f.sim.stepYears(1);
+  // Nobody outside the household has dealt with them, and they are fading.
+  int outsiders = 0;
+  for (PersonId c : f.w().contacts(me)) {
+    const Opinion* o = f.w().opinion(c, me);
+    if (!o || c == me || inMyHouse(c) || !f.w().person(c).alive()) continue;
+    ++outsiders;
+    auto it = before.find(c);
+    if (it != before.end()) CHECK(o->familiarity <= it->second + 1e-9 || o->familiarity <= 0.1 + 1e-9);
+    CHECK(o->lastContact <= start || before.find(c) == before.end()); // no interaction with anyone outside
+  }
+  CHECK(outsiders > 0);
+  // ...but the household still deals with them.
+  CHECK(housemate != kNone);
+  if (housemate != kNone) CHECK(f.w().opinion(housemate, me) && f.w().opinion(housemate, me)->lastContact > start);
+  CHECK(f.w().opinion(outsider, me)->familiarity <= 0.9 - 50 * f.w().cfg.social.keepToSelfFadePerWeek + 1e-9);
+  CHECK(f.w().opinion(outsider, me)->lastContact < start + 1); // no interaction since
+
+  // The player's own verbs still work.
+  const double fam = f.w().opinion(outsider, me)->familiarity;
+  while (api.actionsLeft() == 0) f.sim.stepDay();
+  CHECK(api.befriend(outsider));
+  CHECK(f.w().opinion(outsider, me)->familiarity > fam);
+
+  // It persists through a save.
+  std::string err;
+  const std::string snap = f.sim.save();
+  Simulation g(SimConfig{}, 1);
+  TestAgent agent;
+  g.setAgent(&agent);
+  CHECK(g.load(snap, err));
+  CHECK(g.player().keepsToSelf());
+  api.keepToYourself(false);
+  CHECK(!api.keepsToSelf());
+}
+
+TEST_CASE(keeping_to_yourself_keeps_you_out_of_other_peoples_stories) {
+  // Social life events cast a solitary character only at keepToSelfCastChance.
+  auto castsOfMeIn = [](double chance, bool on, uint64_t seed) {
+    SimConfig cfg;
+    cfg.social.keepToSelfCastChance = chance;
+    Simulation sim(cfg, seed);
+    std::string err;
+    CHECK(sim.loadNarrative(allNarrative(), err));
+    sim.generateTown();
+    TestAgent agent;
+    sim.startRun(&agent);
+    World& w = sim.world();
+    const PersonId me = sim.player().self().id;
+    sim.player().self().birthDay = w.today - yearsToDays(30);
+    sim.player().keepToYourself(on);
+    int n = 0;
+    w.onLifeEvent = [&](const LifeEventReport& r) {
+      if (r.other != me || r.subject == me) return;
+      const PersonId h = w.person(me).household;
+      if (h != kNone && w.person(r.subject).household == h) return; // the household is exempt
+      const Person& s = w.person(r.subject);
+      if (s.partner == me || s.latePartner == me || s.mother == me || s.father == me) return; // kin casts
+      const Person& m = w.person(me);
+      if (m.mother == r.subject || m.father == r.subject || s.killedBy == me) return;
+      ++n;
+    };
+    for (int week = 0; week < 52 * 15 && sim.player().alive(); ++week) sim.step();
+    return n;
+  };
+  // Several towns: whether anyone casts you in 15 years of one town is luck.
+  auto castsOfMe = [&](double chance, bool on) {
+    int n = 0;
+    for (uint64_t seed : {31u, 32u, 33u, 34u}) n += castsOfMeIn(chance, on, seed);
+    return n;
+  };
+  const int open = castsOfMe(0.0, false);
+  const int shut = castsOfMe(0.0, true);
+  CHECK(open > 0);
+  CHECK(shut == 0);
+}
+
 // ---- Event feed (SIM-04) ----------------------------------------------------
 
 TEST_CASE(the_event_feed_reports_in_order_and_never_changes_history) {
@@ -2702,4 +3504,235 @@ TEST_CASE(a_load_keeps_the_feed_switch_and_empties_the_list) {
   for (const auto& c : f.sim.lastGap().buildings) CHECK(c.conditionBefore == c.conditionAfter);
   f.sim.enableEventFeed(false);
   CHECK(f.w().events.empty());
+}
+
+
+// ---- Return to Sender, Family Resemblance, The Same Name (QA-19) ------------
+
+TEST_CASE(return_to_sender_comes_back_when_your_letter_is_delivered) {
+  SimConfig cfg;
+  cfg.romance.bondThreshold = 2.0;
+  Fixture f(33, cfg);
+  f.makeAdult(Sex::Male, 50);
+  World& w = f.w();
+  const RecordId letter = f.sim.player().writeDeadLetter("See you soon.", w.year() + 6);
+  CHECK(letter != kNone);
+  f.sim.player().die("Fell", false);
+  CHECK(w.rebirth.causalRule == "return_to_sender");
+  CHECK(w.rebirth.letter == letter);
+  const Day due = w.record(letter).deliverOn;
+  CHECK(w.rebirth.earliestBirth == due);
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.w().rebirth.letter == letter);
+  }
+  CHECK(f.sim.resolveAfterlife());
+  CHECK(f.me().birthDay >= due);
+  for (const Person& p : f.w().people) { // the first birth in town on or after the day
+    bool bornHere = false; // immigrants' children were born elsewhere
+    for (const Fact& fact : f.w().facts)
+      bornHere = bornHere || (fact.kind == FactKind::Birth && !fact.actors.empty() && fact.actors[0] == p.id);
+    CHECK(!(bornHere && p.birthDay >= due && p.birthDay < f.me().birthDay));
+  }
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "return_to_sender" && s.hasAchievement("Return to Sender"));
+  f.sim.step();
+  CHECK(!f.w().record(letter).delivered); // it waits until the new self is school age (NAR-11)
+  for (int i = 0; i < 6 * 52 && !f.w().record(letter).delivered; ++i) f.sim.step();
+  CHECK(f.w().record(letter).delivered);
+}
+
+TEST_CASE(return_to_sender_needs_a_letter_due_after_the_gap_that_survives) {
+  {
+    Fixture f(33); // due too soon (inside the minimum gap): an ordinary roll
+    f.makeAdult(Sex::Male, 50);
+    CHECK(f.sim.player().writeDeadLetter("Soon.", f.w().year() + 1) != kNone);
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule != "return_to_sender");
+  }
+  {
+    Fixture f(33); // suicide never counts
+    f.makeAdult(Sex::Male, 50);
+    CHECK(f.sim.player().writeDeadLetter("Later.", f.w().year() + 6) != kNone);
+    f.sim.player().die("Fell", true);
+    CHECK(f.w().rebirth.causalRule != "return_to_sender");
+  }
+  {
+    Fixture f(33); // the letter burns: back to the roll, from the death
+    f.makeAdult(Sex::Male, 50);
+    const RecordId letter = f.sim.player().writeDeadLetter("Later.", f.w().year() + 6);
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule == "return_to_sender");
+    f.w().record(letter).destroyed = true;
+    f.sim.step();
+    CHECK(f.w().rebirth.causalRule.empty() && f.w().rebirth.letter == kNone);
+    CHECK(f.w().rebirth.earliestBirth == f.w().rebirth.deathDay + f.w().rebirth.gapYears * kDaysPerYear);
+  }
+}
+
+namespace {
+// A sworn enemy of the player, a young woman expecting in `dueInDays`, kills them.
+PersonId cradleSetup(Fixture& f, int dueInDays, double affinity) {
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 50);
+  const PersonId me = f.me().id;
+  const PersonId killer = f.findSingle(Sex::Female, 22, 38);
+  if (killer == kNone) return kNone;
+  w.touch(me, killer).affinity = affinity;
+  w.person(killer).pregnancyDue = w.today + dueInDays;
+  w.person(killer).pregnancyFather = kNone;
+  sys::killBy(w, me, killer, "Killed by " + w.nameOf(killer), true);
+  return killer;
+}
+} // namespace
+
+TEST_CASE(family_resemblance_is_born_to_the_sworn_enemy_who_killed_you) {
+  SimConfig cfg;
+  cfg.romance.bondThreshold = 2.0;
+  Fixture f(31, cfg);
+  const PersonId me = f.me().id;
+  const PersonId killer = cradleSetup(f, 3 * kDaysPerYear, -0.9);
+  CHECK(killer != kNone);
+  World& w = f.w();
+  CHECK(w.person(me).deathKind == DeathKind::Killed);
+  CHECK(w.rebirth.causalRule == "killers_cradle" && w.rebirth.killer == killer);
+  CHECK(w.rebirth.earliestBirth == w.rebirth.deathDay + 2 * kDaysPerYear);
+  CHECK(f.sim.resolveAfterlife());
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "killers_cradle" && s.hasAchievement("Family Resemblance"));
+  CHECK(f.me().mother == killer);
+  CHECK(std::binary_search(s.pastEnemies.begin(), s.pastEnemies.end(), killer));
+}
+
+TEST_CASE(a_will_for_the_house_outranks_a_letter_to_yourself) {
+  // Narrative priority: Your Own Heir (5) before Return to Sender (6).
+  SimConfig cfg;
+  const auto& rules = cfg.reincarnation.causalRules;
+  auto pos = [&](const char* id) {
+    for (size_t i = 0; i < rules.size(); ++i)
+      if (rules[i].id == id) return int(i);
+    return -1;
+  };
+  CHECK(pos("killers_cradle") < pos("your_own_heir"));
+  CHECK(pos("your_own_heir") < pos("return_to_sender"));
+  CHECK(pos("return_to_sender") < pos("marrows_bet"));
+  CHECK(pos("marrows_bet") < pos("haunting"));
+}
+
+TEST_CASE(family_resemblance_needs_a_sworn_enemy_and_their_line) {
+  {
+    Fixture f(31); // killed by someone you didn't hate: no loop
+    CHECK(cradleSetup(f, 3 * kDaysPerYear, 0.2) != kNone);
+    CHECK(f.w().rebirth.causalRule != "killers_cradle");
+  }
+  {
+    SimConfig cfg;
+    cfg.romance.bondThreshold = 2.0;
+    Fixture f(31, cfg); // the killer dies with no child on the way: the loop breaks
+    const PersonId killer = cradleSetup(f, 3 * kDaysPerYear, -0.9);
+    CHECK(f.w().rebirth.causalRule == "killers_cradle");
+    f.w().person(killer).pregnancyDue = kNone;
+    sys::kill(f.w(), killer, "Illness");
+    f.sim.step();
+    CHECK(f.w().rebirth.causalRule != "killers_cradle" && f.w().rebirth.killer == kNone);
+  }
+}
+
+namespace {
+// Everyone alive fondly remembers the player's last self, whose stone stands.
+void rememberFondly(Fixture& f, PersonId past) {
+  World& w = f.w();
+  if (w.person(past).headstone == kNone) {
+    const RecordId r = w.addRecord(RecordKind::Headstone, past, kNone, w.cemetery, "Here lies", {});
+    w.person(past).headstone = r;
+  }
+  for (PersonId id : w.living) {
+    Memory m;
+    m.subject = past;
+    m.impression = 0.9;
+    m.strength = 0.9;
+    w.person(id).memories.push_back(m);
+  }
+}
+} // namespace
+
+TEST_CASE(the_same_name_a_fond_parent_names_the_child_after_a_past_self) {
+  SimConfig cfg;
+  cfg.reincarnation.gapBuckets = {{2, 2, 1.0}};
+  Fixture f(12, cfg);
+  f.makeAdult(Sex::Female, 60);
+  const PersonId past = f.me().id;
+  f.sim.player().die("Fell", false);
+  rememberFondly(f, past);
+  CHECK(f.sim.resolveAfterlife());
+  const std::string first = f.me().firstName, middle = f.me().middleName;
+  const std::string name = f.w().person(past).firstName;
+  CHECK(f.me().sex == Sex::Female ? first == name : middle == name);
+  CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("The Same Name"));
+  const std::string full = f.me().fullName();
+  bool recorded = false;
+  for (const auto& r : f.w().records)
+    if (r.kind == RecordKind::BirthRecord && r.subject == f.me().id) recorded = r.text.find(full) != std::string::npos;
+  CHECK(recorded); // the birth record carries the new name
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.me().firstName == first && f.me().middleName == middle);
+  }
+}
+
+TEST_CASE(the_same_name_needs_a_legible_undefaced_stone) {
+  SimConfig cfg;
+  cfg.reincarnation.gapBuckets = {{2, 2, 1.0}};
+  Fixture f(12, cfg);
+  f.makeAdult(Sex::Female, 60);
+  const PersonId past = f.me().id;
+  f.sim.player().die("Fell", false);
+  rememberFondly(f, past);
+  f.w().record(f.w().person(past).headstone).defaced = true;
+  CHECK(f.sim.resolveAfterlife());
+  CHECK(f.me().middleName.empty());
+  CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("The Same Name"));
+  for (const auto& fact : f.w().facts) CHECK(fact.text.find(" named ") == std::string::npos || fact.kind != FactKind::Birth);
+}
+
+TEST_CASE(any_household_can_pay_for_building_work) {
+  Fixture f(9);
+  World& w = f.w();
+  HouseholdId hh = kNone;
+  for (const auto& h : w.households)
+    if (!h.dissolved && !h.members.empty() && h.wealth > 10.0) {
+      hh = h.id;
+      break;
+    }
+  CHECK(hh != kNone);
+  if (hh == kNone) return;
+  w.household(hh).wealth = 100.0; // round numbers, so the sums are exact
+  CHECK(f.sim.spendForHousehold(hh, 10.0));
+  CHECK(w.household(hh).wealth == 90.0);
+  CHECK(f.sim.spendForHousehold(hh, -4.0)); // a refund
+  CHECK(w.household(hh).wealth == 94.0);
+  const double now = w.household(hh).wealth;
+  CHECK(!f.sim.spendForHousehold(hh, now + 1.0)); // can't afford it
+  CHECK(!f.sim.spendForHousehold(hh, std::numeric_limits<double>::quiet_NaN()));
+  CHECK(!f.sim.spendForHousehold(hh, std::numeric_limits<double>::infinity()));
+  CHECK(!f.sim.spendForHousehold(HouseholdId(w.households.size()), 1.0)); // no such household
+  CHECK(!f.sim.spendForHousehold(kNone, 1.0));
+  CHECK(!f.sim.spendForHousehold(HouseholdId(-5), 1.0));
+  CHECK(w.household(hh).wealth == now);
+  w.household(hh).wealth = 1e308;
+  CHECK(!f.sim.spendForHousehold(hh, -1e308)); // an absurd refund
+  CHECK(w.household(hh).wealth == 1e308);
+  w.household(hh).wealth = now;
+  // The sim clears a household's members before dissolving it; test each guard alone.
+  const std::vector<PersonId> members = w.household(hh).members;
+  w.household(hh).members.clear(); // empty
+  CHECK(!f.sim.spendForHousehold(hh, 1.0));
+  w.household(hh).members = members;
+  w.household(hh).dissolved = true; // gone
+  CHECK(!f.sim.spendForHousehold(hh, 1.0));
+  CHECK(w.household(hh).wealth == now);
 }

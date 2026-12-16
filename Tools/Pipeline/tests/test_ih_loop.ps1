@@ -244,6 +244,20 @@ Job '3-20261216180400-ff-r.txt' 'perjob'
 $null = Invoke-Pass
 Check ($script:History[0].exit -eq 5 -and (Test-Path (Join-Path $L 'jobs' '3-20261216180400-ff-r' 'perjob.result.txt'))) 'per-job result file decides the exit'
 Check ((Get-RunningStatus).Count -eq 0) 'nothing left running'
+Set-Content -Path (Join-Path $toolsDir 'steps.txt') -Value "sync=shared,5`nunpack_d9=light`nbuild_x=shared,10`npackage=shared,10`njob_shots=shared,10"
+Check ((@('sync', 'unpack_d9', 'build_x', 'package') | ForEach-Object { (Get-StepClass $_).class }) -join ',' -eq 'exclusive,exclusive,exclusive,exclusive') 'tree-changing steps stay exclusive whatever steps.txt says'
+Check ((Get-StepClass 'job_shots').class -eq 'shared' -and (Get-StepClass 'job_shots').est -eq 10) 'steps.txt makes a step shared with its peak'
+
+# 12. A running job's file is renamed .running; a restarted loop quarantines it instead of re-running it.
+Set-Content -Path (Join-Path $toolsDir 'steps.txt') -Value ""
+Step 'mark' "ls '$L/queue' > '$L/mark-ls.txt'; echo exit=0 > '$L/mark.result.txt'"
+Job '1-20261216190000-slice-mark.txt' 'mark'
+$null = Invoke-Pass
+Check ((Get-Content (Join-Path $L 'mark-ls.txt')) -contains '1-20261216190000-slice-mark.txt.running') 'a started job file is renamed .running'
+Check (Test-Path (Join-Path $L 'queue' 'done' '1-20261216190000-slice-mark.txt')) 'it lands in done\ under its own name'
+Set-Content -Path (Join-Path $L 'queue' '1-20261216190100-slice-upgrade.txt.running') -Value 'upgrade_loop'
+Move-Interrupted
+Check ((Test-Path (Join-Path $L 'queue' 'interrupted' '1-20261216190100-slice-upgrade.txt')) -and -not (Test-Path (Join-Path $L 'queue' '1-20261216190100-slice-upgrade.txt.running'))) 'leftover .running jobs are quarantined, not re-run'
 
 Remove-Item -Recurse -Force $root
 if ($script:fails) { Write-Host "$script:fails FAILED"; exit 1 }

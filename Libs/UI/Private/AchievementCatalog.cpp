@@ -41,6 +41,9 @@ const std::vector<AchievementDef>& achievementCatalog() {
       {"Your Own Heir", "Your Own Heir", "Inherit your own estate.", C::CausalLoop, true, false},
       {"Dead Letter", "Dead Letter", "Receive a letter from your past self. Your handwriting was worse.", C::CausalLoop, true, true},
       {"Haunting", "Haunting", "Be born into your old enemy's house.", C::CausalLoop, true, false},
+      {"The Same Name", "The Same Name", "Be named after one of your past lives by people who loved them.", C::CausalLoop, true, true},
+      {"Return to Sender", "Return to Sender", "Mail a letter to the future, then show up on the day it's due.", C::CausalLoop, true, true},
+      {"Family Resemblance", "Family Resemblance", "Be born into the family of the person who ended your last life.", C::CausalLoop, true, true},
       // Town fate
       {"Extinction", "Extinction", "Be the main cause of the town dying out, and never have children yourself.", C::TownFate, false, true},
       {"Dynasty", "Dynasty", "Your descendants are half the town.", C::TownFate, false, true},

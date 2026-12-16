@@ -13,6 +13,8 @@ What it does (safe to re-run; it only replaces its own assets and actors):
   3. Opens the Town level /Game/ItsHistory/Town/Levels/L_Town_Terrain (built by
      ith_town_terrain.py; run that first) and places both meshes at the world origin,
      labelled ITH_Town_Streets and ITH_Town_Water, replacing any earlier ones. Saves.
+  4. Sets M_ITH_Town_River / M_ITH_Town_Falls on the water mesh if ith_town_water has
+     built them (TWN-13), since each re-import resets the slots.
 
 Refuses to run if L_Town_Terrain is missing or was built from an older plan.
 Prints, last:  ITH_TOWN_STREETS=/Game/ItsHistory/Town/Meshes/SM_ITH_Town_Streets/StaticMeshes/SM_ITH_Town_Streets
@@ -34,6 +36,7 @@ import json  # noqa: E402
 import townmesh  # noqa: E402
 import towngen  # noqa: E402
 import ith_town_terrain as terrain  # noqa: E402
+import ith_town_water as water  # noqa: E402
 
 try:
     import unreal  # type: ignore
@@ -116,6 +119,8 @@ def main():
     glbs = write_meshes()
     meshes = {n: import_mesh(n, p) for n, p in glbs.items()}
     save_imports()
+    # a re-import puts glTF placeholder materials back: set the water ones again (TWN-13)
+    water.apply_to(meshes["SM_ITH_Town_Water"])
     les = terrain.open_level()
     for n, m in meshes.items():
         place(m, LABELS[n])
