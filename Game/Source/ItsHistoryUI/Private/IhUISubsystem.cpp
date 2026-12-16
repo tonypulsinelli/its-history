@@ -2350,6 +2350,7 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 	bMenuCover = false;
 	MenuCoverHoldUntil = 0.0;
 	bCinematicCover = false;
+	bSceneCover = false;
 	if (!PrimaryLayout)
 	{
 		return nullptr;
@@ -2558,11 +2559,57 @@ void UIhUISubsystem::SetCinematicCover(bool bCover)
 	}
 }
 
+void UIhUISubsystem::SetSceneCover(bool bCover)
+{
+	if (bSceneCover == bCover)
+	{
+		return;
+	}
+	bSceneCover = bCover;
+	if (bCover)
+	{
+		SetMenuCover(true); // at once; the poll lifts it after the scene
+	}
+}
+
+bool UIhUISubsystem::GetSceneBars(float& OutWeight, FText& OutLine) const
+{
+	OutWeight = 0.f;
+	OutLine = FText::GetEmpty();
+	const UWorld* World = GetWorld();
+	const UIHCinematicsSubsystem* Cine = World ? World->GetSubsystem<UIHCinematicsSubsystem>() : nullptr;
+	if (!Cine)
+	{
+		return false;
+	}
+	auto Clamp01 = [](float V) { return V > 0.f ? FMath::Min(V, 1.f) : 0.f; }; // NaN -> 0
+	if (Cine->GetSceneKind() != EIHSceneKind::None)
+	{
+		const FIHSceneFrame& Scene = Cine->GetSceneFrame();
+		OutWeight = Clamp01(Scene.Letterbox);
+		if (Scene.Kind == EIHSceneKind::Milestone && Scene.bShowText && GameplayBridge)
+		{
+			OutLine = GameplayBridge->GetMomentLine(Scene.MilestoneId);
+		}
+		return true;
+	}
+	// The death scene's bars ease out over the start of the time-skip's lift.
+	// The time-skip counts as a scene too: the cover never drops between the
+	// death scene and the time-skip screen activating (CommonUI's transition),
+	// nor during the descent before the birth scene.
+	if (Cine->IsPlaying())
+	{
+		OutWeight = Clamp01(Cine->GetFrame().Letterbox);
+		return true;
+	}
+	return false;
+}
+
 bool UIhUISubsystem::TickMenuCover(float /*DeltaSeconds*/)
 {
 	const UCommonActivatableWidgetStack* Menu = PrimaryLayout ? PrimaryLayout->GetLayer(EIhUILayer::Menu) : nullptr;
 	const UCommonActivatableWidget* Active = Menu ? Menu->GetActiveWidget() : nullptr;
-	const bool bCover = bCinematicCover || (Active && (Active->IsA<UIhTitleScreen>() || Active->IsA<UIhNewRunScreen>() ||
+	const bool bCover = bCinematicCover || bSceneCover || (Active && (Active->IsA<UIhTitleScreen>() || Active->IsA<UIhNewRunScreen>() ||
 		Active->IsA<UIhSettingsScreen>() || Active->IsA<UIhAchievementsScreen>()));
 	// Just opened (OpenScreen covered already): wait for CommonUI's transition
 	// to make it the active screen before trusting the poll.
