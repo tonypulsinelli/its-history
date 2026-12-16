@@ -40,6 +40,11 @@ void leaveHousehold(World& w, PersonId pid) {
 
 void joinHousehold(World& w, PersonId pid, HouseholdId hh) {
   if (w.person(pid).household == hh) return;
+  // Lots the player bought follow them to their new household (only the player buys).
+  const HouseholdId old = w.person(pid).household;
+  if (old != kNone && w.person(pid).soul != kNone)
+    for (auto& b : w.buildings)
+      if (b.owner == old) b.owner = hh;
   leaveHousehold(w, pid);
   w.person(pid).household = hh;
   w.household(hh).members.push_back(pid);

@@ -2165,9 +2165,17 @@ TEST_CASE(a_household_buys_an_empty_lot_builds_and_moves_in) {
   CHECK(w.records.back().kind == RecordKind::Deed);
   CHECK(!api.buyLot(lot, 0));                         // already owned
   // The town neither hands it to anyone nor rebuilds it.
+  // Build mode finished the house: it stands again, and still the town gives it to
+  // nobody, even with a family looking for a home.
+  f.sim.markBuilt(lot);
+  CHECK(sys::stageOf(w, w.building(lot)) != BuildingStage::EmptyLot);
   CHECK(sys::findFreeHouse(w) != lot);
+  const PersonId lodger = f.findSingle(Sex::Male, 25, 60);
+  CHECK(lodger != kNone);
+  const HouseholdId homeless = sys::newHouseholdFor(w, lodger, "Lodger");
   for (int i = 0; i < 8; ++i) f.sim.step();
-  CHECK(w.building(lot).occupant != kNone ? w.building(lot).occupant == hh : true);
+  CHECK(w.building(lot).occupant == kNone);
+  CHECK(w.household(homeless).home != lot);
   CHECK(w.building(lot).generation == gen);
   // Saved and loaded.
   {
@@ -2181,6 +2189,7 @@ TEST_CASE(a_household_buys_an_empty_lot_builds_and_moves_in) {
     CHECK(f.sim.player().moveHome(lot));
     CHECK(w2.household(hh).home == lot && w2.building(lot).occupant == hh);
     CHECK(sys::stageOf(w2, w2.building(lot)) != BuildingStage::EmptyLot);
+    CHECK(w2.building(lot).condition > 90);
     CHECK(w2.building(lot).generation == gen); // build mode keeps its plan
     CHECK(!f.sim.player().moveHome(lot));       // already home
   }
@@ -2206,4 +2215,27 @@ TEST_CASE(an_owned_lot_returns_to_the_town_when_its_household_is_gone) {
   CHECK(w.household(solo).wealth == 5000 - w.cfg.economy.defaultLotPrice);
   f.sim.player().die("Fell", false);                  // the household dies with her
   CHECK(w.building(lot).owner == kNone);
+}
+
+TEST_CASE(a_bought_lot_follows_the_player_to_a_new_household) {
+  Fixture f(12);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  BuildingId lot = kNone;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::House && b.occupant != f.me().household && b.occupant != kNone) {
+      sys::moveHousehold(w, b.occupant, kNone);
+      lot = b.id;
+      break;
+    }
+  CHECK(lot != kNone);
+  w.building(lot).condition = 0.0;
+  const HouseholdId parents = f.me().household;
+  w.household(parents).wealth = 5000;
+  CHECK(f.sim.player().buyLot(lot, 300));
+  const HouseholdId mine = sys::newHouseholdFor(w, f.me().id, "Mine"); // she moves out
+  CHECK(f.sim.lotOwner(lot) == mine);
+  f.sim.markBuilt(lot);
+  CHECK(f.sim.player().moveHome(lot));
+  CHECK(w.household(mine).home == lot);
 }

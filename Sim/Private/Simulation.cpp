@@ -603,11 +603,7 @@ bool PlayerApi::moveHome(BuildingId building) {
   const HouseholdId hh = self().household;
   Building& b = w.buildings[size_t(building)];
   if (b.kind != BuildingKind::House || b.owner != hh || b.occupant != kNone) return false;
-  const BuildingStage st = sys::stageOf(w, b);
-  if (st == BuildingStage::EmptyLot || st == BuildingStage::Ruin) { // the player built it back
-    b.condition = 100.0;
-    b.builtOn = w.today;
-  }
+  sim_.markBuilt(building); // the player built it back, if it was down
   sys::moveHousehold(w, hh, building);
   return true;
 }
@@ -617,6 +613,16 @@ HouseholdId Simulation::lotOwner(BuildingId building) const {
   if (building < 0 || building >= BuildingId(w.buildings.size())) return kNone;
   const Building& b = w.buildings[size_t(building)];
   return b.owner != kNone ? b.owner : b.occupant;
+}
+
+void Simulation::markBuilt(BuildingId building) {
+  World& w = *world_;
+  if (building < 0 || building >= BuildingId(w.buildings.size())) return;
+  Building& b = w.buildings[size_t(building)];
+  const BuildingStage st = sys::stageOf(w, b);
+  if (b.kind != BuildingKind::House || (st != BuildingStage::EmptyLot && st != BuildingStage::Ruin)) return;
+  b.condition = 100.0;
+  b.builtOn = w.today;
 }
 
 std::string Simulation::buildingPlanText(BuildingId building) const {

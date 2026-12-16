@@ -291,6 +291,10 @@ public:
   // Who owns a lot (BLD-06): the household that bought it, else the household
   // living there, else kNone. kNone for an unknown id.
   HouseholdId lotOwner(BuildingId building) const;
+  // Build mode finished a house on an empty or ruined lot (its plan is habitable):
+  // the sim counts it as standing again (condition 100, built today, same
+  // generation so build mode keeps its plan). Ignored for other buildings.
+  void markBuilt(BuildingId building);
   void setBuildingPlanText(BuildingId building, const std::string& text);
   // In the afterlife: run the time-skip until the soul is reborn or the run ends.
   // Returns true if reborn.
