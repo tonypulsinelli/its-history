@@ -33,8 +33,13 @@ town, forever. There is no real-world date anywhere in the core.
 A life should take 12 to 24 real hours. The core only counts days; the game
 maps them to real time with `realSecondsPerSimDay(cfg, preset)`. Presets live in
 `pacing.presets` (Brisk 12 h, Standard 18 h, Unhurried 24 h, each for a
-`pacing.referenceLifeYears` = 80-year life). How long a given life really lasts
-then depends on how it is lived:
+`pacing.referenceLifeYears` = 80-year life). A fourth preset, **Demo** (SIM-05,
+0.625 h = 37.5 real minutes per 80-year life), is for the M1 demo. It is not on
+the new-run screen; the demo build asks for it by name. `its_history_runner --pace
+Demo` prints each life's real length at a preset and what a sim day cost against
+its budget (seed 1: lives of 43, 33, 27 and 7 minutes; 0.12 ms per sim day,
+about 650x headroom). How long a given life really lasts then depends on how it
+is lived:
 
 - **Disease propensity**: every person has a `frailty` trait (inherited). Yearly
   illness risk is the Gompertz curve × (1 + `health.frailtyEffect` × (frailty − 0.5)).
