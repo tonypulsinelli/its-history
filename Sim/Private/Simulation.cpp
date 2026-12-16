@@ -1,6 +1,7 @@
 #include "ItsHistory/Simulation.h"
 
 #include "Systems.h"
+#include "NarrativeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -13,6 +14,29 @@ Simulation::Simulation(const SimConfig& cfg, uint64_t seed)
 Simulation::~Simulation() = default;
 
 void Simulation::generateTown() { sys::generateTown(*world_); }
+
+bool Simulation::loadNarrative(const NarrativeSources& src, std::string& error) {
+  std::shared_ptr<NarrativeBank> bank(new NarrativeBank());
+  if (!sys::loadNarrativeBank(*bank, src, world_->cfg, error)) return false;
+  world_->narrative = bank;
+  return true;
+}
+
+std::vector<std::pair<std::string, std::string>> Simulation::lifeEventGaps() const {
+  std::vector<std::pair<std::string, std::string>> out;
+  if (world_->narrative)
+    for (const auto& e : world_->narrative->events)
+      if (!e.live) out.emplace_back(e.id, e.notLiveWhy);
+  return out;
+}
+
+int Simulation::lifeEventCount() const { return world_->narrative ? int(world_->narrative->events.size()) : 0; }
+
+std::string Simulation::gossipLine(FactId fact, PersonId teller) {
+  std::string out;
+  if (teller != kNone && (teller < 0 || teller >= PersonId(world_->people.size()))) teller = kNone;
+  return sys::narrGossip(*world_, fact, teller, out) ? out : std::string();
+}
 
 SoulId Simulation::startRun(PlayerAgent* agent) {
   World& w = *world_;
@@ -52,6 +76,7 @@ void Simulation::weekly() {
   w.playerActionsUsed = 0;
   w.refreshLiving();
   if (w.runState == RunState::Alive && w.agent && api_->alive()) w.agent->takeTurn(*api_);
+  sys::weeklyLifeEvents(w);
   sys::weeklyOmens(w);
   sys::weeklyViolence(w);
   sys::weeklySocial(w);
@@ -65,6 +90,7 @@ void Simulation::weekly() {
     sys::yearlyTown(w);
     sys::yearlyLegacy(w);
     sys::yearlyCulture(w);
+    sys::yearlyRecognition(w);
     sys::yearlyAchievements(w);
     w.refreshLiving();
   }
@@ -268,7 +294,7 @@ bool PlayerApi::readRecord(RecordId id) {
 
 static bool validPerson(const World& w, PersonId p) { return p >= 0 && p < PersonId(w.people.size()); }
 
-Story PlayerApi::tellStory(PersonId teller, size_t memoryIndex) {
+Story PlayerApi::tellStory(PersonId teller, size_t memoryIndex, bool volunteered) {
   World& w = world();
   Story s;
   if (!validPerson(w, teller) || memoryIndex >= w.person(teller).memories.size()) return s;
@@ -289,10 +315,13 @@ Story PlayerApi::tellStory(PersonId teller, size_t memoryIndex) {
   s.text = w.nameOf(teller) + " says " + w.nameOf(subject) + " was " + verdict;
   if (m.toldBy != kNone) s.text += " (as " + w.nameOf(m.toldBy) + " told it)";
   const PersonId me = self().id;
+  std::string told;
+  const bool authored = sys::narrStory(w, teller, me, m, volunteered, told);
+  if (authored) s.text = told;
   // Hearing a story is a conversation: you get to know the teller.
   sys::interact(w, me, teller, 0.0);
   for (FactId f : m.facts) {
-    s.text += ". " + w.fact(f).text;
+    if (!authored) s.text += ". " + w.fact(f).text;
     w.learn(me, f, KnowledgeSource::Told);
   }
   // The character now carries the story, one retelling further from the truth.
@@ -331,7 +360,7 @@ Story PlayerApi::hearStory(PersonId teller, PersonId subject) {
   if (!heardOf) return Story{};
   const auto& mems = w.person(teller).memories;
   for (size_t i = 0; i < mems.size(); ++i)
-    if (mems[i].subject == subject) return tellStory(teller, i);
+    if (mems[i].subject == subject) return tellStory(teller, i, false);
   return Story{};
 }
 
@@ -345,7 +374,7 @@ Story PlayerApi::hearStoryFrom(PersonId teller) {
     if (mems[i].strength * (0.3 + std::fabs(mems[i].impression)) >
         mems[best].strength * (0.3 + std::fabs(mems[best].impression)))
       best = i;
-  return tellStory(teller, best);
+  return tellStory(teller, best, true);
 }
 
 void PlayerApi::visitHeadstone(RecordId id) {

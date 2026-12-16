@@ -52,6 +52,33 @@ const char* toString(KnowledgeSource s) {
   return "?";
 }
 
+const char* toString(FactKind k) {
+  switch (k) {
+    case FactKind::Birth: return "Birth";
+    case FactKind::Death: return "Death";
+    case FactKind::Bond: return "Bond";
+    case FactKind::Breakup: return "Breakup";
+    case FactKind::Wedding: return "Wedding";
+    case FactKind::Conception: return "Conception";
+    case FactKind::Sabotage: return "Sabotage";
+    case FactKind::Insult: return "Insult";
+    case FactKind::Friendship: return "Friendship";
+    case FactKind::Feud: return "Feud";
+    case FactKind::MovedIn: return "MovedIn";
+    case FactKind::MovedOut: return "MovedOut";
+    case FactKind::Building: return "Building";
+    case FactKind::Diary: return "Diary";
+    case FactKind::Slip: return "Slip";
+    case FactKind::Town: return "Town";
+    case FactKind::Achievement: return "Achievement";
+    case FactKind::Reincarnation: return "Reincarnation";
+    case FactKind::Killing: return "Killing";
+    case FactKind::Omen: return "Omen";
+    case FactKind::Resemblance: return "Resemblance";
+  }
+  return "?";
+}
+
 const char* toString(DeathKind k) {
   switch (k) {
     case DeathKind::None: return "none";

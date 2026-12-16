@@ -73,6 +73,9 @@ jobs:
               h=$("$exe" --seed $seed --lives 4 --policy $policy | grep "State hash" | tr -d '\r' | awk '{print $3}')
               echo "seed=$seed policy=$policy $h" >> hashes-${{ matrix.name }}.txt
             done
+            # With narrative's life events and the character library's faces plugged in.
+            h=$("$exe" --seed $seed --lives 3 --policy mixed --narrative Data/Narrative --likeness | grep "State hash" | tr -d '\r' | awk '{print $3}')
+            echo "seed=$seed narrative+likeness $h" >> hashes-${{ matrix.name }}.txt
           done
           cat hashes-${{ matrix.name }}.txt
 
