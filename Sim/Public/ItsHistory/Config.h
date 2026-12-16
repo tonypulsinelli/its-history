@@ -61,6 +61,13 @@ struct CausalRuleDef {
   // relation "any_birth": no family tie; the gap is exactly fixedGapYears and the
   // soul takes the first birth due on or after that day (no player choice).
   int fixedGapYears = 0;
+  // Rarity (QA-16, Tony: "make Came Up Laughing rare"). The deceased must be at
+  // least this old (0 = any age); with oncePerRun the soul can fire the rule only
+  // once a run; and once every other condition is met the sim rolls `chance`
+  // (World::rng). A failed roll means the normal gap roll, as if it never applied.
+  int minAgeYears = 0;
+  bool oncePerRun = false;
+  double chance = 1.0;
   // A met rule always skips the gap: it is the only way past the 2-year minimum.
 };
 
@@ -294,7 +301,10 @@ struct ReincarnationConfig {
       // Apoth/TP kept "Came Up Laughing": go over the Falls on a dare with a living
       // witness who dared you, and come back exactly 26 years later. The place
       // decides (a dare at the Falls is a drowning), not the dare's label.
-      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26},
+      // Tony made it rare (QA-16): only an Elder (Marrow was old: "it isn't funny
+      // young"), once a run, and the river pays back one time in four.
+      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26,
+       61, true, 0.25},
       // Narrative's loop_your_own_heir (priority 5): leave the house to the first
       // child born in it after you die, and be that child.
       {"your_own_heir", "Your Own Heir", true, "born_in_house", "any", 0, 0, {}, true, "", "", "", false, 0},

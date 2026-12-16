@@ -33,6 +33,11 @@ static bool ruleApplies(const World& w, const CausalRuleDef& rule, const Person&
     return false;
   if (!rule.requiredPlace.empty() && dead.deathPlace != rule.requiredPlace) return false;
   if (rule.requiresDareWitness && (dead.daredBy == kNone || !w.person(dead.daredBy).alive())) return false;
+  if (rule.minAgeYears > 0 && dead.ageYears(w.today) < double(rule.minAgeYears)) return false;
+  if (rule.oncePerRun && dead.soul != kNone) {
+    const auto& fired = w.soul(dead.soul).loopsFired;
+    if (std::binary_search(fired.begin(), fired.end(), rule.id)) return false;
+  }
   return true;
 }
 
@@ -203,6 +208,9 @@ void onPlayerDeath(World& w, PersonId deadId) {
   // Causal loops first: conditions fixed and testable, no dice.
   for (const auto& rule : w.cfg.reincarnation.causalRules) {
     if (!ruleApplies(w, rule, dead)) continue;
+    // Rarity: rolled once ruleApplies passes (a rule at 1.0 never draws). For family
+    // relations this is before the child is matched, so a miss there also draws.
+    if (rule.chance < 1.0 && !w.rng.chance(rule.chance)) continue;
     if (rule.relation == "any_birth") { // no family tie: a fixed gap, then the first birth
       plan.causalRule = rule.id;
       break;
