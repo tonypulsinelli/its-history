@@ -491,7 +491,7 @@ void UIHGameplaySubsystem::RefreshLoopDay(int32 SimDay)
 #endif
 		for (const auto& U : Unborn)
 		{
-			if (U.father == LifePerson || U.mother == LifePerson) S.DueDays.push_back(int64_t(U.dueDay));
+			if (U.dueDay >= 0 && (U.father == LifePerson || U.mother == LifePerson)) S.DueDays.push_back(int64_t(U.dueDay));
 		}
 	}
 #endif
