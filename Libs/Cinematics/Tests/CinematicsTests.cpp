@@ -72,6 +72,8 @@ static void tuningRejectsBadFiles() {
   CHECK(!applyTuningJson("{\"liftSeconds\": -1}", t, err));
   CHECK(!applyTuningJson("{\"yearsSecondsByGap\": [[10, 5], [2, 6]]}", t, err));
   CHECK(!applyTuningJson("{\"liftSeconds\": 2", t, err));
+  CHECK(!applyTuningJson("{\"liftSeconds\": nan}", t, err));
+  CHECK(!applyTuningJson("{\"maxCards\": 1e30}", t, err));
   CHECK(tuningToJson(t) == before);
   CHECK(applyTuningJson("{}", t, err) && applyTuningJson("{\"liftSeconds\": 2}", t, err) && t.liftSeconds == 2);
 }
@@ -161,6 +163,15 @@ static void headlinesGetCardsOnTheirYear() {
   const SkipFrame f = sampleTimeSkip(p, p.cards[0].start + 0.05);
   CHECK(f.yearShown == p.cards[0].year);
   CHECK(f.card == 0 && f.cardAlpha > 0);
+  // One card per year, and none runs under the title.
+  for (int gap : {2, 5, 34, 80}) {
+    const SkipPlan q = planTimeSkip(sampleInput(gap), defaultSkipTuning());
+    for (size_t i = 0; i < q.cards.size(); ++i) {
+      CHECK(q.cards[i].end <= q.titleStart + 1e-9);
+      if (i) CHECK(q.cards[i].year != q.cards[i - 1].year);
+      CHECK(sampleTimeSkip(q, q.cards[i].start + 0.01).yearShown == q.cards[i].year);
+    }
+  }
   // Headlines outside the gap never get a card.
   SkipInput out = sampleInput(34);
   for (SkipHeadline& h : out.headlines) h.year = 10;
@@ -297,6 +308,13 @@ static void reducedMotionCutsUnderFades() {
   CHECK(p.orbitDegrees == 0);
   const double midLift = p.beats[0].start + 0.5 * (p.beats[0].end - p.beats[0].start);
   NEAR(sampleTimeSkip(p, midLift).fade, 1.0, 1e-9);
+  // A long pre-roll already dipped and cut: the plan picks up the same fade.
+  for (double s : {0.2, 1.3, 9.0}) {
+    in.preRollSeconds = s;
+    double held = -1;
+    liftPose(in, defaultSkipTuning(), s, &held);
+    NEAR(sampleTimeSkip(planTimeSkip(in, defaultSkipTuning()), 0).fade, held, 1e-9);
+  }
   // During the years the camera does not move at all.
   CHECK(gapLen(sampleTimeSkip(p, p.beats[1].start + 0.01).camera.position, sampleTimeSkip(p, p.beats[1].end - 0.01).camera.position) < 1e-9);
 }
@@ -327,9 +345,9 @@ static void sameInputSameFrames() {
     }
   }
   std::printf("cinematics frame hash %016llx\n", (unsigned long long)h);
-  // GCC = Clang (16 Dec 2026). MSVC must print the same. A deliberate change to
+  // GCC = Clang (16 Dec 2026, after the Checker fixes). MSVC must print the same. A deliberate change to
   // the plan or the default tuning moves it: update it in the same commit.
-  CHECK(h == 0x2b3fb8933a216211ull);
+  CHECK(h == 0x8a0966024433021aull);
 }
 
 int main(int argc, char** argv) {

@@ -215,8 +215,9 @@ std::vector<Cue> cuesBetween(const SkipPlan& plan, double t0, double t1);
 // While the sim resolves the gap the plan does not exist yet: play the lift
 // from here (s seconds since Dying ended). It stops rising at
 // preRollMaxFraction of the lift and holds there; pass the same s as
-// SkipInput::preRollSeconds and the plan continues seamlessly.
-CameraPose liftPose(const SkipInput& in, const SkipTuning& t, double s);
+// SkipInput::preRollSeconds and the plan continues seamlessly. With reduced
+// motion the lift is a cut under a dip to black: `fade` (if given) gets it.
+CameraPose liftPose(const SkipInput& in, const SkipTuning& t, double s, double* fade = nullptr);
 
 // Helpers shared with tests and Unreal.
 double yearsSeconds(const SkipTuning& t, int gapYears);

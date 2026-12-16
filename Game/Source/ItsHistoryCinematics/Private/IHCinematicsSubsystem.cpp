@@ -8,6 +8,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
@@ -153,8 +154,18 @@ void UIHCinematicsSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldP
 	}
 	else if (NewPhase == EIHPhase::TimeSkip)
 	{
+		// A real death ends any preview that was playing.
+		if (bPreview) EndSkip(false);
 		BeginSkip();
 	}
+#if !IHCIN_SLICE_SKIP_HOLD
+	else if (bActive && !bPreview && NewPhase == EIHPhase::Reborn)
+	{
+		// Without Slice's hold the sim leaves the time-skip after TimeSkipSeconds:
+		// go straight to the descent so the new life is still where the camera lands.
+		SkipAhead();
+	}
+#endif
 	else if (bActive && !bPreview && (NewPhase == EIHPhase::Living || NewPhase == EIHPhase::Boot))
 	{
 		// Control returns to the player (or a new run starts): the sequence ends here.
@@ -250,7 +261,9 @@ void UIHCinematicsSubsystem::PlanFrom(const FIHTimeSkipView& Skip)
 {
 	if (!State) return;
 	ihcine::SkipInput& In = State->Input;
-	const EIHSkipKind Kind = !Skip.bReborn ? EIHSkipKind::RunEnd : (Skip.GapYears <= 0 ? EIHSkipKind::Loop : EIHSkipKind::Gap);
+	// A loop is the sim's causal rule, not a short gap.
+	const bool bLoop = Skip.GapYears <= 0 && !Skip.CausalRule.IsEmpty();
+	const EIHSkipKind Kind = !Skip.bReborn ? EIHSkipKind::RunEnd : (bLoop ? EIHSkipKind::Loop : EIHSkipKind::Gap);
 	In.kind = ToKind(Kind);
 	In.fromYear = Skip.FromYear;
 	In.toYear = Skip.ToYear;
@@ -347,8 +360,11 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 		// The sim is still resolving the gap: keep lifting (it holds part-way if this takes long).
 		PreRoll += DeltaTime;
 		const ihcine::SkipTuning& T = State->Tuning;
-		const ihcine::CameraPose P = ihcine::liftPose(State->Input, T, PreRoll);
+		double LiftFade = 0.0;
+		const ihcine::CameraPose P = ihcine::liftPose(State->Input, T, PreRoll, &LiftFade);
 		ApplyCamera(ToF(P.position), ToF(P.target), float(P.fovDeg), float(P.fstop), float(P.focusCm));
+		ApplyFade(float(LiftFade));
+		Frame.Fade = float(LiftFade);
 		const double Lift = T.liftSeconds > 0 ? FMath::Min(PreRoll, T.liftSeconds * T.preRollMaxFraction) / T.liftSeconds : 1.0;
 		const double S = Lift * Lift * (3.0 - 2.0 * Lift);
 		Frame.Beat = EIHSkipBeat::Lift;
@@ -504,6 +520,7 @@ void UIHCinematicsSubsystem::Preview(int32 GapYears, EIHSkipKind Kind)
 	Skip.FromYear = Sim ? Sim->GetDate().Year : 0;
 	Skip.ToYear = Skip.FromYear + Gap;
 	Skip.GapYears = Gap;
+	if (Kind == EIHSkipKind::Loop) Skip.CausalRule = TEXT("preview");
 	Skip.PopulationBefore = Sim ? Sim->GetLivingPeople().Num() : 0;
 	Skip.PopulationAfter = Skip.PopulationBefore;
 	if (Sim)

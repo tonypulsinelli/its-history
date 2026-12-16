@@ -195,14 +195,17 @@ double wearWindowHash(int buildingId) {
   return double(splitmix(uint64_t(int64_t(buildingId))) >> 11) * (1.0 / 9007199254740992.0);
 }
 
-CameraPose liftPose(const SkipInput& in, const SkipTuning& t, double s) {
+CameraPose liftPose(const SkipInput& in, const SkipTuning& t, double s, double* fade) {
   CameraPose from, to;
   Vec3 dir0;
   liftEnds(in, t, from, to, dir0);
   const double cap = t.liftSeconds * clamp01(t.preRollMaxFraction);
   const double u = std::min(std::max(s, 0.0), cap);
   const double alpha = t.liftSeconds > 0 ? u / t.liftSeconds : 1;
-  return move(from, to, alpha, in.reduceMotion, nullptr);
+  double f = 0;
+  const CameraPose p = move(from, to, alpha, in.reduceMotion, &f);
+  if (fade) *fade = f;
+  return p;
 }
 
 SkipPlan planTimeSkip(const SkipInput& in, const SkipTuning& t) {
@@ -266,66 +269,84 @@ SkipPlan planTimeSkip(const SkipInput& in, const SkipTuning& t) {
         if (A.significance != B.significance) return A.significance > B.significance;
         return A.fact < B.fact;
       });
-      if (int(pick.size()) > std::max(0, t.maxCards)) pick.resize(size_t(std::max(0, t.maxCards)));
+      // One card per year (the counter pauses once per year), at most maxCards.
+      {
+        std::vector<int> kept;
+        for (int idx : pick) {
+          bool dup = false;
+          for (int k : kept) dup = dup || in.headlines[size_t(k)].year == in.headlines[size_t(idx)].year;
+          if (!dup && int(kept.size()) < std::max(0, t.maxCards)) kept.push_back(idx);
+        }
+        pick = kept;
+      }
       std::stable_sort(pick.begin(), pick.end(), [&in](int a, int b) {
         const SkipHeadline &A = in.headlines[size_t(a)], &B = in.headlines[size_t(b)];
         if (A.year != B.year) return A.year < B.year;
         return A.fact < B.fact;
       });
 
-      // One dwell per distinct year: the counter crawls through it.
+      // One dwell per headline year: the counter crawls through it while its card
+      // shows. A card that can't start as its year comes up (the one before is
+      // still showing, or the years are over) is dropped with its dwell, and the
+      // roll is planned again without it.
       struct Dwell { double a, b; int year; };
-      std::vector<Dwell> dwells;
-      const double w = 0.4 / double(p.gapYears);
-      double prev = 0;
-      for (int idx : pick) {
-        const int year = in.headlines[size_t(idx)].year;
-        if (!dwells.empty() && dwells.back().year == year) continue;
-        const double ph = double(year - p.fromYear) / double(p.gapYears);
-        const double a = std::max(prev, ph - w);
-        const double b = std::max(a, std::min(1.0, ph + w));
-        dwells.push_back(Dwell{a, b, year});
-        prev = b;
-      }
-      const double D = dwells.empty() ? 0 : std::min(t.headlineDwellSeconds, Y * t.dwellMaxShare);
-      double dwellSpan = 0;
-      for (const Dwell& d : dwells) dwellSpan += d.b - d.a;
-      const double rollTime = Y - D * double(dwells.size());
-      const double rollSpan = 1 - dwellSpan;
-      const double rate = rollSpan > 1e-9 ? rollTime / rollSpan : 0;  // seconds per unit of progress
+      for (;;) {
+        std::vector<Dwell> dwells;
+        const double w = 0.4 / double(p.gapYears);
+        double prev = 0;
+        for (int idx : pick) {
+          const int year = in.headlines[size_t(idx)].year;
+          const double ph = double(year - p.fromYear) / double(p.gapYears);
+          const double a = std::max(prev, ph - w);
+          const double b = std::max(a, std::min(1.0, ph + w));
+          dwells.push_back(Dwell{a, b, year});
+          prev = b;
+        }
+        const double D = dwells.empty() ? 0 : std::min(t.headlineDwellSeconds, Y * t.dwellMaxShare);
+        double dwellSpan = 0;
+        for (const Dwell& d : dwells) dwellSpan += d.b - d.a;
+        const double rollTime = Y - D * double(dwells.size());
+        const double rollSpan = 1 - dwellSpan;
+        const double rate = rollSpan > 1e-9 ? rollTime / rollSpan : 0;  // seconds per unit of progress
 
-      std::vector<double> dwellStart(dwells.size(), ys);
-      p.yearKeys.push_back(YearKey{ys, 0});
-      double tk = ys, pk = 0;
-      for (size_t i = 0; i < dwells.size(); ++i) {
-        tk += rate * (dwells[i].a - pk);
-        pk = dwells[i].a;
-        if (tk > p.yearKeys.back().t || pk > p.yearKeys.back().progress) p.yearKeys.push_back(YearKey{tk, pk});
-        dwellStart[i] = tk;
-        tk += D;
-        pk = dwells[i].b;
-        p.yearKeys.push_back(YearKey{tk, pk});
-      }
-      if (pk < 1 || p.yearKeys.size() == 1) p.yearKeys.push_back(YearKey{ys + Y, 1});
-      p.yearKeys.back().t = ys + Y;  // exact end, whatever rounding did
-      p.yearKeys.back().progress = 1;
+        std::vector<double> dwellStart(dwells.size(), ys);
+        p.yearKeys.clear();
+        p.yearKeys.push_back(YearKey{ys, 0});
+        double tk = ys, pk = 0;
+        for (size_t i = 0; i < dwells.size(); ++i) {
+          tk += rate * (dwells[i].a - pk);
+          pk = dwells[i].a;
+          if (tk > p.yearKeys.back().t || pk > p.yearKeys.back().progress) p.yearKeys.push_back(YearKey{tk, pk});
+          dwellStart[i] = tk;
+          tk += D;
+          pk = dwells[i].b;
+          p.yearKeys.push_back(YearKey{tk, pk});
+        }
+        if (pk < 1 || p.yearKeys.size() == 1) p.yearKeys.push_back(YearKey{ys + Y, 1});
+        p.yearKeys.back().t = ys + Y;  // exact end, whatever rounding did
+        p.yearKeys.back().progress = 1;
 
-      // Cards: each starts as its year's dwell begins, never overlapping.
-      double lastEnd = -1e9;
-      for (int idx : pick) {
-        const int year = in.headlines[size_t(idx)].year;
-        size_t g = 0;
-        while (g + 1 < dwells.size() && dwells[g].year != year) ++g;
-        const double start = std::max(dwellStart[g], lastEnd + t.cardGapSeconds);
-        if (start > ys + Y - 0.5) break;  // the counter has finished
-        HeadlineCard c;
-        c.start = start;
-        c.end = start + t.cardSeconds;
-        c.headline = idx;
-        c.fact = in.headlines[size_t(idx)].fact;
-        c.year = year;
-        p.cards.push_back(c);
-        lastEnd = c.end;
+        p.cards.clear();
+        double lastEnd = -1e9;
+        int drop = -1;
+        for (size_t i = 0; i < pick.size(); ++i) {
+          const double start = dwellStart[i];
+          const double endAt = std::min(start + t.cardSeconds, ys + Y);  // never under the title
+          if (start < lastEnd + t.cardGapSeconds || endAt - start < 1.0) {
+            drop = int(i);
+            break;
+          }
+          HeadlineCard c;
+          c.start = start;
+          c.end = endAt;
+          c.headline = pick[i];
+          c.fact = in.headlines[size_t(pick[i])].fact;
+          c.year = dwells[i].year;
+          p.cards.push_back(c);
+          lastEnd = c.end;
+        }
+        if (drop < 0) break;
+        pick.erase(pick.begin() + drop);
       }
       for (size_t i = 0; i < p.cards.size(); ++i) addCue(p.cards[i].start, "skip.headline", int(i));
 
@@ -676,6 +697,10 @@ bool applyTuningJson(const std::string& text, SkipTuning& out, std::string& erro
           for (;;) {
             double g = 0, s = 0;
             if (!r.expect('[') || !r.number(g) || !r.expect(',') || !r.number(s) || !r.expect(']')) break;
+            if (!std::isfinite(g) || !std::isfinite(s)) {
+              r.err = "yearsSecondsByGap: numbers must be finite";
+              break;
+            }
             if (!pts.empty() && g <= pts.back().first) {
               r.err = "yearsSecondsByGap: gaps must rise";
               break;
@@ -705,8 +730,12 @@ bool applyTuningJson(const std::string& text, SkipTuning& out, std::string& erro
         }
         double v = 0;
         if (!r.number(v)) break;
-        if (v < 0) {
+        if (!std::isfinite(v) || v < 0) {
           r.err = key + " must be >= 0";
+          break;
+        }
+        if (f->i && v > 8) {
+          r.err = key + " must be 0..8";
           break;
         }
         if (f->d) *f->d = v;

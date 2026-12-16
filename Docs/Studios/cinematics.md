@@ -29,7 +29,7 @@ screen (headlines are the sim's public facts, already filtered by UI's content r
 | Beat | Length | What you see | Grade |
 |---|---|---|---|
 | **Lift** | 2.5 s | The camera rises from exactly where the gameplay camera was when Dying ended, out and up to a high view over town. It starts while the sim resolves the gap on its worker, and holds at 60% if that takes long (the birth choice) | old life → Echo |
-| **Years** | 5 s at 2 years to 14 s at 80 (Audio's "The Years" curve) | A slow orbit (1.2° a year, 12° to 70°). The counter rolls, eased in and out, and crawls through each headline's year while its card shows. Seasons race past (at most 12 years of them) and land on the birth's season. Each building wears on its own window (a stable hash of its id), so the town ages unevenly, and swaps stage dressing at the middle of its window | Echo held at 0.65; under it old → new |
+| **Years** | 5 s at 2 years to 14 s at 80 (Audio's "The Years" curve) | A slow orbit (1.2° a year, 12° to 70°). The counter rolls, eased in and out, and crawls through each headline's year while its card shows (one card per year, never under the title; a card that can't start as its year comes up is dropped and the roll re-planned without it). Seasons race past (at most 12 years of them) and land on the birth's season. Each building wears on its own window (a stable hash of its id), so the town ages unevenly, and swaps stage dressing at the middle of its window | Echo held at 0.65; under it old → new |
 | **Title** | 2.6 s | "N years later" over the town as it is now; the camera creeps in | Echo + new |
 | **Descend** | 3.2 s | Down to the front door of the house the new life is born in, from the side the orbit ended on | Echo → new |
 
@@ -97,7 +97,8 @@ nothing in the sim, so replays and the State hash are untouched.
 5. **Shots**: point `09_time_skip` at the middle of the Years beat once the module is in.
 
 Until 2 and 3 land the module still plays: the camera, fade and frames run,
-Slice keeps animating wear, and the sequence is cut short when the sim moves on.
+Slice keeps animating wear, and when the sim moves to Reborn the sequence jumps
+to the descent so the camera still lands on the new home.
 
 ## Next cards
 
