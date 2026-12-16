@@ -103,11 +103,20 @@ void AIHShotDirector::BuildScript()
 		UIConsole(TEXT("ih.npc.speech 1")); // NPC's talk lines in the street shots (skipped without the NPC module)
 		Sim()->SetSpeed(EIHSpeed::Paused);
 		Sim()->AdvanceToAge(26.f);
+		if (Sim()->GetPhase() != EIHPhase::Living) Sim()->SetSpeed(EIHSpeed::Normal); // let the time skip and rebirth play out
 		Hour(10.5f);
 	}, []() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
 	Add(3.0f, TEXT("overview"), [=, this]()
 	{
-		// AdvanceToAge can leave UI's "The years between" card up; shot 01 is the town.
+		// If the first life ended inside AdvanceToAge (the sim may kill it young), the tour
+		// waited here for the next life: grow that one up too, then clear UI's
+		// "The years between" card so shot 01 is the town.
+		if (Sim()->GetPhase() == EIHPhase::Living && Sim()->GetPlayerLife().AgeYears < 20.f)
+		{
+			Sim()->SetSpeed(EIHSpeed::Paused);
+			Sim()->AdvanceToAge(26.f);
+			Hour(10.5f);
+		}
 		UIConsole(TEXT("ih.ui.close all"));
 		if (Cam() && Town())
 		{
@@ -116,7 +125,7 @@ void AIHShotDirector::BuildScript()
 			Cam()->SetView(Focus, -28.f, Pitch, Dist, true);
 			UE_LOG(LogItsHistory, Display, TEXT("IH_OVERVIEW %s focus=%s pitch=%.0f distance=%.0f"), bDistrict ? TEXT("district") : TEXT("lots"), *Focus.ToString(), Pitch, Dist);
 		}
-	});
+	}, [Sim]() { return Sim() && (Sim()->GetPhase() == EIHPhase::Living || Sim()->GetPhase() == EIHPhase::Ended); });
 	Add(4.0f, TEXT("01"), [=, this]() { Shot(TEXT("01_town_day")); });
 	Add(0.5f, TEXT("close"), [=, this]() { if (PC()) PC()->FollowPlayer(); if (Cam()) { const FVector F = Town()->GetPlayerCharacter() ? Town()->GetPlayerCharacter()->GetActorLocation() : FVector::ZeroVector; Cam()->SetView(F, Cam()->ClearYaw(F, -40.f, -24.f, 1000.f), -24.f, 1000.f, true); } if (PC()) PC()->FollowPlayer(); });
 	Add(3.0f, TEXT("02"), [=, this]() { Shot(TEXT("02_player_close")); });
@@ -215,7 +224,11 @@ void AIHShotDirector::BuildScript()
 		AIHTownDirector* T = Town();
 		AIHCharacter* Me = T ? T->GetPlayerCharacter() : nullptr;
 		TArray<AIHCharacter*> People;
-		for (TActorIterator<AIHCharacter> It(GetWorld()); It; ++It) if (*It != Me && !It->IsHidden()) People.Add(*It);
+		// Street level only: townsfolk far below the player (the Falls basin, under the
+		// water plane) frame as a grey void.
+		const float GroundZ = Me ? Me->GetActorLocation().Z : 0.f;
+		for (TActorIterator<AIHCharacter> It(GetWorld()); It; ++It)
+			if (*It != Me && !It->IsHidden() && !It->IsIndoors() && FMath::Abs(It->GetActorLocation().Z - GroundZ) < 300.f) People.Add(*It);
 		float BestD = TNumericLimits<float>::Max();
 		FVector Mid = FVector::ZeroVector;
 		for (int32 A = 0; A < People.Num(); ++A)
@@ -226,7 +239,7 @@ void AIHShotDirector::BuildScript()
 			}
 		if (Cam() && BestD < 2000.f)
 		{
-			Cam()->SetView(Mid, Cam()->ClearYaw(Mid, -35.f, -14.f, 700.f), -14.f, 700.f, true);
+			Cam()->SetView(Mid, Cam()->ClearYaw(Mid, -35.f, -20.f, 900.f), -20.f, 900.f, true);
 			UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS talk pair %.0f cm apart at %s"), BestD, *Mid.ToString());
 		}
 		else UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS talk: no pair of townsfolk within 20 m"));
