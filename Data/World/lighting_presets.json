@@ -1,0 +1,18 @@
+{
+  "_doc": "Time-of-day and season lighting presets (Lumen + Nanite + VSM). Values map to AIHAtmosphere / UIHEraLook: sun_lux -> SunLux scaling at that hour, sky -> SkyLight intensity, fog -> ExponentialHeightFog density, colours are the directional light colour (sRGB hex). Sun elevation in degrees. Season presets multiply on top of time of day. Tuned by eye in the preview; re-tune on Tony's PC with the real engine (OPS-04).",
+  "time_of_day": [
+    { "id": "dawn",        "hour": 6.3,  "sun_elev": 6,   "sun_color": "#FFB98A", "sun_lux": 0.25, "sky": 0.55, "fog": 0.030, "fog_color": "#E9C9B8", "mood": "cool shadows, peach rim on rooftops, mist low in yards" },
+    { "id": "morning",     "hour": 9.0,  "sun_elev": 30,  "sun_color": "#FFE6C4", "sun_lux": 0.8,  "sky": 0.9,  "fog": 0.014, "fog_color": "#DCE4EA", "mood": "crisp, long soft shadows, dew sparkle" },
+    { "id": "noon",        "hour": 12.5, "sun_elev": 62,  "sun_color": "#FFF6E8", "sun_lux": 1.0,  "sky": 1.0,  "fog": 0.010, "fog_color": "#D8E3EC", "mood": "honest colour, short shadows: the readable gameplay default" },
+    { "id": "golden",      "hour": 17.8, "sun_elev": 12,  "sun_color": "#FFC27A", "sun_lux": 0.55, "sky": 0.7,  "fog": 0.018, "fog_color": "#F1D2AE", "mood": "the hero hour: warm facades, blue shadows, long grass glows" },
+    { "id": "dusk",        "hour": 19.4, "sun_elev": -2,  "sun_color": "#F49A78", "sun_lux": 0.05, "sky": 0.45, "fog": 0.022, "fog_color": "#9C8FB0", "mood": "first windows lit, neon flickers on, sky gradient magenta to indigo" },
+    { "id": "night",       "hour": 23.0, "sun_elev": -30, "sun_color": "#000000", "sun_lux": 0.0,  "sky": 0.22, "fog": 0.020, "fog_color": "#1E2A44", "moon_lux": 0.6, "mood": "sodium pools (#FFB25E) on asphalt, warm windows, cyan/magenta neon, moonlit blue roofs" }
+  ],
+  "seasons": [
+    { "id": "spring", "foliage": "spring", "ground": "grass",      "sun_lux_mul": 1.0,  "fog_mul": 1.3, "wet": 0.35, "extras": ["blossom_trees", "puddles"] },
+    { "id": "summer", "foliage": "summer", "ground": "grass",      "sun_lux_mul": 1.1,  "fog_mul": 0.8, "wet": 0.0,  "extras": ["heat_haze_noon", "sprinklers"] },
+    { "id": "autumn", "foliage": ["autumn_a","autumn_b","autumn_c"], "ground": "grass_dry", "sun_lux_mul": 0.9, "fog_mul": 1.4, "wet": 0.2, "extras": ["leaf_piles", "leaf_fall_particles"] },
+    { "id": "winter", "foliage": "bare",   "ground": "snow",       "sun_lux_mul": 0.75, "fog_mul": 1.6, "wet": 0.5,  "extras": ["snow_on_up_faces", "breath_fog", "icicles_at_wear_gt_40"] }
+  ],
+  "night_lights": { "street_sodium": "#FFB25E", "window_warm": "#FFD58A", "window_tv": "#9CC8FF", "neon": ["#FF4FA3", "#3FE3E0", "#F6F05A"], "rule": "Lit windows follow the sim: only occupied homes light up, and a derelict house never does. That alone tells the player how alive the town is at night." }
+}

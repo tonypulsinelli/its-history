@@ -1,0 +1,43 @@
+{
+  "_doc": "PCG decay dressing rules for It's History (A game by Apoth/TP). Read by the PCG graph PCG_ITH_LotDecay (spec: SourceArt/World/Docs/DecayDressing.md) and by the web preview. Each rule scatters one kind of dressing on a lot as a function of the lot's Wear (0..100 = 100 - sim condition). density is instances per 100 m2 of the surface named in 'on' at full ramp; ramp = smoothstep(wear_from, wear_full, Wear) multiplied by (1 - smoothstep(fade_from, fade_full, Wear)) when a fade is given. Seeds come from the sim building id + Generation so a lot always decays the same way (determinism is a feature: a later life must recognise the same crack, the same ivy).",
+  "seed": "hash(building_id, generation, rule_id)",
+  "surfaces": {
+    "yard": "lot area minus building footprint, paths and driveway",
+    "paths": "walk, driveway and sidewalk splines inside the lot",
+    "facade_base": "bottom 120 cm of exterior walls",
+    "facade": "exterior walls",
+    "roof": "roof surfaces",
+    "openings": "window and door sockets on the kit modules",
+    "interior_floor": "ground floor slab, exposed once roof/walls are gone",
+    "footprint": "the building footprint slab"
+  },
+  "rules": [
+    { "id": "lawn_trim",       "on": "yard",        "mesh_set": "grass_short",        "density": 100, "wear_from": 0,  "wear_full": 0,  "fade_from": 15, "fade_full": 35, "note": "mown lawn, stripe pattern on 'new'" },
+    { "id": "flowers_kept",    "on": "yard",        "mesh_set": "flower_beds_pots",   "density": 1.5, "wear_from": 3,  "wear_full": 10, "fade_from": 25, "fade_full": 40, "note": "only kept lots have pots and beds; season picks species" },
+    { "id": "lived_in_props",  "on": "yard",        "mesh_set": "bike_toy_hose_bbq",  "density": 0.6, "wear_from": 5,  "wear_full": 15, "fade_from": 55, "fade_full": 70, "note": "chosen from household data when the sim says who lives there (kids -> toys)" },
+    { "id": "grass_long",      "on": "yard",        "mesh_set": "grass_tall",         "density": 100, "wear_from": 20, "wear_full": 50 },
+    { "id": "weeds_cracks",    "on": "paths",       "mesh_set": "weeds_small",        "density": 12,  "wear_from": 18, "wear_full": 60, "align": "crack_decal" },
+    { "id": "crack_decals",    "on": "paths",       "mesh_set": "decal_cracks",       "density": 4,   "wear_from": 15, "wear_full": 70 },
+    { "id": "leaf_litter",     "on": "yard",        "mesh_set": "leaves_dead",        "density": 30,  "wear_from": 30, "wear_full": 70, "season_boost": { "autumn": 3.0 } },
+    { "id": "grime_streaks",   "on": "facade",      "mesh_set": "decal_streaks",      "density": 3,   "wear_from": 20, "wear_full": 70, "align": "under_sills_and_gutters" },
+    { "id": "sagging_gutter",  "on": "roof",        "mesh_set": "gutter_bent",        "density": 0.5, "wear_from": 42, "wear_full": 60, "swap_for": "gutter" },
+    { "id": "broken_pane",     "on": "openings",    "mesh_set": "glass_cracked_taped","chance": 0.25, "wear_from": 40, "wear_full": 60, "fade_from": 60, "fade_full": 62, "note": "replaced by boards at derelict" },
+    { "id": "junk_car",        "on": "yard",        "mesh_set": "car_on_blocks_80s",  "chance": 0.3, "wear_from": 45, "wear_full": 55, "fade_from": 85, "fade_full": 95, "note": "boxy 80s-90s sedan or pickup, once per lot max" },
+    { "id": "shrubs_overgrown","on": "yard",        "mesh_set": "shrub_wild",         "density": 4,   "wear_from": 40, "wear_full": 80 },
+    { "id": "boarded_windows", "on": "openings",    "mesh_set": "boards_plywood",     "chance": 0.85, "wear_from": 60, "wear_full": 62, "fade_from": 85, "fade_full": 90, "stage_swap": true },
+    { "id": "graffiti",        "on": "facade_base", "mesh_set": "decal_graffiti",     "density": 1.2, "wear_from": 60, "wear_full": 80, "fade_from": 90, "fade_full": 95, "note": "original tags only, never real brands or words; faded, never offensive" },
+    { "id": "ivy",             "on": "facade",      "mesh_set": "ivy_climbing",       "density": 2,   "wear_from": 55, "wear_full": 90, "grow": "upward from facade_base, height = ramp * storey_height * 1.8" },
+    { "id": "missing_shingles","on": "roof",        "mesh_set": "decal_roof_holes",   "density": 3,   "wear_from": 60, "wear_full": 85 },
+    { "id": "rubble_skirt",    "on": "facade_base", "mesh_set": "rubble_bricks_wood", "density": 25,  "wear_from": 80, "wear_full": 95 },
+    { "id": "saplings_inside", "on": "interior_floor","mesh_set": "tree_sapling",     "density": 2,   "wear_from": 82, "wear_full": 100 },
+    { "id": "meadow",          "on": "footprint",   "mesh_set": "meadow_wildflowers", "density": 100, "wear_from": 92, "wear_full": 100, "note": "empty lot: wild meadow over the old slab" },
+    { "id": "foundation_slab", "on": "footprint",   "mesh_set": "slab_cracked",       "chance": 1.0, "wear_from": 95, "wear_full": 95, "stage_swap": true }
+  ],
+  "stage_swaps": {
+    "_doc": "Swaps done in AIHBuildingActor::OnBuildingViewChanged when the sim stage changes (bStageChanged). Never per frame.",
+    "Derelict": ["windows -> boards_plywood (85% of openings, seeded)", "front door -> door_boarded or door_missing", "porch step -> step_broken"],
+    "Ruin": ["roof modules -> SM_Roof_*_Caved or removed (seeded 40-100%)", "upper storey walls -> SM_Wall_*_Broken", "hide glass", "show rubble_skirt"],
+    "EmptyLot": ["hide every module except the lot's survivor object", "show foundation_slab + meadow"]
+  },
+  "survivor": { "pick": "hash(building_id) % len(wear_stages.survivor_objects)", "keep_until": "the lot is rebuilt (Generation changes)" }
+}

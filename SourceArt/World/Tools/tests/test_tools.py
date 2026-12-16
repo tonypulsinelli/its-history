@@ -1,0 +1,435 @@
+"""Tests for the It's History world-art tools (stdlib unittest + numpy + Pillow).
+
+    python3 -m unittest discover SourceArt/World/Tools/tests
+    (python3 -m pytest SourceArt/World/Tools/tests also works if pytest is installed)
+"""
+from __future__ import annotations
+
+import importlib
+import json
+import os
+import py_compile
+import shutil
+import struct
+import sys
+sys.dont_write_bytecode = True  # importing Game/Scripts must not leave __pycache__ in the repo
+import tempfile
+import types
+import unittest
+
+import numpy as np
+from PIL import Image
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+TOOLS = os.path.dirname(TESTS)
+WORLDART = os.path.dirname(TOOLS)
+DATA = os.path.join(WORLDART, "..", "..", "Data", "World")
+EDITOR = os.path.join(WORLDART, "Editor")
+sys.path.insert(0, TOOLS)
+
+import kitgen  # noqa: E402
+import lutgen  # noqa: E402
+
+
+def load(name):
+    with open(os.path.join(DATA, name), "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+# ---------------------------------------------------------------------------
+# tiny glb validator
+# ---------------------------------------------------------------------------
+COMP = {5126: ("<f4", 4), 5125: ("<u4", 4), 5123: ("<u2", 2), 5121: ("<u1", 1)}
+NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
+
+
+def validate_glb(path):
+    """Structural glb 2.0 check. Returns (doc, {prim_index: arrays}). Raises AssertionError."""
+    with open(path, "rb") as f:
+        data = f.read()
+    assert len(data) >= 28, "file too short"
+    magic, version, length = struct.unpack_from("<III", data, 0)
+    assert magic == 0x46546C67, "bad magic"
+    assert version == 2, "bad version"
+    assert length == len(data), "header length != file size"
+    jlen, jtype = struct.unpack_from("<II", data, 12)
+    assert jtype == 0x4E4F534A, "first chunk is not JSON"
+    assert jlen % 4 == 0, "JSON chunk not 4-byte aligned"
+    doc = json.loads(data[20:20 + jlen].decode("utf-8"))
+    off = 20 + jlen
+    blen, btype = struct.unpack_from("<II", data, off)
+    assert btype == 0x004E4942, "second chunk is not BIN"
+    assert blen % 4 == 0, "BIN chunk not aligned"
+    assert off + 8 + blen == len(data), "trailing bytes"
+    binary = data[off + 8:]
+    assert doc["asset"]["version"] == "2.0"
+    assert doc["buffers"][0]["byteLength"] <= blen
+    for v in doc["bufferViews"]:
+        assert v["buffer"] == 0
+        assert v.get("byteOffset", 0) % 4 == 0
+        assert v.get("byteOffset", 0) + v["byteLength"] <= doc["buffers"][0]["byteLength"]
+
+    def arr(i):
+        acc = doc["accessors"][i]
+        view = doc["bufferViews"][acc["bufferView"]]
+        dt, size = COMP[acc["componentType"]]
+        n = NCOMP[acc["type"]]
+        need = acc.get("byteOffset", 0) + acc["count"] * n * size
+        assert need <= view["byteLength"], f"accessor {i} overruns its bufferView"
+        a = np.frombuffer(binary, dtype=dt, count=acc["count"] * n,
+                          offset=view.get("byteOffset", 0) + acc.get("byteOffset", 0))
+        a = a.reshape(acc["count"], n) if n > 1 else a
+        if "min" in acc:
+            np.testing.assert_allclose(np.atleast_2d(a).min(axis=0) if n > 1 else [a.min()], acc["min"], atol=1e-6)
+            np.testing.assert_allclose(np.atleast_2d(a).max(axis=0) if n > 1 else [a.max()], acc["max"], atol=1e-6)
+        return a
+
+    out = {}
+    for mesh in doc["meshes"]:
+        for pi, prim in enumerate(mesh["primitives"]):
+            assert prim.get("mode", 4) == 4
+            at = prim["attributes"]
+            for key in ("POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0"):
+                assert key in at, f"missing {key}"
+            pos = arr(at["POSITION"])
+            assert "min" in doc["accessors"][at["POSITION"]], "POSITION needs min/max"
+            nrm = arr(at["NORMAL"])
+            uv = arr(at["TEXCOORD_0"])
+            col = arr(at["COLOR_0"])
+            idx = arr(prim["indices"])
+            counts = {len(pos), len(nrm), len(uv), len(col)}
+            assert len(counts) == 1, "attribute counts differ"
+            assert len(idx) % 3 == 0
+            assert idx.max() < len(pos), "index out of range"
+            np.testing.assert_allclose(np.linalg.norm(nrm, axis=1), 1.0, atol=1e-4)
+            assert np.all(np.isfinite(pos))
+            # CCW winding around the stored normal (glTF front faces)
+            tri = pos[idx.reshape(-1, 3)].astype(np.float64)
+            cr = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+            fn = nrm[idx.reshape(-1, 3)][:, 0]
+            assert np.all(np.einsum("ij,ij->i", cr, fn) > 0), "triangle winding disagrees with normal"
+            out[pi] = dict(pos=pos, nrm=nrm, uv=uv, col=col, idx=idx,
+                           material=doc["materials"][prim["material"]]["name"])
+    return doc, out
+
+
+class KitTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="ith_kit_")
+        cls.kit = load("kit.json")
+        cls.manifest = kitgen.generate(os.path.join(DATA, "kit.json"), os.path.join(DATA, "art_tokens.json"),
+                                       cls.tmp, verbose=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def test_every_module_generates(self):
+        names = {e["name"] for e in self.manifest["meshes"]}
+        for m in self.kit["modules"]:
+            self.assertIn(m["id"], names)
+            self.assertTrue(os.path.exists(os.path.join(self.tmp, m["id"] + ".glb")))
+            for v in m.get("variants", []):
+                self.assertIn(kitgen.variant_mesh_name(m["id"], v), names)
+
+    def test_glb_valid_bounds_pivot_slots(self):
+        mods = {m["id"]: m for m in self.kit["modules"]}
+        bevel_tol = float(self.kit["grid"]["bevel"]) * 2  # 8 cm on roofs/trims
+        for e in self.manifest["meshes"]:
+            with self.subTest(mesh=e["name"]):
+                doc, prims = validate_glb(os.path.join(self.tmp, e["file"]))
+                mod = mods[e["module"]]
+                size = np.array(mod["size"], dtype=float)
+                allpos = np.concatenate([p["pos"] for p in prims.values()]).astype(np.float64)
+                ue = kitgen.gltf_to_ue_points(allpos)
+                lo, hi = ue.min(axis=0), ue.max(axis=0)
+                # never outside the module box (float32 slack)
+                self.assertTrue(np.all(lo >= -0.01), f"below pivot: {lo}")
+                self.assertTrue(np.all(hi <= size + 0.01), f"outside size: {hi} > {size}")
+                slots = [p["material"] for p in prims.values()]
+                self.assertEqual(len(slots), len(set(slots)), "one primitive per slot")
+                self.assertEqual([m["name"] for m in doc["materials"]], slots)
+                if e["variant"] is None or e["name"] == mod["id"]:
+                    # base mesh: exact slots, pivot at the corner, full size
+                    self.assertEqual(slots, mod["slots"])
+                    np.testing.assert_allclose(lo, 0.0, atol=bevel_tol)
+                    np.testing.assert_allclose(hi, size, atol=bevel_tol)
+                    np.testing.assert_allclose(lo, 0.0, atol=0.01)  # pivot exactly at the corner
+                else:
+                    self.assertTrue(set(slots) <= set(mod["slots"]), f"variant slots {slots}")
+                for p in prims.values():
+                    self.assertTrue(set(np.unique(p["col"][:, 0])) <= {0.0, 1.0})
+                    self.assertTrue(np.all((p["col"][:, 1] >= 0) & (p["col"][:, 1] <= 1)))
+
+    def test_edge_faces_present(self):
+        for e in self.manifest["meshes"]:
+            if e["variant"] not in (None,) and e["name"] != e["module"]:
+                continue
+            _, prims = validate_glb(os.path.join(self.tmp, e["file"]))
+            self.assertTrue(any((p["col"][:, 0] > 0.5).any() for p in prims.values()),
+                            f"{e['name']} has no chamfer faces")
+
+    def test_axis_conversion(self):
+        p = np.array([[100.0, 200.0, 300.0]])
+        g = kitgen.ue_to_gltf_points(p)
+        np.testing.assert_allclose(g, [[1.0, 3.0, 2.0]])  # UE Z up -> glTF Y up
+        np.testing.assert_allclose(kitgen.gltf_to_ue_points(g), p)
+        # mirror => handedness flip
+        M = np.eye(3)[[0, 2, 1]]
+        self.assertAlmostEqual(np.linalg.det(M), -1.0)
+
+    def test_uv_world_scale(self):
+        # Solid wall face (+X) spans Y 0..300 -> U range 3.0 (1 UV = 100 cm)
+        _, prims = validate_glb(os.path.join(self.tmp, "SM_Wall_Solid_1x1.glb"))
+        wall = [p for p in prims.values() if p["material"] == "Wall"][0]
+        self.assertAlmostEqual(float(wall["uv"][:, 0].max() - wall["uv"][:, 0].min()), 3.0, places=3)
+
+
+class LutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.mkdtemp(prefix="ith_lut_")
+        cls.man = lutgen.generate(os.path.join(DATA, "grades.json"), os.path.join(DATA, "art_tokens.json"),
+                                  cls.tmp, verbose=False)
+        cls.grades = lutgen.resolve_grades(load("grades.json"))
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def png(self, gid):
+        with Image.open(os.path.join(self.tmp, f"LUT_ITH_{gid}.png")) as im:
+            return np.asarray(im.convert("RGB"))
+
+    def test_outputs_exist(self):
+        ids = [g["id"] for g in self.grades]
+        self.assertEqual(ids[0], "neutral")
+        self.assertIn("echo", ids)
+        for gid in ids:
+            with Image.open(os.path.join(self.tmp, f"LUT_ITH_{gid}.png")) as img:
+                self.assertEqual(img.size, (256, 16))
+            with open(os.path.join(self.tmp, f"PP_ITH_{gid}.json"), encoding="utf-8") as f:
+                side = json.load(f)
+            for key in ("VignetteIntensity", "FilmGrainIntensity", "ColorGradingLUT"):
+                self.assertIn(key, side["settings"])
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "grade_preview.png")))
+
+    def test_neutral_is_identity(self):
+        img = self.png("neutral").astype(np.float64) / 255.0
+        ideal = lutgen.neutral_lut_coords()
+        self.assertLessEqual(np.abs(img - ideal).max(), 1.0 / 255.0 + 1e-9)
+        # and through trilinear lookup
+        rng = np.random.default_rng(1)
+        x = rng.random((500, 3))
+        y = lutgen.apply_lut(x, self.png("neutral"))
+        self.assertLessEqual(np.abs(y - x).max(), 1.0 / 255.0 + 1e-9)
+
+    def test_layout_matches_ue(self):
+        img = self.png("neutral")
+        self.assertEqual(tuple(img[0, 0]), (0, 0, 0))
+        self.assertEqual(tuple(img[0, 15]), (255, 0, 0))     # red across a slice
+        self.assertEqual(tuple(img[15, 0]), (0, 255, 0))     # green down
+        self.assertEqual(tuple(img[0, 240]), (0, 0, 255))    # blue = slice
+        self.assertEqual(tuple(img[15, 255]), (255, 255, 255))
+
+    def test_grades_monotonic_per_channel(self):
+        t = np.linspace(0, 1, 64)
+        rng = np.random.default_rng(7)
+        for g in self.grades:
+            with self.subTest(grade=g["id"]):
+                grey = lutgen.apply_grade(np.stack([t, t, t], -1), g)
+                # Along the grey axis all inputs move together; once one channel
+                # clips at white, saturation can pull another back by a hair.
+                # Allow half an 8-bit code value there (strict per-channel below).
+                self.assertTrue(np.all(np.diff(grey, axis=0) >= -0.5 / 255), "grey ramp not monotonic")
+                for ch in range(3):
+                    for _ in range(20):
+                        base = rng.random(3)
+                        pts = np.repeat(base[None], len(t), 0)
+                        pts[:, ch] = t
+                        out = lutgen.apply_grade(pts, g)[:, ch]
+                        self.assertTrue(np.all(np.diff(out) >= -1e-6), f"channel {ch} not monotonic at {base}")
+                # the quantised LUT too, along each axis
+                cube = lutgen.lut_to_cube(self.png(g["id"]))  # [b, g, r]
+                self.assertTrue(np.all(np.diff(cube[..., 0], axis=2) >= -1 / 255 - 1e-9))
+                self.assertTrue(np.all(np.diff(cube[..., 1], axis=1) >= -1 / 255 - 1e-9))
+                self.assertTrue(np.all(np.diff(cube[..., 2], axis=0) >= -1 / 255 - 1e-9))
+
+    def test_white_balance_direction(self):
+        warm = lutgen.white_balance_gains(5000)
+        cool = lutgen.white_balance_gains(8000)
+        self.assertGreater(warm[0], warm[2])
+        self.assertGreater(cool[2], cool[0])
+        np.testing.assert_allclose(lutgen.white_balance_gains(6500), 1.0)
+
+
+class WearTableTests(unittest.TestCase):
+    def test_covers_0_to_100_without_gaps(self):
+        st = load("wear_stages.json")["stages"]
+        self.assertEqual(st[0]["wear_min"], 0)
+        self.assertEqual(st[-1]["wear_max"], 100)
+        for a, b in zip(st, st[1:]):
+            self.assertEqual(a["wear_max"], b["wear_min"], f"gap/overlap between {a['id']} and {b['id']}")
+            self.assertLess(a["wear_min"], a["wear_max"])
+
+
+# ---------------------------------------------------------------------------
+# Editor scripts with a stub `unreal`
+# ---------------------------------------------------------------------------
+class _Anything:
+    """Permissive stand-in for any unreal attribute/class/call."""
+
+    def __init__(self, *a, **k):
+        pass
+
+    def __getattr__(self, name):
+        return _Anything()
+
+    def __call__(self, *a, **k):
+        return _Anything()
+
+    def __iter__(self):
+        return iter(())
+
+    def __bool__(self):
+        return False
+
+
+def make_unreal_stub():
+    mod = types.ModuleType("unreal")
+    mod.__getattr__ = lambda name: _Anything  # PEP 562
+    mod.log = mod.log_warning = mod.log_error = lambda *a, **k: None
+    return mod
+
+
+class EditorScriptTests(unittest.TestCase):
+    SCRIPTS = ["ith_common.py", "ith_import_kit.py", "ith_make_materials.py", "ith_import_luts.py", "ith_set_wear.py"]
+
+    def test_compile(self):
+        for s in self.SCRIPTS:
+            with self.subTest(script=s):
+                py_compile.compile(os.path.join(EDITOR, s), doraise=True,
+                                   cfile=os.path.join(tempfile.gettempdir(), s + "c"))
+
+    def test_marked_untested(self):
+        for s in self.SCRIPTS:
+            with open(os.path.join(EDITOR, s), encoding="utf-8") as f:
+                self.assertIn("UNTESTED IN UE", f.read())
+
+    def test_import_with_stub_and_pure_helpers(self):
+        saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = make_unreal_stub()
+        sys.path.insert(0, EDITOR)
+        try:
+            mods = {}
+            for s in self.SCRIPTS:
+                name = s[:-3]
+                sys.modules.pop(name, None)
+                mods[name] = importlib.import_module(name)
+            C = mods["ith_common"]
+            self.assertEqual(C.wear_from_condition(100), 0)
+            self.assertEqual(C.wear_from_condition(35), 65)
+            self.assertEqual(C.wear_from_condition(150), 0)
+            self.assertEqual(C.wear_stage(0)["id"], "new")
+            self.assertEqual(C.wear_stage(80)["id"], "derelict")   # condition 20 is not < ruinBelow
+            self.assertEqual(C.wear_stage(81)["id"], "ruin")
+            self.assertEqual(C.wear_stage(100)["id"], "empty_lot")
+            for w in range(0, 101):
+                C.wear_stage(w)
+            r, g, b = C.srgb_hex_to_linear("#FFFFFF")
+            self.assertAlmostEqual(r, 1.0)
+            self.assertTrue(os.path.isdir(C.DATA_DIR))
+            plans = mods["ith_make_materials"].plan_instances(load("kit.json"), load("art_tokens.json"))
+            names = [p["name"] for p in plans]
+            self.assertEqual(len(names), len(set(names)))
+            for slot in load("kit.json")["material_slots"]:
+                self.assertIn(f"MI_ITH_{slot}", names)
+        finally:
+            sys.path.remove(EDITOR)
+            for s in self.SCRIPTS:
+                sys.modules.pop(s[:-3], None)
+            if saved is None:
+                sys.modules.pop("unreal", None)
+            else:
+                sys.modules["unreal"] = saved
+
+
+
+class KitFitTests(unittest.TestCase):
+    """Every recipe's body + deepest front extra + 50 cm yard fits the engine's lot footprint."""
+    FRONT_DEPTH = {"SM_Porch_1x1": 200, "SM_Portico": 240, "SM_Awning_1x1": 120, "SM_Steps_1x1": 120}
+    YARD = 50
+
+    def test_recipes_fit_lots(self):
+        with open(os.path.join(DATA, "kit.json")) as f:
+            kit = json.load(f)
+        cell = kit["grid"]["cell"]
+        lots = kit["assembly"]["lot_footprints_cm"]
+        kinds = dict(kit["assembly"]["sim_kind_to_recipe"])
+        pairs = []
+        for kind, rec in kinds.items():
+            if isinstance(rec, dict):
+                pairs += [(kind, r) for r in sorted(set(rec.values()))]
+            else:
+                pairs.append((kind, rec))
+        for kind, name in pairs:
+            with self.subTest(kind=kind, recipe=name):
+                rec = kit["recipes"][name]
+                deep, wide = rec["footprint"]
+                front = max([self.FRONT_DEPTH.get(e, 0) for e in rec.get("extras", [])] + [0])
+                lot_x, lot_y = lots[kind]
+                self.assertLessEqual(wide * cell + 2 * self.YARD, lot_x)
+                self.assertLessEqual(deep * cell + front + 2 * self.YARD, lot_y)
+
+    def test_grade_bands_cover_sim_gaps(self):
+        with open(os.path.join(DATA, "grades.json")) as f:
+            g = json.load(f)
+        for years in range(2, 81):
+            hits = [x["id"] for x in g["grades"] if x["gap_years"][0] <= years <= x["gap_years"][1]]
+            self.assertEqual(len(hits), 1, (years, hits))
+
+
+class HouseScriptTests(unittest.TestCase):
+    """Game/Scripts/ith_world_house.py (runner script for the Wear proof): layout stays in the lot."""
+
+    def test_house_layout_in_lot_and_materials_exist(self):
+        import math
+        repo = os.path.abspath(os.path.join(WORLDART, "..", ".."))
+        script = os.path.join(repo, "Game", "Scripts", "ith_world_house.py")
+        py_compile.compile(script, doraise=True, cfile=os.path.join(tempfile.gettempdir(), "ith_world_house.pyc"))
+        saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = make_unreal_stub()
+        sys.path[:0] = [EDITOR, os.path.dirname(script)]
+        try:
+            for n in ("ith_common", "ith_make_materials", "ith_world_house"):
+                sys.modules.pop(n, None)
+            C = importlib.import_module("ith_common")
+            M = importlib.import_module("ith_make_materials")
+            H = importlib.import_module("ith_world_house")
+            kit = {m["id"]: m for m in C.load_data("kit")["modules"]}
+            names = {p["name"] for p in M.plan_instances(C.load_data("kit"), C.load_data("art_tokens"))}
+            lot = C.load_data("kit")["assembly"]["lot_footprints_cm"]["House"]
+            for part, mesh, (x, y, z), yaw, (sx, sy, sz) in H.house_layout():
+                with self.subTest(part=part):
+                    self.assertIn(mesh, kit)
+                    X, Y = kit[mesh]["size"][0] * sx, kit[mesh]["size"][1] * sy
+                    a = math.radians(yaw)
+                    for cx in (0, X):
+                        for cy in (0, Y):
+                            px = x + cx * math.cos(a) - cy * math.sin(a)
+                            py = y + cx * math.sin(a) + cy * math.cos(a)
+                            self.assertLessEqual(abs(px), lot[0] / 2 + 0.01)
+                            self.assertLessEqual(abs(py), lot[1] / 2 + 0.01)
+                    for slot in kit[mesh]["slots"]:
+                        self.assertIn(H.part_material(part, slot), names)
+        finally:
+            sys.path.remove(EDITOR)
+            sys.path.remove(os.path.dirname(script))
+            if saved is not None:
+                sys.modules["unreal"] = saved
+            else:
+                sys.modules.pop("unreal", None)
+
+if __name__ == "__main__":
+    unittest.main()
