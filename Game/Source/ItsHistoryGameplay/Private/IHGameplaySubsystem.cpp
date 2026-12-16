@@ -712,6 +712,7 @@ void UIHGameplaySubsystem::HandleFactId(int32 FactId)
 	AddTie(Me.mother);
 	AddTie(Me.father);
 	AddTie(Me.partner);
+	AddTie(Me.latePartner); // the sim clears partner at a death, before this fact reaches us
 	for (const ih::PersonId C : Me.children) AddTie(C);
 	for (const ih::PersonId Parent : {Me.mother, Me.father})
 	{
