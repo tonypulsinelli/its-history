@@ -29,7 +29,10 @@ static bool ruleApplies(const World& w, const CausalRuleDef& rule, const Person&
     if (c == dead.causeOfDeath) return false;
   if (rule.excludeSuicide && (dead.suicide || dead.deathKind == DeathKind::Suicide)) return false;
   if (!rule.requiredDeathKind.empty() && rule.requiredDeathKind != toString(dead.deathKind)) return false;
-  (void)w;
+  if (!rule.requiredCause.empty() && dead.causeOfDeath.compare(0, rule.requiredCause.size(), rule.requiredCause) != 0)
+    return false;
+  if (!rule.requiredPlace.empty() && dead.deathPlace != rule.requiredPlace) return false;
+  if (rule.requiresDareWitness && (dead.daredBy == kNone || !w.person(dead.daredBy).alive())) return false;
   return true;
 }
 
@@ -117,6 +120,10 @@ void onPlayerDeath(World& w, PersonId deadId) {
   // Causal loops first: conditions fixed and testable, no dice.
   for (const auto& rule : w.cfg.reincarnation.causalRules) {
     if (!ruleApplies(w, rule, dead)) continue;
+    if (rule.relation == "any_birth") { // no family tie: a fixed gap, then the first birth
+      plan.causalRule = rule.id;
+      break;
+    }
     // Children born today (e.g. the deceased died in childbirth).
     if (rule.minDaysBeforeBirth <= 0) {
       for (PersonId id : w.living) {
@@ -152,7 +159,10 @@ void onPlayerDeath(World& w, PersonId deadId) {
     plan.earliestBirth = w.today + plan.gapYears * kDaysPerYear;
   } else {
     plan.gapYears = 0;
-    plan.earliestBirth = w.today;
+    for (const auto& r : w.cfg.reincarnation.causalRules)
+      if (r.id == plan.causalRule && r.relation == "any_birth")
+        plan.gapYears = std::max(0, std::min(r.fixedGapYears, w.cfg.reincarnation.maxGapYears));
+    plan.earliestBirth = w.today + plan.gapYears * kDaysPerYear;
   }
   plan.latestBirth = w.today + w.cfg.reincarnation.maxGapYears * kDaysPerYear;
   w.rebirth = plan;
@@ -165,6 +175,11 @@ void onBirth(World& w, PersonId child) {
   const PersonId mother = w.person(child).mother;
   if (plan.forcedMother != kNone) {
     if (mother == plan.forcedMother) incarnate(w, child);
+    return;
+  }
+  // A loop with no family tie (any_birth): the first child born once the gap is up.
+  if (!plan.causalRule.empty() && plan.forcedNewborn == kNone) {
+    if (w.today >= plan.earliestBirth && w.person(child).alive() && w.person(child).soul == kNone) incarnate(w, child);
     return;
   }
   if (plan.chosenMother != kNone && mother == plan.chosenMother && w.today >= plan.earliestBirth) incarnate(w, child);
@@ -232,6 +247,8 @@ void weeklyAfterlife(World& w) {
       candidates.push_back(id);
       weights.push_back(candidateWeight(w, s, id));
     }
+    // A loop with no family tie (any_birth) takes the first birth, in onBirth: no dice, no choice.
+    if (!plan.causalRule.empty()) return;
     // Omens fulfilled: the player picks among the likeliest few. Wait (up to one
     // birth window past the gap) for a full set of choices to be expecting.
     if (plan.choiceUnlocked && w.agent && int(candidates.size()) < w.cfg.rebirthChoice.choices &&

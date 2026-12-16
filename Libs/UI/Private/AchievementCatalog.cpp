@@ -37,6 +37,7 @@ const std::vector<AchievementDef>& achievementCatalog() {
       {"Your Own Father", "Your Own Father", "Be reborn as your own child. Your widow is your mother now.", C::CausalLoop, true, true},
       {"Your Own Mother", "Your Own Mother", "Die on the day your child is born, and be that child.", C::CausalLoop, true, true},
       {"Your Own Grandchild", "Your Own Grandchild", "Be reborn as your own grandchild. Family dinners get complicated.", C::CausalLoop, true, true},
+      {"Came Up Laughing", "Came Up Laughing", "Go over the Falls on a dare and come back, twenty-six years later, to collect.", C::CausalLoop, true, true},
       {"Your Own Heir", "Your Own Heir", "Inherit your own estate.", C::CausalLoop, true, false},
       {"Dead Letter", "Dead Letter", "Receive a letter from your past self. Your handwriting was worse.", C::CausalLoop, true, true},
       {"Haunting", "Haunting", "Be born into your old enemy's house.", C::CausalLoop, true, false},

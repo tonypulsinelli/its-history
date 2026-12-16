@@ -47,6 +47,15 @@ struct CausalRuleDef {
   // If set, the death must be of this kind, as the sim decided it (toString of
   // DeathKind, e.g. "childbirth" for Your Own Mother). Cause text can't fake it.
   std::string requiredDeathKind;
+  // Death-place loops (e.g. Marrow's Bet): the cause must start with requiredCause,
+  // the death must be at requiredPlace (Person::deathPlace), and, with
+  // requiresDareWitness, someone living must have dared them (Person::daredBy).
+  std::string requiredCause;
+  std::string requiredPlace;
+  bool requiresDareWitness = false;
+  // relation "any_birth": no family tie; the gap is exactly fixedGapYears and the
+  // soul takes the first birth due on or after that day (no player choice).
+  int fixedGapYears = 0;
   // A met rule always skips the gap: it is the only way past the 2-year minimum.
 };
 
@@ -117,6 +126,9 @@ struct HealthConfig {
   // refused for riskCooldownDays (91 = one season, one played day).
   double plainRiskDanger = 0.6;
   int riskCooldownDays = 91;
+  // A dare at a place with nobody named: the one who dared you is your closest
+  // living friend within this many years of your age (else nobody).
+  double dareFriendMaxAgeGap = 10.0;
   // takeRisk(what, danger): death chance = deathChanceAtFullDanger x danger^riskDangerExponent,
   // so a low-danger dare is rarely fatal (0.2 -> 0.2%, 0.5 -> 3%, 1.0 -> 25%).
   double deathChanceAtFullDanger = 0.25;
@@ -261,9 +273,13 @@ struct ReincarnationConfig {
   double birthWindowYears = 1.0; // pregnancies due within this window are candidates
   std::vector<CausalRuleDef> causalRules{
       // Apoth: the father must die on the day the child is born; it skips the gap.
-      {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, ""},
-      {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "childbirth"},
-      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, ""},
+      {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, "", "", "", false, 0},
+      {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "childbirth", "", "", false, 0},
+      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, "", "", "", false, 0},
+      // Apoth/TP kept "Came Up Laughing": go over the Falls on a dare with a living
+      // witness who dared you, and come back exactly 26 years later. The place
+      // decides (a dare at the Falls is a drowning), not the dare's label.
+      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26},
   };
 };
 

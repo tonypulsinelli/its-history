@@ -201,7 +201,7 @@ void weeklyOmens(World& w) {
     s.rebirthChoiceUnlocked = true;
     s.life.choicesUnlocked++;
     s.ledger.choicesUnlocked++;
-    w.addFact(FactKind::Omen, 0.0, "Every sign of this life has come to pass. Next time, you choose.", {s.current}, s.id);
+    w.addFact(FactKind::Omen, 0.0, kAllOmensMetFactText, {s.current}, s.id);
   }
 }
 

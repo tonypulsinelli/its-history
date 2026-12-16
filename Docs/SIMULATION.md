@@ -170,6 +170,24 @@ another character caused it. Causal loops and the game's music and UI should
 read these, not the cause text. For a suicide, in-world text (the death fact,
 death record, newspaper) says only "died by suicide", never the method.
 
+A dare at a place, `takeRisk(what, danger, place, daredBy)`, is remembered.
+A death stores `Person::deathPlace` (the place id) and `Person::daredBy`. A
+dare the player survives becomes a fact naming both. When the game names
+nobody, the sim picks the player's closest living friend within
+`health.dareFriendMaxAgeGap` years of their age (both ways at
+`social.friendThreshold`), or nobody. Without a place, nothing is recorded.
+
+Causal rules can also ask for `requiredCause` (a prefix of the cause),
+`requiredPlace` and `requiresDareWitness` (the one who dared is still alive).
+With `relation: "any_birth"` and `fixedGapYears`, the gap is exactly that long,
+and the soul takes the first birth due on or after that day, with no dice and
+no player choice. The default `marrows_bet` rule (Came Up Laughing) is:
+a fatal dare at `the_falls` (whatever the dare's label) with a living darer,
+then 26 years.
+
+`kAllOmensMetFactText` (Types.h) is the exact text of the "every sign has
+come to pass" fact. Match on it; it won't be reworded.
+
 ### Appearance seed
 
 Every person gets a stable 64-bit `Person::seed` at creation, derived only from
