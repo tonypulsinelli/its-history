@@ -10,6 +10,7 @@
 #include "Lib/IhUILibInclude.h"
 
 IH_UI_LIB_BEGIN
+#include "ItsHistoryUI/DayPlan.h"
 #include "ItsHistoryUI/GameplayCards.h"
 IH_UI_LIB_END
 
@@ -186,6 +187,103 @@ void UIhGameplayBridge::FillHud(FIhHudVM& Hud) const
 	Hud.LiveOutLabel = LiveOutLabel;
 }
 
+// --- Your day (UI-09) -------------------------------------------------------------------------
+
+namespace IhGameplayBridgeImpl
+{
+	ih::ui::DayActivityInput DayInput(const FIHActivityView& A)
+	{
+		ih::ui::DayActivityInput In;
+		In.id = S(A.Id.ToString());
+		In.label = S(A.Label);
+		In.hours = A.HoursLeft;
+		In.place = A.Place.IsNone() ? std::string() : S(A.Place.ToString());
+		In.fromAutopilot = A.bFromAutopilot;
+		return In;
+	}
+
+	FIhDayRowVM DayRow(const ih::ui::DayRowVM& R)
+	{
+		FIhDayRowVM V;
+		V.Id = FName(*IhUI::ToFString(R.id));
+		V.Label = IhUI::ToText(R.label);
+		V.Hint = IhUI::ToText(R.hint);
+		V.Tag = IhUI::ToText(R.tag);
+		V.bEnabled = R.enabled;
+		V.Reason = IhUI::ToText(R.reason);
+		V.bOn = R.on;
+		V.bGood = R.good;
+		return V;
+	}
+}
+
+FIhDayPlanVM UIhGameplayBridge::BuildDayPlan() const
+{
+	using namespace IhGameplayBridgeImpl;
+	std::vector<ih::ui::DayActivityInput> QueueIn, ActsIn;
+	std::vector<ih::ui::DayHabitInput> HabitsIn;
+	if (Gameplay)
+	{
+		for (const FIHActivityView& A : Gameplay->GetQueue())
+		{
+			QueueIn.push_back(DayInput(A));
+		}
+		for (const FIHActivityView& A : Gameplay->GetActivities())
+		{
+			ActsIn.push_back(DayInput(A));
+		}
+		for (const FIHHabitView& H : Gameplay->GetHabits())
+		{
+			ih::ui::DayHabitInput In;
+			In.id = S(H.Id.ToString());
+			In.label = S(H.Label);
+			In.on = H.bOn;
+			In.allowed = H.bAllowed;
+			In.healthPerSeason = H.HealthPerSeason;
+			HabitsIn.push_back(In);
+		}
+	}
+	const ih::ui::DayPlanVM P = ih::ui::buildDayPlan(QueueIn, ActsIn, Gameplay && Gameplay->IsAutopilot(), HabitsIn);
+	FIhDayPlanVM V;
+	V.bAvailable = Gameplay != nullptr;
+	V.Title = IhUI::ToText(P.title);
+	V.QueueHeading = IhUI::ToText(P.queueHeading);
+	V.QueueEmpty = IhUI::ToText(P.queueEmpty);
+	V.AddHeading = IhUI::ToText(P.addHeading);
+	V.AutopilotLabel = IhUI::ToText(P.autopilotLabel);
+	V.AutopilotHint = IhUI::ToText(P.autopilotHint);
+	V.bAutopilot = P.autopilot;
+	V.HabitsHeading = IhUI::ToText(P.habitsHeading);
+	V.HabitsHint = IhUI::ToText(P.habitsHint);
+	for (const ih::ui::DayRowVM& R : P.queue) { V.Queue.Add(DayRow(R)); }
+	for (const ih::ui::DayRowVM& R : P.activities) { V.Activities.Add(DayRow(R)); }
+	for (const ih::ui::DayRowVM& R : P.habits) { V.Habits.Add(DayRow(R)); }
+	return V;
+}
+
+bool UIhGameplayBridge::PlanActivity(FName Id)
+{
+	return Gameplay && Gameplay->QueueActivity(Id);
+}
+
+bool UIhGameplayBridge::CancelPlanned(int32 Index)
+{
+	return Gameplay && Gameplay->CancelQueued(Index);
+}
+
+void UIhGameplayBridge::SetAutopilot(bool bOn)
+{
+	if (Gameplay)
+	{
+		Gameplay->SetAutopilot(bOn);
+	}
+}
+
+bool UIhGameplayBridge::SetHabit(FName Id, bool bOn)
+{
+	return Gameplay && Gameplay->SetHabit(Id, bOn);
+}
+
 bool UIhGameplayBridge::SkipAhead()
 {
 	return Gameplay && bOfferSkip && Gameplay->SkipAhead();
@@ -316,6 +414,40 @@ bool UIhGameplayBridge::OpenDareConfirm(FName DareId)
 		return true;
 	}
 	return false;
+}
+
+void UIhGameplayBridge::OpenRiskConfirm(const FIHVerbOption& Verb)
+{
+	// One risk card at a time (the wheel stays up behind it, and Enter could pick the wedge again).
+	if (bShowing && Current.Action == EAction::RiskVerb)
+	{
+		return;
+	}
+	for (const FPending& Q : Queue)
+	{
+		if (Q.Action == EAction::RiskVerb)
+		{
+			return;
+		}
+	}
+	ih::ui::DareInput In;
+	In.label = IhGameplayBridgeImpl::S(Verb.Label);
+	// Any TakeRisk can kill: the sim rolls it. The card always says so.
+	In.tier = ih::ui::GplDareTier::Deadly;
+	In.available = Verb.bAvailable;
+	In.reason = IhGameplayBridgeImpl::S(Verb.Reason);
+#if IH_UI_GPL_RISK_CHANCE
+	In.deathChance = Gameplay ? double(Gameplay->GetRiskChance(Verb.Danger)) : 0.0;
+#endif
+#if IH_UI_GPL_RISK_COOLDOWN
+	In.cooldownSeasonsLeft = Gameplay ? int(Gameplay->GetRiskCooldownSeasons()) : 0;
+#endif
+	FPending P;
+	P.Card = IhGameplayBridgeImpl::ToVM(ih::ui::buildDareCard(In));
+	P.Action = EAction::RiskVerb;
+	P.Id = TEXT("risk");
+	P.Verb = Verb;
+	Enqueue(MoveTemp(P));
 }
 
 void UIhGameplayBridge::StagePreview()
@@ -504,6 +636,13 @@ void UIhGameplayBridge::OnChoice(int32 Index)
 		if (Gameplay && Index == 0)
 		{
 			Gameplay->TryDare(Current.Id);
+		}
+		break;
+	case EAction::RiskVerb:
+		// The character walks there first; the sim rolls when the verb is done.
+		if (Owner && Index == 0)
+		{
+			Owner->PerformConfirmedVerb(Current.Verb);
 		}
 		break;
 	default:

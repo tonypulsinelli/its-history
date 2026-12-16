@@ -1,0 +1,186 @@
+# Tests for Tools/Pipeline/Runner/ih_loop.ps1 (It's History, a game by Apoth/TP). Owner: Pipeline (PIP-03).
+# Runs under pwsh on Linux (ctest) with sh scripts standing in for the .bat steps; no Pester needed.
+#   pwsh -NoProfile -File Tools/Pipeline/tests/test_ih_loop.ps1
+$ErrorActionPreference = 'Stop'
+$script:fails = 0
+function Check($cond, $what) { if ($cond) { Write-Host "ok   $what" } else { Write-Host "FAIL $what"; $script:fails++ } }
+
+$root = Join-Path ([System.IO.Path]::GetTempPath()) ("ihloop-" + [guid]::NewGuid())
+$toolsDir = Join-Path $root 'tools'
+$logsDir = Join-Path $root 'logs'
+New-Item -ItemType Directory -Force -Path $toolsDir, $logsDir | Out-Null
+$loop = Join-Path $PSScriptRoot '..' 'Runner' 'ih_loop.ps1'
+. $loop -Tools $toolsDir -Library
+
+# Test doubles: steps are sh scripts; the editor check is a flag.
+$script:editorOpen = $false
+function Test-EditorOpen { return $script:editorOpen }
+function Start-StepProcess($bat) { return Start-Process -FilePath '/bin/sh' -ArgumentList $bat -WorkingDirectory $toolsDir -PassThru }
+function Stop-StepTree($p) { & pkill -KILL -P $p.Id 2>$null; Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue }
+
+function Step($name, $body) { Set-Content -Path (Join-Path $toolsDir "$name.bat") -Value "#!/bin/sh`n$body`n" }
+function Res($name) { $f = Join-Path $logsDir "$name.result.txt"; if (Test-Path $f) { (Get-Content $f -TotalCount 1) } else { '' } }
+function Ran($name) { return [bool](Select-String -Path (Join-Path $logsDir 'runner.txt') -Pattern "\[loop\] run $name$" -Quiet) }
+function Job($file, $lines) { Set-Content -Path (Join-Path $logsDir 'queue' $file) -Value $lines }
+New-Item -ItemType Directory -Force -Path (Join-Path $logsDir 'queue') | Out-Null
+$L = $logsDir
+
+Step 'ok'      "echo exit=0 > '$L/ok.result.txt'"
+Step 'okb'     "echo exit=0 > '$L/okb.result.txt'; echo okb >> '$L/order.txt'"
+Step 'okc'     "echo exit=0 > '$L/okc.result.txt'; echo okc >> '$L/order.txt'"
+Step 'oka'     "echo exit=0 > '$L/oka.result.txt'; echo oka >> '$L/order.txt'"
+Step 'soft'    "echo 'exit=1 compile errors' > '$L/soft.result.txt'"   # fails by result file, process exits 0
+Step 'hard'    "exit 3"                                                # fails by exit code, writes nothing
+Step 'after'   "echo exit=0 > '$L/after.result.txt'"
+Step 'build_x' "echo exit=0 > '$L/build_x.result.txt'"
+Step 'slow'    "sleep 30; echo exit=0 > '$L/slow.result.txt'"
+Set-Content -Path (Join-Path $toolsDir 'caps.txt') -Value "# minutes`nslow=0"
+
+# 1. v1 request file: one step, same log lines, history entry.
+Set-Content (Join-Path $L 'build-request.txt') 'ok'
+Check ((Invoke-Pass) -eq 'ran') 'request file is handled'
+Check (-not (Test-Path (Join-Path $L 'build-request.txt'))) 'request file is consumed'
+Check ((Ran 'ok') -and (Select-String -Path (Join-Path $L 'runner.txt') -Pattern 'done ok exit=0' -Quiet)) 'v1 run/done lines'
+Check ((Invoke-Pass) -eq 'idle') 'idle when nothing is pending'
+
+# 2. Queue order: lowest prio first, then oldest; the request file jumps the queue.
+Job '3-20261216090000-qa-late.txt' 'okc'
+Job '1-20261216120000-slice-b.txt' 'okb'
+Job '1-20261216100000-slice-a.txt' 'oka'
+Set-Content (Join-Path $L 'build-request.txt') 'ok'
+1..4 | ForEach-Object { $null = Invoke-Pass }
+Check (((Get-Content (Join-Path $L 'order.txt')) -join ',') -eq 'oka,okb,okc') 'prio then age order'
+Check ((Get-ChildItem (Join-Path $L 'queue' 'done')).Count -eq 3) 'finished jobs move to done/'
+Check ((Get-Content (Join-Path $L 'queue' 'done' '1-20261216100000-slice-a.txt')) -contains '# oka exit=0') 'done file records results'
+
+# 3. A job stops at the first failing step (result-file failure and exit-code failure).
+Job '2-20261216130000-ui-soft.txt' @('ok', 'soft', 'after')
+$null = Invoke-Pass
+Check (-not (Ran 'after')) 'stops after a step whose result file says exit=1'
+Check ($script:History[0].exit -eq 1 -and $script:History[0].failed_step -eq 'soft') 'history names the failed step'
+Job '2-20261216130100-ui-hard.txt' @('hard', 'after')
+$null = Invoke-Pass
+Check (-not (Ran 'after') -and $script:History[0].exit -eq 3) 'stops after a non-zero process exit'
+
+# 4. build* with an ItsHistory editor open: exit=90 at once, nothing else runs.
+$script:editorOpen = $true
+Job '1-20261216140000-slice-build.txt' @('build_x', 'after')
+$null = Invoke-Pass
+Check ((Res 'build_x') -eq 'exit=90 editor open') 'build* refuses with exit=90 when the editor is open'
+Check (-not (Ran 'build_x') -or (Select-String -Path (Join-Path $L 'runner.txt') -Pattern 'done build_x exit=90' -Quiet)) 'runner.txt says exit=90'
+Check (-not (Ran 'after')) 'job stops after exit=90'
+Set-Content (Join-Path $L 'build-request.txt') 'ok'
+$null = Invoke-Pass
+Check ($script:History[0].exit -eq 0) 'non-build steps still run with the editor open'
+$script:editorOpen = $false
+
+# 5. Time cap: exit=124 in runner.txt and the result file; the process is gone.
+$t = Get-Date
+Job '4-20261216150000-qa-slow.txt' 'slow'
+$null = Invoke-Pass
+Check ((Res 'slow') -like 'exit=124*') 'capped step result file says exit=124'
+Check ((Select-String -Path (Join-Path $L 'runner.txt') -Pattern 'done slow exit=124' -Quiet)) 'runner.txt says exit=124'
+Check (((Get-Date) - $t).TotalSeconds -lt 20) 'cap stops the step early'
+
+# 6. Bad input is rejected, never run.
+Job '9-20261216160000-x-badprio.txt' 'ok'
+Job '2-20261216160000-x-badstep.txt' @('ok', 'rm -rf C:\')
+Job '2-20261216160100-x-stop.txt' 'stop_loop'
+Job '2-20261216160200-x-missing.txt' 'no_such_step'
+1..4 | ForEach-Object { $null = Invoke-Pass }
+Check ((Get-ChildItem (Join-Path $L 'queue' 'rejected')).Count -eq 3) 'bad prio, bad step and stop_loop jobs are rejected'
+Check ($script:History[0].exit -eq 127) 'a missing step fails its job with 127'
+
+# 7. Status file: valid JSON, no BOM, no temp file, history newest first and capped at 20.
+1..25 | ForEach-Object { Set-Content (Join-Path $L 'build-request.txt') 'ok'; $null = Invoke-Pass }
+$bytes = [System.IO.File]::ReadAllBytes((Join-Path $L 'runner-status.json'))
+Check ($bytes[0] -eq [byte][char]'{') 'status file has no BOM'
+$st = Get-Content (Join-Path $L 'runner-status.json') -Raw | ConvertFrom-Json
+Check ($st.history.Count -eq 20 -and $null -eq $st.running) 'status: 20 history entries, nothing running'
+Check (-not (Test-Path (Join-Path $L 'runner-status.json.tmp'))) 'no temp file left'
+
+# 8. stop_loop still stops the loop.
+Set-Content (Join-Path $L 'build-request.txt') 'stop_loop'
+Check ((Invoke-Pass) -eq 'stop') 'stop_loop stops'
+
+# 9. The real entry point with -Once drains the queue and exits.
+Job '1-20261216170000-slice-once.txt' 'ok'
+& pwsh -NoProfile -File $loop -Tools $toolsDir -Once
+Check ((Get-ChildItem (Join-Path $L 'queue') -File).Count -eq 0) '-Once drains the queue and exits'
+
+# 10. Memory guard (PIP-05). Doubles: scripted free RAM and Unreal processes; fast polling.
+$script:WaitPollSec = 0.1
+$script:memFree = 30.0
+$script:memCalls = 0
+$script:memPlan = $null          # when set: free GB per call, last value repeats
+$script:unreal = @()
+function Get-MemoryGB {
+  $script:memCalls++
+  $f = $script:memFree
+  if ($script:memPlan) { $i = [Math]::Min($script:memCalls - 1, $script:memPlan.Count - 1); $f = $script:memPlan[$i] }
+  return @{ free = $f; total = 32.0 }
+}
+function Get-UnrealProcesses { return $script:unreal }
+Set-Content -Path (Join-Path $toolsDir 'caps.txt') -Value "slow=0`nwait_max_min=0.02"
+Step 'heavy' "echo exit=0 > '$L/heavy.result.txt'"
+Step 'loggrep' "echo exit=0 > '$L/loggrep.result.txt'"
+
+$script:memFree = 3.0
+Set-Content (Join-Path $L 'build-request.txt') 'heavy'; $null = Invoke-Pass
+Check ((Res 'heavy') -like 'exit=91*RAM 91% used, starts under 70%*') 'heavy step gives up with exit=91 while RAM is over 70%'
+Set-Content (Join-Path $L 'build-request.txt') 'loggrep'; $null = Invoke-Pass
+Check ((Res 'loggrep') -eq 'exit=0') 'light steps still run while RAM is low'
+
+$script:memFree = 30.0
+$script:unreal = @('UnrealEditor')
+Set-Content (Join-Path $L 'build-request.txt') 'heavy'; $null = Invoke-Pass
+Check ((Res 'heavy') -like 'exit=91*Unreal already running: UnrealEditor*') 'never two Unreal processes at once'
+$script:unreal = @()
+
+$script:memCalls = 0
+$script:memPlan = @(3.0, 3.0, 3.0, 30.0)
+Set-Content -Path (Join-Path $toolsDir 'caps.txt') -Value "slow=5`nwait_max_min=1"
+Set-Content (Join-Path $L 'build-request.txt') 'heavy'; $null = Invoke-Pass
+Check ((Res 'heavy') -eq 'exit=0') 'heavy step starts once RAM frees up'
+Check ((Select-String -Path (Join-Path $L 'runner.txt') -Pattern 'wait heavy over' -Quiet)) 'runner.txt notes the wait'
+
+$script:memCalls = 0
+$script:memPlan = @(30.0, 30.0, 4.0)   # fine at start, then 88% used while running
+Set-Content -Path (Join-Path $toolsDir 'caps.txt') -Value "slow=5`nover_sec=1"
+Remove-Item (Join-Path $toolsDir 'limits-shrink.txt') -ErrorAction SilentlyContinue
+$t = Get-Date
+Set-Content (Join-Path $L 'build-request.txt') 'slow'; $null = Invoke-Pass
+Check ((Res 'slow') -like 'exit=92*RAM over 75%*') 'a step is stopped with exit=92 when RAM stays over 75%'
+Check ((Get-Content (Join-Path $toolsDir 'limits-shrink.txt')).Trim() -eq '0.70') 'next runs size themselves 30% smaller'
+Check (((Get-Date) - $t).TotalSeconds -lt 15) 'critical stop is quick'
+$script:memPlan = $null
+$script:memFree = 30.0
+
+$proj = Join-Path $root 'Game'
+New-Item -ItemType Directory -Force -Path $proj | Out-Null
+$ProjDir = $proj
+# 32 GB, 8 GB used: room under 75% = 24 - 8 = 16 GB -> 6 build actions, 10 shader workers (before core caps).
+Remove-Item (Join-Path $toolsDir 'limits-shrink.txt') -ErrorAction SilentlyContinue
+$script:memFree = 24.0
+$cores = [Environment]::ProcessorCount
+Write-UnrealLimits
+$xml = Join-Path $proj 'Saved' 'UnrealBuildTool' 'BuildConfiguration.xml'
+$wantActions = [Math]::Max(1, [Math]::Min($cores, 6))
+$wantWorkers = [Math]::Max(1, [Math]::Min([Math]::Max(1, $cores - 2), 10))
+Check ((Select-String -Path $xml -Pattern "<MaxParallelActions>$wantActions</MaxParallelActions>" -Quiet)) "build actions fill the room under 75% ($wantActions)"
+Check ((Select-String -Path (Join-Path $toolsDir '_limits.bat') -Pattern ("NumUnusedShaderCompilingThreads=" + ($cores - $wantWorkers) + '"') -Quiet)) "shader workers fill the room ($wantWorkers)"
+$script:memFree = 30.0
+Set-Content -Path (Join-Path $toolsDir 'caps.txt') -Value "max_shader_workers=4"
+Write-UnrealLimits
+Check ((Test-Path $xml) -and (Select-String -Path $xml -Pattern '<MaxParallelActions>\d+</MaxParallelActions>' -Quiet)) 'UBT BuildConfiguration.xml written'
+$cores = [Environment]::ProcessorCount
+$want = [Math]::Max(0, $cores - 4)
+Check ((Select-String -Path (Join-Path $toolsDir '_limits.bat') -Pattern "NumUnusedShaderCompilingThreads=$want`"" -Quiet)) 'shader worker cap in _limits.bat'
+Set-Content -Path $xml -Value '<Configuration>hand made</Configuration>'
+Write-UnrealLimits
+Check ((Get-Content $xml -Raw) -like '*hand made*') 'a hand-made BuildConfiguration.xml is left alone'
+
+Remove-Item -Recurse -Force $root
+if ($script:fails) { Write-Host "$script:fails FAILED"; exit 1 }
+Write-Host 'ih_loop tests OK'
+exit 0

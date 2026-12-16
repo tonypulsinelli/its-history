@@ -114,10 +114,7 @@
       "stage": "Infant",
       "ageRange": [0, 2],
       "status": "proposal",
-      "trigger": {
-        "when": ["soul.lives >= 2", "visitor in echoes.rememberers with hops == 0", "visitor.present"],
-        "cast": { "other": "a visiting adult who knew a past incarnation (Echoes::rememberers)" }
-      },
+      "trigger": { "when": ["soul.lives >= 2", "other.memoryOf(soul.previous).hops == 0"], "cast": { "other": "neighbor" } },
       "weight": 1.5,
       "cooldownYears": 1,
       "location": "home",
@@ -485,26 +482,23 @@
       "stage": "Child",
       "ageRange": [4, 7],
       "status": "proposal",
-      "trigger": {
-        "when": ["any(self.household.members, m => m.knows('legend_marrow_barrel'))", "!self.knows('legend_marrow_barrel')"],
-        "cast": { "teller": "a parent or grandparent who holds the legend fact" }
-      },
+      "trigger": { "when": ["self.age >= 4"] },
       "weight": 4.0,
       "cooldownYears": 99,
       "location": "home",
-      "text": "{teller} tells {first} about Marrow and the barrel. It's the first story every child here gets, and {teller} does the laugh.",
+      "text": "At the kitchen table, {first} hears about Marrow and the barrel. It's the first story every child here gets, and whoever tells it does the laugh.",
       "choices": [
         {
           "id": "child_barrel_legend_why",
           "label": "Ask what he died of",
           "effects": { "learn": ["legend_marrow_barrel"] },
-          "resultText": "\"Something unrelated,\" says {teller}, which is somehow worse. You think about it until you're forty."
+          "resultText": "\"Something unrelated,\" says the storyteller, which is somehow worse. You think about it until you're forty."
         },
         {
           "id": "child_barrel_legend_try",
           "label": "Ask if you can try it",
           "effects": { "learn": ["legend_marrow_barrel"], "affinity": { "value": -0.02, "with": "household" } },
-          "resultText": "{teller} takes the old pickle barrel out of the shed that night and burns it in the yard. You watch from the window."
+          "resultText": "The storyteller takes the old pickle barrel out of the shed that night and burns it in the yard. You watch from the window."
         },
         {
           "id": "child_barrel_legend_sleep",
@@ -708,7 +702,9 @@
       "stage": "Child",
       "ageRange": [5, 12],
       "status": "proposal",
-      "trigger": { "when": ["self.mother.present", "self.father.present", "opinion(mother->father).affinity < 0.1"] },
+      "trigger": {
+        "when": ["mother.present", "father.present", "opinion(mother->father).affinity < 0.1", "self.household.members.count >= 3"]
+      },
       "weight": 1.5,
       "cooldownYears": 2,
       "location": "home",
@@ -1313,9 +1309,9 @@
       "stage": "Adolescent",
       "ageRange": [15, 17],
       "status": "proposal",
-      "trigger": { "when": ["self.parents.away", "self.household.home != none"] },
+      "trigger": { "when": ["self.household.home != none", "season.summer", "self.household.members.count >= 3", "mother.present"] },
       "weight": 1.0,
-      "cooldownYears": 2,
+      "cooldownYears": 3,
       "location": "home",
       "text": "The parents are at a wedding two towns over until Sunday. The house is quiet. The house will not stay quiet.",
       "choices": [
@@ -1829,14 +1825,7 @@
       "stage": "Adult",
       "ageRange": [18, 90],
       "status": "proposal",
-      "trigger": {
-        "when": [
-          "soul.lives >= 2",
-          "self.workplace == workshop or self.visiting workshop",
-          "record of kind Letter or Diary by soul.previous in an abandoned house"
-        ],
-        "cast": { "other": "the customer" }
-      },
+      "trigger": { "when": ["soul.lives >= 2", "self.workplace == workshop"], "cast": { "other": "customer" } },
       "weight": 2.0,
       "cooldownYears": 99,
       "location": "workshop",
@@ -2165,9 +2154,9 @@
       "stage": "Adult",
       "ageRange": [18, 105],
       "status": "proposal",
-      "trigger": { "when": ["fact.MovedIn next door within 30 days"], "cast": { "other": "the new neighbor" } },
+      "trigger": { "when": ["fact.MovedIn of other within 60 days"], "cast": { "other": "new neighbor" } },
       "weight": 1.5,
-      "cooldownYears": 2,
+      "cooldownYears": 5,
       "location": "home",
       "text": "A new family is moving in next door with an out-of-state plate, a truck full of furniture and a dog that has already decided to hate you.",
       "choices": [
@@ -2194,7 +2183,8 @@
           "resultText": "It takes a week and most of a ham. The dog now loves you more than its owners, which is a problem for later."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "needs_sim",
+      "note": "Waits on the sim: a fact.MovedIn of other within N days condition (MovedIn facts already exist in Town.cpp) and a 'new neighbor' cast that picks a recent arrival next door. Without them it fires every two years about people you've known for decades."
     },
     {
       "id": "pl_old_house",
@@ -2411,8 +2401,9 @@
           "resultText": "Whoever you were can keep their secrets. The ash goes over the Falls. Some part of you is relieved, and some part never forgives you."
         }
       ],
-      "simStatus": "implemented",
-      "alsoStages": ["Child", "Adolescent", "Elder"]
+      "simStatus": "partial",
+      "alsoStages": ["Child", "Adolescent", "Elder"],
+      "note": "The sim has the feature, but the life-event director can't read these conditions or this cast yet, so the scene waits (QA-18; asked Sim)."
     },
     {
       "id": "pl_wrong_story",
@@ -2455,22 +2446,20 @@
           "resultText": "\"Didn't I hear it was the other way round?\" The story bends back toward the truth. It doesn't know why."
         }
       ],
-      "simStatus": "implemented",
-      "alsoStages": ["Child", "Adolescent", "Elder"]
+      "simStatus": "partial",
+      "alsoStages": ["Child", "Adolescent", "Elder"],
+      "note": "The sim has the feature, but the life-event director can't read these conditions or this cast yet, so the scene waits (QA-18; asked Sim)."
     },
     {
       "id": "pl_older_descendant",
       "stage": "Adult",
       "ageRange": [18, 60],
       "status": "decided",
-      "trigger": {
-        "when": ["soul.lives >= 2", "other in echoes.livingDescendants", "other.age > self.age + 30"],
-        "cast": { "other": "a living descendant of a past incarnation, much older than you" }
-      },
+      "trigger": { "when": ["soul.lives >= 2", "other in soul.pastSelves.descendants", "other.age >= 75"], "cast": { "other": "neighbor" } },
       "weight": 2.0,
-      "cooldownYears": 5,
+      "cooldownYears": 20,
       "location": "farm_coop",
-      "text": "On the bench outside the Co-op sits {other_first}, your grandchild from a life ago, now the oldest person on the bench and its loudest.",
+      "text": "On the bench outside the Co-op sits {other_first}, your own blood from a life ago, now the oldest person on the bench and its loudest.",
       "choices": [
         {
           "id": "pl_older_descendant_listen",
@@ -2492,11 +2481,12 @@
           "id": "pl_older_descendant_roses",
           "label": "Compliment the roses in the yard behind the Co-op",
           "effects": { "affinity": { "value": 0.08, "with": "other" }, "uncanny": 0.02 },
-          "resultText": "\"Those were my grandmother's,\" says {other_first}. They were yours. They're not, now. They're good roses."
+          "resultText": "\"Those came from the old family yard,\" says {other_first}. \"Somebody planted them before my time.\" You did. They're good roses."
         }
       ],
       "simStatus": "partial",
-      "alsoStages": ["Child", "Adolescent"]
+      "alsoStages": ["Child", "Adolescent"],
+      "note": "Cast can still land on current-life kin; asking the sim for a cast that excludes close kin."
     },
     {
       "id": "adult_midlife_purchase",
@@ -2605,11 +2595,14 @@
       "alsoStages": ["Elder"],
       "ageRange": [33, 80],
       "status": "proposal",
-      "trigger": { "when": ["opinion(self->other).familiarity < 0.5", "opinion(self->other).affinity >= 0.5"], "cast": { "other": "a friend" } },
+      "trigger": {
+        "when": ["opinion(self->other).familiarity < 0.5", "opinion(self->other).affinity >= 0.5"],
+        "cast": { "other": "a friend" }
+      },
       "weight": 2.5,
       "cooldownYears": 12,
       "location": "any",
-      "text": "{first} realises it's been a year since talking to {other_first} properly. Maybe two. The kind of math you stop doing.",
+      "text": "{first} realizes it's been a year since talking to {other_first} properly. Maybe two. The kind of math you stop doing.",
       "choices": [
         {
           "id": "adult_old_friend_drift_call",
@@ -2645,9 +2638,9 @@
       "alsoStages": ["Elder"],
       "ageRange": [25, 90],
       "status": "proposal",
-      "trigger": { "when": ["culture.prosperity <= 0.4"] },
+      "trigger": { "when": ["culture.prosperity <= 0.6"] },
       "weight": 2.0,
-      "cooldownYears": 12,
+      "cooldownYears": 20,
       "location": "town_hall",
       "text": "Another window on Main Street has brown paper over it. The sign underneath still says GRAND OPENING.",
       "choices": [
@@ -2671,7 +2664,7 @@
         }
       ],
       "simStatus": "implemented",
-      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+      "note": "0.6 is about the town's bottom tenth; at 0.4 it never fired in QA's 1,333 lives (QA-18)."
     },
     {
       "id": "adult_neighborhood_watch",
@@ -2944,7 +2937,7 @@
           "id": "adult_jury_duty_excuse",
           "label": "Get out of it",
           "effects": {},
-          "resultText": "You tell the clerk you're biased against flamingos. It works. It is also, you realise, true."
+          "resultText": "You tell the clerk you're biased against flamingos. It works. It is also, you realize, true."
         },
         {
           "id": "adult_jury_duty_foreman",
@@ -2962,18 +2955,13 @@
       "ageRange": [6, 17],
       "status": "proposal",
       "trigger": {
-        "when": [
-          "soul.lives >= 2",
-          "other.memoryOf(soul.previous).impression <= -0.3",
-          "other.memoryOf(soul.previous).hops >= 1",
-          "other.age within 2 of self.age"
-        ],
-        "cast": { "other": "a grandchild of someone a past incarnation wronged" }
+        "when": ["soul.lives >= 2", "other.memoryOf(soul.previous).impression <= -0.3", "other.memoryOf(soul.previous).hops >= 1"],
+        "cast": { "other": "classmate" }
       },
       "weight": 2.0,
       "cooldownYears": 99,
       "location": "schoolhouse",
-      "text": "The kid at the next desk is {other}. You know that jawline: the grandparent's, the friend you sold out, before. The kid already dislikes you a little, on inherited principle.",
+      "text": "The kid at the next desk is {other}. Something in that face belongs to a family you wronged, before. The kid already dislikes you a little, on inherited principle.",
       "choices": [
         {
           "id": "pl_betrayed_friend_grandkid_kind",
@@ -3069,7 +3057,7 @@
               "template": "The last will of {name}: everything I own to my children, to split without fighting. They'll fight."
             }
           },
-          "resultText": "The lawyer nods. \"They'll fight,\" he says, the way a doctor says \"this'll pinch.\""
+          "resultText": "The lawyer nods and says \"They'll fight\" the way a doctor says \"this'll pinch.\""
         },
         {
           "id": "elder_write_will_house",
@@ -3093,11 +3081,11 @@
             "fact": { "factKind": "Town", "significance": 0.6, "text": "{name} made a will leaving everything to the town" },
             "record": { "recordKind": "Letter", "template": "The last will of {name}: everything to Marrow Falls. Fix the clock." }
           },
-          "resultText": "The lawyer stamps it. \"Council will fix the clock with it, when the time comes,\" he says. \"It'll still run slow. Some things are the town's choice.\""
+          "resultText": "The lawyer stamps it. \"Council will fix the clock with it, when the time comes,\" the lawyer says. \"It'll still run slow. Some things are the town's choice.\""
         }
       ],
-      "simStatus": "needs_sim",
-      "note": "Wills, inheritance targeting and Your Own Heir are not in the sim yet (SIMULATION.md known limits)."
+      "simStatus": "partial",
+      "note": "Runs on the director today (cooldown 99, once per life). Its record effects don't file a sim Will yet: for Your Own Heir the game should call PlayerApi::writeWill with clause first_child_born_in_house when the second choice is picked."
     },
     {
       "id": "elder_choose_epitaph",
@@ -4038,13 +4026,7 @@
       "stage": "Death",
       "ageRange": [8, 105],
       "status": "decided",
-      "trigger": {
-        "when": [
-          "cause in ['Car accident', 'Fall', 'Drowning', 'Fire']",
-          "self.flag.riskDeath",
-          "!self.suicide"
-        ]
-      },
+      "trigger": { "when": ["cause in ['Car accident', 'Fall', 'Drowning', 'Fire']", "self.flag.riskDeath", "!self.suicide"] },
       "weight": 15.0,
       "cooldownYears": 0,
       "location": "the_falls",
@@ -4078,6 +4060,495 @@
       "fact": { "factKind": "Death", "significance": 0.7, "text": "{name} died taking a risk {he_she} chose" },
       "simStatus": "needs_sim",
       "note": "Risk, not suicide: the engine classifies via die(cause, bySuicide=false). The risk's own cause decides which: Fall at the water tower or sawmill, Drowning at the_falls or quarry_lake, Car accident on Mill Road. Location follows where the risk was taken."
+    },
+    {
+      "id": "pl_heir_deed_at_birth",
+      "stage": "Infant",
+      "ageRange": [0, 0],
+      "status": "proposal",
+      "pastLife": true,
+      "trigger": { "when": ["soul.lives >= 2", "soul.lastCausalRule == your_own_heir"] },
+      "weight": 10.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": [
+        "A clerk from Town Hall stands in the front room holding a deed made out to a baby. The baby is {first}. The family looks at the deed, then at you, then at the deed.",
+        "Under the will of somebody who lived here and died {gap} years ago, {house} now belongs to {first}, who can't hold up {his_her} own head."
+      ],
+      "choices": [
+        {
+          "id": "pl_heir_deed_at_birth_pen",
+          "label": "Grab the clerk's pen",
+          "effects": { "uncanny": 0.03 },
+          "resultText": "Your fist closes around the pen and won't let go. The clerk says babies grab everything. On the porch they check their pocket for the cap twice."
+        },
+        {
+          "id": "pl_heir_deed_at_birth_howl",
+          "label": "Howl through the whole thing",
+          "effects": { "affinity": { "value": 0.02, "with": "household" } },
+          "resultText": "You cry from the first line to the last. Somebody says it's the most sensible reaction anyone's had to that will."
+        },
+        {
+          "id": "pl_heir_deed_at_birth_ceiling",
+          "label": "Stare at the crack in the ceiling",
+          "effects": { "uncanny": 0.05 },
+          "resultText": "The crack is longer now. It goes all the way to the light. You meant to fix that. Now it's your problem again, legally."
+        }
+      ],
+      "simStatus": "needs_sim",
+      "note": "Needs condition soul.lastCausalRule == your_own_heir (Soul::lastCausalRule as a text compare, like cause). The deed and the Building fact already exist in the sim (incarnate() writes them when the heir loop fires); this scene dresses that moment."
+    },
+    {
+      "id": "pl_heir_house_after_gap",
+      "stage": "Child",
+      "ageRange": [4, 17],
+      "alsoStages": ["Adolescent"],
+      "status": "proposal",
+      "trigger": {
+        "when": [
+          "soul.lives >= 2",
+          "self.household.home in soul.homes",
+          "building(self.household.home).stage == Shabby or building(self.household.home).stage == Derelict"
+        ]
+      },
+      "weight": 3.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": [
+        "{house} has gone downhill while you were away. The porch rail is held on by paint. The paint is held on by hope.",
+        "The gutter you swore you'd fix still isn't fixed. Somebody tied it up with a bread bag. It's been a bread bag for a while."
+      ],
+      "choices": [
+        {
+          "id": "pl_heir_house_after_gap_hinge",
+          "label": "Fix the back door the way only you know how",
+          "effects": {
+            "buildingCondition": 3,
+            "uncanny": 0.04,
+            "fact": {
+              "factKind": "Slip",
+              "significance": 0.25,
+              "text": "{name} fixed the back door at {house} with a trick nobody had taught {him_her}"
+            }
+          },
+          "resultText": "Lift, shove, tap the top hinge twice. It swings like new. Everyone in the kitchen stares at the screwdriver like it told on you."
+        },
+        {
+          "id": "pl_heir_house_after_gap_leak",
+          "label": "Show the family where the water gets in",
+          "effects": {
+            "buildingCondition": 2,
+            "uncanny": 0.02,
+            "affinity": { "value": 0.03, "with": "household" },
+            "fact": {
+              "factKind": "Slip",
+              "significance": 0.3,
+              "text": "{name} knew where the water got into {house} before anyone showed {him_her}"
+            }
+          },
+          "resultText": "You lead them to the corner of the cellar like a tour guide. The leak is right where you said. Nobody asks how you knew. Everybody wonders."
+        },
+        {
+          "id": "pl_heir_house_after_gap_leave",
+          "label": "Leave it alone and go play outside",
+          "effects": {},
+          "resultText": "A kid with a toolbox gets questions. You go outside and listen to the gutter drip in time, like it's been waiting for an audience."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Live today. Fires for any return to a past home that has slid to Shabby or Derelict, which covers Your Own Heir (the house waited for you) and Home Again. Text never says how the soul got back."
+    },
+    {
+      "id": "pl_heir_kin_kept_house",
+      "stage": "Child",
+      "ageRange": [4, 12],
+      "status": "proposal",
+      "trigger": {
+        "when": [
+          "soul.lives >= 2",
+          "self.household.home in soul.homes",
+          "mother in soul.pastSelves.descendants or father in soul.pastSelves.descendants"
+        ]
+      },
+      "weight": 3.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": [
+        "{first}'s family kept {house} in the family. They're your family. They were your family first, from the other end.",
+        "At dinner, {first}'s family tells stories about whoever owned {house} before them. They get the stories mostly right and the person completely wrong."
+      ],
+      "choices": [
+        {
+          "id": "pl_heir_kin_kept_house_nickname",
+          "label": "Use a family nickname nobody's said in years",
+          "effects": {
+            "uncanny": 0.07,
+            "fact": { "factKind": "Slip", "significance": 0.3, "text": "{name} used a family nickname nobody alive had said in years" }
+          },
+          "resultText": "A fork stops halfway to a mouth. 'Who told you that?' Nobody did. You say you heard it somewhere. The whole table agrees to believe you."
+        },
+        {
+          "id": "pl_heir_kin_kept_house_ask",
+          "label": "Ask what the old owner was like",
+          "effects": { "affinity": { "value": 0.03, "with": "household" } },
+          "resultText": "Stubborn, they say. Cheap. Good with roses. Two out of three. You let it go and have seconds."
+        },
+        {
+          "id": "pl_heir_kin_kept_house_correct",
+          "label": "Correct the story",
+          "effects": {
+            "uncanny": 0.05,
+            "fact": { "factKind": "Slip", "significance": 0.25, "text": "{name} corrected a family story from before {he_she} was born" }
+          },
+          "resultText": "'It wasn't a bear. It was a raccoon, and it was in the pantry.' The table goes quiet. Somebody passes the potatoes very slowly."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Live today. Born to your own descendants in your own old house: the usual shape of Your Own Heir once keepHeirHouseInFamily has moved kin in, and also reachable by the descendant-weighted rebirth roll."
+    },
+    {
+      "id": "pl_heir_will_in_archive",
+      "stage": "Adolescent",
+      "ageRange": [13, 60],
+      "alsoStages": ["Adult"],
+      "status": "proposal",
+      "pastLife": true,
+      "trigger": {
+        "when": ["soul.lives >= 2", "town_hall.open", "soul.previous.will.legible", "soul.previous.will.has(first_child_born_in_house)"]
+      },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "town_hall",
+      "text": [
+        "In a Town Hall drawer marked WILLS, OLD, {first} finds one in handwriting that looks like yours on a good day. It leaves a house to a child who wasn't born yet.",
+        "The clerk at Town Hall lets {first} help with the filing. Third folder down: a will. The signature makes your wrist ache."
+      ],
+      "choices": [
+        {
+          "id": "pl_heir_will_in_archive_read",
+          "label": "Read the whole thing",
+          "effects": { "learn": ["record:will"], "uncanny": 0.02 },
+          "resultText": "You read every clause twice. It's bossy, it's misspelled, and it's right about the gutter. You'd sign it again."
+        },
+        {
+          "id": "pl_heir_will_in_archive_spelling",
+          "label": "Fix the spelling",
+          "effects": {
+            "uncanny": 0.06,
+            "fact": { "factKind": "Slip", "significance": 0.3, "text": "{name} corrected the spelling on a stranger's will at Town Hall" }
+          },
+          "resultText": "You fix 'recieve' in pencil before you can stop yourself. The clerk sees, files it, and locks the drawer, which has never been locked."
+        },
+        {
+          "id": "pl_heir_will_in_archive_leave",
+          "label": "Put it back and walk out",
+          "effects": { "culture.memory": 0.001 },
+          "resultText": "Some things you only need to read once. You wrote this one, so you've already read it."
+        }
+      ],
+      "simStatus": "needs_sim",
+      "note": "Needs condition soul.previous.will.legible: the previous self's Person::willRecord exists, is not destroyed and is above knowledge.recordLegibleBelowCondition (mirrors soul.previous.headstone.legible). learn record:will waits on the learn effect like every other learn."
+    },
+    {
+      "id": "pl_heir_meet_the_other_heir",
+      "stage": "Adult",
+      "ageRange": [18, 105],
+      "alsoStages": ["Elder"],
+      "status": "proposal",
+      "pastLife": true,
+      "trigger": {
+        "when": ["soul.lives >= 2", "other.age >= 4"],
+        "cast": { "other": "the child who inherited a past incarnation's house under its will" }
+      },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "general_store",
+      "text": "{other} is ahead of {first} in line at the Big Dipper, buying lightbulbs. First child born in your old house after you died. The will gave them the house. They were early.",
+      "choices": [
+        {
+          "id": "pl_heir_meet_the_other_heir_ask",
+          "label": "Ask how the house is holding up",
+          "effects": { "affinity": 0.03, "familiarity": 0.03 },
+          "resultText": "'Old. Leaks,' {other_first} says. 'Somebody left it to me before I was born. Weird will.' You agree it was a weird will. You'd know."
+        },
+        {
+          "id": "pl_heir_meet_the_other_heir_box",
+          "label": "Tell them where the deed box is",
+          "effects": {
+            "uncanny": 0.07,
+            "affinity": -0.02,
+            "fact": {
+              "factKind": "Slip",
+              "significance": 0.35,
+              "text": "{name} told {other} about a hiding place in a house {he_she} had never set foot in"
+            }
+          },
+          "resultText": "Cellar, left of the furnace, behind the loose brick. {other_first} goes very pale and leaves without the lightbulbs."
+        },
+        {
+          "id": "pl_heir_meet_the_other_heir_wait",
+          "label": "Let them go ahead of you",
+          "effects": { "culture.trust": 0.001 },
+          "resultText": "They were early once. You can wait now. You've had practice."
+        }
+      ],
+      "simStatus": "needs_sim",
+      "note": "The loop broke: a child was born in the willed house inside the minimum gap. Needs (1) the sim to record that child as the heir when breakLoop runs on an early birth (a Building fact and a Deed, as incarnate() writes for the soul), stored on the Soul; (2) the cast 'the child who inherited a past incarnation's house under its will', alive and present. The cast text avoids every castUnderstood keyword so it can't silently resolve to someone else."
+    },
+    {
+      "id": "pl_haunt_first_photo",
+      "stage": "Infant",
+      "ageRange": [0, 1],
+      "status": "proposal",
+      "pastLife": true,
+      "trigger": {
+        "when": ["soul.lives >= 2", "soul.lastCausalRule == haunting"],
+        "cast": { "other": "the one a past incarnation died hating" }
+      },
+      "weight": 10.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": "Family photo on the porch. {other_first} wants to hold the baby. The baby is you. The camera has a ten-second timer, which is nine seconds too long.",
+      "choices": [
+        {
+          "id": "pl_haunt_first_photo_scowl",
+          "label": "Scowl for the camera",
+          "effects": { "uncanny": 0.02 },
+          "resultText": "The photo goes on the fridge. Everyone in it is smiling except you. You look like you're about to sue."
+        },
+        {
+          "id": "pl_haunt_first_photo_nose",
+          "label": "Grab their nose and don't let go",
+          "effects": { "affinity": 0.05 },
+          "resultText": "{other_first} laughs so hard the photo blurs. It's the one they frame. You hate that it's a good picture."
+        },
+        {
+          "id": "pl_haunt_first_photo_shirt",
+          "label": "Spit up on their good shirt",
+          "effects": { "affinity": -0.02, "familiarity": 0.03 },
+          "resultText": "Right down the front. {other_first} says babies can't do anything on purpose. You let them keep believing that."
+        }
+      ],
+      "simStatus": "needs_sim",
+      "note": "Needs condition soul.lastCausalRule == haunting and the cast 'the one a past incarnation died hating' (the enemy the Haunting rule used, kept on the Soul after incarnate() clears the RebirthPlan). The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
+    },
+    {
+      "id": "pl_haunt_left_nothing",
+      "stage": "Child",
+      "ageRange": [3, 7],
+      "alsoStages": ["Infant"],
+      "status": "proposal",
+      "pastLife": true,
+      "trigger": {
+        "when": ["soul.lives >= 2", "soul.lastCausalRule == haunting", "soul.previous.will.has(to_enemy_nothing, other)"],
+        "cast": { "other": "the one a past incarnation died hating" }
+      },
+      "weight": 4.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": "Your will said: to {other}, nothing. It was read out loud. Now {other_first} cuts {first}'s toast into triangles every morning and calls you sweetheart.",
+      "choices": [
+        {
+          "id": "pl_haunt_left_nothing_eat",
+          "label": "Eat the toast",
+          "effects": { "affinity": 0.04 },
+          "resultText": "It's good toast. That's the worst part. You eat every triangle and plan nothing."
+        },
+        {
+          "id": "pl_haunt_left_nothing_word",
+          "label": "Say 'nothing' every time they hand you something",
+          "effects": {
+            "uncanny": 0.05,
+            "fact": {
+              "factKind": "Slip",
+              "significance": 0.25,
+              "text": "{name} kept saying 'nothing' to {other} at breakfast, like a toddler who knew something"
+            }
+          },
+          "resultText": "'Thank you' would be normal. You say 'nothing' instead. By the third time {other_first} goes white and doesn't know why."
+        },
+        {
+          "id": "pl_haunt_left_nothing_crusts",
+          "label": "Throw the crusts on the floor",
+          "effects": { "affinity": -0.02 },
+          "resultText": "Triangles. You hated triangles last time too. {other_first} sweeps up and says you've got a temper on you. Takes one to know one."
+        }
+      ],
+      "simStatus": "needs_sim",
+      "note": "Needs soul.lastCausalRule == haunting, the enemy cast, and soul.previous.will.has(to_enemy_nothing, other): the previous self's legible will carries to_enemy_nothing naming the cast person."
+    },
+    {
+      "id": "pl_haunt_dinner_story",
+      "stage": "Child",
+      "ageRange": [6, 12],
+      "status": "proposal",
+      "pastLife": true,
+      "trigger": {
+        "when": [
+          "soul.lives >= 2",
+          "soul.lastCausalRule == haunting",
+          "other.memoryOf(soul.previous).impression <= legacy.hatedThreshold"
+        ],
+        "cast": { "other": "the one a past incarnation died hating" }
+      },
+      "weight": 3.0,
+      "cooldownYears": 99,
+      "location": "home",
+      "text": "At dinner {other_first} tells the story of the feud with that so-and-so who's dead now. The so-and-so was you. In this version, you started it.",
+      "choices": [
+        {
+          "id": "pl_haunt_dinner_story_correct",
+          "label": "Correct them",
+          "effects": {
+            "uncanny": 0.07,
+            "affinity": -0.05,
+            "fact": {
+              "factKind": "Slip",
+              "significance": 0.35,
+              "text": "{name}, age {age}, corrected {other}'s story about a feud from before {he_she} was born"
+            }
+          },
+          "resultText": "'The fence was a foot over. Everybody knew.' Silence. {other_first} puts down the fork and looks at you a long time. They never tell that story again."
+        },
+        {
+          "id": "pl_haunt_dinner_story_plate",
+          "label": "Refuse to eat their cooking",
+          "effects": { "affinity": -0.03 },
+          "resultText": "A kid who won't eat the casserole is just a kid. You go to bed hungry and right."
+        },
+        {
+          "id": "pl_haunt_dinner_story_laugh",
+          "label": "Laugh at the punchline",
+          "effects": { "affinity": 0.05 },
+          "resultText": "The punchline is about you. It's funny. You hate that it's funny. {other_first} ruffles your hair and says you've got taste."
+        }
+      ],
+      "simStatus": "needs_sim",
+      "note": "The memoryOf condition is live today; it needs soul.lastCausalRule == haunting and the enemy cast. The feud is told aloud here, so it becomes hearsay ink for later lines."
+    },
+    {
+      "id": "pl_haunt_stone",
+      "stage": "Adolescent",
+      "ageRange": [13, 17],
+      "status": "proposal",
+      "pastLife": true,
+      "trigger": {
+        "when": ["soul.lives >= 2", "soul.lastCausalRule == haunting", "soul.previous.headstone.legible"],
+        "cast": { "other": "the one a past incarnation died hating" }
+      },
+      "weight": 3.0,
+      "cooldownYears": 99,
+      "location": "cemetery",
+      "text": "Every year {other_first} drags the family up the Hundred Steps, walks past the family plots, and stops at one stone just to say something rude to it. The stone is yours.",
+      "choices": [
+        {
+          "id": "pl_haunt_stone_back",
+          "label": "Say something rude back, on the stone's behalf",
+          "effects": {
+            "uncanny": 0.05,
+            "familiarity": 0.03,
+            "fact": { "factKind": "Slip", "significance": 0.3, "text": "{name} argued with {other} over a stranger's grave on the bluff" }
+          },
+          "resultText": "You use a word nobody your age uses. {other_first} turns around slowly. 'Where'd you learn that one?' From them, mostly. It's complicated."
+        },
+        {
+          "id": "pl_haunt_stone_moss",
+          "label": "Scrub the moss off it while they watch",
+          "effects": { "affinity": -0.03, "culture.memory": 0.002 },
+          "resultText": "{other_first} says don't bother. You bother. The name comes up clean. They don't say a rude word the whole way down the steps."
+        },
+        {
+          "id": "pl_haunt_stone_quiet",
+          "label": "Stand next to them and say nothing",
+          "effects": { "affinity": 0.03 },
+          "resultText": "Two people glaring at the same stone. It's the closest the two of you have ever been."
+        }
+      ],
+      "simStatus": "needs_sim",
+      "note": "soul.previous.headstone.legible is live today; needs soul.lastCausalRule == haunting and the enemy cast."
+    },
+    {
+      "id": "pl_haunt_sunday_pie",
+      "stage": "Adult",
+      "ageRange": [18, 60],
+      "status": "proposal",
+      "pastLife": true,
+      "trigger": {
+        "when": ["soul.lives >= 2", "soul.lastCausalRule == haunting", "other.age >= population.elderAge"],
+        "cast": { "other": "the one a past incarnation died hating" }
+      },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "lucky_diner",
+      "text": "{other_first} is old now and needs a ride to Lucky's on Sundays. Over pie, they tell you that you remind them of somebody they never could stand.",
+      "choices": [
+        {
+          "id": "pl_haunt_sunday_pie_ask",
+          "label": "Ask what the fight was about",
+          "effects": { "familiarity": 0.03, "learn": ["story:hearStoryFrom(other)"] },
+          "resultText": "Twenty minutes in, {other_first} can't remember how it started. Neither can you. You both remember who was right. You disagree."
+        },
+        {
+          "id": "pl_haunt_sunday_pie_finish",
+          "label": "Finish the argument",
+          "effects": {
+            "uncanny": 0.08,
+            "affinity": -0.06,
+            "fact": {
+              "factKind": "Slip",
+              "significance": 0.4,
+              "text": "{name} picked up an argument {other} had with somebody long dead, word for word"
+            }
+          },
+          "resultText": "You say the line you were saving. You saved it a long time. {other_first} drops the fork, then laughs until the server brings water. 'Oh, it's you.'"
+        },
+        {
+          "id": "pl_haunt_sunday_pie_check",
+          "label": "Pick up the check",
+          "effects": { "affinity": 0.08, "wealth": -2 },
+          "resultText": "{other_first} lets you. They have never let anyone. On the way out they say your people always had nice manners. Your people. Sure."
+        }
+      ],
+      "simStatus": "needs_sim",
+      "note": "other.age >= population.elderAge is live today; needs soul.lastCausalRule == haunting and the enemy cast. Lucky's Diner has a sim building (Diner)."
+    },
+    {
+      "id": "pl_haunt_eulogy",
+      "stage": "Adult",
+      "ageRange": [18, 105],
+      "alsoStages": ["Elder"],
+      "status": "proposal",
+      "pastLife": true,
+      "trigger": {
+        "when": ["soul.lives >= 2", "soul.lastCausalRule == haunting", "fact.Death of other within 30 days"],
+        "cast": { "other": "the one a past incarnation died hating" }
+      },
+      "weight": 6.0,
+      "cooldownYears": 99,
+      "location": "cemetery",
+      "text": "The family asks {first} to speak at {other_first}'s funeral. You knew them twice: once as the person they hated most, once as the kid at their table.",
+      "choices": [
+        {
+          "id": "pl_haunt_eulogy_truth",
+          "label": "Tell the truth: they were impossible",
+          "effects": { "familiarity": { "value": 0.02, "with": "everyone_present" }, "culture.trust": 0.001 },
+          "resultText": "'Stubborn. Petty. Never lost an argument gracefully.' Everyone at the graveside laughs, because it's true. You were there for most of it."
+        },
+        {
+          "id": "pl_haunt_eulogy_forgive",
+          "label": "Say you forgive them",
+          "effects": { "affinity": { "value": 0.03, "with": "everyone_present" }, "uncanny": 0.03 },
+          "resultText": "Nobody knows what you mean. They nod anyway. Something you've carried for two lives sets itself down on the grass."
+        },
+        {
+          "id": "pl_haunt_eulogy_short",
+          "label": "Keep it short and leave early",
+          "effects": {},
+          "resultText": "Two sentences and a nod. On the walk home it hits you: nobody left in town remembers the old argument. You won. It doesn't feel like much."
+        }
+      ],
+      "simStatus": "needs_sim",
+      "note": "fact.Death of other within 30 days is live today. Needs soul.lastCausalRule == haunting, and the enemy cast must also resolve when the enemy has just died (today's keyword casts take only people who are present). Never names the cause: if the death was a suicide the game's funeral copy uses the bySuicide lines."
     }
   ]
 }

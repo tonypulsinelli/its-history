@@ -1,7 +1,9 @@
 // It's History, a game by Apoth/TP. NPC life studio.
 #include "IHNpcLife.h"
 
+#include "DrawDebugHelpers.h"
 #include "EngineUtils.h"
+#include "IHCharacter.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformTime.h"
 #include "IHAtmosphere.h"
@@ -17,6 +19,7 @@ THIRD_PARTY_INCLUDES_START
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryNPC/Behaviour.h"
 #include "ItsHistoryNPC/Planner.h"
+#include "ItsHistoryNPC/Speech.h"
 #include "ItsHistoryNPC/TownLayout.h"
 #include "ItsHistoryNPC/Tuning.h"
 THIRD_PARTY_INCLUDES_END
@@ -38,6 +41,10 @@ struct FIHNpcState
 	TMap<int32, int32> LandmarkIndex; // landmark id -> index in Town.places
 	// Per gathering: the members the director shows (infants are never spawned), sorted.
 	TArray<TArray<int32>> Visible;
+	ihnpc::TalkBank Talk;          // Data/Narrative/interactions.json talk lines
+	TMap<int32, FIHNpcSpeech> Speech; // who is saying what right now
+	TSet<int32> OnScreen;             // people the director has spawned (refreshed by the speech ticker)
+	FName Topics[size_t(ihnpc::Talk::Count)];
 	// Anim ids point into Tuning's strings: cache their FNames (cleared on reload).
 	TMap<const char*, FName> Names;
 	FName Name(const char* S)
@@ -72,6 +79,10 @@ FString ReadData(const FString& Studio, const FString& File)
 std::string Utf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 
 int32 ToPlace(ihnpc::Id Id) { return Id == ihnpc::kNone ? INDEX_NONE : int32(Id); }
+
+
+TAutoConsoleVariable<int32> CVarSpeech(TEXT("ih.npc.speech"), 0,
+	TEXT("1: draw what townsfolk say above their heads (debug; UI owns the real speech bubbles)."));
 
 
 FAutoConsoleCommandWithWorldAndArgs GReloadCmd(
@@ -113,6 +124,7 @@ void UIHNpcLife::Initialize(FSubsystemCollectionBase& Collection)
 		return Self && Self->GetReaction(Npc, Distance, Out);
 	};
 	HooksOwner = this;
+	SpeechTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UIHNpcLife::DrawSpeech), 0.2f);
 }
 
 void UIHNpcLife::Deinitialize()
@@ -123,6 +135,7 @@ void UIHNpcLife::Deinitialize()
 		FIHWhereaboutsHooks::ReactionProvider = nullptr;
 		HooksOwner = nullptr;
 	}
+	FTSTicker::GetCoreTicker().RemoveTicker(SpeechTicker);
 	State.Reset();
 	Sim = nullptr;
 	Super::Deinitialize();
@@ -158,8 +171,20 @@ void UIHNpcLife::LoadData()
 		UE_LOG(LogItsHistoryNPC, Warning, TEXT("IH_NPC: Data/Town unreadable (%s)."), UTF8_TO_TCHAR(Err.c_str()));
 		S.Layout = ihnpc::TownLayout();
 	}
-	UE_LOG(LogItsHistoryNPC, Log, TEXT("IH_NPC: tuning loaded (%d free-time choices, %d idles), %d lots, %d landmarks."),
-		int32(S.Tuning.free.size()), int32(S.Tuning.idles.size()), int32(S.Layout.byName.size()), int32(S.Layout.landmarks.size()));
+	S.Talk = ihnpc::TalkBank();
+	S.Speech.Reset();
+	for (size_t k = 0; k < size_t(ihnpc::Talk::Count); ++k) S.Topics[k] = FName(UTF8_TO_TCHAR(ihnpc::toString(ihnpc::Talk(k))));
+	const FString Interactions = ReadData(TEXT("Narrative"), TEXT("interactions.json"));
+	if (Interactions.IsEmpty() || !ihnpc::loadTalkBank(Utf8(Interactions), S.Talk, Err))
+	{
+		UE_LOG(LogItsHistoryNPC, Warning, TEXT("IH_NPC: no talk lines (%s); townsfolk talk without words."),
+			Interactions.IsEmpty() ? TEXT("Data/Narrative/interactions.json not found") : UTF8_TO_TCHAR(Err.c_str()));
+	}
+	int32 TalkLines = 0;
+	for (size_t b = 0; b < size_t(ihnpc::Band::Count); ++b) TalkLines += int32(S.Talk.opener[b].size() + S.Talk.reply[b].size());
+	UE_LOG(LogItsHistoryNPC, Log, TEXT("IH_NPC: tuning loaded (%d free-time choices, %d idles, %d chats), %d lots, %d landmarks, %d talk lines."),
+		int32(S.Tuning.free.size()), int32(S.Tuning.idles.size()), int32(S.Tuning.chats.size()), int32(S.Layout.byName.size()),
+		int32(S.Layout.landmarks.size()), TalkLines);
 }
 
 void UIHNpcLife::Reload()
@@ -178,7 +203,7 @@ float UIHNpcLife::CurrentHour() const
 bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 {
 	if (!Sim || !State) return false;
-	if (Sim->GetPhase() == EIHPhase::TimeSkip) { PlannedDay = -1; return false; }
+	if (Sim->GetPhase() == EIHPhase::TimeSkip) { PlannedDay = -1; State->Speech.Reset(); return false; }
 	if (Date.DayIndex == PlannedDay && Sim->GetRunNumber() == PlannedRun) return true;
 	ih::Simulation* Simulation = Sim->GetSimulation();
 	if (!Simulation) return false;
@@ -224,6 +249,7 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 		}
 	}
 	S.Day = ihnpc::planDay(S.Town, S.Tuning);
+	S.Speech.Reset(); // yesterday's words
 
 	S.PersonIndex.Reset();
 	for (int32 i = 0; i < int32(S.Town.people.size()); ++i) S.PersonIndex.Add(S.Town.people[size_t(i)].id, i);
@@ -317,6 +343,121 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 	const bool bEvent = W.act == ihnpc::Activity::Funeral || W.act == ihnpc::Activity::Wedding;
 	Out.Priority = (bEvent ? S.Tuning.priorityEvent : 0) + (W.mood == ihnpc::Mood::Grieving ? S.Tuning.priorityGrieving : 0) +
 		(Out.GatheringSize > 0 ? S.Tuning.priorityGathering : 0);
+
+	// Their turn in the group's conversation. The words are made only for people
+	// on screen (or when someone asks GetSpeech), never for the whole town.
+	if (W.speaking && W.talk != ihnpc::Talk::None)
+	{
+		const int64 Key = (int64(W.gathering) << 16) | int64(W.chatTurn & 0xFFFF);
+		const FIHNpcSpeech* Now = S.Speech.Find(Person.Id);
+		if (!Now || Now->Key != Key)
+		{
+			FIHNpcSpeech Sp;
+			Sp.Key = Key;
+			Sp.Gathering = W.gathering;
+			Sp.Turn = W.chatTurn;
+			Sp.ToPerson = int32(W.talkingTo);
+			Sp.Topic = S.Topics[size_t(W.talk)];
+			if (S.OnScreen.Contains(Person.Id)) MakeWords(Sp);
+			Say(Person.Id, Sp);
+		}
+	}
+	else if (const FIHNpcSpeech* Now = S.Speech.Find(Person.Id))
+	{
+		if (Now->Until <= 0.0) S.Speech.Remove(Person.Id); // their turn is over (greetings time out on their own)
+	}
+	return true;
+}
+
+double UIHNpcLife::WorldTime() const
+{
+	const UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	return World ? World->GetTimeSeconds() : 0.0;
+}
+
+void UIHNpcLife::Say(int32 PersonId, FIHNpcSpeech& Speech)
+{
+	if (!State) return;
+	Speech.StartedAt = WorldTime();
+	State->Speech.Add(PersonId, Speech);
+	if (!Speech.Line.IsEmpty()) OnSpeech.Broadcast(PersonId, Speech);
+}
+
+void UIHNpcLife::MakeWords(FIHNpcSpeech& Speech)
+{
+	FIHNpcState& S = *State;
+	// Never while the time-skip runs the sim on its worker thread, nor without today's plan.
+	if (!Sim || Sim->GetPhase() == EIHPhase::TimeSkip || PlannedDay < 0) return;
+	ih::Simulation* Simulation = Sim->GetSimulation();
+	if (!Simulation || !S.Day.gatherings.size() || Speech.Gathering < 0 || size_t(Speech.Gathering) >= S.Day.gatherings.size()) return;
+	const ihnpc::Gathering& G = S.Day.gatherings[size_t(Speech.Gathering)];
+	if (Speech.Turn < 0 || size_t(Speech.Turn) >= G.chat.size()) return;
+	const int32 Cycle = FMath::Max(1, UIHSettings::Get()->VisualDaySimDays);
+	const std::string Line = ihnpc::fromsim::chatLine(*Simulation, S.Town, S.Day, S.Tuning, S.Talk, Speech.Gathering,
+		G.chat[size_t(Speech.Turn)], 4 * Cycle);
+	Speech.Line = UTF8_TO_TCHAR(Line.c_str());
+}
+
+bool UIHNpcLife::GetSpeech(int32 PersonId, FIHNpcSpeech& Out)
+{
+	if (!State) return false;
+	FIHNpcSpeech* Sp = State->Speech.Find(PersonId);
+	if (!Sp) return false;
+	if (Sp->Until > 0.0 && WorldTime() > Sp->Until) return false;
+	if (Sp->Line.IsEmpty() && Sp->Gathering != INDEX_NONE)
+	{
+		if (!Sim || Sim->GetPhase() == EIHPhase::TimeSkip || PlannedDay < 0) return false;
+		MakeWords(*Sp);
+		Sp->Gathering = INDEX_NONE; // made once, even if nothing fits
+		Out = *Sp; // copy first: a handler may change the speech map
+		if (!Out.Line.IsEmpty()) OnSpeech.Broadcast(PersonId, Out);
+		return !Out.Line.IsEmpty();
+	}
+	if (Sp->Line.IsEmpty()) return false;
+	Out = *Sp;
+	return true;
+}
+
+bool UIHNpcLife::DrawSpeech(float DeltaSeconds)
+{
+	(void)DeltaSeconds;
+	if (!State) return true;
+	FIHNpcState& S = *State;
+	if (!Sim || Sim->GetPhase() == EIHPhase::TimeSkip || PlannedDay < 0)
+	{
+		S.Speech.Reset(); // the sim runs on the time-skip thread: hands off the world
+		S.OnScreen.Reset();
+		return true;
+	}
+	const double Now = WorldTime();
+	// Greetings end on their own clock.
+	for (auto It = S.Speech.CreateIterator(); It; ++It)
+	{
+		if (It->Value.Until > 0.0 && Now > It->Value.Until) It.RemoveCurrent();
+	}
+	// Who is on screen: their turns get words (and an OnSpeech) as they start.
+	UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+	S.OnScreen.Reset();
+	if (!World) return true;
+	for (TActorIterator<AIHCharacter> It(World); It; ++It)
+	{
+		const int32 Id = It->GetPersonView().Id;
+		S.OnScreen.Add(Id);
+		FIHNpcSpeech Unused;
+		GetSpeech(Id, Unused); // makes the words of a turn that began off screen
+	}
+#if ENABLE_DRAW_DEBUG
+	if (CVarSpeech.GetValueOnGameThread() == 0) return true;
+	for (TActorIterator<AIHCharacter> It(World); It; ++It)
+	{
+		const FIHNpcSpeech* Sp = S.Speech.Find(It->GetPersonView().Id);
+		if (!Sp || Sp->Line.IsEmpty()) continue;
+		const FName Gossip = S.Topics[size_t(ihnpc::Talk::Gossip)];
+		const bool bSolemn = Sp->Topic == S.Topics[size_t(ihnpc::Talk::Remember)] || Sp->Topic == S.Topics[size_t(ihnpc::Talk::Condole)];
+		const FColor Color = Sp->Topic == Gossip ? FColor(255, 214, 140) : bSolemn ? FColor(170, 190, 230) : FColor::White;
+		DrawDebugString(World, It->GetActorLocation() + FVector(0.f, 0.f, 120.f), Sp->Line, nullptr, Color, 0.25f, true, 1.1f);
+	}
+#endif
 	return true;
 }
 
@@ -347,6 +488,7 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 			Tie.feud = World.feuds.count(ih::World::pairKey(Me, Npc.Id)) > 0;
 			Tie.uncanny = World.person(Me).uncanny;
 			if (const ih::Opinion* O = World.opinion(Npc.Id, Me)) Tie.familiarity = O->familiarity;
+			Tie.partner = ihnpc::fromsim::partnered(World, Npc.Id, Me);
 		}
 	}
 	// Free = not on the way to or in the middle of something that can't wait.
@@ -354,7 +496,7 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 	const bool bFree = W.act == Activity::Stroll || W.act == Activity::Play || W.act == Activity::Porch ||
 		W.act == Activity::Yard || W.act == Activity::Socialise || W.act == Activity::AtHome;
 	const uint64 Encounter = uint64(uint32(PlannedDay)) * 64u + uint64(Minute / 30);
-	const ihnpc::Reaction R = ihnpc::reactToPlayer(S.Tuning, P, Mood, Tie, bFree, Encounter);
+	const ihnpc::Reaction R = ihnpc::reactToPlayer(S.Tuning, P, Mood, Tie, bFree, Encounter, W.act);
 	if (!R.rule || R.rule->kind == "Ignore") return false;
 	Out = FIHReaction();
 	Out.AnimId = S.Name(R.anim);
@@ -363,6 +505,23 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 	Out.bApproach = R.approach;
 	Out.KeepAwayCm = float(R.keepAway * 100.0);
 	(void)DistanceToPlayerCm;
+
+	// What they say to the player. Greetings use Narrative's talk lines by band;
+	// condolences and congratulations wait for Narrative's own banks (anim only for now).
+	if (R.say == ihnpc::Talk::Greet && !(W.speaking && W.talk != ihnpc::Talk::None))
+	{
+		ih::Simulation* Simulation = Sim->GetSimulation();
+		if (Simulation)
+		{
+			FIHNpcSpeech Sp;
+			Sp.Key = -int64(Encounter) - 1;
+			Sp.ToPerson = Me;
+			Sp.Topic = S.Topics[size_t(R.say)];
+			Sp.Line = UTF8_TO_TCHAR(ihnpc::fromsim::greetLine(Simulation->world(), S.Talk, R.band, Npc.Id, Me, Encounter ^ uint64(P.seed)).c_str());
+			Sp.Until = WorldTime() + FMath::Max(2.5, double(Out.LookSeconds) + 1.5);
+			if (!Sp.Line.IsEmpty()) Say(Npc.Id, Sp);
+		}
+	}
 	return true;
 }
 

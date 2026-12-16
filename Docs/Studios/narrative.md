@@ -14,7 +14,7 @@ to write for it.
 |---|---|---|
 | `town.json` | Marrow Falls: founding, 8 streets, 5 districts, 18 landmarks (each with its sim building name), 12 founding families, 7 legends seeded on day 0 | canon |
 | `rare_events.json` | 36 rare events and their Signs (dream line, echoes, clear line), plus how they line up with the sim's Almanac omens | NAR-03 draft |
-| `life_events.json` | 109 authored moments from infancy to death (one for every sim cause of death), 3 choices each | |
+| `life_events.json` | 120 authored moments (82 run on the sim's director today) from infancy to death (one for every sim cause of death), 3 choices each | |
 | `interactions.json` | 22 social verbs with lines per relationship band, effects, memory written, NPC free will | |
 | `knowledge_gating.json` | What a new life can say and how; deflections, instincts, slips, uncanny tiers, the archivist, deja vu | |
 | `legacy_templates.json` | Clerk records, the Courier (headlines, obituaries), diaries, letters, dead letters, 81 epitaphs, defacements, house traces | |
@@ -22,6 +22,7 @@ to write for it.
 | `achievements.json` | 55 achievements, 35 of them multi-life, with public-safe text | |
 | `causal_loops.json` | 10 deterministic loops, each with 4+ hints planted in town and its reveal card | |
 | `beats.json` | 127 school and work beat cards (at least 9 per band) (a deck per workplace, school split child/teen), 16 milestone scenes (one waiting on Gameplay), 5 chapter cards, 7 dare place names, for Gameplay | NAR-07 |
+| `npc_lines.json` | 330 lines townsfolk say aloud: graveside condolences and memories (with age-neutral ones for a child who died), wedding congratulations, greetings by feeling, time of day and season, farewells, and replies (for NPC life) | NPC-04 ask |
 | `ui_strings.json` | UI-only copy for the slice: title and credit, death card, time-skip, rebirth line, loop titles, run end | |
 | `sim/marrow-falls.config.json` | A sim config override the runner loads today: the Almanac's omen lines in the game's voice | |
 
@@ -119,8 +120,8 @@ or `needs_sim` with the precise need.
 | 3 | **Player verbs** for the 14 interactions marked `needs_sim` (talk, joke, argue, comfort, spread_rumor, introduce, apologize, reminisce, propose, break_up, ask_out, invite_home, threaten, forgive). `break_up` can wrap the internal `breakBond`. | The full social verb set |
 | 4 | **Places and presence**: `PlayerApi::visit(landmarkId)`, and the landmarks that aren't sim buildings (the Falls, St. Agnes, the Rivoli, the Undertow, Quarry Lake, the water tower, the mall, the Iron Bridge). | Most rare events and location-bound life events |
 | 5 | **Seasons and a seeded weather stream** (freezes, storms, floods), and town calendar events (Founders' Day, the Pike Derby, graduation). | Weather and festival events |
-| 6 | **Wills and epitaphs**: `writeWill(clauses)`, `writeEpitaph` (elder), inheritance targeting, and a `Will` RecordKind read aloud at death. The text is ready: `legacy_templates.json` `templates.Will` (9 clause ids; `first_child_born_in_house` is the Your Own Heir clause, matching `simRule.requires.will`). On the board as SIM-07. | Your Own Heir, self-chosen epitaphs |
-| 7 | **Haunting**: weight rebirth into a sworn enemy's household (SIM-07); the Next of Kin loop also needs a `requiredCause` prefix match ("Killed by "). | Haunting, Next of Kin loop |
+| 6 | **Wills and epitaphs**: `writeWill(clauses)`, `writeEpitaph` (elder), inheritance targeting, and a `Will` RecordKind read aloud at death. The text is ready: `legacy_templates.json` `templates.Will` (9 clause ids; `first_child_born_in_house` is the Your Own Heir clause, matching `simRule.requires.will`). Built in #74 (SIM-07). | Your Own Heir, self-chosen epitaphs |
+| 7 | **Haunting**: weight rebirth into a sworn enemy's household (SIM-07), keep that person on the Soul and give events a cast for them ("the one a past incarnation died hating"); `soul.lastCausalRule == <rule>`, `soul.previous.will.legible`, `soul.previous.will.has(clause, other)`; the Next of Kin loop also needs a `requiredCause` prefix match ("Killed by "). The scenes are written (NAR-10: 5 `pl_heir_*`, 6 `pl_haunt_*` events; 2 heir scenes run today, and `elder_write_will` already offers the heir clause). | Haunting, Next of Kin loop |
 | 8 | **Death kinds**: done on sim-core. `causeKeys` now selects by `Person::deathKind`, then by cause string. Your Own Mother stays a death in childbirth (`requiredDeathKind: "childbirth"`); widening it to any death on the birth day is a question with Tony. | Your Own Mother (implemented) |
 | 9 | **Founding family leans**: apply `town.json` `foundingFamilies[].lean` as small trait nudges when a founding household takes that surname. | Family character across generations |
 | 10 | **Streets as data**: the six street names are hard-coded in `Life.cpp`; Wren Street (the art boards' street) isn't one of them. | Wren Street houses |

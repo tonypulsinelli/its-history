@@ -14,6 +14,7 @@ No paid services and no GitHub-hosted runners: everything here runs in a thread'
 | `tests/` | Its unit tests, each on a throwaway git repo | `local-ci.sh` |
 | `shotdiff.py` | Shot diff (PIP-02): compares two folders of runner screenshots view by view (below) | PC (Unreal's Python) or containers |
 | `Runner/package.bat`, `Runner/package.ps1` | Runner step `package`: editor build, `BuildCookRun` Win64, then a smoke run of the packaged game | Tony's PC (`tools\`) |
+| `Runner/ih_loop.ps1` | Runner loop v2 (PIP-03): the v1 request file plus a priority job queue, per-step time caps, an editor-open guard and `runner-status.json` (below) | Tony's PC (`tools\`), tested under pwsh |
 | `Runner/package_report.py` | Summarises a packaged build: exit, minutes, sizes, warnings by category, smoke result, growth vs last run | PC (Unreal's bundled Python) or anywhere on a copied log |
 
 ## Asset and licence validator
@@ -71,5 +72,50 @@ Install: Slice copies `Runner/package.bat`, `Runner/package.ps1`, `Runner/packag
 `logs\package.txt` containing `shipping` makes a Shipping package instead (no logs in the smoke run).
 Nightly means: Slice queues `package` once a day in the QA nightly slot (queue order 5 in
 `Docs/STUDIOS.md`), while Tony is away from the PC. Nothing is scheduled on the PC itself.
+
+## Runner loop v2 and the job queue (PIP-03)
+
+`Runner/ih_loop.ps1` is a drop-in replacement for the runner's `tools\ih_loop.ps1`. Slice installs it
+after a dry run. Everything v1 does stays the same: `logs\build-request.txt` takes one step name
+(and `stop_loop`), `runner.txt` keeps its `run X` / `done X exit=N` lines, and each step still writes
+its own `logs\<step>.result.txt`. What v2 adds:
+
+- **Job queue:** `logs\queue\<prio>-<yyyyMMddHHmmss>-<studio>-<slug>.txt` holds 1 to 12 plain step names, one per
+  line (`#` lines are comments). Steps run in order, and the job stops at the first failing step. Prio 1 to 5 follows the
+  STUDIOS.md queue order. Lowest prio runs first, then the oldest, and the request file always goes first.
+  Step inputs stay in their own files (`script.txt`, `views.txt` and so on). Finished jobs move to `queue\done\`
+  with their results added. Bad names or steps move to `queue\rejected\`. Only Slice, or jobs Slice approves,
+  write to the queue.
+- **Failure:** a step fails if its process exits non-zero or if the first line of the result file it wrote
+  this run is `exit=N` with N not 0.
+- **Editor guard:** a `build*` step fails at once with `exit=90 editor open` when an `UnrealEditor.exe`
+  has `ItsHistory.uproject` on its command line. It doesn't wait.
+- **Time caps:** `tools\caps.txt` takes lines of `step=minutes` (the default is 180). A step over its cap has its
+  process tree killed and gets `exit=124` in `runner.txt` and in its result file.
+- **Status:** `logs\runner-status.json` (written atomically, no BOM) shows the running job, step and start
+  time, the queue, and the last 20 jobs with exit, failed step and minutes.
+- The loop waits for the step's own `cmd.exe` to exit, not for everything it started. So a step
+  that `start`s a long-lived program no longer blocks the runner. Steps should still never do that.
+
+### Memory guard (PIP-05)
+
+Tony's rule (16 Dec): keep his PC under about 75% RAM, and use that whole budget. Don't throttle below it.
+
+- **Start:** a heavy step (anything not in the light list: `loggrep`, `sync`, `unpack`, `close_editor`,
+  `enginefile`, `listdl`, `findfab`, `wait_no_editor`) waits while RAM use is over 70% (`max_used_pct` 75 minus
+  `start_margin_pct` 5), or while any other Unreal process runs (editor, commandlet, shader workers, UBT,
+  AutomationTool, UnrealPak, the packaged game), so two never run at once. It fails with `exit=91` after `wait_max_min` (120).
+- **Sizing:** right before each heavy step, the room left under 75% sets the UBT parallel actions (2.5 GB each)
+  and the shader workers (1.5 GB each). They're written to `C:\ItsHistory\Game\Saved\UnrealBuildTool\BuildConfiguration.xml`
+  (UBT reads it on its own) and `tools\_limits.bat` (`IH_UE_LIMITS=-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=N`).
+  Slice's step .bat files call `_limits.bat` and append `%IH_UE_LIMITS%` to Unreal command lines. `package.ps1` passes it to the cook.
+- **While running:** RAM over 75% for `over_sec` (60) stops the step's process tree with `exit=92`. Later runs then
+  size themselves 30% smaller (`tools\limits-shrink.txt`), and each clean heavy step grows them back 10%.
+- **Settings:** set any of these as numbers in `tools\caps.txt`: `max_used_pct`, `start_margin_pct`, `over_sec`, `wait_max_min`,
+  `per_action_gb`, `per_shader_worker_gb`, `max_build_actions`, `max_shader_workers` (the last two pin the
+  counts). A hand-written `BuildConfiguration.xml` without the `ih-pipeline` marker is never overwritten.
+
+Dry run: `powershell -NoProfile -ExecutionPolicy Bypass -File ih_loop.ps1 -Once` handles what's pending and
+then exits. The tests (`tests/test_ih_loop.ps1`) run under pwsh on Linux with sh scripts standing in for the steps.
 
 Run the tests: `.github/local-ci.sh Tools/Pipeline` (or `ctest` in a build of this folder).

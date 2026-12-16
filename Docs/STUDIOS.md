@@ -158,6 +158,8 @@ section filled in.
 - "Done" needs proof attached (`LOCAL CI PASSED` line, seed + State hash, screenshots,
   PC build log) and a **Checker** — a fresh reviewer who is not the builder.
 - Squash-merge. Tony is the reviewer of record (CODEOWNERS).
+- **Only Ops merges into `main`** (Tony, 16 Dec). Authors never merge their own
+  PRs, even when they have the rights: send Ops the final head instead.
 
 ## Binary assets
 
