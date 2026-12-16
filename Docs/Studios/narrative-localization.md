@@ -25,7 +25,7 @@ rewritten in plain tokens instead.
 | `a {surname}` / `A {first} {surname}` | 9 | 0 | "somebody from the {surname} family", "somebody named {surname}", "One more {surname}", "Born into the {surname} family" |
 | `{surname}s` plural | 10 | 0 | "the {surname} family", "any {surname}", "if my name was {surname}" |
 | `'s` glued to a name | 9 | 36 | 6 contractions expanded (`{first} is expecting`, `{name} has gone`); 3 possessives turned ("took the life of {other}", "a proposal from {first}", "threats from {first}") |
-| ALL-CAPS line with tokens | 54 | 0 | Courier headlines and year-in-review headers to headline case (51), headstone formats to "Here lies"/"In memory of" (2), epitaph choice "Here lies {name}. Meant well." (1) |
+| ALL-CAPS line with tokens | 54 | 2 (left on purpose: the Will heading "THE LAST WILL OF {name}", which Tests/SimTests.cpp checks, and a cassette label in houseTraces; rare_events.json was out of scope) | Courier headlines and year-in-review headers to headline case (51), headstone formats to "Here lies"/"In memory of" (2), epitaph choice "Here lies {name}. Meant well." (1) |
 
 Also fixed along the way: `'{He_She} JUST KNEW,' SAYS WITNESS` now names `{first}`;
 the "{gap} years" lines in `child_arcade_initials`, `pl_old_house_walk` and

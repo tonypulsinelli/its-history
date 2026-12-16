@@ -46,7 +46,7 @@
         "dream": "Cryptic one-liner, the first line the Almanac shows for the Sign. Despite the field name, it is read at Town Hall, never dreamed.",
         "echoes": "Two to four in-world repeats, delivered in the listed order, each sharper than the last, whether or not the Almanac page has been read. Each is logged under its Sign.",
         "clear": "A plain instruction, shown when the event's clearWhen holds (usually: the conditions are within one season, 13 weeks).",
-        "hints": "almanacOmens hints: faint lines when the character is a little way toward a Sign, strong lines when close to it. In-world, oblique, and played whether or not the Almanac page has been read. The met line is the peak."
+        "hints": "almanacOmens hints: faint lines when the character is a little way toward a Sign, strong lines when close to it. In-world, oblique, and played whether or not the Almanac page has been read, from the seventh birthday on (like echoes; nothing reaches a younger child). The met line is the peak."
       },
       "echoSchedule": {
         "placement": "From the seventh birthday (the night of the Almanac dream; proposal), World::rng places echo k of n uniformly inside the k-th equal slice of the time from that day to the event's maxAge (open windows capped at age 80). Reading the Almanac page doesn't change the schedule.",

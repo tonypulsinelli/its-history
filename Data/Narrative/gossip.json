@@ -100,7 +100,7 @@
       },
       {
         "id": "gossip_death_4",
-        "text": "They're already fighting over {first}'s house. The body isn't even under the grass."
+        "text": "They're already fighting over {first}'s house. {first} isn't even under the grass yet."
       },
       {
         "id": "gossip_death_5",
