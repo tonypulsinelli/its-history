@@ -1,5 +1,7 @@
 #include "IHSimSubsystem.h"
 
+#include <atomic>
+
 #include "ItsHistorySim.h"
 #include "IHSettings.h"
 #include "IHDataAssets.h"
@@ -8,6 +10,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformProcess.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
 #include "Misc/DateTime.h"
@@ -33,6 +36,41 @@ class FIHPlayerAgent : public ih::PlayerAgent
 public:
 	bool bOpenToRomance = true;
 	bool bTryingForChild = false;
+
+	// Rebirth choice. chooseBirth runs on the time-skip worker thread and waits for the game thread's answer.
+	static constexpr int32 NoAnswer = MIN_int32;
+	FCriticalSection ChoiceLock;
+	TArray<FIHBirthChoiceView> Choices;
+	std::atomic<bool> bAwaiting{ false };
+	std::atomic<bool> bCancel{ false };
+	std::atomic<int32> Answer{ NoAnswer };
+	bool bAutoChoose = false; // shot script / headless: take the likeliest birth at once
+	TFunction<void(const ih::World&, const std::vector<ih::PersonId>&, TArray<FIHBirthChoiceView>&)> Describe;
+
+	virtual int chooseBirth(const ih::World& W, const std::vector<ih::PersonId>& Mothers) override
+	{
+		if (Mothers.empty() || bCancel) return -1;
+		if (bAutoChoose) return 0;
+		TArray<FIHBirthChoiceView> V;
+		if (Describe) Describe(W, Mothers, V);
+		{
+			FScopeLock Lock(&ChoiceLock);
+			Choices = MoveTemp(V);
+		}
+		Answer = NoAnswer;
+		bAwaiting = true;
+		while (!bCancel && Answer.load() == NoAnswer)
+		{
+			FPlatformProcess::Sleep(0.05f);
+		}
+		bAwaiting = false;
+		const int32 A = Answer.load();
+		return (bCancel || A == NoAnswer || A < 0 || A >= int32(Mothers.size())) ? -1 : A;
+	}
+
+	/** Release a waiting worker (new run, shutdown). */
+	void Cancel() { bCancel = true; }
+	void Rearm() { bCancel = false; Answer = NoAnswer; }
 
 	virtual bool acceptsBond(const ih::World&, const ih::Person&, const ih::Person&) override { return bOpenToRomance; }
 	virtual bool wantsChild(const ih::World&, const ih::Person& Self) override
@@ -98,6 +136,21 @@ namespace
 	// The dangerous things a character can choose to do (TakeRisk; Fact holds the index).
 	const TCHAR* const Risks[] = { TEXT("Swim the quarry"), TEXT("Climb the mill roof"), TEXT("Race the train to the crossing") };
 
+	bool IsPastSelf(const ih::World& W, ih::PersonId P);
+
+	/** Does P descend (up to five generations) from one of the player's past selves? */
+	bool DescendsFromPastSelf(const ih::World& W, ih::PersonId P, int32 Depth = 0)
+	{
+		if (P == ih::kNone || Depth > 5 || P >= ih::PersonId(W.people.size())) return false;
+		const ih::Person& X = W.person(P);
+		for (ih::PersonId Parent : { X.mother, X.father })
+		{
+			if (Parent == ih::kNone) continue;
+			if (IsPastSelf(W, Parent) || DescendsFromPastSelf(W, Parent, Depth + 1)) return true;
+		}
+		return false;
+	}
+
 	bool IsPastSelf(const ih::World& W, ih::PersonId P)
 	{
 		if (P == ih::kNone || W.playerSoul == ih::kNone) return false;
@@ -128,10 +181,35 @@ void UIHSimSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	if (!Agent) Agent = new FIHPlayerAgent();
+	Agent->bAutoChoose = FParse::Param(FCommandLine::Get(), TEXT("ihshots")) || FParse::Param(FCommandLine::Get(), TEXT("ihautobirth"));
+	Agent->Describe = [](const ih::World& W, const std::vector<ih::PersonId>& Mothers, TArray<FIHBirthChoiceView>& Out)
+	{
+		// Runs on the worker that owns the sim right now, so reading the world here is safe.
+		const ih::Soul* Soul = W.playerSoul != ih::kNone ? &W.soul(W.playerSoul) : nullptr;
+		for (ih::PersonId M : Mothers)
+		{
+			const ih::Person& Mom = W.person(M);
+			FIHBirthChoiceView V;
+			V.Mother = M;
+			V.MotherName = ToF(Mom.fullName());
+			const ih::PersonId Dad = Mom.partner;
+			if (Dad != ih::kNone) V.FatherName = ToF(W.person(Dad).fullName());
+			V.Family = ToF(Dad != ih::kNone ? W.person(Dad).lastName : Mom.lastName);
+			V.Home = Mom.household != ih::kNone ? W.households[size_t(Mom.household)].home : -1;
+			if (V.Home >= 0 && V.Home < int32(W.buildings.size())) V.HomeName = ToF(W.buildings[size_t(V.Home)].name);
+			if (Soul)
+				for (const ih::HomeRef& H : Soul->homes)
+					if (H.building == V.Home) V.bPastLifeHome = true;
+			V.bYourBlood = IsPastSelf(W, M) || DescendsFromPastSelf(W, M);
+			V.DueInDays = Mom.pregnancyDue != ih::kNone ? int32(Mom.pregnancyDue - W.today) : 0;
+			Out.Add(MoveTemp(V));
+		}
+	};
 }
 
 void UIHSimSubsystem::Deinitialize()
 {
+	if (Agent) Agent->Cancel();
 	if (SkipFuture.IsValid()) SkipFuture.Wait();
 	bWorkerBusy = false;
 	delete Sim;
@@ -163,8 +241,10 @@ ih::Simulation* UIHSimSubsystem::GetSimulation() const
 
 void UIHSimSubsystem::StartNewRun(int32 Seed)
 {
+	if (Agent) Agent->Cancel();
 	if (SkipFuture.IsValid()) SkipFuture.Wait();
 	bWorkerBusy = false;
+	if (Agent) Agent->Rearm();
 
 	const UIHSettings* Settings = UIHSettings::Get();
 	int32 CmdSeed = 0;
@@ -563,6 +643,25 @@ void UIHSimSubsystem::RefreshEchoes()
 }
 
 // --- views -----------------------------------------------------------------
+
+bool UIHSimSubsystem::IsAwaitingBirthChoice() const
+{
+	return Agent && Agent->bAwaiting.load();
+}
+
+TArray<FIHBirthChoiceView> UIHSimSubsystem::GetBirthChoices() const
+{
+	if (!IsAwaitingBirthChoice()) return {};
+	FScopeLock Lock(&Agent->ChoiceLock);
+	return Agent->Choices;
+}
+
+void UIHSimSubsystem::ChooseBirth(int32 Index)
+{
+	if (!IsAwaitingBirthChoice()) return;
+	Agent->Answer = Index < 0 ? -1 : Index;
+	PlayEventSound(TEXT("RebirthChosen"));
+}
 
 int32 UIHSimSubsystem::GetPlayerPerson() const
 {

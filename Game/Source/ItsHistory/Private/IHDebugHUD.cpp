@@ -6,6 +6,7 @@
 #include "IHPlayerController.h"
 #include "IHSettings.h"
 #include "IHSimSubsystem.h"
+#include "IHStrings.h"
 #include "IHTownDirector.h"
 
 #include "Engine/Canvas.h"
@@ -50,10 +51,36 @@ namespace
 
 	FString CausalTitle(const FString& Rule)
 	{
-		if (Rule == TEXT("own_father")) return TEXT("You are your own father's son.");
-		if (Rule == TEXT("own_mother")) return TEXT("You are your own mother's child.");
-		if (Rule == TEXT("own_grandchild")) return TEXT("You are your own grandchild.");
-		return FString::Printf(TEXT("The loop closes (%s)."), *Rule);
+		FString Fallback = FString::Printf(TEXT("The loop closes (%s)."), *Rule);
+		if (Rule == TEXT("own_father")) Fallback = TEXT("You are your own father's son.");
+		if (Rule == TEXT("own_mother")) Fallback = TEXT("You are your own mother's child.");
+		if (Rule == TEXT("own_grandchild")) Fallback = TEXT("You are your own grandchild.");
+		return FIHStrings::Get().Text(TEXT("loop_title_") + Rule, Fallback);
+	}
+
+	/** Narrative text for Id, with a variant that stays the same for this run and life. */
+	FString Say(const UIHSimSubsystem* Sim, int32 Life, const TCHAR* Id, const FString& Fallback, const TMap<FString, FString>& Args = {})
+	{
+		const uint32 Pick = FIHStrings::PickFor(Sim ? Sim->GetSeed() : 0, Life, Id);
+		return FIHStrings::Get().Text(Id, Fallback, Args, Pick);
+	}
+
+	FString LowerFirst(FString S)
+	{
+		if (S.Len() > 0) S[0] = FChar::ToLower(S[0]);
+		return S;
+	}
+
+	FString FirstWord(const FString& Name)
+	{
+		FString First, Rest;
+		return Name.Split(TEXT(" "), &First, &Rest) ? First : Name;
+	}
+
+	FString LastWord(const FString& Name)
+	{
+		FString Rest, Last;
+		return Name.Split(TEXT(" "), &Rest, &Last, ESearchCase::IgnoreCase, ESearchDir::FromEnd) ? Last : Name;
 	}
 }
 
@@ -104,7 +131,7 @@ void AIHDebugHUD::HandleVerbDone(const FIHVerbOption& Verb, const FIHVerbResult&
 
 void AIHDebugHUD::HandleAchievement(const FString& Name)
 {
-	Toasts.Add({ FString::Printf(TEXT("Achievement: %s"), *Name), IHColors::EchoAmber, Now });
+	Toasts.Add({ FIHStrings::Get().Text(TEXT("achievement_toast"), TEXT("Achievement: {name}"), { { TEXT("name"), Name } }), IHColors::EchoAmber, Now });
 }
 
 bool AIHDebugHUD::HandleClick(const FVector2D& InMouse)
@@ -222,7 +249,7 @@ void AIHDebugHUD::DrawHUD()
 		DrawToasts();
 		break;
 	case EIHPhase::Dying: DrawDying(); break;
-	case EIHPhase::TimeSkip: DrawTimeSkip(); break;
+	case EIHPhase::TimeSkip: DrawTimeSkip(); if (Sim->IsAwaitingBirthChoice()) DrawBirthChoice(); break;
 	case EIHPhase::Reborn: DrawTopBar(); DrawReborn(); break;
 	case EIHPhase::Ended: DrawEnded(); break;
 	default: break;
@@ -235,8 +262,10 @@ void AIHDebugHUD::DrawTitle()
 	const float W = Canvas->ClipX / S;
 	const float A = FMath::Clamp(FMath::Min(TitleTime / 0.8f, (7.f - TitleTime) / 1.2f), 0.f, 1.f);
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.45f * A), 0.f, 380.f * S, Canvas->ClipX, 260.f * S);
-	Text(TEXT("IT'S HISTORY"), W * 0.5f, 420.f, WithA(PaperC, A), BigFont, 3.2f, true);
-	Text(UIHSettings::Get()->CreatorCredit, W * 0.5f, 545.f, WithA(IHColors::EchoAmber, A), BodyFont, 1.4f, true);
+	Text(FIHStrings::Get().Text(TEXT("title_game"), TEXT("It's History")).ToUpper(), W * 0.5f, 420.f, WithA(PaperC, A), BigFont, 3.2f, true);
+	// The credit must always read "Apoth/TP": the settings value is the source of truth, the narrative line only if it agrees.
+	const FString Credit = FIHStrings::Get().Text(TEXT("title_credit"), UIHSettings::Get()->CreatorCredit);
+	Text(Credit.Contains(TEXT("Apoth/TP")) ? Credit : UIHSettings::Get()->CreatorCredit, W * 0.5f, 545.f, WithA(IHColors::EchoAmber, A), BodyFont, 1.4f, true);
 }
 
 void AIHDebugHUD::DrawTopBar()
@@ -451,8 +480,12 @@ void AIHDebugHUD::DrawNotebook()
 	const float PW = 620.f, PH = FMath::Min(760.f, H - 160.f);
 	const float PX = W * 0.5f - PW * 0.5f, PY = 90.f;
 	Panel(PX, PY, PW, PH, WithA(PaperC, 0.97f));
+	const FIHLifeView Me = Sim->GetPlayerLife();
 	Text(TEXT("Notebook"), PX + 24.f, PY + 14.f, InkC, BigFont, 1.f);
-	Text(TEXT("Ink: this life knows it.  Pencil: only you remember."), PX + 24.f, PY + 56.f, IHColors::PencilGrey, SmallFont, 1.f);
+	Text(FIHStrings::Get().Text(TEXT("notebook_ink_header"), TEXT("What {first} knows"), { { TEXT("first"), FirstWord(Me.Name) } }),
+		PX + 24.f, PY + 56.f, IHColors::InkBlue, SmallFont, 1.f);
+	Text(FIHStrings::Get().Text(TEXT("notebook_pencil_header"), TEXT("What only you remember")),
+		PX + 300.f, PY + 56.f, IHColors::PencilGrey, SmallFont, 1.f);
 	const TArray<FIHNotebookEntryView> Entries = Sim->GetNotebook();
 	float Y = PY + 90.f;
 	// Newest first, ink then pencil.
@@ -479,14 +512,29 @@ void AIHDebugHUD::DrawDying()
 	const float W = Canvas->ClipX / S, H = Canvas->ClipY / S;
 	const float A = FMath::Clamp(Sim->GetPhaseAlpha() * 2.f, 0.f, 1.f);
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f * A), 0.f, (H * 0.5f - 130.f) * S, Canvas->ClipX, 260.f * S);
-	Text(L.Name, W * 0.5f, H * 0.5f - 100.f, WithA(PaperC, A), BigFont, 1.8f, true);
-	Text(FString::Printf(TEXT("%s - %s"), *L.BirthYearLabel, *L.DeathYearLabel), W * 0.5f, H * 0.5f - 20.f, WithA(PaperC, A), BodyFont, 1.3f, true);
-	Text(L.CauseOfDeath, W * 0.5f, H * 0.5f + 30.f, WithA(IHColors::PencilGrey, A), BodyFont, 1.1f, true);
-	if (L.Children > 0)
+	FIHPersonView Me;
+	const bool bHaveMe = Sim->GetPerson(L.Person, Me);
+	const int32 Age = FMath::FloorToInt(L.AgeYears);
+	TMap<FString, FString> Args = {
+		{ TEXT("name"), L.Name }, { TEXT("first"), FirstWord(L.Name) },
+		{ TEXT("born"), L.BirthYearLabel }, { TEXT("died"), L.DeathYearLabel },
+		{ TEXT("cause"), LowerFirst(L.CauseOfDeath) }, { TEXT("age"), FString::FromInt(Age) },
+		{ TEXT("He_She"), bHaveMe && Me.Sex == EIHSex::Female ? TEXT("She") : TEXT("He") },
+	};
+	Text(Say(Sim, L.LifeNumber, TEXT("death_card_name"), TEXT("{name}"), Args), W * 0.5f, H * 0.5f - 100.f, WithA(PaperC, A), BigFont, 1.8f, true);
+	Text(Say(Sim, L.LifeNumber, TEXT("death_card_dates"), TEXT("{born} to {died}"), Args), W * 0.5f, H * 0.5f - 20.f, WithA(PaperC, A), BodyFont, 1.3f, true);
+	FString Cause = L.CauseOfDeath.IsEmpty() ? FString() : Say(Sim, L.LifeNumber, TEXT("death_card_cause"), TEXT("Died of {cause}."), Args);
+	FIHPersonView Killer;
+	if (bHaveMe && Me.KilledBy >= 0 && Sim->GetPerson(Me.KilledBy, Killer))
 	{
-		Text(FString::Printf(TEXT("Survived by %d %s."), L.Children, L.Children == 1 ? TEXT("child") : TEXT("children")),
-			W * 0.5f, H * 0.5f + 70.f, WithA(IHColors::PencilGrey, A), SmallFont, 1.1f, true);
+		Args.Add(TEXT("other"), Killer.FullName());
+		Cause = Say(Sim, L.LifeNumber, TEXT("death_card_killed"), TEXT("Killed by {other}."), Args);
 	}
+	Text(Cause, W * 0.5f, H * 0.5f + 30.f, WithA(IHColors::PencilGrey, A), BodyFont, 1.1f, true);
+	const FString Coda = Age < 30 ? Say(Sim, L.LifeNumber, TEXT("death_card_young"), TEXT("Not long enough."), Args)
+	                   : Age >= 75 ? Say(Sim, L.LifeNumber, TEXT("death_card_old"), TEXT("A whole life."), Args)
+	                   : Say(Sim, L.LifeNumber, TEXT("death_card_age"), TEXT("{age} years in Marrow Falls."), Args);
+	Text(Coda, W * 0.5f, H * 0.5f + 70.f, WithA(IHColors::PencilGrey, A), SmallFont, 1.1f, true);
 }
 
 void AIHDebugHUD::DrawTimeSkip()
@@ -503,15 +551,22 @@ void AIHDebugHUD::DrawTimeSkip()
 	if (!K.CausalRule.IsEmpty())
 	{
 		Text(CausalTitle(K.CausalRule), W * 0.5f, H * 0.36f, IHColors::EchoAmber, BigFont, 1.6f, true);
-		Text(TEXT("No years pass. You are born the same day."), W * 0.5f, H * 0.36f + 80.f, PaperC, BodyFont, 1.2f, true);
+		Text(TEXT("No years pass. You are born the same day."), W * 0.5f, H * 0.36f + 80.f, PaperC, BodyFont, 1.2f, true); // TODO(NAR): causal_loops.json reveal.subtitle
 		return;
 	}
 	const float YearT = FMath::SmoothStep(0.05f, 0.85f, A);
 	const int32 Year = FMath::RoundToInt(FMath::Lerp(float(K.FromYear), float(K.ToYear), YearT));
 	Text(FString::Printf(TEXT("%s%d"), *K.YearPrefix, Year), W * 0.5f, H * 0.18f, PaperC, BigFont, 4.f, true);
-	Text(FString::Printf(TEXT("%d years pass"), K.GapYears), W * 0.5f, H * 0.18f + 150.f, IHColors::EchoAmber, BodyFont, 1.4f, true);
+	const TCHAR* GapId = K.GapYears <= 5 ? TEXT("timeskip_card_short") : K.GapYears >= 60 ? TEXT("timeskip_card_long") : TEXT("timeskip_card");
+	const int32 SkipLife = Sim->GetPlayerLife().LifeNumber;
+	Text(Say(Sim, SkipLife, GapId, TEXT("{gap} years later."), { { TEXT("gap"), FString::FromInt(K.GapYears) } }),
+		W * 0.5f, H * 0.18f + 150.f, IHColors::EchoAmber, BodyFont, 1.4f, true);
+	if (K.Headlines.Num() > 0)
+	{
+		Text(Say(Sim, SkipLife, TEXT("timeskip_headlines_title"), TEXT("While you were gone")), W * 0.5f, H * 0.18f + 200.f, IHColors::PencilGrey, SmallFont, 1.1f, true);
+	}
 	// Headlines appear as the years go by.
-	float Y = H * 0.18f + 220.f;
+	float Y = H * 0.18f + 236.f;
 	const int32 Shown = FMath::Clamp(int32(YearT * K.Headlines.Num() + 0.5f), 0, K.Headlines.Num());
 	for (int32 i = 0; i < Shown; ++i)
 	{
@@ -520,10 +575,49 @@ void AIHDebugHUD::DrawTimeSkip()
 	}
 	if (A > 0.85f)
 	{
-		const FString End = K.bReborn ? FString::Printf(TEXT("Population %d.  You are born again, to the %s family."), K.PopulationAfter, *K.NewFamily)
-		                              : TEXT("There is no one left to be born as.");
+		const FString End = K.bReborn
+			? Say(Sim, SkipLife, TEXT("timeskip_pan_caption"), TEXT("Marrow Falls. Still here."))
+			: Say(Sim, SkipLife, TEXT("run_end_no_births"), TEXT("There is no one left to be born as."));
 		Text(End, W * 0.5f, H - 160.f, IHColors::EchoAmber, BodyFont, 1.2f, true);
 	}
+}
+
+void AIHDebugHUD::DrawBirthChoice()
+{
+	const TArray<FIHBirthChoiceView> Choices = Sim->GetBirthChoices();
+	if (Choices.Num() == 0) return;
+	const float W = Canvas->ClipX / S, H = Canvas->ClipY / S;
+	const float CardW = 360.f, CardH = 230.f, Gap = 24.f;
+	const float Total = Choices.Num() * CardW + (Choices.Num() - 1) * Gap;
+	const float Top = H * 0.5f - 120.f;
+	const int32 Life = Sim->GetLastLife().LifeNumber;
+
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.55f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
+	Panel(0.f, 0.f, W, H, FLinearColor(0.f, 0.f, 0.f, 0.f)); // swallow clicks on the town behind
+	Text(Say(Sim, Life, TEXT("rebirth_choice_prompt"), TEXT("The Almanac kept its word. Choose where you're born.")),
+		W * 0.5f, Top - 90.f, IHColors::EchoAmber, BigFont, 1.2f, true);
+
+	UIHSimSubsystem* SimPtr = Sim;
+	for (int32 i = 0; i < Choices.Num(); ++i)
+	{
+		const FIHBirthChoiceView& C = Choices[i];
+		const float X = W * 0.5f - Total * 0.5f + i * (CardW + Gap);
+		const bool bEcho = C.bPastLifeHome || C.bYourBlood;
+		Panel(X, Top, CardW, CardH, WithA(PaperC, 0.97f));
+		DrawRect(bEcho ? IHColors::EchoAmber : IHColors::InkBlue, X * S, Top * S, CardW * S, 6.f * S);
+		float Y = Top + 18.f;
+		Y += Text(FString::Printf(TEXT("The %s family"), *C.Family), X + 20.f, Y, InkC, BodyFont, 1.25f) + 6.f;
+		Y += Text(C.FatherName.IsEmpty() ? FString::Printf(TEXT("Mother %s"), *C.MotherName)
+		                                 : FString::Printf(TEXT("%s and %s"), *C.MotherName, *C.FatherName),
+			X + 20.f, Y, IHColors::PencilGrey, SmallFont, 1.f) + 4.f;
+		if (!C.HomeName.IsEmpty()) Y += Text(C.HomeName, X + 20.f, Y, IHColors::PencilGrey, SmallFont, 1.f) + 4.f;
+		if (C.bPastLifeHome) Y += Text(TEXT("You lived under this roof once."), X + 20.f, Y, IHColors::EchoAmber, SmallFont, 1.f) + 4.f;
+		if (C.bYourBlood) Y += Text(TEXT("Your own blood, from another life."), X + 20.f, Y, IHColors::EchoAmber, SmallFont, 1.f) + 4.f;
+		Button(Say(Sim, Life, TEXT("rebirth_choice_confirm"), TEXT("Be born here")), X + 20.f, Top + CardH - 54.f, CardW - 40.f, 38.f,
+			true, true, [SimPtr, i]() { SimPtr->ChooseBirth(i); }, bEcho ? IHColors::EchoAmber : IHColors::InkBlue);
+	}
+	Button(TEXT("Leave it to fate"), W * 0.5f - 130.f, Top + CardH + 30.f, 260.f, 38.f, false, true,
+		[SimPtr]() { SimPtr->ChooseBirth(-1); }, IHColors::PencilGrey);
 }
 
 void AIHDebugHUD::DrawReborn()
@@ -534,6 +628,14 @@ void AIHDebugHUD::DrawReborn()
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.4f * A), 0.f, (H * 0.5f - 90.f) * S, Canvas->ClipX, 180.f * S);
 	Text(FString::Printf(TEXT("Life %d"), L.LifeNumber), W * 0.5f, H * 0.5f - 70.f, WithA(IHColors::EchoAmber, A), BodyFont, 1.3f, true);
 	Text(L.Name, W * 0.5f, H * 0.5f - 30.f, WithA(PaperC, A), BigFont, 1.6f, true);
+	FIHBuildingView Home;
+	const FString House = Sim->GetBuilding(L.Home, Home) ? Home.Name : FString();
+	const TMap<FString, FString> Args = { { TEXT("first"), FirstWord(L.Name) }, { TEXT("surname"), LastWord(L.Name) }, { TEXT("house"), House } };
+	const TCHAR* Id = Home.bPastLifeHome ? TEXT("rebirth_line_same_house") : TEXT("rebirth_line");
+	if (!House.IsEmpty())
+	{
+		Text(Say(Sim, L.LifeNumber, Id, TEXT("{first} {surname} was born on {house}."), Args), W * 0.5f, H * 0.5f + 40.f, WithA(IHColors::PencilGrey, A), BodyFont, 1.1f, true);
+	}
 }
 
 void AIHDebugHUD::DrawEnded()
@@ -541,16 +643,20 @@ void AIHDebugHUD::DrawEnded()
 	const FIHLifeView L = Sim->GetPlayerLife();
 	const float W = Canvas->ClipX / S, H = Canvas->ClipY / S;
 	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.6f), 0.f, 0.f, Canvas->ClipX, Canvas->ClipY);
-	Text(TEXT("It's history."), W * 0.5f, H * 0.3f, PaperC, BigFont, 2.4f, true);
 	const FIHTimeSkipView& K = Sim->GetLastTimeSkip();
-	const FString Why = K.PopulationAfter == 0 ? TEXT("The town is gone.") : TEXT("No child was born for you to return as.");
+	const bool bExtinct = K.PopulationAfter == 0;
+	Text(bExtinct ? Say(Sim, L.LifeNumber, TEXT("run_end_extinction_title"), TEXT("Extinction")) : FString(TEXT("It's history.")),
+		W * 0.5f, H * 0.3f, PaperC, BigFont, 2.4f, true);
+	const FString Why = bExtinct ? Say(Sim, L.LifeNumber, TEXT("run_end_extinction_body"), TEXT("The town is gone."))
+	                             : Say(Sim, L.LifeNumber, TEXT("run_end_no_births"), TEXT("No child was born for you to return as."));
 	Text(Why, W * 0.5f, H * 0.3f + 110.f, IHColors::PencilGrey, BodyFont, 1.3f, true);
 	if (L.Achievements.Num() > 0)
 	{
 		Text(FString::Join(L.Achievements, TEXT("   ")), W * 0.5f, H * 0.3f + 170.f, IHColors::EchoAmber, BodyFont, 1.2f, true);
 	}
 	UIHSimSubsystem* SimPtr = Sim;
-	Button(TEXT("A new town (Enter)"), W * 0.5f - 150.f, H * 0.3f + 250.f, 300.f, 48.f, true, true, [SimPtr]() { SimPtr->StartNewRun(0); }, IHColors::InkBlue);
+	Text(Say(Sim, L.LifeNumber, TEXT("run_end_credit"), TEXT("It's History. A game by Apoth/TP.")), W * 0.5f, H - 80.f, IHColors::PencilGrey, SmallFont, 1.f, true);
+	Button(Say(Sim, L.LifeNumber, TEXT("menu_new_run"), TEXT("A new town")) + TEXT(" (Enter)"), W * 0.5f - 150.f, H * 0.3f + 250.f, 300.f, 48.f, true, true, [SimPtr]() { SimPtr->StartNewRun(0); }, IHColors::InkBlue);
 }
 
 #undef LOCTEXT_NAMESPACE

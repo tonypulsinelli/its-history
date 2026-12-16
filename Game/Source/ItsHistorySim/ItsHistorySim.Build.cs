@@ -39,7 +39,7 @@ public class ItsHistorySim : ModuleRules
 		WriteMissingSimWrappers(SimDir);
 
 		PublicDependencyModuleNames.AddRange(new string[] {
-			"Core", "CoreUObject", "Engine", "DeveloperSettings"
+			"Core", "CoreUObject", "Engine", "DeveloperSettings", "Json"
 		});
 	}
 

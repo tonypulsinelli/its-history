@@ -248,6 +248,22 @@ struct ITSHISTORYSIM_API FIHLifeView
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Population = 0;
 };
 
+/** One birth the player may choose when all of a life's omens were met (rebirth choice). */
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHBirthChoiceView
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Mother = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString MotherName;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString FatherName;   // empty if none
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString Family;       // the surname the child is likely to carry
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Home = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString HomeName;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bPastLifeHome = false;  // a roof you lived under before
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bYourBlood = false;     // the mother descends from a past self
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 DueInDays = 0;
+};
+
 USTRUCT(BlueprintType)
 struct ITSHISTORYSIM_API FIHTimeSkipView
 {

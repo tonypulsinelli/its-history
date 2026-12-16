@@ -55,6 +55,7 @@ protected:
 	void DrawHoverLabel();
 	void DrawDying();
 	void DrawTimeSkip();
+	void DrawBirthChoice();
 	void DrawReborn();
 	void DrawEnded();
 

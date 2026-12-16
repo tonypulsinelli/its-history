@@ -53,11 +53,11 @@ AIHCharacter::AIHCharacter()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Mat(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	BaseMaterial = Mat.Object;
 
-	auto MakePart = [this](const TCHAR* Name, UStaticMesh* Mesh, const FVector& Loc, const FVector& Scale)
+	auto MakePart = [this](const TCHAR* Name, UStaticMesh* PartMesh, const FVector& Loc, const FVector& Scale)
 	{
 		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(Name);
 		C->SetupAttachment(GetCapsuleComponent());
-		C->SetStaticMesh(Mesh);
+		C->SetStaticMesh(PartMesh);
 		C->SetRelativeLocation(Loc);
 		C->SetRelativeScale3D(Scale);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -129,9 +129,9 @@ void AIHCharacter::ApplyPersonView(const FIHPersonView& View)
 	OnPersonViewChanged(Person, bStageChanged);
 }
 
-void AIHCharacter::SetMeshColor(UStaticMeshComponent* Mesh, const FLinearColor& Color)
+void AIHCharacter::SetMeshColor(UStaticMeshComponent* Part, const FLinearColor& Color)
 {
-	if (UMaterialInstanceDynamic* Mid = Mesh ? Cast<UMaterialInstanceDynamic>(Mesh->GetMaterial(0)) : nullptr)
+	if (UMaterialInstanceDynamic* Mid = Part ? Cast<UMaterialInstanceDynamic>(Part->GetMaterial(0)) : nullptr)
 	{
 		Mid->SetVectorParameterValue(ColorParam, Color);
 	}

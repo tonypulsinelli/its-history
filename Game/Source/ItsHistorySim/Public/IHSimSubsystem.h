@@ -89,6 +89,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
 	const FIHTimeSkipView& GetLastTimeSkip() const { return LastSkip; }
 
+	/** True while the time-skip is paused for the player to pick their next birth (all omens met). */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Rebirth")
+	bool IsAwaitingBirthChoice() const;
+
+	/** The births on offer while IsAwaitingBirthChoice(), likeliest first. */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Rebirth")
+	TArray<FIHBirthChoiceView> GetBirthChoices() const;
+
+	/** Answer the choice: an index into GetBirthChoices(), or -1 to leave it to fate. */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Rebirth")
+	void ChooseBirth(int32 Index);
+
 	// The life that just ended (valid from Dying on).
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
 	const FIHLifeView& GetLastLife() const { return LastLife; }

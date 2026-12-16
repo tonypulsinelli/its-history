@@ -89,7 +89,7 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	void UpdatePlaceholderLook();
-	void SetMeshColor(UStaticMeshComponent* Mesh, const FLinearColor& Color);
+	void SetMeshColor(UStaticMeshComponent* Part, const FLinearColor& Color);
 
 	UPROPERTY(VisibleAnywhere, Category = "ItsHistory") TObjectPtr<UStaticMeshComponent> BodyMesh;
 	UPROPERTY(VisibleAnywhere, Category = "ItsHistory") TObjectPtr<UStaticMeshComponent> HeadMesh;
