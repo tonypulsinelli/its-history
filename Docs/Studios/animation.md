@@ -71,3 +71,51 @@ Clips are found by name, so the cooker can't see them: packaged builds need
 | `BodyAdditiveRow` | Layered on top at `BodyAdditiveWeight` |
 | `FaceRow` | Drives the head AnimBP |
 | `Tier` | Set as the Budget Allocator significance |
+
+## ANM-03 Motion Matching
+
+*** Untested in UE until the PC builds and runs it. Off by default, so the build and the
+existing shots are unchanged.
+
+How it works (GASP's own MetaHuman path): a hidden UEFN mannequin ("driver") runs GASP's
+Motion Matching AnimBP, and the visible MetaHuman body (`ACharacter::GetMesh()`) copies the
+pose through a retarget AnimBP whose AnimGraph is **Retarget Pose From Mesh** (Use Attached
+Parent, `RTG_UEFN_to_Metahuman_nrw`). `UIHLocomotionComponent` adds the driver where the body
+sat and re-attaches the body under it; turning it off restores the body.
+
+1. **Assets.** `run_script ith_anim_mm_setup` (`SourceArt/Animation/Editor/ith_anim_mm_setup.py`).
+   It logs the migrated GASP AnimBPs, character Blueprints, Pose Search databases by skeleton and
+   retargeters, then makes under `/Game/ItsHistory/Animation/MM/`: `ABP_IH_MM_Driver` (copy of
+   `SandboxCharacter_CMC_ABP`) and `ABP_IH_MM_MetaHumanRetarget` (copy of GASP's retarget AnimBP if
+   one came across). Existing copies are kept; GASP's originals are never saved. Report:
+   `logs\Animation\mm_setup.json`. If `missing` names the retarget AnimBP, build it by hand as it says.
+2. **Enable.** Console `ih.anim.mm 1` (or `[ConsoleVariables] ih.anim.mm=1` in `DefaultEngine.ini`,
+   or `bForceEnable` on a character Blueprint's `UIHLocomotionComponent`). The router adds the
+   component to each `AIHCharacter`; `ih.anim.mm 0` tears it down. Paths are soft and editable:
+   `DriverMesh`, `DriverAnimClass` (default our copy `ABP_IH_MM_Driver`; if it is missing, GASP's
+   `SandboxCharacter_CMC_ABP` with one warning), `BodyAnimClass`, `BodyMesh` (only used when the
+   body has no mesh: then it goes at the capsule bottom, yaw -90, and the peg placeholder parts
+   are hidden until teardown). Missing assets: one warning (`LogIHAnimMM`), then nothing changes.
+   While the person has an `ActivityAnim` (or a montage plays on the body) MM is torn down, the
+   body gets its own AnimBP back, and MM is rebuilt when the activity ends.
+3. **Speed.** While MM drives the body, the router fills `DesiredSpeedCmS` (0 otherwise) = the director's walk speed x
+   `WalkSpeedScale`, capped by the stage's gait (`Data/Animation/gait.csv` via `chooseGait`).
+   `SetAgeMotion(WalkSpeedScale, Stoop, ArmSwing)` (router or locomotion component) stores the
+   Characters studio's age motion in `FIHAnimState`. `bApplySpeedToMovement` (off) caps
+   `MaxWalkSpeed` at it; leave it off until the sim agrees, since it changes walk times.
+
+What the PC run must check:
+
+- `mm_setup.json`: `ready` true; Pose Search databases all on the UEFN mannequin skeleton;
+  both `RTG_UEFN_to_Metahuman_*` exist; `retarget_abp.action` is `duplicated` or `kept`.
+- The module builds (new `IHLocomotionComponent.*`, `FIHAnimState` fields).
+- With `ih.anim.mm 0`: the 14 shots match the previous run.
+- With `ih.anim.mm 1` in PIE: a walking person's MetaHuman body moves its feet (no T-pose, no
+  slide), the mannequin is invisible and casts no shadow, and the log has one
+  `Motion Matching on` line per person and no `assets missing` warning.
+- Pawn interface: GASP's AnimBP gets gait/stance/overlay from the pawn through the Blueprint
+  interface `BPI_SandboxCharacter_Pawn` (`Get_PropertiesForAnimation`). C++ can't implement a
+  Blueprint interface, so `AIHCharacter` gives it defaults. `mm_setup.json` `pawn_interface`
+  says whether the driver references it, and `missing` then carries the manual step: a
+  Blueprint subclass of `AIHCharacter` implementing it, gait from the router's `DesiredSpeedCmS`.
+- `outputs.retarget_abp.ik_retargeters` names the IK Retargeter the retarget copy uses (warns if none).

@@ -7,8 +7,10 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "IHAnimCatalogSubsystem.h"
 #include "IHCharacter.h"
+#include "IHLocomotionComponent.h"
 #include "Kismet/GameplayStatics.h"
 
 #include "Lib/IHAnimInclude.h"
@@ -85,6 +87,9 @@ UIHAnimCatalogSubsystem* UIHAnimRouterComponent::Catalog() const
 void UIHAnimRouterComponent::BeginPlay()
 {
 	Super::BeginPlay();
+	// ih.anim.mm 1: Motion Matching locomotion (ANM-03), off by default. Read once here;
+	// turning it on later adds the component through the cvar's change callback.
+	if (UIHLocomotionComponent::IsEnabledByCVar()) UIHLocomotionComponent::EnsureOn(Cast<AIHCharacter>(GetOwner()));
 	Resolve();
 }
 
@@ -106,6 +111,14 @@ void UIHAnimRouterComponent::SetCaneOverride(bool bUseOverride, bool bHasCane)
 {
 	bCaneOverride = bUseOverride;
 	bCaneValue = bHasCane;
+	Resolve();
+}
+
+void UIHAnimRouterComponent::SetAgeMotion(float WalkSpeedScale, float Stoop, float ArmSwing)
+{
+	AgeWalkSpeedScale = FMath::Clamp(WalkSpeedScale, 0.1f, 2.f);
+	AgeStoop = FMath::Clamp(Stoop, 0.f, 1.f);
+	AgeArmSwing = FMath::Clamp(ArmSwing, 0.f, 1.f);
 	Resolve();
 }
 
@@ -164,18 +177,37 @@ void UIHAnimRouterComponent::Resolve()
 
 	FIHAnimState Next;
 	Next.Stage = ToUE(Stage);
+	Next.WalkSpeedScale = AgeWalkSpeedScale;
+	Next.Stoop = AgeStoop;
+	Next.ArmSwing = AgeArmSwing;
+	Next.bMotionMatching = bMotionMatchingActive;
 	const bool bHero = Person.bIsPlayer || (Partner.IsValid() && Partner->GetPersonView().bIsPlayer);
 	const bool bVisible = !Owner->IsIndoors() && !Owner->IsHidden();
 	const float Relationship = FMath::Clamp(FMath::Max(Person.Familiarity, Person.AffinityToPlayer), 0.f, 1.f);
 	Next.Tier = ToUE(ihanim::tierFor(bHero, bVisible, CameraDistanceCm() / 100.0, Relationship));
 
+	// Leg scale ~ height vs the adult reference (children's exact leg factors live in
+	// the character body bands; height tracks them closely).
+	const double LegScale = FMath::Clamp(HeightCm / kAdultReferenceHeightCm, 0.3f, 1.3f);
+	if (bMotionMatchingActive)
+	{
+		// Desired top speed (Motion Matching only): what the director asks x the age scale,
+		// capped by the stage's gait.
+		float Requested = RequestedSpeedCmS;
+		if (Requested < 0.f)
+		{
+			const UCharacterMovementComponent* Move = Owner->GetCharacterMovement();
+			Requested = Move ? Move->MaxWalkSpeed : 0.f;
+		}
+		const ihanim::GaitChoice Top = ihanim::chooseGait(*Cat, Stage, Requested * AgeWalkSpeedScale / 100.0, LegScale, MoodStr, bHasCane);
+		Next.DesiredSpeedCmS = float(Top.cappedSpeed * 100.0);
+	}
+
 	ihanim::Resolution R;
 	if (Owner->ActivityAnim.IsNone())
 	{
-		// Locomotion from speed. Leg scale ~ height vs the adult reference (children's
-		// exact leg factors live in the character body bands; height tracks them closely).
+		// Locomotion from speed.
 		const double Speed = Owner->GetVelocity().Size2D() / 100.0;
-		const double LegScale = FMath::Clamp(HeightCm / kAdultReferenceHeightCm, 0.3f, 1.3f);
 		const ihanim::GaitChoice G = ihanim::chooseGait(*Cat, Stage, Speed, LegScale, MoodStr, bHasCane);
 		Next.bLocomotion = true;
 		Next.bIdle = G.idle;
