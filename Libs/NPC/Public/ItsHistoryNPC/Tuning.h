@@ -241,7 +241,8 @@ struct Tuning {
   double streetVergeMetres = 0.8; // beside the road where there's no pavement
   double streetSnapMetres = 60.0; // farther than this from any street: walk straight
   double streetDirectMetres = 12.0; // closer than this: just walk over (next door)
-  double streetMiterLimit = 3.0;  // corner joins reach at most this many lane gaps
+  double streetMiterLimit = 3.0;  // corner joins reach at most this many lane offsets past the end
+  double streetSpeedCap = 1.6;    // walk at most this much faster when the real street is longer than the plan's walk
 
   // --- formation (conversation circles) --------------------------------
   double circleBase = 0.55;      // metres for a pair

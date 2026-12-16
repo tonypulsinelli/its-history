@@ -251,6 +251,7 @@
 "streetSnapMetres": 60,
 "streetDirectMetres": 12,
 "streetMiterLimit": 3,
+"streetSpeedCap": 1.6,
 "bandEnemyAffinity": -0.4,
 "bandCloseAffinity": 0.7,
 "bandCloseFamiliarity": 0.6,

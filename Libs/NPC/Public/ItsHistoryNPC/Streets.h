@@ -53,8 +53,9 @@ StreetSnap snapToStreet(const StreetGraph& g, double x, double y);
 std::vector<Pt> walkRoute(const StreetGraph& g, const Tuning& t, const Pt& from, const Pt& to);
 
 // A pavement spot near `p` (for "out on the street near home"): the nearest
-// street's walking lane on p's side, moved along it by `shift` metres.
-Pt pavementNear(const StreetGraph& g, const Tuning& t, const Pt& p, double shift);
+// street's walking lane on p's side, moved along it by `shift` metres. False
+// (out = p) when no street is within Tuning::streetSnapMetres.
+bool pavementNear(const StreetGraph& g, const Tuning& t, const Pt& p, double shift, Pt& out);
 
 double routeLength(const std::vector<Pt>& route);
 // The point `alpha` (0..1) of the way along a route.

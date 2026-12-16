@@ -73,7 +73,7 @@ std::vector<Pt> offsetPath(const std::vector<Pt>& c, const std::vector<double>& 
   std::vector<Pt> out;
   const size_t n = c.size();
   if (n < 2) return c;
-  struct Seg { double ax, ay, bx, by, dx, dy; double az, bz; };
+  struct Seg { double ax, ay, bx, by, dx, dy; double az, bz; double o, len; };
   std::vector<Seg> segs;
   for (size_t k = 0; k + 1 < n; ++k) {
     const double l = len(c[k + 1].x - c[k].x, c[k + 1].y - c[k].y);
@@ -89,6 +89,8 @@ std::vector<Pt> offsetPath(const std::vector<Pt>& c, const std::vector<double>& 
     s.by = c[k + 1].y + s.dx * o;
     s.az = c[k].z;
     s.bz = c[k + 1].z;
+    s.o = o < 0 ? -o : o;
+    s.len = l;
     segs.push_back(s);
   }
   if (segs.empty()) return {c.front(), c.back()};
@@ -108,9 +110,14 @@ std::vector<Pt> offsetPath(const std::vector<Pt>& c, const std::vector<double>& 
       const double u = ((t.ax - s.bx) * t.dy - (t.ay - s.by) * t.dx) / den;
       j.x = s.bx + s.dx * u;
       j.y = s.by + s.dy * u;
+      const double v = (j.x - t.ax) * t.dx + (j.y - t.ay) * t.dy; // along t from its start
       const double reach = len(j.x - s.bx, j.y - s.by);
-      double limit = miterLimit * (gap > 1.0 ? gap : 1.0);
-      if (reach <= limit) joined = true;
+      // The corner may reach only a few lane offsets past the end (not a few gaps:
+      // a sharp turn has a big gap and would shoot down the street), and must land
+      // within both segments so a short one never makes the walk step backwards.
+      double scale = s.o > t.o ? s.o : t.o;
+      if (scale < 1.0) scale = 1.0;
+      if (reach <= miterLimit * scale && u > -s.len && v < t.len) joined = true;
     }
     if (joined) {
       out.push_back(j);
@@ -176,6 +183,7 @@ bool loadStreets(const std::string& text, StreetGraph& out, std::string& error) 
     ed.halfWidth = width * 0.5;
     ed.sidewalk = num(e, "sidewalk", c ? num(*c, "sidewalk", 180.0) : 180.0) / 100.0;
     const JsonValue* ped = e.get("pedestrianOnly");
+    if (!(ped && ped->type == JsonValue::Type::Bool) && c) ped = c->get("pedestrianOnly"); // the class's, like width
     ed.pedestrianOnly = ped && ped->type == JsonValue::Type::Bool && ped->boolean;
     if (const JsonValue* shape = e.get("shape")) {
       for (const JsonValue& p : shape->array) {
@@ -258,9 +266,10 @@ Pt pointAlong(const std::vector<Pt>& r, double alpha) {
   return r.back();
 }
 
-Pt pavementNear(const StreetGraph& g, const Tuning& t, const Pt& p, double shift) {
+bool pavementNear(const StreetGraph& g, const Tuning& t, const Pt& p, double shift, Pt& out) {
   const StreetSnap s = snapToStreet(g, p.x, p.y);
-  if (s.edge < 0 || s.dist > t.streetSnapMetres) return p;
+  out = p;
+  if (s.edge < 0 || s.dist > t.streetSnapMetres) return false;
   const StreetGraph::Edge& e = g.edges[size_t(s.edge)];
   double along = s.along + shift;
   if (along < 0) along = 0;
@@ -270,7 +279,8 @@ Pt pavementNear(const StreetGraph& g, const Tuning& t, const Pt& p, double shift
   const double o = laneOffset(e, t) * s.side;
   c.x -= dy * o;
   c.y += dx * o;
-  return c;
+  out = c;
+  return true;
 }
 
 std::vector<Pt> walkRoute(const StreetGraph& g, const Tuning& t, const Pt& from, const Pt& to) {

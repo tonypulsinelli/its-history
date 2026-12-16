@@ -352,7 +352,7 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 				const ihnpc::Pt From{ PA.x, PA.y, PA.z }, To{ PB.x, PB.y, PB.z };
 				const double Planned = FMath::Sqrt(FMath::Square(PA.x - PB.x) + FMath::Square(PA.y - PB.y)) * S.Tuning.detour;
 				const double Real = ihnpc::routeLength(ihnpc::walkRoute(S.Streets, S.Tuning, From, To));
-				if (Planned > 1.0) R = float(FMath::Clamp(Real / Planned, 1.0, 2.5));
+				if (Planned > 1.0) R = float(FMath::Clamp(Real / Planned, 1.0, FMath::Max(1.0, S.Tuning.streetSpeedCap)));
 			}
 			Ratio = &S.StreetDetour.Add(Key, R);
 		}
@@ -646,11 +646,21 @@ bool UIHNpcLife::GetRoute(const FVector& From, const FVector& To, TArray<FVector
 	const std::vector<ihnpc::Pt> Route = ihnpc::walkRoute(State->Streets, State->Tuning, ToPt(From), ToPt(To));
 	Out.Reset(int32(Route.size()));
 	for (const ihnpc::Pt& P : Route) Out.Add(ToVector(P));
-	// The ends are exactly the caller's (doors sit on the lot, not the street).
+	// The ends are exactly the caller's (doors sit on the lot, not the street). Heights
+	// run evenly from one end to the other, as the director's own routes did, so a
+	// spawn part-way never lands at the road's centre-line height.
 	if (Out.Num() > 0)
 	{
 		Out[0] = From;
 		Out.Last() = To;
+		float Total = 0.f;
+		for (int32 i = 1; i < Out.Num(); ++i) Total += FVector::Dist2D(Out[i - 1], Out[i]);
+		float Run = 0.f;
+		for (int32 i = 1; i + 1 < Out.Num(); ++i)
+		{
+			Run += FVector::Dist2D(Out[i - 1], Out[i]);
+			Out[i].Z = FMath::Lerp(From.Z, To.Z, Total > 0.f ? Run / Total : 1.f);
+		}
 	}
 	return Out.Num() > 0;
 }
@@ -658,6 +668,9 @@ bool UIHNpcLife::GetRoute(const FVector& From, const FVector& To, TArray<FVector
 bool UIHNpcLife::GetPavementNear(const FVector& Near, float ShiftCm, FVector& Out) const
 {
 	if (!State || State->Streets.empty()) return false;
-	Out = ToVector(ihnpc::pavementNear(State->Streets, State->Tuning, ToPt(Near), ShiftCm / 100.0));
+	ihnpc::Pt P;
+	if (!ihnpc::pavementNear(State->Streets, State->Tuning, ToPt(Near), ShiftCm / 100.0, P)) return false;
+	Out = ToVector(P);
+	Out.Z = Near.Z; // the director stands people at the place's height, as before
 	return true;
 }

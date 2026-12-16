@@ -620,6 +620,7 @@ void visit(V& v, Tuning& t) {
   v.f("streetSnapMetres", t.streetSnapMetres);
   v.f("streetDirectMetres", t.streetDirectMetres);
   v.f("streetMiterLimit", t.streetMiterLimit);
+  v.f("streetSpeedCap", t.streetSpeedCap);
   v.f("bandEnemyAffinity", t.bands.enemyAffinity);
   v.f("bandCloseAffinity", t.bands.closeAffinity);
   v.f("bandCloseFamiliarity", t.bands.closeFamiliarity);

@@ -578,8 +578,23 @@ static void testStreets() {
     CHECK(mid.x >= 0 && mid.x <= 120);
     // Next door: straight over.
     CHECK(walkRoute(g, tu, a, Pt{15, 8, 0}).size() == 2);
-    const Pt pv = pavementNear(g, tu, Pt{30, 20, 0}, 2.0);
+    Pt pv;
+    CHECK(pavementNear(g, tu, Pt{30, 20, 0}, 2.0, pv));
     CHECK(pv.y > 4.0 && pv.y < 6.0 && pv.x > 31.0 && pv.x < 33.0);
+    CHECK(!pavementNear(g, tu, Pt{30, 500, 0}, 2.0, pv)); // nowhere near a street
+  }
+  // A sharp junction (a 160 degree turn): the corner must not shoot down the street.
+  {
+    StreetGraph g;
+    std::string err;
+    CHECK(loadStreets("{\"nodes\":[{\"id\":0,\"location\":[0,0,0]},{\"id\":1,\"location\":[10000,0,0]},{\"id\":2,\"location\":[0,3600,0]}],"
+                      "\"edges\":[{\"from\":0,\"to\":1,\"width\":800,\"sidewalk\":200},{\"from\":1,\"to\":2,\"width\":800,\"sidewalk\":200}]}", g, err));
+    for (int side = -1; side <= 1; side += 2) {
+      const std::vector<Pt> r = walkRoute(g, tu, Pt{20, 8.0 * side, 0}, Pt{30, 36.0 * 0.7 + 8.0 * side, 0});
+      double far = 0;
+      for (const Pt& q : r) far = q.x > far ? q.x : far;
+      CHECK_MSG(far < 100.0 + 3.0 * 5.0 + 1.0, "sharp corner overshoots the junction");
+    }
   }
   // The real town: door to door between houses never passes through another house.
   std::string roads, lots;
