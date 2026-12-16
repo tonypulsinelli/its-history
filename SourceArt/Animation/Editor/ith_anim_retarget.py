@@ -35,6 +35,74 @@ def _mesh(name_or_path: str):
     return ad.get_asset() if ad else None
 
 
+FROM_RETARGETER = "@retargeter"
+
+
+def _mesh_from_retargeter(rtg, which: str):
+    """The preview mesh of the retargeter's source/target side: first the
+    retargeter's own preview mesh, then its IK rig's mesh."""
+    side = getattr(unreal.RetargetSourceOrTarget, which.upper())
+    ctl = unreal.IKRetargeterController.get_controller(rtg)
+    for fn in ("get_preview_mesh",):
+        if hasattr(ctl, fn):
+            mesh = getattr(ctl, fn)(side)
+            if mesh:
+                return mesh
+    rig = ctl.get_ik_rig(side) if hasattr(ctl, "get_ik_rig") else None
+    if rig:
+        rc = unreal.IKRigController.get_controller(rig)
+        if hasattr(rc, "get_skeletal_mesh"):
+            return rc.get_skeletal_mesh()
+    return None
+
+
+def _skeleton_of(mesh):
+    try:
+        return mesh.get_editor_property("skeleton") if mesh else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _skeleton_of_anim(anim):
+    try:
+        return anim.get_editor_property("skeleton")
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def catalog_name(name: str, prefix: str, strip: str) -> str:
+    """AS_IH_AS_MX_<row>__a -> AS_IH_<row>; other roles keep their __<role>
+    (the catalog looks up AS_IH_<row> and AS_IH_<row>__<stage>)."""
+    if not name.startswith(prefix + strip):
+        return name
+    rest = name[len(prefix + strip):]
+    if rest.endswith("__a"):
+        rest = rest[:-3]
+    return prefix + rest
+
+
+def _rename_to_rows(created, prefix, strip, overwrite):
+    tools = unreal.AssetToolsHelpers.get_asset_tools()
+    batch, clashes, n = [], [], 0
+    for ad in created:
+        old = str(ad.asset_name)
+        new = catalog_name(old, prefix, strip)
+        if new == old:
+            continue
+        folder = str(ad.package_path)
+        if unreal.EditorAssetLibrary.does_asset_exist(folder + "/" + new):
+            if not (overwrite and unreal.EditorAssetLibrary.delete_asset(folder + "/" + new)):
+                clashes.append(new)
+                continue
+        batch.append(unreal.AssetRenameData(ad.get_asset(), folder, new))
+    for i in range(0, len(batch), 50):
+        if tools.rename_assets(batch[i:i + 50]):
+            n += len(batch[i:i + 50])
+    if clashes:
+        C.warn("%d retargeted clips already had a catalog-named twin (kept the old one): %s" % (len(clashes), ", ".join(clashes[:10])))
+    return n, clashes
+
+
 def run_job(job) -> dict:
     name = job["name"]
     out = {"name": name, "ok": False, "created": 0}
@@ -55,15 +123,27 @@ def run_job(job) -> dict:
     if not clips:
         C.warn("%s: no AnimSequence under %s" % (name, job["source"]))
         return out
-    src_mesh = _mesh(job.get("source_mesh", ""))
-    dst_mesh = _mesh(job.get("target_mesh", ""))
+    rtg = rtg_ad.get_asset()
+    want_src, want_dst = job.get("source_mesh", ""), job.get("target_mesh", "")
+    src_mesh = _mesh_from_retargeter(rtg, "source") if want_src == FROM_RETARGETER else _mesh(want_src)
+    dst_mesh = _mesh_from_retargeter(rtg, "target") if want_dst == FROM_RETARGETER else _mesh(want_dst)
     if not dst_mesh:
-        C.warn("%s: target mesh %s not found" % (name, job.get("target_mesh")))
+        C.warn("%s: target mesh %s not found" % (name, want_dst))
+        return out
+    dst_skel = _skeleton_of(dst_mesh)
+    out["target_mesh"] = dst_mesh.get_path_name()
+    out["target_skeleton"] = dst_skel.get_path_name() if dst_skel else None
+    if dst_skel is None:
+        # Every output would be a clip with no skeleton (it can't compress or play).
+        C.warn("%s: target mesh %s has no skeleton; refusing to retarget" % (name, out["target_mesh"]))
+        return out
+    if src_mesh is not None and _skeleton_of(src_mesh) is None:
+        C.warn("%s: source mesh %s has no skeleton; refusing to retarget" % (name, src_mesh.get_path_name()))
         return out
 
     inputs = unreal.IKRetargetBatchOperationInputs()
     inputs.set_editor_property("assets_to_retarget", clips)
-    inputs.set_editor_property("ik_retarget_asset", rtg_ad.get_asset())
+    inputs.set_editor_property("ik_retarget_asset", rtg)
     if src_mesh:
         inputs.set_editor_property("source_mesh", src_mesh)
     inputs.set_editor_property("target_mesh", dst_mesh)
@@ -79,7 +159,15 @@ def run_job(job) -> dict:
     created = unreal.IKRetargetBatchOperation.run_batch_retarget(inputs)
     out["created"] = len(created or [])
     out["first"] = [str(a.package_name) for a in list(created or [])[:10]]
-    out["ok"] = out["created"] > 0
+    created = list(created or [])
+    no_skel = [str(a.package_name) for a in created if _skeleton_of_anim(a.get_asset()) is None]
+    if no_skel:
+        C.warn("%s: %d created clips have no skeleton (e.g. %s)" % (name, len(no_skel), no_skel[0]))
+    out["no_skeleton"] = len(no_skel)
+    out["ok"] = out["created"] > 0 and not no_skel
+    if out["ok"] and job.get("rename_to_rows"):
+        out["renamed"], out["rename_clashes"] = _rename_to_rows(created, job.get("prefix", "AS_IH_"), job["rename_to_rows"],
+                                                               bool(job.get("overwrite", False)))
     if out["ok"]:
         unreal.EditorAssetLibrary.save_directory(job["dest"], only_if_is_dirty=True, recursive=True)
     C.log("%s: %d clips -> %d created in %s" % (name, len(clips), out["created"], job["dest"]))
