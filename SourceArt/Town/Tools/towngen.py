@@ -162,6 +162,14 @@ class Terrain:
         # Datum: Z = 0 on Wren Street's centre line, where Slice's hand-built street sits.
         self.datum = 0.0
         self.datum = self.raw_ground((0.0, 0.0))
+        # Lakes on a slope get a flat floor: depthM under the lowest point of the rim.
+        self.water_floor = {}
+        for w in self.water:
+            cx, cy = w["centre"]
+            rx, ry = w["radius"]
+            rim = [self.ground((cx + rx * math.cos(2 * math.pi * i / 96), cy + ry * math.sin(2 * math.pi * i / 96)))
+                   for i in range(96)]
+            self.water_floor[w["id"]] = min(rim) - w["depthM"]
 
     def river_dist(self, p):
         """Distance to the river centre line and the local half width."""
@@ -210,7 +218,7 @@ class Terrain:
             rx, ry = w["radius"]
             q = math.hypot((p[0] - cx) / rx, (p[1] - cy) / ry)
             if q < 1.25:
-                z = z + ((z - w["depthM"]) - z) * smoothstep(1.25, 0.8, q)
+                z = z + (self.water_floor[w["id"]] - z) * smoothstep(1.25, 0.8, q)
         return z
 
     def river_surface(self, p):

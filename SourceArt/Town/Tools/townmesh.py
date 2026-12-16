@@ -38,6 +38,8 @@ CURB = 0.15           # m
 PAD_LIFT = 0.045      # junction pads sit a hair above the road ends they cover
 SKIRT = 1.2           # m: outer edge drops this far so slopes never show a gap under a road
 SLICE_STREETS = {"wren_street"}
+SLICE_WREN_X = 85.0   # m: Slice's hand-built Wren runs X -85..+85; the end junctions at +-92 are Town's
+EASE = 8.0            # m over which a street's height eases into its junction pad
 BRIDGE_ARCH = 0.6     # m rise at mid-span
 DECK_DEPTH = 0.5      # m: bridge slab thickness
 STEP = 4.0            # m between cross-sections along a street
@@ -276,29 +278,26 @@ class Builder:
         self.water_mesh = Mesh("SM_ITH_Town_Water")
         self.pad_radius = {}
         self.node_z = {}
-        self.slice_nodes = set()
-        self.slice_half = 0.0
+        self.pad_low = {}
 
     def h(self, p):
         return self.terrain.height(p)
 
     def junction_radii(self):
         """Pad radius and height per junction. Pads cover the sidewalks too, so curbed
-        streets end on them. Junctions on Slice's streets get no pad: Slice builds them."""
-        for e in self.roads["edges"]:
-            if e["street"] in SLICE_STREETS:
-                self.slice_nodes.update((e["from"], e["to"]))
-                self.slice_half = max(self.slice_half, e["width"] / 200.0 + e["sidewalk"] / 100.0)
+        streets end on them. Wren's end junctions get pads cut at Slice's X +-85 edge."""
         for n in self.roads["nodes"]:
             inc = [e for e in self.roads["edges"] if (e["from"] == n["id"] or e["to"] == n["id"])
                    and not e["pedestrianOnly"]]
             c = (n["location"][0] / 100.0, n["location"][1] / 100.0)
-            if len(inc) >= 2 and n["id"] not in self.slice_nodes:
+            if len(inc) >= 2:
                 r = max(e["width"] / 200.0 + e["sidewalk"] / 100.0 for e in inc) + 0.3
                 self.pad_radius[n["id"]] = r
             else:
                 r = max([e["width"] / 200.0 for e in inc] or [1.0])
-            self.node_z[n["id"]] = max([self.h(c)] + [self.h(p) for p in self.ring(c, r, 20)]) + ROAD_LIFT
+            heights = [self.h(c)] + [self.h(p) for p in self.ring(c, r, 20)]
+            self.node_z[n["id"]] = max(heights) + ROAD_LIFT
+            self.pad_low[n["id"]] = min(heights)
 
     @staticmethod
     def ring(c, r, n, ry=None):
@@ -307,9 +306,32 @@ class Builder:
                 for i in range(n)]
 
     def end_trim(self, nid):
-        if nid in self.slice_nodes:
-            return self.slice_half  # stop at Wren's outer edge
         return self.pad_radius.get(nid, 0.0) * 0.9
+
+    @staticmethod
+    def clip_to_town(p):
+        """Keep a point out of Slice's Wren strip (|x| < 85 m, |y| < its half width)."""
+        if abs(p[0]) < SLICE_WREN_X and abs(p[1]) < 7.0:
+            return (math.copysign(SLICE_WREN_X, p[0]), p[1])
+        return p
+
+    def ease_ends(self, e, pts, zs):
+        """Lift a street's last EASE metres into the pad it ends on, so there is no step."""
+        for nid, order in ((e["from"], range(len(pts))), (e["to"], range(len(pts) - 1, -1, -1))):
+            if nid not in self.pad_radius:
+                continue
+            idx = list(order)
+            delta = self.node_z[nid] + PAD_LIFT - zs[idx[0]]
+            if delta <= 0:
+                continue
+            run = 0.0
+            for k, i in enumerate(idx):
+                if k:
+                    j = idx[k - 1]
+                    run += math.hypot(pts[i][0] - pts[j][0], pts[i][1] - pts[j][1])
+                if run >= EASE:
+                    break
+                zs[i] = max(zs[i], zs[i] + delta * (1.0 - run / EASE))
 
     def edge_z(self, e, pts, half):
         """Height of each cross-section: flat across, never below the ground under either edge."""
@@ -344,6 +366,8 @@ class Builder:
             return
         half = w / 2 + sw
         zs = self.edge_z(e, pts, half)
+        if e["class"] != "bridge":
+            self.ease_ends(e, pts, zs)
         fr = frames(pts)
         along = [0.0]
         for a, b in zip(pts, pts[1:]):
@@ -378,6 +402,7 @@ class Builder:
                 for side in (1, -1):
                     rows, uvs = row([(side * w / 2, CURB), (side * (w / 2 + sw), CURB)])
                     self.streets_mesh.strip("Sidewalk", rows, uvs, up)
+                    self.end_caps(pts, fr, zs, side * w / 2, side * (w / 2 + sw))
                     rows, uvs = row([(side * w / 2, 0.0), (side * w / 2, CURB)])
                     self.streets_mesh.strip("Curb", rows, uvs, self.side_hint(fr, -side))
             return
@@ -430,12 +455,13 @@ class Builder:
             if not r:
                 continue
             c = (n["location"][0] / 100.0, n["location"][1] / 100.0)
-            ring_xy = self.ring(c, r, 20)
+            ring_xy = [self.clip_to_town(p) for p in self.ring(c, r, 20)]
             z = self.node_z[n["id"]] + PAD_LIFT
             self.streets_mesh.fan("Road", (c[0], c[1], z + CROWN * 0.5), [(p[0], p[1], z) for p in ring_xy])
-            # skirt round the pad
-            rows = [[(p[0], p[1], z), (p[0], p[1], z - SKIRT)] for p in ring_xy + ring_xy[:1]]
-            uvs = [[(0, 0), (0, SKIRT)] for _ in rows]
+            # skirt round the pad, deep enough to reach the lowest ground on its rim
+            depth = max(SKIRT, z - self.pad_low[n["id"]] + 0.3)
+            rows = [[(p[0], p[1], z), (p[0], p[1], z - depth)] for p in ring_xy + ring_xy[:1]]
+            uvs = [[(0, 0), (0, depth)] for _ in rows]
             self.streets_mesh.strip("Road", rows, uvs,
                                     lambda r_, c_, rr=rows, cc=c: (rr[r_][0][0] - cc[0], rr[r_][0][1] - cc[1], 0.0))
 

@@ -75,13 +75,14 @@ class TownMeshTests(unittest.TestCase):
             self.assertGreater(ups, 50, slot)
 
     def test_wren_street_is_left_to_slice(self):
-        # Wren's whole footprint (road + sidewalks, end to end) is Slice's, in every slot.
+        # Slice hand-builds Wren over X -85..+85 (road + sidewalks): nothing of Town's in there,
+        # in any slot. The end junctions at X +-92 are Town's.
         wren = [e for e in self.gen.roads["edges"] if e["street"] in tm.SLICE_STREETS]
-        xs = [q[0] / 100.0 for e in wren for q in e["shape"]]
         half = max(e["width"] / 200.0 + e["sidewalk"] / 100.0 for e in wren) - 0.01
+        x = tm.SLICE_WREN_X - 0.01
         for slot, (pos, _, _) in self.prims("SM_ITH_Town_Streets").items():
             for p in pos:
-                inside = min(xs) < p[0] < max(xs) and -half < p[2] < half
+                inside = -x < p[0] < x and -half < p[2] < half
                 self.assertFalse(inside, "Town %s mesh inside Wren Street at %s" % (slot, p))
 
     def test_the_falls_drop(self):
@@ -131,6 +132,38 @@ class TownMeshTests(unittest.TestCase):
                     self.assertLess(p[1], ground, "%s floats at %s (ground %.2f)" % (w["id"], p, ground))
                 else:  # the open water is above the pit floor
                     self.assertGreater(p[1], ground, "%s under its floor at %s" % (w["id"], p))
+
+    def test_wren_end_junctions_are_paved(self):
+        b = tm.build(self.gen)
+        for n in self.gen.roads["nodes"]:
+            if "wren_street" in n.get("streets", []):
+                self.assertIn(n["id"], b.pad_radius, "no pad at Wren's end junction %s" % n["id"])
+
+    def test_lake_floors_are_under_water(self):
+        b = tm.build(self.gen)
+        pos, _, _ = self.prims("SM_ITH_Town_Water")["Water"]
+        for w in self.gen.plan.get("water", []):
+            cx, cy = w["centre"]
+            rx, ry = w["radius"]
+            z = [p[1] for p in pos if abs(p[0] - cx) < 1e-6 and abs(p[2] - cy) < 1e-6][0]
+            dry = 0
+            for i in range(-20, 21):
+                for j in range(-20, 21):
+                    u, v = i / 20.0, j / 20.0
+                    if math.hypot(u, v) < 0.85:
+                        if self.gen.terrain.height((cx + u * rx, cy + v * ry)) > z:
+                            dry += 1
+            self.assertEqual(dry, 0, "%s: %d dry points inside the lake" % (w["id"], dry))
+
+    def test_pad_skirts_reach_the_ground(self):
+        b = tm.build(self.gen)
+        for nid, r in b.pad_radius.items():
+            n = [n for n in self.gen.roads["nodes"] if n["id"] == nid][0]
+            c = (n["location"][0] / 100.0, n["location"][1] / 100.0)
+            z = b.node_z[nid] + tm.PAD_LIFT
+            depth = max(tm.SKIRT, z - b.pad_low[nid] + 0.3)
+            for p in b.ring(c, r, 20):
+                self.assertLess(z - depth, b.h(p), "pad %s skirt stops above the ground" % nid)
 
     def test_deterministic(self):
         a = os.path.join(self.dir, "a.glb")
