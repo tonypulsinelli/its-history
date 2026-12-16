@@ -1,0 +1,188 @@
+// IT'S HISTORY (a game by Apoth/TP) - townsfolk life library.
+// Every tunable number for townsfolk behaviour. The defaults here are the
+// shipped values; Data/Townsfolk/townsfolk.json is generated from them
+// (ihtf_tool --dump-config) and the game loads that file, so designers tune
+// from data. Hours are clock hours (7.5 = 7:30 AM). Season multipliers are
+// [spring, summer, autumn, winter].
+#pragma once
+
+#include "ItsHistoryTownsfolk/Types.h"
+
+#include <string>
+#include <vector>
+
+namespace ihtf {
+
+struct SeasonMul {
+  double v[4] = {1.0, 1.0, 1.0, 1.0};
+};
+
+// When a kind of place is open and who works there when.
+struct RoleHours {
+  Role role = Role::Work;
+  double open = 8.0, close = 17.0; // clock hours
+  std::string days = "1111110";    // open on weekday 0..6 ('1' = open)
+  double shiftHours = 8.0;         // a worker's shift, starting near `open`
+  double shiftJitter = 0.5;        // +- hours on the shift start
+  bool outdoor = false;            // people there are visible (park, cemetery)
+};
+
+// A sim workplace name and the role it plays in town life.
+struct PlaceName {
+  std::string name;
+  Role role = Role::Work;
+};
+
+struct StageRhythm {
+  Stage stage = Stage::Adult;
+  double wake = 6.75, wakeJitter = 0.5;
+  double bed = 22.5, bedJitter = 0.75;
+  double restDayLie = 1.0; // extra sleep on the rest day
+  double walkSpeed = 1.3;  // metres per second
+};
+
+// Something a person may choose to do with free time.
+struct FreeActivity {
+  Activity act = Activity::Stroll;
+  Role role = Role::Street;      // where it happens (Home = their own home)
+  StageMask stages = kAllStages;
+  double weight = 1.0;
+  double minHours = 0.5, maxHours = 1.5;
+  double fromHour = 8.0, toHour = 21.0; // may start in this window
+  SeasonMul season;
+  double rainMul = 1.0;   // weight multiplier at full rain (blends from 1)
+  double snowMul = 1.0;   // weight multiplier at full snow
+  double sociability = 0.0; // weight *= 1 + sociability * (trait - 0.5) * 2
+  double grief = 0.0;       // weight *= 1 + grief * person.grief
+  double restDayMul = 1.0;  // weight multiplier on the rest day
+  bool companion = false;   // looks for a friend to share it with
+  int maxPerDay = 3;        // times a day someone picks this (being invited doesn't count)
+};
+
+// An idle animation for someone doing `act` at a place of `role`.
+// Role::Count and Mood::Count mean "any".
+struct IdleAnim {
+  Activity act = Activity::AtHome;
+  Role role = Role::Count;
+  StageMask stages = kAllStages;
+  Mood mood = Mood::Count;
+  std::string anim;     // id in Data/Characters/animations.csv
+  double weight = 1.0;
+};
+
+// How someone walks. First match wins.
+struct WalkStyle {
+  StageMask stages = kAllStages;
+  Mood mood = Mood::Count;  // Count = any
+  double minAge = 0.0;
+  double minFrailty = 0.0;
+  std::string anim;
+  double speedMul = 1.0;
+};
+
+// How someone reacts when the player's character passes. First rule whose
+// conditions hold (and whose chance roll passes) wins.
+struct ReactionRule {
+  std::string kind;           // Ignore, Glance, Nod, Wave, Hug, Approach, Avoid, Glare, Stare, Smitten
+  StageMask stages = kAllStages;
+  double minAffinity = -1.0, maxAffinity = 1.0; // the NPC's affinity toward the player
+  double minFamiliarity = 0.0;
+  double minRomance = 0.0;
+  double minUncanny = 0.0;
+  double minSociability = 0.0;
+  bool needKin = false;
+  bool needFeud = false;
+  bool needRemembers = false; // remembers a past self of the player
+  bool notGrieving = false;
+  double chance = 1.0;
+  std::string anim;           // body anim (Data/Characters/animations.csv)
+  std::string face;           // face anim, may be empty
+  double lookSeconds = 1.5;   // head-turn time
+  bool approach = false;      // walks over to talk (only when free)
+  double keepAway = 0.0;      // metres: crosses the street to keep this far away
+};
+
+struct EventTuning {
+  EventKind kind = EventKind::Funeral;
+  double startHour = 10.0;
+  double hours = 1.0;
+  double minAffinity = 0.35;     // ties at least this fond attend
+  double acquaintance = 0.3;     // chance, times significance, for anyone familiar
+  double minFamiliarity = 0.2;
+  bool everyone = false;         // festivals: anyone may come
+  double everyoneChance = 0.0;
+};
+
+struct Tuning {
+  // --- the day ---------------------------------------------------------
+  double dayStartHour = 5.0;   // the slice's visual day starts at 5 AM
+  int restWeekday = 6;         // the day off (church, no school)
+  double retireAge = 65.0;     // the sim's retireAge
+  double minFreeHours = 0.4;   // shorter gaps stay at home
+  double travelMinMinutes = 2.0, travelMaxMinutes = 25.0;
+  double idleSliceMinutes = 12.0; // idle anims change this often
+  double detour = 1.3;         // street distance / straight-line distance
+  double lunchOutChance = 0.2; // a worker on a long shift eats at the diner
+  double lunchHour = 12.25, lunchHours = 0.75;
+
+  std::vector<RoleHours> roles;
+  std::vector<PlaceName> placeNames;
+  std::vector<StageRhythm> rhythms;
+  std::vector<FreeActivity> free;
+
+  // --- health ----------------------------------------------------------
+  double sickChance = 0.02;      // per day, times (0.5 + frailty), times (1 + elder bonus)
+  double sickElderBonus = 1.0;
+  double sickClinicChance = 0.5; // the sick go to the clinic rather than stay in bed
+  double pregnantClinicChance = 0.15;
+
+  // --- worship ---------------------------------------------------------
+  double churchHour = 10.0, churchHours = 1.25;
+  double churchBase = 0.3;       // chance on the rest day, by a stable per-person devotion
+  double churchElderBonus = 0.3;
+  double churchGriefBonus = 0.3;
+
+  // --- grief and moods -------------------------------------------------
+  double griefGrieving = 0.45;   // grief at or above this: the Grieving mood
+  double griefSad = 0.15;        // above this: Sad
+  double griefSimDays = 728.0;   // the game's grief fill: fades to nothing over this many sim days
+  double griefKin = 1.0;         // grief scale for close kin; others by how fond they were
+  double griefFriend = 0.7;
+  double sickTired = 1.0;        // the sick are Tired
+  double happyChance = 0.25;     // on a fine rest day, times sociability * 2
+  double angryFeudChance = 0.5;  // when a feud enemy shares a gathering
+  double elatedDays = 1.0;       // principals of a wedding or birth are Elated that day
+
+  // --- gatherings ------------------------------------------------------
+  int maxGroup = 5;
+  double friendMinScore = 0.12;  // affinity * familiarity to invite a friend
+  double joinChance = 0.55;      // to join a friend already out
+  double partnerShare = 0.6;     // free time spent with a partner, when both are free
+
+  // --- events ----------------------------------------------------------
+  std::vector<EventTuning> events;
+
+  // --- animation -------------------------------------------------------
+  std::vector<IdleAnim> idles;
+  std::vector<WalkStyle> walks;
+  std::vector<ReactionRule> reactions;
+
+  // --- formation (conversation circles) --------------------------------
+  double circleBase = 0.55;      // metres for a pair
+  double circlePerMember = 0.15;
+
+  static Tuning defaults();
+
+  const RoleHours* hoursFor(Role r) const;
+  const StageRhythm& rhythmFor(Stage s) const;
+  const EventTuning* eventFor(EventKind k) const;
+  Role roleForName(const std::string& simName, Role fallback) const;
+  int planMinute(double clockHour) const; // clock hour -> minutes from the plan day's start
+};
+
+// JSON round trip. fromJson starts from defaults() and overrides what the file has;
+// unknown keys and bad enum names are reported in `error` (and fail the load).
+std::string toJson(const Tuning& t);
+bool fromJson(const std::string& text, Tuning& out, std::string& error);
+
+} // namespace ihtf

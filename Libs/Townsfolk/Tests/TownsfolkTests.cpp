@@ -1,0 +1,399 @@
+// IT'S HISTORY (a game by Apoth/TP) - townsfolk life library tests.
+#include "ItsHistoryTownsfolk/Behaviour.h"
+#include "ItsHistoryTownsfolk/Json.h"
+#include "ItsHistoryTownsfolk/Planner.h"
+#include "ItsHistoryTownsfolk/Tuning.h"
+#include "SyntheticTown.h"
+
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <set>
+#include <sstream>
+#include <string>
+
+using namespace ihtf;
+
+static int g_failed = 0, g_checks = 0;
+#define CHECK(cond)                                                              \
+  do {                                                                           \
+    ++g_checks;                                                                  \
+    if (!(cond)) { ++g_failed; std::printf("  FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); } \
+  } while (0)
+#define CHECK_MSG(cond, msg)                                                     \
+  do {                                                                           \
+    ++g_checks;                                                                  \
+    if (!(cond)) { ++g_failed; std::printf("  FAIL %s:%d: %s (%s)\n", __FILE__, __LINE__, #cond, std::string(msg).c_str()); } \
+  } while (0)
+
+static bool readFile(const std::string& path, std::string& out) {
+  std::ifstream f(path, std::ios::binary);
+  if (!f) return false;
+  std::stringstream ss;
+  ss << f.rdbuf();
+  out = ss.str();
+  return true;
+}
+
+static Town town(int households, uint64_t seed, int day, Season season, double rain, double snow) {
+  Town t = synth::makeTown(households, seed, Tuning::defaults());
+  t.cal.dayIndex = day;
+  t.cal.weekday = day % 7;
+  t.cal.season = season;
+  t.cal.weather.rain = rain;
+  t.cal.weather.snow = snow;
+  return t;
+}
+
+static Id placeOf(const Town& t, Role r) {
+  for (const Place& p : t.places) if (p.role == r) return p.id;
+  return kNone;
+}
+
+static const Block& blockAt(const DayPlan& d, int minute) {
+  for (const Block& b : d.blocks) if (minute >= b.start && minute < b.end) return b;
+  return d.blocks.back();
+}
+
+static void testTuningFile() {
+  std::printf("tuning file\n");
+  const Tuning def = Tuning::defaults();
+  std::string dumped = toJson(def);
+  std::string file;
+  CHECK_MSG(readFile(std::string(IHTF_DATA_DIR) + "/Townsfolk/townsfolk.json", file), "Data/Townsfolk/townsfolk.json missing");
+  CHECK_MSG(file == dumped, "Data/Townsfolk/townsfolk.json is stale: run ihtf_tool --dump-config Data/Townsfolk/townsfolk.json");
+  Tuning back;
+  std::string err;
+  CHECK_MSG(fromJson(dumped, back, err), err);
+  CHECK(toJson(back) == dumped);
+  // Edits take effect; mistakes are reported.
+  std::string edited = dumped;
+  size_t at = edited.find("\"maxGroup\": 5");
+  CHECK(at != std::string::npos);
+  edited.replace(at, 13, "\"maxGroup\": 7");
+  CHECK(fromJson(edited, back, err) && back.maxGroup == 7);
+  CHECK(!fromJson("{ \"maxGrup\": 3 }", back, err) && err.find("maxGrup") != std::string::npos);
+  CHECK(!fromJson("{ \"idles\": [ { \"act\": \"Dance\" } ] }", back, err) && err.find("Dance") != std::string::npos);
+  CHECK(!fromJson("{ \"maxGroup\": 3", back, err));
+  CHECK(fromJson("{ \"maxGroup\": 3 }", back, err) && back.maxGroup == 3 && back.idles.size() == def.idles.size());
+}
+
+static void testAnimIdsExist() {
+  std::printf("animation ids exist in Data/Characters/animations.csv\n");
+  std::string csv;
+  CHECK(readFile(std::string(IHTF_DATA_DIR) + "/Characters/animations.csv", csv));
+  std::set<std::string> ids;
+  std::istringstream in(csv);
+  std::string line;
+  std::getline(in, line); // header
+  while (std::getline(in, line)) ids.insert(line.substr(0, line.find(',')));
+  CHECK(ids.size() > 100);
+  const Tuning t = Tuning::defaults();
+  auto known = [&](const std::string& a) { return a.empty() || ids.count(a) > 0; };
+  for (const IdleAnim& a : t.idles) CHECK_MSG(known(a.anim), a.anim);
+  for (const WalkStyle& w : t.walks) CHECK_MSG(known(w.anim), w.anim);
+  for (const ReactionRule& r : t.reactions) { CHECK_MSG(known(r.anim), r.anim); CHECK_MSG(known(r.face), r.face); }
+  CHECK(known("carry_groceries") && known("social_greet_nod") && known("emote_face_grief") && known("loco_walk"));
+}
+
+static void testPlansTileTheDay() {
+  std::printf("plans tile the day in every season and weather\n");
+  const Tuning tu = Tuning::defaults();
+  for (int day = 0; day < 14; ++day) {
+    for (int s = 0; s < 4; ++s) {
+      Town t = town(24 + day, uint64_t(100 + day), day, Season(s), (day % 3) * 0.45, s == 3 ? 0.7 : 0.0);
+      TownDay d = planDay(t, tu);
+      std::string bad = validate(d);
+      CHECK_MSG(bad.empty(), bad);
+      CHECK(d.plans.size() == t.people.size());
+    }
+  }
+}
+
+static void testDeterminism() {
+  std::printf("determinism\n");
+  const Tuning tu = Tuning::defaults();
+  Town t = town(30, 1, 3, Season::Summer, 0.0, 0.0);
+  TownDay a = planDay(t, tu);
+  TownDay b = planDay(t, tu);
+  CHECK(hashTownDay(a) == hashTownDay(b));
+  // People given in a different order plan the same.
+  Town r = t;
+  std::reverse(r.people.begin(), r.people.end());
+  CHECK(hashTownDay(planDay(r, tu)) == hashTownDay(a));
+  // Fixed across compilers (GCC, Clang, MSVC must agree). Update only on purpose.
+  uint64_t h = 0;
+  for (int day = 0; day < 7; ++day) {
+    Town x = town(30, 7, day, Season(day % 4), day == 2 ? 0.8 : 0.0, day == 3 ? 0.6 : 0.0);
+    h ^= hashTownDay(planDay(x, tu)) + uint64_t(day);
+  }
+  std::printf("  week hash %016llx\n", (unsigned long long)h);
+  CHECK_MSG(h == 0xd1f8ed99fe3f56b1ull, "the week hash changed: if on purpose, pin the new value here");
+}
+
+static void testRoutines() {
+  std::printf("work, school and sleep\n");
+  const Tuning tu = Tuning::defaults();
+  int pupils = 0, atSchool = 0, workers = 0, atWork = 0;
+  for (int day = 0; day < 6; ++day) { // weekdays 0..5
+    Town t = town(30, 11, day, Season::Autumn, 0.0, 0.0);
+    TownDay d = planDay(t, tu);
+    const int ten = tu.planMinute(10.0), three = tu.planMinute(3.0);
+    for (const Person& p : t.people) {
+      const DayPlan* dp = d.planOf(p.id);
+      CHECK(dp != nullptr);
+      if (!dp) continue;
+      const Block& night = blockAt(*dp, three);
+      CHECK_MSG(night.act == Activity::Sleep, std::to_string(p.id) + " at 3 AM: " + toString(night.act));
+      if (p.work == kNone) continue;
+      Role r = Role::Work;
+      for (const Place& pl : t.places) if (pl.id == p.work) r = pl.role;
+      const Block& b = blockAt(*dp, ten);
+      if (r == Role::School && (p.stage == Stage::Child || p.stage == Stage::Teen)) {
+        if (day < 5) { ++pupils; atSchool += b.act == Activity::School ? 1 : 0; }
+        else CHECK(b.act != Activity::School); // Saturday: no school
+      } else if ((r == Role::Work || r == Role::Store || r == Role::Clinic) && p.stage != Stage::Child) {
+        ++workers;
+        atWork += b.act == Activity::Work ? 1 : 0;
+      }
+    }
+  }
+  std::printf("  pupils at school 10 AM: %d/%d, workers at work: %d/%d\n", atSchool, pupils, atWork, workers);
+  CHECK(pupils > 20 && atSchool * 100 >= pupils * 90);
+  CHECK(workers > 20 && atWork * 100 >= workers * 85);
+  // The rest day: nobody at school or the mill, some at church.
+  Town t = town(30, 11, 6, Season::Autumn, 0.0, 0.0);
+  TownDay d = planDay(t, tu);
+  int church = 0;
+  for (const DayPlan& p : d.plans) {
+    for (const Block& b : p.blocks) {
+      CHECK(b.act != Activity::School);
+      church += b.act == Activity::Worship ? 1 : 0;
+    }
+  }
+  CHECK(church >= 10);
+}
+
+static void testGatheringsAgree() {
+  std::printf("gatherings: companions agree, no enemies invited, groups stay small\n");
+  const Tuning tu = Tuning::defaults();
+  for (int day = 0; day < 7; ++day) {
+    Town t = town(30, 21, day, Season::Summer, 0.0, 0.0);
+    TownDay d = planDay(t, tu);
+    for (const DayPlan& p : d.plans) {
+      const Person& me = t.people[size_t(p.person)];
+      for (const Block& b : p.blocks) {
+        if (b.with != kNone && b.act != Activity::Mourn && b.act != Activity::Carried && b.act != Activity::Travel) {
+          const DayPlan* o = d.planOf(b.with);
+          CHECK(o != nullptr);
+          if (o) {
+            const Block& ob = blockAt(*o, b.start + (b.end - b.start) / 2);
+            CHECK_MSG(ob.gathering == b.gathering || ob.act == Activity::Travel,
+                      std::to_string(p.person) + " and " + std::to_string(b.with) + " disagree");
+          }
+          for (const Tie& tie : me.ties) if (tie.other == b.with) CHECK(!tie.feud);
+        }
+        if (b.gathering >= 0) {
+          const Gathering& g = d.gatherings[size_t(b.gathering)];
+          if (g.act == Activity::Socialise || g.act == Activity::Play || g.act == Activity::Stroll || g.act == Activity::Meal || g.act == Activity::Visit)
+          {
+            int standing = 0; // carried infants don't take a place in the circle
+            for (Id m : g.members) standing += t.people[size_t(m)].stage == Stage::Infant ? 0 : 1;
+            CHECK_MSG(standing <= tu.maxGroup, std::to_string(standing));
+          }
+          bool member = false;
+          for (Id m : g.members) member = member || m == p.person;
+          CHECK(member);
+        }
+      }
+    }
+  }
+}
+
+static void testInfantsAreCarried() {
+  std::printf("infants are never out alone\n");
+  const Tuning tu = Tuning::defaults();
+  int outings = 0;
+  for (int day = 0; day < 7; ++day) {
+    Town t = town(40, 5, day, Season::Spring, 0.0, 0.0);
+    TownDay d = planDay(t, tu);
+    for (const Person& p : t.people) {
+      if (p.stage != Stage::Infant) continue;
+      const DayPlan* dp = d.planOf(p.id);
+      for (const Block& b : dp->blocks) {
+        if (b.act == Activity::Sleep || b.act == Activity::AtHome) { CHECK(b.place == p.home); continue; }
+        ++outings;
+        CHECK(b.with != kNone);
+        Whereabouts me = whereabouts(d, t, tu, p.id, b.start);
+        Whereabouts carer = whereabouts(d, t, tu, b.with, b.start);
+        CHECK_MSG(me.place == carer.place, "infant " + std::to_string(p.id) + " at " + std::to_string(b.start));
+      }
+    }
+  }
+  std::printf("  %d carried outings\n", outings);
+  CHECK(outings > 0);
+}
+
+static void testFuneral() {
+  std::printf("a funeral: the family comes, grief shows\n");
+  const Tuning tu = Tuning::defaults();
+  Town t = town(30, 3, 2, Season::Autumn, 0.2, 0.0);
+  Id dead = kNone;
+  for (const Person& p : t.people) {
+    int k = 0;
+    for (const Tie& x : p.ties) k += x.kin ? 1 : 0;
+    if (k >= 3 && dead == kNone) dead = p.id;
+  }
+  TownEvent e;
+  e.kind = EventKind::Funeral;
+  e.place = placeOf(t, Role::Cemetery);
+  e.startMin = tu.planMinute(10.0);
+  e.durationMin = 75;
+  e.subject = dead;
+  e.significance = 0.7;
+  std::vector<Id> kin;
+  for (const Tie& x : t.people[size_t(dead)].ties) if (x.kin) { kin.push_back(x.other); e.principals.push_back(x.other); }
+  t.events.push_back(e);
+  for (Id k : kin) { t.people[size_t(k)].grief = 0.9; t.people[size_t(k)].grievingFor = dead; }
+  TownDay d = planDay(t, tu);
+  int mourners = 0;
+  for (const DayPlan& p : d.plans) {
+    const Block& b = blockAt(p, e.startMin + 30);
+    if (b.act == Activity::Funeral) ++mourners;
+  }
+  for (Id k : kin) {
+    const DayPlan* p = d.planOf(k);
+    if (t.people[size_t(k)].stage == Stage::Infant) continue;
+    CHECK(blockAt(*p, e.startMin + 30).act == Activity::Funeral);
+    CHECK(p->mood == Mood::Grieving);
+    Whereabouts w = whereabouts(d, t, tu, k, e.startMin + 30);
+    CHECK(w.outdoors);
+    CHECK(std::strlen(w.anim) > 0);
+  }
+  std::printf("  %d mourners for %zu kin\n", mourners, kin.size());
+  CHECK(mourners > int(kin.size()));
+}
+
+static void testWeather() {
+  std::printf("weather and season empty the streets\n");
+  const Tuning tu = Tuning::defaults();
+  int summer = 0, winter = 0;
+  for (int day = 0; day < 7; ++day) {
+    Town a = town(30, 9, day, Season::Summer, 0.0, 0.0);
+    Town b = town(30, 9, day, Season::Winter, 0.0, 0.8);
+    TownDay da = planDay(a, tu), db = planDay(b, tu);
+    for (int h = 8; h <= 20; h += 2) {
+      int m = tu.planMinute(double(h));
+      for (const Person& p : a.people) {
+        summer += whereabouts(da, a, tu, p.id, m).outdoors ? 1 : 0;
+        winter += whereabouts(db, b, tu, p.id, m).outdoors ? 1 : 0;
+      }
+    }
+  }
+  std::printf("  outdoor sightings: summer %d, snowy winter %d\n", summer, winter);
+  CHECK(winter * 2 < summer);
+}
+
+static void testReactions() {
+  std::printf("reactions to the player\n");
+  const Tuning tu = Tuning::defaults();
+  Person npc;
+  npc.stage = Stage::Adult;
+  npc.seed = 99;
+  npc.sociability = 0.3;
+  PlayerTie tie;
+  CHECK(std::string(reactToPlayer(tu, npc, Mood::Neutral, tie, true, 1).kind) == "Ignore");
+  tie.feud = true;
+  Reaction r = reactToPlayer(tu, npc, Mood::Neutral, tie, true, 1);
+  CHECK(std::string(r.kind) == "Avoid" && r.keepAway > 0.0);
+  tie = PlayerTie();
+  tie.remembersPastSelf = true;
+  CHECK(std::string(reactToPlayer(tu, npc, Mood::Neutral, tie, true, 1).kind) == "Stare");
+  npc.stage = Stage::Child;
+  CHECK(std::string(reactToPlayer(tu, npc, Mood::Neutral, tie, true, 1).anim) == "life_uncanny_recognition_child");
+  npc.stage = Stage::Adult;
+  tie = PlayerTie();
+  tie.affinity = 0.5;
+  tie.familiarity = 0.5;
+  std::string k = reactToPlayer(tu, npc, Mood::Neutral, tie, true, 1).kind;
+  CHECK(k == "Wave");
+  tie.affinity = -0.6;
+  CHECK(std::string(reactToPlayer(tu, npc, Mood::Neutral, tie, true, 1).kind) == "Glare");
+  tie.affinity = 0.05;
+  tie.familiarity = 0.2;
+  CHECK(std::string(reactToPlayer(tu, npc, Mood::Neutral, tie, true, 1).kind) == "Nod");
+  // Grief mutes a wave.
+  tie.affinity = 0.5;
+  tie.familiarity = 0.5;
+  r = reactToPlayer(tu, npc, Mood::Grieving, tie, true, 1);
+  CHECK(std::string(r.anim) == "social_greet_nod" && !r.approach);
+  // Approach only when free.
+  tie.kin = true;
+  tie.familiarity = 0.9;
+  bool sawHug = false;
+  for (uint64_t enc = 0; enc < 20; ++enc) {
+    Reaction h = reactToPlayer(tu, npc, Mood::Neutral, tie, false, enc);
+    if (std::string(h.kind) == "Hug") { sawHug = true; CHECK(!h.approach); }
+  }
+  CHECK(sawHug);
+}
+
+static void testFormation() {
+  std::printf("formations\n");
+  const Tuning tu = Tuning::defaults();
+  for (int n = 2; n <= 12; ++n) {
+    for (int i = 0; i < n; ++i) {
+      Slot a = formationSlot(tu, n, i);
+      double r2 = a.x * a.x + a.y * a.y;
+      CHECK(r2 > 0.2);
+      CHECK(a.faceX * a.x + a.faceY * a.y < 0.0); // faces the centre
+      for (int j = 0; j < i; ++j) {
+        Slot b = formationSlot(tu, n, j);
+        double dx = a.x - b.x, dy = a.y - b.y;
+        CHECK_MSG(dx * dx + dy * dy > 0.15, std::to_string(n) + ":" + std::to_string(i) + "," + std::to_string(j));
+      }
+    }
+  }
+  Slot none = formationSlot(tu, 1, 0);
+  CHECK(none.x == 0.0 && none.y == 0.0);
+}
+
+static void testWalks() {
+  std::printf("walk styles\n");
+  const Tuning tu = Tuning::defaults();
+  CHECK(walkStyle(tu, Stage::Adult, Mood::Grieving, 40, 0.2)->anim == "loco_walk_sad");
+  CHECK(walkStyle(tu, Stage::Elder, Mood::Neutral, 82, 0.8)->anim == "loco_elder_shuffle_cane");
+  CHECK(walkStyle(tu, Stage::Elder, Mood::Neutral, 66, 0.8)->anim == "loco_elder_walk");
+  CHECK(walkStyle(tu, Stage::Adult, Mood::Neutral, 30, 0.2)->anim == "loco_walk");
+  CHECK(walkStyle(tu, Stage::Infant, Mood::Neutral, 0.5, 0.2)->anim == "loco_crawl");
+}
+
+static void testJson() {
+  std::printf("json reader\n");
+  JsonValue v;
+  std::string err;
+  CHECK(parseJson("{\"a\": [1, 2.5, -3e2], \"b\": {\"c\": \"x\\\"y\"}, \"d\": true, \"e\": null}", v, err));
+  CHECK(v.get("a") && v.get("a")->array.size() == 3 && v.get("a")->array[2].number == -300.0);
+  CHECK(v.get("b")->get("c")->string == "x\"y");
+  CHECK(!parseJson("{\"a\": }", v, err) && err.find("line 1") != std::string::npos);
+  CHECK(!parseJson("[1, 2", v, err));
+  CHECK(formatNumber(0.1) == "0.1" && formatNumber(5) == "5" && formatNumber(-2.25) == "-2.25");
+}
+
+int main() {
+  testJson();
+  testTuningFile();
+  testAnimIdsExist();
+  testPlansTileTheDay();
+  testDeterminism();
+  testRoutines();
+  testGatheringsAgree();
+  testInfantsAreCarried();
+  testFuneral();
+  testWeather();
+  testReactions();
+  testFormation();
+  testWalks();
+  std::printf("\n%d checks, %d failed\n", g_checks, g_failed);
+  return g_failed == 0 ? 0 : 1;
+}
