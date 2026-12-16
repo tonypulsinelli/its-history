@@ -36,7 +36,8 @@ three passes over people in id order:
    **invite a friend who is still free** (never an enemy, partners first), or
    **join friends already out** — that is how groups of 2 to 5 form.
 3. **Finishing.** Walking time between places (from the level's positions,
-   by life-stage walk speed), **infants carried** wherever a parent goes,
+   by life-stage walk speed), **infants carried** on a parent's outings from
+   home (they stay home when the parent goes to work, lunch from work included),
    and **moods**: Grieving, Sad, Elated (the couple, the new parents),
    Tired (sick), Happy (a fine rest day), Angry (a feud enemy in the group).
 
@@ -54,8 +55,9 @@ three passes over people in id order:
 - `formationSlot(count, index)`: conversation circles (table-based, no trig).
 
 Randomness is hashed from each person's sim seed, the day and a salt, so a
-person's day never shifts because someone else moved to town, and GCC, Clang
-and MSVC plan identical days (a pinned week hash in the tests).
+person's day never shifts because someone else moved to town. GCC and Clang
+plan identical days (checked here, also against real sim towns on several
+seeds); the tests pin a week hash, so CI fails if MSVC ever disagrees.
 
 ## Try it
 
@@ -87,6 +89,9 @@ The sim's town reaches the library through `Libs/Townsfolk/Adapters/FromSim.h`
    set each `Place`'s `x, y` (metres) from the director's lots, and call
    `planDay`. Calendar: `weekday = DayIndex % 7`, season from `FIHDate::Week`
    (`fromsim::seasonOfWeek`), weather from the atmosphere's `Wet`/`Snow`.
+   After loading the tuning, call `fromsim::syncTuning` (retire age comes from
+   the sim). The adapter finds the widowed from Bond/Wedding facts, because the
+   sim clears `Person::partner` at a death.
 2. **Replace `FAgenda`** in `AIHTownDirector::UpdatePeople` with
    `whereabouts(Day, Town, Tuning, Id, Tuning.planMinute(Hour))`:
    `outdoors` decides who is spawned (keep the 70 cap and its priorities);

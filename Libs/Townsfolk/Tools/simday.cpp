@@ -33,7 +33,8 @@ int main(int argc, char** argv) {
   sim.generateTown();
   sim.stepYears(years);
   const ih::World& w = sim.world();
-  const Tuning tuning = Tuning::defaults();
+  Tuning tuning = Tuning::defaults();
+  fromsim::syncTuning(tuning, w);
 
   // Landmarks the level would add, near the middle of town.
   std::vector<Place> landmarks;
@@ -69,6 +70,13 @@ int main(int argc, char** argv) {
       if (g.place == e.place && g.start == e.startMin) n = int(g.members.size());
     std::printf("  %s of %s: %d come\n", toString(e.kind), e.subject != kNone ? w.nameOf(e.subject).c_str() : w.nameOf(e.principals[0]).c_str(), n);
   }
+  // Funerals are for the dead, and the widowed lead them.
+  int wrong = 0;
+  for (const TownEvent& e : town.events) {
+    if (e.kind != EventKind::Funeral) continue;
+    if (w.person(e.subject).deathDay == ih::kNone) { ++wrong; std::printf("  BUG: funeral for the living %s\n", w.nameOf(e.subject).c_str()); }
+  }
+  if (wrong) bad = "funeral for someone alive";
   int grieving = 0;
   for (const DayPlan& p : day.plans) grieving += p.mood == Mood::Grieving ? 1 : 0;
   std::printf("  grieving today: %d\n", grieving);

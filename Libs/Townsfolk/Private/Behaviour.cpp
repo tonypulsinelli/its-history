@@ -30,25 +30,26 @@ bool outdoorAct(Activity a) {
          a == Activity::Yard || a == Activity::Mourn;
 }
 
-// Table of 16 unit directions (k * 22.5 degrees), so formations need no trig.
-const double kDir[16][2] = {
-    {1.0, 0.0},
-    {0.9238795325, 0.3826834324},
-    {0.7071067812, 0.7071067812},
-    {0.3826834324, 0.9238795325},
-    {0.0, 1.0},
-    {-0.3826834324, 0.9238795325},
-    {-0.7071067812, 0.7071067812},
-    {-0.9238795325, 0.3826834324},
-    {-1.0, 0.0},
-    {-0.9238795325, -0.3826834324},
-    {-0.7071067812, -0.7071067812},
-    {-0.3826834324, -0.9238795325},
-    {0.0, -1.0},
-    {0.3826834324, -0.9238795325},
-    {0.7071067812, -0.7071067812},
-    {0.9238795325, -0.3826834324},
-};
+// Evenly spaced unit directions for circles of 2..8 (precomputed: no trig at run time).
+const double kRing2[2][2] = {{1.0, 0.0}, {-1.0, 0.0}};
+const double kRing3[3][2] = {{0.0, 1.0}, {-0.8660254038, -0.5}, {0.8660254038, -0.5}};
+const double kRing4[4][2] = {{1.0, 0.0}, {0.0, 1.0}, {-1.0, 0.0}, {0.0, -1.0}};
+const double kRing5[5][2] = {{0.0, 1.0}, {-0.9510565163, 0.3090169944}, {-0.5877852523, -0.8090169944}, {0.5877852523, -0.8090169944}, {0.9510565163, 0.3090169944}};
+const double kRing6[6][2] = {{1.0, 0.0}, {0.5, 0.8660254038}, {-0.5, 0.8660254038}, {-1.0, 0.0}, {-0.5, -0.8660254038}, {0.5, -0.8660254038}};
+const double kRing7[7][2] = {{0.0, 1.0}, {-0.7818314825, 0.6234898019}, {-0.9749279122, -0.2225209340}, {-0.4338837391, -0.9009688679}, {0.4338837391, -0.9009688679}, {0.9749279122, -0.2225209340}, {0.7818314825, 0.6234898019}};
+const double kRing8[8][2] = {{1.0, 0.0}, {0.7071067812, 0.7071067812}, {0.0, 1.0}, {-0.7071067812, 0.7071067812}, {-1.0, 0.0}, {-0.7071067812, -0.7071067812}, {0.0, -1.0}, {0.7071067812, -0.7071067812}};
+
+const double* ringDir(int n, int i) {
+  switch (n) {
+    case 2: return kRing2[i];
+    case 3: return kRing3[i];
+    case 4: return kRing4[i];
+    case 5: return kRing5[i];
+    case 6: return kRing6[i];
+    case 7: return kRing7[i];
+    default: return kRing8[i];
+  }
+}
 
 } // namespace
 
@@ -61,7 +62,7 @@ Mood moodFor(const Town& town, const Tuning& t, const Person& p, bool sick) {
   if (sick && t.sickTired > 0.0) return Mood::Tired;
   if (p.grief >= t.griefSad) return Mood::Sad;
   const Weather& w = town.cal.weather;
-  if (town.cal.weekday == t.restWeekday && w.rain < 0.3 && w.snow < 0.5) {
+  if (town.cal.weekday == t.restWeekday && w.rain < t.happyMaxRain && w.snow < t.happyMaxSnow) {
     double r = unitOf(hash3(p.seed, uint64_t(town.cal.dayIndex), kSaltMood));
     if (r < t.happyChance * p.sociability * 2.0) return Mood::Happy;
   }
@@ -79,17 +80,17 @@ const char* idleAnim(const Tuning& t, Activity act, Role role, Stage stage, Mood
   for (const IdleAnim& a : t.idles) {
     if (a.act != act || (a.role != Role::Count && a.role != role) || !(a.stages & stageBit(stage))) continue;
     if (a.mood != Mood::Count && a.mood != mood) continue;
-    total += a.weight * (moodHit && a.mood == mood ? 2.0 : 1.0);
+    total += a.weight * (moodHit && a.mood == mood ? t.idleMoodBoost : 1.0);
   }
   if (total <= 0.0) return "";
   int slice = int(t.idleSliceMinutes + 0.5);
   if (slice < 1) slice = 1;
-  double pick = unitOf(hash3(seed, uint64_t(minute / slice), kSaltIdle + uint64_t(act))) * total;
+  double pick = unitOf(hash3(seed, uint64_t(minute / slice), (uint64_t(kSaltIdle) << 8) | uint64_t(act))) * total;
   const char* last = "";
   for (const IdleAnim& a : t.idles) {
     if (a.act != act || (a.role != Role::Count && a.role != role) || !(a.stages & stageBit(stage))) continue;
     if (a.mood != Mood::Count && a.mood != mood) continue;
-    double w = a.weight * (moodHit && a.mood == mood ? 2.0 : 1.0);
+    double w = a.weight * (moodHit && a.mood == mood ? t.idleMoodBoost : 1.0);
     last = a.anim.c_str();
     if (pick < w) return a.anim.c_str();
     pick -= w;
@@ -137,8 +138,9 @@ Whereabouts whereabouts(const TownDay& day, const Town& town, const Tuning& t, I
     w.anim = bags ? "carry_groceries" : (ws ? ws->anim.c_str() : "loco_walk");
     w.walkSpeedMul = ws ? ws->speedMul : 1.0;
   } else if (b.act == Activity::Carried) {
-    // Wherever the carer is, in their arms or the stroller.
+    // Wherever the carer is, in their arms or the stroller, walking or not.
     Whereabouts c = b.with != kNone && b.with != person ? whereabouts(day, town, t, b.with, minute) : Whereabouts();
+    if (c.planned) { w.place = c.place; w.from = c.from; w.travelAlpha = c.travelAlpha; w.walkSpeedMul = c.walkSpeedMul; }
     w.outdoors = c.planned ? c.outdoors : outdoorRole(t, role);
     w.anim = idleAnim(t, Activity::Carried, role, p->stage, plan->mood, p->seed, minute);
   } else {
@@ -161,7 +163,7 @@ Reaction reactToPlayer(const Tuning& t, const Person& npc, Mood mood, const Play
     if (r.needRemembers && !tie.remembersPastSelf) continue;
     if (r.notGrieving && (mood == Mood::Grieving || mood == Mood::Sad)) continue;
     if (r.chance < 1.0) {
-      double roll = unitOf(hash3(npc.seed, encounter, kSaltReact + uint64_t(k)));
+      double roll = unitOf(hash3(npc.seed, encounter, (uint64_t(kSaltReact) << 16) | uint64_t(k)));
       if (roll >= r.chance) continue;
     }
     out.rule = &r;
@@ -185,19 +187,24 @@ Reaction reactToPlayer(const Tuning& t, const Person& npc, Mood mood, const Play
 Slot formationSlot(const Tuning& t, int count, int index) {
   Slot s;
   if (count <= 1 || index < 0 || index >= count) return s;
-  // Rings of up to 8; later members stand in an outer ring.
-  int ring = index / 8;
+  // Rings of up to 8; later members stand in outer rings, turned half a step.
+  const int ring = index / 8;
   int inRing = count - ring * 8;
   if (inRing > 8) inRing = 8;
-  int pos = index % 8;
-  int step16 = (pos * 16) / inRing + (ring % 2 ? 16 / (2 * inRing) : 0);
-  const double* d = kDir[step16 & 15];
-  int n = count < 8 ? count : 8;
-  double radius = t.circleBase + t.circlePerMember * double(n - 2) + double(ring) * 0.9;
-  s.x = d[0] * radius;
-  s.y = d[1] * radius;
-  s.faceX = -d[0];
-  s.faceY = -d[1];
+  const int pos = index % 8;
+  const double* d = ringDir(inRing < 2 ? 2 : inRing, inRing < 2 ? 0 : pos);
+  const int n = count < 8 ? count : 8;
+  double radius = t.circleBase + t.circlePerMember * double(n - 2) + double(ring) * t.circleRingStep;
+  double x = d[0], y = d[1];
+  if (ring % 2) { // half a step round (45 degrees is close enough for the outer ring)
+    double rx = (x - y) * 0.7071067812, ry = (x + y) * 0.7071067812;
+    x = rx; y = ry;
+  }
+  if (inRing == 1) { x = -x; y = -y; } // a lone outer member stands opposite
+  s.x = x * radius;
+  s.y = y * radius;
+  s.faceX = -x;
+  s.faceY = -y;
   return s;
 }
 

@@ -194,7 +194,7 @@ Tuning Tuning::defaults() {
   };
 
   t.events = [] {
-    EventTuning f; f.kind = EventKind::Funeral; f.startHour = 10.0; f.hours = 1.25; f.minAffinity = 0.3; f.acquaintance = 0.35; f.minFamiliarity = 0.2;
+    EventTuning f; f.kind = EventKind::Funeral; f.startHour = 10.0; f.hours = 1.25; f.minAffinity = 0.3; f.acquaintance = 0.3; f.minFamiliarity = 0.3;
     EventTuning w; w.kind = EventKind::Wedding; w.startHour = 14.0; w.hours = 2.5; w.minAffinity = 0.25; w.acquaintance = 0.3; w.minFamiliarity = 0.25;
     EventTuning b; b.kind = EventKind::Birth; b.startHour = 15.0; b.hours = 1.0; b.minAffinity = 0.5; b.acquaintance = 0.05; b.minFamiliarity = 0.4;
     EventTuning v; v.kind = EventKind::Festival; v.startHour = 17.0; v.hours = 3.0; v.minAffinity = 0.0; v.acquaintance = 0.0; v.minFamiliarity = 0.0; v.everyone = true; v.everyoneChance = 0.55;
@@ -346,6 +346,7 @@ struct Writer {
   void b(const char* k, bool& v) { raw(k, v ? "true" : "false"); }
   void s(const char* k, std::string& v) { raw(k, quoteJson(v)); }
   void role(const char* k, Role& v) { raw(k, quoteJson(toString(v))); }
+  void place(const char* k, Role& v) { role(k, v); }
   void stage(const char* k, Stage& v) { raw(k, quoteJson(toString(v))); }
   void act(const char* k, Activity& v) { raw(k, quoteJson(toString(v))); }
   void mood(const char* k, Mood& v) { raw(k, quoteJson(toString(v))); }
@@ -391,7 +392,12 @@ struct Reader {
     if (err->empty()) *err = path + "." + k + " " + why;
   }
   void f(const char* k, double& v) { if (auto* j = at(k, JsonValue::Type::Number)) v = j->number; }
-  void i(const char* k, int& v) { if (auto* j = at(k, JsonValue::Type::Number)) v = int(j->number); }
+  void i(const char* k, int& v) {
+    if (auto* j = at(k, JsonValue::Type::Number)) {
+      v = int(j->number);
+      if (double(v) != j->number) bad(k, "must be a whole number");
+    }
+  }
   void b(const char* k, bool& v) { if (auto* j = at(k, JsonValue::Type::Bool)) v = j->boolean; }
   void s(const char* k, std::string& v) { if (auto* j = at(k, JsonValue::Type::String)) v = j->string; }
   template <class E, class P>
@@ -399,6 +405,8 @@ struct Reader {
     if (auto* j = at(k, JsonValue::Type::String)) { if (!parse(j->string, v)) bad(k, ("has an unknown name '" + j->string + "'").c_str()); }
   }
   void role(const char* k, Role& v) { en(k, v, parseRole); }
+  // A real place role ("any" only makes sense for idles).
+  void place(const char* k, Role& v) { role(k, v); if (v == Role::Count) bad(k, "can't be 'any' here"); }
   void stage(const char* k, Stage& v) { en(k, v, parseStage); }
   void act(const char* k, Activity& v) { en(k, v, parseActivity); }
   void mood(const char* k, Mood& v) { en(k, v, parseMood); }
@@ -407,7 +415,10 @@ struct Reader {
   void season(const char* k, SeasonMul& v) {
     if (auto* j = at(k, JsonValue::Type::Array)) {
       if (j->array.size() != 4) { bad(k, "needs 4 numbers"); return; }
-      for (size_t n = 0; n < 4; ++n) v.v[n] = j->array[n].number;
+      for (size_t n = 0; n < 4; ++n) {
+        if (j->array[n].type != JsonValue::Type::Number) { bad(k, "needs 4 numbers"); return; }
+        v.v[n] = j->array[n].number;
+      }
     }
   }
   void checkUnknown() {
@@ -441,6 +452,13 @@ void visit(V& v, Tuning& t) {
   v.f("dayStartHour", t.dayStartHour);
   v.i("restWeekday", t.restWeekday);
   v.f("retireAge", t.retireAge);
+  v.f("wakeConscientiousness", t.wakeConscientiousness);
+  v.f("minAwakeHours", t.minAwakeHours);
+  v.f("minBlockMinutes", t.minBlockMinutes);
+  v.f("travelSlackMinutes", t.travelSlackMinutes);
+  v.f("eventWakeMargin", t.eventWakeMargin);
+  v.f("bedMargin", t.bedMargin);
+  v.f("workWakeMargin", t.workWakeMargin);
   v.f("minFreeHours", t.minFreeHours);
   v.f("travelMinMinutes", t.travelMinMinutes);
   v.f("travelMaxMinutes", t.travelMaxMinutes);
@@ -452,12 +470,17 @@ void visit(V& v, Tuning& t) {
   v.f("sickChance", t.sickChance);
   v.f("sickElderBonus", t.sickElderBonus);
   v.f("sickClinicChance", t.sickClinicChance);
+  v.f("sickClinicHour", t.sickClinicHour);
+  v.f("sickClinicHours", t.sickClinicHours);
   v.f("pregnantClinicChance", t.pregnantClinicChance);
+  v.f("pregnantClinicHour", t.pregnantClinicHour);
+  v.f("pregnantClinicHours", t.pregnantClinicHours);
   v.f("churchHour", t.churchHour);
   v.f("churchHours", t.churchHours);
   v.f("churchBase", t.churchBase);
   v.f("churchElderBonus", t.churchElderBonus);
   v.f("churchGriefBonus", t.churchGriefBonus);
+  v.f("familyDevotion", t.familyDevotion);
   v.f("griefGrieving", t.griefGrieving);
   v.f("griefSad", t.griefSad);
   v.f("griefSimDays", t.griefSimDays);
@@ -465,25 +488,34 @@ void visit(V& v, Tuning& t) {
   v.f("griefFriend", t.griefFriend);
   v.f("sickTired", t.sickTired);
   v.f("happyChance", t.happyChance);
+  v.f("happyMaxRain", t.happyMaxRain);
+  v.f("happyMaxSnow", t.happyMaxSnow);
+  v.f("idleMoodBoost", t.idleMoodBoost);
   v.f("angryFeudChance", t.angryFeudChance);
   v.f("elatedDays", t.elatedDays);
   v.i("maxGroup", t.maxGroup);
   v.f("friendMinScore", t.friendMinScore);
   v.f("joinChance", t.joinChance);
   v.f("partnerShare", t.partnerShare);
+  v.f("friendKinBonus", t.friendKinBonus);
+  v.f("friendJitter", t.friendJitter);
+  v.f("joinWindowMinutes", t.joinWindowMinutes);
+  v.f("eventGapMinutes", t.eventGapMinutes);
+  v.f("eventLatestEndHour", t.eventLatestEndHour);
   v.f("circleBase", t.circleBase);
   v.f("circlePerMember", t.circlePerMember);
+  v.f("circleRingStep", t.circleRingStep);
   v.list("roles", t.roles, [](V& w, RoleHours& h) {
-    w.role("role", h.role); w.f("open", h.open); w.f("close", h.close); w.s("days", h.days);
+    w.place("role", h.role); w.f("open", h.open); w.f("close", h.close); w.s("days", h.days);
     w.f("shiftHours", h.shiftHours); w.f("shiftJitter", h.shiftJitter); w.b("outdoor", h.outdoor);
   });
-  v.list("placeNames", t.placeNames, [](V& w, PlaceName& p) { w.s("name", p.name); w.role("role", p.role); });
+  v.list("placeNames", t.placeNames, [](V& w, PlaceName& p) { w.s("name", p.name); w.place("role", p.role); });
   v.list("rhythms", t.rhythms, [](V& w, StageRhythm& r) {
     w.stage("stage", r.stage); w.f("wake", r.wake); w.f("wakeJitter", r.wakeJitter); w.f("bed", r.bed);
     w.f("bedJitter", r.bedJitter); w.f("restDayLie", r.restDayLie); w.f("walkSpeed", r.walkSpeed);
   });
   v.list("free", t.free, [](V& w, FreeActivity& a) {
-    w.act("act", a.act); w.role("role", a.role); w.stages("stages", a.stages); w.f("weight", a.weight);
+    w.act("act", a.act); w.place("role", a.role); w.stages("stages", a.stages); w.f("weight", a.weight);
     w.f("minHours", a.minHours); w.f("maxHours", a.maxHours); w.f("fromHour", a.fromHour); w.f("toHour", a.toHour);
     w.season("season", a.season); w.f("rainMul", a.rainMul); w.f("snowMul", a.snowMul);
     w.f("sociability", a.sociability); w.f("grief", a.grief); w.f("restDayMul", a.restDayMul); w.b("companion", a.companion);
@@ -544,6 +576,14 @@ bool fromJson(const std::string& text, Tuning& out, std::string& error) {
   r.s("note", ignore);
   visit(r, t);
   r.checkUnknown();
+  if (error.empty()) {
+    if (t.restWeekday < 0 || t.restWeekday > 6) error = "tuning.restWeekday must be 0..6";
+    else if (t.maxGroup < 2) error = "tuning.maxGroup must be at least 2";
+    for (const RoleHours& h : t.roles)
+      if (error.empty() && h.days.size() != 7) error = std::string("tuning.roles: ") + toString(h.role) + " days needs 7 characters";
+    for (const FreeActivity& f : t.free)
+      if (error.empty() && f.maxPerDay < 0) error = "tuning.free: maxPerDay can't be negative";
+  }
   if (!error.empty()) return false;
   out = t;
   return true;

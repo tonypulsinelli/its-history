@@ -75,6 +75,11 @@ static void testTuningFile() {
   CHECK(!fromJson("{ \"maxGrup\": 3 }", back, err) && err.find("maxGrup") != std::string::npos);
   CHECK(!fromJson("{ \"idles\": [ { \"act\": \"Dance\" } ] }", back, err) && err.find("Dance") != std::string::npos);
   CHECK(!fromJson("{ \"maxGroup\": 3", back, err));
+  CHECK(!fromJson("{ \"maxGroup\": 3.5 }", back, err));
+  CHECK(!fromJson("{ \"restWeekday\": 9 }", back, err));
+  CHECK(!fromJson("{ \"roles\": [ { \"role\": \"any\" } ] }", back, err));
+  CHECK(!fromJson("{ \"roles\": [ { \"role\": \"Diner\", \"days\": \"111\" } ] }", back, err));
+  CHECK(!fromJson("{ \"free\": [ { \"season\": [1, 1, \"x\", 1] } ] }", back, err));
   CHECK(fromJson("{ \"maxGroup\": 3 }", back, err) && back.maxGroup == 3 && back.idles.size() == def.idles.size());
 }
 
@@ -128,7 +133,7 @@ static void testDeterminism() {
     h ^= hashTownDay(planDay(x, tu)) + uint64_t(day);
   }
   std::printf("  week hash %016llx\n", (unsigned long long)h);
-  CHECK_MSG(h == 0xd1f8ed99fe3f56b1ull, "the week hash changed: if on purpose, pin the new value here");
+  CHECK_MSG(h == 0xa56ab53b0f2ce76dull, "the week hash changed: if on purpose, pin the new value here");
 }
 
 static void testRoutines() {
@@ -193,6 +198,11 @@ static void testGatheringsAgree() {
           }
           for (const Tie& tie : me.ties) if (tie.other == b.with) CHECK(!tie.feud);
         }
+        if (b.act == Activity::Socialise) {
+          Role r = Role::Street;
+          for (const Place& pl : t.places) if (pl.id == b.place) r = pl.role;
+          if (r == Role::Bar) CHECK_MSG(me.stage == Stage::Adult || me.stage == Stage::Elder, "a teen at the bar");
+        }
         if (b.gathering >= 0) {
           const Gathering& g = d.gatherings[size_t(b.gathering)];
           if (g.act == Activity::Socialise || g.act == Activity::Play || g.act == Activity::Stroll || g.act == Activity::Meal || g.act == Activity::Visit)
@@ -220,13 +230,24 @@ static void testInfantsAreCarried() {
     for (const Person& p : t.people) {
       if (p.stage != Stage::Infant) continue;
       const DayPlan* dp = d.planOf(p.id);
-      for (const Block& b : dp->blocks) {
+      for (size_t k = 0; k < dp->blocks.size(); ++k) {
+        const Block& b = dp->blocks[k];
+        // No teleporting: a change of place goes through a carried walk.
+        if (k > 0 && dp->blocks[k - 1].place != b.place) {
+          Id carer = b.with != kNone ? b.with : dp->blocks[k - 1].with;
+          bool walked = carer != kNone && (whereabouts(d, t, tu, carer, b.start).act == Activity::Travel ||
+                                           whereabouts(d, t, tu, carer, b.start - 1).act == Activity::Travel);
+          CHECK_MSG(walked, "infant " + std::to_string(p.id) + " jumps at " + std::to_string(b.start));
+        }
         if (b.act == Activity::Sleep || b.act == Activity::AtHome) { CHECK(b.place == p.home); continue; }
+        CHECK(b.act == Activity::Carried);
         ++outings;
         CHECK(b.with != kNone);
         Whereabouts me = whereabouts(d, t, tu, p.id, b.start);
         Whereabouts carer = whereabouts(d, t, tu, b.with, b.start);
         CHECK_MSG(me.place == carer.place, "infant " + std::to_string(p.id) + " at " + std::to_string(b.start));
+        CHECK(me.travelAlpha == carer.travelAlpha && me.outdoors == carer.outdoors);
+        CHECK(std::string(me.anim).find("loco_") == std::string::npos); // carried, not crawling across town
       }
     }
   }
@@ -377,6 +398,13 @@ static void testJson() {
   CHECK(v.get("b")->get("c")->string == "x\"y");
   CHECK(!parseJson("{\"a\": }", v, err) && err.find("line 1") != std::string::npos);
   CHECK(!parseJson("[1, 2", v, err));
+  CHECK(!parseJson("[1.2.3]", v, err));
+  CHECK(!parseJson("[-]", v, err));
+  CHECK(!parseJson("[1e]", v, err));
+  CHECK(!parseJson("[\"\\uZZZZ\"]", v, err));
+  CHECK(!parseJson("[\"a\nb\"]", v, err));
+  CHECK(parseJson("[\"\\u00e9\"]", v, err) && v.array[0].string == "\xc3\xa9");
+  CHECK(formatNumber(0.1234567890123) == "0.1234567890123");
   CHECK(formatNumber(0.1) == "0.1" && formatNumber(5) == "5" && formatNumber(-2.25) == "-2.25");
 }
 

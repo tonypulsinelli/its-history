@@ -10,6 +10,7 @@
 #include "ItsHistoryTownsfolk/Tuning.h"
 
 #include <algorithm>
+#include <map>
 
 namespace ihtf {
 namespace fromsim {
@@ -17,6 +18,35 @@ namespace fromsim {
 // Landmarks the sim doesn't model (church, park, bar) get ids from here up;
 // the game maps them to level actors.
 constexpr Id kLandmarkIdBase = 100000;
+
+// Copies the numbers the sim owns into the tuning (call after loading it).
+inline void syncTuning(Tuning& t, const ih::World& w) { t.retireAge = double(w.cfg.population.retireAge); }
+
+// Who each person's partner was most recently (Bond/Wedding facts, cleared by
+// a Breakup). The sim clears Person::partner at a death, so this is how the
+// widowed are found.
+inline std::map<Id, Id> lastPartners(const ih::World& w) {
+  std::map<Id, Id> out;
+  for (const ih::Fact& f : w.facts) {
+    if (f.actors.size() < 2) continue;
+    const Id a = f.actors[0], b = f.actors[1];
+    if (f.kind == ih::FactKind::Bond || f.kind == ih::FactKind::Wedding) {
+      out[a] = b;
+      out[b] = a;
+    } else if (f.kind == ih::FactKind::Breakup) {
+      auto ia = out.find(a);
+      if (ia != out.end() && ia->second == b) out.erase(ia);
+      auto ib = out.find(b);
+      if (ib != out.end() && ib->second == a) out.erase(ib);
+    }
+  }
+  return out;
+}
+
+inline Id partnerAt(const std::map<Id, Id>& partners, Id person) {
+  auto it = partners.find(person);
+  return it == partners.end() ? kNone : it->second;
+}
 
 inline Stage stageOf(ih::LifeStage s) {
   switch (s) {
@@ -61,7 +91,7 @@ inline Id homeOf(const ih::World& w, const ih::Person& p) {
   return w.households[size_t(p.household)].home;
 }
 
-inline Person person(const ih::World& w, const Tuning& t, const ih::Person& p) {
+inline Person person(const ih::World& w, const Tuning& t, const ih::Person& p, const std::map<Id, Id>& partners) {
   Person o;
   o.id = p.id;
   o.stage = stageOf(w.stageOf(p));
@@ -100,7 +130,8 @@ inline Person person(const ih::World& w, const Tuning& t, const ih::Person& p) {
     double days = double(w.today - d.deathDay);
     double fade = 1.0 - days / t.griefSimDays;
     if (fade <= 0.0) continue;
-    double scale = w.closeKin(p.id, m.subject) || p.partner == m.subject ? t.griefKin : t.griefFriend * m.impression;
+    const bool family = w.closeKin(p.id, m.subject) || partnerAt(partners, m.subject) == p.id;
+    double scale = family ? t.griefKin : t.griefFriend * m.impression;
     double g = m.strength * fade * scale;
     if (g > o.grief) { o.grief = g > 1.0 ? 1.0 : g; o.grievingFor = m.subject; }
   }
@@ -108,7 +139,14 @@ inline Person person(const ih::World& w, const Tuning& t, const ih::Person& p) {
 }
 
 // Funerals, weddings and new babies from the sim's facts on days [fromDay, toDay).
-inline std::vector<TownEvent> events(const ih::World& w, const Tuning& t, ih::Day fromDay, ih::Day toDay, Id church) {
+inline bool standing(const ih::World& w, Id building) {
+  if (building == kNone || building >= Id(w.buildings.size())) return building != kNone; // landmarks: the game's call
+  ih::BuildingStage st = w.building(building).stage(w.cfg.buildings.ruinBelow, w.cfg.buildings.emptyLotBelow);
+  return st != ih::BuildingStage::Ruin && st != ih::BuildingStage::EmptyLot;
+}
+
+inline std::vector<TownEvent> events(const ih::World& w, const Tuning& t, ih::Day fromDay, ih::Day toDay, Id church,
+                                     const std::map<Id, Id>& partners) {
   std::vector<TownEvent> out;
   for (size_t k = w.facts.size(); k-- > 0;) {
     const ih::Fact& f = w.facts[k];
@@ -118,10 +156,14 @@ inline std::vector<TownEvent> events(const ih::World& w, const Tuning& t, ih::Da
     TownEvent e;
     e.significance = f.significance;
     if (f.kind == ih::FactKind::Death) {
+      // Every death writes one single-actor Death fact (the obituary). An
+      // accident caused by someone also writes {killer, victim}: skip that one.
+      if (f.actors.size() != 1) continue;
       e.kind = EventKind::Funeral;
       e.place = w.cemetery;
       e.subject = f.actors[0];
-      for (ih::PersonId q : w.living) if (w.closeKin(q, e.subject) || w.person(e.subject).partner == q) e.principals.push_back(q);
+      const Id widowed = partnerAt(partners, e.subject);
+      for (ih::PersonId q : w.living) if (w.closeKin(q, e.subject) || q == widowed) e.principals.push_back(q);
     } else if (f.kind == ih::FactKind::Wedding) {
       e.kind = EventKind::Wedding;
       e.place = church != kNone ? church : w.townHall;
@@ -134,16 +176,17 @@ inline std::vector<TownEvent> events(const ih::World& w, const Tuning& t, ih::Da
     } else {
       continue;
     }
-    if (e.place == kNone) continue;
+    if (e.place == kNone || !standing(w, e.place)) continue;
     const EventTuning* et = t.eventFor(e.kind);
     if (!et) continue;
     e.startMin = t.planMinute(et->startHour);
     e.durationMin = int(et->hours * 60.0 + 0.5);
     // One event of a kind per time slot: stagger later ones by their own length.
+    // (Facts are walked newest first here; the order is reversed at the end.)
     int same = 0;
     for (const TownEvent& x : out) same += x.kind == e.kind ? 1 : 0;
-    e.startMin += same * (e.durationMin + 15);
-    if (e.startMin + e.durationMin > kMinutesPerDay - 120) continue;
+    e.startMin += same * (e.durationMin + int(t.eventGapMinutes + 0.5));
+    if (e.startMin + e.durationMin > t.planMinute(t.eventLatestEndHour - 1.0 / 60.0) + 1) continue;
     out.push_back(e);
   }
   std::reverse(out.begin(), out.end());
@@ -156,9 +199,10 @@ inline Town town(const ih::World& w, const Tuning& t, const Calendar& cal, const
   out.cal = cal;
   out.places = places(w, t, landmarks);
   Id church = kNone;
-  for (const Place& l : landmarks) if (l.role == Role::Church) church = l.id;
-  for (ih::PersonId id : w.living) out.people.push_back(person(w, t, w.person(id)));
-  out.events = events(w, t, eventsFrom, eventsTo, church);
+  for (const Place& l : landmarks) if (l.role == Role::Church && l.standing && (church == kNone || l.id < church)) church = l.id;
+  const std::map<Id, Id> partners = lastPartners(w);
+  for (ih::PersonId id : w.living) out.people.push_back(person(w, t, w.person(id), partners));
+  out.events = events(w, t, eventsFrom, eventsTo, church, partners);
   return out;
 }
 

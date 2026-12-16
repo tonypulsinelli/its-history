@@ -67,14 +67,25 @@ int roundTo5(double minutes) { return int(minutes / 5.0 + 0.5) * 5; }
 
 bool overlaps(const Block& b, int s, int e) { return b.start < e && s < b.end; }
 
+bool clashes(const Sched& s, int a, int b) {
+  for (const Block& k : s.blocks) if (overlaps(k, a, b)) return true;
+  return false;
+}
+
 bool isFree(const Sched& s, int a, int b) {
   if (a < s.wake || b > s.bed || a >= b) return false;
-  for (const Block& k : s.blocks) if (overlaps(k, a, b)) return false;
-  return true;
+  return !clashes(s, a, b);
+}
+
+int minutes(double hours) { return int(hours * 60.0 + 0.5); }
+
+// Blocks by start, ties by end, so every standard library orders them alike.
+void sortBlocks(std::vector<Block>& v) {
+  std::sort(v.begin(), v.end(), [](const Block& x, const Block& y) { return x.start != y.start ? x.start < y.start : x.end < y.end; });
 }
 
 // Add a block, keeping only the parts that don't collide with what's already there.
-void addAround(Sched& s, Block b) {
+void addAround(Sched& s, Block b, int minBlock) {
   std::vector<Block> parts{b};
   for (const Block& k : s.blocks) {
     std::vector<Block> next;
@@ -85,7 +96,7 @@ void addAround(Sched& s, Block b) {
     }
     parts.swap(next);
   }
-  for (const Block& part : parts) if (part.end - part.start >= 15) s.blocks.push_back(part);
+  for (const Block& part : parts) if (part.end - part.start >= minBlock) s.blocks.push_back(part);
 }
 
 bool openOn(const RoleHours* h, int weekday) {
@@ -161,12 +172,12 @@ void planSleep(Ctx& c, Sched& s) {
   Roll roll(p.seed, uint64_t(c.town.cal.dayIndex), kSaltWake);
   double wj = roll.signedNext();
   double bj = roll.signedNext();
-  double wake = r.wake + wj * r.wakeJitter - (p.conscientiousness - 0.5) * 0.6;
+  double wake = r.wake + wj * r.wakeJitter - (p.conscientiousness - 0.5) * c.t.wakeConscientiousness;
   if (c.restDay) wake += r.restDayLie;
   double bed = r.bed + bj * r.bedJitter;
   s.wake = std::max(0, c.t.planMinute(wake));
   int b = int(bed * 60.0 + 0.5) - int(c.t.dayStartHour * 60.0 + 0.5);
-  s.bed = std::min(kMinutesPerDay, std::max(s.wake + 120, b));
+  s.bed = std::min(kMinutesPerDay, std::max(s.wake + minutes(c.t.minAwakeHours), b));
 }
 
 void planSickness(Ctx& c, Sched& s) {
@@ -181,9 +192,9 @@ void planSickness(Ctx& c, Sched& s) {
   if (go >= c.t.sickClinicChance) return;
   Id clinic = pickPlace(c, Role::Clinic, s);
   if (clinic == kNone) return;
-  int start = std::max(s.wake + 60, c.t.planMinute(9.0));
+  int start = std::max(s.wake + minutes(c.t.eventWakeMargin), c.t.planMinute(c.t.sickClinicHour));
   Block b;
-  b.start = start; b.end = start + 60; b.act = Activity::Clinic; b.place = clinic;
+  b.start = start; b.end = start + minutes(c.t.sickClinicHours); b.act = Activity::Clinic; b.place = clinic;
   if (isFree(s, b.start, b.end) && openAt(c, Role::Clinic, b.start, b.end)) s.blocks.push_back(b);
 }
 
@@ -222,9 +233,10 @@ void planEvents(Ctx& c, Sched& s) {
       case EventKind::Birth: b.act = principal ? Activity::AtHome : Activity::Visit; break;
       default: b.act = Activity::Socialise; break;
     }
-    if (b.start < s.wake) s.wake = std::max(0, b.start - 60);
-    if (b.end > s.bed) s.bed = std::min(kMinutesPerDay, b.end + 30);
-    if (!isFree(s, b.start, b.end)) continue;
+    if (b.end > kMinutesPerDay || clashes(s, b.start, b.end)) continue;
+    // Up early or late for it.
+    if (b.start < s.wake) s.wake = std::max(0, b.start - minutes(c.t.eventWakeMargin));
+    if (b.end > s.bed) s.bed = std::min(kMinutesPerDay, b.end + minutes(c.t.bedMargin));
     b.gathering = gatheringFor(c, b.act == Activity::AtHome ? Activity::Visit : b.act, ev.place, b.start, b.end);
     joinGathering(c, b.gathering, p.id);
     s.blocks.push_back(b);
@@ -245,34 +257,36 @@ void planWork(Ctx& c, Sched& s) {
   double startHour = h->open + (pupil ? 0.0 : j * h->shiftJitter);
   // Not planMinute: a shift starting before the day does (an early diner cook) is clamped, not wrapped.
   int start = int(startHour * 60.0 + 0.5) - int(c.t.dayStartHour * 60.0 + 0.5);
-  start = std::max(0, std::min(kMinutesPerDay - 60, start));
   int len = roundTo5(h->shiftHours * 60.0);
   Block b;
-  b.start = start;
+  b.start = std::max(0, start); // an early shift is trimmed to the day, not moved
   b.end = std::min(kMinutesPerDay, start + len);
+  if (b.end - b.start < minutes(c.t.minBlockMinutes / 60.0)) return;
   b.act = pupil ? Activity::School : Activity::Work;
   b.place = p.work;
   // Get up in time for it; stay up after a late shift.
   int walk = travelMinutes(c.town, c.t, s.home, p.work, p.stage);
-  if (b.start - walk - 40 < s.wake) s.wake = std::max(0, b.start - walk - 40);
-  if (b.end + walk + 30 > s.bed) s.bed = std::min(kMinutesPerDay, b.end + walk + 30);
+  const int up = minutes(c.t.workWakeMargin), late = minutes(c.t.bedMargin);
+  if (b.start - walk - up < s.wake) s.wake = std::max(0, b.start - walk - up);
+  if (b.end + walk + late > s.bed) s.bed = std::min(kMinutesPerDay, b.end + walk + late);
   // Lunch out on a long day shift.
   double lunch = roll.next();
   int ls = c.t.planMinute(c.t.lunchHour), le = ls + roundTo5(c.t.lunchHours * 60.0);
   Id diner = pickPlace(c, Role::Diner, s);
   if (!pupil && w->role != Role::Diner && len >= 360 && lunch < c.t.lunchOutChance && diner != kNone &&
-      b.start < ls - 60 && b.end > le + 60) {
+      b.start + 120 <= ls && b.end >= le + 120) { // at least two hours of work either side
     Block m;
     m.start = ls; m.end = le; m.act = Activity::Meal; m.place = diner;
     Block a = b, z = b;
     a.end = ls;
     z.start = le;
-    addAround(s, a);
+    const int mb = minutes(c.t.minBlockMinutes / 60.0);
+    addAround(s, a, mb);
     if (isFree(s, m.start, m.end)) s.blocks.push_back(m);
-    addAround(s, z);
+    addAround(s, z, mb);
     return;
   }
-  addAround(s, b);
+  addAround(s, b, minutes(c.t.minBlockMinutes / 60.0));
 }
 
 void planWorship(Ctx& c, Sched& s) {
@@ -283,7 +297,7 @@ void planWorship(Ctx& c, Sched& s) {
   // Families go together: devotion is mostly the household's, a little the person's.
   double family = unitOf(hash3(uint64_t(int64_t(s.home)) + 7u, 0, kSaltFamily));
   double own = unitOf(hash3(p.seed, 0, kSaltDevotion));
-  double devotion = family * 0.6 + own * 0.4;
+  double devotion = family * c.t.familyDevotion + own * (1.0 - c.t.familyDevotion);
   double chance = c.t.churchBase + (p.stage == Stage::Elder ? c.t.churchElderBonus : 0.0) + p.grief * c.t.churchGriefBonus;
   if (devotion >= chance) return;
   Block b;
@@ -305,8 +319,8 @@ void planPregnancy(Ctx& c, Sched& s) {
   Id clinic = pickPlace(c, Role::Clinic, s);
   if (clinic == kNone) return;
   Block b;
-  b.start = c.t.planMinute(14.0);
-  b.end = b.start + 45;
+  b.start = c.t.planMinute(c.t.pregnantClinicHour);
+  b.end = b.start + minutes(c.t.pregnantClinicHours);
   b.act = Activity::Clinic;
   b.place = clinic;
   if (isFree(s, b.start, b.end) && openAt(c, Role::Clinic, b.start, b.end)) s.blocks.push_back(b);
@@ -340,27 +354,43 @@ Id pickFriend(Ctx& c, const Sched& s, const FreeActivity& f, int a, int b, Roll&
     bool kidP = p.stage == Stage::Child, kidO = o->p->stage == Stage::Child;
     if (kidP != kidO) continue;
     if (!isFree(*o, a, b)) continue;
-    double score = t.affinity * t.familiarity + (t.kin ? 0.15 : 0.0);
+    double score = t.affinity * t.familiarity + (t.kin ? c.t.friendKinBonus : 0.0);
     if (score < c.t.friendMinScore) continue;
-    if (t.other == p.partner && preferPartner < c.t.partnerShare) score += 10.0;
     double jitter = unitOf(hash3(p.seed, uint64_t(t.other) * 131u + uint64_t(c.town.cal.dayIndex), kSaltFriend));
-    score += jitter * 0.1;
-    if (best == kNone || score > bestScore) { best = t.other; bestScore = score; }
+    score += jitter * c.t.friendJitter;
+    // Partners go first on most days, whatever the scores.
+    bool first = t.other == p.partner && preferPartner < c.t.partnerShare;
+    bool bestFirst = best != kNone && best == p.partner && preferPartner < c.t.partnerShare;
+    if (best == kNone || (first && !bestFirst) || (first == bestFirst && score > bestScore)) { best = t.other; bestScore = score; }
   }
   return best;
 }
 
 // Friends already out somewhere this person could join: for as long as the
 // friend is actually there.
-bool tryJoin(Ctx& c, Sched& s, int a, int b, Roll& roll) {
+// The free activity a gathering counts as, if this person may do it now.
+int eligibleAs(const Ctx& c, const Gathering& x, const Person& p, const std::vector<int>& picks) {
+  const Role role = c.roleOf(x.place);
+  for (size_t k = 0; k < c.t.free.size(); ++k) {
+    const FreeActivity& f = c.t.free[k];
+    if (f.act != x.act || f.role != role || !(f.stages & stageBit(p.stage)) || picks[k] >= f.maxPerDay) continue;
+    return int(k);
+  }
+  return -1;
+}
+
+bool tryJoin(Ctx& c, Sched& s, int a, int b, Roll& roll, std::vector<int>& picks) {
   const Person& p = *s.p;
   double r = roll.next();
   if (r >= c.t.joinChance) return false;
+  const int window = minutes(c.t.joinWindowMinutes / 60.0);
   for (size_t g = 0; g < c.gatherings.size(); ++g) {
     const Gathering& x = c.gatherings[g];
     if (x.act != Activity::Socialise && x.act != Activity::Play && x.act != Activity::Stroll && x.act != Activity::Meal) continue;
     if (int(x.members.size()) >= c.t.maxGroup) continue;
-    if (x.start > a + 30 || x.end < a + 30) continue;
+    if (x.start > a + window || x.end < a + window) continue;
+    const int as = eligibleAs(c, x, p, picks);
+    if (as < 0) continue;
     bool enemyThere = false;
     Id friendId = kNone;
     int fs = 0, fe = 0;
@@ -377,13 +407,14 @@ bool tryJoin(Ctx& c, Sched& s, int a, int b, Roll& roll) {
     }
     if (friendId == kNone || enemyThere) continue;
     int js = std::max(a, fs), je = std::min(b, fe);
-    if (je - js < 30 || js > a + 30 || !isFree(s, js, je)) continue;
+    if (je - js < window || js > a + window || !isFree(s, js, je)) continue;
     if (c.roleOf(x.place) != Role::Street && !openAt(c, c.roleOf(x.place), js, je)) continue;
     Block k;
     k.start = js; k.end = je; k.act = x.act; k.place = x.place; k.gathering = int(g);
     k.with = friendId;
     joinGathering(c, int(g), p.id);
     s.blocks.push_back(k);
+    ++picks[size_t(as)];
     return true;
   }
   return false;
@@ -395,7 +426,7 @@ void planFree(Ctx& c, Sched& s) {
   const int minFree = roundTo5(c.t.minFreeHours * 60.0);
   // Free stretches between commitments.
   std::vector<Block> sorted = s.blocks;
-  std::sort(sorted.begin(), sorted.end(), [](const Block& x, const Block& y) { return x.start < y.start; });
+  sortBlocks(sorted);
   std::vector<std::pair<int, int>> gaps;
   int cur = s.wake;
   for (const Block& b : sorted) {
@@ -411,7 +442,7 @@ void planFree(Ctx& c, Sched& s) {
     const int end = gap.second;
     // Leave a margin to walk to whatever comes next.
     while (end - t >= minFree) {
-      if (tryJoin(c, s, t, end, roll)) {
+      if (tryJoin(c, s, t, end, roll, picks)) {
         int last = t;
         for (const Block& b : s.blocks) if (b.start >= t && b.start < end) last = std::max(last, b.end);
         t = last;
@@ -494,7 +525,7 @@ void planFree(Ctx& c, Sched& s) {
 void fillAndTravel(Ctx& c, Sched& s) {
   const Person& p = *s.p;
   std::vector<Block>& v = s.blocks;
-  std::sort(v.begin(), v.end(), [](const Block& x, const Block& y) { return x.start < y.start; });
+  sortBlocks(v);
   std::vector<Block> out;
   auto homeBlock = [&](int a, int b, Activity act) {
     Block h; h.start = a; h.end = b; h.act = act; h.place = s.home;
@@ -525,8 +556,12 @@ void fillAndTravel(Ctx& c, Sched& s) {
       if (move) {
         int m = travelMinutes(c.town, c.t, a, b, p.stage);
         if (prev.place == kNone || next.place == kNone) m = int(c.t.travelMinMinutes + 0.5) + (a == b ? 0 : m / 2);
-        int fromPrev = std::min(m, std::max(0, prev.end - prev.start - 10));
-        int fromNext = std::min(m - fromPrev, std::max(0, next.end - next.start - 10));
+        const int slack = minutes(c.t.travelSlackMinutes / 60.0);
+        int fromPrev = std::min(m, std::max(0, prev.end - prev.start - slack));
+        int fromNext = std::min(m - fromPrev, std::max(0, next.end - next.start - slack));
+        // Short stretches on both sides: eat into them rather than walk too fast.
+        if (fromPrev + fromNext < m) fromPrev += std::min(m - fromPrev - fromNext, std::max(0, prev.end - prev.start - fromPrev - 1));
+        if (fromPrev + fromNext < m) fromNext += std::min(m - fromPrev - fromNext, std::max(0, next.end - next.start - fromNext - 1));
         if (fromPrev + fromNext > 0) {
           Block tr;
           tr.act = Activity::Travel;
@@ -561,7 +596,9 @@ void fillAndTravel(Ctx& c, Sched& s) {
   s.blocks.swap(merged);
 }
 
-// Infants go where a parent at home goes, carried.
+// Infants go out with a parent: from the moment the parent leaves home for
+// anything but work or school, until they're home again (or reach work, when
+// the baby was dropped at home first: a lunch from work goes without them).
 void carryInfant(Ctx& c, Sched& s) {
   const Person& p = *s.p;
   Id carers[2] = {kNone, kNone};
@@ -572,32 +609,32 @@ void carryInfant(Ctx& c, Sched& s) {
     if (o && grown(o->p->stage) && o->home == s.home && !o->p->player) carers[n++] = t.other;
   }
   if (n == 0) return;
-  // The first carer (lowest id with this infant's seed deciding) whose outing it is.
-  Sched* carer = c.sched(carers[unitOf(hash3(p.seed, uint64_t(c.town.cal.dayIndex), kSaltFamily)) < 0.5 || n == 1 ? 0 : 1]);
+  const bool second = n == 2 && unitOf(hash3(p.seed, uint64_t(c.town.cal.dayIndex), kSaltFamily)) >= 0.5;
+  Sched* carer = c.sched(carers[second ? 1 : 0]);
   if (!carer) return;
+  const Id work = carer->p->work;
   std::vector<Block> mine;
+  bool along = false;
   for (const Block& b : carer->blocks) {
+    if (b.act == Activity::Travel && b.from == carer->home && b.place != work) along = true;
+    if (b.act == Activity::Work || b.act == Activity::School || (b.act != Activity::Travel && b.place == carer->home)) along = false;
+    if (b.act == Activity::Travel && work != kNone && b.place == work) along = false; // the baby stays home
     Block k;
     k.start = b.start; k.end = b.end;
-    bool out = b.act != Activity::Work && b.act != Activity::School && b.place != s.home &&
-               !(b.act == Activity::Sleep || b.act == Activity::AtHome);
-    bool travel = b.act == Activity::Travel && b.place != carer->p->work && b.from != carer->p->work;
-    if ((out && b.act != Activity::Travel) || travel) {
+    if (along) {
       k.act = Activity::Carried; k.place = b.place; k.from = b.from; k.with = carer->p->id; k.gathering = b.gathering;
-      if (b.act == Activity::Travel) { k.act = Activity::Travel; }
-      k.with = carer->p->id;
     } else {
-      k.act = (b.start < s.wake || b.start >= s.bed) ? Activity::Sleep : Activity::AtHome;
+      k.act = (b.end <= s.wake || b.start >= s.bed) ? Activity::Sleep : Activity::AtHome;
       k.place = s.home;
     }
+    if (b.act == Activity::Travel && b.place == carer->home) along = false; // home again after this walk
     mine.push_back(k);
   }
-  // Merge.
   std::vector<Block> merged;
   for (const Block& b : mine) {
     if (!merged.empty()) {
       Block& m = merged.back();
-      if (m.act == b.act && m.place == b.place && m.with == b.with && m.gathering == b.gathering) { m.end = b.end; continue; }
+      if (m.act == b.act && m.place == b.place && m.from == b.from && m.with == b.with && m.gathering == b.gathering) { m.end = b.end; continue; }
     }
     merged.push_back(b);
   }

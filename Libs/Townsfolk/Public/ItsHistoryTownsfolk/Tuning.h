@@ -117,7 +117,14 @@ struct Tuning {
   // --- the day ---------------------------------------------------------
   double dayStartHour = 5.0;   // the slice's visual day starts at 5 AM
   int restWeekday = 6;         // the day off (church, no school)
-  double retireAge = 65.0;     // the sim's retireAge
+  double retireAge = 65.0;     // the sim's retireAge (fromsim::syncTuning copies it)
+  double wakeConscientiousness = 0.6; // hours earlier, most to least conscientious
+  double minAwakeHours = 2.0;
+  double minBlockMinutes = 15.0;   // shorter scraps of a commitment are dropped
+  double travelSlackMinutes = 10.0; // a stretch keeps this much when walking time is carved from it
+  double eventWakeMargin = 1.0;    // hours up before an early event
+  double bedMargin = 0.5;          // hours up after a late event or shift
+  double workWakeMargin = 0.67;    // hours up before leaving for work
   double minFreeHours = 0.4;   // shorter gaps stay at home
   double travelMinMinutes = 2.0, travelMaxMinutes = 25.0;
   double idleSliceMinutes = 12.0; // idle anims change this often
@@ -134,13 +141,16 @@ struct Tuning {
   double sickChance = 0.02;      // per day, times (0.5 + frailty), times (1 + elder bonus)
   double sickElderBonus = 1.0;
   double sickClinicChance = 0.5; // the sick go to the clinic rather than stay in bed
+  double sickClinicHour = 9.0, sickClinicHours = 1.0;
   double pregnantClinicChance = 0.15;
+  double pregnantClinicHour = 14.0, pregnantClinicHours = 0.75;
 
   // --- worship ---------------------------------------------------------
   double churchHour = 10.0, churchHours = 1.25;
   double churchBase = 0.3;       // chance on the rest day, by a stable per-person devotion
   double churchElderBonus = 0.3;
   double churchGriefBonus = 0.3;
+  double familyDevotion = 0.6;   // how much of devotion is the household's (the rest is the person's)
 
   // --- grief and moods -------------------------------------------------
   double griefGrieving = 0.45;   // grief at or above this: the Grieving mood
@@ -150,6 +160,8 @@ struct Tuning {
   double griefFriend = 0.7;
   double sickTired = 1.0;        // the sick are Tired
   double happyChance = 0.25;     // on a fine rest day, times sociability * 2
+  double happyMaxRain = 0.3, happyMaxSnow = 0.5; // a fine day
+  double idleMoodBoost = 2.0;    // mood-specific idles weigh this much more when they match
   double angryFeudChance = 0.5;  // when a feud enemy shares a gathering
   double elatedDays = 1.0;       // principals of a wedding or birth are Elated that day
 
@@ -158,9 +170,14 @@ struct Tuning {
   double friendMinScore = 0.12;  // affinity * familiarity to invite a friend
   double joinChance = 0.55;      // to join a friend already out
   double partnerShare = 0.6;     // free time spent with a partner, when both are free
+  double friendKinBonus = 0.15;  // added to a relative's friend score
+  double friendJitter = 0.1;     // random spread on friend scores
+  double joinWindowMinutes = 30.0; // join friends already out if they started this recently
 
   // --- events ----------------------------------------------------------
   std::vector<EventTuning> events;
+  double eventGapMinutes = 15.0;  // two events of a kind on one day: the second starts after the first, plus this
+  double eventLatestEndHour = 24.0; // later ones are dropped
 
   // --- animation -------------------------------------------------------
   std::vector<IdleAnim> idles;
@@ -170,6 +187,7 @@ struct Tuning {
   // --- formation (conversation circles) --------------------------------
   double circleBase = 0.55;      // metres for a pair
   double circlePerMember = 0.15;
+  double circleRingStep = 0.9;   // metres between rings of a big group
 
   static Tuning defaults();
 

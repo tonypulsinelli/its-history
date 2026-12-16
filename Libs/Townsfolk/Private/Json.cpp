@@ -63,7 +63,14 @@ struct Parser {
           case 'f': out += '\f'; break;
           case 'u': {
             if (i + 4 > s.size()) return fail("bad \\u escape");
-            unsigned cp = unsigned(std::strtoul(s.substr(i, 4).c_str(), nullptr, 16));
+            unsigned cp = 0;
+            for (int h = 0; h < 4; ++h) {
+              char x = s[i + size_t(h)];
+              unsigned d = (x >= '0' && x <= '9') ? unsigned(x - '0') : (x >= 'a' && x <= 'f') ? unsigned(x - 'a' + 10)
+                           : (x >= 'A' && x <= 'F') ? unsigned(x - 'A' + 10) : 99u;
+              if (d > 15) return fail("bad \\u escape");
+              cp = cp * 16 + d;
+            }
             i += 4;
             // UTF-8 encode (basic plane only; the tuning file is ASCII).
             if (cp < 0x80) out += char(cp);
@@ -73,6 +80,8 @@ struct Parser {
           }
           default: return fail("bad escape");
         }
+      } else if ((unsigned char)c < 0x20) {
+        return fail("control character in a string");
       } else {
         out += c;
       }
@@ -130,7 +139,10 @@ struct Parser {
       while (i < s.size() && ((s[i] >= '0' && s[i] <= '9') || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) ++i;
       v.type = JsonValue::Type::Number;
       // strtod is correctly rounded on every C runtime we ship with.
-      v.number = std::strtod(s.substr(b, i - b).c_str(), nullptr);
+      const std::string num = s.substr(b, i - b);
+      char* endp = nullptr;
+      v.number = std::strtod(num.c_str(), &endp);
+      if (num == "-" || endp != num.c_str() + num.size()) return fail("bad number");
       return true;
     }
     return fail("unexpected character");
@@ -153,7 +165,11 @@ std::string formatNumber(double v) {
   if (v > -1e15 && v < 1e15 && v == double(static_cast<long long>(v))) {
     std::snprintf(buf, sizeof buf, "%lld", (long long)v);
   } else {
-    std::snprintf(buf, sizeof buf, "%.10g", v);
+    // Short when it round-trips (the defaults), exact when it doesn't (hand-tuned values).
+    for (int digits = 10; digits <= 17; ++digits) {
+      std::snprintf(buf, sizeof buf, "%.*g", digits, v);
+      if (std::strtod(buf, nullptr) == v) break;
+    }
   }
   return buf;
 }
