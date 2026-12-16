@@ -771,7 +771,7 @@ FIHMoodView UIHGameplaySubsystem::GetMood() const
 	V.Mood = float(S.Needs.mood(S.Cfg));
 	V.Band = EIHMoodBand(uint8(S.Needs.band(S.Cfg)));
 	V.Modifier = float(S.Needs.modifier(S.Cfg));
-	V.MostUrgent = EIHNeed(uint8(S.Needs.mostUrgent(S.Cfg)));
+	V.MostUrgent = EIHGplNeed(uint8(S.Needs.mostUrgent(S.Cfg)));
 	for (const ihg::ActiveMoodlet& M : S.Needs.moodlets())
 	{
 		FIHMoodletView L;

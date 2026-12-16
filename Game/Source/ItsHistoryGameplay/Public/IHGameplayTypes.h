@@ -10,7 +10,7 @@
 
 // Same order as ihg::Need and ih::ui::NeedKind.
 UENUM(BlueprintType)
-enum class EIHNeed : uint8 { Hunger, Energy, Hygiene, Social, Fun, Purpose };
+enum class EIHGplNeed : uint8 { Hunger, Energy, Hygiene, Social, Fun, Purpose };
 
 UENUM(BlueprintType)
 enum class EIHMoodBand : uint8 { Miserable, Low, Okay, Good, Glowing };
@@ -43,13 +43,13 @@ USTRUCT(BlueprintType)
 struct ITSHISTORYGAMEPLAY_API FIHMoodView
 {
 	GENERATED_BODY()
-	// Six values 0..1 in EIHNeed order (feed the UI's NeedsInput as is).
+	// Six values 0..1 in EIHGplNeed order (feed the UI's NeedsInput as is).
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") TArray<float> Needs;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") TArray<bool> Critical;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float Mood = 0.f; // -1..1
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHMoodBand Band = EIHMoodBand::Okay;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float Modifier = 0.f;
-	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHNeed MostUrgent = EIHNeed::Hunger;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHGplNeed MostUrgent = EIHGplNeed::Hunger;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") TArray<FIHMoodletView> Moodlets;
 };
 
