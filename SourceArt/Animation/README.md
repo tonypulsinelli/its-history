@@ -58,6 +58,7 @@ ctest --test-dir build/anim
 python3 SourceArt/Animation/Tools/build_sources.py
 python3 -I SourceArt/Animation/Tools/tests/test_editor_manifest.py
 python3 -I SourceArt/Animation/Tools/tests/test_mixamo.py
+python3 -I SourceArt/Animation/Tools/tests/test_mm.py
 ```
 
 The Unreal scripts are **untested in UE** until the PC runner logs a pass.
