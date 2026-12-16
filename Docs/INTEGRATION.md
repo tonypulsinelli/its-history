@@ -92,9 +92,58 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
   yet), `Season` (0 spring .. 4, from the sim week), `Upkeep` (town average
   condition / 100, `UIHSimSubsystem::GetTownUpkeep`) and `EchoActive` (0/1)
   every frame. Missing asset = nothing written.
-- Street dressing (lamps, trees, roads) is placeholder in
-  `AIHTownDirector::BuildGround`; a Wren Street sub-level from World art
-  replaces it (card needed: SLC-04).
+- **Building kit:** `Game/Scripts/ith_slice_kit.py` (runner `run_script`)
+  writes `/Game/ItsHistory/Slice/DA_ITH_BuildingKit` from every
+  `/Game/ItsHistory/World/Buildings/BP_ITH_*` Blueprint (House variants by
+  `BP_ITH_House*`, kinds and workplaces through `Data/World/kit.json`
+  `assembly.sim_kind_to_recipe`). `DefaultGame.ini` names that asset. Re-run it
+  whenever World art adds a building; a kind with no Blueprint stays placeholder.
+- Streets: with Town's road graph loaded (`Data/Town/roads.json`) the director
+  draws every edge's shape (asphalt, sidewalks, centre dashes, lamps and street
+  trees alternating every 17 m; real lights only within 1.5x
+  `NeighbourhoodRadius` of Wren Street; log `IH_ROADS`). Without it the old
+  placeholder rows are built. Meshes are still engine primitives.
+- Camera: while following at under 40 m the spring arm probes `ECC_Camera` from 150 cm above the focus, so roofs
+  and hills pull the lens in. Characters ignore the Camera channel.
+
+### Town (layout and terrain)
+- `Game/Source/ItsHistoryTown` (Town studio): `UIHTownLayout` reads
+  `Data/Town/*.json`. `AIHTownDirector::LotTransform` asks
+  `FindLot(Building name)` first and falls back to its own rows. Wren Street's
+  centre line is world Y=0 along +X (lots from 700 cm off it, X ±8500).
+- Terrain: if `/Game/ItsHistory/Town/Levels/L_Town_Terrain` exists (built by
+  Town's `ith_town_terrain` script), the director streams it at the origin on
+  BeginPlay (log `IH_TERRAIN`) and drops the flat placeholder meadow.
+- Overview: `AIHTownDirector::GetOverviewView` uses Town's camera for Wren
+  Street's district (`levels.json` anchor/height/pitch), distance scaled by
+  `OverviewLensScale` (2.4, for our 40 degree lens); without a layout it frames
+  the placed lots within `NeighbourhoodRadius` (12000 cm). Shots log `IH_OVERVIEW`.
+- Data staging: `ItsHistory.Build.cs` copies `Data/Narrative`, `Data/Town` and
+  `Data/Gameplay` JSON and `Data/Build` JSON/CSV into `Content/ItsHistory/Core/Data/<Studio>/` (NonUFS) on
+  every build; that folder is gitignored.
+
+### Pace (Gameplay)
+- `UIHSimSubsystem::SetPaceScale(float)` (0.1..16, log `IH_PACE`) multiplies sim
+  time per real second at every speed; Gameplay passes `pacing.normalScale`.
+  `GetSecondsPerSimDay()` reports the scaled value; `GetPaceScale()` reads it.
+
+### People in the street (NPC life)
+- `IHWhereabouts.h` (ItsHistorySim): `FIHWhereaboutsHooks::Provider` answers
+  where a person is (`FIHWhereabouts`: outdoors, place / from-place, travel
+  alpha, enters place, walk speed, gathering id/slot/size, anim and face ids,
+  landmark location, priority). Landmark places are ids from
+  `FIHWhereabouts::LandmarkIdBase` (100000). Without a provider, or when it
+  returns false, the director's simple agenda runs.
+- `FIHWhereaboutsHooks::ReactionProvider` is asked once per approach when the
+  player comes within `ReactionRadiusCm` (600) of a visible NPC; the character
+  gets `ReactToPlayer(FIHReaction)` (look, approach, keep away, anim/face).
+- The director publishes `FIHWhereaboutsHooks::DoorOf` / `LotOf` while it runs.
+- Visibility cap stays 70 people; `FIHWhereabouts::Priority` adds to the
+  director's own priority (focus, echo, family).
+- `AIHCharacter::ActivityAnim` / `ActivityFace` carry the anim ids for the
+  anim BP (`SetActivity`).
+- The NPC module sets the hooks in `StartupModule` and clears them in
+  `ShutdownModule`; it never edits `IHTownDirector`.
 
 ### Characters
 - Subclass **`AIHCharacter`** (an `ACharacter`; no AI controller, the

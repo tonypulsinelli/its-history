@@ -5,8 +5,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <chrono>
 #include <fstream>
+#include <limits>
 #include <sstream>
 
 using namespace ih;
@@ -284,7 +286,8 @@ static void setUpPregnancy(Fixture& f, int daysToBirth, PersonId& mother) {
 
 TEST_CASE(your_own_father_loop_is_guaranteed_on_the_birth_day) {
   SimConfig cfg;
-  cfg.health.playerRiskDeathChance = 1.0; // the risk always goes wrong, for the test
+  cfg.health.deathChanceAtFullDanger = 1.0; // the risk always goes wrong, for the test
+  cfg.health.plainRiskDanger = 1.0;
   Fixture f(21, cfg);
   PersonId mother;
   setUpPregnancy(f, 1, mother);
@@ -529,16 +532,26 @@ TEST_CASE(your_own_mother_holds_for_a_real_death_in_childbirth) {
   CHECK(f.me().mother == mum);
 }
 
-TEST_CASE(taking_a_risk_is_once_a_day_and_the_sims_call) {
+TEST_CASE(taking_a_risk_has_a_seasons_cooldown_and_is_the_sims_call) {
   SimConfig cfg;
-  cfg.health.playerRiskDeathChance = 0.0;
+  cfg.health.plainRiskDanger = 0.0; // harmless
   Fixture f(5, cfg);
-  CHECK(!f.sim.player().takeRisk("Swam the quarry"));
-  f.w().cfg.health.playerRiskDeathChance = 1.0;
-  CHECK(!f.sim.player().takeRisk("Swam the quarry")); // already took one today
+  f.makeAdult(Sex::Male, 20);
+  PlayerApi& api = f.sim.player();
+  CHECK(api.riskCooldownDaysLeft() == 0);
+  CHECK(!api.takeRisk("Swam the quarry"));
+  CHECK(api.riskCooldownDaysLeft() == cfg.health.riskCooldownDays);
+  f.w().cfg.health.plainRiskDanger = 1.0;
+  f.w().cfg.health.deathChanceAtFullDanger = 1.0;
+  CHECK(!api.takeRisk("Swam the quarry")); // cooling down
+  CHECK(!api.takeRisk("Swam the quarry", 1.0)); // either overload
+  for (int d = 0; d < cfg.health.riskCooldownDays - 1; ++d) f.sim.stepDay();
+  CHECK(api.riskCooldownDaysLeft() == 1);
+  CHECK(!api.takeRisk("Swam the quarry"));
   CHECK(f.sim.player().alive());
   f.sim.stepDay();
-  CHECK(f.sim.player().takeRisk("Swam the quarry"));
+  CHECK(api.riskCooldownDaysLeft() == 0);
+  CHECK(api.takeRisk("Swam the quarry"));
   CHECK(!f.sim.player().alive());
 }
 
@@ -1142,6 +1155,110 @@ TEST_CASE(a_save_with_impossible_ids_is_refused) {
   CHECK(!b.load(a.save(), err));
 }
 
+// ---- Gameplay levers (SIM-10..13) ----------------------------------------------
+
+namespace {
+// Give the player a job directly (the yearly job market is slow and full).
+void hirePlayer(Fixture& f) {
+  f.me().education = 0.7;
+  for (const Building& b : f.w().buildings)
+    if (b.kind == BuildingKind::Workplace && b.open) {
+      f.me().workplace = b.id;
+      return;
+    }
+}
+} // namespace
+
+TEST_CASE(dare_danger_sets_a_small_shown_chance) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 20);
+  PlayerApi& api = f.sim.player();
+  CHECK(api.riskDeathChance(0.0) == 0.0);
+  CHECK(std::fabs(api.riskDeathChance(1.0) - 0.25) < 1e-12);
+  CHECK(api.riskDeathChance(0.2) < 0.003); // a low dare is rarely fatal
+  CHECK(api.riskDeathChance(2.0) == api.riskDeathChance(1.0)); // clamped
+  // Harmless dares never kill; a second dare inside the cooldown is refused.
+  CHECK(!api.takeRisk("Jump the creek", 0.0));
+  CHECK(!api.takeRisk("Jump the creek", 1.0));
+  CHECK(f.me().alive());
+}
+
+TEST_CASE(lifestyle_scales_illness_between_worst_and_best) {
+  Fixture f(9);
+  f.makeAdult(Sex::Female, 50);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  const double base = sys::annualIllnessRisk(w, f.me());
+  api.setLifestyle(0.5);
+  CHECK(sys::annualIllnessRisk(w, f.me()) == base); // neutral is exactly neutral
+  api.setLifestyle(1.0);
+  CHECK(std::fabs(sys::annualIllnessRisk(w, f.me()) - base * w.cfg.health.lifestyleBest) < 1e-12);
+  api.setLifestyle(-5.0); // clamped to 0
+  CHECK(std::fabs(sys::annualIllnessRisk(w, f.me()) - base * w.cfg.health.lifestyleWorst) < 1e-12);
+}
+
+TEST_CASE(work_performance_drives_promotions_and_firings) {
+  // Follows one working life for `years`; tries seeds until that life lasts.
+  auto careerAfter = [](double perf, int years, bool& fired) {
+    for (uint64_t seed = 13; seed < 40; ++seed) {
+      Fixture f(seed);
+      f.makeAdult(Sex::Male, 25);
+      hirePlayer(f);
+      f.sim.player().setWorkPerformance(perf);
+      const PersonId me = f.me().id;
+      fired = false;
+      int level = 0;
+      for (int y = 0; y < years && f.w().person(me).alive(); ++y) {
+        f.sim.stepYears(1);
+        const Person& p = f.w().person(me);
+        fired = fired || p.jobBarredUntil != kNone;
+        if (p.alive()) level = sys::careerLevelOf(f.w(), p);
+      }
+      if (f.w().person(me).alive()) return level;
+    }
+    return -1;
+  };
+  bool fired = false;
+  CHECK(careerAfter(1.0, 15, fired) >= 3);
+  CHECK(!fired);
+  careerAfter(0.0, 15, fired);
+  CHECK(fired);
+}
+
+TEST_CASE(quitting_a_job_bars_work_for_a_season) {
+  Fixture f(13);
+  f.makeAdult(Sex::Male, 25);
+  hirePlayer(f);
+  CHECK(f.me().workplace != kNone);
+  f.w().playerActionsUsed = 0;
+  CHECK(f.sim.player().quitJob());
+  CHECK(f.me().workplace == kNone);
+  CHECK(f.sim.player().careerLevel() == 0);
+  CHECK(f.me().jobBarredUntil == f.w().today + f.w().cfg.career.jobBarDays);
+  CHECK(!f.sim.player().quitJob()); // nothing left to quit
+}
+
+TEST_CASE(the_player_sees_their_unborn_children) {
+  Fixture f(31);
+  PersonId mother = kNone;
+  setUpPregnancy(f, 40, mother);
+  const auto kids = f.sim.player().unbornChildren();
+  CHECK(kids.size() == 1);
+  if (kids.empty()) return;
+  CHECK(kids[0].mother == mother);
+  CHECK(kids[0].father == f.me().id);
+  CHECK(kids[0].dueDay == f.w().today + 40);
+}
+
+TEST_CASE(education_effort_is_clamped) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 10);
+  f.sim.player().setEducationEffort(10.0);
+  CHECK(f.me().educationEffort == f.w().cfg.career.educationEffortMax);
+  f.sim.player().setEducationEffort(0.0);
+  CHECK(f.me().educationEffort == f.w().cfg.career.educationEffortMin);
+}
+
 // ---- QA-01..04: player verbs hold against bad input ---------------------------
 
 TEST_CASE(player_verbs_refuse_any_negative_id) {
@@ -1189,4 +1306,280 @@ TEST_CASE(a_dead_letter_year_is_clamped) {
   const RecordId past = f.sim.player().writeDeadLetter("hello", -2147483000);
   CHECK(past != kNone);
   CHECK(w.record(past).deliverOn == 0);
+}
+
+TEST_CASE(nan_inputs_to_the_levers_count_as_neutral) {
+  Fixture f(9);
+  f.makeAdult(Sex::Female, 30);
+  PlayerApi& api = f.sim.player();
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  api.setLifestyle(nan);
+  api.setEducationEffort(nan);
+  api.setWorkPerformance(nan);
+  CHECK(f.me().lifestyle == 0.5);
+  CHECK(f.me().educationEffort == 1.0);
+  CHECK(f.me().workPerformance < 0.0);
+  CHECK(api.riskDeathChance(nan) == 0.0);
+  CHECK(!api.takeRisk("Nothing", nan));
+}
+
+TEST_CASE(town_lots_name_the_houses) {
+  std::string lots = R"({"schema": "its-history/town/lots@1", "lots": [
+    {"address": "Town Hall", "kind": "TownHall", "sim": true},
+    {"address": "Lumber Mill", "kind": "Workplace", "sim": true},
+    {"address": "9 Nowhere", "kind": "House", "sim": false})";
+  for (int i = 0; i < 34; ++i)
+    lots += ",{\"address\": \"" + std::to_string(i + 1) + " Plan Street\", \"kind\": \"House\", \"sim\": true, \"simPhase\": \"founding\"}";
+  lots += R"(,{"address": "1 Growth Way", "kind": "House", "sim": true, "simPhase": "growth"}]})";
+  SimConfig cfg;
+  std::string err;
+  CHECK(applyTownLots(lots, cfg, err));
+  CHECK(cfg.town.houses == 34);
+  CHECK(cfg.town.maxHouses == 35);
+  Fixture f(5, cfg);
+  int named = 0;
+  for (const auto& b : f.w().buildings) named += b.name.find("Plan Street") != std::string::npos;
+  CHECK(named == 34);
+  CHECK(f.w().buildings[3].kind == BuildingKind::Workplace);
+  // Workplaces must be ones the sim has; a typo is an error, not a silent new building.
+  SimConfig bad;
+  std::string broken = lots;
+  broken.replace(broken.find("Lumber Mill"), 11, "Lumbr Mill");
+  CHECK(!applyTownLots(broken, bad, err));
+  CHECK(err.find("Lumbr Mill") != std::string::npos);
+  CHECK(bad.town.houseAddresses.empty()); // nothing applied on error
+}
+
+TEST_CASE(the_real_town_plan_fits_the_sim) {
+  std::ifstream in(std::string(IH_SOURCE_DIR) + "/Data/Town/lots.json");
+  CHECK(bool(in));
+  std::stringstream ss;
+  ss << in.rdbuf();
+  SimConfig cfg;
+  std::string err;
+  CHECK(applyTownLots(ss.str(), cfg, err));
+  CHECK(err.empty());
+  CHECK(cfg.town.houses == 46 && cfg.town.maxHouses == 120);
+}
+
+TEST_CASE(town_lots_never_give_two_buildings_one_name) {
+  std::string lots = R"({"schema": "its-history/town/lots@1", "lots": [
+    {"address": "Lumber Mill", "kind": "Workplace", "sim": true})";
+  for (int i = 0; i < 34; ++i)
+    lots += ",{\"address\": \"" + std::to_string(i + 1) + " Plan Street\", \"kind\": \"House\", \"sim\": true, \"simPhase\": \"founding\"}";
+  SimConfig cfg;
+  std::string err;
+  CHECK(!applyTownLots(lots + R"(,{"address": "Lumber Mill", "kind": "House", "sim": true, "simPhase": "founding"}]})", cfg, err));
+  CHECK(!applyTownLots(lots + R"(,{"address": "x", "kind": "House", "sim": "true", "simPhase": "founding"}]})", cfg, err));
+  CHECK(!applyTownLots(lots + R"(,{"address": "  ", "kind": "House", "sim": true, "simPhase": "founding"}]})", cfg, err));
+  // A hand-edited config with a short list: the built-in names fill in without repeating it.
+  SimConfig shortList;
+  shortList.town.houseAddresses = {"6 Mill Road", "2 Elm Street"};
+  shortList.town.newHouseAddresses = {"96 New Road"};
+  Fixture f(5, shortList);
+  for (int y = 0; y < 60; ++y)
+    for (int d = 0; d < kDaysPerYear; ++d) f.sim.stepDay();
+  std::vector<std::string> names;
+  for (const auto& b : f.w().buildings) names.push_back(b.name);
+  std::sort(names.begin(), names.end());
+  CHECK(std::adjacent_find(names.begin(), names.end()) == names.end());
+}
+
+// ---- Achievement grant rules (narrative's A) and per-life counters (B) -------
+
+namespace {
+const char* kTestAchievements = R"({
+  "schema": "its-history/narrative/achievements@1",
+  "achievements": [
+    { "name": "Test Talker", "grant": [ { "hook": "yearly", "when": ["soul.life.factsTold >= 2"] } ] },
+    { "name": "Test Last Word", "grant": [ { "hook": "death", "when": ["self.age >= 18"] } ] },
+    { "name": "Test New Parent", "grant": [ { "hook": "birth", "when": ["other.age < 1"] } ] },
+    { "name": "Test Rich", "grant": [ { "hook": "yearly", "when": ["soul.life.peakWealthRank >= 1"] } ] },
+    { "name": "Test Unknown", "grant": [ { "hook": "yearly", "when": ["self.horoscope == leo"] } ] },
+    { "name": "Test Bad Hook", "grant": [ { "hook": "onTuesday", "when": [] } ] } ]
+})";
+
+void loadTestRules(Fixture& f) {
+  NarrativeSources src;
+  src.achievements = kTestAchievements;
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+}
+} // namespace
+
+TEST_CASE(achievement_rules_load_and_report_what_they_cannot_run) {
+  Fixture f(9);
+  loadTestRules(f);
+  CHECK(f.sim.achievementRuleCount() == 6);
+  const auto gaps = f.sim.achievementRuleGaps();
+  CHECK(gaps.size() == 2);
+  if (gaps.size() == 2) {
+    CHECK(gaps[0].first == "Test Unknown");
+    CHECK(gaps[1].second.find("hook") != std::string::npos);
+  }
+}
+
+TEST_CASE(achievement_rules_grant_at_their_hooks) {
+  Fixture f(9);
+  loadTestRules(f);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  // Two facts told, then the yearly hook grants.
+  const PersonId v = w.living[0] == f.me().id ? w.living[1] : w.living[0];
+  int told = 0;
+  for (const auto& k : f.me().knowledge) {
+    if (told == 2) break;
+    w.playerActionsUsed = 0;
+    if (api.tellFact(v, k.fact)) ++told;
+  }
+  CHECK(w.soul(f.sim.playerSoul()).life.factsTold == told);
+  for (int d = 0; d < kDaysPerYear + 7; ++d) f.sim.stepDay();
+  const Soul& s = w.soul(f.sim.playerSoul());
+  CHECK(s.hasAchievement("Test Talker") == (told >= 2));
+  CHECK(s.life.peakWealthRank >= 1);
+  CHECK(s.hasAchievement("Test Rich"));
+  CHECK(!s.hasAchievement("Test Unknown"));
+  CHECK(!s.hasAchievement("Test Last Word"));
+  f.sim.player().die("Accident", false);
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Last Word"));
+}
+
+TEST_CASE(achievement_birth_hook_sees_the_newborn) {
+  Fixture f(31);
+  loadTestRules(f);
+  PersonId mother = kNone;
+  setUpPregnancy(f, 3, mother);
+  for (int d = 0; d < 5; ++d) f.sim.stepDay();
+  CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("Test New Parent"));
+}
+
+TEST_CASE(a_past_life_fact_learned_for_real_is_inked) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 30);
+  const PersonId witness = f.findSingle(Sex::Female, 20, 60);
+  const FactId secret = f.w().addFact(FactKind::Town, 0.9, "A secret", {f.me().id, witness});
+  f.w().witness(secret);
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.life.factsInked == 0);
+  f.w().learn(f.me().id, secret, KnowledgeSource::Told);
+  CHECK(s.life.factsInked == 1);
+  CHECK(s.ledger.factsInked == 1);
+}
+
+namespace {
+const char* kHookRules = R"({
+  "schema": "its-history/narrative/achievements@1",
+  "achievements": [
+    { "name": "Test Family", "grant": [ { "hook": "incarnation", "when": ["self in soul.pastSelves.descendants"] } ] },
+    { "name": "Test Streak", "grant": [ { "hook": "incarnation", "when": ["soul.loopStreak >= 1", "soul.loopsFired.count == 1"] } ] },
+    { "name": "Test Dear Me", "grant": [ { "hook": "readRecord", "when": ["record.kind == Diary", "record.author in soul.pastSelves", "record.defaced"] } ] },
+    { "name": "Test Front Page", "grant": [ { "hook": "readRecord", "when": ["record.kind == Newspaper"] } ] },
+    { "name": "Test Town", "grant": [ { "hook": "death", "when": ["town.population >= 1", "self.friends.count >= 0", "soul.homes.lost == 0"] } ] },
+    { "name": "Test Misplaced", "grant": [ { "hook": "yearly", "when": ["record.defaced"] } ] },
+    { "name": "Test Bad Kind", "grant": [ { "hook": "readRecord", "when": ["record.kind == Horoscope"] } ] } ]
+})";
+
+void loadHookRules(Fixture& f) {
+  NarrativeSources src;
+  src.achievements = kHookRules;
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+}
+} // namespace
+
+TEST_CASE(achievement_rules_only_read_records_where_a_record_is_read) {
+  Fixture f(9);
+  loadHookRules(f);
+  const auto gaps = f.sim.achievementRuleGaps();
+  CHECK(gaps.size() == 2);
+  if (gaps.size() == 2) {
+    CHECK(gaps[0].first == "Test Misplaced");
+    CHECK(gaps[0].second.find("another hook") != std::string::npos);
+    CHECK(gaps[1].first == "Test Bad Kind");
+  }
+}
+
+TEST_CASE(a_loop_birth_counts_its_streak_and_its_family) {
+  SimConfig cfg;
+  cfg.health.deathChanceAtFullDanger = 1.0;
+  cfg.health.plainRiskDanger = 1.0;
+  Fixture f(21, cfg);
+  loadHookRules(f);
+  PersonId mother;
+  setUpPregnancy(f, 1, mother);
+  f.sim.stepDay();
+  CHECK(f.sim.player().takeRisk("Fell from the mill roof"));
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "own_father");
+  CHECK(s.loopStreak == 1);
+  CHECK(s.loopsFired.size() == 1 && s.loopsFired[0] == "own_father");
+  CHECK(s.hasAchievement("Test Family")); // your own father's child is his descendant
+  CHECK(s.hasAchievement("Test Streak"));
+  CHECK(s.hasAchievement("Test Town"));   // the death hook ran too
+}
+
+TEST_CASE(reading_your_own_old_diary_is_seen_by_the_record_hook) {
+  Fixture f(9);
+  loadHookRules(f);
+  f.makeAdult(Sex::Male, 30);
+  const PersonId old = f.me().id;
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  World& w = f.w();
+  const RecordId paper = w.addRecord(RecordKind::Newspaper, kNone, kNone, kNone, "News", {});
+  CHECK(f.sim.player().readRecord(paper));
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Front Page"));
+  const RecordId diary = w.addRecord(RecordKind::Diary, old, old, kNone, "Dear diary", {});
+  CHECK(f.sim.player().readRecord(diary));
+  CHECK(!w.soul(f.sim.playerSoul()).hasAchievement("Test Dear Me")); // not defaced yet
+  w.record(diary).defaced = true;
+  CHECK(f.sim.player().readRecord(diary));
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Dear Me"));
+}
+
+TEST_CASE(death_rules_read_omens_negated_sets_and_unranked_wealth) {
+  Fixture f(9);
+  NarrativeSources src;
+  src.achievements = R"({ "schema": "its-history/narrative/achievements@1", "achievements": [
+    { "name": "Test No Omens", "grant": [ { "hook": "death", "when": ["soul.life.omensMet == 0"] } ] },
+    { "name": "Test Not Past", "grant": [ { "hook": "death", "when": ["!self in soul.pastSelves"] } ] },
+    { "name": "Test Top Five", "grant": [ { "hook": "death", "when": ["soul.life.peakWealthRank <= 5"] } ] } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.achievementRuleGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  int met = 0;
+  for (const auto& o : s.omens) met += o.met ? 1 : 0;
+  CHECK(s.life.peakWealthRank == 0); // no new year yet: never ranked
+  f.sim.player().die("Accident", false);
+  const Soul& after = f.w().soul(f.sim.playerSoul());
+  CHECK(after.hasAchievement("Test No Omens") == (met == 0));
+  CHECK(after.hasAchievement("Test Not Past"));
+  CHECK(!after.hasAchievement("Test Top Five")); // never ranked is not a top-five rank
+}
+
+TEST_CASE(a_hundredth_birthday_is_found_anywhere_in_the_season) {
+  Fixture f(9);
+  NarrativeSources src;
+  src.achievements = R"({ "schema": "its-history/narrative/achievements@1", "achievements": [
+    { "name": "Test Centenary", "grant": [ { "hook": "readRecord", "when": ["record.subject.birthdayThisSeason == 100"] } ] } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.achievementRuleGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  const PersonId old = w.living[0] == f.me().id ? w.living[1] : w.living[0];
+  const RecordId rec = w.addRecord(RecordKind::Newspaper, old, kNone, kNone, "Profile", {});
+  const Day quarter = kDaysPerYear / 4;
+  const Day start = w.today - (((w.today % kDaysPerYear) + kDaysPerYear) % kDaysPerYear) % quarter;
+  w.person(old).birthDay = start - 1 - 100 * kDaysPerYear; // the 100th fell just before this season
+  CHECK(f.sim.player().readRecord(rec));
+  CHECK(!w.soul(f.sim.playerSoul()).hasAchievement("Test Centenary"));
+  w.person(old).birthDay = start + quarter - 1 - 100 * kDaysPerYear; // the season's last day
+  CHECK(f.sim.player().readRecord(rec));
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Centenary"));
 }

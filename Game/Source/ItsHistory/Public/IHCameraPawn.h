@@ -29,6 +29,10 @@ public:
 	// Jump straight to a framing (shots and the time-skip establishing view).
 	void SetView(const FVector& Focus, float Yaw, float Pitch, float Distance, bool bSnap);
 
+	// A yaw near Preferred whose line from the focus (150 cm up) to the lens hits nothing on the
+	// Camera channel, so framed shots don't land inside a roof. Preferred if none is clear.
+	float ClearYaw(const FVector& Focus, float PreferredYaw, float Pitch, float Distance) const;
+
 	float GetDistance() const { return TargetDistance; }
 
 protected:

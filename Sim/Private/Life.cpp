@@ -126,6 +126,10 @@ PersonId giveBirth(World& w, PersonId motherId) {
   w.living.push_back(id);
   onBirth(w, id);
   remarkOnLikeness(w, id);
+  if (w.playerSoul != kNone) {
+    const PersonId me = w.soul(w.playerSoul).current;
+    if (me != kNone && me != id && (me == motherId || me == fatherId)) achievementHook(w, "birth", me, id);
+  }
   return id;
 }
 
@@ -147,6 +151,7 @@ void kill(World& w, PersonId id, const std::string& cause, DeathKind kind) {
   onDeathLegacy(w, id);
   if (w.person(id).soul != kNone) {
     deathLifeEvent(w, id); // a dying moment, from life_events.json if loaded
+    achievementHook(w, "death", id, kNone);
     onPlayerLifeEnded(w, id);
     onPlayerDeath(w, id);
   }
@@ -177,6 +182,13 @@ double medicineUse(const World& w, const Person& p) {
   return clamp01(use);
 }
 
+double lifestyleFactor(const World& w, double score) {
+  const auto& hc = w.cfg.health;
+  const double s = clamp01(score);
+  // Piecewise, so the neutral 0.5 is exactly x1 (NPCs keep their history).
+  return s >= 0.5 ? 1.0 + (hc.lifestyleBest - 1.0) * (s - 0.5) * 2.0 : 1.0 + (hc.lifestyleWorst - 1.0) * (0.5 - s) * 2.0;
+}
+
 double annualIllnessRisk(const World& w, const Person& p) {
   const auto& pc = w.cfg.population;
   const auto& hc = w.cfg.health;
@@ -185,6 +197,7 @@ double annualIllnessRisk(const World& w, const Person& p) {
   if (age < 1) annual += pc.infantMortality;
   annual *= 1.0 + hc.frailtyEffect * (p.traits.frailty - 0.5);
   annual *= 1.0 - hc.medicineEffect * medicineUse(w, p);
+  annual *= lifestyleFactor(w, p.lifestyle);
   if (age >= pc.maxAge) annual = 1.0;
   return annual;
 }
@@ -296,8 +309,22 @@ void generateTown(World& w) {
     addBuilding(BuildingKind::Workplace, tc.workplaces[i].name, int(i));
   static const char* streets[] = {"Elm Street", "Mill Road", "Church Lane", "River Street", "Oak Avenue", "Main Street"};
   // (house names only; the town itself is always the same town)
-  for (int i = 0; i < tc.houses; ++i)
-    addBuilding(BuildingKind::House, std::to_string(2 + 2 * (i / 6)) + " " + streets[i % 6], -1);
+  auto taken = [&](const std::string& n) {
+    for (const auto& b : w.buildings)
+      if (b.name == n) return true;
+    return false;
+  };
+  int fallback = 0; // built-in names, skipping any the plan already used
+  for (int i = 0; i < tc.houses; ++i) {
+    std::string name;
+    if (size_t(i) < tc.houseAddresses.size()) name = tc.houseAddresses[size_t(i)];
+    else
+      do {
+        name = std::to_string(2 + 2 * (fallback / 6)) + " " + streets[fallback % 6];
+        ++fallback;
+      } while (taken(name) || std::find(tc.houseAddresses.begin(), tc.houseAddresses.end(), name) != tc.houseAddresses.end());
+    addBuilding(BuildingKind::House, name, -1);
+  }
 
   std::vector<std::string> familyNames = w.cfg.names.family;
   for (int h = 0; h < tc.initialHouseholds; ++h) {

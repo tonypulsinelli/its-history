@@ -16,7 +16,8 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 1;
+constexpr uint32_t kVersion = 4; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+                                  // 4: town house addresses in the config (SIM-14)
 } // namespace
 
 struct Access {
@@ -106,6 +107,13 @@ template <class A> void io(A& a, Person& p) {
   refs(a, p.recognizedBy, Ref::Person);
   a.str(p.epitaph);
   a.ref(p.latePartner, Ref::Person);
+  a.f64(p.lifestyle);
+  a.f64(p.educationEffort);
+  a.f64(p.workPerformance);
+  a.ref(p.careerWorkplace, Ref::Building);
+  a.i32(p.careerLevel);
+  a.day(p.careerSince);
+  a.day(p.jobBarredUntil);
 }
 
 template <class A> void io(A& a, Opinion& o) {
@@ -176,6 +184,12 @@ template <class A> void io(A& a, LedgerTotals& l) {
   a.i32(l.pastHeadstonesVisited);
   a.i32(l.pastRecordsRead);
   a.i32(l.pastStoriesHeard);
+  a.i32(l.factsTold);
+  a.i32(l.factsInked);
+  a.i32(l.feuds);
+  a.i32(l.friendships);
+  a.i32(l.choicesUnlocked);
+  a.i32(l.peakWealthRank);
 }
 
 template <class A> void io(A& a, Soul& s) {
@@ -200,6 +214,10 @@ template <class A> void io(A& a, Soul& s) {
   a.ref(s.almanac, Ref::Record);
   a.b(s.rebirthChoiceUnlocked);
   a.b(s.lastBirthChosen);
+  a.i32(s.loopStreak);
+  strings(a, s.loopsFired);
+  vec(a, s.lifeFriendPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
+  vec(a, s.lifeFeudPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
 }
 
 template <class A> void io(A& a, TownCulture& c) {

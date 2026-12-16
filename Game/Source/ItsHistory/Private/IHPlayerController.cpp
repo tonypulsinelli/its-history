@@ -244,7 +244,9 @@ void AIHPlayerController::ShowOverview()
 {
 	AIHCameraPawn* Cam = GetCameraPawn();
 	AIHTownDirector* Director = AIHTownDirector::Get(this);
-	if (Cam && Director) Cam->SetView(Director->GetTownCentre(), -28.f, -48.f, Director->GetTownExtent() * 1.5f, false);
+	FVector Focus; float Pitch, Dist;
+	if (Cam && Director && Director->GetOverviewView(Focus, Pitch, Dist)) Cam->SetView(Focus, -28.f, Pitch, Dist, false);
+	else if (Cam && Director) Cam->SetView(Director->GetTownCentre(), -28.f, -48.f, Director->GetTownExtent() * 1.5f, false);
 }
 
 void AIHPlayerController::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)

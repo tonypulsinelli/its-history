@@ -19,7 +19,8 @@ add_library(its_history_gameplay STATIC
   Private/Career.cpp
   Private/Health.cpp
   Private/Pacing.cpp
-  Private/Omens.cpp)
+  Private/Omens.cpp
+  Private/Beats.cpp)
 target_include_directories(its_history_gameplay PUBLIC Public)
 
 function(ihg_flags target)

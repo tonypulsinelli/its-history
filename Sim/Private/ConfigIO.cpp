@@ -5,6 +5,7 @@
 #include "Json.h"
 #include "SaveIO.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -160,6 +161,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("initialHouseholds", t.initialHouseholds);
     v.f("houses", t.houses);
     v.f("maxHouses", t.maxHouses);
+    v.f("houseAddresses", t.houseAddresses);
+    v.f("newHouseAddresses", t.newHouseAddresses);
     v.f("schoolMinChildren", t.schoolMinChildren);
     v.template arr<WorkplaceDef>("workplaces", t.workplaces, [&](WorkplaceDef& d) {
       v.f("name", d.name);
@@ -357,7 +360,12 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("violenceThreshold", h.violenceThreshold);
     v.f("violencePerEnemyPerYear", h.violencePerEnemyPerYear);
     v.f("killingOpinionHit", h.killingOpinionHit);
-    v.f("playerRiskDeathChance", h.playerRiskDeathChance);
+    v.f("plainRiskDanger", h.plainRiskDanger);
+    v.f("riskCooldownDays", h.riskCooldownDays);
+    v.f("deathChanceAtFullDanger", h.deathChanceAtFullDanger);
+    v.f("riskDangerExponent", h.riskDangerExponent);
+    v.f("lifestyleBest", h.lifestyleBest);
+    v.f("lifestyleWorst", h.lifestyleWorst);
     v.f("clinicWorkplace", h.clinicWorkplace);
   });
   v.obj("narrative", [&] {
@@ -365,6 +373,22 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("eventChancePerWeek", n.eventChancePerWeek);
     v.f("playerEventChancePerWeek", n.playerEventChancePerWeek);
     v.f("npcRiskAversion", n.npcRiskAversion);
+  });
+  v.obj("career", [&] {
+    auto& k = c.career;
+    v.f("maxLevel", k.maxLevel);
+    v.f("wageStepPerLevel", k.wageStepPerLevel);
+    v.f("yearsPerPromotion", k.yearsPerPromotion);
+    v.f("promoteAbove", k.promoteAbove);
+    v.f("promoteChance", k.promoteChance);
+    v.f("fireBelow", k.fireBelow);
+    v.f("fireChance", k.fireChance);
+    v.f("jobBarDays", k.jobBarDays);
+    v.f("npcConscientiousness", k.npcConscientiousness);
+    v.f("npcAmbition", k.npcAmbition);
+    v.f("npcEducation", k.npcEducation);
+    v.f("educationEffortMin", k.educationEffortMin);
+    v.f("educationEffortMax", k.educationEffortMax);
   });
   v.obj("likeness", [&] {
     auto& l = c.likeness;
@@ -432,6 +456,81 @@ bool applyConfigJson(const std::string& json, SimConfig& cfg, std::string& error
     return false;
   }
   cfg = copy;
+  return true;
+}
+
+bool applyTownLots(const std::string& text, SimConfig& cfg, std::string& error) {
+  JVal root;
+  Parser parser(text);
+  if (!parser.parse(root, error)) {
+    error = "lots.json: " + error;
+    return false;
+  }
+  const JVal* schema = root.type == JVal::Obj ? root.get("schema") : nullptr;
+  if (!schema || schema->type != JVal::Str || schema->str.compare(0, 22, "its-history/town/lots@") != 0) {
+    error = "lots.json: schema must start with \"its-history/town/lots@\"";
+    return false;
+  }
+  const JVal* lots = root.get("lots");
+  if (!lots || lots->type != JVal::Arr) {
+    error = "lots.json: no lots array";
+    return false;
+  }
+  std::vector<std::string> founding, growth, all; // all: every sim address, to catch repeats
+  auto text_ = [](const JVal& o, const char* key) {
+    const JVal* v = o.get(key);
+    return v && v->type == JVal::Str ? v->str : std::string();
+  };
+  for (const JVal& lot : lots->arr) {
+    const JVal* sim = lot.type == JVal::Obj ? lot.get("sim") : nullptr;
+    if (!sim || sim->type != JVal::Bool) {
+      error = "lots.json: every lot needs \"sim\": true or false";
+      return false;
+    }
+    if (!sim->b) continue; // a parcel the sim doesn't use
+    const std::string address = text_(lot, "address"), kind = text_(lot, "kind"), phase = text_(lot, "simPhase");
+    if (address.find_first_not_of(" \t") == std::string::npos) {
+      error = "lots.json: a sim lot has no address";
+      return false;
+    }
+    if (std::find(all.begin(), all.end(), address) != all.end()) {
+      error = "lots.json: address used twice: " + address;
+      return false;
+    }
+    all.push_back(address);
+    if (kind == "House") {
+      if (phase == "founding") founding.push_back(address);
+      else if (phase == "growth") growth.push_back(address);
+      else {
+        error = "lots.json: house " + address + " has simPhase \"" + phase + "\" (want founding or growth)";
+        return false;
+      }
+    } else if (kind == "Workplace") {
+      bool known = false;
+      for (const auto& wp : cfg.town.workplaces) known = known || wp.name == address;
+      if (!known) {
+        error = "lots.json: workplace " + address + " is not one of the sim's town.workplaces";
+        return false;
+      }
+    } else if (!((kind == "TownHall" && address == "Town Hall") || (kind == "School" && address == "Schoolhouse") ||
+                 (kind == "Cemetery" && address == "Cemetery"))) {
+      error = "lots.json: sim lot " + address + " (" + kind + ") is not a building the sim has";
+      return false;
+    }
+  }
+  if (founding.empty()) {
+    error = "lots.json: no founding houses";
+    return false;
+  }
+  if (int(founding.size()) < cfg.town.initialHouseholds) {
+    error = "lots.json: " + std::to_string(founding.size()) + " founding houses for " +
+            std::to_string(cfg.town.initialHouseholds) + " founding households";
+    return false;
+  }
+  cfg.town.houses = int(founding.size());
+  cfg.town.maxHouses = int(founding.size() + growth.size());
+  cfg.town.houseAddresses = std::move(founding);
+  cfg.town.newHouseAddresses = std::move(growth);
   return true;
 }
 

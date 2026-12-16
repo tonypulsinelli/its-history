@@ -164,6 +164,7 @@ struct CareerConfig {
   double eduMultAtZero = 0.6, eduMultAtOne = 1.4; // sim education gain multiplier
   double gradeA = 0.85, gradeB = 0.7, gradeC = 0.5, gradeD = 0.35;
   int dropOutAge = 16;
+  int beatNoRepeatPlayedDays = 8; // a beat card is not dealt again within this many played days
   template <class V> void visit(V& v) {
     v.num("schoolStartHour", schoolStartHour);
     v.num("schoolEndHour", schoolEndHour);
@@ -184,6 +185,7 @@ struct CareerConfig {
     v.num("gradeC", gradeC);
     v.num("gradeD", gradeD);
     v.integer("dropOutAge", dropOutAge);
+    v.integer("beatNoRepeatPlayedDays", beatNoRepeatPlayedDays);
   }
 };
 
@@ -237,10 +239,14 @@ struct HabitDef {
   double healthPerSeason = 0.0;
   int minAge = 0;
   double performance = 0.0; // added to work/school performance
+  // A harmful habit stops pushing once the score is at or below this floor, so
+  // it only shortens life a little (Tony, 2026-12-16).
+  double scoreFloor = -100.0;
   template <class V> void visit(V& v) {
     v.str("id", id);
     v.str("label", label);
     v.num("healthPerSeason", healthPerSeason);
+    v.num("scoreFloor", scoreFloor);
     v.integer("minAge", minAge);
     v.num("performance", performance);
   }
