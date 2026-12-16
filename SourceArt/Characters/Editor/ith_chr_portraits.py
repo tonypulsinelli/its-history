@@ -129,6 +129,7 @@ class Job:
         self.spawned = []
         self.waiting_logged = False
         self.spawn_tries = 0
+        self.added_by_us = False
         self.start = time.time()
         self.timeout = float(os.environ.get("ITH_PORTRAIT_TIMEOUT", "900"))
         self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "90"))
@@ -219,6 +220,16 @@ class Job:
         """True when the preview actor is in the level; False to wait and retry."""
         r = self.results[-1]
         try:
+            # "SpawnMetaHumanActor called with invalid character" (PC, 16 Dec): the
+            # subsystem only knows characters added for editing, which opening the
+            # asset editor may not have done yet. Add it ourselves if needed.
+            if not self.sub.is_object_added_for_editing(self.character):
+                if self.sub.try_add_object_to_edit(self.character):
+                    self.added_by_us = True
+                    r["addedForEditing"] = True
+        except Exception as exc:  # noqa: BLE001
+            C.warn("%s: add for editing: %s" % (r["asset"], exc))
+        try:
             actor = self.sub.spawn_meta_human_actor(character=self.character)
         except Exception as exc:  # noqa: BLE001
             C.warn("%s: spawn: %s" % (r["asset"], exc))
@@ -232,6 +243,13 @@ class Job:
         return True
 
     def close_current(self):
+        if self.character is not None and self.added_by_us:
+            try:
+                if self.sub.is_object_added_for_editing(self.character):
+                    self.sub.remove_object_to_edit(self.character)
+            except Exception as exc:  # noqa: BLE001
+                C.warn("remove from editing: %s" % exc)
+        self.added_by_us = False
         if self.character is not None:
             try:  # our own cast asset: save it if the editor touched it, so quitting never prompts
                 unreal.EditorAssetLibrary.save_loaded_asset(self.character, True)
