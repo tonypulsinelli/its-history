@@ -53,7 +53,6 @@ protected:
 private:
 	void HandleChoice(int32 Index);
 	void HandleContinue();
-	int32 FallbackChoice() const;
 
 	FIhGameplayCardVM Shown;
 	TArray<TWeakObjectPtr<UIhButton>> ChoiceButtons;
