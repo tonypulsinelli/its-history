@@ -325,12 +325,12 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 
 	PlannedDay = Date.DayIndex;
 	PlannedRun = Sim->GetRunNumber();
-	OnDayPlanned.Broadcast(PlannedDay, PlannedRun); // journeys and walkers for this day are ready
 	const std::string Bad = ihnpc::validate(S.Day);
 	UE_LOG(LogItsHistoryNPC, Log, TEXT("IH_NPC planned day %d (%s): %d people, %d places (%d doors from the director), %d events, %d gatherings, %.2f ms%s%s"),
 		Date.DayIndex, UTF8_TO_TCHAR(ihnpc::toString(Cal.season)), int32(S.Town.people.size()), int32(S.Town.places.size()), FromDirector,
 		int32(S.Town.events.size()), int32(S.Day.gatherings.size()), (FPlatformTime::Seconds() - T0) * 1000.0,
 		Bad.empty() ? TEXT("") : TEXT(", INVALID: "), UTF8_TO_TCHAR(Bad.c_str()));
+	OnDayPlanned.Broadcast(PlannedDay, PlannedRun); // journeys and walkers for this day are ready
 	return true;
 }
 

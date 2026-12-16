@@ -1058,7 +1058,7 @@ static void testWalkers() {
     xd.dayIndex = 5;
     DayPlan pl;
     pl.person = 0;
-    Block home, walk, shop, back;
+    Block home, walk, shop;
     home.start = 0; home.end = 300; home.act = Activity::AtHome; home.place = 0;
     walk.start = 300; walk.end = 340; walk.act = Activity::Travel; walk.from = 0; walk.place = 1;
     shop.start = 340; shop.end = kMinutesPerDay; shop.act = Activity::Errand; shop.place = 1;

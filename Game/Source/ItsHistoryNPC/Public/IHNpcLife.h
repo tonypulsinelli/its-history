@@ -143,7 +143,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|NPC")
 	FIHOnNpcSpeech OnSpeech;
 
-	// Fires once a day's plan is made (the first time anyone asks about that day).
+	// Fires when a day's plan is made (the first time anyone asks about that day). It
+	// fires again for the same day after a time skip or ih.npc.reload (same DayIndex):
+	// treat it as "refresh", not "a new day".
 	// Vehicles can bind here, or simply call GetJourneys: it plans the day if needed.
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|NPC")
 	FIHOnNpcDayPlanned OnDayPlanned;
