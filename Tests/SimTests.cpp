@@ -3002,3 +3002,31 @@ TEST_CASE(the_same_name_needs_a_legible_undefaced_stone) {
   CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("The Same Name"));
   for (const auto& fact : f.w().facts) CHECK(fact.text.find(" named ") == std::string::npos || fact.kind != FactKind::Birth);
 }
+
+TEST_CASE(any_household_can_pay_for_building_work) {
+  Fixture f(9);
+  World& w = f.w();
+  HouseholdId hh = kNone;
+  for (const auto& h : w.households)
+    if (!h.dissolved && !h.members.empty() && h.wealth > 10.0) {
+      hh = h.id;
+      break;
+    }
+  CHECK(hh != kNone);
+  if (hh == kNone) return;
+  const double start = w.household(hh).wealth;
+  CHECK(f.sim.spendForHousehold(hh, 10.0));
+  CHECK(w.household(hh).wealth == start - 10.0);
+  CHECK(f.sim.spendForHousehold(hh, -4.0)); // a refund
+  CHECK(w.household(hh).wealth == start - 6.0);
+  const double now = w.household(hh).wealth;
+  CHECK(!f.sim.spendForHousehold(hh, now + 1.0)); // can't afford it
+  CHECK(!f.sim.spendForHousehold(hh, std::numeric_limits<double>::quiet_NaN()));
+  CHECK(!f.sim.spendForHousehold(hh, std::numeric_limits<double>::infinity()));
+  CHECK(!f.sim.spendForHousehold(HouseholdId(w.households.size()), 1.0)); // no such household
+  CHECK(!f.sim.spendForHousehold(kNone, 1.0));
+  CHECK(w.household(hh).wealth == now);
+  w.household(hh).dissolved = true; // gone
+  CHECK(!f.sim.spendForHousehold(hh, 1.0));
+  CHECK(w.household(hh).wealth == now);
+}
