@@ -55,9 +55,10 @@ link the sim. Its enums mirror the contracts and a test pins their order:
 - **Autopilot never changes the town.** It only picks `autopilot` activities
   (eat, sleep, wash, chat, play...). Social verbs, records, dares and habits
   are the player's choices.
-- **No chosen death anywhere.** Deadly dares call `PlayerApi::takeRisk` and the
-  sim rolls; the death chance is shown first. Reckless dares stay hidden until
-  the sim offers a per-dare danger, so the shown chance is never wrong.
+- **No chosen death anywhere.** Reckless and Deadly dares go through the sim's
+  TakeRisk verb and the sim rolls; each carries a `danger` in gameplay.json and
+  the card shows the sim's own `riskDeathChance(danger)` first. A chance of 1 is
+  never offered. Reckless stays off until the TakeRisk verb can pass a danger.
 - **UI owns every widget**; Gameplay publishes values. **Slice owns the game
   mode and player controller**; Gameplay plugs in through components in
   `Game/Source/ItsHistoryGameplay/` (card GPL-03).
@@ -138,9 +139,12 @@ compiles and runs with all of them missing.
 | `IHG_SIM_LIFESTYLE` | SIM-11 `setLifestyle(double)` (the glue passes 0..1, 1 = healthiest) | health score shown, sim health unchanged |
 | `IHG_SIM_UNBORN` | SIM-13 `unbornChildren()` | no loop-day marking for due dates |
 | `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` | Normal runs at the raw clock (lives ~half length) |
+| `IHG_SLICE_VERB_DANGER` | Slice `FIHVerbOption::Danger` (`float Danger` in IHTypes.h) | Reckless dares off; Deadly is the plain takeRisk |
 
-Deadly dares use today's `PlayerApi::takeRisk` through `DoVerb(TakeRisk)`.
-Reckless dares stay off until SIM-10 adds a danger argument.
+Dares go through `DoVerb(TakeRisk)`. With `IHG_SIM_RISK_COOLDOWN == 1` and
+`IHG_SLICE_VERB_DANGER`, the verb carries the dare's `danger` and the card shows
+`riskDeathChance(danger)`; until then Reckless stays off and Deadly shows the
+plain takeRisk's chance (danger `health.plainRiskDanger`).
 
 ### Registration (ask for Slice)
 
