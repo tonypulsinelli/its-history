@@ -1,0 +1,77 @@
+# Lighting and weather studio (LGT)
+
+*It's History*, a game by **Apoth/TP**. Sky, sun, Lumen look, season-by-season
+light, rain, snow, fog, wet and snowy surfaces, night lights, and (later) the
+Falls water. VFX draws the particles (rain streaks, snowflakes, fog wisps);
+Lighting decides the weather they draw.
+
+## Where things live
+
+| What | Where |
+|---|---|
+| Light and weather rules (engine-free C++17, tests) | `Libs/Lighting/` |
+| Tunable data (the light script, seasons, weather) | `Data/Lighting/lighting.json` (generated from the C++ defaults) |
+| Unreal glue | `Game/Source/ItsHistoryLighting/` (built with Slice) |
+| Unreal assets (cloud material, light rigs) | `Game/Content/ItsHistory/Lighting/` |
+| Look-dev pages, notes, licences | `SourceArt/Lighting/` |
+
+## How it works
+
+- **One played day is one season.** The sun follows a real path for a town at
+  42.4° N: summer noon 71° high and 15 hours of daylight, winter noon 24° and 9
+  hours. Solar noon is 12:30 on the clock. Dawn and dusk land at different clock
+  hours per season, so a winter day *feels* short.
+- **The light script** (`sunKeys`) says how the sky looks at each sun height:
+  sun strength, a gentle warm tint (the sky atmosphere does the real reddening),
+  sky light, fog density and colour, exposure, and how "night" it is. Seasons
+  multiply on top (summer haze, crisp winter, golden autumn).
+- **Weather** is rolled once per played day from the run seed and the day
+  (never `World::rng`): clear, hazy, cloudy, overcast, morning fog, rain, storm,
+  snow, with per-season odds. Rain, storm, snow and fog come as a front with a
+  start and end hour. Same seed, same day, same weather on every machine.
+- **Surfaces**: wetness rises in rain and dries in sun; snow lies on the ground
+  all winter, deepens on snow days and melts a little in sun. Both go to
+  `MPC_ITH_World` (`Wet`, `Snow`), which World art's materials read.
+- **Night lights**: `StreetLights` and `WindowLights` 0..1 (lamps come on at
+  sundown, or early under a heavy sky). Which windows light is the sim's call
+  (occupied homes only).
+- **The last three hours of the night** blend into tomorrow's season, so the
+  change happens while the town sleeps.
+
+## Readers (the contract)
+
+`AIHLightingAtmosphere::GetLightState()` returns `FIHLightState`: season, sun
+direction, night, lamps, weather (`Rain`, `Snow`, `Fog`, `Wind`, `WindDirDeg`
+toward which the wind blows, 0 = +X east), `Lightning` activity and the live
+`LightningFlash`, `Wet`, `Puddles`, `SnowCover`. Delegates: `OnLightningStrike`
+(Audio's thunder), `OnWeatherChanged`. VFX, Audio and NPC life read these;
+nobody else decides weather.
+
+## Running it
+
+```
+cmake -S Libs/Lighting -B build-lgt && cmake --build build-lgt -j
+./build-lgt/its_history_lighting_tests
+./build-lgt/its_history_lighting_proto --shots          # LGT-01 shot hours
+./build-lgt/its_history_lighting_proto --day 8 --seed 1 # one played day, hour by hour
+./build-lgt/its_history_lighting_proto --calendar 400   # weather odds per season
+./build-lgt/its_history_lighting_proto --dump-config > Data/Lighting/lighting.json
+```
+
+In Unreal: set `AtmosphereClass=/Script/ItsHistoryLighting.IHLightingAtmosphere`
+under `[/Script/ItsHistorySim.IHSettings]`. The proof run is the game with
+`-ihlightproof [-ihshotsdir=<dir>] [-ihlightcam="X Y Z Yaw Pitch"]`: 12 shots
+of Wren Street (`lgt01_<season>_<dawn|noon|dusk>.png`) and 4 weather shots
+(`lgt02_*.png`), then it quits.
+
+## Cards
+
+LGT-01 Wren Street at dawn, noon, dusk in 4 seasons · LGT-02 daily weather ·
+LGT-03 UE lighting actor · LGT-04 wet and snow surfaces · LGT-05 the Falls
+water and mist · LGT-06 night lights.
+
+## Open
+
+- Cloud coverage: the volumetric cloud material needs a coverage parameter
+  (LGT follow-up); overcast currently reads through sun, sky and fog only.
+- Values are tuned on paper; re-tune by eye from the first PC shots.
