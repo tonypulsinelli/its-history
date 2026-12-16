@@ -63,8 +63,8 @@
 /Data/Build/                        @tonypulsinelli   # Build (buy catalog, build rules)
 
 # QA and playtest
-/QA/                                @tonypulsinelli   # QA (headless playtests, perf budgets, bug reports)
-/Game/Source/ItsHistoryTests/       @tonypulsinelli   # QA (Unreal automation tests, built with Slice)
+/Tools/QA/                          @tonypulsinelli   # QA (headless playtest harness, report script; reads Sim/ and Runner/Policies.cpp)
+/Game/Source/ItsHistoryQA/          @tonypulsinelli   # QA (editor-only Unreal automation tests, built with Slice; Slice OKs the module)
 /Game/Content/ItsHistory/QA/        @tonypulsinelli   # QA (test maps' sub-levels, perf views)
 
 # Any other studio's runtime library or data follows the same pattern: /Libs/<Studio>/, /Data/<Studio>/
