@@ -9,9 +9,13 @@
 // subtracted from the sim's wealth. Those stand-ins switch off by themselves
 // when the sim hooks appear (see ItsHistoryBuild.Build.cs).
 //
-// UI owns every widget: bind OnPlanChanged / OnBuildModeChanged and read
-// GetCatalog, CheckAction and GetPieces. Slice's controller (or UI) feeds the
-// cursor into AIHBuildPreview.
+// UI owns every widget and binds only this subsystem: OnBuildModeChanged
+// (open / close the build-buy screen), OnPlanChanged -> GetBuildContext ->
+// the screen's SetBuildContext, the screen's OnPieceChosen -> SetToolFromUI,
+// and OnBuildCursorChanged -> SetHoveredPlacement / SetHoveredDemolish.
+// AIHBuildPreview drives the cursor from the local player's mouse and keys
+// by itself (bDriveFromLocalPlayer); console: ih.build.begin / end / tool /
+// demolish / plan (IHBuildConsole.cpp).
 #pragma once
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -53,6 +57,14 @@ public:
 	int32 GetBuildModeBuilding() const { return ActiveBuilding; }
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Build")
 	AIHBuildPreview* GetPreview() const { return Preview; }
+	// Why BeginBuildMode would refuse this building, in plain words; empty if it wouldn't.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	FString GetBuildModeRefusal(int32 BuildingId) const;
+
+	// UI's catalog picked a piece (UIhBuildBuyScreen::OnPieceChosen): the
+	// preview's tool. An empty id puts the tool away. Ignored outside build mode.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	void SetToolFromUI(const FString& PieceId);
 
 	// --- catalog and actions ------------------------------------------------
 	// Every catalog piece, with whether the player could use it at all now.
@@ -79,6 +91,28 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Build")
 	float GetSpendableWealth() const;
 
+	// --- empty lots (BLD-06) ------------------------------------------------
+	// Price of a lot (ihb::lotPrice), whether or not it's for sale.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	int32 GetLotPrice(int32 BuildingId) const;
+	// Buys an empty lot for the player's household. False with a reason in
+	// plain words (lots aren't for sale until the sim adds buyLot).
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	bool BuyLot(int32 BuildingId, FString& OutReason);
+	// Prices a starter house (ihb::houseKit: Rooms on the ground floor, Storeys
+	// high, kit discount applied) on the building in build mode.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	FIHBuildVerdict CheckHouseKit(int32 Rooms, int32 Storeys) const;
+	// Builds it, all or nothing: pays, or files the permits first like DoAction.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	FIHBuildVerdict BuildHouseKit(int32 Rooms, int32 Storeys);
+	// A home someone can move into: finished room, front door and roof.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	bool IsHabitable(int32 BuildingId, FString& OutWhyNot) const;
+	// Moves the player's household into a habitable house it owns (sim's moveHome).
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	bool MoveIn(int32 BuildingId, FString& OutReason);
+
 	// Save text for one plan (stand-in for the sim's save until BLD-05).
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
 	FString GetPlanText(int32 BuildingId) const;
@@ -87,6 +121,14 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Build") FIHOnBuildPlanChanged OnPlanChanged;
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Build") FIHOnBuildModeChanged OnBuildModeChanged;
+	// The preview's OnCursorChanged, re-broadcast so UI binds only the subsystem.
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Build") FIHOnBuildCursorChanged OnBuildCursorChanged;
+
+	// For UI's build-buy screen (SetBuildContext): copies the building's plan
+	// and who is building (the player, as the sim knows them now). False, and
+	// nothing written, while the sim can't be read (the time-skip) or for an
+	// unknown building or player.
+	bool GetBuildContext(int32 BuildingId, ihb::Plan& OutPlan, ihb::Builder& OutWho) const;
 
 	// Native access for the preview actor.
 	const ihb::Catalog& GetCatalogData() const { return BuildCatalog; }
@@ -110,6 +152,9 @@ private:
 	FString PermitKey(int32 BuildingId, const FIHBuildAction& Action) const;
 	bool PermitGranted(const FString& Key) const;
 	bool PermitPending(const FString& Key) const;
+	bool PayFromHousehold(int32 Household, double Amount); // false, nothing paid, if it can't
+	bool OwnsLot(int32 Household, int32 BuildingId) const;
+	FString KitPermitKey(int32 BuildingId, int32 Rooms, int32 Storeys) const;
 	void LoadData();
 	void LoadLots();
 	void PushPlanToSim(int32 BuildingId, const ihb::Plan& Plan);

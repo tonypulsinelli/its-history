@@ -109,6 +109,46 @@ Verdict apply(Plan& plan, const Catalog& cat, const Rules& rules,
 // soul ever recognises them. Fits as much as the lot allows.
 Plan startingPlan(const Lot& lot, const Catalog& cat, const Rules& rules, int wide, int deep, int storeys, Day builtOn);
 
+// ---------------------------------------------------------------- empty lots (BLD-06)
+// A player can buy an empty lot and build a whole new house on it. The sim
+// sells the lot (lotPrice) and moves the household in once habitable() says yes.
+
+// A home someone can move into on `today`: a finished ground-floor room, a
+// finished door from such a room to the outside (the edge's other side is no
+// room), and a finished roof. Remnants don't count. When false, `why` gets a
+// short plain-English reason for the UI.
+bool habitable(const Plan& plan, const Catalog& cat, Day today, std::string* why = nullptr);
+
+// What an empty lot sells for: cells x lot_price_per_cell, twice that for shop
+// and civic lots. The library never moves money; the sim charges it.
+int lotPrice(const Lot& lot, const Rules& rules);
+
+// A starter house kit: place actions for a compact house of `rooms` ground
+// rooms (`storeys` high, each upper floor over the whole footprint), in build
+// order: rooms, upper rooms, stairs, a front door facing the street, windows,
+// a roof. It is laid out like startingPlan() (centred on the frontage just
+// behind the setback), moved aside or back if something on the lot is in the
+// way, and shrunk to what the lot's coverage and storey rules allow. Empty
+// when not even one room fits.
+std::vector<Action> houseKit(const Plan& plan, const Catalog& cat, const Rules& rules, int rooms, int storeys);
+
+// Prices a list of actions as one purchase: checks them in order on a copy of
+// the plan and sums cost (place costs less kit_discount_pct), the longest
+// build time and one permit fee per piece that needs a permit. Permits are
+// reported (permit, permitFee, permitDays), not refused; CantAfford counts the
+// fees unless who.permitGranted. Returns the first refusal (NotOwner,
+// TeenInteriorOnly, Occupied, ..., or CantAfford on the total) with the whole
+// list's price still filled in. On a plan with no standing rooms (an empty
+// lot) the building's condition doesn't matter: there is nothing to repair.
+Verdict priceKit(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who,
+                 const std::vector<Action>& kit);
+
+// Applies a whole kit or nothing. Refused as priceKit() refuses, and with
+// NeedsPermit when pieces need a permit and who.permitGranted is false (the
+// one permit covers the kit). Pieces are built by `who` on who.today.
+Verdict applyKit(Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who,
+                 const std::vector<Action>& kit);
+
 // For the catalog panel: per catalog piece, the refusal that applies whatever
 // the cursor position (age, ownership, money, repair), so UI can grey it out.
 std::vector<Refusal> availability(const Plan& plan, const Catalog& cat,

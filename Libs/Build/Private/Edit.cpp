@@ -379,27 +379,219 @@ Verdict apply(Plan& plan, const Catalog& cat, const Rules& rules, const Builder&
   return v;
 }
 
+namespace {
+
+// The town, or a probe: an adult owner with money and permits, so only where
+// a piece goes can refuse it.
+Builder townBuilder(Day today) {
+  Builder b;
+  b.ageYears = 40;
+  b.wealth = 1e12;
+  b.owns = true;
+  b.permitGranted = true;
+  b.today = today;
+  return b;
+}
+
+// A house's footprint: `cells` ground rooms filled row by row from (x0, y0),
+// `wide` to a row, so only the back row can be short.
+struct HouseShape {
+  int x0 = 0, y0 = 0, wide = 1, cells = 0, storeys = 1;
+  int doorX = 0;        // the front door, on the street (S) side of the front row
+  bool windows = false; // starter kits add windows; the town's starting house has none
+};
+
+// The actions that build a shape, in an order that always has support:
+// rooms, upper rooms, stairs (on the last room), door, windows, roof.
+std::vector<Action> houseActions(const HouseShape& s) {
+  std::vector<Action> out;
+  const int w = s.wide < 1 ? 1 : s.wide;
+  for (int i = 0; i < s.cells; ++i) out.push_back(Action::place("room", s.x0 + i % w, s.y0 + i / w));
+  for (int f = 1; f < s.storeys; ++f)
+    for (int i = 0; i < s.cells; ++i) out.push_back(Action::place("room_upper", s.x0 + i % w, s.y0 + i / w, f));
+  if (s.storeys > 1 && s.cells > 0)
+    out.push_back(Action::place("stairs", s.x0 + (s.cells - 1) % w, s.y0 + (s.cells - 1) / w, 0));
+  out.push_back(Action::place("door", s.doorX, s.y0, 0, Side::S));
+  if (s.windows && s.cells > 0) {
+    const int front = s.cells < w ? s.cells : w; // cells in the front row
+    const int right = s.x0 + front - 1;
+    if (front > 1) out.push_back(Action::place("window", right != s.doorX ? right : s.x0, s.y0, 0, Side::S));
+    out.push_back(Action::place("window", right, s.y0, 0, Side::E));
+    for (int f = 1; f < s.storeys; ++f) out.push_back(Action::place("window", s.doorX, s.y0, f, Side::S));
+  }
+  out.push_back(Action::place("roof_gable", 0, 0));
+  return out;
+}
+
+} // namespace
+
 Plan startingPlan(const Lot& lot, const Catalog& cat, const Rules& rules, int wide, int deep, int storeys, Day builtOn) {
   Plan p;
   p.lot = lot;
-  Builder town;
-  town.ageYears = 40;
-  town.wealth = 1e12;
-  town.owns = true;
-  town.permitGranted = true;
-  town.today = builtOn;
+  const Builder town = townBuilder(builtOn);
   if (wide > lot.width) wide = lot.width;
-  const int x0 = (lot.width - wide) / 2, y0 = rules.setbackCells;
-  for (int y = y0; y < y0 + deep; ++y)
-    for (int x = x0; x < x0 + wide; ++x) apply(p, cat, rules, town, Action::place("room", x, y));
-  for (int f = 1; f < storeys; ++f)
-    for (int y = y0; y < y0 + deep; ++y)
-      for (int x = x0; x < x0 + wide; ++x) apply(p, cat, rules, town, Action::place("room_upper", x, y, f));
-  if (storeys > 1) apply(p, cat, rules, town, Action::place("stairs", x0 + wide - 1, y0 + deep - 1, 0));
-  apply(p, cat, rules, town, Action::place("door", x0, y0, 0, Side::S));
-  apply(p, cat, rules, town, Action::place("roof_gable", 0, 0));
+  HouseShape s;
+  s.wide = wide;
+  s.cells = wide > 0 && deep > 0 ? wide * deep : 0;
+  s.storeys = storeys;
+  s.x0 = (lot.width - wide) / 2;
+  s.y0 = rules.setbackCells;
+  s.doorX = s.x0;
+  for (const Action& a : houseActions(s)) apply(p, cat, rules, town, a); // as much as the lot allows
   for (Piece& q : p.pieces) q.readyOn = builtOn; // already standing
   return p;
+}
+
+// ---------------------------------------------------------------- empty lots (BLD-06)
+
+bool habitable(const Plan& plan, const Catalog& cat, Day today, std::string* why) {
+  // Whether a finished ground room stands at (x, y).
+  auto finishedRoom = [&](int x, int y) -> bool {
+    for (const Piece& p : plan.pieces) {
+      if (p.remnant || p.floor != 0 || p.x != x || p.y != y || p.readyOn > today) continue;
+      const PieceDef* d = defOf(cat, p);
+      if (d && d->category == Category::Room) return true;
+    }
+    return false;
+  };
+  bool anyRoom = false, room = false, anyDoor = false, door = false, anyRoof = false, roof = false;
+  for (const Piece& p : plan.pieces) {
+    if (p.remnant) continue;
+    const PieceDef* d = defOf(cat, p);
+    if (!d) continue;
+    const bool ready = p.readyOn <= today;
+    if (d->category == Category::Room && p.floor == 0) {
+      anyRoom = true;
+      room = room || ready;
+    } else if (d->category == Category::Roof) {
+      anyRoof = true;
+      roof = roof || ready;
+    } else if (d->category == Category::Door && p.floor == 0 && p.side != Side::None) {
+      // Its own cell is (x, y); the edge's other cell must not be a room.
+      int ax, ay, bx, by;
+      edgeCells(edgeOf(p.x, p.y, 0, p.side), ax, ay, bx, by);
+      const bool mineIsA = ax == p.x && ay == p.y;
+      const int ox = mineIsA ? bx : ax, oy = mineIsA ? by : ay;
+      if (roomAt(plan, cat, ox, oy, 0) || !roomAt(plan, cat, p.x, p.y, 0)) continue; // not a way in
+      anyDoor = true;
+      door = door || (ready && finishedRoom(p.x, p.y));
+    }
+  }
+  const char* reason = nullptr;
+  if (!anyRoom) reason = "There's no house here yet.";
+  else if (!room) reason = "The rooms aren't finished yet.";
+  else if (!anyDoor) reason = "There's no door to the outside.";
+  else if (!door) reason = "The front door isn't finished yet.";
+  else if (!anyRoof) reason = "There's no roof.";
+  else if (!roof) reason = "The roof isn't finished yet.";
+  if (why) *why = reason ? reason : "";
+  return reason == nullptr;
+}
+
+int lotPrice(const Lot& lot, const Rules& rules) {
+  const int cells = (lot.width > 0 ? lot.width : 0) * (lot.depth > 0 ? lot.depth : 0);
+  return cells * rules.lotPricePerCell * (lot.kind == LotKind::House ? 1 : 2);
+}
+
+std::vector<Action> houseKit(const Plan& plan, const Catalog& cat, const Rules& rules, int rooms, int storeys) {
+  const Lot& lot = plan.lot;
+  const int maxStoreys = lot.kind == LotKind::House ? rules.maxStoreysHouse : rules.maxStoreysShop;
+  if (storeys > maxStoreys) storeys = maxStoreys;
+  if (storeys < 1) storeys = 1;
+  const int area = (lot.width > 0 ? lot.width : 0) * (lot.depth > 0 ? lot.depth : 0);
+  const int cover = rules.maxCoveragePct * area / 100 - groundRoomCells(plan, cat);
+  const int depthFree = lot.depth - rules.setbackCells;
+  if (rooms > cover) rooms = cover;
+  if (rooms > lot.width * depthFree) rooms = lot.width * depthFree;
+  const Builder probe = townBuilder(0);
+  // Largest house first; per size the squarest footprint (wider on ties),
+  // then the spot nearest the front and the middle of the frontage.
+  for (int n = rooms; n >= 1; --n) {
+    std::vector<int> widths;
+    for (int w = 1; w <= n && w <= lot.width; ++w)
+      if ((n + w - 1) / w <= depthFree) widths.push_back(w);
+    std::stable_sort(widths.begin(), widths.end(), [n](int a, int b) {
+      const int da = (n + a - 1) / a, db = (n + b - 1) / b;
+      const int sa = a > da ? a - da : da - a, sb = b > db ? b - db : db - b;
+      return sa != sb ? sa < sb : a > b;
+    });
+    for (int w : widths) {
+      const int deep = (n + w - 1) / w;
+      for (int y0 = rules.setbackCells; y0 + deep <= lot.depth; ++y0) {
+        const int mid = (lot.width - w) / 2;
+        for (int k = 0; k <= 2 * lot.width; ++k) {
+          // mid, mid - 1, mid + 1, mid - 2, ...
+          const int x0 = k == 0 ? mid : (k % 2 ? mid - (k + 1) / 2 : mid + k / 2);
+          if (x0 < 0 || x0 + w > lot.width) continue;
+          HouseShape s;
+          s.x0 = x0; s.y0 = y0; s.wide = w; s.cells = n; s.storeys = storeys;
+          s.doorX = x0 + ((n < w ? n : w) - 1) / 2;
+          s.windows = true;
+          std::vector<Action> kit = houseActions(s);
+          Plan trial = plan;
+          bool fits = true;
+          for (size_t i = 0; i < kit.size() && fits; ++i) fits = apply(trial, cat, rules, probe, kit[i]).ok();
+          if (fits) return kit;
+        }
+      }
+    }
+  }
+  return std::vector<Action>();
+}
+
+namespace {
+
+// Checks and applies a kit on `work` (a copy the caller may keep), pricing
+// every action even after the first refusal.
+Verdict runKit(Plan& work, const Catalog& cat, const Rules& rules, const Builder& who, const std::vector<Action>& kit) {
+  Verdict total;
+  total.permitFee = 0;
+  total.permitDays = 0;
+  Builder probe = who; // the real person; money and permits are summed here instead
+  probe.wealth = 1e15;
+  probe.permitGranted = true;
+  if (topFloor(work, cat) == -2) probe.buildingCondition = 100; // an empty lot: nothing to repair
+  long long placeCost = 0;
+  double otherCost = 0;
+  int permits = 0;
+  for (const Action& a : kit) {
+    const Verdict v = total.ok() ? apply(work, cat, rules, probe, a) : checkAction(work, cat, rules, probe, a);
+    if (a.kind == Action::Kind::Place) placeCost += (long long)v.cost; // whole catalog prices
+    else otherCost += v.cost;
+    if (v.buildDays > total.buildDays) total.buildDays = v.buildDays;
+    permits += v.permit ? 1 : 0;
+    if (!v.ok() && total.ok()) {
+      total.refusal = v.refusal;
+      total.blocker = v.blocker;
+    }
+  }
+  const long long discount = placeCost * rules.kitDiscountPct / 100;
+  total.cost = double(placeCost - discount) + otherCost;
+  total.permit = permits > 0;
+  total.permitFee = permits * rules.permitFee;
+  total.permitDays = total.permit ? rules.permitDays : 0;
+  if (total.ok()) {
+    const double due = total.cost + ((total.permit && !who.permitGranted) ? total.permitFee : 0);
+    if (due > who.wealth) total.refusal = Refusal::CantAfford;
+  }
+  return total;
+}
+
+} // namespace
+
+Verdict priceKit(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who,
+                 const std::vector<Action>& kit) {
+  Plan work = plan;
+  return runKit(work, cat, rules, who, kit);
+}
+
+Verdict applyKit(Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who,
+                 const std::vector<Action>& kit) {
+  Plan work = plan;
+  Verdict v = runKit(work, cat, rules, who, kit);
+  if (v.ok() && v.permit && !who.permitGranted) v.refusal = Refusal::NeedsPermit;
+  if (v.ok()) plan = work;
+  return v;
 }
 
 std::vector<Refusal> availability(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who) {

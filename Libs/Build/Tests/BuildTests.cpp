@@ -702,6 +702,202 @@ static void heritageListing() {
   CHECK(keptListed > keptPlain);
 }
 
+// ---------------------------------------------------------------- empty lots (BLD-06)
+
+static int countDef(const std::vector<Action>& kit, const char* def) {
+  int n = 0;
+  for (const Action& a : kit) n += a.def == def;
+  return n;
+}
+
+static void habitableHomes() {
+  std::string reason;
+  Plan p = lot();
+  CHECK(!habitable(p, g_cat, 1000, &reason) && !reason.empty());
+  CHECK(!habitable(p, g_cat, 1000)); // no reason wanted
+  Builder b = adult(); // today 1000; rooms take 3 days, roofs 2, doors 0
+  put(p, b, Action::place("room", 2, 2));
+  put(p, b, Action::place("room", 2, 3));
+  put(p, b, Action::place("roof_gable", 0, 0));
+  // Unfinished rooms.
+  CHECK(!habitable(p, g_cat, 1001, &reason) && reason == "The rooms aren't finished yet.");
+  // No door at all, then a door only between the two rooms.
+  CHECK(!habitable(p, g_cat, 1010, &reason) && reason == "There's no door to the outside.");
+  const uint32_t inner = put(p, b, Action::place("door", 2, 2, 0, Side::N));
+  CHECK(inner);
+  CHECK(!habitable(p, g_cat, 1010, &reason) && reason == "There's no door to the outside.");
+  // A front door: then it's a home.
+  put(p, b, Action::place("door", 2, 2, 0, Side::S));
+  CHECK(habitable(p, g_cat, 1010, &reason) && reason.empty());
+  // No roof.
+  Plan noRoof = p;
+  for (size_t i = 0; i < noRoof.pieces.size(); ++i)
+    if (noRoof.pieces[i].def == "roof_gable") noRoof.pieces.erase(noRoof.pieces.begin() + long(i));
+  CHECK(!habitable(noRoof, g_cat, 1010, &reason) && reason == "There's no roof.");
+  // An unfinished roof on finished rooms.
+  Plan lateRoof = p;
+  for (Piece& q : lateRoof.pieces) if (q.def == "roof_gable") q.readyOn = 2000;
+  CHECK(!habitable(lateRoof, g_cat, 1010, &reason) && reason == "The roof isn't finished yet.");
+  // Remnants don't count.
+  Plan ruin = p;
+  for (Piece& q : ruin.pieces) q.remnant = true;
+  CHECK(!habitable(ruin, g_cat, 1010, &reason) && reason == "There's no house here yet.");
+  // The town's starting house is a home from its first day.
+  CHECK(habitable(startingPlan(lot(6, 8).lot, g_cat, g_rules, 2, 2, 2, 50), g_cat, 50));
+}
+
+static void lotPrices() {
+  Lot l = lot(8, 12).lot;
+  CHECK(lotPrice(l, g_rules) == 96 * g_rules.lotPricePerCell);
+  l.kind = LotKind::Shop;
+  CHECK(lotPrice(l, g_rules) == 2 * 96 * g_rules.lotPricePerCell);
+  l.kind = LotKind::Civic;
+  CHECK(lotPrice(l, g_rules) == 2 * 96 * g_rules.lotPricePerCell);
+  CHECK(lotPrice(lot(0, 5).lot, g_rules) == 0);
+  // About a third of a room per cell.
+  const int room = g_cat.pieces[size_t(g_cat.find("room"))].cost;
+  CHECK(g_rules.lotPricePerCell * 3 >= room - 3 && g_rules.lotPricePerCell * 3 <= room + 3);
+}
+
+static void houseKits() {
+  // A two-room kit on an empty lot: rooms, a street door, windows, a roof.
+  Plan p = lot(6, 8);
+  const std::vector<Action> kit = houseKit(p, g_cat, g_rules, 2, 1);
+  CHECK(countDef(kit, "room") == 2 && countDef(kit, "door") == 1 && countDef(kit, "roof_gable") == 1);
+  CHECK(countDef(kit, "window") >= 1 && countDef(kit, "window") <= 2);
+  CHECK(countDef(kit, "stairs") == 0 && countDef(kit, "room_upper") == 0);
+  for (const Action& a : kit)
+    if (a.def == "door") CHECK(a.side == Side::S && a.y == g_rules.setbackCells);
+  Builder b = adult(5000);
+  const Verdict price = priceKit(p, g_cat, g_rules, b, kit);
+  CHECK(price.ok());
+  // Price: the pieces' sum less the kit discount; one permit fee per permit piece.
+  long long sum = 0;
+  int permits = 0, days = 0;
+  for (const Action& a : kit) {
+    const PieceDef& d = g_cat.pieces[size_t(g_cat.find(a.def))];
+    sum += d.cost;
+    permits += d.permit;
+    days = d.buildDays > days ? d.buildDays : days;
+  }
+  CHECK(price.cost == double(sum - sum * g_rules.kitDiscountPct / 100));
+  CHECK(price.cost < double(sum));
+  CHECK(price.permit && price.permitFee == permits * g_rules.permitFee && price.permitDays == g_rules.permitDays);
+  CHECK(price.buildDays == days);
+  CHECK(p.pieces.empty()); // pricing never changes the plan
+  // Apply it, then it's a home once the last piece is finished.
+  Plan built = p;
+  CHECK(applyKit(built, g_cat, g_rules, b, kit).ok());
+  CHECK(int(built.pieces.size()) == int(kit.size()));
+  CHECK(!habitable(built, g_cat, b.today));
+  CHECK(habitable(built, g_cat, b.today + price.buildDays));
+  for (const Piece& q : built.pieces) CHECK(q.builder == b.person && q.soul == b.soul && q.builtOn == b.today);
+
+  // Two storeys: stairs and the upper floor come too.
+  const std::vector<Action> tall = houseKit(p, g_cat, g_rules, 4, 2);
+  CHECK(countDef(tall, "room") == 4 && countDef(tall, "room_upper") == 4 && countDef(tall, "stairs") == 1);
+  Plan tallBuilt = p;
+  CHECK(applyKit(tallBuilt, g_cat, g_rules, b, tall).ok());
+  CHECK(habitable(tallBuilt, g_cat, b.today + 10));
+  // A house lot allows two storeys, so a three-storey ask becomes two.
+  CHECK(countDef(houseKit(p, g_cat, g_rules, 2, 3), "room_upper") == 2);
+
+  // Small lots: shrunk to coverage. A 3 x 3 lot allows 5 ground cells (60%), 6 outside the setback.
+  const std::vector<Action> small = houseKit(lot(3, 3), g_cat, g_rules, 9, 1);
+  CHECK(countDef(small, "room") == 5);
+  Plan smallBuilt = lot(3, 3);
+  CHECK(applyKit(smallBuilt, g_cat, g_rules, b, small).ok());
+  CHECK(houseKit(lot(1, 1), g_cat, g_rules, 2, 1).empty()); // all setback
+  CHECK(countDef(houseKit(lot(1, 2), g_cat, g_rules, 2, 1), "room") == 1);
+  // Large lots: a compact block centred on the frontage.
+  Plan large = lot(20, 30);
+  const std::vector<Action> big = houseKit(large, g_cat, g_rules, 6, 2);
+  CHECK(countDef(big, "room") == 6);
+  int minX = 99, maxX = -1, maxY = -1;
+  for (const Action& a : big)
+    if (a.def == "room") { minX = a.x < minX ? a.x : minX; maxX = a.x > maxX ? a.x : maxX; maxY = a.y > maxY ? a.y : maxY; }
+  CHECK(maxX - minX + 1 == 3 && maxY == g_rules.setbackCells + 1); // 3 wide, 2 deep
+  CHECK(minX + maxX == 19 || minX + maxX == 18);                     // centred
+  CHECK(applyKit(large, g_cat, g_rules, b, big).ok());
+  // Sloped lots: a house doesn't mind (only pools do).
+  Plan slope = lot(8, 12);
+  slope.lot.dropCm = 300;
+  const std::vector<Action> sk = houseKit(slope, g_cat, g_rules, 3, 1);
+  CHECK(countDef(sk, "room") == 3);
+  CHECK(applyKit(slope, g_cat, g_rules, b, sk).ok());
+  // Something in the way: the house moves aside (remnants don't count as in the way).
+  Plan treed = lot(6, 8);
+  put(treed, b, Action::place("tree", 2, 1));
+  put(treed, b, Action::place("tree", 3, 1));
+  const std::vector<Action> moved = houseKit(treed, g_cat, g_rules, 2, 1);
+  CHECK(countDef(moved, "room") == 2);
+  CHECK(applyKit(treed, g_cat, g_rules, b, moved).ok());
+  // An empty lot's building is "derelict" in the sim; nothing to repair there.
+  Builder lowCondition = b;
+  lowCondition.buildingCondition = 2;
+  CHECK(priceKit(p, g_cat, g_rules, lowCondition, kit).ok());
+  CHECK_EQ_REF(priceKit(built, g_cat, g_rules, lowCondition, {Action::place("roof_flat", 0, 0)}).refusal,
+               Refusal::NeedsRepair); // a standing house still needs repair first
+}
+
+static void kitRefusals() {
+  Plan p = lot(6, 8);
+  const std::vector<Action> kit = houseKit(p, g_cat, g_rules, 2, 1);
+  const Verdict full = priceKit(p, g_cat, g_rules, adult(5000), kit);
+  Builder stranger = adult(5000);
+  stranger.owns = false;
+  Verdict v = priceKit(p, g_cat, g_rules, stranger, kit);
+  CHECK_EQ_REF(v.refusal, Refusal::NotOwner);
+  CHECK(v.cost == full.cost && v.buildDays == full.buildDays); // the whole price, refused or not
+  Builder teen = adult(5000);
+  teen.ageYears = 16;
+  CHECK_EQ_REF(priceKit(p, g_cat, g_rules, teen, kit).refusal, Refusal::TeenInteriorOnly);
+  Builder kid = adult(5000);
+  kid.ageYears = 8;
+  CHECK_EQ_REF(priceKit(p, g_cat, g_rules, kid, kit).refusal, Refusal::TooYoung);
+  // Money is checked on the total, with permit fees unless granted.
+  Builder exact = adult(full.cost);
+  CHECK(priceKit(p, g_cat, g_rules, exact, kit).ok());
+  exact.permitGranted = false;
+  CHECK_EQ_REF(priceKit(p, g_cat, g_rules, exact, kit).refusal, Refusal::CantAfford);
+  exact.wealth = full.cost + full.permitFee;
+  CHECK(priceKit(p, g_cat, g_rules, exact, kit).ok()); // permits reported, not refused
+  // applyKit needs the permit, like apply().
+  Plan waiting = p;
+  CHECK_EQ_REF(applyKit(waiting, g_cat, g_rules, exact, kit).refusal, Refusal::NeedsPermit);
+  CHECK(waiting.pieces.empty());
+  // All or nothing: a dollar short builds nothing.
+  Builder poor = adult(full.cost - 1);
+  Plan q = p;
+  const uint64_t before = planHash(q);
+  CHECK_EQ_REF(applyKit(q, g_cat, g_rules, poor, kit).refusal, Refusal::CantAfford);
+  CHECK(planHash(q) == before);
+  // All or nothing: a refusal halfway (a tree on the last room's cell) builds nothing.
+  Plan blocked = p;
+  const Action& last = kit[1]; // the second room
+  put(blocked, adult(), Action::place("tree", last.x, last.y));
+  const uint64_t blockedHash = planHash(blocked);
+  const Verdict bv = applyKit(blocked, g_cat, g_rules, adult(5000), kit);
+  CHECK_EQ_REF(bv.refusal, Refusal::Occupied);
+  CHECK(bv.blocker != 0 && planHash(blocked) == blockedHash);
+  // Hard refusals of other kinds come through: a pool kit on a slope.
+  Plan steep = lot(8, 12);
+  steep.lot.dropCm = 300;
+  std::vector<Action> withPool = houseKit(steep, g_cat, g_rules, 2, 1);
+  withPool.push_back(Action::place("pool_small", 0, 6));
+  CHECK_EQ_REF(priceKit(steep, g_cat, g_rules, adult(5000), withPool).refusal, Refusal::TooSteep);
+}
+
+static void kitsAreDeterministic() {
+  Plan a = lot(7, 9), c = lot(7, 9);
+  const std::vector<Action> ka = houseKit(a, g_cat, g_rules, 3, 2), kc = houseKit(c, g_cat, g_rules, 3, 2);
+  CHECK(ka.size() == kc.size());
+  CHECK(applyKit(a, g_cat, g_rules, adult(5000), ka).ok() && applyKit(c, g_cat, g_rules, adult(5000), kc).ok());
+  CHECK(planHash(a) == planHash(c));
+  std::printf("Build kit hash: %016llx\n", (unsigned long long)planHash(a));
+  CHECK(planHash(a) == 0xb9cd9d99129e245cULL); // GCC and Clang agree; MSVC is checked in CI
+}
+
 // A fixed scenario whose hash GCC, Clang and MSVC must all print the same.
 static void goldenHash() {
   Plan p = sampleHouse();
@@ -738,6 +934,11 @@ int main() {
   checkerRegressions();
   panelAgreesWithCursor();
   heritageListing();
+  habitableHomes();
+  lotPrices();
+  houseKits();
+  kitRefusals();
+  kitsAreDeterministic();
   CHECK(ihbUnrealMacroTest());
   // The old name still works for plain C++ callers.
   CHECK(check(lot(), g_cat, g_rules, adult(), Action::place("room", 2, 2)).ok());
