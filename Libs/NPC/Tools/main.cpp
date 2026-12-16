@@ -1,11 +1,11 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library tool.
-//   ihtf_tool --dump-config [file]   write the default tuning (Data/Townsfolk/townsfolk.json)
-//   ihtf_tool [--households N] [--seed S] [--day D] [--weekday W] [--season spring|summer|autumn|winter]
+//   ihnpc_tool --dump-config [file]   write the default tuning (Data/NPC/townsfolk.json)
+//   ihnpc_tool [--households N] [--seed S] [--day D] [--weekday W] [--season spring|summer|autumn|winter]
 //             [--rain R] [--snow S] [--funeral] [--wedding] [--tuning file] [--people N] [--at HH:MM]
 // prints a planned day for a made-up town, a street snapshot, and the day's hash.
-#include "ItsHistoryTownsfolk/Behaviour.h"
-#include "ItsHistoryTownsfolk/Planner.h"
-#include "ItsHistoryTownsfolk/Tuning.h"
+#include "ItsHistoryNPC/Behaviour.h"
+#include "ItsHistoryNPC/Planner.h"
+#include "ItsHistoryNPC/Tuning.h"
 #include "SyntheticTown.h"
 
 #include <cstdio>
@@ -16,7 +16,7 @@
 #include <sstream>
 #include <string>
 
-using namespace ihtf;
+using namespace ihnpc;
 
 namespace {
 

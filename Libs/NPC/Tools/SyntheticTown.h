@@ -1,16 +1,16 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library.
 // A made-up town for tests and the tool: households on two streets, the sim's
 // workplaces, and landmarks, with friendships and kin. Not the sim: for a real
-// town use ihtf_simday (IHTF_WITH_SIM=ON).
+// town use ihnpc_simday (IHNPC_WITH_SIM=ON).
 #pragma once
 
-#include "ItsHistoryTownsfolk/Tuning.h"
-#include "ItsHistoryTownsfolk/Types.h"
+#include "ItsHistoryNPC/Tuning.h"
+#include "ItsHistoryNPC/Types.h"
 
 #include <algorithm>
 #include <cstdint>
 
-namespace ihtf {
+namespace ihnpc {
 namespace synth {
 
 inline uint64_t smix(uint64_t z) {
@@ -125,4 +125,4 @@ inline Town makeTown(int households, uint64_t seed, const Tuning& tuning) {
 }
 
 } // namespace synth
-} // namespace ihtf
+} // namespace ihnpc

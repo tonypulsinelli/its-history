@@ -1,8 +1,8 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library tests.
-#include "ItsHistoryTownsfolk/Behaviour.h"
-#include "ItsHistoryTownsfolk/Json.h"
-#include "ItsHistoryTownsfolk/Planner.h"
-#include "ItsHistoryTownsfolk/Tuning.h"
+#include "ItsHistoryNPC/Behaviour.h"
+#include "ItsHistoryNPC/Json.h"
+#include "ItsHistoryNPC/Planner.h"
+#include "ItsHistoryNPC/Tuning.h"
 #include "SyntheticTown.h"
 
 #include <cstdio>
@@ -12,7 +12,7 @@
 #include <sstream>
 #include <string>
 
-using namespace ihtf;
+using namespace ihnpc;
 
 static int g_failed = 0, g_checks = 0;
 #define CHECK(cond)                                                              \
@@ -60,8 +60,8 @@ static void testTuningFile() {
   const Tuning def = Tuning::defaults();
   std::string dumped = toJson(def);
   std::string file;
-  CHECK_MSG(readFile(std::string(IHTF_DATA_DIR) + "/Townsfolk/townsfolk.json", file), "Data/Townsfolk/townsfolk.json missing");
-  CHECK_MSG(file == dumped, "Data/Townsfolk/townsfolk.json is stale: run ihtf_tool --dump-config Data/Townsfolk/townsfolk.json");
+  CHECK_MSG(readFile(std::string(IHNPC_DATA_DIR) + "/NPC/townsfolk.json", file), "Data/NPC/townsfolk.json missing");
+  CHECK_MSG(file == dumped, "Data/NPC/townsfolk.json is stale: run ihnpc_tool --dump-config Data/NPC/townsfolk.json");
   Tuning back;
   std::string err;
   CHECK_MSG(fromJson(dumped, back, err), err);
@@ -86,7 +86,7 @@ static void testTuningFile() {
 static void testAnimIdsExist() {
   std::printf("animation ids exist in Data/Characters/animations.csv\n");
   std::string csv;
-  CHECK(readFile(std::string(IHTF_DATA_DIR) + "/Characters/animations.csv", csv));
+  CHECK(readFile(std::string(IHNPC_DATA_DIR) + "/Characters/animations.csv", csv));
   std::set<std::string> ids;
   std::istringstream in(csv);
   std::string line;

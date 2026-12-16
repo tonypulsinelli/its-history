@@ -6,7 +6,7 @@
 
 #include <cstdint>
 
-namespace ihtf {
+namespace ihnpc {
 namespace detail {
 
 inline uint64_t mix(uint64_t z) {
@@ -42,4 +42,4 @@ enum Salt : uint64_t {
 };
 
 } // namespace detail
-} // namespace ihtf
+} // namespace ihnpc

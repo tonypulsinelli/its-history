@@ -1,9 +1,9 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library.
-#include "ItsHistoryTownsfolk/Behaviour.h"
+#include "ItsHistoryNPC/Behaviour.h"
 
 #include "Hash.h"
 
-namespace ihtf {
+namespace ihnpc {
 
 using namespace detail;
 
@@ -208,4 +208,4 @@ Slot formationSlot(const Tuning& t, int count, int index) {
   return s;
 }
 
-} // namespace ihtf
+} // namespace ihnpc

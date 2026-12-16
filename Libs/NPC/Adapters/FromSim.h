@@ -1,18 +1,18 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library.
 // Builds a townsfolk Town from the sim's World. Header-only, so the library
-// itself never depends on Sim/: the UE wrapper and ihtf_simday include this.
+// itself never depends on Sim/: the UE wrapper and ihnpc_simday include this.
 // Call it between sim steps (never during the time-skip, when the sim runs on
 // a worker thread).
 #pragma once
 
 #include "ItsHistory/World.h"
-#include "ItsHistoryTownsfolk/Types.h"
-#include "ItsHistoryTownsfolk/Tuning.h"
+#include "ItsHistoryNPC/Types.h"
+#include "ItsHistoryNPC/Tuning.h"
 
 #include <algorithm>
 #include <map>
 
-namespace ihtf {
+namespace ihnpc {
 namespace fromsim {
 
 // Landmarks the sim doesn't model (church, park, bar) get ids from here up;
@@ -210,4 +210,4 @@ inline Town town(const ih::World& w, const Tuning& t, const Calendar& cal, const
 inline Season seasonOfWeek(int week) { return Season((week / 13) & 3); }
 
 } // namespace fromsim
-} // namespace ihtf
+} // namespace ihnpc

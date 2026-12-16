@@ -1,10 +1,10 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library.
-#include "ItsHistoryTownsfolk/Json.h"
+#include "ItsHistoryNPC/Json.h"
 
 #include <cstdio>
 #include <cstdlib>
 
-namespace ihtf {
+namespace ihnpc {
 
 const JsonValue* JsonValue::get(const std::string& key) const {
   if (type != Type::Object) return nullptr;
@@ -188,4 +188,4 @@ std::string quoteJson(const std::string& s) {
   return o + "\"";
 }
 
-} // namespace ihtf
+} // namespace ihnpc

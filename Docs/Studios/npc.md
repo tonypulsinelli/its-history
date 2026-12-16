@@ -1,8 +1,8 @@
-# Townsfolk studio: bringing the town to life
+# NPC life studio: bringing the town to life
 
 *It's History* — a game by **Apoth/TP**.
 
-The townsfolk studio decides what every person in town is doing, minute by
+The NPC life studio decides what every person in town is doing, minute by
 minute, so the street looks lived in: kids walking to school, the mill shift
 coming home, a couple on the porch at dusk, friends at the diner, the whole
 street at a funeral, a widow at a grave a month later. The sim decides *who*
@@ -11,8 +11,8 @@ normal Tuesday.
 
 | | |
 |---|---|
-| Code | `Libs/Townsfolk/` (engine-independent C++17, sim-core rules) |
-| Data | `Data/Townsfolk/townsfolk.json` (every tunable number) |
+| Code | `Libs/NPC/` (engine-independent C++17, sim-core rules; namespace `ihnpc`) |
+| Data | `Data/NPC/townsfolk.json` (every tunable number) |
 | Board cards | `NPC-` |
 | Readers | Slice (town director), Characters (anim ids), Audio (moods, gatherings) |
 
@@ -62,25 +62,25 @@ seeds); the tests pin a week hash, so CI fails if MSVC ever disagrees.
 ## Try it
 
 ```
-cmake -S Libs/Townsfolk -B build-tf -DCMAKE_BUILD_TYPE=Release && cmake --build build-tf -j
-./build-tf/ihtf_tests
-./build-tf/ihtf_tool --people 6 --at 17:30                 # a made-up town
-./build-tf/ihtf_tool --season winter --snow 0.8 --funeral   # weather and a funeral
+cmake -S Libs/NPC -B build-npc -DCMAKE_BUILD_TYPE=Release && cmake --build build-npc -j
+./build-npc/ihnpc_tests
+./build-npc/ihnpc_tool --people 6 --at 17:30                 # a made-up town
+./build-npc/ihnpc_tool --season winter --snow 0.8 --funeral   # weather and a funeral
 # a real simulated town (links Sim/):
-cmake -S Libs/Townsfolk -B build-tfs -DIHTF_WITH_SIM=ON && cmake --build build-tfs -j
-./build-tfs/ihtf_simday --seed 1 --years 30
+cmake -S Libs/NPC -B build-npcs -DIHNPC_WITH_SIM=ON && cmake --build build-npcs -j
+./build-npcs/ihnpc_simday --seed 1 --years 30
 ```
 
-Tuning: edit `Tuning::defaults()` in `Libs/Townsfolk/Private/Tuning.cpp`,
-then `ihtf_tool --dump-config Data/Townsfolk/townsfolk.json` (a test fails
+Tuning: edit `Tuning::defaults()` in `Libs/NPC/Private/Tuning.cpp`,
+then `ihnpc_tool --dump-config Data/NPC/townsfolk.json` (a test fails
 when the file is stale). The game loads the JSON with `fromJson`, which
 rejects unknown keys and names so typos don't pass silently.
 
 ## Plugging into Unreal (for Slice)
 
-The sim's town reaches the library through `Libs/Townsfolk/Adapters/FromSim.h`
+The sim's town reaches the library through `Libs/NPC/Adapters/FromSim.h`
 (header-only; the library never includes `Sim/`). Proposed card for Slice
-(or a Townsfolk wrapper module `Game/Source/ItsHistoryTownsfolk/`, built like
+(or a Townsfolk wrapper module `Game/Source/ItsHistoryNPC/`, built like
 `ItsHistoryCharacters`):
 
 1. **Plan once per visual day.** When `FIHDate::DayIndex` changes (and never
@@ -114,6 +114,13 @@ per visual day (every ~3.6 minutes at Normal), so it can run on the game
 thread; `whereabouts` takes about 0.3 µs per person per call.
 
 ## Open asks
+
+- **Gameplay:** a played day is a season (91 sim days), so there is no real
+  week. The planner takes `Calendar::weekday` from the game; today the
+  suggestion is `DayIndex % 7` with weekday 6 as the rest day (church, no
+  school). If Gameplay owns a calendar, NPC life will read it instead.
+- **Town:** landmark ids (church, park, bar) should come from
+  `Data/Town/lots.json` once it lands, instead of `kLandmarkIdBase`.
 
 - **Sim:** nothing required. Nice to have later: a festival fact (town fair,
   Pike Derby) so `EventKind::Festival` fires from the sim, not the game.

@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-namespace ihtf {
+namespace ihnpc {
 
 using Id = int32_t;
 constexpr Id kNone = -1;
@@ -190,4 +190,4 @@ struct TownDay {
   const DayPlan* planOf(Id person) const; // nullptr if not planned
 };
 
-} // namespace ihtf
+} // namespace ihnpc

@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace ihtf {
+namespace ihnpc {
 
 struct JsonValue {
   enum class Type { Null, Bool, Number, String, Array, Object };
@@ -28,4 +28,4 @@ bool parseJson(const std::string& text, JsonValue& out, std::string& error);
 std::string formatNumber(double v);
 std::string quoteJson(const std::string& s);
 
-} // namespace ihtf
+} // namespace ihnpc

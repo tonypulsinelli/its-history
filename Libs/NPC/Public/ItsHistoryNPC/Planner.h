@@ -6,10 +6,10 @@
 // because someone else moved to town.
 #pragma once
 
-#include "ItsHistoryTownsfolk/Tuning.h"
-#include "ItsHistoryTownsfolk/Types.h"
+#include "ItsHistoryNPC/Tuning.h"
+#include "ItsHistoryNPC/Types.h"
 
-namespace ihtf {
+namespace ihnpc {
 
 // Plans every person in `town` (players included, so the game can show what
 // their character "would" be doing; the game never drives the player).
@@ -26,4 +26,4 @@ uint64_t hashTownDay(const TownDay& day);
 // empty string when sound, otherwise what is wrong.
 std::string validate(const TownDay& day);
 
-} // namespace ihtf
+} // namespace ihnpc

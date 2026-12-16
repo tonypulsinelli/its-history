@@ -1,19 +1,19 @@
 // IT'S HISTORY (a game by Apoth/TP) - plan a day for a real simulated town.
-//   ihtf_simday [--seed S] [--years Y] [--people N] [--at HH:MM]
+//   ihnpc_simday [--seed S] [--years Y] [--people N] [--at HH:MM]
 // Runs the sim core (no player) for Y years, converts the town with
 // Adapters/FromSim.h, plans the visual day and prints what the street looks like.
-// Build with -DIHTF_WITH_SIM=ON.
+// Build with -DIHNPC_WITH_SIM=ON.
 #include "FromSim.h"
 #include "ItsHistory/Simulation.h"
-#include "ItsHistoryTownsfolk/Behaviour.h"
-#include "ItsHistoryTownsfolk/Planner.h"
+#include "ItsHistoryNPC/Behaviour.h"
+#include "ItsHistoryNPC/Planner.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <string>
 
-using namespace ihtf;
+using namespace ihnpc;
 
 int main(int argc, char** argv) {
   uint64_t seed = 1;

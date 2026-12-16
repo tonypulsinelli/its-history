@@ -9,16 +9,16 @@
 //      which is how groups form.
 //   3. Finishing: walking time between places, infants carried by a parent,
 //      moods (a feud enemy in the same group makes for a sour face).
-#include "ItsHistoryTownsfolk/Planner.h"
+#include "ItsHistoryNPC/Planner.h"
 
-#include "ItsHistoryTownsfolk/Behaviour.h"
+#include "ItsHistoryNPC/Behaviour.h"
 #include "Hash.h"
 
 #include <algorithm>
 #include <cmath>
 #include <map>
 
-namespace ihtf {
+namespace ihnpc {
 
 using namespace detail;
 
@@ -765,4 +765,4 @@ std::string validate(const TownDay& d) {
   return {};
 }
 
-} // namespace ihtf
+} // namespace ihnpc

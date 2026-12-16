@@ -1,17 +1,17 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library.
 // Every tunable number for townsfolk behaviour. The defaults here are the
-// shipped values; Data/Townsfolk/townsfolk.json is generated from them
-// (ihtf_tool --dump-config) and the game loads that file, so designers tune
+// shipped values; Data/NPC/townsfolk.json is generated from them
+// (ihnpc_tool --dump-config) and the game loads that file, so designers tune
 // from data. Hours are clock hours (7.5 = 7:30 AM). Season multipliers are
 // [spring, summer, autumn, winter].
 #pragma once
 
-#include "ItsHistoryTownsfolk/Types.h"
+#include "ItsHistoryNPC/Types.h"
 
 #include <string>
 #include <vector>
 
-namespace ihtf {
+namespace ihnpc {
 
 struct SeasonMul {
   double v[4] = {1.0, 1.0, 1.0, 1.0};
@@ -203,4 +203,4 @@ struct Tuning {
 std::string toJson(const Tuning& t);
 bool fromJson(const std::string& text, Tuning& out, std::string& error);
 
-} // namespace ihtf
+} // namespace ihnpc

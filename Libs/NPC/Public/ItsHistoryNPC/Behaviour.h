@@ -4,10 +4,10 @@
 // they react to the player's character, and where they stand in a group.
 #pragma once
 
-#include "ItsHistoryTownsfolk/Tuning.h"
-#include "ItsHistoryTownsfolk/Types.h"
+#include "ItsHistoryNPC/Tuning.h"
+#include "ItsHistoryNPC/Types.h"
 
-namespace ihtf {
+namespace ihnpc {
 
 struct Whereabouts {
   bool planned = false;
@@ -73,4 +73,4 @@ Slot formationSlot(const Tuning& tuning, int count, int index);
 // Today's mood for a person (also stored on DayPlan::mood by the planner).
 Mood moodFor(const Town& town, const Tuning& tuning, const Person& p, bool sick);
 
-} // namespace ihtf
+} // namespace ihnpc
