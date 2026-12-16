@@ -405,6 +405,10 @@ private:
 	void PublishWheelTopicPage();
 	void AutoPauseForImportantEvent();
 	void HandleAccessibilityChanged();
+public:
+	// UIhTimeSkipScreen while Cinematics plays: hide the HUD and in-game panels, hold cards.
+	void SetCinematicCover(bool bCover);
+private:
 	// UI's Reduce motion setting, handed to the time-skip cinematic (UI-10).
 	void PushReduceMotionToCinematics();
 	FIhPalette CurrentPalette() const;
@@ -516,6 +520,8 @@ private:
 	void SetMenuCover(bool bCover);
 	FTSTicker::FDelegateHandle MenuCoverTicker;
 	bool bMenuCover = false;
+	// The time-skip screen is showing Cinematics' sequence: covered like a menu (UI-10).
+	bool bCinematicCover = false;
 	ESlateVisibility CoveredLayerVisibility[3] = { ESlateVisibility::Visible, ESlateVisibility::Visible, ESlateVisibility::Visible };
 	// OpenScreen covers at once; the poll may not uncover before this (CommonUI's transition).
 	double MenuCoverHoldUntil = 0.0;

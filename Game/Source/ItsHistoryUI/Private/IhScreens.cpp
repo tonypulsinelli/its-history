@@ -1447,6 +1447,15 @@ void UIhTimeSkipScreen::NativeOnActivated()
 	SetCinematicMode(bOn);
 }
 
+void UIhTimeSkipScreen::NativeOnDeactivated()
+{
+	if (UIhUISubsystem* UI = GetUISubsystem())
+	{
+		UI->SetCinematicCover(false);
+	}
+	Super::NativeOnDeactivated();
+}
+
 UIHCinematicsSubsystem* UIhTimeSkipScreen::GetCinematics() const
 {
 	UWorld* World = GetWorld();
@@ -1472,6 +1481,11 @@ void UIhTimeSkipScreen::SetCinematicMode(bool bOn)
 	}
 	bCinematicMode = bOn;
 	using namespace IhScreensImpl;
+	// The HUD and in-game panels step aside while the picture is the cinematic.
+	if (UIhUISubsystem* UI = GetUISubsystem())
+	{
+		UI->SetCinematicCover(bOn);
+	}
 	// The card and its veil step aside; the picture is the screen now. The veil
 	// stays hit-testable (only see-through), so clicks never reach the town.
 	if (CardVeil)

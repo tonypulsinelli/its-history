@@ -2533,12 +2533,23 @@ void UIhUISubsystem::CloseScreen(EIhScreen Screen)
 	OpenScreens.Remove(Screen);
 }
 
+void UIhUISubsystem::SetCinematicCover(bool bCover)
+{
+	// The time-skip cinematic is the whole picture: the HUD and in-game panels
+	// step aside like under a full-screen menu (UI-10). The poll lifts it.
+	bCinematicCover = bCover;
+	if (bCover)
+	{
+		SetMenuCover(true);
+	}
+}
+
 bool UIhUISubsystem::TickMenuCover(float /*DeltaSeconds*/)
 {
 	const UCommonActivatableWidgetStack* Menu = PrimaryLayout ? PrimaryLayout->GetLayer(EIhUILayer::Menu) : nullptr;
 	const UCommonActivatableWidget* Active = Menu ? Menu->GetActiveWidget() : nullptr;
-	const bool bCover = Active && (Active->IsA<UIhTitleScreen>() || Active->IsA<UIhNewRunScreen>() ||
-		Active->IsA<UIhSettingsScreen>() || Active->IsA<UIhAchievementsScreen>());
+	const bool bCover = bCinematicCover || (Active && (Active->IsA<UIhTitleScreen>() || Active->IsA<UIhNewRunScreen>() ||
+		Active->IsA<UIhSettingsScreen>() || Active->IsA<UIhAchievementsScreen>()));
 	// Just opened (OpenScreen covered already): wait for CommonUI's transition
 	// to make it the active screen before trusting the poll.
 	if (!bCover && bMenuCover && FPlatformTime::Seconds() < MenuCoverHoldUntil)

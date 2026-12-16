@@ -519,6 +519,7 @@ public:
 
 protected:
 	virtual void NativeOnActivated() override;
+	virtual void NativeOnDeactivated() override;
 
 private:
 	void HandleContinue();

@@ -765,6 +765,7 @@ void UIhTimeSkipScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 	CineTitlePlate = TitlePlate;
 	// Skip, bottom right (Enter or Esc too).
 	UIhButton* Skip = Build.Button(LOCTEXT("SkipAhead", "Skip"), EIhButtonLook::Pill, LOCTEXT("KeyEnter", "Enter"), TEXT("SkipButton"));
+	Skip->SetFixedWidth(160.f);
 	IhSlot::Pin(Cine, Skip, BottomRight, FVector2D(1.f, 1.f), FVector2D(-48.f, -48.f));
 	SkipButton = Skip;
 	Cine->SetVisibility(ESlateVisibility::Collapsed);

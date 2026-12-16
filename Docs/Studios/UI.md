@@ -852,7 +852,10 @@ Cinematics (`UIHCinematicsSubsystem`, Docs/Studios/cinematics.md) owns the
 camera, the timing and the fade. While it plays, `UIhTimeSkipScreen` hides its
 card and veil (the veil stays hit-testable, at zero opacity, so clicks never
 reach the town) and draws only a few words over the picture, read every frame
-from `GetFrame()`. `Libs/UI` `SkipOverlay` decides them (tests `ui_skip_*`):
+from `GetFrame()`. `Libs/UI` `SkipOverlay` decides them (tests `ui_skip_*`). The HUD and in-game
+panels step aside the way they do under a full-screen menu
+(`UIhUISubsystem::SetCinematicCover`, §17; batch 7 shot 16 had the HUD over
+the sequence), and come back when the screen closes:
 
 | On screen | When | From the frame |
 |---|---|---|
