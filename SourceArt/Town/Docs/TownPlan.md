@@ -167,7 +167,10 @@ lots by name; the graph only has to make that trip look right.
    `Tools/townmesh.py`, which drapes every street but Wren on the terrain. Asphalt has a
    3 cm crown. Curbs are 15 cm with raised sidewalks where the road class has curbs, and
    gravel verges where it doesn't. Junction pads cover the sidewalks, and streets ease into
-   them over their last 8 m. Slice hand-builds Wren over X -85..+85; the end junctions at
+   them over their last 8 m. The corners between the streets at a pad are paved
+   (TWN-14): road out to a rounded curb, then a raised sidewalk (flush verge where a street
+   has no curb) to where the two sidewalks' outer edges meet; straight across the far side
+   of a T, and on an arc round the outside of a bend. Corners never enter Wren's box. Slice hand-builds Wren over X -85..+85; the end junctions at
    X +-92 (Main, Elm) and Wren's 7 m stubs from X +-85 out to them are Town's (pads cut
    at X +-85). Street and pad skirts run down to the ground however high the street rides. The Iron Bridge deck is a 0.5 m
    slab that meets the bank-top junctions with a 0.6 m arch. The river follows

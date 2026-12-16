@@ -241,3 +241,81 @@ class TownMeshTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class JunctionCornerTests(unittest.TestCase):
+    """TWN-14: the corners between streets at a junction pad are paved. Measured on the
+    built mesh (townmesh.Surface), from roads.json's own street bands."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.gen = tg.generate()
+        cls.surface = tm.Surface(cls.gen)
+        cls.b = tm.Builder(cls.gen).run()
+
+    def gaps(self):
+        """(node centre, end A, end B, gap angle) for neighbouring streets at each pad node."""
+        roads = self.gen.roads if hasattr(self.gen, "roads") else self.b.roads
+        for n in roads["nodes"]:
+            if n["id"] not in self.b.pad_radius:
+                continue
+            c = (n["location"][0] / 100.0, n["location"][1] / 100.0)
+            ends = []
+            for e in roads["edges"]:
+                if e["pedestrianOnly"] or n["id"] not in (e["from"], e["to"]):
+                    continue
+                sh = [(q[0] / 100.0, q[1] / 100.0) for q in e["shape"]]
+                far = sh[1] if e["from"] == n["id"] else sh[-2]
+                d = tg.norm((far[0] - c[0], far[1] - c[1]))
+                ends.append((math.atan2(d[1], d[0]), d, e["width"] / 200.0 + e["sidewalk"] / 100.0, e["street"]))
+            ends.sort()
+            for k, A in enumerate(ends):
+                B = ends[(k + 1) % len(ends)]
+                if A is not B:
+                    yield n["id"], c, A, B, (B[0] - A[0]) % (2 * math.pi)
+
+    def test_no_bare_ground_between_two_streets(self):
+        bare, total = [], 0
+        for nid, c, A, B, gap in self.gaps():
+            if "wren_street" in (A[3], B[3]) or not math.radians(45) < gap <= math.radians(200):
+                continue
+            la, lb = (-A[1][1], A[1][0]), (B[1][1], -B[1][0])
+            for i in range(-30, 31):
+                for j in range(-30, 31):
+                    p = (c[0] + i * 0.4, c[1] + j * 0.4)
+                    v = (p[0] - c[0], p[1] - c[1])
+                    if not 0 < (math.atan2(v[1], v[0]) - A[0]) % (2 * math.pi) < gap:
+                        continue
+                    if v[0] * la[0] + v[1] * la[1] >= A[2] - 0.1 or v[0] * lb[0] + v[1] * lb[1] >= B[2] - 0.1:
+                        continue  # outside one of the two streets' bands: a yard
+                    if abs(p[0]) < tm.SLICE_TOWN_X and abs(p[1]) < tm.SLICE_TOWN_Y:
+                        continue
+                    total += 1
+                    if self.surface.top(p)[0] is None:
+                        bare.append((nid, A[3], B[3], round(p[0], 1), round(p[1], 1)))
+        self.assertGreater(total, 5000)
+        self.assertEqual(bare[:10], [])
+
+    def test_corners_stay_out_of_wrens_box(self):
+        self.assertGreater(len(self.b.corners), 30)
+        for k in self.b.corners:
+            for p in k["curb"] + k["outer"]:
+                self.assertFalse(abs(p[0]) < tm.SLICE_TOWN_X and abs(p[1]) < tm.SLICE_TOWN_Y, k["node"])
+
+    def test_corner_sidewalks_meet_the_streets_sidewalks(self):
+        # just past a curbed corner's outer point the top is the raised sidewalk, at the
+        # height the streets' own sidewalks end at
+        checked = 0
+        for k in self.b.corners:
+            if k["kind"] != "sidewalk" or len(k["outer"]) != 3:
+                continue
+            ends = [e for e in self.b.junction_ends(k["node"])[1] if not e["slice"]]
+            lo, hi = min(e["z"] for e in ends) + tm.CURB, max(e["z"] for e in ends) + tm.CURB
+            mid = k["curb"][len(k["curb"]) // 2]
+            o = k["outer"][1]
+            p = (mid[0] + (o[0] - mid[0]) * 0.5, mid[1] + (o[1] - mid[1]) * 0.5)
+            z, what = self.surface.top(p)
+            self.assertEqual(what, "sidewalk", (k["node"], p))
+            self.assertTrue(lo - 0.02 <= z <= hi + 0.02, (k["node"], z, lo, hi))
+            checked += 1
+        self.assertGreater(checked, 5)

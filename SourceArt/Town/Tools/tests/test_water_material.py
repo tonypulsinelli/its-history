@@ -18,6 +18,11 @@ import townmesh as tm  # noqa: E402
 import ith_town_water as water  # noqa: E402  (unreal is None outside the editor)
 
 
+def _read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
 class WaterMaterialTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -27,7 +32,7 @@ class WaterMaterialTests(unittest.TestCase):
         self.assertIsNone(water.unreal)
 
     def test_mpc_names_are_lightings_water_state_fields(self):
-        h = open(os.path.join(ROOT, "Libs", "Lighting", "Public", "ItsHistoryLighting", "Water.h")).read()
+        h = _read(os.path.join(ROOT, "Libs", "Lighting", "Public", "ItsHistoryLighting", "Water.h"))
         body = h[h.index("struct WaterState"):]
         body = body[:body.index("};")]
         fields = set(re.findall(r"^\s*(?:double|Rgb)\s+(\w+)", body, re.M))
@@ -72,21 +77,21 @@ class WaterMaterialTests(unittest.TestCase):
 
     def test_vector_params_are_masked_to_rgb(self):
         # a vector collection parameter is float4; lerping it with a float3 fails to compile
-        src = open(os.path.join(EDITOR, "ith_town_water.py")).read()
+        src = _read(os.path.join(EDITOR, "ith_town_water.py"))
         for n in water.VECTORS:
             uses = re.findall(r'mpc\("%s"\)' % n, src)
             masked = re.findall(r'mask\(self\.mpc\("%s"\), "rgb"\)' % n, src)
             self.assertEqual(len(uses), len(masked), n)
 
     def test_streets_reapplies_water_after_reimport(self):
-        src = open(os.path.join(EDITOR, "ith_town_streets.py")).read()
+        src = _read(os.path.join(EDITOR, "ith_town_streets.py"))
         main = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "main")
         text = ast.get_source_segment(src, main)
         self.assertIn("water.apply_to(", text)
         self.assertLess(text.index("save_imports()"), text.index("water.apply_to("))
 
     def test_launcher_runs_the_editor_script(self):
-        src = open(os.path.join(ROOT, "Game", "Scripts", "ith_town_water.py")).read()
+        src = _read(os.path.join(ROOT, "Game", "Scripts", "ith_town_water.py"))
         self.assertIn('"ith_town_water.py"', src)
         self.assertIn("run_name=\"__main__\"", src)
 
