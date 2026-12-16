@@ -1,0 +1,141 @@
+// IT'S HISTORY - a game by Apoth/TP. Gameplay studio.
+// Blueprint-facing values the gameplay layer publishes. UI owns every widget;
+// these are what it draws (COL-08).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "IHTypes.h"
+
+#include "IHGameplayTypes.generated.h"
+
+// Same order as ihg::Need and ih::ui::NeedKind.
+UENUM(BlueprintType)
+enum class EIHNeed : uint8 { Hunger, Energy, Hygiene, Social, Fun, Purpose };
+
+UENUM(BlueprintType)
+enum class EIHMoodBand : uint8 { Miserable, Low, Okay, Good, Glowing };
+
+// How the character goes about school or work this season (ihg::Stance).
+UENUM(BlueprintType)
+enum class EIHStance : uint8 { HeadDown, Shine, MakeFriends, Coast, Skip };
+
+// What time speed cares about (ihg::Activity, ih::ui::Activity).
+UENUM(BlueprintType)
+enum class EIHActivityKind : uint8 { Awake, Asleep, Working };
+
+UENUM(BlueprintType)
+enum class EIHObligation : uint8 { None, School, Work };
+
+UENUM(BlueprintType)
+enum class EIHDareTier : uint8 { Thrill, Reckless, Deadly };
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYGAMEPLAY_API FIHMoodletView
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName Id;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText Label;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float Value = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float HoursLeft = 0.f;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYGAMEPLAY_API FIHMoodView
+{
+	GENERATED_BODY()
+	// Six values 0..1 in EIHNeed order (feed the UI's NeedsInput as is).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") TArray<float> Needs;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") TArray<bool> Critical;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float Mood = 0.f; // -1..1
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHMoodBand Band = EIHMoodBand::Okay;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float Modifier = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHNeed MostUrgent = EIHNeed::Hunger;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") TArray<FIHMoodletView> Moodlets;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYGAMEPLAY_API FIHActivityView
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName Id;          // ActivityDef id, or the obligation
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText Label;
+	// home, school, work, diner, park, cemetery, anywhere: where the town director walks the character.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName Place;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHActivityKind Kind = EIHActivityKind::Awake;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bFromAutopilot = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float HoursLeft = 0.f;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYGAMEPLAY_API FIHPacingView
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHSpeed DirectorSpeed = EIHSpeed::Normal;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bPlayerOverride = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bOfferSkip = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText SkipTo;       // "School", "Bedtime"
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bOfferLiveOut = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSkipping = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bLoopDay = false; // a causal-loop day: no faster than Normal
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float ClockHour = 5.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") int32 PlayedDay = 0;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYGAMEPLAY_API FIHObligationView
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHObligation Kind = EIHObligation::None;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float StartHour = 0.f; // clock face
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float EndHour = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bStanceChosen = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHStance Stance = EIHStance::HeadDown;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FString JobTitle;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") int32 Level = 1;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYGAMEPLAY_API FIHDareView
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName Id;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText Label;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName Place;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHDareTier Tier = EIHDareTier::Thrill;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bAvailable = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText Reason;
+	// Shown before the player commits. Deadly = the sim's own chance.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float DeathChance = 0.f;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYGAMEPLAY_API FIHHabitView
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName Id;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText Label;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bOn = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bAllowed = true; // old enough
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float HealthPerSeason = 0.f;
+};
+
+// Closes each played day (season): the dawn card's numbers.
+USTRUCT(BlueprintType)
+struct ITSHISTORYGAMEPLAY_API FIHSeasonSummary
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") int32 PlayedDay = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHObligation Obligation = EIHObligation::None;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float Performance = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FString Grade;           // school: "A".."F"
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float EducationMultiplier = 1.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName CareerOutcome;     // none, promoted, demoted, let_go
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FString JobTitle;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float HealthDelta = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float HealthScore = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float IllnessMultiplier = 1.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float MiserableShare = 0.f;
+	// True when the sim applied it (its hook exists); false = shown only.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSimAppliedEducation = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSimAppliedHealth = false;
+};

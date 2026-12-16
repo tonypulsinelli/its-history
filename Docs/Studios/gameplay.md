@@ -105,3 +105,39 @@ pacing director with Skip ahead, a loop day, the season summary). Source in
 `SourceArt/Gameplay/Prototype/`: edit `template.html`, then run `build.py`
 to bake the current data into `index.html`. Beat cards there are samples
 until Narrative writes the decks; Deadly dares roll in the page only.
+
+## Unreal glue (GPL-03)
+
+`Game/Source/ItsHistoryGameplay/` wraps Libs/Gameplay for Unreal. It holds no
+rules of its own: every number comes from `gameplay.json`, every outcome goes
+through the sim.
+
+- `UIHGameplaySubsystem` (game instance subsystem, ticks while a life is lived)
+  reads the sim through `UIHSimSubsystem`, runs needs, the action queue,
+  Autopilot, school and work blocks, the season close and the pacing director.
+- UI reads views (`GetMood`, `GetActivity`, `GetQueue`, `GetPacing`,
+  `GetObligation`, `GetDares`, `GetHabits`, `GetLastSeason`) and listens to
+  `OnStanceRequested`, `OnBeatRequested`, `OnSeasonEnded`, `OnActivityChanged`
+  and `OnMoment`. UI owns every widget.
+- The player controller (Slice) calls `QueueActivity`, `SetAutopilot`,
+  `ChooseStance`, `AnswerBeat`, `TryDare`, `SetHabit`, `SetPlayerSpeed`,
+  `ReturnToDirector`, `SkipAhead` and `LiveOutTheYears`.
+- Config: `Content/ItsHistory/Core/Data/Gameplay/gameplay.json` when staged,
+  else `Data/Gameplay/gameplay.json` next to the project.
+
+### Sim hooks that are not merged yet
+
+`ItsHistoryGameplay.Build.cs` reads the sim and Slice headers and defines a
+flag per hook: 0 = missing, 1 = on `PlayerApi`, 2 = on `Simulation`. The module
+compiles and runs with all of them missing.
+
+| Flag | Hook | Without it |
+|---|---|---|
+| `IHG_SIM_EDUCATION_EFFORT` | SIM-12 `setEducationEffort(double)` | grade shown, sim education unchanged |
+| `IHG_SIM_WORK_PERFORMANCE` | SIM-12 `setWorkPerformance(double)` | the gameplay ladder shows a title only |
+| `IHG_SIM_LIFESTYLE` | SIM-11 `setLifestyle(double)` | health score shown, sim health unchanged |
+| `IHG_SIM_UNBORN` | SIM-13 `unbornChildren()` | no loop-day marking for due dates |
+| `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` | Normal runs at the raw clock (lives ~half length) |
+
+Deadly dares use today's `PlayerApi::takeRisk` through `DoVerb(TakeRisk)`.
+Reckless dares stay off until SIM-10 adds a danger argument.
