@@ -33,15 +33,20 @@ TREE_MODULES = ("SM_StreetTree_Maple", "SM_StreetTree_Oak", "SM_YardTree_Birch",
 FOLIAGE_MASTER = "M_ITH_Foliage"
 
 
-def main():
+def prepare():
+    """Kit meshes, MPC, M_ITH_Foliage (kept if present) and the palette instances."""
     H.ensure_numpy()
     H.generate_meshes()
     H.ensure_mpc()
     colour, rough, kind = H.MASTERS[FOLIAGE_MASTER]
     H.make_master(FOLIAGE_MASTER, colour, rough, kind)
     import ith_make_materials
-    import ith_import_kit
     ith_make_materials.make_materials()
+
+
+def main():
+    prepare()
+    import ith_import_kit
     done = ith_import_kit.import_kit(list(TREE_MODULES))
     H.log(f"ith_world_trees: {len(done)} tree meshes: {', '.join(sorted(done))}")
     print(f"ITH_WORLD_TREES={len(done)}")

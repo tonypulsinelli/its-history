@@ -1366,13 +1366,20 @@ class SeasonalFoliageTests(unittest.TestCase):
                  (H, "ensure_mpc"): lambda: calls.append("mpc"),
                  (H, "make_master"): lambda name, *a, **k: calls.append(("master", name, k.get("force", False))),
                  (M, "make_materials"): lambda: calls.append("materials"),
-                 (K, "import_kit"): lambda names=None, save=True: calls.append(("kit", tuple(names))) or list(names)}
+                 (K, "import_kit"): lambda names=None, save=True: calls.append(("kit", tuple(names) if names else None)) or list(names or [])}
         for (mod, attr), fn in stubs.items():
             self.addCleanup(setattr, mod, attr, getattr(mod, attr))
             setattr(mod, attr, fn)
         T.main()
         self.assertEqual(calls, ["numpy", "meshes", "mpc", ("master", "M_ITH_Foliage", False), "materials",
                                  ("kit", T.TREE_MODULES)])
+        # the whole-kit launcher (Build's catalog: SM_Stairs_1x1, SM_GardenBed_1x1, ...) imports every family
+        del calls[:]
+        sys.modules.pop("ith_world_kit", None)
+        self.addCleanup(lambda: sys.modules.pop("ith_world_kit", None))
+        importlib.import_module("ith_world_kit").main()
+        self.assertEqual(calls[-1], ("kit", None))
+        self.assertEqual(calls[:-1], ["numpy", "meshes", "mpc", ("master", "M_ITH_Foliage", False), "materials"])
         # import_kit matches a module id to all of its variant meshes (SM_StreetTree_Maple_Lawn rides along)
         maple = self.mods["SM_StreetTree_Maple"]
         self.assertIn("lawn", maple.get("variants", []))
