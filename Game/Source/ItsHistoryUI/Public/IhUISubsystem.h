@@ -262,12 +262,17 @@ public:
 	// falls back to APlayerController::SetInputMode and its own back action.
 	static bool IsCommonUIInputRouted(const UObject* WorldContext);
 
-	// CommonUI's own back binding needs a default back action row in
-	// CommonInputSettings (Project Settings > Common Input). Without one,
+	// CommonUI's own back binding needs a Default Back Action: a field on the
+	// UCommonUIInputData Blueprint assigned as "Input Data" in Project
+	// Settings > Common Input. Without one,
 	// every bIsBackHandler screen logs "Cannot create action binding ... no
 	// action provided" on activation, so screens keep back to the UI's own
 	// Enhanced Input action (IA_UI_Back: Esc, gamepad B) instead.
 	static bool UsesCommonUIBack(const UObject* WorldContext);
+
+	// Steps back on the topmost open screen that closes on back (the wheel
+	// included). False when none did.
+	bool RequestBackOnTop();
 
 	// Screens report activation here (input mode fallback, back routing).
 	void NotifyScreenActive(UIhActivatableScreen* Screen, bool bActive);

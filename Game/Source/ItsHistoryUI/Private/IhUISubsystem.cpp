@@ -2325,6 +2325,19 @@ bool UIhUISubsystem::UsesCommonUIBack(const UObject* WorldContext)
 	return IsCommonUIInputRouted(WorldContext) && !ICommonInputModule::GetSettings().GetDefaultBackAction().IsNull();
 }
 
+bool UIhUISubsystem::RequestBackOnTop()
+{
+	for (int32 i = ActiveScreens.Num() - 1; i >= 0; --i)
+	{
+		UIhActivatableScreen* S = ActiveScreens[i].Get();
+		if (S && S->IsActivated() && S->WantsBack())
+		{
+			return S->RequestBack();
+		}
+	}
+	return false;
+}
+
 void UIhUISubsystem::SetBackContext(APlayerController* PC, bool bOn)
 {
 	ULocalPlayer* LP = PC ? PC->GetLocalPlayer() : nullptr;
