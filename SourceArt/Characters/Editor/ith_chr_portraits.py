@@ -8,6 +8,10 @@ It's History, a game by Apoth/TP).
 *** open while it works: it runs across editor ticks and quits the editor
 *** itself when done (or after ITH_PORTRAIT_TIMEOUT seconds, default 900).
 
+One person per editor session by default (ITH_PORTRAITS_PER_RUN): a person
+whose four PNGs already exist is skipped, so re-run until left=0. Skinned asset
+and texture compiles are limited to one at a time, and nobody new is opened at
+ITH_PORTRAIT_RAM_STOP% RAM (default 62).
 For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
   1. opens the asset's MetaHuman editor (Epic's example: the preview actor
      needs it), waits 60 ticks for it to open, then spawn_meta_human_actor
@@ -26,7 +30,7 @@ a level (a level switch crashes this editor), works ITH_PORTRAIT_Z cm (default
 editor with -unattended on a /Game map (it waits until one is open, since
 nothing can be spawned into /Engine/Maps/Entry); the map is never saved. PNGs go to $ITH_RUNNER_OUT/Characters/portraits (else
 Game/Saved/ITH/Characters/portraits). Report portraits.json; last line:
-ITH_CHR_PORTRAITS=<shots written>/<shots planned> <report path>.
+ITH_CHR_PORTRAITS=<shots written>/<shots planned> left=<people> <report path>.
 """
 from __future__ import annotations
 
@@ -101,6 +105,20 @@ def shot_file(out_dir, asset, kind, yaw):
     return os.path.join(out_dir, "%s_%s_%03d.png" % (asset, kind, int(yaw)))
 
 
+def portrait_batch(names, directory, per_run):
+    """(this run, done, later): a person is done when all their shots exist.
+    Opening one MetaHuman editor per session keeps the PC under its RAM cap."""
+    todo, done, later = [], [], []
+    for n in names:
+        if all(os.path.isfile(shot_file(directory, n, k, y)) for k, y in SHOTS):
+            done.append(n)
+        elif len(todo) < per_run:
+            todo.append(n)
+        else:
+            later.append(n)
+    return todo, done, later
+
+
 def out_dir():
     base = os.environ.get("ITH_RUNNER_OUT")
     d = os.path.join(base, "Characters", "portraits") if base else os.path.join(C.SAVED_DIR, "portraits")
@@ -130,6 +148,7 @@ class Job:
         self.waiting_logged = False
         self.spawn_tries = 0
         self.added_by_us = False
+        self.left = 0
         self.start = time.time()
         self.timeout = float(os.environ.get("ITH_PORTRAIT_TIMEOUT", "900"))
         self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "90"))
@@ -192,6 +211,11 @@ class Job:
         self.close_current()
         self.i += 1
         if self.i >= len(self.names):
+            return False
+        load = C.memory_load()
+        if load is not None and load >= C.env_int("ITH_PORTRAIT_RAM_STOP", "62"):
+            C.warn("RAM at %d%%: %s left for the next run" % (load, ", ".join(self.names[self.i:])))
+            self.left += len(self.names) - self.i
             return False
         name = self.names[self.i]
         r = {"asset": name, "shots": []}
@@ -356,7 +380,7 @@ class Job:
             written += len(r["written"])
         path = C.write_report("portraits.json", {"script": "ith_chr_portraits", "dir": self.dir,
                                                  "results": self.results, "problems": C.problems()})
-        line = "ITH_CHR_PORTRAITS=%d/%d %s" % (written, planned, path)
+        line = "ITH_CHR_PORTRAITS=%d/%d left=%d %s" % (written, planned, self.left, path)
         print(line)
         C.log(line)
         self.remove_spawned()   # the open world is never saved
@@ -371,9 +395,29 @@ def main():
     if getattr(unreal, "MetaHumanCharacterEditorSubsystem", None) is None:
         print("ITH_CHR_PORTRAITS=0/0 plugin-missing")
         return 1
-    job = Job(portrait_names(os.environ.get("ITH_PORTRAITS")))
+    # Opening a MetaHuman compiles its skinned assets several at a time (about
+    # 4.6 GB each) and pushed Tony's PC past 75% RAM (16 Dec): one at a time.
+    for cmd in ("Editor.AsyncSkinnedAssetCompilationMaxConcurrency 1",
+                "Editor.AsyncTextureCompilationMaxConcurrency 1"):
+        try:
+            unreal.SystemLibrary.execute_console_command(None, cmd)
+        except Exception as exc:  # noqa: BLE001
+            C.warn("%s: %s" % (cmd, exc))
+    wanted = portrait_names(os.environ.get("ITH_PORTRAITS"))
+    per_run = max(1, C.env_int("ITH_PORTRAITS_PER_RUN", "1"))
+    todo, done, later = portrait_batch(wanted, out_dir(), per_run)
+    C.log("portraits: %d this run, %d already shot, %d for later runs" % (len(todo), len(done), len(later)))
+    if not todo:
+        line = "ITH_CHR_PORTRAITS=0/0 left=0 all-done"
+        print(line)
+        C.log(line)
+        if os.environ.get("ITH_PORTRAIT_NO_QUIT") != "1":
+            unreal.SystemLibrary.quit_editor()
+        return 0
+    job = Job(todo)
+    job.left = len(later)
     job.handle = unreal.register_slate_post_tick_callback(job.tick)
-    C.log("portraits: %d assets queued; the editor quits when done" % len(job.names))
+    C.log("portraits: %s queued; the editor quits when done" % ", ".join(todo))
     return 0
 
 

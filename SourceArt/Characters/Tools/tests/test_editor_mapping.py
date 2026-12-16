@@ -443,6 +443,15 @@ class Portraits(unittest.TestCase):
         cast = {M.asset_name(e) for e in load("cast.json")["cast"]}
         self.assertTrue(set(P.DEFAULT) <= cast)
 
+    def test_one_person_per_run(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            names = ["A", "B", "C"]
+            self.assertEqual(P.portrait_batch(names, d, 1), (["A"], [], ["B", "C"]))
+            for k, y in P.SHOTS:
+                open(P.shot_file(d, "A", k, y), "w").close()
+            self.assertEqual(P.portrait_batch(names, d, 1), (["B"], ["A"], ["C"]))
+
     def test_framing(self):
         import math
         origin, extent = (0.0, 0.0, 85.0), (25.0, 25.0, 85.0)     # a 170 cm person
