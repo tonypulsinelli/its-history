@@ -10,9 +10,12 @@
 //  - Time-skip layer: seasons racing, dust and amber embers, driven by
 //    Cinematics' frame (SetSkipFrame) or, until that lands, the sim phase.
 //
-// Weather comes from Lighting (LGT). Until its module lands, the director
-// reads AIHAtmosphere::Snow and the console variables ih.vfx.Rain / Snow /
-// Fog / Wind / WindDir / Season (negative = off), which also serve shots.
+// Weather comes from Lighting (AIHLightingAtmosphere::GetLightState); without
+// one in the level it reads AIHAtmosphere::Snow. The console variables
+// ih.vfx.Rain / Snow / Fog / Wind / WindDir / Season / SnowCover override it
+// (negative = off) for shots. The time-skip and dying layers follow
+// Cinematics' OnSkipFrame / OnDyingFrame. Breath fog shows on people near the
+// camera in cold air (Lighting's AirTempC once it lands, else season and hour).
 //
 // Materials (built by Game/Scripts/ith_vfx_build.py, see SourceArt/VFX):
 //   M_ITH_VfxLit (leaves, petals), M_ITH_VfxSoft (everything else, smoke),
@@ -22,6 +25,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "IHCinematicsTypes.h"
 #include "IHVfxDirector.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -83,10 +87,15 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	virtual void Tick(float DeltaSeconds) override;
 
+	UFUNCTION() void HandleSkipFrame(const FIHSkipFrame& Frame);
+	UFUNCTION() void HandleDyingFrame(float Alpha);
+
 	struct FMoment
 	{
 		double Season = 0.0, Night = 0.0, Hour = 12.0, Upkeep = 1.0;
 		double Rain = 0.0, Snow = 0.0, Fog = 0.0, Wind = 0.0, WindDirDeg = 0.0;
+		double SnowCover = 0.0, LightningFlash = 0.0, AirTempC = 10.0;
+		bool bHasAirTemp = false;
 		FVector Camera = FVector::ZeroVector;
 		FVector Player = FVector::ZeroVector;
 		bool bHasPlayer = false;
@@ -95,13 +104,16 @@ protected:
 	bool CurrentSkipFrame(FIHVfxSkipFrame& Out) const;
 
 	void LoadAssets();
-	int32 UpdateFields(const FMoment& M, double Time, bool bSkipping, double SkipSeason, double SkipBlur, double SkipScale, double SkipDust, int32 EmberCount, double EmberAlpha);
+	// Layer: the time-skip or dying layer (default = none). bLayerSeason: take the layer's season.
+	int32 UpdateFields(const FMoment& M, double Time, double& OutBreath, bool bLayerSeason, double LayerSeason, double LayerBlur, double LayerScale, double LayerDust, int32 EmberCount, double EmberAlpha);
+	int32 UpdateBreath(const FMoment& M, double Time, double Breath);
 	int32 UpdateSmoke(const FMoment& M, double Time, bool bSkipping);
 	void UpdateEchoes(const FMoment& M, double Time);
 	void WriteInstances(UInstancedStaticMeshComponent* Ism, const TArray<FTransform>& Xf, const TArray<FLinearColor>& Colour, const TArray<float>& Emissive);
 
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Fields;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> SmokeField;
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> BreathField;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> LitMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SoftMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> EchoMat;
@@ -136,6 +148,8 @@ protected:
 	void Scan(const FMoment& M);
 	double ScanAt = -100.0;
 
+	float DyingAlpha = 0.f;
+	double DyingAt = -100.0;
 	FIHVfxSkipFrame ExternalSkip;
 	double ExternalSkipAt = -100.0;
 	double SkipStartSeason = 0.0;

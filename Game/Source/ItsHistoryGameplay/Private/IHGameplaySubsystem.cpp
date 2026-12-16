@@ -10,6 +10,7 @@
 THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryGameplay/Gameplay.h"
 #include "ItsHistory/Simulation.h"
+#include "ItsHistoryGameplay/SimSigns.h" // after the sim's headers; reads them (GPL-05)
 THIRD_PARTY_INCLUDES_END
 
 #include <string>
@@ -49,6 +50,7 @@ THIRD_PARTY_INCLUDES_END
 #ifndef IHG_SLICE_PACE_SCALE
 #define IHG_SLICE_PACE_SCALE 0
 #endif
+// IHG_SIM_OMEN_READ (asked of Sim: OmenState::readInAlmanac) defaults to 0 in SimSigns.h.
 
 // Everything from Libs/Gameplay, kept out of the header.
 struct FIHGameplayState
@@ -231,6 +233,9 @@ void UIHGameplaySubsystem::ResetForLife(int32 Person)
 	DaresToday = 0;
 	Current = FIHActivityView();
 	LastSeason = FIHSeasonSummary();
+	SignBands.Reset();
+	SignIds.Reset();
+	RefreshSigns(false); // this life's starting bands: the first close fires only on a real crossing
 #if IHG_SLICE_PACE_SCALE
 	if (SimSub) SimSub->SetPaceScale(float(State->Cfg.pacing.normalScale));
 #endif
@@ -543,6 +548,60 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 	DaresToday = 0;
 	LastSeason = Sum;
 	OnSeasonEnded.Broadcast(Sum);
+	RefreshSigns(true);
+}
+
+// --- Signs (GPL-05) ------------------------------------------------------------------------
+
+TArray<FIHSignView> UIHGameplaySubsystem::GetSigns() const
+{
+	TArray<FIHSignView> Out;
+	const ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr; // null during a time skip
+	if (!Sim || !State) return Out;
+	const ih::World& W = Sim->world();
+	const auto& Pool = W.cfg.rebirthChoice.omenPool;
+	for (const ihg::SimSign& G : ihg::simSigns(W, State->Cfg.signs))
+	{
+		FIHSignView V;
+		V.Id = ToN(G.id);
+		V.Kind = ToN(G.kind);
+		V.Param = G.param;
+		V.Progress = float(G.reading.progress);
+		V.Intensity = float(G.reading.intensity);
+		V.Band = EIHSignBand(uint8(G.reading.band));
+		V.bMet = G.met;
+		V.bRead = G.read;
+		// Only what the Almanac told this self: the one way to learn a Sign.
+		if (G.read && G.def >= 0 && G.def < int(Pool.size())) V.AlmanacText = FText::FromString(ToF(Pool[size_t(G.def)].text));
+		// HintText stays empty until Narrative ships a sign hint bank (Docs/Studios/gameplay.md, Signs).
+		Out.Add(V);
+	}
+	return Out;
+}
+
+void UIHGameplaySubsystem::RefreshSigns(bool bBroadcast)
+{
+	const TArray<FIHSignView> Signs = GetSigns();
+	TArray<uint8> Bands;
+	TArray<FName> Ids;
+	for (const FIHSignView& V : Signs)
+	{
+		Bands.Add(uint8(V.Band));
+		Ids.Add(V.Id);
+	}
+	bool bChanged = false;
+	if (Ids != SignIds)
+	{
+		// A new set of omens (a new life, or the first read after a time skip): count from None.
+		for (const uint8 B : Bands) bChanged = bChanged || B != uint8(EIHSignBand::None);
+	}
+	else
+	{
+		bChanged = Bands != SignBands;
+	}
+	SignBands = MoveTemp(Bands);
+	SignIds = MoveTemp(Ids);
+	if (bBroadcast && bChanged) OnSignsChanged.Broadcast(Signs);
 }
 
 void UIHGameplaySubsystem::RefreshLoopDay(int32 SimDay)

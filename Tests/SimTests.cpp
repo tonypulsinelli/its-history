@@ -3926,3 +3926,41 @@ TEST_CASE(past_life_enemies_can_stay_enemies_or_become_friends) {
   CHECK(soul.hasAchievement("Water Under the Bridge"));
   (void)other;
 }
+
+TEST_CASE(any_household_can_pay_for_building_work) {
+  Fixture f(9);
+  World& w = f.w();
+  HouseholdId hh = kNone;
+  for (const auto& h : w.households)
+    if (!h.dissolved && !h.members.empty() && h.wealth > 10.0) {
+      hh = h.id;
+      break;
+    }
+  CHECK(hh != kNone);
+  if (hh == kNone) return;
+  w.household(hh).wealth = 100.0; // round numbers, so the sums are exact
+  CHECK(f.sim.spendForHousehold(hh, 10.0));
+  CHECK(w.household(hh).wealth == 90.0);
+  CHECK(f.sim.spendForHousehold(hh, -4.0)); // a refund
+  CHECK(w.household(hh).wealth == 94.0);
+  const double now = w.household(hh).wealth;
+  CHECK(!f.sim.spendForHousehold(hh, now + 1.0)); // can't afford it
+  CHECK(!f.sim.spendForHousehold(hh, std::numeric_limits<double>::quiet_NaN()));
+  CHECK(!f.sim.spendForHousehold(hh, std::numeric_limits<double>::infinity()));
+  CHECK(!f.sim.spendForHousehold(HouseholdId(w.households.size()), 1.0)); // no such household
+  CHECK(!f.sim.spendForHousehold(kNone, 1.0));
+  CHECK(!f.sim.spendForHousehold(HouseholdId(-5), 1.0));
+  CHECK(w.household(hh).wealth == now);
+  w.household(hh).wealth = 1e308;
+  CHECK(!f.sim.spendForHousehold(hh, -1e308)); // an absurd refund
+  CHECK(w.household(hh).wealth == 1e308);
+  w.household(hh).wealth = now;
+  // The sim clears a household's members before dissolving it; test each guard alone.
+  const std::vector<PersonId> members = w.household(hh).members;
+  w.household(hh).members.clear(); // empty
+  CHECK(!f.sim.spendForHousehold(hh, 1.0));
+  w.household(hh).members = members;
+  w.household(hh).dissolved = true; // gone
+  CHECK(!f.sim.spendForHousehold(hh, 1.0));
+  CHECK(w.household(hh).wealth == now);
+}

@@ -274,6 +274,11 @@ public:
   // picked with a separate RNG, so text alone never changes the history; life
   // events do, by design. Returns false with `error` set if a file is malformed.
   bool loadNarrative(const NarrativeSources& sources, std::string& error);
+  // Build mode for townsfolk (BLD-08): spendOnBuilding for any household. Pays
+  // `amount` from it (negative = a refund to it). False, and nothing changes, if
+  // the household doesn't exist, is dissolved or empty, the amount isn't finite,
+  // or it can't afford it. No random draws.
+  bool spendForHousehold(HouseholdId household, double amount);
   // A line a townsperson might say about a fact (gossip.json), told by `teller`
   // (kNone for anyone). Empty when no gossip bank is loaded or none fits.
   std::string gossipLine(FactId fact, PersonId teller = kNone);

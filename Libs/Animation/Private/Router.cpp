@@ -7,7 +7,12 @@ namespace ihanim {
 
 namespace {
 
-double clamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
+// NaN-safe: a NaN input gives lo, never NaN.
+double clamp(double v, double lo, double hi) { return !(v >= lo) ? lo : (v > hi ? hi : v); }
+
+// Used when the catalog has no moods loaded at all (Catalog::loadMoods insists on
+// 'neutral', but a catalog built without it must not crash resolve()).
+const MoodEntry kBareNeutral{"neutral", "", "", "", "", ""};
 
 int absi(int v) { return v < 0 ? -v : v; }
 
@@ -33,6 +38,8 @@ void push(std::vector<std::string>& v, const std::string& s) {
 }  // namespace
 
 HeightBand heightBandFor(Stage a, double heightA, Stage b, double heightB) {
+  if (!(heightA == heightA)) heightA = 0;  // NaN: unknown height, stage decides
+  if (!(heightB == heightB)) heightB = 0;
   // Equal heights: the younger stage is the shorter one, so the answer does not
   // depend on argument order.
   bool aTaller = heightA > heightB || (heightA == heightB && a >= b);
@@ -88,6 +95,7 @@ Resolution resolve(const Catalog& cat, const Intent& in) {
   Resolution r;
   const MoodEntry* mood = cat.mood(in.mood);
   if (!mood) { mood = cat.mood("neutral"); r.why += "unknown mood '" + in.mood + "' -> neutral; "; }
+  if (!mood) { mood = &kBareNeutral; r.why += "catalog has no neutral mood; "; }
 
   // The partner plays exactly the initiator's row: no mood, alias or cane swap,
   // or the two halves of the pair would come from different rows.

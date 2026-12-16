@@ -201,6 +201,7 @@ bool presentAt(const TownDay& day, Id who, int g, Activity act, int minute) {
 
 const TownEvent* eventOf(const Town& town, const Gathering& g) {
   for (const TownEvent& e : town.events) {
+    if (!eventInDay(e)) continue;
     const bool kind = (e.kind == EventKind::Funeral && g.act == Activity::Funeral) ||
                       (e.kind == EventKind::Wedding && g.act == Activity::Wedding);
     if (kind && e.place == g.place && e.startMin < g.end && e.startMin + e.durationMin > g.start) return &e;
@@ -211,7 +212,7 @@ const TownEvent* eventOf(const Town& town, const Gathering& g) {
 void planChats(TownDay& day, const Town& town, const Tuning& t) {
   // Person lookup once (town.people isn't indexed by id).
   std::map<Id, const Person*> people;
-  for (const Person& p : town.people) people[p.id] = &p;
+  for (const Person& p : town.people) people.emplace(p.id, &p); // first copy of a repeated id, as planDay
   for (size_t gi = 0; gi < day.gatherings.size(); ++gi) {
     Gathering& gath = day.gatherings[gi];
     gath.chat.clear();
@@ -297,6 +298,20 @@ void planChats(TownDay& day, const Town& town, const Tuning& t) {
       }
       lastVoice = ct.speaker;
       gath.chat.push_back(ct);
+    }
+    // The last words before the group breaks up: a goodbye instead of more small talk.
+    int spoken = 0;
+    for (const ChatTurn& ct : gath.chat) spoken += ct.topic != Talk::None ? 1 : 0;
+    if (c->farewell && spoken >= 2) { // a group's only words are never a goodbye
+      for (size_t k = gath.chat.size(); k-- > 0;) {
+        ChatTurn& last = gath.chat[k];
+        if (last.topic == Talk::None) continue;
+        if (last.topic == Talk::SmallTalk && !last.reply) {
+          last.topic = Talk::Farewell;
+          last.reacts = false;
+        }
+        break;
+      }
     }
   }
 }

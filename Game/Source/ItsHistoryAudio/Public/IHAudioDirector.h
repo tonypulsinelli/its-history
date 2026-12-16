@@ -17,6 +17,7 @@ class UAudioComponent;
 class USoundBase;
 class UIHAudioSet;
 class UIHSimSubsystem;
+class UIHCinematicsSubsystem;
 
 /**
  * Plays the looping beds of the game and footsteps:
@@ -24,7 +25,10 @@ class UIHSimSubsystem;
  *  - Wren Street ambience: AmbienceDay/AmbienceNight (thriving) and the Events
  *    keys Amb.Decayed.Day/Amb.Decayed.Night, mixed by hour and by the town's
  *    upkeep and population,
- *  - TimeSkipMusic during the time-skip, when the set has one.
+ *  - TimeSkipMusic during the time-skip, when the set has one,
+ *  - the time-skip itself, on the cinematic's cues (UIHCinematicsSubsystem::OnSkipCue):
+ *    Skip.Years stretched to the years roll, Skip.Bell per decade, Skip.Title,
+ *    Skip.Land or Skip.Loop. Without a cinematic: Skip.Fallback and Skip.Land.
  * One-shot events (Fact.*, Verb.*, Phase.*, ...) stay with UIHSimSubsystem.
  * The mix rules are Libs/Audio Director.h (tested there); this class applies them.
  */
@@ -83,6 +87,13 @@ private:
 	void HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase);
 	UFUNCTION()
 	void HandleStepped();
+	UFUNCTION()
+	void HandleSkipCue(FName Cue, int32 Arg);
+
+	void BindCinematics(UWorld* World);
+	void PlayOneShot(FName Event, float Pitch = 1.f);
+	void FadeOutYears(float Seconds);
+	UIHCinematicsSubsystem* GetCinematics() const;
 
 	UPROPERTY()
 	TObjectPtr<UIHSimSubsystem> Sim;
@@ -101,6 +112,16 @@ private:
 	UPROPERTY()
 	TObjectPtr<UAudioComponent> OutgoingMusic;
 
+	// "The Years" while it plays, and seconds left until it must be silent.
+	UPROPERTY()
+	TObjectPtr<UAudioComponent> Years;
+	float YearsLeft = 0.f;
+	bool bYearsFading = false;
+	// The rebirth sound played for this skip (cue or fallback), so it never plays twice.
+	bool bLandPlayed = false;
+	float LogTimer = 0.f;
+
+	TWeakObjectPtr<UIHCinematicsSubsystem> Cine;
 	TWeakObjectPtr<UWorld> BedWorld;
 	bool bSetFailed = false;
 	float Gains[BedCount] = {};

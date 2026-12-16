@@ -16,6 +16,7 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Components/SkeletalMeshComponent.h"  // EAnimationMode
+#include "IHAnimTypes.h"
 #include "IHLocomotionComponent.generated.h"
 
 class AIHCharacter;
@@ -40,7 +41,9 @@ public:
 	// ih.anim.mm != 0.
 	static bool IsEnabledByCVar();
 
-	// Forwards to the router: age motion from the Characters studio (ihc::Motion).
+	// Forward to the router: age motion from the Characters studio (ihc::Motion).
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
+	void SetAgeMotionFull(const FIHAgeMotion& Motion);
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	void SetAgeMotion(float WalkSpeedScale, float Stoop, float ArmSwing);
 

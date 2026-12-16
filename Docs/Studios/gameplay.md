@@ -23,8 +23,8 @@ season. Births, deaths, omens and loops keep their exact sim days.
 
 | Path | What it is |
 |---|---|
-| `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
-| `Libs/Gameplay/Tests/GameplayTests.cpp` | 24 tests; `./its_history_gameplay_tests [name-filter]` |
+| `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity and bands), `SimSigns.h` (header-only: reads this life's Signs out of a running sim; only the UE glue and the sim run include it), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
+| `Libs/Gameplay/Tests/GameplayTests.cpp` | 29 tests; `./its_history_gameplay_tests [name-filter]` |
 | `Libs/Gameplay/Tools/GameplayProto.cpp` | headless prototype: life length per preset, one Autopilot day per stage, `--dump-config` |
 | `Data/Gameplay/gameplay.json` | the shipped tuning, a dump of the C++ defaults (a test checks they match) |
 
@@ -294,9 +294,9 @@ through the sim.
   reads the sim through `UIHSimSubsystem`, runs needs, the action queue,
   Autopilot, school and work blocks, the season close and the pacing director.
 - UI reads views (`GetMood`, `GetActivity`, `GetQueue`, `GetPacing`,
-  `GetObligation`, `GetDares`, `GetHabits`, `GetLastSeason`) and listens to
-  `OnStanceRequested`, `OnBeatRequested`, `OnSeasonEnded`, `OnActivityChanged`
-  and `OnMoment`. UI owns every widget.
+  `GetObligation`, `GetDares`, `GetHabits`, `GetLastSeason`, `GetSigns`) and listens to
+  `OnStanceRequested`, `OnBeatRequested`, `OnSeasonEnded`, `OnActivityChanged`,
+  `OnMoment` and `OnSignsChanged`. UI owns every widget.
 - The player controller (Slice) calls `QueueActivity`, `SetAutopilot`,
   `ChooseStance`, `AnswerBeat`, `TryDare`, `SetHabit`, `SetPlayerSpeed`,
   `ReturnToDirector`, `SkipAhead` and `LiveOutTheYears`.
@@ -318,6 +318,7 @@ compiles and runs with all of them missing.
 | `IHG_SIM_KEEP_TO_SELF` | SIM-22 `keepToYourself(bool)` / `keepsToSelf()` | the habit costs Social and Autopilot avoids company, but the town still seeks you out |
 | `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` | Normal runs at the raw clock (lives ~half length) |
 | `IHG_SLICE_VERB_PLACE` | Slice `FIHVerbOption::Place` | the sim records no place for a dare death |
+| `IHG_SIM_OMEN_READ` | asked of Sim: `bool readInAlmanac` on `ih::OmenState` (Model.h) | read state comes from the Almanac record's facts the player's self knows (see Signs) |
 | `IHG_SLICE_VERB_DANGER` | Slice `FIHVerbOption::Danger` (`float Danger` in IHTypes.h) | Reckless dares off; Deadly is the plain takeRisk |
 
 Dares go through `DoVerb(TakeRisk)`. With `IHG_SIM_RISK_COOLDOWN == 1` and
@@ -356,3 +357,94 @@ Narrative owns `Data/Narrative/beats.json`; Gameplay reads it (`Libs/Gameplay` `
   `labelOverride` at runtime.
 - Staging: `Content/ItsHistory/Core/Data/Narrative/beats.json`, else
   `Data/Narrative/beats.json` next to the project.
+
+## Signs (GPL-05)
+
+Each life draws a few omens (`ih::Soul::omens`, from
+`RebirthChoiceConfig::omenPool`); meeting all of them lets the player choose
+the next birth. The Almanac at the town hall is the one way to learn what they
+are. Signs are the world hinting as the character nears one, **whether or not
+the Almanac has been read**: the world doesn't know what you've read.
+
+### Library (`Libs/Gameplay`)
+
+- `Omens.h`: `omenProgress(kind, param, OmenCounts)` has a case for every kind
+  the sim can roll (`kOmenKinds`: friends, enemy, married, child, age, diaries,
+  past_headstone, past_record, past_story, home_again; `isKnownOmenKind`).
+  Each count mirrors the sim's own test in `Fate.cpp omenMet` (friends and
+  enemies are mutual and living; "child" needs at least one even with param 0).
+  `signIntensity(SignsConfig, progress)` is 0 below `signs.signsFrom`, then
+  0.2 rising to 1 at met. `signBand` turns intensity into a band;
+  `readSign(cfg, kind, param, counts, met)` gives progress, intensity and band,
+  with the sim's `met` winning (met stays met; a friend lost later doesn't undo it).
+- `SimSigns.h` (header-only, needs the sim's headers): `omenCountsFromSim(world, person)`,
+  `omenReadInAlmanac(world, soul, index)` and `simSigns(world, signsCfg)`, one
+  `SimSign` per omen of the player's current life. The UE glue and the sim run
+  share it, so both read the sim the same way. It only reads.
+- Tests: `everyOmenKindHasACase`, `signBandsAndReadings`, `omensAndSigns`.
+- The sim run prints each life's Signs (dealt, met, read, seasons with a band
+  change). `--check` fails if a sim omen kind has no case, or if the sim met an
+  omen whose counts never go back down (age, diaries, child, past_*) while the
+  counts say otherwise.
+
+### Bands
+
+| Band | When | Entered at |
+|---|---|---|
+| None | progress below `signs.signsFrom` (0.75) | intensity 0 |
+| Faint | intensity above 0 and below `signs.strongFrom` (0.5) | progress crossing `signsFrom` (intensity jumps to 0.2) |
+| Strong | intensity from `strongFrom` up to 1 | intensity 0.5 |
+| Peak | the sim marked the omen met | intensity 1 |
+
+Counts can reach 1 up to a week before the sim's weekly check marks the omen
+met; until then the Sign stays Strong. Both edges are in `gameplay.json`
+(`signs.signsFrom`, `signs.strongFrom`).
+
+### Unreal
+
+- `TArray<FIHSignView> UIHGameplaySubsystem::GetSigns() const` (BlueprintPure):
+  one entry per omen of the current life in the Almanac's order, read live from
+  the sim; empty between lives and during a time skip. `FIHSignView`
+  (IHGameplayTypes.h): `Id` and `Kind` (FName: the sim's OmenDef id and kind),
+  `Param`, `Progress` 0..1, `Intensity` 0..1, `Band` (`EIHSignBand`: None,
+  Faint, Strong, Peak), `bMet`, `bRead`, `AlmanacText` (the Almanac's line,
+  filled only once `bRead`), `HintText` (empty until Narrative's bank, below).
+- `OnSignsChanged(const TArray<FIHSignView>& Signs)`: fired at a season close
+  when any Sign's band changed since the last close. A new life snapshots its
+  bands without firing, so the first close fires only on a real crossing.
+- **Read in the Almanac:** the sim keeps no per-omen flag. `Fate.cpp drawOmens`
+  writes one Omen fact per omen into the Almanac record (`Soul::almanac`), in
+  `Soul::omens` order, and `PlayerApi::readRecord` teaches them to the reader.
+  So `bRead` means the player's current self knows that fact from a record
+  (`KnowledgeSource::PublicRecord` or `Read`). If Sim adds
+  `bool readInAlmanac` to `OmenState`, the Build.cs switches
+  `IHG_SIM_OMEN_READ` on and the glue reads that instead.
+- UI owns every widget. Audio cues on `Intensity` or `Band`; World art and Town
+  dress the set by `Kind` and `Band`.
+
+### Asks
+
+- **Sim:** (1) Add `bool readInAlmanac = false;` to `ih::OmenState`. Set it in
+  `PlayerApi::readRecord` when the current self reads its own Almanac, and save
+  it in `Save.cpp` (bump `save::kVersion`). Today Gameplay works out the read
+  state from the Almanac record's facts, which relies on them staying one per
+  omen in `Soul::omens` order. That order is not a written contract. (2) If
+  that flag isn't wanted, write the order down as a contract in
+  `Fate.cpp drawOmens` and Model.h. (3) Make
+  `bool livesInPastHome(const World&, SoulId)` public (it is in Sim/Private
+  today), so `SimSigns.h` doesn't have to copy it. No omen kind lacks data:
+  every kind's count can be read from `Sim/Public`.
+- **Narrative:** Gameplay needs a Sign hint bank in Data/Narrative, keyed by the
+  sim's omen ids (`beloved`, `sworn_enemy`, `vows`, `heir`, `old_bones`, `ink`,
+  `own_grave`, `own_hand`, `own_name`, `old_roof`) or by kind. It should hold
+  lines for each band (Faint and Strong; Peak is the existing `omen_met`
+  milestone) and say how each line is delivered (radio, stranger, headline...).
+  None exists today: `rare_events.json` has dreams and echoes, but for its own
+  36 proposed events, not the sim's omen pool. Please also settle a conflict:
+  `rare_events.json` says echoes come only after the Almanac is read, while the
+  Signs design hints whether or not it was read. Every Sign carries `bRead`,
+  so the UI can follow either rule.
+- **UI:** build the Notebook's Signs page from `GetSigns()`. Show `AlmanacText`
+  only when `bRead`; otherwise show `notebook_signs_empty`. Add a cue on
+  `OnSignsChanged`. Never show `Kind`, `Param` or `Progress` for a Sign whose
+  `bRead` is false, or the Almanac stops being the one way to learn it.

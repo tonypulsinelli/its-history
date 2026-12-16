@@ -73,6 +73,16 @@ Install: Slice copies `Runner/package.bat`, `Runner/package.ps1`, `Runner/packag
 Nightly means: Slice queues `package` once a day in the QA nightly slot (queue order 5 in
 `Docs/STUDIOS.md`), while Tony is away from the PC. Nothing is scheduled on the PC itself.
 
+### Publishing a playable build (step `publish_playable`, PIP-09)
+
+Install `Runner/steps/publish_playable.bat` and `Runner/how_to_play_launch.txt` into `tools\`.
+The step publishes only when the last `logs\package.result.txt` starts with `exit=0`. It mirrors
+`packaged\Windows` into `builds\FirstPlayable\`, replacing any older copy, and writes `HOW-TO-PLAY.txt`
+beside `ItsHistory.exe`. That file is built from `how_to_play_launch.txt` (how to launch, where the logs go,
+the console), Gameplay's controls in `logs\how_to_play_controls.txt` if that file exists, and the package's
+result line. The step never starts the game. Queue it right after `package`:
+a job file with the two lines `package` and `publish_playable`.
+
 ## Runner loop v2 and the job queue (PIP-03)
 
 `Runner/ih_loop.ps1` is a drop-in replacement for the runner's `tools\ih_loop.ps1`. Slice installs it
