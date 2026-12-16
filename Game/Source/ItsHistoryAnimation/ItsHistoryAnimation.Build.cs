@@ -53,6 +53,7 @@ public class ItsHistoryAnimation : ModuleRules
 		if (!Directory.Exists(Dir)) return;
 		foreach (string File in Directory.GetFiles(Dir, Pattern, SearchOption.TopDirectoryOnly))
 		{
+			if (Path.GetFileName(File) == "mixamo_downloads.csv") continue; // tools only
 			RuntimeDependencies.Add("$(ProjectDir)/Content/ItsHistory/Core/Data/" + Sub + "/" + Path.GetFileName(File), File, StagedFileType.NonUFS);
 		}
 	}

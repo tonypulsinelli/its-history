@@ -6,10 +6,9 @@
 #include "IHAnimRouterComponent.h"
 #include "IHCharacter.h"
 
-bool UIHAnimAttachSubsystem::ShouldCreateSubsystem(UObject* Outer) const
+bool UIHAnimAttachSubsystem::DoesSupportWorldType(const EWorldType::Type WorldType) const
 {
-	const UWorld* World = Cast<UWorld>(Outer);
-	return World && World->IsGameWorld() && Super::ShouldCreateSubsystem(Outer);
+	return WorldType == EWorldType::Game || WorldType == EWorldType::PIE;
 }
 
 void UIHAnimAttachSubsystem::OnWorldBeginPlay(UWorld& InWorld)

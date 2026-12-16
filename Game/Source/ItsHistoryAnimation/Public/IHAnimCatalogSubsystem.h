@@ -28,7 +28,9 @@ public:
 
 	// The imported clip for a row at a stage, by naming convention under
 	// /Game/ItsHistory/Animation: AM_IH_<row>__<stage>, AM_IH_<row>,
-	// AS_IH_<row>__<stage>, AS_IH_<row>. Null until clips exist. Cached.
+	// AS_IH_<row>__<stage>, AS_IH_<row>. Null until clips exist. Hits and misses are
+	// cached for the game instance: a clip imported during PIE shows up next session.
+	// Packaged builds need /Game/ItsHistory/Animation in DirectoriesToAlwaysCook (Slice).
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	UAnimSequenceBase* FindClip(FName RowId, FName StageToken);
 
@@ -40,6 +42,7 @@ private:
 	// Shared pointer: the library type stays incomplete in this header (it deletes safely).
 	TSharedPtr<ihanim::Catalog> Catalog;
 	FString LoadError;
-	TMap<FName, TWeakObjectPtr<UAnimSequenceBase>> ClipCache;
+	// Strong refs: keeps found clips loaded for the game instance (no GC reload hitches).
+	UPROPERTY(Transient) TMap<FName, TObjectPtr<UAnimSequenceBase>> ClipCache;
 	TSet<FName> ClipMisses;
 };

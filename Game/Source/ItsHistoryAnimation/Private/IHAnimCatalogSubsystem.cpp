@@ -104,9 +104,9 @@ UAnimSequenceBase* UIHAnimCatalogSubsystem::FindClip(FName RowId, FName StageTok
 {
 	if (RowId.IsNone()) return nullptr;
 	const FName Key(*FString::Printf(TEXT("%s__%s"), *RowId.ToString(), *StageToken.ToString()));
-	if (const TWeakObjectPtr<UAnimSequenceBase>* Hit = ClipCache.Find(Key))
+	if (const TObjectPtr<UAnimSequenceBase>* Hit = ClipCache.Find(Key))
 	{
-		if (Hit->IsValid()) return Hit->Get();
+		if (*Hit) return Hit->Get();
 	}
 	if (ClipMisses.Contains(Key)) return nullptr;
 

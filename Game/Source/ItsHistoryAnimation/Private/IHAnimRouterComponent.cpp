@@ -131,7 +131,13 @@ void UIHAnimRouterComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 		if (SinceResolve >= 0.5f) Resolve();
 		return;
 	}
-	if (SinceResolve >= 1.f / float(Hz)) Resolve();
+	const float Period = 1.f / float(Hz);
+	if (SinceResolve + 0.001f >= Period)
+	{
+		const float Carry = FMath::Fmod(SinceResolve, Period);
+		Resolve();
+		SinceResolve = Carry < Period * 0.5f ? Carry : 0.f;
+	}
 }
 
 void UIHAnimRouterComponent::Resolve()
@@ -143,6 +149,7 @@ void UIHAnimRouterComponent::Resolve()
 	if (!Owner || !Cat)
 	{
 		State.bValid = false;
+		CurrentClip = nullptr;
 		return;
 	}
 

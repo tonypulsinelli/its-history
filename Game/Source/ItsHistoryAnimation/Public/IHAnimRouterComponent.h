@@ -35,7 +35,7 @@ public:
 
 	// The clip for the current row and stage, or null until clips are imported.
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Animation")
-	UAnimSequenceBase* GetCurrentClip() const { return CurrentClip.Get(); }
+	UAnimSequenceBase* GetCurrentClip() const { return CurrentClip; }
 
 	// Mood from gameplay (neutral, happy, sad, angry, tired, tense, flirty, grief) and 0..1 intensity.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
@@ -72,12 +72,12 @@ private:
 	UIHAnimCatalogSubsystem* Catalog() const;
 
 	UPROPERTY(Transient) FIHAnimState State;
-	UPROPERTY(Transient) TWeakObjectPtr<UAnimSequenceBase> CurrentClip;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> CurrentClip;
 	UPROPERTY(Transient) TWeakObjectPtr<AIHCharacter> Partner;
 	FName Mood = TEXT("neutral");
 	float MoodIntensity = 0.5f;
 	bool bCaneOverride = false;
 	bool bCaneValue = false;
-	float SinceResolve = 0.f;
+	float SinceResolve = 0.f; // carries the remainder so 60/30 Hz tiers keep their rate
 	bool bWarnedRefused = false;
 };

@@ -44,6 +44,9 @@ Studio README, licences and pipeline: [`SourceArt/Animation/`](../../SourceArt/A
 
 Apply `SourceArt/Animation/Patches/register-anim-module.patch`. It adds the module to
 `Game/ItsHistory.uproject` and both `Target.cs` files. Then build on the PC.
+Clips are found by name, so the cooker can't see them: packaged builds need
+`+DirectoriesToAlwaysCook=(Path="/Game/ItsHistory/Animation")` under
+`[/Script/UnrealEd.ProjectPackagingSettings]` in `Game/Config/DefaultGame.ini` (`SourceArt/Animation/Patches/cook-animation-folder.patch`).
 
 ### For the anim blueprint (to be built in ANM-03)
 
