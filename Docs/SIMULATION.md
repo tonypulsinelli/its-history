@@ -305,7 +305,9 @@ not live):
 - `record.kind == Diary|Newspaper|...`, `record.author`, `record.subject`,
   `record.defaced`, `record.mentionsPastSelf` (a fact on it has a past self
   among its actors), `record.subject.yearsSinceBirth`,
-  `record.subject.birthdayToday` (the same exact-day test as `self.birthday`).
+  `record.subject.birthdayToday` (the same exact-day test as `self.birthday`),
+  `record.subject.birthdayThisSeason` (which birthday, 1st to Nth, falls in the
+  season being played, or 0: a played day is a whole season).
 - `story.subject`, `story.tellerIsSubjectsChild`, `act.witnesses`,
   `birth.parentMemoryOfPastSelf` (the lowest impression either parent holds of
   any past self; a rule using it doesn't hold if neither parent remembers one).

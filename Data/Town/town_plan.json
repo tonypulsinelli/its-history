@@ -1,7 +1,7 @@
 {
  "schema": "its-history/town/plan@1",
  "credit": "Apoth/TP",
- "_doc": "Hand-authored skeleton of Marrow Falls. SourceArt/Town/Tools/towngen.py turns it into Data/Town/lots.json, roads.json and levels.json; never edit those by hand. Units here are METRES; the generated files are in UE centimetres. Axes match the UE slice: +X east, +Y north, +Z up. Wren Street's centre line is the world origin (Slice, SLC-04). Names come from Data/Narrative/town.json; anything marked proposal is a level-design invention for Narrative to rename or cut.",
+ "_doc": "Hand-authored skeleton of Marrow Falls. SourceArt/Town/Tools/towngen.py turns it into Data/Town/lots.json, roads.json and levels.json; never edit those by hand. Units here are METRES; the generated files are in UE centimetres. Axes match the UE slice: +X east, +Y north, +Z up. Wren Street's centre line is the world origin (Slice, SLC-04). Every name comes from Data/Narrative/town.json; a street or park with a plan-side name and proposal: true is a level-design invention waiting for Narrative.",
  "units": "m",
  "bounds": {
   "min": [-1050, -1100],
@@ -203,7 +203,7 @@
    "id": "church_lane",
    "class": "hill",
    "parcel": "bluff_oldmoney",
-   "_note": "From the cemetery gates down the bluff, over Pike Bridge, to Main. The hearse drives it backwards. Numbers start at the top, so 2 Church Lane is the house nearest the dead.",
+   "_note": "From the cemetery gates down the bluff, over the Iron Bridge, to Main. The hearse drives it backwards. Numbers start at the top, so 2 Church Lane is the house nearest the dead.",
    "points": [[-470, 300], [-430, 262], [-380, 232], [-330, 208], [-298, 200], [-238, 200], [-168, 200], [-92, 200]],
    "bridgeSpan": [4, 5]
   },
@@ -238,38 +238,28 @@
   },
   {
    "id": "county_road",
-   "name": "Hollow Creek Road",
-   "proposal": true,
    "class": "county",
    "points": [[-92, -330], [-85, -480], [-70, -620], [-60, -700]]
   },
   {
    "id": "quarry_track",
-   "name": "Quarry Track",
-   "proposal": true,
    "class": "track",
    "points": [[92, 320], [250, 420], [380, 500]]
   },
   {
    "id": "drive_in_lane",
-   "name": "Rivoli Lane",
-   "proposal": true,
    "class": "track",
    "points": [[300, -320], [330, -420], [360, -470]]
   },
   {
    "id": "falls_trail",
-   "name": "Falls Trail",
-   "proposal": true,
    "class": "path",
    "points": [[-228, 345], [-245, 362], [-250, 400], [-230, 460]]
   },
   {
    "id": "cemetery_steps",
-   "name": "Bell Steps",
-   "proposal": true,
    "class": "path",
-   "_note": "Footpath straight down the bluff from the cemetery to the bridge: how mourners walk home.",
+   "_note": "Footpath straight down the bluff from the cemetery to the bridge: how mourners walk home. Locals count 97 steps or 103, and nobody agrees.",
    "points": [[-470, 300], [-420, 290], [-360, 250], [-298, 200]]
   }
  ],
@@ -294,7 +284,7 @@
   {
    "at": "church_lane bridge",
    "kind": "single_lane_yield",
-   "_note": "Pike Bridge: one lane, honk before you cross."
+   "_note": "The Iron Bridge: one lane, honk before you cross."
   },
   {
    "default": "stop_minor",
@@ -669,15 +659,13 @@
  "parks": [
   {
    "id": "founders_green",
-   "name": "Founders' Green",
-   "proposal": true,
+   "district": "downtown",
    "polygon": [[-45, -288], [250, -288], [250, -50], [-45, -50]],
    "_note": "Open ground south of Wren: bandstand, war-memorial-style founders' stone, Little League diamond, the Founders' Day picnic. PCG fills it with mown grass, paths and old oaks; nothing is built on it unless the sim one day needs the land."
   },
   {
    "id": "falls_overlook",
-   "name": "Falls Overlook",
-   "proposal": true,
+   "district": "the_flats",
    "polygon": [[-248, 330], [-215, 330], [-215, 375], [-248, 375]],
    "_note": "Railing with carved initials, coin viewer, the spot every photo of the town is taken from."
   }

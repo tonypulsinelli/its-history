@@ -116,7 +116,7 @@ bool knownValue(const std::string& v) {
                                  "soul.homes.lost", "soul.loopStreak", "soul.loopsFired.count", "soul.life.omensMet",
                                  "town.population", "record.kind", "record.author", "record.subject",
                                  "record.defaced", "record.mentionsPastSelf", "record.subject.yearsSinceBirth",
-                                 "record.subject.birthdayToday", "story.subject", "story.tellerIsSubjectsChild",
+                                 "record.subject.birthdayToday", "record.subject.birthdayThisSeason", "story.subject", "story.tellerIsSubjectsChild",
                                  "act.witnesses", "birth.parentMemoryOfPastSelf"};
   for (const char* e : extras)
     if (v == e) return true;
@@ -423,6 +423,18 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
     const Day since = w.today - w.person(r.subject).birthDay;
     if (v == "record.subject.yearsSinceBirth") return double(since / kDaysPerYear);
     if (v == "record.subject.birthdayToday") return since > 0 && since % kDaysPerYear == 0 ? 1.0 : 0.0;
+    if (v == "record.subject.birthdayThisSeason") {
+      // Which birthday (1st, 2nd, ... 100th) falls in the season being played, or 0.
+      // A played day is a whole season, so "today" alone would almost never match.
+      const Day quarter = kDaysPerYear / 4;
+      const Day dayOfYear = ((w.today % kDaysPerYear) + kDaysPerYear) % kDaysPerYear;
+      const Day start = w.today - dayOfYear % quarter, end = start + quarter; // [start, end)
+      const Day born = w.person(r.subject).birthDay;
+      const Day gap = start - born;
+      Day n = gap <= 0 ? 0 : (gap + kDaysPerYear - 1) / kDaysPerYear; // first birthday on or after start
+      if (n < 1) n = 1;
+      return born + n * kDaysPerYear < end && born + n * kDaysPerYear >= start ? double(n) : 0.0;
+    }
     ok = false; // record.kind is text
     return 0.0;
   }

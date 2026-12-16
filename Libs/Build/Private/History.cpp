@@ -120,6 +120,7 @@ std::vector<FateEvent> ageThroughGap(Plan& plan, const Catalog& cat, const Rules
         removeBp = removeBp * (100 - rules.affinityEffectPct * clampInt(pct(rg->affinity), -100, 100) / 100) / 100;
         if (rg->kin) removeBp = removeBp * rules.kinKeepPct / 100;
       }
+      if (gap.listed) removeBp = removeBp * rules.listedKeepPct / 100;
       const bool holds = isRoom(d->category) && restsOnIt(plan, cat, p);
       // Bare walls stay with their room; a house is never left without a roof.
       const bool canRemove = !holds && d->category != Category::Wall && d->category != Category::Roof;

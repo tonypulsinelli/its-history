@@ -1499,3 +1499,25 @@ TEST_CASE(death_rules_read_omens_negated_sets_and_unranked_wealth) {
   CHECK(after.hasAchievement("Test Not Past"));
   CHECK(!after.hasAchievement("Test Top Five")); // never ranked is not a top-five rank
 }
+
+TEST_CASE(a_hundredth_birthday_is_found_anywhere_in_the_season) {
+  Fixture f(9);
+  NarrativeSources src;
+  src.achievements = R"({ "schema": "its-history/narrative/achievements@1", "achievements": [
+    { "name": "Test Centenary", "grant": [ { "hook": "readRecord", "when": ["record.subject.birthdayThisSeason == 100"] } ] } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.achievementRuleGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  const PersonId old = w.living[0] == f.me().id ? w.living[1] : w.living[0];
+  const RecordId rec = w.addRecord(RecordKind::Newspaper, old, kNone, kNone, "Profile", {});
+  const Day quarter = kDaysPerYear / 4;
+  const Day start = w.today - (((w.today % kDaysPerYear) + kDaysPerYear) % kDaysPerYear) % quarter;
+  w.person(old).birthDay = start - 1 - 100 * kDaysPerYear; // the 100th fell just before this season
+  CHECK(f.sim.player().readRecord(rec));
+  CHECK(!w.soul(f.sim.playerSoul()).hasAchievement("Test Centenary"));
+  w.person(old).birthDay = start + quarter - 1 - 100 * kDaysPerYear; // the season's last day
+  CHECK(f.sim.player().readRecord(rec));
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Centenary"));
+}
