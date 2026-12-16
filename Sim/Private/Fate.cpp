@@ -227,15 +227,12 @@ void onIncarnated(World& w, PersonId child) {
   checkHomeAgain(w, p.soul);
 }
 
-void onPlayerLifeEnded(World& w, PersonId deadId) {
+void onPlayerLifeEnded(World& w, PersonId deadId, int knewThem) {
   const Person& dead = w.person(deadId);
   const SoulId sid = dead.soul;
-  // Unmarked: no stone, and nobody carries a memory of you.
-  bool remembered = false;
-  for (PersonId id : w.living)
-    for (const auto& m : w.person(id).memories)
-      if (m.subject == deadId) remembered = true;
-  if (dead.headstone == kNone && !remembered) grant(w, sid, "Unmarked");
+  // Unmarked: an adult with no stone, and nobody left who really knew them (QA-21).
+  if (dead.ageYears(w.today) >= w.cfg.population.adultAge && dead.headstone == kNone && knewThem == 0)
+    grant(w, sid, "Unmarked");
   // Ordinary Life: old age, no enemies, no scandals.
   const Soul& s = w.soul(sid);
   if (dead.ageYears(w.today) >= w.cfg.achievements.ordinaryLifeAge && s.life.sabotages == 0 && s.life.slips == 0 &&
