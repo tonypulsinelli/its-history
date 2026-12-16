@@ -59,6 +59,7 @@ enum class RecordKind : uint8_t {
 // How a character came to hold a fact. Drives dialogue gating.
 enum class KnowledgeSource : uint8_t { Lived, Told, Read, PublicRecord };
 
+// Appending a kind? Also raise the last value Save.cpp accepts (save::io(Fact)).
 enum class FactKind : uint8_t {
   Birth,
   Death,
