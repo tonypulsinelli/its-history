@@ -163,10 +163,15 @@ lots by name; the graph only has to make that trip look right.
 2. **Streets and water** (TWN-09): `Game/Scripts/ith_town_streets.py` runs
    `Tools/townmesh.py`, which drapes every street but Wren on the terrain. Asphalt has a
    3 cm crown. Curbs are 15 cm with raised sidewalks where the road class has curbs, and
-   gravel verges where it doesn't. There are junction pads and the Iron Bridge deck. The
-   river follows `river.centre` and drops 7.9 m at the Falls, and the quarry lake is a
-   sheet. Both meshes import to `/Game/ItsHistory/Town/Meshes/` and are placed in
-   `L_Town_Terrain`. Their slots are Road, Curb, Sidewalk, Verge, Path, BridgeDeck,
+   gravel verges where it doesn't. Junction pads cover the sidewalks; streets stop at
+   Wren's outer edge and Slice builds those crossings. The Iron Bridge deck is a 0.5 m
+   slab that meets the bank-top junctions with a 0.6 m arch. The river follows
+   `river.centre` and drops 7.9 m at the Falls; for now the drop is a 12 m ramp (the
+   terrain's `aboveFallsRise` blend), and the real curtain is the TWN-08 set piece. The
+   quarry lake sits just under the lowest point of its rim. Both meshes import under
+   `/Game/ItsHistory/Town/Meshes/<Name>/` (Interchange's layout, kept so re-runs import
+   over the same asset) and are placed in `L_Town_Terrain`. The script refuses to run if
+   the landscape was built from an older plan. Their slots are Road, Curb, Sidewalk, Verge, Path, BridgeDeck,
    Water and Falls, ready for World art's materials. The UE Water plugin (spline river
    with flow) can replace the water mesh later; that needs Slice to enable the plugin.
 3. **One persistent map owned by Slice** (World Partition). Each district is a Level

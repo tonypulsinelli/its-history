@@ -75,10 +75,14 @@ class TownMeshTests(unittest.TestCase):
             self.assertGreater(ups, 50, slot)
 
     def test_wren_street_is_left_to_slice(self):
-        pos, _, _ = self.prims("SM_ITH_Town_Streets")["Road"]
-        for p in pos:
-            inside = -80 < p[0] < 80 and -6 < p[2] < 6
-            self.assertFalse(inside, "Town road mesh inside Wren Street at %s" % (p,))
+        # Wren's whole footprint (road + sidewalks, end to end) is Slice's, in every slot.
+        wren = [e for e in self.gen.roads["edges"] if e["street"] in tm.SLICE_STREETS]
+        xs = [q[0] / 100.0 for e in wren for q in e["shape"]]
+        half = max(e["width"] / 200.0 + e["sidewalk"] / 100.0 for e in wren) - 0.01
+        for slot, (pos, _, _) in self.prims("SM_ITH_Town_Streets").items():
+            for p in pos:
+                inside = min(xs) < p[0] < max(xs) and -half < p[2] < half
+                self.assertFalse(inside, "Town %s mesh inside Wren Street at %s" % (slot, p))
 
     def test_the_falls_drop(self):
         pos, _, _ = self.prims("SM_ITH_Town_Water")["Falls"]
@@ -97,12 +101,36 @@ class TownMeshTests(unittest.TestCase):
 
     def test_bridge_spans_the_river_above_the_water(self):
         pos, _, _ = self.prims("SM_ITH_Town_Streets")["BridgeDeck"]
-        top = max(p[1] for p in pos)
         water = self.gen.terrain.river_surface((-270, 200))
-        self.assertGreater(top - water, 2.0)
+        # every point of the slab, underside included, clears the water
+        self.assertGreater(min(p[1] for p in pos) - water, 2.0)
         xs = [p[0] for p in pos]
         self.assertLess(min(xs), -280)
         self.assertGreater(max(xs), -245)
+
+    def test_bridge_meets_its_junctions_without_a_step(self):
+        b = tm.build(self.gen)
+        bridge = [e for e in self.gen.roads["edges"] if e["class"] == "bridge"]
+        self.assertTrue(bridge)
+        for e in bridge:
+            zs = b.edge_z(e, [(q[0] / 100.0, q[1] / 100.0) for q in e["shape"]], 1.0)
+            for nid, z in ((e["from"], zs[0]), (e["to"], zs[-1])):
+                pad = b.node_z[nid] + tm.PAD_LIFT
+                self.assertLess(abs(z - pad), 0.05, "bridge end %s steps %.2f m" % (nid, z - pad))
+
+    def test_lakes_sit_in_their_pits(self):
+        pos, _, idx = self.prims("SM_ITH_Town_Water")["Water"]
+        for w in self.gen.plan.get("water", []):
+            cx, cy = w["centre"]
+            rx, ry = w["radius"]
+            near = [p for p in pos if math.hypot((p[0] - cx) / rx, (p[2] - cy) / ry) < 1.35]
+            self.assertTrue(near, w["id"])
+            for p in near:
+                ground = self.gen.terrain.height((p[0], p[2]))
+                if math.hypot((p[0] - cx) / rx, (p[2] - cy) / ry) > 0.9:  # the rim runs under the banks
+                    self.assertLess(p[1], ground, "%s floats at %s (ground %.2f)" % (w["id"], p, ground))
+                else:  # the open water is above the pit floor
+                    self.assertGreater(p[1], ground, "%s under its floor at %s" % (w["id"], p))
 
     def test_deterministic(self):
         a = os.path.join(self.dir, "a.glb")

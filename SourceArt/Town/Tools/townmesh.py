@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Street and water meshes for Marrow Falls (Town studio, TWN-07).
+"""Street and water meshes for Marrow Falls (Town studio, TWN-09).
 
 Builds, from Data/Town/roads.json and the plan's terrain and river:
 
@@ -38,6 +38,8 @@ CURB = 0.15           # m
 PAD_LIFT = 0.045      # junction pads sit a hair above the road ends they cover
 SKIRT = 1.2           # m: outer edge drops this far so slopes never show a gap under a road
 SLICE_STREETS = {"wren_street"}
+BRIDGE_ARCH = 0.6     # m rise at mid-span
+DECK_DEPTH = 0.5      # m: bridge slab thickness
 STEP = 4.0            # m between cross-sections along a street
 WATER_STEP = 2.0
 
@@ -273,30 +275,56 @@ class Builder:
         self.streets_mesh = Mesh("SM_ITH_Town_Streets")
         self.water_mesh = Mesh("SM_ITH_Town_Water")
         self.pad_radius = {}
+        self.node_z = {}
+        self.slice_nodes = set()
+        self.slice_half = 0.0
 
     def h(self, p):
         return self.terrain.height(p)
 
     def junction_radii(self):
-        nodes = self.roads["nodes"]
-        for n in nodes:
+        """Pad radius and height per junction. Pads cover the sidewalks too, so curbed
+        streets end on them. Junctions on Slice's streets get no pad: Slice builds them."""
+        for e in self.roads["edges"]:
+            if e["street"] in SLICE_STREETS:
+                self.slice_nodes.update((e["from"], e["to"]))
+                self.slice_half = max(self.slice_half, e["width"] / 200.0 + e["sidewalk"] / 100.0)
+        for n in self.roads["nodes"]:
             inc = [e for e in self.roads["edges"] if (e["from"] == n["id"] or e["to"] == n["id"])
                    and not e["pedestrianOnly"]]
-            if len(inc) >= 2:
-                w = max(e["width"] / 200.0 for e in inc)
-                self.pad_radius[n["id"]] = w + 0.6
+            c = (n["location"][0] / 100.0, n["location"][1] / 100.0)
+            if len(inc) >= 2 and n["id"] not in self.slice_nodes:
+                r = max(e["width"] / 200.0 + e["sidewalk"] / 100.0 for e in inc) + 0.3
+                self.pad_radius[n["id"]] = r
+            else:
+                r = max([e["width"] / 200.0 for e in inc] or [1.0])
+            self.node_z[n["id"]] = max([self.h(c)] + [self.h(p) for p in self.ring(c, r, 20)]) + ROAD_LIFT
+
+    @staticmethod
+    def ring(c, r, n, ry=None):
+        ry = r if ry is None else ry
+        return [(c[0] + r * math.cos(2 * math.pi * i / n), c[1] + ry * math.sin(2 * math.pi * i / n))
+                for i in range(n)]
+
+    def end_trim(self, nid):
+        if nid in self.slice_nodes:
+            return self.slice_half  # stop at Wren's outer edge
+        return self.pad_radius.get(nid, 0.0) * 0.9
 
     def edge_z(self, e, pts, half):
         """Height of each cross-section: flat across, never below the ground under either edge."""
         if e["class"] == "bridge":
-            z0 = self.h(pts[0])
-            z1 = self.h(pts[-1])
+            # Ends meet the junctions on the bank tops (not the carved bank under the
+            # trimmed ends); a gentle 0.6 m arch between them.
+            z0 = self.node_z[e["from"]] + PAD_LIFT
+            z1 = self.node_z[e["to"]] + PAD_LIFT
             total = tg.polyline_length(pts) or 1.0
             out, run = [], 0.0
             for i, p in enumerate(pts):
                 if i:
                     run += math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])
-                out.append(z0 + (z1 - z0) * run / total + 0.35)  # deck a little proud of the banks
+                t = run / total
+                out.append(z0 + (z1 - z0) * t + BRIDGE_ARCH * math.sin(math.pi * t))
             return out
         zs = []
         for p, (t, left) in zip(pts, frames(pts)):
@@ -311,7 +339,7 @@ class Builder:
         sw = e["sidewalk"] / 100.0
         raw = [(p[0] / 100.0, p[1] / 100.0) for p in e["shape"]]
         pts = resample(raw, STEP)
-        pts = trim(pts, self.pad_radius.get(e["from"], 0.0) * 0.9, self.pad_radius.get(e["to"], 0.0) * 0.9)
+        pts = trim(pts, self.end_trim(e["from"]), self.end_trim(e["to"]))
         if len(pts) < 2:
             return
         half = w / 2 + sw
@@ -338,11 +366,14 @@ class Builder:
         rows, uvs = row([(w / 2, 0.0), (0.0, CROWN), (-w / 2, 0.0)])
         self.streets_mesh.strip(slot, rows, uvs, up)
         if e["class"] == "bridge":
-            # slab edges so the deck reads as a deck, not a sheet
+            # a slab: sides up to the sidewalk top, and an underside seen from the river
+            top = CURB if sw > 0 else 0.0
             for side in (1, -1):
                 o = side * (w / 2 + sw)
-                rows, uvs = row([(o, 0.0), (o, -0.5)])
+                rows, uvs = row([(o, top), (o, -DECK_DEPTH)])
                 self.streets_mesh.strip("BridgeDeck", rows, uvs, self.side_hint(fr, side))
+            rows, uvs = row([(w / 2 + sw, -DECK_DEPTH), (-(w / 2 + sw), -DECK_DEPTH)])
+            self.streets_mesh.strip("BridgeDeck", rows, uvs, (0.0, 0.0, -1.0))
             if sw > 0:
                 for side in (1, -1):
                     rows, uvs = row([(side * w / 2, CURB), (side * (w / 2 + sw), CURB)])
@@ -359,11 +390,23 @@ class Builder:
                 self.streets_mesh.strip("Curb", rows, uvs, self.side_hint(fr, -side))
                 rows, uvs = row([(side * w / 2, CURB), (side * (w / 2 + sw), CURB)])
                 self.streets_mesh.strip("Sidewalk", rows, uvs, up)
+                self.end_caps(pts, fr, zs, side * w / 2, side * (w / 2 + sw))
             else:
                 rows, uvs = row([(side * w / 2, 0.0), (side * (w / 2 + sw), -0.02)])
                 self.streets_mesh.strip("Verge", rows, uvs, up)
         self.skirts("Sidewalk" if cls.get("curb") else "Verge", pts, fr, zs, half,
                     lift=CURB if cls.get("curb") else -0.02)
+
+    def end_caps(self, pts, fr, zs, o0, o1):
+        """Close the sidewalk's raised ends where a street meets a pad or Wren."""
+        for i, sgn in ((0, -1), (len(pts) - 1, 1)):
+            p, (t, left), z = pts[i], fr[i], zs[i]
+            a = (p[0] + left[0] * o0, p[1] + left[1] * o0)
+            b = (p[0] + left[0] * o1, p[1] + left[1] * o1)
+            rows = [[(a[0], a[1], z + CURB), (a[0], a[1], z - 0.05)],
+                    [(b[0], b[1], z + CURB), (b[0], b[1], z - 0.05)]]
+            uvs = [[(0, 0), (0, CURB)], [(1, 0), (1, CURB)]]
+            self.streets_mesh.strip("Curb", rows, uvs, (t[0] * sgn, t[1] * sgn, 0.0))
 
     @staticmethod
     def side_hint(fr, side):
@@ -387,9 +430,8 @@ class Builder:
             if not r:
                 continue
             c = (n["location"][0] / 100.0, n["location"][1] / 100.0)
-            ring_xy = [(c[0] + r * math.cos(2 * math.pi * i / 20), c[1] + r * math.sin(2 * math.pi * i / 20))
-                       for i in range(20)]
-            z = max([self.h(c)] + [self.h(p) for p in ring_xy]) + ROAD_LIFT + PAD_LIFT - 0.04
+            ring_xy = self.ring(c, r, 20)
+            z = self.node_z[n["id"]] + PAD_LIFT
             self.streets_mesh.fan("Road", (c[0], c[1], z + CROWN * 0.5), [(p[0], p[1], z) for p in ring_xy])
             # skirt round the pad
             rows = [[(p[0], p[1], z), (p[0], p[1], z - SKIRT)] for p in ring_xy + ring_xy[:1]]
@@ -442,9 +484,17 @@ class Builder:
         for w in self.gen.plan.get("water", []):
             cx, cy = w["centre"]
             rx, ry = w["radius"]
-            z = self.terrain.ground((cx, cy)) - 2.0
-            ring = [(cx + rx * 1.05 * math.cos(2 * math.pi * i / 48), cy + ry * 1.05 * math.sin(2 * math.pi * i / 48), z)
-                    for i in range(48)]
+            # The pit is carved into a slope: the surface sits just under the lowest
+            # point of the rim, and its edge runs out under the banks all round.
+            z = min(self.h(p) for p in self.ring((cx, cy), rx, 96, ry)) - 0.3
+            ring = []
+            for i in range(48):
+                a = 2 * math.pi * i / 48
+                k = 0.95
+                while k < 1.25 and self.h((cx + rx * k * math.cos(a), cy + ry * k * math.sin(a))) < z + 0.3:
+                    k += 0.02
+                k = min(k + 0.04, 1.3)
+                ring.append((cx + rx * k * math.cos(a), cy + ry * k * math.sin(a), z))
             self.water_mesh.fan("Water", (cx, cy, z), ring)
 
     def run(self):
