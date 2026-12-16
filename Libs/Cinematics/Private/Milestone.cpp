@@ -353,7 +353,7 @@ std::vector<Cue> cuesBetween(const MilestonePlan& plan, double t0, double t1) {
 
 MilestoneFrame sampleMilestone(const MilestonePlan& p, double t, const CameraPose* gameplayNow) {
   MilestoneFrame f;
-  t = std::min(std::max(t, 0.0), p.duration);
+  t = t == t ? std::min(std::max(t, 0.0), p.duration) : 0.0;
   f.time = t;
   const CameraPose from = gameplayNow ? withFocus(*gameplayNow) : p.startPose;
   const CameraPose back = gameplayNow ? withFocus(*gameplayNow) : p.returnPose;

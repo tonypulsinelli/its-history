@@ -227,6 +227,12 @@ static void cameraIsContinuous() {
       // At 2 ms steps nothing may jump. The fastest move (a loop's 84 m descent in
       // 2.2 s) peaks near 0.9 m per step; a cut between anchors would be metres.
       CHECK(worst < 120);
+      // No snap where one beat hands over to the next (QA S2: Loop -> Descend jumped 55-180 cm).
+      for (size_t b = 1; b < p.beats.size(); ++b) {
+        const double at = p.beats[b].start;
+        const double jump = gapLen(sampleTimeSkip(p, at - 1e-6).camera.position, sampleTimeSkip(p, at + 1e-6).camera.position);
+        CHECK(jump < 1.0);
+      }
       if (startPose) CHECK(gapLen(sampleTimeSkip(p, 0).camera.position, in.startPose.position) < 1e-9);
       CHECK(gapLen(sampleTimeSkip(p, p.duration).camera.position, p.landAt.position) < 1e-6);
       CHECK(gapLen(sampleTimeSkip(p, p.duration).camera.target, {in.birthPlace.x, in.birthPlace.y, 100}) < 1e-6);
@@ -347,7 +353,7 @@ static void sameInputSameFrames() {
   std::printf("cinematics frame hash %016llx\n", (unsigned long long)h);
   // GCC = Clang (16 Dec 2026, after the Checker fixes). MSVC must print the same. A deliberate change to
   // the plan or the default tuning moves it: update it in the same commit.
-  CHECK(h == 0x8a0966024433021aull);
+  CHECK(h == 0xa0e16cadbf05e574ull);
 }
 
 int main(int argc, char** argv) {

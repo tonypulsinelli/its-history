@@ -281,7 +281,7 @@ std::vector<Cue> cuesBetween(const DeathPlan& plan, double t0, double t1) {
 DeathFrame sampleDeath(const DeathPlan& p, double t) {
   const DeathTuning& tu = p.tuning;
   DeathFrame f;
-  t = std::min(std::max(t, 0.0), p.duration);
+  t = t == t ? std::min(std::max(t, 0.0), p.duration) : 0.0;
   f.time = t;
 
   f.beat = DeathBeat::Done;
