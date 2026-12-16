@@ -7,6 +7,11 @@
 // spawns that building (default: the building kit's pick, else the placeholder) at the seven wear
 // stages new / kept / worn / shabby / derelict / ruin / empty lot in a row, shoots the row by day,
 // at dusk and at night, then each stage close up (wear_*.png), and quits.
+//
+// -ihcastproof: lives the player to 26, then lines up (cast_*.png) the player at
+// ages 0.5 / 2.5 / 8 / 15 / 26 / 50 / 78 (Baby, Toddler, Child, Teen, Adult, Adult, elder Adult),
+// and a family from the sim: grandparents, a parent and their partner, and their children,
+// each at their real age, so inherited looks can be compared.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -37,6 +42,8 @@ protected:
 	void BuildScript();
 	/** -ihwearproof: one building through all seven wear stages side by side (world art's style proof). */
 	void BuildWearProof();
+	/** -ihcastproof: the player at seven ages (the five body bands) and a real three-generation family (characters proof). */
+	void BuildCastProof();
 	TArray<TObjectPtr<AActor>> ProofActors;
 
 	TArray<FStep> Steps;

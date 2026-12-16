@@ -43,6 +43,7 @@ void AIHShotDirector::BeginPlay()
 	IFileManager::Get().MakeDirectory(*Dir, true);
 	UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS begin dir=%s"), *Dir);
 	if (FParse::Param(FCommandLine::Get(), TEXT("ihwearproof"))) BuildWearProof();
+	else if (FParse::Param(FCommandLine::Get(), TEXT("ihcastproof"))) BuildCastProof();
 	else BuildScript();
 }
 
@@ -313,6 +314,143 @@ void AIHShotDirector::BuildWearProof()
 		});
 		Add(3.0f, Name, [=, this]() { Shot(Name); });
 	}
+	Add(1.0f, TEXT("done"), [=, this]() { UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken); });
+	Add(2.0f, TEXT("quit"), []() { FPlatformMisc::RequestExit(false); });
+}
+
+void AIHShotDirector::BuildCastProof()
+{
+	UWorld* World = GetWorld();
+	auto Sim = [World]() { return UIHSimSubsystem::Get(World); };
+	auto Town = [World]() { return AIHTownDirector::Get(World); };
+	auto PC = [World]() { return Cast<AIHPlayerController>(World->GetFirstPlayerController()); };
+	auto Cam = [PC]() { return PC() ? PC()->GetCameraPawn() : nullptr; };
+	auto Hour = [Town](float H) { if (Town()) Town()->SetHourOverride(H); };
+
+	static const float Ages[] = { 0.5f, 2.5f, 8.f, 15.f, 26.f, 50.f, 78.f };
+	constexpr int32 NumAges = UE_ARRAY_COUNT(Ages);
+	constexpr float Spacing = 160.f;
+	TSharedRef<FVector> AgesOrigin = MakeShared<FVector>(FVector::ZeroVector);
+	TSharedRef<FVector> FamilyOrigin = MakeShared<FVector>(FVector::ZeroVector);
+	TSharedRef<int32> FamilyCount = MakeShared<int32>(0);
+
+	auto StageFor = [](float Age)
+	{
+		return Age < 3.f ? EIHLifeStage::Infant : Age < 13.f ? EIHLifeStage::Child : Age < 18.f ? EIHLifeStage::Adolescent
+			: Age < 65.f ? EIHLifeStage::Adult : EIHLifeStage::Elder;
+	};
+
+	Add(1.0f, TEXT("live"), [=]()
+	{
+		if (!Sim()) return;
+		Sim()->SetSpeed(EIHSpeed::Paused);
+		Sim()->AdvanceToAge(26.f);
+	});
+	Add(1.5f, TEXT("setup"), [=, this]()
+	{
+		if (!Sim()) return;
+		Sim()->SetSpeed(EIHSpeed::Paused);
+		if (PC() && PC()->GetHUD()) PC()->GetHUD()->bShowHUD = false;
+		Hour(10.5f);
+
+		const FVector Centre = Town() ? Town()->GetTownCentre() : FVector::ZeroVector;
+		const float Extent = Town() ? Town()->GetTownExtent() : 8000.f;
+		*AgesOrigin = Centre + FVector(0.f, -(Extent + 5000.f), 0.f);
+		*FamilyOrigin = *AgesOrigin + FVector(0.f, -900.f, 0.f);
+
+		if (UStaticMesh* Plane = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Plane.Plane")))
+		{
+			AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(AStaticMeshActor::StaticClass(),
+				FTransform(FRotator::ZeroRotator, *AgesOrigin + FVector(Spacing * 4.f, -500.f, 0.f), FVector(60.f, 60.f, 1.f)));
+			if (Ground)
+			{
+				Ground->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+				Ground->GetStaticMeshComponent()->SetStaticMesh(Plane);
+				if (UMaterialInterface* M = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+				{
+					UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(M, Ground);
+					Mid->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.42f, 0.38f, 0.30f));
+					Ground->GetStaticMeshComponent()->SetMaterial(0, Mid);
+				}
+				ProofActors.Add(Ground);
+			}
+		}
+
+		auto SpawnAt = [&](const FIHPersonView& V, const FVector& At)
+		{
+			const FTransform T(FRotator(0.f, -90.f, 0.f), At + FVector(0.f, 0.f, 100.f));
+			AIHCharacter* C = World->SpawnActorDeferred<AIHCharacter>(AIHCharacter::StaticClass(), T, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			if (!C) return;
+			C->ApplyPersonView(V); // stored; applied (scaled to the ground) at BeginPlay
+			C->FinishSpawning(T);
+			ProofActors.Add(C);
+			const FIHCharacterLook& L = C->GetLook();
+			UE_LOG(LogItsHistory, Display, TEXT("IH_CASTPROOF %s age=%.1f band=%s height=%.0fcm heads=%.2f grey=%.2f valid=%d"),
+				*V.FullName(), V.AgeYears, *UEnum::GetValueAsString(L.BodyBand), L.HeightCm, L.HeadsTall, L.GreyFraction, L.bValid ? 1 : 0);
+		};
+
+		// Row 1: the player at every age.
+		FIHPersonView Me;
+		if (Sim()->GetPerson(Sim()->GetPlayerPerson(), Me))
+		{
+			for (int32 i = 0; i < NumAges; ++i)
+			{
+				FIHPersonView V = Me;
+				V.AgeYears = Ages[i];
+				V.Stage = StageFor(Ages[i]);
+				V.bIsPlayer = false; // no ink ring: we're comparing bodies
+				SpawnAt(V, *AgesOrigin + FVector(Spacing * i, 0.f, 0.f));
+			}
+		}
+
+		// Row 2: a real family. The living adult with known parents and the most children.
+		int32 Best = -1, BestKids = 0;
+		TMap<int32, TArray<int32>> Kids;
+		for (int32 Id : Sim()->GetLivingPeople())
+		{
+			FIHPersonView V;
+			if (!Sim()->GetPerson(Id, V)) continue;
+			if (V.Mother >= 0) Kids.FindOrAdd(V.Mother).Add(Id);
+		}
+		for (const TPair<int32, TArray<int32>>& K : Kids)
+		{
+			FIHPersonView P;
+			if (!Sim()->GetPerson(K.Key, P) || P.Mother < 0 || P.Father < 0) continue;
+			if (K.Value.Num() > BestKids) { Best = K.Key; BestKids = K.Value.Num(); }
+		}
+		TArray<int32> Family;
+		FIHPersonView Parent;
+		if (Best >= 0 && Sim()->GetPerson(Best, Parent))
+		{
+			Family = { Parent.Mother, Parent.Father, Best };
+			if (Parent.Partner >= 0) Family.Add(Parent.Partner);
+			TArray<int32> Children = Kids[Best];
+			Children.Sort();
+			for (int32 i = 0; i < FMath::Min(Children.Num(), 4); ++i) Family.Add(Children[i]);
+		}
+		for (int32 i = 0; i < Family.Num(); ++i)
+		{
+			FIHPersonView V;
+			if (Sim()->GetPerson(Family[i], V)) { V.bIsPlayer = false; SpawnAt(V, *FamilyOrigin + FVector(Spacing * i, 0.f, 0.f)); }
+		}
+		*FamilyCount = Family.Num();
+		UE_LOG(LogItsHistory, Display, TEXT("IH_CASTPROOF family of %d around person %d"), Family.Num(), Best);
+	}, [Sim]() { return Sim() && Sim()->GetPhase() == EIHPhase::Living; });
+
+	auto Frame = [=](const FVector& Origin, int32 Count, float Yaw, float Pitch, float Extra)
+	{
+		const FVector Mid = Origin + FVector(Spacing * (FMath::Max(Count, 1) - 1) * 0.5f, 0.f, 80.f);
+		if (Cam()) Cam()->SetView(Mid, Yaw, Pitch, FMath::Max(Spacing * Count * 1.6f, 700.f) + Extra, true);
+	};
+	Add(0.5f, TEXT("frame ages"), [=]() { Frame(*AgesOrigin, NumAges, 90.f, -8.f, 0.f); },
+		[]() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
+	Add(3.0f, TEXT("cast_ages"), [=, this]() { Shot(TEXT("cast_ages")); });
+	Add(0.5f, TEXT("frame ages 3q"), [=]() { Frame(*AgesOrigin, NumAges, 60.f, -12.f, 0.f); });
+	Add(3.0f, TEXT("cast_ages_3q"), [=, this]() { Shot(TEXT("cast_ages_3q")); });
+	Add(0.5f, TEXT("frame family"), [=]() { Frame(*FamilyOrigin, *FamilyCount, 90.f, -8.f, 0.f); });
+	Add(3.0f, TEXT("cast_family"), [=, this]() { Shot(TEXT("cast_family")); });
+	Add(0.5f, TEXT("frame both"), [=]() { Frame(*AgesOrigin + FVector(0.f, -450.f, 0.f), FMath::Max(NumAges, *FamilyCount), 90.f, -30.f, 400.f); });
+	Add(3.0f, TEXT("cast_both"), [=, this]() { Shot(TEXT("cast_both")); });
 	Add(1.0f, TEXT("done"), [=, this]() { UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken); });
 	Add(2.0f, TEXT("quit"), []() { FPlatformMisc::RequestExit(false); });
 }
