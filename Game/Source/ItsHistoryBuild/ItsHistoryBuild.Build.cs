@@ -43,6 +43,8 @@ public class ItsHistoryBuild : ModuleRules
 		Define("IHB_SIM_PLAN_GET", Where(SimApi, "std::string buildingPlanText(BuildingId"));
 		Define("IHB_SIM_PLAN_SET", Where(SimApi, "void setBuildingPlanText(BuildingId"));
 		Define("IHB_SIM_SPEND", Where(SimApi, "bool spendOnBuilding(double"));
+		// Town builders: townsfolk households pay for fixing up their homes (IHBuildTownBuilders.cpp).
+		Define("IHB_SIM_SPEND_HH", Where(SimApi, "bool spendForHousehold(HouseholdId"));
 		// BLD-06 hooks (asked of Sim): empty lots owned apart from living there, buying one, moving home.
 		Define("IHB_SIM_LOT_OWNER", Where(SimApi, "HouseholdId lotOwner(BuildingId"));
 		Define("IHB_SIM_BUY_LOT", Where(SimApi, "bool buyLot(BuildingId"));
