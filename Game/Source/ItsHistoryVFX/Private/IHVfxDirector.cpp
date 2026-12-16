@@ -48,7 +48,9 @@ namespace
 	const TCHAR* LitPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxLit.M_ITH_VfxLit");
 	const TCHAR* SoftPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxSoft.M_ITH_VfxSoft");
 	const TCHAR* EchoPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_EchoOverlay.M_ITH_EchoOverlay");
-	const TCHAR* QuadPath = TEXT("/Engine/BasicShapes/Plane.Plane");
+	// Our own copy (ith_vfx_build) is always cooked; the engine plane is the editor fallback.
+	const TCHAR* QuadPath = TEXT("/Game/ItsHistory/VFX/Meshes/SM_ITH_VfxQuad.SM_ITH_VfxQuad");
+	const TCHAR* EnginePlanePath = TEXT("/Engine/BasicShapes/Plane.Plane");
 
 	constexpr float ScanSeconds = 0.5f;
 
@@ -152,6 +154,10 @@ void AIHVfxDirector::LoadAssets()
 	SoftMat = SoftMaterial.IsNull() ? nullptr : SoftMaterial.LoadSynchronous();
 	EchoMat = EchoMaterial.IsNull() ? nullptr : EchoMaterial.LoadSynchronous();
 	UStaticMesh* Quad = QuadMesh.IsNull() ? nullptr : QuadMesh.LoadSynchronous();
+	if (!Quad)
+	{
+		Quad = LoadObject<UStaticMesh>(nullptr, EnginePlanePath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	}
 	if (!LitMat || !SoftMat || !EchoMat)
 	{
 		UE_LOG(LogItsHistory, Warning, TEXT("VFX: materials missing (run Game/Scripts/ith_vfx_build.py): lit=%d soft=%d echo=%d. Particles are hidden until they exist."),
