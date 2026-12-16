@@ -1,0 +1,449 @@
+// Libs/Localization tests. Plain checks, no framework (like the other libs).
+// It's History, a game by Apoth/TP.
+#include "ItsHistoryLocalization/Format.h"
+#include "ItsHistoryLocalization/Measure.h"
+#include "ItsHistoryLocalization/Plural.h"
+#include "ItsHistoryLocalization/Pseudo.h"
+#include "ItsHistoryLocalization/StringTable.h"
+
+#include "MiniJson.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <system_error>
+#include <vector>
+
+using namespace ih::loc;
+
+static int failures = 0, checks = 0;
+#define CHECK(cond)                                                     \
+  do {                                                                  \
+    ++checks;                                                           \
+    if (!(cond)) {                                                      \
+      ++failures;                                                       \
+      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
+    }                                                                   \
+  } while (0)
+#define CHECK_EQ(a, b)                                                                        \
+  do {                                                                                        \
+    ++checks;                                                                                 \
+    const std::string va_ = (a), vb_ = (b);                                                   \
+    if (va_ != vb_) {                                                                         \
+      ++failures;                                                                             \
+      std::printf("FAIL %s:%d  %s\n   got: [%s]\n  want: [%s]\n", __FILE__, __LINE__, #a,     \
+                  va_.c_str(), vb_.c_str());                                                  \
+    }                                                                                         \
+  } while (0)
+
+static bool readFile(const std::string& path, std::string& out) {
+  std::ifstream f(path, std::ios::binary);
+  if (!f) return false;
+  std::stringstream ss;
+  ss << f.rdbuf();
+  out = ss.str();
+  return true;
+}
+
+static std::string cat(PluralCategory c) { return categoryName(c); }
+
+// ---------------------------------------------------------------- plural
+
+static void testPlural() {
+  struct Case { const char* culture; int64_t n; const char* want; };
+  const Case cardinal[] = {
+      {"ru", 1, "one"},  {"ru", 2, "few"},   {"ru", 5, "many"},  {"ru", 11, "many"},  {"ru", 21, "one"},
+      {"ru", 22, "few"}, {"ru", 25, "many"}, {"ru", 111, "many"}, {"ru", 0, "many"},  {"uk", 21, "one"},
+      {"uk", 14, "many"}, {"pl", 1, "one"},  {"pl", 2, "few"},   {"pl", 5, "many"},   {"pl", 12, "many"},
+      {"pl", 22, "few"}, {"pl", 21, "many"}, {"pl", 0, "many"},  {"ar", 0, "zero"},   {"ar", 1, "one"},
+      {"ar", 2, "two"},  {"ar", 3, "few"},   {"ar", 10, "few"},  {"ar", 11, "many"},  {"ar", 99, "many"},
+      {"ar", 100, "other"}, {"ar", 102, "other"}, {"ar", 103, "few"}, {"fr", 0, "one"}, {"fr", 1, "one"},
+      {"fr", 2, "other"}, {"fr", 1000000, "many"}, {"en", 0, "other"}, {"en", 1, "one"}, {"en", 2, "other"},
+      {"en", -1, "one"}, {"de", 1, "one"},   {"cs", 1, "one"},   {"cs", 3, "few"},    {"cs", 5, "other"},
+      {"pt-BR", 0, "one"}, {"pt-PT", 0, "other"}, {"pt-PT", 1, "one"}, {"es", 1, "one"}, {"es", 2000000, "many"},
+      {"es", 0, "other"}, {"it", 1000000, "many"}, {"ja", 1, "other"}, {"ko", 1, "other"}, {"zh-Hans", 1, "other"},
+      {"zh-Hant", 1, "other"}, {"tr", 1, "one"}, {"tr", 2, "other"}, {"da", 1, "one"}, {"nb", 1, "one"},
+      {"sv", 1, "one"}, {"fi", 1, "one"},    {"nl", 1, "one"},   {"xx-unknown", 1, "one"},
+      {"en", INT64_MIN, "other"},
+  };
+  for (const Case& c : cardinal) {
+    const std::string got = cat(pluralCategory(c.culture, c.n));
+    if (got != c.want) std::printf("  cardinal %s %lld\n", c.culture, (long long)c.n);
+    CHECK_EQ(got, c.want);
+  }
+  // Visible fraction digits: "1.0".
+  CHECK_EQ(cat(pluralCategory("en", 1, 1)), "other");
+  CHECK_EQ(cat(pluralCategory("da", 1, 1)), "one");
+  CHECK_EQ(cat(pluralCategory("ru", 1, 1)), "other");
+  CHECK_EQ(cat(pluralCategory("cs", 1, 1)), "many");
+  CHECK_EQ(cat(pluralCategory("fr", 1, 1)), "one");
+  CHECK_EQ(cat(pluralCategory("fr", 1000000, 1)), "other");
+
+  const Case ordinal[] = {
+      {"en", 1, "one"},    {"en", 2, "two"},    {"en", 3, "few"},   {"en", 4, "other"}, {"en", 11, "other"},
+      {"en", 12, "other"}, {"en", 13, "other"}, {"en", 21, "one"},  {"en", 22, "two"},  {"en", 23, "few"},
+      {"en", 101, "one"},  {"en", 111, "other"}, {"en", 0, "other"}, {"fr", 1, "one"},  {"fr", 2, "other"},
+      {"it", 8, "many"},   {"it", 11, "many"},  {"it", 800, "many"}, {"it", 7, "other"}, {"sv", 1, "one"},
+      {"sv", 2, "one"},    {"sv", 3, "other"},  {"sv", 12, "other"}, {"sv", 22, "one"},  {"uk", 3, "few"},
+      {"uk", 13, "other"}, {"uk", 23, "few"},   {"ru", 3, "other"},  {"de", 1, "other"}, {"ar", 1, "other"},
+  };
+  for (const Case& c : ordinal) {
+    const std::string got = cat(ordinalCategory(c.culture, c.n));
+    if (got != c.want) std::printf("  ordinal %s %lld\n", c.culture, (long long)c.n);
+    CHECK_EQ(got, c.want);
+  }
+
+  // Culture lookup.
+  CHECK_EQ(resolveCulture("en-GB"), "en");
+  CHECK_EQ(resolveCulture("EN_us"), "en");
+  CHECK_EQ(resolveCulture("pt-br"), "pt-BR");
+  CHECK_EQ(resolveCulture("PT-PT"), "pt-PT");
+  CHECK_EQ(resolveCulture("pt"), "pt-BR");
+  CHECK_EQ(resolveCulture("zh-Hant-TW"), "zh-Hant");
+  CHECK_EQ(resolveCulture("zh-TW"), "zh-Hant");
+  CHECK_EQ(resolveCulture("zh-Hans-CN"), "zh-Hans");
+  CHECK_EQ(resolveCulture("ru-RU"), "ru");
+  CHECK_EQ(resolveCulture("de-AT-x-private"), "de");
+  CHECK_EQ(resolveCulture("klingon"), "en");
+  CHECK_EQ(resolveCulture(""), "en");
+  CHECK(!isSupportedCulture("klingon"));
+  CHECK(isSupportedCulture("ar-EG"));
+  CHECK(supportedCultures().size() == 22);
+  for (const char* c : supportedCultures()) CHECK_EQ(resolveCulture(c), c);
+
+  PluralCategory pc;
+  CHECK(parseCategory("few", pc) && pc == PluralCategory::Few);
+  CHECK(!parseCategory("Few", pc));
+}
+
+// ---------------------------------------------------------------- format
+
+static std::string fmt(const char* pattern, const Args& args, const char* culture = "en") {
+  const FormatResult r = format(pattern, args, culture);
+  if (!r.ok) std::printf("  format error for [%s]: %s\n", pattern, r.error.c_str());
+  return r.text;
+}
+
+static void testFormat() {
+  Args a;
+  a.setText("name", "Ann").setInt("n", 0).setGender("g", Gender::Feminine);
+  CHECK_EQ(fmt("Hello {name}", a), "Hello Ann");
+  CHECK_EQ(fmt("", a), "");
+  CHECK_EQ(fmt("`{x`} `| `` `\"", a), "{x} | ` \"");
+  CHECK_EQ(fmt("a`b", a), "a`b");  // backtick before an ordinary char stays
+
+  // Explicit zero is a category, not a special case: English 0 is "other".
+  const char* zp = "{n}|plural(zero=none,one=one,other=many)";
+  CHECK_EQ(fmt(zp, Args().setInt("n", 0)), "many");
+  CHECK_EQ(fmt(zp, Args().setInt("n", 0), "ar"), "none");
+  CHECK_EQ(fmt(zp, Args().setInt("n", 1)), "one");
+  CHECK_EQ(fmt(zp, Args().setInt("n", 0), "fr"), "one");
+
+  const char* ru = "{n} {n}|plural(one=год,few=года,many=лет,other=года)";
+  CHECK_EQ(fmt(ru, Args().setInt("n", 21), "ru-RU"), "21 год");
+  CHECK_EQ(fmt(ru, Args().setInt("n", 5), "ru"), "5 лет");
+  CHECK_EQ(fmt(ru, Args().setInt("n", 3), "ru"), "3 года");
+  // Missing category form falls back to other.
+  CHECK_EQ(fmt("{n}|plural(one=x,other=y)", Args().setInt("n", 5), "ru"), "y");
+
+  const char* ord = "{n}{n}|ordinal(one=st,two=nd,few=rd,other=th)";
+  CHECK_EQ(fmt(ord, Args().setInt("n", 22)), "22nd");
+  CHECK_EQ(fmt(ord, Args().setInt("n", 111)), "111th");
+  CHECK_EQ(fmt(ord, Args().setInt("n", -3)), "-3rd");
+
+  const char* gp = "{g}|gender(he,she,they) left";
+  CHECK_EQ(fmt(gp, Args().setGender("g", Gender::Feminine)), "she left");
+  CHECK_EQ(fmt(gp, Args().setGender("g", Gender::Masculine)), "he left");
+  CHECK_EQ(fmt(gp, Args().setGender("g", Gender::Neuter)), "they left");
+  // No neuter form: masculine, like UE; format is fine, validate is not.
+  {
+    const FormatResult r = format("{g}|gender(he,she)", Args().setGender("g", Gender::Neuter), "en");
+    CHECK(r.ok);
+    CHECK_EQ(r.text, "he");
+    CHECK(hasErrors(validate("{g}|gender(he,she)")));
+  }
+
+  // Quoted forms, escaped quotes, nested args, whitespace.
+  CHECK_EQ(fmt("{n}|plural(one=\"a, b\",other=\"{n} `\"x`\"\")", Args().setInt("n", 2)), "2 \"x\"");
+  CHECK_EQ(fmt("{n}|plural(one=\"a, b\",other=\"{n} `\"x`\"\")", Args().setInt("n", 1)), "a, b");
+  CHECK_EQ(fmt("{n}|plural( one = a , other = b )", Args().setInt("n", 1)), "a");
+  CHECK_EQ(fmt("{n}|plural(one={n} cat,other={n} cats) of {name}", Args().setInt("n", 3).setText("name", "Bo")),
+           "3 cats of Bo");
+  const char* nested =
+      "{g}|gender(\"{n}|plural(one=his cat,other=his cats)\",\"{n}|plural(one=her cat,other=her cats)\","
+      "\"{n}|plural(one=their cat,other=their cats)\")";
+  CHECK_EQ(fmt(nested, Args().setGender("g", Gender::Feminine).setInt("n", 1)), "her cat");
+  CHECK_EQ(fmt(nested, Args().setGender("g", Gender::Neuter).setInt("n", 4)), "their cats");
+  CHECK(validate(nested).empty());
+  CHECK_EQ(fmt("{n}|plural(one=x,other=y)!", Args().setInt("n", 2)), "y!");
+  CHECK_EQ(fmt("{a}|plural", Args().setText("a", "A")), "A|plural");  // not a modifier: literal
+  CHECK_EQ(fmt("{credit}", Args().setText("credit", "Apoth/TP")), "Apoth/TP");
+
+  // Missing argument: left in place and reported.
+  {
+    const FormatResult r = format("Hi {who} and {n}|plural(one=a,other=b) {who}", Args(), "en");
+    CHECK(!r.ok);
+    CHECK_EQ(r.text, "Hi {who} and {n} {who}");
+    CHECK(r.missing.size() == 2 && r.missing[0] == "n" && r.missing[1] == "who");
+    CHECK(r.error.find("missing argument 'who'") != std::string::npos);
+  }
+  // Wrong argument types.
+  CHECK(!format("{n}|plural(one=a,other=b)", Args().setText("n", "x"), "en").ok);
+  CHECK(!format("{g}|gender(a,b,c)", Args().setInt("g", 1), "en").ok);
+
+  // Malformed patterns: errors, never a crash.
+  const char* bad[] = {
+      "{oops",      "oops}",          "{n}|plural(one=a)",       "{n}|frob(a)", "{n}|plural(one=a",
+      "{a b}",      "{}",             "{n}|plural(one=\"a,other=b)", "{n}|plural(uno=a,other=b)",
+      "{n}|plural(one=a,one=b,other=c)", "{n}|plural(a,other=b)", "{g}|gender(a)", "{g}|gender(a,b,c,d)",
+      "{n}|plural(one=\"x\"y,other=z)", "{n}|plural(other={m)",
+  };
+  Args all;
+  all.setInt("n", 1).setGender("g", Gender::Masculine).setInt("a", 1).setInt("m", 2);
+  for (const char* p : bad) {
+    const FormatResult r = format(p, all, "en");
+    if (r.ok) std::printf("  expected an error for [%s]\n", p);
+    CHECK(!r.ok);
+    CHECK(!r.error.empty());
+    CHECK(hasErrors(validate(p)));
+  }
+  CHECK(validate("{n}|frob(a)")[0].message.find("unknown modifier") != std::string::npos);
+  CHECK(validate("{n}|plural(one=a)")[0].message.find("other") != std::string::npos);
+  CHECK(validate("{oops")[0].message.find("unbalanced") != std::string::npos);
+
+  // Every prefix and suffix of a busy pattern: no crash, text always produced.
+  const std::string busy =
+      "`{x`} {g}|gender(\"{n}|plural(one=his `\"cat`\",other=his cats)\",she,they) {n}|ordinal(one=st,other=th)!";
+  for (size_t k = 0; k <= busy.size(); ++k) {
+    format(busy.substr(0, k), all, "ar");
+    format(busy.substr(k), all, "ru");
+    validate(busy.substr(0, k));
+    pseudoLocalize(busy.substr(0, k));
+    pseudoLocalize(busy.substr(k));
+    visibleLength(busy.substr(k));
+  }
+  CHECK(validate(busy).empty());
+
+  // Warnings: unescaped pipe.
+  {
+    const std::vector<Issue> is = validate("a | b");
+    CHECK(is.size() == 1 && !is[0].error);
+    CHECK(!hasErrors(is));
+    CHECK(format("a | b", Args(), "en").ok);
+  }
+
+  // argNames: sorted, unique, nested ones included.
+  const std::vector<std::string> names = argNames("{b} {a}|plural(one={c},other=\"{a} {b}\") {b}");
+  CHECK(names == (std::vector<std::string>{"a", "b", "c"}));
+  CHECK(argNames("no args `{here`}").empty());
+  CHECK(argNames(nested) == (std::vector<std::string>{"g", "n"}));
+
+  Gender gg;
+  CHECK(parseGender("neuter", gg) && gg == Gender::Neuter);
+  CHECK(!parseGender("they", gg));
+}
+
+// ---------------------------------------------------------------- pseudo + measure
+
+static void testPseudo() {
+  CHECK_EQ(pseudoLocalize("Hello {name}"), "[Ĥéļļö {name}~~~]");
+  CHECK_EQ(pseudoLocalize(""), "[]");
+  CHECK_EQ(pseudoLocalize("By Apoth/TP"), "[Bý Apoth/TP~~~~~]");
+  CHECK_EQ(pseudoLocalize("a `{b`}"), "[á `{b`}~~]");
+  CHECK_EQ(pseudoLocalize("{n}|plural(one=one cat,other=\"{n} cats\")"),
+           "[{n}|plural(one=öñé çáŧ,other=\"{n} çáŧš\")~~~]");
+  CHECK_EQ(pseudoLocalize("{g}|gender(he,she,they)"), "[{g}|gender(ĥé,šĥé,ŧĥéý)~~]");
+  CHECK_EQ(pseudoLocalize("Café 1, 2"), "[Çáƒé 1, 2~~~~]");  // non-ASCII kept, counted once
+  // Padding thresholds: L = 20 -> 8, L = 21 -> 7, L = 1 -> 1.
+  CHECK(pseudoPadding(0) == 0);
+  CHECK(pseudoPadding(1) == 1);
+  CHECK(pseudoPadding(5) == 2);
+  CHECK(pseudoPadding(20) == 8);
+  CHECK(pseudoPadding(21) == 7);
+  CHECK(pseudoPadding(30) == 9);
+  CHECK(pseudoPadding(31) == 10);
+  CHECK_EQ(pseudoLocalize("abcdefghijklmnopqrst"), "[ábçðéƒĝĥíĵķļmñöþqŕšŧ~~~~~~~~]");
+  CHECK_EQ(pseudoLocalize("uvwxyzUVWXYZABCDEFGHI"), "[üvŵxýžÜVŴXÝŽÁBÇÐÉFĜĤÍ~~~~~~~]");
+  CHECK(pseudoMap('1') == nullptr && pseudoMap('{') == nullptr);
+
+  CHECK(codePoints("Çáƒé") == 4);
+  CHECK(visibleLength("Hello {name}") == 14);
+  CHECK(visibleLength("Hello {name}", 0) == 6);
+  CHECK(visibleLength("`{a`}") == 3);
+  CHECK(visibleLength("{n}|plural(one=a,other=\"{n} bb\")", 8) == 11);
+  CHECK(visibleLength("{g}|gender(he,she,they)!") == 5);
+  const Fit f1 = fits("Hello {name}", 14, 100);
+  CHECK(f1.fits && f1.estimated == 14);
+  const Fit f2 = fits("Hello {name}", 14, 130);
+  CHECK(!f2.fits && f2.estimated == 19);  // ceil(14 * 1.3) = 19
+  CHECK(fits("Hello {name}", 0, 300).fits);
+  CHECK(fits("abcdefghij", 13, 130).fits);  // exactly 13
+  CHECK(!fits("abcdefghij", 12, 130).fits);
+}
+
+static void testPseudoVectors() {
+  std::string text;
+  if (!readFile(std::string(IHLOC_DATA_DIR) + "/pseudo_vectors.json", text)) {
+    std::printf("  (pseudo_vectors.json not found, skipped)\n");
+    return;
+  }
+  minijson::Value root;
+  CHECK(minijson::parse(text, root));
+  const minijson::Value* map = root.get("map");
+  CHECK(map && map->type == minijson::Value::Type::Object);
+  if (map) {
+    CHECK(map->fields.size() == 52);
+    for (const auto& kv : map->fields) {
+      CHECK(kv.first.size() == 1);
+      if (kv.first.size() != 1) continue;
+      const char* mine = pseudoMap(kv.first[0]);
+      CHECK(mine != nullptr);
+      if (mine) CHECK_EQ(mine, kv.second.s);
+    }
+    for (char c = 'a'; c <= 'z'; ++c) CHECK(map->get(std::string(1, c)) != nullptr);
+    for (char c = 'A'; c <= 'Z'; ++c) CHECK(map->get(std::string(1, c)) != nullptr);
+  }
+  const minijson::Value* cases = root.get("cases");
+  CHECK(cases && cases->type == minijson::Value::Type::Array);
+  if (!cases) return;
+  int ran = 0;
+  for (const minijson::Value& c : cases->items) {
+    const minijson::Value* in = c.get("input");
+    if (!in) in = c.get("source");
+    if (!in) in = c.get("pattern");
+    const minijson::Value* want = c.get("expected");
+    CHECK(in && want);  // unknown case shape: fail loudly so someone looks
+    if (!in || !want) continue;
+    CHECK_EQ(pseudoLocalize(in->s), want->s);
+    ++ran;
+  }
+  std::printf("  pseudo_vectors.json: 52-letter map checked, %d case(s)\n", ran);
+}
+
+// ---------------------------------------------------------------- string tables
+
+static void testStringTable() {
+  StringTable t;
+  std::string err;
+  CHECK(t.add({"b.key", "Has, comma", "", 0}, err));
+  CHECK(t.add({"a_key", "Line1\nLine2 \"quoted\"", "note", 40}, err));
+  CHECK(t.add({"c-key.v0", "{n}|plural(one=\"a, b\",other=c)", "Plural, quoted", 0}, err));
+  CHECK(!t.add({"a_key", "dup", "", 0}, err) && err.find("duplicate") != std::string::npos);
+  CHECK(!t.add({"bad key", "x", "", 0}, err) && err.find("invalid key") != std::string::npos);
+  CHECK(!t.add({"", "x", "", 0}, err));
+  CHECK(!t.add({"k\xC3\xA9", "x", "", 0}, err));
+  CHECK(!t.add({"neg", "x", "", -1}, err));
+  CHECK(t.size() == 3);
+
+  const std::string csv = writeStringTableCsv(t);
+  const std::string want =
+      "Key,SourceString,Comment,MaxChars\n"
+      "a_key,\"Line1\nLine2 \"\"quoted\"\"\",note,40\n"
+      "b.key,\"Has, comma\",,\n"
+      "c-key.v0,\"{n}|plural(one=\"\"a, b\"\",other=c)\",\"Plural, quoted\",\n";
+  CHECK_EQ(csv, want);
+
+  const ReadResult r = readStringTableCsv(csv);
+  CHECK(r.ok());
+  CHECK(r.table.size() == 3);
+  const StringRow* row = r.table.find("a_key");
+  CHECK(row && row->source == "Line1\nLine2 \"quoted\"" && row->maxChars == 40 && row->comment == "note");
+  CHECK(r.table.find("nope") == nullptr);
+  CHECK_EQ(writeStringTableCsv(r.table), csv);  // byte-identical round trip
+
+  // CRLF and no final newline read the same.
+  const ReadResult crlf = readStringTableCsv("Key,SourceString,Comment,MaxChars\r\nk,v,c,5\r\nj,\"x\r\ny\",,");
+  CHECK(crlf.ok());
+  CHECK(crlf.table.size() == 2 && crlf.table.find("j") && crlf.table.find("j")->source == "x\r\ny");
+  CHECK(crlf.table.find("k") && crlf.table.find("k")->maxChars == 5);
+
+  auto errorsOf = [](const std::string& text) { return readStringTableCsv(text).errors; };
+  const std::string h = "Key,SourceString,Comment,MaxChars\n";
+  CHECK(!errorsOf("\xEF\xBB\xBF" + h).empty());
+  CHECK(!errorsOf("Key,Source,Comment,MaxChars\n").empty());
+  CHECK(!errorsOf("").empty());
+  CHECK(!errorsOf(h + "k,v,c,0\n").empty());
+  CHECK(!errorsOf(h + "k,v,c,abc\n").empty());
+  CHECK(!errorsOf(h + "k,v,c,007\n").empty());
+  CHECK(!errorsOf(h + "k,v,c\n").empty());
+  CHECK(!errorsOf(h + "k,v,c,1,extra\n").empty());
+  CHECK(!errorsOf(h + "k,\"unterminated,c,1\n").empty());
+  CHECK(!errorsOf(h + "k,\"a\"b,c,1\n").empty());
+  CHECK(!errorsOf(h + "k,a\"b,c,1\n").empty());
+  CHECK(!errorsOf(h + "k,v,c,\nk,w,c,\n").empty());
+  CHECK(!errorsOf(h + "k k,v,c,\n").empty());
+  CHECK(!errorsOf(h + "k,\xFF,c,\n").empty());
+  CHECK(errorsOf(h + "k,v,c,\n").empty());
+  {
+    const ReadResult dup = readStringTableCsv(h + "k,v,c,\nk,w,c,\n");
+    CHECK(dup.errors.size() == 1 && dup.errors[0].line == 3);
+    CHECK(dup.table.size() == 1);
+  }
+  {
+    // Line numbers count embedded newlines.
+    const ReadResult ln = readStringTableCsv(h + "a,\"x\ny\nz\",c,\nb b,v,c,\n");
+    CHECK(ln.errors.size() == 1 && ln.errors[0].line == 5);
+  }
+  CHECK_EQ(tableNamespace("Narrative_LifeEvents"), "ItsHistory.Narrative_LifeEvents");
+  CHECK(isValidKey("Narrative.LifeEvents.birth-1_v0"));
+  CHECK(!isValidKey("a/b"));
+}
+
+// Every CSV under Data/Localization/StringTables (if any): reads clean, every
+// SourceString validates, and the file round-trips byte-identical.
+static void testDataTables() {
+  namespace fs = std::filesystem;
+  const fs::path dir = fs::path(IHLOC_DATA_DIR) / "StringTables";
+  std::error_code ec;
+  if (!fs::is_directory(dir, ec)) {
+    std::printf("  (no %s yet, skipped)\n", dir.string().c_str());
+    return;
+  }
+  std::vector<fs::path> files;
+  for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+    if (it->path().extension() == ".csv") files.push_back(it->path());
+  std::sort(files.begin(), files.end());
+  size_t rows = 0;
+  for (const fs::path& p : files) {
+    std::string text;
+    CHECK(readFile(p.string(), text));
+    const ReadResult r = readStringTableCsv(text);
+    for (const CsvError& e : r.errors) std::printf("  %s:%d: %s\n", p.filename().string().c_str(), e.line, e.message.c_str());
+    CHECK(r.ok());
+    for (const StringRow& row : r.table.rows()) {
+      for (const Issue& is : validate(row.source)) {
+        if (!is.error) continue;
+        std::printf("  %s: %s: %s\n", p.filename().string().c_str(), row.key.c_str(), is.message.c_str());
+        CHECK(false);
+      }
+    }
+    const std::string again = writeStringTableCsv(r.table);
+    if (again != text) std::printf("  %s does not round-trip byte-identical (sorted? LF? quoting?)\n", p.filename().string().c_str());
+    CHECK(again == text);
+    rows += r.table.size();
+  }
+  std::printf("  StringTables: %zu file(s), %zu row(s)\n", files.size(), rows);
+}
+
+int main(int argc, char** argv) {
+  const char* filter = argc > 1 ? argv[1] : "";
+  struct { const char* name; void (*fn)(); } tests[] = {
+      {"plural", testPlural},
+      {"format", testFormat},
+      {"pseudo", testPseudo},
+      {"pseudo_vectors", testPseudoVectors},
+      {"string_table", testStringTable},
+      {"data_tables", testDataTables},
+  };
+  for (auto& t : tests) {
+    if (*filter && !std::strstr(t.name, filter)) continue;
+    std::printf("%s\n", t.name);
+    t.fn();
+  }
+  std::printf("%d checks, %d failed\n", checks, failures);
+  return failures ? 1 : 0;
+}

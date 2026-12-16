@@ -1,0 +1,2352 @@
+{
+  "schema": "its-history/localization/hardcoded_baseline@1",
+  "credit": "Apoth/TP",
+  "notes": "Hard-coded player-facing strings in Game/Source and Libs/UI that existed when the ratchet started. Fingerprint = the literal's text with whitespace collapsed (no line numbers). 'loc.py check' fails on a fingerprint not listed for its file, or one that appears more often than 'count'. Fix strings by moving them to string tables or LOCTEXT, then shrink this file: python3 Tools/Localization/loc.py lint-code --update-baseline.",
+  "total": 424,
+  "entries": [
+    {
+      "path": "Game/Source/ItsHistoryGameplay/Private/IHGameplaySubsystem.cpp",
+      "kind": "FText::FromString",
+      "text": "At school",
+      "count": 1
+    },
+    {
+      "path": "Game/Source/ItsHistoryGameplay/Private/IHGameplaySubsystem.cpp",
+      "kind": "FText::FromString",
+      "text": "At work, %s",
+      "count": 1
+    },
+    {
+      "path": "Game/Source/ItsHistoryUI/Private/IhBuildBuyScreen.cpp",
+      "kind": "FText::FromString",
+      "text": ".",
+      "count": 1
+    },
+    {
+      "path": "Game/Source/ItsHistoryUI/Private/IhGameplayCardScreen.cpp",
+      "kind": "FText::FromString",
+      "text": "\\n",
+      "count": 1
+    },
+    {
+      "path": "Game/Source/ItsHistoryUI/Private/IhUISubsystem.cpp",
+      "kind": "FText::FromString",
+      "text": "AM",
+      "count": 1
+    },
+    {
+      "path": "Game/Source/ItsHistoryUI/Private/IhUISubsystem.cpp",
+      "kind": "FText::FromString",
+      "text": "PM",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "A story about you survives four generations of retelling.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Be born into your old enemy's house.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Be reborn as your own child. Your widow is your mother now.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Be reborn as your own grandchild. Family dinners get complicated.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Be the main cause of the town dying out, and never have children yourself.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Came Up Laughing",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Causal loop",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Dead Letter",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Die on the day your child is born, and be that child.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Die with no headstone and nobody who remembers you.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Ghost Town",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Go over the Falls on a dare and come back, twenty-six years later, to collect.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Hear a story about your past life that gets it wrong. You can't correct them.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Here Lies Me",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Home Again",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Inherit your own estate.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Know too much, too often. The town has noticed.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Live in a house you owned in a past life. The stairs still creak.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Live to 75 with no enemies and no scandals. Somebody has to.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Old Soul",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Ordinary Life",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Receive a letter from your past self. Your handwriting was worse.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Stand at your own headstone. Bring flowers if you like.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "The town falls below 20 people because they left, not because they died.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Town fate",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Wrong About Me",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Your Own Father",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Your Own Grandchild",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Your Own Heir",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Your Own Mother",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Your descendants are half the town.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Achievements.cpp",
+      "kind": "std::string prose",
+      "text": "A loop the town will keep, if you can close it.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Achievements.cpp",
+      "kind": "std::string prose",
+      "text": "A loop you haven't closed yet.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": ", and you have",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": ", then",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "1 day",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "A ruin",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Ada Bell",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Also removes:",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Barely there",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Built by",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Can outlast the house.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Children can't build or buy. That comes later.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Decorate your room",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Doors & windows",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Falling apart",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "File a permit at the town hall first.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "File a permit at the town hall first:",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Fix up the house",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Floor",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Goes in the yard.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Ground floor",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Grown-ups only. Teens can work on the inside of the house.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Grows instead of wearing.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Height marks",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Heritage listed. Later owners will mostly keep what's here.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Initials in the step",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Large pool",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Later owners often replace it.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Later owners tend to keep it.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Leaves your mark. Free, once a life.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Needs a house to go on.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Only you feel this.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Paint & floors",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Permit",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Permit granted",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Ready in",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Remove",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Restored by",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Rooms & structure",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Sell",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Someone has looked after it.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Something else rests on it. Take that away first.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Something is already there.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Something is missing here.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Stairs & roofs",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "T.P. 1987",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Teens can change anything inside, but can't build on. You have",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Teens can do this too.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Teens can work on the inside of the house, not add to it.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "That isn't in the catalog.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "The ground slopes too much here for a pool.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "There's nothing here to hold it up.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "This feels familiar.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Upstairs room",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Wears quickly.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Wears slowly.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Well kept",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "What's left of it",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Yard & garden",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "You built",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "You built this.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "You can't afford it (",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "You can't afford it:",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "You can't do that here.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "You have",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "You rent here, so only your own room is yours to change.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "You rent here. Only things for your own room.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "You rent here. You have",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "You're",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "Your mark is still on it.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "a",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "an",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "days",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "here once. It's gone.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "in debt. Pay that off first.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "someone you don't know",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "the town",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "to wait.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "with the permit",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/BuildPanels.cpp",
+      "kind": "std::string prose",
+      "text": "you",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": ") at",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": ", caused by",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "A sign came to pass",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "A sign came to pass:",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "An accident",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "Died by suicide",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "Died in childbirth",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "Every sign of this life has come to pass",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "Every sign of this life has come to pass. When this life ends, you will choose where you are born.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "If this touches something in your own life, you don't have to carry it alone. Reaching out to someone you trust, or to a local support line, can help.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "Killed by",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "New signs in the Almanac",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "Next time, you choose",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "Old age",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "Read in the Almanac at the town hall.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "Someone is expecting a baby",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "Something private happened.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "The Almanac's sign:",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "Written in the Almanac at the town hall. Anyone can read it there.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "died (",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "died by suicide",
+      "count": 3
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "hook up",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "hooked up",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "in bed with",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "in the act",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "is expecting a baby",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "made love",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "make love",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "making love",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "one-night stand",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "pregnancy test",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "sleep with",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "sleeping with",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "sleeps with",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "slept with",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "kind": "std::string prose",
+      "text": "the Almanac at the town hall",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "1 and a half hours",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "1 hour",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Add to your day",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Habits change your health a little every season.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Hard on your health over the years",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Healthier over the years",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Next up",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "No effect on your health",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Not old enough yet.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Nothing planned. Add something below, or turn on Autopilot.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Nothing planned. Autopilot will look after your needs.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Off: only what you plan happens.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "On: you eat, sleep and wash when you need to. Your plans come first.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Your day",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "and a half hours",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "at home",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "at school",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "at the cemetery",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "at the diner",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "at work",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "half an hour",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "hours",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "in the park",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DeathRebirth.cpp",
+      "kind": "std::string prose",
+      "text": "Achievement:",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DeathRebirth.cpp",
+      "kind": "std::string prose",
+      "text": "Eighty years passed and no child was born. Your soul had nowhere to go.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DeathRebirth.cpp",
+      "kind": "std::string prose",
+      "text": "No home of their own",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DeathRebirth.cpp",
+      "kind": "std::string prose",
+      "text": "Nobody is left for you to be born as. The town lives out its last years without you.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DeathRebirth.cpp",
+      "kind": "std::string prose",
+      "text": "The End",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/DeathRebirth.cpp",
+      "kind": "std::string prose",
+      "text": "The last resident is gone. There is nobody left to be born as.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DeathRebirth.cpp",
+      "kind": "std::string prose",
+      "text": "The run is over.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DeathRebirth.cpp",
+      "kind": "std::string prose",
+      "text": "gone, rebuilt by someone else",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": ", and the town decides, not you.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": ", level",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "A child",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "A dare",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "A first",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "A moment",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "A new chapter",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "A quiet season.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "A real risk",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "A reckless dare",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "A scrape, a story, maybe a bruise.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "A sign",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "About 1 in",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "About 1 in 2",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Another season behind you",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "At",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "At school",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Call in sick",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Carry on",
+      "count": 4
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Choose for me",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Coworkers first. The work slips a little.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Do it",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Do the least you can get away with. Restful, and it shows.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Friends first. Grades slip a little.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Go for the big moments. You'll be noticed, for better or worse.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Head down",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "How do you go about",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "In memory",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "It was a hard season.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Live out the years",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Make friends",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "More likely than not",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Mostly don't go. Grades fall, and people notice.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Mostly stay home. Do it often and you'll be let go.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Moved down to",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Not again for",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Not again until next season.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Not now.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Not today",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "People noticed your work.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Promoted:",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Put your hand up for everything. Brilliant or awkward.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Report card:",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Same as last season",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Skip ahead",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Skip to",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Start the day",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Steady, careful work. Tiring, but it adds up.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Still",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Study hard. Tiring, but the grades come.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "The day goes on.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "This could kill you.",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "This season",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "You can change your mind next season.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "You feel healthier.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "You were let go.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "You were moved down.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "You were promoted.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Your health slipped.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "Your work slipped.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "\\xC2\\xB7 Autopilot",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "\\xC2\\xB7 about",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "\\xC2\\xB7 about an hour left",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "\\xC2\\xB7 almost done",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "hours left",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "seasons.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/GameplayCards.cpp",
+      "kind": "std::string prose",
+      "text": "the day",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "1 room",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "1 storey",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "A house won't fit on this lot.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "A new house needs a permit first. One permit covers the whole house.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "Build a house",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "Build it",
+      "count": 3
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "Empty lot",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "File the permit (",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "Permit",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "Permit filed, waiting for the town",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "Rooms, stairs, a front door, windows and a roof, built as one job. If the lot is too small, you get as much house as fits.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "The town is looking at your permit. You can build once it's granted.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "Waiting for the permit",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "You can't afford this house yet.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "You can't build a house here.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "You don't own this lot.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "You're not building right now.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "rooms",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HouseKit.cpp",
+      "kind": "std::string prose",
+      "text": "storeys",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HudPeople.cpp",
+      "kind": "std::string prose",
+      "text": "AM",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/HudPeople.cpp",
+      "kind": "std::string prose",
+      "text": "PM",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/LifeLength.cpp",
+      "kind": "std::string prose",
+      "text": "About",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/LifeLength.cpp",
+      "kind": "std::string prose",
+      "text": "About 1 hour a life",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/LifeLength.cpp",
+      "kind": "std::string prose",
+      "text": "hours a life",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Ask around. Someone who was there may tell the story.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Ask someone who knew them. Family remembers.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Birth records are kept at the town hall.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Deeds are kept at the town hall. Or visit the house.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Find someone, or something, that remembers.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Find the diary. It may still be in the house.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Find the headstone, or the death record at the town hall.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Go and look at the place.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Marriage records are kept at the town hall.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Old newspapers at the town hall may mention it.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Only you will ever know this.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "PAST LIFE",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "People talk about who has whose face. Ask around.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Scandals travel. Listen to the gossip, or ask the people involved.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "Someone saw it happen. Ask around.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "The Almanac at the town hall keeps every sign.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Notebook.cpp",
+      "kind": "std::string prose",
+      "text": "The whole town heard. Ask around, or look in the old newspapers.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Settings.cpp",
+      "kind": "std::string prose",
+      "text": "bad value for",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Settings.cpp",
+      "kind": "std::string prose",
+      "text": "missing '=' in '",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": ") ends and can't be continued.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "1 change not applied yet.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "A new run starts a new town. The run you are in (",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "A new run starts a new town. The run you are in ends and can't be continued.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Anything you hold down becomes a press to start and a press to stop.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Begin life",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Colours picked to stay apart with colour blindness.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Coming in a later build.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Darker panels and brighter text.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "End this run and begin",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Every word in the game, from 80% to 200%.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "No flashes or strobes: lightning, fireworks and camera flashes stay steady.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Not applied. Press Back again to leave without applying.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Notices appear without fading, and the years between lives cut instead of sweeping.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Panels, buttons and cards, from 75% to 150%.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Reads out the button or card you are on.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Time stops for omens, deaths, echoes and achievements.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Words for what people say and for important sounds.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "Your notebook is printed instead of handwritten.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "changes not applied yet.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SettingsMenu.cpp",
+      "kind": "std::string prose",
+      "text": "life",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SkipOverlay.cpp",
+      "kind": "std::string prose",
+      "text": "1 year later",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SkipOverlay.cpp",
+      "kind": "std::string prose",
+      "text": "Nobody left to be born as",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SkipOverlay.cpp",
+      "kind": "std::string prose",
+      "text": "The same day",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SkipOverlay.cpp",
+      "kind": "std::string prose",
+      "text": "people",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SkipOverlay.cpp",
+      "kind": "std::string prose",
+      "text": "person",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/SkipOverlay.cpp",
+      "kind": "std::string prose",
+      "text": "years later",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Theme.cpp",
+      "kind": "std::string prose",
+      "text": "Big Shoulders Display",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Theme.cpp",
+      "kind": "std::string prose",
+      "text": "IBM Plex Mono",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": ", aged",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": ", is",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": ", was torn down and rebuilt.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "Died in",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "Fewer people fall in love here now.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "Left town, aged",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "Love is in fashion.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "Money is tighter than it was.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "People keep their doors locked now.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "People trust each other less.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "People trust each other more than they did.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "Still here,",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "The town breathes easier.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "The town is doing well.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "The town is forgetting.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "The town keeps its stories.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "Your old house,",
+      "count": 3
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "again.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "closed down.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "is",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "now.",
+      "count": 3
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "opened its doors.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "was built.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "was fixed up.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/TimeSkip.cpp",
+      "kind": "std::string prose",
+      "text": "was rebuilt.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "'s",
+      "count": 5
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "'s enemy",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "'s friend",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "'s old house.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "'s own. Yours, in other words.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "'s partner",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "1 year later",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "LIVED IT",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "Lives in",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "No time at all",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "Old age",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "Once",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "PUBLIC RECORD",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "READ IT",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "Remembers",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "This child would be",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "can't know that.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "descendant,",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "generations down",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/UICommon.cpp",
+      "kind": "std::string prose",
+      "text": "years later",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "I heard that...",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "I read that...",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "If you're caught, the whole town hears.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "Introductions aren't in the simulation yet.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "It didn't work.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "No time left this week.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "Not an option.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "Only you remember this. Find a this-life source to say it.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "PAST LIFE",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "That's not gossip, that's about them.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "That's not worth repeating.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "The records say...",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "There's nobody to talk to.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "They aren't seeing anyone.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "They will remember this.",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "They're with someone.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "You can only cry and coo.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "You don't know anything worth repeating.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Wheel.cpp",
+      "kind": "std::string prose",
+      "text": "You don't know them well enough.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Public/ItsHistoryUI/BuildViewModels.h",
+      "kind": "std::string prose",
+      "text": "Year",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Public/ItsHistoryUI/SkipOverlay.h",
+      "kind": "std::string prose",
+      "text": "Year",
+      "count": 1
+    }
+  ],
+  "loctextCollisions": [
+    {
+      "ns": "ItsHistoryUI",
+      "key": "HudAge",
+      "files": [
+        "Game/Source/ItsHistoryUI/Private/IhScreens.cpp",
+        "Game/Source/ItsHistoryUI/Private/IhViewModels.cpp"
+      ]
+    }
+  ]
+}
