@@ -10,6 +10,7 @@
 THIRD_PARTY_INCLUDES_START
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryInteriors/Runtime.h"
+#include "ItsHistoryInteriors/Workplaces.h"
 THIRD_PARTY_INCLUDES_END
 
 #include "Engine/GameInstance.h"
@@ -159,9 +160,18 @@ bool UIHInteriorsSubsystem::LoadData()
 	bDataLoaded = true;
 	UE_LOG(LogItsHistoryInteriors, Log, TEXT("Interiors data from %s: %d rooms, %d slots, %d props, %d clutter rules."), *FirstAt,
 		int32(Data.rooms.size()), int32(Data.slots.size()), int32(Data.props.size()), int32(Data.clutter.size()));
-	if (!ihi::hasRecipe(Data, ToStd(HouseRecipe)))
+	if (!HouseRecipe.IsEmpty() && !ihi::hasRecipe(Data, ToStd(HouseRecipe)))
 	{
-		UE_LOG(LogItsHistoryInteriors, Warning, TEXT("House recipe '%s' has no rooms in rooms.csv: houses stay empty."), *HouseRecipe);
+		UE_LOG(LogItsHistoryInteriors, Warning, TEXT("HouseRecipe '%s' has no rooms in rooms.csv: houses stay empty."), *HouseRecipe);
+	}
+	// loadDir checks this headless; the game reads file by file, so check it here too.
+	for (const ihi::RecipeRow& Row : Data.recipes)
+	{
+		if (Row.recipe != "-" && !ihi::hasRecipe(Data, Row.recipe))
+		{
+			UE_LOG(LogItsHistoryInteriors, Warning, TEXT("recipes.csv: %s/%s names recipe '%s', which rooms.csv doesn't have: those stay empty."),
+				*ToF(Row.kind), *ToF(Row.workplace), *ToF(Row.recipe));
+		}
 	}
 	return true;
 }
@@ -272,8 +282,8 @@ void UIHInteriorsSubsystem::Refresh(bool bForce, int32 OnlyBuilding)
 	Ids.Sort();
 
 	const ihint::SimBridge Bridge(S->world());
-	const std::string Recipe = ToStd(HouseRecipe);
-	const bool bHasRecipe = ihi::hasRecipe(Data, Recipe);
+	const std::string HouseOverride = ToStd(HouseRecipe);
+	const float Hour = CurrentHour();
 	FIHInteriorLampSettings Lamps;
 	Lamps.MaxLamps = MaxLampsPerHouse;
 	Lamps.CeilingCandela = CeilingLightCandela;
@@ -292,18 +302,27 @@ void UIHInteriorsSubsystem::Refresh(bool bForce, int32 OnlyBuilding)
 			continue;
 		}
 		AIHBuildingActor* Building = Buildings[Id];
+		if (!Bridge.exists(Id)) continue;
+		// Which recipe (Data/Interiors/recipes.csv): by the sim's BuildingKind and Building::name.
+		const std::string Kind = Bridge.kindId(Id);
+		const std::string Name = Bridge.name(Id);
+		const bool bHouse = Bridge.isHouse(Id);
+		if (!bHouse && !bDressWorkplaces) continue;
+		const ihi::RecipeRow* Row = ihi::recipeRow(Data, Kind, Name);
+		std::string Recipe = ihi::recipeFor(Data, Kind, Name);
+		if (bHouse && !HouseOverride.empty()) Recipe = ihi::hasRecipe(Data, HouseOverride) ? HouseOverride : std::string();
 		FIHBuildingView View;
-		if (!bHasRecipe || !Bridge.isHouse(Id) || !Sim->GetBuilding(Id, View)) continue;
+		if (Recipe.empty() || !Sim->GetBuilding(Id, View)) continue;
 		Keep.Add(Id);
 
-		const uint64 Signature = Bridge.signature(Id, int(View.Stage));
+		const uint64 Signature = ihi::mixStr(Bridge.signature(Id, int(View.Stage)), Recipe);
 		AIHInteriorActor* Interior = Interiors.FindRef(Id);
 		const bool bSameBuilding = Interior && DressedOn.FindRef(Id).Get() == Building;
 		if (!bForce && bSameBuilding && Signatures.FindRef(Id) == Signature) continue;
 
 		ihi::House House;
 		House.recipe = Recipe;
-		if (!Bridge.fill(Id, Data.tuning, House)) continue;
+		if (!Bridge.fill(Id, Data.tuning, House, Row)) continue;
 		AddPlayerFurniture(Id, House);
 		const ihi::Result Result = ihi::dress(Data, House);
 
@@ -322,13 +341,16 @@ void UIHInteriorsSubsystem::Refresh(bool bForce, int32 OnlyBuilding)
 			Interior->AttachToActor(Building, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 			DressedOn.Add(Id, Building);
 		}
-		Interior->ApplyDress(Id, HouseRecipe, Result, Data, ihi::resultHash(Result, House), *this, Lamps);
+		Interior->SimKind = ToF(Kind);
+		Interior->SimName = ToF(Name);
+		Interior->ApplyDress(Id, ToF(Recipe), Result, Data, ihi::resultHash(Result, House), *this, Lamps, bHouse ? nullptr : Row);
+		if (bOpeningHours) Interior->SetClockHour(Hour);
 		Signatures.Add(Id, Signature);
 		++Dressed;
 		OnInteriorDressed.Broadcast(Id);
 	}
 
-	// Houses whose building actor is gone (or that stopped being houses).
+	// Buildings whose actor is gone (or that lost their recipe).
 	TArray<int32> Gone;
 	for (auto& It : Interiors)
 	{
@@ -344,7 +366,7 @@ void UIHInteriorsSubsystem::Refresh(bool bForce, int32 OnlyBuilding)
 	if (OnlyBuilding < 0) bPendingAll = false;
 	if (Dressed > 0)
 	{
-		UE_LOG(LogItsHistoryInteriors, Verbose, TEXT("Dressed %d house interior(s)%s."), Dressed, bForce ? TEXT(" (full)") : TEXT(""));
+		UE_LOG(LogItsHistoryInteriors, Verbose, TEXT("Dressed %d interior(s)%s."), Dressed, bForce ? TEXT(" (full)") : TEXT(""));
 	}
 }
 
@@ -387,9 +409,26 @@ void UIHInteriorsSubsystem::SetLampsOn(bool bOn)
 	}
 }
 
+float UIHInteriorsSubsystem::CurrentHour() const
+{
+	// GetDate() is safe while the sim can't be read (a default date): noon then, so nothing goes dark.
+	return (Sim && Sim->GetSimulation()) ? Sim->GetDate().Hour : 12.f;
+}
+
+void UIHInteriorsSubsystem::UpdateOpeningHours()
+{
+	if (!bOpeningHours) return;
+	const float Hour = CurrentHour();
+	for (auto& It : Interiors)
+	{
+		if (It.Value) It.Value->SetClockHour(Hour);
+	}
+}
+
 void UIHInteriorsSubsystem::HandleStepped()
 {
 	Refresh(bPendingAll);
+	UpdateOpeningHours();
 }
 
 void UIHInteriorsSubsystem::HandleTimeSkip(const FIHTimeSkipView& Skip)

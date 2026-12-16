@@ -11,7 +11,10 @@
 THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryInteriors/Interiors.h"
 #include "ItsHistoryInteriors/Runtime.h"
+#include "ItsHistoryInteriors/Workplaces.h"
 THIRD_PARTY_INCLUDES_END
+
+#include <algorithm>
 
 namespace
 {
@@ -22,6 +25,7 @@ namespace
 	constexpr int32 kDataFloats = 3;
 
 	FString ToF(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+	std::string ToStd(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 }
 
 AIHInteriorActor::AIHInteriorActor()
@@ -72,16 +76,24 @@ void AIHInteriorActor::ClearDress()
 		}
 	}
 	LampLights.Reset();
+	LampOnWorkFloor.Reset();
 	RecordSpots.Reset();
+	FloorZs.Reset();
+	CeilingHeights.Reset();
+	Windows.Reset();
 	StoryTags.Reset();
 	Params.Reset();
 	Placements = 0;
 	Taken = 0;
 	FallbackCubes = 0;
+	bWorkplace = false;
+	bVacant = false;
+	bHasHours = false;
+	bInHours = true;
 }
 
 void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, const ihi::Result& Result, const ihi::Data& Data,
-	uint64 Hash, UIHInteriorsSubsystem& Meshes, const FIHInteriorLampSettings& Lamps)
+	uint64 Hash, UIHInteriorsSubsystem& Meshes, const FIHInteriorLampSettings& Lamps, const ihi::RecipeRow* Row)
 {
 	ClearDress();
 	BuildingId = InBuildingId;
@@ -90,6 +102,40 @@ void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, c
 	Look = ToF(Result.look);
 	Taken = Result.taken;
 	for (const std::string& T : Result.tags) StoryTags.Add(ToF(T));
+	const std::string RecipeId = ToStd(InRecipe);
+	bWorkplace = Row && ihi::isWorkplaceKind(Row->kind);
+	bVacant = std::find(Result.tags.begin(), Result.tags.end(), std::string("vacant")) != Result.tags.end();
+	bHasHours = Row && Row->hasHours;
+	OpensHour = bHasHours ? float(Row->opens) : 0.f;
+	ClosesHour = bHasHours ? float(Row->closes) : 0.f;
+
+	// This recipe's floors (storeys.csv): every floor up to the highest one it has rooms on.
+	int32 TopFloor = 0;
+	for (const ihi::Room& R : Data.rooms)
+	{
+		if (R.house == RecipeId) TopFloor = FMath::Max(TopFloor, R.floor);
+	}
+	for (int32 F = 0; F <= TopFloor; ++F)
+	{
+		FloorZs.Add(float(Data.floorZ(RecipeId, F)));
+		CeilingHeights.Add(float(Data.ceilingHeight(RecipeId, F)));
+	}
+	for (const ihi::Window& W : Data.windows)
+	{
+		if (W.house != RecipeId) continue;
+		FIHInteriorWindow V;
+		V.Id = FName(ToF(W.id));
+		V.Room = FName(ToF(W.room));
+		V.Floor = W.floor;
+		V.Sill = float(W.sill);
+		V.Width = float(W.width);
+		V.Height = float(W.height);
+		V.Azimuth = float(W.azimuth);
+		V.Size = float(W.size);
+		V.Curtain = W.curtain == "-" ? FName() : FName(ToF(W.curtain));
+		V.LocalPosition = FVector(W.x, W.y, Data.floorZ(RecipeId, W.floor) + W.sill + W.height * 0.5);
+		Windows.Add(V);
+	}
 	for (const ihi::ParamValue& P : Result.params)
 	{
 		FIHInteriorParam V;
@@ -166,12 +212,14 @@ void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, c
 		Light->SetAttenuationRadius(Lamps.Radius);
 		Light->SetLightColor(Lamps.Color);
 		Light->SetCastShadows(Lamps.bCastShadows);
-		Light->SetVisibility(Lamps.bOn);
+		Light->SetVisibility(false); // UpdateLampVisibility below
 		Light->RegisterComponent();
 		AddInstanceComponent(Light);
 		LampLights.Add(Light);
+		LampOnWorkFloor.Add(bHasHours && ihi::workFloor(*Row, P.floor));
 	}
 	bLampsOn = Lamps.bOn;
+	UpdateLampVisibility();
 
 	InteriorHash = int64(Hash);
 	OnDressed();
@@ -180,10 +228,58 @@ void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, c
 void AIHInteriorActor::SetLampsOn(bool bOn)
 {
 	bLampsOn = bOn;
-	for (UPointLightComponent* Light : LampLights)
+	UpdateLampVisibility();
+}
+
+void AIHInteriorActor::SetClockHour(float Hour)
+{
+	ihi::RecipeRow Hours;
+	Hours.hasHours = bHasHours;
+	Hours.opens = OpensHour;
+	Hours.closes = ClosesHour;
+	const bool bNow = ihi::openAt(Hours, double(Hour));
+	if (bNow == bInHours) return;
+	bInHours = bNow;
+	UpdateLampVisibility();
+}
+
+void AIHInteriorActor::UpdateLampVisibility()
+{
+	for (int32 I = 0; I < LampLights.Num(); ++I)
 	{
-		if (Light) Light->SetVisibility(bOn);
+		const bool bWorkFloor = LampOnWorkFloor.IsValidIndex(I) && LampOnWorkFloor[I];
+		if (LampLights[I]) LampLights[I]->SetVisibility(bLampsOn && (!bWorkFloor || bInHours));
 	}
+}
+
+float AIHInteriorActor::GetFloorZ(int32 Floor) const
+{
+	return FloorZs.IsValidIndex(Floor) ? FloorZs[Floor] : 0.f;
+}
+
+float AIHInteriorActor::GetCeilingHeight(int32 Floor) const
+{
+	return CeilingHeights.IsValidIndex(Floor) ? CeilingHeights[Floor] : 0.f;
+}
+
+TArray<FIHInteriorWindow> AIHInteriorActor::GetWindows() const
+{
+	TArray<FIHInteriorWindow> Out;
+	const FTransform& Xf = GetActorTransform();
+	for (const FIHInteriorWindow& Local : Windows)
+	{
+		FIHInteriorWindow V = Local;
+		V.WorldLocation = Xf.TransformPosition(Local.LocalPosition);
+		// Azimuth is clockwise from +Y toward +X: the facing is (sin, cos) in the actor's XY.
+		const double Rad = FMath::DegreesToRadians(double(Local.Azimuth));
+		const FVector LocalFacing(FMath::Sin(Rad), FMath::Cos(Rad), 0.0);
+		V.WorldFacing = Xf.TransformVectorNoScale(LocalFacing).GetSafeNormal();
+		double WorldDeg = FMath::RadiansToDegrees(FMath::Atan2(V.WorldFacing.X, V.WorldFacing.Y));
+		if (WorldDeg < 0.0) WorldDeg += 360.0;
+		V.WorldAzimuth = float(WorldDeg);
+		Out.Add(V);
+	}
+	return Out;
 }
 
 TArray<FIHInteriorRecord> AIHInteriorActor::GetRecords() const

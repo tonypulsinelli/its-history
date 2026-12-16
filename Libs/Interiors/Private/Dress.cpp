@@ -538,6 +538,11 @@ uint64_t mixStr(uint64_t h, const std::string& s) {
   return mix(h, f);
 }
 
+std::string jobTag(const std::string& job) {
+  const std::string s = snake(job);
+  return s.empty() ? std::string() : "job_" + s;
+}
+
 const char* kindName(Kind k) {
   switch (k) {
     case Kind::Furniture: return "furniture";
@@ -567,7 +572,7 @@ std::vector<std::string> tagsFor(const House& house, const Tuning& t) {
     }
     if (p.age >= t.elderAge) add("elder");
     if (p.player) add("player");
-    if (!snake(p.job).empty()) add("job_" + snake(p.job));
+    if (!jobTag(p.job).empty()) add(jobTag(p.job));
     maxInt = std::max(maxInt, p.intelligence);
     maxAmb = std::max(maxAmb, p.ambition);
     maxSoc = std::max(maxSoc, p.sociability);

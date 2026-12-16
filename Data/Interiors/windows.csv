@@ -2,7 +2,8 @@
 # x,y = centre of the window in the wall, actor cm (pivot = lot ground centre, front door faces -Y).
 # sill = height of the sill above that floor's top (storeys.csv); width,height = glass in cm.
 # azimuth = the way the glass faces OUTWARD, degrees clockwise from north, in the actor's own frame
-#   (+Y = north 0, +X = east 90, -Y = front/south 180, -X = west 270). Add the lot's own yaw in the world.
+#   (+Y = north 0, +X = east 90, -Y = front/south 180, -X = west 270). In the world: minus the lot's Unreal yaw
+#   (a positive yaw turns +X toward +Y); AIHInteriorActor::GetWindows gives WorldAzimuth.
 # size = glass area / 6 m^2, capped at 1 (a full shop window = 1, a house window about 0.3).
 # curtain = the slots.csv slot hung on this window, '-' if none.
 # Rows marked estimate follow the room boxes until World art's blueprint for that recipe fixes them.

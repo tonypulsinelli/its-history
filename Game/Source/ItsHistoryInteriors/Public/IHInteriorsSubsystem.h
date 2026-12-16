@@ -1,9 +1,11 @@
-// House interiors in the live game (Interiors studio, INT-03). It's History, a game by Apoth/TP.
+// Interiors in the live game (Interiors studio, INT-03; workplaces INT-06). It's History, a game by Apoth/TP.
 //
-// Loads Data/Interiors (*.csv) once, then for every house the sim has, fills an
-// ihi::House from the sim (IHInteriorsSimBridge.cpp), dresses it with the
-// engine-free dresser (Libs/Interiors) and shows the result as an
-// AIHInteriorActor attached to that house's AIHBuildingActor.
+// Loads Data/Interiors (*.csv) once, then for every sim building whose kind and name
+// have a recipe in Data/Interiors/recipes.csv (houses: house_a; the Corner Store, Clinic and
+// Newspaper: storefront; the Diner: diner; the Schoolhouse: school), fills an ihi::House
+// from the sim (IHInteriorsSimBridge.cpp; a workplace's household is its staff, the
+// school's its pupils), dresses it with the engine-free dresser (Libs/Interiors) and
+// shows the result as an AIHInteriorActor attached to that building's AIHBuildingActor.
 //
 // A UWorldSubsystem, not a GameInstance one: what it makes are actors in one
 // level, so it lives and dies with that world (a map change or PIE stop takes
@@ -13,14 +15,16 @@
 //
 // When it re-dresses (never per frame; the dresser is deterministic, so the
 // same sim state always gives the same rooms):
-//  - a house's stage, generation, household, living members, the player's
-//    incarnation, past selves or records changed (checked on UIHSimSubsystem::OnStepped,
-//    which fires once per batch of sim days, not per frame);
-//  - a time-skip resolved (OnTimeSkipResolved): every house, as Wear jumped;
-//  - a new run started, or a house's building actor was (re)spawned;
-//  - build mode changed the house's plan (the player's furniture wins its slot);
+//  - a building's stage, generation, household or staff, living members, open or shut,
+//    the player's incarnation, past selves or records changed (checked on
+//    UIHSimSubsystem::OnStepped, which fires once per batch of sim days, not per frame);
+//  - a time-skip resolved (OnTimeSkipResolved): every building, as Wear jumped;
+//  - a new run started, or a building's actor was (re)spawned;
+//  - build mode changed the lot's plan (the player's furniture wins its slot);
 //  - ReDressAll / ReDressBuilding.
 // Slow daily Wear on its own doesn't re-dress: the look catches up at the next of those.
+// On every OnStepped it also passes the clock's hour to each interior, so a workplace's
+// work floors go dark outside its recipes.csv opening hours (no re-dress).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -51,15 +55,15 @@ public:
 	virtual void Deinitialize() override;
 	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
 
-	/** Re-dresses every house now (debug, shots, after a data reload). */
+	/** Re-dresses every interior now (debug, shots, after a data reload). */
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Interiors")
 	void ReDressAll();
 
-	/** Re-dresses one house now. False if it isn't a dressed house (or the sim can't be read). */
+	/** Re-dresses one building now. False if it isn't a dressed building (or the sim can't be read). */
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Interiors")
 	bool ReDressBuilding(int32 BuildingId);
 
-	/** Every readable record placed in this house: visible ones and hidden ones (bHidden). */
+	/** Every readable record placed in this building (house or workplace): visible ones and hidden ones (bHidden). */
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
 	TArray<FIHInteriorRecord> GetReadableRecordsInHouse(int32 BuildingId) const;
 
@@ -70,18 +74,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
 	AIHInteriorActor* GetInterior(int32 BuildingId) const;
 
-	/** Working lamps in every house on or off (Lighting: night and day). */
+	/** Working lamps in every interior on or off (Lighting: night and day). Workplaces also keep their opening hours. */
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Interiors")
 	void SetLampsOn(bool bOn);
 
-	/** Reloads Data/Interiors and re-dresses every house. */
+	/** Reloads Data/Interiors and re-dresses every interior. */
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Interiors")
 	bool ReloadData();
 
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
 	bool IsDataLoaded() const { return bDataLoaded; }
 
-	/** After a house was dressed (or re-dressed). */
+	/** After a building was dressed (or re-dressed). */
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Interiors")
 	FIHOnInteriorDressed OnInteriorDressed;
 
@@ -89,9 +93,13 @@ public:
 
 	/** Off: no interiors are made. */
 	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") bool bEnabled = true;
-	/** rooms.csv recipe for sim houses (one house type until World art has more; INT-04 adds shops). */
-	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") FString HouseRecipe = TEXT("house_a");
-	/** Point lights per house at most (lit lamps in placement order). */
+	/** Overrides recipes.csv's recipe for sim houses (empty: recipes.csv, which says house_a). */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") FString HouseRecipe;
+	/** Off: only houses are dressed (INT-03 behaviour). */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") bool bDressWorkplaces = true;
+	/** Off: workplace lamps ignore recipes.csv opening hours (only SetLampsOn switches them). */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") bool bOpeningHours = true;
+	/** Point lights per interior at most (lit lamps in placement order). */
 	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") int32 MaxLampsPerHouse = 8;
 	/** Candela, as the blockout script (ith_int_blockout.py) lights them. */
 	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float CeilingLightCandela = 6.f;
@@ -115,6 +123,8 @@ private:
 	bool LoadData();
 	void DestroyAll();
 	void AddPlayerFurniture(int32 BuildingId, ihi::House& House) const;
+	float CurrentHour() const;
+	void UpdateOpeningHours();
 
 	UFUNCTION() void HandleStepped();
 	UFUNCTION() void HandleTimeSkip(const FIHTimeSkipView& Skip);
@@ -129,7 +139,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> CubeMesh;
 
 	ihi::Data Data;
-	TMap<int32, uint64> Signatures; // IHInteriorsSimBridge signature each house was dressed for
+	TMap<int32, uint64> Signatures; // IHInteriorsSimBridge signature (and recipe) each building was dressed for
 	bool bDataLoaded = false;
 	bool bPendingAll = false;       // a full re-dress waits for the sim to be readable
 	bool bLampsOn = true;

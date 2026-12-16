@@ -273,6 +273,55 @@ bool parseStoreys(Reader& rd, Data& d) {
   return true;
 }
 
+bool validFloors(const std::string& list) {
+  if (list == "*" || list == "-") return true;
+  std::string cur;
+  for (size_t i = 0; i <= list.size(); ++i) {
+    if (i == list.size() || list[i] == '|') {
+      if (cur.size() != 1 || cur[0] < '0' || cur[0] > char('0' + kMaxFloor)) return false;
+      cur.clear();
+    } else {
+      cur += list[i];
+    }
+  }
+  return true;
+}
+
+bool parseRecipeRows(Reader& rd, Data& d) {
+  if (!rd.need({"building_kind", "workplace", "recipe", "job_tag", "opens", "closes", "work_floors", "note"})) return false;
+  static const char* const kKinds[] = {"House", "School", "TownHall", "Cemetery", "Workplace"};
+  for (size_t r = 0; r < rd.rows(); ++r) {
+    RecipeRow row;
+    row.kind = rd.s(r, "building_kind");
+    row.workplace = rd.s(r, "workplace");
+    row.recipe = rd.s(r, "recipe");
+    row.jobTag = rd.s(r, "job_tag");
+    row.workFloors = rd.s(r, "work_floors");
+    row.note = rd.s(r, "note");
+    bool knownKind = false;
+    for (const char* k : kKinds) knownKind = knownKind || row.kind == k;
+    if (!knownKind) return rd.fail(rd.line(r), "unknown building_kind '" + row.kind + "'");
+    if (row.workplace.empty() || row.recipe.empty()) return rd.fail(rd.line(r), "workplace and recipe can't be empty");
+    if (row.jobTag != "-" && (row.jobTag.rfind("job_", 0) != 0 || row.jobTag.size() <= 4))
+      return rd.fail(rd.line(r), "job_tag must be '-' or job_<name>");
+    const bool opens = rd.s(r, "opens") != "-", closes = rd.s(r, "closes") != "-";
+    if (opens != closes) return rd.fail(rd.line(r), "give both opens and closes, or neither");
+    if (opens) {
+      if (!rd.num(r, "opens", row.opens) || !rd.num(r, "closes", row.closes)) return false;
+      if (row.opens < 0 || row.opens > 24 || row.closes < 0 || row.closes > 24)
+        return rd.fail(rd.line(r), "opening hours must be 0..24");
+      row.hasHours = true;
+    }
+    if (!validFloors(row.workFloors)) return rd.fail(rd.line(r), "work_floors must be '*', '-' or floors like 0|1");
+    for (const RecipeRow& o : d.recipes) {
+      if (o.kind == row.kind && o.workplace == row.workplace)
+        return rd.fail(rd.line(r), "duplicate row " + row.kind + "/" + row.workplace);
+    }
+    d.recipes.push_back(row);
+  }
+  return true;
+}
+
 bool parseLooks(Reader& rd, Data& d) {
   if (!rd.need({"stage", "wear_min", "wear_max", "look", "floors"})) return false;
   for (size_t r = 0; r < rd.rows(); ++r) {
@@ -387,7 +436,8 @@ double Data::ceilingHeight(const std::string& house, int floor) const {
 const std::vector<std::string>& fileNames() {
   static const std::vector<std::string> names = {"tuning.csv",  "rooms.csv",   "keepout.csv", "slots.csv",
                                                  "props.csv",   "clutter.csv", "records.csv", "looks.csv",
-                                                 "params.csv",  "storeys.csv", "windows.csv"};
+                                                 "params.csv",  "storeys.csv", "windows.csv",
+                                                 "recipes.csv"};
   return names;
 }
 
@@ -405,6 +455,7 @@ bool parseFile(const std::string& name, const std::string& text, Data& out, std:
   if (name == "tuning.csv") return parseTuning(rd, out);
   if (name == "storeys.csv") return parseStoreys(rd, out);
   if (name == "windows.csv") return parseWindows(rd, out);
+  if (name == "recipes.csv") return parseRecipeRows(rd, out);
   error = name + ": unknown file";
   return false;
 }
@@ -428,6 +479,20 @@ bool checkFloors(const Data& d, std::string& error) {
   }
   return true;
 }
+
+// Every recipe recipes.csv names has rooms (INT-06): a typo would leave buildings bare.
+bool checkRecipes(const Data& d, std::string& error) {
+  for (const RecipeRow& row : d.recipes) {
+    if (row.recipe == "-") continue;
+    bool rooms = false;
+    for (const Room& room : d.rooms) rooms = rooms || room.house == row.recipe;
+    if (!rooms) {
+      error = "recipes.csv: " + row.kind + "/" + row.workplace + " names recipe " + row.recipe + ", which rooms.csv doesn't have";
+      return false;
+    }
+  }
+  return true;
+}
 } // namespace
 
 bool loadDir(const std::string& dir, Data& out, std::string& error) {
@@ -439,7 +504,7 @@ bool loadDir(const std::string& dir, Data& out, std::string& error) {
     }
     if (!parseFile(name, text, out, error)) return false;
   }
-  return checkFloors(out, error);
+  return checkFloors(out, error) && checkRecipes(out, error);
 }
 
 } // namespace ihi

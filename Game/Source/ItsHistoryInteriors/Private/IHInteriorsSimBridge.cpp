@@ -1,4 +1,5 @@
-// Fills ihi::House from the sim's const World (Interiors studio, INT-03). It's History, a game by Apoth/TP.
+// Fills ihi::House from the sim's const World (Interiors studio, INT-03; workplaces INT-06).
+// It's History, a game by Apoth/TP.
 #include "IHInteriorsSimBridge.h"
 
 #include <algorithm>
@@ -32,15 +33,55 @@ const char* recordKindId(ih::RecordKind k) {
   return "";
 }
 
+const char* buildingKindId(ih::BuildingKind k) {
+  switch (k) {
+    case ih::BuildingKind::House: return "House";
+    case ih::BuildingKind::School: return "School";
+    case ih::BuildingKind::TownHall: return "TownHall";
+    case ih::BuildingKind::Cemetery: return "Cemetery";
+    case ih::BuildingKind::Workplace: return "Workplace";
+  }
+  return "";
+}
+
 SimBridge::SimBridge(const ih::World& w) : w_(w) {
   for (const ih::Record& r : w.records)
     if (r.location >= 0) recordsAt_[r.location].push_back(r.id);
-  for (const ih::Person& p : w.people)
+  for (const ih::Person& p : w.people) {
     if (p.deathDay != ih::kNone && p.homeAtDeath >= 0) diedAt_[p.homeAtDeath].push_back(p.id);
+    if (p.alive() && p.workplace >= 0) workAt_[p.workplace].push_back(p.id);
+    // Laid off after they started there (careerSince): not an older closure elsewhere.
+    if (p.workplace == ih::kNone && p.careerWorkplace >= 0 && p.laidOffOn != ih::kNone && p.careerSince != ih::kNone &&
+        p.laidOffOn > p.careerSince)
+      laidOffAt_[p.careerWorkplace].push_back(p.id);
+    if (p.alive() && schoolAge(p, w.today)) pupils_.push_back(p.id);
+  }
 }
 
+bool SimBridge::exists(ih::BuildingId id) const { return id >= 0 && size_t(id) < w_.buildings.size(); }
+
 bool SimBridge::isHouse(ih::BuildingId id) const {
-  return id >= 0 && size_t(id) < w_.buildings.size() && w_.buildings[size_t(id)].kind == ih::BuildingKind::House;
+  return exists(id) && w_.buildings[size_t(id)].kind == ih::BuildingKind::House;
+}
+
+const char* SimBridge::kindId(ih::BuildingId id) const { return exists(id) ? buildingKindId(w_.building(id).kind) : ""; }
+
+std::string SimBridge::name(ih::BuildingId id) const { return exists(id) ? w_.building(id).name : std::string(); }
+
+bool SimBridge::isOpen(ih::BuildingId id) const {
+  return exists(id) && (w_.building(id).kind == ih::BuildingKind::House || w_.building(id).open);
+}
+
+bool SimBridge::schoolAge(const ih::Person& p, ih::Day asOf) const {
+  const double age = p.ageYears(asOf);
+  return age >= double(w_.cfg.population.schoolStartAge) && age < double(w_.cfg.population.schoolEndAge);
+}
+
+std::vector<ih::PersonId> SimBridge::staff(const ih::Building& b) const {
+  if (b.kind == ih::BuildingKind::House || !b.open) return {};
+  if (b.kind == ih::BuildingKind::School) return pupils_;
+  const auto it = workAt_.find(b.id);
+  return it == workAt_.end() ? std::vector<ih::PersonId>() : it->second;
 }
 
 ih::PersonId SimBridge::currentSelf() const {
@@ -82,6 +123,28 @@ bool SimBridge::isPastSelf(const ih::Building& b) const {
   // Adults who owned it (pastOwners is cleared when the lot is rebuilt, so this generation only).
   for (ih::PersonId o : b.pastOwners)
     if (validPerson(w_, o) && w_.person(o).soul == w_.playerSoul && o != soul.current) return true;
+  return false;
+}
+
+bool SimBridge::isPastSelfAtWork(const ih::Building& b) const {
+  if (w_.playerSoul < 0 || size_t(w_.playerSoul) >= w_.souls.size()) return false;
+  const ih::Soul& soul = w_.soul(w_.playerSoul);
+  for (ih::PersonId i : soul.incarnations) {
+    if (i == soul.current || !validPerson(w_, i)) continue;
+    const ih::Person& p = w_.person(i);
+    const ih::Day end = p.deathDay != ih::kNone ? p.deathDay : w_.today;
+    if (end < b.builtOn) continue; // an earlier generation of the building
+    if (b.kind == ih::BuildingKind::School) {
+      // Went to school here: of school age at some point while this generation stood.
+      // (The sim keeps no school register; a child who reached school age in the town went.)
+      if (p.ageYears(end) >= double(w_.cfg.population.schoolStartAge) &&
+          p.ageYears(b.builtOn) < double(w_.cfg.population.schoolEndAge))
+        return true;
+    } else if (p.workplace == b.id || p.careerWorkplace == b.id) {
+      // Worked here: death clears Person::workplace but keeps careerWorkplace.
+      return true;
+    }
+  }
   return false;
 }
 
@@ -168,8 +231,53 @@ void SimBridge::fillLastTags(const ih::Building& b, const ihi::Tuning& tuning, i
   out.lastTags = ihi::tagsFor(prev, tuning);
 }
 
-bool SimBridge::fill(ih::BuildingId id, const ihi::Tuning& tuning, ihi::House& out) const {
-  if (!isHouse(id)) return false;
+void SimBridge::fillLastStaffTags(const ih::Building& b, const ihi::Tuning& tuning, ihi::House& out) const {
+  // The staff on the day it closed: those it laid off who haven't worked anywhere since
+  // (keeps e.g. the doctor's educated oak desk in a shut clinic). The day is each one's
+  // Person::laidOffOn; the last closure of this generation wins.
+  // TODO(Sim, INT-06): the sim doesn't remember a closed school's last pupils, nor staff who
+  // were hired elsewhere since; ask for a per-building "closed on" day and staff snapshot.
+  if (b.kind != ih::BuildingKind::Workplace) return;
+  const auto it = laidOffAt_.find(b.id);
+  if (it == laidOffAt_.end()) return;
+  ih::Day closedOn = ih::kNone;
+  for (ih::PersonId id : it->second) {
+    const ih::Day d = w_.person(id).laidOffOn;
+    if (d >= b.builtOn && (closedOn == ih::kNone || d > closedOn)) closedOn = d;
+  }
+  if (closedOn == ih::kNone) return;
+  ihi::House prev;
+  prev.recipe = out.recipe;
+  prev.buildingId = out.buildingId;
+  prev.generation = out.generation;
+  prev.wear = out.wear;
+  for (ih::PersonId id : it->second) {
+    const ih::Person& p = w_.person(id);
+    if (p.laidOffOn != closedOn) continue;
+    prev.occupants.push_back(occupant(p, closedOn));
+    prev.occupants.back().job = b.name; // their job was here (occupant() reads today's workplace)
+    prev.occupants.back().player = false;
+  }
+  prev.extraTags = out.extraTags;
+  out.lastTags = ihi::tagsFor(prev, tuning);
+}
+
+void SimBridge::fillRecords(const ih::Building& b, const std::vector<ih::PersonId>& members, ihi::House& out) const {
+  const auto rec = recordsAt_.find(b.id);
+  if (rec == recordsAt_.end()) return;
+  for (ih::RecordId r : rec->second) {
+    const ih::Record& record = w_.record(r);
+    ihi::RecordIn in;
+    in.id = record.id;
+    in.kind = recordKindId(record.kind);
+    in.destroyed = record.destroyed;
+    in.byOccupant = record.author >= 0 && contains(members, record.author);
+    out.records.push_back(in);
+  }
+}
+
+bool SimBridge::fill(ih::BuildingId id, const ihi::Tuning& tuning, ihi::House& out, const ihi::RecipeRow* row) const {
+  if (!exists(id)) return false;
   const ih::Building& b = w_.building(id);
   out.buildingId = id;
   out.generation = b.generation;
@@ -177,9 +285,28 @@ bool SimBridge::fill(ih::BuildingId id, const ihi::Tuning& tuning, ihi::House& o
   out.occupants.clear();
   out.records.clear();
   out.lastTags.clear();
+  out.extraTags.clear();
   out.married = false;
   out.wealth = ihi::House().wealth;
+  out.daysSinceDeath = -1;
+  out.pastSelf = false;
+  out.hadChildren = false;
+  return b.kind == ih::BuildingKind::House ? fillHouse(b, tuning, out) : fillWorkplace(b, tuning, row, out);
+}
 
+bool SimBridge::fillWorkplace(const ih::Building& b, const ihi::Tuning& tuning, const ihi::RecipeRow* row, ihi::House& out) const {
+  // Interiors.md, "How Unreal fills ihi::House for a workplace": the staff (or pupils) are
+  // the household; married, hadChildren, daysSinceDeath and wealth stay neutral.
+  const std::vector<ih::PersonId> members = staff(b);
+  for (ih::PersonId m : members) out.occupants.push_back(occupant(w_.person(m), w_.today));
+  out.extraTags = ihi::workplaceTags(row, buildingKindId(b.kind), b.name, out.occupants);
+  out.pastSelf = isPastSelfAtWork(b);
+  fillRecords(b, members, out);
+  if (members.empty()) fillLastStaffTags(b, tuning, out);
+  return true;
+}
+
+bool SimBridge::fillHouse(const ih::Building& b, const ihi::Tuning& tuning, ihi::House& out) const {
   const std::vector<ih::PersonId> members = aliveMembers(b);
   for (ih::PersonId m : members) {
     const ih::Person& p = w_.person(m);
@@ -190,33 +317,27 @@ bool SimBridge::fill(ih::BuildingId id, const ihi::Tuning& tuning, ihi::House& o
   out.daysSinceDeath = daysSinceDeath(b, members);
   out.pastSelf = isPastSelf(b);
   out.hadChildren = hadChildren(b, members);
-
-  const auto rec = recordsAt_.find(id);
-  if (rec != recordsAt_.end()) {
-    for (ih::RecordId r : rec->second) {
-      const ih::Record& record = w_.record(r);
-      ihi::RecordIn in;
-      in.id = record.id;
-      in.kind = recordKindId(record.kind);
-      in.destroyed = record.destroyed;
-      in.byOccupant = record.author >= 0 && contains(members, record.author);
-      out.records.push_back(in);
-    }
-  }
+  fillRecords(b, members, out);
   if (members.empty()) fillLastTags(b, tuning, out);
   return true;
 }
 
 uint64_t SimBridge::signature(ih::BuildingId id, int stage) const {
-  if (!isHouse(id)) return 0;
+  if (!exists(id)) return 0;
   const ih::Building& b = w_.building(id);
+  const bool house = b.kind == ih::BuildingKind::House;
   uint64_t h = ihi::mix(0x494E5430334B4559ull, uint64_t(int64_t(id)));
   h = ihi::mix(h, uint64_t(int64_t(stage)));
   h = ihi::mix(h, uint64_t(int64_t(b.generation)));
   h = ihi::mix(h, uint64_t(int64_t(b.occupant)));
-  for (ih::PersonId m : aliveMembers(b)) h = ihi::mix(h, uint64_t(int64_t(m)));
+  if (house) {
+    for (ih::PersonId m : aliveMembers(b)) h = ihi::mix(h, uint64_t(int64_t(m)));
+  } else {
+    h = ihi::mix(h, b.open ? 3u : 2u);
+    for (ih::PersonId m : staff(b)) h = ihi::mix(h, uint64_t(int64_t(m)));
+  }
   h = ihi::mix(h, uint64_t(int64_t(currentSelf())));
-  h = ihi::mix(h, isPastSelf(b) ? 1u : 0u);
+  h = ihi::mix(h, (house ? isPastSelf(b) : isPastSelfAtWork(b)) ? 1u : 0u);
   const auto rec = recordsAt_.find(id);
   if (rec != recordsAt_.end())
     for (ih::RecordId r : rec->second)
