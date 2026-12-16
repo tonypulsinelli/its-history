@@ -35,7 +35,8 @@
         "upkeep_boost": 0,
         "by_rain": false,
         "by_snow": false,
-        "by_fog": false
+        "by_fog": false,
+        "by_drift": false
       }
     },
     "petals": {
@@ -68,7 +69,8 @@
         "upkeep_boost": 0,
         "by_rain": false,
         "by_snow": false,
-        "by_fog": false
+        "by_fog": false,
+        "by_drift": false
       }
     },
     "fluff": {
@@ -101,7 +103,8 @@
         "upkeep_boost": 0,
         "by_rain": false,
         "by_snow": false,
-        "by_fog": false
+        "by_fog": false,
+        "by_drift": false
       }
     },
     "fireflies": {
@@ -134,7 +137,8 @@
         "upkeep_boost": 0,
         "by_rain": false,
         "by_snow": false,
-        "by_fog": false
+        "by_fog": false,
+        "by_drift": false
       }
     },
     "rain": {
@@ -167,7 +171,8 @@
         "upkeep_boost": 0,
         "by_rain": true,
         "by_snow": false,
-        "by_fog": false
+        "by_fog": false,
+        "by_drift": false
       }
     },
     "snow": {
@@ -200,7 +205,8 @@
         "upkeep_boost": 0,
         "by_rain": false,
         "by_snow": true,
-        "by_fog": false
+        "by_fog": false,
+        "by_drift": false
       }
     },
     "dust": {
@@ -233,7 +239,8 @@
         "upkeep_boost": 1.5,
         "by_rain": false,
         "by_snow": false,
-        "by_fog": false
+        "by_fog": false,
+        "by_drift": false
       }
     },
     "fog_wisps": {
@@ -266,7 +273,8 @@
         "upkeep_boost": 0,
         "by_rain": false,
         "by_snow": false,
-        "by_fog": true
+        "by_fog": true,
+        "by_drift": false
       }
     },
     "embers": {
@@ -299,7 +307,42 @@
         "upkeep_boost": 0,
         "by_rain": false,
         "by_snow": false,
-        "by_fog": false
+        "by_fog": false,
+        "by_drift": false
+      }
+    },
+    "drift": {
+      "max_count": 350,
+      "box_xy": 3000,
+      "box_z": 700,
+      "box_z_offset": 150,
+      "fall_speed": 40,
+      "fall_jitter": 0.6,
+      "wind_carry": 700,
+      "sway_amp": 40,
+      "sway_hz": 0.6,
+      "spin_hz": 0,
+      "size": 0.008,
+      "size_jitter": 0.5,
+      "stretch": 1,
+      "alpha": 0.7,
+      "emissive": 0,
+      "blink_hz": 0,
+      "colours": ["#F3F1EC"],
+      "rule": {
+        "season_peak": 0,
+        "season_width": 0,
+        "daylight": 0,
+        "baseline": 1,
+        "rain_kill": 0,
+        "snow_kill": 0,
+        "wind_boost": 0,
+        "wind_kill": 0,
+        "upkeep_boost": 0,
+        "by_rain": false,
+        "by_snow": false,
+        "by_fog": false,
+        "by_drift": true
       }
     }
   },
@@ -350,6 +393,26 @@
     "ember_colour": "#E8A33D",
     "ember_count": 240,
     "ember_rise_cm_per_sec": 60,
-    "loop_ember_scale": 1.4
+    "loop_ember_scale": 1.4,
+    "dying_dim": 0.5,
+    "dying_ember_share": 0.3,
+    "max_lean_deg": 35
+  },
+  "breath": {
+    "full_at_c": 0,
+    "none_at_c": 7,
+    "period_sec": 3.4,
+    "puff_life_sec": 1.6,
+    "rise_cm_per_sec": 6,
+    "out_cm_per_sec": 35,
+    "start_scale": 0.04,
+    "end_scale": 0.22,
+    "alpha": 0.32,
+    "puffs_per_breath": 3,
+    "max_distance_cm": 2500,
+    "fallback_shoulder": 0.6,
+    "morning_hour": 8,
+    "evening_hour": 20,
+    "colour": "#F3F1EC"
   }
 }

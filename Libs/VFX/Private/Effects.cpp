@@ -63,10 +63,23 @@ Ambient evaluateAmbient(const Config& c, const Scene& s) {
     if (r.byRain) i *= rain;
     if (r.bySnow) i *= snow;
     if (r.byFog) i *= fog;
+    if (r.byDrift)
+      i *= smoothstep(0.3, 0.6, s.weather.snowCover) * (1.0 - smoothstep(0.0, 0.05, snow)) * smoothstep(0.5, 0.8, wind);
     i = clamp01(i);
     a.fields[k].intensity = i;
     want[k] = i * double(c.fields[size_t(k)].maxCount) * qs * maxd(0.0, s.ambientScale);
     total += want[k];
+  }
+  // Breath: Lighting's air temperature when there is one, else season and hour.
+  {
+    const BreathDef& b = c.breath;
+    if (s.weather.hasAirTemp) {
+      a.breath = 1.0 - smoothstep(b.fullAtC, b.noneAtC, s.weather.airTempC);
+    } else {
+      const int si = int(wrap(s.season, 4.0));
+      const bool early = s.hour < b.morningHour || s.hour >= b.eveningHour;
+      a.breath = si == 3 ? 1.0 : ((si == 0 || si == 2) && early ? b.fallbackShoulder : 0.0);
+    }
   }
   const double budget = double(c.quality.budget) * qs;
   const double scale = total > budget && total > 0.0 ? budget / total : 1.0;
@@ -133,12 +146,18 @@ void evaluateField(const Config& c, Kind kind, int count, uint64_t seed, double 
     if (billboard) {
       // Unit quad (normal +Z) stood up to face the camera: pitch -90 turns its
       // normal to +X, yaw then aims it. For streaks, local X runs vertically.
+      p.billboard = true;
       p.pitch = -90.0;
-      p.yaw = atan2d(camY - p.y, camX - p.x) * kDeg;
+      const double face = atan2d(camY - p.y, camX - p.x);
+      p.yaw = face * kDeg;
       p.scaleX = size * f.stretch;
       p.scaleY = size;
-      // Streaks stay upright for now; leaning them with the wind needs a
-      // rotation about the quad normal (VFX-02).
+      if (f.stretch > 1.0 && speed > 0.0) {
+        // Lean streaks with the wind across the view: the wind's component
+        // along the screen's right vector (-sin, cos of the facing yaw).
+        const double cross = (-windX * sin(face) + windY * cos(face)) * carry;
+        p.roll = clamp(atanUnit(clamp(cross / speed, -1.0, 1.0)) * kDeg, -c.timeSkip.maxLeanDeg, c.timeSkip.maxLeanDeg);
+      }
     } else {
       const double spin = f.spinHz * (0.6 + 0.8 * u(h, 9)) * 360.0 * t;
       p.yaw = 360.0 * u(h, 10) + spin * 0.5;
@@ -258,6 +277,42 @@ void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, 
     p.alpha = m.puffAlpha * smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(0.45, 1.0, k)) * (0.5 + 0.5 * s.use);
     out.push_back(p);
   }
+}
+
+void breathPuffs(const Config& c, double intensity, uint64_t personId, double t,
+                 double windX, double windY, std::vector<Puff>& out) {
+  out.clear();
+  const BreathDef& b = c.breath;
+  if (intensity <= 0.0 || b.periodSec <= 0.0 || b.puffsPerBreath <= 0) return;
+  const uint64_t h = hashCombine(personId, 0xB4EAull);
+  const double period = b.periodSec * (0.85 + 0.3 * unit(h));
+  const double since = wrap(t + unit(hash64(h)) * period, period); // seconds since this breath began
+  for (int j = 0; j < b.puffsPerBreath; ++j) {
+    const double age = since - double(j) * 0.12; // puffs leave the mouth 0.12 s apart
+    if (age < 0.0 || age > b.puffLifeSec) continue;
+    const double k = age / b.puffLifeSec;
+    Puff p;
+    p.x = b.outCmPerSec * age * (1.0 - 0.5 * k) + windX * 60.0 * age;
+    p.y = windY * 60.0 * age;
+    p.z = b.riseCmPerSec * age;
+    p.scale = lerp(b.startScale, b.endScale, k);
+    p.alpha = b.alpha * clamp01(intensity) * smoothstep(0.0, 0.1, k) * (1.0 - smoothstep(0.35, 1.0, k));
+    out.push_back(p);
+  }
+}
+
+TimeSkipLayer evaluateDying(const Config& c, double alpha, bool reduceMotion) {
+  const TimeSkipDef& d = c.timeSkip;
+  TimeSkipLayer L;
+  const double a = clamp01(alpha);
+  L.season = -1.0;
+  L.ambientScale = 1.0 - d.dyingDim * smoothstep(0.0, 1.0, a);
+  L.emberColour = hexToRgb(d.emberColour.c_str());
+  const double e = a * a * d.dyingEmberShare;
+  L.emberAlpha = clamp01(a * 1.5);
+  L.emberCount = int(roundd(double(d.emberCount) * e * (reduceMotion ? 0.5 : 1.0)));
+  L.emberRiseCmPerSec = d.emberRiseCmPerSec;
+  return L;
 }
 
 TimeSkipLayer evaluateTimeSkip(const Config& c, const SkipFrame& f) {

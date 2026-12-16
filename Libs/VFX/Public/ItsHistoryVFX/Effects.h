@@ -22,12 +22,18 @@ struct Weather {
   double fog = 0.0;        // 0..1
   double wind = 0.0;       // 0..1
   double windDirDeg = 0.0; // 0 = +X (east), counter-clockwise toward +Y (north)
+  double snowCover = 0.0;  // 0..1 lying snow (roof drift blows off it)
+  // Air temperature in C (Lighting's AirTempC). NaN-free flag: hasAirTemp false
+  // until Lighting ships it, then breath falls back to season and hour.
+  bool hasAirTemp = false;
+  double airTempC = 10.0;
 };
 
 struct Scene {
   double season = 0.0;  // 0..4: 0 spring, 1 summer, 2 autumn, 3 winter (fraction blends)
   double night = 0.0;   // 0 day .. 1 deep night (AIHAtmosphere::GetNightAlpha)
   double upkeep = 1.0;  // town average condition 0..1
+  double hour = 12.0;   // 0..24 (breath fallback without a temperature)
   Weather weather;
   int quality = 3;      // 0 Low, 1 Medium, 2 High, 3 Epic
   // Time-skip widening of season bumps (TimeSkipLayer::seasonBlur), 0 normally.
@@ -47,6 +53,7 @@ struct Ambient {
   FieldLevel fields[kKindCount];
   double windX = 0.0, windY = 0.0; // unit wind direction scaled by wind 0..1
   int total = 0;
+  double breath = 0.0; // 0..1 how visible people's breath is (cold air)
 };
 
 // How strongly a season bump fires at a point on the season wheel (0..1).
@@ -58,7 +65,11 @@ Ambient evaluateAmbient(const Config& c, const Scene& s);
 struct Particle {
   double x = 0.0, y = 0.0, z = 0.0;
   double yaw = 0.0, pitch = 0.0, roll = 0.0;
-  double scaleX = 1.0, scaleY = 1.0; // quad scale (Y stretched along fall for rain)
+  // Billboards face the camera (pitch -90, yaw toward it); their `roll` is a
+  // lean in degrees about the facing axis, applied after facing (rain leans
+  // with the cross-wind). Other particles use yaw/pitch/roll as a plain rotator.
+  bool billboard = false;
+  double scaleX = 1.0, scaleY = 1.0; // quad scale (X stretched along fall for rain)
   Rgb colour;
   double alpha = 1.0;     // includes edge fade near the box faces
   double emissive = 0.0;  // includes blink
@@ -132,6 +143,11 @@ struct Puff {
 };
 void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, std::vector<Puff>& out);
 
+// Breath fog on one person (Ambient::breath as intensity): a small puff each
+// breath from the mouth (offsets relative to the head), drifting with the wind.
+void breathPuffs(const Config& c, double intensity, uint64_t personId, double t,
+                 double windX, double windY, std::vector<Puff>& out);
+
 // ---- Time-skip layer ------------------------------------------------------------
 
 // Cinematics' FIHSkipFrame, the fields we read (names match).
@@ -159,5 +175,10 @@ struct TimeSkipLayer {
 };
 
 TimeSkipLayer evaluateTimeSkip(const Config& c, const SkipFrame& f);
+
+// The Dying beat (Cinematics' OnDyingFrame, alpha 0..1): the world's particles
+// thin out and the first few amber embers rise, before the time-skip takes over.
+// season is left at -1 (keep the live season).
+TimeSkipLayer evaluateDying(const Config& c, double alpha, bool reduceMotion);
 
 } // namespace ihv

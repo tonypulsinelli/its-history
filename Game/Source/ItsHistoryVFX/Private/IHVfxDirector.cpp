@@ -3,6 +3,8 @@
 #include "IHAtmosphere.h"
 #include "IHBuildingActor.h"
 #include "IHCharacter.h"
+#include "IHCinematicsSubsystem.h"
+#include "IHLightingAtmosphere.h"
 #include "IHSimSubsystem.h"
 #include "IHVfxSubsystem.h"
 #include "ItsHistorySim.h"
@@ -34,6 +36,7 @@ namespace
 	TAutoConsoleVariable<float> CVarWind(TEXT("ih.vfx.Wind"), -1.f, TEXT("VFX: wind 0..1 (negative = from Lighting, else 0.3)."));
 	TAutoConsoleVariable<float> CVarWindDir(TEXT("ih.vfx.WindDir"), -1.f, TEXT("VFX: wind direction in degrees, 0 = +X, counter-clockwise (negative = from Lighting)."));
 	TAutoConsoleVariable<float> CVarSeason(TEXT("ih.vfx.Season"), -1.f, TEXT("VFX: season 0..4 (0 spring, 1 summer, 2 autumn, 3 winter; negative = from the sim)."));
+	TAutoConsoleVariable<float> CVarSnowCover(TEXT("ih.vfx.SnowCover"), -1.f, TEXT("VFX: lying snow 0..1 for roof drift (negative = from Lighting)."));
 	TAutoConsoleVariable<int32> CVarEnable(TEXT("ih.vfx.Enable"), 1, TEXT("VFX: 0 hides every VFX studio effect."));
 
 	const TCHAR* LitPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxLit.M_ITH_VfxLit");
@@ -94,6 +97,31 @@ void AIHVfxDirector::BeginPlay()
 		Seed = uint64(uint32(Sim->GetSeed())) + 1;
 	}
 	LoadAssets();
+	if (UIHCinematicsSubsystem* Cine = GetWorld()->GetSubsystem<UIHCinematicsSubsystem>())
+	{
+		Cine->OnSkipFrame.AddDynamic(this, &AIHVfxDirector::HandleSkipFrame);
+		Cine->OnDyingFrame.AddDynamic(this, &AIHVfxDirector::HandleDyingFrame);
+	}
+}
+
+void AIHVfxDirector::HandleSkipFrame(const FIHSkipFrame& Frame)
+{
+	FIHVfxSkipFrame F;
+	F.SequenceAlpha = Frame.SequenceAlpha;
+	F.YearsProgress = Frame.YearsProgress;
+	F.GapYears = Frame.GapYears;
+	F.SeasonPhase = Frame.SeasonPhase;
+	F.EchoWeight = Frame.EchoWeight;
+	F.Fade = Frame.Fade;
+	F.bLoop = Frame.Kind == EIHSkipKind::Loop;
+	F.bRunEnd = Frame.Kind == EIHSkipKind::RunEnd;
+	SetSkipFrame(F);
+}
+
+void AIHVfxDirector::HandleDyingFrame(float Alpha)
+{
+	DyingAlpha = Alpha;
+	DyingAt = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0;
 }
 
 void AIHVfxDirector::EndPlay(const EEndPlayReason::Type Reason)
@@ -142,6 +170,7 @@ void AIHVfxDirector::LoadAssets()
 		Fields.Add(MakeField(*Name, UsesLit(Kind) ? LitMat.Get() : SoftMat.Get()));
 	}
 	SmokeField = MakeField(TEXT("Vfx_chimney_smoke"), SoftMat);
+	BreathField = MakeField(TEXT("Vfx_breath"), SoftMat);
 }
 
 AIHVfxDirector::FMoment AIHVfxDirector::ReadMoment() const
@@ -175,6 +204,25 @@ AIHVfxDirector::FMoment AIHVfxDirector::ReadMoment() const
 	M.Fog = 0.0;
 	M.Wind = 0.3;
 	M.WindDirDeg = 30.0;
+	if (const AIHLightingAtmosphere* Lgt = AIHLightingAtmosphere::Get(this))
+	{
+		const FIHLightState& L = Lgt->GetLightState();
+		M.Rain = L.Rain;
+		M.Snow = L.Snow;
+		M.Fog = L.Fog;
+		M.Wind = L.Wind;
+		M.WindDirDeg = L.WindDirDeg;
+		M.SnowCover = L.SnowCover;
+		M.LightningFlash = L.LightningFlash;
+		M.Hour = L.Hour;
+		M.Night = L.NightAlpha;
+		// Lighting's season is the one the foliage and ground show: match it.
+		if (bLive) M.Season = L.Season;
+#if IHV_LGT_AIRTEMP
+		M.AirTempC = L.AirTempC;
+		M.bHasAirTemp = true;
+#endif
+	}
 	auto Over = [](const TAutoConsoleVariable<float>& V, double& Into) { const float F = V.GetValueOnGameThread(); if (F >= 0.f) Into = F; };
 	Over(CVarRain, M.Rain);
 	Over(CVarSnow, M.Snow);
@@ -182,6 +230,7 @@ AIHVfxDirector::FMoment AIHVfxDirector::ReadMoment() const
 	Over(CVarWind, M.Wind);
 	Over(CVarWindDir, M.WindDirDeg);
 	Over(CVarSeason, M.Season);
+	Over(CVarSnowCover, M.SnowCover);
 	return M;
 }
 
@@ -219,6 +268,7 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 		if (F) F->SetHiddenInGame(!bEnabled);
 	}
 	if (SmokeField) SmokeField->SetHiddenInGame(!bEnabled);
+	if (BreathField) BreathField->SetHiddenInGame(!bEnabled);
 	if (!bEnabled)
 	{
 		if (!bEffectsHidden)
@@ -249,6 +299,7 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	bWasSkipping = bSkipping;
 
 	ihv::TimeSkipLayer L;
+	const bool bDying = !bSkipping && GetWorld()->GetRealTimeSeconds() - DyingAt < 0.25;
 	if (bSkipping)
 	{
 		ihv::SkipFrame F;
@@ -263,6 +314,10 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 		F.reduceMotion = bReduceMotion;
 		L = ihv::evaluateTimeSkip(ihv::defaultConfig(), F);
 	}
+	else if (bDying)
+	{
+		L = ihv::evaluateDying(ihv::defaultConfig(), DyingAlpha, bReduceMotion);
+	}
 
 	if (Time - ScanAt >= ScanSeconds)
 	{
@@ -270,17 +325,20 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 		Scan(M);
 	}
 
-	int32 Count = UpdateFields(M, Time, bSkipping, L.season, L.seasonBlur, L.ambientScale, L.dust, L.emberCount, L.emberAlpha);
+	double Breath = 0.0;
+	int32 Count = UpdateFields(M, Time, Breath, bSkipping, L.season, L.seasonBlur, L.ambientScale, L.dust, L.emberCount, L.emberAlpha);
 	Count += UpdateSmoke(M, Time, bSkipping);
+	Count += UpdateBreath(M, Time, (bSkipping || bDying) ? 0.0 : Breath);
 	UpdateEchoes(M, Time);
 	LastParticleCount = Count;
 }
 
-int32 AIHVfxDirector::UpdateFields(const FMoment& M, double Time, bool bSkipping, double SkipSeason, double SkipBlur, double SkipScale, double SkipDust, int32 EmberCount, double EmberAlpha)
+int32 AIHVfxDirector::UpdateFields(const FMoment& M, double Time, double& OutBreath, bool bLayerSeason, double LayerSeason, double LayerBlur, double LayerScale, double LayerDust, int32 EmberCount, double EmberAlpha)
 {
 	const ihv::Config& C = ihv::defaultConfig();
 	ihv::Scene S;
-	S.season = bSkipping ? SkipSeason : M.Season;
+	S.season = bLayerSeason ? LayerSeason : M.Season;
+	S.hour = M.Hour;
 	S.night = M.Night;
 	S.upkeep = M.Upkeep;
 	S.weather.rain = M.Rain;
@@ -288,10 +346,14 @@ int32 AIHVfxDirector::UpdateFields(const FMoment& M, double Time, bool bSkipping
 	S.weather.fog = M.Fog;
 	S.weather.wind = M.Wind;
 	S.weather.windDirDeg = M.WindDirDeg;
+	S.weather.snowCover = M.SnowCover;
+	S.weather.hasAirTemp = M.bHasAirTemp;
+	S.weather.airTempC = M.AirTempC;
 	S.quality = Quality;
-	S.seasonBlur = bSkipping ? SkipBlur : 0.0;
-	S.ambientScale = bSkipping ? SkipScale : 1.0;
+	S.seasonBlur = LayerBlur;
+	S.ambientScale = LayerScale;
 	const ihv::Ambient A = ihv::evaluateAmbient(C, S);
+	OutBreath = A.breath;
 
 	TArray<FTransform> Xf;
 	TArray<FLinearColor> Col;
@@ -305,9 +367,9 @@ int32 AIHVfxDirector::UpdateFields(const FMoment& M, double Time, bool bSkipping
 		const ihv::Kind Kind = ihv::Kind(K);
 		int32 N = A.fields[K].count;
 		double AlphaScale = 1.0;
-		if (Kind == ihv::Kind::Dust && SkipDust > 0.0)
+		if (Kind == ihv::Kind::Dust && LayerDust > 0.0)
 		{
-			N += int32(SkipDust * C.fields[K].maxCount * C.quality.scale[FMath::Clamp(Quality, 0, 3)]);
+			N += int32(LayerDust * C.fields[K].maxCount * C.quality.scale[FMath::Clamp(Quality, 0, 3)]);
 		}
 		if (Kind == ihv::Kind::Embers)
 		{
@@ -320,11 +382,20 @@ int32 AIHVfxDirector::UpdateFields(const FMoment& M, double Time, bool bSkipping
 		Xf.Reset(int32(Ps.size()));
 		Col.Reset(int32(Ps.size()));
 		Emi.Reset(int32(Ps.size()));
+		// A lightning flash lights the rain for an instant.
+		const double Flash = Kind == ihv::Kind::Rain ? 3.0 * M.LightningFlash : 0.0;
 		for (const ihv::Particle& P : Ps)
 		{
-			Xf.Add(FTransform(FRotator(P.pitch, P.yaw, P.roll), FVector(P.x, P.y, P.z), FVector(P.scaleX, P.scaleY, 1.0)));
+			FQuat Q = FRotator(P.pitch, P.yaw, P.billboard ? 0.0 : P.roll).Quaternion();
+			if (P.billboard && P.roll != 0.0)
+			{
+				// Lean about the facing axis (toward the camera), after facing.
+				const FVector Facing = FRotator(0.0, P.yaw, 0.0).Vector();
+				Q = FQuat(Facing, FMath::DegreesToRadians(P.roll)) * Q;
+			}
+			Xf.Add(FTransform(Q, FVector(P.x, P.y, P.z), FVector(P.scaleX, P.scaleY, 1.0)));
 			Col.Add(ToLinear(P.colour, P.alpha * AlphaScale));
-			Emi.Add(float(P.emissive));
+			Emi.Add(float(P.emissive + Flash));
 		}
 		WriteInstances(Ism, Xf, Col, Emi);
 		Total += Xf.Num();
@@ -505,6 +576,48 @@ int32 AIHVfxDirector::UpdateSmoke(const FMoment& M, double Time, bool bSkipping)
 		}
 	}
 	WriteInstances(SmokeField, Xf, Col, Emi);
+	return Xf.Num();
+}
+
+int32 AIHVfxDirector::UpdateBreath(const FMoment& M, double Time, double Breath)
+{
+	if (!BreathField) return 0;
+	const ihv::Config& C = ihv::defaultConfig();
+	TArray<FTransform> Xf;
+	TArray<FLinearColor> Col;
+	TArray<float> Emi;
+	if (Breath > 0.01 && BreathField->IsVisible())
+	{
+		const ihv::Rgb Colour = ihv::hexToRgb(C.breath.colour.c_str());
+		const double Rad = FMath::DegreesToRadians(M.WindDirDeg);
+		const double Wx = FMath::Cos(Rad) * M.Wind, Wy = FMath::Sin(Rad) * M.Wind;
+		const double MaxD2 = FMath::Square(C.breath.maxDistanceCm);
+		std::vector<ihv::Puff> Puffs;
+		int32 People = 0;
+		for (TActorIterator<AIHCharacter> It(GetWorld()); It && People < 40; ++It)
+		{
+			const AIHCharacter* P = *It;
+			if (P->IsHidden() || P->IsIndoors()) continue;
+			const FVector Loc = P->GetActorLocation();
+			if (FVector::DistSquared(Loc, M.Camera) > MaxD2) continue;
+			++People;
+			FVector Origin, Extent;
+			P->GetActorBounds(true, Origin, Extent);
+			const FVector Fwd = P->GetActorForwardVector();
+			const FVector Mouth = FVector(Loc.X, Loc.Y, Origin.Z + Extent.Z - 14.0) + Fwd * 12.0;
+			ihv::breathPuffs(C, Breath, uint64(P->GetSimId()) + 77, Time, Wx, Wy, Puffs);
+			for (const ihv::Puff& B : Puffs)
+			{
+				// x is "out of the mouth": along the character's forward.
+				const FVector At = Mouth + Fwd * B.x + FVector(0.0, B.y, B.z);
+				const FRotator Face = FRotator(-90.0, (M.Camera - At).Rotation().Yaw, 0.0);
+				Xf.Add(FTransform(Face, At, FVector(B.scale)));
+				Col.Add(ToLinear(Colour, B.alpha));
+				Emi.Add(0.f);
+			}
+		}
+	}
+	WriteInstances(BreathField, Xf, Col, Emi);
 	return Xf.Num();
 }
 

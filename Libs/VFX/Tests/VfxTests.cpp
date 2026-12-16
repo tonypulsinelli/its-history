@@ -336,6 +336,66 @@ static void testTimeSkip() {
   const Ambient a = evaluateAmbient(c, s);
   CHECK(a.total <= c.quality.budget);
   CHECK(a.fields[int(Kind::Leaves)].count > 0);
+  // Dying: particles thin, a few embers start to rise.
+  const TimeSkipLayer d0 = evaluateDying(c, 0.0, false), d1 = evaluateDying(c, 1.0, false);
+  CHECK(d0.ambientScale == 1.0 && d0.emberCount == 0);
+  CHECK(d1.ambientScale < 1.0 && d1.emberCount > 0 && d1.emberCount < c.timeSkip.emberCount);
+  CHECK(evaluateDying(c, 1.0, true).emberCount < d1.emberCount);
+}
+
+static void testDriftAndBreath() {
+  const Config& c = defaultConfig();
+  Scene s;
+  s.season = 3.5;
+  s.weather.snowCover = 0.8;
+  s.weather.wind = 0.9;
+  CHECK(evaluateAmbient(c, s).fields[int(Kind::Drift)].count > 100);
+  s.weather.snow = 0.5; // fresh snowfall: it's snowing, not drifting
+  CHECK(evaluateAmbient(c, s).fields[int(Kind::Drift)].count == 0);
+  s.weather.snow = 0.0;
+  s.weather.wind = 0.2;
+  CHECK(evaluateAmbient(c, s).fields[int(Kind::Drift)].count == 0);
+  // Breath: temperature when given, else winter / shoulder hours.
+  Scene b;
+  b.season = 1.5;
+  CHECK(evaluateAmbient(c, b).breath == 0.0);
+  b.season = 3.2;
+  CHECK(evaluateAmbient(c, b).breath == 1.0);
+  b.season = 2.2;
+  b.hour = 21.0;
+  CHECK(evaluateAmbient(c, b).breath > 0.0);
+  b.weather.hasAirTemp = true;
+  b.weather.airTempC = 12.0;
+  CHECK(evaluateAmbient(c, b).breath == 0.0);
+  b.weather.airTempC = -4.0;
+  CHECK(evaluateAmbient(c, b).breath == 1.0);
+  b.weather.airTempC = 3.5;
+  const double mid = evaluateAmbient(c, b).breath;
+  CHECK(mid > 0.0 && mid < 1.0);
+  std::vector<Puff> puffs;
+  int seen = 0;
+  for (int i = 0; i < 60; ++i) {
+    breathPuffs(c, 1.0, 42, i * 0.1, 0.0, 0.0, puffs);
+    for (const Puff& p : puffs) { CHECK(p.alpha <= c.breath.alpha + 1e-12); CHECK(p.x >= 0.0); ++seen; }
+  }
+  CHECK(seen > 0);
+  breathPuffs(c, 0.0, 42, 1.0, 0.0, 0.0, puffs);
+  CHECK(puffs.empty());
+}
+
+static void testRainLean() {
+  const Config& c = defaultConfig();
+  std::vector<Particle> still, windy;
+  evaluateField(c, Kind::Rain, 200, 5, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0, still);
+  evaluateField(c, Kind::Rain, 200, 5, 3.0, 0.0, 0.0, 0.0, 0.0, 1.0, windy);
+  double maxStill = 0.0, maxWindy = 0.0;
+  for (const Particle& p : still) { CHECK(p.billboard); maxStill = std::fabs(p.roll) > maxStill ? std::fabs(p.roll) : maxStill; }
+  for (const Particle& p : windy) maxWindy = std::fabs(p.roll) > maxWindy ? std::fabs(p.roll) : maxWindy;
+  CHECK(maxStill == 0.0);
+  CHECK(maxWindy > 5.0 && maxWindy <= c.timeSkip.maxLeanDeg + 1e-9);
+  std::vector<Particle> leaves;
+  evaluateField(c, Kind::Leaves, 10, 5, 3.0, 0.0, 0.0, 0.0, 0.0, 1.0, leaves);
+  CHECK(!leaves.empty() && !leaves[0].billboard);
 }
 
 int main(int argc, char** argv) {
@@ -353,6 +413,8 @@ int main(int argc, char** argv) {
     {"echo", testEcho},
     {"smoke", testSmoke},
     {"time_skip", testTimeSkip},
+    {"rain_lean", testRainLean},
+    {"drift_and_breath", testDriftAndBreath},
   };
   int ran = 0;
   for (const T& t : tests) {

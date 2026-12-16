@@ -15,6 +15,7 @@ const char* kindName(Kind k) {
     case Kind::Dust: return "dust";
     case Kind::FogWisps: return "fog_wisps";
     case Kind::Embers: return "embers";
+    case Kind::Drift: return "drift";
     default: return "?";
   }
 }
@@ -105,6 +106,15 @@ static Config makeDefaults() {
     f.colours = {"#E8A33D"}; // ui.echo_amber: the one UI colour allowed in the world
     FieldRule& r = c.rules[int(Kind::Embers)];
     r.baseline = 0.0; // only the time-skip layer and strong echoes ask for embers
+  }
+  {
+    FieldDef& f = c.fields[int(Kind::Drift)];
+    f.id = "drift"; f.maxCount = 350; f.boxXY = 3000; f.boxZ = 700; f.boxZOffset = 150;
+    f.fallSpeed = 40; f.fallJitter = 0.6; f.windCarry = 700; f.swayAmp = 40; f.swayHz = 0.6;
+    f.size = 0.008; f.sizeJitter = 0.5; f.alpha = 0.7;
+    f.colours = {"#F3F1EC"}; // ground.snow
+    FieldRule& r = c.rules[int(Kind::Drift)];
+    r.byDrift = true;
   }
   return c;
 }
@@ -197,6 +207,7 @@ std::string dumpConfig(const Config& c) {
     o.kv("by_rain", r.byRain ? "true" : "false");
     o.kv("by_snow", r.bySnow ? "true" : "false");
     o.kv("by_fog", r.byFog ? "true" : "false");
+    o.kv("by_drift", r.byDrift ? "true" : "false");
     o.close();
     o.close();
   }
@@ -252,6 +263,27 @@ std::string dumpConfig(const Config& c) {
   o.kv("ember_count", num(t.emberCount));
   o.kv("ember_rise_cm_per_sec", num(t.emberRiseCmPerSec));
   o.kv("loop_ember_scale", num(t.loopEmberScale));
+  o.kv("dying_dim", num(t.dyingDim));
+  o.kv("dying_ember_share", num(t.dyingEmberShare));
+  o.kv("max_lean_deg", num(t.maxLeanDeg));
+  o.close();
+  const BreathDef& b = c.breath;
+  o.open("breath");
+  o.kv("full_at_c", num(b.fullAtC));
+  o.kv("none_at_c", num(b.noneAtC));
+  o.kv("period_sec", num(b.periodSec));
+  o.kv("puff_life_sec", num(b.puffLifeSec));
+  o.kv("rise_cm_per_sec", num(b.riseCmPerSec));
+  o.kv("out_cm_per_sec", num(b.outCmPerSec));
+  o.kv("start_scale", num(b.startScale));
+  o.kv("end_scale", num(b.endScale));
+  o.kv("alpha", num(b.alpha));
+  o.kv("puffs_per_breath", num(b.puffsPerBreath));
+  o.kv("max_distance_cm", num(b.maxDistanceCm));
+  o.kv("fallback_shoulder", num(b.fallbackShoulder));
+  o.kv("morning_hour", num(b.morningHour));
+  o.kv("evening_hour", num(b.eveningHour));
+  o.kv("colour", str(b.colour));
   o.close();
   o.s += "\n}\n";
   return o.s;

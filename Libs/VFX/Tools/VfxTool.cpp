@@ -20,7 +20,7 @@ static uint64_t golden() {
   for (int k = 0; k < kKindCount; ++k) {
     evaluateField(c, Kind(k), 64, 1234, 37.25, 1500.0, -820.0, 180.0, 0.6, -0.3, ps);
     for (const Particle& p : ps) {
-      mixd(p.x); mixd(p.y); mixd(p.z); mixd(p.yaw); mixd(p.pitch); mixd(p.roll);
+      mixd(p.x); mixd(p.y); mixd(p.z); mixd(p.yaw); mixd(p.pitch); mixd(p.roll); h = hashCombine(h, p.billboard ? 1u : 0u);
       mixd(p.scaleX); mixd(p.alpha); mixd(p.emissive);
     }
   }
