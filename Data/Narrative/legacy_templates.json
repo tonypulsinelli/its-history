@@ -357,9 +357,9 @@
         "THE MARROW FALLS COURIER / All the news that fits, and some that doesn't"
       ],
       "yearInReviewHeader": [
-        "THE YEAR IN REVIEW: {year}",
-        "{year}: WHAT HAPPENED, AS FAR AS WE KNOW",
-        "LOOKING BACK ON {year}"
+        "The Year in Review: {year}",
+        "{year}: What Happened, as Far as We Know",
+        "Looking Back on {year}"
       ],
       "yearInReviewIntro": [
         "Another year at the Falls. Here is what the town will be arguing about the details of for the next one.",
@@ -376,98 +376,98 @@
       "itemFormat": "- [[headline]]",
       "headlines": {
         "Birth": [
-          "WELCOME, {first}: {surname} household grows by one",
-          "NEW ARRIVAL ON THE {surname} SIDE",
+          "Welcome, {first}: {surname} household grows by one",
+          "New Arrival on the {surname} Side",
           "{name} born; town population briefly optimistic"
         ],
         "Death": [
-          "{name}, {age}, DIES",
-          "TOWN MOURNS {name}",
-          "{name} LAID TO REST ON THE BLUFF",
-          "REMEMBERING {name}"
+          "{name}, {age}, Dies",
+          "Town Mourns {name}",
+          "{name} Laid to Rest on the Bluff",
+          "Remembering {name}"
         ],
         "Bond": [
-          "{first} AND {other_first}: IT'S OFFICIAL, SAY FRIENDS",
-          "SEEN TOGETHER AT THE RIVOLI: {name} AND {other}",
+          "{first} and {other_first}: It's Official, Say Friends",
+          "Seen Together at the Rivoli: {name} and {other}",
           "{name} and {other} now a couple; neighbors take credit"
         ],
         "Breakup": [
-          "{name} AND {other} PART WAYS",
-          "IT'S OVER FOR {first} AND {other_first}",
+          "{name} and {other} Part Ways",
+          "It's Over for {first} and {other_first}",
           "{name}, {other} split; Undertow jukebox blamed"
         ],
         "Wedding": [
-          "WEDDING BELLS: {name} WEDS {other}",
-          "{first} AND {other_first} SAY 'I DO'",
+          "Wedding Bells: {name} Weds {other}",
+          "{first} and {other_first} Say 'I Do'",
           "{name} and {other} married; nobody objected this time",
-          "ST. AGNES HOSTS {surname} WEDDING"
+          "St. Agnes Hosts {surname} Wedding"
         ],
         "Conception": [
-          "THE {surname} FAMILY IS EXPECTING",
-          "STORK SPOTTED NEAR {house}"
+          "The {surname} Family Is Expecting",
+          "Stork Spotted Near {house}"
         ],
         "Sabotage": [
-          "TROUBLE AT {house}: {other} CRIES FOUL",
-          "{name} NAMED IN {surname} DISPUTE",
-          "SCANDAL: {name} ACCUSED; {other} 'NOT SURPRISED'",
-          "WHO DID IT? TOWN POINTS AT {name}"
+          "Trouble at {house}: {other} Cries Foul",
+          "{name} Named in {surname} Dispute",
+          "Scandal: {name} Accused; {other} 'Not Surprised'",
+          "Who Did It? Town Points at {name}"
         ],
         "Insult": [
           "WORDS EXCHANGED ON MAIN STREET",
-          "{name} AND {other}: HARSH WORDS, NO APOLOGY"
+          "{name} and {other}: Harsh Words, No Apology"
         ],
         "Friendship": [
-          "UNLIKELY PAIR: {first} AND {other_first}",
-          "FRIENDS FOR LIFE, SAY {first} AND {other_first}"
+          "Unlikely Pair: {first} and {other_first}",
+          "Friends for Life, Say {first} and {other_first}"
         ],
         "Feud": [
-          "{surname} FEUD HEATS UP",
-          "{name} AND {other} NO LONGER SPEAKING",
-          "BAD BLOOD: {first} VS. {other_first}"
+          "{surname} Feud Heats Up",
+          "{name} and {other} No Longer Speaking",
+          "Bad Blood: {first} vs. {other_first}"
         ],
         "MovedIn": [
-          "NEW NEIGHBORS AT {house}",
-          "{surname} FAMILY SETTLES IN",
-          "WELCOME TO THE FALLS, {surname} HOUSEHOLD"
+          "New Neighbors at {house}",
+          "{surname} Family Settles In",
+          "Welcome to the Falls, {surname} Household"
         ],
         "MovedOut": [
-          "{name} LEAVES MARROW FALLS",
-          "{first} HEADS FOR THE CITY; MOTHER 'FINE ABOUT IT'",
-          "GOODBYE, {name}"
+          "{name} Leaves Marrow Falls",
+          "{first} Heads for the City; Mother 'Fine About It'",
+          "Goodbye, {name}"
         ],
         "Building": [
-          "{house}: AN EYESORE OR A LANDMARK?",
-          "WORK BEGINS AT {house}",
-          "{house} FALLS INTO DISREPAIR; COUNCIL 'AWARE'",
-          "NEW WALLS ON NEW ROAD: {house} GOES UP"
+          "{house}: An Eyesore or a Landmark?",
+          "Work Begins at {house}",
+          "{house} Falls Into Disrepair; Council 'Aware'",
+          "New Walls on New Road: {house} Goes Up"
         ],
         "Diary": [
           "LOCAL DIARIST KEEPS IT ALL ON PAPER",
-          "{name} WRITES EVERYTHING DOWN, SAY NEIGHBORS"
+          "{name} Writes Everything Down, Say Neighbors"
         ],
         "Slip": [
-          "HOW DID {first} KNOW? TOWN ASKS",
-          "LUCKY GUESS OR SOMETHING ELSE? THE {surname} CHILD",
-          "'{He_She} JUST KNEW,' SAYS WITNESS"
+          "How Did {first} Know? Town Asks",
+          "Lucky Guess or Something Else? The {surname} Child",
+          "'{first} Just Knew,' Says Witness"
         ],
         "Town": [
-          "{place}: END OF AN ERA",
-          "{place} OPENS ITS DOORS",
-          "BIG NEWS FOR THE FALLS AT {place}",
-          "COUNCIL ON {place}: AND THAT'S FINAL"
+          "{place}: End of an Era",
+          "{place} Opens Its Doors",
+          "Big News for the Falls at {place}",
+          "Council on {place}: And That's Final"
         ],
         "Achievement": [
           "NOTE: printed only if a future 'Odd Notes' column is added. Sim excludes this kind.",
-          "ODD NOTES: {name}"
+          "Odd Notes: {name}"
         ],
         "Reincarnation": [
           "NOTE: never printed. The sim excludes this kind; nobody in town knows.",
-          "ODD NOTES: The {surname} baby looks at people funny"
+          "Odd Notes: The {surname} baby looks at people funny"
         ],
         "Killing": [
-          "TOWN IN SHOCK OVER DEATH OF {other}",
-          "{name} NAMED IN DEATH OF {other}",
-          "{other} KILLED; SHERIFF SPEAKS TO {name}"
+          "Town in Shock Over Death of {other}",
+          "{name} Named in Death of {other}",
+          "{other} Killed; Sheriff Speaks to {name}"
         ],
         "Omen": [
           "NOTE: never printed. Omen facts carry significance 0.1 or less and are below the print line."
@@ -493,11 +493,11 @@
           ],
           "neutral": [
             "{name}, {age}, of Marrow Falls, died this year.",
-            "{name} has died. {He_She} was {age}.",
+            "{name} has died, aged {age}.",
             "The Courier notes the death of {name}, aged {age}."
           ],
           "disliked": [
-            "{name}, {age}, died this year. {He_She} was known to many, and had opinions about most of them.",
+            "{name}, {age}, died this year: known to many, with opinions about most of them.",
             "{name} has died at {age}. {He_She} lived in Marrow Falls {his_her} whole life and made sure we noticed.",
             "{name}, {age}, a strong personality, has died."
           ],
@@ -510,26 +510,26 @@
         "childrenClause": {
           "none": [
             "{He_She} had no children.",
-            "{He_She} leaves no children, and a great many opinions."
+            "{He_She} left no children, and a great many opinions."
           ],
           "one": [
-            "{He_She} is survived by {child}.",
+            "Survived by {child}.",
             "{His_Her} child, {child}, asks that you share a story about {him_her} if you have one."
           ],
           "many": [
-            "{He_She} leaves {children_count} children, among them {child}, who wrote this.",
-            "{He_She} is survived by {children_count} children and more grandchildren than the Courier has room to list.",
-            "{He_She} raised {children_count} children in the Falls, and most of them stayed."
+            "{He_She} left children behind, among them {child}, who wrote this.",
+            "Survived by children, and by more grandchildren than the Courier has room to list.",
+            "{He_She} raised every one of {his_her} children in the Falls, and most of them stayed."
           ]
         },
         "jobClause": {
           "employed": [
             "{He_She} worked at {job}, where {he_she} will be hard to replace.",
             "Coworkers at {job} remember {him_her} as early, every day, for no reason anyone could find.",
-            "{He_She} was at {job} longer than the coffee maker."
+            "{He_She} lasted at {job} longer than the coffee maker."
           ],
           "unemployed": [
-            "{He_She} was between jobs, as {he_she} put it, for some time.",
+            "{He_She} spent some time between jobs, as {he_she} put it.",
             "{He_She} kept busy."
           ],
           "retired": [
@@ -537,7 +537,7 @@
             "In retirement {he_she} took up the porch."
           ],
           "child": [
-            "{He_She} was in school at the Consolidated, and {his_her} class will plant a tree.",
+            "{He_She} went to school at the Consolidated, and {his_her} class will plant a tree.",
             "{His_Her} teachers say {he_she} asked good questions."
           ]
         },
@@ -567,9 +567,9 @@
             "Pneumonia took {him_her} at the end of a long, wet winter."
           ],
           "infant_illness": [
-            "{He_She} was with us a very short time.",
-            "{He_She} was a fighter for as long as {he_she} could be.",
-            "{He_She} was held the whole time, by somebody, every minute."
+            "{He_She} stayed with us a very short time.",
+            "{He_She} fought for as long as {he_she} could.",
+            "Somebody held {him_her} the whole time, every minute."
           ],
           "car_accident": [
             "{He_She} died in a car accident on Mill Road. The family asks people to slow down at the bend.",
@@ -581,11 +581,11 @@
           ],
           "drowning": [
             "{He_She} drowned in the Marrow River. The river has not commented.",
-            "{He_She} was lost to the river below the Falls."
+            "The river below the Falls took {him_her}."
           ],
           "fire": [
             "{He_She} died in a fire at {house}. The fire company asks everyone to check their smoke alarms this week.",
-            "{He_She} was lost in the fire. Neighbors did everything they could, and are still doing it."
+            "The fire took {him_her}. Neighbors did everything they could, and are still doing it."
           ],
           "childbirth": [
             "{He_She} died bringing {child} into the world. {child} is doing well.",
@@ -598,7 +598,7 @@
           "violence": [
             "{He_She} died at the hands of {other}. The Courier will report what the court decides.",
             "{His_Her} death is a matter for the county court. The family asks for privacy.",
-            "{He_She} was killed this year. The Courier has nothing kind to add about how."
+            "{He_She} died by violence this year. The Courier has nothing kind to add about how."
           ],
           "other": [
             "The family has not shared the circumstances.",
@@ -755,7 +755,7 @@
             "Adolescent"
           ],
           "mood": "grieving",
-          "text": "{other_first}'s gone. People keep saying 'at least'. At least nothing. I'm keeping the sweater."
+          "text": "{other_first} is gone. People keep saying 'at least'. At least nothing. I'm keeping the sweater."
         },
         {
           "id": "diary_adult_content_1",
@@ -1131,9 +1131,9 @@
       "simStatus": "partial",
       "notes": "Replaces the stone string in onDeathLegacy. Priority for the epitaph line: selfChosen (if written in old age) > legacy (first matching) > byCause (only for causes with a fixed tone: infant_illness, childbirth, drowning, self_chosen, violence) > byBand. Hated stones get no epitaph, as now. Disliked stones get the plainest line.",
       "format": [
-        "HERE LIES {name}\n{born} - {died}\n[[epitaph]]",
+        "Here lies {name}\n{born} - {died}\n[[epitaph]]",
         "{name}\n{born} - {died}\n[[epitaph]]",
-        "IN MEMORY OF {name}\n{born} - {died}\n[[epitaph]]"
+        "In memory of {name}\n{born} - {died}\n[[epitaph]]"
       ],
       "formatNoEpitaph": "{name}\n{born} - {died}",
       "epitaphsByBand": {
@@ -1299,7 +1299,7 @@
           "condition": "surname is a founding family in town.json",
           "lines": [
             "Of the {surname} family, who {deed}",
-            "A {surname}, like the rest of them"
+            "One more {surname}, like the rest of them"
           ]
         },
         {
@@ -1753,7 +1753,7 @@
         ],
         "simStatus": "needs_sim",
         "text": [
-          "A coffee can at the back of the pantry. Inside: a will, a roll of bills, and a note that says 'not for the {surname}s'."
+          "A coffee can at the back of the pantry. Inside: a will, a roll of bills, and a note that says 'not for any {surname}'."
         ]
       },
       {
