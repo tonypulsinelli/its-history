@@ -46,3 +46,26 @@ add_test(NAME gameplay_tests COMMAND its_history_gameplay_tests)
 add_executable(its_history_gameplay_proto Tools/GameplayProto.cpp)
 target_link_libraries(its_history_gameplay_proto PRIVATE its_history_gameplay)
 ihg_flags(its_history_gameplay_proto)
+
+# Seeded sim run (GPL-02/GPL-04): builds the sim core from ../../Sim the way
+# Tools/QA does, plus the runner's policies, and plays whole lives with the
+# gameplay levers wired into PlayerApi. Off when the sim isn't next door.
+get_filename_component(IHG_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+option(IHG_SIM_RUN "Build its_history_gameplay_simrun against ../../Sim" ON)
+if (IHG_SIM_RUN AND EXISTS "${IHG_ROOT}/Sim/Public/ItsHistory/Simulation.h")
+  file(GLOB IHG_SIM_SOURCES CONFIGURE_DEPENDS ${IHG_ROOT}/Sim/Private/*.cpp)
+  add_library(ihg_sim STATIC ${IHG_SIM_SOURCES})
+  target_include_directories(ihg_sim PUBLIC ${IHG_ROOT}/Sim/Public PRIVATE ${IHG_ROOT}/Sim/Private)
+  if (MSVC)
+    target_compile_options(ihg_sim PRIVATE /fp:precise /GR- /EHs-c-)
+    target_compile_definitions(ihg_sim PRIVATE _HAS_EXCEPTIONS=0)
+  else()
+    target_compile_options(ihg_sim PRIVATE -fno-exceptions -fno-rtti -ffp-contract=off)
+  endif()
+  add_executable(its_history_gameplay_simrun Tools/GameplaySimRun.cpp ${IHG_ROOT}/Runner/Policies.cpp)
+  target_include_directories(its_history_gameplay_simrun PRIVATE ${IHG_ROOT}/Runner)
+  target_link_libraries(its_history_gameplay_simrun PRIVATE its_history_gameplay ihg_sim)
+  ihg_flags(its_history_gameplay_simrun)
+  # Determinism (each run played twice) and the wiring checks, one seed (~40 s).
+  add_test(NAME gameplay_simrun COMMAND its_history_gameplay_simrun --seeds 1-1 --lives 2 --quiet --check)
+endif()

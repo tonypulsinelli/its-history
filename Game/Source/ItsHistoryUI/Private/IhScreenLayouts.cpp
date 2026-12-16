@@ -465,6 +465,8 @@ void UIhHudScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 		LifeOverviewButton = Build.Button(LOCTEXT("HudPeople", "People"), EIhButtonLook::Chip, LOCTEXT("KeyTab", "Tab"), TEXT("LifeOverviewButton"));
 		IhSlot::H(Row, NotebookButton);
 		IhSlot::H(Row, LifeOverviewButton, FMargin(4.f, 0.f, 0.f, 0.f));
+		DayButton = Build.Button(LOCTEXT("HudDay", "Your day"), EIhButtonLook::Chip, LOCTEXT("KeyY", "Y"), TEXT("DayButton"));
+		IhSlot::H(Row, DayButton, FMargin(4.f, 0.f, 0.f, 0.f));
 		Legend->SetContent(Row);
 		IhSlot::Pin(Root, Legend, BottomRight, FVector2D(1.f, 1.f), FVector2D(-Edge, -Edge));
 	}
