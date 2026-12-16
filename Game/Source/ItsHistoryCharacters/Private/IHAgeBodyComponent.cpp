@@ -5,9 +5,12 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkinnedAsset.h"
 #include "HAL/IConsoleManager.h"
+#include "Engine/World.h"
 #include "IHCharacter.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "MaterialTypes.h"
+#include "ReferenceSkeleton.h"
 
 THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryCharacters/BodyProportions.h"
@@ -61,9 +64,11 @@ void UIHAgeBodyComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 
 	AIHCharacter* Owner = Cast<AIHCharacter>(GetOwner());
 	USkeletalMeshComponent* Body = Owner ? Owner->GetMesh() : nullptr;
-	const FIHCharacterLook& Look = Owner ? Owner->GetLook() : FIHCharacterLook();
+	const bool bLookValid = Owner && Owner->GetLook().bValid;
 	const float Age = Owner ? Owner->GetPersonView().AgeYears : kAdultAge;
-	const bool bWant = IsEnabledByCVar() && Body && Body->GetSkinnedAsset() && Look.bValid && Age < kAdultAge;
+	// A leader-pose follower has no pose of its own to copy (Animation's leader-pose fallback).
+	const bool bFollower = Body && Body->LeaderPoseComponent.IsValid();
+	const bool bWant = IsEnabledByCVar() && Body && Body->GetSkinnedAsset() && !bFollower && bLookValid && Age < kAdultAge;
 	if (!bWant)
 	{
 		if (Shaped) Teardown();
@@ -71,9 +76,19 @@ void UIHAgeBodyComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 	// The body changed under us (Animation rebuilt it, or a new mesh): start again.
 	if (Shaped && (Source != Body || SourceAsset.Get() != Body->GetSkinnedAsset())) Teardown();
-	if (!Shaped && !Build(Body)) return;
+	if (!Shaped)
+	{
+		const UWorld* World = GetWorld();
+		const double Now = World ? World->GetTimeSeconds() : 0.0;
+		if (Now < RetryAfter) return;
+		if (!Build(Body))
+		{
+			RetryAfter = Now + 5.0;
+			return;
+		}
+	}
 	Shape(Age);
-	ApplyTint();
+	if (Shaped) ApplyTint();
 }
 
 bool UIHAgeBodyComponent::Build(USkeletalMeshComponent* Body)
@@ -117,6 +132,15 @@ bool UIHAgeBodyComponent::Build(USkeletalMeshComponent* Body)
 		return false;
 	}
 
+	// Leg length the leg factor shortens (one side; both sides match).
+	RefLegCm = 0.f;
+	const TArray<FTransform>& Ref = Asset->GetRefSkeleton().GetRefBonePose();
+	for (const TCHAR* Seg : { TEXT("calf_l"), TEXT("foot_l") })
+	{
+		const int32 Index = P->GetBoneIndex(FName(Seg));
+		if (Ref.IsValidIndex(Index)) RefLegCm += Ref[Index].GetTranslation().Size();
+	}
+
 	Shaped = P;
 	Source = Body;
 	SourceAsset = Asset;
@@ -134,6 +158,19 @@ void UIHAgeBodyComponent::Shape(float AgeYears)
 	const ihc::BodyProportions B = ihc::bodyProportionsFor(AgeYears);
 	Trunk = B.trunk; Leg = B.leg; Arm = B.arm; Shoulder = B.shoulder; Head = B.head; Hand = B.hand;
 
+	if (Source->GetBoneSpaceTransforms().Num() != Shaped->BoneSpaceTransforms.Num())
+	{
+		if (!bWarnedMismatch)
+		{
+			bWarnedMismatch = true;
+			UE_LOG(LogIHAgeBody, Warning, TEXT("ih.chr.agebody: %s pose has %d bones, the copy %d; not shaping (retry in 5 s)."),
+				*GetNameSafe(GetOwner()), Source->GetBoneSpaceTransforms().Num(), Shaped->BoneSpaceTransforms.Num());
+		}
+		Teardown();   // nothing safe to copy; Build retries in a few seconds
+		const UWorld* World = GetWorld();
+		RetryAfter = (World ? World->GetTimeSeconds() : 0.0) + 5.0;
+		return;
+	}
 	Shaped->CopyPoseFromSkeletalComponent(Source);
 	TArray<FTransform>& Local = Shaped->BoneSpaceTransforms;
 	for (const FJoint& J : Joints)
@@ -144,6 +181,8 @@ void UIHAgeBodyComponent::Shape(float AgeYears)
 		else T.SetTranslation(T.GetTranslation() * *J.Factor);
 	}
 	Shaped->RefreshBoneTransforms();
+	// Shorter legs: lower the shaped body so the feet stay on the ground.
+	Shaped->SetRelativeLocation(FVector(0.f, 0.f, -(1.f - Leg) * RefLegCm));
 }
 
 void UIHAgeBodyComponent::ApplyTint()
@@ -166,13 +205,13 @@ void UIHAgeBodyComponent::ApplyTint()
 
 void UIHAgeBodyComponent::Teardown()
 {
-	if (Source)
+	if (IsValid(Source))
 	{
 		Source->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption(OldTickOption);
 		Source->SetVisibility(bSourceWasVisible, false);
 		RemoveTickPrerequisiteComponent(Source);
 	}
-	if (Shaped)
+	if (IsValid(Shaped))
 	{
 		Shaped->DestroyComponent();
 	}

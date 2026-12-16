@@ -8,7 +8,9 @@
 // Motion Matching body from ItsHistoryAnimation, or any body a Blueprint sets),
 // a visible UPoseableMeshComponent copies the body's animated pose every frame
 // after animation, scales the joints, and the original body is hidden (it keeps
-// animating). Adults (18+) use the body as is. With no skeletal mesh, no look,
+// animating). The body is lowered by the leg length it lost, so feet stay on
+// the ground. Adults (18+) use the body as is. A body that follows a leader
+// pose (no pose of its own to copy) is left alone. With no skeletal mesh, no look,
 // or cvar ih.chr.agebody 0, it does nothing and gives the body back.
 // Cook-safe: no asset references at all.
 #pragma once
@@ -57,4 +59,10 @@ private:
 	struct FJoint { int32 Index; float* Factor; bool bScale; };
 	TArray<FJoint> Joints;
 	float Trunk = 1.f, Leg = 1.f, Arm = 1.f, Shoulder = 1.f, Head = 1.f, Hand = 1.f;
+	// Reference length of the shortened leg segments (calf_l + foot_l local
+	// translations): shorter legs lower the body by (1 - Leg) * this, so feet stay down.
+	float RefLegCm = 0.f;
+	// After a failed Build or an unsafe copy, wait before trying again (no per-frame churn).
+	double RetryAfter = 0.0;
+	bool bWarnedMismatch = false;
 };

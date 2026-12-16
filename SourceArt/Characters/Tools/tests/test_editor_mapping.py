@@ -516,6 +516,13 @@ class Portraits(unittest.TestCase):
         self.assertEqual(P.person_box(parts[2:3], rig)[2], ["Root"])
         self.assertIsNone(P.person_box(parts[3:], rig))
 
+    def test_actor_box_cut_to_the_person(self):
+        origin, extent, used = P.actor_box((0.0, 5.0, 50069.0), (45.0, 18.0, 50069.0), 100000.0)
+        self.assertEqual(used, ["actor-cut"])
+        self.assertAlmostEqual(origin[2] - extent[2], 100000.0)
+        self.assertAlmostEqual(origin[2] + extent[2], 100138.0)
+        self.assertEqual(P.actor_box((0, 0, 100080.0), (30, 30, 80.0), 100000.0)[2], ["actor"])
+
     def test_low_memory_shots(self):
         self.assertEqual(P.shot_size("body"), (864, 1296))
         w, h = P.shot_size("body", 0.75)

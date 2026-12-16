@@ -205,6 +205,19 @@ def person_box(parts, rig_z, near=1000.0, max_half=400.0):
     return origin, extent, [p[0] for p in use]
 
 
+def actor_box(origin, extent, rig_z, max_half=400.0):
+    """The actor's own bounds, cut to the person when they also reach a part
+    left at the world origin (PC, 16 Dec: z 0..rig+height): keep the top and
+    stand the person on the rig."""
+    if extent[2] <= max_half:
+        return origin, extent, ["actor"]
+    top = origin[2] + extent[2]
+    bottom = max(rig_z, top - 2.0 * max_half)
+    half = max(1.0, (top - bottom) / 2.0)
+    return ((origin[0], origin[1], bottom + half), (min(extent[0], 60.0), min(extent[1], 60.0), half),
+            ["actor-cut"])
+
+
 def out_dir():
     base = os.environ.get("ITH_RUNNER_OUT")
     d = os.path.join(base, "Characters", "portraits") if base else os.path.join(C.SAVED_DIR, "portraits")
@@ -529,13 +542,16 @@ class Job:
         except Exception as exc:  # noqa: BLE001
             C.warn("components: %s" % exc)
             comps = []
+        errors = []
         for c in comps:
-            try:
-                b = c.bounds
-                o, e = b.origin, b.box_extent
+            try:   # PrimitiveComponent.bounds isn't exposed to Python (PC, 16 Dec): use the Kismet call
+                o, e, _radius = unreal.SystemLibrary.get_component_bounds(c)
                 parts.append((c.get_name(), (o.x, o.y, o.z), (e.x, e.y, e.z)))
-            except Exception:  # noqa: BLE001
-                continue
+            except Exception as exc:  # noqa: BLE001
+                errors.append(str(exc))
+        if errors and self.results and "partErrors" not in self.results[-1]:
+            self.results[-1]["partErrors"] = errors[:5]
+            C.warn("component bounds: %d of %d failed, e.g. %s" % (len(errors), len(comps), errors[0]))
         if self.results and "parts" not in self.results[-1]:
             self.results[-1]["parts"] = [[n, list(o), list(e)] for n, o, e in parts]
             for n, o, e in parts:
@@ -543,7 +559,7 @@ class Job:
         box = person_box(parts, RIG_Z)
         if box is None:   # last resort: the actor's own bounds
             o, e = self.actor.get_actor_bounds(False)
-            box = ((o.x, o.y, o.z), (e.x, e.y, e.z), ["actor"])
+            box = actor_box((o.x, o.y, o.z), (e.x, e.y, e.z), RIG_Z)
         return box
 
     # -- tick ---------------------------------------------------------------
