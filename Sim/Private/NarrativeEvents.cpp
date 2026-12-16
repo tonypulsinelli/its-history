@@ -90,14 +90,14 @@ double ledgerField(const LedgerTotals& l, const std::string& f, bool& ok) {
 }
 
 bool knownValue(const std::string& v) {
-  if (v == "soul.previous.headstone.legible") return true;
+  if (v == "soul.previous.headstone.legible" || v == "soul.previous.will.legible" || v == "soul.lastCausalRule") return true;
   {
     // "<role>.memoryOf(soul.previous).impression|strength|hops": what someone holds of your last life.
     const size_t at = v.find(".memoryOf(soul.previous).");
     if (at != std::string::npos) {
       const std::string who = v.substr(0, at), field = v.substr(at + 25);
       return (who == "self" || who == "other" || who == "partner" || who == "mother" || who == "father") &&
-             (field == "impression" || field == "strength" || field == "hops");
+             (field == "impression" || field == "strength" || field == "hops" || field == "wrong");
     }
   }
   static const char* roots[] = {"self.", "other.", "partner.", "mother.", "father."};
@@ -123,7 +123,8 @@ bool knownValue(const std::string& v) {
   if (v == "soul.lives" || v == "school.open" || v == "town_hall.open" || v == "cause") return true;
   if (v == "soul.pastFactsAboutLiving") return true;
   static const char* extras[] = {"soul.livingPastFacts", "soul.rebirthChoiceUnlocked", "soul.lastBirthChosen",
-                                 "soul.homes.lost", "soul.loopStreak", "soul.loopsFired.count", "soul.life.omensMet",
+                                 "soul.homes.lost", "soul.homes.standingElsewhere", "soul.pastHeadstones.legible",
+                                 "soul.loopStreak", "soul.loopsFired.count", "soul.life.omensMet",
                                  "town.population", "record.kind", "record.author", "record.subject",
                                  "record.defaced", "record.mentionsPastSelf", "record.subject.yearsSinceBirth",
                                  "record.subject.birthdayToday", "record.subject.birthdayThisSeason", "story.subject", "story.tellerIsSubjectsChild",
@@ -261,6 +262,24 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
     if (s == "other in self.grandchildren") return special("otherIsGrandchild", 0);
     if (s == "self.household.home in soul.homes") return special("homeAgain", 0);
     if (s == "other != self.partner") return special("otherNotPartner", 0);
+    if (s == "record.addressedSoul == soul") return special("recordToMe", 0);
+    if (s == "today >= record.deliverOn") return special("recordDue", 0);
+    {
+      // "soul.previous.will.has(<clause id>, <role>)": your last life's will has that clause for them.
+      const std::string head = "soul.previous.will.has(";
+      if (s.compare(0, head.size(), head) == 0 && s.back() == ')') {
+        const std::string body = s.substr(head.size(), s.size() - head.size() - 1);
+        const size_t comma = body.find(',');
+        if (comma == std::string::npos) return false;
+        const std::string clause = unquote(trim(body.substr(0, comma))), role = trim(body.substr(comma + 1));
+        if (clause.empty() || (role != "self" && role != "other" && role != "partner" && role != "mother" && role != "father"))
+          return false;
+        special("previousWillHas", 0);
+        c.rhsPath = clause;
+        c.list = {role};
+        return true;
+      }
+    }
     if (s == "other == self.partner") return special("otherIsPartner", 0);
     static const char* stages[] = {"Pristine", "Worn", "Shabby", "Derelict", "Ruin", "EmptyLot"};
     const std::string homeStage = "building(self.household.home).stage == ";
@@ -444,7 +463,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
       RecordKind k;
       return (c.op == "==" || c.op == "!=") && recordKindFrom(c.rhsPath, k) && (c.rhsPath = toString(k), true);
     }
-    const bool stringy = c.lhs == "cause" ||
+    const bool stringy = c.lhs == "cause" || c.lhs == "soul.lastCausalRule" ||
                          (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
     return stringy && (c.op == "==" || c.op == "!=");
   }
@@ -586,6 +605,12 @@ PersonId roleOf(const World& w, const Scene& sc, const std::string& role) {
 // Numeric value of a path; `ok` false if it can't be resolved in this scene.
 double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) {
   ok = true;
+  if (v == "soul.previous.will.legible") {
+    const PersonId prev = previousSelf(w, soulOf(w, sc));
+    if (prev == kNone || w.person(prev).willRecord == kNone) return 0.0;
+    const Record& r = w.records[size_t(w.person(prev).willRecord)];
+    return !r.destroyed && r.condition >= w.cfg.knowledge.recordLegibleBelowCondition ? 1.0 : 0.0;
+  }
   if (v == "soul.previous.headstone.legible") {
     const PersonId prev = previousSelf(w, soulOf(w, sc));
     if (prev == kNone || w.person(prev).headstone == kNone) return 0.0;
@@ -600,8 +625,13 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
       const std::string field = v.substr(at + 25);
       if (who != kNone && prev != kNone)
         for (const Memory& m : w.person(who).memories)
-          if (m.subject == prev)
+          if (m.subject == prev) {
+            if (field == "wrong") { // as PlayerApi::tellStory judges a story: the feeling contradicts the truth
+              const double truth = w.reputation(prev);
+              return (m.impression >= 0) != (truth >= 0) && std::fabs(m.impression - truth) > 0.5 ? 1.0 : 0.0;
+            }
             return field == "strength" ? m.strength : field == "hops" ? double(m.hops) : m.impression;
+          }
       ok = false; // no memory of your last life: the condition can't hold
       return 0.0;
     }
@@ -636,6 +666,25 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
     if (v == "soul.life.omensMet") {
       int n = 0;
       for (const auto& o : soul.omens) n += o.met ? 1 : 0;
+      return double(n);
+    }
+    if (v == "soul.homes.standingElsewhere") {
+      // Houses past selves lived in, still the same house and standing, that you don't live in now.
+      const BuildingId mine = homeOf(w, sc.self);
+      std::vector<BuildingId> seen;
+      for (const HomeRef& h : soul.homes) {
+        const Building& b = w.building(h.building);
+        if (!isPastSelfOf(w, s, h.incarnation) || h.generation != b.generation || h.building == mine) continue;
+        if (stageOf(w, b) == BuildingStage::EmptyLot) continue;
+        if (std::find(seen.begin(), seen.end(), h.building) == seen.end()) seen.push_back(h.building);
+      }
+      return double(seen.size());
+    }
+    if (v == "soul.pastHeadstones.legible") {
+      int n = 0;
+      for (const Record& r : w.records)
+        n += r.kind == RecordKind::Headstone && !r.destroyed && isPastSelfOf(w, s, r.subject) &&
+             r.condition >= w.cfg.knowledge.recordLegibleBelowCondition;
       return double(n);
     }
     if (v == "soul.homes.lost") {
@@ -820,6 +869,10 @@ std::string stringOf(const World& w, const Scene& sc, const std::string& v) {
   if (v == "record.kind")
     return sc.ctx && sc.ctx->record != kNone ? std::string(toString(w.records[size_t(sc.ctx->record)].kind)) : std::string();
   if (v == "cause") return sc.self != kNone ? w.person(sc.self).causeOfDeath : std::string();
+  if (v == "soul.lastCausalRule") {
+    const SoulId s = soulOf(w, sc);
+    return s != kNone ? w.soul(s).lastCausalRule : std::string();
+  }
   if (v.size() > 10 && v.compare(v.size() - 10, 10, ".deathKind") == 0) {
     const PersonId id = roleOf(w, sc, v.substr(0, v.size() - 10));
     return id != kNone ? toString(w.person(id).deathKind) : std::string();
@@ -933,6 +986,17 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       } else if (k == "workplaceIs") {
         const PersonId who = roleOf(w, sc, c.list.empty() ? std::string() : c.list[0]);
         r = who != kNone && w.person(who).workplace != kNone && w.building(w.person(who).workplace).name == c.rhsPath;
+      } else if (k == "recordToMe" || k == "recordDue") {
+        if (sc.ctx && sc.ctx->record != kNone) {
+          const Record& rec = w.records[size_t(sc.ctx->record)];
+          r = k == "recordDue" ? rec.deliverOn != kNone && w.today >= rec.deliverOn
+                               : rec.addressedSoul != kNone && rec.addressedSoul == soulOf(w, sc);
+        }
+      } else if (k == "previousWillHas") {
+        const PersonId prev = previousSelf(w, soulOf(w, sc));
+        const PersonId who = roleOf(w, sc, c.list[0]);
+        if (prev != kNone && who != kNone)
+          for (const WillClause& wc : w.person(prev).will) r = r || (wc.id == c.rhsPath && wc.beneficiary == who);
       } else if (k == "homeOnStreet") {
         const BuildingId h = homeOf(w, roleOf(w, sc, c.list[0]));
         if (h != kNone)
@@ -963,7 +1027,7 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       break;
     }
     case EventCond::Compare: {
-      const bool stringy = c.lhs == "cause" || c.lhs == "record.kind" || (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
+      const bool stringy = c.lhs == "cause" || c.lhs == "record.kind" || c.lhs == "soul.lastCausalRule" || (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
       if (stringy) {
         const std::string a = stringOf(w, sc, c.lhs);
         r = c.op == "==" ? a == c.rhsPath : c.op == "!=" ? a != c.rhsPath : false;
@@ -1005,6 +1069,9 @@ bool castUnderstood(const std::string& d) {
     return true;
   if (d.find("grandchild of") != std::string::npos || d.find("former partner") != std::string::npos)
     return false; // someone else's grandchild, someone else's ex: not castable yet
+  if (d.find("holding a memory of a past incarnation") != std::string::npos || d.find("archivist") != std::string::npos ||
+      d.find("current occupant") != std::string::npos)
+    return true;
   static const char* keys[] = { "late partner", "partner", "spouse", "classmate", "neighbor", "enemy", "friend", "crush",
                                "someone you like", "coworker", "newborn sibling", "the deceased", "customer",
                                "clerk", "single adult", "new neighbor", "teenager"};
@@ -1051,6 +1118,56 @@ PersonId castOther(World& w, PersonId self, const std::string& d) {
         if (w.person(g).present()) pool.push_back(g);
     if (pool.empty()) return kNone;
     return pool[size_t(w.rng.range(0, int(pool.size()) - 1))];
+  }
+  if (d.find("holding a memory of a past incarnation") != std::string::npos) {
+    // Someone about town who remembers your last life (knew you, or was told).
+    const PersonId prev = previousSelf(w, me.soul);
+    if (prev == kNone) return kNone;
+    std::vector<PersonId> pool;
+    for (PersonId id : w.living) {
+      if (id == self || !w.person(id).present()) continue;
+      for (const Memory& m : w.person(id).memories)
+        if (m.subject == prev) {
+          pool.push_back(id);
+          break;
+        }
+    }
+    if (pool.empty()) return kNone;
+    return pool[size_t(w.rng.range(0, int(pool.size()) - 1))];
+  }
+  if (d.find("current occupant") != std::string::npos) {
+    // Someone grown living in a house a past self lived in (the same house, still standing).
+    std::vector<PersonId> pool;
+    if (me.soul != kNone) {
+      const BuildingId mine = homeOf(w, self);
+      for (const HomeRef& h : w.soul(me.soul).homes) {
+        const Building& b = w.building(h.building);
+        if (!isPastSelfOf(w, me.soul, h.incarnation) || h.generation != b.generation || h.building == mine) continue;
+        if (b.occupant == kNone) continue;
+        for (PersonId m : w.household(b.occupant).members)
+          if (m != self && w.person(m).present() && w.person(m).ageYears(w.today) >= w.cfg.population.adultAge &&
+              std::find(pool.begin(), pool.end(), m) == pool.end())
+            pool.push_back(m);
+      }
+    }
+    if (pool.empty()) return kNone;
+    std::sort(pool.begin(), pool.end());
+    return pool[size_t(w.rng.range(0, int(pool.size()) - 1))];
+  }
+  if (d.find("archivist") != std::string::npos) {
+    // Whoever keeps the town's papers: someone at the newspaper, else the eldest grown-up in town.
+    PersonId best = kNone;
+    for (PersonId id : w.living) {
+      const Person& p = w.person(id);
+      if (id == self || !p.present() || p.ageYears(w.today) < w.cfg.population.adultAge) continue;
+      const bool paper = p.workplace != kNone && w.building(p.workplace).name == w.cfg.legacy.newspaperWorkplace;
+      const bool bestPaper = best != kNone && w.person(best).workplace != kNone &&
+                             w.building(w.person(best).workplace).name == w.cfg.legacy.newspaperWorkplace;
+      if (best == kNone || (paper && !bestPaper) ||
+          (paper == bestPaper && p.birthDay < w.person(best).birthDay))
+        best = id;
+    }
+    return best;
   }
   if (d.find("new neighbor") != std::string::npos) {
     // Someone grown from a household that moved in next door lately; a child if that's all there is.
@@ -1131,6 +1248,15 @@ FactKind factKindFrom(const std::string& s, bool& ok) {
 }
 
 bool recordKindFrom(const std::string& s, RecordKind& out) {
+  // The enum's own names first ("DeadLetter"), then the display words ("sealed letter").
+  static const char* ids[] = {"BirthRecord", "DeathRecord", "MarriageRecord", "Deed", "Newspaper", "Diary",
+                              "Letter",      "DeadLetter",  "Headstone",      "Almanac", "Will"};
+  static_assert(sizeof(ids) / sizeof(ids[0]) == size_t(RecordKind::Will) + 1, "one id per RecordKind");
+  for (int k = 0; k <= int(RecordKind::Will); ++k)
+    if (s == ids[k]) {
+      out = RecordKind(k);
+      return true;
+    }
   for (int k = 0; k <= int(RecordKind::Will); ++k) {
     std::string name = toString(RecordKind(k));
     std::string want = s;
@@ -1262,7 +1388,7 @@ int npcChoice(World& w, PersonId self, const std::vector<const LifeEventChoice*>
   return w.rng.weighted(weights);
 }
 
-void fire(World& w, const LifeEventDef& ev, PersonId self, PersonId other, bool atDeath) {
+void fire(World& w, const LifeEventDef& ev, PersonId self, PersonId other, bool atDeath, PersonId teller = kNone) {
   LifeEventReport rep;
   rep.eventId = ev.id;
   rep.subject = self;
@@ -1271,6 +1397,7 @@ void fire(World& w, const LifeEventDef& ev, PersonId self, PersonId other, bool 
   TextCtx ctx;
   ctx.subject = self;
   ctx.other = other;
+  ctx.teller = teller;
   std::string text;
   if (ev.text && ev.text->type == JVal::Str) text = ev.text->str;
   else if (ev.text && ev.text->type == JVal::Arr && !ev.text->arr.empty()) {
@@ -1343,27 +1470,41 @@ bool eligible(const World& w, const LifeEventDef& ev, PersonId self, const std::
   return true;
 }
 
-// Picks and fires one event for `self` among those that are eligible now.
-bool rollOne(World& w, PersonId self, const std::string& stage, bool atDeath) {
+// Who {other} and {teller} are for `ev`; false if a cast finds nobody.
+bool castFor(World& w, const LifeEventDef& ev, PersonId self, PersonId& other, PersonId& teller) {
+  other = teller = kNone;
+  if (!ev.castTeller.empty()) {
+    teller = castOther(w, self, ev.castTeller);
+    if (teller == kNone) return false;
+  }
+  if (!ev.castOther.empty()) {
+    other = ev.castOther == "the teller" ? teller : castOther(w, self, ev.castOther);
+    if (other == kNone) return false;
+  }
+  return true;
+}
+
+// Picks and fires one event for `self` among those eligible now. With `ctx`, only
+// events that need a record in hand; without, only those that don't.
+bool rollOne(World& w, PersonId self, const std::string& stage, bool atDeath, const HookCtx* ctx = nullptr) {
   const NarrativeBank& bank = *w.narrative;
   std::vector<const LifeEventDef*> cands;
-  std::vector<PersonId> others;
+  std::vector<PersonId> others, tellers;
   std::vector<double> weights;
   for (const auto& ev : bank.events) {
+    if (ev.needsRecord != (ctx != nullptr)) continue;
     if (!eligible(w, ev, self, stage)) continue;
-    PersonId other = kNone;
-    if (!ev.castOther.empty()) {
-      other = castOther(w, self, ev.castOther);
-      if (other == kNone) continue;
-    }
-    if (!allHold(w, Scene{self, other}, ev.when)) continue;
+    PersonId other = kNone, teller = kNone;
+    if (!castFor(w, ev, self, other, teller)) continue;
+    if (!allHold(w, Scene{self, other, ctx}, ev.when)) continue;
     cands.push_back(&ev);
     others.push_back(other);
+    tellers.push_back(teller);
     weights.push_back(std::max(0.0, ev.weight));
   }
   const int pick = w.rng.weighted(weights);
   if (pick < 0) return false;
-  fire(w, *cands[size_t(pick)], self, others[size_t(pick)], atDeath);
+  fire(w, *cands[size_t(pick)], self, others[size_t(pick)], atDeath, tellers[size_t(pick)]);
   return true;
 }
 
@@ -1443,19 +1584,20 @@ bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfi
           d.live = false;
         } else {
           d.when.push_back(ec);
+          if (c.str.find("record.") != std::string::npos) d.needsRecord = true;
         }
       }
     if (const JVal* cast = trig ? trig->get("cast") : nullptr) {
       if (const JVal* o = cast->get("other")) {
         d.castOther = o->str;
-        if (!castUnderstood(d.castOther) && d.live) {
+        if (!(d.castOther == "the teller" && cast->get("teller")) && !castUnderstood(d.castOther) && d.live) {
           d.live = false;
           d.notLiveWhy = "cast: " + d.castOther;
         }
       }
       if (const JVal* t = cast->get("teller")) {
         d.castTeller = t->str;
-        if (d.live) {
+        if (!castUnderstood(d.castTeller) && d.live) {
           d.live = false;
           d.notLiveWhy = "cast teller: " + d.castTeller;
         }
@@ -1467,7 +1609,8 @@ bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfi
         if (ec.lhs.compare(0, 6, "other.") == 0 || opinionNamesOther(ec.lhs) || ec.lhs == "otherWasPreviousPartner" ||
             ec.lhs == "otherIsGrandchild" || ec.lhs == "otherNotPartner" || ec.lhs == "otherIsPartner" ||
             ec.lhs == "otherDiedWithin" || ec.lhs == "otherMovedInWithin" ||
-            ((ec.lhs == "workplaceIs" || ec.lhs == "homeOnStreet") && !ec.list.empty() && ec.list[0] == "other") ||
+            ((ec.lhs == "workplaceIs" || ec.lhs == "homeOnStreet" || ec.lhs == "previousWillHas") && !ec.list.empty() &&
+             ec.list[0] == "other") ||
             (ec.kind == EventCond::InSet && ec.lhs == "other")) {
           d.live = false;
           d.notLiveWhy = "conditions on other, but no cast for other";
@@ -1648,6 +1791,11 @@ void weeklyLifeEvents(World& w) {
     if (!w.rng.chance(isPlayer ? nc.playerEventChancePerWeek : nc.eventChancePerWeek)) continue;
     rollOne(w, id, stageName(w.stageOf(w.person(id))), false);
   }
+}
+
+void recordLifeEvent(World& w, PersonId self, const HookCtx& ctx) {
+  if (!w.narrative || w.narrative->events.empty() || self == kNone || !w.person(self).present()) return;
+  rollOne(w, self, stageName(w.stageOf(w.person(self))), false, &ctx);
 }
 
 void deathLifeEvent(World& w, PersonId dead) {
