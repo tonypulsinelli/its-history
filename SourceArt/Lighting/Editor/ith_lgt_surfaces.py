@@ -54,7 +54,12 @@ def _custom(mat, code, inputs, x, y):
     node = MEL.create_material_expression(mat, unreal.MaterialExpressionCustom, x, y)
     node.set_editor_property("code", code)
     node.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT1)
-    node.set_editor_property("inputs", [unreal.CustomInput(input_name=n) for n in inputs])
+    pins = []
+    for n in inputs:  # UE 5.8: struct constructors take no keyword arguments
+        pin = unreal.CustomInput()
+        pin.set_editor_property("input_name", n)
+        pins.append(pin)
+    node.set_editor_property("inputs", pins)
     return node
 
 
