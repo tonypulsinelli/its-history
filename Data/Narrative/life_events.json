@@ -668,7 +668,8 @@
           "resultText": "The driver waves back. It's not clear who you were waving to. You decide it was the person in the back."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "needs_sim",
+      "note": "Fires every winter now; the funeral in the text is anyone's in town, not a recent death the sim checks."
     },
     {
       "id": "child_hamster_funeral",
@@ -1304,7 +1305,8 @@
           "resultText": "You fail, but the Kettle waves back and by dinner everyone knows you're a menace with nice manners."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "needs_sim",
+      "note": "'a clerk' casts any adult the character knows, standing in for a role (examiner, doctor) the sim does not have yet."
     },
     {
       "id": "teen_house_party",
@@ -1633,11 +1635,11 @@
       "ageRange": [18, 50],
       "status": "decided",
       "trigger": {
-        "when": ["fact.Birth in self.household within 14 days", "self.age >= 18"],
+        "when": ["fact.Birth with self as parent today"],
         "cast": { "other": "a clerk (the delivering nurse, a Bell if the family is present)" }
       },
       "weight": 10.0,
-      "cooldownYears": 1,
+      "cooldownYears": 0,
       "location": "clinic",
       "text": [
         "A baby, at the Falls Family Clinic, at four in the morning, delivered by a doctor who was supposed to be off this week.",
@@ -1665,7 +1667,7 @@
       ],
       "fact": { "factKind": "Birth", "significance": 0.2, "text": "{child} was born to {name}" },
       "simStatus": "partial",
-      "note": "Uses a 14-day window: the director rolls weekly, so a same-day condition almost never meets its roll."
+      "note": "Needs a parent-scoped window (SIM-09): a same-day condition rarely meets the weekly roll, and a household window would catch a parent's new baby."
     },
     {
       "id": "adult_divorce",
@@ -2991,7 +2993,8 @@
         }
       ],
       "fact": { "factKind": "Death", "significance": 0.45, "text": "{name} died of illness at the Falls Family Clinic" },
-      "simStatus": "partial"
+      "simStatus": "partial",
+      "note": "'a clerk' casts any adult the character knows, standing in for a role (examiner, doctor) the sim does not have yet."
     },
     {
       "id": "death_influenza",
@@ -3169,7 +3172,7 @@
       ],
       "fact": { "factKind": "Death", "significance": 0.6, "text": "{name} was killed in a car accident on Mill Road" },
       "simStatus": "partial",
-      "note": "When Person::killedBy is set the sim also writes 'died in an accident caused by' (Death, 0.6). This scene never names the culprit; gossip and stories do."
+      "note": "When Person::killedBy is set the sim also writes 'died in an accident caused by' (Death, 0.6). This scene never names the culprit; gossip and stories do. 'a friend' picks any friend, not the closest one, until the director can rank by affinity."
     },
     {
       "id": "death_fall",
@@ -3357,7 +3360,7 @@
       ],
       "fact": { "factKind": "Death", "significance": 0.7, "text": "{name} died in childbirth; the baby lived" },
       "simStatus": "partial",
-      "note": "Your Own Mother: the causal rule own_mother fires on this cause if the baby survives. No hint text here; let it land."
+      "note": "Your Own Mother: the causal rule own_mother fires on this cause if the baby survives. No hint text here; let it land. Cast is the partner only for now; a mother with no partner skips this moment until the director can fall back to nearest family."
     },
     {
       "id": "death_infant_illness",

@@ -141,12 +141,12 @@ wanted first.
 | 6 | **Town calendar and weddings**: Founders' Day, the Pike Derby, a wedding scheduled, attending someone's wedding | 4 | Medium |
 | 7 | **Household state**: a pet, parents away, a family moved in next door | 3 | Cheap to medium |
 | 8 | **Streets**: `self.household.home on <street>` | 2 | Cheap once streets are data |
-| 9 | **Weather**: a seeded storm (also wanted by rare events) | 1 | Medium |
+| 9 | **Weather and places in peril**: a seeded storm; someone drowning at the Quarry | 2 | Medium |
 | 10 | **Risk provenance**: "this death followed a player-chosen risk" | 1 | Cheap |
 
-Content-side notes for SIM-09: `adult_baby_born` now uses `fact.Birth in self.household within 14 days`
-(a same-day condition almost never meets the weekly roll) and still did not fire for the player
-in 12 test lives; worth a look. `elder_widowed` needs the late partner cast after `Person::partner`
+Content-side notes for SIM-09: `adult_baby_born` (`fact.Birth with self as parent today`) never fired for the player in 12 test lives,
+because a same-day condition rarely meets the weekly roll; it needs a parent-scoped window ("a child of
+self born within N days"). A household window would wrongly catch a parent's new baby. `elder_widowed` needs the late partner cast after `Person::partner`
 is cleared; `adult_courier_year_review` needs `self.workplace == newspaper`. Both are sim-side.
 
 ## Decided
