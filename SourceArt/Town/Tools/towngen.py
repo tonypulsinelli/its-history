@@ -779,9 +779,10 @@ def dump(doc):
 
 # --------------------------------------------------------------------------- renders
 
-def write_heightmap(gen, path, size=2017):
+def write_heightmap(gen, path, size=2017, origin=None):
+    """origin (metres) defaults to the plan's bounds min; tests pass a smaller window."""
     import struct
-    b0 = gen.plan["bounds"]["min"]
+    b0 = origin or gen.plan["bounds"]["min"]
     lo, hi = -20.0, 60.0  # metres above Wren Street mapped onto 0..65535
     rows = []
     clamped = 0

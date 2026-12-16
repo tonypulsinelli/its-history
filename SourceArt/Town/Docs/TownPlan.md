@@ -21,7 +21,8 @@ the Sims-style camera. This page is the design; the data is in `Data/Town/`.
 Names are Narrative's (`Data/Narrative/town.json`). Anything the plan invents is marked
 `"proposal": true` for Narrative to rename or cut: Hollow Creek Road, Quarry Track,
 Rivoli Lane, Marrow's Walk, Hundred Steps, Founders' Green, Falls Overlook
-(Narrative approved these on 16 Dec and renamed the last two paths).
+(Narrative picked these on 16 Dec, including the two path names, and will add them to
+`town.json`; until then they keep `"proposal": true` here).
 
 ## Coordinates
 

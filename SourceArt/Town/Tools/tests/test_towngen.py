@@ -238,7 +238,8 @@ class TownGenTests(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "t.r16")
-            info = tg.write_heightmap(self.gen, path, size=127)
+            win = [-330, 280]  # river, Falls crest and bluff foot: height varies along both axes
+            info = tg.write_heightmap(self.gen, path, size=127, origin=win)
             self.assertEqual(os.path.getsize(path), 127 * 127 * 2)
             with open(os.path.join(d, "t.json"), encoding="utf-8") as f:
                 side = json.load(f)
@@ -249,12 +250,29 @@ class TownGenTests(unittest.TestCase):
             zero = round((0 - side["minZ_m"]) / (side["maxZ_m"] - side["minZ_m"]) * 65535)
             world = side["landscapeLocation_cm"][2] + (zero - 32768) / 128.0 * side["landscapeScale"][2]
             self.assertAlmostEqual(world, 0.0, delta=1.0)
-            b0 = self.plan["bounds"]["min"]
+            b0 = win
             self.assertEqual(side["landscapeLocation_cm"][:2], [b0[0] * 100, b0[1] * 100])
+            # Little-endian, row 0 = min Y, 1 m per vertex: decode samples and compare to the terrain.
+            import struct
+            with open(path, "rb") as f:
+                raw = f.read()
+
+            def z_at(i, j):
+                v = struct.unpack_from("<H", raw, 2 * (j * 127 + i))[0]
+                return side["minZ_m"] + v / 65535 * (side["maxZ_m"] - side["minZ_m"])
+            samples = ((0, 0), (40, 10), (10, 40), (60, 70), (120, 30))
+            self.assertGreater(len({round(z_at(i, j), 1) for i, j in samples}), 3, "window must not be flat")
+            for i, j in samples:
+                want = min(max(self.gen.terrain.height((b0[0] + i, b0[1] + j)), side["minZ_m"]), side["maxZ_m"])
+                self.assertAlmostEqual(z_at(i, j), want, delta=0.01)
 
     def test_terrain_script_imports_without_unreal(self):
+        saved = list(sys.path)
         sys.path.insert(0, os.path.join(ROOT, "SourceArt", "Town", "Editor"))
-        import ith_town_terrain as tt
+        try:
+            import ith_town_terrain as tt
+        finally:
+            sys.path[:] = saved
         self.assertEqual(tt.LEVEL, "/Game/ItsHistory/Town/Levels/L_Town_Terrain")
         self.assertTrue(tt.LEVEL.startswith("/Game/ItsHistory/Town/"))
 

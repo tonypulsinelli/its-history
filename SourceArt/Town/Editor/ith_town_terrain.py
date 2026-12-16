@@ -1,6 +1,6 @@
 """ith_town_terrain -- build the Marrow Falls valley Landscape (Town studio, TWN-05).
 
-A game by Apoth/TP. Not yet proven on the PC: the first runner pass is the proof.
+A game by Apoth/TP. Proven on Tony's PC (UE 5.8.4) through the runner, 16 Dec 2026.
 
 What it does (safe to re-run; it only replaces its own level and actor):
   1. Writes SourceArt/Town/Generated/marrow_falls.r16 (+ .json) with towngen.py,
@@ -76,6 +76,11 @@ def ground_material():
 
 def open_level():
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    # Never switch away from someone's unsaved map in an interactive editor.
+    dirty = [str(p.get_name()) for p in unreal.EditorLoadingAndSavingUtils.get_dirty_map_packages()]
+    dirty = [d for d in dirty if not d.endswith("L_Town_Terrain")]
+    if dirty:
+        raise RuntimeError("unsaved maps open (%s); save or discard them, then re-run" % ", ".join(dirty))
     # A plain level (no World Partition): Slice streams it as a sublevel, or wraps it
     # in a Level Instance if its map is partitioned.
     if unreal.EditorAssetLibrary.does_asset_exist(LEVEL):
