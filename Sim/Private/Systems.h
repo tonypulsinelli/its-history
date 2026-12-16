@@ -97,7 +97,9 @@ void yearlyCareers(World& w);
 void yearlyRecognition(World& w);
 void checkExtinction(World& w);
 void onIncarnated(World& w, PersonId child);
-void onPlayerLifeEnded(World& w, PersonId dead);
+// `knewThem` = peopleWhoKnew(dead), counted before onDeathLegacy clears the
+// partner and household.
+void onPlayerLifeEnded(World& w, PersonId dead, int knewThem);
 bool isPastSelf(const World& w, SoulId s, PersonId p);
 bool livesInPastHome(const World& w, SoulId soul); // the incarnation lives in a home a past self had
 void drawOmens(World& w, PersonId child);

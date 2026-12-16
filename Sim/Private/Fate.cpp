@@ -220,11 +220,11 @@ void onIncarnated(World& w, PersonId child) {
   checkHomeAgain(w, p.soul);
 }
 
-void onPlayerLifeEnded(World& w, PersonId deadId) {
+void onPlayerLifeEnded(World& w, PersonId deadId, int knewThem) {
   const Person& dead = w.person(deadId);
   const SoulId sid = dead.soul;
   // Unmarked: an adult with no stone, and nobody left who really knew them (QA-21).
-  if (dead.ageYears(w.today) >= w.cfg.population.adultAge && dead.headstone == kNone && peopleWhoKnew(w, deadId) == 0)
+  if (dead.ageYears(w.today) >= w.cfg.population.adultAge && dead.headstone == kNone && knewThem == 0)
     grant(w, sid, "Unmarked");
   // Ordinary Life: old age, no enemies, no scandals.
   const Soul& s = w.soul(sid);

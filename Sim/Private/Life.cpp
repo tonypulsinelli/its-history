@@ -148,11 +148,12 @@ void kill(World& w, PersonId id, const std::string& cause, DeathKind kind) {
   w.thisYear.deaths++;
   w.stats.deaths++;
   formMemoriesOf(w, id);
+  const int knewThem = peopleWhoKnew(w, id); // before onDeathLegacy clears partner and household
   onDeathLegacy(w, id);
   if (w.person(id).soul != kNone) {
     deathLifeEvent(w, id); // a dying moment, from life_events.json if loaded
     achievementHook(w, "death", id, kNone);
-    onPlayerLifeEnded(w, id);
+    onPlayerLifeEnded(w, id, knewThem);
     onPlayerDeath(w, id);
   }
 }

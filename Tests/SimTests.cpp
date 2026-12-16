@@ -2235,4 +2235,23 @@ TEST_CASE(unmarked_needs_no_stone_and_nobody_who_really_knew_you) {
     CHECK(sys::peopleWhoKnew(f.w(), me) >= 1);
     CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
   }
+  {
+    SimConfig cfg;
+    cfg.legacy.unmarkedMinFamiliarity = 1.01; // only kin can count
+    cfg.legacy.headstoneUnknownChance = 0.0;
+    cfg.legacy.headstoneBaseChance = 0.0;
+    cfg.legacy.headstonePerMourner = 0.0;
+    cfg.legacy.headstoneWealthBonus = 0.0;
+    Fixture f(14, cfg); // a living partner knew them: not Unmarked
+    aloneInTheWorld(f);
+    const PersonId me = f.me().id;
+    const PersonId wife = f.findSingle(Sex::Female, 30, 90);
+    CHECK(wife != kNone);
+    if (wife == kNone) return;
+    f.w().person(me).partner = wife;
+    f.w().person(wife).partner = me;
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().person(me).headstone == kNone);
+    CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+  }
 }
