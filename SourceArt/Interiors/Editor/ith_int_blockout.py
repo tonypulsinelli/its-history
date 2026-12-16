@@ -54,6 +54,10 @@ ROW_CM = 900         # spacing between the ground floor and the upstairs layout
 FLOOR_Z = (40.0, 360.0)
 WALL_H = (300.0, 280.0)
 CUT_H = 35.0         # near walls in the cutaway
+HOUSE_X0, HOUSE_Y1 = -280.0, 380.0   # inner faces of House A's west and north outer walls
+WALL_GROUPS = {"curtains", "curtains_cafe", "picture", "picture_large", "poster", "wall_clock", "wall_phone",
+               "calendar", "cabinet_mirror"}
+SKY_CUBEMAP = "/Engine/MapTemplates/Sky/DaylightAmbientCubemap.DaylightAmbientCubemap"
 WALL_T = 12.0
 
 # Custom Primitive Data slots read by M_INT_Blockout.
@@ -179,8 +183,9 @@ def box_transform(p, size):
 
 def shell(rooms):
     """Floor slabs and cutaway walls per room: list of (kind, room, floor, loc, scale).
-    Far walls (north +Y, west -X) stand full height; near walls (south, east) are cut low,
-    as the camera looks from the south-east."""
+    Only the house's own far walls (outer north and west) stand full height; every other wall,
+    partitions included, is cut low, so a camera from the south-east sees into every room
+    (first PC run: full-height partitions hid the kitchen)."""
     out = []
     for r in rooms:
         fl = int(r["floor"])
@@ -188,15 +193,34 @@ def shell(rooms):
         cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
         fz = FLOOR_Z[fl]
         out.append(("floor", r, fl, (cx, cy, fz - 1.0), ((x1 - x0) / 100.0, (y1 - y0) / 100.0, 0.02)))
-        full, cut = WALL_H[fl], CUT_H
+        cut = CUT_H
+        north = WALL_H[fl] if y1 >= HOUSE_Y1 else cut
+        west = WALL_H[fl] if x0 <= HOUSE_X0 else cut
         for side, (lx, ly, sx, sy, height) in {
-            "n": (cx, y1 + WALL_T / 2, x1 - x0 + WALL_T, WALL_T, full),
-            "w": (x0 - WALL_T / 2, cy, WALL_T, y1 - y0 + WALL_T, full),
+            "n": (cx, y1 + WALL_T / 2, x1 - x0 + WALL_T, WALL_T, north),
+            "w": (x0 - WALL_T / 2, cy, WALL_T, y1 - y0 + WALL_T, west),
             "s": (cx, y0 - WALL_T / 2, x1 - x0 + WALL_T, WALL_T, cut),
             "e": (x1 + WALL_T / 2, cy, WALL_T, y1 - y0 + WALL_T, cut),
         }.items():
             out.append(("wall_" + side, r, fl, (lx, ly, fz + height / 2.0), (sx / 100.0, sy / 100.0, height / 100.0)))
     return out
+
+
+def on_cut_wall(p, room):
+    """Wall-hung things on a wall the cutaway lowered are hidden, as in a dollhouse view."""
+    if p["group"] not in WALL_GROUPS and p["kind"] != "clutter":
+        return False
+    if p["kind"] == "clutter" and p["z"] - FLOOR_Z[p["floor"]] < 40:
+        return False
+    x0, y0, x1, y1 = (float(room[k]) for k in ("x0", "y0", "x1", "y1"))
+    near = 16.0
+    if abs(p["y"] - y0) < near or abs(p["x"] - x1) < near:
+        return True
+    if abs(p["y"] - y1) < near and y1 < HOUSE_Y1:
+        return True
+    if abs(p["x"] - x0) < near and x0 > HOUSE_X0:
+        return True
+    return False
 
 
 def lamp_on(p, lights):
@@ -377,7 +401,12 @@ def build_look(b, li, look, rooms, sizes):
         palette = FLOOR_COLOUR if kind == "floor" else WALL_COLOUR
         b.shape(f"{look}_{r['id']}_{kind}", folder + "/Shell", False, (x + ox, y + oy, z), (0, 0, 0), scale,
                 aged(palette.get(r["kind"], "#C8B89A"), params), dust=params.get("Dust", 0.0) * 0.6)
+    by_id = {r["id"]: r for r in rooms}
+    hidden = 0
     for i, p in enumerate(data["placements"]):
+        if p["room"] in by_id and on_cut_wall(p, by_id[p["room"]]):
+            hidden += 1
+            continue
         size = sizes.get(p["prop"])
         if size is None:
             warn(f"{look}: unknown prop {p['prop']}")
@@ -394,7 +423,7 @@ def build_look(b, li, look, rooms, sizes):
             b.light(f"{look}_lamp_{i:03d}", folder + "/Lights", (loc[0] + ox, loc[1] + oy, z),
                     intensity=6.0 if p["group"] == "ceiling_light" else 3.0, radius=450.0)
             lit += 1
-    log(f"{look}: {len(data['placements'])} placements, {lit} lamps lit, params {params}")
+    log(f"{look}: {len(data['placements'])} placements ({hidden} on cut walls hidden), {lit} lamps lit, params {params}")
 
 
 def build_lighting():
@@ -403,7 +432,7 @@ def build_lighting():
                                         unreal.Rotator(roll=0, pitch=-38, yaw=-135))
     if sun is not None:
         sun.set_actor_label("INT_Sun")
-        sun.light_component.set_intensity(7.0)
+        sun.light_component.set_intensity(10.0)
         r, g, b = srgb("#FFE2B8")
         sun.light_component.set_light_color(unreal.LinearColor(r, g, b, 1.0))
         for prop in ("atmosphere_sun_light", "b_atmosphere_sun_light"):
@@ -421,10 +450,21 @@ def build_lighting():
         if a is not None:
             a.set_actor_label(label)
             if label == "INT_SkyLight":
+                # First PC run: shadows were pitch black. Use the engine's daylight cubemap so
+                # shade gets fill light even where the real-time sky capture doesn't update.
+                lc = a.light_component
+                cube = unreal.EditorAssetLibrary.load_asset(SKY_CUBEMAP)
                 try:
-                    a.light_component.set_editor_property("real_time_capture", True)
+                    if cube is not None:
+                        lc.set_editor_property("source_type", unreal.SkyLightSourceType.SLS_SPECIFIED_CUBEMAP)
+                        lc.set_editor_property("cubemap", cube)
+                    else:
+                        warn(f"{SKY_CUBEMAP} missing: real-time sky capture instead")
+                        lc.set_editor_property("real_time_capture", True)
+                    lc.set_intensity(1.5)
+                    lc.recapture_sky()
                 except Exception as ex:  # noqa: BLE001
-                    warn(f"sky light capture: {ex}")
+                    warn(f"sky light: {ex}")
     ground = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(
         unreal.StaticMeshActor, unreal.Vector(COLUMN_CM, ROW_CM / 2.0, -2.0))
     if ground is not None:
@@ -434,29 +474,41 @@ def build_lighting():
 
 
 def render(views, out_dir):
+    """One scene capture actor and render target per view (first PC run: reusing one gave
+    11 identical images), each captured twice so temporal effects settle, then exported."""
     os.makedirs(out_dir, exist_ok=True)
     world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
-    rt = unreal.RenderingLibrary.create_render_target2d(world, 1920, 1080, unreal.TextureRenderTargetFormat.RTF_RGBA8)
     actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
-    cap = actors.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(0, 0, 0))
-    comp = cap.capture_component2d
-    comp.set_editor_property("texture_target", rt)
-    comp.set_editor_property("capture_source", unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR)
-    comp.set_editor_property("capture_every_frame", False)
     shots = []
     for view in views:
         loc, rot = camera(view)
-        cap.set_actor_location_and_rotation(unreal.Vector(*loc), unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]),
-                                            False, False)
+        rt = unreal.RenderingLibrary.create_render_target2d(world, 1920, 1080,
+                                                            unreal.TextureRenderTargetFormat.RTF_RGBA8)
+        cap = actors.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(*loc),
+                                            unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]))
+        if cap is None or rt is None:
+            warn(f"{view[0]}: no capture actor or render target")
+            continue
+        comp = cap.capture_component2d
+        comp.set_editor_property("texture_target", rt)
+        comp.set_editor_property("capture_source", unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR)
+        comp.set_editor_property("capture_every_frame", False)
+        comp.set_editor_property("capture_on_movement", False)
         comp.set_editor_property("fov_angle", float(view[9]))
+        comp.set_world_location_and_rotation(unreal.Vector(*loc), unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]),
+                                             False, True)
+        got = comp.get_world_location()
+        if abs(got.x - loc[0]) > 1 or abs(got.y - loc[1]) > 1 or abs(got.z - loc[2]) > 1:
+            warn(f"{view[0]}: capture at {got}, wanted {loc}")
+        comp.capture_scene()
         comp.capture_scene()
         name = view[0] + ".png"
         unreal.RenderingLibrary.export_render_target(world, rt, out_dir, name)
         path = os.path.join(out_dir, name)
         shots.append(path)
-        print(f"ITH_INT_SHOT {view[0]} {path}")
-        log(f"ITH_INT_SHOT {view[0]} {path}")
-    actors.destroy_actor(cap)
+        print(f"ITH_INT_SHOT {view[0]} {path} cam {tuple(round(c) for c in loc)}")
+        log(f"ITH_INT_SHOT {view[0]} {path} cam {tuple(round(c) for c in loc)}")
+        actors.destroy_actor(cap)
     return shots
 
 

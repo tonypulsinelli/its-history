@@ -40,6 +40,20 @@ class BlockoutTests(unittest.TestCase):
         for kind, r, fl, loc, scale in parts:
             if kind in ("wall_s", "wall_e"):
                 self.assertAlmostEqual(scale[2], B.CUT_H / 100.0)
+        # partitions are cut too: only the house's outer north and west walls stand full height
+        full = [(kind, r["id"]) for kind, r, fl, loc, scale in parts if scale[2] > B.CUT_H / 100.0 + 0.01]
+        self.assertIn(("wall_w", "kitchen"), full)
+        self.assertNotIn(("wall_w", "living"), full)
+        self.assertNotIn(("wall_n", "dining"), full)
+
+    def test_wall_things_on_cut_walls_hide(self):
+        rooms = {r["id"]: r for r in B.read_csv("rooms.csv") if r["house"] == "house_a"}
+        curtain = {"group": "curtains", "kind": "furniture", "x": 278, "y": -50, "z": 40, "floor": 0, "room": "living"}
+        self.assertTrue(B.on_cut_wall(curtain, rooms["living"]))
+        clock = {"group": "wall_clock", "kind": "furniture", "x": -274, "y": -55, "z": 230, "floor": 0, "room": "dining"}
+        self.assertFalse(B.on_cut_wall(clock, rooms["dining"]))   # on the outer west wall
+        sofa = {"group": "sofa", "kind": "furniture", "x": 60, "y": 25, "z": 40, "floor": 0, "room": "living"}
+        self.assertFalse(B.on_cut_wall(sofa, rooms["living"]))
 
     def test_lamps_follow_lights(self):
         lamp = {"group": "ceiling_light", "prop": "ceiling_light_shade", "slot": "liv_light"}
