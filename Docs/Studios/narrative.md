@@ -119,12 +119,12 @@ or `needs_sim` with the precise need.
 | 3 | **Player verbs** for the 14 interactions marked `needs_sim` (talk, joke, argue, comfort, spread_rumor, introduce, apologize, reminisce, propose, break_up, ask_out, invite_home, threaten, forgive). `break_up` can wrap the internal `breakBond`. | The full social verb set |
 | 4 | **Places and presence**: `PlayerApi::visit(landmarkId)`, and the landmarks that aren't sim buildings (the Falls, St. Agnes, the Rivoli, the Undertow, Quarry Lake, the water tower, the mall, the Iron Bridge). | Most rare events and location-bound life events |
 | 5 | **Seasons and a seeded weather stream** (freezes, storms, floods), and town calendar events (Founders' Day, the Pike Derby, graduation). | Weather and festival events |
-| 6 | **Wills and epitaphs**: `writeWill`, `writeEpitaph` (elder), inheritance targeting. Already on the board as SIM-07. | Your Own Heir, self-chosen epitaphs |
+| 6 | **Wills and epitaphs**: `writeWill(clauses)`, `writeEpitaph` (elder), inheritance targeting, and a `Will` RecordKind read aloud at death. The text is ready: `legacy_templates.json` `templates.Will` (9 clause ids; `first_child_born_in_house` is the Your Own Heir clause, matching `simRule.requires.will`). On the board as SIM-07. | Your Own Heir, self-chosen epitaphs |
 | 7 | **Haunting**: weight rebirth into a sworn enemy's household (SIM-07); the Next of Kin loop also needs a `requiredCause` prefix match ("Killed by "). | Haunting, Next of Kin loop |
 | 8 | **Death kinds**: done on sim-core. `causeKeys` now selects by `Person::deathKind`, then by cause string. Your Own Mother stays a death in childbirth (`requiredDeathKind: "childbirth"`); widening it to any death on the birth day is a question with Tony. | Your Own Mother (implemented) |
 | 9 | **Founding family leans**: apply `town.json` `foundingFamilies[].lean` as small trait nudges when a founding household takes that surname. | Family character across generations |
 | 10 | **Streets as data**: the six street names are hard-coded in `Life.cpp`; Wren Street (the art boards' street) isn't one of them. | Wren Street houses |
-| 11 | **Achievement grants** for the 32 achievements marked `partial` (the data the check needs already exists). | Over half the achievement list |
+| 11 | **Achievement grants**: done (#48 runs the `grant` rules in `achievements.json`). | 38 rules live |
 
 ## Conditions the life-event director should add (ranked)
 
@@ -211,12 +211,12 @@ still meets up to 160 work days in a life, so keep growing decks toward about 20
 
 ## Decided
 
+- **"Came Up Laughing" (Marrow's Bet) stays** (Tony, decision card, 2026-12-16): dying at the Falls on a witnessed dare fixes the gap at 26 years. A dare is risk, never suicide; going over alone on purpose is not a dare.
 
 - **Signs are all or nothing** (Tony, 2026-12-16): meet every Sign in the Almanac to choose your next birth; fewer gives a random birth.
 
 ## Decisions waiting on Tony or Apoth
 
-- **"Came Up Laughing" (Marrow's Bet loop).** Dying at the Falls on a witnessed dare fixes the gap at 26 years. It rewards a deliberate fatal stunt, which sits close to the rule that suicide never pays off. Recommendation: keep it, because the sim already treats a dare as risk rather than suicide, but Tony or Apoth should say yes.
 
 - **A bar as a workplace.** The sim swapped its Tavern for a Diner (Lucky's).
   The Undertow is still in town as a landmark; whether bartending is a job is
