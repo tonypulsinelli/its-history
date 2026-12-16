@@ -1,0 +1,324 @@
+// Tests for character genetics, aging and wardrobe. No framework: each test is
+// a function; CHECK records failures and the run returns non-zero on any.
+#include "ItsHistoryCharacters/Appearance.h"
+#include "ItsHistoryCharacters/Genome.h"
+#include "ItsHistoryCharacters/MetaHuman.h"
+#include "ItsHistoryCharacters/Wardrobe.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+using namespace ihc;
+
+static int gFailures = 0;
+static int gChecks = 0;
+#define CHECK(cond)                                                                 \
+  do {                                                                              \
+    ++gChecks;                                                                      \
+    if (!(cond)) {                                                                  \
+      ++gFailures;                                                                  \
+      std::printf("  FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);                 \
+    }                                                                               \
+  } while (0)
+
+static std::string readFile(const std::string& path) {
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  return ss.str();
+}
+
+static Catalogue loadCatalogue() { return parseWardrobeCsv(readFile(std::string(IHC_DATA_DIR) + "/wardrobe.csv")); }
+
+static void testDeterminism() {
+  const Genome a = makeFounder(42);
+  const Genome b = makeFounder(42);
+  CHECK(fingerprint(a) == fingerprint(b));
+  CHECK(fingerprint(makeFounder(43)) != fingerprint(a));
+  const Genome c1 = inherit(a, makeFounder(7), 1001);
+  const Genome c2 = inherit(a, makeFounder(7), 1001);
+  CHECK(fingerprint(c1) == fingerprint(c2));
+  CHECK(a.valid() && c1.valid());
+  const Appearance x = resolve(c1, Sex::Female, 33.0);
+  const Appearance y = resolve(c2, Sex::Female, 33.0);
+  CHECK(x.heightCm == y.heightCm && toHex(x.hair) == toHex(y.hair));
+}
+
+static void testChildrenLandBetweenParents() {
+  const Genome mom = makeFounder(11, 0); // fair pool
+  const Genome dad = makeFounder(12, 2); // deep pool
+  const int n = 3000;
+  double worst = 0.0;
+  for (int t = 0; t < kTraitCount; ++t) {
+    double sum = 0.0;
+    for (int i = 0; i < n; ++i) sum += inherit(mom, dad, 5000u + uint64_t(i)).additive(Trait(t));
+    const double mid = 0.5 * (mom.additive(Trait(t)) + dad.additive(Trait(t)));
+    const double err = std::fabs(sum / n - mid);
+    if (err > worst) worst = err;
+  }
+  std::printf("  worst |child mean - midparent| = %.4f\n", worst);
+  CHECK(worst < 0.03);
+}
+
+static void testFamiliesResemble() {
+  double twins = 0, sibs = 0, parentChild = 0, grand = 0, strangers = 0;
+  int sharedPC = 0, sharedStr = 0;
+  const int families = 400;
+  for (int f = 0; f < families; ++f) {
+    const uint64_t s = 100000u + uint64_t(f) * 97u;
+    const Genome gm = makeFounder(s + 1), gf = makeFounder(s + 2);
+    const Genome mom = inherit(gm, gf, s + 3);
+    const Genome dad = makeFounder(s + 4);
+    const Genome kid1 = inherit(mom, dad, s + 5);
+    const Genome kid2 = inherit(mom, dad, s + 6);
+    const Genome twin = identicalTwin(kid1, s + 7);
+    const Genome stranger = makeFounder(s + 8);
+    twins += resemblance(kid1, twin);
+    sibs += resemblance(kid1, kid2);
+    parentChild += resemblance(mom, kid1);
+    grand += resemblance(gm, kid1);
+    strangers += resemblance(kid1, stranger);
+    sharedPC += int(sharedFeatures(mom, kid1).size());
+    sharedStr += int(sharedFeatures(stranger, kid1).size());
+  }
+  twins /= families; sibs /= families; parentChild /= families; grand /= families; strangers /= families;
+  std::printf("  resemblance: twins %.3f siblings %.3f parent-child %.3f grandparent %.3f strangers %.3f\n", twins, sibs,
+              parentChild, grand, strangers);
+  std::printf("  remarked features per pair: parent-child %.2f strangers %.2f\n", double(sharedPC) / families,
+              double(sharedStr) / families);
+  CHECK(twins > 0.99);
+  CHECK(sibs > strangers + 0.06);
+  CHECK(parentChild > strangers + 0.06);
+  CHECK(grand > strangers + 0.02);
+  CHECK(parentChild > grand);
+  CHECK(sharedPC > 2 * sharedStr);
+}
+
+static void testRecessiveSkipsAGeneration() {
+  // Find two carriers of the gap tooth (one copy, not expressed).
+  Genome carrierA, carrierB;
+  bool haveA = false, haveB = false;
+  for (uint64_t s = 1; s < 5000 && !(haveA && haveB); ++s) {
+    const Genome g = makeFounder(s);
+    if (g.copies(Mendel::GapTooth) != 1) continue;
+    if (!haveA) { carrierA = g; haveA = true; }
+    else { carrierB = g; haveB = true; }
+  }
+  CHECK(haveA && haveB);
+  CHECK(!carrierA.expresses(Mendel::GapTooth) && !carrierB.expresses(Mendel::GapTooth));
+  int shows = 0;
+  const int n = 4000;
+  for (int i = 0; i < n; ++i) shows += inherit(carrierA, carrierB, 90000u + uint64_t(i)).expresses(Mendel::GapTooth);
+  const double share = double(shows) / n;
+  std::printf("  carrier x carrier children with the trait: %.3f (expect ~0.25)\n", share);
+  CHECK(share > 0.21 && share < 0.29);
+}
+
+static void testAging() {
+  for (uint64_t s = 1; s <= 200; ++s) {
+    const Genome g = makeFounder(s);
+    const Sex sex = (s & 1u) ? Sex::Male : Sex::Female;
+    double lastH = 0.0, lastHeads = 0.0, lastGrey = -1.0, lastWrinkles = -1.0;
+    for (int m = 0; m <= 100 * 4; ++m) {
+      const double age = m * 0.25;
+      const Appearance a = resolve(g, sex, age);
+      if (age <= 20.0) { CHECK(a.heightCm >= lastH); lastH = a.heightCm; }
+      if (age <= 25.0) { CHECK(a.headsTall >= lastHeads); lastHeads = a.headsTall; }
+      CHECK(a.greyFraction >= lastGrey);
+      CHECK(a.wrinkles >= lastWrinkles);
+      lastGrey = a.greyFraction;
+      lastWrinkles = a.wrinkles;
+      if (age == 30.0) CHECK(a.heightCm > 135.0 && a.heightCm < 210.0);
+      if (age == 0.0) CHECK(a.heightCm > 42.0 && a.heightCm < 62.0);
+      for (int i = 0; i < kMorphCount; ++i) CHECK(a.morphs[i] >= 0.0 && a.morphs[i] <= 1.0);
+    }
+    CHECK(resolve(g, sex, 90.0).greyFraction > 0.5);
+  }
+  CHECK(stageForAge(0.5) == Stage::Baby);
+  CHECK(stageForAge(1.0) == Stage::Toddler);
+  CHECK(stageForAge(12.99) == Stage::Child);
+  CHECK(stageForAge(13.0) == Stage::Teen);
+  CHECK(stageForAge(36.0) == Stage::Adult);
+  CHECK(stageForAge(60.0) == Stage::Elder);
+  CHECK(std::strcmp(toString(Stage::YoungAdult), "young_adult") == 0);
+}
+
+static void testBabiesLookAlikeThenDiverge() {
+  // Spread of face morphs across people is narrower at birth than at 30.
+  double var0 = 0.0, var30 = 0.0;
+  const int n = 300;
+  for (int i = 0; i < n; ++i) {
+    const Genome g = makeFounder(7000u + uint64_t(i));
+    const Appearance b = resolve(g, Sex::Female, 0.0);
+    const Appearance a = resolve(g, Sex::Female, 30.0);
+    for (int k = 0; k < kMorphCount; ++k) {
+      var0 += (b.morphs[k] - 0.5) * (b.morphs[k] - 0.5);
+      var30 += (a.morphs[k] - 0.5) * (a.morphs[k] - 0.5);
+    }
+  }
+  CHECK(var0 < 0.5 * var30);
+}
+
+static void testColours() {
+  CHECK(toHex(fromHex("#E8A33D")) == "#E8A33D");
+  CHECK(toHex(fromHex("2F7FD1")) == "#2F7FD1");
+  // Kids are blonder than they will be as adults (eumelanin darkens with age).
+  int darker = 0;
+  for (uint64_t s = 1; s <= 100; ++s) {
+    const Genome g = makeFounder(s, 0);
+    const Color c3 = resolve(g, Sex::Female, 3.0).hair, c25 = resolve(g, Sex::Female, 25.0).hair;
+    if (c25.r + c25.g + c25.b <= c3.r + c3.g + c3.b + 1e-9) ++darker;
+  }
+  CHECK(darker >= 95);
+}
+
+static void testWardrobe() {
+  const Catalogue cat = loadCatalogue();
+  for (const std::string& e : cat.errors) std::printf("  csv: %s\n", e.c_str());
+  CHECK(cat.errors.empty());
+  CHECK(cat.garments.size() > 200);
+
+  int requests = 0, complete = 0;
+  const Formality forms[3] = {Formality::Casual, Formality::Formal, Formality::Sleep};
+  const Season seasons[2] = {Season::Warm, Season::Cold};
+  for (int st = 0; st < kStageCount; ++st)
+    for (int era = 0; era < int(Era::Count); ++era)
+      for (int cl = 0; cl < int(SocialClass::Count); ++cl)
+        for (Formality fo : forms)
+          for (Season se : seasons)
+            for (uint64_t seed = 0; seed < 6; ++seed) {
+              OutfitRequest r;
+              r.stage = Stage(st);
+              r.currentEra = Era(era);
+              r.formativeEra = Era((era + int(seed)) % int(Era::Count));
+              r.socialClass = SocialClass(cl);
+              r.formality = fo;
+              r.season = se;
+              r.seed = seed * 7919u + uint64_t(st * 100 + era * 10 + cl);
+              const Outfit o = pickOutfit(cat, r);
+              ++requests;
+              if (o.complete) ++complete;
+              else
+                std::printf("  incomplete: %s %s %s %s %s\n", toString(r.stage), toString(r.currentEra),
+                            toString(r.socialClass), toString(r.formality), se == Season::Cold ? "cold" : "warm");
+            }
+  std::printf("  complete outfits: %d / %d\n", complete, requests);
+  CHECK(complete >= requests * 98 / 100);
+
+  const char* jobs[] = {"farm", "sawmill", "store", "tavern", "clinic", "newspaper", "workshop", "school", "townhall"};
+  for (const char* job : jobs) {
+    int uniformed = 0;
+    for (uint64_t seed = 0; seed < 20; ++seed) {
+      OutfitRequest r;
+      r.stage = Stage::Adult;
+      r.job = job;
+      r.formality = Formality::Work;
+      r.seed = seed;
+      r.socialClass = SocialClass::Working;
+      if (std::strcmp(job, "clinic") == 0 || std::strcmp(job, "townhall") == 0) r.socialClass = SocialClass::Middle;
+      const Outfit o = pickOutfit(cat, r);
+      for (const OutfitPiece& p : o.pieces)
+        for (const std::string& j : p.garment->jobs)
+          if (j == job) { ++uniformed; goto next; }
+    next:;
+    }
+    std::printf("  %-9s at work in uniform: %d/20\n", job, uniformed);
+    CHECK(uniformed >= 18);
+  }
+
+  // Same request, same outfit.
+  OutfitRequest r;
+  r.seed = 77;
+  const Outfit a = pickOutfit(cat, r), b = pickOutfit(cat, r);
+  CHECK(a.pieces.size() == b.pieces.size());
+  for (size_t i = 0; i < a.pieces.size() && i < b.pieces.size(); ++i)
+    CHECK(a.pieces[i].garment == b.pieces[i].garment && a.pieces[i].colour == b.pieces[i].colour);
+}
+
+static void testCsvRejectsBadRows() {
+  const std::string bad =
+      "id,slot,name,eras,classes,jobs,stages,cut,seasons,formality,weight,palette\n"
+      "ok_tee,top,Tee,modern,middle,any,adult,any,any,casual,1,sky\n"
+      "bad_slot,hat,Hat,modern,middle,any,adult,any,any,casual,1,sky\n"
+      "short_row,top,Tee\n";
+  const Catalogue c = parseWardrobeCsv(bad);
+  CHECK(c.garments.size() == 1);
+  CHECK(c.errors.size() == 2);
+  CHECK(!parseWardrobeCsv("nope\n").errors.empty());
+}
+
+static void testLookProfilesAndMetaHuman() {
+  const Genome g = makeFounder(321);
+  const Appearance nat = resolve(g, Sex::Female, 30.0);
+  const Appearance sty = resolve(g, Sex::Female, 30.0, Lifestyle(), LookProfile::Stylised);
+  CHECK(nat.headsTall > 7.4 && nat.headsTall < 7.6);
+  CHECK(sty.headsTall > 5.9 && sty.headsTall < 6.1);
+  CHECK(nat.heightCm == sty.heightCm && toHex(nat.hair) == toHex(sty.hair)); // only proportion differs
+  CHECK(resolve(g, Sex::Female, 0.0).headsTall > resolve(g, Sex::Female, 0.0, Lifestyle(), LookProfile::Stylised).headsTall);
+
+  const MetaHumanLook mn = toMetaHuman(nat);
+  const MetaHumanLook ms = toMetaHuman(sty, LookProfile::Stylised);
+  CHECK(mn.headScale == 1.0);
+  CHECK(ms.headScale > 1.2 && ms.headScale < 1.3);
+  CHECK(mn.bodyBand == BodyBand::Adult);
+  CHECK(toMetaHuman(resolve(g, Sex::Female, 0.5)).bodyBand == BodyBand::Baby);
+  CHECK(toMetaHuman(resolve(g, Sex::Female, 2.0)).bodyBand == BodyBand::Toddler);
+  CHECK(toMetaHuman(resolve(g, Sex::Female, 9.0)).bodyBand == BodyBand::Child);
+  CHECK(toMetaHuman(resolve(g, Sex::Female, 15.0)).bodyBand == BodyBand::Teen);
+  CHECK(mn.faceKey == toMetaHuman(resolve(g, Sex::Female, 30.0)).faceKey);
+  CHECK(mn.faceKey != toMetaHuman(resolve(makeFounder(322), Sex::Female, 30.0)).faceKey);
+  for (int i = 0; i < kMorphCount; ++i) CHECK(mn.face[i] >= -1.0 && mn.face[i] <= 1.0);
+  CHECK(toMetaHuman(resolve(g, Sex::Male, 90.0)).hairWhiteness > 0.5);
+  CHECK(mn.chestCm > 60.0 && mn.waistCm < mn.chestCm + 30.0);
+  Lifestyle soft;
+  soft.fitness = -1.0;
+  CHECK(toMetaHuman(resolve(g, Sex::Female, 30.0, soft)).waistCm > mn.waistCm);
+  CHECK(mn.irisLeft.rfind("iris_", 0) == 0);
+}
+
+static void testStateHash() {
+  // One number for "same seeds, same town of faces" across compilers.
+  uint64_t h = 0;
+  for (uint64_t s = 1; s <= 64; ++s) {
+    const Genome a = makeFounder(s), b = makeFounder(s + 1000);
+    const Genome c = inherit(a, b, s + 2000);
+    h = mix64(h ^ fingerprint(c));
+    const Appearance ap = resolve(c, (s & 1u) ? Sex::Male : Sex::Female, double(s));
+    h = mix64(h ^ uint64_t(ap.heightCm * 1000.0));
+    for (char ch : toHex(ap.hair) + toHex(ap.skin)) h = mix64(h ^ uint64_t(ch));
+  }
+  std::printf("  Appearance hash: %016llx\n", (unsigned long long)h);
+  CHECK(h != 0);
+}
+
+int main(int argc, char** argv) {
+  struct T { const char* name; void (*fn)(); };
+  const T tests[] = {
+      {"determinism", testDeterminism},
+      {"children_between_parents", testChildrenLandBetweenParents},
+      {"families_resemble", testFamiliesResemble},
+      {"recessive_skips_generation", testRecessiveSkipsAGeneration},
+      {"aging", testAging},
+      {"babies_alike_then_diverge", testBabiesLookAlikeThenDiverge},
+      {"colours", testColours},
+      {"wardrobe", testWardrobe},
+      {"csv_rejects_bad_rows", testCsvRejectsBadRows},
+      {"look_profiles_and_metahuman", testLookProfilesAndMetaHuman},
+      {"state_hash", testStateHash},
+  };
+  int ran = 0;
+  for (const T& t : tests) {
+    if (argc > 1 && !std::strstr(t.name, argv[1])) continue;
+    const int before = gFailures;
+    std::printf("%s\n", t.name);
+    t.fn();
+    std::printf("  %s\n", gFailures == before ? "ok" : "FAILED");
+    ++ran;
+  }
+  std::printf("%d tests, %d checks, %d failures\n", ran, gChecks, gFailures);
+  return gFailures == 0 ? 0 : 1;
+}

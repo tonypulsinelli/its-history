@@ -1,0 +1,260 @@
+id,category,name,stages,loop,priority,layer,sync,duration_s,notes
+loco_crawl,locomotion,Crawl,baby|toddler,yes,P0,full_body,solo,1.2,Baby-only clip on baby proportion profile; motion matching database of its own; add bottom-scoot variant P2
+loco_toddle,locomotion,Toddle Walk,toddler,yes,P0,full_body,solo,0.9,Wide base arms up for balance; random stumble additive every few cycles
+loco_toddle_stumble_recover,locomotion,Toddle Stumble and Recover,toddler,no,P1,full_body,solo,1.4,Sits down hard then gets up; no crying by default; mood variant sad adds lip wobble face
+loco_walk,locomotion,Walk,child|teen|young_adult|adult,yes,P0,full_body,solo,1.1,Core MM set; per-stage stride via proportion profile; mood variants happy/sad/angry/tired
+loco_walk_happy,locomotion,Walk Happy,child|teen|young_adult|adult|elder,yes,P0,full_body,solo,1.0,Bouncier vertical; tagged mood=happy in MM database
+loco_walk_sad,locomotion,Walk Sad,child|teen|young_adult|adult|elder,yes,P0,full_body,solo,1.3,Head down shoulders rolled; slower; tagged mood=sad
+loco_walk_angry,locomotion,Walk Angry,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,0.95,Stompy heel strike fists; tagged mood=angry
+loco_walk_tired,locomotion,Walk Tired,teen|young_adult|adult|elder,yes,P1,full_body,solo,1.4,Dragging feet; driven by energy need low
+loco_walk_sneak,locomotion,Walk Sneak,child|teen|young_adult|adult,yes,P1,full_body,solo,1.3,Used for sabotage and pranks; tiptoe exaggerated for comedy
+loco_jog,locomotion,Jog,child|teen|young_adult|adult,yes,P0,full_body,solo,0.75,Default hurry speed; per-stage variants
+loco_run,locomotion,Run,child|teen|young_adult|adult,yes,P0,full_body,solo,0.6,Urgent intents (fire; late for work); arms pumping broad for high camera
+loco_elder_walk,locomotion,Elder Walk,elder,yes,P0,full_body,solo,1.4,Shorter stride slight stoop; replaces walk at elder
+loco_elder_shuffle_cane,locomotion,Elder Shuffle with Cane,elder,yes,P0,full_body,solo,1.6,Cane prop in hand_r; IK foot+cane plant; trait frail or age 75+
+loco_start_stop_set,locomotion,Starts Stops and Pivots,child|teen|young_adult|adult|elder,no,P0,full_body,solo,0.8,MM coverage pack: starts; plants; 90/180 pivots; per stage
+loco_stairs_up,locomotion,Stairs Up,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,1.0,Fixed step height 18cm grid; elder uses railing hand IK
+loco_stairs_down,locomotion,Stairs Down,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,1.0,Fixed step height; elder railing variant
+loco_stairs_toddler_climb,locomotion,Toddler Stair Climb,toddler,yes,P1,full_body,solo,1.6,Hands and knees up; scoot down on bottom
+loco_sit_down_chair,locomotion,Sit Down Chair,child|teen|young_adult|adult|elder,no,P0,full_body,solo,1.0,Motion warp to seat socket; elder slower with hand on armrest
+loco_stand_up_chair,locomotion,Stand Up Chair,child|teen|young_adult|adult|elder,no,P0,full_body,solo,1.0,Elder push-off variant
+loco_sit_down_sofa,locomotion,Sit Down Sofa,child|teen|young_adult|adult|elder,no,P0,full_body,solo,1.1,Sinks lower; flop variant for tired mood
+loco_stand_up_sofa,locomotion,Stand Up Sofa,child|teen|young_adult|adult|elder,no,P0,full_body,solo,1.2,Elder needs two tries variant for comedy P2
+loco_sit_floor,locomotion,Sit Down Floor,toddler|child|teen,no,P1,full_body,solo,1.0,Cross-legged; toddler plops
+loco_door_open_through,locomotion,Open Door and Pass,child|teen|young_adult|adult|elder,no,P0,full_body,solo,1.2,Smart object door; motion warp to handle; also used for bathroom cutaway close
+loco_door_knock,locomotion,Knock on Door,child|teen|young_adult|adult|elder,no,P1,upper_body,solo,1.5,Visiting neighbours; mood variants polite/impatient
+loco_car_enter,locomotion,Get into Car,teen|young_adult|adult|elder,no,P1,full_body,solo,2.0,Boxy 80s sedan door socket; exit is mirrored reverse clip; car then drives off-lot
+loco_slip_fall_comic,locomotion,Comic Slip,child|teen|young_adult|adult,no,P1,full_body,solo,2.0,Banana-peel style slapstick; gets up embarrassed; never injury
+idle_baby_lie,idle,Baby Lie Idle,baby,yes,P0,full_body,solo,4.0,Kicking legs grabbing feet; mood variants content/fussy
+idle_baby_sit,idle,Baby Sit Idle,baby,yes,P0,full_body,solo,4.0,Wobbly sit; reaches for toys
+idle_toddler_stand,idle,Toddler Stand Idle,toddler,yes,P0,full_body,solo,4.0,Sway and look around; finger-in-mouth fidget
+idle_stand_neutral,idle,Stand Neutral,child|teen|young_adult|adult|elder,yes,P0,full_body,solo,5.0,Base idle; per-stage posture via profile; breath additive on top
+idle_stand_happy,idle,Stand Happy,child|teen|young_adult|adult|elder,yes,P0,full_body,solo,5.0,Light heel bounce open chest; bored variant = big sigh head roll when fun need low
+idle_stand_sad,idle,Stand Sad,child|teen|young_adult|adult|elder,yes,P0,full_body,solo,5.0,Slumped arms crossed low
+idle_stand_angry,idle,Stand Angry,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,5.0,Fists on hips foot tap
+idle_stand_tense,idle,Stand Tense,teen|young_adult|adult|elder,yes,P1,full_body,solo,5.0,Arms wrapped; glancing; used in stress and feud
+idle_stand_flirty,idle,Stand Flirty,teen|young_adult|adult,yes,P1,full_body,solo,5.0,Hair touch weight shift; PG only
+idle_elder_stand_cane,idle,Elder Stand with Cane,elder,yes,P0,full_body,solo,6.0,Both hands on cane; slight tremor additive optional
+idle_fidget_personality_nervous,idle,Fidget Nervous,child|teen|young_adult|adult|elder,no,P1,additive,solo,2.5,Trait nervous; nail bite; layered on stand idle
+idle_fidget_personality_proud,idle,Fidget Proud,teen|young_adult|adult|elder,no,P1,additive,solo,2.5,Trait proud; chest out lapel brush
+idle_fidget_personality_goofy,idle,Fidget Goofy,child|teen|young_adult|adult,no,P1,additive,solo,2.5,Trait goofy; little dance shuffle
+idle_fidget_personality_grumpy,idle,Fidget Grumpy,teen|young_adult|adult|elder,no,P1,additive,solo,2.5,Trait grumpy; mutter and wave-off
+idle_fidget_look_around,idle,Look Around,child|teen|young_adult|adult|elder,no,P1,upper_body,solo,3.0,Head and chest look-at driven; breaks idle repetition
+idle_sit_chair,idle,Sit Chair Idle,child|teen|young_adult|adult|elder,yes,P0,full_body,solo,6.0,Mood variants happy/sad via additive
+idle_sit_sofa,idle,Sit Sofa Idle,child|teen|young_adult|adult|elder,yes,P0,full_body,solo,6.0,Leg cross for adult; feet swing for child
+idle_sit_floor,idle,Sit Floor Idle,toddler|child|teen,yes,P1,full_body,solo,6.0,Cross-legged
+idle_lean_wall,idle,Lean on Wall,teen|young_adult|adult,yes,P1,full_body,solo,6.0,Teen slouch at video store; motion warp to wall
+idle_breath_additive,idle,Breathing Additive,all,yes,P0,additive,solo,4.0,Always-on chest breath; rate scaled by exertion and fear
+idle_wait_queue,idle,Wait in Line,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,6.0,General Store and Town Hall queues; impatience ramps
+needs_eat_table,needs,Eat at Table,child|teen|young_adult|adult|elder,yes,P0,upper_body,solo,3.0,Fork prop; seated; mood variant gobble when hunger critical
+needs_eat_highchair,needs,Eat in Highchair,toddler,yes,P0,full_body,solo,3.0,Messy hands; food flick comedy variant
+needs_drink_cup,needs,Drink from Cup,child|teen|young_adult|adult|elder,no,P0,upper_body,solo,2.0,Mug or soda can prop
+needs_drink_bottle_baby,needs,Drink Bottle,baby,yes,P1,full_body,solo,3.0,Pairs with parent feed; solo when held in crib
+needs_cook_stove,needs,Cook at Stove,teen|young_adult|adult|elder,yes,P0,full_body,solo,4.0,Pan stir; burnt-food comic variant P1
+needs_wash_dishes,needs,Wash Dishes,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,4.0,Sink socket
+needs_sleep_bed_get_in,needs,Get into Bed,child|teen|young_adult|adult|elder,no,P0,full_body,solo,2.5,Motion warp to bed side socket; left/right mirror
+needs_sleep_bed_loop,needs,Sleep in Bed,child|teen|young_adult|adult|elder,yes,P0,full_body,solo,8.0,Covers via cloth; restless variant when stressed
+needs_sleep_bed_wake,needs,Wake and Get Out,child|teen|young_adult|adult|elder,no,P0,full_body,solo,3.0,Mood variants refreshed/groggy
+needs_sleep_crib,needs,Sleep in Crib,baby|toddler,yes,P0,full_body,solo,8.0,Curled; toddler clutches plush
+needs_nap_sofa,needs,Nap on Sofa,teen|young_adult|adult|elder,yes,P1,full_body,solo,8.0,Elder snore head-nod comedy variant
+needs_toilet_door_close,needs,Bathroom Door Close Cutaway,toddler|child|teen|young_adult|adult|elder,no,P0,full_body,solo,1.5,Walk in and close door; everything inside is off-screen; audio-only flush; never animated past door
+needs_potty_training,needs,Potty Training Cutaway,toddler,no,P1,full_body,solo,2.0,Parent leads toddler to bathroom door; door closes; proud exit pose after
+needs_shower_curtain,needs,Shower Behind Curtain,child|teen|young_adult|adult|elder,yes,P0,full_body,solo,5.0,Clothed swap hidden by opaque curtain; only head and arm silhouette; steam VFX
+needs_bath_baby,needs,Bathe Baby,young_adult|adult|elder,yes,P1,full_body,paired,4.0,Paired with baby in tub; baby fully covered by bubbles and tub rim
+needs_brush_teeth,needs,Brush Teeth,child|teen|young_adult|adult|elder,no,P1,upper_body,solo,3.0,Mirror socket
+needs_read_book_sit,needs,Read Book Seated,child|teen|young_adult|adult|elder,yes,P0,upper_body,solo,5.0,Page turn every cycle; also used for diaries
+needs_read_newspaper,needs,Read Newspaper,teen|young_adult|adult|elder,yes,P0,upper_body,solo,5.0,Broadsheet shake-out; feeds gossip and records UI
+needs_watch_tv,needs,Watch TV,toddler|child|teen|young_adult|adult|elder,yes,P0,full_body,solo,6.0,Seated; mood reaction additives laugh/gasp
+needs_play_blocks,needs,Play with Blocks,baby|toddler|child,yes,P0,full_body,solo,5.0,Tower falls comedy beat
+needs_play_videogame,needs,Play Video Game,child|teen|young_adult|adult,yes,P1,upper_body,solo,4.0,Corded controller; lean into turns
+needs_play_cards,needs,Play Cards at Table,teen|young_adult|adult|elder,yes,P1,upper_body,group,4.0,2-4 seats; win/lose reaction additives
+needs_listen_music,needs,Listen to Music,child|teen|young_adult|adult|elder,yes,P1,upper_body,solo,4.0,Cassette walkman or boombox; head bob additive
+needs_dance_solo,needs,Dance Solo,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,4.0,Three style variants; elder gentle sway
+needs_payphone_call,needs,Payphone Call,teen|young_adult|adult|elder,yes,P1,upper_body,solo,4.0,Coin insert intro; corded handset; talk-loop shared with phone
+needs_phone_home_call,needs,Home Phone Call,child|teen|young_adult|adult|elder,yes,P1,upper_body,solo,4.0,Curly cord prop; mood variants happy/sad/angry
+needs_rent_video,needs,Browse Video Store Shelf,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,4.0,Pick up box tilt and read back
+needs_garden_water,needs,Water Garden,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,4.0,Can prop
+needs_write_diary,needs,Write in Diary,child|teen|young_adult|adult|elder,yes,P0,upper_body,solo,5.0,Feeds records system; pauses to think
+needs_write_letter,needs,Write Letter,child|teen|young_adult|adult|elder,yes,P1,upper_body,solo,5.0,Envelope seal outro
+social_greet_wave,social,Wave Hello,toddler|child|teen|young_adult|adult|elder,no,P0,upper_body,solo,1.5,Broad arm for high camera; two-arm far variant; mood variants
+social_greet_nod,social,Nod Greeting,teen|young_adult|adult|elder,no,P1,upper_body,solo,1.0,Low familiarity
+social_greet_handshake,social,Handshake,teen|young_adult|adult|elder,no,P0,upper_body,paired,2.0,Motion warp to contact; height-mismatch IK
+social_greet_hug_quick,social,Quick Greeting Hug,child|teen|young_adult|adult|elder,no,P1,full_body,paired,2.0,Friends; back pat
+social_chat_talk_loop,social,Chat Talk Loop,child|teen|young_adult|adult|elder,yes,P0,upper_body,paired,4.0,Three gesture intensities; mood variants happy/sad/angry; speaker role
+social_chat_listen_loop,social,Chat Listen Loop,child|teen|young_adult|adult|elder,yes,P0,upper_body,paired,4.0,Nods; listener role; swaps with talk loop on turn change
+social_chat_group_loop,social,Group Chat Loop,child|teen|young_adult|adult|elder,yes,P1,upper_body,group,5.0,3-6 ring formation; look-at rotates to speaker
+social_chat_toddler_babble,social,Toddler Babble,toddler,yes,P1,full_body,solo,3.0,Points and babbles; pairs with adult listen
+social_laugh,social,Laugh,child|teen|young_adult|adult|elder,no,P0,upper_body,solo,2.0,Small/big variants; big has belly-hold
+social_joke_tell,social,Tell a Joke,child|teen|young_adult|adult|elder,no,P1,upper_body,solo,3.5,Setup and punchline pose; snappy timing
+social_compliment,social,Compliment,child|teen|young_adult|adult|elder,no,P1,upper_body,solo,2.0,Open-palm gesture
+social_flirt,social,Flirt,teen|young_adult|adult|elder,no,P1,upper_body,solo,2.5,Teen version awkward; PG only
+social_argue_loop,social,Argue Loop,child|teen|young_adult|adult|elder,yes,P0,upper_body,paired,4.0,Finger point; escalation levels 1-3
+social_argue_storm_off,social,Storm Off,child|teen|young_adult|adult|elder,no,P1,full_body,solo,2.0,Turn and hand flick; exits argue
+social_insult,social,Insult,child|teen|young_adult|adult|elder,no,P0,upper_body,solo,2.0,Mocking gesture original to project; no real-world obscene gestures
+social_insult_receive,social,Receive Insult,child|teen|young_adult|adult|elder,no,P0,upper_body,solo,2.0,Mood variants hurt/angry/shrug
+social_apologise,social,Apologise,child|teen|young_adult|adult|elder,no,P0,upper_body,solo,2.5,Hand on chest head tilt; sincere and sheepish variants
+social_apology_accept,social,Accept Apology,child|teen|young_adult|adult|elder,no,P1,upper_body,paired,2.5,Ends in hug or handshake branch
+social_hug,social,Hug,toddler|child|teen|young_adult|adult|elder,no,P0,full_body,paired,3.0,Contextual anim scene; height pairs: adult-child kneel variant; elder gentle
+social_hug_long_comfort,social,Long Comforting Hug,child|teen|young_adult|adult|elder,yes,P1,full_body,paired,4.0,Grief and drama; held pose with breath
+social_kiss_cheek,social,Kiss on Cheek,toddler|child|teen|young_adult|adult|elder,no,P0,upper_body,paired,2.0,Family or romance; quick peck; PG
+social_kiss_romantic,social,Romantic Kiss Brief,young_adult|adult|elder,no,P1,upper_body,paired,2.5,Closed-mouth brief; camera stays wide; romance score gate
+social_hold_hands_walk,social,Hold Hands Walk,child|teen|young_adult|adult|elder,yes,P1,upper_body,paired,1.1,Leader-follower locomotion sync; hand IK
+social_propose,social,Propose,young_adult|adult|elder,no,P0,full_body,paired,6.0,Kneel and ring box; accept/reject branches; reject is comedy-drama sting
+social_propose_accept,social,Proposal Accept,young_adult|adult|elder,no,P0,full_body,paired,4.0,Jump-hug; held pose for drama
+social_propose_reject,social,Proposal Reject,young_adult|adult|elder,no,P1,full_body,paired,4.0,Awkward step back; proposer slumps
+social_slow_dance,social,Slow Dance,teen|young_adult|adult|elder,yes,P0,full_body,paired,6.0,Sway loop; Tavern and wedding; elder variant smaller steps
+social_gossip_whisper,social,Gossip Whisper,child|teen|young_adult|adult|elder,yes,P0,upper_body,paired,3.0,Hand cup to ear; listener gasp additive; feeds gossip system
+social_gossip_gasp,social,Gossip Gasp Reaction,child|teen|young_adult|adult|elder,no,P0,face,solo,1.2,Hand to mouth on upper body plus face curves
+social_comfort,social,Comfort,child|teen|young_adult|adult|elder,no,P0,upper_body,paired,3.5,Shoulder pat or arm rub; receiver sniff
+social_high_five,social,High Five,child|teen|young_adult|adult|elder,no,P0,upper_body,paired,1.5,Contact frame sync; miss variant comedy P1
+social_shove,social,Shove,child|teen|young_adult|adult,no,P0,full_body,paired,1.8,Stumble back only; no fall; feud tier 2
+social_give_gift,social,Give Gift,child|teen|young_adult|adult|elder,no,P1,upper_body,paired,3.0,Box prop handoff; reaction variants love/meh
+social_share_letter,social,Hand Over Letter,child|teen|young_adult|adult|elder,no,P1,upper_body,paired,2.5,Envelope handoff
+social_sabotage_sneak,social,Sabotage Sneak Act,teen|young_adult|adult|elder,no,P1,full_body,solo,4.0,Generic tamper with object over shoulder glance; never instructional detail
+social_feud_glare,social,Feud Glare,child|teen|young_adult|adult|elder,yes,P1,face,solo,3.0,Narrowed eyes held; used across street
+social_bond_lean_shoulder,social,Lean on Shoulder Seated,teen|young_adult|adult|elder,yes,P1,upper_body,paired,6.0,Sofa or bench couple idle
+social_intimate_fade_offscreen,social,Intimate Moment Off-Screen Fade,young_adult|adult|elder,no,P1,full_body,paired,3.0,ONLY entry for intimacy: couple walks to bedroom; door closes; fade to black; return to idle; nothing animated past door
+emote_face_happy,emotion,Face Happy,all,yes,P0,face,solo,3.0,ARKit curve pose; intensity 0-1; stylised wide smile
+emote_face_joy_big,emotion,Face Joy Big,all,no,P0,face,solo,1.5,Eyes squeezed; peak beat
+emote_face_sad,emotion,Face Sad,all,yes,P0,face,solo,3.0,Brow inner up; lip corner down
+emote_face_cry,emotion,Face Cry,all,yes,P0,face,solo,3.0,Tear VFX socket; baby wail variant
+emote_face_angry,emotion,Face Angry,all,yes,P0,face,solo,3.0,Brow down; nostril flare exaggerated
+emote_face_surprised,emotion,Face Surprised,all,no,P0,face,solo,1.2,Snappy pop; holds 6 frames
+emote_face_scared,emotion,Face Scared,all,yes,P1,face,solo,3.0,Wide eyes; lip stretch
+emote_face_disgust,emotion,Face Disgust,all,no,P1,face,solo,1.5,Nose wrinkle; food and insults
+emote_face_embarrassed,emotion,Face Embarrassed,child|teen|young_adult|adult|elder,no,P1,face,solo,2.0,Blush material param plus look-away
+emote_face_smitten,emotion,Face Smitten,teen|young_adult|adult|elder,yes,P1,face,solo,3.0,Soft eyes; slow blink
+emote_face_bored,emotion,Face Bored,all,yes,P1,face,solo,4.0,Half-lid; side mouth
+emote_face_tired,emotion,Face Tired,all,yes,P1,face,solo,4.0,Yawn beat every cycle
+emote_face_thinking,emotion,Face Thinking,child|teen|young_adult|adult|elder,yes,P1,face,solo,3.0,Eyes up-left; lip purse
+emote_face_grief,emotion,Face Grief,child|teen|young_adult|adult|elder,yes,P0,face,solo,4.0,Held quiet grief for funerals; no wail
+emote_face_uncanny,emotion,Face Uncanny Recognition,child|teen|young_adult|adult|elder,no,P0,face,solo,2.5,Slow unfocus then soft widen; pairs with life_event_uncanny_recognition
+emote_body_cheer,emotion,Cheer,toddler|child|teen|young_adult|adult|elder,no,P0,upper_body,solo,1.8,Fist pump; elder clap variant
+emote_body_sob,emotion,Sob,child|teen|young_adult|adult|elder,yes,P1,upper_body,solo,3.0,Face in hands; shoulders shake
+emote_body_tantrum,emotion,Tantrum,toddler|child,no,P1,full_body,solo,4.0,Floor flop comedy; toddler and child variants
+emote_body_shrug,emotion,Shrug,child|teen|young_adult|adult|elder,no,P1,upper_body,solo,1.2,Exaggerated shoulder lift 30%
+emote_body_facepalm,emotion,Facepalm,teen|young_adult|adult|elder,no,P1,upper_body,solo,1.5,Comedy staple
+emote_body_startle_jump,emotion,Startle Jump,child|teen|young_adult|adult|elder,no,P1,full_body,solo,1.2,Snappy anticipation-less pop
+emote_body_mood_happy_add,emotion,Mood Happy Additive,all,yes,P0,additive,solo,4.0,Chest lift and head up; blended by mood weight
+emote_body_mood_sad_add,emotion,Mood Sad Additive,all,yes,P0,additive,solo,4.0,Shoulder slump head down
+emote_body_mood_angry_add,emotion,Mood Angry Additive,all,yes,P0,additive,solo,4.0,Tense shoulders clenched hands
+emote_body_mood_stressed_add,emotion,Mood Stressed Additive,teen|young_adult|adult|elder,yes,P1,additive,solo,4.0,Fast breath and hunch
+work_farm_hoe,work,Farm Hoe Rows,teen|young_adult|adult|elder,yes,P0,full_body,solo,3.0,Farm Cooperative; hoe prop
+work_farm_harvest,work,Farm Harvest Crate,teen|young_adult|adult|elder,yes,P1,full_body,solo,4.0,Pick and drop into crate
+work_farm_feed_animals,work,Feed Animals,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,4.0,Scatter feed
+work_sawmill_carry_plank,work,Sawmill Carry Plank,young_adult|adult,yes,P1,upper_body,solo,1.2,Upper-body carry over walk locomotion; plank prop on shoulder
+work_sawmill_operate_saw,work,Sawmill Operate Saw,young_adult|adult|elder,yes,P1,full_body,solo,4.0,Push timber on table; ear defenders; safety-conscious posing
+work_store_register,work,General Store Cash Register,teen|young_adult|adult|elder,yes,P0,upper_body,solo,3.0,Chunky keys; bell ding
+work_store_stock_shelves,work,Stock Shelves,teen|young_adult|adult|elder,yes,P1,full_body,solo,4.0,Shared with video store
+work_store_sweep,work,Sweep Floor,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,3.0,Broom prop; reused for chores
+work_tavern_pour,work,Tavern Pour Drink,young_adult|adult|elder,yes,P0,upper_body,solo,3.0,Tap pull; behind bar
+work_tavern_wipe_bar,work,Tavern Wipe Counter,young_adult|adult|elder,yes,P1,upper_body,solo,3.0,Classic rag wipe; listen-to-customer variant
+work_tavern_serve_tray,work,Serve Tray,teen|young_adult|adult|elder,yes,P1,upper_body,solo,1.1,Tray carry over walk
+work_clinic_checkup,work,Clinic Checkup,young_adult|adult|elder,yes,P1,upper_body,paired,4.0,Stethoscope; patient seated on table
+work_clinic_write_chart,work,Clinic Write Chart,young_adult|adult|elder,yes,P1,upper_body,solo,3.0,Clipboard prop
+work_clinic_tend_bed,work,Tend Patient in Bed,young_adult|adult|elder,yes,P1,upper_body,paired,4.0,Used in illness storyline
+work_news_typewriter,work,Newspaper Typewriter,teen|young_adult|adult|elder,yes,P0,upper_body,solo,3.0,Carriage return beat; deadline frantic variant
+work_news_interview_notes,work,Interview with Notepad,young_adult|adult|elder,yes,P1,upper_body,paired,4.0,Reporter jots while other talks
+work_news_paperboy_throw,work,Paper Route Throw,child|teen,yes,P1,full_body,solo,2.0,Bike or walk; toss arc
+work_workshop_hammer,work,Workshop Hammer,teen|young_adult|adult|elder,yes,P1,upper_body,solo,2.0,Bench socket; thumb-hit comedy variant P1
+work_workshop_fix_engine,work,Fix Engine Under Hood,young_adult|adult|elder,yes,P1,full_body,solo,4.0,Boxy car hood socket
+work_townhall_desk_stamp,work,Town Hall Stamp Papers,young_adult|adult|elder,yes,P1,upper_body,solo,2.5,Deeds and records clerk; stamp thunk
+work_cemetery_tend_grounds,work,Groundskeeper Tend Graves,young_adult|adult|elder,yes,P1,full_body,solo,4.0,Rake and flower placement; respectful pacing
+work_teacher_chalkboard,work,Teacher at Chalkboard,young_adult|adult|elder,yes,P1,upper_body,solo,4.0,School workplace; turn-to-class beat
+work_desk_generic,work,Generic Desk Work,young_adult|adult|elder,yes,P1,upper_body,solo,4.0,Fallback for any office desk
+work_commute_arrive,work,Arrive at Work Clock-In,teen|young_adult|adult|elder,no,P1,upper_body,solo,2.0,Punch card clock; late variant hurried
+work_promoted_reaction,work,Promotion Celebration,teen|young_adult|adult|elder,no,P1,full_body,solo,2.5,Victory jump; elder fist pump
+school_desk_sit_listen,school,Desk Listen,child|teen,yes,P0,upper_body,solo,5.0,Mood variants attentive/bored/asleep
+school_desk_write,school,Desk Write,child|teen,yes,P1,upper_body,solo,4.0,Pencil prop
+school_raise_hand,school,Raise Hand,child|teen,no,P0,upper_body,solo,2.0,Eager variant bounces in seat
+school_pass_note,school,Pass Note,child|teen,no,P1,upper_body,paired,2.0,Glance at teacher; gossip seed
+school_doze_off,school,Doze Off in Class,child|teen,yes,P1,upper_body,solo,4.0,Head drop and snap-up comedy
+school_recess_tag,school,Recess Tag,child,yes,P1,full_body,group,3.0,Uses loco_run with airplane-arms variant plus tag touch
+school_swing,school,Playground Swing,toddler|child,yes,P1,full_body,solo,2.0,Swing socket
+school_homework_table,school,Homework at Kitchen Table,child|teen,yes,P0,upper_body,solo,5.0,Parent-help paired variant P1
+school_homework_help,school,Help with Homework,teen|young_adult|adult|elder,yes,P1,upper_body,paired,5.0,Leans over child shoulder
+school_bus_board,school,Board School Bus,child|teen,no,P1,full_body,solo,2.0,Yellow bus door socket
+school_report_card,school,Read Report Card,child|teen,no,P1,upper_body,solo,3.0,Good/bad reaction branches
+life_birth_baby_handoff,life_event,Birth Swaddled Baby Handoff,young_adult|adult,no,P0,upper_body,paired,5.0,Cutaway to clinic doors then nurse hands swaddled baby to parent; no labour depicted; baby prop-swaddle mesh
+life_birth_parent_first_hold,life_event,First Hold Gaze,young_adult|adult|elder,yes,P0,upper_body,paired,5.0,Held drama pose; face emote_face_joy_big then soft
+life_first_steps,life_event,First Steps,toddler,no,P0,full_body,paired,5.0,Parent kneels arms out; toddler 3 wobbly steps; plop into hug
+life_first_words,life_event,First Words,toddler,no,P1,full_body,solo,2.5,Points and speaks; parent cheer reaction
+life_birthday_blow_candles,life_event,Birthday Blow Candles,toddler|child|teen|young_adult|adult|elder,no,P0,upper_body,solo,4.0,Cake socket; elder takes two breaths comedy; triggers aging transition
+life_birthday_crowd_cheer,life_event,Birthday Guests Cheer,child|teen|young_adult|adult|elder,no,P1,upper_body,group,3.0,Clap and confetti
+life_graduation_cap_toss,life_event,Graduation Cap Toss,teen|young_adult,no,P1,full_body,group,3.5,School gym; cap prop physics
+life_graduation_diploma,life_event,Receive Diploma,teen|young_adult,no,P1,upper_body,paired,3.0,Handshake plus diploma handoff
+life_wedding_walk_aisle,life_event,Wedding Walk Aisle,young_adult|adult|elder,yes,P0,full_body,paired,1.4,Arm-in-arm slow walk sync
+life_wedding_vows,life_event,Wedding Vows,young_adult|adult|elder,yes,P0,upper_body,paired,5.0,Hands held facing; officiant third role
+life_wedding_ring_exchange,life_event,Ring Exchange,young_adult|adult|elder,no,P1,upper_body,paired,4.0,Finger IK; held beat
+life_wedding_kiss_cutaway,life_event,Wedding Kiss and Cheer,young_adult|adult|elder,no,P0,full_body,group,4.0,Brief kiss camera wide; guests cheer; rice toss VFX
+life_wedding_first_dance,life_event,Wedding First Dance,young_adult|adult|elder,yes,P1,full_body,paired,6.0,Reuses slow dance with spin flourish
+life_move_carry_box,life_event,Carry Moving Box,teen|young_adult|adult|elder,yes,P0,upper_body,solo,1.1,Upper-body layer over walk; heavy box stagger variant
+life_move_pack_box,life_event,Pack Box,teen|young_adult|adult|elder,yes,P1,full_body,solo,4.0,Tape gun sound beat
+life_move_wave_goodbye,life_event,Moving Out Goodbye,child|teen|young_adult|adult|elder,no,P1,full_body,group,4.0,Family waves at departing car
+life_pregnancy_announce,life_event,Pregnancy Announcement,young_adult|adult,no,P1,upper_body,paired,4.0,Hands together reveal; partner joy hug branch
+life_pregnancy_belly_idle_add,life_event,Pregnancy Posture Additive,young_adult|adult,yes,P1,additive,solo,4.0,Hand on lower back; blend weight by trimester; belly via morph not bones
+life_funeral_mourn_stand,life_event,Funeral Mourning Stand,child|teen|young_adult|adult|elder,yes,P0,full_body,solo,6.0,Hands clasped head bowed; grief face
+life_funeral_lay_flowers,life_event,Lay Flowers on Casket,child|teen|young_adult|adult|elder,no,P1,full_body,solo,4.0,Kneel and place; elder bend variant
+life_funeral_console_group,life_event,Funeral Consoling Circle,child|teen|young_adult|adult|elder,yes,P1,upper_body,group,5.0,Arms around shoulders
+life_grave_visit_kneel,life_event,Visit Grave Kneel,child|teen|young_adult|adult|elder,yes,P0,full_body,solo,6.0,Touch headstone; quiet talk-loop face
+life_read_headstone,life_event,Read Headstone,child|teen|young_adult|adult|elder,no,P0,full_body,solo,4.0,Crouch and trace engraving; opens records UI
+life_read_diary_found,life_event,Read Found Diary,child|teen|young_adult|adult|elder,yes,P0,upper_body,solo,5.0,Blows dust off; feeds past-life records
+life_read_deed_letter,life_event,Read Deed or Old Letter,teen|young_adult|adult|elder,no,P1,upper_body,solo,4.0,Unfold paper; held beat
+life_uncanny_recognition,life_event,Uncanny Recognition,child|teen|young_adult|adult|elder,no,P0,full_body,solo,4.0,Character stops mid-action; slow look toward object or person from past life; hand lifts slightly; pairs with face_uncanny and camera_moment_uncanny_push
+life_uncanny_recognition_child,life_event,Uncanny Recognition Child,toddler|child,no,P1,full_body,solo,3.5,Child points at old house or person; parent puzzled reaction
+carry_baby_hold_idle,carry,Hold Baby Idle,teen|young_adult|adult|elder,yes,P0,upper_body,paired,4.0,Baby attaches to carry socket; baby has matching held pose
+carry_baby_walk,carry,Carry Baby Walk,teen|young_adult|adult|elder,yes,P0,upper_body,paired,1.1,Upper-body layer over MM locomotion
+carry_baby_pickup,carry,Pick Up Baby,teen|young_adult|adult|elder,no,P0,full_body,paired,2.0,From crib or floor; motion warp; elder slower
+carry_baby_putdown,carry,Put Down Baby,teen|young_adult|adult|elder,no,P0,full_body,paired,2.0,Into crib or floor
+carry_baby_rock,carry,Rock Baby,teen|young_adult|adult|elder,yes,P0,upper_body,paired,3.0,Calms cry; hum face
+carry_baby_feed_bottle,carry,Feed Baby Bottle,teen|young_adult|adult|elder,yes,P0,upper_body,paired,3.0,Seated or standing variants
+carry_baby_burp,carry,Burp Baby,teen|young_adult|adult|elder,no,P1,upper_body,paired,2.5,Shoulder pat; comedy spit-up variant P2
+carry_baby_change_cutaway,carry,Change Diaper Cutaway,teen|young_adult|adult|elder,no,P1,full_body,paired,2.5,Back to camera at table; nothing shown; peg-nose face beat
+carry_toddler_hip,carry,Carry Toddler on Hip,teen|young_adult|adult|elder,yes,P1,upper_body,paired,1.1,Hip socket
+carry_piggyback,carry,Piggyback Ride,child|teen|young_adult|adult,yes,P1,full_body,paired,1.1,Carrier walk loop plus rider pose; child-on-adult and teen-on-teen
+carry_tuck_in_bed,carry,Tuck Child into Bed,teen|young_adult|adult|elder,no,P1,full_body,paired,4.0,Blanket pull and forehead kiss
+carry_read_bedtime_story,carry,Read Bedtime Story,teen|young_adult|adult|elder,yes,P1,upper_body,paired,5.0,Seated bedside; child listens
+carry_stroller_push,carry,Push Stroller,teen|young_adult|adult|elder,yes,P1,upper_body,solo,1.1,Hand IK to handle
+carry_groceries,carry,Carry Grocery Bag,child|teen|young_adult|adult|elder,yes,P1,upper_body,solo,1.1,Paper sack; generic hug-carry pose reused for small items
+carry_support_elder,carry,Help Elder Walk,teen|young_adult|adult,yes,P2,full_body,paired,1.4,Arm-under-arm support walk
+object_pickup_floor,object,Pick Up from Floor,child|teen|young_adult|adult|elder,no,P0,full_body,solo,1.5,Elder bend-knee variant
+object_pickup_counter,object,Pick Up from Counter,child|teen|young_adult|adult|elder,no,P0,upper_body,solo,1.0,Height-warped
+object_putdown_counter,object,Put Down on Counter,child|teen|young_adult|adult|elder,no,P0,upper_body,solo,1.0,Height-warped
+object_handoff_give,object,Give Object,child|teen|young_adult|adult|elder,no,P0,upper_body,paired,1.5,Generic handoff with receive mirror
+object_open_fridge,object,Open Fridge,child|teen|young_adult|adult|elder,no,P1,full_body,solo,2.0,Peer inside beat
+object_use_computer,object,Use Boxy Computer,child|teen|young_adult|adult|elder,yes,P1,upper_body,solo,4.0,Beige PC; elder hunt-and-peck variant
+object_mailbox_check,object,Check Mailbox,child|teen|young_adult|adult|elder,no,P0,upper_body,solo,2.0,Letters feed records
+object_vhs_insert,object,Insert Tape into VCR,child|teen|young_adult|adult|elder,no,P1,full_body,solo,2.0,Crouch at TV stand
+object_photo_album_browse,object,Browse Photo Album,child|teen|young_adult|adult|elder,yes,P1,upper_body,solo,5.0,Memory trigger hook
+object_clean_surface,object,Clean Surface,child|teen|young_adult|adult|elder,yes,P1,upper_body,solo,3.0,Spray and wipe
+object_repair_generic,object,Repair Object,teen|young_adult|adult|elder,yes,P1,full_body,solo,4.0,Wrench; sabotage-fix pair
+aging_baby_to_toddler,aging,Grow Baby to Toddler,baby|toddler,no,P0,full_body,solo,3.0,Sparkle twirl swap; morph profile cross-fade under VFX; baby skeleton to main skeleton swap at peak
+aging_toddler_to_child,aging,Grow Toddler to Child,toddler|child,no,P0,full_body,solo,3.0,Spin and pose; proportion profile cross-fade
+aging_child_to_teen,aging,Grow Child to Teen,child|teen,no,P0,full_body,solo,3.0,Awkward arms-up pose
+aging_teen_to_young_adult,aging,Grow Teen to Young Adult,teen|young_adult,no,P0,full_body,solo,3.0,Confident stance outro
+aging_young_adult_to_adult,aging,Grow Young Adult to Adult,young_adult|adult,no,P0,full_body,solo,3.0,Back stretch comedic
+aging_adult_to_elder,aging,Grow Adult to Elder,adult|elder,no,P0,full_body,solo,3.5,Slower spin; glasses pop-on; cane offered if trait frail
+aging_mirror_look,aging,Look in Mirror at Age,teen|young_adult|adult|elder,no,P1,upper_body,solo,3.0,Mood variants delighted/dismayed; elder grey-hair touch
+aging_back_ache,aging,Back Ache Additive,adult|elder,no,P1,additive,solo,2.0,Hand to lower back on stand up
+death_old_age_chair,death,Peaceful Passing in Chair,elder,no,P0,full_body,solo,6.0,Settles into armchair; eyes close; head tilt gentle; camera fades before stillness held; no distress
+death_old_age_bed,death,Peaceful Passing in Bed,elder,no,P0,full_body,solo,6.0,Lies back; slow exhale; hand on blanket; fade
+death_illness_bed_decline,death,Illness Bedridden Loop,adult|elder,yes,P1,full_body,solo,8.0,Weak breath; family visit paired with comfort; no medical detail
+death_illness_bed_final,death,Illness Final Moment in Bed,young_adult|adult|elder,no,P1,full_body,solo,5.0,Hand squeeze with visitor then eyes close; fade
+death_illness_collapse_soft,death,Illness Stylised Collapse,teen|young_adult|adult|elder,no,P1,full_body,solo,3.0,Knees soften and sink to floor gracefully; camera cuts away mid-motion
+death_accident_cutaway,death,Accident Cutaway,child|teen|young_adult|adult|elder,no,P1,full_body,solo,2.0,Startle pose only then hard cut to sky or town wide; event implied by sound sting; nothing on screen
+death_by_person_cutaway,death,Death by Another Person Cutaway,teen|young_adult|adult|elder,no,P2,full_body,solo,2.0,Confrontation stare then cutaway to exterior; no weapon; no method; no contact shown
+death_choice_cutaway,death,Player-Chosen End Cutaway,teen|young_adult|adult|elder,no,P2,full_body,solo,4.0,Character sits quietly at window; camera drifts away to town; fade; never depicts method; support-resource card shown by UI
+death_ghost_rise,death,Ghost Rise,all,no,P0,full_body,solo,4.0,Translucent soul mesh lifts from body location (body hidden); arms open; drives soul-lift camera
+death_ghost_linger_idle,death,Ghost Linger Idle,all,yes,P1,full_body,solo,5.0,Gentle float; looks back at loved ones
+death_ghost_dissolve,death,Ghost Dissolve to Light,all,no,P0,full_body,solo,3.0,Breaks into motes; handoff to reincarnation sequence
+death_reaper_original_escort,death,Spirit Guide Escort,all,no,P2,full_body,paired,5.0,Proposal: original friendly lantern-bearer figure not a reaper; offers hand
+death_mourner_find_reaction,death,Discover Passing Reaction,child|teen|young_adult|adult|elder,no,P1,upper_body,solo,3.0,Hands to mouth then kneel; no body in frame
+camera_moment_soul_lift,camera_moment,Soul Lift Reincarnation,all,no,P0,full_body,solo,8.0,Camera follows ghost up out of tilt-shift town to clouds; whiteout; descends to new family house; pairs death_ghost_rise and dissolve
+camera_moment_reincarnate_arrival,camera_moment,Reincarnation Arrival,baby,no,P0,full_body,solo,5.0,New baby in swaddle opens eyes; first look at new parents; ties to life_birth_baby_handoff
+camera_moment_uncanny_push,camera_moment,Uncanny Recognition Push-In,child|teen|young_adult|adult|elder,no,P0,face,solo,3.0,Slow dolly in; tilt-shift sharpens; echo VFX of past-life figure; holds 1.5s
+camera_moment_fade_door,camera_moment,Door Close Fade,all,no,P0,full_body,solo,2.0,Generic cutaway grammar for bathroom; intimacy; private moments
+camera_moment_life_montage,camera_moment,Life Montage Freeze Frame,all,no,P1,full_body,solo,6.0,Polaroid freeze-frames of key memories at death and birthdays
+camera_moment_wedding_wide,camera_moment,Wedding Wide Reveal,young_adult|adult|elder,no,P1,full_body,group,5.0,Crane up from couple to town
+camera_moment_birth_doors,camera_moment,Clinic Doors Cutaway,young_adult|adult,no,P0,full_body,solo,3.0,Holds on clinic doors swinging; time skip; opens to handoff
+camera_moment_headstone_read,camera_moment,Headstone Read Close,child|teen|young_adult|adult|elder,no,P1,face,solo,3.0,Over-shoulder to engraving; text legible
+camera_moment_first_steps,camera_moment,First Steps Low Angle,toddler,no,P1,full_body,paired,5.0,Rare low camera; returns to high
