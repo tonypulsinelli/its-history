@@ -32,6 +32,7 @@
 #include "IHBuildSubsystem.h"
 #include "IhSpeechBridge.h"
 #include "IHNpcLife.h"
+#include "IHCinematicsSubsystem.h"
 #include "IhGameplayCardScreen.h"
 #include "IhDayScreen.h"
 #include "IHGameplaySubsystem.h"
@@ -593,6 +594,8 @@ void UIhUISubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 		break;
 
 	case EIHPhase::Dying:
+		// Before the time-skip starts (Cinematics takes the view when Dying ends).
+		PushReduceMotionToCinematics();
 		BuildDeath();
 		if (bAuto)
 		{
@@ -862,6 +865,13 @@ void UIhUISubsystem::BuildTimeSkip(const FIHTimeSkipView& Skip)
 			Shown.Text = ShownString(F.Text, INDEX_NONE, F.Year);
 			Top.Add(Shown);
 		}
+	}
+	for (const FIHFactView& F : Top)
+	{
+		FIhHeadlineVM& H = T.AllowedHeadlines.AddDefaulted_GetRef();
+		H.FactId = F.Id;
+		H.Year = F.Year;
+		H.Text = FText::FromString(F.Text);
 	}
 	Top.StableSort([](const FIHFactView& A, const FIHFactView& B) { return A.Significance > B.Significance; });
 	if (Top.Num() > 3)
@@ -2122,8 +2132,19 @@ void UIhUISubsystem::AutoPauseForImportantEvent()
 	SimSubsystem->SetSpeed(EIHSpeed::Paused);
 }
 
+void UIhUISubsystem::PushReduceMotionToCinematics()
+{
+	// Cinematics reads it at the next time-skip (no orbit, cuts under a dip to black).
+	UWorld* World = GetWorld();
+	if (UIHCinematicsSubsystem* Cine = World ? World->GetSubsystem<UIHCinematicsSubsystem>() : nullptr)
+	{
+		Cine->SetReduceMotion(GetDefault<UIhAccessibilitySettings>()->GetSettings().bReduceMotion);
+	}
+}
+
 void UIhUISubsystem::HandleAccessibilityChanged()
 {
+	PushReduceMotionToCinematics();
 	RefreshAll();
 	OnAccessibilityChanged.Broadcast();
 }

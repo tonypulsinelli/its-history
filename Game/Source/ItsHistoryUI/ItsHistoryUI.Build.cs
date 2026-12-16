@@ -39,7 +39,7 @@ public class ItsHistoryUI : ModuleRules
 	// free functions (LifeLength: ih::realSecondsPerSimDay). Checked with nm on
 	// the standalone build. Always compiled.
 	static readonly string[] SimFreeLibSources = {
-		"AchievementCatalog", "BuildPanels", "ContentSafety", "DayPlan", "GameplayCards", "HouseKit", "LifeLength", "Settings", "SettingsMenu", "SpeechBubbles", "Theme"
+		"AchievementCatalog", "BuildPanels", "ContentSafety", "DayPlan", "GameplayCards", "HouseKit", "LifeLength", "Settings", "SettingsMenu", "SkipOverlay", "SpeechBubbles", "Theme"
 	};
 
 	const bool bUseRawSim = false;
@@ -100,6 +100,9 @@ public class ItsHistoryUI : ModuleRules
 		PrivateDependencyModuleNames.Add("ItsHistoryGameplay");
 		// UIHNpcLife (NPC life studio): townsfolk speech for the HUD's bubbles (UI-15).
 		PrivateDependencyModuleNames.Add("ItsHistoryNPC");
+		// UIHCinematicsSubsystem (Cinematics studio): the time-skip sequence the
+		// time-skip screen dresses (UI-10). Cinematics depends only on ItsHistorySim.
+		PrivateDependencyModuleNames.Add("ItsHistoryCinematics");
 		// The wheel's "Take a risk" confirm shows the sim's chance and cooldown once
 		// Gameplay publishes them (asked 16 Dec); switched on when the signatures appear.
 		string GplHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplaySubsystem.h");

@@ -405,6 +405,8 @@ private:
 	void PublishWheelTopicPage();
 	void AutoPauseForImportantEvent();
 	void HandleAccessibilityChanged();
+	// UI's Reduce motion setting, handed to the time-skip cinematic (UI-10).
+	void PushReduceMotionToCinematics();
 	FIhPalette CurrentPalette() const;
 	// Sim text as the UI may show it: the content filter, and no method in a
 	// death text about a past self who died by suicide. Every sim string the UE

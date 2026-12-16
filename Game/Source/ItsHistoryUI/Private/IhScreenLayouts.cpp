@@ -690,9 +690,10 @@ void UIhTimeSkipScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 {
 	using namespace IhLayoutImpl;
 	UCanvasPanel* Root = IhLayoutImpl::Root(Build);
-	Scrim(Build, Root, 0.94f);
+	CardVeil = Scrim(Build, Root, 0.94f);
 
 	UVerticalBox* Column = Build.VBox();
+	CardPanel = Column;
 	auto Add = [&](UWidget* W, float Top) { IhSlot::V(Column, W, FMargin(0.f, Top, 0.f, 0.f), HAlign_Center); };
 	Add(Centered(Build.Label(LOCTEXT("SkipKicker", "The years between"))), 0.f);
 	GapTitleText = Centered(Build.Para(FText::GetEmpty(), EIhFontRole::Title, 60.f, IhStyle::Black, EIhTone::PanelText, 1.f, TEXT("GapTitleText")));
@@ -708,6 +709,7 @@ void UIhTimeSkipScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 	ChangesText = Build.Para(FText::GetEmpty(), EIhFontRole::Record, 13.f, IhStyle::Regular, EIhTone::PanelText, 1.f, TEXT("ChangesText"));
 	Changes->SetContent(Build.Sized(ChangesText, 640.f, 0.f));
 	Add(Changes, 22.f);
+	ChangesPanel = Changes;
 
 	// The birth choice, when every omen came to pass.
 	UVerticalBox* Choice = Build.VBox(TEXT("BirthChoicePanel"));
@@ -727,6 +729,45 @@ void UIhTimeSkipScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 	ContinueButton = Build.Button(LOCTEXT("SkipContinue", "Continue"), EIhButtonLook::Pill, LOCTEXT("KeyEnter", "Enter"), TEXT("ContinueButton"));
 	Add(ContinueButton, 24.f);
 	IhSlot::Pin(Root, Column, Center, FVector2D(0.5f, 0.5f), FVector2D::ZeroVector);
+
+	// Over the cinematic (UI-10): no veil, just a few words on the picture.
+	UCanvasPanel* Cine = Build.Canvas(TEXT("CinePanel"));
+	IhSlot::Fill(Root, Cine);
+	CinePanel = Cine;
+	// The counter, bottom centre, on a soft dark plate so it reads over snow and sky.
+	UBorder* CounterPlate = Build.Box(EIhTone::Panel, 14.f, FMargin(26.f, 10.f, 26.f, 12.f), 0.72f);
+	UVerticalBox* CounterBox = Build.VBox();
+	CineCounterText = Centered(Build.Text(FText::GetEmpty(), EIhFontRole::Title, 56.f, IhStyle::Black, EIhTone::PanelText, 1.f, TEXT("CineCounterText")));
+	IhSlot::V(CounterBox, CineCounterText, FMargin(0.f), HAlign_Center);
+	CinePopulationText = Centered(Build.Text(FText::GetEmpty(), EIhFontRole::Record, 15.f, IhStyle::Medium, EIhTone::Muted, 1.f, TEXT("CinePopulationText")));
+	IhSlot::V(CounterBox, CinePopulationText, FMargin(0.f, 2.f, 0.f, 0.f), HAlign_Center);
+	CounterPlate->SetContent(CounterBox);
+	CounterPlate->SetVisibility(ESlateVisibility::Collapsed);
+	CineCounterPlate = CounterPlate;
+	IhSlot::Pin(Cine, CounterPlate, BottomCenter, FVector2D(0.5f, 1.f), FVector2D(0.f, -64.f));
+	// One headline card at a time, lower left, like a clipping held up to the camera.
+	UBorder* Clipping = Build.Box(EIhTone::Paper, 10.f, FMargin(22.f, 14.f, 22.f, 16.f), 0.96f);
+	UVerticalBox* ClipBox = Build.VBox();
+	CineHeadlineYearText = Build.Text(FText::GetEmpty(), EIhFontRole::Record, 13.f, IhStyle::Medium, EIhTone::PencilOnPaper, 1.f, TEXT("CineHeadlineYearText"));
+	IhSlot::V(ClipBox, CineHeadlineYearText);
+	CineHeadlineText = Build.Para(FText::GetEmpty(), EIhFontRole::Record, 19.f, IhStyle::SemiBold, EIhTone::PaperText, 1.f, TEXT("CineHeadlineText"));
+	IhSlot::V(ClipBox, Build.Sized(CineHeadlineText, 460.f, 0.f), FMargin(0.f, 4.f, 0.f, 0.f));
+	Clipping->SetContent(ClipBox);
+	Clipping->SetVisibility(ESlateVisibility::Collapsed);
+	IhSlot::Pin(Cine, Clipping, BottomLeft, FVector2D(0.f, 1.f), FVector2D(72.f, -72.f));
+	CineHeadlineCard = Clipping;
+	// "34 years later", centred over the town.
+	UBorder* TitlePlate = Build.Box(EIhTone::Panel, 18.f, FMargin(36.f, 14.f, 36.f, 18.f), 0.55f);
+	CineTitleText = Centered(Build.Para(FText::GetEmpty(), EIhFontRole::Title, 84.f, IhStyle::Black, EIhTone::PanelText, 1.f, TEXT("CineTitleText")));
+	TitlePlate->SetContent(Build.Sized(CineTitleText, 1000.f, 0.f));
+	TitlePlate->SetVisibility(ESlateVisibility::Collapsed);
+	IhSlot::Pin(Cine, TitlePlate, Center, FVector2D(0.5f, 0.5f), FVector2D(0.f, -40.f));
+	CineTitlePlate = TitlePlate;
+	// Skip, bottom right (Enter or Esc too).
+	UIhButton* Skip = Build.Button(LOCTEXT("SkipAhead", "Skip"), EIhButtonLook::Pill, LOCTEXT("KeyEnter", "Enter"), TEXT("SkipButton"));
+	IhSlot::Pin(Cine, Skip, BottomRight, FVector2D(1.f, 1.f), FVector2D(-48.f, -48.f));
+	SkipButton = Skip;
+	Cine->SetVisibility(ESlateVisibility::Collapsed);
 }
 
 // --- Rebirth ----------------------------------------------------------------------------------

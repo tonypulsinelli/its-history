@@ -29,7 +29,11 @@
 #include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Character.h"
 #include "IHCharacter.h"
+#include "Engine/World.h"
+#include "IHCinematicsSubsystem.h"
+#include "IHCinematicsTypes.h"
 #include "IHTownDirector.h"
+#include "ItsHistoryUI/SkipOverlay.h"
 #include "ItsHistoryUI/SpeechBubbles.h"
 #include "Kismet/KismetSystemLibrary.h"
 
@@ -1410,12 +1414,155 @@ void UIhTimeSkipScreen::NativeOnInitialized()
 	{
 		FateButton->OnClicked().AddWeakLambda(this, [this]() { ChooseBirth(INDEX_NONE); });
 	}
+	if (SkipButton)
+	{
+		SkipButton->OnClicked().AddUObject(this, &UIhTimeSkipScreen::SkipCinematic);
+	}
 	HideBirthChoices();
+}
+
+void UIhTimeSkipScreen::NativeOnActivated()
+{
+	Super::NativeOnActivated();
+	// A new time-skip: decide again whether a cinematic plays under it.
+	bSawCinematic = false;
+	bCanSkip = false;
+	bCinematicMode = true; // force SetCinematicMode to apply the card look
+	SetCinematicMode(false);
+}
+
+UIHCinematicsSubsystem* UIhTimeSkipScreen::GetCinematics() const
+{
+	UWorld* World = GetWorld();
+	return World ? World->GetSubsystem<UIHCinematicsSubsystem>() : nullptr;
+}
+
+void UIhTimeSkipScreen::SkipCinematic()
+{
+	UIHCinematicsSubsystem* Cine = GetCinematics();
+	if (Cine && Cine->IsPlaying() && bCanSkip)
+	{
+		Cine->SkipAhead();
+		bCanSkip = false;
+		IhScreensImpl::ShowIf(SkipButton, false, ESlateVisibility::Visible);
+	}
+}
+
+void UIhTimeSkipScreen::SetCinematicMode(bool bOn)
+{
+	if (bCinematicMode == bOn)
+	{
+		return;
+	}
+	bCinematicMode = bOn;
+	using namespace IhScreensImpl;
+	// The card and its veil step aside; the picture is the screen now. The veil
+	// stays hit-testable (only see-through), so clicks never reach the town.
+	if (CardVeil)
+	{
+		CardVeil->SetRenderOpacity(bOn ? 0.f : 1.f);
+	}
+	ShowIf(CardPanel, !bOn);
+	ShowIf(CinePanel, bOn);
+	if (bOn)
+	{
+		ShowIf(CineCounterPlate, false);
+		ShowIf(CineHeadlineCard, false);
+		ShowIf(CineTitlePlate, false);
+		if (SkipButton)
+		{
+			SetDefaultFocus(SkipButton);
+			SkipButton->SetFocus();
+		}
+	}
+	else if (ContinueButton)
+	{
+		SetDefaultFocus(ContinueButton);
+	}
+	OnCinematicOverlay(bOn);
+}
+
+void UIhTimeSkipScreen::ApplyCinematicFrame(const FIHSkipFrame& Frame)
+{
+	using namespace IhScreensImpl;
+	ih::ui::SkipFrameIn In;
+	In.kind = Frame.Kind == EIHSkipKind::Loop ? ih::ui::SkipKind::Loop
+		: (Frame.Kind == EIHSkipKind::RunEnd ? ih::ui::SkipKind::RunEnd : ih::ui::SkipKind::Gap);
+	In.beat = static_cast<ih::ui::SkipBeat>(FMath::Clamp(static_cast<int32>(Frame.Beat), 0, static_cast<int32>(ih::ui::SkipBeat::Done)));
+	In.gapYears = Frame.GapYears;
+	In.yearShown = Frame.YearShown;
+	In.populationShown = Frame.PopulationShown;
+	In.headlineFact = Frame.HeadlineFact;
+	In.headlineAlpha = Frame.HeadlineAlpha;
+	In.titleVisible = Frame.bTitleVisible;
+	std::vector<ih::ui::SkipHeadline> Allowed;
+	for (const FIhHeadlineVM& H : ShownSkip.AllowedHeadlines)
+	{
+		ih::ui::SkipHeadline Entry;
+		Entry.factId = H.FactId;
+		Entry.year = H.Year;
+		Entry.text = IhUI::ToUtf8(H.Text.ToString());
+		Allowed.push_back(Entry);
+	}
+	const ih::ui::SkipOverlayVM V = ih::ui::buildSkipOverlay(In, Allowed, IhUI::ToUtf8(ShownSkip.Title.ToString()));
+	ShowIf(CineCounterPlate, V.showCounter);
+	if (V.showCounter)
+	{
+		SetTextIf(CineCounterText, IhUI::ToText(V.counter));
+		SetTextIf(CinePopulationText, IhUI::ToText(V.population));
+		ShowIf(CinePopulationText, !V.population.empty());
+	}
+	ShowIf(CineHeadlineCard, V.showHeadline);
+	if (V.showHeadline)
+	{
+		SetTextIf(CineHeadlineYearText, IhUI::ToText(V.headlineYear));
+		SetTextIf(CineHeadlineText, IhUI::ToText(V.headline));
+		if (CineHeadlineCard)
+		{
+			CineHeadlineCard->SetRenderOpacity(V.headlineAlpha);
+		}
+	}
+	ShowIf(CineTitlePlate, V.showTitle);
+	if (V.showTitle)
+	{
+		SetTextIf(CineTitleText, IhUI::ToText(V.title));
+		ShowIf(CineTitleText, true);
+	}
+	if (bCanSkip != V.canSkip)
+	{
+		bCanSkip = V.canSkip;
+		ShowIf(SkipButton, V.canSkip, ESlateVisibility::Visible);
+	}
 }
 
 void UIhTimeSkipScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	// Over the cinematic (UI-10): the birth choice still takes the card, and once
+	// a cinematic has played the card never comes back for this skip.
+	const UIHCinematicsSubsystem* Cine = GetCinematics();
+	const bool bPlaying = Cine && Cine->IsPlaying();
+	bSawCinematic |= bPlaying;
+	SetCinematicMode(bSawCinematic && !bChoiceOpen);
+	if (bCinematicMode)
+	{
+		if (bPlaying)
+		{
+			ApplyCinematicFrame(Cine->GetFrame());
+		}
+		else
+		{
+			// Ended: nothing over the picture until the rebirth card.
+			IhScreensImpl::ShowIf(CineCounterPlate, false);
+			IhScreensImpl::ShowIf(CineHeadlineCard, false);
+			IhScreensImpl::ShowIf(CineTitlePlate, false);
+			bCanSkip = false;
+			IhScreensImpl::ShowIf(SkipButton, false, ESlateVisibility::Visible);
+		}
+		return;
+	}
+	// A cinematic still to roll (the lift holds for the birth choice): keep the years a surprise.
+	IhScreensImpl::ShowIf(ChangesPanel, !bSawCinematic);
 	const UIhUISubsystem* UI = GetUISubsystem();
 	const UIHSimSubsystem* Sim = UI ? UI->GetSimSubsystem() : nullptr;
 	if (Sim && Progress.Fill.IsValid())
@@ -1428,6 +1575,7 @@ void UIhTimeSkipScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 void UIhTimeSkipScreen::ShowTimeSkip(const FIhTimeSkipVM& TimeSkip)
 {
 	using namespace IhScreensImpl;
+	ShownSkip = TimeSkip;
 	SetTextIf(GapTitleText, TimeSkip.Title);
 	SetTextIf(YearsText, TimeSkip.EndYear > 0
 		? FText::Format(LOCTEXT("SkipYears", "{0} – {1}"), YearText(TimeSkip.StartYear), YearText(TimeSkip.EndYear))
@@ -1558,6 +1706,12 @@ bool UIhTimeSkipScreen::NativeOnHandleBackAction()
 	if (bChoiceOpen)
 	{
 		ChooseBirth(INDEX_NONE);
+		return true;
+	}
+	if (bCinematicMode)
+	{
+		// Back skips ahead where it can; it never closes the screen under the cinematic.
+		SkipCinematic();
 		return true;
 	}
 	return Super::NativeOnHandleBackAction();
