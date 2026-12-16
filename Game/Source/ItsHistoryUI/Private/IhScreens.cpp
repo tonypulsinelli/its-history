@@ -1428,12 +1428,22 @@ void UIhTimeSkipScreen::NativeOnActivated()
 {
 	Super::NativeOnActivated();
 	// A new time-skip (or back on top mid-skip): decide from Cinematics at once,
-	// so neither the card nor the overlay shows for a wrong frame.
+	// so neither the card nor the overlay shows for a wrong frame. A pooled widget
+	// never keeps an old choice, and takes the skip as the subsystem has it now
+	// (the gap may have resolved while a menu covered this screen).
+	if (bChoiceOpen && !(GetUISubsystem() && GetUISubsystem()->IsAwaitingBirthChoice()))
+	{
+		HideBirthChoices();
+	}
+	if (const UIhUISubsystem* UI = GetUISubsystem())
+	{
+		ShownSkip = UI->GetLastTimeSkip();
+	}
 	const UIHCinematicsSubsystem* Cine = GetCinematics();
 	bSawCinematic = Cine && Cine->IsPlaying();
 	bCanSkip = false;
 	const bool bOn = bSawCinematic && !bChoiceOpen;
-	bCinematicMode = !bOn; // force SetCinematicMode to apply the look
+	bCinematicMode = !bOn; // force SetCinematicMode to apply the look (OnCinematicOverlay fires each activation)
 	SetCinematicMode(bOn);
 }
 
@@ -1733,7 +1743,9 @@ bool UIhTimeSkipScreen::NativeOnHandleBackAction()
 		SkipCinematic();
 		return true;
 	}
-	return Super::NativeOnHandleBackAction();
+	// On the card, Esc is Continue (OnContinueRequested fires for designer layouts too).
+	HandleContinue();
+	return true;
 }
 
 void UIhTimeSkipScreen::HandleContinue()
