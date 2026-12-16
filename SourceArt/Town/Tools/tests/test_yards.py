@@ -48,61 +48,87 @@ class YardTests(unittest.TestCase):
             cls.glb[did] = tm.read_glb(path)
 
     # ------------------------------------------------------------------ data file
-    def test_walks_and_drives_meet_the_sidewalk_without_a_step_up(self):
-        """Measured on the built street mesh: the slab at a walk's or driveway's street end is
-        no more than 5 cm below the paving it meets."""
+    @classmethod
+    def ribbons(cls):
+        if not hasattr(cls, "_ribbons"):
+            cls._ribbons = MeshTop(meshes=list(cls.y.meshes.values()), slots=("Concrete", "Asphalt"))
+        return cls._ribbons
+
+    def runs(self):
+        """(address, type, street end, far end, width) of every walk and driveway."""
+        out = [(a, "walk_slab", end, door, yards.WALK_W) for a, (door, end, _) in self.y.walks.items()]
+        out += [(a, "drive_slab", end, back, yards.DRIVE_W) for a, (end, back) in self.y.drives.items()]
+        return out
+
+    def test_walks_and_drives_meet_the_sidewalk_flush(self):
+        """Measured on both meshes, at both corners and the middle of every mouth: where the
+        yard is lower than the sidewalk, the ribbon meets it within 5 cm; where it is higher,
+        the ribbon is never below it (a step down onto the sidewalk is the yard's lie)."""
         n = 0
-        for addr, (door, end, _) in self.y.walks.items():
-            self._meets(addr, "walk_slab", end, door)
-            n += 1
-        for addr, (end, back) in self.y.drives.items():
-            self._meets(addr, "drive_slab", end, back)
-        self.assertGreater(n, 100)
+        for addr, typ, end, far, w in self.runs():
+            L = math.hypot(far[0] - end[0], far[1] - end[1])
+            d = ((far[0] - end[0]) / L, (far[1] - end[1]) / L)
+            side = (-d[1], d[0])
+            for k in (-0.45, 0.0, 0.45):
+                o = (end[0] + side[0] * w * k, end[1] + side[1] * w * k)
+                walk = self.ribbons().top((o[0] + d[0] * 0.05, o[1] + d[1] * 0.05))
+                pave = None
+                for out in (0.3, 0.8, 1.5):
+                    pave = self.mesh_top.top((o[0] - d[0] * out, o[1] - d[1] * out))
+                    if pave:
+                        break
+                if pave is None:
+                    continue
+                self.assertIsNotNone(walk, (addr, typ, k))
+                ground = self.gen.terrain.height((o[0] + d[0] * 0.05, o[1] + d[1] * 0.05))
+                if ground < pave[0] - 0.05:
+                    self.assertLess(abs(walk[0] - pave[0]), 0.05, (addr, typ, k, walk, pave))
+                    n += 1
+                else:
+                    self.assertGreater(walk[0], pave[0] - 0.05, (addr, typ, k, walk, pave))
+        self.assertGreater(n, 50)
 
     def test_mesh_budget(self):
         """Grey box: one static mesh per district, kept under 90k triangles."""
         for did, mesh in self.y.meshes.items():
             self.assertLess(mesh.triangle_count(), 90000, did)
 
-    def test_runs_have_no_steps_between_slabs(self):
-        """Walks and driveways are continuous: each slab's ends (z +- pitch) meet the next's."""
-        runs = {}
-        for r in self.y.instances:
-            if r[0] in ("walk_slab", "drive_slab"):
-                runs.setdefault((r[5], r[0]), []).append(r)
-        self.assertGreater(len(runs), 150)
-        for (addr, typ), rows in runs.items():
-            step = (yards.WALK_STEP if typ == "walk_slab" else yards.DRIVE_STEP) / 2
-            a = math.radians(rows[0][4])
-            v = (-math.sin(a), math.cos(a))
-            rows.sort(key=lambda r: r[1] * v[0] + r[2] * v[1])
-            for p, q in zip(rows, rows[1:]):
-                gap = ((q[1] - p[1]) * v[0] + (q[2] - p[2]) * v[1]) / CM
-                end_p = p[3] / CM + math.tan(math.radians(p[7])) * step
-                start_q = q[3] / CM - math.tan(math.radians(q[7])) * (step - max(0.0, 2 * step - gap))
-                self.assertLess(abs(start_q - end_p), 0.4, (addr, typ, p, q))  # linear fits of a continuous profile
+    def slab_plane(self, r, lx, ly):
+        """Top of slab row r (as PCG would place a flat kit slab) at local (lx, ly) from its centre."""
+        return r[3] / CM + yards.SLAB + math.tan(math.radians(r[7])) * ly + math.tan(math.radians(r[8])) * lx
+
+    def test_slab_rows_follow_the_ribbon(self):
+        """A kit slab placed from each row (z, yaw, pitch, roll) lies on the ribbon: within 2 cm
+        at the middle of its seams with the next slab (no staircase), and within 15 cm anywhere
+        over it (a flat slab over a kink or a twist)."""
+        rows = [r for r in self.y.instances if r[0] in ("walk_slab", "drive_slab")]
+        self.assertGreater(len(rows), 600)
+        for r in rows:
+            w, l = (
+                (yards.WALK_W, yards.WALK_STEP) if r[0] == "walk_slab" else (yards.DRIVE_W, yards.DRIVE_STEP))
+            a = math.radians(r[4])
+            u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+            for lx, ly, tol in ((0, -l / 2 + 0.01, 0.02), (0, l / 2 - 0.01, 0.02), (0, 0, 0.15),
+                                (-w / 2 + 0.05, 0, 0.15), (w / 2 - 0.05, 0, 0.15)):
+                p = (r[1] / CM + u[0] * lx + v[0] * ly, r[2] / CM + u[1] * lx + v[1] * ly)
+                hit = self.ribbons().top(p)
+                self.assertIsNotNone(hit, (r, lx, ly))
+                self.assertLess(abs(self.slab_plane(r, lx, ly) - hit[0]), tol, (r, lx, ly, hit))
 
     def test_yard_cars_stand_on_their_driveway(self):
+        """Each car row (z, pitch, roll) puts its four wheels within 5 cm of its driveway's top."""
         for r in self.y.instances:
             if r[0] != "car":
                 continue
-            slabs = [d for d in self.y.instances if d[0] == "drive_slab" and d[5] == r[5]]
-            self.assertTrue(slabs, r)
-            near = min(slabs, key=lambda d: math.hypot(d[1] - r[1], d[2] - r[2]))
-            self.assertLess(abs(r[3] - near[3] - yards.SLAB * CM), 0.35 * CM, (r, near))
-
-    def _meets(self, addr, typ, end, other):
-        L = math.hypot(other[0] - end[0], other[1] - end[1])
-        d = ((other[0] - end[0]) / L, (other[1] - end[1]) / L)
-        out = (end[0] - d[0] * 0.3, end[1] - d[1] * 0.3)
-        hit = self.mesh_top.top(out)
-        if hit is None:
-            return  # the paving has a gap there (corner of a junction): nothing to meet
-        first = min((r for r in self.y.instances if r[0] == typ and r[5] == addr),
-                    key=lambda r: math.hypot(r[1] / CM - end[0], r[2] / CM - end[1]))
-        top = max(z1 for k, b, z0, z1, a in self.y.pieces if a == addr and k == typ
-                  and math.hypot(b.c[0] - first[1] / CM, b.c[1] - first[2] / CM) < 0.02)
-        self.assertGreaterEqual(top, hit[0] - 0.05, (addr, typ, top, hit))
+            self.assertEqual(len(r), 9, r)
+            a = math.radians(r[4])
+            u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+            for lx, ly in ((-2.1, -0.8), (2.1, -0.8), (2.1, 0.8), (-2.1, 0.8)):
+                p = (r[1] / CM + u[0] * lx + v[0] * ly, r[2] / CM + u[1] * lx + v[1] * ly)
+                hit = self.ribbons().top(p)
+                self.assertIsNotNone(hit, (r, lx, ly))
+                z = r[3] / CM + math.tan(math.radians(r[7])) * lx + math.tan(math.radians(r[8])) * ly
+                self.assertLess(abs(z - hit[0]), 0.05, (r, lx, ly, hit))
 
     def test_clear_of_street_furniture(self):
         """No yard piece stands on a street piece's ground footprint (street_dressing.json)."""
@@ -133,14 +159,14 @@ class YardTests(unittest.TestCase):
         self.assertEqual(doc["schema"], 1)
         self.assertEqual(doc["credit"], "A game by Apoth/TP")
         self.assertEqual(doc["planHash"], tg.plan_hash())
-        self.assertLess(len(self.text.encode("utf-8")), 410 * 1024)
+        self.assertLess(len(self.text.encode("utf-8")), 450 * 1024)
         rows = [ln for ln in self.text.splitlines() if ln.startswith('["')]
         self.assertEqual(len(rows), len(doc["instances"]))  # one instance per line
         for t, spec in doc["types"].items():
             self.assertEqual(len(spec["footprint_cm"]), 2)
             self.assertTrue(spec["height_cm"] > 0 and spec["note"], t)
         for r in doc["instances"]:
-            self.assertEqual(len(r), 8 if r[0] in ("walk_slab", "drive_slab") else 7, r)
+            self.assertEqual(len(r), 9 if r[0] in ("walk_slab", "drive_slab", "car") else 7, r)
             self.assertIn(r[0], doc["types"])
             lot = self.lots[r[5]]
             self.assertEqual(r[6], lot["district"])
@@ -328,7 +354,7 @@ class YardTests(unittest.TestCase):
         for r in self.y.instances:
             g = t.height((r[1] / CM, r[2] / CM)) * CM
             if r[0] in ("walk_slab", "drive_slab", "car"):  # may ramp up to a higher sidewalk
-                self.assertGreaterEqual(r[3], g - 0.51, r)
+                self.assertGreaterEqual(r[3], g - 10.0, r)
             else:
                 self.assertLessEqual(abs(r[3] - g), 0.51, r)
         for kind, b, z0, z1, addr in self.y.pieces:

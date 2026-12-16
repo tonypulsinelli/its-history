@@ -66,7 +66,7 @@ class StreetDressTests(unittest.TestCase):
         self.assertEqual(self.doc["planHash"], tg.plan_hash())
         for r in self.rows:
             self.assertIn(r[0], self.doc["types"])
-            self.assertIn(len(r), (6, 7))
+            self.assertIn(len(r), (8,) if r[0] == "parked_car" else (6, 7))
             self.assertIn(r[5], {d["id"] for d in self.gen.plan["districts"]})
         text = sd.dumps(self.doc)
         self.assertLess(len(text.encode("utf-8")), 300 * 1024)
@@ -249,6 +249,18 @@ class StreetDressTests(unittest.TestCase):
                 self.assertFalse(self.s.in_band(p, 0.0), r)  # not across a walk or driveway mouth
         for a, b in zip(cars, cars[1:]):
             self.assertGreater(math.hypot(a[1] - b[1], a[2] - b[2]), sd.CAR_LEN * CM)
+
+    def test_parked_cars_sit_on_the_road(self):
+        """Each parked car row (z, pitch, roll) puts its four wheels within 5 cm of the built road."""
+        for r in self.of("parked_car"):
+            a = math.radians(r[4])
+            u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+            for lx, ly in ((-2.0, -0.8), (2.0, -0.8), (2.0, 0.8), (-2.0, 0.8)):
+                p = (r[1] / CM + u[0] * lx + v[0] * ly, r[2] / CM + u[1] * lx + v[1] * ly)
+                hit = self.mesh_top.top(p)
+                self.assertIsNotNone(hit, (r, lx, ly))
+                z = r[3] / CM + math.tan(math.radians(r[6])) * lx + math.tan(math.radians(r[7])) * ly
+                self.assertLess(abs(z - hit[0]), 0.05, (r, lx, ly, hit))
 
     def test_bus_stops(self):
         for typ in ("bus_shelter", "bus_stop_sign"):

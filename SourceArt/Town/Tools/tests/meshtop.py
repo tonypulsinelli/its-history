@@ -11,10 +11,13 @@ CELL = 5.0
 
 
 class MeshTop:
-    def __init__(self, gen):
-        m = tm.Builder(gen).run().streets_mesh
+    def __init__(self, gen=None, meshes=None, slots=None):
+        """The built street mesh of gen, or the top faces of `meshes` (only `slots`, if given)."""
+        meshes = meshes if meshes is not None else [tm.Builder(gen).run().streets_mesh]
         self.tris, self.grid = [], {}
-        for slot, (pos, _, tris, _) in m.slots.items():
+        for slot, (pos, _, tris, _) in [it for m in meshes for it in m.slots.items()]:
+            if slots and slot not in slots:
+                continue
             for a, b, c in tris:
                 A, B, C = pos[a], pos[b], pos[c]
                 if abs((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])) < 1e-9:

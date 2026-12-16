@@ -97,7 +97,7 @@ TYPES = {
     "street_name_sign": {"footprint_cm": [90, 90], "ground_cm": [20, 20], "height_cm": 300,
                          "note": "Blade signs; the instance's 7th field lists the junction's street names."},
     "parked_car":       {"footprint_cm": [450, 180], "height_cm": 140,
-                         "note": "Parked in the parking lane at the road edge, nose along +X. Era mix picked by PCG."},
+                         "note": "Parked in the parking lane at the road edge, nose along +X; z is the road under its middle, the 7th and 8th fields are pitch (raises the nose) and roll (raises local +Y), degrees. Era mix picked by PCG."},
     "bus_stop_sign":    {"footprint_cm": [20, 20], "ground_cm": [20, 20], "height_cm": 260,
                          "note": "Bus stop flag; the 7th field names the stop."},
     "bus_shelter":      {"footprint_cm": [150, 360], "height_cm": 250,
@@ -585,9 +585,19 @@ class StreetDress:
                     if d < hw + 2.0 + CAR_LEN / 2:
                         continue
                     fwd = t if side < 0 else (-t[0], -t[1])  # parked with the traffic on its side
-                    self.add("parked_car", p, math.degrees(math.atan2(fwd[1], fwd[0])), CAR_LEN / 2,
-                             z=self.paving_z(p))
+                    cyaw = math.degrees(math.atan2(fwd[1], fwd[0]))
+                    corners = self.car_corners(p, cyaw)
+                    zf, zb = (corners[1] + corners[2]) / 2, (corners[0] + corners[3]) / 2
+                    zl, zr = (corners[2] + corners[3]) / 2, (corners[0] + corners[1]) / 2
+                    k = self.add("parked_car", p, cyaw, CAR_LEN / 2, z=(zf + zb) / 2)
+                    self.instances[k] += [round(math.degrees(math.atan2(zf - zb, CAR_LEN)), 1),
+                                          round(math.degrees(math.atan2(zl - zr, CAR_W)), 1)]
                     self.car_meta.append((e["id"], s, side))
+
+    def car_corners(self, p, yaw):
+        """Paving heights under a parked car's (-,-), (+,-), (+,+), (-,+) corners (local X along it)."""
+        return [self.paving_z(local(p, yaw, a * CAR_LEN / 2, b * CAR_W / 2))
+                for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
     # ------------------------------------------------------------------ meshes
     def build_meshes(self):
@@ -635,9 +645,13 @@ class StreetDress:
             box(m, "Metal", c, (0.07, 0.07), z - 0.4, z + 2.9, yaw)
             box(m, "SignGreen", L(0, 0), (0.9, 0.03), z + 2.6, z + 2.8, yaw)
             box(m, "SignGreen", L(0, 0), (0.03, 0.9), z + 2.82, z + 3.0, yaw)
-        elif typ == "parked_car":
-            box(m, "CarPaint", c, (CAR_LEN, CAR_W), z, z + 0.85, yaw)
-            box(m, "Glass", L(-0.2, 0), (2.4, CAR_W - 0.15), z + 0.85, z + CAR_H, yaw)
+        elif typ == "parked_car":  # tilted with the road under it
+            W = lambda lx, ly: local(c, yaw, lx, ly)
+            corners = self.car_corners(c, yaw)
+            yd.slanted_box(m, "CarPaint", W, 0.0, 0.0, CAR_LEN, CAR_W, corners, 0.0, 0.85)
+            g = [self.paving_z(local(c, yaw, -0.2 + a * 1.2, b * (CAR_W - 0.15) / 2))
+                 for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            yd.slanted_box(m, "Glass", W, -0.2, 0.0, 2.4, CAR_W - 0.15, g, 0.85, CAR_H)
         elif typ == "bus_stop_sign":
             box(m, "Metal", c, (0.08, 0.08), z - 0.4, z + 2.6, yaw)
             box(m, "SignGreen", L(0, 0.2), (0.03, 0.4), z + 2.0, z + 2.6, yaw)
