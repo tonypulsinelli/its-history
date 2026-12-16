@@ -67,6 +67,13 @@ struct CausalRuleDef {
   // the soul takes the first birth from then until death + windowYears into a
   // household with a living sworn enemy in it, or with one as a parent.
   int windowYears = 0;
+  // Rarity (QA-16, Tony: "make Came Up Laughing rare"). The deceased must be at
+  // least this old (0 = any age); with oncePerRun the soul can fire the rule only
+  // once a run; and once every other condition is met the sim rolls `chance`
+  // (World::rng). A failed roll means the normal gap roll, as if it never applied.
+  int minAgeYears = 0;
+  bool oncePerRun = false;
+  double chance = 1.0;
   // relation "any_birth" with gapFrom "dead_letter" (Return to Sender): the deceased
   // left a sealed dead letter to their soul, due at least minGapYears and at most
   // maxGapYears after the death; the soul takes the first birth on or after the
@@ -169,7 +176,9 @@ struct PacePreset {
 struct PacingConfig {
   double referenceLifeYears = 80.0; // a typical full life the presets are sized for
   std::string defaultPreset = "Standard";
-  std::vector<PacePreset> presets{{"Brisk", 12.0}, {"Standard", 18.0}, {"Unhurried", 24.0}};
+  // "Demo" (SIM-05, for the M1 demo GPL-06): a whole life in about 30-45 real
+  // minutes. Not offered on the new-run screen; the demo build picks it by name.
+  std::vector<PacePreset> presets{{"Brisk", 12.0}, {"Standard", 18.0}, {"Unhurried", 24.0}, {"Demo", 0.625}};
 };
 
 struct SocialConfig {
@@ -185,6 +194,11 @@ struct SocialConfig {
   double enemyThreshold = -0.4;
   double friendThreshold = 0.45;
   double opinionDecayPerYear = 0.04; // toward neutral, for people you no longer see
+  // SIM-22 (keepToYourself): each week, everyone outside the household forgets a
+  // little of a character who keeps to themselves (familiarity toward them drops
+  // by this much), and a social life event casts them only at this chance.
+  double keepToSelfFadePerWeek = 0.01;
+  double keepToSelfCastChance = 0.25;
 };
 
 struct RomanceConfig {
@@ -203,6 +217,12 @@ struct RomanceConfig {
   double crowdedConceptionMultiplier = 0.45; // couples without their own home
   int pregnancyDays = 273;
   double baseDesiredChildren = 4.6;          // scaled by familyDesire
+  // QA-20 (Long Table): when the player wants a child, a partner who is fond of
+  // them (affinity at least partnerYieldMinAffinity) goes along for up to this many
+  // more children than they wanted themselves.
+  int partnerYieldExtraChildren = 3;
+  int partnerYieldMaxChildren = 8; // ...but never past this many in all (QA saw 12)
+  double partnerYieldMinAffinity = 0.4;
   double traitInheritanceNoise = 0.12;
 };
 
@@ -214,6 +234,7 @@ struct EconomyConfig {
   double publicRepairCostPerPoint = 2.0;
   double newHouseCost = 900.0;
   double rebuildHouseCost = 450.0;
+  double defaultLotPrice = 800.0; // PlayerApi::buyLot when build mode gives no price
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
   double startingWealthPerHousehold = 120.0;
   double startingTreasury = 800.0;
@@ -271,6 +292,11 @@ struct KnowledgeConfig {
 
 struct LegacyConfig {
   double headstoneBaseChance = 0.25;
+  // QA-21 (Unmarked): "knew you" = a living person with a first-hand memory of you
+  // whose familiarity with you is at least unmarkedMinFamiliarity, or living kin
+  // (children, partner, household). Nobody like that left: a stone only this often.
+  double unmarkedMinFamiliarity = 0.7;
+  double headstoneUnknownChance = 0.1;
   double headstonePerMourner = 0.15;
   double headstoneWealthBonus = 0.2;
   double hatedThreshold = -0.3;
@@ -321,11 +347,14 @@ struct ReincarnationConfig {
       {"your_own_heir", "Your Own Heir", true, "born_in_house", "any", 0, 0, {}, true, "", "", "", false, 0, 0},
       // Narrative's loop_return_to_sender (priority 6): come back when your own dead letter is delivered.
       {"return_to_sender", "Return to Sender", true, "any_birth", "any", 0, 0, {}, true, "", "", "", false, 0, 0,
-       "dead_letter"},
+       0, false, 1.0, "dead_letter"},
       // Apoth/TP kept "Came Up Laughing": go over the Falls on a dare with a living
       // witness who dared you, and come back exactly 26 years later. The place
       // decides (a dare at the Falls is a drowning), not the dare's label.
-      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26, 0},
+      // Tony made it rare (QA-16): only an Elder (Marrow was old: "it isn't funny
+      // young"), once a run, and the river pays back one time in four.
+      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26, 0,
+       61, true, 0.25},
       // Narrative's loop_haunting (priority 8): die hating someone, and if the gap
       // rolls 20 years or less, be born under their roof.
       {"haunting", "Haunting", true, "enemy_household", "any", 0, 0, {}, true, "", "", "", false, 0, 20},

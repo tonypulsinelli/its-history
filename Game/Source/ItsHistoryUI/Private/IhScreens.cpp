@@ -1,7 +1,12 @@
 #include "IhScreens.h"
 
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
+#include "Camera/PlayerCameraManager.h"
 #include "CommonButtonBase.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/CheckBox.h"
 #include "Components/PanelWidget.h"
 #include "Components/Slider.h"
@@ -19,8 +24,13 @@
 #include "IhUIStyle.h"
 #include "IhUISubsystem.h"
 #include "IhViewModels.h"
+#include "ItsHistoryUI/SettingsMenu.h"
 #include "ItsHistoryUIModule.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/Character.h"
+#include "IHCharacter.h"
+#include "IHTownDirector.h"
+#include "ItsHistoryUI/SpeechBubbles.h"
 #include "Kismet/KismetSystemLibrary.h"
 
 #define LOCTEXT_NAMESPACE "ItsHistoryUI"
@@ -267,12 +277,47 @@ void UIhNewRunScreen::NativeOnActivated()
 			UCommonButtonBase* Card = P.Preset == EIHLifePreset::Brisk ? BriskButton.Get()
 				: P.Preset == EIHLifePreset::Unhurried ? UnhurriedButton.Get() : StandardButton.Get();
 			IhScreensImpl::SetLabel(Card, P.Name);
-			IhScreensImpl::SetHint(Card, P.HoursText);
+			IhScreensImpl::SetHint(Card, P.bDefault
+				? FText::Format(LOCTEXT("PresetHintDefault", "{0} · Recommended"), P.HoursText) : P.HoursText);
 		}
 	}
 	const UIhUISubsystem* UI = GetUISubsystem();
 	const UIHSimSubsystem* Sim = UI ? UI->GetSimSubsystem() : nullptr;
+	bBeginArmed = false;
 	SelectLifeLength(Sim ? Sim->GetLifePreset() : UIHSettings::Get()->LifePreset);
+	RefreshConfirm();
+}
+
+bool UIhNewRunScreen::IsRunUnderway() const
+{
+	const UIhUISubsystem* UI = GetUISubsystem();
+	const UIHSimSubsystem* Sim = UI ? UI->GetSimSubsystem() : nullptr;
+	// The same test as the title's Continue.
+	return Sim && Sim->GetPhase() != EIHPhase::Boot && Sim->GetPhase() != EIHPhase::Ended;
+}
+
+void UIhNewRunScreen::RefreshConfirm()
+{
+	const bool bUnderway = IsRunUnderway();
+	int32 LifeNumber = 0;
+	std::string PlayerName;
+	if (bUnderway)
+	{
+		if (UIhUISubsystem* UI = GetUISubsystem())
+		{
+			const FIhHudVM& Hud = UI->GetHud();
+			if (Hud.bValid)
+			{
+				LifeNumber = Hud.LifeNumber;
+				PlayerName = IhUI::ToUtf8(Hud.Name.ToString());
+			}
+		}
+	}
+	const ih::ui::NewRunConfirmVM RunConfirm = ih::ui::newRunConfirm(bUnderway, LifeNumber, PlayerName, bBeginArmed);
+	bBeginArmed = RunConfirm.armed;
+	IhScreensImpl::SetLabel(BeginButton, IhUI::ToText(RunConfirm.beginLabel));
+	IhScreensImpl::SetTextIf(WarningText, IhUI::ToText(RunConfirm.warning));
+	IhScreensImpl::ShowIf(WarningText, !RunConfirm.warning.empty(), ESlateVisibility::HitTestInvisible);
 }
 
 void UIhNewRunScreen::SelectLifeLength(EIHLifePreset Preset)
@@ -287,6 +332,14 @@ void UIhNewRunScreen::SelectLifeLength(EIHLifePreset Preset)
 
 void UIhNewRunScreen::HandleBegin()
 {
+	// A life under way: the first press only says what Begin will end.
+	if (!ih::ui::newRunBeginStarts(IsRunUnderway(), bBeginArmed))
+	{
+		bBeginArmed = true;
+		RefreshConfirm();
+		return;
+	}
+	bBeginArmed = false;
 	if (UIhUISubsystem* UI = GetUISubsystem())
 	{
 		UI->StartNewRun(Selected, 0);
@@ -414,7 +467,117 @@ void UIhHudScreen::NativeOnDeactivated()
 		}
 	}
 	bClaimedHud = false;
+	// No stale bubbles when the HUD comes back: hide the pool, re-pick at once.
+	for (FIhSpeechBubble& B : SpeechBubbles)
+	{
+		IhScreensImpl::ShowIf(B.Box.Get(), false);
+		B.PersonId = INDEX_NONE;
+	}
+	SpeechTimer = 0.2f;
 	Super::NativeOnDeactivated();
+}
+
+void UIhHudScreen::TickSpeechBubbles(float DeltaTime)
+{
+	UIhUISubsystem* UI = GetUISubsystem();
+	APlayerController* PC = GetOwningPlayer();
+	AIHTownDirector* Town = AIHTownDirector::Get(this);
+	if (!UI || !PC || !Town || !PC->PlayerCameraManager)
+	{
+		for (FIhSpeechBubble& B : SpeechBubbles)
+		{
+			IhScreensImpl::ShowIf(B.Box.Get(), false);
+			B.PersonId = INDEX_NONE;
+		}
+		return;
+	}
+	const FVector Camera = PC->PlayerCameraManager->GetCameraLocation();
+	const float ViewScale = FMath::Max(UWidgetLayoutLibrary::GetViewportScale(this), 0.01f);
+	const FVector2D View = UWidgetLayoutLibrary::GetViewportSize(this) / ViewScale;
+	auto HeadOf = [Town](int32 PersonId, FVector& Out) -> bool
+	{
+		const ACharacter* C = Town->FindCharacter(PersonId);
+		if (!C)
+		{
+			return false;
+		}
+		const UCapsuleComponent* Capsule = C->GetCapsuleComponent();
+		Out = C->GetActorLocation() + FVector(0.f, 0.f, (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.f) + 35.f);
+		return true;
+	};
+	auto Project = [PC, View](const FVector& Where, FVector2D& Out) -> bool
+	{
+		return UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Where, Out, true) &&
+			Out.X >= 0.f && Out.Y >= 0.f && Out.X <= View.X && Out.Y <= View.Y;
+	};
+
+	// Who shows, a few times a second (NPC life's words; Libs/UI picks and trims).
+	SpeechTimer += DeltaTime;
+	if (SpeechTimer >= 0.2f)
+	{
+		SpeechTimer = 0.f;
+		TArray<FIhSpeakingNow> Speaking;
+		UI->GetSpeakingNow(Speaking);
+		const int32 Player = UI->GetPlayerPersonId();
+		std::vector<ih::ui::SpeechInput> In;
+		for (const FIhSpeakingNow& S : Speaking)
+		{
+			if (S.PersonId == Player)
+			{
+				continue; // the player's own character never gets a bubble from NPC life
+			}
+			FVector Head;
+			FVector2D Screen;
+			ih::ui::SpeechInput I;
+			I.personId = S.PersonId;
+			I.line = IhUI::ToUtf8(S.Line);
+			I.toPlayer = S.ToPerson == Player && Player != INDEX_NONE;
+			I.onScreen = HeadOf(S.PersonId, Head) && Project(Head, Screen);
+			I.distanceCm = I.onScreen ? FVector::Dist(Camera, Head) : 0.0;
+			In.push_back(I);
+		}
+		ih::ui::SpeechBubbleRules Rules;
+		Rules.maxBubbles = SpeechBubbles.Num();
+		const std::vector<ih::ui::SpeechBubbleVM> Picked = ih::ui::pickSpeechBubbles(In, Rules);
+		for (int32 i = 0; i < SpeechBubbles.Num(); ++i)
+		{
+			FIhSpeechBubble& B = SpeechBubbles[i];
+			if (i < static_cast<int32>(Picked.size()))
+			{
+				const ih::ui::SpeechBubbleVM& V = Picked[size_t(i)];
+				B.PersonId = V.personId;
+				B.bToPlayer = V.toPlayer;
+				IhScreensImpl::SetText(B.Text, IhUI::ToText(V.text));
+				SetBoxTone(B.Box.Get(), EIhTone::Panel, 0.92f, V.toPlayer ? EIhTone::InkOnDark : EIhTone::Clear, V.toPlayer ? 1.5f : 0.f);
+				if (UBorder* Bubble = B.Box.Get())
+				{
+					Bubble->SetRenderOpacity(V.alpha);
+				}
+			}
+			else
+			{
+				B.PersonId = INDEX_NONE;
+			}
+		}
+	}
+
+	// Every frame: follow the heads (hidden when off screen or gone).
+	for (FIhSpeechBubble& B : SpeechBubbles)
+	{
+		FVector Head;
+		FVector2D Screen;
+		const bool bShow = B.PersonId != INDEX_NONE && HeadOf(B.PersonId, Head) && Project(Head, Screen);
+		IhScreensImpl::ShowIf(B.Box.Get(), bShow, ESlateVisibility::HitTestInvisible);
+		if (bShow)
+		{
+			if (UCanvasPanelSlot* CanvasSlot = B.CanvasSlot.Get())
+			{
+				CanvasSlot->SetPosition(Screen);
+				// Behind every HUD panel (they sit at ZOrder 0); nearer bubbles on top.
+				CanvasSlot->SetZOrder(B.bToPlayer ? -1 : -51 - FMath::Clamp(static_cast<int32>(FVector::Dist(Camera, Head) / 100.f), 0, 49));
+			}
+		}
+	}
 }
 
 void UIhHudScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -441,6 +604,7 @@ void UIhHudScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		IhScreensImpl::SetTextIf(TimeText, FText::Format(LOCTEXT("HudTimeTick", "{0} · {1}"), Hud.Weekday, Hud.TimeOfDay));
 		RefreshPrompt();
 	}
+	TickSpeechBubbles(InDeltaTime);
 	NearbyTimer += InDeltaTime;
 	if (NearbyTimer >= NearbyRefreshSeconds)
 	{
@@ -1584,7 +1748,8 @@ void UIhSettingsScreen::NativeOnInitialized()
 	if (FlashingOffCheck) { FlashingOffCheck->OnCheckStateChanged.AddUniqueDynamic(this, &UIhSettingsScreen::HandleFlashingOff); }
 	if (PaletteButton) { PaletteButton->OnClicked().AddUObject(this, &UIhSettingsScreen::CyclePalette); }
 	if (ApplyButton) { ApplyButton->OnClicked().AddUObject(this, &UIhSettingsScreen::ApplyEdits); }
-	if (CloseButton) { CloseButton->OnClicked().AddWeakLambda(this, [this]() { DeactivateWidget(); }); }
+	if (CloseButton) { CloseButton->OnClicked().AddUObject(this, &UIhSettingsScreen::HandleClose); }
+	if (ResetButton) { ResetButton->OnClicked().AddUObject(this, &UIhSettingsScreen::ResetToDefaults); }
 	for (int32 i = 0; i < ToggleRows.Num(); ++i)
 	{
 		if (UIhButton* B = ToggleRows[i].Button.Get())
@@ -1603,6 +1768,7 @@ void UIhSettingsScreen::NativeOnActivated()
 void UIhSettingsScreen::RevertEdits()
 {
 	Edited = GetDefault<UIhAccessibilitySettings>()->GetSettings();
+	bDiscardArmed = false;
 	PushToWidgets();
 	OnSettingsShown(Edited);
 }
@@ -1610,14 +1776,47 @@ void UIhSettingsScreen::RevertEdits()
 void UIhSettingsScreen::SetEdited(const FIhAccessibility& Settings)
 {
 	Edited = Settings;
-	PushToWidgets();
+	MarkEdited();
 }
 
 void UIhSettingsScreen::ApplyEdits()
 {
 	GetMutableDefault<UIhAccessibilitySettings>()->SetSettings(Edited);
 	Edited = GetDefault<UIhAccessibilitySettings>()->GetSettings(); // clamped
+	bDiscardArmed = false;
 	PushToWidgets();
+}
+
+void UIhSettingsScreen::ResetToDefaults()
+{
+	// The shipped defaults, as an edit: Apply still saves them.
+	Edited = IhUI::Convert(ih::ui::AccessibilitySettings{});
+	MarkEdited();
+}
+
+void UIhSettingsScreen::MarkEdited()
+{
+	bDiscardArmed = false;
+	PushToWidgets();
+}
+
+bool UIhSettingsScreen::NativeOnHandleBackAction()
+{
+	const ih::ui::AccessibilitySettings Applied = IhUI::ToCore(GetDefault<UIhAccessibilitySettings>()->GetSettings());
+	if (!ih::ui::settingsBackLeaves(Applied, IhUI::ToCore(Edited), bDiscardArmed))
+	{
+		// Unapplied edits: stay once and say so.
+		bDiscardArmed = true;
+		PushToWidgets();
+		return true;
+	}
+	return Super::NativeOnHandleBackAction();
+}
+
+void UIhSettingsScreen::HandleClose()
+{
+	// The Back button behaves like Esc (RequestBack runs NativeOnHandleBackAction first).
+	RequestBack();
 }
 
 void UIhSettingsScreen::PushToWidgets()
@@ -1645,18 +1844,38 @@ void UIhSettingsScreen::PushToWidgets()
 			B->SetActive(bOn);
 		}
 	}
+	const ih::ui::AccessibilitySettings Applied = IhUI::ToCore(GetDefault<UIhAccessibilitySettings>()->GetSettings());
+	const ih::ui::SettingsStatusVM EditStatus = ih::ui::settingsStatus(Applied, IhUI::ToCore(Edited), bDiscardArmed);
+	bDiscardArmed = EditStatus.discardArmed;
+	IhScreensImpl::SetTextIf(StatusText, IhUI::ToText(EditStatus.status));
+	if (UIhButton* ApplyBtn = Cast<UIhButton>(ApplyButton.Get()))
+	{
+		ApplyBtn->SetDimmed(!EditStatus.applyEnabled);
+		ApplyBtn->SetActive(EditStatus.applyEnabled);
+	}
+	if (UIhButton* ResetBtn = Cast<UIhButton>(ResetButton.Get()))
+	{
+		ResetBtn->SetDimmed(!EditStatus.resetEnabled);
+	}
+	// Apply / Reset just dimmed under keyboard or gamepad focus: move focus to Back.
+	const bool bApplyLost = ApplyButton && !EditStatus.applyEnabled && ApplyButton->HasAnyUserFocus();
+	const bool bResetLost = ResetButton && !EditStatus.resetEnabled && ResetButton->HasAnyUserFocus();
+	if ((bApplyLost || bResetLost) && CloseButton)
+	{
+		CloseButton->SetFocus();
+	}
 }
 
 void UIhSettingsScreen::StepTextScale(float Delta)
 {
 	Edited.TextScale = FMath::Clamp(FMath::RoundToFloat((Edited.TextScale + Delta) * 20.f) / 20.f, ih::ui::kMinTextScale, ih::ui::kMaxTextScale);
-	PushToWidgets();
+	MarkEdited();
 }
 
 void UIhSettingsScreen::StepUIScale(float Delta)
 {
 	Edited.UIScale = FMath::Clamp(FMath::RoundToFloat((Edited.UIScale + Delta) * 20.f) / 20.f, ih::ui::kMinUiScale, ih::ui::kMaxUiScale);
-	PushToWidgets();
+	MarkEdited();
 }
 
 void UIhSettingsScreen::Toggle(int32 Row)
@@ -1668,7 +1887,7 @@ void UIhSettingsScreen::Toggle(int32 Row)
 		{
 			bool& Value = Edited.*(IhScreensImpl::ToggleFields[Field]);
 			Value = !Value;
-			PushToWidgets();
+			MarkEdited();
 		}
 	}
 }
@@ -1676,18 +1895,20 @@ void UIhSettingsScreen::Toggle(int32 Row)
 void UIhSettingsScreen::CyclePalette()
 {
 	Edited.Palette = static_cast<EIhColorSafePalette>((static_cast<uint8>(Edited.Palette) + 1) % 4);
-	IhScreensImpl::SetTextIf(PaletteText, IhScreensImpl::PaletteLabel(Edited.Palette));
+	MarkEdited();
 }
 
-void UIhSettingsScreen::HandleTextScale(float Value) { Edited.TextScale = Value; }
-void UIhSettingsScreen::HandleUIScale(float Value) { Edited.UIScale = Value; }
-void UIhSettingsScreen::HandleHighContrast(bool bChecked) { Edited.bHighContrast = bChecked; }
-void UIhSettingsScreen::HandleReduceMotion(bool bChecked) { Edited.bReduceMotion = bChecked; }
-void UIhSettingsScreen::HandlePlainNotebookFont(bool bChecked) { Edited.bPlainNotebookFont = bChecked; }
-void UIhSettingsScreen::HandleSubtitles(bool bChecked) { Edited.bSubtitles = bChecked; }
-void UIhSettingsScreen::HandleHoldToToggle(bool bChecked) { Edited.bHoldToToggle = bChecked; }
-void UIhSettingsScreen::HandleNarration(bool bChecked) { Edited.bNarration = bChecked; }
-void UIhSettingsScreen::HandleAutoPause(bool bChecked) { Edited.bAutoPauseOnImportant = bChecked; }
-void UIhSettingsScreen::HandleFlashingOff(bool bChecked) { Edited.bFlashingOff = bChecked; }
+// Designer widgets (sliders, check boxes): MarkEdited re-pushes values, which
+// these widgets don't echo back as changes (SetValue / SetIsChecked fire nothing).
+void UIhSettingsScreen::HandleTextScale(float Value) { Edited.TextScale = Value; MarkEdited(); }
+void UIhSettingsScreen::HandleUIScale(float Value) { Edited.UIScale = Value; MarkEdited(); }
+void UIhSettingsScreen::HandleHighContrast(bool bChecked) { Edited.bHighContrast = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleReduceMotion(bool bChecked) { Edited.bReduceMotion = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandlePlainNotebookFont(bool bChecked) { Edited.bPlainNotebookFont = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleSubtitles(bool bChecked) { Edited.bSubtitles = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleHoldToToggle(bool bChecked) { Edited.bHoldToToggle = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleNarration(bool bChecked) { Edited.bNarration = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleAutoPause(bool bChecked) { Edited.bAutoPauseOnImportant = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleFlashingOff(bool bChecked) { Edited.bFlashingOff = bChecked; MarkEdited(); }
 
 #undef LOCTEXT_NAMESPACE

@@ -92,7 +92,9 @@
     "argumentBaseChance": 0.08,
     "enemyThreshold": -0.4,
     "friendThreshold": 0.45,
-    "opinionDecayPerYear": 0.04
+    "opinionDecayPerYear": 0.04,
+    "keepToSelfFadePerWeek": 0.01,
+    "keepToSelfCastChance": 0.25
   },
   "romance": {
     "minAge": 18,
@@ -110,6 +112,9 @@
     "crowdedConceptionMultiplier": 0.45,
     "pregnancyDays": 273,
     "baseDesiredChildren": 4.6,
+    "partnerYieldExtraChildren": 3,
+    "partnerYieldMaxChildren": 8,
+    "partnerYieldMinAffinity": 0.4,
     "traitInheritanceNoise": 0.12
   },
   "economy": {
@@ -120,6 +125,7 @@
     "publicRepairCostPerPoint": 2,
     "newHouseCost": 900,
     "rebuildHouseCost": 450,
+    "defaultLotPrice": 800,
     "schoolEducationPerWeek": 0.0019,
     "startingWealthPerHousehold": 120,
     "startingTreasury": 800
@@ -153,6 +159,8 @@
   },
   "legacy": {
     "headstoneBaseChance": 0.25,
+    "unmarkedMinFamiliarity": 0.7,
+    "headstoneUnknownChance": 0.1,
     "headstonePerMourner": 0.15,
     "headstoneWealthBonus": 0.2,
     "hatedThreshold": -0.3,
@@ -219,6 +227,9 @@
         "requiresDareWitness": false,
         "fixedGapYears": 0,
         "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1,
         "gapFrom": ""
       },
       {
@@ -237,6 +248,9 @@
         "requiresDareWitness": false,
         "fixedGapYears": 0,
         "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1,
         "gapFrom": ""
       },
       {
@@ -255,6 +269,9 @@
         "requiresDareWitness": false,
         "fixedGapYears": 0,
         "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1,
         "gapFrom": ""
       },
       {
@@ -273,6 +290,9 @@
         "requiresDareWitness": false,
         "fixedGapYears": 0,
         "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1,
         "gapFrom": ""
       },
       {
@@ -291,6 +311,9 @@
         "requiresDareWitness": false,
         "fixedGapYears": 0,
         "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1,
         "gapFrom": ""
       },
       {
@@ -309,6 +332,9 @@
         "requiresDareWitness": false,
         "fixedGapYears": 0,
         "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1,
         "gapFrom": "dead_letter"
       },
       {
@@ -327,6 +353,9 @@
         "requiresDareWitness": true,
         "fixedGapYears": 26,
         "windowYears": 0,
+        "minAgeYears": 61,
+        "oncePerRun": true,
+        "chance": 0.25,
         "gapFrom": ""
       },
       {
@@ -345,6 +374,9 @@
         "requiresDareWitness": false,
         "fixedGapYears": 0,
         "windowYears": 20,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1,
         "gapFrom": ""
       }
     ]
@@ -518,6 +550,10 @@
       {
         "name": "Unhurried",
         "realHoursPerLife": 24
+      },
+      {
+        "name": "Demo",
+        "realHoursPerLife": 0.625
       }
     ]
   }

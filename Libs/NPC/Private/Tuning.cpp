@@ -570,6 +570,8 @@ void visit(V& v, Tuning& t) {
   v.i("priorityEvent", t.priorityEvent);
   v.i("priorityGrieving", t.priorityGrieving);
   v.i("priorityGathering", t.priorityGathering);
+  v.i("priorityNear", t.priorityNear);
+  v.f("priorityNearMetres", t.priorityNearMetres);
   v.list("roles", t.roles, [](V& w, RoleHours& h) {
     w.place("role", h.role); w.f("open", h.open); w.f("close", h.close); w.s("days", h.days);
     w.f("shiftHours", h.shiftHours); w.f("shiftJitter", h.shiftJitter); w.b("outdoor", h.outdoor);
@@ -613,6 +615,12 @@ void visit(V& v, Tuning& t) {
     w.talk("topic", c.topic); w.s("talkAnim", c.talkAnim); w.s("gossipAnim", c.gossipAnim); w.s("listenAnim", c.listenAnim);
     w.s("laughAnim", c.laughAnim); w.s("gaspAnim", c.gaspAnim); w.f("reactChance", c.reactChance); w.f("replyShare", c.replyShare);
   });
+  v.f("streetLaneInset", t.streetLaneInset);
+  v.f("streetVergeMetres", t.streetVergeMetres);
+  v.f("streetSnapMetres", t.streetSnapMetres);
+  v.f("streetDirectMetres", t.streetDirectMetres);
+  v.f("streetMiterLimit", t.streetMiterLimit);
+  v.f("streetSpeedCap", t.streetSpeedCap);
   v.f("bandEnemyAffinity", t.bands.enemyAffinity);
   v.f("bandCloseAffinity", t.bands.closeAffinity);
   v.f("bandCloseFamiliarity", t.bands.closeFamiliarity);

@@ -114,6 +114,9 @@ struct Person {
   int careerLevel = 0;            // 1..career.maxLevel while employed there
   Day careerSince = kNone;        // day of the last promotion (or hiring)
   Day jobBarredUntil = kNone;     // quit or fired: no new job before this day
+  // SIM-22: the player keeps to themselves (PlayerApi::keepToYourself). Nobody
+  // outside the household starts anything with them, and they fade from memory.
+  bool keepsToSelf = false;
   bool hasFlag(const std::string& f) const {
     for (const auto& x : flags)
       if (x == f) return true;
@@ -154,6 +157,10 @@ struct Building {
   Day builtOn = 0;
   int generation = 0;         // bumps when an empty lot is rebuilt
   std::vector<PersonId> pastOwners; // people who lived here, in order
+  // A household that bought this lot (BLD-06) and may not live here (yet). The
+  // town never gives an owned lot to anyone else or rebuilds it. kNone = the
+  // occupants, if any, own it.
+  HouseholdId owner = kNone;
   // Build mode's lot plan (Libs/Build ihb::Plan save text). Opaque to the sim and
   // kept in the save, also across a rebuild (remnants and history stay; build
   // mode tells a new house by `generation`).

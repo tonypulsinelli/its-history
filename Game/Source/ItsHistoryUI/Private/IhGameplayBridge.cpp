@@ -488,8 +488,41 @@ UIhGameplayCardScreen* UIhGameplayBridge::OpenCardScreen()
 	return Owner ? Cast<UIhGameplayCardScreen>(Owner->OpenScreen(EIhScreen::GameplayCard)) : nullptr;
 }
 
+void UIhGameplayBridge::SetHeld(bool bInHeld)
+{
+	if (bHeld == bInHeld)
+	{
+		return;
+	}
+	bHeld = bInHeld;
+	if (bHeld)
+	{
+		if (bShowing)
+		{
+			// Park the card: back to the front of the queue, unanswered. Our
+			// moment stays open, so the director keeps holding the clock.
+			Queue.Insert(Current, 0);
+			bShowing = false;
+			TGuardValue<bool> Guard(bParking, true);
+			if (Owner)
+			{
+				Owner->CloseScreen(EIhScreen::GameplayCard);
+			}
+		}
+	}
+	else if (!bShowing && Queue.Num() > 0)
+	{
+		ShowNext();
+	}
+}
+
 void UIhGameplayBridge::ShowNext()
 {
+	if (bHeld && Queue.Num() > 0)
+	{
+		bShowing = false; // shown again when the menu in front goes (SetHeld(false))
+		return;
+	}
 	if (Queue.Num() == 0)
 	{
 		bShowing = false;
@@ -574,7 +607,7 @@ void UIhGameplayBridge::ResolveUnseen(const FPending& P)
 
 void UIhGameplayBridge::OnScreenClosed()
 {
-	if (!bShowing)
+	if (bParking || !bShowing)
 	{
 		return; // the bridge closed it itself
 	}

@@ -33,8 +33,17 @@ town, forever. There is no real-world date anywhere in the core.
 A life should take 12 to 24 real hours. The core only counts days; the game
 maps them to real time with `realSecondsPerSimDay(cfg, preset)`. Presets live in
 `pacing.presets` (Brisk 12 h, Standard 18 h, Unhurried 24 h, each for a
-`pacing.referenceLifeYears` = 80-year life). How long a given life really lasts
-then depends on how it is lived:
+`pacing.referenceLifeYears` = 80-year life). A fourth preset, **Demo** (SIM-05,
+0.625 h = 37.5 real minutes of *sim clock* per 80-year life), is for the M1
+demo. It is not on the new-run screen. Two things are outside the sim: the
+game must be able to pick it by name (EIHLifePreset knows three presets today),
+and Gameplay's dawn cards and beats add real seconds that don't scale with pace
+(Libs/Gameplay's model puts an 80-year Demo life at about 1.9 h with them), so
+the demo build must shorten or skip them to land at 30-45 minutes. `its_history_runner --pace
+Demo` prints each life's real length at a preset and what a sim day cost against
+its budget (seed 1: lives of 43, 33, 27 and 7 minutes; 0.12 ms per sim day,
+about 650x headroom). How long a given life really lasts then depends on how it
+is lived:
 
 - **Disease propensity**: every person has a `frailty` trait (inherited). Yearly
   illness risk is the Gompertz curve × (1 + `health.frailtyEffect` × (frailty − 0.5)).
@@ -305,6 +314,21 @@ that window had children. In testing, a dedicated saboteur policy ends the town
 in two to six lives, and earned Extinction on all 8 seeds tried; a town left alone stays between
 roughly 150 and 260 people for centuries.
 
+### Who "knew you" (QA-21) and big families (QA-20)
+
+`sys::peopleWhoKnew(w, dead)` counts living kin (children, partner, household)
+or, without kin, living people with a first-hand memory of the dead whose
+familiarity with them is at least `legacy.unmarkedMinFamiliarity` (0.7). With
+nobody like that, a headstone goes up only `legacy.headstoneUnknownChance` (0.1)
+of the time, and an adult who dies that way with no stone earns **Unmarked**.
+Measured with QA's hermit policy: 2 of 16 runs earn it; mixed, idle and family
+players: 0 of 16.
+
+A conception needs both partners to want a child. When the player wants one, an
+NPC partner who has had all the children they wanted still goes along if their
+affinity to the player is at least `romance.partnerYieldMinAffinity` (0.4), for
+up to `romance.partnerYieldExtraChildren` (3) more.
+
 ## Achievements implemented
 
 Extinction, Your Own Father, Your Own Mother, Your Own Grandchild, Dead Letter,
@@ -525,6 +549,7 @@ The game sets these from its season beats; the sim rolls every outcome.
 | `riskCooldownDaysLeft()` | Days until the next risk is allowed (0 = ready), for the dare card. |
 | `riskDeathChance(danger)` | The exact chance above, for the dare card. |
 | `setLifestyle(score)` | 0..1, 0.5 = ordinary. Illness risk × `lifestyleWorst` (1.8) at 0, ×1 at 0.5, × `lifestyleBest` (0.6) at 1. Persists. |
+| `keepToYourself(on)` / `keepsToSelf()` | SIM-22 lifestyle setting. While on, nobody outside the household starts an interaction with the character (either side of `weeklySocial`), everyone outside it loses `social.keepToSelfFadePerWeek` (0.01) familiarity toward them each week, and a social life event casts them (as "other", or their own events casting a non-household contact) only at `social.keepToSelfCastChance` (0.25). Their own social verbs still work. Persists for the life (save v9). No random draws while nobody uses it, so the hash is unchanged. With it, a hermit who has no stone earns Unmarked. |
 | `setEducationEffort(mult)` | Multiplies school learning, clamped to `career.educationEffortMin..Max` (0.25..2). |
 | `setWorkPerformance(p)` | 0..1. Yearly, above `career.promoteAbove` (0.6) and after `yearsPerPromotion` (3) at a level, a `promoteChance` (0.5) roll promotes; below `fireBelow` (0.25) a `fireChance` (0.3) roll fires. NPCs' performance comes from conscientiousness, ambition and education. |
 | `careerLevel()` | 0 without a job, else 1..5. Wage × (1 + `wageStepPerLevel` × (level − 1)). A new workplace starts at 1. |
@@ -552,6 +577,69 @@ the player isn't alive, has no household, the amount isn't finite, or the
 household can't afford it, or a refund would overflow. NPC building and echo
 facts are still on the Build module's side.
 
+### Lots (BLD-06)
+
+A household can own a lot without living there (`Building::owner`).
+`PlayerApi::buyLot(building, price)` buys an empty house lot that nobody lives on
+or owns: it pays `price` (build mode should pass `ihb::lotPrice`; a missing or bad
+price means `economy.defaultLotPrice`) to the town and records a deed. Lots belong
+to the buyer's household and follow the player into a new household.
+`Simulation::lotOwner(building)` is the buyer, else the household living there.
+The town never houses anyone on an owned lot or rebuilds it. `PlayerApi::moveHome`
+moves the player's household into a house it owns and nobody lives in (build mode
+checks the plan is habitable first); `Simulation::markBuilt` (build mode calls it
+when a plan on an empty or ruined lot becomes habitable) and `moveHome` make the
+lot count as standing again (condition reset to 100, same generation, so build mode keeps its
+plan). Lots return to the town when their household dies out; a will can't leave a
+lot that isn't the home yet.
+
+## Event feed (SIM-04)
+
+One ordered list of what happened, for everything that stages the sim:
+cinematics, the UI, audio, world art and NPCs. Turn it on with
+`Simulation::enableEventFeed(true)` and drain it once per tick (or frame) with
+`takeEvents()`. It is transient. It is never saved or hashed, and recording it
+never draws from `rng` or `textRng`, so a run has the same history and the same
+State hash with the feed on or off (tested).
+
+Each `SimEvent` has a `kind`, a `day` and the ids that fit the kind:
+
+| kind | fields |
+|---|---|
+| `Fact` | every new fact: `fact`, `factKind`, `text`, `subject` = first actor |
+| `LifeEvent` | `id` = event id, `choice`, `subject`, `other`, `text` = the moment |
+| `Achievement` | `id` = name, `subject` = current self (kNone in the time-skip) |
+| `Birth` | `subject` = child, `other` = mother, `household`, `building`, `fact` |
+| `Death` | `subject`, `deathKind`, `text` = cause, `household`, `building` |
+| `Moved` | `household` moved from `fromBuilding` to `building` (kNone = none) |
+| `LeftTown` | `subject` emigrated, `fact` |
+| `BuildingStage` | `building`, `stageBefore` -> `stageAfter` (decay, rebuilds, new houses) |
+| `Rebirth` | `subject` = new self, `other` = previous self, `id` = causal rule |
+| `RunEnded` | `id` = `extinction` or `no_births` |
+
+Typed events are in addition to their facts. A birth emits a `Fact` (Birth)
+and a `Birth` event.
+
+`Simulation::lastGap()` is a `GapSummary` of the latest time-skip. It is filled
+when the soul is reborn, or when the run ends with nobody to be reborn as. It
+holds:
+
+- the soul, the previous self and who they are reborn as
+- the death day, the end day, the gap in years and the causal rule
+- every building's condition, stage, generation and occupant, before and after
+- who was born and who died in the gap, in id order
+- the MovedIn and MovedOut facts of the gap
+- what the soul remembers (`Soul::pastLifeFacts`)
+
+A save loaded mid-gap still gets the births, deaths and moves, but the "before"
+building states are lost: `beforeKnown` is false and before = after. "After"
+means at the moment of rebirth. The rest of that week's upkeep comes later, as
+`BuildingStage` events.
+
+A load keeps the feed switch on or off, and empties the list. The list grows
+until drained: after `resolveAfterlife()` one `takeEvents()` returns the whole
+time-skip (years of events), in order.
+
 ## Save files
 
 
@@ -563,7 +651,7 @@ exact bits, so a loaded game continues bit for bit: the tests save mid-run,
 load into a different `Simulation`, run 40 more years on both, and compare the
 two saves byte for byte.
 
-- **Not in the file:** the player agent, the hooks (`onFact`, `onLifeEvent`,
+- **Not in the file:** the event feed (SIM-04), the player agent, the hooks (`onFact`, `onLifeEvent`,
   `onAchievement`, `likeness`) and the narrative banks. They belong to the
   running game; `load()` keeps the ones already set. Load the same narrative
   files and plug in the same likeness hook, or the future will differ. A
