@@ -7,6 +7,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "IHTypes.h"
+#include "IHWhereabouts.h"
 #include "IHTownDirector.generated.h"
 
 class AIHBuildingActor;
@@ -44,6 +45,10 @@ public:
 	FVector GetTownCentre() const { return TownCentre; }
 	float GetTownExtent() const { return TownExtent; }
 
+	// The whole-town camera: Town's district camera for Wren Street's district when the
+	// layout has one (true), else a framing of the placed lots (false).
+	bool GetOverviewView(FVector& OutFocus, float& OutPitch, float& OutDistance) const;
+
 	// Shots and debug: freeze the visual hour (negative releases).
 	void SetHourOverride(float Hour);
 
@@ -59,7 +64,11 @@ protected:
 	UFUNCTION() void HandleFocusChanged(const FIHFocus& Focus);
 
 	void BuildGround();
-	FTransform LotTransform(int32 BuildingId, EIHBuildingKind Kind, const FVector2D& Footprint);
+	template <typename FAddFn>
+	void BuildLayoutRoads(const class UIHTownLayout& Layout, FAddFn& Add, const FLinearColor& Asphalt, const FLinearColor& Kerb, const FLinearColor& Paint);
+	// Streams the Town studio's valley Landscape (TWN-05) if it exists; true when it does.
+	bool StreamTerrain();
+	FTransform LotTransform(int32 BuildingId, const FString& Address, EIHBuildingKind Kind, const FVector2D& Footprint);
 	void SyncBuildings(bool bForce);
 	AIHBuildingActor* SpawnBuilding(const FIHBuildingView& View);
 	void UpdatePeople(float DeltaSeconds);
@@ -94,6 +103,12 @@ protected:
 	TMap<int32, FTransform> Lots;
 	FVector TownCentre = FVector::ZeroVector;
 	float TownExtent = 8000.f;
+	// The director whose lambdas sit in FIHWhereaboutsHooks (EndPlay clears only its own).
+	static const AIHTownDirector* HooksOwner;
+	// Overview frames the lots within this distance (cm) of Wren Street's centre.
+	UPROPERTY(EditAnywhere, Category = "ItsHistory") float NeighbourhoodRadius = 12000.f;
+	// Multiplies Town's district camera distance (their framing assumes a wider lens than our 40 degrees).
+	UPROPERTY(EditAnywhere, Category = "ItsHistory") float OverviewLensScale = 2.4f;
 
 	// Per person: what they're doing outdoors now.
 	struct FAgenda
@@ -107,6 +122,11 @@ protected:
 	};
 	TMap<int32, FAgenda> Agendas;
 	TMap<int32, float> EngagedUntil; // people stopped by the player, by world time
+	TSet<int32> ReactedTo; // NPCs that already reacted to the player on this approach
+	TMap<int32, float> WalkSpeedMul; // from the whereabouts provider
+	TMap<int32, FIHWhereabouts> Whereabouts; // this update's answers from the provider
+	FVector PlaceSpot(int32 Place, int32 Home, const FIHWhereabouts& W, uint32 Seed) const;
+	void UpdateReactions();
 
 	// The verb the player's character is walking toward.
 	bool bHasPendingVerb = false;

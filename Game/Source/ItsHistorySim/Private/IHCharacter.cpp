@@ -73,6 +73,10 @@ AIHCharacter::AIHCharacter()
 }
 
 AIHCharacter::FLookProvider AIHCharacter::LookProvider;
+FIHWhereaboutsHooks::FProvider FIHWhereaboutsHooks::Provider;
+FIHWhereaboutsHooks::FReactionProvider FIHWhereaboutsHooks::ReactionProvider;
+FIHWhereaboutsHooks::FDoorOf FIHWhereaboutsHooks::DoorOf;
+FIHWhereaboutsHooks::FLotOf FIHWhereaboutsHooks::LotOf;
 
 float AIHCharacter::StageScale(EIHLifeStage Stage)
 {
@@ -261,6 +265,18 @@ void AIHCharacter::SetHighlighted(bool bOn)
 	if (bHighlighted == bOn) return;
 	bHighlighted = bOn;
 	if (bUsePlaceholder && bHasView) UpdatePlaceholderLook();
+}
+
+void AIHCharacter::SetActivity(FName InAnimId, FName InFaceAnimId)
+{
+	ActivityAnim = InAnimId;
+	ActivityFace = InFaceAnimId;
+}
+
+void AIHCharacter::ReactToPlayer_Implementation(const FIHReaction& Reaction, const FVector& PlayerLocation)
+{
+	if (!Reaction.AnimId.IsNone() || !Reaction.FaceAnimId.IsNone()) SetActivity(Reaction.AnimId, Reaction.FaceAnimId);
+	if (Reaction.LookSeconds > 0.f && !IsMoving()) FaceTowards(PlayerLocation);
 }
 
 void AIHCharacter::PlayReaction_Implementation(EIHVerb Verb, bool bSuccess)

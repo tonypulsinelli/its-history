@@ -150,7 +150,15 @@ public:
 
 	// Real seconds per sim day at Normal speed (from the sim's pace preset).
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Clock")
-	float GetSecondsPerSimDay() const { return float(SecondsPerSimDay); }
+	float GetSecondsPerSimDay() const { return float(SecondsPerSimDay / PaceScale); }
+
+	// Gameplay's pacing.normalScale: sim time runs this many times faster than the preset at every
+	// speed (2 = a played season takes half the preset's real time). Clamped to 0.1..16; 1 = preset.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Clock")
+	void SetPaceScale(float Scale);
+
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Clock")
+	float GetPaceScale() const { return float(PaceScale); }
 
 	// Steps whole weeks right now (debug, shots). Stops early if the player dies.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Clock")
@@ -289,6 +297,7 @@ private:
 	EIHSpeed Speed = EIHSpeed::Normal;
 	float DayAccumulator = 0.f;
 	double SecondsPerSimDay = 2.4;
+	double PaceScale = 1.0;
 	TOptional<EIHLifePreset> LifePresetOverride;
 	bool bUIOwnsHud = false;
 	bool bBirthChoiceAnnounced = false;
