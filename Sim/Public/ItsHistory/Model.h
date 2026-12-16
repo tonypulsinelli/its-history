@@ -40,6 +40,15 @@ struct Memory {
   Day formedOn = 0;
 };
 
+// One clause of a will (SIM-07). `id` is a clause id from Narrative's
+// templates.Will (legacy_templates.json); `beneficiary` is the clause's {other}:
+// required by house_to_person, savings_to_person, to_enemy_nothing and keepsake,
+// kNone for the rest.
+struct WillClause {
+  std::string id;
+  PersonId beneficiary = kNone;
+};
+
 struct Person {
   PersonId id = kNone;
   std::string firstName;
@@ -88,6 +97,11 @@ struct Person {
   std::string epitaph;
   // The partner who died most recently (Person::partner is cleared at a death).
   PersonId latePartner = kNone;
+  // The will this person wrote last (PlayerApi::writeWill): its clauses, and the
+  // record at Town Hall. Read aloud at death if that record is still legible.
+  std::vector<WillClause> will;
+  RecordId willRecord = kNone;
+  BuildingId homeAtDeath = kNone; // the household's home on the day they died
   // Gameplay levers (SIM-11, SIM-12). Defaults are neutral, so NPCs live as before.
   double lifestyle = 0.5;         // 0 unhealthy .. 1 healthy: illness risk multiplier
   double educationEffort = 1.0;   // school learning rate multiplier

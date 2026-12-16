@@ -282,6 +282,11 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("newOccupantDiscardChance", l.newOccupantDiscardChance);
     v.f("maxNewspaperItemsPerYear", l.maxNewspaperItemsPerYear);
     v.f("newspaperWorkplace", l.newspaperWorkplace);
+    v.f("willTownBequestShare", l.willTownBequestShare);
+    v.f("willKeepsakeStrength", l.willKeepsakeStrength);
+    v.f("willKeepsakeWarmth", l.willKeepsakeWarmth);
+    v.f("willSnubImpression", l.willSnubImpression);
+    v.f("maxEpitaphChars", l.maxEpitaphChars);
   });
   v.obj("reincarnation", [&] {
     auto& r = c.reincarnation;

@@ -36,6 +36,59 @@ static bool ruleApplies(const World& w, const CausalRuleDef& rule, const Person&
   return true;
 }
 
+// Your Own Heir: kin of the deceased (a descendant, the widowed spouse or a
+// sibling) live in the house, and it is still a house.
+static bool heldByKin(const World& w, PersonId deadId, BuildingId house) {
+  const Building& b = w.building(house);
+  if (b.occupant == kNone || stageOf(w, b) == BuildingStage::EmptyLot) return false;
+  const Household& h = w.household(b.occupant);
+  if (h.dissolved) return false;
+  const Person& d = w.person(deadId);
+  for (PersonId m : h.members) {
+    const Person& p = w.person(m);
+    if (m == deadId || !p.alive()) continue;
+    if (w.isDescendantOf(m, deadId, 8) || p.latePartner == deadId) return true;
+    if ((d.mother != kNone && p.mother == d.mother) || (d.father != kNone && p.father == d.father)) return true;
+  }
+  return false;
+}
+
+void keepHeirHouseInFamily(World& w, PersonId testator, BuildingId house) {
+  if (testator == kNone || house == kNone || w.building(house).occupant != kNone) return;
+  const BuildingStage st = stageOf(w, w.building(house));
+  if (st == BuildingStage::Ruin || st == BuildingStage::EmptyLot) return;
+  // Kin, nearest first: children, grandchildren, ... then siblings.
+  std::vector<PersonId> kin, frontier = w.person(testator).children;
+  for (int depth = 0; depth < 4 && !frontier.empty(); ++depth) {
+    std::vector<PersonId> next;
+    for (PersonId c : frontier) {
+      kin.push_back(c);
+      for (PersonId g : w.person(c).children) next.push_back(g);
+    }
+    frontier = next;
+  }
+  const Person& t = w.person(testator);
+  for (PersonId par : {t.mother, t.father})
+    if (par != kNone)
+      for (PersonId sib : w.person(par).children)
+        if (sib != testator && std::find(kin.begin(), kin.end(), sib) == kin.end()) kin.push_back(sib);
+  HouseholdId pick = kNone, fallback = kNone;
+  for (PersonId k : kin) {
+    const Person& p = w.person(k);
+    if (!p.alive() || p.household == kNone || w.household(p.household).dissolved) continue;
+    if (fallback == kNone) fallback = p.household;
+    // A family that could still have the child the will waits for.
+    for (PersonId m : w.household(p.household).members) {
+      const Person& q = w.person(m);
+      const double age = q.ageYears(w.today);
+      if (q.alive() && q.sex == Sex::Female && age >= w.cfg.population.adultAge && age <= 45) pick = p.household;
+    }
+    if (pick != kNone) break;
+  }
+  if (pick == kNone) pick = fallback;
+  if (pick != kNone) moveHousehold(w, pick, house);
+}
+
 int rollGapYears(World& w, PersonId deadId) {
   const auto& rc = w.cfg.reincarnation;
   std::vector<double> weights;
@@ -98,6 +151,24 @@ static void incarnate(World& w, PersonId child) {
     for (const auto& r : w.cfg.reincarnation.causalRules)
       if (r.id == plan.causalRule) grant(w, s.id, r.achievement);
   }
+  if (plan.heirHouse != kNone && plan.previous != kNone) {
+    // The will is carried out: the house passes to the child it waited for.
+    const Building& b = w.building(plan.heirHouse);
+    const std::string text = "Under the will of " + w.nameOf(plan.previous) + ", " + b.name + " passed to " +
+                             w.nameOf(child) + ", the first child born there since";
+    const FactId f = w.addFact(FactKind::Building, 0.5, text, {child, plan.previous});
+    w.witness(f, w.household(b.occupant).members);
+    w.addRecord(RecordKind::Deed, child, kNone, w.townHall, "Deed: " + text + ", " + w.yearLabel() + ".", {f});
+  }
+}
+
+// A loop that can no longer hold: back to the normal gap roll, from the death.
+static void breakLoop(World& w, RebirthPlan& plan) {
+  plan.forcedMother = kNone;
+  plan.heirHouse = kNone;
+  plan.causalRule.clear();
+  plan.gapYears = plan.previous != kNone ? rollGapYears(w, plan.previous) : 0;
+  plan.earliestBirth = plan.deathDay + plan.gapYears * kDaysPerYear;
 }
 
 void onPlayerDeath(World& w, PersonId deadId) {
@@ -124,6 +195,15 @@ void onPlayerDeath(World& w, PersonId deadId) {
       plan.causalRule = rule.id;
       break;
     }
+    if (rule.relation == "born_in_house") { // Your Own Heir: the will's house waits for its first child
+      if (dead.homeAtDeath == kNone || !willHas(w, dead, "first_child_born_in_house") ||
+          !heldByKin(w, deadId, dead.homeAtDeath))
+        continue;
+      plan.causalRule = rule.id;
+      plan.heirHouse = dead.homeAtDeath;
+      break;
+    }
+    if (rule.relation != "parent" && rule.relation != "grandparent") continue;
     // Children born today (e.g. the deceased died in childbirth).
     if (rule.minDaysBeforeBirth <= 0) {
       for (PersonId id : w.living) {
@@ -162,6 +242,8 @@ void onPlayerDeath(World& w, PersonId deadId) {
     for (const auto& r : w.cfg.reincarnation.causalRules)
       if (r.id == plan.causalRule && r.relation == "any_birth")
         plan.gapYears = std::max(0, std::min(r.fixedGapYears, w.cfg.reincarnation.maxGapYears));
+    // Your Own Heir keeps the normal minimum: an earlier birth in the house breaks it.
+    if (plan.heirHouse != kNone) plan.gapYears = w.cfg.reincarnation.minGapYears;
     plan.earliestBirth = w.today + plan.gapYears * kDaysPerYear;
   }
   plan.latestBirth = w.today + w.cfg.reincarnation.maxGapYears * kDaysPerYear;
@@ -175,6 +257,17 @@ void onBirth(World& w, PersonId child) {
   const PersonId mother = w.person(child).mother;
   if (plan.forcedMother != kNone) {
     if (mother == plan.forcedMother) incarnate(w, child);
+    return;
+  }
+  if (plan.heirHouse != kNone) { // Your Own Heir: only a birth in the house counts
+    const Person& c = w.person(child);
+    if (c.household == kNone || w.household(c.household).home != plan.heirHouse) return;
+    // Born too soon (inside the minimum gap), or the house left the family: that
+    // child inherits, and the soul goes back to the normal roll.
+    if (w.today < plan.earliestBirth || !c.alive() || c.soul != kNone || !heldByKin(w, plan.previous, plan.heirHouse))
+      breakLoop(w, w.rebirth);
+    else
+      incarnate(w, child);
     return;
   }
   // A loop with no family tie (any_birth): the first child born once the gap is up.
@@ -210,10 +303,12 @@ void weeklyAfterlife(World& w) {
     const Person& m = w.person(plan.forcedMother);
     if (m.alive() && m.pregnancyDue != kNone) return; // waiting for the birth
     // The loop broke (miscarriage, mother died): fall back to the normal roll.
-    plan.forcedMother = kNone;
-    plan.causalRule.clear();
-    plan.gapYears = plan.previous != kNone ? rollGapYears(w, plan.previous) : 0;
-    plan.earliestBirth = plan.deathDay + plan.gapYears * kDaysPerYear;
+    breakLoop(w, plan);
+  }
+  if (plan.heirHouse != kNone) {
+    // Waiting for the house's first child; sold, emptied or out of time breaks it.
+    if (w.today <= plan.latestBirth && heldByKin(w, plan.previous, plan.heirHouse)) return;
+    breakLoop(w, plan);
   }
   if (w.today < plan.earliestBirth) return;
   if (plan.chosenMother != kNone) {

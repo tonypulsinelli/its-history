@@ -586,6 +586,27 @@ void Simulation::setBuildingPlanText(BuildingId building, const std::string& tex
   w.buildings[size_t(building)].planText = text;
 }
 
+RecordId PlayerApi::writeWill(const std::vector<WillClause>& clauses) {
+  World& w = world();
+  if (!alive() || actionsLeft() <= 0) return kNone;
+  const PersonId me = self().id;
+  if (self().ageYears(w.today) < w.cfg.population.adultAge) return kNone;
+  std::vector<WillClause> will;
+  if (!sys::checkWill(w, me, clauses, will) || !spend()) return kNone;
+  return sys::fileWill(w, me, will);
+}
+
+bool PlayerApi::writeEpitaph(const std::string& text) {
+  World& w = world();
+  if (!alive()) return false;
+  Person& me = self();
+  if (me.ageYears(w.today) < w.cfg.population.elderAge) return false;
+  if (text.size() > size_t(std::max(0, w.cfg.legacy.maxEpitaphChars))) return false;
+  if (text.find_first_not_of(" \t\r\n") == std::string::npos) return false;
+  me.epitaph = text;
+  return true;
+}
+
 bool PlayerApi::quitJob() {
   if (!alive() || self().workplace == kNone || !spend()) return false;
   World& w = world();

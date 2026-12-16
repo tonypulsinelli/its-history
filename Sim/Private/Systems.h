@@ -53,6 +53,19 @@ BuildingStage stageOf(const World& w, const Building& b);
 // --- Legacy.cpp: memories, stories, records, headstones -------------------
 void formMemoriesOf(World& w, PersonId gone);
 void onDeathLegacy(World& w, PersonId dead);
+// Wills (SIM-07). checkWill: false if the clauses can't be a will for `testator`
+// (unknown or repeated ids, a missing or invalid beneficiary, a clause whose need
+// isn't met, or two clauses that contradict); else `out` is the will with
+// beneficiaries cleared where a clause takes none. fileWill keeps it on the
+// person and files the record at Town Hall.
+bool checkWill(const World& w, PersonId testator, const std::vector<WillClause>& in, std::vector<WillClause>& out);
+RecordId fileWill(World& w, PersonId testator, const std::vector<WillClause>& clauses);
+// Your Own Heir: the will keeps the house in the family. If `house` stands empty
+// (and isn't a ruin or an empty lot), the testator's nearest kin household moves
+// in, preferring one with a woman of childbearing age.
+void keepHeirHouseInFamily(World& w, PersonId testator, BuildingId house);
+// True if the person's will, still legible at Town Hall, has clause `id`.
+bool willHas(const World& w, const Person& p, const char* id);
 void yearlyLegacy(World& w);
 void deliverDeadLetters(World& w);
 std::vector<FactId> factsAbout(const World& w, PersonId knower, PersonId subject, size_t max);

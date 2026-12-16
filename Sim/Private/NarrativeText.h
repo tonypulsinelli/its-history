@@ -139,6 +139,11 @@ bool narrHeadstone(World& w, PersonId dead, double rep, int mourners, bool kinAl
 bool narrNewspaper(World& w, const std::vector<FactId>& items, Day yearStart, std::string& out);
 bool narrStory(World& w, PersonId teller, PersonId listener, const Memory& m, bool volunteered, std::string& out);
 bool narrGossip(World& w, FactId f, PersonId teller, std::string& out);
+// templates.Will (SIM-07): the will as filed, one clause text per clause, each
+// with its own beneficiary as {other}; epitaph_request carries Person::epitaph.
+bool narrWill(World& w, PersonId testator, const std::vector<WillClause>& clauses, std::string& out);
+// The reading at death: reading.opening, then each clause's readingReaction.
+bool narrWillReading(World& w, PersonId testator, const std::vector<WillClause>& clauses, std::string& out);
 
 } // namespace sys
 } // namespace ih

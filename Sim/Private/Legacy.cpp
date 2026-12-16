@@ -63,11 +63,208 @@ static std::string epitaphFor(const World& w, const Person& p, double rep) {
   return "";
 }
 
+// ---- wills (SIM-07) ------------------------------------------------------------
+// Clause ids are Narrative's (legacy_templates.json templates.Will).
+namespace {
+struct WillClauseSpec {
+  const char* id;
+  bool needsHouse, needsChildren, needsElder, needsBeneficiary;
+};
+const WillClauseSpec kWillClauses[] = {
+    {"first_child_born_in_house", true, false, false, false},
+    {"house_to_person", true, false, false, true},
+    {"savings_split", false, true, false, false},
+    {"savings_to_person", false, false, false, true},
+    {"to_enemy_nothing", false, false, false, true},
+    {"keepsake", false, false, false, true},
+    {"town_bequest", false, false, false, false},
+    {"epitaph_request", false, false, true, false},
+    {"no_fuss", false, false, false, false},
+};
+
+const WillClauseSpec* willSpec(const std::string& id) {
+  for (const auto& c : kWillClauses)
+    if (id == c.id) return &c;
+  return nullptr;
+}
+
+bool hasClause(const std::vector<WillClause>& clauses, const char* id) {
+  for (const auto& c : clauses)
+    if (c.id == id) return true;
+  return false;
+}
+
+std::string plainClause(const World& w, PersonId testator, const WillClause& c) {
+  const Person& t = w.person(testator);
+  const std::string house = t.household != kNone && w.household(t.household).home != kNone
+                                ? w.building(w.household(t.household).home).name
+                                : "My house";
+  const std::string other = c.beneficiary != kNone ? w.person(c.beneficiary).fullName() : "someone";
+  if (c.id == "first_child_born_in_house") return house + " to the first child born in it after my death.";
+  if (c.id == "house_to_person") return house + " to " + other + ".";
+  if (c.id == "savings_split") return "My savings to my children, in equal shares.";
+  if (c.id == "savings_to_person") return "My savings to " + other + ".";
+  if (c.id == "to_enemy_nothing") return "To " + other + ", nothing.";
+  if (c.id == "keepsake") return "A keepsake to " + other + ".";
+  if (c.id == "town_bequest") return "Something to the town.";
+  if (c.id == "epitaph_request") return "On my stone: " + t.epitaph;
+  return "No fuss.";
+}
+
+bool willLegible(const World& w, const Person& p) {
+  if (p.willRecord == kNone || p.will.empty()) return false;
+  const Record& r = w.record(p.willRecord);
+  return !r.destroyed && r.condition >= w.cfg.knowledge.recordLegibleBelowCondition;
+}
+} // namespace
+
+bool willHas(const World& w, const Person& p, const char* id) { return willLegible(w, p) && hasClause(p.will, id); }
+
+bool checkWill(const World& w, PersonId testator, const std::vector<WillClause>& in, std::vector<WillClause>& out) {
+  out.clear();
+  if (in.empty() || in.size() > sizeof(kWillClauses) / sizeof(kWillClauses[0])) return false;
+  const Person& me = w.person(testator);
+  const bool home = me.household != kNone && w.household(me.household).home != kNone;
+  bool kids = false;
+  for (PersonId c : me.children) kids = kids || w.person(c).alive();
+  const bool elder = me.ageYears(w.today) >= w.cfg.population.elderAge;
+  for (const auto& c : in) {
+    const WillClauseSpec* spec = willSpec(c.id);
+    if (!spec || hasClause(out, spec->id)) return false;
+    if ((spec->needsHouse && !home) || (spec->needsChildren && !kids)) return false;
+    if (spec->needsElder && (!elder || me.epitaph.empty())) return false; // writeEpitaph first
+    WillClause k{c.id, kNone};
+    if (spec->needsBeneficiary) {
+      const PersonId b = c.beneficiary;
+      if (b < 0 || b >= PersonId(w.people.size()) || b == testator || !w.person(b).alive()) return false;
+      k.beneficiary = b;
+    }
+    out.push_back(k);
+  }
+  // One house, one estate: these pairs contradict each other.
+  if (hasClause(out, "first_child_born_in_house") && hasClause(out, "house_to_person")) return false;
+  if (hasClause(out, "savings_split") && hasClause(out, "savings_to_person")) return false;
+  return true;
+}
+
+RecordId fileWill(World& w, PersonId testator, const std::vector<WillClause>& clauses) {
+  w.person(testator).will = clauses;
+  std::string text;
+  if (!narrWill(w, testator, clauses, text)) {
+    text = "THE LAST WILL OF " + w.person(testator).fullName();
+    for (const auto& c : clauses) text += "\n" + plainClause(w, testator, c);
+    text += "\nWitnessed at Town Hall, " + w.yearLabel() + ".";
+  }
+  const FactId f = w.addFact(FactKind::Town, 0.1, w.nameOf(testator) + " made a will", {testator},
+                             w.person(testator).soul);
+  w.learn(testator, f, KnowledgeSource::Lived);
+  const RecordId r = w.addRecord(RecordKind::Will, testator, testator, w.townHall, text, {f});
+  w.person(testator).willRecord = r;
+  return r;
+}
+
+// At death: the will is read to the household, and the estate follows it.
+static void readWill(World& w, PersonId deadId, const std::vector<PersonId>& kin) {
+  const Person& dead = w.person(deadId);
+  if (!willLegible(w, dead)) return;
+  const std::vector<WillClause> clauses = dead.will;
+  const auto& lc = w.cfg.legacy;
+  std::vector<PersonId> heard = kin, actors{deadId};
+  for (const auto& c : clauses)
+    if (c.beneficiary != kNone) {
+      if (std::find(actors.begin(), actors.end(), c.beneficiary) == actors.end()) actors.push_back(c.beneficiary);
+      if (w.person(c.beneficiary).alive()) heard.push_back(c.beneficiary);
+    }
+  std::string text;
+  if (!narrWillReading(w, deadId, clauses, text) || text.empty())
+    text = "The will of " + dead.fullName() + " was read aloud";
+  const FactId f = w.addFact(FactKind::Town, 0.45, text, actors);
+  w.witness(f, heard);
+  w.record(dead.willRecord).facts.push_back(f);
+
+  // The estate: the testator's share of the household's money.
+  const HouseholdId hh = w.person(deadId).household;
+  if (hh != kNone) {
+    const double members = double(std::max<size_t>(1, w.household(hh).members.size()));
+    double estate = std::max(0.0, w.household(hh).wealth / members);
+    if (hasClause(clauses, "town_bequest") && estate > 0) {
+      const double gift = estate * lc.willTownBequestShare;
+      w.household(hh).wealth -= gift;
+      w.treasury += gift;
+      estate -= gift;
+    }
+    for (const auto& c : clauses) {
+      if (c.id == "savings_to_person" && estate > 0 && w.person(c.beneficiary).alive()) {
+        const HouseholdId to = w.person(c.beneficiary).household;
+        if (to != kNone && to != hh) {
+          w.household(hh).wealth -= estate;
+          w.household(to).wealth += estate;
+          estate = 0;
+        }
+      } else if (c.id == "savings_split" && estate > 0) {
+        std::vector<HouseholdId> heirs;
+        for (PersonId ch : w.person(deadId).children)
+          if (w.person(ch).alive() && w.person(ch).household != kNone) heirs.push_back(w.person(ch).household);
+        if (heirs.empty()) continue;
+        const double each = estate / double(heirs.size());
+        for (HouseholdId to : heirs)
+          if (to != hh) { // a child at home keeps their share in the house
+            w.household(hh).wealth -= each;
+            w.household(to).wealth += each;
+          }
+        estate = 0;
+      } else if (c.id == "house_to_person" && w.person(c.beneficiary).alive()) {
+        // The heir moves in only if the house would otherwise stand empty.
+        const HouseholdId to = w.person(c.beneficiary).household;
+        const BuildingId home = w.household(hh).home;
+        if (to == kNone || to == hh || home == kNone || w.household(hh).members.size() != 1) continue;
+        const BuildingStage st = stageOf(w, w.building(home));
+        if (st == BuildingStage::Ruin || st == BuildingStage::EmptyLot) continue;
+        w.household(hh).home = kNone;
+        w.building(home).occupant = kNone;
+        moveHousehold(w, to, home);
+      } else if (c.id == "first_child_born_in_house" && w.household(hh).members.size() == 1 &&
+                 w.household(hh).home != kNone) {
+        // Lived alone: the family moves in to keep the house (Your Own Heir).
+        const BuildingId home = w.household(hh).home;
+        w.household(hh).home = kNone;
+        w.building(home).occupant = kNone;
+        keepHeirHouseInFamily(w, deadId, home);
+        if (w.building(home).occupant == kNone) { // nobody to take it: it stays theirs, and empties
+          w.household(hh).home = home;
+          w.building(home).occupant = hh;
+        }
+      } else if (c.id == "keepsake" && w.person(c.beneficiary).alive()) {
+        Memory* mine = nullptr;
+        for (auto& m : w.person(c.beneficiary).memories)
+          if (m.subject == deadId) mine = &m;
+        if (mine) {
+          mine->strength = std::max(mine->strength, lc.willKeepsakeStrength);
+          mine->impression = clamp11(mine->impression + lc.willKeepsakeWarmth);
+          if (std::find(mine->facts.begin(), mine->facts.end(), f) == mine->facts.end()) mine->facts.push_back(f);
+        } else {
+          Memory m;
+          m.subject = deadId;
+          m.impression = clamp11(lc.willKeepsakeWarmth);
+          m.strength = clamp01(lc.willKeepsakeStrength);
+          m.facts = {f};
+          m.formedOn = w.today;
+          addMemory(w, c.beneficiary, m);
+        }
+      } else if (c.id == "to_enemy_nothing" && w.person(c.beneficiary).alive()) {
+        for (auto& m : w.person(c.beneficiary).memories)
+          if (m.subject == deadId) m.impression = clamp11(m.impression + lc.willSnubImpression);
+      }
+    }
+  }
+}
+
 void onDeathLegacy(World& w, PersonId deadId) {
   const auto& lc = w.cfg.legacy;
   const double rep = w.reputation(deadId);
   const Person& dead = w.person(deadId);
   const int age = int(dead.ageYears(w.today));
+  w.person(deadId).homeAtDeath = dead.household != kNone ? w.household(dead.household).home : kNone;
 
   // Who mourns?
   int mourners = 0;
@@ -119,7 +316,9 @@ void onDeathLegacy(World& w, PersonId deadId) {
     w.person(deadId).headstone = r;
   }
 
-  // Estate: if the household dies with them, heirs split the wealth.
+  readWill(w, deadId, kin);
+
+  // Estate: if the household dies with them, heirs split what the will left.
   Person& d = w.person(deadId);
   if (d.household != kNone && w.household(d.household).members.size() == 1) {
     Household& h = w.household(d.household);

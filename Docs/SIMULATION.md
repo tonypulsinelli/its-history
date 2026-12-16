@@ -122,6 +122,40 @@ the teller's feeling. Memories fade yearly, slower for strong feelings and big
 events and in a town with a high memory culture. `hearStory` reports whether a
 story contradicts the subject's real reputation ("Wrong About Me").
 
+### Wills and epitaphs (SIM-07)
+
+`PlayerApi::writeWill(clauses)` files a will at Town Hall (`RecordKind::Will`)
+for an adult. Each `WillClause` is a clause id from Narrative's
+`templates.Will` plus its own beneficiary: `house_to_person`,
+`savings_to_person`, `to_enemy_nothing` and `keepsake` need a living person
+other than the testator; the rest take nobody. The sim refuses unknown or
+repeated ids, clauses whose need isn't met (a home for the two house clauses, a
+living child for `savings_split`, an Elder with an epitaph for
+`epitaph_request`) and contradicting pairs (both house clauses, or both savings
+clauses). Writing costs an action; writing again replaces the will (the older
+paper stays in the archive). With the text banks the will is written from the
+template, each clause's `{other}` its own beneficiary; player words (the
+epitaph) are inserted last, so braces in them are never read as tokens.
+
+At death, if the will at Town Hall is still legible, it is read aloud: a fact
+(the reading's opening and each clause's reaction) that the household, kin and
+every beneficiary witness, and that is added to the will record. The estate is
+the testator's share of the household's money (wealth divided by members):
+`town_bequest` gives `legacy.willTownBequestShare` of it to the town;
+`savings_to_person` moves the rest to the beneficiary's household;
+`savings_split` divides it between the living children's households (a child at
+home keeps their share in the house); `house_to_person` moves the beneficiary's
+household into the house if the testator lived alone (otherwise the family keeps
+living there); `keepsake` makes the beneficiary's memory of the testator at
+least `legacy.willKeepsakeStrength` strong and `willKeepsakeWarmth` fonder;
+`to_enemy_nothing` makes it `willSnubImpression` colder. `no_fuss` and
+`epitaph_request` are words only. Whatever the will leaves in the household
+follows the old rule (children share it if the household dies with them).
+
+`PlayerApi::writeEpitaph(text)` (Elders only, not blank, at most
+`legacy.maxEpitaphChars`) sets `Person::epitaph`; a stone is then always carved
+with those words. `Person::homeAtDeath` records the home a person died in.
+
 ## Reincarnation
 
 On the player's death the causal rules are checked first, in order. Each rule is
@@ -133,6 +167,20 @@ Father (die on the day your child is born, or on its due day just before the
 birth), Your Own Mother (die in childbirth, as the sim decides it: death kind "childbirth", baby survives),
 Your Own Grandchild (die on a grandchild's birth day). A loop always skips the
 gap. Designers can add or disable rules in JSON.
+
+**Your Own Heir** (relation `born_in_house`, Narrative's `loop_your_own_heir`):
+the will has `first_child_born_in_house`, is still legible, and kin of the
+deceased (a descendant, the widowed spouse or a sibling) still live in the home
+they died in. The plan keeps the house (`RebirthPlan::heirHouse`) and waits.
+The will keeps the house in the family: if its last resident leaves (or the
+testator lived alone), the testator's nearest kin household moves in (children,
+then grandchildren and further down, then siblings; a household with a woman of
+childbearing age first). The first child born to the household living there takes the soul if it is born
+at least `minGapYears` after the death and kin still hold the house; a fact and a
+deed pass the house to that child. A birth there inside the minimum, or the
+house emptying, leaving the family or becoming an empty lot, or reaching
+`maxGapYears`, breaks the loop: the gap is rolled as normal from the death day.
+Suicide never counts.
 
 Otherwise the gap is rolled from `gapBuckets` (default: most rolls 15 to 40
 years), shortened by up to three unfinished threads (a young child, a great
@@ -222,8 +270,8 @@ roughly 150 and 260 people for centuries.
 Extinction, Your Own Father, Your Own Mother, Your Own Grandchild, Dead Letter,
 Here Lies Me, Wrong About Me, Old Soul, Home Again, Unmarked, Dynasty, Legend,
 Ghost Town, Ordinary Life, plus every achievement narrative grants through
-`achievements.json` rules (below). Not yet: Your Own Heir and Haunting (need wills and
-enemy-household birth weighting).
+`achievements.json` rules (below), Your Own Heir and Came Up Laughing. Not yet:
+Haunting (needs enemy-household birth weighting).
 
 ## Tuning
 
@@ -494,6 +542,6 @@ two saves byte for byte.
 
 - Pair bonds are opposite-sex only, because bonding currently doubles as the
   reproduction model. Same-sex couples and adoption need a decoupled family model.
-- No wills, inheritance targeting, Your Own Heir or Haunting loops.
+- No Haunting loop yet. Only the player writes wills; NPCs don't.
 - Town culture effects are first-pass numbers; the design crew should tune them
   with the runner.

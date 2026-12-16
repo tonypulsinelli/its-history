@@ -177,6 +177,24 @@ public:
   // player isn't alive, has no household, the amount isn't finite, or the
   // household can't afford it. Free (no action): build mode decides the time.
   bool spendOnBuilding(double amount);
+  // Wills (SIM-07). Write (or rewrite) the character's will: clause ids from
+  // Narrative's templates.Will, each with its own beneficiary where the clause
+  // names one (house_to_person, savings_to_person, to_enemy_nothing, keepsake).
+  // Refused (kNone, no action spent) for an unknown or repeated id, a missing,
+  // dead or self beneficiary, a clause whose need isn't met (a home for
+  // first_child_born_in_house and house_to_person, a living child for
+  // savings_split, an Elder with an epitaph for epitaph_request), or a pair
+  // that contradicts (both house clauses, both savings clauses), and for a
+  // character under population.adultAge. Costs an action. The will is filed at
+  // Town Hall (RecordKind::Will), read aloud at death if still legible, and the
+  // estate (their share of the household's money) and house follow it.
+  // first_child_born_in_house sets up Your Own Heir.
+  RecordId writeWill(const std::vector<WillClause>& clauses);
+  // The words for the character's own headstone (Elders only, at most
+  // legacy.maxEpitaphChars, not blank). A stone is then always carved at death
+  // with exactly these words. Free. Rewrite the will afterwards if it should
+  // carry epitaph_request (the will quotes the epitaph as it was then).
+  bool writeEpitaph(const std::string& text);
   // Every pregnancy the current self is mother or father of, soonest first:
   // the window for Your Own Father / Mother.
   std::vector<UnbornChild> unbornChildren() const;

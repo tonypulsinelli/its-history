@@ -992,7 +992,7 @@ FactKind factKindFrom(const std::string& s, bool& ok) {
 }
 
 bool recordKindFrom(const std::string& s, RecordKind& out) {
-  for (int k = 0; k <= int(RecordKind::Almanac); ++k) {
+  for (int k = 0; k <= int(RecordKind::Will); ++k) {
     std::string name = toString(RecordKind(k));
     std::string want = s;
     for (auto& ch : want) ch = char(std::tolower(static_cast<unsigned char>(ch)));

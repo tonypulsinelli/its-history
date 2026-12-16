@@ -36,6 +36,13 @@ public:
   void onDay(PlayerApi& api) override;
 };
 
+// Tries for Your Own Heir: a family life, and as an Elder with a home, an
+// epitaph and a will leaving the house to the first child born in it.
+class HeirPolicy : public FamilyPolicy {
+public:
+  void takeTurn(PlayerApi& api) override;
+};
+
 // Picks a different policy for each life.
 class MixedPolicy : public PlayerAgent {
 public:

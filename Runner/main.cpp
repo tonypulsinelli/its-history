@@ -1,7 +1,7 @@
 // Headless runner: plays several lives with a scripted policy and prints a
 // readable town history, so the simulation can be judged without graphics.
 //
-//   its_history_runner [--seed N] [--lives N] [--policy family|saboteur|ownfather|mixed]
+//   its_history_runner [--seed N] [--lives N] [--policy family|saboteur|ownfather|heir|mixed]
 //                      [--config overrides.json] [--town-lots Data/Town/lots.json]
 //                      [--dump-config] [--verbose]
 #include "ItsHistory/Simulation.h"
@@ -91,7 +91,7 @@ void printLifeStart(Simulation& sim, int lifeNo) {
   if (lifeNo > 1) {
     if (s.lastBirthChosen) std::printf("  ** The omens of the last life were all met: you chose this birth. **\n");
     if (!s.lastCausalRule.empty())
-      std::printf("  ** Causal loop \"%s\": no gap. You are the child of your past self. **\n", s.lastCausalRule.c_str());
+      std::printf("  ** Causal loop \"%s\" (%d years after the last death). **\n", s.lastCausalRule.c_str(), s.lastGapYears);
     if (me.father != kNone && w.person(me.father).soul == s.id)
       std::printf("  Your father was %s. That was you.\n", w.nameOf(me.father).c_str());
   }
@@ -380,11 +380,17 @@ int main(int argc, char** argv) {
     const int popBefore = w.population();
     const size_t gapFacts = w.facts.size();
     const RebirthPlan plan = w.rebirth;
-    if (!plan.causalRule.empty()) std::printf("  The soul is pulled toward an unborn child (%s).\n", plan.causalRule.c_str());
+    if (plan.heirHouse != kNone)
+      std::printf("  The soul waits for the first child born at %s (%s).\n", w.building(plan.heirHouse).name.c_str(),
+                  plan.causalRule.c_str());
+    else if (!plan.causalRule.empty())
+      std::printf("  The soul is pulled toward a birth (%s).\n", plan.causalRule.c_str());
     else std::printf("  The soul drifts. (Rolled gap: %d years.)\n", plan.gapYears);
     sim.resolveAfterlife();
     if (!plan.causalRule.empty() && w.soul(sim.playerSoul()).lastCausalRule == plan.causalRule)
       std::printf("\n  ---- %d weeks later, the child is born ----\n", (w.today - deathDay) / kDaysPerWeek);
+    else if (plan.heirHouse != kNone)
+      std::printf("  (The house left the family, or a child was born there too soon: the loop broke.)\n");
     else
       printGap(sim, deathDay, popBefore, gapFacts);
   }

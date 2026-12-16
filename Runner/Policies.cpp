@@ -104,6 +104,21 @@ void OwnFatherPolicy::onDay(PlayerApi& api) {
     }
 }
 
+void HeirPolicy::takeTurn(PlayerApi& api) {
+  FamilyPolicy::takeTurn(api);
+  if (!api.alive()) return;
+  const World& w = api.world();
+  const Person& me = api.self();
+  if (me.ageYears(w.today) < w.cfg.population.elderAge || me.willRecord != kNone) return;
+  if (me.household == kNone || w.households[size_t(me.household)].home == kNone) return;
+  bool kids = false;
+  for (PersonId c : me.children) kids = kids || w.person(c).alive();
+  api.writeEpitaph("Kept the porch light on");
+  std::vector<WillClause> will{{"first_child_born_in_house", kNone}, {"epitaph_request", kNone}};
+  will.push_back({kids ? "savings_split" : "no_fuss", kNone});
+  api.writeWill(will);
+}
+
 PlayerAgent& MixedPolicy::pick(const World& w) {
   const Soul& s = w.soul(w.playerSoul);
   switch (s.incarnations.size() % 3) {
@@ -120,6 +135,7 @@ std::unique_ptr<PlayerAgent> makePolicy(const std::string& name) {
   if (name == "family") return std::unique_ptr<PlayerAgent>(new FamilyPolicy());
   if (name == "saboteur") return std::unique_ptr<PlayerAgent>(new SaboteurPolicy());
   if (name == "ownfather") return std::unique_ptr<PlayerAgent>(new OwnFatherPolicy());
+  if (name == "heir") return std::unique_ptr<PlayerAgent>(new HeirPolicy());
   if (name == "mixed") return std::unique_ptr<PlayerAgent>(new MixedPolicy());
   return nullptr;
 }
