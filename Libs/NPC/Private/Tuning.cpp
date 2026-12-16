@@ -86,6 +86,11 @@ const EventTuning* Tuning::eventFor(EventKind k) const {
   return nullptr;
 }
 
+const char* Tuning::faceFor(Mood m) const {
+  for (const MoodFace& f : faces) if (f.mood == m) return f.anim.c_str();
+  return "";
+}
+
 Role Tuning::roleForName(const std::string& simName, Role fallback) const {
   for (const PlaceName& p : placeNames) if (p.name == simName) return p.role;
   return fallback;
@@ -321,6 +326,9 @@ Tuning Tuning::defaults() {
     r = rr("Ignore", "", "", 0.0); R.push_back(r);
     t.reactions = R;
   }
+  auto mf = [](Mood m, const char* a) { MoodFace f; f.mood = m; f.anim = a; return f; };
+  t.faces = {mf(Mood::Happy, "emote_face_happy"), mf(Mood::Sad, "emote_face_sad"), mf(Mood::Angry, "emote_face_angry"),
+             mf(Mood::Tired, "emote_face_tired"), mf(Mood::Grieving, "emote_face_grief"), mf(Mood::Elated, "emote_face_joy_big")};
   return t;
 }
 
@@ -511,6 +519,9 @@ void visit(V& v, Tuning& t) {
   v.f("circleBase", t.circleBase);
   v.f("circlePerMember", t.circlePerMember);
   v.f("circleRingStep", t.circleRingStep);
+  v.i("priorityEvent", t.priorityEvent);
+  v.i("priorityGrieving", t.priorityGrieving);
+  v.i("priorityGathering", t.priorityGathering);
   v.list("roles", t.roles, [](V& w, RoleHours& h) {
     w.place("role", h.role); w.f("open", h.open); w.f("close", h.close); w.s("days", h.days);
     w.f("shiftHours", h.shiftHours); w.f("shiftJitter", h.shiftJitter); w.b("outdoor", h.outdoor);
@@ -548,6 +559,7 @@ void visit(V& v, Tuning& t) {
     w.s("anim", r.anim); w.s("face", r.face); w.f("lookSeconds", r.lookSeconds); w.b("approach", r.approach);
     w.f("keepAway", r.keepAway);
   });
+  v.list("faces", t.faces, [](V& w, MoodFace& f) { w.mood("mood", f.mood); w.s("anim", f.anim); });
 }
 
 } // namespace
