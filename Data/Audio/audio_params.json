@@ -1,5 +1,5 @@
 {
-  "_about": "Parameter contract between the sim, UIHAudioDirectorSubsystem and MetaSounds. Ranges are inclusive. 'from' says where the game layer gets the value. See AUDIO_BIBLE.md section 9.",
+  "_about": "Parameter contract between the sim, UIHAudioDirector (Game/Source/ItsHistoryAudio) and MetaSounds. Ranges are inclusive. 'from' says where the game layer gets the value. See AUDIO_BIBLE.md section 9.",
   "snapshot_inputs": [
     {"name": "stage", "type": "enum LifeStage", "from": "ih::Person of the player's current character"},
     {"name": "previousDeath", "type": "enum DeathKind", "from": "Previous life's Person::deathKind via iha::deathKindFromSimKind (suicide maps to Other)"},

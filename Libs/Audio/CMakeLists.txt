@@ -7,7 +7,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(its_history_audio STATIC
   Private/Motif.cpp
-  Private/AudioState.cpp)
+  Private/AudioState.cpp
+  Private/Director.cpp)
 target_include_directories(its_history_audio PUBLIC Public)
 if (MSVC)
   target_compile_options(its_history_audio PRIVATE /W4 /fp:precise /GR-)
