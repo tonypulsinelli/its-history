@@ -196,8 +196,9 @@ The packaged game builds the town at runtime, so the dressing now ships as data,
   (wear, tint, fails_below), and small props culled past 90 m. It refreshes at most once a second on
   `UIHSimSubsystem::OnStepped`, rebuilding only meshes whose shown set changed, and keeps what stands
   while the time-skip worker owns the sim. `ih.world.dressing 0` or `-ihnodressing` turns it off.
-- Default `ExcludeLayers = surface, lighting, trees`: the town director still draws pavements, lamp posts
-  and street trees itself. When the director drops those primitives, clear the list (keep the director's
+- Default `ExcludeLayers = surface, lighting, trees, parking` and `ExcludeMeshPrefixes = SM_Car_`: the town
+  director still draws pavements, lamp posts and street trees itself, and cars (street parking and driveways)
+  belong to the Vehicles studio's fleet (#182). When the director drops those primitives, clear the list (keep the director's
   point lights; the kit lamps carry no lights).
 - Needs: the kit imported (`Game/Scripts/ith_world_kit.py`) and `Data/World/` staged to
   `Content/ItsHistory/Core/Data/World/` like the other studios' data (fallback in the editor:

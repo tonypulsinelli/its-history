@@ -88,6 +88,7 @@ void AIHStreetDressing::BeginPlay()
 		const ihw::Mesh& M = Data->meshes[size_t(i)];
 		if ((M.layer & LayerMask) == 0u) continue;
 		const FString Name = UTF8_TO_TCHAR(M.name.c_str());
+		if (ExcludeMeshPrefixes.ContainsByPredicate([&Name](const FString& Prefix) { return Name.StartsWith(Prefix); })) continue;
 		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *(FString(KitPath) + Name + TEXT(".") + Name));
 		if (!Mesh)
 		{

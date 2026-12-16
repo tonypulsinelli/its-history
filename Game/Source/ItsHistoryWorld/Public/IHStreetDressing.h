@@ -26,9 +26,14 @@ public:
 	virtual ~AIHStreetDressing() override;
 
 	/** dressgen layers left out (surface, lighting, utility, traffic, transit, furniture, parking, clutter, lot, trees).
-	 *  Defaults leave out what the town director still draws itself (pavements, lamps, street trees). */
+	 *  Defaults leave out what the town director still draws itself (pavements, lamps, street trees)
+	 *  and street parking, which belongs to the Vehicles fleet. */
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|World")
-	TArray<FString> ExcludeLayers = { TEXT("surface"), TEXT("lighting"), TEXT("trees") };
+	TArray<FString> ExcludeLayers = { TEXT("surface"), TEXT("lighting"), TEXT("trees"), TEXT("parking") };
+
+	/** Kit meshes left out by name prefix. Cars belong to the Vehicles studio's fleet (it parks on streets and driveways). */
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|World")
+	TArray<FString> ExcludeMeshPrefixes = { TEXT("SM_Car_") };
 
 	/** Small props (clutter, furniture, traffic, transit, utility) fade out past this distance, cm. 0 = never. */
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|World")
