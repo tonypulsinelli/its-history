@@ -73,6 +73,7 @@ struct MetaHumanLook {
   uint64_t faceKey = 0;
 };
 
-MetaHumanLook toMetaHuman(const Appearance& a, LookProfile profile = LookProfile::Natural);
+// Uses the profile the Appearance was resolved with.
+MetaHumanLook toMetaHuman(const Appearance& a);
 
 } // namespace ihc

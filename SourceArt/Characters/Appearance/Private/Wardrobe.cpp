@@ -1,6 +1,6 @@
 #include "ItsHistoryCharacters/Wardrobe.h"
 
-#include <cstdlib>
+#include <set>
 
 namespace ihc {
 
@@ -85,8 +85,28 @@ const char* toString(SocialClass c) { return kClassNames[int(c)]; }
 const char* toString(Slot s) { return kSlotNames[int(s)]; }
 const char* toString(Formality f) { return kFormalityNames[int(f)]; }
 
-Catalogue parseWardrobeCsv(const std::string& text) {
+// Strict, locale-free decimal: digits with an optional single '.', nothing else.
+static bool parseWeight(const std::string& s, double& out) {
+  if (s.empty() || s.size() > 12) return false;
+  double whole = 0.0, frac = 0.0, scale = 1.0;
+  bool dot = false, digits = false;
+  for (char ch : s) {
+    if (ch == '.' && !dot) { dot = true; continue; }
+    if (ch < '0' || ch > '9') return false;
+    digits = true;
+    if (dot) { scale /= 10.0; frac += double(ch - '0') * scale; }
+    else whole = whole * 10.0 + double(ch - '0');
+  }
+  out = whole + frac;
+  return digits;
+}
+
+Catalogue parseWardrobeCsv(const std::string& textIn) {
   Catalogue cat;
+  std::string text = textIn;
+  if (text.size() >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF)
+    text.erase(0, 3); // UTF-8 BOM
+  std::set<std::string> seen;
   std::vector<std::string> lines = split(text, '\n');
   for (std::string& l : lines)
     if (!l.empty() && l.back() == '\r') l.pop_back();
@@ -119,14 +139,16 @@ Catalogue parseWardrobeCsv(const std::string& text) {
       else if (f[8] == "any") g.season = Season::Any;
       else ok = false;
       if (g.cut != "fitted" && g.cut != "straight" && g.cut != "any") ok = false;
-      char* end = nullptr;
-      g.weight = std::strtod(f[10].c_str(), &end);
-      if (end == f[10].c_str() || g.weight <= 0.0) ok = false;
+      if (!parseWeight(f[10], g.weight) || g.weight <= 0.0) ok = false;
       g.palette = split(f[11], '|');
       if (g.palette.empty() || g.palette[0].empty()) ok = false;
     }
     if (!ok) {
       cat.errors.push_back(where + "bad value in row '" + f[0] + "'");
+      continue;
+    }
+    if (!seen.insert(g.id).second) {
+      cat.errors.push_back(where + "duplicate id '" + g.id + "'");
       continue;
     }
     cat.garments.push_back(g);
@@ -159,8 +181,11 @@ Outfit pickOutfit(const Catalogue& c, const OutfitRequest& r) {
     for (const Garment& g : c.garments) {
       if (g.slot != slot || !fits(g)) continue;
       bool ok;
-      if (jobOnly) ok = hasJob(g, r.job);
-      else if (r.formality == Formality::Work) ok = g.jobs.empty() && (g.formality == Formality::Casual || g.formality == Formality::Work);
+      const bool everyday = g.formality == Formality::Casual || g.formality == Formality::Work;
+      if (jobOnly) ok = hasJob(g, r.job) && everyday; // a job's formal pieces wait for formal days
+      else if (r.formality == Formality::Work) ok = g.jobs.empty() && everyday;
+      else if (r.formality == Formality::Formal)
+        ok = g.formality == Formality::Formal && (g.jobs.empty() || (!r.job.empty() && hasJob(g, r.job)));
       else ok = g.jobs.empty() && g.formality == r.formality;
       if (!ok) continue;
       list.push_back(&g);
@@ -178,6 +203,7 @@ Outfit pickOutfit(const Catalogue& c, const OutfitRequest& r) {
     const int i = rng.weighted(any.second);
     return i >= 0 ? any.first[size_t(i)] : nullptr;
   };
+  auto hasUniform = [&](Slot slot) { return atWork && !candidates(slot, true).first.empty(); };
   auto total = [&](Slot slot) {
     double t = 0.0;
     if (atWork) for (double x : candidates(slot, true).second) t += x;
@@ -222,16 +248,16 @@ Outfit pickOutfit(const Catalogue& c, const OutfitRequest& r) {
     }
   }
 
-  const bool wantsOuter = r.season == Season::Cold || (atWork && total(Slot::Outer) >= 100.0) || rng.next() < 0.1;
+  const bool wantsOuter = r.season == Season::Cold || hasUniform(Slot::Outer) || rng.next() < 0.1;
   if (wantsOuter && r.formality != Formality::Sleep) add(choose(Slot::Outer, true), false);
 
   const Garment* shoes = r.formality == Formality::Sleep ? nullptr : choose(Slot::Shoes, true);
   add(shoes, false);
 
-  const bool jobHat = atWork && total(Slot::Headwear) >= 100.0;
+  const bool jobHat = hasUniform(Slot::Headwear);
   if (r.formality != Formality::Sleep && (jobHat || rng.next() < (r.season == Season::Cold ? 0.35 : 0.12)))
     add(choose(Slot::Headwear, true), false);
-  const bool jobKit = atWork && total(Slot::Accessory) >= 100.0;
+  const bool jobKit = hasUniform(Slot::Accessory);
   if (r.formality != Formality::Sleep && (jobKit || rng.next() < 0.2)) add(choose(Slot::Accessory, true), false);
 
   const bool needsShoes = r.stage != Stage::Baby && r.formality != Formality::Sleep;

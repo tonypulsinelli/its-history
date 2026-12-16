@@ -230,6 +230,20 @@ static void testWardrobe() {
     CHECK(uniformed >= 18);
   }
 
+  // A job's formal piece (the mayor's chain) is never worn on an ordinary work day.
+  bool chainAtWork = false;
+  for (uint64_t seed = 0; seed < 60; ++seed) {
+    OutfitRequest r;
+    r.stage = Stage::Adult;
+    r.job = "townhall";
+    r.formality = Formality::Work;
+    r.socialClass = SocialClass::Middle;
+    r.seed = seed;
+    for (const OutfitPiece& p : pickOutfit(cat, r).pieces)
+      if (p.garment->formality == Formality::Formal) chainAtWork = true;
+  }
+  CHECK(!chainAtWork);
+
   // Same request, same outfit.
   OutfitRequest r;
   r.seed = 77;
@@ -249,6 +263,13 @@ static void testCsvRejectsBadRows() {
   CHECK(c.garments.size() == 1);
   CHECK(c.errors.size() == 2);
   CHECK(!parseWardrobeCsv("nope\n").errors.empty());
+  const std::string hdr = "id,slot,name,eras,classes,jobs,stages,cut,seasons,formality,weight,palette\n";
+  const std::string row = "ok_tee,top,Tee,modern,middle,any,adult,any,any,casual,1.5,sky\n";
+  CHECK(parseWardrobeCsv("\xEF\xBB\xBF" + hdr + row).errors.empty());               // BOM
+  CHECK(parseWardrobeCsv(hdr + row + row).errors.size() == 1);                         // duplicate id
+  CHECK(parseWardrobeCsv(hdr + "x,top,T,modern,middle,any,adult,any,any,casual,nan,sky\n").errors.size() == 1);
+  CHECK(parseWardrobeCsv(hdr + "x,top,T,modern,middle,any,adult,any,any,casual,2abc,sky\n").errors.size() == 1);
+  CHECK(parseWardrobeCsv(hdr + row).garments[0].weight == 1.5);
 }
 
 static void testLookProfilesAndMetaHuman() {
@@ -261,7 +282,7 @@ static void testLookProfilesAndMetaHuman() {
   CHECK(resolve(g, Sex::Female, 0.0).headsTall > resolve(g, Sex::Female, 0.0, Lifestyle(), LookProfile::Stylised).headsTall);
 
   const MetaHumanLook mn = toMetaHuman(nat);
-  const MetaHumanLook ms = toMetaHuman(sty, LookProfile::Stylised);
+  const MetaHumanLook ms = toMetaHuman(sty);
   CHECK(mn.headScale == 1.0);
   CHECK(ms.headScale > 1.2 && ms.headScale < 1.3);
   CHECK(mn.bodyBand == BodyBand::Adult);
@@ -278,10 +299,29 @@ static void testLookProfilesAndMetaHuman() {
   soft.fitness = -1.0;
   CHECK(toMetaHuman(resolve(g, Sex::Female, 30.0, soft)).waistCm > mn.waistCm);
   CHECK(mn.irisLeft.rfind("iris_", 0) == 0);
+  CHECK(sty.profile == LookProfile::Stylised && nat.profile == LookProfile::Natural);
+  CHECK(headsTallFor(LookProfile::Natural, 30.0) == nat.headsTall);
+}
+
+static void testBadInputs() {
+  const Genome g = makeFounder(9);
+  const double nan = std::nan("");
+  const Appearance a = resolve(g, Sex::Female, nan);
+  CHECK(a.ageYears == 0.0 && a.heightCm > 40.0);
+  Lifestyle bad;
+  bad.fitness = nan;
+  bad.sun = 5.0;
+  const Appearance b = resolve(g, Sex::Male, 40.0, bad);
+  CHECK(b.bodyMass >= 0.0 && b.bodyMass <= 1.0 && b.wrinkles >= 0.0 && b.wrinkles <= 1.0);
+  const Genome empty;
+  CHECK(empty.additive(Trait::Height) == 0.0 && empty.copies(Mendel::Dimples) == 0);
+  CHECK(resemblance(empty, g) == 0.0);
+  CHECK(toHex(fromHex(nullptr)) == "#000000");
 }
 
 static void testStateHash() {
-  // One number for "same seeds, same town of faces" across compilers.
+  // One number for "same seeds, same town of faces and clothes" across compilers.
+  const Catalogue cat = loadCatalogue();
   uint64_t h = 0;
   for (uint64_t s = 1; s <= 64; ++s) {
     const Genome a = makeFounder(s), b = makeFounder(s + 1000);
@@ -290,6 +330,14 @@ static void testStateHash() {
     const Appearance ap = resolve(c, (s & 1u) ? Sex::Male : Sex::Female, double(s));
     h = mix64(h ^ uint64_t(ap.heightCm * 1000.0));
     for (char ch : toHex(ap.hair) + toHex(ap.skin)) h = mix64(h ^ uint64_t(ch));
+    for (int i = 0; i < kMorphCount; ++i) h = mix64(h ^ uint64_t(ap.morphs[i] * 1e6));
+    const MetaHumanLook mh = toMetaHuman(ap);
+    h = mix64(h ^ mh.faceKey ^ uint64_t(mh.waistCm * 1000.0) ^ uint64_t(int(mh.groom)));
+    OutfitRequest r;
+    r.stage = ap.stage;
+    r.seed = s;
+    for (const OutfitPiece& p : pickOutfit(cat, r).pieces)
+      for (char ch : p.garment->id + p.colour) h = mix64(h ^ uint64_t(ch));
   }
   std::printf("  Appearance hash: %016llx\n", (unsigned long long)h);
   CHECK(h != 0);
@@ -308,6 +356,7 @@ int main(int argc, char** argv) {
       {"wardrobe", testWardrobe},
       {"csv_rejects_bad_rows", testCsvRejectsBadRows},
       {"look_profiles_and_metahuman", testLookProfilesAndMetaHuman},
+      {"bad_inputs", testBadInputs},
       {"state_hash", testStateHash},
   };
   int ran = 0;

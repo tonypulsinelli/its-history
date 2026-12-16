@@ -49,11 +49,21 @@ enum class Feature : uint8_t { Eyes, Nose, Mouth, Jaw, Hair, Skin, Ears, Height,
 constexpr int kFeatureCount = int(Feature::Count);
 const char* toString(Feature f);
 
+// The art style is still open, so proportions come in two profiles. Genes,
+// colours and aging are identical in both.
+enum class LookProfile : uint8_t { Natural, Stylised };
+const char* toString(LookProfile p);
+
+// Total height / head height at an age, for a profile. Natural: 4 at birth,
+// 7.5 adult. Stylised: 3 at birth, 6 adult. Both dip slightly in old age.
+double headsTallFor(LookProfile profile, double ageYears);
+
 struct Appearance {
   // Identity
   Stage stage = Stage::Adult;
   double ageYears = 0.0;
   Sex sex = Sex::Female;
+  LookProfile profile = LookProfile::Natural;
 
   // Body
   double heightCm = 0.0;
@@ -100,11 +110,6 @@ struct Appearance {
 };
 
 constexpr int kMorphCount = int(Trait::EarOutward) - int(Trait::FaceLength) + 1;
-
-// The art style is still open, so proportions come in two profiles. Genes,
-// colours and aging are identical in both.
-enum class LookProfile : uint8_t { Natural, Stylised };
-const char* toString(LookProfile p);
 
 Appearance resolve(const Genome& g, Sex sex, double ageYears, const Lifestyle& life = Lifestyle(),
                    LookProfile profile = LookProfile::Natural);

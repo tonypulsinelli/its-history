@@ -68,7 +68,7 @@ needs_watch_tv,needs,Watch TV,toddler|child|teen|young_adult|adult|elder,yes,P0,
 needs_play_blocks,needs,Play with Blocks,baby|toddler|child,yes,P0,full_body,solo,5.0,Tower falls comedy beat
 needs_play_videogame,needs,Play Video Game,child|teen|young_adult|adult,yes,P1,upper_body,solo,4.0,Corded controller; lean into turns
 needs_play_cards,needs,Play Cards at Table,teen|young_adult|adult|elder,yes,P1,upper_body,group,4.0,2-4 seats; win/lose reaction additives
-needs_listen_music,needs,Listen to Music,child|teen|young_adult|adult|elder,yes,P1,upper_body,solo,4.0,Cassette walkman or boombox; head bob additive
+needs_listen_music,needs,Listen to Music,child|teen|young_adult|adult|elder,yes,P1,upper_body,solo,4.0,Cassette player or boombox; head bob additive
 needs_dance_solo,needs,Dance Solo,child|teen|young_adult|adult|elder,yes,P1,full_body,solo,4.0,Three style variants; elder gentle sway
 needs_payphone_call,needs,Payphone Call,teen|young_adult|adult|elder,yes,P1,upper_body,solo,4.0,Coin insert intro; corded handset; talk-loop shared with phone
 needs_phone_home_call,needs,Home Phone Call,child|teen|young_adult|adult|elder,yes,P1,upper_body,solo,4.0,Curly cord prop; mood variants happy/sad/angry

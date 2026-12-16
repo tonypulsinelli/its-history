@@ -130,6 +130,7 @@ const std::vector<FounderPool>& defaultFounderPools() {
 }
 
 double Genome::additive(Trait t) const {
+  if (!valid()) return 0.0;
   const int start = layout().traitStart[int(t)];
   const int n = kTraits[int(t)].loci;
   int sum = 0;
@@ -138,6 +139,7 @@ double Genome::additive(Trait t) const {
 }
 
 int Genome::copies(Mendel m) const {
+  if (!valid()) return 0;
   const int at = layout().mendelStart + int(m);
   return alleles[size_t(2 * at)] + alleles[size_t(2 * at + 1)];
 }

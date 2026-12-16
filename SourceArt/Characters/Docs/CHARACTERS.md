@@ -47,7 +47,7 @@ fills the screen in a close-up. Both must work.
 
 Code: `SourceArt/Characters/Appearance/` (`Genome.h`).
 
-- Every person carries **125 gene sites, two copies each** (one from each parent).
+- Every person carries **134 gene sites, two copies each** (one from each parent).
   32 traits are polygenic and blend: skin, hair and eye colour, curl, height, build,
   18 face shape traits, and four aging traits (greying age, balding, beard, skin aging).
   7 traits are all-or-nothing and can skip a generation: dimples, cleft chin, widow's peak,

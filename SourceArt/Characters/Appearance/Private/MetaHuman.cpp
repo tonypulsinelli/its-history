@@ -3,7 +3,8 @@
 namespace ihc {
 
 namespace {
-double clamp01(double x) { return x < 0.0 ? 0.0 : (x > 1.0 ? 1.0 : x); }
+// Own name: Unreal unity builds merge .cpp files, so anonymous helpers must not clash.
+double unit01(double x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
 } // namespace
 
 const char* toString(BodyBand b) {
@@ -16,7 +17,7 @@ const char* toString(GroomFamily g) {
   return names[int(g)];
 }
 
-MetaHumanLook toMetaHuman(const Appearance& a, LookProfile profile) {
+MetaHumanLook toMetaHuman(const Appearance& a) {
   MetaHumanLook m;
   const double age = a.ageYears;
   if (age < 1.0) m.bodyBand = BodyBand::Baby;
@@ -34,21 +35,9 @@ MetaHumanLook toMetaHuman(const Appearance& a, LookProfile profile) {
   m.hipsCm = h * (0.48 + 0.08 * a.bodyMass + 0.08 * a.hipWidth);
   m.posture = a.posture;
 
-  // A natural head at this age would be height / naturalHeads; the stylised
-  // profile asks for a bigger head, expressed as a scale on the natural one.
-  if (profile == LookProfile::Stylised) {
-    // Natural heads-tall at this age, same table as Appearance.cpp's Natural profile.
-    static const double ages[10] = {0, 1, 3, 6, 10, 14, 18, 25, 70, 90};
-    static const double heads[10] = {4.0, 4.3, 4.9, 5.6, 6.2, 6.9, 7.3, 7.5, 7.4, 7.1};
-    double nat = heads[9];
-    for (int i = 1; i < 10; ++i) {
-      if (age < ages[i]) {
-        nat = heads[i - 1] + (heads[i] - heads[i - 1]) * (age - ages[i - 1]) / (ages[i] - ages[i - 1]);
-        break;
-      }
-    }
-    m.headScale = nat / a.headsTall;
-  }
+  // Stylised profile: scale on a natural head that gives the stylised ratio.
+  if (a.profile == LookProfile::Stylised && a.headsTall > 0.0)
+    m.headScale = headsTallFor(LookProfile::Natural, age) / a.headsTall;
 
   m.skinTone = a.skinTone;
   m.skinUndertone = a.skinUndertone;
@@ -78,8 +67,8 @@ MetaHumanLook toMetaHuman(const Appearance& a, LookProfile profile) {
 
   uint64_t key = 0xFACEull;
   for (int i = 0; i < kMorphCount; ++i) {
-    m.face[i] = clamp01(a.morphs[i]) * 2.0 - 1.0;
-    const uint64_t bucket = uint64_t(clamp01(a.morphs[i]) * 3.999); // 4 buckets per trait
+    m.face[i] = unit01(a.morphs[i]) * 2.0 - 1.0;
+    const uint64_t bucket = uint64_t(unit01(a.morphs[i]) * 3.999); // 4 buckets per trait
     key = mix64(key ^ (bucket + uint64_t(i) * 8u));
   }
   m.youth = a.youth;

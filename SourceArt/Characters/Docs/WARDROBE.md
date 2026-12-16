@@ -39,6 +39,13 @@ The picker runs once per character per **context**: daywear, work, formal event 
 6. **Pick by slot** with weighted random choice, in this order: fullbody *or* top+bottom, then outer, shoes, headwear (about 35% chance), and accessory (about 50% chance, at most 2) **(proposal)**.
 7. **Tint.** Choose palette tokens using the colour rules in section 3.
 
+> **What the code does today** (`Appearance/Private/Wardrobe.cpp`, checked 2026-12-16). Steps 1 to 5 and 7
+> as written, with these differences: outer in warm weather 10%; headwear 12% warm, 35% cold; accessory 20%,
+> at most one; a job's uniform pieces always win their slot at work, and a job's formal pieces (such as the
+> mayor's chain) are worn only at formal events. Era weight is 0.6 if a garment carries the formative era plus
+> 0.4 if it carries the current era (sum, not max). The retro spice, the elder 75/25 split and the parents'
+> taste for children in 2.1 are **not in code yet**; children use the formative era the caller passes.
+
 ### 2.1 Era mix: the "formative era" **(proposal)**
 
 Every person has a **formative era**: the era in which they were a teen. It comes from their birth year relative to the town's fixed "now" (modern day).

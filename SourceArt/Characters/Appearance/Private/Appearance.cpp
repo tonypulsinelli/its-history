@@ -6,7 +6,16 @@ namespace ihc {
 
 namespace {
 
-double clamp01(double x) { return x < 0.0 ? 0.0 : (x > 1.0 ? 1.0 : x); }
+// NaN-safe: anything not inside 0..1 (NaN included) is pushed to an end.
+double clamp01(double x) { return x > 0.0 ? (x < 1.0 ? x : 1.0) : 0.0; }
+
+// Lifestyle inputs are -1..1; NaN counts as average.
+double clampSigned(double x) { return x > -1.0 ? (x < 1.0 ? x : 1.0) : (x <= -1.0 ? -1.0 : 0.0); }
+
+// Compile-time colour from 0xRRGGBB, so the swatch tables need no start-up code.
+constexpr Color rgb(unsigned v) {
+  return Color{double((v >> 16) & 255u) / 255.0, double((v >> 8) & 255u) / 255.0, double(v & 255u) / 255.0};
+}
 
 // 0 before a, 1 after b, smooth in between.
 double ramp(double x, double a, double b) {
@@ -43,21 +52,19 @@ double devNoise(const Genome& g, int salt, double amount) {
 double trait(const Genome& g, Trait t) { return clamp01(g.additive(t) + devNoise(g, int(t), 0.03)); }
 
 // --- Art-directed swatches (sRGB). Tuned for the warm "Model Town" grade. ---
-const Color kSkin[9] = {
-    fromHex("#F6DCCB"), fromHex("#EFC9AE"), fromHex("#E3B08E"), fromHex("#D29A72"), fromHex("#B97D57"),
-    fromHex("#9A6242"), fromHex("#7C4B32"), fromHex("#5E3826"), fromHex("#47291D"),
+constexpr Color kSkin[9] = {
+    rgb(0xF6DCCB), rgb(0xEFC9AE), rgb(0xE3B08E), rgb(0xD29A72), rgb(0xB97D57),
+    rgb(0x9A6242), rgb(0x7C4B32), rgb(0x5E3826), rgb(0x47291D),
 };
-const Color kHair[7] = {
-    fromHex("#EADBB5"), fromHex("#D7B46A"), fromHex("#A9824C"), fromHex("#7A5535"),
-    fromHex("#553A26"), fromHex("#34251B"), fromHex("#1C1815"),
+constexpr Color kHair[7] = {
+    rgb(0xEADBB5), rgb(0xD7B46A), rgb(0xA9824C), rgb(0x7A5535), rgb(0x553A26), rgb(0x34251B), rgb(0x1C1815),
 };
-const Color kCopper = fromHex("#B4512A");
-const Color kAuburn = fromHex("#7E3420");
-const Color kSilver = fromHex("#B9B6B0");
-const Color kWhiteHair = fromHex("#EEEDE8");
-const Color kEyes[6] = {
-    fromHex("#5B8DB8"), fromHex("#8A9AA5"), fromHex("#6A8B4E"),
-    fromHex("#8B6E3A"), fromHex("#7A4F2A"), fromHex("#3D2617"),
+constexpr Color kCopper = rgb(0xB4512A);
+constexpr Color kAuburn = rgb(0x7E3420);
+constexpr Color kSilver = rgb(0xB9B6B0);
+constexpr Color kWhiteHair = rgb(0xEEEDE8);
+constexpr Color kEyes[6] = {
+    rgb(0x5B8DB8), rgb(0x8A9AA5), rgb(0x6A8B4E), rgb(0x8B6E3A), rgb(0x7A4F2A), rgb(0x3D2617),
 };
 
 double pubertyRamp(Sex sex, double age) { return sex == Sex::Female ? ramp(age, 10.0, 15.0) : ramp(age, 11.5, 17.0); }
@@ -123,7 +130,8 @@ Color fromHex(const char* hex) {
     if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
     return 0;
   };
-  if (hex && hex[0] == '#') ++hex;
+  if (!hex) return Color{};
+  if (hex[0] == '#') ++hex;
   int v[3] = {0, 0, 0};
   for (int i = 0; i < 3; ++i) {
     if (!hex[2 * i] || !hex[2 * i + 1]) break;
@@ -160,9 +168,24 @@ const char* toString(Feature f) {
   return names[int(f)];
 }
 
-Appearance resolve(const Genome& g, Sex sex, double age, const Lifestyle& life, LookProfile profile) {
+double headsTallFor(LookProfile profile, double age) {
+  // Two proportion profiles while the art style is open (Tony, 2026-12-16).
+  static const double headAges[10] = {0, 1, 3, 6, 10, 14, 18, 25, 70, 90};
+  static const double headNatural[10] = {4.0, 4.3, 4.9, 5.6, 6.2, 6.9, 7.3, 7.5, 7.4, 7.1};
+  static const double headStylised[10] = {3.0, 3.4, 3.9, 4.5, 5.0, 5.5, 5.9, 6.0, 6.0, 5.8};
+  return table(headAges, profile == LookProfile::Stylised ? headStylised : headNatural, age);
+}
+
+Appearance resolve(const Genome& g, Sex sex, double age, const Lifestyle& lifeIn, LookProfile profile) {
   Appearance a;
-  if (age < 0.0) age = 0.0;
+  if (!(age >= 0.0)) age = 0.0; // negative or NaN
+  if (age > 150.0) age = 150.0;
+  Lifestyle life;
+  life.fitness = clampSigned(lifeIn.fitness);
+  life.hardship = clampSigned(lifeIn.hardship);
+  life.sun = clampSigned(lifeIn.sun);
+  a.profile = profile;
+  a.headsTall = headsTallFor(profile, age);
   a.ageYears = age;
   a.sex = sex;
   a.stage = stageForAge(age);
@@ -180,14 +203,6 @@ Appearance resolve(const Genome& g, Sex sex, double age, const Lifestyle& life, 
   if (shrink > 5.0) shrink = 5.0;
   a.heightCm = adultHeight * table(growAges, male ? growM : growF, age) - shrink;
 
-  // Two proportion profiles while the art style is open (Tony, 2026-12-16):
-  // Natural = real people (4 heads at birth, 7.5 adult); Stylised = chunky and
-  // readable from a high camera (3 at birth, 6 adult). Both shrink a little
-  // with the elder stoop. Everything else is shared.
-  static const double headAges[10] = {0, 1, 3, 6, 10, 14, 18, 25, 70, 90};
-  static const double headNatural[10] = {4.0, 4.3, 4.9, 5.6, 6.2, 6.9, 7.3, 7.5, 7.4, 7.1};
-  static const double headStylised[10] = {3.0, 3.4, 3.9, 4.5, 5.0, 5.5, 5.9, 6.0, 6.0, 5.8};
-  a.headsTall = table(headAges, profile == LookProfile::Stylised ? headStylised : headNatural, age);
 
   static const double youthAges[6] = {0, 2, 6, 12, 16, 19};
   static const double youthVals[6] = {1.0, 0.85, 0.6, 0.3, 0.1, 0.0};

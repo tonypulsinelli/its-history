@@ -14,14 +14,7 @@ target_include_directories(ItsHistoryCharacters PUBLIC Public)
 
 set(IHC_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Data")
 
-foreach(t ItsHistoryCharacters)
-  if(MSVC)
-    target_compile_options(${t} PRIVATE /W4 /GR- /EHs-c- /fp:precise)
-    target_compile_definitions(${t} PRIVATE _HAS_EXCEPTIONS=0)
-  else()
-    target_compile_options(${t} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -fno-exceptions -fno-rtti -ffp-contract=off)
-  endif()
-endforeach()
+
 
 add_executable(ihc_tests Tests/CharacterTests.cpp)
 target_link_libraries(ihc_tests PRIVATE ItsHistoryCharacters)
@@ -30,6 +23,15 @@ target_compile_definitions(ihc_tests PRIVATE IHC_DATA_DIR="${IHC_DATA_DIR}")
 add_executable(ihc_tool Tools/main.cpp)
 target_link_libraries(ihc_tool PRIVATE ItsHistoryCharacters)
 target_compile_definitions(ihc_tool PRIVATE IHC_DATA_DIR="${IHC_DATA_DIR}")
+
+foreach(t ItsHistoryCharacters ihc_tests ihc_tool)
+  if(MSVC)
+    target_compile_options(${t} PRIVATE /W4 /GR- /EHs-c- /fp:precise)
+    target_compile_definitions(${t} PRIVATE _HAS_EXCEPTIONS=0)
+  else()
+    target_compile_options(${t} PRIVATE -Wall -Wextra -Wpedantic -Wshadow -fno-exceptions -fno-rtti -ffp-contract=off)
+  endif()
+endforeach()
 
 enable_testing()
 add_test(NAME character_tests COMMAND ihc_tests)

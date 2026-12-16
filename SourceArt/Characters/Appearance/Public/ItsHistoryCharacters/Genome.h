@@ -101,6 +101,10 @@ struct FounderPool {
   double weight = 1.0; // share of founders drawn from this pool
   double trait[kTraitCount];
   double mendel[kMendelCount];
+  FounderPool() {
+    for (double& v : trait) v = 0.5;
+    for (double& v : mendel) v = 0.5;
+  }
 };
 
 // The built-in pools. Several pools so the town starts visibly diverse and
