@@ -282,6 +282,27 @@ def build_rainbow():
     return all(ok)
 
 
+QUAD_DEST = "/Game/ItsHistory/VFX/Meshes/SM_ITH_VfxQuad"
+ENGINE_PLANE = "/Engine/BasicShapes/Plane"
+
+
+def build_quad():
+    """Copy the engine plane under /Game/ItsHistory so the packaged cook always
+    carries it (DirectoriesToAlwaysCook covers /Game/ItsHistory; the director
+    is spawned at runtime, so nothing in a map references /Engine/BasicShapes)."""
+    if unreal.EditorAssetLibrary.does_asset_exist(QUAD_DEST):
+        log("SM_ITH_VfxQuad present")
+        return True
+    unreal.EditorAssetLibrary.make_directory("/Game/ItsHistory/VFX/Meshes")
+    dup = unreal.EditorAssetLibrary.duplicate_asset(ENGINE_PLANE, QUAD_DEST)
+    if not dup:
+        log("SM_ITH_VfxQuad copy FAILED")
+        return False
+    unreal.EditorAssetLibrary.save_loaded_asset(dup)
+    log("SM_ITH_VfxQuad copied from %s" % ENGINE_PLANE)
+    return True
+
+
 def write_report(ok):
     out = os.environ.get("ITH_RUNNER_OUT")
     if not out:
@@ -297,7 +318,7 @@ def main():
     del REPORT[:]
     unreal.EditorAssetLibrary.make_directory(DEST)
     results = []
-    for step in (build_lit, build_soft, build_echo, build_rainbow):
+    for step in (build_quad, build_lit, build_soft, build_echo, build_rainbow):
         try:
             results.append(step())
         except Exception as e:  # report every step, keep going
