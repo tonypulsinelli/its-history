@@ -513,9 +513,18 @@ void UIhUISubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 		{
 			BeginLife();
 			// A new life never starts paused by an auto-pause from the last one.
-			if (bAutoPaused && SimSubsystem && SimSubsystem->GetSpeed() == EIHSpeed::Paused && PauseCount == 0)
+			if (bAutoPaused && SimSubsystem)
 			{
-				SimSubsystem->SetSpeed(SpeedBeforeAutoPause);
+				if (PauseCount > 0)
+				{
+					// A pausing screen is still open: hand our saved speed to it, so
+					// closing it resumes the new life instead of leaving it paused.
+					SpeedBeforePause = SpeedBeforeAutoPause;
+				}
+				else if (SimSubsystem->GetSpeed() == EIHSpeed::Paused)
+				{
+					SimSubsystem->SetSpeed(SpeedBeforeAutoPause);
+				}
 			}
 			bAutoPaused = false;
 		}
@@ -1691,6 +1700,27 @@ bool UIhUISubsystem::ChooseVerb(const FIHVerbOption& Verb)
 	if (!Verb.bAvailable)
 	{
 		return false;
+	}
+	// No romance with minors or close kin, even for a Blueprint that builds its
+	// options straight from GetVerbsFor rather than from our wheel view model.
+	if (Verb.Verb == EIHVerb::Flirt)
+	{
+		if (!SimSubsystem)
+		{
+			return false;
+		}
+		const FIHLifeView Life = SimSubsystem->GetPlayerLife();
+		FIHPersonView Self, Target;
+		if (Life.Person < 0 || !SimSubsystem->GetPerson(Life.Person, Self) || !SimSubsystem->GetPerson(Verb.Target, Target))
+		{
+			return false;
+		}
+		FIhKinInfo PlayerKin;
+		MakeKinInfo(Self, PlayerKin);
+		if (!RomanceAllowed(Target, Life, &PlayerKin))
+		{
+			return false;
+		}
 	}
 	AIHPlayerController* PC = Cast<AIHPlayerController>(GetLocalController());
 	if (!PC)
