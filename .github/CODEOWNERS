@@ -101,6 +101,18 @@
 # Pipeline and Performance
 /Tools/Pipeline/                    @tonypulsinelli   # Pipeline (build, validation, shot-diff tools)
 
+# Vehicles and Traffic
+/Game/Content/ItsHistory/Vehicles/  @tonypulsinelli   # Vehicles
+/Game/Source/ItsHistoryVehicles/    @tonypulsinelli   # Vehicles (built with Slice)
+/SourceArt/Vehicles/                @tonypulsinelli   # Vehicles
+/Libs/Vehicles/                     @tonypulsinelli   # Vehicles (traffic planner)
+/Data/Vehicles/                     @tonypulsinelli   # Vehicles
+
+# Localization
+/Data/Localization/                 @tonypulsinelli   # Localization
+/Game/Content/ItsHistory/Localization/ @tonypulsinelli # Localization
+/Tools/Localization/                @tonypulsinelli   # Localization
+
 # Any other studio's runtime library or data follows the same pattern: /Libs/<Studio>/, /Data/<Studio>/
 
 # Production (Ops)
