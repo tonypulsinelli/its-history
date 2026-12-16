@@ -96,6 +96,16 @@
 			]
 		},
 		{
+			"Name": "ItsHistoryVFX",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"ItsHistorySim"
+			]
+		},
+		{
 			"Name": "ItsHistoryCinematics",
 			"Type": "Runtime",
 			"LoadingPhase": "Default",
