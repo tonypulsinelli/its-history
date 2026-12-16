@@ -683,6 +683,13 @@ bool PlayerApi::writeEpitaph(const std::string& text) {
   return true;
 }
 
+bool PlayerApi::applyForJob(BuildingId at) {
+  if (!alive() || actionsLeft() <= 0) return false;
+  if (!sys::applyForJob(world(), self().id, at)) return false;
+  spend();
+  return true;
+}
+
 bool PlayerApi::quitJob() {
   if (!alive() || self().workplace == kNone || !spend()) return false;
   World& w = world();

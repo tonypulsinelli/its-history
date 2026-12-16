@@ -479,6 +479,11 @@ static void jobMarket(World& w) {
   std::stable_sort(seekers.begin(), seekers.end(), [&](PersonId a, PersonId b) {
     const Person& x = w.person(a);
     const Person& y = w.person(b);
+    // SIM-23: the player gets the first look at openings, so a life with poor
+    // grades still finds work (the lowest jobs ask for no schooling).
+    const bool px = x.soul != kNone && x.soul == w.playerSoul;
+    const bool py = y.soul != kNone && y.soul == w.playerSoul;
+    if (px != py) return px;
     return x.education * (0.5 + x.traits.ambition) > y.education * (0.5 + y.traits.ambition);
   });
   for (PersonId id : seekers) {
@@ -503,6 +508,50 @@ static void jobMarket(World& w) {
       used[size_t(best)]++;
     }
   }
+}
+
+// SIM-23: PlayerApi::applyForJob. Hired if there's a free slot; if the place is
+// full, only by outdoing its weakest worker (who is let go). No random draws.
+bool applyForJob(World& w, PersonId pid, BuildingId at) {
+  const auto& pc = w.cfg.population;
+  if (at < 0 || at >= BuildingId(w.buildings.size())) return false;
+  const Building& b = w.building(at);
+  if (b.kind != BuildingKind::Workplace || !b.open || b.workplaceDef < 0) return false;
+  Person& me = w.person(pid);
+  const double age = me.ageYears(w.today);
+  if (!me.alive() || age < pc.adultAge || age >= pc.retireAge || me.workplace == at) return false;
+  if (me.jobBarredUntil != kNone && w.today < me.jobBarredUntil) return false;
+  const auto& def = w.cfg.town.workplaces[size_t(b.workplaceDef)];
+  if (me.education < def.minEducation) return false;
+  int taken = 0;
+  PersonId weakest = kNone;
+  double weakestPerf = 2.0;
+  for (PersonId id : w.living) {
+    const Person& o = w.person(id);
+    if (o.workplace != at || id == pid) continue;
+    ++taken;
+    const double perf = performanceOf(w, o);
+    if (perf < weakestPerf) {
+      weakestPerf = perf;
+      weakest = id;
+    }
+  }
+  if (taken >= def.jobSlots) {
+    if (weakest == kNone || performanceOf(w, me) <= weakestPerf) return false;
+    Person& out = w.person(weakest);
+    out.workplace = kNone;
+    out.laidOffOn = w.today;
+    const FactId lf = w.addFact(FactKind::Town, 0.2, w.nameOf(weakest) + " lost a place at " + b.name, {weakest});
+    w.witness(lf);
+  }
+  Person& p = w.person(pid);
+  p.workplace = at;
+  p.careerWorkplace = at;
+  p.careerLevel = 1;
+  p.careerSince = w.today;
+  const FactId f = w.addFact(FactKind::Town, 0.25, w.nameOf(pid) + " was taken on at " + b.name, {pid}, p.soul);
+  w.witness(f);
+  return true;
 }
 
 static BuildingId buildOrRebuildHouse(World& w) {
