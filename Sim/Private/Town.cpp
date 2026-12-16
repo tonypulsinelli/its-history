@@ -31,6 +31,8 @@ void leaveHousehold(World& w, PersonId pid) {
     }
     w.treasury += h.wealth * 0.5; // unclaimed estates go to the town
     h.wealth = 0;
+    for (auto& b : w.buildings) // lots it owned go back to the town
+      if (b.owner == h.id) b.owner = kNone;
     // A house a will left to the first child born in it stays in the family.
     if (home != kNone && w.rebirth.active && w.rebirth.heirHouse == home) keepHeirHouseInFamily(w, w.rebirth.previous, home);
   }
@@ -38,6 +40,11 @@ void leaveHousehold(World& w, PersonId pid) {
 
 void joinHousehold(World& w, PersonId pid, HouseholdId hh) {
   if (w.person(pid).household == hh) return;
+  // Lots the player bought follow them to their new household (only the player buys).
+  const HouseholdId old = w.person(pid).household;
+  if (old != kNone && w.person(pid).soul != kNone)
+    for (auto& b : w.buildings)
+      if (b.owner == old) b.owner = hh;
   leaveHousehold(w, pid);
   w.person(pid).household = hh;
   w.household(hh).members.push_back(pid);
@@ -62,7 +69,7 @@ HouseholdId newHouseholdFor(World& w, PersonId pid, const std::string& familyNam
 BuildingId findFreeHouse(World& w) {
   BuildingId best = kNone;
   for (const auto& b : w.buildings) {
-    if (b.kind != BuildingKind::House || b.occupant != kNone || !habitable(w, b)) continue;
+    if (b.kind != BuildingKind::House || b.occupant != kNone || b.owner != kNone || !habitable(w, b)) continue;
     if (best == kNone || b.condition > w.building(best).condition) best = b.id;
   }
   return best;
@@ -70,6 +77,15 @@ BuildingId findFreeHouse(World& w) {
 
 void moveHousehold(World& w, HouseholdId hhId, BuildingId house) {
   Household& hh = w.household(hhId);
+  if (w.eventFeed && hh.home != house) {
+    SimEvent e;
+    e.kind = SimEventKind::Moved;
+    e.household = hhId;
+    e.subject = hh.members.empty() ? kNone : hh.members[0];
+    e.building = house;
+    e.fromBuilding = hh.home;
+    w.emit(std::move(e));
+  }
   if (hh.home != kNone) w.building(hh.home).occupant = kNone;
   hh.home = house;
   if (house == kNone) return;
@@ -170,6 +186,14 @@ void emigrate(World& w, PersonId pid) {
   formMemoriesOf(w, pid);
   const FactId f = w.addFact(FactKind::MovedOut, 0.3, w.nameOf(pid) + " left town", {pid});
   w.witness(f);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::LeftTown;
+    e.subject = pid;
+    e.household = p.household;
+    e.fact = f;
+    w.emit(std::move(e));
+  }
   if (p.partner != kNone) w.person(p.partner).partner = kNone;
   p.partner = kNone;
   p.married = false;
@@ -264,7 +288,20 @@ void weeklyEconomy(World& w) {
   }
 }
 
+void emitStage(World& w, const Building& b, BuildingStage before, BuildingStage after) {
+  if (!w.eventFeed || before == after) return;
+  SimEvent e;
+  e.kind = SimEventKind::BuildingStage;
+  e.building = b.id;
+  e.household = b.occupant;
+  e.stageBefore = before;
+  e.stageAfter = after;
+  e.text = b.name;
+  w.emit(std::move(e));
+}
+
 static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage after) {
+  emitStage(w, b, before, after);
   if (after <= before) return;
   if (after < BuildingStage::Derelict) return;
   std::string text = b.name + " is now " + toString(after);
@@ -408,15 +445,17 @@ static void jobMarket(World& w) {
 static BuildingId buildOrRebuildHouse(World& w) {
   const auto& ec = w.cfg.economy;
   for (auto& b : w.buildings) {
-    if (b.kind != BuildingKind::House || b.occupant != kNone || habitable(w, b)) continue;
+    if (b.kind != BuildingKind::House || b.occupant != kNone || b.owner != kNone || habitable(w, b)) continue;
     if (w.treasury < ec.rebuildHouseCost) return kNone;
     w.treasury -= ec.rebuildHouseCost;
-    if (stageOf(w, b) == BuildingStage::EmptyLot) {
+    const BuildingStage before = stageOf(w, b);
+    if (before == BuildingStage::EmptyLot) {
       b.generation++;
       b.pastOwners.clear();
       b.builtOn = w.today;
     }
     b.condition = 80;
+    emitStage(w, b, before, stageOf(w, b));
     w.addFact(FactKind::Building, 0.35, b.name + " was rebuilt", {});
     return b.id;
   }
@@ -441,6 +480,7 @@ static BuildingId buildOrRebuildHouse(World& w) {
   b.condition = 95;
   b.builtOn = w.today;
   w.buildings.push_back(b);
+  emitStage(w, w.buildings.back(), BuildingStage::EmptyLot, stageOf(w, w.buildings.back()));
   w.addFact(FactKind::Building, 0.35, b.name + " was built", {});
   return b.id;
 }
@@ -450,6 +490,14 @@ static void housing(World& w) {
   for (auto& h : w.households) {
     if (h.dissolved || h.home == kNone) continue;
     if (!habitable(w, w.building(h.home))) {
+      if (w.eventFeed) {
+        SimEvent e;
+        e.kind = SimEventKind::Moved;
+        e.household = h.id;
+        e.subject = h.members.empty() ? kNone : h.members[0];
+        e.fromBuilding = h.home; // building stays kNone: homeless until a house is found
+        w.emit(std::move(e));
+      }
       w.building(h.home).occupant = kNone;
       h.home = kNone;
     }

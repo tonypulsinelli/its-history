@@ -66,6 +66,12 @@ public:
 	// Console / screenshots: a stance card for the current obligation (or school).
 	void StagePreview();
 
+	// A full-screen menu (title, new run, settings, achievements) is in front:
+	// the card on screen is put back at the front of the queue, unanswered, and
+	// nothing shows until the menu goes. The card layer sits above the menus,
+	// so without this a card would cover them and take their input.
+	void SetHeld(bool bInHeld);
+
 	// Life ended or a new run started: drop queued cards (no moment is ended:
 	// Gameplay clears its own moments when the phase leaves Living).
 	void ClearQueue();
@@ -104,6 +110,9 @@ private:
 	FPending Current;
 	// Whether the bridge began a moment that is still open.
 	bool bOurMoment = false;
+	// SetHeld: a menu is in front. bParking: the bridge is closing the card to park it.
+	bool bHeld = false;
+	bool bParking = false;
 
 	// Last values shown on the HUD (Poll compares).
 	float LastNeeds[6] = {-1.f, -1.f, -1.f, -1.f, -1.f, -1.f};

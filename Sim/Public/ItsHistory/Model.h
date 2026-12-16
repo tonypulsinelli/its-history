@@ -156,6 +156,10 @@ struct Building {
   Day builtOn = 0;
   int generation = 0;         // bumps when an empty lot is rebuilt
   std::vector<PersonId> pastOwners; // people who lived here, in order
+  // A household that bought this lot (BLD-06) and may not live here (yet). The
+  // town never gives an owned lot to anyone else or rebuilds it. kNone = the
+  // occupants, if any, own it.
+  HouseholdId owner = kNone;
   // Build mode's lot plan (Libs/Build ihb::Plan save text). Opaque to the sim and
   // kept in the save, also across a rebuild (remnants and history stay; build
   // mode tells a new house by `generation`).

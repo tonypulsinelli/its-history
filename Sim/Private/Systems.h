@@ -39,6 +39,8 @@ void yearlySocial(World& w);
 // --- Town.cpp: economy, jobs, school, buildings, housing, migration -------
 void weeklyEconomy(World& w);
 void weeklyBuildings(World& w);
+// Event feed (SIM-04): a building's stage changed; nothing if the feed is off or before == after.
+void emitStage(World& w, const Building& b, BuildingStage before, BuildingStage after);
 void yearlyTown(World& w);
 void moveHousehold(World& w, HouseholdId hh, BuildingId house);
 void leaveHousehold(World& w, PersonId p);

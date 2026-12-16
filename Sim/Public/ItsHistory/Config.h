@@ -61,7 +61,20 @@ struct CausalRuleDef {
   // relation "any_birth": no family tie; the gap is exactly fixedGapYears and the
   // soul takes the first birth due on or after that day (no player choice).
   int fixedGapYears = 0;
-  // A met rule always skips the gap: it is the only way past the 2-year minimum.
+  // relation "enemy_household" (Haunting): checked after the gap roll, only when no
+  // other rule held. The deceased had a living sworn enemy (their affinity at or
+  // below social.enemyThreshold); the rolled gap must be at most windowYears, and
+  // the soul takes the first birth from then until death + windowYears into a
+  // household with a living sworn enemy in it, or with one as a parent.
+  int windowYears = 0;
+  // Rarity (QA-16, Tony: "make Came Up Laughing rare"). The deceased must be at
+  // least this old (0 = any age); with oncePerRun the soul can fire the rule only
+  // once a run; and once every other condition is met the sim rolls `chance`
+  // (World::rng). A failed roll means the normal gap roll, as if it never applied.
+  int minAgeYears = 0;
+  bool oncePerRun = false;
+  double chance = 1.0;
+  // Every other met rule skips the gap: it is the only way past the 2-year minimum.
 };
 
 struct TownConfig {
@@ -153,7 +166,9 @@ struct PacePreset {
 struct PacingConfig {
   double referenceLifeYears = 80.0; // a typical full life the presets are sized for
   std::string defaultPreset = "Standard";
-  std::vector<PacePreset> presets{{"Brisk", 12.0}, {"Standard", 18.0}, {"Unhurried", 24.0}};
+  // "Demo" (SIM-05, for the M1 demo GPL-06): a whole life in about 30-45 real
+  // minutes. Not offered on the new-run screen; the demo build picks it by name.
+  std::vector<PacePreset> presets{{"Brisk", 12.0}, {"Standard", 18.0}, {"Unhurried", 24.0}, {"Demo", 0.625}};
 };
 
 struct SocialConfig {
@@ -209,6 +224,7 @@ struct EconomyConfig {
   double publicRepairCostPerPoint = 2.0;
   double newHouseCost = 900.0;
   double rebuildHouseCost = 450.0;
+  double defaultLotPrice = 800.0; // PlayerApi::buyLot when build mode gives no price
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
   double startingWealthPerHousehold = 120.0;
   double startingTreasury = 800.0;
@@ -302,16 +318,22 @@ struct ReincarnationConfig {
   int heirKinDepth = 4;
   std::vector<CausalRuleDef> causalRules{
       // Apoth: the father must die on the day the child is born; it skips the gap.
-      {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, "", "", "", false, 0},
-      {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "childbirth", "", "", false, 0},
-      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, "", "", "", false, 0},
+      {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, "", "", "", false, 0, 0},
+      {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "childbirth", "", "", false, 0, 0},
+      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, "", "", "", false, 0, 0},
       // Apoth/TP kept "Came Up Laughing": go over the Falls on a dare with a living
       // witness who dared you, and come back exactly 26 years later. The place
       // decides (a dare at the Falls is a drowning), not the dare's label.
-      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26},
+      // Tony made it rare (QA-16): only an Elder (Marrow was old: "it isn't funny
+      // young"), once a run, and the river pays back one time in four.
+      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26, 0,
+       61, true, 0.25},
       // Narrative's loop_your_own_heir (priority 5): leave the house to the first
       // child born in it after you die, and be that child.
-      {"your_own_heir", "Your Own Heir", true, "born_in_house", "any", 0, 0, {}, true, "", "", "", false, 0},
+      {"your_own_heir", "Your Own Heir", true, "born_in_house", "any", 0, 0, {}, true, "", "", "", false, 0, 0},
+      // Narrative's loop_haunting (priority 8): die hating someone, and if the gap
+      // rolls 20 years or less, be born under their roof.
+      {"haunting", "Haunting", true, "enemy_household", "any", 0, 0, {}, true, "", "", "", false, 0, 20},
   };
 };
 

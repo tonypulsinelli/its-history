@@ -251,7 +251,10 @@ void UIhDayScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 	IhSlot::V(Box, Scroll, FMargin(0.f, 6.f, 0.f, 0.f), HAlign_Fill, 1.f);
 
 	Panel->SetContent(Box);
-	IhSlot::Pin(Root, Build.Sized(Panel, 460.f, 720.f), FAnchors(0.f, 0.5f), FVector2D(0.f, 0.5f), FVector2D(32.f, 0.f));
+	// Under the HUD's name card and above its needs panel (both on the left), so
+	// nothing overlaps: at 1080 layout units the name card ends near 155 and the
+	// needs panel starts near 780. The lists scroll inside.
+	IhSlot::Pin(Root, Build.Sized(Panel, 460.f, 590.f), FAnchors(0.f, 0.f), FVector2D(0.f, 0.f), FVector2D(24.f, 172.f));
 }
 
 #undef LOCTEXT_NAMESPACE

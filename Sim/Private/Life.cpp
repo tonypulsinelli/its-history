@@ -108,6 +108,17 @@ PersonId giveBirth(World& w, PersonId motherId) {
   if (fatherId != kNone) text += " and " + w.nameOf(fatherId);
   const FactId f = w.addFact(FactKind::Birth, 0.35, text, {id, motherId, fatherId});
   w.witness(f);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::Birth;
+    e.subject = id;
+    e.other = motherId;
+    e.household = w.person(id).household;
+    e.building = e.household != kNone ? w.household(e.household).home : kNone;
+    e.fact = f;
+    e.text = text;
+    w.emit(std::move(e));
+  }
   std::string record;
   if (!narrBirthRecord(w, id, motherId, fatherId, record)) record = "Birth: " + text + ", " + w.yearLabel() + ".";
   w.addRecord(RecordKind::BirthRecord, id, kNone, w.townHall, record, {f});
@@ -147,6 +158,16 @@ void kill(World& w, PersonId id, const std::string& cause, DeathKind kind) {
   dead.pregnancyFather = kNone;
   w.thisYear.deaths++;
   w.stats.deaths++;
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::Death;
+    e.subject = id;
+    e.household = dead.household;
+    e.building = e.household != kNone ? w.household(e.household).home : kNone;
+    e.deathKind = kind;
+    e.text = cause;
+    w.emit(std::move(e));
+  }
   formMemoriesOf(w, id);
   const int knewThem = peopleWhoKnew(w, id); // before onDeathLegacy clears partner and household
   onDeathLegacy(w, id);
