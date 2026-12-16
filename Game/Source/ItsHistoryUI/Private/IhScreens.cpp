@@ -20,6 +20,7 @@
 #include "IhUISubsystem.h"
 #include "IhViewModels.h"
 #include "ItsHistoryUIModule.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Kismet/KismetSystemLibrary.h"
 
 #define LOCTEXT_NAMESPACE "ItsHistoryUI"
@@ -327,6 +328,20 @@ void UIhHudScreen::NativeOnInitialized()
 			if (UIhUISubsystem* UI = GetUISubsystem()) { UI->ToggleScreen(EIhScreen::LifeOverview); }
 		});
 	}
+	// The HUD never takes keyboard focus: a clicked speed or chip button would
+	// otherwise swallow Space (Slate's Accept), arrows and Tab that Slice's
+	// camera and pause bindings need.
+	for (UCommonButtonBase* B : { PauseButton.Get(), NormalSpeedButton.Get(), FastSpeedButton.Get(), FasterSpeedButton.Get(), UltraSpeedButton.Get(), NotebookButton.Get(), LifeOverviewButton.Get() })
+	{
+		if (B)
+		{
+			B->SetIsFocusable(false);
+			B->OnClicked().AddLambda([]()
+			{
+				if (FSlateApplication::IsInitialized()) { FSlateApplication::Get().SetAllUserFocusToGameViewport(); }
+			});
+		}
+	}
 }
 
 void UIhHudScreen::SetSpeed(EIHSpeed Speed)
@@ -424,7 +439,7 @@ void UIhHudScreen::HandleHudChanged(const FIhHudVM& Hud)
 		? FText::Format(LOCTEXT("HudAge", "Life {0} · {1}, age {2}"), FText::AsNumber(Hud.LifeNumber), Hud.StageLabel, FText::AsNumber(Hud.Age))
 		: FText::GetEmpty());
 	SetTextIf(DateText, Hud.Date);
-	SetTextIf(TimeText, FText::Format(LOCTEXT("HudTime", "{0} · {1}"), Hud.Weekday, Hud.TimeOfDay));
+	SetTextIf(TimeText, FText::Format(LOCTEXT("HudTimeDot", "{0} · {1}"), Hud.Weekday, Hud.TimeOfDay));
 	SetTextIf(TownText, FText::Format(LOCTEXT("HudTown", "{0} · pop. {1}"), Hud.TownName, FText::AsNumber(Hud.Population)));
 	SetTextIf(SpeedText, Hud.bPaused ? SpeedLabel(EIHSpeed::Paused) : SpeedLabel(Hud.Speed));
 	SetTextIf(ActionsText, Hud.bValid ? FText::Format(LOCTEXT("HudActions", "{0} actions left this week"), FText::AsNumber(Hud.ActionsLeft)) : FText::GetEmpty());
@@ -1250,10 +1265,10 @@ void UIhTimeSkipScreen::ShowBirthChoices(const TArray<FIHBirthChoiceView>& Choic
 			Card->SetFixedWidth(250.f);
 			Card->OnClicked().AddWeakLambda(this, [this, Index]() { ChooseBirth(Index); });
 			BirthChoiceList->AddChild(Card);
-			if (UHorizontalBoxSlot* Slot = Cast<UHorizontalBoxSlot>(Card->Slot))
+			if (UHorizontalBoxSlot* CardSlot = Cast<UHorizontalBoxSlot>(Card->Slot))
 			{
-				Slot->SetPadding(FMargin(8.f, 0.f));
-				Slot->SetVerticalAlignment(VAlign_Fill);
+				CardSlot->SetPadding(FMargin(8.f, 0.f));
+				CardSlot->SetVerticalAlignment(VAlign_Fill);
 			}
 			ChoiceButtons.Add(Card);
 		}

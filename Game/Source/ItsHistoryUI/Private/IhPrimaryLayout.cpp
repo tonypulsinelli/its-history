@@ -26,9 +26,9 @@ void UIhPrimaryLayout::NativeOnInitialized()
 		auto AddStack = [this, Root](FName Name) -> UCommonActivatableWidgetStack*
 		{
 			UCommonActivatableWidgetStack* Stack = WidgetTree->ConstructWidget<UCommonActivatableWidgetStack>(UCommonActivatableWidgetStack::StaticClass(), Name);
-			UOverlaySlot* Slot = Root->AddChildToOverlay(Stack);
-			Slot->SetHorizontalAlignment(HAlign_Fill);
-			Slot->SetVerticalAlignment(VAlign_Fill);
+			UOverlaySlot* LayerSlot = Root->AddChildToOverlay(Stack);
+			LayerSlot->SetHorizontalAlignment(HAlign_Fill);
+			LayerSlot->SetVerticalAlignment(VAlign_Fill);
 			return Stack;
 		};
 		GameLayer = AddStack(TEXT("GameLayer"));

@@ -21,6 +21,7 @@
 #include "IhAccessibilitySettings.h"
 #include "IhActivatableScreen.h"
 #include "IhPrimaryLayout.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 #include "IhScreens.h"
 #include "IhUIConverters.h"
 #include "IhUISettings.h"
@@ -2263,6 +2264,26 @@ void UIhUISubsystem::CloseScreen(EIhScreen Screen)
 	if (UIhActivatableScreen* Open = GetOpenScreen(Screen))
 	{
 		Open->DeactivateWidget();
+	}
+	// A screen covered by another on the same stack is inactive, so GetOpenScreen
+	// skips it; take it off its stack too, or the stack re-activates it (and a
+	// pausing screen such as Title pauses the new life) when the cover closes.
+	if (const TObjectPtr<UIhActivatableScreen>* Entry = OpenScreens.Find(Screen))
+	{
+		UIhActivatableScreen* W = Entry->Get();
+		UIhPrimaryLayout* Layout = W ? GetPrimaryLayout() : nullptr;
+		if (Layout)
+		{
+			for (EIhUILayer L : { EIhUILayer::Game, EIhUILayer::GameMenu, EIhUILayer::Menu, EIhUILayer::Modal })
+			{
+				UCommonActivatableWidgetStack* Stack = Layout->GetLayer(L);
+				if (Stack && Stack->GetWidgetList().Contains(W))
+				{
+					Stack->RemoveWidget(*W);
+					break;
+				}
+			}
+		}
 	}
 	OpenScreens.Remove(Screen);
 }

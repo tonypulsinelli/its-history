@@ -203,7 +203,7 @@ void UIhButton::Restyle()
 	EIhTone Outline = EIhTone::Clear;
 	float OutlineWidth = 0.f;
 	float Radius = -1.f; // pill
-	FMargin Padding(14.f, 7.f);
+	FMargin BgPadding(14.f, 7.f);
 	EIhFontRole LabelRole = EIhFontRole::UI;
 	float LabelSize = 13.f;
 	FName LabelWeight = SemiBold;
@@ -223,7 +223,7 @@ void UIhButton::Restyle()
 	case EIhButtonLook::Menu:
 		Fill = (bHot || bActive) ? EIhTone::PanelRaised : EIhTone::Clear;
 		Radius = 10.f;
-		Padding = FMargin(16.f, 11.f);
+		BgPadding = FMargin(16.f, 11.f);
 		LabelSize = 17.f;
 		LabelWeight = (bActive || bHot) ? Bold : SemiBold;
 		HintRole = EIhFontRole::Record;
@@ -233,7 +233,7 @@ void UIhButton::Restyle()
 	case EIhButtonLook::Primary:
 		Fill = bDimmed ? EIhTone::Track : (bHot ? EIhTone::InkOnDark : EIhTone::InkOnPaper);
 		Radius = 16.f;
-		Padding = FMargin(30.f, 14.f);
+		BgPadding = FMargin(30.f, 14.f);
 		LabelRole = EIhFontRole::Title;
 		LabelSize = 34.f;
 		LabelWeight = Black;
@@ -250,7 +250,7 @@ void UIhButton::Restyle()
 	case EIhButtonLook::Speed:
 		Fill = bActive ? EIhTone::PanelText : (bHot ? EIhTone::PanelRaised : EIhTone::Clear);
 		Radius = 10.f;
-		Padding = FMargin(4.f, 4.f);
+		BgPadding = FMargin(4.f, 4.f);
 		LabelRole = EIhFontRole::Title;
 		LabelSize = 17.f;
 		LabelWeight = Black;
@@ -266,7 +266,7 @@ void UIhButton::Restyle()
 		Fill = bActive ? EIhTone::Paper : (bHot ? EIhTone::Paper : EIhTone::PaperDeep);
 		FillAlpha = (bActive || bHot) ? 1.f : 0.96f;
 		Radius = 10.f;
-		Padding = FMargin(18.f, 10.f);
+		BgPadding = FMargin(18.f, 10.f);
 		LabelSize = 14.f;
 		LabelWeight = bActive ? Bold : SemiBold;
 		LabelTone = EIhTone::PaperText;
@@ -280,7 +280,7 @@ void UIhButton::Restyle()
 		Outline = bEcho ? EIhTone::Echo : (bActive ? EIhTone::InkOnDark : EIhTone::Clear);
 		OutlineWidth = (bEcho || bActive) ? 2.f : 0.f;
 		Radius = 14.f;
-		Padding = FMargin(22.f, 18.f);
+		BgPadding = FMargin(22.f, 18.f);
 		LabelRole = EIhFontRole::Title;
 		LabelSize = 32.f;
 		LabelWeight = Black;
@@ -290,7 +290,7 @@ void UIhButton::Restyle()
 		break;
 	case EIhButtonLook::Chip:
 		Fill = bHot ? EIhTone::PanelRaised : EIhTone::Clear;
-		Padding = FMargin(6.f, 4.f, 10.f, 4.f);
+		BgPadding = FMargin(6.f, 4.f, 10.f, 4.f);
 		LabelSize = 13.f;
 		LabelWeight = Medium;
 		LabelTone = bHot ? EIhTone::PanelText : EIhTone::Muted;
@@ -304,7 +304,7 @@ void UIhButton::Restyle()
 	}
 
 	Background->SetBrush(Rounded(Tone(P, Fill, FillAlpha), Radius, Tone(P, Outline), OutlineWidth));
-	Background->SetPadding(Padding);
+	Background->SetPadding(BgPadding);
 	Background->SetHorizontalAlignment(HAlign_Fill);
 	Background->SetVerticalAlignment(VAlign_Center);
 
