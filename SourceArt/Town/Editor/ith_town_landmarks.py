@@ -15,7 +15,8 @@ Refuses to run if L_Town_Terrain is missing or was built from an older plan (the
 cave, its stair trench and the Pikes' field are cut into the terrain, so run
 ith_town_terrain first after any plan or towngen change).
 Prints, last:  ITH_TOWN_LANDMARKS=<count>
-Run: Game/Scripts/ith_town_landmarks.py through the runner (run_script).
+Run: Game/Scripts/ith_town_landmarks.py through the runner in the full editor (run_script_editor;
+the commandlet has no editor world to place actors in).
 """
 from __future__ import annotations
 

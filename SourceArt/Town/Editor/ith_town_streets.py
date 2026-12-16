@@ -16,7 +16,8 @@ What it does (safe to re-run; it only replaces its own assets and actors):
 
 Refuses to run if L_Town_Terrain is missing or was built from an older plan.
 Prints, last:  ITH_TOWN_STREETS=/Game/ItsHistory/Town/Meshes/SM_ITH_Town_Streets/StaticMeshes/SM_ITH_Town_Streets
-Run: Game/Scripts/ith_town_streets.py through the runner (run_script).
+Run: Game/Scripts/ith_town_streets.py through the runner in the full editor (run_script_editor;
+the commandlet has no editor world to place actors in).
 """
 from __future__ import annotations
 
@@ -98,6 +99,9 @@ def place(mesh, label):
         if a.get_actor_label() == label:
             actors.destroy_actor(a)
     a = actors.spawn_actor_from_object(mesh, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    if a is None:
+        # A commandlet (UnrealEditor-Cmd -run=pythonscript) has no editor world to spawn into.
+        raise RuntimeError("could not spawn %s: run this in the full editor (runner step run_script_editor)" % label)
     a.set_actor_label(label)
     comp = a.get_component_by_class(unreal.StaticMeshComponent)
     if comp:

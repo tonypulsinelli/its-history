@@ -16,7 +16,8 @@ What it does (safe to re-run; it only replaces its own assets and actors):
 
 Needs L_Town_Terrain built from the current plan (ith_town_terrain) so heights agree.
 Prints, last:  ITH_TOWN_DISTRICTS=<count>
-Run: Game/Scripts/ith_town_districts.py through the runner (run_script).
+Run: Game/Scripts/ith_town_districts.py through the runner in the full editor (run_script_editor;
+the commandlet has no editor world to place actors in).
 """
 from __future__ import annotations
 
