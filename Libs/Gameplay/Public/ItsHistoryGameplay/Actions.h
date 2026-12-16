@@ -72,9 +72,12 @@ enum class ObligationKind : uint8_t { None, School, Work };
 struct Obligation {
   ObligationKind kind = ObligationKind::None;
   double startClock = 0.0, endClock = 0.0; // clock-face hours
-  double hours() const { return endClock - startClock; }
+  double hours() const { return endClock >= startClock ? endClock - startClock : endClock + 24.0 - startClock; }
+  // Handles shifts that cross midnight (start > end), e.g. a 22:00-06:00 shift.
   bool covers(double clockHour) const {
-    return kind != ObligationKind::None && clockHour >= startClock && clockHour < endClock;
+    if (kind == ObligationKind::None) return false;
+    return startClock <= endClock ? (clockHour >= startClock && clockHour < endClock)
+                                  : (clockHour >= startClock || clockHour < endClock);
   }
 };
 

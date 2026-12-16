@@ -24,6 +24,8 @@ DareCheck checkDare(const GameplayConfig& cfg, const DareDef& d, double age, int
       minAge = cfg.dare.deadlyMinAge;
       c.deathChance = simDeadlyChance;
       c.callsSim = true;
+      // A certain death isn't a dare: it would be a chosen death.
+      if (!(simDeadlyChance < 1.0)) { c.reason = "not in this build"; return c; }
       break;
   }
   if (age < double(minAge)) { c.reason = "too young"; return c; }

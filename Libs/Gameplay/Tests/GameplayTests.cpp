@@ -26,12 +26,14 @@ static GameplayConfig C() { return defaultGameplayConfig(); }
 
 static void enumOrdersMatchContracts() {
   // ih::ui::NeedKind: Hunger, Energy, Hygiene, Social, Fun, Purpose
-  CHECK(int(Need::Hunger) == 0 && int(Need::Purpose) == 5);
+  CHECK(int(Need::Hunger) == 0 && int(Need::Energy) == 1 && int(Need::Hygiene) == 2);
+  CHECK(int(Need::Social) == 3 && int(Need::Fun) == 4 && int(Need::Purpose) == 5);
   // ih::LifeStage: Infant, Child, Adolescent, Adult, Elder
-  CHECK(int(Stage::Infant) == 0 && int(Stage::Elder) == 4);
+  CHECK(int(Stage::Infant) == 0 && int(Stage::Child) == 1 && int(Stage::Adolescent) == 2);
+  CHECK(int(Stage::Adult) == 3 && int(Stage::Elder) == 4);
   // ih::ui::TimeSpeed: Paused, Normal, Fast, Ultra; ih::ui::Activity: Awake, Asleep, Working
-  CHECK(int(Speed::Paused) == 0 && int(Speed::Ultra) == 3);
-  CHECK(int(Activity::Awake) == 0 && int(Activity::Working) == 2);
+  CHECK(int(Speed::Paused) == 0 && int(Speed::Normal) == 1 && int(Speed::Fast) == 2 && int(Speed::Ultra) == 3);
+  CHECK(int(Activity::Awake) == 0 && int(Activity::Asleep) == 1 && int(Activity::Working) == 2);
 }
 
 static void defaultsAreValid() {
@@ -41,7 +43,7 @@ static void defaultsAreValid() {
   CHECK(c.clock.simDaysPerPlayedDay == 91); // = UIHSettings::VisualDaySimDays
   CHECK(c.clock.dawnHour == 5.0);           // = FIHDate::Hour at DayAlpha 0
   for (const ActivityDef& a : c.activities)
-    if (a.id == "write_diary" || a.id == "read_record" || a.id == "visit_grave") CHECK(!a.autopilot);
+    if (a.id == "write_diary" || a.id == "read_record" || a.id == "visit_grave") CHECK(a.simAction && !a.autopilot);
 }
 
 static void validateCatchesMistakes() {
@@ -59,6 +61,10 @@ static void validateCatchesMistakes() {
   CHECK(!validate(c).empty());
   c = C();
   c.activities[0].moodlet = "nope";
+  CHECK(!validate(c).empty());
+  c = C();
+  for (ActivityDef& a : c.activities)
+    if (a.simAction) a.autopilot = true; // a data edit can't put sim actions on Autopilot
   CHECK(!validate(c).empty());
 }
 
@@ -96,6 +102,11 @@ static void jsonPartialAndErrors() {
   CHECK(!applyGameplayJson("{\"clock\": {\"simDaysPerPlayedDay\": 7.5}}", c, err));
   CHECK(applyGameplayJson("{\"moodlets\": [{\"id\": \"x\", \"label\": \"caf\\u00e9\", \"value\": -1.5e-1}]}", c, err));
   CHECK(c.moodlets.size() == 1 && c.moodlets[0].label == "caf\xC3\xA9" && c.moodlets[0].value == -0.15);
+  // Out-of-range numbers are refused (inf would hang the clock).
+  CHECK(!applyGameplayJson("{\"clock\": {\"dawnHour\": 1e400}}", c, err));
+  CHECK(!applyGameplayJson("{\"clock\": {\"dawnHour\": 0e400}}", c, err));
+  CHECK(!applyGameplayJson("{\"clock\": {\"simDaysPerPlayedDay\": 1e12}}", c, err));
+  CHECK(c.clock.dawnHour == 5.0);
 }
 
 static void shippedDataMatchesDefaults() {
@@ -291,6 +302,11 @@ static void obligations() {
   CHECK(o.kind == ObligationKind::Work && o.hours() == 8.0);
   CHECK(obligationFor(cfg, Stage::Infant, true, true).kind == ObligationKind::None);
   CHECK(obligationFor(cfg, Stage::Elder, false, false).kind == ObligationKind::None);
+  Obligation night;
+  night.kind = ObligationKind::Work;
+  night.startClock = 22.0;
+  night.endClock = 6.0;
+  CHECK(night.covers(23.0) && night.covers(2.0) && !night.covers(12.0) && night.hours() == 8.0);
 }
 
 // --- school and work -------------------------------------------------------------
@@ -372,6 +388,7 @@ static void dares() {
   c = checkDare(cfg, *deadly, 30, 0, 0.2, false);
   CHECK(c.allowed && c.callsSim && c.deathChance == 0.2);
   CHECK(!checkDare(cfg, *deadly, 15, 0, 0.2, false).allowed);
+  CHECK(!checkDare(cfg, *deadly, 30, 0, 1.0, false).allowed); // a certain death is never offered
   // Thrill scrapes are deterministic and near the configured rate.
   int hurts = 0;
   for (int d = 0; d < 4000; ++d) hurts += thrillHurts(cfg, 7, d, "creek_jump") ? 1 : 0;

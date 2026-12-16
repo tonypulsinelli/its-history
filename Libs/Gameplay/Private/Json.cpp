@@ -127,6 +127,8 @@ struct Parser {
       for (int k = 0; k < a && k < 330; ++k) p *= 10.0; // exact up to 1e22
       v = exp10 < 0 ? v / p : v * p;
     }
+    // inf or NaN (1e400, 0e400) would hang or poison the clock: refuse it.
+    if (!(v - v == 0.0)) { i = start; return fail("number out of range"); }
     out = neg ? -v : v;
     return true;
   }
@@ -194,11 +196,13 @@ bool parse(const std::string& text, Value& out, std::string& error) {
 std::string formatNumber(double d) {
   if (d == 0.0) return "0";
   // Integers print without a decimal point.
-  if (d == double(static_cast<long long>(d)) && d < 1e15 && d > -1e15)
+  if (d < 1e15 && d > -1e15 && d == double(static_cast<long long>(d)))
     return std::to_string(static_cast<long long>(d));
   char buf[64];
   for (int prec = 1; prec <= 17; ++prec) {
     std::snprintf(buf, sizeof buf, "%.*g", prec, d);
+    for (char* c = buf; *c; ++c)
+      if (*c == ',') *c = '.'; // a host locale's decimal comma
     Value v;
     std::string e;
     if (parse(buf, v, e) && v.n == d) break;

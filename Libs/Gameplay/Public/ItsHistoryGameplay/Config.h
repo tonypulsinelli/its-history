@@ -105,6 +105,7 @@ struct ActivityDef {
   double hours = 1.0;
   bool autopilot = true;
   bool sleep = false;
+  bool simAction = false; // a sim verb dressed as an activity: never Autopilot
   double hunger = 0, energy = 0, hygiene = 0, social = 0, fun = 0, purpose = 0;
   std::string moodlet; // granted when finished, "" = none
   double delta(Need n) const;
@@ -116,6 +117,7 @@ struct ActivityDef {
     v.num("hours", hours);
     v.boolean("autopilot", autopilot);
     v.boolean("sleep", sleep);
+    v.boolean("simAction", simAction);
     v.num("hunger", hunger);
     v.num("energy", energy);
     v.num("hygiene", hygiene);

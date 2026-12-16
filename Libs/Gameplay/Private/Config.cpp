@@ -155,6 +155,12 @@ static ActivityDef act(const char* id, const char* label, const char* place, con
   return a;
 }
 
+static ActivityDef simAct(ActivityDef a) {
+  a.simAction = true;
+  a.autopilot = false;
+  return a;
+}
+
 GameplayConfig defaultGameplayConfig() {
   GameplayConfig c;
   //            need       weight  decay per played hour: infant child adol adult elder
@@ -195,9 +201,9 @@ GameplayConfig defaultGameplayConfig() {
       act("exercise", "Exercise", "park", "child", 1.0, false, 0, -0.06, -0.1, 0, 0.08, 0.05),
       act("tend_child", "Look after the kids", "home", "adult", 1.0, true, 0, -0.04, 0, 0.05, 0.05, 0.25),
       // Sim verbs dressed as activities: never picked by Autopilot.
-      act("write_diary", "Write in your diary", "home", "child", 0.5, false, 0, 0, 0, 0, 0, 0.3),
-      act("read_record", "Read", "anywhere", "child", 0.5, false, 0, 0, 0, 0, 0.02, 0.2),
-      act("visit_grave", "Visit a grave", "cemetery", "child", 1.0, false, 0, 0, 0, 0, 0, 0.25, "remembered"),
+      simAct(act("write_diary", "Write in your diary", "home", "child", 0.5, false, 0, 0, 0, 0, 0, 0.3)),
+      simAct(act("read_record", "Read", "anywhere", "child", 0.5, false, 0, 0, 0, 0, 0.02, 0.2)),
+      simAct(act("visit_grave", "Visit a grave", "cemetery", "child", 1.0, false, 0, 0, 0, 0, 0, 0.25, "remembered")),
   };
   //  id             label           perf   var   social energy fun  attendance
   c.stances = {
@@ -286,7 +292,9 @@ struct Reader {
   }
   void integer(const char* key, int& x) {
     if (const Value* v = field(key)) {
-      if (v->type == Value::Type::Number && v->n == double(int(v->n))) x = int(v->n);
+      if (v->type == Value::Type::Number && v->n >= -2147483648.0 && v->n <= 2147483647.0 &&
+          v->n == double(int(v->n)))
+        x = int(v->n);
       else bad(key, "integer");
     }
   }
@@ -433,6 +441,7 @@ std::string validate(const GameplayConfig& c) {
   for (const ActivityDef& a : c.activities) {
     if (!stageFromString(a.minStage, st)) return "activity " + a.id + ": unknown minStage " + a.minStage;
     if (a.hours <= 0) return "activity " + a.id + ": hours must be > 0";
+    if (a.simAction && a.autopilot) return "activity " + a.id + ": a sim action can't be on Autopilot";
     if (!a.moodlet.empty() && !c.moodlet(a.moodlet)) return "activity " + a.id + ": unknown moodlet " + a.moodlet;
   }
   DareTier tier;

@@ -52,7 +52,7 @@ const ActivityDef* autopilotPick(const GameplayConfig& cfg, const SeasonClock& c
   const ActivityDef* best = nullptr;
   double bestScore = 0.02; // below this, idling (wandering, looking around) wins
   for (const ActivityDef& a : cfg.activities) {
-    if (!a.autopilot || !stageAllows(a, ctx.stage) || !placeOk(a, ctx)) continue;
+    if (!a.autopilot || a.simAction || !stageAllows(a, ctx.stage) || !placeOk(a, ctx)) continue;
     // Night is for sleeping; by day only a nap, and only when worn out.
     if (night != a.sleep) {
       const bool exhaustedNap = !night && a.sleep && a.id != "sleep" && needs.critical(cfg, Need::Energy);
