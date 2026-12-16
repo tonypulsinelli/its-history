@@ -403,9 +403,9 @@ class Portraits(unittest.TestCase):
     def test_framing(self):
         import math
         origin, extent = (0.0, 0.0, 85.0), (25.0, 25.0, 85.0)     # a 170 cm person
-        loc, rot = P.frame(origin, extent, "body", 0.0)
-        half = math.radians(P.FOV) / 2
-        self.assertAlmostEqual(math.atan((1.12 * 170 / 2) / loc[0]), half, places=6)
+        loc, rot = P.frame(origin, extent, "body", 0.0, aspect=1.5)
+        half_v = math.atan(math.tan(math.radians(P.FOV) / 2) * 1.5)   # FOV is horizontal in UE
+        self.assertAlmostEqual(math.atan((1.12 * 170 / 2) / loc[0]), half_v, places=6)
         self.assertEqual(rot, (0.0, 180.0, 0.0))
         face, rot = P.frame(origin, extent, "face", 90.0)
         self.assertAlmostEqual(face[0], 0.0, places=6)

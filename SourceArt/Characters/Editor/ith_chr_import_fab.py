@@ -23,7 +23,8 @@ seconds, problems; then every wardrobe item found under /Game). Only ITH_FAB_BAT
 Windows reports RAM in use at ITH_FAB_RAM_STOP percent (default 62) or more;
 garbage is collected after each. Re-run until left=0. ITH_FAB_FORCE (package
 keys such as yogapantsvariants, ';'-separated) re-imports those over what is
-there, for a package left half-written. Last line:
+there, for a package left half-written. Unset it afterwards, or those
+packages are re-imported on every run. Last line:
 ITH_CHR_FAB=<imported so far>/<files listed> left=<for later runs> <report path>.
 """
 from __future__ import annotations
@@ -283,8 +284,9 @@ def main():
                 r.update({"imported": got, "how": how})
                 if got:
                     done += 1
-                    ledger[r["key"]] = got
-                    write_ledger(ledger)
+                    if not got[0].startswith("("):   # a forced re-import with no paths isn't proof
+                        ledger[r["key"]] = got
+                        write_ledger(ledger)
                 else:
                     C.warn("%s: nothing imported" % p)
             except Exception as exc:  # noqa: BLE001

@@ -13,12 +13,15 @@ For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
      needs it) and spawn_meta_human_actor puts the preview actor in the level;
   2. waits ITH_PORTRAIT_SETTLE ticks (default 90) for meshes, grooms and
      textures to stream in;
+     (shots: each waits until its AutomationEditorTask reports done)
   3. takes four high-res shots with a camera actor framed on the actor's
      bounds: full body and face, from two sides 90 degrees apart (we don't
      know yet which way the preview actor faces);
   4. closes the asset editor, which removes the preview actor.
-Lighting: a sun, sky atmosphere and a real-time sky light are added to a new
-temporary level. PNGs go to $ITH_RUNNER_OUT/Characters/portraits (else
+Lighting: a sun, sky atmosphere and a real-time sky light, in our own scratch
+level /Game/ItsHistory/Characters/Scratch/L_ITH_Portraits (made or reused and
+cleared; if it can't be opened, nothing is done, so the game's maps are never
+touched). PNGs go to $ITH_RUNNER_OUT/Characters/portraits (else
 Game/Saved/ITH/Characters/portraits). Report portraits.json; last line:
 ITH_CHR_PORTRAITS=<shots written>/<shots planned> <report path>.
 """
@@ -39,6 +42,7 @@ DEFAULT = ["MHC_ITH_Edie_8", "MHC_ITH_Edie_72", "MHC_ITH_Lena_8", "MHC_ITH_Lena_
            "MHC_ITH_Ivo_8", "MHC_ITH_Ivo_72", "MHC_ITH_Otis_8", "MHC_ITH_Otis_72",
            "MHC_ITH_Cleo_45", "MHC_ITH_Dev_45"]
 SHOTS = [("body", 0.0), ("face", 0.0), ("body", 90.0), ("face", 90.0)]
+LEVEL = "/Game/ItsHistory/Characters/Scratch/L_ITH_Portraits"
 FOV = 30.0
 
 
@@ -53,11 +57,14 @@ def portrait_names(env_value):
     return out
 
 
-def frame(origin, extent, kind, yaw_deg, fov_deg=FOV):
+def frame(origin, extent, kind, yaw_deg, fov_deg=FOV, aspect=1.0):
     """Camera (location, (pitch, yaw, roll)) looking at a standing person whose
     bounds are origin/extent (x, y, z; cm). 'body' fits the whole height,
     'face' the top 16% (head). The camera sits on the +X side rotated by
-    yaw_deg about the person, at eye level of the target, looking back."""
+    yaw_deg about the person, at eye level of the target, looking back.
+    fov_deg is UE's horizontal field of view; aspect = image height / width,
+    so the vertical half-angle is atan(tan(h/2) * aspect). Returns the
+    rotation as (pitch, yaw, roll)."""
     import math
     ox, oy, oz = origin
     ex, ey, ez = extent
@@ -68,11 +75,21 @@ def frame(origin, extent, kind, yaw_deg, fov_deg=FOV):
     else:
         tz = oz
         span = 1.12 * height
-    dist = (span / 2.0) / math.tan(math.radians(fov_deg) / 2.0)
+    tan_v = math.tan(math.radians(fov_deg) / 2.0) * float(aspect)
+    dist = (span / 2.0) / tan_v
     yaw = math.radians(yaw_deg)
     loc = (ox + dist * math.cos(yaw), oy + dist * math.sin(yaw), tz)
     look_yaw = (yaw_deg + 180.0) % 360.0
     return loc, (0.0, look_yaw, 0.0)
+
+
+def rotator(rot):
+    """unreal.Rotator from (pitch, yaw, roll): its positional order is roll, pitch, yaw."""
+    return unreal.Rotator(roll=rot[2], pitch=rot[0], yaw=rot[1])
+
+
+def shot_size(kind):
+    return (768, 768) if kind == "face" else (864, 1296)
 
 
 def shot_file(out_dir, asset, kind, yaw):
@@ -101,6 +118,9 @@ class Job:
         self.character = None
         self.camera = None
         self.handle = None
+        self.task = None
+        self.task_ticks = 0
+        self.finished = False
         self.start = time.time()
         self.timeout = float(os.environ.get("ITH_PORTRAIT_TIMEOUT", "900"))
         self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "90"))
@@ -110,17 +130,28 @@ class Job:
 
     # -- setup -------------------------------------------------------------
     def setup(self):
+        """Our own scratch level, never the game's maps: create it, or load it
+        if an earlier run made it (and clear it). Returns False if neither works."""
+        les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+        ok = False
         try:
-            les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-            if not les.new_level("/Game/ItsHistory/Characters/Scratch/L_ITH_Portraits"):
-                C.warn("new_level failed; using the open level")
+            if unreal.EditorAssetLibrary.does_asset_exist(LEVEL):
+                ok = les.load_level(LEVEL)
+                if ok:
+                    for a in self.actors.get_all_level_actors():
+                        self.actors.destroy_actor(a)
+            else:
+                ok = les.new_level(LEVEL)
         except Exception as exc:  # noqa: BLE001
-            C.warn("new level: %s" % exc)
+            C.warn("level: %s" % exc)
+        if not ok or not self.in_our_level():
+            C.warn("could not open %s; no portraits (the game's maps are left alone)" % LEVEL)
+            return False
         for cls, loc, rot in ((unreal.DirectionalLight, (0, 0, 500), (-35.0, -40.0, 0.0)),
-                              (unreal.SkyAtmosphere, (0, 0, 0), (0, 0, 0)),
-                              (unreal.SkyLight, (0, 0, 300), (0, 0, 0))):
+                              (unreal.SkyAtmosphere, (0, 0, 0), (0.0, 0.0, 0.0)),
+                              (unreal.SkyLight, (0, 0, 300), (0.0, 0.0, 0.0))):
             try:
-                a = self.actors.spawn_actor_from_class(cls, unreal.Vector(*loc), unreal.Rotator(*rot))
+                a = self.actors.spawn_actor_from_class(cls, unreal.Vector(*loc), rotator(rot))
                 if cls is unreal.DirectionalLight:
                     comp = a.get_component_by_class(unreal.DirectionalLightComponent)
                     comp.set_editor_property("atmosphere_sun_light", True)
@@ -131,13 +162,22 @@ class Job:
             except Exception as exc:  # noqa: BLE001
                 C.warn("light %s: %s" % (cls, exc))
         self.camera = self.actors.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(300, 0, 100),
-                                                         unreal.Rotator(0, 180, 0))
+                                                         rotator((0.0, 180.0, 0.0)))
         try:
             cc = self.camera.get_component_by_class(unreal.CameraComponent)
             cc.set_editor_property("field_of_view", FOV)
             cc.set_editor_property("constrain_aspect_ratio", False)
         except Exception as exc:  # noqa: BLE001
             C.warn("camera: %s" % exc)
+        return True
+
+    def in_our_level(self):
+        try:
+            world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+            return world is not None and world.get_path_name().split(".", 1)[0] == LEVEL
+        except Exception as exc:  # noqa: BLE001
+            C.warn("which level: %s" % exc)
+            return False
 
     # -- per character ----------------------------------------------------
     def open_next(self):
@@ -157,7 +197,7 @@ class Job:
         try:
             self.editors.open_editor_for_assets(assets=[self.character])
             self.actor = self.sub.spawn_meta_human_actor(character=self.character)
-            self.actor.set_actor_location_and_rotation(unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0), False, True)
+            self.actor.set_actor_location_and_rotation(unreal.Vector(0, 0, 0), rotator((0.0, 0.0, 0.0)), False, True)
         except Exception as exc:  # noqa: BLE001
             C.warn("%s: spawn: %s" % (name, exc))
             r["error"] = str(exc)
@@ -168,6 +208,10 @@ class Job:
 
     def close_current(self):
         if self.character is not None:
+            try:  # our own cast asset: save it if the editor touched it, so quitting never prompts
+                unreal.EditorAssetLibrary.save_loaded_asset(self.character, True)
+            except Exception as exc:  # noqa: BLE001
+                C.warn("save %s: %s" % (self.character.get_name(), exc))
             try:
                 self.editors.close_all_editors_for_asset(self.character)
             except Exception as exc:  # noqa: BLE001
@@ -183,12 +227,14 @@ class Job:
         r = self.results[-1]
         kind, yaw = SHOTS[self.shot]
         origin, extent = self.actor.get_actor_bounds(False)
-        loc, rot = frame((origin.x, origin.y, origin.z), (extent.x, extent.y, extent.z), kind, yaw)
-        self.camera.set_actor_location_and_rotation(unreal.Vector(*loc), unreal.Rotator(*rot), False, True)
+        w, h = shot_size(kind)
+        loc, rot = frame((origin.x, origin.y, origin.z), (extent.x, extent.y, extent.z), kind, yaw,
+                         aspect=float(h) / w)
+        self.camera.set_actor_location_and_rotation(unreal.Vector(*loc), rotator(rot), False, True)
         f = shot_file(self.dir, r["asset"], kind, yaw)
-        w, h = (768, 768) if kind == "face" else (864, 1296)
+        self.task = None
         try:
-            unreal.AutomationLibrary.take_high_res_screenshot(w, h, f, camera=self.camera)
+            self.task = unreal.AutomationLibrary.take_high_res_screenshot(w, h, f, camera=self.camera)
             r["shots"].append(f)
         except Exception as exc:  # noqa: BLE001
             C.warn("%s %s: %s" % (r["asset"], kind, exc))
@@ -205,25 +251,36 @@ class Job:
                 self.wait -= 1
                 return
             if self.phase == "setup":
-                self.setup()
+                if not self.setup():
+                    self.finish()
+                    return
                 self.phase = "shoot"
                 if not self.open_next():
                     self.finish()
                 return
+            if self.task is not None:   # wait for the screenshot to be written (max 300 ticks)
+                self.task_ticks += 1
+                try:
+                    done = self.task.is_task_done()
+                except Exception:  # noqa: BLE001
+                    done = self.task_ticks > 20
+                if not done and self.task_ticks < 300:
+                    return
+                self.task, self.task_ticks = None, 0
             if self.shot < len(SHOTS):
                 self.take_shot()
                 self.shot += 1
-                self.wait = 20          # let the screenshot write before moving the camera
                 return
             if not self.open_next():
-                self.wait = 30
-                self.phase = "done"
                 self.finish()
         except Exception as exc:  # noqa: BLE001
             C.warn("tick: %s" % exc)
             self.finish()
 
     def finish(self):
+        if self.finished:
+            return
+        self.finished = True
         if self.handle is not None:
             unreal.unregister_slate_post_tick_callback(self.handle)
             self.handle = None
@@ -238,10 +295,11 @@ class Job:
         line = "ITH_CHR_PORTRAITS=%d/%d %s" % (written, planned, path)
         print(line)
         C.log(line)
-        try:  # a saved level means no "save changes?" prompt on quit
-            unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
-        except Exception as exc:  # noqa: BLE001
-            C.warn("save level: %s" % exc)
+        if self.in_our_level():  # a saved level means no "save changes?" prompt on quit
+            try:
+                unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).save_current_level()
+            except Exception as exc:  # noqa: BLE001
+                C.warn("save level: %s" % exc)
         if os.environ.get("ITH_PORTRAIT_NO_QUIT") != "1":
             unreal.SystemLibrary.quit_editor()
 
