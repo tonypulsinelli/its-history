@@ -37,13 +37,13 @@ Each studio may also write its own page at `Docs/Studios/<studio>.md`.
 | Unreal assets | `Game/Content/ItsHistory/<Studio>/` |
 | Unreal C++ wrapping a library | `Game/Source/ItsHistory<Studio>/` (built with Slice) |
 | Art and audio source files, docs, prototypes, demos, offline art tools, `LICENSES.md` | `SourceArt/<Studio>/` |
-| Headless tools that build against `Sim/` or `Libs/` (test harnesses, reports) | `Tools/<Studio>/` — own `CMakeLists.txt` with `add_test`, built and tested by CI like `Libs/` |
+| Headless tools that build against `Sim/` or `Libs/` (test harnesses, reports) | `Tools/<Studio>/` — own `CMakeLists.txt` with `add_test`, built and tested by `.github/local-ci.sh` like `Libs/` |
 
 Rules for `Libs/<Studio>/` are the sim core's rules (see the repo `CLAUDE.md`):
 plain C++17, no engine headers, no exceptions, no RTTI, no third-party deps,
 no `<random>`, deterministic on every compiler. Its `CMakeLists.txt` must
 build standalone (`cmake -S Libs/<Studio> -B build`) and register its tests
-with `enable_testing()` + `add_test()`, because CI runs them with `ctest`.
+with `enable_testing()` + `add_test()`, because `.github/local-ci.sh` runs them with `ctest`.
 Randomness that must match the sim (who a person is, who their parents are)
 comes from the sim: take a seed or ids from `Sim/Public`, never invent your own.
 `.github/CODEOWNERS` mirrors this table.
@@ -128,7 +128,7 @@ section filled in.
   folder needs that studio's OK linked in the PR, or a card for them instead.
 - Small and often: aim for PRs a reviewer reads in 15 minutes.
   Rebase or merge `main` before asking for review.
-- "Done" needs proof attached (tests, CI, seed + State hash, screenshots,
+- "Done" needs proof attached (`LOCAL CI PASSED` line, seed + State hash, screenshots,
   PC build log) and a **Checker** — a fresh reviewer who is not the builder.
 - Squash-merge. Tony is the reviewer of record (CODEOWNERS).
 
@@ -142,20 +142,38 @@ section filled in.
   no SA (share-alike). Record the source and licence of every bought or
   downloaded asset in `SourceArt/<Studio>/LICENSES.md`.
 
-## CI
+## Checks (no paid CI)
 
-- **Sim CI** (`.github/workflows/sim-ci.yml`) runs on any change to the sim:
-  builds with GCC, Clang and MSVC, runs the tests, then runs 12 seeded
-  histories on each and fails if any compiler prints a different
-  `State hash`. Determinism is a feature; a hash mismatch is a bug.
-- **Libs CI** (same workflow) builds every `Libs/<Studio>/` and
-  `Tools/<Studio>/` on GCC, Clang and MSVC and runs its `ctest` tests.
-  One with no registered tests fails. Keep a tool's ctest run a smoke test
-  (a few minutes at most); long playtest batches run outside CI.
-- **Tools CI** (`.github/workflows/tools-ci.yml`) runs studios' Python tool
-  tests and data checks. Today: Town's generator tests and
-  `towngen.py --check`, which fails if `Data/Town/*.json` is stale. A studio
-  that wants its tool checked asks Ops for a job; studios don't edit `.github/`.
+GitHub Actions is **switched off** (16 Dec 2026): Tony won't pay for CI
+minutes. The workflows in `.github/workflows/` stay in the repo but are
+disabled. Nobody re-enables them without Tony's own OK.
+
+Checks still run, for free:
+
+- **Linux, in your own container, before every PR push:** run
+  `.github/local-ci.sh`. With no arguments it builds the sim with GCC and
+  Clang, runs its tests, runs 15 seeded histories on each and fails if the
+  two print a different `State hash`. It then builds and `ctest`s every
+  `Libs/<Studio>/` and `Tools/<Studio>/`, and runs Town's Python tool tests
+  and `towngen.py --check`. To check just your own libs, use
+  `.github/local-ci.sh Libs/UI`, but a change to `Sim/`, `Config/`, `Data/`
+  or `CMakeLists.txt` needs the full run, because every lib compiles the sim.
+  Paste its last lines (`LOCAL CI PASSED at <sha>`) into the PR's Proof.
+- **MSVC, on Tony's PC:** Slice's runner builds the Unreal project, which
+  compiles the sim and every wrapped lib with MSVC and prints the hashcheck.
+  Any PR that touches `Sim/`, `Libs/` or `Game/` needs a PC build before it
+  merges. Slice batches PRs into one combined build where it can.
+- **The Checker** reviews that evidence at the PR's current head, in place
+  of CI. A Checker re-runs `local-ci.sh` itself; it does not take the
+  builder's word for it.
+- Libraries and tools must still register their tests with `add_test()`
+  (a lib with none fails `local-ci.sh`). Keep a tool's ctest a smoke test.
+
+**Merge rule (Ops):** a PR merges when it is rebased on or merged with
+current `main`, its author says the head is final, a Checker passed that
+exact head with a `LOCAL CI PASSED` line, and it has a PC build log if it
+touches `Sim/`, `Libs/` or `Game/`. Ops pins the merge to that head.
+
 - Unreal builds can't run on GitHub's free runners (no engine). They run on
   Tony's PC through the It's History runner; the build log is the proof.
 - **PC jobs queue through the Slice thread.** Studios never start a build,
@@ -163,13 +181,13 @@ section filled in.
   job at a time so builds don't collide.
 - **PC queue order** (Slice runs the highest first):
   1. A broken `main` build on the PC.
-  2. Proof for a PR that is otherwise ready to merge (CI green, Checker
-     passed), smallest first.
+  2. Proof for a PR that is otherwise ready to merge (local CI passed,
+     Checker passed), smallest first. Batch several into one build.
   3. The current milestone's critical path (M0, then M1 slice cards).
   4. Everything else: look-dev shots, experiments.
   5. QA's nightly batch (automation tests, perf run, playtest capture),
      run once a day while Tony is away from the PC.
-- **Before asking for a PC job:** CI is green and everything that can run
+- **Before asking for a PC job:** `local-ci.sh` passed and everything that can run
   in the cloud (sim, `Libs/`, headless playtests) already passed. Batch
   shots into one views file rather than several jobs. One queued job per
   studio at a time.
@@ -189,7 +207,7 @@ section filled in.
 ## Check-ins
 
 - **Daily, 9 AM ET** — Ops sweeps the board: stale cards, stuck builders,
-  failing CI, PRs that collide, results waiting for a Checker. Posts only
+  failed local checks, PRs that collide, results waiting for a Checker. Posts only
   what changed.
 - **On every PR** — Ops checks the folders it touches against this map and
   raises a card for any collision.

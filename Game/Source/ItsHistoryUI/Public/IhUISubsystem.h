@@ -25,6 +25,7 @@
 class APlayerController;
 class UEnhancedInputComponent;
 class UIhActivatableScreen;
+class UIhGameplayBridge;
 class UIhHudViewModel;
 class UIhNotebookViewModel;
 class UIhPeopleViewModel;
@@ -84,7 +85,9 @@ enum class EIhScreen : uint8
 	Achievements,
 	Settings,
 	Title,
-	NewRun
+	NewRun,
+	BuildBuy, // build and buy mode panels (COL-15)
+	GameplayCard // stance, beat, dawn, chapter, milestone and dare cards (UI-07); keep last
 };
 
 UCLASS(meta = (DisplayName = "It's History UI Subsystem"))
@@ -163,6 +166,21 @@ public:
 	// People near the character, nearest first (HUD nearby list, echo pulse).
 	UFUNCTION(BlueprintCallable, Category = "It's History|UI")
 	void SetNearbyPeople(const TArray<int32>& PersonIds);
+
+	// --- gameplay layer (UIHGameplaySubsystem, card UI-07) ----------------------------------
+	// The dare confirm: shows the sim's own chance first; the dare happens only
+	// on "Do it" (UIHGameplaySubsystem::TryDare, the sim rolls). False if the
+	// gameplay layer isn't running or has no such dare.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Gameplay")
+	bool OpenDareConfirm(FName DareId);
+	// The HUD's pacing buttons (shown only while Gameplay offers them).
+	UFUNCTION(BlueprintCallable, Category = "It's History|Gameplay")
+	bool SkipAhead();
+	UFUNCTION(BlueprintCallable, Category = "It's History|Gameplay")
+	void LiveOutTheYears();
+	// Pulls mood, needs, activity and pacing from Gameplay; rebuilds the HUD
+	// only when something shown changed. RefreshClock calls it.
+	void RefreshGameplayHud();
 
 	// --- omens (the sim's: ih::Soul::omens, written in the Almanac at the town hall) ---
 	// Read-only: gameplay never authors omens. Shown in the Notebook's Omens tab.
@@ -260,6 +278,18 @@ public:
 	// UCommonGameViewportClient. Without it (DefaultEngine.ini not set) the UI
 	// falls back to APlayerController::SetInputMode and its own back action.
 	static bool IsCommonUIInputRouted(const UObject* WorldContext);
+
+	// CommonUI's own back binding needs a Default Back Action: a field on the
+	// UCommonUIInputData Blueprint assigned as "Input Data" in Project
+	// Settings > Common Input. Without one,
+	// every bIsBackHandler screen logs "Cannot create action binding ... no
+	// action provided" on activation, so screens keep back to the UI's own
+	// Enhanced Input action (IA_UI_Back: Esc, gamepad B) instead.
+	static bool UsesCommonUIBack(const UObject* WorldContext);
+
+	// Steps back on the topmost open screen that closes on back (the wheel
+	// included). False when none did.
+	bool RequestBackOnTop();
 
 	// Screens report activation here (input mode fallback, back routing).
 	void NotifyScreenActive(UIhActivatableScreen* Screen, bool bActive);
@@ -362,6 +392,10 @@ private:
 	void OnWheelStickAction(const FInputActionValue& Value);
 
 	UPROPERTY(Transient) TObjectPtr<UIHSimSubsystem> SimSubsystem;
+	UPROPERTY(Transient) TObjectPtr<UIhGameplayBridge> GameplayBridge;
+	// The life stage the HUD last showed, for the chapter card.
+	int32 HudStagePerson = INDEX_NONE;
+	EIHLifeStage HudStage = EIHLifeStage::Infant;
 	UPROPERTY(Transient) TObjectPtr<UIhPrimaryLayout> PrimaryLayout;
 	UPROPERTY(Transient) TMap<EIhScreen, TObjectPtr<UIhActivatableScreen>> OpenScreens;
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> InputContext;
@@ -372,6 +406,7 @@ private:
 	// Activation order of the open screens (top last), for the fallback.
 	TArray<TWeakObjectPtr<UIhActivatableScreen>> ActiveScreens;
 	bool bBackContextOn = false;
+	void SetBackContext(APlayerController* PC, bool bOn);
 	bool bWarnedNoCommonViewport = false;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> InputActions;
 	TWeakObjectPtr<APlayerController> InputOwner;

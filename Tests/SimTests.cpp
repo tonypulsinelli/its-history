@@ -1323,6 +1323,46 @@ TEST_CASE(nan_inputs_to_the_levers_count_as_neutral) {
   CHECK(!api.takeRisk("Nothing", nan));
 }
 
+TEST_CASE(build_mode_plans_live_in_the_save_and_spending_is_guarded) {
+  Fixture f(9);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  const BuildingId home = w.households[size_t(f.me().household)].home;
+  CHECK(home != kNone);
+  CHECK(f.sim.buildingPlanText(home).empty());
+  f.sim.setBuildingPlanText(home, "plan v1\nroom 0 0");
+  f.sim.setBuildingPlanText(BuildingId(w.buildings.size()), "ignored");
+  f.sim.setBuildingPlanText(-1, "ignored");
+  CHECK(f.sim.buildingPlanText(home) == "plan v1\nroom 0 0");
+  CHECK(f.sim.buildingPlanText(-5).empty());
+  CHECK(f.sim.buildingPlanText(BuildingId(w.buildings.size())).empty());
+  // Spending: only what the household has; refunds come back; nonsense is refused.
+  PlayerApi& api = f.sim.player();
+  double& wealth = w.households[size_t(f.me().household)].wealth;
+  wealth = 100.0;
+  CHECK(api.spendOnBuilding(60.0));
+  CHECK(wealth == 40.0);
+  CHECK(!api.spendOnBuilding(60.0));
+  CHECK(wealth == 40.0);
+  CHECK(api.spendOnBuilding(-15.0));
+  CHECK(wealth == 55.0);
+  CHECK(!api.spendOnBuilding(std::numeric_limits<double>::quiet_NaN()));
+  CHECK(!api.spendOnBuilding(std::numeric_limits<double>::infinity()));
+  CHECK(wealth == 55.0);
+  CHECK(api.spendOnBuilding(-1e308));
+  CHECK(!api.spendOnBuilding(-1e308)); // would overflow: refused
+  wealth = 55.0;
+  // The plan comes back from a save, byte for byte.
+  const std::string bytes = f.sim.save();
+  Fixture g(77);
+  std::string err;
+  CHECK(g.sim.load(bytes, err));
+  CHECK(g.sim.buildingPlanText(home) == "plan v1\nroom 0 0");
+  CHECK(g.sim.save() == bytes);
+  api.die("Accident", false);
+  CHECK(!api.spendOnBuilding(1.0));
+}
+
 TEST_CASE(town_lots_name_the_houses) {
   std::string lots = R"({"schema": "its-history/town/lots@1", "lots": [
     {"address": "Town Hall", "kind": "TownHall", "sim": true},

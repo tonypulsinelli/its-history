@@ -7,7 +7,10 @@
 #
 # The view models read an ih::World, so this build compiles the simulation
 # core from ../../Sim (never copied, never edited) into a private static
-# library with the sim's own flags. Unreal compiles these same sources inside
+# library with the sim's own flags. The build and buy panels read the Build
+# studio's ihb:: library, so ../Build/Private is compiled the same way (its
+# own CMakeLists.txt also builds its tests and a tool, so it is not added as a
+# subdirectory). Unreal compiles these same sources inside
 # Game/Source/ItsHistoryUI (see Docs/Studios/UI.md).
 cmake_minimum_required(VERSION 3.16)
 project(ItsHistoryUILib CXX)
@@ -39,12 +42,22 @@ add_library(ItsHistoryUISimCore STATIC ${IH_UI_SIM_SOURCES})
 target_include_directories(ItsHistoryUISimCore PUBLIC "${IH_SIM_DIR}/Public" PRIVATE "${IH_SIM_DIR}/Private")
 ih_ui_core_flags(ItsHistoryUISimCore)
 
+# The Build studio's rules library (Libs/Build, never copied, never edited).
+set(IH_BUILD_DIR "${IH_REPO_ROOT}/Libs/Build")
+if(NOT EXISTS "${IH_BUILD_DIR}/Public/ItsHistoryBuild/Edit.h")
+  message(FATAL_ERROR "Libs/UI: build and buy library not found at ${IH_BUILD_DIR}")
+endif()
+file(GLOB IH_UI_BUILD_SOURCES CONFIGURE_DEPENDS "${IH_BUILD_DIR}/Private/*.cpp")
+add_library(ItsHistoryUIBuildCore STATIC ${IH_UI_BUILD_SOURCES})
+target_include_directories(ItsHistoryUIBuildCore PUBLIC "${IH_BUILD_DIR}/Public" PRIVATE "${IH_BUILD_DIR}/Private")
+ih_ui_core_flags(ItsHistoryUIBuildCore)
+
 # The UI view-model library.
 file(GLOB IH_UI_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Private/*.cpp")
 add_library(ItsHistoryUILib STATIC ${IH_UI_SOURCES})
 target_include_directories(ItsHistoryUILib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Public"
                                            PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Private")
-target_link_libraries(ItsHistoryUILib PUBLIC ItsHistoryUISimCore)
+target_link_libraries(ItsHistoryUILib PUBLIC ItsHistoryUISimCore ItsHistoryUIBuildCore)
 ih_ui_core_flags(ItsHistoryUILib)
 
 # Tests: the repo's dependency-free harness and the runner's scripted policies.
@@ -52,6 +65,8 @@ enable_testing()
 add_executable(its_history_ui_tests
   "${IH_REPO_ROOT}/Tests/TestMain.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Tests/UICoreTests.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/Tests/BuildPanelTests.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/Tests/GameplayCardTests.cpp"
   "${IH_REPO_ROOT}/Runner/Policies.cpp")
 target_link_libraries(its_history_ui_tests PRIVATE ItsHistoryUILib)
 target_include_directories(its_history_ui_tests PRIVATE "${IH_REPO_ROOT}/Tests" "${IH_REPO_ROOT}/Runner"

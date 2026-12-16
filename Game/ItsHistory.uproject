@@ -34,12 +34,32 @@
 			]
 		},
 		{
+			"Name": "ItsHistoryGameplay",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"ItsHistorySim"
+			]
+		},
+		{
 			"Name": "ItsHistory",
 			"Type": "Runtime",
 			"LoadingPhase": "Default",
 			"AdditionalDependencies": [
 				"Engine",
 				"EnhancedInput",
+				"ItsHistorySim"
+			]
+		},
+		{
+			"Name": "ItsHistoryBuild",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
 				"ItsHistorySim"
 			]
 		},

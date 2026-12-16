@@ -1,0 +1,311 @@
+"""ith_chr_cast -- build the MetaHuman proof cast (Data/Characters/cast.json)
+as MetaHumanCharacter assets driven by our genetics (card CHR-01, It's History,
+a game by Apoth/TP).
+
+*** UNTESTED IN UE until the PC runner logs a pass. Written against Epic's
+*** MetaHumanCharacter Python examples for UE 5.8.4 (copied by ith_chr_probe).
+
+For each cast entry, in /Game/ItsHistory/Characters/MetaHumans/Cast/<MHC_ITH_Name_Age>:
+  1. creates the asset (MetaHumanCharacterFactoryNew). An earlier copy is
+     rebuilt only if it carries our metadata tag; anything else is left alone.
+  2. opens it for editing and picks wardrobe items: one outfit ("Outfits" slot, keyword match on our
+     garments) and grooms (Hair by curl family, Eyebrows, Eyelashes, Beard for
+     bearded men) from /MetaHumanCharacter/Optional.
+  3. body: height, chest, waist, hip, sex and fat from Libs/Characters (teens, adults);
+     babies, toddlers and children get the smallest body (135 cm in 5.8.4)
+     with their girth shares; child proportions come at runtime from
+     body_bands.json. Then commit_body_state.
+  4. skin tone (u, v) and freckles via commit_skin_settings.
+  5. wardrobe through the preview collection (Epic's 5.8 flow:
+     get_preview_collection, on_edit_preview_collection, assemble_for_preview),
+     then hair Melanin/Redness/Whiteness on every groom and our palette colours
+     on the outfit's PrimaryColor*/SecondaryColor*.
+  6. saves. Building the rigged Blueprint is off unless ITH_CHR_BUILD=1.
+
+Writes cast.json (plans, what was applied, the instance parameter names found)
+to Game/Saved/ITH/Characters and $ITH_RUNNER_OUT/Characters.
+Last line: ITH_CHR_CAST=<n complete>/<n planned> <report path>; complete =
+saved with body and skin applied. Re-running rebuilds only our own assets.
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import ith_chr_common as C  # noqa: E402
+import ith_chr_mapping as M  # noqa: E402
+
+unreal = C.unreal
+TAG_KEY = "ITH.Generated"   # metadata tag we put on assets we own
+OPTIONAL_ROOT = "/MetaHumanCharacter/Optional"
+
+
+def wardrobe_items_under(path):
+    """Wardrobe item object paths under a content folder. A commandlet starts
+    with an unscanned asset registry, so scan the folder first."""
+    reg = unreal.AssetRegistryHelpers.get_asset_registry()
+    try:
+        reg.scan_paths_synchronous([path], True)
+    except Exception as exc:  # noqa: BLE001
+        C.warn("scan %s: %s" % (path, exc))
+    flt = unreal.ARFilter(package_paths=[path], recursive_paths=True,
+                          class_paths=[unreal.MetaHumanWardrobeItem.static_class().get_class_path_name()])
+    out = []
+    for a in reg.get_assets(flt):
+        out.append("%s.%s" % (a.package_name, a.asset_name))
+    return sorted(out)
+
+
+def find_items(sets):
+    outfits = wardrobe_items_under(sets["outfitRoot"])
+    grooms = {slot: wardrobe_items_under(sets["grooms"]["root"] + "/" + folder)
+              for slot, folder in sorted(sets["grooms"]["slots"].items())}
+    return outfits, grooms
+
+
+def owned(asset) -> bool:
+    try:
+        return unreal.EditorAssetLibrary.get_metadata_tag(asset, TAG_KEY) == "cast"
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def create(name):
+    path = C.CAST_PATH + "/" + name
+    lib = unreal.EditorAssetLibrary
+    if lib.does_asset_exist(path):
+        asset = lib.load_asset(path)
+        if not owned(asset):
+            C.warn("%s exists and is not ours; left alone" % path)
+            return None
+        del asset  # ours from an earlier run: start clean so items don't stack
+        if not lib.delete_asset(path):
+            C.warn("%s: could not delete our earlier copy; left alone" % path)
+            return None
+    tools = unreal.AssetToolsHelpers.get_asset_tools()
+    asset = tools.create_asset(asset_name=name, package_path=C.CAST_PATH,
+                               asset_class=unreal.MetaHumanCharacter,
+                               factory=unreal.new_object(type=unreal.MetaHumanCharacterFactoryNew))
+    if asset:
+        lib.set_metadata_tag(asset, TAG_KEY, "cast")
+    return asset
+
+
+def clamp(v, lo, hi):
+    return lo if v < lo else hi if v > hi else v
+
+
+def apply_body(sub, character, body, applied):
+    cons = list(sub.get_body_constraints(character))
+    by_name = {str(c.name).lower().replace(" ", "_"): c for c in cons}
+    applied["bodyConstraintNames"] = sorted(by_name)
+    targets = dict(body["constraints"])
+    if body["needsBodyBands"]:
+        h = by_name.get("height")
+        height = float(h.min_measurement) if h is not None else 135.0  # 5.8.4 minimum
+        targets = {"height": height, "chest": targets["chestShare"] * height,
+                   "waist": targets["waistShare"] * height, "hip": targets["hipShare"] * height}
+    targets.update(body.get("shape", {}))
+    for key, value in sorted(targets.items()):
+        c = by_name.get(key)
+        if c is None:
+            C.warn("no body constraint named %s" % key)
+            continue
+        c.is_active = True
+        c.target_measurement = clamp(float(value), float(c.min_measurement), float(c.max_measurement))
+        applied["body." + key] = c.target_measurement
+    sub.set_body_constraints(character, cons)
+    sub.commit_body_state(character)
+
+
+def apply_skin(sub, character, skin, applied):
+    s = character.skin_settings
+    props = s.skin              # structs come back as copies: edit, then assign back
+    props.u = float(skin["u"])
+    props.v = float(skin["v"])
+    s.skin = props
+    if skin["freckles"] > 0.05:
+        f = s.freckles
+        f.density = float(min(1.0, skin["freckles"]))
+        f.strength = float(min(1.0, 0.3 + 0.7 * skin["freckles"]))
+        s.freckles = f
+    sub.commit_skin_settings(character, s)
+    applied["skin"] = [skin["u"], skin["v"], skin["freckles"]]
+
+
+def add_item(coll, slot, item_path):
+    """Add a wardrobe item to a collection (the preview collection while the
+    character is open for editing) and select it in its slot."""
+    item = unreal.load_asset(item_path)
+    if item is None:
+        raise RuntimeError("cannot load %s" % item_path)
+    key = coll.try_add_item_from_wardrobe_item(slot_name=slot, wardrobe_item=item)
+    if key is None:
+        raise RuntimeError("slot %s would not take %s" % (slot, item_path))
+    if not coll.default_instance.try_add_slot_selection(
+            selection=unreal.MetaHumanPipelineSlotSelection(slot_name=slot, selected_item=key)):
+        raise RuntimeError("slot %s refused %s" % (slot, item_path))
+    return key
+
+
+def params_for(coll, key):
+    path = unreal.MetaHumanPaletteItemPath(item_key=key)
+    return list(coll.default_instance.get_instance_parameters(item_path=path))
+
+
+def set_hair_colour(params, hair, names):
+    done = []
+    for p in params:
+        n = str(p.name)
+        if n == names["melanin"]:
+            p.set_float(value=float(hair["melanin"]))
+            done.append(n)
+        elif n == names["redness"]:
+            p.set_float(value=float(hair["redness"]))
+            done.append(n)
+        elif n in names["whiteness"]:
+            p.set_float(value=float(hair["whiteness"]))
+            done.append(n)
+    return done
+
+
+def set_outfit_colours(params, outfit, palette):
+    done = []
+    for prefix, token in (("PrimaryColor", outfit["primary"]), ("SecondaryColor", outfit["secondary"])):
+        if not token:
+            continue
+        r, g, b = M.srgb_to_linear(palette[token])
+        for p in params:
+            if str(p.name).startswith(prefix):
+                p.set_color(value=unreal.LinearColor(r, g, b, 1.0))
+                done.append("%s=%s" % (p.name, token))
+    return done
+
+
+def add_wardrobe(sub, character, plan, sets, applied):
+    """Epic's 5.8 flow: edit the preview collection (exists only while the
+    character is open for editing), then on_edit_preview_collection copies the
+    edits back to the asset."""
+    coll = sub.get_preview_collection(character)
+    if coll is None:
+        raise RuntimeError("no preview collection")
+    keys = {}
+    for slot, g in sorted(plan["grooms"].items()):
+        if g["item"]:
+            try:
+                keys[slot] = add_item(coll, slot, g["item"])
+                applied["groom." + slot] = g["item"]
+            except Exception as exc:  # noqa: BLE001
+                C.warn("%s: groom %s: %s" % (plan["asset"], slot, exc))
+        elif slot == "Hair":
+            C.warn("%s: no hair item matched %s" % (plan["asset"], g["keywords"]))
+    if plan["outfit"]["item"]:
+        try:
+            keys["Outfits"] = add_item(coll, sets["outfitSlot"], plan["outfit"]["item"])
+            applied["outfit"] = plan["outfit"]["item"]
+        except Exception as exc:  # noqa: BLE001
+            C.warn("%s: outfit: %s" % (plan["asset"], exc))
+    sub.on_edit_preview_collection(character)
+    sub.assemble_for_preview(character=character)
+    for slot, key in sorted(keys.items()):
+        try:
+            params = params_for(coll, key)
+            applied["params." + slot] = sorted(str(p.name) for p in params)
+            if slot == "Outfits":
+                applied["outfitColours"] = set_outfit_colours(params, plan["outfit"], sets["palette"])
+            else:
+                applied["hairColour." + slot] = set_hair_colour(params, plan["hair"], sets["grooms"]["params"])
+        except Exception as exc:  # noqa: BLE001
+            C.warn("%s: %s colours: %s" % (plan["asset"], slot, exc))
+    sub.on_edit_preview_collection(character)
+
+
+def build_one(sub, entry, sets, outfits, grooms):
+    """Returns (plan, applied, saved). Every step is guarded; whatever was
+    applied is saved and the character is always released from editing."""
+    plan = M.plan_for(entry, sets, outfits, grooms)
+    applied = {}
+    character = create(plan["asset"])
+    if character is None:
+        return plan, applied, False
+    if not sub.try_add_object_to_edit(character):
+        C.warn("%s: could not open for editing" % plan["asset"])
+        return plan, applied, False
+    try:
+        for step, fn in (("body", lambda: apply_body(sub, character, plan["body"], applied)),
+                         ("skin", lambda: apply_skin(sub, character, plan["skin"], applied)),
+                         ("wardrobe", lambda: add_wardrobe(sub, character, plan, sets, applied))):
+            try:
+                fn()
+            except Exception as exc:  # noqa: BLE001
+                C.warn("%s: %s step failed: %s" % (plan["asset"], step, exc))
+        if os.environ.get("ITH_CHR_BUILD") == "1":
+            try:
+                sub.build_meta_human(character=character, params=unreal.MetaHumanCharacterEditorBuildParameters())
+                applied["built"] = True
+            except Exception as exc:  # noqa: BLE001
+                C.warn("%s: build failed: %s" % (plan["asset"], exc))
+    finally:
+        try:
+            if sub.is_object_added_for_editing(character):
+                sub.remove_object_to_edit(character)
+        except Exception:  # noqa: BLE001
+            pass
+    ok = unreal.EditorAssetLibrary.save_loaded_asset(character, False)
+    return plan, applied, bool(ok)
+
+
+def complete(applied) -> bool:
+    """An entry counts as built only if its body and skin really took."""
+    return "body.height" in applied and "skin" in applied
+
+
+def main():
+    if unreal is None:
+        print("ith_chr_cast needs the Unreal Editor (runner run_script).")
+        return 2
+    sub_cls = getattr(unreal, "MetaHumanCharacterEditorSubsystem", None)
+    if sub_cls is None:
+        C.warn("MetaHumanCharacterEditorSubsystem missing: enable the MetaHuman Character plugin")
+        print("ITH_CHR_CAST=0/0 plugin-missing")
+        return 1
+    sub = unreal.get_editor_subsystem(sub_cls)
+    try:
+        cast = C.load_data("cast")["cast"]
+        sets = C.load_data("wardrobe_sets")
+    except Exception as exc:  # noqa: BLE001
+        C.warn("could not read Data/Characters: %s" % exc)
+        print("ITH_CHR_CAST=0/0 data-missing")
+        return 1
+    try:
+        outfits, grooms = find_items(sets)
+    except Exception as exc:  # noqa: BLE001
+        C.warn("wardrobe search failed: %s" % exc)
+        outfits, grooms = [], {}
+    C.log("found %d outfits and grooms %s" % (len(outfits), {k: len(v) for k, v in grooms.items()}))
+    results, built = [], 0
+    for entry in cast:
+        try:
+            plan, applied, ok = build_one(sub, entry, sets, outfits, grooms)
+        except Exception as exc:  # noqa: BLE001
+            C.warn("%s %s: %s" % (entry["name"], entry["age"], exc))
+            plan, applied, ok = {"asset": M.asset_name(entry)}, {}, False
+        whole = ok and complete(applied)
+        built += 1 if whole else 0
+        results.append({"plan": plan, "applied": applied, "saved": ok, "complete": whole})
+        C.log("%s saved=%s complete=%s applied=%s" % (plan["asset"], ok, whole, sorted(applied)))
+    path = C.write_report("cast.json", {"script": "ith_chr_cast", "results": results,
+                                        "outfitItems": outfits, "groomItems": grooms,
+                                        "problems": C.problems()})
+    line = "ITH_CHR_CAST=%d/%d %s" % (built, len(cast), path)
+    print(line)
+    C.log(line)
+    return 0 if built == len(cast) else 1
+
+
+if __name__ == "__main__":
+    main()
