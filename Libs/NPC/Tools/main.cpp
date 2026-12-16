@@ -100,6 +100,10 @@ int main(int argc, char** argv) {
     if (p.role == Role::Cemetery) cemetery = p.id;
     if (p.role == Role::Church) church = p.id;
   }
+  if ((funeral && town.people.empty()) || (wedding && town.people.size() < 4)) {
+    std::fprintf(stderr, "--funeral needs at least 1 person and --wedding at least 4 (got %zu)\n", town.people.size());
+    return 2;
+  }
   if (funeral) {
     // The town buries person 0's partner's friend: say, a well-known elder.
     TownEvent e;

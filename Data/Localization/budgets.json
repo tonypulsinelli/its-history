@@ -1,0 +1,16 @@
+{
+  "schema": "its-history/localization/budgets@1",
+  "credit": "Apoth/TP",
+  "notes": "MaxChars per string-table row: for each table, the first rule whose 'keys' glob matches the row key wins, then the '*' rules, then 'default'. 'loc.py extract' writes the result into the MaxChars column; 'loc.py check' compares it with the pseudo-expanded length (args count 8 characters, longest plural/gender form, brackets and padding). Every limit names where it comes from. Owner: Localization (LOC).",
+  "default": 220,
+  "defaultSource": "Data/Narrative/SCHEMA.md: 'No line over 220 characters'.",
+  "tables": {
+    "Narrative_Achievements": [
+      { "keys": "achievements.*.description", "maxChars": 110, "source": "Data/Narrative/SCHEMA.md and tools/validate.py: achievement descriptions under 110." },
+      { "keys": "achievements.*.hiddenDescription", "maxChars": 110, "source": "Shown in the same slot as the description (same 110 limit)." }
+    ],
+    "Narrative_NpcLines": [
+      { "keys": "*", "maxChars": 140, "source": "Libs/UI SpeechBubbles.h BubbleRules::maxChars = 140 (bytes of UTF-8; Docs/Studios/UI.md 'Speech bubbles'). Counted here in characters; see README for the byte caveat." }
+    ]
+  }
+}

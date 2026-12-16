@@ -1,4 +1,5 @@
 // Tests for townsfolk speech bubbles (Libs/UI SpeechBubbles.cpp, card UI-15).
+#include <limits>
 #include <string>
 #include "ItsHistoryUI/ContentSafety.h"
 #include "ItsHistoryUI/SpeechBubbles.h"
@@ -84,7 +85,9 @@ TEST_CASE(ui_speech_text_is_trimmed_safe_and_whole_words) {
   CHECK(bubbleText("hello\xE2", 110) == "hello\xE2");
   // A cut that makes a blocked phrase out of a longer word is caught too.
   CHECK(safeText("made love...") != "made love...");
-  CHECK(bubbleText("made lovelyyyyyy", 12) == safeText("made love..."));
+  // The safe wording is longer than 12 bytes, so that bubble isn't shown at all.
+  CHECK(bubbleText("made lovelyyyyyy", 12).empty());
+  CHECK(bubbleText("made lovelyyyyyy", 40) == "made lovelyyyyyy");
   SpeechBubbleRules shortRules;
   shortRules.maxChars = 60; // so the picked line is cut and re-checked
   const std::vector<SpeechBubbleVM> picked = pickSpeechBubbles({say(1, longLine.c_str(), 10)}, shortRules);
@@ -93,4 +96,33 @@ TEST_CASE(ui_speech_text_is_trimmed_safe_and_whole_words) {
     CHECK(b.text.size() <= 60);
     CHECK(b.text == safeText(b.text));
   }
+}
+
+TEST_CASE(ui_speech_quiet_topics_are_softer_but_keep_their_place) {
+  CHECK(isQuietTopic("Condole"));
+  CHECK(isQuietTopic("Remember"));
+  CHECK(isQuietTopic("Farewell"));
+  CHECK(!isQuietTopic("SmallTalk") && !isQuietTopic("Gossip") && !isQuietTopic("Greet"));
+  CHECK(!isQuietTopic("Congratulate") && !isQuietTopic("condole") && !isQuietTopic(""));
+  SpeechBubbleRules r;
+  SpeechInput sorry = say(4, "I'm so sorry.", 300, true);
+  sorry.quiet = true;
+  SpeechInput grave = say(2, "She always kept the garden.", 2250);
+  grave.quiet = true;
+  const std::vector<SpeechBubbleVM> v = pickSpeechBubbles({say(7, "Nice day.", 200), grave, sorry}, r);
+  CHECK(v.size() == 3);
+  // Order is the same as without the style: to the player first, then nearest.
+  CHECK(v[0].personId == 4 && v[0].quiet && v[0].toPlayer);
+  CHECK(v[1].personId == 7 && !v[1].quiet && v[1].alpha == 1.0f);
+  CHECK(v[2].personId == 2 && v[2].quiet);
+  CHECK(v[0].alpha > 0.79f && v[0].alpha < 0.81f);
+  const std::vector<SpeechBubbleVM> loud = pickSpeechBubbles({say(2, "She always kept the garden.", 2250)}, r);
+  CHECK(v[2].alpha < loud[0].alpha && v[2].alpha > loud[0].alpha * 0.79f);
+}
+
+TEST_CASE(ui_speech_nan_distance_hides_the_bubble) {
+  SpeechBubbleRules r;
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  const std::vector<SpeechBubbleVM> v = pickSpeechBubbles({say(1, "Odd.", nan), say(2, "Fine.", 400)}, r);
+  CHECK(v.size() == 1 && v[0].personId == 2);
 }
