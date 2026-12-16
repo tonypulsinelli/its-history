@@ -3736,3 +3736,18 @@ TEST_CASE(any_household_can_pay_for_building_work) {
   CHECK(!f.sim.spendForHousehold(hh, 1.0));
   CHECK(w.household(hh).wealth == now);
 }
+
+TEST_CASE(weather_getters_follow_the_storm_and_flood_days) {
+  Fixture f(9);
+  World& w = f.w();
+  w.stormUntil = kNone;
+  w.floodUntil = kNone;
+  CHECK(!f.sim.stormingNow() && !f.sim.floodedNow());
+  CHECK(f.sim.stormDaysLeft() == 0 && f.sim.floodDaysLeft() == 0);
+  w.stormUntil = w.today + 3;
+  w.floodUntil = w.today + 10;
+  CHECK(f.sim.stormingNow() && f.sim.floodedNow());
+  CHECK(f.sim.stormDaysLeft() == 3 && f.sim.floodDaysLeft() == 10);
+  w.stormUntil = w.today; // over today
+  CHECK(!f.sim.stormingNow() && f.sim.stormDaysLeft() == 0);
+}
