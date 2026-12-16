@@ -154,6 +154,23 @@ pacing director with Skip ahead, a loop day, the season summary). Source in
 to bake the current data into `index.html`. Beat cards there are samples
 until Narrative writes the decks; Deadly dares roll in the page only.
 
+## Keep to yourself (SIM-22, the Unmarked achievement)
+
+A way of living in the habits panel, from 13: habit `keep_to_self`. It is free
+and persists until switched off. The glue switches the sim's
+`keepToYourself(bool)` on the toggle and checks it again at every season close.
+While it is on, nobody outside the household starts anything with you, the
+town's familiarity with you fades, and social life events pick you less. What it
+costs is on Gameplay's side: Social drains 1.5x (`socialDrain`), every season
+closes with a Lonely moodlet (-0.1 for 24 played hours, `seasonMoodlet`), and
+Autopilot never seeks company away from home (`avoidCompany`: chat, a night
+out, eating at the diner; playing on your own still happens). Family dinner
+still happens. The player's own social verbs still work and don't switch it
+off. No direct health or performance effect, but the lower mood shows in both
+through the mood modifier and hard living. Gameplay state isn't saved yet, so
+after loading a save the next season close re-syncs the sim flag from the
+habits panel, like the other levers.
+
 ## Unreal glue (GPL-03)
 
 `Game/Source/ItsHistoryGameplay/` wraps Libs/Gameplay for Unreal. It holds no
@@ -185,6 +202,7 @@ compiles and runs with all of them missing.
 | `IHG_SIM_WORK_PERFORMANCE` | SIM-12 `setWorkPerformance(double)` | the gameplay ladder shows a title only |
 | `IHG_SIM_LIFESTYLE` | SIM-11 `setLifestyle(double)` (the glue passes 0..1, 1 = healthiest) | health score shown, sim health unchanged |
 | `IHG_SIM_UNBORN` | SIM-13 `unbornChildren()` | no loop-day marking for due dates |
+| `IHG_SIM_KEEP_TO_SELF` | SIM-22 `keepToYourself(bool)` / `keepsToSelf()` | the habit costs Social and Autopilot avoids company, but the town still seeks you out |
 | `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` | Normal runs at the raw clock (lives ~half length) |
 | `IHG_SLICE_VERB_PLACE` | Slice `FIHVerbOption::Place` | the sim records no place for a dare death |
 | `IHG_SLICE_VERB_DANGER` | Slice `FIHVerbOption::Danger` (`float Danger` in IHTypes.h) | Reckless dares off; Deadly is the plain takeRisk |

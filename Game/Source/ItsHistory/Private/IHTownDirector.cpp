@@ -191,6 +191,32 @@ void AIHTownDirector::BuildGround()
 		return C;
 	};
 
+	// WLD-09: World's kit street tree (maple in an iron grate, seasonal leaves via MPC_ITH_World.Season).
+	// Without the kit imported, the old trunk + sphere stand in. The kit mesh keeps its own slot materials,
+	// so it does not go through Add (which overrides slot 0).
+	UStaticMesh* TreeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/ItsHistory/World/Kit/SM_StreetTree_Maple.SM_StreetTree_Maple"), nullptr, LOAD_Quiet | LOAD_NoWarn);
+	auto AddTree = [&](const FString& N, const FVector& At, const FVector& Outward, int32 Seed)
+	{
+		if (!TreeMesh)
+		{
+			Add(*(TEXT("TreeT") + N), CylinderMesh, At + FVector(0, 0, 110.f), FVector(0.22f, 0.22f, 2.2f), Hex(0x6A4B35), false);
+			Add(*(TEXT("TreeC") + N), SphereMesh, At + FVector(0, 0, 320.f), FVector(2.4f, 2.4f, 2.6f), Hex(0x6E9A4F), false);
+			return;
+		}
+		const float TS = 0.85f;                                           // downtown size, as dressgen
+		const FRotator TR(0.f, float(((Seed % 360) + 360) % 360), 0.f);   // stable yaw per tree
+		const FVector TAt = At + Outward * 60.f;                          // grate clears the curb
+		UStaticMeshComponent* T = NewObject<UStaticMeshComponent>(this, *(TEXT("Tree") + N));
+		T->SetupAttachment(Root);
+		T->SetStaticMesh(TreeMesh);
+		T->SetRelativeScale3D(FVector(TS));
+		T->SetRelativeRotation(TR);
+		T->SetRelativeLocation(TAt - TR.RotateVector(FVector(350.f, 350.f, 0.f) * TS)); // kit pivot is the corner
+		T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		T->RegisterComponent();
+	};
+	UE_LOG(LogItsHistory, Display, TEXT("IH_TREES %s"), TreeMesh ? TEXT("kit SM_StreetTree_Maple") : TEXT("primitives (kit not imported)"));
+
 	const float SpanY = RowSpacing * (MaxRows + 2);
 	// Meadow under everything: the walkable floor.
 	Add(TEXT("Ground"), CubeMesh, FVector(0, SpanY * 0.5f - RowSpacing, -50.f), FVector(800.f, SpanY / 100.f + 200.f, 1.f), Hex(0x7E9F62), true)->ComponentTags.Add(TEXT("Meadow"));
@@ -204,7 +230,7 @@ void AIHTownDirector::BuildGround()
 	const UIHTownLayout* Layout = GI ? GI->GetSubsystem<UIHTownLayout>() : nullptr;
 	if (Layout && Layout->GetRoadEdges().Num() > 0)
 	{
-		BuildLayoutRoads(*Layout, Add, Asphalt, Kerb, Paint);
+		BuildLayoutRoads(*Layout, Add, AddTree, Asphalt, Kerb, Paint);
 		return;
 	}
 
@@ -256,8 +282,7 @@ void AIHTownDirector::BuildGround()
 				}
 				else
 				{
-					Add(*FString::Printf(TEXT("TreeT%d_%d_%d"), Row, i, Side), CylinderMesh, FVector(X, Sy, 110.f), FVector(0.22f, 0.22f, 2.2f), Hex(0x6A4B35), false);
-					Add(*FString::Printf(TEXT("TreeC%d_%d_%d"), Row, i, Side), SphereMesh, FVector(X, Sy, 320.f), FVector(2.4f, 2.4f, 2.6f), Hex(0x6E9A4F), false);
+					AddTree(FString::Printf(TEXT("%d_%d_%d"), Row, i, Side), FVector(X, Sy, 0.f), FVector(0, Side == 0 ? 1.f : -1.f, 0), Row * 7919 + i * 104729 + Side * 37);
 				}
 			}
 		}
@@ -270,8 +295,8 @@ void AIHTownDirector::BuildGround()
 	}
 }
 
-template <typename FAddFn>
-void AIHTownDirector::BuildLayoutRoads(const UIHTownLayout& Layout, FAddFn& Add, const FLinearColor& Asphalt, const FLinearColor& Kerb, const FLinearColor& Paint)
+template <typename FAddFn, typename FTreeFn>
+void AIHTownDirector::BuildLayoutRoads(const UIHTownLayout& Layout, FAddFn& Add, FTreeFn& AddTree, const FLinearColor& Asphalt, const FLinearColor& Kerb, const FLinearColor& Paint)
 {
 	UInstancedStaticMeshComponent* Dashes = NewObject<UInstancedStaticMeshComponent>(this, TEXT("LayoutDashes"));
 	Dashes->SetupAttachment(Root);
@@ -354,8 +379,7 @@ void AIHTownDirector::BuildLayoutRoads(const UIHTownLayout& Layout, FAddFn& Add,
 					}
 					else if (!E.bPedestrianOnly)
 					{
-						Add(*(TEXT("TreeT") + N), CylinderMesh, At + FVector(0, 0, 110.f), FVector(0.22f, 0.22f, 2.2f), Hex(0x6A4B35), false);
-						Add(*(TEXT("TreeC") + N), SphereMesh, At + FVector(0, 0, 320.f), FVector(2.4f, 2.4f, 2.6f), Hex(0x6E9A4F), false);
+						AddTree(N, At, Side * (S == 0 ? 1.f : -1.f), k * 7919 + S * 104729 + E.Id * 31);
 					}
 				}
 			}
