@@ -7,7 +7,7 @@ guesses (card CHR-01, It's History, a game by Apoth/TP).
 Read-only except for one scratch asset (/Game/ItsHistory/Characters/MetaHumans/
 Probe/MHC_ITH_Probe), which it deletes again. Writes
 Game/Saved/ITH/Characters/probe.json, copies Epic's MetaHuman Python examples
-to Game/Saved/ITH/Characters/examples/, and repeats the report in the log as
+to Game/Saved/ITH/Characters/examples/ (both also into $ITH_RUNNER_OUT/Characters/ when set), and repeats the report in the log as
 'ITH_CHR_PROBE_JSON <chunk>' lines (loggrep can read those back).
 
 Last line: ITH_CHR_PROBE=<path to probe.json>
@@ -74,7 +74,7 @@ def copy_examples():
     """Copy every .py under the MetaHuman plugins' Content/Python into Saved."""
     eng = unreal.Paths.convert_relative_path_to_full(unreal.Paths.engine_plugins_dir())
     copied = []
-    dest_root = os.path.join(C.SAVED_DIR, "examples")
+    dest_roots = [os.path.join(d, "examples") for d in C.out_dirs()]
     for base in ("MetaHuman", "Experimental/MetaHuman", "Runtime/MetaHuman"):
         root = os.path.join(eng, base)
         if not os.path.isdir(root):
@@ -86,13 +86,14 @@ def copy_examples():
                 if fn.endswith(".py"):
                     src = os.path.join(dirpath, fn)
                     rel = os.path.relpath(src, eng)
-                    dst = os.path.join(dest_root, rel)
-                    try:
-                        os.makedirs(os.path.dirname(dst), exist_ok=True)
-                        shutil.copyfile(src, dst)
-                        copied.append(rel.replace("\\", "/"))
-                    except OSError as exc:
-                        C.warn("copy %s: %s" % (rel, exc))
+                    for dest_root in dest_roots:
+                        dst = os.path.join(dest_root, rel)
+                        try:
+                            os.makedirs(os.path.dirname(dst), exist_ok=True)
+                            shutil.copyfile(src, dst)
+                        except OSError as exc:
+                            C.warn("copy %s: %s" % (rel, exc))
+                    copied.append(rel.replace("\\", "/"))
     return sorted(copied)
 
 

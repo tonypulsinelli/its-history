@@ -59,13 +59,30 @@ def load_data(name: str):
         return json.load(f)
 
 
+def out_dirs():
+    """Game/Saved/ITH/Characters, plus <ITH_RUNNER_OUT>/Characters when the PC
+    runner sets ITH_RUNNER_OUT (a folder Claude can read back)."""
+    dirs = [SAVED_DIR]
+    extra = os.environ.get("ITH_RUNNER_OUT")
+    if extra:
+        dirs.append(os.path.join(extra, "Characters"))
+    return dirs
+
+
 def write_report(name: str, doc) -> str:
-    os.makedirs(SAVED_DIR, exist_ok=True)
-    path = os.path.join(SAVED_DIR, name)
-    with open(path, "w", encoding="utf-8", newline="\n") as f:
-        json.dump(doc, f, indent=2, sort_keys=True, default=str)
-        f.write("\n")
-    return path
+    """Writes to every out_dirs() folder; returns the first path."""
+    paths = []
+    for d in out_dirs():
+        try:
+            os.makedirs(d, exist_ok=True)
+            path = os.path.join(d, name)
+            with open(path, "w", encoding="utf-8", newline="\n") as f:
+                json.dump(doc, f, indent=2, sort_keys=True, default=str)
+                f.write("\n")
+            paths.append(path)
+        except OSError as exc:
+            warn("write %s in %s: %s" % (name, d, exc))
+    return paths[0] if paths else "<not written>"
 
 
 def snake(name) -> str:
