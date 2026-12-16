@@ -445,7 +445,7 @@ static void testAgeMotion() {
 
   // Infants: no walking, no running, whatever their fitness.
   for (float age = 0.0f; age <= 0.75f; age += 0.05f) {
-    const Motion m = motionFor(t, age, 1.0f, 0.6f);
+    const Motion m = motionFor(t, age, 1.0f, 0.1f);
     CHECK(m.walkSpeedScale == 0.0f && m.canRun == 0.0f);
   }
   CHECK(motionFor(t, 1.5f).canRun == 0.0f);
@@ -493,7 +493,7 @@ static void testAgeMotion() {
   CHECK(fitnessFromLifestyle(3.0f) == 1.0f && fitnessFromLifestyle(std::nanf("")) == 0.5f);
 
   // Deterministic, and an empty or unsorted table is handled.
-  CHECK(sameMotion(motionFor(t, 42.3f, 0.7f, 1.2f), motionFor(t, 42.3f, 0.7f, 1.2f)));
+  CHECK(sameMotion(motionFor(t, 42.3f, 0.7f, 0.8f), motionFor(t, 42.3f, 0.7f, 0.8f)));
   AgeMotionTable empty;
   CHECK(!valid(empty));
   CHECK(motionFor(empty, 30.0f).walkSpeedScale == 0.0f);

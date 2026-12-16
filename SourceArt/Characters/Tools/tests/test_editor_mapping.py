@@ -472,6 +472,22 @@ class Portraits(unittest.TestCase):
             self.assertEqual(P.portrait_batch(names, d, 1, {"A": 3, "B": 5}), ([], ["B", "C"], [], ["A"]))
             self.assertTrue(P.ledger_path(d).endswith("portraits_ledger.json"))
 
+    def test_ram_stops_dont_starve_the_queue(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            names = ["A", "B", "C"]
+            # A was opened once and stopped by RAM: behind untried people, not given up
+            self.assertEqual(P.portrait_batch(names, d, 1, {"A": 1}, 3, {"A": 1}), (["B"], [], ["C", "A"], []))
+            # RAM stops don't use up real tries...
+            self.assertEqual(P.portrait_batch(names, d, 1, {"A": 3, "B": 1, "C": 1}, 3, {"A": 3}),
+                             (["B"], [], ["C", "A"], []))
+            # ...but a person who always trips RAM is given up after MAX_RAM_STOPS
+            n = P.MAX_RAM_STOPS
+            self.assertEqual(P.portrait_batch(names, d, 1, {"A": n}, 3, {"A": n}), (["B"], [], ["C"], ["A"]))
+            self.assertNotEqual(P.ram_path(d), P.ledger_path(d))
+            C.write_json(P.ram_path(d), {"A": 2})
+            self.assertEqual(P.read_ledger(d, P.ram_path), {"A": 2})
+
     def test_ledger_is_sanitised_and_written_whole(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:

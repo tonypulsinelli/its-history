@@ -17,10 +17,12 @@ limited to one at a time, nobody new is opened at ITH_PORTRAIT_RAM_STOP% RAM
 (default 62), and the job stops (editor quits) if RAM reaches
 ITH_PORTRAIT_RAM_KILL% (default 72) while a person compiles or shoots (with
 ITH_PORTRAIT_NO_QUIT=1 it stops but the editor stays open).
-A RAM stop doesn't count as a try; delete portraits_ledger.json to retry
-people who were given up. ITH_PORTRAIT_LOWMEM=1 (default) turns off Lumen,
+A RAM stop is counted apart (portraits_ramstops.json, give up after
+ITH_PORTRAIT_RAM_STOPS, default 4) and sends the person behind untried ones;
+delete both ledgers to retry people who were given up. ITH_PORTRAIT_LOWMEM=1 (default) turns off Lumen,
 reflections and virtual shadows for the session, caps the texture pool and
-shoots at 0.75 size.
+shoots at 0.75 size (with ITH_PORTRAIT_NO_QUIT=1 those settings stay on in
+the open editor).
 For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
   1. adds the character for editing and spawn_meta_human_actor puts the
      preview actor in the level (up to 6 tries, 30 ticks apart). The MetaHuman
@@ -65,7 +67,8 @@ OPEN_WAIT = 60      # ticks after opening the MetaHuman editor before spawning
 SPAWN_TRIES = 6     # spawn attempts, 30 ticks apart
 RIG_Z = int(os.environ.get("ITH_PORTRAIT_Z", "100000"))   # cm above the open world's origin
 FOV = 30.0
-MAX_TRIES = 3       # editor sessions per person before giving up (ITH_PORTRAIT_TRIES)
+MAX_TRIES = 3       # failed sessions per person before giving up (ITH_PORTRAIT_TRIES)
+MAX_RAM_STOPS = 4   # RAM stops per person before giving up (ITH_PORTRAIT_RAM_STOPS)
 RAM_CHECK_TICKS = 30
 
 
@@ -124,9 +127,10 @@ LOWMEM_CVARS = ("r.DynamicGlobalIlluminationMethod 0", "r.ReflectionMethod 0",
                 "r.Streaming.LimitPoolSizeToVRAM 1")
 
 
-def read_ledger(directory):
-    """name -> tries, from portraits_ledger.json; anything malformed is dropped."""
-    doc = C.read_json(ledger_path(directory), {})
+def read_ledger(directory, path_fn=None):
+    """name -> count, from portraits_ledger.json (tries) or, with
+    path_fn=ram_path, portraits_ramstops.json; anything malformed is dropped."""
+    doc = C.read_json((path_fn or ledger_path)(directory), {})
     out = {}
     if isinstance(doc, dict):
         for k, v in doc.items():
@@ -151,26 +155,33 @@ def ledger_path(directory):
     return os.path.join(directory, "portraits_ledger.json")
 
 
-def portrait_batch(names, directory, per_run, tries=None, max_tries=MAX_TRIES):
+def ram_path(directory):
+    return os.path.join(directory, "portraits_ramstops.json")
+
+
+def portrait_batch(names, directory, per_run, tries=None, max_tries=MAX_TRIES, ram_stops=None,
+                   max_ram_stops=MAX_RAM_STOPS):
     """(this run, done, later, given up). A person is done when all their shots
     exist. Each opening counts as a try (tries: name -> count, from the ledger,
-    written before the editor opens so a crash counts too); after max_tries a
-    person is given up, so one who always fails can't block everyone after them.
-    People never tried go before retries. Opening one MetaHuman editor per
-    session keeps the PC under its RAM cap."""
+    written before the MetaHuman opens so a crash counts too); a RAM stop is
+    counted apart (ram_stops) because a busy PC isn't the person's fault. A
+    person is given up after max_tries tries or max_ram_stops RAM stops, so one
+    who always fails can't block everyone after them. The queue is ordered by
+    tries + RAM stops (stable), so people never tried go first. One MetaHuman
+    per session keeps the PC under its RAM cap."""
     tries = tries or {}
-    done, gave_up, fresh, retry = [], [], [], []
+    ram_stops = ram_stops or {}
+    done, gave_up, pending = [], [], []
     for n in names:
         t = int(tries.get(n, 0))
+        rs = int(ram_stops.get(n, 0))
         if shots_done(directory, n):
             done.append(n)
-        elif t >= max_tries:
+        elif t - rs >= max_tries or rs >= max_ram_stops:
             gave_up.append(n)
-        elif t == 0:
-            fresh.append(n)
         else:
-            retry.append(n)
-    queue = fresh + retry
+            pending.append((t, n))
+    queue = [n for _, n in sorted(pending, key=lambda p: p[0])]
     return queue[:per_run], done, queue[per_run:], gave_up
 
 
@@ -189,6 +200,7 @@ class Job:
         self.all_names = list(all_names or names)
         self.dir = out_dir()
         self.max_tries = max(1, C.env_int("ITH_PORTRAIT_TRIES", str(MAX_TRIES)))
+        self.max_ram_stops = max(1, C.env_int("ITH_PORTRAIT_RAM_STOPS", str(MAX_RAM_STOPS)))
         self.ram_stop = C.env_int("ITH_PORTRAIT_RAM_STOP", "62")
         self.ram_kill = C.env_int("ITH_PORTRAIT_RAM_KILL", "72")
         self.ram_ticks = 0
@@ -338,7 +350,7 @@ class Job:
         self.spawn_tries += 1
         if actor is None:
             return False
-        self.actor = actor          # stored first: the editor owns it and closing removes it
+        self.actor = actor          # stored first, so close_current removes it even if the move fails
         r["spawnTries"] = self.spawn_tries
         try:
             actor.set_actor_location_and_rotation(unreal.Vector(0, 0, RIG_Z), rotator((0.0, 0.0, 0.0)), False, True)
@@ -347,10 +359,11 @@ class Job:
         return True
 
     def close_current(self):
-        """Save, close the asset editor (it owns the preview actor and the edit
-        data), and only then release the character from editing if we added it."""
-        if self.actor is not None and not self.editor_open:
-            try:  # spawned without the asset editor: nobody else removes it
+        """Remove the spawned actor (it lives in the level), save, close the
+        asset editor if open, and only then release the character from editing
+        if we added it."""
+        if self.actor is not None:
+            try:  # spawn_meta_human_actor puts it in the level, not the editor's preview world: remove it ourselves
                 self.actors.destroy_actor(self.actor)
             except Exception as exc:  # noqa: BLE001
                 C.warn("remove preview actor: %s" % exc)
@@ -379,7 +392,7 @@ class Job:
 
     def ram_over(self):
         """Checked every RAM_CHECK_TICKS ticks while a person compiles and shoots:
-        at ITH_PORTRAIT_RAM_KILL% (default 72, under the runner's 75% kill) the job
+        at ITH_PORTRAIT_RAM_KILL% (default 72, under the runner's 80% kill) the job
         stops and the editor quits, which frees the memory."""
         self.ram_ticks += 1
         if self.ram_ticks < RAM_CHECK_TICKS:
@@ -392,10 +405,9 @@ class Job:
             if self.results:
                 r = self.results[-1]
                 r["error"] = "RAM %d%%" % load
-                ledger = read_ledger(self.dir)   # the PC was busy: not this person's fault
-                if ledger.get(r["asset"], 0) > 0:
-                    ledger[r["asset"]] -= 1
-                    C.write_json(ledger_path(self.dir), ledger)
+                stops = read_ledger(self.dir, ram_path)   # the PC was busy: counted apart from tries
+                stops[r["asset"]] = stops.get(r["asset"], 0) + 1
+                C.write_json(ram_path(self.dir), stops)
             return True
         return False
 
@@ -464,6 +476,13 @@ class Job:
                     return
                 if not self.editor_open and os.environ.get("ITH_PORTRAIT_EDITOR_FALLBACK", "1") == "1":
                     C.log("%s: no actor without the asset editor; opening it" % self.results[-1]["asset"])
+                    if self.added_by_us:   # let the toolkit add it itself, as in the editor flow
+                        try:
+                            if self.sub.is_object_added_for_editing(self.character):
+                                self.sub.remove_object_to_edit(self.character)
+                        except Exception as exc:  # noqa: BLE001
+                            C.warn("release before the editor: %s" % exc)
+                        self.added_by_us = False
                     if self.open_editor():
                         self.spawn_tries = 0
                         self.wait = OPEN_WAIT
@@ -487,18 +506,19 @@ class Job:
         if self.finished:
             return
         self.finished = True
-        if self.handle is not None:
-            unreal.unregister_slate_post_tick_callback(self.handle)
-            self.handle = None
         try:
+            if self.handle is not None:
+                handle, self.handle = self.handle, None
+                unreal.unregister_slate_post_tick_callback(handle)
             self.close_current()
             planned = sum(len(SHOTS) for _ in self.names)
             written = 0
             for r in self.results:
                 r["written"] = [f for f in r["shots"] if os.path.isfile(f)]
                 written += len(r["written"])
-            todo, _done, later, gave_up = portrait_batch(self.all_names, self.dir, 1,
-                                                         read_ledger(self.dir), self.max_tries)
+            todo, _done, later, gave_up = portrait_batch(self.all_names, self.dir, 1, read_ledger(self.dir),
+                                                         self.max_tries, read_ledger(self.dir, ram_path),
+                                                         self.max_ram_stops)
             path = C.write_report("portraits.json", {"script": "ith_chr_portraits", "dir": self.dir,
                                                      "results": self.results, "gaveUp": gave_up,
                                                      "ramStopped": self.ram_tripped, "problems": C.problems()})
@@ -525,7 +545,7 @@ def main():
         print("ITH_CHR_PORTRAITS=0/0 plugin-missing")
         return 1
     # Opening a MetaHuman compiles its skinned assets several at a time (about
-    # 4.6 GB each) and pushed Tony's PC past 75% RAM (16 Dec): one at a time.
+    # 4.6 GB each) and pushed Tony's PC past its RAM cap (16 Dec): one at a time.
     cmds = ["Editor.AsyncSkinnedAssetCompilationMaxConcurrency 1",
             "Editor.AsyncTextureCompilationMaxConcurrency 1"]
     if os.environ.get("ITH_PORTRAIT_LOWMEM", "1") == "1":
@@ -550,7 +570,9 @@ def start():
     per_run = max(1, C.env_int("ITH_PORTRAITS_PER_RUN", "1"))
     d = out_dir()
     max_tries = max(1, C.env_int("ITH_PORTRAIT_TRIES", str(MAX_TRIES)))
-    todo, done, later, gave_up = portrait_batch(wanted, d, per_run, read_ledger(d), max_tries)
+    todo, done, later, gave_up = portrait_batch(wanted, d, per_run, read_ledger(d), max_tries,
+                                                read_ledger(d, ram_path),
+                                                max(1, C.env_int("ITH_PORTRAIT_RAM_STOPS", str(MAX_RAM_STOPS))))
     C.log("portraits: %d this run, %d already shot, %d for later runs, %d given up (%s)" %
           (len(todo), len(done), len(later), len(gave_up), ", ".join(gave_up) or "none"))
     if not todo:
