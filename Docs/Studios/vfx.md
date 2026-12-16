@@ -30,7 +30,7 @@ is a pure function of the moment, so replays look the same.
 | `Libs/VFX/Public/ItsHistoryVFX/Effects.h` | `evaluateAmbient` (which fields, how many), `evaluateField` (stateless particles around the camera), `evaluateEcho`, `evaluateSmoke` + `smokePuffs`, `evaluateTimeSkip` |
 | `Libs/VFX/Public/ItsHistoryVFX/Config.h` | every tunable; `Data/VFX/vfx.json` is its dump (a test byte-compares) |
 | `Libs/VFX/Public/ItsHistoryVFX/Math.h` | deterministic sin/cos/sqrt/hash, no `<cmath>` |
-| `Libs/VFX/Tests/VfxTests.cpp` | 12 tests; `its_history_vfx_tests [filter]` |
+| `Libs/VFX/Tests/VfxTests.cpp` | 14 tests; `its_history_vfx_tests [filter]` |
 | `Libs/VFX/Tools/VfxTool.cpp` | `--dump-config`, `--year` (a year of particle counts), `--golden` (GCC, Clang and MSVC must print the same value; ctest checks it) |
 | `Game/Source/ItsHistoryVFX/` | `AIHVfxDirector` (draws it all), `UIHVfxSubsystem` (spawns it in game worlds) |
 | `SourceArt/VFX/Editor/ith_vfx_materials.py` | builds the three materials; runner entry `Game/Scripts/ith_vfx_build.py` |
@@ -38,7 +38,7 @@ is a pure function of the moment, so replays look the same.
 ## Fields
 
 Particle kinds, in order: leaves, petals, fluff, fireflies, rain, snow, dust,
-fog wisps, embers, plus chimney smoke. Each lives in a box that wraps around the camera. A
+fog wisps, embers, drift, plus chimney smoke and breath. Each lives in a box that wraps around the camera. A
 particle's position is a pure function of (seed, index, time), so there is no
 simulation state, nothing to save, and a paused game freezes them. Counts come
 from season bumps on a 0..4 season wheel, time of day and weather, times the
@@ -52,7 +52,8 @@ quality level, under one shared budget (9,000 at Epic).
 | Fireflies | summer nights, calm and dry |
 | Rain, snow, fog wisps | Lighting's rain, snow, fog |
 | Dust | sunny days; up to 2.5x thicker in a run-down town |
-| Embers | Echo amber, only in the time-skip (and later strong echoes) |
+| Embers | Echo amber, in the time-skip and the end of the Dying beat |
+| Drift | snow blown off roofs: lying snow over 0.3, no fresh snowfall, wind over 0.5 (Lighting's rule) |
 
 ## Echo glow
 
@@ -71,9 +72,17 @@ more. Rain flattens it, wind leans it. Art kits mark the flue with a scene
 component tagged `Chimney`; otherwise the director uses the top of the
 actor's bounds.
 
+## Breath
+
+People near the camera breathe visible puffs in cold air: Lighting's
+`AirTempC` (full at 0 C, gone at 7 C) once it lands, until then winter at
+any hour and spring/autumn before 08:00 or after 20:00. Rain streaks lean
+with the cross-wind, and a lightning flash lights them for an instant.
+
 ## Time-skip layer
 
-Cinematics drives it. While the years roll, seasons race past (leaves, snow,
+Cinematics drives it (`OnSkipFrame`; `OnDyingFrame` thins the world's
+particles and lets the first embers rise during the Dying beat). While the years roll, seasons race past (leaves, snow,
 blossom from `SeasonPhase`), every field thickens up to 1.6x, dust peaks mid
 roll, and amber embers rise off the old life, following `EchoWeight`. A
 causal loop has no years roll and glows brighter; when the run ends there
@@ -89,12 +98,18 @@ materials; until they exist the director logs a warning and draws nothing.
 
 ## Console variables
 
-`ih.vfx.Enable`, and stand-ins until Lighting's module lands (also for shots):
+`ih.vfx.Enable`, and overrides of Lighting's weather for shots:
 `ih.vfx.Rain`, `ih.vfx.Snow`, `ih.vfx.Fog`, `ih.vfx.Wind`, `ih.vfx.WindDir`,
-`ih.vfx.Season` (negative = off).
+`ih.vfx.SnowCover`, `ih.vfx.Season` (negative = off).
 
 ## Cards
 
 VFX-01 season particles + Echo glow (this), VFX-02 weather particles on
 Lighting's state, VFX-03 chimney smoke and dust look-dev with real
 textures, VFX-04 time-skip binding to Cinematics, VFX-05 PC proof shots.
+
+## Web preview
+
+`SourceArt/VFX/Preview/build.py` bakes the data into `dist/index.html`, a
+browser port of the same maths (counts match the C++ tool). Hosted copy:
+https://claude.ai/artifact/JznWRDhFrkJYbr1xGsnhR6

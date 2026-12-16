@@ -23,7 +23,10 @@ double atan2d(double y, double x) {
   return a;
 }
 
-double roundd(double v) { return double(int64_t(v + (v >= 0.0 ? 0.5 : -0.5))); }
+double roundd(double v) {
+  if (!(v < 4.0e15 && v > -4.0e15)) return 0.0; // NaN, inf, huge: never cast those
+  return double(int64_t(v + (v >= 0.0 ? 0.5 : -0.5)));
+}
 
 double u(uint64_t h, uint64_t k) { return unit(hash64(h + k * 0x9E3779B97F4A7C15ull)); }
 
@@ -39,11 +42,15 @@ Ambient evaluateAmbient(const Config& c, const Scene& s) {
   Ambient a;
   const int q = s.quality < 0 ? 0 : (s.quality > 3 ? 3 : s.quality);
   const double qs = c.quality.scale[q];
-  const double rain = clamp01(s.weather.rain), snow = clamp01(s.weather.snow);
-  const double fog = clamp01(s.weather.fog), wind = clamp01(s.weather.wind);
-  const double night = clamp01(s.night), day = 1.0 - night;
-  const double upkeep = clamp01(s.upkeep);
-  const double rad = s.weather.windDirDeg / kDeg;
+  const double rain = clamp01(finiteOr(s.weather.rain, 0.0)), snow = clamp01(finiteOr(s.weather.snow, 0.0));
+  const double fog = clamp01(finiteOr(s.weather.fog, 0.0)), wind = clamp01(finiteOr(s.weather.wind, 0.0));
+  const double night = clamp01(finiteOr(s.night, 0.0)), day = 1.0 - night;
+  const double upkeep = clamp01(finiteOr(s.upkeep, 1.0));
+  const double season = finiteOr(s.season, 0.0);
+  const double seasonBlur = clamp(finiteOr(s.seasonBlur, 0.0), 0.0, 4.0);
+  const double ambientScale = clamp(finiteOr(s.ambientScale, 1.0), 0.0, 4.0);
+  const double snowCover = clamp01(finiteOr(s.weather.snowCover, 0.0));
+  const double rad = finiteOr(s.weather.windDirDeg, 0.0) / kDeg;
   a.windX = cos(rad) * wind;
   a.windY = sin(rad) * wind;
 
@@ -51,8 +58,8 @@ Ambient evaluateAmbient(const Config& c, const Scene& s) {
   double total = 0.0;
   for (int k = 0; k < kKindCount && k < int(c.rules.size()) && k < int(c.fields.size()); ++k) {
     const FieldRule& r = c.rules[size_t(k)];
-    const double width = r.seasonWidth > 0.0 ? r.seasonWidth + s.seasonBlur : 0.0;
-    double i = r.baseline * seasonWeight(s.season, r.seasonPeak, width);
+    const double width = r.seasonWidth > 0.0 ? r.seasonWidth + seasonBlur : 0.0;
+    double i = r.baseline * seasonWeight(season, r.seasonPeak, width);
     if (r.daylight > 0) i *= day;
     else if (r.daylight < 0) i *= night;
     i *= 1.0 - r.rainKill * rain;
@@ -63,10 +70,24 @@ Ambient evaluateAmbient(const Config& c, const Scene& s) {
     if (r.byRain) i *= rain;
     if (r.bySnow) i *= snow;
     if (r.byFog) i *= fog;
+    if (r.byDrift)
+      i *= smoothstep(0.3, 0.6, snowCover) * (1.0 - smoothstep(0.0, 0.05, snow)) * smoothstep(0.5, 0.8, wind);
     i = clamp01(i);
     a.fields[k].intensity = i;
-    want[k] = i * double(c.fields[size_t(k)].maxCount) * qs * maxd(0.0, s.ambientScale);
+    want[k] = i * double(c.fields[size_t(k)].maxCount) * qs * ambientScale;
     total += want[k];
+  }
+  // Breath: Lighting's air temperature when there is one, else season and hour.
+  {
+    const BreathDef& b = c.breath;
+    if (s.weather.hasAirTemp) {
+      a.breath = 1.0 - smoothstep(b.fullAtC, b.noneAtC, finiteOr(s.weather.airTempC, 20.0));
+    } else {
+      const int si = int(wrap(season, 4.0)) & 3;
+      const double hr = finiteOr(s.hour, 12.0);
+      const bool early = hr < b.morningHour || hr >= b.eveningHour;
+      a.breath = si == 3 ? 1.0 : ((si == 0 || si == 2) && early ? b.fallbackShoulder : 0.0);
+    }
   }
   const double budget = double(c.quality.budget) * qs;
   const double scale = total > budget && total > 0.0 ? budget / total : 1.0;
@@ -88,6 +109,9 @@ void evaluateField(const Config& c, Kind kind, int count, uint64_t seed, double 
   if (k < 0 || k >= int(c.fields.size()) || count <= 0) return;
   const FieldDef& f = c.fields[size_t(k)];
   if (count > f.maxCount * 2) count = f.maxCount * 2; // time-skip boost headroom
+  t = finiteOr(t, 0.0);
+  camX = finiteOr(camX, 0.0); camY = finiteOr(camY, 0.0); camZ = finiteOr(camZ, 0.0);
+  windX = clamp(finiteOr(windX, 0.0), -1.0, 1.0); windY = clamp(finiteOr(windY, 0.0), -1.0, 1.0);
   out.reserve(size_t(count));
 
   // Up to 4 colours, parsed once per call on the stack (no allocation).
@@ -133,12 +157,18 @@ void evaluateField(const Config& c, Kind kind, int count, uint64_t seed, double 
     if (billboard) {
       // Unit quad (normal +Z) stood up to face the camera: pitch -90 turns its
       // normal to +X, yaw then aims it. For streaks, local X runs vertically.
+      p.billboard = true;
       p.pitch = -90.0;
-      p.yaw = atan2d(camY - p.y, camX - p.x) * kDeg;
+      const double face = atan2d(camY - p.y, camX - p.x);
+      p.yaw = face * kDeg;
       p.scaleX = size * f.stretch;
       p.scaleY = size;
-      // Streaks stay upright for now; leaning them with the wind needs a
-      // rotation about the quad normal (VFX-02).
+      if (f.stretch > 1.0 && speed > 0.0) {
+        // Lean streaks with the wind across the view: the wind's component
+        // along the screen's right vector (-sin, cos of the facing yaw).
+        const double cross = (-windX * sin(face) + windY * cos(face)) * carry;
+        p.roll = clamp(atanUnit(clamp(cross / speed, -1.0, 1.0)) * kDeg, -c.timeSkip.maxLeanDeg, c.timeSkip.maxLeanDeg);
+      }
     } else {
       const double spin = f.spinHz * (0.6 + 0.8 * u(h, 9)) * 360.0 * t;
       p.yaw = 360.0 * u(h, 10) + spin * 0.5;
@@ -164,29 +194,33 @@ EchoGlow evaluateEcho(const Config& c, const EchoInput& in) {
   const EchoDef& e = c.echo;
   EchoGlow g;
   g.colour = hexToRgb(e.colour.c_str());
-  if (double(in.strength) < e.minStrength) return g;
-  const double s = clamp01((double(in.strength) - e.minStrength) / maxd(100.0 - e.minStrength, 1.0));
+  const double strength = double(in.strength > 100 ? 100 : in.strength);
+  if (strength < e.minStrength) return g;
+  const double s = clamp01((strength - e.minStrength) / maxd(100.0 - e.minStrength, 1.0));
+  const double distance = finiteOr(in.distanceCm, 1e9);
+  const double time = finiteOr(in.timeSec, 0.0);
+  const double seen = finiteOr(in.secondsSinceSeen, -1.0);
   const int ki = int(in.kind) < 0 || int(in.kind) > 4 ? 0 : int(in.kind);
   const double base = lerp(e.minIntensity, e.maxIntensity, s) * e.kindScale[ki];
-  const double fade = 1.0 - smoothstep(e.nearCm, e.farCm, in.distanceCm);
+  const double fade = 1.0 - smoothstep(e.nearCm, e.farCm, distance);
 
   double reveal = 1.0;
-  if (in.secondsSinceSeen >= 0.0 && in.secondsSinceSeen < e.revealSec && e.revealSec > 0.0) {
-    const double k = in.secondsSinceSeen / e.revealSec;
+  if (seen >= 0.0 && seen < e.revealSec && e.revealSec > 0.0) {
+    const double k = seen / e.revealSec;
     reveal = smoothstep(0.0, 0.5, k) * (1.0 + (in.reduceMotion ? 0.0 : e.revealOvershoot) * sin(kPi * k));
   }
 
   double pulse = 1.0;
   if (!in.reduceMotion && e.periodSec > 0.0) {
     const double phase = unit(hashCombine(in.objectId, 0xEC40ull));
-    pulse = 1.0 - e.pulseDepth * (0.5 - 0.5 * cos(kTwoPi * (in.timeSec / e.periodSec + phase)));
+    pulse = 1.0 - e.pulseDepth * (0.5 - 0.5 * cos(kTwoPi * (time / e.periodSec + phase)));
   }
 
   g.intensity = clamp01(base * fade * reveal * pulse);
   g.visible = g.intensity > 0.002;
   g.rimWidth = e.rimWidth * (0.6 + 0.4 * s);
-  if (!in.reduceMotion && double(in.strength) >= e.strongAt) {
-    g.motesPerSec = e.motesPerSec * double(in.strength) / 100.0 * fade;
+  if (!in.reduceMotion && strength >= e.strongAt) {
+    g.motesPerSec = e.motesPerSec * strength / 100.0 * fade;
     g.moteRiseCmPerSec = e.moteRiseCmPerSec;
   }
   return g;
@@ -211,8 +245,10 @@ Smoke evaluateSmoke(const Config& c, const SmokeInput& in) {
   const double peak = maxd(1.0 - smoothstep(0.0, w, absd(hour - m.morningPeak)),
                            1.0 - smoothstep(0.0, w, absd(hour - m.eveningPeak)));
   double tod = m.offPeak + (1.0 - m.offPeak) * peak;
-  const bool night = hour < m.nightEndHour || hour >= m.nightStartHour;
-  if (night) tod = m.nightUse; // banked overnight; season use still scales it
+  // Banked overnight (season use still scales it), eased over an hour at each edge.
+  const double nightness = clamp01(smoothstep(m.nightStartHour - 0.5, m.nightStartHour + 0.5, hour) +
+                                   (1.0 - smoothstep(m.nightEndHour - 0.5, m.nightEndHour + 0.5, hour)));
+  tod = lerp(tod, m.nightUse, nightness);
 
   double use = use0 * tod * (0.8 + 0.4 * unit(hashCombine(in.buildingId, 2)));
   use = clamp01(use);
@@ -224,11 +260,11 @@ Smoke evaluateSmoke(const Config& c, const SmokeInput& in) {
                            ? (m.sootBelowCondition - clamp(in.condition, 0.0, 100.0)) / m.sootBelowCondition
                            : 0.0;
   s.colour = mix(hexToRgb(m.colourClean.c_str()), hexToRgb(m.colourSoot.c_str()), 0.8 * sootT);
-  const double rain = clamp01(in.weather.rain);
+  const double rain = clamp01(finiteOr(in.weather.rain, 0.0));
   s.puffsPerSec = m.puffsPerSec * use * (1.0 + 0.5 * sootT);
   s.riseCmPerSec = m.riseCmPerSec * (1.0 - m.rainDamp * rain) * (0.6 + 0.4 * use);
-  const double rad = in.weather.windDirDeg / kDeg;
-  const double wind = clamp01(in.weather.wind);
+  const double rad = finiteOr(in.weather.windDirDeg, 0.0) / kDeg;
+  const double wind = clamp01(finiteOr(in.weather.wind, 0.0));
   s.driftX = cos(rad) * wind * m.windLeanCmPerSec;
   s.driftY = sin(rad) * wind * m.windLeanCmPerSec;
   return s;
@@ -237,27 +273,74 @@ Smoke evaluateSmoke(const Config& c, const SmokeInput& in) {
 void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, std::vector<Puff>& out) {
   out.clear();
   const SmokeDef& m = c.smoke;
-  if (!s.active || m.puffLifeSec <= 0.0) return;
-  int n = int(roundd(s.puffsPerSec * m.puffLifeSec));
-  if (n > m.maxPuffs) n = m.maxPuffs;
-  if (n <= 0) return;
+  if (!s.active || !(m.puffLifeSec > 0.0 && m.puffLifeSec < 1e6) || m.maxPuffs <= 0) return;
+  t = finiteOr(t, 0.0);
+  // Puffs are born on a fixed clock (one slot every life/maxPuffs seconds) and
+  // a slot is used when its own hash falls under the burn rate. A rate change
+  // only adds or drops whole puffs; no puff ever jumps.
   const double life = m.puffLifeSec;
-  const double offset = unit(hashCombine(buildingId, 0x5E0Bull)) * life;
-  out.reserve(size_t(n));
-  for (int j = 0; j < n; ++j) {
-    const double age = wrap(t + offset + double(j) * life / double(n), life);
+  const double interval = life / double(m.maxPuffs);
+  const double keep = clamp01(s.puffsPerSec * interval);
+  const double clock = wrap(t, 1099511627776.0 * interval) + unit(hashCombine(buildingId, 0x5E0Bull)) * interval;
+  const int64_t newest = int64_t(clock / interval);
+  const double sinceNewest = clock - double(newest) * interval;
+  out.reserve(size_t(m.maxPuffs));
+  for (int j = 0; j < m.maxPuffs; ++j) {
+    const double age = sinceNewest + double(j) * interval;
+    if (age >= life) break;
+    const uint64_t birth = uint64_t(newest - j);
+    const uint64_t h = hashCombine(buildingId, birth * 2654435761ull + 77);
+    const double slot = unit(hashCombine(h, 1));
+    if (slot >= keep) continue;
+    // A slot near the threshold fades rather than pops as the burn rate drifts.
+    const double margin = smoothstep(0.0, 0.05, keep - slot);
     const double k = age / life; // 0 born .. 1 gone
-    const uint64_t h = hashCombine(buildingId, uint64_t(j) + 77);
     Puff p;
+    p.age = age;
     // Rise slows as the puff cools; wind carries it more as it rises.
     p.z = s.riseCmPerSec * age * (1.0 - 0.45 * k);
-    const double sway = 18.0 * sin(kTwoPi * (0.15 * t + u(h, 1)));
-    p.x = s.driftX * age * (0.4 + 0.6 * k) + sway;
+    p.x = s.driftX * age * (0.4 + 0.6 * k) + 18.0 * sin(kTwoPi * (0.15 * t + u(h, 1)));
     p.y = s.driftY * age * (0.4 + 0.6 * k) + 18.0 * cos(kTwoPi * (0.11 * t + u(h, 2)));
     p.scale = lerp(m.puffStartScale, m.puffEndScale, k) * (0.85 + 0.3 * u(h, 3));
-    p.alpha = m.puffAlpha * smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(0.45, 1.0, k)) * (0.5 + 0.5 * s.use);
+    p.alpha = m.puffAlpha * smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(0.45, 1.0, k)) * (0.5 + 0.5 * s.use) * margin;
     out.push_back(p);
   }
+}
+
+void breathPuffs(const Config& c, double intensity, uint64_t personId, double t, std::vector<Puff>& out) {
+  out.clear();
+  const BreathDef& b = c.breath;
+  if (intensity <= 0.0 || b.periodSec <= 0.0 || b.puffsPerBreath <= 0) return;
+  const uint64_t h = hashCombine(personId, 0xB4EAull);
+  const double period = b.periodSec * (0.85 + 0.3 * unit(h));
+  const double since = wrap(t + unit(hash64(h)) * period, period); // seconds since this breath began
+  for (int j = 0; j < b.puffsPerBreath; ++j) {
+    const double age = since - double(j) * 0.12; // puffs leave the mouth 0.12 s apart
+    if (age < 0.0 || age > b.puffLifeSec) continue;
+    const double k = age / b.puffLifeSec;
+    Puff p;
+    p.age = age;
+    p.x = b.outCmPerSec * age * (1.0 - 0.5 * k);
+    p.y = 0.0;
+    p.z = b.riseCmPerSec * age;
+    p.scale = lerp(b.startScale, b.endScale, k);
+    p.alpha = b.alpha * clamp01(intensity) * smoothstep(0.0, 0.1, k) * (1.0 - smoothstep(0.35, 1.0, k));
+    out.push_back(p);
+  }
+}
+
+TimeSkipLayer evaluateDying(const Config& c, double alpha, bool reduceMotion) {
+  const TimeSkipDef& d = c.timeSkip;
+  TimeSkipLayer L;
+  const double a = clamp01(alpha);
+  L.season = -1.0;
+  L.ambientScale = 1.0 - d.dyingDim * smoothstep(0.0, 1.0, a);
+  L.emberColour = hexToRgb(d.emberColour.c_str());
+  const double e = a * a * d.dyingEmberShare;
+  L.emberAlpha = clamp01(a * 1.5);
+  L.emberCount = int(roundd(double(d.emberCount) * e * (reduceMotion ? 0.5 : 1.0)));
+  L.emberRiseCmPerSec = d.emberRiseCmPerSec;
+  return L;
 }
 
 TimeSkipLayer evaluateTimeSkip(const Config& c, const SkipFrame& f) {

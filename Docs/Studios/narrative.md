@@ -13,8 +13,8 @@ to write for it.
 | File | What's in it | Size |
 |---|---|---|
 | `town.json` | Marrow Falls: founding, 8 streets, 5 districts, 18 landmarks (each with its sim building name), 12 founding families, 7 legends seeded on day 0 | canon |
-| `rare_events.json` | 36 rare events and their Signs (dream line, echoes, clear line), plus how they line up with the sim's Almanac omens | NAR-03 draft |
-| `life_events.json` | 120 authored moments (82 run on the sim's director today) from infancy to death (one for every sim cause of death), 3 choices each | |
+| `rare_events.json` | Player text for the sim's 10 Almanac omens (`almanacOmens`), and 36 rare events as a future pool, each saying which sim omen it meets or resembles (`simOmen`) | NAR-03 |
+| `life_events.json` | 155 authored moments (117 run on the sim's director today) from infancy to death (one for every sim cause of death), 3 choices each | |
 | `interactions.json` | 22 social verbs with lines per relationship band, effects, memory written, NPC free will | |
 | `knowledge_gating.json` | What a new life can say and how; deflections, instincts, slips, uncanny tiers, the archivist, deja vu | |
 | `legacy_templates.json` | Clerk records, the Courier (headlines, obituaries), diaries, letters, dead letters, 81 epitaphs, defacements, house traces | |
@@ -23,10 +23,11 @@ to write for it.
 | `causal_loops.json` | 10 deterministic loops, each with 4+ hints planted in town and its reveal card | |
 | `beats.json` | 127 school and work beat cards (at least 9 per band) (a deck per workplace, school split child/teen), 16 milestone scenes (one waiting on Gameplay), 5 chapter cards, 7 dare place names, for Gameplay | NAR-07 |
 | `npc_lines.json` | 330 lines townsfolk say aloud: graveside condolences and memories (with age-neutral ones for a child who died), wedding congratulations, greetings by feeling, time of day and season, farewells, and replies (for NPC life) | NPC-04 ask |
-| `ui_strings.json` | UI-only copy for the slice: title and credit, death card, time-skip, rebirth line, loop titles, run end | |
+| `ui_strings.json` | UI-only copy for the slice: title and credit, death card, time-skip, rebirth line and birth choice, the Almanac page and the Notebook's Signs tab, loop titles, run end | |
 | `sim/marrow-falls.config.json` | A sim config override the runner loads today: the Almanac's omen lines in the game's voice | |
 
-Check everything with `python3 Data/Narrative/tools/validate.py` before a PR.
+Check everything with `python3 Data/Narrative/tools/validate.py` before a PR, and see how a
+first life reads with `python3 Data/Narrative/tools/first_life.py` ([NAR-02](narrative-first-life.md)).
 
 ## Voice
 
@@ -91,16 +92,44 @@ to go and look (`life_events.json`, `child_three_signs`; `town.json`,
 `legend_signs`). Echoes (radio, headlines, strangers, graffiti, a wrong number
 on the answering machine) sharpen a Sign once it is known.
 
-Today the sim deals 4 omens from 10 simple kinds (8 friends, an enemy, marry,
-3 children, live to 80, 25 diary pages, and 4 past-life ones), and meeting
-all of them unlocks a choice of 3 births. `rare_events.json` is the richer
+Today the sim deals 4 omens from 10 simple kinds (8 friends at once, a mutual
+enemy, marry, 3 children, live to 80, 25 diaries, and 4 past-life ones), and
+meeting all of them unlocks a choice of 3 births. Their player text is
+`rare_events.json` `almanacOmens`. `rare_events.json` is the richer
 pool (the Falls freezing, the Rivoli showing a film nobody booked, the
 noon whistle at midnight) to grow into once the sim has places, seasons
 and weather.
 
+## How players find the Signs
+
+One method, every life: **the Almanac at Town Hall**. The sim writes each
+life's four Signs there at birth (`Fate.cpp`, `drawOmens`), and the record never
+decays or burns, so a player who has learned to look always finds it in the same
+place with the same layout. Reading the page inks the Signs onto the Notebook's
+Signs tab. Nothing else reveals a Sign.
+
+- **The nudge.** On the seventh birthday a dream shows Town Hall and a page with
+  the child's name, and nothing more (`child_three_signs`). A child who dies before
+  seven, or sleeps through it, still has a page waiting.
+- **Echoes are flavor.** Once the page is read, the radio, the Courier, a stranger,
+  a fortune cookie or a wrong number on the answering machine repeat a Sign in
+  other words. They sharpen it and often point back to "the big book at Town Hall";
+  they never reveal one on their own.
+- **The clear line** is the Notebook's plain instruction near the end ("Live to
+  eighty. You're 76."). Past-life Signs get theirs in the Notebook only, which the
+  town never sees.
+- **All or nothing** (Tony). Every Sign met unlocks a choice of three births; three
+  of four is a random birth. A met Sign stays met for the rest of that life.
+- **Past-life Signs** (own_grave, own_hand, own_name, old_roof) never appear in a
+  soul's first life, and later only when there is something to find.
+
+What the sim does differently from the pool's proposal: it counts a Sign even if
+the Almanac was never read (reading changes what the player knows, not what
+counts), and it can deal the same Sign two lives running.
+
 ## Adding content
 
-1. Pick the file. Copy a neighbouring entry; keep its keys.
+1. Pick the file. Copy a neighboring entry; keep its keys.
 2. Give it a new snake_case `id`. Use only the `{tokens}` in the schema.
 3. Write 2 to 4 variants for any line players will see more than once.
 4. Write the trigger and effects against sim fields (`SCHEMA.md`, "Effects").
@@ -209,6 +238,20 @@ is never told to fetch the foreman. Gate with `minLevel`/`maxLevel`.
 Gameplay never repeats a card within 8 played days, so every band (school child, school teen,
 each job level 1-5) needs at least 9 first-life cards; the validator enforces it. A job deck
 still meets up to 160 work days in a life, so keep growing decks toward about 20 per band.
+
+## The first life in a seeded run (NAR-02)
+
+[`narrative-first-life.md`](narrative-first-life.md) reads the slice's first life as a player
+gets it (seed 1, Kyle Ives) and covers seeds 1-20: life events per stage, quiet stretches,
+repeats, and the gaps to write next. Re-run it after adding life events:
+
+    python3 Data/Narrative/tools/first_life.py --seeds 20 --check
+
+`--check` fails a life with an empty stage, more than 8 quiet years, or one event over 4
+fires. Today every stage is covered and no gap passes 7 years, but 18 of 20 lives fail on
+Adult repeats (`adult_good_year`, `adult_anniversary`, `adult_try_for_a_baby`, ...), every
+life opens with the same 3 infant moments, and ages 18-25 are the quietest stretch in 12 of 20.
+Beat cards don't show in a headless run yet (no tool deals from `beats.json`).
 
 ## Decided
 

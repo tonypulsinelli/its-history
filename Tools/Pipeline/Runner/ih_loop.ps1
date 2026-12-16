@@ -194,9 +194,10 @@ function Get-QueueFiles {
   return @(Get-ChildItem -Path $script:Queue -File -Filter '*.txt' | Sort-Object Name)
 }
 
-function Move-Bounded($file, $dir, $keep) {
+function Move-Bounded($file, $dir, $keep, $asName = $null) {
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
-  Move-Item -Force $file.FullName (Join-Path $dir $file.Name)
+  if (-not $asName) { $asName = $file.Name }
+  Move-Item -Force $file.FullName (Join-Path $dir $asName)
   $old = @(Get-ChildItem $dir -File | Sort-Object LastWriteTime -Descending | Select-Object -Skip $keep)
   foreach ($o in $old) { Remove-Item $o.FullName -Force }
 }
@@ -334,7 +335,7 @@ function Close-Job($js) {
     Log ("job " + $entry.job + " done exit=" + $js.exit)
     if ($js.file -and (Test-Path $js.file)) {
       Add-Content -Path $js.file -Value (@('# results') + ($js.results | ForEach-Object { "# $_" }))
-      Move-Bounded (Get-Item $js.file) (Join-Path $script:Queue 'done') 50
+      Move-Bounded (Get-Item $js.file) (Join-Path $script:Queue 'done') 50 ($js.id + '.txt')
     }
   }
   Add-History $entry
@@ -369,12 +370,12 @@ function Stop-JobStep($js, $rc, $text) {
 # Puts the rest of a stopped job back in the queue once, from the step that was stopped.
 function Requeue-Job($js) {
   $rest = @($js.steps[$js.idx..($js.steps.Count - 1)])
-  $name = [IO.Path]::GetFileName($js.file)
+  $name = $js.id + '.txt'
   if ($js.request) { $name = '1-' + (Get-Date -Format 'yyyyMMddHHmmss') + '-request-retry.txt' }
   elseif (Test-Path $js.file) {
     # The stopped run goes to done\ with its results; the same name comes back with the steps left.
     Add-Content -Path $js.file -Value (@('# results') + ($js.results | ForEach-Object { "# $_" }) + @('# ' + $js.steps[$js.idx] + ' exit=92 (stopped, requeued)'))
-    Move-Bounded (Get-Item $js.file) (Join-Path $script:Queue 'done') 50
+    Move-Bounded (Get-Item $js.file) (Join-Path $script:Queue 'done') 50 ($js.id + '.txt')
   }
   $js.file = $null
   $dest = Join-Path $script:Queue $name
@@ -483,6 +484,7 @@ function Invoke-Tick {
     if (-not $why) {
       $script:Waiting.Remove($fname)
       Log ("job ${fname}: " + ($steps -join ' '))
+      Set-JobRunning $js
       $script:Running += $js
       Start-JobStep $js
       $did = $true
@@ -492,6 +494,7 @@ function Invoke-Tick {
     elseif (((Get-Date) - $script:Waiting[$fname]).TotalMinutes -ge (Get-Setting 'wait_max_min' 120)) {
       $script:Waiting.Remove($fname)
       Log ("job ${fname}: " + ($steps -join ' '))
+      Set-JobRunning $js
       $script:Running += $js
       Log ("run " + $steps[0]); Set-StepResult $js "exit=91 gave up waiting ($why)"; Log ("done " + $steps[0] + " exit=91")
       Complete-JobStep $js 91; $did = $true
@@ -500,6 +503,24 @@ function Invoke-Tick {
     if ($js.cls.class -eq 'exclusive') { break }   # don't let later jobs starve a waiting exclusive job
   }
   return $did
+}
+
+# A started job's file becomes <name>.txt.running, so a restarted loop never picks it up again
+# (Slice, 16 Dec: an upgrade job re-ran on every new loop). Leftovers go to queue\interrupted\.
+function Set-JobRunning($js) {
+  $run = $js.file + '.running'
+  Move-Item -Force $js.file $run
+  $js.file = $run
+}
+
+function Move-Interrupted {
+  if (-not (Test-Path $script:Queue)) { return }
+  foreach ($f in @(Get-ChildItem -Path $script:Queue -File -Filter '*.txt.running')) {
+    $name = $f.Name -replace '\.running$', ''
+    Add-Content -Path $f.FullName -Value '# interrupted: the loop restarted while this job ran; not re-run'
+    Move-Bounded $f (Join-Path $script:Queue 'interrupted') 50 $name
+    Log "interrupted job $name moved to queue\interrupted (not re-run)"
+  }
 }
 
 function Get-RunningStatus {
@@ -543,6 +564,7 @@ if (-not $Once) {
   Set-Content -Path $pidFile -Value $PID
 }
 Read-History
+Move-Interrupted
 Log ("loop started (pid $PID, v3 parallel queue" + $(if ($Once) { ', once' } else { '' }) + ')')
 Write-Status $null
 if ($Once) { $null = Invoke-Pass; exit 0 }

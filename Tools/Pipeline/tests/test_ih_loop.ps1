@@ -248,6 +248,17 @@ Set-Content -Path (Join-Path $toolsDir 'steps.txt') -Value "sync=shared,5`nunpac
 Check ((@('sync', 'unpack_d9', 'build_x', 'package') | ForEach-Object { (Get-StepClass $_).class }) -join ',' -eq 'exclusive,exclusive,exclusive,exclusive') 'tree-changing steps stay exclusive whatever steps.txt says'
 Check ((Get-StepClass 'job_shots').class -eq 'shared' -and (Get-StepClass 'job_shots').est -eq 10) 'steps.txt makes a step shared with its peak'
 
+# 12. A running job's file is renamed .running; a restarted loop quarantines it instead of re-running it.
+Set-Content -Path (Join-Path $toolsDir 'steps.txt') -Value ""
+Step 'mark' "ls '$L/queue' > '$L/mark-ls.txt'; echo exit=0 > '$L/mark.result.txt'"
+Job '1-20261216190000-slice-mark.txt' 'mark'
+$null = Invoke-Pass
+Check ((Get-Content (Join-Path $L 'mark-ls.txt')) -contains '1-20261216190000-slice-mark.txt.running') 'a started job file is renamed .running'
+Check (Test-Path (Join-Path $L 'queue' 'done' '1-20261216190000-slice-mark.txt')) 'it lands in done\ under its own name'
+Set-Content -Path (Join-Path $L 'queue' '1-20261216190100-slice-upgrade.txt.running') -Value 'upgrade_loop'
+Move-Interrupted
+Check ((Test-Path (Join-Path $L 'queue' 'interrupted' '1-20261216190100-slice-upgrade.txt')) -and -not (Test-Path (Join-Path $L 'queue' '1-20261216190100-slice-upgrade.txt.running'))) 'leftover .running jobs are quarantined, not re-run'
+
 Remove-Item -Recurse -Force $root
 if ($script:fails) { Write-Host "$script:fails FAILED"; exit 1 }
 Write-Host 'ih_loop tests OK'

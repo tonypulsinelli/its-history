@@ -419,12 +419,40 @@ and the report says which condition):
   `NarrativeSources::town` (the runner's `--narrative` loads it).
 - `self.flag.riskDeath`: set when the death came from a risk the player chose
   (a dare or a life-event choice with a risk).
+- Town life (NAR-11; the sim decides each week before the life events):
+  `town.event == '<name>'` (a `calendar.events` name: `pike_derby`, `founders_day`;
+  true inside its window in a year the town was big enough to hold it; a Town
+  fact "<title> was held" is written), `weather.storm` (this week's storm: one
+  `World::rng` draw a week against `calendar.stormChance<Season>`),
+  `town.flood` (a rarer outcome of the same draw, `calendar.floodShareOfStorms`;
+  holds `calendar.floodDays`, damages houses on `calendar.floodStreets` and writes
+  a Town fact their people live), `wedding.scheduled` (self's own wedding is set
+  and still on), `wedding.attending` (a wedding this week of someone self knows,
+  familiarity >= `narrative.weddingGuestMinFamiliarity`, not self's own),
+  `wedding.family == '<last name>'` (either partner of an attended wedding),
+  `pet.died` (the household's pet died within `narrative.petDiedDays`),
+  `<role>.household.flag.<name>` (the sim sets `pet`; a choice's
+  `setsFlag: "household.<name>"` sets others), `<role>.classmates.remaining` and
+  `.count` (classmates: everyone the town has known born within 364 days of
+  them; remaining = those still present), `all classmates of self are dead or gone`
+  (count > 0 and none remain), and
+  `any(fact in last N days, kind in [Sabotage, Insult], actors contains self|partner|mother|father)`.
+  Weddings: the yearly roll (`romance.weddingChancePerYear`) sets the date
+  `romance.weddingDelayWeeks` ahead (`World::weddings`); the couple marries then
+  if still together and present.
 
 Casts the director understands also include exactly `a grandchild`,
 `an adult child`, `the killer` (`Person::killedBy`, for death events) and
 `... former partner of a past incarnation` (your last life's partner or late
 partner, alive and in town). Other grandchildren and former partners ("a
 grandchild of someone ...") aren't castable yet.
+Town-life casts: `a person being married` / `the <Family> being married` (one
+of the couple at the wedding self attends this week: of the `wedding.family`
+family or the named one if marrying, else the one self knows better),
+`the author of the rumor fact` (first actor of the newest fact the event's
+`any(fact in last N days, ...)` condition matches, present and not self; the
+event parks without that condition) and `the <Family> speaker` (the eldest
+present grown-up of that last name).
 
 Effects applied: `affinity`, `familiarity`, `romance` (a number, or
 `{value, with, dir}`), `uncanny`, `education`, `wealth`, `culture.*`,
@@ -552,6 +580,7 @@ The game sets these from its season beats; the sim rolls every outcome.
 | `riskDeathChance(danger)` | The exact chance above, for the dare card. |
 | `setLifestyle(score)` | 0..1, 0.5 = ordinary. Illness risk × `lifestyleWorst` (1.8) at 0, ×1 at 0.5, × `lifestyleBest` (0.6) at 1. Persists. |
 | `keepToYourself(on)` / `keepsToSelf()` | SIM-22 lifestyle setting. While on, nobody outside the household starts an interaction with the character (either side of `weeklySocial`), everyone outside it loses `social.keepToSelfFadePerWeek` (0.01) familiarity toward them each week, and a social life event casts them (as "other", or their own events casting a non-household contact) only at `social.keepToSelfCastChance` (0.25). Their own social verbs still work. Persists for the life (save v9). No random draws while nobody uses it, so the hash is unchanged. With it, a hermit who has no stone earns Unmarked. |
+| `Simulation::spendForHousehold(h, amount)` | BLD-08: `spendOnBuilding` for any household (townsfolk build projects). Negative = refund. False and no change if the household is missing, dissolved or empty, the amount isn't finite, or it can't afford it. No random draws. |
 | `livesInPastHome(world, soul)` | SIM-26: free function in `Simulation.h`; true if the soul's current self lives in a home a past self lived in (same building generation). |
 | `setEducationEffort(mult)` | Multiplies school learning, clamped to `career.educationEffortMin..Max` (0.25..2). |
 | `setWorkPerformance(p)` | 0..1. Yearly, above `career.promoteAbove` (0.6) and after `yearsPerPromotion` (3) at a level, a `promoteChance` (0.5) roll promotes; below `fireBelow` (0.25) a `fireChance` (0.3) roll fires. NPCs' performance comes from conscientiousness, ambition and education. |

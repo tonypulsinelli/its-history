@@ -2,10 +2,14 @@
 // (Build studio, BLD-03). It's History, a game by Apoth/TP.
 //
 // Spawned by UIHBuildSubsystem::BeginBuildMode at the building actor's
-// transform (pivot at ground centre, street along -Y). Pieces are drawn as
-// placeholder blocks, one instanced component per look, each instance
-// carrying its Wear (0 new .. 1 ruin) in custom data 0 so a kit material can
-// read it. World art's kit meshes replace the blocks in BLD-04.
+// transform (pivot at ground centre, street along -Y). Pieces are drawn with
+// World art's kit meshes (BLD-04, /Game/ItsHistory/World/Kit/<name>, table
+// in Private/IHBuildKit.h), one instanced component per mesh, each instance
+// carrying its Wear (0 new .. 1 ruin) in custom data 0 for the kit materials.
+// A piece whose mesh isn't imported (or with ih.build.kitmeshes 0) falls back
+// to a placeholder block, one instanced component per colour. States a mesh
+// can't show are thin outlines around it: scaffold yellow while under
+// construction, pencil grey for remnants, echo amber for past-life work.
 //
 // While bDriveFromLocalPlayer is on (the default) the preview drives itself
 // from the first local player: each tick it deprojects the mouse into
@@ -100,6 +104,9 @@ public:
 
 	virtual void Tick(float DeltaSeconds) override;
 
+	// Redraws the plan (ih.build.kitmeshes calls it when switched).
+	void Redraw();
+
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 	void SendCursor(const FIHBuildAction& Shown);
@@ -120,12 +127,27 @@ protected:
 	void AddBlock(const FLinearColor& Color, const FVector& Min, const FVector& Max, float Wear);
 	FVector CellMin(int32 X, int32 Y, int32 Floor) const; // local cm, lower-left of a cell
 	void PieceBox(const FIHBuildPieceView& P, FVector& Min, FVector& Max) const;
+	// Kit meshes (BLD-04). DrawKitPiece is false when the piece's main mesh
+	// isn't there, and the caller draws the block instead; else Min/Max is
+	// the box its meshes fill, for the state outline.
+	bool DrawKitPiece(const FIHBuildPieceView& P, const TMap<FIntVector, float>& FloorTops, FVector& Min, FVector& Max);
+	bool DrawKitRoof(const FIHBuildPieceView& Roof, const FIHBuildPieceView& Room, int32 TopFloor);
+	UStaticMesh* LoadKitMesh(const FString& MeshName);
+	UInstancedStaticMeshComponent* KitGroup(UStaticMesh* Mesh);
+	FBox AddKitInstance(UStaticMesh* Mesh, const FVector& ModuleSize, int32 QuarterTurns, const FVector& BoxMin,
+	                    const FVector& BoxMax, float BaseZ, bool bFitX, bool bFitY, float Wear, const FString& MeshName);
+	void AddOutline(const FLinearColor& Color, const FVector& Min, const FVector& Max, float Thickness);
 
 	UPROPERTY(VisibleAnywhere, Category = "ItsHistory") TObjectPtr<USceneComponent> Root;
 	UPROPERTY(VisibleAnywhere, Category = "ItsHistory") TObjectPtr<UStaticMeshComponent> Ghost;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> GhostMid;
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Groups;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> CubeMesh;
+	// One instanced component per kit mesh (KitGroupMeshes[i] draws in KitGroups[i]).
+	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> KitGroups;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMesh>> KitGroupMeshes;
+	// Every kit mesh asked for, by asset name; null = not imported (asked once).
+	UPROPERTY(Transient) TMap<FName, TObjectPtr<UStaticMesh>> KitMeshCache;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> BaseMaterial;
 	UPROPERTY(Transient) TObjectPtr<UIHBuildSubsystem> BuildOwner;
 	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> BuildInputContext;

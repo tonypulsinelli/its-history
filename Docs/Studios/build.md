@@ -14,10 +14,10 @@ what survives.
 
 | Path | What |
 |---|---|
-| `Libs/Build/` | `ihb::` library: catalog and rules (`Catalog.h`), lot plan and save text (`Plan.h`), check and apply one action (`Edit.h`), the time-skip and recognition (`History.h`) |
+| `Libs/Build/` | `ihb::` library: catalog and rules (`Catalog.h`), lot plan and save text (`Plan.h`), check and apply one action (`Edit.h`), the time-skip and recognition (`History.h`), townsfolk fixing up their homes (`Town.h`) |
 | `Libs/Build/Tools/BuildStory.cpp` | `its_history_build_story`: one soul builds onto 2 Church Lane and comes back twice; read it to judge the feature |
 | `Data/Build/catalog.csv` | every piece: footprint, cost, build days, permit, wear rate, keep chance, survivor, signature, kit module |
-| `Data/Build/rules.csv` | ages, lot coverage, storeys, permits, demolish and refund shares, lot price and kit discount, the time-skip chances |
+| `Data/Build/rules.csv` | ages, lot coverage, storeys, permits, demolish and refund shares, lot price and kit discount, the time-skip chances, town builders |
 
 Build and test: `cmake -S Libs/Build -B build/bld && cmake --build build/bld && ctest --test-dir build/bld`.
 The test prints `Build plan hash`; GCC, Clang and MSVC must print the same.
@@ -49,6 +49,56 @@ A player can buy an empty lot and build a whole new house on it (Apoth/TP, 16 De
 
 The library still never moves money: the sim charges `lotPrice` and the kit's cost.
 
+## Town builders
+
+The town changes around the player: townsfolk households renovate and extend
+their own homes over the years, so a later life finds the street different, and
+some of it is the player's past-life work, fixed up by someone else.
+
+Library (`Town.h`):
+
+- `townProject(plan, cat, rules, owner, seed)`: at most one project a year for the household
+  that lives in (and so owns) the building. `owner` is its eldest adult (soul `kNobody`, the
+  household's wealth). Nothing for children, teens, tenants or a household with no money.
+  Otherwise a project happens with `town_project_chance_bp` (800 = 8% a building a year) and
+  costs at most `town_project_max_cost_pct` (25%) of the household's wealth, whole units, permit
+  fee included. Choices use `rollBp`/`mix` only, no floats.
+- Need first: a remnant rebuilt (a pool outline becomes a pool again) or a structure or yard
+  piece below `town_worn_below_pct` (50%) restored, the most worn most likely. A worn roof the
+  town or a townsperson built gets a new roof style; a player's roof is only restored. Decor is
+  left alone. Otherwise `town_extension_share_bp` (1000 = 10%) of projects try an extra room
+  (ground or upper floor), and the rest a yard thing: porch or deck, pool, paving, fence or hedge,
+  garden bed, tree, outdoor furniture (category, then piece, then spot).
+- It never demolishes, never places a signature piece, and never replaces a player's piece:
+  a player's past-life work is only ever **restored** (`Action::restore(uid)`, new in `Edit.h`),
+  which keeps builder, soul and mark and sets `Piece::renovator`, so `recognise()` says
+  `restoredByOther`. Restore: a worn piece back to new for the worn share of its price, no permit;
+  a remnant rebuilt where it stood for its full price, build days and permit, if the spot is free.
+- Permits (decision): with `town_npc_permits` 1 (default) the town grants a townsperson's permit
+  by itself; the fee is part of the cost and the piece goes up at once (the household filed it
+  during the year). With 0 they never pick permit pieces.
+- `townProjectRolls(rules, seed)`: the first roll alone, so a caller can skip loading a plan.
+- `applyTownProject(plan, cat, rules, owner, project)`: all or nothing; `Verdict::cost` is the
+  whole bill (pieces plus one permit fee).
+
+Unreal (`IHBuildTownBuilders.cpp`): Sim/ can't depend on Libs/, so Build drives it, like ageing.
+
+- Once per in-game year (`HandleStepped` -> `StepTownBuilders`, `World::year()`; a long
+  fast-forward catches up at most 5 years): every building with an occupant household that isn't
+  the player's and isn't an empty lot rolls with a seed from the run seed, the year and the
+  building id. Only on a hit is the plan loaded (`PlanFor`: cached, else the sim's, else the
+  town's starting house, stored at once). The project is applied, the household charged,
+  `PushPlanToSim`, `OnPlanChanged`.
+- Once per gap year in `AgeThroughSkip` (in `OnTimeSkipResolved`, never during the skip worker),
+  before `ageThroughGap()`: the household living there at the end of the gap stands in for the
+  gap's owners (eldest adult at that year's age, today's wealth less what it spent in earlier gap
+  years). Not on a lot that fell and was rebuilt in the gap. Only plans the sim stores (or the
+  cache holds) are touched. The same household (eldest adult, wealth) is now the gap's
+  `OwnerSpan` instead of the unknown stranger, so it never tears out what it just built.
+- Money: the sim can't spend an NPC household's money yet. With `IHB_SIM_SPEND_HH` (below)
+  each project is charged and skipped if refused; until then projects are free (the 25% cap still
+  limits what they choose). The log says `Build: household N built porch on building M (30)`.
+
 ## What other studios need to do (cards on the board)
 
 | Card | Studio | Ask |
@@ -60,6 +110,7 @@ The library still never moves money: the sim charges `lotPrice` and the kit's co
 | COL-15 | UI | Build and buy panels: `availability()` greys catalog entries, `checkAction()` gives the cost tag, build days, permit fee and `refusalText()`. Echo amber for `recognise()` hits. |
 | BLD-03 | Slice + Build | `Game/Source/ItsHistoryBuild/`: cursor, ghost preview, place kit meshes per piece, under-construction scaffolding until `readyOn`. Built after the sim stores plans. |
 | COL-16 | Gameplay | When the player may enter build mode (time of day, needs), and how long building takes the player. |
+| BLD-07 | Sim | Town builders: `bool spendForHousehold(HouseholdId, double amount)` on `Simulation` (or `PlayerApi`): take `amount` from that household's wealth, false and nothing taken if it can't pay. Build calls it for townsfolk renovations (`IHB_SIM_SPEND_HH`). Later: owner history per building for the gap (who lived there which years) and a `World::rng` draw per year, so the gap's projects use the real owners. |
 
 ## Using it from Unreal
 
@@ -93,8 +144,10 @@ repo's `Data/` directly.
 **Who ages plans: Build.** `Sim/` can't depend on `Libs/`, so the sim only stores
 each plan's text. After a time-skip with years in it, the subsystem reads every
 stored plan, runs `ageThroughGap()` and writes it back (today with a seed hashed
-from run, life and building and one unknown owner per lived-in building; a sim
-`World::rng` draw and the real owners can be passed in later). A lot whose
+from run, life and building and one owner per lived-in building: the household
+living there now, or an unknown stranger; a sim `World::rng` draw and the real
+owners can be passed in later). Before ageing, the town builders run once per
+gap year (see "Town builders"). A lot whose
 `Building::generation` changed is aged through its fall first (survivors become
 remnants), then gets the town's new house; old pieces are kept as `Replaced`.
 
@@ -113,12 +166,15 @@ before the build and refused as `CantAfford` if `spendOnBuilding` says no:
 | `IHB_SIM_BUY_LOT` | `bool buyLot(BuildingId, double price)` (BLD-06: Build passes `ihb::lotPrice`; without it the sim charges its default) |
 | `IHB_SIM_MOVE_HOME` | `bool moveHome(BuildingId)` (BLD-06: Build checks `habitable()` first) |
 | `IHB_SIM_MARK_BUILT` | `void markBuilt(BuildingId)` (BLD-06: called each step for a habitable plan on an empty or ruined lot) |
+| `IHB_SIM_SPEND_HH` | `bool spendForHousehold(HouseholdId, double amount)` (town builders: a townsfolk household pays for its project; without it projects are free) |
 
 The subsystem talks to the sim only through those calls: it writes plans and
 spending to the sim once the SET and SPEND hooks exist, and otherwise reads
 `ih::Simulation` read-only, never held, and never during the time-skip (no plan
 is cached while the sim can't be read). Build mode closes when the player stops
 living (death, end of run, new run), and plans age only when a skip passed years.
+
+**Kit meshes in build mode (BLD-04, Unreal).** `AIHBuildPreview` draws each piece with World art's kit mesh from `/Game/ItsHistory/World/Kit/<name>`, one instanced component per mesh with Wear in custom data 0. The kit table (`Private/IHBuildKit.{h,cpp}`) is read once from `Data/World/kit.json` plus its `module_files`. The catalog's `kit_module` picks the module: the first of an `A+B` composite is the main mesh, the rest go at the same spot. Heights follow World's BuildingKit.md "Floors": the ground storey's walking level is the plinth top (40 cm; the plinth stands on grade, the 20 cm floor sits inside it 1 cm proud), each storey 300 above; walls, doors, windows, stairs and indoor furniture stand on the storey base, yard pieces and fences on grade. Wear goes in per-instance custom data 0 (the kit masters read `saturate(Wear + PerInstanceCustomData[0])`). `catalog_variant` picks the variant (`pool_small` → `SM_Pool_Small`). Remnants, and pieces at `ruin` or `empty_lot`, use `<id>_Remnant` / `<id>_<Size>Remnant` when it exists. Rotation 0 faces the street; edge pieces sit centred on their cell edge facing out; below-grade modules sit at grade minus `grade_z`. A mesh is scaled only if its footprint is off by more than 1 cm (logged once). A piece whose mesh isn't imported falls back to the coloured block, with one warning per mesh. Under construction shows a yellow scaffold frame; remnants (grey) and past-life work (echo amber) get a thin outline. `ih.build.kitmeshes 0` switches back to blocks only.
 
 **Empty lots (BLD-06).** `GetLotPrice`, `BuyLot`, `CheckHouseKit(Rooms, Storeys)`,
 `BuildHouseKit(Rooms, Storeys)` (one permit filing for the whole house, then all

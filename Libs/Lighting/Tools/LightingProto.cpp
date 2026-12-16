@@ -4,7 +4,8 @@
 //   --script                   the light script (4 seasons x every half hour, clear) as JSON for the look-dev page
 //   --calendar <days> [--seed N]  each played day's weather
 //   --shots                    LGT-01: the 12 shot hours (season, dawn/noon/dusk)
-//   --day <d> [--seed N]       one played day, hour by hour
+//   --day <d> [--seed N] [--sim-storm] [--sim-flood]
+//                              one played day, hour by hour (optionally under the sim's storm / flood)
 #include "ItsHistoryLighting/Lighting.h"
 
 #include <cstdio>
@@ -46,7 +47,10 @@ static void printState(const LightState& s, double clock, bool json) {
 int main(int argc, char** argv) {
   Config c = defaultConfig();
   uint64_t seed = 1;
+  bool simStorm = false, simFlood = false;
   for (int i = 1; i < argc; ++i) {
+    if (!std::strcmp(argv[i], "--sim-storm")) simStorm = true;
+    if (!std::strcmp(argv[i], "--sim-flood")) simFlood = true;
     if (!std::strcmp(argv[i], "--seed") && i + 1 < argc) seed = std::strtoull(argv[++i], nullptr, 10);
     if (!std::strcmp(argv[i], "--config") && i + 1 < argc) {
       std::ifstream f(argv[++i], std::ios::binary);
@@ -127,8 +131,12 @@ int main(int argc, char** argv) {
       Input in;
       in.worldSeed = seed;
       in.playedDay = std::atoll(argv[++i]);
+      in.simStorm = simStorm;
+      in.simFlood = simFlood;
       const DayWeather w = weatherForDay(c, seed, in.playedDay);
-      std::printf("played day %lld: %s, %s\n", (long long)in.playedDay, toString(w.season), toString(w.type));
+      std::printf("played day %lld: %s, %s%s%s\n", (long long)in.playedDay, toString(w.season), toString(w.type),
+                  simStorm ? (w.season == Season::Winter ? " -> sim storm (blizzard)" : " -> sim storm") : "",
+                  simFlood ? " + sim flood" : "");
       for (int k = 0; k < 48; ++k) {
         in.clockHour = c.dawnClockHour + k * 0.5;
         if (in.clockHour >= 24) in.clockHour -= 24;
@@ -138,6 +146,6 @@ int main(int argc, char** argv) {
     }
   }
   std::fprintf(stderr, "usage: its_history_lighting_proto [--config f] [--seed N] "
-                       "(--dump-config | --script | --shots | --calendar N | --day D)\n");
+                       "(--dump-config | --script | --shots | --calendar N | --day D [--sim-storm] [--sim-flood])\n");
   return 2;
 }

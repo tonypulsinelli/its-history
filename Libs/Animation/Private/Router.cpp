@@ -7,7 +7,12 @@ namespace ihanim {
 
 namespace {
 
-double clamp(double v, double lo, double hi) { return v < lo ? lo : (v > hi ? hi : v); }
+// NaN-safe: a NaN input gives lo, never NaN.
+double clamp(double v, double lo, double hi) { return !(v >= lo) ? lo : (v > hi ? hi : v); }
+
+// Used when the catalog has no moods loaded at all (Catalog::loadMoods insists on
+// 'neutral', but a catalog built without it must not crash resolve()).
+const MoodEntry kBareNeutral{"neutral", "", "", "", "", ""};
 
 int absi(int v) { return v < 0 ? -v : v; }
 
@@ -33,7 +38,11 @@ void push(std::vector<std::string>& v, const std::string& s) {
 }  // namespace
 
 HeightBand heightBandFor(Stage a, double heightA, Stage b, double heightB) {
-  bool aTaller = heightA >= heightB;
+  if (!(heightA == heightA)) heightA = 0;  // NaN: unknown height, stage decides
+  if (!(heightB == heightB)) heightB = 0;
+  // Equal heights: the younger stage is the shorter one, so the answer does not
+  // depend on argument order.
+  bool aTaller = heightA > heightB || (heightA == heightB && a >= b);
   Stage shortS = aTaller ? b : a, tallS = aTaller ? a : b;
   double tall = aTaller ? heightA : heightB, shortH = aTaller ? heightB : heightA;
   double ratio = shortH > 1 ? tall / shortH : 99.0;
@@ -56,24 +65,61 @@ static bool isRomance(const Row& r) {
   return false;
 }
 
+// Content rule for one person's stage: a minor never borrows an adult-only clip,
+// and romance rows never stretch to a stage they don't list.
+static bool allowedFor(const Row& r, Stage s) {
+  if (r.covers(s)) return true;
+  Stage clip = nearestCovered(r, s);
+  return !((s <= Stage::Teen && clip >= Stage::YoungAdult) || isRomance(r));
+}
+
+const char* toString(Role r) { return r == Role::Partner ? "b" : "a"; }
+
+Intent partnerIntent(const Intent& initiator, const Resolution& initiatorRes, const std::string& partnerMood,
+                     double partnerMoodIntensity) {
+  Intent p;
+  // A pair refused for the initiator is refused for both: empty verb resolves to nothing.
+  p.verb = initiatorRes.ok ? initiatorRes.row : std::string();
+  p.stage = initiator.partnerStage;
+  p.mood = partnerMood;
+  p.moodIntensity = partnerMoodIntensity;
+  p.hasPartner = true;
+  p.partnerStage = initiator.stage;
+  p.heightCm = initiator.partnerHeightCm;
+  p.partnerHeightCm = initiator.heightCm;
+  p.role = Role::Partner;
+  return p;
+}
+
 Resolution resolve(const Catalog& cat, const Intent& in) {
   Resolution r;
   const MoodEntry* mood = cat.mood(in.mood);
   if (!mood) { mood = cat.mood("neutral"); r.why += "unknown mood '" + in.mood + "' -> neutral; "; }
+  if (!mood) { mood = &kBareNeutral; r.why += "catalog has no neutral mood; "; }
+
+  // The partner plays exactly the initiator's row: no mood, alias or cane swap,
+  // or the two halves of the pair would come from different rows.
+  const Row* exact = in.role == Role::Partner ? cat.find(in.verb) : nullptr;
+  const bool partnerSide = exact && exact->sync != Sync::Solo;
 
   // Candidate rows, best first.
   std::vector<std::string> cands;
-  if (in.hasCane)
+  if (partnerSide) {
+    push(cands, in.verb);
+  } else {
+    if (in.role == Role::Partner) r.why += "partner role on a solo or unknown row -> initiator; ";
+    if (in.hasCane)
+      for (const Alias& a : cat.aliases())
+        if (a.verb == in.verb && a.stage == in.stage && a.needsCane) push(cands, a.row);
+    std::string moodSuffix = in.verb == "loco_walk" ? mood->walkSuffix
+                           : in.verb == "idle_stand" ? mood->idleSuffix
+                           : (mood->mood == "neutral" ? std::string() : mood->mood);
+    if (!moodSuffix.empty()) push(cands, in.verb + "_" + moodSuffix);
     for (const Alias& a : cat.aliases())
-      if (a.verb == in.verb && a.stage == in.stage && a.needsCane) push(cands, a.row);
-  std::string moodSuffix = in.verb == "loco_walk" ? mood->walkSuffix
-                         : in.verb == "idle_stand" ? mood->idleSuffix
-                         : (mood->mood == "neutral" ? std::string() : mood->mood);
-  if (!moodSuffix.empty()) push(cands, in.verb + "_" + moodSuffix);
-  for (const Alias& a : cat.aliases())
-    if (a.verb == in.verb && a.stage == in.stage && !a.needsCane) push(cands, a.row);
-  push(cands, in.verb);
-  push(cands, in.verb + "_neutral");
+      if (a.verb == in.verb && a.stage == in.stage && !a.needsCane) push(cands, a.row);
+    push(cands, in.verb);
+    push(cands, in.verb + "_neutral");
+  }
 
   const Row* pick = nullptr;
   for (const std::string& c : cands) {
@@ -88,10 +134,14 @@ Resolution resolve(const Catalog& cat, const Intent& in) {
 
   r.exactStage = pick->covers(in.stage);
   r.clipStage = r.exactStage ? in.stage : nearestCovered(*pick, in.stage);
-  // Content rule: a minor never borrows an adult-only clip, and romance rows
-  // never stretch to a stage they don't list.
-  if (!r.exactStage && ((in.stage <= Stage::Teen && r.clipStage >= Stage::YoungAdult) || isRomance(*pick))) {
+  // Content rule, for this person's stage and, with a partner, for the partner's:
+  // nobody plays a romance or adult-only row toward someone it isn't for.
+  if (!allowedFor(*pick, in.stage)) {
     r.why += std::string("refused: ") + pick->id + " is not for " + toString(in.stage);
+    return r;
+  }
+  if (in.hasPartner && !allowedFor(*pick, in.partnerStage)) {
+    r.why += std::string("refused: ") + pick->id + " is not for a " + toString(in.partnerStage) + " partner";
     return r;
   }
   r.ok = true;
@@ -99,6 +149,7 @@ Resolution resolve(const Catalog& cat, const Intent& in) {
   if (!r.exactStage) r.why += std::string("stage gap: ") + toString(in.stage) + " uses " + toString(r.clipStage) + "; ";
   r.layer = pick->layer;
   r.sync = pick->sync;
+  r.role = partnerSide ? Role::Partner : Role::Initiator;
   r.timeoutS = pick->durationS * 1.5;
 
   if (pick->sync != Sync::Solo && in.hasPartner) {
