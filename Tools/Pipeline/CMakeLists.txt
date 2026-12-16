@@ -19,3 +19,12 @@ add_test(NAME pipeline_package_summary
 # Shot diff: PNG decode (all filter types), SAME/CHANGED/MISSING/NEW/SIZE, heat maps.
 add_test(NAME pipeline_shotdiff
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/shotdiff.py --selftest)
+# Runner loop v2 (PIP-03) under PowerShell 7, with sh scripts standing in for .bat steps.
+# Skipped (with a note) where pwsh isn't installed; Slice's dry run on the PC is the Windows proof.
+find_program(PWSH_EXE pwsh PATHS /opt/pwsh /opt/microsoft/powershell/7)
+if(PWSH_EXE)
+  add_test(NAME pipeline_ih_loop
+           COMMAND ${PWSH_EXE} -NoProfile -File ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_ih_loop.ps1)
+else()
+  message(STATUS "pwsh not found: skipping pipeline_ih_loop (see Tools/Pipeline/README.md)")
+endif()
