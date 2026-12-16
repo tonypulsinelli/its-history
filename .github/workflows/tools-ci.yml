@@ -1,14 +1,15 @@
 # Checks the studios' Python tools and the data they generate.
 # Town: the town generator's unit tests, and towngen.py --check, which fails
-# if Data/Town/*.json is out of date with the generator.
+# if Data/Town/*.json is out of date with the generator. Runs on Sim/ changes
+# too, because Town's tests read the sim's address list.
 name: Tools CI
 
 on:
   pull_request:
-    paths: ['SourceArt/*/Tools/**', 'Data/Town/**', '.github/workflows/tools-ci.yml']
+    paths: ['SourceArt/*/Tools/**', 'Data/**', 'Sim/**', '.github/workflows/tools-ci.yml']
   push:
     branches: [main]
-    paths: ['SourceArt/*/Tools/**', 'Data/Town/**', '.github/workflows/tools-ci.yml']
+    paths: ['SourceArt/*/Tools/**', 'Data/**', 'Sim/**', '.github/workflows/tools-ci.yml']
   workflow_dispatch:
 
 permissions:

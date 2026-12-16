@@ -23,6 +23,8 @@ concurrency:
 jobs:
   build-test:
     name: ${{ matrix.name }}
+    needs: find-libs
+    if: needs.find-libs.outputs.sim == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -107,35 +109,71 @@ jobs:
           [ $ok -eq 1 ] && echo "All ${#files[@]} compilers agree."
           [ $ok -eq 1 ]
 
+  find-libs:
+    name: find libs and tools to test
+    runs-on: ubuntu-latest
+    outputs:
+      dirs: ${{ steps.find.outputs.dirs }}
+      sim: ${{ steps.find.outputs.sim }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: find
+        shell: bash
+        run: |
+          # Test only what a change can break, to save CI minutes:
+          # every lib/tool when the sim, shared build files or this workflow change
+          # (they all compile Sim/), on pushes to main, and on manual runs;
+          # otherwise only the libs/tools whose own folder changed. The sim jobs
+          # (3 compilers + determinism) run only when the sim or data can change.
+          shopt -s nullglob
+          all=(); for f in Libs/*/CMakeLists.txt Tools/*/CMakeLists.txt; do all+=("$(dirname "$f")"); done
+          pick=(); sim=false
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            pick=("${all[@]}"); sim=true
+          else
+            changed=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+            if echo "$changed" | grep -qE '^(Sim/|Runner/|Tests/|Config/|Data/|CMakeLists.txt|\.github/workflows/sim-ci.yml)'; then
+              pick=("${all[@]}"); sim=true
+            else
+              for d in "${all[@]}"; do
+                n=$(basename "$d")
+                if echo "$changed" | grep -qE "^($d/|Data/$n/)"; then pick+=("$d"); fi
+              done
+            fi
+          fi
+          json=$(printf '"%s",' "${pick[@]}"); json="[${json%,}]"
+          [ ${#pick[@]} -eq 0 ] && json='[]'
+          echo "dirs=$json" >> "$GITHUB_OUTPUT"
+          echo "sim=$sim" >> "$GITHUB_OUTPUT"
+          echo "Testing: ${pick[*]:-nothing}"
+
+  # One job per library or tool per compiler, so they run side by side
+  # instead of one long serial job per compiler.
   libs:
-    name: libs (${{ matrix.name }})
-    runs-on: ${{ matrix.os }}
+    name: ${{ matrix.dir }} (${{ matrix.compiler.name }})
+    needs: find-libs
+    if: needs.find-libs.outputs.dirs != '[]'
+    runs-on: ${{ matrix.compiler.os }}
     strategy:
       fail-fast: false
       matrix:
-        include:
+        dir: ${{ fromJSON(needs.find-libs.outputs.dirs) }}
+        compiler:
           - { name: gcc,   os: ubuntu-latest,  cxx: g++ }
           - { name: clang, os: ubuntu-latest,  cxx: clang++ }
           - { name: msvc,  os: windows-latest, cxx: '' }
     steps:
       - uses: actions/checkout@v4
-      - name: Build and test each library in Libs/ and tool in Tools/
+      - name: Build and test
         shell: bash
         run: |
-          shopt -s nullglob
-          libs=(Libs/*/CMakeLists.txt Tools/*/CMakeLists.txt)
-          if [ ${#libs[@]} -eq 0 ]; then echo "::notice::No studio libraries yet; skipping."; exit 0; fi
-          fail=0
-          for f in "${libs[@]}"; do
-            d=$(dirname "$f"); n=$(echo "$d" | tr / -); b="build-$n"
-            echo "::group::$n"
-            if [ -n "${{ matrix.cxx }}" ]; then
-              cmake -S "$d" -B "$b" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} || fail=1
-            else
-              cmake -S "$d" -B "$b" || fail=1
-            fi
-            cmake --build "$b" --config Release -j 4 || fail=1
-            ctest --test-dir "$b" -C Release --output-on-failure --no-tests=error || { echo "::error::$n: tests failed or none registered (add enable_testing() and add_test())"; fail=1; }
-            echo "::endgroup::"
-          done
-          exit $fail
+          d="${{ matrix.dir }}"; b="build-$(echo "$d" | tr / -)"
+          if [ -n "${{ matrix.compiler.cxx }}" ]; then
+            cmake -S "$d" -B "$b" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${{ matrix.compiler.cxx }}
+          else
+            cmake -S "$d" -B "$b"
+          fi
+          cmake --build "$b" --config Release -j 4
+          ctest --test-dir "$b" -C Release --output-on-failure --no-tests=error || { echo "::error::$d: tests failed or none registered (add enable_testing() and add_test())"; exit 1; }
