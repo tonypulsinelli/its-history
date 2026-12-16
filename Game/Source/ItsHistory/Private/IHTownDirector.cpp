@@ -1,4 +1,5 @@
 #include "IHTownDirector.h"
+#include "IHLightingAtmosphere.h"
 
 #include "ItsHistory.h"
 #include "IHBuildingActor.h"
@@ -995,9 +996,20 @@ void AIHTownDirector::UpdateLamps()
 	float Night = 0.f;
 	for (TActorIterator<AIHAtmosphere> It(GetWorld()); It; ++It) { Night = It->GetNightAlpha(); break; }
 	const float On = FMath::SmoothStep(0.2f, 0.7f, Night);
+	// Lighting's atmosphere (LGT-04) owns the lamp look when present: sodium colour and
+	// candela per lamp. Without it, the slice's own white 900 cd.
+	float Candela = On * 900.f;
+	FLinearColor LampColor = FLinearColor::White;
+	if (const AIHLightingAtmosphere* Lgt = AIHLightingAtmosphere::Get(this))
+	{
+		Candela = Lgt->GetLightState().StreetLightCandela;
+		LampColor = Lgt->GetLightState().StreetLightColor;
+	}
 	for (UPointLightComponent* L : Lamps)
 	{
-		if (L) L->SetIntensity(On * 900.f);
+		if (!L) continue;
+		L->SetIntensity(Candela);
+		L->SetLightColor(LampColor);
 	}
 	for (UStaticMeshComponent* G : LampGlobes)
 	{

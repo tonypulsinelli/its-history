@@ -65,7 +65,9 @@ A 34-year gap runs 20.1 s (lift 2.5, years 11.8, title 2.6, descent 3.2).
   `skip.loop`, `skip.nobody_left`, `skip.end`.
 - `OnSkipStarted(Kind)` once the plan exists, `OnSkipEnded`, and
   `OnDyingFrame(Alpha)` through the Dying beat.
-- `GetBuildingWear(Id, Wear)`, `SetReduceMotion(bool)`, `SkipAhead()`.
+- `GetBuildingWear(Id, Wear)`, `SetReduceMotion(bool)`, `SkipAhead()` (ignored during the pre-roll),
+  `SetHeadlineFilter(TFunction<bool(const FIHFactView&)>)` (C++ only; UI passes its content filters so
+  hidden headlines get neither a card nor a counter pause).
 - Console: `ih.cine.preview <gap> [loop|end]` plays the sequence over the
   living town without dying (changes nothing in the sim).
 

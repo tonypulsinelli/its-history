@@ -37,6 +37,10 @@ struct Whereabouts {
 // someone opens (small talk, gossip, a memory at a funeral), and the one they
 // addressed may answer next turn (Tuning chats replyShare). Nobody speaks two
 // turns running. Deterministic, a pure function of the day.
+// The funeral or wedding a gathering is for (same kind, place, overlapping
+// time), or nullptr.
+const TownEvent* eventOf(const Town& town, const Gathering& g);
+
 void planChats(TownDay& day, const Town& town, const Tuning& tuning);
 
 // The turn of gathering `g`'s conversation at `minute` (turn -1 when it has none).

@@ -37,6 +37,7 @@
 /SourceArt/Audio/                   @tonypulsinelli   # Audio
 /Libs/Audio/                        @tonypulsinelli   # Audio
 /Data/Audio/                        @tonypulsinelli   # Audio
+/Game/Source/ItsHistoryAudio/         @tonypulsinelli   # Audio (Slice registers it in uproject/Target.cs)
 
 /Game/Content/ItsHistory/NPC/       @tonypulsinelli   # NPC life
 /Game/Source/ItsHistoryNPC/         @tonypulsinelli   # NPC life (built with Slice)
