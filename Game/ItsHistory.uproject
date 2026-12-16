@@ -34,6 +34,16 @@
 			]
 		},
 		{
+			"Name": "ItsHistoryGameplay",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"ItsHistorySim"
+			]
+		},
+		{
 			"Name": "ItsHistoryNPC",
 			"Type": "Runtime",
 			"LoadingPhase": "Default",

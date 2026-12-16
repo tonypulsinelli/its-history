@@ -2,18 +2,30 @@
 
 #include "Algo/Reverse.h"
 #include "Blueprint/UserWidget.h"
+#include "CommonGameViewportClient.h"
+#include "CommonInputSettings.h"
+#include "ICommonInputModule.h"
+#include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/GameInstance.h"
+#include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "IHBuildingActor.h"
+#include "IHCharacter.h"
 #include "IHPlayerController.h"
+#include "IHTownDirector.h"
 #include "IHSettings.h"
 #include "IHSimSubsystem.h"
 #include "IhAccessibilitySettings.h"
 #include "IhActivatableScreen.h"
 #include "IhPrimaryLayout.h"
+#include "Widgets/CommonActivatableWidgetContainer.h"
 #include "IhScreens.h"
+#include "IhBuildBuyScreen.h"
 #include "IhUIConverters.h"
 #include "IhUISettings.h"
 #include "IhUITheme.h"
@@ -283,6 +295,11 @@ void UIhUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	{
 		Theme = Settings->Theme.LoadSynchronous();
 	}
+	if (!Theme)
+	{
+		// No DA_IH_UITheme yet: the code tokens, and fonts found by UIhUITheme::MakeFont.
+		Theme = NewObject<UIhUITheme>(this, TEXT("IhUITheme_CodeDefaults"), RF_Transient);
+	}
 
 	UIhAccessibilitySettings* Access = GetMutableDefault<UIhAccessibilitySettings>();
 	AccessibilityHandle = Access->OnChanged.AddUObject(this, &UIhUISubsystem::HandleAccessibilityChanged);
@@ -329,6 +346,7 @@ void UIhUISubsystem::BindSimDelegates()
 	S->OnVerbDone.AddUniqueDynamic(this, &UIhUISubsystem::HandleVerbDone);
 	S->OnSpeedChanged.AddUniqueDynamic(this, &UIhUISubsystem::HandleSpeedChanged);
 	S->OnTimeSkipResolved.AddUniqueDynamic(this, &UIhUISubsystem::HandleTimeSkipResolved);
+	S->OnBirthChoiceRequested.AddUniqueDynamic(this, &UIhUISubsystem::HandleBirthChoiceRequested);
 	SimReadyHandle = S->OnSimReadyNative.AddUObject(this, &UIhUISubsystem::HandleSimReady);
 #if IH_UI_USE_RAW_SIM
 	FactNativeHandle = S->OnFactNative.AddUObject(this, &UIhUISubsystem::HandleFactNative);
@@ -350,6 +368,7 @@ void UIhUISubsystem::UnbindSimDelegates()
 	S->OnVerbDone.RemoveAll(this);
 	S->OnSpeedChanged.RemoveAll(this);
 	S->OnTimeSkipResolved.RemoveAll(this);
+	S->OnBirthChoiceRequested.RemoveAll(this);
 	S->OnSimReadyNative.Remove(SimReadyHandle);
 	S->OnFactNative.Remove(FactNativeHandle);
 	SimReadyHandle.Reset();
@@ -595,6 +614,46 @@ void UIhUISubsystem::HandleTimeSkipResolved(const FIHTimeSkipView& Skip)
 	if (UIhTimeSkipScreen* Screen = Cast<UIhTimeSkipScreen>(GetOpenScreen(EIhScreen::TimeSkip)))
 	{
 		Screen->ShowTimeSkip(LastTimeSkip);
+	}
+}
+
+void UIhUISubsystem::HandleBirthChoiceRequested(const TArray<FIHBirthChoiceView>& Choices)
+{
+	// The time-skip card shows the choice. With no card to show it on (no
+	// layout, or auto screens off and nobody listening), fate decides so the
+	// game never waits on a question nobody can see.
+	UIhTimeSkipScreen* Screen = Cast<UIhTimeSkipScreen>(GetOpenScreen(EIhScreen::TimeSkip));
+	if (!Screen && UIhUISettings::Get()->bAutoScreens)
+	{
+		Screen = Cast<UIhTimeSkipScreen>(OpenScreen(EIhScreen::TimeSkip));
+	}
+	if (Screen)
+	{
+		Screen->ShowBirthChoices(Choices);
+	}
+	OnBirthChoice.Broadcast(Choices);
+	if (!Screen && !OnBirthChoice.IsBound() && SimSubsystem)
+	{
+		UE_LOG(LogItsHistoryUI, Warning, TEXT("Birth choice unlocked but no time-skip screen is up; leaving it to fate."));
+		SimSubsystem->ChooseBirth(-1);
+	}
+}
+
+TArray<FIHBirthChoiceView> UIhUISubsystem::GetBirthChoices() const
+{
+	return SimSubsystem ? SimSubsystem->GetBirthChoices() : TArray<FIHBirthChoiceView>();
+}
+
+bool UIhUISubsystem::IsAwaitingBirthChoice() const
+{
+	return SimSubsystem && SimSubsystem->IsAwaitingBirthChoice();
+}
+
+void UIhUISubsystem::ChooseBirth(int32 Index)
+{
+	if (SimSubsystem)
+	{
+		SimSubsystem->ChooseBirth(Index);
 	}
 }
 
@@ -1131,13 +1190,14 @@ void UIhUISubsystem::RebuildHud()
 	for (int32 i = 0; i < 6; ++i)
 	{
 		FIhNeedVM& N = H.Needs.AddDefaulted_GetRef();
-		N.Need = static_cast<EIhNeed>(i);
+		N.Need = static_cast<EIhUINeed>(i);
 		N.Label = NeedLabels[i];
 		N.Value = Needs[i];
 		N.bCritical = Needs[i] < 0.2f;
 		N.Tint = N.bCritical ? Pal.Danger : (Needs[i] < 0.45f ? Pal.Warning : Pal.Good);
-		H.bAnyNeedCritical |= N.bCritical;
+		H.bAnyNeedCritical |= N.bCritical && bHasNeeds;
 	}
+	H.bHasNeeds = bHasNeeds;
 	FIhKinInfo PlayerKin;
 	FIHPersonView Self;
 	const bool bHaveSelf = NearbyPeople.Num() > 0 && Life.Person >= 0 && SimSubsystem->GetPerson(Life.Person, Self);
@@ -1151,9 +1211,18 @@ void UIhUISubsystem::RebuildHud()
 		if (Id != Life.Person && SimSubsystem->GetPerson(Id, P) && P.bAlive)
 		{
 			const FIhPersonVM VM = MakePerson(P, Life, bHaveSelf ? &PlayerKin : nullptr);
+			if (VM.bHasEcho && !H.bEchoNearby)
+			{
+				H.EchoNote = VM.EchoNote; // the nearest echo speaks
+			}
 			H.bEchoNearby |= VM.bHasEcho;
 			H.Nearby.Add(VM);
 		}
+	}
+	if (!H.bEchoNearby && !NearbyPlaceEcho.IsEmpty())
+	{
+		H.bEchoNearby = true;
+		H.EchoNote = NearbyPlaceEcho;
 	}
 	H.Omens = OmenMeter;
 	H.bHasOmenToast = bOmenToast;
@@ -1296,6 +1365,7 @@ void UIhUISubsystem::RebuildPeople()
 	}
 	PeopleViewModel->SetCount(People.Num());
 	PeopleViewModel->SetPeople(People);
+	OnPeopleChanged.Broadcast();
 }
 
 void UIhUISubsystem::RefreshWheel()
@@ -1675,9 +1745,8 @@ void UIhUISubsystem::StartNewRun(EIHLifePreset LifeLength, int32 Seed)
 	{
 		return;
 	}
-	// UIHSettings::LifePreset is a public config property; this changes it for
-	// this session only (never saved). Slice: a SetLifePreset() would be nicer.
-	GetMutableDefault<UIHSettings>()->LifePreset = LifeLength;
+	// Session only (never saved to settings); StartNewRun keeps it.
+	SimSubsystem->SetLifePreset(LifeLength);
 	SimSubsystem->StartNewRun(Seed);
 }
 
@@ -1769,13 +1838,77 @@ void UIhUISubsystem::SetNeeds(float Hunger, float Energy, float Hygiene, float S
 	{
 		Needs[i] = FMath::Clamp(In[i], 0.f, 1.f);
 	}
+	bHasNeeds = true;
 	RebuildHud();
 }
 
 void UIhUISubsystem::SetNearbyPeople(const TArray<int32>& PersonIds)
 {
+	bNearbyExternal = true;
 	NearbyPeople = PersonIds;
 	RebuildHud();
+}
+
+void UIhUISubsystem::RefreshNearbyFromWorld()
+{
+	if (bNearbyExternal || !SimSubsystem || SimSubsystem->GetPhase() != EIHPhase::Living)
+	{
+		return;
+	}
+	const UGameInstance* GI = GetGameInstance();
+	UWorld* World = GI ? GI->GetWorld() : nullptr;
+	AIHTownDirector* Town = World ? AIHTownDirector::Get(World) : nullptr;
+	const AIHCharacter* Me = Town ? Town->GetPlayerCharacter() : nullptr;
+	if (!Me)
+	{
+		return;
+	}
+	const float Radius = UIhUISettings::Get()->NearbyRadiusCm;
+	const FVector Here = Me->GetActorLocation();
+	TArray<TPair<float, int32>> Found;
+	for (TActorIterator<AIHCharacter> It(World); It; ++It)
+	{
+		const AIHCharacter* C = *It;
+		if (C == Me || C->IsHidden() || C->GetSimId() < 0)
+		{
+			continue;
+		}
+		const float D = FVector::Dist2D(C->GetActorLocation(), Here);
+		if (D <= Radius)
+		{
+			Found.Emplace(D, C->GetSimId());
+		}
+	}
+	Found.Sort([](const TPair<float, int32>& A, const TPair<float, int32>& B)
+	{
+		return A.Key != B.Key ? A.Key < B.Key : A.Value < B.Value;
+	});
+	TArray<int32> Ids;
+	for (int32 i = 0; i < Found.Num() && Ids.Num() < 5; ++i)
+	{
+		Ids.Add(Found[i].Value);
+	}
+	// A roof a past self lived under, close by: the echo panel hums (player-only).
+	FText PlaceEcho;
+	for (const FIHBuildingView& B : SimSubsystem->GetBuildings())
+	{
+		if (!B.bPastLifeHome)
+		{
+			continue;
+		}
+		const AIHBuildingActor* Actor = Town->FindBuilding(B.Id);
+		if (Actor && FVector::Dist2D(Actor->GetActorLocation(), Here) <= Radius * 1.5f)
+		{
+			PlaceEcho = FText::Format(LOCTEXT("EchoPlace", "You lived at {0} once. Only you feel it."), ShownText(B.Name));
+			break;
+		}
+	}
+	if (Ids != NearbyPeople || !PlaceEcho.EqualTo(NearbyPlaceEcho))
+	{
+		NearbyPeople = MoveTemp(Ids);
+		NearbyPlaceEcho = PlaceEcho;
+		RebuildHud();
+	}
 }
 
 void UIhUISubsystem::AutoPauseForImportantEvent()
@@ -1963,15 +2096,23 @@ void UIhUISubsystem::EnsureLayout()
 	{
 		return; // already up for this player (a new map brings a new controller)
 	}
+	// WBP_PrimaryLayout wins when it exists; otherwise the native layout builds
+	// its four stacks in code, so the UI comes up with no assets at all.
+	TSubclassOf<UIhPrimaryLayout> LayoutClass = UIhPrimaryLayout::StaticClass();
 	const TSoftClassPtr<UIhPrimaryLayout>& Soft = UIhUISettings::Get()->PrimaryLayoutClass;
-	if (Soft.IsNull() || !FPackageName::DoesPackageExist(Soft.ToSoftObjectPath().GetLongPackageName()))
+	if (!Soft.IsNull() && FPackageName::DoesPackageExist(Soft.ToSoftObjectPath().GetLongPackageName()))
 	{
-		// Checked once per run: until WBP_PrimaryLayout exists, Slice's placeholder HUD stays up.
-		bLayoutUnavailable = true;
-		UE_LOG(LogItsHistoryUI, Log, TEXT("No UI layout at '%s' yet; the placeholder HUD stays up."), *Soft.ToString());
-		return;
+		if (UClass* Loaded = Soft.LoadSynchronous())
+		{
+			LayoutClass = Loaded;
+		}
 	}
-	CreatePrimaryLayout(PC, Soft.LoadSynchronous());
+	if (!CreatePrimaryLayout(PC, LayoutClass))
+	{
+		// Checked once per run: the placeholder HUD stays up.
+		bLayoutUnavailable = true;
+		UE_LOG(LogItsHistoryUI, Warning, TEXT("Could not create the UI layout (%s); the placeholder HUD stays up."), *GetNameSafe(LayoutClass));
+	}
 }
 
 UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, TSubclassOf<UIhPrimaryLayout> LayoutClass)
@@ -1984,22 +2125,53 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 	{
 		PrimaryLayout->RemoveFromParent();
 		OpenScreens.Reset();
+		ActiveScreens.Reset();
 	}
 	PrimaryLayout = CreateWidget<UIhPrimaryLayout>(Owner, LayoutClass);
 	if (!PrimaryLayout)
 	{
 		return nullptr;
 	}
+	if (!IsCommonUIInputRouted(this) && !bWarnedNoCommonViewport)
+	{
+		bWarnedNoCommonViewport = true;
+		UE_LOG(LogItsHistoryUI, Warning,
+			TEXT("The game viewport client is not UCommonGameViewportClient (DefaultEngine.ini GameViewportClientClassName): ")
+			TEXT("UI input routing falls back to SetInputMode and the UI's own Enhanced Input back action (Esc / gamepad B)."));
+	}
 	PrimaryLayout->AddToViewport();
+	UE_LOG(LogItsHistoryUI, Log, TEXT("UI layout up: %s (%s)."), *LayoutClass->GetName(),
+		LayoutClass->HasAnyClassFlags(CLASS_Native) ? TEXT("code-built") : TEXT("Widget Blueprint"));
 	InstallInput(Owner);
 	OpenScreen(EIhScreen::Hud);
 	RefreshAll();
+	ApplyFallbackInput();
 	return PrimaryLayout;
 }
 
 UIhPrimaryLayout* UIhUISubsystem::GetPrimaryLayout() const
 {
 	return PrimaryLayout;
+}
+
+TSubclassOf<UIhActivatableScreen> UIhUISubsystem::NativeScreenClass(EIhScreen Screen)
+{
+	switch (Screen)
+	{
+	case EIhScreen::Hud: return UIhHudScreen::StaticClass();
+	case EIhScreen::Wheel: return UIhWheelScreen::StaticClass();
+	case EIhScreen::Notebook: return UIhNotebookScreen::StaticClass();
+	case EIhScreen::LifeOverview: return UIhPeopleScreen::StaticClass();
+	case EIhScreen::Death: return UIhDeathScreen::StaticClass();
+	case EIhScreen::TimeSkip: return UIhTimeSkipScreen::StaticClass();
+	case EIhScreen::Rebirth: return UIhRebirthScreen::StaticClass();
+	case EIhScreen::Achievements: return UIhAchievementsScreen::StaticClass();
+	case EIhScreen::Settings: return UIhSettingsScreen::StaticClass();
+	case EIhScreen::Title: return UIhTitleScreen::StaticClass();
+	case EIhScreen::NewRun: return UIhNewRunScreen::StaticClass();
+	case EIhScreen::BuildBuy: return UIhBuildBuyScreen::StaticClass();
+	}
+	return nullptr;
 }
 
 TSubclassOf<UIhActivatableScreen> UIhUISubsystem::ScreenClass(EIhScreen Screen) const
@@ -2017,12 +2189,40 @@ TSubclassOf<UIhActivatableScreen> UIhUISubsystem::ScreenClass(EIhScreen Screen) 
 	case EIhScreen::Rebirth: Soft = &S->RebirthScreenClass; break;
 	case EIhScreen::Achievements: Soft = &S->AchievementsScreenClass; break;
 	case EIhScreen::Settings: Soft = &S->SettingsScreenClass; break;
+	case EIhScreen::Title: Soft = &S->TitleScreenClass; break;
+	case EIhScreen::NewRun: Soft = &S->NewRunScreenClass; break;
+	case EIhScreen::BuildBuy: Soft = &S->BuildBuyScreenClass; break;
 	}
-	if (!Soft || Soft->IsNull() || !FPackageName::DoesPackageExist(Soft->ToSoftObjectPath().GetLongPackageName()))
+	// The Widget Blueprint wins when it exists.
+	if (Soft && !Soft->IsNull() && FPackageName::DoesPackageExist(Soft->ToSoftObjectPath().GetLongPackageName()))
 	{
-		return nullptr;
+		if (UClass* Loaded = Soft->LoadSynchronous())
+		{
+			return Loaded;
+		}
 	}
-	return Soft->LoadSynchronous();
+	return NativeScreenClass(Screen);
+}
+
+bool UIhUISubsystem::ParseScreen(const FString& Name, EIhScreen& Out)
+{
+	static const TPair<const TCHAR*, EIhScreen> Names[] = {
+		{TEXT("hud"), EIhScreen::Hud}, {TEXT("wheel"), EIhScreen::Wheel}, {TEXT("notebook"), EIhScreen::Notebook},
+		{TEXT("people"), EIhScreen::LifeOverview}, {TEXT("lifeoverview"), EIhScreen::LifeOverview},
+		{TEXT("death"), EIhScreen::Death}, {TEXT("timeskip"), EIhScreen::TimeSkip}, {TEXT("rebirth"), EIhScreen::Rebirth},
+		{TEXT("achievements"), EIhScreen::Achievements}, {TEXT("settings"), EIhScreen::Settings},
+		{TEXT("title"), EIhScreen::Title}, {TEXT("newrun"), EIhScreen::NewRun},
+		{TEXT("buildbuy"), EIhScreen::BuildBuy}, {TEXT("build"), EIhScreen::BuildBuy}, {TEXT("buy"), EIhScreen::BuildBuy}};
+	const FString Key = Name.Replace(TEXT("_"), TEXT("")).Replace(TEXT("-"), TEXT(""));
+	for (const TPair<const TCHAR*, EIhScreen>& N : Names)
+	{
+		if (Key.Equals(N.Key, ESearchCase::IgnoreCase))
+		{
+			Out = N.Value;
+			return true;
+		}
+	}
+	return false;
 }
 
 UIhActivatableScreen* UIhUISubsystem::GetOpenScreen(EIhScreen Screen) const
@@ -2054,7 +2254,8 @@ UIhActivatableScreen* UIhUISubsystem::OpenScreen(EIhScreen Screen)
 	case EIhScreen::Hud: Layer = EIhUILayer::Game; break;
 	case EIhScreen::Wheel:
 	case EIhScreen::Notebook:
-	case EIhScreen::LifeOverview: Layer = EIhUILayer::GameMenu; break;
+	case EIhScreen::LifeOverview:
+	case EIhScreen::BuildBuy: Layer = EIhUILayer::GameMenu; break;
 	default: Layer = EIhUILayer::Menu; break;
 	}
 	UIhActivatableScreen* Widget = Cast<UIhActivatableScreen>(PrimaryLayout->PushScreen(Layer, Class));
@@ -2071,6 +2272,26 @@ void UIhUISubsystem::CloseScreen(EIhScreen Screen)
 	{
 		Open->DeactivateWidget();
 	}
+	// A screen covered by another on the same stack is inactive, so GetOpenScreen
+	// skips it; take it off its stack too, or the stack re-activates it (and a
+	// pausing screen such as Title pauses the new life) when the cover closes.
+	if (const TObjectPtr<UIhActivatableScreen>* Entry = OpenScreens.Find(Screen))
+	{
+		UIhActivatableScreen* W = Entry->Get();
+		UIhPrimaryLayout* Layout = W ? GetPrimaryLayout() : nullptr;
+		if (Layout)
+		{
+			for (EIhUILayer L : { EIhUILayer::Game, EIhUILayer::GameMenu, EIhUILayer::Menu, EIhUILayer::Modal })
+			{
+				UCommonActivatableWidgetStack* Stack = Layout->GetLayer(L);
+				if (Stack && Stack->GetWidgetList().Contains(W))
+				{
+					Stack->RemoveWidget(*W);
+					break;
+				}
+			}
+		}
+	}
 	OpenScreens.Remove(Screen);
 }
 
@@ -2083,6 +2304,140 @@ void UIhUISubsystem::ToggleScreen(EIhScreen Screen)
 	else
 	{
 		OpenScreen(Screen);
+	}
+}
+
+// --- input -----------------------------------------------------------------------------
+
+bool UIhUISubsystem::IsCommonUIInputRouted(const UObject* WorldContext)
+{
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	const UGameViewportClient* Viewport = World ? World->GetGameViewport() : nullptr;
+	if (!Viewport && GEngine)
+	{
+		Viewport = GEngine->GameViewport;
+	}
+	return Cast<UCommonGameViewportClient>(Viewport) != nullptr;
+}
+
+bool UIhUISubsystem::UsesCommonUIBack(const UObject* WorldContext)
+{
+	return IsCommonUIInputRouted(WorldContext) && !ICommonInputModule::GetSettings().GetDefaultBackAction().IsNull();
+}
+
+bool UIhUISubsystem::RequestBackOnTop()
+{
+	for (int32 i = ActiveScreens.Num() - 1; i >= 0; --i)
+	{
+		UIhActivatableScreen* S = ActiveScreens[i].Get();
+		if (S && S->IsActivated() && S->WantsBack())
+		{
+			return S->RequestBack();
+		}
+	}
+	return false;
+}
+
+void UIhUISubsystem::SetBackContext(APlayerController* PC, bool bOn)
+{
+	ULocalPlayer* LP = PC ? PC->GetLocalPlayer() : nullptr;
+	UEnhancedInputLocalPlayerSubsystem* EI = LP ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(LP) : nullptr;
+	if (EI && BackInputContext && bOn != bBackContextOn)
+	{
+		bBackContextOn = bOn;
+		if (bOn)
+		{
+			// One above the wheel's context, so Esc closes the Notebook before the wheel under it.
+			EI->AddMappingContext(BackInputContext, UIhUISettings::Get()->InputMappingPriority + 1);
+		}
+		else
+		{
+			EI->RemoveMappingContext(BackInputContext);
+		}
+	}
+}
+
+void UIhUISubsystem::NotifyScreenActive(UIhActivatableScreen* Screen, bool bActive)
+{
+	ActiveScreens.RemoveAll([Screen](const TWeakObjectPtr<UIhActivatableScreen>& S) { return !S.IsValid() || S.Get() == Screen; });
+	if (bActive && Screen)
+	{
+		ActiveScreens.Add(Screen);
+	}
+	ApplyFallbackInput();
+}
+
+void UIhUISubsystem::ApplyFallbackInput()
+{
+	ActiveScreens.RemoveAll([](const TWeakObjectPtr<UIhActivatableScreen>& S) { return !S.IsValid() || !S->IsActivated(); });
+	APlayerController* PC = InputOwner.IsValid() ? InputOwner.Get() : GetLocalController();
+	if (IsCommonUIInputRouted(this))
+	{
+		// CommonUI's action router applies each screen's GetDesiredInputConfig.
+		// Back is ours unless CommonInputSettings has a default back action.
+		bool bOurBack = false;
+		if (!UsesCommonUIBack(this))
+		{
+			for (const TWeakObjectPtr<UIhActivatableScreen>& W : ActiveScreens)
+			{
+				bOurBack |= W->WantsBack() && !W->IsA<UIhWheelScreen>();
+			}
+		}
+		if (PC && PC->IsLocalController())
+		{
+			SetBackContext(PC, bOurBack);
+		}
+		return;
+	}
+	if (!PC || !PC->IsLocalController())
+	{
+		return;
+	}
+	UIhActivatableScreen* Top = nullptr;
+	bool bBack = false;
+	for (int32 i = ActiveScreens.Num() - 1; i >= 0; --i)
+	{
+		UIhActivatableScreen* S = ActiveScreens[i].Get();
+		if (!Top && S->GetScreenInputMode() != EIhScreenInputMode::Game)
+		{
+			Top = S;
+		}
+		// The wheel has its own cancel (IMC_ItsHistoryUI_Wheel).
+		bBack |= S->WantsBack() && !S->IsA<UIhWheelScreen>();
+	}
+
+	// Menus: keyboard focus on the screen (its first button), mouse free, and
+	// unhandled keys still reach Enhanced Input (N, Tab, Esc). HUD only: the
+	// same mode Slice's controller sets (GameAndUI, focus on the viewport).
+	// GameOnly is not used for the HUD: it captures the mouse on click, which
+	// would stop clicks reaching the HUD's buttons and the town's people.
+	FInputModeGameAndUI Mode;
+	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+	Mode.SetHideCursorDuringCapture(false);
+	if (Top)
+	{
+		UWidget* FocusTarget = Top->GetDesiredFocusTarget();
+		TSharedPtr<SWidget> FocusWidget = FocusTarget ? FocusTarget->GetCachedWidget() : Top->GetCachedWidget();
+		if (FocusWidget.IsValid())
+		{
+			Mode.SetWidgetToFocus(FocusWidget);
+		}
+	}
+	PC->SetInputMode(Mode);
+	PC->SetShowMouseCursor(true);
+
+	SetBackContext(PC, bBack);
+}
+
+void UIhUISubsystem::OnBackAction(const FInputActionValue& /*Value*/)
+{
+	for (int32 i = ActiveScreens.Num() - 1; i >= 0; --i)
+	{
+		UIhActivatableScreen* S = ActiveScreens[i].Get();
+		if (S && S->WantsBack() && !S->IsA<UIhWheelScreen>() && S->RequestBack())
+		{
+			return;
+		}
 	}
 }
 
@@ -2126,8 +2481,17 @@ void UIhUISubsystem::InstallInput(APlayerController* Owner)
 	UInputAction* Cancel = MakeAction(TEXT("IA_UI_WheelCancel"), EInputActionValueType::Boolean);
 	WheelInputContext->MapKey(Cancel, EKeys::Gamepad_FaceButton_Right);
 	WheelInputContext->MapKey(Cancel, EKeys::Escape);
+	WheelInputContext->MapKey(Cancel, EKeys::RightMouseButton);
 	UInputAction* Stick = MakeAction(TEXT("IA_UI_WheelStick"), EInputActionValueType::Axis2D);
 	WheelInputContext->MapKey(Stick, EKeys::Gamepad_Left2D);
+
+	// Only without CommonGameViewportClient, while a closable screen is up:
+	// Esc / gamepad B closes the top one (CommonUI's back action otherwise).
+	BackInputContext = NewObject<UInputMappingContext>(this, TEXT("IMC_ItsHistoryUI_Back"));
+	UInputAction* Back = MakeAction(TEXT("IA_UI_Back"), EInputActionValueType::Boolean);
+	BackInputContext->MapKey(Back, EKeys::Escape);
+	BackInputContext->MapKey(Back, EKeys::Gamepad_FaceButton_Right);
+	bBackContextOn = false;
 
 	UIInput = NewObject<UEnhancedInputComponent>(Owner, TEXT("IhUIInput"));
 	UIInput->RegisterComponent();
@@ -2137,6 +2501,7 @@ void UIhUISubsystem::InstallInput(APlayerController* Owner)
 	UIInput->BindAction(Cancel, ETriggerEvent::Started, this, &UIhUISubsystem::OnWheelCancelAction);
 	UIInput->BindAction(Stick, ETriggerEvent::Triggered, this, &UIhUISubsystem::OnWheelStickAction);
 	UIInput->BindAction(Stick, ETriggerEvent::Completed, this, &UIhUISubsystem::OnWheelStickAction);
+	UIInput->BindAction(Back, ETriggerEvent::Started, this, &UIhUISubsystem::OnBackAction);
 	Owner->PushInputComponent(UIInput);
 
 	EI->AddMappingContext(InputContext, UIhUISettings::Get()->InputMappingPriority);
@@ -2169,13 +2534,12 @@ void UIhUISubsystem::RemoveInput()
 		ULocalPlayer* LP = PC->GetLocalPlayer();
 		if (UEnhancedInputLocalPlayerSubsystem* EI = LP ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(LP) : nullptr)
 		{
-			if (InputContext)
+			for (UInputMappingContext* Context : {InputContext.Get(), WheelInputContext.Get(), BackInputContext.Get()})
 			{
-				EI->RemoveMappingContext(InputContext);
-			}
-			if (WheelInputContext)
-			{
-				EI->RemoveMappingContext(WheelInputContext);
+				if (Context)
+				{
+					EI->RemoveMappingContext(Context);
+				}
 			}
 		}
 		if (UIInput)
@@ -2187,6 +2551,8 @@ void UIhUISubsystem::RemoveInput()
 	UIInput = nullptr;
 	InputContext = nullptr;
 	WheelInputContext = nullptr;
+	BackInputContext = nullptr;
+	bBackContextOn = false;
 	InputActions.Reset();
 	InputOwner.Reset();
 }
@@ -2228,6 +2594,171 @@ void UIhUISubsystem::OnWheelStickAction(const FInputActionValue& Value)
 	if (UIhWheelScreen* Wheel = Cast<UIhWheelScreen>(GetOpenScreen(EIhScreen::Wheel)))
 	{
 		Wheel->SetStick(Value.Get<FVector2D>());
+	}
+}
+
+// --- staging (console: ih.ui.open / ih.ui.shot) ----------------------------------------
+
+UIhActivatableScreen* UIhUISubsystem::StageScreen(EIhScreen Screen)
+{
+	using namespace IhUISubsystemImpl;
+	if (!SimSubsystem)
+	{
+		return nullptr;
+	}
+	EnsureLayout();
+	const FIHLifeView Life = SimSubsystem->GetPlayerLife();
+	const FIHDate Date = SimSubsystem->GetDate();
+	switch (Screen)
+	{
+	case EIhScreen::Wheel:
+	{
+		if (!SimSubsystem->GetFocus().IsSet())
+		{
+			// Focus the nearest person (or anyone this life knows) so the wheel has someone.
+			RefreshNearbyFromWorld();
+			int32 Target = NearbyPeople.Num() > 0 ? NearbyPeople[0] : INDEX_NONE;
+			if (Target == INDEX_NONE)
+			{
+				for (int32 Id : SimSubsystem->GetLivingPeople())
+				{
+					FIHPersonView P;
+					if (Id != Life.Person && SimSubsystem->GetPerson(Id, P) && P.Familiarity > 0.05f)
+					{
+						Target = Id;
+						break;
+					}
+				}
+			}
+			if (Target != INDEX_NONE)
+			{
+				FIHFocus F;
+				F.Kind = EIHFocusKind::Person;
+				F.Id = Target;
+				SimSubsystem->SetFocus(F); // opens the wheel through HandleFocusChanged
+			}
+		}
+		RefreshWheel();
+		return OpenScreen(EIhScreen::Wheel);
+	}
+	case EIhScreen::Death:
+	{
+		FIhDeathVM D = LastDeath;
+		if (!D.bValid)
+		{
+			// A preview of this life's card (nobody has died yet).
+			D.bValid = true;
+			D.PersonId = Life.Person;
+			D.Name = FText::FromString(Life.Name);
+			D.LifeNumber = Life.LifeNumber;
+			D.BirthYear = Life.BirthYear;
+			D.DeathYear = Date.Year;
+			D.Age = FMath::FloorToInt(Life.AgeYears);
+			D.BirthYearLabel = Life.BirthYearLabel.IsEmpty() ? YearText(Life.BirthYear) : FText::FromString(Life.BirthYearLabel);
+			D.DeathYearLabel = YearLabelOf(Date);
+			D.Cause = LOCTEXT("PreviewCause", "Still living. This is how the card will look.");
+			D.Epitaph = LOCTEXT("PreviewEpitaph", "“Not yet.”");
+			FIHBuildingView Home;
+			D.bHadHome = Life.Home >= 0 && SimSubsystem->GetBuilding(Life.Home, Home);
+			if (D.bHadHome)
+			{
+				D.HouseName = ShownText(Home.Name);
+				D.HouseStage = BuildingStageLabel(Home.Stage);
+				D.bHouseStanding = Home.Stage != EIHBuildingStage::EmptyLot;
+			}
+			D.ChildrenTotal = Life.Children;
+		}
+		UIhDeathScreen* S = Cast<UIhDeathScreen>(OpenScreen(EIhScreen::Death));
+		if (S)
+		{
+			S->ShowDeath(D);
+		}
+		return S;
+	}
+	case EIhScreen::TimeSkip:
+	{
+		FIhTimeSkipVM T = LastTimeSkip;
+		if (!T.bValid)
+		{
+			T.bValid = true;
+			T.Title = LOCTEXT("PreviewSkipTitle", "The years ahead");
+			T.StartYear = Date.Year;
+			T.EndYear = 0;
+			T.PopulationBefore = T.PopulationAfter = Life.Population;
+			for (const FIHFactView& F : SimSubsystem->GetRecentFacts(8, false))
+			{
+				if (IsConception(F) || IsOmen(F) || IsMetaFact(F) || T.Headlines.Num() >= 3)
+				{
+					continue;
+				}
+				FIhHeadlineVM& H = T.Headlines.AddDefaulted_GetRef();
+				H.FactId = F.Id;
+				H.Year = F.Year;
+				H.Text = ShownText(F.Text, INDEX_NONE, F.Year);
+			}
+		}
+		UIhTimeSkipScreen* S = Cast<UIhTimeSkipScreen>(OpenScreen(EIhScreen::TimeSkip));
+		if (S)
+		{
+			S->ShowTimeSkip(T);
+			if (SimSubsystem->IsAwaitingBirthChoice())
+			{
+				S->ShowBirthChoices(SimSubsystem->GetBirthChoices());
+			}
+		}
+		return S;
+	}
+	case EIhScreen::Rebirth:
+	{
+		FIhRebirthVM R = LastRebirth;
+		if (!R.bValid)
+		{
+			R.bValid = true;
+			R.PersonId = Life.Person;
+			R.Name = FText::FromString(Life.Name);
+			R.BirthYear = Life.BirthYear;
+			R.BirthDate = Life.BirthYearLabel.IsEmpty() ? YearText(Life.BirthYear) : FText::FromString(Life.BirthYearLabel);
+			R.LifeNumber = Life.LifeNumber;
+			R.GapTitle = YearsLater(SimSubsystem->GetCurrentLifeGapYears());
+			FIHPersonView Self;
+			if (Life.Person >= 0 && SimSubsystem->GetPerson(Life.Person, Self))
+			{
+				FIHPersonView Parent;
+				if (Self.Mother >= 0 && SimSubsystem->GetPerson(Self.Mother, Parent))
+				{
+					R.MotherName = FText::FromString(Parent.FullName());
+				}
+				if (Self.Father >= 0 && SimSubsystem->GetPerson(Self.Father, Parent))
+				{
+					R.FatherName = FText::FromString(Parent.FullName());
+				}
+			}
+			FIHBuildingView Home;
+			if (Life.Home >= 0 && SimSubsystem->GetBuilding(Life.Home, Home))
+			{
+				R.HouseName = ShownText(Home.Name);
+			}
+		}
+		UIhRebirthScreen* S = Cast<UIhRebirthScreen>(OpenScreen(EIhScreen::Rebirth));
+		if (S)
+		{
+			S->ShowRebirth(R);
+		}
+		return S;
+	}
+	case EIhScreen::BuildBuy:
+	{
+		// Until the sim stores plans (BLD-05): the town's house with a past
+		// life's pieces, a hovered pool and a selected signed step.
+		UIhBuildBuyScreen* S = Cast<UIhBuildBuyScreen>(OpenScreen(EIhScreen::BuildBuy));
+		if (S && !S->HasBuildContext())
+		{
+			S->StagePreview();
+		}
+		return S;
+	}
+	default:
+		return OpenScreen(Screen);
 	}
 }
 

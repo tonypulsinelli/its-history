@@ -533,7 +533,8 @@ class Gen:
             self.street_lots[(key, parity)] = [l for l, _ in houses_only]
             self.lots.extend(l for l, _ in items)
 
-        # Which addresses the sim actually uses (mirrors Life.cpp + Town.cpp).
+        # Which lots are the sim's houses. The sim reads these from lots.json (SIM-14); the names
+        # keep the ones it used before (and its built-in fallback).
         sim_names = self.sim_house_names(houses, max_houses)
         by_addr = {l["address"]: l for l in self.lots}
         self.missing = []

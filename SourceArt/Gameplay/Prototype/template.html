@@ -136,7 +136,7 @@ footer{max-width:1240px;margin:auto;padding:0 max(4vw,16px) 28px;color:var(--sof
     </div>
   </aside>
 </main>
-<footer>Prototype for <i>It's History</i>, a game by Apoth/TP. Gameplay rules and numbers come from Data/Gameplay/gameplay.json in the repo; beat cards are sample text until Narrative writes the real decks. Deadly dares roll in this page only; in the game the sim rolls.</footer>
+<footer>Prototype for <i>It's History</i>, a game by Apoth/TP. Gameplay rules and numbers come from Data/Gameplay/gameplay.json in the repo; beat cards come from Narrative's Data/Narrative/beats.json. Deadly dares roll in this page only; in the game the sim rolls.</footer>
 <div class="overlay" id="ov"><div class="dialog" id="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgT"></div></div>
 <script>
 {
@@ -149,18 +149,28 @@ const SPEEDS = ['Paused','Normal','Fast','Ultra'];
 const SEASONS = ['Spring','Summer','Autumn','Winter'];
 const PLACES = {home:220, school:560, work:860, diner:1120, park:1360, cemetery:1520, anywhere:null};
 const WHO = {9:{stage:'child',school:true,job:null,label:'Child, age 9'},15:{stage:'adolescent',school:true,job:null,label:'Teen, age 15'},34:{stage:'adult',school:false,job:'Clinic',label:'Adult, age 34'},72:{stage:'elder',school:false,job:null,label:'Elder, age 72'}};
-const BEATS = {
-  school:[
-    {t:'A test you did not study for',c:[['Bluff through it',-0.04,'embarrassed'],['Ask to sit it next week',0.0,''],['Copy from your neighbour',0.06,'']]},
-    {t:'Someone broke the window. The teacher asks who.',c:[['Own up, it was you',0.02,'proud'],['Say nothing',0,''],['Blame the new kid',0.03,'embarrassed']]},
-    {t:'Your great-grandfather’s name is carved in this desk',c:[['Trace it with your finger',0,'uncanny'],['Carve yours beside it',-0.02,'proud']]}],
-  work:[
-    {t:'A coworker takes credit for your idea',c:[['Let it go',0,''],['Correct them in front of the boss',0.05,'proud'],['Have a word afterwards',0.02,'']]},
-    {t:'A double shift is up for grabs',c:[['Take it',0.07,''],['Go home on time',0,'well_rested']]},
-    {t:'An old patient says you remind her of someone long gone',c:[['Ask who',0,'uncanny'],['Smile and move on',0.01,'']]}]
+// Narrative's beats.json (Data/Narrative), baked in by build.py; null = not in this tree yet.
+const BOOK = __BEATS__;
+const SAMPLE_BEATS = {
+  School:[{id:'s1',text:'A test you did not study for',choices:[{label:'Bluff through it',performance:-0.04,moodlet:'embarrassed',result:'It shows.'},{label:'Ask to sit it next week',performance:0,moodlet:'',result:'Granted, with a look.'}]}],
+  Clinic:[{id:'w1',text:'A double shift is up for grabs',choices:[{label:'Take it',performance:0.07,moodlet:'',result:'Long night.'},{label:'Go home on time',performance:0,moodlet:'well_rested',result:'You sleep well.'}]}]
 };
-// Placeholder: the sim's health.playerRiskDeathChance (0.2). In the game the sim rolls.
-const DEADLY_CHANCE = 0.2;
+// The sim's chance for a plain risk: riskDeathChance(plainRiskDanger 0.6) =
+// deathChanceAtFullDanger 0.25 x 0.6^3, about 5.4%. In the game the sim rolls.
+const DEADLY_CHANCE = 0.054;
+// Follows Libs/Gameplay Beats.cpp (simplified: its own hash, first life only): one card a school or work day, never the same within N played days.
+function hash01(seed,day,tag){let h=2166136261>>>0;const s=seed+':'+day+':'+tag;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0;}h^=h>>>13;h=Math.imul(h,0x5bd1e995)>>>0;h^=h>>>15;return (h>>>0)/4294967296;}
+function deckFor(name){if(BOOK){const d=BOOK.decks.find(x=>x.deck===name);return d?d.cards:null;}return SAMPLE_BEATS[name]||null;}
+function dealBeat(deckName){
+  const cards=deckFor(deckName);if(!cards)return null;const school=deckName==='School';
+  const fits=c=>(!school||!c.stage||c.stage===S.stage)&&(school||((!c.minLevel||S.level>=c.minLevel)&&(!c.maxLevel||S.level<=c.maxLevel)))&&!c.pastLife;
+  const last=id=>{let l=-1;for(const e of S.dealt)if(e[0]===id&&e[1]>l)l=e[1];return l;};
+  const all=cards.filter(fits);if(!all.length)return null;
+  const freshC=all.filter(c=>{const l=last(c.id);return l<0||S.day-l>=CFG.career.beatNoRepeatPlayedDays;});
+  if(!freshC.length)return all.reduce((a,c)=>last(c.id)<last(a.id)?c:a);
+  return freshC[Math.min(freshC.length-1,Math.floor(hash01(7,S.day,'beat')*freshC.length))];
+}
+function dareLabel(d){const p=BOOK&&BOOK.darePlaces.find(x=>x.place===d.place);return p&&p.labelOverride?p.labelOverride:d.label;}
 const SAMPLE_PEOPLE = ['Mara','Dev','Ruth','Calvin','Inez'];
 
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -178,7 +188,7 @@ function fresh(age, keep){
   const base = {age, stage:w.stage, school:w.school, job:w.job, day:keep?keep.day+1:136, hour:0,
     needs:keep?keep.needs:{hunger:.6,energy:.8,hygiene:.6,social:.6,fun:.6,purpose:.6},
     lets:keep?keep.lets:[], queue:[], cur:null, autopilot:keep?keep.autopilot:true, req:1, override:false,
-    calm:0, stanceId:null, beatDone:false, beatAt:null, beatDelta:0, dareUsed:0, loop:false,
+    calm:0, stanceId:null, beatDone:false, dealt:keep?keep.dealt:[], beatAt:null, beatDelta:0, dareUsed:0, loop:false,
     health:keep?keep.health:0, habits:keep?keep.habits:[], band:[0,0,0,0,0], real:0, x:PLACES.home,
     level:keep?keep.level:1, good:keep?keep.good:0, poor:keep?keep.poor:0, ended:false, dead:false, log:[]};
   return base;
@@ -304,9 +314,11 @@ function openStance(o){
   });
 }
 function openBeat(o){
-  const deck=BEATS[o.kind==='school'?'school':'work'];const b=deck[S.day%deck.length];
-  show(`<h2 id="dlgT">${b.t}</h2><div class="choices">${b.c.map((c,i)=>`<button data-i="${i}"><b>${c[0]}</b></button>`).join('')}</div><p class="note">Sample beat. Narrative writes the real decks.</p>`,()=>{
-    dlg.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>{const c=b.c[+x.dataset.i];S.beatDelta=c[1];if(c[2])addLet(c[2]);S.beatDone=true;S.override=false;S.log.push('Beat: '+c[0]);hide();});
+  const b=dealBeat(o.kind==='school'?'School':S.job);
+  if(!b){S.beatDone=true;return;}
+  S.dealt.push([b.id,S.day]);
+  show(`<h2 id="dlgT">${b.text}</h2><div class="choices">${b.choices.map((c,i)=>`<button data-i="${i}"><b>${c.label}</b></button>`).join('')}</div>${BOOK?'':'<p class="note">Sample beat: Narrative\'s beats.json is not in this build.</p>'}`,()=>{
+    dlg.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>{const c=b.choices[+x.dataset.i];S.beatDelta=c.performance;if(c.moodlet)addLet(c.moodlet);S.beatDone=true;S.override=false;S.log.push('Beat: '+c.label);hide();if(c.result)toast(c.result);});
   });
 }
 function openDare(){
@@ -314,12 +326,12 @@ function openDare(){
   const tierMin={thrill:CFG.dare.thrillMinAge,reckless:CFG.dare.recklessMinAge,deadly:CFG.dare.deadlyMinAge};
   const rows=CFG.dares.map(d=>{let why='';if(d.tier==='reckless')why='Not in this build: the sim needs a per-dare danger first.';else if(age<tierMin[d.tier])why='Too young.';else if(S.dareUsed>=CFG.dare.perPlayedDay)why='Enough for one day.';
     const risk=d.tier==='thrill'?'Scrapes only, never death':d.tier==='reckless'?'Death chance '+Math.round(CFG.dare.recklessDeathChance*100)+'%':'<span class="danger">Death chance '+Math.round(DEADLY_CHANCE*100)+'%</span>';
-    return `<button data-d="${d.id}" ${why?'disabled':''}><b>${d.label}</b><small>${d.tier[0].toUpperCase()+d.tier.slice(1)}. ${risk}. ${why}</small></button>`;}).join('');
+    return `<button data-d="${d.id}" ${why?'disabled':''}><b>${dareLabel(d)}</b><small>${d.tier[0].toUpperCase()+d.tier.slice(1)}. ${risk}. ${why}</small></button>`;}).join('');
   show(`<h2 id="dlgT">Try a dare</h2><p>Dares bring Fun and respect. The danger is shown before you commit; a death from a dare is an accident.</p><div class="choices">${rows}</div><button id="cx">Not today</button>`,()=>{
     dlg.querySelector('#cx').onclick=hide;
     dlg.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{const d=CFG.dares.find(z=>z.id===x.dataset.d);S.dareUsed++;S.needs.fun=clamp(S.needs.fun+d.fun,0,1);
       if(d.tier==='thrill'){if(Math.random()<CFG.dare.thrillHurtChance){addLet('hurt');toast('A scrape. Worth it?');}else{addLet('thrilled');toast('You made it. Thrilled.');}hide();}
-      else{if(Math.random()<DEADLY_CHANCE){S.dead=true;hide();endDay('It went wrong at '+d.label.toLowerCase().replace(/^climb |^walk /,'')+'. The life ends here, as an accident.');}else{addLet('thrilled');addLet('proud');toast('You made it. People will talk about this.');hide();}}
+      else{if(Math.random()<DEADLY_CHANCE){S.dead=true;hide();endDay('It went wrong: '+dareLabel(d).toLowerCase()+'. The life ends here, as an accident.');}else{addLet('thrilled');addLet('proud');toast('You made it. People will talk about this.');hide();}}
       S.calm=0;});
   });
 }

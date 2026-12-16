@@ -1,0 +1,1076 @@
+// IT'S HISTORY - a game by Apoth/TP. Gameplay studio (GPL-03).
+#include "IHGameplaySubsystem.h"
+
+#include "IHSimSubsystem.h"
+#include "ItsHistorySim.h"
+#include "Engine/GameInstance.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
+THIRD_PARTY_INCLUDES_START
+#include "ItsHistoryGameplay/Gameplay.h"
+#include "ItsHistory/Simulation.h"
+THIRD_PARTY_INCLUDES_END
+
+#include <string>
+#include <vector>
+
+#ifndef IHG_SIM_LIFESTYLE
+#define IHG_SIM_LIFESTYLE 0
+#endif
+#ifndef IHG_SIM_EDUCATION_EFFORT
+#define IHG_SIM_EDUCATION_EFFORT 0
+#endif
+#ifndef IHG_SIM_WORK_PERFORMANCE
+#define IHG_SIM_WORK_PERFORMANCE 0
+#endif
+#ifndef IHG_SIM_UNBORN
+#define IHG_SIM_UNBORN 0
+#endif
+#ifndef IHG_SIM_CAREER_LEVEL
+#define IHG_SIM_CAREER_LEVEL 0
+#endif
+#ifndef IHG_SIM_RISK_COOLDOWN
+#define IHG_SIM_RISK_COOLDOWN 0
+#endif
+#ifndef IHG_SLICE_PACE_SCALE
+#define IHG_SLICE_PACE_SCALE 0
+#endif
+
+// Everything from Libs/Gameplay, kept out of the header.
+struct FIHGameplayState
+{
+	ihg::GameplayConfig Cfg = ihg::defaultGameplayConfig();
+	ihg::Needs Needs;
+	ihg::ActionQueue Queue;
+	ihg::HealthState Health;
+	ihg::CareerState Career;
+	const ihg::ActivityDef* Act = nullptr;
+	double ActLeft = 0.0;
+	bool bActAuto = false;
+	ihg::Stance Stance = ihg::Stance::HeadDown;
+	bool bStanceChosen = false;
+	bool bHadObligation = false;
+	double DoorMod = 0.0;
+	double Beat = 0.0;
+	ihg::Obligation Ob;
+	std::vector<int64_t> DueDays;
+	uint64_t Seed = 0;
+	ihg::Stage Stage = ihg::Stage::Infant;
+	double Age = 0.0;
+	bool bEnrolled = false;
+	bool bEmployed = false;
+	std::string Workplace;
+	int32 SimDay = 0;
+	// Narrative's cards (kept across lives) and this life's deal history.
+	ihg::BeatBook Book;
+	ihg::BeatHistory Dealt;
+	const ihg::BeatCard* Card = nullptr;
+	int32 LifeNumber = 1;
+	std::vector<std::string> FiredOnce; // first_* milestones already shown this life
+};
+
+namespace
+{
+	FString ToF(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+	std::string ToS(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
+	FName ToN(const std::string& S) { return FName(*ToF(S)); }
+
+	ihg::Activity ToKind(EIHActivityKind K) { return ihg::Activity(uint8(K)); }
+
+	// Clock-face hour reached `Hours` after `From`, on 0..24.
+	float AddHours(float From, double Hours)
+	{
+		double H = FMath::Fmod(double(From) + Hours, 24.0); // Fmod keeps the sign: wrap negatives
+		if (H < 0.0) H += 24.0;
+		return float(H);
+	}
+
+	// Played hours from clock hour A forward to B (0..24).
+	double HoursForward(float A, float B)
+	{
+		double D = double(B) - double(A);
+		while (D < 0.0) D += 24.0;
+		return D;
+	}
+}
+
+UIHGameplaySubsystem::UIHGameplaySubsystem() = default;
+UIHGameplaySubsystem::~UIHGameplaySubsystem()
+{
+	delete State;
+	State = nullptr;
+}
+
+void UIHGameplaySubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	SimSub = Collection.InitializeDependency<UIHSimSubsystem>();
+	delete State;
+	State = new FIHGameplayState();
+	LoadConfig();
+	LoadBeats();
+	if (SimSub)
+	{
+		SimSub->OnPhaseChanged.AddDynamic(this, &UIHGameplaySubsystem::HandlePhaseChanged);
+		SimSub->OnSpeedChanged.AddDynamic(this, &UIHGameplaySubsystem::HandleSpeedChanged);
+		FactHandle = SimSub->OnFactNative.AddWeakLambda(this, [this](const ih::Fact& F) { HandleFactId(int32(F.id)); });
+	}
+}
+
+void UIHGameplaySubsystem::Deinitialize()
+{
+	if (SimSub)
+	{
+		SimSub->OnPhaseChanged.RemoveDynamic(this, &UIHGameplaySubsystem::HandlePhaseChanged);
+		SimSub->OnSpeedChanged.RemoveDynamic(this, &UIHGameplaySubsystem::HandleSpeedChanged);
+		SimSub->OnFactNative.Remove(FactHandle);
+	}
+	delete State;
+	State = nullptr;
+	Super::Deinitialize();
+}
+
+TStatId UIHGameplaySubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UIHGameplaySubsystem, STATGROUP_Tickables);
+}
+
+bool UIHGameplaySubsystem::IsTickable() const
+{
+	return State && SimSub && !IsTemplate();
+}
+
+void UIHGameplaySubsystem::LoadConfig()
+{
+	const FString Candidates[] = {
+		FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/Gameplay/gameplay.json"),
+		FPaths::ProjectDir() / TEXT("../Data/Gameplay/gameplay.json"),
+	};
+	for (const FString& C : Candidates)
+	{
+		FString Json;
+		if (!FPaths::FileExists(C) || !FFileHelper::LoadFileToString(Json, *C)) continue;
+		ihg::GameplayConfig Cfg = ihg::defaultGameplayConfig();
+		std::string Err;
+		if (!ihg::applyGameplayJson(ToS(Json), Cfg, Err))
+		{
+			UE_LOG(LogItsHistory, Error, TEXT("gameplay.json at %s rejected: %s (using defaults)"), *C, *ToF(Err));
+			return;
+		}
+		const std::string Bad = ihg::validate(Cfg);
+		if (!Bad.empty())
+		{
+			UE_LOG(LogItsHistory, Error, TEXT("gameplay.json at %s is invalid: %s (using defaults)"), *C, *ToF(Bad));
+			return;
+		}
+		State->Cfg = Cfg;
+		ConfigPath = FPaths::ConvertRelativePathToFull(C);
+		UE_LOG(LogItsHistory, Log, TEXT("Gameplay tuning loaded from %s"), *ConfigPath);
+		return;
+	}
+	UE_LOG(LogItsHistory, Warning, TEXT("gameplay.json not found; using built-in gameplay defaults."));
+}
+
+void UIHGameplaySubsystem::LoadBeats()
+{
+	// Narrative owns the file (Data/Narrative/beats.json); staged copy first.
+	const FString Candidates[] = {
+		FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/Narrative/beats.json"),
+		FPaths::ProjectDir() / TEXT("../Data/Narrative/beats.json"),
+	};
+	for (const FString& C : Candidates)
+	{
+		FString Json;
+		if (!FPaths::FileExists(C) || !FFileHelper::LoadFileToString(Json, *C)) continue;
+		ihg::BeatBook Book;
+		std::string Problem;
+		if (!ihg::parseBeatBook(ToS(Json), Book, Problem))
+		{
+			UE_LOG(LogItsHistory, Error, TEXT("beats.json at %s rejected: %s (no beat cards)"), *C, *ToF(Problem));
+			return;
+		}
+		State->Book = Book;
+		BeatsPath = FPaths::ConvertRelativePathToFull(C);
+		UE_LOG(LogItsHistory, Log, TEXT("Beat cards loaded from %s"), *BeatsPath);
+		return;
+	}
+	UE_LOG(LogItsHistory, Warning, TEXT("beats.json not found; school and work beats have no cards."));
+}
+
+// --- the loop --------------------------------------------------------------------
+
+void UIHGameplaySubsystem::ResetForLife(int32 Person)
+{
+	const ihg::GameplayConfig Cfg = State->Cfg;
+	const ihg::BeatBook Book = State->Book;
+	*State = FIHGameplayState();
+	State->Cfg = Cfg;
+	State->Book = Book;
+	Beat = FIHBeatView();
+	LifePerson = Person;
+	LastSimTime = -1.0;
+	LastPlayedDay = -1;
+	LastAge = 0.f;
+	bPlayerOverride = false;
+	bMoment = bMomentPauses = bStancePending = bBeatAsked = bSkipping = false;
+	CalmHours = 0.0;
+	DaresToday = 0;
+	Current = FIHActivityView();
+	LastSeason = FIHSeasonSummary();
+#if IHG_SLICE_PACE_SCALE
+	if (SimSub) SimSub->SetPaceScale(float(State->Cfg.pacing.normalScale));
+#endif
+}
+
+void UIHGameplaySubsystem::RefreshLife()
+{
+	const FIHLifeView Life = SimSub->GetPlayerLife();
+	FIHGameplayState& S = *State;
+	S.Stage = ihg::Stage(uint8(Life.Stage));
+	S.Age = Life.AgeYears;
+	S.LifeNumber = FMath::Max(1, Life.LifeNumber);
+	FIHPersonView P;
+	S.bEnrolled = S.bEmployed = false;
+	S.Workplace.clear();
+	if (SimSub->GetPerson(Life.Person, P))
+	{
+		S.Seed = uint64(P.Seed);
+		if (P.Workplace >= 0)
+		{
+			// The school is a pupil's "workplace" and a teacher's job.
+			const bool bPupilAge = S.Stage == ihg::Stage::Child || S.Stage == ihg::Stage::Adolescent;
+			S.bEnrolled = bPupilAge && P.Workplace == SimSub->GetSchool();
+			S.bEmployed = !S.bEnrolled;
+			FIHBuildingView B;
+			if (S.bEmployed && SimSub->GetBuilding(P.Workplace, B)) S.Workplace = ToS(B.Name);
+		}
+	}
+	if (S.bEmployed && S.Career.workplace != S.Workplace)
+	{
+		S.Career = ihg::CareerState();
+		S.Career.workplace = S.Workplace;
+		FireMilestone(TEXT("first_job"), S.SimDay, -1, -1); // once a life; later jobs just change the title
+	}
+	S.Ob = ihg::obligationFor(S.Cfg, S.Stage, S.bEnrolled, S.bEmployed);
+}
+
+void UIHGameplaySubsystem::Tick(float DeltaTime)
+{
+	if (!SimSub || SimSub->GetPhase() != EIHPhase::Living) return;
+	const FIHLifeView Life = SimSub->GetPlayerLife();
+	if (Life.Person < 0) return;
+	if (Life.Person != LifePerson) ResetForLife(Life.Person);
+
+	FIHGameplayState& S = *State;
+	const ihg::SeasonClock Clock(S.Cfg.clock);
+	const FIHDate D = SimSub->GetDate();
+	S.SimDay = D.SimDay;
+	const double Now = double(D.SimDay) + double(D.SimDayAlpha);
+	const int32 PlayedDay = int32(Clock.playedDayOf(D.SimDay));
+	RefreshLife();
+
+	if (LastPlayedDay >= 0 && PlayedDay != LastPlayedDay) CloseSeason(LastPlayedDay);
+	if (PlayedDay != LastPlayedDay) RefreshLoopDay(D.SimDay);
+	LastPlayedDay = PlayedDay;
+
+	// Age milestones crossed since the last tick.
+	if (LastAge > 0.f)
+	{
+		for (const ihg::MilestoneDef* M : ihg::ageMilestonesCrossed(S.Cfg, LastAge, Life.AgeYears))
+			FireMilestone(ToN(M->id), S.SimDay, -1, -1);
+	}
+	LastAge = Life.AgeYears;
+
+	if (LastSimTime < 0.0) LastSimTime = Now;
+	const double Days = Now - LastSimTime;
+	LastSimTime = Now;
+	if (Days > 0.0)
+	{
+		double Hours = Days / Clock.simDaysPerPlayedHour();
+		float Hour = AddHours(D.Hour, -Hours);
+		if (bSkipping) SkipHoursLeft -= Hours;
+		while (Hours > 1e-6 && !(bMoment && bMomentPauses))
+		{
+			const double Step = FMath::Min(Hours, 0.25);
+			StepPlayed(Step, Hour);
+			Hour = AddHours(Hour, Step);
+			Hours -= Step;
+		}
+	}
+	Pacing.ClockHour = D.Hour;
+	Pacing.PlayedDay = PlayedDay;
+
+	if (bSkipping && SkipHoursLeft <= 0.0) // reached (or passed) the target, however big the frame
+	{
+		bSkipping = false;
+		CalmHours = 0.0;
+	}
+	RunDirector();
+}
+
+void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
+{
+	FIHGameplayState& S = *State;
+	const ihg::GameplayConfig& Cfg = S.Cfg;
+
+	if (S.Ob.covers(ClockHour))
+	{
+		S.bHadObligation = true;
+		if (!S.bStanceChosen)
+		{
+			if (!bStancePending)
+			{
+				bStancePending = true;
+				if (OnStanceRequested.IsBound())
+				{
+					BeginMoment(TEXT("stance"), true);
+					OnStanceRequested.Broadcast(GetObligation());
+					return;
+				}
+				// Nobody asks: keep last season's stance so the game never waits.
+				S.bStanceChosen = true;
+				S.DoorMod = S.Needs.modifier(Cfg);
+				bStancePending = false;
+			}
+			else
+			{
+				return;
+			}
+		}
+		const ihg::StanceDef* St = Cfg.stance(S.Stance);
+		if (S.Stance != ihg::Stance::Skip && St)
+		{
+			const float BeatAt = float(S.Ob.startClock + (S.Ob.hours() * 0.45));
+			if (!bBeatAsked && ClockHour >= BeatAt)
+			{
+				bBeatAsked = true;
+				DealBeat();
+				if (OnBeatRequested.IsBound())
+				{
+					BeginMoment(TEXT("beat"), true);
+					OnBeatRequested.Broadcast(GetObligation(), Beat);
+					return;
+				}
+			}
+			ihg::DrainScale Drain;
+			Drain.scale[size_t(ihg::Need::Energy)] = St->energyDrain;
+			Drain.scale[size_t(ihg::Need::Fun)] = St->funDrain;
+			ihg::ActivityDef At; // the block itself: company and a little purpose
+			At.id = S.Ob.kind == ihg::ObligationKind::School ? "school" : "work";
+			At.social = St->social;
+			At.purpose = 0.04;
+			S.Needs.tick(Cfg, S.Stage, Hours, &At, &Drain);
+			S.Act = nullptr;
+			S.ActLeft = 0.0;
+			const bool bChanged = Current.Kind != EIHActivityKind::Working;
+			Current.Id = ToN(At.id);
+			Current.Label = FText::FromString(S.Ob.kind == ihg::ObligationKind::School
+				? TEXT("At school")
+				: FString::Printf(TEXT("At work, %s"), *ToF(ihg::jobTitle(Cfg, S.Workplace, S.Career.level))));
+			Current.Place = S.Ob.kind == ihg::ObligationKind::School ? FName(TEXT("school")) : FName(TEXT("work"));
+			Current.Kind = EIHActivityKind::Working;
+			Current.bFromAutopilot = false;
+			Current.HoursLeft = float(HoursForward(ClockHour, float(S.Ob.endClock)));
+			CalmHours = 0.0;
+			if (bChanged) OnActivityChanged.Broadcast(Current);
+			return;
+		}
+	}
+
+	if (!S.Act || S.ActLeft <= 0.0) StartNextActivity(ClockHour);
+	S.Needs.tick(Cfg, S.Stage, Hours, S.Act);
+	S.ActLeft -= Hours;
+	Current.HoursLeft = float(FMath::Max(0.0, S.ActLeft));
+	CalmHours = (Current.Kind == EIHActivityKind::Awake && (S.bActAuto || !S.Act)) ? CalmHours + Hours : 0.0;
+}
+
+void UIHGameplaySubsystem::StartNextActivity(float ClockHour)
+{
+	FIHGameplayState& S = *State;
+	const ihg::GameplayConfig& Cfg = S.Cfg;
+	const ihg::SeasonClock Clock(Cfg.clock);
+	S.Act = nullptr;
+	S.bActAuto = false;
+	S.ActLeft = 0.5;
+
+	if (const ihg::QueuedAction* Q = S.Queue.front())
+	{
+		if (const ihg::ActivityDef* A = Cfg.activity(Q->id))
+		{
+			S.Act = A;
+			S.ActLeft = A->hours;
+			if (!A->moodlet.empty()) S.Needs.addMoodlet(Cfg, A->moodlet);
+		}
+		S.Queue.popFront();
+	}
+	else if (bAutopilot)
+	{
+		ihg::AutopilotContext Ctx;
+		Ctx.stage = S.Stage;
+		Ctx.clockHour = ClockHour;
+		// Until NPC life publishes who is where: evenings have company, dinner time has family.
+		Ctx.companyNearby = ClockHour >= 16.f && ClockHour < 22.f;
+		Ctx.familyHome = ClockHour >= 17.f && ClockHour < 20.f;
+		Ctx.hasYoungChildren = SimSub->GetPlayerLife().Children > 0;
+		if (const ihg::ActivityDef* A = ihg::autopilotPick(Cfg, Clock, S.Needs, Ctx))
+		{
+			S.Act = A;
+			S.bActAuto = true;
+			S.ActLeft = (A->sleep && Clock.isNight(S.Stage, ClockHour)) ? Clock.hoursUntilWake(S.Stage, ClockHour) : A->hours;
+			if (!A->moodlet.empty()) S.Needs.addMoodlet(Cfg, A->moodlet);
+		}
+	}
+
+	Current = FIHActivityView();
+	Current.bFromAutopilot = S.bActAuto;
+	Current.HoursLeft = float(S.ActLeft);
+	if (S.Act)
+	{
+		Current.Id = ToN(S.Act->id);
+		Current.Label = FText::FromString(ToF(S.Act->label));
+		Current.Place = ToN(S.Act->place);
+		Current.Kind = S.Act->sleep ? EIHActivityKind::Asleep : EIHActivityKind::Awake;
+	}
+	else
+	{
+		Current.Id = TEXT("idle");
+		Current.Label = NSLOCTEXT("ItsHistoryGameplay", "Idle", "Looking around");
+		Current.Place = TEXT("anywhere");
+	}
+	OnActivityChanged.Broadcast(Current);
+}
+
+void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
+{
+	FIHGameplayState& S = *State;
+	const ihg::GameplayConfig& Cfg = S.Cfg;
+	FIHSeasonSummary Sum;
+	Sum.PlayedDay = PlayedDay;
+	Sum.MiserableShare = float(S.Needs.miserableShare());
+	ih::Simulation* Sim = SimSub->GetSimulation();
+	(void)Sim;
+
+	if (S.bHadObligation && S.Ob.kind != ihg::ObligationKind::None)
+	{
+		ihg::SeasonInput In;
+		In.stance = S.Stance;
+		In.moodModifier = S.DoorMod;
+		In.beat = S.Beat;
+		In.habits = ihg::habitPerformance(Cfg, S.Health);
+		In.personSeed = S.Seed;
+		In.seasonIndex = PlayedDay;
+		const double Perf = ihg::seasonPerformance(Cfg, In);
+		Sum.Performance = float(Perf);
+		if (S.Ob.kind == ihg::ObligationKind::School)
+		{
+			Sum.Obligation = EIHObligation::School;
+			Sum.Grade = FString::Chr(TCHAR(ihg::grade(Cfg.career, Perf)));
+			Sum.EducationMultiplier = float(ihg::educationMultiplier(Cfg.career, Perf));
+#if IHG_SIM_EDUCATION_EFFORT == 1
+			if (Sim) { Sim->player().setEducationEffort(Sum.EducationMultiplier); Sum.bSimAppliedEducation = true; }
+#elif IHG_SIM_EDUCATION_EFFORT == 2
+			if (Sim) { Sim->setEducationEffort(Sum.EducationMultiplier); Sum.bSimAppliedEducation = true; }
+#endif
+		}
+		else
+		{
+			Sum.Obligation = EIHObligation::Work;
+#if IHG_SIM_WORK_PERFORMANCE
+			// The sim decides promotions (SIM-12): give it the effort and show its result.
+#if IHG_SIM_WORK_PERFORMANCE == 1
+			if (Sim) Sim->player().setWorkPerformance(Perf);
+#else
+			if (Sim) Sim->setWorkPerformance(Perf);
+#endif
+			Sum.CareerOutcome = TEXT("sim");
+#else
+			// Shown only until the sim takes work performance (SIM-12).
+			Sum.CareerOutcome = ToN(ihg::toString(ihg::applySeason(Cfg.career, S.Career, Perf)));
+#endif
+			Sum.JobTitle = ToF(ihg::jobTitle(Cfg, S.Workplace, S.Career.level));
+		}
+	}
+
+	const double Before = S.Health.score;
+	ihg::applyHealthSeason(Cfg, S.Health, S.Needs.miserableShare());
+	Sum.HealthDelta = float(S.Health.score - Before);
+	Sum.HealthScore = float(S.Health.score);
+	Sum.IllnessMultiplier = float(ihg::illnessMultiplier(Cfg.health, S.Health.score));
+	{
+		const double Range = Cfg.health.scoreMax - Cfg.health.scoreMin;
+		const double Healthy01 = Range > 0 ? (S.Health.score - Cfg.health.scoreMin) / Range : 0.5; // 1 = healthiest
+		(void)Healthy01;
+#if IHG_SIM_LIFESTYLE == 1
+		if (Sim) { Sim->player().setLifestyle(Healthy01); Sum.bSimAppliedHealth = true; }
+#elif IHG_SIM_LIFESTYLE == 2
+		if (Sim) { Sim->setLifestyle(Healthy01); Sum.bSimAppliedHealth = true; }
+#endif
+	}
+
+	S.Needs.resetSeasonStats();
+	S.bStanceChosen = false;
+	S.bHadObligation = false;
+	S.Beat = 0.0;
+	S.Card = nullptr;
+	Beat = FIHBeatView();
+	bStancePending = bBeatAsked = false;
+	DaresToday = 0;
+	LastSeason = Sum;
+	OnSeasonEnded.Broadcast(Sum);
+}
+
+void UIHGameplaySubsystem::RefreshLoopDay(int32 SimDay)
+{
+	FIHGameplayState& S = *State;
+	S.DueDays.clear();
+#if IHG_SIM_UNBORN
+	if (ih::Simulation* Sim = SimSub->GetSimulation())
+	{
+#if IHG_SIM_UNBORN == 1
+		const auto Unborn = Sim->player().unbornChildren();
+#else
+		const auto Unborn = Sim->unbornChildren();
+#endif
+		for (const auto& U : Unborn)
+		{
+			if (U.dueDay >= 0 && (U.father == LifePerson || U.mother == LifePerson)) S.DueDays.push_back(int64_t(U.dueDay));
+		}
+	}
+#endif
+	const ihg::SeasonClock Clock(S.Cfg.clock);
+	const bool bWas = Pacing.bLoopDay;
+	Pacing.bLoopDay = ihg::isMarkedPlayedDay(Clock, SimDay, S.DueDays, S.Cfg.signs.markDaysBefore);
+	if (Pacing.bLoopDay && !bWas)
+	{
+		S.Needs.addMoodlet(S.Cfg, "stillness");
+		OnMoment.Broadcast(TEXT("loop_day"), NSLOCTEXT("ItsHistoryGameplay", "LoopDay", "Something about today feels familiar."));
+	}
+}
+
+// --- pacing --------------------------------------------------------------------------
+
+EIHSpeed UIHGameplaySubsystem::ToEngineSpeed(uint8 GameplaySpeed) const
+{
+	// Gameplay Normal / Fast (x3) / Ultra (x10) onto the slice's Normal / Fast / Faster.
+	switch (ihg::Speed(GameplaySpeed))
+	{
+	case ihg::Speed::Paused: return EIHSpeed::Paused;
+	case ihg::Speed::Fast: return EIHSpeed::Fast;
+	case ihg::Speed::Ultra: return EIHSpeed::Faster;
+	default: return EIHSpeed::Normal;
+	}
+}
+
+void UIHGameplaySubsystem::ApplySpeed(EIHSpeed NewSpeed)
+{
+	if (!SimSub || SimSub->GetSpeed() == NewSpeed) return;
+	bSettingSpeed = true;
+	SimSub->SetSpeed(NewSpeed);
+	bSettingSpeed = false;
+}
+
+void UIHGameplaySubsystem::RunDirector()
+{
+	FIHGameplayState& S = *State;
+	ihg::PacingInput In;
+	In.stage = S.Stage;
+	In.activity = ToKind(Current.Kind);
+	In.queueEmpty = S.Queue.empty();
+	In.beatPending = bMoment && bMomentPauses;
+	In.mood = S.Needs.band(S.Cfg);
+	In.notableNearby = false; // NPC life will publish who is near
+	In.calmHours = CalmHours;
+	In.moment = bMoment;
+	In.momentPauses = bMomentPauses;
+	In.markedDay = Pacing.bLoopDay;
+	In.playerOverride = bPlayerOverride;
+	switch (SimSub->GetSpeed())
+	{
+	case EIHSpeed::Paused: In.playerSpeed = ihg::Speed::Paused; break;
+	case EIHSpeed::Fast: In.playerSpeed = ihg::Speed::Fast; break;
+	case EIHSpeed::Faster:
+	case EIHSpeed::Ultra: In.playerSpeed = ihg::Speed::Ultra; break;
+	default: In.playerSpeed = ihg::Speed::Normal; break;
+	}
+	const ihg::PacingOutput Out = ihg::direct(S.Cfg.pacing, In);
+
+	Pacing.DirectorSpeed = Out.pause ? EIHSpeed::Paused : ToEngineSpeed(uint8(Out.speed));
+	Pacing.bPlayerOverride = bPlayerOverride;
+	Pacing.bOfferSkip = Out.offerSkip && !bSkipping;
+	Pacing.bOfferLiveOut = Out.offerLiveOut;
+	Pacing.bSkipping = bSkipping;
+
+	if (bSkipping && (bMoment || Pacing.bLoopDay)) bSkipping = false;
+	if (bSkipping) { ApplySpeed(EIHSpeed::Ultra); return; }
+	if (!bPlayerOverride || bMoment || Pacing.bLoopDay) ApplySpeed(Pacing.DirectorSpeed);
+}
+
+void UIHGameplaySubsystem::SetPlayerSpeed(EIHSpeed NewSpeed)
+{
+	bPlayerOverride = true;
+	bSkipping = false;
+	if (Pacing.bLoopDay && NewSpeed != EIHSpeed::Paused && int32(NewSpeed) > int32(EIHSpeed::Normal)) NewSpeed = EIHSpeed::Normal;
+	ApplySpeed(NewSpeed);
+}
+
+void UIHGameplaySubsystem::ReturnToDirector()
+{
+	bPlayerOverride = false;
+	RunDirector();
+}
+
+bool UIHGameplaySubsystem::SkipAhead()
+{
+	if (!Pacing.bOfferSkip) return false;
+	const FIHGameplayState& S = *State;
+	const float Now = Pacing.ClockHour;
+	struct FTarget { float Hour; FText Why; };
+	TArray<FTarget> Targets;
+	if (S.Ob.kind != ihg::ObligationKind::None)
+		Targets.Add({ float(S.Ob.startClock), S.Ob.kind == ihg::ObligationKind::School ? NSLOCTEXT("ItsHistoryGameplay", "ToSchool", "School") : NSLOCTEXT("ItsHistoryGameplay", "ToWork", "Work") });
+	Targets.Add({ 17.f, NSLOCTEXT("ItsHistoryGameplay", "ToEvening", "Evening") });
+	Targets.Add({ float(S.Cfg.clock.bedtimeHour.at(S.Stage)), NSLOCTEXT("ItsHistoryGameplay", "ToBed", "Bedtime") });
+	int32 Best = INDEX_NONE;
+	double BestHours = 25.0;
+	for (int32 i = 0; i < Targets.Num(); ++i)
+	{
+		const double H = HoursForward(Now, Targets[i].Hour);
+		if (H > 0.1 && H < BestHours) { BestHours = H; Best = i; }
+	}
+	if (Best == INDEX_NONE) return false;
+	SkipHoursLeft = BestHours;
+	Pacing.SkipTo = Targets[Best].Why;
+	bSkipping = true;
+	bPlayerOverride = false;
+	RunDirector();
+	return true;
+}
+
+void UIHGameplaySubsystem::LiveOutTheYears()
+{
+	if (!Pacing.bOfferLiveOut) return;
+	SetPlayerSpeed(EIHSpeed::Faster);
+}
+
+void UIHGameplaySubsystem::BeginMoment(FName Id, bool bPause)
+{
+	bMoment = true;
+	bMomentPauses = bPause && State && State->Cfg.pacing.pauseOnMoments;
+	bPlayerOverride = false;
+	bSkipping = false;
+	if (State) RunDirector();
+}
+
+void UIHGameplaySubsystem::EndMoment()
+{
+	bMoment = false;
+	bMomentPauses = false;
+	if (State) RunDirector();
+}
+
+void UIHGameplaySubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
+{
+	if (NewPhase != EIHPhase::Living)
+	{
+		bSkipping = false;
+		bMoment = bMomentPauses = false;
+	}
+	if (NewPhase == EIHPhase::Dying)
+	{
+		const FIHMoodView M = GetMood();
+		(void)M;
+		OnMoment.Broadcast(TEXT("deathbed"), NSLOCTEXT("ItsHistoryGameplay", "Deathbed", "The last day"));
+	}
+}
+
+void UIHGameplaySubsystem::HandleSpeedChanged(EIHSpeed NewSpeed)
+{
+	if (bSettingSpeed) return;
+	// Someone else changed the speed (the player's keys or a UI button).
+	bPlayerOverride = true;
+	bSkipping = false;
+}
+
+void UIHGameplaySubsystem::HandleFactId(int32 FactId)
+{
+	if (!State || LifePerson < 0 || !SimSub) return;
+	ih::Simulation* Sim = SimSub->GetSimulation();
+	if (!Sim) return;
+	const ih::World& W = Sim->world();
+	if (FactId < 0 || FactId >= int32(W.facts.size()) || LifePerson >= int32(W.people.size())) return;
+	const ih::Fact& F = W.fact(FactId);
+	const std::string Kind = ih::toString(F.kind);
+	const ihg::MilestoneDef* M = ihg::milestoneForEvent(State->Cfg, ihg::factEventName(Kind, F.text));
+	if (!M) return;
+
+	// Who counts as family for "loss": parents, siblings, partner, children.
+	const ih::Person& Me = W.person(LifePerson);
+	ihg::PlayerTies Ties;
+	Ties.self = LifePerson;
+	auto AddTie = [&Ties](int64_t Id) { if (Id >= 0) Ties.family.push_back(Id); };
+	AddTie(Me.mother);
+	AddTie(Me.father);
+	AddTie(Me.partner);
+	AddTie(Me.latePartner); // the sim clears partner at a death, before this fact reaches us
+	for (const ih::PersonId C : Me.children) AddTie(C);
+	for (const ih::PersonId Parent : {Me.mother, Me.father})
+	{
+		if (Parent < 0 || Parent >= ih::PersonId(W.people.size())) continue;
+		for (const ih::PersonId Sib : W.person(Parent).children)
+			if (Sib != LifePerson) AddTie(Sib);
+	}
+	std::vector<int64_t> Actors;
+	for (const ih::PersonId A : F.actors) Actors.push_back(A);
+	const ihg::FactMilestone Hit = ihg::factMilestone(Kind, Actors, Ties);
+	if (!Hit.fires) return;
+	if (Kind == "Omen") State->Needs.addMoodlet(State->Cfg, "omen_met");
+	FireMilestone(ToN(M->id), int32(F.day), int32(Hit.other), int32(Hit.child));
+}
+
+void UIHGameplaySubsystem::FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child)
+{
+	FIHGameplayState& S = *State;
+	const std::string MId = ToS(Id.ToString());
+	const ihg::MilestoneDef* M = nullptr;
+	for (const ihg::MilestoneDef& D : S.Cfg.milestones)
+		if (D.id == MId) M = &D;
+	if (!M) return;
+	// "First friend", "first love", "first job": once a life.
+	if (MId.rfind("first_", 0) == 0)
+	{
+		for (const std::string& Done : S.FiredOnce)
+			if (Done == MId) return;
+		S.FiredOnce.push_back(MId);
+	}
+	std::string First, OtherFirst, ChildFirst;
+	if (const ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr)
+	{
+		const ih::World& W = Sim->world();
+		const auto NameOf = [&W](int32 P) { return P >= 0 && P < int32(W.people.size()) ? W.person(P).firstName : std::string(); };
+		First = NameOf(LifePerson);
+		OtherFirst = NameOf(Other);
+		ChildFirst = NameOf(Child);
+	}
+	const std::string Scene = ihg::milestoneText(S.Book, MId, S.Seed, SimDay, First, OtherFirst, ChildFirst);
+	OnMoment.Broadcast(Id, FText::FromString(ToF(Scene.empty() ? M->label : Scene)));
+	BeginMoment(Id, M->pause);
+}
+
+// --- player choices --------------------------------------------------------------------
+
+bool UIHGameplaySubsystem::QueueActivity(FName Id)
+{
+	FIHGameplayState& S = *State;
+	const ihg::ActivityDef* A = S.Cfg.activity(ToS(Id.ToString()));
+	if (!A || A->simAction || !ihg::stageAllows(*A, S.Stage)) return false; // sim actions go through DoVerb
+	ihg::QueuedAction Q;
+	Q.kind = ihg::ActionKind::Activity;
+	Q.id = A->id;
+	if (!S.Queue.push(Q)) return false;
+	if (S.bActAuto) S.ActLeft = 0.0; // the plan beats Autopilot
+	CalmHours = 0.0;
+	return true;
+}
+
+bool UIHGameplaySubsystem::CancelQueued(int32 Index) { return State->Queue.cancel(Index); }
+bool UIHGameplaySubsystem::MoveQueued(int32 From, int32 To) { return State->Queue.move(From, To); }
+
+void UIHGameplaySubsystem::SetAutopilot(bool bOn)
+{
+	bAutopilot = bOn;
+	if (!bOn) State->Queue.clearAutopilot();
+}
+
+void UIHGameplaySubsystem::ChooseStance(EIHStance NewStance)
+{
+	FIHGameplayState& S = *State;
+	S.Stance = ihg::Stance(uint8(NewStance));
+	S.bStanceChosen = true;
+	S.DoorMod = S.Needs.modifier(S.Cfg);
+	if (S.Stance == ihg::Stance::Skip) S.Needs.addMoodlet(S.Cfg, "truant");
+	bStancePending = false;
+	EndMoment();
+}
+
+int32 UIHGameplaySubsystem::CareerLevel() const
+{
+#if IHG_SIM_CAREER_LEVEL == 1
+	if (ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr) return int32(Sim->player().careerLevel());
+#endif
+	return State->Career.level;
+}
+
+void UIHGameplaySubsystem::DealBeat()
+{
+	FIHGameplayState& S = *State;
+	Beat = FIHBeatView();
+	S.Card = nullptr;
+	ihg::BeatAsk Ask;
+	Ask.deck = S.Ob.kind == ihg::ObligationKind::School ? std::string("School") : S.Workplace;
+	Ask.stage = S.Stage;
+	Ask.careerLevel = CareerLevel();
+	Ask.lifeNumber = S.LifeNumber;
+	Ask.personSeed = S.Seed;
+	Ask.playedDay = LastPlayedDay;
+	S.Card = ihg::dealBeat(S.Book, Ask, S.Dealt, S.Cfg.career.beatNoRepeatPlayedDays);
+	if (!S.Card) return;
+	S.Dealt.add(S.Card->id, LastPlayedDay);
+	Beat.bValid = true;
+	Beat.Id = ToN(S.Card->id);
+	Beat.Deck = ToF(Ask.deck);
+	Beat.Text = FText::FromString(ToF(S.Card->text));
+	for (const ihg::BeatChoice& C : S.Card->choices)
+	{
+		FIHBeatChoiceView V;
+		V.Label = FText::FromString(ToF(C.label));
+		V.Result = FText::FromString(ToF(C.result));
+		V.Performance = float(C.performance);
+		V.Moodlet = C.moodlet.empty() ? NAME_None : ToN(C.moodlet);
+		Beat.Choices.Add(V);
+	}
+}
+
+FText UIHGameplaySubsystem::AnswerBeatChoice(int32 Choice)
+{
+	FIHGameplayState& S = *State;
+	if (!S.Card || Choice < 0 || Choice >= int32(S.Card->choices.size()))
+	{
+		EndMoment();
+		return FText::GetEmpty();
+	}
+	const ihg::BeatChoice& C = S.Card->choices[size_t(Choice)];
+	S.Beat = FMath::Clamp(C.performance, -0.5, 0.5);
+	if (!C.moodlet.empty()) S.Needs.addMoodlet(S.Cfg, C.moodlet);
+	EndMoment();
+	return FText::FromString(ToF(C.result));
+}
+
+void UIHGameplaySubsystem::AnswerBeat(float PerformanceDelta, FName Moodlet)
+{
+	FIHGameplayState& S = *State;
+	S.Beat = FMath::Clamp(double(PerformanceDelta), -0.5, 0.5);
+	if (!Moodlet.IsNone()) S.Needs.addMoodlet(S.Cfg, ToS(Moodlet.ToString()));
+	EndMoment();
+}
+
+bool UIHGameplaySubsystem::TryDare(FName Id)
+{
+	FIHGameplayState& S = *State;
+	const ihg::DareDef* Dare = S.Cfg.dareDef(ToS(Id.ToString()));
+	if (!Dare) return false;
+	const double Deadly = SimRiskChance();
+	const ihg::DareCheck Check = ihg::checkDare(S.Cfg, *Dare, S.Age, DaresToday, Deadly, false);
+	if (!Check.allowed) return false;
+	// The sim refuses TakeRisk once a day or with no actions left: check before spending the dare.
+	if (Check.callsSim && !SimTakesRisk()) return false;
+	++DaresToday;
+	S.Needs.set(ihg::Need::Fun, S.Needs.get(ihg::Need::Fun) + Dare->fun);
+	CalmHours = 0.0;
+	if (!Check.callsSim)
+	{
+		const bool bHurt = ihg::thrillHurts(S.Cfg, S.Seed, S.SimDay, Dare->id);
+		S.Needs.addMoodlet(S.Cfg, bHurt ? "hurt" : "thrilled");
+		OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
+		return true;
+	}
+	// Deadly: the sim's own TakeRisk verb rolls, and the subsystem plays any death.
+	FIHVerbOption Verb;
+	Verb.Verb = EIHVerb::TakeRisk;
+	Verb.Label = FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label)));
+	Verb.Target = LifePerson;
+	Verb.Fact = 0;
+	const FIHVerbResult Result = SimSub->DoVerb(Verb);
+	if (Result.bSuccess)
+	{
+		S.Needs.addMoodlet(S.Cfg, "thrilled");
+		S.Needs.addMoodlet(S.Cfg, "proud");
+	}
+	OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
+	return true;
+}
+
+bool UIHGameplaySubsystem::SimTakesRisk() const
+{
+	ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
+	if (!Sim || SimSub->GetPhase() != EIHPhase::Living || SimSub->GetPlayerLife().ActionsLeft <= 0) return false;
+	return SimRiskCooldownDays() <= 0;
+}
+
+// The chance the plain TakeRisk verb kills, as the sim will roll it.
+double UIHGameplaySubsystem::SimRiskChance() const
+{
+	ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
+	if (!Sim) return 0.0;
+#if IHG_SIM_RISK_COOLDOWN == 1
+	return Sim->player().riskDeathChance(Sim->world().cfg.health.plainRiskDanger);
+#else
+	return Sim->world().cfg.health.playerRiskDeathChance;
+#endif
+}
+
+// Days until the sim takes another risk (0 = ready). Before the cooldown landed: once a day.
+int32 UIHGameplaySubsystem::SimRiskCooldownDays() const
+{
+	ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
+	if (!Sim) return 0;
+#if IHG_SIM_RISK_COOLDOWN == 1
+	return int32(Sim->player().riskCooldownDaysLeft());
+#else
+	const ih::World& W = Sim->world();
+	return W.playerRiskDay == W.today ? 1 : 0;
+#endif
+}
+
+bool UIHGameplaySubsystem::SetHabit(FName Id, bool bOn)
+{
+	FIHGameplayState& S = *State;
+	return ihg::setHabit(S.Cfg, S.Health, ToS(Id.ToString()), bOn, S.Age);
+}
+
+// --- views ---------------------------------------------------------------------------------
+
+FIHMoodView UIHGameplaySubsystem::GetMood() const
+{
+	FIHMoodView V;
+	if (!State) return V;
+	const FIHGameplayState& S = *State;
+	for (int32 i = 0; i < ihg::kNeedCount; ++i)
+	{
+		V.Needs.Add(float(S.Needs.get(ihg::Need(i))));
+		V.Critical.Add(S.Needs.critical(S.Cfg, ihg::Need(i)));
+	}
+	V.Mood = float(S.Needs.mood(S.Cfg));
+	V.Band = EIHMoodBand(uint8(S.Needs.band(S.Cfg)));
+	V.Modifier = float(S.Needs.modifier(S.Cfg));
+	V.MostUrgent = EIHGplNeed(uint8(S.Needs.mostUrgent(S.Cfg)));
+	for (const ihg::ActiveMoodlet& M : S.Needs.moodlets())
+	{
+		FIHMoodletView L;
+		L.Id = ToN(M.id);
+		const ihg::MoodletDef* D = S.Cfg.moodlet(M.id);
+		L.Label = FText::FromString(ToF(D ? D->label : M.id));
+		L.Value = float(M.value);
+		L.HoursLeft = float(M.hoursLeft);
+		V.Moodlets.Add(L);
+	}
+	return V;
+}
+
+TArray<FIHActivityView> UIHGameplaySubsystem::GetQueue() const
+{
+	TArray<FIHActivityView> Out;
+	if (!State) return Out;
+	for (const ihg::QueuedAction& Q : State->Queue.items())
+	{
+		FIHActivityView V;
+		V.Id = ToN(Q.id);
+		if (const ihg::ActivityDef* A = State->Cfg.activity(Q.id))
+		{
+			V.Label = FText::FromString(ToF(A->label));
+			V.Place = ToN(A->place);
+			V.HoursLeft = float(A->hours);
+		}
+		V.bFromAutopilot = Q.fromAutopilot;
+		Out.Add(V);
+	}
+	return Out;
+}
+
+TArray<FIHActivityView> UIHGameplaySubsystem::GetActivities() const
+{
+	TArray<FIHActivityView> Out;
+	if (!State) return Out;
+	for (const ihg::ActivityDef& A : State->Cfg.activities)
+	{
+		if (A.simAction || !ihg::stageAllows(A, State->Stage)) continue;
+		FIHActivityView V;
+		V.Id = ToN(A.id);
+		V.Label = FText::FromString(ToF(A.label));
+		V.Place = ToN(A.place);
+		V.Kind = A.sleep ? EIHActivityKind::Asleep : EIHActivityKind::Awake;
+		V.HoursLeft = float(A.hours);
+		Out.Add(V);
+	}
+	return Out;
+}
+
+FIHObligationView UIHGameplaySubsystem::GetObligation() const
+{
+	FIHObligationView V;
+	if (!State) return V;
+	const FIHGameplayState& S = *State;
+	V.Kind = EIHObligation(uint8(S.Ob.kind));
+	V.StartHour = float(S.Ob.startClock);
+	V.EndHour = float(S.Ob.endClock);
+	V.bStanceChosen = S.bStanceChosen;
+	V.Stance = EIHStance(uint8(S.Stance));
+	V.Level = S.Career.level;
+	V.JobTitle = ToF(ihg::jobTitle(S.Cfg, S.Workplace, S.Career.level));
+	return V;
+}
+
+TArray<FIHDareView> UIHGameplaySubsystem::GetDares() const
+{
+	TArray<FIHDareView> Out;
+	if (!State || !SimSub) return Out;
+	const FIHGameplayState& S = *State;
+	const double Deadly = SimRiskChance();
+	for (const ihg::DareDef& D : S.Cfg.dares)
+	{
+		const ihg::DareCheck C = ihg::checkDare(S.Cfg, D, S.Age, DaresToday, Deadly, false);
+		FIHDareView V;
+		V.Id = ToN(D.id);
+		V.Label = FText::FromString(ToF(ihg::dareLabel(S.Book, D.place, D.label)));
+		V.Place = ToN(D.place);
+		V.Tier = EIHDareTier(uint8(C.tier));
+		const bool bSimRefuses = C.allowed && C.callsSim && !SimTakesRisk();
+		V.bAvailable = C.allowed && !bSimRefuses;
+		V.CooldownDaysLeft = C.callsSim ? SimRiskCooldownDays() : 0;
+		const int32 VisualDay = FMath::Max(1, int32(S.Cfg.clock.simDaysPerPlayedDay));
+		V.CooldownSeasonsLeft = (V.CooldownDaysLeft + VisualDay - 1) / VisualDay;
+		if (bSimRefuses && V.CooldownSeasonsLeft > 1)
+			V.Reason = FText::Format(NSLOCTEXT("ItsHistoryGameplay", "RiskSeasons", "Ready in {0} seasons"), V.CooldownSeasonsLeft);
+		else if (bSimRefuses && V.CooldownDaysLeft > 0)
+			V.Reason = NSLOCTEXT("ItsHistoryGameplay", "RiskNextSeason", "Ready next season");
+		else if (bSimRefuses)
+			V.Reason = NSLOCTEXT("ItsHistoryGameplay", "RiskNotNow", "Not now");
+		else
+			V.Reason = FText::FromString(ToF(C.reason));
+		V.DeathChance = float(C.deathChance);
+		Out.Add(V);
+	}
+	return Out;
+}
+
+TArray<FIHHabitView> UIHGameplaySubsystem::GetHabits() const
+{
+	TArray<FIHHabitView> Out;
+	if (!State) return Out;
+	for (const ihg::HabitDef& H : State->Cfg.habits)
+	{
+		FIHHabitView V;
+		V.Id = ToN(H.id);
+		V.Label = FText::FromString(ToF(H.label));
+		V.bOn = State->Health.has(H.id);
+		V.bAllowed = State->Age >= double(H.minAge);
+		V.HealthPerSeason = float(H.healthPerSeason);
+		Out.Add(V);
+	}
+	return Out;
+}
+
+FText UIHGameplaySubsystem::GetChapterTitle(EIHLifeStage Stage) const
+{
+	if (!State) return FText::GetEmpty();
+	if (const ihg::ChapterCard* N = State->Book.chapter(ihg::Stage(uint8(Stage)))) return FText::FromString(ToF(N->title));
+	if (const ihg::ChapterDef* C = State->Cfg.chapter(ihg::Stage(uint8(Stage)))) return FText::FromString(ToF(C->title));
+	return FText::GetEmpty();
+}
+
+FText UIHGameplaySubsystem::GetChapterSubtitle(EIHLifeStage Stage) const
+{
+	if (State)
+		if (const ihg::ChapterCard* N = State->Book.chapter(ihg::Stage(uint8(Stage)))) return FText::FromString(ToF(N->subtitle));
+	return FText::GetEmpty();
+}

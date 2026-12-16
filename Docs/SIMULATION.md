@@ -214,6 +214,19 @@ Every number is in `Sim/Public/ItsHistory/Config.h` and in
 only the keys you change, unknown keys are errors, and `//` comments are
 allowed. An engine passes the same JSON to `applyConfigJson`.
 
+### House addresses from the town plan
+
+`applyTownLots(lotsJson, cfg, error)` reads Town's `Data/Town/lots.json` into
+`town.houseAddresses` (founding houses, in file order) and
+`town.newHouseAddresses` (houses the town builds as it grows), and sets
+`town.houses` and `town.maxHouses` to match. It refuses a file whose sim lots
+name a workplace or civic building the sim doesn't have, a house without a
+`simPhase` of `founding` or `growth`, a repeated address, or fewer founding
+houses than founding households. Call it before the town is generated; the
+runner's `--town-lots Data/Town/lots.json` does. Without it (or past the end
+of the list) the built-in names are used, and they are the same addresses, so
+`State hash` is the same either way. A test keeps the real file loadable.
+
 ## Narrative content (Data/Narrative)
 
 `Simulation::loadNarrative(NarrativeSources, error)` takes the text of
@@ -392,6 +405,22 @@ The defaults for lifestyle and effort are neutral, so NPCs live exactly as
 before; careers apply to everyone, so NPC wages now rise with promotions.
 Invalid input (NaN) counts as the neutral value: ordinary lifestyle and effort,
 performance judged from traits, a harmless dare.
+
+## Build mode hooks (BLD-05)
+
+Build mode's lot plans (`Libs/Build`'s `ihb::Plan`) live in the sim as opaque
+save text, one per building, so they travel in the run save; the sim never
+reads them and never depends on `Libs/`. `Simulation::buildingPlanText(id)`
+returns it (empty = no plan yet: build mode seeds one with `startingPlan()`),
+and `setBuildingPlanText(id, text)` stores it (unknown ids and text over
+`kMaxBuildingPlanBytes`, 1 MiB, are ignored). A plan outlives a rebuild of its
+lot, so remnants and history stay; build mode sees a new house by
+`Building::generation`. Build mode ages plans through the time-skip itself
+(read, `ageThroughGap`, write back), since the sim can't use `Libs/`. `PlayerApi::spendOnBuilding(amount)` pays from
+the player's household (negative = refund); it refuses, changing nothing, when
+the player isn't alive, has no household, the amount isn't finite, or the
+household can't afford it, or a refund would overflow. NPC building and echo
+facts are still on the Build module's side.
 
 ## Save files
 

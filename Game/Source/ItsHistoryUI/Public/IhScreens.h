@@ -1,8 +1,11 @@
-// Thin C++ bases for every screen. Each WBP_* derives from one of these and
-// must contain the BindWidget names below (BindWidgetOptional may be left out).
-// Layout, styling and animation live in the Widget Blueprints; the
-// BlueprintImplementableEvents are where they hook in. Screen designs:
-// https://claude.ai/artifact/HJf9aPYMFVU5Ld8UQ8cbUK (see Docs/Studios/UI.md).
+// Every screen, code-first. Each class builds its designed layout in C++
+// (IhScreenLayouts.cpp) when its widget tree is empty, so the native class
+// works with no Widget Blueprint at all, and an empty WBP_* (created by
+// Game/Scripts/ith_ui_widgets.py) shows the same thing. A WBP_* with its own
+// designer tree wins: it may provide any of the bound names below (all
+// BindWidgetOptional) and hook the BlueprintImplementableEvents for motion.
+// Screen designs: https://claude.ai/artifact/HJf9aPYMFVU5Ld8UQ8cbUK (see
+// Docs/Studios/UI.md).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -12,69 +15,131 @@
 
 #include "IhScreens.generated.h"
 
+class UBorder;
 class UCheckBox;
 class UCommonButtonBase;
+class UIhButton;
 class UIhRadialMenu;
+class UPanelWidget;
 class USlider;
 class UTextBlock;
+class UVerticalBox;
 class UWidget;
+
+// Pooled rows of the code-built lists (not UHT types; the widgets belong to
+// the screen's WidgetTree).
+struct FIhNeedRow
+{
+	TWeakObjectPtr<UTextBlock> Label;
+	TWeakObjectPtr<UTextBlock> State;
+	FIhBar Bar;
+};
+
+struct FIhPersonRow
+{
+	TWeakObjectPtr<UWidget> Root;
+	TWeakObjectPtr<UBorder> Disc;
+	TWeakObjectPtr<UTextBlock> Initial;
+	TWeakObjectPtr<UTextBlock> Name;
+	TWeakObjectPtr<UTextBlock> Detail;
+	TWeakObjectPtr<UTextBlock> Echo;
+	FIhBar Closeness;
+};
+
+struct FIhNoteRow
+{
+	TWeakObjectPtr<UWidget> Root;
+	TWeakObjectPtr<UTextBlock> Stamp;
+	TWeakObjectPtr<UTextBlock> Text;
+	TWeakObjectPtr<UTextBlock> Hint;
+};
+
+// A Settings on/off row (Field indexes the screen's table of FIhAccessibility flags).
+struct FIhToggleRow
+{
+	TWeakObjectPtr<UIhButton> Button;
+	int32 Field = 0;
+	FText Label;
+};
+
+struct FIhCardRow
+{
+	TWeakObjectPtr<UBorder> Root;
+	TWeakObjectPtr<UTextBlock> Title;
+	TWeakObjectPtr<UTextBlock> Body;
+	TWeakObjectPtr<UTextBlock> Tag;
+};
 
 // --- Title ------------------------------------------------------------------------
 
-UCLASS(Abstract)
+UCLASS()
 class ITSHISTORYUI_API UIhTitleScreen : public UIhActivatableScreen
 {
 	GENERATED_BODY()
 
+public:
+	UIhTitleScreen(const FObjectInitializer& ObjectInitializer);
+
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeOnActivated() override;
+	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
 
+	// Each request fires its event; when a Blueprint doesn't implement it the
+	// screen does the obvious thing itself (open New run, close, open
+	// Settings / Achievements, quit).
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnNewRunRequested();
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnContinueRequested();
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnSettingsRequested();
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnAchievementsRequested();
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnQuitRequested();
 
-	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> NewRunButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> NewRunButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> ContinueButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> SettingsButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> AchievementsButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> QuitButton;
 	// Filled with UIHSettings::CreatorCredit ("A game by Apoth/TP").
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CreatorText;
+	// "Life 2 · Ines Varga, 24" under Continue (hidden with no run).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> ContinueInfoText;
 
 private:
-	void HandleNewRun() { OnNewRunRequested(); }
-	void HandleContinue() { OnContinueRequested(); }
-	void HandleSettings() { OnSettingsRequested(); }
-	void HandleAchievements() { OnAchievementsRequested(); }
-	void HandleQuit() { OnQuitRequested(); }
+	bool Implemented(FName Event) const;
+	void HandleNewRun();
+	void HandleContinue();
+	void HandleSettings();
+	void HandleAchievements();
+	void HandleQuit();
 };
 
 // --- New run (life length) -----------------------------------------------------------
 
-UCLASS(Abstract)
+UCLASS()
 class ITSHISTORYUI_API UIhNewRunScreen : public UIhActivatableScreen
 {
 	GENERATED_BODY()
 
 public:
+	UIhNewRunScreen(const FObjectInitializer& ObjectInitializer);
+
 	UFUNCTION(BlueprintCallable, Category = "It's History") void SelectLifeLength(EIHLifePreset Preset);
 	UFUNCTION(BlueprintPure, Category = "It's History") EIHLifePreset GetSelectedLifeLength() const { return Selected; }
 
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeOnActivated() override;
+	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnLifeLengthSelected(EIHLifePreset Preset);
 	// Called after UIhUISubsystem::StartNewRun (UIHSimSubsystem::StartNewRun) has begun the run.
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnBeginRun(EIHLifePreset Preset);
 
 	// The sim's pace presets (SimConfig::pacing): Brisk, Standard, Unhurried.
-	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> BriskButton;
-	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> StandardButton;
-	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> UnhurriedButton;
-	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> BeginButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> BriskButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> StandardButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> UnhurriedButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> BeginButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> LifeLengthText;
 
 private:
@@ -84,7 +149,7 @@ private:
 
 // --- HUD -------------------------------------------------------------------------------
 
-UCLASS(Abstract)
+UCLASS()
 class ITSHISTORYUI_API UIhHudScreen : public UIhActivatableScreen
 {
 	GENERATED_BODY()
@@ -101,6 +166,7 @@ protected:
 	virtual void NativeOnActivated() override;
 	virtual void NativeOnDeactivated() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnHudUpdated(const FIhHudVM& Hud);
 	// A ticker line: significant town news or something about the player (text already filtered).
@@ -124,11 +190,17 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> NormalSpeedButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> FastSpeedButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> FasterSpeedButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> UltraSpeedButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> NotebookButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> LifeOverviewButton;
 
 	// How often the clock text refreshes (the visual day moves every frame).
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "It's History") float ClockRefreshSeconds = 0.25f;
+	// How often the nearby list is re-read from the world (who is around you).
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "It's History") float NearbyRefreshSeconds = 0.5f;
+	// Code layout: how long toasts stay (the design: omens 6 s).
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "It's History") float OmenToastSeconds = 6.f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "It's History") float ToastSeconds = 4.5f;
 
 private:
 	UFUNCTION() void HandleHudChanged(const FIhHudVM& Hud);
@@ -136,8 +208,41 @@ private:
 	UFUNCTION() void HandleAchievement(const FIhAchievementVM& Achievement);
 	UFUNCTION() void HandleNews(const FIHFactView& Fact);
 	UFUNCTION() void HandleVerbResult(const FIHVerbOption& Verb, const FIHVerbResult& Result);
+	void ApplyNeeds(const FIhHudVM& Hud);
+	void ApplyNearby(const FIhHudVM& Hud);
+	void ApplySpeed(const FIhHudVM& Hud);
+	void RefreshPrompt();
+	void ShowToast(UWidget* Root, float& Timer, float Seconds);
+	void TickToast(UWidget* Root, float& Timer, float DeltaTime);
 	bool bLastEchoNearby = false;
+	bool bClaimedHud = false;
 	float ClockTimer = 0.f;
+	float NearbyTimer = 0.f;
+
+	// Code layout (null with a designer tree).
+	TArray<FIhNeedRow> NeedRows;
+	TArray<FIhPersonRow> NearbyRows;
+	TWeakObjectPtr<UTextBlock> NeedsMoodText;
+	TWeakObjectPtr<UTextBlock> NearbyCountText;
+	TWeakObjectPtr<UTextBlock> NearbyEmptyText;
+	TWeakObjectPtr<UTextBlock> EchoNoteText;
+	TWeakObjectPtr<UWidget> OmenToast;
+	TWeakObjectPtr<UTextBlock> OmenTitleText;
+	TWeakObjectPtr<UTextBlock> OmenBodyText;
+	TWeakObjectPtr<UTextBlock> OmenHintText;
+	TWeakObjectPtr<UWidget> AchievementToast;
+	TWeakObjectPtr<UTextBlock> AchievementNameText;
+	TWeakObjectPtr<UTextBlock> AchievementBodyText;
+	TWeakObjectPtr<UWidget> NewsToast;
+	TWeakObjectPtr<UTextBlock> NewsLabelText;
+	TWeakObjectPtr<UTextBlock> NewsBodyText;
+	TWeakObjectPtr<UWidget> PromptRoot;
+	TWeakObjectPtr<UTextBlock> PromptKeyText;
+	TWeakObjectPtr<UTextBlock> PromptVerbText;
+	TWeakObjectPtr<UTextBlock> PromptTargetText;
+	float OmenTimer = 0.f;
+	float AchievementTimer = 0.f;
+	float NewsTimer = 0.f;
 };
 
 // --- Interaction wheel ----------------------------------------------------------------------
@@ -146,7 +251,7 @@ private:
 // OnFocusChanged). Wedges are UIHSimSubsystem::GetVerbsFor(GetFocus()); a
 // chosen wedge goes to AIHPlayerController::ChooseVerb, which walks there,
 // performs it and clears the focus (which closes the wheel).
-UCLASS(Abstract)
+UCLASS()
 class ITSHISTORYUI_API UIhWheelScreen : public UIhActivatableScreen
 {
 	GENERATED_BODY()
@@ -170,6 +275,7 @@ protected:
 	virtual void NativeOnActivated() override;
 	virtual void NativeOnDeactivated() override;
 	virtual bool NativeOnHandleBackAction() override;
+	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
 
 	// "Talk about..." opens the topic list (ink first, gated pencil entries shown dim).
 	// The radial menu switches to topics too; a Blueprint may show its own list instead.
@@ -179,13 +285,15 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnWedgeHoveredInfo(const FIhWheelVerbVM& Verb);
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnTopicHoveredInfo(const FIhWheelTopicVM& Topic);
 
-	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UIhRadialMenu> RadialMenu;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UIhRadialMenu> RadialMenu;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> TargetNameText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> RelationText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> ReasonText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> ActionsText;
 	// Player-only echo note, drawn in EchoAmber.
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> EchoText;
+	// "TALK ABOUT · PAGE 1 / 2" over the wheel while the topic list shows.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> ModeText;
 
 private:
 	UFUNCTION() void HandleWedgeChosen(int32 WedgeIndex, FName WedgeId);
@@ -197,7 +305,7 @@ private:
 
 // --- People (life overview) ----------------------------------------------------------------
 
-UCLASS(Abstract)
+UCLASS()
 class ITSHISTORYUI_API UIhPeopleScreen : public UIhActivatableScreen
 {
 	GENERATED_BODY()
@@ -208,10 +316,18 @@ public:
 protected:
 	virtual void NativeOnActivated() override;
 	virtual void NativeOnDeactivated() override;
+	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnPeopleUpdated(const TArray<FIhPersonVM>& People);
 
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CountText;
+	// Code layout: rows are added here (pooled).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UVerticalBox> PeopleList;
+
+private:
+	UFUNCTION() void HandlePeopleChanged();
+	TArray<FIhPersonRow> Rows;
+	TWeakObjectPtr<UTextBlock> EmptyText;
 };
 
 // --- Notebook -------------------------------------------------------------------------------
@@ -219,7 +335,7 @@ protected:
 UENUM(BlueprintType)
 enum class EIhNotebookTab : uint8 { Ink, Pencil, Omens };
 
-UCLASS(Abstract)
+UCLASS()
 class ITSHISTORYUI_API UIhNotebookScreen : public UIhActivatableScreen
 {
 	GENERATED_BODY()
@@ -233,6 +349,7 @@ protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeOnActivated() override;
 	virtual void NativeOnDeactivated() override;
+	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnNotebookUpdated(const TArray<FIhNotebookEntryVM>& Ink, const TArray<FIhNotebookEntryVM>& Pencil, const TArray<FIhOmenVM>& Omens);
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnTabSelected(EIhNotebookTab Tab);
@@ -244,9 +361,20 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> PencilCountText;
 	// "Signs met: 2 of 4. Written in the Almanac at the town hall." / "Next time, you choose."
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> BirthChoiceText;
+	// Code layout: the Topics page (ink and pencil columns) and the Omens page.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> TopicsPage;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> OmensPage;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UVerticalBox> InkList;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UVerticalBox> PencilList;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UVerticalBox> OmenList;
 
 private:
 	UFUNCTION() void HandleNotebookChanged();
+	void FillNotes(UVerticalBox* List, TArray<FIhNoteRow>& Pool, const TArray<FIhNotebookEntryVM>& Entries, bool bInk);
+	TArray<FIhNoteRow> InkRows;
+	TArray<FIhNoteRow> PencilRows;
+	TArray<FIhNoteRow> OmenRows;
+	EIhNotebookTab CurrentTab = EIhNotebookTab::Ink;
 	void HandleInkTab() { SelectTab(EIhNotebookTab::Ink); }
 	void HandlePencilTab() { SelectTab(EIhNotebookTab::Pencil); }
 	void HandleOmensTab() { SelectTab(EIhNotebookTab::Omens); }
@@ -254,7 +382,7 @@ private:
 
 // --- Death ----------------------------------------------------------------------------------
 
-UCLASS(Abstract)
+UCLASS()
 class ITSHISTORYUI_API UIhDeathScreen : public UIhActivatableScreen
 {
 	GENERATED_BODY()
@@ -266,13 +394,14 @@ public:
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnDeathShown(const FIhDeathVM& Death, bool bReduceMotion);
 	// Continue: closes the card (the Dying beat ends by itself), or starts a
 	// new run when the run is over. This event fires first.
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnContinueRequested(bool bRunEnded);
 
-	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> ContinueButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> ContinueButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> NameText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> YearsText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CauseText;
@@ -281,6 +410,7 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> RunEndText;
 	// Shown only after a suicide: FIhDeathVM::CareNote, plainly, no animation.
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CareText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> RunEndTitleText;
 
 private:
 	void HandleContinue();
@@ -289,7 +419,7 @@ private:
 
 // --- Time-skip -----------------------------------------------------------------------------
 
-UCLASS(Abstract)
+UCLASS()
 class ITSHISTORYUI_API UIhTimeSkipScreen : public UIhActivatableScreen
 {
 	GENERATED_BODY()
@@ -298,9 +428,19 @@ public:
 	UIhTimeSkipScreen(const FObjectInitializer& ObjectInitializer);
 
 	UFUNCTION(BlueprintCallable, Category = "It's History") void ShowTimeSkip(const FIhTimeSkipVM& TimeSkip);
+	// The omens unlocked a birth choice (UIHSimSubsystem::OnBirthChoiceRequested):
+	// the sim waits until UIhUISubsystem::ChooseBirth (or fate, -1).
+	UFUNCTION(BlueprintCallable, Category = "It's History") void ShowBirthChoices(const TArray<FIHBirthChoiceView>& Choices);
+	UFUNCTION(BlueprintCallable, Category = "It's History") void ChooseBirth(int32 Index);
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
+	// While a birth choice is open, back leaves it to fate instead of closing.
+	virtual bool NativeOnHandleBackAction() override;
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnBirthChoicesShown(const TArray<FIHBirthChoiceView>& Choices, bool bReduceMotion);
 
 	// Beats: title card, then the slow pan (building changes), then people.
 	// May fire twice: when the skip is resolved, and richer at its end (IH_UI_USE_RAW_SIM).
@@ -309,18 +449,27 @@ protected:
 	// Continue closes the card; the beat itself advances on the sim's clock.
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnContinueRequested();
 
-	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> ContinueButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> ContinueButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> GapTitleText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> YearsText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> PopulationText;
+	// "What happened": headlines, buildings, people you knew (one text, lines).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> ChangesText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> BirthChoicePanel;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UPanelWidget> BirthChoiceList;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> FateButton;
 
 private:
 	void HandleContinue();
+	void HideBirthChoices();
+	FIhBar Progress;
+	TArray<TWeakObjectPtr<UIhButton>> ChoiceButtons;
+	bool bChoiceOpen = false;
 };
 
 // --- Rebirth --------------------------------------------------------------------------------
 
-UCLASS(Abstract)
+UCLASS()
 class ITSHISTORYUI_API UIhRebirthScreen : public UIhActivatableScreen
 {
 	GENERATED_BODY()
@@ -329,25 +478,28 @@ public:
 	UIhRebirthScreen(const FObjectInitializer& ObjectInitializer);
 
 	UFUNCTION(BlueprintCallable, Category = "It's History") void ShowRebirth(const FIhRebirthVM& Rebirth);
-	// Birth choice (Rebirth.bHasChoice: the omens unlocked one): reports which
-	// mother was picked. The sim asks through PlayerAgent::chooseBirth; Slice's
-	// agent does not forward that to the UI yet (see Docs/Studios/UI.md).
+	// Reports which mother was picked (Blueprint hook only). The choice itself
+	// is offered on the time-skip card (UIhTimeSkipScreen::ShowBirthChoices).
 	UFUNCTION(BlueprintCallable, Category = "It's History") void ChooseCandidate(int32 MotherId) { OnCandidateChosen(MotherId); }
 
 protected:
 	virtual void NativeOnInitialized() override;
+	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnRebirthShown(const FIhRebirthVM& Rebirth, bool bReduceMotion);
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnCandidateChosen(int32 MotherId);
 	// Continue closes the card; control returns when the Reborn beat ends.
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnContinueRequested();
 
-	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> ContinueButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> ContinueButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> GapTitleText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> NameText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> BirthText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> ParentsText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> HouseText;
+	// "Life 3" and the causal-loop line, when there is one.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> LifeText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CausalText;
 
 private:
 	void HandleContinue();
@@ -355,7 +507,7 @@ private:
 
 // --- Achievements -----------------------------------------------------------------------------
 
-UCLASS(Abstract)
+UCLASS()
 class ITSHISTORYUI_API UIhAchievementsScreen : public UIhActivatableScreen
 {
 	GENERATED_BODY()
@@ -365,15 +517,22 @@ public:
 
 protected:
 	virtual void NativeOnActivated() override;
+	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnAchievementsShown(const TArray<FIhAchievementVM>& Achievements, int32 Earned, int32 Total);
 
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CountText;
+	// Code layout: cards are added here (pooled, two per row).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UVerticalBox> AchievementList;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> CloseButton;
+
+private:
+	TArray<FIhCardRow> Cards;
 };
 
 // --- Settings ----------------------------------------------------------------------------------
 
-UCLASS(Abstract)
+UCLASS()
 class ITSHISTORYUI_API UIhSettingsScreen : public UIhActivatableScreen
 {
 	GENERATED_BODY()
@@ -389,6 +548,7 @@ public:
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeOnActivated() override;
+	virtual void BuildCodeLayout(FIhLayoutBuilder& Build) override;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnSettingsShown(const FIhAccessibility& Settings);
 
@@ -405,8 +565,17 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCheckBox> AutoPauseCheck;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCheckBox> FlashingOffCheck;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> ApplyButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> CloseButton;
 
 private:
+	// Code layout: steppers and toggles are buttons (no engine slider / check box looks).
+	void StepTextScale(float Delta);
+	void StepUIScale(float Delta);
+	void Toggle(int32 Row);
+	TArray<FIhToggleRow> ToggleRows;
+	TWeakObjectPtr<UTextBlock> TextScaleValue;
+	TWeakObjectPtr<UTextBlock> UIScaleValue;
+
 	void PushToWidgets();
 	void CyclePalette();
 	UFUNCTION() void HandleTextScale(float Value);

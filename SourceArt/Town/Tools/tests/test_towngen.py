@@ -51,18 +51,38 @@ class TownGenTests(unittest.TestCase):
         self.assertEqual(tg.dump(again[1]), tg.dump(self.roads_doc))
 
     # --- the sim contract
-    def test_life_cpp_street_order_matches_plan(self):
-        with open(os.path.join(ROOT, "Sim", "Private", "Life.cpp"), encoding="utf-8") as f:
-            src = f.read()
-        m = re.search(r'static const char\* streets\[\] = \{([^}]*)\}', src)
-        self.assertIsNotNone(m, "Life.cpp no longer lists founding streets; update simContract")
-        sim_streets = re.findall(r'"([^"]+)"', m.group(1))
-        names = {s["id"]: s["name"] for s in self.narr["streets"]}
-        self.assertEqual(sim_streets, [names[s] for s in self.plan["simContract"]["foundingStreets"]])
-        self.assertIn('std::to_string(2 + 2 * (i / 6))', src)
-        with open(os.path.join(ROOT, "Sim", "Private", "Town.cpp"), encoding="utf-8") as f:
-            town = f.read()
-        self.assertIn('std::to_string(2 + 2 * houses) + " New Road"', town)
+    def test_lots_pass_the_sims_loader_rules(self):
+        """Mirrors ih::applyTownLots (Sim/Private/ConfigIO.cpp): since SIM-14 the sim takes its
+        house addresses from lots.json, so the file must pass the same checks the sim makes."""
+        town = self.config["town"]
+        workplaces = {w["name"] for w in town["workplaces"]}
+        civic = {"TownHall": "Town Hall", "School": "Schoolhouse", "Cemetery": "Cemetery"}
+        founding, growth, seen = [], [], set()
+        for l in self.lots:
+            self.assertIsInstance(l["sim"], bool, l["address"])
+            if not l["sim"]:
+                continue
+            self.assertTrue(l["address"].strip(), "a sim lot has no address")
+            self.assertNotIn(l["address"], seen, "address used twice")
+            seen.add(l["address"])
+            if l["kind"] == "House":
+                self.assertIn(l.get("simPhase"), ("founding", "growth"), l["address"])
+                (founding if l["simPhase"] == "founding" else growth).append(l["address"])
+            elif l["kind"] == "Workplace":
+                self.assertIn(l["address"], workplaces)
+            else:
+                self.assertEqual(civic.get(l["kind"]), l["address"])
+        self.assertTrue(self.lots_doc["schema"].startswith("its-history/town/lots@"))
+        self.assertGreaterEqual(len(founding), town["initialHouseholds"])
+        # The sim's house counts come from these lists, so they keep the config's town size.
+        self.assertEqual(len(founding), town["houses"])
+        self.assertEqual(len(founding) + len(growth), town["maxHouses"])
+        self.assertEqual({w for w in workplaces}, {l["address"] for l in self.lots if l["sim"] and l["kind"] == "Workplace"})
+
+    def test_sim_reads_lots_json(self):
+        """The sim's loader for this file still exists under the name the runner and UE use."""
+        with open(os.path.join(ROOT, "Sim", "Public", "ItsHistory", "Config.h"), encoding="utf-8") as f:
+            self.assertIn("applyTownLots", f.read())
 
     def test_every_sim_building_has_exactly_one_lot(self):
         names = [n for n, _ in self.gen.sim_house_names(self.config["town"]["houses"], self.config["town"]["maxHouses"])]
