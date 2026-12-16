@@ -108,3 +108,8 @@ struct ITSHISTORYBUILD_API FIHBuildEcho
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Build") bool bRestoredByOther = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Build") FString Mark;
 };
+
+// The build cursor changed: the action under the mouse or its verdict. An
+// action with an empty Piece and bDemolish false means nothing is under the
+// cursor (no tool, off the lot, or nothing to demolish there): clear the tag.
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnBuildCursorChanged, const FIHBuildAction&, Action, const FIHBuildVerdict&, Verdict);
