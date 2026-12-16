@@ -226,6 +226,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("pregnancyDays", r.pregnancyDays);
     v.f("baseDesiredChildren", r.baseDesiredChildren);
     v.f("partnerYieldExtraChildren", r.partnerYieldExtraChildren);
+    v.f("partnerYieldMaxChildren", r.partnerYieldMaxChildren);
     v.f("partnerYieldMinAffinity", r.partnerYieldMinAffinity);
     v.f("traitInheritanceNoise", r.traitInheritanceNoise);
   });

@@ -293,7 +293,8 @@ static void conceptions(World& w) {
       if (!playerWants(partner)) return false;
       const Opinion* o = w.opinion(p.id, partner.id);
       return o && o->affinity >= rc.partnerYieldMinAffinity &&
-             int(p.children.size()) < desiredChildren(w, p) + rc.partnerYieldExtraChildren;
+             int(p.children.size()) < std::min(desiredChildren(w, p) + rc.partnerYieldExtraChildren,
+                                               rc.partnerYieldMaxChildren);
     };
     if (!wants(f, m) || !wants(m, f)) continue;
     double chance = rc.conceptionChancePerWeek;

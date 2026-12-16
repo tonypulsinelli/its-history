@@ -191,6 +191,7 @@ struct RomanceConfig {
   // them (affinity at least partnerYieldMinAffinity) goes along for up to this many
   // more children than they wanted themselves.
   int partnerYieldExtraChildren = 3;
+  int partnerYieldMaxChildren = 8; // ...but never past this many in all (QA saw 12)
   double partnerYieldMinAffinity = 0.4;
   double traitInheritanceNoise = 0.12;
 };

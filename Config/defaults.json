@@ -111,6 +111,7 @@
     "pregnancyDays": 273,
     "baseDesiredChildren": 4.6,
     "partnerYieldExtraChildren": 3,
+    "partnerYieldMaxChildren": 8,
     "partnerYieldMinAffinity": 0.4,
     "traitInheritanceNoise": 0.12
   },
