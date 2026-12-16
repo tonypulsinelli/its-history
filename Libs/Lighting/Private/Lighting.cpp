@@ -140,6 +140,8 @@ SeasonParams lerp(const SeasonParams& a, const SeasonParams& b, double t) {
   o.mieScale = lerp(a.mieScale, b.mieScale, t);
   o.sunTint = lerp(a.sunTint, b.sunTint, t);
   o.fogTint = lerp(a.fogTint, b.fogTint, t);
+  o.tempMeanC = lerp(a.tempMeanC, b.tempMeanC, t);
+  o.tempSwingC = lerp(a.tempSwingC, b.tempSwingC, t);
   return o;
 }
 
@@ -207,6 +209,21 @@ void sunVector(const Config& c, double declDeg, double clockHour, double out[3])
 
 // The weather profile of a day at an hour since its dawn, with the front's envelope.
 WeatherParams profileAt(const Config& c, const DayWeather& dw, double h, double* envelopeOut) {
+  if (dw.allDay) { // LGT-09: the sim's storm or flood, full strength all day
+    WeatherParams w = weatherParams(c, dw.type);
+    if (dw.blizzard) {
+      w.snow = c.blizzardSnow;
+      w.wind = c.blizzardWind;
+      w.lightning = 0.0;
+      w.rain = 0.0;
+    }
+    if (dw.flood) {
+      if (w.cloud < c.floodCloud) w.cloud = c.floodCloud;
+      if (!dw.blizzard && w.rain < c.floodRain) w.rain = c.floodRain;
+    }
+    if (envelopeOut) *envelopeOut = 1.0;
+    return w;
+  }
   const WeatherParams& w = weatherParams(c, dw.type);
   double e = 1.0;
   if (w.windowed) {
@@ -249,6 +266,24 @@ Ground groundAt(const Config& c, uint64_t seed, int64_t day, const DayWeather& d
     g.wet = clamp01(g.wet + rain * c.wetRisePerHour * dt + melted * 0.5 - dry);
   }
   return g;
+}
+
+// LGT-09: the sim's storm and flood flags replace the rolled weather (never a forced one).
+DayWeather dayWeather(const Config& c, const Input& in, int64_t day) {
+  DayWeather dw = weatherForDay(c, in.worldSeed, day, in.forceWeather, in.forceSeason);
+  const bool forced = in.forceWeather >= 0 && in.forceWeather < int(Weather::Count);
+  if (forced || (!in.simStorm && !in.simFlood)) return dw;
+  dw.allDay = true;
+  dw.flood = in.simFlood;
+  if (in.simStorm) {
+    dw.blizzard = dw.season == Season::Winter;
+    dw.type = dw.blizzard ? Weather::Snow : Weather::Storm;
+  } else {
+    dw.type = Weather::Rain;
+  }
+  dw.start = 0.0;
+  dw.end = 24.0;
+  return dw;
 }
 
 } // namespace
@@ -348,10 +383,11 @@ LightState evaluate(const Config& c, const Input& in) {
   o.hoursSinceDawn = h;
 
   const bool pinned = in.forceSeason >= 0 && in.forceSeason < 4;
-  const DayWeather today = weatherForDay(c, in.worldSeed, in.playedDay, in.forceWeather, in.forceSeason);
+  const DayWeather today = dayWeather(c, in, in.playedDay);
   // The last hours of the night blend into tomorrow's season and weather (unless pinned for a shot).
   const double t = pinned ? 0.0 : smoothstep(24.0 - c.seasonBlendHours, 24.0, h);
-  const DayWeather tomorrow = weatherForDay(c, in.worldSeed, in.playedDay + 1, in.forceWeather, in.forceSeason);
+  // The sim's storm/flood flags hold into tomorrow's blend too: the town says it is still storming now.
+  const DayWeather tomorrow = dayWeather(c, in, in.playedDay + 1);
   o.seasonIndex = today.season;
   o.season = double(int(today.season)) + t;
 
@@ -410,6 +446,8 @@ LightState evaluate(const Config& c, const Input& in) {
   o.fog = clamp01(w.fog);
   const double gust = noise(in.worldSeed, in.playedDay, 13, h, 0.35);
   o.wind = clamp01(w.wind * (0.75 + 0.5 * gust));
+  if (today.blizzard && t <= 0.0) o.wind = clamp01(c.blizzardWind + c.blizzardGust * (gust - 0.5));
+  if (today.flood && !today.blizzard && o.rain < c.floodRain) o.rain = c.floodRain;
   o.windDirDeg = wrap360(today.windDirDeg + 20.0 * (gust - 0.5));
   o.lightning = clamp01(w.lightning);
 
@@ -420,9 +458,18 @@ LightState evaluate(const Config& c, const Input& in) {
     g.wet = lerp(g.wet, next.wet, t);
     g.snow = lerp(g.snow, next.snow, t);
   }
+  if (today.flood) g.wet = 1.0; // the sim's flood: soaked ground all day
   o.wet = g.wet;
   o.snowCover = g.snow;
   o.puddles = smoothstep(c.puddleStart, 1.0, g.wet);
+
+  // Air temperature: season mean, swung by sun height (less under cloud), cooled by rain and snow.
+  const double day = smoothstep(c.tempSunLowDeg, c.tempSunHighDeg, o.sunElevDeg) * 2.0 - 1.0;
+  double air = sp.tempMeanC + sp.tempSwingC * day * (1.0 - c.tempCloudDamp * o.cloudCover);
+  air += c.tempRainC * o.rain;
+  if (today.blizzard) air += c.tempBlizzardC * (1.0 - t);
+  if (air > c.tempSnowCapC) air = lerp(air, c.tempSnowCapC, o.snow);
+  o.airTempC = air;
   return o;
 }
 

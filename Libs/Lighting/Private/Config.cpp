@@ -139,6 +139,12 @@ Config defaultConfig() {
       season("winter", -23.44, 0.85, 1.02, 1.50, 0.75, "#F7FAFF", "#F0F7FF", 0.0, 0.55, 0.015,
              {26, 2, 16, 18, 10, 4, 0, 24}),
   };
+  // Air temperature (New England town): mean, half day-night range.
+  const double temps[4][2] = {{10.0, 6.0}, {22.0, 6.0}, {11.0, 6.0}, {-3.0, 4.5}};
+  for (size_t i = 0; i < 4; ++i) {
+    c.seasons[i].tempMeanC = temps[i][0];
+    c.seasons[i].tempSwingC = temps[i][1];
+  }
   c.weather = {
       weather("clear", 0.08, 1.00, 1.00, 1.0, 0.00, 1.0, 0.0, 0.0, 0.15, 0.0),
       weather("hazy", 0.20, 0.90, 1.05, 1.6, 0.15, 1.6, 0.0, 0.0, 0.10, 0.0),
@@ -203,7 +209,8 @@ std::string dumpConfig(const Config& c) {
                               "multipliers on the project's noon values, colours are sRGB hex. seasons: declination "
                               "sets how high the sun climbs; weights pick each day's weather (clear, hazy, cloudy, "
                               "overcast, fog, rain, storm, snow). weather: windowed types happen between a start and "
-                              "end hour (hours since dawn) and are 'around' outside it.") + ",\n";
+                              "end hour (hours since dawn) and are 'around' outside it. simWeather: the sim's storms (a blizzard in "
+                              "winter) and floods, which replace the rolled weather all day.") + ",\n";
   s += "  \"site\": {\n";
   s += "    \"latitudeDeg\": " + num(c.latitudeDeg) + ",\n";
   s += "    \"solarNoonClockHour\": " + num(c.solarNoonClockHour) + ",\n";
@@ -223,6 +230,12 @@ std::string dumpConfig(const Config& c) {
        ", \"streetLightsCloudElevDeg\": " + num(c.streetLightsCloudElevDeg) + " },\n";
   s += "  \"proof\": { \"dawnElevDeg\": " + num(c.proofDawnElevDeg) + ", \"duskElevDeg\": " + num(c.proofDuskElevDeg) +
        " },\n";
+  s += "  \"simWeather\": { \"blizzardSnow\": " + num(c.blizzardSnow) + ", \"blizzardWind\": " + num(c.blizzardWind) +
+       ", \"blizzardGust\": " + num(c.blizzardGust) + ", \"floodRain\": " + num(c.floodRain) +
+       ", \"floodCloud\": " + num(c.floodCloud) + " },\n";
+  s += "  \"airTemp\": { \"sunLowDeg\": " + num(c.tempSunLowDeg) + ", \"sunHighDeg\": " + num(c.tempSunHighDeg) +
+       ", \"cloudDamp\": " + num(c.tempCloudDamp) + ", \"rainC\": " + num(c.tempRainC) +
+       ", \"snowCapC\": " + num(c.tempSnowCapC) + ", \"blizzardC\": " + num(c.tempBlizzardC) + " },\n";
   s += "  \"sunKeys\": [\n";
   for (size_t i = 0; i < c.sunKeys.size(); ++i) {
     const SunKey& k = c.sunKeys[i];
@@ -239,7 +252,8 @@ std::string dumpConfig(const Config& c) {
          ", \"sunMul\": " + num(p.sunMul) + ", \"skyMul\": " + num(p.skyMul) + ", \"fogMul\": " + num(p.fogMul) +
          ", \"mieScale\": " + num(p.mieScale) + ",\n      \"sunTint\": " + quote(toHex(p.sunTint)) +
          ", \"fogTint\": " + quote(toHex(p.fogTint)) + ", \"dew\": " + num(p.dew) +
-         ", \"snowBase\": " + num(p.snowBase) + ", \"meltPerHour\": " + num(p.meltPerHour) + ",\n      \"weights\": {";
+         ", \"snowBase\": " + num(p.snowBase) + ", \"meltPerHour\": " + num(p.meltPerHour) +
+         ", \"tempMeanC\": " + num(p.tempMeanC) + ", \"tempSwingC\": " + num(p.tempSwingC) + ",\n      \"weights\": {";
     for (int w = 0; w < int(Weather::Count); ++w) {
       s += std::string(w ? ", " : " ") + quote(toString(Weather(w))) + ": " + num(p.weights[w]);
     }
@@ -298,6 +312,19 @@ bool loadConfig(const std::string& text, Config& c, std::string& err) {
   const json::Value* proof = root.get("proof");
   readNum(proof, "dawnElevDeg", c.proofDawnElevDeg);
   readNum(proof, "duskElevDeg", c.proofDuskElevDeg);
+  const json::Value* simWeather = root.get("simWeather");
+  readNum(simWeather, "blizzardSnow", c.blizzardSnow);
+  readNum(simWeather, "blizzardWind", c.blizzardWind);
+  readNum(simWeather, "blizzardGust", c.blizzardGust);
+  readNum(simWeather, "floodRain", c.floodRain);
+  readNum(simWeather, "floodCloud", c.floodCloud);
+  const json::Value* airTemp = root.get("airTemp");
+  readNum(airTemp, "sunLowDeg", c.tempSunLowDeg);
+  readNum(airTemp, "sunHighDeg", c.tempSunHighDeg);
+  readNum(airTemp, "cloudDamp", c.tempCloudDamp);
+  readNum(airTemp, "rainC", c.tempRainC);
+  readNum(airTemp, "snowCapC", c.tempSnowCapC);
+  readNum(airTemp, "blizzardC", c.tempBlizzardC);
 
   if (const json::Value* keys = root.get("sunKeys")) {
     if (keys->type != json::Value::Type::Array || keys->items.size() < 2) {
@@ -339,6 +366,8 @@ bool loadConfig(const std::string& text, Config& c, std::string& err) {
       readNum(&v, "dew", p.dew);
       readNum(&v, "snowBase", p.snowBase);
       readNum(&v, "meltPerHour", p.meltPerHour);
+      readNum(&v, "tempMeanC", p.tempMeanC);
+      readNum(&v, "tempSwingC", p.tempSwingC);
       if (!readColor(&v, "sunTint", p.sunTint, err) || !readColor(&v, "fogTint", p.fogTint, err)) return false;
       if (const json::Value* w = v.get("weights")) {
         for (int k = 0; k < int(Weather::Count); ++k) readNum(w, toString(Weather(k)), p.weights[k]);

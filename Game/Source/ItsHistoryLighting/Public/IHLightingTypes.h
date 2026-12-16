@@ -64,4 +64,6 @@ struct ITSHISTORYLIGHTING_API FIHLightState
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Wet = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Puddles = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float SnowCover = 0.f;
+	/** Air temperature, degrees C (breath fog below ~7, frost, coats). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float AirTempC = 10.f;
 };
