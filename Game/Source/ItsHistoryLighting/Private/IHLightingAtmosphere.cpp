@@ -1,0 +1,241 @@
+#include "IHLightingAtmosphere.h"
+
+#include "ItsHistorySim.h"
+#include "IHSimSubsystem.h"
+#include "Components/DecalComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Materials/MaterialInterface.h"
+#include "EngineUtils.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+
+#include "IHLightingConfig.h"
+
+namespace
+{
+	ihl::Config& LightConfig()
+	{
+		static ihl::Config Config = ihl::defaultConfig();
+		return Config;
+	}
+	bool bConfigLoaded = false;
+
+	FLinearColor ToLinear(const ihl::Rgb& C)
+	{
+		return FLinearColor::FromSRGBColor(FColor(
+			uint8(FMath::Clamp(C.r * 255.0 + 0.5, 0.0, 255.0)),
+			uint8(FMath::Clamp(C.g * 255.0 + 0.5, 0.0, 255.0)),
+			uint8(FMath::Clamp(C.b * 255.0 + 0.5, 0.0, 255.0))));
+	}
+
+	FVector ToVector(const double D[3]) { return FVector(D[0], D[1], D[2]); }
+}
+
+const ihl::Config& IHLightingConfig()
+{
+	if (!bConfigLoaded) AIHLightingAtmosphere::ReloadConfig();
+	return LightConfig();
+}
+
+void AIHLightingAtmosphere::ReloadConfig()
+{
+	bConfigLoaded = true;
+	LightConfig() = ihl::defaultConfig();
+	// Staged copy first (packaged builds), then the repo's Data/ next to Game/.
+	const FString Candidates[] = {
+		FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/Lighting/lighting.json"),
+		FPaths::ProjectDir() / TEXT("../Data/Lighting/lighting.json"),
+	};
+	for (const FString& Path : Candidates)
+	{
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *Path)) continue;
+		ihl::Config Loaded = ihl::defaultConfig();
+		std::string Error;
+		if (ihl::loadConfig(std::string(TCHAR_TO_UTF8(*Text)), Loaded, Error))
+		{
+			LightConfig() = Loaded;
+			UE_LOG(LogItsHistory, Log, TEXT("Lighting: read %s"), *Path);
+		}
+		else
+		{
+			UE_LOG(LogItsHistory, Error, TEXT("Lighting: %s rejected (%s); using the built-in light script."), *Path, UTF8_TO_TCHAR(Error.c_str()));
+		}
+		return;
+	}
+	UE_LOG(LogItsHistory, Warning, TEXT("Lighting: lighting.json not found; using the built-in light script."));
+}
+
+AIHLightingAtmosphere::AIHLightingAtmosphere()
+{
+	LightPost = CreateDefaultSubobject<UPostProcessComponent>(TEXT("LightPost"));
+	LightPost->SetupAttachment(RootComponent);
+	LightPost->bUnbound = true;
+	LightPost->Priority = 1.f; // above AIHAtmosphere's Grade (0): only the fields set here win
+
+	// Surface decals project down (-Z): decal X axis points along the projection.
+	auto MakeDecal = [this](const TCHAR* Name, int32 Order)
+	{
+		UDecalComponent* D = CreateDefaultSubobject<UDecalComponent>(Name);
+		D->SetupAttachment(RootComponent);
+		D->SetRelativeRotation(FRotator(-90.f, 0.f, 0.f));
+		D->SortOrder = Order;
+		D->SetFadeScreenSize(0.f);
+		D->SetVisibility(false);
+		return D;
+	};
+	WetDecal = MakeDecal(TEXT("WetDecal"), 10);
+	SnowDecal = MakeDecal(TEXT("SnowDecal"), 11); // snow over wet
+
+	// Sun colour comes from the light script; the sky atmosphere adds its own reddening on top.
+	if (Sun) Sun->bUseTemperature = false;
+}
+
+AIHLightingAtmosphere* AIHLightingAtmosphere::Get(const UObject* WorldContext)
+{
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!World) return nullptr;
+	for (TActorIterator<AIHLightingAtmosphere> It(World); It; ++It) return *It;
+	return nullptr;
+}
+
+void AIHLightingAtmosphere::BeginPlay()
+{
+	Super::BeginPlay();
+	if (!bConfigLoaded) ReloadConfig();
+
+	// LGT-04 materials (built by Game/Scripts/ith_lgt_surfaces.py); without them the town just stays dry.
+	const FVector Extent(SurfaceDecalHalfSize, SurfaceDecalHalfSize, SurfaceDecalHalfSize); // X = projection depth (down)
+	struct FDecalSlot { UDecalComponent* Decal; const TCHAR* Path; };
+	for (const FDecalSlot& Slot : { FDecalSlot{ SnowDecal, TEXT("/Game/ItsHistory/Lighting/Materials/M_ITH_LGT_SnowDecal.M_ITH_LGT_SnowDecal") },
+	                                FDecalSlot{ WetDecal, TEXT("/Game/ItsHistory/Lighting/Materials/M_ITH_LGT_WetDecal.M_ITH_LGT_WetDecal") } })
+	{
+		UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, Slot.Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Mat)
+		{
+			UE_LOG(LogItsHistory, Log, TEXT("Lighting: %s not built yet; no snow/wet surfaces."), Slot.Path);
+			continue;
+		}
+		Slot.Decal->SetDecalMaterial(Mat);
+		Slot.Decal->DecalSize = Extent;
+		Slot.Decal->SetWorldLocation(FVector(0.f, 0.f, 0.f));
+	}
+
+	FPostProcessSettings& P = LightPost->Settings;
+	// Lumen: the look depends on bounce light off wet asphalt and painted siding.
+	P.bOverride_DynamicGlobalIlluminationMethod = true;
+	P.DynamicGlobalIlluminationMethod = EDynamicGlobalIlluminationMethod::Lumen;
+	P.bOverride_ReflectionMethod = true;
+	P.ReflectionMethod = EReflectionMethod::Lumen;
+	P.bOverride_LumenFinalGatherQuality = true;
+	P.LumenFinalGatherQuality = 1.5f;
+	P.bOverride_LumenSceneLightingQuality = true;
+	P.LumenSceneLightingQuality = 1.25f;
+	P.bOverride_LumenReflectionQuality = true;
+	P.LumenReflectionQuality = 1.25f;
+	// Exposure: eyes adjust, but not so far that night looks like grey day.
+	P.bOverride_AutoExposureBias = true;
+	P.bOverride_AutoExposureSpeedUp = true;
+	P.AutoExposureSpeedUp = 1.5f;
+	P.bOverride_AutoExposureSpeedDown = true;
+	P.AutoExposureSpeedDown = 1.0f;
+}
+
+void AIHLightingAtmosphere::SetLightOverride(int32 InSeason, float InHour, int32 InWeather)
+{
+	OverrideSeason = InSeason >= 0 && InSeason < 4 ? InSeason : -1;
+	OverrideWeather = InWeather >= 0 && InWeather < int32(ihl::Weather::Count) ? InWeather : -1;
+	SetHourOverride(InHour);
+}
+
+void AIHLightingAtmosphere::Tick(float DeltaSeconds)
+{
+	// AIHAtmosphere: clock (and hour override), life grade, death and time-skip beats, MPC.
+	Super::Tick(DeltaSeconds);
+
+	UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
+	const EIHPhase Phase = Sim ? Sim->GetPhase() : EIHPhase::Boot;
+	if (Sim && Phase == EIHPhase::Living && Sim->HasRun()) LastPlayedDay = Sim->GetDate().DayIndex;
+
+	ihl::Input In;
+	In.worldSeed = Sim ? uint64(uint32(Sim->GetSeed())) : 1;
+	In.playedDay = LastPlayedDay;
+	In.clockHour = GetHour();
+	In.forceSeason = OverrideSeason;
+	In.forceWeather = OverrideWeather;
+	const ihl::Config& C = IHLightingConfig();
+	const ihl::LightState L = ihl::evaluate(C, In);
+
+	// Sun: shines along -SunDirection.
+	const FVector ToSun = ToVector(L.sunDir);
+	const FVector ToMoon = ToVector(L.moonDir);
+	Sun->SetWorldRotation((-ToSun).Rotation());
+	Sun->SetIntensity(Look->SunLux * float(L.sunIntensity));
+	Sun->SetLightColor(ToLinear(L.sunColor));
+	Moon->SetWorldRotation((-ToMoon).Rotation());
+	Moon->SetIntensity(Look->SunLux * float(L.moonIntensity));
+	Moon->SetLightColor(Look->MoonColor);
+
+	// Lightning: real-time flashes from the storm activity (visual only).
+	const float Activity = float(L.lightning);
+	Flash = FMath::Max(0.f, Flash - DeltaSeconds * 5.f);
+	if (Activity > 0.f && FMath::FRand() < Activity * LightningRate * DeltaSeconds)
+	{
+		Flash = FMath::FRandRange(0.6f, 1.f);
+		OnLightningStrike.Broadcast(Flash);
+	}
+
+	SkyLight->SetIntensity(Look->SkyIntensityDay * float(L.skyIntensity) * (1.f + 4.f * Flash));
+	Atmosphere->SetMieScatteringScale(0.003996f * float(L.mieScale)); // engine default x the season's haze
+	const float FogScale = Look->FogDensity / 0.010f;                  // the script's noon fog = the look's fog
+	Fog->SetFogDensity(float(L.fogDensity) * FogScale);
+	Fog->SetFogInscatteringColor(ToLinear(L.fogColor));
+
+	NightAlpha = float(L.nightAlpha);
+	LightPost->Settings.AutoExposureBias = float(L.exposureBias) + 1.5f * Flash;
+	Snow = float(L.snowCover);
+	Wet = float(L.wet);
+	// Only draw the full-screen surface decals when there's something on the ground.
+	if (SnowDecal->GetDecalMaterial()) SnowDecal->SetVisibility(Snow > 0.01f);
+	if (WetDecal->GetDecalMaterial()) WetDecal->SetVisibility(Wet > 0.01f);
+	// AIHAtmosphere wrote MPC_ITH_World with its own Night/Wet/Snow; write ours over it.
+	const float Upkeep = Sim ? Sim->GetTownUpkeep() : 1.f;
+	WriteWorldParameters(float(L.season), Upkeep, Sim && Sim->HasEchoes());
+
+	const EIHLgtWeather NewWeather = EIHLgtWeather(uint8(L.weather));
+	const bool bWeatherChanged = !bHaveWeather || NewWeather != State.Weather;
+	State.PlayedDay = int32(L.playedDay);
+	State.Hour = GetHour();
+	State.SeasonIndex = EIHLgtSeason(uint8(L.seasonIndex));
+	State.Season = float(L.season);
+	State.SunElevationDeg = float(L.sunElevDeg);
+	State.SunAzimuthDeg = float(L.sunAzimuthDeg);
+	State.SunDirection = ToSun;
+	State.MoonPhase = float(L.moonPhase);
+	State.NightAlpha = NightAlpha;
+	State.StreetLights = float(L.streetLights);
+	State.StreetLightColor = ToLinear(L.streetLightColor);
+	State.StreetLightCandela = float(L.streetLightCandela);
+	State.WindowLights = float(L.windowLights);
+	State.CloudCover = float(L.cloudCover);
+	State.Weather = NewWeather;
+	State.Rain = float(L.rain);
+	State.Snow = float(L.snow);
+	State.Fog = float(L.fog);
+	State.Wind = float(L.wind);
+	State.WindDirDeg = float(L.windDirDeg);
+	State.Lightning = Activity;
+	State.LightningFlash = Flash;
+	State.Wet = float(L.wet);
+	State.Puddles = float(L.puddles);
+	State.SnowCover = float(L.snowCover);
+	if (bWeatherChanged)
+	{
+		bHaveWeather = true;
+		OnWeatherChanged.Broadcast(NewWeather);
+	}
+}

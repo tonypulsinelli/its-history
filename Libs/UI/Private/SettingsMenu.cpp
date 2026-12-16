@@ -60,7 +60,7 @@ bool toggleValue(const AccessibilitySettings& s, SettingToggle t) {
 SettingHintVM toggleHint(SettingToggle t) {
   switch (t) {
     case SettingToggle::HighContrast: return settingsMenuHint("Darker panels and brighter text.", true);
-    case SettingToggle::ReduceMotion: return settingsMenuHint("Notices appear without fading. The years between lives will cut instead of sweeping in a later build.", true);
+    case SettingToggle::ReduceMotion: return settingsMenuHint("Notices appear without fading, and the years between lives cut instead of sweeping.", true);
     case SettingToggle::PlainNotebookFont: return settingsMenuHint("Your notebook is printed instead of handwritten.", true);
     case SettingToggle::Subtitles: return settingsMenuHint("Words for what people say and for important sounds.", false);
     case SettingToggle::HoldToToggle: return settingsMenuHint("Anything you hold down becomes a press to start and a press to stop.", false);

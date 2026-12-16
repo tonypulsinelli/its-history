@@ -50,6 +50,7 @@ struct FIHNpcState
 	// Per gathering: the members the director shows (infants are never spawned), sorted.
 	TArray<TArray<int32>> Visible;
 	ihnpc::TalkBank Talk;          // Data/Narrative/interactions.json talk lines
+	ihnpc::NpcLines Lines;         // Data/Narrative/npc_lines.json: condolences, congratulations, greetings
 	TMap<int32, FIHNpcSpeech> Speech; // who is saying what right now
 	TSet<int32> OnScreen;             // people the director has spawned (refreshed by the speech ticker)
 	FName Topics[size_t(ihnpc::Talk::Count)];
@@ -211,6 +212,14 @@ void UIHNpcLife::LoadData()
 	{
 		UE_LOG(LogItsHistoryNPC, Warning, TEXT("IH_NPC: no talk lines (%s); townsfolk talk without words."),
 			Interactions.IsEmpty() ? TEXT("Data/Narrative/interactions.json not found") : UTF8_TO_TCHAR(Err.c_str()));
+	}
+	S.Lines = ihnpc::NpcLines();
+	const FString NpcLinesText = ReadData(TEXT("Narrative"), TEXT("npc_lines.json"));
+	if (NpcLinesText.IsEmpty() || !ihnpc::loadNpcLines(Utf8(NpcLinesText), S.Lines, Err))
+	{
+		UE_LOG(LogItsHistoryNPC, Warning, TEXT("IH_NPC: no townsfolk lines (%s); condolences and congratulations without words, greetings from talk lines."),
+			NpcLinesText.IsEmpty() ? TEXT("Data/Narrative/npc_lines.json not found") : UTF8_TO_TCHAR(Err.c_str()));
+		S.Lines = ihnpc::NpcLines();
 	}
 	int32 TalkLines = 0;
 	for (size_t b = 0; b < size_t(ihnpc::Band::Count); ++b) TalkLines += int32(S.Talk.opener[b].size() + S.Talk.reply[b].size());
@@ -474,7 +483,7 @@ void UIHNpcLife::MakeWords(FIHNpcSpeech& Speech)
 	const ihnpc::Gathering& G = S.Day.gatherings[size_t(Speech.Gathering)];
 	if (Speech.Turn < 0 || size_t(Speech.Turn) >= G.chat.size()) return;
 	const int32 Cycle = FMath::Max(1, UIHSettings::Get()->VisualDaySimDays);
-	const std::string Line = ihnpc::fromsim::chatLine(*Simulation, S.Town, S.Day, S.Tuning, S.Talk, Speech.Gathering,
+	const std::string Line = ihnpc::fromsim::chatLine(*Simulation, S.Town, S.Day, S.Tuning, S.Talk, S.Lines, Speech.Gathering,
 		G.chat[size_t(Speech.Turn)], 4 * Cycle);
 	Speech.Line = UTF8_TO_TCHAR(Line.c_str());
 }
@@ -596,18 +605,30 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 	Out.KeepAwayCm = float(R.keepAway * 100.0);
 	(void)DistanceToPlayerCm;
 
-	// What they say to the player. Greetings use Narrative's talk lines by band;
-	// condolences and congratulations wait for Narrative's own banks (anim only for now).
-	if (R.say == ihnpc::Talk::Greet && !(W.speaking && W.talk != ihnpc::Talk::None))
+	// What they say to the player: Narrative's greetings by feeling, or at the
+	// player's family funeral / own wedding their condolences / congratulations.
+	if (R.say != ihnpc::Talk::None && !(W.speaking && W.talk != ihnpc::Talk::None))
 	{
 		ih::Simulation* Simulation = Sim->GetSimulation();
 		if (Simulation)
 		{
+			const ih::World& World = Simulation->world();
+			const uint64 Salt = Encounter ^ uint64(P.seed);
+			std::string Line;
+			if (R.say == ihnpc::Talk::Greet)
+			{
+				const int ClockMinute = (Minute + int(S.Tuning.dayStartHour * 60.0 + 0.5)) % 1440;
+				Line = ihnpc::fromsim::greetLine(World, S.Tuning, S.Talk, S.Lines, R.band, Npc.Id, Me, ClockMinute, S.Town.cal.season, Salt);
+			}
+			else if (R.say == ihnpc::Talk::Condole || R.say == ihnpc::Talk::Congratulate)
+			{
+				Line = ihnpc::fromsim::honourLine(World, S.Tuning, S.Lines, S.Town, S.Day, W.gathering, R.say, Npc.Id, Me, Salt);
+			}
 			FIHNpcSpeech Sp;
 			Sp.Key = -int64(Encounter) - 1;
 			Sp.ToPerson = Me;
 			Sp.Topic = S.Topics[size_t(R.say)];
-			Sp.Line = UTF8_TO_TCHAR(ihnpc::fromsim::greetLine(Simulation->world(), S.Talk, R.band, Npc.Id, Me, Encounter ^ uint64(P.seed)).c_str());
+			Sp.Line = UTF8_TO_TCHAR(Line.c_str());
 			Sp.Until = WorldTime() + FMath::Max(2.5, double(Out.LookSeconds) + 1.5);
 			if (!Sp.Line.IsEmpty()) Say(Npc.Id, Sp);
 		}
