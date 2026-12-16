@@ -205,11 +205,42 @@ All of them need the engine's **MetaHuman Character** plugin enabled in the proj
 
 The scripts are marked *untested in UE* until a runner log shows a pass.
 
+### 9.1 Face bank and the townsfolk line-up (CHR-02)
+
+MetaHuman starts every new character from one archetype face, so without help the whole
+town would be clones. `Data/Characters/face_bank.json` lists the 29 MetaHuman Character
+presets that ship with the engine plugin (`/MetaHumanCharacter/Optional/Presets`, UE EULA,
+nothing copied into the repo). Each person's face is a blend of three of them:
+
+- Each preset has a fixed direction in our face-value space (sha256 of its name). The
+  person's **adult** face values (`faceAdult`, at age 27) point most toward some presets;
+  the top three win, weighted by how strongly (`sharpness`), the first at least
+  `minBaseWeight`. Only presets of the person's sex (or `any`) are used.
+- Because it uses adult values, one person has one face at every age; children wear it on
+  the child body proportions of section 6. Kin have similar genes, so similar blends
+  (Cleo and her daughter Edie both lean on Sunita).
+- `ith_chr_cast` reads each preset's face landmarks once per run (the plugin asset, or a
+  tagged copy in `/Game/ItsHistory/Characters/MetaHumans/FaceBank`), moves the new
+  character's landmarks to the weighted blend (centre aligned, so the head doesn't move),
+  then `commit_face_state`. The report's `faceBank` block records each preset's body sex
+  slider, skin tone and texture indices, which checks the guessed preset sexes and
+  tells us which face textures read as older.
+
+The cast now has a **townsfolk line-up**: the player (Edie) and six townsfolk from two
+other families (three women, three men; in one family a parent is the grandparents'
+child) at 8, 16, 45 and 72. 38 MetaHuman assets in all.
+
+Aging in the MetaHuman build today: height, girth and fat, sex shape, grey (groom
+Whiteness), elder and balding cuts, beards from 18, and posture at runtime. Not yet: lines
+and age spots (needs an age-ordered face texture choice; we pick it once the report shows
+the presets' textures), and a babyish face for the youngest (the `youth` value).
+
 ## 10. Next steps
 
 - Run the probe on the PC, then fix the cast builder's marked guesses against its report.
 - Slice: enable the MetaHuman Character plugin, apply `body_bands.json` in the character
   animation (Modify Bone on the listed joints, by `AgeYears`), and register MetaHuman classes.
-- Face bank script (landmark recipes) once the probe confirms the face landmark API.
+- Face bank: check the first PC run's landmark blend and preset sexes, then pick
+  age-ordered face textures for lines and age spots.
 - Sim hook for appearance: `sharedFeatures` events for gossip and uncanny moments (the sim
   defines the interface; the game layer plugs `Libs/Characters` into it).

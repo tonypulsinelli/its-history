@@ -211,6 +211,84 @@ class Mapping(unittest.TestCase):
         self.assertAlmostEqual(lin[0], 1.0)
 
 
+class FaceBank(unittest.TestCase):
+    """CHR-02: townsfolk faces blend MetaHuman presets from their adult face values."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.bank = load("face_bank.json")
+        cls.doc = load("cast.json")
+        cls.cast = cls.doc["cast"]
+
+    def test_bank_lists_the_29_presets_once(self):
+        names = [p["name"] for p in self.bank["presets"]]
+        self.assertEqual(len(names), 29)
+        self.assertEqual(len(set(names)), 29)
+        self.assertTrue(all(p["sex"] in ("f", "m", "any") for p in self.bank["presets"]))
+        self.assertIn("Apoth/TP", self.bank["about"])
+
+    def test_one_face_per_person_at_every_age(self):
+        faces = {}
+        for e in self.cast:
+            f = M.face_plan(e, self.bank)
+            faces.setdefault(e["name"], set()).add(json.dumps(f, sort_keys=True))
+        for name, seen in faces.items():
+            self.assertEqual(len(seen), 1, name)
+
+    def test_weights_and_sex(self):
+        sexes = {p["name"]: p["sex"] for p in self.bank["presets"]}
+        floor = self.bank["blend"]["minBaseWeight"]
+        for e in self.cast:
+            f = M.face_plan(e, self.bank)
+            ws = [p["weight"] for p in f["presets"]]
+            self.assertEqual(len(ws), self.bank["blend"]["count"])
+            self.assertAlmostEqual(sum(ws), 1.0, places=3)
+            self.assertGreaterEqual(ws[0] + 1e-6, floor)
+            self.assertEqual(ws, sorted(ws, reverse=True))
+            self.assertEqual(f["base"], f["presets"][0]["name"])
+            for p in f["presets"]:
+                self.assertIn(sexes[p["name"]], (e["sex"], "any"), (e["name"], p["name"]))
+                self.assertTrue(p["path"].startswith(self.bank["presetRoot"] + "/"))
+
+    def test_townsfolk_do_not_share_one_face(self):
+        people = [t["name"] for t in self.doc["townsfolk"]]
+        blends = set()
+        bases = set()
+        for name in people:
+            e = next(x for x in self.cast if x["name"] == name)
+            f = M.face_plan(e, self.bank)
+            bases.add(f["base"])
+            blends.add(tuple(p["name"] for p in f["presets"]))
+        self.assertEqual(len(blends), len(people))
+        self.assertGreaterEqual(len(bases), len(people) - 1)
+
+    def test_deterministic_and_stable(self):
+        e = self.cast[0]
+        self.assertEqual(M.face_plan(e, self.bank), M.face_plan(dict(e), self.bank))
+        self.assertEqual(M.face_direction("Ada", ["a", "b"]), M.face_direction("Ada", ["a", "b"]))
+        self.assertTrue(all(-1.0 <= v <= 1.0 for v in M.face_direction("Ada", ["x"] * 3)))
+
+    def test_empty_bank_means_no_face(self):
+        self.assertIsNone(M.face_plan(self.cast[0], {"presets": [], "blend": self.bank["blend"]}))
+        self.assertIsNone(M.plan_for(self.cast[0], load("wardrobe_sets.json"))["face"])
+        self.assertIsNotNone(M.plan_for(self.cast[0], load("wardrobe_sets.json"), face_bank=self.bank)["face"])
+
+    def test_townsfolk_lineup_is_complete(self):
+        have = {(e["name"], e["age"]) for e in self.cast}
+        town = self.doc["townsfolk"]
+        self.assertEqual(len(town), 7)
+        self.assertEqual(sum(1 for t in town if t["player"]), 1)
+        for t in town:
+            self.assertEqual(len(t["ages"]), 4)
+            for age in t["ages"]:
+                self.assertIn((t["name"], age), have)
+        names = [M.asset_name(e) for e in self.cast]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertTrue(all("faceAdult" in e for e in self.cast))
+        sexes = {e["name"]: e["sex"] for e in self.cast}
+        self.assertEqual(sorted(sexes[t["name"]] for t in town if not t["player"]), ["f", "f", "f", "m", "m", "m"])
+
+
 class Common(unittest.TestCase):
     def test_snake(self):
         self.assertEqual(C.snake("Body Height"), "body_height")

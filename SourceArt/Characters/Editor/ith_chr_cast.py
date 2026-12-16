@@ -22,7 +22,12 @@ For each cast entry, in /Game/ItsHistory/Characters/MetaHumans/Cast/<MHC_ITH_Nam
      get_preview_collection, on_edit_preview_collection, assemble_for_preview),
      then hair Melanin/Redness/Whiteness on every groom and our palette colours
      on the outfit's PrimaryColor*/SecondaryColor*.
-  6. saves. Building the rigged Blueprint is off unless ITH_CHR_BUILD=1.
+  6. face (card CHR-02): moves the face landmarks to a weighted blend of a few
+     of Epic's MetaHuman presets (Data/Characters/face_bank.json, picked from
+     the person's adult face values), then commit_face_state. Each preset's
+     landmarks are read once per run (opened directly, or from a tagged copy
+     under the face-bank scratch folder if the plugin asset won't open).
+  7. saves. Building the rigged Blueprint is off unless ITH_CHR_BUILD=1.
 
 Writes cast.json (plans, what was applied, the instance parameter names found)
 to Game/Saved/ITH/Characters and $ITH_RUNNER_OUT/Characters.
@@ -145,6 +150,117 @@ def apply_skin(sub, character, skin, applied):
     applied["skin"] = [skin["u"], skin["v"], skin["freckles"]]
 
 
+FACE_CACHE = {}   # preset name -> (landmarks as [(x, y, z)], info)
+
+
+def _xyz(v):
+    return (float(v.x), float(v.y), float(v.z))
+
+
+def _open_preset(sub, preset, scratch):
+    """Open a preset for editing; returns the object that was opened or None.
+    Tries the plugin asset itself, then a tagged copy in our scratch folder."""
+    lib = unreal.EditorAssetLibrary
+    package = preset["path"].split(".", 1)[0]
+    asset = unreal.load_asset(preset["path"])
+    if asset is not None and sub.try_add_object_to_edit(asset):
+        return asset
+    dest = scratch + "/FB_" + preset["name"].replace("-", "")
+    if lib.does_asset_exist(dest):
+        dup = lib.load_asset(dest)
+        if dup is None or lib.get_metadata_tag(dup, TAG_KEY) != "facebank":
+            C.warn("%s exists and is not ours; left alone" % dest)
+            return None
+    else:
+        dup = lib.duplicate_asset(package, dest)
+        if dup is None:
+            C.warn("could not copy preset %s to %s" % (package, dest))
+            return None
+        lib.set_metadata_tag(dup, TAG_KEY, "facebank")
+        lib.save_loaded_asset(dup, False)
+    return dup if sub.try_add_object_to_edit(dup) else None
+
+
+def preset_landmarks(sub, preset, scratch):
+    """Landmarks of one preset (cached), plus what we learn about it for the
+    report: its body sex slider, skin tone and texture indices."""
+    name = preset["name"]
+    if name in FACE_CACHE:
+        return FACE_CACHE[name][0]
+    lm, info = None, {}
+    obj = _open_preset(sub, preset, scratch)
+    if obj is None:
+        C.warn("face bank: could not open preset %s" % name)
+    else:
+        try:
+            lm = [_xyz(v) for v in sub.get_face_landmarks(character=obj)]
+            info["landmarks"] = len(lm)
+            try:
+                for c in sub.get_body_constraints(obj):
+                    if str(c.name).lower().replace(" ", "_") == "masculine/feminine":
+                        info["sexSlider"] = float(c.target_measurement)
+            except Exception as exc:  # noqa: BLE001
+                C.warn("face bank %s: body: %s" % (name, exc))
+            try:
+                sk = obj.skin_settings.skin
+                info["skin"] = {"u": float(sk.u), "v": float(sk.v),
+                                "faceTexture": int(sk.face_texture_index),
+                                "bodyTexture": int(sk.body_texture_index)}
+            except Exception as exc:  # noqa: BLE001
+                C.warn("face bank %s: skin: %s" % (name, exc))
+        except Exception as exc:  # noqa: BLE001
+            C.warn("face bank %s: landmarks: %s" % (name, exc))
+        finally:
+            try:
+                if sub.is_object_added_for_editing(obj):
+                    sub.remove_object_to_edit(obj)
+            except Exception:  # noqa: BLE001
+                pass
+    FACE_CACHE[name] = (lm, info)
+    return lm
+
+
+def _centroid(points):
+    n = float(len(points))
+    return tuple(sum(p[i] for p in points) / n for i in range(3))
+
+
+def apply_face(sub, character, face, scratch, applied):
+    """Move every face landmark toward the weighted blend of the plan's presets.
+    The blend's centre is moved onto the current face's centre first, so only
+    the shape changes, not where the head sits."""
+    if not face:
+        return
+    cur = [_xyz(v) for v in sub.get_face_landmarks(character=character)]
+    if not cur:
+        raise RuntimeError("no face landmarks")
+    target = [[0.0, 0.0, 0.0] for _ in cur]
+    used, total = [], 0.0
+    for p in face["presets"]:
+        lm = preset_landmarks(sub, p, scratch)
+        if not lm or len(lm) != len(cur):
+            C.warn("face bank: %s skipped (%s landmarks, need %d)" % (p["name"], len(lm or []), len(cur)))
+            continue
+        w = float(p["weight"])
+        for t, q in zip(target, lm):
+            t[0] += w * q[0]
+            t[1] += w * q[1]
+            t[2] += w * q[2]
+        used.append([p["name"], w])
+        total += w
+    if total <= 0.0:
+        raise RuntimeError("no preset landmarks to blend")
+    target = [(t[0] / total, t[1] / total, t[2] / total) for t in target]
+    ct, cc = _centroid(target), _centroid(cur)
+    k = float(face["strength"])
+    deltas = [unreal.Vector(k * (t[0] - ct[0] + cc[0] - c[0]),
+                            k * (t[1] - ct[1] + cc[1] - c[1]),
+                            k * (t[2] - ct[2] + cc[2] - c[2])) for t, c in zip(target, cur)]
+    sub.translate_face_landmarks(character=character, landmark_indices=list(range(len(cur))), deltas=deltas)
+    sub.commit_face_state(character=character)
+    applied["face"] = used
+
+
 def add_item(coll, slot, item_path):
     """Add a wardrobe item to a collection (the preview collection while the
     character is open for editing) and select it in its slot."""
@@ -247,10 +363,11 @@ def add_wardrobe(sub, character, plan, sets, applied):
     sub.on_edit_preview_collection(character)
 
 
-def build_one(sub, entry, sets, outfits, grooms):
+def build_one(sub, entry, sets, outfits, grooms, bank=None):
     """Returns (plan, applied, saved). Every step is guarded; whatever was
     applied is saved and the character is always released from editing."""
-    plan = M.plan_for(entry, sets, outfits, grooms)
+    plan = M.plan_for(entry, sets, outfits, grooms, bank)
+    scratch = (bank or {}).get("scratchPath", C.CONTENT_ROOT + "/MetaHumans/FaceBank")
     applied = {}
     character = create(plan["asset"])
     if character is None:
@@ -259,7 +376,8 @@ def build_one(sub, entry, sets, outfits, grooms):
         C.warn("%s: could not open for editing" % plan["asset"])
         return plan, applied, False
     try:
-        for step, fn in (("body", lambda: apply_body(sub, character, plan["body"], applied)),
+        for step, fn in (("face", lambda: apply_face(sub, character, plan["face"], scratch, applied)),
+                         ("body", lambda: apply_body(sub, character, plan["body"], applied)),
                          ("skin", lambda: apply_skin(sub, character, plan["skin"], applied)),
                          ("wardrobe", lambda: add_wardrobe(sub, character, plan, sets, applied))):
             try:
@@ -300,6 +418,7 @@ def main():
     try:
         cast = C.load_data("cast")["cast"]
         sets = C.load_data("wardrobe_sets")
+        bank = C.load_data("face_bank")
     except Exception as exc:  # noqa: BLE001
         C.warn("could not read Data/Characters: %s" % exc)
         print("ITH_CHR_CAST=0/0 data-missing")
@@ -310,20 +429,23 @@ def main():
         C.warn("wardrobe search failed: %s" % exc)
         outfits, grooms = [], {}
     C.log("found %d outfits and grooms %s" % (len(outfits), {k: len(v) for k, v in grooms.items()}))
-    results, built = [], 0
+    results, built, faces = [], 0, 0
     for entry in cast:
         try:
-            plan, applied, ok = build_one(sub, entry, sets, outfits, grooms)
+            plan, applied, ok = build_one(sub, entry, sets, outfits, grooms, bank)
         except Exception as exc:  # noqa: BLE001
             C.warn("%s %s: %s" % (entry["name"], entry["age"], exc))
             plan, applied, ok = {"asset": M.asset_name(entry)}, {}, False
         whole = ok and complete(applied)
         built += 1 if whole else 0
+        faces += 1 if "face" in applied else 0
         results.append({"plan": plan, "applied": applied, "saved": ok, "complete": whole})
         C.log("%s saved=%s complete=%s applied=%s" % (plan["asset"], ok, whole, sorted(applied)))
     path = C.write_report("cast.json", {"script": "ith_chr_cast", "results": results,
                                         "outfitItems": outfits, "groomItems": grooms,
+                                        "faceBank": {k: v[1] for k, v in sorted(FACE_CACHE.items())},
                                         "problems": C.problems()})
+    C.log("ITH_CHR_FACES=%d/%d" % (faces, len(cast)))
     line = "ITH_CHR_CAST=%d/%d %s" % (built, len(cast), path)
     print(line)
     C.log(line)

@@ -1,0 +1,130 @@
+{
+ "about": "Face bank for townsfolk variety (card CHR-02). Every person's face is a blend of a few of Epic's MetaHuman Character presets (shipped with the engine plugin, UE EULA), chosen from their adult face values (Libs/Characters genetics), so faces differ between people, kin look alike, and one person keeps one face at every age. Read by SourceArt/Characters/Editor/ith_chr_mapping.py face_plan(). A game by Apoth/TP.",
+ "presetRoot": "/MetaHumanCharacter/Optional/Presets",
+ "sexNote": "Preset sex is a guess from the preset's name; Bo and Cameron are 'any'. The cast run reports each preset's body sex slider so this list can be checked.",
+ "presets": [
+  {
+   "name": "Ada",
+   "sex": "f"
+  },
+  {
+   "name": "Aera",
+   "sex": "f"
+  },
+  {
+   "name": "Aoi",
+   "sex": "f"
+  },
+  {
+   "name": "Asha",
+   "sex": "f"
+  },
+  {
+   "name": "Bo",
+   "sex": "any"
+  },
+  {
+   "name": "Bruce",
+   "sex": "m"
+  },
+  {
+   "name": "Cameron",
+   "sex": "any"
+  },
+  {
+   "name": "Celeste",
+   "sex": "f"
+  },
+  {
+   "name": "Dominic",
+   "sex": "m"
+  },
+  {
+   "name": "Etta",
+   "sex": "f"
+  },
+  {
+   "name": "Grace",
+   "sex": "f"
+  },
+  {
+   "name": "Isaiah",
+   "sex": "m"
+  },
+  {
+   "name": "Jelena",
+   "sex": "f"
+  },
+  {
+   "name": "Jorge",
+   "sex": "m"
+  },
+  {
+   "name": "Kelvin",
+   "sex": "m"
+  },
+  {
+   "name": "Lani",
+   "sex": "f"
+  },
+  {
+   "name": "Lorenzo",
+   "sex": "m"
+  },
+  {
+   "name": "Mateo",
+   "sex": "m"
+  },
+  {
+   "name": "Mikel",
+   "sex": "m"
+  },
+  {
+   "name": "Omari",
+   "sex": "m"
+  },
+  {
+   "name": "Orlando",
+   "sex": "m"
+  },
+  {
+   "name": "Sook-ja",
+   "sex": "f"
+  },
+  {
+   "name": "Sunita",
+   "sex": "f"
+  },
+  {
+   "name": "Trey",
+   "sex": "m"
+  },
+  {
+   "name": "Tuya",
+   "sex": "f"
+  },
+  {
+   "name": "Victor",
+   "sex": "m"
+  },
+  {
+   "name": "Vivian",
+   "sex": "f"
+  },
+  {
+   "name": "Walter",
+   "sex": "m"
+  },
+  {
+   "name": "Zuri",
+   "sex": "f"
+  }
+ ],
+ "blend": {
+  "count": 3,
+  "sharpness": 15.0,
+  "strength": 1.0,
+  "minBaseWeight": 0.4
+ },
+ "scratchPath": "/Game/ItsHistory/Characters/MetaHumans/FaceBank"
+}

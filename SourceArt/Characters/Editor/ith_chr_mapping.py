@@ -6,6 +6,7 @@ It's History, a game by Apoth/TP.
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 
 ADULT_BANDS = ("teen", "adult")
@@ -217,7 +218,56 @@ def groom_plan(entry, sets, groom_items, key):
     return out
 
 
-def plan_for(entry, sets, outfit_items=(), groom_items=None):
+def face_direction(preset: str, keys):
+    """A fixed pseudo-random direction in our face-value space for one preset,
+    one value in -1..1 per face key (sha256, so it never changes between runs)."""
+    out = []
+    for k in keys:
+        d = hashlib.sha256(("face|%s|%s" % (preset, k)).encode("utf-8")).digest()
+        out.append(int.from_bytes(d[:4], "big") / 2147483647.5 - 1.0)
+    return out
+
+
+def face_plan(entry, bank):
+    """Which MetaHuman presets this person's face blends, and how much.
+
+    Uses the adult face values (faceAdult; the entry's own morphs if missing),
+    so one person gets one face at every age. Each preset has a fixed direction
+    in face-value space; the presets the face points at most win. Similar
+    genes give similar blends, so kin look alike. Presets whose sex is not the
+    person's (or 'any') are never used. Returns None if the bank is empty."""
+    morphs = entry.get("faceAdult") or entry.get("morphs") or {}
+    keys = sorted(morphs)
+    vec = [(float(morphs[k]) - 0.5) * 2.0 for k in keys]
+    pool = [p for p in bank.get("presets", []) if p["sex"] in (entry["sex"], "any")]
+    if not pool:
+        return None
+    blend = bank["blend"]
+    n = max(1, len(keys))
+    scored = []
+    for p in pool:
+        d = face_direction(p["name"], keys)
+        scored.append((sum(a * b for a, b in zip(vec, d)) / n, p["name"]))
+    scored.sort(key=lambda t: (-t[0], t[1]))
+    top = scored[:max(1, int(blend["count"]))]
+    best = top[0][0]
+    raw = [math.exp(float(blend["sharpness"]) * (sc - best)) for sc, _ in top]
+    total = sum(raw)
+    weights = [r / total for r in raw]
+    floor = float(blend.get("minBaseWeight", 0.0))
+    if weights[0] < floor and len(weights) > 1:
+        rest = sum(weights[1:])
+        weights = [floor] + [w * (1.0 - floor) / rest for w in weights[1:]]
+    root = bank["presetRoot"].rstrip("/")
+    return {
+        "base": top[0][1],
+        "strength": float(blend["strength"]),
+        "presets": [{"name": name, "path": "%s/%s.%s" % (root, name, name), "weight": round(w, 4)}
+                    for (_, name), w in zip(top, weights)],
+    }
+
+
+def plan_for(entry, sets, outfit_items=(), groom_items=None, face_bank=None):
     """Full edit plan for one cast entry. outfit_items / groom_items are what
     the asset registry holds (empty outside the editor)."""
     mh = entry["metahuman"]
@@ -236,4 +286,5 @@ def plan_for(entry, sets, outfit_items=(), groom_items=None):
         "grooms": groom_plan(entry, sets, groom_items or {}, key),
         "outfit": outfit_plan(entry, sets, outfit_items, key),
         "faceKey": key,
+        "face": face_plan(entry, face_bank) if face_bank else None,
     }
