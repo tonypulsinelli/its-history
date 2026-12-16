@@ -2,7 +2,7 @@
 // "The Thread": the recurring motif of It's History, and the rules that make
 // it evolve from life to life. Engine-independent C++17, no deps, no RNG.
 // The web demo (SourceArt/Audio/Demo/index.html) implements the same rules in JS; the
-// tests in SourceArt/Audio/Tests pin the C++ to the tables in AUDIO_BIBLE.md.
+// tests in Libs/Audio/Tests pin the C++ to the tables in SourceArt/Audio/AUDIO_BIBLE.md.
 #include <cstdint>
 #include <string>
 #include <vector>

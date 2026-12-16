@@ -9,12 +9,12 @@ Companion files in this folder:
 | File | What it is |
 |---|---|
 | `Demo/index.html` | Playable sketch: motif across lives, adaptive score, stingers, ambience, UI. Pure Web Audio, no samples. |
-| `Core/` | Engine-independent C++17 for the rules in this bible (motif per life, mood choice, ambience mix). The UE5 audio layer calls it; `Tests/` pins it to the tables below. |
-| `Data/sfx_list.csv` | Full sound list: 151 entries with trigger, variation count and build tier. |
-| `Data/audio_params.json` | The parameter contract between the sim, the audio layer and MetaSounds. |
+| `Libs/Audio/` (repo root) | Engine-independent C++17 for the rules in this bible (motif per life, mood choice, ambience mix). The UE5 audio layer calls it; its tests pin it to the tables below. |
+| `Data/Audio/sfx_list.csv` (repo root) | Full sound list: 151 entries with trigger, variation count and build tier. |
+| `Data/Audio/audio_params.json` (repo root) | The parameter contract between the sim, the audio layer and MetaSounds. |
 | `LICENSES.md` | Allowed sound sources and the licence log. Everything here today is original. |
 
-Build and test the core: `cmake -S SourceArt/Audio -B build/audio && cmake --build build/audio && ./build/audio/its_history_audio_tests`
+Build and test the core: `cmake -S Libs/Audio -B build/audio && cmake --build build/audio && ctest --test-dir build/audio --output-on-failure`
 
 ---
 
@@ -242,7 +242,7 @@ Characters speak an invented gibberish language, Townspeak, recorded by a voice 
 
 ## 8. Full sound list
 
-All 151 entries are in [`Data/sfx_list.csv`](Data/sfx_list.csv) with ID, category, description, trigger, variation count, build tier (Slice, Early access, Full) and notes. Summary:
+All 151 entries are in [`Data/Audio/sfx_list.csv`](../../Data/Audio/sfx_list.csv) with ID, category, description, trigger, variation count, build tier (Slice, Early access, Full) and notes. Summary:
 
 | Category | Entries | Vertical slice |
 |---|---|---|
@@ -258,7 +258,7 @@ All 151 entries are in [`Data/sfx_list.csv`](Data/sfx_list.csv) with ID, categor
 
 ## 9. UE5 implementation: MetaSounds, Quartz and Harmonix
 
-Target: UE 5.8 (the version on Tony's PC). The UE5 vertical-slice studio owns integration; the audio studio delivers the MetaSound assets, this spec, the `Core/` library and the parameter contract in `Data/audio_params.json`.
+Target: UE 5.8 (the version on Tony's PC). The UE5 vertical-slice studio owns integration; the audio studio delivers the MetaSound assets, this spec, the `Libs/Audio` library and the parameter contract in `Data/Audio/audio_params.json`.
 
 ### Plugins
 
@@ -273,7 +273,7 @@ Target: UE 5.8 (the version on Tony's PC). The UE5 vertical-slice studio owns in
 
 ### Slice first, director second
 
-For the vertical slice, Slice's `UIHAudioSet` data asset maps event names to sounds. `UIHSimSubsystem` fires `Fact.<Kind>`, `Verb.<Verb>`, `Verb.Failed`, `Phase.<Phase>`, `Achievement`, `UI.Focus` and `Speed.<Speed>` (see `Docs/INTEGRATION.md`). Audio fills that asset with the slice sounds from `Data/sfx_list.csv` (UI events map to the `UI_*` rows, `Phase.*` to the `MS_*` stingers, `Fact.*` and `Verb.*` to foley and voice). The full director below is a follow-up card after the slice PR merges, binding the same subsystem delegates and seeding its `FRandomStream` from the subsystem's `GetSeed()` plus the life number.
+For the vertical slice, Slice's `UIHAudioSet` data asset maps event names to sounds. `UIHSimSubsystem` fires `Fact.<Kind>`, `Verb.<Verb>`, `Verb.Failed`, `Phase.<Phase>`, `Achievement`, `UI.Focus` and `Speed.<Speed>` (see `Docs/INTEGRATION.md`). Audio fills that asset with the slice sounds from `Data/Audio/sfx_list.csv` (UI events map to the `UI_*` rows, `Phase.*` to the `MS_*` stingers, `Fact.*` and `Verb.*` to foley and voice). The full director below is a follow-up card after the slice PR merges, binding the same subsystem delegates and seeding its `FRandomStream` from the subsystem's `GetSeed()` plus the life number.
 
 ### Architecture
 
