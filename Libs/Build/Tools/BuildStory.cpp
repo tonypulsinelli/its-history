@@ -19,7 +19,7 @@ static std::string readFile(const std::string& path) {
 }
 
 static void act(Plan& p, const Catalog& c, const Rules& r, Builder& b, Action a, const char* what) {
-  Verdict v = check(p, c, r, b, a);
+  Verdict v = checkAction(p, c, r, b, a);
   if (v.refusal == Refusal::NeedsPermit) {
     std::printf("    permit filed for %s (fee %d, %d days)\n", what, v.permitFee, v.permitDays);
     b.wealth -= v.permitFee;

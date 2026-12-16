@@ -12,6 +12,8 @@
 
 using namespace ihb;
 
+bool ihbUnrealMacroTest(); // Tests/UnrealMacroTest.cpp
+
 static int g_fail = 0, g_pass = 0;
 #define CHECK(cond)                                                                   \
   do {                                                                                \
@@ -63,7 +65,7 @@ static uint32_t put(Plan& p, const Builder& b, const Action& a) {
   return uid;
 }
 
-static Refusal why(const Plan& p, const Builder& b, const Action& a) { return check(p, g_cat, g_rules, b, a).refusal; }
+static Refusal why(const Plan& p, const Builder& b, const Action& a) { return checkAction(p, g_cat, g_rules, b, a).refusal; }
 
 // ---------------------------------------------------------------- data
 
@@ -163,12 +165,12 @@ static void moneyPermitsRepair() {
   Plan p = lot();
   Builder b = adult(100);
   b.permitGranted = false;
-  Verdict v = check(p, g_cat, g_rules, b, Action::place("room", 2, 2));
+  Verdict v = checkAction(p, g_cat, g_rules, b, Action::place("room", 2, 2));
   CHECK(v.refusal == Refusal::NeedsPermit);
   CHECK(v.permit && v.permitFee == g_rules.permitFee && v.permitDays == g_rules.permitDays);
   CHECK(v.cost == 60);
   b.permitGranted = true;
-  v = check(p, g_cat, g_rules, b, Action::place("room", 2, 2));
+  v = checkAction(p, g_cat, g_rules, b, Action::place("room", 2, 2));
   CHECK(v.ok() && v.buildDays == 3);
   b.wealth = 59;
   CHECK_EQ_REF(why(p, b, Action::place("room", 2, 2)), Refusal::CantAfford);
@@ -196,7 +198,7 @@ static void roomsAndFloors() {
   int placed = 2;
   for (int y = 1; y < 4; ++y)
     for (int x = 0; x < 4; ++x)
-      if (check(p, g_cat, g_rules, b, Action::place("room", x, y)).ok()) { put(p, b, Action::place("room", x, y)); ++placed; }
+      if (checkAction(p, g_cat, g_rules, b, Action::place("room", x, y)).ok()) { put(p, b, Action::place("room", x, y)); ++placed; }
   CHECK(placed == 9);
   int cover = 0;
   for (int y = 1; y < 4; ++y)
@@ -313,7 +315,7 @@ static void demolishAndReplace() {
   CHECK(p.removed.back().uid == roof1 && p.removed.back().how == Gone::Replaced);
   // Furniture sells back for a refund.
   const uint32_t sofa = put(p, b, Action::place("sofa", 2 * kSubPerCell, 2 * kSubPerCell));
-  const Verdict sell = check(p, g_cat, g_rules, b, Action::demolish(sofa));
+  const Verdict sell = checkAction(p, g_cat, g_rules, b, Action::demolish(sofa));
   CHECK(sell.ok() && sell.cost < 0);
 }
 
@@ -323,7 +325,7 @@ static void signaturePieces() {
   b.wealth = 0;
   Action a = Action::place("initials_step", 1, 0);
   a.mark = "T.P. '87 100%";
-  Verdict v = check(p, g_cat, g_rules, b, a);
+  Verdict v = checkAction(p, g_cat, g_rules, b, a);
   CHECK(v.ok() && v.cost == 0);
   uint32_t uid = 0;
   apply(p, g_cat, g_rules, b, a, &uid);
@@ -645,18 +647,18 @@ static void panelAgreesWithCursor() {
   b.permitGranted = true;
   CHECK(availability(p, g_cat, g_rules, b)[size_t(g_cat.find("room"))] == Refusal::Ok);
   // Refused spots keep their price and time.
-  const Verdict v = check(p, g_cat, g_rules, b, Action::place("room", 0, 0)); // in the setback
+  const Verdict v = checkAction(p, g_cat, g_rules, b, Action::place("room", 0, 0)); // in the setback
   CHECK(v.refusal == Refusal::InSetback && v.cost == 60 && v.buildDays == 3 && v.permit && v.permitFee == g_rules.permitFee);
   Builder kid = b;
   kid.ageYears = 8;
-  const Verdict k = check(p, g_cat, g_rules, kid, Action::place("pool_small", 2, 4));
+  const Verdict k = checkAction(p, g_cat, g_rules, kid, Action::place("pool_small", 2, 4));
   CHECK(k.refusal == Refusal::TooYoung && k.cost == 270 && k.buildDays == 7);
-  CHECK(check(p, g_cat, g_rules, b, Action::place("castle", 1, 1)).cost == 0);
+  CHECK(checkAction(p, g_cat, g_rules, b, Action::place("castle", 1, 1)).cost == 0);
   // A refused demolish still carries its price and permit.
   Builder owner = adult();
   const uint32_t r1 = p.pieces[0].uid;
   put(p, owner, Action::place("room_upper", 2, 2, 1));
-  const Verdict dv = check(p, g_cat, g_rules, owner, Action::demolish(r1));
+  const Verdict dv = checkAction(p, g_cat, g_rules, owner, Action::demolish(r1));
   CHECK(dv.refusal == Refusal::HoldsUp && dv.cost == 6 && dv.permit && dv.permitFee == g_rules.permitFee);
   // Every piece: the panel says Ok exactly when the cheapest spot is affordable.
   for (const PieceDef& d : g_cat.pieces)
@@ -704,6 +706,9 @@ int main() {
   townParcels();
   checkerRegressions();
   panelAgreesWithCursor();
+  CHECK(ihbUnrealMacroTest());
+  // The old name still works for plain C++ callers.
+  CHECK(check(lot(), g_cat, g_rules, adult(), Action::place("room", 2, 2)).ok());
   goldenHash();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail == 0 ? 0 : 1;

@@ -30,7 +30,7 @@ ihb_flags(its_history_build)
 set(IHB_DATA_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Build")
 
 enable_testing()
-add_executable(its_history_build_tests Tests/BuildTests.cpp)
+add_executable(its_history_build_tests Tests/BuildTests.cpp Tests/UnrealMacroTest.cpp)
 target_link_libraries(its_history_build_tests PRIVATE its_history_build)
 ihb_flags(its_history_build_tests)
 target_compile_definitions(its_history_build_tests PRIVATE "IHB_DATA_DIR=\"${IHB_DATA_DIR}\"")

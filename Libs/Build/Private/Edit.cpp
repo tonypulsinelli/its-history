@@ -305,7 +305,7 @@ Verdict checkDemolish(const Plan& plan, const Catalog& cat, const Rules& rules, 
 
 } // namespace
 
-Verdict check(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who, const Action& a) {
+Verdict checkAction(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who, const Action& a) {
   if (a.kind == Action::Kind::Demolish) return checkDemolish(plan, cat, rules, who, a);
   Verdict v;
   const int di = cat.find(a.def);
@@ -346,7 +346,7 @@ void removePiece(Plan& plan, uint32_t uid, Gone how, PersonKey by, Day on) {
 
 Verdict apply(Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who, const Action& a, uint32_t* newUid) {
   if (newUid) *newUid = 0;
-  Verdict v = check(plan, cat, rules, who, a);
+  Verdict v = checkAction(plan, cat, rules, who, a);
   if (!v.ok()) return v;
   if (a.kind == Action::Kind::Demolish) {
     for (uint32_t u : v.alsoRemoved) removePiece(plan, u, Gone::Demolished, who.person, who.today);
@@ -414,7 +414,7 @@ std::vector<Refusal> availability(const Plan& plan, const Catalog& cat, const Ru
     if (r == Refusal::Ok && extendsBuilding(d) && who.buildingCondition < rules.minConditionToExtend) r = Refusal::NeedsRepair;
     if (r == Refusal::Ok && d.signature && who.signatureUsed) r = Refusal::SignatureUsed;
     const double due = (d.signature ? 0.0 : double(d.cost)) + ((d.permit && !who.permitGranted) ? rules.permitFee : 0);
-    if (r == Refusal::Ok && due > who.wealth) r = Refusal::CantAfford; // same sum as check()
+    if (r == Refusal::Ok && due > who.wealth) r = Refusal::CantAfford; // same sum as checkAction()
     if (r == Refusal::Ok && (d.category == Category::UpperRoom || d.category == Category::Basement ||
                              d.category == Category::Roof || d.category == Category::Stairs) &&
         topFloor(plan, cat) < 0)

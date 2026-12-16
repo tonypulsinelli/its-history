@@ -1,6 +1,6 @@
 #pragma once
 // Checking and applying one build or buy action on a plan. The sim calls
-// check() to price an action and say why not, then apply() once money is
+// checkAction() to price an action and say why not, then apply() once money is
 // spent (through PlayerApi) and any permit is granted. Nothing here touches
 // money: the caller deducts Verdict::cost from the household.
 #include "ItsHistoryBuild/Plan.h"
@@ -82,8 +82,20 @@ struct Verdict {
   bool ok() const { return refusal == Refusal::Ok; }
 };
 
-Verdict check(const Plan& plan, const Catalog& cat, const Rules& rules,
-              const Builder& who, const Action& act);
+// Named checkAction, not check: Unreal defines a function-like `check`
+// macro (Misc/AssertionMacros.h), so UE code can include this header after
+// CoreMinimal and call ihb::checkAction with no macro guard.
+Verdict checkAction(const Plan& plan, const Catalog& cat, const Rules& rules,
+                    const Builder& who, const Action& act);
+
+// Old name, kept for plain C++ callers (Libs/UI). It disappears wherever
+// Unreal's check macro is defined; new code calls checkAction.
+#ifndef check
+inline Verdict check(const Plan& plan, const Catalog& cat, const Rules& rules,
+                     const Builder& who, const Action& act) {
+  return checkAction(plan, cat, rules, who, act);
+}
+#endif
 
 // Checks, then changes the plan. Returns the verdict; on Ok, `newUid` is the
 // placed piece (0 for demolish).
