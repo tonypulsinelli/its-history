@@ -117,6 +117,8 @@ private:
 	EIHSpeed ToEngineSpeed(uint8 GameplaySpeed) const;
 	// The sim would run TakeRisk now (living, actions left, not yet today).
 	bool SimTakesRisk() const;
+	double SimRiskChance() const;
+	int32 SimRiskCooldownDays() const;
 
 	UFUNCTION() void HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase);
 	UFUNCTION() void HandleSpeedChanged(EIHSpeed NewSpeed);

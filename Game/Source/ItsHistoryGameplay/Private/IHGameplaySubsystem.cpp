@@ -27,6 +27,9 @@ THIRD_PARTY_INCLUDES_END
 #ifndef IHG_SIM_UNBORN
 #define IHG_SIM_UNBORN 0
 #endif
+#ifndef IHG_SIM_RISK_COOLDOWN
+#define IHG_SIM_RISK_COOLDOWN 0
+#endif
 #ifndef IHG_SLICE_PACE_SCALE
 #define IHG_SLICE_PACE_SCALE 0
 #endif
@@ -710,8 +713,7 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 	FIHGameplayState& S = *State;
 	const ihg::DareDef* Dare = S.Cfg.dareDef(ToS(Id.ToString()));
 	if (!Dare) return false;
-	double Deadly = 0.2;
-	if (const ih::Simulation* Sim = SimSub->GetSimulation()) Deadly = Sim->world().cfg.health.playerRiskDeathChance;
+	const double Deadly = SimRiskChance();
 	const ihg::DareCheck Check = ihg::checkDare(S.Cfg, *Dare, S.Age, DaresToday, Deadly, false);
 	if (!Check.allowed) return false;
 	// The sim refuses TakeRisk once a day or with no actions left: check before spending the dare.
@@ -744,10 +746,34 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 
 bool UIHGameplaySubsystem::SimTakesRisk() const
 {
-	const ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
+	ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
 	if (!Sim || SimSub->GetPhase() != EIHPhase::Living || SimSub->GetPlayerLife().ActionsLeft <= 0) return false;
+	return SimRiskCooldownDays() <= 0;
+}
+
+// The chance the plain TakeRisk verb kills, as the sim will roll it.
+double UIHGameplaySubsystem::SimRiskChance() const
+{
+	ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
+	if (!Sim) return 0.0;
+#if IHG_SIM_RISK_COOLDOWN == 1
+	return Sim->player().riskDeathChance(Sim->world().cfg.health.plainRiskDanger);
+#else
+	return Sim->world().cfg.health.playerRiskDeathChance;
+#endif
+}
+
+// Days until the sim takes another risk (0 = ready). Before the cooldown landed: once a day.
+int32 UIHGameplaySubsystem::SimRiskCooldownDays() const
+{
+	ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
+	if (!Sim) return 0;
+#if IHG_SIM_RISK_COOLDOWN == 1
+	return int32(Sim->player().riskCooldownDaysLeft());
+#else
 	const ih::World& W = Sim->world();
-	return W.playerRiskDay != W.today;
+	return W.playerRiskDay == W.today ? 1 : 0;
+#endif
 }
 
 bool UIHGameplaySubsystem::SetHabit(FName Id, bool bOn)
@@ -843,8 +869,7 @@ TArray<FIHDareView> UIHGameplaySubsystem::GetDares() const
 	TArray<FIHDareView> Out;
 	if (!State || !SimSub) return Out;
 	const FIHGameplayState& S = *State;
-	double Deadly = 0.2;
-	if (const ih::Simulation* Sim = SimSub->GetSimulation()) Deadly = Sim->world().cfg.health.playerRiskDeathChance;
+	const double Deadly = SimRiskChance();
 	for (const ihg::DareDef& D : S.Cfg.dares)
 	{
 		const ihg::DareCheck C = ihg::checkDare(S.Cfg, D, S.Age, DaresToday, Deadly, false);
@@ -855,8 +880,17 @@ TArray<FIHDareView> UIHGameplaySubsystem::GetDares() const
 		V.Tier = EIHDareTier(uint8(C.tier));
 		const bool bSimRefuses = C.allowed && C.callsSim && !SimTakesRisk();
 		V.bAvailable = C.allowed && !bSimRefuses;
-		V.Reason = bSimRefuses ? NSLOCTEXT("ItsHistoryGameplay", "RiskNotNow", "Once is enough for today")
-		                       : FText::FromString(ToF(C.reason));
+		V.CooldownDaysLeft = C.callsSim ? SimRiskCooldownDays() : 0;
+		const int32 VisualDay = FMath::Max(1, int32(S.Cfg.clock.simDaysPerPlayedDay));
+		V.CooldownSeasonsLeft = (V.CooldownDaysLeft + VisualDay - 1) / VisualDay;
+		if (bSimRefuses && V.CooldownSeasonsLeft > 1)
+			V.Reason = FText::Format(NSLOCTEXT("ItsHistoryGameplay", "RiskSeasons", "Ready in {0} seasons"), V.CooldownSeasonsLeft);
+		else if (bSimRefuses && V.CooldownDaysLeft > 0)
+			V.Reason = NSLOCTEXT("ItsHistoryGameplay", "RiskNextSeason", "Ready next season");
+		else if (bSimRefuses)
+			V.Reason = NSLOCTEXT("ItsHistoryGameplay", "RiskNotNow", "Not now");
+		else
+			V.Reason = FText::FromString(ToF(C.reason));
 		V.DeathChance = float(C.deathChance);
 		Out.Add(V);
 	}

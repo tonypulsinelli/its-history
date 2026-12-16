@@ -42,6 +42,7 @@ public class ItsHistoryGameplay : ModuleRules
 		Define("IHG_SIM_EDUCATION_EFFORT", Where(SimApi, "setEducationEffort(double"));        // SIM-12
 		Define("IHG_SIM_WORK_PERFORMANCE", Where(SimApi, "setWorkPerformance(double"));        // SIM-12 (asked)
 		Define("IHG_SIM_UNBORN", Where(SimApi, "std::vector<UnbornChild> unbornChildren() const")); // SIM-13
+		Define("IHG_SIM_RISK_COOLDOWN", Where(SimApi, "int riskCooldownDaysLeft() const"));   // SIM-10 + Tony's cooldown
 		Define("IHG_SLICE_PACE_SCALE", SimSub.Contains("void SetPaceScale(float") ? 1 : 0);   // normalScale
 	}
 

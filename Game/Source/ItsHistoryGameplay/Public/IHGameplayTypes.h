@@ -106,6 +106,9 @@ struct ITSHISTORYGAMEPLAY_API FIHDareView
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText Reason;
 	// Shown before the player commits. Deadly = the sim's own chance.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float DeathChance = 0.f;
+	// Risky (sim) dares: days and played days (seasons) until the sim allows another risk.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") int32 CooldownDaysLeft = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") int32 CooldownSeasonsLeft = 0;
 };
 
 USTRUCT(BlueprintType)
