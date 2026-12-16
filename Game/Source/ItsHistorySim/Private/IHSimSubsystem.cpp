@@ -199,6 +199,7 @@ namespace
 			{
 				FString Text;
 				if (FFileHelper::LoadFileToString(Text, *(Dir / Name))) Into = ToS(Text);
+				else UE_LOG(LogItsHistory, Warning, TEXT("IH_NARRATIVE missing %s in %s (that part stays plain)"), Name, *Dir);
 			};
 			Slurp(TEXT("legacy_templates.json"), Out.legacyTemplates);
 			Slurp(TEXT("gossip.json"), Out.gossip);

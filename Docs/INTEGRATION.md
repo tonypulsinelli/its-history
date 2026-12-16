@@ -210,6 +210,12 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
   `IH_NARRATIVE loaded <dir>: N life events ...`; a malformed file is logged as
   an Error and the run falls back to plain built-in text. The hash check
   (`RunHashCheck`) stays narrative-free so it still matches the baseline.
+  A missing file is logged (`IH_NARRATIVE missing <file>`). Nothing copies
+  these files into Content yet, so a packaged build needs them staged there.
+- Life events fire in the live game now, but the player agent doesn't override
+  `chooseLifeEvent` and `onLifeEvent` isn't bound, so "nature decides" picks
+  for the player and the moment isn't shown. Showing and choosing them is a
+  Gameplay/UI follow-up.
 - UI-only copy comes from `Data/Narrative/ui_strings.json` through
   **`FIHStrings`** (`FIHStrings::Get().Text(Id, Fallback, {{"name", ...}}, Pick)`),
   loaded from `Content/ItsHistory/Core/Data/Narrative/` (packaged) or the repo's
