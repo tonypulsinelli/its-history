@@ -114,10 +114,7 @@
       "stage": "Infant",
       "ageRange": [0, 2],
       "status": "proposal",
-      "trigger": {
-        "when": ["soul.lives >= 2", "visitor in echoes.rememberers with hops == 0", "visitor.present"],
-        "cast": { "other": "a visiting adult who knew a past incarnation (Echoes::rememberers)" }
-      },
+      "trigger": { "when": ["soul.lives >= 2", "other.memoryOf(soul.previous).hops == 0"], "cast": { "other": "neighbor" } },
       "weight": 1.5,
       "cooldownYears": 1,
       "location": "home",
@@ -485,26 +482,23 @@
       "stage": "Child",
       "ageRange": [4, 7],
       "status": "proposal",
-      "trigger": {
-        "when": ["any(self.household.members, m => m.knows('legend_marrow_barrel'))", "!self.knows('legend_marrow_barrel')"],
-        "cast": { "teller": "a parent or grandparent who holds the legend fact" }
-      },
+      "trigger": { "when": ["self.age >= 4"] },
       "weight": 4.0,
       "cooldownYears": 99,
       "location": "home",
-      "text": "{teller} tells {first} about Marrow and the barrel. It's the first story every child here gets, and {teller} does the laugh.",
+      "text": "At the kitchen table, {first} hears about Marrow and the barrel. It's the first story every child here gets, and whoever tells it does the laugh.",
       "choices": [
         {
           "id": "child_barrel_legend_why",
           "label": "Ask what he died of",
           "effects": { "learn": ["legend_marrow_barrel"] },
-          "resultText": "\"Something unrelated,\" says {teller}, which is somehow worse. You think about it until you're forty."
+          "resultText": "\"Something unrelated,\" says the storyteller, which is somehow worse. You think about it until you're forty."
         },
         {
           "id": "child_barrel_legend_try",
           "label": "Ask if you can try it",
           "effects": { "learn": ["legend_marrow_barrel"], "affinity": { "value": -0.02, "with": "household" } },
-          "resultText": "{teller} takes the old pickle barrel out of the shed that night and burns it in the yard. You watch from the window."
+          "resultText": "The storyteller takes the old pickle barrel out of the shed that night and burns it in the yard. You watch from the window."
         },
         {
           "id": "child_barrel_legend_sleep",
@@ -708,7 +702,9 @@
       "stage": "Child",
       "ageRange": [5, 12],
       "status": "proposal",
-      "trigger": { "when": ["self.mother.present", "self.father.present", "opinion(mother->father).affinity < 0.1"] },
+      "trigger": {
+        "when": ["mother.present", "father.present", "opinion(mother->father).affinity < 0.1", "self.household.members.count >= 3"]
+      },
       "weight": 1.5,
       "cooldownYears": 2,
       "location": "home",
@@ -1313,9 +1309,9 @@
       "stage": "Adolescent",
       "ageRange": [15, 17],
       "status": "proposal",
-      "trigger": { "when": ["self.parents.away", "self.household.home != none"] },
+      "trigger": { "when": ["self.household.home != none", "season.summer", "self.household.members.count >= 3", "mother.present"] },
       "weight": 1.0,
-      "cooldownYears": 2,
+      "cooldownYears": 3,
       "location": "home",
       "text": "The parents are at a wedding two towns over until Sunday. The house is quiet. The house will not stay quiet.",
       "choices": [
@@ -1829,14 +1825,7 @@
       "stage": "Adult",
       "ageRange": [18, 90],
       "status": "proposal",
-      "trigger": {
-        "when": [
-          "soul.lives >= 2",
-          "self.workplace == workshop or self.visiting workshop",
-          "record of kind Letter or Diary by soul.previous in an abandoned house"
-        ],
-        "cast": { "other": "the customer" }
-      },
+      "trigger": { "when": ["soul.lives >= 2", "self.workplace == workshop"], "cast": { "other": "customer" } },
       "weight": 2.0,
       "cooldownYears": 99,
       "location": "workshop",
@@ -2165,9 +2154,9 @@
       "stage": "Adult",
       "ageRange": [18, 105],
       "status": "proposal",
-      "trigger": { "when": ["fact.MovedIn next door within 30 days"], "cast": { "other": "the new neighbor" } },
+      "trigger": { "when": ["fact.MovedIn of other within 60 days"], "cast": { "other": "new neighbor" } },
       "weight": 1.5,
-      "cooldownYears": 2,
+      "cooldownYears": 5,
       "location": "home",
       "text": "A new family is moving in next door with an out-of-state plate, a truck full of furniture and a dog that has already decided to hate you.",
       "choices": [
@@ -2194,7 +2183,8 @@
           "resultText": "It takes a week and most of a ham. The dog now loves you more than its owners, which is a problem for later."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "needs_sim",
+      "note": "Waits on the sim: a fact.MovedIn of other within N days condition (MovedIn facts already exist in Town.cpp) and a 'new neighbor' cast that picks a recent arrival next door. Without them it fires every two years about people you've known for decades."
     },
     {
       "id": "pl_old_house",
@@ -2463,14 +2453,11 @@
       "stage": "Adult",
       "ageRange": [18, 60],
       "status": "decided",
-      "trigger": {
-        "when": ["soul.lives >= 2", "other in echoes.livingDescendants", "other.age > self.age + 30"],
-        "cast": { "other": "a living descendant of a past incarnation, much older than you" }
-      },
+      "trigger": { "when": ["soul.lives >= 2", "other in soul.pastSelves.descendants", "other.age >= 75"], "cast": { "other": "neighbor" } },
       "weight": 2.0,
-      "cooldownYears": 5,
+      "cooldownYears": 20,
       "location": "farm_coop",
-      "text": "On the bench outside the Co-op sits {other_first}, your grandchild from a life ago, now the oldest person on the bench and its loudest.",
+      "text": "On the bench outside the Co-op sits {other_first}, your own blood from a life ago, now the oldest person on the bench and its loudest.",
       "choices": [
         {
           "id": "pl_older_descendant_listen",
@@ -2492,11 +2479,12 @@
           "id": "pl_older_descendant_roses",
           "label": "Compliment the roses in the yard behind the Co-op",
           "effects": { "affinity": { "value": 0.08, "with": "other" }, "uncanny": 0.02 },
-          "resultText": "\"Those were my grandmother's,\" says {other_first}. They were yours. They're not, now. They're good roses."
+          "resultText": "\"Those came from the old family yard,\" says {other_first}. \"Somebody planted them before my time.\" You did. They're good roses."
         }
       ],
       "simStatus": "partial",
-      "alsoStages": ["Child", "Adolescent"]
+      "alsoStages": ["Child", "Adolescent"],
+      "note": "Cast can still land on current-life kin; asking the sim for a cast that excludes close kin."
     },
     {
       "id": "adult_midlife_purchase",
@@ -2605,7 +2593,10 @@
       "alsoStages": ["Elder"],
       "ageRange": [33, 80],
       "status": "proposal",
-      "trigger": { "when": ["opinion(self->other).familiarity < 0.5", "opinion(self->other).affinity >= 0.5"], "cast": { "other": "a friend" } },
+      "trigger": {
+        "when": ["opinion(self->other).familiarity < 0.5", "opinion(self->other).affinity >= 0.5"],
+        "cast": { "other": "a friend" }
+      },
       "weight": 2.5,
       "cooldownYears": 12,
       "location": "any",
@@ -2962,18 +2953,13 @@
       "ageRange": [6, 17],
       "status": "proposal",
       "trigger": {
-        "when": [
-          "soul.lives >= 2",
-          "other.memoryOf(soul.previous).impression <= -0.3",
-          "other.memoryOf(soul.previous).hops >= 1",
-          "other.age within 2 of self.age"
-        ],
-        "cast": { "other": "a grandchild of someone a past incarnation wronged" }
+        "when": ["soul.lives >= 2", "other.memoryOf(soul.previous).impression <= -0.3", "other.memoryOf(soul.previous).hops >= 1"],
+        "cast": { "other": "classmate" }
       },
       "weight": 2.0,
       "cooldownYears": 99,
       "location": "schoolhouse",
-      "text": "The kid at the next desk is {other}. You know that jawline: the grandparent's, the friend you sold out, before. The kid already dislikes you a little, on inherited principle.",
+      "text": "The kid at the next desk is {other}. Something in that face belongs to a family you wronged, before. The kid already dislikes you a little, on inherited principle.",
       "choices": [
         {
           "id": "pl_betrayed_friend_grandkid_kind",
@@ -4038,13 +4024,7 @@
       "stage": "Death",
       "ageRange": [8, 105],
       "status": "decided",
-      "trigger": {
-        "when": [
-          "cause in ['Car accident', 'Fall', 'Drowning', 'Fire']",
-          "self.flag.riskDeath",
-          "!self.suicide"
-        ]
-      },
+      "trigger": { "when": ["cause in ['Car accident', 'Fall', 'Drowning', 'Fire']", "self.flag.riskDeath", "!self.suicide"] },
       "weight": 15.0,
       "cooldownYears": 0,
       "location": "the_falls",

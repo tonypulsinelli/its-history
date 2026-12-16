@@ -19,6 +19,7 @@ Every file in `Data/Narrative/` follows this spec. The validator
 | `gossip.json` | Gossip lines per fact kind and the story-fading ladder (hop 0 to 4+) with warping. |
 | `achievements.json` | Every achievement: name, public description, condition, sim status. |
 | `causal_loops.json` | Deterministic outcomes: conditions, hints planted in the world, reveal text. |
+| `npc_lines.json` | Lines townsfolk say aloud (Libs/NPC): condolences, wedding congratulations, greetings, farewells and replies, by the speaker's feeling toward the listener. |
 | `beats.json` | Gameplay's played-day copy: school and workplace beat decks, milestone scenes, chapter cards, dare place names. Checked against `Data/Gameplay/gameplay.json`. |
 
 ## Common shape (checked)
