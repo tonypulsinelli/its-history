@@ -119,7 +119,7 @@
       "name": "Rivoli Lane",
       "simName": null,
       "district": "outskirts",
-      "description": "A dirt lane to the Rivoli Drive-In. On Friday nights the line of headlights backs up to the county road; on Saturday mornings it's popcorn boxes and one lost shoe.",
+      "description": "A dirt lane to the Rivoli Drive-In. On summer Fridays the line of headlights backs up to the county road; on Saturday mornings it's popcorn boxes and one lost shoe.",
       "simNote": "Footpath or back road: no houses, so the sim never needs its name. Town's plan uses this id."
     },
     {
@@ -127,7 +127,7 @@
       "name": "Marrow's Walk",
       "simName": null,
       "district": "the_flats",
-      "description": "The riverside path from the docks up to the Falls, named for the man who went over them in a barrel. People walk it to think, to propose, and to scatter things they shouldn't.",
+      "description": "The riverside path from the top of the Falls upriver, named for the man who went over them in a barrel. People walk it to think, to propose, and to scatter things they shouldn't.",
       "simNote": "Footpath or back road: no houses, so the sim never needs its name. Town's plan uses this id."
     },
     {
@@ -150,7 +150,7 @@
       "id": "falls_overlook",
       "name": "Falls Overlook",
       "district": "the_flats",
-      "description": "A railing, a coin viewer that hasn't worked since the Rivoli's last double feature, and initials carved over initials. Every photo of the town is taken from here."
+      "description": "A railing, a coin viewer that eats quarters and shows you fog, and initials carved over initials. Every photo of the town is taken from here."
     }
   ],
   "districts": [
