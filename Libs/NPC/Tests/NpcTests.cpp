@@ -543,6 +543,9 @@ static void testBadInput() {
   e.durationMin = 60;
   e.startMin = kMinutesPerDay + 10;
   town.events.push_back(e);
+  e.startMin = 600;
+  e.durationMin = 2147483647; // would overflow start + duration
+  town.events.push_back(e);
   town.people.push_back(town.people[1]);
   const TownDay day = planDay(town, d);
   CHECK_MSG(validate(day).empty(), validate(day));

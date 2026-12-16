@@ -456,7 +456,7 @@ struct Reader {
     if (!j) return;
     const double x = j->number;
     const std::string key(k);
-    const bool clock = endsWith(key, "Hour") || key == "open" || key == "close" || key == "wake";
+    const bool clock = endsWith(key, "Hour") || key == "open" || key == "close" || key == "wake" || key == "bed";
     const bool span = endsWith(key, "Hours") || key == "hours";
     if (!(x > -1.0e6 && x < 1.0e6)) { bad(k, "is out of range"); return; }
     if (clock && !(x >= -48.0 && x <= 48.0)) { bad(k, "must be a clock hour (-48..48)"); return; }

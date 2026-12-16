@@ -211,7 +211,7 @@ void planEvents(Ctx& c, Sched& s) {
     const TownEvent& ev = c.town.events[e];
     const EventTuning* et = c.t.eventFor(ev.kind);
     if (!et || p.stage == Stage::Infant) continue;
-    if (ev.durationMin <= 0 || ev.startMin < 0 || ev.startMin >= kMinutesPerDay) continue; // not a real slot today
+    if (!eventInDay(ev)) continue; // not a real slot today
     const bool principal = isPrincipal(ev, p.id);
     bool go = principal;
     Roll roll(p.seed, uint64_t(c.town.cal.dayIndex) * 64u + e, kSaltEvent);

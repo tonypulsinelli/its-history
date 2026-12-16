@@ -149,6 +149,12 @@ struct TownEvent {
   double significance = 0.5; // 0..1, from the sim's fact
 };
 
+// A real slot within today's plan (bad data: no length, outside the day, or
+// running past midnight is ignored everywhere).
+inline bool eventInDay(const TownEvent& e) {
+  return e.durationMin > 0 && e.startMin >= 0 && e.startMin < kMinutesPerDay && e.durationMin <= kMinutesPerDay - e.startMin;
+}
+
 struct Weather {
   double rain = 0.0;  // 0..1
   double snow = 0.0;  // 0..1
