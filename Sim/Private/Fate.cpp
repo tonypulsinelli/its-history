@@ -22,7 +22,8 @@ void grant(World& w, SoulId s, const std::string& achievement) {
   // nobody rather than an invalid id (QA-15: such a fact made the save unloadable).
   std::vector<PersonId> actors;
   if (soul.current != kNone) actors.push_back(soul.current);
-  w.addFact(FactKind::Achievement, 0.0, "Achievement: " + achievement, actors, s);
+  w.addFact(FactKind::Achievement, 0.0, simLine("fact.achievement", {textKey("achievement", achievement)}),
+            "Achievement: " + achievement, actors, s);
   if (w.onAchievement) w.onAchievement(s, achievement);
   if (w.eventFeed) {
     SimEvent e;
@@ -212,7 +213,7 @@ void weeklyOmens(World& w) {
     s.rebirthChoiceUnlocked = true;
     s.life.choicesUnlocked++;
     s.ledger.choicesUnlocked++;
-    w.addFact(FactKind::Omen, 0.0, kAllOmensMetFactText, {s.current}, s.id);
+    w.addFact(FactKind::Omen, 0.0, simLine("fact.all_signs_met"), kAllOmensMetFactText, {s.current}, s.id);
   }
 }
 
@@ -302,7 +303,7 @@ void yearlyAchievements(World& w) {
 void checkExtinction(World& w) {
   if (w.extinct || w.runState == RunState::NotStarted || w.population() > 0) return;
   w.extinct = true;
-  w.addFact(FactKind::Town, 1.0, "The last resident of the town is gone", {});
+  w.addFact(FactKind::Town, 1.0, simLine("fact.last_resident_gone"), "The last resident of the town is gone", {});
   w.runState = RunState::Ended;
   w.runEnd = RunEnd::Extinction;
   if (w.rebirth.active) w.endGap(kNone, w.rebirth.causalRule);

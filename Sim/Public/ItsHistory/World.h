@@ -284,6 +284,10 @@ public:
   // --- facts and knowledge -----------------------------------------------
   FactId addFact(FactKind kind, double significance, const std::string& text,
                  const std::vector<PersonId>& actors, SoulId causedBy = kNone);
+  // SIM-27: a fact described as ids. Its text is the line from sim_fallbacks.json
+  // when that file is loaded, else `english` (the built-in wording).
+  FactId addFact(FactKind kind, double significance, const TextRef& ref, const std::string& english,
+                 const std::vector<PersonId>& actors, SoulId causedBy = kNone);
   bool knows(PersonId p, FactId f) const;
   const KnownFact* knowledgeOf(PersonId p, FactId f) const;
   void learn(PersonId p, FactId f, KnowledgeSource src);
@@ -293,6 +297,11 @@ public:
   // --- records -----------------------------------------------------------
   RecordId addRecord(RecordKind kind, PersonId subject, PersonId author, BuildingId location,
                      const std::string& text, const std::vector<FactId>& facts);
+  RecordId addRecord(RecordKind kind, PersonId subject, PersonId author, BuildingId location, const TextRef& ref,
+                     const std::string& english, const std::vector<FactId>& facts);
+  // The English for a ref: sim_fallbacks.json's line with its tokens filled, or
+  // `english` if the file isn't loaded or lacks the line. Never draws randomness.
+  std::string say(const TextRef& ref, const std::string& english) const;
 
   // --- helpers -----------------------------------------------------------
   std::string nameOf(PersonId id) const;

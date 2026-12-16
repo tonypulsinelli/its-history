@@ -21,6 +21,7 @@ struct NarrativeSources {
   std::string lifeEvents;      // life_events.json: authored moments (the director)
   std::string achievements;    // achievements.json: its "grant" rules (who earns what, when)
   std::string town;            // town.json: landmark ids -> sim buildings (landmark(<id>), workplace(<id>))
+  std::string simFallbacks;    // sim_fallbacks.json: the sim's own lines by id (SIM-27); empty = built-in English
 };
 class PlayerApi;
 

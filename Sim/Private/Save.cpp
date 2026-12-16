@@ -16,7 +16,7 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 14; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 15; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
                                   // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
@@ -28,7 +28,8 @@ constexpr uint32_t kVersion = 14; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   // 13: World::landmarks, town.landmarks, economy.rebuildLandmarkCost and
                                   //     narrative.newNeighborDays/nextDoorNumberGap in the config (NAR-11)
                                   // 14: Household flags and pets, World::townEventsHeld, stormUntil, floodUntil,
-                                  //     weddings; calendar, pets, romance.weddingDelayWeeks in the config (NAR-11)
+                                  //     weddings; calendar, pets, romance.weddingDelayWeeks in the config (NAR-11);
+                                  // 15: TextRef on Fact and Record (SIM-27)
 } // namespace
 
 struct Access {
@@ -173,6 +174,27 @@ template <class A> void io(A& a, Building& b) {
   a.ref(b.owner, Ref::Household);
 }
 
+template <class A> void i64(A& a, int64_t& v) {
+  int32_t lo = int32_t(uint32_t(uint64_t(v) & 0xffffffffu)), hi = int32_t(uint32_t(uint64_t(v) >> 32));
+  a.i32(lo);
+  a.i32(hi);
+  v = int64_t((uint64_t(uint32_t(hi)) << 32) | uint64_t(uint32_t(lo)));
+}
+
+template <class A> void io(A& a, TextRef& t) {
+  a.str(t.templateId);
+  int32_t variant = t.variant;
+  a.i32(variant);
+  t.variant = variant;
+  vec(a, t.args, 18, [](A& ar, TextArg& x) {
+    ar.str(x.name);
+    ar.e(x.kind, TextArgKind::Template);
+    i64(ar, x.id);
+    i64(ar, x.number);
+    ar.str(x.key);
+  });
+}
+
 template <class A> void io(A& a, Record& r) {
   a.ref(r.id, Ref::Record);
   a.b(r.permanent);
@@ -189,6 +211,7 @@ template <class A> void io(A& a, Record& r) {
   a.day(r.deliverOn);
   a.ref(r.addressedSoul, Ref::Soul);
   a.b(r.delivered);
+  io(a, r.ref);
 }
 
 template <class A> void io(A& a, Fact& f) {
@@ -203,6 +226,7 @@ template <class A> void io(A& a, Fact& f) {
   vec(a, f.actors, 4, [](A& ar, int32_t& x) { ar.ref(x, Ref::Person, true); });
   if (A::kReading) f.actors.erase(std::remove(f.actors.begin(), f.actors.end(), kNone), f.actors.end());
   a.ref(f.causedBySoul, Ref::Soul);
+  io(a, f.ref);
 }
 
 template <class A> void io(A& a, LedgerTotals& l) {

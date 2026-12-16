@@ -1,4 +1,5 @@
 #include "ItsHistory/World.h"
+#include "NarrativeText.h"
 
 #include <algorithm>
 #include <cstring>
@@ -81,7 +82,14 @@ double World::reputation(PersonId p) const {
 
 FactId World::addFact(FactKind kind, double significance, const std::string& text,
                       const std::vector<PersonId>& actors, SoulId causedBy) {
+  return addFact(kind, significance, TextRef{}, text, actors, causedBy);
+}
+
+FactId World::addFact(FactKind kind, double significance, const TextRef& ref, const std::string& english,
+                      const std::vector<PersonId>& actors, SoulId causedBy) {
+  const std::string text = ref.empty() ? english : say(ref, english);
   Fact f;
+  f.ref = ref;
   f.id = FactId(facts.size());
   f.day = today;
   f.kind = kind;
@@ -248,6 +256,17 @@ RecordId World::addRecord(RecordKind kind, PersonId subject, PersonId author, Bu
   records.push_back(r);
   thisYear.recordsWritten++;
   return r.id;
+}
+
+RecordId World::addRecord(RecordKind kind, PersonId subject, PersonId author, BuildingId location,
+                          const TextRef& ref, const std::string& english, const std::vector<FactId>& factIds) {
+  const RecordId r = addRecord(kind, subject, author, location, ref.empty() ? english : say(ref, english), factIds);
+  records[size_t(r)].ref = ref;
+  return r;
+}
+
+std::string World::say(const TextRef& ref, const std::string& english) const {
+  return sys::sayLine(*this, ref, english);
 }
 
 std::string World::nameOf(PersonId id) const {

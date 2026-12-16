@@ -104,13 +104,15 @@ void interact(World& w, PersonId aId, PersonId bId, double bias) {
 
   // Friendships and feuds become facts the town knows.
   if (before < sc.friendThreshold && ab.affinity >= sc.friendThreshold && ba.affinity >= sc.friendThreshold) {
-    const FactId f = w.addFact(FactKind::Friendship, 0.2, w.nameOf(aId) + " and " + w.nameOf(bId) + " became friends",
+    const FactId f = w.addFact(FactKind::Friendship, 0.2, simLine("fact.friends", {textPerson("name", aId), textPerson("other", bId)}),
+                               w.nameOf(aId) + " and " + w.nameOf(bId) + " became friends",
                                {aId, bId});
     w.witness(f);
     w.thisYear.friendships++;
     countForPlayer(w, aId, bId, &LedgerTotals::friendships);
   } else if (before > sc.enemyThreshold && ab.affinity <= sc.enemyThreshold && ba.affinity <= sc.enemyThreshold) {
-    const FactId f = w.addFact(FactKind::Feud, 0.45, w.nameOf(aId) + " and " + w.nameOf(bId) + " became enemies",
+    const FactId f = w.addFact(FactKind::Feud, 0.45, simLine("fact.enemies", {textPerson("name", aId), textPerson("other", bId)}),
+                               w.nameOf(aId) + " and " + w.nameOf(bId) + " became enemies",
                                {aId, bId});
     w.witness(f);
     w.thisYear.feuds++;
@@ -154,7 +156,8 @@ void formBond(World& w, PersonId aId, PersonId bId) {
   w.person(bId).partner = aId;
   w.thisYear.bonds++;
   w.stats.bonds++;
-  const FactId f = w.addFact(FactKind::Bond, 0.5, w.nameOf(aId) + " and " + w.nameOf(bId) + " became a couple",
+  const FactId f = w.addFact(FactKind::Bond, 0.5, simLine("fact.couple", {textPerson("name", aId), textPerson("other", bId)}),
+                             w.nameOf(aId) + " and " + w.nameOf(bId) + " became a couple",
                              {aId, bId});
   w.witness(f);
 
@@ -192,7 +195,7 @@ void formBond(World& w, PersonId aId, PersonId bId) {
   }
 }
 
-void breakBond(World& w, PersonId aId, PersonId bId, SoulId causedBy, const std::string& why) {
+void breakBond(World& w, PersonId aId, PersonId bId, SoulId causedBy, bool rumors) {
   Person& a = w.person(aId);
   Person& b = w.person(bId);
   if (a.partner != bId) return;
@@ -201,7 +204,8 @@ void breakBond(World& w, PersonId aId, PersonId bId, SoulId causedBy, const std:
   w.thisYear.breakups++;
   w.touch(aId, bId).romance = 0.05;
   w.touch(bId, aId).romance = 0.05;
-  const FactId f = w.addFact(FactKind::Breakup, 0.55, w.nameOf(aId) + " and " + w.nameOf(bId) + " split up" + why,
+  const FactId f = w.addFact(FactKind::Breakup, 0.55, simLine(rumors ? "fact.breakup_rumors" : "fact.breakup", {textPerson("name", aId), textPerson("other", bId)}),
+                             w.nameOf(aId) + " and " + w.nameOf(bId) + " split up" + (rumors ? " amid ugly rumors" : ""),
                              {aId, bId}, causedBy);
   w.witness(f);
   recordFailedBond(w, aId, bId, causedBy);
@@ -306,7 +310,9 @@ static void conceptions(World& w) {
     if (!w.rng.chance(chance)) continue;
     f.pregnancyDue = w.today + rc.pregnancyDays;
     f.pregnancyFather = m.id;
-    const FactId fact = w.addFact(FactKind::Conception, 0.25, w.nameOf(id) + " is expecting a child with " +
+    const FactId fact = w.addFact(FactKind::Conception, 0.25,
+                                  simLine("fact.expecting", {textPerson("name", id), textPerson("other", m.id)}),
+                                  w.nameOf(id) + " is expecting a child with " +
                                                                   w.nameOf(m.id), {id, m.id});
     w.witness(fact);
   }
@@ -322,7 +328,7 @@ static void partnersDrift(World& w) {
     const Opinion* ab = w.opinion(id, a.partner);
     const Opinion* ba = w.opinion(a.partner, id);
     const double aff = std::min(ab ? ab->affinity : 0, ba ? ba->affinity : 0);
-    if (aff < rc.breakupAffinity && w.rng.chance(p * 4)) breakBond(w, id, a.partner, kNone, "");
+    if (aff < rc.breakupAffinity && w.rng.chance(p * 4)) breakBond(w, id, a.partner, kNone, false);
   }
 }
 
@@ -431,12 +437,16 @@ void holdWeddings(World& w) {
     if (!weddingOn(w, wd)) continue; // they parted, died or left before the day
     const PersonId id = wd.a, bId = wd.b;
     w.person(id).married = w.person(bId).married = true;
-    const FactId f = w.addFact(FactKind::Wedding, 0.6, w.nameOf(id) + " married " + w.nameOf(bId), {id, bId});
+    const FactId f = w.addFact(FactKind::Wedding, 0.6, simLine("fact.married", {textPerson("name", id), textPerson("other", bId)}),
+                               w.nameOf(id) + " married " + w.nameOf(bId), {id, bId});
     w.witness(f);
     std::string record;
-    if (!narrMarriageRecord(w, id, bId, record))
-      record = "Marriage of " + w.nameOf(id) + " and " + w.nameOf(bId) + ", " + w.yearLabel() + ".";
-    w.addRecord(RecordKind::MarriageRecord, id, kNone, w.townHall, record, {f});
+    if (narrMarriageRecord(w, id, bId, record))
+      w.addRecord(RecordKind::MarriageRecord, id, kNone, w.townHall, record, {f});
+    else
+      w.addRecord(RecordKind::MarriageRecord, id, kNone, w.townHall,
+                  simLine("record.marriage", {textPerson("name", id), textPerson("other", bId), textDay("year", w.today)}),
+                  "Marriage of " + w.nameOf(id) + " and " + w.nameOf(bId) + ", " + w.yearLabel() + ".", {f});
     w.thisYear.weddings++;
     w.stats.weddings++;
   }

@@ -164,7 +164,8 @@ bool PlayerApi::insult(PersonId t) {
   if (!alive() || !validTarget(w, self().id, t) || !spend()) return false;
   const PersonId me = self().id;
   sys::interact(w, me, t, -w.cfg.social.affinityStep * 4.0);
-  const FactId f = w.addFact(FactKind::Insult, 0.3, w.nameOf(me) + " insulted " + w.nameOf(t), {me, t}, w.playerSoul);
+  const FactId f = w.addFact(FactKind::Insult, 0.3, simLine("fact.insulted", {textPerson("name", me), textPerson("other", t)}),
+                             w.nameOf(me) + " insulted " + w.nameOf(t), {me, t}, w.playerSoul);
   w.witness(f);
   w.soul(w.playerSoul).ledger.insults++;
   w.soul(w.playerSoul).life.insults++;
@@ -219,7 +220,7 @@ bool PlayerApi::sabotage(PersonId a, PersonId b) {
   if (w.person(a).partner == b) {
     const double aff = std::min(w.touch(a, b).affinity, w.touch(b, a).affinity);
     const double chance = (pc.sabotageBreakupChance + (aff < 0 ? 0.2 : 0.0)) * effect;
-    if (w.rng.chance(chance)) sys::breakBond(w, a, b, sid, " amid ugly rumors");
+    if (w.rng.chance(chance)) sys::breakBond(w, a, b, sid, true);
   }
   // Getting caught: the victims learn who did it, and the town hears.
   const double sharp = (w.person(a).traits.intelligence + w.person(b).traits.intelligence) * 0.5;
@@ -231,6 +232,8 @@ bool PlayerApi::sabotage(PersonId a, PersonId b) {
       w.touch(me, v);
     }
     const FactId f = w.addFact(FactKind::Sabotage, 0.6,
+                               simLine("fact.caught_spreading_rumors",
+                                       {textPerson("name", me), textPerson("other", a), textPerson("third", b)}),
                                w.nameOf(me) + " was caught spreading rumors about " + w.nameOf(a) + " and " + w.nameOf(b),
                                {me, a, b}, sid);
     w.witness(f);
@@ -267,7 +270,8 @@ RecordId PlayerApi::writeDiary(const std::string& text) {
     const Fact& f = w.fact(me.knowledge[i].fact);
     if (me.knowledge[i].source == KnowledgeSource::Lived && f.significance >= 0.3) facts.push_back(f.id);
   }
-  const FactId diaryFact = w.addFact(FactKind::Diary, 0.15, w.nameOf(me.id) + " kept a diary", {me.id}, w.playerSoul);
+  const FactId diaryFact = w.addFact(FactKind::Diary, 0.15, simLine("fact.kept_diary", {textPerson("name", me.id)}),
+                                     w.nameOf(me.id) + " kept a diary", {me.id}, w.playerSoul);
   w.learn(me.id, diaryFact, KnowledgeSource::Lived);
   facts.push_back(diaryFact);
   w.soul(w.playerSoul).ledger.diariesWritten++;
@@ -438,7 +442,8 @@ bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn
   const size_t counted = std::min<size_t>(std::max<size_t>(1, witnesses.size()),
                                           size_t(std::max(1, w.cfg.knowledge.slipMaxWitnessesCounted)));
   me.uncanny += w.cfg.knowledge.slipWitnessSuspicion * double(counted);
-  const FactId slip = w.addFact(FactKind::Slip, 0.5, w.nameOf(me.id) + " knew something they had no way of knowing",
+  const FactId slip = w.addFact(FactKind::Slip, 0.5, simLine("fact.slip", {textPerson("name", me.id)}),
+                                w.nameOf(me.id) + " knew something they had no way of knowing",
                                 {me.id}, w.playerSoul);
   w.witness(slip, witnesses);
   for (PersonId v : witnesses) {
@@ -525,7 +530,11 @@ bool PlayerApi::takeRisk(const std::string& what, double danger, const std::stri
     if (!place.empty()) {
       std::string where = place;
       std::replace(where.begin(), where.end(), '_', ' ');
-      const FactId f = w.addFact(FactKind::Town, 0.3,
+      const TextRef ref =
+          daredBy != kNone
+              ? simLine("fact.dare_lived_dared", {textPerson("name", me), textKey("place", where), textPerson("other", daredBy)})
+              : simLine("fact.dare_lived", {textPerson("name", me), textKey("place", where)});
+      const FactId f = w.addFact(FactKind::Town, 0.3, ref,
                                  w.nameOf(me) + " took a dare at " + where +
                                      (daredBy != kNone ? " (" + w.nameOf(daredBy) + " dared them)" : "") + " and lived",
                                  daredBy != kNone ? std::vector<PersonId>{me, daredBy} : std::vector<PersonId>{me},
@@ -613,10 +622,14 @@ bool PlayerApi::buyLot(BuildingId building, double price) {
   w.treasury += price;
   b.owner = hh;
   const PersonId me = self().id;
-  const FactId f = w.addFact(FactKind::Building, 0.3, w.nameOf(me) + " bought the empty lot at " + b.name, {me},
+  const FactId f = w.addFact(FactKind::Building, 0.3,
+                             simLine("fact.bought_lot", {textPerson("name", me), textBuilding("place", int32_t(b.id))}),
+                             w.nameOf(me) + " bought the empty lot at " + b.name, {me},
                              w.playerSoul);
   w.witness(f);
   w.addRecord(RecordKind::Deed, me, kNone, w.townHall,
+              simLine("record.deed_lot",
+                      {textBuilding("place", int32_t(b.id)), textPerson("name", me), textDay("year", w.today)}),
               "Deed: the lot at " + b.name + " to " + w.nameOf(me) + ", " + w.yearLabel() + ".", {f});
   return true;
 }
@@ -692,7 +705,9 @@ bool PlayerApi::quitJob() {
   me.careerLevel = 0;
   me.careerWorkplace = kNone;
   me.jobBarredUntil = w.today + w.cfg.career.jobBarDays;
-  const FactId f = w.addFact(FactKind::Town, 0.25, w.nameOf(me.id) + " quit " + w.building(was).name, {me.id}, w.playerSoul);
+  const FactId f = w.addFact(FactKind::Town, 0.25,
+                             simLine("fact.quit", {textPerson("name", me.id), textBuilding("place", int32_t(was))}),
+                             w.nameOf(me.id) + " quit " + w.building(was).name, {me.id}, w.playerSoul);
   w.witness(f);
   return true;
 }
