@@ -184,6 +184,11 @@ struct SocialConfig {
   double enemyThreshold = -0.4;
   double friendThreshold = 0.45;
   double opinionDecayPerYear = 0.04; // toward neutral, for people you no longer see
+  // SIM-22 (keepToYourself): each week, everyone outside the household forgets a
+  // little of a character who keeps to themselves (familiarity toward them drops
+  // by this much), and a social life event casts them only at this chance.
+  double keepToSelfFadePerWeek = 0.01;
+  double keepToSelfCastChance = 0.25;
 };
 
 struct RomanceConfig {

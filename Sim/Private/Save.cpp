@@ -16,12 +16,13 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 10; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 11; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
                                   // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
                                   // 9: Haunting (RebirthPlan::enemies, hauntUntil);
-                                  // 10: Building::owner (BLD-06)
+                                  // 10: Building::owner (BLD-06);
+                                  // 11: Person::keepsToSelf (SIM-22)
 } // namespace
 
 struct Access {
@@ -128,6 +129,7 @@ template <class A> void io(A& a, Person& p) {
   a.i32(p.careerLevel);
   a.day(p.careerSince);
   a.day(p.jobBarredUntil);
+  a.b(p.keepsToSelf);
 }
 
 template <class A> void io(A& a, Opinion& o) {

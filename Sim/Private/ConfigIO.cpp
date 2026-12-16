@@ -207,6 +207,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("enemyThreshold", s.enemyThreshold);
     v.f("friendThreshold", s.friendThreshold);
     v.f("opinionDecayPerYear", s.opinionDecayPerYear);
+    v.f("keepToSelfFadePerWeek", s.keepToSelfFadePerWeek);
+    v.f("keepToSelfCastChance", s.keepToSelfCastChance);
   });
   v.obj("romance", [&] {
     auto& r = c.romance;

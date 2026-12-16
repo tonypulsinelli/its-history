@@ -113,6 +113,9 @@ struct Person {
   int careerLevel = 0;            // 1..career.maxLevel while employed there
   Day careerSince = kNone;        // day of the last promotion (or hiring)
   Day jobBarredUntil = kNone;     // quit or fired: no new job before this day
+  // SIM-22: the player keeps to themselves (PlayerApi::keepToYourself). Nobody
+  // outside the household starts anything with them, and they fade from memory.
+  bool keepsToSelf = false;
   bool hasFlag(const std::string& f) const {
     for (const auto& x : flags)
       if (x == f) return true;

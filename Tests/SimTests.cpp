@@ -2580,6 +2580,118 @@ TEST_CASE(unmarked_needs_no_stone_and_nobody_who_really_knew_you) {
   }
 }
 
+TEST_CASE(keep_to_yourself_shuts_out_everyone_but_the_household) {
+  // Off by default, and the switch changes nothing until it's used.
+  {
+    Fixture a(21), b(21);
+    CHECK(!a.sim.player().keepsToSelf());
+    b.sim.player().keepToYourself(false);
+    a.sim.stepYears(3);
+    b.sim.stepYears(3);
+    CHECK(a.sim.stateHash() == b.sim.stateHash());
+  }
+  Fixture f(21);
+  f.makeAdult(Sex::Female, 30);
+  const PersonId me = f.me().id;
+  PlayerApi& api = f.sim.player();
+  api.keepToYourself(true);
+  CHECK(api.keepsToSelf());
+  CHECK(f.w().person(me).keepsToSelf);
+
+  auto inMyHouse = [&](PersonId c) {
+    const HouseholdId h = f.w().person(me).household;
+    return h != kNone && f.w().person(c).household == h;
+  };
+  // Someone outside who knew the character well.
+  PersonId outsider = kNone;
+  for (PersonId id : f.w().living)
+    if (id != me && !inMyHouse(id) && f.w().person(id).ageYears(f.w().today) >= 20) {
+      outsider = id;
+      break;
+    }
+  CHECK(outsider != kNone);
+  if (outsider == kNone) return;
+  f.w().touch(outsider, me).familiarity = 0.9;
+  f.w().touch(me, outsider).familiarity = 0.9;
+
+  PersonId housemate = kNone;
+  for (PersonId id : f.w().living)
+    if (id != me && inMyHouse(id) && f.w().person(id).ageYears(f.w().today) >= 3) housemate = id;
+  std::map<PersonId, double> before;
+  for (PersonId c : f.w().contacts(me))
+    if (const Opinion* o = f.w().opinion(c, me)) before[c] = o->familiarity;
+  const Day start = f.w().today;
+  f.sim.stepYears(1);
+  // Nobody outside the household has dealt with them, and they are fading.
+  int outsiders = 0;
+  for (PersonId c : f.w().contacts(me)) {
+    const Opinion* o = f.w().opinion(c, me);
+    if (!o || c == me || inMyHouse(c) || !f.w().person(c).alive()) continue;
+    ++outsiders;
+    auto it = before.find(c);
+    if (it != before.end()) CHECK(o->familiarity <= it->second + 1e-9 || o->familiarity <= 0.1 + 1e-9);
+    CHECK(o->lastContact <= start || before.find(c) == before.end()); // no interaction with anyone outside
+  }
+  CHECK(outsiders > 0);
+  // ...but the household still deals with them.
+  CHECK(housemate != kNone);
+  if (housemate != kNone) CHECK(f.w().opinion(housemate, me) && f.w().opinion(housemate, me)->lastContact > start);
+  CHECK(f.w().opinion(outsider, me)->familiarity <= 0.9 - 50 * f.w().cfg.social.keepToSelfFadePerWeek + 1e-9);
+  CHECK(f.w().opinion(outsider, me)->lastContact < start + 1); // no interaction since
+
+  // The player's own verbs still work.
+  const double fam = f.w().opinion(outsider, me)->familiarity;
+  while (api.actionsLeft() == 0) f.sim.stepDay();
+  CHECK(api.befriend(outsider));
+  CHECK(f.w().opinion(outsider, me)->familiarity > fam);
+
+  // It persists through a save.
+  std::string err;
+  const std::string snap = f.sim.save();
+  Simulation g(SimConfig{}, 1);
+  TestAgent agent;
+  g.setAgent(&agent);
+  CHECK(g.load(snap, err));
+  CHECK(g.player().keepsToSelf());
+  api.keepToYourself(false);
+  CHECK(!api.keepsToSelf());
+}
+
+TEST_CASE(keeping_to_yourself_keeps_you_out_of_other_peoples_stories) {
+  // Social life events cast a solitary character only at keepToSelfCastChance.
+  auto castsOfMe = [](double chance, bool on) {
+    SimConfig cfg;
+    cfg.social.keepToSelfCastChance = chance;
+    Simulation sim(cfg, 31);
+    std::string err;
+    CHECK(sim.loadNarrative(allNarrative(), err));
+    sim.generateTown();
+    TestAgent agent;
+    sim.startRun(&agent);
+    World& w = sim.world();
+    const PersonId me = sim.player().self().id;
+    sim.player().self().birthDay = w.today - yearsToDays(30);
+    sim.player().keepToYourself(on);
+    int n = 0;
+    w.onLifeEvent = [&](const LifeEventReport& r) {
+      if (r.other != me || r.subject == me) return;
+      const PersonId h = w.person(me).household;
+      if (h != kNone && w.person(r.subject).household == h) return; // the household is exempt
+      const Person& s = w.person(r.subject);
+      if (s.partner == me || s.latePartner == me || s.mother == me || s.father == me) return; // kin casts
+      const Person& m = w.person(me);
+      if (m.mother == r.subject || m.father == r.subject || s.killedBy == me) return;
+      ++n;
+    };
+    for (int week = 0; week < 52 * 15 && sim.player().alive(); ++week) sim.step();
+    return n;
+  };
+  const int open = castsOfMe(0.0, false);
+  const int shut = castsOfMe(0.0, true);
+  CHECK(open > 0);
+  CHECK(shut == 0);
+}
+
 // ---- Event feed (SIM-04) ----------------------------------------------------
 
 TEST_CASE(the_event_feed_reports_in_order_and_never_changes_history) {
