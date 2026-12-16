@@ -1,0 +1,9 @@
+mood,mm_tag,body_additive,face,walk_suffix,idle_suffix
+neutral,neutral,,,,neutral
+happy,happy,emote_body_mood_happy_add,emote_face_happy,happy,happy
+sad,sad,emote_body_mood_sad_add,emote_face_sad,sad,sad
+angry,angry,emote_body_mood_angry_add,emote_face_angry,angry,angry
+tired,tired,,emote_face_tired,tired,neutral
+tense,tense,emote_body_mood_stressed_add,emote_face_scared,,tense
+flirty,happy,emote_body_mood_happy_add,emote_face_smitten,happy,flirty
+grief,sad,emote_body_mood_sad_add,emote_face_grief,sad,sad

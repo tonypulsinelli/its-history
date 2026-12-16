@@ -1,6 +1,7 @@
 #include "ItsHistory/Simulation.h"
 
 #include "Systems.h"
+#include "DetMath.h"
 #include "NarrativeText.h"
 
 #include <algorithm>
@@ -133,7 +134,7 @@ bool PlayerApi::spend() {
 }
 
 static bool validTarget(World& w, PersonId self, PersonId t) {
-  return t != kNone && t != self && t < PersonId(w.people.size()) && w.person(t).alive();
+  return t >= 0 && t != self && t < PersonId(w.people.size()) && w.person(t).alive(); // QA-01: any negative id
 }
 
 bool PlayerApi::befriend(PersonId t) {
@@ -267,7 +268,10 @@ RecordId PlayerApi::writeDeadLetter(const std::string& text, int deliverYear) {
                    [&](FactId a, FactId b) { return w.fact(a).significance > w.fact(b).significance; });
   if (facts.size() > 20) facts.resize(20);
   const RecordId r = w.addRecord(RecordKind::DeadLetter, me.id, me.id, w.townHall, text, facts);
-  w.record(r).deliverOn = (deliverYear - w.cfg.town.startYear) * kDaysPerYear;
+  // QA-04: clamp first, so a huge year can't overflow into a day in the past.
+  const int64_t first = w.cfg.town.startYear, last = first + w.cfg.knowledge.deadLetterMaxYears;
+  const int64_t year = std::min<int64_t>(std::max<int64_t>(deliverYear, first), last);
+  w.record(r).deliverOn = Day((year - first) * kDaysPerYear);
   w.record(r).addressedSoul = w.playerSoul;
   return r;
 }
@@ -395,11 +399,18 @@ bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn
   if (!alive() || f < 0 || f >= FactId(w.facts.size()) || canDiscuss(f)) return false; // using what you know is fine
   const Soul& s = w.soul(w.playerSoul);
   if (!std::binary_search(s.pastLifeFacts.begin(), s.pastLifeFacts.end(), f)) return false;
+  // QA-03: a slip is an action like any other.
+  if (!spend()) return false;
   Person& me = self();
+  // QA-02: each witness counts once (and never yourself).
   std::vector<PersonId> witnesses;
   for (PersonId v : witnessesIn)
-    if (validTarget(w, me.id, v)) witnesses.push_back(v);
-  me.uncanny += w.cfg.knowledge.slipWitnessSuspicion * double(std::max<size_t>(1, witnesses.size()));
+    if (validTarget(w, me.id, v) && std::find(witnesses.begin(), witnesses.end(), v) == witnesses.end())
+      witnesses.push_back(v);
+  // A crowd doesn't make one slip stranger than a few people would.
+  const size_t counted = std::min<size_t>(std::max<size_t>(1, witnesses.size()),
+                                          size_t(std::max(1, w.cfg.knowledge.slipMaxWitnessesCounted)));
+  me.uncanny += w.cfg.knowledge.slipWitnessSuspicion * double(counted);
   const FactId slip = w.addFact(FactKind::Slip, 0.5, w.nameOf(me.id) + " knew something they had no way of knowing",
                                 {me.id}, w.playerSoul);
   w.witness(slip, witnesses);
@@ -429,15 +440,85 @@ void PlayerApi::die(const std::string& cause, bool bySuicide) {
   w.refreshLiving();
 }
 
-bool PlayerApi::takeRisk(const std::string& what) {
+static double riskChanceFor(const World& w, double danger) {
+  const double d = !(danger > 0.0) ? 0.0 : (danger > 1.0 ? 1.0 : danger); // NaN -> 0
+  return w.cfg.health.deathChanceAtFullDanger * det::powi(d, std::max(1, w.cfg.health.riskDangerExponent));
+}
+
+static int riskCooldownLeft(const World& w) {
+  if (w.playerRiskDay == kNone) return 0;
+  const int left = w.playerRiskDay + std::max(1, w.cfg.health.riskCooldownDays) - w.today;
+  return left > 0 ? left : 0;
+}
+
+int PlayerApi::riskCooldownDaysLeft() const { return riskCooldownLeft(sim_.world()); }
+
+double PlayerApi::riskDeathChance(double danger) const { return riskChanceFor(sim_.world(), danger); }
+
+bool PlayerApi::takeRisk(const std::string& what, double danger) {
   if (!alive()) return false;
   World& w = world();
-  if (w.playerRiskDay == w.today) return false; // once a day
+  if (riskCooldownLeft(w) > 0) return false; // one risk a season
   w.playerRiskDay = w.today;
-  if (!w.rng.chance(w.cfg.health.playerRiskDeathChance)) return false;
+  if (!w.rng.chance(riskChanceFor(w, danger))) return false;
   sys::kill(w, self().id, what, DeathKind::Accident);
   w.refreshLiving();
   return true;
+}
+
+void PlayerApi::setLifestyle(double healthScore) {
+  if (!alive()) return;
+  self().lifestyle = healthScore == healthScore ? sys::clamp01(healthScore) : 0.5; // NaN -> ordinary
+}
+
+void PlayerApi::setEducationEffort(double m) {
+  if (!alive()) return;
+  const auto& k = world().cfg.career;
+  if (!(m == m)) m = 1.0; // NaN -> ordinary
+  self().educationEffort = m < k.educationEffortMin ? k.educationEffortMin : (m > k.educationEffortMax ? k.educationEffortMax : m);
+}
+
+void PlayerApi::setWorkPerformance(double perf) {
+  if (!alive()) return;
+  self().workPerformance = perf == perf ? sys::clamp01(perf) : -1.0; // NaN -> judged from traits
+}
+
+int PlayerApi::careerLevel() const {
+  if (!alive()) return 0;
+  const World& w = sim_.world();
+  return sys::careerLevelOf(w, w.person(w.soul(w.playerSoul).current));
+}
+
+bool PlayerApi::quitJob() {
+  if (!alive() || self().workplace == kNone || !spend()) return false;
+  World& w = world();
+  Person& me = self();
+  const BuildingId was = me.workplace;
+  me.workplace = kNone;
+  me.careerLevel = 0;
+  me.careerWorkplace = kNone;
+  me.jobBarredUntil = w.today + w.cfg.career.jobBarDays;
+  const FactId f = w.addFact(FactKind::Town, 0.25, w.nameOf(me.id) + " quit " + w.building(was).name, {me.id}, w.playerSoul);
+  w.witness(f);
+  return true;
+}
+
+std::vector<UnbornChild> PlayerApi::unbornChildren() const {
+  std::vector<UnbornChild> out;
+  if (!alive()) return out;
+  const World& w = sim_.world();
+  const PersonId me = w.soul(w.playerSoul).current;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (p.pregnancyDue == kNone) continue;
+    if (id == me || p.pregnancyFather == me) out.push_back(UnbornChild{id, p.pregnancyFather, p.pregnancyDue});
+  }
+  std::stable_sort(out.begin(), out.end(), [](const UnbornChild& a, const UnbornChild& b) { return a.dueDay < b.dueDay; });
+  return out;
+}
+
+bool PlayerApi::takeRisk(const std::string& what) {
+  return takeRisk(what, world().cfg.health.plainRiskDanger);
 }
 
 std::vector<NotebookEntry> PlayerApi::notebook() const {

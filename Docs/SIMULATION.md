@@ -62,6 +62,7 @@ then depends on how it is lived:
 | `NarrativeText.cpp` | Renders records, headstones, the newspaper, stories and gossip from narrative's text banks (`Data/Narrative/legacy_templates.json`, `gossip.json`), with plain fallback text when none are loaded. |
 | `NarrativeEvents.cpp` | The life-event director: compiles `life_events.json` conditions, casts, effects and choices, and fires moments weekly and at death. |
 | `Likeness.cpp` | Family resemblance at birth and past-life recognition, from the game layer's `World::likeness` hook. |
+| `Save.cpp`, `SaveIO.h` | Save files: one `io()` per type writes and reads the whole world, exact to the bit. |
 | `Json.h` | The small JSON reader shared by config and narrative loading. |
 | `Simulation.cpp` | The public facade and `PlayerApi`, the player's verbs. |
 
@@ -73,10 +74,12 @@ The game (or the headless runner) implements `PlayerAgent`:
   `flirt`, `sabotage`, `tellFact`) cost one of `player.actionsPerWeek`; life
   verbs (`writeDiary`, `writeDeadLetter`, `readRecord`, `hearStory`,
   `hearStoryFrom`, `visitHeadstone`, `actOnPastLife`, `die`).
-- `takeRisk(what)`: do something dangerous today (once a day). The sim rolls
-  `health.playerRiskDeathChance`; if it goes wrong it is an accident, which a
-  causal loop accepts. This is how a player courts a same-day death without
-  scripting the outcome.
+- `takeRisk(what)`: do something dangerous, a dare at `health.plainRiskDanger`
+  (0.6: about 5%). The sim rolls it; if it goes wrong it is an accident, which a
+  causal loop accepts. After any risk the next is refused for
+  `health.riskCooldownDays` (91, one season; Tony, 2026-12-16: lower odds and a
+  cooldown, so death on demand isn't available). A same-day loop now has to be
+  courted with luck and timing, not repetition.
 - `die(cause, bySuicide)`: for a death the game has already decided. A death
   the player chose must be reported as suicide, and suicide never satisfies a
   causal loop. It can never be a death in childbirth, which only the sim decides.
@@ -311,14 +314,60 @@ editor builds. The original plan:
 3. The time-skip runs `Simulation::resolveAfterlife()` on a worker thread behind
    the death and rebirth sequence.
 
-Saving is not built yet: everything a save needs is in `ih::World` (plus the
-RNG state), so a serializer is a contained follow-up.
+Saving: `std::string Simulation::save() const` and
+`bool Simulation::load(bytes, error)`. Write the bytes wherever the platform
+keeps saves (SaveGame slot, file). See "Save files" below.
+
+## Gameplay levers (SIM-10..13)
+
+The game sets these from its season beats; the sim rolls every outcome.
+
+| API | What it does |
+|---|---|
+| `takeRisk(what, danger)` | A dare, danger 0..1. Death chance = `health.deathChanceAtFullDanger` × danger^`riskDangerExponent` (defaults 0.25 and 3: 0.2 → 0.2%, 0.5 → 3.1%, 1 → 25%). One risk per `health.riskCooldownDays` (91) across both overloads; a death is an accident. The plain `takeRisk(what)` is danger `plainRiskDanger` (0.6, about 5%). |
+| `riskCooldownDaysLeft()` | Days until the next risk is allowed (0 = ready), for the dare card. |
+| `riskDeathChance(danger)` | The exact chance above, for the dare card. |
+| `setLifestyle(score)` | 0..1, 0.5 = ordinary. Illness risk × `lifestyleWorst` (1.8) at 0, ×1 at 0.5, × `lifestyleBest` (0.6) at 1. Persists. |
+| `setEducationEffort(mult)` | Multiplies school learning, clamped to `career.educationEffortMin..Max` (0.25..2). |
+| `setWorkPerformance(p)` | 0..1. Yearly, above `career.promoteAbove` (0.6) and after `yearsPerPromotion` (3) at a level, a `promoteChance` (0.5) roll promotes; below `fireBelow` (0.25) a `fireChance` (0.3) roll fires. NPCs' performance comes from conscientiousness, ambition and education. |
+| `careerLevel()` | 0 without a job, else 1..5. Wage × (1 + `wageStepPerLevel` × (level − 1)). A new workplace starts at 1. |
+| `quitJob()` | Costs an action; no new job for `career.jobBarDays` (one season). Being fired bars the same. The town hires once a year, so in practice the next job comes at the first yearly job market after the bar: a firing (rolled on market day) always waits a year. |
+| `unbornChildren()` | Every pregnancy the current self is mother or father of (mother, father, due day), soonest first. |
+
+The defaults for lifestyle and effort are neutral, so NPCs live exactly as
+before; careers apply to everyone, so NPC wages now rise with promotions.
+Invalid input (NaN) counts as the neutral value: ordinary lifestyle and effort,
+performance judged from traits, a harmless dare.
+
+## Save files
+
+
+
+A save is the whole world as binary: every person, household, building,
+record, fact and soul, every opinion and contact list in its exact order, the
+config, and both random streams (`rng`, `textRng`). Doubles are stored as their
+exact bits, so a loaded game continues bit for bit: the tests save mid-run,
+load into a different `Simulation`, run 40 more years on both, and compare the
+two saves byte for byte.
+
+- **Not in the file:** the player agent, the hooks (`onFact`, `onLifeEvent`,
+  `onAchievement`, `likeness`) and the narrative banks. They belong to the
+  running game; `load()` keeps the ones already set. Load the same narrative
+  files and plug in the same likeness hook, or the future will differ. A
+  `PlayerAgent` with its own memory must save that itself.
+- **Config:** comes from the save, so a game keeps the tuning it started with.
+- **Safety:** the reader is bounds-checked, refuses counts the file can't hold,
+  range-checks every entity reference and enum, and checks ids. A bad file
+  returns false with a reason and leaves the current game untouched.
+- **Versions:** the header holds a format version (`save::kVersion` in
+  `Sim/Private/Save.cpp`). Adding a field to the model means adding it to
+  `Save.cpp`'s `io()` for that type and bumping the version; older versions are
+  refused until a migration branch is written for them.
 
 ## Known limits (next steps)
 
 - Pair bonds are opposite-sex only, because bonding currently doubles as the
   reproduction model. Same-sex couples and adoption need a decoupled family model.
-- No save/load serializer yet.
 - No wills, inheritance targeting, Your Own Heir or Haunting loops.
 - Town culture effects are first-pass numbers; the design crew should tune them
   with the runner.

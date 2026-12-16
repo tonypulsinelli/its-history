@@ -24,6 +24,7 @@ const char* inkHint(FactKind k) {
     case FactKind::Town: return "Old newspapers at the town hall may mention it.";
     case FactKind::Killing: return "The whole town heard. Ask around, or look in the old newspapers.";
     case FactKind::Omen: return "The Almanac at the town hall keeps every sign.";
+    case FactKind::Resemblance: return "People talk about who has whose face. Ask around.";
     case FactKind::Achievement:
     case FactKind::Reincarnation: return "Only you will ever know this.";
   }

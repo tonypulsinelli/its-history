@@ -10,7 +10,7 @@ Every file in `Data/Narrative/` follows this spec. The validator
 
 | File | What it holds |
 |---|---|
-| `town.json` | Marrow Falls: founding story, streets, districts, landmarks (mapped to sim buildings), founding families, starting legends. |
+| `town.json` | Marrow Falls: founding story, streets (including footpaths and back roads Town draws), parks, districts, landmarks (mapped to sim buildings), founding families, starting legends. |
 | `rare_events.json` | The per-life rare-event pool, each with its omen (Sign) and the birth-choice it unlocks. |
 | `life_events.json` | Authored moments per life stage that the sim or the game can fire. |
 | `interactions.json` | Social verbs: requirements, lines by relationship band, effects, the memory each writes. |
@@ -126,6 +126,46 @@ the actor), `achievementProgress`, `unlock` (a rare event or loop hint).
 ## Death pseudo-stage
 
 `life_events.json` uses `"stage": "Death"` for dying moments, selected by `Person::causeOfDeath` (exact string, or prefix `Killed by `). It is not an `ih::LifeStage`.
+
+## Achievement grant rules (checked)
+
+An achievement may carry `"grant": [ { "hook": H, "when": [C, ...] } ]`. The sim checks
+every rule at its hook and grants the achievement the first time all of a rule's
+conditions hold; each achievement is granted once per soul. Hooks: `yearly`, `death`,
+`incarnation`, `birth`, `readRecord`, `visitHeadstone`, `actOnPastLife`, `hearStory`.
+Conditions use the life-event director's grammar (`Docs/SIMULATION.md`, "Narrative
+content"). There is no arithmetic: write `a >= 5 or b >= 5`. The validator checks the shape.
+
+At every hook `self` is the soul's current incarnation. The `death` hook runs before the
+soul lets go of the dead (`onPlayerDeath`), so `self` is still the person who died and
+`soul.life` still holds that life's counters. Every `yearly` rule starts with
+`self.present`, because the year turns during the gap between lives too.
+
+Three grammar additions the rules need beyond today's director: a general `x in <set>`
+(today only two fixed forms parse); bare words compared as text for `record.kind`
+(`Diary`, `Newspaper`) and `building(...).stage` (`EmptyLot`) as they already are for
+`cause` and `deathKind`; and `building(town_hall)` alongside `building(self.household.home)`.
+
+Values the rules use beyond what life events use. Sim exposes these; the loader
+reports any rule it can't compile:
+
+| Value | Where | Meaning |
+|---|---|---|
+| `soul.life.X`, `soul.ledger.X` | any hook | `Soul::life` / `Soul::ledger` counters that exist today (`bondsPrevented`, `bondsBroken`, `sabotages`, `childrenTotal`, `slips`) |
+| `soul.life.factsTold`, `soul.life.factsInked`, `soul.life.peakWealthRank` | any hook | agreed with Sim 2026-12-16 (rank 1 = richest household) |
+| `soul.life.feuds`, `soul.life.friendships`, `soul.life.omensMet`, `soul.ledger.choicesUnlocked` | any hook | further counters, requested for Lock Your Doors, Nobody Locks Anything, Forgot by Breakfast and Superstitious |
+| `soul.livingPastFacts` | `death` | past-life facts the soul holds about people alive now (Poker Face) |
+| `soul.rebirthChoiceUnlocked`, `soul.lastBirthChosen` | any hook | the `Soul` flags of the same names |
+| `soul.pastSelves`, `soul.pastSelves.descendants` | any hook (sets, for `in`) | `Soul::incarnations` except the current one; their descendants (depth 8) |
+| `soul.homes.lost` | any hook | homes in `Soul::homes` whose `HomeRef::incarnation` is a past self and that are now `EmptyLot` |
+| `soul.loopStreak`, `soul.loopsFired.count` | any hook | own_father/own_mother on consecutive lives; distinct causal loops fired this run |
+| `town.population`, `building(town_hall).stage` | any hook | population after this death; Town Hall's building stage |
+| `self.friends.count` | any hook | living contacts above `social.friendThreshold` affinity both ways |
+| `self.headstone.ownEpitaph` | `death` | the stone carries the epitaph this person wrote (needs epitaphs) |
+| `record.kind`, `.author`, `.subject`, `.defaced`, `record.mentionsPastSelf` (a newspaper fact's actors include a past self), `record.subject.yearsSinceBirth`, `record.subject.birthdayToday` | `readRecord`, `visitHeadstone` | the record read or the stone visited |
+| `story.subject`, `story.tellerIsSubjectsChild` | `hearStory` | the story heard; whether its teller is a child of its subject |
+| `act.witnesses` | `actOnPastLife` | how many saw the slip |
+| `birth.parentMemoryOfPastSelf` | `incarnation` | the lowest impression either parent holds of a past self |
 
 ## Exceptions to strict JSON
 

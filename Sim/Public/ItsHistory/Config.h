@@ -107,7 +107,18 @@ struct HealthConfig {
   double violenceThreshold = -0.75;   // mutual hatred at or below this can turn deadly
   double violencePerEnemyPerYear = 0.004; // scaled up by town fear
   double killingOpinionHit = 0.5;     // what hearing of a killing does to your view of the killer
-  double playerRiskDeathChance = 0.2; // PlayerApi::takeRisk: chance the risk kills you
+  // Risks (Tony, 2026-12-16: lower odds and a cooldown). The plain takeRisk(what)
+  // is a dare at plainRiskDanger (0.6: about 5%). After any risk, the next is
+  // refused for riskCooldownDays (91 = one season, one played day).
+  double plainRiskDanger = 0.6;
+  int riskCooldownDays = 91;
+  // takeRisk(what, danger): death chance = deathChanceAtFullDanger x danger^riskDangerExponent,
+  // so a low-danger dare is rarely fatal (0.2 -> 0.2%, 0.5 -> 3%, 1.0 -> 25%).
+  double deathChanceAtFullDanger = 0.25;
+  int riskDangerExponent = 3;
+  // setLifestyle(healthScore 0..1): illness risk x lifestyleWorst at 0, x1 at 0.5, x lifestyleBest at 1.
+  double lifestyleBest = 0.6;
+  double lifestyleWorst = 1.8;
   std::string clinicWorkplace = "Clinic"; // the workplace whose opening makes medicine easy to get
 };
 
@@ -170,6 +181,24 @@ struct EconomyConfig {
   double startingTreasury = 800.0;
 };
 
+// Careers (SIM-12): levels 1-5 at one workplace, promotions and firings rolled yearly.
+struct CareerConfig {
+  int maxLevel = 5;
+  double wageStepPerLevel = 0.18;    // wage x (1 + step x (level - 1))
+  int yearsPerPromotion = 3;          // at least this long at a level
+  double promoteAbove = 0.6;          // performance needed to be considered
+  double promoteChance = 0.5;         // per year, once considered
+  double fireBelow = 0.25;            // performance this low risks the sack
+  double fireChance = 0.3;            // per year
+  int jobBarDays = 91;                // after quitting or a firing: a season without a job
+  // An NPC's performance (the player's comes from setWorkPerformance).
+  double npcConscientiousness = 0.5;
+  double npcAmbition = 0.3;
+  double npcEducation = 0.2;
+  double educationEffortMin = 0.25;   // setEducationEffort clamps to this range
+  double educationEffortMax = 2.0;
+};
+
 struct BuildingConfig {
   // Condition points (0..100) per week. An abandoned house goes from well
   // kept to derelict in about 15 years and to a ruin in about 25.
@@ -195,6 +224,8 @@ struct KnowledgeConfig {
   int maxMemoriesPerPerson = 40;
   double recordLegibleBelowCondition = 25.0;
   double slipWitnessSuspicion = 0.15;
+  int slipMaxWitnessesCounted = 2;    // suspicion from one slip counts at most this many witnesses
+  int deadLetterMaxYears = 1000;      // dead letters can be addressed this far past the founding
   // Hearing that someone sabotaged a couple (or insulted someone) sours you on them.
   double scandalOpinionHit = 0.12;
   double insultOpinionHit = 0.03;
@@ -352,6 +383,7 @@ struct SimConfig {
   RebirthChoiceConfig rebirthChoice;
   NarrativeConfig narrative;
   LikenessConfig likeness;
+  CareerConfig career;
 };
 
 // Applies overrides from a JSON document to cfg. Keys mirror the struct

@@ -177,6 +177,13 @@ double medicineUse(const World& w, const Person& p) {
   return clamp01(use);
 }
 
+double lifestyleFactor(const World& w, double score) {
+  const auto& hc = w.cfg.health;
+  const double s = clamp01(score);
+  // Piecewise, so the neutral 0.5 is exactly x1 (NPCs keep their history).
+  return s >= 0.5 ? 1.0 + (hc.lifestyleBest - 1.0) * (s - 0.5) * 2.0 : 1.0 + (hc.lifestyleWorst - 1.0) * (0.5 - s) * 2.0;
+}
+
 double annualIllnessRisk(const World& w, const Person& p) {
   const auto& pc = w.cfg.population;
   const auto& hc = w.cfg.health;
@@ -185,6 +192,7 @@ double annualIllnessRisk(const World& w, const Person& p) {
   if (age < 1) annual += pc.infantMortality;
   annual *= 1.0 + hc.frailtyEffect * (p.traits.frailty - 0.5);
   annual *= 1.0 - hc.medicineEffect * medicineUse(w, p);
+  annual *= lifestyleFactor(w, p.lifestyle);
   if (age >= pc.maxAge) annual = 1.0;
   return annual;
 }
