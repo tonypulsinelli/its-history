@@ -32,7 +32,7 @@ struct IdleAgent : PlayerAgent {
 // A run played by a scripted policy up to `yearsIntoLife` years into the
 // second life, with a snapshot of the town taken at the first death.
 struct SecondLife {
-  explicit SecondLife(uint64_t seed, int yearsIntoLife = 20) : sim(SimConfig{}, seed) {
+  explicit SecondLife(uint64_t runSeed, int yearsIntoLife = 20) : sim(SimConfig{}, runSeed), seed(runSeed) {
     sim.generateTown();
     sim.startRun(&policy);
     while (sim.state() == RunState::Alive) sim.step();
@@ -48,14 +48,28 @@ struct SecondLife {
   const World& w() const { return sim.world(); }
   SoulId soul() const { return sim.playerSoul(); }
   PersonId me() const { return sim.world().soul(sim.playerSoul()).current; }
+  // Reborn, with a living body `yearsIntoLife` years on.
+  bool alive() const { return reborn && me() != kNone && w().person(me()).alive(); }
   FamilyPolicy policy;
   Simulation sim;
+  uint64_t seed = 0;
   DeathVM death;
   TownSnapshot snapshot;
   TimeSkipVM skip;
   RebirthVM rebirth;
   bool reborn = false;
 };
+
+// The first run from `seed` up (at most 40 seeds) whose player is reborn and
+// still alive `yearsIntoLife` years later. Sim changes reshuffle every seed,
+// so tests search instead of hard-coding one that happens to work today.
+std::unique_ptr<SecondLife> livingSecondLife(uint64_t seed, int yearsIntoLife = 20) {
+  for (uint64_t s = seed; s < seed + 40; ++s) {
+    std::unique_ptr<SecondLife> run(new SecondLife(s, yearsIntoLife));
+    if (run->alive()) return run;
+  }
+  return nullptr;
+}
 
 // Everything a builder could plausibly touch, beyond stateHash().
 uint64_t deepFingerprint(const World& w) {
@@ -311,8 +325,10 @@ TEST_CASE(ui_content_filter_catches_intimacy_not_place_names) {
 // --- HUD, people, notebook -----------------------------------------------------
 
 TEST_CASE(ui_hud_reports_the_character_and_needs) {
-  SecondLife run(11, 25);
-  CHECK(run.reborn);
+  auto lifeOwner = livingSecondLife(11, 25);
+  CHECK(lifeOwner != nullptr);
+  if (!lifeOwner) return;
+  SecondLife& run = *lifeOwner;
   HudInput in;
   in.needs.hunger = 0.1f;
   in.needs.fun = 1.7f;
@@ -356,8 +372,10 @@ TEST_CASE(ui_hud_reports_the_character_and_needs) {
 }
 
 TEST_CASE(ui_people_are_sorted_labelled_and_echoes_are_player_only) {
-  SecondLife run(4, 30);
-  CHECK(run.reborn);
+  auto lifeOwner = livingSecondLife(4, 30);
+  CHECK(lifeOwner != nullptr);
+  if (!lifeOwner) return;
+  SecondLife& run = *lifeOwner;
   const PeopleVM p = buildPeople(run.w(), run.soul());
   CHECK(p.valid && !p.people.empty());
   for (size_t i = 1; i < p.people.size(); ++i) CHECK(p.people[i - 1].closeness >= p.people[i].closeness);
@@ -389,8 +407,10 @@ TEST_CASE(ui_people_are_sorted_labelled_and_echoes_are_player_only) {
 
 TEST_CASE(ui_notebook_split_matches_player_api) {
   for (uint64_t seed : {3ull, 8ull}) {
-    SecondLife run(seed, 30);
-    CHECK(run.reborn);
+    auto lifeOwner = livingSecondLife(seed, 30);
+    CHECK(lifeOwner != nullptr);
+    if (!lifeOwner) continue;
+    SecondLife& run = *lifeOwner;
     const NotebookVM nb = buildNotebook(run.w(), run.soul());
     std::multiset<FactId> inkApi, pencilApi, inkVm, pencilVm;
     for (const NotebookEntry& e : run.sim.player().notebook()) (e.ink ? inkApi : pencilApi).insert(e.fact);
@@ -530,8 +550,10 @@ TEST_CASE(ui_omen_text_parser_matches_the_sims_omens) {
 // --- the wheel -----------------------------------------------------------------
 
 TEST_CASE(ui_wheel_pencil_is_never_selectable_and_ink_cites_a_source) {
-  SecondLife run(9, 30);
-  CHECK(run.reborn);
+  auto lifeOwner = livingSecondLife(9, 30);
+  CHECK(lifeOwner != nullptr);
+  if (!lifeOwner) return;
+  SecondLife& run = *lifeOwner;
   const World& w = run.w();
   int gatedSeen = 0, inkSeen = 0;
   for (PersonId target : w.living) {
@@ -560,29 +582,35 @@ TEST_CASE(ui_wheel_pencil_is_never_selectable_and_ink_cites_a_source) {
 }
 
 TEST_CASE(ui_perform_verb_respects_knowledge_gating) {
-  SecondLife run(9, 30);
-  CHECK(run.reborn);
-  World& w = run.sim.world();
-  // Find a person with a gated topic and an ink topic.
+  // A run where someone has both a gated topic and an ink topic they don't know yet.
+  std::unique_ptr<SecondLife> lifeOwner;
   PersonId target = kNone;
   FactId pencil = kNone, ink = kNone;
-  for (PersonId id : w.living) {
-    if (id == run.me()) continue;
-    const WheelVM wh = buildWheel(w, run.soul(), id);
-    FactId g = kNone, i = kNone;
-    for (const auto& t : wh.topics) {
-      if (t.bGated && g == kNone) g = t.fact;
-      if (!t.bGated && i == kNone && !w.knows(id, t.fact)) i = t.fact;
-    }
-    if (g != kNone && i != kNone) {
-      target = id;
-      pencil = g;
-      ink = i;
-      break;
+  for (uint64_t seed = 9; seed < 49 && target == kNone; ++seed) {
+    lifeOwner = livingSecondLife(seed, 30);
+    if (!lifeOwner) break;
+    seed = lifeOwner->seed;
+    const World& sw = lifeOwner->w();
+    for (PersonId id : sw.living) {
+      if (id == lifeOwner->me()) continue;
+      const WheelVM wh = buildWheel(sw, lifeOwner->soul(), id);
+      FactId g = kNone, i = kNone;
+      for (const auto& t : wh.topics) {
+        if (t.bGated && g == kNone) g = t.fact;
+        if (!t.bGated && i == kNone && !sw.knows(id, t.fact)) i = t.fact;
+      }
+      if (g != kNone && i != kNone) {
+        target = id;
+        pencil = g;
+        ink = i;
+        break;
+      }
     }
   }
   CHECK(target != kNone);
   if (target == kNone) return;
+  SecondLife& run = *lifeOwner;
+  World& w = run.sim.world();
   const int before = run.sim.player().actionsLeft();
   const VerbOutcome refused = performVerb(run.sim, {Verb::Talk, target, pencil});
   CHECK(refused.result == VerbResult::Gated);
@@ -602,8 +630,10 @@ TEST_CASE(ui_perform_verb_respects_knowledge_gating) {
 TEST_CASE(ui_no_romance_verbs_with_minors_or_kin) {
   // As a child: nobody is flirtable.
   {
-    SecondLife run(5, 10);
-    CHECK(run.reborn);
+    auto lifeOwner = livingSecondLife(5, 10);
+    CHECK(lifeOwner != nullptr);
+    if (!lifeOwner) return;
+    SecondLife& run = *lifeOwner;
     for (PersonId id : run.w().living) {
       if (id == run.me()) continue;
       for (const auto& v : buildWheel(run.w(), run.soul(), id).verbs) CHECK(v.verb != Verb::Flirt);
@@ -615,8 +645,10 @@ TEST_CASE(ui_no_romance_verbs_with_minors_or_kin) {
   }
   // As an adult: never minors, never close kin.
   {
-    SecondLife run(5, 30);
-    CHECK(run.reborn);
+    auto lifeOwner = livingSecondLife(5, 30);
+    CHECK(lifeOwner != nullptr);
+    if (!lifeOwner) return;
+    SecondLife& run = *lifeOwner;
     const World& w = run.w();
     int flirtable = 0;
     for (PersonId id : w.living) {
@@ -677,8 +709,10 @@ TEST_CASE(ui_adult_age_comes_from_the_sim_config) {
 // --- topic paging and gossip ------------------------------------------------------
 
 TEST_CASE(ui_wheel_topics_are_paged_eight_ink_and_two_gated) {
-  SecondLife run(9, 30);
-  CHECK(run.reborn);
+  auto lifeOwner = livingSecondLife(9, 30);
+  CHECK(lifeOwner != nullptr);
+  if (!lifeOwner) return;
+  SecondLife& run = *lifeOwner;
   const World& w = run.w();
   int multiPage = 0;
   for (PersonId target : w.living) {
@@ -721,8 +755,10 @@ TEST_CASE(ui_wheel_topics_are_paged_eight_ink_and_two_gated) {
 }
 
 TEST_CASE(ui_gossip_with_a_topic_needs_the_sims_significance) {
-  SecondLife run(9, 30);
-  CHECK(run.reborn);
+  auto lifeOwner = livingSecondLife(9, 30);
+  CHECK(lifeOwner != nullptr);
+  if (!lifeOwner) return;
+  SecondLife& run = *lifeOwner;
   World& w = run.sim.world();
   const double bar = w.cfg.knowledge.gossipMinSignificance;
   PersonId target = kNone;
@@ -762,8 +798,10 @@ TEST_CASE(ui_gossip_with_a_topic_needs_the_sims_significance) {
 // --- leaving town and the notebook's owner ------------------------------------------
 
 TEST_CASE(ui_time_skip_stops_ageing_people_who_left_town) {
-  SecondLife run(2, 0);
-  CHECK(run.reborn);
+  auto lifeOwner = livingSecondLife(2, 0);
+  CHECK(lifeOwner != nullptr);
+  if (!lifeOwner) return;
+  SecondLife& run = *lifeOwner;
   World& w = run.sim.world();
   PersonId leaver = kNone;
   for (const auto& k : run.snapshot.known)
@@ -794,8 +832,10 @@ TEST_CASE(ui_time_skip_stops_ageing_people_who_left_town) {
 }
 
 TEST_CASE(ui_notebook_has_no_ink_without_a_living_self) {
-  SecondLife run(3, 10);
-  CHECK(run.reborn);
+  auto lifeOwner = livingSecondLife(3, 10);
+  CHECK(lifeOwner != nullptr);
+  if (!lifeOwner) return;
+  SecondLife& run = *lifeOwner;
   World& w = run.sim.world();
   Soul& s = w.soul(run.soul());
   const PersonId cur = s.current;
@@ -809,8 +849,10 @@ TEST_CASE(ui_notebook_has_no_ink_without_a_living_self) {
 // --- read-only guarantee ---------------------------------------------------------
 
 TEST_CASE(ui_builders_do_not_change_the_world) {
-  SecondLife run(6, 30);
-  CHECK(run.reborn);
+  auto lifeOwner = livingSecondLife(6, 30);
+  CHECK(lifeOwner != nullptr);
+  if (!lifeOwner) return;
+  SecondLife& run = *lifeOwner;
   const World& w = run.w();
   const uint64_t hash = run.sim.stateHash();
   const uint64_t deep = deepFingerprint(w);
@@ -856,8 +898,10 @@ TEST_CASE(ui_death_screen_reads_the_legacy) {
 
 TEST_CASE(ui_time_skip_is_capped_and_counts_the_gap) {
   for (uint64_t seed : {2ull, 7ull, 13ull}) {
-    SecondLife run(seed, 0);
-    CHECK(run.reborn);
+    auto lifeOwner = livingSecondLife(seed, 0);
+    CHECK(lifeOwner != nullptr);
+    if (!lifeOwner) continue;
+    SecondLife& run = *lifeOwner;
     const TimeSkipVM& t = run.skip;
     CHECK(t.valid);
     CHECK(int(t.buildingChanges.size()) <= kMaxBuildingChanges);
@@ -888,8 +932,10 @@ TEST_CASE(ui_time_skip_is_capped_and_counts_the_gap) {
 }
 
 TEST_CASE(ui_rebirth_card_and_causal_loop_title) {
-  SecondLife run(10, 0);
-  CHECK(run.reborn);
+  auto lifeOwner = livingSecondLife(10, 0);
+  CHECK(lifeOwner != nullptr);
+  if (!lifeOwner) return;
+  SecondLife& run = *lifeOwner;
   const RebirthVM& r = run.rebirth;
   CHECK(r.valid);
   CHECK(r.lifeNumber == 2);

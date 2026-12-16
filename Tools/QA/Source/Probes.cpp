@@ -199,7 +199,7 @@ std::vector<ProbeResult> runProbes(const SimConfig& cfg) {
   {
     ProbeResult p = make("risk_once_a_day", "S2", "takeRisk rolls at most once per day");
     SimConfig c = cfg;
-    c.health.playerRiskDeathChance = 1e-12; // draws a number but (almost) never kills
+    c.health.deathChanceAtFullDanger = 1e-12; // draws a number but (almost) never kills
     const uint64_t seed = reachAny(r, c, 1, 18);
     if (!seed) { p.status = "info"; p.detail = "could not reach an adult"; }
     else {

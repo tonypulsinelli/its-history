@@ -13,6 +13,7 @@
 namespace ih {
 
 class PlayerAgent;
+namespace save { struct Access; } // Sim/Private/Save.cpp
 struct NarrativeBank; // Sim/Private/NarrativeText.h
 
 struct Courtship {
@@ -100,7 +101,7 @@ public:
   double treasury = 0.0;
   BuildingId school = kNone, townHall = kNone, cemetery = kNone;
   bool clinicOpen = true; // refreshed yearly with the other openings
-  Day playerRiskDay = kNone; // last day the player took a risk (once a day)
+  Day playerRiskDay = kNone; // last day the player took a risk (health.riskCooldownDays)
 
   std::map<uint64_t, Courtship> courtships; // ordered: deterministic iteration
   std::map<uint64_t, Day> feuds;            // pairs who became enemies (pair key -> day)
@@ -198,6 +199,7 @@ private:
   std::unordered_map<uint64_t, Opinion> opinions_;
   std::vector<std::vector<PersonId>> contacts_;
   std::vector<std::unordered_map<FactId, size_t>> knowIndex_;
+  friend struct save::Access;
   friend IH_API uint64_t hashWorld(const World& w); // every declaration must carry IH_API (MSVC C4273)
 };
 

@@ -3,14 +3,15 @@
 # in 50 cm units for furniture (6 per cell). Money in sim units (a full-time wage is ~10 a week).
 # wear_pct: how fast it wears next to its building (100 = same, 0 = never, e.g. trees grow instead).
 # keep_pct: how much later owners want to keep it (0..100). survivor: outlasts a ruin as a remnant.
+# teen: interior work a teen (13-17) may do anywhere in the home (Apoth/TP, 16 Dec 2026).
 # kit_module: World art kit id (Data/World/kit.json); "TBD:" = needs a module (BLD-04 / COL-13).
 id,category,w,d,cost,build_days,permit,wear_pct,keep_pct,survivor,signature,outdoor,teen,kit_module,label
 room,Room,1,1,60,3,1,100,85,0,0,0,0,SM_Plinth_1x1+SM_Floor_1x1,Room
 room_upper,UpperRoom,1,1,80,4,1,110,80,0,0,0,0,SM_Floor_1x1,Upstairs room
 basement,Basement,1,1,90,5,1,40,95,1,0,0,0,TBD:SM_Basement_1x1,Basement
-wall,Wall,1,1,4,0,0,100,70,0,0,0,0,SM_Wall_Solid_1x1,Wall
-door,Door,1,1,6,0,0,100,70,0,0,0,0,SM_Wall_Door_1x1,Door
-window,Window,1,1,8,0,0,100,70,0,0,0,0,SM_Wall_Window_1x1,Window
+wall,Wall,1,1,4,0,0,100,70,0,0,0,1,SM_Wall_Solid_1x1,Wall
+door,Door,1,1,6,0,0,100,70,0,0,0,1,SM_Wall_Door_1x1,Door
+window,Window,1,1,8,0,0,100,70,0,0,0,1,SM_Wall_Window_1x1,Window
 stairs,Stairs,1,1,25,1,0,100,85,0,0,0,0,TBD:SM_Stairs_1x1,Stairs
 roof_gable,Roof,1,1,40,2,0,100,60,0,0,0,0,SM_Roof_Gable_1x1,Gable roof
 roof_hip,Roof,1,1,45,2,0,100,60,0,0,0,0,SM_Roof_Hip_Corner,Hip roof
@@ -33,21 +34,21 @@ initials_step,Paving,1,1,5,1,0,60,90,1,1,0,0,SM_Steps_1x1,Initials in the wet co
 height_chart,Furniture,1,1,1,0,0,80,60,0,1,0,1,TBD:SM_HeightChart,Height marks on the door frame
 paint,Surface,1,1,3,0,0,120,25,0,0,0,1,,Paint
 wallpaper,Surface,1,1,4,0,0,120,20,0,0,0,1,,Wallpaper
-floor_wood,Surface,1,1,6,1,0,90,50,0,0,0,0,,Wood floor
+floor_wood,Surface,1,1,6,1,0,90,50,0,0,0,1,,Wood floor
 bed_single,Furniture,2,4,12,0,0,100,30,0,0,0,1,TBD:SM_Bed_Single,Single bed
-bed_double,Furniture,3,4,20,0,0,100,30,0,0,0,0,TBD:SM_Bed_Double,Double bed
-sofa,Furniture,4,2,18,0,0,110,25,0,0,0,0,TBD:SM_Sofa,Sofa
+bed_double,Furniture,3,4,20,0,0,100,30,0,0,0,1,TBD:SM_Bed_Double,Double bed
+sofa,Furniture,4,2,18,0,0,110,25,0,0,0,1,TBD:SM_Sofa,Sofa
 armchair,Furniture,2,2,8,0,0,110,30,0,0,0,1,TBD:SM_Armchair,Armchair
-table_dining,Furniture,3,2,14,0,0,90,40,0,0,0,0,TBD:SM_Table_Dining,Dining table
+table_dining,Furniture,3,2,14,0,0,90,40,0,0,0,1,TBD:SM_Table_Dining,Dining table
 desk,Furniture,3,2,10,0,0,100,35,0,0,0,1,TBD:SM_Desk,Desk
 bookcase,Furniture,2,1,9,0,0,80,45,0,0,0,1,TBD:SM_Bookcase,Bookcase
 tv_crt,Furniture,2,1,22,0,0,100,15,0,0,0,1,TBD:SM_TV_CRT,CRT television
 record_player,Furniture,1,1,15,0,0,100,35,0,0,0,1,TBD:SM_RecordPlayer,Record player
 poster,Furniture,1,1,2,0,0,150,10,0,0,0,1,TBD:SM_Poster,Poster
-fridge,Furniture,2,2,25,0,0,100,30,0,0,0,0,TBD:SM_Fridge,Fridge
-stove,Furniture,2,2,20,0,0,100,30,0,0,0,0,TBD:SM_Stove,Stove
-grandfather_clock,Furniture,1,1,40,0,0,50,85,0,0,0,0,TBD:SM_GrandfatherClock,Grandfather clock
-piano,Furniture,3,2,60,0,0,60,75,0,0,0,0,TBD:SM_Piano,Upright piano
+fridge,Furniture,2,2,25,0,0,100,30,0,0,0,1,TBD:SM_Fridge,Fridge
+stove,Furniture,2,2,20,0,0,100,30,0,0,0,1,TBD:SM_Stove,Stove
+grandfather_clock,Furniture,1,1,40,0,0,50,85,0,0,0,1,TBD:SM_GrandfatherClock,Grandfather clock
+piano,Furniture,3,2,60,0,0,60,75,0,0,0,1,TBD:SM_Piano,Upright piano
 bench_garden,Furniture,3,1,8,0,0,140,40,0,0,1,0,TBD:SM_Bench_Garden,Garden bench
 grill,Furniture,2,2,10,0,0,150,30,0,0,1,0,TBD:SM_Grill,Barbecue grill
 swing_set,Furniture,4,2,18,1,0,160,35,0,0,1,0,TBD:SM_SwingSet,Swing set

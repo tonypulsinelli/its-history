@@ -3,6 +3,7 @@
 // tunable means adding one line in visitConfig().
 #include "ItsHistory/Config.h"
 #include "Json.h"
+#include "SaveIO.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -356,7 +357,12 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("violenceThreshold", h.violenceThreshold);
     v.f("violencePerEnemyPerYear", h.violencePerEnemyPerYear);
     v.f("killingOpinionHit", h.killingOpinionHit);
-    v.f("playerRiskDeathChance", h.playerRiskDeathChance);
+    v.f("plainRiskDanger", h.plainRiskDanger);
+    v.f("riskCooldownDays", h.riskCooldownDays);
+    v.f("deathChanceAtFullDanger", h.deathChanceAtFullDanger);
+    v.f("riskDangerExponent", h.riskDangerExponent);
+    v.f("lifestyleBest", h.lifestyleBest);
+    v.f("lifestyleWorst", h.lifestyleWorst);
     v.f("clinicWorkplace", h.clinicWorkplace);
   });
   v.obj("narrative", [&] {
@@ -364,6 +370,22 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("eventChancePerWeek", n.eventChancePerWeek);
     v.f("playerEventChancePerWeek", n.playerEventChancePerWeek);
     v.f("npcRiskAversion", n.npcRiskAversion);
+  });
+  v.obj("career", [&] {
+    auto& k = c.career;
+    v.f("maxLevel", k.maxLevel);
+    v.f("wageStepPerLevel", k.wageStepPerLevel);
+    v.f("yearsPerPromotion", k.yearsPerPromotion);
+    v.f("promoteAbove", k.promoteAbove);
+    v.f("promoteChance", k.promoteChance);
+    v.f("fireBelow", k.fireBelow);
+    v.f("fireChance", k.fireChance);
+    v.f("jobBarDays", k.jobBarDays);
+    v.f("npcConscientiousness", k.npcConscientiousness);
+    v.f("npcAmbition", k.npcAmbition);
+    v.f("npcEducation", k.npcEducation);
+    v.f("educationEffortMin", k.educationEffortMin);
+    v.f("educationEffortMax", k.educationEffortMax);
   });
   v.obj("likeness", [&] {
     auto& l = c.likeness;
@@ -432,6 +454,37 @@ bool applyConfigJson(const std::string& json, SimConfig& cfg, std::string& error
   }
   cfg = copy;
   return true;
+}
+
+// ---------------------------------------------------------------- save files
+// Binary and exact: a loaded game must run on bit-identical numbers.
+namespace {
+template <class A> class BinConfig {
+public:
+  explicit BinConfig(A& a) : a_(a) {}
+  void f(const char*, double& v) { a_.f64(v); }
+  void f(const char*, int& v) { int32_t x = int32_t(v); a_.i32(x); v = int(x); }
+  void f(const char*, bool& v) { a_.b(v); }
+  void f(const char*, std::string& v) { a_.str(v); }
+  void f(const char*, std::vector<std::string>& v) { save::strings(a_, v); }
+  void obj(const char*, const std::function<void()>& body) { body(); }
+  template <class T> void arr(const char*, std::vector<T>& v, const std::function<void(T&)>& body) {
+    save::vec(a_, v, 1, [&](A&, T& item) { body(item); });
+  }
+
+private:
+  A& a_;
+};
+} // namespace
+
+void save::config(save::Out& a, SimConfig& c) {
+  BinConfig<save::Out> v(a);
+  visitConfig(v, c);
+}
+
+void save::config(save::In& a, SimConfig& c) {
+  BinConfig<save::In> v(a);
+  visitConfig(v, c);
 }
 
 std::string configToJson(const SimConfig& cfg) {

@@ -1,6 +1,7 @@
 #include "ItsHistory/Simulation.h"
 
 #include "Systems.h"
+#include "DetMath.h"
 #include "NarrativeText.h"
 
 #include <algorithm>
@@ -439,15 +440,85 @@ void PlayerApi::die(const std::string& cause, bool bySuicide) {
   w.refreshLiving();
 }
 
-bool PlayerApi::takeRisk(const std::string& what) {
+static double riskChanceFor(const World& w, double danger) {
+  const double d = !(danger > 0.0) ? 0.0 : (danger > 1.0 ? 1.0 : danger); // NaN -> 0
+  return w.cfg.health.deathChanceAtFullDanger * det::powi(d, std::max(1, w.cfg.health.riskDangerExponent));
+}
+
+static int riskCooldownLeft(const World& w) {
+  if (w.playerRiskDay == kNone) return 0;
+  const int left = w.playerRiskDay + std::max(1, w.cfg.health.riskCooldownDays) - w.today;
+  return left > 0 ? left : 0;
+}
+
+int PlayerApi::riskCooldownDaysLeft() const { return riskCooldownLeft(sim_.world()); }
+
+double PlayerApi::riskDeathChance(double danger) const { return riskChanceFor(sim_.world(), danger); }
+
+bool PlayerApi::takeRisk(const std::string& what, double danger) {
   if (!alive()) return false;
   World& w = world();
-  if (w.playerRiskDay == w.today) return false; // once a day
+  if (riskCooldownLeft(w) > 0) return false; // one risk a season
   w.playerRiskDay = w.today;
-  if (!w.rng.chance(w.cfg.health.playerRiskDeathChance)) return false;
+  if (!w.rng.chance(riskChanceFor(w, danger))) return false;
   sys::kill(w, self().id, what, DeathKind::Accident);
   w.refreshLiving();
   return true;
+}
+
+void PlayerApi::setLifestyle(double healthScore) {
+  if (!alive()) return;
+  self().lifestyle = healthScore == healthScore ? sys::clamp01(healthScore) : 0.5; // NaN -> ordinary
+}
+
+void PlayerApi::setEducationEffort(double m) {
+  if (!alive()) return;
+  const auto& k = world().cfg.career;
+  if (!(m == m)) m = 1.0; // NaN -> ordinary
+  self().educationEffort = m < k.educationEffortMin ? k.educationEffortMin : (m > k.educationEffortMax ? k.educationEffortMax : m);
+}
+
+void PlayerApi::setWorkPerformance(double perf) {
+  if (!alive()) return;
+  self().workPerformance = perf == perf ? sys::clamp01(perf) : -1.0; // NaN -> judged from traits
+}
+
+int PlayerApi::careerLevel() const {
+  if (!alive()) return 0;
+  const World& w = sim_.world();
+  return sys::careerLevelOf(w, w.person(w.soul(w.playerSoul).current));
+}
+
+bool PlayerApi::quitJob() {
+  if (!alive() || self().workplace == kNone || !spend()) return false;
+  World& w = world();
+  Person& me = self();
+  const BuildingId was = me.workplace;
+  me.workplace = kNone;
+  me.careerLevel = 0;
+  me.careerWorkplace = kNone;
+  me.jobBarredUntil = w.today + w.cfg.career.jobBarDays;
+  const FactId f = w.addFact(FactKind::Town, 0.25, w.nameOf(me.id) + " quit " + w.building(was).name, {me.id}, w.playerSoul);
+  w.witness(f);
+  return true;
+}
+
+std::vector<UnbornChild> PlayerApi::unbornChildren() const {
+  std::vector<UnbornChild> out;
+  if (!alive()) return out;
+  const World& w = sim_.world();
+  const PersonId me = w.soul(w.playerSoul).current;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (p.pregnancyDue == kNone) continue;
+    if (id == me || p.pregnancyFather == me) out.push_back(UnbornChild{id, p.pregnancyFather, p.pregnancyDue});
+  }
+  std::stable_sort(out.begin(), out.end(), [](const UnbornChild& a, const UnbornChild& b) { return a.dueDay < b.dueDay; });
+  return out;
+}
+
+bool PlayerApi::takeRisk(const std::string& what) {
+  return takeRisk(what, world().cfg.health.plainRiskDanger);
 }
 
 std::vector<NotebookEntry> PlayerApi::notebook() const {

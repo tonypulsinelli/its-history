@@ -7,7 +7,7 @@
 namespace ihb {
 
 const char* refusalName(Refusal r) {
-  static const char* const k[] = {"Ok", "TooYoung", "TeenOwnRoomOnly", "NotOwner", "TenantOwnRoomOnly",
+  static const char* const k[] = {"Ok", "TooYoung", "TeenInteriorOnly", "NotOwner", "TenantOwnRoomOnly",
                                   "UnknownPiece", "OutsideLot", "InSetback", "Occupied", "NoSupport",
                                   "NotTouching", "NotInRoom", "NotInYard", "TooTall", "TooMuchCover",
                                   "NeedsRepair", "NeedsPermit", "CantAfford", "NoSuchPiece", "HoldsUp",
@@ -20,7 +20,7 @@ const char* refusalText(Refusal r) {
   switch (r) {
     case Refusal::Ok: return "";
     case Refusal::TooYoung: return "You're too young to build.";
-    case Refusal::TeenOwnRoomOnly: return "You can only decorate your own room.";
+    case Refusal::TeenInteriorOnly: return "Teens can only work on the inside of the house.";
     case Refusal::NotOwner: return "Your family doesn't own this place.";
     case Refusal::TenantOwnRoomOnly: return "You rent here: only your own room is yours to change.";
     case Refusal::UnknownPiece: return "That isn't something you can build.";
@@ -82,10 +82,8 @@ bool allInOwnRoom(const Plan& plan, const Catalog& cat, const Builder& who, cons
 // target sits in the builder's own room (computed by the caller when it matters).
 Refusal personCheck(const Rules& rules, const Builder& who, const PieceDef& d, bool ownRoomOk) {
   if (who.ageYears < rules.teenAge) return Refusal::TooYoung;
-  if (who.ageYears < rules.adultAge) {
-    if (!d.teen || !ownRoomOk) return Refusal::TeenOwnRoomOnly;
-    return Refusal::Ok;
-  }
+  // Teens (Apoth/TP, 16 Dec 2026): any interior work anywhere in the home, no additions.
+  if (who.ageYears < rules.adultAge && !d.teen) return Refusal::TeenInteriorOnly;
   if (!who.owns) {
     if (!who.tenant) return Refusal::NotOwner;
     const bool indoorDecor = (d.category == Category::Furniture && !d.outdoor) || d.category == Category::Surface;
@@ -253,6 +251,13 @@ Verdict checkDemolish(const Plan& plan, const Catalog& cat, const Rules& rules, 
   const Piece& p = plan.pieces[size_t(i)];
   const PieceDef* d = defOf(cat, p);
   if (!d) { v.refusal = Refusal::UnknownPiece; return v; }
+  // Price and permit first, so a refusal still carries them (refined below
+  // once the pieces that go with it are known).
+  v.cost = d->category == Category::Furniture ? -double(d->cost) * rules.refundPct / 100.0 * p.condition10 / 1000.0
+                                              : double(d->cost) * rules.demolishPct / 100.0;
+  v.permit = d->permit && !p.remnant;
+  v.permitFee = rules.permitFee;
+  v.permitDays = rules.permitDays;
   v.refusal = personCheck(rules, who, *d, allInOwnRoom(plan, cat, who, *d, p.x, p.y, p.floor, p.rot));
   if (!v.ok()) return v;
   if (d->category == Category::Room || d->category == Category::UpperRoom || d->category == Category::Basement) {
@@ -298,12 +303,19 @@ Verdict checkDemolish(const Plan& plan, const Catalog& cat, const Rules& rules, 
 
 } // namespace
 
-Verdict check(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who, const Action& a) {
+Verdict checkAction(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who, const Action& a) {
   if (a.kind == Action::Kind::Demolish) return checkDemolish(plan, cat, rules, who, a);
   Verdict v;
   const int di = cat.find(a.def);
   if (di < 0) { v.refusal = Refusal::UnknownPiece; return v; }
   const PieceDef& d = cat.pieces[size_t(di)];
+  // Price, time and permit are filled in even when the action is refused, so
+  // the UI can show the real tag next to the reason.
+  v.cost = d.signature ? 0.0 : double(d.cost);
+  v.buildDays = d.buildDays;
+  v.permit = d.permit;
+  v.permitFee = rules.permitFee;
+  v.permitDays = rules.permitDays;
   v.refusal = personCheck(rules, who, d, allInOwnRoom(plan, cat, who, d, a.x, a.y, a.floor, a.rot));
   if (!v.ok()) return v;
   if (extendsBuilding(d) && who.buildingCondition < rules.minConditionToExtend) { v.refusal = Refusal::NeedsRepair; return v; }
@@ -311,11 +323,6 @@ Verdict check(const Plan& plan, const Catalog& cat, const Rules& rules, const Bu
   v.refusal = placeGeometry(plan, cat, rules, d, a, v.blocker);
   if (!v.ok()) return v;
   v.blocker = 0;
-  v.cost = d.signature ? 0.0 : double(d.cost);
-  v.buildDays = d.buildDays;
-  v.permit = d.permit;
-  v.permitFee = rules.permitFee;
-  v.permitDays = rules.permitDays;
   const double due = v.cost + ((v.permit && !who.permitGranted) ? rules.permitFee : 0);
   if (due > who.wealth) { v.refusal = Refusal::CantAfford; return v; }
   if (v.permit && !who.permitGranted) { v.refusal = Refusal::NeedsPermit; return v; }
@@ -337,7 +344,7 @@ void removePiece(Plan& plan, uint32_t uid, Gone how, PersonKey by, Day on) {
 
 Verdict apply(Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who, const Action& a, uint32_t* newUid) {
   if (newUid) *newUid = 0;
-  Verdict v = check(plan, cat, rules, who, a);
+  Verdict v = checkAction(plan, cat, rules, who, a);
   if (!v.ok()) return v;
   if (a.kind == Action::Kind::Demolish) {
     for (uint32_t u : v.alsoRemoved) removePiece(plan, u, Gone::Demolished, who.person, who.today);
@@ -399,12 +406,13 @@ std::vector<Refusal> availability(const Plan& plan, const Catalog& cat, const Ru
   std::vector<Refusal> out;
   out.reserve(cat.pieces.size());
   for (const PieceDef& d : cat.pieces) {
-    // Own-room pieces are possible for teens and tenants somewhere, so pass
-    // "in own room" as true when they have one.
+    // A tenant can place own-room pieces somewhere when they have a room, so
+    // pass "in own room" as true then.
     Refusal r = personCheck(rules, who, d, !who.ownRoom.empty());
     if (r == Refusal::Ok && extendsBuilding(d) && who.buildingCondition < rules.minConditionToExtend) r = Refusal::NeedsRepair;
     if (r == Refusal::Ok && d.signature && who.signatureUsed) r = Refusal::SignatureUsed;
-    if (r == Refusal::Ok && !d.signature && d.cost > who.wealth) r = Refusal::CantAfford;
+    const double due = (d.signature ? 0.0 : double(d.cost)) + ((d.permit && !who.permitGranted) ? rules.permitFee : 0);
+    if (r == Refusal::Ok && due > who.wealth) r = Refusal::CantAfford; // same sum as checkAction()
     if (r == Refusal::Ok && (d.category == Category::UpperRoom || d.category == Category::Basement ||
                              d.category == Category::Roof || d.category == Category::Stairs) &&
         topFloor(plan, cat) < 0)

@@ -19,6 +19,10 @@ class CharacterLikeness {
 public:
   explicit CharacterLikeness(double threshold = 0.86) : threshold_(threshold) {}
 
+  // Forget every genome: call after Simulation::load() brings in a different
+  // town, whose person ids mean other people. (load() keeps the hook itself.)
+  void reset() { lineage_ = ihc::Lineage(); }
+
   // Sets w.likeness. This object must outlive the world's use of the hook.
   void attach(World& w) {
     World* world = &w;

@@ -94,6 +94,13 @@ struct Echoes {
   std::vector<PersonId> livingDescendants;
 };
 
+// A pregnancy the player's current self is a parent of (PlayerApi::unbornChildren).
+struct UnbornChild {
+  PersonId mother = kNone;
+  PersonId father = kNone; // kNone if not known
+  Day dueDay = kNone;
+};
+
 class IH_API PlayerApi {
 public:
   PlayerApi(Simulation& sim) : sim_(sim) {}
@@ -130,13 +137,38 @@ public:
   void visitHeadstone(RecordId headstone);                    // may earn "Here Lies Me"
   // Act on past-life knowledge the character can't explain (a "slip").
   bool actOnPastLife(FactId fact, const std::vector<PersonId>& witnesses);
-  // Do something dangerous today (climb the mill roof, swim the quarry). At most
-  // once per day; the sim rolls health.playerRiskDeathChance and, if it goes
-  // wrong, the character dies in an accident (DeathKind::Accident), which a
-  // causal loop accepts. Returns true if it killed the character. This is the
-  // legitimate way to court a same-day death; the outcome is the sim's.
-  // Like die(), may create a person (a near-term birth): don't hold a Person&.
+  // Do something dangerous (climb the mill roof, swim the quarry): a dare at
+  // health.plainRiskDanger. The sim rolls it and, if it goes wrong, the
+  // character dies in an accident (DeathKind::Accident), which a causal loop
+  // accepts. After any risk the next is refused for health.riskCooldownDays
+  // (one season). Returns true if it killed the character; the outcome is the
+  // sim's. Like die(), may create a person (a near-term birth): don't hold a Person&.
   bool takeRisk(const std::string& what);
+  // A dare with a danger level (SIM-10): 0 = harmless .. 1 = reckless. The sim
+  // rolls riskDeathChance(danger); same cooldown and accident death.
+  bool takeRisk(const std::string& what, double danger);
+  // The exact chance takeRisk(what, danger) kills, for the dare card.
+  double riskDeathChance(double danger) const;
+  // Days until the next risk is allowed (0 = ready), for the dare card.
+  int riskCooldownDaysLeft() const;
+
+  // --- gameplay levers (SIM-11..13); set once a season by the game ----------
+  // How healthily the character lives, 0..1 (0.5 = ordinary). Scales illness risk
+  // between health.lifestyleWorst and health.lifestyleBest. Free; it persists.
+  void setLifestyle(double healthScore);
+  // How hard the character studies: multiplies school learning, clamped to
+  // career.educationEffortMin..Max. Free; it persists.
+  void setEducationEffort(double multiplier);
+  // How well the character works, 0..1. The sim rolls promotions (above
+  // career.promoteAbove) and firings (below career.fireBelow) once a year.
+  void setWorkPerformance(double performance);
+  // 0 without a job, else 1..career.maxLevel at the current workplace.
+  int careerLevel() const;
+  // Leave the job (a fact; no new job for career.jobBarDays). Costs an action.
+  bool quitJob();
+  // Every pregnancy the current self is mother or father of, soonest first:
+  // the window for Your Own Father / Mother.
+  std::vector<UnbornChild> unbornChildren() const;
   // End this life now, for a death the game itself has already decided (e.g.
   // the character walked into traffic). bySuicide = the player chose it: then it
   // is DeathKind::Suicide and never satisfies a causal loop. Otherwise it is an
@@ -193,6 +225,18 @@ public:
   // condition or cast it doesn't understand). Empty when all are live.
   std::vector<std::pair<std::string, std::string>> lifeEventGaps() const;
   int lifeEventCount() const;
+  // Save files (SIM-03). save() returns the whole town, every life and the
+  // random streams as bytes; load() replaces the current world with them, so
+  // the game continues exactly as if it had never stopped. The agent, the
+  // hooks (onFact, onLifeEvent, onAchievement, likeness) and the narrative
+  // banks belong to the running game and are kept, not saved: load the same
+  // narrative files and plug in the same likeness hook (and clear any cache it
+  // keeps by person id). world() stays the same object, so references to it
+  // remain valid. The config comes from the save; narrative's life events are
+  // recompiled under it. On failure load() returns false, sets `error` and
+  // changes nothing.
+  std::string save() const;
+  bool load(const std::string& bytes, std::string& error);
   // In the afterlife: run the time-skip until the soul is reborn or the run ends.
   // Returns true if reborn.
   bool resolveAfterlife();
