@@ -337,9 +337,20 @@ def _proxy_height(mesh):
         return None
 
 
+def fbx_scale() -> float:
+    """UAL's Unity FBX imports at 1.8 cm (metres at 0.01): scale mesh and takes by 100.
+    ITH_UAL_FBX_SCALE overrides. (The .glb route gives each pack its own skeleton, so
+    UAL2's takes don't bind to the UAL1 proxy: keep FBX.)"""
+    try:
+        v = float(os.environ.get("ITH_UAL_FBX_SCALE", "100") or "100")
+    except ValueError:
+        v = 100.0
+    return v if v > 0 else 100.0
+
+
 def _import_proxy(path, report):
     if path.lower().endswith(".fbx"):
-        M._import(path, PROXY_NAME, dest=DEST)
+        M._import(path, PROXY_NAME, dest=DEST, scale=fbx_scale())
     else:
         # Interchange brings mesh, skeleton and every take together; move the mesh to its proxy name.
         _interchange_import(path, TAKES + "/" + PROXY_PACK, None, report)
@@ -367,7 +378,8 @@ def run(files, report):
     report["proxy_skeleton"] = skeleton.get_path_name() if skeleton else None
     report["proxy_height_cm"] = h = _proxy_height(mesh)
     if h is not None and not 100 <= h <= 250:
-        C.warn("%s is %s cm tall: the file's scale is off (try ITH_UAL_FORMAT=glb, Quaternius' Unreal export)" % (PROXY_NAME, h))
+        C.warn("%s is %s cm tall: the file's scale is off (wipe Source/UAL and re-run; ITH_UAL_FBX_SCALE sets the FBX scale, now %s)"
+               % (PROXY_NAME, h, fbx_scale()))
     if skeleton is None:
         C.warn("%s has no skeleton even after import" % PROXY_NAME)
         return
@@ -377,7 +389,7 @@ def run(files, report):
         folder = TAKES + "/" + pack
         if not _anims_in(folder):
             if path.lower().endswith(".fbx"):
-                M._import(path, pack, skeleton, dest=folder)
+                M._import(path, pack, skeleton, dest=folder, scale=fbx_scale())
             else:
                 _interchange_import(path, folder, skeleton, report)
             M._save_all(dest=folder)

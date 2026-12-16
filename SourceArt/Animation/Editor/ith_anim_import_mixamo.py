@@ -136,7 +136,9 @@ def _cvar(cmd: str):
     unreal.SystemLibrary.execute_console_command(None, cmd)
 
 
-def _import(fbx_path: str, name: str, skeleton=None, dest=DEST):
+def _import(fbx_path: str, name: str, skeleton=None, dest=DEST, scale: float = 1.0):
+    """Legacy FBX import. scale: uniform import scale for mesh and animation alike
+    (UAL's Unity FBX is authored in metres at 0.01: 100 brings it to centimetres)."""
     ui = unreal.FbxImportUI()
     ui.set_editor_property("automated_import_should_detect_type", False)
     if skeleton is None:  # the proxy: mesh + skeleton, no animation
@@ -154,6 +156,9 @@ def _import(fbx_path: str, name: str, skeleton=None, dest=DEST):
         ui.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_ANIMATION)
         ui.anim_sequence_import_data.set_editor_property("import_bone_tracks", True)
         ui.anim_sequence_import_data.set_editor_property("remove_redundant_keys", False)
+    if scale != 1.0:
+        ui.skeletal_mesh_import_data.set_editor_property("import_uniform_scale", float(scale))
+        ui.anim_sequence_import_data.set_editor_property("import_uniform_scale", float(scale))
     task = unreal.AssetImportTask()
     task.set_editor_property("filename", fbx_path)
     task.set_editor_property("destination_path", dest)
