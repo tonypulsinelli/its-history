@@ -1,0 +1,536 @@
+#include "IHVfxDirector.h"
+
+#include "IHAtmosphere.h"
+#include "IHBuildingActor.h"
+#include "IHCharacter.h"
+#include "IHSimSubsystem.h"
+#include "IHVfxSubsystem.h"
+#include "ItsHistorySim.h"
+
+#include "Camera/PlayerCameraManager.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "Components/MeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+
+#include "Lib/IHVfxInclude.h"
+IH_VFX_BEGIN
+#include "ItsHistoryVFX/Effects.h"
+IH_VFX_END
+
+namespace
+{
+	// Weather and season stand-ins until Lighting's module lands (and for shots).
+	// Negative = off (use the world's value).
+	TAutoConsoleVariable<float> CVarRain(TEXT("ih.vfx.Rain"), -1.f, TEXT("VFX: falling rain 0..1 (negative = from Lighting)."));
+	TAutoConsoleVariable<float> CVarSnow(TEXT("ih.vfx.Snow"), -1.f, TEXT("VFX: falling snow 0..1 (negative = from Lighting / AIHAtmosphere::Snow)."));
+	TAutoConsoleVariable<float> CVarFog(TEXT("ih.vfx.Fog"), -1.f, TEXT("VFX: fog 0..1 (negative = from Lighting)."));
+	TAutoConsoleVariable<float> CVarWind(TEXT("ih.vfx.Wind"), -1.f, TEXT("VFX: wind 0..1 (negative = from Lighting, else 0.3)."));
+	TAutoConsoleVariable<float> CVarWindDir(TEXT("ih.vfx.WindDir"), -1.f, TEXT("VFX: wind direction in degrees, 0 = +X, counter-clockwise (negative = from Lighting)."));
+	TAutoConsoleVariable<float> CVarSeason(TEXT("ih.vfx.Season"), -1.f, TEXT("VFX: season 0..4 (0 spring, 1 summer, 2 autumn, 3 winter; negative = from the sim)."));
+	TAutoConsoleVariable<int32> CVarEnable(TEXT("ih.vfx.Enable"), 1, TEXT("VFX: 0 hides every VFX studio effect."));
+
+	const TCHAR* LitPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxLit.M_ITH_VfxLit");
+	const TCHAR* SoftPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxSoft.M_ITH_VfxSoft");
+	const TCHAR* EchoPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_EchoOverlay.M_ITH_EchoOverlay");
+	const TCHAR* QuadPath = TEXT("/Engine/BasicShapes/Plane.Plane");
+
+	constexpr float ScanSeconds = 0.5f;
+
+	// Strength for the sim's echo flags (the UE views carry flags, not strengths).
+	constexpr int32 StrengthPastLifeHome = 80;
+	constexpr int32 StrengthRemembers = 70;
+	constexpr int32 StrengthDescendant = 55;
+
+	bool UsesLit(ihv::Kind K) { return K == ihv::Kind::Leaves || K == ihv::Kind::Petals; }
+
+	FLinearColor ToLinear(const ihv::Rgb& C, double Alpha)
+	{
+		// Authored as sRGB hex: convert like FLinearColor::FromSRGBColor.
+		const FColor S(uint8(FMath::Clamp(C.r * 255.0 + 0.5, 0.0, 255.0)), uint8(FMath::Clamp(C.g * 255.0 + 0.5, 0.0, 255.0)), uint8(FMath::Clamp(C.b * 255.0 + 0.5, 0.0, 255.0)));
+		FLinearColor L = FLinearColor::FromSRGBColor(S);
+		L.A = float(Alpha);
+		return L;
+	}
+}
+
+AIHVfxDirector::AIHVfxDirector()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // after the camera has moved
+	SetCanBeDamaged(false);
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	RootComponent = Root;
+	LitMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(LitPath));
+	SoftMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(SoftPath));
+	EchoMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(EchoPath));
+	QuadMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(QuadPath));
+}
+
+AIHVfxDirector* AIHVfxDirector::Get(const UObject* WorldContext)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::ReturnNull) : nullptr;
+	const UIHVfxSubsystem* Sub = World ? World->GetSubsystem<UIHVfxSubsystem>() : nullptr;
+	return Sub ? Sub->GetDirector() : nullptr;
+}
+
+void AIHVfxDirector::SetSkipFrame(const FIHVfxSkipFrame& Frame)
+{
+	ExternalSkip = Frame;
+	ExternalSkipAt = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0;
+}
+
+void AIHVfxDirector::BeginPlay()
+{
+	Super::BeginPlay();
+	if (const UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this))
+	{
+		Seed = uint64(uint32(Sim->GetSeed())) + 1;
+	}
+	LoadAssets();
+}
+
+void AIHVfxDirector::EndPlay(const EEndPlayReason::Type Reason)
+{
+	for (TPair<TWeakObjectPtr<AActor>, FEchoState>& E : Echoes) ClearEcho(E.Value);
+	Echoes.Reset();
+	Super::EndPlay(Reason);
+}
+
+void AIHVfxDirector::LoadAssets()
+{
+	LitMat = LitMaterial.IsNull() ? nullptr : LitMaterial.LoadSynchronous();
+	SoftMat = SoftMaterial.IsNull() ? nullptr : SoftMaterial.LoadSynchronous();
+	EchoMat = EchoMaterial.IsNull() ? nullptr : EchoMaterial.LoadSynchronous();
+	UStaticMesh* Quad = QuadMesh.IsNull() ? nullptr : QuadMesh.LoadSynchronous();
+	if (!LitMat || !SoftMat || !EchoMat)
+	{
+		UE_LOG(LogItsHistory, Warning, TEXT("VFX: materials missing (run Game/Scripts/ith_vfx_build.py): lit=%d soft=%d echo=%d. Particles are hidden until they exist."),
+			LitMat ? 1 : 0, SoftMat ? 1 : 0, EchoMat ? 1 : 0);
+	}
+
+	auto MakeField = [this, Quad](const TCHAR* Name, UMaterialInterface* Mat)
+	{
+		UInstancedStaticMeshComponent* Ism = NewObject<UInstancedStaticMeshComponent>(this, Name);
+		Ism->SetupAttachment(RootComponent);
+		Ism->SetMobility(EComponentMobility::Movable);
+		Ism->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Ism->SetCanEverAffectNavigation(false);
+		Ism->SetCastShadow(false);
+		Ism->bReceivesDecals = false;
+		Ism->SetNumCustomDataFloats(5);
+		Ism->SetStaticMesh(Quad);
+		if (Mat) Ism->SetMaterial(0, Mat);
+		Ism->SetVisibility(Mat != nullptr && Quad != nullptr);
+		// Particles fill a box around the camera: never cull the component by its bounds.
+		Ism->SetBoundsScale(100.f);
+		Ism->RegisterComponent();
+		return Ism;
+	};
+
+	Fields.Reset();
+	for (int32 K = 0; K < ihv::kKindCount; ++K)
+	{
+		const ihv::Kind Kind = ihv::Kind(K);
+		const FString Name = FString(TEXT("Vfx_")) + ANSI_TO_TCHAR(ihv::kindName(Kind));
+		Fields.Add(MakeField(*Name, UsesLit(Kind) ? LitMat.Get() : SoftMat.Get()));
+	}
+	SmokeField = MakeField(TEXT("Vfx_chimney_smoke"), SoftMat);
+}
+
+AIHVfxDirector::FMoment AIHVfxDirector::ReadMoment() const
+{
+	FMoment M;
+	UWorld* World = GetWorld();
+	if (APlayerCameraManager* Cam = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		M.Camera = Cam->GetCameraLocation();
+	}
+	M.Player = M.Camera;
+
+	float AtmosphereSnow = 0.f;
+	for (TActorIterator<AIHAtmosphere> It(World); It; ++It)
+	{
+		M.Hour = It->GetHour();
+		M.Night = It->GetNightAlpha();
+		AtmosphereSnow = It->Snow;
+		break;
+	}
+
+	const UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
+	const bool bLive = Sim && Sim->HasRun() && Sim->GetPhase() != EIHPhase::TimeSkip;
+	// Same season reading as AIHAtmosphere::WriteWorldParameters; held through
+	// the skip (the sim runs on a worker then, so its date is not read).
+	M.Season = bLive ? FMath::Fmod(float(Sim->GetDate().Week) / 13.f, 4.f) : LastLiveSeason;
+	M.Upkeep = Sim ? Sim->GetTownUpkeep() : 1.0;
+
+	M.Rain = 0.0;
+	M.Snow = AtmosphereSnow;
+	M.Fog = 0.0;
+	M.Wind = 0.3;
+	M.WindDirDeg = 30.0;
+	auto Over = [](const TAutoConsoleVariable<float>& V, double& Into) { const float F = V.GetValueOnGameThread(); if (F >= 0.f) Into = F; };
+	Over(CVarRain, M.Rain);
+	Over(CVarSnow, M.Snow);
+	Over(CVarFog, M.Fog);
+	Over(CVarWind, M.Wind);
+	Over(CVarWindDir, M.WindDirDeg);
+	Over(CVarSeason, M.Season);
+	return M;
+}
+
+bool AIHVfxDirector::CurrentSkipFrame(FIHVfxSkipFrame& Out) const
+{
+	const double Now = GetWorld() ? GetWorld()->GetRealTimeSeconds() : 0.0;
+	if (Now - ExternalSkipAt < 0.25)
+	{
+		Out = ExternalSkip;
+		return true;
+	}
+	const UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
+	if (!Sim || Sim->GetPhase() != EIHPhase::TimeSkip) return false;
+
+	// Stand-in until Cinematics' OnSkipFrame lands: shape the same numbers from the phase clock.
+	const float A = Sim->GetPhaseAlpha();
+	const FIHTimeSkipView& Skip = Sim->GetLastTimeSkip();
+	Out = FIHVfxSkipFrame();
+	Out.SequenceAlpha = A;
+	Out.GapYears = Skip.GapYears;
+	Out.bLoop = !Skip.CausalRule.IsEmpty();
+	Out.YearsProgress = Out.bLoop ? 0.f : FMath::SmoothStep(0.2f, 0.8f, A);
+	const float Years = float(FMath::Min(Skip.GapYears, 12));
+	Out.SeasonPhase = float(SkipStartSeason) + Out.YearsProgress * Years * 4.f;
+	Out.EchoWeight = FMath::SmoothStep(0.f, 0.15f, A) * (1.f - FMath::SmoothStep(0.85f, 1.f, A));
+	return true;
+}
+
+void AIHVfxDirector::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	const bool bEnabled = CVarEnable.GetValueOnGameThread() != 0;
+	for (UInstancedStaticMeshComponent* F : Fields)
+	{
+		if (F) F->SetHiddenInGame(!bEnabled);
+	}
+	if (SmokeField) SmokeField->SetHiddenInGame(!bEnabled);
+	if (!bEnabled)
+	{
+		if (!bEffectsHidden)
+		{
+			for (TPair<TWeakObjectPtr<AActor>, FEchoState>& E : Echoes) ClearEcho(E.Value);
+			Echoes.Reset();
+			EchoMids.Reset();
+			bEffectsHidden = true;
+		}
+		return;
+	}
+	if (bEffectsHidden)
+	{
+		bEffectsHidden = false;
+		ScanAt = -100.0; // rescan now: echoes come back
+	}
+
+	const double Time = GetWorld()->GetTimeSeconds();
+	const FMoment M = ReadMoment();
+	{
+		const UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
+		if (Sim && Sim->HasRun() && Sim->GetPhase() != EIHPhase::TimeSkip) LastLiveSeason = M.Season;
+	}
+
+	FIHVfxSkipFrame Frame;
+	const bool bSkipping = CurrentSkipFrame(Frame);
+	if (bSkipping && !bWasSkipping) SkipStartSeason = M.Season;
+	bWasSkipping = bSkipping;
+
+	ihv::TimeSkipLayer L;
+	if (bSkipping)
+	{
+		ihv::SkipFrame F;
+		F.sequenceAlpha = Frame.SequenceAlpha;
+		F.yearsProgress = Frame.YearsProgress;
+		F.gapYears = Frame.GapYears;
+		F.seasonPhase = Frame.SeasonPhase;
+		F.echoWeight = Frame.EchoWeight;
+		F.fade = Frame.Fade;
+		F.loop = Frame.bLoop;
+		F.runEnd = Frame.bRunEnd;
+		F.reduceMotion = bReduceMotion;
+		L = ihv::evaluateTimeSkip(ihv::defaultConfig(), F);
+	}
+
+	if (Time - ScanAt >= ScanSeconds)
+	{
+		ScanAt = Time;
+		Scan(M);
+	}
+
+	int32 Count = UpdateFields(M, Time, bSkipping, L.season, L.seasonBlur, L.ambientScale, L.dust, L.emberCount, L.emberAlpha);
+	Count += UpdateSmoke(M, Time, bSkipping);
+	UpdateEchoes(M, Time);
+	LastParticleCount = Count;
+}
+
+int32 AIHVfxDirector::UpdateFields(const FMoment& M, double Time, bool bSkipping, double SkipSeason, double SkipBlur, double SkipScale, double SkipDust, int32 EmberCount, double EmberAlpha)
+{
+	const ihv::Config& C = ihv::defaultConfig();
+	ihv::Scene S;
+	S.season = bSkipping ? SkipSeason : M.Season;
+	S.night = M.Night;
+	S.upkeep = M.Upkeep;
+	S.weather.rain = M.Rain;
+	S.weather.snow = M.Snow;
+	S.weather.fog = M.Fog;
+	S.weather.wind = M.Wind;
+	S.weather.windDirDeg = M.WindDirDeg;
+	S.quality = Quality;
+	S.seasonBlur = bSkipping ? SkipBlur : 0.0;
+	S.ambientScale = bSkipping ? SkipScale : 1.0;
+	const ihv::Ambient A = ihv::evaluateAmbient(C, S);
+
+	TArray<FTransform> Xf;
+	TArray<FLinearColor> Col;
+	TArray<float> Emi;
+	std::vector<ihv::Particle> Ps;
+	int32 Total = 0;
+	for (int32 K = 0; K < ihv::kKindCount && K < Fields.Num(); ++K)
+	{
+		UInstancedStaticMeshComponent* Ism = Fields[K];
+		if (!Ism) continue;
+		const ihv::Kind Kind = ihv::Kind(K);
+		int32 N = A.fields[K].count;
+		double AlphaScale = 1.0;
+		if (Kind == ihv::Kind::Dust && SkipDust > 0.0)
+		{
+			N += int32(SkipDust * C.fields[K].maxCount * C.quality.scale[FMath::Clamp(Quality, 0, 3)]);
+		}
+		if (Kind == ihv::Kind::Embers)
+		{
+			N = EmberCount;
+			AlphaScale = EmberAlpha;
+		}
+		if (!Ism->IsVisible()) N = 0;
+		ihv::evaluateField(C, Kind, N, Seed, Time, M.Camera.X, M.Camera.Y, M.Camera.Z, A.windX, A.windY, Ps);
+
+		Xf.Reset(int32(Ps.size()));
+		Col.Reset(int32(Ps.size()));
+		Emi.Reset(int32(Ps.size()));
+		for (const ihv::Particle& P : Ps)
+		{
+			Xf.Add(FTransform(FRotator(P.pitch, P.yaw, P.roll), FVector(P.x, P.y, P.z), FVector(P.scaleX, P.scaleY, 1.0)));
+			Col.Add(ToLinear(P.colour, P.alpha * AlphaScale));
+			Emi.Add(float(P.emissive));
+		}
+		WriteInstances(Ism, Xf, Col, Emi);
+		Total += Xf.Num();
+	}
+	return Total;
+}
+
+void AIHVfxDirector::Scan(const FMoment& M)
+{
+	UWorld* World = GetWorld();
+	for (TPair<TWeakObjectPtr<AActor>, FEchoState>& E : Echoes) E.Value.bLive = false;
+	EchoMids.Reset();
+
+	auto Mark = [this](AActor* Actor, uint64 Id, int32 Strength, int32 Kind)
+	{
+		if (!EchoMat) return;
+		FEchoState& S = Echoes.FindOrAdd(Actor);
+		S.bLive = true;
+		S.Id = Id;
+		S.Strength = Strength;
+		S.Kind = Kind;
+		UMaterialInstanceDynamic* Mid = S.Mid.Get();
+		if (!Mid)
+		{
+			Mid = UMaterialInstanceDynamic::Create(EchoMat, this);
+			const ihv::Rgb C = ihv::hexToRgb(ihv::defaultConfig().echo.colour.c_str());
+			Mid->SetVectorParameterValue(TEXT("EchoColour"), ToLinear(C, 1.0));
+			Mid->SetScalarParameterValue(TEXT("EchoIntensity"), 0.f);
+			S.Mid = Mid;
+		}
+		EchoMids.Add(Mid);
+		// Re-collect every scan: actors rebuild their parts (wear stages, kits).
+		TArray<UMeshComponent*> Meshes;
+		Actor->GetComponents<UMeshComponent>(Meshes);
+		S.Meshes.Reset();
+		for (UMeshComponent* Mesh : Meshes)
+		{
+			// Skip flat parts (lot, paths, markers): the glow belongs on the thing itself.
+			if (Mesh->IsA<UInstancedStaticMeshComponent>() || Mesh->Bounds.BoxExtent.Z < 25.f) continue;
+			if (Mesh->GetOverlayMaterial() != Mid) Mesh->SetOverlayMaterial(Mid);
+			S.Meshes.Add(Mesh);
+		}
+	};
+
+	Chimneys.Reset();
+	for (TActorIterator<AIHBuildingActor> It(World); It; ++It)
+	{
+		AIHBuildingActor* B = *It;
+		const FIHBuildingView& V = B->GetView();
+		if (V.bPastLifeHome) Mark(B, uint64(V.Id) + 1, StrengthPastLifeHome, int32(ihv::EchoKind::Building));
+
+		FChimney Ch;
+		Ch.Id = uint64(V.Id) + 1;
+		Ch.bOccupied = V.Residents > 0 && V.Stage != EIHBuildingStage::Ruin && V.Stage != EIHBuildingStage::EmptyLot;
+		Ch.bHasChimney = B->Kind == EIHBuildingKind::House;
+		Ch.Condition = V.Condition;
+		// Art kits mark the flue with a component tagged "Chimney"; the placeholder uses the roof's top.
+		bool bTagged = false;
+		TArray<USceneComponent*> Scene;
+		B->GetComponents<USceneComponent>(Scene);
+		for (USceneComponent* SC : Scene)
+		{
+			if (SC->ComponentHasTag(TEXT("Chimney")))
+			{
+				Ch.Top = SC->GetComponentLocation();
+				bTagged = true;
+				break;
+			}
+		}
+		if (!bTagged)
+		{
+			FVector Origin, Extent;
+			B->GetActorBounds(true, Origin, Extent);
+			Ch.Top = FVector(Origin.X + Extent.X * 0.3, Origin.Y + Extent.Y * 0.15, Origin.Z + Extent.Z);
+		}
+		if (Ch.bHasChimney) Chimneys.Add(Ch);
+	}
+
+	for (TActorIterator<AIHCharacter> It(World); It; ++It)
+	{
+		AIHCharacter* P = *It;
+		const FIHPersonView& V = P->GetPersonView();
+		if (V.bIsPlayer) continue;
+		const int32 Strength = V.bRemembersPastSelf ? StrengthRemembers : (V.bDescendantOfPastSelf ? StrengthDescendant : 0);
+		if (Strength > 0) Mark(P, uint64(V.Id) + 1000003, Strength, int32(ihv::EchoKind::Person));
+	}
+
+	for (auto It = Echoes.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid() || !It.Value().bLive)
+		{
+			ClearEcho(It.Value());
+			It.RemoveCurrent();
+		}
+	}
+}
+
+void AIHVfxDirector::ClearEcho(FEchoState& State)
+{
+	for (const TWeakObjectPtr<UMeshComponent>& Mesh : State.Meshes)
+	{
+		if (Mesh.IsValid() && Mesh->GetOverlayMaterial() == State.Mid.Get()) Mesh->SetOverlayMaterial(nullptr);
+	}
+	State.Meshes.Reset();
+	State.Mid.Reset();
+}
+
+void AIHVfxDirector::UpdateEchoes(const FMoment& M, double Time)
+{
+	const ihv::Config& C = ihv::defaultConfig();
+	FVector From = M.Camera;
+	for (TActorIterator<AIHCharacter> It(GetWorld()); It; ++It)
+	{
+		if (It->GetPersonView().bIsPlayer) { From = It->GetActorLocation(); break; }
+	}
+	for (TPair<TWeakObjectPtr<AActor>, FEchoState>& E : Echoes)
+	{
+		AActor* Actor = E.Key.Get();
+		UMaterialInstanceDynamic* Mid = E.Value.Mid.Get();
+		if (!Actor || !Mid) continue;
+		ihv::EchoInput In;
+		In.strength = E.Value.Strength;
+		In.kind = ihv::EchoKind(E.Value.Kind);
+		In.objectId = E.Value.Id;
+		In.distanceCm = FVector::Dist(From, Actor->GetActorLocation());
+		In.timeSec = Time;
+		if (E.Value.FirstSeen < 0.0 && In.distanceCm < C.echo.farCm) E.Value.FirstSeen = Time;
+		In.secondsSinceSeen = E.Value.FirstSeen < 0.0 ? -1.0 : Time - E.Value.FirstSeen;
+		In.reduceMotion = bReduceMotion;
+		const ihv::EchoGlow G = ihv::evaluateEcho(C, In);
+		Mid->SetScalarParameterValue(TEXT("EchoIntensity"), G.visible ? float(G.intensity) : 0.f);
+		Mid->SetScalarParameterValue(TEXT("EchoRim"), float(G.rimWidth));
+	}
+}
+
+int32 AIHVfxDirector::UpdateSmoke(const FMoment& M, double Time, bool bSkipping)
+{
+	if (!SmokeField) return 0;
+	const ihv::Config& C = ihv::defaultConfig();
+	TArray<FTransform> Xf;
+	TArray<FLinearColor> Col;
+	TArray<float> Emi;
+	std::vector<ihv::Puff> Puffs;
+	const double Q = C.quality.scale[FMath::Clamp(Quality, 0, 3)];
+	const FVector Cam = M.Camera;
+	if (!bSkipping && SmokeField->IsVisible())
+	{
+		for (const FChimney& Ch : Chimneys)
+		{
+			// Far chimneys are not worth the quads.
+			if (FVector::DistSquared(Cam, Ch.Top) > FMath::Square(9000.0)) continue;
+			ihv::SmokeInput In;
+			In.buildingId = Ch.Id;
+			In.occupied = Ch.bOccupied;
+			In.hasChimney = Ch.bHasChimney;
+			In.condition = Ch.Condition;
+			In.season = M.Season;
+			In.hour = M.Hour;
+			In.weather.rain = M.Rain;
+			In.weather.snow = M.Snow;
+			In.weather.fog = M.Fog;
+			In.weather.wind = M.Wind;
+			In.weather.windDirDeg = M.WindDirDeg;
+			const ihv::Smoke S = ihv::evaluateSmoke(C, In);
+			if (!S.active) continue;
+			ihv::smokePuffs(C, S, Ch.Id, Time, Puffs);
+			const int32 Keep = FMath::Max(1, int32(double(Puffs.size()) * Q + 0.5));
+			for (int32 i = 0; i < int32(Puffs.size()) && i < Keep; ++i)
+			{
+				const ihv::Puff& P = Puffs[size_t(i)];
+				const FVector At = Ch.Top + FVector(P.x, P.y, P.z);
+				// Billboard: quad normal (+Z) turned to face the camera.
+				const FRotator Face = FRotator(-90.0, (Cam - At).Rotation().Yaw, 0.0);
+				Xf.Add(FTransform(Face, At, FVector(P.scale)));
+				Col.Add(ToLinear(S.colour, P.alpha));
+				Emi.Add(0.f);
+			}
+		}
+	}
+	WriteInstances(SmokeField, Xf, Col, Emi);
+	return Xf.Num();
+}
+
+void AIHVfxDirector::WriteInstances(UInstancedStaticMeshComponent* Ism, const TArray<FTransform>& Xf, const TArray<FLinearColor>& Colour, const TArray<float>& Emissive)
+{
+	const int32 N = Xf.Num();
+	const int32 Have = Ism->GetInstanceCount();
+	if (Have > N)
+	{
+		TArray<int32> Remove;
+		for (int32 i = Have - 1; i >= N; --i) Remove.Add(i);
+		Ism->RemoveInstances(Remove);
+	}
+	else if (Have < N)
+	{
+		TArray<FTransform> Add;
+		for (int32 i = Have; i < N; ++i) Add.Add(Xf[i]);
+		Ism->AddInstances(Add, false, true);
+	}
+	if (N == 0) return;
+	Ism->BatchUpdateInstancesTransforms(0, Xf, true, false, true);
+	for (int32 i = 0; i < N; ++i)
+	{
+		const FLinearColor& C = Colour[i];
+		const float Data[5] = { C.R, C.G, C.B, C.A, Emissive[i] };
+		Ism->SetCustomData(i, TArrayView<const float>(Data, 5), false);
+	}
+	Ism->MarkRenderStateDirty();
+}

@@ -76,6 +76,9 @@ landmarks in `town_plan.json` + `levels.json`. Landmarks the sim doesn't
 model get ids `kLandmarkIdBase + index` in `town_plan.json` order; today the
 Undertow (bar), St. Agnes (church) and the Falls (park) take part in town
 life. Walking times come from real distances (`detour` x straight line).
+Real street routes run about 1.6x the straight line door to door (NPC-03
+test), longer than `detour`; the planner keeps 1.3 until Gameplay and the
+pinned week hash move together.
 
 ## Try it
 
@@ -140,6 +143,23 @@ falls back to its old agenda.
   - `UIHNpcLife::GetSpeech(PersonId)` and the `OnSpeech` event are for UI's
     speech bubbles (and Audio, if voices come). Words are made only for
     people on screen.
+- **Streets (NPC-03):** `Streets.h` walks the Town studio's street graph
+  (`Data/Town/roads.json`). It keeps to the pavement on the walker's side,
+  goes round corners (crossing where the turn crosses a street), crosses to
+  the goal's side near the end, and never cuts through a house. The test
+  walks 399 door-to-door routes across the real town and checks every leg
+  against every house footprint. `UIHNpcLife` answers the director's
+  `RouteProvider` (whole walks) and `PavementNear` (a spot on the pavement
+  near a place); the director falls back to its own rows without roads.json.
+  People spawned mid-walk start part-way along the real route, not on a
+  straight line through the block. Tuning: `streetLaneInset`,
+  `streetVergeMetres`, `streetSnapMetres`, `streetDirectMetres`,
+  `streetMiterLimit`.
+- **Crowds follow the camera (NPC-03):** the director shows at most 70
+  people. People near the camera get up to `priorityNear` extra priority,
+  fading to nothing at `priorityNearMetres`, so whichever district the player
+  is in stays busy. Everyone else keeps living on the plan off screen and
+  appears where the plan says when the player gets close.
 - **Console:**
   - `ih.npc.reload`: reload the data and replan.
   - `ih.npc.where <id>`: what a person is doing now.
