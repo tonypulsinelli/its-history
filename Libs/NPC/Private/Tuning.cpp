@@ -361,7 +361,7 @@ Tuning Tuning::defaults() {
     c = ChatTuning(); c.act = Activity::Wedding; c.turnMinutes = 2.5; c.gossipShare = 0.15; c.topic = Talk::Congratulate; t.chats.push_back(c);
     // Mourners mostly stand quiet; when someone speaks it's a memory of the dead.
     c = ChatTuning(); c.act = Activity::Funeral; c.turnMinutes = 6.0; c.quietShare = 0.6; c.gossipShare = 0.0; c.topic = Talk::Remember;
-    c.talkAnim = "social_chat_talk_loop"; c.listenAnim = "life_funeral_mourn_stand"; c.laughAnim = ""; c.gaspAnim = ""; c.reactChance = 0.0;
+    c.talkAnim = "social_chat_talk_loop"; c.listenAnim = "life_funeral_mourn_stand"; c.laughAnim = ""; c.gaspAnim = ""; c.reactChance = 0.0; c.replyShare = 0.0;
     t.chats.push_back(c);
   }
   auto mf = [](Mood m, const char* a) { MoodFace f; f.mood = m; f.anim = a; return f; };
@@ -610,7 +610,7 @@ void visit(V& v, Tuning& t) {
   v.list("chats", t.chats, [](V& w, ChatTuning& c) {
     w.act("act", c.act); w.f("turnMinutes", c.turnMinutes); w.f("quietShare", c.quietShare); w.f("gossipShare", c.gossipShare);
     w.talk("topic", c.topic); w.s("talkAnim", c.talkAnim); w.s("gossipAnim", c.gossipAnim); w.s("listenAnim", c.listenAnim);
-    w.s("laughAnim", c.laughAnim); w.s("gaspAnim", c.gaspAnim); w.f("reactChance", c.reactChance);
+    w.s("laughAnim", c.laughAnim); w.s("gaspAnim", c.gaspAnim); w.f("reactChance", c.reactChance); w.f("replyShare", c.replyShare);
   });
   v.f("bandEnemyAffinity", t.bands.enemyAffinity);
   v.f("bandCloseAffinity", t.bands.closeAffinity);

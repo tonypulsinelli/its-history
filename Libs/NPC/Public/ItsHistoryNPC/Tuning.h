@@ -118,6 +118,7 @@ struct ChatTuning {
   std::string laughAnim = "social_laugh";     // the one addressed, after small talk
   std::string gaspAnim = "social_gossip_gasp"; // the one addressed, after gossip
   double reactChance = 0.25;
+  double replyShare = 0.7;     // the one addressed answers next turn (small talk and congratulations only)
 };
 
 // Interaction bands (Data/Narrative/interactions.json), on the speaker's opinion

@@ -3,7 +3,9 @@
 
 #include "Hash.h"
 
+#include <map>
 #include <utility>
+#include <vector>
 
 namespace ihnpc {
 
@@ -151,7 +153,7 @@ Whereabouts whereabouts(const TownDay& day, const Town& town, const Tuning& t, I
     w.anim = idleAnim(t, b.act, role, p->stage, plan->mood, p->seed, minute);
     if (b.gathering >= 0 && p->stage != Stage::Infant && !p->player) {
       const Gathering& g = day.gatherings[size_t(b.gathering)];
-      const ChatTurn turn = g.act == b.act ? chatAt(day, town, t, b.gathering, minute) : ChatTurn();
+      const ChatTurn turn = g.act == b.act ? chatAt(day, b.gathering, minute) : ChatTurn();
       const ChatTuning* c = t.chatFor(b.act);
       if (c && turn.topic != Talk::None) {
         w.talk = turn.topic;
@@ -159,9 +161,10 @@ Whereabouts whereabouts(const TownDay& day, const Town& town, const Tuning& t, I
         w.talkingTo = turn.listener;
         w.chatTurn = turn.turn;
         w.speaking = turn.speaker == person;
+        w.reply = turn.reply;
         const std::string* a = nullptr;
         if (w.speaking) a = turn.topic == Talk::Gossip ? &c->gossipAnim : &c->talkAnim;
-        else if (person == turn.listener && turn.reacts) a = turn.topic == Talk::Gossip ? &c->gaspAnim : &c->laughAnim;
+        else if (person == turn.listener && turn.reacts && !turn.reply) a = turn.topic == Talk::Gossip ? &c->gaspAnim : &c->laughAnim;
         else a = &c->listenAnim;
         // A late laugh: the listener reacts in the turn's second half.
         if (a == &c->laughAnim || a == &c->gaspAnim) {
@@ -184,59 +187,99 @@ Band bandOf(const Tuning& t, double affinity, double familiarity, bool partner, 
   return Band::Stranger;
 }
 
-ChatTurn chatAt(const TownDay& day, const Town& town, const Tuning& t, int g, int minute) {
-  ChatTurn out;
-  if (g < 0 || size_t(g) >= day.gatherings.size()) return out;
-  const Gathering& gath = day.gatherings[size_t(g)];
-  const ChatTuning* c = t.chatFor(gath.act);
-  if (!c || c->turnMinutes <= 0.0 || minute < gath.start || minute >= gath.end) return out;
-  // Who can talk: not infants, not the player (the player speaks for themselves).
-  Id talkers[16];
-  int n = 0;
-  for (Id m : gath.members) {
-    const Person* p = findPerson(town, m);
-    if (!p || p->player || p->stage == Stage::Infant) continue;
-    if (n < 16) talkers[n++] = m;
+namespace {
+bool presentAt(const TownDay& day, Id who, int g, Activity act, int minute) {
+  const DayPlan* p = day.planOf(who);
+  if (!p) return false;
+  for (const Block& b : p->blocks) {
+    if (b.end <= minute) continue;
+    return b.start <= minute && b.gathering == g && b.act == act;
   }
-  if (n < 2) return out;
-  const int turnLen = int(c->turnMinutes + 0.5) < 1 ? 1 : int(c->turnMinutes + 0.5);
-  const int turn = (minute - gath.start) / turnLen;
-  out.turn = turn;
-  out.start = gath.start + turn * turnLen;
-  out.end = out.start + turnLen < gath.end ? out.start + turnLen : gath.end;
-  const uint64_t key = (uint64_t(uint32_t(day.dayIndex)) << 20) ^ uint64_t(uint32_t(g));
-  Roll topic(key, uint64_t(turn), kSaltChatTopic);
-  if (topic.next() < c->quietShare) return out;
-  // Speakers go round in a shuffled order, a new shuffle each round, never the
-  // same voice twice running across rounds.
-  auto speakerOf = [&](int tn) {
-    const int round = tn / n, pos = tn % n;
-    int order[16];
-    for (int k = 0; k < n; ++k) order[k] = k;
-    Roll sh(key, uint64_t(round), kSaltChat);
-    for (int k = n - 1; k > 0; --k) {
-      const int j = int(sh.next() * double(k + 1));
-      const int tmp = order[k]; order[k] = order[j]; order[j] = tmp;
+  return false;
+}
+} // namespace
+
+void planChats(TownDay& day, const Town& town, const Tuning& t) {
+  // Person lookup once (town.people isn't indexed by id).
+  std::map<Id, const Person*> people;
+  for (const Person& p : town.people) people[p.id] = &p;
+  for (size_t gi = 0; gi < day.gatherings.size(); ++gi) {
+    Gathering& gath = day.gatherings[gi];
+    gath.chat.clear();
+    const ChatTuning* c = t.chatFor(gath.act);
+    if (!c || c->turnMinutes <= 0.0 || gath.end <= gath.start) continue;
+    std::vector<Id> talkers;
+    for (Id m : gath.members) {
+      auto it = people.find(m);
+      if (it == people.end() || it->second->player || it->second->stage == Stage::Infant) continue;
+      talkers.push_back(m);
     }
-    if (round > 0) {
-      // The last voice of the round before must not open this one.
-      Roll prev(key, uint64_t(round - 1), kSaltChat);
-      int po[16];
-      for (int k = 0; k < n; ++k) po[k] = k;
-      for (int k = n - 1; k > 0; --k) {
-        const int j = int(prev.next() * double(k + 1));
-        const int tmp = po[k]; po[k] = po[j]; po[j] = tmp;
+    if (talkers.size() < 2) continue;
+    const int turnLen = int(c->turnMinutes + 0.5) < 1 ? 1 : int(c->turnMinutes + 0.5);
+    const uint64_t key = (uint64_t(uint32_t(day.dayIndex)) << 20) ^ uint64_t(gi);
+    Id lastVoice = kNone;
+    ChatTurn opener;             // the last spoken opener, while it may still be answered
+    bool canAnswer = false;
+    std::vector<Id> here;
+    for (int turn = 0;; ++turn) {
+      ChatTurn ct;
+      ct.turn = turn;
+      ct.start = gath.start + turn * turnLen;
+      if (ct.start >= gath.end) break;
+      ct.end = ct.start + turnLen < gath.end ? ct.start + turnLen : gath.end;
+      here.clear();
+      for (Id m : talkers) if (presentAt(day, m, int(gi), gath.act, ct.start)) here.push_back(m);
+      Roll r(key, uint64_t(turn), kSaltChatTopic);
+      const double quiet = r.next();
+      const double answer = r.next();
+      const double pick = r.next();
+      const double pick2 = r.next();
+      const double topic = r.next();
+      const double react = r.next();
+      auto isHere = [&](Id who) {
+        for (Id h : here) if (h == who) return true;
+        return false;
+      };
+      if (here.size() < 2 || quiet < c->quietShare) {
+        canAnswer = false;
+        gath.chat.push_back(ct);
+        continue;
       }
-      if (order[0] == po[n - 1]) { const int tmp = order[0]; order[0] = order[1]; order[1] = tmp; }
+      if (canAnswer && answer < c->replyShare && isHere(opener.listener) && isHere(opener.speaker)) {
+        ct.topic = opener.topic;
+        ct.speaker = opener.listener;
+        ct.listener = opener.speaker;
+        ct.reply = true;
+        canAnswer = false;
+      } else {
+        // Anyone here but the last voice opens, to anyone else here.
+        std::vector<Id> may;
+        for (Id h : here) if (h != lastVoice) may.push_back(h);
+        if (may.empty()) may = here;
+        ct.speaker = may[size_t(pick * double(may.size())) % may.size()];
+        std::vector<Id> to;
+        for (Id h : here) if (h != ct.speaker) to.push_back(h);
+        ct.listener = to[size_t(pick2 * double(to.size())) % to.size()];
+        ct.topic = topic < c->gossipShare ? Talk::Gossip : c->topic;
+        ct.reacts = react < c->reactChance;
+        opener = ct;
+        canAnswer = ct.topic == Talk::SmallTalk || ct.topic == Talk::Congratulate;
+      }
+      lastVoice = ct.speaker;
+      gath.chat.push_back(ct);
     }
-    return std::pair<int, int>(order[pos], order[(pos + 1) % n]);
-  };
-  const std::pair<int, int> who = speakerOf(turn);
-  out.speaker = talkers[who.first];
-  out.listener = talkers[who.second];
-  out.topic = topic.next() < c->gossipShare ? Talk::Gossip : c->topic;
-  out.reacts = topic.next() < c->reactChance;
-  return out;
+  }
+}
+
+ChatTurn chatAt(const TownDay& day, int g, int minute) {
+  if (g < 0 || size_t(g) >= day.gatherings.size()) return ChatTurn();
+  const Gathering& gath = day.gatherings[size_t(g)];
+  if (gath.chat.empty() || minute < gath.start || minute >= gath.end) return ChatTurn();
+  // Turns are equal length from the start.
+  const int len = gath.chat[0].end - gath.chat[0].start;
+  if (len <= 0) return ChatTurn();
+  const size_t k = size_t((minute - gath.start) / len);
+  return k < gath.chat.size() ? gath.chat[k] : ChatTurn();
 }
 
 Reaction reactToPlayer(const Tuning& t, const Person& npc, Mood mood, const PlayerTie& tie, bool free, uint64_t encounter,

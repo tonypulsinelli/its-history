@@ -389,28 +389,41 @@ static void testReactions() {
 static void testChatter() {
   std::printf("conversations: one voice at a time, everyone agrees who it is\n");
   const Tuning tu = Tuning::defaults();
-  int spokenTurns = 0, gossip = 0, quiet = 0, repeats = 0, turns = 0;
+  int spokenTurns = 0, gossip = 0, quiet = 0, repeats = 0, turns = 0, replies = 0, pairs = 0;
   for (int day = 0; day < 7; ++day) {
     Town t = town(30, 21, day, Season::Summer, 0.0, 0.0);
     t.people[3].player = true;
     TownDay d = planDay(t, tu);
     for (size_t g = 0; g < d.gatherings.size(); ++g) {
       const Gathering& gath = d.gatherings[g];
-      if (!tu.chatFor(gath.act)) continue;
+      if (!tu.chatFor(gath.act)) { CHECK(gath.chat.empty()); continue; }
       Id lastSpeaker = kNone;
-      for (int m = gath.start; m < gath.end; ++m) {
-        const ChatTurn c = chatAt(d, t, tu, int(g), m);
-        if (c.turn < 0) break; // fewer than two who can talk
-        if (m != c.start) continue;
+      const ChatTurn* prev = nullptr;
+      int talkers = 0;
+      for (Id m : gath.members) talkers += (!t.people[size_t(m)].player && t.people[size_t(m)].stage != Stage::Infant) ? 1 : 0;
+      for (const ChatTurn& c : gath.chat) {
         ++turns;
-        if (c.topic == Talk::None) { ++quiet; continue; }
+        CHECK(chatAt(d, int(g), c.start).turn == c.turn && chatAt(d, int(g), c.end - 1).turn == c.turn);
+        if (c.topic == Talk::None) { ++quiet; prev = &c; continue; }
         ++spokenTurns;
+        pairs += talkers == 2 ? 1 : 0;
         gossip += c.topic == Talk::Gossip ? 1 : 0;
         CHECK(c.speaker != c.listener);
         CHECK(!t.people[size_t(c.speaker)].player && t.people[size_t(c.speaker)].stage != Stage::Infant);
         CHECK(!t.people[size_t(c.listener)].player);
         repeats += c.speaker == lastSpeaker ? 1 : 0;
         lastSpeaker = c.speaker;
+        // A reply answers the opener just before it, to the one who said it.
+        if (c.reply) {
+          ++replies;
+          CHECK(prev && prev->topic == c.topic && !prev->reply && prev->speaker == c.listener && prev->listener == c.speaker);
+          CHECK(c.topic == Talk::SmallTalk || c.topic == Talk::Congratulate);
+        }
+        // Both are there when the turn starts.
+        for (Id who : {c.speaker, c.listener}) {
+          const Block& b = blockAt(*d.planOf(who), c.start);
+          CHECK_MSG(b.gathering == int(g) && b.act == gath.act, "a voice from someone who isn't there");
+        }
         // Everyone present agrees who is talking.
         const int mid = (c.start + c.end) / 2;
         int speaking = 0;
@@ -419,17 +432,28 @@ static void testChatter() {
           if (!p || blockAt(*p, mid).gathering != int(g) || blockAt(*p, mid).act != gath.act) continue;
           const Whereabouts w = whereabouts(d, t, tu, who, mid);
           if (t.people[size_t(who)].stage == Stage::Infant || t.people[size_t(who)].player) { CHECK(!w.speaking); continue; }
-          CHECK(w.talk == c.topic && w.speaker == c.speaker);
+          CHECK(w.talk == c.topic && w.speaker == c.speaker && w.reply == c.reply);
           speaking += w.speaking ? 1 : 0;
         }
-        CHECK(speaking <= 1);
+        // The speaker talks unless they've already left (a turn is a few minutes).
+        const Block& sb = blockAt(*d.planOf(c.speaker), mid);
+        CHECK(speaking == ((sb.gathering == int(g) && sb.act == gath.act) ? 1 : 0));
+        prev = &c;
       }
     }
   }
-  std::printf("  %d turns: %d spoken (%d gossip), %d quiet, %d same voice twice running\n", turns, spokenTurns, gossip, quiet, repeats);
-  CHECK(spokenTurns > 50 && gossip > 0 && quiet > 0);
-  // Only the turns that happen to fall into the gap between two quiet turns may repeat a voice.
-  CHECK(repeats * 5 < spokenTurns);
+  std::printf("  %d turns: %d spoken (%d gossip, %d replies, %d in pairs), %d quiet, %d same voice twice running\n", turns, spokenTurns,
+              gossip, replies, pairs, quiet, repeats);
+  CHECK(spokenTurns > 50 && gossip > 0 && quiet > 0 && replies > 0 && pairs > 0);
+  CHECK(repeats == 0); // nobody speaks two turns running, in pairs too
+  // The conversation never changes the plan's hash.
+  {
+    Town t = town(30, 21, 2, Season::Summer, 0.0, 0.0);
+    TownDay d = planDay(t, tu);
+    const uint64_t h = hashTownDay(d);
+    for (Gathering& g : d.gatherings) g.chat.clear();
+    CHECK(hashTownDay(d) == h);
+  }
 
   // Bands follow interactions.json.
   CHECK(bandOf(tu, 0.9, 0.9, true, false) == Band::Partner);
@@ -479,6 +503,18 @@ static void testSpeech() {
       const std::string a = pickLine(bank, Band(b), false, tok, salt);
       CHECK(a == pickLine(bank, Band(b), false, tok, salt)); // the same turn says the same thing
       CHECK(a.find('{') == std::string::npos);
+    }
+  }
+  // A reply with the opener's salt answers that opener (lines come in pairs).
+  for (uint64_t salt = 0; salt < 40; ++salt) {
+    const std::string o = pickLine(bank, Band::Family, false, tok, salt);
+    const std::string r = pickLine(bank, Band::Family, true, tok, salt);
+    for (size_t i = 0; i < bank.opener[size_t(Band::Family)].size(); ++i) {
+      std::string oi;
+      if (fillTokens(bank.opener[size_t(Band::Family)][i], tok, oi) && oi == o && i < bank.reply[size_t(Band::Family)].size()) {
+        std::string ri;
+        CHECK(fillTokens(bank.reply[size_t(Band::Family)][i], tok, ri) && ri == r);
+      }
     }
   }
   TalkBank none;

@@ -73,14 +73,24 @@ bool fillTokens(const std::string& line, const std::map<std::string, std::string
 std::string pickLine(const TalkBank& bank, Band band, bool reply, const std::map<std::string, std::string>& tokens,
                      uint64_t salt) {
   if (size_t(band) >= size_t(Band::Count)) return std::string();
-  const std::vector<std::string>& lines = reply ? bank.reply[size_t(band)] : bank.opener[size_t(band)];
-  if (lines.empty()) return std::string();
-  // Start at a hashed line and take the first whose tokens can all be filled.
-  const size_t n = lines.size();
+  // Narrative writes talk lines in pairs: reply[i] answers opener[i]. Pick the
+  // pair (from a hashed start, the first whose lines can both be filled) and
+  // say one side of it, so an opener and its reply with the same salt match.
+  const std::vector<std::string>& open = bank.opener[size_t(band)];
+  const std::vector<std::string>& back = bank.reply[size_t(band)];
+  if (open.empty()) return std::string();
+  const size_t n = open.size();
   const size_t start = size_t(mix(salt) % uint64_t(n));
   for (size_t k = 0; k < n; ++k) {
-    std::string out;
-    if (fillTokens(lines[(start + k) % n], tokens, out)) return out;
+    const size_t i = (start + k) % n;
+    std::string a, b;
+    if (!fillTokens(open[i], tokens, a)) continue;
+    const bool hasReply = i < back.size() && fillTokens(back[i], tokens, b);
+    if (reply) {
+      if (hasReply) return b;
+      continue;
+    }
+    return a;
   }
   return std::string();
 }

@@ -187,11 +187,22 @@ struct DayPlan {
 
 // People doing the same thing at the same place together (a chat at the
 // diner, a funeral, a class). The game clusters them with formationSlot().
+// One turn of a group's conversation (Tuning::chats).
+struct ChatTurn {
+  Talk topic = Talk::None;  // None: nobody speaks this turn
+  Id speaker = kNone, listener = kNone;
+  int turn = -1;
+  int start = 0, end = 0;   // plan minutes
+  bool reply = false;       // answering the turn before: `listener` spoke it
+  bool reacts = false;      // the listener laughs or gasps
+};
+
 struct Gathering {
   Activity act = Activity::Socialise;
   Id place = kNone;
   int start = 0, end = 0;
   std::vector<Id> members; // sorted
+  std::vector<ChatTurn> chat; // its conversation, turn by turn (empty: none); not part of hashTownDay
 };
 
 struct TownDay {

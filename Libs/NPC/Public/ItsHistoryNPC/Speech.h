@@ -30,8 +30,9 @@ bool loadTalkBank(const std::string& interactionsJson, TalkBank& out, std::strin
 // `out` alone, when the line needs a token that isn't given: such lines are skipped.
 bool fillTokens(const std::string& line, const std::map<std::string, std::string>& tokens, std::string& out);
 
-// A line for `band` (`reply` = the other side's), picked by `salt` among lines
-// whose tokens are all given. Empty when none fits.
+// A line for `band`, picked by `salt` among lines whose tokens are all given.
+// Lines come in pairs (reply[i] answers opener[i]): `reply` with the opener's
+// salt gives that opener's answer. Empty when none fits.
 std::string pickLine(const TalkBank& bank, Band band, bool reply, const std::map<std::string, std::string>& tokens,
                      uint64_t salt);
 

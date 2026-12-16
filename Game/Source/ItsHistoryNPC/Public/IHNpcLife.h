@@ -36,9 +36,12 @@ struct ITSHISTORYNPC_API FIHNpcSpeech
 	// Who they're talking to (the player's person id when it's a greeting).
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int32 ToPerson = INDEX_NONE;
 	// World time the line started, and when it ends (0 = while their turn lasts).
-	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float StartedAt = 0.f;
-	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float Until = 0.f;
-	int64 Key = -1; // which conversation turn (or greeting) this line belongs to
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") double StartedAt = 0.0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") double Until = 0.0;
+	// Which conversation turn (gathering << 16 | turn) or greeting (< 0) this line belongs to.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int64 Key = -1;
+	int32 Gathering = INDEX_NONE; // a conversation turn's words are made when first needed
+	int32 Turn = INDEX_NONE;
 };
 
 // A townsperson started saying something (for speech bubbles and voices).
@@ -75,7 +78,7 @@ public:
 
 	// What this person is saying now; false when they're quiet.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
-	bool GetSpeech(int32 PersonId, FIHNpcSpeech& Out) const;
+	bool GetSpeech(int32 PersonId, FIHNpcSpeech& Out);
 
 	// Fires when someone starts a line. UI binds speech bubbles here; Audio may voice it.
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|NPC")
@@ -83,9 +86,9 @@ public:
 
 private:
 	bool EnsurePlan(const FIHDate& Date);
-	void Say(int32 PersonId, const FIHNpcSpeech& Speech);
-	FString ChatLine(int32 Gathering, int32 Turn, int32 Speaker, int32 Listener, uint8 Topic, int32 Minute);
-	float WorldTime() const;
+	void Say(int32 PersonId, FIHNpcSpeech& Speech);
+	void MakeWords(FIHNpcSpeech& Speech);
+	double WorldTime() const;
 	bool DrawSpeech(float DeltaSeconds);
 	FTSTicker::FDelegateHandle SpeechTicker;
 	void LoadData();

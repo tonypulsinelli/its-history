@@ -28,21 +28,19 @@ struct Whereabouts {
   bool speaking = false;    // this person is the one talking
   Id speaker = kNone;       // who is talking this turn
   Id talkingTo = kNone;     // whom the speaker addresses
+  bool reply = false;       // the speaker is answering talkingTo
   int chatTurn = -1;        // turn number within the gathering (new words each turn)
 };
 
-// One turn of a group's conversation.
-struct ChatTurn {
-  Talk topic = Talk::None;  // None: nobody speaks this turn
-  Id speaker = kNone, listener = kNone;
-  int turn = -1;
-  int start = 0, end = 0;   // plan minutes
-  bool reacts = false;      // the listener laughs or gasps
-};
+// Plans every gathering's conversation (planDay calls this). Members who are
+// there at the start of a turn, and aren't infants or the player, take turns:
+// someone opens (small talk, gossip, a memory at a funeral), and the one they
+// addressed may answer next turn (Tuning chats replyShare). Nobody speaks two
+// turns running. Deterministic, a pure function of the day.
+void planChats(TownDay& day, const Town& town, const Tuning& tuning);
 
-// The conversation in gathering `g` at `minute`: members who aren't infants
-// or the player take turns. Deterministic, a pure function of the day.
-ChatTurn chatAt(const TownDay& day, const Town& town, const Tuning& tuning, int g, int minute);
+// The turn of gathering `g`'s conversation at `minute` (turn -1 when it has none).
+ChatTurn chatAt(const TownDay& day, int g, int minute);
 
 // The interaction band (Data/Narrative/interactions.json) between two people.
 Band bandOf(const Tuning& tuning, double affinity, double familiarity, bool partner, bool kin);
