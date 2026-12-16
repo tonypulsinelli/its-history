@@ -215,6 +215,7 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
+        "windowYears": 0,
         "minAgeYears": 0,
         "oncePerRun": false,
         "chance": 1
@@ -234,6 +235,7 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
+        "windowYears": 0,
         "minAgeYears": 0,
         "oncePerRun": false,
         "chance": 1
@@ -253,6 +255,7 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
+        "windowYears": 0,
         "minAgeYears": 0,
         "oncePerRun": false,
         "chance": 1
@@ -272,6 +275,7 @@
         "requiredPlace": "the_falls",
         "requiresDareWitness": true,
         "fixedGapYears": 26,
+        "windowYears": 0,
         "minAgeYears": 61,
         "oncePerRun": true,
         "chance": 0.25
@@ -291,6 +295,27 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
+        "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1
+      },
+      {
+        "id": "haunting",
+        "achievement": "Haunting",
+        "enabled": true,
+        "relation": "enemy_household",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": "",
+        "requiredCause": "",
+        "requiredPlace": "",
+        "requiresDareWitness": false,
+        "fixedGapYears": 0,
+        "windowYears": 20,
         "minAgeYears": 0,
         "oncePerRun": false,
         "chance": 1

@@ -317,6 +317,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
       v.f("requiredPlace", d.requiredPlace);
       v.f("requiresDareWitness", d.requiresDareWitness);
       v.f("fixedGapYears", d.fixedGapYears);
+      v.f("windowYears", d.windowYears);
       v.f("minAgeYears", d.minAgeYears);
       v.f("oncePerRun", d.oncePerRun);
       v.f("chance", d.chance);
