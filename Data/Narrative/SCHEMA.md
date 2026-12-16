@@ -11,7 +11,7 @@ Every file in `Data/Narrative/` follows this spec. The validator
 | File | What it holds |
 |---|---|
 | `town.json` | Marrow Falls: founding story, streets (including footpaths and back roads Town draws), parks, districts, landmarks (mapped to sim buildings), founding families, starting legends. |
-| `rare_events.json` | The per-life rare-event pool, each with its omen (Sign) and the birth-choice it unlocks. |
+| `rare_events.json` | `almanacOmens`: player text for the sim's 10 omens (the Signs dealt today). `events`: the richer per-life rare-event pool, each with its Sign and how it relates to a sim omen. |
 | `life_events.json` | Authored moments per life stage that the sim or the game can fire. |
 | `interactions.json` | Social verbs: requirements, lines by relationship band, effects, the memory each writes. |
 | `knowledge_gating.json` | What a new incarnation can say, how it says it (by source), deflections, slips, uncanny tiers, relearning routes. |
@@ -80,6 +80,29 @@ Rules:
 - No years written as numbers in templates: use `{year}`, `{born}`, `{died}`.
   The look is a blend of modern with 80s and 90s; the calendar never decides the era.
 
+### Translation-safe text (NAR-13, LOC audit)
+
+Localization extracts every string to a table, turns the pronoun tokens into a
+three-form gender argument (he / she / they) and lets translators reorder the
+sentence. The sim's renderer (`Sim/Private/NarrativeText.cpp`, `expandText`) only
+knows the tokens above: no `|gender(...)`, no `|plural(...)`. So write:
+
+- **No verb that agrees with a pronoun token.** Not `{He_She} was`, `{he_she} is`,
+  `{He_She}'s`, `{he_she} knows`. Use the name (`{first} was`), the object or
+  possessive (`The river took {him_her}`, `before {his_her} birth`), plain past tense
+  (`{He_She} died`, `{He_She} left`), or drop the subject (`Survived by {child}.`).
+  `{he_she}'d` is fine.
+- **No number token followed by a noun that inflects** (`{gap} years`, `{children_count} children`).
+  Say `made it to {age}`, `aged {age}`, or drop the count. The time-skip cards
+  (`{gap} years later`) wait on a plural form in Sim (see `Docs/Studios/narrative-localization.md`).
+- **No article or plural glued to a name.** Not `a {surname}` or `the {surname}s`:
+  write `somebody from the {surname} family`, `the {surname} family`, `any {surname}`.
+- **Prefer the full verb to a contraction on a name** (`{first} is expecting`, not `{first}'s expecting`).
+  A possessive (`{first}'s house`) is allowed; prefer `of`/`from` when it reads as well.
+- **No ALL-CAPS line with a token in it**: names render in mixed case. Write
+  headlines and stones in headline/sentence case; the UI may upper-case the whole
+  line (`ETextTransformPolicy::ToUpper`).
+
 ## Rating rule (checked)
 
 Rating is M. Intimacy is **off-screen and never described**, in the game and in
@@ -128,6 +151,29 @@ the actor), `achievementProgress`, `unlock` (a rare event or loop hint).
 ## Death pseudo-stage
 
 `life_events.json` uses `"stage": "Death"` for dying moments, selected by `Person::causeOfDeath` (exact string, or prefix `Killed by `). It is not an `ih::LifeStage`.
+
+## Signs: `almanacOmens` and `simOmen` (checked)
+
+`rare_events.json` `almanacOmens.omens` lists the sim's omens (`RebirthChoiceConfig::omenPool`
+in `Sim/Public/ItsHistory/Config.h`): the same `id`, `kind` and `param`, in the same order.
+Each has `pastLife` (true exactly for `past_headstone`, `past_record`, `past_story`,
+`home_again`), `simTest`, `almanac` (the Almanac's line, at most 90 chars), `dream`, 2 or 3
+`echoes` on `rules.signs.channels`, `hints`, `clearWhen`, `clear` and `met`. `almanac`, `met`,
+echo and hint text are kept by the town, so they never name reincarnation.
+
+`hints` feeds GPL-05's Signs screen (`FIHSignView::HintText`): `{ "faint": [ {"channel",
+"text"}, ... ], "strong": [ ... ] }`, at least 2 lines in each, channels from
+`rules.signs.channels`, each line at most 110 chars, no tokens. `faint` plays when the
+character is a little way toward the Sign (an oblique nudge), `strong` when close (clearer,
+still in-world); the `met` line is the peak. Hints and echoes play whether or not the
+Almanac has been read; only the `clear` line needs it read. Past-life hints point at the
+place or thing, never at "your old" anything.
+
+Every pool event in `events` carries `simOmen`: `{ "omen": <sim omen id or null>, "relation":
+"none" | "implies" | "related", "note" }`. `implies`: earning the event also meets that sim
+omen. `related`: same theme, doesn't meet it. The sim deals only its omen pool, so every pool
+event's `simStatus` is `needs_sim`. `sim/marrow-falls.config.json` must keep the sim's ids,
+kinds and params.
 
 ## Achievement grant rules (checked)
 

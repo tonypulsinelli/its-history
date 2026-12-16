@@ -30,7 +30,9 @@ copy), unzip them there, and keep the zips too. Write that folder as one line to
 3. **Move and unzip** both from Downloads into `Claude outputs\ItsHistory\ual\` (keep their inner folders as they are). The importer finds the
    files itself: any `.fbx`, `.glb` or `.gltf` whose name contains `UAL1`/`UAL2` (or
    "Animation Library" / "Animation Library 2"). Other people's projects name them
-   `UAL1_Standard.glb` and `UAL2_Standard.glb`; the zips' real layout is **not yet seen**.
+   `UAL1_Standard.glb` and `UAL2_Standard.glb`. Seen on the PC (2026-12-16): each zip holds
+   `Unity\UAL<n>_Standard.fbx` (+`_RM`) and `Unreal-Godot\UAL<n>_Standard.glb` (+`_RM`). The Unity
+   FBX is authored in metres at 0.01, so the importer scales it by 100 (`ITH_UAL_FBX_SCALE`).
 4. **Log it.** Send back the folder listing (every file, with sizes) and the download date, and
    add the date to the `ual` row of `LICENSES.md`.
 
@@ -55,9 +57,11 @@ Take names are matched case-insensitively, after stripping a prefix every take s
 `clips_without_skeleton` is not empty), close the editor, delete the folder
 `Game\Content\ItsHistory\Animation\Source\UAL` on disk, and run the import again.
 
-Formats: `.fbx` is preferred (the legacy FBX importer, proven by the Mixamo run). If the report's
-`proxy_height_cm` warns about scale, or there is no FBX, run again with `ITH_UAL_FORMAT=glb`
-(Quaternius' Unreal export, imported through Interchange; untested here).
+Formats: `.fbx` (default, the legacy FBX importer proven by the Mixamo run, scaled by
+`ITH_UAL_FBX_SCALE`, default 100). Do **not** use `ITH_UAL_FORMAT=glb`: tried on the PC
+2026-12-16, Interchange gives each pack its own skeleton, so UAL2's takes never bind to the
+UAL1 proxy (0 mapped). After a bad run, wipe `Content/ItsHistory/Animation/Source/UAL` on disk
+(editor closed) and `ual_takes_first_run.json`, then run again: the proxy is only imported when missing.
 
 ## Fixing the map after the first run
 
@@ -79,6 +83,7 @@ becomes `AS_IH_<row>__ual`. Role `block` (blocking only) is never renamed: it st
 No death, hit, fight, weapon, spell or zombie takes are mapped; the importer deletes takes whose
 names contain those words anywhere (case-insensitive, so `HitReact` goes too) after listing them
 (check the rest by eye). UAL is never used for deaths, intimacy, private
-moments, or baby/toddler rows the studio keyframes. `loco_crawl` has role `block`: adult UAL crawl
-as blocking only; the studio keyframes the baby body over it (`sources.csv`). A baby/toddler-only
+moments, or baby/toddler rows the studio keyframes. The free packs have no crawl, wave, cheer,
+ground sit, kneeling pickup or counter give (PC import 2026-12-16), so those rows stay on Mixamo or
+in-house keyframes and `loco_crawl` is keyframed outright. A baby/toddler-only
 row may never have a final role (`a`/`b`) unless its notes say blocking.

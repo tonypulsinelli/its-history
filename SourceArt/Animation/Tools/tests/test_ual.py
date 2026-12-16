@@ -63,8 +63,9 @@ fake_src["loco_toddle"] = dict(src["loco_toddle"], fallback="ual")
 check(any("keyframes in-house" in s for s in U.validate_map(bad[5:], fake_src, stages)), "toddler keyframe rows refused")
 
 # Baby/toddler-only rows never get a final role unless the notes say blocking.
+# The free packs have no crawl (PC import 2026-12-16), so the row may be absent.
 crawl = [r for r in rows if r["row"] == "loco_crawl"]
-check(crawl and crawl[0]["role"] == "block", "loco_crawl is blocking only: %s" % crawl)
+check(all(r["role"] == "block" for r in crawl), "loco_crawl is blocking only: %s" % crawl)
 check(U.asset_name_for("loco_crawl", "block") == "AS_UAL_loco_crawl__block", "block asset name")
 for role, notes, flagged in (("a", "seen: adult crawl", True), ("b", "seen: x", True),
                              ("a", "seen: adult crawl as Blocking only", False), ("block", "seen: blocking only", False)):

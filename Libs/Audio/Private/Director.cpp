@@ -124,4 +124,23 @@ int FootstepPicker::next(Surface s) {
   return pick;
 }
 
+SkipAction skipCueAction(const char* cue) {
+  if (!cue) return SkipAction::None;
+  static const struct { const char* name; SkipAction a; } kMap[] = {
+    {"skip.lift", SkipAction::Lift}, {"skip.years", SkipAction::StartYears},
+    {"skip.bell", SkipAction::Bell}, {"skip.title", SkipAction::Title},
+    {"skip.descend", SkipAction::Descend}, {"skip.land", SkipAction::Land},
+    {"skip.loop", SkipAction::Loop},
+  };
+  for (const auto& e : kMap)
+    if (equalsNoCase(cue, e.name)) return e.a;
+  return SkipAction::None;
+}
+
+double bellPitch(int strike) {
+  static const double kPitch[4] = {1.0, 0.97, 1.02, 0.985};
+  const int i = strike < 0 ? 0 : strike % 4;
+  return kPitch[i];
+}
+
 } // namespace iha

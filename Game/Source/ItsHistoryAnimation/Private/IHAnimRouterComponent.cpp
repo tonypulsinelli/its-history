@@ -15,6 +15,7 @@
 
 #include "Lib/IHAnimInclude.h"
 IH_ANIM_BEGIN
+#include "ItsHistoryAnimation/AgeMotion.h"
 #include "ItsHistoryAnimation/Catalog.h"
 #include "ItsHistoryAnimation/Router.h"
 IH_ANIM_END
@@ -38,6 +39,34 @@ EIHAnimHeightBand ToUE(ihanim::HeightBand B)
 }
 FName ToName(const std::string& S) { return S.empty() ? NAME_None : FName(UTF8_TO_TCHAR(S.c_str())); }
 std::string ToStd(FName N) { return N.IsNone() ? std::string() : std::string(TCHAR_TO_UTF8(*N.ToString())); }
+
+ihanim::AgeMotionIn ToLib(const FIHAgeMotion& M)
+{
+	ihanim::AgeMotionIn In;
+	In.walkSpeedScale = M.WalkSpeedScale;
+	In.strideScale = M.StrideScale;
+	In.stoop = M.Stoop;
+	In.armSwing = M.ArmSwing;
+	In.bounce = M.Bounce;
+	In.toddleWobble = M.ToddleWobble;
+	In.idleFidgetPerMin = M.IdleFidgetPerMin;
+	In.canRun = M.bCanRun;
+	In.posture = M.Posture;
+	In.preferCrawl = M.bPreferCrawl;
+	return In;
+}
+
+// The body values the AnimBP reads (everything but speed, gait, bCanRun and bCrawl).
+void CopyBody(const ihanim::AgeGait& G, FIHAnimState& Out)
+{
+	Out.StrideScale = float(G.strideScale);
+	Out.Stoop = float(G.stoop);
+	Out.ArmSwing = float(G.armSwing);
+	Out.Bounce = float(G.bounce);
+	Out.ToddleWobble = float(G.toddleWobble);
+	Out.IdleFidgetPerMin = float(G.idleFidgetPerMin);
+	Out.PlayRateScale = float(G.playRateScale);
+}
 
 ihanim::Stage StageOf(const AIHCharacter& C) { return ihanim::stageForAge(C.GetPersonView().AgeYears); }
 
@@ -114,12 +143,26 @@ void UIHAnimRouterComponent::SetCaneOverride(bool bUseOverride, bool bHasCane)
 	Resolve();
 }
 
+void UIHAnimRouterComponent::SetAgeMotionFull(const FIHAgeMotion& Motion)
+{
+	AgeMotion = Motion;
+	bAgeMotionSet = true;
+	// Body values don't depend on stage or speed: work them out once here, so Resolve
+	// (and the Motion Matching-off path) only copies them.
+	const ihanim::AgeGait Body = ihanim::desiredGait(ihanim::Gait{}, ihanim::Stage::Adult, 1.0, ToLib(Motion), 0.0, false);
+	AgeMotion.WalkSpeedScale = FMath::IsFinite(Motion.WalkSpeedScale) ? FMath::Clamp(Motion.WalkSpeedScale, 0.f, 2.f) : 1.f;
+	AgeBody = FIHAnimState();
+	CopyBody(Body, AgeBody);
+	Resolve();
+}
+
 void UIHAnimRouterComponent::SetAgeMotion(float WalkSpeedScale, float Stoop, float ArmSwing)
 {
-	AgeWalkSpeedScale = FMath::Clamp(WalkSpeedScale, 0.1f, 2.f);
-	AgeStoop = FMath::Clamp(Stoop, 0.f, 1.f);
-	AgeArmSwing = FMath::Clamp(ArmSwing, 0.f, 1.f);
-	Resolve();
+	FIHAgeMotion M;
+	M.WalkSpeedScale = FMath::Clamp(WalkSpeedScale, 0.1f, 2.f);
+	M.Stoop = Stoop;
+	M.ArmSwing = ArmSwing;
+	SetAgeMotionFull(M);
 }
 
 void UIHAnimRouterComponent::Refresh()
@@ -177,9 +220,19 @@ void UIHAnimRouterComponent::Resolve()
 
 	FIHAnimState Next;
 	Next.Stage = ToUE(Stage);
-	Next.WalkSpeedScale = AgeWalkSpeedScale;
-	Next.Stoop = AgeStoop;
-	Next.ArmSwing = AgeArmSwing;
+	Next.WalkSpeedScale = AgeMotion.WalkSpeedScale;
+	Next.StrideScale = AgeBody.StrideScale;
+	// max(ihc::Motion stoop, the look's posture): also right for callers that leave Posture 0.
+	// Posture joins only once age motion is set or MM runs, so the cvar-off path keeps
+	// Stoop exactly as before. (desiredGait also maxes motion.posture: same result.)
+	Next.Stoop = (bAgeMotionSet || bMotionMatchingActive)
+		? FMath::Max(AgeBody.Stoop, Look.bValid && FMath::IsFinite(Look.Posture) ? FMath::Clamp(Look.Posture, 0.f, 1.f) : 0.f)
+		: AgeBody.Stoop;
+	Next.ArmSwing = AgeBody.ArmSwing;
+	Next.Bounce = AgeBody.Bounce;
+	Next.ToddleWobble = AgeBody.ToddleWobble;
+	Next.IdleFidgetPerMin = AgeBody.IdleFidgetPerMin;
+	Next.PlayRateScale = AgeBody.PlayRateScale;
 	Next.bMotionMatching = bMotionMatchingActive;
 	const bool bHero = Person.bIsPlayer || (Partner.IsValid() && Partner->GetPersonView().bIsPlayer);
 	const bool bVisible = !Owner->IsIndoors() && !Owner->IsHidden();
@@ -191,16 +244,26 @@ void UIHAnimRouterComponent::Resolve()
 	const double LegScale = FMath::Clamp(HeightCm / kAdultReferenceHeightCm, 0.3f, 1.3f);
 	if (bMotionMatchingActive)
 	{
-		// Desired top speed (Motion Matching only): what the director asks x the age scale,
-		// capped by the stage's gait.
+		// Desired speed (Motion Matching only), from the director's pace.
 		float Requested = RequestedSpeedCmS;
 		if (Requested < 0.f)
 		{
 			const UCharacterMovementComponent* Move = Owner->GetCharacterMovement();
 			Requested = Move ? Move->MaxWalkSpeed : 0.f;
 		}
-		const ihanim::GaitChoice Top = ihanim::chooseGait(*Cat, Stage, Requested * AgeWalkSpeedScale / 100.0, LegScale, MoodStr, bHasCane);
-		Next.DesiredSpeedCmS = float(Top.cappedSpeed * 100.0);
+		// ANM-05: the director's pace capped at this person's gait (walk_mps x legScale x
+		// WalkSpeedScale; babies crawl or cruise), jog/run only when canRun and gait.csv allow.
+		const ihanim::AgeGait Age = ihanim::desiredGait(*Cat, Stage, LegScale, ToLib(AgeMotion), Requested / 100.0, bHasCane);
+		Next.DesiredSpeedCmS = float(Age.desiredSpeed * 100.0);
+		Next.bCanRun = Age.canJog || Age.canRun;
+		Next.bCrawl = Age.crawl;
+	}
+	else
+	{
+		// Motion Matching off: no desiredGait call, only two flags from a table lookup.
+		const ihanim::Gait& G = Cat->gait(Stage);
+		Next.bCanRun = AgeMotion.bCanRun && !bHasCane && (G.jog > 0.0 || G.run > 0.0);
+		Next.bCrawl = !(AgeMotion.WalkSpeedScale > 0.f) || (Stage == ihanim::Stage::Baby && AgeMotion.bPreferCrawl);
 	}
 
 	ihanim::Resolution R;

@@ -67,7 +67,7 @@
   "file": "SourceArt/Audio/Renders/Ambience/SW_ITH_AMB_Thriving_Night.wav",
   "seconds": 40,
   "channels": 2,
-  "peakDb": -9.83,
+  "peakDb": -9.82,
   "rmsDb": -30,
   "loop": true
  },
@@ -191,10 +191,10 @@
  {
   "id": "MS_Reborn",
   "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_MS_Reborn.wav",
-  "seconds": 6,
+  "seconds": 8.378,
   "channels": 2,
   "peakDb": -3,
-  "rmsDb": -17.56,
+  "rmsDb": -18.89,
   "loop": false
  },
  {
@@ -204,6 +204,42 @@
   "channels": 2,
   "peakDb": -3,
   "rmsDb": -20.31,
+  "loop": false
+ },
+ {
+  "id": "SKIP_Years",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_SKIP_Years.wav",
+  "seconds": 16.455,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -22.72,
+  "loop": false
+ },
+ {
+  "id": "SKIP_Bell",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_SKIP_Bell.wav",
+  "seconds": 3.279,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -18.14,
+  "loop": false
+ },
+ {
+  "id": "SKIP_Title",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_SKIP_Title.wav",
+  "seconds": 4,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -18.15,
+  "loop": false
+ },
+ {
+  "id": "SKIP_Loop",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_SKIP_Loop.wav",
+  "seconds": 14.637,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -20.09,
   "loop": false
  },
  {
