@@ -126,6 +126,15 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
 - `UIHSimSubsystem::SetPaceScale(float)` (0.1..16, log `IH_PACE`) multiplies sim
   time per real second at every speed; Gameplay passes `pacing.normalScale`.
   `GetSecondsPerSimDay()` reports the scaled value; `GetPaceScale()` reads it.
+- Module `ItsHistoryGameplay` is registered in the uproject and both targets; the
+  game module depends on it. `AIHPlayerController` routes keys 1-4 to
+  `UIHGameplaySubsystem::SetPlayerSpeed` (sim speed if the subsystem is missing),
+  key 0 to `ReturnToDirector`, key P to `SetAutopilot` (toggle); `QueueActivity(Id)`
+  is BlueprintCallable for UI's day-plan widget.
+- Dares: when the caller sets `FIHVerbOption::Danger` (0..1), `DoVerb(TakeRisk)` calls
+  `takeRisk(what, danger)`; 0 keeps the plain dare. `FIHVerbOption::Place` is
+  carried for Came Up Laughing and is passed on once the sim's
+  `takeRisk(what, danger, place)` lands.
 
 ### People in the street (NPC life)
 - `IHWhereabouts.h` (ItsHistorySim): `FIHWhereaboutsHooks::Provider` answers
@@ -185,7 +194,7 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
   lives: `bPastLife`, `bRemembersPastSelf`, `bPastLifeHome`, `bEcho`), Ink
   blue `#2F7FD1` (player and ink notebook entries), pencil grey `#8B867C`.
 - Input: Slice's mapping context is priority 0 (camera, click, speed keys
-  Space/1-4, N, Esc). Put UI actions at priority 1 or higher; Enhanced Input
+  Space/1-4, 0, P, N, Esc). Put UI actions at priority 1 or higher; Enhanced Input
   consumes keys at the higher priority.
 - Raw sim access (`GetSimulation()`) links in editor builds because `Sim/`
   marks its API with `IH_API`, which the wrapper defines to

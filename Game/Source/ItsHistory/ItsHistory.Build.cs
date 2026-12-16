@@ -12,7 +12,7 @@ public class ItsHistory : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] {
-			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "ItsHistorySim", "ItsHistoryTown"
+			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "ItsHistorySim", "ItsHistoryTown", "ItsHistoryGameplay"
 		});
 
 		// Packaged builds read the studios' runtime JSON from Content/ItsHistory/Core/Data/<Studio>/
