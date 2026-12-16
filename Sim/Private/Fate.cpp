@@ -18,7 +18,11 @@ void grant(World& w, SoulId s, const std::string& achievement) {
   Soul& soul = w.soul(s);
   if (soul.hasAchievement(achievement)) return;
   soul.achievements.push_back(achievement);
-  w.addFact(FactKind::Achievement, 0.0, "Achievement: " + achievement, {soul.current}, s);
+  // During the time-skip the soul has no body (current == kNone): the fact names
+  // nobody rather than an invalid id (QA-15: such a fact made the save unloadable).
+  std::vector<PersonId> actors;
+  if (soul.current != kNone) actors.push_back(soul.current);
+  w.addFact(FactKind::Achievement, 0.0, "Achievement: " + achievement, actors, s);
   if (w.onAchievement) w.onAchievement(s, achievement);
 }
 

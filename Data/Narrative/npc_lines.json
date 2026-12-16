@@ -1,0 +1,474 @@
+{
+  "schema": "its-history/narrative/npc_lines@1",
+  "credit": "Apoth/TP",
+  "status": "proposal",
+  "notes": "Small spoken-line banks for townsfolk (NPCs, never the player) to say aloud to each other: condolences after a death, congratulations after a wedding, passing greetings, and goodbyes, each with a reply bank. Read by Libs/NPC; every variant is picked with the NPC lib's seeded rng (never rand()), so replays stay identical. Bands are the speaker's feeling toward the listener, from loved to hated: loved ~ affinity >= 0.7 (interactions.json close/partner), liked ~ friend (>= 0.45), neutral ~ acquaintance/stranger, disliked ~ mildly negative, hated ~ enemy (<= -0.4); the exact cut points belong to the NPC lib's tuning. Tokens are from SCHEMA.md only and every bank's notes say what each means there: {other_first} is always the person being spoken to; in condolence banks {name}/{first} and pronouns are the deceased; in wedding banks {name}/{first} are the listener's (or replier's) new spouse. {cause} is never used, so condolences are safe for deaths by suicide. No {job} anywhere. No numeric years. Every reply is chosen independently of the line it answers, so reply lines are written to fit any line of the matching bank (never a reply to one particular line). For a dead child (under 16), condolence banks use byBandChild.",
+  "banks": {
+    "condolence": {
+      "notes": "Said by a townsperson to someone who has just lost a person. Band = the speaker's feeling toward the listener. Tokens: {other_first} = the listener (the bereaved); {name} = the deceased's full name; {first} = the deceased's first name; {he_she}/{him_her}/{his_her}/{He_She} = the deceased's pronouns. {cause} is deliberately never used, so these lines are safe for every DeathKind including suicide. Use byBandChild instead of byBand when the deceased was under 16: those lines are age-neutral and never mention work, the Courier, fixing things, or who the deceased was as a grown-up. Hated-band child lines drop the feud.",
+      "tokens": [
+        "other_first",
+        "name",
+        "first",
+        "he_she",
+        "him_her",
+        "his_her",
+        "He_She"
+      ],
+      "byBand": {
+        "loved": [
+          "Oh, {other_first}. Come here. You don't have to say anything.",
+          "I brought a casserole. It's bad. Eat it anyway, I'm staying till you do.",
+          "{first} would hate all this fuss. So let's fuss. {He_She} can't stop us now.",
+          "I keep turning to tell {first} something. I can't imagine what it's like for you.",
+          "Call me at three in the morning. I mean it. I'll pick up on the first ring.",
+          "Whatever you need. Groceries, the lawn, somebody to yell at. I'm here.",
+          "I loved {him_her} too, you know. Not like you did. But I did."
+        ],
+        "liked": [
+          "I'm so sorry about {first}. {He_She} was one of the good ones.",
+          "{other_first}, I heard. If you need anything, I'm on the phone list at St. Agnes.",
+          "{first} once fixed my porch step and wouldn't take a dime. I still think about that.",
+          "I'm sorry. The whole town feels a little quieter today.",
+          "Lucky's put {his_her} coffee mug behind the counter. Thought you'd want to know.",
+          "There's no right thing to say, so I'm just going to stand here a minute, if that's okay."
+        ],
+        "neutral": [
+          "Sorry for your loss.",
+          "I read about {name} in the Courier. My condolences.",
+          "I didn't know {first} well, but {he_she} always waved. Sorry, {other_first}.",
+          "Terrible news. You holding up?",
+          "My sympathies to the family. Is the service at St. Agnes?",
+          "I'm sorry. I'll sign the book at the funeral home."
+        ],
+        "disliked": [
+          "Sorry about {first}. Really. Even we can agree on that.",
+          "I'm not here to fight, {other_first}. I'm sorry. That's all.",
+          "{first} was always decent to me, which is more than I can say for some.",
+          "My condolences. I'll keep it short. You've got enough people talking at you.",
+          "Sorry for your loss. I sent flowers. The cheap ones, but I sent them.",
+          "Look, whatever's between us can wait. {first} deserved better than this year."
+        ],
+        "hated": [
+          "Sorry about {first}. {He_She} was the only one in your house I could stand.",
+          "My condolences. Funny, the good ones always go first. Take care of yourself, {other_first}.",
+          "I'll be at the funeral. For {first}. Don't save me a seat.",
+          "{name}. Hell of a person. Wonder where {he_she} went wrong with the family.",
+          "I'm sorry for your loss. I'm sure you'll find someone else to blame for things now.",
+          "Condolences. And no, I won't be bringing a casserole."
+        ]
+      },
+      "byBandChild": {
+        "loved": [
+          "Oh, {other_first}. Come here. I've got you.",
+          "I'm not going anywhere. I'll sleep on the couch. Don't argue.",
+          "There's nothing to say. I'm just going to sit with you.",
+          "Whatever needs doing, I'll do it. You don't have to think about any of it."
+        ],
+        "liked": [
+          "I'm so sorry, {other_first}. I don't have words.",
+          "We're all thinking of you. If there's anything at all, call.",
+          "I'm so sorry. I dropped some food on the porch. Don't worry about the dishes.",
+          "I'm sorry. I won't keep you. I just wanted you to know we care."
+        ],
+        "neutral": [
+          "I'm so sorry for your loss.",
+          "I heard. I'm so sorry.",
+          "My deepest sympathies to your family.",
+          "I'm sorry. Truly."
+        ],
+        "disliked": [
+          "I'm sorry, {other_first}. Whatever else, I'm sorry.",
+          "None of the rest matters today. I'm sorry.",
+          "I'm so sorry. I'll keep out of your way.",
+          "I'm sorry. Nobody should go through this."
+        ],
+        "hated": [
+          "I'm sorry. I mean it. Not even I would wish this on you.",
+          "Whatever's between us, not today. I'm sorry.",
+          "I'm sorry for your loss.",
+          "I'll stay away. But I'm sorry."
+        ]
+      }
+    },
+    "condolenceReply": {
+      "notes": "The bereaved answering a condolence. Band = the replier's feeling toward the condoler. Tokens: {other_first} = the condoler (the person being answered); {name} = the deceased's full name; {first} = the deceased's first name; {he_she}/{him_her}/{his_her}/{He_She} = the deceased's pronouns. No {cause}. byBandChild pairs with condolence.byBandChild (deceased under 16).",
+      "tokens": [
+        "other_first",
+        "name",
+        "first",
+        "he_she",
+        "him_her",
+        "his_her",
+        "He_She"
+      ],
+      "byBand": {
+        "loved": [
+          "Don't let go yet. Just a minute more.",
+          "Stay a while. You don't have to talk. Just stay.",
+          "{first} always said you'd be the one to show up first. {He_She} was right.",
+          "I keep setting out two cups. Stay and drink the other one.",
+          "I'll call. Probably at three in the morning. You asked for it.",
+          "Thank you, {other_first}. I don't know what I'd do without you. Don't test it."
+        ],
+        "liked": [
+          "Thank you. {He_She} liked you, you know.",
+          "That's kind. Really. People have been so kind.",
+          "Thanks, {other_first}. It hasn't really landed yet.",
+          "Thank you. Come to the service, if you can. {first} would want a full room.",
+          "I appreciate it. Everybody keeps saying that, but I do.",
+          "Thanks. I'm okay. I'm not, but I'm standing, which is a start."
+        ],
+        "neutral": [
+          "Thank you.",
+          "Thanks. The service is at St. Agnes, if you want to come.",
+          "That's kind of you to say.",
+          "Appreciate it. One day at a time, I guess.",
+          "Thanks. I'll tell the family you asked.",
+          "Thank you. {first} would've liked that you stopped."
+        ],
+        "disliked": [
+          "Thanks. I'll take it.",
+          "That's decent of you. Let's leave it there.",
+          "Thank you. {first} never held a grudge. I'm trying to learn.",
+          "Noted. Thank you.",
+          "Appreciated. Today, anyway.",
+          "Thanks. We can go back to not talking tomorrow."
+        ],
+        "hated": [
+          "Thank you. You can go now.",
+          "Thanks for coming. I didn't think you would.",
+          "Save it for the guestbook, {other_first}.",
+          "Don't. Not today.",
+          "If you're here to make sure, {he_she}'s gone. You can leave.",
+          "Bluffside's got a fine view. You're welcome to it. From a distance."
+        ]
+      },
+      "byBandChild": {
+        "loved": [
+          "Don't let go yet.",
+          "Stay. Please.",
+          "Thank you. I can't. Just stay.",
+          "I know. I know."
+        ],
+        "liked": [
+          "Thank you. It means a lot.",
+          "Thank you. I can't talk yet.",
+          "Thanks. We're... thanks.",
+          "Thank you for coming."
+        ],
+        "neutral": [
+          "Thank you.",
+          "Thank you. That's kind.",
+          "Thanks.",
+          "Thank you for saying so."
+        ],
+        "disliked": [
+          "Thank you.",
+          "I appreciate it.",
+          "Thanks. Really.",
+          "Thank you for that."
+        ],
+        "hated": [
+          "Thank you.",
+          "Okay.",
+          "I heard you.",
+          "Not today. But thank you."
+        ]
+      }
+    },
+    "weddingCongrats": {
+      "notes": "Said to someone who just got married. Band = the speaker's feeling toward the listener. Tokens: {other_first} = the listener, the newlywed; {first} = the listener's new spouse's first name; {name} = the new spouse's full name. No pronouns (they would be the spouse's and read ambiguously).",
+      "tokens": [
+        "other_first",
+        "first",
+        "name"
+      ],
+      "byBand": {
+        "loved": [
+          "{other_first}! You did it! I cried at the ceremony and I'll deny it.",
+          "You two. Finally. I had money on this, and I won.",
+          "{first} is lucky and I told {first} so. Twice. With a finger point.",
+          "I'm so happy I could punch somebody. Come here.",
+          "You looked like you'd swallowed the sun up there. Don't ever stop.",
+          "If {first} ever does you wrong, I know where the quarry is. Kidding. Mostly. Congratulations!"
+        ],
+        "liked": [
+          "Congratulations, {other_first}! Great wedding. Best cake this side of the river.",
+          "You and {first}. I always thought so.",
+          "Congrats! The Courier's going to give you half a page, I bet.",
+          "Happy for you. Really. Save me some of that cake.",
+          "Mr. and Mrs., Mr. and Mr., Mrs. and Mrs., whatever it is, it suits you.",
+          "Congratulations! May your water heater never die in January."
+        ],
+        "neutral": [
+          "Congratulations on the wedding.",
+          "Heard you married {name}. Congrats.",
+          "Congrats. Saw the cans on the back of the car on Main.",
+          "Congratulations. Lovely day for it.",
+          "Nice to see some good news in the Courier for once. Congrats.",
+          "Congratulations. Married life. Good luck with that. I mean that nicely."
+        ],
+        "disliked": [
+          "Congratulations. I'm sure {first} knows what {first} signed up for.",
+          "Congrats. Didn't get an invitation, but I'm sure that was the post office.",
+          "Well. Congratulations. I give it a good long while.",
+          "Congrats, {other_first}. Hope it takes.",
+          "Congratulations. That's a brave thing {first} did.",
+          "Nice wedding, I hear. From people who were invited."
+        ],
+        "hated": [
+          "Congratulations. Poor {first}.",
+          "Married. Huh. I'll start a pool at the Undertow.",
+          "Congrats, {other_first}. I hear annulments are quick these days.",
+          "I hear {first} said yes. Somebody should check on {first}.",
+          "Lovely. Now there are two of you.",
+          "Congratulations. I'll send a gift. Something from the Big Dipper's discount bin."
+        ]
+      }
+    },
+    "weddingCongratsReply": {
+      "notes": "The newlywed answering congratulations. Band = the replier's feeling toward the congratulator. Tokens: {other_first} = the congratulator (the person being answered); {first} = the replier's new spouse's first name; {name} = the new spouse's full name.",
+      "tokens": [
+        "other_first",
+        "first",
+        "name"
+      ],
+      "byBand": {
+        "loved": [
+          "I saw you crying. Everybody saw you crying. I love you for it.",
+          "Come by Lucky's this week. Dinner's on us. Well, on {first}.",
+          "{first} adores you. Says you're the scary friend. Take it as a compliment.",
+          "Stop, you'll make me start again. I just got my face fixed.",
+          "None of it would've happened without you. Mostly the parts where you shoved me.",
+          "Thank you, {other_first}. You're stuck with both of us now."
+        ],
+        "liked": [
+          "Thank you! The cake was from Lucky's, don't tell anyone.",
+          "Thanks, {other_first}. Still can't believe it.",
+          "Thank you! {first} says hi. {first} also says take some leftovers, please.",
+          "Thanks! We're still floating a bit.",
+          "Thank you! We'll have you over once we find the plates.",
+          "Thanks. Married a whole week and nobody's left yet."
+        ],
+        "neutral": [
+          "Thank you.",
+          "Thanks. It was a good day.",
+          "Appreciate it.",
+          "Thanks. It was a long day, but a good one.",
+          "Thank you. We're very happy.",
+          "Thanks. Still getting used to the ring."
+        ],
+        "disliked": [
+          "Thanks. I think.",
+          "Sure. Thanks.",
+          "{first} and I are doing just fine, thank you.",
+          "Thanks for the vote of confidence.",
+          "We're happy. That's all you need to know.",
+          "Appreciate it. Mostly."
+        ],
+        "hated": [
+          "Don't hold your breath. Actually, do.",
+          "Keep your opinions. We'll keep each other.",
+          "{first} is fine. {first} is better than fine. Unlike some of us.",
+          "If you sent a gift, I'm regifting it.",
+          "We'll be happy forever, just to spite you.",
+          "Thanks, {other_first}. You weren't missed."
+        ]
+      }
+    },
+    "greeting": {
+      "notes": "A passing hello. Band = the speaker's feeling toward the listener. Tokens: {other_first} = the listener. Never {job} (the NPC lib may not know the listener's workplace). byTimeOfDay and bySeason take no tokens except {other_first}; the reader may mix one byBand pick with an occasional time or season pick.",
+      "tokens": [
+        "other_first"
+      ],
+      "byBand": {
+        "loved": [
+          "{other_first}! There you are. My day just got better.",
+          "Hey, you. Come here, I've got nothing to tell you and I want to tell you all of it.",
+          "Look who it is. My favorite person in this whole sorry town.",
+          "{other_first}! I was just thinking about you. Nothing happened. I just was.",
+          "Hey! Walk with me. I'll buy the bad coffee."
+        ],
+        "liked": [
+          "Hey, {other_first}! Good to see you.",
+          "Well, look who's out and about.",
+          "Morning, or whatever it is. How are you?",
+          "{other_first}! You hear about the pothole on Main? Still there.",
+          "Hey there. You look good. Suspiciously good.",
+          "Hi, {other_first}. Got a minute? No? Next time."
+        ],
+        "neutral": [
+          "Hi.",
+          "Hey.",
+          "How's it going?",
+          "Afternoon. Or close enough.",
+          "Hi there.",
+          "Hey. Weather, huh?"
+        ],
+        "disliked": [
+          "Oh. Hi.",
+          "{other_first}.",
+          "Hey. You're out.",
+          "Didn't see you there. I was trying not to.",
+          "Hi. Don't stop on my account.",
+          "Huh. You."
+        ],
+        "hated": [
+          "{other_first}.",
+          "Lovely day. For some.",
+          "Still in town, then.",
+          "Oh good. You.",
+          "Keep walking.",
+          "Look what the river dragged up."
+        ]
+      },
+      "byTimeOfDay": {
+        "morning": [
+          "Morning. Lucky's coffee hasn't killed me yet.",
+          "Morning, {other_first}. Too early for faces.",
+          "Early bird, huh? The worm's welcome to it.",
+          "Morning. Town Hall says it's eleven minutes earlier than it is.",
+          "Morning. You hear the dogs on Mill Road last night?"
+        ],
+        "afternoon": [
+          "Afternoon. Was that the mill whistle or my stomach?",
+          "Afternoon, {other_first}. Half the day gone and nothing to show.",
+          "Hey. Hot one. Or cold one. One of those.",
+          "Afternoon. You on lunch or just pretending?",
+          "Afternoon. The Courier's out, if you want to see who died."
+        ],
+        "evening": [
+          "Evening, {other_first}. Heading to the Undertow?",
+          "Evening. Streetlights are on, so the kids should be home. Should be.",
+          "Evening. That neon at the Big Dipper's flickering again.",
+          "Hey. Long day? Me too. Don't tell me about it.",
+          "Evening. Smells like somebody's grilling on Oak Avenue."
+        ],
+        "night": [
+          "Little late to be out, isn't it?",
+          "Night owl, huh? Me too. Don't tell anyone.",
+          "Evening. Or morning. I've lost track.",
+          "Careful on the Iron Bridge in the dark. Honk anyway.",
+          "Can't sleep either? The Falls are loud tonight."
+        ]
+      },
+      "bySeason": {
+        "spring": [
+          "Smell that? Mud. Spring in Marrow Falls.",
+          "River's high. Mill Road folks are moving the sofa upstairs again.",
+          "Spring at last. The cemetery crew's out mowing, so somebody paid the bill.",
+          "First warm day and the whole town's on Founders' Green pretending it isn't cold.",
+          "Allergies. Don't ask. Hi."
+        ],
+        "summer": [
+          "Hot enough for you? Don't answer that.",
+          "Drive-in's running Friday. If somebody remembers.",
+          "Stay out of Quarry Lake, would you? I'm serious this time.",
+          "Hey. You smell like sunscreen and bad decisions. Summer, huh?",
+          "Too hot to talk. Hi. Bye. Kidding. Hi."
+        ],
+        "autumn": [
+          "Leaves are coming down on Elm. Beautiful and somebody else's problem.",
+          "Football Friday. Go Pikes. God help them.",
+          "Getting chilly. Smells like woodsmoke and homework.",
+          "Fall already. Where did the summer go? The Undertow, mostly.",
+          "Pumpkin everything at the Big Dipper. Even the jerky."
+        ],
+        "winter": [
+          "Cold enough to freeze the Falls. Almost. Never quite.",
+          "Watch Church Lane, it's a sled run again.",
+          "Hi. Can't feel my face. Assume I'm smiling.",
+          "Snow again. Plow's coming. Allegedly.",
+          "Stay warm. Pipes on Mill Road are already bursting, I hear."
+        ]
+      }
+    },
+    "greetingReply": {
+      "notes": "Answering a greeting. Band = the replier's feeling toward the greeter. Tokens: {other_first} = the greeter (the person being answered).",
+      "tokens": [
+        "other_first"
+      ],
+      "byBand": {
+        "loved": [
+          "{other_first}! Yes. Walk. Talk. Everything.",
+          "There you are. I was saving up complaints for you.",
+          "Hey, you. Best thing I've seen all day, and I saw a dog in a raincoat.",
+          "My day just got better too. Don't let it go to your head.",
+          "Got a minute? I've got a story you won't believe."
+        ],
+        "liked": [
+          "Hey, {other_first}! Good to see you too.",
+          "Hanging in there. You?",
+          "Good, actually. Suspiciously good.",
+          "Hi! Can't stop, but hi.",
+          "Same old, same old. Good to see you, though."
+        ],
+        "neutral": [
+          "Hi.",
+          "Hey.",
+          "Not bad. You?",
+          "Can't complain. I could, but I won't.",
+          "Hey. Yeah. Weather."
+        ],
+        "disliked": [
+          "Hi.",
+          "Mm-hm.",
+          "{other_first}.",
+          "Yep. I'm out.",
+          "Wasn't planning to stop."
+        ],
+        "hated": [
+          "{other_first}.",
+          "Don't.",
+          "Still here. Disappointed?",
+          "Keep walking, {other_first}.",
+          "Not today."
+        ]
+      }
+    },
+    "farewell": {
+      "notes": "Saying goodbye at the end of a chat or a passing. Band = the speaker's feeling toward the listener. Tokens: {other_first} = the listener.",
+      "tokens": [
+        "other_first"
+      ],
+      "byBand": {
+        "loved": [
+          "Love you. Call me. Not too late. Okay, any time.",
+          "Get home safe, {other_first}. Text me when you're in.",
+          "Same time tomorrow. Don't you dare be late.",
+          "Go on. I'll miss you in about four seconds.",
+          "Bye, you. Take care of yourself, since you won't let me."
+        ],
+        "liked": [
+          "Take care, {other_first}!",
+          "See you around. Say hi to everybody.",
+          "Good seeing you. Let's do Lucky's sometime.",
+          "Catch you later. Don't do anything I'd do.",
+          "Bye now. Watch the pothole."
+        ],
+        "neutral": [
+          "See you.",
+          "Take care.",
+          "Bye now.",
+          "Have a good one.",
+          "Later."
+        ],
+        "disliked": [
+          "Right. Bye.",
+          "Okay then.",
+          "Don't let me keep you.",
+          "See you. Not soon, hopefully.",
+          "That's enough of that."
+        ],
+        "hated": [
+          "Don't come back.",
+          "Don't hurry back. Or at all.",
+          "Go on. Somebody's waiting to be disappointed by you.",
+          "Bye, {other_first}. Drive like you drive.",
+          "Hope the road's kind to you. It won't be."
+        ]
+      }
+    }
+  }
+}
