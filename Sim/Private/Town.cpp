@@ -31,6 +31,8 @@ void leaveHousehold(World& w, PersonId pid) {
     }
     w.treasury += h.wealth * 0.5; // unclaimed estates go to the town
     h.wealth = 0;
+    for (auto& b : w.buildings) // lots it owned go back to the town
+      if (b.owner == h.id) b.owner = kNone;
     // A house a will left to the first child born in it stays in the family.
     if (home != kNone && w.rebirth.active && w.rebirth.heirHouse == home) keepHeirHouseInFamily(w, w.rebirth.previous, home);
   }
@@ -38,6 +40,11 @@ void leaveHousehold(World& w, PersonId pid) {
 
 void joinHousehold(World& w, PersonId pid, HouseholdId hh) {
   if (w.person(pid).household == hh) return;
+  // Lots the player bought follow them to their new household (only the player buys).
+  const HouseholdId old = w.person(pid).household;
+  if (old != kNone && w.person(pid).soul != kNone)
+    for (auto& b : w.buildings)
+      if (b.owner == old) b.owner = hh;
   leaveHousehold(w, pid);
   w.person(pid).household = hh;
   w.household(hh).members.push_back(pid);
@@ -62,7 +69,7 @@ HouseholdId newHouseholdFor(World& w, PersonId pid, const std::string& familyNam
 BuildingId findFreeHouse(World& w) {
   BuildingId best = kNone;
   for (const auto& b : w.buildings) {
-    if (b.kind != BuildingKind::House || b.occupant != kNone || !habitable(w, b)) continue;
+    if (b.kind != BuildingKind::House || b.occupant != kNone || b.owner != kNone || !habitable(w, b)) continue;
     if (best == kNone || b.condition > w.building(best).condition) best = b.id;
   }
   return best;
@@ -438,7 +445,7 @@ static void jobMarket(World& w) {
 static BuildingId buildOrRebuildHouse(World& w) {
   const auto& ec = w.cfg.economy;
   for (auto& b : w.buildings) {
-    if (b.kind != BuildingKind::House || b.occupant != kNone || habitable(w, b)) continue;
+    if (b.kind != BuildingKind::House || b.occupant != kNone || b.owner != kNone || habitable(w, b)) continue;
     if (w.treasury < ec.rebuildHouseCost) return kNone;
     w.treasury -= ec.rebuildHouseCost;
     const BuildingStage before = stageOf(w, b);
