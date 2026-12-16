@@ -43,9 +43,9 @@ private:
 	UFUNCTION() void HandlePieceChosen(const FString& PieceId);
 	FIhHouseKitQuote HandleHouseKit(int32 Rooms, int32 Storeys, bool bBuild);
 	void HandleScreenDeactivated();
-	// A frame after deactivation: still in its layer = only covered (Notebook,
-	// wheel on the same stack), keep building; gone = closed, leave build mode.
-	void CheckScreenClosed(TWeakObjectPtr<UIhBuildBuyScreen> Screen);
+	// Deactivated but still listed under a newer widget on its stack (covered).
+	bool IsCovered(const UIhBuildBuyScreen* Screen) const;
+	// In any layer's widget list at all (covered, or closing mid-transition).
 	bool IsInAnyLayer(const UIhBuildBuyScreen* Screen) const;
 
 	void BindScreen(UIhBuildBuyScreen* Screen);

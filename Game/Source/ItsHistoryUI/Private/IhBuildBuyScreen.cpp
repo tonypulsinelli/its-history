@@ -362,7 +362,7 @@ void UIhBuildBuyScreen::ApplyBuildVerdictToTag()
 	{
 		return;
 	}
-	if (bHoverPermitPending)
+	if (bHoverPermitPending && HoverRefusal == FName(TEXT("NeedsPermit")))
 	{
 		ShownTag.bOk = false;
 		ShownTag.bNeedsPermitFirst = true;

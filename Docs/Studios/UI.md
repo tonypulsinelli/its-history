@@ -735,7 +735,7 @@ studio's `UIHBuildSubsystem`, as Docs/Studios/build.md "How UI binds" asks:
 | `OnPlanChanged(Id)` (the building in build mode) | `GetBuildContext` -> `SetBuildKnowledge(soul)` + `SetBuildContext` |
 | `OnBuildCursorChanged(Action, Verdict)` | `SetHoveredDemolish(PieceUid)` when `bDemolish`; empty `Piece` -> `ClearHovered`; else `SetHoveredPlacement(Piece, X, Y, Floor, Rot)` with Rot = side (N/E/S/W 0..3) for edge pieces, else `Rotation` |
 | `SetToolFromUI(PieceId)` | the screen's `OnPieceChosen` |
-| `EndBuildMode()` | the player closes the screen (Esc, Close). Being covered by another screen on the same layer (Notebook, People, the wheel) is not closing: a frame later the bridge checks the screen left its stack |
+| `EndBuildMode()` | the player closes the screen (Esc, Close). Being covered by another screen on the same layer (Notebook, People, the wheel) is not closing: the bridge sees a newer widget above it in its stack |
 | the cursor's `Verdict` | `SetHoveredBuildVerdict`: Build has the last word on the tag (a permit filed and waiting, or granted) |
 | `CheckHouseKit` / `BuildHouseKit` | the house card, below |
 
@@ -747,7 +747,7 @@ or upper room; remnants don't count) a card at top centre offers a starter
 house. It has rooms and storeys steppers that stop at what the kit can
 really build on this lot (`houseKitLimits`: storeys by the lot kind's
 `max_storeys_*`, rooms by coverage and the depth behind the setback, never
-more than 8), so the price and the permit are for the house shown, and the price and days, the permit, and one button. Words come
+more than 8), so the price and the permit are for the house shown. Below them: the price and days, the permit, a reason and one button. Words come
 from `Libs/UI` `HouseKit` (tests `ui_housekit_*`).
 
 | Build's verdict | Button | Note |
@@ -761,7 +761,7 @@ The screen knows nothing about Build's types: the bridge binds
 `UIhBuildBuyScreen::HouseKitHandler` and copies `FIHBuildVerdict` into
 `FIhHouseKitQuote`. Optional bindings: `HouseKitCard`,
 `HouseKitRoomsText`, `HouseKitStoreysText`, `HouseKitPriceText`,
-`HouseKitPermitText`, `HouseKitReasonText` (red, or amber for the permit),
+`HouseKitPermitText`, `HouseKitReasonText` (in the code layout red, or amber for the permit),
 `HouseKitButton`; Blueprint event `OnHouseKitUpdated` and callable
 `StepKitRooms`, `StepKitStoreys`, `BuildHouseFromCard`. Not yet: buying the lot (`BuyLot`) and moving in
 (`MoveIn`), and naming builders the character knows (`SetBuildKnowledge`

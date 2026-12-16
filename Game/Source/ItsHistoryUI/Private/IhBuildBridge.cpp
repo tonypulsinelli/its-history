@@ -1,7 +1,6 @@
 #include "IhBuildBridge.h"
 
 #include "CommonActivatableWidget.h"
-#include "Containers/Ticker.h"
 #include "IHBuildSubsystem.h"
 #include "IhPrimaryLayout.h"
 #include "IhUISubsystem.h"
@@ -151,34 +150,19 @@ FIhHouseKitQuote UIhBuildBridge::HandleHouseKit(int32 Rooms, int32 Storeys, bool
 
 void UIhBuildBridge::HandleScreenDeactivated()
 {
-	if (bClosingFromBuild)
+	UIhBuildBuyScreen* S = BoundScreen.Get();
+	if (bClosingFromBuild || !S)
 	{
 		return; // HandleModeChanged(-1) is closing it and has unbound already
 	}
 	// CommonUI also deactivates a screen that another screen on the same stack
-	// covers. Decide next frame, once a closing screen has left its stack.
-	TWeakObjectPtr<UIhBuildBuyScreen> Screen = BoundScreen;
-	TWeakObjectPtr<UIhBuildBridge> WeakThis(this);
-	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakThis, Screen](float) -> bool
+	// covers (Notebook, People, the wheel): then it is still listed with a newer
+	// widget above it, and it comes back bound when that one closes. A closing
+	// screen is the last in its list (the switcher removes it only after its
+	// transition) or already gone from it.
+	if (IsCovered(S))
 	{
-		if (UIhBuildBridge* Self = WeakThis.Get())
-		{
-			Self->CheckScreenClosed(Screen);
-		}
-		return false; // once
-	}));
-}
-
-void UIhBuildBridge::CheckScreenClosed(TWeakObjectPtr<UIhBuildBuyScreen> Screen)
-{
-	UIhBuildBuyScreen* S = Screen.Get();
-	if (!S || BoundScreen.Get() != S)
-	{
-		return; // rebound or unbound meanwhile
-	}
-	if (S->IsActivated() || IsInAnyLayer(S))
-	{
-		return; // only covered: it comes back bound when the other screen closes
+		return;
 	}
 	// The player closed the panels: leave build mode too.
 	UnbindScreen();
@@ -187,6 +171,32 @@ void UIhBuildBridge::CheckScreenClosed(TWeakObjectPtr<UIhBuildBuyScreen> Screen)
 		TGuardValue<bool> Guard(bClosingFromBuild, true);
 		Build->EndBuildMode();
 	}
+}
+
+bool UIhBuildBridge::IsCovered(const UIhBuildBuyScreen* Screen) const
+{
+	const UIhUISubsystem* UI = Owner.Get();
+	const UIhPrimaryLayout* Layout = UI ? UI->GetPrimaryLayout() : nullptr;
+	if (!Layout || !Screen)
+	{
+		return false;
+	}
+	UCommonActivatableWidget* AsWidget = const_cast<UIhBuildBuyScreen*>(Screen);
+	for (EIhUILayer L : { EIhUILayer::Game, EIhUILayer::GameMenu, EIhUILayer::Menu, EIhUILayer::Modal })
+	{
+		const UCommonActivatableWidgetStack* Stack = Layout->GetLayer(L);
+		if (!Stack)
+		{
+			continue;
+		}
+		const TArray<UCommonActivatableWidget*> List = Stack->GetWidgetList();
+		const int32 Index = List.Find(AsWidget);
+		if (Index != INDEX_NONE)
+		{
+			return Index < List.Num() - 1;
+		}
+	}
+	return false;
 }
 
 bool UIhBuildBridge::IsInAnyLayer(const UIhBuildBuyScreen* Screen) const
