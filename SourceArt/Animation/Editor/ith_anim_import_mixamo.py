@@ -1,0 +1,309 @@
+"""ith_anim_import_mixamo -- import the Mixamo clips listed in
+Data/Animation/mixamo_downloads.csv, and build the IK Rig and IK Retargeter
+that carry them onto the MetaHuman body.
+
+It's History, a game by Apoth/TP. Animation studio.
+*** UNTESTED IN UE until the PC runner logs a pass.
+
+Inputs: the FBX files named in the CSV's `file` column, in the folder given by
+$ITH_MIXAMO_DIR, else the first line of <ITH_RUNNER_OUT>/Animation/mixamo_dir.txt,
+else Game/Saved/ITH/Animation/mixamo_dir.txt. `mixamo_ybot.fbx` (Y Bot, With
+Skin) must be there first: it becomes the proxy skeleton every clip uses.
+
+Output, all under /Game/ItsHistory/Animation/Source/Mixamo:
+  SK_IH_MixamoProxy (+ its skeleton), AS_MX_<row>__<role> per clip,
+  IK_IH_Mixamo (auto retarget chains + full-body IK on the proxy),
+  RTG_IH_Mixamo_to_MetaHuman (source IK_IH_Mixamo, target = the MetaHuman IK Rig
+  named by $ITH_MH_IKRIG, else the first IK Rig whose name contains "metahuman").
+Existing assets are kept; only missing ones are made. Report: migrate-style JSON
+at logs\\Animation\\mixamo_import.json, listing files missing, imported, and any
+API call this engine lacked.
+
+UE 5.8 imports FBX through Interchange by default, which ignores FbxImportUI.
+This script turns the legacy FBX importer on for its own run
+(Interchange.FeatureFlags.Import.FBX 0) and restores it afterwards.
+
+Licence: Mixamo, royalty-free for commercial games (SourceArt/Animation/LICENSES.md).
+Only rows in the CSV are imported: never death, fall, fight or weapon clips.
+"""
+from __future__ import annotations
+
+import csv
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+
+import ith_anim_common as C  # noqa: E402
+
+unreal = C.unreal
+
+DEST = C.CONTENT_ROOT + "/Source/Mixamo"
+PROXY_FILE = "mixamo_ybot.fbx"
+PROXY_NAME = "SK_IH_MixamoProxy"
+RIG_NAME = "IK_IH_Mixamo"
+RTG_NAME = "RTG_IH_Mixamo_to_MetaHuman"
+CSV_PATH = os.path.join(C.DATA_DIR, "mixamo_downloads.csv")
+
+# Words that must never appear in a clip we import (content rules, ANIMATION.md 12.1).
+BANNED_WORDS = ("dying", "death", "dead", "dies", "die", "kill", "killed", "fall", "falling", "knocked", "knockout",
+                "injured", "hit", "faint", "collapse", "drunk", "slap", "boxing", "brawl", "blood", "knife", "shot",
+                "grenade", "stabbed", "seductive", "pole", "rude", "middle", "finger", "fight", "punch", "kick", "gun", "rifle", "pistol",
+                "sword", "stab", "shoot", "zombie", "twerk", "strip", "sexy")
+
+
+# Exact phrases that name a banned word only to rule it out.
+ALLOWED_PHRASES = ("no fall", "no obscene gestures")
+
+
+# ---- Pure helpers (unit-tested offline) --------------------------------------
+
+def load_downloads(path=CSV_PATH):
+    with open(path, newline="", encoding="utf-8") as f:
+        return list(csv.DictReader(f))
+
+
+def validate_downloads(rows, known_rows):
+    """Problems with the download list (empty = fine)."""
+    out, files = [], set()
+    if not rows or rows[0].get("file") != PROXY_FILE:
+        out.append("first line must be the proxy %s" % PROXY_FILE)
+    for r in rows:
+        f = r.get("file", "")
+        if f in files:
+            out.append("duplicate file %s" % f)
+        files.add(f)
+        if r.get("row") != "_proxy":
+            if r.get("row") not in known_rows:
+                out.append("unknown row %s" % r.get("row"))
+            if f != "%s__%s.fbx" % (r.get("row"), r.get("role")):
+                out.append("file %s should be <row>__<role>.fbx" % f)
+        bad = banned_word(" ".join([r.get("search", ""), r.get("alt_search", ""), r.get("picked_clip", "")]))
+        if bad:
+            out.append("%s: '%s' is not allowed (content rules)" % (f, bad))
+    return out
+
+
+def banned_word(text: str) -> str:
+    """First banned word in `text` that isn't negated ("Push (no fall)" is fine); "" if none."""
+    low = text.lower()
+    for phrase in ALLOWED_PHRASES:
+        low = low.replace(phrase, " ")
+    for w in re.findall(r"[a-z]+", low):
+        if w in BANNED_WORDS:
+            return w
+    return ""
+
+
+def asset_name_for(file_name: str) -> str:
+    """social_hug__a.fbx -> AS_MX_social_hug__a"""
+    base = os.path.splitext(os.path.basename(file_name))[0]
+    return "AS_MX_" + base
+
+
+def mixamo_dir():
+    env = os.environ.get("ITH_MIXAMO_DIR", "").strip().strip('"')
+    if env:
+        return env
+    cands = []
+    extra = os.environ.get("ITH_RUNNER_OUT")
+    if extra:
+        cands.append(os.path.join(extra, "Animation", "mixamo_dir.txt"))
+    cands.append(os.path.join(C.SAVED_DIR, "mixamo_dir.txt"))
+    for p in cands:
+        try:
+            with open(p, "r", encoding="utf-8-sig") as f:
+                line = f.readline().strip().strip('"')
+            if line:
+                return line
+        except OSError:
+            pass
+    return ""
+
+
+# ---- Editor ---------------------------------------------------------------------
+
+def _cvar(cmd: str):
+    unreal.SystemLibrary.execute_console_command(None, cmd)
+
+
+def _import(fbx_path: str, name: str, skeleton=None):
+    ui = unreal.FbxImportUI()
+    ui.set_editor_property("automated_import_should_detect_type", False)
+    if skeleton is None:  # the proxy: mesh + skeleton, no animation
+        ui.set_editor_property("import_mesh", True)
+        ui.set_editor_property("import_as_skeletal", True)
+        ui.set_editor_property("import_animations", False)
+        ui.set_editor_property("import_materials", False)
+        ui.set_editor_property("import_textures", False)
+        ui.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_SKELETAL_MESH)
+    else:
+        ui.set_editor_property("import_mesh", False)
+        ui.set_editor_property("import_as_skeletal", True)
+        ui.set_editor_property("import_animations", True)
+        ui.set_editor_property("skeleton", skeleton)
+        ui.set_editor_property("mesh_type_to_import", unreal.FBXImportType.FBXIT_ANIMATION)
+        ui.anim_sequence_import_data.set_editor_property("import_bone_tracks", True)
+        ui.anim_sequence_import_data.set_editor_property("remove_redundant_keys", False)
+    task = unreal.AssetImportTask()
+    task.set_editor_property("filename", fbx_path)
+    task.set_editor_property("destination_path", DEST)
+    task.set_editor_property("destination_name", name)
+    task.set_editor_property("automated", True)
+    task.set_editor_property("replace_existing", False)
+    task.set_editor_property("save", True)
+    task.set_editor_property("options", ui)
+    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
+    return [str(p) for p in (task.get_editor_property("imported_object_paths") or [])]
+
+
+def _load(path):
+    return unreal.EditorAssetLibrary.load_asset(path) if unreal.EditorAssetLibrary.does_asset_exist(path) else None
+
+
+def _call(obj, name, *args, report=None):
+    fn = getattr(obj, name, None)
+    if fn is None:
+        if report is not None:
+            report.setdefault("missing_api", []).append(name)
+        C.warn("this engine has no %s.%s" % (type(obj).__name__, name))
+        return None
+    return fn(*args)
+
+
+def _ensure_rig(mesh, report):
+    path = DEST + "/" + RIG_NAME
+    rig = _load(path)
+    if rig is None:
+        rig = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+            RIG_NAME, DEST, unreal.IKRigDefinition, unreal.IKRigDefinitionFactory())
+        if rig is None:
+            C.warn("could not create %s" % path)
+            return None
+        ctl = unreal.IKRigController.get_controller(rig)
+        _call(ctl, "set_skeletal_mesh", mesh, report=report)
+        _call(ctl, "apply_auto_generated_retarget_definition", report=report)
+        _call(ctl, "apply_auto_fbik", report=report)
+        unreal.EditorAssetLibrary.save_loaded_asset(rig)
+        report["ik_rig_created"] = path
+    return rig
+
+
+def _metahuman_rig():
+    want = os.environ.get("ITH_MH_IKRIG", "").strip()
+    rigs = C.assets_of("/Script/IKRig", "IKRigDefinition", ("/Game", "/MetaHumanCharacter", "/MetaHuman"))
+    if want:
+        hits = [a for a in rigs if str(a.asset_name) == want or str(a.package_name) == want]
+    else:
+        hits = [a for a in rigs if "metahuman" in str(a.asset_name).lower()]
+    hits.sort(key=lambda a: str(a.package_name))
+    return hits, (hits[0].get_asset() if hits else None)
+
+
+def _ensure_retargeter(src_rig, report):
+    path = DEST + "/" + RTG_NAME
+    rtg = _load(path)
+    if rtg is not None:
+        return rtg
+    cands, mh = _metahuman_rig()
+    report["metahuman_ik_rig_candidates"] = [str(a.package_name) for a in cands]
+    if mh is None:
+        C.warn("no MetaHuman IK Rig found (set ITH_MH_IKRIG, or run the GASP migrate first)")
+        return None
+    rtg = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+        RTG_NAME, DEST, unreal.IKRetargeter, unreal.IKRetargetFactory())
+    if rtg is None:
+        C.warn("could not create %s" % path)
+        return None
+    ctl = unreal.IKRetargeterController.get_controller(rtg)
+    if hasattr(ctl, "add_default_ops"):  # 5.6+ op stack
+        ctl.add_default_ops()
+    _call(ctl, "set_ik_rig", unreal.RetargetSourceOrTarget.SOURCE, src_rig, report=report)
+    _call(ctl, "set_ik_rig", unreal.RetargetSourceOrTarget.TARGET, mh, report=report)
+    if hasattr(ctl, "assign_ik_rig_to_all_ops"):
+        ctl.assign_ik_rig_to_all_ops(unreal.RetargetSourceOrTarget.SOURCE, src_rig)
+        ctl.assign_ik_rig_to_all_ops(unreal.RetargetSourceOrTarget.TARGET, mh)
+    _call(ctl, "auto_map_chains", unreal.AutoMapChainType.FUZZY, True, report=report)
+    # Mixamo is a T-pose, MetaHuman an A-pose: align the retarget poses or the arms come out offset.
+    _call(ctl, "auto_align_all_bones", unreal.RetargetSourceOrTarget.SOURCE, report=report)
+    _call(ctl, "auto_align_all_bones", unreal.RetargetSourceOrTarget.TARGET, report=report)
+    unreal.EditorAssetLibrary.save_loaded_asset(rtg)
+    report["retargeter_created"] = path
+    report["retargeter_target_rig"] = str(cands[0].package_name)
+    return rtg
+
+
+def main():
+    C.reset_problems()
+    report = {"about": "Mixamo import. A game by Apoth/TP.", "imported": [], "missing_files": [], "kept": []}
+    rows = load_downloads()
+    known = set()
+    with open(os.path.join(C.REPO_ROOT, "Data", "Characters", "animations.csv"), newline="", encoding="utf-8") as f:
+        known = {r["id"] for r in csv.DictReader(f)}
+    for p in validate_downloads(rows, known):
+        C.warn("download list: " + p)
+    folder = mixamo_dir()
+    report["folder"] = folder
+    if not folder or not os.path.isdir(folder):
+        C.warn("Mixamo folder not found: set ITH_MIXAMO_DIR or write it to logs\\Animation\\mixamo_dir.txt")
+    elif not C.problems():
+        try:
+            before = unreal.SystemLibrary.get_console_variable_bool_value("Interchange.FeatureFlags.Import.FBX")
+        except Exception:  # noqa: BLE001 -- engine without the cvar
+            before = True
+        _cvar("Interchange.FeatureFlags.Import.FBX 0")
+        try:
+            run(rows, folder, report)
+        except Exception as exc:  # noqa: BLE001 -- keep the report even when the editor API throws
+            C.warn("import stopped: %s" % exc)
+        finally:
+            _cvar("Interchange.FeatureFlags.Import.FBX %d" % (1 if before else 0))
+    report["problems"] = C.problems()
+    path = C.write_report("mixamo_import.json", report)
+    C.log("mixamo import report: %s" % path)
+
+
+def run(rows, folder, report):
+    mesh = _load(DEST + "/" + PROXY_NAME)
+    if mesh is None:
+        proxy = os.path.join(folder, PROXY_FILE)
+        if not os.path.isfile(proxy):
+            C.warn("download %s (Y Bot, With Skin, T-pose) first" % PROXY_FILE)
+            return
+        got = _import(proxy, PROXY_NAME)
+        mesh = _load(DEST + "/" + PROXY_NAME)
+        if mesh is None:
+            C.warn("proxy import made no %s (got %s)" % (PROXY_NAME, got[:3]))
+            return
+    skeleton = mesh.get_editor_property("skeleton")
+    for r in rows:
+        if r["row"] == "_proxy":
+            continue
+        name = asset_name_for(r["file"])
+        if _load(DEST + "/" + name) is not None:
+            report["kept"].append(name)
+            continue
+        src = os.path.join(folder, r["file"])
+        if not os.path.isfile(src):
+            report["missing_files"].append(r["file"])
+            continue
+        got = _import(src, name, skeleton)
+        if not got:
+            report.setdefault("failed", []).append(name)
+        elif _load(DEST + "/" + name) is None:
+            report.setdefault("unexpected_paths", {})[name] = got
+            C.warn("%s imported somewhere else (%s): Interchange may have handled it" % (name, got[:2]))
+        else:
+            report["imported"].append(name)
+    rig = _ensure_rig(mesh, report)
+    if rig is not None:
+        _ensure_retargeter(rig, report)
+    C.log("mixamo: %d imported, %d kept, %d files missing" % (
+        len(report["imported"]), len(report["kept"]), len(report["missing_files"])))
+
+
+if __name__ == "__main__":
+    main()
