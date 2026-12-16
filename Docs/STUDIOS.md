@@ -29,6 +29,8 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **Cinematics** — rebirth and time-skip sequence, birth, death and milestone scenes, Sequencer cameras | `Game/Content/ItsHistory/Cinematics/`, `Game/Source/ItsHistoryCinematics/` (built with Slice), `SourceArt/Cinematics/`, `Libs/Cinematics/` (time-skip planner, sim-core rules), `Data/Cinematics/` | `Sim/Public/` (event feed), `Data/Narrative/`, `Data/Lighting/` |
 | **VFX** — Niagara: weather particles, leaves, dust, smoke, the Echo amber glow, the time-skip transition | `Game/Content/ItsHistory/VFX/`, `Game/Source/ItsHistoryVFX/` (built with Slice), `SourceArt/VFX/`, `Libs/VFX/`, `Data/VFX/`, runner entries `Game/Scripts/ith_vfx_*.py` | `Sim/Public/`, `Data/World/`, `Data/Lighting/` (weather state; VFX never decides weather), Cinematics' time-skip progress, UI's Echo colour |
 | **Pipeline and Performance** — packaged builds, asset and licence validation, shot diffs, runner tooling | `Tools/Pipeline/` (asset and licence validator, packaging, shot diffs; its tests run in `local-ci.sh`), runner entries `Game/Scripts/ith_pipeline_*.py` (Slice OKs each), `Docs/Studios/pipeline.md`; shares QA-12 perf budgets with QA | everything |
+| **Vehicles and Traffic** — cars, buses and bikes of a blended modern/80s-90s town, traffic on Town's roads, parked cars on lots | `Game/Content/ItsHistory/Vehicles/`, `Game/Source/ItsHistoryVehicles/` (built with Slice), `SourceArt/Vehicles/`, `Libs/Vehicles/` (traffic planner, sim-core rules), `Data/Vehicles/` (vehicle roster, traffic tuning), runner entries `Game/Scripts/ith_veh_*.py` | `Data/Town/` (roads, lots), `Data/NPC/`, `Sim/Public/`, `Data/Lighting/` |
+| **Localization** — string tables and translations for every player-facing text, font coverage, text-length checks | `Data/Localization/` (string tables per language, glossary), `Game/Content/ItsHistory/Localization/`, `Tools/Localization/` (extraction and length checks; tests run in `local-ci.sh`), `Docs/Studios/localization.md` | `Data/Narrative/`, `Libs/UI/`, `Game/Source/ItsHistoryUI/`, UI fonts |
 | **Ops** — production | `.github/`, `.gitattributes`, `Docs/STUDIOS.md`, `Docs/ROADMAP.md` | everything |
 
 Each studio may also write its own page at `Docs/Studios/<studio>.md`.
@@ -115,6 +117,14 @@ by asking Slice on the board. Two studios never edit the same `.umap`.
 - *Pipeline:* owns tools, never another studio's content. Long PC jobs
   (packaged builds, audits) run in the nightly slot with QA's batch. Changes to
   `.github/local-ci.sh` go through Ops; runner steps go through Slice.
+- *Vehicles, Town, NPC life and Sim:* Town owns the roads and lots; NPC life
+  decides who drives where; Vehicles draws and moves the cars along Town's
+  roads. Any crash or death with an outcome is rolled by the sim, never by
+  traffic. No real makes, logos or licence plates: every vehicle is generic.
+- *Localization, Narrative and UI:* Narrative and UI own the English source
+  text; Localization owns the string ids and the translations, and never
+  edits source text (it files a card instead). The credit "Apoth/TP" is never
+  translated. Public-text rules (R-07) apply to every language.
 - *QA:* reads everything, files bug cards for the owning studio, and never
   fixes another studio's code. Its PC jobs are batched (see "PC jobs" below).
 
@@ -141,6 +151,8 @@ section filled in.
 | Animation set per body band (clip names and tags) `Data/Animation/anim_sets.json` | Animation | Characters, NPC life, Gameplay |
 | Weather and light state `Data/Lighting/lighting.json` (season x hour keyframes, weather per played day) | Lighting | Slice, World, VFX, Audio, NPC life, Cinematics |
 | Interior prop sets `Data/Interiors/` | Interiors | Build, Slice |
+| Vehicle roster and traffic tuning `Data/Vehicles/` | Vehicles | Slice, NPC life, Audio, Town |
+| String ids and translations `Data/Localization/` | Localization | UI, Narrative, Slice |
 | Creator credit, exactly "Apoth/TP" | Ops | everyone (title screen, credits, README, store text) |
 
 ## Branches and pull requests
