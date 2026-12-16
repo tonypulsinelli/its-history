@@ -392,10 +392,20 @@ inline std::string chatLine(ih::Simulation& sim, const Town& town, const TownDay
     }
     topic = Talk::SmallTalk;
   } else if (topic == Talk::Remember) {
-    // gossip.json's Death lines are news ("the funeral is on the bluff"), wrong
-    // at the funeral itself: mourners remember without words until Narrative
-    // writes memories for the graveside.
-    return std::string();
+    // A graveside memory of the funeral's dead, by the speaker's feeling toward them.
+    if (!event || event->kind != EventKind::Funeral) return std::string();
+    const ih::PersonId dead = ih::PersonId(event->subject);
+    if (dead < 0 || dead >= n) return std::string();
+    const ih::Person& d = w.person(dead);
+    const bool child = d.ageYears(d.deathDay != ih::kNone ? d.deathDay : w.today) < 16.0;
+    return pickNpcLine(lines, LineKind::Remember, feelingBetween(w, t, ih::PersonId(c.speaker), dead), child,
+                       aboutTokens(w, dead, ih::PersonId(c.listener)), salt);
+  } else if (topic == Talk::Farewell) {
+    const std::map<std::string, std::string> bye = {{"other_first", w.person(ih::PersonId(c.listener)).firstName}};
+    std::string line = pickNpcLine(lines, LineKind::Farewell, feelingBetween(w, t, ih::PersonId(c.speaker), ih::PersonId(c.listener)),
+                                   false, bye, salt);
+    if (!line.empty()) return line;
+    topic = Talk::SmallTalk;
   } else if (topic == Talk::Condole) {
     if (!event || event->kind != EventKind::Funeral) return std::string();
     return condoleLine(w, t, lines, ih::PersonId(event->subject), ih::PersonId(c.speaker), ih::PersonId(c.listener), c.reply, salt);

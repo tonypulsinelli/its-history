@@ -298,6 +298,18 @@ void planChats(TownDay& day, const Town& town, const Tuning& t) {
       lastVoice = ct.speaker;
       gath.chat.push_back(ct);
     }
+    // The last words before the group breaks up: a goodbye instead of more small talk.
+    if (c->farewell) {
+      for (size_t k = gath.chat.size(); k-- > 0;) {
+        ChatTurn& last = gath.chat[k];
+        if (last.topic == Talk::None) continue;
+        if (last.topic == Talk::SmallTalk && !last.reply) {
+          last.topic = Talk::Farewell;
+          last.reacts = false;
+        }
+        break;
+      }
+    }
   }
 }
 

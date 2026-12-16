@@ -70,7 +70,7 @@ enum class Mood : uint8_t { Neutral, Happy, Sad, Angry, Tired, Grieving, Elated,
 
 // What someone is saying. The game picks the words from Narrative's banks
 // (interactions.json talk lines by Band, gossip.json through the sim).
-enum class Talk : uint8_t { None, SmallTalk, Gossip, Remember, Greet, Condole, Congratulate, Count };
+enum class Talk : uint8_t { None, SmallTalk, Gossip, Remember, Greet, Condole, Congratulate, Farewell, Count };
 
 // How two people stand, as Data/Narrative/interactions.json "bands" (first match wins).
 enum class Band : uint8_t { Partner, Family, Enemy, Close, Friend, Acquaintance, Stranger, Count };
