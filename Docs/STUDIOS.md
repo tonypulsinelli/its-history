@@ -28,7 +28,7 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **Interiors and Set Dressing** — house interiors, dense lived-in props, clutter that tells each life's story and ages with Wear | `Game/Content/ItsHistory/Interiors/`, `SourceArt/Interiors/`, `Data/Interiors/` (prop sets per room and per life), runner entries `Game/Scripts/ith_int_*.py` | World art's kit, `Data/Build/`, `Sim/Public/` |
 | **Cinematics** — rebirth and time-skip sequence, birth, death and milestone scenes, Sequencer cameras | `Game/Content/ItsHistory/Cinematics/`, `Game/Source/ItsHistoryCinematics/` (built with Slice), `SourceArt/Cinematics/`, `Data/Cinematics/` | `Sim/Public/` (event feed), `Data/Narrative/`, `Data/Lighting/` |
 | **VFX** — Niagara: weather particles, leaves, dust, smoke, the Echo amber glow, the time-skip transition | `Game/Content/ItsHistory/VFX/`, `Game/Source/ItsHistoryVFX/` (built with Slice), `SourceArt/VFX/`, `Libs/VFX/`, `Data/VFX/`, runner entries `Game/Scripts/ith_vfx_*.py` | `Sim/Public/`, `Data/World/`, `Data/Lighting/` (weather state; VFX never decides weather), Cinematics' time-skip progress, UI's Echo colour |
-| **Pipeline and Performance** — packaged builds, asset and licence validation, shot diffs, runner tooling | `Tools/Pipeline/`, runner entries `Game/Scripts/ith_pipeline_*.py` (Slice OKs each), `Docs/Studios/Pipeline.md` | everything |
+| **Pipeline and Performance** — packaged builds, asset and licence validation, shot diffs, runner tooling | `Tools/Pipeline/` (asset and licence validator, packaging, shot diffs; its tests run in `local-ci.sh`), runner entries `Game/Scripts/ith_pipeline_*.py` (Slice OKs each), `Docs/Studios/pipeline.md`; shares QA-12 perf budgets with QA | everything |
 | **Ops** — production | `.github/`, `.gitattributes`, `Docs/STUDIOS.md`, `Docs/ROADMAP.md` | everything |
 
 Each studio may also write its own page at `Docs/Studios/<studio>.md`.
@@ -112,7 +112,8 @@ by asking Slice on the board. Two studios never edit the same `.umap`.
 - *Cinematics, Slice and UI:* Cinematics owns the time-skip and rebirth
   sequences (takes SLC-05) and plays them from the sim's event feed (SIM-04);
   UI owns the screens shown over them.
-- *Pipeline:* owns tools, never another studio's content. Changes to
+- *Pipeline:* owns tools, never another studio's content. Long PC jobs
+  (packaged builds, audits) run in the nightly slot with QA's batch. Changes to
   `.github/local-ci.sh` go through Ops; runner steps go through Slice.
 - *QA:* reads everything, files bug cards for the owning studio, and never
   fixes another studio's code. Its PC jobs are batched (see "PC jobs" below).
