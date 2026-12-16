@@ -1182,6 +1182,11 @@ static void qaEdgeInputs() {
   Builder ageless = adult();
   ageless.ageYears = nan;
   CHECK_EQ_REF(checkAction(empty, g_cat, g_rules, ageless, Action::place("room", 2, 3)).refusal, Refusal::TooYoung);
+  // NaN building condition counts as too worn to extend.
+  Builder murky = adult();
+  murky.permitGranted = true;
+  murky.buildingCondition = nan;
+  CHECK_EQ_REF(checkAction(empty, g_cat, g_rules, murky, Action::place("room", 2, 3)).refusal, Refusal::NeedsRepair);
 }
 
 int main() {

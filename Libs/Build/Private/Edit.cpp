@@ -332,7 +332,7 @@ Verdict checkRestore(const Plan& plan, const Catalog& cat, const Rules& rules, c
   v.refusal = personCheck(rules, who, *d, allInOwnRoom(plan, cat, who, *d, p.x, p.y, p.floor, p.rot));
   if (!v.ok()) return v;
   if (p.remnant) {
-    if (extendsBuilding(*d) && who.buildingCondition < rules.minConditionToExtend) { v.refusal = Refusal::NeedsRepair; return v; }
+    if (extendsBuilding(*d) && !(who.buildingCondition >= rules.minConditionToExtend)) { v.refusal = Refusal::NeedsRepair; return v; }
     // The spot must still be free: check it as a new piece on the plan without the remnant.
     Plan without = plan;
     without.pieces.erase(without.pieces.begin() + i);
@@ -364,7 +364,7 @@ Verdict checkAction(const Plan& plan, const Catalog& cat, const Rules& rules, co
   v.permitDays = rules.permitDays;
   v.refusal = personCheck(rules, who, d, allInOwnRoom(plan, cat, who, d, a.x, a.y, a.floor, a.rot));
   if (!v.ok()) return v;
-  if (extendsBuilding(d) && who.buildingCondition < rules.minConditionToExtend) { v.refusal = Refusal::NeedsRepair; return v; }
+  if (extendsBuilding(d) && !(who.buildingCondition >= rules.minConditionToExtend)) { v.refusal = Refusal::NeedsRepair; return v; }
   if (d.signature && who.signatureUsed) { v.refusal = Refusal::SignatureUsed; return v; }
   v.refusal = placeGeometry(plan, cat, rules, d, a, v.blocker);
   if (!v.ok()) return v;
@@ -658,7 +658,7 @@ std::vector<Refusal> availability(const Plan& plan, const Catalog& cat, const Ru
     // A tenant can place own-room pieces somewhere when they have a room, so
     // pass "in own room" as true then.
     Refusal r = personCheck(rules, who, d, !who.ownRoom.empty());
-    if (r == Refusal::Ok && extendsBuilding(d) && who.buildingCondition < rules.minConditionToExtend) r = Refusal::NeedsRepair;
+    if (r == Refusal::Ok && extendsBuilding(d) && !(who.buildingCondition >= rules.minConditionToExtend)) r = Refusal::NeedsRepair;
     if (r == Refusal::Ok && d.signature && who.signatureUsed) r = Refusal::SignatureUsed;
     const double due = (d.signature ? 0.0 : double(d.cost)) + ((d.permit && !who.permitGranted) ? rules.permitFee : 0);
     if (r == Refusal::Ok && !(due <= who.wealth)) r = Refusal::CantAfford; // same sum as checkAction()
