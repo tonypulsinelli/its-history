@@ -751,6 +751,6 @@ When a townsperson says something (NPC life's `UIHNpcLife::OnSpeech`), a small b
 | Lines spoken to the player | always first, with an ink outline |
 | Then | nearest to the camera, ties by person id |
 | Fade | from 15 m, down to 35% at 30 m; hidden past 30 m or off screen |
-| Length | 110 bytes of UTF-8 (about 110 letters in English), cut at the last space past halfway (else mid-word) with "...", never inside a character |
+| Length | 140 bytes of UTF-8 (about 140 letters in English; NPC life's authored lines all fit), cut at the last space past halfway (else mid-word) with "...", never inside a character |
 
 Every frame the HUD projects each speaker's head (capsule top + 35 cm, from `AIHTownDirector::FindCharacter`) into the viewport and moves the bubble there. Bubbles draw behind every HUD panel (negative ZOrder), nearer bubbles on top. Every character a renderer draws as a gap (tabs, line breaks, no-break, thin and ideographic spaces, Braille blank) is collapsed to one space, and every invisible one (Unicode default-ignorables such as zero-width spaces, bidi marks, variation selectors and tag characters, soft hyphens, control characters) is dropped, before the safety pass, and the trimmed line is checked again. The player's own character never gets a bubble from NPC life. Bubbles are hit-test invisible and never take focus. The words are NPC life's; the UI only trims them, and its usual rules (no intimate wording, no suicide method) still apply through `safeText`.

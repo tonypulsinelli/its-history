@@ -28,7 +28,7 @@ struct SpeechBubbleRules {
   int maxBubbles = 4;
   double fadeFromCm = 1500; // full strength nearer than this
   double hideFromCm = 3000; // none beyond this
-  size_t maxChars = 110;    // bytes of UTF-8; longer lines end in "..." (at a space when one is past halfway)
+  size_t maxChars = 140;    // bytes of UTF-8; longer lines end in "..." (at a space when one is past halfway)
 };
 
 // Off-screen, empty or too-far lines are dropped; lines to the player first,
