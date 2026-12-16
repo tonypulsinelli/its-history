@@ -476,6 +476,11 @@ std::string validate(const GameplayConfig& c) {
   if (c.pacing.fastMultiplier < 1 || c.pacing.ultraMultiplier < c.pacing.fastMultiplier)
     return "pacing: need 1 <= fast <= ultra";
   if (c.pacing.normalScale <= 0) return "pacing.normalScale must be > 0";
+  const BriefCardsConfig& b = c.pacing.brief;
+  if (b.normalScale <= 0) return "pacing.brief.normalScale must be > 0";
+  if (b.cardScale < 0) return "pacing.brief.cardScale must be >= 0";
+  if (b.belowHoursPerLife < 0) return "pacing.brief.belowHoursPerLife must be >= 0";
+  if (b.referenceLifeYears <= 0) return "pacing.brief.referenceLifeYears must be > 0";
   if (!(c.signs.signsFrom > 0 && c.signs.signsFrom <= 1)) return "signs.signsFrom must be in (0, 1]";
   if (!(c.signs.strongFrom > 0 && c.signs.strongFrom < 1)) return "signs.strongFrom must be in (0, 1)";
   return "";

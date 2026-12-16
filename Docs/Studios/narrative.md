@@ -14,7 +14,7 @@ to write for it.
 |---|---|---|
 | `town.json` | Marrow Falls: founding, 8 streets, 5 districts, 18 landmarks (each with its sim building name), 12 founding families, 7 legends seeded on day 0 | canon |
 | `rare_events.json` | Player text for the sim's 10 Almanac omens (`almanacOmens`), and 36 rare events as a future pool, each saying which sim omen it meets or resembles (`simOmen`) | NAR-03 |
-| `life_events.json` | 155 authored moments (117 run on the sim's director today) from infancy to death (one for every sim cause of death), 3 choices each | |
+| `life_events.json` | 155 authored moments (145 run on the sim's director today) from infancy to death (one for every sim cause of death), 3 choices each | |
 | `interactions.json` | 22 social verbs with lines per relationship band, effects, memory written, NPC free will | |
 | `knowledge_gating.json` | What a new life can say and how; deflections, instincts, slips, uncanny tiers, the archivist, deja vu | |
 | `legacy_templates.json` | Clerk records, the Courier (headlines, obituaries), diaries, letters, dead letters, 81 epitaphs, defacements, house traces | |
@@ -64,6 +64,10 @@ mows the cemetery when it can afford to.
 4. **The credit is "Apoth/TP"**, exactly, wherever a credit appears.
 5. **Mark inventions.** `"status": "decided"` only for things Apoth or Tony
    decided; everything else is `"proposal"`.
+6. **Write for translation.** No verb agreeing with `{He_She}`/`{he_she}`, no
+   `{gap} years`-style counts, no `a {surname}` or `{surname}s`, no ALL-CAPS
+   lines with tokens. Rules and examples in `SCHEMA.md` ("Translation-safe text");
+   what is still open is in [narrative-localization.md](narrative-localization.md) (NAR-13).
 
 ## How the town remembers (writing for decay)
 
@@ -111,10 +115,13 @@ Signs tab. Nothing else reveals a Sign.
 - **The nudge.** On the seventh birthday a dream shows Town Hall and a page with
   the child's name, and nothing more (`child_three_signs`). A child who dies before
   seven, or sleeps through it, still has a page waiting.
-- **Echoes are flavor.** Once the page is read, the radio, the Courier, a stranger,
+- **Echoes are flavor.** Read or unread, the radio, the Courier, a stranger,
   a fortune cookie or a wrong number on the answering machine repeat a Sign in
   other words. They sharpen it and often point back to "the big book at Town Hall";
-  they never reveal one on their own.
+  they never reveal one on their own. Only the clear line waits for the page to be read.
+- **Hints** (`almanacOmens.*.hints`, GPL-05's Signs screen): `faint` lines when the
+  character is a little way toward a Sign, `strong` when close; the `met` line is the
+  peak. In-world like echoes, and played whether or not the page has been read.
 - **The clear line** is the Notebook's plain instruction near the end ("Live to
   eighty. You're 76."). Past-life Signs get theirs in the Notebook only, which the
   town never sees.

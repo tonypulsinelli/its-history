@@ -59,6 +59,17 @@ const MilestoneDef* milestoneForEvent(const GameplayConfig& cfg, const std::stri
 bool isMarkedPlayedDay(const SeasonClock& clock, int64_t today, const std::vector<int64_t>& dueDays,
                        double markDaysBefore);
 
+// --- Brief cards (GPL-04) ---------------------------------------------------
+
+// Real hours a brief.referenceLifeYears life takes at this pace (the preset's
+// realHoursPerLife, read back from ih::realSecondsPerSimDay).
+double presetHoursPerLife(const PacingConfig& cfg, double realSecondsPerSimDay);
+// Is this pace short enough for brief cards (the sim's Demo preset)?
+bool briefCards(const PacingConfig& cfg, double realSecondsPerSimDay);
+// The pacing in effect at this pace: cfg itself for the normal presets; for a
+// brief one, card seconds scaled or zeroed and brief.normalScale as normalScale.
+PacingConfig paceFor(const PacingConfig& cfg, double realSecondsPerSimDay);
+
 // --- Life-length estimate (the headless prototype and calibration) ----------
 
 // Ages where the sim changes stage and schedule (mirrors ih::World::stageOf and
@@ -82,10 +93,12 @@ struct LifeEstimate {
   double playedDays = 0.0;
 };
 
+// Uses paceFor(cfg.pacing, realSecondsPerSimDay): brief cards at a Demo pace.
 LifeEstimate estimateLife(const GameplayConfig& cfg, const LifeModel& life, double realSecondsPerSimDay,
                           double lifeYears, PlayStyle style);
 
-// normalScale that makes a LeanBack life of `lifeYears` last `presetHours`.
+// normalScale that makes a LeanBack life of `lifeYears` last `presetHours`
+// (for a brief pace, the brief.normalScale that does).
 double calibrateNormalScale(const GameplayConfig& cfg, const LifeModel& life, double realSecondsPerSimDay,
                             double lifeYears, double presetHours);
 
