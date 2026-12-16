@@ -193,7 +193,10 @@ All of them need the engine's **MetaHuman Character** plugin enabled in the proj
    into one keyword list and tints the outfit's `PrimaryColor*` / `SecondaryColor*` with our
    palette. Matching by keyword keeps working if Epic renames an item. Headwear and props are
    studio-built later. The probe (UE 5.8.4, 16 Dec) confirmed the plugin, the factory, the
-   slots and the body ranges. Built-in items cover teen and adult shapes; child garments follow the
+   slots and the body ranges, and the first cast run built all 14 people. **UE 5.8.4 ships one
+   built-in outfit** (shirt and shorts), so until we add free, shippable outfits everyone wears
+   it in our palette. Grooms are plentiful (38 hair, 18 brows, 16 beards, 16 moustaches) and are
+   picked conventionally by sex, curl family and age. Built-in items cover teen and adult shapes; child garments follow the
    body's joints, which is fine for the proof but real child garments are studio work.
 4. Proof shots come from the game (`-ihcastproof`), once Slice registers the built MetaHuman
    classes in the character kit and applies `body_bands.json`.

@@ -11,7 +11,7 @@ For each cast entry, in /Game/ItsHistory/Characters/MetaHumans/Cast/<MHC_ITH_Nam
   2. opens it for editing and picks wardrobe items: one outfit ("Outfits" slot, keyword match on our
      garments) and grooms (Hair by curl family, Eyebrows, Eyelashes, Beard for
      bearded men) from /MetaHumanCharacter/Optional.
-  3. body: height, chest, waist, hips from Libs/Characters (teens, adults);
+  3. body: height, chest, waist, hip, sex and fat from Libs/Characters (teens, adults);
      babies, toddlers and children get the smallest body (135 cm in 5.8.4)
      with their girth shares; child proportions come at runtime from
      body_bands.json. Then commit_body_state.
@@ -108,7 +108,8 @@ def apply_body(sub, character, body, applied):
         h = by_name.get("height")
         height = float(h.min_measurement) if h is not None else 135.0  # 5.8.4 minimum
         targets = {"height": height, "chest": targets["chestShare"] * height,
-                   "waist": targets["waistShare"] * height, "hips": targets["hipsShare"] * height}
+                   "waist": targets["waistShare"] * height, "hip": targets["hipShare"] * height}
+    targets.update(body.get("shape", {}))
     for key, value in sorted(targets.items()):
         c = by_name.get(key)
         if c is None:
@@ -201,8 +202,7 @@ def add_wardrobe(sub, character, plan, sets, applied):
             except Exception as exc:  # noqa: BLE001
                 C.warn("%s: groom %s: %s" % (plan["asset"], slot, exc))
         elif slot == "Hair":
-            why = "bald, no shaved/buzz item" if plan["hair"]["bald"] > 0.7 else "no item matched %s" % g["keywords"]
-            C.warn("%s: no hair (%s)" % (plan["asset"], why))
+            C.warn("%s: no hair item matched %s" % (plan["asset"], g["keywords"]))
     if plan["outfit"]["item"]:
         try:
             keys["Outfits"] = add_item(coll, sets["outfitSlot"], plan["outfit"]["item"])

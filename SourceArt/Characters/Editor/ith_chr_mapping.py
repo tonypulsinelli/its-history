@@ -70,7 +70,11 @@ def body_plan(entry):
     plan = {
         "band": band,
         "constraints": {"height": entry["heightCm"], "chest": mh["chestCm"],
-                        "waist": mh["waistCm"], "hips": mh["hipsCm"]},
+                        "waist": mh["waistCm"], "hip": mh["hipsCm"]},
+        # Unitless body sliders (UE 5.8.4): sex, and fat from our body mass.
+        # GUESS until the PC shots confirm the sign: + is feminine.
+        "shape": {"masculine/feminine": (-1.2 if entry["sex"] == "m" else 1.2) * (0.25 if entry["age"] < 12 else 1.0),
+                  "fat": round((entry.get("bodyMass", 0.5) - 0.5) * 3.0, 3)},
         # Child bands: MetaHuman can't make child bodies. Build at the smallest
         # adult body with the child's girth shares; body_bands.json gives the
         # child proportions at runtime (see CHARACTERS.md section 6).
@@ -83,7 +87,7 @@ def body_plan(entry):
         plan["constraints"] = {"height": 0.0,  # 0 = use the constraint's minimum
                                "chestShare": mh["chestCm"] / h,
                                "waistShare": mh["waistCm"] / h,
-                               "hipsShare": mh["hipsCm"] / h}
+                               "hipShare": mh["hipsCm"] / h}
     return plan
 
 
@@ -121,21 +125,37 @@ def outfit_plan(entry, sets, outfit_items, key):
     }
 
 
+def pick_pool(keywords, items, key: str):
+    """Stable pick from every item that matches any keyword (variety across a
+    family, but the same person always gets the same item)."""
+    hits = sorted({i for i in items for kw in keywords if keyword_hit(kw, i)})
+    return hits[stable_index(key, len(hits))] if hits else None
+
+
+def hair_keywords(entry, sets):
+    h = sets["grooms"]["hair"]
+    if entry["age"] < h["youngUntil"]:
+        return h["young"]
+    by_sex = h["m" if entry["sex"] == "m" else "f"]
+    if entry.get("bald", 0.0) >= h["baldFrom"]:
+        return by_sex["bald"]
+    if entry["age"] >= h["elderFrom"]:
+        return by_sex["elder"]
+    return by_sex.get(entry["metahuman"]["groom"], by_sex["straight"])
+
+
 def groom_plan(entry, sets, groom_items, key):
-    """groom_items: {slot: [wardrobe item paths]}. Returns {slot: path or None}."""
+    """groom_items: {slot: [wardrobe item paths]}. Returns {slot: {keywords, item}}."""
     g = sets["grooms"]
-    mh = entry["metahuman"]
-    want = {}
-    want["Hair"] = g["bald"] if entry.get("bald", 0.0) > 0.7 else g["byFamily"].get(mh["groom"], [])
-    for slot in g["always"]:
-        want[slot] = [""]  # any item: '' matches everything
+    sex = "m" if entry["sex"] == "m" else "f"
+    want = {"Hair": hair_keywords(entry, sets), "Eyebrows": g["eyebrows"][sex], "Eyelashes": g["eyelashes"][sex]}
     rule = g["beardFrom"]
-    if entry["sex"] == "m" and entry["age"] >= rule["minAge"] and entry.get("beard", 0.0) >= rule["minBeard"]:
-        want["Beard"] = [""]
+    if sex == "m" and entry["age"] >= rule["minAge"] and entry.get("beard", 0.0) >= rule["minBeard"]:
+        want["Beard"] = g["beard"]
     out = {}
     for slot, kws in sorted(want.items()):
         items = list(groom_items.get(slot, []))
-        out[slot] = {"keywords": kws, "item": pick_item(kws, items, key + "|" + slot) if items else None}
+        out[slot] = {"keywords": list(kws), "item": pick_pool(kws, items, key + "|" + slot) if items else None}
     return out
 
 

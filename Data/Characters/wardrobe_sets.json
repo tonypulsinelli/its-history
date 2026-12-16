@@ -312,38 +312,6 @@
     }
   },
   "grooms": {
-    "byFamily": {
-      "straight": [
-        "straight",
-        "bob",
-        "long",
-        "short"
-      ],
-      "wavy": [
-        "wavy",
-        "wave",
-        "long",
-        "bob"
-      ],
-      "curly": [
-        "curl",
-        "curly",
-        "afro",
-        "wavy"
-      ],
-      "coily": [
-        "coil",
-        "afro",
-        "kink",
-        "curl",
-        "braid"
-      ]
-    },
-    "bald": [
-      "buzz",
-      "shaved",
-      "bald"
-    ],
     "params": {
       "melanin": "Melanin",
       "redness": "Redness",
@@ -362,14 +330,138 @@
       "Mustache": "Mustaches",
       "Peachfuzz": "Peachfuzz"
     },
-    "always": [
-      "Eyebrows",
-      "Eyelashes"
-    ],
     "beardFrom": {
       "minAge": 18,
       "minBeard": 0.55
-    }
+    },
+    "version": "Item names from the UE 5.8.4 run on Tony's PC (16 Dec 2026). Conventional by sex. A person gets a stable pick from the whole pool that fits.",
+    "hair": {
+      "f": {
+        "straight": [
+          "L_Straight",
+          "L_StraightBangs",
+          "M_BobStraight",
+          "M_BobBangs",
+          "M_Layered",
+          "M_BobSlick",
+          "S_LowPonytail",
+          "S_Pixie"
+        ],
+        "wavy": [
+          "L_MessyClumps",
+          "M_BobMessy",
+          "M_Layered",
+          "S_BobLayered",
+          "S_SweptUp"
+        ],
+        "curly": [
+          "M_BobCurly",
+          "L_AfroCurly",
+          "L_MessyClumps"
+        ],
+        "coily": [
+          "L_AfroCurly",
+          "M_TwistedBraids",
+          "S_UpdoBraids",
+          "S_Coil",
+          "S_Cornrows"
+        ],
+        "elder": [
+          "S_Updo",
+          "S_UpdoBuns",
+          "S_PulledBack",
+          "M_BobSlick",
+          "S_BobLayered",
+          "S_Pixie"
+        ],
+        "bald": [
+          "S_Pixie",
+          "S_PulledBack"
+        ]
+      },
+      "m": {
+        "straight": [
+          "S_Casual",
+          "S_Clean",
+          "S_SlickBack",
+          "S_SideSweptFringe",
+          "S_BrushCut",
+          "M_SideSweptFringe"
+        ],
+        "wavy": [
+          "S_Messy",
+          "S_Casual",
+          "M_SideSweptFringe"
+        ],
+        "curly": [
+          "S_CurlyFade",
+          "S_Messy"
+        ],
+        "coily": [
+          "S_AfroFade",
+          "S_360Waves",
+          "S_CoilBuzzCut",
+          "S_Coil",
+          "S_Cornrows"
+        ],
+        "elder": [
+          "S_Clean",
+          "S_SlickBack",
+          "S_RecedeMessy",
+          "S_BrushCut"
+        ],
+        "bald": [
+          "S_BaldingStubble",
+          "S_HairLoss",
+          "S_RecedeMessy",
+          "S_BuzzCut"
+        ]
+      },
+      "young": [
+        "S_Clean",
+        "S_Casual",
+        "S_Messy"
+      ],
+      "youngUntil": 2.0,
+      "elderFrom": 65.0,
+      "baldFrom": 0.7
+    },
+    "eyebrows": {
+      "f": [
+        "M_Fine",
+        "M_Thin",
+        "M_SlightArch",
+        "M_Shaded",
+        "M_Natural",
+        "S_FlatThin"
+      ],
+      "m": [
+        "M_Dense",
+        "M_Full",
+        "M_Thick",
+        "M_Natural",
+        "M_FlatThick",
+        "M_Messy",
+        "M_Wide",
+        "M_Unruly"
+      ]
+    },
+    "eyelashes": {
+      "f": [
+        "L_Curl",
+        "L_SlightCurl",
+        "L_ThickCurl"
+      ],
+      "m": [
+        "S_Fine",
+        "S_Sparse",
+        "S_Thin"
+      ]
+    },
+    "beard": [
+      "Beard",
+      "Goatee"
+    ]
   },
   "outfitSlot": "Outfits",
   "outfitRoot": "/MetaHumanCharacter/Optional/Clothing",
@@ -406,5 +498,6 @@
     "cherry": "#C2303A",
     "white": "#F5F2EA",
     "black": "#2A2828"
-  }
+  },
+  "outfitNote": "UE 5.8.4 ships exactly one built-in outfit (WI_DefaultGarment: shirt and shorts, tinted by PrimaryColorShirt/Short, SecondaryColorShirt/Short). Real wardrobe variety needs free, commercially shippable outfit assets (Fab free or studio-built); until then everyone wears it in our palette."
 }
