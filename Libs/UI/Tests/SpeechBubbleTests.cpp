@@ -85,6 +85,12 @@ TEST_CASE(ui_speech_text_is_trimmed_safe_and_whole_words) {
   // A cut that makes a blocked phrase out of a longer word is caught too.
   CHECK(safeText("made love...") != "made love...");
   CHECK(bubbleText("made lovelyyyyyy", 12) == safeText("made love..."));
-  for (const SpeechBubbleVM& b : pickSpeechBubbles({say(1, longLine.c_str(), 10)}, SpeechBubbleRules{}))
+  SpeechBubbleRules shortRules;
+  shortRules.maxChars = 60; // so the picked line is cut and re-checked
+  const std::vector<SpeechBubbleVM> picked = pickSpeechBubbles({say(1, longLine.c_str(), 10)}, shortRules);
+  CHECK(picked.size() == 1);
+  for (const SpeechBubbleVM& b : picked) {
+    CHECK(b.text.size() <= 60);
     CHECK(b.text == safeText(b.text));
+  }
 }
