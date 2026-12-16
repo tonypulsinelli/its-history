@@ -512,6 +512,43 @@ static void testChatter() {
   CHECK(std::string(r.kind) == "Wave" && r.say == Talk::Greet && r.band == Band::Friend);
 }
 
+static void testBadInput() {
+  std::printf("bad input is refused or harmless\n");
+  Tuning t;
+  std::string err;
+  // Hours out of a day, durations past a day, and absurd numbers are refused.
+  CHECK(!fromJson("{\"dayStartHour\": -1e12}", t, err) && !err.empty());
+  CHECK(!fromJson("{\"churchHour\": 1e300}", t, err));
+  CHECK(!fromJson("{\"churchHours\": -2}", t, err));
+  CHECK(!fromJson("{\"maxGroup\": 1e12}", t, err));
+  CHECK(fromJson("{\"churchHour\": 9.5}", t, err) && t.churchHour == 9.5);
+  // planMinute never overflows, whatever it's handed.
+  Tuning d = Tuning::defaults();
+  d.dayStartHour = -1e12;
+  CHECK(d.planMinute(10.0) >= 0 && d.planMinute(10.0) < kMinutesPerDay);
+  d = Tuning::defaults();
+  CHECK(d.planMinute(1e300) == 0 && d.planMinute(-1e300) == 0);
+  CHECK(d.planMinute(29.0) == d.planMinute(5.0)); // wraps
+  // Events with no length, or outside the day, are skipped; repeated people plan once.
+  Town town = ::town(4, 9, 1, Season::Summer, 0.0, 0.0);
+  TownEvent e;
+  e.kind = EventKind::Funeral;
+  e.place = town.places[0].id;
+  e.startMin = 300;
+  e.durationMin = 0;
+  e.principals.push_back(town.people[0].id);
+  town.events.push_back(e);
+  e.durationMin = -60;
+  town.events.push_back(e);
+  e.durationMin = 60;
+  e.startMin = kMinutesPerDay + 10;
+  town.events.push_back(e);
+  town.people.push_back(town.people[1]);
+  const TownDay day = planDay(town, d);
+  CHECK_MSG(validate(day).empty(), validate(day));
+  CHECK(day.plans.size() == town.people.size() - 1);
+}
+
 static void testSpeech() {
   std::printf("speech: Narrative's talk lines by band, tokens filled or the line skipped\n");
   std::string text;
@@ -794,6 +831,7 @@ int main() {
   testWeather();
   testReactions();
   testChatter();
+  testBadInput();
   testSpeech();
   testStreets();
   testFormation();

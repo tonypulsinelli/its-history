@@ -211,6 +211,7 @@ void planEvents(Ctx& c, Sched& s) {
     const TownEvent& ev = c.town.events[e];
     const EventTuning* et = c.t.eventFor(ev.kind);
     if (!et || p.stage == Stage::Infant) continue;
+    if (ev.durationMin <= 0 || ev.startMin < 0 || ev.startMin >= kMinutesPerDay) continue; // not a real slot today
     const bool principal = isPrincipal(ev, p.id);
     bool go = principal;
     Roll roll(p.seed, uint64_t(c.town.cal.dayIndex) * 64u + e, kSaltEvent);
@@ -680,7 +681,9 @@ TownDay planDay(const Town& town, const Tuning& tuning) {
   for (const Place& p : town.places) c.places[p.id] = &p;
   std::vector<const Person*> order;
   for (const Person& p : town.people) order.push_back(&p);
-  std::sort(order.begin(), order.end(), [](const Person* a, const Person* b) { return a->id < b->id; });
+  std::stable_sort(order.begin(), order.end(), [](const Person* a, const Person* b) { return a->id < b->id; });
+  // A repeated person id plans once (the first in the town's list): one plan per person.
+  order.erase(std::unique(order.begin(), order.end(), [](const Person* a, const Person* b) { return a->id == b->id; }), order.end());
   Id hall = kNone;
   for (const Place& p : town.places) if (p.role == Role::TownHall && (hall == kNone || p.id < hall)) hall = p.id;
   for (const Person* p : order) {
