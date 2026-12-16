@@ -1,0 +1,33 @@
+# Animation studio: outside assets and their licences
+
+*It's History*, a game by Apoth/TP.
+
+Rule (Tony, 2026-12-16): any source is allowed if it is **free** and we may **sell the game
+with it inside**. No NC (non-commercial), SA (share-alike), ND (no-derivatives) or GPL
+licences. Record every outside asset here **before** it lands in the repo or the Unreal
+project. Source ids match `Data/Animation/sources.csv`.
+
+Status: **nothing downloaded or imported yet.** The table below is the approved list,
+checked against each licence page on 2026-12-16.
+
+| Source id | Asset | Where from | Licence | Commercial game OK | Repo / redistribution | Notes |
+|---|---|---|---|---|---|---|
+| `gasp` | Game Animation Sample Project (500+ clips, ~400 more in 5.7; Motion Matching databases, MetaHuman retargeters) | Fab, free, Epic account (claim on Tony's account) | Epic Content License Agreement, UE-Only content (https://www.unrealengine.com/en-US/eula/content) | Yes, in a game built with Unreal (object code) | Private repo for the team and contractors only. Never a public repo, never resold or shared on its own. | Blog: https://www.unrealengine.com/blog/game-animation-sample |
+| `mh_template` | MetaHuman Creator template body and face animations (`/MetaHumanCharacter/Optional/Animation/TemplateAnimations`) | MetaHuman Creator plugin, already enabled (SLC-07) | MetaHuman licence, UE-Only (https://www.metahuman.com/license) | Yes, in an Unreal game | Same as above | Already on the MetaHuman skeleton |
+| `mixamo` | Mixamo clips (sitting, social gestures, everyday actions, a few elder walks) | https://www.mixamo.com, free Adobe account, downloaded by hand | Adobe General Terms + Mixamo FAQ: royalty-free for personal, commercial and non-profit projects, games included (https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) | Yes | Keep raw FBX in the private repo only; never redistribute them as files | Each downloaded clip gets a line in `Sources/mixamo.csv` (clip name, date) when imported |
+| `ual` | Quaternius Universal Animation Library 1 and 2 (free tier) | https://quaternius.com/packs/universalanimationlibrary.html and ...library2.html | CC0 1.0 (public domain) | Yes | Anything goes | The paid Patreon "Source" tier is **not** approved (licence not stated) |
+| `style100` | 100STYLE locomotion dataset (Old, Depressed, Elated, Angry and similar walk styles) | Zenodo https://zenodo.org/record/8127870 | CC BY 4.0 | Yes, **with a credit line** | OK | Credits must read: "100STYLE dataset by Ian Mason, Sebastian Starke and Taku Komura (CC BY 4.0)". Tell Ops/UI for the credits screen when the first clip lands. |
+| `cmu` | CMU Graphics Lab Motion Capture Database | http://mocap.cs.cmu.edu (FBX conversions on 4TU) | CMU's own terms: free to use, including in commercially sold products; the data itself may not be resold | Yes | OK in the private repo | Raw mocap, heavy cleanup. We do **not** use the child subjects (studio rule: never capture or source children's motion) |
+
+## Rejected (do not use)
+
+| Source | Why |
+|---|---|
+| Bandai Namco Research Motion Dataset | CC BY-NC 4.0 (non-commercial) |
+| Ubisoft LAFAN1 | CC BY-NC-ND 4.0 |
+| Children gait datasets (e.g. PediaMedAI ChildrenGait) | NC, and video only |
+| Third-party Fab re-uploads of GASP/Lyra clips | Epic-owned content with no clear licence on the listing; claim Epic's original instead |
+| Mocap Online free demo, Gamma Studio free pack, Rokoko free pack | Possibly fine, but the licence text was not confirmed. Read the EULA before adding a row above. |
+
+Epic samples (Animation Starter Pack, Lyra, City Sample crowds) are UE-Only like GASP. Add a row
+here before using any of them.
