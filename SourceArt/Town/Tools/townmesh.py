@@ -562,7 +562,7 @@ class Builder:
         _, hw = self.terrain.river_dist((cx, crest))
         zp = self.terrain.river_surface((cx, foot - 1.0))
         xa, xb = cx - hw - 2.0, cx + hw + 2.0
-        rows = [[(xa, y, zp), (xb, y, zp)] for y in (foot - 0.5, back)]
+        rows = [[(xa, y, zp), (xb, y, zp)] for y in (foot, back)]
         self.water_mesh.strip("Water", rows, [[(xa, y), (xb, y)] for _, y, _ in [r[0] for r in rows]], (0.0, 0.0, 1.0))
 
     def build_lakes(self):

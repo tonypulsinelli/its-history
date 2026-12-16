@@ -161,7 +161,9 @@ class Terrain:
                            for i in range(len(rc) - 1)]
         # Datum: Z = 0 on Wren Street's centre line, where Slice's hand-built street sits.
         self.datum = 0.0
+        self.datum_ready = False
         self.datum = self.raw_ground((0.0, 0.0))
+        self.datum_ready = True
         # Lakes on a slope get a flat floor: depthM under the lowest point of the rim.
         self.water_floor = {}
         for w in self.water:
@@ -201,7 +203,19 @@ class Terrain:
 
     def ground(self, p):
         """Ground height in metres above Wren Street, ignoring the river cut."""
-        return self.raw_ground(p) - self.datum
+        z = self.raw_ground(p) - self.datum
+        bb = self.t["aboveFallsRise"].get("bankBoost")
+        if bb and self.datum_ready:
+            # above the crest, the banks within `near` m of the water stand at least `above` m
+            # over the upper river, fading out by `far`
+            crest = self.river["falls"]["crest"][0][1]
+            if p[1] > crest - 3.0:
+                d, hw = self.river_dist(p)
+                w = smoothstep(hw + bb["far"], hw + bb["near"], d) * smoothstep(crest - 3.0, crest, p[1])
+                if w > 0:
+                    need = self.river_surface((p[0], crest + 20.0)) + bb["above"]
+                    z += max(0.0, need - z) * w
+        return z
 
     def raw_ground(self, p):
         t = self.t
@@ -215,14 +229,11 @@ class Terrain:
         b = t["bluff"]
         z += (b["topZ"] - t["flatsZ"]) * smoothstep(b["toeX"], b["topX"], x)
         a = t["aboveFallsRise"]
-        rise = smoothstep(a["fromY"], a["toY"], y)
-        gz = a.get("gorge")
-        if gz:
-            d, hw = self.river_dist(p)
-            w = smoothstep(hw + gz["far"], hw + gz["near"], d)
-            if w > 0:
-                rise += (smoothstep(gz["fromY"], gz["toY"], y) - rise) * w
-        z += a["dz"] * rise * (1.0 - smoothstep(-120, 60, x))
+        # the escarpment crosses the valley floor; the bluff top (cemetery, Church Lane) is
+        # already above it and stays as it was
+        valley = (1.0 - smoothstep(-120, 60, x)) * (1.0 - smoothstep(b["toeX"], b["topX"], x)) if a.get("valleyOnly") \
+            else (1.0 - smoothstep(-120, 60, x))
+        z += a["dz"] * smoothstep(a["fromY"], a["toY"], y) * valley
         sf = t["southFields"]
         z += (sf["z"] - z) * smoothstep(sf["fromY"], sf["toY"], y) * (1.0 - smoothstep(b["toeX"], b["topX"], x))
         return z
@@ -543,6 +554,9 @@ class Gen:
                 f, dpt = sty["frontage"], sty["depth"]
                 if st + f > seg:
                     break
+                if base + st < s.get("lotsFrom", 0.0):  # e.g. Mill Road's climb up the escarpment
+                    st = s["lotsFrom"] - base
+                    continue
                 c = add(a, mul(t, st + f * 0.5))
                 kind = "House" if sty["zoning"] == "house" else "Shop"
                 lot, box = self.make_lot(address=None, street=sid, side=side, station=base + st + f * 0.5, p=c, t=t, n=n,

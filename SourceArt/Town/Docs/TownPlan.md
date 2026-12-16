@@ -204,8 +204,10 @@ lots by name; the graph only has to make that trip look right.
      (`river.falls.curtainY`). Behind the curtain is a 5 m deep cave with a ledge 0.9 m
      above the pool, and a stone stair is cut into the town bank up to the overlook. The
      terrain carves the cave floor and the stair's trench, because a Landscape can't
-     overhang. The banks now finish their 7.9 m rise at the crest, so the upper river
-     never floods them. Anchors: `dare_rock`, `dare_witness`, `behind_the_curtain`,
+     overhang. The valley floor climbs 7.9 m between y 300 and 360 (`aboveFallsRise`,
+     not on the bluff top), and above the crest the banks near the water are lifted to
+     1.5 m over the upper river (`bankBoost`), so it never floods them. Mill Road's
+     houses start below the climb (`lotsFrom`). Anchors: `dare_rock`, `dare_witness`, `behind_the_curtain`,
      `stair_top`, `railing_carving` (TWENTY-SIX FEET...), `coin_viewer`, `curtain_top`,
      `spray`, `plunge_pool`, plus a `placeVolume` for the sim's place.
    - *The Pikes' field* behind the Schoolhouse. It is graded level into the East Slope
