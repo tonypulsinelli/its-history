@@ -160,7 +160,8 @@ void onPlayerDeath(World& w, PersonId deadId) {
   } else {
     plan.gapYears = 0;
     for (const auto& r : w.cfg.reincarnation.causalRules)
-      if (r.id == plan.causalRule && r.relation == "any_birth") plan.gapYears = std::max(0, r.fixedGapYears);
+      if (r.id == plan.causalRule && r.relation == "any_birth")
+        plan.gapYears = std::max(0, std::min(r.fixedGapYears, w.cfg.reincarnation.maxGapYears));
     plan.earliestBirth = w.today + plan.gapYears * kDaysPerYear;
   }
   plan.latestBirth = w.today + w.cfg.reincarnation.maxGapYears * kDaysPerYear;
@@ -174,6 +175,11 @@ void onBirth(World& w, PersonId child) {
   const PersonId mother = w.person(child).mother;
   if (plan.forcedMother != kNone) {
     if (mother == plan.forcedMother) incarnate(w, child);
+    return;
+  }
+  // A loop with no family tie (any_birth): the first child born once the gap is up.
+  if (!plan.causalRule.empty() && plan.forcedNewborn == kNone) {
+    if (w.today >= plan.earliestBirth && w.person(child).alive() && w.person(child).soul == kNone) incarnate(w, child);
     return;
   }
   if (plan.chosenMother != kNone && mother == plan.chosenMother && w.today >= plan.earliestBirth) incarnate(w, child);
@@ -241,18 +247,8 @@ void weeklyAfterlife(World& w) {
       candidates.push_back(id);
       weights.push_back(candidateWeight(w, s, id));
     }
-    // A loop with no family tie (any_birth): the first birth due, no dice, no choice.
-    if (!plan.causalRule.empty() && !candidates.empty()) {
-      size_t first = 0;
-      for (size_t i = 1; i < candidates.size(); ++i) {
-        const Person& a = w.person(candidates[i]);
-        const Person& b = w.person(candidates[first]);
-        if (a.pregnancyDue < b.pregnancyDue || (a.pregnancyDue == b.pregnancyDue && candidates[i] < candidates[first]))
-          first = i;
-      }
-      plan.chosenMother = candidates[first];
-      return;
-    }
+    // A loop with no family tie (any_birth) takes the first birth, in onBirth: no dice, no choice.
+    if (!plan.causalRule.empty()) return;
     // Omens fulfilled: the player picks among the likeliest few. Wait (up to one
     // birth window past the gap) for a full set of choices to be expecting.
     if (plan.choiceUnlocked && w.agent && int(candidates.size()) < w.cfg.rebirthChoice.choices &&

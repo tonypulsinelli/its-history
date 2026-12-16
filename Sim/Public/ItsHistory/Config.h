@@ -275,10 +275,10 @@ struct ReincarnationConfig {
       // Apoth: the father must die on the day the child is born; it skips the gap.
       {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, "", "", "", false, 0},
       {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "childbirth", "", "", false, 0},
+      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, "", "", "", false, 0},
       // Apoth/TP kept "Came Up Laughing": drown at the Falls on a dare with a living
       // witness who dared you, and come back exactly 26 years later.
       {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "Drowning", "the_falls", true, 26},
-      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, "", "", "", false, 0},
   };
 };
 

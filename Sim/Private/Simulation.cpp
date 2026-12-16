@@ -513,8 +513,10 @@ bool PlayerApi::takeRisk(const std::string& what, double danger, const std::stri
   const PersonId me = self().id;
   // A dare at a place is remembered: who put you up to it, and where.
   if (!place.empty()) {
-    if (daredBy != kNone && !validTarget(w, me, daredBy)) daredBy = kNone;
+    // A darer the game names must be someone here and alive; otherwise nobody
+    // (never a stand-in). Only when the game names nobody does the sim pick.
     if (daredBy == kNone) daredBy = dareFriend(w, me);
+    else if (!validTarget(w, me, daredBy)) daredBy = kNone;
   } else {
     daredBy = kNone;
   }

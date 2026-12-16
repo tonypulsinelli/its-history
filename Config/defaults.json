@@ -227,22 +227,6 @@
         "fixedGapYears": 0
       },
       {
-        "id": "marrows_bet",
-        "achievement": "Came Up Laughing",
-        "enabled": true,
-        "relation": "any_birth",
-        "deceasedSex": "any",
-        "minDaysBeforeBirth": 0,
-        "maxDaysBeforeBirth": 0,
-        "excludedCauses": [],
-        "excludeSuicide": true,
-        "requiredDeathKind": "",
-        "requiredCause": "Drowning",
-        "requiredPlace": "the_falls",
-        "requiresDareWitness": true,
-        "fixedGapYears": 26
-      },
-      {
         "id": "own_grandchild",
         "achievement": "Your Own Grandchild",
         "enabled": true,
@@ -257,6 +241,22 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0
+      },
+      {
+        "id": "marrows_bet",
+        "achievement": "Came Up Laughing",
+        "enabled": true,
+        "relation": "any_birth",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": "",
+        "requiredCause": "Drowning",
+        "requiredPlace": "the_falls",
+        "requiresDareWitness": true,
+        "fixedGapYears": 26
       }
     ]
   },

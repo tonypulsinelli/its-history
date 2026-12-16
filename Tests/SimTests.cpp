@@ -1619,6 +1619,8 @@ TEST_CASE(came_up_laughing_drowning_on_a_dare_at_the_falls_returns_in_26_years) 
   CHECK(s.lastCausalRule == "marrows_bet");
   CHECK(s.hasAchievement("Came Up Laughing"));
   CHECK(f.me().birthDay >= died + 26 * kDaysPerYear);
+  for (const Person& p : w.people) // nobody was born in between: it was the first birth
+    CHECK(!(p.birthDay >= died + 26 * kDaysPerYear && p.birthDay < f.me().birthDay));
   CHECK(f.me().birthDay < died + 28 * kDaysPerYear);
 }
 
@@ -1656,12 +1658,23 @@ TEST_CASE(came_up_laughing_needs_the_place_the_drowning_and_a_living_darer) {
     f.makeAdult(Sex::Male, 25);
     const PersonId friendId = makeFriend(f);
     const size_t facts = f.w().facts.size();
-    CHECK(!f.sim.player().takeRisk("Drowning", 1.0, "the_falls", f.me().id)); // yourself: ignored, the sim names a friend
+    CHECK(!f.sim.player().takeRisk("Drowning", 1.0, "the_falls")); // nobody named: the sim names the friend
     CHECK(f.w().facts.size() == facts + 1);
     const Fact& fact = f.w().facts.back();
     CHECK(fact.text.find("the falls") != std::string::npos);
     CHECK(std::find(fact.actors.begin(), fact.actors.end(), friendId) != fact.actors.end());
     CHECK(f.me().deathPlace.empty() && f.me().daredBy == kNone);
+    f.w().playerRiskDay = kNone; // past the cooldown, for the test
+    CHECK(!f.sim.player().takeRisk("Drowning", 1.0, "the_falls", f.me().id)); // yourself: nobody, not a stand-in
+    CHECK(f.w().facts.back().actors.size() == 1);
   }
-  CHECK(std::string(kAllOmensMetFactText).compare(0, 25, "Every sign of this life h") == 0);
+  {
+    Fixture f(9, cfg); // a darer the game names who is gone: no witness, no loop
+    f.makeAdult(Sex::Male, 25);
+    const PersonId friendId = makeFriend(f);
+    f.w().person(friendId).emigrated = true; // gone from town
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "the_falls", friendId));
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+    CHECK(std::string(kAllOmensMetFactText).compare(0, 25, "Every sign of this life h") == 0);
 }
