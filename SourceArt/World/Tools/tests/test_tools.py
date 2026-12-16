@@ -388,5 +388,47 @@ class KitFitTests(unittest.TestCase):
             hits = [x["id"] for x in g["grades"] if x["gap_years"][0] <= years <= x["gap_years"][1]]
             self.assertEqual(len(hits), 1, (years, hits))
 
+
+class HouseScriptTests(unittest.TestCase):
+    """Game/Scripts/ith_world_house.py (runner script for the Wear proof): layout stays in the lot."""
+
+    def test_house_layout_in_lot_and_materials_exist(self):
+        import math
+        repo = os.path.abspath(os.path.join(WORLDART, "..", ".."))
+        script = os.path.join(repo, "Game", "Scripts", "ith_world_house.py")
+        py_compile.compile(script, doraise=True, cfile=os.path.join(tempfile.gettempdir(), "ith_world_house.pyc"))
+        saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = make_unreal_stub()
+        sys.path[:0] = [EDITOR, os.path.dirname(script)]
+        try:
+            for n in ("ith_common", "ith_make_materials", "ith_world_house"):
+                sys.modules.pop(n, None)
+            C = importlib.import_module("ith_common")
+            M = importlib.import_module("ith_make_materials")
+            H = importlib.import_module("ith_world_house")
+            kit = {m["id"]: m for m in C.load_data("kit")["modules"]}
+            names = {p["name"] for p in M.plan_instances(C.load_data("kit"), C.load_data("art_tokens"))}
+            lot = C.load_data("kit")["assembly"]["lot_footprints_cm"]["House"]
+            for part, mesh, (x, y, z), yaw, (sx, sy, sz) in H.house_layout():
+                with self.subTest(part=part):
+                    self.assertIn(mesh, kit)
+                    X, Y = kit[mesh]["size"][0] * sx, kit[mesh]["size"][1] * sy
+                    a = math.radians(yaw)
+                    for cx in (0, X):
+                        for cy in (0, Y):
+                            px = x + cx * math.cos(a) - cy * math.sin(a)
+                            py = y + cx * math.sin(a) + cy * math.cos(a)
+                            self.assertLessEqual(abs(px), lot[0] / 2 + 0.01)
+                            self.assertLessEqual(abs(py), lot[1] / 2 + 0.01)
+                    for slot in kit[mesh]["slots"]:
+                        self.assertIn(H.part_material(part, slot), names)
+        finally:
+            sys.path.remove(EDITOR)
+            sys.path.remove(os.path.dirname(script))
+            if saved is not None:
+                sys.modules["unreal"] = saved
+            else:
+                sys.modules.pop("unreal", None)
+
 if __name__ == "__main__":
     unittest.main()
