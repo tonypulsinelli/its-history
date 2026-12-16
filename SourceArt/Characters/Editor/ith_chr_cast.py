@@ -66,8 +66,10 @@ def find_items(sets):
     outfits = []
     for root in sets["outfitRoots"]:
         outfits += wardrobe_items_under(root)
+    not_groom = sets["outfitNotGroom"]
     outfits = sorted({o for o in outfits if not any(o.startswith(x) for x in sets["outfitExclude"])
-                      and not o.startswith(sets["grooms"]["root"])})
+                      and not o.startswith(sets["grooms"]["root"])
+                      and not (set(M.tokens(M.leaf(o))) & set(not_groom))})
     grooms = {slot: wardrobe_items_under(sets["grooms"]["root"] + "/" + folder)
               for slot, folder in sorted(sets["grooms"]["slots"].items())}
     return outfits, grooms
@@ -212,19 +214,24 @@ def add_wardrobe(sub, character, plan, sets, applied):
     # One wardrobe item per piece, layered in the Outfits slot; colour per piece.
     outfit = plan["outfit"]
     wear = [(p["item"], p["colour"]) for p in outfit["pieces"] if p["item"]]
-    if not wear and outfit["default"]:
-        wear = [(outfit["default"], outfit["primary"])]
+    if outfit["default"]:  # base layer when the pieces don't cover top and bottom
+        wear.insert(0, (outfit["default"], outfit["primary"]))
     colours = {}
     for i, (item, colour) in enumerate(wear):
         try:
             k = "Outfits%d" % i
             keys[k] = add_item(coll, sets["outfitSlot"], item)
             applied["outfit%d" % i] = item
-            nxt = wear[i + 1][1] if i + 1 < len(wear) else outfit["secondary"]
+            nxt = wear[i + 1][1] if i + 1 < len(wear) else None
             colours[k] = (colour, nxt if nxt != colour else None)
         except Exception as exc:  # noqa: BLE001
             C.warn("%s: outfit item %s: %s" % (plan["asset"], item, exc))
     sub.on_edit_preview_collection(character)
+    try:  # proof that several Outfits items layer rather than replace each other
+        sel = coll.default_instance.get_slot_selection_data()
+        applied["slotSelections"] = sorted(str(x.selection.slot_name) for x in sel)
+    except Exception as exc:  # noqa: BLE001
+        C.warn("%s: slot selections: %s" % (plan["asset"], exc))
     sub.assemble_for_preview(character=character)
     for slot, key in sorted(keys.items()):
         try:

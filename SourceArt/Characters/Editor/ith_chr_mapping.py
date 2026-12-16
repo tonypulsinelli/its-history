@@ -27,7 +27,9 @@ def stable_index(key: str, count: int) -> int:
 
 
 def tokens(text: str):
-    return [t for t in re.split(r"[^a-z0-9]+", str(text).lower()) if t]
+    """Lower-case words; CamelCase is split too ('MensShirt' -> mens, shirt)."""
+    text = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", str(text))
+    return [t for t in re.split(r"[^a-z0-9]+", text.lower()) if t]
 
 
 def leaf(path: str) -> str:
@@ -106,7 +108,12 @@ MASCULINE_WORDS = ("male", "men", "mens", "man", "boy", "boys")
 
 def item_dress(path: str) -> str:
     """'f', 'm' or 'any' from words in a wardrobe item's asset name."""
-    toks = set(tokens(leaf(path)))
+    words = tokens(leaf(path))
+    # Epic's legacy prefix: WI_F_Blouse / WI_M_Shirt (only right after WI_; grooms
+    # use _S_/_M_/_L_ later in the name for length).
+    if len(words) > 2 and words[0] == "wi" and words[1] in ("f", "m"):
+        return words[1]
+    toks = set(words)
     if toks & set(FEMININE_WORDS):
         return "f"
     if toks & set(MASCULINE_WORDS):
@@ -121,25 +128,46 @@ def wearable(items, sex: str):
 
 def outfit_plan(entry, sets, outfit_items, key):
     """Our garments become MetaHuman wardrobe items in the 'Outfits' slot, one
-    per piece (layered: top, bottom, outer, shoes; or a full-body piece). The
-    default garment is the fallback when no piece found an item."""
+    per piece (layered: top, bottom, outer, shoes; or a full-body piece). A
+    body part no piece covers gets the slot's generic fallback item, and if the
+    body is still not covered the default garment goes underneath."""
     slots = sets["slots"]
+    palette = sets["palette"]
     sex = "m" if entry["sex"] == "m" else "f"
     items = [i for i in wearable(outfit_items, sex) if not any(keyword_hit(d, i) for d in sets["outfitDefault"])]
     order = sets["outfitOrder"]
     pieces = sorted((p for p in entry.get("outfit", []) if slots.get(p["slot"], {}).get("usedForOutfit")),
                     key=lambda p: order.index(p["slot"]))
     plan_pieces = []
+    taken = set()
+
+    def choose(kws, salt):
+        free = [i for i in items if i not in taken]
+        hit = pick_item(kws, free, key + "|" + salt) if free else None
+        if hit:
+            taken.add(hit)
+        return hit
+
     for p in pieces:
         kws = garment_keywords(slots[p["slot"]], p["name"])
-        hit = pick_item(kws, items, key + "|" + p["slot"]) if items else None
-        plan_pieces.append({"ours": p["name"], "slot": p["slot"], "colour": p.get("colour"),
-                            "keywords": kws, "item": hit})
-    used = [x for x in plan_pieces if x["item"]]
+        colour = p.get("colour") if p.get("colour") in palette else None
+        plan_pieces.append({"ours": p["name"], "slot": p["slot"], "colour": colour,
+                            "keywords": kws, "item": choose(kws, p["slot"])})
+    covered = {x["slot"] for x in plan_pieces if x["item"]}
+    if "fullbody" in covered:
+        covered |= {"top", "bottom"}
+    first = next((x["colour"] for x in plan_pieces if x["colour"]), None)
+    for part in ("top", "bottom"):
+        if part not in covered and slots[part].get("fallback"):
+            hit = choose(slots[part]["fallback"], "fallback-" + part)
+            if hit:
+                covered.add(part)
+                plan_pieces.append({"ours": "(generic %s)" % part, "slot": part, "colour": first,
+                                    "keywords": list(slots[part]["fallback"]), "item": hit})
     default = None
-    if not used and outfit_items:
+    if not {"top", "bottom"} <= covered and outfit_items:
         default = pick_item(sets["outfitDefault"], outfit_items, key + "|default")
-    colours = [p.get("colour") for p in pieces if p.get("colour") in sets["palette"]]
+    colours = [x["colour"] for x in plan_pieces if x["colour"]]
     return {
         "pieces": plan_pieces,
         "default": default,

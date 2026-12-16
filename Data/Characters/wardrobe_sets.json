@@ -143,17 +143,6 @@
         },
         {
           "ours": [
-            "suit",
-            "tuxedo"
-          ],
-          "metahuman": [
-            "suit",
-            "blazer",
-            "jacket"
-          ]
-        },
-        {
-          "ours": [
             "overalls",
             "dungarees",
             "coverall",
@@ -182,6 +171,16 @@
             "pajama",
             "pyjama",
             "sleep"
+          ]
+        },
+        {
+          "ours": [
+            "suit",
+            "tuxedo"
+          ],
+          "metahuman": [
+            "suit",
+            "blazer"
           ]
         }
       ],
@@ -499,9 +498,22 @@
     "/Game"
   ],
   "outfitExclude": [
-    "/Game/ItsHistory/Characters/MetaHumans"
+    "/Game/ItsHistory/Characters/MetaHumans/"
   ],
   "outfitDefault": [
     "DefaultGarment"
+  ],
+  "outfitNotGroom": [
+    "hair",
+    "eyebrows",
+    "eyebrow",
+    "eyelashes",
+    "eyelash",
+    "beard",
+    "mustache",
+    "moustache",
+    "goatee",
+    "peachfuzz",
+    "groom"
   ]
 }

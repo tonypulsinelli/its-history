@@ -100,16 +100,41 @@ class Mapping(unittest.TestCase):
         self.assertEqual(o["skipped"], ["Hard Hat"])
         self.assertIsNone(o["default"])
 
-    def test_outfit_is_conventional_and_falls_back(self):
+    def test_outfit_is_conventional_and_covers_the_body(self):
         e = dict(self.cast["cast"][0], sex="m")
         e["outfit"] = [{"slot": "fullbody", "name": "Ditsy Floral Midi Dress", "colour": "sage"}]
         o = M.plan_for(e, self.sets, FAKE_OUTFITS, FAKE_GROOMS)["outfit"]
         self.assertIsNone(o["pieces"][0]["item"])          # the women's dress is not offered to a man
-        self.assertEqual(o["default"], DEFAULT)
+        generic = {x["slot"]: x["item"] for x in o["pieces"][1:]}
+        self.assertEqual(sorted(generic), ["bottom", "top"])  # generic top and bottom instead
+        self.assertNotIn("Female", generic["top"] + generic["bottom"])
+        self.assertIsNone(o["default"])
         e["sex"] = "f"
         o = M.plan_for(e, self.sets, FAKE_OUTFITS, FAKE_GROOMS)["outfit"]
         self.assertTrue(o["pieces"][0]["item"].endswith("WI_Dress_Summer_Female"))
+        # Nothing but the default garment available: it goes on as the base layer.
+        o = M.plan_for(e, self.sets, [DEFAULT], FAKE_GROOMS)["outfit"]
+        self.assertEqual(o["default"], DEFAULT)
+
+    def test_half_matched_outfit_gets_a_bottom(self):
+        e = dict(self.cast["cast"][0], sex="m")
+        e["outfit"] = [{"slot": "top", "name": "Oxford Button-Down", "colour": "sky"},
+                       {"slot": "bottom", "name": "Elastic-Waist Trousers", "colour": "charcoal"},
+                       {"slot": "shoes", "name": "Velcro Comfort Shoes", "colour": "black"}]
+        items = [FAB + "/WI_Shirt_Mens.WI_Shirt_Mens", FAB + "/WI_Jeans.WI_Jeans", FAB + "/WI_Boots.WI_Boots"]
+        o = M.plan_for(e, self.sets, items, FAKE_GROOMS)["outfit"]
+        slots = {x["slot"] for x in o["pieces"] if x["item"]}
+        self.assertIn("bottom", slots)
+        picked = [x["item"] for x in o["pieces"] if x["item"]]
+        self.assertEqual(len(picked), len(set(picked)))  # never the same item twice
+
+    def test_item_sex_from_names(self):
         self.assertEqual(M.item_dress("/X/WI_Shirt_Mens.WI_Shirt_Mens"), "m")
+        self.assertEqual(M.item_dress("/X/WI_MensShirt.WI_MensShirt"), "m")
+        self.assertEqual(M.item_dress("/X/WI_WomensJacket.WI_WomensJacket"), "f")
+        self.assertEqual(M.item_dress("/X/WI_F_Blouse.WI_F_Blouse"), "f")
+        self.assertEqual(M.item_dress("/X/WI_Hair_M_Layered.WI_Hair_M_Layered"), "any")
+        self.assertEqual(M.item_dress("/X/WI_Manchester_Coat.WI_Manchester_Coat"), "any")
         self.assertEqual(M.item_dress("/X/WI_Jeans.WI_Jeans"), "any")
         self.assertEqual(M.item_dress("/Mens/WI_Jeans.WI_Jeans"), "any")  # folders don't count
 
