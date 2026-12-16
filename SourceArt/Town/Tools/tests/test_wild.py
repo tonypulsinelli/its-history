@@ -58,7 +58,12 @@ class WildTests(unittest.TestCase):
                 t = doc["types"][row[0]]
                 fx, fy = t.get("ground_cm", t["footprint_cm"])
                 a = math.radians(row[4])
-                boxes.append((row[0], (row[1] / CM, row[2] / CM), (math.cos(a), math.sin(a)), fx / 200.0, fy / 200.0))
+                u = (math.cos(a), math.sin(a))
+                c = (row[1] / CM, row[2] / CM)
+                if row[0] in ("walk_slab", "drive_slab"):  # and its mouth across the sidewalk
+                    c = (c[0] + u[1] * wild.MOUTH / 2, c[1] - u[0] * wild.MOUTH / 2)
+                    fy += wild.MOUTH * CM
+                boxes.append((row[0], c, u, fx / 200.0, fy / 200.0))
         cells = {}
         for b in boxes:
             cells.setdefault((int(b[1][0] // 20), int(b[1][1] // 20)), []).append(b)
@@ -113,6 +118,11 @@ class WildTests(unittest.TestCase):
             else:
                 self.assertAlmostEqual(z, self.t.height((x, y)), delta=0.011)
             self.assertTrue(b0[0] < x < b1[0] and b0[1] < y < b1[1], (k, x, y))
+
+    def test_no_crown_over_wren_box(self):
+        for k, x, y, z, yaw, sc, zone in self.inst:
+            r = wild.TYPES[k][1] * sc
+            self.assertFalse(abs(x) < wild.WREN_BOX[0] + r - 0.01 and abs(y) < wild.WREN_BOX[1] + r - 0.01, (k, x, y))
 
     def test_nothing_in_wren_box(self):
         for k, x, y, *_ in self.inst:

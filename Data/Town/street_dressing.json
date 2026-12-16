@@ -130,16 +130,16 @@
   },
   "bus_shelter": {
    "footprint_cm": [
-    360,
-    150
+    150,
+    360
    ],
    "height_cm": 250,
    "note": "Open side faces the road along +X."
   },
   "bench": {
    "footprint_cm": [
-    180,
-    60
+    45,
+    180
    ],
    "height_cm": 90,
    "note": "Seat faces the road along +X; sits inside its bus shelter."
@@ -187,7 +187,7 @@
   ["stop_sign", -18638.9, -14950.0, -189.0, 180.0, "the_flats"],
   ["stop_sign", -17318.9, -16050.0, -143.7, 0.0, "the_flats"],
   ["street_name_sign", -17125.8, -14721.6, -137.1, 116.4, "the_flats", "Mill Road / River Street"],
-  ["stop_sign", -24460.0, 19630.0, -619.2, 180.0, "the_flats"],
+  ["stop_sign", -24459.0, 19745.0, -262.4, 180.0, "the_flats"],
   ["stop_sign", -23140.0, 20385.0, -273.5, 0.0, "the_flats"],
   ["street_name_sign", -23240.0, 20590.0, -297.0, 135.0, "the_flats", "Church Lane / River Street"],
   ["street_name_sign", -30214.7, 20650.0, -200.0, 211.0, "bluff", "Hundred Steps / Church Lane"],

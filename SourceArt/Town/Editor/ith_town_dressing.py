@@ -57,6 +57,13 @@ def label(mesh_name):
     return mesh_name.replace("SM_ITH_", "ITH_", 1)
 
 
+def remove(lbl):
+    actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+    for a in actors.get_all_level_actors():
+        if a.get_actor_label() == lbl:
+            actors.destroy_actor(a)
+
+
 def plan():
     """[(level path, [mesh names])]: districts' Street + Yard meshes, then the Wild zones."""
     out = []
@@ -102,6 +109,8 @@ def main():
             if n in meshes:
                 streets.place(meshes[n], label(n))
                 placed += 1
+            else:
+                remove(label(n))  # an earlier run's, for a mesh that is no longer made
         if not les.save_current_level():
             raise RuntimeError("could not save " + path)
         log("dressed " + path)

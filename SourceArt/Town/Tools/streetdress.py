@@ -69,6 +69,7 @@ CAR_CURB_GAP = 0.25                 # m between the car's side and the road edge
 CAR_FILL = 40                       # % of slots taken
 CAR_JUNCTION_CLEAR = 12.0
 HYDRANT_CLEAR = 4.5
+SIGN_DROP = 0.6                     # m a roadside sign's ground may sit off the road beside it
 WALK_BAND = 2.4                     # m across a house's front walk (1.2 m) and its mailbox
 DRIVE_BAND = 3.0                    # m across a driveway mouth (2.4 m)
 PARKED_DISTRICTS = ("downtown", "east_slope")
@@ -99,9 +100,9 @@ TYPES = {
                          "note": "Parked in the parking lane at the road edge, nose along +X. Era mix picked by PCG."},
     "bus_stop_sign":    {"footprint_cm": [20, 20], "ground_cm": [20, 20], "height_cm": 260,
                          "note": "Bus stop flag; the 7th field names the stop."},
-    "bus_shelter":      {"footprint_cm": [360, 150], "height_cm": 250,
+    "bus_shelter":      {"footprint_cm": [150, 360], "height_cm": 250,
                          "note": "Open side faces the road along +X."},
-    "bench":            {"footprint_cm": [180, 60], "height_cm": 90,
+    "bench":            {"footprint_cm": [45, 180], "height_cm": 90,
                          "note": "Seat faces the road along +X; sits inside its bus shelter."},
 }
 
@@ -362,13 +363,35 @@ class StreetDress:
         right = (-u[1], u[0])  # arriving traffic travels -u; its right is u's left
         d = self.pad_radius(nid) + back
         c = (node[0] + u[0] * d, node[1] + u[1] * d)
+        road_z = self.sf.top(c)[0]
         for off, curb in self.offsets(e, r):
             p = (c[0] + right[0] * off * side, c[1] + right[1] * off * side)
-            if not self.blocked(p, r, curb):
-                return p, u, (self.paving_z(p) if curb else None)
+            if self.blocked(p, r, curb):
+                continue
+            if not curb and road_z is not None and abs(self.h(p) - road_z) > SIGN_DROP:
+                continue  # e.g. beside a bridge deck, down the bank: drivers would never see it
+            return p, u, (self.paving_z(p) if curb else None)
         return None, u, None
 
+    def bridge_spot(self, nid, e, side):
+        """On a bridge the bank beside the pad is cut away below the deck, so the sign stands
+        on the deck's sidewalk, midway between the truss's first two posts (districts.py:
+        posts every townmesh.STEP from the deck's trimmed end, on the sidewalk's outer edge)."""
+        node, u = self.approach(nid, e)
+        right = (-u[1], u[0])
+        d = self.pad_radius(nid) * 0.9 + tm.STEP / 2
+        off = e["width"] / 200.0 + e["sidewalk"] / CM / 2
+        c = (node[0] + u[0] * d, node[1] + u[1] * d)
+        p = (c[0] + right[0] * off * side, c[1] + right[1] * off * side)
+        return p, u, self.paving_z(p)
+
     def sign_approach(self, n, e, typ, r):
+        if e["class"] == "bridge" and e["sidewalk"] > 0:
+            p, u, z = self.bridge_spot(n["id"], e, 1)
+            self.add(typ, p, math.degrees(math.atan2(u[1], u[0])), r, z=z)
+            self.signed.setdefault(n["id"], []).append(typ)
+            self.approach_signs[(n["id"], e["id"])] = typ
+            return True
         for back in (1.5, 3.0, 5.0, 8.0):
             for side in (1, -1):
                 p, u, z = self.corner_spot(n["id"], e, side, back, r)

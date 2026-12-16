@@ -17,7 +17,9 @@ Writes Data/Town/yard_dressing.json (one instance per line: [type, x_cm, y_cm, z
 lot address, district]; yaw points the type's local +X) and one merged mesh per district,
 SM_ITH_Town_Yard_<District>.glb. Nothing goes in Wren's box, on a road or sidewalk (except
 where a walk or driveway meets it), in a building footprint (+0.5 m), in the river, the
-cemetery, the school field's graded pad or the Falls' place volume. Z is the terrain's.
+cemetery, the school field's graded pad or the Falls' place volume. Z is the terrain's, except
+walks and driveways (their run's profile, ramping up to a higher sidewalk) and yard cars (on
+their driveway).
 
 Units and axes as townmesh.py (glTF metres, UE (X, Y, Z) -> glTF (X, Z, Y)); pivot at the
 world origin. Pure Python, deterministic (hashlib, never `random`).
@@ -44,6 +46,8 @@ LANDMARKS = os.path.join(tg.ROOT, "Data", "Town", "landmarks.json")
 STREET_DRESSING = os.path.join(tg.ROOT, "Data", "Town", "street_dressing.json")
 STREET_CLEAR = 0.2       # m kept between yard pieces and street furniture
 RAMP_GRADE = 0.35        # rise per metre where a walk or driveway climbs to a higher sidewalk
+SLAB = 0.04              # m: walk and driveway thickness above the profile
+RUN_STEP = 0.6           # m between a walk's or driveway's mesh cross-sections
 MESH_PREFIX = "SM_ITH_Town_Yard_"
 WREN_BOX = dist.WREN_BOX
 
@@ -178,7 +182,7 @@ class Yards:
         self.clear = {}          # address -> [tg.Box] the fences keep off (walk, drive, mailbox)
         self.drives = {}
         self.sf = tm.Surface(gen)
-        self.fence_cands = []    # (lot, style, centre, yaw, tg.Box) before neighbours share a run         # address -> (street-end point, house-end point)
+        self.fence_cands = []    # (lot, style, centre, yaw, tg.Box) before neighbours share a run
         self.solids()
 
     # ------------------------------------------------------------------ keep-outs
@@ -262,6 +266,8 @@ class Yards:
             elif b.overlaps(f, FOOT_CLEAR if f.tag[0] == "footprint" else 0.0):
                 return f.tag[0]
         for p in points_of(b):
+            if own_street is None and self.sf.top(p)[0] is not None:
+                return "paving"  # a junction pad, a sidewalk corner: nothing but walks on it
             d, street = self.road_dist(p, b)
             if d < (-0.02 if street == own_street and own_street else ROAD_CLEAR):
                 return "road"
@@ -288,27 +294,69 @@ class Yards:
         zs = [self.h(p) for p in points_of(b)]
         return min(zs), max(zs)
 
-    def emit(self, kind, p, yaw, lot, b, floor=None):
-        """floor: lift the piece's top to at least this height (a walk or driveway ramping up
-        to the sidewalk it meets); the piece is then a solid block down into the ground."""
+    def emit(self, kind, p, yaw, lot, b, z_at=None, top=None, pitch=None):
+        """z_at: the instance's z if not the ground under it; top: the piece's top for the
+        test record; pitch: degrees, nose (+local Y of the run) up, written as an 8th field."""
         x, y = int(round(p[0] * CM)), int(round(p[1] * CM))
-        z = self.h((x / CM, y / CM))  # the ground under the written point
+        z = self.h((x / CM, y / CM)) if z_at is None else z_at  # the ground under the written point
         lo, hi = self.footing(b)
-        if floor is not None and floor > hi:
-            z, hi = z + (floor - hi), floor
-        self.instances.append([kind, x, y, int(round(z * CM)),
-                               round(((yaw + 180.0) % 360.0) - 180.0, 1), lot["address"], lot["district"]])
-        self.pieces.append((kind, b, lo - BURY, hi, lot["address"]))
+        row = [kind, x, y, int(round(z * CM)), round(((yaw + 180.0) % 360.0) - 180.0, 1), lot["address"],
+               lot["district"]]
+        if pitch is not None:
+            row.append(round(pitch, 1))
+        self.instances.append(row)
+        self.pieces.append((kind, b, lo - BURY, hi if top is None else top, lot["address"]))
         return lo - BURY, hi
 
-    def ramp(self, end):
-        """f(distance from the street end) -> the least height a walk or driveway slab may
-        have there: the paving's top at `end`, falling at RAMP_GRADE, so it meets the
-        sidewalk without a step up. None off the paving."""
-        z, _ = self.sf.top(end)
-        if z is None:
-            return lambda d: None
-        return lambda d: z - RAMP_GRADE * max(d, 0.0)
+    def paved_run(self, m, slot, kind, lot, W, B, yaw, x, width, step, ys, end, slabs):
+        """A front walk or driveway from the sidewalk edge (local y ys) to `end`, as one
+        continuous ribbon whose top follows max(ground across it, a ramp up from the sidewalk
+        it meets): no steps between slabs, no step up at the sidewalk. Each slab instance
+        gets the profile's z at its centre and its pitch. Returns the profile z(local y)."""
+        floor = self.ramp([W(x, ys - d) for d in (0.3, 0.8, 1.5)])
+
+        def z(ly):
+            g = max(self.h(W(x + dx, ly)) for dx in (-width / 2, 0.0, width / 2))
+            f = floor(ly - ys)
+            return g if f is None else max(g, f)
+
+        for cy in slabs:
+            b = B(x, cy, width, step)
+            za, zb = z(cy - step / 2), z(cy + step / 2)
+            pitch = math.degrees(math.atan2(zb - za, step))
+            self.emit(kind, b.c, yaw, lot, b, z_at=z(cy), top=max(za, zb) + SLAB, pitch=pitch)
+        # the mesh: top every RUN_STEP m, sides down below the lowest ground, end caps
+        n = max(1, int(math.ceil((end - ys) / RUN_STEP)))
+        ys_ = [ys + (end - ys) * i / n for i in range(n + 1)]
+        tops = [z(ly) + SLAB for ly in ys_]
+        low = min(min(self.h(W(x + dx, ly)) for dx in (-width / 2, width / 2)) for ly in ys_) - BURY
+        L = [W(x - width / 2, ly) for ly in ys_]
+        R = [W(x + width / 2, ly) for ly in ys_]
+        rows = [[(l[0], l[1], t), (r[0], r[1], t)] for l, r, t in zip(L, R, tops)]
+        uvs = [[(ly, 0.0), (ly, width)] for ly in ys_]
+        m.strip(slot, rows, uvs, (0.0, 0.0, 1.0))
+        u = (W(1.0, 0.0)[0] - W(0.0, 0.0)[0], W(1.0, 0.0)[1] - W(0.0, 0.0)[1])
+        v = (-u[1], u[0])
+        for side, pts in ((-1, L), (1, R)):
+            rows = [[(p[0], p[1], t), (p[0], p[1], low)] for p, t in zip(pts, tops)]
+            uvs = [[(ly, t), (ly, low)] for ly, t in zip(ys_, tops)]
+            m.strip(slot, rows, uvs, (u[0] * side, u[1] * side, 0.0))
+        for k, sgn in ((0, -1), (len(ys_) - 1, 1)):
+            rows = [[(L[k][0], L[k][1], tops[k]), (L[k][0], L[k][1], low)],
+                    [(R[k][0], R[k][1], tops[k]), (R[k][0], R[k][1], low)]]
+            m.strip(slot, rows, [[(0, tops[k]), (0, low)], [(width, tops[k]), (width, low)]],
+                    (v[0] * sgn, v[1] * sgn, 0.0))
+        return z
+
+    def ramp(self, ends):
+        """f(distance from the street end) -> the least height a walk or driveway may have
+        there: the paving's top just past its street end (the first of `ends` over paving),
+        falling at RAMP_GRADE, so it meets the sidewalk without a step up. None off paving."""
+        for end in ends:
+            z, _ = self.sf.top(end)
+            if z is not None:
+                return lambda d: z - RAMP_GRADE * max(d, 0.0)
+        return lambda d: None
 
     # ------------------------------------------------------------------ one lot
     def lot(self, lot):
@@ -357,11 +405,7 @@ class Yards:
                 walk.append(cy)
             ok = all(self.blocked(B(0.0, cy, WALK_W, WALK_STEP), street, addr) is None for cy in walk)
             if ok:
-                floor = self.ramp(W(0.0, ys - 0.3))
-                for cy in walk:
-                    b = B(0.0, cy, WALK_W, WALK_STEP)
-                    z0, z1 = self.emit("walk_slab", b.c, yaw, lot, b, floor(cy - ys - WALK_STEP / 2))
-                    box(m, "Concrete", b.c, (WALK_W, WALK_STEP), z0, z1 + 0.04, yaw=yaw)
+                self.paved_run(m, "Concrete", "walk_slab", lot, W, B, yaw, 0.0, WALK_W, WALK_STEP, ys, door, walk)
                 self.walks[addr] = (W(0.0, door), W(0.0, ys), street)
                 clear.append(B(0.0, (ys + door) / 2, WALK_W, door - ys))
             # driveway beside the house
@@ -369,17 +413,14 @@ class Yards:
             car = None
             dx = drive_axis(lot)
             if dx is not None:
-                if True:
+                for _once in (0,):
                     end = fy / 2
                     L = end - ys
                     n = max(1, int(math.ceil(L / DRIVE_STEP - 1e-9)))
                     slabs = [ys + DRIVE_STEP / 2 + i * DRIVE_STEP if i < n - 1 else end - DRIVE_STEP / 2 for i in range(n)]
                     if all(self.blocked(B(dx, cy, DRIVE_W, DRIVE_STEP), street) is None for cy in slabs):
-                        floor = self.ramp(W(dx, ys - 0.3))
-                        for cy in slabs:
-                            b = B(dx, cy, DRIVE_W, DRIVE_STEP)
-                            z0, z1 = self.emit("drive_slab", b.c, yaw, lot, b, floor(cy - ys - DRIVE_STEP / 2))
-                            box(m, "Asphalt", b.c, (DRIVE_W, DRIVE_STEP), z0, z1 + 0.04, yaw=yaw)
+                        drive_z = self.paved_run(m, "Asphalt", "drive_slab", lot, W, B, yaw, dx, DRIVE_W, DRIVE_STEP,
+                                                 ys, end, slabs)
                         clear.append(B(dx, (ys + end) / 2, DRIVE_W, end - ys))
                         self.drives[addr] = (W(dx, ys), W(dx, end))
                         car = dx
@@ -398,9 +439,10 @@ class Yards:
             if car is not None and pick(addr + "|car", 5) < 3:
                 b = B(car, 0.0, 4.6, 1.8, rot=True)
                 if self.blocked(b) is None:
-                    z0, z1 = self.emit("car", b.c, yaw - 90.0, lot, b)
-                    box(m, "CarBody", b.c, (1.8, 4.6), z0 + BURY + 0.0, z1 + 0.9, yaw=yaw)
-                    box(m, "Glass", W(car, 0.3), (1.6, 2.2), z1 + 0.9, z1 + 1.45, yaw=yaw)
+                    zc = drive_z(0.0) + SLAB  # parked on its driveway's top
+                    self.emit("car", b.c, yaw - 90.0, lot, b, z_at=zc)
+                    box(m, "CarBody", b.c, (1.8, 4.6), zc, zc + 0.9, yaw=yaw)
+                    box(m, "Glass", W(car, 0.3), (1.6, 2.2), zc + 0.9, zc + 1.45, yaw=yaw)
                     placed.append(b)
             by0, by1 = fy / 2 + 1.5, yb - 1.0
             bx = hx - 1.5
@@ -525,8 +567,11 @@ class Yards:
             "_doc": "Generated by SourceArt/Town/Tools/yards.py from town_plan.json (via towngen.py), districts.py and "
                     "landmarks.json; do not edit. Yard dressing for every House lot outside Wren Street: walks, "
                     "driveways, mailboxes, back-yard props on sim lots; fences on sim and reserve lots. One instance "
-                    "per row: [type, x_cm, y_cm, z_cm, yaw_deg, lot address, district]. cm, UE axes (+X east, +Y "
-                    "north, Z 0 = Wren Street, z from the terrain at x, y); yaw turns the type's local +X. The grey "
+                    "per row: [type, x_cm, y_cm, z_cm, yaw_deg, lot address, district(, pitch_deg)]. cm, UE axes (+X "
+                    "east, +Y north, Z 0 = Wren Street); z is the terrain at x, y, except walk_slab and drive_slab "
+                    "(the run's profile at the slab centre: max of the ground across it and a ramp up to a higher "
+                    "sidewalk; pitch_deg tilts local +Y up) and car (on its driveway's top); yaw turns the type's "
+                    "local +X. The grey "
                     "box is SM_ITH_Town_Yard_<District>.glb at the world origin; the PCG Parcel graph swaps in kit "
                     "meshes by type and applies Data/World/decay_rules.json around them.",
             "planHash": tg.plan_hash(),

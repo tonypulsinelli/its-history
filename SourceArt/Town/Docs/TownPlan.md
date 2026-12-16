@@ -212,9 +212,12 @@ lots by name; the graph only has to make that trip look right.
      `townmesh.Surface`, the built street's own sections. Parked cars sit on the road.
    - Yard pieces keep 0.2 m off every street piece's ground footprint (`ground_cm`: the
      post, not the lamp arm); every sim house keeps its front walk and mailbox. Walks and
-     driveways ramp up (0.35 per metre) to meet a sidewalk that is higher than the yard.
+     driveways are one continuous ribbon each, ramping up (0.35 per metre) to meet a sidewalk
+     higher than the yard; their slab instances carry the profile's z and pitch.
    - Trunks keep 0.4 m (trunk side) off every street and yard piece, and off sightlines.
-     Street trees stand on the sidewalk top.
+     Street trees stand in the tree lawn (0.9 m in from the curb) on the sidewalk top, out of
+     walk and driveway mouths, with crowns clear of Wren's box. The Iron Bridge's stop sign
+     stands on its deck sidewalk between the truss posts (the bank beside it is cut away).
    The JSON files are the contract for the PCG pass below, which swaps the grey boxes for
    kit meshes and dresses by Wear.
 6. **PCG, driven by the data:**

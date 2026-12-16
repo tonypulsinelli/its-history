@@ -99,8 +99,20 @@ class StreetDressTests(unittest.TestCase):
                 pts = self.pts[e["id"]]
                 d = min(seg_dist(p, a, b) for a, b in zip(pts, pts[1:]))
                 self.assertGreaterEqual(d, e["width"] / 200.0 + 0.2, (r, e["street"]))
-                if e["class"] == "bridge":
+                if e["class"] == "bridge" and r[0] != "stop_sign":  # only its stop sign stands on the deck
                     self.assertGreater(d, e["width"] / 200.0 + e["sidewalk"] / CM, (r, "bridge"))
+
+    def test_bridge_stop_sign_on_the_deck_clear_of_the_truss(self):
+        import districts
+        d = districts.Districts(self.gen)
+        d.iron_bridge()
+        bridge = [e for e in self.edges if e["class"] == "bridge"][0]
+        on = [r for r in self.of("stop_sign")
+              if min(seg_dist(self.xy(r), a, b) for a, b in zip(self.pts[bridge["id"]], self.pts[bridge["id"]][1:]))
+              < bridge["width"] / 200.0 + bridge["sidewalk"] / CM]
+        self.assertEqual(len(on), 1)
+        for q, _ in d.truss_posts:
+            self.assertGreater(math.hypot(q[0] - on[0][1] / CM, q[1] - on[0][2] / CM), 0.35)
 
     def test_nothing_in_footprints_river_falls_or_cemetery(self):
         cem = [l for l in self.gen.lots if l["kind"] == "Cemetery"][0]["parcel"]

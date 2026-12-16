@@ -59,6 +59,38 @@ class YardTests(unittest.TestCase):
             self._meets(addr, "drive_slab", end, back)
         self.assertGreater(n, 100)
 
+    def test_mesh_budget(self):
+        """Grey box: one static mesh per district, kept under 90k triangles."""
+        for did, mesh in self.y.meshes.items():
+            self.assertLess(mesh.triangle_count(), 90000, did)
+
+    def test_runs_have_no_steps_between_slabs(self):
+        """Walks and driveways are continuous: each slab's ends (z +- pitch) meet the next's."""
+        runs = {}
+        for r in self.y.instances:
+            if r[0] in ("walk_slab", "drive_slab"):
+                runs.setdefault((r[5], r[0]), []).append(r)
+        self.assertGreater(len(runs), 150)
+        for (addr, typ), rows in runs.items():
+            step = (yards.WALK_STEP if typ == "walk_slab" else yards.DRIVE_STEP) / 2
+            a = math.radians(rows[0][4])
+            v = (-math.sin(a), math.cos(a))
+            rows.sort(key=lambda r: r[1] * v[0] + r[2] * v[1])
+            for p, q in zip(rows, rows[1:]):
+                gap = ((q[1] - p[1]) * v[0] + (q[2] - p[2]) * v[1]) / CM
+                end_p = p[3] / CM + math.tan(math.radians(p[7])) * step
+                start_q = q[3] / CM - math.tan(math.radians(q[7])) * (step - max(0.0, 2 * step - gap))
+                self.assertLess(abs(start_q - end_p), 0.4, (addr, typ, p, q))  # linear fits of a continuous profile
+
+    def test_yard_cars_stand_on_their_driveway(self):
+        for r in self.y.instances:
+            if r[0] != "car":
+                continue
+            slabs = [d for d in self.y.instances if d[0] == "drive_slab" and d[5] == r[5]]
+            self.assertTrue(slabs, r)
+            near = min(slabs, key=lambda d: math.hypot(d[1] - r[1], d[2] - r[2]))
+            self.assertLess(abs(r[3] - near[3] - yards.SLAB * CM), 0.35 * CM, (r, near))
+
     def _meets(self, addr, typ, end, other):
         L = math.hypot(other[0] - end[0], other[1] - end[1])
         d = ((other[0] - end[0]) / L, (other[1] - end[1]) / L)
@@ -108,7 +140,7 @@ class YardTests(unittest.TestCase):
             self.assertEqual(len(spec["footprint_cm"]), 2)
             self.assertTrue(spec["height_cm"] > 0 and spec["note"], t)
         for r in doc["instances"]:
-            self.assertEqual(len(r), 7)
+            self.assertEqual(len(r), 8 if r[0] in ("walk_slab", "drive_slab") else 7, r)
             self.assertIn(r[0], doc["types"])
             lot = self.lots[r[5]]
             self.assertEqual(r[6], lot["district"])
@@ -295,7 +327,7 @@ class YardTests(unittest.TestCase):
         t = self.gen.terrain
         for r in self.y.instances:
             g = t.height((r[1] / CM, r[2] / CM)) * CM
-            if r[0] in ("walk_slab", "drive_slab"):  # may ramp up to a higher sidewalk
+            if r[0] in ("walk_slab", "drive_slab", "car"):  # may ramp up to a higher sidewalk
                 self.assertGreaterEqual(r[3], g - 0.51, r)
             else:
                 self.assertLessEqual(abs(r[3] - g), 0.51, r)
