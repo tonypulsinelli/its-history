@@ -563,6 +563,75 @@ static void townParcels() {
   CHECK(load(save(p), q, err) && q.lot.dropCm == 150);
 }
 
+// Checker findings on the first draft, kept as regressions.
+static void checkerRegressions() {
+  // A house never loses its roof to a later owner.
+  for (uint64_t seed = 1; seed <= 100; ++seed) {
+    Plan p = sampleHouse();
+    GapInput g;
+    g.seed = seed;
+    g.conditionAfter = 70;
+    g.owners = {OwnerSpan{900, 50, 0, {Regard{101, -1.0, false}}}, OwnerSpan{901, 50, 0, {}}};
+    ageThroughGap(p, g_cat, g_rules, g);
+    int roofs = 0;
+    for (const Piece& q : p.pieces) roofs += g_cat.pieces[size_t(g_cat.find(q.def))].category == Category::Roof;
+    CHECK(roofs == 1);
+  }
+  // After a ruin no wall, door or window hangs without a room.
+  {
+    Plan p = sampleHouse();
+    GapInput g;
+    g.seed = 11;
+    g.conditionAfter = 12;
+    ageThroughGap(p, g_cat, g_rules, g);
+    for (const Piece& q : p.pieces) {
+      const Category c = g_cat.pieces[size_t(g_cat.find(q.def))].category;
+      if (c != Category::Wall && c != Category::Door && c != Category::Window) continue;
+      Builder b = adult();
+      Plan probe = p;
+      // The edge's own cell must still hold a room: placing a room there must be refused as Occupied.
+      const bool hasRoom = why(probe, b, Action::place(q.floor == 0 ? "room" : "room_upper", q.x, q.y, q.floor)) == Refusal::Occupied;
+      if (!hasRoom) std::printf("  floating %s at %d,%d,%d\n", q.def.c_str(), q.x, q.y, q.floor);
+      CHECK(hasRoom);
+    }
+  }
+  Plan p = lot();
+  Builder b = adult();
+  put(p, b, Action::place("room", 2, 2));
+  // No room over outdoor furniture, or against a fence.
+  CHECK(put(p, b, Action::place("bench_garden", 3 * kSubPerCell, 2 * kSubPerCell)));
+  CHECK_EQ_REF(why(p, b, Action::place("room", 3, 2)), Refusal::Occupied);
+  CHECK(put(p, b, Action::place("fence_picket", 2, 3, 0, Side::E)));
+  CHECK_EQ_REF(why(p, b, Action::place("room", 2, 3)), Refusal::Occupied);
+  // Stairs give the same answer whichever flight is built first.
+  Plan s = lot(4, 4, LotKind::Shop);
+  put(s, b, Action::place("room", 1, 1));
+  put(s, b, Action::place("room_upper", 1, 1, 1));
+  put(s, b, Action::place("room_upper", 1, 1, 2));
+  Plan s2 = s;
+  CHECK(put(s, b, Action::place("stairs", 1, 1, 1)));
+  CHECK_EQ_REF(why(s, b, Action::place("stairs", 1, 1, 0)), Refusal::Occupied);
+  CHECK(put(s2, b, Action::place("stairs", 1, 1, 0)));
+  CHECK_EQ_REF(why(s2, b, Action::place("stairs", 1, 1, 1)), Refusal::Occupied);
+  // Demolishing the last room takes the roof with it.
+  Plan one = lot();
+  const uint32_t r = put(one, b, Action::place("room", 2, 2));
+  const uint32_t roof = put(one, b, Action::place("roof_flat", 0, 0));
+  apply(one, g_cat, g_rules, b, Action::demolish(r));
+  CHECK(one.indexOf(roof) < 0);
+  // Saves with Windows line ends load; duplicate uids and duplicate rules don't.
+  Plan h = sampleHouse();
+  std::string crlf;
+  for (char c : save(h)) { if (c == '\n') crlf += '\r'; crlf += c; }
+  Plan q;
+  std::string err;
+  CHECK(load(crlf, q, err) && planHash(q) == planHash(h));
+  CHECK(!load("ihb-plan 1\nlot 3 3 house 0\nnext 5\npiece 1 room 1 1 0 - 0 1000 -1 -1 0 0 -1 0 -\npiece 1 room 1 2 0 - 0 1000 -1 -1 0 0 -1 0 -\nend\n", q, err));
+  Rules rr;
+  CHECK(!rr.parseCsv("teen_age,13\nteen_age,14\n", err));
+  CHECK(lotFromParcel(900.0, 900.0, -40.0, "").dropCm == 40 && lotFromParcel(900.0, 900.0, 0.0, "").kind == LotKind::House);
+}
+
 // A fixed scenario whose hash GCC, Clang and MSVC must all print the same.
 static void goldenHash() {
   Plan p = sampleHouse();
@@ -573,7 +642,7 @@ static void goldenHash() {
   ageThroughGap(p, g_cat, g_rules, g);
   const uint64_t h = planHash(p);
   std::printf("Build plan hash: %016llx\n", (unsigned long long)h);
-  CHECK(h == 0xd91ab87056b95614ULL); // GCC and Clang agree; MSVC is checked in CI
+  CHECK(h == 0x3f097e783c92b1feULL); // GCC and Clang agree; MSVC is checked in CI
 }
 
 int main() {
@@ -596,6 +665,7 @@ int main() {
   ruinsLeaveRemnants();
   recognition();
   townParcels();
+  checkerRegressions();
   goldenHash();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail == 0 ? 0 : 1;

@@ -52,6 +52,7 @@ struct Builder {
   bool signatureUsed = false;  // already placed a signature piece this life
   Day today = 0;
 };
+// Cells are 0..999 on a lot (lots are far smaller), floors -1..
 inline int cellKey(int x, int y, int floor) { return x + y * 1000 + (floor + 1) * 1000000; }
 
 struct Action {

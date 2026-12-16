@@ -67,11 +67,12 @@ bool load(const std::string& text, Plan& out, std::string& error) {
   Plan p;
   size_t pos = 0;
   int line = 0;
-  bool header = false, ended = false;
+  bool header = false, ended = false, sawLot = false;
   while (pos < text.size() && !ended) {
     size_t e = text.find('\n', pos);
     if (e == std::string::npos) e = text.size();
-    const std::string l = text.substr(pos, e - pos);
+    std::string l = text.substr(pos, e - pos);
+    if (!l.empty() && l.back() == '\r') l.pop_back();
     pos = e + 1;
     ++line;
     if (l.empty()) continue;
@@ -86,7 +87,9 @@ bool load(const std::string& text, Plan& out, std::string& error) {
     if (!header) {
       if (l != "ihb-plan 1") { error = at + "not a version 1 plan"; return false; }
       header = true;
-    } else if (w[0] == "lot" && w.size() == 5 && ints(1, 2)) {
+    } else if (w[0] == "lot" && w.size() == 5 && ints(1, 2) && !sawLot) {
+      sawLot = true;
+      if (v[0] < 0 || v[0] > 1000 || v[1] < 0 || v[1] > 1000) { error = at + "lot too big"; return false; }
       p.lot.width = int(v[0]);
       p.lot.depth = int(v[1]);
       long long drop = 0;
@@ -104,9 +107,14 @@ bool load(const std::string& text, Plan& out, std::string& error) {
       if (!ints(1, 1)) { error = at + "bad uid"; return false; }
       q.uid = uint32_t(v[0]);
       if (!ints(3, 3)) { error = at + "bad cell"; return false; }
+      if (v[0] < -100000 || v[0] > 100000 || v[1] < -100000 || v[1] > 100000 || v[2] < -10 || v[2] > 10) {
+        error = at + "cell out of range";
+        return false;
+      }
       q.x = int(v[0]); q.y = int(v[1]); q.floor = int(v[2]);
       if (!sideFrom(w[6], q.side)) { error = at + "bad side"; return false; }
       if (!ints(7, 8)) { error = at + "bad numbers"; return false; }
+      if (v[0] < 0 || v[0] > 3 || v[1] < 0 || v[1] > 1000) { error = at + "bad rot or condition"; return false; }
       q.rot = int(v[0]); q.condition10 = int(v[1]); q.builder = v[2]; q.soul = v[3];
       q.builtOn = v[4]; q.readyOn = v[5]; q.renovator = v[6]; q.remnant = v[7] != 0;
       q.mark = unescapeToken(w[15]);
@@ -132,6 +140,12 @@ bool load(const std::string& text, Plan& out, std::string& error) {
     }
   }
   if (!ended) { error = "plan has no end line"; return false; }
+  if (!sawLot) { error = "plan has no lot line"; return false; }
+  for (size_t i = 0; i < p.pieces.size(); ++i) {
+    if (p.pieces[i].uid == 0 || p.pieces[i].uid >= p.nextUid) { error = "piece uid out of range"; return false; }
+    for (size_t j = 0; j < i; ++j)
+      if (p.pieces[j].uid == p.pieces[i].uid) { error = "duplicate piece uid"; return false; }
+  }
   out = p;
   return true;
 }
@@ -140,8 +154,9 @@ Lot lotFromParcel(double frontageCm, double depthCm, double slopeCm, const std::
   Lot l;
   l.width = frontageCm > 0 ? int(frontageCm / 300.0) : 0;
   l.depth = depthCm > 0 ? int(depthCm / 300.0) : 0;
-  l.dropCm = slopeCm > 0 ? int(slopeCm + 0.5) : 0;
-  l.kind = zoning == "house" ? LotKind::House : zoning == "civic" ? LotKind::Civic : LotKind::Shop;
+  const double drop = slopeCm < 0 ? -slopeCm : slopeCm;
+  l.dropCm = int(drop + 0.5);
+  l.kind = zoning == "shop" ? LotKind::Shop : zoning == "civic" ? LotKind::Civic : LotKind::House;
   return l;
 }
 

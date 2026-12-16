@@ -121,7 +121,8 @@ std::vector<FateEvent> ageThroughGap(Plan& plan, const Catalog& cat, const Rules
         if (rg->kin) removeBp = removeBp * rules.kinKeepPct / 100;
       }
       const bool holds = isRoom(d->category) && restsOnIt(plan, cat, p);
-      const bool canRemove = !holds && d->category != Category::Wall; // bare walls stay with their room
+      // Bare walls stay with their room; a house is never left without a roof.
+      const bool canRemove = !holds && d->category != Category::Wall && d->category != Category::Roof;
       if (canRemove && rollBp(gap.seed, uid, int(oi) * 2) < removeBp) {
         if (isRoom(d->category)) {
           std::vector<uint32_t> with;
@@ -172,6 +173,16 @@ std::vector<FateEvent> ageThroughGap(Plan& plan, const Catalog& cat, const Rules
         p.remnant = true;
         events.push_back(FateEvent{uid, p.def, Fate::Remnant, kNobody, gap.dayAfter});
       } else {
+        if (isRoom(d->category)) {
+          std::vector<uint32_t> with;
+          attachments(plan, cat, p, with);
+          for (uint32_t u : with) {
+            const int wi = plan.indexOf(u);
+            const PieceDef* wd = wi >= 0 ? defOf(cat, plan.pieces[size_t(wi)]) : nullptr;
+            if (wd && wd->survivor) continue; // remnant handled in its own turn
+            drop(plan, u, Gone::Ruined, kNobody, gap.dayAfter, Fate::Ruined, events);
+          }
+        }
         drop(plan, uid, Gone::Ruined, kNobody, gap.dayAfter, Fate::Ruined, events);
       }
     }

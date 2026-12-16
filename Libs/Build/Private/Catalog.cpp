@@ -26,6 +26,7 @@ Durability durabilityOf(Category c) {
   switch (c) {
     case Category::Room: case Category::UpperRoom: case Category::Basement:
     case Category::Wall: case Category::Door: case Category::Window: case Category::Stairs:
+    case Category::Roof:
       return Durability::Structure;
     case Category::Porch: case Category::Pool: case Category::Paving: case Category::Fence:
     case Category::Garden: case Category::Tree:
@@ -87,6 +88,7 @@ bool Rules::parseCsv(const std::string& text, std::string& error) {
   std::vector<std::vector<std::string>> rows;
   std::vector<int> lines;
   splitCsv(text, rows, lines);
+  std::vector<std::string> seen;
   for (size_t r = 0; r < rows.size(); ++r) {
     const auto& v = rows[r];
     const std::string at = "line " + std::to_string(lines[r]) + ": ";
@@ -99,6 +101,9 @@ bool Rules::parseCsv(const std::string& text, std::string& error) {
       if (v[0] == name) { field = value; found = true; }
     });
     if (!found) { error = at + "unknown rule " + v[0]; return false; }
+    for (const std::string& s : seen)
+      if (s == v[0]) { error = at + "rule " + v[0] + " given twice"; return false; }
+    seen.push_back(v[0]);
   }
   return true;
 }

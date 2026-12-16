@@ -109,6 +109,13 @@ Refusal placeGeometry(const Plan& plan, const Catalog& cat, const Rules& rules, 
       if (a.y < rules.setbackCells) return Refusal::InSetback;
       if ((blocker = roomAt(plan, cat, a.x, a.y, 0))) return Refusal::Occupied;
       if ((blocker = yardAt(plan, cat, a.x, a.y))) return Refusal::Occupied;
+      {
+        const Rect cell{a.x * kSubPerCell, a.y * kSubPerCell, (a.x + 1) * kSubPerCell, (a.y + 1) * kSubPerCell};
+        if ((blocker = furnitureOverlapping(plan, cat, cell, 0, 0))) return Refusal::Occupied; // outdoor furniture
+        const Side sides[] = {Side::N, Side::E, Side::S, Side::W};
+        for (Side s : sides)
+          if ((blocker = edgePieceAt(plan, cat, edgeOf(a.x, a.y, 0, s), true))) return Refusal::Occupied; // a fence
+      }
       if (groundRoomCells(plan, cat) > 0 && !touchesGroundRoom(plan, cat, a.x, a.y)) return Refusal::NotTouching;
       if ((groundRoomCells(plan, cat) + 1) * 100 > rules.maxCoveragePct * plan.lot.width * plan.lot.depth)
         return Refusal::TooMuchCover;
@@ -140,9 +147,11 @@ Refusal placeGeometry(const Plan& plan, const Catalog& cat, const Rules& rules, 
       if (!plan.inLot(a.x, a.y)) return Refusal::OutsideLot;
       if (!roomAt(plan, cat, a.x, a.y, a.floor) || !roomAt(plan, cat, a.x, a.y, a.floor + 1)) return Refusal::NoSupport;
       if ((blocker = stairsAt(plan, cat, a.x, a.y, a.floor))) return Refusal::Occupied;
-      if ((blocker = stairsAt(plan, cat, a.x, a.y, a.floor - 1))) return Refusal::Occupied; // the landing
+      if ((blocker = stairsAt(plan, cat, a.x, a.y, a.floor - 1))) return Refusal::Occupied; // our foot is its landing
+      if ((blocker = stairsAt(plan, cat, a.x, a.y, a.floor + 1))) return Refusal::Occupied; // our landing is its foot
       const Rect cell{a.x * kSubPerCell, a.y * kSubPerCell, (a.x + 1) * kSubPerCell, (a.y + 1) * kSubPerCell};
       if ((blocker = furnitureOverlapping(plan, cat, cell, a.floor, 0))) return Refusal::Occupied;
+      if ((blocker = furnitureOverlapping(plan, cat, cell, a.floor + 1, 0))) return Refusal::Occupied; // the landing
       return Refusal::Ok;
     }
     case Category::Roof: {
@@ -255,6 +264,16 @@ Verdict checkDemolish(const Plan& plan, const Catalog& cat, const Rules& rules, 
         return v;
       }
       attachmentsOf(plan, cat, p, v.alsoRemoved);
+      int rooms = 0;
+      for (const Piece& q : plan.pieces) {
+        const PieceDef* qd = defOf(cat, q);
+        rooms += (qd && isRoom(qd->category) && !q.remnant) ? 1 : 0;
+      }
+      if (rooms == 1)
+        for (const Piece& q : plan.pieces) {
+          const PieceDef* qd = defOf(cat, q);
+          if (qd && qd->category == Category::Roof) v.alsoRemoved.push_back(q.uid);
+        }
     }
   }
   v.blocker = 0;

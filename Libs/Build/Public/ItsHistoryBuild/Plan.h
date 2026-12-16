@@ -32,7 +32,8 @@ struct Lot {
 };
 
 // A lot from Town's parcel box (lots.json "parcel": size [frontage, depth] cm,
-// "slope" cm, "zoning"). Partial cells at the edges are left out.
+// "slope" cm, "zoning": "shop", "civic", anything else is a house). Partial
+// cells at the edges are left out.
 Lot lotFromParcel(double frontageCm, double depthCm, double slopeCm, const std::string& zoning);
 
 struct Piece {
