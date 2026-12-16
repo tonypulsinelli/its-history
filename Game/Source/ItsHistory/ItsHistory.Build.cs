@@ -18,7 +18,7 @@ public class ItsHistory : ModuleRules
 		// (DefaultGame.ini stages that folder as NonUFS). Stage the repo's Data/<Studio>/*.json
 		// there without copying them into the source tree.
 		string RepoData = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "..", "Data"));
-		foreach (string Studio in new string[] { "Narrative", "Town" })
+		foreach (string Studio in new string[] { "Narrative", "Town", "Gameplay" })
 		{
 			string Dir = Path.Combine(RepoData, Studio);
 			if (!Directory.Exists(Dir)) continue;
