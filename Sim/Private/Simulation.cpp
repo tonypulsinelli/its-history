@@ -494,6 +494,7 @@ bool PlayerApi::spendOnBuilding(double amount) {
   World& w = world();
   Household& h = w.households[size_t(self().household)];
   if (amount > 0.0 && h.wealth < amount) return false;
+  if (!std::isfinite(h.wealth - amount)) return false; // an absurd refund
   h.wealth -= amount;
   return true;
 }

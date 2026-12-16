@@ -346,12 +346,14 @@ save text, one per building, so they travel in the run save; the sim never
 reads them and never depends on `Libs/`. `Simulation::buildingPlanText(id)`
 returns it (empty = no plan yet: build mode seeds one with `startingPlan()`),
 and `setBuildingPlanText(id, text)` stores it (unknown ids and text over
-`kMaxBuildingPlanBytes`, 1 MiB, are ignored). When an empty lot is rebuilt as a
-new house its plan is cleared. `PlayerApi::spendOnBuilding(amount)` pays from
+`kMaxBuildingPlanBytes`, 1 MiB, are ignored). A plan outlives a rebuild of its
+lot, so remnants and history stay; build mode sees a new house by
+`Building::generation`. Build mode ages plans through the time-skip itself
+(read, `ageThroughGap`, write back), since the sim can't use `Libs/`. `PlayerApi::spendOnBuilding(amount)` pays from
 the player's household (negative = refund); it refuses, changing nothing, when
 the player isn't alive, has no household, the amount isn't finite, or the
-household can't afford it. Aging plans through the time-skip, NPC building and
-echo facts are still on the Build module's side.
+household can't afford it, or a refund would overflow. NPC building and echo
+facts are still on the Build module's side.
 
 ## Save files
 

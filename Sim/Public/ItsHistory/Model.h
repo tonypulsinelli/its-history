@@ -133,8 +133,9 @@ struct Building {
   Day builtOn = 0;
   int generation = 0;         // bumps when an empty lot is rebuilt
   std::vector<PersonId> pastOwners; // people who lived here, in order
-  // Build mode's lot plan (Libs/Build ihb::Plan save text). Opaque to the sim,
-  // kept in the save; cleared when an empty lot is rebuilt (a new house).
+  // Build mode's lot plan (Libs/Build ihb::Plan save text). Opaque to the sim and
+  // kept in the save, also across a rebuild (remnants and history stay; build
+  // mode tells a new house by `generation`).
   std::string planText;
   BuildingStage stage(double ruinBelow, double lotBelow) const;
 };

@@ -1349,6 +1349,9 @@ TEST_CASE(build_mode_plans_live_in_the_save_and_spending_is_guarded) {
   CHECK(!api.spendOnBuilding(std::numeric_limits<double>::quiet_NaN()));
   CHECK(!api.spendOnBuilding(std::numeric_limits<double>::infinity()));
   CHECK(wealth == 55.0);
+  CHECK(api.spendOnBuilding(-1e308));
+  CHECK(!api.spendOnBuilding(-1e308)); // would overflow: refused
+  wealth = 55.0;
   // The plan comes back from a save, byte for byte.
   const std::string bytes = f.sim.save();
   Fixture g(77);

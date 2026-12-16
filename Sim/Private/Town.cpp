@@ -407,7 +407,6 @@ static BuildingId buildOrRebuildHouse(World& w) {
     w.treasury -= ec.rebuildHouseCost;
     if (stageOf(w, b) == BuildingStage::EmptyLot) {
       b.generation++;
-      b.planText.clear(); // a new house: build mode seeds a fresh plan
       b.pastOwners.clear();
       b.builtOn = w.today;
     }
