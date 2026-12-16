@@ -116,8 +116,9 @@ What the PC run must check:
 - Pawn interface: GASP's AnimBP gets gait/stance/overlay from the pawn through the Blueprint
   interface `BPI_SandboxCharacter_Pawn` (`Get_PropertiesForAnimation`). C++ can't implement a
   Blueprint interface, so `AIHCharacter` gives it defaults. `mm_setup.json` `pawn_interface`
-  says whether the driver references it, and `missing` then carries the manual step: a
+  says whether the driver references it, and `notes` then carries the step for runs: a
   Blueprint subclass of `AIHCharacter` implementing it, gait from the router's `DesiredSpeedCmS`.
+  It no longer blocks `ready`: the defaults (Walk, Stand) suit townsfolk, velocity comes from the CMC.
 - `outputs.retarget_abp.ik_retargeters` names the IK Retargeter the retarget copy uses (warns if none).
 
 ## ANM-05 Baby-to-elder movement
