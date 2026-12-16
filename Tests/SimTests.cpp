@@ -2328,6 +2328,124 @@ TEST_CASE(haunting_waits_for_a_child_under_their_roof_and_no_longer) {
   }
 }
 
+// ---- BLD-06: lots owned apart from living there -----------------------------
+
+TEST_CASE(a_household_buys_an_empty_lot_builds_and_moves_in) {
+  Fixture f(12);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  // Make one house an empty lot nobody lives on.
+  BuildingId lot = kNone;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::House && b.occupant == kNone) {
+      lot = b.id;
+      break;
+    }
+  if (lot == kNone) {
+    for (auto& b : w.buildings)
+      if (b.kind == BuildingKind::House && b.occupant != f.me().household && b.occupant != kNone) {
+        sys::moveHousehold(w, b.occupant, kNone);
+        lot = b.id;
+        break;
+      }
+  }
+  CHECK(lot != kNone);
+  w.building(lot).condition = 0.0;
+  const int gen = w.building(lot).generation;
+  CHECK(sys::stageOf(w, w.building(lot)) == BuildingStage::EmptyLot);
+  const HouseholdId hh = f.me().household;
+  CHECK(hh != kNone);
+  CHECK(f.sim.lotOwner(lot) == kNone);
+  CHECK(f.sim.lotOwner(-3) == kNone);
+  w.household(hh).wealth = 100;
+  CHECK(!api.buyLot(lot, 500));                       // can't afford it
+  CHECK(!api.buyLot(lot, std::nan("")));              // NaN reads as the default price (still too dear)
+  CHECK(w.building(lot).owner == kNone);
+  CHECK(!api.moveHome(lot));                          // not theirs
+  w.household(hh).wealth = 1000;
+  const double town = w.treasury;
+  CHECK(api.buyLot(lot, 500));
+  CHECK(f.sim.lotOwner(lot) == hh);
+  CHECK(w.household(hh).wealth == 500 && w.treasury == town + 500);
+  CHECK(w.records.back().kind == RecordKind::Deed);
+  CHECK(!api.buyLot(lot, 0));                         // already owned
+  // The town neither hands it to anyone nor rebuilds it.
+  // Build mode finished the house: it stands again, and still the town gives it to
+  // nobody, even with a family looking for a home.
+  f.sim.markBuilt(lot);
+  CHECK(sys::stageOf(w, w.building(lot)) != BuildingStage::EmptyLot);
+  CHECK(sys::findFreeHouse(w) != lot);
+  const PersonId lodger = f.findSingle(Sex::Male, 25, 60);
+  CHECK(lodger != kNone);
+  const HouseholdId homeless = sys::newHouseholdFor(w, lodger, "Lodger");
+  for (int i = 0; i < 8; ++i) f.sim.step();
+  CHECK(w.building(lot).occupant == kNone);
+  CHECK(w.household(homeless).home != lot);
+  CHECK(w.building(lot).generation == gen);
+  // Saved and loaded.
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.sim.lotOwner(lot) == hh);
+  }
+  World& w2 = f.w();
+  if (f.sim.player().alive()) {
+    CHECK(f.sim.player().moveHome(lot));
+    CHECK(w2.household(hh).home == lot && w2.building(lot).occupant == hh);
+    CHECK(sys::stageOf(w2, w2.building(lot)) != BuildingStage::EmptyLot);
+    CHECK(w2.building(lot).condition > 90);
+    CHECK(w2.building(lot).generation == gen); // build mode keeps its plan
+    CHECK(!f.sim.player().moveHome(lot));       // already home
+  }
+}
+
+TEST_CASE(an_owned_lot_returns_to_the_town_when_its_household_is_gone) {
+  Fixture f(12);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  BuildingId lot = kNone;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::House && b.occupant != f.me().household && b.occupant != kNone) {
+      sys::moveHousehold(w, b.occupant, kNone);
+      lot = b.id;
+      break;
+    }
+  CHECK(lot != kNone);
+  w.building(lot).condition = 0.0;
+  const PersonId me = f.me().id;
+  const HouseholdId solo = sys::newHouseholdFor(w, me, "Solo");
+  w.household(solo).wealth = 5000;
+  CHECK(f.sim.player().buyLot(lot));                  // the default price
+  CHECK(w.household(solo).wealth == 5000 - w.cfg.economy.defaultLotPrice);
+  f.sim.player().die("Fell", false);                  // the household dies with her
+  CHECK(w.building(lot).owner == kNone);
+}
+
+TEST_CASE(a_bought_lot_follows_the_player_to_a_new_household) {
+  Fixture f(12);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  BuildingId lot = kNone;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::House && b.occupant != f.me().household && b.occupant != kNone) {
+      sys::moveHousehold(w, b.occupant, kNone);
+      lot = b.id;
+      break;
+    }
+  CHECK(lot != kNone);
+  w.building(lot).condition = 0.0;
+  const HouseholdId parents = f.me().household;
+  w.household(parents).wealth = 5000;
+  CHECK(f.sim.player().buyLot(lot, 300));
+  const HouseholdId mine = sys::newHouseholdFor(w, f.me().id, "Mine"); // she moves out
+  CHECK(f.sim.lotOwner(lot) == mine);
+  f.sim.markBuilt(lot);
+  CHECK(f.sim.player().moveHome(lot));
+  CHECK(w.household(mine).home == lot);
+}
+
 TEST_CASE(an_achievement_during_the_time_skip_keeps_the_save_loadable) {
   Fixture f(5);
   f.makeAdult(Sex::Male, 40);
@@ -2343,6 +2461,123 @@ TEST_CASE(an_achievement_during_the_time_skip_keeps_the_save_loadable) {
   CHECK_MSG(f.sim.load(bytes, err), err);
   CHECK(f.w().facts.back().actors.empty());
   CHECK(f.sim.resolveAfterlife());
+}
+
+// ---- QA-20 Long Table, QA-21 Unmarked ----------------------------------------
+
+namespace {
+// The player (a woman of 25) with a partner who wants no children at all.
+PersonId reluctantPartner(Fixture& f, double affinity) {
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 25);
+  const PersonId me = f.me().id;
+  const PersonId him = f.findSingle(Sex::Male, 22, 40);
+  if (him == kNone) return kNone;
+  w.person(me).partner = him;
+  w.person(him).partner = me;
+  w.person(him).traits.familyDesire = 0.0; // desiredChildren = 0
+  w.touch(him, me).affinity = affinity;
+  w.touch(me, him).affinity = 0.9;
+  f.agent.child = true;
+  return him;
+}
+} // namespace
+
+TEST_CASE(long_table_a_fond_partner_goes_along_with_more_children) {
+  SimConfig cfg;
+  cfg.romance.conceptionChancePerWeek = 1.0;
+  {
+    Fixture f(8, cfg);
+    CHECK(reluctantPartner(f, 0.8) != kNone);
+    for (int i = 0; i < 4 && f.me().pregnancyDue == kNone; ++i) f.sim.step();
+    CHECK(f.me().pregnancyDue != kNone);
+  }
+  {
+    Fixture f(8, cfg); // not fond enough: no
+    CHECK(reluctantPartner(f, 0.1) != kNone);
+    for (int i = 0; i < 4; ++i) f.sim.step();
+    CHECK(f.me().pregnancyDue == kNone);
+  }
+  {
+    SimConfig none = cfg; // and only up to a few more than they wanted
+    none.romance.partnerYieldExtraChildren = 0;
+    Fixture f(8, none);
+    CHECK(reluctantPartner(f, 0.8) != kNone);
+    for (int i = 0; i < 4; ++i) f.sim.step();
+    CHECK(f.me().pregnancyDue == kNone);
+  }
+}
+
+namespace {
+// The player alone in their own household, nobody's kin.
+void aloneInTheWorld(Fixture& f) {
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 70);
+  const PersonId me = f.me().id;
+  const HouseholdId hh = f.me().household;
+  if (hh != kNone) {
+    for (PersonId m : w.household(hh).members)
+      if (m != me) w.person(m).household = kNone;
+    w.household(hh).members = {me};
+    w.household(hh).wealth = 0;
+  }
+}
+} // namespace
+
+TEST_CASE(unmarked_needs_no_stone_and_nobody_who_really_knew_you) {
+  {
+    SimConfig cfg;
+    cfg.legacy.unmarkedMinFamiliarity = 1.01; // nobody knew them that well
+    cfg.legacy.headstoneUnknownChance = 0.0;
+    Fixture f(14, cfg);
+    aloneInTheWorld(f);
+    const PersonId me = f.me().id;
+    CHECK(f.me().children.empty() && f.me().partner == kNone);
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().person(me).headstone == kNone);
+    CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+  }
+  {
+    SimConfig cfg;
+    cfg.legacy.headstoneUnknownChance = 0.0;
+    cfg.legacy.headstoneBaseChance = 0.0;
+    cfg.legacy.headstonePerMourner = 0.0;
+    cfg.legacy.headstoneWealthBonus = 0.0;
+    Fixture f(14, cfg); // one old friend who knew them well: not Unmarked
+    aloneInTheWorld(f);
+    const PersonId me = f.me().id;
+    PersonId friendId = kNone;
+    for (PersonId id : f.w().living)
+      if (id != me && f.w().person(id).ageYears(f.w().today) >= 30 && friendId == kNone) friendId = id;
+    CHECK(friendId != kNone);
+    if (friendId == kNone) return;
+    f.w().touch(friendId, me).familiarity = 0.95;
+    f.w().touch(friendId, me).affinity = 0.5;
+    f.w().touch(me, friendId).familiarity = 0.95; // contacts run both ways
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().person(me).headstone == kNone);
+    CHECK(sys::peopleWhoKnew(f.w(), me) >= 1);
+    CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+  }
+  {
+    SimConfig cfg;
+    cfg.legacy.unmarkedMinFamiliarity = 1.01; // only kin can count
+    cfg.legacy.headstoneUnknownChance = 0.0;
+    cfg.legacy.headstoneBaseChance = 0.0;
+    cfg.legacy.headstonePerMourner = 0.0;
+    cfg.legacy.headstoneWealthBonus = 0.0;
+    Fixture f(14, cfg); // a living partner knew them: not Unmarked
+    aloneInTheWorld(f);
+    const PersonId me = f.me().id;
+    const PersonId wife = f.findSingle(Sex::Female, 30, 90);
+    CHECK(wife != kNone);
+    if (wife == kNone) return;
+    f.w().person(me).partner = wife;
+    f.w().person(wife).partner = me;
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().person(me).headstone == kNone);
+    CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+  }
 }
 
 // ---- Event feed (SIM-04) ----------------------------------------------------

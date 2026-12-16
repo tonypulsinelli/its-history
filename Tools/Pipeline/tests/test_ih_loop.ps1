@@ -244,6 +244,9 @@ Job '3-20261216180400-ff-r.txt' 'perjob'
 $null = Invoke-Pass
 Check ($script:History[0].exit -eq 5 -and (Test-Path (Join-Path $L 'jobs' '3-20261216180400-ff-r' 'perjob.result.txt'))) 'per-job result file decides the exit'
 Check ((Get-RunningStatus).Count -eq 0) 'nothing left running'
+Set-Content -Path (Join-Path $toolsDir 'steps.txt') -Value "sync=shared,5`nunpack_d9=light`nbuild_x=shared,10`npackage=shared,10`njob_shots=shared,10"
+Check ((@('sync', 'unpack_d9', 'build_x', 'package') | ForEach-Object { (Get-StepClass $_).class }) -join ',' -eq 'exclusive,exclusive,exclusive,exclusive') 'tree-changing steps stay exclusive whatever steps.txt says'
+Check ((Get-StepClass 'job_shots').class -eq 'shared' -and (Get-StepClass 'job_shots').est -eq 10) 'steps.txt makes a step shared with its peak'
 
 Remove-Item -Recurse -Force $root
 if ($script:fails) { Write-Host "$script:fails FAILED"; exit 1 }
