@@ -208,5 +208,5 @@ RUN SUMMARY (Year 1 to Year 294)
     Year 271   113 ##########################
     Year 281   123 #############################
     Year 291   133 ###############################
-  Simulated 293 years in 2.89 s (860 people ever lived, 13025 facts, 3165 records).
+  Simulated 293 years in 7.33 s (860 people ever lived, 13025 facts, 3165 records).
   State hash: cf42b61e30bdc409

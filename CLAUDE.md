@@ -13,6 +13,8 @@ Rules for the simulation core (`Sim/`):
     list: C++ leaves their order unspecified, and compilers disagree.
   - Never iterate an `unordered_map`/`unordered_set`; iterate vectors or `std::map`.
   - Builds must use `-ffp-contract=off` (GCC/Clang) or `/fp:precise` (MSVC).
+  - Never call `std::exp`, `std::pow`, `std::log` or trig in `Sim/`: C runtimes round
+    them differently. Use `det::exp`, `det::pow`, `det::powi`, `det::log` (`Sim/Private/DetMath.h`).
   - GCC and Clang must print the same `State hash` for the same seed.
 - Every tunable number lives in `Config.h` and is listed once in `visitConfig()`
   in `ConfigIO.cpp`; regenerate `Config/defaults.json` with `--dump-config`.

@@ -207,6 +207,12 @@ def main():
         if isinstance(loc, str) and loc not in landmarks and loc not in ("home", "any", "anywhere"):
             err("life_events", ev["id"], f"location '{loc}' not a landmark id or 'home'")
 
+    for ev in data.get("life_events", {}).get("events", []):
+        if ev.get("stage") == "Death":
+            when = " ".join(ev.get("trigger", {}).get("when", []))
+            if "suicide" not in when:
+                err("life_events", ev["id"], "Death-stage trigger must exclude DeathKind::Suicide")
+
     if errors:
         print(f"{len(errors)} problem(s):")
         for e in errors:

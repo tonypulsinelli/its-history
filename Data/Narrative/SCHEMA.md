@@ -55,7 +55,7 @@ other `{...}` fails validation. Each maps to sim data (`Sim/Public/ItsHistory/Mo
 | `{age}` | the subject's age in whole years | `Person::ageYears` |
 | `{year}` | the current in-game year | `World::year()` |
 | `{born}` / `{died}` | years of birth and death | `World::yearOf` |
-| `{cause}` | cause of death as a phrase ("a fall", "pneumonia"), never the raw sim string | `legacy_templates.json` `causeKeys` matched on `Person::causeOfDeath` |
+| `{cause}` | cause of death as a phrase ("a fall", "pneumonia"), never the raw sim string | `legacy_templates.json` `causeKeys`, selected by `Person::deathKind`, then `Person::causeOfDeath` |
 | `{house}` | a building's name ("14 Wren Street") | `Building::name` |
 | `{place}` | a landmark's display name | `town.json` landmark |
 | `{job}` | workplace name | `Building::name` of `Person::workplace` |
