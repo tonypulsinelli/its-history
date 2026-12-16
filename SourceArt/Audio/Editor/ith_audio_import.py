@@ -75,7 +75,11 @@ def load_or_create_set():
 
 def main():
     with open(MANIFEST, "r", encoding="utf-8") as f:
-        sounds = json.load(f)["sounds"]
+        manifest = json.load(f)
+    sounds = manifest["sounds"]
+    # Keys the manifest says must stay silent here (e.g. moved to the audio
+    # director) are removed from the set, so an older import can't double them.
+    unmapped = set(manifest.get("eventsNotMapped", {}).keys())
 
     imported, missing = {}, []
     for s in sounds:
@@ -103,6 +107,8 @@ def main():
 
     # Merge into what the asset already holds, so a partial run or hand edits survive.
     events = dict(audio_set.get_editor_property("events") or {})
+    for key in [k for k in events if str(k) in unmapped]:
+        del events[key]
     stage_music = dict(audio_set.get_editor_property("stage_music") or {})
     for sid, (s, asset) in sorted(imported.items()):
         for ev in s.get("events", []):
