@@ -51,8 +51,21 @@ TEST_CASE(ui_speech_text_is_trimmed_safe_and_whole_words) {
   CHECK(t[t.size() - 4] != ' ');
   // Multi-byte characters are never cut in half.
   const std::string accents = "Caf\xC3\xA9 caf\xC3\xA9 caf\xC3\xA9 caf\xC3\xA9 caf\xC3\xA9 caf\xC3\xA9";
-  const std::string a = bubbleText(accents, 12);
-  CHECK(a.size() <= 12);
+  const std::string a = bubbleText(accents, 13); // cut lands mid-character
+  CHECK(a.size() <= 13);
+  CHECK(a.substr(a.size() - 3) == "...");
+  for (size_t i = 0; i + 3 < a.size(); ++i) {
+    const unsigned char c = static_cast<unsigned char>(a[i]);
+    if (c == 0xC3) {
+      CHECK(i + 1 < a.size() - 3);
+      CHECK((static_cast<unsigned char>(a[i + 1]) & 0xC0) == 0x80);
+    }
+  }
+  CHECK((static_cast<unsigned char>(a[a.size() - 4]) & 0xC0) != 0xC0); // no dangling lead byte
+  // Whitespace tricks never get a hidden phrase past the safety pass.
+  CHECK(bubbleText("They made\nlove all night.", 110) == safeText("They made love all night."));
+  CHECK(bubbleText("They made  love.", 110) == safeText("They made love."));
+  CHECK(bubbleText("They made  love.", 110) != "They made love.");
   for (const SpeechBubbleVM& b : pickSpeechBubbles({say(1, longLine.c_str(), 10)}, SpeechBubbleRules{}))
     CHECK(b.text == safeText(b.text));
 }

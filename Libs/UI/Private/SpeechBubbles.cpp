@@ -3,25 +3,29 @@
 #include "ItsHistoryUI/ContentSafety.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace ih {
 namespace ui {
 
 std::string bubbleText(const std::string& line, size_t maxChars) {
-  const std::string safe = safeText(line);
-  std::string out;
-  out.reserve(safe.size());
+  // Collapse whitespace first so "made\nlove" cannot slip past safeText,
+  // then check the whole line, then check again after trimming (a cut can
+  // make a new word out of a longer one).
+  std::string collapsed;
+  collapsed.reserve(line.size());
   bool space = false;
-  for (char c : safe) {
+  for (char c : line) {
     const bool ws = c == ' ' || c == '\t' || c == '\n' || c == '\r';
     if (ws) {
-      space = !out.empty();
+      space = !collapsed.empty();
       continue;
     }
-    if (space) out += ' ';
+    if (space) collapsed += ' ';
     space = false;
-    out += c;
+    collapsed += c;
   }
+  std::string out = safeText(collapsed);
   if (maxChars < 8) maxChars = 8;
   if (out.size() <= maxChars) return out;
   size_t cut = maxChars - 3;
@@ -31,27 +35,35 @@ std::string bubbleText(const std::string& line, size_t maxChars) {
   if (space_at != std::string::npos && space_at > maxChars / 2) cut = space_at;
   out.resize(cut);
   while (!out.empty() && (out.back() == ' ' || out.back() == ',' || out.back() == '.')) out.pop_back();
-  return out + "...";
+  return safeText(out + "...");
 }
 
 std::vector<SpeechBubbleVM> pickSpeechBubbles(const std::vector<SpeechInput>& in, const SpeechBubbleRules& rules) {
-  std::vector<const SpeechInput*> keep;
+  struct Kept {
+    const SpeechInput* s;
+    std::string text;
+  };
+  std::vector<Kept> keep;
   for (const SpeechInput& s : in) {
     if (!s.onScreen || s.personId < 0 || s.distanceCm > rules.hideFromCm) continue;
-    if (bubbleText(s.line, rules.maxChars).empty()) continue;
-    keep.push_back(&s);
+    std::string text = bubbleText(s.line, rules.maxChars);
+    if (text.empty()) continue;
+    keep.push_back(Kept{&s, std::move(text)});
   }
-  std::stable_sort(keep.begin(), keep.end(), [](const SpeechInput* a, const SpeechInput* b) {
+  std::stable_sort(keep.begin(), keep.end(), [](const Kept& ka, const Kept& kb) {
+    const SpeechInput* a = ka.s;
+    const SpeechInput* b = kb.s;
     if (a->toPlayer != b->toPlayer) return a->toPlayer;
     if (a->distanceCm != b->distanceCm) return a->distanceCm < b->distanceCm;
     return a->personId < b->personId;
   });
   std::vector<SpeechBubbleVM> out;
-  for (const SpeechInput* s : keep) {
+  for (Kept& k : keep) {
     if (int(out.size()) >= rules.maxBubbles) break;
+    const SpeechInput* s = k.s;
     SpeechBubbleVM v;
     v.personId = s->personId;
-    v.text = bubbleText(s->line, rules.maxChars);
+    v.text = std::move(k.text);
     v.toPlayer = s->toPlayer;
     if (s->distanceCm <= rules.fadeFromCm || rules.hideFromCm <= rules.fadeFromCm) {
       v.alpha = 1.0f;

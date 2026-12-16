@@ -742,7 +742,7 @@ The subsystem calls are `GetDayPlan`, `PlanActivity`, `CancelPlanned`, `SetAutop
 
 ## 18. Townsfolk speech bubbles (UI-15)
 
-When a townsperson says something (NPC life's `UIHNpcLife::OnSpeech`), a small bubble floats over their head on the HUD. `UIhSpeechBridge` (owned by `UIhUISubsystem`) remembers who spoke and asks `GetSpeech` for each speaker's current line; a speaker whose line has ended is dropped. The HUD asks `UIhUISubsystem::GetSpeakingNow` five times a second, only while a life is being lived.
+When a townsperson says something (NPC life's `UIHNpcLife::OnSpeech`), a small bubble floats over their head on the HUD. `UIhSpeechBridge` (owned by `UIhUISubsystem`) remembers who spoke and asks `GetSpeech` for each speaker's current line; a speaker whose line has ended is dropped. The HUD asks `UIhUISubsystem::GetSpeakingNow` five times a second; it returns nothing unless a life is being lived.
 
 `Libs/UI` `SpeechBubbles` (tested, sim-free, every line through `safeText`) picks who shows:
 
@@ -754,4 +754,4 @@ When a townsperson says something (NPC life's `UIHNpcLife::OnSpeech`), a small b
 | Fade | from 15 m, down to 35% at 30 m; hidden past 30 m or off screen |
 | Length | 110 characters, cut at a word with "..." |
 
-Every frame the HUD projects each speaker's head (capsule top + 35 cm, from `AIHTownDirector::FindCharacter`) into the viewport and moves the bubble there; nearer bubbles draw on top. The player's own character never gets a bubble from NPC life. Bubbles are hit-test invisible and never take focus. The words are NPC life's; the UI only trims them, and its usual rules (no intimate wording, no suicide method) still apply through `safeText`.
+Every frame the HUD projects each speaker's head (capsule top + 35 cm, from `AIHTownDirector::FindCharacter`) into the viewport and moves the bubble there. Bubbles draw behind every HUD panel (negative ZOrder), nearer bubbles on top. Whitespace is collapsed before the safety pass, and the trimmed line is checked again. The player's own character never gets a bubble from NPC life. Bubbles are hit-test invisible and never take focus. The words are NPC life's; the UI only trims them, and its usual rules (no intimate wording, no suicide method) still apply through `safeText`.

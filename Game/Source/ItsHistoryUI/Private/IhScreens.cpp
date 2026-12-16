@@ -423,6 +423,13 @@ void UIhHudScreen::NativeOnDeactivated()
 		}
 	}
 	bClaimedHud = false;
+	// No stale bubbles when the HUD comes back: hide the pool, re-pick at once.
+	for (FIhSpeechBubble& B : SpeechBubbles)
+	{
+		IhScreensImpl::ShowIf(B.Box.Get(), false);
+		B.PersonId = INDEX_NONE;
+	}
+	SpeechTimer = 0.2f;
 	Super::NativeOnDeactivated();
 }
 
@@ -522,8 +529,8 @@ void UIhHudScreen::TickSpeechBubbles(float DeltaTime)
 			if (UCanvasPanelSlot* CanvasSlot = B.CanvasSlot.Get())
 			{
 				CanvasSlot->SetPosition(Screen);
-				// Nearer bubbles on top.
-				CanvasSlot->SetZOrder(B.bToPlayer ? 100 : 50 - FMath::Clamp(static_cast<int32>(FVector::Dist(Camera, Head) / 100.f), 0, 49));
+				// Behind every HUD panel (they sit at ZOrder 0); nearer bubbles on top.
+				CanvasSlot->SetZOrder(B.bToPlayer ? -1 : -51 - FMath::Clamp(static_cast<int32>(FVector::Dist(Camera, Head) / 100.f), 0, 49));
 			}
 		}
 	}
