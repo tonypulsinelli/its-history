@@ -186,6 +186,11 @@ void UIHAudioDirector::EnsureWorld()
 		BedWorld = World;
 		BindCinematics(World);
 	}
+	else if (World && !Cine.IsValid())
+	{
+		// The world's subsystems weren't there yet (or the cinematic was torn down): try again.
+		BindCinematics(World);
+	}
 	if (Beds.Num() != BedCount) Beds.SetNum(BedCount);
 }
 
@@ -200,6 +205,11 @@ void UIHAudioDirector::BindCinematics(UWorld* World)
 	{
 		New->OnSkipCue.AddUniqueDynamic(this, &UIHAudioDirector::HandleSkipCue);
 	}
+}
+
+UIHCinematicsSubsystem* UIHAudioDirector::GetCinematics() const
+{
+	return Cine.Get();
 }
 
 void UIHAudioDirector::PlayOneShot(FName Event, float Pitch)

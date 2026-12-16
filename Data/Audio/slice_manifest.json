@@ -9,7 +9,7 @@
   "Phase.Boot": "Silent",
   "Fact.Diary": "Verb.WriteDiary already plays",
   "Fact.Town": "Silent for now: town news needs its own cue (later card)",
-  "Fact.Reincarnation": "Phase.Reborn already plays",
+  "Fact.Reincarnation": "Skip.Land / Skip.Loop already play",
   "Fact.Unknown": "Fallback name, silent",
   "Speed.Ultra": "Debug speed, silent",
   "Phase.TimeSkip": "The audio director plays the time-skip on the cinematic's cues (Skip.*); Skip.Fallback when no cinematic runs",

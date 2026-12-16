@@ -67,7 +67,7 @@
   "file": "SourceArt/Audio/Renders/Ambience/SW_ITH_AMB_Thriving_Night.wav",
   "seconds": 40,
   "channels": 2,
-  "peakDb": -9.83,
+  "peakDb": -9.82,
   "rmsDb": -30,
   "loop": true
  },
@@ -209,10 +209,10 @@
  {
   "id": "SKIP_Years",
   "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_SKIP_Years.wav",
-  "seconds": 13.977,
+  "seconds": 16.455,
   "channels": 2,
   "peakDb": -3,
-  "rmsDb": -23.02,
+  "rmsDb": -22.72,
   "loop": false
  },
  {

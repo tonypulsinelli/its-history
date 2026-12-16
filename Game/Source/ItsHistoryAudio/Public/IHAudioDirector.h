@@ -93,7 +93,7 @@ private:
 	void BindCinematics(UWorld* World);
 	void PlayOneShot(FName Event, float Pitch = 1.f);
 	void FadeOutYears(float Seconds);
-	UIHCinematicsSubsystem* GetCinematics() const { return Cine.Get(); }
+	UIHCinematicsSubsystem* GetCinematics() const;
 
 	UPROPERTY()
 	TObjectPtr<UIHSimSubsystem> Sim;
