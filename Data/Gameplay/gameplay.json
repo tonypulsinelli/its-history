@@ -151,7 +151,8 @@
     "dawnCardSeconds": 2,
     "beatSeconds": 15,
     "milestoneSeconds": 20,
-    "normalScale": 2
+    "normalScale": 2,
+    "brief": { "belowHoursPerLife": 4, "referenceLifeYears": 80, "cardScale": 0.5, "skipDawnCards": true, "skipBeats": true, "skipStance": true, "normalScale": 2 }
   },
   "milestones": [
     { "id": "first_word", "label": "First word", "kind": "age", "age": 1, "event": "", "pause": true },

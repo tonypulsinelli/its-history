@@ -545,6 +545,69 @@ static void lifeLength() {
   NEAR(estimateLife(cfg, life, standard, 80, PlayStyle::LeanBack).realHours, 18.0, 1e-6);
 }
 
+// GPL-04: the sim's Demo preset (0.625 h per 80-year life) plays with brief
+// cards so a lean-back life lands at 30-45 real minutes; the three player
+// presets keep their numbers (Docs/Studios/gameplay.md).
+static double secPerDay(double presetHours) { return presetHours * 3600 / (80 * 364.0); }
+
+static void demoPaceBriefCards() {
+  const GameplayConfig cfg = C();
+  const LifeModel life;
+  const double demo = secPerDay(0.625);
+  NEAR(presetHoursPerLife(cfg.pacing, demo), 0.625, 1e-9);
+  CHECK(briefCards(cfg.pacing, demo));
+  for (double h : {12.0, 18.0, 24.0}) CHECK(!briefCards(cfg.pacing, secPerDay(h)));
+  // paceFor: the normal presets get the config untouched; Demo gets brief cards.
+  const PacingConfig std18 = paceFor(cfg.pacing, secPerDay(18));
+  CHECK(std18.dawnCardSeconds == cfg.pacing.dawnCardSeconds && std18.beatSeconds == cfg.pacing.beatSeconds);
+  CHECK(std18.milestoneSeconds == cfg.pacing.milestoneSeconds && std18.normalScale == cfg.pacing.normalScale);
+  const PacingConfig d = paceFor(cfg.pacing, demo);
+  CHECK(d.dawnCardSeconds == 0.0 && d.beatSeconds == 0.0);
+  NEAR(d.milestoneSeconds, cfg.pacing.milestoneSeconds * cfg.pacing.brief.cardScale, 1e-12);
+  CHECK(d.normalScale == cfg.pacing.brief.normalScale);
+  // Kept cards scale instead of vanishing.
+  GameplayConfig keep = C();
+  keep.pacing.brief.skipDawnCards = keep.pacing.brief.skipBeats = false;
+  const PacingConfig k = paceFor(keep.pacing, demo);
+  NEAR(k.dawnCardSeconds, keep.pacing.dawnCardSeconds * keep.pacing.brief.cardScale, 1e-12);
+  NEAR(k.beatSeconds, keep.pacing.beatSeconds * keep.pacing.brief.cardScale, 1e-12);
+
+  // The M1 demo's target: one whole lean-back life in 30-45 real minutes.
+  const LifeEstimate lean = estimateLife(cfg, life, demo, 80, PlayStyle::LeanBack);
+  const LifeEstimate skip = estimateLife(cfg, life, demo, 80, PlayStyle::Skipper);
+  CHECK(lean.realHours * 60 >= 30.0 && lean.realHours * 60 <= 45.0);
+  CHECK(skip.realHours < lean.realHours);
+  CHECK(lean.cardHours * 60 < 5.0); // cards no longer dominate
+  // Without brief cards Demo would take well over an hour (the bug this fixes).
+  GameplayConfig off = C();
+  off.pacing.brief.belowHoursPerLife = 0.0;
+  CHECK(estimateLife(off, life, demo, 80, PlayStyle::LeanBack).realHours > 1.5);
+
+  // The three player presets are unchanged (12.6 / 18.2 / 23.8 h lean-back).
+  NEAR(estimateLife(cfg, life, secPerDay(12), 80, PlayStyle::LeanBack).realHours, 12.56, 0.01);
+  NEAR(estimateLife(cfg, life, secPerDay(18), 80, PlayStyle::LeanBack).realHours, 18.20, 0.01);
+  NEAR(estimateLife(cfg, life, secPerDay(24), 80, PlayStyle::LeanBack).realHours, 23.84, 0.01);
+  for (double h : {12.0, 18.0, 24.0})
+    NEAR(estimateLife(cfg, life, secPerDay(h), 80, PlayStyle::LeanBack).realHours,
+         estimateLife(off, life, secPerDay(h), 80, PlayStyle::LeanBack).realHours, 0);
+
+  // Calibration works in brief mode too: brief.normalScale = k hits the target.
+  GameplayConfig cal = C();
+  cal.pacing.brief.normalScale = calibrateNormalScale(cal, life, demo, 80, 0.625);
+  NEAR(estimateLife(cal, life, demo, 80, PlayStyle::LeanBack).realHours, 0.625, 1e-9);
+
+  // JSON and validation.
+  GameplayConfig j = C();
+  std::string err;
+  CHECK(applyGameplayJson("{\"pacing\": {\"brief\": {\"normalScale\": 1.5, \"skipBeats\": false}}}", j, err));
+  CHECK(j.pacing.brief.normalScale == 1.5 && !j.pacing.brief.skipBeats && j.pacing.brief.skipDawnCards);
+  j.pacing.brief.normalScale = 0;
+  CHECK(!validate(j).empty());
+  j = C();
+  j.pacing.brief.cardScale = -1;
+  CHECK(!validate(j).empty());
+}
+
 // --- Signs -----------------------------------------------------------------------------
 
 static void omensAndSigns() {
@@ -799,6 +862,7 @@ int main(int argc, char** argv) {
       {"skipAndMilestones", skipAndMilestones},
       {"loopDay", loopDay},
       {"lifeLength", lifeLength},
+      {"demoPaceBriefCards", demoPaceBriefCards},
       {"omensAndSigns", omensAndSigns},
       {"rollsAreStable", rollsAreStable},
       {"beatCards", beatCards},

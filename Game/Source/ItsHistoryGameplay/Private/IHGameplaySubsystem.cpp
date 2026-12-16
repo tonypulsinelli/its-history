@@ -46,11 +46,20 @@ THIRD_PARTY_INCLUDES_END
 #ifndef IHG_SLICE_PACE_SCALE
 #define IHG_SLICE_PACE_SCALE 0
 #endif
+#ifndef IHG_SLICE_SECONDS_PER_DAY
+#define IHG_SLICE_SECONDS_PER_DAY 0
+#endif
+#ifndef IHG_SLICE_PACE_READ
+#define IHG_SLICE_PACE_READ 0
+#endif
 
 // Everything from Libs/Gameplay, kept out of the header.
 struct FIHGameplayState
 {
 	ihg::GameplayConfig Cfg = ihg::defaultGameplayConfig();
+	// Cfg.pacing as it applies at the current pace preset: ihg::paceFor (brief cards at Demo).
+	ihg::PacingConfig Pace = Cfg.pacing;
+	bool bBrief = false;
 	ihg::Needs Needs;
 	ihg::ActionQueue Queue;
 	ihg::HealthState Health;
@@ -226,11 +235,46 @@ void UIHGameplaySubsystem::ResetForLife(int32 Person)
 	bMoment = bMomentPauses = bStancePending = bBeatAsked = bSkipping = false;
 	CalmHours = 0.0;
 	DaresToday = 0;
+	bMilestoneMoment = false;
+	MomentHeldSeconds = 0.f;
 	Current = FIHActivityView();
 	LastSeason = FIHSeasonSummary();
-#if IHG_SLICE_PACE_SCALE
-	if (SimSub) SimSub->SetPaceScale(float(State->Cfg.pacing.normalScale));
+	PaceSecondsPerSimDay = -1.0;
+	RefreshPace();
+}
+
+double UIHGameplaySubsystem::PresetSecondsPerSimDay() const
+{
+	// Slice reports the preset's pace already divided by our pace scale; undo that.
+	double Sec = 0.0;
+#if IHG_SLICE_SECONDS_PER_DAY
+	if (SimSub) Sec = double(SimSub->GetSecondsPerSimDay());
+#if IHG_SLICE_PACE_READ
+	if (SimSub) Sec *= double(SimSub->GetPaceScale());
 #endif
+#endif
+	return Sec;
+}
+
+void UIHGameplaySubsystem::RefreshPace()
+{
+	FIHGameplayState& S = *State;
+	const double Sec = PresetSecondsPerSimDay();
+	if (PaceSecondsPerSimDay >= 0.0 && FMath::Abs(Sec - PaceSecondsPerSimDay) <= 1e-4 * FMath::Max(Sec, 1e-3)) return;
+	PaceSecondsPerSimDay = Sec;
+	// Unknown pace (no Slice hook): the normal presets' pacing, never brief.
+	S.Pace = Sec > 0.0 ? ihg::paceFor(S.Cfg.pacing, Sec) : S.Cfg.pacing;
+	S.bBrief = Sec > 0.0 && ihg::briefCards(S.Cfg.pacing, Sec);
+	Pacing.bBriefCards = S.bBrief;
+	Pacing.MilestoneSeconds = float(S.Pace.milestoneSeconds);
+	Pacing.PresetHoursPerLife = Sec > 0.0 ? float(ihg::presetHoursPerLife(S.Cfg.pacing, Sec)) : 0.f;
+#if IHG_SLICE_PACE_SCALE
+	// normalScale slows the clock (2 = a played hour takes twice the preset's real time);
+	// Slice's SetPaceScale speeds sim time up by its argument, so pass the inverse.
+	if (SimSub) SimSub->SetPaceScale(float(1.0 / S.Pace.normalScale));
+#endif
+	UE_LOG(LogItsHistory, Log, TEXT("IHG pace: %.3f real s per sim day (%.2f h a life), brief cards %s, normalScale %.2f"),
+	       Sec, double(Pacing.PresetHoursPerLife), S.bBrief ? TEXT("on") : TEXT("off"), S.Pace.normalScale);
 }
 
 void UIHGameplaySubsystem::RefreshLife()
@@ -279,6 +323,13 @@ void UIHGameplaySubsystem::Tick(float DeltaTime)
 	if (Life.Person != LifePerson) ResetForLife(Life.Person);
 
 	FIHGameplayState& S = *State;
+	RefreshPace(); // the preset can change mid-life (settings); cheap when it hasn't
+	// Brief cards: a milestone card holds the clock only for its seconds.
+	if (bMoment && bMomentPauses && bMilestoneMoment && S.bBrief)
+	{
+		MomentHeldSeconds += DeltaTime;
+		if (MomentHeldSeconds >= float(S.Pace.milestoneSeconds)) EndMoment();
+	}
 	const ihg::SeasonClock Clock(S.Cfg.clock);
 	const FIHDate D = SimSub->GetDate();
 	S.SimDay = D.SimDay;
@@ -338,13 +389,14 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 			if (!bStancePending)
 			{
 				bStancePending = true;
-				if (OnStanceRequested.IsBound())
+				const bool bAsk = !(S.bBrief && S.Cfg.pacing.brief.skipStance);
+				if (bAsk && OnStanceRequested.IsBound())
 				{
 					BeginMoment(TEXT("stance"), true);
 					OnStanceRequested.Broadcast(GetObligation());
 					return;
 				}
-				// Nobody asks: keep last season's stance so the game never waits.
+				// Nobody asks (or brief cards): keep last season's stance so the game never waits.
 				S.bStanceChosen = true;
 				S.DoorMod = S.Needs.modifier(Cfg);
 				bStancePending = false;
@@ -358,6 +410,10 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 		if (S.Stance != ihg::Stance::Skip && St)
 		{
 			const float BeatAt = float(S.Ob.startClock + (S.Ob.hours() * 0.45));
+			if (!bBeatAsked && ClockHour >= BeatAt && S.bBrief && S.Cfg.pacing.brief.skipBeats)
+			{
+				bBeatAsked = true; // brief cards: no beat this season
+			}
 			if (!bBeatAsked && ClockHour >= BeatAt)
 			{
 				bBeatAsked = true;
@@ -464,6 +520,7 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 	FIHSeasonSummary Sum;
 	Sum.PlayedDay = PlayedDay;
 	Sum.MiserableShare = float(S.Needs.miserableShare());
+	Sum.bBrief = S.bBrief && Cfg.pacing.brief.skipDawnCards;
 	ih::Simulation* Sim = SimSub->GetSimulation();
 	(void)Sim;
 
@@ -609,7 +666,7 @@ void UIHGameplaySubsystem::RunDirector()
 	case EIHSpeed::Ultra: In.playerSpeed = ihg::Speed::Ultra; break;
 	default: In.playerSpeed = ihg::Speed::Normal; break;
 	}
-	const ihg::PacingOutput Out = ihg::direct(S.Cfg.pacing, In);
+	const ihg::PacingOutput Out = ihg::direct(S.Pace, In);
 
 	Pacing.DirectorSpeed = Out.pause ? EIHSpeed::Paused : ToEngineSpeed(uint8(Out.speed));
 	Pacing.bPlayerOverride = bPlayerOverride;
@@ -672,7 +729,9 @@ void UIHGameplaySubsystem::LiveOutTheYears()
 void UIHGameplaySubsystem::BeginMoment(FName Id, bool bPause)
 {
 	bMoment = true;
-	bMomentPauses = bPause && State && State->Cfg.pacing.pauseOnMoments;
+	bMomentPauses = bPause && State && State->Pace.pauseOnMoments;
+	bMilestoneMoment = false; // FireMilestone sets it after this
+	MomentHeldSeconds = 0.f;
 	bPlayerOverride = false;
 	bSkipping = false;
 	if (State) RunDirector();
@@ -682,6 +741,7 @@ void UIHGameplaySubsystem::EndMoment()
 {
 	bMoment = false;
 	bMomentPauses = false;
+	bMilestoneMoment = false;
 	if (State) RunDirector();
 }
 
@@ -774,6 +834,7 @@ void UIHGameplaySubsystem::FireMilestone(FName Id, int32 SimDay, int32 Other, in
 	const std::string Scene = ihg::milestoneText(S.Book, MId, S.Seed, SimDay, First, OtherFirst, ChildFirst);
 	OnMoment.Broadcast(Id, FText::FromString(ToF(Scene.empty() ? M->label : Scene)));
 	BeginMoment(Id, M->pause);
+	bMilestoneMoment = true;
 }
 
 // --- player choices --------------------------------------------------------------------

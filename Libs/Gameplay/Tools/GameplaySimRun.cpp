@@ -9,7 +9,9 @@
 // setLifestyle). Dares go through takeRisk(what, danger, place). Every outcome
 // (grades turning into education, promotions, firings, illness, accidents,
 // death) is rolled by the sim, not here. For each life it prints the real
-// hours that life would take at each of the sim's pace presets.
+// hours that life would take at each of the sim's pace presets (a preset under
+// an hour, the sim's Demo, prints in minutes and plays with brief cards: see
+// ihg::paceFor).
 //
 //   its_history_gameplay_simrun [--seeds A-B] [--lives N] [--style lean|diligent|slacker|daredevil|all]
 //                               [--config Data/Gameplay/gameplay.json] [--quiet] [--check]
@@ -40,6 +42,14 @@ namespace {
 enum class Style : uint8_t { Lean, Diligent, Slacker, Daredevil };
 const char* toString(Style s) {
   return s == Style::Lean ? "lean" : s == Style::Diligent ? "diligent" : s == Style::Slacker ? "slacker" : "daredevil";
+}
+
+// "12.6 h", or "38 min" under an hour (the Demo preset).
+static std::string hoursText(double h) {
+  char buf[32];
+  if (h < 1.0) std::snprintf(buf, sizeof buf, "%.0f min", h * 60.0);
+  else std::snprintf(buf, sizeof buf, "%.1f h", h);
+  return buf;
 }
 
 struct LifeLog {
@@ -342,7 +352,8 @@ int main(int argc, char** argv) {
           const double sec = ih::realSecondsPerSimDay(simCfg, presets[p].name);
           const auto lean = ihg::estimateLife(cfg, model, sec, l.deathAge, ihg::PlayStyle::LeanBack);
           const auto skip = ihg::estimateLife(cfg, model, sec, l.deathAge, ihg::PlayStyle::Skipper);
-          std::printf("  %s %.1f/%.1f", presets[p].name.c_str(), lean.realHours, skip.realHours);
+          std::printf("  %s %s/%s", presets[p].name.c_str(), hoursText(lean.realHours).c_str(),
+                      hoursText(skip.realHours).c_str());
         }
         std::printf("\n");
       }
@@ -362,14 +373,18 @@ int main(int argc, char** argv) {
     const Totals& t = totals[si];
     const double n = t.lives > 0 ? double(t.lives) : 1.0;
     std::printf("%-9s %6d %8.1f", toString(styles[si]), t.lives, t.years / n);
-    for (double h : t.hours) std::printf(" %10.1f", h / n);
+    for (double h : t.hours) std::printf(" %10s", hoursText(h / n).c_str());
     std::printf("  %3d/%-3d %10d  %d/%d, %d\n", t.workLives, t.lives, t.promotions, t.daresTaken, t.daresAsked, t.dareDeaths);
   }
-  std::printf("Reference 80-year life (lean-back):");
-  for (const auto& p : presets)
-    std::printf("  %s %.1f h", p.name.c_str(),
-                ihg::estimateLife(cfg, model, ih::realSecondsPerSimDay(simCfg, p.name), simCfg.pacing.referenceLifeYears,
-                                  ihg::PlayStyle::LeanBack).realHours);
+  std::printf("Reference %.0f-year life (lean-back / skipper):", simCfg.pacing.referenceLifeYears);
+  for (const auto& p : presets) {
+    const double sec = ih::realSecondsPerSimDay(simCfg, p.name);
+    const double yrs = simCfg.pacing.referenceLifeYears;
+    std::printf("  %s %s/%s%s", p.name.c_str(),
+                hoursText(ihg::estimateLife(cfg, model, sec, yrs, ihg::PlayStyle::LeanBack).realHours).c_str(),
+                hoursText(ihg::estimateLife(cfg, model, sec, yrs, ihg::PlayStyle::Skipper).realHours).c_str(),
+                ihg::briefCards(cfg.pacing, sec) ? " (brief cards)" : "");
+  }
   std::printf("\n");
 
   if (check) {
