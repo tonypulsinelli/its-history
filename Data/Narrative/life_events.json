@@ -1869,11 +1869,11 @@
       "stage": "Adult",
       "ageRange": [18, 64],
       "status": "decided",
-      "trigger": { "when": ["self.workplace != none", "!workplace(self.workplace).open"] },
+      "trigger": { "when": ["fact.Layoff of self within 30 days"] },
       "weight": 3.0,
       "cooldownYears": 5,
       "location": "home",
-      "text": "The {job} closes on a Friday. Payday is the last thing it does.",
+      "text": "The place you worked closes on a Friday. Payday is the last thing it does.",
       "choices": [
         {
           "id": "adult_laid_off_coop",
@@ -4041,7 +4041,7 @@
       "trigger": {
         "when": [
           "cause in ['Car accident', 'Fall', 'Drowning', 'Fire']",
-          "death followed a player-chosen risk (a choice with risk, or a dare verb)",
+          "self.flag.riskDeath",
           "!self.suicide"
         ]
       },
