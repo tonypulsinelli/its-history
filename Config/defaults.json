@@ -92,7 +92,9 @@
     "argumentBaseChance": 0.08,
     "enemyThreshold": -0.4,
     "friendThreshold": 0.45,
-    "opinionDecayPerYear": 0.04
+    "opinionDecayPerYear": 0.04,
+    "keepToSelfFadePerWeek": 0.01,
+    "keepToSelfCastChance": 0.25
   },
   "romance": {
     "minAge": 18,
@@ -205,6 +207,9 @@
     "weightRemembersYou": 1.5,
     "birthWindowYears": 1,
     "heirKinDepth": 4,
+    "sameNameEnabled": true,
+    "sameNameMinImpression": 0.5,
+    "sameNameMinStrength": 0.3,
     "causalRules": [
       {
         "id": "own_father",
@@ -224,7 +229,8 @@
         "windowYears": 0,
         "minAgeYears": 0,
         "oncePerRun": false,
-        "chance": 1
+        "chance": 1,
+        "gapFrom": ""
       },
       {
         "id": "own_mother",
@@ -244,7 +250,8 @@
         "windowYears": 0,
         "minAgeYears": 0,
         "oncePerRun": false,
-        "chance": 1
+        "chance": 1,
+        "gapFrom": ""
       },
       {
         "id": "own_grandchild",
@@ -264,27 +271,29 @@
         "windowYears": 0,
         "minAgeYears": 0,
         "oncePerRun": false,
-        "chance": 1
+        "chance": 1,
+        "gapFrom": ""
       },
       {
-        "id": "marrows_bet",
-        "achievement": "Came Up Laughing",
+        "id": "killers_cradle",
+        "achievement": "Family Resemblance",
         "enabled": true,
-        "relation": "any_birth",
+        "relation": "killer_child_or_grandchild",
         "deceasedSex": "any",
         "minDaysBeforeBirth": 0,
         "maxDaysBeforeBirth": 0,
         "excludedCauses": [],
         "excludeSuicide": true,
-        "requiredDeathKind": "",
+        "requiredDeathKind": "killed",
         "requiredCause": "",
-        "requiredPlace": "the_falls",
-        "requiresDareWitness": true,
-        "fixedGapYears": 26,
+        "requiredPlace": "",
+        "requiresDareWitness": false,
+        "fixedGapYears": 0,
         "windowYears": 0,
-        "minAgeYears": 61,
-        "oncePerRun": true,
-        "chance": 0.25
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1,
+        "gapFrom": ""
       },
       {
         "id": "your_own_heir",
@@ -304,7 +313,50 @@
         "windowYears": 0,
         "minAgeYears": 0,
         "oncePerRun": false,
-        "chance": 1
+        "chance": 1,
+        "gapFrom": ""
+      },
+      {
+        "id": "return_to_sender",
+        "achievement": "Return to Sender",
+        "enabled": true,
+        "relation": "any_birth",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": "",
+        "requiredCause": "",
+        "requiredPlace": "",
+        "requiresDareWitness": false,
+        "fixedGapYears": 0,
+        "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1,
+        "gapFrom": "dead_letter"
+      },
+      {
+        "id": "marrows_bet",
+        "achievement": "Came Up Laughing",
+        "enabled": true,
+        "relation": "any_birth",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": "",
+        "requiredCause": "",
+        "requiredPlace": "the_falls",
+        "requiresDareWitness": true,
+        "fixedGapYears": 26,
+        "windowYears": 0,
+        "minAgeYears": 61,
+        "oncePerRun": true,
+        "chance": 0.25,
+        "gapFrom": ""
       },
       {
         "id": "haunting",
@@ -324,7 +376,8 @@
         "windowYears": 20,
         "minAgeYears": 0,
         "oncePerRun": false,
-        "chance": 1
+        "chance": 1,
+        "gapFrom": ""
       }
     ]
   },

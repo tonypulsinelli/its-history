@@ -348,6 +348,25 @@ static PersonId romanticTarget(World& w, const Person& p) {
   return kNone;
 }
 
+static bool sameHousehold(const World& w, PersonId a, PersonId b) {
+  const PersonId h = w.person(a).household;
+  return h != kNone && h == w.person(b).household;
+}
+
+// SIM-22: everyone outside the household forgets a little of someone who keeps
+// to themselves. No random draws, so the hash is unchanged while nobody does.
+static void fadeTheSolitary(World& w) {
+  const double fade = w.cfg.social.keepToSelfFadePerWeek;
+  for (PersonId id : w.living) {
+    if (!w.person(id).keepsToSelf) continue;
+    for (PersonId c : w.contacts(id)) {
+      if (c == id || sameHousehold(w, id, c)) continue;
+      Opinion* o = w.opinion(c, id);
+      if (o) o->familiarity = clamp01(o->familiarity - fade);
+    }
+  }
+}
+
 void weeklySocial(World& w) {
   const auto& sc = w.cfg.social;
   // Contexts: who shares a workplace or a classroom this week.
@@ -383,9 +402,12 @@ void weeklySocial(World& w) {
       else other = romanticTarget(w, p);
       if (other == kNone || other == id || !w.person(other).alive()) continue;
       if (w.person(other).ageYears(w.today) < 3) continue;
+      // Someone who keeps to themselves (SIM-22) only deals with their household.
+      if ((p.keepsToSelf || w.person(other).keepsToSelf) && !sameHousehold(w, id, other)) continue;
       interact(w, id, other, 0.0);
     }
   }
+  fadeTheSolitary(w);
   updateCourtships(w);
   partnersDrift(w);
   conceptions(w);
