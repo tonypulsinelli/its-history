@@ -19,6 +19,7 @@ struct NarrativeSources {
   std::string legacyTemplates; // legacy_templates.json: records, stones, the paper
   std::string gossip;          // gossip.json: gossip lines and how stories fade
   std::string lifeEvents;      // life_events.json: authored moments (the director)
+  std::string achievements;    // achievements.json: its "grant" rules (who earns what, when)
 };
 class PlayerApi;
 
@@ -225,6 +226,10 @@ public:
   // condition or cast it doesn't understand). Empty when all are live.
   std::vector<std::pair<std::string, std::string>> lifeEventGaps() const;
   int lifeEventCount() const;
+  // Achievement grant rules (achievements.json) the sim can't run yet, with the
+  // first reason; and how many rules were loaded.
+  std::vector<std::pair<std::string, std::string>> achievementRuleGaps() const;
+  int achievementRuleCount() const;
   // Save files (SIM-03). save() returns the whole town, every life and the
   // random streams as bytes; load() replaces the current world with them, so
   // the game continues exactly as if it had never stopped. The agent, the

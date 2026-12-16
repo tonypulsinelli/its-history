@@ -296,7 +296,8 @@ int main(int argc, char** argv) {
       std::fprintf(stderr, "cannot read narrative files in %s\n", opt.narrativeDir.c_str());
       return 2;
     }
-    slurp("life_events.json", src.lifeEvents); // optional: without it, text only
+    slurp("life_events.json", src.lifeEvents);    // optional: without it, text only
+    slurp("achievements.json", src.achievements); // optional: data-driven grant rules
     std::string err;
     if (!sim.loadNarrative(src, err)) {
       std::fprintf(stderr, "narrative error: %s\n", err.c_str());
@@ -307,6 +308,10 @@ int main(int argc, char** argv) {
       std::printf("Life events: %d loaded, %d live, %d waiting on the sim:\n", sim.lifeEventCount(),
                   sim.lifeEventCount() - int(gaps.size()), int(gaps.size()));
       for (const auto& g : gaps) std::printf("  %-34s %s\n", g.first.c_str(), g.second.c_str());
+      const auto agaps = sim.achievementRuleGaps();
+      std::printf("Achievement rules: %d loaded, %d live, %d waiting on the sim:\n", sim.achievementRuleCount(),
+                  sim.achievementRuleCount() - int(agaps.size()), int(agaps.size()));
+      for (const auto& g : agaps) std::printf("  %-34s %s\n", g.first.c_str(), g.second.c_str());
       return 0;
     }
   }

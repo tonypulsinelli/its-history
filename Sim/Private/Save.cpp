@@ -16,7 +16,7 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 2; // 2: careers, lifestyle, effort (SIM-11, SIM-12)
+constexpr uint32_t kVersion = 3; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters
 } // namespace
 
 struct Access {
@@ -183,6 +183,12 @@ template <class A> void io(A& a, LedgerTotals& l) {
   a.i32(l.pastHeadstonesVisited);
   a.i32(l.pastRecordsRead);
   a.i32(l.pastStoriesHeard);
+  a.i32(l.factsTold);
+  a.i32(l.factsInked);
+  a.i32(l.feuds);
+  a.i32(l.friendships);
+  a.i32(l.choicesUnlocked);
+  a.i32(l.peakWealthRank);
 }
 
 template <class A> void io(A& a, Soul& s) {
@@ -207,6 +213,10 @@ template <class A> void io(A& a, Soul& s) {
   a.ref(s.almanac, Ref::Record);
   a.b(s.rebirthChoiceUnlocked);
   a.b(s.lastBirthChosen);
+  a.i32(s.loopStreak);
+  strings(a, s.loopsFired);
+  vec(a, s.lifeFriendPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
+  vec(a, s.lifeFeudPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
 }
 
 template <class A> void io(A& a, TownCulture& c) {

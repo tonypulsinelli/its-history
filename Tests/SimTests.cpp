@@ -1322,3 +1322,202 @@ TEST_CASE(nan_inputs_to_the_levers_count_as_neutral) {
   CHECK(api.riskDeathChance(nan) == 0.0);
   CHECK(!api.takeRisk("Nothing", nan));
 }
+
+// ---- Achievement grant rules (narrative's A) and per-life counters (B) -------
+
+namespace {
+const char* kTestAchievements = R"({
+  "schema": "its-history/narrative/achievements@1",
+  "achievements": [
+    { "name": "Test Talker", "grant": [ { "hook": "yearly", "when": ["soul.life.factsTold >= 2"] } ] },
+    { "name": "Test Last Word", "grant": [ { "hook": "death", "when": ["self.age >= 18"] } ] },
+    { "name": "Test New Parent", "grant": [ { "hook": "birth", "when": ["other.age < 1"] } ] },
+    { "name": "Test Rich", "grant": [ { "hook": "yearly", "when": ["soul.life.peakWealthRank >= 1"] } ] },
+    { "name": "Test Unknown", "grant": [ { "hook": "yearly", "when": ["self.horoscope == leo"] } ] },
+    { "name": "Test Bad Hook", "grant": [ { "hook": "onTuesday", "when": [] } ] } ]
+})";
+
+void loadTestRules(Fixture& f) {
+  NarrativeSources src;
+  src.achievements = kTestAchievements;
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+}
+} // namespace
+
+TEST_CASE(achievement_rules_load_and_report_what_they_cannot_run) {
+  Fixture f(9);
+  loadTestRules(f);
+  CHECK(f.sim.achievementRuleCount() == 6);
+  const auto gaps = f.sim.achievementRuleGaps();
+  CHECK(gaps.size() == 2);
+  if (gaps.size() == 2) {
+    CHECK(gaps[0].first == "Test Unknown");
+    CHECK(gaps[1].second.find("hook") != std::string::npos);
+  }
+}
+
+TEST_CASE(achievement_rules_grant_at_their_hooks) {
+  Fixture f(9);
+  loadTestRules(f);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  // Two facts told, then the yearly hook grants.
+  const PersonId v = w.living[0] == f.me().id ? w.living[1] : w.living[0];
+  int told = 0;
+  for (const auto& k : f.me().knowledge) {
+    if (told == 2) break;
+    w.playerActionsUsed = 0;
+    if (api.tellFact(v, k.fact)) ++told;
+  }
+  CHECK(w.soul(f.sim.playerSoul()).life.factsTold == told);
+  for (int d = 0; d < kDaysPerYear + 7; ++d) f.sim.stepDay();
+  const Soul& s = w.soul(f.sim.playerSoul());
+  CHECK(s.hasAchievement("Test Talker") == (told >= 2));
+  CHECK(s.life.peakWealthRank >= 1);
+  CHECK(s.hasAchievement("Test Rich"));
+  CHECK(!s.hasAchievement("Test Unknown"));
+  CHECK(!s.hasAchievement("Test Last Word"));
+  f.sim.player().die("Accident", false);
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Last Word"));
+}
+
+TEST_CASE(achievement_birth_hook_sees_the_newborn) {
+  Fixture f(31);
+  loadTestRules(f);
+  PersonId mother = kNone;
+  setUpPregnancy(f, 3, mother);
+  for (int d = 0; d < 5; ++d) f.sim.stepDay();
+  CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("Test New Parent"));
+}
+
+TEST_CASE(a_past_life_fact_learned_for_real_is_inked) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 30);
+  const PersonId witness = f.findSingle(Sex::Female, 20, 60);
+  const FactId secret = f.w().addFact(FactKind::Town, 0.9, "A secret", {f.me().id, witness});
+  f.w().witness(secret);
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.life.factsInked == 0);
+  f.w().learn(f.me().id, secret, KnowledgeSource::Told);
+  CHECK(s.life.factsInked == 1);
+  CHECK(s.ledger.factsInked == 1);
+}
+
+namespace {
+const char* kHookRules = R"({
+  "schema": "its-history/narrative/achievements@1",
+  "achievements": [
+    { "name": "Test Family", "grant": [ { "hook": "incarnation", "when": ["self in soul.pastSelves.descendants"] } ] },
+    { "name": "Test Streak", "grant": [ { "hook": "incarnation", "when": ["soul.loopStreak >= 1", "soul.loopsFired.count == 1"] } ] },
+    { "name": "Test Dear Me", "grant": [ { "hook": "readRecord", "when": ["record.kind == Diary", "record.author in soul.pastSelves", "record.defaced"] } ] },
+    { "name": "Test Front Page", "grant": [ { "hook": "readRecord", "when": ["record.kind == Newspaper"] } ] },
+    { "name": "Test Town", "grant": [ { "hook": "death", "when": ["town.population >= 1", "self.friends.count >= 0", "soul.homes.lost == 0"] } ] },
+    { "name": "Test Misplaced", "grant": [ { "hook": "yearly", "when": ["record.defaced"] } ] },
+    { "name": "Test Bad Kind", "grant": [ { "hook": "readRecord", "when": ["record.kind == Horoscope"] } ] } ]
+})";
+
+void loadHookRules(Fixture& f) {
+  NarrativeSources src;
+  src.achievements = kHookRules;
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+}
+} // namespace
+
+TEST_CASE(achievement_rules_only_read_records_where_a_record_is_read) {
+  Fixture f(9);
+  loadHookRules(f);
+  const auto gaps = f.sim.achievementRuleGaps();
+  CHECK(gaps.size() == 2);
+  if (gaps.size() == 2) {
+    CHECK(gaps[0].first == "Test Misplaced");
+    CHECK(gaps[0].second.find("another hook") != std::string::npos);
+    CHECK(gaps[1].first == "Test Bad Kind");
+  }
+}
+
+TEST_CASE(a_loop_birth_counts_its_streak_and_its_family) {
+  SimConfig cfg;
+  cfg.health.deathChanceAtFullDanger = 1.0;
+  cfg.health.plainRiskDanger = 1.0;
+  Fixture f(21, cfg);
+  loadHookRules(f);
+  PersonId mother;
+  setUpPregnancy(f, 1, mother);
+  f.sim.stepDay();
+  CHECK(f.sim.player().takeRisk("Fell from the mill roof"));
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "own_father");
+  CHECK(s.loopStreak == 1);
+  CHECK(s.loopsFired.size() == 1 && s.loopsFired[0] == "own_father");
+  CHECK(s.hasAchievement("Test Family")); // your own father's child is his descendant
+  CHECK(s.hasAchievement("Test Streak"));
+  CHECK(s.hasAchievement("Test Town"));   // the death hook ran too
+}
+
+TEST_CASE(reading_your_own_old_diary_is_seen_by_the_record_hook) {
+  Fixture f(9);
+  loadHookRules(f);
+  f.makeAdult(Sex::Male, 30);
+  const PersonId old = f.me().id;
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  World& w = f.w();
+  const RecordId paper = w.addRecord(RecordKind::Newspaper, kNone, kNone, kNone, "News", {});
+  CHECK(f.sim.player().readRecord(paper));
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Front Page"));
+  const RecordId diary = w.addRecord(RecordKind::Diary, old, old, kNone, "Dear diary", {});
+  CHECK(f.sim.player().readRecord(diary));
+  CHECK(!w.soul(f.sim.playerSoul()).hasAchievement("Test Dear Me")); // not defaced yet
+  w.record(diary).defaced = true;
+  CHECK(f.sim.player().readRecord(diary));
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Dear Me"));
+}
+
+TEST_CASE(death_rules_read_omens_negated_sets_and_unranked_wealth) {
+  Fixture f(9);
+  NarrativeSources src;
+  src.achievements = R"({ "schema": "its-history/narrative/achievements@1", "achievements": [
+    { "name": "Test No Omens", "grant": [ { "hook": "death", "when": ["soul.life.omensMet == 0"] } ] },
+    { "name": "Test Not Past", "grant": [ { "hook": "death", "when": ["!self in soul.pastSelves"] } ] },
+    { "name": "Test Top Five", "grant": [ { "hook": "death", "when": ["soul.life.peakWealthRank <= 5"] } ] } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.achievementRuleGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  int met = 0;
+  for (const auto& o : s.omens) met += o.met ? 1 : 0;
+  CHECK(s.life.peakWealthRank == 0); // no new year yet: never ranked
+  f.sim.player().die("Accident", false);
+  const Soul& after = f.w().soul(f.sim.playerSoul());
+  CHECK(after.hasAchievement("Test No Omens") == (met == 0));
+  CHECK(after.hasAchievement("Test Not Past"));
+  CHECK(!after.hasAchievement("Test Top Five")); // never ranked is not a top-five rank
+}
+
+TEST_CASE(a_hundredth_birthday_is_found_anywhere_in_the_season) {
+  Fixture f(9);
+  NarrativeSources src;
+  src.achievements = R"({ "schema": "its-history/narrative/achievements@1", "achievements": [
+    { "name": "Test Centenary", "grant": [ { "hook": "readRecord", "when": ["record.subject.birthdayThisSeason == 100"] } ] } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.achievementRuleGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  const PersonId old = w.living[0] == f.me().id ? w.living[1] : w.living[0];
+  const RecordId rec = w.addRecord(RecordKind::Newspaper, old, kNone, kNone, "Profile", {});
+  const Day quarter = kDaysPerYear / 4;
+  const Day start = w.today - (((w.today % kDaysPerYear) + kDaysPerYear) % kDaysPerYear) % quarter;
+  w.person(old).birthDay = start - 1 - 100 * kDaysPerYear; // the 100th fell just before this season
+  CHECK(f.sim.player().readRecord(rec));
+  CHECK(!w.soul(f.sim.playerSoul()).hasAchievement("Test Centenary"));
+  w.person(old).birthDay = start + quarter - 1 - 100 * kDaysPerYear; // the season's last day
+  CHECK(f.sim.player().readRecord(rec));
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Centenary"));
+}
