@@ -870,8 +870,12 @@ the card back, or when the layout is rebuilt:
 Cinematics picks its cards from the sim's raw headline list, so the UI
 matches by fact id against `FIhTimeSkipVM::AllowedHeadlines` (every headline
 past the UI's filters: no conception, omens, soul bookkeeping or intimate
-text) and runs each through `safeText`. A card the UI does not allow simply
-doesn't show.
+text) and runs each through `safeText`. The same rule
+(`IsShowableHeadline`) is also Cinematics' headline filter
+(`UIHCinematicsSubsystem::SetHeadlineFilter`, set with Reduce motion at every
+Living and Dying, since it's a world subsystem), so a headline the UI won't show
+never gets a card or a pause in the counter (UI-19). The fact-id check stays as
+a second guard.
 
 The birth choice still takes the card (the lift holds while the sim waits),
 with the "What happened" list hidden so the years stay a surprise. Once a
