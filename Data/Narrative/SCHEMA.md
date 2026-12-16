@@ -1,0 +1,129 @@
+# Narrative data schema (NAR-01)
+
+Owner: Narrative studio. Readers: Sim, Slice, UI (see `Docs/STUDIOS.md`).
+*It's History*, a game by **Apoth/TP**.
+
+Every file in `Data/Narrative/` follows this spec. The validator
+(`python3 Data/Narrative/tools/validate.py`) enforces the parts marked **(checked)**.
+
+## Files
+
+| File | What it holds |
+|---|---|
+| `town.json` | Marrow Falls: founding story, streets, districts, landmarks (mapped to sim buildings), founding families, starting legends. |
+| `names.json` | First and family names for the blended modern/80s/90s town. |
+| `rare_events.json` | The per-life rare-event pool, each with its omen (Sign) and the birth-choice it unlocks. |
+| `life_events.json` | Authored moments per life stage that the sim or the game can fire. |
+| `interactions.json` | Social verbs: requirements, lines by relationship band, effects, the memory each writes. |
+| `knowledge_gating.json` | What a new incarnation can say, how it says it (by source), deflections, slips, uncanny tiers, relearning routes. |
+| `legacy_templates.json` | Diaries, letters, dead letters, obituaries, records, headstone epitaphs, newspaper lines, house traces. |
+| `gossip.json` | Gossip lines per fact kind and the story-fading ladder (hop 0 to 4+) with warping. |
+| `achievements.json` | Every achievement: name, public description, condition, sim status. |
+| `causal_loops.json` | Deterministic outcomes: conditions, hints planted in the world, reveal text. |
+
+## Common shape (checked)
+
+Every data file is strict JSON (no comments) and is an object with:
+
+```json
+{
+  "schema": "its-history/narrative/<file-stem>@1",
+  "credit": "Apoth/TP",
+  "notes": "free text for writers, never shown in game",
+  "<collection>": [ { "id": "snake_case_unique", ... } ]
+}
+```
+
+- `id`: lowercase `snake_case`, unique within its file **(checked)**.
+- `status`: `"decided"` (from Apoth's pitch or answers) or `"proposal"` (our invention). Default `"proposal"` when absent.
+- `simStatus` (where something depends on the sim): `"implemented"` (the sim core already does it), `"partial"`, or `"needs_sim"` (see `SIM_REQUESTS.md`).
+
+## Text and tokens (checked)
+
+Player-visible strings use `{token}` placeholders. Only these tokens exist; any
+other `{...}` fails validation. Each maps to sim data (`Sim/Public/ItsHistory/Model.h`).
+
+| Token | Meaning | Sim source |
+|---|---|---|
+| `{name}` | the subject's full name | `Person::fullName()` |
+| `{first}` | the subject's first name | `Person::firstName` |
+| `{surname}` | the subject's family name | `Person::lastName` |
+| `{other}` | the second person in the event (partner, target) | `Fact::actors[1]` |
+| `{other_first}` | their first name | |
+| `{teller}` | who is telling a story or gossip | `PlayerApi::hearStory` teller |
+| `{author}` | who wrote a record | `Record::author` |
+| `{player}` | the current incarnation's first name | `Soul::current` |
+| `{age}` | the subject's age in whole years | `Person::ageYears` |
+| `{year}` | the current in-game year | `World::year()` |
+| `{born}` / `{died}` | years of birth and death | `World::yearOf` |
+| `{cause}` | cause of death, lower case ("influenza") | `Person::causeOfDeath` |
+| `{house}` | a building's name ("14 Wren Street") | `Building::name` |
+| `{place}` | a landmark's display name | `town.json` landmark |
+| `{job}` | workplace name | `Building::name` of `Person::workplace` |
+| `{father}` | the father in a birth record | `Fact::actors[2]` of a Birth fact |
+| `{child}` | a child's first name | `Person::children` |
+| `{children_count}` | number of children | |
+| `{gap}` | years since the soul's last death | `Soul::lastGapYears` |
+| `{he_she}` `{him_her}` `{his_her}` `{He_She}` `{His_Her}` | the subject's pronouns | `Person::sex` |
+| `{relation}` | how the teller is related to the subject ("my granddad") | memory `hops` + kinship |
+| `{deed}` | a short past-tense phrase from a fact ("fixed the church roof") | `Fact::text`, or a `deedPhrase` in this content |
+
+Rules:
+
+- `[[slot]]` markers (`[[body]]`, `[[epitaph]]`, `[[scratching]]`, `[[opening]]` ...) are composition slots, not tokens: the loader fills each slot with a pick from the named pool first, then expands `{tokens}`. Each template that uses a slot says where its pool is.
+
+- A string may be a single string or an array of variants; the game picks one
+  with `World::rng`, never `rand()`, so replays stay identical.
+- Write `{He_She}` at the start of a sentence, `{he_she}` elsewhere.
+- No line over 220 characters; achievement descriptions under 110 **(checked)**.
+- No years written as numbers in templates: use `{year}`, `{born}`, `{died}`.
+  The look is a blend of modern with 80s and 90s; the calendar never decides the era.
+
+## Rating rule (checked)
+
+Rating is M. Intimacy is **off-screen and never described**, in the game and in
+anything public (store page, trailers, achievement names and descriptions).
+Only its outcomes appear: a pregnancy, a scandal, jealousy, "they left together".
+The validator scans every file for a banned-word list; fix the line, do not
+add exceptions. Death, grief, violence, cruelty, drink and swearing are allowed
+at an M level, written plainly and never for shock alone.
+
+## Facts and significance
+
+Content that creates something the town can remember names a `factKind` from
+`ih::FactKind` (`Birth`, `Death`, `Bond`, `Breakup`, `Wedding`, `Conception`,
+`Sabotage`, `Insult`, `Friendship`, `Feud`, `MovedIn`, `MovedOut`, `Building`,
+`Diary`, `Slip`, `Town`, `Achievement`, `Reincarnation`) **(checked)**, and a
+`significance` from 0 to 1. Rough scale, matching the sim:
+
+| Significance | Example | What it means |
+|---|---|---|
+| 0.1 to 0.25 | a friendship, a pregnancy announced | gossip for a week |
+| 0.3 to 0.45 | moving house, an enemy made | remembered by those involved |
+| 0.5 to 0.65 | a couple, a break-up, a wedding | makes the paper (sim prints >= 0.5) |
+| 0.7 to 0.9 | a fire, a scandal, a death by violence | resists fading, told to grandchildren |
+| 1.0 | the town's founding, its end | never fades |
+
+## Effects vocabulary
+
+Effects are written against the sim's existing fields so a programmer can map
+them one to one. Allowed effect keys **(checked)**:
+
+`affinity`, `familiarity`, `romance` (directed opinion deltas, target to actor
+unless `"dir": "both"`), `uncanny`, `wealth`, `education`, `culture.trust`,
+`culture.romance`, `culture.prosperity`, `culture.fear`, `culture.memory`,
+`buildingCondition`, `fact` (creates a fact: `{factKind, significance, text}`),
+`record` (creates a record: `{recordKind, template}`), `learn` (inks facts for
+the actor), `achievementProgress`, `unlock` (a rare event or loop hint).
+
+## Extra trigger fields
+
+- `alsoStages`: a life event that may also fire in the listed stages.
+- `risk` on a choice: `{ "deathChance": 0..1, "cause": "Accident" }`. Rolled with `World::rng`; a death from it is never counted as suicide.
+- `pastLife: true`: needs Soul data, so it never rolls in a soul's first life.
+
+## Stages and ages
+
+Use the sim's `ih::LifeStage`: `Infant` (0 to 3), `Child` (4 to 12),
+`Adolescent` (13 to 17), `Adult` (18 to 60), `Elder` (61+). Ages come from
+`Config/defaults.json` (`population.adultAge` 18, `elderAge` 61).

@@ -1,0 +1,3533 @@
+{
+  "schema": "its-history/narrative/interactions@1",
+  "credit": "Apoth/TP",
+  "notes": "Social verbs. Not shown in game. tokenRoles says who each token names for that verb; in two-person verbs {first} is the actor and {other_first} the target. Actor lines are spoken by the actor to the target, reply lines are the target's answer on success; failReply is used on failure. Effects use only the spec keys. affinity/familiarity/romance are the target's opinion of the actor unless dir is 'both'; 'with' names other people affected. Numbers follow Config/defaults.json: affinityStep 0.05, familiarityStep 0.03, romanceStep 0.07, insult -affinityStep*4, befriend +affinityStep*2, sabotageRomanceHit 0.2, sabotageAffinityHit 0.12, sabotageCaughtBase 0.08. costsAction spends one of player.actionsPerWeek (3). Romance verbs need romance.minAge 18 on both sides, romance.maxAgeGapYears 12, and are blocked for family. invite_home fades to black: outcome only. tell_fact, ask_about_past, confide, gossip and reminisce are knowledge-gated: a topic appears only if the character holds it from a this-life source.",
+  "bands": {
+    "order": [
+      "partner",
+      "family",
+      "enemy",
+      "close",
+      "friend",
+      "acquaintance",
+      "stranger"
+    ],
+    "orderNote": "First match wins, read from the actor's opinion of the target.",
+    "definitions": {
+      "partner": "Person::partner == target, or an active courtship (World::courtships)",
+      "family": "parent, child, sibling, grandparent, grandchild, aunt, uncle, cousin (Person::mother/father/children)",
+      "enemy": "affinity <= social.enemyThreshold (-0.4)",
+      "close": "affinity >= 0.7 and familiarity >= 0.6",
+      "friend": "affinity >= social.friendThreshold (0.45)",
+      "acquaintance": "familiarity >= 0.1",
+      "stranger": "no opinion, or familiarity < 0.1"
+    }
+  },
+  "interactions": [
+    {
+      "id": "talk",
+      "label": "Talk",
+      "simVerb": "needs_sim",
+      "costsAction": false,
+      "status": "decided",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 2,
+        "targetMinAge": 2,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ]
+      },
+      "successChance": {
+        "base": 0.9,
+        "modifiers": [
+          "+0.05 if target.traits.sociability > 0.6",
+          "-0.3 if band == enemy"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Hi. I don't think we've met. I'm {first}.",
+            "Nice weather, if you like weather."
+          ],
+          "reply": [
+            "{first}? Like the {first} who used to live on Elm? No? Okay.",
+            "Hi. Sorry. I thought you were selling something."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "How's the {job} treating you?",
+            "Did you see they finally fixed the pothole on Main? Kidding. They didn't."
+          ],
+          "reply": [
+            "Same as ever. Which is the problem.",
+            "I saw the pothole. The pothole saw me. We have an understanding."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "{other_first}! I have news and none of it matters.",
+            "You want to get a coffee at Lucky's and complain about it?"
+          ],
+          "reply": [
+            "Tell me all of it. Slowly.",
+            "Lucky's coffee is a crime. Yes. Obviously yes."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I was thinking about you this morning. Nothing happened. I just was.",
+            "You're the only one I can be boring with."
+          ],
+          "reply": [
+            "Same. I thought about you at the Big Dipper, by the canned peaches. Romantic, I know.",
+            "Be boring at me. I've missed it."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "{other_first}.",
+            "Lovely day. For some."
+          ],
+          "reply": [
+            "{first}.",
+            "It was."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "How was your day? Really, though.",
+            "I saved you the last of the pie. Mostly."
+          ],
+          "reply": [
+            "Long. Better now.",
+            "Mostly is the most honest word you've ever said."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Did you call Grandma back?",
+            "What's for dinner, and can I veto it?"
+          ],
+          "reply": [
+            "Did you?",
+            "You can veto it after you've cooked it."
+          ]
+        }
+      },
+      "failReply": [
+        "Sorry, I've got to run.",
+        "Mm-hm.",
+        "I'm not really in the mood, {first}."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.02,
+          "dir": "both"
+        },
+        "familiarity": {
+          "value": 0.03,
+          "dir": "both"
+        }
+      },
+      "fail": {
+        "familiarity": {
+          "value": 0.01
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Friendship",
+        "significance": 0.05,
+        "text": "{first} and {other_first} talked",
+        "storedAs": "opinion only (below gossip threshold)"
+      },
+      "witnessRule": {
+        "who": "target_only",
+        "learnsAs": "Lived",
+        "gossipOnward": false
+      },
+      "simStatus": "needs_sim",
+      "simFallback": "Social interact() at affinityStep * 0.4"
+    },
+    {
+      "id": "joke",
+      "label": "Joke",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "decided",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 4,
+        "targetMinAge": 4,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ]
+      },
+      "successChance": {
+        "base": 0.65,
+        "modifiers": [
+          "+0.15 * (target.traits.sociability - 0.5) * 2",
+          "+0.1 if band in [friend, close, partner]",
+          "-0.25 if band == enemy"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "You know why the light on Main Street only blinks yellow? It's waiting for the town to make up its mind.",
+            "First time at Lucky's? The coffee's a test. You're failing it."
+          ],
+          "reply": [
+            "Ha. Okay. That's actually good.",
+            "I've lived here my whole life and I still don't get the joke about the light."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "The Big Dipper still has my late fee from childhood. It's in the will.",
+            "I'd tell you a joke about the mill but you'd have to work there to get it, and then you'd lose a finger."
+          ],
+          "reply": [
+            "They'll bury you with that late fee.",
+            "Ha. Too soon. My uncle's thumb is still mad about it."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "Remember when the Courier printed a bear at the bank? There's no bank.",
+            "If I die, tell them I went over the Falls in a barrel. For a bet."
+          ],
+          "reply": [
+            "I still check for the bear.",
+            "I'll tell them you did it sober. Nobody will believe me."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I'm going to haunt you. Specifically. Just you.",
+            "When we're old, we're getting the booth at Lucky's and ruining everyone's reputations."
+          ],
+          "reply": [
+            "You'd better. I'll leave the porch light on.",
+            "We already ruin everyone's reputations. We'll just be sitting down."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "I'd say break a leg, but I'm worried you'd take it as a hint.",
+            "Nice shirt. Did it come with the face?"
+          ],
+          "reply": [
+            "Funny. Write that on my headstone.",
+            "Keep talking. I'm memorizing it for later."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Marry me. Again. No, I mean it, the cake was great.",
+            "You snore like the mill whistle. It's how I know you're alive."
+          ],
+          "reply": [
+            "Only if we get the same cake.",
+            "You talk in your sleep. Mostly about pie."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Mom, we've decided you're the favorite. Of the parents. Out of two.",
+            "Grandpa says he caught a pike with his bare hands. I say the pike caught him."
+          ],
+          "reply": [
+            "I'll take it. Your father won't.",
+            "Don't tell your grandfather that. He'll want a rematch."
+          ]
+        }
+      },
+      "failReply": [
+        "...Was that a joke?",
+        "Wow. Okay.",
+        "I'll laugh later. Maybe."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.05,
+          "dir": "both"
+        },
+        "familiarity": {
+          "value": 0.03,
+          "dir": "both"
+        }
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.03
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Friendship",
+        "significance": 0.08,
+        "text": "{first} made {other_first} laugh"
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Lived",
+        "gossipOnward": true
+      },
+      "simStatus": "needs_sim"
+    },
+    {
+      "id": "flirt",
+      "label": "Flirt",
+      "simVerb": "flirt",
+      "costsAction": true,
+      "status": "decided",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 18,
+        "targetMinAge": 18,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner"
+        ],
+        "blockedBands": [
+          "family"
+        ],
+        "maxAgeGapYears": 12,
+        "conditions": [
+          "romanticallyEligible(actor, target)"
+        ]
+      },
+      "successChance": {
+        "base": 0.5,
+        "modifiers": [
+          "+ target.traits.romanticism * 0.3",
+          "requires opinion(target->actor).affinity >= romance.attractionMinAffinity for any romance gain",
+          "-0.4 if band == enemy",
+          "-0.3 if target.partner != none and target.partner != actor"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "I'd ask if you come here often, but there's only one place to come here.",
+            "You look like trouble. I collect trouble."
+          ],
+          "reply": [
+            "I come here exactly as often as you do, apparently.",
+            "Start a new shelf, then."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "You know, you're a lot more interesting than the Courier says.",
+            "Save me a seat at the Rivoli Friday?"
+          ],
+          "reply": [
+            "The Courier spelled my name wrong, so I'll take that.",
+            "Maybe. Depends what's playing. And who's asking. You're asking."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "Is it weird I only come to the Big Dipper when you're working?",
+            "Funny how I always end up next to you at these things."
+          ],
+          "reply": [
+            "It's weird that you thought I didn't notice.",
+            "Funny how I keep saving the seat."
+          ]
+        },
+        "close": {
+          "actor": [
+            "You know I'd follow you over the Falls, right? Not in a barrel. Holding hands, maybe.",
+            "Everyone in town thinks we're already a thing. We could prove them right."
+          ],
+          "reply": [
+            "Holding hands. You're a menace.",
+            "I hate proving this town right. I'd make an exception."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "You're cute when you're plotting against me.",
+            "We fight like an old married couple. Just saying."
+          ],
+          "reply": [
+            "Don't. Do not.",
+            "...Get out of my booth."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Hey. You. Yes, you, still.",
+            "I'd pick you out of every face at the Founders' Day picnic."
+          ],
+          "reply": [
+            "Me, still. Lucky you.",
+            "You'd pick me out of a lineup too, the way I'm going."
+          ]
+        }
+      },
+      "failReply": [
+        "I'm going to pretend that didn't happen.",
+        "That's sweet. No.",
+        "Does that work on people?",
+        "I'm seeing someone, {first}. You know that."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.05
+        },
+        "romance": {
+          "value": 0.07
+        }
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.03
+        },
+        "romance": {
+          "value": -0.02
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Bond",
+        "significance": 0.12,
+        "text": "{first} flirted with {other_first}",
+        "escalate": {
+          "ifTargetPartnered": {
+            "factKind": "Bond",
+            "significance": 0.45,
+            "text": "{first} was flirting with {other_first}, who is spoken for"
+          }
+        }
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Lived",
+        "gossipOnward": true
+      },
+      "simStatus": "implemented",
+      "effectNote": "PlayerApi::flirt: interact +affinityStep, romance +romanceStep*2 (theirs scaled by romanticism); courtship starts when both pass romance.courtingThreshold."
+    },
+    {
+      "id": "argue",
+      "label": "Argue",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "decided",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 4,
+        "targetMinAge": 4,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ]
+      },
+      "successChance": {
+        "base": 0.5,
+        "modifiers": [
+          "success = actor wins the argument: + (actor.intelligence - target.intelligence) * 0.3",
+          "social.argumentBaseChance is the NPC idle rate"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "You parked across two spaces. At the Big Dipper. Which has four spaces.",
+            "Excuse me, that was my pie."
+          ],
+          "reply": [
+            "And? I'll be in and out.",
+            "Pie's first come, first served. Read the case."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "The Pikes didn't lose because of the ref. They lost because they're the Pikes.",
+            "Lemon is not a cake flavor. It's a cleaning product."
+          ],
+          "reply": [
+            "Say that at the bar. I dare you.",
+            "Lemon is a flavor of the gods and I will die on this hill."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "You always do this. You always pick the Rivoli and then you hate the movie.",
+            "You told Kettle. You told a KETTLE."
+          ],
+          "reply": [
+            "I hate it with you. That's the point.",
+            "It slipped out! Everything slips out near a Kettle!"
+          ]
+        },
+        "close": {
+          "actor": [
+            "Don't shut me out. Not you.",
+            "I'm saying this because nobody else will: you're wrong."
+          ],
+          "reply": [
+            "I'm not shutting you out. I'm just... in a room. With the door closed.",
+            "Fine. Say the rest, then."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "Everyone in this town knows what you did.",
+            "Say it to my face, then."
+          ],
+          "reply": [
+            "Everyone in this town knows what YOU did. And they're right.",
+            "Gladly. You're a disgrace to the Flats."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "You said you'd fix the gutter. That was two floods ago.",
+            "We need to talk about your mother."
+          ],
+          "reply": [
+            "I said I'd fix it eventually. Eventually is a long word.",
+            "We do not. We absolutely do not need to talk about my mother."
+          ]
+        },
+        "family": {
+          "actor": [
+            "You never let me do anything!",
+            "Don't use that tone in this house."
+          ],
+          "reply": [
+            "I let you breathe. You're welcome.",
+            "It's MY tone. I bought it. I'll use it where I like."
+          ]
+        }
+      },
+      "failReply": [
+        "I'm not doing this with you.",
+        "You're not even listening.",
+        "Fine. FINE."
+      ],
+      "success": {
+        "affinity": {
+          "value": -0.03
+        },
+        "familiarity": {
+          "value": 0.03,
+          "dir": "both"
+        }
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.08,
+          "dir": "both"
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Feud",
+        "significance": 0.2,
+        "text": "{first} and {other_first} argued",
+        "escalate": {
+          "ifAffinityBelow": -0.4,
+          "factKind": "Feud",
+          "significance": 0.4,
+          "text": "{first} and {other_first} became enemies"
+        }
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Lived",
+        "gossipOnward": true
+      },
+      "simStatus": "needs_sim"
+    },
+    {
+      "id": "gossip",
+      "label": "Gossip",
+      "simVerb": "tellFact",
+      "costsAction": true,
+      "status": "decided",
+      "tokenRoles": {
+        "teller": "actor",
+        "other_first": "listener (target)",
+        "other": "listener",
+        "first": "the person gossiped about",
+        "name": "the person gossiped about",
+        "deed": "the fact being passed on",
+        "he_she": "the person gossiped about"
+      },
+      "requirements": {
+        "actorMinAge": 6,
+        "targetMinAge": 6,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ],
+        "conditions": [
+          "actor holds a fact about a third person with significance >= knowledge.gossipMinSignificance"
+        ],
+        "knowledgeGate": {
+          "rulesFile": "knowledge_gating.json",
+          "rules": [
+            "rule_menu_ink_only",
+            "rule_detail_by_source",
+            "rule_ink_needed"
+          ],
+          "simCheck": "PlayerApi::canDiscuss(fact)",
+          "allowedSources": [
+            "Lived",
+            "Told",
+            "Read",
+            "PublicRecord"
+          ],
+          "phrasing": "knowledge_gating.json sourcePhrasing: Lived speaks plainly, Told as hearsay, Read cites the record, PublicRecord cites the stone, paper or archive.",
+          "pencilOnly": "Never offered in the menu (rule_menu_ink_only). Choosing a sketch mid-dialogue gives a knowledge_gating.json deflection. Forcing it is a slip (rule_ink_needed, PlayerApi::actOnPastLife)."
+        }
+      },
+      "successChance": {
+        "base": 0.75,
+        "modifiers": [
+          "+0.15 if target.traits.sociability > 0.6",
+          "-0.2 if target.traits.kindness > 0.75 and the fact hurts its subject"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Don't look now, but that's {name}. Apparently {he_she} {deed}.",
+            "You're new? Then you haven't heard about {first}."
+          ],
+          "reply": [
+            "I'm not from here. Should I be scared?",
+            "I have not. And now I'm going to."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "I'm not saying anything, but {first} {deed}. I'm just saying it.",
+            "You'll never guess who {deed}."
+          ],
+          "reply": [
+            "No. NO. Since when?",
+            "{first}? Our {first}? Get out."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "Okay, swear on the Falls you won't tell. {first} {deed}.",
+            "I heard it from a Kettle, so it's practically in the Courier: {first} {deed}."
+          ],
+          "reply": [
+            "I swear. I'm already telling someone in my head.",
+            "If a Kettle said it, it happened twice."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I have to tell somebody or I'll burst. {first} {deed}.",
+            "You're the only person I'd say this to: {first} {deed}."
+          ],
+          "reply": [
+            "Burst on me. Go.",
+            "It stays with me. Mostly. Probably."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "You'll hear this anyway, so hear it from me: {first} {deed}.",
+            "Funny thing about {first}..."
+          ],
+          "reply": [
+            "Why are you telling me this?",
+            "What do you want for it?"
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Okay, at Lucky's today: {first} {deed}.",
+            "Don't make that face. {first} {deed}, and I have witnesses."
+          ],
+          "reply": [
+            "I married into a town of maniacs.",
+            "I'm making the face because I already knew."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Don't tell Grandma, but {first} {deed}.",
+            "Mom. Mom. {first} {deed}."
+          ],
+          "reply": [
+            "Grandma told me last week.",
+            "Don't gossip. Who told you? Tell me everything."
+          ]
+        }
+      },
+      "failReply": [
+        "I don't really go in for that.",
+        "That's not my business, and it's not yours.",
+        "Old news. Try again."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.03
+        },
+        "familiarity": {
+          "value": 0.03
+        },
+        "learn": "target learns the fact, source Told"
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.03
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Insult",
+        "significance": 0.1,
+        "text": "{teller} spread gossip about {name}",
+        "writtenTo": "the subject, only if the subject later hears who told (knowledge.gossipChance per week)",
+        "subjectEffect": {
+          "affinity": {
+            "value": -0.05
+          }
+        }
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Told",
+        "gossipOnward": true,
+        "note": "Bystanders who overhear also learn the fact as Told."
+      },
+      "simStatus": "partial",
+      "simNote": "Maps to tellFact(target, fact). The sim's NPC gossip runs separately at knowledge.gossipChance."
+    },
+    {
+      "id": "comfort",
+      "label": "Comfort",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "decided",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 4,
+        "targetMinAge": 2,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ],
+        "conditions": [
+          "target had a sad fact (Death, Breakup, Feud, Insult) in the last 30 days, or target mood low"
+        ]
+      },
+      "successChance": {
+        "base": 0.8,
+        "modifiers": [
+          "+0.1 * (actor.traits.kindness - 0.5) * 2",
+          "-0.4 if band == enemy and target.traits.kindness < 0.4"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Hey. I don't know you, but you look like you need a coffee. Even a Lucky's one.",
+            "You okay? You don't have to be."
+          ],
+          "reply": [
+            "...Thanks. That's weirdly nice.",
+            "I'm not. Thanks for asking, though."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "I heard. I'm sorry. If you need anything, I'm on Elm.",
+            "Want me to walk with you? I'm going that way anyway. I'm not, but I will be."
+          ],
+          "reply": [
+            "People keep saying that. You actually sound like you mean it.",
+            "Yeah. Okay. Walk."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "Come here. You don't have to talk.",
+            "I brought pie. Bad news always goes down easier with pie."
+          ],
+          "reply": [
+            "I'm going to talk anyway. Sorry in advance.",
+            "You brought two pies. You knew."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I'm here. I'm staying. Tell me where it hurts.",
+            "We'll get through this the way we got through the flood: badly, but together."
+          ],
+          "reply": [
+            "Everywhere. Nowhere. I don't know.",
+            "Badly but together. Put it on a mug."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "I'm sorry. I mean it. Even us.",
+            "Whatever's between us can wait. This can't."
+          ],
+          "reply": [
+            "...Why are you being nice to me?",
+            "I didn't expect this from you. Of all people."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Hey. Hey. I've got you.",
+            "Lie down. I'll make the terrible coffee. You can be sad on the couch."
+          ],
+          "reply": [
+            "Don't let go yet.",
+            "You make it worse than Lucky's. I love you for it."
+          ]
+        },
+        "family": {
+          "actor": [
+            "It's okay, kiddo. It's okay.",
+            "We're family. That means you don't have to be fine."
+          ],
+          "reply": [
+            "It's not okay. But okay.",
+            "Then I'm not fine. Is that allowed?"
+          ]
+        }
+      },
+      "failReply": [
+        "Please. I just want to be alone.",
+        "You don't get to do this. Not you.",
+        "I'm fine. I'm FINE."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.08
+        },
+        "familiarity": {
+          "value": 0.03
+        }
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.02
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Friendship",
+        "significance": 0.2,
+        "text": "{first} comforted {other_first} when it counted"
+      },
+      "witnessRule": {
+        "who": "target_only",
+        "learnsAs": "Lived",
+        "gossipOnward": false
+      },
+      "simStatus": "needs_sim"
+    },
+    {
+      "id": "insult",
+      "label": "Insult",
+      "simVerb": "insult",
+      "costsAction": true,
+      "status": "decided",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 4,
+        "targetMinAge": 2,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ]
+      },
+      "successChance": {
+        "base": 1.0,
+        "modifiers": [
+          "always lands; fail = target returns it in kind (social.argumentBaseChance escalation)"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Nice car. Did it come with the smell?",
+            "Out-of-towner, huh? It shows."
+          ],
+          "reply": [
+            "Excuse me?",
+            "Wow. Okay. Welcome to Marrow Falls, I guess."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "You know everyone laughs at you at the Undertow, right?",
+            "Your lawn ornaments are a cry for help."
+          ],
+          "reply": [
+            "Everyone laughs at everyone at the Undertow.",
+            "My flamingos are a family heirloom."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "Honestly? You're kind of a coward.",
+            "You've been a real disappointment lately."
+          ],
+          "reply": [
+            "...I thought we were friends.",
+            "Glad you finally said it. Now I can stop pretending too."
+          ]
+        },
+        "close": {
+          "actor": [
+            "You know what you are? You're your father.",
+            "I don't even know why I put up with you."
+          ],
+          "reply": [
+            "That's the cruelest thing anyone's ever said to me.",
+            "Neither do I, anymore."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "You're the reason this town has a yellow light. Nobody can decide if you're worth stopping for.",
+            "Your family's been a stain on the Flats for three generations."
+          ],
+          "reply": [
+            "Four generations. Get it right.",
+            "Keep talking. I'm writing it down for your headstone."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Sometimes I look at you and wonder what I was thinking.",
+            "You're exactly like your mother."
+          ],
+          "reply": [
+            "Then stop looking.",
+            "Take that back. Take it back right now."
+          ]
+        },
+        "family": {
+          "actor": [
+            "You were never there. Not once.",
+            "Everyone in this family is a joke, and you're the punchline."
+          ],
+          "reply": [
+            "I was there more than you know.",
+            "Go to your room. You're not too old for that."
+          ]
+        }
+      },
+      "failReply": [
+        "Ha. You'll have to do better than that.",
+        "Right back at you, twice.",
+        "Is that all you've got?"
+      ],
+      "success": {
+        "affinity": {
+          "value": -0.2
+        },
+        "fact": {
+          "factKind": "Insult",
+          "significance": 0.3,
+          "text": "{first} insulted {other_first}"
+        }
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.1,
+          "dir": "both"
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Insult",
+        "significance": 0.3,
+        "text": "{first} insulted {other_first}"
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Lived",
+        "gossipOnward": true
+      },
+      "simStatus": "implemented",
+      "effectNote": "PlayerApi::insult: interact at -affinityStep*4, Insult fact 0.3, witnessed, soul ledger insults++."
+    },
+    {
+      "id": "spread_rumor",
+      "label": "Spread a rumor",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "decided",
+      "tokenRoles": {
+        "teller": "actor",
+        "other_first": "listener (target)",
+        "other": "listener",
+        "first": "the rumor's subject",
+        "name": "the rumor's subject",
+        "deed": "the invented claim",
+        "he_she": "the rumor's subject"
+      },
+      "requirements": {
+        "actorMinAge": 8,
+        "targetMinAge": 8,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ],
+        "conditions": [
+          "actor is acquainted with the subject (familiarity >= 0.25)"
+        ]
+      },
+      "successChance": {
+        "base": 0.6,
+        "modifiers": [
+          "+0.2 if target.traits.kindness < 0.4",
+          "-0.3 if target.traits.intelligence > 0.7",
+          "caught: knowledge.slipWitnessSuspicion-style check; if traced back, Feud fact 0.45 between actor and subject"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Watch yourself around {first}. I won't say why. You'll find out.",
+            "You didn't hear it from me, but {first} {deed}."
+          ],
+          "reply": [
+            "Okay, now I need to know why.",
+            "I didn't hear it from anyone. Go on."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "People are saying {first} {deed}. I'm not saying it. People are.",
+            "Funny you mention {first}. I heard {he_she} {deed}."
+          ],
+          "reply": [
+            "Which people?",
+            "No. Really? Huh. That explains the car."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "I wasn't going to say anything, but {first} {deed}. Somebody saw.",
+            "Promise me you'll be careful around {first}. {He_She} {deed}."
+          ],
+          "reply": [
+            "Who saw?",
+            "I promise. I'll also tell my sister. She needs to be careful too."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I trust you, so: {first} {deed}. I didn't want to believe it either.",
+            "You'd want to know. {first} {deed}."
+          ],
+          "reply": [
+            "You'd never lie to me. So it must be true.",
+            "I'd want to know. I hate that I want to know."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "Here's one you'll love: {first} {deed}.",
+            "Since you hate everyone anyway, {first} {deed}."
+          ],
+          "reply": [
+            "Finally, something we agree on.",
+            "I don't trust you. But I'll repeat it."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Don't tell anyone, but {first} {deed}.",
+            "So, honey. About {first}. {He_She} {deed}."
+          ],
+          "reply": [
+            "Who would I even tell? Everyone. I'd tell everyone.",
+            "Are you sure? That doesn't sound like {first}."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Mom, I think {first} {deed}.",
+            "Don't let Grandpa go near {first}. {He_She} {deed}."
+          ],
+          "reply": [
+            "That's a serious thing to say, young lady. Or young man. Either way, serious.",
+            "Your grandfather's been near worse."
+          ]
+        }
+      },
+      "failReply": [
+        "I don't believe that for a second.",
+        "That's a lie and you know it.",
+        "Who told you that? Because I'm going to ask them."
+      ],
+      "success": {
+        "familiarity": {
+          "value": 0.03
+        },
+        "fact": {
+          "factKind": "Sabotage",
+          "significance": 0.4,
+          "text": "Word went around that {first} {deed}"
+        },
+        "culture.trust": -0.001,
+        "culture.fear": 0.001
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.05
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Sabotage",
+        "significance": 0.4,
+        "text": "{teller} spread a rumor that {first} {deed}",
+        "writtenTo": "listener now; subject only if traced back"
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Told",
+        "gossipOnward": true,
+        "note": "A rumor is a fabricated fact that gossips like a real one and warps like a story."
+      },
+      "simStatus": "needs_sim",
+      "simFallback": "If the subject is in a couple or courtship, the game may route to sabotage(listener, subject).",
+      "subjectEffect": {
+        "affinity": {
+          "value": -0.12,
+          "with": "each listener toward the subject"
+        }
+      }
+    },
+    {
+      "id": "introduce",
+      "label": "Introduce",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "decided",
+      "tokenRoles": {
+        "other_first": "target (the person you introduce someone to)",
+        "other": "target",
+        "first": "the third person being introduced",
+        "name": "the third person being introduced",
+        "he_she": "the third person"
+      },
+      "requirements": {
+        "actorMinAge": 6,
+        "targetMinAge": 4,
+        "bands": [
+          "acquaintance",
+          "friend",
+          "close",
+          "partner",
+          "family",
+          "enemy",
+          "stranger"
+        ],
+        "conditions": [
+          "actor knows both (familiarity >= 0.1)",
+          "target and third person familiarity < 0.1"
+        ]
+      },
+      "successChance": {
+        "base": 0.85,
+        "modifiers": [
+          "third pair's first affinity scaled by social.compatibilityScale"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Sorry to butt in, but you two have to meet. This is {name}.",
+            "You're new? Then meet {first}. {He_She} knows where everything is."
+          ],
+          "reply": [
+            "Hi. Okay. Hi.",
+            "Thank you. I've been lost since the welcome sign."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "{other_first}, this is {name}. You both hate the Pikes. Go.",
+            "Have you two met? {name}, {other_first}. {other_first}, {name}."
+          ],
+          "reply": [
+            "Finally, someone sane.",
+            "We met at a funeral, I think. Hi again."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "{other_first}, you will love {first}. I've decided.",
+            "Meet {name}. I've told {first} all about you. Mostly the good stuff."
+          ],
+          "reply": [
+            "If you've decided, I'm doomed to.",
+            "Mostly? I'll take mostly."
+          ]
+        },
+        "close": {
+          "actor": [
+            "You two are my favorite people. Be friends. That's an order.",
+            "{other_first}, this is {first}. Be nice. I'm watching."
+          ],
+          "reply": [
+            "Are we being set up? We're being set up.",
+            "I'm always nice. To your face."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "Look, I know you hate me. But you'd like {first}.",
+            "{first}'s new in town. Show {first} the worst of it, you're the expert."
+          ],
+          "reply": [
+            "Anyone you like, I'm suspicious of.",
+            "Hi, {first}. Run."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Honey, this is {name}, from work.",
+            "This is {first}. {He_She}'s the one I keep talking about. The pie one."
+          ],
+          "reply": [
+            "Oh! The pie one. Hello, pie one.",
+            "Nice to finally put a face to the complaining."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Mom, this is {name}. Be normal.",
+            "Grandpa, meet {first}. Don't tell the barrel story."
+          ],
+          "reply": [
+            "I'm always normal. Sit, sit. Eat something.",
+            "Too late. Sit down, {first}. It begins with a bet."
+          ]
+        }
+      },
+      "failReply": [
+        "We've met. It didn't go well.",
+        "No offense, but I'm good on people.",
+        "Oh. Oh no. Not {first}."
+      ],
+      "success": {
+        "familiarity": {
+          "value": 0.03,
+          "with": "target and third person, both ways"
+        },
+        "affinity": {
+          "value": 0.03
+        }
+      },
+      "fail": {
+        "familiarity": {
+          "value": 0.01,
+          "with": "target and third person"
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Friendship",
+        "significance": 0.1,
+        "text": "{other_first} met {first} through a friend"
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Lived",
+        "gossipOnward": true
+      },
+      "simStatus": "needs_sim",
+      "note": "Introducing two singles counts as a matchmaking attempt: culture.romance +0.001 if they later bond."
+    },
+    {
+      "id": "sabotage",
+      "label": "Sabotage",
+      "simVerb": "sabotage",
+      "costsAction": true,
+      "status": "decided",
+      "tokenRoles": {
+        "other_first": "the person you talk to (a)",
+        "other": "a",
+        "first": "their partner or love interest (b)",
+        "name": "b",
+        "he_she": "b"
+      },
+      "requirements": {
+        "actorMinAge": 13,
+        "targetMinAge": 16,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ],
+        "conditions": [
+          "target is in a courtship or pair bond with the third person",
+          "actor familiarity >= 0.25 with either of them"
+        ]
+      },
+      "successChance": {
+        "base": 0.92,
+        "modifiers": [
+          "fail = caught: player.sabotageCaughtBase (0.08) + 0.1 * target.traits.intelligence",
+          "repeat effect divided by (1 + repeats * player.sabotageRepeatResistance)",
+          "breakup roll player.sabotageBreakupChance if they are partners"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "You're with {first}? Oh. Never mind. Good luck.",
+            "I'd keep an eye on {first} if I were you. That's all."
+          ],
+          "reply": [
+            "What does that mean?",
+            "Why? What do you know?"
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "Is {first} still going to the Undertow on Thursdays? Without you? Interesting.",
+            "Saw {first} at Lucky's with someone. Probably nothing."
+          ],
+          "reply": [
+            "Thursdays are {first}'s pool night.",
+            "Probably. Who was it?"
+          ]
+        },
+        "friend": {
+          "actor": [
+            "As your friend: everyone thinks {first} is using you.",
+            "I didn't want to be the one to tell you, but {first} said something about you. Something bad."
+          ],
+          "reply": [
+            "Everyone? Who's everyone?",
+            "Said what? Tell me exactly."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I love you, so I'll say it: {first} isn't good enough for you. Nobody in town thinks so.",
+            "You deserve better than someone who talks about you like {first} does."
+          ],
+          "reply": [
+            "You've never liked {first}.",
+            "Talks how? What has {first} been saying?"
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "Enjoy {first} while it lasts. I've heard things.",
+            "You and {first}. Cute. Doomed, but cute."
+          ],
+          "reply": [
+            "Stay away from us.",
+            "You'd love that, wouldn't you."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Before you ask: I just don't trust {first} around you.",
+            "Why does {first} keep calling the house?"
+          ],
+          "reply": [
+            "You're jealous. That's sweet and also exhausting.",
+            "{first} calls about work. Doesn't {first}?"
+          ]
+        },
+        "family": {
+          "actor": [
+            "Mom says {first} only wants the house.",
+            "Nobody in this family thinks {first} will last. I'm just saying it out loud."
+          ],
+          "reply": [
+            "Mom said that? To you?",
+            "You're all against {first}. Every one of you."
+          ]
+        }
+      },
+      "failReply": [
+        "I know what you're doing.",
+        "{first} warned me you'd say something like this.",
+        "Nice try. Go home."
+      ],
+      "success": {
+        "romance": {
+          "value": -0.2,
+          "dir": "both",
+          "with": "target and third person"
+        },
+        "affinity": {
+          "value": -0.12,
+          "dir": "both",
+          "with": "target and third person"
+        },
+        "culture.fear": 0.001
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.15
+        },
+        "fact": {
+          "factKind": "Sabotage",
+          "significance": 0.45,
+          "text": "{other_first} caught someone trying to break up {other_first} and {first}"
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Sabotage",
+        "significance": 0.45,
+        "text": "Someone poisoned things between {other_first} and {first}",
+        "writtenTo": "only when caught; otherwise the couple remember the doubt, not the source",
+        "ledger": "soul.ledger.sabotages, FailedBond.causedBySoul"
+      },
+      "witnessRule": {
+        "who": "target_only",
+        "learnsAs": "Lived",
+        "gossipOnward": true,
+        "note": "If caught, the target tells their household; the caught fact gossips at full weight."
+      },
+      "simStatus": "implemented"
+    },
+    {
+      "id": "befriend",
+      "label": "Befriend",
+      "simVerb": "befriend",
+      "costsAction": true,
+      "status": "proposal",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 3,
+        "targetMinAge": 3,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ]
+      },
+      "successChance": {
+        "base": 0.85,
+        "modifiers": [
+          "-0.4 if band == enemy",
+          "+0.1 if target.traits.sociability > 0.6"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "I'm {first}. I'm told I'm a lot. Want to find out?",
+            "You look like someone who knows where the good fishing is."
+          ],
+          "reply": [
+            "I'll risk it.",
+            "I might. But I'd have to trust you first."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "We keep running into each other. Coffee, on purpose this time?",
+            "You coming to the Rivoli Friday? Come with us."
+          ],
+          "reply": [
+            "On purpose. How modern.",
+            "Who's us? Never mind. Yes."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "I'm glad you're here. In the Falls. In general.",
+            "If I ever need a kidney, you're my first call."
+          ],
+          "reply": [
+            "Same. Don't make it weird.",
+            "You'd be my second. My cousin owes me."
+          ]
+        },
+        "close": {
+          "actor": [
+            "You're the one I'd want at my funeral. Front row, telling the barrel joke.",
+            "We should get the same headstone. Back to back. Annoy the groundskeeper."
+          ],
+          "reply": [
+            "I'll do the voice and everything.",
+            "Back to back. Forever. Deal."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "Look. Whatever happened, it's been a long time. Truce?",
+            "I'm tired of hating you. Are you?"
+          ],
+          "reply": [
+            "...Maybe. One drink. I'm not paying.",
+            "Exhausted. Fine. But I'm not saying sorry first."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "You're my best friend, too. You know that, right?",
+            "Let's do something dumb on Saturday. Just us."
+          ],
+          "reply": [
+            "Best friend and worst influence.",
+            "The dumber the better."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Want to help me fix the bike? You can hold the wrench and judge me.",
+            "I know we don't talk much. We could, though."
+          ],
+          "reply": [
+            "Judging is my best skill.",
+            "We could. Let's start with something easy. Like the weather."
+          ]
+        }
+      },
+      "failReply": [
+        "I've got enough friends, thanks.",
+        "You're not my type of person. No offense.",
+        "Ask me again in ten years."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.1,
+          "dir": "both"
+        },
+        "familiarity": {
+          "value": 0.03,
+          "dir": "both"
+        }
+      },
+      "fail": {
+        "familiarity": {
+          "value": 0.02
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Friendship",
+        "significance": 0.15,
+        "text": "{first} and {other_first} became friends",
+        "writeWhen": "affinity crosses social.friendThreshold"
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Lived",
+        "gossipOnward": true
+      },
+      "simStatus": "implemented",
+      "effectNote": "PlayerApi::befriend: interact at affinityStep * 2."
+    },
+    {
+      "id": "apologize",
+      "label": "Apologize",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "proposal",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 4,
+        "targetMinAge": 4,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ],
+        "conditions": [
+          "target holds a negative fact about actor (Insult, Sabotage, Feud, Breakup) or affinity < 0"
+        ]
+      },
+      "successChance": {
+        "base": 0.6,
+        "modifiers": [
+          "+0.3 * (target.traits.kindness - 0.5) * 2",
+          "-0.2 per prior apology for the same fact",
+          "-0.3 if the fact's significance >= 0.7"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "I think I owe you an apology. For the parking. And the yelling.",
+            "Sorry. That was me. The thing. That was me."
+          ],
+          "reply": [
+            "You do. Accepted, mostly.",
+            "I figured. Thanks for owning it."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "I said something about you at Lucky's. It wasn't fair.",
+            "I was out of line at the Founders' Day thing."
+          ],
+          "reply": [
+            "I know. Everyone told me. Thanks for saying it.",
+            "You were. The potato salad was also out of line. We all were."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "I'm sorry. I should've been there.",
+            "I was wrong. You can frame this. I'll never say it again."
+          ],
+          "reply": [
+            "You should have. But you're here now.",
+            "I'm framing it next to your dad's quarter."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I'm sorry. I don't know how to fix it, but I'm sorry.",
+            "I hurt you, and I knew I was doing it. I'm so sorry."
+          ],
+          "reply": [
+            "Saying it is the start of fixing it.",
+            "Thank you for knowing it. That's the part that matters."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "I'm sorry. For all of it. Not because I lost. Because I was wrong.",
+            "This is hard to say, so I'll say it once: I'm sorry."
+          ],
+          "reply": [
+            "...I didn't think you had it in you.",
+            "Once is enough. I heard it."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "I'm sorry. Can we start the evening over?",
+            "I'm an idiot. Your idiot, but an idiot."
+          ],
+          "reply": [
+            "From the top. Hi, honey.",
+            "My idiot. Fine. Come here."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Dad, I'm sorry about the car.",
+            "I'm sorry I said that. You're not like Grandma. Not much."
+          ],
+          "reply": [
+            "The car's sorry too. It's in the river.",
+            "Not MUCH? Come here, you."
+          ]
+        }
+      },
+      "failReply": [
+        "Sorry doesn't cover it.",
+        "You've said that before.",
+        "I'll think about it. Don't wait up."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.12
+        },
+        "culture.trust": 0.0005
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.02
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Friendship",
+        "significance": 0.2,
+        "text": "{first} apologized to {other_first}"
+      },
+      "witnessRule": {
+        "who": "target_only",
+        "learnsAs": "Lived",
+        "gossipOnward": false
+      },
+      "simStatus": "needs_sim"
+    },
+    {
+      "id": "confide",
+      "label": "Confide",
+      "simVerb": "tellFact",
+      "costsAction": true,
+      "status": "proposal",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor",
+        "deed": "the secret, a fact about the actor the actor holds from this life"
+      },
+      "requirements": {
+        "actorMinAge": 8,
+        "targetMinAge": 8,
+        "bands": [
+          "friend",
+          "close",
+          "partner",
+          "family",
+          "acquaintance",
+          "stranger",
+          "enemy"
+        ],
+        "conditions": [
+          "fact.actors contains actor"
+        ],
+        "knowledgeGate": {
+          "rulesFile": "knowledge_gating.json",
+          "rules": [
+            "rule_menu_ink_only",
+            "rule_detail_by_source",
+            "rule_ink_needed"
+          ],
+          "simCheck": "PlayerApi::canDiscuss(fact)",
+          "allowedSources": [
+            "Lived",
+            "Told",
+            "Read",
+            "PublicRecord"
+          ],
+          "phrasing": "knowledge_gating.json sourcePhrasing: Lived speaks plainly, Told as hearsay, Read cites the record, PublicRecord cites the stone, paper or archive.",
+          "pencilOnly": "Never offered in the menu (rule_menu_ink_only). Choosing a sketch mid-dialogue gives a knowledge_gating.json deflection. Forcing it is a slip (rule_ink_needed, PlayerApi::actOnPastLife)."
+        }
+      },
+      "successChance": {
+        "base": 0.8,
+        "modifiers": [
+          "+0.15 if band in [close, partner]",
+          "risk: target gossips it later at knowledge.gossipChance * (1 - target.traits.kindness)"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "I've never told anyone this, and I don't know you, so: I {deed}.",
+            "You're leaving town tomorrow, right? Good. I {deed}."
+          ],
+          "reply": [
+            "...Why tell me?",
+            "Your secret's safe. I'm going to the next state over."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "Can I tell you something? I {deed}.",
+            "Nobody knows this. I {deed}."
+          ],
+          "reply": [
+            "Why are you telling me?",
+            "Wow. Okay. I won't say anything."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "I need to tell someone. I {deed}.",
+            "Promise you won't look at me differently: I {deed}."
+          ],
+          "reply": [
+            "Thank you for trusting me with that.",
+            "I'm looking at you the same. A little more impressed."
+          ]
+        },
+        "close": {
+          "actor": [
+            "You're the only person I'd tell. I {deed}.",
+            "I've carried this a long time. I {deed}."
+          ],
+          "reply": [
+            "Okay. Now we both carry it.",
+            "That explains so much. I love you anyway. More, maybe."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "I don't know why I'm telling you of all people. I {deed}.",
+            "Use this however you want: I {deed}."
+          ],
+          "reply": [
+            "I don't know what to do with that.",
+            "...I won't. Not this."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Before anything else happens with us, you should know: I {deed}.",
+            "I should've told you years ago. I {deed}."
+          ],
+          "reply": [
+            "Thank you for telling me. We'll figure it out.",
+            "Years? We'll talk about the years. But thank you."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Mom, I {deed}. Please don't tell Dad.",
+            "I never told you this. I {deed}."
+          ],
+          "reply": [
+            "I won't tell your father. He'd tell the whole Co-op.",
+            "I knew. I always knew. I waited for you to say it."
+          ]
+        }
+      },
+      "failReply": [
+        "I really didn't need to know that.",
+        "Why would you tell me that?",
+        "I can't keep this, {first}. I'm sorry."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.1
+        },
+        "familiarity": {
+          "value": 0.05
+        },
+        "learn": "target learns the fact, source Told"
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.05
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Friendship",
+        "significance": 0.25,
+        "text": "{first} trusted {other_first} with a secret"
+      },
+      "witnessRule": {
+        "who": "target_only",
+        "learnsAs": "Lived",
+        "gossipOnward": false
+      },
+      "simStatus": "partial",
+      "simNote": "tellFact(target, fact) where fact.actors contains the actor."
+    },
+    {
+      "id": "tell_fact",
+      "label": "Tell about...",
+      "simVerb": "tellFact",
+      "costsAction": true,
+      "status": "decided",
+      "tokenRoles": {
+        "first": "actor",
+        "other_first": "target",
+        "other": "target",
+        "name": "the fact's subject",
+        "deed": "the fact being told",
+        "he_she": "the fact's subject"
+      },
+      "requirements": {
+        "actorMinAge": 4,
+        "targetMinAge": 4,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ],
+        "conditions": [
+          "PlayerApi::canDiscuss(fact)"
+        ],
+        "knowledgeGate": {
+          "rulesFile": "knowledge_gating.json",
+          "rules": [
+            "rule_menu_ink_only",
+            "rule_detail_by_source",
+            "rule_ink_needed"
+          ],
+          "simCheck": "PlayerApi::canDiscuss(fact)",
+          "allowedSources": [
+            "Lived",
+            "Told",
+            "Read",
+            "PublicRecord"
+          ],
+          "phrasing": "knowledge_gating.json sourcePhrasing: Lived speaks plainly, Told as hearsay, Read cites the record, PublicRecord cites the stone, paper or archive.",
+          "pencilOnly": "Never offered in the menu (rule_menu_ink_only). Choosing a sketch mid-dialogue gives a knowledge_gating.json deflection. Forcing it is a slip (rule_ink_needed, PlayerApi::actOnPastLife)."
+        }
+      },
+      "successChance": {
+        "base": 1.0,
+        "modifiers": [
+          "refused without spending the action if canDiscuss(fact) is false"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "You know {name}? From what I heard, {he_she} {deed}.",
+            "There's a story about this town: {name} {deed}."
+          ],
+          "reply": [
+            "Never heard of {name}. Should I have?",
+            "Huh. Small town, big stories."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "I read it in the Courier: {name} {deed}.",
+            "My grandmother told me {name} {deed}. True story. Probably."
+          ],
+          "reply": [
+            "The Courier's wrong half the time. Which half is this?",
+            "Your grandmother tells good stories."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "I was there. {name} {deed}. I saw it myself.",
+            "Did you know {name} {deed}? It's on the stone up the bluff, practically."
+          ],
+          "reply": [
+            "You never told me you were there.",
+            "I did not know that. I do now. I'll tell everyone."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I've never told anyone how it really went: {name} {deed}.",
+            "You should know this about {name}: {he_she} {deed}."
+          ],
+          "reply": [
+            "Thank you for telling me straight.",
+            "That changes how I see {name}. Thank you."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "Since you think you know everything: {name} {deed}.",
+            "Here's something your family left out: {name} {deed}."
+          ],
+          "reply": [
+            "Says who?",
+            "You're lying. ...Are you lying?"
+          ]
+        },
+        "partner": {
+          "actor": [
+            "I found out something about {name} today. {He_She} {deed}.",
+            "You'll want to hear this one: {name} {deed}."
+          ],
+          "reply": [
+            "Since when?",
+            "Sit down. Start from the beginning."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Grandma said {name} {deed}. Is that true?",
+            "It's in the archive: {name} {deed}. Our family."
+          ],
+          "reply": [
+            "Grandma says a lot of things. That one's true.",
+            "We don't talk about that. But yes."
+          ]
+        }
+      },
+      "failReply": [
+        "I don't believe that.",
+        "Where'd you even hear that?",
+        "That's not how my family tells it."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.025
+        },
+        "learn": "target learns the fact, source Told"
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.01
+        }
+      },
+      "memoryWritten": {
+        "text": "inherits the told fact",
+        "note": "The target holds the original fact as Told; no new fact is created.",
+        "inherits": true
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Told",
+        "gossipOnward": true
+      },
+      "simStatus": "implemented",
+      "sourceLinePrefix": {
+        "Lived": "",
+        "Told": "I heard ",
+        "Read": "I read that ",
+        "PublicRecord": "It's on record that "
+      },
+      "effectNote": "PlayerApi::tellFact: refuses facts the character can't discuss; interact at affinityStep * 0.5."
+    },
+    {
+      "id": "ask_about_past",
+      "label": "Ask about the past",
+      "simVerb": "hearStory",
+      "costsAction": false,
+      "status": "decided",
+      "tokenRoles": {
+        "first": "the subject asked about",
+        "name": "the subject asked about",
+        "he_she": "the subject",
+        "His_Her": "the subject",
+        "his_her": "the subject",
+        "teller": "target (the person telling)",
+        "relation": "teller's relation to the subject",
+        "deed": "a fact the teller holds about the subject",
+        "player": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 4,
+        "targetMinAge": 8,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ],
+        "conditions": [
+          "named subject: the actor has heard of the subject in this life (hearStory rule)",
+          "no named subject: offered as 'Ask about the old days', calls hearStoryFrom(teller)",
+          "teller holds a Memory of the subject"
+        ],
+        "knowledgeGate": {
+          "rulesFile": "knowledge_gating.json",
+          "rules": [
+            "rule_menu_ink_only",
+            "rule_heard_of_first",
+            "rule_detail_by_source"
+          ],
+          "simCheck": "PlayerApi::canDiscuss(fact)",
+          "allowedSources": [
+            "Lived",
+            "Told",
+            "Read",
+            "PublicRecord"
+          ],
+          "phrasing": "knowledge_gating.json sourcePhrasing: Lived speaks plainly, Told as hearsay, Read cites the record, PublicRecord cites the stone, paper or archive.",
+          "pencilOnly": "Never offered in the menu (rule_menu_ink_only). Choosing a sketch mid-dialogue gives a knowledge_gating.json deflection. Forcing it is a slip (rule_ink_needed, PlayerApi::actOnPastLife).",
+          "extra": "A past self is only nameable once inked; before that only 'the old days' is offered (hearStoryFrom). Hearing the story inks its facts as Told."
+        }
+      },
+      "successChance": {
+        "base": 0.9,
+        "modifiers": [
+          "fails if the teller holds no memory of the subject, or memory.strength < knowledge.storyMinStrength"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Sorry, you've lived here a while. What was {first} like?",
+            "What were the old days like, around here?"
+          ],
+          "reply": [
+            "{first}? I only knew {first} by sight. {He_She} {deed}, that's what people said.",
+            "Louder. And everybody's grandmother was alive. Sit down, this'll take a while."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "Did you know {name}? People still talk about {him_her}.",
+            "Tell me about {first}. I keep hearing the name."
+          ],
+          "reply": [
+            "Knew {him_her}? {first} {deed}. That's the {first} I remember.",
+            "Oh, {first}. {relation}. Where do I start."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "What was {first} really like? Not the funeral version.",
+            "You never talk about {name}. Will you?"
+          ],
+          "reply": [
+            "The real version? {He_She} {deed}, and laughed about it after.",
+            "{relation}. {He_She} {deed}. I don't talk about it because I miss {him_her}."
+          ]
+        },
+        "close": {
+          "actor": [
+            "Tell me about {first}. Everything. I want to know.",
+            "Who was {first} to you?"
+          ],
+          "reply": [
+            "Everything? It'll take years. Start with this: {he_she} {deed}.",
+            "{first} was {relation}. And the best and worst of it, both."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "I know you knew {first}. What happened?",
+            "What's your family's version of {first}?"
+          ],
+          "reply": [
+            "Why do you care? ...Fine. {He_She} {deed}. Happy?",
+            "Our version? {first} {deed}, and we never forgave it."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "You've never told me about {first}. Tell me now.",
+            "Your family keeps mentioning {first}. Who was that?"
+          ],
+          "reply": [
+            "{relation}. {He_She} {deed}. Long before you.",
+            "My family's ghost. {first} {deed}, and nobody's let it go."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Grandpa, tell me about {first} again.",
+            "Who's {first}? The name on the stone up the bluff."
+          ],
+          "reply": [
+            "{relation}? {He_She} {deed}. Your great-great-something. Or close enough.",
+            "{first} was {relation}. Sit. This is a good one."
+          ]
+        }
+      },
+      "failReply": [
+        "Never heard of {first}.",
+        "That's old business. Leave it be.",
+        "I don't like to talk about {first}. Ask somebody else."
+      ],
+      "success": {
+        "familiarity": {
+          "value": 0.03
+        },
+        "affinity": {
+          "value": 0.02
+        },
+        "learn": "actor inks the story's facts, source Told"
+      },
+      "fail": {
+        "familiarity": {
+          "value": 0.01
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Friendship",
+        "significance": 0.05,
+        "text": "{player} asked {teller} about {name}",
+        "note": "On the teller. The actor's gain is the inked story; Story.wrong may grant Wrong About Me."
+      },
+      "witnessRule": {
+        "who": "target_only",
+        "learnsAs": "Lived",
+        "gossipOnward": false
+      },
+      "simStatus": "implemented",
+      "note": "Lines are fallback text; when the sim returns Story.text the game shows that instead, warped by hops."
+    },
+    {
+      "id": "reminisce",
+      "label": "Reminisce",
+      "simVerb": "needs_sim",
+      "costsAction": false,
+      "status": "proposal",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor",
+        "deed": "a Lived fact both actor and target hold"
+      },
+      "requirements": {
+        "actorMinAge": 10,
+        "targetMinAge": 10,
+        "bands": [
+          "acquaintance",
+          "friend",
+          "close",
+          "partner",
+          "family",
+          "enemy",
+          "stranger"
+        ],
+        "conditions": [
+          "actor and target both hold the same fact with source Lived"
+        ],
+        "knowledgeGate": {
+          "rulesFile": "knowledge_gating.json",
+          "rules": [
+            "rule_menu_ink_only",
+            "rule_detail_by_source",
+            "rule_ink_needed"
+          ],
+          "simCheck": "PlayerApi::canDiscuss(fact)",
+          "allowedSources": [
+            "Lived",
+            "Told",
+            "Read",
+            "PublicRecord"
+          ],
+          "phrasing": "knowledge_gating.json sourcePhrasing: Lived speaks plainly, Told as hearsay, Read cites the record, PublicRecord cites the stone, paper or archive.",
+          "pencilOnly": "Never offered in the menu (rule_menu_ink_only). Choosing a sketch mid-dialogue gives a knowledge_gating.json deflection. Forcing it is a slip (rule_ink_needed, PlayerApi::actOnPastLife).",
+          "extra": "Only shared Lived facts of this life. Past-life memories can't be reminisced about; the player's longing to do so is the point."
+        }
+      },
+      "successChance": {
+        "base": 0.9,
+        "modifiers": [
+          "+0.1 if the shared fact's significance >= 0.5",
+          "-0.5 if the shared fact is a Feud or Breakup between them"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Weren't you there too? When {deed}?",
+            "I think you were at the same thing as me. The one where {deed}."
+          ],
+          "reply": [
+            "I was! Front row. Terrible seats.",
+            "Small town. Everyone was at everything."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "Remember when {deed}? Feels like a hundred years.",
+            "We were both there the day {deed}, weren't we?"
+          ],
+          "reply": [
+            "Like yesterday. And like a hundred years.",
+            "We were. I don't think we spoke. We should've."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "Remember when {deed}? I still laugh about it in the shower.",
+            "Do you think about that day? When {deed}?"
+          ],
+          "reply": [
+            "Every time I pass the bridge.",
+            "More than I'd ever admit to anybody but you."
+          ]
+        },
+        "close": {
+          "actor": [
+            "When {deed}, I thought, okay, this is my person.",
+            "We've been through a lot. Like when {deed}."
+          ],
+          "reply": [
+            "I thought the same thing. Different words. Ruder ones.",
+            "We have. And we're still here, mostly upright."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "Remember when {deed}? We weren't always like this.",
+            "Before everything, when {deed}. You remember."
+          ],
+          "reply": [
+            "I remember. That's the problem.",
+            "...I remember. I don't want to."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Remember when {deed}? Look at us now.",
+            "I still think about when {deed}."
+          ],
+          "reply": [
+            "Older. Worse knees. Same us.",
+            "So do I. Don't tell anyone, they'll think we're soft."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Remember when {deed}? Mom was so mad.",
+            "Tell me about when {deed} again. Your version."
+          ],
+          "reply": [
+            "Mad? She was proud. She just showed it with yelling.",
+            "My version has more yelling. Settle in."
+          ]
+        }
+      },
+      "failReply": [
+        "I don't remember it like that.",
+        "I'd rather not go back there.",
+        "That was a long time ago, {first}."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.06,
+          "dir": "both"
+        },
+        "familiarity": {
+          "value": 0.03,
+          "dir": "both"
+        },
+        "culture.memory": 0.0005
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.02
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Friendship",
+        "significance": 0.12,
+        "text": "{first} and {other_first} remembered old times together",
+        "effectOnMemory": "both memories of the shared fact gain strength (resist fading)"
+      },
+      "witnessRule": {
+        "who": "target_only",
+        "learnsAs": "Lived",
+        "gossipOnward": false
+      },
+      "simStatus": "needs_sim"
+    },
+    {
+      "id": "propose",
+      "label": "Propose",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "proposal",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 18,
+        "targetMinAge": 18,
+        "bands": [
+          "partner",
+          "close",
+          "friend",
+          "acquaintance",
+          "stranger",
+          "enemy"
+        ],
+        "blockedBands": [
+          "family"
+        ],
+        "conditions": [
+          "!actor.married",
+          "!target.married",
+          "romanticallyEligible(actor, target)"
+        ],
+        "maxAgeGapYears": 12
+      },
+      "successChance": {
+        "base": 0.15,
+        "modifiers": [
+          "+0.7 if band == partner and opinion(target->actor).romance >= romance.bondThreshold",
+          "+0.3 if band == close and romance >= romance.courtingThreshold",
+          "x0 if band in [stranger, enemy] (comedy fail)"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "This is going to sound crazy. Marry me.",
+            "I know we just met, but I've got a ring and a good feeling."
+          ],
+          "reply": [
+            "Sir. Ma'am. Whoever you are. This is the Big Dipper.",
+            "I'm going to need you to back up about six steps and a lifetime."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "I know we've only talked a few times, but... would you marry me?",
+            "This might be fast. Marry me?"
+          ],
+          "reply": [
+            "That's very sweet and also no.",
+            "Fast? It's never. You're proposing at never."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "We've been friends forever. What if it was forever forever?",
+            "Don't laugh. Will you marry me?"
+          ],
+          "reply": [
+            "I need to sit down. Not on the ring.",
+            "I'm not laughing. I'm crying a little. Ask me again tomorrow."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I don't want to wake up in a town without you in it. Marry me.",
+            "I bought a ring at the Big Dipper. It's terrible. Marry me anyway?"
+          ],
+          "reply": [
+            "Yes. Yes, obviously, you idiot, yes.",
+            "It IS terrible. Yes. I'm wearing it forever."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "I hate you. I can't stop thinking about you. Marry me.",
+            "We fight like we're married already. Let's make it legal."
+          ],
+          "reply": [
+            "Are you having a stroke?",
+            "...You're serious. You're actually serious."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Under the Iron Bridge, where everyone carves their names. Will you marry me?",
+            "I want to be on the same page of the town archive as you. Marry me."
+          ],
+          "reply": [
+            "Yes. Carve it. Carve it right now.",
+            "That's the strangest proposal in the history of the Falls. Yes."
+          ]
+        }
+      },
+      "failReply": [
+        "I can't. I'm sorry.",
+        "Not like this. Maybe not at all.",
+        "Ask me when you mean it.",
+        "Get up. People are staring."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.15,
+          "dir": "both"
+        },
+        "romance": {
+          "value": 0.07,
+          "dir": "both"
+        },
+        "culture.romance": 0.002,
+        "fact": {
+          "factKind": "Bond",
+          "significance": 0.5,
+          "text": "{first} and {other_first} got engaged"
+        }
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.08
+        },
+        "romance": {
+          "value": -0.1
+        },
+        "fact": {
+          "factKind": "Breakup",
+          "significance": 0.4,
+          "text": "{other_first} turned down {first}'s proposal"
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Bond",
+        "significance": 0.5,
+        "text": "{first} proposed to {other_first}",
+        "onFail": {
+          "factKind": "Breakup",
+          "significance": 0.4
+        }
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Lived",
+        "gossipOnward": true
+      },
+      "simStatus": "needs_sim",
+      "simNote": "Sim weds bonded couples at romance.weddingChancePerYear. Needs an engagement state that schedules the wedding (life_events adult_own_wedding)."
+    },
+    {
+      "id": "break_up",
+      "label": "Break up",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "proposal",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 18,
+        "targetMinAge": 18,
+        "bands": [
+          "partner"
+        ],
+        "conditions": [
+          "target == actor.partner or courtship(actor, target) exists"
+        ]
+      },
+      "successChance": {
+        "base": 1.0,
+        "modifiers": [
+          "always ends the bond; fail = ugly break-up (Feud fact 0.45, affinity both -0.25) when target affinity >= 0.5 and target.traits.kindness < 0.4"
+        ]
+      },
+      "lines": {
+        "partner": {
+          "actor": [
+            "I can't do this anymore. I'm sorry.",
+            "I think we both know. We've known since the flood."
+          ],
+          "reply": [
+            "You'll regret this. Maybe not soon. But you will.",
+            "Since the flood. Yeah. I'll get my records."
+          ]
+        }
+      },
+      "failReply": [
+        "No. You don't get to just leave.",
+        "Get out. Take the dog. No, leave the dog.",
+        "I hope the Falls freezes over on your head."
+      ],
+      "success": {
+        "romance": {
+          "value": -0.4,
+          "dir": "both"
+        },
+        "affinity": {
+          "value": -0.15
+        },
+        "fact": {
+          "factKind": "Breakup",
+          "significance": 0.55,
+          "text": "{first} and {other_first} split up"
+        },
+        "culture.romance": -0.002
+      },
+      "fail": {
+        "romance": {
+          "value": -0.2,
+          "dir": "both"
+        },
+        "affinity": {
+          "value": -0.1,
+          "dir": "both"
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Breakup",
+        "significance": 0.55,
+        "text": "{first} broke up with {other_first}",
+        "ledger": "counts toward soul ledger bondsBroken only if actor caused it to a third couple (not here)"
+      },
+      "witnessRule": {
+        "who": "household",
+        "learnsAs": "Lived",
+        "gossipOnward": true,
+        "note": "Both households learn at once; the town by next week."
+      },
+      "simStatus": "needs_sim",
+      "bandsNote": "Only the partner band applies (a courtship counts as partner). The verb is hidden for every other band.",
+      "simNote": "sys::breakBond exists internally; needs a PlayerApi verb. Not available against family, strangers or enemies who aren't partners."
+    },
+    {
+      "id": "ask_out",
+      "label": "Ask out",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "proposal",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 18,
+        "targetMinAge": 18,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner"
+        ],
+        "blockedBands": [
+          "family"
+        ],
+        "conditions": [
+          "romanticallyEligible(actor, target)"
+        ],
+        "maxAgeGapYears": 12
+      },
+      "successChance": {
+        "base": 0.4,
+        "modifiers": [
+          "+0.4 if opinion(target->actor).romance >= romance.courtingThreshold * 0.5",
+          "+0.2 * target.traits.romanticism",
+          "-0.5 if target.partner != none"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Double feature at the Rivoli Friday. You, me, a terrible movie. Yes?",
+            "I'd ask for your number, but I'd have to call it from the payphone."
+          ],
+          "reply": [
+            "I don't even know your name. ...Okay, it's {first}. Fine. Friday.",
+            "The payphone on Main? That's where drug dealers call people."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "Want to get dinner at Lucky's? An actual date, with the good booth.",
+            "I've got two tickets to the Pike Derby fish fry. One of them's yours."
+          ],
+          "reply": [
+            "The good booth? You're serious.",
+            "Only if I get the corner piece."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "Okay, I'm just going to say it. Go out with me. Like out-out.",
+            "We spend every Friday together anyway. What if it counted?"
+          ],
+          "reply": [
+            "Out-out. Wow. Yes. Out-out.",
+            "I've been counting for a while, actually."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I'm done pretending this is just friends. Dinner. Saturday. Real date.",
+            "Everyone already thinks we're dating. Let's stop disappointing them."
+          ],
+          "reply": [
+            "Finally. Took you long enough.",
+            "The booth at Lucky's will be devastated. Yes."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "One dinner. If we still hate each other after, we go back to normal.",
+            "Let's settle this like adults. Dinner. Neutral ground."
+          ],
+          "reply": [
+            "You're insane. ...What time?",
+            "Lucky's isn't neutral. Nothing in this town is neutral."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Date night. Rivoli. I'll steal the speaker if it's bad.",
+            "Let's go somewhere we haven't been. Which is nowhere. Let's go to the quarry and pretend."
+          ],
+          "reply": [
+            "You've stolen three already.",
+            "Pretend with me, then. Bring a blanket and the bad coffee."
+          ]
+        }
+      },
+      "failReply": [
+        "I'm flattered. But no.",
+        "I'm seeing someone, {first}.",
+        "Let's just stay friends, okay?"
+      ],
+      "success": {
+        "romance": {
+          "value": 0.07
+        },
+        "affinity": {
+          "value": 0.05
+        },
+        "fact": {
+          "factKind": "Bond",
+          "significance": 0.2,
+          "text": "{first} took {other_first} out"
+        }
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.03
+        },
+        "romance": {
+          "value": -0.03
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Bond",
+        "significance": 0.2,
+        "text": "{first} and {other_first} went on a date"
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Lived",
+        "gossipOnward": true
+      },
+      "simStatus": "needs_sim",
+      "simNote": "On success, starts or advances a courtship (World::courtships) as flirt does."
+    },
+    {
+      "id": "invite_home",
+      "label": "Invite home",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "proposal",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 18,
+        "targetMinAge": 18,
+        "bands": [
+          "acquaintance",
+          "friend",
+          "close",
+          "partner",
+          "stranger",
+          "enemy"
+        ],
+        "blockedBands": [
+          "family"
+        ],
+        "conditions": [
+          "romanticallyEligible(actor, target)",
+          "actor.household.home != none",
+          "opinion(target->actor).romance >= romance.courtingThreshold"
+        ],
+        "maxAgeGapYears": 12
+      },
+      "successChance": {
+        "base": 0.35,
+        "modifiers": [
+          "+0.5 if band in [close, partner] and romance >= romance.bondThreshold",
+          "-0.6 if target.partner != none and target.partner != actor"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Last call. Want to get out of here?",
+            "I live two blocks from here. Just saying."
+          ],
+          "reply": [
+            "...Yeah. Okay. Yeah.",
+            "Bold. I like bold. Lead the way."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "Want to come back to mine? I've got the whole Pikes season on tape.",
+            "It's late. My place is closer than yours."
+          ],
+          "reply": [
+            "The whole season? You romantic.",
+            "It is closer. That's just geography."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "Stay? Not to... I mean, stay. If you want.",
+            "Come back to mine. I'll make the terrible coffee."
+          ],
+          "reply": [
+            "I want.",
+            "Only if it's terrible. I've got standards."
+          ]
+        },
+        "close": {
+          "actor": [
+            "Come home with me.",
+            "Don't go home tonight."
+          ],
+          "reply": [
+            "I was hoping you'd ask.",
+            "I wasn't going to."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "This is a terrible idea. Come back to mine.",
+            "We could keep fighting. Or we could leave."
+          ],
+          "reply": [
+            "The worst idea. Get your coat.",
+            "...Fine. But this changes nothing."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Let's go home.",
+            "Kids are at Grandma's. Just saying."
+          ],
+          "reply": [
+            "Let's.",
+            "Then why are we still at the Undertow?"
+          ]
+        }
+      },
+      "failReply": [
+        "Not tonight.",
+        "I don't think that's a good idea, {first}.",
+        "I'm going to go home. My home. Alone. Goodnight."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.05,
+          "dir": "both"
+        },
+        "romance": {
+          "value": 0.07,
+          "dir": "both"
+        },
+        "fact": {
+          "factKind": "Bond",
+          "significance": 0.3,
+          "text": "{first} and {other_first} left together"
+        }
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.03
+        },
+        "romance": {
+          "value": -0.03
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Bond",
+        "significance": 0.3,
+        "text": "{first} and {other_first} left together",
+        "escalate": {
+          "ifEitherPartneredToSomeoneElse": {
+            "factKind": "Bond",
+            "significance": 0.7,
+            "text": "{first} and {other_first} were seen leaving together",
+            "culture.trust": -0.002
+          }
+        }
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Lived",
+        "gossipOnward": true
+      },
+      "simStatus": "needs_sim",
+      "presentation": [
+        "Success fades to black at the door. Next shot: morning, outside the house. Nothing in between is shown or described.",
+        "If both are fertile and either wants a child, the sim's weekly conception roll applies; the only on-screen result is a later pregnancy announcement."
+      ],
+      "simNote": "Maps to PlayerAgent::wantsChild plus a courtship push; the sim already rolls conception weekly for bonded couples."
+    },
+    {
+      "id": "threaten",
+      "label": "Threaten",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "proposal",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 10,
+        "targetMinAge": 6,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ]
+      },
+      "successChance": {
+        "base": 0.55,
+        "modifiers": [
+          "success = target backs down: + (actor.ambition - target.ambition) * 0.3",
+          "-0.3 if target has more household members present"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Stay off my street.",
+            "You don't know who you're dealing with."
+          ],
+          "reply": [
+            "Your street? Who are you?",
+            "A guy in a Pikes jacket, apparently."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "Say one more word about my family and you'll be fishing from the bottom of the river.",
+            "I know where you park."
+          ],
+          "reply": [
+            "Okay, okay. Easy.",
+            "Everyone knows where I park. There are four spaces."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "If you tell anyone, we're done. I mean it.",
+            "Don't make me choose between you and the truth."
+          ],
+          "reply": [
+            "You're scaring me a little.",
+            "You've never talked to me like this."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I'd forgive you almost anything. Not this. Don't test me.",
+            "If you hurt them, I'll never speak to you again."
+          ],
+          "reply": [
+            "I believe you. I hate that I believe you.",
+            "I won't. I swear on the Falls."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "Next time, I won't just talk.",
+            "You've got one week to make this right, or the whole town hears what you did."
+          ],
+          "reply": [
+            "Try it. See what happens.",
+            "And then what? You've got secrets too."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "Lie to me again and you'll be sleeping at the Undertow.",
+            "Don't you ever do that to me again."
+          ],
+          "reply": [
+            "Fine. I hear you.",
+            "...I won't. I promise."
+          ]
+        },
+        "family": {
+          "actor": [
+            "Touch my stuff again and I tell Mom about the car.",
+            "Do that again and you're out of the will."
+          ],
+          "reply": [
+            "You wouldn't.",
+            "You don't HAVE a will."
+          ]
+        }
+      },
+      "failReply": [
+        "Go ahead. I'm not scared of you.",
+        "Is that supposed to scare me?",
+        "Say that again in front of my brother."
+      ],
+      "success": {
+        "affinity": {
+          "value": -0.12
+        },
+        "culture.fear": 0.002,
+        "fact": {
+          "factKind": "Feud",
+          "significance": 0.45,
+          "text": "{first} threatened {other_first}"
+        }
+      },
+      "fail": {
+        "affinity": {
+          "value": -0.15,
+          "dir": "both"
+        },
+        "fact": {
+          "factKind": "Feud",
+          "significance": 0.45,
+          "text": "{other_first} stood up to {first}'s threats"
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Feud",
+        "significance": 0.45,
+        "text": "{first} threatened {other_first}"
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Lived",
+        "gossipOnward": true,
+        "note": "Raises the town's fear culture a little per threat witnessed."
+      },
+      "simStatus": "needs_sim",
+      "note": "No violence follows from this verb. It writes a Feud fact and moves fear culture."
+    },
+    {
+      "id": "forgive",
+      "label": "Forgive",
+      "simVerb": "needs_sim",
+      "costsAction": true,
+      "status": "proposal",
+      "tokenRoles": {
+        "first": "actor",
+        "name": "actor",
+        "other_first": "target",
+        "other": "target",
+        "he_she": "actor"
+      },
+      "requirements": {
+        "actorMinAge": 4,
+        "targetMinAge": 4,
+        "bands": [
+          "stranger",
+          "acquaintance",
+          "friend",
+          "close",
+          "enemy",
+          "partner",
+          "family"
+        ],
+        "conditions": [
+          "actor holds a negative fact caused by target (Insult, Sabotage, Feud, Breakup)"
+        ]
+      },
+      "successChance": {
+        "base": 0.8,
+        "modifiers": [
+          "fail = forgiveness given but rejected: actor still sheds the grudge",
+          "-0.4 if target.traits.kindness < 0.3 and band == enemy"
+        ]
+      },
+      "lines": {
+        "stranger": {
+          "actor": [
+            "Whatever it was, it's done. I forgive you.",
+            "Let's call it even."
+          ],
+          "reply": [
+            "...Thanks? I didn't think you remembered.",
+            "Even. Sure."
+          ]
+        },
+        "acquaintance": {
+          "actor": [
+            "I've decided to stop being mad about the thing.",
+            "Life's short. I forgive you."
+          ],
+          "reply": [
+            "Really? Just like that?",
+            "That's big of you. Bigger than me."
+          ]
+        },
+        "friend": {
+          "actor": [
+            "I forgive you. I mean it. Let's go get a coffee.",
+            "I was hurt. I'm done being hurt. Okay?"
+          ],
+          "reply": [
+            "I don't deserve that. I'll take it anyway.",
+            "Okay. Thank you. Coffee's on me for a year."
+          ]
+        },
+        "close": {
+          "actor": [
+            "I forgive you. I already did, months ago. I just never said.",
+            "Come here. It's over. I forgive you."
+          ],
+          "reply": [
+            "Months? I've been miserable for months!",
+            "I'm sorry. I'm so sorry. Thank you."
+          ]
+        },
+        "enemy": {
+          "actor": [
+            "I forgive you. Not for you. For me.",
+            "Your grandfather and mine started this. Let's end it."
+          ],
+          "reply": [
+            "I don't need your forgiveness.",
+            "...Okay. Okay. I'd like that."
+          ]
+        },
+        "partner": {
+          "actor": [
+            "I forgive you. Let's not do it again.",
+            "I'm not going anywhere. I forgive you."
+          ],
+          "reply": [
+            "Never again. I swear on the Falls.",
+            "I don't know why you stay. I'm glad."
+          ]
+        },
+        "family": {
+          "actor": [
+            "You're my family. I forgive you. Pass the potatoes.",
+            "Dad. I forgive you. For all of it."
+          ],
+          "reply": [
+            "Potatoes. And thank you.",
+            "I've waited a long time to hear that."
+          ]
+        }
+      },
+      "failReply": [
+        "I didn't ask for that.",
+        "Keep it. I'm not sorry.",
+        "You don't get to be the bigger person."
+      ],
+      "success": {
+        "affinity": {
+          "value": 0.15,
+          "dir": "both"
+        },
+        "culture.trust": 0.001,
+        "fact": {
+          "factKind": "Friendship",
+          "significance": 0.3,
+          "text": "{first} forgave {other_first}"
+        }
+      },
+      "fail": {
+        "affinity": {
+          "value": 0.03
+        }
+      },
+      "memoryWritten": {
+        "factKind": "Friendship",
+        "significance": 0.3,
+        "text": "{first} forgave {other_first}",
+        "effectOnMemory": "actor's memory of the forgiven fact loses strength (fades faster); a Feud fact between them is marked ended"
+      },
+      "witnessRule": {
+        "who": "everyone_present",
+        "learnsAs": "Lived",
+        "gossipOnward": true
+      },
+      "simStatus": "needs_sim"
+    }
+  ],
+  "freeWill": {
+    "notes": "Which verbs an idle character picks. Applies to NPCs in the game layer and to the player's own character when the player is idle (bible: free will, player can always override). The sim's own weekly social pass (social.interactionsPerWeek) still runs underneath.",
+    "formula": "weight = max(0, base + sum over traits of coef * (trait - 0.5) * 2), then multiplied by bandBias for the target's band; pick with World::rng.",
+    "playerIdleExcluded": [
+      "propose",
+      "break_up",
+      "invite_home",
+      "sabotage",
+      "spread_rumor",
+      "threaten",
+      "confide",
+      "tell_fact"
+    ],
+    "playerIdleExcludedNote": "Life-changing or knowledge-gated verbs are never chosen for the player.",
+    "verbs": [
+      {
+        "verb": "talk",
+        "base": 1.0,
+        "traits": {
+          "sociability": 0.6
+        },
+        "bandBias": {
+          "friend": 1.5,
+          "family": 1.3,
+          "stranger": 0.5,
+          "enemy": 0.2
+        }
+      },
+      {
+        "verb": "joke",
+        "base": 0.5,
+        "traits": {
+          "sociability": 0.5,
+          "kindness": 0.2
+        },
+        "bandBias": {
+          "friend": 1.5,
+          "close": 1.5,
+          "enemy": 0.3
+        }
+      },
+      {
+        "verb": "befriend",
+        "base": 0.4,
+        "traits": {
+          "sociability": 0.5,
+          "kindness": 0.3
+        },
+        "bandBias": {
+          "acquaintance": 1.5,
+          "stranger": 1.0,
+          "enemy": 0.2
+        }
+      },
+      {
+        "verb": "comfort",
+        "base": 0.2,
+        "traits": {
+          "kindness": 0.8,
+          "sociability": 0.2
+        },
+        "bandBias": {
+          "close": 2.0,
+          "family": 2.0,
+          "partner": 2.0
+        },
+        "condition": "target had a sad fact in the last 30 days"
+      },
+      {
+        "verb": "apologize",
+        "base": 0.15,
+        "traits": {
+          "kindness": 0.6,
+          "ambition": -0.2
+        },
+        "bandBias": {
+          "friend": 1.5,
+          "close": 2.0,
+          "partner": 2.0
+        },
+        "condition": "holds a fact where actor wronged target"
+      },
+      {
+        "verb": "forgive",
+        "base": 0.1,
+        "traits": {
+          "kindness": 0.7,
+          "ambition": -0.1
+        },
+        "bandBias": {
+          "family": 2.0,
+          "close": 1.5,
+          "enemy": 0.5
+        }
+      },
+      {
+        "verb": "reminisce",
+        "base": 0.3,
+        "traits": {
+          "sociability": 0.3,
+          "kindness": 0.2
+        },
+        "bandBias": {
+          "close": 2.0,
+          "partner": 1.5,
+          "family": 1.5
+        },
+        "condition": "shared Lived fact; weight x2 for Elder actors"
+      },
+      {
+        "verb": "ask_about_past",
+        "base": 0.2,
+        "traits": {
+          "intelligence": 0.4,
+          "sociability": 0.2
+        },
+        "bandBias": {
+          "family": 2.0
+        },
+        "condition": "weight x2 for Child actors talking to Elder targets"
+      },
+      {
+        "verb": "gossip",
+        "base": 0.4,
+        "traits": {
+          "sociability": 0.7,
+          "kindness": -0.3
+        },
+        "bandBias": {
+          "friend": 1.5,
+          "close": 1.2
+        },
+        "condition": "holds a fact >= knowledge.gossipMinSignificance about a third person"
+      },
+      {
+        "verb": "introduce",
+        "base": 0.15,
+        "traits": {
+          "sociability": 0.6,
+          "romanticism": 0.2
+        },
+        "bandBias": {
+          "friend": 1.5
+        }
+      },
+      {
+        "verb": "flirt",
+        "base": 0.3,
+        "traits": {
+          "romanticism": 0.8,
+          "sociability": 0.2
+        },
+        "bandBias": {
+          "acquaintance": 1.2,
+          "friend": 1.5,
+          "partner": 2.0,
+          "family": 0.0
+        },
+        "condition": "romanticallyEligible"
+      },
+      {
+        "verb": "ask_out",
+        "base": 0.1,
+        "traits": {
+          "romanticism": 0.7,
+          "ambition": 0.1
+        },
+        "bandBias": {
+          "friend": 1.5,
+          "close": 2.0,
+          "family": 0.0
+        },
+        "condition": "romance >= romance.courtingThreshold * 0.5; NPC only"
+      },
+      {
+        "verb": "propose",
+        "base": 0.02,
+        "traits": {
+          "romanticism": 0.5,
+          "familyDesire": 0.4
+        },
+        "bandBias": {
+          "partner": 1.0
+        },
+        "condition": "NPC only; romance >= romance.bondThreshold"
+      },
+      {
+        "verb": "invite_home",
+        "base": 0.05,
+        "traits": {
+          "romanticism": 0.6
+        },
+        "bandBias": {
+          "partner": 2.0,
+          "close": 1.0,
+          "family": 0.0
+        },
+        "condition": "NPC only; outcome only"
+      },
+      {
+        "verb": "argue",
+        "base": 0.2,
+        "traits": {
+          "kindness": -0.5,
+          "ambition": 0.3
+        },
+        "bandBias": {
+          "family": 1.5,
+          "partner": 1.3,
+          "enemy": 2.0
+        },
+        "condition": "mirrors social.argumentBaseChance"
+      },
+      {
+        "verb": "insult",
+        "base": 0.08,
+        "traits": {
+          "kindness": -0.8,
+          "sociability": 0.1
+        },
+        "bandBias": {
+          "enemy": 3.0,
+          "stranger": 0.5
+        }
+      },
+      {
+        "verb": "threaten",
+        "base": 0.02,
+        "traits": {
+          "kindness": -0.6,
+          "ambition": 0.4
+        },
+        "bandBias": {
+          "enemy": 3.0
+        },
+        "condition": "NPC only"
+      },
+      {
+        "verb": "spread_rumor",
+        "base": 0.03,
+        "traits": {
+          "kindness": -0.7,
+          "sociability": 0.4,
+          "ambition": 0.2
+        },
+        "bandBias": {
+          "friend": 1.2
+        },
+        "condition": "NPC only; subject is someone the actor dislikes"
+      },
+      {
+        "verb": "sabotage",
+        "base": 0.01,
+        "traits": {
+          "kindness": -0.6,
+          "romanticism": 0.3
+        },
+        "bandBias": {
+          "friend": 1.0
+        },
+        "condition": "NPC only; actor has romance >= romance.courtingThreshold toward one of the couple (jealousy)"
+      },
+      {
+        "verb": "break_up",
+        "base": 0.0,
+        "traits": {},
+        "bandBias": {},
+        "condition": "NPCs break up via the sim's romance.breakupChancePerYear; never chosen by free will"
+      },
+      {
+        "verb": "confide",
+        "base": 0.05,
+        "traits": {
+          "kindness": 0.3,
+          "sociability": 0.3
+        },
+        "bandBias": {
+          "close": 3.0,
+          "partner": 2.0
+        },
+        "condition": "NPC only"
+      },
+      {
+        "verb": "tell_fact",
+        "base": 0.1,
+        "traits": {
+          "sociability": 0.4,
+          "intelligence": 0.2
+        },
+        "bandBias": {
+          "family": 1.5
+        },
+        "condition": "NPC only; the sim's gossip pass already covers most of this"
+      }
+    ],
+    "traitSummary": {
+      "sociability": "talk, joke, befriend, gossip, introduce: high-sociability people fill the room and spread news",
+      "kindness": "comfort, apologize, forgive (high); insult, threaten, spread_rumor, sabotage, argue (low)",
+      "romanticism": "flirt, ask_out, invite_home, propose; with low kindness, jealous sabotage",
+      "ambition": "argue, threaten, spread_rumor: people who want to win; lowers apologize and forgive"
+    }
+  }
+}

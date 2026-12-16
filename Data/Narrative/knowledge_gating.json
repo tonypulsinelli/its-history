@@ -1,0 +1,449 @@
+{
+  "schema": "its-history/narrative/knowledge_gating@1",
+  "credit": "Apoth/TP",
+  "notes": "The player keeps every memory; the character keeps none. Ink = a fact the current character holds (Person::knowledge, any KnowledgeSource). Pencil = only in Soul::pastLifeFacts. PlayerApi::canDiscuss is the gate; tellFact refuses pencil; actOnPastLife spends pencil as a slip. Subject tokens refer to the topic's person; {player} is the current incarnation. Topic category is derived from FactKind plus the fact's actors and location (needs_sim: a category field or a lookup table on Fact).",
+  "topicCategories": [
+    {
+      "id": "topic_person",
+      "label": "Person",
+      "simMapping": "Any fact whose actors include a person; the topic is the person. Birth, Death, Bond, Breakup, Wedding, Friendship, Feud, MovedIn, MovedOut.",
+      "examples": ["who {name} married", "that {first} is dead", "that {first} and {other_first} hate each other"],
+      "notebookPencil": "A face you can almost see. {first}?",
+      "notebookInk": "{name}. {deed}."
+    },
+    {
+      "id": "topic_place",
+      "label": "Place",
+      "simMapping": "Building and Town facts, and any building in Building::pastOwners of a past self.",
+      "examples": ["who used to live at {house}", "that {place} once closed", "the back door of {house} sticks"],
+      "notebookPencil": "A hallway. Green carpet. Which house?",
+      "notebookInk": "{house}: {deed}."
+    },
+    {
+      "id": "topic_event",
+      "label": "Event",
+      "simMapping": "Facts with significance >= 0.5 not centred on one person: weddings seen, funerals, Town facts, the newspaper year.",
+      "examples": ["the flood", "the night of the {surname} wedding", "the year {place} shut"],
+      "notebookPencil": "Something happened by the river. Everyone was there.",
+      "notebookInk": "{deed}, in {year}."
+    },
+    {
+      "id": "topic_secret",
+      "label": "Secret",
+      "simMapping": "Facts known to few holders (needs_sim: holder count) or authored only in Diary/DeadLetter records: Sabotage, Conception before Wedding, hidden fortune.",
+      "examples": ["who really did it", "the money under the floor", "who {child}'s father is"],
+      "notebookPencil": "You know something about {other_first}. You can't hold it.",
+      "notebookInk": "{deed}. Nobody else knows. Probably."
+    },
+    {
+      "id": "topic_skill",
+      "label": "Skill",
+      "simMapping": "needs_sim: skills are not facts yet. Proposed as per-soul skill echoes that speed relearning but cannot be claimed.",
+      "examples": ["how to fix the Pike radio", "the shortcut over the quarry", "how to play the Undertow pool table's lean"],
+      "notebookPencil": "Your hands know this. You don't.",
+      "notebookInk": "Learned at {job}."
+    },
+    {
+      "id": "topic_object_location",
+      "label": "Object location",
+      "simMapping": "needs_sim: hidden-object facts (buried, hidden, keys, safe codes). The fact names a building or landmark.",
+      "examples": ["the key under the third step", "the coffee can in the pantry", "what's buried behind {house}"],
+      "notebookPencil": "Under something. Left of something. Cold.",
+      "notebookInk": "At {house}, {deed}."
+    }
+  ],
+  "sourcePhrasing": {
+    "notes": "How the character frames an ink topic in dialogue, by KnowledgeSource. The game prefixes the topic line with one of these. Read cites the record; PublicRecord cites the public thing.",
+    "Lived": [
+      { "id": "src_lived_1", "text": "I was there. {name} {deed}." },
+      { "id": "src_lived_2", "text": "I saw it myself. {first} {deed}." },
+      { "id": "src_lived_3", "text": "{first}? I know {him_her}. {He_She} {deed}." },
+      { "id": "src_lived_4", "text": "You don't have to tell me. I remember when {first} {deed}." }
+    ],
+    "Told": [
+      { "id": "src_told_1", "text": "I heard that {name} {deed}." },
+      { "id": "src_told_2", "text": "{teller} told me {first} {deed}. Don't know if it's true." },
+      { "id": "src_told_3", "text": "The way my family tells it, {first} {deed}." },
+      { "id": "src_told_4", "text": "Somebody at Lucky's said {name} {deed}. So, take that how you like." }
+    ],
+    "Read": [
+      { "id": "src_read_1", "text": "I read it in {author}'s diary. {name} {deed}." },
+      { "id": "src_read_2", "text": "It was in a letter I found. {first} {deed}. In {his_her} own words, or close." },
+      { "id": "src_read_3", "text": "There's a diary at {house}. It says {first} {deed}." },
+      { "id": "src_read_4", "text": "I've got it in writing: {name} {deed}." }
+    ],
+    "PublicRecord": [
+      { "id": "src_public_1", "text": "Says on the stone {name} died in {died}." },
+      { "id": "src_public_2", "text": "The Courier ran it. {name} {deed}." },
+      { "id": "src_public_3", "text": "It's in the archive. Town Hall has {first} {surname} down as born {born}." },
+      { "id": "src_public_4", "text": "The deed's on file. {house} went to {name}." },
+      { "id": "src_public_5", "text": "Marriage register says {name} married {other}. So that's settled." }
+    ],
+    "citeByRecordKind": {
+      "BirthRecord": "the birth register at Town Hall",
+      "DeathRecord": "the death register",
+      "MarriageRecord": "the marriage register",
+      "Deed": "the deed on file",
+      "Newspaper": "the Courier's bound volume",
+      "Diary": "{author}'s diary",
+      "Letter": "a letter {author} wrote",
+      "DeadLetter": "a letter the archive gave me",
+      "Headstone": "the stone up on the bluff"
+    }
+  },
+  "inkPencilRules": [
+    { "id": "rule_menu_ink_only", "rule": "A topic appears in dialogue only if the character holds it from a this-life source (PlayerApi::canDiscuss). Pencil topics never appear as options.", "simStatus": "implemented" },
+    { "id": "rule_pencil_visible", "rule": "Pencil topics show in the Notebook as faint sketches: readable by the player, unusable by the character. Hovering one shows how it could be inked (relearningRoutes).", "simStatus": "implemented" },
+    { "id": "rule_source_upgrade", "rule": "A topic keeps the strongest source it has been learned by: Lived > Read > PublicRecord > Told. Hearsay can be confirmed later and the line changes to match.", "simStatus": "needs_sim" },
+    { "id": "rule_detail_by_source", "rule": "A topic inked by Told carries only the facts in the teller's Memory, so a faded story inks a vaguer topic than the record would.", "simStatus": "implemented" },
+    { "id": "rule_illegible", "rule": "A record below knowledge.recordLegibleBelowCondition inks nothing. Show the illegible lines instead.", "simStatus": "implemented" },
+    { "id": "rule_private_papers", "rule": "Diaries and letters in a house can be read only by its residents, or by anyone once it stands empty.", "simStatus": "implemented" },
+    { "id": "rule_heard_of_first", "rule": "hearStory(teller, subject) needs the subject inked first; hearStoryFrom(teller) is how a new life first meets a past self.", "simStatus": "implemented" },
+    { "id": "rule_instinct_ok", "rule": "Instinct actions use pencil knowledge without speech and without claiming knowledge. They are never slips unless a witness sees the result and the result proves knowledge.", "simStatus": "needs_sim" },
+    { "id": "rule_ink_needed", "rule": "Speech acts and claims (accuse, name, correct, claim) need ink. Forcing them with pencil calls actOnPastLife: a slip.", "simStatus": "implemented" },
+    { "id": "rule_dead_letter", "rule": "A delivered dead letter inks every fact in it as Read. This is the one sanctioned way to carry knowledge across a death.", "simStatus": "implemented" }
+  ],
+  "deflections": {
+    "notes": "When the player tries to steer the character toward a pencil topic (selects a sketch in the Notebook during dialogue), the character loses the thread and says something adjacent. No uncanny gain. Tokens refer to the pencil topic's subject only where the character could plausibly say them (e.g. a surname on a mailbox).",
+    "generic": [
+      { "id": "deflect_generic_1", "text": "I was going to say something. It's gone. Anyway, how's your mother?" },
+      { "id": "deflect_generic_2", "text": "Sorry, I had a thought and it walked right out the door." },
+      { "id": "deflect_generic_3", "text": "Do you ever get a word stuck on your tongue? Like a seed. Never mind." },
+      { "id": "deflect_generic_4", "text": "...You know what, forget it. Did it rain at your place last night?" }
+    ],
+    "byCategory": {
+      "topic_person": [
+        { "id": "deflect_person_1", "text": "Didn't there used to be... no. I'm thinking of someone off the TV." },
+        { "id": "deflect_person_2", "text": "You ever meet anybody who felt like you already knew them? Weird. Anyway." },
+        { "id": "deflect_person_3", "text": "Whatever happened to the people who... never mind, I don't even know who I mean." }
+      ],
+      "topic_place": [
+        { "id": "deflect_place_1", "text": "That house on the corner, does it still have... I don't know what I was going to say. A porch. They all have porches." },
+        { "id": "deflect_place_2", "text": "Is there a green carpet somewhere in this town? No reason." },
+        { "id": "deflect_place_3", "text": "I always liked that street. Don't ask me why. I've barely been down it." }
+      ],
+      "topic_event": [
+        { "id": "deflect_event_1", "text": "Was there a flood here once? Everybody's town has a flood story. I'm sure ours does." },
+        { "id": "deflect_event_2", "text": "Something big happened by the river once, right? Or I dreamed it. I dream about the river." }
+      ],
+      "topic_secret": [
+        { "id": "deflect_secret_1", "text": "I feel like I should tell you something about... no. It's nothing. It's definitely nothing." },
+        { "id": "deflect_secret_2", "text": "You trust everybody in this town? Just asking. Just making conversation." },
+        { "id": "deflect_secret_3", "text": "Some people aren't what they say they are. That's true everywhere, though. Isn't it." }
+      ],
+      "topic_skill": [
+        { "id": "deflect_skill_1", "text": "I bet I could fix that. I've never fixed anything. Forget I said that." },
+        { "id": "deflect_skill_2", "text": "My hands want to do something and my head won't tell them what." }
+      ],
+      "topic_object_location": [
+        { "id": "deflect_object_1", "text": "Do people still hide keys under steps around here? Asking for a friend. The friend is a burglar. Joking." },
+        { "id": "deflect_object_2", "text": "Have you ever lost something you never had? That's a song, maybe." }
+      ]
+    }
+  },
+  "instinctActions": {
+    "notes": "Allowed on player knowledge alone because they look like luck or instinct. No speech, no claim. Witness reactions are mild flavor (no uncanny) unless the result proves knowledge in front of someone, then it becomes a slip per slips.whatCounts.",
+    "items": [
+      {
+        "id": "instinct_dig",
+        "action": "Dig where you buried something",
+        "simStatus": "needs_sim",
+        "flavor": ["{player} picks a spot that looks like every other spot, and digs.", "No reason to dig here. {player} digs here."],
+        "witnessLines": ["Treasure hunting? Good luck, kid.", "You're going to ruin that lawn, and for what."]
+      },
+      {
+        "id": "instinct_walk_old_house",
+        "action": "Walk to a house you once owned",
+        "simStatus": "needs_sim",
+        "flavor": ["{player}'s feet know the way to {house} before {player} does.", "{player} ends up on the porch of {house} without deciding to."],
+        "witnessLines": ["Can I help you? You look lost.", "You lost, hon? You look like you're waiting for someone to open the door."]
+      },
+      {
+        "id": "instinct_avoid",
+        "action": "Avoid someone who wronged you",
+        "simStatus": "needs_sim",
+        "flavor": ["{player} crosses the street when {other_first} comes out of the Big Dipper, and can't say why.", "{player} doesn't take the drink {other_first} offers."],
+        "witnessLines": ["What's {other_first} ever done to you?", "Kid doesn't like you. Kids have instincts."]
+      },
+      {
+        "id": "instinct_visit_grave",
+        "action": "Visit a past self's grave without knowing the name",
+        "simStatus": "implemented",
+        "flavor": ["{player} wanders the bluff, and stops at one stone among hundreds.", "{player} has never been up here. {player} goes straight to the third row."],
+        "witnessLines": ["You know them? No? Well. Someone should visit."]
+      },
+      {
+        "id": "instinct_light_switch",
+        "action": "Find a light switch, a loose step, a stuck door in a house you once lived in",
+        "simStatus": "needs_sim",
+        "flavor": ["In the dark, {player}'s hand finds the switch on the first try.", "{player} steps over the creaky third stair without thinking."],
+        "witnessLines": ["Most people trip on that.", "Huh. Been here before?"]
+      },
+      {
+        "id": "instinct_hum",
+        "action": "Hum a song a past self loved",
+        "simStatus": "needs_sim",
+        "flavor": ["{player} hums something with no name.", "There's a tune stuck in {player}'s head that isn't on any station."],
+        "witnessLines": ["Where'd you learn that? My dad used to hum that.", "That's an old one."]
+      },
+      {
+        "id": "instinct_feel",
+        "action": "Warm to someone a past self loved",
+        "simStatus": "needs_sim",
+        "flavor": ["{player} likes {other_first} on sight. Liking somebody isn't a crime.", "{player} sits next to {other_first}, the way you sit next to family."],
+        "witnessLines": ["You two get on like you've known each other years.", "Funny. {other_first} doesn't take to just anybody."]
+      }
+    ]
+  },
+  "inkActions": {
+    "notes": "Need ink. With pencil only, the option is hidden, unless the player forces it through the Notebook's 'act anyway' (actOnPastLife), which is a slip.",
+    "items": [
+      { "id": "ink_accuse", "action": "Accuse someone of a past wrong", "needs": "the Sabotage, Feud or violence fact inked", "forcedSlip": "Nobody saw it. How would you know?" },
+      { "id": "ink_name_secret", "action": "Name a past-life secret aloud", "needs": "the secret's fact inked", "forcedSlip": "Who told you that? Nobody knows that. Nobody alive." },
+      { "id": "ink_claim_inheritance", "action": "Claim an inheritance or property", "needs": "the will or Deed record read, or a causal loop inheritance", "simStatus": "needs_sim", "forcedSlip": "Says who? You're a child. Go home." },
+      { "id": "ink_safe_code", "action": "Open a lock or safe with a code nobody told you", "needs": "the object_location fact inked", "simStatus": "needs_sim", "forcedSlip": "...How did you do that? That's my father's safe." },
+      { "id": "ink_pet_name", "action": "Call someone by a name only a past self used", "needs": "the person's Bond or Wedding fact inked", "forcedSlip": "Only one person ever called me that." },
+      { "id": "ink_correct_story", "action": "Correct a wrong story about a past self", "needs": "the facts in question inked (records, stone, paper)", "forcedSlip": "Oh, and you were there, were you? You weren't born." },
+      { "id": "ink_ask_by_name", "action": "Ask someone about a past self by name (hearStory)", "needs": "any fact naming the subject inked", "forcedSlip": "Where'd you hear that name? Nobody's said it in years." }
+    ]
+  },
+  "relearningRoutes": {
+    "notes": "How each topic category becomes ink this life. 'who' are people, 'what' are records or places. Sim verbs in brackets.",
+    "topic_person": {
+      "who": ["anyone whose Memory of the person has hops 0 or 1 [hearStoryFrom, then hearStory]", "the person, if alive [talk]", "the archivist, by surname [readRecord]"],
+      "what": ["BirthRecord, DeathRecord, MarriageRecord", "Headstone [visitHeadstone]", "Courier year-in-review", "Diary or Letter naming them"]
+    },
+    "topic_place": {
+      "who": ["current residents (they know who lived there before)", "elders on that street", "the archivist (Deed)"],
+      "what": ["Deed", "houseTraces found inside", "Courier Building items", "the building's own decay line, seen in person"]
+    },
+    "topic_event": {
+      "who": ["anyone who lived it, or their children", "the Undertow regulars", "a parent at bedtime"],
+      "what": ["Courier year-in-review", "Diary entries dated that year", "plaques and headstones from that year"]
+    },
+    "topic_secret": {
+      "who": ["only the few who hold it, and only at high affinity (needs_sim: confide)", "an Elder near death (needs_sim: deathbed confession)"],
+      "what": ["Diary under a floorboard", "an unsent Letter", "a Dead Letter you wrote yourself", "the Kettle ledger, if it is ever found"]
+    },
+    "topic_skill": {
+      "who": ["a teacher or employer at {job}", "a parent"],
+      "what": ["practice: skill echoes learn faster (needs_sim)", "a manual left in a house"]
+    },
+    "topic_object_location": {
+      "who": ["whoever saw it hidden", "a descendant who inherited the story"],
+      "what": ["a Diary or Dead Letter that says where", "digging up the object makes it Lived"]
+    }
+  },
+  "slips": {
+    "notes": "A slip = actOnPastLife(fact, witnesses): pencil knowledge used in a way someone can see proves knowledge. Each witness adds knowledge.slipWitnessSuspicion (0.15) to Person::uncanny; kind witnesses (kindness > 0.6) warm slightly, others cool. A Slip fact (significance 0.5) can be gossiped and printed.",
+    "whatCounts": [
+      "Using a pencil fact through speech or a claim (inkActions forced).",
+      "An instinct action whose result proves knowledge in front of a witness: digging up the box while someone watches, opening the safe.",
+      "Naming a dead person's private nickname, recipe, or song to someone who knew them."
+    ],
+    "notSlips": [
+      "Instinct actions with no witness, or whose result proves nothing.",
+      "Anything said with ink, even if it's an odd thing to know.",
+      "Deflections. The character lost the thread; that is just being a person.",
+      "Liking or disliking someone on sight."
+    ],
+    "witnessReactions": {
+      "kind": [
+        { "id": "slip_react_kind_1", "text": "Well, aren't you a funny one. Who told you that, hm?" },
+        { "id": "slip_react_kind_2", "text": "My mother used to say some children come in already knowing things. I never believed her. Huh." },
+        { "id": "slip_react_kind_3", "text": "That's a good guess. That's a very good guess." }
+      ],
+      "unkind": [
+        { "id": "slip_react_unkind_1", "text": "Who've you been talking to? Who put you up to this?" },
+        { "id": "slip_react_unkind_2", "text": "Don't do that. Don't you ever do that again." },
+        { "id": "slip_react_unkind_3", "text": "You've been snooping. That's what this is. Snooping." }
+      ],
+      "kinOfPastSelf": [
+        { "id": "slip_react_kin_1", "text": "Only {first} ever knew that. {first}'s been gone a long time." },
+        { "id": "slip_react_kin_2", "text": "Say that again. No. Don't. Please don't." },
+        { "id": "slip_react_kin_3", "text": "You sound like {relation}. You can't. But you do." }
+      ],
+      "child": [
+        { "id": "slip_react_child_1", "text": "How'd you know that? Do it again! Do another one!" },
+        { "id": "slip_react_child_2", "text": "You're like a witch. A good one. Maybe." }
+      ],
+      "elder": [
+        { "id": "slip_react_elder_1", "text": "Nana Bell said this would happen. I laughed at her too." },
+        { "id": "slip_react_elder_2", "text": "I'm too old to be scared of you. Sit down. Tell me who you were." }
+      ]
+    },
+    "uncannyTiers": {
+      "notes": "By Person::uncanny. NPC reaction style per NPC: wary if kindness < 0.4 or the NPC was wronged by a past self; charmed if kindness > 0.6 or romanticism > 0.6; investigating if intelligence > 0.65 or a Quill, Kettle or Thorne (needs_sim: style pick). Old Soul achievement at 1.0 is implemented.",
+      "tiers": [
+        {
+          "id": "uncanny_tier_none",
+          "min": 0.0, "max": 0.15,
+          "title": "Ordinary",
+          "reactions": {
+            "wary": ["Morning."],
+            "charmed": ["Hi there, sweetheart."],
+            "investigating": ["Haven't seen you around much."]
+          }
+        },
+        {
+          "id": "uncanny_tier_lucky",
+          "min": 0.15, "max": 0.35,
+          "title": "Lucky guesser",
+          "reactions": {
+            "wary": ["You and your guesses. Guess somewhere else.", "Heard about you. Lucky, are you?"],
+            "charmed": ["There's my little fortune teller!", "Guess what I had for breakfast. Go on."],
+            "investigating": ["That thing you knew. Who told you?", "Funny how you knew about that."]
+          }
+        },
+        {
+          "id": "uncanny_tier_strange",
+          "min": 0.35, "max": 0.6,
+          "title": "The strange one",
+          "reactions": {
+            "wary": ["Keep your kid away from mine.", "There goes the {surname} one. Don't look at it."],
+            "charmed": ["Some people are just born wise. You're one of them.", "You've got an old face behind that face, you know that?"],
+            "investigating": ["I've been asking around about you. You knew things before you could know them.", "I wrote down everything you've said this month. Want to see?"]
+          }
+        },
+        {
+          "id": "uncanny_tier_knows",
+          "min": 0.6, "max": 0.85,
+          "title": "The one who knows things",
+          "reactions": {
+            "wary": ["Father at St. Agnes wants a word with you.", "We don't want you at the house anymore. You understand."],
+            "charmed": ["Would you look at my hand? I know it's silly. Look anyway.", "People say you know things. Do you know if my husband's all right? Where he is now?"],
+            "investigating": ["I pulled the old records. There's a pattern, and you're in it.", "The archivist says you've been reading about dead people. Which ones? Why those?"]
+          }
+        },
+        {
+          "id": "uncanny_tier_fey",
+          "min": 0.85, "max": 1.0,
+          "title": "Fey",
+          "reactions": {
+            "wary": ["Some folks are talking about you at the Undertow. Not kindly. Be careful walking home.", "Mother says not to say your name in the house."],
+            "charmed": ["I left something for you on my porch. For luck. Yours or mine, I don't know.", "When I go, will you remember me? I think you will."],
+            "investigating": ["I think I know who you were. I'm not going to say it. I just want you to know I know.", "Every one of the things you knew was true of one person. Want to hear the name?"]
+          }
+        },
+        {
+          "id": "uncanny_tier_old_soul",
+          "min": 1.0, "max": 999.0,
+          "title": "Old Soul",
+          "achievement": "Old Soul",
+          "simStatus": "implemented",
+          "reactions": {
+            "wary": ["People cross the street for you now. Even the dogs.", "Whatever you are, you're not from here. Not this time."],
+            "charmed": ["Old soul. That's what Nana Bell would've said. Welcome back, whoever you are.", "The town's lucky to have you again. Don't ask me how I know it's again."],
+            "investigating": ["I've stopped asking who you were. I want to know who you'll be.", "I'm writing it all down for the archive. Somebody after us should know."]
+          }
+        }
+      ]
+    }
+  },
+  "archivist": {
+    "id": "archivist",
+    "status": "proposal",
+    "simStatus": "partial",
+    "notes": "The Town Hall basement archivist (World::townHall). The role passes down; whoever holds it keeps the same voice. Gates: asks need ink to name a person; browsing by surname, house or year needs nothing (that is how pencil becomes ink honestly). Dead-letter handover lines live in legacy_templates.json (DeadLetter.archivistHandover).",
+    "greetings": {
+      "firstVisit": [
+        "Mind the step. Mind the pipes. Mind the paper. Welcome to the archive.",
+        "Down here we keep everything the town would rather forget. What are you after?",
+        "Nobody comes down here unless they've lost someone or lost something. Which is it?"
+      ],
+      "returning": [
+        "Back again. You've got the look of somebody chasing a name.",
+        "Your usual drawer's where you left it.",
+        "You know, most kids your age go to the mall."
+      ],
+      "uncannyHigh": [
+        "I pulled a few things I thought you'd want. Don't ask me how I knew. I could ask you the same.",
+        "There you are. The dead have been waiting."
+      ]
+    },
+    "byArchiveStage": {
+      "Pristine": "Everything's filed. Mostly. I alphabetize when I'm upset.",
+      "Worn": "Watch the bucket. The roof's been leaking into the Ms for a while now.",
+      "Shabby": "Half the drawers stick. The other half are empty. Some years just aren't here.",
+      "Derelict": "We're not really open. But you're here, and I'm here, and the paper's here. Quick, before anybody notices.",
+      "Ruin": "Take what you can read. The rest is going back to pulp.",
+      "EmptyLot": "No archivist. No archive. Only a plaque."
+    },
+    "requests": {
+      "byName": "{surname}? Let me look. Births, deaths, marriages, or the trouble in between?",
+      "bySurnameNoInk": "No first name? Then you get the whole family. Pull up a chair, the {surname}s were busy.",
+      "byHouse": "{house}. I've got the deeds. Every name that ever signed for it, in order.",
+      "byYear": "{year}? I'll get the Courier volume. Bring it back in the order you found it.",
+      "noRecord": [
+        "Nothing under that. Either they never lived here or somebody made sure they didn't.",
+        "The drawer's empty. Some people go up the bluff and leave nothing behind but a dent in the grass."
+      ],
+      "illegible": [
+        "Water got this one. You can see it was a name. That's all.",
+        "Mice. I'm sorry. Mice don't care who you were."
+      ],
+      "destroyed": "Gone. The flood took that row. Or the fire. Or the council, which is worse than both."
+    },
+    "commentary": [
+      "People think records are the truth. Records are just what somebody bothered to write down.",
+      "The stone says one thing, the paper says another, the family says a third. I keep all three.",
+      "You can tell how much a person was loved by how often their file's been pulled. This one's worn soft.",
+      "Nobody's pulled this one in years. You're the first. Feels like it should mean something.",
+      "The Courier got the date wrong. The Courier usually gets the date wrong. Check the register."
+    ],
+    "deadLetterLegend": [
+      "There's a drawer back there for letters to people who don't exist yet. Don't laugh. I've delivered some.",
+      "You want to leave a letter in the drawer? Address it however you like. The drawer figures it out."
+    ]
+  },
+  "dejaVu": {
+    "notes": "Ambient narration (never dialogue) when the current character stands somewhere a past self lived, worked, died or did something strong. Fired at most once per place per life. {gap} is the years since the soul's last death; use sparingly.",
+    "oldHome": {
+      "Pristine": [
+        { "id": "deja_home_pristine_1", "text": "Someone has painted the door a color {player} would never have chosen. {player} doesn't know why that stings." },
+        { "id": "deja_home_pristine_2", "text": "The house at {house} looks loved. {player} feels a relief that doesn't belong to this life." }
+      ],
+      "Worn": [
+        { "id": "deja_home_worn_1", "text": "The porch step at {house} still dips in the middle. {player}'s foot finds the dip." },
+        { "id": "deja_home_worn_2", "text": "Somebody else's wind chimes on the porch. The wrong song." }
+      ],
+      "Shabby": [
+        { "id": "deja_home_shabby_1", "text": "{house} has let itself go. {player} wants to fix the gutter. {player} has never fixed a gutter." },
+        { "id": "deja_home_shabby_2", "text": "The kitchen window still has a crack shaped like a lightning bolt. {player} knows how it got there, almost." }
+      ],
+      "Derelict": [
+        { "id": "deja_home_derelict_1", "text": "Through the broken window: the corner where a table stood. {player} can smell coffee that isn't there." },
+        { "id": "deja_home_derelict_2", "text": "Nobody's lived at {house} for years. It feels like it's been waiting." }
+      ],
+      "Ruin": [
+        { "id": "deja_home_ruin_1", "text": "Half a staircase climbing into open sky. {player} counts the steps without meaning to." }
+      ],
+      "EmptyLot": [
+        { "id": "deja_home_lot_1", "text": "An empty lot. {player} stands where the kitchen was. Probably. Definitely." },
+        { "id": "deja_home_lot_2", "text": "Grass and a mailbox post. {player} feels homesick for a place that isn't anywhere." }
+      ]
+    },
+    "oldWorkplace": [
+      { "id": "deja_work_1", "text": "The smell inside {job} hits {player} like a hand on the shoulder." },
+      { "id": "deja_work_2", "text": "{player} reaches for a light switch at {job} that was moved years ago." }
+    ],
+    "ownGrave": [
+      { "id": "deja_grave_1", "text": "{player} reads the stone twice. It's just a name. It's just a name." },
+      { "id": "deja_grave_2", "text": "{player} has the strange urge to apologize to the person under this stone." },
+      { "id": "deja_grave_3", "text": "{gap} years. {player} doesn't know why the number feels like a birthday." }
+    ],
+    "placeOfDeath": [
+      { "id": "deja_death_1", "text": "{player} doesn't like it here. {player} has no reason not to like it here." },
+      { "id": "deja_death_2", "text": "The river is loud at this spot. {player} steps back from the edge without being told." }
+    ],
+    "strongEventSite": [
+      { "id": "deja_event_1", "text": "Something happened here. {player} doesn't know what. The ground does." },
+      { "id": "deja_event_2", "text": "{player} stops in the middle of {place} as if somebody called out." }
+    ],
+    "pastLoveOrEnemy": [
+      { "id": "deja_person_love_1", "text": "An old face at the Big Dipper. {player} wants to say something. There's nothing {player} is allowed to say." },
+      { "id": "deja_person_enemy_1", "text": "{other} looks up from the counter, and {player}'s jaw tightens for no reason at all." },
+      { "id": "deja_person_child_1", "text": "{other_first} is old now. {player} watches {other_first} cross the street and feels proud of nothing in particular." }
+    ]
+  }
+}
