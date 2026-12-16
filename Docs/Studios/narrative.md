@@ -176,6 +176,11 @@ keep any one moment from repeating.
 
 Recommendation: group A plus B as one Sim card. That alone makes 29 more achievements earnable.
 
+Sim agreed the rule format (2026-12-16). The 29 rules for groups A and B are written as `grant`
+arrays in `achievements.json`; `SCHEMA.md` ("Achievement grant rules") lists every value they
+read, so Sim can expose them. Narrative owns the rules from here: tune a threshold in the data,
+not in C++.
+
 ## Decided
 
 - **Signs are all or nothing** (Tony, 2026-12-16): meet every Sign in the Almanac to choose your next birth; fewer gives a random birth.

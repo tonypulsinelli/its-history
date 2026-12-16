@@ -12,6 +12,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
+GRANT_HOOKS = {"yearly", "death", "incarnation", "birth", "readRecord", "visitHeadstone",
+               "actOnPastLife", "hearStory"}
 FILES = [
     "town", "rare_events", "life_events", "interactions", "knowledge_gating",
     "legacy_templates", "gossip", "achievements", "causal_loops", "ui_strings",
@@ -174,6 +176,23 @@ def main():
             err("achievements", a["id"], "description over 110 chars")
         if not a.get("name"):
             err("achievements", a["id"], "missing name")
+        grant = a.get("grant")
+        if grant is None:
+            continue
+        if not isinstance(grant, list) or not grant:
+            err("achievements", a["id"], "grant must be a non-empty list of rules")
+            continue
+        for r in grant:
+            if not isinstance(r, dict) or set(r) - {"hook", "when"}:
+                err("achievements", a["id"], "grant rule has keys other than hook/when")
+                continue
+            if r.get("hook") not in GRANT_HOOKS:
+                err("achievements", a["id"], f"grant hook '{r.get('hook')}' not one of {sorted(GRANT_HOOKS)}")
+            w = r.get("when")
+            if not isinstance(w, list) or not w or not all(isinstance(c, str) and c.strip() for c in w):
+                err("achievements", a["id"], "grant 'when' must be a non-empty list of condition strings")
+            elif any(op in c for c in w for op in (" + ", " - ", " * ", " / ")):
+                err("achievements", a["id"], "grant conditions can't do arithmetic; use 'or'")
     for required in ["Extinction", "Your Own Father", "Your Own Mother", "Your Own Heir",
                      "Your Own Grandchild", "Dead Letter", "Haunting", "Here Lies Me",
                      "Wrong About Me", "Old Soul", "Home Again", "Unmarked", "Dynasty",

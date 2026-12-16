@@ -127,6 +127,34 @@ the actor), `achievementProgress`, `unlock` (a rare event or loop hint).
 
 `life_events.json` uses `"stage": "Death"` for dying moments, selected by `Person::causeOfDeath` (exact string, or prefix `Killed by `). It is not an `ih::LifeStage`.
 
+## Achievement grant rules (checked)
+
+An achievement may carry `"grant": [ { "hook": H, "when": [C, ...] } ]`. The sim checks
+every rule at its hook and grants the achievement the first time all of a rule's
+conditions hold; each achievement is granted once per soul. Hooks: `yearly`, `death`,
+`incarnation`, `birth`, `readRecord`, `visitHeadstone`, `actOnPastLife`, `hearStory`.
+Conditions use the life-event director's grammar (`Docs/SIMULATION.md`, "Narrative
+content"). There is no arithmetic: write `a >= 5 or b >= 5`. The validator checks the shape.
+
+Values the rules use beyond what life events use. Sim exposes these; the loader
+reports any rule it can't compile:
+
+| Value | Where | Meaning |
+|---|---|---|
+| `soul.life.X`, `soul.ledger.X` | any hook | `Soul::life` / `Soul::ledger` counters (`bondsPrevented`, `bondsBroken`, `sabotages`, `childrenTotal`, `slips`, ...) plus `factsTold`, `factsInked`, `slipsWhileKnowing`, `peakWealthRank` (1 = richest household) |
+| `soul.life.feuds`, `soul.life.friendships`, `soul.life.omensMet`, `soul.life.peakLivingFactsHeld`, `soul.ledger.choicesUnlocked` | any hook | further per-life counters, requested for Lock Your Doors, Nobody Locks Anything, Forgot by Breakfast, Poker Face and Superstitious |
+| `soul.rebirthChoiceUnlocked`, `soul.lastBirthChosen` | any hook | the `Soul` flags of the same names |
+| `soul.pastSelves`, `soul.pastSelves.descendants` | any hook (sets, for `in`) | `Soul::incarnations` except the current one; their descendants (depth 8) |
+| `soul.homes.lost` | any hook | homes in `Soul::homes` that are now `EmptyLot` |
+| `soul.loopStreak`, `soul.loopsFired.count` | any hook | own_father/own_mother on consecutive lives; distinct causal loops fired this run |
+| `town.population`, `building(town_hall).stage` | any hook | population after this death; Town Hall's building stage |
+| `self.friends.count` | any hook | living contacts above `social.friendThreshold` affinity both ways |
+| `self.headstone.ownEpitaph` | `death` | the stone carries the epitaph this person wrote (needs epitaphs) |
+| `record.kind`, `.author`, `.subject`, `.actors`, `.defaced`, `record.subject.yearsSinceBirth`, `record.subject.birthdayToday` | `readRecord`, `visitHeadstone` | the record read or the stone visited |
+| `story.subject`, `story.teller`, `story.subject.children` | `hearStory` | the story heard |
+| `act.witnesses` | `actOnPastLife` | how many saw the slip |
+| `birth.parentMemoryOfPastSelf` | `incarnation` | the lowest impression either parent holds of a past self |
+
 ## Exceptions to strict JSON
 
 `sim/*.config.json` files are sim config overrides and follow the sim's format, which allows `//` comments. They are not read by Unreal.
