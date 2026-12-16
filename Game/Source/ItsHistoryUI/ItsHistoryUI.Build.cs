@@ -97,6 +97,12 @@ public class ItsHistoryUI : ModuleRules
 		PrivateDependencyModuleNames.Add("ItsHistory");
 		// UIHGameplaySubsystem (Gameplay studio): stance, beats, dawn cards, mood, pacing (UI-07).
 		PrivateDependencyModuleNames.Add("ItsHistoryGameplay");
+		// The wheel's "Take a risk" confirm shows the sim's chance and cooldown once
+		// Gameplay publishes them (asked 16 Dec); switched on when the signatures appear.
+		string GplApi = File.Exists(Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplaySubsystem.h"))
+			? File.ReadAllText(Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplaySubsystem.h")) : "";
+		PrivateDefinitions.Add("IH_UI_GPL_RISK_CHANCE=" + (GplApi.Contains("GetRiskChance(float") ? "1" : "0"));
+		PrivateDefinitions.Add("IH_UI_GPL_RISK_COOLDOWN=" + (GplApi.Contains("GetRiskCooldownSeasons(") ? "1" : "0"));
 	}
 
 	// Whether this module compiles its own copy of Libs/Build. Environment
