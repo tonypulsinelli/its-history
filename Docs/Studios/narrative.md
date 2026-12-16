@@ -21,7 +21,7 @@ to write for it.
 | `gossip.json` | Gossip per fact kind, the story-fading ladder (hops 0 to 4+) warped by how the teller felt | |
 | `achievements.json` | 55 achievements, 35 of them multi-life, with public-safe text | |
 | `causal_loops.json` | 10 deterministic loops, each with 4+ hints planted in town and its reveal card | |
-| `beats.json` | 56 school and work beat cards (a deck per workplace, school split child/teen), 15 milestone scenes, 5 chapter cards, 7 dare place names, for Gameplay | NAR-07 |
+| `beats.json` | 108 school and work beat cards (at least 9 per band) (a deck per workplace, school split child/teen), 16 milestone scenes (one waiting on Gameplay), 5 chapter cards, 7 dare place names, for Gameplay | NAR-07 |
 | `ui_strings.json` | UI-only copy for the slice: title and credit, death card, time-skip, rebirth line, loop titles, run end | |
 | `sim/marrow-falls.config.json` | A sim config override the runner loads today: the Almanac's omen lines in the game's voice | |
 
@@ -203,9 +203,9 @@ answer should never be obvious from the performance number. Performance stays wi
 line, and the funny ones should land on the last word. `pastLife` cards are the uncanny ones:
 the player knows something they shouldn't, and the card never says why.
 
-Repetition is the open problem: a school deck of 6 cards per stage meets about 26 school days
-per stage, and a job deck of 5 or 6 meets up to 160 work days. Gameplay should not repeat a
-card within 8 played days; Narrative will keep growing the decks toward about 20 per deck.
+Gameplay never repeats a card within 8 played days, so every band (school child, school teen,
+each job level 1-5) needs at least 9 first-life cards; the validator enforces it. A job deck
+still meets up to 160 work days in a life, so keep growing decks toward about 20 per band.
 
 ## Decided
 

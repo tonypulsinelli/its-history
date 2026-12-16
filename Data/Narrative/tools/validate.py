@@ -219,10 +219,21 @@ def main():
                         err("beats", cid, f"moodlet '{ch['moodlet']}' not in gameplay.json")
         for w in decks - seen_decks:
             err("beats", w, "workplace has no beat deck")
+        # Gameplay never repeats a card within 8 played days, so every band needs 9 first-life cards.
+        for d in beats.get("decks", []):
+            fresh = [c for c in d.get("cards", []) if not c.get("pastLife")]
+            if d["deck"] == "School":
+                bands = [(st, [c for c in fresh if c.get("stage") == st]) for st in ("child", "adolescent")]
+            else:
+                bands = [(f"level {n}", [c for c in fresh if c.get("minLevel", 1) <= n <= c.get("maxLevel", 5)])
+                         for n in range(1, 6)]
+            for band, cards in bands:
+                if len(cards) < 9:
+                    err("beats", d["deck"], f"{band} has {len(cards)} first-life cards; needs 9 so none repeats within 8 days")
         for m in miles - {m["id"] for m in beats.get("milestones", [])}:
             err("beats", m, "milestone has no scene text")
         for m in beats.get("milestones", []):
-            if m["id"] not in miles:
+            if m["id"] not in miles and not m.get("gameplayPending"):
                 err("beats", m["id"], "not a gameplay.json milestone")
         gp_ch = {c["stage"]: c["title"] for c in gp.get("chapters", [])}
         nar_ch = {c["stage"]: c["title"] for c in beats.get("chapters", [])}

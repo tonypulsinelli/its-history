@@ -8,7 +8,9 @@
     "moodlet is a gameplay.json moodlets id, or empty. result is shown after the choice.",
     "minLevel and maxLevel (1-5, both optional) deal a card only between those career levels, so a card never asks a Dishwasher to run the floor or a Foreman to wait for the foreman. pastLife cards only deal in a soul's second life or later.",
     "Milestone text is second person. {other_first} is the other person on the milestone's fact (Friendship, Bond, Wedding); {child} is the newborn (Birth facts where the player is a parent).",
-    "darePlaces: name is the place's display name; labelOverride, where present, replaces the gameplay.json dare label (Marrow Falls has no railway). Pick variants with Gameplay's seeded rng."
+    "darePlaces: name is the place's display name; labelOverride, where present, replaces the gameplay.json dare label (Marrow Falls has no railway). Pick variants with Gameplay's seeded rng.",
+    "Every deck band (school stage, or job level 1-5) holds at least 9 first-life cards, so Gameplay's 8-day no-repeat rule always holds (checked).",
+    "A milestone with gameplayPending: true is text waiting for Gameplay to add its trigger (all_omens_met: the sim's 'every sign has come to pass' fact, filtered out of omen_met)."
   ],
   "decks": [
     {
@@ -293,6 +295,207 @@
               "result": "The teacher writes 'Source?' in red. You don't have one you can give."
             }
           ]
+        },
+        {
+          "id": "sch_recess_rain",
+          "text": "Indoor recess. Rain on the windows, and the same three board games with half the pieces missing.",
+          "stage": "child",
+          "choices": [
+            {
+              "label": "Invent rules for the missing pieces",
+              "performance": 0.02,
+              "moodlet": "proud",
+              "result": "By lunch your version has a rulebook and a waiting list."
+            },
+            {
+              "label": "Read under the desk",
+              "performance": 0.03,
+              "moodlet": "",
+              "result": "You finish a whole book. The rain finishes nothing."
+            },
+            {
+              "label": "Start a paper airplane contest",
+              "performance": -0.02,
+              "moodlet": "thrilled",
+              "result": "Yours hits the clock. The teacher keeps it, which is a kind of trophy."
+            }
+          ]
+        },
+        {
+          "id": "sch_class_pet",
+          "text": "It's your turn to take the class hamster home for the weekend.",
+          "stage": "child",
+          "choices": [
+            {
+              "label": "Take it very seriously",
+              "performance": 0.03,
+              "moodlet": "proud",
+              "result": "You keep a log. The hamster comes back fatter and slightly famous."
+            },
+            {
+              "label": "Let it run around the kitchen",
+              "performance": -0.01,
+              "moodlet": "thrilled",
+              "result": "It takes two hours to find it behind the fridge. Nobody tells the teacher."
+            }
+          ]
+        },
+        {
+          "id": "sch_times_tables",
+          "text": "Times tables race against the clock. Sevens. Everyone hates sevens.",
+          "stage": "child",
+          "choices": [
+            {
+              "label": "Go fast and fix later",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "Fast, and wrong on 7 times 8, the way everyone is."
+            },
+            {
+              "label": "Go slow and get them right",
+              "performance": 0.04,
+              "moodlet": "studied",
+              "result": "You finish last. You finish right. The teacher underlines your name."
+            }
+          ]
+        },
+        {
+          "id": "sch_new_kid",
+          "text": "A new kid sits alone at lunch. Their family just moved onto New Road.",
+          "stage": "child",
+          "choices": [
+            {
+              "label": "Sit with them",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "They know a card trick. By Friday the whole table knows it."
+            },
+            {
+              "label": "Wave them over",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "They come, carefully, like the floor might move."
+            },
+            {
+              "label": "Leave it to someone else",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "Someone else does, eventually. You notice who."
+            }
+          ]
+        },
+        {
+          "id": "sch_school_play",
+          "text": "The school play needs a tree. Nobody wants to be the tree.",
+          "stage": "child",
+          "choices": [
+            {
+              "label": "Be the best tree",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "You don't move for forty minutes. A grandmother in the third row gives you a standing ovation."
+            },
+            {
+              "label": "Ask for a line",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "The tree gets one line: 'Rustle.' You deliver it beautifully."
+            }
+          ]
+        },
+        {
+          "id": "sch_driver_ed",
+          "text": "Driver's ed. The instructor's foot hovers over his own brake the entire time.",
+          "stage": "adolescent",
+          "choices": [
+            {
+              "label": "Drive like a grandmother",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "You pass. The instructor unclenches for the first time since lunch."
+            },
+            {
+              "label": "Show him what you can do",
+              "performance": -0.03,
+              "moodlet": "thrilled",
+              "result": "The parking cone will never be the same. Neither will he."
+            }
+          ]
+        },
+        {
+          "id": "sch_dance_committee",
+          "text": "The spring dance has no theme, no budget and three days.",
+          "stage": "adolescent",
+          "choices": [
+            {
+              "label": "Volunteer to run it",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "'A Night at the Falls.' Blue streamers and a fog machine borrowed from St. Agnes."
+            },
+            {
+              "label": "Help hang streamers",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "You hang streamers until your arms quit. It looks great in the dark."
+            },
+            {
+              "label": "Boycott dances on principle",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "You stay home. You hear all about it for a month."
+            }
+          ]
+        },
+        {
+          "id": "sch_locker_note",
+          "text": "There's a folded note in your locker. It isn't signed.",
+          "stage": "adolescent",
+          "choices": [
+            {
+              "label": "Read it right there",
+              "performance": 0.0,
+              "moodlet": "thrilled",
+              "result": "It says 'nice jacket'. You think about it all through chemistry."
+            },
+            {
+              "label": "Save it for later",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "You get through the whole day without opening it. Character."
+            },
+            {
+              "label": "Show your friends",
+              "performance": -0.01,
+              "moodlet": "embarrassed",
+              "result": "Everyone has a theory. All the theories are worse than not knowing."
+            }
+          ]
+        },
+        {
+          "id": "sch_college_essay",
+          "text": "The guidance counselor wants an essay about 'a moment that changed you'.",
+          "stage": "adolescent",
+          "choices": [
+            {
+              "label": "Write the true one",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "It's hard to write and harder to reread. It's good."
+            },
+            {
+              "label": "Write the one that sounds good",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "It sounds good. It could be about anyone."
+            },
+            {
+              "label": "Write about the Falls",
+              "performance": 0.01,
+              "moodlet": "uncanny",
+              "result": "You write about standing at the rail like you've stood there for a hundred years."
+            }
+          ]
         }
       ]
     },
@@ -417,6 +620,102 @@
               "result": "He says he'll think about it. He means it."
             }
           ]
+        },
+        {
+          "id": "farm_fence_down",
+          "text": "A stretch of fence is down and six heifers are touring the county road.",
+          "choices": [
+            {
+              "label": "Round them up on foot",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "Two hours, one ditch, six heifers. A trucker honks his support."
+            },
+            {
+              "label": "Call the neighbors",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "Half the road turns out. It becomes a party with cows in it."
+            }
+          ]
+        },
+        {
+          "id": "farm_county_fair",
+          "text": "The county fair wants an entry from the farm.",
+          "choices": [
+            {
+              "label": "Enter the best calf",
+              "performance": 0.05,
+              "moodlet": "proud",
+              "result": "A red ribbon. The calf seems unimpressed."
+            },
+            {
+              "label": "Enter the pie instead",
+              "performance": 0.01,
+              "moodlet": "good_meal",
+              "result": "No ribbon. The judges eat the whole thing anyway."
+            }
+          ]
+        },
+        {
+          "id": "farm_tractor_cough",
+          "text": "The old tractor starts making a noise like it's trying to say something.",
+          "choices": [
+            {
+              "label": "Take it to Pike's",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "Pike says it's just old. Pike says that about everything, including himself."
+            },
+            {
+              "label": "Fix it in the barn",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "A bolt, a prayer, and grease to the elbows. It runs."
+            },
+            {
+              "label": "Ignore it",
+              "performance": -0.03,
+              "moodlet": "",
+              "result": "It stops in the middle of the north field and stays there until Tuesday."
+            }
+          ]
+        },
+        {
+          "id": "farm_drought",
+          "text": "No rain for six weeks. The creek is a rumor.",
+          "choices": [
+            {
+              "label": "Haul water at night",
+              "performance": 0.05,
+              "moodlet": "",
+              "result": "Your back hates you. The herd doesn't."
+            },
+            {
+              "label": "Sell some stock early",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "Hard choice, low price, smaller herd. The rest get through the summer."
+            }
+          ]
+        },
+        {
+          "id": "farm_school_tour",
+          "text": "A class from the Consolidated School is coming to see the barn.",
+          "choices": [
+            {
+              "label": "Give the tour yourself",
+              "performance": 0.03,
+              "moodlet": "proud",
+              "result": "One kid asks if cows have best friends. You say yes. You think it's true."
+            },
+            {
+              "label": "Let the cows give it",
+              "performance": 0.0,
+              "moodlet": "thrilled",
+              "result": "A calf licks a teacher. It's the best field trip in years."
+            }
+          ]
         }
       ]
     },
@@ -531,6 +830,110 @@
               "result": "Back to work. It follows you home on your clothes."
             }
           ]
+        },
+        {
+          "id": "mill_new_hire",
+          "text": "A new kid on the line keeps standing where the boards come off.",
+          "choices": [
+            {
+              "label": "Show him where to stand",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "He gets it. Twenty years from now he'll tell the next kid the same thing."
+            },
+            { "label": "Yell", "performance": 0.01, "moodlet": "", "result": "He moves. He also flinches for a week." }
+          ]
+        },
+        {
+          "id": "mill_logging_truck",
+          "text": "A logging truck is backing in and the driver can't see the yard.",
+          "choices": [
+            {
+              "label": "Guide him in",
+              "performance": 0.03,
+              "moodlet": "",
+              "result": "Inch by inch. He leans out and gives you a thumbs up and half a sandwich."
+            },
+            {
+              "label": "Get out of the way",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "He hits the fence post. The fence post has been hit before."
+            }
+          ]
+        },
+        {
+          "id": "mill_sawdust_fire",
+          "text": "A smolder in the sawdust pile. Small. For now.",
+          "choices": [
+            {
+              "label": "Hose it down and dig it out",
+              "performance": 0.06,
+              "moodlet": "",
+              "result": "Two hours of shoveling and a smell you'll carry home. No fire."
+            },
+            {
+              "label": "Tell the foreman",
+              "performance": 0.03,
+              "moodlet": "",
+              "result": "He's there in a minute, and grateful for the second minute."
+            }
+          ]
+        },
+        {
+          "id": "mill_lunch_whistle",
+          "text": "The lunch whistle's broken. The whole yard is waiting for permission to be hungry.",
+          "choices": [
+            {
+              "label": "Call lunch yourself",
+              "performance": 0.02,
+              "moodlet": "proud",
+              "result": "Fifty men put down their tools when you yell. It goes to your head a little."
+            },
+            {
+              "label": "Keep working till someone notices",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "Someone notices at one-fifteen. Lunch is short and angry."
+            }
+          ]
+        },
+        {
+          "id": "mill_tree_rings",
+          "text": "A cross-cut log, older than the town. Someone's counting the rings.",
+          "choices": [
+            {
+              "label": "Count with them",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "Two hundred and some. It was a sapling when nobody here had arrived yet."
+            },
+            {
+              "label": "Get back to work",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "The log goes through the saw like any other. It was only wood."
+            }
+          ]
+        },
+        {
+          "id": "mill_contract_bid",
+          "text": "The county is buying timber for the new bridge supports. Two mills are bidding.",
+          "minLevel": 4,
+          "choices": [
+            {
+              "label": "Bid low and win",
+              "performance": 0.03,
+              "moodlet": "",
+              "result": "You win the bid and lose the margin. Everyone gets overtime."
+            },
+            {
+              "label": "Bid on quality",
+              "performance": 0.05,
+              "moodlet": "proud",
+              "result": "You lose by a little. In five years their beams crack and the county calls you."
+            }
+          ]
         }
       ]
     },
@@ -622,6 +1025,102 @@
               "performance": 0.06,
               "moodlet": "proud",
               "result": "Groceries to the door for the old folks on Church Lane. It catches on."
+            }
+          ]
+        },
+        {
+          "id": "store_power_out",
+          "text": "The power's out on Main Street and the freezer is ticking down.",
+          "choices": [
+            {
+              "label": "Sell the ice cream at half price",
+              "performance": 0.04,
+              "moodlet": "thrilled",
+              "result": "The whole street turns out. Best afternoon of the year."
+            },
+            {
+              "label": "Pack it in ice and wait",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "The power comes back at four. Most of it survives."
+            }
+          ]
+        },
+        {
+          "id": "store_lottery_win",
+          "text": "A regular wins fifty dollars on a scratch ticket and wants to celebrate with you.",
+          "choices": [
+            {
+              "label": "Celebrate",
+              "performance": 0.01,
+              "moodlet": "thrilled",
+              "result": "She buys everyone in line a soda. Fifty dollars goes fast and well."
+            },
+            {
+              "label": "Remind her about her tab",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "She pays it off and laughs. Twenty-two dollars of joy left."
+            }
+          ]
+        },
+        {
+          "id": "store_new_release",
+          "text": "The new action movie comes out on tape and there are only two copies.",
+          "choices": [
+            {
+              "label": "First come, first served",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "A line at opening. A fistfight is narrowly avoided."
+            },
+            {
+              "label": "Start a waiting list",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "Your list is longer than the phone book's 'K' section. You are a power broker."
+            }
+          ]
+        },
+        {
+          "id": "store_rainy_day",
+          "text": "A slow, rainy Tuesday. Nobody's been in for an hour.",
+          "choices": [
+            {
+              "label": "Face the shelves",
+              "performance": 0.03,
+              "moodlet": "",
+              "result": "Every label forward. It looks like a photograph of a store."
+            },
+            {
+              "label": "Read the magazines",
+              "performance": 0.0,
+              "moodlet": "well_rested",
+              "result": "You learn the secret diet of a TV star. You'll never use it."
+            },
+            {
+              "label": "Rearrange the candy by color",
+              "performance": 0.01,
+              "moodlet": "thrilled",
+              "result": "It's beautiful. Kids stand in front of it like it's church."
+            }
+          ]
+        },
+        {
+          "id": "store_bad_check",
+          "text": "A check from someone you've known for years has bounced.",
+          "choices": [
+            {
+              "label": "Talk to them quietly",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "They're embarrassed. They pay in cash, a little at a time, every Friday."
+            },
+            {
+              "label": "Post it by the register",
+              "performance": 0.03,
+              "moodlet": "",
+              "result": "That's the store's rule. The town reads it. It's never quite forgotten."
             }
           ]
         }
@@ -789,6 +1288,109 @@
               "result": "For one glorious minute, rock and roll. Then polka, louder."
             }
           ]
+        },
+        {
+          "id": "diner_trucker",
+          "text": "A trucker asks for 'the usual'. You've never seen him before.",
+          "choices": [
+            {
+              "label": "Bring him coffee and eggs",
+              "performance": 0.03,
+              "moodlet": "",
+              "result": "'Exactly right,' he says. Everyone's usual is coffee and eggs."
+            },
+            {
+              "label": "Ask what the usual is",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "He laughs and says he's never been here. He just likes saying it."
+            }
+          ]
+        },
+        {
+          "id": "diner_birthday",
+          "text": "A booth of old ladies is celebrating someone's ninetieth.",
+          "choices": [
+            {
+              "label": "Get the whole diner to sing",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "Even the cook sings. The birthday girl cries into her pie."
+            },
+            {
+              "label": "Bring a candle in the pancakes",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "She blows it out on the first try and announces she's good for ninety more."
+            }
+          ]
+        },
+        {
+          "id": "diner_closing",
+          "text": "Closing time and one man is nursing a coffee and won't leave.",
+          "choices": [
+            {
+              "label": "Sit with him",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "He talks about his wife for twenty minutes. He leaves a big tip and says nothing else."
+            },
+            {
+              "label": "Start stacking chairs",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "He gets the hint, slowly, like a sunset."
+            }
+          ]
+        },
+        {
+          "id": "diner_cook_out",
+          "text": "The cook calls in sick on a Saturday.",
+          "choices": [
+            {
+              "label": "Get on the grill",
+              "performance": 0.05,
+              "moodlet": "proud",
+              "result": "You burn three things and nail forty. Nobody complains, out loud."
+            },
+            {
+              "label": "Run a cold menu",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "Sandwiches and pie. Half the town says it's the best Saturday in years."
+            }
+          ]
+        },
+        {
+          "id": "diner_health_inspector",
+          "text": "The health inspector walks in unannounced.",
+          "choices": [
+            {
+              "label": "Show her everything",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "She finds one cracked tile and a calendar from last year. You pass."
+            },
+            {
+              "label": "Distract her with pie",
+              "performance": 0.01,
+              "moodlet": "good_meal",
+              "result": "She eats the pie. She still inspects the walk-in."
+            }
+          ]
+        },
+        {
+          "id": "diner_local_band",
+          "text": "A local band wants to play the diner on Friday nights.",
+          "choices": [
+            { "label": "Say yes", "performance": 0.03, "moodlet": "thrilled", "result": "They're terrible. Business doubles." },
+            {
+              "label": "Say no",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "The jukebox keeps its job. The band plays the Undertow and gets worse."
+            }
+          ]
         }
       ]
     },
@@ -908,6 +1510,128 @@
               "moodlet": "",
               "result": "The county says a new wheel is on order. The county said that last year."
             }
+          ]
+        },
+        {
+          "id": "clinic_kid_stitches",
+          "text": "A kid with a split chin who will not stop wriggling.",
+          "choices": [
+            {
+              "label": "Tell him a story while it's done",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "Pirates. Three stitches. He asks for the end of the story on the way out."
+            },
+            {
+              "label": "Hold him still",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "It's done fast. He won't forgive you until he's thirty."
+            }
+          ]
+        },
+        {
+          "id": "clinic_supply_room",
+          "text": "The supply closet is a disaster and the delivery is due in an hour.",
+          "choices": [
+            {
+              "label": "Reorganize it",
+              "performance": 0.05,
+              "moodlet": "",
+              "result": "Everything labeled. You become the only person who knows where anything is."
+            },
+            {
+              "label": "Make room on the floor",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "The boxes go in a pile. The pile will be there at Christmas."
+            }
+          ]
+        },
+        {
+          "id": "clinic_night_shift",
+          "text": "Three in the morning. The clinic is quiet in a way that makes you listen.",
+          "choices": [
+            {
+              "label": "Do the paperwork",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "By dawn the pile's gone. You feel like you've beaten something."
+            },
+            {
+              "label": "Rest your eyes",
+              "performance": -0.02,
+              "moodlet": "well_rested",
+              "result": "Twenty minutes. Nobody needed you. This time."
+            }
+          ]
+        },
+        {
+          "id": "clinic_home_visit",
+          "text": "An old farmer won't come in, so the clinic sends someone out to him.",
+          "choices": [
+            {
+              "label": "Go",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "Forty minutes of gravel road, a blood pressure cuff, and a cup of coffee strong enough to stand a spoon in."
+            },
+            {
+              "label": "Send the next person on the rota",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "They come back with a jar of honey and a story."
+            }
+          ]
+        },
+        {
+          "id": "clinic_vaccines",
+          "text": "Vaccination day at the school. Two hundred children and one lollipop budget.",
+          "choices": [
+            {
+              "label": "Ration the lollipops",
+              "performance": 0.03,
+              "moodlet": "",
+              "result": "Half a lollipop each, broken with surgical precision. Nobody rebels."
+            },
+            {
+              "label": "Buy more yourself",
+              "performance": 0.02,
+              "moodlet": "proud",
+              "result": "It costs you a week's lunches. The line moves twice as fast."
+            }
+          ]
+        },
+        {
+          "id": "clinic_wrong_name",
+          "text": "A file has the wrong name on it, and a man is in room two waiting for someone else's results.",
+          "choices": [
+            {
+              "label": "Catch it and fix it",
+              "performance": 0.06,
+              "moodlet": "proud",
+              "result": "Nobody gets the wrong news today. Nobody will ever know how close it was."
+            },
+            {
+              "label": "Flag it for the doctor",
+              "performance": 0.03,
+              "moodlet": "",
+              "result": "The doctor catches it. She thanks you with a look that lasts a long time."
+            }
+          ]
+        },
+        {
+          "id": "clinic_mop",
+          "text": "Someone was sick in the waiting room. Somebody has to deal with it.",
+          "maxLevel": 2,
+          "choices": [
+            {
+              "label": "Deal with it",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "Mop, bucket, and the deep calm of a person who has seen worse."
+            },
+            { "label": "Find someone else", "performance": 0.0, "moodlet": "", "result": "There is nobody else. There never is." }
           ]
         }
       ]
@@ -1072,6 +1796,135 @@
               "result": "He says you're a good kid. You're out four dollars and change."
             }
           ]
+        },
+        {
+          "id": "paper_letters",
+          "text": "The letters page this week is three people arguing about a stop sign.",
+          "choices": [
+            {
+              "label": "Run all three",
+              "performance": 0.03,
+              "moodlet": "thrilled",
+              "result": "Next week there are nine letters. The stop sign is the most famous thing in town."
+            },
+            {
+              "label": "Run the politest one",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "The other two write in to complain about being left out."
+            }
+          ]
+        },
+        {
+          "id": "paper_photo",
+          "text": "The photographer is sick and there's a fire at the old Co-op shed.",
+          "choices": [
+            {
+              "label": "Grab the camera yourself",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "Blurry, but the flames are real. It runs above the fold."
+            },
+            {
+              "label": "Run it without a photo",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "A big gray box that says 'PHOTO UNAVAILABLE'. People cut it out anyway."
+            }
+          ]
+        },
+        {
+          "id": "paper_deadline",
+          "text": "Press deadline in an hour and the lead story is two hundred words short.",
+          "choices": [
+            {
+              "label": "Make more calls",
+              "performance": 0.05,
+              "moodlet": "",
+              "result": "Three calls, two quotes, and a great line from the reverend. It fits."
+            },
+            {
+              "label": "Make the photo bigger",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "Huge photo. Very little news. Nobody notices."
+            }
+          ]
+        },
+        {
+          "id": "paper_town_council",
+          "text": "The town council meeting runs four hours and someone has to cover it.",
+          "choices": [
+            {
+              "label": "Cover every minute",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "You catch the one sentence that matters, at three hours fifty."
+            },
+            {
+              "label": "Leave after the budget",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "You miss the vote on the stop sign. The letters page will make you pay."
+            }
+          ]
+        },
+        {
+          "id": "paper_weather",
+          "text": "The weather column writer has retired and nobody else wants it.",
+          "choices": [
+            {
+              "label": "Take it",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "You are wrong about the weather every week, and it becomes the most read column."
+            },
+            {
+              "label": "Ask the farmers",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "The Co-op bench is never wrong. You credit them as 'sources close to the sky'."
+            }
+          ]
+        },
+        {
+          "id": "paper_bike",
+          "text": "Your route bike has a flat at five in the morning.",
+          "maxLevel": 1,
+          "choices": [
+            {
+              "label": "Walk the route",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "Two hours late and every paper on the right porch. Old Mr. Garrow salutes you."
+            },
+            {
+              "label": "Patch it with gum",
+              "performance": 0.0,
+              "moodlet": "thrilled",
+              "result": "It holds for three blocks. You finish the route carrying the bike."
+            }
+          ]
+        },
+        {
+          "id": "paper_interview",
+          "text": "The oldest woman in town has agreed to an interview, as long as you bring cake.",
+          "minLevel": 2,
+          "maxLevel": 3,
+          "choices": [
+            {
+              "label": "Bring cake and listen",
+              "performance": 0.05,
+              "moodlet": "proud",
+              "result": "She talks for three hours. You use four quotes, and you keep the tape forever."
+            },
+            {
+              "label": "Stick to your questions",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "Clean, short, accurate. She calls the office to say you were 'efficient'."
+            }
+          ]
         }
       ]
     },
@@ -1174,6 +2027,132 @@
               "performance": 0.02,
               "moodlet": "",
               "result": "You keep fixing by ear. The young customers start going to the mall."
+            }
+          ]
+        },
+        {
+          "id": "shop_flood_car",
+          "text": "A car comes in that spent the weekend in the river.",
+          "choices": [
+            {
+              "label": "Strip it and dry it",
+              "performance": 0.05,
+              "moodlet": "",
+              "result": "Three days and a fan. It starts. It smells like a pond forever."
+            },
+            {
+              "label": "Tell them it's done for",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "They thank you for being honest and cry in the lot."
+            }
+          ]
+        },
+        {
+          "id": "shop_teen_car",
+          "text": "A teenager wants a muffler that makes the car 'louder, but like, cooler'.",
+          "choices": [
+            {
+              "label": "Talk them out of it",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "They leave with a normal muffler and opinions about you."
+            },
+            {
+              "label": "Give them what they want",
+              "performance": 0.03,
+              "moodlet": "thrilled",
+              "result": "You can hear them coming from the Falls. The whole town can."
+            }
+          ]
+        },
+        {
+          "id": "shop_winter_rush",
+          "text": "First cold snap. Every car in town needs a battery at once.",
+          "choices": [
+            {
+              "label": "Work through lunch",
+              "performance": 0.05,
+              "moodlet": "",
+              "result": "Twenty-two batteries. You can't feel your thumbs."
+            },
+            {
+              "label": "Make a list and stick to it",
+              "performance": 0.03,
+              "moodlet": "",
+              "result": "Fair and orderly. The mayor waits his turn, slightly offended."
+            }
+          ]
+        },
+        {
+          "id": "shop_tow",
+          "text": "A call from the county road: someone's in the ditch at the blind bend.",
+          "choices": [
+            {
+              "label": "Take the tow truck",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "Nobody's hurt. You pull them out and they ask if you do this a lot. You do."
+            },
+            {
+              "label": "Send the junior guy",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "He gets stuck too. Now there are two."
+            }
+          ]
+        },
+        {
+          "id": "shop_classic",
+          "text": "Someone wants to restore a car that's been in a barn for thirty years.",
+          "choices": [
+            {
+              "label": "Take it on",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "Months of weekends. When it rolls out the whole shop applauds."
+            },
+            {
+              "label": "Tell them what it'll cost",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "They go quiet, then say, 'Do it anyway.'"
+            }
+          ]
+        },
+        {
+          "id": "shop_wrong_part",
+          "text": "The parts store sent the wrong alternator for the third time.",
+          "choices": [
+            {
+              "label": "Drive out and get it yourself",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "An hour on Hollow Creek Road. The car's back on the road by five."
+            },
+            {
+              "label": "Make it fit",
+              "performance": 0.02,
+              "moodlet": "thrilled",
+              "result": "It fits. It shouldn't. You tell no one."
+            }
+          ]
+        },
+        {
+          "id": "shop_kid_watching",
+          "text": "A kid stands at the door every afternoon watching you work.",
+          "choices": [
+            {
+              "label": "Show them how an engine works",
+              "performance": 0.02,
+              "moodlet": "proud",
+              "result": "They come back every day. Someday they'll take your job."
+            },
+            {
+              "label": "Shoo them off",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "They watch from across the street instead."
             }
           ]
         }
@@ -1281,6 +2260,14 @@
       "text": [
         "The last day. The light through the window is the same as it always was.",
         "You lie still and listen to the town going on, the way it always will."
+      ]
+    },
+    {
+      "id": "all_omens_met",
+      "gameplayPending": true,
+      "text": [
+        "Every Sign in the Almanac has come to pass. The town is the same. You aren't. Next time, you'll get to choose.",
+        "The last of this life's Signs is met. Somewhere, a door you didn't know about has been left open for you."
       ]
     }
   ],
