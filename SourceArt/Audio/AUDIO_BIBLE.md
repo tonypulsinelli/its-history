@@ -258,7 +258,7 @@ All 151 entries are in [`Data/sfx_list.csv`](Data/sfx_list.csv) with ID, categor
 
 ## 9. UE5 implementation: MetaSounds, Quartz and Harmonix
 
-Target: UE 5.7 (current at time of writing). The UE5 vertical-slice studio owns integration; the audio studio delivers the MetaSound assets, this spec, the `Core/` library and the parameter contract in `Data/audio_params.json`.
+Target: UE 5.8 (the version on Tony's PC). The UE5 vertical-slice studio owns integration; the audio studio delivers the MetaSound assets, this spec, the `Core/` library and the parameter contract in `Data/audio_params.json`.
 
 ### Plugins
 
@@ -270,6 +270,10 @@ Target: UE 5.7 (current at time of writing). The UE5 vertical-slice studio owns 
 | Audio Modulation | Control buses and bus mixes for the street-view mix, Notebook duck, memory beats, time-skip |
 | Audio Gameplay Volumes | Interiors, the cemetery, building emitters |
 | Audio Insights | Profiling and debugging in editor |
+
+### Slice first, director second
+
+For the vertical slice, Slice's `UIHAudioSet` data asset maps event names to sounds. `UIHSimSubsystem` fires `Fact.<Kind>`, `Verb.<Verb>`, `Verb.Failed`, `Phase.<Phase>`, `Achievement`, `UI.Focus` and `Speed.<Speed>` (see `Docs/INTEGRATION.md`). Audio fills that asset with the slice sounds from `Data/sfx_list.csv` (UI events map to the `UI_*` rows, `Phase.*` to the `MS_*` stingers, `Fact.*` and `Verb.*` to foley and voice). The full director below is a follow-up card after the slice PR merges, binding the same subsystem delegates and seeding its `FRandomStream` from the subsystem's `GetSeed()` plus the life number.
 
 ### Architecture
 
