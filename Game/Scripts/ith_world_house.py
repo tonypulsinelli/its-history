@@ -599,7 +599,8 @@ def build_house_bp():
     unreal.BlueprintEditorLibrary.compile_blueprint(bp)
     unreal.EditorAssetLibrary.save_loaded_asset(bp)
     log(f"{HOUSE_BP}: {placed} parts")
-    return f"{bp_path}_C"
+    # full class path: /Game/.../BP_ITH_House_A.BP_ITH_House_A_C
+    return f"{bp_path}.{HOUSE_BP}_C"
 
 
 def main():
