@@ -72,4 +72,10 @@ while (-not $g.HasExited -and (Get-Date) -lt $deadline) { Start-Sleep -Seconds 3
 if (-not $g.HasExited) { Stop-Tree $g; Finish 1 'packaged smoke run did not quit within 10 min' }
 $n = (Get-ChildItem $Shots -Filter '*.png' -ErrorAction SilentlyContinue).Count
 if ($n -lt 1) { Finish 1 "packaged smoke run made no pictures (game exit $($g.ExitCode))" }
+# PIP-02 (information only): does the packaged game look like the editor build's last shots?
+$Diff = Join-Path $Tools 'shotdiff.py'
+$EdShots = Join-Path $Out 'shots'
+if ((Test-Path $Py) -and (Test-Path $Diff) -and (Test-Path $EdShots)) {
+  & $Py $Diff $EdShots $Shots --out (Join-Path $Logs 'shotdiff-packaged') *> (Join-Path $Logs 'shotdiff-packaged.txt')
+}
 Finish 0 "packaged $Config in $Minutes min, smoke run $n pictures"

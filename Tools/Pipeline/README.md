@@ -12,6 +12,7 @@ No paid services and no GitHub-hosted runners: everything here runs in a thread'
 |---|---|---|
 | `validate_assets.py` | Asset and licence validator over the git index (below) | containers, `local-ci.sh` |
 | `tests/` | Its unit tests, each on a throwaway git repo | `local-ci.sh` |
+| `shotdiff.py` | Shot diff (PIP-02): compares two folders of runner screenshots view by view (below) | PC (Unreal's Python) or containers |
 | `Runner/package.bat`, `Runner/package.ps1` | Runner step `package`: editor build, `BuildCookRun` Win64, then a smoke run of the packaged game | Tony's PC (`tools\`) |
 | `Runner/package_report.py` | Summarises a packaged build: exit, minutes, sizes, warnings by category, smoke result, growth vs last run | PC (Unreal's bundled Python) or anywhere on a copied log |
 
@@ -36,10 +37,27 @@ python3 Tools/Pipeline/validate_assets.py --json a.json
 
 It reads only the git index, so check what you are about to commit: `git add` first.
 
+## Shot diff
+
+```sh
+python3 Tools/Pipeline/shotdiff.py BASELINE_DIR NEW_DIR --out diff/   # exit 0 match, 2 differ, 1 bad input
+```
+
+Per view (PNG name) it averages 8x8 blocks and counts the blocks whose colour moved more than 12
+(0-255). Over 2% of blocks moved marks the view CHANGED. That passes TAA and particle noise, and
+catches a moved camera, a missing house, a black frame or a lighting break. It also reports views
+that are MISSING, NEW or a different SIZE, plus brightness before and after. `--out` writes
+`report.md`, `report.json` and `<view>.diff.png` heat maps (red = changed blocks). Tune with
+`--threshold` and `--block-delta`. It's pure Python, about 3 s per 1080p shot.
+
+Use it to compare a slice build's `shots\` with the last good set, `shots-packaged\` with
+`shots\` (does the packaged game look like the editor build?), or the same views before and
+after a lighting or art PR.
+
 ## Packaged build (runner step `package`)
 
-Install: Slice copies `Runner/package.bat`, `Runner/package.ps1` and `Runner/package_report.py`
-into the runner's `tools\` folder (`Claude outputs\ItsHistory\tools\`). Then queue `package` like any step.
+Install: Slice copies `Runner/package.bat`, `Runner/package.ps1`, `Runner/package_report.py` and
+`shotdiff.py` into the runner's `tools\` folder (`Claude outputs\ItsHistory\tools\`). Then queue `package` like any step.
 
 1. `build.bat` (sync + editor compile). Stops here if that fails.
 2. `RunUAT BuildCookRun -platform=Win64 -clientconfig=Development -build -cook -stage -pak -iostore -compressed -archive`
@@ -47,6 +65,8 @@ into the runner's `tools\` folder (`Claude outputs\ItsHistory\tools\`). Then que
 3. Smoke: the packaged game runs the slice's `-ihshots` tour into `shots-packaged\` and quits. Killed after 10 min.
 4. `package_report.py` writes `logs\package-summary.json`, appends `logs\package-history.csv`
    and puts the summary under the `exit=N` line of `logs\package.result.txt`.
+5. If `shotdiff.py` is installed, it compares `shots-packaged\` with the editor build's `shots\`
+   into `logs\shotdiff-packaged\` and `logs\shotdiff-packaged.txt`. This is information only and doesn't change the exit.
 
 `logs\package.txt` containing `shipping` makes a Shipping package instead (no logs in the smoke run).
 Nightly means: Slice queues `package` once a day in the QA nightly slot (queue order 5 in
