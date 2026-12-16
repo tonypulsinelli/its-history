@@ -51,9 +51,9 @@ DRIVER_MESH = GASP_ROOT + "/Characters/UEFN_Mannequin/Meshes/SKM_UEFN_Mannequin"
 RETARGETERS = (
     GASP_ROOT + "/MetaHumans/Common/Common/Rigs/RTG_UEFN_to_Metahuman_nrw",
     GASP_ROOT + "/MetaHumans/Common/Common/Rigs/RTG_UEFN_to_Metahuman_ovw",
-    GASP_ROOT + "/MetaHumans/Common/Common/Rigs/RTG_metahuman",
+    GASP_ROOT + "/MetaHumans/Common/Common/RTG_metahuman",
 )
-IK_RIGS = (GASP_ROOT + "/MetaHumans/Common/Common/Rigs/IK_metahuman",)
+IK_RIGS = (GASP_ROOT + "/MetaHumans/Common/Common/IK_metahuman",)
 BODY_MESH = "/MetaHumanCharacter/Body/IdentityTemplate/SKM_Body"
 MH_SKELETON = "/MetaHumanCharacter/Female/Medium/NormalWeight/Body/metahuman_base_skel"
 
