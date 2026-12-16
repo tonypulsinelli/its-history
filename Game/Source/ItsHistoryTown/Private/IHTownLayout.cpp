@@ -252,12 +252,14 @@ bool UIHTownLayout::LoadRoads(const FString& Dir)
 			E.Name = Str(O, TEXT("name"));
 			E.From = int32(Num(O, TEXT("from"), -1));
 			E.To = int32(Num(O, TEXT("to"), -1));
-			E.Class = FName(*Str(O, TEXT("class")));
+			E.RoadClass = FName(*Str(O, TEXT("class")));
 			E.Width = float(Num(O, TEXT("width")));
 			E.Sidewalk = float(Num(O, TEXT("sidewalk")));
 			E.Lanes = int32(Num(O, TEXT("lanes")));
 			E.SpeedKph = float(Num(O, TEXT("speedKph")));
 			E.bPedestrianOnly = Bool(O, TEXT("pedestrianOnly"));
+			const FString EdgeControl = Str(O, TEXT("control"));
+			E.Control = EdgeControl.IsEmpty() ? NAME_None : FName(*EdgeControl);
 			const TArray<TSharedPtr<FJsonValue>>* Shape = nullptr;
 			if (O->TryGetArrayField(TEXT("shape"), Shape))
 			{

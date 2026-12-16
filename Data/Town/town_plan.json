@@ -284,16 +284,12 @@
    "kind": "signal"
   },
   {
-   "at": "main_street x river_street",
+   "at": "main_street_south x river_street",
    "kind": "stop_all_way"
   },
   {
-   "at": "main_street x new_road",
+   "at": "main_street_south x new_road",
    "kind": "stop_minor"
-  },
-  {
-   "at": "elm_street x wren_street",
-   "kind": "stop_all_way"
   },
   {
    "at": "church_lane bridge",
@@ -545,7 +541,7 @@
    "id": "the_falls",
    "sim": null,
    "point": [-272, 335],
-   "site": [60, 40],
+   "site": [44, 40],
    "_note": "Set piece: falls mesh, spray niagara, the curtain kids stand behind, railing with carved initials at the overlook.",
    "overWater": true
   },
@@ -682,7 +678,7 @@
    "id": "falls_overlook",
    "name": "Falls Overlook",
    "proposal": true,
-   "polygon": [[-250, 330], [-215, 330], [-215, 375], [-250, 375]],
+   "polygon": [[-248, 330], [-215, 330], [-215, 375], [-248, 375]],
    "_note": "Railing with carved initials, coin viewer, the spot every photo of the town is taken from."
   }
  ]

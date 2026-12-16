@@ -105,9 +105,7 @@
     "elm_street",
     "wren_street"
    ],
-   "degree": 2,
-   "control": "stop_all_way",
-   "crosswalks": true
+   "degree": 2
   },
   {
    "id": 2,
@@ -150,11 +148,8 @@
     "river_street"
    ],
    "degree": 3,
-   "stopFor": [
-    "river_street"
-   ],
-   "control": "stop_minor",
-   "crosswalks": false
+   "control": "stop_all_way",
+   "crosswalks": true
   },
   {
    "id": 5,
@@ -169,10 +164,6 @@
     "new_road"
    ],
    "degree": 3,
-   "stopFor": [
-    "county_road",
-    "new_road"
-   ],
    "control": "stop_minor",
    "crosswalks": false
   },

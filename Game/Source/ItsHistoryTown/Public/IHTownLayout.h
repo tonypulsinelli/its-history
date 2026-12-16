@@ -5,6 +5,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "UObject/SoftObjectPath.h"
 #include "IHTownLayout.generated.h"
 
 // One parcel. Units cm, +X east, +Y north. Transform = the building's ground centre,
@@ -78,12 +79,14 @@ struct ITSHISTORYTOWN_API FIHRoadEdge
 	UPROPERTY(BlueprintReadOnly, Category = "Town") int32 From = INDEX_NONE;
 	UPROPERTY(BlueprintReadOnly, Category = "Town") int32 To = INDEX_NONE;
 	// arterial, downtown, residential, flats, hill, bridge, county, track, path.
-	UPROPERTY(BlueprintReadOnly, Category = "Town") FName Class;
+	UPROPERTY(BlueprintReadOnly, Category = "Town") FName RoadClass;
 	UPROPERTY(BlueprintReadOnly, Category = "Town") float Width = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Town") float Sidewalk = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Town") int32 Lanes = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "Town") float SpeedKph = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "Town") bool bPedestrianOnly = false;
+	// None, or single_lane_yield (Pike Bridge: one car at a time, honk first).
+	UPROPERTY(BlueprintReadOnly, Category = "Town") FName Control;
 	// Centre line, first point at From, last at To, Z on the terrain.
 	UPROPERTY(BlueprintReadOnly, Category = "Town") TArray<FVector> Shape;
 };

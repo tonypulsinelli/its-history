@@ -178,8 +178,13 @@ class TownGenTests(unittest.TestCase):
             self.assertEqual(e["shape"][-1][:2], loc[e["to"]][:2], e["id"])
             self.assertGreater(e["length"], 0)
 
+    def test_plan_has_no_warnings(self):
+        self.assertEqual(self.gen.warnings, [])
+
     def test_named_controls(self):
         nodes = self.roads_doc["nodes"]
+        mr = next(n for n in nodes if {"main_street_south", "river_street"} <= set(n["streets"]))
+        self.assertEqual(mr["control"], "stop_all_way")
         mw = next(n for n in nodes if {"main_street", "wren_street"} <= set(n["streets"]))
         self.assertEqual(mw["control"], "signal_blinking_yellow")
         mc = next(n for n in nodes if {"main_street", "church_lane"} <= set(n["streets"]))

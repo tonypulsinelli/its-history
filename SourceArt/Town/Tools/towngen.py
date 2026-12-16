@@ -352,6 +352,9 @@ class Gen:
                     n = norm(sub(c, q))
                     t = (n[1], -n[0])
                 box = Box(c, t, frontage / 2, depth / 2, tag=("site", lm["id"]))
+                ign = self.wren_ignore(lm) + [("water", lm["id"])]
+                if not self.free(box, ignore_tags=ign):
+                    self.warnings.append("landmark %s overlaps %s" % (lm["id"], self.blocker_of(box, ignore_tags=ign)))
                 sites.append({"id": lm["id"], "kind": "site", "box": box, "district": self.district_at(c)})
                 self.blockers.append(box)
                 continue
@@ -387,6 +390,10 @@ class Gen:
                     yaw = (math.degrees(math.atan2(-n[0], n[1])) + 360.0) % 360.0
                     lot = self.lot_record(lm, kind, street, side, station, bld_c, yaw, fp, parcel_c, frontage, depth, t)
                     self.lots.append(lot)
+                own_road = [b.tag for b in self.blockers if b.tag == ("road", street)]
+                if not self.free(box, ignore_tags=self.wren_ignore(lm) + own_road):
+                    self.warnings.append("landmark %s overlaps %s" % (
+                        lm["id"], self.blocker_of(box, ignore_tags=self.wren_ignore(lm) + own_road)))
                 sites.append({"id": lm["id"], "kind": "site", "box": box, "district": self.district_at(parcel_c)})
                 self.blockers.append(box)
                 continue
@@ -668,6 +675,7 @@ class Gen:
             m = re.match(r"^(\w+) x (\w+)$", c.get("at", ""))
             if m:
                 named[frozenset(m.groups())] = c["kind"]
+        matched = set()
         for n in nodes:
             inc = [e for e in edges if (e["from"] == n["id"] or e["to"] == n["id"]) and not e["pedestrianOnly"]]
             n["degree"] = len(inc)
@@ -676,6 +684,7 @@ class Gen:
             for pair, kind in named.items():
                 if pair <= streets:
                     ctrl = kind
+                    matched.add(pair)
             if ctrl is None and len(inc) >= 3:
                 top = max(rank[e["class"]] for e in inc)
                 minor = sorted({e["street"] for e in inc if rank[e["class"]] < top})
@@ -687,6 +696,9 @@ class Gen:
             if ctrl:
                 n["control"] = ctrl
                 n["crosswalks"] = ctrl in ("signal", "signal_blinking_yellow", "stop_all_way")
+        for pair in named:
+            if pair not in matched:
+                self.warnings.append("traffic control %s matches no junction" % " x ".join(sorted(pair)))
         for e in edges:
             if e["class"] == "bridge":
                 e["control"] = "single_lane_yield"
@@ -927,6 +939,8 @@ def main(argv=None):
     gen = generate()
     for w in gen.warnings:
         print("warning:", w, file=sys.stderr)
+    if gen.warnings and args.check:
+        return 1
     if gen.missing:
         if args.svg:
             with open(args.svg, "w", encoding="utf-8") as f:

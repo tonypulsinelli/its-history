@@ -132,6 +132,8 @@ lots by name; the graph only has to make that trip look right.
 
 ## Reading the town from the camera
 
+- Directions below are on the plan's map (north up, east right), not the UE top viewport,
+  which shows the same town mirrored left to right.
 - **Every district has one camera anchor** (`levels.json`): the overview height and
   pitch that frames it. Downtown frames the Main and Wren crossing with the clock tower
   in the top third; the Flats keep the river on the left and the Falls at the top; the
@@ -156,8 +158,10 @@ lots by name; the graph only has to make that trip look right.
    Instance the Town studio owns under `Game/Content/ItsHistory/Town/Levels/`, path in
    `levels.json`. Slice loads them from that list; two studios never edit one `.umap`.
 3. **`UIHTownLayout`** (GameInstance subsystem, `Game/Source/ItsHistoryTown`) loads
-   `lots.json` and answers `FindLot(Address, OutTransform, OutFootprint)`.
-   `AIHTownDirector::LotTransform` calls it first and falls back to its rows.
+   `lots.json` and answers `FindLot(Address, OutTransform, OutFootprint)`. Slice's
+   follow-up: register the module (uproject, both Target.cs files), call `FindLot` at
+   the top of `AIHTownDirector::LotTransform` with its rows as the fallback, and stage
+   `Data/Town` into `Content/ItsHistory/Core/Data/Town` for packaged builds.
 4. **PCG, driven by the data:**
    - *Street* graph per road edge: curbs, gutters, street lights every 30 m, hydrants,
      mailboxes, power poles on the Flats and outskirts (wires, not buried), parked cars
