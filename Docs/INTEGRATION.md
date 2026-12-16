@@ -132,9 +132,9 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
   key 0 to `ReturnToDirector`, key P to `SetAutopilot` (toggle); `QueueActivity(Id)`
   is BlueprintCallable for UI's day-plan widget.
 - Dares: when the caller sets `FIHVerbOption::Danger` (0..1), `DoVerb(TakeRisk)` calls
-  `takeRisk(what, danger)`; 0 keeps the plain dare. `FIHVerbOption::Place` is
-  carried for Came Up Laughing and is passed on once the sim's
-  `takeRisk(what, danger, place)` lands.
+  `takeRisk(what, danger)`; 0 keeps the plain dare. `FIHVerbOption::Place`
+  (e.g. `the_falls`, which Came Up Laughing keys on) goes to
+  `takeRisk(what, danger, place)` with it.
 
 ### People in the street (NPC life)
 - `IHWhereabouts.h` (ItsHistorySim): `FIHWhereaboutsHooks::Provider` answers

@@ -344,8 +344,8 @@ struct ITSHISTORYSIM_API FIHVerbOption
 	// TakeRisk only: 0..1 danger for takeRisk(what, danger) (Gameplay's Reckless dares).
 	// 0 = the plain dare (the sim's default danger and cooldown).
 	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") float Danger = 0.f;
-	// TakeRisk only: where the dare happens (Came Up Laughing). Passed to the sim once
-	// takeRisk(what, danger, place) lands; until then it is carried but unused.
+	// TakeRisk only: where the dare happens, e.g. "the_falls" (Came Up Laughing keys on it).
+	// Passed to takeRisk(what, danger, place) when Danger > 0.
 	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") FName Place;
 };
 
