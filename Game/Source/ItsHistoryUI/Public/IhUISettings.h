@@ -72,6 +72,8 @@ public:
 	TSoftClassPtr<UIhActivatableScreen> BuildBuyScreenClass;
 	UPROPERTY(Config, EditAnywhere, Category = "Screens")
 	TSoftClassPtr<UIhActivatableScreen> GameplayCardScreenClass;
+	UPROPERTY(Config, EditAnywhere, Category = "Screens")
+	TSoftClassPtr<UIhActivatableScreen> DayScreenClass;
 
 	// The HUD's "nearby" list and echo panel: characters and past-life homes
 	// within this distance of the player's character (cm).

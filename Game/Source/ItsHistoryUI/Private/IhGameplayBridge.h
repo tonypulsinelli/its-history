@@ -17,6 +17,7 @@
 
 #include "CoreMinimal.h"
 #include "IHGameplayTypes.h"
+#include "IHTypes.h"
 #include "IhUITypes.h"
 #include "UObject/Object.h"
 
@@ -43,12 +44,23 @@ public:
 	bool Poll(float OutNeeds[6], bool& bOutNeedsChanged);
 	void FillHud(FIhHudVM& Hud) const;
 
+	// "Your day" (UI-09): queue, activities, Autopilot, habits.
+	FIhDayPlanVM BuildDayPlan() const;
+	bool PlanActivity(FName Id);
+	bool CancelPlanned(int32 Index);
+	void SetAutopilot(bool bOn);
+	bool SetHabit(FName Id, bool bOn);
+
 	// Pacing buttons.
 	bool SkipAhead();
 	void LiveOutTheYears();
 
 	// The dare confirm: shows the sim's chance first; TryDare only on "Do it".
 	bool OpenDareConfirm(FName DareId);
+	// The wheel's "Take a risk" verb: the same confirm as a dare, with the sim's
+	// chance when Gameplay publishes it. "Do it" performs the verb through
+	// UIhUISubsystem::PerformConfirmedVerb (the player controller walks there).
+	void OpenRiskConfirm(const FIHVerbOption& Verb);
 	// A new chapter of this life (the HUD saw the stage change).
 	void ShowChapter(EIHLifeStage Stage);
 	// Console / screenshots: a stance card for the current obligation (or school).
@@ -65,13 +77,14 @@ private:
 	UFUNCTION() void HandleActivityChanged(const FIHActivityView& Activity);
 	UFUNCTION() void HandleMoment(FName Id, FText Label);
 
-	enum class EAction : uint8 { None, Stance, Beat, BeatResult, Dare, Moment };
+	enum class EAction : uint8 { None, Stance, Beat, BeatResult, Dare, Moment, RiskVerb };
 	struct FPending
 	{
 		FIhGameplayCardVM Card;
 		EAction Action = EAction::None;
 		FName Id;            // dare or moment id
 		bool bGameplayMoment = false; // Gameplay began this moment itself
+		FIHVerbOption Verb;  // RiskVerb: what "Do it" performs
 	};
 
 	void Enqueue(FPending&& Card, bool bFront = false);
