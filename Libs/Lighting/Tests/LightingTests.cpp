@@ -2,6 +2,7 @@
 #include "ItsHistoryLighting/Lighting.h"
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -235,7 +236,8 @@ static void testSimWeather() {
     CHECK(forced.weather == Weather::Clear && forced.lightning == 0.0 && forced.rain == 0.0);
     CHECK(sameState(clear, forced));
   }
-  // Flags off: exactly the rolled weather from before LGT-09 (sum taken with the pre-LGT-09 build).
+  // Flags off: exactly the rolled weather from before LGT-09 (sum taken with the pre-LGT-09 build),
+  // outside the night blend (the dawn-continuity fix changed wind and noise inside it on purpose).
   double sum = 0.0;
   for (uint64_t seed = 1; seed <= 3; ++seed)
     for (int64_t d = 0; d < 8; ++d)
@@ -244,9 +246,11 @@ static void testSimWeather() {
         in.worldSeed = seed;
         in.playedDay = d;
         in.clockHour = k * 0.5;
-        sum += stateSum(evaluate(c, in));
+        const LightState s = evaluate(c, in);
+        if (s.hoursSinceDawn >= 24.0 - c.seasonBlendHours) continue;
+        sum += stateSum(s);
       }
-  CHECK(near(sum, 3379.5960866772098, 1e-9));
+  CHECK(near(sum, 3172.3206402190817, 1e-9));
   // Same flags, same answer (deterministic).
   Input r;
   r.playedDay = 5;
@@ -278,6 +282,56 @@ static void testAirTemp() {
     const LightState b = evaluate(c, in);
     CHECK(b.snow > 0.5 && b.airTempC < -6.0);
   }
+}
+
+static double angleGap(double a, double b) {
+  double d = std::fabs(a - b);
+  while (d > 360.0) d -= 360.0;
+  return d > 180.0 ? 360.0 - d : d;
+}
+
+// QA fuzz findings (2026-12-16): dawn continuity, bad inputs, loading into an empty Config.
+static void testRobustness() {
+  const Config& c = defaultConfig();
+  // Nothing jumps at dawn: the end of day D's night matches day D+1's dawn.
+  for (uint64_t seed = 1; seed <= 8; ++seed) {
+    for (int64_t day = 0; day < 8; ++day) {
+      Input late;
+      late.worldSeed = seed;
+      late.playedDay = day;
+      late.clockHour = c.dawnClockHour - 1e-7;
+      Input dawn = late;
+      dawn.playedDay = day + 1;
+      dawn.clockHour = c.dawnClockHour;
+      const LightState a = evaluate(c, late), b = evaluate(c, dawn);
+      CHECK(angleGap(a.windDirDeg, b.windDirDeg) < 0.01);
+      CHECK(near(a.wind, b.wind, 1e-3) && near(a.rain, b.rain, 1e-3) && near(a.snow, b.snow, 1e-3));
+    }
+  }
+  // Bad clocks never give NaN or broken vectors, and return quickly.
+  const double nan = std::nan("");
+  const double clocks[] = {nan, 1e300, -1e300, 5.6e41, 1e17, 1e9 + 0.5, -3.0};
+  for (double clock : clocks) {
+    Input in;
+    in.clockHour = clock;
+    in.playedDay = INT64_MAX;
+    const LightState s = evaluate(c, in);
+    const double len = std::sqrt(s.sunDir[0] * s.sunDir[0] + s.sunDir[1] * s.sunDir[1] + s.sunDir[2] * s.sunDir[2]);
+    const double mlen = std::sqrt(s.moonDir[0] * s.moonDir[0] + s.moonDir[1] * s.moonDir[1] + s.moonDir[2] * s.moonDir[2]);
+    CHECK(s.hoursSinceDawn >= 0.0 && s.hoursSinceDawn < 24.0);
+    CHECK(near(len, 1.0, 1e-9) && near(mlen, 1.0, 1e-9));
+    CHECK(s.rain == s.rain && s.wind == s.wind && s.exposureBias == s.exposureBias && s.airTempC == s.airTempC);
+  }
+  // Loading into an empty Config fills the tables; a failed load changes nothing.
+  Config empty;
+  std::string err;
+  CHECK(loadConfig(dumpConfig(c), empty, err));
+  CHECK(dumpConfig(empty) == dumpConfig(c));
+  Config kept = c;
+  kept.latitudeDeg = 10.0;
+  CHECK(!loadConfig("{\"site\": {\"latitudeDeg\": 50}, \"weather\": [1,2,3,4,5,6,7,8]}", kept, err));
+  CHECK(kept.latitudeDeg == 10.0);
+  CHECK(!loadConfig("{\"weather\": [1,2,3,4,5,6,7,8]}", empty, err));
 }
 
 static void testSeasonBlend() {
@@ -330,6 +384,7 @@ int main(int argc, char** argv) {
       {"math", testMath},           {"sun_path", testSunPath},       {"light_script", testLightScript},
       {"weather", testWeather},     {"season_blend", testSeasonBlend}, {"config", testConfigRoundTrip},
       {"sim_weather", testSimWeather}, {"air_temp", testAirTemp},
+      {"robust", testRobustness},
   };
   for (auto& t : tests) {
     if (*filter && !std::strstr(t.name, filter)) continue;
