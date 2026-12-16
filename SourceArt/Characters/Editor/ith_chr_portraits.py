@@ -22,7 +22,8 @@ Lighting: the open world's own sun, or (if it has none) a sun, sky atmosphere
 and real-time sky light that the script adds. It never creates, loads or saves
 a level (a level switch crashes this editor), works ITH_PORTRAIT_Z cm (default
 100000) above the open world's origin, and removes what it spawned. Run the
-editor with -unattended so quitting never asks to save the open map. PNGs go to $ITH_RUNNER_OUT/Characters/portraits (else
+editor with -unattended on a /Game map (it waits until one is open, since
+nothing can be spawned into /Engine/Maps/Entry); the map is never saved. PNGs go to $ITH_RUNNER_OUT/Characters/portraits (else
 Game/Saved/ITH/Characters/portraits). Report portraits.json; last line:
 ITH_CHR_PORTRAITS=<shots written>/<shots planned> <report path>.
 """
@@ -123,6 +124,7 @@ class Job:
         self.task_ticks = 0
         self.finished = False
         self.spawned = []
+        self.waiting_logged = False
         self.start = time.time()
         self.timeout = float(os.environ.get("ITH_PORTRAIT_TIMEOUT", "900"))
         self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "90"))
@@ -160,6 +162,9 @@ class Job:
                 C.warn("light %s: %s" % (cls, exc))
         self.camera = self.actors.spawn_actor_from_class(unreal.CameraActor, unreal.Vector(300, 0, RIG_Z + 100),
                                                          rotator((0.0, 180.0, 0.0)))
+        if self.camera is None:
+            C.warn("could not spawn a camera in %s" % world.get_path_name())
+            return False
         self.spawned.append(self.camera)
         try:
             cc = self.camera.get_component_by_class(unreal.CameraComponent)
@@ -195,6 +200,8 @@ class Job:
         try:
             self.editors.open_editor_for_assets(assets=[self.character])
             self.actor = self.sub.spawn_meta_human_actor(character=self.character)
+            if self.actor is None:
+                raise RuntimeError("spawn_meta_human_actor returned None")
             self.actor.set_actor_location_and_rotation(unreal.Vector(0, 0, RIG_Z), rotator((0.0, 0.0, 0.0)), False, True)
         except Exception as exc:  # noqa: BLE001
             C.warn("%s: spawn: %s" % (name, exc))
@@ -249,6 +256,15 @@ class Job:
                 self.wait -= 1
                 return
             if self.phase == "setup":
+                # Spawning returns None until the editor world is a real /Game
+                # level (it starts as /Engine/Maps/Entry): wait for one.
+                world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+                path = world.get_path_name() if world else ""
+                if not path.startswith("/Game/"):
+                    if not self.waiting_logged:
+                        C.log("waiting for a /Game level to open (now %s)" % (path or None))
+                        self.waiting_logged = True
+                    return
                 if not self.setup():
                     self.finish()
                     return
