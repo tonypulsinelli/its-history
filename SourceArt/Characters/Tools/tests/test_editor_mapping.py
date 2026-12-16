@@ -399,8 +399,18 @@ class CastBatches(unittest.TestCase):
         ledger = {"a": {"complete": True, "digest": "1"},      # done
                   "b": {"complete": True, "digest": "old"},    # plan changed: rebuild
                   "c": {"complete": False, "digest": "3"}}     # failed: retry
-        self.assertEqual(M.cast_batch(assets, dig, ledger, 2), (["b", "c"], ["a"], ["d"]))
+        # new plans first (b, d), the failure (c) after them
+        self.assertEqual(M.cast_batch(assets, dig, ledger, 2), (["b", "d"], ["a"], ["c"]))
         self.assertEqual(M.cast_batch(assets, dig, {}, 10), (assets, [], []))
+
+    def test_failures_cannot_starve_the_rest(self):
+        assets = ["x%d" % i for i in range(8)]
+        dig = {a: "1" for a in assets}
+        ledger = {a: {"complete": False, "digest": "1", "tries": 1} for a in assets[:6]}
+        todo, done, later = M.cast_batch(assets, dig, ledger, 6)
+        self.assertEqual(todo[:2], ["x6", "x7"])
+        ledger = {a: {"complete": False, "digest": "1", "tries": 3} for a in assets}
+        self.assertEqual(M.cast_batch(assets, dig, ledger, 6), ([], assets, []))  # given up: run ends
 
     def test_plan_digest_is_stable(self):
         sets, bank = load("wardrobe_sets.json"), load("face_bank.json")

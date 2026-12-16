@@ -33,7 +33,9 @@ Runs in batches (Tony's PC must stay under 75% RAM): ITH_CAST_BATCH characters
 per run (default 6), none started at ITH_CAST_RAM_STOP% RAM or more (default 62),
 each unloaded and garbage-collected after saving. A ledger
 (Game/Saved/ITH/Characters/cast_ledger.json) skips characters already saved
-complete from the same plan; ITH_CAST_REBUILD=1 ignores it. Preset face data is
+complete from the same plan (failures are retried after new ones, up to 3
+tries); ITH_CAST_REBUILD=<word> rebuilds everything once for each new word.
+Without outfit items found it builds nothing (ITH_CAST_ALLOW_BARE=1 overrides). Preset face data is
 cached in face_cache.json; ITH_CAST_READ_BANK=1 reads all 29 presets for the report.
 Writes cast.json (all ledger results for the current plans, items found, face
 bank) to Game/Saved/ITH/Characters and $ITH_RUNNER_OUT/Characters.
@@ -269,8 +271,9 @@ def preset_face(sub, preset, scratch):
                 pass
             _drop_copy(obj, scratch)
     FACE_CACHE[name] = (data, info)
-    if data["coeffs"] or data["lm"]:
-        C.write_json(face_cache_path(), {k: [v[0], v[1]] for k, v in FACE_CACHE.items()})
+    if data["coeffs"] or data["lm"]:  # only presets read successfully are kept for later runs
+        C.write_json(face_cache_path(), {k: [v[0], v[1]] for k, v in FACE_CACHE.items()
+                                         if v[0].get("coeffs") or v[0].get("lm")})
     C.collect_garbage()
     return data
 
@@ -530,6 +533,12 @@ def main():
         C.warn("wardrobe search failed: %s" % exc)
         outfits, grooms = [], {}
     C.log("found %d outfits and grooms %s" % (len(outfits), {k: len(v) for k, v in grooms.items()}))
+    if len(outfits) <= len(sets.get("outfitDefault", [])) and os.environ.get("ITH_CAST_ALLOW_BARE") != "1":
+        # The asset registry search failed or nothing is imported: building now
+        # would dress everyone in the default garment and change every plan.
+        C.warn("only %d outfit items found; not building (ITH_CAST_ALLOW_BARE=1 to build anyway)" % len(outfits))
+        print("ITH_CHR_CAST=0/%d left=%d no-outfits" % (len(cast), len(cast)))
+        return 1
     load_face_cache()
     scratch = bank.get("scratchPath", C.CONTENT_ROOT + "/MetaHumans/FaceBank")
     if os.environ.get("ITH_CAST_READ_BANK") == "1":  # read all 29 presets for the report
@@ -540,20 +549,23 @@ def main():
     batch = max(1, C.env_int("ITH_CAST_BATCH", "6"))
     ram_stop = C.env_int("ITH_CAST_RAM_STOP", "62")
     ledger_file = os.path.join(C.SAVED_DIR, "cast_ledger.json")
-    ledger = {} if os.environ.get("ITH_CAST_REBUILD") == "1" else C.read_json(ledger_file, {})
+    ledger = C.read_json(ledger_file, {})
+    # ITH_CAST_REBUILD=<any word> rebuilds everything once per word: the word is
+    # part of every digest, so a run that keeps it set still finishes.
+    token = os.environ.get("ITH_CAST_REBUILD", "")
     by_asset, digests = {}, {}
     for entry in cast:
         a = M.asset_name(entry)
         by_asset[a] = entry
         try:
-            digests[a] = M.plan_digest(M.plan_for(entry, sets, outfits, grooms, bank))
+            digests[a] = M.plan_digest([M.plan_for(entry, sets, outfits, grooms, bank), token])
         except Exception as exc:  # noqa: BLE001
             C.warn("%s: plan: %s" % (a, exc))
             digests[a] = ""
     order = [M.asset_name(e) for e in cast]
     todo, done, later = M.cast_batch(order, digests, ledger, batch)
     C.log("cast batch %d: %d to build, %d already built, %d for later runs" % (batch, len(todo), len(done), len(later)))
-    failed = 0
+    failed, built_now = 0, 0
     for a in todo:
         load = C.memory_load()
         if load is not None and load >= ram_stop:
@@ -568,17 +580,32 @@ def main():
             plan, applied, ok = {"asset": a}, {}, False
         whole = ok and complete(applied)
         failed += 0 if whole else 1
-        ledger[a] = {"digest": digests[a], "complete": whole,
+        built_now += 1
+        prev = ledger.get(a) or {}
+        tries = (prev.get("tries", 0) if prev.get("digest") == digests[a] else 0) + 1
+        ledger[a] = {"digest": digests[a], "complete": whole, "tries": tries,
                      "result": {"plan": plan, "applied": applied, "saved": ok, "complete": whole},
                      "ramAfter": C.memory_load()}
         C.write_json(ledger_file, ledger)
         C.log("%s saved=%s complete=%s applied=%s" % (a, ok, whole, sorted(applied)))
-    results = [ledger[a]["result"] for a in order if a in ledger and ledger[a].get("digest") == digests[a]]
+    results = []
+    for a in order:
+        rec = ledger.get(a) or {}
+        if rec.get("digest") == digests[a]:
+            r = dict(rec["result"])
+            r["tries"] = rec.get("tries", 1)
+            results.append(r)
+        else:
+            results.append({"plan": {"asset": a}, "pending": True})
     built = sum(1 for r in results if r.get("complete"))
     faces = sum(1 for r in results if "face" in r.get("applied", {}))
-    left = len(order) - built
+    gave_up = [a for a in order if a in done and not (ledger.get(a) or {}).get("complete")]
+    left = len(order) - built - len(gave_up)
+    if gave_up:
+        C.warn("gave up after 3 tries: %s" % ", ".join(gave_up))
     path = C.write_report("cast.json", {"script": "ith_chr_cast", "results": results,
-                                        "batch": batch, "builtThisRun": len(todo), "left": left,
+                                        "batch": batch, "builtThisRun": built_now, "left": left,
+                                        "gaveUp": gave_up,
                                         "outfitItems": outfits, "groomItems": grooms,
                                         "faceBank": {k: v[1] for k, v in sorted(FACE_CACHE.items())},
                                         "problems": C.problems()})

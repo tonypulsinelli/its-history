@@ -377,20 +377,25 @@ def plan_digest(plan) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
 
 
-def cast_batch(assets, digests, ledger, batch):
-    """Split the cast for one run: (to build now, already built, for later runs).
-    An asset counts as built if the ledger says it was saved complete from the
-    same plan digest. At most `batch` are built per run (Tony's PC RAM rule)."""
-    todo, done, later = [], [], []
+def cast_batch(assets, digests, ledger, batch, max_tries=3):
+    """Split the cast for one run: (to build now, done, for later runs).
+    Done = saved complete from the same plan digest, or failed max_tries times
+    with that digest (given up, reported). Characters never tried with this
+    plan go first; failures are retried after them, so a few characters that
+    always fail can't starve the rest. At most `batch` are built per run
+    (Tony's PC RAM rule)."""
+    fresh, retry, done = [], [], []
     for a in assets:
         rec = ledger.get(a) or {}
-        if rec.get("complete") and rec.get("digest") == digests.get(a):
+        same = rec.get("digest") == digests.get(a)
+        if same and (rec.get("complete") or rec.get("tries", 0) >= max_tries):
             done.append(a)
-        elif len(todo) < batch:
-            todo.append(a)
+        elif same:
+            retry.append(a)
         else:
-            later.append(a)
-    return todo, done, later
+            fresh.append(a)
+    queue = fresh + retry
+    return queue[:batch], done, queue[batch:]
 
 
 def plan_for(entry, sets, outfit_items=(), groom_items=None, face_bank=None):
