@@ -411,6 +411,11 @@ bool UIHBuildSubsystem::ToAction(const FIHBuildAction& In, ihb::Action& Out) con
 		Out = ihb::Action::demolish(uint32(FMath::Max(0, In.PieceUid)));
 		return true;
 	}
+	if (In.bMove)
+	{
+		Out = ihb::Action::move(uint32(FMath::Max(0, In.PieceUid)), In.X, In.Y, In.Floor, ToSide(In.Side), In.Rotation);
+		return true;
+	}
 	Out = ihb::Action::place(ToStd(In.Piece), In.X, In.Y, In.Floor, ToSide(In.Side), In.Rotation);
 	Out.mark = ToStd(In.Mark);
 	return true;
@@ -540,6 +545,7 @@ FIHBuildVerdict UIHBuildSubsystem::DoAction(const FIHBuildAction& Action)
 	// Pay first (the net amount: a demolish refund is negative), then build.
 	if (!Spend(Check.cost)) return CantPay(Check);
 	uint32 NewUid = 0;
+	const ihb::Plan Before = Plan; // for undo (same played day, full refund)
 	const ihb::Verdict Done = ihb::apply(Plan, BuildCatalog, BuildRules, Who, A, &NewUid);
 	if (!Done.ok())
 	{
@@ -551,6 +557,15 @@ FIHBuildVerdict UIHBuildSubsystem::DoAction(const FIHBuildAction& Action)
 		UE_LOG(LogItsHistory, Warning, TEXT("Build: price changed between check and build on building %d; difference not paid."), ActiveBuilding);
 	}
 	PermitsReadyOn.Remove(Key);
+	{
+		// The undo label: the piece id for a place (UndoLastEdit uses it to
+		// give back an undone signature piece), else "demolish <id>" / "move <id>".
+		const int32 Pi = Before.indexOf(A.uid);
+		const std::string Def = A.kind == ihb::Action::Kind::Place ? A.def : (Pi >= 0 ? Before.pieces[size_t(Pi)].def : std::string());
+		const char* Verb = A.kind == ihb::Action::Kind::Demolish ? "demolish " : A.kind == ihb::Action::Kind::Move ? "move " : A.kind == ihb::Action::Kind::Restore ? "restore " : "";
+		ihb::record(Undo, Before, Done.cost, Who.today, std::string(Verb) + Def);
+		UndoBuilding = ActiveBuilding;
+	}
 	const int32 PlacedDef = NewUid ? BuildCatalog.find(A.def) : -1;
 	if (PlacedDef >= 0 && BuildCatalog.pieces[size_t(PlacedDef)].signature)
 	{
@@ -693,6 +708,7 @@ bool UIHBuildSubsystem::SetPlanText(int32 BuildingId, const FString& Text)
 	}
 	ihb::Plan& Plan = PlanFor(BuildingId);
 	Plan = Loaded;
+	if (BuildingId == UndoBuilding) Undo.clear(); // undo would put back a stale plan
 	PushPlanToSim(BuildingId, Plan);
 	OnPlanChanged.Broadcast(BuildingId);
 	return true;
@@ -723,6 +739,21 @@ void UIHBuildSubsystem::SetToolFromUI(const FString& PieceId)
 	Preview->SetTool(PieceId);
 }
 
+void UIHBuildSubsystem::SetBuildCameraZoom(float Alpha01)
+{
+	if (IsValid(Preview)) Preview->SetBuildCameraZoom(Alpha01);
+}
+
+void UIHBuildSubsystem::RotateBuildCamera(int32 Steps)
+{
+	if (IsValid(Preview)) Preview->RotateBuildCamera(Steps);
+}
+
+void UIHBuildSubsystem::RecentreBuildCamera()
+{
+	if (IsValid(Preview)) Preview->RecentreBuildCamera();
+}
+
 FString UIHBuildSubsystem::GetBuildModeRefusal(int32 BuildingId) const
 {
 	if (!Sim || !Sim->GetSimulation()) return TEXT("The sim isn't running (or the time-skip is under way).");
@@ -732,11 +763,60 @@ FString UIHBuildSubsystem::GetBuildModeRefusal(int32 BuildingId) const
 	return FString();
 }
 
+bool UIHBuildSubsystem::CanUndo() const
+{
+	return ActiveBuilding >= 0 && UndoBuilding == ActiveBuilding && ihb::canUndo(Undo, ihb::Day(GetToday()));
+}
+
+FString UIHBuildSubsystem::GetUndoLabel() const
+{
+	if (!CanUndo()) return FString();
+	const std::string L = ihb::undoLabel(Undo, ihb::Day(GetToday()));
+	// "move sofa" -> "Move Sofa"-style text is UI's; give the catalog label for the piece.
+	const size_t Space = L.find(' ');
+	const std::string Id = Space == std::string::npos ? L : L.substr(Space + 1);
+	const int32 Di = BuildCatalog.find(Id);
+	const FString Label = Di >= 0 ? FString(UTF8_TO_TCHAR(BuildCatalog.pieces[size_t(Di)].label.c_str())) : FString(UTF8_TO_TCHAR(Id.c_str()));
+	if (Space == std::string::npos) return FString::Printf(TEXT("Undo: build %s"), *Label);
+	return FString::Printf(TEXT("Undo: %s %s"), *FString(UTF8_TO_TCHAR(L.substr(0, Space).c_str())), *Label);
+}
+
+bool UIHBuildSubsystem::UndoLastEdit()
+{
+	if (!CanUndo()) return false;
+	ihb::Builder Who;
+	if (!MakeBuilder(ActiveBuilding, Who)) return false;
+	const ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
+	const int32 Household = S ? S->world().people[size_t(Who.person)].household : ih::kNone;
+	// Give back what the edit cost (a negative amount takes a sale's refund
+	// back). Pay first, so an undo the household can't cover changes nothing.
+	const double Paid = Undo.entries.back().paid;
+	const std::string Label = Undo.entries.back().label;
+	if (Paid != 0.0 && !PayFromHousehold(Household, -Paid)) return false;
+	ihb::Plan& Plan = PlanFor(ActiveBuilding);
+	double Refund = 0.0;
+	if (!ihb::undo(Undo, Plan, ihb::Day(GetToday()), &Refund))
+	{
+		if (Paid != 0.0) PayFromHousehold(Household, Paid); // shouldn't happen: CanUndo said yes
+		return false;
+	}
+	const int32 Di = BuildCatalog.find(Label);
+	if (Di >= 0 && BuildCatalog.pieces[size_t(Di)].signature)
+	{
+		SignatureUsedBy.erase(std::to_string(Who.soul) + ":" + std::to_string(Sim->GetPlayerLife().LifeNumber));
+	}
+	PushPlanToSim(ActiveBuilding, Plan);
+	OnPlanChanged.Broadcast(ActiveBuilding);
+	return true;
+}
+
 bool UIHBuildSubsystem::BeginBuildMode(int32 BuildingId)
 {
 	if (!GetBuildModeRefusal(BuildingId).IsEmpty()) return false;
 	EndBuildMode();
 	ActiveBuilding = BuildingId;
+	Undo.clear();
+	UndoBuilding = BuildingId;
 	PlanFor(BuildingId);
 	UWorld* World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
 	AIHBuildingActor* Actor = FindBuildingActor(BuildingId);
@@ -758,6 +838,8 @@ void UIHBuildSubsystem::EndBuildMode()
 		Preview->Destroy();
 	}
 	Preview = nullptr;
+	Undo.clear(); // leaving build mode makes the work real
+	UndoBuilding = -1;
 	if (ActiveBuilding >= 0)
 	{
 		ActiveBuilding = -1;
@@ -794,6 +876,7 @@ void UIHBuildSubsystem::HandleStepped()
 	const int64 Since = LastSteppedDay;
 	LastSteppedDay = Today;
 	if (Since < 0 || Today <= Since) return;
+	Undo.clear(); // a new day: today's edits are real now (town builders may also have changed plans)
 	MarkFinishedHouses();
 	if (ActiveBuilding < 0) return;
 	// A piece finishing or a permit coming through redraws the lot.

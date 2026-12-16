@@ -25,6 +25,7 @@ THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryBuild/Catalog.h"
 #include "ItsHistoryBuild/Edit.h"
 #include "ItsHistoryBuild/Plan.h"
+#include "ItsHistoryBuild/Undo.h"
 THIRD_PARTY_INCLUDES_END
 #include <map>
 #include <set>
@@ -65,6 +66,15 @@ public:
 	// preview's tool. An empty id puts the tool away. Ignored outside build mode.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
 	void SetToolFromUI(const FString& PieceId);
+	// The build camera, for on-screen buttons (forwarded to the preview; no-ops
+	// outside build mode or with ih.build.camera 0). Zoom: 0 nearest .. 1 farthest;
+	// Steps: 45-degree turns, positive clockwise seen from above.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	void SetBuildCameraZoom(float Alpha01);
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	void RotateBuildCamera(int32 Steps = 1);
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	void RecentreBuildCamera();
 
 	// --- catalog and actions ------------------------------------------------
 	// Every catalog piece, with whether the player could use it at all now.
@@ -112,6 +122,17 @@ public:
 	// Moves the player's household into a habitable house it owns (sim's moveHome).
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
 	bool MoveIn(int32 BuildingId, FString& OutReason);
+
+	// Undo (BLD-11): edits made today in this build session can be undone for
+	// a full refund (a sale's refund is taken back). Leaving build mode or the
+	// day ending makes the work real. Permits filed stay filed.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Build")
+	bool CanUndo() const;
+	// "Undo: build Sofa", "Undo: move Sofa", "Undo: demolish Room"; empty when nothing to undo.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Build")
+	FString GetUndoLabel() const;
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	bool UndoLastEdit();
 
 	// Save text for one plan (stand-in for the sim's save until BLD-05).
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
@@ -197,6 +218,8 @@ private:
 	TMap<int32, int32> Generations;                    // building generation each plan was made for
 	TMap<int32, int32> GenerationsBeforeSkip;          // every building's generation at the player's death
 	int32 ActiveBuilding = -1;
+	ihb::UndoLog Undo;       // this build session's edits (BLD-11)
+	int32 UndoBuilding = -1; // the building Undo belongs to
 	int32 LastRun = -1;
 	int64 LastSteppedDay = -1;                         // OnStepped batches days; check the whole span
 	int32 LastTownYear = INDEX_NONE;                   // last in-game year the town builders ran (or first saw)

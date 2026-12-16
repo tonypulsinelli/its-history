@@ -5,6 +5,7 @@
 #include "ItsHistoryBuild/History.h"
 #include "ItsHistoryBuild/Plan.h"
 #include "ItsHistoryBuild/Town.h"
+#include "ItsHistoryBuild/Undo.h"
 
 #include <cstdio>
 #include <limits>
@@ -1189,6 +1190,165 @@ static void qaEdgeInputs() {
   CHECK_EQ_REF(checkAction(empty, g_cat, g_rules, murky, Action::place("room", 2, 3)).refusal, Refusal::NeedsRepair);
 }
 
+// ---------------------------------------------------------------- move and undo
+
+static void moveActions() {
+  Plan p = lot();
+  Builder b = adult();
+  const uint32_t r1 = put(p, b, Action::place("room", 2, 2));
+  put(p, b, Action::place("room", 3, 2));
+  const uint32_t wall = put(p, b, Action::place("wall", 2, 2, 0, Side::N));
+  const int x0 = 2 * kSubPerCell, y0 = 2 * kSubPerCell;
+  Builder maker = adult();
+  maker.person = 55;
+  maker.soul = 9;
+  maker.today = 400;
+  const uint32_t sofa = put(p, maker, Action::place("sofa", x0, y0));
+  const uint32_t chair = put(p, b, Action::place("armchair", x0 + 8, y0 + 2));
+  CHECK(r1 && wall && sofa && chair);
+  p.pieces[size_t(p.indexOf(sofa))].condition10 = 640;
+  p.pieces[size_t(p.indexOf(sofa))].renovator = 77;
+  // Free, instant, no permit, and the piece keeps who made it.
+  const Verdict v = checkAction(p, g_cat, g_rules, b, Action::move(sofa, x0 + 1, y0 + 1));
+  CHECK(v.ok() && v.cost == 0 && v.buildDays == 0 && !v.permit);
+  uint32_t newUid = 123;
+  CHECK(apply(p, g_cat, g_rules, b, Action::move(sofa, x0 + 1, y0 + 1), &newUid).ok());
+  CHECK(newUid == 0);
+  {
+    const Piece& s = p.pieces[size_t(p.indexOf(sofa))];
+    CHECK(s.x == x0 + 1 && s.y == y0 + 1 && s.floor == 0 && s.uid == sofa);
+    CHECK(s.builder == 55 && s.soul == 9 && s.builtOn == 400 && s.condition10 == 640 && s.renovator == 77);
+  }
+  // Onto its own old footprint (overlapping where it stands now) is fine.
+  CHECK_EQ_REF(why(p, b, Action::move(sofa, x0, y0 + 1)), Refusal::Ok);
+  // Turned a quarter in place.
+  CHECK_EQ_REF(why(p, b, Action::move(sofa, x0 + 1, y0 + 1, 0, Side::None, 1)), Refusal::Ok);
+  // Onto the armchair, out of the house, upstairs with no room.
+  CHECK_EQ_REF(why(p, b, Action::move(sofa, x0 + 6, y0 + 2)), Refusal::Occupied);
+  CHECK(checkAction(p, g_cat, g_rules, b, Action::move(sofa, x0 + 6, y0 + 2)).blocker == chair);
+  CHECK_EQ_REF(why(p, b, Action::move(sofa, 0, 0)), Refusal::NotInRoom);
+  CHECK_EQ_REF(why(p, b, Action::move(sofa, x0, y0, 1)), Refusal::NotInRoom);
+  CHECK_EQ_REF(why(p, b, Action::move(sofa, -100, 0)), Refusal::OutsideLot);
+  // Structure can't be moved.
+  CHECK_EQ_REF(why(p, b, Action::move(r1, 4, 2)), Refusal::CantMove);
+  CHECK_EQ_REF(why(p, b, Action::move(wall, 2, 2, 0, Side::S)), Refusal::CantMove);
+  CHECK_EQ_REF(why(p, b, Action::move(999, 1, 1)), Refusal::NoSuchPiece);
+  // People: a child can't, a stranger can't, a teen can move indoor furniture.
+  Builder kid = adult();
+  kid.ageYears = 8;
+  CHECK_EQ_REF(why(p, kid, Action::move(chair, x0 + 8, y0 + 3)), Refusal::TooYoung);
+  Builder stranger = adult();
+  stranger.owns = false;
+  CHECK_EQ_REF(why(p, stranger, Action::move(chair, x0 + 8, y0 + 3)), Refusal::NotOwner);
+  Builder teen = adult();
+  teen.ageYears = 15;
+  CHECK_EQ_REF(why(p, teen, Action::move(chair, x0 + 8, y0 + 3)), Refusal::Ok);
+  // A tenant moves only within their own room (2, 2), at both ends.
+  Builder tenant = adult();
+  tenant.owns = false;
+  tenant.tenant = true;
+  tenant.ownRoom = {cellKey(2, 2, 0)};
+  const uint32_t chair2 = put(p, b, Action::place("armchair", x0, y0 + 4));
+  CHECK_EQ_REF(why(p, tenant, Action::move(chair2, x0 + 4, y0 + 4)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, tenant, Action::move(chair2, x0 + 6, y0 + 4)), Refusal::TenantOwnRoomOnly);
+  CHECK_EQ_REF(why(p, tenant, Action::move(chair, x0 + 2, y0 + 4)), Refusal::TenantOwnRoomOnly);
+  // Money doesn't matter: it's free.
+  CHECK_EQ_REF(why(p, adult(-500), Action::move(chair, x0 + 8, y0 + 3)), Refusal::Ok);
+  // The yard: garden beds and outdoor furniture move; paving, fences, trees and pools don't.
+  const uint32_t bed = put(p, b, Action::place("garden_bed", 0, 3));
+  const uint32_t bench = put(p, b, Action::place("bench_garden", 0, 5 * kSubPerCell));
+  const uint32_t path = put(p, b, Action::place("path", 0, 1));
+  const uint32_t tree = put(p, b, Action::place("tree", 5, 5));
+  const uint32_t fence = put(p, b, Action::place("fence_picket", 0, 6, 0, Side::N));
+  CHECK(bed && bench && path && tree && fence);
+  CHECK_EQ_REF(why(p, b, Action::move(bed, 1, 4)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, b, Action::move(bed, 5, 5)), Refusal::Occupied); // the tree
+  CHECK_EQ_REF(why(p, b, Action::move(bed, 2, 2)), Refusal::NotInYard);  // a room
+  CHECK_EQ_REF(why(p, b, Action::move(bench, 0, 6 * kSubPerCell)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, b, Action::move(bench, x0, y0 + 4)), Refusal::NotInYard);
+  CHECK_EQ_REF(why(p, b, Action::move(path, 0, 2)), Refusal::CantMove);
+  CHECK_EQ_REF(why(p, b, Action::move(tree, 4, 5)), Refusal::CantMove);
+  CHECK_EQ_REF(why(p, b, Action::move(fence, 1, 6, 0, Side::N)), Refusal::CantMove);
+  // Not while it's still being built, and not a remnant.
+  Builder later = adult();
+  const uint32_t swing = put(p, later, Action::place("swing_set", 0, 0));
+  CHECK(swing);
+  CHECK_EQ_REF(why(p, later, Action::move(swing, 6, 0)), Refusal::CantMove);
+  later.today += 5;
+  CHECK_EQ_REF(why(p, later, Action::move(swing, 6, 0)), Refusal::Ok);
+  p.pieces[size_t(p.indexOf(bed))].remnant = true;
+  CHECK_EQ_REF(why(p, b, Action::move(bed, 1, 4)), Refusal::CantMove);
+  CHECK(movable(g_cat.pieces[size_t(g_cat.find("sofa"))]) && !movable(g_cat.pieces[size_t(g_cat.find("room"))]));
+  // A moved piece survives save and load where it was put.
+  Plan back;
+  std::string err;
+  CHECK(load(save(p), back, err) && save(back) == save(p));
+  CHECK(std::string(refusalName(Refusal::CantMove)) == "CantMove" && refusalText(Refusal::CantMove)[0]);
+}
+
+static void undoInBuildMode() {
+  Plan p = lot();
+  Builder b = adult(75000);
+  put(p, b, Action::place("room", 2, 2));
+  put(p, b, Action::place("room", 3, 2));
+  UndoLog log;
+  CHECK(!canUndo(log, b.today));
+  // Place, then undo: the plan text comes back exactly, and the price is refunded.
+  const std::string before = save(p);
+  uint32_t sofa = 0;
+  const Verdict v = applyRecorded(log, p, g_cat, g_rules, b, Action::place("sofa", 12, 12), &sofa);
+  CHECK(v.ok() && sofa && v.cost == 270);
+  CHECK(canUndo(log, b.today) && undoLabel(log, b.today) == "sofa");
+  double refund = 0;
+  CHECK(undo(log, p, b.today, &refund));
+  CHECK(save(p) == before && refund == 270 && p.indexOf(sofa) < 0);
+  CHECK(!canUndo(log, b.today) && !undo(log, p, b.today, &refund) && refund == 0);
+  // The next piece gets the same uid it would have had: undo puts nextUid back too.
+  uint32_t again = 0;
+  CHECK(applyRecorded(log, p, g_cat, g_rules, b, Action::place("sofa", 12, 12), &again).ok() && again == sofa);
+  // Demolish (a refund), then undo: the piece is back and the refund is taken back.
+  const std::string withSofa = save(p);
+  const Verdict d = applyRecorded(log, p, g_cat, g_rules, b, Action::demolish(again));
+  CHECK(d.ok() && d.cost < 0 && p.indexOf(again) < 0);
+  CHECK(undoLabel(log, b.today) == "demolish sofa");
+  CHECK(undo(log, p, b.today, &refund));
+  CHECK(save(p) == withSofa && refund == d.cost && refund < 0);
+  // A move, undone, puts it back where it was for nothing.
+  CHECK(applyRecorded(log, p, g_cat, g_rules, b, Action::move(again, 13, 12)).ok());
+  CHECK(undo(log, p, b.today, &refund) && refund == 0 && save(p) == withSofa);
+  // A refused action records nothing.
+  const size_t n = log.entries.size();
+  CHECK(!applyRecorded(log, p, g_cat, g_rules, b, Action::place("sofa", 0, 0)).ok());
+  CHECK(log.entries.size() == n);
+  // Not on a later day: by then the work is real. A new day's edit drops yesterday's.
+  CHECK(applyRecorded(log, p, g_cat, g_rules, b, Action::place("armchair", 12, 15)).ok());
+  CHECK(canUndo(log, b.today) && !canUndo(log, b.today + 1));
+  CHECK(!undo(log, p, b.today + 1, &refund) && refund == 0);
+  CHECK(undoLabel(log, b.today + 1).empty());
+  Builder tomorrow = b;
+  tomorrow.today += 1;
+  CHECK(applyRecorded(log, p, g_cat, g_rules, tomorrow, Action::place("poster", 14, 16)).ok());
+  CHECK(log.entries.size() == 1);
+  CHECK(undo(log, p, tomorrow.today) && !canUndo(log, tomorrow.today));
+  // record() with what the caller paid, permit fee included.
+  record(log, p, 900 + g_rules.permitFee, tomorrow.today, "room");
+  CHECK(undo(log, p, tomorrow.today, &refund) && refund == 900 + g_rules.permitFee);
+  // The log keeps the last 64 edits; undoing them all walks back to the 64th-last state.
+  std::vector<std::string> states;
+  for (int i = 0; i < 70; ++i) {
+    states.push_back(save(p));
+    record(log, p, double(i), tomorrow.today, "step");
+    p.nextUid += 1; // any change
+  }
+  CHECK(log.entries.size() == UndoLog::kMaxEntries);
+  int undone = 0;
+  double lastRefund = -1;
+  while (undo(log, p, tomorrow.today, &refund)) { ++undone; lastRefund = refund; }
+  CHECK(undone == 64 && save(p) == states[6] && lastRefund == 6);
+  log.clear();
+  CHECK(log.entries.empty() && !canUndo(log, tomorrow.today));
+}
+
 int main() {
   dataFilesLoad();
   kitModulesExist();
@@ -1224,6 +1384,8 @@ int main() {
   townProjectsKeepTheRules();
   townProjectsLookRight();
   townRepairsComeFirst();
+  moveActions();
+  undoInBuildMode();
   CHECK(ihbUnrealMacroTest());
   // The old name still works for plain C++ callers.
   CHECK(check(lot(), g_cat, g_rules, adult(), Action::place("room", 2, 2)).ok());

@@ -11,7 +11,7 @@ const char* refusalName(Refusal r) {
                                   "UnknownPiece", "OutsideLot", "InSetback", "Occupied", "NoSupport",
                                   "NotTouching", "NotInRoom", "NotInYard", "TooTall", "TooMuchCover",
                                   "NeedsRepair", "NeedsPermit", "CantAfford", "NoSuchPiece", "HoldsUp",
-                                  "SignatureUsed", "TooSteep"};
+                                  "SignatureUsed", "TooSteep", "CantMove"};
   static_assert(sizeof(k) / sizeof(k[0]) == size_t(Refusal::Count), "refusal names");
   return size_t(r) < size_t(Refusal::Count) ? k[size_t(r)] : "?";
 }
@@ -40,6 +40,7 @@ const char* refusalText(Refusal r) {
     case Refusal::HoldsUp: return "Something else rests on it.";
     case Refusal::SignatureUsed: return "You've already left your mark this life.";
     case Refusal::TooSteep: return "The ground slopes too much here.";
+    case Refusal::CantMove: return "That can't be picked up and moved.";
     default: return "";
   }
 }
@@ -65,6 +66,16 @@ Action Action::restore(uint32_t uid) {
   a.uid = uid;
   return a;
 }
+
+Action Action::move(uint32_t uid, int x, int y, int floor, Side side, int rot) {
+  Action a;
+  a.kind = Kind::Move;
+  a.uid = uid;
+  a.x = x; a.y = y; a.floor = floor; a.side = side; a.rot = rot & 3;
+  return a;
+}
+
+bool movable(const PieceDef& d) { return d.category == Category::Furniture || d.category == Category::Garden; }
 
 namespace {
 
@@ -346,11 +357,34 @@ Verdict checkRestore(const Plan& plan, const Catalog& cat, const Rules& rules, c
   return v;
 }
 
+// Move: free and instant, so only who may touch it and where it goes can refuse it.
+Verdict checkMove(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who, const Action& a) {
+  Verdict v;
+  const int i = plan.indexOf(a.uid);
+  if (i < 0) { v.refusal = Refusal::NoSuchPiece; return v; }
+  const Piece& p = plan.pieces[size_t(i)];
+  const PieceDef* d = defOf(cat, p);
+  if (!d) { v.refusal = Refusal::UnknownPiece; return v; }
+  if (!movable(*d) || p.remnant || p.readyOn > who.today) { v.refusal = Refusal::CantMove; return v; }
+  // Person rules at both ends: as demolishing it where it is, and as placing it where it goes.
+  v.refusal = personCheck(rules, who, *d, allInOwnRoom(plan, cat, who, *d, p.x, p.y, p.floor, p.rot));
+  if (!v.ok()) return v;
+  v.refusal = personCheck(rules, who, *d, allInOwnRoom(plan, cat, who, *d, a.x, a.y, a.floor, a.rot));
+  if (!v.ok()) return v;
+  Plan without = plan;
+  without.pieces.erase(without.pieces.begin() + i);
+  v.refusal = placeGeometry(without, cat, rules, *d, Action::place(p.def, a.x, a.y, a.floor, a.side, a.rot), v.blocker);
+  if (!v.ok()) return v;
+  v.blocker = 0;
+  return v;
+}
+
 } // namespace
 
 Verdict checkAction(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& who, const Action& a) {
   if (a.kind == Action::Kind::Demolish) return checkDemolish(plan, cat, rules, who, a);
   if (a.kind == Action::Kind::Restore) return checkRestore(plan, cat, rules, who, a);
+  if (a.kind == Action::Kind::Move) return checkMove(plan, cat, rules, who, a);
   Verdict v;
   const int di = cat.find(a.def);
   if (di < 0) { v.refusal = Refusal::UnknownPiece; return v; }
@@ -406,6 +440,13 @@ Verdict apply(Plan& plan, const Catalog& cat, const Rules& rules, const Builder&
     p.condition10 = 1000;
     p.renovator = who.person; // builder, soul and mark stay
     return v;
+  }
+  if (a.kind == Action::Kind::Move) {
+    Piece& p = plan.pieces[size_t(plan.indexOf(a.uid))];
+    p.x = a.x; p.y = a.y; p.floor = a.floor;
+    p.side = Side::None; // movable pieces sit on cells, not edges
+    p.rot = a.rot & 3;
+    return v; // uid, builder, soul, mark, condition, renovator, builtOn and place in build order stay
   }
   const PieceDef& d = cat.pieces[size_t(cat.find(a.def))];
   // Roof style and room surfaces replace what was there.

@@ -1,5 +1,6 @@
 #include "IHBuildPreview.h"
 
+#include "IHBuildCamera.h"
 #include "IHBuildKit.h"
 #include "IHBuildSubsystem.h"
 #include "ItsHistorySim.h"
@@ -17,6 +18,7 @@
 #include "InputAction.h"
 #include "InputCoreTypes.h"
 #include "InputMappingContext.h"
+#include "InputModifiers.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
@@ -81,7 +83,7 @@ namespace
 	bool SameAction(const FIHBuildAction& A, const FIHBuildAction& B)
 	{
 		return A.Piece == B.Piece && A.X == B.X && A.Y == B.Y && A.Floor == B.Floor && A.Side == B.Side &&
-		       A.Rotation == B.Rotation && A.Mark == B.Mark && A.bDemolish == B.bDemolish && A.PieceUid == B.PieceUid;
+		       A.Rotation == B.Rotation && A.Mark == B.Mark && A.bDemolish == B.bDemolish && A.PieceUid == B.PieceUid && A.bMove == B.bMove;
 	}
 
 	bool SameVerdict(const FIHBuildVerdict& A, const FIHBuildVerdict& B)
@@ -109,6 +111,19 @@ namespace
 	TAutoConsoleVariable<int32> CVarKitMeshes(TEXT("ih.build.kitmeshes"), 1,
 		TEXT("Build mode: 1 draws World art's kit meshes where they are imported, 0 placeholder blocks only."),
 		FConsoleVariableDelegate::CreateStatic(&OnKitMeshesChanged), ECVF_Default);
+
+	// ih.build.camera: 1 build mode takes the view with its own camera, 0 keeps the
+	// player's. Read by each preview's tick (it ticks even while paused), so a
+	// change applies on the next frame and needs no callback.
+	TAutoConsoleVariable<int32> CVarBuildCamera(TEXT("ih.build.camera"), 1,
+		TEXT("Build mode: 1 switches to the build camera (WASD pan, wheel zoom, Q/E turn, Home re-centre), 0 keeps the player's camera."),
+		ECVF_Default);
+
+	UEnhancedInputLocalPlayerSubsystem* InputSubsystemOf(const APlayerController* PC)
+	{
+		ULocalPlayer* LP = PC ? PC->GetLocalPlayer() : nullptr;
+		return LP ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(LP) : nullptr;
+	}
 
 	// One warning per thing, per session.
 	void WarnOnce(const FString& Key, const FString& Message)
@@ -242,8 +257,61 @@ bool AIHBuildPreview::InstallLocalInput()
 	Button(TEXT("IA_Build_FloorDown"), EKeys::PageDown, &AIHBuildPreview::OnFloorDownKey);
 	Button(TEXT("IA_Build_Demolish"), EKeys::Delete, &AIHBuildPreview::OnDemolishKey);
 	Button(TEXT("IA_Build_Leave"), EKeys::B, &AIHBuildPreview::OnLeaveKey);
+	Button(TEXT("IA_Build_Move"), EKeys::M, &AIHBuildPreview::OnMoveKey);
+	Button(TEXT("IA_Build_Undo"), EKeys::Z, &AIHBuildPreview::OnUndoKey); // with Ctrl (checked in OnUndoKey)
+
+	// The build camera's keys, in their own context (added in RefreshBuildCamera
+	// while the camera is up, so with ih.build.camera 0 Slice's camera keys still
+	// work). Same priority as ours: they shadow Slice's IA_Pan / IA_Rotate /
+	// IA_Zoom on the same keys (actions consume their keys by default). Right and
+	// middle drags are read from the mouse in TickBuildCamera, not mapped, so the
+	// right button stays free for UI.
+	BuildCameraContext = NewObject<UInputMappingContext>(this, MakeUniqueObjectName(this, UInputMappingContext::StaticClass(), TEXT("IMC_ItsHistoryBuildCamera")));
+	auto CameraAction = [this](const TCHAR* Name, EInputActionValueType Type, ETriggerEvent Event, void (AIHBuildPreview::*Fn)(const FInputActionValue&))
+	{
+		UInputAction* A = NewObject<UInputAction>(this, MakeUniqueObjectName(this, UInputAction::StaticClass(), Name));
+		A->ValueType = Type;
+		A->bTriggerWhenPaused = true;
+		BuildInputActions.Add(A);
+		BuildInput->BindAction(A, Event, this, Fn);
+		return A;
+	};
+	auto Negate = [this]() { return NewObject<UInputModifierNegate>(this); };
+	auto Swizzle = [this]() { return NewObject<UInputModifierSwizzleAxis>(this); }; // X -> Y
+	UInputAction* Pan = CameraAction(TEXT("IA_BuildCam_Pan"), EInputActionValueType::Axis2D, ETriggerEvent::Triggered, &AIHBuildPreview::OnCamPanKey);
+	BuildCameraContext->MapKey(Pan, EKeys::D);
+	BuildCameraContext->MapKey(Pan, EKeys::Right);
+	BuildCameraContext->MapKey(Pan, EKeys::A).Modifiers.Add(Negate());
+	BuildCameraContext->MapKey(Pan, EKeys::Left).Modifiers.Add(Negate());
+	BuildCameraContext->MapKey(Pan, EKeys::W).Modifiers.Add(Swizzle());
+	BuildCameraContext->MapKey(Pan, EKeys::Up).Modifiers.Add(Swizzle());
+	{
+		FEnhancedActionKeyMapping& M = BuildCameraContext->MapKey(Pan, EKeys::S);
+		M.Modifiers.Add(Swizzle());
+		M.Modifiers.Add(Negate());
+	}
+	{
+		FEnhancedActionKeyMapping& M = BuildCameraContext->MapKey(Pan, EKeys::Down);
+		M.Modifiers.Add(Swizzle());
+		M.Modifiers.Add(Negate());
+	}
+	UInputAction* Wheel = CameraAction(TEXT("IA_BuildCam_Zoom"), EInputActionValueType::Axis1D, ETriggerEvent::Triggered, &AIHBuildPreview::OnCamZoomWheel);
+	BuildCameraContext->MapKey(Wheel, EKeys::MouseWheelAxis);
+	UInputAction* ZoomKeys = CameraAction(TEXT("IA_BuildCam_ZoomKeys"), EInputActionValueType::Axis1D, ETriggerEvent::Triggered, &AIHBuildPreview::OnCamZoomKeys);
+	BuildCameraContext->MapKey(ZoomKeys, EKeys::Equals);
+	BuildCameraContext->MapKey(ZoomKeys, EKeys::Add);
+	BuildCameraContext->MapKey(ZoomKeys, EKeys::Hyphen).Modifiers.Add(Negate());
+	BuildCameraContext->MapKey(ZoomKeys, EKeys::Subtract).Modifiers.Add(Negate());
+	BuildCameraContext->MapKey(CameraAction(TEXT("IA_BuildCam_TurnLeft"), EInputActionValueType::Boolean, ETriggerEvent::Started, &AIHBuildPreview::OnCamTurnLeftKey), EKeys::Q);
+	BuildCameraContext->MapKey(CameraAction(TEXT("IA_BuildCam_TurnRight"), EInputActionValueType::Boolean, ETriggerEvent::Started, &AIHBuildPreview::OnCamTurnRightKey), EKeys::E);
+	BuildCameraContext->MapKey(CameraAction(TEXT("IA_BuildCam_Home"), EInputActionValueType::Boolean, ETriggerEvent::Started, &AIHBuildPreview::OnCamHomeKey), EKeys::Home);
+
 	PC->PushInputComponent(BuildInput);
 	EI->AddMappingContext(BuildInputContext, BuildInputPriority);
+	// Building moves nothing: the controller ignores move input until we leave
+	// (a counter in AController, so undone exactly once in RemoveLocalInput).
+	PC->SetIgnoreMoveInput(true);
+	bIgnoringMoveInput = true;
 
 	bSavedShowMouseCursor = PC->ShouldShowMouseCursor();
 	PC->SetShowMouseCursor(true);
@@ -253,6 +321,7 @@ bool AIHBuildPreview::InstallLocalInput()
 
 void AIHBuildPreview::RemoveLocalInput()
 {
+	ReleaseBuildCamera(); // gives the view back (and removes BuildCameraContext)
 	if (APlayerController* PC = DrivenBy.Get())
 	{
 		ULocalPlayer* LP = PC->GetLocalPlayer();
@@ -260,6 +329,10 @@ void AIHBuildPreview::RemoveLocalInput()
 		if (EI && BuildInputContext)
 		{
 			EI->RemoveMappingContext(BuildInputContext);
+		}
+		if (bIgnoringMoveInput)
+		{
+			PC->SetIgnoreMoveInput(false);
 		}
 		if (BuildInput)
 		{
@@ -273,9 +346,137 @@ void AIHBuildPreview::RemoveLocalInput()
 	}
 	BuildInput = nullptr;
 	BuildInputContext = nullptr;
+	BuildCameraContext = nullptr;
 	BuildInputActions.Reset();
 	DrivenBy.Reset();
+	bIgnoringMoveInput = false;
+	CamPanInput = FVector2D::ZeroVector;
+	CamZoomKeysInput = 0.f;
+	bHadLastMouse = false;
 }
+
+// --- build camera ----------------------------------------------------------------
+
+FVector2D AIHBuildPreview::LotHalfExtent() const
+{
+	return FVector2D(LotCells.X * CellCm * 0.5f, LotCells.Y * CellCm * 0.5f);
+}
+
+void AIHBuildPreview::RefreshBuildCamera()
+{
+	APlayerController* PC = DrivenBy.Get();
+	const bool bWant = bDriveFromLocalPlayer && PC && CVarBuildCamera.GetValueOnGameThread() != 0;
+	if (!bWant)
+	{
+		ReleaseBuildCamera();
+		return;
+	}
+	if (IsValid(BuildCamera)) return;
+	UWorld* World = GetWorld();
+	if (!World) return;
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.ObjectFlags |= RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// Location and yaw only: the camera places itself in Tick (from the lot transform).
+	const FTransform At(GetActorRotation(), GetActorLocation());
+	BuildCamera = World->SpawnActor<AIHBuildCamera>(AIHBuildCamera::StaticClass(), At, Params);
+	if (!BuildCamera) return;
+	BuildCamera->SetLot(GetActorTransform(), LotHalfExtent());
+	BuildCamera->SetFloorHeight(StoreyBaseZ(WorkingFloor));
+	BuildCamera->Recentre();
+	BuildCamera->TakeView(PC, BuildCameraBlendSeconds);
+	UEnhancedInputLocalPlayerSubsystem* EI = InputSubsystemOf(PC);
+	if (EI && BuildCameraContext && !bCameraContextAdded)
+	{
+		EI->AddMappingContext(BuildCameraContext, BuildInputPriority);
+		bCameraContextAdded = true;
+	}
+	bHadLastMouse = false;
+}
+
+void AIHBuildPreview::ReleaseBuildCamera()
+{
+	if (bCameraContextAdded)
+	{
+		UEnhancedInputLocalPlayerSubsystem* EI = InputSubsystemOf(DrivenBy.Get());
+		if (EI && BuildCameraContext)
+		{
+			EI->RemoveMappingContext(BuildCameraContext);
+		}
+		bCameraContextAdded = false;
+	}
+	if (IsValid(BuildCamera))
+	{
+		BuildCamera->ReleaseView(BuildCameraBlendSeconds); // blends back, then destroys itself
+	}
+	BuildCamera = nullptr;
+}
+
+void AIHBuildPreview::TickBuildCamera(APlayerController* PC, float DeltaSeconds)
+{
+	float MX = 0.f, MY = 0.f;
+	const bool bHaveMouse = PC && PC->GetMousePosition(MX, MY);
+	const FVector2D Mouse(MX, MY);
+	if (IsValid(BuildCamera))
+	{
+		BuildCamera->Pan(CamPanInput, DeltaSeconds);
+		if (!FMath::IsNearlyZero(CamZoomKeysInput))
+		{
+			BuildCamera->Zoom(CamZoomKeysInput * 3.f * DeltaSeconds); // about three notches a second
+		}
+		// Right-drag orbits and tilts, middle-drag pans (as Slice's camera does).
+		// Slice's controller reads the same drags for its own camera pawn, which
+		// is out of sight meanwhile.
+		if (PC && bHaveMouse && bHadLastMouse)
+		{
+			const FVector2D Delta = Mouse - LastMouse;
+			if (PC->IsInputKeyDown(EKeys::RightMouseButton))
+			{
+				BuildCamera->Orbit(Delta.X * 0.25f, -Delta.Y * 0.15f);
+			}
+			else if (PC->IsInputKeyDown(EKeys::MiddleMouseButton))
+			{
+				BuildCamera->PanPixels(Delta);
+			}
+		}
+	}
+	CamPanInput = FVector2D::ZeroVector;
+	CamZoomKeysInput = 0.f;
+	LastMouse = Mouse;
+	bHadLastMouse = bHaveMouse;
+}
+
+void AIHBuildPreview::SetBuildCameraZoom(float Alpha01)
+{
+	if (IsValid(BuildCamera)) BuildCamera->SetZoomAlpha(Alpha01);
+}
+
+float AIHBuildPreview::GetBuildCameraZoom() const
+{
+	return IsValid(BuildCamera) ? BuildCamera->GetZoomAlpha() : 0.f;
+}
+
+void AIHBuildPreview::RotateBuildCamera(int32 Steps)
+{
+	if (IsValid(BuildCamera)) BuildCamera->RotateSteps(Steps);
+}
+
+void AIHBuildPreview::RecentreBuildCamera()
+{
+	if (IsValid(BuildCamera)) BuildCamera->Recentre();
+}
+
+void AIHBuildPreview::OnCamPanKey(const FInputActionValue& Value) { CamPanInput = Value.Get<FVector2D>(); }
+void AIHBuildPreview::OnCamZoomKeys(const FInputActionValue& Value) { CamZoomKeysInput = Value.Get<float>(); }
+void AIHBuildPreview::OnCamZoomWheel(const FInputActionValue& Value)
+{
+	// One step per notch; wheel up zooms in.
+	if (IsValid(BuildCamera)) BuildCamera->Zoom(FMath::Sign(Value.Get<float>()));
+}
+void AIHBuildPreview::OnCamTurnLeftKey(const FInputActionValue&) { RotateBuildCamera(-1); }
+void AIHBuildPreview::OnCamTurnRightKey(const FInputActionValue&) { RotateBuildCamera(1); }
+void AIHBuildPreview::OnCamHomeKey(const FInputActionValue&) { RecentreBuildCamera(); }
 
 void AIHBuildPreview::Tick(float DeltaSeconds)
 {
@@ -293,6 +494,8 @@ void AIHBuildPreview::Tick(float DeltaSeconds)
 	}
 	if (!InstallLocalInput()) return;
 	APlayerController* PC = DrivenBy.Get();
+	RefreshBuildCamera();
+	TickBuildCamera(PC, DeltaSeconds);
 	FVector Origin, Direction;
 	if (PC && PC->DeprojectMousePositionToWorld(Origin, Direction))
 	{
@@ -325,6 +528,19 @@ void AIHBuildPreview::OnFloorUpKey(const FInputActionValue&) { SetFloor(WorkingF
 void AIHBuildPreview::OnFloorDownKey(const FInputActionValue&) { SetFloor(WorkingFloor - 1); }
 void AIHBuildPreview::OnDemolishKey(const FInputActionValue&) { SetDemolishTool(); }
 void AIHBuildPreview::OnLeaveKey(const FInputActionValue&) { bLeaveRequested = true; }
+void AIHBuildPreview::OnMoveKey(const FInputActionValue&) { SetMoveTool(); }
+
+void AIHBuildPreview::OnUndoKey(const FInputActionValue&)
+{
+	const APlayerController* PC = DrivenBy.Get();
+	if (!PC || !(PC->IsInputKeyDown(EKeys::LeftControl) || PC->IsInputKeyDown(EKeys::RightControl))) return;
+	if (BuildOwner && BuildOwner->UndoLastEdit())
+	{
+		// Carrying a piece that the undo just put back somewhere else: start over.
+		if (CursorAction.bMove) SetMoveTool();
+		else RefreshCursor();
+	}
+}
 
 void AIHBuildPreview::SendCursor(const FIHBuildAction& Shown)
 {
@@ -470,6 +686,7 @@ void AIHBuildPreview::Rebuild()
 	}
 	if (!BuildOwner) return;
 	LotCells = BuildOwner->GetLotCells(BuildingId);
+	if (IsValid(BuildCamera)) BuildCamera->SetLot(GetActorTransform(), LotHalfExtent());
 
 	// The lot's edge, faintly, so the player can see how far they may build.
 	const FLinearColor Edge = RemnantLook;
@@ -787,13 +1004,28 @@ void AIHBuildPreview::AddOutline(const FLinearColor& Color, const FVector& Min, 
 
 void AIHBuildPreview::SetTool(const FString& Piece)
 {
+	bPickingToMove = false;
+	CursorAction.bMove = false;
+	CursorAction.PieceUid = 0;
 	CursorAction.bDemolish = false;
 	CursorAction.Piece = Piece;
 	RefreshCursor();
 }
 
+void AIHBuildPreview::SetMoveTool()
+{
+	// Picking reuses the demolish tool's "piece under the cursor".
+	bPickingToMove = true;
+	CursorAction.bMove = false;
+	CursorAction.bDemolish = true;
+	CursorAction.Piece.Reset();
+	RefreshCursor();
+}
+
 void AIHBuildPreview::SetDemolishTool()
 {
+	bPickingToMove = false;
+	CursorAction.bMove = false;
 	CursorAction.bDemolish = true;
 	CursorAction.Piece.Reset();
 	RefreshCursor();
@@ -809,6 +1041,8 @@ void AIHBuildPreview::SetFloor(int32 Floor)
 {
 	WorkingFloor = FMath::Clamp(Floor, -1, 3);
 	CursorAction.Floor = WorkingFloor;
+	// The camera's focus rises or sinks to the storey being worked on.
+	if (IsValid(BuildCamera)) BuildCamera->SetFloorHeight(StoreyBaseZ(WorkingFloor));
 	RefreshCursor();
 }
 
@@ -954,7 +1188,24 @@ void AIHBuildPreview::RefreshCursor()
 		Shape.Size = Di >= 0 ? FIntPoint(Cat.pieces[size_t(Di)].w, Cat.pieces[size_t(Di)].d) : FIntPoint(1, 1);
 	}
 
-	CursorVerdict = BuildOwner->CheckAction(CursorAction);
+	if (bPickingToMove)
+	{
+		// Can this piece be picked up? Ask for a move onto its own spot.
+		FIHBuildAction Probe;
+		Probe.bMove = true;
+		Probe.PieceUid = CursorAction.PieceUid;
+		Probe.Piece = Shape.Piece;
+		Probe.X = Shape.X;
+		Probe.Y = Shape.Y;
+		Probe.Floor = Shape.Floor;
+		Probe.Side = Shape.Side;
+		Probe.Rotation = Shape.Rotation;
+		CursorVerdict = BuildOwner->CheckAction(Probe);
+	}
+	else
+	{
+		CursorVerdict = BuildOwner->CheckAction(CursorAction);
+	}
 	FVector Min, Max;
 	if (Shape.Category == EIHBuildCategory::Roof)
 	{
@@ -981,7 +1232,31 @@ void AIHBuildPreview::RefreshCursor()
 FIHBuildVerdict AIHBuildPreview::Confirm()
 {
 	if (!BuildOwner) return FIHBuildVerdict();
+	if (bPickingToMove)
+	{
+		// Pick up the piece under the cursor, if it can move.
+		const FIHBuildVerdict Pick = CursorVerdict;
+		if (!Pick.bOk || CursorAction.PieceUid <= 0) return Pick;
+		for (const FIHBuildPieceView& P : BuildOwner->GetPieces(BuildingId))
+		{
+			if (P.Uid != CursorAction.PieceUid) continue;
+			bPickingToMove = false;
+			CursorAction.bDemolish = false;
+			CursorAction.bMove = true;
+			CursorAction.Piece = P.Piece;
+			CursorAction.Rotation = P.Rotation;
+			CursorAction.Mark.Reset();
+			RefreshCursor();
+			return Pick;
+		}
+		return Pick;
+	}
 	const FIHBuildVerdict V = BuildOwner->DoAction(CursorAction);
+	if (V.bOk && CursorAction.bMove)
+	{
+		SetMoveTool(); // put down: back to picking
+		return V;
+	}
 	RefreshCursor();
 	return V;
 }
