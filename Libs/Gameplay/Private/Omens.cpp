@@ -99,6 +99,12 @@ SignReading readSign(const SignsConfig& cfg, const std::string& kind, int param,
   r.progress = met ? 1.0 : omenProgress(cfg, kind, param, c);
   r.intensity = signIntensity(cfg, r.progress);
   r.band = signBand(cfg, r.intensity);
+  // A step's band is a floor: the progress round trip can land a hair under it
+  // with tuned signsFrom/strongFrom, so never read lower than the step itself.
+  if (!met) {
+    const SignBand near = omenNearBand(kind, param, c);
+    if (int(near) > int(r.band)) r.band = near;
+  }
   // Peak is the sim's word: counts can reach 1 up to a week before the sim's
   // weekly check marks the omen met, and until then the hint stays Strong.
   if (!met && r.band == SignBand::Peak) r.band = SignBand::Strong;

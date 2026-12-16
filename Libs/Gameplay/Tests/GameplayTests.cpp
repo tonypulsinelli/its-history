@@ -770,6 +770,18 @@ static void partialSigns() {
   c.married = true;
   CHECK(readSign(s, "married", 0, c, false).band == SignBand::Strong);
   CHECK(readSign(s, "married", 0, c, true).band == SignBand::Peak);
+  {
+    const double tunes[2][2] = {{0.9, 0.35}, {0.7, 0.65}};
+    for (const auto& tune : tunes) {
+      SignsConfig t = s;
+      t.signsFrom = tune[0];
+      t.strongFrom = tune[1];
+      OmenCounts cc;
+      cc.courting = true;
+      cc.coupled = true;
+      CHECK(readSign(t, "married", 0, cc, false).band == SignBand::Strong);
+    }
+  }
 
   // sworn_enemy: the mutual dislike heading to the threshold.
   c = OmenCounts();

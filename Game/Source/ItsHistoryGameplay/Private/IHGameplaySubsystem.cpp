@@ -791,13 +791,14 @@ void UIHGameplaySubsystem::RunDirector()
 
 	Pacing.DirectorSpeed = Out.pause ? EIHSpeed::Paused : ToEngineSpeed(uint8(Out.speed));
 	Pacing.bPlayerOverride = bPlayerOverride;
-	Pacing.bOfferSkip = Out.offerSkip && !bSkipping;
+	Pacing.bOfferSkip = Out.offerSkip && !bSkipping && !bSkipToMilestone;
 	Pacing.bOfferLiveOut = Out.offerLiveOut;
 	Pacing.bSkipping = bSkipping || bSkipToMilestone;
 	Pacing.bSkippingToMilestone = bSkipToMilestone;
 
 	// The demo's skip to the next milestone (GPL-06) runs until a milestone moment
 	// begins (FireMilestone ends it); other moments and loop days don't stop it.
+	// This is the one path that runs a causal-loop day faster than Normal (demo only).
 	if (bSkipToMilestone && !(bMoment && bMomentPauses)) { ApplySpeed(EIHSpeed::Ultra); return; }
 	if (bSkipping && (bMoment || Pacing.bLoopDay)) bSkipping = false;
 	if (bSkipping) { ApplySpeed(EIHSpeed::Ultra); return; }

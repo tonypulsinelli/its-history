@@ -602,9 +602,8 @@ at start (`Content/ItsHistory/Core/Data/Narrative/rare_events.json` when
 staged, else `Data/Narrative/rare_events.json`) and fills
 `FIHSignView::HintText` (the name stays `HintText`) and `HintChannel` (FName:
 radio, stranger, tv...). When the bank lacks the omen or band, both stay
-empty. As of GPL-10, `origin/main`'s rare_events.json has no `hints` yet, so
-every `HintText` is empty until Narrative ships them; the loader is tested
-against a fixture.
+empty. Narrative's rare_events.json (NAR-11) has 3 faint and 3 strong lines for
+all 10 omens; `shippedSignHints` checks the shipped file loads them all.
 
 ### Unreal
 
