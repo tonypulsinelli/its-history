@@ -38,6 +38,7 @@ const char* toString(RecordKind k) {
     case RecordKind::DeadLetter: return "sealed letter";
     case RecordKind::Headstone: return "headstone";
     case RecordKind::Almanac: return "almanac";
+    case RecordKind::Will: return "will";
   }
   return "?";
 }

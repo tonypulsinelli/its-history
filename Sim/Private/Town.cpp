@@ -24,12 +24,15 @@ void leaveHousehold(World& w, PersonId pid) {
   p.household = kNone;
   if (h.members.empty()) {
     h.dissolved = true;
-    if (h.home != kNone) {
-      w.building(h.home).occupant = kNone;
+    const BuildingId home = h.home;
+    if (home != kNone) {
+      w.building(home).occupant = kNone;
       h.home = kNone;
     }
     w.treasury += h.wealth * 0.5; // unclaimed estates go to the town
     h.wealth = 0;
+    // A house a will left to the first child born in it stays in the family.
+    if (home != kNone && w.rebirth.active && w.rebirth.heirHouse == home) keepHeirHouseInFamily(w, w.rebirth.previous, home);
   }
 }
 

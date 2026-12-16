@@ -1797,3 +1797,327 @@ TEST_CASE(a_closed_workplace_lays_its_workers_off_and_says_when) {
     CHECK(w.person(me).laidOffOn != kNone);
   }
 }
+
+// ---- SIM-07: wills, epitaphs and Your Own Heir ------------------------------
+
+namespace {
+// Another living adult who isn't in the player's household.
+PersonId outsider(Fixture& f) {
+  World& w = f.w();
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (id == f.me().id || p.household == kNone || p.household == f.me().household) continue;
+    if (p.ageYears(w.today) >= 25) return id;
+  }
+  return kNone;
+}
+
+// The player (an Elder) and one grown daughter, alone in a free house. The
+// daughter is expecting, due in `dueInDays`. Returns the daughter.
+PersonId heirHousehold(Fixture& f, int dueInDays, BuildingId& house) {
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 66);
+  const PersonId me = f.me().id;
+  const PersonId girl = f.findSingle(Sex::Female, 20, 40);
+  if (girl == kNone) return kNone;
+  w.person(girl).mother = me;
+  w.person(me).children.push_back(girl);
+  const HouseholdId hh = sys::newHouseholdFor(w, me, w.person(me).lastName);
+  house = sys::findFreeHouse(w);
+  if (house == kNone) return kNone;
+  sys::moveHousehold(w, hh, house);
+  sys::joinHousehold(w, girl, hh);
+  w.person(girl).pregnancyDue = w.today + dueInDays;
+  w.person(girl).pregnancyFather = kNone;
+  return girl;
+}
+} // namespace
+
+TEST_CASE(a_will_is_checked_filed_and_read_at_death) {
+  Fixture f(21);
+  f.makeAdult(Sex::Female, 45);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  const PersonId me = f.me().id;
+  const PersonId b = outsider(f);
+  CHECK(b != kNone);
+  const int actions = api.actionsLeft();
+  // Refused, and no action spent.
+  CHECK(api.writeWill({}) == kNone);
+  CHECK(api.writeWill({{"burn_it_all", kNone}}) == kNone);
+  CHECK(api.writeWill({{"keepsake", kNone}}) == kNone);               // names nobody
+  CHECK(api.writeWill({{"keepsake", me}}) == kNone);                  // yourself
+  CHECK(api.writeWill({{"keepsake", -7}}) == kNone);
+  CHECK(api.writeWill({{"no_fuss", kNone}, {"no_fuss", kNone}}) == kNone);
+  CHECK(api.writeWill({{"epitaph_request", kNone}}) == kNone);       // not an Elder
+  if (f.me().children.empty()) CHECK(api.writeWill({{"savings_split", kNone}}) == kNone);
+  CHECK(api.writeWill({{"savings_to_person", b}, {"savings_split", kNone}}) == kNone);
+  CHECK(api.actionsLeft() == actions);
+  // Filed at Town Hall; a clause that names nobody drops the name it was given.
+  const RecordId r = api.writeWill({{"savings_to_person", b}, {"keepsake", b}, {"town_bequest", kNone}, {"no_fuss", b}});
+  CHECK(r != kNone);
+  CHECK(api.actionsLeft() == actions - 1);
+  CHECK(w.record(r).kind == RecordKind::Will && w.record(r).location == w.townHall);
+  CHECK(w.record(r).text.compare(0, 16, "THE LAST WILL OF") == 0);
+  CHECK(f.me().willRecord == r && f.me().will.size() == 4);
+  CHECK(f.me().will[3].beneficiary == kNone);
+  CHECK(std::string(toString(RecordKind::Will)) == "will");
+  // Saved and loaded.
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.sim.world().person(me).will.size() == 4 && f.sim.world().person(me).will[0].beneficiary == b);
+    CHECK(f.sim.world().person(me).willRecord == r);
+  }
+  // At death: read aloud, and the estate follows it.
+  World& w2 = f.w();
+  const HouseholdId hh = w2.person(me).household;
+  const HouseholdId to = w2.person(b).household;
+  w2.household(hh).wealth = 1000;
+  const double share = 1000.0 / double(w2.household(hh).members.size());
+  const double toBefore = w2.household(to).wealth, townBefore = w2.treasury;
+  api.die("Fell from a ladder", false);
+  CHECK(std::fabs(w2.household(to).wealth - (toBefore + share * 0.9)) < 1e-6);
+  CHECK(w2.treasury >= townBefore + share * 0.1 - 1e-6);
+  const Fact& reading = w2.facts[w2.record(r).facts.back()];
+  CHECK(reading.text.find("will of") != std::string::npos);
+  CHECK(std::find(reading.actors.begin(), reading.actors.end(), b) != reading.actors.end());
+  bool remembers = false;
+  for (const auto& m : w2.person(b).memories)
+    if (m.subject == me && m.strength >= 0.6 - 1e-9) remembers = true;
+  CHECK(remembers);                       // the keepsake
+  CHECK(w2.person(me).homeAtDeath != kNone);
+}
+
+TEST_CASE(a_will_in_narrative_words_names_each_clause_beneficiary) {
+  Fixture f(21);
+  std::string err;
+  CHECK_MSG(f.sim.loadNarrative(realTextBanks(), err), err);
+  f.makeAdult(Sex::Male, 70);
+  PlayerApi& api = f.sim.player();
+  const PersonId b = outsider(f);
+  CHECK(!api.writeEpitaph("   "));
+  CHECK(!api.writeEpitaph(std::string(400, 'x')));
+  CHECK(api.writeEpitaph("He {name} fixed the gutter"));
+  CHECK(f.me().epitaph == "He {name} fixed the gutter");
+  const RecordId r = api.writeWill({{"to_enemy_nothing", b}, {"epitaph_request", kNone}});
+  CHECK(r != kNone);
+  const std::string& text = f.w().record(r).text;
+  CHECK(text.find(f.w().person(b).fullName()) != std::string::npos);
+  CHECK(text.find("He {name} fixed the gutter") != std::string::npos); // player words, not tokens
+  CHECK(text.find("[[") == std::string::npos);
+  const PersonId me = f.me().id;
+  api.die("Old age", false);
+  const World& w = f.w();
+  CHECK(w.person(me).headstone != kNone);
+  CHECK(w.records[size_t(w.person(me).headstone)].text.compare(0, 26, "He {name} fixed the gutter") == 0);
+}
+
+TEST_CASE(a_young_character_cannot_write_an_epitaph_or_a_will) {
+  Fixture f(21);
+  f.makeAdult(Sex::Female, 40);
+  CHECK(!f.sim.player().writeEpitaph("Not yet"));
+  f.makeAdult(Sex::Female, 12);
+  CHECK(f.sim.player().writeWill({{"no_fuss", kNone}}) == kNone);
+}
+
+TEST_CASE(your_own_heir_is_born_in_the_house_the_will_left) {
+  SimConfig cfg;
+  cfg.romance.bondThreshold = 2.0; // the daughter stays home (a bond would take her elsewhere)
+  Fixture f(23, cfg);
+  BuildingId house = kNone;
+  const PersonId girl = heirHousehold(f, 3 * kDaysPerYear, house);
+  CHECK(girl != kNone);
+  PlayerApi& api = f.sim.player();
+  CHECK(api.writeWill({{"first_child_born_in_house", kNone}}) != kNone);
+  const PersonId me = f.me().id;
+  api.die("Heart failure", false);
+  World& w = f.w();
+  CHECK(w.rebirth.causalRule == "your_own_heir");
+  CHECK(w.rebirth.heirHouse == house);
+  CHECK(w.rebirth.earliestBirth == w.person(me).deathDay + w.cfg.reincarnation.minGapYears * kDaysPerYear);
+  {
+    const std::string bytes = f.sim.save(); // the waiting loop survives a save
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.w().rebirth.heirHouse == house);
+  }
+  CHECK(f.sim.resolveAfterlife());
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "your_own_heir");
+  CHECK(s.hasAchievement("Your Own Heir"));
+  CHECK(f.me().mother == girl);
+  CHECK(f.w().household(f.me().household).home == house);
+  CHECK(f.w().records.back().kind == RecordKind::Deed);
+  CHECK(f.w().records.back().subject == f.me().id);
+}
+
+TEST_CASE(your_own_heir_breaks_on_an_early_birth_an_empty_house_or_suicide) {
+  {
+    Fixture f(23); // born inside the two-year minimum: that child inherits, the soul rolls
+    BuildingId house = kNone;
+    const PersonId girl = heirHousehold(f, 200, house);
+    CHECK(girl != kNone);
+    CHECK(f.sim.player().writeWill({{"first_child_born_in_house", kNone}}) != kNone);
+    f.sim.player().die("Heart failure", false);
+    CHECK(f.w().rebirth.causalRule == "your_own_heir");
+    const Day died = f.w().rebirth.deathDay;
+    for (int i = 0; i < 40 && f.w().person(girl).pregnancyDue != kNone; ++i) f.sim.step();
+    CHECK(f.w().rebirth.causalRule.empty() && f.w().rebirth.heirHouse == kNone);
+    CHECK(f.w().rebirth.gapYears >= f.w().cfg.reincarnation.minGapYears);
+    CHECK(f.w().rebirth.earliestBirth == died + f.w().rebirth.gapYears * kDaysPerYear);
+    const PersonId early = f.w().person(girl).children.back(); // that child inherits, as itself
+    CHECK(f.w().person(early).soul == kNone);
+  }
+  {
+    Fixture f(23); // the family moves out: broken at the next week
+    BuildingId house = kNone;
+    const PersonId girl = heirHousehold(f, 3 * kDaysPerYear, house);
+    CHECK(f.sim.player().writeWill({{"first_child_born_in_house", kNone}}) != kNone);
+    f.sim.player().die("Heart failure", false);
+    sys::moveHousehold(f.w(), f.w().person(girl).household, kNone);
+    f.sim.step();
+    CHECK(f.w().rebirth.causalRule.empty() && f.w().rebirth.heirHouse == kNone);
+  }
+  {
+    Fixture f(23); // suicide never counts
+    BuildingId house = kNone;
+    heirHousehold(f, 3 * kDaysPerYear, house);
+    CHECK(f.sim.player().writeWill({{"first_child_born_in_house", kNone}}) != kNone);
+    f.sim.player().die("Chosen", true);
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    Fixture f(23); // lived alone: the family moves in to keep the house, and the loop holds
+    BuildingId house = kNone;
+    const PersonId girl = heirHousehold(f, 3 * kDaysPerYear, house);
+    CHECK(f.sim.player().writeWill({{"first_child_born_in_house", kNone}}) != kNone);
+    const HouseholdId away = sys::newHouseholdFor(f.w(), girl, "Elsewhere");
+    f.sim.player().die("Heart failure", false);
+    CHECK(f.w().building(house).occupant == away);
+    CHECK(f.w().rebirth.causalRule == "your_own_heir");
+  }
+  {
+    Fixture f(23); // a will-held house the last kin resident leaves: other kin move in
+    BuildingId house = kNone;
+    const PersonId girl = heirHousehold(f, 3 * kDaysPerYear, house);
+    const PersonId me = f.me().id;
+    PersonId sister = kNone; // a second daughter, living elsewhere with a home
+    for (PersonId id : f.w().living) {
+      const Person& p = f.w().person(id);
+      if (id != girl && id != me && p.sex == Sex::Female && p.household != kNone &&
+          f.w().household(p.household).home != kNone && f.w().household(p.household).home != house &&
+          p.ageYears(f.w().today) >= 20 && p.ageYears(f.w().today) <= 40) {
+        sister = id;
+        break;
+      }
+    }
+    CHECK(sister != kNone);
+    f.w().person(sister).mother = me;
+    f.w().person(me).children.push_back(sister);
+    CHECK(f.sim.player().writeWill({{"first_child_born_in_house", kNone}}) != kNone);
+    f.sim.player().die("Heart failure", false);
+    CHECK(f.w().rebirth.heirHouse == house);
+    sys::leaveHousehold(f.w(), girl); // the last one there goes
+    CHECK(f.w().building(house).occupant == f.w().person(sister).household);
+    f.sim.step();
+    CHECK(f.w().rebirth.causalRule == "your_own_heir");
+  }
+  {
+    Fixture f(23); // no will, no loop
+    BuildingId house = kNone;
+    heirHousehold(f, 3 * kDaysPerYear, house);
+    f.sim.player().die("Heart failure", false);
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+}
+
+TEST_CASE(a_will_moves_money_and_the_house_and_holds_only_while_it_is_true) {
+  { // an epitaph that quotes the slot is written once, not forever
+    Fixture f(21);
+    std::string err;
+    CHECK_MSG(f.sim.loadNarrative(realTextBanks(), err), err);
+    f.makeAdult(Sex::Female, 70);
+    CHECK(f.sim.player().writeEpitaph("x [[epitaph]] y"));
+    const RecordId r = f.sim.player().writeWill({{"epitaph_request", kNone}});
+    CHECK(r != kNone);
+    CHECK(f.w().record(r).text.find("x [[epitaph]] y") != std::string::npos);
+  }
+  { // savings_split: children elsewhere get equal shares, a child at home keeps theirs there
+    Fixture f(23);
+    BuildingId house = kNone;
+    const PersonId girl = heirHousehold(f, 3 * kDaysPerYear, house);
+    World& w = f.w();
+    const PersonId me = f.me().id;
+    const PersonId son = outsider(f);
+    CHECK(son != kNone && son != girl);
+    w.person(son).mother = me;
+    w.person(me).children.push_back(son);
+    CHECK(f.sim.player().writeWill({{"savings_split", kNone}}) != kNone);
+    const HouseholdId hh = w.person(me).household, away = w.person(son).household;
+    w.household(hh).wealth = 900; // two members: the estate is 450
+    const double awayBefore = w.household(away).wealth;
+    f.sim.player().die("Old age", false);
+    CHECK(std::fabs(w.household(away).wealth - (awayBefore + 225)) < 1e-6);
+    CHECK(std::fabs(w.household(hh).wealth - 675) < 1e-6);
+  }
+  { // house_to_person: living alone, the heir's household moves in; to_enemy_nothing cools a memory
+    Fixture f(23);
+    BuildingId house = kNone;
+    const PersonId girl = heirHousehold(f, 3 * kDaysPerYear, house);
+    World& w = f.w();
+    const PersonId me = f.me().id;
+    const PersonId heir = outsider(f), snub = f.findSingle(Sex::Male, 20, 60);
+    CHECK(heir != kNone && snub != kNone && heir != snub && heir != girl);
+    sys::newHouseholdFor(w, girl, "Elsewhere");
+    Memory m;
+    m.subject = me;
+    m.impression = 0.1;
+    m.strength = 0.5;
+    w.person(snub).memories.push_back(m);
+    CHECK(f.sim.player().writeWill({{"house_to_person", heir}, {"to_enemy_nothing", snub}}) != kNone);
+    f.sim.player().die("Old age", false);
+    CHECK(w.building(house).occupant == w.person(heir).household);
+    bool cooled = false;
+    for (const auto& x : w.person(snub).memories)
+      if (x.subject == me && x.impression < 0.1) cooled = true;
+    CHECK(cooled);
+  }
+  { // a will at Town Hall that has burned is never read: no loop, no transfer
+    Fixture f(23);
+    BuildingId house = kNone;
+    heirHousehold(f, 3 * kDaysPerYear, house);
+    const RecordId r = f.sim.player().writeWill({{"first_child_born_in_house", kNone}, {"town_bequest", kNone}});
+    f.w().record(r).destroyed = true;
+    const double town = f.w().treasury;
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().rebirth.causalRule.empty());
+    CHECK(f.w().treasury == town);
+  }
+  { // the will names the house it was written in: dying somewhere else voids the loop
+    Fixture f(23);
+    BuildingId house = kNone;
+    const PersonId girl = heirHousehold(f, 3 * kDaysPerYear, house);
+    CHECK(f.sim.player().writeWill({{"first_child_born_in_house", kNone}}) != kNone);
+    const BuildingId other = sys::findFreeHouse(f.w());
+    CHECK(other != kNone);
+    sys::moveHousehold(f.w(), f.w().person(girl).household, other);
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  { // a beneficiary who died first gets nothing; the money stays home
+    Fixture f(21);
+    f.makeAdult(Sex::Female, 45);
+    const PersonId b = outsider(f);
+    CHECK(f.sim.player().writeWill({{"savings_to_person", b}}) != kNone);
+    const HouseholdId to = f.w().person(b).household;
+    sys::kill(f.w(), b, "Illness", DeathKind::Illness);
+    f.w().household(f.me().household).wealth = 500;
+    const double toBefore = f.w().household(to).wealth;
+    const HouseholdId hh = f.me().household;
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().household(to).wealth == toBefore);
+    CHECK(f.w().household(hh).dissolved || f.w().household(hh).wealth == 500);
+  }
+}

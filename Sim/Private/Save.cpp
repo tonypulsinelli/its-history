@@ -16,9 +16,10 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 7; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 8; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
-                                  // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules
+                                  // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
+                                  // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will)
 } // namespace
 
 struct Access {
@@ -111,6 +112,13 @@ template <class A> void io(A& a, Person& p) {
   refs(a, p.recognizedBy, Ref::Person);
   a.str(p.epitaph);
   a.ref(p.latePartner, Ref::Person);
+  vec(a, p.will, 12, [](A& ar, WillClause& c) {
+    ar.str(c.id);
+    ar.ref(c.beneficiary, Ref::Person);
+    ar.ref(c.house, Ref::Building);
+  });
+  a.ref(p.willRecord, Ref::Record);
+  a.ref(p.homeAtDeath, Ref::Building);
   a.f64(p.lifestyle);
   a.f64(p.educationEffort);
   a.f64(p.workPerformance);
@@ -153,7 +161,7 @@ template <class A> void io(A& a, Building& b) {
 template <class A> void io(A& a, Record& r) {
   a.ref(r.id, Ref::Record);
   a.b(r.permanent);
-  a.e(r.kind, RecordKind::Almanac);
+  a.e(r.kind, RecordKind::Will);
   a.ref(r.subject, Ref::Person);
   a.ref(r.author, Ref::Person);
   a.ref(r.location, Ref::Building);
@@ -258,6 +266,7 @@ template <class A> void io(A& a, RebirthPlan& r) {
   a.b(r.choiceUnlocked);
   a.b(r.chosenByPlayer);
   a.b(r.epilogue);
+  a.ref(r.heirHouse, Ref::Building);
 }
 
 template <class A> void io(A& a, Rng& r) {

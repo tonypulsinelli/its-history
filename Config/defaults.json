@@ -162,7 +162,12 @@
     "houseRecordDecayPerYear": 1.2,
     "newOccupantDiscardChance": 0.3,
     "maxNewspaperItemsPerYear": 6,
-    "newspaperWorkplace": "Newspaper"
+    "newspaperWorkplace": "Newspaper",
+    "willTownBequestShare": 0.1,
+    "willKeepsakeStrength": 0.6,
+    "willKeepsakeWarmth": 0.2,
+    "willSnubImpression": -0.2,
+    "maxEpitaphChars": 160
   },
   "reincarnation": {
     "gapBuckets": [
@@ -193,6 +198,7 @@
     "weightDescendant": 2,
     "weightRemembersYou": 1.5,
     "birthWindowYears": 1,
+    "heirKinDepth": 4,
     "causalRules": [
       {
         "id": "own_father",
@@ -257,6 +263,22 @@
         "requiredPlace": "the_falls",
         "requiresDareWitness": true,
         "fixedGapYears": 26
+      },
+      {
+        "id": "your_own_heir",
+        "achievement": "Your Own Heir",
+        "enabled": true,
+        "relation": "born_in_house",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": "",
+        "requiredCause": "",
+        "requiredPlace": "",
+        "requiresDareWitness": false,
+        "fixedGapYears": 0
       }
     ]
   },

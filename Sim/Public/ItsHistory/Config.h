@@ -33,6 +33,11 @@ struct CausalRuleDef {
   // How the deceased relates to the parents of the target unborn child:
   //   "parent"      - the deceased is a biological parent of the unborn child
   //   "grandparent" - the deceased is a biological grandparent
+  //   "any_birth"   - no family tie (see fixedGapYears)
+  //   "born_in_house" - Your Own Heir: the deceased's will has the clause
+  //                   first_child_born_in_house and they had a home; the first
+  //                   child born to that house's household takes the soul, if kin
+  //                   still hold it and the birth falls in the normal gap window
   std::string relation = "parent";
   // Required sex of the deceased: "any", "male" or "female".
   std::string deceasedSex = "male";
@@ -260,6 +265,12 @@ struct LegacyConfig {
   double newOccupantDiscardChance = 0.3; // chance new residents throw out old papers
   int maxNewspaperItemsPerYear = 6;
   std::string newspaperWorkplace = "Newspaper"; // workplace that prints the yearly paper
+  // Wills (SIM-07). The estate is the testator's share of household wealth.
+  double willTownBequestShare = 0.1;  // town_bequest: this share of the estate goes to the town
+  double willKeepsakeStrength = 0.6;  // keepsake: the heir's memory of the testator is at least this vivid
+  double willKeepsakeWarmth = 0.2;    // ... and this much fonder
+  double willSnubImpression = -0.2;   // to_enemy_nothing: the named one thinks this much less of them
+  int maxEpitaphChars = 160;          // writeEpitaph refuses longer text
 };
 
 struct ReincarnationConfig {
@@ -271,6 +282,8 @@ struct ReincarnationConfig {
   double weightDescendant = 2.0;
   double weightRemembersYou = 1.5;
   double birthWindowYears = 1.0; // pregnancies due within this window are candidates
+  // Your Own Heir: how many generations down count as kin holding the house.
+  int heirKinDepth = 4;
   std::vector<CausalRuleDef> causalRules{
       // Apoth: the father must die on the day the child is born; it skips the gap.
       {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, "", "", "", false, 0},
@@ -280,6 +293,9 @@ struct ReincarnationConfig {
       // witness who dared you, and come back exactly 26 years later. The place
       // decides (a dare at the Falls is a drowning), not the dare's label.
       {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26},
+      // Narrative's loop_your_own_heir (priority 5): leave the house to the first
+      // child born in it after you die, and be that child.
+      {"your_own_heir", "Your Own Heir", true, "born_in_house", "any", 0, 0, {}, true, "", "", "", false, 0},
   };
 };
 
