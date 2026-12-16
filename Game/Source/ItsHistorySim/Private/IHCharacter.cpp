@@ -122,7 +122,7 @@ void AIHCharacter::ApplyPersonView(const FIHPersonView& View)
 	// Scale: the genetic height when a look is resolved, else the stage default.
 	// Height changes every day while growing, so re-scale when it moves by >0.5%.
 	const float S = Look.bValid ? FMath::Clamp(Look.HeightCm / PlaceholderHeightCm, 0.26f, 1.25f) : StageScale(View.Stage);
-	const bool bBandChanged = Look.bValid && Look.BodyBand != AppliedBand;
+	const bool bBandChanged = Look.bValid ? (!AppliedBand.IsSet() || Look.BodyBand != AppliedBand.GetValue()) : AppliedBand.IsSet();
 	if (bStageChanged || bBandChanged || AppliedScale < 0.f || FMath::Abs(S - AppliedScale) > AppliedScale * 0.005f)
 	{
 		// Scale the whole figure; keep feet on the ground.
@@ -149,6 +149,7 @@ void AIHCharacter::ApplyPersonView(const FIHPersonView& View)
 		}
 		else
 		{
+			AppliedBand.Reset();
 			BaseWalkSpeed = View.Stage == EIHLifeStage::Elder ? 120.f : (View.Stage == EIHLifeStage::Child ? 200.f : 180.f);
 		}
 		SetPace(Pace);
@@ -198,6 +199,9 @@ void AIHCharacter::UpdatePlaceholderLook()
 		// Long hair reads as a taller cap: a cheap but legible cue.
 		HairMesh->SetRelativeScale3D(Person.Sex == EIHSex::Female ? FVector(0.46f, 0.46f, 0.42f) : FVector(0.44f, 0.44f, 0.26f));
 		BodyMesh->SetRelativeScale3D(Person.Sex == EIHSex::Female ? FVector(0.56f, 0.56f, 1.2f) : FVector(0.5f, 0.5f, 1.2f));
+		// Undo a previous look's head size and stoop if the look stops resolving.
+		HeadMesh->SetRelativeScale3D(FVector(0.42f));
+		BodyMesh->SetRelativeRotation(FRotator::ZeroRotator);
 	}
 
 	// Ring: ink blue for you, amber for someone tied to a past life, white when focused.

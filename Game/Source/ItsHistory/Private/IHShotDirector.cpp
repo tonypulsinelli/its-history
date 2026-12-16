@@ -318,6 +318,8 @@ void AIHShotDirector::BuildWearProof()
 	Add(2.0f, TEXT("quit"), []() { FPlatformMisc::RequestExit(false); });
 }
 
+// Proof only: the seven age copies all carry the player's person id, so each spawn
+// overwrites that id's entry in UIHCharacterLooks' cache. Don't reuse this as gameplay code.
 void AIHShotDirector::BuildCastProof()
 {
 	UWorld* World = GetWorld();

@@ -112,7 +112,7 @@ protected:
 
 	FIHPersonView Person;
 	FIHCharacterLook Look;
-	EIHBodyBand AppliedBand = EIHBodyBand::Adult;
+	TOptional<EIHBodyBand> AppliedBand; // unset while no genetic look is applied
 	float AppliedScale = -1.f;
 	bool bHasView = false;
 	bool bStageApplied = false;

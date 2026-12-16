@@ -74,6 +74,8 @@ const ihc::Genome* UIHCharacterLooks::EnsureGenome(int32 PersonId)
 	return &Lineage->add(PersonId, uint64(V.Seed), Mother, Father);
 }
 
+// Mirrors ihc::toMetaHuman's cut-offs (Libs/Characters/Private/MetaHuman.cpp); the library
+// has no public age->band function yet. Keep the two in step.
 EIHBodyBand UIHCharacterLooks::BodyBandForAge(float AgeYears)
 {
 	if (AgeYears < 1.f) return EIHBodyBand::Baby;
