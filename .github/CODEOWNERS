@@ -50,6 +50,7 @@
 /Data/Town/                         @tonypulsinelli   # Town (town plan, lots.json)
 /Game/Content/ItsHistory/Animation/ @tonypulsinelli   # Animation
 /SourceArt/Animation/               @tonypulsinelli   # Animation
+/Game/Source/ItsHistoryAnimation/   @tonypulsinelli   # Animation (UIHAnimRouter, built with Slice)
 /Libs/Animation/                    @tonypulsinelli   # Animation (anim router library)
 /Data/Animation/                    @tonypulsinelli   # Animation
 /Game/Content/ItsHistory/Gameplay/  @tonypulsinelli   # Gameplay

@@ -20,7 +20,7 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **Audio** | `Game/Content/ItsHistory/Audio/`, `SourceArt/Audio/`, `Libs/Audio/`, `Data/Audio/` | `Sim/Public/`, `Data/` |
 | **NPC life** — townsfolk routines, navigation, crowds | `Game/Content/ItsHistory/NPC/`, `Game/Source/ItsHistoryNPC/`, `SourceArt/NPC/`, `Libs/NPC/`, `Data/NPC/` | `Sim/Public/`, `Data/` |
 | **Town** — level design: Marrow Falls town plan, lots, PCG town generator, landmarks | `Game/Content/ItsHistory/Town/` (district Level Instances, PCG graphs), `Game/Source/ItsHistoryTown/` (thin lot reader, built with Slice), `SourceArt/Town/`, `Libs/Town/`, `Data/Town/` (town plan, `lots.json`) | `Data/World/`, World art's kit |
-| **Animation** — shippable free animations, MetaHuman retargets incl. child bands, locomotion | `Game/Content/ItsHistory/Animation/`, `SourceArt/Animation/`, `Libs/Animation/` (anim router), `Data/Animation/`, runner entries `Game/Scripts/ith_anim_*.py` | Characters' bodies and skeletons |
+| **Animation** — shippable free animations, MetaHuman retargets incl. child bands, locomotion | `Game/Content/ItsHistory/Animation/`, `Game/Source/ItsHistoryAnimation/` (UIHAnimRouter, built with Slice), `SourceArt/Animation/`, `Libs/Animation/` (anim router), `Data/Animation/` (`anim_sets.json`), runner entries `Game/Scripts/ith_anim_*.py` | Characters' bodies and skeletons |
 | **Gameplay** — controls, needs, school and jobs, life pacing, Signs gameplay | `Game/Content/ItsHistory/Gameplay/`, `Game/Source/ItsHistoryGameplay/`, `SourceArt/Gameplay/`, `Libs/Gameplay/`, `Data/Gameplay/` | `Sim/Public/`, `Data/` |
 | **Build** — build and buy mode: expand homes, pools, modify buildings | `Libs/Build/` (lot edit model), `Data/Build/` (buy catalog, build rules), `SourceArt/Build/`, `Game/Content/ItsHistory/Build/`, `Game/Source/ItsHistoryBuild/` (built with Slice) | `Sim/Public/`, `Data/Town/`, `Data/World/`, World art's kit |
 | **QA and playtest** | `Tools/QA/` (headless playtest harness: standalone CMake that compiles `Sim/` and `Runner/Policies.cpp` read-only, report script), `Game/Source/ItsHistoryQA/` (editor-only Unreal automation tests, built with Slice), runner entries `Game/Scripts/ith_qa_*.py`, `Game/Content/ItsHistory/QA/` | everything |
@@ -138,7 +138,7 @@ section filled in.
 | Daily routine / schedule data `Data/NPC/` | NPC life | Gameplay, Audio |
 | Needs and pacing values `Data/Gameplay/` | Gameplay | Sim, UI |
 | Lot edit record and buy catalog `Libs/Build/Public/`, `Data/Build/` | Build | Sim, Slice, UI, World, Town |
-| Animation set per body band (clip names and tags) | Animation | Characters, NPC life, Gameplay |
+| Animation set per body band (clip names and tags) `Data/Animation/anim_sets.json` | Animation | Characters, NPC life, Gameplay |
 | Weather and light state `Data/Lighting/lighting.json` (season x hour keyframes, weather per played day) | Lighting | Slice, World, VFX, Audio, NPC life, Cinematics |
 | Interior prop sets `Data/Interiors/` | Interiors | Build, Slice |
 | Creator credit, exactly "Apoth/TP" | Ops | everyone (title screen, credits, README, store text) |
