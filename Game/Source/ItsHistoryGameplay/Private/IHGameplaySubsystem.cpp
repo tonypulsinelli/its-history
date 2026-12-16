@@ -67,7 +67,12 @@ namespace
 	ihg::Activity ToKind(EIHActivityKind K) { return ihg::Activity(uint8(K)); }
 
 	// Clock-face hour reached `Hours` after `From`, on 0..24.
-	float AddHours(float From, double Hours) { return float(FMath::Fmod(double(From) + Hours, 24.0)); }
+	float AddHours(float From, double Hours)
+	{
+		double H = FMath::Fmod(double(From) + Hours, 24.0); // Fmod keeps the sign: wrap negatives
+		if (H < 0.0) H += 24.0;
+		return float(H);
+	}
 
 	// Played hours from clock hour A forward to B (0..24).
 	double HoursForward(float A, float B)
@@ -79,13 +84,18 @@ namespace
 }
 
 UIHGameplaySubsystem::UIHGameplaySubsystem() = default;
-UIHGameplaySubsystem::~UIHGameplaySubsystem() = default;
+UIHGameplaySubsystem::~UIHGameplaySubsystem()
+{
+	delete State;
+	State = nullptr;
+}
 
 void UIHGameplaySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	SimSub = Collection.InitializeDependency<UIHSimSubsystem>();
-	State = std::make_unique<FIHGameplayState>();
+	delete State;
+	State = new FIHGameplayState();
 	LoadConfig();
 	if (SimSub)
 	{
@@ -103,7 +113,8 @@ void UIHGameplaySubsystem::Deinitialize()
 		SimSub->OnSpeedChanged.RemoveDynamic(this, &UIHGameplaySubsystem::HandleSpeedChanged);
 		SimSub->OnFact.RemoveDynamic(this, &UIHGameplaySubsystem::HandleFact);
 	}
-	State.reset();
+	delete State;
+	State = nullptr;
 	Super::Deinitialize();
 }
 
@@ -128,10 +139,10 @@ void UIHGameplaySubsystem::LoadConfig()
 		FString Json;
 		if (!FPaths::FileExists(C) || !FFileHelper::LoadFileToString(Json, *C)) continue;
 		ihg::GameplayConfig Cfg = ihg::defaultGameplayConfig();
-		std::string Error;
-		if (!ihg::applyGameplayJson(ToS(Json), Cfg, Error))
+		std::string Err;
+		if (!ihg::applyGameplayJson(ToS(Json), Cfg, Err))
 		{
-			UE_LOG(LogItsHistory, Error, TEXT("gameplay.json at %s rejected: %s (using defaults)"), *C, *ToF(Error));
+			UE_LOG(LogItsHistory, Error, TEXT("gameplay.json at %s rejected: %s (using defaults)"), *C, *ToF(Err));
 			return;
 		}
 		const std::string Bad = ihg::validate(Cfg);
@@ -184,7 +195,9 @@ void UIHGameplaySubsystem::RefreshLife()
 		S.Seed = uint64(P.Seed);
 		if (P.Workplace >= 0)
 		{
-			S.bEnrolled = P.Workplace == SimSub->GetSchool();
+			// The school is a pupil's "workplace" and a teacher's job.
+			const bool bPupilAge = S.Stage == ihg::Stage::Child || S.Stage == ihg::Stage::Adolescent;
+			S.bEnrolled = bPupilAge && P.Workplace == SimSub->GetSchool();
 			S.bEmployed = !S.bEnrolled;
 			FIHBuildingView B;
 			if (S.bEmployed && SimSub->GetBuilding(P.Workplace, B)) S.Workplace = ToS(B.Name);
@@ -236,6 +249,7 @@ void UIHGameplaySubsystem::Tick(float DeltaTime)
 	{
 		double Hours = Days / Clock.simDaysPerPlayedHour();
 		float Hour = AddHours(D.Hour, -Hours);
+		if (bSkipping) SkipHoursLeft -= Hours;
 		while (Hours > 1e-6 && !(bMoment && bMomentPauses))
 		{
 			const double Step = FMath::Min(Hours, 0.25);
@@ -247,7 +261,7 @@ void UIHGameplaySubsystem::Tick(float DeltaTime)
 	Pacing.ClockHour = D.Hour;
 	Pacing.PlayedDay = PlayedDay;
 
-	if (bSkipping && HoursForward(D.Hour, SkipTargetHour) > 23.5) // reached (or just passed) the target
+	if (bSkipping && SkipHoursLeft <= 0.0) // reached (or passed) the target, however big the frame
 	{
 		bSkipping = false;
 		CalmHours = 0.0;
@@ -582,7 +596,7 @@ bool UIHGameplaySubsystem::SkipAhead()
 		if (H > 0.1 && H < BestHours) { BestHours = H; Best = i; }
 	}
 	if (Best == INDEX_NONE) return false;
-	SkipTargetHour = Targets[Best].Hour;
+	SkipHoursLeft = BestHours;
 	Pacing.SkipTo = Targets[Best].Why;
 	bSkipping = true;
 	bPlayerOverride = false;
@@ -700,6 +714,8 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 	if (const ih::Simulation* Sim = SimSub->GetSimulation()) Deadly = Sim->world().cfg.health.playerRiskDeathChance;
 	const ihg::DareCheck Check = ihg::checkDare(S.Cfg, *Dare, S.Age, DaresToday, Deadly, false);
 	if (!Check.allowed) return false;
+	// The sim refuses TakeRisk once a day or with no actions left: check before spending the dare.
+	if (Check.callsSim && !SimTakesRisk()) return false;
 	++DaresToday;
 	S.Needs.set(ihg::Need::Fun, S.Needs.get(ihg::Need::Fun) + Dare->fun);
 	CalmHours = 0.0;
@@ -724,6 +740,14 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 	}
 	OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(Dare->label)));
 	return true;
+}
+
+bool UIHGameplaySubsystem::SimTakesRisk() const
+{
+	const ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
+	if (!Sim || SimSub->GetPhase() != EIHPhase::Living || SimSub->GetPlayerLife().ActionsLeft <= 0) return false;
+	const ih::World& W = Sim->world();
+	return W.playerRiskDay != W.today;
 }
 
 bool UIHGameplaySubsystem::SetHabit(FName Id, bool bOn)
@@ -829,8 +853,10 @@ TArray<FIHDareView> UIHGameplaySubsystem::GetDares() const
 		V.Label = FText::FromString(ToF(D.label));
 		V.Place = ToN(D.place);
 		V.Tier = EIHDareTier(uint8(C.tier));
-		V.bAvailable = C.allowed;
-		V.Reason = FText::FromString(ToF(C.reason));
+		const bool bSimRefuses = C.allowed && C.callsSim && !SimTakesRisk();
+		V.bAvailable = C.allowed && !bSimRefuses;
+		V.Reason = bSimRefuses ? NSLOCTEXT("ItsHistoryGameplay", "RiskNotNow", "Once is enough for today")
+		                       : FText::FromString(ToF(C.reason));
 		V.DeathChance = float(C.deathChance);
 		Out.Add(V);
 	}

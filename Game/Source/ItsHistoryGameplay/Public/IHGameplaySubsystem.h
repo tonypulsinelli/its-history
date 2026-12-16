@@ -18,8 +18,6 @@
 #include "Tickable.h"
 #include "IHGameplayTypes.h"
 
-#include <memory>
-
 #include "IHGameplaySubsystem.generated.h"
 
 class UIHSimSubsystem;
@@ -117,6 +115,8 @@ private:
 	void RefreshLoopDay(int32 SimDay);
 	void RefreshLife();
 	EIHSpeed ToEngineSpeed(uint8 GameplaySpeed) const;
+	// The sim would run TakeRisk now (living, actions left, not yet today).
+	bool SimTakesRisk() const;
 
 	UFUNCTION() void HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase);
 	UFUNCTION() void HandleSpeedChanged(EIHSpeed NewSpeed);
@@ -124,7 +124,9 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UIHSimSubsystem> SimSub;
 
-	std::unique_ptr<FIHGameplayState> State;
+	// Raw pointer (owned, freed in the cpp) so the header and the UHT-generated
+	// constructors never need the complete type.
+	FIHGameplayState* State = nullptr;
 	FString ConfigPath;
 
 	int32 LifePerson = -1;
@@ -139,7 +141,7 @@ private:
 	bool bStancePending = false;
 	bool bBeatAsked = false;
 	bool bSkipping = false;
-	float SkipTargetHour = 0.f;
+	double SkipHoursLeft = 0.0; // played hours until the skip target
 	double CalmHours = 0.0;
 	int32 DaresToday = 0;
 	FIHActivityView Current;

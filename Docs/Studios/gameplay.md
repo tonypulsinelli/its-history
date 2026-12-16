@@ -135,9 +135,16 @@ compiles and runs with all of them missing.
 |---|---|---|
 | `IHG_SIM_EDUCATION_EFFORT` | SIM-12 `setEducationEffort(double)` | grade shown, sim education unchanged |
 | `IHG_SIM_WORK_PERFORMANCE` | SIM-12 `setWorkPerformance(double)` | the gameplay ladder shows a title only |
-| `IHG_SIM_LIFESTYLE` | SIM-11 `setLifestyle(double)` | health score shown, sim health unchanged |
+| `IHG_SIM_LIFESTYLE` | SIM-11 `setLifestyle(double)` (the glue passes 0..1, 1 = healthiest) | health score shown, sim health unchanged |
 | `IHG_SIM_UNBORN` | SIM-13 `unbornChildren()` | no loop-day marking for due dates |
 | `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` | Normal runs at the raw clock (lives ~half length) |
 
 Deadly dares use today's `PlayerApi::takeRisk` through `DoVerb(TakeRisk)`.
 Reckless dares stay off until SIM-10 adds a danger argument.
+
+### Registration (ask for Slice)
+
+The module is not built until Slice registers it (Slice owns these files):
+add `{ "Name": "ItsHistoryGameplay", "Type": "Runtime", "LoadingPhase": "Default" }`
+to the `.uproject` `Modules`, and `"ItsHistoryGameplay"` to `ExtraModuleNames`
+in `ItsHistory.Target.cs` and `ItsHistoryEditor.Target.cs`.
