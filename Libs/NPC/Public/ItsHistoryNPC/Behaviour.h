@@ -23,7 +23,27 @@ struct Whereabouts {
   int minutesLeft = 0;
   const char* anim = "";  // idle anim, or walk anim while travelling
   double walkSpeedMul = 1.0;
+  // Conversation in a group (Tuning::chats): who is talking this turn.
+  Talk talk = Talk::None;   // the topic of the turn (None: a quiet turn, or no conversation)
+  bool speaking = false;    // this person is the one talking
+  Id speaker = kNone;       // who is talking this turn
+  Id talkingTo = kNone;     // whom the speaker addresses
+  bool reply = false;       // the speaker is answering talkingTo
+  int chatTurn = -1;        // turn number within the gathering (new words each turn)
 };
+
+// Plans every gathering's conversation (planDay calls this). Members who are
+// there at the start of a turn, and aren't infants or the player, take turns:
+// someone opens (small talk, gossip, a memory at a funeral), and the one they
+// addressed may answer next turn (Tuning chats replyShare). Nobody speaks two
+// turns running. Deterministic, a pure function of the day.
+void planChats(TownDay& day, const Town& town, const Tuning& tuning);
+
+// The turn of gathering `g`'s conversation at `minute` (turn -1 when it has none).
+ChatTurn chatAt(const TownDay& day, int g, int minute);
+
+// The interaction band (Data/Narrative/interactions.json) between two people.
+Band bandOf(const Tuning& tuning, double affinity, double familiarity, bool partner, bool kin);
 
 // Where `person` is at `minute` (plan minutes, see Tuning::planMinute).
 Whereabouts whereabouts(const TownDay& day, const Town& town, const Tuning& tuning, Id person, int minute);
@@ -45,6 +65,7 @@ struct PlayerTie {
   bool feud = false;
   bool remembersPastSelf = false;
   double uncanny = 0.0;     // the player's Person::uncanny
+  bool partner = false;     // the player is their partner (or courting)
 };
 
 struct Reaction {
@@ -55,12 +76,15 @@ struct Reaction {
   double lookSeconds = 0.0;
   bool approach = false; // only when the NPC is free (not travelling to a commitment)
   double keepAway = 0.0;
+  Talk say = Talk::None;   // what they say (the game picks the words)
+  Band band = Band::Stranger; // the NPC's band toward the player, for the words
 };
 
 // `encounter` salts the roll so the same NPC can react differently on
 // different meetings (pass e.g. the plan minute / 30).
+// `doing` is what the NPC is doing now (rules may ask for an activity).
 Reaction reactToPlayer(const Tuning& tuning, const Person& npc, Mood mood, const PlayerTie& tie,
-                       bool free, uint64_t encounter);
+                       bool free, uint64_t encounter, Activity doing = Activity::Count);
 
 // Where member `index` of a group of `count` stands, in metres from the
 // group's centre, facing the centre. Deterministic (table-based, no trig).

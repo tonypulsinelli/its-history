@@ -13,6 +13,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Containers/Ticker.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "IHTypes.h"
 #include "IHWhereabouts.h"
@@ -20,6 +21,31 @@
 
 class UIHSimSubsystem;
 struct FIHNpcState;
+
+// What a townsperson is saying right now. Narrative writes every line; NPC life
+// picks it (Data/Narrative/interactions.json talk lines by band, gossip and
+// memories of the dead through the sim's gossip bank).
+USTRUCT(BlueprintType)
+struct ITSHISTORYNPC_API FIHNpcSpeech
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FString Line;
+	// SmallTalk, Gossip, Remember, Greet, Condole, Congratulate.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FName Topic;
+	// Who they're talking to (the player's person id when it's a greeting).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int32 ToPerson = INDEX_NONE;
+	// World time the line started, and when it ends (0 = while their turn lasts).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") double StartedAt = 0.0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") double Until = 0.0;
+	// Which conversation turn (gathering << 16 | turn) or greeting (< 0) this line belongs to.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int64 Key = -1;
+	int32 Gathering = INDEX_NONE; // a conversation turn's words are made when first needed
+	int32 Turn = INDEX_NONE;
+};
+
+// A townsperson started saying something (for speech bubbles and voices).
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnNpcSpeech, int32, PersonId, const FIHNpcSpeech&, Speech);
 
 ITSHISTORYNPC_API DECLARE_LOG_CATEGORY_EXTERN(LogItsHistoryNPC, Log, All);
 
@@ -38,6 +64,12 @@ public:
 	// The provider behind FIHWhereaboutsHooks::ReactionProvider. False = no reaction.
 	bool GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm, FIHReaction& Out);
 
+	// The providers behind FIHWhereaboutsHooks::RouteProvider / PavementNear: walks on
+	// the Town studio's streets (Data/Town/roads.json), never through a house. False =
+	// no street graph loaded (the director keeps its own route).
+	bool GetRoute(const FVector& From, const FVector& To, TArray<FVector>& Out) const;
+	bool GetPavementNear(const FVector& Near, float ShiftCm, FVector& Out) const;
+
 	// What a person is doing now, for debug overlays ("Funeral at Cemetery, Grieving").
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
 	FString DescribePerson(int32 PersonId);
@@ -50,8 +82,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
 	void Reload();
 
+	// What this person is saying now; false when they're quiet.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
+	bool GetSpeech(int32 PersonId, FIHNpcSpeech& Out);
+
+	// Fires when someone starts a line. UI binds speech bubbles here; Audio may voice it.
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|NPC")
+	FIHOnNpcSpeech OnSpeech;
+
 private:
 	bool EnsurePlan(const FIHDate& Date);
+	void Say(int32 PersonId, FIHNpcSpeech& Speech);
+	void MakeWords(FIHNpcSpeech& Speech);
+	double WorldTime() const;
+	bool DrawSpeech(float DeltaSeconds);
+	FTSTicker::FDelegateHandle SpeechTicker;
 	void LoadData();
 	float CurrentHour() const;
 

@@ -17,7 +17,7 @@ what survives.
 | `Libs/Build/` | `ihb::` library: catalog and rules (`Catalog.h`), lot plan and save text (`Plan.h`), check and apply one action (`Edit.h`), the time-skip and recognition (`History.h`) |
 | `Libs/Build/Tools/BuildStory.cpp` | `its_history_build_story`: one soul builds onto 2 Church Lane and comes back twice; read it to judge the feature |
 | `Data/Build/catalog.csv` | every piece: footprint, cost, build days, permit, wear rate, keep chance, survivor, signature, kit module |
-| `Data/Build/rules.csv` | ages, lot coverage, storeys, permits, demolish and refund shares, the time-skip chances |
+| `Data/Build/rules.csv` | ages, lot coverage, storeys, permits, demolish and refund shares, lot price and kit discount, the time-skip chances |
 
 Build and test: `cmake -S Libs/Build -B build/bld && cmake --build build/bld && ctest --test-dir build/bld`.
 The test prints `Build plan hash`; GCC, Clang and MSVC must print the same.
@@ -31,11 +31,30 @@ The test prints `Build plan hash`; GCC, Clang and MSVC must print the same.
 - The library never moves money. `checkAction()` prices an action and says why not; the sim spends through `PlayerApi`.
 - Pieces built by the town have no builder or soul, so no player ever "recognises" them.
 
+## Empty lots (BLD-06)
+
+A player can buy an empty lot and build a whole new house on it (Apoth/TP, 16 Dec 2026). In `Edit.h`:
+
+- `lotPrice(lot, rules)`: cells x `lot_price_per_cell` (20, about a third of a room), twice that for shop and civic lots.
+- `houseKit(plan, cat, rules, rooms, storeys)`: place actions for a compact starter house (`rooms` ground rooms, each
+  upper floor over the whole footprint, stairs, a street-facing front door, windows, a gable roof). Same layout code as
+  `startingPlan()`: centred just behind the setback, moved aside or back if a tree or fence is in the way, shrunk to the
+  coverage and storey rules. Empty when not even one room fits.
+- `priceKit(plan, cat, rules, who, kit)`: one price for the lot of actions, `kit_discount_pct` (10%) off the pieces,
+  longest build time, one permit fee for the whole kit if any piece needs one (reported, not refused), and the first hard refusal (NotOwner,
+  TeenInteriorOnly, Occupied, CantAfford on the total...). On an empty lot the building's condition doesn't matter.
+- `applyKit(...)`: all or nothing; needs `permitGranted` like `apply()`.
+- `habitable(plan, cat, today, &why)`: a finished ground room, a finished door from it to the outside, a finished roof.
+  Remnants don't count. `why` is a short reason for the UI.
+
+The library still never moves money: the sim charges `lotPrice` and the kit's cost.
+
 ## What other studios need to do (cards on the board)
 
 | Card | Studio | Ask |
 |---|---|---|
 | BLD-05 / COL-12, COL-16 | Sim | Store one `ihb::Plan` per building (save text in the run save). Add `PlayerApi` verbs: `buildCheck`, `build` (spend, permit filing with a `permit_days` wait), `demolish`. Seed each building with `startingPlan()`. In `resolveAfterlife()`, call `ageThroughGap()` per building with one `World::rng` draw, the owner households in the gap (wealth, opinion of each builder, kin) and the end condition; raise facts for Demolished/Renovated pieces by souls. On focus, call `recognise()` for the player's soul and raise an Echo fact for strength >= 60. Permits become town hall records. NPC households use `checkAction()`/`apply()` too. |
+| BLD-06 | Sim | Lot ownership per building, separate from living there (an empty lot can be owned by a household that lives elsewhere). `PlayerApi::buyLot(BuildingId)` charging `ihb::lotPrice()`. `PlayerApi::moveHome(BuildingId)` (Build checks `habitable()` first). A building leaves the EmptyLot stage (and its condition resets) once its plan is habitable. |
 | COL-14 | Town | Lot size comes from `lots.json` parcels: `lotFromParcel(size[0], size[1], slope, zoning)`, 3 m cells. Pools need `slope` <= 120 cm. |
 | BLD-04 / COL-13 | World art | Modules marked `TBD:` in `catalog.csv` (basement, stairs, deck, pool, paths, hedge, garden wall, beds, tree, treehouse, furniture). Built pieces take the same `Wear` parameter as their building, from `Piece::condition10`. Remnants: pool outline, basement hole, initials step, tree. |
 | COL-15 | UI | Build and buy panels: `availability()` greys catalog entries, `checkAction()` gives the cost tag, build days, permit fee and `refusalText()`. Echo amber for `recognise()` hits. |
@@ -51,7 +70,7 @@ swallow the old name; `Edit.h` hides it wherever that macro is defined, so
 ## Decisions (Apoth/TP, 16 Dec 2026)
 
 - Room grid of 3 m cells; furniture on a 50 cm snap.
-- A whole new house on an empty lot: yes (phase 2, once the sim sells lots).
+- A whole new house on an empty lot: yes (phase 2, once the sim sells lots). Library side done (BLD-06).
 - Cash only for now; loans and mortgages are a later phase (ops card for the next gate review).
 - Teens (13-17): any interior work anywhere in the home (catalog pieces marked `teen`), no additions.
 - Heritage listing: a rare civic event can list a building (`GapInput::listed`); later owners then
@@ -90,6 +109,10 @@ before the build and refused as `CantAfford` if `spendOnBuilding` says no:
 | `IHB_SIM_PLAN_GET` | `std::string buildingPlanText(BuildingId) const` (empty = no plan yet) |
 | `IHB_SIM_PLAN_SET` | `void setBuildingPlanText(BuildingId, const std::string&)` |
 | `IHB_SIM_SPEND` | `bool spendOnBuilding(double amount)` (negative = refund to the player's household) |
+| `IHB_SIM_LOT_OWNER` | `HouseholdId lotOwner(BuildingId) const` (BLD-06: owner of a lot, lived in or not) |
+| `IHB_SIM_BUY_LOT` | `bool buyLot(BuildingId, double price)` (BLD-06: Build passes `ihb::lotPrice`; without it the sim charges its default) |
+| `IHB_SIM_MOVE_HOME` | `bool moveHome(BuildingId)` (BLD-06: Build checks `habitable()` first) |
+| `IHB_SIM_MARK_BUILT` | `void markBuilt(BuildingId)` (BLD-06: called each step for a habitable plan on an empty or ruined lot) |
 
 The subsystem talks to the sim only through those calls: it writes plans and
 spending to the sim once the SET and SPEND hooks exist, and otherwise reads
@@ -97,5 +120,29 @@ spending to the sim once the SET and SPEND hooks exist, and otherwise reads
 is cached while the sim can't be read). Build mode closes when the player stops
 living (death, end of run, new run), and plans age only when a skip passed years.
 
-**Input** is Slice's (controller) and UI's (panels): neither is wired yet. The
-cursor needs a mouse ray each frame (`AimFromRay`) and a click (`Confirm`).
+**Empty lots (BLD-06).** `GetLotPrice`, `BuyLot`, `CheckHouseKit(Rooms, Storeys)`,
+`BuildHouseKit(Rooms, Storeys)` (one permit filing for the whole house, then all
+or nothing), `IsHabitable` and `MoveIn`. Buying and moving answer "not in the game
+yet" until the sim's hooks above exist. On an empty lot the building's condition
+doesn't block building.
+
+**Playing it.** While build mode is open, `AIHBuildPreview` drives itself from the
+first local player (`bDriveFromLocalPlayer`, on by default; Slice can call
+`SetDriveFromLocalPlayer(false)` and feed `AimFromRay` / `Confirm` itself). Each
+tick it projects the mouse onto the working floor. It pushes its own Enhanced Input
+context, `IMC_ItsHistoryBuild` (priority 2, above Slice's 0 and UI's 1): **left
+mouse** places, files the permit or demolishes; **R** rotates; **PageUp / PageDown**
+change the floor (-1 basement to 3); **Delete** picks the demolish tool; **B** leaves
+build mode. Esc stays UI's back action, so closing the build-buy screen should call
+`EndBuildMode`. Console: `ih.build.begin [BuildingId]` (default: the player's home),
+`ih.build.end`, `ih.build.tool <pieceId>` (no id lists the catalog),
+`ih.build.demolish`, `ih.build.plan [BuildingId]`. Refusals are logged in plain words.
+
+**How UI binds** (to `UIHBuildSubsystem` only): `OnBuildModeChanged(BuildingId)`
+opens the build-buy screen (-1 closes it); `OnPlanChanged(BuildingId)` →
+`GetBuildContext(BuildingId, Plan, Who)` → `UIhBuildBuyScreen::SetBuildContext`;
+the screen's `OnPieceChosen` → `SetToolFromUI`; `OnBuildCursorChanged(Action,
+Verdict)` → `SetHoveredDemolish(Action.PieceUid)` when `Action.bDemolish`, else
+`SetHoveredPlacement(Action.Piece, Action.X, Action.Y, Action.Floor, Rot)` with Rot
+= `int32(Action.Side)` for edge pieces (N/E/S/W = 0..3) and `Action.Rotation` for
+the rest. An empty `Piece` with `bDemolish` false means `ClearHovered`.

@@ -1,0 +1,45 @@
+diff --git a/Game/ItsHistory.uproject b/Game/ItsHistory.uproject
+index bf0df6f..4805a3b 100644
+--- a/Game/ItsHistory.uproject
++++ b/Game/ItsHistory.uproject
+@@ -43,6 +43,16 @@
+ 				"ItsHistorySim"
+ 			]
+ 		},
++		{
++			"Name": "ItsHistoryAnimation",
++			"Type": "Runtime",
++			"LoadingPhase": "Default",
++			"AdditionalDependencies": [
++				"Engine",
++				"CoreUObject",
++				"ItsHistorySim"
++			]
++		},
+ 		{
+ 			"Name": "ItsHistoryNPC",
+ 			"Type": "Runtime",
+diff --git a/Game/Source/ItsHistory.Target.cs b/Game/Source/ItsHistory.Target.cs
+index 1025638..f631681 100644
+--- a/Game/Source/ItsHistory.Target.cs
++++ b/Game/Source/ItsHistory.Target.cs
+@@ -7,6 +7,6 @@ public class ItsHistoryTarget : TargetRules
+ 		Type = TargetType.Game;
+ 		DefaultBuildSettings = BuildSettingsVersion.Latest;
+ 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
+-		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistoryTown", "ItsHistoryGameplay", "ItsHistoryNPC", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI" });
++		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistoryTown", "ItsHistoryGameplay", "ItsHistoryNPC", "ItsHistoryAnimation", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI" });
+ 	}
+ }
+diff --git a/Game/Source/ItsHistoryEditor.Target.cs b/Game/Source/ItsHistoryEditor.Target.cs
+index 4ab8f59..d546c62 100644
+--- a/Game/Source/ItsHistoryEditor.Target.cs
++++ b/Game/Source/ItsHistoryEditor.Target.cs
+@@ -7,6 +7,6 @@ public class ItsHistoryEditorTarget : TargetRules
+ 		Type = TargetType.Editor;
+ 		DefaultBuildSettings = BuildSettingsVersion.Latest;
+ 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
+-		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistoryTown", "ItsHistoryGameplay", "ItsHistoryNPC", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI" });
++		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistoryTown", "ItsHistoryGameplay", "ItsHistoryNPC", "ItsHistoryAnimation", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI" });
+ 	}
+ }

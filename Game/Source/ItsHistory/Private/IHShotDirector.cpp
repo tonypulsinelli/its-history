@@ -100,6 +100,7 @@ void AIHShotDirector::BuildScript()
 	Add(1.5f, TEXT("setup"), [=, this]()
 	{
 		if (Hud()) Hud()->SkipTitle();
+		UIConsole(TEXT("ih.npc.speech 1")); // NPC's talk lines in the street shots (skipped without the NPC module)
 		Sim()->SetSpeed(EIHSpeed::Paused);
 		Sim()->AdvanceToAge(26.f);
 		Hour(10.5f);
@@ -193,6 +194,16 @@ void AIHShotDirector::BuildScript()
 		}
 	});
 	Add(3.0f, TEXT("12"), [=, this]() { Shot(TEXT("12_past_life_home")); });
+	// UI's screens over the live game (UI-03 title, UI-09 "Your day"); skipped when the
+	// UI module isn't loaded (no ih.ui.open command).
+	Add(0.5f, TEXT("ui title"), [=, this]() { UIConsole(TEXT("ih.ui.close all")); UIConsole(TEXT("ih.ui.open title")); });
+	Add(1.5f, TEXT("13"), [=, this]() { if (IConsoleManager::Get().FindConsoleObject(TEXT("ih.ui.open"))) Shot(TEXT("13_ui03_title")); });
+	Add(0.5f, TEXT("ui day"), [=, this]() { UIConsole(TEXT("ih.ui.close all")); UIConsole(TEXT("ih.ui.open day")); });
+	Add(1.5f, TEXT("14"), [=, this]()
+	{
+		if (IConsoleManager::Get().FindConsoleObject(TEXT("ih.ui.open"))) Shot(TEXT("14_ui09_day"));
+		UIConsole(TEXT("ih.ui.close all"));
+	});
 	Add(1.0f, TEXT("hash"), [=, this]()
 	{
 		UE_LOG(LogItsHistory, Display, TEXT("IH_HASHCHECK seed=1 years=100 hash=%s"), *UIHSimSubsystem::RunHashCheck(1, 100));

@@ -241,6 +241,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("publicRepairCostPerPoint", e.publicRepairCostPerPoint);
     v.f("newHouseCost", e.newHouseCost);
     v.f("rebuildHouseCost", e.rebuildHouseCost);
+    v.f("defaultLotPrice", e.defaultLotPrice);
     v.f("rebuildLandmarkCost", e.rebuildLandmarkCost);
     v.f("schoolEducationPerWeek", e.schoolEducationPerWeek);
     v.f("startingWealthPerHousehold", e.startingWealthPerHousehold);
@@ -323,6 +324,10 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
       v.f("requiredPlace", d.requiredPlace);
       v.f("requiresDareWitness", d.requiresDareWitness);
       v.f("fixedGapYears", d.fixedGapYears);
+      v.f("windowYears", d.windowYears);
+      v.f("minAgeYears", d.minAgeYears);
+      v.f("oncePerRun", d.oncePerRun);
+      v.f("chance", d.chance);
     });
   });
   v.obj("culture", [&] {

@@ -162,6 +162,7 @@
     "publicRepairCostPerPoint": 2,
     "newHouseCost": 900,
     "rebuildHouseCost": 450,
+    "defaultLotPrice": 800,
     "rebuildLandmarkCost": 1200,
     "schoolEducationPerWeek": 0.0019,
     "startingWealthPerHousehold": 120,
@@ -257,7 +258,11 @@
         "requiredCause": "",
         "requiredPlace": "",
         "requiresDareWitness": false,
-        "fixedGapYears": 0
+        "fixedGapYears": 0,
+        "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1
       },
       {
         "id": "own_mother",
@@ -273,7 +278,11 @@
         "requiredCause": "",
         "requiredPlace": "",
         "requiresDareWitness": false,
-        "fixedGapYears": 0
+        "fixedGapYears": 0,
+        "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1
       },
       {
         "id": "own_grandchild",
@@ -289,7 +298,11 @@
         "requiredCause": "",
         "requiredPlace": "",
         "requiresDareWitness": false,
-        "fixedGapYears": 0
+        "fixedGapYears": 0,
+        "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1
       },
       {
         "id": "marrows_bet",
@@ -305,7 +318,11 @@
         "requiredCause": "",
         "requiredPlace": "the_falls",
         "requiresDareWitness": true,
-        "fixedGapYears": 26
+        "fixedGapYears": 26,
+        "windowYears": 0,
+        "minAgeYears": 61,
+        "oncePerRun": true,
+        "chance": 0.25
       },
       {
         "id": "your_own_heir",
@@ -321,7 +338,31 @@
         "requiredCause": "",
         "requiredPlace": "",
         "requiresDareWitness": false,
-        "fixedGapYears": 0
+        "fixedGapYears": 0,
+        "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1
+      },
+      {
+        "id": "haunting",
+        "achievement": "Haunting",
+        "enabled": true,
+        "relation": "enemy_household",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": "",
+        "requiredCause": "",
+        "requiredPlace": "",
+        "requiresDareWitness": false,
+        "fixedGapYears": 0,
+        "windowYears": 20,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1
       }
     ]
   },
@@ -496,6 +537,10 @@
       {
         "name": "Unhurried",
         "realHoursPerLife": 24
+      },
+      {
+        "name": "Demo",
+        "realHoursPerLife": 0.625
       }
     ]
   }
