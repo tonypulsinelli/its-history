@@ -111,6 +111,7 @@ double ramp(double from, double full, double wear) {
 
 std::string fmt(double v, int decimals) {
   char buf[64];
+  if (!(v >= -1e9 && v <= 1e9)) v = 0; // never print nan/inf into the JSON
   if (decimals == 1) std::snprintf(buf, sizeof buf, "%.1f", v);
   else std::snprintf(buf, sizeof buf, "%.3f", v);
   std::string s(buf);
@@ -121,6 +122,13 @@ std::string fmt(double v, int decimals) {
 std::string quote(const std::string& s) {
   std::string out = "\"";
   for (char c : s) {
+    unsigned char u = static_cast<unsigned char>(c);
+    if (u < 0x20) {
+      char buf[8];
+      std::snprintf(buf, sizeof buf, "\\u%04x", unsigned(u));
+      out += buf;
+      continue;
+    }
     if (c == '"' || c == '\\') out += '\\';
     out += c;
   }
@@ -559,7 +567,7 @@ std::vector<std::string> tagsFor(const House& house, const Tuning& t) {
     }
     if (p.age >= t.elderAge) add("elder");
     if (p.player) add("player");
-    if (!p.job.empty()) add("job_" + snake(p.job));
+    if (!snake(p.job).empty()) add("job_" + snake(p.job));
     maxInt = std::max(maxInt, p.intelligence);
     maxAmb = std::max(maxAmb, p.ambition);
     maxSoc = std::max(maxSoc, p.sociability);
@@ -634,7 +642,11 @@ int needsWeight(const std::string& needs) {
 }
 
 Result dress(const Data& data, const House& house) {
-  Dresser dresser(data, house);
+  // A NaN or out-of-range wear from a caller dresses as the nearest real value.
+  House h = house;
+  if (!(h.wear >= 0)) h.wear = 0;
+  if (h.wear > 100) h.wear = 100;
+  Dresser dresser(data, h);
   return dresser.run();
 }
 

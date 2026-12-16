@@ -1,0 +1,36 @@
+# Windows per recipe, for Lighting (sun through the glass) and for curtains (a game by Apoth/TP).
+# x,y = centre of the window in the wall, actor cm (pivot = lot ground centre, front door faces -Y).
+# sill = height of the sill above that floor's top (storeys.csv); width,height = glass in cm.
+# azimuth = the way the glass faces OUTWARD, degrees clockwise from north, in the actor's own frame
+#   (+Y = north 0, +X = east 90, -Y = front/south 180, -X = west 270). Add the lot's own yaw in the world.
+# size = glass area / 6 m^2, capped at 1 (a full shop window = 1, a house window about 0.3).
+# curtain = the slots.csv slot hung on this window, '-' if none.
+# Rows marked estimate follow the room boxes until World art's blueprint for that recipe fixes them.
+house,room,id,floor,x,y,sill,width,height,azimuth,size,curtain,note
+house_a,living,liv_east,0,280,-50,90,120,150,90,0.30,liv_curtain,East window
+house_a,dining,din_front,0,-150,-180,90,120,150,180,0.30,din_curtain,Front window
+house_a,kitchen,kit_side,0,-280,250,110,100,100,270,0.17,kit_curtain,Kitchen window over the sink
+house_a,bed_main,bm_front,1,150,-180,90,120,150,180,0.30,bm_curtain_s,Front window
+house_a,bed_main,bm_east,1,280,-50,90,120,150,90,0.30,bm_curtain_e,East window
+house_a,bed_front,bf_front,1,-150,-180,90,120,150,180,0.30,bf_curtain,Front window
+house_a,bed_back,bb_back,1,-150,380,90,120,150,0,0.30,bb_curtain_n,Back window
+house_a,bed_back,bb_side,1,-280,250,90,120,150,270,0.30,bb_curtain_w,Side window
+storefront,shop,sh_win_w,0,-440,-220,40,240,250,180,1.00,-,West shop window
+storefront,shop,sh_win_c,0,-150,-220,40,240,250,180,1.00,-,Shop window by the door
+storefront,shop,sh_win_e,0,440,-220,40,240,250,180,1.00,-,East shop window
+storefront,up_living,ul_front_1,1,300,-220,90,120,150,180,0.30,ul_curtain_1,Front window
+storefront,up_living,ul_front_2,1,470,-220,90,120,150,180,0.30,ul_curtain_2,Front window
+storefront,up_kitchen,uk_front,1,-50,-220,110,100,100,180,0.17,uk_curtain,Kitchen window
+storefront,up_bed,ub_front,1,-410,-220,90,120,150,180,0.30,ub_curtain,Front window
+diner,diner,dn_ribbon_w,0,-430,-220,100,260,120,180,0.52,-,Ribbon window (estimate)
+diner,diner,dn_ribbon_c,0,-150,-220,100,260,120,180,0.52,-,Ribbon window (estimate)
+diner,diner,dn_ribbon_e,0,130,-220,100,260,120,180,0.52,-,Ribbon window (estimate)
+school,class_1,c1_west_1,0,-730,0,90,240,200,270,0.80,-,Classroom window (estimate)
+school,class_1,c1_west_2,0,-730,300,90,240,200,270,0.80,-,Classroom window (estimate)
+school,hall,hl_front_1,0,200,-310,90,240,200,180,0.80,-,Hall window (estimate)
+school,hall,hl_front_2,0,500,-310,90,240,200,180,0.80,-,Hall window (estimate)
+school,class_2,c2_west_1,1,-730,0,90,240,200,270,0.80,-,Classroom window (estimate)
+school,class_2,c2_west_2,1,-730,300,90,240,200,270,0.80,-,Classroom window (estimate)
+school,staff_room,sr_front,1,370,-310,90,240,200,180,0.80,-,Staff room window (estimate)
+school,class_3,c3_east_1,1,730,150,90,240,200,90,0.80,-,Classroom window (estimate)
+school,class_3,c3_east_2,1,730,400,90,240,200,90,0.80,-,Classroom window (estimate)

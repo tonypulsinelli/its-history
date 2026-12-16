@@ -199,3 +199,11 @@ those. House A's proof JSON is byte-identical.
   the widow's house brings its own). That needs the sim to remember furnishings; a later card.
 - Wealth thresholds (`tuning.csv` wealthy 400, poor 40) are a first guess against the sim's
   starting wealth of 120 per household; tune once QA has wealth spreads from long runs.
+
+## Windows (for Lighting)
+
+`Data/Interiors/windows.csv` lists every window of every recipe: room, floor, wall centre (x, y), sill height, glass width and height in cm, `azimuth` (the way the glass faces outward, degrees clockwise from north in the actor's own frame: +Y north 0, +X east 90, the front (-Y) 180, -X west 270; add the lot's yaw for the world) and `size` (glass area / 6 m², capped at 1). `curtain` names the curtain slot hung on it. C++: `ihi::Data::windows`. Diner and school rows are estimates from the room boxes until World art's blueprints for those recipes fix them. The `windows` test keeps each window in its room's outer wall and each curtain facing into the room.
+
+## Bad data (QA-LF-INT-1/2)
+
+The loader refuses nan/inf and numbers past ±1e6, floors outside 0..9, and rooms on a storey `storeys.csv` doesn't list for their recipe. `dress()` treats a NaN wear as 0 and caps it at 100, JSON escapes control characters, and a job with no letters gives no `job_` tag.

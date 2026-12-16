@@ -74,6 +74,16 @@ struct Storey {
   double height = 0; // floor to ceiling, cm
 };
 
+// Data/Interiors/windows.csv: each window's place, glass size and the way it faces
+// (azimuth, degrees clockwise from north in the actor's frame; +Y = north). For Lighting.
+struct Window {
+  std::string house, room, id, curtain, note;
+  int floor = 0;
+  double x = 0, y = 0, sill = 0, width = 0, height = 0;
+  double azimuth = 0; // 0 north, 90 east, 180 front (-Y), 270 west
+  double size = 0;    // glass area / 6 m^2, 0..1
+};
+
 struct LookRow {
   std::string stage, look;
   double wearMin = 0, wearMax = 0;
@@ -116,6 +126,7 @@ struct Data {
   std::vector<LookRow> looks;
   std::vector<Param> params;
   std::vector<Storey> storeys;
+  std::vector<Window> windows;
   Tuning tuning;
 
   const Room* room(const std::string& house, const std::string& id) const;

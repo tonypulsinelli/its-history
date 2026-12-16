@@ -5,7 +5,11 @@
 #include <cstdio>
 #include <cstdlib>
 #include <algorithm>
+#include <cmath>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <set>
 #include <string>
 
@@ -579,6 +583,92 @@ void testWorkplaceProofs() {
   CHECK(seen == 9);
 }
 
+// Windows (for Lighting): on their room's outer edge, facing out, curtains match.
+void testWindows() {
+  g_test = "windows";
+  const ihi::Data& d = data();
+  CHECK(d.windows.size() >= 8);
+  int curtains = 0;
+  for (const ihi::Slot& s : d.slots) curtains += s.group.rfind("curtains", 0) == 0 ? 1 : 0;
+  int hung = 0;
+  for (const ihi::Window& w : d.windows) {
+    const ihi::Room* room = d.room(w.house, w.room);
+    CHECK_MSG(room != nullptr, w.id);
+    if (!room) continue;
+    const ihi::Rect& b = room->box;
+    // The azimuth names the wall the window is in.
+    double want = w.azimuth == 0 ? b.y1 : w.azimuth == 90 ? b.x1 : w.azimuth == 180 ? b.y0 : b.x0;
+    double got = (w.azimuth == 0 || w.azimuth == 180) ? w.y : w.x;
+    CHECK_MSG(std::fabs(want - got) <= 1.0, w.house + "/" + w.id + " is not in its room's outer wall");
+    double along = (w.azimuth == 0 || w.azimuth == 180) ? w.x : w.y;
+    double lo = (w.azimuth == 0 || w.azimuth == 180) ? b.x0 : b.y0, hi = (w.azimuth == 0 || w.azimuth == 180) ? b.x1 : b.y1;
+    CHECK_MSG(along - w.width / 2 >= lo - 1 && along + w.width / 2 <= hi + 1, w.house + "/" + w.id + " overhangs its wall");
+    CHECK_MSG(std::fabs(w.size - std::min(1.0, w.width * w.height / 60000.0)) < 0.01, w.id + " size");
+    if (w.curtain == "-") continue;
+    ++hung;
+    bool found = false;
+    for (const ihi::Slot& s : d.slots) {
+      if (s.house != w.house || s.id != w.curtain) continue;
+      found = s.room == w.room && s.group.rfind("curtains", 0) == 0;
+      // A curtain faces into the room, the window out of it: yaw = 270 - azimuth.
+      CHECK_MSG(((s.yaw + int(w.azimuth)) % 360 + 360) % 360 == 270, w.id + " curtain faces the wrong way");
+    }
+    CHECK_MSG(found, w.house + "/" + w.id + " curtain " + w.curtain);
+  }
+  CHECK_MSG(hung == curtains, "every curtain slot hangs on a window");
+}
+
+// QA-LF-INT-1/2 and the S4 nits: bad input is refused or made safe, never UB.
+bool loadPatched(const std::string& file, const std::string& find, const std::string& repl, std::string& error) {
+  namespace fs = std::filesystem;
+  fs::path dir = fs::temp_directory_path() / "ihi_robust";
+  fs::remove_all(dir);
+  fs::create_directories(dir);
+  for (const std::string& name : ihi::fileNames()) {
+    std::ifstream in(fs::path(IHI_DATA_DIR) / name, std::ios::binary);
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (name == file) {
+      size_t at = text.find(find);
+      if (at != std::string::npos) text.replace(at, find.size(), repl);
+    }
+    std::ofstream(dir / name, std::ios::binary) << text;
+  }
+  ihi::Data d;
+  bool ok = ihi::loadDir(dir.string(), d, error);
+  fs::remove_all(dir);
+  return ok;
+}
+
+void testRobustInput() {
+  g_test = "robust input";
+  std::string err;
+  CHECK_MSG(loadPatched("", "", "", err), err); // unpatched copy loads
+  CHECK(!loadPatched("rooms.csv", "house_a,living,0,", "house_a,living,5,", err) && err.find("floor") != std::string::npos);
+  CHECK(!loadPatched("rooms.csv", "house_a,living,0,", "house_a,living,-1,", err));
+  CHECK(!loadPatched("rooms.csv", "house_a,living,0,5,", "house_a,living,0,nan,", err));
+  CHECK(!loadPatched("rooms.csv", "house_a,living,0,5,", "house_a,living,0,-1e300,", err));
+  CHECK(!loadPatched("rooms.csv", "house_a,living,0,", "house_a,living,1e300,", err));
+
+  ihi::House h = ihi::proof::cases()[0].house;
+  h.occupants[0].job = "!!!";
+  ihi::Result r = ihi::dress(data(), h);
+  for (const std::string& t : r.tags) CHECK_MSG(t != "job_", "empty job tag");
+  h.wear = std::nan("");
+  h.recipe = h.recipe; // NaN wear dresses like wear 0 and prints a number
+  ihi::Result rn = ihi::dress(data(), h);
+  std::string j = ihi::toJson(rn, h);
+  CHECK(j.find("nan") == std::string::npos && j.find("inf") == std::string::npos);
+  h.wear = 0;
+  CHECK(ihi::toJson(ihi::dress(data(), h), h) == ihi::toJson(rn, h));
+  h.recipe = std::string("house_a");
+  ihi::Placement p;
+  p.prop = std::string("a\nb\x01");
+  ihi::Result fake;
+  fake.placements.push_back(p);
+  std::string jf = ihi::toJson(fake, h);
+  CHECK(jf.find("a\\u000ab\\u0001") != std::string::npos);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -594,6 +684,7 @@ int main(int argc, char** argv) {
       {"proof", testProofStory},
       {"layouts", testRecipeLayouts},     {"recipes", testRecipesDress},    {"storefront", testStorefrontVariants},
       {"diner", testDinerClosed},         {"school", testSchool},           {"workplace_proofs", testWorkplaceProofs},
+      {"robust", testRobustInput},       {"windows", testWindows},
   };
   int ran = 0;
   for (const T& t : tests) {
