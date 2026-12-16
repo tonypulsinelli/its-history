@@ -1361,3 +1361,26 @@ TEST_CASE(the_real_town_plan_fits_the_sim) {
   CHECK(err.empty());
   CHECK(cfg.town.houses == 46 && cfg.town.maxHouses == 120);
 }
+
+TEST_CASE(town_lots_never_give_two_buildings_one_name) {
+  std::string lots = R"({"schema": "its-history/town/lots@1", "lots": [
+    {"address": "Lumber Mill", "kind": "Workplace", "sim": true})";
+  for (int i = 0; i < 34; ++i)
+    lots += ",{\"address\": \"" + std::to_string(i + 1) + " Plan Street\", \"kind\": \"House\", \"sim\": true, \"simPhase\": \"founding\"}";
+  SimConfig cfg;
+  std::string err;
+  CHECK(!applyTownLots(lots + R"(,{"address": "Lumber Mill", "kind": "House", "sim": true, "simPhase": "founding"}]})", cfg, err));
+  CHECK(!applyTownLots(lots + R"(,{"address": "x", "kind": "House", "sim": "true", "simPhase": "founding"}]})", cfg, err));
+  CHECK(!applyTownLots(lots + R"(,{"address": "  ", "kind": "House", "sim": true, "simPhase": "founding"}]})", cfg, err));
+  // A hand-edited config with a short list: the built-in names fill in without repeating it.
+  SimConfig shortList;
+  shortList.town.houseAddresses = {"6 Mill Road", "2 Elm Street"};
+  shortList.town.newHouseAddresses = {"96 New Road"};
+  Fixture f(5, shortList);
+  for (int y = 0; y < 60; ++y)
+    for (int d = 0; d < kDaysPerYear; ++d) f.sim.stepDay();
+  std::vector<std::string> names;
+  for (const auto& b : f.w().buildings) names.push_back(b.name);
+  std::sort(names.begin(), names.end());
+  CHECK(std::adjacent_find(names.begin(), names.end()) == names.end());
+}

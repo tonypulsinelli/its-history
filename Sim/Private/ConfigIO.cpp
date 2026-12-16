@@ -476,25 +476,28 @@ bool applyTownLots(const std::string& text, SimConfig& cfg, std::string& error) 
     error = "lots.json: no lots array";
     return false;
   }
-  std::vector<std::string> founding, growth;
+  std::vector<std::string> founding, growth, all; // all: every sim address, to catch repeats
   auto text_ = [](const JVal& o, const char* key) {
     const JVal* v = o.get(key);
     return v && v->type == JVal::Str ? v->str : std::string();
   };
   for (const JVal& lot : lots->arr) {
-    if (lot.type != JVal::Obj) continue;
-    const JVal* sim = lot.get("sim");
-    if (!sim || sim->type != JVal::Bool || !sim->b) continue; // a parcel the sim doesn't use
+    const JVal* sim = lot.type == JVal::Obj ? lot.get("sim") : nullptr;
+    if (!sim || sim->type != JVal::Bool) {
+      error = "lots.json: every lot needs \"sim\": true or false";
+      return false;
+    }
+    if (!sim->b) continue; // a parcel the sim doesn't use
     const std::string address = text_(lot, "address"), kind = text_(lot, "kind"), phase = text_(lot, "simPhase");
-    if (address.empty()) {
+    if (address.find_first_not_of(" \t") == std::string::npos) {
       error = "lots.json: a sim lot has no address";
       return false;
     }
-    auto has = [&](const std::vector<std::string>& v) { return std::find(v.begin(), v.end(), address) != v.end(); };
-    if (has(founding) || has(growth)) {
+    if (std::find(all.begin(), all.end(), address) != all.end()) {
       error = "lots.json: address used twice: " + address;
       return false;
     }
+    all.push_back(address);
     if (kind == "House") {
       if (phase == "founding") founding.push_back(address);
       else if (phase == "growth") growth.push_back(address);

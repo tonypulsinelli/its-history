@@ -424,7 +424,14 @@ static BuildingId buildOrRebuildHouse(World& w) {
   // The town plan's next growth lot, in order; past its end, more of New Road.
   const int grown = houses - w.cfg.town.houses;
   const auto& plan = w.cfg.town.newHouseAddresses;
-  b.name = grown >= 0 && size_t(grown) < plan.size() ? plan[size_t(grown)] : std::to_string(2 + 2 * houses) + " New Road";
+  if (grown >= 0 && size_t(grown) < plan.size()) b.name = plan[size_t(grown)];
+  else
+    for (int n = houses;; ++n) { // more of New Road, never a name already standing or planned
+      b.name = std::to_string(2 + 2 * n) + " New Road";
+      bool taken = std::find(plan.begin(), plan.end(), b.name) != plan.end();
+      for (const auto& other : w.buildings) taken = taken || other.name == b.name;
+      if (!taken) break;
+    }
   b.condition = 95;
   b.builtOn = w.today;
   w.buildings.push_back(b);
