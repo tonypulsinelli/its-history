@@ -5,20 +5,28 @@
 // a worker thread).
 #pragma once
 
+#include "ItsHistory/Simulation.h"
 #include "ItsHistory/World.h"
+#include "ItsHistoryNPC/Behaviour.h"
+#include "ItsHistoryNPC/Speech.h"
 #include "ItsHistoryNPC/Types.h"
 #include "ItsHistoryNPC/TownLayout.h"
 #include "ItsHistoryNPC/Tuning.h"
 
 #include <algorithm>
 #include <map>
+#include <string>
 
 namespace ihnpc {
 namespace fromsim {
 
 
 // Copies the numbers the sim owns into the tuning (call after loading it).
-inline void syncTuning(Tuning& t, const ih::World& w) { t.retireAge = double(w.cfg.population.retireAge); }
+inline void syncTuning(Tuning& t, const ih::World& w) {
+  t.retireAge = double(w.cfg.population.retireAge);
+  t.bands.enemyAffinity = w.cfg.social.enemyThreshold;
+  t.bands.friendAffinity = w.cfg.social.friendThreshold;
+}
 
 // Who each person's partner was most recently (Bond/Wedding facts, cleared by
 // a Breakup). The sim clears Person::partner at a death, so this is how the
@@ -196,6 +204,7 @@ inline Town town(const ih::World& w, const Tuning& t, const Calendar& cal, const
                  ih::Day eventsFrom, ih::Day eventsTo) {
   Town out;
   out.cal = cal;
+  out.cal.townSeed = w.seed;
   out.places = places(w, t, landmarks);
   Id church = kNone;
   for (const Place& l : landmarks) if (l.role == Role::Church && l.standing && (church == kNone || l.id < church)) church = l.id;
@@ -203,6 +212,156 @@ inline Town town(const ih::World& w, const Tuning& t, const Calendar& cal, const
   for (ih::PersonId id : w.living) out.people.push_back(person(w, t, w.person(id), partners));
   out.events = events(w, t, eventsFrom, eventsTo, church, partners);
   return out;
+}
+
+// --- what people talk about (NPC-04) ---------------------------------------
+
+// The newest Death fact about `subject`: {dead}, or {killer, victim} for a
+// caused accident. kNone if none.
+inline ih::FactId deathFactOf(const ih::World& w, ih::PersonId subject) {
+  for (size_t k = w.facts.size(); k-- > 0;) {
+    const ih::Fact& f = w.facts[k];
+    if (f.kind != ih::FactKind::Death || f.actors.empty()) continue;
+    if (f.actors.back() == subject) return f.id;
+  }
+  return ih::kNone;
+}
+
+// Who `p` was last with (alive or dead): Person::partner, or for the dead the
+// partner of their last Bond/Wedding (the sim clears it at death).
+inline ih::PersonId lastPartnerOf(const ih::World& w, ih::PersonId p) {
+  if (p < 0 || size_t(p) >= w.people.size()) return ih::kNone;
+  if (w.person(p).partner != ih::kNone) return w.person(p).partner;
+  for (size_t k = w.facts.size(); k-- > 0;) {
+    const ih::Fact& f = w.facts[k];
+    if (f.actors.size() < 2 || (f.kind != ih::FactKind::Wedding && f.kind != ih::FactKind::Bond && f.kind != ih::FactKind::Breakup)) continue;
+    const ih::PersonId other = f.actors[0] == p ? f.actors[1] : f.actors[1] == p ? f.actors[0] : ih::kNone;
+    if (other == ih::kNone) continue;
+    return f.kind == ih::FactKind::Breakup ? ih::kNone : other;
+  }
+  return ih::kNone;
+}
+
+// A fact `speaker` might gossip about to `listener`: something they know that
+// is worth telling (knowledge.gossipMinSignificance), learned within
+// `withinDays`, not about the listener (that's not gossip, that's rude), not a
+// suicide (whose method never appears in text). The newest `pool` candidates
+// are kept and one is chosen by `salt`. kNone if nothing fits.
+// `deaths` false leaves deaths out (no one brings them up at a wedding).
+inline ih::FactId gossipFact(const ih::World& w, ih::PersonId speaker, ih::PersonId listener, ih::Day withinDays, uint64_t salt,
+                             bool deaths = true, int pool = 6) {
+  if (speaker < 0 || size_t(speaker) >= w.people.size()) return ih::kNone;
+  const ih::Person& p = w.person(speaker);
+  ih::FactId picks[16];
+  int n = 0;
+  if (pool > 16) pool = 16;
+  for (size_t k = p.knowledge.size(); k-- > 0 && n < pool;) {
+    const ih::KnownFact& kf = p.knowledge[k];
+    if (kf.fact < 0 || size_t(kf.fact) >= w.facts.size()) continue;
+    if (w.today - kf.learnedOn > withinDays) break; // learning order: older from here on
+    const ih::Fact& f = w.fact(kf.fact);
+    if (f.significance < w.cfg.knowledge.gossipMinSignificance) continue;
+    // Not about the listener or the speaker themselves.
+    bool involved = false;
+    for (ih::PersonId a : f.actors) involved = involved || a == listener || a == speaker;
+    if (involved) continue;
+    const bool death = f.kind == ih::FactKind::Death || f.kind == ih::FactKind::Killing;
+    if (death) {
+      if (!deaths) continue;
+      // A caused accident is {killer, victim}, and the gossip bank speaks of
+      // actors[0]: it would bury the living. The victim's own {dead} fact tells it.
+      if (f.kind == ih::FactKind::Death && f.actors.size() != 1) continue;
+      // Nobody breaks a death to the family as gossip.
+      bool family = false;
+      for (ih::PersonId a : f.actors) family = family || w.closeKin(a, listener) || lastPartnerOf(w, a) == listener;
+      if (family) continue;
+    }
+    if (f.kind == ih::FactKind::Death && f.actors.size() == 1 && w.person(f.actors[0]).deathKind == ih::DeathKind::Suicide) continue;
+    picks[n++] = f.id;
+  }
+  if (n == 0) return ih::kNone;
+  uint64_t h = salt + 0x9E3779B97F4A7C15ull;
+  h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9ull;
+  h = (h ^ (h >> 27)) * 0x94D049BB133111EBull;
+  h ^= h >> 31;
+  return picks[h % uint64_t(n)];
+}
+
+// Partners or courting (Data/Narrative/interactions.json band "partner").
+inline bool partnered(const ih::World& w, ih::PersonId a, ih::PersonId b) {
+  return w.person(a).partner == b || w.courtships.count(ih::World::pairKey(a, b)) > 0;
+}
+
+// `actor`'s band toward `target`.
+inline Band bandBetween(const ih::World& w, const Tuning& t, ih::PersonId actor, ih::PersonId target) {
+  const ih::Opinion* o = w.opinion(actor, target);
+  return bandOf(t, o ? o->affinity : 0.0, o ? o->familiarity : 0.0, partnered(w, actor, target), w.closeKin(actor, target));
+}
+
+// Simulation::gossipLine picks its wording with World::textRng, which the sim
+// saves and also uses for epitaphs and life-event text. Speech is shown, never
+// stored, so it borrows the stream seeded by `salt` and puts it back: the same
+// turn always says the same words, and saved text never depends on how long
+// the game ran.
+inline std::string gossipLineFor(ih::Simulation& sim, ih::FactId fact, ih::PersonId teller, uint64_t salt) {
+  ih::World& w = sim.world();
+  const ih::Rng saved = w.textRng;
+  w.textRng = ih::Rng(ih::mix64(salt ^ 0x6A09E667F3BCC909ull));
+  std::string line = sim.gossipLine(fact, teller);
+  w.textRng = saved;
+  return line;
+}
+
+// The words of one conversation turn (planChats). Narrative writes them all:
+// small talk and congratulations from interactions.json's talk lines by band
+// (a reply is the other side of the opener's interaction, so {first} is still
+// the one who opened); gossip and memories of the dead from the sim's gossip
+// bank. Gossip with nothing worth telling falls back to small talk. Empty when
+// nothing fits. `withinDays`: how recent gossip must be.
+inline std::string chatLine(ih::Simulation& sim, const Town& town, const TownDay& day, const Tuning& t, const TalkBank& bank,
+                            int g, const ChatTurn& c, int withinDays) {
+  (void)town; // for graveside memories, once Narrative writes them
+  const ih::World& w = sim.world();
+  const ih::PersonId n = ih::PersonId(w.people.size());
+  if (c.topic == Talk::None || c.speaker < 0 || c.speaker >= n || c.listener < 0 || c.listener >= n) return std::string();
+  auto saltOf = [&](int turn) {
+    return (uint64_t(uint32_t(day.dayIndex)) << 32) ^ (uint64_t(uint32_t(g)) << 12) ^ uint64_t(uint32_t(turn));
+  };
+  const uint64_t salt = saltOf(c.turn);
+  Talk topic = c.topic;
+  if (topic == Talk::Gossip) {
+    const bool wedding = g >= 0 && size_t(g) < day.gatherings.size() && day.gatherings[size_t(g)].act == Activity::Wedding;
+    const ih::FactId f = gossipFact(w, ih::PersonId(c.speaker), ih::PersonId(c.listener), withinDays, salt, !wedding);
+    if (f != ih::kNone) {
+      std::string line = gossipLineFor(sim, f, ih::PersonId(c.speaker), salt);
+      if (!line.empty()) return line;
+    }
+    topic = Talk::SmallTalk;
+  } else if (topic == Talk::Remember) {
+    // gossip.json's Death lines are news ("the funeral is on the bluff"), wrong
+    // at the funeral itself: mourners speak without words until Narrative
+    // writes memories for the graveside.
+    return std::string();
+  }
+  if (topic != Talk::SmallTalk && topic != Talk::Congratulate) return std::string();
+  // Congratulations use small talk until Narrative writes their own lines.
+  const ih::PersonId actor = ih::PersonId(c.reply ? c.listener : c.speaker);
+  const ih::PersonId target = ih::PersonId(c.reply ? c.speaker : c.listener);
+  const std::map<std::string, std::string> tokens = {{"first", w.person(actor).firstName},
+                                                     {"other_first", w.person(target).firstName}};
+  // A reply answers the opener's line: the same pair, so the opener's salt.
+  const uint64_t pairSalt = c.reply ? saltOf(c.turn - 1) : salt;
+  return pickLine(bank, bandBetween(w, t, actor, target), c.reply, tokens, pairSalt);
+}
+
+// What an NPC says when greeting the player (Reaction::say == Greet).
+inline std::string greetLine(const ih::World& w, const TalkBank& bank, Band band, ih::PersonId npc, ih::PersonId player,
+                             uint64_t salt) {
+  const ih::PersonId n = ih::PersonId(w.people.size());
+  if (npc < 0 || npc >= n || player < 0 || player >= n) return std::string();
+  const std::map<std::string, std::string> tokens = {{"first", w.person(npc).firstName},
+                                                     {"other_first", w.person(player).firstName}};
+  return pickLine(bank, band, false, tokens, salt);
 }
 
 // The season from the sim's week (13 weeks each, spring first).

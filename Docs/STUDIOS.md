@@ -20,10 +20,15 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **Audio** | `Game/Content/ItsHistory/Audio/`, `SourceArt/Audio/`, `Libs/Audio/`, `Data/Audio/` | `Sim/Public/`, `Data/` |
 | **NPC life** — townsfolk routines, navigation, crowds | `Game/Content/ItsHistory/NPC/`, `Game/Source/ItsHistoryNPC/`, `SourceArt/NPC/`, `Libs/NPC/`, `Data/NPC/` | `Sim/Public/`, `Data/` |
 | **Town** — level design: Marrow Falls town plan, lots, PCG town generator, landmarks | `Game/Content/ItsHistory/Town/` (district Level Instances, PCG graphs), `Game/Source/ItsHistoryTown/` (thin lot reader, built with Slice), `SourceArt/Town/`, `Libs/Town/`, `Data/Town/` (town plan, `lots.json`) | `Data/World/`, World art's kit |
-| **Animation** — shippable free animations, MetaHuman retargets incl. child bands, locomotion | `Game/Content/ItsHistory/Animation/`, `SourceArt/Animation/`, `Libs/Animation/` (anim router), `Data/Animation/`, runner entries `Game/Scripts/ith_anim_*.py` | Characters' bodies and skeletons |
+| **Animation** — shippable free animations, MetaHuman retargets incl. child bands, locomotion | `Game/Content/ItsHistory/Animation/`, `Game/Source/ItsHistoryAnimation/` (UIHAnimRouter, built with Slice), `SourceArt/Animation/`, `Libs/Animation/` (anim router), `Data/Animation/` (`anim_sets.json`), runner entries `Game/Scripts/ith_anim_*.py` | Characters' bodies and skeletons |
 | **Gameplay** — controls, needs, school and jobs, life pacing, Signs gameplay | `Game/Content/ItsHistory/Gameplay/`, `Game/Source/ItsHistoryGameplay/`, `SourceArt/Gameplay/`, `Libs/Gameplay/`, `Data/Gameplay/` | `Sim/Public/`, `Data/` |
 | **Build** — build and buy mode: expand homes, pools, modify buildings | `Libs/Build/` (lot edit model), `Data/Build/` (buy catalog, build rules), `SourceArt/Build/`, `Game/Content/ItsHistory/Build/`, `Game/Source/ItsHistoryBuild/` (built with Slice) | `Sim/Public/`, `Data/Town/`, `Data/World/`, World art's kit |
 | **QA and playtest** | `Tools/QA/` (headless playtest harness: standalone CMake that compiles `Sim/` and `Runner/Policies.cpp` read-only, report script), `Game/Source/ItsHistoryQA/` (editor-only Unreal automation tests, built with Slice), runner entries `Game/Scripts/ith_qa_*.py`, `Game/Content/ItsHistory/QA/` | everything |
+| **Lighting and Weather** — sky, sun, Lumen look, light by season, rain, snow, fog, the Falls water | `Game/Content/ItsHistory/Lighting/`, `Game/Source/ItsHistoryLighting/` (built with Slice), `SourceArt/Lighting/`, `Libs/Lighting/` (deterministic weather per played day), `Data/Lighting/` (`lighting.json`) | `Data/World/`, `Sim/Public/`, `Data/Gameplay/` |
+| **Interiors and Set Dressing** — house interiors, dense lived-in props, clutter that tells each life's story and ages with Wear | `Game/Content/ItsHistory/Interiors/`, `Game/Source/ItsHistoryInteriors/` (built with Slice), `SourceArt/Interiors/`, `Libs/Interiors/` (dresser library, sim-core rules), `Data/Interiors/` (prop sets per room and per life), runner entries `Game/Scripts/ith_int_*.py` | World art's kit, `Data/Build/`, `Sim/Public/` |
+| **Cinematics** — rebirth and time-skip sequence, birth, death and milestone scenes, Sequencer cameras | `Game/Content/ItsHistory/Cinematics/`, `Game/Source/ItsHistoryCinematics/` (built with Slice), `SourceArt/Cinematics/`, `Libs/Cinematics/` (time-skip planner, sim-core rules), `Data/Cinematics/` | `Sim/Public/` (event feed), `Data/Narrative/`, `Data/Lighting/` |
+| **VFX** — Niagara: weather particles, leaves, dust, smoke, the Echo amber glow, the time-skip transition | `Game/Content/ItsHistory/VFX/`, `Game/Source/ItsHistoryVFX/` (built with Slice), `SourceArt/VFX/`, `Libs/VFX/`, `Data/VFX/`, runner entries `Game/Scripts/ith_vfx_*.py` | `Sim/Public/`, `Data/World/`, `Data/Lighting/` (weather state; VFX never decides weather), Cinematics' time-skip progress, UI's Echo colour |
+| **Pipeline and Performance** — packaged builds, asset and licence validation, shot diffs, runner tooling | `Tools/Pipeline/` (asset and licence validator, packaging, shot diffs; its tests run in `local-ci.sh`), runner entries `Game/Scripts/ith_pipeline_*.py` (Slice OKs each), `Docs/Studios/pipeline.md`; shares QA-12 perf budgets with QA | everything |
 | **Ops** — production | `.github/`, `.gitattributes`, `Docs/STUDIOS.md`, `Docs/ROADMAP.md` | everything |
 
 Each studio may also write its own page at `Docs/Studios/<studio>.md`.
@@ -90,6 +95,26 @@ by asking Slice on the board. Two studios never edit the same `.umap`.
 - *Build and Gameplay:* money lives in the sim. Spending, and entering and
   leaving build mode, go through `PlayerApi`; Gameplay owns when the player
   may build (time of day, ownership, actions).
+- *Lighting and Slice:* Lighting owns the light, sky and weather; Slice keeps
+  the camera and the maps (SLC-03 split). Lighting's actors go in its own
+  sub-level of each map.
+- *Lighting and World art:* World art keeps `grades.json` and the material
+  parameter collection `MPC_ITH_World`; Lighting writes its weather values
+  (Snow, Wet, Night). `Data/World/lighting_presets.json` moves to
+  `Data/Lighting/` once World art agrees.
+- *Lighting and VFX:* Lighting decides the weather (`Libs/Lighting`,
+  deterministic per played day); VFX owns every Niagara system and reads
+  that weather state. Lighting never ships particle systems.
+- *Interiors, World art and Build:* Interiors places props; World art owns the
+  kit meshes and materials, and Build owns the buy catalog. A prop the player
+  can buy is a Build catalog entry that points at the same asset. Interiors
+  never edits kit assets or the catalog.
+- *Cinematics, Slice and UI:* Cinematics owns the time-skip and rebirth
+  sequences (takes SLC-05) and plays them from the sim's event feed (SIM-04);
+  UI owns the screens shown over them.
+- *Pipeline:* owns tools, never another studio's content. Long PC jobs
+  (packaged builds, audits) run in the nightly slot with QA's batch. Changes to
+  `.github/local-ci.sh` go through Ops; runner steps go through Slice.
 - *QA:* reads everything, files bug cards for the owning studio, and never
   fixes another studio's code. Its PC jobs are batched (see "PC jobs" below).
 
@@ -113,7 +138,9 @@ section filled in.
 | Daily routine / schedule data `Data/NPC/` | NPC life | Gameplay, Audio |
 | Needs and pacing values `Data/Gameplay/` | Gameplay | Sim, UI |
 | Lot edit record and buy catalog `Libs/Build/Public/`, `Data/Build/` | Build | Sim, Slice, UI, World, Town |
-| Animation set per body band (clip names and tags) | Animation | Characters, NPC life, Gameplay |
+| Animation set per body band (clip names and tags) `Data/Animation/anim_sets.json` | Animation | Characters, NPC life, Gameplay |
+| Weather and light state `Data/Lighting/lighting.json` (season x hour keyframes, weather per played day) | Lighting | Slice, World, VFX, Audio, NPC life, Cinematics |
+| Interior prop sets `Data/Interiors/` | Interiors | Build, Slice |
 | Creator credit, exactly "Apoth/TP" | Ops | everyone (title screen, credits, README, store text) |
 
 ## Branches and pull requests
@@ -131,6 +158,8 @@ section filled in.
 - "Done" needs proof attached (`LOCAL CI PASSED` line, seed + State hash, screenshots,
   PC build log) and a **Checker** — a fresh reviewer who is not the builder.
 - Squash-merge. Tony is the reviewer of record (CODEOWNERS).
+- **Only Ops merges into `main`** (Tony, 16 Dec). Authors never merge their own
+  PRs, even when they have the rights: send Ops the final head instead.
 
 ## Binary assets
 

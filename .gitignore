@@ -8,3 +8,10 @@ build*/
 
 # Staged copies of Data/<Studio>/*.json for packaged builds (ItsHistory.Build.cs)
 Game/Content/ItsHistory/Core/Data/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# local-ci.sh scratch files
+/hashes-*.txt

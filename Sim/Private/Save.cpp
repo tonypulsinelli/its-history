@@ -182,7 +182,11 @@ template <class A> void io(A& a, Fact& f) {
   a.e(f.kind, FactKind::Resemblance);
   a.f64(f.significance);
   a.str(f.text);
-  refs(a, f.actors, Ref::Person);
+  // QA-15: saves written before the fix can hold kNone (-1) here (an achievement
+  // granted during the time-skip). Read it as "nobody" and drop it, so those
+  // saves load; new saves never write it.
+  vec(a, f.actors, 4, [](A& ar, int32_t& x) { ar.ref(x, Ref::Person, true); });
+  if (A::kReading) f.actors.erase(std::remove(f.actors.begin(), f.actors.end(), kNone), f.actors.end());
   a.ref(f.causedBySoul, Ref::Soul);
 }
 
