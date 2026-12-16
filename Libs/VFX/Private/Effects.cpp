@@ -260,11 +260,11 @@ Smoke evaluateSmoke(const Config& c, const SmokeInput& in) {
                            ? (m.sootBelowCondition - clamp(in.condition, 0.0, 100.0)) / m.sootBelowCondition
                            : 0.0;
   s.colour = mix(hexToRgb(m.colourClean.c_str()), hexToRgb(m.colourSoot.c_str()), 0.8 * sootT);
-  const double rain = clamp01(in.weather.rain);
+  const double rain = clamp01(finiteOr(in.weather.rain, 0.0));
   s.puffsPerSec = m.puffsPerSec * use * (1.0 + 0.5 * sootT);
   s.riseCmPerSec = m.riseCmPerSec * (1.0 - m.rainDamp * rain) * (0.6 + 0.4 * use);
-  const double rad = in.weather.windDirDeg / kDeg;
-  const double wind = clamp01(in.weather.wind);
+  const double rad = finiteOr(in.weather.windDirDeg, 0.0) / kDeg;
+  const double wind = clamp01(finiteOr(in.weather.wind, 0.0));
   s.driftX = cos(rad) * wind * m.windLeanCmPerSec;
   s.driftY = sin(rad) * wind * m.windLeanCmPerSec;
   return s;
@@ -273,7 +273,7 @@ Smoke evaluateSmoke(const Config& c, const SmokeInput& in) {
 void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, std::vector<Puff>& out) {
   out.clear();
   const SmokeDef& m = c.smoke;
-  if (!s.active || m.puffLifeSec <= 0.0 || m.maxPuffs <= 0) return;
+  if (!s.active || !(m.puffLifeSec > 0.0 && m.puffLifeSec < 1e6) || m.maxPuffs <= 0) return;
   t = finiteOr(t, 0.0);
   // Puffs are born on a fixed clock (one slot every life/maxPuffs seconds) and
   // a slot is used when its own hash falls under the burn rate. A rate change
@@ -281,7 +281,7 @@ void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, 
   const double life = m.puffLifeSec;
   const double interval = life / double(m.maxPuffs);
   const double keep = clamp01(s.puffsPerSec * interval);
-  const double clock = wrap(t, 1048576.0 * interval) + unit(hashCombine(buildingId, 0x5E0Bull)) * interval;
+  const double clock = wrap(t, 1099511627776.0 * interval) + unit(hashCombine(buildingId, 0x5E0Bull)) * interval;
   const int64_t newest = int64_t(clock / interval);
   const double sinceNewest = clock - double(newest) * interval;
   out.reserve(size_t(m.maxPuffs));
@@ -290,7 +290,10 @@ void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, 
     if (age >= life) break;
     const uint64_t birth = uint64_t(newest - j);
     const uint64_t h = hashCombine(buildingId, birth * 2654435761ull + 77);
-    if (unit(hashCombine(h, 1)) >= keep) continue;
+    const double slot = unit(hashCombine(h, 1));
+    if (slot >= keep) continue;
+    // A slot near the threshold fades rather than pops as the burn rate drifts.
+    const double margin = smoothstep(0.0, 0.05, keep - slot);
     const double k = age / life; // 0 born .. 1 gone
     Puff p;
     p.age = age;
@@ -299,7 +302,7 @@ void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, 
     p.x = s.driftX * age * (0.4 + 0.6 * k) + 18.0 * sin(kTwoPi * (0.15 * t + u(h, 1)));
     p.y = s.driftY * age * (0.4 + 0.6 * k) + 18.0 * cos(kTwoPi * (0.11 * t + u(h, 2)));
     p.scale = lerp(m.puffStartScale, m.puffEndScale, k) * (0.85 + 0.3 * u(h, 3));
-    p.alpha = m.puffAlpha * smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(0.45, 1.0, k)) * (0.5 + 0.5 * s.use);
+    p.alpha = m.puffAlpha * smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(0.45, 1.0, k)) * (0.5 + 0.5 * s.use) * margin;
     out.push_back(p);
   }
 }

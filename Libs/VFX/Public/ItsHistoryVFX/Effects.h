@@ -134,8 +134,11 @@ bool hasFireplace(const Config& c, uint64_t buildingId);
 Smoke evaluateSmoke(const Config& c, const SmokeInput& in);
 
 // The puffs of one chimney at time t, relative to the chimney top (cm).
-// Stateless: puff j is born every lifetime/count seconds and rises, drifts,
-// swells and fades. `out` is cleared first.
+// Stateless: puffs are born on a fixed clock (one slot every
+// puffLifeSec/maxPuffs seconds); a slot is used when its hash falls under the
+// burn rate, so a rate change adds or drops whole puffs and none ever jumps.
+// To thin smoke (quality), scale Smoke::puffsPerSec, never truncate the list.
+// Puffs come newest first. `out` is cleared first.
 struct Puff {
   double x = 0.0, y = 0.0, z = 0.0; // offset from the chimney top, cm
   double age = 0.0;                 // seconds since this puff was born

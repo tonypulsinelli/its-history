@@ -574,9 +574,11 @@ int32 AIHVfxDirector::UpdateSmoke(const FMoment& M, double Time, bool bSkipping)
 			In.weather.windDirDeg = M.WindDirDeg;
 			const ihv::Smoke S = ihv::evaluateSmoke(C, In);
 			if (!S.active) continue;
-			ihv::smokePuffs(C, S, Ch.Id, Time, Puffs);
-			const int32 Keep = FMath::Max(1, int32(double(Puffs.size()) * Q + 0.5));
-			for (int32 i = 0; i < int32(Puffs.size()) && i < Keep; ++i)
+			// Quality thins the burn rate (whole puffs), never the list: the list is newest first.
+			ihv::Smoke Thinned = S;
+			Thinned.puffsPerSec *= Q;
+			ihv::smokePuffs(C, Thinned, Ch.Id, Time, Puffs);
+			for (int32 i = 0; i < int32(Puffs.size()); ++i)
 			{
 				const ihv::Puff& P = Puffs[size_t(i)];
 				const FVector At = Ch.Top + FVector(P.x, P.y, P.z);
