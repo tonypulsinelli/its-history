@@ -35,7 +35,8 @@ For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
   3. takes four high-res shots with a camera actor framed on the actor's
      bounds: full body and face, from two sides 90 degrees apart (we don't
      know yet which way the preview actor faces);
-  4. closes the asset editor if open (it removes the preview actor), and only
+  4. removes the preview actor itself (it lives in the level), closes the
+     asset editor if open, and only
      then releases the character from editing if the script added it.
 Lighting: the open world's own sun, or (if it has none) a sun, sky atmosphere
 and real-time sky light that the script adds. It never creates, loads or saves
@@ -167,7 +168,7 @@ def portrait_batch(names, directory, per_run, tries=None, max_tries=MAX_TRIES, r
     counted apart (ram_stops) because a busy PC isn't the person's fault. A
     person is given up after max_tries tries or max_ram_stops RAM stops, so one
     who always fails can't block everyone after them. The queue is ordered by
-    tries + RAM stops (stable), so people never tried go first. One MetaHuman
+    openings (tries, RAM stops included; stable), so people never tried go first. One MetaHuman
     per session keeps the PC under its RAM cap."""
     tries = tries or {}
     ram_stops = ram_stops or {}
