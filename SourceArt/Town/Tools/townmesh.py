@@ -504,6 +504,18 @@ class Builder:
         centre = [tuple(p) for p in river["centre"]]
         widths = river["width"]
         pts = resample(centre, WATER_STEP)
+        # exact cross-sections where the water leaves the lip and where it lands, so the
+        # curtain is one clean, near-vertical strip
+        f = river["falls"]
+        crest = f["crest"][0][1]
+        for off in f.get("curtainY", [-1.0, -2.2]):
+            ty = crest + off
+            for i in range(len(pts) - 1):
+                a, b = pts[i], pts[i + 1]
+                if (a[1] - ty) * (b[1] - ty) < 0:
+                    t = (ty - a[1]) / (b[1] - a[1])
+                    pts.insert(i + 1, (a[0] + (b[0] - a[0]) * t, ty))
+                    break
         # width per resampled point: interpolate by nearest original segment
         seg_len = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(centre, centre[1:])]
         def width_at(p):
@@ -517,8 +529,13 @@ class Builder:
                     best = (d, widths[i] + (widths[i + 1] - widths[i]) * t)
             return best[1]
         fr = frames(pts)
+        # Near the crest the cross-sections run straight along it (x), so the lip and the
+        # curtain are level from bank to bank even though the river bends there.
+        for i, p in enumerate(pts):
+            if abs(p[1] - crest) <= 8.0:
+                t, left = fr[i]
+                fr[i] = (t, (math.copysign(1.0, left[0]), 0.0))
         rows, uvs, along = [], [], 0.0
-        falls_rows = []
         for i, (p, (t, left)) in enumerate(zip(pts, fr)):
             if i:
                 along += math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1])

@@ -195,7 +195,30 @@ lots by name; the graph only has to make that trip look right.
      vacant lot, chosen by a hash of the address so they never change between runs.
    - *Wild* graph outside lots: woods on the bluff and valley sides, fields south,
      riverbank reeds, with exclusion corridors for sightlines.
-6. **Hand-built set pieces** for the landmarks: the Falls (mesh, spray, the curtain kids
+6. **Landmark blockouts** (TWN-08): `Game/Scripts/ith_town_landmarks.py` runs
+   `Tools/landmarks.py` and places grey-box set pieces in `L_Town_Terrain`, with named
+   anchors in `Data/Town/landmarks.json` (cm, UE axes) for Gameplay, Narrative, VFX and
+   Slice:
+   - *The Falls* (the Came Up Laughing spot, sim place `the_falls`). The water slides
+     0.3 m over a limestone lip and drops 7.9 m almost straight down
+     (`river.falls.curtainY`). Behind the curtain is a 5 m deep cave with a ledge 0.9 m
+     above the pool, and a stone stair is cut into the town bank up to the overlook. The
+     terrain carves the cave floor and the stair's trench, because a Landscape can't
+     overhang. The banks now finish their 7.9 m rise at the crest, so the upper river
+     never floods them. Anchors: `dare_rock`, `dare_witness`, `behind_the_curtain`,
+     `stair_top`, `railing_carving` (TWENTY-SIX FEET...), `coin_viewer`, `curtain_top`,
+     `spray`, `plunge_pool`, plus a `placeVolume` for the sim's place.
+   - *The Pikes' field* behind the Schoolhouse. It is graded level into the East Slope
+     (`terrain.grading`), with home bleachers in the east bank facing west over the field
+     to the town and the Falls, a press box, goalposts, lights and a fence.
+   - *The cemetery grounds* behind the gate lodge. A fieldstone wall runs round them,
+     broken where roads and the lodge are. Twelve founders' stones stand at the top,
+     facing the Falls, with gravel aisles between. `cemeteryPlots` lists 2,879 graves in
+     burial order (founders first, then rows downhill), each stone facing the Falls, so
+     headstones can be placed as the sim buries people.
+   - *Town Hall* gets anchors only, because it stands on Slice's Wren Street and its
+     building is World's `town_hall` recipe.
+7. **Hand-built set pieces** for the landmarks: the Falls (mesh, spray, the curtain kids
    stand behind, carved railing), the Iron Bridge, St. Agnes, the cemetery terraces, the
    Undertow on pilings, the mill and log pond, the water tower, the Rivoli, the mall,
    the quarry. Each is its own Level Instance inside its district.
@@ -208,6 +231,7 @@ logged in `SourceArt/Town/LICENSES.md` before import.
 ```sh
 python3 SourceArt/Town/Tools/towngen.py              # rewrite Data/Town/*.json
 python3 SourceArt/Town/Tools/towngen.py --check      # fail if they are stale
+python3 SourceArt/Town/Tools/landmarks.py            # rewrite Data/Town/landmarks.json (+ .glb)
 python3 SourceArt/Town/Tools/towngen.py --svg SourceArt/Town/Preview/town_plan.svg
 python3 SourceArt/Town/Tools/towngen.py --heightmap Generated/marrow_falls.r16
 python3 -m unittest discover SourceArt/Town/Tools/tests

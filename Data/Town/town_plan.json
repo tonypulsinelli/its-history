@@ -306,11 +306,21 @@
    "topZ": 30
   },
   "aboveFallsRise": {
-   "fromY": 320,
-   "toY": 380,
+   "_doc": "The land steps up 7.9 m with the river. It finishes at the crest so the banks above the Falls stand clear of the upstream water, and the river below runs in a short gorge.",
+   "fromY": 296,
+   "toY": 338,
    "dz": 7.9
   },
   "riverBedDepth": 3.0,
+  "grading": [
+   {
+    "id": "pikes_field",
+    "_doc": "The Pikes' football field behind the Schoolhouse, cut level into the East Slope at the height of its west edge; the bank it leaves on the east side carries the home bleachers (TWN-08).",
+    "rect": [140, 196, 190, 296],
+    "zAt": [140, 246],
+    "blend": 10
+   }
+  ],
   "southFields": {
    "fromY": -360,
    "toY": -600,
@@ -339,6 +349,10 @@
    "crest": [[-290, 335], [-260, 335]],
    "dropM": 7.9,
    "plungePool": [-272, 318],
+   "curtainY": [-1.0, -2.2],
+   "caveDepthM": 5.0,
+   "stair": {"band": [-0.6, 1.0], "grade": 0.6, "_doc": "Stone stair from the ledge behind the curtain up the town bank, cut into the terrain: band is y metres from the crest, grade rise per metre east."},
+   "_doc": "Metres from the crest line (y), positive upstream. The water leaves the lip at crest-1.0 and lands at crest-2.2 (curtainY). Under the lip the river bed stays at the pool's depth back to crest+caveDepthM, so there is room for the ledge behind the curtain (TWN-08 set piece, SourceArt/Town/Tools/landmarks.py).",
    "_note": "Twenty-six feet over a limestone shelf, north end of town."
   }
  },
