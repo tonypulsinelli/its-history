@@ -14,6 +14,8 @@ public class ItsHistory : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "ItsHistorySim", "ItsHistoryTown", "ItsHistoryGameplay"
 		});
+		// Street lamps read the Lighting studio's sodium colour and candela (LGT-04).
+		PrivateDependencyModuleNames.Add("ItsHistoryLighting");
 
 		// Packaged builds read the studios' runtime JSON from Content/ItsHistory/Core/Data/<Studio>/
 		// (DefaultGame.ini stages that folder as NonUFS). UBT copies Data/<Studio>/*.json there on

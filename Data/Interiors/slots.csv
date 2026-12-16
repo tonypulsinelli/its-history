@@ -1,0 +1,83 @@
+# Hand-dressed furniture slots of a house interior. Owner: Interiors (INT). Read by Libs/Interiors.
+# Every slot names a prop group (props.csv); the dresser picks one prop of that group whose
+# 'needs' the household meets, preferring the most specific match, seeded per slot, so a house
+# always dresses the same way for the same family (determinism is a feature).
+# x,y: centre of the prop's footprint in actor cm (rooms.csv). z: height above the room's floor
+# (0 = stands on the floor; wall-hung and ceiling props give their mounting height).
+# yaw: the way the prop's front faces, degrees: 0 = +X, 90 = +Y, 180 = -X, 270 = -Y.
+# A prop's w runs across its front, d along the way it faces.
+# needs: '-' = always; tags joined by '+' must all hold; 'a|b' = either; '!' = must not hold.
+house,room,slot,group,x,y,z,yaw,needs,label
+house_a,living,liv_fireplace,fireplace,262,130,0,180,-,Fireplace on the east wall
+house_a,living,liv_over_mantel,picture_large,277,130,150,180,-,Over the mantel
+house_a,living,liv_sofa,sofa,60,25,0,0,-,Sofa facing the fire
+house_a,living,liv_coffee,coffee_table,165,40,0,0,!baby+!toddler,Coffee table
+house_a,living,liv_playpen,playpen,165,40,0,0,baby|toddler,Playpen where the coffee table was
+house_a,living,liv_rug,rug,160,40,0,0,-,Rug
+house_a,living,liv_armchair,armchair,232,-130,0,180,-,Armchair by the window
+house_a,living,liv_side,side_table,255,-55,0,180,-,Side table
+house_a,living,liv_lamp,table_lamp,255,-55,55,180,-,Lamp on the side table
+house_a,living,liv_tv,tv,150,262,0,270,-,Television against the stair wall
+house_a,living,liv_bookcase,bookcase,45,-162,0,90,-,Bookcase by the door
+house_a,living,liv_coat,coat_rack,30,-115,0,0,-,Coats by the door
+house_a,living,liv_mat,door_mat,150,-154,0,90,-,Front door mat
+house_a,living,liv_curtain,curtains,274,-50,0,180,-,East window
+house_a,living,liv_plant,house_plant,258,30,0,180,!vacant,House plant
+house_a,living,liv_light,ceiling_light,140,40,300,0,-,Ceiling light
+house_a,dining,din_table,dining_table,-140,-55,0,0,-,Dining table
+house_a,dining,din_chair_s,dining_chair,-140,-125,0,90,-,Chair
+house_a,dining,din_chair_n,dining_chair,-140,15,0,270,-,Chair
+house_a,dining,din_chair_w,dining_chair,-235,-55,0,0,-,Chair
+house_a,dining,din_chair_e,dining_chair,-45,-55,0,180,-,Chair
+house_a,dining,din_hutch,sideboard,-140,75,0,270,-,Sideboard
+house_a,dining,din_clock,wall_clock,-274,-55,190,0,-,Wall clock
+house_a,dining,din_curtain,curtains,-150,-174,0,90,-,Front window
+house_a,dining,din_light,ceiling_light,-140,-55,300,0,-,Pendant
+house_a,dining,din_highchair,high_chair,-235,-140,0,45,baby|toddler,High chair
+house_a,kitchen,kit_sink,sink_unit,-250,250,0,0,-,Sink under the window
+house_a,kitchen,kit_counter_w,counter,-250,155,0,0,-,Counter
+house_a,kitchen,kit_stove,stove,-247,340,0,0,-,Stove
+house_a,kitchen,kit_fridge,fridge,-43,345,0,270,-,Fridge
+house_a,kitchen,kit_counter_e,counter,-35,220,0,180,-,Counter by the wall
+house_a,kitchen,kit_table,kitchen_table,-140,180,0,0,-,Kitchen table
+house_a,kitchen,kit_chair,kitchen_chair,-140,125,0,90,-,Kitchen chair
+house_a,kitchen,kit_phone,wall_phone,-12,140,150,180,-,Wall phone
+house_a,kitchen,kit_calendar,calendar,-7,300,150,180,-,Calendar
+house_a,kitchen,kit_bin,bin,-35,135,0,180,-,Bin
+house_a,kitchen,kit_curtain,curtains_cafe,-275,250,0,0,-,Kitchen window
+house_a,kitchen,kit_mat,door_mat,-150,354,0,270,-,Back door mat
+house_a,kitchen,kit_light,ceiling_light,-140,240,300,0,-,Kitchen light
+house_a,landing,lnd_hamper,laundry_hamper,30,85,0,0,-,Laundry hamper
+house_a,landing,lnd_light,ceiling_light,50,110,280,0,-,Landing light
+house_a,bed_main,bm_bed,bed_double,177,-100,0,180,-,Bed with its head under the east window
+house_a,bed_main,bm_ns,nightstand,260,-10,0,180,-,Nightstand
+house_a,bed_main,bm_lamp,table_lamp,260,-10,60,180,-,Bedside lamp
+house_a,bed_main,bm_dresser,dresser,180,30,0,270,-,Dresser against the landing wall
+house_a,bed_main,bm_picture,picture,180,52,150,270,married,Wedding photo over the dresser
+house_a,bed_main,bm_curtain_s,curtains,150,-174,0,90,-,Front window
+house_a,bed_main,bm_curtain_e,curtains,274,-50,0,180,-,East window
+house_a,bed_main,bm_light,ceiling_light,160,-80,280,0,-,Ceiling light
+house_a,bath,ba_tub,bath_tub,242,175,0,180,-,Bath
+house_a,bath,ba_toilet,toilet,150,250,0,270,-,Toilet
+house_a,bath,ba_basin,basin,160,88,0,90,-,Basin
+house_a,bath,ba_cabinet,cabinet_mirror,160,74,150,90,-,Mirror cabinet
+house_a,bath,ba_mat,bath_mat,170,175,0,0,-,Bath mat
+house_a,bath,ba_light,ceiling_light,190,175,280,0,-,Bathroom light
+house_a,bed_front,bf_bed,bed_single,-232,-50,0,90,-,Bed along the wall
+house_a,bed_front,bf_desk,desk,-125,-152,0,90,-,Desk under the window
+house_a,bed_front,bf_chair,desk_chair,-125,-105,0,270,-,Desk chair
+house_a,bed_front,bf_chest,toy_chest,-30,40,0,180,-,Chest
+house_a,bed_front,bf_shelf,bookcase_small,-25,-80,0,180,-,Shelf
+house_a,bed_front,bf_poster_w,poster,-278,-50,170,0,child|teen,Poster over the bed
+house_a,bed_front,bf_poster_e,poster,-6,-20,180,180,teen,Poster
+house_a,bed_front,bf_rug,rug_small,-130,-20,0,0,-,Rug
+house_a,bed_front,bf_curtain,curtains,-150,-174,0,90,-,Front window
+house_a,bed_front,bf_light,ceiling_light,-140,-40,280,0,-,Ceiling light
+house_a,bed_back,bb_main,back_room_main,-150,230,0,90,-,What the back room is for
+house_a,bed_back,bb_side,back_room_side,-235,340,0,0,-,Beside it
+house_a,bed_back,bb_shelf,bookcase,-262,147,0,0,-,Shelf
+house_a,bed_back,bb_wardrobe,wardrobe,-40,215,0,180,-,Wardrobe
+house_a,bed_back,bb_boxes,boxes,-40,330,0,180,!baby,Boxes in the corner
+house_a,bed_back,bb_curtain_n,curtains,-150,374,0,270,-,Back window
+house_a,bed_back,bb_curtain_w,curtains,-274,250,0,0,-,Side window
+house_a,bed_back,bb_light,ceiling_light,-140,240,280,0,-,Ceiling light

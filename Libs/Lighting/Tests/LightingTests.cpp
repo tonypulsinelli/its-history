@@ -1,0 +1,216 @@
+// Libs/Lighting tests. Plain asserts, no framework (like the other libs).
+#include "ItsHistoryLighting/Lighting.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+using namespace ihl;
+
+static int failures = 0, checks = 0;
+#define CHECK(cond)                                                     \
+  do {                                                                  \
+    ++checks;                                                           \
+    if (!(cond)) {                                                      \
+      ++failures;                                                       \
+      std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond);       \
+    }                                                                   \
+  } while (0)
+
+static bool near(double a, double b, double eps) { return std::fabs(a - b) <= eps; }
+
+static Input at(int season, double clock, int weather = int(Weather::Clear)) {
+  Input in;
+  in.forceSeason = season;
+  in.forceWeather = weather;
+  in.clockHour = clock;
+  return in;
+}
+
+static void testMath() {
+  // The test may use the C runtime to check the deterministic versions.
+  for (double x = -20.0; x <= 20.0; x += 0.173) {
+    CHECK(near(dmath::sin(x), std::sin(x), 1e-11));
+    CHECK(near(dmath::cos(x), std::cos(x), 1e-11));
+  }
+  for (double y = -3; y <= 3; y += 0.37)
+    for (double x = -3; x <= 3; x += 0.41) CHECK(near(dmath::atan2(y, x), std::atan2(y, x), 1e-10));
+  for (double x = -1; x <= 1; x += 0.01) CHECK(near(dmath::asin(x), std::asin(x), 1e-9));
+}
+
+static void testSunPath() {
+  const Config c = defaultConfig();
+  // Noon height = 90 - latitude + declination.
+  for (int s = 0; s < 4; ++s) {
+    const LightState st = evaluate(c, at(s, c.solarNoonClockHour));
+    CHECK(near(st.sunElevDeg, 90.0 - c.latitudeDeg + c.seasons[size_t(s)].declinationDeg, 1e-6));
+    CHECK(near(st.sunAzimuthDeg, 180.0, 1e-6)); // due south at noon
+  }
+  // Summer days are long, winter days short; the sun rises in the east.
+  const double sumRise = clockHourAtSunElevation(c, Season::Summer, 0, true);
+  const double sumSet = clockHourAtSunElevation(c, Season::Summer, 0, false);
+  const double winRise = clockHourAtSunElevation(c, Season::Winter, 0, true);
+  const double winSet = clockHourAtSunElevation(c, Season::Winter, 0, false);
+  CHECK(sumSet - sumRise > 14.5 && sumSet - sumRise < 15.8);
+  CHECK(winSet - winRise > 8.6 && winSet - winRise < 9.6);
+  const LightState morning = evaluate(c, at(1, 8.0));
+  CHECK(morning.sunDir[0] > 0.5);
+  const LightState evening = evaluate(c, at(1, 18.0));
+  CHECK(evening.sunDir[0] < -0.5);
+  // The sun's elevation where we said it would be.
+  const double dawn = clockHourAtSunElevation(c, Season::Autumn, c.proofDawnElevDeg, true);
+  CHECK(near(evaluate(c, at(2, dawn)).sunElevDeg, c.proofDawnElevDeg, 1e-6));
+  // Unit vectors.
+  const LightState s = evaluate(c, at(0, 15.25));
+  CHECK(near(s.sunDir[0] * s.sunDir[0] + s.sunDir[1] * s.sunDir[1] + s.sunDir[2] * s.sunDir[2], 1.0, 1e-9));
+}
+
+static void testLightScript() {
+  const Config c = defaultConfig();
+  const LightState noon = evaluate(c, at(1, c.solarNoonClockHour));
+  const LightState night = evaluate(c, at(1, 1.0));
+  CHECK(noon.nightAlpha == 0.0 && noon.streetLights == 0.0);
+  CHECK(night.nightAlpha == 1.0 && night.streetLights == 1.0 && night.windowLights == 1.0);
+  CHECK(night.sunIntensity == 0.0 && night.moonIntensity > 0.0);
+  CHECK(night.streetLightCandela == c.streetLightCandela && noon.streetLightCandela == 0.0);
+  CHECK(night.streetLightColor.r == 1.0 && night.streetLightColor.b < 0.5); // sodium, not white
+  // Seasons read differently at the same hour: winter noon dimmer and lower than summer noon.
+  const LightState winterNoon = evaluate(c, at(3, c.solarNoonClockHour));
+  CHECK(winterNoon.sunIntensity < noon.sunIntensity * 0.85);
+  CHECK(winterNoon.mieScale < noon.mieScale);
+  // Dusk proof shots: sun down, lamps on, sky not black.
+  for (const ProofShot& p : proofShots(c)) {
+    const LightState s = evaluate(c, at(int(p.season), p.clockHour));
+    if (p.name.find("dusk") != std::string::npos) {
+      CHECK(s.sunElevDeg < 0 && s.streetLights > 0.9 && s.skyIntensity > 0.3);
+    } else if (p.name.find("dawn") != std::string::npos) {
+      CHECK(s.sunElevDeg > 0 && s.sunIntensity > 0.1 && s.sunIntensity < 0.5);
+    } else {
+      CHECK(s.nightAlpha == 0.0);
+    }
+  }
+  CHECK(proofShots(c).size() == 12);
+  // Weather proof shots: in daylight and inside the front (fog in the morning).
+  for (const ProofShot& p : weatherShots(c, 1, 0)) {
+    Input in = at(int(p.season), p.clockHour, int(p.weather));
+    const LightState s = evaluate(c, in);
+    CHECK(s.sunElevDeg > 5.0);
+    CHECK(s.weather == p.weather);
+    if (p.weather == Weather::Fog) CHECK(s.fog > 0.5);
+    if (p.weather == Weather::Rain || p.weather == Weather::Storm) CHECK(s.rain > 0.3 && s.wet > 0.3);
+    if (p.weather == Weather::Snow) CHECK(s.snow > 0.3 && s.snowCover > 0.5);
+  }
+}
+
+static void testWeather() {
+  const Config c = defaultConfig();
+  // Deterministic: same seed and day, same weather; seeds differ.
+  int same = 0;
+  for (int d = 0; d < 200; ++d) {
+    const DayWeather a = weatherForDay(c, 7, d), b = weatherForDay(c, 7, d), o = weatherForDay(c, 8, d);
+    CHECK(a.type == b.type && a.start == b.start && a.windDirDeg == b.windDirDeg);
+    same += a.type == o.type;
+  }
+  CHECK(same < 150);
+  // Snow only in winter, storms never in winter; every type shows up over a long run.
+  int seen[int(Weather::Count)] = {};
+  for (int d = 0; d < 4000; ++d) {
+    const DayWeather w = weatherForDay(c, 3, d);
+    seen[int(w.type)]++;
+    if (w.type == Weather::Snow) CHECK(w.season == Season::Winter);
+    if (w.type == Weather::Storm) CHECK(w.season != Season::Winter);
+    CHECK(w.season == seasonOfDay(d));
+  }
+  for (int i = 0; i < int(Weather::Count); ++i) CHECK(seen[i] > 0);
+  CHECK(seasonOfDay(-1) == Season::Winter);
+  // A rain day: rain inside the window, dry before it, the street gets wet and dries after.
+  Input in;
+  in.forceSeason = 0;
+  in.forceWeather = int(Weather::Rain);
+  const DayWeather w = weatherForDay(c, in.worldSeed, 0, in.forceWeather, in.forceSeason);
+  const double mid = (w.start + w.end) * 0.5;
+  in.clockHour = c.dawnClockHour + mid;
+  const LightState wet = evaluate(c, in);
+  CHECK(wet.rain > 0.4 && wet.weather == Weather::Rain && wet.wet > 0.5 && wet.cloudCover > 0.85);
+  CHECK(wet.streetLights >= 0.0);
+  // Overcast by day is exposed down so the white sky doesn't blow out.
+  CHECK(wet.exposureBias < -0.5);
+  CHECK(evaluate(c, at(1, 12.5)).exposureBias > -0.1);
+  in.clockHour = c.dawnClockHour + w.start - c.rampHours - 0.1;
+  if (w.start - c.rampHours - 0.1 > 0) {
+    const LightState before = evaluate(c, in);
+    CHECK(before.rain == 0.0 && before.weather == Weather::Cloudy);
+  }
+  // Winter: snow lies on the ground, and a snow day adds more.
+  const LightState winter = evaluate(c, at(3, 12.0));
+  CHECK(winter.snowCover > 0.4);
+  Input snowy;
+  snowy.forceSeason = 3;
+  snowy.forceWeather = int(Weather::Snow);
+  const DayWeather sw = weatherForDay(c, 1, 0, snowy.forceWeather, 3);
+  snowy.clockHour = c.dawnClockHour + sw.end;
+  CHECK(evaluate(c, snowy).snowCover > winter.snowCover);
+  // Summer never has snow on the ground.
+  CHECK(evaluate(c, at(1, 12.0)).snowCover == 0.0);
+}
+
+static void testSeasonBlend() {
+  const Config c = defaultConfig();
+  // Played day 3 is winter; in its last hours (clock 2..5) it blends toward spring.
+  Input in;
+  in.worldSeed = 5;
+  in.playedDay = 3;
+  in.clockHour = 23.0;
+  CHECK(evaluate(c, in).season == 3.0);
+  in.clockHour = 4.999;
+  const LightState late = evaluate(c, in);
+  CHECK(late.season > 3.95 && late.seasonIndex == Season::Winter);
+  in.playedDay = 4;
+  in.clockHour = 5.0;
+  CHECK(evaluate(c, in).season == 0.0);
+  // Ground continuity across the day boundary: snow cover at the end of winter ~ spring's dawn.
+  CHECK(near(late.snowCover, c.seasons[0].snowBase, 0.02));
+}
+
+static void testConfigRoundTrip() {
+  const Config c = defaultConfig();
+  const std::string dumped = dumpConfig(c);
+  Config back = defaultConfig();
+  back.latitudeDeg = 0;
+  back.sunKeys.clear();
+  std::string err;
+  CHECK(loadConfig(dumped, back, err));
+  CHECK(dumpConfig(back) == dumped);
+  // The checked-in data file is the C++ defaults.
+  std::ifstream f(std::string(IHL_DATA_DIR) + "/lighting.json", std::ios::binary);
+  std::stringstream ss;
+  ss << f.rdbuf();
+  if (ss.str() != dumped) {
+    std::printf("Data/Lighting/lighting.json is out of date. Regenerate with: "
+                "its_history_lighting_proto --dump-config > Data/Lighting/lighting.json\n");
+  }
+  CHECK(ss.str() == dumped);
+  // Bad files say what's wrong instead of half-loading.
+  Config bad = defaultConfig();
+  CHECK(!loadConfig("{\"sunKeys\":[{\"elevDeg\":5},{\"elevDeg\":1}]}", bad, err));
+  CHECK(!loadConfig("{\"seasons\":[]}", bad, err));
+  CHECK(!loadConfig("{\"sunKeys\":[{\"elevDeg\":1,\"sunColor\":\"red\"},{\"elevDeg\":2}]}", bad, err));
+  CHECK(!loadConfig("[1,2]", bad, err));
+}
+
+int main(int argc, char** argv) {
+  const char* filter = argc > 1 ? argv[1] : "";
+  struct { const char* name; void (*fn)(); } tests[] = {
+      {"math", testMath},           {"sun_path", testSunPath},       {"light_script", testLightScript},
+      {"weather", testWeather},     {"season_blend", testSeasonBlend}, {"config", testConfigRoundTrip},
+  };
+  for (auto& t : tests) {
+    if (*filter && !std::strstr(t.name, filter)) continue;
+    t.fn();
+  }
+  std::printf("%d checks, %d failed\n", checks, failures);
+  return failures ? 1 : 0;
+}

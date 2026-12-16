@@ -44,7 +44,9 @@ PARAM_BASE_COLOR = "BaseColor"      # vector, linear colour
 PARAM_LAYER = "LayerIndex"          # scalar, see LAYER_INDEX
 PARAM_WEAR = "Wear"                 # material scalar 0..1 (= Wear/100), engine contract
 WEAR_CPD_INDEX = 0
-LAYER_INDEX = {"siding": 0, "brick": 1, "stone": 2, "stucco": 3, "paint": 4, "metal": 5}
+LAYER_INDEX = {"siding": 0, "brick": 1, "stone": 2, "stucco": 3, "paint": 4, "metal": 5,
+               # M_ITH_Ground's own layers (0 = lawn by default)
+               "street_asphalt": 1, "street_sidewalk": 2}
 
 
 def log(msg: str) -> None:
@@ -66,7 +68,15 @@ def load_data(name: str) -> dict:
     if not name.endswith(".json"):
         name += ".json"
     with open(os.path.join(DATA_DIR, name), "r", encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    # kit.json splits its modules across "module_files" (see kitgen.merge_module_files)
+    for fname in data.get("module_files", []):
+        with open(os.path.join(DATA_DIR, fname), "r", encoding="utf-8") as f:
+            extra = json.load(f)
+        data["modules"] = data["modules"] + extra.get("modules", [])
+        for slot, spec in extra.get("material_slots", {}).items():
+            data.setdefault("material_slots", {}).setdefault(slot, spec)
+    return data
 
 
 def srgb_hex_to_linear(hexstr: str):
@@ -109,15 +119,16 @@ def wear_from_condition(condition: float) -> float:
 def wear_stage(wear: float, stages=None) -> dict:
     """Stage dict for a Wear value.
 
-    Stage ranges are taken as (wear_min, wear_max] (the first stage also
-    includes its wear_min). Reason: the sim's thresholds are "condition
-    below N" (ruinBelow=20, emptyLotBelow=5), i.e. condition 20 exactly is
-    NOT a ruin -> Wear 80 belongs to the stage below the 80 edge.
+    Stage ranges are [wear_min, wear_max) (the last stage also includes its
+    wear_max, 100): a value exactly on a boundary belongs to the HIGHER stage,
+    the rule of Build's ihb::wearStage (Libs/Build/Private/Plan.cpp), so Wear
+    80 is a ruin. (Sim Building::stage() keeps condition 20.0 exactly in
+    Derelict; only exact edges differ.)
     """
     stages = stages or load_data("wear_stages")["stages"]
     w = max(0.0, min(100.0, float(wear)))
     for i, s in enumerate(stages):
-        if s["wear_min"] < w <= s["wear_max"] or (i == 0 and w == s["wear_min"]):
+        if s["wear_min"] <= w < s["wear_max"] or (i == len(stages) - 1 and w == s["wear_max"]):
             return s
     raise ValueError(f"no wear stage for {wear}")
 

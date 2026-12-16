@@ -93,3 +93,80 @@ faded. Sign text comes from narrative data as a texture or text-render, never ba
 `Night` (0..1, from `AIHAtmosphere::GetNightAlpha`), `Snow`, `Wet`, `Season` (0 spring .. 3 winter),
 `Upkeep` (town average condition / 100), `EchoActive`. Slice writes it once per frame from the atmosphere
 (a request on the Slice card SLC-03).
+
+## Scanned masters (WLD-06)
+
+The placeholder graphs drove every wear mask from world-space noise, which read as "leopard print". The
+scanned masters (`../Editor/ith_scanned_masters.py`, tag scalar `Scanned1`) drive the same masks from the
+real Megascans surfaces in `../../../Data/World/surfaces.json`: each wear-layer **role** (wall_paint_new,
+wall_paint_peel, wood_bare, brick_new, brick_worn, concrete, metal_rust, grime_dirt, rain_streak_mask,
+moss_soil, roof_shingle, lawn_kept, soil, asphalt, ...) names its Megascans asset (name + Fab uid, all in
+`../LICENSES.md`), the maps it uses and its tile size. Noise is now only layout (which 2 m patch goes
+first); the shape of every edge comes from a scan's height, AO or cavity, so peel, grime and moss look
+like the photographs they come from.
+
+Built for M_ITH_Building, M_ITH_Roof and M_ITH_Ground; M_ITH_Glass and M_ITH_Sign stay placeholder. All
+placeholder parameters are kept (`Wear`, `BaseColor`, `LayerIndex`, `Survivor`, `BuildingHeight`), plus
+`UVScale` (texture density multiplier, default 1) and `WorldAligned` (1 = world planar UVs that match
+kitgen's box projection, so modules share continuous texture across seams; 0 = mesh UV0, 1 UV = 1 m).
+Texture parameters are named `<Role>_<Map>` (e.g. `WallPaintNew_BaseColor`) so an instance can swap a
+scan. All samplers use shared wrap (past the 16-sampler limit; M_ITH_Building samples ~46 textures, a
+later pass can split layers into static-switch permutations if it costs too much).
+
+```
+gate(src, w0, w1, t_new, t_old, k) = saturate((src - lerp(t_new, t_old, ramp(W, w0, w1))) * k)
+                                     // src grows past a threshold that slides down as W rises
+Layer    = per-LayerIndex weights (siding 0, brick 1, stone 2, stucco 3, paint 4, metal 5)
+Painted  = siding/stucco/paint: scan luminance * BaseColor * PaintTintGain (2.2) -- palette stays data
+Brick    = lerp(brick_new, brick_worn, gate(1 - brick_worn.Height, .20,.75, 1.1,.35, 4))   // mortar first
+Stone    = lerp(concrete, concrete_damaged, gate(1 - concrete_damaged.Height, .40,.90, 1.1,.30, 4))
+Fade     = ramp(W, .05,.70) * 0.6 on painted layers, toward decay.bleach_target
+Peel     = gate(0.75*(1 - wall_paint_peel.Height) + 0.25*Noise, .35,.85, 1.05,.30, 12)
+           // paint lifts where the Flaked Paint scan is low; its normal shows the flake rims (softer gate)
+           // reveals wood_bare (desaturated * wood.weathered) on siding/trim, brick_worn under stucco
+EdgeWear = gate(0.8*VertexColor.R + 0.2*Cavity + 0.2*(1 - PeelHeight), .05,.55, 1.15,.55, 8)
+           // kit chamfers + the scan's exposed high points chip first: lighter base / bare wood
+Rust     = gate(0.5*(1 - Cavity) + 0.3*VertexColor.R + 0.4*Noise, .25,.80, 1.1,.25, 6) on metal (LayerIndex 5)
+Leaks    = rain_streak_mask (Tileable Leakage, world-aligned, stretched 2x down) * column noise * ramp(W, .2,.9)
+Grime    = (ramp(W,.1,.8) * (0.9*(1-hgt)^2 + 1.2*(1 - Cavity)) + 0.9*Leaks) * (0.55 + 0.9*Dirt.Height)
+           // hgt = (WorldZ - ActorZ) / BuildingHeight; colour and roughness from the Dirt scan
+Moss     = max(ramp(N.z,.6,.9) * gate(0.6*MossySoil.Height + 0.4*(1-Cavity), .35,.85, 1.0,.35, 5),
+               gate(0.9*(1-hgt) + 0.25*MossySoil.Height + 0.15*(1-Cavity), .60,1.0, 1.35,.75, 6))
+           // up-faces from worn; creeping up the walls from the ground at derelict+
+Macro    = lerp(0.86, 1.08, 0.6*Noise(4 m) + 0.4*Dirt luminance at 7x tile)   // breaks tiling
+Wet      = MPC Wet: albedo * 0.55 and roughness -> 0.18, more where grimy; Snow: MPC Snow on N.z > 0.5
+Standing = the placeholder's break-away (walls 0.80-0.99, Survivor parts never), unchanged
+```
+
+Roof: Wood Roof Shingles tinted 60 % toward the palette `BaseColor`; whole shingles darken by
+`gate(0.6*Noise + 0.4*(1 - Height), .2,.8, 1.0,.35, 6)`; grime in the shingle cavities; moss stronger
+(from `N.z > 0.3`); missing tiles keep the placeholder's opacity-mask rule from ~0.65 with edges set by the
+shingle height, ringed by dark rotten wood. Ground: Lawn Grass and Grass Lawn blended by macro noise, dried
+toward `ground.grass_dry` (0.08-0.45), Soil patches where its height and noise agree (0.3-0.8), Mossy Soil
+at derelict+; `LayerIndex` 1 / 2 switch to Asphalt Road -> Dried Asphalt / Dirty Sidewalk Tiles when those
+are in (nothing sets it yet: lots and streets get their own instances later).
+
+Fallbacks: a role with missing textures uses its `fallback` role (trim_paint -> wall_paint_new, brick_new
+<-> brick_worn, ...), then constants. A master whose **required** roles are missing (surfaces.json
+`masters`) is not built: it stays placeholder and the run says so. Normal maps on world-aligned UVs use
+the mesh tangents; on facades whose module U runs opposite to world U the scan's normal X is mirrored
+(subtle on these scans; fix with per-face sign if it shows).
+
+### How the PC run works
+
+1. Get the surfaces into the project, either way (both can mix):
+   - **Fab plugin:** in the UE editor, Fab window > My Library > each surface in `../LICENSES.md` > Add to
+     project. They land under `/Game/Fab/Megascans/...`; the script finds them by name, whatever the
+     folder layout, and reads packed `ORDp`/`ARD`/`ORM` textures by channel.
+   - **Zips:** download each surface from fab.com (any resolution; 4K is plenty, the importer caps at
+     4096) and drop the zips, unopened, into `%USERPROFILE%\Downloads\ItsHistoryMegascans` (or set
+     `ITH_MEGASCANS_DIR`). They are imported to `/Game/ItsHistory/World/Textures/Megascans/<Slug>/`.
+     Normals are green-flipped (Megascans sources are OpenGL); set `ITH_MEGASCANS_FLIP_GREEN=0` if a
+     download was already DirectX.
+2. Run the runner's `run_script` step with `Game/Scripts/ith_world_house.py` as before. After the kit and
+   the MPC it imports/finds the surfaces, writes `Saved/ITH/megascans_report.json` (found/missing per
+   asset, role and master) and builds the scanned masters; masters with missing surfaces stay
+   placeholder. `ITH_SCANNED=0` skips all of this; `ITH_REBUILD_MASTERS=1` forces a rebuild. Instances,
+   BP_ITH_House_A and the wear proof are unchanged.
+3. Run the slice with `-ihwearproof` for the 7 renders (condition 100/88/70/50/30/12/2) and judge them.
+   Nothing is ever downloaded by the scripts, and raw scan files are never committed.
