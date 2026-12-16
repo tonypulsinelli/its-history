@@ -61,7 +61,13 @@ struct CausalRuleDef {
   // relation "any_birth": no family tie; the gap is exactly fixedGapYears and the
   // soul takes the first birth due on or after that day (no player choice).
   int fixedGapYears = 0;
-  // A met rule always skips the gap: it is the only way past the 2-year minimum.
+  // relation "enemy_household" (Haunting): checked after the gap roll, only when no
+  // other rule held. The deceased had a living sworn enemy (their affinity at or
+  // below social.enemyThreshold); the rolled gap must be at most windowYears, and
+  // the soul takes the first birth from then until death + windowYears into a
+  // household with a living sworn enemy in it, or with one as a parent.
+  int windowYears = 0;
+  // Every other met rule skips the gap: it is the only way past the 2-year minimum.
 };
 
 struct TownConfig {
@@ -286,16 +292,19 @@ struct ReincarnationConfig {
   int heirKinDepth = 4;
   std::vector<CausalRuleDef> causalRules{
       // Apoth: the father must die on the day the child is born; it skips the gap.
-      {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, "", "", "", false, 0},
-      {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "childbirth", "", "", false, 0},
-      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, "", "", "", false, 0},
+      {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, "", "", "", false, 0, 0},
+      {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "childbirth", "", "", false, 0, 0},
+      {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, "", "", "", false, 0, 0},
       // Apoth/TP kept "Came Up Laughing": go over the Falls on a dare with a living
       // witness who dared you, and come back exactly 26 years later. The place
       // decides (a dare at the Falls is a drowning), not the dare's label.
-      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26},
+      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26, 0},
       // Narrative's loop_your_own_heir (priority 5): leave the house to the first
       // child born in it after you die, and be that child.
-      {"your_own_heir", "Your Own Heir", true, "born_in_house", "any", 0, 0, {}, true, "", "", "", false, 0},
+      {"your_own_heir", "Your Own Heir", true, "born_in_house", "any", 0, 0, {}, true, "", "", "", false, 0, 0},
+      // Narrative's loop_haunting (priority 8): die hating someone, and if the gap
+      // rolls 20 years or less, be born under their roof.
+      {"haunting", "Haunting", true, "enemy_household", "any", 0, 0, {}, true, "", "", "", false, 0, 20},
   };
 };
 

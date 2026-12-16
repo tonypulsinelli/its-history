@@ -185,6 +185,15 @@ house emptying, leaving the family or becoming an empty lot, or reaching
 `maxGapYears`, breaks the loop: the gap is rolled as normal from the death day.
 Suicide never counts.
 
+**Haunting** (relation `enemy_household`, Narrative's `loop_haunting`): checked
+after the gap roll, only if no other rule held. The deceased had a sworn enemy in
+town (their own affinity at or below `social.enemyThreshold`) and the rolled gap
+is at most the rule's `windowYears` (20). The soul then takes the first birth
+from the end of the gap until death + 20 years where an enemy is a parent or
+lives in the child's household. If no enemy is left in town and none is expecting
+or fathering a child, or the window closes, the ordinary birth choice resumes on
+the gap already rolled. Suicide never counts.
+
 Otherwise the gap is rolled from `gapBuckets` (default: most rolls 15 to 40
 years), shortened by up to three unfinished threads (a young child, a great
 love, a sworn enemy). When the gap ends, every pregnancy due within
@@ -273,8 +282,7 @@ roughly 150 and 260 people for centuries.
 Extinction, Your Own Father, Your Own Mother, Your Own Grandchild, Dead Letter,
 Here Lies Me, Wrong About Me, Old Soul, Home Again, Unmarked, Dynasty, Legend,
 Ghost Town, Ordinary Life, plus every achievement narrative grants through
-`achievements.json` rules (below), Your Own Heir and Came Up Laughing. Not yet:
-Haunting (needs enemy-household birth weighting).
+`achievements.json` rules (below), Your Own Heir, Came Up Laughing and Haunting.
 
 ## Tuning
 
@@ -545,6 +553,6 @@ two saves byte for byte.
 
 - Pair bonds are opposite-sex only, because bonding currently doubles as the
   reproduction model. Same-sex couples and adoption need a decoupled family model.
-- No Haunting loop yet. Only the player writes wills; NPCs don't.
+- Only the player writes wills; NPCs don't.
 - Town culture effects are first-pass numbers; the design crew should tune them
   with the runner.

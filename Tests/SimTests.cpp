@@ -2121,3 +2121,95 @@ TEST_CASE(a_will_moves_money_and_the_house_and_holds_only_while_it_is_true) {
     CHECK(f.w().household(hh).dissolved || f.w().household(hh).wealth == 500);
   }
 }
+
+// ---- Haunting (loop_haunting) -----------------------------------------------
+
+namespace {
+// An enemy of the player who lives in a household with a woman who is expecting
+// in `dueInDays`. Returns the enemy.
+PersonId hauntSetup(Fixture& f, int dueInDays) {
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 50);
+  const PersonId me = f.me().id;
+  const PersonId enemy = f.findSingle(Sex::Female, 22, 38);
+  if (enemy == kNone) return kNone;
+  w.touch(me, enemy).affinity = -0.9;
+  w.touch(enemy, me).affinity = -0.9;
+  w.person(enemy).pregnancyDue = w.today + dueInDays;
+  w.person(enemy).pregnancyFather = kNone;
+  return enemy;
+}
+} // namespace
+
+TEST_CASE(haunting_is_born_under_the_enemys_roof_when_the_gap_is_short) {
+  SimConfig cfg;
+  cfg.reincarnation.gapBuckets = {{3, 3, 1.0}}; // every gap rolls 3 years
+  cfg.romance.bondThreshold = 2.0;
+  Fixture f(31, cfg);
+  const PersonId enemy = hauntSetup(f, 4 * kDaysPerYear);
+  CHECK(enemy != kNone);
+  const PersonId me = f.me().id;
+  f.sim.player().die("Fell", false);
+  World& w = f.w();
+  CHECK(w.rebirth.causalRule == "haunting");
+  CHECK(w.rebirth.enemies.size() >= 1 && w.rebirth.enemies[0] <= enemy);
+  CHECK(w.rebirth.hauntUntil == w.person(me).deathDay + 20 * kDaysPerYear);
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.w().rebirth.causalRule == "haunting" && !f.w().rebirth.enemies.empty());
+  }
+  CHECK(f.sim.resolveAfterlife());
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "haunting");
+  CHECK(s.hasAchievement("Haunting"));
+  const Person& now = f.me();
+  bool underRoof = now.mother == enemy || now.father == enemy;
+  if (now.household != kNone)
+    for (PersonId m : f.w().household(now.household).members) underRoof = underRoof || m == enemy;
+  CHECK(underRoof);
+}
+
+TEST_CASE(haunting_needs_a_short_gap_a_living_enemy_and_no_suicide) {
+  {
+    SimConfig cfg;
+    cfg.reincarnation.gapBuckets = {{30, 30, 1.0}}; // the gap rolls over the window
+    Fixture f(31, cfg);
+    CHECK(hauntSetup(f, 4 * kDaysPerYear) != kNone);
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig cfg;
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    Fixture f(31, cfg);
+    CHECK(hauntSetup(f, 4 * kDaysPerYear) != kNone);
+    f.sim.player().die("Chosen", true); // suicide never counts
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig cfg;
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    Fixture f(31, cfg);
+    f.makeAdult(Sex::Male, 50);
+    for (PersonId c : f.w().contacts(f.me().id)) f.w().touch(f.me().id, c).affinity = 0.2; // nobody hated
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig cfg; // the enemy leaves town with no child on the way: ordinary birth resumes
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    Fixture f(31, cfg);
+    const PersonId enemy = hauntSetup(f, 4 * kDaysPerYear);
+    for (PersonId c : f.w().contacts(f.me().id))
+      if (c != enemy) f.w().touch(f.me().id, c).affinity = 0.2;
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule == "haunting");
+    f.w().person(enemy).pregnancyDue = kNone;
+    f.w().person(enemy).emigrated = true;
+    f.sim.step();
+    CHECK(f.w().rebirth.causalRule.empty() && f.w().rebirth.enemies.empty());
+    CHECK(f.w().rebirth.gapYears == 3); // the gap already rolled stands
+  }
+}

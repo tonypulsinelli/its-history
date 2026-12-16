@@ -214,7 +214,8 @@
         "requiredCause": "",
         "requiredPlace": "",
         "requiresDareWitness": false,
-        "fixedGapYears": 0
+        "fixedGapYears": 0,
+        "windowYears": 0
       },
       {
         "id": "own_mother",
@@ -230,7 +231,8 @@
         "requiredCause": "",
         "requiredPlace": "",
         "requiresDareWitness": false,
-        "fixedGapYears": 0
+        "fixedGapYears": 0,
+        "windowYears": 0
       },
       {
         "id": "own_grandchild",
@@ -246,7 +248,8 @@
         "requiredCause": "",
         "requiredPlace": "",
         "requiresDareWitness": false,
-        "fixedGapYears": 0
+        "fixedGapYears": 0,
+        "windowYears": 0
       },
       {
         "id": "marrows_bet",
@@ -262,7 +265,8 @@
         "requiredCause": "",
         "requiredPlace": "the_falls",
         "requiresDareWitness": true,
-        "fixedGapYears": 26
+        "fixedGapYears": 26,
+        "windowYears": 0
       },
       {
         "id": "your_own_heir",
@@ -278,7 +282,25 @@
         "requiredCause": "",
         "requiredPlace": "",
         "requiresDareWitness": false,
-        "fixedGapYears": 0
+        "fixedGapYears": 0,
+        "windowYears": 0
+      },
+      {
+        "id": "haunting",
+        "achievement": "Haunting",
+        "enabled": true,
+        "relation": "enemy_household",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": "",
+        "requiredCause": "",
+        "requiredPlace": "",
+        "requiresDareWitness": false,
+        "fixedGapYears": 0,
+        "windowYears": 20
       }
     ]
   },

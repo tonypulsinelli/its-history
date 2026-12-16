@@ -42,6 +42,10 @@ struct RebirthPlan {
   // child born in it. The loop holds while kin live there; the first birth to its
   // household between earliestBirth and latestBirth takes the soul.
   BuildingId heirHouse = kNone;
+  // Haunting (relation "enemy_household"): the sworn enemies alive at the death,
+  // and the last day a birth into one of their households can take the soul.
+  std::vector<PersonId> enemies;
+  Day hauntUntil = kNone;
   // Nobody is left to be born as; the town plays out unseen before the run ends.
   bool epilogue = false;
 };
