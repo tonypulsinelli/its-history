@@ -229,7 +229,8 @@ class TownGenTests(unittest.TestCase):
 
     def test_sim_names_match_narrative_simname(self):
         for lm in self.narr["landmarks"]:
-            if lm.get("simName"):
+            # Sim landmarks (simBuilding "Landmark:N", TownConfig::landmarks) are places, not lots.
+            if lm.get("simName") and not str(lm.get("simBuilding") or "").startswith("Landmark:"):
                 self.assertIn(lm["simName"], self.by_addr, lm["id"])
 
     def test_family_anchors(self):
