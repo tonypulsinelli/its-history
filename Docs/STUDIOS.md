@@ -22,6 +22,7 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **Town** — level design: Marrow Falls town plan, lots, PCG town generator, landmarks | `Game/Content/ItsHistory/Town/` (district Level Instances, PCG graphs), `Game/Source/ItsHistoryTown/` (thin lot reader, built with Slice), `SourceArt/Town/`, `Libs/Town/`, `Data/Town/` (town plan, `lots.json`) | `Data/World/`, World art's kit |
 | **Animation** — shippable free animations, MetaHuman retargets incl. child bands, locomotion | `Game/Content/ItsHistory/Animation/`, `SourceArt/Animation/`, `Data/Animation/` | Characters' bodies and skeletons |
 | **Gameplay** — controls, needs, school and jobs, life pacing, Signs gameplay | `Game/Content/ItsHistory/Gameplay/`, `Game/Source/ItsHistoryGameplay/`, `SourceArt/Gameplay/`, `Libs/Gameplay/`, `Data/Gameplay/` | `Sim/Public/`, `Data/` |
+| **Build** — build and buy mode: expand homes, pools, modify buildings | `Libs/Build/` (lot edit model), `Data/Build/` (buy catalog, build rules), `SourceArt/Build/`, `Game/Content/ItsHistory/Build/`, `Game/Source/ItsHistoryBuild/` (built with Slice) | `Sim/Public/`, `Data/Town/`, `Data/World/`, World art's kit |
 | **QA and playtest** | `QA/` (headless playtests, perf budgets, bug reports), `Game/Source/ItsHistoryTests/` (Unreal automation), `Game/Content/ItsHistory/QA/` | everything |
 | **Ops** — production | `.github/`, `.gitattributes`, `Docs/STUDIOS.md`, `Docs/ROADMAP.md` | everything |
 
@@ -74,6 +75,20 @@ by asking Slice on the board. Two studios never edit the same `.umap`.
   and Gameplay plugs in through components in its own module.
 - *NPC life and Sim:* the sim decides who lives, works, marries and dies;
   NPC life decides where people walk and what they do in the moment.
+- *Build and Sim:* a player's edits are part of the town's history: they
+  outlive the life that made them, take wear, and later residents see them.
+  So the sim owns the saved record of every edit (with save/load, SIM-03),
+  and `Libs/Build` is the deterministic edit model the sim stores.
+- *Build and World art:* the buy catalog and build pieces come from World
+  art's kit, and player-built parts take the same Wear looks. Build never
+  edits kit assets; it asks World art for new pieces on the board.
+- *Build and Town:* edits stay inside the lot bounds in `Data/Town/lots.json`.
+  Town owns the bounds; Build owns what is on a lot after the player changes it.
+- *Build and UI:* UI owns the build and buy tool widgets; Build publishes
+  view models in `Libs/Build`, as `Libs/UI` does for the HUD.
+- *Build and Gameplay:* money lives in the sim. Spending, and entering and
+  leaving build mode, go through `PlayerApi`; Gameplay owns when the player
+  may build (time of day, ownership, actions).
 - *QA:* reads everything, files bug cards for the owning studio, and never
   fixes another studio's code. Its PC jobs are batched (see "PC jobs" below).
 
@@ -96,6 +111,7 @@ section filled in.
 | Town plan and lots `Data/Town/` (lots, streets, addresses, landmark ids) | Town | Sim, NPC life, World, Slice |
 | Daily routine / schedule data `Data/NPC/` | NPC life | Gameplay, Audio |
 | Needs and pacing values `Data/Gameplay/` | Gameplay | Sim, UI |
+| Lot edit record and buy catalog `Libs/Build/Public/`, `Data/Build/` | Build | Sim, Slice, UI, World, Town |
 | Animation set per body band (clip names and tags) | Animation | Characters, NPC life, Gameplay |
 | Creator credit, exactly "Apoth/TP" | Ops | everyone (title screen, credits, README, store text) |
 

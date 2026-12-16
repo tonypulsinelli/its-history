@@ -56,6 +56,11 @@
 /SourceArt/Gameplay/                @tonypulsinelli   # Gameplay
 /Libs/Gameplay/                     @tonypulsinelli   # Gameplay
 /Data/Gameplay/                     @tonypulsinelli   # Gameplay
+/Game/Content/ItsHistory/Build/     @tonypulsinelli   # Build (build and buy mode)
+/Game/Source/ItsHistoryBuild/       @tonypulsinelli   # Build (UE build tools, built with Slice)
+/SourceArt/Build/                   @tonypulsinelli   # Build
+/Libs/Build/                        @tonypulsinelli   # Build (lot edit model)
+/Data/Build/                        @tonypulsinelli   # Build (buy catalog, build rules)
 
 # QA and playtest
 /QA/                                @tonypulsinelli   # QA (headless playtests, perf budgets, bug reports)
