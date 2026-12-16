@@ -133,6 +133,8 @@ int main(int argc, char** argv) {
     if (!sim.loadNarrative(src, nerr)) std::printf("\n(narrative not loaded: %s)\n", nerr.c_str());
     TalkBank bank;
     if (!loadTalkBank(read(nar + "interactions.json"), bank, nerr)) std::printf("(talk lines: %s)\n", nerr.c_str());
+    NpcLines lines;
+    if (!loadNpcLines(read(nar + "npc_lines.json"), lines, nerr)) std::printf("(npc lines: %s)\n", nerr.c_str());
     std::printf("\nConversations:\n");
     int said = 0, gossipSaid = 0, fallbacks = 0;
     std::map<std::string, int> kinds;
@@ -140,7 +142,7 @@ int main(int argc, char** argv) {
       const Gathering& gath = day.gatherings[g];
       for (const ChatTurn& c : gath.chat) {
         if (c.topic == Talk::None) continue;
-        const std::string line = fromsim::chatLine(sim, town, day, tuning, bank, int(g), c, 4 * visualDaySimDays);
+        const std::string line = fromsim::chatLine(sim, town, day, tuning, bank, lines, int(g), c, 4 * visualDaySimDays);
         Talk topic = c.topic;
         if (topic == Talk::Gossip) {
           // chatLine falls back to small talk when there's nothing worth telling.
@@ -148,7 +150,21 @@ int main(int argc, char** argv) {
           if (f == ih::kNone) { topic = Talk::SmallTalk; ++fallbacks; } else ++gossipSaid;
         }
         ++kinds[std::string(toString(gath.act)) + "/" + toString(topic) + (c.reply ? " reply" : "") + (line.empty() ? " (no words)" : "")];
-        if (said >= 16 || (said % 3 != 0 && topic != Talk::Gossip && !c.reply && gath.act != Activity::Funeral)) { ++said; continue; }
+        const bool honour = topic == Talk::Condole || topic == Talk::Congratulate;
+        if (line.find('{') != std::string::npos) { ++wrongTalk; std::printf("  BUG: unfilled token: %s\n", line.c_str()); }
+        if (honour) {
+          // Condolences go to the family, congratulations to the couple, from guests.
+          const TownEvent* e = eventOf(town, gath);
+          auto principal = [&](Id who) {
+            if (!e) return false;
+            for (Id p : e->principals) if (p == who) return true;
+            return false;
+          };
+          const Id honoured = c.reply ? c.speaker : c.listener;
+          const Id guest = c.reply ? c.listener : c.speaker;
+          if (!principal(honoured) || principal(guest)) { ++wrongTalk; std::printf("  BUG: %s to the wrong person\n", toString(topic)); }
+        }
+        if (!honour && (said >= 16 || (said % 3 != 0 && topic != Talk::Gossip && !c.reply && gath.act != Activity::Funeral))) { ++said; continue; }
         int hh = (c.start + 300) % 1440;
         std::printf("  %02d:%02d %-9s %s to %s (%s%s): %s\n", hh / 60, hh % 60, toString(gath.act), w.nameOf(c.speaker).c_str(),
                     w.nameOf(c.listener).c_str(), toString(topic), c.reply ? ", reply" : "", line.empty() ? "(no words)" : line.c_str());

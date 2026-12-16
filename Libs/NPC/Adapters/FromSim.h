@@ -312,15 +312,67 @@ inline std::string gossipLineFor(ih::Simulation& sim, ih::FactId fact, ih::Perso
   return line;
 }
 
+// Tokens for lines about someone else (npc_lines.json): {name}, {first} and
+// the pronouns of `who`, plus {other_first} = the one spoken to.
+inline std::map<std::string, std::string> aboutTokens(const ih::World& w, ih::PersonId who, ih::PersonId listener) {
+  const ih::Person& p = w.person(who);
+  const bool he = p.sex == ih::Sex::Male;
+  return {{"name", p.fullName()},
+          {"first", p.firstName},
+          {"he_she", he ? "he" : "she"},
+          {"He_She", he ? "He" : "She"},
+          {"him_her", he ? "him" : "her"},
+          {"his_her", he ? "his" : "her"},
+          {"other_first", w.person(listener).firstName}};
+}
+
+inline Feeling feelingBetween(const ih::World& w, const Tuning& t, ih::PersonId actor, ih::PersonId target) {
+  const ih::Opinion* o = w.opinion(actor, target);
+  return feelingOf(t, bandBetween(w, t, actor, target), o ? o->affinity : 0.0);
+}
+
+// Condolences (and their answers) about `dead`; `speaker` talks to `listener`.
+inline std::string condoleLine(const ih::World& w, const Tuning& t, const NpcLines& lines, ih::PersonId dead,
+                               ih::PersonId speaker, ih::PersonId listener, bool reply, uint64_t salt) {
+  const ih::PersonId n = ih::PersonId(w.people.size());
+  if (dead < 0 || dead >= n || speaker < 0 || speaker >= n || listener < 0 || listener >= n) return std::string();
+  const ih::Person& d = w.person(dead);
+  const bool child = d.ageYears(d.deathDay != ih::kNone ? d.deathDay : w.today) < 16.0;
+  return pickNpcLine(lines, reply ? LineKind::CondolenceReply : LineKind::Condolence, feelingBetween(w, t, speaker, listener),
+                     child, aboutTokens(w, dead, listener), salt);
+}
+
+// Wedding congratulations to a newlywed (reply: the newlywed answering);
+// `spouse` is the newlywed's new partner.
+inline std::string congratsLine(const ih::World& w, const Tuning& t, const NpcLines& lines, ih::PersonId spouse,
+                                ih::PersonId speaker, ih::PersonId listener, bool reply, uint64_t salt) {
+  const ih::PersonId n = ih::PersonId(w.people.size());
+  if (spouse < 0 || spouse >= n || speaker < 0 || speaker >= n || listener < 0 || listener >= n) return std::string();
+  const ih::Person& sp = w.person(spouse);
+  const std::map<std::string, std::string> tokens = {
+      {"first", sp.firstName}, {"name", sp.fullName()}, {"other_first", w.person(listener).firstName}};
+  return pickNpcLine(lines, reply ? LineKind::WeddingCongratsReply : LineKind::WeddingCongrats,
+                     feelingBetween(w, t, speaker, listener), false, tokens, salt);
+}
+
+// The other half of a wedding's couple.
+inline ih::PersonId spouseAt(const TownEvent& e, ih::PersonId newlywed) {
+  if (e.kind != EventKind::Wedding || e.principals.size() < 2) return ih::kNone;
+  if (e.principals[0] == newlywed) return ih::PersonId(e.principals[1]);
+  if (e.principals[1] == newlywed) return ih::PersonId(e.principals[0]);
+  return ih::kNone;
+}
+
 // The words of one conversation turn (planChats). Narrative writes them all:
-// small talk and congratulations from interactions.json's talk lines by band
-// (a reply is the other side of the opener's interaction, so {first} is still
-// the one who opened); gossip and memories of the dead from the sim's gossip
-// bank. Gossip with nothing worth telling falls back to small talk. Empty when
-// nothing fits. `withinDays`: how recent gossip must be.
+// small talk from interactions.json's talk lines by band (a reply is the other
+// side of the opener's interaction, so {first} is still the one who opened);
+// condolences and wedding congratulations from npc_lines.json (about the
+// funeral's dead, or the newlywed's spouse); gossip from the sim's gossip bank.
+// Gossip with nothing worth telling falls back to small talk. Empty when
+// nothing fits (memories at the graveside are animation only). `withinDays`:
+// how recent gossip must be.
 inline std::string chatLine(ih::Simulation& sim, const Town& town, const TownDay& day, const Tuning& t, const TalkBank& bank,
-                            int g, const ChatTurn& c, int withinDays) {
-  (void)town; // for graveside memories, once Narrative writes them
+                            const NpcLines& lines, int g, const ChatTurn& c, int withinDays) {
   const ih::World& w = sim.world();
   const ih::PersonId n = ih::PersonId(w.people.size());
   if (c.topic == Talk::None || c.speaker < 0 || c.speaker >= n || c.listener < 0 || c.listener >= n) return std::string();
@@ -328,9 +380,11 @@ inline std::string chatLine(ih::Simulation& sim, const Town& town, const TownDay
     return (uint64_t(uint32_t(day.dayIndex)) << 32) ^ (uint64_t(uint32_t(g)) << 12) ^ uint64_t(uint32_t(turn));
   };
   const uint64_t salt = saltOf(c.turn);
+  const bool inDay = g >= 0 && size_t(g) < day.gatherings.size();
+  const TownEvent* event = inDay ? eventOf(town, day.gatherings[size_t(g)]) : nullptr;
   Talk topic = c.topic;
   if (topic == Talk::Gossip) {
-    const bool wedding = g >= 0 && size_t(g) < day.gatherings.size() && day.gatherings[size_t(g)].act == Activity::Wedding;
+    const bool wedding = inDay && day.gatherings[size_t(g)].act == Activity::Wedding;
     const ih::FactId f = gossipFact(w, ih::PersonId(c.speaker), ih::PersonId(c.listener), withinDays, salt, !wedding);
     if (f != ih::kNone) {
       std::string line = gossipLineFor(sim, f, ih::PersonId(c.speaker), salt);
@@ -339,12 +393,21 @@ inline std::string chatLine(ih::Simulation& sim, const Town& town, const TownDay
     topic = Talk::SmallTalk;
   } else if (topic == Talk::Remember) {
     // gossip.json's Death lines are news ("the funeral is on the bluff"), wrong
-    // at the funeral itself: mourners speak without words until Narrative
+    // at the funeral itself: mourners remember without words until Narrative
     // writes memories for the graveside.
     return std::string();
+  } else if (topic == Talk::Condole) {
+    if (!event || event->kind != EventKind::Funeral) return std::string();
+    return condoleLine(w, t, lines, ih::PersonId(event->subject), ih::PersonId(c.speaker), ih::PersonId(c.listener), c.reply, salt);
+  } else if (topic == Talk::Congratulate) {
+    // The newlywed is the one congratulated: the listener, or the speaker of a reply.
+    const ih::PersonId newlywed = ih::PersonId(c.reply ? c.speaker : c.listener);
+    const ih::PersonId spouse = event ? spouseAt(*event, newlywed) : ih::kNone;
+    std::string line = congratsLine(w, t, lines, spouse, ih::PersonId(c.speaker), ih::PersonId(c.listener), c.reply, salt);
+    if (!line.empty()) return line;
+    topic = Talk::SmallTalk;
   }
-  if (topic != Talk::SmallTalk && topic != Talk::Congratulate) return std::string();
-  // Congratulations use small talk until Narrative writes their own lines.
+  if (topic != Talk::SmallTalk) return std::string();
   const ih::PersonId actor = ih::PersonId(c.reply ? c.listener : c.speaker);
   const ih::PersonId target = ih::PersonId(c.reply ? c.speaker : c.listener);
   const std::map<std::string, std::string> tokens = {{"first", w.person(actor).firstName},
@@ -354,14 +417,38 @@ inline std::string chatLine(ih::Simulation& sim, const Town& town, const TownDay
   return pickLine(bank, bandBetween(w, t, actor, target), c.reply, tokens, pairSalt);
 }
 
-// What an NPC says when greeting the player (Reaction::say == Greet).
-inline std::string greetLine(const ih::World& w, const TalkBank& bank, Band band, ih::PersonId npc, ih::PersonId player,
-                             uint64_t salt) {
+// What an NPC says when greeting the player (Reaction::say == Greet): a
+// greeting from npc_lines.json (now and then about the time of day or the
+// season), or interactions.json's talk lines if Narrative's greetings aren't loaded.
+inline std::string greetLine(const ih::World& w, const Tuning& t, const TalkBank& bank, const NpcLines& lines, Band band,
+                             ih::PersonId npc, ih::PersonId player, int minute, Season season, uint64_t salt) {
   const ih::PersonId n = ih::PersonId(w.people.size());
   if (npc < 0 || npc >= n || player < 0 || player >= n) return std::string();
+  const ih::Opinion* o = w.opinion(npc, player);
+  const std::map<std::string, std::string> hello = {{"other_first", w.person(player).firstName}};
+  std::string line = pickGreeting(lines, t, feelingOf(t, band, o ? o->affinity : 0.0), minute, season, hello, salt);
+  if (!line.empty()) return line;
   const std::map<std::string, std::string> tokens = {{"first", w.person(npc).firstName},
                                                      {"other_first", w.person(player).firstName}};
   return pickLine(bank, band, false, tokens, salt);
+}
+
+// What an NPC says to the player at the player's family funeral or own wedding
+// (Reaction::say == Condole / Congratulate). Empty when the player isn't
+// bereaved / isn't the newlywed today, or nothing fits.
+inline std::string honourLine(const ih::World& w, const Tuning& t, const NpcLines& lines, const Town& town, Talk say,
+                              ih::PersonId npc, ih::PersonId player, int minute, uint64_t salt) {
+  for (const TownEvent& e : town.events) {
+    if (minute < e.startMin || minute >= e.startMin + e.durationMin + 120) continue; // at it, or just after
+    bool principal = false;
+    for (Id p : e.principals) principal = principal || p == player;
+    if (!principal) continue;
+    if (say == Talk::Condole && e.kind == EventKind::Funeral)
+      return condoleLine(w, t, lines, ih::PersonId(e.subject), npc, player, false, salt);
+    if (say == Talk::Congratulate && e.kind == EventKind::Wedding)
+      return congratsLine(w, t, lines, spouseAt(e, player), npc, player, false, salt);
+  }
+  return std::string();
 }
 
 // The season from the sim's week (13 weeks each, spring first).

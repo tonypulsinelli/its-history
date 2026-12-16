@@ -118,7 +118,11 @@ struct ChatTuning {
   std::string laughAnim = "social_laugh";     // the one addressed, after small talk
   std::string gaspAnim = "social_gossip_gasp"; // the one addressed, after gossip
   double reactChance = 0.25;
-  double replyShare = 0.7;     // the one addressed answers next turn (small talk and congratulations only)
+  double replyShare = 0.7;     // the one addressed answers next turn (small talk, congratulations, condolences)
+  // At a funeral or wedding: share of openers a guest addresses to the bereaved or
+  // the couple (then the topic is Condole / Congratulate; to anyone else, a
+  // funeral's `topic` or a wedding's small talk).
+  double principalShare = 0.0;
 };
 
 // Interaction bands (Data/Narrative/interactions.json), on the speaker's opinion
@@ -128,6 +132,7 @@ struct BandTuning {
   double closeAffinity = 0.7, closeFamiliarity = 0.6;
   double friendAffinity = 0.45;         // sim social.friendThreshold
   double acquaintanceFamiliarity = 0.1;
+  double dislikedAffinity = -0.15;      // affinity at or below: "disliked" lines (npc_lines.json)
 };
 
 // The face a mood wears (Data/Characters/animations.csv emote ids).
@@ -242,7 +247,8 @@ struct Tuning {
   double streetSnapMetres = 60.0; // farther than this from any street: walk straight
   double streetDirectMetres = 12.0; // closer than this: just walk over (next door)
   double streetMiterLimit = 3.0;  // corner joins reach at most this many lane offsets past the end
-  double streetSpeedCap = 1.6;    // walk at most this much faster when the real street is longer than the plan's walk
+  double streetSpeedCap = 1.6;
+  double greetingAsideShare = 0.2; // greetings that remark on the time of day or season instead    // walk at most this much faster when the real street is longer than the plan's walk
 
   // --- formation (conversation circles) --------------------------------
   double circleBase = 0.55;      // metres for a pair
