@@ -46,7 +46,7 @@ void AIHGameMode::BeginPlay()
 		World->SpawnActor<AIHTownDirector>(AIHTownDirector::StaticClass(), FTransform::Identity);
 	}
 
-	const bool bShots = FParse::Param(FCommandLine::Get(), TEXT("ihshots"));
+	const bool bShots = FParse::Param(FCommandLine::Get(), TEXT("ihshots")) || FParse::Param(FCommandLine::Get(), TEXT("ihsmoke"));
 	if (UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this))
 	{
 		// Shots use a fixed town unless -ihseed= says otherwise.

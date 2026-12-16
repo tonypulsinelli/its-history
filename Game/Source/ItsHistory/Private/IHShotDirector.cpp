@@ -5,6 +5,7 @@
 #include "IHCameraPawn.h"
 #include "IHCharacter.h"
 #include "IHDebugHUD.h"
+#include "IHGameplaySubsystem.h"
 #include "IHPlayerController.h"
 #include "IHSimSubsystem.h"
 #include "IHTownDirector.h"
@@ -46,6 +47,7 @@ void AIHShotDirector::BeginPlay()
 	UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS begin dir=%s"), *Dir);
 	if (FParse::Param(FCommandLine::Get(), TEXT("ihwearproof"))) BuildWearProof();
 	else if (FParse::Param(FCommandLine::Get(), TEXT("ihcastproof"))) BuildCastProof();
+	else if (FParse::Param(FCommandLine::Get(), TEXT("ihsmoke"))) BuildSmoke();
 	else BuildScript();
 }
 
@@ -271,6 +273,96 @@ void AIHShotDirector::BuildScript()
 		UE_LOG(LogItsHistory, Display, TEXT("IH_HASHCHECK seed=1 years=100 hash=%s"), *UIHSimSubsystem::RunHashCheck(1, 100));
 		UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken);
 	});
+	Add(2.0f, TEXT("quit"), []() { FPlatformMisc::RequestExit(false); });
+}
+
+void AIHShotDirector::BuildSmoke()
+{
+	UWorld* World = GetWorld();
+	auto Sim = [World]() { return UIHSimSubsystem::Get(World); };
+	auto PC = [World]() { return Cast<AIHPlayerController>(World->GetFirstPlayerController()); };
+	auto Cam = [PC]() { return PC() ? PC()->GetCameraPawn() : nullptr; };
+	auto Hud = [PC]() { return PC() ? Cast<AIHDebugHUD>(PC()->GetHUD()) : nullptr; };
+	auto Gpl = [World]() -> UIHGameplaySubsystem* { UGameInstance* GI = World ? World->GetGameInstance() : nullptr; return GI ? GI->GetSubsystem<UIHGameplaySubsystem>() : nullptr; };
+	auto Say = [](const FString& What) { UE_LOG(LogItsHistory, Display, TEXT("IH_SMOKE %s"), *What); };
+	auto Living = [Sim]() { return Sim() && Sim()->GetPhase() == EIHPhase::Living; };
+	// Camera input is fed every tick by the "camera" step's Until (pan, rotate, zoom for 15 s).
+	TSharedRef<float> CamClock = MakeShared<float>(0.f);
+
+	Add(5.0f, TEXT("title"), [=, this]() { Say(TEXT("step title")); Shot(TEXT("01_title")); },
+		[]() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
+	Add(0.5f, TEXT("new game"), [=, this]()
+	{
+		if (Hud()) Hud()->SkipTitle();
+		UIConsole(TEXT("ih.ui.close all"));
+		if (Sim()) Sim()->SetSpeed(EIHSpeed::Normal);
+		Say(FString::Printf(TEXT("step new game preset=%s"), Sim() ? *UIHSettings::PresetName(Sim()->GetLifePreset()) : TEXT("?")));
+	});
+	Add(20.0f, TEXT("street"), [=, this]() { Say(TEXT("step wren street")); Shot(TEXT("02_wren_street")); }, Living);
+	Add(0.5f, TEXT("camera start"), [=, this]() { Say(TEXT("step camera")); *CamClock = 0.f; });
+	Add(0.0f, TEXT("camera"), [=, this]() { Shot(TEXT("03_camera")); }, [=, this]()
+	{
+		const float Dt = World ? World->GetDeltaSeconds() : 0.016f;
+		*CamClock += Dt;
+		const float T = *CamClock;
+		if (AIHCameraPawn* C = Cam())
+		{
+			if (T < 4.f) C->Pan(FVector2D(T < 2.f ? 1.f : -1.f, 0.f), Dt);        // D then A
+			else if (T < 8.f) C->Pan(FVector2D(0.f, T < 6.f ? 1.f : -1.f), Dt);   // W then S
+			else if (T < 11.f) C->Orbit((T < 9.5f ? 60.f : -60.f) * Dt, 0.f);    // E then Q
+			else if (T < 15.f) C->Zoom(T < 13.f ? 2.f * Dt : -2.f * Dt);         // in then out
+		}
+		return T >= 15.f;
+	});
+	Add(0.5f, TEXT("needs action"), [=, this]()
+	{
+		if (Sim()) Sim()->SetSpeed(EIHSpeed::Normal);
+		UIHGameplaySubsystem* G = Gpl();
+		FName Picked;
+		bool bQueued = false;
+		if (G)
+		{
+			for (const FIHActivityView& A : G->GetActivities()) { if (G->QueueActivity(A.Id)) { Picked = A.Id; bQueued = true; break; } }
+		}
+		Say(FString::Printf(TEXT("step needs action %s queued=%d"), *Picked.ToString(), bQueued ? 1 : 0));
+	});
+	Add(30.0f, TEXT("needs shot"), [=, this]() { Shot(TEXT("04_needs_action")); });
+	Add(0.5f, TEXT("dare"), [=, this]()
+	{
+		UIHGameplaySubsystem* G = Gpl();
+		FName Picked;
+		bool bOk = false;
+		if (G)
+		{
+			// The safest available dare, as a player confirming the wheel would.
+			const FIHDareView* Best = nullptr;
+			const TArray<FIHDareView> Dares = G->GetDares();
+			for (const FIHDareView& D : Dares) { if (D.bAvailable && (!Best || D.DeathChance < Best->DeathChance)) Best = &D; }
+			if (Best) { Picked = Best->Id; bOk = G->TryDare(Best->Id); }
+		}
+		Say(FString::Printf(TEXT("step dare %s ok=%d"), *Picked.ToString(), bOk ? 1 : 0));
+	});
+	Add(3.0f, TEXT("dare shot"), [=, this]() { Shot(TEXT("05_dare")); });
+	Add(0.5f, TEXT("fast"), [=, this]() { Say(TEXT("step speed 3")); if (GEngine) GEngine->Exec(World, TEXT("ih.speed 3")); });
+	Add(20.0f, TEXT("fast shot"), [=, this]() { Shot(TEXT("06_fast")); });
+	Add(0.5f, TEXT("age 30"), [=, this]()
+	{
+		Say(TEXT("step age 30"));
+		if (Sim() && Living()) { Sim()->SetSpeed(EIHSpeed::Paused); Sim()->AdvanceToAge(30.f); Sim()->SetSpeed(EIHSpeed::Normal); }
+	});
+	Add(3.0f, TEXT("age shot"), [=, this]() { Shot(TEXT("07_age30")); });
+	Add(0.5f, TEXT("die"), [=, this]() { Say(TEXT("step die")); if (Sim() && Living()) Sim()->DebugDie(TEXT("Heart failure")); });
+	Add(3.0f, TEXT("death shot"), [=, this]() { Shot(TEXT("08_death")); });
+	Add(2.0f, TEXT("skip shot"), [=, this]() { Shot(TEXT("09_time_skip")); }, [Sim]() { return Sim() && Sim()->GetPhase() != EIHPhase::Dying; });
+	// Death, time skip and rebirth play out on their own (the agent auto-picks a choice); up to 120 s.
+	TSharedRef<float> Waiting = MakeShared<float>(0.f);
+	Add(1.0f, TEXT("reborn"), [=, this]()
+	{
+		Say(FString::Printf(TEXT("step next life living=%d after %.0f s"), Living() ? 1 : 0, *Waiting));
+		Shot(TEXT("10_next_life"));
+	}, [=]() { *Waiting += World ? World->GetDeltaSeconds() : 0.016f; return (Living() && *Waiting > 3.f) || *Waiting > 120.f || (Sim() && Sim()->GetPhase() == EIHPhase::Ended); });
+	Add(60.0f, TEXT("next life shot"), [=, this]() { Say(TEXT("step next life 60 s")); Shot(TEXT("11_next_life_60s")); });
+	Add(1.0f, TEXT("done"), [=, this]() { Say(FString::Printf(TEXT("done shots=%d"), ShotsTaken)); UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken); });
 	Add(2.0f, TEXT("quit"), []() { FPlatformMisc::RequestExit(false); });
 }
 
