@@ -281,7 +281,7 @@ For the vertical slice, Slice's `UIHAudioSet` data asset maps event names to sou
 Sim (ih::Simulation)                    engine-independent, deterministic
    |  snapshot each frame + events (death, birth, loop, fact, slip)
    v
-UIHAudioDirectorSubsystem (UWorldSubsystem, owned by UE5 studio)
+UIHAudioDirector (UGameInstanceSubsystem, module ItsHistoryAudio, Audio studio; card AUD-03)
    |-- builds iha::Snapshot from the sim + camera
    |-- iha::MoodSelector  -> mood
    |-- iha::computeParams -> layer gains, tape wear, miniature, bpm

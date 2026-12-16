@@ -89,12 +89,18 @@ UWorld* UIHAudioDirector::GetTickableGameObjectWorld() const
 
 const UIHAudioSet* UIHAudioDirector::GetSet()
 {
-	if (!Set)
+	if (!Set && !bSetFailed)
 	{
 		const UIHSettings* S = UIHSettings::Get();
 		if (S && !S->AudioSet.IsNull())
 		{
 			Set = S->AudioSet.LoadSynchronous();
+			if (!Set)
+			{
+				// Don't retry every frame; say so once.
+				bSetFailed = true;
+				UE_LOG(LogTemp, Warning, TEXT("ItsHistoryAudio: AudioSet %s did not load; no music or ambience."), *S->AudioSet.ToString());
+			}
 		}
 	}
 	return Set;
@@ -143,10 +149,10 @@ void UIHAudioDirector::StopAll()
 {
 	for (TObjectPtr<UAudioComponent>& C : Beds)
 	{
-		if (C) C->Stop();
+		if (IsValid(C)) C->Stop();
 		C = nullptr;
 	}
-	if (OutgoingMusic) OutgoingMusic->Stop();
+	if (IsValid(OutgoingMusic)) OutgoingMusic->Stop();
 	OutgoingMusic = nullptr;
 	for (float& G : Gains) G = 0.f;
 	OutgoingGain = 0.f;
@@ -173,14 +179,24 @@ void UIHAudioDirector::RefreshFromSim()
 		Steps.reseed(uint32(Sim->GetSeed()) ^ 0xA0D10u);
 	}
 	if (!SimReadable(Sim->GetPhase())) return;
-	Stage = Sim->GetPlayerLife().Stage;
+	const FIHLifeView Life = Sim->GetPlayerLife();
+	Stage = Life.Stage;
 	Upkeep = Sim->GetTownUpkeep();
-	Population = Sim->GetLivingPeople().Num();
+	Population = Life.Population > 0 ? Life.Population : Sim->GetLivingPeople().Num();
+}
+
+void UIHAudioDirector::Preload()
+{
+	// Load the next beds off the hot path: on phase changes, not mid-crossfade.
+	if (!GetSet()) return;
+	for (int32 B = 0; B < BedCount; ++B) BedSound(B);
+	if (const TSoftObjectPtr<USoundBase>* Next = Set->StageMusic.Find(Stage)) LoadSound(*Next);
 }
 
 void UIHAudioDirector::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 {
 	RefreshFromSim();
+	Preload();
 }
 
 void UIHAudioDirector::HandleStepped()
@@ -238,7 +254,7 @@ void UIHAudioDirector::Tick(float DeltaTime)
 	In.hour = Hour;
 	In.townUpkeep = Upkeep;
 	In.population = Population;
-	In.paused = Sim->GetEffectiveSpeed() == EIHSpeed::Paused;
+	In.paused = Sim->GetSpeed() == EIHSpeed::Paused;
 	const iha::BedMix Mix = iha::bedMix(In);
 	const double Targets[BedCount] = {
 		Mix.stageMusic, Mix.timeSkipMusic, Mix.thrivingDay, Mix.thrivingNight, Mix.decayedDay, Mix.decayedNight

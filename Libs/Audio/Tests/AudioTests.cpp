@@ -193,6 +193,14 @@ static void footsteps() {
   CHECK(surfaceFromName("Asphalt") == Surface::Concrete && surfaceFromName("Planks") == Surface::Wood);
   CHECK(surfaceFromName("Dirt") == Surface::Grass && surfaceFromName("lava") == Surface::Concrete);
   CHECK(surfaceFromName(nullptr) == Surface::Concrete);
+  CHECK(surfaceFromName("PM_Grass") == Surface::Grass && surfaceFromName("pm_wood") == Surface::Wood);
+  CHECK(surfaceFromName("P") == Surface::Concrete && surfaceFromName("") == Surface::Concrete);
+  { // Interleaved surfaces never repeat per surface either.
+    FootstepPicker p(7); int lastG = 0, lastW = 0, rep = 0;
+    for (int i = 0; i < 100; ++i) { int g = p.next(Surface::Grass), w = p.next(Surface::Wood);
+      if (g == lastG || w == lastW) ++rep; lastG = g; lastW = w; }
+    CHECK(rep == 0);
+  }
   CHECK(std::string(surfaceName(Surface::Wood)) == "Wood");
   FootstepPicker a(1234), b(1234);
   std::set<int> seen;

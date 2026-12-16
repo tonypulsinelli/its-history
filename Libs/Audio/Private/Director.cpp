@@ -85,6 +85,7 @@ const char* surfaceName(Surface s) {
 
 Surface surfaceFromName(const char* name) {
   if (!name) return Surface::Concrete;
+  if ((name[0] == 'P' || name[0] == 'p') && (name[1] == 'M' || name[1] == 'm') && name[2] == '_') name += 3;
   static const struct { const char* name; Surface s; } kMap[] = {
     {"grass", Surface::Grass}, {"lawn", Surface::Grass}, {"dirt", Surface::Grass},
     {"mud", Surface::Grass}, {"soil", Surface::Grass}, {"leaves", Surface::Grass},

@@ -3,7 +3,7 @@
 // which beds play and how loud (stage music, the four Wren Street ambience
 // loops), how fast gains move, and which footstep variation plays next.
 // Game/Source/ItsHistoryAudio (UIHAudioDirector) only applies these numbers.
-// Pure functions plus two tiny state holders; no engine, no RNG from the sim.
+// Pure functions plus one tiny state holder (FootstepPicker); no engine, no RNG from the sim.
 #include "ItsHistoryAudio/Motif.h"
 
 #include <array>
@@ -60,6 +60,7 @@ constexpr int kFootstepVariations = 4;
 const char* surfaceName(Surface s);
 // Case-insensitive; also accepts common physical-material names (Dirt, Mud ->
 // Grass; Asphalt, Stone, Tile -> Concrete; Floor, Planks -> Wood; Gravel).
+// A "PM_" prefix (physical-material asset names like PM_Grass) is ignored.
 // Anything unknown is Concrete.
 Surface surfaceFromName(const char* name);
 

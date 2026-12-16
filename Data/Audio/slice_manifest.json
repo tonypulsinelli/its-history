@@ -8,7 +8,7 @@
   "Phase.Living": "Silent: the stage music returns",
   "Phase.Boot": "Silent",
   "Fact.Diary": "Verb.WriteDiary already plays",
-  "Fact.Town": "Silent for now: town news gets a cue with the director (AUD-03)",
+  "Fact.Town": "Silent for now: town news needs its own cue (later card)",
   "Fact.Reincarnation": "Phase.Reborn already plays",
   "Fact.Unknown": "Fallback name, silent",
   "Speed.Ultra": "Debug speed, silent"

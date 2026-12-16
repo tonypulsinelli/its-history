@@ -54,7 +54,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Audio")
 	void PlayFootstep(FName Surface, FVector Location, float Volume = 1.f);
 
-	/** A 2D one-shot from the audio set's Events map, for UI code (e.g. UI.Click). */
+	/** A 2D one-shot from the audio set's Events map, for UI code (e.g. UI.Click). UI calls this; the sim's own events stay in UIHSimSubsystem. */
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Audio")
 	void PlayUISound(FName Event);
 
@@ -76,6 +76,7 @@ private:
 	void EnsureWorld();
 	void StopAll();
 	void RefreshFromSim();
+	void Preload();
 	void UpdateStageMusic(float DeltaTime);
 
 	UFUNCTION()
@@ -101,6 +102,7 @@ private:
 	TObjectPtr<UAudioComponent> OutgoingMusic;
 
 	TWeakObjectPtr<UWorld> BedWorld;
+	bool bSetFailed = false;
 	float Gains[BedCount] = {};
 	float OutgoingGain = 0.f;
 	float BedVolume = 1.f;
