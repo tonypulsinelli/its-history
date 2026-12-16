@@ -22,7 +22,8 @@ void UIhHudViewModel::SetTimeText(const FText& In) { IH_MVVM_SET_TEXT(TimeText, 
 void UIhHudViewModel::SetTownText(const FText& In) { IH_MVVM_SET_TEXT(TownText, In) }
 void UIhHudViewModel::SetNeeds(const TArray<FIhNeedVM>& In) { IH_MVVM_SET_ALWAYS(Needs, In) }
 void UIhHudViewModel::SetNearby(const TArray<FIhPersonVM>& In) { IH_MVVM_SET_ALWAYS(Nearby, In) }
-void UIhHudViewModel::SetOmenToast(const FIhOmenVM& In) { IH_MVVM_SET_ALWAYS(OmenToast, In) }
+void UIhHudViewModel::SetOmenToast(const FIhOmenToastVM& In) { IH_MVVM_SET_ALWAYS(OmenToast, In) }
+void UIhHudViewModel::SetOmens(const FIhOmenMeterVM& In) { IH_MVVM_SET_ALWAYS(Omens, In) }
 
 void UIhHudViewModel::SetFromVM(const FIhHudVM& VM)
 {
@@ -41,6 +42,7 @@ void UIhHudViewModel::SetFromVM(const FIhHudVM& VM)
 	SetbAnyNeedCritical(VM.bAnyNeedCritical);
 	SetNeeds(VM.Needs);
 	SetNearby(VM.Nearby);
+	SetOmens(VM.Omens);
 	SetbHasOmenToast(VM.bHasOmenToast);
 	if (VM.bHasOmenToast)
 	{
@@ -53,6 +55,7 @@ void UIhHudViewModel::SetFromVM(const FIhHudVM& VM)
 void UIhNotebookViewModel::SetInk(const TArray<FIhNotebookEntryVM>& In) { IH_MVVM_SET_ALWAYS(Ink, In) }
 void UIhNotebookViewModel::SetPencil(const TArray<FIhNotebookEntryVM>& In) { IH_MVVM_SET_ALWAYS(Pencil, In) }
 void UIhNotebookViewModel::SetOmens(const TArray<FIhOmenVM>& In) { IH_MVVM_SET_ALWAYS(Omens, In) }
+void UIhNotebookViewModel::SetOmenMeter(const FIhOmenMeterVM& In) { IH_MVVM_SET_ALWAYS(OmenMeter, In) }
 
 // --- People ----------------------------------------------------------------------
 

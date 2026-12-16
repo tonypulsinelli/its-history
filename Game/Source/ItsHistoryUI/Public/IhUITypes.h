@@ -3,7 +3,7 @@
 // builders (ih::ui) when IH_UI_USE_RAW_SIM is 1. Enum orders match the ih::ui /
 // ih enums exactly; IhUIConverters.cpp static_asserts the ones that are cast.
 // Where the contract already has a type (EIHLifeStage, EIHSpeed, EIHLifePreset,
-// FIHVerbOption, FIHVerbResult, FIHFactView) it is used directly.
+// EIHDeathKind, FIHVerbOption, FIHVerbResult, FIHFactView) it is used directly.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -21,8 +21,10 @@ enum class EIhRelation : uint8 { Parent, Child, Partner, Sibling, Friend, Crush,
 UENUM(BlueprintType)
 enum class EIhKnowledgeSource : uint8 { Lived, Told, Read, PublicRecord };
 
+// What an omen fact says (ih::ui::OmenNews): new signs in the Almanac, one that
+// came to pass, or all of them (next time, you choose).
 UENUM(BlueprintType)
-enum class EIhOmenKind : uint8 { Dream, Prophecy, Headline, Sign };
+enum class EIhOmenNews : uint8 { None, Dealt, CameToPass, AllMet };
 
 UENUM(BlueprintType)
 enum class EIhAchievementCategory : uint8 { Life, Legacy, Knowledge, CausalLoop, TownFate };
@@ -77,16 +79,71 @@ struct ITSHISTORYUI_API FIhPersonVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText EchoNote;
 };
 
+// One of this life's omens, as the sim dealt it (ih::Soul::omens). Omens are
+// written in one place in the world, the Almanac at the town hall, and shown in
+// one place in the UI, the Notebook's Omens tab. Gameplay never authors them.
 USTRUCT(BlueprintType)
 struct ITSHISTORYUI_API FIhOmenVM
 {
 	GENERATED_BODY()
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "It's History") int32 Id = 0;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "It's History") EIhOmenKind Kind = EIhOmenKind::Dream;
-	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText KindLabel;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "It's History") FText Text;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "It's History") bool bFulfilled = false;
+	// Position in this life's list (the Almanac's order).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Index = 0;
+	// OmenDef::id and ::kind from the sim's omen pool ("vows", "married"). None on the contract path.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FName OmenId;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FName Kind;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Text;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bFulfilled = false;
+	// The character has read it in the Almanac (raw path only).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bReadInAlmanac = false;
+	// "Written in the Almanac at the town hall. Anyone can read it there."
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Hint;
+};
+
+// The birth-choice meter: omens met of omens dealt this life.
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhOmenMeterVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEnabled = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Met = 0;
+	// Omens dealt (rebirthChoice.omensPerLife unless the pool ran short).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Total = 0;
+	// Every sign came to pass: the next birth is the player's to choose.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bBirthChoiceUnlocked = false;
+	// Births offered when unlocked (rebirthChoice.choices).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BirthChoices = 0;
+	// "the Almanac at the town hall"
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Place;
+};
+
+// A toast for one of the sim's omen facts.
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhOmenToastVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 FactId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhOmenNews News = EIhOmenNews::None;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Title;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Text;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Hint;
+};
+
+// One choice on the new-run screen. Hours come from the sim's pacing presets.
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhLifePresetVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIHLifePreset Preset = EIHLifePreset::Standard;
+	// The sim's preset name ("Brisk", "Standard", "Unhurried").
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Name;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float HoursPerLife = 0.f;
+	// "About 18 hours a life"
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText HoursText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bDefault = false;
 };
 
 USTRUCT(BlueprintType)
@@ -109,6 +166,8 @@ struct ITSHISTORYUI_API FIhHudVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") float Hour = 5.f;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") float DayAlpha = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Year = 0;
+	// The town's calendar ("Year 34"): years count from the founding.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText YearLabel;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText TownName;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Population = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BirthsThisYear = 0;
@@ -123,8 +182,9 @@ struct ITSHISTORYUI_API FIhHudVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bAnyNeedCritical = false;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhPersonVM> Nearby;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEchoNearby = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FIhOmenMeterVM Omens;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHasOmenToast = false;
-	UPROPERTY(BlueprintReadOnly, Category = "It's History") FIhOmenVM OmenToast;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FIhOmenToastVM OmenToast;
 };
 
 // --- Notebook -----------------------------------------------------------------
@@ -219,7 +279,20 @@ struct ITSHISTORYUI_API FIhDeathVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BirthYear = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 DeathYear = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Age = 0;
+	// "Year 3", "Year 71" (the town's calendar).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText BirthYearLabel;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText DeathYearLabel;
+	// How the death came about, as the sim decided it.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIHDeathKind DeathKind = EIHDeathKind::None;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText DeathKindLabel;
+	// Plain words. Never the method for a suicide.
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Cause;
+	// Who caused it (killed, or an accident someone caused); only ever shown inside Cause.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 KilledById = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText KilledByName;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bSuicide = false;
+	// Suicide: a short, calm support line. Show it plainly, no effects.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText CareNote;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Epitaph;
 	// Legacy ledger. The contract views give name, years, cause, house and
 	// children; bDetailedLedger (IH_UI_USE_RAW_SIM) adds children living,
@@ -238,6 +311,9 @@ struct ITSHISTORYUI_API FIhDeathVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FText> AchievementsThisLife;
 	// The run is over (Extinction etc.): no time-skip follows.
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bRunEnded = false;
+	// Nobody is left to be born as; the town lives out its last years unseen (raw path).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEpilogue = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText EpilogueText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhRunEnd RunEnd = EIhRunEnd::None;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText RunEndTitle;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText RunEndText;
@@ -348,8 +424,12 @@ struct ITSHISTORYUI_API FIhRebirthVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bCausalLoop = false;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FName CausalRuleId;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText CausalTitle;
+	// The births the sim offered (PlayerAgent::chooseBirth's list), when the omens unlocked a choice.
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhBirthCandidateVM> Candidates;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bChoiceUnlocked = false;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHasChoice = false;
+	// This life was the player's pick (ih::Soul::lastBirthChosen).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bChosenByPlayer = false;
 };
 
 // --- Achievements -----------------------------------------------------------------

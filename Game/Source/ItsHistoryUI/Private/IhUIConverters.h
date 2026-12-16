@@ -2,7 +2,9 @@
 // Private to the module: no Libs/UI or sim type appears in a public header.
 //
 // Always available: strings, colours, palettes, accessibility settings, the
-// content filter and the achievement catalog (sim-free Libs/UI files).
+// content filter, death and omen wording, the achievement catalog and the
+// life-length presets (Libs/UI files that call no sim function, or only
+// IH_API-exported ones: LifeLength calls ih::realSecondsPerSimDay).
 // Only with IH_UI_USE_RAW_SIM: converters for the view models the Libs/UI
 // builders make from the raw ih::Simulation.
 #pragma once
@@ -13,6 +15,7 @@
 
 IH_UI_LIB_BEGIN
 #include "ItsHistoryUI/ContentSafety.h"
+#include "ItsHistoryUI/LifeLength.h"
 #include "ItsHistoryUI/Settings.h"
 #include "ItsHistoryUI/Theme.h"
 #include "ItsHistoryUI/ViewModels.h" // types only; builders are called only when IH_UI_USE_RAW_SIM
@@ -43,12 +46,29 @@ namespace IhUI
 	// Catalog order, then anything else earned. Mirrors ih::ui::buildAchievements.
 	TArray<FIhAchievementVM> MakeAchievements(const TArray<FString>& Earned);
 
+	// Death wording (Libs/UI ContentSafety): plain words, never a suicide's method.
+	FText DeathKindLabel(EIHDeathKind Kind);
+	FText DeathCause(EIHDeathKind Kind, const FString& RawCause, const FString& OtherName);
+	// A death fact or record about a suicide with the method taken out.
+	FString WithoutSuicideMethod(const FString& Text, const FString& FullName);
+	FText SuicideCareNote();
+
+	// Omens from the sim's text (contract path): a fact's toast, an Almanac's signs.
+	FIhOmenToastVM MakeOmenToast(int32 FactId, const FString& FactText);
+	TArray<FString> AlmanacSigns(const FString& AlmanacText);
+	FText AlmanacPlace();
+	FText AlmanacHint(bool bRead);
+
+	// The sim's life-length presets (SimConfig::pacing), in EIHLifePreset order.
+	TArray<FIhLifePresetVM> MakeLifePresets(const ih::SimConfig& Config);
+
 	FIhRadialWedge MakeWedge(const FIhWheelVerbVM& Verb);
 	FIhRadialWedge MakeWedge(const FIhWheelTopicVM& Topic);
 
 #if IH_UI_USE_RAW_SIM
 	FIhOmenVM Convert(const ih::ui::OmenVM& O);
-	ih::ui::OmenInput ToCore(const FIhOmenVM& O);
+	FIhOmenMeterVM Convert(const ih::ui::OmenMeterVM& M);
+	FIhOmenToastVM Convert(const ih::ui::OmenToastVM& T);
 	FIhPersonVM Convert(const ih::ui::PersonVM& V);
 	FIhNotebookEntryVM Convert(const ih::ui::NotebookEntryVM& V, const ih::ui::Palette& P);
 	FIhWheelTopicVM Convert(const ih::ui::WheelTopicVM& V, const ih::ui::Palette& P);

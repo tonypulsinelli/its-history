@@ -18,16 +18,6 @@ const char* toString(RelationLabel l) {
   return "Acquaintance";
 }
 
-const char* toString(OmenKind k) {
-  switch (k) {
-    case OmenKind::Dream: return "Dream";
-    case OmenKind::Prophecy: return "Prophecy";
-    case OmenKind::Headline: return "Headline";
-    case OmenKind::Sign: return "Sign";
-  }
-  return "Sign";
-}
-
 const char* toString(NeedKind k) {
   switch (k) {
     case NeedKind::Hunger: return "Hunger";
@@ -83,7 +73,7 @@ std::string formatMonthYear(const World& w, Day d) {
   const int dayOfYear = d % kDaysPerYear;
   int month = dayOfYear * 12 / kDaysPerYear;
   if (month > 11) month = 11;
-  return std::string(kMonths[month]) + " " + std::to_string(w.yearOf(d));
+  return std::string(kMonths[month]) + ", " + w.yearLabel(d);
 }
 
 RelationLabel relationLabel(const World& w, PersonId self, PersonId other) {

@@ -70,9 +70,10 @@ protected:
 	// Called after UIhUISubsystem::StartNewRun (UIHSimSubsystem::StartNewRun) has begun the run.
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnBeginRun(EIHLifePreset Preset);
 
-	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> ShortButton;
+	// The sim's pace presets (SimConfig::pacing): Brisk, Standard, Unhurried.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> BriskButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> StandardButton;
-	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> LongButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> UnhurriedButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidget)) TObjectPtr<UCommonButtonBase> BeginButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> LifeLengthText;
 
@@ -106,7 +107,7 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void PlayNewsTicker(const FIHFactView& Fact, bool bReduceMotion);
 	// A verb finished (the character walked there and did it): toast or story card.
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void PlayVerbResult(const FIHVerbOption& Verb, const FIHVerbResult& Result, bool bReduceMotion);
-	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void PlayOmenToast(const FIhOmenVM& Omen, bool bReduceMotion);
+	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void PlayOmenToast(const FIhOmenToastVM& Omen, bool bReduceMotion);
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void PlayAchievementToast(const FIhAchievementVM& Achievement, bool bReduceMotion);
 	// The amber echo pulse: a nearby person carries a trace of a past life.
 	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnEchoNearbyChanged(bool bEchoNearby, bool bReduceMotion);
@@ -131,7 +132,7 @@ protected:
 
 private:
 	UFUNCTION() void HandleHudChanged(const FIhHudVM& Hud);
-	UFUNCTION() void HandleOmen(const FIhOmenVM& Omen);
+	UFUNCTION() void HandleOmen(const FIhOmenToastVM& Omen);
 	UFUNCTION() void HandleAchievement(const FIhAchievementVM& Achievement);
 	UFUNCTION() void HandleNews(const FIHFactView& Fact);
 	UFUNCTION() void HandleVerbResult(const FIHVerbOption& Verb, const FIHVerbResult& Result);
@@ -238,6 +239,7 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> OmensTabButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> InkCountText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> PencilCountText;
+	// "Signs met: 2 of 4. Written in the Almanac at the town hall." / "Next time, you choose."
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> BirthChoiceText;
 
 private:
@@ -274,6 +276,8 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> EpitaphText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> LedgerText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> RunEndText;
+	// Shown only after a suicide: FIhDeathVM::CareNote, plainly, no animation.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CareText;
 
 private:
 	void HandleContinue();
@@ -322,8 +326,9 @@ public:
 	UIhRebirthScreen(const FObjectInitializer& ObjectInitializer);
 
 	UFUNCTION(BlueprintCallable, Category = "It's History") void ShowRebirth(const FIhRebirthVM& Rebirth);
-	// Birth choice (when omens unlocked one): reports which mother was picked.
-	// Neither the sim nor the contract can force a birth yet (see Docs/Studios/UI.md).
+	// Birth choice (Rebirth.bHasChoice: the omens unlocked one): reports which
+	// mother was picked. The sim asks through PlayerAgent::chooseBirth; Slice's
+	// agent does not forward that to the UI yet (see Docs/Studios/UI.md).
 	UFUNCTION(BlueprintCallable, Category = "It's History") void ChooseCandidate(int32 MotherId) { OnCandidateChosen(MotherId); }
 
 protected:

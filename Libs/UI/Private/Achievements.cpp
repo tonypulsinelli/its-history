@@ -7,7 +7,7 @@ namespace ui {
 AchievementsVM buildAchievements(const World& w, SoulId soul) {
   AchievementsVM vm;
   const Soul* s = detail::validSoulId(w, soul) ? &w.soul(soul) : nullptr;
-  auto earned = [&](const std::string& id) { return s && s->hasAchievement(id); };
+  auto earned = [&](const std::string& id) { return s && detail::soulHasAchievement(*s, id); };
   std::vector<std::string> listed;
   auto add = [&](const std::string& id, const std::string& name, const std::string& desc, AchievementCategory cat,
                  bool hiddenUntilEarned) {

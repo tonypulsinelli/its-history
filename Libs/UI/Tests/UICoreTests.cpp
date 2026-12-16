@@ -8,6 +8,8 @@
 #include "ItsHistoryUI/Theme.h"
 #include "ItsHistoryUI/ViewModels.h"
 #include "Policies.h"
+#include "Systems.h"
+#include "UICommon.h"
 #include "TestFramework.h"
 
 #include <algorithm>
@@ -79,7 +81,9 @@ uint64_t deepFingerprint(const World& w) {
 }
 
 std::vector<std::string> allStrings(const HudVM& v) {
-  std::vector<std::string> s{v.name, v.stageLabel, v.date, v.weekday, v.timeOfDay, v.townName, v.omenToast.text};
+  std::vector<std::string> s{v.name,          v.stageLabel,       v.date,           v.yearLabel,
+                             v.weekday,       v.timeOfDay,        v.townName,       v.omenToast.title,
+                             v.omenToast.text, v.omenToast.hint,  v.omens.place};
   for (const auto& n : v.needs) s.push_back(n.label);
   for (const auto& n : v.nearby) {
     s.push_back(n.name);
@@ -94,6 +98,12 @@ std::vector<std::string> allStrings(const World& w, SoulId soul) {
   HudInput in;
   for (PersonId id : w.living) in.nearby.push_back(id);
   for (auto& x : allStrings(buildHud(w, soul, in))) s.push_back(x);
+  // Every omen toast this soul could be shown.
+  for (const Fact& f : w.facts)
+    if (f.kind == FactKind::Omen && f.causedBySoul == soul) {
+      const OmenToastVM t = buildOmenToast(w, soul, f.id);
+      for (const auto& x : {t.title, t.text, t.hint}) s.push_back(x);
+    }
   for (const auto& p : buildPeople(w, soul).people) {
     s.push_back(p.name);
     s.push_back(p.labelText);
@@ -107,6 +117,10 @@ std::vector<std::string> allStrings(const World& w, SoulId soul) {
       s.push_back(e.hint);
       s.push_back(e.learnedDate);
     }
+  for (const auto& o : nb.omens) {
+    s.push_back(o.text);
+    s.push_back(o.hint);
+  }
   const PersonId me = w.soul(soul).current;
   if (me != kNone)
     for (PersonId c : w.contacts(me)) {
@@ -123,7 +137,8 @@ std::vector<std::string> allStrings(const World& w, SoulId soul) {
       s.push_back(wh.echo.text);
     }
   const DeathVM d = buildDeath(w, soul);
-  for (const auto& x : {d.name, d.cause, d.epitaph, d.runEndTitle, d.runEndText, d.ledger.houseName, d.ledger.houseStage})
+  for (const auto& x : {d.name, d.cause, d.epitaph, d.runEndTitle, d.runEndText, d.ledger.houseName, d.ledger.houseStage,
+                        d.birthYearLabel, d.deathYearLabel, d.deathKindLabel, d.killedByName, d.careNote, d.epilogueText})
     s.push_back(x);
   for (const auto& a : buildAchievements(w, soul).items) {
     s.push_back(a.name);
@@ -171,30 +186,66 @@ TEST_CASE(ui_colour_safe_palettes_separate_by_lightness) {
 }
 
 TEST_CASE(ui_life_length_presets_map_to_real_time) {
+  const SimConfig cfg;
   LifeLengthSettings s;
-  CHECK(presetHours(LifeLengthPreset::Short) == 12.0);
-  CHECK(presetHours(LifeLengthPreset::Standard) == 18.0);
-  CHECK(presetHours(LifeLengthPreset::Long) == 24.0);
-  // A 78-year life in 18 hours: 64800 s over 78 * 364 days.
-  CHECK(std::fabs(realSecondsPerSimDay(s) - 64800.0 / (78.0 * 364.0)) < 1e-9);
-  CHECK(std::fabs(realSecondsPerSimDay(s) * 78.0 * kDaysPerYear - 18.0 * 3600.0) < 1e-6);
-  CHECK(std::fabs(realSecondsPerSimWeek(s) - 7.0 * realSecondsPerSimDay(s)) < 1e-9);
-  LifeLengthSettings shortLife{LifeLengthPreset::Short, 78.0, 0.0}, longLife{LifeLengthPreset::Long, 78.0, 0.0};
-  CHECK(realSecondsPerSimDay(shortLife) < realSecondsPerSimDay(s));
-  CHECK(realSecondsPerSimDay(longLife) > realSecondsPerSimDay(s));
-  LifeLengthSettings longer = s;
-  longer.expectedLifespanYears = 90.0; // same hours over more years: faster days
-  CHECK(realSecondsPerSimDay(longer) < realSecondsPerSimDay(s));
-  LifeLengthSettings slice{LifeLengthPreset::Standard, 78.0, 0.75};
-  CHECK(std::fabs(hoursPerLife(slice) - 0.75) < 1e-12);
+  CHECK(std::string(presetName(LifeLengthPreset::Brisk)) == "Brisk");
+  CHECK(std::string(presetName(LifeLengthPreset::Unhurried)) == "Unhurried");
+  CHECK(std::fabs(presetHours(cfg, LifeLengthPreset::Brisk) - 12.0) < 1e-9);
+  CHECK(std::fabs(presetHours(cfg, LifeLengthPreset::Standard) - 18.0) < 1e-9);
+  CHECK(std::fabs(presetHours(cfg, LifeLengthPreset::Unhurried) - 24.0) < 1e-9);
+  CHECK(defaultPreset(cfg) == LifeLengthPreset::Standard);
+  // The sim's own conversion, exactly: an 80-year reference life in 18 hours.
+  CHECK(realSecondsPerSimDay(cfg, s) == ih::realSecondsPerSimDay(cfg, "Standard"));
+  CHECK(std::fabs(realSecondsPerSimDay(cfg, s) * cfg.pacing.referenceLifeYears * kDaysPerYear - 18.0 * 3600.0) < 1e-6);
+  CHECK(std::fabs(realSecondsPerSimWeek(cfg, s) - 7.0 * realSecondsPerSimDay(cfg, s)) < 1e-9);
+  const LifeLengthSettings brisk{LifeLengthPreset::Brisk, 0.0}, unhurried{LifeLengthPreset::Unhurried, 0.0};
+  CHECK(realSecondsPerSimDay(cfg, brisk) < realSecondsPerSimDay(cfg, s));
+  CHECK(realSecondsPerSimDay(cfg, unhurried) > realSecondsPerSimDay(cfg, s));
+  const LifeLengthSettings slice{LifeLengthPreset::Standard, 0.75};
+  CHECK(std::fabs(hoursPerLife(cfg, slice) - 0.75) < 1e-12);
+  CHECK(std::fabs(realSecondsPerSimDay(cfg, slice) * cfg.pacing.referenceLifeYears * kDaysPerYear - 0.75 * 3600.0) < 1e-6);
+  LifeLengthPreset p = LifeLengthPreset::Brisk;
+  CHECK(presetFromName("Unhurried", p) && p == LifeLengthPreset::Unhurried);
+  CHECK(!presetFromName("Long", p));
   // Speeds.
-  CHECK(simDaysPerRealSecond(s, TimeSpeed::Paused, Activity::Asleep) == 0.0);
-  const double normal = simDaysPerRealSecond(s, TimeSpeed::Normal, Activity::Awake);
-  CHECK(std::fabs(simDaysPerRealSecond(s, TimeSpeed::Fast, Activity::Awake) - 3.0 * normal) < 1e-12);
-  CHECK(std::fabs(simDaysPerRealSecond(s, TimeSpeed::Ultra, Activity::Asleep) - 10.0 * normal) < 1e-12);
-  CHECK(std::fabs(simDaysPerRealSecond(s, TimeSpeed::Ultra, Activity::Working) - 10.0 * normal) < 1e-12);
+  CHECK(simDaysPerRealSecond(cfg, s, TimeSpeed::Paused, Activity::Asleep) == 0.0);
+  const double normal = simDaysPerRealSecond(cfg, s, TimeSpeed::Normal, Activity::Awake);
+  CHECK(std::fabs(simDaysPerRealSecond(cfg, s, TimeSpeed::Fast, Activity::Awake) - 3.0 * normal) < 1e-12);
+  CHECK(std::fabs(simDaysPerRealSecond(cfg, s, TimeSpeed::Ultra, Activity::Asleep) - 10.0 * normal) < 1e-12);
+  CHECK(std::fabs(simDaysPerRealSecond(cfg, s, TimeSpeed::Ultra, Activity::Working) - 10.0 * normal) < 1e-12);
   CHECK(effectiveSpeed(TimeSpeed::Ultra, Activity::Awake) == TimeSpeed::Fast);
   CHECK(speedMultiplier(TimeSpeed::Ultra, Activity::Awake) == 3.0);
+}
+
+TEST_CASE(ui_life_length_presets_come_from_the_sim_config) {
+  // A designer's JSON is the source of truth: hours, reference life and default.
+  SimConfig cfg;
+  std::string err;
+  CHECK_MSG(applyConfigJson(R"({"pacing": {"referenceLifeYears": 70, "defaultPreset": "Brisk",
+      "presets": [{"name": "Brisk", "realHoursPerLife": 6}, {"name": "Standard", "realHoursPerLife": 15},
+                  {"name": "Unhurried", "realHoursPerLife": 30}]}})",
+                            cfg, err),
+            err);
+  const std::vector<LifePresetVM> rows = lifePresets(cfg);
+  CHECK(rows.size() == size_t(kLifeLengthPresetCount));
+  const double hours[3] = {6.0, 15.0, 30.0};
+  for (size_t i = 0; i < rows.size(); ++i) {
+    CHECK(rows[i].preset == LifeLengthPreset(i));
+    CHECK(rows[i].name == cfg.pacing.presets[i].name);
+    CHECK(std::fabs(rows[i].hoursPerLife - hours[i]) < 1e-9);
+    CHECK(rows[i].inConfig);
+    CHECK(rows[i].isDefault == (i == 0));
+    const LifeLengthSettings s{rows[i].preset, 0.0};
+    CHECK(realSecondsPerSimDay(cfg, s) == ih::realSecondsPerSimDay(cfg, rows[i].name));
+  }
+  CHECK(rows[1].hoursText == "About 15 hours a life");
+  CHECK(defaultPreset(cfg) == LifeLengthPreset::Brisk);
+  // A preset missing from the config falls back to the default's hours, as the sim does.
+  SimConfig two;
+  two.pacing.presets = {{"Standard", 20.0}};
+  const std::vector<LifePresetVM> r2 = lifePresets(two);
+  CHECK(!r2[0].inConfig && std::fabs(r2[0].hoursPerLife - 20.0) < 1e-9);
+  CHECK(r2[0].isDefault == false && r2[1].isDefault);
 }
 
 TEST_CASE(ui_settings_round_trip_and_clamp) {
@@ -269,8 +320,10 @@ TEST_CASE(ui_hud_reports_the_character_and_needs) {
   in.speed = TimeSpeed::Ultra;
   in.activity = Activity::Awake;
   in.townName = "Halbrook";
-  in.hasPendingOmen = true;
-  in.pendingOmen = {7, OmenKind::Dream, "You dream of a red door.", false};
+  // The toast comes from this life's newest omen fact.
+  for (const Fact& f : run.w().facts)
+    if (f.kind == FactKind::Omen && f.causedBySoul == run.soul()) in.omenFact = f.id;
+  CHECK(in.omenFact != kNone);
   const HudVM h = buildHud(run.w(), run.soul(), in);
   CHECK(h.valid);
   CHECK(h.lifeNumber == 2);
@@ -283,8 +336,21 @@ TEST_CASE(ui_hud_reports_the_character_and_needs) {
   CHECK(h.speed == TimeSpeed::Fast); // Ultra only while asleep or working
   CHECK(h.townName == "Halbrook");
   CHECK(h.population == run.w().population());
-  CHECK(h.date.size() >= 8 && h.date.substr(h.date.size() - 4) == std::to_string(run.w().year()));
-  CHECK(h.hasOmenToast && h.omenToast.kindLabel == "Dream");
+  // The town's own calendar: "Mar, Year 34".
+  CHECK(h.yearLabel == run.w().yearLabel());
+  CHECK(h.yearLabel.compare(0, run.w().cfg.town.yearPrefix.size(), run.w().cfg.town.yearPrefix) == 0);
+  CHECK(h.date.size() > h.yearLabel.size() && h.date.substr(h.date.size() - h.yearLabel.size()) == h.yearLabel);
+  CHECK(h.hasOmenToast && !h.omenToast.title.empty() && !h.omenToast.text.empty());
+  CHECK(h.omenToast.hint.find("Almanac") != std::string::npos);
+  // The birth-choice meter is the soul's own: met of dealt.
+  const Soul& soul = run.w().soul(run.soul());
+  int met = 0;
+  for (const OmenState& o : soul.omens) met += o.met ? 1 : 0;
+  CHECK(h.omens.met == met && h.omens.total == int(soul.omens.size()));
+  CHECK(h.omens.bBirthChoiceUnlocked == soul.rebirthChoiceUnlocked);
+  // Any other fact is no toast.
+  in.omenFact = 0;
+  CHECK(!buildHud(run.w(), run.soul(), in).hasOmenToast);
   CHECK(h.stageLabel == "Adulthood");
 }
 
@@ -346,25 +412,118 @@ TEST_CASE(ui_notebook_split_matches_player_api) {
   }
 }
 
-TEST_CASE(ui_omens_unlock_capped_birth_choice) {
-  Simulation sim(SimConfig{}, 1);
+TEST_CASE(ui_omens_match_the_soul_and_the_almanac) {
+  // One omen that the test can make come true, as the sim's own test does.
+  SimConfig cfg;
+  cfg.rebirthChoice.omensPerLife = 2;
+  cfg.rebirthChoice.omenPool = {{"vows", "married", 0, "Take vows before the whole town."},
+                                {"old_bones", "age", 80, "See eighty winters."}};
+  Simulation sim(cfg, 44);
   sim.generateTown();
   IdleAgent agent;
   sim.startRun(&agent);
-  std::vector<OmenInput> omens{{1, OmenKind::Dream, "A red door", true},
-                               {2, OmenKind::Prophecy, "A stranger says the mill will burn", true},
-                               {3, OmenKind::Headline, "STRANGE LIGHTS OVER THE RESERVOIR", false},
-                               {4, OmenKind::Sign, "Three crows on the fence", true},
-                               {5, OmenKind::Dream, "Your own name on a stone", true}};
-  NotebookVM nb = buildNotebook(sim.world(), sim.playerSoul(), omens);
-  CHECK(nb.omens.size() == 5);
-  CHECK(nb.fulfilledOmens == 4);
-  CHECK(nb.birthChoiceCount == 3);
-  NotebookOptions opt;
-  opt.birthChoiceCap = 2;
-  CHECK(buildNotebook(sim.world(), sim.playerSoul(), omens, opt).birthChoiceCount == 2);
-  CHECK(buildNotebook(sim.world(), sim.playerSoul(), {omens[2]}).birthChoiceCount == 0);
-  CHECK(nb.omens[2].kindLabel == "Headline");
+  World& w = sim.world();
+  const SoulId soul = sim.playerSoul();
+  const Soul& s = w.soul(soul);
+  CHECK(s.omens.size() == 2);
+  NotebookVM nb = buildNotebook(w, soul);
+  CHECK(nb.omens.size() == s.omens.size());
+  for (size_t i = 0; i < nb.omens.size() && i < s.omens.size(); ++i) {
+    const OmenDef& d = cfg.rebirthChoice.omenPool[size_t(s.omens[i].def)];
+    CHECK(nb.omens[i].def == s.omens[i].def);
+    CHECK(nb.omens[i].id == d.id && nb.omens[i].kind == d.kind && nb.omens[i].text == d.text);
+    CHECK(nb.omens[i].fulfilled == s.omens[i].met);
+    CHECK(!nb.omens[i].bReadInAlmanac);
+    CHECK(nb.omens[i].hint == kAlmanacHint);
+    // The Almanac record lists the same sign, and its fact names it.
+    CHECK(w.records[size_t(s.almanac)].text.find(d.text) != std::string::npos);
+    CHECK(nb.omens[i].almanacFact != kNone && w.fact(nb.omens[i].almanacFact).text.find(d.text) != std::string::npos);
+  }
+  CHECK(nb.omenMeter.enabled && nb.omenMeter.met == 0 && nb.omenMeter.total == 2);
+  CHECK(nb.omenMeter.almanac == s.almanac);
+  CHECK(nb.omenMeter.birthChoices == cfg.rebirthChoice.choices);
+  CHECK(!nb.omenMeter.bBirthChoiceUnlocked);
+  // Reading the Almanac at the town hall inks them.
+  CHECK(sim.player().readRecord(s.almanac));
+  nb = buildNotebook(w, soul);
+  for (const OmenVM& o : nb.omens) CHECK(o.bReadInAlmanac && o.hint == kAlmanacReadHint);
+  // One sign comes to pass: the meter follows the soul.
+  sim.player().self().married = true;
+  sim.step();
+  nb = buildNotebook(w, soul);
+  int met = 0;
+  for (size_t i = 0; i < s.omens.size(); ++i) {
+    met += s.omens[i].met ? 1 : 0;
+    CHECK(nb.omens[i].fulfilled == s.omens[i].met);
+  }
+  CHECK(met == 1);
+  CHECK(nb.omenMeter.met == 1 && nb.omenMeter.total == 2 && !nb.omenMeter.bBirthChoiceUnlocked);
+  // The newest omen fact is the "came to pass" toast.
+  FactId newest = kNone;
+  for (const Fact& f : w.facts)
+    if (f.kind == FactKind::Omen) newest = f.id;
+  const OmenToastVM t = buildOmenToast(w, soul, newest);
+  CHECK(t.news == OmenNews::CameToPass && t.text == "Take vows before the whole town.");
+  // Both met: the choice is unlocked, from the soul.
+  sim.player().self().birthDay = w.today - yearsToDays(81);
+  sim.step();
+  nb = buildNotebook(w, soul);
+  CHECK(s.rebirthChoiceUnlocked);
+  CHECK(nb.omenMeter.met == 2 && nb.omenMeter.bBirthChoiceUnlocked);
+  newest = kNone;
+  for (const Fact& f : w.facts)
+    if (f.kind == FactKind::Omen) newest = f.id;
+  CHECK(buildOmenToast(w, soul, newest).news == OmenNews::AllMet);
+  // Disabled in data: no omens, no meter.
+  SimConfig off;
+  off.rebirthChoice.enabled = false;
+  Simulation quiet(off, 44);
+  quiet.generateTown();
+  IdleAgent a2;
+  quiet.startRun(&a2);
+  const NotebookVM none = buildNotebook(quiet.world(), quiet.playerSoul());
+  CHECK(none.omens.empty() && !none.omenMeter.enabled);
+}
+
+TEST_CASE(ui_omen_text_parser_matches_the_sims_omens) {
+  // The UE contract path rebuilds omens from fact and record text; this keeps
+  // that reading honest against real runs (and fails if the sim's wording moves).
+  for (const char* policyName : {"family", "mixed"}) {
+    for (uint64_t seed : {1ull, 2ull, 3ull}) {
+      Simulation sim(SimConfig{}, seed);
+      sim.generateTown();
+      std::unique_ptr<PlayerAgent> policy = makePolicy(policyName);
+      sim.startRun(policy.get());
+      for (int lives = 0; lives < 2 && sim.state() != RunState::Ended; ++lives) {
+        const World& w = sim.world();
+        const Soul& s = w.soul(sim.playerSoul());
+        // The Almanac's lines are this life's omens, in order.
+        const std::vector<std::string> signs = almanacSigns(w.records[size_t(s.almanac)].text);
+        CHECK(signs.size() == s.omens.size());
+        for (size_t i = 0; i < signs.size() && i < s.omens.size(); ++i)
+          CHECK(signs[i] == w.cfg.rebirthChoice.omenPool[size_t(s.omens[i].def)].text);
+        while (sim.state() == RunState::Alive) sim.step();
+        // Every omen fact is recognised; "came to pass" names a dealt omen.
+        int cameToPass = 0, allMet = 0;
+        for (const Fact& f : w.facts) {
+          if (f.kind != FactKind::Omen) continue;
+          std::string sign;
+          const OmenNews n = classifyOmenFact(f.text, &sign);
+          CHECK_MSG(n != OmenNews::None, f.text);
+          if (n == OmenNews::Dealt || n == OmenNews::CameToPass) CHECK(!sign.empty());
+          if (n == OmenNews::CameToPass && f.day >= w.person(s.incarnations.back()).birthDay) ++cameToPass;
+          if (n == OmenNews::AllMet && f.day >= w.person(s.incarnations.back()).birthDay) ++allMet;
+        }
+        int met = 0;
+        for (const OmenState& o : s.omens) met += o.met ? 1 : 0;
+        CHECK(cameToPass == met);
+        CHECK(allMet == (met == int(s.omens.size()) && met > 0 ? 1 : 0));
+        if (!sim.resolveAfterlife()) break;
+      }
+    }
+  }
+  CHECK(classifyOmenFact("Ann Bell died (Influenza) at 70") == OmenNews::None);
+  CHECK(almanacSigns("THE ALMANAC, Year 3\nSigns:\n- One\n- Two\nShould every sign").size() == 2);
 }
 
 // --- the wheel -----------------------------------------------------------------
@@ -485,8 +644,8 @@ TEST_CASE(ui_builders_do_not_change_the_world) {
     (void)allStrings(w, run.soul());
     (void)buildTimeSkip(run.snapshot, w, run.soul());
     (void)captureTownSnapshot(w, run.soul());
-    std::vector<OmenInput> omens{{1, OmenKind::Sign, "x", true}};
-    (void)buildNotebook(w, run.soul(), omens);
+    (void)buildNotebook(w, run.soul());
+    (void)buildOmens(w, run.soul());
   }
   CHECK(run.sim.stateHash() == hash);
   CHECK(deepFingerprint(w) == deep);
@@ -506,6 +665,11 @@ TEST_CASE(ui_death_screen_reads_the_legacy) {
   CHECK(d.lifeNumber == 1);
   CHECK(d.deathYear >= d.birthYear);
   CHECK(!d.cause.empty());
+  CHECK(d.deathKind == run.w().person(d.person).deathKind);
+  CHECK(d.deathKind != DeathKind::None);
+  CHECK(d.deathKindLabel == deathKindLabel(d.deathKind));
+  CHECK(d.deathYearLabel == run.w().yearLabel(run.w().person(d.person).deathDay));
+  CHECK(!d.bEpilogue);
   CHECK(d.ledger.childrenAlive <= d.ledger.childrenTotal);
   const Soul& s = run.w().soul(run.soul());
   for (const std::string& a : d.ledger.achievementsThisLife) CHECK(s.hasAchievement(a));
@@ -558,7 +722,8 @@ TEST_CASE(ui_rebirth_card_and_causal_loop_title) {
   CHECK(r.gapTitle == std::to_string(r.gapYears) + " years later");
   CHECK(!r.bCausalLoop);
 
-  // Your Own Father: die while your child is due in 40 days.
+  // Your Own Father, as the sim's own test triggers it: the causal rules have a
+  // 0-day window now, so the father dies (an accident, not suicide) on the due day.
   Simulation sim(SimConfig{}, 21);
   sim.generateTown();
   IdleAgent agent;
@@ -578,25 +743,166 @@ TEST_CASE(ui_rebirth_card_and_causal_loop_title) {
   if (mother == kNone) return;
   me.partner = mother;
   w.person(mother).partner = me.id;
-  w.person(mother).pregnancyDue = w.today + 40;
+  w.person(mother).pregnancyDue = w.today; // due today, not yet delivered
   w.person(mother).pregnancyFather = me.id;
-  // Birth choice candidates are listed before the sim resolves the rebirth.
+  const PersonId father = me.id;
+  // A preview of who is expecting (the real choice list comes from chooseBirth).
   const std::vector<PersonId> expecting = expectingMothers(w, kDaysPerYear);
   CHECK(std::find(expecting.begin(), expecting.end(), mother) != expecting.end());
   for (size_t i = 1; i < expecting.size(); ++i)
     CHECK(w.person(expecting[i - 1]).pregnancyDue <= w.person(expecting[i]).pregnancyDue);
   sim.player().die("Fell from the mill roof", false);
+  CHECK(w.person(father).deathKind == DeathKind::Accident);
+  CHECK(w.rebirth.causalRule == "own_father");
+  const DeathVM dad = buildDeath(w, sim.playerSoul());
+  CHECK(dad.deathKind == DeathKind::Accident && dad.cause == "Fell from the mill roof" && !dad.bSuicide);
   const BirthCandidateVM c = buildBirthCandidate(w, sim.playerSoul(), mother);
   CHECK(c.bTiedToPastLife); // the father is the past self
   CHECK(!c.tieNote.empty());
   CHECK(!c.familyName.empty());
   CHECK(sim.resolveAfterlife());
+  CHECK(w.person(w.soul(sim.playerSoul()).current).mother == mother);
   const RebirthVM loop = buildRebirth(w, sim.playerSoul(), expecting);
   CHECK(loop.bCausalLoop);
   CHECK(loop.causalRuleId == "own_father");
   CHECK(loop.causalTitle == "Your Own Father");
   CHECK(loop.gapTitle == "Your Own Father");
-  CHECK(loop.bHasChoice == (loop.candidates.size() >= 2));
+  CHECK(!loop.bChoiceUnlocked && !loop.bHasChoice && !loop.bChosenByPlayer); // a loop is never a choice
+}
+
+// Picks the last mother it is offered, and remembers the offer.
+struct ChoosyAgent : IdleAgent {
+  std::vector<PersonId> offered;
+  RebirthVM shown;
+  int chooseBirth(const World& w, const std::vector<PersonId>& mothers) override {
+    offered = mothers;
+    // What the engine does here: build the choice screen from the sim's list.
+    shown = buildRebirth(w, w.playerSoul, mothers);
+    return int(mothers.size()) - 1;
+  }
+};
+
+TEST_CASE(ui_birth_choice_comes_from_the_sim) {
+  SimConfig cfg;
+  cfg.rebirthChoice.omensPerLife = 1;
+  cfg.rebirthChoice.omenPool = {{"vows", "married", 0, "Take vows before the whole town."}};
+  Simulation sim(cfg, 44);
+  sim.generateTown();
+  ChoosyAgent agent;
+  sim.startRun(&agent);
+  World& w = sim.world();
+  sim.player().self().married = true;
+  sim.step();
+  CHECK(buildOmenMeter(w, sim.playerSoul()).bBirthChoiceUnlocked);
+  sim.player().die("Accident", false);
+  CHECK(sim.resolveAfterlife());
+  CHECK(!agent.offered.empty());
+  const RebirthVM& shown = agent.shown;
+  CHECK(shown.bChoiceUnlocked && shown.bHasChoice);
+  CHECK(shown.candidates.size() == agent.offered.size());
+  for (size_t i = 0; i < shown.candidates.size() && i < agent.offered.size(); ++i)
+    CHECK(shown.candidates[i].mother == agent.offered[i]);
+  CHECK(int(shown.candidates.size()) <= cfg.rebirthChoice.choices);
+  const RebirthVM after = buildRebirth(w, sim.playerSoul());
+  CHECK(after.valid && after.bChosenByPlayer && !after.bChoiceUnlocked);
+  if (!agent.offered.empty()) CHECK(sim.player().self().mother == agent.offered.back());
+  // Without the omens, fate decides and nobody is asked.
+  Simulation fate(SimConfig{}, 44);
+  fate.generateTown();
+  ChoosyAgent a2;
+  fate.startRun(&a2);
+  fate.player().die("Accident", false);
+  CHECK(fate.resolveAfterlife());
+  CHECK(a2.offered.empty());
+  CHECK(!buildRebirth(fate.world(), fate.playerSoul()).bChosenByPlayer);
+}
+
+TEST_CASE(ui_death_kind_text_never_describes_a_suicide) {
+  const std::string method = "Jumped from the quarry bridge";
+  Simulation sim(SimConfig{}, 9);
+  sim.generateTown();
+  IdleAgent agent;
+  sim.startRun(&agent);
+  World& w = sim.world();
+  sim.player().self().birthDay = w.today - yearsToDays(34);
+  const PersonId me = sim.player().self().id;
+  const std::string name = w.person(me).fullName();
+  sim.player().die(method, true);
+  CHECK(w.person(me).deathKind == DeathKind::Suicide);
+  const DeathVM d = buildDeath(w, sim.playerSoul());
+  CHECK(d.bSuicide && d.deathKind == DeathKind::Suicide);
+  CHECK(d.cause == "Died by suicide");
+  CHECK(d.deathKindLabel == "Suicide");
+  CHECK(!d.careNote.empty());
+  CHECK(d.killedBy == kNone && d.killedByName.empty());
+  // Nothing the UI can show about this death names the method: not the death
+  // screen, not the obituary fact, not a notebook entry or a headline later.
+  auto noMethod = [&](const std::string& s) {
+    CHECK_MSG(s.find("quarry") == std::string::npos && s.find("Jumped") == std::string::npos, s);
+  };
+  for (const auto& x : {d.cause, d.careNote, d.deathKindLabel, d.epitaph}) noMethod(x);
+  int deathFacts = 0;
+  for (const Fact& f : w.facts)
+    if (f.kind == FactKind::Death && !f.actors.empty() && f.actors[0] == me) {
+      ++deathFacts;
+      const std::string shown = displayFactText(w, f);
+      noMethod(shown);
+      CHECK(shown.find(name + " died by suicide") == 0);
+    }
+  CHECK(deathFacts == 1);
+  const TownSnapshot snap = captureTownSnapshot(w, sim.playerSoul());
+  if (sim.resolveAfterlife()) {
+    for (const std::string& s : allStrings(w, sim.playerSoul())) noMethod(s);
+    for (const auto& h : buildTimeSkip(snap, w, sim.playerSoul()).headlines) noMethod(h.text);
+    CHECK(!buildRebirth(w, sim.playerSoul()).bCausalLoop); // suicide never satisfies a loop
+  }
+  // The text helpers on their own.
+  CHECK(withoutSuicideMethod("Ann Bell died (" + method + ") at 34", "Ann Bell") == "Ann Bell died by suicide at 34");
+  CHECK(withoutSuicideMethod("Death: Ann Bell died (" + method + ") at 34, Year 9.", "Ann Bell") ==
+        "Death: Ann Bell died by suicide at 34, Year 9.");
+  CHECK(withoutSuicideMethod(method, "Ann Bell") == "Ann Bell died by suicide");
+  CHECK(deathCauseText(DeathKind::Suicide, method, "Kyle Bell") == "Died by suicide");
+  CHECK(deathCauseText(DeathKind::Killed, "Killed by Kyle Bell", "Kyle Bell") == "Killed by Kyle Bell");
+  CHECK(deathCauseText(DeathKind::Accident, "Car accident", "Kyle Bell") == "Car accident, caused by Kyle Bell");
+  CHECK(deathCauseText(DeathKind::Childbirth, "Childbirth", "") == "Died in childbirth");
+  CHECK(deathCauseText(DeathKind::Illness, "Influenza", "") == "Influenza");
+}
+
+TEST_CASE(ui_killed_by_is_plain_text) {
+  Simulation sim(SimConfig{}, 15);
+  sim.generateTown();
+  IdleAgent agent;
+  sim.startRun(&agent);
+  World& w = sim.world();
+  const PersonId me = sim.player().self().id;
+  PersonId other = kNone;
+  for (PersonId id : w.living)
+    if (id != me && w.person(id).ageYears(w.today) > 20) other = id;
+  CHECK(other != kNone);
+  if (other == kNone) return;
+  sys::killBy(w, me, other, "Killed by " + w.nameOf(other), true);
+  const DeathVM d = buildDeath(w, sim.playerSoul());
+  CHECK(d.deathKind == DeathKind::Killed);
+  CHECK(d.killedBy == other && d.killedByName == w.person(other).fullName());
+  CHECK(d.cause == "Killed by " + w.person(other).fullName());
+  CHECK(!d.bSuicide && d.careNote.empty());
+}
+
+TEST_CASE(ui_building_stage_mirrors_the_sim) {
+  // The UI's copy of Building::stage (so it calls only exported sim functions).
+  SimConfig cfg;
+  for (double ruin : {cfg.buildings.ruinBelow, 30.0}) {
+    for (double lot : {cfg.buildings.emptyLotBelow, 5.0}) {
+      cfg.buildings.ruinBelow = ruin;
+      cfg.buildings.emptyLotBelow = lot;
+      World w(cfg, 1);
+      Building b;
+      for (int i = 0; i <= 2000; ++i) {
+        b.condition = i * 0.05;
+        CHECK(detail::buildingStage(w, b) == b.stage(ruin, lot));
+      }
+    }
+  }
 }
 
 // --- achievements ----------------------------------------------------------------------

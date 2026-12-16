@@ -55,14 +55,17 @@ namespace IhScreensImpl
 		return FText::GetEmpty();
 	}
 
-	// UIHSettings presets (Short ~12 h, Standard ~18 h, Long ~24 h for a 75-year life).
-	static FText LifeLengthLabel(EIHLifePreset Preset)
+	// The sim's pace presets (SimConfig::pacing: Brisk 12 h, Standard 18 h,
+	// Unhurried 24 h for an 80-year life). Name and hours come from the config.
+	static FText LifeLengthLabel(const UIhUISubsystem* UI, EIHLifePreset Preset)
 	{
-		switch (Preset)
+		const TArray<FIhLifePresetVM> Presets = UI ? UI->GetLifePresets() : TArray<FIhLifePresetVM>();
+		for (const FIhLifePresetVM& P : Presets)
 		{
-		case EIHLifePreset::Short: return LOCTEXT("LifeShort", "Short life: about 12 hours of play.");
-		case EIHLifePreset::Standard: return LOCTEXT("LifeStandard", "Standard life: about 18 hours of play.");
-		case EIHLifePreset::Long: return LOCTEXT("LifeLong", "Long life: about 24 hours of play.");
+			if (P.Preset == Preset)
+			{
+				return FText::Format(LOCTEXT("LifeLength", "{0}: {1}."), P.Name, P.HoursText);
+			}
 		}
 		return FText::GetEmpty();
 	}
@@ -87,9 +90,9 @@ void UIhTitleScreen::NativeOnInitialized()
 void UIhNewRunScreen::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
-	ShortButton->OnClicked().AddWeakLambda(this, [this]() { SelectLifeLength(EIHLifePreset::Short); });
+	BriskButton->OnClicked().AddWeakLambda(this, [this]() { SelectLifeLength(EIHLifePreset::Brisk); });
 	StandardButton->OnClicked().AddWeakLambda(this, [this]() { SelectLifeLength(EIHLifePreset::Standard); });
-	LongButton->OnClicked().AddWeakLambda(this, [this]() { SelectLifeLength(EIHLifePreset::Long); });
+	UnhurriedButton->OnClicked().AddWeakLambda(this, [this]() { SelectLifeLength(EIHLifePreset::Unhurried); });
 	BeginButton->OnClicked().AddUObject(this, &UIhNewRunScreen::HandleBegin);
 }
 
@@ -102,7 +105,7 @@ void UIhNewRunScreen::NativeOnActivated()
 void UIhNewRunScreen::SelectLifeLength(EIHLifePreset Preset)
 {
 	Selected = Preset;
-	IhScreensImpl::SetTextIf(LifeLengthText, IhScreensImpl::LifeLengthLabel(Preset));
+	IhScreensImpl::SetTextIf(LifeLengthText, IhScreensImpl::LifeLengthLabel(GetUISubsystem(), Preset));
 	OnLifeLengthSelected(Preset);
 }
 
@@ -233,7 +236,7 @@ void UIhHudScreen::HandleHudChanged(const FIhHudVM& Hud)
 	OnHudUpdated(Hud);
 }
 
-void UIhHudScreen::HandleOmen(const FIhOmenVM& Omen)
+void UIhHudScreen::HandleOmen(const FIhOmenToastVM& Omen)
 {
 	PlayOmenToast(Omen, ShouldReduceMotion());
 }
@@ -547,10 +550,16 @@ void UIhNotebookScreen::HandleNotebookChanged()
 	const UIhNotebookViewModel* VM = UI->NotebookViewModel;
 	IhScreensImpl::SetTextIf(InkCountText, FText::AsNumber(VM->GetInk().Num()));
 	IhScreensImpl::SetTextIf(PencilCountText, FText::AsNumber(VM->GetPencil().Num()));
-	const int32 Choices = UI->GetBirthChoiceCount();
-	IhScreensImpl::SetTextIf(BirthChoiceText, Choices >= 2
-		? FText::Format(LOCTEXT("BirthChoice", "Next life: choose between {0} births."), FText::AsNumber(Choices))
-		: LOCTEXT("BirthChoiceNone", "Next life: wherever the soul lands."));
+	// The birth-choice meter: omens met of omens dealt, from the sim. Omens are
+	// always written in the Almanac at the town hall; the text says so.
+	const FIhOmenMeterVM Meter = UI->GetOmenMeter();
+	IhScreensImpl::SetTextIf(BirthChoiceText, !Meter.bEnabled
+		? LOCTEXT("BirthChoiceNone", "Next life: wherever the soul lands.")
+		: Meter.bBirthChoiceUnlocked
+			? FText::Format(LOCTEXT("BirthChoiceUnlocked", "Every sign came to pass. Next time, you choose between up to {0} births."),
+				FText::AsNumber(Meter.BirthChoices))
+			: FText::Format(LOCTEXT("BirthChoiceMeter", "Signs come to pass: {0} of {1}. They are written in {2}."),
+				FText::AsNumber(Meter.Met), FText::AsNumber(Meter.Total), Meter.Place));
 	OnNotebookUpdated(VM->GetInk(), VM->GetPencil(), VM->GetOmens());
 }
 
@@ -574,8 +583,16 @@ void UIhDeathScreen::ShowDeath(const FIhDeathVM& Death)
 	using namespace IhScreensImpl;
 	Shown = Death;
 	SetTextIf(NameText, Death.Name);
-	SetTextIf(YearsText, FText::Format(LOCTEXT("DeathYears", "{0} - {1}"), YearText(Death.BirthYear), YearText(Death.DeathYear)));
+	SetTextIf(YearsText, !Death.BirthYearLabel.IsEmpty() && !Death.DeathYearLabel.IsEmpty()
+		? FText::Format(LOCTEXT("DeathYearLabels", "{0} - {1}"), Death.BirthYearLabel, Death.DeathYearLabel)
+		: FText::Format(LOCTEXT("DeathYears", "{0} - {1}"), YearText(Death.BirthYear), YearText(Death.DeathYear)));
+	// Plain words only: never a suicide's method; "Killed by <name>" as a plain line.
 	SetTextIf(CauseText, Death.Cause);
+	SetTextIf(CareText, Death.bSuicide ? Death.CareNote : FText::GetEmpty());
+	if (CareText)
+	{
+		CareText->SetVisibility(Death.bSuicide ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
 	SetTextIf(EpitaphText, Death.Epitaph);
 	const FText House = Death.bHadHome
 		? FText::Format(LOCTEXT("LedgerHouse", "{0}: {1}"), Death.HouseName, Death.HouseStage)
@@ -586,7 +603,7 @@ void UIhDeathScreen::ShowDeath(const FIhDeathVM& Death)
 			FText::AsNumber(Death.RecordsAuthored))
 		: FText::Format(LOCTEXT("LedgerShort", "{0}\nChildren: {1}"), House, FText::AsNumber(Death.ChildrenTotal));
 	SetTextIf(LedgerText, Ledger);
-	SetTextIf(RunEndText, Death.bRunEnded ? Death.RunEndText : FText::GetEmpty());
+	SetTextIf(RunEndText, Death.bRunEnded ? Death.RunEndText : (Death.bEpilogue ? Death.EpilogueText : FText::GetEmpty()));
 	OnDeathShown(Death, ShouldReduceMotion());
 }
 

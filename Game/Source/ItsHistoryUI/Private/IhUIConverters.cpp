@@ -11,7 +11,9 @@ namespace IhUI
 	static_assert(uint8(EIhRelation::Acquaintance) == uint8(RelationLabel::Acquaintance), "EIhRelation must mirror RelationLabel");
 	static_assert(uint8(EIHLifeStage::Elder) == uint8(ih::LifeStage::Elder), "EIHLifeStage must mirror ih::LifeStage");
 	static_assert(uint8(EIhKnowledgeSource::PublicRecord) == uint8(ih::KnowledgeSource::PublicRecord), "EIhKnowledgeSource must mirror KnowledgeSource");
-	static_assert(uint8(EIhOmenKind::Sign) == uint8(OmenKind::Sign), "EIhOmenKind must mirror OmenKind");
+	static_assert(uint8(EIhOmenNews::AllMet) == uint8(OmenNews::AllMet), "EIhOmenNews must mirror ih::ui::OmenNews");
+	static_assert(uint8(EIHDeathKind::Suicide) == uint8(ih::DeathKind::Suicide), "EIHDeathKind must mirror ih::DeathKind");
+	static_assert(uint8(EIHLifePreset::Unhurried) == uint8(LifeLengthPreset::Unhurried), "EIHLifePreset must mirror ih::ui::LifeLengthPreset");
 	static_assert(uint8(EIhAchievementCategory::TownFate) == uint8(AchievementCategory::TownFate), "EIhAchievementCategory must mirror AchievementCategory");
 	static_assert(uint8(EIhBuildingChange::Built) == uint8(BuildingChangeKind::Built), "EIhBuildingChange must mirror BuildingChangeKind");
 	static_assert(uint8(EIhRunEnd::Retired) == uint8(ih::RunEnd::Retired), "EIhRunEnd must mirror ih::RunEnd");
@@ -187,26 +189,106 @@ namespace IhUI
 		return W;
 	}
 
+	FText DeathKindLabel(EIHDeathKind Kind)
+	{
+		return ToText(deathKindLabel(static_cast<ih::DeathKind>(Kind)));
+	}
+
+	FText DeathCause(EIHDeathKind Kind, const FString& RawCause, const FString& OtherName)
+	{
+		return ToText(deathCauseText(static_cast<ih::DeathKind>(Kind), ToUtf8(RawCause), ToUtf8(OtherName)));
+	}
+
+	FString WithoutSuicideMethod(const FString& Text, const FString& FullName)
+	{
+		return ToFString(withoutSuicideMethod(ToUtf8(Text), ToUtf8(FullName)));
+	}
+
+	FText SuicideCareNote()
+	{
+		return ToText(kSuicideCareNote);
+	}
+
+	static FIhOmenToastVM ConvertToast(const OmenToastVM& T)
+	{
+		FIhOmenToastVM Out;
+		Out.FactId = T.fact;
+		Out.News = static_cast<EIhOmenNews>(T.news);
+		Out.Title = ToText(T.title);
+		Out.Text = ToText(T.text);
+		Out.Hint = ToText(T.hint);
+		return Out;
+	}
+
+	FIhOmenToastVM MakeOmenToast(int32 FactId, const FString& FactText)
+	{
+		return ConvertToast(omenToastFromText(FactId, ToUtf8(FactText)));
+	}
+
+	TArray<FString> AlmanacSigns(const FString& AlmanacText)
+	{
+		TArray<FString> Out;
+		for (const std::string& Sign : almanacSigns(ToUtf8(AlmanacText)))
+		{
+			Out.Add(SafeString(ToFString(Sign)));
+		}
+		return Out;
+	}
+
+	FText AlmanacPlace()
+	{
+		return ToText(kAlmanacPlace);
+	}
+
+	FText AlmanacHint(bool bRead)
+	{
+		return ToText(bRead ? kAlmanacReadHint : kAlmanacHint);
+	}
+
+	TArray<FIhLifePresetVM> MakeLifePresets(const ih::SimConfig& Config)
+	{
+		TArray<FIhLifePresetVM> Out;
+		for (const LifePresetVM& P : lifePresets(Config))
+		{
+			FIhLifePresetVM& V = Out.AddDefaulted_GetRef();
+			V.Preset = static_cast<EIHLifePreset>(P.preset);
+			V.Name = ToText(P.name);
+			V.HoursPerLife = static_cast<float>(P.hoursPerLife);
+			V.HoursText = ToText(P.hoursText);
+			V.bDefault = P.isDefault;
+		}
+		return Out;
+	}
+
 #if IH_UI_USE_RAW_SIM
 	FIhOmenVM Convert(const OmenVM& O)
 	{
 		FIhOmenVM Out;
-		Out.Id = O.id;
-		Out.Kind = static_cast<EIhOmenKind>(O.kind);
-		Out.KindLabel = ToText(O.kindLabel);
+		Out.Index = O.index;
+		Out.OmenId = FName(*ToFString(O.id));
+		Out.Kind = FName(*ToFString(O.kind));
 		Out.Text = ToText(O.text);
 		Out.bFulfilled = O.fulfilled;
+		Out.bReadInAlmanac = O.bReadInAlmanac;
+		Out.Hint = ToText(O.hint);
 		return Out;
 	}
 
-	OmenInput ToCore(const FIhOmenVM& O)
+	FIhOmenMeterVM Convert(const OmenMeterVM& M)
 	{
-		OmenInput Out;
-		Out.id = O.Id;
-		Out.kind = static_cast<OmenKind>(O.Kind);
-		Out.text = ToUtf8(O.Text.ToString());
-		Out.fulfilled = O.bFulfilled;
+		FIhOmenMeterVM Out;
+		Out.bEnabled = M.enabled;
+		Out.Met = M.met;
+		Out.Total = M.total;
+		Out.bBirthChoiceUnlocked = M.bBirthChoiceUnlocked;
+		Out.BirthChoices = M.birthChoices;
+		Out.Place = ToText(M.place);
 		return Out;
+	}
+
+	FIhOmenToastVM Convert(const OmenToastVM& T)
+	{
+		return ConvertToast(T);
 	}
 
 	FIhPersonVM Convert(const PersonVM& V)
@@ -270,7 +352,15 @@ namespace IhUI
 		Out.BirthYear = V.birthYear;
 		Out.DeathYear = V.deathYear;
 		Out.Age = V.age;
+		Out.BirthYearLabel = ToText(V.birthYearLabel);
+		Out.DeathYearLabel = ToText(V.deathYearLabel);
+		Out.DeathKind = static_cast<EIHDeathKind>(V.deathKind);
+		Out.DeathKindLabel = ToText(V.deathKindLabel);
 		Out.Cause = ToText(V.cause);
+		Out.KilledById = V.killedBy;
+		Out.KilledByName = ToText(V.killedByName);
+		Out.bSuicide = V.bSuicide;
+		Out.CareNote = ToText(V.careNote);
 		Out.Epitaph = ToText(V.epitaph);
 		Out.bHadHome = V.ledger.hadHome;
 		Out.HouseName = ToText(V.ledger.houseName);
@@ -287,6 +377,8 @@ namespace IhUI
 			Out.AchievementsThisLife.Add(ToText(A));
 		}
 		Out.bRunEnded = V.bRunEnded;
+		Out.bEpilogue = V.bEpilogue;
+		Out.EpilogueText = ToText(V.epilogueText);
 		Out.RunEnd = static_cast<EIhRunEnd>(V.runEnd);
 		Out.RunEndTitle = ToText(V.runEndTitle);
 		Out.RunEndText = ToText(V.runEndText);
@@ -380,7 +472,9 @@ namespace IhUI
 		{
 			Out.Candidates.Add(Convert(C));
 		}
+		Out.bChoiceUnlocked = V.bChoiceUnlocked;
 		Out.bHasChoice = V.bHasChoice;
+		Out.bChosenByPlayer = V.bChosenByPlayer;
 		return Out;
 	}
 #endif // IH_UI_USE_RAW_SIM

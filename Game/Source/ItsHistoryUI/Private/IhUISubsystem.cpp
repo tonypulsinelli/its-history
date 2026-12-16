@@ -55,11 +55,17 @@ namespace IhUISubsystemImpl
 		return FText::AsNumber(Year, &FNumberFormattingOptions::DefaultNoGrouping());
 	}
 
-	// "Oct 1932": the sim year is 52 weeks; months are a twelfth of it.
+	// "Oct, Year 34": the town's own calendar (FIHDate::YearLabel, the sim's
+	// World::yearLabel). The sim year is 52 weeks; months are a twelfth of it.
+	static FText YearLabelOf(const FIHDate& D)
+	{
+		return D.YearLabel.IsEmpty() ? YearText(D.Year) : FText::FromString(D.YearLabel);
+	}
+
 	static FText MonthYear(const FIHDate& D)
 	{
 		const int32 Month = FMath::Clamp(D.Week * 12 / 52, 0, 11);
-		return FText::Format(LOCTEXT("MonthYear", "{0} {1}"), FText::FromString(FString(MonthNames[Month])), YearText(D.Year));
+		return FText::Format(LOCTEXT("MonthYear", "{0}, {1}"), FText::FromString(FString(MonthNames[Month])), YearLabelOf(D));
 	}
 
 	// "7:40 AM" from FIHDate::Hour.
@@ -183,23 +189,32 @@ namespace IhUISubsystemImpl
 		return F.KindName == TEXT("Conception");
 	}
 
-	static FIHFactView SafeFact(const FIHFactView& In)
+	static bool IsOmen(const FIHFactView& F)
 	{
-		FIHFactView Out = In;
-		Out.Text = IhUI::SafeString(In.Text);
-		return Out;
+		return F.KindName == TEXT("Omen");
 	}
 
-	static FText OmenKindLabel(EIhOmenKind Kind)
+	// Only the player's character can die by suicide, so a death fact or
+	// record about one of the run's past selves who did loses its method.
+	static FString WithoutPastSuicideMethod(const FString& Text, const TArray<FString>& Names, const FIHLifeView& Last)
 	{
-		switch (Kind)
+		auto Strip = [](const FString& Name, FString& Io)
 		{
-		case EIhOmenKind::Dream: return LOCTEXT("OmenDream", "Dream");
-		case EIhOmenKind::Prophecy: return LOCTEXT("OmenProphecy", "Prophecy");
-		case EIhOmenKind::Headline: return LOCTEXT("OmenHeadline", "Headline");
-		case EIhOmenKind::Sign: return LOCTEXT("OmenSign", "Sign");
+			if (!Name.IsEmpty() && Io.Contains(Name + TEXT(" died (")))
+			{
+				Io = IhUI::WithoutSuicideMethod(Io, Name);
+			}
+		};
+		FString Out = Text;
+		for (const FString& Name : Names)
+		{
+			Strip(Name, Out);
 		}
-		return FText::GetEmpty();
+		if (Last.DeathKind == EIHDeathKind::Suicide)
+		{
+			Strip(Last.Name, Out);
+		}
+		return Out;
 	}
 
 	static bool IsRisky(EIHVerb Verb)
@@ -315,8 +330,11 @@ void UIhUISubsystem::HandleSimReady(ih::Simulation& /*Sim*/)
 {
 	// A new run: forget the last one.
 	Omens.Reset();
+	OmenMeter = FIhOmenMeterVM();
+	LastDealtOmenFact = INDEX_NONE;
 	bOmenToast = false;
 	AchievementsAtLifeStart.Reset();
+	SuicidePastSelves.Reset();
 	LastDeath = FIhDeathVM();
 	LastTimeSkip = FIhTimeSkipVM();
 	LastRebirth = FIhRebirthVM();
@@ -366,6 +384,12 @@ void UIhUISubsystem::HandleFact(const FIHFactView& Fact)
 	{
 		bNotebookDirty = true;
 	}
+	// Omens are the Notebook's (Omens tab) and the omen toast's, never the ticker.
+	if (IsOmen(Fact))
+	{
+		ApplyOmenFact(Fact);
+		return;
+	}
 	// Intimacy is off-screen: conception facts are never news.
 	if (IsConception(Fact))
 	{
@@ -373,7 +397,9 @@ void UIhUISubsystem::HandleFact(const FIHFactView& Fact)
 	}
 	if (Fact.bInvolvesPlayer || Fact.bCausedByPlayer || Fact.Significance >= 0.5f)
 	{
-		OnNews.Broadcast(SafeFact(Fact));
+		FIHFactView Shown = Fact;
+		Shown.Text = ShownString(Fact.Text);
+		OnNews.Broadcast(Shown);
 	}
 }
 
@@ -507,9 +533,24 @@ void UIhUISubsystem::HandleTimeSkipResolved(const FIHTimeSkipView& Skip)
 
 // --- life beats --------------------------------------------------------------------
 
+FString UIhUISubsystem::ShownString(const FString& SimText) const
+{
+	const FIHLifeView Last = SimSubsystem ? SimSubsystem->GetLastLife() : FIHLifeView();
+	return IhUI::SafeString(IhUISubsystemImpl::WithoutPastSuicideMethod(SimText, SuicidePastSelves, Last));
+}
+
+FText UIhUISubsystem::ShownText(const FString& SimText) const
+{
+	return FText::FromString(ShownString(SimText));
+}
+
 void UIhUISubsystem::BeginLife()
 {
-	ClearOmens();
+	// A new life has new omens, written in the Almanac at its birth.
+	Omens.Reset();
+	OmenMeter = FIhOmenMeterVM();
+	bOmenToast = false;
+	RefreshOmens();
 	AchievementsAtLifeStart = SimSubsystem ? SimSubsystem->GetPlayerLife().Achievements : TArray<FString>();
 	bNotebookDirty = bPeopleDirty = true;
 }
@@ -532,7 +573,29 @@ void UIhUISubsystem::BuildDeath()
 	D.BirthYear = Life.BirthYear;
 	D.Age = FMath::FloorToInt(Life.AgeYears);
 	D.DeathYear = SimSubsystem->GetDate().Year;
-	D.Cause = IhUI::SafeText(Life.CauseOfDeath);
+	D.BirthYearLabel = FText::FromString(Life.BirthYearLabel);
+	D.DeathYearLabel = FText::FromString(Life.DeathYearLabel);
+	// How it came about, in plain words (Libs/UI deathCauseText): never the
+	// method for a suicide, and "Killed by <name>" only as a plain line.
+	D.DeathKind = Life.DeathKind;
+	D.DeathKindLabel = IhUI::DeathKindLabel(Life.DeathKind);
+	D.bSuicide = Life.DeathKind == EIHDeathKind::Suicide;
+	FIHPersonView Dead;
+	if (!D.bSuicide && SimSubsystem->GetPerson(Life.Person, Dead) && Dead.KilledBy >= 0)
+	{
+		FIHPersonView Other;
+		if (SimSubsystem->GetPerson(Dead.KilledBy, Other))
+		{
+			D.KilledById = Other.Id;
+			D.KilledByName = FText::FromString(Other.FullName());
+		}
+	}
+	D.Cause = IhUI::DeathCause(Life.DeathKind, Life.CauseOfDeath, D.KilledByName.ToString());
+	D.CareNote = D.bSuicide ? IhUI::SuicideCareNote() : FText::GetEmpty();
+	if (D.bSuicide && !Life.Name.IsEmpty())
+	{
+		SuicidePastSelves.AddUnique(Life.Name);
+	}
 	D.ChildrenTotal = Life.Children;
 	for (const FString& A : Life.Achievements)
 	{
@@ -593,9 +656,12 @@ void UIhUISubsystem::BuildTimeSkip(const FIHTimeSkipView& Skip)
 	TArray<FIHFactView> Top;
 	for (const FIHFactView& F : Skip.Headlines)
 	{
-		if (!IsConception(F) && !IhUI::IsIntimate(F.Text))
+		// Omens belong to the Notebook, never the headlines.
+		if (!IsConception(F) && !IsOmen(F) && !IhUI::IsIntimate(F.Text))
 		{
-			Top.Add(F);
+			FIHFactView Shown = F;
+			Shown.Text = ShownString(F.Text);
+			Top.Add(Shown);
 		}
 	}
 	Top.StableSort([](const FIHFactView& A, const FIHFactView& B) { return A.Significance > B.Significance; });
@@ -831,6 +897,7 @@ void UIhUISubsystem::RebuildHud()
 	H.Hour = Date.Hour;
 	H.DayAlpha = Date.DayAlpha;
 	H.Year = Date.Year;
+	H.YearLabel = YearLabelOf(Date);
 	H.TownName = FText::FromString(UIHSettings::Get()->TownName);
 	H.Population = Life.Population;
 	H.RequestedSpeed = SimSubsystem->GetSpeed();
@@ -863,6 +930,7 @@ void UIhUISubsystem::RebuildHud()
 			H.Nearby.Add(VM);
 		}
 	}
+	H.Omens = OmenMeter;
 	H.bHasOmenToast = bOmenToast;
 	H.OmenToast = OmenToast;
 
@@ -885,6 +953,7 @@ void UIhUISubsystem::RefreshClock()
 	LastHud.Hour = Date.Hour;
 	LastHud.DayAlpha = Date.DayAlpha;
 	LastHud.Year = Date.Year;
+	LastHud.YearLabel = YearLabelOf(Date);
 	HudViewModel->SetDateText(LastHud.Date);
 	HudViewModel->SetTimeText(FText::Format(LOCTEXT("HudTime", "{0} {1}"), LastHud.Weekday, LastHud.TimeOfDay));
 }
@@ -903,12 +972,7 @@ void UIhUISubsystem::RebuildNotebook()
 #if IH_UI_USE_RAW_SIM
 	if (ih::Simulation* Sim = SimSubsystem->GetPhase() != EIHPhase::TimeSkip ? SimSubsystem->GetSimulation() : nullptr)
 	{
-		std::vector<ih::ui::OmenInput> CoreOmens;
-		for (const FIhOmenVM& O : Omens)
-		{
-			CoreOmens.push_back(IhUI::ToCore(O));
-		}
-		const ih::ui::NotebookVM VM = ih::ui::buildNotebook(Sim->world(), Sim->playerSoul(), CoreOmens);
+		const ih::ui::NotebookVM VM = ih::ui::buildNotebook(Sim->world(), Sim->playerSoul());
 		const ih::ui::Palette P = ih::ui::paletteFor(ih::ui::ColorSafePalette::Off);
 		for (const ih::ui::NotebookEntryVM& E : VM.ink)
 		{
@@ -925,6 +989,7 @@ void UIhUISubsystem::RebuildNotebook()
 		bBuilt = true;
 	}
 #endif
+	RefreshOmens();
 	if (!bBuilt)
 	{
 		// Contract view: ink = this life knows it, pencil = only the player remembers.
@@ -934,7 +999,7 @@ void UIhUISubsystem::RebuildNotebook()
 			Entry.FactId = E.Fact;
 			Entry.bInk = E.bInk;
 			Entry.Source = SourceFromName(E.Source);
-			Entry.Text = IhUI::SafeText(E.Text);
+			Entry.Text = ShownText(E.Text);
 			Entry.bSelectable = E.bInk;
 			if (E.bInk)
 			{
@@ -957,13 +1022,7 @@ void UIhUISubsystem::RebuildNotebook()
 	NotebookViewModel->SetOmens(Omens);
 	NotebookViewModel->SetInkCount(Ink.Num());
 	NotebookViewModel->SetPencilCount(Pencil.Num());
-	int32 Fulfilled = 0;
-	for (const FIhOmenVM& O : Omens)
-	{
-		Fulfilled += O.bFulfilled ? 1 : 0;
-	}
-	NotebookViewModel->SetFulfilledOmens(Fulfilled);
-	NotebookViewModel->SetBirthChoiceCount(GetBirthChoiceCount());
+	NotebookViewModel->SetOmenMeter(OmenMeter);
 	OnNotebookChanged.Broadcast();
 }
 
@@ -1087,7 +1146,7 @@ void UIhUISubsystem::RefreshWheel()
 			FIhWheelTopicVM T;
 			T.FactId = O.Fact;
 			T.Option = O;
-			T.Text = IhUI::SafeText(O.Label.ToString());
+			T.Text = ShownText(O.Label.ToString());
 			T.bGated = O.bPastLife;
 			T.bSelectable = O.bAvailable && !IhUI::IsIntimate(O.Label.ToString());
 			T.Reason = O.bPastLife ? LOCTEXT("Slip", "A slip: they'll wonder how you could know.") : O.Reason;
@@ -1156,7 +1215,7 @@ void UIhUISubsystem::RefreshWheel()
 			{
 				if (const FIHNotebookEntryView* E = Book.Find(T.FactId))
 				{
-					T.Text = IhUI::SafeText(E->Text);
+					T.Text = ShownText(E->Text);
 					if (E->bInk)
 					{
 						T.Source = SourceFromName(E->Source);
@@ -1174,7 +1233,7 @@ void UIhUISubsystem::RefreshWheel()
 				}
 				FIhWheelTopicVM T;
 				T.FactId = E.Fact;
-				T.Text = FText::FromString(E.Text);
+				T.Text = ShownText(E.Text);
 				T.Stamp = LOCTEXT("StampPastLife2", "PAST LIFE");
 				T.bGated = true;
 				T.bSelectable = false;
@@ -1310,6 +1369,20 @@ void UIhUISubsystem::StartNewRun(EIHLifePreset LifeLength, int32 Seed)
 	SimSubsystem->StartNewRun(Seed);
 }
 
+TArray<FIhLifePresetVM> UIhUISubsystem::GetLifePresets() const
+{
+#if IH_UI_USE_RAW_SIM
+	if (ih::Simulation* Sim = SimSubsystem && SimSubsystem->GetPhase() != EIHPhase::TimeSkip ? SimSubsystem->GetSimulation() : nullptr)
+	{
+		return IhUI::MakeLifePresets(Sim->world().cfg);
+	}
+#endif
+	// No run yet (the new-run screen), or the contract path: the sim's shipped
+	// presets. A designer's SimTuningJson pacing change shows once a run exists
+	// on the raw path; Slice could expose the loaded config to cover this too.
+	return IhUI::MakeLifePresets(ih::SimConfig());
+}
+
 bool UIhUISubsystem::ChooseVerb(const FIHVerbOption& Verb)
 {
 	if (!Verb.bAvailable)
@@ -1389,69 +1462,125 @@ void UIhUISubsystem::HandleAccessibilityChanged()
 
 // --- omens -----------------------------------------------------------------------
 
-void UIhUISubsystem::PushOmen(const FIhOmenVM& Omen)
+void UIhUISubsystem::RefreshOmens()
 {
-	FIhOmenVM Stored = Omen;
-	Stored.Text = IhUI::SafeText(Omen.Text.ToString());
-	Stored.KindLabel = IhUISubsystemImpl::OmenKindLabel(Omen.Kind);
-	if (FIhOmenVM* Existing = Omens.FindByPredicate([&](const FIhOmenVM& O) { return O.Id == Omen.Id; }))
+	if (!SimSubsystem)
 	{
-		*Existing = Stored;
+		return;
 	}
-	else
+#if IH_UI_USE_RAW_SIM
+	// Raw path: exactly ih::Soul::omens and the soul's unlock flag.
+	if (ih::Simulation* Sim = SimSubsystem->GetPhase() != EIHPhase::TimeSkip ? SimSubsystem->GetSimulation() : nullptr)
 	{
-		Omens.Add(Stored);
+		Omens.Reset();
+		for (const ih::ui::OmenVM& O : ih::ui::buildOmens(Sim->world(), Sim->playerSoul()))
+		{
+			Omens.Add(IhUI::Convert(O));
+		}
+		OmenMeter = IhUI::Convert(ih::ui::buildOmenMeter(Sim->world(), Sim->playerSoul()));
+		return;
 	}
+#endif
+	// Contract path: the newest Almanac record at the town hall lists this
+	// life's signs (written at birth); omen facts mark them met (ApplyOmenFact).
+	if (Omens.Num() == 0 && SimSubsystem->GetPhase() != EIHPhase::TimeSkip && SimSubsystem->HasRun())
+	{
+		const FIHRecordView* Newest = nullptr;
+		const TArray<FIHRecordView> Records = SimSubsystem->GetRecordsAt(SimSubsystem->GetTownHall());
+		for (const FIHRecordView& R : Records)
+		{
+			if (R.Kind == EIHRecordKind::Almanac && (!Newest || R.Id > Newest->Id))
+			{
+				Newest = &R;
+			}
+		}
+		if (Newest)
+		{
+			for (const FString& Sign : IhUI::AlmanacSigns(Newest->Text))
+			{
+				FIhOmenVM& O = Omens.AddDefaulted_GetRef();
+				O.Index = Omens.Num() - 1;
+				O.Text = FText::FromString(Sign);
+				O.Hint = IhUI::AlmanacHint(false);
+			}
+		}
+	}
+	int32 Met = 0;
+	for (const FIhOmenVM& O : Omens)
+	{
+		Met += O.bFulfilled ? 1 : 0;
+	}
+	OmenMeter.Met = Met;
+	OmenMeter.Total = Omens.Num();
+	OmenMeter.bEnabled = Omens.Num() > 0;
+	OmenMeter.Place = IhUI::AlmanacPlace();
+	OmenMeter.BirthChoices = ih::SimConfig().rebirthChoice.choices; // shipped default; the contract has no config view
+}
+
+void UIhUISubsystem::ApplyOmenFact(const FIHFactView& Fact)
+{
+	// Only the player's soul's omens (the sim attributes them to the soul).
+	if (!Fact.bCausedByPlayer && !Fact.bInvolvesPlayer)
+	{
+		return;
+	}
+	const FIhOmenToastVM Toast = IhUI::MakeOmenToast(Fact.Id, Fact.Text);
+	if (Toast.News == EIhOmenNews::None)
+	{
+		return;
+	}
+	// Contract path bookkeeping (the raw path re-reads the soul in RefreshOmens).
+	if (Toast.News == EIhOmenNews::Dealt)
+	{
+		if (LastDealtOmenFact == INDEX_NONE || Fact.Id != LastDealtOmenFact + 1)
+		{
+			// A new birth's signs: the last life's list is done.
+			Omens.Reset();
+			OmenMeter.bBirthChoiceUnlocked = false;
+		}
+		LastDealtOmenFact = Fact.Id;
+	}
+	if (Toast.News == EIhOmenNews::Dealt && !Omens.ContainsByPredicate([&](const FIhOmenVM& O) { return O.Text.EqualTo(Toast.Text); }))
+	{
+		FIhOmenVM& O = Omens.AddDefaulted_GetRef();
+		O.Index = Omens.Num() - 1;
+		O.Text = Toast.Text;
+		O.Hint = IhUI::AlmanacHint(false);
+	}
+	else if (Toast.News == EIhOmenNews::CameToPass)
+	{
+		for (FIhOmenVM& O : Omens)
+		{
+			if (O.Text.EqualTo(Toast.Text))
+			{
+				O.bFulfilled = true;
+			}
+		}
+	}
+	else if (Toast.News == EIhOmenNews::AllMet)
+	{
+		OmenMeter.bBirthChoiceUnlocked = true;
+	}
+	RefreshOmens();
 	bOmenToast = true;
-	OmenToast = Stored;
-	OnOmen.Broadcast(Stored);
+	OmenToast = Toast;
+	OnOmen.Broadcast(Toast);
 	bNotebookDirty = true;
 	if (bNotebookVisible)
 	{
 		RebuildNotebook();
 	}
 	RebuildHud();
-	AutoPauseForImportantEvent();
-}
-
-void UIhUISubsystem::FulfillOmen(int32 OmenId)
-{
-	for (FIhOmenVM& O : Omens)
+	if (Toast.News != EIhOmenNews::Dealt)
 	{
-		if (O.Id == OmenId && !O.bFulfilled)
-		{
-			O.bFulfilled = true;
-			OnOmen.Broadcast(O);
-		}
+		AutoPauseForImportantEvent();
 	}
-	bNotebookDirty = true;
-	if (bNotebookVisible)
-	{
-		RebuildNotebook();
-	}
-}
-
-void UIhUISubsystem::ClearOmens()
-{
-	Omens.Reset();
-	bOmenToast = false;
-	bNotebookDirty = true;
 }
 
 void UIhUISubsystem::DismissOmenToast()
 {
 	bOmenToast = false;
 	RebuildHud();
-}
-
-int32 UIhUISubsystem::GetBirthChoiceCount() const
-{
-	int32 Fulfilled = 0;
-	for (const FIhOmenVM& O : Omens)
-	{
-		Fulfilled += O.bFulfilled ? 1 : 0;
-	}
-	return FMath::Min(Fulfilled, 3); // the bible's "two or three candidate births"
 }
 
 TArray<FIhAchievementVM> UIhUISubsystem::GetAchievements() const

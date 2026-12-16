@@ -38,7 +38,20 @@ DeathVM buildDeath(const World& w, SoulId soul) {
   const Day end = p.deathDay != kNone ? p.deathDay : w.today;
   vm.deathYear = w.yearOf(end);
   vm.age = detail::ageYearsAt(p, end);
-  vm.cause = safeText(p.causeOfDeath);
+  vm.birthYearLabel = w.yearLabel(p.birthDay);
+  vm.deathYearLabel = w.yearLabel(end);
+  vm.deathKind = p.deathKind;
+  vm.bSuicide = p.deathKind == DeathKind::Suicide || p.suicide;
+  if (vm.bSuicide) vm.deathKind = DeathKind::Suicide;
+  vm.deathKindLabel = deathKindLabel(vm.deathKind);
+  if (!vm.bSuicide && detail::validPersonId(w, p.killedBy)) {
+    vm.killedBy = p.killedBy;
+    vm.killedByName = detail::fullNameOf(w, p.killedBy);
+  }
+  // A death the sim never classified (or a move away) keeps the sim's words.
+  vm.cause = deathCauseText(vm.deathKind, p.causeOfDeath, vm.killedByName);
+  if (vm.bSuicide)
+    vm.careNote = kSuicideCareNote;
 
   LegacyLedgerVM& L = vm.ledger;
   if (p.headstone != kNone && p.headstone < RecordId(w.records.size())) {
@@ -84,6 +97,8 @@ DeathVM buildDeath(const World& w, SoulId soul) {
 
   vm.runEnd = w.runEnd;
   vm.bRunEnded = w.runState == RunState::Ended;
+  vm.bEpilogue = !vm.bRunEnded && w.rebirth.active && w.rebirth.soul == soul && w.rebirth.epilogue;
+  if (vm.bEpilogue) vm.epilogueText = "Nobody is left for you to be born as. The town lives out its last years without you.";
   if (vm.bRunEnded) {
     switch (w.runEnd) {
       case RunEnd::Extinction:
@@ -147,7 +162,14 @@ RebirthVM buildRebirth(const World& w, SoulId soul, const std::vector<PersonId>&
     BirthCandidateVM c = buildBirthCandidate(w, soul, m);
     if (c.mother != kNone) vm.candidates.push_back(c);
   }
-  vm.bHasChoice = vm.candidates.size() >= 2;
+  if (detail::validSoulId(w, soul)) {
+    // While the afterlife runs the plan says whether the omens unlocked a choice;
+    // after the birth, the soul remembers whether it was the player's pick.
+    const Soul& s0 = w.soul(soul);
+    vm.bChoiceUnlocked = w.rebirth.active && w.rebirth.soul == soul && w.rebirth.choiceUnlocked;
+    vm.bChosenByPlayer = s0.current != kNone && s0.lastBirthChosen;
+  }
+  vm.bHasChoice = vm.bChoiceUnlocked && !vm.candidates.empty();
   const PersonId me = detail::currentSelf(w, soul);
   if (me == kNone) return vm;
   const Soul& s = w.soul(soul);

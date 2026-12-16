@@ -55,6 +55,7 @@ add_executable(its_history_ui_tests
   "${IH_REPO_ROOT}/Runner/Policies.cpp")
 target_link_libraries(its_history_ui_tests PRIVATE ItsHistoryUILib)
 target_include_directories(its_history_ui_tests PRIVATE "${IH_REPO_ROOT}/Tests" "${IH_REPO_ROOT}/Runner"
+                                                        "${CMAKE_CURRENT_SOURCE_DIR}/Private"
                                                         "${IH_SIM_DIR}/Private")
 # The achievement-catalog test reads the sim's sources to find every grant().
 target_compile_definitions(its_history_ui_tests PRIVATE IH_REPO_DIR="${IH_REPO_ROOT}")

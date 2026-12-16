@@ -48,8 +48,22 @@ inline int ageYearsAt(const Person& p, Day d) {
   return a < 0 ? 0 : a;
 }
 
+// Same thresholds as Building::stage() (Sim/Private/Types.cpp), kept here so
+// the UI calls only IH_API-exported sim functions (Building is a plain struct,
+// not exported). The test ui_building_stage_mirrors_the_sim keeps them equal.
 inline BuildingStage buildingStage(const World& w, const Building& b) {
-  return b.stage(w.cfg.buildings.ruinBelow, w.cfg.buildings.emptyLotBelow);
+  const double c = b.condition;
+  if (c < w.cfg.buildings.emptyLotBelow) return BuildingStage::EmptyLot;
+  if (c < w.cfg.buildings.ruinBelow) return BuildingStage::Ruin;
+  if (c < 40) return BuildingStage::Derelict;
+  if (c < 60) return BuildingStage::Shabby;
+  if (c < 80) return BuildingStage::Worn;
+  return BuildingStage::Pristine;
+}
+
+// Soul::hasAchievement() without calling it (Soul is not exported either).
+inline bool soulHasAchievement(const Soul& s, const std::string& name) {
+  return std::find(s.achievements.begin(), s.achievements.end(), name) != s.achievements.end();
 }
 
 inline bool containsId(const std::vector<PersonId>& v, PersonId id) {

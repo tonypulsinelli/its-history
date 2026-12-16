@@ -151,7 +151,7 @@ TimeSkipVM buildTimeSkip(const TownSnapshot& before, const World& after, SoulId 
     n.line = n.name + " (" + n.labelText + "). ";
     if (n.alive) n.line += "Still here, " + std::to_string(n.ageNow) + " now.";
     else if (n.leftTown) n.line += "Left town.";
-    else n.line += "Died " + std::to_string(n.deathYear) + ", aged " + std::to_string(n.ageNow) + ".";
+    else n.line += "Died in " + after.yearLabel(p.deathDay) + ", aged " + std::to_string(n.ageNow) + ".";
     n.line = safeText(n.line);
     vm.peopleYouKnew.push_back(n);
   }
@@ -178,7 +178,8 @@ TimeSkipVM buildTimeSkip(const TownSnapshot& before, const World& after, SoulId 
   std::vector<const Fact*> facts;
   for (size_t i = before.factCount; i < after.facts.size(); ++i) {
     const Fact& f = after.facts[i];
-    if (isMetaFact(f) || f.kind == FactKind::Conception || f.kind == FactKind::Diary) continue;
+    // Omens belong to the Notebook's Omens tab, never the headlines.
+    if (isMetaFact(f) || f.kind == FactKind::Conception || f.kind == FactKind::Diary || f.kind == FactKind::Omen) continue;
     if (f.causedBySoul == soul && f.kind == FactKind::Town && f.actors.empty() && f.significance <= 0.0) continue;
     facts.push_back(&f);
   }

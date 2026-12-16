@@ -7,6 +7,7 @@
 // Player-only information (echoes of past lives) is marked bPlayerOnly. It is
 // for the player's eyes, never something the character can say or use.
 #include "ItsHistory/Simulation.h"
+#include "ItsHistoryUI/ContentSafety.h"
 #include "ItsHistoryUI/LifeLength.h"
 
 #include <string>
@@ -31,26 +32,38 @@ struct EchoNote {
   std::string text;              // "Walter's grandson. Ines can't know that."
 };
 
-enum class OmenKind : uint8_t { Dream, Prophecy, Headline, Sign };
-const char* toString(OmenKind k);
-
-// Omens are the engine's rare events for this life (bible: always in the same place).
-struct OmenInput {
-  int id = 0;
-  OmenKind kind = OmenKind::Dream;
-  std::string text;
-  bool fulfilled = false;
-};
-
+// One of this life's omens, exactly as the sim dealt it (Soul::omens, with its
+// OmenDef from RebirthChoiceConfig::omenPool). Omens are written in one place in
+// the world, the Almanac at the town hall (Soul::almanac), and shown in one
+// place in the UI, the Notebook's Omens tab. Nothing else invents or edits them.
 struct OmenVM {
-  int id = 0;
-  OmenKind kind = OmenKind::Dream;
-  std::string kindLabel;
-  std::string text;
-  bool fulfilled = false;
+  int index = 0;               // position in Soul::omens
+  int def = -1;                // index into RebirthChoiceConfig::omenPool
+  std::string id;              // OmenDef::id ("vows")
+  std::string kind;            // OmenDef::kind ("married")
+  std::string text;            // "Take vows before the whole town."
+  bool fulfilled = false;      // OmenState::met
+  FactId almanacFact = kNone;  // the Almanac's line for it (an Omen fact)
+  bool bReadInAlmanac = false; // the current character has read it there
+  std::string hint;            // where it is written (kAlmanacHint / kAlmanacReadHint)
 };
 
-// "Oct 1932" for a sim day. The sim year is 52 weeks; months are 1/12 of it.
+// This life's omens and the birth choice they unlock.
+struct OmenMeterVM {
+  bool enabled = false;          // rebirthChoice.enabled and omens were dealt
+  int met = 0;                   // omens met
+  int total = 0;                 // omens dealt (rebirthChoice.omensPerLife unless the pool ran short)
+  bool bBirthChoiceUnlocked = false; // Soul::rebirthChoiceUnlocked: next time, you choose
+  int birthChoices = 0;          // rebirthChoice.choices: births offered when unlocked
+  RecordId almanac = kNone;      // Soul::almanac
+  std::string place;             // kAlmanacPlace
+};
+
+std::vector<OmenVM> buildOmens(const World& w, SoulId soul);
+OmenMeterVM buildOmenMeter(const World& w, SoulId soul);
+
+// "Oct, Year 34" for a sim day: the town's own calendar (World::yearLabel).
+// The sim year is 52 weeks; months are 1/12 of it.
 std::string formatMonthYear(const World& w, Day d);
 const char* stageLabel(LifeStage s);
 // Stamp for an ink entry: "LIVED IT", "TOLD", "READ IT", "PUBLIC RECORD".
@@ -79,8 +92,10 @@ struct HudInput {
   TimeSpeed speed = TimeSpeed::Normal;
   Activity activity = Activity::Awake;
   std::vector<PersonId> nearby; // people near the character, nearest first
-  bool hasPendingOmen = false;
-  OmenInput pendingOmen;
+  // The newest FactKind::Omen fact the engine heard (World::onFact) and hasn't
+  // dismissed, or kNone. The toast is built from the sim's fact, never from
+  // engine text.
+  FactId omenFact = kNone;
   std::string townName = "Town";
 };
 
@@ -109,7 +124,8 @@ struct HudVM {
   int birthYear = 0;
   LifeStage stage = LifeStage::Infant;
   std::string stageLabel;
-  std::string date;      // "Oct 1932"
+  std::string date;      // "Oct, Year 34"
+  std::string yearLabel; // "Year 34"
   std::string weekday;   // "Tuesday"
   std::string timeOfDay; // "7:40 AM"
   std::string townName;
@@ -122,11 +138,14 @@ struct HudVM {
   bool anyNeedCritical = false;
   std::vector<NearbyPersonVM> nearby;
   bool echoNearby = false; // a nearby person carries a past-life echo
+  OmenMeterVM omens;     // the birth-choice meter: omens met of omens dealt
   bool hasOmenToast = false;
-  OmenVM omenToast;
+  OmenToastVM omenToast;
 };
 
 HudVM buildHud(const World& w, SoulId soul, const HudInput& in);
+// The toast for one Omen fact of this soul (empty for any other fact).
+OmenToastVM buildOmenToast(const World& w, SoulId soul, FactId fact);
 
 // --- People -----------------------------------------------------------------
 
@@ -162,29 +181,22 @@ struct NotebookEntryVM {
   std::string stamp;       // ink: "LIVED IT" etc.; pencil: "PAST LIFE"
   std::string text;
   Day learnedOn = 0;       // ink: when learned; pencil: when it happened
-  std::string learnedDate; // "Mar 1932"
+  std::string learnedDate; // "Mar, Year 34"
   std::string hint;        // pencil: how to ink it
   bool bSelectable = false; // can be used in dialogue (ink only)
-};
-
-struct NotebookOptions {
-  int birthChoiceCap = 3; // the bible's "two or three candidate births"
 };
 
 struct NotebookVM {
   bool valid = false;
   std::vector<NotebookEntryVM> ink;    // newest first
   std::vector<NotebookEntryVM> pencil; // most significant first
-  std::vector<OmenVM> omens;           // input order
-  int fulfilledOmens = 0;
-  int birthChoiceCount = 0; // min(fulfilled omens, cap); < 2 means no real choice
-  int birthChoiceCap = 3;
+  std::vector<OmenVM> omens;           // the Omens tab: Soul::omens, in the Almanac's order
+  OmenMeterVM omenMeter;               // met of dealt, and whether the next birth is yours to choose
 };
 
 // Hint for turning a pencil fact into ink, chosen from its kind.
 const char* inkHint(FactKind k);
-NotebookVM buildNotebook(const World& w, SoulId soul, const std::vector<OmenInput>& omens = {},
-                         const NotebookOptions& opt = {});
+NotebookVM buildNotebook(const World& w, SoulId soul);
 
 // --- Interaction wheel --------------------------------------------------------
 
@@ -272,10 +284,23 @@ struct DeathVM {
   std::string name;
   int lifeNumber = 0;
   int birthYear = 0, deathYear = 0, age = 0;
+  std::string birthYearLabel, deathYearLabel; // "Year 3", "Year 71"
+  DeathKind deathKind = DeathKind::None;      // Person::deathKind, as the sim decided it
+  std::string deathKindLabel;                 // "Accident"
+  // Plain words (deathCauseText): never the method for a suicide.
   std::string cause;
+  PersonId killedBy = kNone;   // Person::killedBy
+  std::string killedByName;    // shown only inside `cause`, as plain text
+  bool bSuicide = false;
+  // Suicide: the screen shows a short, calm support line instead of any detail.
+  std::string careNote;
   std::string epitaph; // empty if no stone or no epitaph
   LegacyLedgerVM ledger;
   bool bRunEnded = false;
+  // Nobody is left to be born as: the town plays out its last years unseen
+  // (RebirthPlan::epilogue) before the run ends.
+  bool bEpilogue = false;
+  std::string epilogueText;
   RunEnd runEnd = RunEnd::None;
   std::string runEndTitle; // "Extinction"
   std::string runEndText;
@@ -339,7 +364,7 @@ struct KnewPersonVM {
   int birthYear = 0;
   int deathYear = 0; // 0 if alive
   int ageNow = 0;    // or age at death
-  std::string line;  // "Ruth Hale, your friend. Died 1961, aged 70."
+  std::string line;  // "Ruth Hale (Friend). Died in Year 61, aged 70."
 };
 
 struct CultureDeltaVM {
@@ -401,11 +426,19 @@ struct RebirthVM {
   std::string causalRuleId;   // "own_father"
   std::string causalTitle;    // "Your Own Father"
   std::vector<BirthCandidateVM> candidates;
-  bool bHasChoice = false;    // two or more candidates
+  // The omens of the life that ended were all met, so the player picks the
+  // birth (RebirthPlan::choiceUnlocked while the afterlife runs).
+  bool bChoiceUnlocked = false;
+  // There is a real pick to make: unlocked and at least one candidate (the
+  // player may also leave it to fate: PlayerAgent::chooseBirth returns -1).
+  bool bHasChoice = false;
+  // This life was picked by the player (Soul::lastBirthChosen).
+  bool bChosenByPlayer = false;
 };
 
-// Women expecting within the next `windowDays` (by due date, then id): what
-// the engine can offer as birth choices before the sim resolves the rebirth.
+// Women expecting within the next `windowDays` (by due date, then id): a
+// preview of who might be next. The real birth choice is the `mothers` list
+// the sim passes to PlayerAgent::chooseBirth; pass that to buildRebirth.
 std::vector<PersonId> expectingMothers(const World& w, int windowDays);
 BirthCandidateVM buildBirthCandidate(const World& w, SoulId soul, PersonId mother);
 RebirthVM buildRebirth(const World& w, SoulId soul, const std::vector<PersonId>& candidateMothers = {});

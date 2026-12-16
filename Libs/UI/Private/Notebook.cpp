@@ -22,28 +22,63 @@ const char* inkHint(FactKind k) {
     case FactKind::Diary: return "Find the diary. It may still be in the house.";
     case FactKind::Slip: return "Someone saw it happen. Ask around.";
     case FactKind::Town: return "Old newspapers at the town hall may mention it.";
+    case FactKind::Killing: return "The whole town heard. Ask around, or look in the old newspapers.";
+    case FactKind::Omen: return "The Almanac at the town hall keeps every sign.";
     case FactKind::Achievement:
     case FactKind::Reincarnation: return "Only you will ever know this.";
   }
   return "Find someone, or something, that remembers.";
 }
 
-NotebookVM buildNotebook(const World& w, SoulId soul, const std::vector<OmenInput>& omens, const NotebookOptions& opt) {
-  NotebookVM vm;
-  vm.birthChoiceCap = opt.birthChoiceCap < 0 ? 0 : opt.birthChoiceCap;
-  for (const OmenInput& o : omens) {
-    OmenVM ov;
-    ov.id = o.id;
-    ov.kind = o.kind;
-    ov.kindLabel = toString(o.kind);
-    ov.text = safeText(o.text);
-    ov.fulfilled = o.fulfilled;
-    vm.fulfilledOmens += o.fulfilled ? 1 : 0;
-    vm.omens.push_back(ov);
+std::vector<OmenVM> buildOmens(const World& w, SoulId soul) {
+  std::vector<OmenVM> out;
+  if (!detail::validSoulId(w, soul)) return out;
+  const Soul& s = w.soul(soul);
+  const auto& pool = w.cfg.rebirthChoice.omenPool;
+  // The Almanac's facts are written in the same order as Soul::omens.
+  const Record* almanac =
+      s.almanac >= 0 && s.almanac < RecordId(w.records.size()) ? &w.records[size_t(s.almanac)] : nullptr;
+  const PersonId cur = detail::currentSelf(w, soul);
+  for (size_t i = 0; i < s.omens.size(); ++i) {
+    const OmenState& st = s.omens[i];
+    OmenVM o;
+    o.index = int(i);
+    o.def = st.def;
+    if (st.def >= 0 && size_t(st.def) < pool.size()) {
+      const OmenDef& d = pool[size_t(st.def)];
+      o.id = d.id;
+      o.kind = d.kind;
+      o.text = safeText(d.text);
+    }
+    o.fulfilled = st.met;
+    if (almanac && i < almanac->facts.size()) o.almanacFact = almanac->facts[i];
+    o.bReadInAlmanac = cur != kNone && o.almanacFact != kNone && w.knows(cur, o.almanacFact);
+    o.hint = o.bReadInAlmanac ? kAlmanacReadHint : kAlmanacHint;
+    out.push_back(o);
   }
-  vm.birthChoiceCount = std::min(vm.fulfilledOmens, vm.birthChoiceCap);
+  return out;
+}
+
+OmenMeterVM buildOmenMeter(const World& w, SoulId soul) {
+  OmenMeterVM m;
+  m.place = kAlmanacPlace;
+  m.birthChoices = w.cfg.rebirthChoice.choices;
+  if (!detail::validSoulId(w, soul)) return m;
+  const Soul& s = w.soul(soul);
+  m.almanac = s.almanac;
+  m.total = int(s.omens.size());
+  for (const OmenState& o : s.omens) m.met += o.met ? 1 : 0;
+  m.bBirthChoiceUnlocked = s.rebirthChoiceUnlocked;
+  m.enabled = w.cfg.rebirthChoice.enabled && m.total > 0;
+  return m;
+}
+
+NotebookVM buildNotebook(const World& w, SoulId soul) {
+  NotebookVM vm;
   if (!detail::validSoulId(w, soul)) return vm;
   vm.valid = true;
+  vm.omens = buildOmens(w, soul);
+  vm.omenMeter = buildOmenMeter(w, soul);
 
   // Same split as PlayerApi::notebook(): ink = what the current character
   // holds; pencil = past-life facts the character doesn't hold.

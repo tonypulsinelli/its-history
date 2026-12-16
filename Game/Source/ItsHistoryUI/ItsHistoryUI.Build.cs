@@ -15,15 +15,17 @@ using UnrealBuildTool;
 // next build; commit it.
 //
 // IH_UI_USE_RAW_SIM (default 0): the Libs/UI builders read the raw
-// ih::Simulation, which only links from this module once Sim/ exports its API
-// with IH_API (ItsHistorySim defines IH_API=ITSHISTORYSIM_API). Until then
-// only the sim-free Libs/UI files are compiled and every screen is fed from
-// the IHTypes.h views. Flip bUseRawSim below (or set the environment variable
-// IH_UI_USE_RAW_SIM=1) when Sim marks its API.
+// ih::Simulation. Sim/ now exports every function they call with IH_API, and
+// ItsHistorySim defines IH_API=ITSHISTORYSIM_API (Slice's branch), so the raw
+// path can link; see Docs/Studios/UI.md section 5 for the symbol list. It
+// stays 0 until the first PC build: then flip bUseRawSim below (or set the
+// environment variable IH_UI_USE_RAW_SIM=1). At 0 only the files below are
+// compiled and every screen is fed from the IHTypes.h views.
 public class ItsHistoryUI : ModuleRules
 {
-	// Libs/UI/Private files that call nothing in the sim (checked with nm on the
-	// standalone build: no undefined ih:: symbols outside ih::ui). Always compiled.
+	// Libs/UI/Private files that call nothing in the sim, or only IH_API-exported
+	// free functions (LifeLength: ih::realSecondsPerSimDay). Checked with nm on
+	// the standalone build. Always compiled.
 	static readonly string[] SimFreeLibSources = {
 		"AchievementCatalog", "ContentSafety", "LifeLength", "Settings", "Theme"
 	};

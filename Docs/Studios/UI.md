@@ -25,7 +25,7 @@ Libs/UI/
   CMakeLists.txt                 standalone: compiles ../../Sim into a private static lib
   Public/ItsHistoryUI/           ContentSafety.h LifeLength.h Settings.h Theme.h ViewModels.h
   Private/                       builders (*.cpp) + UICommon.h
-  Tests/UICoreTests.cpp          18 tests (TestFramework.h from Tests/, policies from Runner/)
+  Tests/UICoreTests.cpp          24 tests (TestFramework.h from Tests/, policies from Runner/)
 Game/Source/ItsHistoryUI/
   ItsHistoryUI.Build.cs          IH_UI_USE_RAW_SIM switch, Libs/UI wrappers
   Public/   ItsHistoryUIModule.h IhUITypes.h IhUISubsystem.h IhUISettings.h IhViewModels.h
@@ -71,13 +71,20 @@ The root build (`cmake -S . -B build`) does not include it.
 
 Requests to other studios:
 
-- **Sim**: mark the API with `IH_API` (already requested by Slice). Then we
-  flip `IH_UI_USE_RAW_SIM` to 1 (§5).
+- **Sim**: done, `Sim/` now marks its API with `IH_API` (§5). Optional: mark
+  `Building::stage` and `Soul::hasAchievement` too; until then the UI keeps
+  its own copies (tested equal), see §5. `Docs/SIMULATION.md` names the UE
+  module `ItsHistoryCore` / `ITSHISTORYCORE_API`; Slice's module is
+  `ItsHistorySim` and defines `IH_API=ITSHISTORYSIM_API`.
 - **Slice**: a `UIHSimSubsystem::SetLifePreset(EIHLifePreset)` would be
   cleaner than our `GetMutableDefault<UIHSettings>()->LifePreset = ...` in
-  `UIhUISubsystem::StartNewRun` (session only, never saved). Also wanted: a
-  way to pick the next birth (birth choice from omens), and needs, if the
-  slice grows them.
+  `UIhUISubsystem::StartNewRun` (session only, never saved). **Birth choice**:
+  the sim now asks `PlayerAgent::chooseBirth(world, mothers)` when this life's
+  omens were all met; Slice's agent should hand `mothers` to the UI (we build
+  the screen with `ih::ui::buildRebirth(world, soul, mothers)`, see §5a) and
+  return the index the player picks (or -1 for fate). A read-only view of the
+  running `SimConfig` (pacing presets, `rebirthChoice.choices`) would let the
+  contract path show designer-tuned values. And needs, if the slice grows them.
 
 ## 3. The contract we code against
 
@@ -138,21 +145,94 @@ placeholder HUD keeps drawing.
 
 ## 5. The `IH_UI_USE_RAW_SIM` switch
 
-The Libs/UI builders read `ih::Simulation` directly. They link inside Unreal
-only once `Sim/` exports its API with `IH_API` (ItsHistorySim defines
-`IH_API=ITSHISTORYSIM_API`; today `Sim/` doesn't use it). So:
+The Libs/UI builders read `ih::Simulation` directly. In a modular (editor)
+build they link from this module only if every sim function they call is
+exported. **Status (UI-02): they all are.** `Sim/` marks its public API with
+`IH_API` (`class IH_API World`, `PlayerApi`, `Simulation`, `Rng`, the
+`toString` functions, `realSecondsPerSimDay`, `applyConfigJson`, ...), and
+Slice's `ItsHistorySim.Build.cs` (branch `claude/project-thread-nbwmde`)
+defines `IH_API=ITSHISTORYSIM_API`. Checked with `nm -C --undefined-only` on
+the standalone build: every `ih::` symbol the Libs/UI objects need is one of
 
-- **`IH_UI_USE_RAW_SIM=0` (default, links today).** Only the sim-free Libs/UI files
-  are compiled: `AchievementCatalog`, `ContentSafety`, `LifeLength`,
+| Libs/UI file | sim symbols it needs (all `IH_API`) |
+|---|---|
+| `UICommon`, `HudPeople`, `TimeSkip`, `Wheel` | `World::opinion`, `contacts`, `closeKin`, `stageOf`, `knows`; `toString(BuildingStage)` |
+| `Wheel` | `PlayerApi::befriend`, `insult`, `flirt`, `sabotage`, `tellFact`, `canDiscuss` |
+| `Notebook` | `World::knows` |
+| `DeathRebirth` | `toString(BuildingStage)` |
+| `LifeLength` | `realSecondsPerSimDay(SimConfig, preset)` |
+| `ContentSafety`, `Achievements`, `AchievementCatalog`, `Settings`, `Theme` | none |
+
+Two non-exported members used to be called and no longer are:
+`Building::stage` (the UI keeps the same thresholds in
+`detail::buildingStage`; `ui_building_stage_mirrors_the_sim` keeps them equal)
+and `Soul::hasAchievement` (a `std::find`). Everything else the builders use
+is inline in the sim headers or plain data.
+
+The default **stays 0** until the module is first compiled on a PC; it can be
+flipped as soon as Slice's wrapper with `IH_API=ITSHISTORYSIM_API` is on the
+branch being built (it is on `nbwmde`). Not verified here: MSVC dllimport of
+`class IH_API World` (std members give C4251 warnings, which the
+`THIRD_PARTY_INCLUDES` brackets silence).
+
+- **`IH_UI_USE_RAW_SIM=0` (default).** Only these Libs/UI files are compiled:
+  `AchievementCatalog`, `ContentSafety`, `LifeLength` (calls the exported
+  `ih::realSecondsPerSimDay`, so it needs Slice's `IH_API` define),
   `Settings`, `Theme`. Every screen is fed from the `IHTypes.h` views. What
   you lose: kin labels (parent, sibling, crush) in People and the wheel, the
   full legacy ledger (children living, remembered by, records written,
   headstone), the time-skip's "people you knew" and culture shifts, parents on
-  the rebirth card, birth candidates, and the long ink-topic list (the
-  contract offers the 3 newest ink facts plus one past-life slip).
+  the rebirth card, birth candidates and the choice flags, the epilogue flag,
+  whether an omen was read in the Almanac, and the long ink-topic list (the
+  contract offers the 3 newest ink facts plus one past-life slip). Omens
+  still work (§5a), from text.
 - **`IH_UI_USE_RAW_SIM=1`.** All of Libs/UI is compiled and the builders run on
   `UIHSimSubsystem::GetSimulation()` (never during `TimeSkip`), filling the
   gaps above.
+
+### 5a. Omens, pacing and deaths (UI-02)
+
+- **Omens are the sim's.** `ih::Soul::omens` (each an `OmenState`: index into
+  `RebirthChoiceConfig::omenPool`, and `met`) are dealt at every birth and
+  written in **the Almanac**, a permanent record at the town hall
+  (`Soul::almanac`). The UI never invents or edits them (the old
+  `PushOmen/FulfillOmen` and the engine `OmenInput` are gone). They show in one
+  place, the Notebook's **Omens** tab (`buildOmens`: text, met, and whether
+  the character has read them in the Almanac; the hint always names the
+  Almanac at the town hall). The birth-choice meter (`buildOmenMeter`, HUD
+  and Notebook) is omens met of omens dealt (= `omensPerLife` unless the pool
+  ran short), and "Next time, you choose" comes from
+  `Soul::rebirthChoiceUnlocked`. The toast is built from the sim's own
+  `FactKind::Omen` fact (`HudInput::omenFact`, `buildOmenToast`), never from
+  engine text. On the contract path the subsystem reads the newest Almanac
+  record (`GetRecordsAt(GetTownHall())`) and the omen facts from `OnFact`,
+  through `ih::ui::almanacSigns` / `classifyOmenFact`; a test checks that
+  reading against `Soul::omens` over real runs, so a sim wording change fails
+  a test instead of emptying the tab. Omen facts never reach the ticker or the
+  time-skip headlines.
+- **Birth choice.** `RebirthVM::bChoiceUnlocked` (from `RebirthPlan`, while the
+  afterlife runs), `bHasChoice` (unlocked and at least one candidate),
+  `bChosenByPlayer` (`Soul::lastBirthChosen`). The candidates are the list the
+  sim passes to `PlayerAgent::chooseBirth`; `expectingMothers` is only a
+  preview.
+- **Life length.** `ih::ui::LifeLengthPreset` is now `Brisk / Standard /
+  Unhurried`, mirroring `EIHLifePreset` and the sim's `pacing.presets`. Hours,
+  the reference life and the default preset all come from `SimConfig::pacing`;
+  for a preset `realSecondsPerSimDay` is exactly the sim's
+  `ih::realSecondsPerSimDay(cfg, name)`. `lifePresets(cfg)` /
+  `UIhUISubsystem::GetLifePresets()` feed the new-run screen. The time-speed
+  enum (Paused / Normal / Fast / Ultra) stays the UI's own.
+- **Deaths.** `DeathVM` carries `Person::deathKind`, `killedBy` and the town's
+  year labels. The cause line is `deathCauseText`: "Killed by Kyle Bell",
+  "Car accident, caused by Kyle Bell", "Died in childbirth" as plain, neutral
+  text. A **suicide** is shown as "Died by suicide" and nothing more: the
+  engine's cause text (which may name a method) is never shown, the
+  player's own death fact is rewritten everywhere it appears
+  (`withoutSuicideMethod`: Notebook, headlines, ticker), and the death card
+  shows a short, calm support line (`CareNote`, `CareText`). `bEpilogue` says
+  the town is living out its last years with nobody left to be born as.
+- **Dates** use the town's calendar: "Mar, Year 34" (`World::yearLabel`,
+  `FIHDate::YearLabel`).
 
 Flip it with `const bool bUseRawSim` in `ItsHistoryUI.Build.cs`, or set the
 environment variable `IH_UI_USE_RAW_SIM=1` before building. Wrappers for
@@ -190,12 +270,12 @@ motion follow the [design canvas](https://claude.ai/artifact/HJf9aPYMFVU5Ld8UQ8c
 |---|---|---|---|---|
 | `Layout/WBP_PrimaryLayout` | `UIhPrimaryLayout` | n/a | `GameLayer`, `GameMenuLayer`, `MenuLayer`, `ModalLayer` (CommonActivatableWidgetStack) | |
 | `Screens/WBP_Title` | `UIhTitleScreen` | Menu | `NewRunButton` | `ContinueButton`, `SettingsButton`, `AchievementsButton`, `QuitButton`, `CreatorText` |
-| `Screens/WBP_NewRun` | `UIhNewRunScreen` | Menu | `ShortButton`, `StandardButton`, `LongButton`, `BeginButton` | `LifeLengthText` |
+| `Screens/WBP_NewRun` | `UIhNewRunScreen` | Menu | `BriskButton`, `StandardButton`, `UnhurriedButton`, `BeginButton` | `LifeLengthText` |
 | `Screens/WBP_Hud` | `UIhHudScreen` | Game | | `NameText`, `AgeText`, `DateText`, `TimeText`, `TownText`, `SpeedText`, `ActionsText`, `EchoIndicator`, `PauseButton`, `NormalSpeedButton`, `FastSpeedButton`, `FasterSpeedButton`, `NotebookButton`, `LifeOverviewButton` |
 | `Screens/WBP_Wheel` | `UIhWheelScreen` | GameMenu | `RadialMenu` (UIhRadialMenu) | `TargetNameText`, `RelationText`, `ReasonText`, `ActionsText`, `EchoText` |
 | `Screens/WBP_People` | `UIhPeopleScreen` | GameMenu | | `CountText` |
 | `Screens/WBP_Notebook` | `UIhNotebookScreen` | GameMenu | | `InkTabButton`, `PencilTabButton`, `OmensTabButton`, `InkCountText`, `PencilCountText`, `BirthChoiceText` |
-| `Screens/WBP_Death` | `UIhDeathScreen` | Menu | `ContinueButton` | `NameText`, `YearsText`, `CauseText`, `EpitaphText`, `LedgerText`, `RunEndText` |
+| `Screens/WBP_Death` | `UIhDeathScreen` | Menu | `ContinueButton` | `NameText`, `YearsText`, `CauseText`, `EpitaphText`, `LedgerText`, `RunEndText`, `CareText` |
 | `Screens/WBP_TimeSkip` | `UIhTimeSkipScreen` | Menu | `ContinueButton` | `GapTitleText`, `YearsText`, `PopulationText` |
 | `Screens/WBP_Rebirth` | `UIhRebirthScreen` | Menu | `ContinueButton` | `GapTitleText`, `NameText`, `BirthText`, `ParentsText`, `HouseText` |
 | `Screens/WBP_Achievements` | `UIhAchievementsScreen` | Menu | | `CountText` |
@@ -262,6 +342,12 @@ Colour-safe palettes (deuteranopia, protanopia, tritanopia) keep pencil < ink
   adults, and the wheel drops `Flirt` unless both the player's character and
   the target are `EIHLifeStage::Adult` or older (the contract's `GetVerbsFor`
   offers it from `Adolescent`; Slice/Sim are asked to match).
+- **Deaths in plain words.** How someone died is said neutrally; a suicide
+  is never described beyond the word, and its method never appears in any
+  UI text (tested over the death card, notebook, headlines and every builder
+  string).
+- **Omens live in one place.** Written in the Almanac at the town hall in the
+  world, shown in the Notebook's Omens tab in the UI.
 - **The town is discovered, not listed.** The time-skip shows at most 5
   building changes, 8 people you knew and 3 headlines.
 - **Creator credit** is exactly "Apoth/TP" (`UIHSettings::CreatorCredit`,
@@ -278,8 +364,15 @@ Colour-safe palettes (deuteranopia, protanopia, tritanopia) keep pencil < ink
   `FPackageName::DoesPackageExist`, and that the `ItsHistory` game module can
   be a dependency of `ItsHistoryUI` (it is only needed for
   `AIHPlayerController::ChooseVerb`).
-- Needs (hunger etc.) and omens have no source in the sim or the contract yet:
-  `SetNeeds` and `PushOmen/FulfillOmen` are Blueprint-callable for whoever adds them.
-- Birth choice: `UIhRebirthScreen::ChooseCandidate` reports the pick; nothing
-  can force the chosen birth yet.
+- Needs (hunger etc.) have no source in the sim or the contract yet:
+  `SetNeeds` is Blueprint-callable for whoever adds them.
+- Birth choice: the sim supports it (`PlayerAgent::chooseBirth`), but Slice's
+  agent doesn't forward it to the UI yet; `UIhRebirthScreen::ChooseCandidate`
+  reports the pick for when it does.
+- UI-02 renamed Blueprint-facing things (no assets used them yet):
+  `ShortButton`/`LongButton` → `BriskButton`/`UnhurriedButton`;
+  `FIhOmenVM` is read-only now (`Index`, `OmenId`, `Kind`, `Text`,
+  `bFulfilled`, `bReadInAlmanac`, `Hint`); `OnOmen`/`PlayOmenToast` carry
+  `FIhOmenToastVM`; `GetBirthChoiceCount` → `GetOmenMeter`; the notebook view
+  model's `FulfilledOmens`/`BirthChoiceCount` → `OmenMeter`.
 - Text from the sim is runtime English (`FText::FromString`), not localizable.

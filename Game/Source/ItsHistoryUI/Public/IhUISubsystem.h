@@ -44,7 +44,7 @@ namespace ih
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnHudChanged, const FIhHudVM&, Hud);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FIhOnNotebookChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FIhOnWheelChanged);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnOmen, const FIhOmenVM&, Omen);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnOmen, const FIhOmenToastVM&, Omen);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnAchievementShown, const FIhAchievementVM&, Achievement);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnNews, const FIHFactView&, Fact);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIhOnVerbResult, const FIHVerbOption&, Verb, const FIHVerbResult&, Result);
@@ -101,6 +101,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "It's History|Run")
 	void StartNewRun(EIHLifePreset LifeLength, int32 Seed = 0);
 
+	// The three life-length presets with the sim's hours (SimConfig::pacing):
+	// the running sim's config on the raw path, the shipped defaults otherwise.
+	UFUNCTION(BlueprintPure, Category = "It's History|Run")
+	TArray<FIhLifePresetVM> GetLifePresets() const;
+
 	// --- verbs (performed only through AIHPlayerController::ChooseVerb) -------
 	// The wheel for the current focus (UIHSimSubsystem::GetFocus()).
 	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
@@ -131,18 +136,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "It's History|UI")
 	void SetNearbyPeople(const TArray<int32>& PersonIds);
 
-	// --- omens (this life's rare events; fed by gameplay) ---------------------------
-	UFUNCTION(BlueprintCallable, Category = "It's History|Omens")
-	void PushOmen(const FIhOmenVM& Omen);
-	UFUNCTION(BlueprintCallable, Category = "It's History|Omens")
-	void FulfillOmen(int32 OmenId);
-	// Called automatically at the start of every life.
-	UFUNCTION(BlueprintCallable, Category = "It's History|Omens")
-	void ClearOmens();
+	// --- omens (the sim's: ih::Soul::omens, written in the Almanac at the town hall) ---
+	// Read-only: gameplay never authors omens. Shown in the Notebook's Omens tab.
 	UFUNCTION(BlueprintCallable, Category = "It's History|Omens")
 	void DismissOmenToast();
 	UFUNCTION(BlueprintPure, Category = "It's History|Omens")
-	int32 GetBirthChoiceCount() const;
+	TArray<FIhOmenVM> GetOmens() const { return Omens; }
+	// Omens met of omens dealt, and whether the next birth is the player's choice.
+	UFUNCTION(BlueprintPure, Category = "It's History|Omens")
+	FIhOmenMeterVM GetOmenMeter() const { return OmenMeter; }
 
 	// --- reads ------------------------------------------------------------------------
 	UFUNCTION(BlueprintPure, Category = "It's History|UI")
@@ -261,6 +263,10 @@ private:
 	void AutoPauseForImportantEvent();
 	void HandleAccessibilityChanged();
 	FIhPalette CurrentPalette() const;
+	// Sim text as the UI may show it: the content filter, and no method in a
+	// death fact about a past self who died by suicide (SuicidePastSelves).
+	FText ShownText(const FString& SimText) const;
+	FString ShownString(const FString& SimText) const;
 
 	// Layout, screens and input.
 	void EnsureLayout();
@@ -286,9 +292,18 @@ private:
 	// Engine-owned HUD inputs.
 	float Needs[6] = {1.f, 1.f, 1.f, 1.f, 1.f, 1.f};
 	TArray<int32> NearbyPeople;
+
+	// This life's omens, refreshed from the sim (raw path) or from the Almanac
+	// record and the sim's omen facts (contract path).
+	void RefreshOmens();
+	void ApplyOmenFact(const FIHFactView& Fact);
 	TArray<FIhOmenVM> Omens;
+	FIhOmenMeterVM OmenMeter;
 	bool bOmenToast = false;
-	FIhOmenVM OmenToast;
+	FIhOmenToastVM OmenToast;
+	// Contract path: the sim writes one birth's "dealt" omen facts back to back
+	// (consecutive fact ids); one that doesn't follow the last starts a new list.
+	int32 LastDealtOmenFact = INDEX_NONE;
 
 	// Pause stack for bPausesGame screens.
 	int32 PauseCount = 0;
@@ -302,6 +317,9 @@ private:
 	bool bHudActive = false;
 	bool bLayoutUnavailable = false; // no WBP_PrimaryLayout asset (checked once per run)
 
+	// Full names of this run's past selves who died by suicide (only the
+	// player's character can), so their death facts never show the method.
+	TArray<FString> SuicidePastSelves;
 	TArray<FString> AchievementsAtLifeStart;
 	FIhHudVM LastHud;
 	FIhDeathVM LastDeath;

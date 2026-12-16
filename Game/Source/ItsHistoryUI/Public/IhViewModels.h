@@ -30,7 +30,8 @@ public:
 	void SetbHasOmenToast(bool In) { UE_MVVM_SET_PROPERTY_VALUE(bHasOmenToast, In); }
 	void SetNeeds(const TArray<FIhNeedVM>& In);
 	void SetNearby(const TArray<FIhPersonVM>& In);
-	void SetOmenToast(const FIhOmenVM& In);
+	void SetOmenToast(const FIhOmenToastVM& In);
+	void SetOmens(const FIhOmenMeterVM& In);
 
 	const FIhHudVM& GetLast() const { return Last; }
 
@@ -64,7 +65,10 @@ private:
 	UPROPERTY(BlueprintReadOnly, FieldNotify, Category = "It's History", meta = (AllowPrivateAccess = "true"))
 	TArray<FIhPersonVM> Nearby;
 	UPROPERTY(BlueprintReadOnly, FieldNotify, Category = "It's History", meta = (AllowPrivateAccess = "true"))
-	FIhOmenVM OmenToast;
+	FIhOmenToastVM OmenToast;
+	// The birth-choice meter (omens met of dealt), for a HUD pip row.
+	UPROPERTY(BlueprintReadOnly, FieldNotify, Category = "It's History", meta = (AllowPrivateAccess = "true"))
+	FIhOmenMeterVM Omens;
 
 	FIhHudVM Last;
 };
@@ -80,8 +84,7 @@ public:
 	void SetOmens(const TArray<FIhOmenVM>& In);
 	void SetInkCount(int32 In) { UE_MVVM_SET_PROPERTY_VALUE(InkCount, In); }
 	void SetPencilCount(int32 In) { UE_MVVM_SET_PROPERTY_VALUE(PencilCount, In); }
-	void SetFulfilledOmens(int32 In) { UE_MVVM_SET_PROPERTY_VALUE(FulfilledOmens, In); }
-	void SetBirthChoiceCount(int32 In) { UE_MVVM_SET_PROPERTY_VALUE(BirthChoiceCount, In); }
+	void SetOmenMeter(const FIhOmenMeterVM& In);
 
 	const TArray<FIhNotebookEntryVM>& GetInk() const { return Ink; }
 	const TArray<FIhNotebookEntryVM>& GetPencil() const { return Pencil; }
@@ -99,11 +102,9 @@ private:
 	int32 InkCount = 0;
 	UPROPERTY(BlueprintReadOnly, FieldNotify, Category = "It's History", meta = (AllowPrivateAccess = "true"))
 	int32 PencilCount = 0;
+	// Omens met of omens dealt, and whether the next birth is the player's choice (ih::Soul).
 	UPROPERTY(BlueprintReadOnly, FieldNotify, Category = "It's History", meta = (AllowPrivateAccess = "true"))
-	int32 FulfilledOmens = 0;
-	// How many candidate births the player may choose between next time (< 2: random).
-	UPROPERTY(BlueprintReadOnly, FieldNotify, Category = "It's History", meta = (AllowPrivateAccess = "true"))
-	int32 BirthChoiceCount = 0;
+	FIhOmenMeterVM OmenMeter;
 };
 
 UCLASS(BlueprintType, DisplayName = "It's History People View Model")

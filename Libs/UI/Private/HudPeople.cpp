@@ -23,6 +23,15 @@ float hudClamp01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
 
 } // namespace
 
+OmenToastVM buildOmenToast(const World& w, SoulId soul, FactId fact) {
+  OmenToastVM t;
+  if (fact < 0 || fact >= FactId(w.facts.size())) return t;
+  const Fact& f = w.fact(fact);
+  // Only this soul's omen facts: a toast never comes from engine text.
+  if (f.kind != FactKind::Omen || f.causedBySoul != soul) return t;
+  return omenToastFromText(fact, f.text);
+}
+
 HudVM buildHud(const World& w, SoulId soul, const HudInput& in) {
   HudVM vm;
   vm.townName = safeText(in.townName);
@@ -45,14 +54,10 @@ HudVM buildHud(const World& w, SoulId soul, const HudInput& in) {
     vm.anyNeedCritical = vm.anyNeedCritical || n.critical;
     vm.needs.push_back(n);
   }
-  if (in.hasPendingOmen) {
-    vm.hasOmenToast = true;
-    vm.omenToast.id = in.pendingOmen.id;
-    vm.omenToast.kind = in.pendingOmen.kind;
-    vm.omenToast.kindLabel = toString(in.pendingOmen.kind);
-    vm.omenToast.text = safeText(in.pendingOmen.text);
-    vm.omenToast.fulfilled = in.pendingOmen.fulfilled;
-  }
+  vm.yearLabel = w.yearLabel();
+  vm.omens = buildOmenMeter(w, soul);
+  vm.omenToast = buildOmenToast(w, soul, in.omenFact);
+  vm.hasOmenToast = vm.omenToast.news != OmenNews::None;
 
   const PersonId me = detail::currentSelf(w, soul);
   if (me == kNone) return vm;
