@@ -6,8 +6,9 @@
     "decks are keyed by the ladders[].workplace names in gameplay.json (the sim's workplace names). School cards carry stage child or adolescent.",
     "performance is added to the season's work or school performance (Career beat). Keep it within -0.06..0.08; the stance does the heavy lifting.",
     "moodlet is a gameplay.json moodlets id, or empty. result is shown after the choice.",
-    "minLevel (1-5) holds a card until the player reaches that career level. pastLife cards only deal in a soul's second life or later.",
-    "Milestone text: {first} is the player; {other_first} is the other person on the milestone's fact; {child} the newborn; {job} the workplace. Pick a variant with Gameplay's seeded rng."
+    "minLevel and maxLevel (1-5, both optional) deal a card only between those career levels, so a card never asks a Dishwasher to run the floor or a Foreman to wait for the foreman. pastLife cards only deal in a soul's second life or later.",
+    "Milestone text is second person. {other_first} is the other person on the milestone's fact (Friendship, Bond, Wedding); {child} is the newborn (Birth facts where the player is a parent).",
+    "darePlaces: name is the place's display name; labelOverride, where present, replaces the gameplay.json dare label (Marrow Falls has no railway). Pick variants with Gameplay's seeded rng."
   ],
   "decks": [
     {
@@ -22,7 +23,7 @@
               "label": "Spell it slowly",
               "performance": 0.04,
               "moodlet": "proud",
-              "result": "One C, two S's. Mrs. Kettle nods like you've done her a personal favour."
+              "result": "One C, two S's. Mrs. Kettle nods like you've done her a personal favor."
             },
             {
               "label": "Spell it fast and hope",
@@ -53,7 +54,7 @@
               "label": "Keep your sandwich",
               "performance": 0.01,
               "moodlet": "",
-              "result": "Your mother made it. It tastes like being sensible."
+              "result": "Somebody at home made it. It tastes like being sensible."
             },
             {
               "label": "Offer half and half",
@@ -140,7 +141,7 @@
         },
         {
           "id": "sch_old_desk",
-          "text": "Somebody carved {first} into this desk a long time ago. The handwriting is yours.",
+          "text": "The initials carved into this desk are in your handwriting. They aren't your initials.",
           "stage": "child",
           "pastLife": true,
           "choices": [
@@ -171,7 +172,7 @@
             },
             { "label": "Guess with conviction", "performance": 0.0, "moodlet": "", "result": "Some of the conviction pays off." },
             {
-              "label": "Glance at your neighbour's paper",
+              "label": "Glance at your neighbor's paper",
               "performance": 0.05,
               "moodlet": "embarrassed",
               "result": "Good grade. Bad feeling. They got two wrong and so did you."
@@ -262,7 +263,7 @@
               "label": "Go with them",
               "performance": -0.05,
               "moodlet": "thrilled",
-              "result": "The water is loud and the afternoon is gold. Your mother finds out by dinner."
+              "result": "The water is loud and the afternoon is gold. Home finds out by dinner."
             },
             {
               "label": "Stay",
@@ -301,6 +302,7 @@
         {
           "id": "farm_calving",
           "text": "A cow is calving in the cold and the vet is an hour out.",
+          "maxLevel": 3,
           "choices": [
             {
               "label": "Pull the calf yourself",
@@ -336,7 +338,7 @@
               "label": "Watch it come in",
               "performance": 0.0,
               "moodlet": "uncanny",
-              "result": "Something old in you knows exactly how long you have. You make it inside with seconds to spare."
+              "result": "Something in you knows exactly how long you have. You make it inside with seconds to spare."
             }
           ]
         },
@@ -398,8 +400,9 @@
         },
         {
           "id": "farm_partner_offer",
-          "text": "Old Hollow wants to talk about the future of the place over coffee.",
+          "text": "Old Man Marsh wants to talk about the future of the place over coffee.",
           "minLevel": 4,
+          "maxLevel": 4,
           "choices": [
             {
               "label": "Listen",
@@ -423,6 +426,7 @@
         {
           "id": "mill_jam",
           "text": "The saw's jammed and the line backs up all the way to the yard.",
+          "maxLevel": 3,
           "choices": [
             {
               "label": "Clear it properly: lock out, then reach",
@@ -473,6 +477,7 @@
         {
           "id": "mill_union",
           "text": "There's talk at lunch about asking for hazard pay.",
+          "maxLevel": 4,
           "choices": [
             {
               "label": "Sign the letter",
@@ -633,7 +638,7 @@
               "label": "Run it like a general",
               "performance": 0.07,
               "moodlet": "",
-              "result": "Forty plates, zero mistakes, and a pastor's tip that's mostly a pamphlet."
+              "result": "Forty plates, zero mistakes, and the reverend's tip that's mostly a pamphlet."
             },
             {
               "label": "Keep your head down and survive",
@@ -652,6 +657,7 @@
         {
           "id": "diner_regular_booth",
           "text": "Someone is sitting in the booth that's been the same family's for thirty years.",
+          "minLevel": 2,
           "choices": [
             {
               "label": "Gently explain",
@@ -670,6 +676,8 @@
         {
           "id": "diner_pie",
           "text": "There's one slice of cherry pie left and two people ordered it.",
+          "minLevel": 2,
+          "maxLevel": 4,
           "choices": [
             {
               "label": "First come, first served",
@@ -688,6 +696,7 @@
         {
           "id": "diner_spill",
           "text": "A full pot of coffee, a slippery floor, and the mayor walking in.",
+          "minLevel": 2,
           "choices": [
             {
               "label": "Save the coffee",
@@ -707,6 +716,7 @@
           "id": "diner_menu",
           "text": "The manager wants a new special. 'Something people talk about.'",
           "minLevel": 3,
+          "maxLevel": 4,
           "choices": [
             {
               "label": "Your grandmother's recipe",
@@ -726,18 +736,57 @@
           "id": "diner_knows_order",
           "text": "An old woman orders, and you've brought her plate before she finishes. You knew. You don't know how.",
           "pastLife": true,
+          "minLevel": 2,
           "choices": [
             {
               "label": "Play it cool",
               "performance": 0.02,
               "moodlet": "uncanny",
-              "result": "'Just like Walt used to,' she says, and pats your hand."
+              "result": "'Just the way you always brought it,' she says. You've never served her before."
             },
             {
               "label": "Say it was a lucky guess",
               "performance": 0.0,
               "moodlet": "",
               "result": "She doesn't believe you. She tips like she believes you."
+            }
+          ]
+        },
+        {
+          "id": "diner_dish_pile",
+          "text": "The dish pit after the Friday fish fry. Plates up to your chin.",
+          "maxLevel": 1,
+          "choices": [
+            {
+              "label": "Work in order: glasses, plates, pans",
+              "performance": 0.05,
+              "moodlet": "",
+              "result": "The cook stops yelling, which is how he says thank you."
+            },
+            {
+              "label": "Soak everything and hope",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "The pans win. The pans always win."
+            }
+          ]
+        },
+        {
+          "id": "diner_dish_radio",
+          "text": "The kitchen radio only gets one station, and it's polka.",
+          "maxLevel": 1,
+          "choices": [
+            {
+              "label": "Learn to love it",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "By closing you're humming along. The line cook is horrified."
+            },
+            {
+              "label": "Fiddle with the antenna",
+              "performance": 0.0,
+              "moodlet": "thrilled",
+              "result": "For one glorious minute, rock and roll. Then polka, louder."
             }
           ]
         }
@@ -749,6 +798,7 @@
         {
           "id": "clinic_waiting_room",
           "text": "The waiting room is full and someone with a sprained wrist is shouting about it.",
+          "minLevel": 2,
           "choices": [
             {
               "label": "Triage like you mean it",
@@ -806,6 +856,7 @@
           "id": "clinic_bad_news",
           "text": "You have to tell a family the scan isn't good.",
           "minLevel": 2,
+          "maxLevel": 3,
           "choices": [
             {
               "label": "Sit down and tell them plainly",
@@ -839,6 +890,25 @@
               "result": "They cut Saturday mornings. Saturday mornings were when the farmers came."
             }
           ]
+        },
+        {
+          "id": "clinic_orderly_gurney",
+          "text": "The only working gurney has a wheel that pulls left. Hard.",
+          "maxLevel": 1,
+          "choices": [
+            {
+              "label": "Learn its ways",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "By week's end you can steer it round two corners with a patient on it."
+            },
+            {
+              "label": "Report it again",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "The county says a new wheel is on order. The county said that last year."
+            }
+          ]
         }
       ]
     },
@@ -848,6 +918,7 @@
         {
           "id": "paper_scoop",
           "text": "You hear the council is selling the old schoolhouse. Nobody else has it yet.",
+          "minLevel": 2,
           "choices": [
             {
               "label": "Confirm it first",
@@ -866,12 +937,13 @@
         {
           "id": "paper_obituary",
           "text": "Writing an obituary for someone who had no family left to call.",
+          "minLevel": 2,
           "choices": [
             {
               "label": "Ask around town",
               "performance": 0.04,
               "moodlet": "",
-              "result": "The diner, the Co-op bench, the priest. By evening you could fill two columns."
+              "result": "The diner, the Co-op bench, the reverend. By evening you could fill two columns."
             },
             {
               "label": "Write the facts",
@@ -884,6 +956,7 @@
         {
           "id": "paper_typo",
           "text": "This morning's headline: 'MAYOR PLEDGES TO FIX TOWN'S PUBLIC WORMS'.",
+          "minLevel": 2,
           "choices": [
             {
               "label": "Run a correction",
@@ -934,6 +1007,69 @@
               "performance": 0.02,
               "moodlet": "",
               "result": "He's grateful. You're less sure about yourself."
+            }
+          ]
+        },
+        {
+          "id": "paper_route_dog",
+          "text": "The dog at 2 Church Lane waits for you every morning. It is not waiting to say hello.",
+          "maxLevel": 1,
+          "choices": [
+            {
+              "label": "Throw the paper from the street",
+              "performance": 0.02,
+              "moodlet": "",
+              "result": "It lands in the hedge. The subscriber calls the office. The dog looks pleased."
+            },
+            {
+              "label": "Make friends with a biscuit",
+              "performance": 0.04,
+              "moodlet": "proud",
+              "result": "By Friday it walks you to the gate. By spring it follows you the whole route."
+            },
+            {
+              "label": "Skip the house",
+              "performance": -0.04,
+              "moodlet": "",
+              "result": "Mrs. Thorne would like a word with the editor. She has many words."
+            }
+          ]
+        },
+        {
+          "id": "paper_route_rain",
+          "text": "Rain, sideways. Two hundred papers and one plastic bag.",
+          "maxLevel": 1,
+          "choices": [
+            {
+              "label": "Bag the ones on the bluff first",
+              "performance": 0.04,
+              "moodlet": "",
+              "result": "The bluff stays dry. The Flats get soup. The Flats are used to it."
+            },
+            {
+              "label": "Ride faster",
+              "performance": 0.01,
+              "moodlet": "thrilled",
+              "result": "You're done by six-fifteen and wetter than the river."
+            }
+          ]
+        },
+        {
+          "id": "paper_route_collect",
+          "text": "Collection day. The man at the end of River Street says he paid last month. He did not.",
+          "maxLevel": 1,
+          "choices": [
+            {
+              "label": "Show him the book",
+              "performance": 0.03,
+              "moodlet": "",
+              "result": "He pays, grumbling, and tips a quarter out of spite."
+            },
+            {
+              "label": "Let it go this once",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "He says you're a good kid. You're out four dollars and change."
             }
           ]
         }
@@ -987,6 +1123,7 @@
         {
           "id": "shop_upsell",
           "text": "The foreman wants you to 'find' something extra on every oil change this week.",
+          "maxLevel": 3,
           "choices": [
             {
               "label": "Only find what's really there",
@@ -1046,15 +1183,12 @@
   "milestones": [
     {
       "id": "first_word",
-      "text": [
-        "{first} says a first word. It is 'no', and it is very clear.",
-        "{first}'s first word is the dog's name. The dog takes this seriously."
-      ]
+      "text": ["A first word. It's 'no', and it is very clear.", "A first word: 'more'. Nobody in the house is surprised."]
     },
     {
       "id": "first_steps",
       "text": [
-        "{first} takes three steps toward the kitchen and sits down hard, astonished at what legs can do.",
+        "Three steps toward the kitchen, then down hard, astonished at what legs can do.",
         "First steps, straight into the coffee table. A great walker, a poor navigator."
       ]
     },
@@ -1062,28 +1196,28 @@
       "id": "first_school_day",
       "text": [
         "The first morning at Marrow Falls Consolidated. The building is huge, and so is the lunchbox.",
-        "{first} walks through the school doors without looking back. Somebody at the gate cries a little."
+        "You walk through the school doors without looking back. Somebody at the gate cries a little."
       ]
     },
     {
       "id": "coming_of_age",
       "text": [
         "Eighteen. Nobody hands you anything. You just walk out the door, and it's yours.",
-        "{first} is an adult now, officially, which mostly means the forms are longer."
+        "You're an adult now, officially, which mostly means the forms are longer."
       ]
     },
     {
       "id": "retirement",
       "text": [
-        "Last day at work. They give you a cake with your name spelled almost right.",
-        "{first} hangs up the work clothes. The mornings are suddenly very long and very quiet."
+        "Sixty-five. The town starts calling you 'sir' or 'ma'am' and meaning it.",
+        "Sixty-five. The mornings are suddenly very long and very much your own."
       ]
     },
     {
       "id": "first_friend",
       "text": [
         "A first real friend: someone who'd notice if you weren't there.",
-        "{first} and {other_first}: the kind of friends who don't need to say anything on the walk home."
+        "You and {other_first}: the kind of friends who don't need to say anything on the walk home."
       ]
     },
     {
@@ -1097,14 +1231,14 @@
       "id": "wedding",
       "text": [
         "St. Agnes, a borrowed suit, a dress with a story, and a reception at the Undertow that ends with the fire department.",
-        "{first} and {other_first} are married. The photographer uses the Falls as a backdrop, like everyone."
+        "You and {other_first} are married. The photographer uses the Falls as a backdrop, like everyone."
       ]
     },
     {
       "id": "child_born",
       "text": [
-        "{child} is here. Small, loud, and suddenly the centre of everything.",
-        "A baby at the Falls Family Clinic, and {first} holding {child} like something that might break, or bite."
+        "{child} is here. Small, loud, and suddenly the center of everything.",
+        "A baby at the Falls Family Clinic, and you holding {child} like something that might break, or bite."
       ]
     },
     {
@@ -1118,20 +1252,20 @@
       "id": "graduated",
       "text": [
         "Diploma in hand. The gym smells like floor wax and the future.",
-        "{first} crosses the stage. Somebody's uncle whistles through his fingers."
+        "You cross the stage. Somebody's uncle whistles through his fingers."
       ]
     },
     {
       "id": "first_job",
       "text": [
-        "First day at {job}. Someone shows you where the coffee is. That's the training.",
-        "{first} has a job. The first paycheck is spent before the ink dries."
+        "First day at work. Someone shows you where the coffee is. That's the training.",
+        "A job. The first paycheck is spent before the ink dries."
       ]
     },
     {
       "id": "promoted",
       "text": [
-        "A new title at {job}, a slightly better chair, and the same parking spot.",
+        "Promoted: a new title, a slightly better chair, and the same parking spot.",
         "Promoted. Your name on a door, or at least on a list by the door."
       ]
     },
@@ -1146,7 +1280,7 @@
       "id": "deathbed",
       "text": [
         "The last day. The light through the window is the same as it always was.",
-        "{first} lies still and listens to the town going on, the way it always will."
+        "You lie still and listen to the town going on, the way it always will."
       ]
     }
   ],
@@ -1167,7 +1301,12 @@
   ],
   "darePlaces": [
     { "place": "creek", "name": "Hollow Creek at the wide bend", "landmark": "farm_coop" },
-    { "place": "mill_hill", "name": "Mill Road hill", "landmark": "sawmill" },
+    {
+      "place": "mill_hill",
+      "name": "The top of Church Lane",
+      "landmark": "st_agnes",
+      "labelOverride": "Ride a cart down Church Lane"
+    },
     { "place": "water_tower", "name": "The Water Tower", "landmark": "water_tower" },
     { "place": "quarry", "name": "Quarry Lake", "landmark": "quarry_lake" },
     {
