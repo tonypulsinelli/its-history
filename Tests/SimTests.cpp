@@ -3755,8 +3755,16 @@ TEST_CASE(the_player_can_ask_for_work_and_gets_first_look_at_openings) {
   CHECK(farm != kNone && clinic != kNone);
   if (farm == kNone || clinic == kNone) return;
   while (api.actionsLeft() == 0) f.sim.stepDay();
+  const int start = api.actionsLeft();
   CHECK(!api.applyForJob(clinic)); // not schooled enough
   CHECK(!api.applyForJob(BuildingId(-1)));
+  w.building(farm).open = false;
+  CHECK(!api.applyForJob(farm)); // closed
+  w.building(farm).open = true;
+  f.makeAdult(Sex::Male, 70);
+  CHECK(!api.applyForJob(farm)); // past retirement age
+  f.makeAdult(Sex::Male, 30);
+  CHECK(api.actionsLeft() == start); // refusals cost nothing
   // Fill the farm with steady workers, then make one of them poor at it.
   const int slots = w.cfg.town.workplaces[size_t(w.building(farm).workplaceDef)].jobSlots;
   int taken = 0;
@@ -3788,7 +3796,8 @@ TEST_CASE(the_player_can_ask_for_work_and_gets_first_look_at_openings) {
   w.person(weakest).workPerformance = 0.1;
   const int before = api.actionsLeft();
   CHECK(api.applyForJob(farm));
-  CHECK(f.me().workplace == farm && api.careerLevel() == 1);
+  CHECK(f.me().workplace == farm && api.careerLevel() == 1 && f.me().careerWorkplace == farm);
+  CHECK(w.person(weakest).careerLevel == 0 && w.person(weakest).careerWorkplace == kNone);
   CHECK(w.person(weakest).workplace == kNone && w.person(weakest).laidOffOn == w.today);
   CHECK(api.actionsLeft() == before - 1);
   CHECK(!api.applyForJob(farm)); // already works there
@@ -3807,7 +3816,7 @@ TEST_CASE(the_yearly_job_market_seats_the_player_first) {
   f.makeAdult(Sex::Female, 25);
   f.me().workplace = kNone;
   f.me().education = 0.0;
-  // Free exactly one no-schooling slot and add rivals with better grades.
+  // Free exactly one no-schooling slot; unemployed townsfolk with better grades compete for it.
   BuildingId diner = kNone;
   for (const auto& b : w.buildings)
     if (b.kind == BuildingKind::Workplace && b.name == "Diner") diner = b.id;

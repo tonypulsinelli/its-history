@@ -529,6 +529,7 @@ bool applyForJob(World& w, PersonId pid, BuildingId at) {
   for (PersonId id : w.living) {
     const Person& o = w.person(id);
     if (o.workplace != at || id == pid) continue;
+    if (o.ageYears(w.today) >= pc.retireAge) continue; // retiring at the year's market: not a slot
     ++taken;
     const double perf = performanceOf(w, o);
     if (perf < weakestPerf) {
@@ -540,6 +541,8 @@ bool applyForJob(World& w, PersonId pid, BuildingId at) {
     if (weakest == kNone || performanceOf(w, me) <= weakestPerf) return false;
     Person& out = w.person(weakest);
     out.workplace = kNone;
+    out.careerLevel = 0;
+    out.careerWorkplace = kNone;
     out.laidOffOn = w.today;
     const FactId lf = w.addFact(FactKind::Town, 0.2, w.nameOf(weakest) + " lost a place at " + b.name, {weakest});
     w.witness(lf);
