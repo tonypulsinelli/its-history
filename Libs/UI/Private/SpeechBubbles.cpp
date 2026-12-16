@@ -14,31 +14,49 @@ unsigned char at(const std::string& s, size_t i) {
   return i < s.size() ? static_cast<unsigned char>(s[i]) : 0;
 }
 
-// Bytes of the whitespace character starting at i (ASCII and the Unicode
-// spaces a text renderer draws as a gap), or 0.
-size_t whitespaceLength(const std::string& s, size_t i) {
+// Decodes the UTF-8 character at i. Returns its byte length (0 for a broken
+// or cut-off sequence, which is then kept as a plain byte).
+size_t decode(const std::string& s, size_t i, unsigned& cp) {
   const unsigned char c = at(s, i);
-  if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f') return 1;
-  if (c == 0xC2 && (at(s, i + 1) == 0xA0 || at(s, i + 1) == 0x85)) return 2; // no-break space, NEL
-  if (c == 0xE1 && at(s, i + 1) == 0x9A && at(s, i + 2) == 0x80) return 3;   // ogham space
-  if (c == 0xE2 && at(s, i + 1) == 0x80) {
-    const unsigned char d = at(s, i + 2);
-    if ((d >= 0x80 && d <= 0x8A) || d == 0xA8 || d == 0xA9 || d == 0xAF) return 3; // U+2000-200A, 2028, 2029, 202F
+  size_t n = 0;
+  if (c < 0x80) {
+    cp = c;
+    return 1;
+  } else if ((c & 0xE0) == 0xC0) {
+    n = 2;
+    cp = c & 0x1Fu;
+  } else if ((c & 0xF0) == 0xE0) {
+    n = 3;
+    cp = c & 0x0Fu;
+  } else if ((c & 0xF8) == 0xF0) {
+    n = 4;
+    cp = c & 0x07u;
+  } else {
+    return 0;
   }
-  if (c == 0xE2 && at(s, i + 1) == 0x81 && at(s, i + 2) == 0x9F) return 3; // U+205F
-  if (c == 0xE3 && at(s, i + 1) == 0x80 && at(s, i + 2) == 0x80) return 3; // U+3000
-  return 0;
+  for (size_t k = 1; k < n; ++k) {
+    const unsigned char d = at(s, i + k);
+    if ((d & 0xC0) != 0x80) return 0;
+    cp = (cp << 6) | (d & 0x3Fu);
+  }
+  return n;
 }
 
-// Bytes of an invisible character at i (zero-width space/joiners, word
-// joiner, BOM, soft hyphen), or 0. These could split a word without a gap.
-size_t invisibleLength(const std::string& s, size_t i) {
-  const unsigned char c = at(s, i);
-  if (c == 0xC2 && at(s, i + 1) == 0xAD) return 2; // soft hyphen
-  if (c == 0xE2 && at(s, i + 1) == 0x80 && at(s, i + 2) >= 0x8B && at(s, i + 2) <= 0x8D) return 3; // U+200B-200D
-  if (c == 0xE2 && at(s, i + 1) == 0x81 && at(s, i + 2) == 0xA0) return 3; // U+2060
-  if (c == 0xEF && at(s, i + 1) == 0xBB && at(s, i + 2) == 0xBF) return 3; // U+FEFF
-  return 0;
+// Characters a renderer shows as a gap (or a blank glyph).
+bool isGap(unsigned cp) {
+  return cp == 0x09 || cp == 0x0A || cp == 0x0B || cp == 0x0C || cp == 0x0D || cp == 0x20 || cp == 0x85 ||
+         cp == 0xA0 || cp == 0x1680 || (cp >= 0x2000 && cp <= 0x200A) || cp == 0x2028 || cp == 0x2029 ||
+         cp == 0x202F || cp == 0x205F || cp == 0x2800 || cp == 0x3000 || cp == 0x3164 || cp == 0xFFA0;
+}
+
+// Characters that draw nothing (Unicode "default ignorable", controls, NUL),
+// which could otherwise split a word without a visible gap.
+bool isInvisible(unsigned cp) {
+  return cp < 0x20 || cp == 0x7F || (cp >= 0x80 && cp <= 0x9F) || cp == 0xAD || cp == 0x34F || cp == 0x61C ||
+         (cp >= 0x115F && cp <= 0x1160) || (cp >= 0x17B4 && cp <= 0x17B5) || (cp >= 0x180B && cp <= 0x180F) ||
+         (cp >= 0x200B && cp <= 0x200F) || (cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2060 && cp <= 0x206F) ||
+         (cp >= 0xFE00 && cp <= 0xFE0F) || cp == 0xFEFF || (cp >= 0xFFF0 && cp <= 0xFFF8) ||
+         (cp >= 0x1BCA0 && cp <= 0x1BCA3) || (cp >= 0x1D173 && cp <= 0x1D17A) || (cp >= 0xE0000 && cp <= 0xE0FFF);
 }
 
 } // namespace
@@ -51,21 +69,23 @@ std::string bubbleText(const std::string& line, size_t maxChars) {
   collapsed.reserve(line.size());
   bool space = false;
   for (size_t i = 0; i < line.size();) {
-    size_t n = invisibleLength(line, i);
-    if (n > 0) { // zero-width joiners and soft hyphens: dropped
-      i += n;
+    unsigned cp = 0;
+    const size_t n = decode(line, i, cp);
+    if (n == 0) { // broken byte: kept as is (never forms a word with ASCII)
+      if (space) collapsed += ' ';
+      space = false;
+      collapsed += line[i];
+      ++i;
       continue;
     }
-    n = whitespaceLength(line, i);
-    if (n > 0) {
+    if (isGap(cp)) {
       space = !collapsed.empty();
-      i += n;
-      continue;
-    }
-    if (space) collapsed += ' ';
-    space = false;
-    collapsed += line[i];
-    ++i;
+    } else if (!isInvisible(cp)) {
+      if (space) collapsed += ' ';
+      space = false;
+      collapsed.append(line, i, n);
+    } // invisible characters: dropped
+    i += n;
   }
   std::string out = safeText(collapsed);
   if (maxChars < 8) maxChars = 8;

@@ -1,4 +1,5 @@
 // Tests for townsfolk speech bubbles (Libs/UI SpeechBubbles.cpp, card UI-15).
+#include <string>
 #include "ItsHistoryUI/ContentSafety.h"
 #include "ItsHistoryUI/SpeechBubbles.h"
 #include "TestFramework.h"
@@ -66,11 +67,21 @@ TEST_CASE(ui_speech_text_is_trimmed_safe_and_whole_words) {
   CHECK(bubbleText("They made\nlove all night.", 110) == safeText("They made love all night."));
   CHECK(bubbleText("They made  love.", 110) == safeText("They made love."));
   CHECK(bubbleText("They made  love.", 110) != "They made love.");
-  CHECK(bubbleText("They made\xC2\xA0love.", 110) == safeText("They made love."));   // no-break space
-  CHECK(bubbleText("They made\vlove.", 110) == safeText("They made love."));
-  CHECK(bubbleText("They made\xE2\x80\x89love.", 110) == safeText("They made love.")); // thin space
-  CHECK(bubbleText("They made l\xE2\x80\x8Bove.", 110) == safeText("They made love.")); // zero-width space
-  CHECK(bubbleText("They made l\xC2\xADove.", 110) == safeText("They made love."));     // soft hyphen
+  // Every gap a renderer draws as a space collapses to one, and every
+  // invisible character is dropped, before the safety pass.
+  const char* const gaps[] = {"\t", "\n", "\r", "\v", "\f", "\xC2\x85", "\xC2\xA0", "\xE1\x9A\x80",
+                              "\xE2\x80\x80", "\xE2\x80\x89", "\xE2\x80\x8A", "\xE2\x80\xA8", "\xE2\x80\xA9",
+                              "\xE2\x80\xAF", "\xE2\x81\x9F", "\xE2\xA0\x80", "\xE3\x80\x80", "\xE3\x85\xA4"};
+  for (const char* g : gaps) CHECK(bubbleText(std::string("They made") + g + "love.", 110) == safeText("They made love."));
+  const char* const invisible[] = {"\xC2\xAD", "\xCD\x8F", "\xE1\xA0\x8E", "\xE2\x80\x8B", "\xE2\x80\x8C",
+                                   "\xE2\x80\x8D", "\xE2\x80\x8E", "\xE2\x80\xAE", "\xE2\x81\xA0", "\xE2\x81\xA2",
+                                   "\xEF\xB8\x8F", "\xEF\xBB\xBF", "\xF3\xA0\x80\xA0", "\x01"};
+  for (const char* z : invisible) CHECK(bubbleText(std::string("They made l") + z + "ove.", 110) == safeText("They made love."));
+  CHECK(bubbleText(std::string("They made l") + '\0' + "ove.", 110) == safeText("They made love."));
+  // Ordinary accents and emoji survive; a cut-off sequence at the end is kept, never read past.
+  CHECK(bubbleText("Caf\xC3\xA9 \xF0\x9F\x99\x82", 110) == "Caf\xC3\xA9 \xF0\x9F\x99\x82");
+  CHECK(bubbleText("hello\xE2\x80", 110) == "hello\xE2\x80");
+  CHECK(bubbleText("hello\xE2", 110) == "hello\xE2");
   // A cut that makes a blocked phrase out of a longer word is caught too.
   CHECK(safeText("made love...") != "made love...");
   CHECK(bubbleText("made lovelyyyyyy", 12) == safeText("made love..."));

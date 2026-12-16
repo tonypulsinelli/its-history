@@ -28,13 +28,14 @@ struct SpeechBubbleRules {
   int maxBubbles = 4;
   double fadeFromCm = 1500; // full strength nearer than this
   double hideFromCm = 3000; // none beyond this
-  size_t maxChars = 110;    // longer lines end in "..." at a word boundary
+  size_t maxChars = 110;    // bytes of UTF-8; longer lines end in "..." (at a space when one is past halfway)
 };
 
 // Off-screen, empty or too-far lines are dropped; lines to the player first,
 // then nearest; at most maxBubbles; ties by person id (stable).
 std::vector<SpeechBubbleVM> pickSpeechBubbles(const std::vector<SpeechInput>& in, const SpeechBubbleRules& rules);
-// safeText, whitespace collapsed, trimmed to maxChars at a word boundary.
+// Gaps collapsed and invisible characters dropped, then safeText, then trimmed
+// to maxChars bytes (never inside a character) and checked by safeText again.
 std::string bubbleText(const std::string& line, size_t maxChars);
 
 } // namespace ui
