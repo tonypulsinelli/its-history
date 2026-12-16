@@ -97,7 +97,10 @@ std::string bubbleText(const std::string& line, size_t maxChars) {
   if (space_at != std::string::npos && space_at > maxChars / 2) cut = space_at;
   out.resize(cut);
   while (!out.empty() && (out.back() == ' ' || out.back() == ',' || out.back() == '.')) out.pop_back();
-  return safeText(out + "...");
+  // safeText may swap in its own (longer) wording: a bubble that won't fit is not shown (QA fuzz).
+  std::string trimmed = safeText(out + "...");
+  if (trimmed.size() > maxChars) trimmed.clear();
+  return trimmed;
 }
 
 std::vector<SpeechBubbleVM> pickSpeechBubbles(const std::vector<SpeechInput>& in, const SpeechBubbleRules& rules) {
@@ -107,7 +110,8 @@ std::vector<SpeechBubbleVM> pickSpeechBubbles(const std::vector<SpeechInput>& in
   };
   std::vector<Kept> keep;
   for (const SpeechInput& s : in) {
-    if (!s.onScreen || s.personId < 0 || s.distanceCm > rules.hideFromCm) continue;
+    // Written so a NaN distance is dropped too (QA fuzz).
+    if (!s.onScreen || s.personId < 0 || !(s.distanceCm <= rules.hideFromCm)) continue;
     std::string text = bubbleText(s.line, rules.maxChars);
     if (text.empty()) continue;
     keep.push_back(Kept{&s, std::move(text)});
@@ -133,9 +137,15 @@ std::vector<SpeechBubbleVM> pickSpeechBubbles(const std::vector<SpeechInput>& in
       const double t = (s->distanceCm - rules.fadeFromCm) / (rules.hideFromCm - rules.fadeFromCm);
       v.alpha = float(1.0 - 0.65 * t); // never fainter than 35% while shown
     }
+    v.quiet = s->quiet;
+    if (v.quiet) v.alpha *= rules.quietAlpha;
     out.push_back(v);
   }
   return out;
+}
+
+bool isQuietTopic(const std::string& topic) {
+  return topic == "Condole" || topic == "Remember" || topic == "Farewell";
 }
 
 } // namespace ui
