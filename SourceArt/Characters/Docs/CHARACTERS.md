@@ -194,8 +194,10 @@ All of them need the engine's **MetaHuman Character** plugin enabled in the proj
    palette. Matching by keyword keeps working if Epic renames an item. Headwear and props are
    studio-built later. The probe (UE 5.8.4, 16 Dec) confirmed the plugin, the factory, the
    slots and the body ranges, and the first cast run built all 14 people. **UE 5.8.4 ships one
-   built-in outfit** (shirt and shorts), so until we add free, shippable outfits everyone wears
-   it in our palette. Grooms are plentiful (38 hair, 18 brows, 16 beards, 16 moustaches) and are
+   built-in outfit** (shirt and shorts). Variety comes from Epic's free "MHC Web App to
+   Parametric Clothing Set" on Fab, imported under `/Game`: each of a person's garments gets its
+   own wardrobe item, layered in the `Outfits` slot and tinted with that garment's palette colour.
+   Items named for one sex go only to that sex. The default garment is the fallback. Grooms are plentiful (38 hair, 18 brows, 16 beards, 16 moustaches) and are
    picked conventionally by sex, curl family and age. Built-in items cover teen and adult shapes; child garments follow the
    body's joints, which is fine for the proof but real child garments are studio work.
 4. Proof shots come from the game (`-ihcastproof`), once Slice registers the built MetaHuman

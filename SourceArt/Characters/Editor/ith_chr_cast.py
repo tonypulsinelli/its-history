@@ -8,9 +8,11 @@ a game by Apoth/TP).
 For each cast entry, in /Game/ItsHistory/Characters/MetaHumans/Cast/<MHC_ITH_Name_Age>:
   1. creates the asset (MetaHumanCharacterFactoryNew). An earlier copy is
      rebuilt only if it carries our metadata tag; anything else is left alone.
-  2. opens it for editing and picks wardrobe items: one outfit ("Outfits" slot, keyword match on our
-     garments) and grooms (Hair by curl family, Eyebrows, Eyelashes, Beard for
-     bearded men) from /MetaHumanCharacter/Optional.
+  2. opens it for editing and picks wardrobe items: one item per garment, layered
+     in the "Outfits" slot (keyword match on our garments, from the engine's
+     Optional content and anything imported under /Game, such as Epic's free
+     Fab clothing set; the default garment if nothing matches), and grooms
+     (Hair by curl family, Eyebrows, Eyelashes, Beard for bearded men).
   3. body: height, chest, waist, hip, sex and fat from Libs/Characters (teens, adults);
      babies, toddlers and children get the smallest body (135 cm in 5.8.4)
      with their girth shares; child proportions come at runtime from
@@ -61,7 +63,11 @@ def wardrobe_items_under(path):
 
 
 def find_items(sets):
-    outfits = wardrobe_items_under(sets["outfitRoot"])
+    outfits = []
+    for root in sets["outfitRoots"]:
+        outfits += wardrobe_items_under(root)
+    outfits = sorted({o for o in outfits if not any(o.startswith(x) for x in sets["outfitExclude"])
+                      and not o.startswith(sets["grooms"]["root"])})
     grooms = {slot: wardrobe_items_under(sets["grooms"]["root"] + "/" + folder)
               for slot, folder in sorted(sets["grooms"]["slots"].items())}
     return outfits, grooms
@@ -173,9 +179,9 @@ def set_hair_colour(params, hair, names):
     return done
 
 
-def set_outfit_colours(params, outfit, palette):
+def set_outfit_colours(params, primary, secondary, palette):
     done = []
-    for prefix, token in (("PrimaryColor", outfit["primary"]), ("SecondaryColor", outfit["secondary"])):
+    for prefix, token in (("PrimaryColor", primary), ("SecondaryColor", secondary)):
         if not token:
             continue
         r, g, b = M.srgb_to_linear(palette[token])
@@ -203,20 +209,30 @@ def add_wardrobe(sub, character, plan, sets, applied):
                 C.warn("%s: groom %s: %s" % (plan["asset"], slot, exc))
         elif slot == "Hair":
             C.warn("%s: no hair item matched %s" % (plan["asset"], g["keywords"]))
-    if plan["outfit"]["item"]:
+    # One wardrobe item per piece, layered in the Outfits slot; colour per piece.
+    outfit = plan["outfit"]
+    wear = [(p["item"], p["colour"]) for p in outfit["pieces"] if p["item"]]
+    if not wear and outfit["default"]:
+        wear = [(outfit["default"], outfit["primary"])]
+    colours = {}
+    for i, (item, colour) in enumerate(wear):
         try:
-            keys["Outfits"] = add_item(coll, sets["outfitSlot"], plan["outfit"]["item"])
-            applied["outfit"] = plan["outfit"]["item"]
+            k = "Outfits%d" % i
+            keys[k] = add_item(coll, sets["outfitSlot"], item)
+            applied["outfit%d" % i] = item
+            nxt = wear[i + 1][1] if i + 1 < len(wear) else outfit["secondary"]
+            colours[k] = (colour, nxt if nxt != colour else None)
         except Exception as exc:  # noqa: BLE001
-            C.warn("%s: outfit: %s" % (plan["asset"], exc))
+            C.warn("%s: outfit item %s: %s" % (plan["asset"], item, exc))
     sub.on_edit_preview_collection(character)
     sub.assemble_for_preview(character=character)
     for slot, key in sorted(keys.items()):
         try:
             params = params_for(coll, key)
             applied["params." + slot] = sorted(str(p.name) for p in params)
-            if slot == "Outfits":
-                applied["outfitColours"] = set_outfit_colours(params, plan["outfit"], sets["palette"])
+            if slot in colours:
+                primary, secondary = colours[slot]
+                applied["colours." + slot] = set_outfit_colours(params, primary, secondary, sets["palette"])
             else:
                 applied["hairColour." + slot] = set_hair_colour(params, plan["hair"], sets["grooms"]["params"])
         except Exception as exc:  # noqa: BLE001

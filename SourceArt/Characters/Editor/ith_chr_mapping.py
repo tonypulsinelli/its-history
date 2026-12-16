@@ -100,25 +100,49 @@ def srgb_to_linear(hexstr: str):
     return tuple(out)
 
 
+FEMININE_WORDS = ("female", "women", "womens", "woman", "ladies", "girl", "girls")
+MASCULINE_WORDS = ("male", "men", "mens", "man", "boy", "boys")
+
+
+def item_dress(path: str) -> str:
+    """'f', 'm' or 'any' from words in a wardrobe item's asset name."""
+    toks = set(tokens(leaf(path)))
+    if toks & set(FEMININE_WORDS):
+        return "f"
+    if toks & set(MASCULINE_WORDS):
+        return "m"
+    return "any"
+
+
+def wearable(items, sex: str):
+    """Conventional dress: drop items named for the other sex."""
+    return [i for i in items if item_dress(i) in ("any", sex)]
+
+
 def outfit_plan(entry, sets, outfit_items, key):
-    """MetaHuman wears one whole outfit: build one keyword list from our pieces
-    (in outfitOrder) and pick the first item that matches."""
+    """Our garments become MetaHuman wardrobe items in the 'Outfits' slot, one
+    per piece (layered: top, bottom, outer, shoes; or a full-body piece). The
+    default garment is the fallback when no piece found an item."""
     slots = sets["slots"]
+    sex = "m" if entry["sex"] == "m" else "f"
+    items = [i for i in wearable(outfit_items, sex) if not any(keyword_hit(d, i) for d in sets["outfitDefault"])]
+    order = sets["outfitOrder"]
     pieces = sorted((p for p in entry.get("outfit", []) if slots.get(p["slot"], {}).get("usedForOutfit")),
-                    key=lambda p: sets["outfitOrder"].index(p["slot"]))
-    keywords = []
+                    key=lambda p: order.index(p["slot"]))
+    plan_pieces = []
     for p in pieces:
-        for kw in garment_keywords(slots[p["slot"]], p["name"]):
-            if kw not in keywords:
-                keywords.append(kw)
-    for kw in sets.get("outfitFallback", []):
-        if kw not in keywords:
-            keywords.append(kw)
+        kws = garment_keywords(slots[p["slot"]], p["name"])
+        hit = pick_item(kws, items, key + "|" + p["slot"]) if items else None
+        plan_pieces.append({"ours": p["name"], "slot": p["slot"], "colour": p.get("colour"),
+                            "keywords": kws, "item": hit})
+    used = [x for x in plan_pieces if x["item"]]
+    default = None
+    if not used and outfit_items:
+        default = pick_item(sets["outfitDefault"], outfit_items, key + "|default")
     colours = [p.get("colour") for p in pieces if p.get("colour") in sets["palette"]]
     return {
-        "ours": [p["name"] for p in pieces],
-        "keywords": keywords,
-        "item": pick_item(keywords, outfit_items, key + "|outfit") if outfit_items else None,
+        "pieces": plan_pieces,
+        "default": default,
         "primary": colours[0] if colours else None,
         "secondary": colours[1] if len(colours) > 1 else None,
         "skipped": [p["name"] for p in entry.get("outfit", []) if p not in pieces],

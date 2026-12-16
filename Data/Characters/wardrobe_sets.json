@@ -1,5 +1,5 @@
 {
-  "about": "Maps It's History garments (Data/Characters/wardrobe.csv) to MetaHuman Creator's built-in wardrobe items, which ship with the engine's MetaHuman Character plugin under the Unreal Engine EULA (see SourceArt/Characters/LICENSES.md). MetaHuman dresses a character with one whole outfit in the 'Outfits' slot, so a person's top, bottom and full-body pieces are turned into one keyword list (full-body first, then top, then bottom, then outer, then shoes) and the first outfit item whose asset name matches wins. The outfit is tinted with our palette: PrimaryColor* parameters get the first piece's colour, SecondaryColor* the next one. A game by Apoth/TP.",
+  "about": "Maps It's History garments (Data/Characters/wardrobe.csv) to MetaHuman Creator's built-in wardrobe items, which ship with the engine's MetaHuman Character plugin under the Unreal Engine EULA (see SourceArt/Characters/LICENSES.md). Each of a person's pieces (full-body or top and bottom, then outer and shoes) is matched by keyword to a MetaHuman wardrobe item and layered in the 'Outfits' slot; each item is tinted with that piece's palette colour (PrimaryColor*, and SecondaryColor* with the next piece's colour). A game by Apoth/TP.",
   "version": 2,
   "status": "Slots and paths confirmed by ith_chr_probe on UE 5.8.4 (16 Dec 2026). Item names are matched by keyword because the probe could not list them yet.",
   "slots": {
@@ -464,18 +464,12 @@
     ]
   },
   "outfitSlot": "Outfits",
-  "outfitRoot": "/MetaHumanCharacter/Optional/Clothing",
   "outfitOrder": [
     "fullbody",
     "top",
     "bottom",
     "outer",
     "shoes"
-  ],
-  "outfitFallback": [
-    "default",
-    "garment",
-    "outfit"
   ],
   "palette": {
     "cream": "#F1E6CF",
@@ -499,5 +493,15 @@
     "white": "#F5F2EA",
     "black": "#2A2828"
   },
-  "outfitNote": "UE 5.8.4 ships exactly one built-in outfit (WI_DefaultGarment: shirt and shorts, tinted by PrimaryColorShirt/Short, SecondaryColorShirt/Short). Real wardrobe variety needs free, commercially shippable outfit assets (Fab free or studio-built); until then everyone wears it in our palette."
+  "outfitNote": "UE 5.8.4 ships one built-in outfit (WI_DefaultGarment). Real variety comes from Epic's free 'MHC Web App to Parametric Clothing Set' on Fab (seller Epic Games; jeans, boots and more, each a MetaHuman wardrobe item), imported into the project under /Game. Each of our pieces gets its own wardrobe item in the Outfits slot; items whose asset name says female/women or male/men are only given to that sex (conventional dress). If no piece matches, the default garment is used, tinted with our palette.",
+  "outfitRoots": [
+    "/MetaHumanCharacter/Optional/Clothing",
+    "/Game"
+  ],
+  "outfitExclude": [
+    "/Game/ItsHistory/Characters/MetaHumans"
+  ],
+  "outfitDefault": [
+    "DefaultGarment"
+  ]
 }
