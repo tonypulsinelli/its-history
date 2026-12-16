@@ -14,7 +14,7 @@ to write for it.
 |---|---|---|
 | `town.json` | Marrow Falls: founding, 8 streets, 5 districts, 18 landmarks (each with its sim building name), 12 founding families, 7 legends seeded on day 0 | canon |
 | `rare_events.json` | Player text for the sim's 10 Almanac omens (`almanacOmens`), and 36 rare events as a future pool, each saying which sim omen it meets or resembles (`simOmen`) | NAR-03 |
-| `life_events.json` | 155 authored moments (117 run on the sim's director today) from infancy to death (one for every sim cause of death), 3 choices each | |
+| `life_events.json` | 155 authored moments (145 run on the sim's director today) from infancy to death (one for every sim cause of death), 3 choices each | |
 | `interactions.json` | 22 social verbs with lines per relationship band, effects, memory written, NPC free will | |
 | `knowledge_gating.json` | What a new life can say and how; deflections, instincts, slips, uncanny tiers, the archivist, deja vu | |
 | `legacy_templates.json` | Clerk records, the Courier (headlines, obituaries), diaries, letters, dead letters, 81 epitaphs, defacements, house traces | |

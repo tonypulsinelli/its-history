@@ -44,7 +44,7 @@
       "stage": "Infant",
       "ageRange": [0, 1],
       "status": "proposal",
-      "trigger": { "when": ["self.ageDays <= 180", "landmark(st_agnes).stage <= Shabby", "self.household.flag.churchgoing"] },
+      "trigger": { "when": ["self.ageDays <= 180", "landmark(st_agnes).stage <= Shabby"] },
       "weight": 1.0,
       "cooldownYears": 99,
       "location": "st_agnes",
@@ -72,7 +72,8 @@
           "resultText": "The glasses are baptized too. The reverend reads the rest from memory and gets two names wrong."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented",
+      "note": "Nothing in the sim or the data sets household.flag.churchgoing yet, so the flag was dropped: any family near a standing St. Agnes may baptize."
     },
     {
       "id": "inf_colic_grudge",
@@ -206,7 +207,7 @@
           "resultText": "Grandpa declares {first} fearless. It becomes a family fact, the kind people bring up at your funeral."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "inf_same_name",
@@ -475,7 +476,7 @@
           "resultText": "{other_first} goes. {other_first} comes back. Barely. You never dare anyone again, and you never say why."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "child_barrel_legend",
@@ -556,9 +557,9 @@
       "stage": "Child",
       "ageRange": [6, 12],
       "status": "proposal",
-      "trigger": { "when": ["workplace(general_store).open", "self.flag.rentedTape"], "cast": { "other": "the Big Dipper clerk" } },
+      "trigger": { "when": ["workplace(general_store).open"], "cast": { "other": "the Big Dipper clerk" } },
       "weight": 1.0,
-      "cooldownYears": 3,
+      "cooldownYears": 99,
       "location": "general_store",
       "text": "The tape is called NIGHT OF THE PIKE and it is somewhere in the river. The Big Dipper's late fee is legendary and permanent.",
       "choices": [
@@ -581,7 +582,8 @@
           "resultText": "It is, in fact, under the couch in a house you'll never live in again. The fee is still running."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented",
+      "note": "Nothing sets self.flag.rentedTape, so the flag was dropped: the tape is rented and lost inside the event. Once a life."
     },
     {
       "id": "child_arcade_initials",
@@ -627,7 +629,8 @@
           "resultText": "Some records should outlast their owners. You get a slushie instead."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "needs_sim",
+      "note": "Waits on the sim: no arcade or high-score table exists. Needs a record of a past self's score at Starlight Arcade (e.g. a Building fact written by a mall event) and a condition that finds it."
     },
     {
       "id": "child_sled_church_lane",
@@ -674,13 +677,13 @@
       "weight": 1.0,
       "cooldownYears": 4,
       "location": "home",
-      "text": "Mr. Biscuits the hamster has died of what Dad calls \"hamster reasons.\"",
+      "text": "Mr. Biscuits the hamster has died of what the grown-ups call \"hamster reasons.\"",
       "choices": [
         {
           "id": "child_hamster_funeral_full",
           "label": "Hold a full funeral with a eulogy",
           "effects": { "culture.memory": 0.001, "familiarity": { "value": 0.03, "with": "household" } },
-          "resultText": "Shoebox, popsicle-stick cross, a eulogy that runs long. Your father removes his cap. It's a real cap. It's a real funeral."
+          "resultText": "Shoebox, popsicle-stick cross, a eulogy that runs long. Somebody takes off a cap. It's a real cap. It's a real funeral."
         },
         {
           "id": "child_hamster_funeral_porch",
@@ -695,7 +698,7 @@
           "resultText": "Mom says they come back as other things, somewhere nearby. She has no idea how right she is."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "child_parents_fight",
@@ -793,16 +796,16 @@
           "resultText": "Free lemonade on Main Street. People talk about it for a week like you invented weather."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "implemented"
     },
     {
       "id": "child_payphone_prank",
       "stage": "Child",
       "ageRange": [8, 12],
       "status": "proposal",
-      "trigger": { "when": ["landmark(main_street).payphone.working"] },
+      "trigger": { "when": ["workplace(newspaper).open"] },
       "weight": 1.0,
-      "cooldownYears": 3,
+      "cooldownYears": 5,
       "location": "newspaper",
       "text": "The payphone outside the Courier still takes quarters. {first} has two quarters and no supervision.",
       "choices": [
@@ -832,7 +835,8 @@
           "resultText": "The quarter doesn't come back. The payphone has been doing this to kids since before your parents."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented",
+      "note": "The payphone isn't simulated; it works whenever the Courier is open."
     },
     {
       "id": "child_pike_derby",
@@ -867,7 +871,7 @@
           "resultText": "No trophy. But an old man on the bridge nods at you like you passed a test nobody told you about."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "child_halloween_locked",
@@ -1013,7 +1017,7 @@
           "resultText": "From the top you can see the whole town, and the whole town, it turns out, can see you."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "teen_first_job_big_dipper",
@@ -1091,7 +1095,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.summer", "landmark(quarry_lake).exists"] },
       "weight": 2.0,
-      "cooldownYears": 1,
+      "cooldownYears": 2,
       "location": "quarry_lake",
       "text": "Quarry Lake. NO SWIMMING, shot through in three places. Everybody's here, and the high ledge is waiting.",
       "choices": [
@@ -1119,7 +1123,7 @@
           "resultText": "Somebody has to. Every summer, somebody doesn't come back from Quarry Lake. It's never the one guarding the cooler."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "teen_bridge_initials",
@@ -1161,7 +1165,7 @@
           "resultText": "Don't what? You're not sure yet. Someone will read it later, someone who might be you."
         }
       ],
-      "simStatus": "needs_sim",
+      "simStatus": "implemented",
       "note": "Creates the trace that adult_old_initials_bridge finds in a later life."
     },
     {
@@ -1207,7 +1211,7 @@
       "status": "proposal",
       "trigger": { "when": ["landmark(tavern).open"] },
       "weight": 1.0,
-      "cooldownYears": 1,
+      "cooldownYears": 3,
       "location": "tavern",
       "text": "{first} has a fake ID that says twenty-six, from a state nobody here has visited. The Undertow's door is open.",
       "choices": [
@@ -1230,8 +1234,7 @@
           "resultText": "Nothing on it is newer than the town's last good year. You pick the saddest one. The whole bar sings."
         }
       ],
-      "simStatus": "needs_sim",
-      "simNeeds": "Undertow as a place (not a sim workplace)"
+      "simStatus": "implemented"
     },
     {
       "id": "teen_rumor_about_you",
@@ -1269,7 +1272,7 @@
           "resultText": "It was {other_first}. Of course it was. You don't forget, and neither will your kids."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "implemented"
     },
     {
       "id": "teen_driving_test",
@@ -1383,7 +1386,7 @@
       "status": "decided",
       "trigger": { "when": ["self.workplace == sawmill", "workplace(sawmill).open"], "cast": { "other": "a coworker at the mill" } },
       "weight": 1.0,
-      "cooldownYears": 10,
+      "cooldownYears": 25,
       "location": "sawmill",
       "text": "The noon whistle is late. Then it isn't a whistle. A saw jumps its guide and {other_first} is under the log carriage.",
       "choices": [
@@ -1418,7 +1421,7 @@
         }
       ],
       "fact": { "factKind": "Town", "significance": 0.7, "text": "There was an accident at the mill" },
-      "simStatus": "needs_sim",
+      "simStatus": "implemented",
       "effectsOnFire": { "culture.fear": 0.004 }
     },
     {
@@ -1427,7 +1430,7 @@
       "ageRange": [18, 60],
       "status": "decided",
       "trigger": { "when": ["self.household.home on mill_road or river_street", "town.flood"] },
-      "weight": 1.0,
+      "weight": 20.0,
       "cooldownYears": 25,
       "location": "home",
       "text": "The river comes up Mill Road overnight like it was invited. It floods every thirty years and everyone acts surprised.",
@@ -1455,8 +1458,8 @@
         }
       ],
       "fact": { "factKind": "Town", "significance": 0.8, "text": "The river flooded the Flats" },
-      "simStatus": "needs_sim",
-      "note": "town.json: Mill Road 'floods every thirty years.' Sim has no flood or weather event yet."
+      "simStatus": "implemented",
+      "note": "town.json: Mill Road 'floods every thirty years.' Runs on the sim's flood (town.flood, a rare outcome of a storm week) for households on Mill Road or River Street."
     },
     {
       "id": "adult_buy_house",
@@ -1510,10 +1513,7 @@
       "stage": "Adult",
       "ageRange": [18, 90],
       "status": "proposal",
-      "trigger": {
-        "when": ["attending wedding", "bride or groom lastName == 'Calloway'"],
-        "cast": { "other": "the Calloway being married" }
-      },
+      "trigger": { "when": ["wedding.attending", "wedding.family == 'Calloway'"], "cast": { "other": "the Calloway being married" } },
       "weight": 4.0,
       "cooldownYears": 2,
       "location": "st_agnes",
@@ -1527,10 +1527,7 @@
             "culture.romance": -0.002,
             "fact": { "factKind": "Town", "significance": 0.6, "text": "{name} objected at the Calloway wedding" }
           },
-          "resultText": [
-            "The wedding stops. People will argue for decades over whether you were right. One of you was.",
-            "You stand up and say it. The bride sits down. The groom looks at you like he's been waiting years for somebody to."
-          ]
+          "resultText": "You stand up and say it. {other_first} sits down. The wedding stops, and people will argue for decades over whether you were right. One of you was."
         },
         {
           "id": "adult_calloway_objection_joke",
@@ -1542,10 +1539,10 @@
           "id": "adult_calloway_objection_silent",
           "label": "Stay quiet and let someone else",
           "effects": {},
-          "resultText": "Someone in the back objects. It's the groom's mother. Tradition kept, and the reception is very tense."
+          "resultText": "Someone in the back objects. It's a Calloway. Tradition kept, and the reception is very tense."
         }
       ],
-      "simStatus": "needs_sim",
+      "simStatus": "implemented",
       "note": "Calloway family story in town.json: every Calloway wedding has had somebody object; one of them, in the end, was right."
     },
     {
@@ -1553,11 +1550,8 @@
       "stage": "Adult",
       "ageRange": [18, 75],
       "status": "decided",
-      "trigger": {
-        "when": ["self.partner != none", "!self.married", "wedding scheduled (romance.weddingChancePerYear)"],
-        "cast": { "other": "partner" }
-      },
-      "weight": 5.0,
+      "trigger": { "when": ["self.partner != none", "!self.married", "wedding.scheduled"], "cast": { "other": "partner" } },
+      "weight": 25.0,
       "cooldownYears": 99,
       "location": "st_agnes",
       "text": "St. Agnes, full. {other_first} at the end of the aisle. The organ finds its dead key on the first note and everyone pretends it's a choice.",
@@ -1584,8 +1578,8 @@
           "resultText": "Two witnesses, one judge, a truck honking on the deck above. Your families sulk. Your initials go up on the steel."
         }
       ],
-      "fact": { "factKind": "Wedding", "significance": 0.6, "text": "{name} married {other}" },
-      "simStatus": "partial"
+      "simStatus": "implemented",
+      "note": "Fires in the weeks before the day the sim has set (wedding.scheduled, romance.weddingDelayWeeks). The sim writes the Wedding fact itself when the couple marries, so the event writes none."
     },
     {
       "id": "adult_try_for_a_baby",
@@ -1754,7 +1748,7 @@
       "status": "proposal",
       "trigger": { "when": ["self.workplace == newspaper", "week == last of year"] },
       "weight": 5.0,
-      "cooldownYears": 1,
+      "cooldownYears": 10,
       "location": "newspaper",
       "text": "The year-in-review issue: six stories, and this town will remember them as the only things that happened.",
       "choices": [
@@ -1777,20 +1771,17 @@
           "resultText": "Nobody buys extra copies. One person cuts it out and keeps it in a wallet until the wallet is buried with them."
         }
       ],
-      "simStatus": "needs_sim",
-      "note": "Sim prints legacy.maxNewspaperItemsPerYear items. This lets the player pick which one leads."
+      "simStatus": "implemented",
+      "note": "Sim prints legacy.maxNewspaperItemsPerYear items. This lets the player pick the year's tone; the choice doesn't reorder the sim's items."
     },
     {
       "id": "adult_undertow_fight",
       "stage": "Adult",
       "ageRange": [18, 60],
       "status": "proposal",
-      "trigger": {
-        "when": ["landmark(tavern).open", "enemy present at tavern"],
-        "cast": { "other": "an enemy (affinity <= social.enemyThreshold)" }
-      },
-      "weight": 1.5,
-      "cooldownYears": 1,
+      "trigger": { "when": ["landmark(tavern).open"], "cast": { "other": "an enemy (affinity <= social.enemyThreshold)" } },
+      "weight": 1.0,
+      "cooldownYears": 15,
       "location": "tavern",
       "text": "{other_first} is at the Undertow, at your end of the bar, on your stool, playing your song on the jukebox. On purpose.",
       "choices": [
@@ -1817,8 +1808,8 @@
           "resultText": "You drive home in a rage and sit in the car in the driveway till the song ends on the radio too."
         }
       ],
-      "simStatus": "needs_sim",
-      "simNeeds": "Undertow as a place (not a sim workplace)"
+      "simStatus": "implemented",
+      "note": "The sim has no one standing in a place, so the enemy is placed at the Undertow by the event itself."
     },
     {
       "id": "adult_shop_old_tape",
@@ -1850,8 +1841,8 @@
           "resultText": "Some of you was on there. Now the Pikes lose by twenty on it. Somehow that's fitting."
         }
       ],
-      "simStatus": "needs_sim",
-      "note": "Needs a Video record kind, or a Letter/Diary record flagged as a tape."
+      "simStatus": "partial",
+      "note": "Runs (self.workplace == workshop). The learn effect waits, and a Video record kind (or a Letter/Diary flagged as a tape) would let the tape exist in the world."
     },
     {
       "id": "adult_laid_off",
@@ -2012,7 +2003,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.summer", "town.event == 'founders_day'"], "cast": { "other": "the Whitlock speaker" } },
       "weight": 1.5,
-      "cooldownYears": 1,
+      "cooldownYears": 20,
       "location": "town_hall",
       "text": "Founders' Day picnic. A Whitlock gives the speech, the same one every Whitlock thinks they wrote.",
       "choices": [
@@ -2029,7 +2020,7 @@
             "affinity": { "value": -0.05, "with": "other" },
             "fact": { "factKind": "Insult", "significance": 0.3, "text": "{name} heckled the Founders' Day speech" }
           },
-          "resultText": "\"Marrow went over on a BET, Walt. Say the bet part.\" The Whitlocks write you down somewhere."
+          "resultText": "\"Marrow went over on a BET, {other_first}. Say the bet part.\" The Whitlocks write you down somewhere."
         },
         {
           "id": "adult_founders_day_salad",
@@ -2038,7 +2029,7 @@
           "resultText": "Twelve potato salads, twelve families, twelve grudges about mayonnaise. You eat all of them, diplomatically."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "adult_house_decay",
@@ -2077,12 +2068,9 @@
       "stage": "Adult",
       "ageRange": [18, 60],
       "status": "proposal",
-      "trigger": {
-        "when": ["season.summer", "someone drowning at quarry_lake", "self present"],
-        "cast": { "other": "a teenager in danger" }
-      },
-      "weight": 1.0,
-      "cooldownYears": 10,
+      "trigger": { "when": ["season.summer", "landmark(quarry_lake).exists"], "cast": { "other": "a teenager in danger" } },
+      "weight": 0.25,
+      "cooldownYears": 99,
       "location": "quarry_lake",
       "text": "A kid has gone under at Quarry Lake and hasn't come up. Everyone on the rocks is looking at everyone else.",
       "choices": [
@@ -2112,7 +2100,8 @@
           "resultText": "The payphone works. The ambulance comes. Too slow or not, you'll never be sure, and neither will the town."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented",
+      "note": "The sim has no drowning in progress; the event stages it with a teenager the player knows (cast 'teenager': 13 to 17). The dive's risk is rolled by the sim."
     },
     {
       "id": "adult_mall_closing",
@@ -2147,7 +2136,7 @@
           "resultText": "It clinks on concrete. The janitor laughs, then stops sweeping for a second, then makes one too."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "implemented"
     },
     {
       "id": "adult_new_neighbors",
@@ -2183,31 +2172,28 @@
           "resultText": "It takes a week and most of a ham. The dog now loves you more than its owners, which is a problem for later."
         }
       ],
-      "simStatus": "needs_sim",
-      "note": "Waits on the sim: a fact.MovedIn of other within N days condition (MovedIn facts already exist in Town.cpp) and a 'new neighbor' cast that picks a recent arrival next door. Without them it fires every two years about people you've known for decades."
+      "simStatus": "implemented",
+      "note": "Runs on fact.MovedIn of other within 60 days and the 'new neighbor' cast: a grown-up of a household that moved in next door lately."
     },
     {
       "id": "pl_old_house",
       "stage": "Adult",
       "ageRange": [6, 105],
       "status": "decided",
-      "trigger": {
-        "when": ["soul.lives >= 2", "building B in soul.homes", "B.stage != EmptyLot", "self.household.home != B"],
-        "cast": { "other": "the current occupant" }
-      },
-      "weight": 3.0,
-      "cooldownYears": 5,
+      "trigger": { "when": ["soul.lives >= 2", "soul.homes.standingElsewhere >= 1"], "cast": { "other": "the current occupant" } },
+      "weight": 1.5,
+      "cooldownYears": 35,
       "location": "home",
       "text": [
-        "The house at {house} has a new porch, a satellite dish and a garden gnome. The front step still dips where you wore it down.",
-        "You walk past {house} on the way to somewhere else, and your feet slow down without asking you."
+        "Your old house has a new porch, a satellite dish and a garden gnome. {other_first} lives there now. The front step still dips where you wore it down.",
+        "You walk past your old house on the way to somewhere else, and your feet slow down without asking you."
       ],
       "choices": [
         {
           "id": "pl_old_house_walk",
           "label": "Keep walking",
           "effects": {},
-          "resultText": "It's somebody else's house. It's been somebody else's house for a long time now. You keep walking. It takes effort."
+          "resultText": "It's somebody else's house. It's been somebody else's house since before you were born. You keep walking. It takes effort."
         },
         {
           "id": "pl_old_house_look",
@@ -2225,11 +2211,12 @@
       "simStatus": "partial",
       "alsoStages": ["Child", "Adolescent", "Elder"],
       "textByBuildingStage": {
-        "Worn": "{house} needs paint. So did it when you lived there. Some things you take with you; some you leave on the siding.",
-        "Shabby": "{house} has plywood on one window and your rosebush gone wild along the fence. The roses didn't wait for you.",
-        "Derelict": "{house} is empty. The door's open a crack. Inside you can see the wallpaper you chose, peeling like a sunburn.",
-        "Ruin": "Two walls of {house} and a chimney. A tree is growing where the kitchen was. It's a good tree."
-      }
+        "Worn": "Your old house needs paint. So did it when you lived there. Some things you take with you; some you leave on the siding.",
+        "Shabby": "Your old house has plywood on one window and your rosebush gone wild along the fence. The roses didn't wait for you.",
+        "Derelict": "Your old house looks empty, though {other_first} still gets mail there. Through the window you can see the wallpaper you chose, peeling like a sunburn.",
+        "Ruin": "Your old house is two walls and a chimney, and somehow {other_first} still calls it home. A tree is growing where the kitchen was. It's a good tree."
+      },
+      "note": "Runs on soul.homes.standingElsewhere and the 'current occupant' cast (a grown-up living in a past self's house, still standing). The sim renders {house} as the player's own home, so the text says 'your old house'. textByBuildingStage is for the game layer; the sim prints the plain text."
     },
     {
       "id": "pl_former_spouse_looks",
@@ -2318,26 +2305,21 @@
       "alsoStages": ["Child", "Adolescent", "Elder"],
       "textVariants": {
         "warningCarved": "Under the Iron Bridge, old letters in old steel: DON'T. You carved that. You still don't know what you meant."
-      }
+      },
+      "note": "Waits on the sim: no condition finds a fact by a past self. Needs e.g. any(fact ever, kind in [Building], actors contains a past self, text has 'under the Iron Bridge'); teen_bridge_initials already writes those facts."
     },
     {
       "id": "pl_headstone",
       "stage": "Adult",
       "ageRange": [6, 105],
       "status": "decided",
-      "trigger": {
-        "when": [
-          "soul.incarnations.size >= 2",
-          "a Headstone record whose subject is a past incarnation (Record::subject in soul.incarnations, not soul.current) and !record.destroyed",
-          "record.condition >= knowledge.recordLegibleBelowCondition"
-        ]
-      },
-      "weight": 4.0,
-      "cooldownYears": 10,
+      "trigger": { "when": ["soul.lives >= 2", "soul.pastHeadstones.legible >= 1"] },
+      "weight": 2.0,
+      "cooldownYears": 35,
       "location": "cemetery",
       "text": [
         "Your old headstone leans a little toward the Falls, like it's still trying to see.",
-        "There it is, halfway down the bluff: {name}, {born} to {died}. Somebody's been mowing around it. Somebody hasn't."
+        "There it is, halfway down the bluff: your old name and two dates you remember differently. Somebody's been mowing around it. Somebody hasn't."
       ],
       "choices": [
         {
@@ -2362,7 +2344,7 @@
       "simStatus": "partial",
       "alsoStages": ["Child", "Adolescent", "Elder"],
       "textVariants": { "defaced": "Your old stone has a word scratched into it. You can guess who did it. You can't say how you'd know." },
-      "note": "PlayerApi::visitHeadstone (implemented) grants Here Lies Me for any past self's stone that is not destroyed, and inks its facts when record.condition >= knowledge.recordLegibleBelowCondition. The event director, its choices and the defaced variant are the game layer."
+      "note": "Runs on soul.pastHeadstones.legible. Still waiting: achievementProgress and learn (PlayerApi::visitHeadstone grants Here Lies Me and inks the stone's facts when the player visits it), and the defaced variant (game layer)."
     },
     {
       "id": "pl_dead_letter",
@@ -2411,13 +2393,13 @@
       "ageRange": [8, 105],
       "status": "decided",
       "trigger": {
-        "when": ["soul.lives >= 2", "teller holds a memory of soul.previous", "hearStory(teller, soul.previous).wrong"],
+        "when": ["soul.lives >= 2", "other.memoryOf(soul.previous).wrong"],
         "cast": { "teller": "an NPC holding a memory of a past incarnation", "other": "the teller" }
       },
       "weight": 3.0,
       "cooldownYears": 3,
       "location": "pike_bridge",
-      "text": "On the Iron Bridge, {teller} is telling a bunch of kids a story about {name}, who died before you were born. {teller} has it completely wrong.",
+      "text": "On the Iron Bridge, {teller} is telling a bunch of kids a story about somebody who died before you were born. It's about you. {teller} has it completely wrong.",
       "choices": [
         {
           "id": "pl_wrong_story_correct",
@@ -2426,7 +2408,11 @@
             "uncanny": 0.08,
             "affinity": { "value": -0.03, "with": "other" },
             "achievementProgress": { "achievement": "Wrong About Me", "amount": 1 },
-            "fact": { "factKind": "Slip", "significance": 0.4, "text": "{player} corrected a story about {name} on the Iron Bridge" }
+            "fact": {
+              "factKind": "Slip",
+              "significance": 0.4,
+              "text": "{name} corrected an old story on the Iron Bridge, about someone long dead"
+            }
           },
           "resultText": "\"And how would you know?\" says {teller}. You don't have an answer that isn't the truth."
         },
@@ -2448,7 +2434,7 @@
       ],
       "simStatus": "partial",
       "alsoStages": ["Child", "Adolescent", "Elder"],
-      "note": "The sim has the feature, but the life-event director can't read these conditions or this cast yet, so the scene waits (QA-18; asked Sim)."
+      "note": "Runs on the teller cast and other.memoryOf(soul.previous).wrong (tellStory's rule). achievementProgress still waits; Wrong About Me is granted by the hearStory hook."
     },
     {
       "id": "pl_older_descendant",
@@ -3166,7 +3152,7 @@
       "stage": "Elder",
       "ageRange": [65, 105],
       "status": "proposal",
-      "trigger": { "when": ["a regular of the Lucky's window booth died this year"], "cast": { "other": "an elderly friend" } },
+      "trigger": { "when": ["workplace(lucky_diner).open"], "cast": { "other": "an elderly friend" } },
       "weight": 1.5,
       "cooldownYears": 99,
       "location": "lucky_diner",
@@ -3191,7 +3177,8 @@
           "resultText": "The counter is for people who still have somewhere to be. You'd like to be one of those a little longer."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented",
+      "note": "The death that opens the seat is anyone's in town: the sim doesn't keep who sits in the booth. Once a life."
     },
     {
       "id": "elder_dead_letter",
@@ -3268,7 +3255,7 @@
           "resultText": "Coffee, raised to nobody. The kid with the mop raises the mop. He's off the clock in five minutes and doesn't have to."
         }
       ],
-      "simStatus": "needs_sim"
+      "simStatus": "implemented"
     },
     {
       "id": "elder_widowed",
@@ -4103,7 +4090,7 @@
           "resultText": "The crack is longer now. It goes all the way to the light. You meant to fix that. Now it's your problem again, legally."
         }
       ],
-      "simStatus": "needs_sim",
+      "simStatus": "implemented",
       "note": "Needs condition soul.lastCausalRule == your_own_heir (Soul::lastCausalRule as a text compare, like cause). The deed and the Building fact already exist in the sim (incarnate() writes them when the heir loop fires); this scene dresses that moment."
     },
     {
@@ -4255,7 +4242,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "Needs condition soul.previous.will.legible: the previous self's Person::willRecord exists, is not destroyed and is above knowledge.recordLegibleBelowCondition (mirrors soul.previous.headstone.legible). learn record:will waits on the learn effect like every other learn."
+      "note": "Waits on the sim: soul.previous.will.legible runs, but soul.previous.will.has(<clause>, <role>) only matches clauses with a beneficiary, and first_child_born_in_house never has one (WillClause::beneficiary stays none). Needs a one-argument soul.previous.will.has(first_child_born_in_house). learn record:will waits on the learn effect."
     },
     {
       "id": "pl_heir_meet_the_other_heir",
@@ -4338,7 +4325,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "Needs condition soul.lastCausalRule == haunting and the cast 'the one a past incarnation died hating' (the enemy the Haunting rule used, kept on the Soul after incarnate() clears the RebirthPlan). The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
     },
     {
       "id": "pl_haunt_left_nothing",
@@ -4383,7 +4370,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "Needs soul.lastCausalRule == haunting, the enemy cast, and soul.previous.will.has(to_enemy_nothing, other): the previous self's legible will carries to_enemy_nothing naming the cast person."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
     },
     {
       "id": "pl_haunt_dinner_story",
@@ -4432,7 +4419,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "The memoryOf condition is live today; it needs soul.lastCausalRule == haunting and the enemy cast. The feud is told aloud here, so it becomes hearsay ink for later lines."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
     },
     {
       "id": "pl_haunt_stone",
@@ -4473,7 +4460,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "soul.previous.headstone.legible is live today; needs soul.lastCausalRule == haunting and the enemy cast."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
     },
     {
       "id": "pl_haunt_sunday_pie",
@@ -4518,7 +4505,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "other.age >= population.elderAge is live today; needs soul.lastCausalRule == haunting and the enemy cast. Lucky's Diner has a sim building (Diner)."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy. Its learn effect waits too."
     },
     {
       "id": "pl_haunt_eulogy",
@@ -4556,7 +4543,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "fact.Death of other within 30 days is live today. Needs soul.lastCausalRule == haunting, and the enemy cast must also resolve when the enemy has just died (today's keyword casts take only people who are present). Never names the cause: if the death was a suicide the game's funeral copy uses the bySuicide lines."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
     },
     {
       "id": "adult_leaving_home",
