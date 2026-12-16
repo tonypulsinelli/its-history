@@ -190,9 +190,11 @@ after the gap roll, only if no other rule held. The deceased had a sworn enemy i
 town (their own affinity at or below `social.enemyThreshold`) and the rolled gap
 is at most the rule's `windowYears` (20). The soul then takes the first birth
 from the end of the gap until death + 20 years where an enemy is a parent or
-lives in the child's household. If no enemy is left in town and none is expecting
-or fathering a child, or the window closes, the ordinary birth choice resumes on
-the gap already rolled. Suicide never counts.
+lives in the child's household. It holds while a child is on the way under an
+enemy's roof (an enemy is a parent or lives with the mother), and otherwise only
+for one `birthWindowYears` after the gap while an enemy is still in town; after
+that, or once the window (capped at `maxGapYears`) closes, the ordinary birth
+choice resumes on the gap already rolled. Suicide never counts.
 
 Otherwise the gap is rolled from `gapBuckets` (default: most rolls 15 to 40
 years), shortened by up to three unfinished threads (a young child, a great

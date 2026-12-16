@@ -277,7 +277,7 @@ void onPlayerDeath(World& w, PersonId deadId) {
       if (enemies.empty()) continue;
       plan.causalRule = rule.id;
       plan.enemies = enemies;
-      plan.hauntUntil = w.today + rule.windowYears * kDaysPerYear;
+      plan.hauntUntil = w.today + std::min(rule.windowYears, w.cfg.reincarnation.maxGapYears) * kDaysPerYear;
       break;
     }
   } else {
@@ -361,15 +361,22 @@ void weeklyAfterlife(World& w) {
     breakLoop(w, plan);
   }
   if (!plan.enemies.empty()) {
-    // Haunting holds while an enemy is in town, or carries an enemy's child, until
-    // the window closes. Then the ordinary choice resumes, on the gap already rolled.
-    bool live = false;
-    for (PersonId e : plan.enemies) live = live || w.person(e).alive();
+    // Haunting holds, until the window closes, while a child is on the way under an
+    // enemy's roof (an enemy is a parent, or lives with the mother), or, for one
+    // birth window after the gap, while an enemy is still in town. Then the
+    // ordinary choice resumes, on the gap already rolled.
+    bool expecting = false, enemyHere = false;
+    for (PersonId e : plan.enemies) enemyHere = enemyHere || w.person(e).alive();
     for (PersonId id : w.living) {
       const Person& m = w.person(id);
-      if (m.pregnancyDue != kNone && (isEnemy(plan, id) || isEnemy(plan, m.pregnancyFather))) live = true;
+      if (m.pregnancyDue == kNone) continue;
+      bool roof = isEnemy(plan, id) || isEnemy(plan, m.pregnancyFather);
+      if (!roof && m.household != kNone)
+        for (PersonId x : w.household(m.household).members) roof = roof || (isEnemy(plan, x) && w.person(x).alive());
+      expecting = expecting || roof;
     }
-    if (live && w.today <= plan.hauntUntil) return;
+    const Day grace = plan.earliestBirth + Day(w.cfg.reincarnation.birthWindowYears * kDaysPerYear);
+    if (w.today <= plan.hauntUntil && (expecting || (enemyHere && w.today < grace))) return;
     plan.enemies.clear();
     plan.hauntUntil = kNone;
     plan.causalRule.clear();

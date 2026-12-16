@@ -2152,7 +2152,7 @@ TEST_CASE(haunting_is_born_under_the_enemys_roof_when_the_gap_is_short) {
   f.sim.player().die("Fell", false);
   World& w = f.w();
   CHECK(w.rebirth.causalRule == "haunting");
-  CHECK(w.rebirth.enemies.size() >= 1 && w.rebirth.enemies[0] <= enemy);
+  CHECK(std::find(w.rebirth.enemies.begin(), w.rebirth.enemies.end(), enemy) != w.rebirth.enemies.end());
   CHECK(w.rebirth.hauntUntil == w.person(me).deathDay + 20 * kDaysPerYear);
   {
     const std::string bytes = f.sim.save();
@@ -2211,5 +2211,49 @@ TEST_CASE(haunting_needs_a_short_gap_a_living_enemy_and_no_suicide) {
     f.sim.step();
     CHECK(f.w().rebirth.causalRule.empty() && f.w().rebirth.enemies.empty());
     CHECK(f.w().rebirth.gapYears == 3); // the gap already rolled stands
+  }
+}
+
+TEST_CASE(haunting_waits_for_a_child_under_their_roof_and_no_longer) {
+  {
+    SimConfig cfg; // an enemy whose household never expects: the haunting lapses a birth window after the gap
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    cfg.romance.bondThreshold = 2.0;
+    Fixture f(31, cfg);
+    const PersonId enemy = hauntSetup(f, 4 * kDaysPerYear);
+    f.w().person(enemy).pregnancyDue = kNone;
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule == "haunting");
+    const Day lapse = f.w().rebirth.earliestBirth + Day(f.w().cfg.reincarnation.birthWindowYears * kDaysPerYear);
+    while (f.w().today < lapse - 7 && f.w().runState == RunState::Afterlife) {
+      f.sim.step();
+      if (f.w().today < lapse - 7) CHECK(f.w().rebirth.causalRule == "haunting");
+    }
+    for (int i = 0; i < 3 && !f.w().rebirth.causalRule.empty(); ++i) f.sim.step();
+    CHECK(f.w().runState != RunState::Afterlife || f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig cfg; // the enemy dies with his child on the way: the haunting holds and takes that child
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    cfg.romance.bondThreshold = 2.0;
+    Fixture f(31, cfg);
+    f.makeAdult(Sex::Male, 50);
+    const PersonId me = f.me().id;
+    World& w = f.w();
+    const PersonId enemy = f.findSingle(Sex::Male, 25, 45);
+    const PersonId mother = f.findSingle(Sex::Female, 22, 38);
+    CHECK(enemy != kNone && mother != kNone);
+    for (PersonId c : w.contacts(me)) w.touch(me, c).affinity = 0.2;
+    w.touch(me, enemy).affinity = -0.9;
+    w.person(mother).pregnancyDue = w.today + 4 * kDaysPerYear;
+    w.person(mother).pregnancyFather = enemy;
+    f.sim.player().die("Fell", false);
+    CHECK(w.rebirth.causalRule == "haunting");
+    sys::kill(w, enemy, "Illness", DeathKind::Illness);
+    f.sim.step();
+    CHECK(w.rebirth.causalRule == "haunting");
+    CHECK(f.sim.resolveAfterlife());
+    CHECK(f.w().soul(f.sim.playerSoul()).lastCausalRule == "haunting");
+    CHECK(f.me().mother == mother && f.me().father == enemy);
   }
 }
