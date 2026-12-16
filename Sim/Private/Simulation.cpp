@@ -31,6 +31,18 @@ std::vector<std::pair<std::string, std::string>> Simulation::lifeEventGaps() con
   return out;
 }
 
+std::vector<std::pair<std::string, std::string>> Simulation::achievementRuleGaps() const {
+  std::vector<std::pair<std::string, std::string>> out;
+  if (world_->narrative)
+    for (const auto& r : world_->narrative->achievementRules)
+      if (!r.live) out.emplace_back(r.name, r.notLiveWhy);
+  return out;
+}
+
+int Simulation::achievementRuleCount() const {
+  return world_->narrative ? int(world_->narrative->achievementRules.size()) : 0;
+}
+
 int Simulation::lifeEventCount() const { return world_->narrative ? int(world_->narrative->events.size()) : 0; }
 
 std::string Simulation::gossipLine(FactId fact, PersonId teller) {
@@ -93,6 +105,8 @@ void Simulation::weekly() {
     sys::yearlyCulture(w);
     sys::yearlyRecognition(w);
     sys::yearlyAchievements(w);
+    sys::updateWealthRank(w);
+    if (w.playerSoul != kNone) sys::achievementHook(w, "yearly", w.soul(w.playerSoul).current, kNone);
     w.refreshLiving();
   }
   sys::checkExtinction(w);
@@ -234,6 +248,8 @@ bool PlayerApi::tellFact(PersonId t, FactId f) {
   if (!alive() || !validTarget(w, self().id, t) || !canDiscuss(f)) return false;
   if (!spend()) return false;
   w.learn(t, f, KnowledgeSource::Told);
+  w.soul(w.playerSoul).life.factsTold++;
+  w.soul(w.playerSoul).ledger.factsTold++;
   sys::interact(w, self().id, t, w.cfg.social.affinityStep * 0.5);
   return true;
 }
@@ -293,6 +309,7 @@ bool PlayerApi::readRecord(RecordId id) {
   const bool publicRecord = r.location == w.townHall || r.kind == RecordKind::Headstone;
   for (FactId f : r.facts)
     w.learn(self().id, f, publicRecord ? KnowledgeSource::PublicRecord : KnowledgeSource::Read);
+  sys::achievementHook(w, "readRecord", self().id, w.record(id).subject);
   return true;
 }
 
@@ -343,6 +360,7 @@ Story PlayerApi::tellStory(PersonId teller, size_t memoryIndex, bool volunteered
     if (m.hops > 0) w.soul(w.playerSoul).life.pastStoriesHeard++; // from someone who never met you
     if (s.wrong) sys::grant(w, w.playerSoul, "Wrong About Me");
   }
+  sys::achievementHook(w, "hearStory", self().id, teller);
   return s;
 }
 
@@ -392,6 +410,7 @@ void PlayerApi::visitHeadstone(RecordId id) {
     w.soul(w.playerSoul).life.pastHeadstonesVisited++;
     sys::grant(w, w.playerSoul, "Here Lies Me");
   }
+  sys::achievementHook(w, "visitHeadstone", self().id, w.record(id).subject);
 }
 
 bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn) {
@@ -422,7 +441,12 @@ bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn
   }
   w.soul(w.playerSoul).ledger.slips++;
   w.soul(w.playerSoul).life.slips++;
+  if (sys::pastFactsAboutLiving(w, w.playerSoul) >= 10) {
+    w.soul(w.playerSoul).ledger.slipsWhileKnowing++;
+    w.soul(w.playerSoul).life.slipsWhileKnowing++;
+  }
   if (self().uncanny >= 1.0) sys::grant(w, w.playerSoul, "Old Soul");
+  sys::achievementHook(w, "actOnPastLife", self().id, witnesses.empty() ? kNone : witnesses[0]);
   return true;
 }
 

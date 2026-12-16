@@ -126,6 +126,10 @@ PersonId giveBirth(World& w, PersonId motherId) {
   w.living.push_back(id);
   onBirth(w, id);
   remarkOnLikeness(w, id);
+  if (w.playerSoul != kNone) {
+    const PersonId me = w.soul(w.playerSoul).current;
+    if (me != kNone && me != id && (me == motherId || me == fatherId)) achievementHook(w, "birth", me, id);
+  }
   return id;
 }
 
@@ -147,6 +151,7 @@ void kill(World& w, PersonId id, const std::string& cause, DeathKind kind) {
   onDeathLegacy(w, id);
   if (w.person(id).soul != kNone) {
     deathLifeEvent(w, id); // a dying moment, from life_events.json if loaded
+    achievementHook(w, "death", id, kNone);
     onPlayerLifeEnded(w, id);
     onPlayerDeath(w, id);
   }

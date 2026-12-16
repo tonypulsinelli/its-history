@@ -1314,3 +1314,87 @@ TEST_CASE(nan_inputs_to_the_levers_count_as_neutral) {
   CHECK(api.riskDeathChance(nan) == 0.0);
   CHECK(!api.takeRisk("Nothing", nan));
 }
+
+// ---- Achievement grant rules (narrative's A) and per-life counters (B) -------
+
+namespace {
+const char* kTestAchievements = R"({
+  "schema": "its-history/narrative/achievements@1",
+  "achievements": [
+    { "name": "Test Talker", "grant": [ { "hook": "yearly", "when": ["soul.life.factsTold >= 2"] } ] },
+    { "name": "Test Last Word", "grant": [ { "hook": "death", "when": ["self.age >= 18"] } ] },
+    { "name": "Test New Parent", "grant": [ { "hook": "birth", "when": ["other.age < 1"] } ] },
+    { "name": "Test Rich", "grant": [ { "hook": "yearly", "when": ["soul.life.peakWealthRank >= 1"] } ] },
+    { "name": "Test Unknown", "grant": [ { "hook": "yearly", "when": ["self.horoscope == leo"] } ] },
+    { "name": "Test Bad Hook", "grant": [ { "hook": "onTuesday", "when": [] } ] } ]
+})";
+
+void loadTestRules(Fixture& f) {
+  NarrativeSources src;
+  src.achievements = kTestAchievements;
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+}
+} // namespace
+
+TEST_CASE(achievement_rules_load_and_report_what_they_cannot_run) {
+  Fixture f(9);
+  loadTestRules(f);
+  CHECK(f.sim.achievementRuleCount() == 6);
+  const auto gaps = f.sim.achievementRuleGaps();
+  CHECK(gaps.size() == 2);
+  if (gaps.size() == 2) {
+    CHECK(gaps[0].first == "Test Unknown");
+    CHECK(gaps[1].second.find("hook") != std::string::npos);
+  }
+}
+
+TEST_CASE(achievement_rules_grant_at_their_hooks) {
+  Fixture f(9);
+  loadTestRules(f);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  // Two facts told, then the yearly hook grants.
+  const PersonId v = w.living[0] == f.me().id ? w.living[1] : w.living[0];
+  int told = 0;
+  for (const auto& k : f.me().knowledge) {
+    if (told == 2) break;
+    w.playerActionsUsed = 0;
+    if (api.tellFact(v, k.fact)) ++told;
+  }
+  CHECK(w.soul(f.sim.playerSoul()).life.factsTold == told);
+  for (int d = 0; d < kDaysPerYear + 7; ++d) f.sim.stepDay();
+  const Soul& s = w.soul(f.sim.playerSoul());
+  CHECK(s.hasAchievement("Test Talker") == (told >= 2));
+  CHECK(s.life.peakWealthRank >= 1);
+  CHECK(s.hasAchievement("Test Rich"));
+  CHECK(!s.hasAchievement("Test Unknown"));
+  CHECK(!s.hasAchievement("Test Last Word"));
+  f.sim.player().die("Accident", false);
+  CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Last Word"));
+}
+
+TEST_CASE(achievement_birth_hook_sees_the_newborn) {
+  Fixture f(31);
+  loadTestRules(f);
+  PersonId mother = kNone;
+  setUpPregnancy(f, 3, mother);
+  for (int d = 0; d < 5; ++d) f.sim.stepDay();
+  CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("Test New Parent"));
+}
+
+TEST_CASE(a_past_life_fact_learned_for_real_is_inked) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 30);
+  const PersonId witness = f.findSingle(Sex::Female, 20, 60);
+  const FactId secret = f.w().addFact(FactKind::Town, 0.9, "A secret", {f.me().id, witness});
+  f.w().witness(secret);
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.life.factsInked == 0);
+  f.w().learn(f.me().id, secret, KnowledgeSource::Told);
+  CHECK(s.life.factsInked == 1);
+  CHECK(s.ledger.factsInked == 1);
+}

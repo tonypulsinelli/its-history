@@ -193,6 +193,11 @@ struct LedgerTotals {
   int pastHeadstonesVisited = 0;
   int pastRecordsRead = 0;
   int pastStoriesHeard = 0;
+  // Achievement counters (narrative's group B).
+  int factsTold = 0;          // tellFact successes
+  int factsInked = 0;         // past-life (pencil) facts this life learned for real
+  int slipsWhileKnowing = 0;  // slips made while holding 10+ pencil facts about the living
+  int peakWealthRank = 0;     // best yearly rank of the household by wealth (1 = richest; 0 = never ranked)
 };
 
 struct OmenState {

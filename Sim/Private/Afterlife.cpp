@@ -1,5 +1,6 @@
 // Reincarnation: the gap roll, which birth the soul takes, and causal loops.
 #include "Systems.h"
+#include "NarrativeText.h"
 #include "DetMath.h"
 
 #include <algorithm>
@@ -78,6 +79,7 @@ static void incarnate(World& w, PersonId child) {
                 (plan.causalRule.empty() ? "" : " (" + plan.causalRule + ")"),
             {child}, s.id);
   onIncarnated(w, child);
+  achievementHook(w, "incarnation", child, plan.previous);
   if (!plan.causalRule.empty()) {
     for (const auto& r : w.cfg.reincarnation.causalRules)
       if (r.id == plan.causalRule) grant(w, s.id, r.achievement);

@@ -65,6 +65,27 @@ std::string unquote(const std::string& s) {
   return s;
 }
 
+// A LedgerTotals counter by name (soul.life.X / soul.ledger.X).
+double ledgerField(const LedgerTotals& l, const std::string& f, bool& ok) {
+  ok = true;
+  if (f == "bondsPrevented") return l.bondsPrevented;
+  if (f == "bondsBroken") return l.bondsBroken;
+  if (f == "sabotages") return l.sabotages;
+  if (f == "insults") return l.insults;
+  if (f == "childrenTotal") return l.childrenTotal;
+  if (f == "diariesWritten") return l.diariesWritten;
+  if (f == "slips") return l.slips;
+  if (f == "pastHeadstonesVisited") return l.pastHeadstonesVisited;
+  if (f == "pastRecordsRead") return l.pastRecordsRead;
+  if (f == "pastStoriesHeard") return l.pastStoriesHeard;
+  if (f == "factsTold") return l.factsTold;
+  if (f == "factsInked") return l.factsInked;
+  if (f == "slipsWhileKnowing") return l.slipsWhileKnowing;
+  if (f == "peakWealthRank") return l.peakWealthRank;
+  ok = false;
+  return 0.0;
+}
+
 bool knownValue(const std::string& v) {
   static const char* roots[] = {"self.", "other.", "partner.", "mother.", "father."};
   static const char* fields[] = {"age", "ageDays", "education", "uncanny", "married", "suicide", "present",
@@ -86,6 +107,12 @@ bool knownValue(const std::string& v) {
     return false;
   }
   if (v == "soul.lives" || v == "school.open" || v == "town_hall.open" || v == "cause") return true;
+  if (v == "soul.pastFactsAboutLiving") return true;
+  if (v.compare(0, 10, "soul.life.") == 0 || v.compare(0, 12, "soul.ledger.") == 0) {
+    bool ok = false;
+    ledgerField(LedgerTotals{}, v.substr(v.find('.', 5) + 1), ok);
+    return ok;
+  }
   if (v.compare(0, 8, "culture.") == 0) {
     const std::string c = v.substr(8);
     return c == "trust" || c == "romance" || c == "prosperity" || c == "fear" || c == "memory";
@@ -260,6 +287,16 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
   if (v == "soul.lives") {
     if (w.playerSoul == kNone || sc.self == kNone || w.person(sc.self).soul == kNone) return 1.0; // NPCs: one life
     return double(w.soul(w.person(sc.self).soul).incarnations.size());
+  }
+  {
+    const bool life = v.compare(0, 10, "soul.life.") == 0, ledger = v.compare(0, 12, "soul.ledger.") == 0;
+    if (life || ledger || v == "soul.pastFactsAboutLiving") {
+      const SoulId s = sc.self != kNone ? w.person(sc.self).soul : kNone;
+      if (s == kNone) return 0.0; // an NPC has no soul ledger
+      if (v == "soul.pastFactsAboutLiving") return double(pastFactsAboutLiving(w, s));
+      const Soul& soul = w.soul(s);
+      return ledgerField(life ? soul.life : soul.ledger, v.substr(life ? 10 : 12), ok);
+    }
   }
   if (v == "school.open") return w.school != kNone && w.building(w.school).open ? 1.0 : 0.0;
   if (v == "town_hall.open") return w.townHall != kNone && w.building(w.townHall).open ? 1.0 : 0.0;
@@ -911,6 +948,87 @@ bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfi
     bank.events.push_back(d);
   }
   return true;
+}
+
+int pastFactsAboutLiving(const World& w, SoulId soul) {
+  if (soul == kNone) return 0;
+  int n = 0;
+  for (FactId f : w.soul(soul).pastLifeFacts)
+    for (PersonId a : w.fact(f).actors)
+      if (a != kNone && w.person(a).alive()) {
+        ++n;
+        break;
+      }
+  return n;
+}
+
+bool loadAchievementRules(NarrativeBank& bank, const std::string& text, const SimConfig& cfg, std::string& error) {
+  if (text.empty()) return true;
+  json::Parser parser(text);
+  JVal root;
+  std::string err;
+  if (!parser.parse(root, err)) {
+    error = "achievements.json: " + err;
+    return false;
+  }
+  const JVal* schema = root.type == JVal::Obj ? root.get("schema") : nullptr;
+  if (!schema || schema->type != JVal::Str || schema->str.compare(0, 35, "its-history/narrative/achievements@") != 0) {
+    error = "achievements.json: schema must start with \"its-history/narrative/achievements@\"";
+    return false;
+  }
+  bank.achievements = std::move(root);
+  JVal cfgJson;
+  {
+    std::string e;
+    const std::string cfgText = configToJson(cfg); // the parser keeps a reference: keep it alive
+    json::Parser p(cfgText);
+    p.parse(cfgJson, e);
+  }
+  static const char* hooks[] = {"yearly", "death", "incarnation", "birth", "readRecord", "visitHeadstone",
+                                "actOnPastLife", "hearStory"};
+  const JVal* list = bank.achievements.get("achievements");
+  if (!list || list->type != JVal::Arr) return true;
+  for (const auto& a : list->arr) {
+    const JVal* name = a.get("name");
+    const JVal* grant = a.get("grant");
+    if (!name || name->type != JVal::Str || !grant || grant->type != JVal::Arr) continue;
+    for (const auto& g : grant->arr) {
+      AchievementRule r;
+      r.name = name->str;
+      const JVal* hook = g.get("hook");
+      r.hook = hook && hook->type == JVal::Str ? hook->str : std::string();
+      bool hookOk = false;
+      for (const char* h : hooks) hookOk = hookOk || r.hook == h;
+      if (!hookOk) {
+        r.live = false;
+        r.notLiveWhy = "hook: " + (r.hook.empty() ? std::string("(none)") : r.hook);
+      }
+      if (const JVal* when = g.get("when"))
+        for (const auto& c : when->arr) {
+          EventCond ec;
+          if (c.type != JVal::Str || !compileCond(c.str, cfgJson, ec)) {
+            if (r.live) r.notLiveWhy = "condition: " + (c.type == JVal::Str ? c.str : std::string("?"));
+            r.live = false;
+          } else {
+            r.when.push_back(ec);
+          }
+        }
+      bank.achievementRules.push_back(r);
+    }
+  }
+  return true;
+}
+
+void achievementHook(World& w, const char* hook, PersonId self, PersonId other) {
+  if (!w.narrative || w.narrative->achievementRules.empty() || w.playerSoul == kNone || self == kNone) return;
+  if (w.person(self).soul != w.playerSoul) return;
+  const Soul& soul = w.soul(w.playerSoul);
+  const std::string h(hook);
+  // Rules run in file order; each achievement is granted once per soul.
+  for (const auto& r : w.narrative->achievementRules) {
+    if (!r.live || r.hook != h || soul.hasAchievement(r.name)) continue;
+    if (allHold(w, Scene{self, other}, r.when)) grant(w, w.playerSoul, r.name);
+  }
 }
 
 void weeklyLifeEvents(World& w) {
