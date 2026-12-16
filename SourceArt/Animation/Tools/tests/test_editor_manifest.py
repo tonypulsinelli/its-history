@@ -59,6 +59,9 @@ tie = [(src + "m_srt_unw_SkelMesh", SK + ".x"), (src + "f_tall_ovw_SkelMesh", SK
        ("/Game/Fab/MetaHumans/Boots/meshes/f_med_ovw_CombinedSkelMesh", SK + ".x")]
 check(R.pick_mesh_for_skeleton(tie, SK).endswith("m_med_nrw_CombinedSkelMesh"),
       "among clothing-ranked meshes the medium/normal-weight build wins: %s" % R.pick_mesh_for_skeleton(tie, SK))
+check(R.skeleton_path_from_tag("None") == "" and R.skeleton_path_from_tag("") == "", "None tag means no skeleton")
+check(R.skeleton_path_from_tag("/Script/Engine.Skeleton'/Game/A/SK.SK'") == "/Game/A/SK", "quoted tag form")
+check(R.skeleton_path_from_tag("/Game/A/SK.SK") == "/Game/A/SK", "bare tag form")
 mx = [j for j in m["jobs"] if j["name"] == "mixamo_everyday"][0]
 check(mx["target_mesh"] == R.FROM_RETARGETER and mx.get("rename_to_rows") == "AS_MX_",
       "Mixamo job takes its target mesh from the retargeter and renames to catalog names")
