@@ -1,0 +1,139 @@
+#include "ItsHistoryGameplay/Pacing.h"
+
+#include "ItsHistoryGameplay/Actions.h"
+
+namespace ihg {
+
+Speed effectiveSpeed(Speed requested, Activity a) {
+  if (requested == Speed::Ultra && a == Activity::Awake) return Speed::Fast;
+  return requested;
+}
+
+double speedMultiplier(const PacingConfig& cfg, Speed s) {
+  switch (s) {
+    case Speed::Paused: return 0.0;
+    case Speed::Normal: return 1.0;
+    case Speed::Fast: return cfg.fastMultiplier;
+    case Speed::Ultra: return cfg.ultraMultiplier;
+  }
+  return 1.0;
+}
+
+PacingOutput direct(const PacingConfig& cfg, const PacingInput& in) {
+  PacingOutput o;
+  if (in.moment) {
+    // Moments always play at Normal; the player's override ends here.
+    o.speed = Speed::Normal;
+    o.pause = cfg.pauseOnMoments && in.momentPauses;
+    return o;
+  }
+  Speed s;
+  if (in.playerOverride) {
+    s = in.playerSpeed;
+  } else if (in.stage == Stage::Infant && cfg.infancyFast) {
+    s = Speed::Fast;
+  } else if (in.activity != Activity::Awake && in.queueEmpty && !in.beatPending) {
+    s = Speed::Ultra;
+  } else {
+    s = Speed::Normal;
+  }
+  // A causal-loop day plays no faster than Normal, and can't be skipped.
+  if (in.markedDay && s != Speed::Paused) s = Speed::Normal;
+  o.speed = effectiveSpeed(s, in.activity);
+  o.offerSkip = !in.markedDay && in.activity == Activity::Awake && in.stage != Stage::Infant && in.queueEmpty && !in.beatPending &&
+                !in.notableNearby && int(in.mood) >= int(MoodBand::Okay) && in.calmHours >= cfg.calmHoursForSkip;
+  o.offerLiveOut = !in.markedDay && in.stage == Stage::Elder && in.queueEmpty;
+  return o;
+}
+
+int pickSkip(double now, const std::vector<SkipTarget>& targets) {
+  int best = -1;
+  for (size_t i = 0; i < targets.size(); ++i) {
+    if (targets[i].playedHour <= now) continue;
+    if (best < 0 || targets[i].playedHour < targets[size_t(best)].playedHour) best = int(i);
+  }
+  return best;
+}
+
+std::vector<const MilestoneDef*> ageMilestonesCrossed(const GameplayConfig& cfg, double fromAge, double toAge) {
+  std::vector<const MilestoneDef*> out;
+  for (const MilestoneDef& m : cfg.milestones)
+    if (m.kind == "age" && m.age > fromAge && m.age <= toAge) out.push_back(&m);
+  return out;
+}
+
+const MilestoneDef* milestoneForEvent(const GameplayConfig& cfg, const std::string& event) {
+  for (const MilestoneDef& m : cfg.milestones)
+    if (m.kind == "event" && m.event == event) return &m;
+  return nullptr;
+}
+
+bool isMarkedPlayedDay(const SeasonClock& clock, int64_t today, const std::vector<int64_t>& dueDays,
+                       double markDaysBefore) {
+  const int64_t pd = clock.playedDayOf(today);
+  for (int64_t due : dueDays) {
+    if (clock.playedDayOf(due) == pd) return true;
+    if (today <= due && double(due - today) <= markDaysBefore) return true;
+  }
+  return false;
+}
+
+Stage LifeModel::stageAt(double age) const {
+  if (age < childFrom) return Stage::Infant;
+  if (age < adolescentFrom) return Stage::Child;
+  if (age < adultFrom) return Stage::Adolescent;
+  if (age < elderFrom) return Stage::Adult;
+  return Stage::Elder;
+}
+
+LifeEstimate estimateLife(const GameplayConfig& cfg, const LifeModel& life, double realSecondsPerSimDay,
+                          double lifeYears, PlayStyle style) {
+  LifeEstimate e;
+  const SeasonClock clock(cfg.clock);
+  const double secPerHourNormal = clock.realSecondsPerPlayedHour(realSecondsPerSimDay) * cfg.pacing.normalScale;
+  const double fast = cfg.pacing.fastMultiplier, ultra = cfg.pacing.ultraMultiplier;
+  const double daysPerYear = clock.playedDaysPerYear();
+  const int totalDays = int(lifeYears * daysPerYear + 0.5);
+  const double skipShare = style == PlayStyle::Skipper ? 0.4 : 0.0;
+  for (int d = 0; d < totalDays; ++d) {
+    const double age = (double(d) + 0.5) / daysPerYear;
+    const Stage st = life.stageAt(age);
+    double normalH = 0, fastH = 0, ultraH = 0, cardS = cfg.pacing.dawnCardSeconds;
+    if (st == Stage::Infant && cfg.pacing.infancyFast) {
+      fastH = 24.0;
+    } else {
+      double sleepH = 0;
+      for (int h = 0; h < 24; ++h)
+        if (clock.isNight(st, cfg.clock.dawnHour + double(h) + 0.5)) sleepH += 1.0;
+      const bool school = age >= life.schoolFrom && age < life.schoolUntil;
+      const bool work = age >= life.workFrom && age < life.retireAt;
+      const Obligation ob = obligationFor(cfg, st, school, work);
+      const double obH = ob.kind == ObligationKind::None ? 0.0 : ob.hours();
+      if (ob.kind != ObligationKind::None) cardS += cfg.pacing.beatSeconds;
+      const double freeH = 24.0 - sleepH - obH;
+      ultraH = sleepH + obH + freeH * skipShare;
+      normalH = freeH * (1.0 - skipShare);
+    }
+    e.normalHours += normalH * secPerHourNormal / 3600.0;
+    e.fastHours += fastH * secPerHourNormal / fast / 3600.0;
+    e.ultraHours += ultraH * secPerHourNormal / ultra / 3600.0;
+    e.cardHours += cardS / 3600.0;
+  }
+  e.cardHours += double(life.ageMilestones + life.eventMilestones) * cfg.pacing.milestoneSeconds / 3600.0;
+  e.playedDays = double(totalDays);
+  e.realHours = e.normalHours + e.fastHours + e.ultraHours + e.cardHours;
+  return e;
+}
+
+double calibrateNormalScale(const GameplayConfig& cfg, const LifeModel& life, double realSecondsPerSimDay,
+                            double lifeYears, double presetHours) {
+  GameplayConfig c = cfg;
+  c.pacing.normalScale = 1.0;
+  const LifeEstimate e = estimateLife(c, life, realSecondsPerSimDay, lifeYears, PlayStyle::LeanBack);
+  const double clockHours = e.realHours - e.cardHours; // cards don't scale with the clock
+  if (clockHours <= 0) return 1.0;
+  const double target = presetHours - e.cardHours;
+  return target > 0 ? target / clockHours : 1.0;
+}
+
+} // namespace ihg

@@ -1,5 +1,6 @@
 // People: founding, birth, aging and death.
 #include "Systems.h"
+#include "NarrativeText.h"
 #include "DetMath.h"
 
 #include <algorithm>
@@ -107,7 +108,9 @@ PersonId giveBirth(World& w, PersonId motherId) {
   if (fatherId != kNone) text += " and " + w.nameOf(fatherId);
   const FactId f = w.addFact(FactKind::Birth, 0.35, text, {id, motherId, fatherId});
   w.witness(f);
-  w.addRecord(RecordKind::BirthRecord, id, kNone, w.townHall, "Birth: " + text + ", " + w.yearLabel() + ".", {f});
+  std::string record;
+  if (!narrBirthRecord(w, id, motherId, fatherId, record)) record = "Birth: " + text + ", " + w.yearLabel() + ".";
+  w.addRecord(RecordKind::BirthRecord, id, kNone, w.townHall, record, {f});
 
   w.thisYear.births++;
   w.stats.births++;
@@ -122,6 +125,7 @@ PersonId giveBirth(World& w, PersonId motherId) {
   }
   w.living.push_back(id);
   onBirth(w, id);
+  remarkOnLikeness(w, id);
   return id;
 }
 
@@ -142,6 +146,7 @@ void kill(World& w, PersonId id, const std::string& cause, DeathKind kind) {
   formMemoriesOf(w, id);
   onDeathLegacy(w, id);
   if (w.person(id).soul != kNone) {
+    deathLifeEvent(w, id); // a dying moment, from life_events.json if loaded
     onPlayerLifeEnded(w, id);
     onPlayerDeath(w, id);
   }

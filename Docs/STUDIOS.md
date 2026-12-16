@@ -15,9 +15,15 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **Slice** — UE5 vertical slice and integration | `Game/` (the `.uproject`, `Game/Config/`, `Game/Source/ItsHistory/`, `Game/Content/ItsHistory/Core/`, maps), `Game/Source/ItsHistorySim/` (UE wrapper, shared with Sim) | everything |
 | **World art** | `Game/Content/ItsHistory/World/`, `SourceArt/World/`, `Data/World/` | `Data/`, UI tokens |
 | **Characters** | `Game/Content/ItsHistory/Characters/`, `SourceArt/Characters/`, `Libs/Characters/`, `Data/Characters/` | `Sim/Public/`, `Data/` |
-| **UI** | `Game/Content/ItsHistory/UI/`, `Game/Source/ItsHistoryUI/`, `SourceArt/UI/` | `Sim/Public/`, `Data/` |
+| **UI** | `Game/Content/ItsHistory/UI/`, `Game/Source/ItsHistoryUI/`, `SourceArt/UI/`, `Libs/UI/` | `Sim/Public/`, `Data/` |
 | **Narrative / content** | `Data/Narrative/` (JSON the sim and UE both read), `Game/Content/ItsHistory/Narrative/` | `Sim/Public/` |
 | **Audio** | `Game/Content/ItsHistory/Audio/`, `SourceArt/Audio/`, `Libs/Audio/`, `Data/Audio/` | `Sim/Public/`, `Data/` |
+| **NPC life** — townsfolk routines, navigation, crowds | `Game/Content/ItsHistory/NPC/`, `Game/Source/ItsHistoryNPC/`, `SourceArt/NPC/`, `Libs/NPC/`, `Data/NPC/` | `Sim/Public/`, `Data/` |
+| **Town** — level design: Marrow Falls town plan, lots, PCG town generator, landmarks | `Game/Content/ItsHistory/Town/` (district Level Instances, PCG graphs), `Game/Source/ItsHistoryTown/` (thin lot reader, built with Slice), `SourceArt/Town/`, `Libs/Town/`, `Data/Town/` (town plan, `lots.json`) | `Data/World/`, World art's kit |
+| **Animation** — shippable free animations, MetaHuman retargets incl. child bands, locomotion | `Game/Content/ItsHistory/Animation/`, `SourceArt/Animation/`, `Libs/Animation/` (anim router), `Data/Animation/`, runner entries `Game/Scripts/ith_anim_*.py` | Characters' bodies and skeletons |
+| **Gameplay** — controls, needs, school and jobs, life pacing, Signs gameplay | `Game/Content/ItsHistory/Gameplay/`, `Game/Source/ItsHistoryGameplay/`, `SourceArt/Gameplay/`, `Libs/Gameplay/`, `Data/Gameplay/` | `Sim/Public/`, `Data/` |
+| **Build** — build and buy mode: expand homes, pools, modify buildings | `Libs/Build/` (lot edit model), `Data/Build/` (buy catalog, build rules), `SourceArt/Build/`, `Game/Content/ItsHistory/Build/`, `Game/Source/ItsHistoryBuild/` (built with Slice) | `Sim/Public/`, `Data/Town/`, `Data/World/`, World art's kit |
+| **QA and playtest** | `Tools/QA/` (headless playtest harness: standalone CMake that compiles `Sim/` and `Runner/Policies.cpp` read-only, report script), `Game/Source/ItsHistoryQA/` (editor-only Unreal automation tests, built with Slice), runner entries `Game/Scripts/ith_qa_*.py`, `Game/Content/ItsHistory/QA/` | everything |
 | **Ops** — production | `.github/`, `.gitattributes`, `Docs/STUDIOS.md`, `Docs/ROADMAP.md` | everything |
 
 Each studio may also write its own page at `Docs/Studios/<studio>.md`.
@@ -30,7 +36,8 @@ Each studio may also write its own page at `Docs/Studios/<studio>.md`.
 | Data that code or Unreal reads at runtime (CSV, JSON) | `Data/<Studio>/` |
 | Unreal assets | `Game/Content/ItsHistory/<Studio>/` |
 | Unreal C++ wrapping a library | `Game/Source/ItsHistory<Studio>/` (built with Slice) |
-| Art and audio source files, docs, prototypes, demos, offline tools, `LICENSES.md` | `SourceArt/<Studio>/` |
+| Art and audio source files, docs, prototypes, demos, offline art tools, `LICENSES.md` | `SourceArt/<Studio>/` |
+| Headless tools that build against `Sim/` or `Libs/` (test harnesses, reports) | `Tools/<Studio>/` — own `CMakeLists.txt` with `add_test`, built and tested by CI like `Libs/` |
 
 Rules for `Libs/<Studio>/` are the sim core's rules (see the repo `CLAUDE.md`):
 plain C++17, no engine headers, no exceptions, no RTTI, no third-party deps,
@@ -50,6 +57,42 @@ each new entry in the PR; everything else in `Game/` stays Slice's.
 through a sub-level they own (`Game/Content/ItsHistory/<Studio>/Levels/`) or
 by asking Slice on the board. Two studios never edit the same `.umap`.
 
+**Where the new studios meet the old ones.**
+- *Town and Slice:* Wren Street (SLC-04) stays Slice's. Town only reserves
+  its lots in the town plan. Every other district is a Town-owned Level
+  Instance, so no `.umap` is ever shared. Slice keeps the persistent map,
+  game mode and streaming setup.
+- *Town and Sim:* addresses come from `Data/Town/lots.json`; a SIM card will
+  move the sim off the hard-coded addresses in `Life.cpp`.
+- *Town and World art:* World art makes the kit (meshes, materials, wear);
+  Town places it. Town never edits kit assets.
+- *Animation and Characters:* Characters owns bodies, skeletons and the five
+  body bands; Animation owns retargets, animation blueprints and clips.
+- *Gameplay, Sim, UI and Slice:* anything that changes a life's outcome
+  (needs that kill, school and job results, Signs) is decided by the sim or
+  goes through `PlayerApi`, so replays stay deterministic. Gameplay owns input,
+  the player's moment-to-moment loop and pacing; UI owns every widget, Gameplay
+  only publishes the values; Slice keeps the game mode and player controller,
+  and Gameplay plugs in through components in its own module.
+- *NPC life and Sim:* the sim decides who lives, works, marries and dies;
+  NPC life decides where people walk and what they do in the moment.
+- *Build and Sim:* a player's edits are part of the town's history: they
+  outlive the life that made them, take wear, and later residents see them.
+  So the sim owns the saved record of every edit (with save/load, SIM-03),
+  and `Libs/Build` is the deterministic edit model the sim stores.
+- *Build and World art:* the buy catalog and build pieces come from World
+  art's kit, and player-built parts take the same Wear looks. Build never
+  edits kit assets; it asks World art for new pieces on the board.
+- *Build and Town:* edits stay inside the lot bounds in `Data/Town/lots.json`.
+  Town owns the bounds; Build owns what is on a lot after the player changes it.
+- *Build and UI:* UI owns the build and buy tool widgets; Build publishes
+  view models in `Libs/Build`, as `Libs/UI` does for the HUD.
+- *Build and Gameplay:* money lives in the sim. Spending, and entering and
+  leaving build mode, go through `PlayerApi`; Gameplay owns when the player
+  may build (time of day, ownership, actions).
+- *QA:* reads everything, files bug cards for the owning studio, and never
+  fixes another studio's code. Its PC jobs are batched (see "PC jobs" below).
+
 ## Contracts (where studios meet)
 
 A *contract* is anything one studio builds and another reads. Changing one
@@ -66,6 +109,11 @@ section filled in.
 | Life colour grades, set per life by the years since the last life (one blended era, no calendar: the game counts "Year N") | World | Slice, UI |
 | `Libs/Characters/Public/ItsHistoryCharacters/MetaHuman.h`, `Lineage.h` | Characters | Slice |
 | Person seed (`Person::seed`) for genetics | Sim | Characters |
+| Town plan and lots `Data/Town/` (lots, streets, addresses, landmark ids) | Town | Sim, NPC life, World, Slice |
+| Daily routine / schedule data `Data/NPC/` | NPC life | Gameplay, Audio |
+| Needs and pacing values `Data/Gameplay/` | Gameplay | Sim, UI |
+| Lot edit record and buy catalog `Libs/Build/Public/`, `Data/Build/` | Build | Sim, Slice, UI, World, Town |
+| Animation set per body band (clip names and tags) | Animation | Characters, NPC life, Gameplay |
 | Creator credit, exactly "Apoth/TP" | Ops | everyone (title screen, credits, README, store text) |
 
 ## Branches and pull requests
@@ -100,13 +148,27 @@ section filled in.
   builds with GCC, Clang and MSVC, runs the tests, then runs 12 seeded
   histories on each and fails if any compiler prints a different
   `State hash`. Determinism is a feature; a hash mismatch is a bug.
-- **Libs CI** (same workflow) builds every `Libs/<Studio>/` on GCC, Clang
-  and MSVC and runs its `ctest` tests. A library with no registered tests fails.
+- **Libs CI** (same workflow) builds every `Libs/<Studio>/` and
+  `Tools/<Studio>/` on GCC, Clang and MSVC and runs its `ctest` tests.
+  One with no registered tests fails. Keep a tool's ctest run a smoke test
+  (a few minutes at most); long playtest batches run outside CI.
 - Unreal builds can't run on GitHub's free runners (no engine). They run on
   Tony's PC through the It's History runner; the build log is the proof.
 - **PC jobs queue through the Slice thread.** Studios never start a build,
   shot or script run on the PC themselves; they ask Slice, which runs one
   job at a time so builds don't collide.
+- **PC queue order** (Slice runs the highest first):
+  1. A broken `main` build on the PC.
+  2. Proof for a PR that is otherwise ready to merge (CI green, Checker
+     passed), smallest first.
+  3. The current milestone's critical path (M0, then M1 slice cards).
+  4. Everything else: look-dev shots, experiments.
+  5. QA's nightly batch (automation tests, perf run, playtest capture),
+     run once a day while Tony is away from the PC.
+- **Before asking for a PC job:** CI is green and everything that can run
+  in the cloud (sim, `Libs/`, headless playtests) already passed. Batch
+  shots into one views file rather than several jobs. One queued job per
+  studio at a time.
 
 ## Gates (priced by how hard they are to undo)
 

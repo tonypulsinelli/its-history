@@ -4,6 +4,7 @@
 //   its_history_runner [--seed N] [--lives N] [--policy family|saboteur|ownfather|mixed]
 //                      [--config overrides.json] [--dump-config] [--verbose]
 #include "ItsHistory/Simulation.h"
+#include "CharacterLikeness.h"
 #include "Policies.h"
 
 #include <algorithm>
@@ -27,6 +28,9 @@ struct Options {
   std::string configPath;
   bool dumpConfig = false;
   bool verbose = false;
+  std::string narrativeDir; // Data/Narrative: load the text banks and life events
+  bool narrativeReport = false;
+  bool likeness = false; // plug Libs/Characters into World::likeness
 };
 
 bool parseArgs(int argc, char** argv, Options& o) {
@@ -44,6 +48,9 @@ bool parseArgs(int argc, char** argv, Options& o) {
     else if (a == "--config" && next(v)) o.configPath = v;
     else if (a == "--dump-config") o.dumpConfig = true;
     else if (a == "--verbose") o.verbose = true;
+    else if (a == "--narrative" && next(v)) o.narrativeDir = v;
+    else if (a == "--narrative-report") o.narrativeReport = true;
+    else if (a == "--likeness") o.likeness = true;
     else {
       std::fprintf(stderr, "unknown argument: %s\n", a.c_str());
       return false;
@@ -131,7 +138,9 @@ void printLifeEvents(Simulation& sim, size_t fromFact, PersonId me, bool verbose
     const bool caused = f.causedBySoul == sim.playerSoul();
     if (!(mine || caused)) continue;
     if (f.kind == FactKind::Reincarnation || f.kind == FactKind::Friendship) continue;
-    if (!verbose && f.significance < 0.3 && f.kind != FactKind::Achievement && f.kind != FactKind::Insult) continue;
+    if (!verbose && f.significance < 0.3 && f.kind != FactKind::Achievement && f.kind != FactKind::Insult &&
+        f.kind != FactKind::Resemblance)
+      continue;
     if (!verbose && f.kind == FactKind::MovedIn && !mine) continue;
     if (!verbose && (f.kind == FactKind::Sabotage || f.kind == FactKind::Breakup) && ++perKind[int(f.kind)] > 4) {
       ++hidden;
@@ -273,8 +282,42 @@ int main(int argc, char** argv) {
 
   const auto t0 = std::chrono::steady_clock::now();
   Simulation sim(cfg, opt.seed);
+  if (!opt.narrativeDir.empty()) {
+    auto slurp = [&](const char* name, std::string& out) {
+      std::ifstream in(opt.narrativeDir + "/" + name);
+      if (!in) return false;
+      std::stringstream ss;
+      ss << in.rdbuf();
+      out = ss.str();
+      return true;
+    };
+    NarrativeSources src;
+    if (!slurp("legacy_templates.json", src.legacyTemplates) || !slurp("gossip.json", src.gossip)) {
+      std::fprintf(stderr, "cannot read narrative files in %s\n", opt.narrativeDir.c_str());
+      return 2;
+    }
+    slurp("life_events.json", src.lifeEvents); // optional: without it, text only
+    std::string err;
+    if (!sim.loadNarrative(src, err)) {
+      std::fprintf(stderr, "narrative error: %s\n", err.c_str());
+      return 2;
+    }
+    const auto gaps = sim.lifeEventGaps();
+    if (opt.narrativeReport) {
+      std::printf("Life events: %d loaded, %d live, %d waiting on the sim:\n", sim.lifeEventCount(),
+                  sim.lifeEventCount() - int(gaps.size()), int(gaps.size()));
+      for (const auto& g : gaps) std::printf("  %-34s %s\n", g.first.c_str(), g.second.c_str());
+      return 0;
+    }
+  }
+  CharacterLikeness faces;
+  if (opt.likeness) faces.attach(sim.world()); // before the town: founders' children count too
   sim.generateTown();
   World& w = sim.world();
+  std::vector<LifeEventReport> moments; // the player's, this life
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (w.playerSoul != kNone && r.subject != kNone && w.person(r.subject).soul == w.playerSoul) moments.push_back(r);
+  };
   std::printf("IT'S HISTORY - headless run. Seed %llu, policy \"%s\".\n", (unsigned long long)opt.seed, opt.policy.c_str());
   std::printf("The town is founded (%s): %d residents in %d households.\n", w.yearLabel().c_str(), w.population(),
               int(w.households.size()));
@@ -293,6 +336,17 @@ int main(int argc, char** argv) {
         printEchoes(sim);
     }
     printLifeEvents(sim, factStart, me, opt.verbose);
+    if (!moments.empty()) {
+      std::printf("  Moments of this life (life_events.json): %d\n", int(moments.size()));
+      const size_t show = opt.verbose ? moments.size() : std::min<size_t>(moments.size(), 4);
+      for (size_t i = 0; i < show; ++i) {
+        const auto& m = moments[i];
+        std::printf("    [%s] %s\n", w.yearLabel(m.day).c_str(), m.text.c_str());
+        if (!m.choiceLabel.empty()) std::printf("      -> [%s] %s\n", m.choiceLabel.c_str(), m.resultText.c_str());
+      }
+      if (show < moments.size()) std::printf("    ...and %d more (--verbose to list)\n", int(moments.size() - show));
+      moments.clear();
+    }
     printDeath(sim, me);
     if (sim.state() == RunState::Ended || life == opt.lives) break;
     if (sim.state() == RunState::Alive) {
