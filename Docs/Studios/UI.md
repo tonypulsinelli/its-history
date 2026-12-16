@@ -540,12 +540,15 @@ Console commands (module `ItsHistoryUI`, `Private/IhUIConsole.cpp`):
 | `ih.ui.close <screen\|all>` | closes it (`all`: everything but the HUD) |
 | `ih.ui.shot <screen> [name]` | opens it, waits 0.75 s, screenshots with UI to `-ihshotsdir=` or `Saved/IHShots` as `<name>.png` (default `ui_<screen>`), logs `IH_UI_SHOT <name> <path>` |
 | `ih.ui.list` | each screen's class (WBP or native), whether it is open and code-built, and whether CommonUI routing is on |
+| `ih.ui.backtest [screen ...]` | for each screen (default `notebook`): opens it, waits 0.5 s, presses Esc through `FSlateApplication` (key down, then up: the real route through focus, CommonUI and Enhanced Input), waits 0.4 s and logs `IH_UI_BACKTEST <screen> PASS\|FAIL <why> route=<commonui\|commonui-viewport+ia_ui_back\|fallback+ia_ui_back>`, then `IH_UI_BACKTEST_DONE <passed>/<total>`. No mouse needed; needs a game viewport |
 
 Screens: `hud wheel notebook people death timeskip rebirth achievements settings title newrun buildbuy`.
 On the runner: start the game with `-ihshots -ihshotsdir=<dir>` for the tour,
 or play and run e.g. `ih.ui.shot notebook`, `ih.ui.shot people`,
 `ih.ui.close all`, `ih.ui.shot title`, `ih.ui.shot settings` from the console
 (or `-ExecCmds="ih.ui.shot notebook"` once a run is going).
+Back check on the runner: `ih.ui.backtest notebook people achievements settings wheel`
+and grep the log for `IH_UI_BACKTEST`.
 
 ## 12. Build and buy panels (UI-05, card COL-15)
 
