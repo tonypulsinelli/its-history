@@ -133,11 +133,18 @@ void UIhDayScreen::Apply(const FIhDayPlanVM& Plan)
 void UIhDayScreen::HandleQueueRow(int32 Index)
 {
 	UIhUISubsystem* UI = GetUISubsystem();
-	if (UI && Shown.Queue.IsValidIndex(Index))
+	if (!UI || !Shown.Queue.IsValidIndex(Index))
+	{
+		return;
+	}
+	// The queue may have moved since the last refresh (the front item started):
+	// cancel only if the row still holds what the player clicked.
+	const FIhDayPlanVM Now = UI->GetDayPlan();
+	if (Now.Queue.IsValidIndex(Index) && Now.Queue[Index].Id == Shown.Queue[Index].Id)
 	{
 		UI->CancelPlanned(Index);
-		Refresh();
 	}
+	Refresh();
 }
 
 void UIhDayScreen::HandleActivityRow(int32 Index)
