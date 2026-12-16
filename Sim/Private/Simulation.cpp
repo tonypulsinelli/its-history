@@ -490,6 +490,7 @@ bool PlayerApi::takeRisk(const std::string& what, double danger) {
   if (riskCooldownLeft(w) > 0) return false; // one risk a season
   w.playerRiskDay = w.today;
   if (!w.rng.chance(riskChanceFor(w, danger))) return false;
+  if (!self().hasFlag("riskDeath")) self().flags.push_back("riskDeath"); // the player's own dare
   sys::kill(w, self().id, what, DeathKind::Accident);
   w.refreshLiving();
   return true;

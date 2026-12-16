@@ -20,6 +20,7 @@ struct NarrativeSources {
   std::string gossip;          // gossip.json: gossip lines and how stories fade
   std::string lifeEvents;      // life_events.json: authored moments (the director)
   std::string achievements;    // achievements.json: its "grant" rules (who earns what, when)
+  std::string town;            // town.json: landmark ids -> sim buildings (landmark(<id>), workplace(<id>))
 };
 class PlayerApi;
 
