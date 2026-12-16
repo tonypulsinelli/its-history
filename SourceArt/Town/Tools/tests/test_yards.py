@@ -128,9 +128,10 @@ class YardTests(unittest.TestCase):
             near = min((w for w in self.y.instances if w[0] == "walk_slab" and w[5] == r[5]),
                        key=lambda w: math.hypot(w[1] - r[1], w[2] - r[2]))
             self.assertLess(abs(r[3] - near[3]), 0.6 * CM, (r, near))  # a slab's length of ramp at most
+            self.assertLessEqual(r[7], self.gen.terrain.height((r[1] / CM, r[2] / CM)) * CM + 1, r)  # its post's foot
 
     def test_yard_cars_stand_on_their_driveway(self):
-        """Each car row (z, pitch, roll) puts its four wheels within 5 cm of its driveway's top."""
+        """Each car row (z, rise_x, rise_y) puts its four wheels within 5 cm of its driveway's top."""
         for r in self.y.instances:
             if r[0] != "car":
                 continue
@@ -180,7 +181,7 @@ class YardTests(unittest.TestCase):
             self.assertEqual(len(spec["footprint_cm"]), 2)
             self.assertTrue(spec["height_cm"] > 0 and spec["note"], t)
         for r in doc["instances"]:
-            self.assertEqual(len(r), {"walk_slab": 10, "drive_slab": 10, "car": 9}.get(r[0], 7), r)
+            self.assertEqual(len(r), {"walk_slab": 10, "drive_slab": 10, "car": 9, "mailbox": 8}.get(r[0], 7), r)
             self.assertIn(r[0], doc["types"])
             lot = self.lots[r[5]]
             self.assertEqual(r[6], lot["district"])

@@ -251,7 +251,7 @@ class StreetDressTests(unittest.TestCase):
             self.assertGreater(math.hypot(a[1] - b[1], a[2] - b[2]), sd.CAR_LEN * CM)
 
     def test_parked_cars_sit_on_the_road(self):
-        """Each parked car row (z, pitch, roll) puts its four wheels within 5 cm of the built road."""
+        """Each parked car row (z, rise_x, rise_y) puts its four wheels within 5 cm of the built road."""
         for r in self.of("parked_car"):
             a = math.radians(r[4])
             u, v = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))

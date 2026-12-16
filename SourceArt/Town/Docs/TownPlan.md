@@ -216,9 +216,10 @@ lots by name; the graph only has to make that trip look right.
      ground there, a ramp of 0.2 per metre up from the sidewalk's top at that offset), so
      the mouth meets a sloped sidewalk flush at both corners. Their 2.4 m slab rows carry z
      and tilt (kit slabs meet at the centre line of every seam, within a few cm at the
-     edges) and the lowest ground under them (`base_cm`), so the kit pass can add a kerb
+     edges; a flat slab over a ramp's bend can sit up to about 15 cm off the ribbon mid-slab,
+     which the kerb covers) and the lowest ground under them (`base_cm`), so the kit pass can add a kerb
      where a walk ramps above its yard. Cars carry the tilt of what they stand on; mailboxes
-     stand at the height of the walk beside them.
+     stand at the height of the walk beside them, with `base_cm` where their post meets the ground.
    - Trunks keep 0.4 m (trunk side) off every street and yard piece, and off sightlines.
      Street trees stand in the tree lawn (0.9 m in from the curb) on the sidewalk top, out of
      walk and driveway mouths, with crowns clear of Wren's box. The Iron Bridge's stop sign
