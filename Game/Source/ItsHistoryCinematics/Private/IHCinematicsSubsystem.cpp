@@ -152,6 +152,20 @@ void UIHCinematicsSubsystem::LoadTuning()
 
 void UIHCinematicsSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 {
+	// A new run or a load sets the sim's phase straight from Boot (Old == Boot) without a
+	// Boot broadcast: whatever was playing belongs to the old run, so drop it and give the view back.
+	if (OldPhase == EIHPhase::Boot || NewPhase == EIHPhase::Boot)
+	{
+		if (bActive) EndSkip(true);
+		if (SceneKind != EIHSceneKind::None) EndScene(false);
+	}
+	// A death that doesn't go on to the time-skip (the run ended there): stop the slow-motion;
+	// the run's end keeps its last still frame, anything else gets the player's view back.
+	if (OldPhase == EIHPhase::Dying && NewPhase != EIHPhase::TimeSkip && SceneKind == EIHSceneKind::Death)
+	{
+		EndScene(true, NewPhase == EIHPhase::Ended);
+	}
+
 	if (NewPhase == EIHPhase::Dying)
 	{
 		// A preview still playing hands the view back before the real death plays.
@@ -167,8 +181,11 @@ void UIHCinematicsSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldP
 		// The death's look (drained colour, bars) fades out over the lift instead of popping.
 		CarrySaturation = SceneKind == EIHSceneKind::Death ? SceneFrame.Saturation : 1.f;
 		CarryLetterbox = SceneKind == EIHSceneKind::Death ? SceneFrame.Letterbox : 0.f;
+		CarryVignette = SceneKind == EIHSceneKind::Death ? SceneFrame.Vignette : 0.f;
 		CarryTime = 0.0;
-		if (SceneKind != EIHSceneKind::None) EndScene(false);
+		// The death hands its camera straight to the lift.
+		if (SceneKind == EIHSceneKind::Death) EndScene(false, true);
+		else if (SceneKind != EIHSceneKind::None) EndScene(false);
 		ApplyTimeScale(1.f);
 		BeginSkip();
 	}
@@ -192,7 +209,6 @@ void UIHCinematicsSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldP
 		// Control is back with the player: finish the first look by blending to the follow camera.
 		EndScene(true);
 	}
-	if (NewPhase == EIHPhase::Boot && SceneKind != EIHSceneKind::None) EndScene(true);
 }
 
 void UIHCinematicsSubsystem::CaptureDeath()
@@ -385,11 +401,10 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 	if (SceneKind != EIHSceneKind::None) TickScene(RealDelta);
 	if (!bActive) return;
 	CarryTime += RealDelta;
-	{
-		// The death's drained colour returns over the first 1.5 s of the lift.
-		const float A = FMath::SmoothStep(0.f, 1.f, float(CarryTime / 1.5));
-		ApplyPost(FMath::Lerp(CarrySaturation, 1.f, A), 0.f, 0.f, 0.f);
-	}
+	// The death's drained colour, vignette and bars ease out over the first 1.5 s of the lift.
+	const float CarryA = FMath::SmoothStep(0.f, 1.f, float(CarryTime / 1.5));
+	ApplyPost(FMath::Lerp(CarrySaturation, 1.f, CarryA), FMath::Lerp(CarryVignette, 0.f, CarryA), 0.f, 0.f);
+	const float CarriedLetterbox = FMath::Lerp(CarryLetterbox, 0.f, CarryA);
 
 	if (!bPlanned)
 	{
@@ -410,6 +425,7 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 		Frame.CameraLocation = ToF(P.position);
 		Frame.CameraTarget = ToF(P.target);
 		Frame.CameraFov = float(P.fovDeg);
+		Frame.Letterbox = CarriedLetterbox;
 		OnSkipFrame.Broadcast(Frame);
 		return;
 	}
@@ -424,6 +440,7 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 		OnSkipCue.Broadcast(FName(UTF8_TO_TCHAR(C.id.c_str())), C.arg);
 	}
 	FillFrame(PlanTime);
+	Frame.Letterbox = CarriedLetterbox;
 	ApplyBuildings(Prev, PlanTime);
 	OnSkipFrame.Broadcast(Frame);
 

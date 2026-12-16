@@ -106,7 +106,8 @@ private:
 	void BeginDeathScene();
 	void BeginBirthScene();
 	void TickScene(double RealDelta);
-	void EndScene(bool bBlendBack);
+	void EndScene(bool bBlendBack, bool bKeepCamera = false);
+	void RestoreView(bool bBlendBack);
 	void ApplyPost(float Saturation, float Vignette, float Blur, float ExposureBias);
 	void ApplyTimeScale(float Scale);
 	bool GetGameplayPose(FVector& OutLocation, FVector& OutTarget, float& OutFov) const;
@@ -150,5 +151,6 @@ private:
 	TArray<int32> FamilyIds;      // birth: family index -> sim person id
 	float CarrySaturation = 1.f;  // the death's look, faded out over the lift
 	float CarryLetterbox = 0.f;
+	float CarryVignette = 0.f;
 	double CarryTime = 0.0;
 };

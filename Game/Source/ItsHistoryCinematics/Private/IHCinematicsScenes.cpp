@@ -183,9 +183,20 @@ void UIHCinematicsSubsystem::BeginDeathScene()
 	FIHPersonView Dead;
 	const bool bHaveDead = Sim->GetPerson(Life.Person, Dead);
 	const AIHCharacter* Body = FindCharacter(Life.Person);
-	const FVector BodyPlace = Body ? Body->GetActorLocation() : ToF(In.startPose.target);
+	FVector BodyPlace = Body ? Body->GetActorLocation() : ToF(In.startPose.target);
+	if (!Body)
+	{
+		// No actor for the dead (not placed, or already gone): use what the camera looks at.
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(IHCineBodyPlace), false);
+		if (World->LineTraceSingleByChannel(Hit, CamLoc, CamLoc + CamFwd * 20000.0, ECC_Visibility, Params)) BodyPlace = Hit.ImpactPoint;
+		UE_LOG(LogItsHistory, Warning, TEXT("IH_CINE death: no character for person %d, body place guessed"), Life.Person);
+	}
 	In.bodyPlace = ToV(BodyPlace);
-	if (AIHBuildingActor* Home = FindBuilding(Life.Home))
+	// A suicide whose body we can't see for sure always looks to the sky: the Home shot's
+	// keep-away guarantee is only as good as the body's place.
+	const bool bBodyKnown = Body != nullptr;
+	if (AIHBuildingActor* Home = (bBodyKnown || In.kind != ihcine::DeathKind::Suicide) ? FindBuilding(Life.Home) : nullptr)
 	{
 		In.hasHomeDoor = true;
 		In.homeDoor = ToV(Home->GetDoorLocation());
@@ -210,7 +221,7 @@ void UIHCinematicsSubsystem::BeginDeathScene()
 
 	State->Death = ihcine::planDeath(In, State->DeathTuning);
 	EnsureCamera();
-	if (!Camera) return;
+	if (!Camera) return; // nothing taken yet: the gameplay view stays
 	if (PC->GetViewTarget() != Camera) PreviousViewTarget = PC->GetViewTarget();
 	PC->SetViewTargetWithBlend(Camera, 0.f);
 	SceneKind = EIHSceneKind::Death;
@@ -230,7 +241,11 @@ void UIHCinematicsSubsystem::BeginBirthScene()
 {
 	UWorld* World = GetWorld();
 	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
-	if (!State || !Sim || !PC || !PC->PlayerCameraManager) return;
+	if (!State || !Sim || !PC || !PC->PlayerCameraManager)
+	{
+		RestoreView(true);
+		return;
+	}
 
 	const FIHLifeView Life = Sim->GetPlayerLife();
 	FIHPersonView Me;
@@ -286,7 +301,8 @@ void UIHCinematicsSubsystem::BeginBirthScene()
 #endif
 	if (Available < 1.0)
 	{
-		EndScene(true);
+		// No time for a first look: hand the view straight back from where the descent landed.
+		RestoreView(true);
 		return;
 	}
 	In.secondsAvailable = Available;
@@ -300,7 +316,11 @@ void UIHCinematicsSubsystem::BeginBirthScene()
 
 	State->Birth = ihcine::planBirth(In, State->BirthTuning);
 	EnsureCamera();
-	if (!Camera) return;
+	if (!Camera)
+	{
+		RestoreView(true);
+		return;
+	}
 	if (PC->GetViewTarget() != Camera) PC->SetViewTargetWithBlend(Camera, 0.f);
 	SceneKind = EIHSceneKind::Birth;
 	SceneTime = 0.0;
@@ -405,6 +425,7 @@ void UIHCinematicsSubsystem::TickScene(double RealDelta)
 		SceneFrame.Duration = float(P.duration);
 		SceneFrame.Letterbox = float(F.letterbox);
 		SceneFrame.Saturation = float(F.saturation);
+		SceneFrame.Vignette = float(F.vignette);
 		SceneFrame.Fade = float(F.fade);
 		SceneFrame.WorldTimeScale = float(F.worldTimeScale);
 		OnSceneFrame.Broadcast(SceneFrame);
@@ -425,12 +446,13 @@ void UIHCinematicsSubsystem::TickScene(double RealDelta)
 		}
 		const ihcine::BirthFrame F = ihcine::sampleBirth(P, SceneTime);
 		ApplyCamera(ToF(F.camera.position), ToF(F.camera.target), float(F.camera.fovDeg), float(F.camera.fstop), float(F.camera.focusCm));
-		ApplyPost(1.f, float(F.vignette), float(F.blur), 0.f);
+		ApplyPost(1.f, float(F.vignette), float(F.blur), float(F.exposureLift));
 		ApplyFade(float(F.fade));
 		SceneFrame.Beat = FName(ANSI_TO_TCHAR(ihcine::birthBeatName(F.beat)));
 		SceneFrame.Duration = float(P.duration);
 		SceneFrame.Letterbox = float(F.letterbox);
 		SceneFrame.Saturation = 1.f;
+		SceneFrame.Vignette = float(F.vignette);
 		SceneFrame.Fade = float(F.fade);
 		SceneFrame.Echo = float(F.echo);
 		SceneFrame.FacePerson = FamilyIds.IsValidIndex(F.face) ? FamilyIds[F.face] : -1;
@@ -478,23 +500,31 @@ void UIHCinematicsSubsystem::TickScene(double RealDelta)
 	}
 }
 
-void UIHCinematicsSubsystem::EndScene(bool bBlendBack)
+void UIHCinematicsSubsystem::RestoreView(bool bBlendBack)
+{
+	// Hand the view back to the player and clear everything a scene put on screen.
+	ApplyTimeScale(1.f);
+	UWorld* World = GetWorld();
+	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	if (PC && Camera && PC->GetViewTarget() == Camera)
+	{
+		AActor* Back = PC->GetPawn() ? static_cast<AActor*>(PC->GetPawn()) : PreviousViewTarget.Get();
+		if (Back && Back != Camera) PC->SetViewTargetWithBlend(Back, bBlendBack ? BlendBackSeconds : 0.f, VTBlend_EaseInOut, 2.f);
+	}
+	ApplyFade(0.f);
+	ApplyPost(1.f, 0.f, 0.f, 0.f);
+}
+
+void UIHCinematicsSubsystem::EndScene(bool bBlendBack, bool bKeepCamera)
 {
 	const EIHSceneKind Ended = SceneKind;
 	if (Ended == EIHSceneKind::None) return;
 	SceneKind = EIHSceneKind::None;
-	ApplyTimeScale(1.f);
-	UWorld* World = GetWorld();
-	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
 	// A milestone ends exactly on the gameplay camera, so its cut back is invisible;
-	// a birth blends; a death hands the cine camera straight to the time-skip.
-	if (PC && Ended != EIHSceneKind::Death && PC->GetViewTarget() == Camera)
-	{
-		AActor* Back = PC->GetPawn() ? static_cast<AActor*>(PC->GetPawn()) : PreviousViewTarget.Get();
-		if (Back && Back != Camera) PC->SetViewTargetWithBlend(Back, bBlendBack ? BlendBackSeconds : 0.f, VTBlend_EaseInOut, 2.f);
-		ApplyFade(0.f);
-		ApplyPost(1.f, 0.f, 0.f, 0.f);
-	}
+	// a birth blends; a death handed to the time-skip keeps the cine camera (bKeepCamera),
+	// any other ending (a new run, a load) gives the view back.
+	if (bKeepCamera) ApplyTimeScale(1.f);
+	else RestoreView(bBlendBack);
 	SceneFrame = FIHSceneFrame();
 	OnSceneEnded.Broadcast(Ended);
 }

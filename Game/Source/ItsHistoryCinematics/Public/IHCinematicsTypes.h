@@ -54,6 +54,8 @@ struct ITSHISTORYCINEMATICS_API FIHSkipFrame
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float NewGradeWeight = 0.f;
 	// 0 picture .. 1 black (already applied to the camera manager).
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Fade = 0.f;
+	// Letterbox bars (0..1) carried from the death scene, easing out over the first 1.5 s of the lift.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Letterbox = 0.f;
 	// The headline card on screen: index into FIHTimeSkipView::Headlines, or -1.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") int32 HeadlineIndex = -1;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") int32 HeadlineFact = -1;
@@ -93,6 +95,7 @@ struct ITSHISTORYCINEMATICS_API FIHSceneFrame
 	// 0..1 bar weight: UI draws the letterbox bars.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Letterbox = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Saturation = 1.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Vignette = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Fade = 0.f;
 	// 0..1 Echo amber accent (past-life home, your blood, a loop, an omen milestone).
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Cinematics") float Echo = 0.f;

@@ -134,7 +134,9 @@ DeathPlan planDeath(const DeathInput& in, const DeathTuning& t) {
   if (g == Group::Violent) S = t.violentSettleSeconds, L = t.violentLingerSeconds, R = t.violentReleaseSeconds;
   if (g == Group::Suicide) S = t.suicideSettleSeconds, L = t.suicideLingerSeconds, R = t.suicideReleaseSeconds;
   const double natural = S + L + R;
-  const double D = in.secondsAvailable > 0 ? in.secondsAvailable : natural;
+  // Never shorter than a tenth of a second, whatever the tuning or the time left.
+  const double D0 = in.secondsAvailable > 0 ? in.secondsAvailable : natural;
+  const double D = D0 > 0.1 ? D0 : 0.1;
   if (natural <= 0) {
     S = 0, L = D, R = 0;
   } else if (D >= natural) {
