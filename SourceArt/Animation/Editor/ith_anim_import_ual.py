@@ -10,8 +10,9 @@ Inputs: the UAL files in the folder given by $ITH_UAL_DIR, else the first line o
 <ITH_RUNNER_OUT>/Animation/ual_dir.txt, else Game/Saved/ITH/Animation/ual_dir.txt
 (the unzipped Standard downloads; see SourceArt/Animation/Docs/UAL.md). Each pack is
 ONE file holding every take on one rig. The script looks through the folder for a
-UAL1 and a UAL2 file (.fbx preferred, the legacy importer we proved with Mixamo;
-ITH_UAL_FORMAT=glb picks the .glb files, imported through Interchange).
+UAL1 and a UAL2 file (.fbx, the legacy importer we proved with Mixamo, scaled by
+ITH_UAL_FBX_SCALE, default 100). ITH_UAL_FORMAT=glb exists but don't use it: Interchange
+gives each pack its own skeleton, so UAL2 never binds to the proxy (PC run 2026-12-16).
 
 Output, all under /Game/ItsHistory/Animation/Source/UAL:
   SK_IH_UALProxy (+ its skeleton), from the UAL1 file;
