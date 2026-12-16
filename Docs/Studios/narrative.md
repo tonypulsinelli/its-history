@@ -22,7 +22,7 @@ to write for it.
 | `achievements.json` | 55 achievements, 35 of them multi-life, with public-safe text | |
 | `causal_loops.json` | 10 deterministic loops, each with 4+ hints planted in town and its reveal card | |
 | `beats.json` | 127 school and work beat cards (at least 9 per band) (a deck per workplace, school split child/teen), 16 milestone scenes (one waiting on Gameplay), 5 chapter cards, 7 dare place names, for Gameplay | NAR-07 |
-| `npc_lines.json` | 280 lines townsfolk say aloud: condolences (with age-neutral ones for a child who died), wedding congratulations, greetings by feeling, time of day and season, farewells, and replies (for NPC life) | NPC-04 ask |
+| `npc_lines.json` | 330 lines townsfolk say aloud: graveside condolences and memories (with age-neutral ones for a child who died), wedding congratulations, greetings by feeling, time of day and season, farewells, and replies (for NPC life) | NPC-04 ask |
 | `ui_strings.json` | UI-only copy for the slice: title and credit, death card, time-skip, rebirth line, loop titles, run end | |
 | `sim/marrow-falls.config.json` | A sim config override the runner loads today: the Almanac's omen lines in the game's voice | |
 

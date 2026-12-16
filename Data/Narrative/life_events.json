@@ -2401,8 +2401,9 @@
           "resultText": "Whoever you were can keep their secrets. The ash goes over the Falls. Some part of you is relieved, and some part never forgives you."
         }
       ],
-      "simStatus": "implemented",
-      "alsoStages": ["Child", "Adolescent", "Elder"]
+      "simStatus": "partial",
+      "alsoStages": ["Child", "Adolescent", "Elder"],
+      "note": "The sim has the feature, but the life-event director can't read these conditions or this cast yet, so the scene waits (QA-18; asked Sim)."
     },
     {
       "id": "pl_wrong_story",
@@ -2445,8 +2446,9 @@
           "resultText": "\"Didn't I hear it was the other way round?\" The story bends back toward the truth. It doesn't know why."
         }
       ],
-      "simStatus": "implemented",
-      "alsoStages": ["Child", "Adolescent", "Elder"]
+      "simStatus": "partial",
+      "alsoStages": ["Child", "Adolescent", "Elder"],
+      "note": "The sim has the feature, but the life-event director can't read these conditions or this cast yet, so the scene waits (QA-18; asked Sim)."
     },
     {
       "id": "pl_older_descendant",
@@ -2636,7 +2638,7 @@
       "alsoStages": ["Elder"],
       "ageRange": [25, 90],
       "status": "proposal",
-      "trigger": { "when": ["culture.prosperity <= 0.4"] },
+      "trigger": { "when": ["culture.prosperity <= 0.6"] },
       "weight": 2.0,
       "cooldownYears": 12,
       "location": "town_hall",
@@ -2662,7 +2664,7 @@
         }
       ],
       "simStatus": "implemented",
-      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+      "note": "0.6 is about the town's bottom tenth; at 0.4 it never fired in QA's 1,333 lives (QA-18)."
     },
     {
       "id": "adult_neighborhood_watch",
