@@ -230,6 +230,7 @@ private:
 	void RefreshPrompt();
 	void ShowToast(UWidget* Root, float& Timer, float Seconds);
 	void TickToast(UWidget* Root, float& Timer, float DeltaTime);
+	bool AreMomentsHeld() const; // ih.ui.moments hold (shot runs)
 	bool bLastEchoNearby = false;
 	bool bClaimedHud = false;
 	float ClockTimer = 0.f;
