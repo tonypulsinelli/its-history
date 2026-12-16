@@ -44,7 +44,7 @@ Sizes: yard pieces in 3 m cells (300 cm), furniture in 50 cm units, as in the ca
 | Module | Size (cm) | Slots | Remnant (ruin / empty lot) | Surfaces (Megascans claimed 16 Dec) |
 |---|---|---|---|---|
 | SM_Basement_1x1 | 300x300, 250 deep below plinth | Wall, Floor | open pit with block walls, water at bottom | Smooth Concrete, Concrete Damaged |
-| SM_Stairs_1x1 | 300x300x300, straight flight + rail | Trim, Floor | stringers only | Painted Planks |
+| SM_Stairs_1x1 | 300x300x300, switchback, 16 x 18.75 cm risers, 28.57 going + rail | Trim, Floor | stringers only | Painted Planks |
 | SM_Deck_1x1 | 300x300x60, joists + boards | Trim, Floor | joists with gaps | Painted Wooden Planks |
 | SM_Pool | 2x3 or 3x4 cells, coping + shell + water plane | Wall, Floor, Water | cracked empty shell, leaves, then outline in grass | Smooth Concrete, Dirt, Leakage |
 | SM_Path_1x1 | 300x300x5 stepping slabs | Floor | slabs sunk in grass | Dirty Sidewalk Tiles, Lawn Grass |

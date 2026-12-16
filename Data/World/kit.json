@@ -2,7 +2,8 @@
   "_doc": "Modular building kit contract. Units: centimetres, UE axes (X forward/out of the facade, Y right along the facade, Z up). Every module's pivot is bottom-left-back on the grid. Meshes are generated as placeholders by SourceArt/World/Tools/kitgen and later replaced by hand-made Nanite meshes with the same names, sizes, pivots and material slots, so recipes never change.",
   "module_files": [
     "kit_build.json",
-    "kit_street.json"
+    "kit_street.json",
+    "kit_interior.json"
   ],
   "grid": {
     "cell": 300,

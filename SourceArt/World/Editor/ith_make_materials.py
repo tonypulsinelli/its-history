@@ -13,7 +13,8 @@ or headless:
 What it makes (in /Game/ItsHistory/World/Materials):
   * MI_ITH_<Slot> for every kit material slot (Wall, Trim, Roof, Glass, Metal,
     Ground, Sign, and the build-and-buy slots Floor, Wood, Fabric, Foliage,
-    Water, Decal from kit_build.json), parented to the slot's master from kit.json. These are the
+    Water, Decal from kit_build.json, and the interior slot Plaster from
+    kit_interior.json), parented to the slot's master from kit.json. These are the
     defaults ith_import_kit.py assigns.
   * MI_ITH_<Slot>_<Group>_<Colour> palette variants (e.g.
     MI_ITH_Wall_Siding_Cream, MI_ITH_Roof_Roof_Slate), one per relevant
@@ -56,6 +57,8 @@ SLOT_DEFAULTS = {
     "Foliage": ("foliage", "summer"),
     "Water": ("glass", "day"),
     "Decal": ("decay", "soot"),
+    # interior slot (Data/World/kit_interior.json, WLD-08): painted drywall / plaster walls and ceilings
+    "Plaster": ("trim", "white"),
 }
 # (group, [keys or None for all], layer name or None)
 SLOT_VARIANTS = {
@@ -72,6 +75,7 @@ SLOT_VARIANTS = {
     "Wood": [("wood", None, "siding")],
     "Fabric": [("siding", None, "paint"), ("trim", ["navy", "oxblood", "forest"], "paint")],
     "Foliage": [("foliage", None, None)],
+    "Plaster": [("siding", None, "paint"), ("trim", ["white"], "paint")],
 }
 
 

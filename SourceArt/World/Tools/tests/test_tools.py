@@ -879,3 +879,186 @@ class ScannedMastersTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InteriorKitTests(unittest.TestCase):
+    """WLD-08: House A interior pieces (kit_interior.json / kit_interior.py) line up with the grid and the
+    exterior kit, the doorway is passable, stairs rise one storey with uniform in-code risers, glbs are valid."""
+    IDS = ["SM_Wall_Interior_1x1", "SM_Wall_InteriorDoorway_1x1", "SM_Floor_Interior_1x1", "SM_Stairs_L"]
+    MAX_RISER, MIN_GOING = 19.0, 25.0
+    DOOR_W, DOOR_H = 80.0, 200.0
+
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = load("kit.json")
+        cls.grid = cls.kit["grid"]
+        cls.mods = {m["id"]: m for m in cls.kit["modules"]}
+        cls.tmp = tempfile.mkdtemp(prefix="ith_interior_")
+        cls.meshes = {}  # mesh name -> (module id, variant, doc, prims)
+        for mid in cls.IDS + ["SM_Stairs_1x1"]:
+            mod = cls.mods[mid]
+            for var in [None] + list(mod.get("variants", [])):
+                name = mid if var is None else kitgen.variant_mesh_name(mid, var)
+                m = kitgen.build_module(mod, var if var else (mod.get("variants") or [None])[0])
+                path = os.path.join(cls.tmp, name + ".glb")
+                kitgen.write_glb(m, path)
+                doc, prims = validate_glb(path)
+                cls.meshes[name] = (mid, var, doc, prims)
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def tris(self, name, slots=None):
+        """[(tri UE cm (k,3,3), normals UE (k,3))] for a mesh, optionally limited to slots."""
+        _, _, _, prims = self.meshes[name]
+        ts, ns = [], []
+        for p in prims.values():
+            if slots and p["material"] not in slots:
+                continue
+            ue = kitgen.gltf_to_ue_points(p["pos"].astype(np.float64))
+            ts.append(ue[p["idx"].reshape(-1, 3)])
+            ns.append(p["nrm"][p["idx"].reshape(-1, 3)][:, 0][:, [0, 2, 1]].astype(np.float64))
+        return np.concatenate(ts), np.concatenate(ns)
+
+    def test_registered_and_slots(self):
+        self.assertIn("kit_interior.json", self.kit["module_files"])
+        for mid in self.IDS:
+            self.assertIn(mid, kitgen.BUILDERS)
+        self.assertIn("Plaster", self.kit["material_slots"])
+        self.assertIn("Plaster", kitgen.SLOT_PREVIEW)
+
+    def test_grid_alignment(self):
+        g = self.grid
+        cell, storey, snap, wall_t = g["cell"], g["storey"], g["snap"], g["wall_thickness"]
+        ext_wall = self.mods["SM_Wall_Solid_1x1"]["size"]
+        ext_floor = self.mods["SM_Floor_1x1"]["size"]
+        for mid in ("SM_Wall_Interior_1x1", "SM_Wall_InteriorDoorway_1x1"):
+            self.assertEqual(self.mods[mid]["size"], [wall_t, cell, storey], mid)
+            self.assertEqual(self.mods[mid]["size"][1:], ext_wall[1:], f"{mid} must line up with exterior walls")
+        self.assertEqual(self.mods["SM_Floor_Interior_1x1"]["size"], [cell, cell, ext_floor[2]],
+                         "interior floor must stack like SM_Floor_1x1")
+        sx, sy, sz = self.mods["SM_Stairs_L"]["size"]
+        self.assertEqual((sx % cell, sy % cell, sz % snap), (0, 0, 0))
+        self.assertEqual(self.mods["SM_Stairs_L"]["stair"]["rise"], storey)
+        interior = load("kit_interior.json")["interior"]
+        self.assertEqual(interior["ceiling_z"], storey - ext_floor[2])
+        self.assertEqual(interior["wall_module"], wall_t)
+
+    def test_glbs_valid_and_in_bounds(self):
+        for name, (mid, var, doc, prims) in self.meshes.items():
+            mod = self.mods[mid]
+            size = np.array(mod["size"], dtype=float)
+            with self.subTest(mesh=name):
+                ue, _ = self.tris(name)
+                lo, hi = ue.reshape(-1, 3).min(0), ue.reshape(-1, 3).max(0)
+                self.assertTrue(np.all(lo >= -0.01) and np.all(hi <= size + 0.01), (lo, hi, size))
+                slots = [mt["name"] for mt in doc["materials"]]
+                self.assertTrue(set(slots) <= set(mod["slots"]), slots)
+                if var is None:
+                    self.assertEqual(slots, mod["slots"])
+                    np.testing.assert_allclose(lo, 0.0, atol=0.01)
+                    np.testing.assert_allclose(hi, size, atol=0.01)
+                self.assertEqual(doc["asset"]["copyright"], "Apoth/TP")
+
+    def test_floor_variants_fill_the_cell(self):
+        for var in self.mods["SM_Floor_Interior_1x1"]["variants"]:
+            name = kitgen.variant_mesh_name("SM_Floor_Interior_1x1", var)
+            ue, n = self.tris(name, ("Floor",))
+            top = ue[n[:, 2] > 0.999]
+            with self.subTest(variant=var):
+                self.assertAlmostEqual(float(top[..., 2].max()), 20.0, places=2)
+                pts = top.reshape(-1, 3)
+                np.testing.assert_allclose(pts[:, :2].min(0), 0.0, atol=1.0)
+                np.testing.assert_allclose(pts[:, :2].max(0), 300.0, atol=1.0)
+
+    def test_doorway_passable(self):
+        for var in self.mods["SM_Wall_InteriorDoorway_1x1"]["variants"]:
+            name = kitgen.variant_mesh_name("SM_Wall_InteriorDoorway_1x1", var)
+            ue, _ = self.tris(name)
+            lo, hi = ue.min(axis=1), ue.max(axis=1)
+            # the closed leaf and its hardware (fully inside the jamb, on the leaf line) swing out of the way
+            leaf = (lo[:, 1] > 107.4) & (hi[:, 1] < 192.6) & (lo[:, 0] > 4.9) & (hi[:, 0] < 15.1) & (lo[:, 2] < 206)
+            keep = ~leaf if var == "door" else np.ones(len(ue), bool)
+            with self.subTest(variant=var):
+                band = keep & (hi[:, 2] > 1.0) & (lo[:, 2] < self.DOOR_H) & (hi[:, 1] > 60) & (lo[:, 1] < 240)
+                cy = 0.5 * (lo[:, 1] + hi[:, 1])
+                left = hi[band & (cy < 150), 1].max()
+                right = lo[band & (cy > 150), 1].min()
+                self.assertFalse(np.any(band & (lo[:, 1] < 150) & (hi[:, 1] > 150)), "something spans the opening")
+                self.assertGreaterEqual(right - left, self.DOOR_W, (left, right))
+                over = keep & (hi[:, 1] > 150 - self.DOOR_W / 2) & (lo[:, 1] < 150 + self.DOOR_W / 2) & (hi[:, 2] > 1.0)
+                self.assertGreaterEqual(lo[over, 2].min(), self.DOOR_H)
+
+    def stair_levels(self, name):
+        """Tread/landing top levels: [(z, (xmin, ymin), (xmax, ymax))] from upward Floor faces."""
+        ue, n = self.tris(name, ("Floor",))
+        up = ue[n[:, 2] > 0.999]
+        z = np.round(up[:, 0, 2], 2)
+        out = []
+        for lv in sorted(set(z.tolist())):
+            pts = up[z == lv].reshape(-1, 3)
+            out.append((lv, pts[:, :2].min(0), pts[:, :2].max(0)))
+        return out
+
+    def test_stairs_rise_one_storey_within_code(self):
+        storey = float(self.grid["storey"])
+        for name in ("SM_Stairs_L", "SM_Stairs_L_Wall", "SM_Stairs_L_Open", "SM_Stairs_1x1"):
+            with self.subTest(mesh=name):
+                lv = self.stair_levels(name)
+                z = np.array([0.0] + [l[0] for l in lv] + [storey])
+                risers = np.diff(z)
+                self.assertTrue(np.all(np.abs(risers - risers.mean()) < 0.05), risers)
+                self.assertLessEqual(risers.max(), self.MAX_RISER)
+                self.assertAlmostEqual(float(risers.sum()), storey, places=2)
+                if name.startswith("SM_Stairs_L"):
+                    st = self.mods["SM_Stairs_L"]["stair"]
+                    self.assertEqual(len(risers), st["risers"])
+                    self.assertAlmostEqual(float(risers.mean()), st["riser_cm"], places=2)
+                for (za, a0, a1), (zb, b0, b1) in zip(lv, lv[1:]):
+                    depth = min(a1 - a0)  # walkable depth of each tread top (landing: its smaller side)
+                    self.assertGreaterEqual(depth, self.MIN_GOING, (za, a0, a1))
+                    step = max(np.abs(b0 - a0).max(), np.abs(b1 - a1).max())
+                    self.assertGreaterEqual(step, self.MIN_GOING, (za, zb))
+
+    def test_stairs_l_layout_and_headroom(self):
+        st = self.mods["SM_Stairs_L"]["stair"]
+        storey, floor_t = self.grid["storey"], self.mods["SM_Floor_1x1"]["size"][2]
+        for name in ("SM_Stairs_L_Wall", "SM_Stairs_L_Open"):
+            with self.subTest(mesh=name):
+                lv = self.stair_levels(name)
+                # going between flight treads matches the data
+                g = [abs(b[1][1] - a[1][1]) for a, b in zip(lv[:7], lv[1:8])]
+                np.testing.assert_allclose(g, st["going_cm"], atol=0.05)
+                # last tread ends at the arrival face; nothing of the stair occupies the floor slab over cell 0
+                self.assertAlmostEqual(float(lv[-1][2][0]), st["arrival"]["x"], places=2)
+                ue, _ = self.tris(name)
+                lo, hi = ue.min(axis=1), ue.max(axis=1)
+                slab = (hi[:, 2] > storey - floor_t + 0.01) & (lo[:, 1] < 300 - 0.01)
+                self.assertFalse(np.any(slab), "geometry where the floor above cell 0 goes")
+                # headroom under that floor for every tread in cell 0
+                tops = [l[0] for l in lv if l[1][1] < 300]
+                self.assertGreaterEqual(storey - floor_t - max(tops), 200.0)
+
+    def test_plaster_and_variant_materials_planned(self):
+        saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = make_unreal_stub()
+        sys.path.insert(0, EDITOR)
+        try:
+            for n in ("ith_common", "ith_make_materials"):
+                sys.modules.pop(n, None)
+            M = importlib.import_module("ith_make_materials")
+            plans = {p["name"]: p for p in M.plan_instances(self.kit, load("art_tokens.json"))}
+            self.assertEqual(plans["MI_ITH_Plaster"]["layer"], "paint")
+            self.assertIsNotNone(plans["MI_ITH_Plaster"]["color"])
+            vm = self.mods["SM_Floor_Interior_1x1"]["variant_materials"]
+            for var in self.mods["SM_Floor_Interior_1x1"]["variants"]:
+                self.assertIn(vm[var], plans, var)
+        finally:
+            sys.path.remove(EDITOR)
+            for n in ("ith_common", "ith_make_materials"):
+                sys.modules.pop(n, None)
+            if saved is None:
+                sys.modules.pop("unreal", None)
+            else:
+                sys.modules["unreal"] = saved

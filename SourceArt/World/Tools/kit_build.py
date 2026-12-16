@@ -225,11 +225,15 @@ def b_basement(m, sx, sy, sz, v):
 
 
 def b_stairs(m, sx, sy, sz, v):
-    """Switchback (U) stair: flight up +Y, half landing, flight back -Y to the floor above."""
-    n = 7                      # risers per flight, 14 in all
+    """Switchback (U) stair: flight up +Y, half landing, flight back -Y to the floor above.
+
+    16 equal risers of 18.75 cm (building code: <= 19), 28.57 cm going (200 cm per 7 treads), the same
+    going as SM_Stairs_L (kit_interior.py). The 16th riser steps from the last tread at Y 0..28.6 onto
+    the floor of the cell beyond -Y."""
+    n = 8                      # risers per flight, 16 in all
     r = sz / (2 * n)
     run = 200.0
-    tr = run / n
+    tr = run / (n - 1)         # 7 treads per flight
     w1 = (0.0, 140.0)          # flight 1 width in X
     w2 = (160.0, sx)           # flight 2
     land = sz / 2
@@ -246,7 +250,7 @@ def b_stairs(m, sx, sy, sz, v):
     for (x0, x1) in ((140, 150), (150, 160)):
         m.box("Trim", (x0, run + 2, 0), (x1, run + 12, land - 24), 1.0)  # landing posts
     # flight 2
-    for j in range(n):
+    for j in range(n - 1):
         y1 = run - j * tr
         y0 = max(0.0, y1 - tr)
         ztop = land + (j + 1) * r
@@ -266,7 +270,7 @@ def b_stairs(m, sx, sy, sz, v):
         m.box("Trim", (143.5, yc - 1.5, (i + 1) * r), (146.5, yc + 1.5, (i + 1) * r + 90 + 0.5 * tr * land / run), 0.5)
     m.box("Trim", (150, run + 2, land), (160, run + 12, land + 100), 1.5)       # newel on the landing
     bar(m, "Trim", "x", (run + 6, land + 96), (0, sz + 96), 3, 156, 162, 1.0, clip=[(1, None, sz - 2)])
-    for j in range(n):
+    for j in range(n - 1):
         yc = run - (j + 0.5) * tr
         ztop = land + (j + 1) * r
         hi = min(sz - 4, ztop + 90 + 0.5 * tr * land / run)
