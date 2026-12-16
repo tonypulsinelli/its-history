@@ -1246,7 +1246,7 @@ FIHVerbResult UIHSimSubsystem::DoVerb(const FIHVerbOption& Verb)
 	{
 		const int32 Index = FMath::Clamp(Verb.Fact, 0, int32(UE_ARRAY_COUNT(Risks)) - 1);
 		const bool bKilled = Verb.Danger > 0.f
-			? Api.takeRisk(ToS(Risks[Index]), double(FMath::Min(Verb.Danger, 1.f)))
+			? Api.takeRisk(ToS(Risks[Index]), double(FMath::Min(Verb.Danger, 1.f)), Verb.Place.IsNone() ? std::string() : ToS(Verb.Place.ToString()))
 			: Api.takeRisk(ToS(Risks[Index]));
 		Result.bSuccess = !bKilled;
 		Result.Message = bKilled ? LOCTEXT("RiskDied", "It goes wrong.") : LOCTEXT("RiskLived", "Your heart pounds. You get away with it.");
