@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
   }
 
   SkipInput in;
-  in.kind = gap == 0 ? SkipKind::Loop : (runEnd ? SkipKind::RunEnd : SkipKind::Gap);
+  in.kind = runEnd ? SkipKind::RunEnd : (gap == 0 ? SkipKind::Loop : SkipKind::Gap);
   in.fromYear = 61;
   in.toYear = 61 + gap;
   in.populationBefore = 212;

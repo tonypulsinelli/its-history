@@ -150,6 +150,8 @@ void UIHCinematicsSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldP
 {
 	if (NewPhase == EIHPhase::Dying)
 	{
+		// A preview still playing hands the view back before the real death plays.
+		if (bPreview) EndSkip(true);
 		CaptureDeath();
 	}
 	else if (NewPhase == EIHPhase::TimeSkip)
@@ -168,8 +170,10 @@ void UIHCinematicsSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldP
 #endif
 	else if (bActive && !bPreview && (NewPhase == EIHPhase::Living || NewPhase == EIHPhase::Boot))
 	{
-		// Control returns to the player (or a new run starts): the sequence ends here.
-		EndSkip(true);
+		// Control returns to the player (or a new run starts): the sequence ends here,
+		// unless the camera is still landing (Tick ends it on the last frame).
+		const bool bLanding = NewPhase == EIHPhase::Living && bPlanned && Frame.Beat == EIHSkipBeat::Descend;
+		if (!bLanding) EndSkip(true);
 	}
 }
 
@@ -363,7 +367,7 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 		double LiftFade = 0.0;
 		const ihcine::CameraPose P = ihcine::liftPose(State->Input, T, PreRoll, &LiftFade);
 		ApplyCamera(ToF(P.position), ToF(P.target), float(P.fovDeg), float(P.fstop), float(P.focusCm));
-		ApplyFade(float(LiftFade));
+		if (State->Input.reduceMotion) ApplyFade(float(LiftFade)); // only reduced motion dips; leave other fades alone
 		Frame.Fade = float(LiftFade);
 		const double Lift = T.liftSeconds > 0 ? FMath::Min(PreRoll, T.liftSeconds * T.preRollMaxFraction) / T.liftSeconds : 1.0;
 		const double S = Lift * Lift * (3.0 - 2.0 * Lift);
