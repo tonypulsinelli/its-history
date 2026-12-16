@@ -16,6 +16,7 @@
 
 class UPostProcessComponent;
 class UDecalComponent;
+class UMaterialParameterCollection;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnLightningStrike, float, Strength);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnWeatherChanged, EIHLgtWeather, Weather);
@@ -68,6 +69,10 @@ public:
 	FIHRoomLight EvaluateRoomLight(FName RoomKind, bool bOccupied, bool bAsleep, float WindowAzimuthDeg,
 		float WindowSize, float Upkeep, int32 HouseId) const;
 
+	/** LGT-13: Town's water collection (TWN-13); GetWaterState() is pushed into it on every water update. */
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|Lighting")
+	FString WaterMPCPath = TEXT("/Game/ItsHistory/Town/Materials/MPC_ITH_Water.MPC_ITH_Water");
+
 	/** Real seconds between water updates (each costs ~48 light evaluations). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Lighting")
 	float WaterRefreshSeconds = 1.f;
@@ -108,6 +113,11 @@ protected:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "ItsHistory|Lighting")
 	FIHWaterState Water;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollection> WaterMPC;
+
+	void PushWaterToMPC();
 
 	uint64 LastSeed = 1;
 	bool bSimStorm = false;

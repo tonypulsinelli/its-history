@@ -9,6 +9,8 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Kismet/KismetMaterialLibrary.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -172,6 +174,10 @@ void AIHLightingAtmosphere::BeginPlay()
 		Slot.Decal->DecalSize = Extent;
 		Slot.Decal->SetWorldLocation(FVector(0.f, 0.f, 0.f));
 	}
+
+	// LGT-13: Town's water materials (TWN-13) read MPC_ITH_Water; absent until Town's script has run.
+	WaterMPC = LoadObject<UMaterialParameterCollection>(nullptr, *WaterMPCPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!WaterMPC) UE_LOG(LogItsHistory, Log, TEXT("Lighting: %s not built yet; river and Falls keep their defaults."), *WaterMPCPath);
 
 	FPostProcessSettings& P = LightPost->Settings;
 	// Lumen: the look depends on bounce light off wet asphalt and painted siding.
@@ -365,10 +371,27 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 		Water.Ripple = float(W.ripple);
 		Water.Roar = float(W.roar);
 		Water.bFlood = bSimFlood;
+		PushWaterToMPC();
 	}
 	if (bWeatherChanged)
 	{
 		bHaveWeather = true;
 		OnWeatherChanged.Broadcast(NewWeather);
 	}
+}
+
+void AIHLightingAtmosphere::PushWaterToMPC()
+{
+	if (!WaterMPC) return;
+	const TPair<const TCHAR*, float> Scalars[] = {
+		{ TEXT("RiverLevel"), Water.RiverLevel }, { TEXT("RiverSpeed"), Water.RiverSpeed },
+		{ TEXT("Turbidity"), Water.Turbidity },   { TEXT("Ripple"), Water.Ripple },
+		{ TEXT("RiverIce"), Water.RiverIce },     { TEXT("FallsFlow"), Water.FallsFlow },
+		{ TEXT("FallsIce"), Water.FallsIce },     { TEXT("Icicles"), Water.Icicles },
+	};
+	for (const TPair<const TCHAR*, float>& S : Scalars)
+	{
+		UKismetMaterialLibrary::SetScalarParameterValue(this, WaterMPC, FName(S.Key), S.Value);
+	}
+	UKismetMaterialLibrary::SetVectorParameterValue(this, WaterMPC, FName(TEXT("Tint")), Water.Tint);
 }
