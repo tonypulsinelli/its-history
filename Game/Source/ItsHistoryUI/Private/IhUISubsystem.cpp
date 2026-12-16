@@ -1871,6 +1871,12 @@ void UIhUISubsystem::StartNewRun(EIHLifePreset LifeLength, int32 Seed)
 	}
 	// Session only (never saved to settings); StartNewRun keeps it.
 	SimSubsystem->SetLifePreset(LifeLength);
+	// Cards of the run that ends (even one parked under the title) never show
+	// in the new one; the sim goes Boot -> Living without a phase broadcast.
+	if (GameplayBridge)
+	{
+		GameplayBridge->ClearQueue();
+	}
 	SimSubsystem->StartNewRun(Seed);
 }
 
@@ -2269,10 +2275,6 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 	PrimaryLayout = CreateWidget<UIhPrimaryLayout>(Owner, LayoutClass);
 	// New layers start uncovered: TickMenuCover decides again from scratch.
 	bMenuCover = false;
-	if (GameplayBridge)
-	{
-		GameplayBridge->SetHeld(false);
-	}
 	if (!PrimaryLayout)
 	{
 		return nullptr;
@@ -2291,6 +2293,11 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 	OpenScreen(EIhScreen::Hud);
 	RefreshAll();
 	ApplyFallbackInput();
+	// The new layout is up: cards held for the old one may show (TickMenuCover holds them again under a menu).
+	if (GameplayBridge)
+	{
+		GameplayBridge->SetHeld(false);
+	}
 	return PrimaryLayout;
 }
 
@@ -2756,7 +2763,8 @@ void UIhUISubsystem::RemoveInput()
 
 void UIhUISubsystem::OnNotebookAction(const FInputActionValue& /*Value*/)
 {
-	if (SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
+	// Not under a menu in front (title, settings...): the layer is hidden there.
+	if (!bMenuCover && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
 	{
 		ToggleScreen(EIhScreen::Notebook);
 	}
@@ -2764,7 +2772,8 @@ void UIhUISubsystem::OnNotebookAction(const FInputActionValue& /*Value*/)
 
 void UIhUISubsystem::OnLifeOverviewAction(const FInputActionValue& /*Value*/)
 {
-	if (SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
+	// Not under a menu in front (title, settings...): the layer is hidden there.
+	if (!bMenuCover && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
 	{
 		ToggleScreen(EIhScreen::LifeOverview);
 	}
@@ -2772,7 +2781,8 @@ void UIhUISubsystem::OnLifeOverviewAction(const FInputActionValue& /*Value*/)
 
 void UIhUISubsystem::OnDayAction(const FInputActionValue& /*Value*/)
 {
-	if (SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
+	// Not under a menu in front (title, settings...): the layer is hidden there.
+	if (!bMenuCover && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
 	{
 		ToggleScreen(EIhScreen::Day);
 	}
@@ -2780,6 +2790,10 @@ void UIhUISubsystem::OnDayAction(const FInputActionValue& /*Value*/)
 
 void UIhUISubsystem::OnWheelConfirmAction(const FInputActionValue& /*Value*/)
 {
+	if (bMenuCover)
+	{
+		return; // the wheel is hidden under a menu in front
+	}
 	if (UIhWheelScreen* Wheel = Cast<UIhWheelScreen>(GetOpenScreen(EIhScreen::Wheel)))
 	{
 		Wheel->ConfirmHovered();
@@ -2788,6 +2802,10 @@ void UIhUISubsystem::OnWheelConfirmAction(const FInputActionValue& /*Value*/)
 
 void UIhUISubsystem::OnWheelCancelAction(const FInputActionValue& /*Value*/)
 {
+	if (bMenuCover)
+	{
+		return; // the wheel is hidden under a menu in front
+	}
 	if (UIhWheelScreen* Wheel = Cast<UIhWheelScreen>(GetOpenScreen(EIhScreen::Wheel)))
 	{
 		Wheel->Cancel();
@@ -2796,6 +2814,10 @@ void UIhUISubsystem::OnWheelCancelAction(const FInputActionValue& /*Value*/)
 
 void UIhUISubsystem::OnWheelStickAction(const FInputActionValue& Value)
 {
+	if (bMenuCover)
+	{
+		return; // the wheel is hidden under a menu in front
+	}
 	if (UIhWheelScreen* Wheel = Cast<UIhWheelScreen>(GetOpenScreen(EIhScreen::Wheel)))
 	{
 		Wheel->SetStick(Value.Get<FVector2D>());

@@ -15,6 +15,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Components/SlateWrapperTypes.h"
 #include "Containers/Ticker.h"
 #include "IHSimSubsystem.h"
 #include "IHTypes.h"
