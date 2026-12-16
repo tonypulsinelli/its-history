@@ -17,6 +17,7 @@ From the repo root:
 python3 SourceArt/World/Tools/kitgen.py       # -> SourceArt/World/Generated/Meshes/*.glb + kit_manifest.json
 python3 SourceArt/World/Tools/kitpreview.py   # -> SourceArt/World/Generated/Meshes/kit_preview.png (contact sheet)
 python3 SourceArt/World/Tools/lutgen.py       # -> SourceArt/World/Generated/LUTs/*.png, PP_ITH_*.json, grade_preview.png
+python3 SourceArt/World/Tools/dressgen.py     # -> SourceArt/World/Generated/Dressing/wren_street.json + .png (--all: town)
 python3 -m unittest discover SourceArt/World/Tools/tests     # or: python3 -m pytest SourceArt/World/Tools/tests
 ```
 

@@ -447,5 +447,177 @@ class HouseScriptTests(unittest.TestCase):
             else:
                 sys.modules.pop("unreal", None)
 
+
+class StreetDressingTests(unittest.TestCase):
+    """WLD-07: dressgen is deterministic, keeps props off carriageways, buildings and driveways, stays inside
+    sidewalks, only uses kit modules, dresses Wren Street densely, and the editor plan works under the stub."""
+    WREN_MIN_VISIBLE = 800     # placements visible at the preview state (upkeep 0.7, lot wear 15); 820 today
+    WREN_MIN_PROPS = 170       # the same without curb/slab/manhole/drain surface pieces; 184 today
+
+    @classmethod
+    def setUpClass(cls):
+        import dressgen
+        cls.dg = dressgen
+        cls.kit = load("kit.json")
+        cls.doc = dressgen.generate("Wren Street", kit=cls.kit)
+        cls.town = cls.doc["_town"]
+        cls.mods = {m["id"]: m for m in cls.kit["modules"]}
+
+    def _clean(self, doc):
+        return json.dumps({k: v for k, v in doc.items() if k != "_town"}, sort_keys=True)
+
+    def test_deterministic_in_process_and_across_hash_seeds(self):
+        again = self.dg.generate("Wren Street", kit=self.kit)
+        self.assertEqual(self._clean(self.doc), self._clean(again))
+        import subprocess
+        outs = []
+        for seed in ("1", "977"):
+            tmp = tempfile.mkdtemp(prefix="ith_dress_")
+            try:
+                env = dict(os.environ, PYTHONHASHSEED=seed, PYTHONDONTWRITEBYTECODE="1")
+                subprocess.run([sys.executable, os.path.join(TOOLS, "dressgen.py"), "--out", tmp, "--no-png", "-q"],
+                               check=True, env=env, stdout=subprocess.DEVNULL)
+                with open(os.path.join(tmp, "wren_street.json"), "rb") as f:
+                    outs.append(f.read())
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+        self.assertEqual(outs[0], outs[1], "output depends on PYTHONHASHSEED")
+
+    def test_modules_exist_in_kit(self):
+        for p in self.doc["placements"]:
+            m = self.mods.get(p["module"])
+            self.assertIsNotNone(m, p["module"])
+            vs = m.get("variants") or []
+            names = {m["id"]} | {kitgen.variant_mesh_name(m["id"], v) for v in vs}
+            self.assertIn(p["mesh"], names)
+            if p.get("variant") is not None:
+                self.assertIn(p["variant"], vs)
+            self.assertEqual(len(p["location"]), 3)
+            self.assertEqual(len(p["rotation"]), 3)
+
+    def test_off_carriageways_buildings_and_driveways(self):
+        dg, town = self.dg, self.town
+        road_ok = {"parking": {"SM_Car_Sedan80s", "SM_Car_Wagon80s", "SM_Car_Pickup80s"},
+                   "gutter": {"SM_StormDrain", "SM_TrafficCone", "SM_LeafPile"},
+                   "roadway": {"SM_Manhole"}}
+        for p in self.doc["placements"]:
+            m = self.mods[p["module"]]
+            if m.get("overhead"):
+                continue
+            sx, sy, _ = m["size"]
+            b = m.get("base") or [0, 0, sx, sy]
+            poly = dg.rect_corners(p["centre"][0], p["centre"][1], (b[2] - b[0]) * p["scale"][0] / 2.0,
+                                   (b[3] - b[1]) * p["scale"][1] / 2.0, p["rotation"][1])
+            with self.subTest(module=p["module"], rule=p["rule"], centre=p["centre"]):
+                if p["zone"] in road_ok:
+                    self.assertIn(p["module"], road_ok[p["zone"]])
+                for q in dg.sample_points(poly):
+                    if p["zone"] not in road_ok:
+                        self.assertIsNone(town.in_carriageway(q), "on a carriageway")
+                    self.assertIsNone(town.in_building(q), "inside a lot's building footprint")
+                    if p["zone"] != "driveway":
+                        self.assertIsNone(town.in_driveway(q), "on a driveway")
+
+    def test_street_props_stay_on_their_sidewalk(self):
+        for p in self.doc["placements"]:
+            src = p["source"]
+            if "edge" not in src or p["zone"] not in ("furniture", "frontage", "sidewalk", "curb"):
+                continue
+            e = next(x for x in self.town.edges if x["id"] == src["edge"])
+            hw, sw = e["width"] / 2.0, float(e["sidewalk"])
+            m = self.mods[p["module"]]
+            b = m.get("base") or [0, 0, m["size"][0], m["size"][1]]
+            poly = self.dg.rect_corners(p["centre"][0], p["centre"][1], (b[2] - b[0]) * p["scale"][0] / 2.0,
+                                        (b[3] - b[1]) * p["scale"][1] / 2.0, p["rotation"][1])
+            line = self.town.lines[e["id"]]
+            for q in poly:
+                d = abs(line.project(*q)[0])
+                self.assertGreaterEqual(d, hw - 1.0, (p["module"], p["centre"]))
+                self.assertLessEqual(d, hw + sw + 1.0, (p["module"], p["centre"]))
+
+    def test_wren_street_is_dense(self):
+        doc = self.doc
+        vis = [p for p in doc["placements"] if self.dg.visible(p, 0.7, 15)]
+        props = [p for p in vis if p["layer"] != "surface"]
+        self.assertGreaterEqual(len(vis), self.WREN_MIN_VISIBLE)
+        self.assertGreaterEqual(len(props), self.WREN_MIN_PROPS)
+        have = {p["module"] for p in vis}
+        for mid in ("SM_PostLamp_Acorn", "SM_StreetLight_Cobra", "SM_Hydrant", "SM_TrashCan", "SM_Bench",
+                    "SM_Planter", "SM_NewsBox", "SM_Payphone", "SM_CollectionMailbox", "SM_BikeRack",
+                    "SM_TrafficSignalMast", "SM_StreetNameSign", "SM_Curb", "SM_SidewalkSlab", "SM_Manhole",
+                    "SM_StormDrain", "SM_Car_Sedan80s"):
+            self.assertIn(mid, have)
+        self.assertEqual(doc["scope"]["street"], "wren_street")
+
+    def test_upkeep_bands(self):
+        vis = lambda u, w, pred: sum(1 for p in self.doc["placements"] if self.dg.visible(p, u, w) and pred(p))
+        litter = lambda p: p["layer"] == "clutter"
+        cars = lambda p: p["layer"] == "parking"
+        self.assertGreater(vis(0.15, 70, litter), vis(0.9, 5, litter))
+        self.assertLess(vis(0.15, 70, cars), vis(0.9, 5, cars))
+        tilted = [p for p in self.doc["placements"] if p["rule"].endswith(":tilted")]
+        self.assertTrue(tilted, "low upkeep should lean some poles/signs")
+        for p in tilted:
+            self.assertTrue(abs(p["rotation"][0]) > 1 or abs(p["rotation"][2]) > 1)
+            self.assertIsNotNone(p["show"]["upkeep"][1])
+
+    def test_material_overrides_exist(self):
+        saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = make_unreal_stub()
+        sys.path.insert(0, EDITOR)
+        try:
+            for n in ("ith_common", "ith_make_materials"):
+                sys.modules.pop(n, None)
+            M = importlib.import_module("ith_make_materials")
+            names = {p["name"] for p in M.plan_instances(self.kit, load("art_tokens.json"))}
+            for m in load("kit_street.json")["modules"]:
+                for slot, mi in m.get("materials", {}).items():
+                    self.assertIn(slot, m["slots"], m["id"])
+                    self.assertIn(mi, names, m["id"])
+        finally:
+            sys.path.remove(EDITOR)
+            for n in ("ith_common", "ith_make_materials"):
+                sys.modules.pop(n, None)
+            if saved is None:
+                sys.modules.pop("unreal", None)
+            else:
+                sys.modules["unreal"] = saved
+
+    def test_editor_plan_under_stub(self):
+        script = os.path.join(EDITOR, "ith_dress_street.py")
+        py_compile.compile(script, doraise=True, cfile=os.path.join(tempfile.gettempdir(), "ith_dress_street.pyc"))
+        with open(script, encoding="utf-8") as f:
+            self.assertIn("UNTESTED IN UE", f.read())
+        saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = make_unreal_stub()
+        sys.path.insert(0, EDITOR)
+        try:
+            for n in ("ith_common", "ith_dress_street"):
+                sys.modules.pop(n, None)
+            D = importlib.import_module("ith_dress_street")
+            doc = json.loads(self._clean(self.doc))
+            plan = D.plan_spawn(doc, self.kit)
+            n = sum(len(g["instances"]) for g in plan["groups"])
+            self.assertEqual(n, self.doc["visible_at_preview"])
+            meshes = [g["mesh"] for g in plan["groups"]]
+            self.assertEqual(meshes, sorted(meshes))
+            for g in plan["groups"]:
+                self.assertTrue(g["asset"].startswith("/Game/ItsHistory/World/Kit/"))
+                self.assertTrue(g["label"].startswith("ITH_Dress_wren_street_"))
+                for inst in g["instances"]:
+                    self.assertEqual(len(inst["custom"]), 3)
+            low = D.plan_spawn(doc, self.kit, upkeep=0.1, lot_wear=80, skip_layers=["surface"])
+            self.assertFalse(any(g["module"] in ("SM_Curb", "SM_SidewalkSlab") for g in low["groups"]))
+            a = D.parse_args(["town", "upkeep=0.3", "wear=60", "skip=surface"])
+            self.assertEqual((a["scope"], a["upkeep"], a["lot_wear"], a["skip"]), ("town", 0.3, 60.0, ["surface"]))
+        finally:
+            sys.path.remove(EDITOR)
+            for n in ("ith_common", "ith_dress_street"):
+                sys.modules.pop(n, None)
+            if saved is None:
+                sys.modules.pop("unreal", None)
+            else:
+                sys.modules["unreal"] = saved
+
 if __name__ == "__main__":
     unittest.main()
