@@ -252,7 +252,11 @@ bool UIHPlayerBodyComponent::Show()
 void UIHPlayerBodyComponent::Hide()
 {
 	AIHCharacter* Owner = Cast<AIHCharacter>(GetOwner());
-	if (USkeletalMeshComponent* Body = Owner ? Owner->GetMesh() : nullptr)
+	// Motion Matching (ih.anim.mm turned on at runtime) may already have taken this body over:
+	// then the mesh is its to restore, not ours.
+	const UIHLocomotionComponent* Loco = Owner ? Owner->FindComponentByClass<UIHLocomotionComponent>() : nullptr;
+	const bool bTakenOver = Loco && Loco->IsDriving();
+	if (USkeletalMeshComponent* Body = (Owner && !bTakenOver) ? Owner->GetMesh() : nullptr)
 	{
 		if (Cast<UIHLocoAnimInstance>(Body->GetAnimInstance()))
 		{
