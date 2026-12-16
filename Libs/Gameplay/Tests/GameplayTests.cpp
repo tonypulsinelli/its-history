@@ -433,7 +433,7 @@ static void keepToSelf() {
   for (int h = 10; h < 22; ++h) {
     ctx.clockHour = double(h);
     const ActivityDef* a = autopilotPick(cfg, clock, n, ctx);
-    CHECK(!a || a->place == "home" || a->social <= 0.0);
+    CHECK(!a || a->place == "home" || a->social < 0.1);
   }
   CHECK(setHabit(cfg, s, "keep_to_self", false, 30.0) && !habitLeverOn(cfg, s, "keepToYourself"));
 }

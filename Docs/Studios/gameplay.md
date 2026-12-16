@@ -163,9 +163,13 @@ While it is on, nobody outside the household starts anything with you, the
 town's familiarity with you fades, and social life events pick you less. What it
 costs is on Gameplay's side: Social drains 1.5x (`socialDrain`), every season
 closes with a Lonely moodlet (-0.1 for 24 played hours, `seasonMoodlet`), and
-Autopilot never picks a social activity away from home (`avoidCompany`). Family
-dinner still happens. The player's own social verbs still work and don't switch
-it off. Health and work performance are untouched.
+Autopilot never seeks company away from home (`avoidCompany`: chat, a night
+out, eating at the diner; playing on your own still happens). Family dinner
+still happens. The player's own social verbs still work and don't switch it
+off. No direct health or performance effect, but the lower mood shows in both
+through the mood modifier and hard living. Gameplay state isn't saved yet, so
+after loading a save the next season close re-syncs the sim flag from the
+habits panel, like the other levers.
 
 ## Unreal glue (GPL-03)
 
