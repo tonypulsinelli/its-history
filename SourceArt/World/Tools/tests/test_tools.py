@@ -12,6 +12,7 @@ import py_compile
 import shutil
 import struct
 import sys
+sys.dont_write_bytecode = True  # importing Game/Scripts must not leave __pycache__ in the repo
 import tempfile
 import types
 import unittest
