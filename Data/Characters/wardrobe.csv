@@ -1,0 +1,315 @@
+id,slot,name,eras,classes,jobs,stages,cut,seasons,formality,weight,palette,dress
+baby_onesie_snap,fullbody,Snap Onesie,80s|90s|modern,working|middle|wealthy,any,baby,any,any,casual,3,cream|sky|blush|sage,any
+baby_onesie_stripe,fullbody,Bold Stripe Onesie,80s|90s,working|middle,any,baby,any,any,casual,2,mustard|teal|cream,any
+baby_romper_knit,fullbody,Organic Knit Romper,modern,middle|wealthy,any,baby,any,any,casual,2,sand|sage|cream,any
+baby_romper_cord,fullbody,Corduroy Bib Romper,80s|90s|modern,working|middle,any,baby|toddler,any,any,casual,1.5,rust|mustard|olive,any
+baby_sunsuit,fullbody,Sleeveless Sunsuit,80s|90s|modern,working|middle|wealthy,any,baby|toddler,any,warm,casual,1.5,coral|sky|mustard,any
+baby_leggings,bottom,Soft Ribbed Leggings,80s|90s|modern,working|middle|wealthy,any,baby|toddler,any,any,casual,1.5,sage|blush|sky|charcoal,any
+baby_wrap_top,top,Kimono Wrap Top,90s|modern,middle|wealthy,any,baby,any,any,casual,1.2,cream|sand|sage,any
+baby_snowsuit,outer,Quilted Snowsuit,80s|90s|modern,working|middle|wealthy,any,baby|toddler,any,cold,casual,2.5,coral|sky|mustard|navy,any
+baby_pram_cardigan,outer,Chunky Knit Pram Cardigan,80s|90s|modern,working|middle|wealthy,any,baby|toddler,any,cold,casual,1.5,cream|blush|sky|mustard,any
+baby_fleece_bunting,outer,Fleece Pram Bunting,90s|modern,middle|wealthy,any,baby,any,cold,casual,1,sand|sage|navy,any
+baby_swaddle,fullbody,Muslin Swaddle,80s|90s|modern,working|middle|wealthy,any,baby,any,any,sleep,3,cream|sky|blush|sage,any
+baby_sleepsuit,fullbody,Footed Sleepsuit,80s|90s|modern,working|middle|wealthy,any,baby|toddler,any,any,sleep,2.5,sky|blush|mustard|sage,any
+baby_sleep_sack,fullbody,Zip Sleep Sack,modern,middle|wealthy,any,baby|toddler,any,cold,sleep,1.5,navy|sand|sage,any
+baby_christening_gown,fullbody,Christening Gown,80s|90s|modern,working|middle|wealthy,any,baby,any,any,formal,1,white|cream,any
+baby_party_romper,fullbody,Collared Party Romper,80s|90s|modern,working|middle|wealthy,any,baby|toddler,any,any,formal,1,navy|charcoal|cream|plum,any
+baby_booties,shoes,Knit Booties,80s|90s|modern,working|middle|wealthy,any,baby,any,any,casual,3,cream|sky|blush|mustard,any
+baby_crib_shoes,shoes,Soft Leather Crib Shoes,90s|modern,middle|wealthy,any,baby,any,any,casual,1.5,sand|navy|cherry,any
+baby_bonnet,headwear,Brimmed Sun Bonnet,80s|90s|modern,working|middle|wealthy,any,baby|toddler,any,warm,casual,1.5,cream|blush|sky,any
+baby_pompom_hat,headwear,Pompom Knit Hat,80s|90s|modern,working|middle|wealthy,any,baby|toddler,any,cold,casual,2,mustard|coral|teal|cherry,any
+baby_bib,accessory,Round Bib,80s|90s|modern,working|middle|wealthy,any,baby,any,any,casual,2,white|mustard|sky,any
+baby_mittens,accessory,Scratch Mittens,80s|90s|modern,working|middle|wealthy,any,baby,any,cold,casual,1,cream|sky,any
+toddler_tee_rocket,top,Rocket Print Tee,80s|90s|modern,working|middle|wealthy,any,toddler,any,any,casual,2.5,sky|mustard|coral|white,any
+toddler_tee_stripe,top,Breton Stripe Tee,80s|90s|modern,middle|wealthy,any,toddler|child,any,any,casual,2,navy|white|cherry,any
+toddler_sweatshirt,top,Puff-Print Sweatshirt,80s|90s,working|middle,any,toddler,any,cold,casual,2,teal|coral|mustard,any
+toddler_hoodie_ears,top,Bear-Ear Hoodie,modern,working|middle|wealthy,any,toddler,any,cold,casual,2,sand|sage|blush|olive,any
+toddler_turtleneck,top,Ribbed Turtleneck,80s,middle|wealthy,any,toddler,any,cold,casual,1,mustard|rust|navy,any
+toddler_joggers,bottom,Cuffed Joggers,80s|90s|modern,working|middle|wealthy,any,toddler,any,any,casual,2.5,charcoal|navy|sage|blush,any
+toddler_shorts,bottom,Pull-On Shorts,80s|90s|modern,working|middle|wealthy,any,toddler,any,warm,casual,2,denim|olive|coral,any
+toddler_cord_trousers,bottom,Elastic Cord Trousers,80s|90s,working|middle,any,toddler,any,cold,casual,1.5,rust|olive|brick,any
+toddler_tutu,bottom,Tulle Tutu Skirt,80s|90s|modern,working|middle|wealthy,any,toddler|child,any,any,casual,1,blush|plum|sky,f
+toddler_dungarees,fullbody,Denim Dungarees,80s|90s|modern,working|middle|wealthy,any,toddler,any,any,casual,2.5,denim|cherry|mustard,any
+toddler_pinafore,fullbody,Cord Pinafore Dress,80s|90s,working|middle,any,toddler,any,any,casual,1.5,rust|mustard|plum,f
+toddler_duffle,outer,Toggle Duffle Coat,80s|90s|modern,middle|wealthy,any,toddler|child,any,cold,casual,2,cherry|navy|mustard,any
+toddler_puffer,outer,Mini Puffer Jacket,90s|modern,working|middle|wealthy,any,toddler,any,cold,casual,2,coral|teal|sky|olive,any
+toddler_raincoat,outer,Bright Rain Mac,80s|90s|modern,working|middle|wealthy,any,toddler|child,any,any,casual,1.5,mustard|cherry|sky,any
+toddler_pyjamas,fullbody,Two-Piece Pyjamas,80s|90s|modern,working|middle|wealthy,any,toddler,any,any,sleep,2.5,sky|mustard|blush|navy,any
+toddler_footed_pjs,fullbody,Footed Fleece Pyjamas,80s|90s,working|middle|wealthy,any,toddler,any,cold,sleep,1.5,cherry|teal|sky,any
+toddler_party_dress,fullbody,Smocked Party Dress,80s|90s|modern,working|middle|wealthy,any,toddler,any,any,formal,1,blush|cream|navy,f
+toddler_little_suit,fullbody,Little Waistcoat Set,80s|90s|modern,working|middle|wealthy,any,toddler,any,any,formal,1,charcoal|navy|black|cream,m
+toddler_velcro_sneakers,shoes,Velcro Sneakers,80s|90s|modern,working|middle|wealthy,any,toddler|child,any,any,casual,3,white|cherry|sky|navy,any
+toddler_lightup_sneakers,shoes,Light-Up Sneakers,90s|modern,working|middle,any,toddler|child,any,any,casual,1.5,coral|teal|white,any
+toddler_wellies,shoes,Rubber Wellies,80s|90s|modern,working|middle|wealthy,any,toddler|child,any,cold,casual,1.5,cherry|mustard|forest,any
+toddler_strap_shoes,shoes,Patent Strap Shoes,80s|90s|modern,working|middle|wealthy,any,toddler|child,any,any,formal,1,black|cherry|navy,f
+toddler_sun_hat,headwear,Floppy Sun Hat,80s|90s|modern,working|middle|wealthy,any,toddler|child,any,warm,casual,1.5,sand|sky|coral,any
+toddler_bobble_hat,headwear,Bobble Hat,80s|90s|modern,working|middle|wealthy,any,toddler|child,any,cold,casual,2,cherry|mustard|teal,any
+toddler_animal_backpack,accessory,Animal Backpack,90s|modern,working|middle|wealthy,any,toddler,any,any,casual,1,mustard|sage|coral,any
+child_tee_comet,top,Comet Print Tee,80s|90s|modern,working|middle|wealthy,any,child,any,any,casual,3,sky|coral|mustard|white,any
+child_rugby_shirt,top,Wide-Stripe Rugby Shirt,80s,working|middle,any,child|teen,straight,any,casual,2,navy|mustard|cherry|forest,any
+child_neon_sweat,top,Neon Splash Sweatshirt,80s,working|middle,any,child,any,cold,casual,2,coral|teal|mustard,any
+child_ringer_tee,top,Ringer Tee,90s,working|middle|wealthy,any,child,any,warm,casual,2,white|cherry|navy,any
+child_flannel_shirt,top,Mini Flannel Shirt,90s,working|middle,any,child,straight,cold,casual,1.5,brick|forest|navy,any
+child_hoodie,top,Zip Hoodie,90s|modern,working|middle|wealthy,any,child,any,cold,casual,2.5,charcoal|teal|blush|olive,any
+child_pique_polo,top,Pique Polo,80s|90s|modern,middle|wealthy,any,child,straight,warm,casual,1.5,white|sky|navy,any
+child_jeans,bottom,Straight Jeans,80s|90s|modern,working|middle|wealthy,any,child,any,any,casual,3,denim,any
+child_cargo,bottom,Cargo Trousers,90s|modern,working|middle,any,child,straight,any,casual,2,olive|sand|charcoal,any
+child_shorts,bottom,Play Shorts,80s|90s|modern,working|middle|wealthy,any,child,any,warm,casual,2,denim|olive|coral|navy,any
+child_cycling_shorts,bottom,Cycling Shorts,80s|90s,working|middle,any,child|teen|young_adult,fitted,warm,casual,1.2,black|coral|teal,any
+child_leggings,bottom,Bright Leggings,80s|90s|modern,working|middle|wealthy,any,child,fitted,any,casual,2,plum|teal|charcoal|cherry,f
+child_pleated_skirt,bottom,Pleated Skirt,80s|90s|modern,middle|wealthy,any,child,any,any,casual,1.2,navy|plum|cherry,f
+child_joggers,bottom,Tapered Joggers,modern,working|middle|wealthy,any,child,any,any,casual,2,charcoal|sage|navy,any
+child_dungarees,fullbody,Play Dungarees,80s|90s|modern,working|middle,any,child,any,any,casual,1.5,denim|mustard|rust,any
+child_sundress,fullbody,Cotton Sundress,80s|90s|modern,working|middle|wealthy,any,child,fitted,warm,casual,1.5,coral|sky|mustard|blush,f
+child_anorak,outer,Pull-Over Anorak,80s|90s,working|middle,any,child,any,any,casual,1.5,teal|coral|navy,any
+child_duffle,outer,Duffle Coat,80s|90s|modern,middle|wealthy,any,child,any,cold,casual,1.5,navy|cherry|sand,any
+child_puffer,outer,Hooded Puffer,90s|modern,working|middle|wealthy,any,child,any,cold,casual,2.5,coral|teal|olive|mustard,any
+child_padded_coat,outer,Padded School Coat,80s|90s|modern,working|middle,any,child,any,cold,casual,2,navy|forest|brick,any
+child_denim_jacket,outer,Patched Denim Jacket,80s|90s,working|middle|wealthy,any,child,any,any,casual,1.2,denim,any
+child_dark_formal_jacket,top,Dark Formal Jacket and Shirt,80s|90s|modern,working|middle|wealthy,any,child,straight,any,formal,1,charcoal|navy|black,m
+child_dark_formal_trousers,bottom,Dark Formal Trousers,80s|90s|modern,working|middle|wealthy,any,child,straight,any,formal,1,charcoal|navy|black,any
+child_dark_dress,fullbody,Dark Pinafore Dress,80s|90s|modern,working|middle|wealthy,any,child,any,any,formal,1,navy|black|charcoal|ink,f
+child_velvet_dress,fullbody,Velvet Party Dress,80s|90s|modern,middle|wealthy,any,child,fitted,cold,formal,1,plum|forest|cherry,f
+child_pyjamas,fullbody,Print Pyjamas,80s|90s|modern,working|middle|wealthy,any,child,any,any,sleep,3,sky|mustard|navy|blush,any
+child_nightie,fullbody,Cotton Nightie,80s|90s|modern,working|middle|wealthy,any,child,any,warm,sleep,1.5,cream|blush|sky,f
+child_sneakers,shoes,Everyday Sneakers,80s|90s|modern,working|middle|wealthy,any,child,any,any,casual,3,white|navy|cherry,any
+child_jelly_sandals,shoes,Jelly Sandals,80s|90s,working|middle,any,child,any,warm,casual,1.5,blush|sky|coral,any
+child_hi_tops,shoes,Velcro Hi-Tops,80s|90s,working|middle|wealthy,any,child,any,any,casual,1.5,white|teal|plum,any
+child_dress_shoes,shoes,Polished Dress Shoes,80s|90s|modern,working|middle|wealthy,any,toddler|child,any,any,formal,1,black|navy,any
+child_cap,headwear,Baseball Cap,80s|90s|modern,working|middle|wealthy,any,child|teen,any,warm,casual,1.5,cherry|navy|teal,any
+child_lunchbox,accessory,Tin Lunchbox,80s|90s,working|middle,student,child,any,any,casual,1,cherry|teal|mustard,any
+school_polo,top,School Polo Shirt,80s|90s|modern,working|middle|wealthy,student,child|teen,any,any,work,2.5,white|sky,any
+school_jumper,top,V-Neck School Jumper,80s|90s|modern,working|middle|wealthy,student,child|teen,any,cold,work,2.5,navy|forest|brick,any
+school_trousers,bottom,Grey School Trousers,80s|90s|modern,working|middle|wealthy,student,child|teen,straight,any,work,2.5,charcoal,any
+school_skirt,bottom,Pleated School Skirt,80s|90s|modern,working|middle|wealthy,student,child|teen,any,any,work,2,charcoal|navy,f
+school_pinafore,fullbody,School Pinafore,80s|90s,working|middle|wealthy,student,child,any,any,work,1.5,navy|forest,f
+school_blazer,outer,School Blazer,80s|90s|modern,middle|wealthy,student,child|teen,straight,any,work,1.5,navy|forest|brick,any
+school_shoes,shoes,Black School Shoes,80s|90s|modern,working|middle|wealthy,student,child|teen,any,any,work,2.5,black,any
+school_backpack,accessory,School Backpack,80s|90s|modern,working|middle|wealthy,student,child|teen,any,any,casual,2.5,navy|cherry|teal|mustard,any
+teen_oversized_tee,top,Oversized Lightning Tee,90s|modern,working|middle|wealthy,any,teen|young_adult,straight,any,casual,2.5,black|white|mustard|teal,any
+teen_neon_tank,top,Neon Cut-Off Tank,80s,working|middle,any,teen|young_adult,fitted,warm,casual,1.5,coral|mustard|teal,any
+teen_batwing_sweater,top,Batwing Slouch Sweater,80s,working|middle|wealthy,any,teen|young_adult|adult,any,cold,casual,1.5,plum|teal|coral|cream,f
+teen_flannel,top,Oversized Flannel Shirt,90s,working|middle|wealthy,any,teen|young_adult|adult,straight,any,casual,2.5,brick|forest|navy|mustard,any
+teen_baby_tee,top,Cropped Baby Tee,90s,working|middle|wealthy,any,teen|young_adult,fitted,warm,casual,2,blush|sky|white|sage,f
+teen_crop_hoodie,top,Cropped Hoodie,modern,working|middle|wealthy,any,teen|young_adult,fitted,any,casual,2,sage|blush|charcoal|sand,f
+teen_hoodie,top,Heavyweight Hoodie,modern,working|middle|wealthy,any,teen|young_adult|adult,straight,cold,casual,3,charcoal|olive|sand|navy,any
+teen_colourblock_sweat,top,Colour-Block Sweatshirt,90s,working|middle,any,teen|young_adult|adult,any,cold,casual,2,teal|plum|mustard,any
+teen_acid_jeans,bottom,Acid-Wash Jeans,80s,working|middle,any,teen|young_adult|adult,fitted,any,casual,2,denim|sky,any
+teen_baggy_jeans,bottom,Baggy Jeans,90s|modern,working|middle|wealthy,any,teen|young_adult|adult,straight,any,casual,2.5,denim|charcoal,any
+teen_cargo,bottom,Wide Cargo Pants,90s|modern,working|middle,any,teen|young_adult|adult,straight,any,casual,2,olive|sand|black,any
+teen_plaid_mini,bottom,Plaid Pleated Mini,90s,working|middle|wealthy,any,teen|young_adult,fitted,any,casual,1.5,brick|forest|navy,f
+teen_trackpants,bottom,Popper Track Pants,90s,working|middle,any,teen|young_adult,straight,any,casual,1.5,navy|teal|black,any
+teen_wide_jeans,bottom,Wide-Leg Jeans,modern,working|middle|wealthy,any,teen|young_adult|adult,straight,any,casual,2.5,denim|sky|cream,any
+teen_joggers,bottom,Fleece Joggers,modern,working|middle|wealthy,any,teen|young_adult|adult,any,any,casual,2.5,charcoal|sage|sand,any
+teen_shell_suit,fullbody,Neon Shell Suit,80s|90s,working|middle,any,child|teen|young_adult|adult,any,any,casual,1.5,teal|plum|coral|mustard,any
+teen_slip_dress,fullbody,Satin Slip Dress,90s,working|middle|wealthy,any,teen|young_adult,fitted,warm,casual,1.2,black|plum|forest,f
+teen_overall_shorts,fullbody,Denim Overall Shorts,90s,working|middle,any,teen|young_adult,any,warm,casual,1.2,denim,any
+teen_varsity,outer,Varsity Jacket,80s,working|middle|wealthy,any,teen|young_adult,straight,cold,casual,2,cherry|navy|forest|mustard,any
+teen_neon_windbreaker,outer,Neon Windbreaker,80s|90s,working|middle,any,child|teen|young_adult|adult,any,any,casual,2,teal|coral|plum|mustard,any
+teen_oversized_denim,outer,Oversized Denim Jacket,90s,working|middle|wealthy,any,teen|young_adult|adult,straight,any,casual,2,denim,any
+teen_cropped_puffer,outer,Cropped Puffer,modern,working|middle|wealthy,any,teen|young_adult,any,cold,casual,2.5,black|sage|cream|cherry,any
+teen_bomber,outer,Satin Bomber Jacket,90s|modern,working|middle,any,teen|young_adult|adult,any,any,casual,1.5,olive|black|plum,any
+teen_prom_gown,fullbody,Prom Gown,80s|90s|modern,working|middle|wealthy,any,teen|young_adult,fitted,any,formal,1,plum|teal|blush|cherry,f
+teen_sleep_tee,fullbody,Oversized Sleep Tee and Shorts,90s|modern,working|middle|wealthy,any,teen|young_adult,any,warm,sleep,2,sky|charcoal|blush,any
+teen_hi_tops,shoes,Chunky High-Tops,80s,working|middle|wealthy,any,teen|young_adult|adult,any,any,casual,2.5,white|cherry|navy,any
+teen_platform_sneakers,shoes,Platform Sneakers,90s,working|middle|wealthy,any,teen|young_adult,any,any,casual,2,white|black|blush,any
+teen_skate_shoes,shoes,Puffy Skate Shoes,90s,working|middle,any,teen|young_adult|adult,any,any,casual,2,black|charcoal|navy,any
+teen_combat_boots,shoes,Lace-Up Combat Boots,90s,working|middle|wealthy,any,teen|young_adult|adult,any,cold,casual,1.5,black|cherry|ink,any
+teen_slides,shoes,Pool Slides,modern,working|middle|wealthy,any,teen|young_adult|adult,any,warm,casual,1.5,black|white|sand,any
+teen_bucket_hat,headwear,Bucket Hat,90s|modern,working|middle|wealthy,any,child|teen|young_adult|adult,any,warm,casual,2,sand|teal|denim|mustard,any
+teen_sweatband,headwear,Terry Headband,80s,working|middle,any,teen|young_adult|adult,any,any,casual,1.5,coral|teal|white,any
+teen_flatbrim_cap,headwear,Flat-Brim Cap,90s|modern,working|middle|wealthy,any,teen|young_adult|adult,any,any,casual,1.5,black|navy|forest,any
+teen_beanie,headwear,Rolled Beanie,90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,cold,casual,2,charcoal|mustard|olive|cherry,any
+teen_choker,accessory,Stretch Choker,90s,working|middle|wealthy,any,teen|young_adult,any,any,casual,1.5,black,f
+teen_leg_warmers,accessory,Leg Warmers,80s,working|middle,any,child|teen|young_adult|adult,fitted,cold,casual,1.5,coral|plum|teal|blush,f
+teen_scrunchie,accessory,Big Scrunchie,80s|90s,working|middle|wealthy,any,child|teen|young_adult|adult,any,any,casual,1.5,blush|teal|plum,f
+teen_tape_player,accessory,Clip-On Tape Player,80s,working|middle|wealthy,any,teen|young_adult,any,any,casual,1,mustard|black,any
+teen_crossbody,accessory,Mini Crossbody Bag,modern,working|middle|wealthy,any,teen|young_adult|adult,any,any,casual,1.5,black|sand|sage,any
+teen_bum_bag,accessory,Bright Bum Bag,90s,working|middle,any,teen|young_adult|adult,any,any,casual,1.2,teal|plum|black,any
+teen_headphones,accessory,Big Over-Ear Headphones,modern,working|middle|wealthy,any,teen|young_adult,any,any,casual,1.5,white|black|sage,any
+adult_crew_tee,top,Plain Crew Tee,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,any,casual,3,white|charcoal|navy|sand|olive,any
+adult_henley,top,Waffle Henley,90s|modern,working|middle,any,young_adult|adult|elder,straight,cold,casual,2,cream|rust|olive,any
+adult_oxford_shirt,top,Oxford Button-Down,80s|90s|modern,middle|wealthy,any,teen|young_adult|adult|elder,straight,any,casual,2.5,sky|white|blush,any
+adult_pique_polo,top,Pique Polo Shirt,80s|90s|modern,middle|wealthy,any,young_adult|adult|elder,straight,warm,casual,2,navy|forest|white|mustard,any
+adult_bow_blouse,top,Bow-Neck Power Blouse,80s,middle|wealthy,any,young_adult|adult,fitted,any,casual,1.5,cream|cherry|plum,f
+adult_silk_blouse,top,Silk Shell Blouse,90s|modern,wealthy,any,young_adult|adult|elder,fitted,any,casual,2,cream|blush|sky|black,f
+adult_cashmere_crew,top,Cashmere Crewneck,80s|90s|modern,wealthy,any,young_adult|adult|elder,any,cold,casual,2.5,sand|cream|charcoal|navy,any
+adult_fisherman_knit,top,Cable Fisherman Knit,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,cold,casual,2,cream|forest|navy,any
+adult_turtleneck,top,Fine Turtleneck,80s|modern,middle|wealthy,any,young_adult|adult|elder,fitted,cold,casual,1.5,black|rust|cream|plum,any
+adult_buffalo_flannel,top,Buffalo Check Flannel,80s|90s|modern,working,any,young_adult|adult|elder,straight,cold,casual,2.5,brick|black|forest,any
+adult_chambray,top,Chambray Work Shirt,80s|90s|modern,working|middle,any,young_adult|adult|elder,straight,any,casual,2,denim|sky,any
+adult_geo_sweater,top,Geometric Knit Sweater,80s,working|middle,any,teen|young_adult|adult|elder,any,cold,casual,1.5,teal|plum|mustard|rust,any
+adult_knit_vest,top,Diamond Knit Vest over Shirt,90s,middle|wealthy,any,young_adult|adult|elder,straight,any,casual,1.2,mustard|forest|cream,m
+adult_offshoulder_sweat,top,Off-Shoulder Sweatshirt,80s,working|middle,any,teen|young_adult|adult,fitted,any,casual,1.5,blush|teal|cream,f
+adult_active_halfzip,top,Half-Zip Active Top,modern,middle|wealthy,any,teen|young_adult|adult,fitted,any,casual,2,sage|black|sand|plum,any
+adult_linen_shirt,top,Linen Camp Shirt,modern,middle|wealthy,any,young_adult|adult|elder,straight,warm,casual,1.5,sand|white|sage|rust,any
+adult_rib_vest_top,top,Ribbed Vest Top,80s|90s|modern,working,any,teen|young_adult|adult|elder,fitted,warm,casual,1.5,white|black|olive,f
+adult_boxy_knit,top,Boxy Rib Knit,modern,working|middle|wealthy,any,teen|young_adult|adult|elder,straight,cold,casual,2,sage|rust|cream|charcoal,any
+adult_loud_print_shirt,top,Loud Print Camp Shirt,90s,working|middle,any,young_adult|adult|elder,straight,warm,casual,1.2,teal|coral|mustard,any
+adult_straight_jeans,bottom,Straight Jeans,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,any,casual,3,denim|charcoal,any
+adult_high_waist_jeans,bottom,High-Waist Tapered Jeans,80s|90s,working|middle|wealthy,any,teen|young_adult|adult|elder,fitted,any,casual,2.5,denim|sky,any
+adult_stonewash_jeans,bottom,Stonewash Jeans,80s|90s,working,any,young_adult|adult|elder,straight,any,casual,2,denim|sky,any
+adult_pleated_chinos,bottom,Pleated Chinos,90s,middle|wealthy,any,young_adult|adult|elder,straight,any,casual,2,sand|olive|navy,any
+adult_tailored_trousers,bottom,Tailored Wool Trousers,80s|90s|modern,wealthy,any,young_adult|adult|elder,straight,any,casual,2.5,charcoal|sand|navy|cream,any
+adult_cropped_trousers,bottom,Cropped Wide Trousers,modern,middle|wealthy,any,teen|young_adult|adult|elder,straight,any,casual,2.5,sand|black|olive|cream,any
+adult_leggings,bottom,Performance Leggings,modern,working|middle|wealthy,any,teen|young_adult|adult,fitted,any,casual,2,black|charcoal|plum|sage,f
+adult_cords,bottom,Wide-Wale Cords,80s|90s|modern,working|middle,any,young_adult|adult|elder,straight,cold,casual,2,rust|olive|mustard|brick,any
+adult_work_trousers,bottom,Canvas Work Trousers,80s|90s|modern,working,any,young_adult|adult|elder,straight,any,casual,2.5,olive|sand|charcoal,any
+adult_aline_skirt,bottom,A-Line Midi Skirt,80s|90s|modern,middle|wealthy,any,young_adult|adult|elder,any,any,casual,1.8,rust|navy|mustard|forest,f
+adult_pencil_skirt,bottom,Pencil Skirt,80s|90s,middle|wealthy,any,young_adult|adult,fitted,any,casual,1.5,black|navy|cherry,f
+adult_satin_skirt,bottom,Satin Slip Skirt,modern,working|middle|wealthy,any,teen|young_adult|adult,any,any,casual,1.5,sage|blush|black,f
+adult_cutoffs,bottom,Denim Cut-Offs,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult,any,warm,casual,2,denim|sky,any
+adult_cargo_shorts,bottom,Cargo Shorts,90s|modern,working|middle,any,young_adult|adult|elder,straight,warm,casual,2,olive|sand,any
+adult_tennis_shorts,bottom,Pleated Tennis Shorts,80s,middle|wealthy,any,teen|young_adult|adult|elder,any,warm,casual,1.2,white|cream|navy,any
+adult_wrap_dress,fullbody,Wrap Dress,90s|modern,middle|wealthy,any,young_adult|adult|elder,fitted,any,casual,2,forest|cherry|plum|teal,f
+adult_shirt_dress,fullbody,Belted Shirt Dress,80s|90s|modern,middle|wealthy,any,young_adult|adult|elder,any,any,casual,2,sky|sage|mustard|denim,f
+adult_floral_midi,fullbody,Ditsy Floral Midi Dress,90s,working|middle|wealthy,any,teen|young_adult|adult|elder,any,warm,casual,2,cream|blush|forest|navy,f
+adult_sweater_dress,fullbody,Knit Sweater Dress,80s|modern,working|middle|wealthy,any,teen|young_adult|adult,any,cold,casual,1.5,cream|charcoal|rust,f
+adult_boiler_suit,fullbody,Utility Boiler Suit,modern,middle|wealthy,any,teen|young_adult|adult,straight,any,casual,1.5,olive|rust|sky,any
+adult_batwing_jumpsuit,fullbody,Batwing Jumpsuit,80s,middle|wealthy,any,young_adult|adult,any,any,casual,1.5,plum|teal|black,f
+adult_sundress,fullbody,Tiered Sundress,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,warm,casual,2,coral|mustard|sky|white,f
+adult_lounge_set,fullbody,Matching Lounge Set,modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,any,casual,2,sage|sand|charcoal|blush,any
+adult_shoulder_blazer,outer,Shoulder-Pad Blazer,80s,middle|wealthy,any,teen|young_adult|adult,straight,any,casual,2.5,cherry|teal|plum|black|cream,f
+adult_camel_coat,outer,Camel Wool Overcoat,80s|90s|modern,wealthy,any,young_adult|adult|elder,straight,cold,casual,3,sand,any
+adult_trench,outer,Belted Trench Coat,80s|90s|modern,middle|wealthy,any,young_adult|adult|elder,any,any,casual,2,sand|navy|olive,any
+adult_long_puffer,outer,Long Puffer Coat,modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,cold,casual,3,black|olive|navy|cream,any
+adult_gilet,outer,Quilted Gilet,90s|modern,middle|wealthy,any,young_adult|adult|elder,any,cold,casual,2,forest|navy|olive,any
+adult_parka,outer,Hooded Parka,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,cold,casual,2.5,olive|navy|black,any
+adult_sherpa_denim,outer,Sherpa-Lined Denim Jacket,80s|90s|modern,working,any,teen|young_adult|adult|elder,straight,cold,casual,2.5,denim|brick,any
+adult_fleece,outer,Half-Zip Fleece,90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,cold,casual,2.5,teal|plum|forest|charcoal,any
+adult_denim_jacket,outer,Denim Jacket,80s|90s|modern,working|middle,any,teen|young_adult|adult|elder,straight,any,casual,2,denim,any
+adult_leather_jacket,outer,Leather Biker Jacket,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult,fitted,any,casual,1.5,black|brick|ink,any
+adult_peacoat,outer,Double-Breasted Peacoat,80s|90s|modern,middle|wealthy,any,teen|young_adult|adult|elder,straight,cold,casual,2,navy|charcoal|cherry,any
+adult_rain_shell,outer,Packable Rain Shell,modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,any,casual,2,mustard|teal|cherry|black,any
+adult_waxed_jacket,outer,Waxed Country Jacket,80s|90s|modern,working|wealthy,any,young_adult|adult|elder,straight,cold,casual,1.8,olive|forest,any
+adult_shearling_coat,outer,Shearling Collar Coat,80s,middle|wealthy,any,young_adult|adult|elder,any,cold,casual,1.2,rust|sand,any
+adult_shawl_cardigan,outer,Shawl Collar Cardigan,80s|90s|modern,working|middle|wealthy,any,young_adult|adult|elder,any,cold,casual,2.5,mustard|cream|rust|charcoal,any
+adult_dressing_gown,outer,Towelling Dressing Gown,80s|90s|modern,working|middle|wealthy,any,child|teen|young_adult|adult|elder,any,cold,sleep,2,navy|blush|cream|cherry,any
+adult_dark_suit_jacket,top,Dark Suit Jacket and Shirt,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,straight,any,formal,2,black|charcoal|navy|ink,m
+adult_dark_suit_trousers,bottom,Dark Suit Trousers,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,straight,any,formal,2,black|charcoal|navy|ink,any
+adult_black_sheath,fullbody,Plain Black Sheath Dress,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,fitted,any,formal,2,black|charcoal|navy,f
+adult_black_overcoat,outer,Black Formal Overcoat,80s|90s|modern,working|middle|wealthy,any,child|teen|young_adult|adult|elder,straight,cold,formal,1.5,black|charcoal|ink,any
+adult_puff_sleeve_gown,fullbody,Puff-Sleeve Party Gown,80s,middle|wealthy,any,teen|young_adult|adult,fitted,any,formal,1.2,teal|plum|cherry,f
+adult_column_gown,fullbody,Minimal Column Gown,90s|modern,middle|wealthy,any,young_adult|adult|elder,fitted,any,formal,1.2,black|forest|navy|blush,f
+adult_sunday_dress,fullbody,Sunday Floral Dress,80s|90s|modern,working|middle|wealthy,any,young_adult|adult|elder,any,any,formal,1.5,navy|blush|sage|cream,f
+adult_dinner_jacket,top,Evening Dinner Jacket,80s|90s|modern,wealthy,any,young_adult|adult|elder,straight,any,formal,1,black,m
+adult_skirt_suit,fullbody,Boxy Skirt Suit,80s|90s,middle|wealthy,any,young_adult|adult|elder,fitted,any,formal,1.2,navy|cherry|cream,f
+adult_linen_suit_jacket,top,Light Linen Suit Jacket,90s|modern,middle|wealthy,any,young_adult|adult|elder,straight,warm,formal,1,sand|sky|cream,m
+adult_linen_suit_trousers,bottom,Light Linen Suit Trousers,90s|modern,middle|wealthy,any,young_adult|adult|elder,straight,warm,formal,1,sand|sky|cream,any
+adult_wedding_gown,fullbody,White Wedding Gown,80s|90s|modern,working|middle|wealthy,any,young_adult|adult,fitted,any,formal,0.3,white|cream,f
+adult_pyjamas,fullbody,Piped Pyjama Set,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,any,sleep,3,navy|sky|blush|sage,any
+adult_nightgown,fullbody,Cotton Nightgown,80s|90s|modern,working|middle|wealthy,any,young_adult|adult|elder,any,any,sleep,1.5,cream|blush|white,f
+adult_sleep_shorts_set,fullbody,Vest and Shorts Sleep Set,90s|modern,working|middle|wealthy,any,teen|young_adult|adult,any,warm,sleep,2,charcoal|blush|sky,f
+adult_silk_pyjamas,fullbody,Silk Pyjama Set,80s|modern,wealthy,any,young_adult|adult|elder,any,any,sleep,2,cream|forest|plum,any
+adult_felt_slippers,shoes,Felt Slippers,80s|90s|modern,working|middle|wealthy,any,child|teen|young_adult|adult|elder,any,any,sleep,2,brick|navy|charcoal,any
+adult_work_boots,shoes,Lace-Up Work Boots,80s|90s|modern,working,any,teen|young_adult|adult|elder,any,any,casual,3,sand|rust|black,any
+adult_loafers,shoes,Polished Loafers,80s|90s|modern,wealthy,any,young_adult|adult|elder,any,any,casual,3,rust|black|cherry,any
+adult_canvas_sneakers,shoes,Canvas Sneakers,80s|90s|modern,working|middle|wealthy,any,child|teen|young_adult|adult|elder,any,warm,casual,2.5,white|cherry|navy|black,any
+adult_retro_runners,shoes,Retro Nylon Runners,80s,working|middle|wealthy,any,teen|young_adult|adult|elder,any,any,casual,2,sky|white|cherry,any
+adult_dad_sneakers,shoes,Chunky Dad Sneakers,90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,any,casual,2,white|sand|charcoal,any
+adult_minimal_sneakers,shoes,Minimal White Sneakers,modern,middle|wealthy,any,teen|young_adult|adult|elder,any,any,casual,3,white,any
+adult_ballet_flats,shoes,Ballet Flats,80s|90s|modern,middle|wealthy,any,teen|young_adult|adult|elder,any,warm,casual,1.5,black|blush|cherry,f
+adult_chelsea_boots,shoes,Chelsea Ankle Boots,80s|90s|modern,middle|wealthy,any,teen|young_adult|adult|elder,any,cold,casual,2,black|rust|sand,any
+adult_strap_sandals,shoes,Strap Sandals,80s|90s|modern,working|middle|wealthy,any,child|teen|young_adult|adult|elder,any,warm,casual,2,sand|black|rust,any
+adult_court_heels,shoes,Low Court Heels,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,fitted,any,formal,1.5,black|navy|cherry,f
+adult_oxfords,shoes,Black Oxford Shoes,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,any,formal,2,black|rust,any
+adult_hiking_boots,shoes,Hiking Boots,90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,cold,casual,1.5,sand|rust|olive,any
+adult_deck_shoes,shoes,Leather Deck Shoes,80s|90s,wealthy,any,young_adult|adult|elder,any,warm,casual,1.5,rust|navy,any
+adult_suede_mules,shoes,Suede Mules,modern,middle|wealthy,any,young_adult|adult|elder,any,any,casual,1.5,sand|black|sage,f
+adult_flat_cap,headwear,Tweed Flat Cap,80s|90s|modern,working|middle,any,adult|elder,any,cold,casual,2,charcoal|olive|sand,m
+adult_trucker_cap,headwear,Mesh Trucker Cap,80s|90s|modern,working,any,teen|young_adult|adult|elder,any,any,casual,2,cherry|navy|mustard|white,any
+adult_six_panel_cap,headwear,Six-Panel Cap,80s|90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,warm,casual,1.5,navy|cream|forest,any
+adult_wide_sun_hat,headwear,Wide-Brim Sun Hat,80s|90s|modern,middle|wealthy,any,young_adult|adult|elder,any,warm,casual,1.5,sand|cream|black,f
+adult_beret,headwear,Wool Beret,80s|modern,middle|wealthy,any,teen|young_adult|adult|elder,any,cold,casual,1,cherry|black|plum,any
+adult_felt_trilby,headwear,Felt Trilby,80s|90s,wealthy,any,adult|elder,any,cold,casual,1,charcoal|brick,m
+adult_headscarf,headwear,Knotted Headscarf,80s|90s|modern,working|middle|wealthy,any,young_adult|adult|elder,any,any,casual,1.2,coral|teal|mustard|plum,f
+adult_formal_hat,headwear,Small Black Formal Hat,80s|90s|modern,middle|wealthy,any,young_adult|adult|elder,any,any,formal,0.8,black|navy,f
+adult_canvas_tote,accessory,Canvas Tote,90s|modern,working|middle|wealthy,any,teen|young_adult|adult|elder,any,any,casual,2,sand|cream|black,any
+adult_briefcase,accessory,Leather Briefcase,80s|90s|modern,middle|wealthy,any,young_adult|adult|elder,any,any,casual,1.5,rust|black,any
+adult_knit_scarf,accessory,Chunky Knit Scarf,80s|90s|modern,working|middle|wealthy,any,child|teen|young_adult|adult|elder,any,cold,casual,2.5,cherry|mustard|forest|cream,any
+adult_big_sunglasses,accessory,Oversized Sunglasses,80s,working|middle|wealthy,any,teen|young_adult|adult|elder,any,warm,casual,1.5,black|cherry,any
+adult_pearls,accessory,Pearl Necklace,80s|90s|modern,wealthy,any,young_adult|adult|elder,any,any,formal,1.5,white|cream,f
+adult_structured_handbag,accessory,Structured Handbag,80s|90s|modern,wealthy,any,young_adult|adult|elder,any,any,casual,2,black|rust|cream,f
+adult_leather_gloves,accessory,Leather Gloves,80s|90s|modern,middle|wealthy,any,young_adult|adult|elder,any,cold,casual,1.2,black|rust,any
+elder_pocket_cardigan,outer,Button Cardigan with Pockets,80s|90s|modern,working|middle|wealthy,any,adult|elder,any,any,casual,3,cream|sage|plum|mustard|sand,any
+elder_knit_waistcoat,top,Knitted Waistcoat and Shirt,80s|90s|modern,working|middle,any,elder,straight,any,casual,2,olive|rust|cream,m
+elder_twinset,top,Twinset Knit,80s|90s,middle|wealthy,any,adult|elder,fitted,any,casual,2,blush|sky|cream|plum,f
+elder_slacks,bottom,Pressed Slacks,80s|90s|modern,working|middle|wealthy,any,adult|elder,straight,any,casual,3,charcoal|sand|navy|olive,any
+elder_elastic_trousers,bottom,Elastic-Waist Trousers,80s|90s|modern,working|middle,any,elder,any,any,casual,2,sand|charcoal|plum,any
+elder_pleat_skirt,bottom,Knife-Pleat Skirt,80s|90s|modern,middle|wealthy,any,elder,any,any,casual,2,navy|plum|forest,f
+elder_house_dress,fullbody,Button-Front House Dress,80s|90s|modern,working|middle,any,adult|elder,any,any,casual,2.5,sky|sage|blush|mustard,f
+elder_leisure_suit,fullbody,Velour Leisure Suit,90s|modern,working|middle,any,elder,any,any,casual,1.5,plum|teal|navy,any
+elder_belted_mac,outer,Belted Mac,80s|90s|modern,working|middle|wealthy,any,elder,any,any,casual,2,sand|navy,any
+elder_car_coat,outer,Quilted Car Coat,80s|90s|modern,working|middle|wealthy,any,adult|elder,any,cold,casual,2,navy|forest|plum,any
+elder_housecoat,outer,Quilted Housecoat,80s|90s|modern,working|middle,any,elder,any,cold,sleep,1.5,blush|sky|plum,f
+elder_comfort_shoes,shoes,Velcro Comfort Shoes,80s|90s|modern,working|middle|wealthy,any,elder,any,any,casual,3,sand|black|navy,any
+elder_moccasins,shoes,Fleece-Lined Moccasins,80s|90s|modern,working|middle,any,elder,any,cold,casual,1.5,rust|sand,any
+elder_rain_bonnet,headwear,Fold-Up Rain Bonnet,80s|90s,working|middle,any,elder,any,any,casual,0.8,cream,f
+elder_reading_glasses,accessory,Reading Glasses on Chain,80s|90s|modern,working|middle|wealthy,any,adult|elder,any,any,casual,2,black|rust,any
+elder_walking_stick,accessory,Walking Stick,80s|90s|modern,working|middle|wealthy,any,elder,any,any,casual,1.5,rust|black,any
+elder_shopping_trolley,accessory,Checked Shopping Trolley,80s|90s|modern,working|middle,any,elder,any,any,casual,1,forest|brick,any
+farm_overalls,fullbody,Bib Overalls,80s|90s|modern,working|middle|wealthy,farm,young_adult|adult|elder,any,any,work,3,denim|olive|brick,any
+farm_check_shirt,top,Check Work Shirt,80s|90s|modern,working|middle|wealthy,farm,young_adult|adult|elder,straight,any,work,2.5,brick|forest|mustard,any
+farm_work_jeans,bottom,Reinforced Work Jeans,80s|90s|modern,working|middle|wealthy,farm,young_adult|adult|elder,straight,any,work,2,denim|olive,any
+farm_field_jacket,outer,Waxed Field Jacket,80s|90s|modern,working|middle|wealthy,farm,young_adult|adult|elder,straight,cold,work,2.5,olive|forest,any
+farm_barn_vest,outer,Quilted Barn Vest,80s|90s|modern,working|middle|wealthy,farm,young_adult|adult|elder,any,cold,work,1.5,brick|olive,any
+farm_coop_cap,headwear,Plain Co-op Cap,80s|90s|modern,working|middle|wealthy,farm,young_adult|adult|elder,any,any,work,3,mustard|forest|cream,any
+farm_straw_hat,headwear,Wide Straw Hat,80s|90s|modern,working|middle|wealthy,farm,young_adult|adult|elder,any,warm,work,2,sand|mustard,any
+farm_muck_boots,shoes,Muck Boots,80s|90s|modern,working|middle|wealthy,farm,young_adult|adult|elder,any,any,work,3,forest|black|olive,any
+farm_neckerchief,accessory,Bandana Neckerchief,80s|90s|modern,working|middle|wealthy,farm,young_adult|adult|elder,any,any,work,1.5,cherry|navy,any
+work_suede_gloves,accessory,Suede Work Gloves,80s|90s|modern,working|middle|wealthy,farm|sawmill|workshop,young_adult|adult|elder,any,any,work,2,sand|mustard,any
+sawmill_flannel,top,Heavy Flannel Work Shirt,80s|90s|modern,working|middle|wealthy,sawmill,young_adult|adult|elder,straight,any,work,3,brick|black|mustard,any
+sawmill_double_knee,bottom,Canvas Double-Knee Trousers,80s|90s|modern,working|middle|wealthy,sawmill|workshop,young_adult|adult|elder,straight,any,work,3,sand|olive|charcoal,any
+sawmill_hivis_vest,outer,Hi-Vis Safety Vest,90s|modern,working|middle|wealthy,sawmill,young_adult|adult|elder,any,any,work,3,mustard|coral,any
+sawmill_safety_bib,outer,Orange Safety Bib,80s,working|middle|wealthy,sawmill,young_adult|adult|elder,any,any,work,3,coral|rust,any
+sawmill_check_jacket,outer,Buffalo Check Wool Jacket,80s|90s|modern,working|middle|wealthy,sawmill,young_adult|adult|elder,straight,cold,work,2.5,brick|black,any
+sawmill_hard_hat,headwear,Hard Hat,80s|90s|modern,working|middle|wealthy,sawmill,young_adult|adult|elder,any,any,work,3,mustard|white|coral,any
+sawmill_ear_defenders,accessory,Ear Defenders,80s|90s|modern,working|middle|wealthy,sawmill|workshop,young_adult|adult|elder,any,any,work,3,cherry|mustard|black,any
+work_steel_toe_boots,shoes,Steel-Toe Boots,80s|90s|modern,working|middle|wealthy,sawmill|workshop|farm,young_adult|adult|elder,any,any,work,3,rust|black|sand,any
+store_tabard,outer,Shop Tabard,80s|90s|modern,working|middle|wealthy,store,teen|young_adult|adult|elder,any,any,work,3,teal|cherry|forest,any
+store_polo,top,Store Polo Shirt,90s|modern,working|middle|wealthy,store,teen|young_adult|adult|elder,straight,any,work,2.5,forest|cherry|navy,any
+store_shirt_tie,top,Short-Sleeve Shirt and Tie,80s|90s,working|middle|wealthy,store,teen|young_adult|adult|elder,straight,any,work,2,white|sky,m
+store_khakis,bottom,Pressed Khakis,80s|90s|modern,working|middle|wealthy,store,teen|young_adult|adult|elder,straight,any,work,2.5,sand|navy|charcoal,any
+store_name_badge,accessory,Name Badge,80s|90s|modern,working|middle|wealthy,store,teen|young_adult|adult|elder,any,any,work,2.5,white|cherry,any
+store_price_gun,accessory,Price Gun on Cord,80s|90s,working|middle|wealthy,store,teen|young_adult|adult|elder,any,any,work,1,mustard|charcoal,any
+tavern_bar_apron,accessory,Long Bar Apron,80s|90s|modern,working|middle|wealthy,tavern,teen|young_adult|adult|elder,any,any,work,3,black|brick|forest|denim,any
+tavern_bar_shirt,top,Rolled-Sleeve Bar Shirt,80s|90s|modern,working|middle|wealthy,tavern,teen|young_adult|adult|elder,straight,any,work,2.5,white|black|charcoal,any
+tavern_waistcoat,top,Bar Waistcoat and Shirt,80s|90s|modern,working|middle|wealthy,tavern,young_adult|adult|elder,fitted,any,work,1.5,black|plum|brick,any
+tavern_service_trousers,bottom,Black Service Trousers,80s|90s|modern,working|middle|wealthy,tavern,teen|young_adult|adult|elder,straight,any,work,2.5,black|charcoal,any
+tavern_cook_whites,top,Cook's Whites,80s|90s|modern,working|middle|wealthy,tavern,young_adult|adult|elder,straight,any,work,1.5,white,any
+tavern_check_trousers,bottom,Cook's Check Trousers,80s|90s|modern,working|middle|wealthy,tavern,young_adult|adult|elder,straight,any,work,1.2,charcoal|white,any
+tavern_skull_cap,headwear,Cook's Skull Cap,80s|90s|modern,working|middle|wealthy,tavern,young_adult|adult|elder,any,any,work,1.2,white|black,any
+tavern_bar_towel,accessory,Shoulder Bar Towel,80s|90s|modern,working|middle|wealthy,tavern,teen|young_adult|adult|elder,any,any,work,1,white|cream,any
+clinic_scrubs,fullbody,Scrubs,90s|modern,working|middle|wealthy,clinic,young_adult|adult|elder,straight,any,work,3,teal|sky|navy|plum,any
+clinic_nurse_dress,fullbody,Nurse's Tunic Dress,80s,working|middle|wealthy,clinic,young_adult|adult|elder,any,any,work,2,sky|white|navy,f
+clinic_tunic,top,Clinic Tunic,80s|90s,working|middle|wealthy,clinic,young_adult|adult|elder,straight,any,work,1.5,white|sky,any
+clinic_trousers,bottom,Clinic Trousers,80s|90s,working|middle|wealthy,clinic,young_adult|adult|elder,straight,any,work,1.5,navy|white,any
+clinic_white_coat,outer,Doctor's White Coat,80s|90s|modern,working|middle|wealthy,clinic,young_adult|adult|elder,straight,any,work,2.5,white,any
+clinic_stethoscope,accessory,Stethoscope,80s|90s|modern,working|middle|wealthy,clinic,young_adult|adult|elder,any,any,work,3,black|navy,any
+clinic_scrub_cap,headwear,Scrub Cap,90s|modern,working|middle|wealthy,clinic,young_adult|adult|elder,any,any,work,1.5,teal|navy|plum,any
+work_clogs,shoes,Wipe-Clean Clogs,80s|90s|modern,working|middle|wealthy,clinic|tavern,young_adult|adult|elder,any,any,work,2.5,white|navy|teal,any
+news_reporter_vest,outer,Reporter's Vest with Notebook,80s|90s|modern,working|middle|wealthy,newspaper,young_adult|adult|elder,straight,any,work,3,sand|olive|charcoal,any
+news_press_shirt,top,Rolled-Sleeve Press Shirt,80s|90s|modern,working|middle|wealthy,newspaper,young_adult|adult|elder,straight,any,work,2.5,white|sky|cream,any
+news_chinos,bottom,Newsroom Chinos,80s|90s|modern,working|middle|wealthy,newspaper,young_adult|adult|elder,straight,any,work,2.5,sand|charcoal|navy,any
+news_eyeshade,headwear,Editor's Eyeshade Visor,80s,working|middle|wealthy,newspaper,adult|elder,any,any,work,1.5,forest|black,any
+news_satchel,accessory,Canvas Notebook Satchel,80s|90s|modern,working|middle|wealthy,newspaper,young_adult|adult|elder,any,any,work,2.5,sand|rust,any
+news_press_camera,accessory,Chunky Press Camera,80s|90s|modern,working|middle|wealthy,newspaper,young_adult|adult|elder,any,any,work,1.5,black,any
+workshop_coveralls,fullbody,Zip Coveralls,80s|90s|modern,working|middle|wealthy,workshop,young_adult|adult|elder,straight,any,work,3,navy|brick|olive|charcoal,any
+workshop_pocket_tee,top,Heavy Pocket Tee,80s|90s|modern,working|middle|wealthy,workshop,young_adult|adult|elder,straight,any,work,2,charcoal|navy,any
+workshop_shop_coat,outer,Brown Shop Coat,80s|90s,working|middle|wealthy,workshop,adult|elder,straight,any,work,1.5,sand|rust,any
+workshop_tool_belt,accessory,Leather Tool Belt,80s|90s|modern,working|middle|wealthy,workshop,young_adult|adult|elder,any,any,work,2.5,rust|sand,any
+workshop_goggles,headwear,Safety Goggles Pushed Up,80s|90s|modern,working|middle|wealthy,workshop,young_adult|adult|elder,any,any,work,2,sky|black,any
+teacher_cardigan,outer,Teacher's Elbow-Patch Cardigan,80s|90s|modern,working|middle|wealthy,school,young_adult|adult|elder,any,any,work,3,mustard|forest|plum|rust,any
+teacher_shirt_tie,top,Shirt and Knit Tie,80s|90s|modern,working|middle|wealthy,school,young_adult|adult|elder,straight,any,work,2.5,sky|white|cream,m
+teacher_blouse,top,Patterned Blouse,80s|90s|modern,working|middle|wealthy,school,young_adult|adult|elder,fitted,any,work,2,cream|sage|blush,f
+teacher_cords,bottom,Teacher's Corduroys,80s|90s|modern,working|middle|wealthy,school,young_adult|adult|elder,straight,any,work,2.5,rust|olive|sand,any
+teacher_long_skirt,bottom,Long Pleated Skirt,80s|90s|modern,working|middle|wealthy,school,young_adult|adult|elder,any,any,work,2,navy|forest|plum,f
+teacher_pe_tracksuit,fullbody,PE Teacher Tracksuit,80s|90s|modern,working|middle|wealthy,school,young_adult|adult|elder,any,any,work,1,navy|teal|forest,any
+teacher_marking_tote,accessory,Marking Tote Bag,80s|90s|modern,working|middle|wealthy,school,young_adult|adult|elder,any,any,work,1.5,sand|mustard,any
+teacher_whistle,accessory,PE Whistle on Cord,80s|90s|modern,working|middle|wealthy,school,young_adult|adult|elder,any,any,work,1,cherry|black,any
+townhall_blazer,outer,Town Hall Blazer,80s|90s|modern,working|middle|wealthy,townhall,young_adult|adult|elder,straight,any,work,3,navy|charcoal|forest,any
+townhall_office_shirt,top,Crisp Office Shirt,80s|90s|modern,working|middle|wealthy,townhall,young_adult|adult|elder,straight,any,work,2.5,white|sky|blush,any
+townhall_trousers,bottom,Office Trousers,80s|90s|modern,working|middle|wealthy,townhall,young_adult|adult|elder,straight,any,work,2.5,charcoal|navy,any
+townhall_pencil_skirt,bottom,Office Pencil Skirt,80s|90s|modern,working|middle|wealthy,townhall,young_adult|adult|elder,fitted,any,work,2,charcoal|navy,f
+townhall_lanyard,accessory,ID Lanyard,80s|90s|modern,working|middle|wealthy,townhall,young_adult|adult|elder,any,any,work,3,cherry|navy,any
+townhall_mayor_chain,accessory,Mayoral Chain of Office,80s|90s|modern,working|middle|wealthy,townhall,adult|elder,any,any,formal,0.5,mustard,any

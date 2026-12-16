@@ -1,0 +1,212 @@
+IT'S HISTORY - headless run. Seed 4, policy "mixed".
+The town is founded (Year 1): 120 residents in 35 households.
+
+==================================================================
+LIFE 1: Renee Pike, born Year 1 to Tara Pike and Troy Pike
+  Home: 8 Main Street (well kept)
+==================================================================
+  [Year 16] Megan Pike and Renee Pike were taken in by the Pike family
+  [Year 19] Renee Pike and Derek Thorne became a couple
+  [Year 20] Renee Pike married Derek Thorne
+  [Year 20] Renee Pike and Derek Thorne moved into 128 New Road
+  [Year 20] Sarah Thorne was born to Renee Pike and Derek Thorne
+  [Year 21] Derek Thorne was born to Renee Pike and Derek Thorne
+  [Year 23] Ashley Thorne was born to Renee Pike and Derek Thorne
+  [Year 69] Renee Pike and Cody Reyes became a couple
+  [Year 71] Renee Pike married Cody Reyes
+  [Year 84] Renee Pike died (Old age) at 82
+  [Year 84] Achievement: Ordinary Life
+  Died Year 84, Old age, aged 82. Children: 3. Remembered by 31 people. Reputation 0.77.
+  Omens of this life (from the Almanac): [met: beloved] [met: vows] [met: ink] [met: heir]
+      | HERE LIES Renee Pike
+      | Year 1 - Year 84
+      | Beloved parent, missed by all
+  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 67 diaries.
+  The soul drifts. (Rolled gap: 24 years.)
+
+  ---- 25 years later ----  (Year 84 to Year 109)
+  Population 195 -> 172. 42 births, 80 deaths, 45 weddings, 22 moved in, 7 left.
+    [Year 84] 140 New Road is now a ruin
+    [Year 84] 12 Main Street is now a ruin
+    [Year 87] 10 Oak Avenue is now a ruin
+    [Year 87] Dale Calloway died (Drowning) at 13
+    [Year 88] 12 River Street is now an empty lot
+    [Year 88] Derek Yoder died (Fire) at 12
+    [Year 88] 4 Oak Avenue is now an empty lot
+    [Year 89] Carly Garrow died (Illness) at 65
+    [Year 89] 140 New Road is now an empty lot
+    [Year 89] 12 Main Street is now an empty lot
+  Town culture: trust 0.58, romance 0.71, prosperity 0.72, fear 0.21, memory 0.84
+
+==================================================================
+LIFE 2: Sarah Calloway, born Year 109 to Stacy Calloway and Marcus Calloway
+  Home: 110 New Road (well kept)
+  ** The omens of the last life were all met: you chose this birth. **
+==================================================================
+  Echoes of past lives found in this life:
+    Angela Thorne remembers Renee Pike (fondly, knew them)
+    Erin Thorne remembers Renee Pike (fondly, knew them)
+    Ashley Finch remembers Renee Pike (fondly, knew them)
+    Cody Udall remembers Renee Pike (fondly, knew them)
+    Dana Thorne remembers Renee Pike (fondly, an old family story)
+    Josh Thorne remembers Renee Pike (fondly, an old family story)
+    ...and 1 more who remember
+    Headstone (condition 77%):
+      | HERE LIES Renee Pike
+      | Year 1 - Year 84
+      | Beloved parent, missed by all
+    Old home 8 Main Street is well kept, the Reyes family lives there
+    Old home 100 New Road is well kept, the Kettle family lives there
+    Old home 12 Mill Road is well kept, the Hale family lives there
+    Old home 128 New Road is well kept, the Thorne family lives there
+    Records: 18 diary pages, 9 archive entries
+    Living descendants of past selves: 27
+  [Year 121] Achievement: Here Lies Me
+  [Year 127] Corey Jessop and Sarah Calloway became a couple
+  [Year 127] Corey Jessop and Sarah Calloway moved into 6 Mill Road
+  [Year 128] Kayla Calloway was born to Sarah Calloway and Corey Jessop
+  [Year 128] Sarah Calloway died (Childbirth) at 19
+  [Year 128] Achievement: Home Again
+  [Year 128] Achievement: Your Own Mother
+  Died Year 128, Childbirth, aged 19. Children: 1. Remembered by 50 people. Reputation 0.55.
+  Omens of this life (from the Almanac): [unmet: old_bones] [unmet: own_grave] [unmet: sworn_enemy] [unmet: ink]
+      | HERE LIES Sarah Calloway
+      | Year 109 - Year 128
+      | Beloved parent, missed by all
+  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 0 diaries.
+  The soul is reborn the same day (own_mother).
+
+==================================================================
+LIFE 3: Kayla Calloway, born Year 128 to Sarah Calloway and Corey Jessop
+  Home: 6 Mill Road (well kept)
+  ** Causal loop "own_mother": no gap. You are the child of your past self. **
+==================================================================
+  Echoes of past lives found in this life:
+    Heather Ortiz remembers Sarah Calloway (fondly, knew them)
+    Marcus Calloway remembers Sarah Calloway (fondly, knew them)
+    Brian Thorne remembers Sarah Calloway (fondly, knew them)
+    Kelly Thorne remembers Sarah Calloway (fondly, a parent's story)
+    Marcus Ives remembers Sarah Calloway (fondly, knew them)
+    Amber Bell remembers Sarah Calloway (fondly, knew them)
+    ...and 49 more who remember
+    Headstone (condition 66%):
+      | HERE LIES Renee Pike
+      | Year 1 - Year 84
+      | Beloved parent, missed by all
+    Headstone (condition 92%):
+      | HERE LIES Sarah Calloway
+      | Year 109 - Year 128
+      | Beloved parent, missed by all
+    Old home 8 Main Street is well kept, the Whitlock family lives there
+    Old home 100 New Road is well kept, the Kettle family lives there
+    Old home 12 Mill Road is well kept, the Udall family lives there
+    Old home 128 New Road is well kept, the Calloway family lives there
+    Old home 110 New Road is well kept, the Calloway family lives there
+    Old home 6 Mill Road is shabby, the Calloway family lives there
+    Records: 5 diary pages, 11 archive entries
+    Living descendants of past selves: 37
+  [Year 143] Kelly Dunn and Dale Garrow split up amid ugly rumors
+  [Year 143] Kayla Calloway was caught spreading rumors about Dale Garrow and Kelly Dunn
+  [Year 143] Kayla Calloway was caught spreading rumors about Zoe Thorne and Corey Jessop
+  [Year 143] Kayla Calloway was caught spreading rumors about Dale Garrow and Kelly Dunn
+  [Year 143] Kayla Calloway was caught spreading rumors about Zoe Thorne and Corey Jessop
+  [Year 149] Renee Ortiz and Scott Ellery split up amid ugly rumors
+  [Year 149] Lisa Thorne and Kyle Calloway split up amid ugly rumors
+  [Year 150] Kelly Dunn and Dale Garrow split up amid ugly rumors
+  [Year 195] Kayla Calloway died (Influenza) at 66
+  ...and 492 more rumors and break-ups (--verbose to list)
+  Died Year 195, Influenza, aged 66. Children: 0. Remembered by 121 people. Reputation -0.97.
+  Omens of this life (from the Almanac): [unmet: old_bones] [met: own_grave] [unmet: sworn_enemy] [unmet: ink]
+  No headstone.
+  This life: 257 bonds prevented, 40 couples broken up, 5505 sabotages, 0 diaries.
+  The soul drifts. (Rolled gap: 16 years.)
+
+  ---- 17 years later ----  (Year 195 to Year 213)
+  Population 139 -> 109. 10 births, 47 deaths, 29 weddings, 7 moved in, 2 left.
+    [Year 197] Rachel Thorne died (Pneumonia) at 60
+    [Year 199] Michelle Bell died (Illness) at 70
+    [Year 199] 2 River Street is now an empty lot
+    [Year 200] Jason Vance died (Cancer) at 67
+    [Year 205] 10 Church Lane is now a ruin
+    [Year 210] 10 Church Lane is now an empty lot
+    [Year 210] 96 New Road is now a ruin
+    [Year 210] 2 Mill Road is now a ruin
+    [Year 212] 128 New Road is now a ruin
+  Town culture: trust 0.40, romance 0.54, prosperity 0.85, fear 0.53, memory 0.85
+
+==================================================================
+LIFE 4: Chad Vance, born Year 213 to Jessica Thorne and Chris Vance
+  Home: 108 New Road (well kept)
+==================================================================
+  Echoes of past lives found in this life:
+    Matt Ortiz remembers Kayla Calloway (bitterly, knew them)
+    Brian Thorne remembers Kayla Calloway (bitterly, a parent's story)
+    Shannon Ortiz remembers Kayla Calloway (bitterly, knew them)
+    Luis Hale remembers Kayla Calloway (bitterly, knew them)
+    Tina Ortiz remembers Kayla Calloway (bitterly, knew them)
+    Kim Ortiz remembers Kayla Calloway (bitterly, knew them)
+    ...and 54 more who remember
+    Headstone (condition 41%):
+      | HERE LIES Sarah Calloway
+      | Year 109 - Year 128
+      | Beloved parent, missed by all
+    Old home 8 Main Street is well kept, the Whitlock family lives there
+    Old home 100 New Road is well kept, the Bell family lives there
+    Old home 12 Mill Road is well kept, the Kettle family lives there
+    Old home 6 Mill Road is well kept, the Ortiz family lives there
+    Records: 0 diary pages, 10 archive entries
+    Living descendants of past selves: 42
+  [Year 231] Chad Vance and Megan Finch became a couple
+  [Year 231] Chad Vance and Megan Finch moved into 6 Mill Road
+  [Year 232] Chad Vance was born to Megan Finch and Chad Vance
+  [Year 236] Chad Vance married Megan Finch
+  [Year 254] Megan Finch and Chad Vance moved into 12 Church Lane
+  [Year 279] Chad Vance and Kelly Bell became a couple
+  [Year 280] Chad Vance married Kelly Bell
+  [Year 294] Chad Vance died (Old age) at 81
+  Died Year 294, Old age, aged 81. Children: 1. Remembered by 37 people. Reputation 0.83.
+  Omens of this life (from the Almanac): [unmet: heir] [met: old_bones] [unmet: sworn_enemy] [met: own_grave]
+      | HERE LIES Chad Vance
+      | Year 213 - Year 294
+      | Beloved parent, missed by all
+  This life: 0 bonds prevented, 0 couples broken up, 0 sabotages, 66 diaries.
+
+==================================================================
+RUN SUMMARY (Year 1 to Year 294)
+  Lives lived: 4. Run end: still running.
+  Achievements: [Ordinary Life] [Dead Letter] [Here Lies Me] [Home Again] [Your Own Mother]
+  Failed pair bonds in the 60 years before the last birth (Year 294): 31, 0 of them your doing.
+  Across all lives: 5 children, 258 bonds prevented, 40 couples broken up, 136 diaries.
+  Population by decade:
+    Year 1     129 ##############################
+    Year 11    164 ######################################
+    Year 21    187 ############################################
+    Year 31    204 ################################################
+    Year 41    202 ###############################################
+    Year 51    205 ################################################
+    Year 61    207 ################################################
+    Year 71    189 ############################################
+    Year 81    197 ##############################################
+    Year 91    179 ##########################################
+    Year 101   169 #######################################
+    Year 111   172 ########################################
+    Year 121   185 ###########################################
+    Year 131   185 ###########################################
+    Year 141   187 ############################################
+    Year 151   179 ##########################################
+    Year 161   170 ########################################
+    Year 171   163 ######################################
+    Year 181   164 ######################################
+    Year 191   147 ##################################
+    Year 201   129 ##############################
+    Year 211   110 #########################
+    Year 221   100 #######################
+    Year 231   107 #########################
+    Year 241   115 ###########################
+    Year 251   127 #############################
+    Year 261   121 ############################
+    Year 271   113 ##########################
+    Year 281   123 #############################
+    Year 291   133 ###############################
+  Simulated 293 years in 7.33 s (860 people ever lived, 13025 facts, 3165 records).
+  State hash: cf42b61e30bdc409

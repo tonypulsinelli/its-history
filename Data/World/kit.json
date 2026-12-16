@@ -1,0 +1,700 @@
+{
+  "_doc": "Modular building kit contract. Units: centimetres, UE axes (X forward/out of the facade, Y right along the facade, Z up). Every module's pivot is bottom-left-back on the grid. Meshes are generated as placeholders by SourceArt/World/Tools/kitgen and later replaced by hand-made Nanite meshes with the same names, sizes, pivots and material slots, so recipes never change.",
+  "grid": {
+    "cell": 300,
+    "snap": 50,
+    "storey": 300,
+    "storey_commercial_ground": 400,
+    "wall_thickness": 20,
+    "plinth": 40,
+    "bevel": 4,
+    "_bevel_rule": "Every exposed edge gets a 4 cm chamfer (8 cm on roofs and trims). Chunky bevels are what makes the miniature read as a model at tilt-shift distance.",
+    "_axes": "Module space: X out of the facade, Y along it, Z up; pivot bottom-left-back. See 'assembly' for actor space."
+  },
+  "material_slots": {
+    "Wall": {
+      "master": "M_ITH_Building",
+      "layer": "siding|brick|stone|stucco"
+    },
+    "Trim": {
+      "master": "M_ITH_Building",
+      "layer": "paint"
+    },
+    "Roof": {
+      "master": "M_ITH_Roof"
+    },
+    "Glass": {
+      "master": "M_ITH_Glass"
+    },
+    "Metal": {
+      "master": "M_ITH_Building",
+      "layer": "metal"
+    },
+    "Ground": {
+      "master": "M_ITH_Ground"
+    },
+    "Sign": {
+      "master": "M_ITH_Sign"
+    }
+  },
+  "modules": [
+    {
+      "id": "SM_Plinth_1x1",
+      "size": [
+        300,
+        300,
+        40
+      ],
+      "slots": [
+        "Wall"
+      ],
+      "use": "foundation under every module; exposed when wear >= ruin"
+    },
+    {
+      "id": "SM_Wall_Solid_1x1",
+      "size": [
+        20,
+        300,
+        300
+      ],
+      "slots": [
+        "Wall",
+        "Trim"
+      ]
+    },
+    {
+      "id": "SM_Wall_Window_1x1",
+      "size": [
+        20,
+        300,
+        300
+      ],
+      "slots": [
+        "Wall",
+        "Trim",
+        "Glass"
+      ],
+      "variants": [
+        "double_hung",
+        "picture",
+        "bay"
+      ]
+    },
+    {
+      "id": "SM_Wall_Door_1x1",
+      "size": [
+        20,
+        300,
+        300
+      ],
+      "slots": [
+        "Wall",
+        "Trim",
+        "Glass"
+      ],
+      "variants": [
+        "panel",
+        "half_glass",
+        "double"
+      ]
+    },
+    {
+      "id": "SM_Wall_Shopfront_1x1",
+      "size": [
+        20,
+        300,
+        400
+      ],
+      "slots": [
+        "Wall",
+        "Trim",
+        "Glass",
+        "Metal"
+      ],
+      "use": "storefront ground floor, full glass with stall riser"
+    },
+    {
+      "id": "SM_Wall_Lancet_1x1",
+      "size": [
+        30,
+        300,
+        600
+      ],
+      "slots": [
+        "Wall",
+        "Trim",
+        "Glass"
+      ],
+      "use": "church nave bay, pointed-arch window"
+    },
+    {
+      "id": "SM_Wall_Band_1x1",
+      "size": [
+        20,
+        300,
+        300
+      ],
+      "slots": [
+        "Wall",
+        "Glass",
+        "Metal"
+      ],
+      "use": "diner ribbon window, rounded chrome sill"
+    },
+    {
+      "id": "SM_Corner_Round",
+      "size": [
+        150,
+        150,
+        300
+      ],
+      "slots": [
+        "Wall",
+        "Metal"
+      ],
+      "use": "diner rounded corner"
+    },
+    {
+      "id": "SM_Floor_1x1",
+      "size": [
+        300,
+        300,
+        20
+      ],
+      "slots": [
+        "Trim"
+      ]
+    },
+    {
+      "id": "SM_Roof_Gable_1x1",
+      "size": [
+        300,
+        300,
+        180
+      ],
+      "slots": [
+        "Roof",
+        "Trim"
+      ],
+      "use": "gable section, stacks along Y"
+    },
+    {
+      "id": "SM_Roof_GableEnd_1x1",
+      "size": [
+        20,
+        300,
+        180
+      ],
+      "slots": [
+        "Wall",
+        "Trim"
+      ]
+    },
+    {
+      "id": "SM_Roof_Hip_Corner",
+      "size": [
+        300,
+        300,
+        180
+      ],
+      "slots": [
+        "Roof",
+        "Trim"
+      ]
+    },
+    {
+      "id": "SM_Roof_Flat_1x1",
+      "size": [
+        300,
+        300,
+        20
+      ],
+      "slots": [
+        "Roof"
+      ]
+    },
+    {
+      "id": "SM_Parapet_1x1",
+      "size": [
+        20,
+        300,
+        90
+      ],
+      "slots": [
+        "Wall",
+        "Trim"
+      ]
+    },
+    {
+      "id": "SM_SignBand_1x1",
+      "size": [
+        10,
+        300,
+        90
+      ],
+      "slots": [
+        "Sign",
+        "Trim"
+      ],
+      "use": "storefront fascia; text/neon from data"
+    },
+    {
+      "id": "SM_Awning_1x1",
+      "size": [
+        120,
+        300,
+        80
+      ],
+      "slots": [
+        "Sign",
+        "Metal"
+      ],
+      "variants": [
+        "striped",
+        "solid",
+        "none_frame"
+      ]
+    },
+    {
+      "id": "SM_Porch_1x1",
+      "size": [
+        200,
+        300,
+        300
+      ],
+      "slots": [
+        "Trim",
+        "Wall"
+      ],
+      "use": "house porch with posts, rail and steps"
+    },
+    {
+      "id": "SM_Steps_1x1",
+      "size": [
+        120,
+        300,
+        60
+      ],
+      "slots": [
+        "Wall"
+      ],
+      "use": "front steps; a survivor object"
+    },
+    {
+      "id": "SM_Chimney",
+      "size": [
+        80,
+        80,
+        240
+      ],
+      "slots": [
+        "Wall"
+      ],
+      "use": "survivor object"
+    },
+    {
+      "id": "SM_Steeple",
+      "size": [
+        300,
+        300,
+        900
+      ],
+      "slots": [
+        "Wall",
+        "Roof",
+        "Trim"
+      ]
+    },
+    {
+      "id": "SM_Portico",
+      "size": [
+        240,
+        600,
+        450
+      ],
+      "slots": [
+        "Wall",
+        "Trim"
+      ],
+      "use": "school entrance"
+    },
+    {
+      "id": "SM_RoofSign_Diner",
+      "size": [
+        40,
+        500,
+        220
+      ],
+      "slots": [
+        "Sign",
+        "Metal"
+      ],
+      "use": "diner rooftop neon sign"
+    },
+    {
+      "id": "SM_Headstone",
+      "size": [
+        20,
+        60,
+        90
+      ],
+      "slots": [
+        "Wall"
+      ],
+      "variants": [
+        "round",
+        "square",
+        "cross",
+        "flat_marker",
+        "obelisk"
+      ],
+      "use": "legible inscription decal from sim RecordKind::Headstone"
+    },
+    {
+      "id": "SM_Fence_Iron_1x1",
+      "size": [
+        10,
+        300,
+        140
+      ],
+      "slots": [
+        "Metal"
+      ]
+    },
+    {
+      "id": "SM_Gate_Iron",
+      "size": [
+        10,
+        300,
+        260
+      ],
+      "slots": [
+        "Metal",
+        "Wall"
+      ],
+      "use": "cemetery gate; gate posts are a survivor object"
+    },
+    {
+      "id": "SM_Fence_Picket_1x1",
+      "size": [
+        10,
+        300,
+        100
+      ],
+      "slots": [
+        "Trim"
+      ]
+    },
+    {
+      "id": "SM_Mailbox",
+      "size": [
+        30,
+        30,
+        120
+      ],
+      "slots": [
+        "Metal",
+        "Trim"
+      ],
+      "use": "survivor object"
+    },
+    {
+      "id": "SM_Mausoleum",
+      "size": [
+        300,
+        300,
+        350
+      ],
+      "slots": [
+        "Wall",
+        "Roof",
+        "Trim"
+      ]
+    }
+  ],
+  "recipes": {
+    "_doc": "Footprint in grid cells [x deep, y wide] in module space; in the actor, 'wide' runs along actor X and 'deep' along actor Y (facade faces -Y). Body + the deepest front extra (porch 200, portico 240, awning or steps 120; steps sit inside a porch or portico) + 50 cm yard each side must fit assembly.lot_footprints_cm (tested in Tools/tests). Builders mirror/vary with the building's seed. Colour choice: 'siding_pick' etc. name a palette group in art_tokens.json; pick = seeded by building id.",
+    "house": {
+      "footprint": [
+        2,
+        2
+      ],
+      "storeys": [
+        1,
+        2
+      ],
+      "facade": [
+        [
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Door_1x1"
+        ],
+        [
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1"
+        ]
+      ],
+      "roof": "gable|hip",
+      "extras": [
+        "SM_Porch_1x1",
+        "SM_Chimney",
+        "SM_Steps_1x1",
+        "SM_Mailbox",
+        "SM_Fence_Picket_1x1"
+      ],
+      "wall_layer": "siding",
+      "siding_pick": "siding",
+      "trim_pick": "trim",
+      "roof_pick": [
+        "slate",
+        "shingle",
+        "terracotta"
+      ],
+      "_fit": "600 x 600 body + 200 porch (steps inside it) = 800 deep, 50 cm yard front and back, in the 900 x 900 lot. Wider houses come from L-plans and side wings in the final kit."
+    },
+    "storefront": {
+      "footprint": [
+        2,
+        4
+      ],
+      "storeys": [
+        2,
+        3
+      ],
+      "facade": [
+        [
+          "SM_Wall_Shopfront_1x1",
+          "SM_Wall_Shopfront_1x1",
+          "SM_Wall_Door_1x1",
+          "SM_Wall_Shopfront_1x1"
+        ],
+        [
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1"
+        ]
+      ],
+      "roof": "flat",
+      "extras": [
+        "SM_SignBand_1x1",
+        "SM_Awning_1x1",
+        "SM_Parapet_1x1"
+      ],
+      "wall_layer": "brick",
+      "accent_pick": "accent_80s"
+    },
+    "diner": {
+      "footprint": [
+        2,
+        4
+      ],
+      "storeys": [
+        1,
+        1
+      ],
+      "facade": [
+        [
+          "SM_Corner_Round",
+          "SM_Wall_Band_1x1",
+          "SM_Wall_Door_1x1",
+          "SM_Wall_Band_1x1",
+          "SM_Corner_Round"
+        ]
+      ],
+      "roof": "flat",
+      "extras": [
+        "SM_RoofSign_Diner",
+        "SM_Steps_1x1"
+      ],
+      "wall_layer": "metal",
+      "colours": [
+        "chrome",
+        "diner_teal",
+        "awning_red"
+      ]
+    },
+    "school": {
+      "footprint": [
+        3,
+        5
+      ],
+      "storeys": [
+        2,
+        2
+      ],
+      "facade": [
+        [
+          "SM_Wall_Window_1x1",
+          "SM_Portico",
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1"
+        ],
+        [
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1"
+        ]
+      ],
+      "roof": "flat",
+      "extras": [
+        "SM_Parapet_1x1",
+        "SM_Steps_1x1",
+        "flagpole"
+      ],
+      "wall_layer": "brick",
+      "_fit": "1500 x 900 body + 240 portico (steps inside) in the 1800 x 1300 lot. The portico spans 2 cells."
+    },
+    "church": {
+      "footprint": [
+        5,
+        3
+      ],
+      "storeys": [
+        1,
+        1
+      ],
+      "facade": [
+        [
+          "SM_Wall_Solid_1x1",
+          "SM_Wall_Door_1x1",
+          "SM_Wall_Solid_1x1"
+        ]
+      ],
+      "side": [
+        "SM_Wall_Lancet_1x1"
+      ],
+      "roof": "steep_gable",
+      "extras": [
+        "SM_Steeple",
+        "SM_Steps_1x1"
+      ],
+      "wall_layer": "stone",
+      "roof_pick": [
+        "slate",
+        "copper_new"
+      ],
+      "_note": "Town dressing, not a sim building."
+    },
+    "cemetery": {
+      "footprint": [
+        4,
+        6
+      ],
+      "storeys": [
+        0,
+        0
+      ],
+      "edge": "SM_Fence_Iron_1x1",
+      "entry": "SM_Gate_Iron",
+      "fill": [
+        "SM_Headstone",
+        "SM_Mausoleum",
+        "lot_tree"
+      ],
+      "_rule": "Headstones are placed by the sim (one per RecordKind::Headstone). Rows run along Y at 150 cm pitch, 120 cm between rows; older rows sit at the back."
+    },
+    "town_hall": {
+      "footprint": [
+        3,
+        4
+      ],
+      "storeys": [
+        2,
+        2
+      ],
+      "facade": [
+        [
+          "SM_Wall_Window_1x1",
+          "SM_Portico",
+          "SM_Wall_Window_1x1"
+        ],
+        [
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1",
+          "SM_Wall_Window_1x1"
+        ]
+      ],
+      "roof": "hip",
+      "extras": [
+        "SM_Steps_1x1",
+        "clock_cupola",
+        "flagpole"
+      ],
+      "wall_layer": "stone",
+      "roof_pick": [
+        "slate",
+        "copper_new"
+      ],
+      "_note": "Records live here (sim RecordKind). The clock cupola is a survivor object.",
+      "_fit": "1200 x 900 body + 240 portico in the 1700 x 1400 lot."
+    },
+    "workshop": {
+      "footprint": [
+        3,
+        4
+      ],
+      "storeys": [
+        1,
+        1
+      ],
+      "facade": [
+        [
+          "SM_Wall_Solid_1x1",
+          "SM_Wall_Door_1x1",
+          "SM_Wall_Door_1x1",
+          "SM_Wall_Window_1x1"
+        ]
+      ],
+      "roof": "gable",
+      "extras": [
+        "SM_Chimney"
+      ],
+      "wall_layer": "siding",
+      "_note": "Barn-like shed for Lumber Mill / Auto Shop; door variant 'double' as roller doors."
+    }
+  },
+  "assembly": {
+    "_doc": "How modules become an AIHBuildingActor (engine contract, Docs/INTEGRATION.md on the Slice branch). Actor pivot = ground centre of the lot; the front door faces local -Y (the street). Modules are authored with their facade facing module +X, so the facade row is placed with yaw -90 deg. The building must stay inside the lot footprint GetFootprint() (cm, X by Y); leave at least 50 cm of yard on each side for dressing.",
+    "lot_footprints_cm": {
+      "House": [
+        900,
+        900
+      ],
+      "School": [
+        1800,
+        1300
+      ],
+      "TownHall": [
+        1700,
+        1400
+      ],
+      "Cemetery": [
+        1900,
+        1500
+      ],
+      "Workplace": [
+        1300,
+        1100
+      ]
+    },
+    "sim_kind_to_recipe": {
+      "House": "house",
+      "School": "school",
+      "TownHall": "town_hall",
+      "Cemetery": "cemetery",
+      "Workplace": {
+        "Corner Store": "storefront",
+        "Clinic": "storefront",
+        "Newspaper": "storefront",
+        "Diner": "diner",
+        "Lumber Mill": "workshop",
+        "Auto Shop": "workshop"
+      }
+    },
+    "not_sim_buildings": "church (and the street itself) are town dressing in the World art sub-level of Wren Street, not sim buildings.",
+    "_workplace_names": "Keys are the sim's workplace names (Config/defaults.json 'workplaces'). An unknown name falls back to storefront."
+  }
+}

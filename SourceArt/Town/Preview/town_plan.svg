@@ -1,0 +1,684 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1008 1008" width="1008" height="1008" font-family="Inter, Arial, sans-serif">
+<image x="0" y="0" width="1008" height="1008" preserveAspectRatio="none" href="data:image/png;base64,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"/>
+<polygon points="457.5,540.5 560.0,540.5 560.0,308.0 457.5,308.0" fill="none" stroke="#6b5f4a" stroke-dasharray="6 5" stroke-width="1.2"/>
+<text x="460.5" y="315.0" font-size="13" fill="#5a4f3c" font-weight="700">DOWNTOWN</text>
+<polygon points="385.0,658.0 457.5,658.0 457.5,268.0 385.0,268.0" fill="none" stroke="#6b5f4a" stroke-dasharray="6 5" stroke-width="1.2"/>
+<text x="388.0" y="275.0" font-size="13" fill="#5a4f3c" font-weight="700">THE FLATS</text>
+<polygon points="0.0,658.0 385.0,658.0 385.0,0.0 0.0,0.0" fill="none" stroke="#6b5f4a" stroke-dasharray="6 5" stroke-width="1.2"/>
+<text x="3.0" y="7.0" font-size="13" fill="#5a4f3c" font-weight="700">BLUFF</text>
+<polygon points="560.0,540.5 705.0,540.5 705.0,278.0 560.0,278.0" fill="none" stroke="#6b5f4a" stroke-dasharray="6 5" stroke-width="1.2"/>
+<text x="563.0" y="285.0" font-size="13" fill="#5a4f3c" font-weight="700">EAST SLOPE</text>
+<polygon points="502.5,602.0 650.0,602.0 650.0,483.0 502.5,483.0" fill="#a9c98f" stroke="#6f8f55" stroke-width="1"/>
+<text x="576.2" y="542.5" font-size="11" text-anchor="middle" fill="#2f4a22" font-style="italic">Founders' Green</text>
+<polygon points="401.0,293.0 417.5,293.0 417.5,270.5 401.0,270.5" fill="#a9c98f" stroke="#6f8f55" stroke-width="1"/>
+<text x="409.2" y="281.8" font-size="11" text-anchor="middle" fill="#2f4a22" font-style="italic">Falls Overlook</text>
+<line x1="390.0" y1="0.0" x2="389.0" y2="268.0" stroke="#5f93b8" stroke-width="13.0" stroke-linecap="round"/>
+<line x1="389.0" y1="268.0" x2="387.5" y2="290.5" stroke="#5f93b8" stroke-width="14.0" stroke-linecap="round"/>
+<line x1="387.5" y1="290.5" x2="391.0" y2="318.0" stroke="#5f93b8" stroke-width="25.0" stroke-linecap="round"/>
+<line x1="391.0" y1="318.0" x2="392.5" y2="408.0" stroke="#5f93b8" stroke-width="20.0" stroke-linecap="round"/>
+<line x1="392.5" y1="408.0" x2="390.0" y2="508.0" stroke="#5f93b8" stroke-width="18.0" stroke-linecap="round"/>
+<line x1="390.0" y1="508.0" x2="382.5" y2="608.0" stroke="#5f93b8" stroke-width="19.0" stroke-linecap="round"/>
+<line x1="382.5" y1="608.0" x2="365.0" y2="758.0" stroke="#5f93b8" stroke-width="20.0" stroke-linecap="round"/>
+<line x1="365.0" y1="758.0" x2="345.0" y2="1008.0" stroke="#5f93b8" stroke-width="23.0" stroke-linecap="round"/>
+<ellipse cx="740.0" cy="163.0" rx="40.0" ry="29.0" fill="#5f93b8"/>
+<line x1="380.0" y1="290.5" x2="395.0" y2="290.5" stroke="#fff" stroke-width="4"/>
+<polyline points="479.0,458.0 571.0,458.0" fill="none" stroke="#efe9dc" stroke-width="6.8" stroke-linejoin="round"/>
+<polyline points="479.0,458.0 571.0,458.0" fill="none" stroke="#55524c" stroke-width="4.2" stroke-linejoin="round"/>
+<polyline points="479.0,458.0 479.0,358.0" fill="none" stroke="#efe9dc" stroke-width="8.0" stroke-linejoin="round"/>
+<polyline points="479.0,458.0 479.0,358.0" fill="none" stroke="#55524c" stroke-width="5.2" stroke-linejoin="round"/>
+<polyline points="479.0,358.0 479.0,318.0 455.0,293.0 411.0,285.5" fill="none" stroke="#efe9dc" stroke-width="8.0" stroke-linejoin="round"/>
+<polyline points="479.0,358.0 479.0,318.0 455.0,293.0 411.0,285.5" fill="none" stroke="#55524c" stroke-width="5.2" stroke-linejoin="round"/>
+<polyline points="479.0,458.0 479.0,535.5" fill="none" stroke="#efe9dc" stroke-width="8.0" stroke-linejoin="round"/>
+<polyline points="479.0,458.0 479.0,535.5" fill="none" stroke="#55524c" stroke-width="5.2" stroke-linejoin="round"/>
+<polyline points="479.0,535.5 479.0,623.0" fill="none" stroke="#efe9dc" stroke-width="8.0" stroke-linejoin="round"/>
+<polyline points="479.0,535.5 479.0,623.0" fill="none" stroke="#55524c" stroke-width="5.2" stroke-linejoin="round"/>
+<polyline points="411.0,285.5 437.5,308.0 439.8,358.0" fill="none" stroke="#efe9dc" stroke-width="4.8" stroke-linejoin="round"/>
+<polyline points="411.0,285.5 437.5,308.0 439.8,358.0" fill="none" stroke="#55524c" stroke-width="3.3" stroke-linejoin="round"/>
+<polyline points="439.8,358.0 441.0,383.0 441.0,518.0 435.1,535.5" fill="none" stroke="#efe9dc" stroke-width="4.8" stroke-linejoin="round"/>
+<polyline points="439.8,358.0 441.0,383.0 441.0,518.0 435.1,535.5" fill="none" stroke="#55524c" stroke-width="3.3" stroke-linejoin="round"/>
+<polyline points="435.1,535.5 425.0,565.5" fill="none" stroke="#efe9dc" stroke-width="4.8" stroke-linejoin="round"/>
+<polyline points="435.1,535.5 425.0,565.5" fill="none" stroke="#55524c" stroke-width="3.3" stroke-linejoin="round"/>
+<polyline points="406.0,327.0 406.0,358.0" fill="none" stroke="#efe9dc" stroke-width="4.8" stroke-linejoin="round"/>
+<polyline points="406.0,327.0 406.0,358.0" fill="none" stroke="#55524c" stroke-width="3.3" stroke-linejoin="round"/>
+<polyline points="406.0,358.0 406.0,528.0 425.0,535.5 435.1,535.5" fill="none" stroke="#efe9dc" stroke-width="4.8" stroke-linejoin="round"/>
+<polyline points="406.0,358.0 406.0,528.0 425.0,535.5 435.1,535.5" fill="none" stroke="#55524c" stroke-width="3.3" stroke-linejoin="round"/>
+<polyline points="435.1,535.5 479.0,535.5" fill="none" stroke="#efe9dc" stroke-width="4.8" stroke-linejoin="round"/>
+<polyline points="435.1,535.5 479.0,535.5" fill="none" stroke="#55524c" stroke-width="3.3" stroke-linejoin="round"/>
+<polyline points="290.0,308.0 310.0,327.0 335.0,342.0 360.0,354.0 376.0,358.0" fill="none" stroke="#efe9dc" stroke-width="4.5" stroke-linejoin="round"/>
+<polyline points="290.0,308.0 310.0,327.0 335.0,342.0 360.0,354.0 376.0,358.0" fill="none" stroke="#55524c" stroke-width="3.0" stroke-linejoin="round"/>
+<polyline points="376.0,358.0 406.0,358.0" fill="none" stroke="#efe9dc" stroke-width="3.0" stroke-linejoin="round"/>
+<polyline points="376.0,358.0 406.0,358.0" fill="none" stroke="#55524c" stroke-width="2.1" stroke-linejoin="round"/>
+<polyline points="406.0,358.0 439.8,358.0" fill="none" stroke="#efe9dc" stroke-width="4.5" stroke-linejoin="round"/>
+<polyline points="406.0,358.0 439.8,358.0" fill="none" stroke="#55524c" stroke-width="3.0" stroke-linejoin="round"/>
+<polyline points="439.8,358.0 441.0,358.0 479.0,358.0" fill="none" stroke="#efe9dc" stroke-width="4.5" stroke-linejoin="round"/>
+<polyline points="439.8,358.0 441.0,358.0 479.0,358.0" fill="none" stroke="#55524c" stroke-width="3.0" stroke-linejoin="round"/>
+<polyline points="571.0,458.0 571.0,383.0" fill="none" stroke="#efe9dc" stroke-width="5.4" stroke-linejoin="round"/>
+<polyline points="571.0,458.0 571.0,383.0" fill="none" stroke="#55524c" stroke-width="3.6" stroke-linejoin="round"/>
+<polyline points="571.0,383.0 571.0,298.0" fill="none" stroke="#efe9dc" stroke-width="5.4" stroke-linejoin="round"/>
+<polyline points="571.0,383.0 571.0,298.0" fill="none" stroke="#55524c" stroke-width="3.6" stroke-linejoin="round"/>
+<polyline points="571.0,383.0 625.0,383.0 660.0,408.0 667.5,468.0" fill="none" stroke="#efe9dc" stroke-width="5.4" stroke-linejoin="round"/>
+<polyline points="571.0,383.0 625.0,383.0 660.0,408.0 667.5,468.0" fill="none" stroke="#55524c" stroke-width="3.6" stroke-linejoin="round"/>
+<polyline points="667.5,468.0 735.0,468.0" fill="none" stroke="#efe9dc" stroke-width="5.4" stroke-linejoin="round"/>
+<polyline points="667.5,468.0 735.0,468.0" fill="none" stroke="#55524c" stroke-width="3.6" stroke-linejoin="round"/>
+<polyline points="735.0,468.0 760.0,528.0 745.0,588.0 675.0,618.0" fill="none" stroke="#efe9dc" stroke-width="5.4" stroke-linejoin="round"/>
+<polyline points="735.0,468.0 760.0,528.0 745.0,588.0 675.0,618.0" fill="none" stroke="#55524c" stroke-width="3.6" stroke-linejoin="round"/>
+<polyline points="675.0,618.0 575.0,624.0 479.0,623.0" fill="none" stroke="#efe9dc" stroke-width="5.4" stroke-linejoin="round"/>
+<polyline points="675.0,618.0 575.0,624.0 479.0,623.0" fill="none" stroke="#55524c" stroke-width="3.6" stroke-linejoin="round"/>
+<polyline points="735.0,468.0 750.0,383.0 735.0,308.0 675.0,288.0 600.0,293.0 571.0,298.0" fill="none" stroke="#efe9dc" stroke-width="5.4" stroke-linejoin="round"/>
+<polyline points="735.0,468.0 750.0,383.0 735.0,308.0 675.0,288.0 600.0,293.0 571.0,298.0" fill="none" stroke="#55524c" stroke-width="3.6" stroke-linejoin="round"/>
+<polyline points="479.0,623.0 482.5,698.0 490.0,768.0 495.0,808.0" fill="none" stroke="#efe9dc" stroke-width="3.5" stroke-linejoin="round"/>
+<polyline points="479.0,623.0 482.5,698.0 490.0,768.0 495.0,808.0" fill="none" stroke="#55524c" stroke-width="3.5" stroke-linejoin="round"/>
+<polyline points="571.0,298.0 650.0,248.0 715.0,208.0" fill="none" stroke="#efe9dc" stroke-width="2.0" stroke-linejoin="round"/>
+<polyline points="571.0,298.0 650.0,248.0 715.0,208.0" fill="none" stroke="#55524c" stroke-width="2.0" stroke-linejoin="round"/>
+<polyline points="675.0,618.0 690.0,668.0 705.0,693.0" fill="none" stroke="#efe9dc" stroke-width="2.0" stroke-linejoin="round"/>
+<polyline points="675.0,618.0 690.0,668.0 705.0,693.0" fill="none" stroke="#55524c" stroke-width="2.0" stroke-linejoin="round"/>
+<polyline points="411.0,285.5 402.5,277.0 400.0,258.0 410.0,228.0" fill="none" stroke="#8a6d45" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polyline points="290.0,308.0 315.0,313.0 345.0,333.0 376.0,358.0" fill="none" stroke="#8a6d45" stroke-width="1.6" stroke-dasharray="4 3"/>
+<polygon points="501.5,446.0 486.5,446.0 486.5,454.5 501.5,454.5" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="517.0,446.0 509.0,446.0 509.0,454.5 517.0,454.5" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="531.2,446.0 522.8,446.0 522.8,454.5 531.2,454.5" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="503.5,461.5 494.5,461.5 494.5,470.0 503.5,470.0" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="561.5,461.5 552.5,461.5 552.5,470.0 561.5,470.0" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="573.8,310.5 573.8,355.5 633.8,355.5 633.8,310.5" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="263.4,334.5 315.1,280.1 271.6,238.8 219.9,293.2" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="446.0,573.6 403.4,559.3 392.2,592.4 434.8,606.8" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="529.9,804.7 460.4,813.3 467.2,867.9 536.7,859.2" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="499.2,652.1 498.3,632.1 481.3,632.9 482.2,652.9" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="403.5,483.5 403.5,470.5 392.5,470.5 392.5,483.5" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="322.9,337.5 311.7,330.8 300.9,348.8 312.1,355.5" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="400.0,280.5 378.0,280.5 378.0,300.5 400.0,300.5" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="409.0,355.2 373.0,355.2 373.0,360.8 409.0,360.8" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="699.5,358.5 690.5,358.5 690.5,367.5 699.5,367.5" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="762.5,695.5 687.5,695.5 687.5,760.5 762.5,760.5" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="787.5,128.0 692.5,128.0 692.5,198.0 787.5,198.0" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="844.3,572.7 850.5,497.9 795.7,493.3 789.5,568.1" fill="#9cb98a" fill-opacity="0.55" stroke="#4d6b3e" stroke-width="1"/>
+<polygon points="275.3,323.5 284.0,331.7 297.1,318.0 288.4,309.7" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>2 Church Lane</title></polygon>
+<polygon points="285.2,318.5 288.5,321.5 291.6,318.3 288.3,315.2" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="284.2,332.0 292.9,340.2 306.0,326.4 297.3,318.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>4 Church Lane</title></polygon>
+<polygon points="294.2,326.9 297.4,330.0 300.5,326.8 297.3,323.7" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="326.7,361.7 337.5,366.9 345.7,349.7 334.9,344.6" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>6 Church Lane</title></polygon>
+<polygon points="334.6,353.8 338.6,355.8 340.6,351.7 336.5,349.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="337.8,367.0 348.6,372.2 356.8,355.1 346.0,349.9" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>8 Church Lane</title></polygon>
+<polygon points="345.7,359.2 349.7,361.1 351.7,357.0 347.6,355.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="355.8,375.0 367.4,377.9 372.0,359.4 360.4,356.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>10 Church Lane</title></polygon>
+<polygon points="362.0,365.7 366.3,366.8 367.4,362.4 363.1,361.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="409.0,379.4 421.0,379.4 421.0,360.4 409.0,360.4" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>12 Church Lane</title></polygon>
+<polygon points="412.8,368.9 417.2,368.9 417.2,364.4 412.8,364.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="444.0,379.4 456.0,379.4 456.0,360.4 444.0,360.4" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>14 Church Lane</title></polygon>
+<polygon points="447.8,368.9 452.2,368.9 452.2,364.4 447.8,364.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="456.3,379.4 468.3,379.4 468.3,360.4 456.3,360.4" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>16 Church Lane</title></polygon>
+<polygon points="460.1,368.9 464.6,368.9 464.6,364.4 460.1,364.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="271.6,238.8 220.0,293.2 263.5,334.5 315.1,280.1" fill="#8fb0d6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>Cemetery</title></polygon>
+<polygon points="286.0,297.7 279.5,304.6 284.9,309.7 291.5,302.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="467.2,867.9 536.7,859.2 529.9,804.7 460.4,813.3" fill="#b5a1c9" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>Hollow Creek Farms</title></polygon>
+<polygon points="492.8,816.3 499.2,815.5 498.5,810.1 492.1,810.9" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="499.2,652.1 498.3,632.1 481.3,632.9 482.3,652.9" fill="#b5a1c9" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>Auto Shop</title></polygon>
+<polygon points="488.9,645.8 488.6,639.3 483.1,639.6 483.4,646.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="591.8,458.0 591.8,448.0 573.8,448.0 573.8,458.0" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>2 Elm Street</title></polygon>
+<polygon points="581.3,455.2 581.3,450.8 576.8,450.8 576.8,455.2" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="591.8,447.7 591.8,437.7 573.8,437.7 573.8,447.7" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>4 Elm Street</title></polygon>
+<polygon points="581.3,444.9 581.3,440.4 576.8,440.4 576.8,444.9" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="591.8,437.4 591.8,427.4 573.8,427.4 573.8,437.4" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>6 Elm Street</title></polygon>
+<polygon points="581.3,434.6 581.3,430.1 576.8,430.1 576.8,434.6" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="591.8,427.1 591.8,417.1 573.8,417.1 573.8,427.1" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>8 Elm Street</title></polygon>
+<polygon points="581.3,424.4 581.3,419.9 576.8,419.9 576.8,424.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="591.8,416.8 591.8,406.8 573.8,406.8 573.8,416.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>10 Elm Street</title></polygon>
+<polygon points="581.3,414.1 581.3,409.6 576.8,409.6 576.8,414.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="591.8,406.5 591.8,396.5 573.8,396.5 573.8,406.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>12 Elm Street</title></polygon>
+<polygon points="581.3,403.8 581.3,399.2 576.8,399.2 576.8,403.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="591.8,396.2 591.8,386.2 573.8,386.2 573.8,396.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>14 Elm Street</title></polygon>
+<polygon points="581.3,393.4 581.3,388.9 576.8,388.9 576.8,393.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="591.8,379.9 591.8,369.9 573.8,369.9 573.8,379.9" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>16 Elm Street</title></polygon>
+<polygon points="581.3,377.1 581.3,372.6 576.8,372.6 576.8,377.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="633.8,355.5 633.8,310.5 573.8,310.5 573.8,355.5" fill="#8fb0d6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>Schoolhouse</title></polygon>
+<polygon points="581.8,337.5 581.8,328.5 575.3,328.5 575.3,337.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="499.1,403.2 499.1,394.2 483.1,394.2 483.1,403.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>2 Main Street</title></polygon>
+<polygon points="490.1,400.9 490.1,396.4 485.6,396.4 485.6,400.9" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="499.1,393.9 499.1,384.9 483.1,384.9 483.1,393.9" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>4 Main Street</title></polygon>
+<polygon points="490.1,391.6 490.1,387.1 485.6,387.1 485.6,391.6" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="499.1,384.6 499.1,375.6 483.1,375.6 483.1,384.6" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>6 Main Street</title></polygon>
+<polygon points="490.1,382.4 490.1,377.9 485.6,377.9 485.6,382.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="499.1,375.3 499.1,366.3 483.1,366.3 483.1,375.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>8 Main Street</title></polygon>
+<polygon points="490.1,373.1 490.1,368.6 485.6,368.6 485.6,373.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="499.1,366.0 499.1,357.0 483.1,357.0 483.1,366.0" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>10 Main Street</title></polygon>
+<polygon points="490.1,363.8 490.1,359.2 485.6,359.2 485.6,363.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="499.1,356.7 499.1,347.7 483.1,347.7 483.1,356.7" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>12 Main Street</title></polygon>
+<polygon points="490.1,354.4 490.1,349.9 485.6,349.9 485.6,354.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="499.1,347.4 499.1,338.4 483.1,338.4 483.1,347.4" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>14 Main Street</title></polygon>
+<polygon points="490.1,345.1 490.1,340.6 485.6,340.6 485.6,345.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="392.2,592.4 434.8,606.8 446.0,573.6 403.4,559.3" fill="#b5a1c9" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>Lumber Mill</title></polygon>
+<polygon points="419.4,572.0 425.5,574.1 427.3,568.9 421.1,566.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="407.2,303.9 412.9,308.8 422.0,298.1 416.2,293.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>2 Mill Road</title></polygon>
+<polygon points="413.5,298.8 416.9,301.7 419.8,298.3 416.4,295.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="413.1,309.0 418.8,313.8 427.9,303.1 422.2,298.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>4 Mill Road</title></polygon>
+<polygon points="419.4,303.8 422.9,306.7 425.8,303.3 422.4,300.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="419.1,314.0 424.8,318.9 433.9,308.2 428.1,303.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>6 Mill Road</title></polygon>
+<polygon points="425.4,308.9 428.8,311.8 431.7,308.4 428.3,305.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="421.5,319.8 421.9,327.3 435.9,326.6 435.5,319.1" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>8 Mill Road</title></polygon>
+<polygon points="429.6,320.9 429.8,325.4 434.3,325.2 434.1,320.7" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="421.9,327.6 422.2,335.0 436.2,334.4 435.9,326.9" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>10 Mill Road</title></polygon>
+<polygon points="430.0,328.7 430.2,333.2 434.7,333.0 434.4,328.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="422.3,335.3 422.6,342.8 436.6,342.2 436.2,334.7" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>12 Mill Road</title></polygon>
+<polygon points="430.3,336.5 430.5,341.0 435.0,340.8 434.8,336.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="422.6,343.1 423.0,350.6 437.0,350.0 436.6,342.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>14 Mill Road</title></polygon>
+<polygon points="430.7,344.3 430.9,348.8 435.4,348.5 435.2,344.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="423.5,361.9 423.8,369.4 437.8,368.7 437.5,361.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>16 Mill Road</title></polygon>
+<polygon points="431.6,363.0 431.8,367.5 436.3,367.3 436.1,362.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="667.5,485.8 676.0,485.8 676.0,470.8 667.5,470.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>94 New Road</title></polygon>
+<polygon points="669.5,478.8 674.0,478.8 674.0,474.3 669.5,474.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="676.3,485.8 684.8,485.8 684.8,470.8 676.3,470.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>96 New Road</title></polygon>
+<polygon points="678.3,478.8 682.8,478.8 682.8,474.3 678.3,474.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="685.1,485.8 693.6,485.8 693.6,470.8 685.1,470.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>98 New Road</title></polygon>
+<polygon points="687.1,478.8 691.6,478.8 691.6,474.3 687.1,474.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="693.9,485.8 702.4,485.8 702.4,470.8 693.9,470.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>100 New Road</title></polygon>
+<polygon points="695.9,478.8 700.4,478.8 700.4,474.3 695.9,474.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="702.7,485.8 711.2,485.8 711.2,470.8 702.7,470.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>102 New Road</title></polygon>
+<polygon points="704.7,478.8 709.2,478.8 709.2,474.3 704.7,474.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="711.5,485.8 720.0,485.8 720.0,470.8 711.5,470.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>104 New Road</title></polygon>
+<polygon points="713.5,478.8 718.0,478.8 718.0,474.3 713.5,474.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="720.3,485.8 728.8,485.8 728.8,470.8 720.3,470.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>106 New Road</title></polygon>
+<polygon points="722.3,478.8 726.8,478.8 726.8,474.3 722.3,474.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="724.3,488.7 727.6,496.5 741.5,490.8 738.2,482.9" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>108 New Road</title></polygon>
+<polygon points="731.6,487.8 733.3,492.0 737.5,490.3 735.7,486.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="727.7,496.8 731.0,504.7 744.8,498.9 741.6,491.0" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>110 New Road</title></polygon>
+<polygon points="735.0,496.0 736.7,500.1 740.8,498.4 739.1,494.2" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="731.1,504.9 734.4,512.8 748.2,507.0 745.0,499.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>112 New Road</title></polygon>
+<polygon points="738.3,504.1 740.1,508.2 744.2,506.5 742.5,502.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="734.5,513.1 737.8,520.9 751.6,515.1 748.3,507.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>114 New Road</title></polygon>
+<polygon points="741.7,512.2 743.5,516.4 747.6,514.6 745.9,510.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="737.9,521.2 741.1,529.0 755.0,523.3 751.7,515.4" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>116 New Road</title></polygon>
+<polygon points="745.1,520.3 746.8,524.5 751.0,522.8 749.3,518.6" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="741.3,529.5 739.2,537.8 753.8,541.4 755.8,533.1" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>118 New Road</title></polygon>
+<polygon points="747.6,533.1 746.5,537.5 750.9,538.6 751.9,534.2" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="739.1,538.0 737.1,546.3 751.6,549.9 753.7,541.7" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>120 New Road</title></polygon>
+<polygon points="745.4,541.7 744.4,546.0 748.7,547.1 749.8,542.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="737.0,546.6 734.9,554.8 749.5,558.5 751.6,550.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>122 New Road</title></polygon>
+<polygon points="743.3,550.2 742.2,554.6 746.6,555.7 747.7,551.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="734.9,555.1 732.8,563.4 747.4,567.0 749.4,558.7" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>124 New Road</title></polygon>
+<polygon points="741.2,558.8 740.1,563.1 744.5,564.2 745.5,559.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="732.7,563.7 730.7,571.9 745.2,575.5 747.3,567.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>126 New Road</title></polygon>
+<polygon points="739.0,567.3 738.0,571.7 742.3,572.7 743.4,568.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="730.6,572.2 728.5,580.4 743.1,584.1 745.2,575.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>128 New Road</title></polygon>
+<polygon points="736.9,575.8 735.8,580.2 740.2,581.3 741.3,576.9" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="726.0,576.8 718.2,580.1 724.1,593.9 731.9,590.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>130 New Road</title></polygon>
+<polygon points="727.0,584.0 722.8,585.8 724.6,589.9 728.7,588.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="718.0,580.2 710.1,583.6 716.0,597.4 723.9,594.0" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>132 New Road</title></polygon>
+<polygon points="718.9,587.4 714.7,589.2 716.5,593.4 720.6,591.6" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="709.9,583.7 702.0,587.0 708.0,600.8 715.8,597.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>134 New Road</title></polygon>
+<polygon points="710.8,590.9 706.6,592.7 708.4,596.8 712.6,595.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="701.8,587.2 694.0,590.5 699.9,604.3 707.7,600.9" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>136 New Road</title></polygon>
+<polygon points="702.7,594.4 698.6,596.2 700.3,600.3 704.5,598.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="693.7,590.6 685.9,594.0 691.8,607.8 699.6,604.4" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>138 New Road</title></polygon>
+<polygon points="694.6,597.8 690.5,599.6 692.2,603.8 696.4,602.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="685.6,594.1 677.8,597.4 683.7,611.2 691.5,607.9" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>140 New Road</title></polygon>
+<polygon points="686.5,601.3 682.4,603.1 684.2,607.2 688.3,605.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="677.5,597.6 669.7,600.9 675.6,614.7 683.4,611.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>142 New Road</title></polygon>
+<polygon points="678.4,604.8 674.3,606.6 676.1,610.7 680.2,608.9" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="668.9,600.5 660.5,601.0 661.4,616.0 669.8,615.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>144 New Road</title></polygon>
+<polygon points="667.4,607.6 662.9,607.9 663.1,612.4 667.6,612.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="660.2,601.1 651.7,601.6 652.6,616.5 661.1,616.0" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>146 New Road</title></polygon>
+<polygon points="658.6,608.2 654.1,608.4 654.4,612.9 658.8,612.7" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="643.4,602.1 634.9,602.6 635.8,617.5 644.3,617.0" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>148 New Road</title></polygon>
+<polygon points="641.8,609.2 637.3,609.4 637.6,613.9 642.1,613.7" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="634.6,602.6 626.1,603.1 627.0,618.1 635.5,617.6" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>150 New Road</title></polygon>
+<polygon points="633.0,609.7 628.5,610.0 628.8,614.5 633.3,614.2" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="625.8,603.1 617.3,603.6 618.2,618.6 626.7,618.1" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>152 New Road</title></polygon>
+<polygon points="624.2,610.2 619.8,610.5 620.0,615.0 624.5,614.7" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="617.0,603.6 608.6,604.2 609.4,619.1 617.9,618.6" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>154 New Road</title></polygon>
+<polygon points="615.5,610.8 611.0,611.0 611.2,615.5 615.7,615.2" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="608.3,604.2 599.8,604.7 600.7,619.7 609.1,619.1" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>156 New Road</title></polygon>
+<polygon points="606.7,611.3 602.2,611.5 602.5,616.0 606.9,615.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="599.5,604.7 591.0,605.2 591.9,620.2 600.4,619.7" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>158 New Road</title></polygon>
+<polygon points="597.9,611.8 593.4,612.1 593.7,616.6 598.2,616.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="590.7,605.2 582.2,605.7 583.1,620.7 591.6,620.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>160 New Road</title></polygon>
+<polygon points="589.1,612.3 584.6,612.6 584.9,617.1 589.4,616.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="575.2,606.2 566.7,606.1 566.5,621.1 575.0,621.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>162 New Road</title></polygon>
+<polygon points="573.1,613.2 568.6,613.1 568.6,617.6 573.1,617.7" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="566.4,606.1 557.9,606.0 557.7,621.0 566.2,621.1" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>164 New Road</title></polygon>
+<polygon points="564.3,613.1 559.8,613.0 559.8,617.5 564.3,617.6" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="557.6,606.0 549.1,605.9 548.9,620.9 557.4,621.0" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>166 New Road</title></polygon>
+<polygon points="555.5,613.0 551.0,612.9 551.0,617.4 555.5,617.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="548.8,605.9 540.3,605.8 540.1,620.8 548.6,620.9" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>168 New Road</title></polygon>
+<polygon points="546.7,612.9 542.2,612.9 542.2,617.4 546.7,617.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="540.0,605.8 531.5,605.7 531.3,620.7 539.8,620.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>170 New Road</title></polygon>
+<polygon points="537.9,612.8 533.4,612.8 533.4,617.3 537.9,617.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="531.2,605.7 522.7,605.7 522.5,620.7 531.0,620.7" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>172 New Road</title></polygon>
+<polygon points="529.1,612.7 524.6,612.7 524.6,617.2 529.1,617.2" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="522.4,605.7 513.9,605.6 513.7,620.6 522.2,620.7" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>174 New Road</title></polygon>
+<polygon points="520.3,612.6 515.8,612.6 515.8,617.1 520.3,617.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="513.6,605.6 505.1,605.5 504.9,620.5 513.4,620.6" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>176 New Road</title></polygon>
+<polygon points="511.5,612.5 507.0,612.5 507.0,617.0 511.5,617.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="504.8,605.5 496.3,605.4 496.1,620.4 504.6,620.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>178 New Road</title></polygon>
+<polygon points="502.7,612.4 498.2,612.4 498.2,616.9 502.7,616.9" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="496.0,605.4 487.5,605.3 487.3,620.3 495.8,620.4" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>180 New Road</title></polygon>
+<polygon points="493.9,612.4 489.4,612.3 489.4,616.8 493.9,616.9" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="752.7,470.1 754.2,461.7 739.4,459.1 737.9,467.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>182 New Road</title></polygon>
+<polygon points="746.2,466.9 746.9,462.5 742.5,461.7 741.7,466.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="754.2,461.4 755.7,453.1 740.9,450.5 739.5,458.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>184 New Road</title></polygon>
+<polygon points="747.7,458.3 748.5,453.8 744.0,453.0 743.3,457.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="755.8,452.8 757.2,444.4 742.5,441.8 741.0,450.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>186 New Road</title></polygon>
+<polygon points="749.2,449.6 750.0,445.2 745.6,444.4 744.8,448.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="757.3,444.1 758.8,435.7 744.0,433.1 742.5,441.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>188 New Road</title></polygon>
+<polygon points="750.7,440.9 751.5,436.5 747.1,435.7 746.3,440.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="758.8,435.4 760.3,427.1 745.5,424.5 744.0,432.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>190 New Road</title></polygon>
+<polygon points="752.3,432.3 753.1,427.8 748.6,427.0 747.8,431.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="760.4,426.8 761.8,418.4 747.1,415.8 745.6,424.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>192 New Road</title></polygon>
+<polygon points="753.8,423.6 754.6,419.2 750.2,418.4 749.4,422.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="761.9,418.1 763.4,409.7 748.6,407.1 747.1,415.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>194 New Road</title></polygon>
+<polygon points="755.3,414.9 756.1,410.5 751.7,409.7 750.9,414.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="763.4,409.4 764.9,401.1 750.1,398.5 748.6,406.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>196 New Road</title></polygon>
+<polygon points="756.9,406.3 757.6,401.8 753.2,401.0 752.4,405.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="764.9,400.8 766.4,392.4 751.6,389.8 750.2,398.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>198 New Road</title></polygon>
+<polygon points="758.4,397.6 759.2,393.2 754.7,392.4 754.0,396.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="767.3,378.5 765.6,370.2 750.9,373.1 752.5,381.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>200 New Road</title></polygon>
+<polygon points="760.0,377.9 759.1,373.5 754.7,374.4 755.6,378.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="765.5,369.9 763.9,361.6 749.2,364.5 750.8,372.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>202 New Road</title></polygon>
+<polygon points="758.3,369.3 757.4,364.9 753.0,365.8 753.9,370.2" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="763.8,361.3 762.1,352.9 747.4,355.9 749.1,364.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>204 New Road</title></polygon>
+<polygon points="756.5,360.7 755.7,356.3 751.3,357.2 752.1,361.6" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="762.1,352.6 760.4,344.3 745.7,347.2 747.4,355.6" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>206 New Road</title></polygon>
+<polygon points="754.8,352.1 753.9,347.6 749.5,348.5 750.4,352.9" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="760.4,344.0 758.7,335.7 744.0,338.6 745.6,347.0" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>208 New Road</title></polygon>
+<polygon points="753.1,343.4 752.2,339.0 747.8,339.9 748.7,344.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="758.6,335.4 757.0,327.0 742.3,330.0 743.9,338.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>210 New Road</title></polygon>
+<polygon points="751.4,334.8 750.5,330.4 746.1,331.3 747.0,335.7" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="756.9,326.8 755.2,318.4 740.5,321.4 742.2,329.7" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>212 New Road</title></polygon>
+<polygon points="749.6,326.2 748.8,321.8 744.4,322.6 745.2,327.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="755.2,318.1 753.5,309.8 738.8,312.7 740.5,321.1" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>214 New Road</title></polygon>
+<polygon points="747.9,317.5 747.0,313.1 742.6,314.0 743.5,318.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="740.6,291.1 732.6,288.4 727.8,302.7 735.9,305.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>216 New Road</title></polygon>
+<polygon points="736.5,297.1 732.2,295.7 730.8,300.0 735.1,301.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="732.3,288.3 724.2,285.6 719.5,299.9 727.5,302.6" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>218 New Road</title></polygon>
+<polygon points="728.2,294.3 723.9,292.9 722.5,297.2 726.7,298.6" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="723.9,285.5 715.9,282.9 711.1,297.1 719.2,299.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>220 New Road</title></polygon>
+<polygon points="719.8,291.6 715.6,290.1 714.1,294.4 718.4,295.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="715.6,282.8 707.5,280.1 702.8,294.3 710.8,297.0" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>222 New Road</title></polygon>
+<polygon points="711.5,288.8 707.2,287.4 705.8,291.6 710.1,293.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="707.2,280.0 699.2,277.3 694.4,291.5 702.5,294.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>224 New Road</title></polygon>
+<polygon points="703.1,286.0 698.9,284.6 697.4,288.8 701.7,290.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="698.9,277.2 690.8,274.5 686.1,288.7 694.1,291.4" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>226 New Road</title></polygon>
+<polygon points="694.8,283.2 690.5,281.8 689.1,286.1 693.4,287.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="690.5,274.4 682.5,271.7 677.7,286.0 685.8,288.6" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>228 New Road</title></polygon>
+<polygon points="686.4,280.4 682.2,279.0 680.7,283.3 685.0,284.7" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="672.8,270.3 664.3,270.9 665.3,285.8 673.8,285.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>230 New Road</title></polygon>
+<polygon points="671.3,277.4 666.8,277.7 667.1,282.2 671.6,281.9" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="664.0,270.9 655.6,271.5 656.6,286.4 665.0,285.9" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>232 New Road</title></polygon>
+<polygon points="662.5,278.0 658.0,278.3 658.3,282.8 662.8,282.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="655.3,271.5 646.8,272.0 647.8,287.0 656.3,286.4" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>234 New Road</title></polygon>
+<polygon points="653.7,278.6 649.2,278.9 649.5,283.4 654.0,283.1" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="646.5,272.1 638.0,272.6 639.0,287.6 647.5,287.0" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>236 New Road</title></polygon>
+<polygon points="644.9,279.2 640.5,279.5 640.8,284.0 645.2,283.7" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="637.7,272.6 629.2,273.2 630.2,288.2 638.7,287.6" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>238 New Road</title></polygon>
+<polygon points="636.2,279.8 631.7,280.1 632.0,284.6 636.5,284.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="628.9,273.2 620.4,273.8 621.4,288.8 629.9,288.2" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>240 New Road</title></polygon>
+<polygon points="627.4,280.4 622.9,280.6 623.2,285.1 627.7,284.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="592.0,402.8 604.0,402.8 604.0,385.8 592.0,385.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>2 Oak Avenue</title></polygon>
+<polygon points="595.8,394.8 600.2,394.8 600.2,390.3 595.8,390.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="604.3,402.8 616.3,402.8 616.3,385.8 604.3,385.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>4 Oak Avenue</title></polygon>
+<polygon points="608.0,394.8 612.5,394.8 612.5,390.3 608.0,390.3" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="616.7,401.4 626.5,408.4 636.4,394.6 626.6,387.6" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>6 Oak Avenue</title></polygon>
+<polygon points="624.4,397.1 628.1,399.7 630.7,396.1 627.1,393.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="626.8,408.6 636.5,415.6 646.4,401.7 636.6,394.8" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>8 Oak Avenue</title></polygon>
+<polygon points="634.5,404.3 638.1,406.9 640.7,403.2 637.1,400.6" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="636.8,415.7 646.5,422.7 656.4,408.9 646.6,401.9" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>10 Oak Avenue</title></polygon>
+<polygon points="644.5,411.4 648.1,414.0 650.7,410.4 647.1,407.7" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="642.0,423.4 643.5,435.3 660.3,433.2 658.8,421.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>12 Oak Avenue</title></polygon>
+<polygon points="650.4,426.1 650.9,430.5 655.4,430.0 654.8,425.5" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="643.5,435.6 645.0,447.5 661.8,445.4 660.4,433.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>14 Oak Avenue</title></polygon>
+<polygon points="651.9,438.3 652.5,442.8 656.9,442.2 656.4,437.7" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="422.5,349.5 422.5,342.0 408.5,342.0 408.5,349.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>2 River Street</title></polygon>
+<polygon points="414.5,348.0 414.5,343.5 410.0,343.5 410.0,348.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="422.5,387.3 422.5,379.8 408.5,379.8 408.5,387.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>4 River Street</title></polygon>
+<polygon points="414.5,385.8 414.5,381.3 410.0,381.3 410.0,385.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="422.5,395.1 422.5,387.6 408.5,387.6 408.5,395.1" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>6 River Street</title></polygon>
+<polygon points="414.5,393.6 414.5,389.1 410.0,389.1 410.0,393.6" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="422.5,402.9 422.5,395.4 408.5,395.4 408.5,402.9" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>8 River Street</title></polygon>
+<polygon points="414.5,401.4 414.5,396.9 410.0,396.9 410.0,401.4" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="422.5,410.7 422.5,403.2 408.5,403.2 408.5,410.7" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>10 River Street</title></polygon>
+<polygon points="414.5,409.2 414.5,404.7 410.0,404.7 410.0,409.2" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="422.5,418.5 422.5,411.0 408.5,411.0 408.5,418.5" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>12 River Street</title></polygon>
+<polygon points="414.5,417.0 414.5,412.5 410.0,412.5 410.0,417.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="422.5,426.3 422.5,418.8 408.5,418.8 408.5,426.3" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>14 River Street</title></polygon>
+<polygon points="414.5,424.8 414.5,420.3 410.0,420.3 410.0,424.8" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="422.5,434.1 422.5,426.6 408.5,426.6 408.5,434.1" fill="#d9c7a6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>16 River Street</title></polygon>
+<polygon points="414.5,432.6 414.5,428.1 410.0,428.1 410.0,432.6" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="501.5,446.0 486.5,446.0 486.5,454.5 501.5,454.5" fill="#8fb0d6" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>Town Hall</title></polygon>
+<polygon points="498.2,447.0 489.8,447.0 489.8,454.0 498.2,454.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="517.0,446.0 509.0,446.0 509.0,454.5 517.0,454.5" fill="#b5a1c9" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>Newspaper</title></polygon>
+<polygon points="516.2,448.5 509.8,448.5 509.8,454.0 516.2,454.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="531.2,446.0 522.8,446.0 522.8,454.5 531.2,454.5" fill="#b5a1c9" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>Clinic</title></polygon>
+<polygon points="530.2,448.5 523.8,448.5 523.8,454.0 530.2,454.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="494.5,470.0 503.5,470.0 503.5,461.5 494.5,461.5" fill="#b5a1c9" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>Diner</title></polygon>
+<polygon points="495.8,467.5 502.2,467.5 502.2,462.0 495.8,462.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="552.5,470.0 561.5,470.0 561.5,461.5 552.5,461.5" fill="#b5a1c9" fill-opacity="1" stroke="#7a6a50" stroke-width="0.5"><title>Corner Store</title></polygon>
+<polygon points="553.8,467.5 560.2,467.5 560.2,462.0 553.8,462.0" fill="#3c3a36" fill-opacity="1"/>
+<polygon points="469.0,336.6 457.0,336.6 457.0,355.6 469.0,355.6" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>1 Church Lane</title></polygon>
+<polygon points="465.2,347.1 460.8,347.1 460.8,351.6 465.2,351.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="550.2,434.0 550.2,444.0 568.2,444.0 568.2,434.0" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>1 Elm Street</title></polygon>
+<polygon points="560.7,436.8 560.7,441.2 565.2,441.2 565.2,436.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="550.2,423.7 550.2,433.7 568.2,433.7 568.2,423.7" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>3 Elm Street</title></polygon>
+<polygon points="560.7,426.4 560.7,430.9 565.2,430.9 565.2,426.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="550.2,413.4 550.2,423.4 568.2,423.4 568.2,413.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>5 Elm Street</title></polygon>
+<polygon points="560.7,416.1 560.7,420.6 565.2,420.6 565.2,416.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="550.2,403.1 550.2,413.1 568.2,413.1 568.2,403.1" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>7 Elm Street</title></polygon>
+<polygon points="560.7,405.9 560.7,410.4 565.2,410.4 565.2,405.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="550.2,392.8 550.2,402.8 568.2,402.8 568.2,392.8" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>9 Elm Street</title></polygon>
+<polygon points="560.7,395.6 560.7,400.1 565.2,400.1 565.2,395.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="550.2,382.5 550.2,392.5 568.2,392.5 568.2,382.5" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>11 Elm Street</title></polygon>
+<polygon points="560.7,385.2 560.7,389.8 565.2,389.8 565.2,385.2" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="550.2,372.2 550.2,382.2 568.2,382.2 568.2,372.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>13 Elm Street</title></polygon>
+<polygon points="560.7,374.9 560.7,379.4 565.2,379.4 565.2,374.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="550.2,361.9 550.2,371.9 568.2,371.9 568.2,361.9" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>15 Elm Street</title></polygon>
+<polygon points="560.7,364.6 560.7,369.1 565.2,369.1 565.2,364.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="591.8,369.6 591.8,359.6 573.8,359.6 573.8,369.6" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>18 Elm Street</title></polygon>
+<polygon points="581.3,366.9 581.3,362.4 576.8,362.4 576.8,366.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,450.5 463.9,457.0 474.9,457.0 474.9,450.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>101 Main Street</title></polygon>
+<polygon points="465.9,450.8 465.9,456.8 474.9,456.8 474.9,450.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,443.7 463.9,450.2 474.9,450.2 474.9,443.7" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>103 Main Street</title></polygon>
+<polygon points="465.9,443.9 465.9,449.9 474.9,449.9 474.9,443.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,436.9 463.9,443.4 474.9,443.4 474.9,436.9" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>105 Main Street</title></polygon>
+<polygon points="465.9,437.1 465.9,443.1 474.9,443.1 474.9,437.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,430.1 463.9,436.6 474.9,436.6 474.9,430.1" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>107 Main Street</title></polygon>
+<polygon points="465.9,430.4 465.9,436.4 474.9,436.4 474.9,430.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,423.3 463.9,429.8 474.9,429.8 474.9,423.3" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>109 Main Street</title></polygon>
+<polygon points="465.9,423.6 465.9,429.6 474.9,429.6 474.9,423.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,416.5 463.9,423.0 474.9,423.0 474.9,416.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>111 Main Street</title></polygon>
+<polygon points="465.9,416.8 465.9,422.8 474.9,422.8 474.9,416.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,409.7 463.9,416.2 474.9,416.2 474.9,409.7" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>113 Main Street</title></polygon>
+<polygon points="465.9,409.9 465.9,415.9 474.9,415.9 474.9,409.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,402.9 463.9,409.4 474.9,409.4 474.9,402.9" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>115 Main Street</title></polygon>
+<polygon points="465.9,403.1 465.9,409.1 474.9,409.1 474.9,403.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="458.9,393.6 458.9,402.6 474.9,402.6 474.9,393.6" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>1 Main Street</title></polygon>
+<polygon points="467.9,395.9 467.9,400.4 472.4,400.4 472.4,395.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="458.9,384.3 458.9,393.3 474.9,393.3 474.9,384.3" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>3 Main Street</title></polygon>
+<polygon points="467.9,386.6 467.9,391.1 472.4,391.1 472.4,386.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,444.0 494.1,437.5 483.1,437.5 483.1,444.0" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>100 Main Street</title></polygon>
+<polygon points="492.1,443.8 492.1,437.8 483.1,437.8 483.1,443.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,437.2 494.1,430.7 483.1,430.7 483.1,437.2" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>102 Main Street</title></polygon>
+<polygon points="492.1,436.9 492.1,430.9 483.1,430.9 483.1,436.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,430.4 494.1,423.9 483.1,423.9 483.1,430.4" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>104 Main Street</title></polygon>
+<polygon points="492.1,430.1 492.1,424.1 483.1,424.1 483.1,430.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,423.6 494.1,417.1 483.1,417.1 483.1,423.6" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>106 Main Street</title></polygon>
+<polygon points="492.1,423.4 492.1,417.4 483.1,417.4 483.1,423.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,416.8 494.1,410.3 483.1,410.3 483.1,416.8" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>108 Main Street</title></polygon>
+<polygon points="492.1,416.6 492.1,410.6 483.1,410.6 483.1,416.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,410.0 494.1,403.5 483.1,403.5 483.1,410.0" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>110 Main Street</title></polygon>
+<polygon points="492.1,409.8 492.1,403.8 483.1,403.8 483.1,409.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="499.1,338.1 499.1,329.1 483.1,329.1 483.1,338.1" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>16 Main Street</title></polygon>
+<polygon points="490.1,335.9 490.1,331.4 485.6,331.4 485.6,335.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,478.5 494.1,472.0 483.1,472.0 483.1,478.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>117 Main Street</title></polygon>
+<polygon points="492.1,478.2 492.1,472.2 483.1,472.2 483.1,478.2" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,485.3 494.1,478.8 483.1,478.8 483.1,485.3" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>119 Main Street</title></polygon>
+<polygon points="492.1,485.1 492.1,479.1 483.1,479.1 483.1,485.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,492.1 494.1,485.6 483.1,485.6 483.1,492.1" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>121 Main Street</title></polygon>
+<polygon points="492.1,491.9 492.1,485.9 483.1,485.9 483.1,491.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,498.9 494.1,492.4 483.1,492.4 483.1,498.9" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>123 Main Street</title></polygon>
+<polygon points="492.1,498.6 492.1,492.6 483.1,492.6 483.1,498.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,505.7 494.1,499.2 483.1,499.2 483.1,505.7" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>125 Main Street</title></polygon>
+<polygon points="492.1,505.4 492.1,499.4 483.1,499.4 483.1,505.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="494.1,512.5 494.1,506.0 483.1,506.0 483.1,512.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>127 Main Street</title></polygon>
+<polygon points="492.1,512.2 492.1,506.2 483.1,506.2 483.1,512.2" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,458.0 463.9,464.5 474.9,464.5 474.9,458.0" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>112 Main Street</title></polygon>
+<polygon points="465.9,458.2 465.9,464.2 474.9,464.2 474.9,458.2" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,464.8 463.9,471.3 474.9,471.3 474.9,464.8" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>114 Main Street</title></polygon>
+<polygon points="465.9,465.1 465.9,471.1 474.9,471.1 474.9,465.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,471.6 463.9,478.1 474.9,478.1 474.9,471.6" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>116 Main Street</title></polygon>
+<polygon points="465.9,471.9 465.9,477.9 474.9,477.9 474.9,471.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,478.4 463.9,484.9 474.9,484.9 474.9,478.4" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>118 Main Street</title></polygon>
+<polygon points="465.9,478.6 465.9,484.6 474.9,484.6 474.9,478.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,485.2 463.9,491.7 474.9,491.7 474.9,485.2" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>120 Main Street</title></polygon>
+<polygon points="465.9,485.4 465.9,491.4 474.9,491.4 474.9,485.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,492.0 463.9,498.5 474.9,498.5 474.9,492.0" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>122 Main Street</title></polygon>
+<polygon points="465.9,492.2 465.9,498.2 474.9,498.2 474.9,492.2" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,498.8 463.9,505.3 474.9,505.3 474.9,498.8" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>124 Main Street</title></polygon>
+<polygon points="465.9,499.1 465.9,505.1 474.9,505.1 474.9,499.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="463.9,505.6 463.9,512.1 474.9,512.1 474.9,505.6" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>126 Main Street</title></polygon>
+<polygon points="465.9,505.9 465.9,511.9 474.9,511.9 474.9,505.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="454.3,314.7 454.0,307.2 440.0,307.9 440.3,315.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>1 Mill Road</title></polygon>
+<polygon points="446.3,313.6 446.1,309.1 441.6,309.3 441.8,313.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="454.7,322.5 454.3,315.0 440.4,315.7 440.7,323.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>3 Mill Road</title></polygon>
+<polygon points="446.6,321.4 446.4,316.9 441.9,317.1 442.1,321.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="455.1,330.3 454.7,322.8 440.7,323.5 441.1,331.0" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>5 Mill Road</title></polygon>
+<polygon points="447.0,329.2 446.8,324.7 442.3,324.9 442.5,329.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="455.4,338.1 455.1,330.6 441.1,331.3 441.4,338.8" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>7 Mill Road</title></polygon>
+<polygon points="447.4,337.0 447.2,332.5 442.7,332.7 442.9,337.2" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="455.8,345.9 455.4,338.4 441.5,339.1 441.8,346.5" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>9 Mill Road</title></polygon>
+<polygon points="447.7,344.8 447.5,340.3 443.0,340.5 443.2,345.0" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="456.2,353.7 455.8,346.2 441.8,346.8 442.2,354.3" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>11 Mill Road</title></polygon>
+<polygon points="448.1,352.6 447.9,348.1 443.4,348.3 443.6,352.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="423.9,369.7 424.2,377.2 438.2,376.5 437.8,369.0" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>18 Mill Road</title></polygon>
+<polygon points="431.9,370.8 432.1,375.3 436.6,375.1 436.4,370.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="695.0,450.2 686.5,450.2 686.5,465.2 695.0,465.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>93 New Road</title></polygon>
+<polygon points="693.0,457.2 688.5,457.2 688.5,461.7 693.0,461.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="703.8,450.2 695.3,450.2 695.3,465.2 703.8,465.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>95 New Road</title></polygon>
+<polygon points="701.8,457.2 697.3,457.2 697.3,461.7 701.8,461.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="712.6,450.2 704.1,450.2 704.1,465.2 712.6,465.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>97 New Road</title></polygon>
+<polygon points="710.6,457.2 706.1,457.2 706.1,461.7 710.6,461.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="721.4,450.2 712.9,450.2 712.9,465.2 721.4,465.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>99 New Road</title></polygon>
+<polygon points="719.4,457.2 714.9,457.2 714.9,461.7 719.4,461.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="730.2,450.2 721.7,450.2 721.7,465.2 730.2,465.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>101 New Road</title></polygon>
+<polygon points="728.2,457.2 723.7,457.2 723.7,461.7 728.2,461.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="758.2,477.3 754.9,469.5 741.0,475.2 744.3,483.1" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>103 New Road</title></polygon>
+<polygon points="750.9,478.2 749.2,474.0 745.0,475.7 746.8,479.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="761.5,485.4 758.3,477.6 744.4,483.4 747.7,491.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>105 New Road</title></polygon>
+<polygon points="754.3,486.3 752.6,482.1 748.4,483.9 750.2,488.0" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="764.9,493.6 761.7,485.7 747.8,491.5 751.1,499.3" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>107 New Road</title></polygon>
+<polygon points="757.7,494.4 756.0,490.2 751.8,492.0 753.5,496.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="768.3,501.7 765.0,493.8 751.2,499.6 754.5,507.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>109 New Road</title></polygon>
+<polygon points="761.1,502.5 759.4,498.4 755.2,500.1 756.9,504.3" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="771.7,509.8 768.4,502.0 754.6,507.7 757.9,515.6" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>111 New Road</title></polygon>
+<polygon points="764.5,510.6 762.7,506.5 758.6,508.2 760.3,512.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="775.1,517.9 771.8,510.1 758.0,515.8 761.2,523.7" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>113 New Road</title></polygon>
+<polygon points="767.9,518.8 766.1,514.6 762.0,516.3 763.7,520.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="775.2,540.6 777.3,532.3 762.7,528.7 760.7,536.9" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>115 New Road</title></polygon>
+<polygon points="768.9,536.9 770.0,532.6 765.6,531.5 764.5,535.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="773.1,549.1 775.1,540.8 760.6,537.2 758.5,545.5" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>117 New Road</title></polygon>
+<polygon points="766.8,545.5 767.9,541.1 763.5,540.0 762.4,544.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="770.9,557.6 773.0,549.4 758.4,545.8 756.4,554.0" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>119 New Road</title></polygon>
+<polygon points="764.6,554.0 765.7,549.6 761.4,548.5 760.3,552.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="768.8,566.2 770.9,557.9 756.3,554.3 754.3,562.5" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>121 New Road</title></polygon>
+<polygon points="762.5,562.5 763.6,558.2 759.2,557.1 758.1,561.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="766.7,574.7 768.7,566.5 754.2,562.8 752.1,571.1" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>123 New Road</title></polygon>
+<polygon points="760.4,571.1 761.5,566.7 757.1,565.6 756.0,570.0" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="764.5,583.2 766.6,575.0 752.0,571.4 750.0,579.6" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>125 New Road</title></polygon>
+<polygon points="758.2,579.6 759.3,575.2 755.0,574.2 753.9,578.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="762.4,591.8 764.5,583.5 749.9,579.9 747.9,588.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>127 New Road</title></polygon>
+<polygon points="756.1,588.1 757.2,583.8 752.8,582.7 751.7,587.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="744.2,607.7 752.0,604.4 746.1,590.6 738.3,593.9" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>129 New Road</title></polygon>
+<polygon points="743.3,600.5 747.4,598.7 745.6,594.6 741.5,596.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="736.1,611.2 743.9,607.8 738.0,594.0 730.2,597.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>131 New Road</title></polygon>
+<polygon points="735.2,604.0 739.3,602.2 737.6,598.0 733.4,599.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="728.0,614.6 735.8,611.3 729.9,597.5 722.1,600.9" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>133 New Road</title></polygon>
+<polygon points="727.1,607.4 731.2,605.6 729.5,601.5 725.3,603.3" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="719.9,618.1 727.7,614.8 721.8,601.0 714.0,604.3" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>135 New Road</title></polygon>
+<polygon points="719.0,610.9 723.2,609.1 721.4,605.0 717.2,606.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="711.8,621.6 719.7,618.2 713.7,604.4 705.9,607.8" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>137 New Road</title></polygon>
+<polygon points="710.9,614.4 715.1,612.6 713.3,608.4 709.2,610.2" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="703.8,625.0 711.6,621.7 705.7,607.9 697.8,611.3" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>139 New Road</title></polygon>
+<polygon points="702.8,617.8 707.0,616.0 705.2,611.9 701.1,613.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="695.7,628.5 703.5,625.2 697.6,611.4 689.8,614.7" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>141 New Road</title></polygon>
+<polygon points="694.7,621.3 698.9,619.5 697.1,615.4 693.0,617.2" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="687.6,632.0 695.4,628.6 689.5,614.8 681.7,618.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>143 New Road</title></polygon>
+<polygon points="686.7,624.8 690.8,623.0 689.0,618.8 684.9,620.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="666.6,636.3 675.1,635.8 674.2,620.9 665.7,621.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>145 New Road</title></polygon>
+<polygon points="668.2,629.2 672.7,629.0 672.4,624.5 667.9,624.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="657.8,636.9 666.3,636.4 665.4,621.4 656.9,621.9" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>147 New Road</title></polygon>
+<polygon points="659.4,629.8 663.9,629.5 663.6,625.0 659.1,625.3" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="649.0,637.4 657.5,636.9 656.6,621.9 648.1,622.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>149 New Road</title></polygon>
+<polygon points="650.6,630.3 655.1,630.0 654.8,625.5 650.3,625.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="640.2,637.9 648.7,637.4 647.8,622.4 639.3,622.9" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>151 New Road</title></polygon>
+<polygon points="641.8,630.8 646.3,630.5 646.0,626.1 641.5,626.3" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="631.4,638.4 639.9,637.9 639.0,623.0 630.6,623.5" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>153 New Road</title></polygon>
+<polygon points="633.0,631.3 637.5,631.1 637.2,626.6 632.8,626.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="622.7,639.0 631.1,638.5 630.3,623.5 621.8,624.0" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>155 New Road</title></polygon>
+<polygon points="624.2,631.9 628.7,631.6 628.5,627.1 624.0,627.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="613.9,639.5 622.4,639.0 621.5,624.0 613.0,624.5" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>157 New Road</title></polygon>
+<polygon points="615.5,632.4 619.9,632.1 619.7,627.6 615.2,627.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="605.1,640.0 613.6,639.5 612.7,624.5 604.2,625.1" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>159 New Road</title></polygon>
+<polygon points="606.7,632.9 611.2,632.7 610.9,628.2 606.4,628.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="596.3,640.6 604.8,640.0 603.9,625.1 595.4,625.6" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>161 New Road</title></polygon>
+<polygon points="597.9,633.4 602.4,633.2 602.1,628.7 597.6,629.0" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="587.5,641.1 596.0,640.6 595.1,625.6 586.6,626.1" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>163 New Road</title></polygon>
+<polygon points="589.1,634.0 593.6,633.7 593.3,629.2 588.8,629.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="578.7,641.6 587.2,641.1 586.3,626.1 577.8,626.6" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>165 New Road</title></polygon>
+<polygon points="580.3,634.5 584.8,634.2 584.5,629.7 580.1,630.0" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="564.3,641.7 572.8,641.8 573.0,626.8 564.5,626.7" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>167 New Road</title></polygon>
+<polygon points="566.4,634.7 570.9,634.8 570.9,630.3 566.4,630.2" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="555.5,641.6 564.0,641.7 564.2,626.7 555.7,626.6" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>169 New Road</title></polygon>
+<polygon points="557.6,634.6 562.1,634.7 562.1,630.2 557.6,630.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="546.7,641.5 555.2,641.6 555.4,626.6 546.9,626.5" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>171 New Road</title></polygon>
+<polygon points="548.8,634.5 553.3,634.6 553.3,630.1 548.8,630.0" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="537.9,641.4 546.4,641.5 546.6,626.5 538.1,626.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>173 New Road</title></polygon>
+<polygon points="540.0,634.4 544.5,634.5 544.5,630.0 540.0,629.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="529.1,641.3 537.6,641.4 537.8,626.4 529.3,626.3" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>175 New Road</title></polygon>
+<polygon points="531.2,634.3 535.7,634.4 535.7,629.9 531.2,629.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="520.3,641.2 528.8,641.3 529.0,626.3 520.5,626.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>177 New Road</title></polygon>
+<polygon points="522.4,634.3 526.9,634.3 526.9,629.8 522.4,629.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="511.5,641.1 520.0,641.2 520.2,626.2 511.7,626.1" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>179 New Road</title></polygon>
+<polygon points="513.6,634.2 518.1,634.2 518.1,629.7 513.6,629.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="502.7,641.0 511.2,641.1 511.4,626.1 502.9,626.0" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>181 New Road</title></polygon>
+<polygon points="504.8,634.1 509.3,634.1 509.3,629.6 504.8,629.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="721.9,439.8 720.4,448.2 735.2,450.8 736.7,442.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>183 New Road</title></polygon>
+<polygon points="728.4,443.0 727.7,447.4 732.1,448.2 732.9,443.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="723.4,431.1 722.0,439.5 736.7,442.1 738.2,433.7" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>185 New Road</title></polygon>
+<polygon points="730.0,434.3 729.2,438.7 733.6,439.5 734.4,435.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="725.0,422.5 723.5,430.8 738.3,433.4 739.7,425.1" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>187 New Road</title></polygon>
+<polygon points="731.5,425.6 730.7,430.1 735.2,430.9 735.9,426.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="726.5,413.8 725.0,422.2 739.8,424.8 741.3,416.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>189 New Road</title></polygon>
+<polygon points="733.0,417.0 732.3,421.4 736.7,422.2 737.5,417.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="728.0,405.1 726.5,413.5 741.3,416.1 742.8,407.7" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>191 New Road</title></polygon>
+<polygon points="734.6,408.3 733.8,412.7 738.2,413.5 739.0,409.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="729.5,396.5 728.1,404.8 742.8,407.4 744.3,399.1" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>193 New Road</title></polygon>
+<polygon points="736.1,399.7 735.3,404.1 739.7,404.9 740.5,400.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="731.1,387.8 729.6,396.2 744.4,398.8 745.8,390.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>195 New Road</title></polygon>
+<polygon points="737.6,391.0 736.8,395.4 741.3,396.2 742.1,391.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="730.7,377.2 732.3,385.5 747.1,382.6 745.4,374.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>197 New Road</title></polygon>
+<polygon points="737.9,377.8 738.8,382.2 743.2,381.3 742.4,376.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="729.0,368.5 730.6,376.9 745.3,373.9 743.7,365.6" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>199 New Road</title></polygon>
+<polygon points="736.2,369.1 737.1,373.5 741.5,372.7 740.6,368.3" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="727.2,359.9 728.9,368.3 743.6,365.3 741.9,357.0" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>201 New Road</title></polygon>
+<polygon points="734.5,360.5 735.4,364.9 739.8,364.0 738.9,359.6" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="725.5,351.3 727.2,359.6 741.9,356.7 740.2,348.3" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>203 New Road</title></polygon>
+<polygon points="732.8,351.9 733.6,356.3 738.1,355.4 737.2,351.0" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="723.8,342.7 725.4,351.0 740.2,348.1 738.5,339.7" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>205 New Road</title></polygon>
+<polygon points="731.0,343.2 731.9,347.7 736.3,346.8 735.4,342.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="722.1,334.0 723.7,342.4 738.4,339.4 736.8,331.1" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>207 New Road</title></polygon>
+<polygon points="729.3,334.6 730.2,339.0 734.6,338.1 733.7,333.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="720.3,325.4 722.0,333.7 736.7,330.8 735.0,322.5" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>209 New Road</title></polygon>
+<polygon points="727.6,326.0 728.5,330.4 732.9,329.5 732.0,325.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="718.6,316.8 720.3,325.1 735.0,322.2 733.3,313.8" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>211 New Road</title></polygon>
+<polygon points="725.9,317.4 726.7,321.8 731.2,320.9 730.3,316.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="709.0,318.1 717.0,320.8 721.8,306.5 713.7,303.9" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>213 New Road</title></polygon>
+<polygon points="713.1,312.1 717.4,313.5 718.8,309.2 714.5,307.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="700.6,315.3 708.7,318.0 713.4,303.8 705.4,301.1" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>215 New Road</title></polygon>
+<polygon points="704.7,309.3 709.0,310.7 710.4,306.4 706.2,305.0" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="692.3,312.5 700.3,315.2 705.1,301.0 697.0,298.3" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>217 New Road</title></polygon>
+<polygon points="696.4,306.5 700.7,307.9 702.1,303.7 697.8,302.2" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="683.9,309.7 692.0,312.4 696.7,298.2 688.7,295.5" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>219 New Road</title></polygon>
+<polygon points="688.0,303.7 692.3,305.2 693.7,300.9 689.5,299.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="675.6,307.0 683.6,309.6 688.4,295.4 680.3,292.7" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>221 New Road</title></polygon>
+<polygon points="679.7,300.9 684.0,302.4 685.4,298.1 681.1,296.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="666.7,306.4 675.2,305.8 674.2,290.9 665.7,291.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>223 New Road</title></polygon>
+<polygon points="668.2,299.3 672.7,299.0 672.4,294.5 667.9,294.8" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="657.9,307.0 666.4,306.4 665.4,291.4 656.9,292.0" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>225 New Road</title></polygon>
+<polygon points="659.5,299.9 663.9,299.6 663.6,295.1 659.2,295.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="649.1,307.6 657.6,307.0 656.6,292.0 648.1,292.6" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>227 New Road</title></polygon>
+<polygon points="650.7,300.4 655.2,300.1 654.9,295.7 650.4,296.0" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="640.4,308.1 648.8,307.6 647.8,292.6 639.4,293.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>229 New Road</title></polygon>
+<polygon points="641.9,301.0 646.4,300.7 646.1,296.2 641.6,296.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="631.6,308.7 640.1,308.2 639.1,293.2 630.6,293.8" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>231 New Road</title></polygon>
+<polygon points="633.1,301.6 637.6,301.3 637.3,296.8 632.8,297.1" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="622.8,309.3 631.3,308.8 630.3,293.8 621.8,294.4" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>233 New Road</title></polygon>
+<polygon points="624.3,302.2 628.8,301.9 628.5,297.4 624.0,297.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="614.0,309.9 622.5,309.3 621.5,294.4 613.0,294.9" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>235 New Road</title></polygon>
+<polygon points="615.6,302.8 620.0,302.5 619.7,298.0 615.3,298.3" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="620.1,273.8 611.7,274.4 612.6,289.3 621.1,288.8" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>242 New Road</title></polygon>
+<polygon points="618.6,280.9 614.1,281.2 614.4,285.7 618.9,285.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="604.0,363.2 592.0,363.2 592.0,380.2 604.0,380.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>1 Oak Avenue</title></polygon>
+<polygon points="600.2,371.2 595.8,371.2 595.8,375.7 600.2,375.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="616.3,363.2 604.3,363.2 604.3,380.2 616.3,380.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>3 Oak Avenue</title></polygon>
+<polygon points="612.5,371.2 608.0,371.2 608.0,375.7 612.5,375.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="646.3,373.9 636.5,366.9 626.6,380.7 636.4,387.7" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>5 Oak Avenue</title></polygon>
+<polygon points="638.6,378.2 634.9,375.6 632.3,379.2 636.0,381.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="656.3,381.0 646.5,374.0 636.6,387.9 646.4,394.8" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>7 Oak Avenue</title></polygon>
+<polygon points="648.6,385.3 644.9,382.7 642.3,386.4 646.0,389.0" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="666.3,388.2 656.5,381.2 646.6,395.0 656.4,402.0" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>9 Oak Avenue</title></polygon>
+<polygon points="658.6,392.5 654.9,389.9 652.3,393.5 656.0,396.2" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="681.1,417.5 679.7,405.5 662.8,407.6 664.3,419.6" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>11 Oak Avenue</title></polygon>
+<polygon points="672.7,414.7 672.2,410.3 667.7,410.8 668.3,415.3" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="682.7,429.7 681.2,417.8 664.3,419.9 665.8,431.8" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>13 Oak Avenue</title></polygon>
+<polygon points="674.3,426.9 673.7,422.5 669.2,423.0 669.8,427.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="684.2,441.9 682.7,430.0 665.8,432.1 667.3,444.0" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>15 Oak Avenue</title></polygon>
+<polygon points="675.8,439.1 675.2,434.7 670.8,435.2 671.3,439.7" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="685.7,454.1 684.2,442.2 667.4,444.3 668.8,456.2" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>17 Oak Avenue</title></polygon>
+<polygon points="677.3,451.3 676.8,446.9 672.3,447.4 672.8,451.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="645.0,447.8 646.5,459.7 663.4,457.6 661.9,445.7" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>16 Oak Avenue</title></polygon>
+<polygon points="653.4,450.5 654.0,455.0 658.4,454.4 657.9,449.9" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="422.5,441.9 422.5,434.4 408.5,434.4 408.5,441.9" fill="#d9c7a6" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>18 River Street</title></polygon>
+<polygon points="414.5,440.4 414.5,435.9 410.0,435.9 410.0,440.4" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="508.5,446.0 502.0,446.0 502.0,454.5 508.5,454.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>2 Wren Street</title></polygon>
+<polygon points="508.2,447.5 502.2,447.5 502.2,454.5 508.2,454.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="538.3,446.0 531.8,446.0 531.8,454.5 538.3,454.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>4 Wren Street</title></polygon>
+<polygon points="538.0,447.5 532.0,447.5 532.0,454.5 538.0,454.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="545.1,446.0 538.6,446.0 538.6,454.5 545.1,454.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>6 Wren Street</title></polygon>
+<polygon points="544.9,447.5 538.9,447.5 538.9,454.5 544.9,454.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="551.9,446.0 545.4,446.0 545.4,454.5 551.9,454.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>8 Wren Street</title></polygon>
+<polygon points="551.6,447.5 545.6,447.5 545.6,454.5 551.6,454.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="558.7,446.0 552.2,446.0 552.2,454.5 558.7,454.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>10 Wren Street</title></polygon>
+<polygon points="558.5,447.5 552.5,447.5 552.5,454.5 558.5,454.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="565.5,446.0 559.0,446.0 559.0,454.5 565.5,454.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>12 Wren Street</title></polygon>
+<polygon points="565.2,447.5 559.2,447.5 559.2,454.5 565.2,454.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="483.5,470.0 490.0,470.0 490.0,461.5 483.5,461.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>1 Wren Street</title></polygon>
+<polygon points="483.8,468.5 489.8,468.5 489.8,461.5 483.8,461.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="503.8,470.0 510.3,470.0 510.3,461.5 503.8,461.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>3 Wren Street</title></polygon>
+<polygon points="504.1,468.5 510.1,468.5 510.1,461.5 504.1,461.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="510.6,470.0 517.1,470.0 517.1,461.5 510.6,461.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>5 Wren Street</title></polygon>
+<polygon points="510.9,468.5 516.9,468.5 516.9,461.5 510.9,461.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="517.4,470.0 523.9,470.0 523.9,461.5 517.4,461.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>7 Wren Street</title></polygon>
+<polygon points="517.6,468.5 523.6,468.5 523.6,461.5 517.6,461.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="524.2,470.0 530.7,470.0 530.7,461.5 524.2,461.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>9 Wren Street</title></polygon>
+<polygon points="524.5,468.5 530.5,468.5 530.5,461.5 524.5,461.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="531.0,470.0 537.5,470.0 537.5,461.5 531.0,461.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>11 Wren Street</title></polygon>
+<polygon points="531.2,468.5 537.2,468.5 537.2,461.5 531.2,461.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="537.8,470.0 544.3,470.0 544.3,461.5 537.8,461.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>13 Wren Street</title></polygon>
+<polygon points="538.0,468.5 544.0,468.5 544.0,461.5 538.0,461.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="544.6,470.0 551.1,470.0 551.1,461.5 544.6,461.5" fill="#c98f6a" fill-opacity="0.45" stroke="#7a6a50" stroke-width="0.5"><title>15 Wren Street</title></polygon>
+<polygon points="544.9,468.5 550.9,468.5 550.9,461.5 544.9,461.5" fill="#8d877c" fill-opacity="0.45"/>
+<polygon points="479.0,471.0 571.0,471.0 571.0,445.0 479.0,445.0" fill="none" stroke="#E8A33D" stroke-width="2" stroke-dasharray="5 3"/>
+<text x="494.0" y="450.2" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">Town Hall</text>
+<text x="513.0" y="450.2" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the Courier</text>
+<text x="527.0" y="450.2" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the clinic</text>
+<text x="499.0" y="465.8" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">Lucky's</text>
+<text x="557.0" y="465.8" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the Big Dipper</text>
+<text x="603.8" y="333.0" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the school</text>
+<text x="267.5" y="286.6" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the cemetery</text>
+<text x="419.1" y="583.0" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the mill</text>
+<text x="498.5" y="836.3" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the Co-op</text>
+<text x="490.3" y="642.5" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the Shop</text>
+<text x="398.0" y="477.0" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the Undertow</text>
+<text x="311.9" y="343.1" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">St. Agnes</text>
+<text x="389.0" y="290.5" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the Falls</text>
+<text x="391.0" y="358.0" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the bridge</text>
+<text x="695.0" y="363.0" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the water tower</text>
+<text x="725.0" y="728.0" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the Rivoli</text>
+<text x="740.0" y="163.0" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the Quarry</text>
+<text x="820.0" y="533.0" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" paint-order="stroke">the mall</text>
+<text x="525.0" y="458.0" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(-0.0 525.0 458.0)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Wren Street</text>
+<text x="467.0" y="305.5" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(46.2 467.0 305.5)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Main Street</text>
+<text x="479.0" y="540.5" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(90.0 479.0 540.5)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Main Street</text>
+<text x="439.2" y="345.5" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(87.3 439.2 345.5)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Mill Road</text>
+<text x="415.5" y="531.8" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(21.5 415.5 531.8)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">River Street</text>
+<text x="368.0" y="356.0" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(14.0 368.0 356.0)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Church Lane</text>
+<text x="571.0" y="378.0" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(-90.0 571.0 378.0)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Elm Street</text>
+<text x="642.5" y="395.5" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(35.5 642.5 395.5)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Oak Avenue</text>
+<text x="752.5" y="558.0" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(-76.0 752.5 558.0)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">New Road</text>
+<text x="705.0" y="298.0" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(18.4 705.0 298.0)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">New Road</text>
+<text x="486.2" y="733.0" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(83.9 486.2 733.0)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Hollow Creek Road</text>
+<text x="610.5" y="273.0" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(-32.3 610.5 273.0)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Quarry Track</text>
+<text x="682.5" y="643.0" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(73.3 682.5 643.0)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Rivoli Lane</text>
+<text x="401.2" y="267.5" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(82.5 401.2 267.5)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Marrow's Walk</text>
+<text x="330.0" y="323.0" font-size="10" fill="#2F7FD1" text-anchor="middle" transform="rotate(33.7 330.0 323.0)" stroke="#fff" stroke-width="2.5" paint-order="stroke" dy="-6">Hundred Steps</text>
+<text x="978.0" y="20.0" font-size="14" font-weight="700" text-anchor="middle">N &#8593;</text>
+<line x1="15.0" y1="993.0" x2="115.0" y2="993.0" stroke="#222" stroke-width="3"/>
+<text x="15.0" y="987.0" font-size="11">200 m</text>
+</svg>

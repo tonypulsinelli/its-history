@@ -1,0 +1,35 @@
+# Checks the studios' Python tools and the data they generate.
+# Town: the town generator's unit tests, and towngen.py --check, which fails
+# if Data/Town/*.json is out of date with the generator.
+name: Tools CI
+
+on:
+  pull_request:
+    paths: ['SourceArt/*/Tools/**', 'Data/Town/**', '.github/workflows/tools-ci.yml']
+  push:
+    branches: [main]
+    paths: ['SourceArt/*/Tools/**', 'Data/Town/**', '.github/workflows/tools-ci.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tools-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  town:
+    name: town tools
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Town generator tests
+        if: hashFiles('SourceArt/Town/Tools/tests/*.py') != ''
+        run: python3 -m unittest discover SourceArt/Town/Tools/tests -v
+      - name: Data/Town matches the generator
+        if: hashFiles('SourceArt/Town/Tools/towngen.py') != ''
+        run: python3 SourceArt/Town/Tools/towngen.py --check

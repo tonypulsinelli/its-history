@@ -1,0 +1,52 @@
+# QA and playtest tools
+
+*It's History* — a game by **Apoth/TP**. Owner: QA studio. Reads `Sim/`,
+`Runner/` and `Data/` and never edits them; findings go to the board as cards.
+
+## What's here
+
+| Path | What it is |
+|---|---|
+| `Source/QaPolicies.*` | Scripted players beyond the runner's four: `idle` (AFK), `yes` (accepts everything), `risk` (takes a risk daily from 16), `suicide` (ends each life at 18), `medic` (medicine every week), `completionist` (chases omens and echoes), `fuzz` (random verbs, random in-range ids, random deaths) |
+| `Source/Invariants.*` | World invariants checked every 13 weeks (living list, partners, pregnancies, households, buildings, opinions, memories, records, culture, run state) and at run end (loops never reward suicide, loops are same-day, no gap under 2 years without a loop, achievements earned the way the rules say) |
+| `Source/Playthrough.*` | One seeded playthrough with per-life metrics (beats, quiet stretches, omens, gaps, echoes). Shared with the Unreal tests so MSVC plays the identical game |
+| `Source/Probes.*` | Targeted player-API probes: action budget, slip witnesses, Old Soul farming, risk once a day, dead-player verbs, knowledge gating, dead-letter year range, sabotage pairs, negative ids |
+| `Source/main.cpp` | `qa_playtest`: sweeps policies x seeds, each run in its own process (a crash is a finding), reruns some for determinism, writes CSVs |
+| `report.py` | CSVs to a markdown playtest report (health, probes, achievement reachability vs `Data/Narrative/achievements.json`, loops, pacing, sim cost) |
+| `Expected/runs-seed1.csv` | Hashes for seed 1, 3 lives, 300 years, every policy (GCC = Clang). The Unreal tests compare MSVC against it |
+| `Unreal/` | Perf budgets (`budgets.json`), CSV-profile parser (`perf_report.py`) and the PC runbook (`Unreal/README.md`) |
+| `../../Game/Source/ItsHistoryQA/` | Editor-only automation tests (`ItsHistory.QA.*`) built from the same sources |
+
+## Run it
+
+```sh
+cmake -S Tools/QA -B build-qa -DCMAKE_BUILD_TYPE=Release && cmake --build build-qa -j
+./build-qa/qa_playtest --seeds 1-24 --policies all --lives 10 --max-years 600 --jobs 8 --out qa-out
+python3 Tools/QA/report.py qa-out > qa-out/report.md
+ctest --test-dir build-qa          # smoke: probes + every policy on 2 seeds
+```
+
+Sanitizers (ASan + UBSan, Linux/macOS): add `-DQA_SANITIZE=ON` and run with
+`ASAN_OPTIONS=detect_leaks=0`. Output lands in each run's stderr.
+
+`qa_playtest` exits non-zero on a crash or a determinism mismatch. Probe
+failures and invariant violations are reported, not fatal, so a sweep always
+finishes; the report lists them.
+
+## Regenerate the expected hashes
+
+After any change to `Sim/` or `Runner/Policies.cpp`:
+
+```sh
+./build-qa/qa_playtest --no-probes --seeds 1 --policies all --lives 3 --max-years 300 --determinism 0 --out /tmp/exp
+cut -d, -f1-9 /tmp/exp/runs.csv > Tools/QA/Expected/runs-seed1.csv
+```
+
+Build with GCC and Clang and check both produce the same file.
+
+## Rules
+
+The harness follows the sim core's rules where they matter for replays: all
+randomness from `World::rng` (one draw per statement), no `<random>`, no
+iteration of unordered containers. Policy hooks that only get a `const World&`
+use a fixed integer mix of the day and ids instead of a random draw.

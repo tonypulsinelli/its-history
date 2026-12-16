@@ -1,0 +1,673 @@
+{
+ "schema": "its-history/town/plan@1",
+ "credit": "Apoth/TP",
+ "_doc": "Hand-authored skeleton of Marrow Falls. SourceArt/Town/Tools/towngen.py turns it into Data/Town/lots.json, roads.json and levels.json; never edit those by hand. Units here are METRES; the generated files are in UE centimetres. Axes match the UE slice: +X east, +Y north, +Z up. Wren Street's centre line is the world origin (Slice, SLC-04). Every name comes from Data/Narrative/town.json; a street or park with a plan-side name and proposal: true is a level-design invention waiting for Narrative.",
+ "units": "m",
+ "bounds": {
+  "min": [-1050, -1100],
+  "max": [966, 916],
+  "_note": "2016 m square: imports as one 2017x2017 UE Landscape at 100 cm per vertex."
+ },
+ "simContract": {
+  "_doc": "Since SIM-14 the sim reads its house addresses from lots.json (ih::applyTownLots): founding lots in file order, then growth lots. These rules keep the addresses the sim used before (Life.cpp's built-in names, its fallback when no lots.json is given). towngen reads Config/defaults.json for house counts and workplaces; tests mirror applyTownLots' checks.",
+  "foundingStreets": [
+   "elm_street",
+   "mill_road",
+   "church_lane",
+   "river_street",
+   "oak_avenue",
+   "main_street"
+  ],
+  "growthStreet": "new_road",
+  "numberStart": 2,
+  "numberStep": 2,
+  "evenSide": "right",
+  "_evenSide": "Walking a street from its first point, even numbers are on the right. Sim houses only use even numbers today; the odd side is generated as reserve parcels (yards, gardens, garages, vacant lots) until the sim reads lots.json (proposed card)."
+ },
+ "reserved": [
+  {
+   "id": "wren_street_set",
+   "owner": "Slice",
+   "rect": {
+    "min": [-92, -26],
+    "max": [92, 26]
+   },
+   "_note": "SLC-04's hand-built Wren Street: road 8.4 m, sidewalks 2.6 m, lots start 7 m from the centre line and stay within 24 m, street X -85..+85, cross streets at X +-92. Town places Wren's lots (flag wren_street, depth 17 m) and never dresses inside this box."
+  }
+ ],
+ "roadClasses": {
+  "arterial": {
+   "width": 10.4,
+   "sidewalk": 2.8,
+   "speedKph": 40,
+   "lanes": 2,
+   "parking": "both",
+   "curb": true
+  },
+  "downtown": {
+   "width": 8.4,
+   "sidewalk": 2.6,
+   "speedKph": 25,
+   "lanes": 2,
+   "parking": "both",
+   "curb": true
+  },
+  "residential": {
+   "width": 7.2,
+   "sidewalk": 1.8,
+   "speedKph": 30,
+   "lanes": 2,
+   "parking": "one",
+   "curb": true
+  },
+  "flats": {
+   "width": 6.6,
+   "sidewalk": 1.5,
+   "speedKph": 30,
+   "lanes": 2,
+   "parking": "one",
+   "curb": false
+  },
+  "hill": {
+   "width": 6.0,
+   "sidewalk": 1.5,
+   "speedKph": 25,
+   "lanes": 2,
+   "parking": "none",
+   "curb": true
+  },
+  "bridge": {
+   "width": 4.2,
+   "sidewalk": 0.9,
+   "speedKph": 15,
+   "lanes": 1,
+   "parking": "none",
+   "curb": true
+  },
+  "county": {
+   "width": 7.0,
+   "sidewalk": 0.0,
+   "speedKph": 70,
+   "lanes": 2,
+   "parking": "none",
+   "curb": false
+  },
+  "track": {
+   "width": 4.0,
+   "sidewalk": 0.0,
+   "speedKph": 20,
+   "lanes": 1,
+   "parking": "none",
+   "curb": false
+  },
+  "path": {
+   "width": 2.0,
+   "sidewalk": 0.0,
+   "speedKph": 0,
+   "lanes": 0,
+   "parking": "none",
+   "curb": false,
+   "pedestrianOnly": true
+  }
+ },
+ "parcelStyles": {
+  "_doc": "frontage x depth of a house parcel, setback = front yard from the sidewalk edge to the house. The house itself is the kit footprint (9x9 m).",
+  "downtown_shop": {
+   "frontage": 13,
+   "depth": 22,
+   "setback": 0,
+   "zoning": "shop"
+  },
+  "flats_worker": {
+   "frontage": 15,
+   "depth": 28,
+   "setback": 3,
+   "zoning": "house"
+  },
+  "elm_old": {
+   "frontage": 20,
+   "depth": 36,
+   "setback": 6,
+   "zoning": "house"
+  },
+  "oak_suburb": {
+   "frontage": 24,
+   "depth": 34,
+   "setback": 9,
+   "zoning": "house"
+  },
+  "bluff_oldmoney": {
+   "frontage": 24,
+   "depth": 38,
+   "setback": 8,
+   "zoning": "house"
+  },
+  "main_house": {
+   "frontage": 18,
+   "depth": 32,
+   "setback": 5,
+   "zoning": "house"
+  },
+  "new_tract": {
+   "frontage": 17,
+   "depth": 30,
+   "setback": 7,
+   "zoning": "house"
+  }
+ },
+ "streets": [
+  {
+   "id": "wren_street",
+   "class": "downtown",
+   "wren": true,
+   "points": [[-92, 0], [92, 0]]
+  },
+  {
+   "id": "main_street",
+   "class": "arterial",
+   "parcel": "main_house",
+   "storefronts": {
+    "from": -100,
+    "to": 100,
+    "_note": "Along Main, Y -100..+100 is downtown brick shopfronts (filler, not sim buildings)."
+   },
+   "_numbering": "Addresses count outward from Wren Street: this half runs north to the Falls, main_street_south continues the numbers.",
+   "points": [[-92, 0], [-92, 280], [-140, 330], [-228, 345]]
+  },
+  {
+   "id": "main_street_south",
+   "addressAs": "main_street",
+   "class": "arterial",
+   "parcel": "main_house",
+   "storefronts": {
+    "from": -100,
+    "to": 100
+   },
+   "points": [[-92, 0], [-92, -330]]
+  },
+  {
+   "id": "mill_road",
+   "class": "flats",
+   "parcel": "flats_worker",
+   "points": [[-228, 345], [-175, 300], [-168, 150], [-168, -120], [-200, -215]]
+  },
+  {
+   "id": "river_street",
+   "class": "flats",
+   "parcel": "flats_worker",
+   "_note": "Lots only on the town side; the water side is docks and gazebos at the north end, the Undertow at the south.",
+   "evenSide": "left",
+   "points": [[-238, 262], [-238, -140], [-200, -155], [-92, -155]]
+  },
+  {
+   "id": "church_lane",
+   "class": "hill",
+   "parcel": "bluff_oldmoney",
+   "_note": "From the cemetery gates down the bluff, over the Iron Bridge, to Main. The hearse drives it backwards. Numbers start at the top, so 2 Church Lane is the house nearest the dead.",
+   "points": [[-470, 300], [-430, 262], [-380, 232], [-330, 208], [-298, 200], [-238, 200], [-168, 200], [-92, 200]],
+   "bridgeSpan": [4, 5]
+  },
+  {
+   "id": "elm_street",
+   "class": "residential",
+   "parcel": "elm_old",
+   "points": [[92, 0], [92, 320]]
+  },
+  {
+   "id": "oak_avenue",
+   "class": "residential",
+   "parcel": "oak_suburb",
+   "points": [[92, 150], [200, 150], [270, 100], [285, -20]],
+   "_note": "Phase one of a suburb that never got a phase two: it runs from Elm round to New Road and stops."
+  },
+  {
+   "id": "new_road",
+   "class": "residential",
+   "parcel": "new_tract",
+   "_note": "Where the town grows. Sim names every new house here, numbered on from 94.",
+   "points": [[285, -20], [420, -20], [470, -140], [440, -260], [300, -320], [100, -332], [-92, -330]]
+  },
+  {
+   "id": "new_road_phase_two",
+   "name": "New Road",
+   "addressAs": "new_road",
+   "class": "residential",
+   "parcel": "new_tract",
+   "_note": "Second loop of New Road, only built out when the sim needs more than the first loop holds.",
+   "points": [[420, -20], [450, 150], [420, 300], [300, 340], [150, 330], [92, 320]]
+  },
+  {
+   "id": "county_road",
+   "class": "county",
+   "points": [[-92, -330], [-85, -480], [-70, -620], [-60, -700]]
+  },
+  {
+   "id": "quarry_track",
+   "class": "track",
+   "points": [[92, 320], [250, 420], [380, 500]]
+  },
+  {
+   "id": "drive_in_lane",
+   "class": "track",
+   "points": [[300, -320], [330, -420], [360, -470]]
+  },
+  {
+   "id": "falls_trail",
+   "class": "path",
+   "points": [[-228, 345], [-245, 362], [-250, 400], [-230, 460]]
+  },
+  {
+   "id": "cemetery_steps",
+   "class": "path",
+   "_note": "Footpath straight down the bluff from the cemetery to the bridge: how mourners walk home. Locals count 97 steps or 103, and nobody agrees.",
+   "points": [[-470, 300], [-420, 290], [-360, 250], [-298, 200]]
+  }
+ ],
+ "trafficControls": [
+  {
+   "at": "main_street x wren_street",
+   "kind": "signal_blinking_yellow",
+   "_note": "Blinks yellow forever (town.json)."
+  },
+  {
+   "at": "main_street x church_lane",
+   "kind": "signal"
+  },
+  {
+   "at": "main_street_south x river_street",
+   "kind": "stop_all_way"
+  },
+  {
+   "at": "main_street_south x new_road",
+   "kind": "stop_minor"
+  },
+  {
+   "at": "church_lane bridge",
+   "kind": "single_lane_yield",
+   "_note": "The Iron Bridge: one lane, honk before you cross."
+  },
+  {
+   "default": "stop_minor",
+   "_note": "Every other junction: the lower road class stops."
+  }
+ ],
+ "terrain": {
+  "_doc": "Height rules towngen evaluates into a heightfield (z in metres above the river below the Falls).",
+  "flatsZ": 3.0,
+  "downtownZ": 6.0,
+  "eastSlope": {
+   "startX": 100,
+   "rise": 0.08,
+   "maxZ": 34
+  },
+  "bluff": {
+   "toeX": -290,
+   "topX": -395,
+   "topZ": 30
+  },
+  "aboveFallsRise": {
+   "fromY": 320,
+   "toY": 380,
+   "dz": 7.9
+  },
+  "riverBedDepth": 3.0,
+  "southFields": {
+   "fromY": -360,
+   "toY": -600,
+   "z": 4.0
+  },
+  "flatsX": [-240, -110]
+ },
+ "river": {
+  "id": "marrow_river",
+  "name": "the Marrow",
+  "flow": "north to south",
+  "centre": [[-270, 916], [-272, 380], [-275, 335], [-268, 280], [-265, 100], [-270, -100], [-285, -300], [-320, -600], [-360, -1100]],
+  "width": [
+   26,
+   28,
+   50,
+   40,
+   36,
+   38,
+   40,
+   46,
+   50
+  ],
+  "falls": {
+   "id": "the_falls",
+   "crest": [[-290, 335], [-260, 335]],
+   "dropM": 7.9,
+   "plungePool": [-272, 318],
+   "_note": "Twenty-six feet over a limestone shelf, north end of town."
+  }
+ },
+ "water": [
+  {
+   "id": "quarry_lake",
+   "kind": "lake",
+   "centre": [430, 590],
+   "radius": [80, 58],
+   "depthM": 18
+  }
+ ],
+ "districts": [
+  {
+   "id": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "polygon": [[-135, -165], [70, -165], [70, 300], [-135, 300]],
+   "camera": {
+    "anchor": [-20, 10],
+    "height": 4200,
+    "pitch": -48,
+    "_note": "Frames the Main and Wren crossing with the clock tower in the top third."
+   }
+  },
+  {
+   "id": "the_flats",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Flats",
+   "polygon": [[-280, -400], [-135, -400], [-135, 380], [-280, 380]],
+   "camera": {
+    "anchor": [-190, 60],
+    "height": 5200,
+    "pitch": -45,
+    "_note": "River on the left of frame, Falls glinting at the top."
+   }
+  },
+  {
+   "id": "bluff",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Bluff",
+   "polygon": [[-1050, -400], [-280, -400], [-280, 916], [-1050, 916]],
+   "camera": {
+    "anchor": [-400, 260],
+    "height": 5600,
+    "pitch": -40,
+    "_note": "Looks east from behind the headstones: the dead get the view, and so does the player."
+   }
+  },
+  {
+   "id": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "polygon": [[70, -165], [360, -165], [360, 360], [70, 360]],
+   "camera": {
+    "anchor": [190, 60],
+    "height": 5000,
+    "pitch": -50,
+    "_note": "Water tower on the skyline."
+   }
+  },
+  {
+   "id": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "polygon": null,
+   "camera": {
+    "anchor": [250, -300],
+    "height": 9000,
+    "pitch": -55
+   }
+  }
+ ],
+ "landmarks": [
+  {
+   "id": "town_hall",
+   "sim": "Town Hall",
+   "kind": "TownHall",
+   "street": "wren_street",
+   "side": "left",
+   "at": 30,
+   "site": [30, 17],
+   "wren": true
+  },
+  {
+   "id": "newspaper",
+   "sim": "Newspaper",
+   "kind": "Workplace",
+   "street": "wren_street",
+   "side": "left",
+   "at": 68,
+   "site": [16, 17],
+   "wren": true
+  },
+  {
+   "id": "clinic",
+   "sim": "Clinic",
+   "kind": "Workplace",
+   "street": "wren_street",
+   "side": "left",
+   "at": 96,
+   "site": [17, 17],
+   "wren": true
+  },
+  {
+   "id": "lucky_diner",
+   "sim": "Diner",
+   "kind": "Workplace",
+   "street": "wren_street",
+   "side": "right",
+   "at": 40,
+   "site": [18, 17],
+   "wren": true
+  },
+  {
+   "id": "general_store",
+   "sim": "Corner Store",
+   "kind": "Workplace",
+   "street": "wren_street",
+   "side": "right",
+   "at": 156,
+   "site": [18, 17],
+   "wren": true,
+   "_note": "The Big Dipper: groceries in front, tapes in back. On the Elm corner."
+  },
+  {
+   "id": "schoolhouse",
+   "sim": "Schoolhouse",
+   "kind": "School",
+   "street": "elm_street",
+   "side": "right",
+   "at": 250,
+   "site": [90, 120],
+   "_note": "Grounds include the Pikes' field and bleachers behind the building."
+  },
+  {
+   "id": "cemetery",
+   "sim": "Cemetery",
+   "kind": "Cemetery",
+   "street": "church_lane",
+   "start": true,
+   "site": [150, 120],
+   "facing": "falls",
+   "_note": "Sim lot is the gate and lodge at the top of Church Lane; the grounds spread north toward the Falls. Founders' row at the top, newer plots spilling downhill."
+  },
+  {
+   "id": "sawmill",
+   "sim": "Lumber Mill",
+   "kind": "Workplace",
+   "street": "mill_road",
+   "end": true,
+   "site": [90, 70],
+   "_note": "Log pond and millrace on the river side, sawdust burner, noon whistle. The site runs down into the water.",
+   "overWater": true
+  },
+  {
+   "id": "farm_coop",
+   "sim": "Hollow Creek Farms",
+   "kind": "Workplace",
+   "street": "county_road",
+   "end": true,
+   "site": [140, 110],
+   "_note": "Grain elevator is the tallest thing in town after the water tower. The bench out front."
+  },
+  {
+   "id": "workshop",
+   "sim": "Auto Shop",
+   "kind": "Workplace",
+   "street": "county_road",
+   "side": "left",
+   "at": 40,
+   "site": [40, 34],
+   "_note": "Pike's. Three bays, a yard of cars waiting for parts that never come."
+  },
+  {
+   "id": "tavern",
+   "sim": null,
+   "name": "The Undertow",
+   "street": "river_street",
+   "side": "right",
+   "at": 300,
+   "site": [26, 22],
+   "_note": "Built out over the bank on pilings.",
+   "overWater": true
+  },
+  {
+   "id": "st_agnes",
+   "sim": null,
+   "street": "church_lane",
+   "side": "right",
+   "at": 75,
+   "site": [26, 42]
+  },
+  {
+   "id": "the_falls",
+   "sim": null,
+   "point": [-272, 335],
+   "site": [44, 40],
+   "_note": "Set piece: falls mesh, spray niagara, the curtain kids stand behind, railing with carved initials at the overlook.",
+   "overWater": true
+  },
+  {
+   "id": "pike_bridge",
+   "sim": null,
+   "bridgeOf": "church_lane",
+   "_note": "Single-lane iron truss; the span is Church Lane points 4..5."
+  },
+  {
+   "id": "water_tower",
+   "sim": null,
+   "point": [340, 190],
+   "site": [18, 18],
+   "_note": "Highest ground on the East Slope; its tank is visible from every district camera."
+  },
+  {
+   "id": "rivoli_drive_in",
+   "sim": null,
+   "point": [400, -540],
+   "site": [150, 130],
+   "_note": "Screen faces north so the town glows behind the film."
+  },
+  {
+   "id": "quarry_lake",
+   "sim": null,
+   "point": [430, 590],
+   "site": [190, 140],
+   "_note": "NO SWIMMING sign, shot through in three places, at the track's end."
+  },
+  {
+   "id": "falls_mall",
+   "sim": null,
+   "point": [590, -150],
+   "site": [150, 110],
+   "street": "new_road",
+   "_note": "Fronts New Road. Half the units dark."
+  }
+ ],
+ "familyAnchors": {
+  "_doc": "Founding families are picked at random by the sim, so homes are never assigned here. These are where each family's lore lives in the world: the set piece, business sign or grave row that mentions them, dressed only when the seed founds that family.",
+  "garrow": {
+   "district": "the_flats",
+   "landmark": "sawmill",
+   "dressing": "GARROW & SONS painted on the mill's gable"
+  },
+  "kettle": {
+   "district": "downtown",
+   "landmark": "lucky_diner",
+   "dressing": "Founders' photo of the Kettle boarding house over the diner's register"
+  },
+  "whitlock": {
+   "district": "downtown",
+   "landmark": "town_hall",
+   "dressing": "Mayoral portraits in the town hall lobby"
+  },
+  "pike": {
+   "district": "outskirts",
+   "landmark": "workshop",
+   "dressing": "PIKE'S on the shop sign; the school mascot mural nods to them"
+  },
+  "calloway": {
+   "district": "the_flats",
+   "landmark": "tavern",
+   "dressing": "Signed record sleeves over the Undertow's jukebox"
+  },
+  "marsh": {
+   "district": "outskirts",
+   "landmark": "farm_coop",
+   "dressing": "MARSH on the co-op's oldest silo"
+  },
+  "thorne": {
+   "district": "bluff",
+   "landmark": "st_agnes",
+   "dressing": "THORNE & THORNE brass plate; the biggest pews have their name"
+  },
+  "bell": {
+   "district": "downtown",
+   "landmark": "clinic",
+   "dressing": "Bell maternity ward plaque; midwife's bag in the clinic display case"
+  },
+  "quill": {
+   "district": "downtown",
+   "landmark": "newspaper",
+   "dressing": "First-issue front page framed in the Courier window"
+  },
+  "dunn": {
+   "district": "the_flats",
+   "landmark": "tavern",
+   "dressing": "DUNN'S UNDERTOW EST. YEAR 1 over the door"
+  },
+  "ellery": {
+   "district": "bluff",
+   "landmark": "cemetery",
+   "dressing": "Stonecutter's yard by the cemetery gate; their initials on every old headstone"
+  },
+  "reyes": {
+   "district": "downtown",
+   "landmark": "general_store",
+   "dressing": "REYES on the Big Dipper's neon, two stars out"
+  }
+ },
+ "sightlines": [
+  {
+   "from": [-92, 240],
+   "to": [-272, 335],
+   "_note": "Main Street's north bend frames the Falls."
+  },
+  {
+   "from": [-60, 0],
+   "to": [340, 190],
+   "_note": "Wren Street looks east up the slope to the water tower."
+  },
+  {
+   "from": [-470, 300],
+   "to": [-272, 335],
+   "_note": "Cemetery gate faces the Falls across the river."
+  },
+  {
+   "from": [-92, -300],
+   "to": [-62, 20],
+   "_note": "Coming into town from the south, the town hall clock is the first civic thing you see."
+  }
+ ],
+ "parks": [
+  {
+   "id": "founders_green",
+   "district": "downtown",
+   "polygon": [[-45, -288], [250, -288], [250, -50], [-45, -50]],
+   "_note": "Open ground south of Wren: bandstand, war-memorial-style founders' stone, Little League diamond, the Founders' Day picnic. PCG fills it with mown grass, paths and old oaks; nothing is built on it unless the sim one day needs the land."
+  },
+  {
+   "id": "falls_overlook",
+   "district": "the_flats",
+   "polygon": [[-248, 330], [-215, 330], [-215, 375], [-248, 375]],
+   "_note": "Railing with carved initials, coin viewer, the spot every photo of the town is taken from."
+  }
+ ]
+}

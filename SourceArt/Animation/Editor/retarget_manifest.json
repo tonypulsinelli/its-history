@@ -1,0 +1,56 @@
+{
+  "about": "Batch retarget jobs for ith_anim_retarget.py. Asset names are found by name in the asset registry; folders are where each pack lands after it is claimed or imported. Every job starts disabled until ith_anim_inventory.py shows its inputs exist. A game by Apoth/TP.",
+  "jobs": [
+    {
+      "name": "gasp_locomotion",
+      "enabled": false,
+      "source_ids": [
+        "gasp"
+      ],
+      "source": "/Game/ItsHistory/Animation/GASP/Characters/UEFN_Mannequin/Animations",
+      "include": "",
+      "retargeter": "RTG_UEFN_to_Metahuman_nrw",
+      "source_mesh": "SKM_UEFN_Mannequin",
+      "target_mesh": "",
+      "dest": "/Game/ItsHistory/Animation/Retargeted/GASP",
+      "note": "Motion Matching can also run GASP's databases live on the mannequin and retarget at runtime (GASP's own MetaHuman path). Offline retarget is for montages and Animation Sharing states. GASP arrives through ith_anim_migrate.py, so its clips live under /Game/ItsHistory/Animation/GASP."
+    },
+    {
+      "name": "mixamo_everyday",
+      "enabled": false,
+      "source_ids": [
+        "mixamo"
+      ],
+      "source": "/Game/ItsHistory/Animation/Source/Mixamo",
+      "retargeter": "RTG_IH_Mixamo_to_MetaHuman",
+      "source_mesh": "SK_IH_MixamoProxy",
+      "target_mesh": "",
+      "dest": "/Game/ItsHistory/Animation/Retargeted/Mixamo"
+    },
+    {
+      "name": "ual_cc0",
+      "enabled": false,
+      "source_ids": [
+        "ual"
+      ],
+      "source": "/Game/ItsHistory/Animation/Source/UAL",
+      "retargeter": "RTG_IH_UAL_to_MetaHuman",
+      "source_mesh": "SK_IH_UALProxy",
+      "target_mesh": "",
+      "dest": "/Game/ItsHistory/Animation/Retargeted/UAL"
+    },
+    {
+      "name": "style100_walks",
+      "enabled": false,
+      "source_ids": [
+        "style100"
+      ],
+      "source": "/Game/ItsHistory/Animation/Source/100STYLE",
+      "include": "(Old|Depressed|Elated|Angry|Tired)",
+      "retargeter": "RTG_IH_100STYLE_to_MetaHuman",
+      "source_mesh": "SK_IH_100STYLEProxy",
+      "target_mesh": "",
+      "dest": "/Game/ItsHistory/Animation/Retargeted/100STYLE"
+    }
+  ]
+}
