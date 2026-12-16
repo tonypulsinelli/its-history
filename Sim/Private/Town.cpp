@@ -213,7 +213,7 @@ static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage
   if (b.occupant != kNone) w.witness(f, w.household(b.occupant).members);
   if (after == BuildingStage::EmptyLot) {
     for (auto& r : w.records)
-      if (r.location == b.id) r.destroyed = true;
+      if (r.location == b.id && !r.permanent) r.destroyed = true;
   }
 }
 
@@ -264,11 +264,6 @@ void weeklyBuildings(World& w) {
 
 static void openAndClose(World& w) {
   const int pop = w.population();
-  bool clinic = false;
-  for (const auto& b : w.buildings)
-    if (b.kind == BuildingKind::Workplace && b.open && w.cfg.town.workplaces[size_t(b.workplaceDef)].name == "Clinic")
-      clinic = true;
-  w.clinicOpen = clinic;
   for (auto& b : w.buildings) {
     bool shouldOpen = b.open;
     if (b.kind == BuildingKind::Workplace) {
@@ -293,6 +288,12 @@ static void openAndClose(World& w) {
       (void)f;
     }
   }
+  bool clinic = false;
+  for (const auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace && b.open &&
+        w.cfg.town.workplaces[size_t(b.workplaceDef)].name == w.cfg.health.clinicWorkplace)
+      clinic = true;
+  w.clinicOpen = clinic;
 }
 
 static void jobMarket(World& w) {

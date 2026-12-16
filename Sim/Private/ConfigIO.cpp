@@ -422,7 +422,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
       v.f("maxDaysBeforeBirth", d.maxDaysBeforeBirth);
       v.f("excludedCauses", d.excludedCauses);
       v.f("excludeSuicide", d.excludeSuicide);
-      v.f("requiredCause", d.requiredCause);
+      v.f("requiredDeathKind", d.requiredDeathKind);
     });
   });
   v.obj("culture", [&] {
@@ -476,6 +476,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("violenceThreshold", h.violenceThreshold);
     v.f("violencePerEnemyPerYear", h.violencePerEnemyPerYear);
     v.f("killingOpinionHit", h.killingOpinionHit);
+    v.f("playerRiskDeathChance", h.playerRiskDeathChance);
+    v.f("clinicWorkplace", h.clinicWorkplace);
   });
   v.obj("rebirthChoice", [&] {
     auto& r = c.rebirthChoice;

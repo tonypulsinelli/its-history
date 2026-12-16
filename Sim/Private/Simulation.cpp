@@ -258,7 +258,7 @@ bool PlayerApi::readRecord(RecordId id) {
     const HouseholdId occ = w.building(at).occupant;
     if (occ != kNone && occ != self().household) return false;
   }
-  if (sys::isPastSelf(w, w.playerSoul, r.author) || sys::isPastSelf(w, w.playerSoul, r.subject))
+  if (sys::isPastSelf(w, w.playerSoul, r.author)) // written by a hand that was once yours
     w.soul(w.playerSoul).life.pastRecordsRead++;
   const bool publicRecord = r.location == w.townHall || r.kind == RecordKind::Headstone;
   for (FactId f : r.facts)
@@ -271,6 +271,7 @@ static bool validPerson(const World& w, PersonId p) { return p >= 0 && p < Perso
 Story PlayerApi::tellStory(PersonId teller, size_t memoryIndex) {
   World& w = world();
   Story s;
+  if (!validPerson(w, teller) || memoryIndex >= w.person(teller).memories.size()) return s;
   const Memory m = w.person(teller).memories[memoryIndex];
   const PersonId subject = m.subject;
   s.exists = true;
@@ -306,7 +307,7 @@ Story PlayerApi::tellStory(PersonId teller, size_t memoryIndex) {
     w.person(me).memories.push_back(heard);
   }
   if (sys::isPastSelf(w, w.playerSoul, subject)) {
-    w.soul(w.playerSoul).life.pastStoriesHeard++;
+    if (m.hops > 0) w.soul(w.playerSoul).life.pastStoriesHeard++; // from someone who never met you
     if (s.wrong) sys::grant(w, w.playerSoul, "Wrong About Me");
   }
   return s;
@@ -395,9 +396,19 @@ void PlayerApi::die(const std::string& cause, bool bySuicide) {
   if (!alive()) return;
   World& w = world();
   const PersonId me = self().id;
-  w.person(me).suicide = bySuicide;
-  sys::kill(w, me, cause);
+  sys::kill(w, me, cause, bySuicide ? DeathKind::Suicide : DeathKind::Accident);
   w.refreshLiving();
+}
+
+bool PlayerApi::takeRisk(const std::string& what) {
+  if (!alive()) return false;
+  World& w = world();
+  if (w.playerRiskDay == w.today) return false; // once a day
+  w.playerRiskDay = w.today;
+  if (!w.rng.chance(w.cfg.health.playerRiskDeathChance)) return false;
+  sys::kill(w, self().id, what, DeathKind::Accident);
+  w.refreshLiving();
+  return true;
 }
 
 std::vector<NotebookEntry> PlayerApi::notebook() const {

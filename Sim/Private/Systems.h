@@ -16,7 +16,9 @@ void generateTown(World& w);
 Traits randomTraits(World& w);
 PersonId spawnPerson(World& w, Sex sex, Day birthDay, const std::string& lastName, HouseholdId hh);
 PersonId giveBirth(World& w, PersonId mother);
-void kill(World& w, PersonId p, const std::string& cause);
+// Every death goes through here. `kind` is the sim's own judgement of how it
+// happened; causal loops trust it, never the cause text.
+void kill(World& w, PersonId p, const std::string& cause, DeathKind kind = DeathKind::Illness);
 void dailyLife(World& w);      // births on the due day, illness and accidents
 void weeklyViolence(World& w); // feuds that turn deadly
 double medicineUse(const World& w, const Person& p);

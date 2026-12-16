@@ -105,6 +105,33 @@ static void checkHomeAgain(World& w, SoulId sid) {
   if (livesInPastHome(w, sid)) grant(w, sid, "Home Again");
 }
 
+// Can this omen still come to pass in the life just starting? Signs about past
+// lives are only dealt when there is something left to find (never in life 1).
+static bool omenPossible(const World& w, const Soul& s, const OmenDef& o) {
+  if (o.kind == "past_headstone" || o.kind == "past_record") {
+    for (const auto& r : w.records) {
+      if (r.destroyed || r.condition < w.cfg.knowledge.recordLegibleBelowCondition) continue;
+      if (o.kind == "past_headstone" && r.kind == RecordKind::Headstone && isPastSelf(w, s.id, r.subject)) return true;
+      if (o.kind == "past_record" && isPastSelf(w, s.id, r.author)) return true;
+    }
+    return false;
+  }
+  if (o.kind == "past_story") {
+    for (PersonId id : w.living)
+      for (const auto& m : w.person(id).memories)
+        if (isPastSelf(w, s.id, m.subject)) return true;
+    return false;
+  }
+  if (o.kind == "home_again") {
+    for (const auto& h : s.homes) {
+      const Building& b = w.building(h.building);
+      if (h.incarnation != s.current && h.generation == b.generation && stageOf(w, b) < BuildingStage::EmptyLot) return true;
+    }
+    return false;
+  }
+  return true;
+}
+
 void drawOmens(World& w, PersonId child) {
   const auto& rc = w.cfg.rebirthChoice;
   Soul& s = w.soul(w.person(child).soul);
@@ -112,7 +139,8 @@ void drawOmens(World& w, PersonId child) {
   s.almanac = kNone;
   if (!rc.enabled || rc.omenPool.empty() || rc.omensPerLife <= 0) return;
   std::vector<int> pool;
-  for (size_t i = 0; i < rc.omenPool.size(); ++i) pool.push_back(int(i));
+  for (size_t i = 0; i < rc.omenPool.size(); ++i)
+    if (omenPossible(w, s, rc.omenPool[i])) pool.push_back(int(i));
   std::vector<FactId> facts;
   std::string text = "THE ALMANAC, " + w.yearLabel() + "\nSigns for the one who came back this year:";
   for (int k = 0; k < rc.omensPerLife && !pool.empty(); ++k) {
@@ -126,6 +154,7 @@ void drawOmens(World& w, PersonId child) {
   }
   text += "\nShould every sign come to pass, the next door is yours to choose.";
   s.almanac = w.addRecord(RecordKind::Almanac, kNone, kNone, w.townHall, text, facts);
+  w.record(s.almanac).permanent = true; // the one sure place to find the signs
 }
 
 static bool omenMet(const World& w, const Soul& s, const OmenDef& o) {

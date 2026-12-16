@@ -103,8 +103,18 @@ public:
   void visitHeadstone(RecordId headstone);                    // may earn "Here Lies Me"
   // Act on past-life knowledge the character can't explain (a "slip").
   bool actOnPastLife(FactId fact, const std::vector<PersonId>& witnesses);
-  // End this life now. The engine decides what counts as suicide (a deliberate
-  // fatal act, as opposed to risk or neglect); suicide never satisfies a causal loop.
+  // Do something dangerous today (climb the mill roof, swim the quarry). At most
+  // once per day; the sim rolls health.playerRiskDeathChance and, if it goes
+  // wrong, the character dies in an accident (DeathKind::Accident), which a
+  // causal loop accepts. Returns true if it killed the character. This is the
+  // legitimate way to court a same-day death; the outcome is the sim's.
+  // Like die(), may create a person (a near-term birth): don't hold a Person&.
+  bool takeRisk(const std::string& what);
+  // End this life now, for a death the game itself has already decided (e.g.
+  // the character walked into traffic). bySuicide = the player chose it: then it
+  // is DeathKind::Suicide and never satisfies a causal loop. Otherwise it is an
+  // accident. It can never be "childbirth", which only the sim decides. The game
+  // must not report a death the player chose as an accident.
   // A near-term pregnancy is delivered first, which creates a person: don't
   // hold a Person& across this call.
   void die(const std::string& cause, bool bySuicide);

@@ -52,6 +52,19 @@ const char* toString(KnowledgeSource s) {
   return "?";
 }
 
+const char* toString(DeathKind k) {
+  switch (k) {
+    case DeathKind::None: return "none";
+    case DeathKind::Illness: return "illness";
+    case DeathKind::OldAge: return "old age";
+    case DeathKind::Childbirth: return "childbirth";
+    case DeathKind::Accident: return "accident";
+    case DeathKind::Killed: return "killed";
+    case DeathKind::Suicide: return "suicide";
+  }
+  return "?";
+}
+
 const char* toString(LifeStage s) {
   switch (s) {
     case LifeStage::Infant: return "infant";

@@ -18,7 +18,7 @@ LIFE 1: Nicole Abernathy, born Year 1 to Kim Abernathy and Chris Abernathy
   [Year 103] Nicole Abernathy died (Old age) at 102
   ...and 706 more rumors and break-ups (--verbose to list)
   Died Year 103, Old age, aged 102. Children: 0. Remembered by 45 people. Reputation -0.94.
-  Omens of this life (from the Almanac): [unmet: old_roof] [unmet: own_name] [unmet: own_hand] [met: old_bones]
+  Omens of this life (from the Almanac): [unmet: sworn_enemy] [unmet: ink] [met: old_bones] [unmet: vows]
   No headstone.
   This life: 325 bonds prevented, 43 couples broken up, 8877 sabotages, 0 diaries.
   The soul drifts. (Rolled gap: 13 years.)
@@ -62,7 +62,7 @@ LIFE 2: Renee Jessop, born Year 117 to Denise Jessop and Josh Jessop
   [Year 218] Renee Jessop died (Old age) at 100
   ...and 406 more rumors and break-ups (--verbose to list)
   Died Year 218, Old age, aged 100. Children: 0. Remembered by 12 people. Reputation -0.03.
-  Omens of this life (from the Almanac): [met: own_name] [unmet: heir] [met: beloved] [met: old_bones]
+  Omens of this life (from the Almanac): [unmet: own_name] [met: old_bones] [unmet: ink] [unmet: sworn_enemy]
       | HERE LIES Renee Jessop
       | Year 117 - Year 218
       | Rest in peace
@@ -119,5 +119,5 @@ RUN SUMMARY (Year 1 to Year 290)
     Year 261     7 ##
     Year 271     2 
     Year 281     2 
-  Simulated 289 years in 0.86 s (302 people ever lived, 6285 facts, 1028 records).
-  State hash: c91da35147279099
+  Simulated 289 years in 0.88 s (302 people ever lived, 6283 facts, 1028 records).
+  State hash: 8a484a1525673203

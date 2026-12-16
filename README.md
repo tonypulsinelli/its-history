@@ -16,7 +16,7 @@ headlessly and drops into an Unreal Engine 5 module unchanged (see
 ```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
 cmake --build build -j
-./build/its_history_tests                      # 27 test cases
+./build/its_history_tests                      # 31 test cases
 ./build/its_history_runner --seed 1 --lives 4  # play four lives, print the history
 ```
 
@@ -35,7 +35,7 @@ Runner options:
 | `--verbose` | List every event of each life. |
 
 Sample output without building: [Docs/sample-run-mixed.txt](Docs/sample-run-mixed.txt)
-(a family life; a "Your Own Father" loop; the son that life was reborn as, living as a saboteur; another family life) and
+(a family life whose omens all came true; the birth chosen with them, a woman who dies in childbirth and is reborn as her own daughter, "Your Own Mother"; that daughter living as a saboteur; another family life) and
 [Docs/sample-run-saboteur.txt](Docs/sample-run-saboteur.txt) (lives of
 sabotage that end in Extinction).
 

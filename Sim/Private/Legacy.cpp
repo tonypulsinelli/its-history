@@ -198,7 +198,7 @@ static void tellStories(World& w) {
 static void decayRecords(World& w) {
   const auto& lc = w.cfg.legacy;
   for (auto& r : w.records) {
-    if (r.destroyed) continue;
+    if (r.destroyed || r.permanent) continue;
     double rate;
     const Building& where = w.building(r.location == kNone ? w.townHall : r.location);
     const BuildingStage st = stageOf(w, where);

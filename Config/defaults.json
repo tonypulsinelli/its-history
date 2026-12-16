@@ -199,7 +199,7 @@
         "maxDaysBeforeBirth": 0,
         "excludedCauses": [],
         "excludeSuicide": true,
-        "requiredCause": ""
+        "requiredDeathKind": ""
       },
       {
         "id": "own_mother",
@@ -211,7 +211,7 @@
         "maxDaysBeforeBirth": 0,
         "excludedCauses": [],
         "excludeSuicide": true,
-        "requiredCause": "Childbirth"
+        "requiredDeathKind": "childbirth"
       },
       {
         "id": "own_grandchild",
@@ -223,7 +223,7 @@
         "maxDaysBeforeBirth": 0,
         "excludedCauses": [],
         "excludeSuicide": true,
-        "requiredCause": ""
+        "requiredDeathKind": ""
       }
     ]
   },
@@ -273,7 +273,9 @@
     "accidentCausedByOtherShare": 0.35,
     "violenceThreshold": -0.75,
     "violencePerEnemyPerYear": 0.004,
-    "killingOpinionHit": 0.5
+    "killingOpinionHit": 0.5,
+    "playerRiskDeathChance": 0.2,
+    "clinicWorkplace": "Clinic"
   },
   "rebirthChoice": {
     "enabled": true,

@@ -44,8 +44,9 @@ struct CausalRuleDef {
   std::vector<std::string> excludedCauses{};
   // Suicide never satisfies the rule, so it isn't rewarded (bible Proposal).
   bool excludeSuicide = true;
-  // If set, the death must have this cause (e.g. "Childbirth" for Your Own Mother).
-  std::string requiredCause;
+  // If set, the death must be of this kind, as the sim decided it (toString of
+  // DeathKind, e.g. "childbirth" for Your Own Mother). Cause text can't fake it.
+  std::string requiredDeathKind;
   // A met rule always skips the gap: it is the only way past the 2-year minimum.
 };
 
@@ -106,6 +107,8 @@ struct HealthConfig {
   double violenceThreshold = -0.75;   // mutual hatred at or below this can turn deadly
   double violencePerEnemyPerYear = 0.004; // scaled up by town fear
   double killingOpinionHit = 0.5;     // what hearing of a killing does to your view of the killer
+  double playerRiskDeathChance = 0.2; // PlayerApi::takeRisk: chance the risk kills you
+  std::string clinicWorkplace = "Clinic"; // the workplace whose opening makes medicine easy to get
 };
 
 // Life-length presets (Apoth): players pick how long a life takes in real time.
@@ -222,7 +225,7 @@ struct ReincarnationConfig {
   std::vector<CausalRuleDef> causalRules{
       // Apoth: the father must die on the day the child is born; it skips the gap.
       {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, ""},
-      {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "Childbirth"},
+      {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "childbirth"},
       {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, ""},
   };
 };

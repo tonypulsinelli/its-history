@@ -35,6 +35,8 @@ struct RebirthPlan {
   PersonId chosenMother = kNone;
   bool choiceUnlocked = false; // the player picks among candidates (omens met)
   bool chosenByPlayer = false;
+  // Nobody is left to be born as; the town plays out unseen before the run ends.
+  bool epilogue = false;
 };
 
 // Per-year counters feeding town culture and the history graph.
@@ -83,6 +85,7 @@ public:
   double treasury = 0.0;
   BuildingId school = kNone, townHall = kNone, cemetery = kNone;
   bool clinicOpen = true; // refreshed yearly with the other openings
+  Day playerRiskDay = kNone; // last day the player took a risk (once a day)
 
   std::map<uint64_t, Courtship> courtships; // ordered: deterministic iteration
   std::map<uint64_t, Day> feuds;            // pairs who became enemies (pair key -> day)
@@ -109,7 +112,8 @@ public:
   // Hook for engine/UI: called when the player's soul earns an achievement.
   std::function<void(SoulId, const std::string&)> onAchievement;
 
-  explicit World(const SimConfig& c, uint64_t seed) : cfg(c), rng(seed) {}
+  explicit World(const SimConfig& c, uint64_t worldSeed) : cfg(c), rng(worldSeed), seed(worldSeed) {}
+  uint64_t seed = 0; // the world seed, for derived per-entity seeds
 
   PersonId addPerson(Person p); // assigns the id
   HouseholdId addHousehold(const std::string& familyName, BuildingId home, double wealth);

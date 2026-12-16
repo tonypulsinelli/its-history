@@ -25,8 +25,8 @@ static bool ruleApplies(const World& w, const CausalRuleDef& rule, const Person&
   if (rule.deceasedSex == "female" && dead.sex != Sex::Female) return false;
   for (const auto& c : rule.excludedCauses)
     if (c == dead.causeOfDeath) return false;
-  if (rule.excludeSuicide && dead.suicide) return false;
-  if (!rule.requiredCause.empty() && rule.requiredCause != dead.causeOfDeath) return false;
+  if (rule.excludeSuicide && (dead.suicide || dead.deathKind == DeathKind::Suicide)) return false;
+  if (!rule.requiredDeathKind.empty() && rule.requiredDeathKind != toString(dead.deathKind)) return false;
   (void)w;
   return true;
 }
@@ -189,12 +189,16 @@ void weeklyAfterlife(World& w) {
   if (w.today < plan.earliestBirth) return;
   if (plan.chosenMother != kNone) {
     const Person& m = w.person(plan.chosenMother);
-    if (!m.alive() || m.pregnancyDue == kNone) plan.chosenMother = kNone;
+    if (!m.alive() || m.pregnancyDue == kNone) {
+      plan.chosenMother = kNone;
+      plan.chosenByPlayer = false;
+    }
   }
   if (plan.chosenMother == kNone && w.today > plan.latestBirth) {
     // Nobody to be born as, up to the cap: the run ends. The soul can no longer
     // return, but a dwindling town plays out its last years unseen first, so
     // checkExtinction can still settle whether it died out.
+    plan.epilogue = true;
     if (w.population() > 0 && w.today < plan.latestBirth + w.cfg.achievements.extinctionEpilogueYears * kDaysPerYear)
       return;
     w.runState = RunState::Ended;

@@ -69,9 +69,13 @@ The game (or the headless runner) implements `PlayerAgent`:
   `flirt`, `sabotage`, `tellFact`) cost one of `player.actionsPerWeek`; life
   verbs (`writeDiary`, `writeDeadLetter`, `readRecord`, `hearStory`,
   `hearStoryFrom`, `visitHeadstone`, `actOnPastLife`, `die`).
-- `die(cause, bySuicide)`: the engine decides which deliberate deaths count as
-  suicide (a fatal act, versus risk or neglect). Suicide never satisfies a
-  causal loop.
+- `takeRisk(what)`: do something dangerous today (once a day). The sim rolls
+  `health.playerRiskDeathChance`; if it goes wrong it is an accident, which a
+  causal loop accepts. This is how a player courts a same-day death without
+  scripting the outcome.
+- `die(cause, bySuicide)`: for a death the game has already decided. A death
+  the player chose must be reported as suicide, and suicide never satisfies a
+  causal loop. It can never be a death in childbirth, which only the sim decides.
 - `takeMedicine()` keeps the character on medicine for a year.
 - `chooseBirth(world, mothers)` is only called when this life's omens were all
   met (see below).
@@ -116,10 +120,10 @@ story contradicts the subject's real reputation ("Wrong About Me").
 On the player's death the causal rules are checked first, in order. Each rule is
 data (`reincarnation.causalRules`): relation to the unborn child (`parent` or
 `grandparent`), the deceased's sex, a window in days before the birth, excluded
-causes, an optional required cause, and whether suicide is excluded (default yes). If one holds, the soul is forced
+causes, an optional required death kind, and whether suicide is excluded (default yes). If one holds, the soul is forced
 into that child and the gap is skipped. Shipped rules (window 0 days, as Apoth set it): Your Own
 Father (die on the day your child is born, or on its due day just before the
-birth), Your Own Mother (die in childbirth, cause "Childbirth", baby survives),
+birth), Your Own Mother (die in childbirth, as the sim decides it: death kind "childbirth", baby survives),
 Your Own Grandchild (die on a grandchild's birth day). A loop always skips the
 gap. Designers can add or disable rules in JSON.
 
@@ -139,15 +143,30 @@ Birth is random, with one conditional unlock. At each incarnation the soul is
 dealt `rebirthChoice.omensPerLife` rare signs from `omenPool` (data: have 8 close
 friends, a sworn enemy, marry, have 3 children, live to 80, fill 25 diary pages,
 stand at your own past grave, read your own past hand, hear your own past name
-in a story, live in a past home again). The signs are always published the same
-way: in **the Almanac**, a record at the town hall that the character can read
-like any other record, so the player has one consistent in-game way to learn
+in a story, live in a past home again). Signs about past lives are only dealt when
+something of a past life is left to find, so every sign can come true (life 1
+never gets them). The signs are always published the same way: in **the
+Almanac**, a record at the town hall that never decays or burns and that the
+character can read like any other record, so the player has one consistent in-game way to learn
 them. When every sign has come to pass the character learns "Next time, you
 choose". At the next death (if no causal loop applies), the afterlife waits up to
 one birth window for `rebirthChoice.choices` expecting mothers and offers the
 likeliest ones to `PlayerAgent::chooseBirth`. Unlocks are rare: with 4 omens per
 life, about one life in eight for a player who works at it (the runner's family
 policy), and about one in twenty-five otherwise.
+
+### How a death came about
+
+Every death carries `Person::deathKind` (illness, old age, childbirth,
+accident, killed, suicide), decided by the sim, and `Person::killedBy` when
+another character caused it. Causal loops and the game's music and UI should
+read these, not the cause text.
+
+### Appearance seed
+
+Every person gets a stable 64-bit `Person::seed` at creation, derived only from
+the world seed and the person's id (no RNG draw), plus `mother` and `father`
+ids, so the character library can rebuild inherited faces deterministically.
 
 ### Content
 

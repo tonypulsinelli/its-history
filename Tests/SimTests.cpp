@@ -271,13 +271,16 @@ static void setUpPregnancy(Fixture& f, int daysToBirth, PersonId& mother) {
 }
 
 TEST_CASE(your_own_father_loop_is_guaranteed_on_the_birth_day) {
-  Fixture f(21);
+  SimConfig cfg;
+  cfg.health.playerRiskDeathChance = 1.0; // the risk always goes wrong, for the test
+  Fixture f(21, cfg);
   PersonId mother;
   setUpPregnancy(f, 1, mother);
   const PersonId father = f.me().id;
   f.sim.stepDay(); // the child is born this morning
   CHECK(!f.w().person(mother).children.empty());
-  f.sim.player().die("Fell from the mill roof", false); // and the father dies the same day
+  CHECK(f.sim.player().takeRisk("Fell from the mill roof")); // and the father dies the same day
+  CHECK(f.w().person(father).deathKind == DeathKind::Accident);
   CHECK(f.w().soul(f.sim.playerSoul()).lastCausalRule == "own_father");
   CHECK(f.sim.state() == RunState::Alive);
   const Person& me = f.me();
@@ -477,6 +480,48 @@ TEST_CASE(your_own_mother_needs_death_in_childbirth) {
   CHECK(f.w().rebirth.causalRule.empty());
 }
 
+TEST_CASE(your_own_mother_cannot_be_faked_by_the_cause_text) {
+  Fixture f(23);
+  f.makeAdult(Sex::Female, 28);
+  PersonId dad = f.findSingle(Sex::Male, 20, 45);
+  f.me().partner = dad;
+  f.w().person(dad).partner = f.me().id;
+  f.me().pregnancyDue = f.w().today + 10;
+  f.me().pregnancyFather = dad;
+  f.sim.player().die("Childbirth", false); // only the sim decides a death in childbirth
+  CHECK(f.w().rebirth.causalRule.empty());
+}
+
+TEST_CASE(your_own_mother_holds_for_a_real_death_in_childbirth) {
+  SimConfig cfg;
+  cfg.population.maternalMortality = 1.0;
+  Fixture f(23, cfg);
+  f.makeAdult(Sex::Female, 28);
+  PersonId dad = f.findSingle(Sex::Male, 20, 45);
+  f.me().partner = dad;
+  f.w().person(dad).partner = f.me().id;
+  f.me().pregnancyDue = f.w().today + 1;
+  f.me().pregnancyFather = dad;
+  const PersonId mum = f.me().id;
+  f.sim.stepDay();
+  CHECK(f.w().person(mum).deathKind == DeathKind::Childbirth);
+  CHECK(f.w().soul(f.sim.playerSoul()).lastCausalRule == "own_mother");
+  CHECK(f.me().mother == mum);
+}
+
+TEST_CASE(taking_a_risk_is_once_a_day_and_the_sims_call) {
+  SimConfig cfg;
+  cfg.health.playerRiskDeathChance = 0.0;
+  Fixture f(5, cfg);
+  CHECK(!f.sim.player().takeRisk("Swam the quarry"));
+  f.w().cfg.health.playerRiskDeathChance = 1.0;
+  CHECK(!f.sim.player().takeRisk("Swam the quarry")); // already took one today
+  CHECK(f.sim.player().alive());
+  f.sim.stepDay();
+  CHECK(f.sim.player().takeRisk("Swam the quarry"));
+  CHECK(!f.sim.player().alive());
+}
+
 TEST_CASE(orphans_are_taken_in) {
   Simulation sim(SimConfig{}, 31);
   sim.generateTown();
@@ -535,6 +580,34 @@ TEST_CASE(meeting_every_omen_lets_you_choose_the_next_birth) {
   CHECK(after.lastBirthChosen);
   CHECK(!agent.offered.empty());
   if (!agent.offered.empty()) CHECK(sim.player().self().mother == agent.offered.back());
+}
+
+TEST_CASE(first_life_omens_can_all_come_true_and_the_almanac_lasts) {
+  for (uint64_t seed = 1; seed <= 12; ++seed) {
+    Simulation sim(SimConfig{}, seed);
+    sim.generateTown();
+    TestAgent agent;
+    sim.startRun(&agent);
+    World& w = sim.world();
+    const Soul& s = w.soul(sim.playerSoul());
+    CHECK(int(s.omens.size()) == w.cfg.rebirthChoice.omensPerLife);
+    for (const auto& o : s.omens) {
+      const std::string& kind = w.cfg.rebirthChoice.omenPool[size_t(o.def)].kind;
+      CHECK(kind.compare(0, 5, "past_") != 0 && kind != "home_again"); // no past life yet
+    }
+    CHECK(w.record(s.almanac).permanent);
+  }
+  // The Almanac outlasts a ruined town hall.
+  Simulation sim(SimConfig{}, 3);
+  sim.generateTown();
+  TestAgent agent;
+  sim.startRun(&agent);
+  World& w = sim.world();
+  const RecordId alm = w.soul(sim.playerSoul()).almanac;
+  w.building(w.townHall).condition = 0;
+  for (int i = 0; i < 60 * kWeeksPerYear && sim.player().alive(); ++i) sim.step();
+  CHECK(!w.record(alm).destroyed);
+  CHECK(w.record(alm).condition == 100.0);
 }
 
 TEST_CASE(without_the_omens_birth_is_fate) {

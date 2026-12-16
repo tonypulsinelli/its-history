@@ -48,7 +48,9 @@ struct Person {
   Day birthDay = 0;
   Day deathDay = kNone;
   std::string causeOfDeath;
-  bool suicide = false; // the player chose to end this life
+  uint64_t seed = 0; // stable per-person seed (appearance); with mother/father ids
+  DeathKind deathKind = DeathKind::None; // set by the sim at death
+  bool suicide = false; // the player chose to end this life (deathKind == Suicide)
   PersonId killedBy = kNone; // someone else caused this death (accident or violence)
   Day medicineUntil = kNone; // the player is taking medicine until this day
   bool emigrated = false;
@@ -113,6 +115,7 @@ struct Building {
 
 struct Record {
   RecordId id = kNone;
+  bool permanent = false; // never decays or burns (the Almanac)
   RecordKind kind = RecordKind::Diary;
   PersonId subject = kNone;
   PersonId author = kNone;

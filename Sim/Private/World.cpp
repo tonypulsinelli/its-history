@@ -7,6 +7,9 @@ namespace ih {
 
 PersonId World::addPerson(Person p) {
   p.id = PersonId(people.size());
+  // Stable appearance seed: depends only on the world seed and the id, never on
+  // the RNG stream, so the character library can rebuild faces from a save.
+  p.seed = mix64(seed ^ mix64(uint64_t(p.id) + 1));
   people.push_back(std::move(p));
   contacts_.emplace_back();
   knowIndex_.emplace_back();

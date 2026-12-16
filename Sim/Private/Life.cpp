@@ -124,7 +124,7 @@ PersonId giveBirth(World& w, PersonId motherId) {
   return id;
 }
 
-void kill(World& w, PersonId id, const std::string& cause) {
+void kill(World& w, PersonId id, const std::string& cause, DeathKind kind) {
   Person& p = w.person(id);
   if (!p.alive()) return;
   // A mother close to term: the baby is delivered and survives.
@@ -132,6 +132,8 @@ void kill(World& w, PersonId id, const std::string& cause) {
   Person& dead = w.person(id);
   dead.deathDay = w.today;
   dead.causeOfDeath = cause;
+  dead.deathKind = kind;
+  if (kind == DeathKind::Suicide) dead.suicide = true;
   dead.pregnancyDue = kNone;
   dead.pregnancyFather = kNone;
   w.thisYear.deaths++;
@@ -161,7 +163,9 @@ static const char* illnessFor(World& w, double age) {
 
 double medicineUse(const World& w, const Person& p) {
   const auto& hc = w.cfg.health;
-  if (p.soul != kNone && p.medicineUntil != kNone) return p.medicineUntil >= w.today ? 1.0 : 0.0;
+  // The player's own medicine covers them fully; otherwise everyone (the player
+  // included, before or after a course) gets the habitual rate of their temperament.
+  if (p.soul != kNone && p.medicineUntil != kNone && p.medicineUntil >= w.today) return 1.0;
   double use = hc.npcMedicineBase + hc.npcMedicineScale * p.traits.conscientiousness;
   if (!w.clinicOpen) use *= hc.noClinicMedicineFactor;
   return clamp01(use);
@@ -188,7 +192,7 @@ void killBy(World& w, PersonId victim, PersonId killer, const std::string& cause
   const FactId f = w.addFact(intentional ? FactKind::Killing : FactKind::Death, intentional ? 0.95 : 0.6, text,
                              {killer, victim}, soul);
   w.witness(f);
-  kill(w, victim, cause);
+  kill(w, victim, cause, intentional ? DeathKind::Killed : DeathKind::Accident);
 }
 
 static double daily(double annual) {
@@ -207,11 +211,12 @@ void dailyLife(World& w) {
     // Births happen on the due day.
     if (w.person(id).pregnancyDue != kNone && w.today >= w.person(id).pregnancyDue) {
       giveBirth(w, id);
-      if (w.rng.chance(pc.maternalMortality)) kill(w, id, "Childbirth");
+      if (w.rng.chance(pc.maternalMortality)) kill(w, id, "Childbirth", DeathKind::Childbirth);
       if (!w.person(id).alive()) continue;
     }
     if (w.rng.chance(daily(annualIllnessRisk(w, w.person(id))))) {
-      kill(w, id, illnessFor(w, w.person(id).ageYears(w.today)));
+      const std::string cause = illnessFor(w, w.person(id).ageYears(w.today));
+      kill(w, id, cause, cause == "Old age" ? DeathKind::OldAge : DeathKind::Illness);
       continue;
     }
     if (w.rng.chance(daily(hc.accidentPerYear))) {
@@ -225,7 +230,7 @@ void dailyLife(World& w) {
       static const char* accidents[] = {"Car accident", "Fall", "Drowning", "Fire"};
       const char* what = accidents[w.rng.range(0, 3)];
       if (culprit != kNone) killBy(w, id, culprit, what, false);
-      else kill(w, id, what);
+      else kill(w, id, what, DeathKind::Accident);
     }
   }
   if (w.stats.deaths != deathsBefore) w.refreshLiving();

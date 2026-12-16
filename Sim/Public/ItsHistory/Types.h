@@ -82,6 +82,11 @@ enum class FactKind : uint8_t {
   Omen,
 };
 
+// How a death came about, decided by the sim (stable for audio, UI and loops).
+// Suicide = a death the player chose. Accident and Killed carry Person::killedBy
+// when another character caused it.
+enum class DeathKind : uint8_t { None, Illness, OldAge, Childbirth, Accident, Killed, Suicide };
+
 enum class RunState : uint8_t { NotStarted, Alive, Afterlife, Ended };
 
 enum class RunEnd : uint8_t { None, Extinction, NoBirths, Retired };
@@ -91,5 +96,6 @@ IH_API const char* toString(BuildingKind k);
 IH_API const char* toString(RecordKind k);
 IH_API const char* toString(KnowledgeSource s);
 IH_API const char* toString(LifeStage s);
+IH_API const char* toString(DeathKind k);
 
 } // namespace ih

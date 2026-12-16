@@ -90,15 +90,16 @@ void SaboteurPolicy::takeTurn(PlayerApi& api) {
   }
 }
 
-// Lives a family life, and as a man dies on the day his first child is born:
-// the "Your Own Father" loop (Apoth: death must occur the same day).
+// Lives a family life, and as a man courts death on the day each child is born
+// (Apoth: the father's death must occur the same day). Whether the risk kills
+// him is the sim's roll, so the loop is earned, not scripted.
 void OwnFatherPolicy::onDay(PlayerApi& api) {
   const World& w = api.world();
   const Person& me = api.self();
   if (me.sex != Sex::Male) return;
   for (PersonId c : me.children)
     if (w.person(c).birthDay == w.today) {
-      api.die("Fell from the mill roof", false);
+      api.takeRisk("Fell from the mill roof");
       return;
     }
 }
