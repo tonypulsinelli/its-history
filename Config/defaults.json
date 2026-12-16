@@ -199,6 +199,9 @@
     "weightRemembersYou": 1.5,
     "birthWindowYears": 1,
     "heirKinDepth": 4,
+    "sameNameEnabled": true,
+    "sameNameMinImpression": 0.5,
+    "sameNameMinStrength": 0.3,
     "causalRules": [
       {
         "id": "own_father",
@@ -215,7 +218,8 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
-        "windowYears": 0
+        "windowYears": 0,
+        "gapFrom": ""
       },
       {
         "id": "own_mother",
@@ -232,7 +236,8 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
-        "windowYears": 0
+        "windowYears": 0,
+        "gapFrom": ""
       },
       {
         "id": "own_grandchild",
@@ -249,7 +254,44 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
-        "windowYears": 0
+        "windowYears": 0,
+        "gapFrom": ""
+      },
+      {
+        "id": "killers_cradle",
+        "achievement": "Family Resemblance",
+        "enabled": true,
+        "relation": "killer_child_or_grandchild",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": "killed",
+        "requiredCause": "",
+        "requiredPlace": "",
+        "requiresDareWitness": false,
+        "fixedGapYears": 0,
+        "windowYears": 0,
+        "gapFrom": ""
+      },
+      {
+        "id": "return_to_sender",
+        "achievement": "Return to Sender",
+        "enabled": true,
+        "relation": "any_birth",
+        "deceasedSex": "any",
+        "minDaysBeforeBirth": 0,
+        "maxDaysBeforeBirth": 0,
+        "excludedCauses": [],
+        "excludeSuicide": true,
+        "requiredDeathKind": "",
+        "requiredCause": "",
+        "requiredPlace": "",
+        "requiresDareWitness": false,
+        "fixedGapYears": 0,
+        "windowYears": 0,
+        "gapFrom": "dead_letter"
       },
       {
         "id": "marrows_bet",
@@ -266,7 +308,8 @@
         "requiredPlace": "the_falls",
         "requiresDareWitness": true,
         "fixedGapYears": 26,
-        "windowYears": 0
+        "windowYears": 0,
+        "gapFrom": ""
       },
       {
         "id": "your_own_heir",
@@ -283,7 +326,8 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
-        "windowYears": 0
+        "windowYears": 0,
+        "gapFrom": ""
       },
       {
         "id": "haunting",
@@ -300,7 +344,8 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
-        "windowYears": 20
+        "windowYears": 20,
+        "gapFrom": ""
       }
     ]
   },

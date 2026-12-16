@@ -67,6 +67,16 @@ struct CausalRuleDef {
   // the soul takes the first birth from then until death + windowYears into a
   // household with a living sworn enemy in it, or with one as a parent.
   int windowYears = 0;
+  // relation "any_birth" with gapFrom "dead_letter" (Return to Sender): the deceased
+  // left a sealed dead letter to their soul, due at least minGapYears and at most
+  // maxGapYears after the death; the soul takes the first birth on or after the
+  // earliest such delivery day, as long as the letter survives in the archive.
+  // relation "killer_child_or_grandchild" (Family Resemblance): the deceased was
+  // killed (DeathKind Killed) by someone they held at or below social.enemyThreshold;
+  // after the minimum gap the soul takes the first child born to the killer or to
+  // one of the killer's children. Breaks when the killer is gone and no such child
+  // is on the way.
+  std::string gapFrom;
   // Every other met rule skips the gap: it is the only way past the 2-year minimum.
 };
 
@@ -290,6 +300,13 @@ struct ReincarnationConfig {
   double birthWindowYears = 1.0; // pregnancies due within this window are candidates
   // Your Own Heir: how many generations down count as kin holding the house.
   int heirKinDepth = 4;
+  // The Same Name (Narrative's loop_the_same_name): at a rebirth, a new parent who
+  // fondly remembers a past self (impression and strength at least these) whose
+  // headstone is still legible and undefaced names the child after them (as the
+  // middle name if the name is the other sex's). Never changes which birth.
+  bool sameNameEnabled = true;
+  double sameNameMinImpression = 0.5;
+  double sameNameMinStrength = 0.3;
   std::vector<CausalRuleDef> causalRules{
       // Apoth: the father must die on the day the child is born; it skips the gap.
       {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, "", "", "", false, 0, 0},
@@ -298,6 +315,12 @@ struct ReincarnationConfig {
       // Apoth/TP kept "Came Up Laughing": go over the Falls on a dare with a living
       // witness who dared you, and come back exactly 26 years later. The place
       // decides (a dare at the Falls is a drowning), not the dare's label.
+      // Narrative's loop_killers_cradle (priority 4).
+      {"killers_cradle", "Family Resemblance", true, "killer_child_or_grandchild", "any", 0, 0, {}, true, "killed", "",
+       "", false, 0, 0},
+      // Narrative's loop_return_to_sender (priority 6): come back when your own dead letter is delivered.
+      {"return_to_sender", "Return to Sender", true, "any_birth", "any", 0, 0, {}, true, "", "", "", false, 0, 0,
+       "dead_letter"},
       {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26, 0},
       // Narrative's loop_your_own_heir (priority 5): leave the house to the first
       // child born in it after you die, and be that child.

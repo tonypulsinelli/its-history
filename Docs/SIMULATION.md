@@ -196,6 +196,32 @@ for one `birthWindowYears` after the gap while an enemy is still in town; after
 that, or once the window (capped at `maxGapYears`) closes, the ordinary birth
 choice resumes on the gap already rolled. Suicide never counts.
 
+**Family Resemblance** (relation `killer_child_or_grandchild`, Narrative's
+`loop_killers_cradle`, checked before the parent loops): the deceased was killed
+(DeathKind `killed`) by someone they held at or below `social.enemyThreshold`.
+After the minimum gap the soul takes the first child born to the killer or to one
+of the killer's children, up to the cap. It breaks back to the normal roll once
+the killer is dead or gone and no child of their line is on the way.
+
+**Return to Sender** (relation `any_birth` with `gapFrom: "dead_letter"`,
+Narrative's `loop_return_to_sender`): the deceased left a sealed dead letter to
+their own soul (`PlayerApi::writeDeadLetter`) due between `minGapYears` and
+`maxGapYears` after the death. The soul takes the first birth on or after the
+earliest such delivery day (`RebirthPlan::letter`), and the letter reaches the new
+self in its first week (Dead Letter). If the letter is destroyed first, the loop
+breaks to the normal roll from the death. Suicide never counts.
+
+**The Same Name** (not a rule: it never changes which birth). At every rebirth,
+if a new parent fondly remembers a past self (`sameNameMinImpression` 0.5,
+`sameNameMinStrength` 0.3) whose headstone still stands legible and undefaced,
+the child is named after them: first name if the sexes match, otherwise
+`Person::middleName`. The most strongly remembered wins; ties go to the latest
+life. A fact records it and the soul earns The Same Name.
+
+Each death also adds that self's sworn enemies (living, affinity at or below
+`social.enemyThreshold`) to `Soul::pastEnemies`, for achievements such as Some
+Things Never Change and Water Under the Bridge.
+
 Otherwise the gap is rolled from `gapBuckets` (default: most rolls 15 to 40
 years), shortened by up to three unfinished threads (a young child, a great
 love, a sworn enemy). When the gap ends, every pregnancy due within

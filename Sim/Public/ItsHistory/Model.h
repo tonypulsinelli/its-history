@@ -56,6 +56,7 @@ struct Person {
   PersonId id = kNone;
   std::string firstName;
   std::string lastName;
+  std::string middleName; // The Same Name: a past self's name that is the other sex's
   Sex sex = Sex::Female;
   Day birthDay = 0;
   Day deathDay = kNone;
@@ -256,6 +257,7 @@ struct Soul {
   bool lastBirthChosen = false;     // the current life was picked by the player
   int loopStreak = 0;               // consecutive lives entered through own_father/own_mother
   std::vector<std::string> loopsFired; // distinct causal loops fired this run (sorted)
+  std::vector<PersonId> pastEnemies;   // sworn enemies of past selves, at each death (sorted)
   std::vector<uint64_t> lifeFriendPairs, lifeFeudPairs; // pairs already counted this life (sorted)
   bool hasAchievement(const std::string& name) const;
 };
