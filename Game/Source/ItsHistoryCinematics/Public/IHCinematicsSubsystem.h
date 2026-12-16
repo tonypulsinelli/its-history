@@ -70,6 +70,7 @@ public:
 	// Which gap headlines may get a card (UI's content filters). Unset = all. Read
 	// when the gap resolves; a rejected headline gets no card and no counter pause.
 	// FIHSkipFrame::HeadlineIndex still indexes FIHTimeSkipView::Headlines.
+	// Capture UObjects by TWeakObjectPtr: the filter outlives nothing but this world.
 	void SetHeadlineFilter(TFunction<bool(const FIHFactView&)> Allow) { HeadlineFilter = MoveTemp(Allow); }
 	// A building's wear (0..1) in the sequence now; false if it isn't tracked.
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Cinematics") bool GetBuildingWear(int32 BuildingId, float& OutWear) const;

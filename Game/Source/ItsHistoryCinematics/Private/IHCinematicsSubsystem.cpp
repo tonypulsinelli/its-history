@@ -110,6 +110,7 @@ void UIHCinematicsSubsystem::Deinitialize()
 		IConsoleManager::Get().UnregisterConsoleObject(PreviewCommand);
 		PreviewCommand = nullptr;
 	}
+	HeadlineFilter.Reset();
 	delete State;
 	State = nullptr;
 	Super::Deinitialize();
