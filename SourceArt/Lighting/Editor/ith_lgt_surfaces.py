@@ -84,7 +84,10 @@ def build(name, blend, param, code, colour, rough):
         return False
     mat = _material(name)
     mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
-    mat.set_editor_property("decal_blend_mode", blend)
+    try:  # UE 5.8 makes this protected: the DBuffer outputs follow from which pins are wired
+        mat.set_editor_property("decal_blend_mode", blend)
+    except Exception as ex:  # noqa: BLE001
+        log(f"{name}: decal blend comes from the wired outputs ({ex.__class__.__name__})")
     pos = MEL.create_material_expression(mat, unreal.MaterialExpressionWorldPosition, -700, 0)
     amt = _collection(mat, mpc, param, -700, 140)
     mask = _custom(mat, code, ["P", param[0]], -400, 40)
