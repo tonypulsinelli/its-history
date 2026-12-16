@@ -21,9 +21,10 @@ What it does, in order (safe to re-run; it only replaces its own assets):
 
 Prints, last:  ITH_WORLD_HOUSE_CLASS=/Game/ItsHistory/World/Buildings/BP_ITH_House_A.BP_ITH_House_A_C
 
-Known limits of this first pass: stage swaps (boards at Derelict, caved roof
-at Ruin, empty lot) are not wired yet (they need OnBuildingViewChanged in the
-Blueprint), so the proof shows the material Wear only.
+Stages without Blueprint graphs: the placeholder masters are Masked and do the
+stage changes themselves from Wear: peeling from ~0.4, boarded windows at 0.6,
+roof holes from 0.6, upper storeys break away 0.8-0.95, everything but the
+survivor parts (plinth, mailbox) is gone at 0.99. Lit windows read MPC_ITH_World.Night.
 
 Run: runner run_script step, or the Output Log: py "<repo>/Game/Scripts/ith_world_house.py"
 """
@@ -70,14 +71,28 @@ PART_MATERIALS = {
 
 # Master materials made here only if missing: name -> (default colour sRGB, base roughness, emissive)
 MASTERS = {
-    "M_ITH_Building": ("#EFE4C8", 0.6, False),
-    "M_ITH_Roof": ("#5D6571", 0.7, False),
-    "M_ITH_Glass": ("#9FC3D6", 0.08, False),
-    "M_ITH_Ground": ("#86B25C", 0.85, False),
-    "M_ITH_Sign": ("#D8473C", 0.4, True),
+    # name: (default colour sRGB, base roughness, kind)
+    "M_ITH_Building": ("#EFE4C8", 0.6, "building"),
+    "M_ITH_Roof": ("#5D6571", 0.7, "roof"),
+    "M_ITH_Glass": ("#9FC3D6", 0.08, "glass"),
+    "M_ITH_Ground": ("#86B25C", 0.85, "ground"),
+    "M_ITH_Sign": ("#D8473C", 0.4, "sign"),
 }
+# Bump when the placeholder graph changes: masters without this parameter are rebuilt in place.
+PLACEHOLDER_TAG = "Placeholder3"
+MPC_PATH = "/Game/ItsHistory/World/Materials/MPC_ITH_World"
+MPC_SCALARS = ["Night", "Snow", "Wet", "Season", "Upkeep", "EchoActive"]
+# Survivor parts never vanish (Survivor = 1 on their own instances): the thread between lives.
+SURVIVOR_PARTS = {"Plinth", "Mailbox"}
 GRIME = "#5C4F3D"
 BLEACH = "#D9D3C3"
+OLD_WOOD = "#9A9384"
+MOSS = "#6E8C48"
+DIRTY_GLASS = "#7C7F6E"
+BOARDS = "#A88B62"
+LIT_WINDOW = "#FFD58A"
+DRY_GRASS = "#C4B46C"
+SOIL = "#7A5C42"
 
 
 # ---------------------------------------------------------------------------
@@ -196,101 +211,222 @@ def _param_names(mat):
 
 def _master_ok(mat):
     vec, sca = _param_names(mat)
-    return "BaseColor" in vec and "Wear" in sca
+    return "BaseColor" in vec and "Wear" in sca and PLACEHOLDER_TAG in sca
 
 
-def _build_graph(mat, colour, rough, emissive):
-    """Placeholder master graph. Returns (base_colour_node, roughness_node, emissive_node or None)."""
+class _G:
+    """Tiny material-graph builder over MaterialEditingLibrary."""
+
+    def __init__(self, mat):
+        self.mat, self.mel, self.n = mat, unreal.MaterialEditingLibrary, 0
+
+    def node(self, cls, **props):
+        self.n += 1
+        e = self.mel.create_material_expression(self.mat, cls, -1600 + 220 * (self.n % 8), -800 + 120 * (self.n // 8))
+        for k, v in props.items():
+            e.set_editor_property(k, v)
+        return e
+
+    def link(self, src, dst, pin, out=""):
+        if isinstance(src, (int, float)):
+            src = self.const(src)
+        self.mel.connect_material_expressions(src, out, dst, pin)
+
+    def const(self, v):
+        return self.node(unreal.MaterialExpressionConstant, r=float(v))
+
+    def col(self, hexstr):
+        return self.node(unreal.MaterialExpressionConstant3Vector, constant=_color(hexstr))
+
+    def scalar(self, name, default):
+        return self.node(unreal.MaterialExpressionScalarParameter, parameter_name=name, default_value=float(default))
+
+    def vector(self, name, hexstr):
+        return self.node(unreal.MaterialExpressionVectorParameter, parameter_name=name, default_value=_color(hexstr))
+
+    def _bin(self, cls, a, b):
+        e = self.node(cls)
+        self.link(a, e, "A")
+        self.link(b, e, "B")
+        return e
+
+    def add(self, a, b): return self._bin(unreal.MaterialExpressionAdd, a, b)
+    def sub(self, a, b): return self._bin(unreal.MaterialExpressionSubtract, a, b)
+    def mul(self, a, b): return self._bin(unreal.MaterialExpressionMultiply, a, b)
+    def div(self, a, b): return self._bin(unreal.MaterialExpressionDivide, a, b)
+    def max(self, a, b): return self._bin(unreal.MaterialExpressionMax, a, b)
+    def min(self, a, b): return self._bin(unreal.MaterialExpressionMin, a, b)
+
+    def lerp(self, a, b, t):
+        e = self.node(unreal.MaterialExpressionLinearInterpolate)
+        self.link(a, e, "A")
+        self.link(b, e, "B")
+        self.link(t, e, "Alpha")
+        return e
+
+    def sat(self, x):
+        e = self.node(unreal.MaterialExpressionSaturate)
+        self.link(x, e, "")
+        return e
+
+    def ramp(self, x, lo, hi):
+        """saturate((x - lo) / (hi - lo)): a linear smoothstep stand-in."""
+        return self.sat(self.mul(self.sub(x, lo), 1.0 / (hi - lo)))
+
+    def one_minus(self, x):
+        e = self.node(unreal.MaterialExpressionOneMinus)
+        self.link(x, e, "")
+        return e
+
+    def frac(self, x):
+        e = self.node(unreal.MaterialExpressionFrac)
+        self.link(x, e, "")
+        return e
+
+    def mask(self, x, ch):
+        e = self.node(unreal.MaterialExpressionComponentMask, r=ch == "r", g=ch == "g", b=ch == "b", a=False)
+        self.link(x, e, "")
+        return e
+
+    def noise(self, pos, scale):
+        e = self.node(unreal.MaterialExpressionNoise, scale=float(scale), output_min=0.0, output_max=1.0, levels=3)
+        self.link(pos, e, "Position")
+        return e
+
+    def mpc(self, name):
+        try:
+            coll = unreal.EditorAssetLibrary.load_asset(MPC_PATH)
+            if coll is None:
+                return None
+            return self.node(unreal.MaterialExpressionCollectionParameter, collection=coll, parameter_name=name)
+        except Exception as ex:  # noqa: BLE001
+            log(f"WARNING collection parameter {name}: {ex}")
+            return None
+
+
+def ensure_mpc():
+    """MPC_ITH_World: Slice's atmosphere writes it every frame if it exists."""
+    import ith_common as C
+    if unreal.EditorAssetLibrary.does_asset_exist(MPC_PATH):
+        return
+    folder, name = MPC_PATH.rsplit("/", 1)
+    C.ensure_directory(folder)
+    mpc = C.asset_tools().create_asset(name, folder, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
+    params = []
+    for n in MPC_SCALARS:
+        p = unreal.CollectionScalarParameter()
+        p.set_editor_property("parameter_name", n)
+        p.set_editor_property("default_value", 0.0)
+        params.append(p)
+    mpc.set_editor_property("scalar_parameters", params)
+    unreal.EditorAssetLibrary.save_loaded_asset(mpc)
+    log(f"made {MPC_PATH} with {MPC_SCALARS}")
+
+
+def _build_graph(mat, colour, rough, kind):
+    """Placeholder master with a strong, staged Wear response (Docs/Materials.md, simplified).
+    Returns dict of output pins -> nodes."""
+    g = _G(mat)
+    W = g.scalar("Wear", 0.0)
+    base = g.vector("BaseColor", colour)
+    layer = g.scalar("LayerIndex", 0.0)
+    tag = g.scalar(PLACEHOLDER_TAG, 1.0)
+    height_cm = g.scalar("BuildingHeight", 820.0)
+    survivor = g.scalar("Survivor", 0.0)
+    wpos = g.node(unreal.MaterialExpressionWorldPosition)
+    apos = g.node(unreal.MaterialExpressionActorPositionWS)
+    relz = g.mask(g.sub(wpos, apos), "b")
+    hgt = g.sat(g.div(relz, height_cm))                    # 0 at the ground .. 1 at the ridge
+    big = g.noise(wpos, 0.004)                              # blotches ~ 2-3 m
+    small = g.noise(wpos, 0.03)                             # speckle ~ 30 cm
+    up = g.mask(g.node(unreal.MaterialExpressionVertexNormalWS), "b")
+    # what stays standing: everything below 'top' (in building heights)
+    #   Wear < 0.80: all; 0.95: lower half; 1.0: nothing (empty lot)
+    top = g.sub(g.sub(1.3, g.mul(g.ramp(W, 0.80, 0.95), 0.75)), g.mul(g.ramp(W, 0.95, 0.99), 0.9))
+    top = g.add(top, g.mul(g.sub(small, 0.5), 0.15))        # ragged broken edge
+    standing = g.max(g.sat(g.mul(g.sub(top, hgt), 40.0)), survivor)
+    out = {}
+    keep_params = g.mul(g.add(g.add(layer, tag), height_cm), 0.0)   # keeps them reachable (0 contribution)
+
+    if kind in ("building", "sign", "roof"):
+        c = g.lerp(base, g.col(BLEACH), g.mul(g.ramp(W, 0.05, 0.70), 0.7))         # sun-faded paint
+        if kind == "building":
+            peel = g.sat(g.mul(g.sub(g.add(big, g.mul(W, 1.4)), 1.3), 8.0))       # from ~0.4
+            c = g.lerp(c, g.col(OLD_WOOD), peel)
+        if kind == "roof":
+            c = g.lerp(c, g.mul(c, 0.55), g.sat(g.mul(g.mul(small, W), 2.0)))     # mottled tiles
+        grime = g.sat(g.add(g.mul(g.mul(W, 1.4), g.mul(g.one_minus(hgt), g.one_minus(hgt))),
+                            g.mul(g.ramp(W, 0.4, 1.0), g.mul(small, 0.6))))
+        c = g.lerp(c, g.col(GRIME), g.mul(grime, 0.85))
+        moss = g.mul(g.ramp(up, 0.3 if kind == "roof" else 0.6, 0.9), g.ramp(W, 0.35, 0.8))
+        c = g.lerp(c, g.col(MOSS), g.mul(moss, 0.85))
+        out["base"] = g.mul(c, g.one_minus(g.mul(W, 0.25)))
+        out["rough"] = g.add(g.lerp(rough, 0.95, W), keep_params)
+        if kind == "roof":
+            holes = g.sat(g.mul(g.sub(g.add(big, g.mul(W, 1.5)), 1.55), 10.0))    # from ~0.6
+            out["mask"] = g.min(g.one_minus(holes), standing)
+        else:
+            out["mask"] = standing
+        if kind == "sign":
+            out["emissive"] = g.mul(g.mul(base, g.one_minus(g.ramp(W, 0.4, 0.6))), 4.0)
+    elif kind == "glass":
+        dirty = g.lerp(base, g.col(DIRTY_GLASS), g.ramp(W, 0.15, 0.6))
+        boarded = g.mul(g.ramp(W, 0.59, 0.61), g.sat(g.mul(g.sub(0.85, big), 20.0)))   # ~85% of panes
+        planks = g.add(0.8, g.mul(g.frac(g.div(relz, 18.0)), 0.25))
+        out["base"] = g.lerp(dirty, g.mul(g.col(BOARDS), planks), boarded)
+        out["rough"] = g.add(g.lerp(rough, 0.9, g.max(boarded, g.mul(W, 0.6))), keep_params)
+        night = g.mpc("Night")
+        if night is not None:
+            lit = g.mul(g.mul(g.one_minus(boarded), g.one_minus(g.ramp(W, 0.55, 0.6))), night)
+            out["emissive"] = g.mul(g.mul(g.col(LIT_WINDOW), lit), 3.0)
+        out["mask"] = standing
+    else:  # ground
+        c = g.lerp(base, g.col(DRY_GRASS), g.ramp(W, 0.15, 0.6))
+        c = g.lerp(c, g.col(SOIL), g.mul(g.ramp(W, 0.5, 0.9), g.sat(g.mul(g.sub(big, 0.55), 4.0))))
+        out["base"] = c
+        out["rough"] = g.add(rough, keep_params)
+    return out
+
+
+def _wire_legacy(mat, out):
     mel = unreal.MaterialEditingLibrary
-    base = _expr(mat, unreal.MaterialExpressionVectorParameter, -900, -200)
-    base.set_editor_property("parameter_name", "BaseColor")
-    base.set_editor_property("default_value", _color(colour))
-    wear = _expr(mat, unreal.MaterialExpressionScalarParameter, -900, 100)
-    wear.set_editor_property("parameter_name", "Wear")
-    wear.set_editor_property("default_value", 0.0)
-    layer = _expr(mat, unreal.MaterialExpressionScalarParameter, -900, 300)
-    layer.set_editor_property("parameter_name", "LayerIndex")
-    layer.set_editor_property("default_value", 0.0)
-    bleach = _expr(mat, unreal.MaterialExpressionConstant3Vector, -900, -50)
-    bleach.set_editor_property("constant", _color(BLEACH))
-    grime = _expr(mat, unreal.MaterialExpressionConstant3Vector, -600, 250)
-    grime.set_editor_property("constant", _color(GRIME))
-    vc = _expr(mat, unreal.MaterialExpressionVertexColor, -900, 450)
-    # paint fades toward bleach: lerp(BaseColor, bleach, Wear * 0.5)
-    half = _expr(mat, unreal.MaterialExpressionMultiply, -600, 50)
-    half.set_editor_property("const_b", 0.5)
-    mel.connect_material_expressions(wear, "", half, "A")
-    fade = _expr(mat, unreal.MaterialExpressionLinearInterpolate, -400, -150)
-    mel.connect_material_expressions(base, "", fade, "A")
-    mel.connect_material_expressions(bleach, "", fade, "B")
-    mel.connect_material_expressions(half, "", fade, "Alpha")
-    # grime rises from the ground: alpha = Wear * (1 - height)  (height = vertex colour G)
-    inv = _expr(mat, unreal.MaterialExpressionOneMinus, -600, 450)
-    mel.connect_material_expressions(vc, "G", inv, "")
-    galpha = _expr(mat, unreal.MaterialExpressionMultiply, -400, 350)
-    mel.connect_material_expressions(wear, "", galpha, "A")
-    mel.connect_material_expressions(inv, "", galpha, "B")
-    dirty = _expr(mat, unreal.MaterialExpressionLinearInterpolate, -200, -50)
-    mel.connect_material_expressions(fade, "", dirty, "A")
-    mel.connect_material_expressions(grime, "", dirty, "B")
-    mel.connect_material_expressions(galpha, "", dirty, "Alpha")
-    # roughness rises with wear; LayerIndex * 0 is added so the parameter is
-    # reachable (unreachable parameters are dropped from the instance list)
-    r = _expr(mat, unreal.MaterialExpressionLinearInterpolate, -400, 200)
-    r.set_editor_property("const_a", rough)
-    r.set_editor_property("const_b", 0.95)
-    mel.connect_material_expressions(wear, "", r, "Alpha")
-    zero = _expr(mat, unreal.MaterialExpressionMultiply, -600, 320)
-    zero.set_editor_property("const_b", 0.0)
-    mel.connect_material_expressions(layer, "", zero, "A")
-    rough_out = _expr(mat, unreal.MaterialExpressionAdd, -200, 250)
-    mel.connect_material_expressions(r, "", rough_out, "A")
-    mel.connect_material_expressions(zero, "", rough_out, "B")
-    em_out = None
-    if emissive:
-        dim = _expr(mat, unreal.MaterialExpressionOneMinus, -400, 550)
-        mel.connect_material_expressions(wear, "", dim, "")
-        em = _expr(mat, unreal.MaterialExpressionMultiply, -200, 500)
-        mel.connect_material_expressions(base, "", em, "A")
-        mel.connect_material_expressions(dim, "", em, "B")
-        em_out = _expr(mat, unreal.MaterialExpressionMultiply, -50, 500)
-        em_out.set_editor_property("const_b", 4.0)
-        mel.connect_material_expressions(em, "", em_out, "A")
-    return dirty, rough_out, em_out
-
-
-def _wire_legacy(mat, nodes):
-    mel = unreal.MaterialEditingLibrary
-    col, rough, em = nodes
-    ok = [mel.connect_material_property(col, "", unreal.MaterialProperty.MP_BASE_COLOR),
-          mel.connect_material_property(rough, "", unreal.MaterialProperty.MP_ROUGHNESS)]
-    if em is not None:
-        ok.append(mel.connect_material_property(em, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR))
+    MP = unreal.MaterialProperty
+    ok = [mel.connect_material_property(out["base"], "", MP.MP_BASE_COLOR),
+          mel.connect_material_property(out["rough"], "", MP.MP_ROUGHNESS)]
+    if "emissive" in out:
+        ok.append(mel.connect_material_property(out["emissive"], "", MP.MP_EMISSIVE_COLOR))
+    if "mask" in out:
+        ok.append(mel.connect_material_property(out["mask"], "", MP.MP_OPACITY_MASK))
     return ok
 
 
-def _wire_substrate(mat, nodes):
+def _wire_substrate(mat, out):
     """Substrate projects read the Front Material pin, not the legacy pins."""
     mel = unreal.MaterialEditingLibrary
-    col, rough, em = nodes
-    slab = _expr(mat, unreal.MaterialExpressionSubstrateSlabBSDF, 100, 0)
-    ok = [mel.connect_material_expressions(col, "", slab, "Diffuse Albedo"),
-          mel.connect_material_expressions(rough, "", slab, "Roughness")]
-    if em is not None:
-        ok.append(mel.connect_material_expressions(em, "", slab, "Emissive Color"))
+    slab = mel.create_material_expression(mat, unreal.MaterialExpressionSubstrateSlabBSDF, 200, 0)
+    ok = [mel.connect_material_expressions(out["base"], "", slab, "Diffuse Albedo"),
+          mel.connect_material_expressions(out["rough"], "", slab, "Roughness")]
+    if "emissive" in out:
+        ok.append(mel.connect_material_expressions(out["emissive"], "", slab, "Emissive Color"))
     ok.append(mel.connect_material_property(slab, "", unreal.MaterialProperty.MP_FRONT_MATERIAL))
+    if "mask" in out:
+        ok.append(mel.connect_material_property(out["mask"], "", unreal.MaterialProperty.MP_OPACITY_MASK))
     return ok
 
 
-def make_master(name, colour, rough, emissive):
+def make_master(name, colour, rough, kind):
     import ith_common as C
     path = C.master_path(name)
     existing = C.load_asset_or_none(path)
     if existing is not None:
         if _master_ok(existing):
-            log(f"{name} exists with BaseColor and Wear, kept")
+            log(f"{name} is current ({PLACEHOLDER_TAG}), kept")
             return
-        log(f"{name} exists but exposes {_param_names(existing)}: rebuilding its graph in place")
+        vec, sca = _param_names(existing)
+        if "BaseColor" in vec and PLACEHOLDER_TAG not in sca and not any(n.startswith("Placeholder") for n in sca):
+            log(f"{name} looks hand-authored (no Placeholder tag): kept")
+            return
+        log(f"{name}: older placeholder, rebuilding its graph in place")
     C.ensure_directory(C.MASTERS_PATH)
     mel = unreal.MaterialEditingLibrary
     if existing is not None:
@@ -298,18 +434,45 @@ def make_master(name, colour, rough, emissive):
         mel.delete_all_material_expressions(mat)
     else:
         mat = C.asset_tools().create_asset(name, C.MASTERS_PATH, unreal.Material, unreal.MaterialFactoryNew())
-    nodes = _build_graph(mat, colour, rough, emissive)
-    wired = _wire_legacy(mat, nodes)
+    if kind != "ground":
+        mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+        mat.set_editor_property("two_sided", True)   # see inside once walls break
+    out = _build_graph(mat, colour, rough, kind)
+    wired = _wire_legacy(mat, out)
     mel.recompile_material(mat)
     log(f"{name}: legacy pins connected {wired}, params {_param_names(mat)}")
     if not _master_ok(mat) and hasattr(unreal, "MaterialExpressionSubstrateSlabBSDF"):
-        wired = _wire_substrate(mat, nodes)
+        wired = _wire_substrate(mat, out)
         mel.recompile_material(mat)
         log(f"{name}: Substrate slab connected {wired}, params {_param_names(mat)}")
     if not _master_ok(mat):
         log(f"WARNING {name}: BaseColor/Wear still not exposed; instances will keep default colours")
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
-    log(f"made placeholder master {name}")
+    log(f"made placeholder master {name} ({kind})")
+
+
+def make_survivor_instances():
+    """MI_ITH_Survivor_<parent> children with Survivor = 1 for parts that never vanish."""
+    import ith_common as C
+    mel = unreal.MaterialEditingLibrary
+    made = {}
+    parents = {part_material(p, slot) for p in SURVIVOR_PARTS for slot in ("Wall", "Trim", "Metal")}
+    for parent_name in sorted(parents):
+        parent = C.load_asset_or_none(C.asset_path(C.MATERIALS_PATH, parent_name))
+        if parent is None:
+            continue
+        name = parent_name.replace("MI_ITH_", "MI_ITH_Survivor_")
+        mi = C.load_asset_or_none(C.asset_path(C.MATERIALS_PATH, name))
+        if mi is None:
+            mi = C.asset_tools().create_asset(name, C.MATERIALS_PATH, unreal.MaterialInstanceConstant,
+                                              unreal.MaterialInstanceConstantFactoryNew())
+        mel.set_material_instance_parent(mi, parent)
+        mel.set_material_instance_scalar_parameter_value(mi, "Survivor", 1.0)
+        mel.update_material_instance(mi)
+        unreal.EditorAssetLibrary.save_loaded_asset(mi)
+        made[parent_name] = name
+    log(f"survivor instances: {sorted(made.values())}")
+    return made
 
 
 def _slot_names(sm):
@@ -367,6 +530,8 @@ def build_house_bp():
         overrides = []
         for slot in _slot_names(sm):
             name = part_material(part, slot.split("_")[0])
+            if part.split("_")[0] in SURVIVOR_PARTS:
+                name = name.replace("MI_ITH_", "MI_ITH_Survivor_")
             if name not in mis:
                 mis[name] = C.load_asset_or_none(C.asset_path(C.MATERIALS_PATH, name))
             overrides.append(mis[name])
@@ -393,11 +558,13 @@ def build_house_bp():
 def main():
     ensure_numpy()
     generate_meshes()
-    for name, (colour, rough, em) in MASTERS.items():
-        make_master(name, colour, rough, em)
+    ensure_mpc()
+    for name, (colour, rough, kind) in MASTERS.items():
+        make_master(name, colour, rough, kind)
     import ith_make_materials
     import ith_import_kit
     ith_make_materials.make_materials()
+    make_survivor_instances()
     ith_import_kit.import_kit()
     cls = build_house_bp()
     print(f"ITH_WORLD_HOUSE_CLASS={cls}")
