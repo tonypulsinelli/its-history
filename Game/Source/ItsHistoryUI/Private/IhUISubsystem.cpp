@@ -591,6 +591,8 @@ void UIhUISubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 		}
 		EnsureLayout();
 		RefreshAll();
+		// Also here, so a preview (ih.cine.preview) before the first death honours it.
+		PushReduceMotionToCinematics();
 		break;
 
 	case EIHPhase::Dying:

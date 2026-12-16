@@ -40,6 +40,9 @@ TEST_CASE(ui_skip_counter_and_titles) {
   lift.beat = SkipBeat::Lift;
   v = buildSkipOverlay(lift, {}, "");
   CHECK(!v.showCounter && v.canSkip);
+  // The pre-roll, while the sim still resolves the gap: nothing to skip to yet.
+  lift.planned = false;
+  CHECK(!buildSkipOverlay(lift, {}, "").canSkip);
 
   // The title: "N years later" over the counter.
   SkipFrameIn title = yearsFrame(74, 1300);

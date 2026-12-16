@@ -24,6 +24,7 @@ struct SkipFrameIn {
   int headlineFact = -1;   // fact id of the card on screen, or -1
   float headlineAlpha = 0.0f;
   bool titleVisible = false;
+  bool planned = true; // Cinematics has planned the sequence (Skip does nothing before)
 };
 
 // One headline the UI allows on screen (already past the UI's own filters).

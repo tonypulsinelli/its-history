@@ -68,7 +68,7 @@ SkipOverlayVM buildSkipOverlay(const SkipFrameIn& frame, const std::vector<SkipH
   }
 
   // Skip jumps to the descent (or the epilogue): offered until then. A loop is short.
-  vm.canSkip = !loop && (frame.beat == SkipBeat::Lift || frame.beat == SkipBeat::Years || frame.beat == SkipBeat::Title);
+  vm.canSkip = frame.planned && !loop && (frame.beat == SkipBeat::Lift || frame.beat == SkipBeat::Years || frame.beat == SkipBeat::Title);
   return vm;
 }
 

@@ -859,7 +859,7 @@ from `GetFrame()`. `Libs/UI` `SkipOverlay` decides them (tests `ui_skip_*`):
 | "Year 68" and "1,204 people" on a dark plate, bottom centre | the Years and Title beats (never in a loop) | `YearShown`, `PopulationShown` |
 | One headline clipping, lower left, faded by Cinematics | the Years beat, and only a fact the UI allows | `HeadlineFact`, `HeadlineAlpha` |
 | "34 years later", the loop's name, or "Nobody left to be born as" | while `bTitleVisible` | `Kind`, `GapYears` |
-| Skip (Enter, Esc or the button) | Lift, Years, Title of a gap or run end; never a loop | calls `SkipAhead()` |
+| Skip (the focused button, so Enter; or Esc / gamepad B) | Lift, Years, Title of a gap or run end, once Cinematics has a plan (`Duration > 0`); never a loop | calls `SkipAhead()` |
 
 Cinematics picks its cards from the sim's raw headline list, so the UI
 matches by fact id against `FIhTimeSkipVM::AllowedHeadlines` (every headline
@@ -870,11 +870,13 @@ doesn't show.
 The birth choice still takes the card (the lift holds while the sim waits),
 with the "What happened" list hidden so the years stay a surprise. Once a
 cinematic has played, the card never comes back for that skip: the screen
-stays clear until the rebirth card. With no cinematic (no Cinematics module,
+stays clear until the rebirth card (Cinematics holds its last frame; Enter and
+Esc do nothing then). At a birth choice Esc is "Leave it to fate"; on the card
+it is Continue. With no cinematic (no Cinematics module,
 headless runs, `ih.ui.open timeskip`) the card works as before.
 
 Reduce motion goes to Cinematics with `SetReduceMotion` when the setting
-changes and at the start of every death, so the next skip cuts under a dip to
+changes, at the start of every life and of every death, so the next skip cuts under a dip to
 black instead of orbiting. The Settings hint now says so.
 
 To see it on the PC: `ih.ui.open timeskip` then `ih.cine.preview 34` (or

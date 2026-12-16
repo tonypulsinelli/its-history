@@ -1400,6 +1400,9 @@ UIhTimeSkipScreen::UIhTimeSkipScreen(const FObjectInitializer& ObjectInitializer
 	: Super(ObjectInitializer)
 {
 	bPausesGame = false; // the TimeSkip beat runs on the sim's own timer
+	// Esc / gamepad B: skip ahead under the cinematic, "Leave it to fate" at a
+	// birth choice, Continue on the card (NativeOnHandleBackAction).
+	bIsBackHandler = true;
 }
 
 void UIhTimeSkipScreen::NativeOnInitialized()
@@ -1424,11 +1427,14 @@ void UIhTimeSkipScreen::NativeOnInitialized()
 void UIhTimeSkipScreen::NativeOnActivated()
 {
 	Super::NativeOnActivated();
-	// A new time-skip: decide again whether a cinematic plays under it.
-	bSawCinematic = false;
+	// A new time-skip (or back on top mid-skip): decide from Cinematics at once,
+	// so neither the card nor the overlay shows for a wrong frame.
+	const UIHCinematicsSubsystem* Cine = GetCinematics();
+	bSawCinematic = Cine && Cine->IsPlaying();
 	bCanSkip = false;
-	bCinematicMode = true; // force SetCinematicMode to apply the card look
-	SetCinematicMode(false);
+	const bool bOn = bSawCinematic && !bChoiceOpen;
+	bCinematicMode = !bOn; // force SetCinematicMode to apply the look
+	SetCinematicMode(bOn);
 }
 
 UIHCinematicsSubsystem* UIhTimeSkipScreen::GetCinematics() const
@@ -1469,11 +1475,19 @@ void UIhTimeSkipScreen::SetCinematicMode(bool bOn)
 		ShowIf(CineCounterPlate, false);
 		ShowIf(CineHeadlineCard, false);
 		ShowIf(CineTitlePlate, false);
+		// Skip shows (and takes focus) only when the frame offers it.
+		bCanSkip = false;
+		ShowIf(SkipButton, false, ESlateVisibility::Visible);
 		if (SkipButton)
 		{
 			SetDefaultFocus(SkipButton);
-			SkipButton->SetFocus();
 		}
+	}
+	else if (bChoiceOpen && ChoiceButtons.Num() > 0 && ChoiceButtons[0].IsValid())
+	{
+		// The birth choice arrived under the cinematic: its cards take focus now they show.
+		SetDefaultFocus(ChoiceButtons[0].Get());
+		ChoiceButtons[0]->SetFocus();
 	}
 	else if (ContinueButton)
 	{
@@ -1495,6 +1509,7 @@ void UIhTimeSkipScreen::ApplyCinematicFrame(const FIHSkipFrame& Frame)
 	In.headlineFact = Frame.HeadlineFact;
 	In.headlineAlpha = Frame.HeadlineAlpha;
 	In.titleVisible = Frame.bTitleVisible;
+	In.planned = Frame.Duration > 0.f; // SkipAhead does nothing until the plan exists
 	std::vector<ih::ui::SkipHeadline> Allowed;
 	for (const FIhHeadlineVM& H : ShownSkip.AllowedHeadlines)
 	{
@@ -1532,6 +1547,10 @@ void UIhTimeSkipScreen::ApplyCinematicFrame(const FIHSkipFrame& Frame)
 	{
 		bCanSkip = V.canSkip;
 		ShowIf(SkipButton, V.canSkip, ESlateVisibility::Visible);
+		if (V.canSkip && SkipButton)
+		{
+			SkipButton->SetFocus(); // so Enter presses it
+		}
 	}
 }
 
