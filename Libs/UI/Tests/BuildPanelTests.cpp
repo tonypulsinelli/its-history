@@ -167,7 +167,7 @@ TEST_CASE(ui_build_availability_greys_teen_and_child_entries) {
   poor.wealth = 100;
   const BuyEntryVM* pool = entryFor(buildBuyCatalog(data().cat, data().rules, plan, poor), "pool_small");
   CHECK(pool && !pool->available && pool->refusal == ihb::Refusal::CantAfford);
-  CHECK(pool && pool->reason.find("$270") != std::string::npos);
+  CHECK_MSG(pool && pool->reason.find("$270") != std::string::npos, pool ? pool->reason : std::string("no pool"));
 }
 
 TEST_CASE(ui_build_cost_tags_and_permit_fees_match_check) {
