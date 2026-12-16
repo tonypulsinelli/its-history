@@ -2602,7 +2602,7 @@
       "weight": 2.5,
       "cooldownYears": 12,
       "location": "any",
-      "text": "{first} realises it's been a year since talking to {other_first} properly. Maybe two. The kind of math you stop doing.",
+      "text": "{first} realizes it's been a year since talking to {other_first} properly. Maybe two. The kind of math you stop doing.",
       "choices": [
         {
           "id": "adult_old_friend_drift_call",
@@ -2640,7 +2640,7 @@
       "status": "proposal",
       "trigger": { "when": ["culture.prosperity <= 0.6"] },
       "weight": 2.0,
-      "cooldownYears": 12,
+      "cooldownYears": 20,
       "location": "town_hall",
       "text": "Another window on Main Street has brown paper over it. The sign underneath still says GRAND OPENING.",
       "choices": [
@@ -2937,7 +2937,7 @@
           "id": "adult_jury_duty_excuse",
           "label": "Get out of it",
           "effects": {},
-          "resultText": "You tell the clerk you're biased against flamingos. It works. It is also, you realise, true."
+          "resultText": "You tell the clerk you're biased against flamingos. It works. It is also, you realize, true."
         },
         {
           "id": "adult_jury_duty_foreman",

@@ -2,7 +2,7 @@
   "schema": "its-history/narrative/npc_lines@1",
   "credit": "Apoth/TP",
   "status": "proposal",
-  "notes": "Small spoken-line banks for townsfolk (NPCs, never the player) to say aloud to each other: condolences after a death, congratulations after a wedding, passing greetings, and goodbyes, each with a reply bank. Read by Libs/NPC; every variant is picked with the NPC lib's seeded rng (never rand()), so replays stay identical. Bands are the speaker's feeling toward the listener, from loved to hated: loved ~ affinity >= 0.7 (interactions.json close/partner), liked ~ friend (>= 0.45), neutral ~ acquaintance/stranger, disliked ~ mildly negative, hated ~ enemy (<= -0.4); the exact cut points belong to the NPC lib's tuning. Tokens are from SCHEMA.md only and every bank's notes say what each means there: {other_first} is always the person being spoken to; in condolence banks {name}/{first} and pronouns are the deceased; in wedding banks {name}/{first} are the listener's (or replier's) new spouse. {cause} is never used, so condolences are safe for deaths by suicide. No {job} anywhere. No numeric years. Every reply is chosen independently of the line it answers, so reply lines are written to fit any line of the matching bank (never a reply to one particular line). For a dead child (under 16), condolence banks use byBandChild. Funeral banks (condolence, condolenceReply, remember) are spoken at the graveside on the day.",
+  "notes": "Small spoken-line banks for townsfolk (NPCs, never the player) to say aloud to each other: condolences after a death, congratulations after a wedding, passing greetings, and goodbyes, each with a reply bank. Read by Libs/NPC; every variant is picked with the NPC lib's seeded rng (never rand()), so replays stay identical. Bands are the speaker's feeling toward the listener, from loved to hated: loved ~ affinity >= 0.7 (interactions.json close/partner), liked ~ friend (>= 0.45), neutral ~ acquaintance/stranger, disliked ~ mildly negative, hated ~ enemy (<= -0.4); the exact cut points belong to the NPC lib's tuning. Tokens are from SCHEMA.md only and every bank's notes say what each means there: {other_first} is always the person being spoken to; in condolence banks {name}/{first} and pronouns are the deceased; in wedding banks {name}/{first} are the listener's (or replier's) new spouse. {cause} is never used, so condolences are safe for deaths by suicide. No {job} anywhere. No numeric years. Every reply is chosen independently of the line it answers, so reply lines are written to fit any line of the matching bank (never a reply to one particular line). For a dead child (under 16), condolence banks use byBandChild. Funeral banks (condolence, condolenceReply, remember) are spoken at the graveside on the day. Bands are toward the listener everywhere except `remember`, whose band is toward the deceased.",
   "banks": {
     "condolence": {
       "notes": "Said by a townsperson to someone who has just lost a person. Band = the speaker's feeling toward the listener. Tokens: {other_first} = the listener (the bereaved); {name} = the deceased's full name; {first} = the deceased's first name; {he_she}/{him_her}/{his_her}/{He_She} = the deceased's pronouns. {cause} is deliberately never used, so these lines are safe for every DeathKind including suicide. Use byBandChild instead of byBand when the deceased was under 16: those lines are age-neutral and never mention work, the Courier, fixing things, or who the deceased was as a grown-up. Hated-band child lines drop the feud. All lines are said at the graveside on the funeral day (NPC life plays them there), so none assume the service is still to come.",
@@ -18,7 +18,7 @@
       "byBand": {
         "loved": [
           "Oh, {other_first}. Come here. You don't have to say anything.",
-          "I brought a casserole. It's bad. Eat it anyway, I'm staying till you do.",
+          "There's a casserole on your porch. It's bad. I'm staying at the house tonight till you eat it.",
           "{first} would hate all this fuss. So let's fuss. {He_She} can't stop us now.",
           "I keep turning to tell {first} something. I can't imagine what it's like for you.",
           "Call me at three in the morning. I mean it. I'll pick up on the first ring.",
@@ -104,10 +104,10 @@
       ],
       "byBand": {
         "loved": [
-          "Don't let go yet. Just a minute more.",
+          "Just a minute more. Stay.",
           "Stay a while. You don't have to talk. Just stay.",
-          "{first} always said you'd be the one to show up first. {He_She} was right.",
-          "I keep setting out two cups. Stay and drink the other one.",
+          "{first} always said you'd be the one standing next to me. {He_She} was right.",
+          "I keep turning to tell {him_her} things. Stand here with me a minute.",
           "Stand with me till they're done. Then we'll go.",
           "Thank you, {other_first}. I don't know what I'd do without you. Don't test it."
         ],
@@ -124,8 +124,8 @@
           "Thanks for coming out.",
           "That's kind of you to say.",
           "Appreciate it. One day at a time, I guess.",
-          "Thanks. I'll tell the family you asked.",
-          "Thank you. {first} would've liked that you stopped."
+          "Thanks. I'll tell the others you came.",
+          "Thank you. {first} would've liked that you came."
         ],
         "disliked": [
           "Thanks. I'll take it.",
@@ -138,15 +138,15 @@
         "hated": [
           "Thank you. You can go now.",
           "Thanks for coming. I didn't think you would.",
-          "Say it to the stone, {other_first}. Not to me.",
+          "Say it to the grave, {other_first}. Not to me.",
           "Don't. Not today.",
-          "If you're here to make sure, {he_she}'s gone. You can leave.",
+          "Not today, {other_first}. Not here.",
           "Bluffside's got a fine view. You're welcome to it. From a distance."
         ]
       },
       "byBandChild": {
         "loved": [
-          "Don't let go yet.",
+          "Just stay a minute.",
           "Stay. Please.",
           "Thank you. I can't. Just stay.",
           "I know. I know."
@@ -471,7 +471,7 @@
       }
     },
     "remember": {
-      "notes": "A graveside memory: a mourner says one thing about the deceased, to the crowd or to {other_first} (a family member standing nearby). Band = the speaker's feeling toward the DECEASED. Tokens: {other_first} = the listener; {name}/{first} = the deceased; {he_she}/{him_her}/{his_her}/{He_She} = the deceased's pronouns. Never {cause}, never how they died, so safe for every DeathKind including suicide. Use byBandChild when the deceased was under 16 (no jobs, habits or grown-up history).",
+      "notes": "A graveside memory: a mourner says one thing about the deceased, to the crowd or to {other_first} (a family member standing nearby). Band = the speaker's feeling toward the DECEASED. Tokens: {other_first} = the listener; {name}/{first} = the deceased; {he_she}/{him_her}/{his_her}/{He_She} = the deceased's pronouns. Never {cause}, never how they died, so safe for every DeathKind including suicide. Use byBandChild when the deceased was under 16 (no jobs, habits or grown-up history). byBandChild lines also fit a baby: none assume the child could walk or talk.",
       "tokens": [
         "other_first",
         "name",
@@ -483,7 +483,7 @@
       ],
       "byBand": {
         "loved": [
-          "{first} never once let me pay at Lucky's. I've got about forty years of coffee to pay back now.",
+          "{first} never once let me pay at Lucky's. I've got a lifetime of coffee to pay back now.",
           "{He_She} could fix anything with a butter knife and a bad word. I'll miss both.",
           "Every birthday, a card. Every one. I don't know how {he_she} kept track. I'll start keeping track for {him_her}.",
           "I called {first} the night my dad died. {He_She} drove over in slippers. Didn't say a thing. Just stayed.",
@@ -519,7 +519,7 @@
           "Everybody's saying such nice things. I'll just stand here.",
           "{first} and I had a long argument. I suppose I win it now. Doesn't feel like much.",
           "I won't speak ill of the dead. I won't speak at all, then.",
-          "Some people came to mourn. Some of us came to make sure. Mostly I came to mourn.",
+          "I came. I'm still working out why.",
           "Whatever was between us is in the ground now. Let it stay there."
         ]
       },
@@ -527,18 +527,18 @@
         "loved": [
           "{first} had the loudest laugh on the street. I keep listening for it.",
           "{He_She} gave me a drawing once. It's on my fridge. It's staying there.",
-          "Every time I came over, {first} ran to the door. Every time.",
+          "I held {him_her} once. I'm glad I did. I'll always be glad I did.",
           "I don't know what to say. I just wanted to say {his_her} name out loud."
         ],
         "liked": [
           "{first} waved at every car that went by. Every single one.",
-          "{He_She} was always out on that front step with a juice box, supervising the street.",
+          "Such a short time. It still counted. It all counted.",
           "Such a bright little thing. I'm so sorry.",
-          "I used to hear {him_her} singing through the fence. Off-key and proud of it."
+          "I'm so sorry. The whole street feels it."
         ],
         "neutral": [
           "So young. I'm so sorry.",
-          "I only saw {him_her} at the bus stop. Always had a smile.",
+          "I didn't know the family well. I'm so sorry all the same.",
           "It isn't right. That's all there is to say.",
           "I'm sorry. Nobody should be standing here for this."
         ],
