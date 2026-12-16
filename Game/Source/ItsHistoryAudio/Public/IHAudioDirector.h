@@ -19,6 +19,7 @@ class UIHAudioSet;
 class UIHSimSubsystem;
 class UIHCinematicsSubsystem;
 class AIHLightingAtmosphere;
+class USoundAttenuation;
 
 /**
  * Plays the looping beds of the game and footsteps:
@@ -33,6 +34,9 @@ class AIHLightingAtmosphere;
  *  - weather from the Lighting studio's AIHLightingAtmosphere light state: rain
  *    (light/heavy), wind, drips after rain, snow hush, the street quieting in bad
  *    weather, and thunder after each lightning flash, delayed by its distance.
+ *  - traffic: the nearest vehicles from UIHVehiclesSubsystem::GetAudibleVehicles,
+ *    each with idle/drive engine loops, a wear rattle, horns, bus brakes and doors,
+ *    spatialised in 3D (IHAudioDirectorVehicles.cpp).
  * One-shot events (Fact.*, Verb.*, Phase.*, ...) stay with UIHSimSubsystem.
  * The mix rules are Libs/Audio Director.h (tested there); this class applies them.
  */
@@ -100,6 +104,9 @@ private:
 	void BindCinematics(UWorld* World);
 	void PlayOneShot(FName Event, float Pitch = 1.f, float Volume = 1.f);
 	void UpdateWeather(float DeltaTime, iha::WeatherInput& Out);
+	void UpdateVehicles(float DeltaTime, bool bStreet);
+	void StopVehicles();
+	USoundAttenuation* GetVehicleAttenuation();
 	void FadeOutYears(float Seconds);
 	UIHCinematicsSubsystem* GetCinematics() const;
 
@@ -135,6 +142,26 @@ private:
 	TArray<FPendingThunder> PendingThunder;
 	TWeakObjectPtr<AIHLightingAtmosphere> Atmo;
 	float AtmoRetry = 0.f;
+
+	// Traffic: one voice per audible vehicle id (engine idle, drive, rattle).
+	struct FVehicleVoice
+	{
+		FName Family;
+		TWeakObjectPtr<UAudioComponent> Idle, Drive, Rattle;
+		float Gain = 0.f;      // fades in on first hearing, out when it leaves
+		float Idle01 = 0.f, Drive01 = 0.f, Rattle01 = 0.f, Pitch = 1.f; // last mix
+		FVector Location = FVector::ZeroVector;
+		int32 Horns = 0;
+		uint8 Mode = 0;
+		bool bBraking = false;
+		bool bSeen = false;
+	};
+	TMap<int32, FVehicleVoice> Vehicles;
+	// Components above, kept alive for the garbage collector.
+	UPROPERTY()
+	TArray<TObjectPtr<UAudioComponent>> VehicleComponents;
+	UPROPERTY()
+	TObjectPtr<USoundAttenuation> VehicleAttenuation;
 
 	TWeakObjectPtr<UIHCinematicsSubsystem> Cine;
 	TWeakObjectPtr<UWorld> BedWorld;
