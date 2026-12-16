@@ -320,6 +320,18 @@ bool UIhGameplayBridge::OpenDareConfirm(FName DareId)
 
 void UIhGameplayBridge::OpenRiskConfirm(const FIHVerbOption& Verb)
 {
+	// One risk card at a time (the wheel stays up behind it, and Enter could pick the wedge again).
+	if (bShowing && Current.Action == EAction::RiskVerb)
+	{
+		return;
+	}
+	for (const FPending& Q : Queue)
+	{
+		if (Q.Action == EAction::RiskVerb)
+		{
+			return;
+		}
+	}
 	ih::ui::DareInput In;
 	In.label = IhGameplayBridgeImpl::S(Verb.Label);
 	// Any TakeRisk can kill: the sim rolls it. The card always says so.

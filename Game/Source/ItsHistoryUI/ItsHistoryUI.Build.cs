@@ -99,10 +99,26 @@ public class ItsHistoryUI : ModuleRules
 		PrivateDependencyModuleNames.Add("ItsHistoryGameplay");
 		// The wheel's "Take a risk" confirm shows the sim's chance and cooldown once
 		// Gameplay publishes them (asked 16 Dec); switched on when the signatures appear.
-		string GplApi = File.Exists(Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplaySubsystem.h"))
-			? File.ReadAllText(Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplaySubsystem.h")) : "";
-		PrivateDefinitions.Add("IH_UI_GPL_RISK_CHANCE=" + (GplApi.Contains("GetRiskChance(float") ? "1" : "0"));
-		PrivateDefinitions.Add("IH_UI_GPL_RISK_COOLDOWN=" + (GplApi.Contains("GetRiskCooldownSeasons(") ? "1" : "0"));
+		string GplHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplaySubsystem.h");
+		string GplApi = File.Exists(GplHeader) ? File.ReadAllText(GplHeader) : "";
+		// Re-run these rules when Gameplay's header changes.
+		ExternalDependencies.Add(GplHeader);
+		PrivateDefinitions.Add("IH_UI_GPL_RISK_CHANCE=" + (HasDeclaration(GplApi, "float GetRiskChance(float") ? "1" : "0"));
+		PrivateDefinitions.Add("IH_UI_GPL_RISK_COOLDOWN=" + (HasDeclaration(GplApi, "int32 GetRiskCooldownSeasons(") ? "1" : "0"));
+	}
+
+	// A declaration on a line that is not a comment.
+	static bool HasDeclaration(string Header, string Signature)
+	{
+		foreach (string Line in Header.Split('\n'))
+		{
+			string T = Line.Trim();
+			if (!T.StartsWith("//") && T.Contains(Signature))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether this module compiles its own copy of Libs/Build. Environment

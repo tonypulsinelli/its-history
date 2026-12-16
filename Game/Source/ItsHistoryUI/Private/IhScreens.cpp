@@ -865,7 +865,8 @@ void UIhWheelScreen::HandleWedgeChosen(int32 WedgeIndex, FName WedgeId)
 		return;
 	}
 	// Performed only through AIHPlayerController::ChooseVerb; it clears the
-	// focus, which closes this screen.
+	// focus, which closes this screen. "Take a risk" asks first (the dare
+	// confirm), so for it this event means the card opened, not the act.
 	if (UI->ChooseVerb(Verb.Option))
 	{
 		OnVerbChosen(Verb.Option);

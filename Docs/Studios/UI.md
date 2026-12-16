@@ -724,5 +724,5 @@ The clock: Gameplay's director pauses for its own moments (`BeginMoment`). For t
 
 Console: `ih.ui.open card` stages a stance card.
 
-The wheel's **Take a risk** verb (`EIHVerb::TakeRisk`, including Gameplay's Reckless dares offered as verbs) opens the same dare confirm before anything happens (UI-12). The card always says "This could kill you." The sim's own chance and cooldown are added once Gameplay publishes `GetRiskChance(float Danger)` and `GetRiskCooldownSeasons()`: Build.cs switches `IH_UI_GPL_RISK_CHANCE` / `IH_UI_GPL_RISK_COOLDOWN` on when those signatures appear. "Do it" goes to `UIhUISubsystem::PerformConfirmedVerb` (the player controller walks there, the sim rolls).
+The wheel's **Take a risk** verb (`EIHVerb::TakeRisk`) opens the same dare confirm before anything happens (UI-12). The card always says "This could kill you." The sim's own chance and cooldown are added once Gameplay publishes `GetRiskChance(float Danger)` and `GetRiskCooldownSeasons()`: Build.cs switches `IH_UI_GPL_RISK_CHANCE` / `IH_UI_GPL_RISK_COOLDOWN` on when those declarations appear (the header is an external dependency of the module rules). Only one risk card is up or queued at a time. "Do it" goes to `UIhUISubsystem::PerformConfirmedVerb` (the player controller walks there, the sim rolls).
 
