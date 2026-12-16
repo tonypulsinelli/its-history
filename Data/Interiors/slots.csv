@@ -7,6 +7,10 @@
 # yaw: the way the prop's front faces, degrees: 0 = +X, 90 = +Y, 180 = -X, 270 = -Y.
 # A prop's w runs across its front, d along the way it faces.
 # needs: '-' = always; tags joined by '+' must all hold; 'a|b' = either; '!' = must not hold.
+# Workplaces (INT-04): Unreal puts job_<workplace> in House::extraTags (see Interiors.md), so the
+# storefront's shop floor dresses as the Corner Store by default (!job_clinic+!job_newspaper), or as
+# a clinic (job_clinic) or a newspaper office (job_newspaper+!job_clinic): never two at once.
+# 'vacant' there means the workplace is closed; a school's chairs go up on the desks.
 house,room,slot,group,x,y,z,yaw,needs,label
 house_a,living,liv_fireplace,fireplace,262,130,0,180,-,Fireplace on the east wall
 house_a,living,liv_over_mantel,picture_large,277,130,150,180,-,Over the mantel
@@ -81,3 +85,365 @@ house_a,bed_back,bb_boxes,boxes,-40,330,0,180,!baby,Boxes in the corner
 house_a,bed_back,bb_curtain_n,curtains,-150,374,0,270,-,Back window
 house_a,bed_back,bb_curtain_w,curtains,-274,250,0,0,-,Side window
 house_a,bed_back,bb_light,ceiling_light,-140,240,280,0,-,Ceiling light
+storefront,shop,sh_counter,shop_counter,420,-40,0,180,-,Counter by the door
+storefront,shop,sh_register,register,420,-90,100,180,-,On the counter
+storefront,shop,sh_back,back_shelf,562,-40,0,180,-,Shelves behind the counter
+storefront,shop,sh_stool,counter_stool,500,20,0,180,-,Stool behind the counter
+storefront,shop,sh_bin,bin,500,90,0,180,-,Bin behind the counter
+storefront,shop,sh_display_w,window_display,-440,-198,0,90,-,West shop window
+storefront,shop,sh_display_c,window_display,-150,-198,0,90,-,Shop window by the door
+storefront,shop,sh_display_e,window_display,440,-198,0,90,-,East shop window
+storefront,shop,sh_mat,door_mat,150,-194,0,90,-,Mat inside the door
+storefront,shop,sh_clock,wall_clock,577,-40,260,180,-,Clock over the back shelves
+storefront,shop,sh_calendar,calendar,578,90,150,180,-,Calendar by the counter
+storefront,shop,sh_light_1,ceiling_tube,-300,-40,400,0,-,Strip light
+storefront,shop,sh_light_2,ceiling_tube,0,-40,400,0,-,Strip light
+storefront,shop,sh_light_3,ceiling_tube,300,-40,400,0,-,Strip light
+storefront,shop,st_wall_shelf,wall_shelf,-560,-40,0,0,!job_clinic+!job_newspaper,Wall shelving
+storefront,shop,st_gondola_1,shop_gondola,-400,-40,0,0,!job_clinic+!job_newspaper,Aisle shelves
+storefront,shop,st_gondola_2,shop_gondola,-220,-40,0,0,!job_clinic+!job_newspaper,Aisle shelves
+storefront,shop,st_gondola_3,shop_gondola,-40,-40,0,0,!job_clinic+!job_newspaper,Aisle shelves
+storefront,shop,st_cooler_1,cooler,-460,92,0,270,!job_clinic+!job_newspaper,Drinks cooler on the back wall
+storefront,shop,st_cooler_2,cooler,-300,92,0,270,!job_clinic+!job_newspaper,Drinks cooler on the back wall
+storefront,shop,st_freezer,chest_freezer,-110,95,0,270,!job_clinic+!job_newspaper,Ice-cream freezer
+storefront,shop,st_bread,bread_rack,300,107,0,270,!job_clinic+!job_newspaper,Bread rack
+storefront,shop,st_magazines,magazine_rack,40,-150,0,90,!job_clinic+!job_newspaper,Magazine rack by the door
+storefront,shop,st_candy,candy_rack,340,-100,0,180,!job_clinic+!job_newspaper,Sweets in front of the counter
+storefront,shop,st_gumball,gumball,240,-150,0,90,!job_clinic+!job_newspaper,Gumball machine by the door
+storefront,shop,cl_waiting_1,waiting_chairs,-552,-40,0,0,job_clinic,Waiting chairs along the wall
+storefront,shop,cl_waiting_2,waiting_chairs,-420,-145,0,90,job_clinic,Waiting chairs under the window
+storefront,shop,cl_table,low_table,-470,-40,0,0,job_clinic,Waiting-room table
+storefront,shop,cl_plant,house_plant,-555,100,0,0,job_clinic+!vacant,Waiting-room plant
+storefront,shop,cl_screen,privacy_screen,-160,-60,0,270,job_clinic,Screen round the couch
+storefront,shop,cl_couch,exam_couch,-160,80,0,270,job_clinic,Examination couch
+storefront,shop,cl_trolley,trolley,-30,70,0,180,job_clinic,Instrument trolley
+storefront,shop,cl_scale,beam_scale,-280,90,0,0,job_clinic,Scale
+storefront,shop,cl_cabinet,wall_cabinet,-160,120,140,270,job_clinic,Medicine cabinet over the couch
+storefront,shop,cl_eye_chart,eye_chart,-420,129,120,270,job_clinic,Eye chart
+storefront,shop,cl_desk,office_desk,250,35,0,270,job_clinic,Doctor's desk
+storefront,shop,cl_chair,office_chair,250,102,0,270,job_clinic,Doctor's chair
+storefront,shop,cl_filing,filing_cabinet,350,100,0,270,job_clinic,Patient files
+storefront,shop,cl_coat,coat_rack,40,100,0,270,job_clinic,Coat stand
+storefront,shop,nw_desk_1,office_desk,-470,-100,0,90,job_newspaper+!job_clinic,Reporter's desk
+storefront,shop,nw_chair_1,office_chair,-470,-35,0,270,job_newspaper+!job_clinic,Desk chair
+storefront,shop,nw_typewriter_1,typewriter,-450,-100,76,90,job_newspaper+!job_clinic,Typewriter on the desk
+storefront,shop,nw_desk_2,office_desk,-290,-100,0,90,job_newspaper+!job_clinic,Reporter's desk
+storefront,shop,nw_chair_2,office_chair,-290,-35,0,270,job_newspaper+!job_clinic,Desk chair
+storefront,shop,nw_typewriter_2,typewriter,-270,-100,76,90,job_newspaper+!job_clinic,Typewriter on the desk
+storefront,shop,nw_desk_3,office_desk,-470,92,0,270,job_newspaper+!job_clinic,Reporter's desk
+storefront,shop,nw_chair_3,office_chair,-470,27,0,90,job_newspaper+!job_clinic,Desk chair
+storefront,shop,nw_typewriter_3,typewriter,-450,92,76,270,job_newspaper+!job_clinic,Typewriter on the desk
+storefront,shop,nw_desk_4,office_desk,-290,92,0,270,job_newspaper+!job_clinic,Editor's desk
+storefront,shop,nw_chair_4,office_chair,-290,27,0,90,job_newspaper+!job_clinic,Desk chair
+storefront,shop,nw_typewriter_4,typewriter,-270,92,76,270,job_newspaper+!job_clinic,Typewriter on the desk
+storefront,shop,nw_layout,layout_table,-110,20,0,0,job_newspaper+!job_clinic,Paste-up table
+storefront,shop,nw_teleprinter,teleprinter,40,95,0,270,job_newspaper+!job_clinic,Teleprinter
+storefront,shop,nw_filing_1,filing_cabinet,250,100,0,270,job_newspaper+!job_clinic,Filing cabinet
+storefront,shop,nw_filing_2,filing_cabinet,300,100,0,270,job_newspaper+!job_clinic,Filing cabinet
+storefront,shop,nw_cork,cork_board,-380,129,130,270,job_newspaper+!job_clinic,Cork board over the desks
+storefront,stockroom,sr_rack_1,stock_rack,-480,315,0,270,-,Rack along the back wall
+storefront,stockroom,sr_rack_2,stock_rack,-280,315,0,270,-,Rack along the back wall
+storefront,stockroom,sr_boxes,boxes,-80,310,0,270,-,Boxes not yet unpacked
+storefront,stockroom,sr_truck,sack_truck,90,310,0,270,-,Sack truck
+storefront,stockroom,sr_desk,office_desk,-470,180,0,90,-,Order desk
+storefront,stockroom,sr_chair,office_chair,-470,245,0,270,-,Chair at the order desk
+storefront,stockroom,sr_mop,mop,-160,180,0,90,-,Mop and bucket
+storefront,stockroom,sr_light,ceiling_tube,-230,240,400,0,-,Strip light
+storefront,back_hall,bh_mat,door_mat,172,315,0,270,-,Back door mat
+storefront,back_hall,bh_light,ceiling_light,172,240,400,0,-,Hall light
+storefront,up_living,ul_sofa,sofa,380,-170,0,90,-,Sofa under the front windows
+storefront,up_living,ul_rug,rug,380,-60,0,90,-,Rug
+storefront,up_living,ul_coffee,coffee_table,380,-60,0,90,-,Coffee table
+storefront,up_living,ul_tv,tv,380,100,0,270,-,Television against the landing wall
+storefront,up_living,ul_armchair,armchair,530,-60,0,180,-,Armchair
+storefront,up_living,ul_side,side_table,530,30,0,180,-,Side table
+storefront,up_living,ul_lamp,table_lamp,530,30,55,180,-,Lamp on the side table
+storefront,up_living,ul_bookcase,bookcase,146,-40,0,0,-,Bookcase
+storefront,up_living,ul_plant,house_plant,160,-190,0,0,!vacant,House plant
+storefront,up_living,ul_curtain_1,curtains,300,-214,0,90,-,Front window
+storefront,up_living,ul_curtain_2,curtains,470,-214,0,90,-,Front window
+storefront,up_living,ul_light,ceiling_light,355,-45,280,0,-,Ceiling light
+storefront,up_kitchen,uk_sink,sink_unit,-50,-190,0,90,-,Sink under the window
+storefront,up_kitchen,uk_counter,counter,55,-190,0,90,-,Counter
+storefront,up_kitchen,uk_stove,stove,-160,-187,0,90,-,Stove
+storefront,up_kitchen,uk_fridge,fridge,-195,90,0,0,-,Fridge
+storefront,up_kitchen,uk_table,kitchen_table,-40,20,0,0,-,Kitchen table
+storefront,up_kitchen,uk_chair,kitchen_chair,-40,-35,0,90,-,Kitchen chair
+storefront,up_kitchen,uk_bin,bin,90,100,0,180,-,Bin
+storefront,up_kitchen,uk_phone,wall_phone,114,40,150,180,-,Wall phone
+storefront,up_kitchen,uk_calendar,calendar,-229,-40,150,0,-,Calendar
+storefront,up_kitchen,uk_curtain,curtains_cafe,-50,-216,0,90,-,Kitchen window
+storefront,up_kitchen,uk_light,ceiling_light,-55,-45,280,0,-,Kitchen light
+storefront,up_bed,ub_bed,bed_double,-410,25,0,270,-,Bed against the back wall
+storefront,up_bed,ub_ns,nightstand,-525,105,0,270,-,Nightstand
+storefront,up_bed,ub_lamp,table_lamp,-525,105,60,270,-,Bedside lamp
+storefront,up_bed,ub_wardrobe,wardrobe,-270,60,0,180,-,Wardrobe
+storefront,up_bed,ub_dresser,dresser,-555,-120,0,0,-,Dresser
+storefront,up_bed,ub_chair,chair,-300,-180,0,90,-,Chair by the window
+storefront,up_bed,ub_curtain,curtains,-410,-214,0,90,-,Front window
+storefront,up_bed,ub_light,ceiling_light,-410,-45,280,0,-,Ceiling light
+storefront,up_bath,ubt_tub,bath_tub,-492,302,0,270,-,Bath
+storefront,up_bath,ubt_toilet,toilet,-545,190,0,0,-,Toilet
+storefront,up_bath,ubt_basin,basin,-440,163,0,90,-,Basin
+storefront,up_bath,ubt_cabinet,cabinet_mirror,-440,148,150,90,-,Mirror cabinet
+storefront,up_bath,ubt_mat,bath_mat,-470,230,0,0,-,Bath mat
+storefront,up_bath,ubt_light,ceiling_light,-460,240,280,0,-,Bathroom light
+storefront,up_store,us_rack_1,stock_rack,-230,315,0,270,-,Rack of old stock or files
+storefront,up_store,us_rack_2,stock_rack,-40,315,0,270,-,Rack of old stock or files
+storefront,up_store,us_boxes,boxes,-300,180,0,0,-,Boxes
+storefront,up_store,us_trunk,toy_chest,-150,170,0,90,-,Trunk
+storefront,up_store,us_filing,filing_cabinet,60,175,0,270,job_clinic|job_newspaper,Old files
+storefront,up_store,us_light,ceiling_light,-100,240,280,0,-,Bare bulb
+storefront,up_landing,lnd_light,ceiling_light,172,240,280,0,-,Landing light
+diner,diner,bw_bench_w1,booth_bench,-422,-160,0,0,-,Booth bench
+diner,diner,bw_table_1,diner_table,-357,-160,0,0,-,Booth table at the window
+diner,diner,bw_bench_e1,booth_bench,-292,-160,0,180,-,Booth bench
+diner,diner,bw_bench_w2,booth_bench,-237,-160,0,0,-,Booth bench
+diner,diner,bw_table_2,diner_table,-172,-160,0,0,-,Booth table at the window
+diner,diner,bw_bench_e2,booth_bench,-107,-160,0,180,-,Booth bench
+diner,diner,bw_bench_w3,booth_bench,107,-160,0,0,-,Booth bench
+diner,diner,bw_table_3,diner_table,172,-160,0,0,-,Booth table at the window
+diner,diner,bw_bench_e3,booth_bench,237,-160,0,180,-,Booth bench
+diner,diner,bs_bench_s1,booth_bench,-520,-62.5,0,90,-,Booth bench
+diner,diner,bs_table_1,diner_table,-520,2.5,0,90,-,Booth table on the side wall
+diner,diner,bs_bench_n1,booth_bench,-520,67.5,0,270,-,Booth bench
+diner,diner,bs_bench_s2,booth_bench,-520,122.5,0,90,-,Booth bench
+diner,diner,bs_table_2,diner_table,-520,187.5,0,90,-,Booth table on the side wall
+diner,diner,bs_bench_n2,booth_bench,-520,252.5,0,270,-,Booth bench
+diner,diner,ct_counter_1,diner_counter,-310,182.5,0,270,-,Counter
+diner,diner,ct_backbar_1,back_bar,-310,310,0,270,-,Back bar
+diner,diner,ct_counter_2,diner_counter,-170,182.5,0,270,-,Counter
+diner,diner,ct_backbar_2,back_bar,-170,310,0,270,-,Back bar
+diner,diner,ct_counter_3,diner_counter,-30,182.5,0,270,-,Counter
+diner,diner,ct_backbar_3,back_bar,-30,310,0,270,-,Back bar
+diner,diner,ct_counter_4,diner_counter,110,182.5,0,270,-,Counter
+diner,diner,ct_backbar_4,back_bar,110,310,0,270,-,Back bar
+diner,diner,ct_stool_1,counter_stool,-340,120,0,270,-,Counter stool
+diner,diner,ct_stool_2,counter_stool,-260,120,0,270,-,Counter stool
+diner,diner,ct_stool_3,counter_stool,-180,120,0,270,-,Counter stool
+diner,diner,ct_stool_4,counter_stool,-100,120,0,270,-,Counter stool
+diner,diner,ct_stool_5,counter_stool,-20,120,0,270,-,Counter stool
+diner,diner,ct_stool_6,counter_stool,60,120,0,270,-,Counter stool
+diner,diner,ct_stool_7,counter_stool,140,120,0,270,-,Counter stool
+diner,diner,ct_register,register,120,182.5,105,270,-,Register at the end of the counter
+diner,diner,bb_coffee,coffee_machine,-30,310,95,270,-,Coffee machine
+diner,diner,bb_pie,pie_case,-170,310,95,270,-,Pie case
+diner,diner,bb_mixer,milkshake_mixer,110,310,95,270,-,Milkshake mixer
+diner,diner,dn_jukebox,jukebox,240,-40,0,180,-,Jukebox
+diner,diner,dn_menu,menu_board,-100,338,200,270,-,Menu board over the back bar
+diner,diner,dn_clock,wall_clock,-450,335,220,270,-,Clock
+diner,diner,dn_mat,door_mat,0,-194,0,90,-,Mat inside the door
+diner,diner,dn_coat,coat_rack,-540,310,0,270,-,Coat rack
+diner,diner,dn_bin,bin,250,310,0,270,-,Bin by the pass
+diner,diner,dn_light_1,ceiling_light,-240,182,300,0,-,Pendant light
+diner,diner,dn_light_2,ceiling_light,40,182,300,0,-,Pendant light
+diner,diner,dn_light_3,ceiling_light,-264,-160,300,0,-,Pendant light
+diner,diner,dn_light_4,ceiling_light,172,-160,300,0,-,Pendant light
+diner,diner,dn_light_5,ceiling_light,-520,95,300,0,-,Pendant light
+diner,kitchen,dk_griddle,griddle,542,120,0,180,-,Griddle on the cook line
+diner,kitchen,dk_fryer,fryer,542,212,0,180,-,Fryer
+diner,kitchen,dk_range,diner_range,542,290,0,180,-,Range
+diner,kitchen,dk_prep,prep_table,400,180,0,0,-,Prep table
+diner,kitchen,dk_sink,dish_sink,380,307,0,270,-,Dish sink
+diner,kitchen,dk_fridge,reach_in,330,41,0,90,-,Reach-in fridge
+diner,kitchen,dk_mop,mop,310,120,0,0,-,Mop and bucket
+diner,kitchen,dk_ticket,ticket_rail,294,250,150,0,-,Ticket rail at the pass
+diner,kitchen,dk_light,ceiling_tube,435,170,300,0,-,Strip light
+diner,washroom,wc_toilet,toilet,395,-175,0,180,-,Toilet
+diner,washroom,wc_basin,basin,360,-40,0,270,-,Basin
+diner,washroom,wc_mirror,cabinet_mirror,360,-18,150,270,-,Mirror
+diner,washroom,wc_light,ceiling_light,360,-115,300,0,-,Light
+diner,dry_store,ds_boxes,boxes,525,-45,0,0,-,Boxes of paper cups and napkins
+diner,dry_store,ds_mop,mop,465,-40,0,0,-,Spare mop
+diner,dry_store,ds_light,ceiling_tube,510,-50,300,90,-,Strip light
+school,class_1,c1_board,chalkboard,-520,547,90,270,-,Chalkboard
+school,class_1,c1_tdesk,teacher_desk,-520,440,0,270,-,Teacher's desk
+school,class_1,c1_tchair,teacher_chair,-520,500,0,270,-,Teacher's chair
+school,class_1,c1_desk_1,pupil_desk,-640,290,0,90,-,Pupil's desk
+school,class_1,c1_chair_1,pupil_chair,-640,240,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_1,chair_upturned,-640,290,70,90,vacant,Chair put up on the desk
+school,class_1,c1_desk_2,pupil_desk,-520,290,0,90,-,Pupil's desk
+school,class_1,c1_chair_2,pupil_chair,-520,240,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_2,chair_upturned,-520,290,70,90,vacant,Chair put up on the desk
+school,class_1,c1_desk_3,pupil_desk,-400,290,0,90,-,Pupil's desk
+school,class_1,c1_chair_3,pupil_chair,-400,240,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_3,chair_upturned,-400,290,70,90,vacant,Chair put up on the desk
+school,class_1,c1_desk_4,pupil_desk,-640,180,0,90,-,Pupil's desk
+school,class_1,c1_chair_4,pupil_chair,-640,130,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_4,chair_upturned,-640,180,70,90,vacant,Chair put up on the desk
+school,class_1,c1_desk_5,pupil_desk,-520,180,0,90,-,Pupil's desk
+school,class_1,c1_chair_5,pupil_chair,-520,130,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_5,chair_upturned,-520,180,70,90,vacant,Chair put up on the desk
+school,class_1,c1_desk_6,pupil_desk,-400,180,0,90,-,Pupil's desk
+school,class_1,c1_chair_6,pupil_chair,-400,130,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_6,chair_upturned,-400,180,70,90,vacant,Chair put up on the desk
+school,class_1,c1_desk_7,pupil_desk,-640,70,0,90,-,Pupil's desk
+school,class_1,c1_chair_7,pupil_chair,-640,20,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_7,chair_upturned,-640,70,70,90,vacant,Chair put up on the desk
+school,class_1,c1_desk_8,pupil_desk,-520,70,0,90,-,Pupil's desk
+school,class_1,c1_chair_8,pupil_chair,-520,20,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_8,chair_upturned,-520,70,70,90,vacant,Chair put up on the desk
+school,class_1,c1_desk_9,pupil_desk,-400,70,0,90,-,Pupil's desk
+school,class_1,c1_chair_9,pupil_chair,-400,20,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_9,chair_upturned,-400,70,70,90,vacant,Chair put up on the desk
+school,class_1,c1_desk_10,pupil_desk,-640,-40,0,90,-,Pupil's desk
+school,class_1,c1_chair_10,pupil_chair,-640,-90,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_10,chair_upturned,-640,-40,70,90,vacant,Chair put up on the desk
+school,class_1,c1_desk_11,pupil_desk,-520,-40,0,90,-,Pupil's desk
+school,class_1,c1_chair_11,pupil_chair,-520,-90,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_11,chair_upturned,-520,-40,70,90,vacant,Chair put up on the desk
+school,class_1,c1_desk_12,pupil_desk,-400,-40,0,90,-,Pupil's desk
+school,class_1,c1_chair_12,pupil_chair,-400,-90,0,90,!vacant,Pupil's chair
+school,class_1,c1_up_12,chair_upturned,-400,-40,70,90,vacant,Chair put up on the desk
+school,class_1,c1_cupboard,cupboard,-680,-285,0,90,-,Stationery cupboard
+school,class_1,c1_shelf,bookcase_small,-560,-295,0,90,-,Reading shelf
+school,class_1,c1_rug,rug_small,-560,-200,0,0,-,Reading rug
+school,class_1,c1_radiator,radiator,-460,-300,0,90,-,Radiator under the window
+school,class_1,c1_frieze,frieze,-520,548,220,270,-,Alphabet over the chalkboard
+school,class_1,c1_map,wall_map,-728,-40,120,0,-,Map on the side wall
+school,class_1,c1_clock,wall_clock,-315,300,220,180,-,Clock
+school,class_1,c1_light_1,ceiling_tube,-520,300,300,0,-,Strip light
+school,class_1,c1_light_2,ceiling_tube,-520,0,300,0,-,Strip light
+school,front_hall,fh_mat,door_mat,-150,-284,0,90,-,Mat inside the front door
+school,front_hall,fh_pegs,coat_pegs,-280,-70,0,0,-,Coat pegs
+school,front_hall,fh_lockers,lockers,-277,150,0,0,-,Lockers
+school,front_hall,fh_fountain,fountain,-20,-260,0,180,-,Drinking fountain
+school,front_hall,fh_trophies,trophy_cabinet,-22,-130,0,180,-,Trophy cabinet
+school,front_hall,fh_notice,notice_board,-298,150,190,0,-,Notice board over the lockers
+school,front_hall,fh_light_1,ceiling_light,-150,0,300,0,-,Hall light
+school,front_hall,fh_light_2,ceiling_light,-150,-200,300,0,-,Hall light
+school,hall,hl_stage,stage,370,450,0,270,-,Stage
+school,hall,hl_piano,piano,680,440,0,180,-,Piano beside the stage
+school,hall,hl_bench_1,hall_bench,230,230,0,90,-,Bench facing the stage
+school,hall,hl_bench_2,hall_bench,545,230,0,90,-,Bench facing the stage
+school,hall,hl_bench_3,hall_bench,230,130,0,90,-,Bench facing the stage
+school,hall,hl_bench_4,hall_bench,545,130,0,90,-,Bench facing the stage
+school,hall,hl_bench_5,hall_bench,230,30,0,90,-,Bench facing the stage
+school,hall,hl_bench_6,hall_bench,545,30,0,90,-,Bench facing the stage
+school,hall,hl_bench_7,hall_bench,230,-70,0,90,-,Bench facing the stage
+school,hall,hl_bench_8,hall_bench,545,-70,0,90,-,Bench facing the stage
+school,hall,hl_bars_1,wall_bars,722,-50,0,180,-,Wall bars
+school,hall,hl_bars_2,wall_bars,722,-160,0,180,-,Wall bars
+school,hall,hl_mats,gym_mats,600,-260,0,90,-,Gym mats
+school,hall,hl_box,vaulting_box,300,-260,0,90,-,Vaulting box
+school,hall,hl_honour,honour_board,12,200,140,0,-,Honour board
+school,hall,hl_radiator,radiator,440,-300,0,90,-,Radiator under the window
+school,hall,hl_clock,wall_clock,370,-305,230,90,-,Clock
+school,hall,hl_light_1,ceiling_tube,200,0,300,0,-,Strip light
+school,hall,hl_light_2,ceiling_tube,540,0,300,0,-,Strip light
+school,hall,hl_light_3,ceiling_tube,200,300,300,0,-,Strip light
+school,hall,hl_light_4,ceiling_tube,540,300,300,0,-,Strip light
+school,class_2,c2_board,chalkboard,-520,547,90,270,-,Chalkboard
+school,class_2,c2_tdesk,teacher_desk,-520,440,0,270,-,Teacher's desk
+school,class_2,c2_tchair,teacher_chair,-520,500,0,270,-,Teacher's chair
+school,class_2,c2_desk_1,pupil_desk,-640,290,0,90,-,Pupil's desk
+school,class_2,c2_chair_1,pupil_chair,-640,240,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_1,chair_upturned,-640,290,70,90,vacant,Chair put up on the desk
+school,class_2,c2_desk_2,pupil_desk,-520,290,0,90,-,Pupil's desk
+school,class_2,c2_chair_2,pupil_chair,-520,240,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_2,chair_upturned,-520,290,70,90,vacant,Chair put up on the desk
+school,class_2,c2_desk_3,pupil_desk,-400,290,0,90,-,Pupil's desk
+school,class_2,c2_chair_3,pupil_chair,-400,240,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_3,chair_upturned,-400,290,70,90,vacant,Chair put up on the desk
+school,class_2,c2_desk_4,pupil_desk,-640,180,0,90,-,Pupil's desk
+school,class_2,c2_chair_4,pupil_chair,-640,130,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_4,chair_upturned,-640,180,70,90,vacant,Chair put up on the desk
+school,class_2,c2_desk_5,pupil_desk,-520,180,0,90,-,Pupil's desk
+school,class_2,c2_chair_5,pupil_chair,-520,130,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_5,chair_upturned,-520,180,70,90,vacant,Chair put up on the desk
+school,class_2,c2_desk_6,pupil_desk,-400,180,0,90,-,Pupil's desk
+school,class_2,c2_chair_6,pupil_chair,-400,130,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_6,chair_upturned,-400,180,70,90,vacant,Chair put up on the desk
+school,class_2,c2_desk_7,pupil_desk,-640,70,0,90,-,Pupil's desk
+school,class_2,c2_chair_7,pupil_chair,-640,20,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_7,chair_upturned,-640,70,70,90,vacant,Chair put up on the desk
+school,class_2,c2_desk_8,pupil_desk,-520,70,0,90,-,Pupil's desk
+school,class_2,c2_chair_8,pupil_chair,-520,20,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_8,chair_upturned,-520,70,70,90,vacant,Chair put up on the desk
+school,class_2,c2_desk_9,pupil_desk,-400,70,0,90,-,Pupil's desk
+school,class_2,c2_chair_9,pupil_chair,-400,20,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_9,chair_upturned,-400,70,70,90,vacant,Chair put up on the desk
+school,class_2,c2_desk_10,pupil_desk,-640,-40,0,90,-,Pupil's desk
+school,class_2,c2_chair_10,pupil_chair,-640,-90,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_10,chair_upturned,-640,-40,70,90,vacant,Chair put up on the desk
+school,class_2,c2_desk_11,pupil_desk,-520,-40,0,90,-,Pupil's desk
+school,class_2,c2_chair_11,pupil_chair,-520,-90,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_11,chair_upturned,-520,-40,70,90,vacant,Chair put up on the desk
+school,class_2,c2_desk_12,pupil_desk,-400,-40,0,90,-,Pupil's desk
+school,class_2,c2_chair_12,pupil_chair,-400,-90,0,90,!vacant,Pupil's chair
+school,class_2,c2_up_12,chair_upturned,-400,-40,70,90,vacant,Chair put up on the desk
+school,class_2,c2_cupboard,cupboard,-680,-285,0,90,-,Stationery cupboard
+school,class_2,c2_shelf,bookcase_small,-560,-295,0,90,-,Reading shelf
+school,class_2,c2_rug,rug_small,-560,-200,0,0,-,Reading rug
+school,class_2,c2_radiator,radiator,-460,-300,0,90,-,Radiator under the window
+school,class_2,c2_chart,wall_chart,-728,200,120,0,-,Chart on the side wall
+school,class_2,c2_map,wall_map,-728,-40,120,0,-,Map on the side wall
+school,class_2,c2_clock,wall_clock,-315,300,200,180,-,Clock
+school,class_2,c2_light_1,ceiling_tube,-520,300,280,0,-,Strip light
+school,class_2,c2_light_2,ceiling_tube,-520,0,280,0,-,Strip light
+school,corridor_up,cu_lockers,lockers,-277,100,0,0,-,Lockers
+school,corridor_up,cu_notice,notice_board,-298,-100,150,0,-,Notice board
+school,corridor_up,cu_light_1,ceiling_light,-150,0,280,0,-,Corridor light
+school,corridor_up,cu_light_2,ceiling_light,-150,-200,280,0,-,Corridor light
+school,class_3,c3_board,chalkboard,727,275,90,180,-,Chalkboard
+school,class_3,c3_tdesk,teacher_desk,620,275,0,180,-,Teacher's desk
+school,class_3,c3_tchair,teacher_chair,680,275,0,180,-,Teacher's chair
+school,class_3,c3_desk_1,pupil_desk,480,90,0,0,-,Pupil's desk
+school,class_3,c3_chair_1,pupil_chair,430,90,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_1,chair_upturned,480,90,70,0,vacant,Chair put up on the desk
+school,class_3,c3_desk_2,pupil_desk,480,210,0,0,-,Pupil's desk
+school,class_3,c3_chair_2,pupil_chair,430,210,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_2,chair_upturned,480,210,70,0,vacant,Chair put up on the desk
+school,class_3,c3_desk_3,pupil_desk,480,340,0,0,-,Pupil's desk
+school,class_3,c3_chair_3,pupil_chair,430,340,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_3,chair_upturned,480,340,70,0,vacant,Chair put up on the desk
+school,class_3,c3_desk_4,pupil_desk,480,460,0,0,-,Pupil's desk
+school,class_3,c3_chair_4,pupil_chair,430,460,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_4,chair_upturned,480,460,70,0,vacant,Chair put up on the desk
+school,class_3,c3_desk_5,pupil_desk,370,90,0,0,-,Pupil's desk
+school,class_3,c3_chair_5,pupil_chair,320,90,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_5,chair_upturned,370,90,70,0,vacant,Chair put up on the desk
+school,class_3,c3_desk_6,pupil_desk,370,210,0,0,-,Pupil's desk
+school,class_3,c3_chair_6,pupil_chair,320,210,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_6,chair_upturned,370,210,70,0,vacant,Chair put up on the desk
+school,class_3,c3_desk_7,pupil_desk,370,340,0,0,-,Pupil's desk
+school,class_3,c3_chair_7,pupil_chair,320,340,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_7,chair_upturned,370,340,70,0,vacant,Chair put up on the desk
+school,class_3,c3_desk_8,pupil_desk,370,460,0,0,-,Pupil's desk
+school,class_3,c3_chair_8,pupil_chair,320,460,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_8,chair_upturned,370,460,70,0,vacant,Chair put up on the desk
+school,class_3,c3_desk_9,pupil_desk,260,90,0,0,-,Pupil's desk
+school,class_3,c3_chair_9,pupil_chair,210,90,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_9,chair_upturned,260,90,70,0,vacant,Chair put up on the desk
+school,class_3,c3_desk_10,pupil_desk,260,210,0,0,-,Pupil's desk
+school,class_3,c3_chair_10,pupil_chair,210,210,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_10,chair_upturned,260,210,70,0,vacant,Chair put up on the desk
+school,class_3,c3_desk_11,pupil_desk,260,340,0,0,-,Pupil's desk
+school,class_3,c3_chair_11,pupil_chair,210,340,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_11,chair_upturned,260,340,70,0,vacant,Chair put up on the desk
+school,class_3,c3_desk_12,pupil_desk,260,460,0,0,-,Pupil's desk
+school,class_3,c3_chair_12,pupil_chair,210,460,0,0,!vacant,Pupil's chair
+school,class_3,c3_up_12,chair_upturned,260,460,70,0,vacant,Chair put up on the desk
+school,class_3,c3_cupboard,cupboard,35,480,0,0,-,Stationery cupboard
+school,class_3,c3_shelf,bookcase_small,25,330,0,0,-,Reading shelf
+school,class_3,c3_radiator,radiator,370,540,0,270,-,Radiator under the back window
+school,class_3,c3_map,wall_map,370,548,120,270,-,Map on the back wall
+school,class_3,c3_tables,times_tables,370,2,120,90,-,Times tables on the side wall
+school,class_3,c3_clock,wall_clock,725,480,200,180,-,Clock
+school,class_3,c3_light_1,ceiling_tube,370,150,280,0,-,Strip light
+school,class_3,c3_light_2,ceiling_tube,370,400,280,0,-,Strip light
+school,staff_room,sr_table,staff_table,370,-160,0,0,-,Staff room table
+school,staff_room,sr_chair_1,kitchen_chair,305,-200,0,0,-,Chair at the table
+school,staff_room,sr_chair_2,kitchen_chair,305,-120,0,0,-,Chair at the table
+school,staff_room,sr_chair_3,kitchen_chair,435,-200,0,180,-,Chair at the table
+school,staff_room,sr_chair_4,kitchen_chair,435,-120,0,180,-,Chair at the table
+school,staff_room,sr_armchair_1,armchair,620,-230,0,90,-,Armchair
+school,staff_room,sr_armchair_2,armchair,620,-100,0,270,-,Armchair
+school,staff_room,sr_side,side_table,690,-160,0,180,-,Side table
+school,staff_room,sr_counter,counter,100,-40,0,270,-,Counter with the kettle
+school,staff_room,sr_sink,sink_unit,200,-40,0,270,-,Sink
+school,staff_room,sr_pigeonholes,pigeonholes,25,-160,110,0,-,Pigeonholes
+school,staff_room,sr_notice,notice_board,370,-12,120,270,-,Notice board
+school,staff_room,sr_bin,bin,690,-40,0,180,-,Bin
+school,staff_room,sr_clock,wall_clock,725,-230,200,180,-,Clock
+school,staff_room,sr_light,ceiling_light,370,-160,280,0,-,Ceiling light

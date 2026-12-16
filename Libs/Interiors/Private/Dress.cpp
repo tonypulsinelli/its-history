@@ -7,9 +7,6 @@
 namespace ihi {
 namespace {
 
-constexpr double kFloorZ[2] = {40.0, 360.0};    // floor tops (World art's House A: plinth, then one storey)
-constexpr double kCeiling[2] = {300.0, 280.0};  // room height above each floor
-
 // splitmix64 finaliser: the only source of randomness here, seeded from the building.
 uint64_t fin(uint64_t z) {
   z += 0x9E3779B97F4A7C15ull;
@@ -231,7 +228,7 @@ private:
       pl.floor = room->floor;
       pl.x = s.x;
       pl.y = s.y;
-      pl.z = kFloorZ[room->floor] + s.z;
+      pl.z = d_.floorZ(h_.recipe, room->floor) + s.z;
       pl.yaw = s.yaw;
       pl.echo = asksFor(p->needs, "echo");
       // Something that stood on furniture (a lamp on a side table) follows what happened to it.
@@ -240,7 +237,7 @@ private:
       if (s.z > 0) supportFor(s, *room, support, lostSupport);
       if (support != nullptr && support->covered) pl.covered = true;
       if (lostSupport) {
-        pl.z = kFloorZ[room->floor];
+        pl.z = d_.floorZ(h_.recipe, room->floor);
         pl.tilt = 90;
         pl.yaw = s.yaw + double(seq.below(181) - 90);
       }
@@ -364,7 +361,7 @@ private:
     if (ceiling) {
       x = (side & 1) ? b.x1 - 2 : b.x0 + 2;
       y = (side & 2) ? b.y1 - 2 : b.y0 + 2;
-      z = kFloorZ[room.floor] + kCeiling[room.floor] - p.h;
+      z = d_.floorZ(h_.recipe, room.floor) + d_.ceilingHeight(h_.recipe, room.floor) - p.h;
       yaw = (side & 1) ? ((side & 2) ? 225 : 135) : ((side & 2) ? 315 : 45);
       return;
     }
@@ -375,8 +372,8 @@ private:
       case 2: x = b.x0 + t * (b.x1 - b.x0); y = b.y0 + 1; yaw = 90; break;
       default: x = b.x0 + t * (b.x1 - b.x0); y = b.y1 - 1; yaw = 270; break;
     }
-    double top = kCeiling[room.floor] - p.h;
-    z = kFloorZ[room.floor] + (top > 40 ? 40 + seq.unit() * (top - 40) : 0);
+    double top = d_.ceilingHeight(h_.recipe, room.floor) - p.h;
+    z = d_.floorZ(h_.recipe, room.floor) + (top > 40 ? 40 + seq.unit() * (top - 40) : 0);
   }
 
   void records() {
@@ -440,7 +437,7 @@ private:
             for (int i = 0; i < n; ++i) {
               const Prop& p = *props[size_t(seq.below(int(props.size())))];
               Placement pl = clutterPlacement(rule, p, room.id, room.floor);
-              double z = kFloorZ[room.floor];
+              double z = d_.floorZ(h_.recipe, room.floor);
               bool ok = true;
               if (on == "floor") ok = placeOnFloor(room, p, seq, pl.x, pl.y, pl.yaw);
               else placeOnWall(room, p, seq, on == "ceiling", pl.x, pl.y, z, pl.yaw);

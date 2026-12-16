@@ -8,12 +8,37 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "Editor"))
 import ith_int_blockout as B  # noqa: E402
 
+sys.path.insert(0, os.path.join(HERE, ".."))
+import plan_svg as P  # noqa: E402
+
 
 class BlockoutTests(unittest.TestCase):
     def test_every_group_has_a_colour(self):
+        # House A's groups in the blockout palette; INT-04's in plan_svg's until the blockout draws them.
         groups = {p["group"] for p in B.read_csv("props.csv")}
-        missing = sorted(g for g in groups if g not in B.PALETTE and not g.startswith("record_"))
+        missing = sorted(g for g in groups if g not in P.PALETTE and not g.startswith("record_"))
         self.assertEqual(missing, [])
+        house = {s["group"] for s in B.read_csv("slots.csv") if s["house"] == "house_a"}
+        self.assertEqual(sorted(g for g in house if g not in B.PALETTE), [])
+
+    def test_every_room_kind_has_a_floor_colour(self):
+        kinds = {r["kind"] for r in B.read_csv("rooms.csv")}
+        self.assertEqual(sorted(k for k in kinds if k not in P.FLOOR_COLOUR), [])
+
+    def test_plans_for_every_recipe(self):
+        import tempfile
+        recipes = sorted({r["house"] for r in B.read_csv("rooms.csv")})
+        self.assertEqual(recipes, ["diner", "house_a", "school", "storefront"])
+        with tempfile.TemporaryDirectory() as tmp:
+            for recipe in recipes:
+                out = P.main(["--recipe", recipe, os.path.join(tmp, recipe + ".svg")])
+                with open(out, encoding="utf-8") as f:
+                    svg = f.read()
+                self.assertIn("Apoth/TP", svg)
+                self.assertEqual(svg.count("ground floor"), 3)
+                # the plans in Docs/ are current (regenerate: plan_svg.py --recipe R Docs/R_looks.svg)
+                with open(os.path.join(HERE, "..", "..", "Docs", recipe + "_looks.svg"), encoding="utf-8") as f:
+                    self.assertEqual(f.read(), svg, recipe)
 
     def test_proof_files_name_known_props(self):
         sizes = B.prop_sizes()

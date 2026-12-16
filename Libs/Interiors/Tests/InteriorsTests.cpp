@@ -4,6 +4,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <algorithm>
 #include <cstring>
 #include <set>
 #include <string>
@@ -159,7 +160,7 @@ void testSlotsFit() {
   g_test = "slots fit";
   const ihi::Data& d = data();
   struct Box {
-    std::string id;
+    std::string house, id;
     int floor;
     ihi::Rect r;
     std::string needs;
@@ -178,21 +179,21 @@ void testSlotsFit() {
       const double tol = 2;
       bool inside = r.x0 >= room->box.x0 - tol && r.x1 <= room->box.x1 + tol && r.y0 >= room->box.y0 - tol &&
                     r.y1 <= room->box.y1 + tol;
-      CHECK_MSG(inside, s.id + " / " + p->id + " leaves room " + room->id);
+      CHECK_MSG(inside, s.house + " " + s.id + " / " + p->id + " leaves room " + room->id);
       // Curtains and other wall-thin things hang behind whatever stands under them.
-      if (!p->flat && s.z == 0 && p->d > 12) boxes.push_back(Box{s.id + "/" + p->id, room->floor, r, s.needs});
+      if (!p->flat && s.z == 0 && p->d > 12) boxes.push_back(Box{s.house, s.id + "/" + p->id, room->floor, r, s.needs});
     }
   }
   for (size_t i = 0; i < boxes.size(); ++i) {
     for (size_t j = i + 1; j < boxes.size(); ++j) {
       const Box& a = boxes[i];
       const Box& b = boxes[j];
-      if (a.floor != b.floor) continue;
+      if (a.floor != b.floor || a.house != b.house) continue;
       if (a.id.substr(0, a.id.find('/')) == b.id.substr(0, b.id.find('/'))) continue; // variants of one slot
       if (exclusive(a.needs, b.needs)) continue; // never in the same home
       // allow 3 cm of contact (chairs tucked to a table)
       ihi::Rect ra{a.r.x0 + 3, a.r.y0 + 3, a.r.x1 - 3, a.r.y1 - 3};
-      CHECK_MSG(!ra.overlaps(b.r), a.id + " overlaps " + b.id);
+      CHECK_MSG(!ra.overlaps(b.r), a.house + " " + a.id + " overlaps " + b.id);
     }
   }
 }
@@ -363,11 +364,10 @@ void testFloorClutterRespectsKeepouts() {
     ihi::Result r = ihi::dress(d, c.house);
     for (const ihi::Placement& p : r.placements) {
       if (p.kind != ihi::Kind::Clutter) continue;
-      double floorZ = p.floor == 0 ? 40 : 360;
-      if (p.z != floorZ) continue; // on furniture, walls or ceilings
+      if (p.z != d.floorZ(c.house.recipe, p.floor)) continue; // on furniture, walls or ceilings
       for (const ihi::KeepOut& k : d.keepouts) {
         if (k.floor == p.floor && k.house == c.house.recipe) {
-          CHECK_MSG(!k.box.contains(p.x, p.y), c.name + " " + p.prop + " in " + k.id);
+          CHECK_MSG(!k.box.contains(p.x, p.y), c.house.recipe + " " + c.name + " " + p.prop + " in " + k.id);
         }
       }
     }
@@ -378,7 +378,10 @@ void testFloorClutterRespectsKeepouts() {
 void testProofStory() {
   g_test = "proof story";
   std::vector<ihi::proof::Case> cases = ihi::proof::cases();
-  CHECK(cases.size() == 3);
+  CHECK(cases.size() >= 3);
+  // House A's three come first, as INT-01 wrote them (their JSON must not move).
+  CHECK(cases[0].name == "kept" && cases[1].name == "worn" && cases[2].name == "derelict");
+  for (int i = 0; i < 3; ++i) CHECK(cases[size_t(i)].house.recipe == "house_a");
   ihi::Result kept = ihi::dress(data(), cases[0].house);
   ihi::Result worn = ihi::dress(data(), cases[1].house);
   ihi::Result derelict = ihi::dress(data(), cases[2].house);
@@ -396,6 +399,186 @@ void testProofStory() {
   CHECK(count(worn, "echo_photo") == 1 && count(derelict, "echo_keepsake") == 1);
 }
 
+
+// --- INT-04: the other recipes -----------------------------------------------------
+
+int tipped(const ihi::Result& r, const std::string& group) {
+  int n = 0;
+  for (const ihi::Placement& p : r.placements) n += (p.group == group && p.tilt != 0) ? 1 : 0;
+  return n;
+}
+
+std::vector<std::string> recipes() {
+  std::vector<std::string> out;
+  for (const ihi::Room& r : data().rooms) {
+    bool seen = false;
+    for (const std::string& o : out) seen = seen || o == r.house;
+    if (!seen) out.push_back(r.house);
+  }
+  return out;
+}
+
+ihi::House staffed(const std::string& recipe, const std::string& job, const std::string& jobName, int staff) {
+  ihi::House h = ihi::proof::workplace(recipe, job, 70, 12);
+  for (int i = 0; i < staff; ++i) h.occupants.push_back(ihi::proof::worker(25 + 9 * i, jobName));
+  return h;
+}
+
+// Every recipe's rooms sit apart on each floor, every keep-out touches a room of its recipe,
+// every floor with rooms has a storey row, and House A's floors are where INT-01 put them.
+void testRecipeLayouts() {
+  g_test = "recipe layouts";
+  const ihi::Data& d = data();
+  std::vector<std::string> rs = recipes();
+  CHECK(rs.size() >= 4);
+  for (const char* want : {"house_a", "storefront", "diner", "school"}) {
+    bool found = false;
+    for (const std::string& r : rs) found = found || r == want;
+    CHECK_MSG(found, std::string(want));
+  }
+  for (size_t i = 0; i < d.rooms.size(); ++i) {
+    const ihi::Room& a = d.rooms[i];
+    bool storey = false;
+    for (const ihi::Storey& s : d.storeys) storey = storey || (s.house == a.house && s.floor == a.floor);
+    CHECK_MSG(storey, a.house + " floor " + std::to_string(a.floor) + " has no storeys.csv row");
+    for (size_t j = i + 1; j < d.rooms.size(); ++j) {
+      const ihi::Room& b = d.rooms[j];
+      if (a.house == b.house && a.floor == b.floor) CHECK_MSG(!a.box.overlaps(b.box), a.house + " " + a.id + " / " + b.id);
+    }
+  }
+  for (const ihi::KeepOut& k : d.keepouts) {
+    // inside the recipe's interior (the bounds of its rooms; a stairwell needn't be a room)
+    ihi::Rect all{1e9, 1e9, -1e9, -1e9};
+    for (const ihi::Room& r : d.rooms) {
+      if (r.house != k.house) continue;
+      all = ihi::Rect{std::min(all.x0, r.box.x0), std::min(all.y0, r.box.y0), std::max(all.x1, r.box.x1),
+                      std::max(all.y1, r.box.y1)};
+    }
+    CHECK_MSG(k.box.x0 >= all.x0 && k.box.y0 >= all.y0 && k.box.x1 <= all.x1 && k.box.y1 <= all.y1, k.house + " " + k.id);
+  }
+  CHECK(d.floorZ("house_a", 0) == 40 && d.floorZ("house_a", 1) == 360);
+  CHECK(d.ceilingHeight("house_a", 0) == 300 && d.ceilingHeight("house_a", 1) == 280);
+  CHECK(d.floorZ("storefront", 1) == 460); // over a 400 cm shop storey
+  CHECK(d.floorZ("no_such_recipe", 1) == 360); // unlisted recipes fall back to House A's
+}
+
+// Every recipe dresses in every look, nothing leaves its room's floor, and floor-standing
+// furniture sits on its floor.
+void testRecipesDress() {
+  g_test = "recipes dress";
+  const ihi::Data& d = data();
+  for (const std::string& recipe : recipes()) {
+    for (double wear : {5.0, 30.0, 50.0, 70.0, 85.0}) {
+      for (int vacant = 0; vacant < 2; ++vacant) {
+        ihi::House h = staffed(recipe, "", "", vacant ? 0 : 3);
+        h.wear = wear;
+        ihi::Result r = ihi::dress(d, h);
+        CHECK_MSG(!r.placements.empty(), recipe + " dresses nothing");
+        for (const ihi::Placement& p : r.placements) {
+          const ihi::Room* room = d.room(recipe, p.room);
+          CHECK_MSG(room != nullptr && room->floor == p.floor, recipe + " " + p.prop);
+          if (room == nullptr) continue;
+          CHECK_MSG(p.z >= d.floorZ(recipe, p.floor) - 0.01 &&
+                        p.z <= d.floorZ(recipe, p.floor) + d.ceilingHeight(recipe, p.floor) + 0.01,
+                    recipe + " " + p.prop + " z");
+          if (p.kind == ihi::Kind::Clutter && p.z == d.floorZ(recipe, p.floor)) {
+            CHECK_MSG(room->box.contains(p.x, p.y), recipe + " " + p.prop + " outside " + room->id);
+          }
+        }
+      }
+    }
+  }
+}
+
+// One storefront recipe, three workplaces: the shop floor follows the job_ tag, even shut.
+void testStorefrontVariants() {
+  g_test = "storefront variants";
+  ihi::Result store = ihi::dress(data(), staffed("storefront", "corner_store", "Corner Store", 2));
+  ihi::Result clinic = ihi::dress(data(), staffed("storefront", "clinic", "Clinic", 2));
+  ihi::Result news = ihi::dress(data(), staffed("storefront", "newspaper", "Newspaper", 3));
+  CHECK(count(store, "shop_gondola") == 3 && count(store, "cooler") == 2 && count(store, "exam_couch") == 0);
+  CHECK(bySlot(store, "sh_register") != nullptr && bySlot(store, "sh_register")->prop == "register_shop");
+  CHECK(count(store, "stock") > 0);
+  CHECK(count(clinic, "exam_couch") == 1 && count(clinic, "shop_gondola") == 0 && count(clinic, "stock") == 0);
+  CHECK(bySlot(clinic, "sh_counter")->prop == "counter_clinic_desk");
+  CHECK(count(news, "typewriter") >= 4 && count(news, "shop_gondola") == 0 && count(news, "exam_couch") == 0);
+  CHECK(count(news, "paper_bundle") > 0);
+  // An unknown workplace falls back to the storefront: it reads as the corner store.
+  ihi::Result other = ihi::dress(data(), staffed("storefront", "", "Hat Shop", 1));
+  CHECK(count(other, "shop_gondola") == 3);
+  // The owner's flat is upstairs, over the 400 cm shop storey.
+  const ihi::Placement* sofa = bySlot(store, "ul_sofa");
+  CHECK(sofa != nullptr && sofa->floor == 1 && sofa->z == 460);
+  // Shut, the clinic is still a clinic: its job_ tag stays in extraTags.
+  ihi::House shut = staffed("storefront", "clinic", "Clinic", 0);
+  shut.wear = 70;
+  ihi::Result r = ihi::dress(data(), shut);
+  CHECK(count(r, "exam_couch") + r.taken > 0 && count(r, "shop_gondola") == 0);
+  CHECK(count(r, "files") > 0);
+}
+
+// A diner closed for years: stools over, no fresh coffee, menus left on the tables.
+void testDinerClosed() {
+  g_test = "diner closed";
+  ihi::House open = staffed("diner", "diner", "Diner", 3);
+  ihi::Result o = ihi::dress(data(), open);
+  CHECK(count(o, "coffee_cup") > 0 && count(o, "coffee_pot") == 1 && count(o, "menu") > 0);
+  CHECK(tipped(o, "counter_stool") == 0 && count(o, "counter_stool") == 7);
+  CHECK(bySlot(o, "ct_register") != nullptr && bySlot(o, "ct_register")->z == 40 + 105);
+  ihi::House shut = ihi::proof::workplace("diner", "diner", 70, 66);
+  shut.lastTags = ihi::tagsFor(open, data().tuning);
+  ihi::Result c = ihi::dress(data(), shut);
+  CHECK(c.look == "derelict");
+  CHECK(tipped(c, "counter_stool") >= 4);
+  CHECK(count(c, "coffee_cup") == 0 && count(c, "coffee_pot") == 0 && count(c, "pie") == 0);
+  CHECK(count(c, "menu") > 0 && count(c, "menu") <= 3);
+  CHECK(bySlot(c, "ct_register") == nullptr); // the till is the first thing to go
+  CHECK(param(c, "Lights") == 0);
+  for (const ihi::Placement& p : c.placements) CHECK(p.floor == 0); // one storey
+}
+
+// A school: chairs at the desks while it's open, up on the desks once it closes.
+void testSchool() {
+  g_test = "school";
+  ihi::House open = ihi::proof::workplace("school", "", 71, 15);
+  for (int age = 6; age < 16; ++age) open.occupants.push_back(ihi::proof::worker(age, ""));
+  ihi::Result o = ihi::dress(data(), open);
+  CHECK(count(o, "pupil_desk") == 36 && count(o, "pupil_chair") == 36 && count(o, "chair_upturned") == 0);
+  CHECK(count(o, "teacher_desk") == 3 && count(o, "chalkboard") == 3 && count(o, "stage") == 1);
+  CHECK(count(o, "school_books") > 10 && count(o, "chalk") > 0);
+  CHECK(count(o, "photo") == 0); // pupils are not a family: no family photos in a school
+  ihi::House shut = ihi::proof::workplace("school", "", 71, 40);
+  shut.lastTags = ihi::tagsFor(open, data().tuning);
+  ihi::Result c = ihi::dress(data(), shut);
+  CHECK(count(c, "pupil_chair") == 0 && count(c, "chair_upturned") == 36);
+  for (const ihi::Placement& p : c.placements) {
+    if (p.group == "chair_upturned" && p.tilt == 0) CHECK(p.z == data().floorZ("school", p.floor) + 70);
+  }
+  CHECK(count(c, "apple") == 0);
+  shut.pastSelf = true;
+  CHECK(count(ihi::dress(data(), shut), "echo_carving") == 1);
+}
+
+// The INT-04 proof cases tell their stories.
+void testWorkplaceProofs() {
+  g_test = "workplace proofs";
+  std::vector<ihi::proof::Case> cases = ihi::proof::cases();
+  int seen = 0;
+  for (const ihi::proof::Case& c : cases) {
+    if (c.house.recipe == "house_a") continue;
+    ++seen;
+    ihi::Result r = ihi::dress(data(), c.house);
+    CHECK_MSG(r.look == c.name, c.house.recipe + " " + c.name + " is " + r.look);
+    if (c.name == "derelict") CHECK_MSG(c.house.occupants.empty() && r.taken > 0, c.house.recipe);
+    if (c.house.pastSelf) {
+      int echo = 0;
+      for (const ihi::Placement& p : r.placements) echo += p.echo ? 1 : 0;
+      CHECK_MSG(echo >= 1, c.house.recipe + " " + c.name + " has no Echo");
+    }
+  }
+  CHECK(seen == 9);
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -409,6 +592,8 @@ int main(int argc, char** argv) {
       {"family", testFamilyStory},        {"vacant", testVacantAging},      {"ruin", testRuinAndEmptyLot},
       {"echo", testEchoAndRecords},       {"player", testPlayerFurnitureWins}, {"keepout", testFloorClutterRespectsKeepouts},
       {"proof", testProofStory},
+      {"layouts", testRecipeLayouts},     {"recipes", testRecipesDress},    {"storefront", testStorefrontVariants},
+      {"diner", testDinerClosed},         {"school", testSchool},           {"workplace_proofs", testWorkplaceProofs},
   };
   int ran = 0;
   for (const T& t : tests) {

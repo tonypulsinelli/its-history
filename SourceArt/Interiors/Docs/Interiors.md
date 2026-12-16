@@ -77,6 +77,79 @@ Plan of all six floors: [house_a_looks.svg](house_a_looks.svg) (regenerate with
 - **Fallen furniture lands inside the room**, or stays standing (it's leaning on the wall).
 - **Floor clutter keeps off stairs, door swings and walk lines** (`keepout.csv`).
 - **Echo things are one of a kind** (`house_max` 1).
+- **One recipe, many workplaces.** A slot whose prop depends on the business names a group with
+  `job_` variants; a slot only one business has says so in its own `needs`, written so two can
+  never both hold (`job_clinic`, `job_newspaper+!job_clinic`, `!job_clinic+!job_newspaper`).
+
+## Workplaces (INT-04)
+
+World art's kit builds every sim building from a recipe (`Data/World/kit.json`
+`assembly.sim_kind_to_recipe`). INT-04 dresses the three that people work or learn in, from the same
+files as House A (rows with house `storefront`, `diner`, `school` in `rooms.csv`, `keepout.csv`,
+`slots.csv`). Ground floors are fully dressed; plans: [storefront_looks.svg](storefront_looks.svg),
+[diner_looks.svg](diner_looks.svg), [school_looks.svg](school_looks.svg).
+
+- **Storefront** (Corner Store, Clinic, Newspaper, and any workplace the kit falls back to it for).
+  One recipe, three shop floors, chosen by the `job_` tag: the **Corner Store** by default (aisle
+  shelves, wall shelving, two drinks coolers, ice-cream freezer, bread rack, magazine spinner, sweets,
+  gumball machine, counter and till), the **Clinic** (`job_clinic`: waiting chairs and table, a
+  screened examination couch, scale, trolley, medicine cabinet, eye chart, the doctor's desk and
+  files) or the **Newspaper** (`job_newspaper`: four desks with typewriters, a paste-up light table,
+  the wire teleprinter, filing cabinets, a cork board, bundles of today's paper). The counter, till,
+  back shelves and window displays are one slot each whose prop changes with the job. Behind: a
+  stockroom (racks whose contents follow the job) and the back hall with a U stair. Upstairs is the
+  owner's flat (front room, kitchen, bedroom, bathroom, dressed by the same house rules) and a
+  storeroom over the shop (old stock, or old files). The shop storey is 400 cm (kit
+  `storey_commercial_ground`), so the flat's floor is at z 460: `storeys.csv`.
+- **Diner**: one storey. Five red vinyl booths (three in the front window, two on the side wall), a
+  long counter with seven chrome stools, the back bar (coffee machine, pie case, milkshake mixer),
+  jukebox, letter board of made-up dishes, chrome pendants. Behind a swing door the kitchen
+  (griddle, fryer, range, prep table, dish sink, reach-in, ticket rail), a washroom and a dry store.
+  The two rounded front corners stay clear.
+- **School**: front hall (lockers, coat pegs, trophy cabinet, drinking fountain, U stair), the
+  infants' classroom and the school hall (stage, piano, benches, wall bars, mats, vaulting box,
+  honour board of years) downstairs; the seniors' and juniors' classrooms and the staff room upstairs.
+  Each classroom: chalkboard, teacher's desk and chair, twelve pupils' desks and chairs, stationery
+  cupboard, reading shelf, map and charts, radiators, strip lights.
+
+Clutter for the new room kinds: stock faced up on shelves and in the window, penny sweets and the
+receipt spike on the counter, waiting-room magazines, typed copy and paper bundles; menus, coffee,
+sugar pourers, pie and plates in the diner, a fresh pot on the warmer, pans on the line, an apron on
+its hook; exercise books on every desk, chalk, a globe, an apple for the teacher, piles of marking,
+school bags, balls in the hall, trophies. When a workplace is shut: the shelves picked half bare, stock
+(or files, or old editions) knocked onto the floor, stools over, chairs put up on the desks, books
+swept off them, a menu or two left out, no coffee. No graffiti, no words anywhere but made-up ones.
+Echo: a snapshot of someone you were pinned behind the diner counter; your initials carved in a desk
+lid; in the storefront's flat, the same photo rule as a home.
+
+### How Unreal fills `ihi::House` for a workplace
+
+No new fields: a workplace is a House whose household is its staff.
+
+| `House` field | Storefront / Diner (sim `BuildingKind::Workplace`) | School (`BuildingKind::School`) |
+|---|---|---|
+| `recipe` | `kit.json` `sim_kind_to_recipe.Workplace[Building::name's workplace]` (unknown: `storefront`) | `school` |
+| `buildingId`, `generation`, `wear` | as for a house (`wear` = 100 - `Building::condition`) | same |
+| `occupants` | living people whose `Person::workplace` is this building, `job` = the workplace name; **empty when `Building::open` is false** | living children of school age (`population.schoolStartAge` .. `schoolEndAge`), empty when the school is closed |
+| `extraTags` | always `workplace` and `job_<workplace name in snake case>` (`job_corner_store`, `job_clinic`, `job_newspaper`, `job_diner`), open or shut, so a closed clinic still looks like a clinic | `workplace` |
+| `lastTags` | `tagsFor` of the staff on the day it closed (keeps e.g. the doctor's `educated` oak desk) | `tagsFor` of the last pupils |
+| `pastSelf` | one of the player's past incarnations worked here | one went to school here |
+| `records` | sim Records whose location is this building (the Newspaper's kept editions land on its paste-up table) | same |
+| `married`, `hadChildren`, `daysSinceDeath` | leave false / false / -1 | same |
+| `wealth` | leave the default 120 (neither `poor` nor `wealthy`) | same |
+| `blocked` | Build plans on the lot, as for a house | same |
+
+So `vacant` means *closed*: nobody comes, the heirs of the business carry things off by Wear
+(`taken_at`), stools and chairs go over (`tips_at`), dust sheets go on (`cover_at`) and the lights
+are dead (`Lights` 0). Re-dress when the sim opens or closes the workplace, as for a time skip.
+The tag `workplace` keeps a few home-only rules out (family photos on a school cupboard). The
+storefront's flat dresses from the staff's tags: the grocer lives over the shop.
+
+**Library change (INT-04):** one new data file and two accessors, no changed signatures.
+`Data/Interiors/storeys.csv` gives each recipe's floor heights (`Storey`, `Data::storeys`,
+`Data::floorZ(house, floor)`, `Data::ceilingHeight(house, floor)`; `fileNames()` lists it, so
+`loadDir` needs it). The dresser used House A's fixed 40 / 360; a recipe with no rows still gets
+those. House A's proof JSON is byte-identical.
 
 ## How it reaches the game
 
@@ -88,10 +161,16 @@ Plan of all six floors: [house_a_looks.svg](house_a_looks.svg) (regenerate with
 - INT-03: `Game/Source/ItsHistoryInteriors`, a runtime module that fills `ihi::House` from the sim
   (occupants, Building::generation, Records located here, Build plans) and spawns the placements
   as instanced meshes, re-dressing when a time skip resolves.
-- INT-04: interiors for the other recipes (storefront, diner, school).
+- INT-04: interiors for the other recipes (storefront, diner, school); see "Workplaces" below.
 - Asked of World art (WLD-08): interior kit pieces (interior wall, doorway, floor, House A's L stair).
 
 ## Known limits
+
+- The storefront, diner and school bodies are our reading of `kit.json` (body plus deepest front
+  extra centred in the lot, as House A); World art hasn't built their Blueprints yet. If they seat
+  a body differently, shift that recipe's rows. The blockout level and its 13 views are House A only.
+- The storefront's optional third storey stays shut; the workshop (Lumber Mill, Auto Shop), town
+  hall and cemetery have no interiors yet.
 
 - House A has no interior walls, upper floor or stairs yet; the blockout draws its own until WLD-08.
 - Occupied homes don't yet inherit furniture from the previous household (a new family moving into

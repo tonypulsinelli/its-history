@@ -220,6 +220,21 @@ bool parseRecords(Reader& rd, Data& d) {
   return true;
 }
 
+bool parseStoreys(Reader& rd, Data& d) {
+  if (!rd.need({"house", "floor", "z", "height", "note"})) return false;
+  for (size_t r = 0; r < rd.rows(); ++r) {
+    Storey st;
+    st.house = rd.s(r, "house");
+    if (!rd.integer(r, "floor", st.floor) || !rd.num(r, "z", st.z) || !rd.num(r, "height", st.height)) return false;
+    if (st.height <= 0) return rd.fail(rd.line(r), "height must be positive");
+    for (const Storey& o : d.storeys) {
+      if (o.house == st.house && o.floor == st.floor) return rd.fail(rd.line(r), "duplicate floor");
+    }
+    d.storeys.push_back(st);
+  }
+  return true;
+}
+
 bool parseLooks(Reader& rd, Data& d) {
   if (!rd.need({"stage", "wear_min", "wear_max", "look", "floors"})) return false;
   for (size_t r = 0; r < rd.rows(); ++r) {
@@ -312,9 +327,28 @@ std::vector<const Prop*> Data::group(const std::string& g) const {
   return out;
 }
 
+// House A's floors: the fallback for a recipe or floor storeys.csv doesn't list.
+constexpr double kDefaultFloorZ[2] = {40.0, 360.0};
+constexpr double kDefaultCeiling[2] = {300.0, 280.0};
+
+double Data::floorZ(const std::string& house, int floor) const {
+  for (const Storey& s : storeys) {
+    if (s.house == house && s.floor == floor) return s.z;
+  }
+  return kDefaultFloorZ[floor > 0 ? 1 : 0];
+}
+
+double Data::ceilingHeight(const std::string& house, int floor) const {
+  for (const Storey& s : storeys) {
+    if (s.house == house && s.floor == floor) return s.height;
+  }
+  return kDefaultCeiling[floor > 0 ? 1 : 0];
+}
+
 const std::vector<std::string>& fileNames() {
-  static const std::vector<std::string> names = {"tuning.csv", "rooms.csv",   "keepout.csv", "slots.csv", "props.csv",
-                                                 "clutter.csv", "records.csv", "looks.csv",   "params.csv"};
+  static const std::vector<std::string> names = {"tuning.csv",  "rooms.csv",   "keepout.csv", "slots.csv",
+                                                 "props.csv",   "clutter.csv", "records.csv", "looks.csv",
+                                                 "params.csv",  "storeys.csv"};
   return names;
 }
 
@@ -330,6 +364,7 @@ bool parseFile(const std::string& name, const std::string& text, Data& out, std:
   if (name == "looks.csv") return parseLooks(rd, out);
   if (name == "params.csv") return parseParams(rd, out);
   if (name == "tuning.csv") return parseTuning(rd, out);
+  if (name == "storeys.csv") return parseStoreys(rd, out);
   error = name + ": unknown file";
   return false;
 }

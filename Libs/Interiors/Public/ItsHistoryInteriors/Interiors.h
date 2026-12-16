@@ -65,6 +65,15 @@ struct RecordRule {
   int hideBelow = 0;
 };
 
+// Data/Interiors/storeys.csv (INT-04): where each floor of a recipe stands. A recipe or
+// floor with no row uses House A's (floor 0 at z 40 under 300 cm, floor 1 at z 360 under 280).
+struct Storey {
+  std::string house;
+  int floor = 0;
+  double z = 0;      // top of the floor, actor cm
+  double height = 0; // floor to ceiling, cm
+};
+
 struct LookRow {
   std::string stage, look;
   double wearMin = 0, wearMax = 0;
@@ -106,12 +115,16 @@ struct Data {
   std::vector<RecordRule> records;
   std::vector<LookRow> looks;
   std::vector<Param> params;
+  std::vector<Storey> storeys;
   Tuning tuning;
 
   const Room* room(const std::string& house, const std::string& id) const;
   const Prop* prop(const std::string& id) const;
   // Props of a group, in file order.
   std::vector<const Prop*> group(const std::string& group) const;
+  // Floor top (actor cm) and floor-to-ceiling height of a recipe's floor (storeys.csv).
+  double floorZ(const std::string& house, int floor) const;
+  double ceilingHeight(const std::string& house, int floor) const;
 };
 
 // Parses one file's text (the name picks the format: "rooms.csv", "slots.csv", ...).
@@ -160,6 +173,7 @@ struct House {
   std::vector<RecordIn> records;  // sim Records whose location is this building
   std::vector<Blocked> blocked;
   std::vector<std::string> extraTags; // anything else Unreal wants to test in 'needs'
+                                      // (a workplace: "workplace", "job_<name>"; Interiors.md)
   // Tags of the last household that lived here (tagsFor on them, the day they left
   // or died). An empty house keeps their furniture and what they left behind, so
   // a later life walks into the widow's front room, not a stranger's.
