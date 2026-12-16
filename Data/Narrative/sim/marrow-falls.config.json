@@ -1,0 +1,21 @@
+// Narrative override for the sim core (NAR-01 sample file the sim loads).
+// Load: its_history_runner --config Data/Narrative/sim/marrow-falls.config.json
+// Same ids, kinds and params as Config/defaults.json; only the Almanac text
+// changes, written in the game's voice. Source of truth for these lines is
+// rare_events.json (rules.simAlignment). It's History, a game by Apoth/TP.
+{
+  "rebirthChoice": {
+    "omenPool": [
+      { "id": "beloved",     "kind": "friends",        "param": 8,  "text": "Eight chairs pulled up to one table, and every one of them there for you." },
+      { "id": "sworn_enemy", "kind": "enemy",          "param": 0,  "text": "Someone in this town will want you in the ground. Let them want." },
+      { "id": "vows",        "kind": "married",        "param": 0,  "text": "Say the words at St. Agnes with the whole town in the pews." },
+      { "id": "heir",        "kind": "child",          "param": 3,  "text": "Three small coats on the hooks by your door." },
+      { "id": "old_bones",   "kind": "age",            "param": 80, "text": "Eighty candles. Somebody will have to open a window." },
+      { "id": "ink",         "kind": "diaries",        "param": 25, "text": "Twenty-five pages in your own hand, left where someone will find them." },
+      { "id": "own_grave",   "kind": "past_headstone", "param": 0,  "text": "Climb the bluff and read your own name in stone." },
+      { "id": "own_hand",    "kind": "past_record",    "param": 0,  "text": "Read a page you wrote before you were born." },
+      { "id": "own_name",    "kind": "past_story",     "param": 0,  "text": "Hear your old name in a stranger's mouth." },
+      { "id": "old_roof",    "kind": "home_again",     "param": 0,  "text": "Sleep again under a roof you once paid for." }
+    ]
+  }
+}
