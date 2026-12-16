@@ -149,6 +149,33 @@ because a same-day condition rarely meets the weekly roll; it needs a parent-sco
 self born within N days"). A household window would wrongly catch a parent's new baby. `elder_widowed` needs the late partner cast after `Person::partner`
 is cleared; `adult_courier_year_review` needs `self.workplace == newspaper`. Both are sim-side.
 
+## Pacing and achievement reachability (QA-05, QA-06)
+
+**Pacing.** Measured with `its_history_runner --verbose --narrative Data/Narrative` over
+90 lives (seeds 1 to 15, policies family and mixed, 3 lives each), counting the
+player's life-event moments. Before this pass, with the director live, the median
+longest quiet stretch was 18.5 years, almost all of it between ages 40 and 80.
+18 new events for the middle and late years (fence lines, old friends drifting,
+anniversaries, jury duty, the Co-op bench, a long winter alone) use only
+conditions the director already parses. Three events that came back every two or three years
+have longer cooldowns, and ten of the new adult events carry on into old age. After: **a median of 61 moments a life, and a median longest
+quiet stretch of 6 years** (about 1.3 real hours at Standard). The knob for overall
+density is Sim's `narrative.playerEventChancePerWeek`; per-event `cooldownYears`
+keep any one moment from repeating.
+
+**Achievements.** QA found 42 of 55 never earned. Grouped by what unblocks them, cheapest first:
+
+| Group | Achievements | What the sim needs |
+|---|---|---|
+| A. Grant hooks only: the data already exists | It Went Red, Nobody Dates Here Anymore, Lock Your Doors, Nobody Locks Anything, Allegedly, Dear Me, Somebody Had Opinions, Front Page, Keeping It in the Family, Condemned, How Did You Know That?, Hearsay, Still Here, Long Table, Wrecking Ball, Everybody's Cousin, Paying Attention, Picky, Superstitious, Forgot by Breakfast, Wrong Door, Family Tradition, Full Circle, *Happy Birthday, Me*, In Your Own Words (once the chosen epitaph reaches the stone) | One rule table: "grant X when condition C holds at hook H" (hooks: yearly, death, incarnation, birth, readRecord, visitHeadstone, actOnPastLife, hearStory), conditions in the director's grammar. Then Narrative owns the rules in `achievements.json` instead of Sim hand-writing 25 checks |
+| B. Per-life counters | Kettle Black (50 told facts), Due Diligence (20 facts inked from pencil), Poker Face (no slips while holding 10+ facts about the living), Easy Come (peak wealth rank) | Four counters on `Soul::life`; then group A's rule table grants them |
+| C. Past-life enemies on the Soul | Some Things Never Change, Water Under the Bridge, Setting the Record Straight | Keep past incarnations' sworn-enemy ids (and the teller of a wrong story) on the Soul |
+| D. Wills and loops (SIM-07 and the causal rule system) | Your Own Heir, Haunting, Family Resemblance, The Same Name, Return to Sender, Came Up Laughing | Wills; enemy-household and killer-descendant birth weighting; a naming hook; `gapFrom` and `fixedGapYears` rules; place of death |
+| E. New systems | Boom Town (player businesses), *Cupid, Unlicensed* (an introduce verb), Nana Bell Knew (birth attendants) | Later milestones; fine to stay unearned for the slice |
+| F. Rare by design | Your Own Grandchild | Implemented; needs a player who dies on a grandchild's birth day. QA's policies never try it |
+
+Recommendation: group A plus B as one Sim card. That alone makes 29 more achievements earnable.
+
 ## Decided
 
 - **Signs are all or nothing** (Tony, 2026-12-16): meet every Sign in the Almanac to choose your next birth; fewer gives a random birth.
