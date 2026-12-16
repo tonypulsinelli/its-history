@@ -127,21 +127,27 @@ or `needs_sim` with the precise need.
 
 ## Conditions the life-event director should add (ranked)
 
-The sim's director (SIM-09) runs 36 of the 91 life events today. Ranked by
-how many events each unlocks and how close it sits to the game's core idea.
-Counts come from scanning `life_events.json` triggers; an event can need more
-than one.
+From `its_history_runner --narrative Data/Narrative --narrative-report` on
+SIM-09: 46 of 91 life events run; these are what the other 45 wait on, most
+wanted first.
 
-| Rank | Condition | Events | Why this rank |
+| Rank | Condition | Events | Cost guess |
 |---|---|---|---|
-| 1 | **Places**: `workplace(<landmark>).open` mapped through `town.json` `simName` (the sim already has `Building::open`), then `landmark(<id>)` state for places that aren't sim buildings (the Falls, St. Agnes, the Rivoli, the Undertow, the Iron Bridge) | 15 | Biggest unlock; the workplace half is cheap |
-| 2 | **Past-self checks**: `other.memoryOf(soul.previous)`, `soul.homes`, the teller cast for stories about a past self | 10 | The game's core fantasy: the town remembering you |
-| 3 | **Event flags**: per-person flags that event choices set and later triggers read (`self.flag.firstWord`, `epitaphChosen`), plus household flags (pet, lookingToMove) | 11 | Cheap: the director owns them; no new sim system |
-| 4 | **Seasons and seeded weather**: 13-week seasons; freezes, storms and floods rolled per year from the seed | 12 | Also needed by rare events (NAR-03) |
-| 5 | **`any()` / `count()` over a set of people** (children, household, contacts) with a simple predicate | 8 | Unblocks family and crowd moments |
-| 6 | **Fact recency**: "a fact of kind K about X in the last N days" | 7 | Reactions to things that just happened |
-| 7 | **Town calendar and attendance**: Founders' Day, the Pike Derby, who attends a wedding or funeral | 3 | Festivals and objections |
-| 8 | **Streets** as data (Wren Street, the Flats) | 3 | Also asked for in request 10 above |
+| 1 | **Past-self checks**: `other.memoryOf(soul.previous)` (impression, existence), a past incarnation's headstone or records (`Record::subject in soul.incarnations`), `soul.previous.headstone.legible`, walking past a building in `soul.homes`, "other was partner of soul.previous", living descendants | 11 | Medium. This is the game's core fantasy: the town remembering you |
+| 2 | **Places**: `landmark(<id>).exists / .open / .stage` for the landmarks that aren't sim buildings (St. Agnes, the Falls, the mall, the Rivoli, the Quarry, the Iron Bridge, the Undertow, the Main Street payphone) | 10 | Medium: a small landmark table with state |
+| 3 | **Workplaces by landmark id**: `workplace(<landmark>).open`, `!workplace(self.workplace).open`, `self.workplace == <landmark>` (map through `town.json` `simName`) | 5 | Cheap: `Building::open` exists |
+| 4 | **Casts**: "a grandchild", "the killer" (`Person::killedBy`) | 2 | Cheap |
+| 5 | **Set predicates**: `any(...)` / `count(...)` over household, children or classmates, `knows(fact)`, recent facts by kind about self | 5 | Medium |
+| 6 | **Town calendar and weddings**: Founders' Day, the Pike Derby, a wedding scheduled, attending someone's wedding | 4 | Medium |
+| 7 | **Household state**: a pet, parents away, a family moved in next door | 3 | Cheap to medium |
+| 8 | **Streets**: `self.household.home on <street>` | 2 | Cheap once streets are data |
+| 9 | **Weather**: a seeded storm (also wanted by rare events) | 1 | Medium |
+| 10 | **Risk provenance**: "this death followed a player-chosen risk" | 1 | Cheap |
+
+Content-side notes for SIM-09: `adult_baby_born` now uses `fact.Birth in self.household within 14 days`
+(a same-day condition almost never meets the weekly roll) and still did not fire for the player
+in 12 test lives; worth a look. `elder_widowed` needs the late partner cast after `Person::partner`
+is cleared; `adult_courier_year_review` needs `self.workplace == newspaper`. Both are sim-side.
 
 ## Decided
 

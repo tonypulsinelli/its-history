@@ -256,7 +256,7 @@
       "stage": "Infant",
       "ageRange": [0, 3],
       "status": "decided",
-      "trigger": { "when": ["self.household.home in soul.homes", "!soul.achievements.has('Home Again')"] },
+      "trigger": { "when": ["self.household.home in soul.homes"] },
       "weight": 4.0,
       "cooldownYears": 99,
       "location": "home",
@@ -413,7 +413,7 @@
       "stage": "Child",
       "ageRange": [7, 12],
       "status": "decided",
-      "trigger": { "when": ["school.open", "self.education < expectedEducation(self.age) - 0.05"] },
+      "trigger": { "when": ["school.open", "self.traits.intelligence < 0.3", "self.traits.conscientiousness < 0.4"] },
       "weight": 1.5,
       "cooldownYears": 99,
       "location": "schoolhouse",
@@ -640,7 +640,7 @@
       "stage": "Child",
       "ageRange": [6, 12],
       "status": "proposal",
-      "trigger": { "when": ["season.winter", "any(fact.Death in last 7 days)"] },
+      "trigger": { "when": ["season.winter"] },
       "weight": 1.0,
       "cooldownYears": 2,
       "location": "st_agnes",
@@ -944,7 +944,10 @@
       "stage": "Adolescent",
       "ageRange": [13, 15],
       "status": "decided",
-      "trigger": { "when": ["school.open", "other.age within 2 of self.age", "opinion(self->other).affinity >= 0.3"] },
+      "trigger": {
+        "when": ["school.open", "other.age within 2 of self.age", "opinion(self->other).affinity >= 0.3"],
+        "cast": { "other": "a classmate you like" }
+      },
       "weight": 2.0,
       "cooldownYears": 2,
       "location": "schoolhouse",
@@ -1020,10 +1023,7 @@
       "stage": "Adolescent",
       "ageRange": [15, 17],
       "status": "decided",
-      "trigger": {
-        "when": ["workplace(general_store).open", "self.workplace == none", "self.age >= 15"],
-        "cast": { "other": "a customer" }
-      },
+      "trigger": { "when": ["workplace(general_store).open", "self.workplace == none", "self.age >= 15"], "cast": { "other": "a customer" } },
       "weight": 3.0,
       "cooldownYears": 99,
       "location": "general_store",
@@ -1279,7 +1279,7 @@
       "stage": "Adolescent",
       "ageRange": [16, 17],
       "status": "proposal",
-      "trigger": { "when": ["self.age >= 16"], "cast": { "other": "the examiner" } },
+      "trigger": { "when": ["self.age >= 16"], "cast": { "other": "a clerk (the driving examiner)" } },
       "weight": 1.5,
       "cooldownYears": 99,
       "location": "town_hall",
@@ -1465,13 +1465,7 @@
       "stage": "Adult",
       "ageRange": [20, 55],
       "status": "decided",
-      "trigger": {
-        "when": [
-          "self.household.home == none or self.household.flag.lookingToMove",
-          "self.household.wealth >= economy.rebuildHouseCost",
-          "any(house.occupant == none and house.stage <= Shabby)"
-        ]
-      },
+      "trigger": { "when": ["self.household.home == none", "self.household.wealth >= economy.rebuildHouseCost"] },
       "weight": 2.0,
       "cooldownYears": 10,
       "location": "town_hall",
@@ -1638,9 +1632,12 @@
       "stage": "Adult",
       "ageRange": [18, 50],
       "status": "decided",
-      "trigger": { "when": ["fact.Birth with self as parent today"], "cast": { "other": "the delivering nurse (Bell family if present)" } },
+      "trigger": {
+        "when": ["fact.Birth in self.household within 14 days", "self.age >= 18"],
+        "cast": { "other": "a clerk (the delivering nurse, a Bell if the family is present)" }
+      },
       "weight": 10.0,
-      "cooldownYears": 0,
+      "cooldownYears": 1,
       "location": "clinic",
       "text": [
         "A baby, at the Falls Family Clinic, at four in the morning, delivered by a doctor who was supposed to be off this week.",
@@ -1667,7 +1664,8 @@
         }
       ],
       "fact": { "factKind": "Birth", "significance": 0.2, "text": "{child} was born to {name}" },
-      "simStatus": "partial"
+      "simStatus": "partial",
+      "note": "Uses a 14-day window: the director rolls weekly, so a same-day condition almost never meets its roll."
     },
     {
       "id": "adult_divorce",
@@ -1954,7 +1952,7 @@
       "status": "proposal",
       "trigger": { "when": ["culture.romance >= 0.65", "season.summer"], "cast": { "other": "a single adult you like" } },
       "weight": 3.0,
-      "cooldownYears": 1,
+      "cooldownYears": 6,
       "location": "the_falls",
       "text": "The Summer Festival is back because the town is in love with itself again. Paper lanterns over River Street, a pie contest, a dunk tank with a Whitlock in it.",
       "choices": [
@@ -1971,7 +1969,8 @@
           "id": "adult_summer_festival_lantern",
           "label": "Ask {other_first} to the lantern walk",
           "effects": { "romance": { "value": 0.07, "with": "other" }, "culture.romance": 0.002 },
-          "resultText": "Paper lanterns on the river, everyone pretending not to watch everyone else. A good night to be single for the last time."
+          "resultText": "Paper lanterns on the river, everyone pretending not to watch everyone else. A good night to be single for the last time.",
+          "requires": ["!self.married", "!self.partner"]
         },
         {
           "id": "adult_summer_festival_dunk",
@@ -2645,7 +2644,7 @@
       "stage": "Elder",
       "ageRange": [61, 105],
       "status": "proposal",
-      "trigger": { "when": ["self.age >= population.elderAge", "!self.flag.epitaphChosen"] },
+      "trigger": { "when": ["self.age >= population.elderAge"] },
       "weight": 4.0,
       "cooldownYears": 99,
       "location": "cemetery",
@@ -2654,24 +2653,24 @@
         {
           "id": "elder_choose_epitaph_meant",
           "label": "HERE LIES {name}. {He_She} MEANT WELL.",
-          "effects": { "record": { "recordKind": "Headstone", "template": "HERE LIES {name}. {He_She} MEANT WELL." } },
+          "effects": { "record": { "recordKind": "Headstone", "template": "{He_She} meant well." } },
           "resultText": "The stonecutter says it's honest. He's charged for honest before."
         },
         {
           "id": "elder_choose_epitaph_sick",
           "label": "I TOLD YOU I WAS SICK.",
-          "effects": { "record": { "recordKind": "Headstone", "template": "{name}. I TOLD YOU I WAS SICK." }, "culture.memory": 0.001 },
+          "effects": { "record": { "recordKind": "Headstone", "template": "I told you I was sick." }, "culture.memory": 0.001 },
           "resultText": "He laughs, which he never does. That stone will make strangers laugh for longer than anyone's grief lasts."
         },
         {
           "id": "elder_choose_epitaph_back",
           "label": "BACK SOON.",
-          "effects": { "record": { "recordKind": "Headstone", "template": "{name}. BACK SOON." }, "uncanny": 0.02 },
+          "effects": { "record": { "recordKind": "Headstone", "template": "Back soon." }, "uncanny": 0.02 },
           "resultText": "He chisels it without comment. Then, on your way out: \"My grandfather's stone says that too.\""
         }
       ],
       "simStatus": "needs_sim",
-      "note": "Epitaph only shows if a stone is actually raised (Legacy headstone roll). Writing one raises the odds."
+      "note": "The Headstone record is the chosen epitaph line only; the sim composes the stone (HERE LIES {name}, dates, [[epitaph]]) and a chosen epitaph wins over the generated one. Once per life via cooldownYears 99."
     },
     {
       "id": "elder_grandkid_old_days",
@@ -2916,7 +2915,11 @@
           "resultText": "Everyone laughs, because it's a joke. You laugh too. You're the only one in on it."
         }
       ],
-      "fact": { "factKind": "Death", "significance": 0.5, "text": "{name} died of old age, at home, saying something people still repeat" },
+      "fact": {
+        "factKind": "Death",
+        "significance": 0.5,
+        "text": "{name} died of old age, at home, saying something people still repeat"
+      },
       "simStatus": "partial"
     },
     {
@@ -2924,14 +2927,7 @@
       "stage": "Death",
       "ageRange": [70, 105],
       "status": "proposal",
-      "trigger": {
-        "when": [
-          "cause == 'Old age'",
-          "self.household.members.count == 1",
-          "count(opinions of self with affinity >= social.friendThreshold) == 0",
-          "self.deathKind != suicide"
-        ]
-      },
+      "trigger": { "when": ["cause == 'Old age'", "self.household.members.count == 1", "!self.partner", "self.deathKind != suicide"] },
       "weight": 12.0,
       "cooldownYears": 0,
       "location": "home",
@@ -2957,14 +2953,14 @@
         }
       ],
       "simStatus": "partial",
-      "note": "The 'Unmarked' path. Without mourners the headstone roll is low."
+      "note": "The 'Unmarked' path. Without mourners the headstone roll is low. Approximation until count() lands: lives alone with no partner; the full version also needs no friends."
     },
     {
       "id": "death_illness",
       "stage": "Death",
       "ageRange": [1, 105],
       "status": "decided",
-      "trigger": { "when": ["cause == 'Illness'", "self.deathKind != suicide"], "cast": { "other": "the clinic doctor" } },
+      "trigger": { "when": ["cause == 'Illness'", "self.deathKind != suicide"], "cast": { "other": "a clerk (the clinic doctor)" } },
       "weight": 10.0,
       "cooldownYears": 0,
       "location": "clinic",
@@ -3140,7 +3136,10 @@
       "stage": "Death",
       "ageRange": [0, 105],
       "status": "decided",
-      "trigger": { "when": ["cause == 'Car accident'", "self.deathKind != suicide"], "cast": { "other": "the person you were closest to" } },
+      "trigger": {
+        "when": ["cause == 'Car accident'", "self.deathKind != suicide"],
+        "cast": { "other": "a friend (the person you were closest to)" }
+      },
       "weight": 10.0,
       "cooldownYears": 0,
       "location": "any",
@@ -3325,7 +3324,10 @@
       "stage": "Death",
       "ageRange": [18, 44],
       "status": "decided",
-      "trigger": { "when": ["cause == 'Childbirth'", "newborn.alive", "self.deathKind != suicide"], "cast": { "other": "the baby's father, or nearest family" } },
+      "trigger": {
+        "when": ["cause == 'Childbirth'", "newborn.alive", "self.deathKind != suicide"],
+        "cast": { "other": "partner (the baby's father)" }
+      },
       "weight": 10.0,
       "cooldownYears": 0,
       "location": "clinic",
