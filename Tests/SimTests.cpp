@@ -286,7 +286,8 @@ static void setUpPregnancy(Fixture& f, int daysToBirth, PersonId& mother) {
 
 TEST_CASE(your_own_father_loop_is_guaranteed_on_the_birth_day) {
   SimConfig cfg;
-  cfg.health.playerRiskDeathChance = 1.0; // the risk always goes wrong, for the test
+  cfg.health.deathChanceAtFullDanger = 1.0; // the risk always goes wrong, for the test
+  cfg.health.plainRiskDanger = 1.0;
   Fixture f(21, cfg);
   PersonId mother;
   setUpPregnancy(f, 1, mother);
@@ -531,16 +532,26 @@ TEST_CASE(your_own_mother_holds_for_a_real_death_in_childbirth) {
   CHECK(f.me().mother == mum);
 }
 
-TEST_CASE(taking_a_risk_is_once_a_day_and_the_sims_call) {
+TEST_CASE(taking_a_risk_has_a_seasons_cooldown_and_is_the_sims_call) {
   SimConfig cfg;
-  cfg.health.playerRiskDeathChance = 0.0;
+  cfg.health.plainRiskDanger = 0.0; // harmless
   Fixture f(5, cfg);
-  CHECK(!f.sim.player().takeRisk("Swam the quarry"));
-  f.w().cfg.health.playerRiskDeathChance = 1.0;
-  CHECK(!f.sim.player().takeRisk("Swam the quarry")); // already took one today
+  f.makeAdult(Sex::Male, 20);
+  PlayerApi& api = f.sim.player();
+  CHECK(api.riskCooldownDaysLeft() == 0);
+  CHECK(!api.takeRisk("Swam the quarry"));
+  CHECK(api.riskCooldownDaysLeft() == cfg.health.riskCooldownDays);
+  f.w().cfg.health.plainRiskDanger = 1.0;
+  f.w().cfg.health.deathChanceAtFullDanger = 1.0;
+  CHECK(!api.takeRisk("Swam the quarry")); // cooling down
+  CHECK(!api.takeRisk("Swam the quarry", 1.0)); // either overload
+  for (int d = 0; d < cfg.health.riskCooldownDays - 1; ++d) f.sim.stepDay();
+  CHECK(api.riskCooldownDaysLeft() == 1);
+  CHECK(!api.takeRisk("Swam the quarry"));
   CHECK(f.sim.player().alive());
   f.sim.stepDay();
-  CHECK(f.sim.player().takeRisk("Swam the quarry"));
+  CHECK(api.riskCooldownDaysLeft() == 0);
+  CHECK(api.takeRisk("Swam the quarry"));
   CHECK(!f.sim.player().alive());
 }
 
@@ -1166,13 +1177,10 @@ TEST_CASE(dare_danger_sets_a_small_shown_chance) {
   CHECK(std::fabs(api.riskDeathChance(1.0) - 0.25) < 1e-12);
   CHECK(api.riskDeathChance(0.2) < 0.003); // a low dare is rarely fatal
   CHECK(api.riskDeathChance(2.0) == api.riskDeathChance(1.0)); // clamped
-  // Harmless dares never kill, and only one roll a day.
-  for (int d = 0; d < 200; ++d) {
-    CHECK(!api.takeRisk("Jump the creek", 0.0));
-    CHECK(!api.takeRisk("Jump the creek", 1.0)); // same day: refused
-    f.sim.stepDay();
-    if (!f.me().alive()) break;
-  }
+  // Harmless dares never kill; a second dare inside the cooldown is refused.
+  CHECK(!api.takeRisk("Jump the creek", 0.0));
+  CHECK(!api.takeRisk("Jump the creek", 1.0));
+  CHECK(f.me().alive());
 }
 
 TEST_CASE(lifestyle_scales_illness_between_worst_and_best) {

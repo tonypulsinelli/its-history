@@ -74,10 +74,12 @@ The game (or the headless runner) implements `PlayerAgent`:
   `flirt`, `sabotage`, `tellFact`) cost one of `player.actionsPerWeek`; life
   verbs (`writeDiary`, `writeDeadLetter`, `readRecord`, `hearStory`,
   `hearStoryFrom`, `visitHeadstone`, `actOnPastLife`, `die`).
-- `takeRisk(what)`: do something dangerous today (once a day). The sim rolls
-  `health.playerRiskDeathChance`; if it goes wrong it is an accident, which a
-  causal loop accepts. This is how a player courts a same-day death without
-  scripting the outcome.
+- `takeRisk(what)`: do something dangerous, a dare at `health.plainRiskDanger`
+  (0.6: about 5%). The sim rolls it; if it goes wrong it is an accident, which a
+  causal loop accepts. After any risk the next is refused for
+  `health.riskCooldownDays` (91, one season; Tony, 2026-12-16: lower odds and a
+  cooldown, so death on demand isn't available). A same-day loop now has to be
+  courted with luck and timing, not repetition.
 - `die(cause, bySuicide)`: for a death the game has already decided. A death
   the player chose must be reported as suicide, and suicide never satisfies a
   causal loop. It can never be a death in childbirth, which only the sim decides.
@@ -322,7 +324,8 @@ The game sets these from its season beats; the sim rolls every outcome.
 
 | API | What it does |
 |---|---|
-| `takeRisk(what, danger)` | A dare, danger 0..1. Death chance = `health.deathChanceAtFullDanger` × danger^`riskDangerExponent` (defaults 0.25 and 3: 0.2 → 0.2%, 0.5 → 3.1%, 1 → 25%). Once a day; a death is an accident. The old `takeRisk(what)` still rolls `playerRiskDeathChance`. |
+| `takeRisk(what, danger)` | A dare, danger 0..1. Death chance = `health.deathChanceAtFullDanger` × danger^`riskDangerExponent` (defaults 0.25 and 3: 0.2 → 0.2%, 0.5 → 3.1%, 1 → 25%). One risk per `health.riskCooldownDays` (91) across both overloads; a death is an accident. The plain `takeRisk(what)` is danger `plainRiskDanger` (0.6, about 5%). |
+| `riskCooldownDaysLeft()` | Days until the next risk is allowed (0 = ready), for the dare card. |
 | `riskDeathChance(danger)` | The exact chance above, for the dare card. |
 | `setLifestyle(score)` | 0..1, 0.5 = ordinary. Illness risk × `lifestyleWorst` (1.8) at 0, ×1 at 0.5, × `lifestyleBest` (0.6) at 1. Persists. |
 | `setEducationEffort(mult)` | Multiplies school learning, clamped to `career.educationEffortMin..Max` (0.25..2). |

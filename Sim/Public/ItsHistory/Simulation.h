@@ -137,18 +137,20 @@ public:
   void visitHeadstone(RecordId headstone);                    // may earn "Here Lies Me"
   // Act on past-life knowledge the character can't explain (a "slip").
   bool actOnPastLife(FactId fact, const std::vector<PersonId>& witnesses);
-  // Do something dangerous today (climb the mill roof, swim the quarry). At most
-  // once per day; the sim rolls health.playerRiskDeathChance and, if it goes
-  // wrong, the character dies in an accident (DeathKind::Accident), which a
-  // causal loop accepts. Returns true if it killed the character. This is the
-  // legitimate way to court a same-day death; the outcome is the sim's.
-  // Like die(), may create a person (a near-term birth): don't hold a Person&.
+  // Do something dangerous (climb the mill roof, swim the quarry): a dare at
+  // health.plainRiskDanger. The sim rolls it and, if it goes wrong, the
+  // character dies in an accident (DeathKind::Accident), which a causal loop
+  // accepts. After any risk the next is refused for health.riskCooldownDays
+  // (one season). Returns true if it killed the character; the outcome is the
+  // sim's. Like die(), may create a person (a near-term birth): don't hold a Person&.
   bool takeRisk(const std::string& what);
   // A dare with a danger level (SIM-10): 0 = harmless .. 1 = reckless. The sim
-  // rolls riskDeathChance(danger); same once-a-day rule and accident death.
+  // rolls riskDeathChance(danger); same cooldown and accident death.
   bool takeRisk(const std::string& what, double danger);
   // The exact chance takeRisk(what, danger) kills, for the dare card.
   double riskDeathChance(double danger) const;
+  // Days until the next risk is allowed (0 = ready), for the dare card.
+  int riskCooldownDaysLeft() const;
 
   // --- gameplay levers (SIM-11..13); set once a season by the game ----------
   // How healthily the character lives, 0..1 (0.5 = ordinary). Scales illness risk
