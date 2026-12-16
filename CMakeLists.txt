@@ -5,6 +5,14 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Same floating-point rounding everywhere, for every target (the runner's
+# scripted policies feed decisions back into the sim too).
+if(MSVC)
+  add_compile_options(/fp:precise)
+else()
+  add_compile_options(-ffp-contract=off)
+endif()
+
 # The core is built the way Unreal builds modules: no exceptions, no RTTI.
 file(GLOB SIM_SOURCES CONFIGURE_DEPENDS Sim/Private/*.cpp)
 add_library(ItsHistorySim STATIC ${SIM_SOURCES})
