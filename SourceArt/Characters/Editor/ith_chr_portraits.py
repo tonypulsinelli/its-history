@@ -9,9 +9,13 @@ It's History, a game by Apoth/TP).
 *** itself when done (or after ITH_PORTRAIT_TIMEOUT seconds, default 900).
 
 One person per editor session by default (ITH_PORTRAITS_PER_RUN): a person
-whose four PNGs already exist is skipped, so re-run until left=0. Skinned asset
-and texture compiles are limited to one at a time, and nobody new is opened at
-ITH_PORTRAIT_RAM_STOP% RAM (default 62).
+whose four PNGs already exist is skipped, so re-run until left=0. Each opening
+counts as a try in portraits_ledger.json (next to the PNGs); after
+ITH_PORTRAIT_TRIES tries (default 3) a person is given up (gaveup=N), so one
+who always fails can't block the rest. Skinned asset and texture compiles are
+limited to one at a time, nobody new is opened at ITH_PORTRAIT_RAM_STOP% RAM
+(default 62), and the job stops (editor quits) if RAM reaches
+ITH_PORTRAIT_RAM_KILL% (default 72) while a person compiles or shoots.
 For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
   1. opens the asset's MetaHuman editor (Epic's example: the preview actor
      needs it), waits 60 ticks for it to open, then spawn_meta_human_actor
@@ -22,7 +26,8 @@ For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
   3. takes four high-res shots with a camera actor framed on the actor's
      bounds: full body and face, from two sides 90 degrees apart (we don't
      know yet which way the preview actor faces);
-  4. closes the asset editor, which removes the preview actor.
+  4. closes the asset editor, which removes the preview actor, and only
+     then releases the character from editing if the script added it.
 Lighting: the open world's own sun, or (if it has none) a sun, sky atmosphere
 and real-time sky light that the script adds. It never creates, loads or saves
 a level (a level switch crashes this editor), works ITH_PORTRAIT_Z cm (default
@@ -30,7 +35,7 @@ a level (a level switch crashes this editor), works ITH_PORTRAIT_Z cm (default
 editor with -unattended on a /Game map (it waits until one is open, since
 nothing can be spawned into /Engine/Maps/Entry); the map is never saved. PNGs go to $ITH_RUNNER_OUT/Characters/portraits (else
 Game/Saved/ITH/Characters/portraits). Report portraits.json; last line:
-ITH_CHR_PORTRAITS=<shots written>/<shots planned> left=<people> <report path>.
+ITH_CHR_PORTRAITS=<shots written>/<shots planned> left=<people> gaveup=<people> <report path>.
 """
 from __future__ import annotations
 
@@ -53,6 +58,8 @@ OPEN_WAIT = 60      # ticks after opening the MetaHuman editor before spawning
 SPAWN_TRIES = 6     # spawn attempts, 30 ticks apart
 RIG_Z = int(os.environ.get("ITH_PORTRAIT_Z", "100000"))   # cm above the open world's origin
 FOV = 30.0
+MAX_TRIES = 3       # editor sessions per person before giving up (ITH_PORTRAIT_TRIES)
+RAM_CHECK_TICKS = 30
 
 
 def portrait_names(env_value):
@@ -105,18 +112,35 @@ def shot_file(out_dir, asset, kind, yaw):
     return os.path.join(out_dir, "%s_%s_%03d.png" % (asset, kind, int(yaw)))
 
 
-def portrait_batch(names, directory, per_run):
-    """(this run, done, later): a person is done when all their shots exist.
-    Opening one MetaHuman editor per session keeps the PC under its RAM cap."""
-    todo, done, later = [], [], []
+def shots_done(directory, name):
+    return all(os.path.isfile(shot_file(directory, name, k, y)) for k, y in SHOTS)
+
+
+def ledger_path(directory):
+    return os.path.join(directory, "portraits_ledger.json")
+
+
+def portrait_batch(names, directory, per_run, tries=None, max_tries=MAX_TRIES):
+    """(this run, done, later, given up). A person is done when all their shots
+    exist. Each opening counts as a try (tries: name -> count, from the ledger,
+    written before the editor opens so a crash counts too); after max_tries a
+    person is given up, so one who always fails can't block everyone after them.
+    People never tried go before retries. Opening one MetaHuman editor per
+    session keeps the PC under its RAM cap."""
+    tries = tries or {}
+    done, gave_up, fresh, retry = [], [], [], []
     for n in names:
-        if all(os.path.isfile(shot_file(directory, n, k, y)) for k, y in SHOTS):
+        t = int(tries.get(n, 0))
+        if shots_done(directory, n):
             done.append(n)
-        elif len(todo) < per_run:
-            todo.append(n)
+        elif t >= max_tries:
+            gave_up.append(n)
+        elif t == 0:
+            fresh.append(n)
         else:
-            later.append(n)
-    return todo, done, later
+            retry.append(n)
+    queue = fresh + retry
+    return queue[:per_run], done, queue[per_run:], gave_up
 
 
 def out_dir():
@@ -129,9 +153,15 @@ def out_dir():
 class Job:
     """State machine driven by the Slate post-tick callback."""
 
-    def __init__(self, names):
+    def __init__(self, names, all_names=None):
         self.names = names
+        self.all_names = list(all_names or names)
         self.dir = out_dir()
+        self.max_tries = max(1, C.env_int("ITH_PORTRAIT_TRIES", str(MAX_TRIES)))
+        self.ram_stop = C.env_int("ITH_PORTRAIT_RAM_STOP", "62")
+        self.ram_kill = C.env_int("ITH_PORTRAIT_RAM_KILL", "72")
+        self.ram_ticks = 0
+        self.ram_tripped = False
         self.results = []
         self.i = -1
         self.wait = 0
@@ -148,7 +178,6 @@ class Job:
         self.waiting_logged = False
         self.spawn_tries = 0
         self.added_by_us = False
-        self.left = 0
         self.start = time.time()
         self.timeout = float(os.environ.get("ITH_PORTRAIT_TIMEOUT", "900"))
         self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "90"))
@@ -213,13 +242,16 @@ class Job:
         if self.i >= len(self.names):
             return False
         load = C.memory_load()
-        if load is not None and load >= C.env_int("ITH_PORTRAIT_RAM_STOP", "62"):
+        if load is not None and load >= self.ram_stop:
             C.warn("RAM at %d%%: %s left for the next run" % (load, ", ".join(self.names[self.i:])))
-            self.left += len(self.names) - self.i
             return False
         name = self.names[self.i]
         r = {"asset": name, "shots": []}
         self.results.append(r)
+        ledger = C.read_json(ledger_path(self.dir), {})
+        ledger[name] = int(ledger.get(name, 0)) + 1    # before opening: a crash counts as a try
+        r["try"] = ledger[name]
+        C.write_json(ledger_path(self.dir), ledger)
         path = "%s/%s" % (C.CAST_PATH, name)
         self.character = unreal.load_asset(path)
         if self.character is None:
@@ -261,19 +293,17 @@ class Job:
         self.spawn_tries += 1
         if actor is None:
             return False
-        actor.set_actor_location_and_rotation(unreal.Vector(0, 0, RIG_Z), rotator((0.0, 0.0, 0.0)), False, True)
-        self.actor = actor
+        self.actor = actor          # stored first: the editor owns it and closing removes it
         r["spawnTries"] = self.spawn_tries
+        try:
+            actor.set_actor_location_and_rotation(unreal.Vector(0, 0, RIG_Z), rotator((0.0, 0.0, 0.0)), False, True)
+        except Exception as exc:  # noqa: BLE001
+            C.warn("%s: move to the rig: %s (shooting where it stands)" % (r["asset"], exc))
         return True
 
     def close_current(self):
-        if self.character is not None and self.added_by_us:
-            try:
-                if self.sub.is_object_added_for_editing(self.character):
-                    self.sub.remove_object_to_edit(self.character)
-            except Exception as exc:  # noqa: BLE001
-                C.warn("remove from editing: %s" % exc)
-        self.added_by_us = False
+        """Save, close the asset editor (it owns the preview actor and the edit
+        data), and only then release the character from editing if we added it."""
         if self.character is not None:
             try:  # our own cast asset: save it if the editor touched it, so quitting never prompts
                 unreal.EditorAssetLibrary.save_loaded_asset(self.character, True)
@@ -283,12 +313,36 @@ class Job:
                 self.editors.close_all_editors_for_asset(self.character)
             except Exception as exc:  # noqa: BLE001
                 C.warn("close editor: %s" % exc)
+            if self.added_by_us:
+                try:
+                    if self.sub.is_object_added_for_editing(self.character):
+                        self.sub.remove_object_to_edit(self.character)
+                except Exception as exc:  # noqa: BLE001
+                    C.warn("remove from editing: %s" % exc)
+        self.added_by_us = False
         self.character = None
         self.actor = None
         try:
             unreal.SystemLibrary.collect_garbage()
         except Exception:  # noqa: BLE001
             pass
+
+    def ram_over(self):
+        """Checked every RAM_CHECK_TICKS ticks while a person compiles and shoots:
+        at ITH_PORTRAIT_RAM_KILL% (default 72, under the runner's 75% kill) the job
+        stops and the editor quits, which frees the memory."""
+        self.ram_ticks += 1
+        if self.ram_ticks < RAM_CHECK_TICKS:
+            return False
+        self.ram_ticks = 0
+        load = C.memory_load()
+        if load is not None and load >= self.ram_kill:
+            C.warn("RAM at %d%% (stop at %d%%): stopping; this person is retried next run" % (load, self.ram_kill))
+            self.ram_tripped = True
+            if self.results:
+                self.results[-1]["error"] = "RAM %d%%" % load
+            return True
+        return False
 
     def take_shot(self):
         r = self.results[-1]
@@ -312,6 +366,9 @@ class Job:
         try:
             if time.time() - self.start > self.timeout:
                 C.warn("timeout after %.0f s" % self.timeout)
+                self.finish()
+                return
+            if self.phase != "setup" and self.ram_over():
                 self.finish()
                 return
             if self.wait > 0:
@@ -378,9 +435,13 @@ class Job:
         for r in self.results:
             r["written"] = [f for f in r["shots"] if os.path.isfile(f)]
             written += len(r["written"])
+        todo, _done, later, gave_up = portrait_batch(self.all_names, self.dir, 1,
+                                                     C.read_json(ledger_path(self.dir), {}), self.max_tries)
         path = C.write_report("portraits.json", {"script": "ith_chr_portraits", "dir": self.dir,
-                                                 "results": self.results, "problems": C.problems()})
-        line = "ITH_CHR_PORTRAITS=%d/%d left=%d %s" % (written, planned, self.left, path)
+                                                 "results": self.results, "gaveUp": gave_up,
+                                                 "ramStopped": self.ram_tripped, "problems": C.problems()})
+        left = len(todo) + len(later)
+        line = "ITH_CHR_PORTRAITS=%d/%d left=%d gaveup=%d %s" % (written, planned, left, len(gave_up), path)
         print(line)
         C.log(line)
         self.remove_spawned()   # the open world is never saved
@@ -405,17 +466,19 @@ def main():
             C.warn("%s: %s" % (cmd, exc))
     wanted = portrait_names(os.environ.get("ITH_PORTRAITS"))
     per_run = max(1, C.env_int("ITH_PORTRAITS_PER_RUN", "1"))
-    todo, done, later = portrait_batch(wanted, out_dir(), per_run)
-    C.log("portraits: %d this run, %d already shot, %d for later runs" % (len(todo), len(done), len(later)))
+    d = out_dir()
+    max_tries = max(1, C.env_int("ITH_PORTRAIT_TRIES", str(MAX_TRIES)))
+    todo, done, later, gave_up = portrait_batch(wanted, d, per_run, C.read_json(ledger_path(d), {}), max_tries)
+    C.log("portraits: %d this run, %d already shot, %d for later runs, %d given up (%s)" %
+          (len(todo), len(done), len(later), len(gave_up), ", ".join(gave_up) or "none"))
     if not todo:
-        line = "ITH_CHR_PORTRAITS=0/0 left=0 all-done"
+        line = "ITH_CHR_PORTRAITS=0/0 left=0 gaveup=%d all-done" % len(gave_up)
         print(line)
         C.log(line)
         if os.environ.get("ITH_PORTRAIT_NO_QUIT") != "1":
             unreal.SystemLibrary.quit_editor()
         return 0
-    job = Job(todo)
-    job.left = len(later)
+    job = Job(todo, wanted)
     job.handle = unreal.register_slate_post_tick_callback(job.tick)
     C.log("portraits: %s queued; the editor quits when done" % ", ".join(todo))
     return 0

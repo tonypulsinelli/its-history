@@ -13,6 +13,7 @@ import ith_chr_common as C  # noqa: E402
 import ith_chr_mapping as M  # noqa: E402
 import ith_chr_import_fab as F  # noqa: E402
 import ith_chr_portraits as P  # noqa: E402
+import ith_chr_cast as X  # noqa: E402
 
 DATA = os.path.join(REPO, "Data", "Characters")
 OPT = "/MetaHumanCharacter/Optional"
@@ -447,10 +448,29 @@ class Portraits(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             names = ["A", "B", "C"]
-            self.assertEqual(P.portrait_batch(names, d, 1), (["A"], [], ["B", "C"]))
+            self.assertEqual(P.portrait_batch(names, d, 1), (["A"], [], ["B", "C"], []))
             for k, y in P.SHOTS:
                 open(P.shot_file(d, "A", k, y), "w").close()
-            self.assertEqual(P.portrait_batch(names, d, 1), (["B"], ["A"], ["C"]))
+            self.assertEqual(P.portrait_batch(names, d, 1), (["B"], ["A"], ["C"], []))
+
+    def test_failures_dont_block_the_queue(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            names = ["A", "B", "C"]
+            # A failed once: people never tried go first, A is retried after them
+            self.assertEqual(P.portrait_batch(names, d, 1, {"A": 1}), (["B"], [], ["C", "A"], []))
+            # A always fails: given up after MAX_TRIES, the rest still run
+            self.assertEqual(P.portrait_batch(names, d, 1, {"A": P.MAX_TRIES}), (["B"], [], ["C"], ["A"]))
+            # left = this run + later; a partly shot person still counts
+            open(P.shot_file(d, "B", *P.SHOTS[0]), "w").close()
+            todo, done, later, gave = P.portrait_batch(names, d, 1, {"A": 3, "B": 1, "C": 1})
+            self.assertEqual((len(todo) + len(later), done, gave), (2, [], ["A"]))
+            # all done once every shot exists, whatever the ledger says
+            for n in ("B", "C"):
+                for k, y in P.SHOTS:
+                    open(P.shot_file(d, n, k, y), "w").close()
+            self.assertEqual(P.portrait_batch(names, d, 1, {"A": 3, "B": 5}), ([], ["B", "C"], [], ["A"]))
+            self.assertTrue(P.ledger_path(d).endswith("portraits_ledger.json"))
 
     def test_framing(self):
         import math
@@ -466,6 +486,26 @@ class Portraits(unittest.TestCase):
         self.assertAlmostEqual(face[2], 170 - 0.09 * 170)
         self.assertLess(face[1], loc[0])                          # face shot is closer
         self.assertTrue(P.shot_file("d", "MHC_ITH_Edie_8", "face", 90.0).endswith("MHC_ITH_Edie_8_face_090.png"))
+
+
+class SkinSource(unittest.TestCase):
+    def test_skin_follows_the_face_actually_used(self):
+        plan = {"face": {"base": "Ada"}}
+        self.assertEqual(X.skin_source(plan), "Ada")
+        self.assertEqual(X.skin_source(plan, {"face": [["Bo", 0.3], ["Cleo", 0.5], ["Dee", 0.2]]}), "Cleo")
+        self.assertEqual(X.skin_source(plan, {"face": [["bad"], None]}), "Ada")
+        self.assertIsNone(X.skin_source({}, {}))
+        saved = dict(X.FACE_CACHE)
+        try:
+            X.FACE_CACHE.clear()
+            X.FACE_CACHE["Cleo"] = ({}, {"skin": {"face_texture_index": 42}})
+            X.FACE_CACHE["Ada"] = ({}, {})
+            self.assertEqual(X.base_skin(plan, {"face": [["Cleo", 0.6]]}), {"face_texture_index": 42})
+            self.assertIsNone(X.base_skin(plan))            # old cache entry with no skin
+            self.assertIsNone(X.base_skin({"face": {"base": "Zed"}}))
+        finally:
+            X.FACE_CACHE.clear()
+            X.FACE_CACHE.update(saved)
 
 
 class FabImport(unittest.TestCase):

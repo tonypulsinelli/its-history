@@ -289,13 +289,33 @@ def preset_face(sub, preset, scratch):
     return data
 
 
-def base_skin(plan):
-    """Skin texture info of the face blend's base preset (read during the face step)."""
-    face = plan.get("face") or {}
-    base = face.get("base")
+def skin_source(plan, applied=None):
+    """Name of the preset whose skin texture a person takes: the heaviest preset
+    the face step actually used (the ranked fallback may differ from the plan),
+    else the plan's base."""
+    used = (applied or {}).get("face") or []
+    best = None
+    for item in used:
+        try:
+            name, w = item[0], float(item[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        if best is None or w > best[1]:
+            best = (name, w)
+    if best:
+        return best[0]
+    return ((plan or {}).get("face") or {}).get("base")
+
+
+def base_skin(plan, applied=None):
+    """Skin texture info of skin_source's preset (read during the face step)."""
+    base = skin_source(plan, applied)
     if not base or base not in FACE_CACHE:
         return None
-    return FACE_CACHE[base][1].get("skin")
+    skin = FACE_CACHE[base][1].get("skin")
+    if skin is None:
+        C.warn("%s: no skin texture in the face cache (old entry?); keeping the default texture" % base)
+    return skin
 
 
 def apply_face(sub, character, face, scratch, applied):
@@ -495,7 +515,7 @@ def build_one(sub, entry, sets, outfits, grooms, bank=None):
     try:
         for step, fn in (("face", lambda: apply_face(sub, character, plan["face"], scratch, applied)),
                          ("body", lambda: apply_body(sub, character, plan["body"], applied)),
-                         ("skin", lambda: apply_skin(sub, character, plan["skin"], applied, base_skin(plan))),
+                         ("skin", lambda: apply_skin(sub, character, plan["skin"], applied, base_skin(plan, applied))),
                          ("wardrobe", lambda: add_wardrobe(sub, character, plan, sets, applied))):
             try:
                 fn()
