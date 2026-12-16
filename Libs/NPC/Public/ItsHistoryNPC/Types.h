@@ -70,7 +70,7 @@ enum class Mood : uint8_t { Neutral, Happy, Sad, Angry, Tired, Grieving, Elated,
 
 // What someone is saying. The game picks the words from Narrative's banks
 // (interactions.json talk lines by Band, gossip.json through the sim).
-enum class Talk : uint8_t { None, SmallTalk, Gossip, Remember, Greet, Condole, Congratulate, Count };
+enum class Talk : uint8_t { None, SmallTalk, Gossip, Remember, Greet, Condole, Congratulate, Farewell, Count };
 
 // How two people stand, as Data/Narrative/interactions.json "bands" (first match wins).
 enum class Band : uint8_t { Partner, Family, Enemy, Close, Friend, Acquaintance, Stranger, Count };
@@ -162,12 +162,22 @@ struct Calendar {
   Weather weather;
 };
 
+// How far it really is to walk between two places, on the streets
+// (fillWalkDistances in Streets.h). One entry per pair, either way round.
+struct WalkDistance {
+  Id a = kNone, b = kNone; // a < b
+  double metres = 0.0;
+};
+
 // Everything the planner reads for one day.
 struct Town {
   Calendar cal;
   std::vector<Place> places;   // any order; looked up by id
   std::vector<Person> people;  // any order; plans come back sorted by id
   std::vector<TownEvent> events;
+  // Real walking distances, sorted by (a, b). Empty (no street graph): walks are
+  // the straight line x Tuning::detour. Fill after places have their positions.
+  std::vector<WalkDistance> walks;
 };
 
 // One stretch of someone's day. Blocks tile the whole plan day with no gaps.

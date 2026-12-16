@@ -48,7 +48,9 @@ const char* toString(Feeling f);
 Feeling feelingOf(const Tuning& t, Band band, double affinity);
 
 enum class LineKind : uint8_t {
-  Condolence, CondolenceReply, WeddingCongrats, WeddingCongratsReply, Greeting, GreetingReply, Farewell, Count
+  Condolence, CondolenceReply, WeddingCongrats, WeddingCongratsReply, Greeting, GreetingReply, Farewell,
+  Remember, // graveside memories: feeling toward the DEAD, {other_first} = the family member listening
+  Count
 };
 const char* toString(LineKind k);
 
