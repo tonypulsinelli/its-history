@@ -261,6 +261,17 @@ ih::Simulation* UIHSimSubsystem::GetSimulation() const
 
 // --- run -------------------------------------------------------------------
 
+EIHLifePreset UIHSimSubsystem::GetLifePreset() const
+{
+	return LifePresetOverride.Get(GetDefault<UIHSettings>()->LifePreset);
+}
+
+void UIHSimSubsystem::SetLifePreset(EIHLifePreset Preset)
+{
+	LifePresetOverride = Preset;
+	if (Sim) SecondsPerSimDay = FMath::Max(0.01, ih::realSecondsPerSimDay(Sim->world().cfg, ToS(UIHSettings::PresetName(Preset))));
+}
+
 void UIHSimSubsystem::StartNewRun(int32 Seed)
 {
 	if (Agent) Agent->Cancel();
@@ -296,7 +307,7 @@ void UIHSimSubsystem::StartNewRun(int32 Seed)
 
 	delete Sim;
 	Sim = new ih::Simulation(Config, uint64(uint32(Seed)));
-	SecondsPerSimDay = FMath::Max(0.01, ih::realSecondsPerSimDay(Config, ToS(Settings->GetPresetName())));
+	SecondsPerSimDay = FMath::Max(0.01, ih::realSecondsPerSimDay(Config, ToS(UIHSettings::PresetName(GetLifePreset()))));
 	ih::World& W = Sim->world();
 	W.onFact = [this](const ih::Fact& F)
 	{

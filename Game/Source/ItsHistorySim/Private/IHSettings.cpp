@@ -7,7 +7,12 @@ UIHSettings::UIHSettings()
 
 FString UIHSettings::GetPresetName() const
 {
-	switch (LifePreset)
+	return PresetName(LifePreset);
+}
+
+FString UIHSettings::PresetName(EIHLifePreset Preset)
+{
+	switch (Preset)
 	{
 	case EIHLifePreset::Brisk: return TEXT("Brisk");
 	case EIHLifePreset::Unhurried: return TEXT("Unhurried");

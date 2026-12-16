@@ -118,5 +118,6 @@ public:
 
 	// The sim's preset name ("Brisk", "Standard", "Unhurried").
 	FString GetPresetName() const;
+	static FString PresetName(EIHLifePreset Preset);
 	float GetSpeedMultiplier(EIHSpeed Speed) const;
 };

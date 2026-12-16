@@ -71,6 +71,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Run")
 	void StartNewRun(int32 Seed = 0);
 
+	// Life length preset for this session (never saved to settings). Applies to the
+	// running clock at once and to later runs; StartNewRun keeps it.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Run")
+	void SetLifePreset(EIHLifePreset Preset);
+
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
+	EIHLifePreset GetLifePreset() const;
+
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
 	EIHPhase GetPhase() const { return Phase; }
 
@@ -276,6 +284,7 @@ private:
 	EIHSpeed Speed = EIHSpeed::Normal;
 	float DayAccumulator = 0.f;
 	double SecondsPerSimDay = 2.4;
+	TOptional<EIHLifePreset> LifePresetOverride;
 	bool bUIOwnsHud = false;
 	bool bBirthChoiceAnnounced = false;
 	float TownUpkeep = 1.f;
