@@ -49,7 +49,8 @@ private:
 	const ihc::Genome* EnsureGenome(int32 PersonId);
 	void ResetIfNewRun();
 
-	TUniquePtr<ihc::Lineage> Lineage;
+	// Shared, not unique: the deleter is bound where the type is complete (the .cpp).
+	TSharedPtr<ihc::Lineage> Lineage;
 	int32 LineageRun = -1;
 
 	// Looks change slowly: re-resolve when age moves more than about four days.

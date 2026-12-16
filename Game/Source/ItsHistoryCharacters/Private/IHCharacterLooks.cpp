@@ -53,7 +53,7 @@ void UIHCharacterLooks::ResetIfNewRun()
 	const int32 Run = Sim ? Sim->GetRunNumber() : -1;
 	if (!Lineage || Run != LineageRun)
 	{
-		Lineage = MakeUnique<ihc::Lineage>();
+		Lineage = MakeShared<ihc::Lineage>();
 		Cache.Reset();
 		LineageRun = Run;
 	}
