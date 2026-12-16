@@ -17,6 +17,7 @@ GRANT_HOOKS = {"yearly", "death", "incarnation", "birth", "readRecord", "visitHe
 FILES = [
     "town", "rare_events", "life_events", "interactions", "knowledge_gating",
     "legacy_templates", "gossip", "achievements", "causal_loops", "ui_strings",
+    "beats",
 ]
 
 TOKENS = {
@@ -168,6 +169,48 @@ def main():
                     collect(v, f"{path}[{j}]")
         collect(d)
 
+    # Beats: cross-check against the Gameplay studio's data.
+    beats = data.get("beats")
+    gp_path = ROOT.parent / "Gameplay" / "gameplay.json"
+    if beats and gp_path.exists():
+        gp = json.loads(gp_path.read_text(encoding="utf-8"))
+        decks = {l["workplace"] for l in gp.get("ladders", [])}
+        moods = {m["id"] for m in gp.get("moodlets", [])}
+        miles = {m["id"] for m in gp.get("milestones", [])}
+        places = {d["place"] for d in gp.get("dares", [])}
+        landmark_ids = {l["id"] for l in data.get("town", {}).get("landmarks", [])}
+        seen_decks = set()
+        for d in beats.get("decks", []):
+            seen_decks.add(d["deck"])
+            if d["deck"] not in decks:
+                err("beats", d["deck"], "deck is not a gameplay.json ladders workplace")
+            for c in d.get("cards", []):
+                if d["deck"] == "School" and c.get("stage") not in ("child", "adolescent"):
+                    err("beats", c["id"], "school cards need stage child or adolescent")
+                if not 1 <= c.get("minLevel", 1) <= 5:
+                    err("beats", c["id"], "minLevel must be 1..5")
+                if not 2 <= len(c.get("choices", [])) <= 3:
+                    err("beats", c["id"], "a beat needs 2 or 3 choices")
+                for ch in c.get("choices", []):
+                    if not -0.06 <= ch.get("performance", 0) <= 0.08:
+                        err("beats", c["id"], "performance outside -0.06..0.08")
+                    if ch.get("moodlet") and ch["moodlet"] not in moods:
+                        err("beats", c["id"], f"moodlet '{ch['moodlet']}' not in gameplay.json")
+        for w in decks - seen_decks:
+            err("beats", w, "workplace has no beat deck")
+        for m in miles - {m["id"] for m in beats.get("milestones", [])}:
+            err("beats", m, "milestone has no scene text")
+        for m in beats.get("milestones", []):
+            if m["id"] not in miles:
+                err("beats", m["id"], "not a gameplay.json milestone")
+        for dp in beats.get("darePlaces", []):
+            if dp["place"] not in places:
+                err("beats", dp["place"], "not a gameplay.json dare place")
+            if dp.get("landmark") and dp["landmark"] not in landmark_ids:
+                err("beats", dp["place"], f"landmark '{dp['landmark']}' not in town.json")
+        for pl in places - {dp["place"] for dp in beats.get("darePlaces", [])}:
+            err("beats", pl, "dare place has no name")
+
     # Cross-references.
     ach = {a["id"]: a for a in data.get("achievements", {}).get("achievements", [])}
     names = {a["name"] for a in ach.values()}
@@ -244,6 +287,7 @@ def main():
             "life events": len(data["life_events"]["events"]),
             "achievements": len(ach),
             "causal loops": len(loops),
+            "beat cards": sum(len(d.get("cards", [])) for d in data.get("beats", {}).get("decks", [])),
         }
         print("Narrative data OK: " + ", ".join(f"{v} {k}" for k, v in counts.items()))
     return 0
