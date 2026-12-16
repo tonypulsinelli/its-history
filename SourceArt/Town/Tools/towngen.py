@@ -161,7 +161,33 @@ class Terrain:
                            for i in range(len(rc) - 1)]
         # Datum: Z = 0 on Wren Street's centre line, where Slice's hand-built street sits.
         self.datum = 0.0
+        self.datum_ready = False
         self.datum = self.raw_ground((0.0, 0.0))
+        self.datum_ready = True
+        # Lakes on a slope get a flat floor: depthM under the lowest point of the rim.
+        self.water_floor = {}
+        for w in self.water:
+            cx, cy = w["centre"]
+            rx, ry = w["radius"]
+            rim = [self.ground((cx + rx * math.cos(2 * math.pi * i / 96), cy + ry * math.sin(2 * math.pi * i / 96)))
+                   for i in range(96)]
+            self.water_floor[w["id"]] = min(rim) - w["depthM"]
+        # The Falls stair's trench (TWN-08): from the ledge behind the curtain, east up the bank.
+        self.stair = None
+        f = self.river["falls"]
+        if "stair" in f:
+            crest = f["crest"][0][1]
+            cx = (f["crest"][0][0] + f["crest"][1][0]) / 2.0
+            _, hw = self.river_dist((cx, crest))
+            pool = self.river_surface((cx, crest - 10))
+            b0, b1 = f["stair"]["band"]
+            self.stair = (cx + hw + 2.0, crest + b0, crest + b1, pool + 0.9, f["stair"]["grade"])
+            # the floor of the cave behind the curtain stays under the ledge, bank to bank
+            self.cave = (cx - hw - 2.0, cx + hw + 2.0, crest + b0, crest + f.get("caveDepthM", 5.0) - 1.5, pool + 0.6)
+        # Graded pads (sports fields): level at the ground height of a named point.
+        self.grading = []
+        for g in self.t.get("grading", []):
+            self.grading.append((tuple(g["rect"]), self.ground(tuple(g["zAt"])), g.get("blend", 8.0)))
 
     def river_dist(self, p):
         """Distance to the river centre line and the local half width."""
@@ -177,7 +203,19 @@ class Terrain:
 
     def ground(self, p):
         """Ground height in metres above Wren Street, ignoring the river cut."""
-        return self.raw_ground(p) - self.datum
+        z = self.raw_ground(p) - self.datum
+        bb = self.t["aboveFallsRise"].get("bankBoost")
+        if bb and self.datum_ready:
+            # above the crest, the banks within `near` m of the water stand at least `above` m
+            # over the upper river, fading out by `far`
+            crest = self.river["falls"]["crest"][0][1]
+            if p[1] > crest - 3.0:
+                d, hw = self.river_dist(p)
+                w = smoothstep(hw + bb["far"], hw + bb["near"], d) * smoothstep(crest - 3.0, crest, p[1])
+                if w > 0:
+                    need = self.river_surface((p[0], crest + 20.0)) + bb["above"]
+                    z += max(0.0, need - z) * w
+        return z
 
     def raw_ground(self, p):
         t = self.t
@@ -191,32 +229,70 @@ class Terrain:
         b = t["bluff"]
         z += (b["topZ"] - t["flatsZ"]) * smoothstep(b["toeX"], b["topX"], x)
         a = t["aboveFallsRise"]
-        z += a["dz"] * smoothstep(a["fromY"], a["toY"], y) * (1.0 - smoothstep(-120, 60, x))
+        # the escarpment crosses the valley floor; the bluff top (cemetery, Church Lane) is
+        # already above it and stays as it was
+        valley = (1.0 - smoothstep(-120, 60, x)) * (1.0 - smoothstep(b["toeX"], b["topX"], x)) if a.get("valleyOnly") \
+            else (1.0 - smoothstep(-120, 60, x))
+        z += a["dz"] * smoothstep(a["fromY"], a["toY"], y) * valley
         sf = t["southFields"]
         z += (sf["z"] - z) * smoothstep(sf["fromY"], sf["toY"], y) * (1.0 - smoothstep(b["toeX"], b["topX"], x))
         return z
 
+    def graded(self, p, z):
+        for (x0, y0, x1, y1), level, blend in self.grading:
+            dx = max(x0 - p[0], 0.0, p[0] - x1)
+            dy = max(y0 - p[1], 0.0, p[1] - y1)
+            d = math.hypot(dx, dy)
+            if d < blend:
+                z = z + (level - z) * smoothstep(blend, 0.0, d)
+        return z
+
     def height(self, p):
-        z = self.ground(p)
+        z = self.graded(p, self.ground(p))
         d, hw = self.river_dist(p)
         water = self.river_surface(p)
         bank = 14.0
         if d < hw + bank:
-            bed = water - self.t["riverBedDepth"]
+            # under the water the bed (with the cave under the lip); the banks carve toward
+            # the ordinary bed under the water level, so no pit opens beside the lip
+            bank_bed = water - self.t["riverBedDepth"]
+            bed = self.river_bed(p) + (bank_bed - self.river_bed(p)) * smoothstep(hw - 2.0, hw + 2.0, d)
             k = smoothstep(hw + bank, hw * 0.7, d)
             z = z + (bed - z) * k
+        if self.stair:
+            x0, y0, y1, z0, grade = self.stair
+            if x0 - 0.5 <= p[0] <= x0 + 30.0 and y0 - 0.75 <= p[1] <= y1 + 0.75:
+                z = min(z, z0 + grade * (p[0] - x0) - 0.1)
+            cx0, cx1, cy0, cy1, cz = self.cave
+            if cx0 <= p[0] <= cx1 + 0.5 and cy0 - 0.5 <= p[1] <= cy1 + 0.5:
+                z = min(z, cz)
         for w in self.water:
             cx, cy = w["centre"]
             rx, ry = w["radius"]
             q = math.hypot((p[0] - cx) / rx, (p[1] - cy) / ry)
             if q < 1.25:
-                z = z + ((z - w["depthM"]) - z) * smoothstep(1.25, 0.8, q)
+                z = z + (self.water_floor[w["id"]] - z) * smoothstep(1.25, 0.8, q)
         return z
 
     def river_surface(self, p):
+        """Water level: the pool below the Falls, the upper river above. The curtain is a
+        near-vertical drop between curtainY offsets from the crest (see the plan's falls)."""
         a = self.t["aboveFallsRise"]
-        crest = self.river["falls"]["crest"][0][1]
-        return 0.6 + a["dz"] * smoothstep(crest, crest + 12, p[1]) - self.datum
+        f = self.river["falls"]
+        crest = f["crest"][0][1]
+        lip, foot = f.get("curtainY", [-1.0, -2.2])
+        k = min(max((p[1] - (crest + foot)) / (lip - foot), 0.0), 1.0)
+        return 0.6 + a["dz"] * k - self.datum
+
+    def river_bed(self, p):
+        """River bed. Under the limestone lip it stays at the pool's depth back to the cave
+        wall (crest + caveDepthM), then steps up to the upper river's bed."""
+        a = self.t["aboveFallsRise"]
+        f = self.river["falls"]
+        crest = f["crest"][0][1]
+        cave = f.get("caveDepthM", 0.0)
+        k = smoothstep(crest + cave - 1.0, crest + cave, p[1]) if cave > 0 else smoothstep(crest - 2.2, crest - 1.0, p[1])
+        return 0.6 + a["dz"] * k - self.datum - self.t["riverBedDepth"]
 
 
 # --------------------------------------------------------------------------- generator
@@ -478,6 +554,9 @@ class Gen:
                 f, dpt = sty["frontage"], sty["depth"]
                 if st + f > seg:
                     break
+                if base + st < s.get("lotsFrom", 0.0):  # e.g. Mill Road's climb up the escarpment
+                    st = s["lotsFrom"] - base
+                    continue
                 c = add(a, mul(t, st + f * 0.5))
                 kind = "House" if sty["zoning"] == "house" else "Shop"
                 lot, box = self.make_lot(address=None, street=sid, side=side, station=base + st + f * 0.5, p=c, t=t, n=n,

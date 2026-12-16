@@ -37,6 +37,7 @@
 /SourceArt/Audio/                   @tonypulsinelli   # Audio
 /Libs/Audio/                        @tonypulsinelli   # Audio
 /Data/Audio/                        @tonypulsinelli   # Audio
+/Game/Source/ItsHistoryAudio/         @tonypulsinelli   # Audio (Slice registers it in uproject/Target.cs)
 
 /Game/Content/ItsHistory/NPC/       @tonypulsinelli   # NPC life
 /Game/Source/ItsHistoryNPC/         @tonypulsinelli   # NPC life (built with Slice)
@@ -99,6 +100,19 @@
 
 # Pipeline and Performance
 /Tools/Pipeline/                    @tonypulsinelli   # Pipeline (build, validation, shot-diff tools)
+
+# Vehicles and Traffic
+/Game/Content/ItsHistory/Vehicles/  @tonypulsinelli   # Vehicles
+/Game/Source/ItsHistoryVehicles/    @tonypulsinelli   # Vehicles (built with Slice)
+/SourceArt/Vehicles/                @tonypulsinelli   # Vehicles
+/Libs/Vehicles/                     @tonypulsinelli   # Vehicles (traffic planner)
+/Data/Vehicles/                     @tonypulsinelli   # Vehicles
+
+# Localization
+/Data/Localization/                 @tonypulsinelli   # Localization
+/Game/Content/ItsHistory/Localization/ @tonypulsinelli # Localization
+/Tools/Localization/                @tonypulsinelli   # Localization
+/Libs/Localization/                 @tonypulsinelli   # Localization (text formatter)
 
 # Any other studio's runtime library or data follows the same pattern: /Libs/<Studio>/, /Data/<Studio>/
 

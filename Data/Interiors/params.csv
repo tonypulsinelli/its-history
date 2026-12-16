@@ -1,0 +1,12 @@
+# Interior material and light parameters by Wear. Owner: Interiors (INT). Read by Libs/Interiors;
+# Unreal sets them on the interior materials (MPC/MID scalars of the same names).
+# value = lo + (hi - lo) * smoothstep(wear_from, wear_full, Wear). vacant: the value when nobody lives
+# there ('-' = same formula). Lights is the share of lamps that still work and are on at night.
+param,wear_from,wear_full,lo,hi,vacant
+Dust,3,70,0.02,1,-
+Fade,8,80,0,0.8,-
+Grime,15,70,0,1,-
+Scuff,5,45,0,1,-
+Peel,40,85,0,1,-
+Damp,35,80,0,1,-
+Lights,30,65,1,0.5,0

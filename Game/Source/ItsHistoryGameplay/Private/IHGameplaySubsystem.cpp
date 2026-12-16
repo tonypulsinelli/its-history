@@ -10,6 +10,7 @@
 THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryGameplay/Gameplay.h"
 #include "ItsHistory/Simulation.h"
+#include "ItsHistoryGameplay/SimSigns.h" // after the sim's headers; reads them (GPL-05)
 THIRD_PARTY_INCLUDES_END
 
 #include <string>
@@ -33,6 +34,9 @@ THIRD_PARTY_INCLUDES_END
 #ifndef IHG_SIM_RISK_COOLDOWN
 #define IHG_SIM_RISK_COOLDOWN 0
 #endif
+#ifndef IHG_SIM_KEEP_TO_SELF
+#define IHG_SIM_KEEP_TO_SELF 0
+#endif
 #ifndef IHG_SLICE_VERB_PLACE
 #define IHG_SLICE_VERB_PLACE 0
 #endif
@@ -46,6 +50,7 @@ THIRD_PARTY_INCLUDES_END
 #ifndef IHG_SLICE_PACE_SCALE
 #define IHG_SLICE_PACE_SCALE 0
 #endif
+// IHG_SIM_OMEN_READ (asked of Sim: OmenState::readInAlmanac) defaults to 0 in SimSigns.h.
 
 // Everything from Libs/Gameplay, kept out of the header.
 struct FIHGameplayState
@@ -228,6 +233,9 @@ void UIHGameplaySubsystem::ResetForLife(int32 Person)
 	DaresToday = 0;
 	Current = FIHActivityView();
 	LastSeason = FIHSeasonSummary();
+	SignBands.Reset();
+	SignIds.Reset();
+	RefreshSigns(false); // this life's starting bands: the first close fires only on a real crossing
 #if IHG_SLICE_PACE_SCALE
 	if (SimSub) SimSub->SetPaceScale(float(State->Cfg.pacing.normalScale));
 #endif
@@ -372,6 +380,7 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 			ihg::DrainScale Drain;
 			Drain.scale[size_t(ihg::Need::Energy)] = St->energyDrain;
 			Drain.scale[size_t(ihg::Need::Fun)] = St->funDrain;
+			Drain.scale[size_t(ihg::Need::Social)] = ihg::habitSocialDrain(Cfg, S.Health);
 			ihg::ActivityDef At; // the block itself: company and a little purpose
 			At.id = S.Ob.kind == ihg::ObligationKind::School ? "school" : "work";
 			At.social = St->social;
@@ -395,7 +404,9 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 	}
 
 	if (!S.Act || S.ActLeft <= 0.0) StartNextActivity(ClockHour);
-	S.Needs.tick(Cfg, S.Stage, Hours, S.Act);
+	ihg::DrainScale Ways; // ways of living (Keep to yourself drains Social faster)
+	Ways.scale[size_t(ihg::Need::Social)] = ihg::habitSocialDrain(Cfg, S.Health);
+	S.Needs.tick(Cfg, S.Stage, Hours, S.Act, &Ways);
 	S.ActLeft -= Hours;
 	Current.HoursLeft = float(FMath::Max(0.0, S.ActLeft));
 	CalmHours = (Current.Kind == EIHActivityKind::Awake && (S.bActAuto || !S.Act)) ? CalmHours + Hours : 0.0;
@@ -429,6 +440,7 @@ void UIHGameplaySubsystem::StartNextActivity(float ClockHour)
 		Ctx.companyNearby = ClockHour >= 16.f && ClockHour < 22.f;
 		Ctx.familyHome = ClockHour >= 17.f && ClockHour < 20.f;
 		Ctx.hasYoungChildren = SimSub->GetPlayerLife().Children > 0;
+		Ctx.avoidCompany = ihg::habitsAvoidCompany(Cfg, S.Health);
 		if (const ihg::ActivityDef* A = ihg::autopilotPick(Cfg, Clock, S.Needs, Ctx))
 		{
 			S.Act = A;
@@ -510,6 +522,8 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 
 	const double Before = S.Health.score;
 	ihg::applyHealthSeason(Cfg, S.Health, S.Needs.miserableShare());
+	for (const std::string& M : ihg::habitSeasonMoodlets(Cfg, S.Health)) S.Needs.addMoodlet(Cfg, M); // e.g. Lonely
+	SyncSimLevers();
 	Sum.HealthDelta = float(S.Health.score - Before);
 	Sum.HealthScore = float(S.Health.score);
 	Sum.IllnessMultiplier = float(ihg::illnessMultiplier(Cfg.health, S.Health.score));
@@ -534,6 +548,60 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 	DaresToday = 0;
 	LastSeason = Sum;
 	OnSeasonEnded.Broadcast(Sum);
+	RefreshSigns(true);
+}
+
+// --- Signs (GPL-05) ------------------------------------------------------------------------
+
+TArray<FIHSignView> UIHGameplaySubsystem::GetSigns() const
+{
+	TArray<FIHSignView> Out;
+	const ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr; // null during a time skip
+	if (!Sim || !State) return Out;
+	const ih::World& W = Sim->world();
+	const auto& Pool = W.cfg.rebirthChoice.omenPool;
+	for (const ihg::SimSign& G : ihg::simSigns(W, State->Cfg.signs))
+	{
+		FIHSignView V;
+		V.Id = ToN(G.id);
+		V.Kind = ToN(G.kind);
+		V.Param = G.param;
+		V.Progress = float(G.reading.progress);
+		V.Intensity = float(G.reading.intensity);
+		V.Band = EIHSignBand(uint8(G.reading.band));
+		V.bMet = G.met;
+		V.bRead = G.read;
+		// Only what the Almanac told this self: the one way to learn a Sign.
+		if (G.read && G.def >= 0 && G.def < int(Pool.size())) V.AlmanacText = FText::FromString(ToF(Pool[size_t(G.def)].text));
+		// HintText stays empty until Narrative ships a sign hint bank (Docs/Studios/gameplay.md, Signs).
+		Out.Add(V);
+	}
+	return Out;
+}
+
+void UIHGameplaySubsystem::RefreshSigns(bool bBroadcast)
+{
+	const TArray<FIHSignView> Signs = GetSigns();
+	TArray<uint8> Bands;
+	TArray<FName> Ids;
+	for (const FIHSignView& V : Signs)
+	{
+		Bands.Add(uint8(V.Band));
+		Ids.Add(V.Id);
+	}
+	bool bChanged = false;
+	if (Ids != SignIds)
+	{
+		// A new set of omens (a new life, or the first read after a time skip): count from None.
+		for (const uint8 B : Bands) bChanged = bChanged || B != uint8(EIHSignBand::None);
+	}
+	else
+	{
+		bChanged = Bands != SignBands;
+	}
+	SignBands = MoveTemp(Bands);
+	SignIds = MoveTemp(Ids);
+	if (bBroadcast && bChanged) OnSignsChanged.Broadcast(Signs);
 }
 
 void UIHGameplaySubsystem::RefreshLoopDay(int32 SimDay)
@@ -974,7 +1042,19 @@ int32 UIHGameplaySubsystem::GetRiskCooldownSeasons() const
 bool UIHGameplaySubsystem::SetHabit(FName Id, bool bOn)
 {
 	FIHGameplayState& S = *State;
-	return ihg::setHabit(S.Cfg, S.Health, ToS(Id.ToString()), bOn, S.Age);
+	const bool bOk = ihg::setHabit(S.Cfg, S.Health, ToS(Id.ToString()), bOn, S.Age);
+	if (bOk) SyncSimLevers(); // free and immediate, like the toggle in the panel
+	return bOk;
+}
+
+void UIHGameplaySubsystem::SyncSimLevers()
+{
+#if IHG_SIM_KEEP_TO_SELF == 1
+	ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
+	if (!State || !Sim || !Sim->player().alive()) return;
+	const bool bOn = ihg::habitLeverOn(State->Cfg, State->Health, "keepToYourself");
+	if (Sim->player().keepsToSelf() != bOn) Sim->player().keepToYourself(bOn);
+#endif
 }
 
 // --- views ---------------------------------------------------------------------------------

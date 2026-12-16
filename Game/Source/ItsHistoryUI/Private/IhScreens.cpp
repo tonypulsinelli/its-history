@@ -1,7 +1,12 @@
 #include "IhScreens.h"
 
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
+#include "Camera/PlayerCameraManager.h"
 #include "CommonButtonBase.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/CheckBox.h"
 #include "Components/PanelWidget.h"
 #include "Components/Slider.h"
@@ -22,6 +27,14 @@
 #include "ItsHistoryUI/SettingsMenu.h"
 #include "ItsHistoryUIModule.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/Character.h"
+#include "IHCharacter.h"
+#include "Engine/World.h"
+#include "IHCinematicsSubsystem.h"
+#include "IHCinematicsTypes.h"
+#include "IHTownDirector.h"
+#include "ItsHistoryUI/SkipOverlay.h"
+#include "ItsHistoryUI/SpeechBubbles.h"
 #include "Kismet/KismetSystemLibrary.h"
 
 #define LOCTEXT_NAMESPACE "ItsHistoryUI"
@@ -458,7 +471,117 @@ void UIhHudScreen::NativeOnDeactivated()
 		}
 	}
 	bClaimedHud = false;
+	// No stale bubbles when the HUD comes back: hide the pool, re-pick at once.
+	for (FIhSpeechBubble& B : SpeechBubbles)
+	{
+		IhScreensImpl::ShowIf(B.Box.Get(), false);
+		B.PersonId = INDEX_NONE;
+	}
+	SpeechTimer = 0.2f;
 	Super::NativeOnDeactivated();
+}
+
+void UIhHudScreen::TickSpeechBubbles(float DeltaTime)
+{
+	UIhUISubsystem* UI = GetUISubsystem();
+	APlayerController* PC = GetOwningPlayer();
+	AIHTownDirector* Town = AIHTownDirector::Get(this);
+	if (!UI || !PC || !Town || !PC->PlayerCameraManager)
+	{
+		for (FIhSpeechBubble& B : SpeechBubbles)
+		{
+			IhScreensImpl::ShowIf(B.Box.Get(), false);
+			B.PersonId = INDEX_NONE;
+		}
+		return;
+	}
+	const FVector Camera = PC->PlayerCameraManager->GetCameraLocation();
+	const float ViewScale = FMath::Max(UWidgetLayoutLibrary::GetViewportScale(this), 0.01f);
+	const FVector2D View = UWidgetLayoutLibrary::GetViewportSize(this) / ViewScale;
+	auto HeadOf = [Town](int32 PersonId, FVector& Out) -> bool
+	{
+		const ACharacter* C = Town->FindCharacter(PersonId);
+		if (!C)
+		{
+			return false;
+		}
+		const UCapsuleComponent* Capsule = C->GetCapsuleComponent();
+		Out = C->GetActorLocation() + FVector(0.f, 0.f, (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.f) + 35.f);
+		return true;
+	};
+	auto Project = [PC, View](const FVector& Where, FVector2D& Out) -> bool
+	{
+		return UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Where, Out, true) &&
+			Out.X >= 0.f && Out.Y >= 0.f && Out.X <= View.X && Out.Y <= View.Y;
+	};
+
+	// Who shows, a few times a second (NPC life's words; Libs/UI picks and trims).
+	SpeechTimer += DeltaTime;
+	if (SpeechTimer >= 0.2f)
+	{
+		SpeechTimer = 0.f;
+		TArray<FIhSpeakingNow> Speaking;
+		UI->GetSpeakingNow(Speaking);
+		const int32 Player = UI->GetPlayerPersonId();
+		std::vector<ih::ui::SpeechInput> In;
+		for (const FIhSpeakingNow& S : Speaking)
+		{
+			if (S.PersonId == Player)
+			{
+				continue; // the player's own character never gets a bubble from NPC life
+			}
+			FVector Head;
+			FVector2D Screen;
+			ih::ui::SpeechInput I;
+			I.personId = S.PersonId;
+			I.line = IhUI::ToUtf8(S.Line);
+			I.toPlayer = S.ToPerson == Player && Player != INDEX_NONE;
+			I.onScreen = HeadOf(S.PersonId, Head) && Project(Head, Screen);
+			I.distanceCm = I.onScreen ? FVector::Dist(Camera, Head) : 0.0;
+			In.push_back(I);
+		}
+		ih::ui::SpeechBubbleRules Rules;
+		Rules.maxBubbles = SpeechBubbles.Num();
+		const std::vector<ih::ui::SpeechBubbleVM> Picked = ih::ui::pickSpeechBubbles(In, Rules);
+		for (int32 i = 0; i < SpeechBubbles.Num(); ++i)
+		{
+			FIhSpeechBubble& B = SpeechBubbles[i];
+			if (i < static_cast<int32>(Picked.size()))
+			{
+				const ih::ui::SpeechBubbleVM& V = Picked[size_t(i)];
+				B.PersonId = V.personId;
+				B.bToPlayer = V.toPlayer;
+				IhScreensImpl::SetText(B.Text, IhUI::ToText(V.text));
+				SetBoxTone(B.Box.Get(), EIhTone::Panel, 0.92f, V.toPlayer ? EIhTone::InkOnDark : EIhTone::Clear, V.toPlayer ? 1.5f : 0.f);
+				if (UBorder* Bubble = B.Box.Get())
+				{
+					Bubble->SetRenderOpacity(V.alpha);
+				}
+			}
+			else
+			{
+				B.PersonId = INDEX_NONE;
+			}
+		}
+	}
+
+	// Every frame: follow the heads (hidden when off screen or gone).
+	for (FIhSpeechBubble& B : SpeechBubbles)
+	{
+		FVector Head;
+		FVector2D Screen;
+		const bool bShow = B.PersonId != INDEX_NONE && HeadOf(B.PersonId, Head) && Project(Head, Screen);
+		IhScreensImpl::ShowIf(B.Box.Get(), bShow, ESlateVisibility::HitTestInvisible);
+		if (bShow)
+		{
+			if (UCanvasPanelSlot* CanvasSlot = B.CanvasSlot.Get())
+			{
+				CanvasSlot->SetPosition(Screen);
+				// Behind every HUD panel (they sit at ZOrder 0); nearer bubbles on top.
+				CanvasSlot->SetZOrder(B.bToPlayer ? -1 : -51 - FMath::Clamp(static_cast<int32>(FVector::Dist(Camera, Head) / 100.f), 0, 49));
+			}
+		}
+	}
 }
 
 void UIhHudScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -485,11 +608,19 @@ void UIhHudScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		IhScreensImpl::SetTextIf(TimeText, FText::Format(LOCTEXT("HudTimeTick", "{0} · {1}"), Hud.Weekday, Hud.TimeOfDay));
 		RefreshPrompt();
 	}
+	TickSpeechBubbles(InDeltaTime);
 	NearbyTimer += InDeltaTime;
 	if (NearbyTimer >= NearbyRefreshSeconds)
 	{
 		NearbyTimer = 0.f;
 		UI->RefreshNearbyFromWorld();
+	}
+	if (AreMomentsHeld())
+	{
+		// Shot run: anything already up goes at once.
+		IhScreensImpl::ShowIf(OmenToast.Get(), false);
+		IhScreensImpl::ShowIf(AchievementToast.Get(), false);
+		IhScreensImpl::ShowIf(NewsToast.Get(), false);
 	}
 	TickToast(OmenToast.Get(), OmenTimer, InDeltaTime);
 	TickToast(AchievementToast.Get(), AchievementTimer, InDeltaTime);
@@ -697,6 +828,10 @@ void UIhHudScreen::TickToast(UWidget* Root, float& Timer, float DeltaTime)
 
 void UIhHudScreen::HandleOmen(const FIhOmenToastVM& Omen)
 {
+	if (AreMomentsHeld())
+	{
+		return; // shot run: the omen is in the Notebook, no toast over the town
+	}
 	IhScreensImpl::SetText(OmenTitleText, Omen.Title.IsEmpty() ? LOCTEXT("OmenDefaultTitle", "Omen") : Omen.Title);
 	IhScreensImpl::SetText(OmenBodyText, Omen.Text);
 	IhScreensImpl::SetText(OmenHintText, Omen.Hint.IsEmpty() ? LOCTEXT("OmenDefaultHint", "It's in your Notebook.") : Omen.Hint);
@@ -706,6 +841,10 @@ void UIhHudScreen::HandleOmen(const FIhOmenToastVM& Omen)
 
 void UIhHudScreen::HandleAchievement(const FIhAchievementVM& Achievement)
 {
+	if (AreMomentsHeld())
+	{
+		return;
+	}
 	IhScreensImpl::SetText(AchievementNameText, Achievement.Name);
 	IhScreensImpl::SetText(AchievementBodyText, Achievement.Description);
 	ShowToast(AchievementToast.Get(), AchievementTimer, ToastSeconds);
@@ -714,12 +853,22 @@ void UIhHudScreen::HandleAchievement(const FIhAchievementVM& Achievement)
 
 void UIhHudScreen::HandleNews(const FIHFactView& Fact)
 {
+	if (AreMomentsHeld())
+	{
+		return;
+	}
 	IhScreensImpl::SetText(NewsLabelText, Fact.bInvolvesPlayer
 		? FText::Format(LOCTEXT("NewsYou", "You · Year {0}"), IhScreensImpl::YearText(Fact.Year))
 		: FText::Format(LOCTEXT("NewsTown", "Town news · Year {0}"), IhScreensImpl::YearText(Fact.Year)));
 	IhScreensImpl::SetText(NewsBodyText, FText::FromString(Fact.Text));
 	ShowToast(NewsToast.Get(), NewsTimer, ToastSeconds);
 	PlayNewsTicker(Fact, ShouldReduceMotion());
+}
+
+bool UIhHudScreen::AreMomentsHeld() const
+{
+	const UIhUISubsystem* UI = GetUISubsystem();
+	return UI && UI->AreMomentsHeld();
 }
 
 void UIhHudScreen::HandleVerbResult(const FIHVerbOption& Verb, const FIHVerbResult& Result)
@@ -1276,6 +1425,9 @@ UIhTimeSkipScreen::UIhTimeSkipScreen(const FObjectInitializer& ObjectInitializer
 	: Super(ObjectInitializer)
 {
 	bPausesGame = false; // the TimeSkip beat runs on the sim's own timer
+	// Esc / gamepad B: skip ahead under the cinematic, "Leave it to fate" at a
+	// birth choice, Continue on the card (NativeOnHandleBackAction).
+	bIsBackHandler = true;
 }
 
 void UIhTimeSkipScreen::NativeOnInitialized()
@@ -1290,12 +1442,195 @@ void UIhTimeSkipScreen::NativeOnInitialized()
 	{
 		FateButton->OnClicked().AddWeakLambda(this, [this]() { ChooseBirth(INDEX_NONE); });
 	}
+	if (SkipButton)
+	{
+		SkipButton->OnClicked().AddUObject(this, &UIhTimeSkipScreen::SkipCinematic);
+	}
 	HideBirthChoices();
+}
+
+void UIhTimeSkipScreen::NativeOnActivated()
+{
+	Super::NativeOnActivated();
+	// A new time-skip (or back on top mid-skip): decide from Cinematics at once,
+	// so neither the card nor the overlay shows for a wrong frame. A pooled widget
+	// never keeps an old choice, and takes the skip as the subsystem has it now
+	// (the gap may have resolved while a menu covered this screen).
+	if (bChoiceOpen && !(GetUISubsystem() && GetUISubsystem()->IsAwaitingBirthChoice()))
+	{
+		HideBirthChoices();
+	}
+	if (const UIhUISubsystem* UI = GetUISubsystem())
+	{
+		ShownSkip = UI->GetLastTimeSkip();
+	}
+	const UIHCinematicsSubsystem* Cine = GetCinematics();
+	bSawCinematic = Cine && Cine->IsPlaying();
+	bCanSkip = false;
+	const bool bOn = bSawCinematic && !bChoiceOpen;
+	bCinematicMode = !bOn; // force SetCinematicMode to apply the look (OnCinematicOverlay fires each activation)
+	SetCinematicMode(bOn);
+}
+
+void UIhTimeSkipScreen::NativeOnDeactivated()
+{
+	if (UIhUISubsystem* UI = GetUISubsystem())
+	{
+		UI->SetCinematicCover(false);
+	}
+	Super::NativeOnDeactivated();
+}
+
+UIHCinematicsSubsystem* UIhTimeSkipScreen::GetCinematics() const
+{
+	UWorld* World = GetWorld();
+	return World ? World->GetSubsystem<UIHCinematicsSubsystem>() : nullptr;
+}
+
+void UIhTimeSkipScreen::SkipCinematic()
+{
+	UIHCinematicsSubsystem* Cine = GetCinematics();
+	if (Cine && Cine->IsPlaying() && bCanSkip)
+	{
+		Cine->SkipAhead();
+		bCanSkip = false;
+		IhScreensImpl::ShowIf(SkipButton, false, ESlateVisibility::Visible);
+	}
+}
+
+void UIhTimeSkipScreen::SetCinematicMode(bool bOn)
+{
+	if (bCinematicMode == bOn)
+	{
+		return;
+	}
+	bCinematicMode = bOn;
+	using namespace IhScreensImpl;
+	// The HUD and in-game panels step aside while the picture is the cinematic.
+	if (UIhUISubsystem* UI = GetUISubsystem())
+	{
+		UI->SetCinematicCover(bOn);
+	}
+	// The card and its veil step aside; the picture is the screen now. The veil
+	// stays hit-testable (only see-through), so clicks never reach the town.
+	if (CardVeil)
+	{
+		CardVeil->SetRenderOpacity(bOn ? 0.f : 1.f);
+	}
+	ShowIf(CardPanel, !bOn);
+	ShowIf(CinePanel, bOn);
+	if (bOn)
+	{
+		ShowIf(CineCounterPlate, false);
+		ShowIf(CineHeadlineCard, false);
+		ShowIf(CineTitlePlate, false);
+		// Skip shows (and takes focus) only when the frame offers it.
+		bCanSkip = false;
+		ShowIf(SkipButton, false, ESlateVisibility::Visible);
+		if (SkipButton)
+		{
+			SetDefaultFocus(SkipButton);
+		}
+	}
+	else if (bChoiceOpen && ChoiceButtons.Num() > 0 && ChoiceButtons[0].IsValid())
+	{
+		// The birth choice arrived under the cinematic: its cards take focus now they show.
+		SetDefaultFocus(ChoiceButtons[0].Get());
+		ChoiceButtons[0]->SetFocus();
+	}
+	else if (ContinueButton)
+	{
+		SetDefaultFocus(ContinueButton);
+	}
+	OnCinematicOverlay(bOn);
+}
+
+void UIhTimeSkipScreen::ApplyCinematicFrame(const FIHSkipFrame& Frame)
+{
+	using namespace IhScreensImpl;
+	ih::ui::SkipFrameIn In;
+	In.kind = Frame.Kind == EIHSkipKind::Loop ? ih::ui::SkipKind::Loop
+		: (Frame.Kind == EIHSkipKind::RunEnd ? ih::ui::SkipKind::RunEnd : ih::ui::SkipKind::Gap);
+	In.beat = static_cast<ih::ui::SkipBeat>(FMath::Clamp(static_cast<int32>(Frame.Beat), 0, static_cast<int32>(ih::ui::SkipBeat::Done)));
+	In.gapYears = Frame.GapYears;
+	In.yearShown = Frame.YearShown;
+	In.populationShown = Frame.PopulationShown;
+	In.headlineFact = Frame.HeadlineFact;
+	In.headlineAlpha = Frame.HeadlineAlpha;
+	In.titleVisible = Frame.bTitleVisible;
+	In.planned = Frame.Duration > 0.f; // SkipAhead does nothing until the plan exists
+	std::vector<ih::ui::SkipHeadline> Allowed;
+	for (const FIhHeadlineVM& H : ShownSkip.AllowedHeadlines)
+	{
+		ih::ui::SkipHeadline Entry;
+		Entry.factId = H.FactId;
+		Entry.year = H.Year;
+		Entry.text = IhUI::ToUtf8(H.Text.ToString());
+		Allowed.push_back(Entry);
+	}
+	const ih::ui::SkipOverlayVM V = ih::ui::buildSkipOverlay(In, Allowed, IhUI::ToUtf8(ShownSkip.Title.ToString()));
+	ShowIf(CineCounterPlate, V.showCounter);
+	if (V.showCounter)
+	{
+		SetTextIf(CineCounterText, IhUI::ToText(V.counter));
+		SetTextIf(CinePopulationText, IhUI::ToText(V.population));
+		ShowIf(CinePopulationText, !V.population.empty());
+	}
+	ShowIf(CineHeadlineCard, V.showHeadline);
+	if (V.showHeadline)
+	{
+		SetTextIf(CineHeadlineYearText, IhUI::ToText(V.headlineYear));
+		SetTextIf(CineHeadlineText, IhUI::ToText(V.headline));
+		if (CineHeadlineCard)
+		{
+			CineHeadlineCard->SetRenderOpacity(V.headlineAlpha);
+		}
+	}
+	ShowIf(CineTitlePlate, V.showTitle);
+	if (V.showTitle)
+	{
+		SetTextIf(CineTitleText, IhUI::ToText(V.title));
+		ShowIf(CineTitleText, true);
+	}
+	if (bCanSkip != V.canSkip)
+	{
+		bCanSkip = V.canSkip;
+		ShowIf(SkipButton, V.canSkip, ESlateVisibility::Visible);
+		if (V.canSkip && SkipButton)
+		{
+			SkipButton->SetFocus(); // so Enter presses it
+		}
+	}
 }
 
 void UIhTimeSkipScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+	// Over the cinematic (UI-10): the birth choice still takes the card, and once
+	// a cinematic has played the card never comes back for this skip.
+	const UIHCinematicsSubsystem* Cine = GetCinematics();
+	const bool bPlaying = Cine && Cine->IsPlaying();
+	bSawCinematic |= bPlaying;
+	SetCinematicMode(bSawCinematic && !bChoiceOpen);
+	if (bCinematicMode)
+	{
+		if (bPlaying)
+		{
+			ApplyCinematicFrame(Cine->GetFrame());
+		}
+		else
+		{
+			// Ended: nothing over the picture until the rebirth card.
+			IhScreensImpl::ShowIf(CineCounterPlate, false);
+			IhScreensImpl::ShowIf(CineHeadlineCard, false);
+			IhScreensImpl::ShowIf(CineTitlePlate, false);
+			bCanSkip = false;
+			IhScreensImpl::ShowIf(SkipButton, false, ESlateVisibility::Visible);
+		}
+		return;
+	}
+	// A cinematic still to roll (the lift holds for the birth choice): keep the years a surprise.
+	IhScreensImpl::ShowIf(ChangesPanel, !bSawCinematic);
 	const UIhUISubsystem* UI = GetUISubsystem();
 	const UIHSimSubsystem* Sim = UI ? UI->GetSimSubsystem() : nullptr;
 	if (Sim && Progress.Fill.IsValid())
@@ -1308,6 +1643,7 @@ void UIhTimeSkipScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 void UIhTimeSkipScreen::ShowTimeSkip(const FIhTimeSkipVM& TimeSkip)
 {
 	using namespace IhScreensImpl;
+	ShownSkip = TimeSkip;
 	SetTextIf(GapTitleText, TimeSkip.Title);
 	SetTextIf(YearsText, TimeSkip.EndYear > 0
 		? FText::Format(LOCTEXT("SkipYears", "{0} – {1}"), YearText(TimeSkip.StartYear), YearText(TimeSkip.EndYear))
@@ -1440,7 +1776,15 @@ bool UIhTimeSkipScreen::NativeOnHandleBackAction()
 		ChooseBirth(INDEX_NONE);
 		return true;
 	}
-	return Super::NativeOnHandleBackAction();
+	if (bCinematicMode)
+	{
+		// Back skips ahead where it can; it never closes the screen under the cinematic.
+		SkipCinematic();
+		return true;
+	}
+	// On the card, Esc is Continue (OnContinueRequested fires for designer layouts too).
+	HandleContinue();
+	return true;
 }
 
 void UIhTimeSkipScreen::HandleContinue()

@@ -428,6 +428,9 @@ struct ITSHISTORYUI_API FIhTimeSkipVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhKnewPersonVM> PeopleYouKnew;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhCultureDeltaVM> Culture;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhHeadlineVM> Headlines;
+	// Every headline the UI allows on screen (not only the top 3), by fact id:
+	// the time-skip cinematic picks its own cards and the UI shows only these (UI-10).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhHeadlineVM> AllowedHeadlines;
 };
 
 USTRUCT(BlueprintType)

@@ -199,6 +199,15 @@ bool presentAt(const TownDay& day, Id who, int g, Activity act, int minute) {
 }
 } // namespace
 
+const TownEvent* eventOf(const Town& town, const Gathering& g) {
+  for (const TownEvent& e : town.events) {
+    const bool kind = (e.kind == EventKind::Funeral && g.act == Activity::Funeral) ||
+                      (e.kind == EventKind::Wedding && g.act == Activity::Wedding);
+    if (kind && e.place == g.place && e.startMin < g.end && e.startMin + e.durationMin > g.start) return &e;
+  }
+  return nullptr;
+}
+
 void planChats(TownDay& day, const Town& town, const Tuning& t) {
   // Person lookup once (town.people isn't indexed by id).
   std::map<Id, const Person*> people;
@@ -215,6 +224,15 @@ void planChats(TownDay& day, const Town& town, const Tuning& t) {
       talkers.push_back(m);
     }
     if (talkers.size() < 2) continue;
+    // The funeral's bereaved, the wedding's couple: the event held at this place and time.
+    const TownEvent* event = eventOf(town, gath);
+    const std::vector<Id>* principals = event ? &event->principals : nullptr;
+    auto isPrincipal = [&](Id who) {
+      if (!principals) return false;
+      for (Id p : *principals) if (p == who) return true;
+      return false;
+    };
+    const bool honours = gath.act == Activity::Funeral || gath.act == Activity::Wedding;
     const int turnLen = int(c->turnMinutes + 0.5) < 1 ? 1 : int(c->turnMinutes + 0.5);
     const uint64_t key = mix(town.cal.townSeed) ^ (uint64_t(uint32_t(day.dayIndex)) << 20) ^ uint64_t(gi);
     Id lastVoice = kNone;
@@ -236,6 +254,7 @@ void planChats(TownDay& day, const Town& town, const Tuning& t) {
       const double pick2 = r.next();
       const double topic = r.next();
       const double react = r.next();
+      const double toPrincipal = r.next();
       auto isHere = [&](Id who) {
         for (Id h : here) if (h == who) return true;
         return false;
@@ -260,13 +279,38 @@ void planChats(TownDay& day, const Town& town, const Tuning& t) {
         std::vector<Id> to;
         for (Id h : here) if (h != ct.speaker) to.push_back(h);
         ct.listener = to[size_t(pick2 * double(to.size())) % to.size()];
+        if (honours && !isPrincipal(ct.speaker) && toPrincipal < c->principalShare) {
+          std::vector<Id> family;
+          for (Id h : to) if (isPrincipal(h)) family.push_back(h);
+          if (!family.empty()) ct.listener = family[size_t(pick2 * double(family.size())) % family.size()];
+        }
         ct.topic = topic < c->gossipShare ? Talk::Gossip : c->topic;
+        if (honours && ct.topic != Talk::Gossip) {
+          // Condolences and congratulations go to the family or the couple, from guests.
+          const bool honour = isPrincipal(ct.listener) && !isPrincipal(ct.speaker);
+          if (gath.act == Activity::Funeral && honour) ct.topic = Talk::Condole;
+          if (gath.act == Activity::Wedding && !honour) ct.topic = Talk::SmallTalk;
+        }
         ct.reacts = react < c->reactChance;
         opener = ct;
-        canAnswer = ct.topic == Talk::SmallTalk || ct.topic == Talk::Congratulate;
+        canAnswer = ct.topic == Talk::SmallTalk || ct.topic == Talk::Congratulate || ct.topic == Talk::Condole;
       }
       lastVoice = ct.speaker;
       gath.chat.push_back(ct);
+    }
+    // The last words before the group breaks up: a goodbye instead of more small talk.
+    int spoken = 0;
+    for (const ChatTurn& ct : gath.chat) spoken += ct.topic != Talk::None ? 1 : 0;
+    if (c->farewell && spoken >= 2) { // a group's only words are never a goodbye
+      for (size_t k = gath.chat.size(); k-- > 0;) {
+        ChatTurn& last = gath.chat[k];
+        if (last.topic == Talk::None) continue;
+        if (last.topic == Talk::SmallTalk && !last.reply) {
+          last.topic = Talk::Farewell;
+          last.reacts = false;
+        }
+        break;
+      }
     }
   }
 }

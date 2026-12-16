@@ -9,12 +9,33 @@ already exist in `Data/World/kit.json`.
 
 - Every built piece uses the same masters and the same `Wear` scalar as buildings.
 - `Wear = 1 - Piece::condition10 / 1000` (condition10 is 0..1000; buildings use condition 0..100).
-- Stage names match `Data/World/wear_stages.json`. One edge case: `ihb::wearStage` puts a value that
-  sits exactly on a boundary in the *higher* stage, `wear_stages.json` puts it in the *lower* one
-  (`(min,max]`). Only exact edges differ; World art will align the JSON to Build's rule in WLD-02 unless
-  Build objects.
+- Stage names match `Data/World/wear_stages.json`. Ranges are `[wear_min, wear_max)`: a value exactly on
+  a boundary is in the *higher* stage, as in `ihb::wearStage` (aligned in BLD-04; `ith_common.wear_stage`,
+  the preview and the tests follow it). Sim `Building::stage()` still keeps condition 20.0 exactly in
+  Derelict; only exact edges differ.
 - `wear_pct` (catalog) changes how fast condition falls, not how a Wear value looks. Art never reads it.
 - Survivors (`survivor=1`) need a remnant look at `ruin`/`empty_lot`: listed per piece below.
+
+## What exists now (BLD-04)
+
+- `Data/World/kit_build.json` lists a module for every `TBD:` piece in the catalog, with size, slots,
+  `use`, and `catalog` (the piece ids). Builders: `SourceArt/World/Tools/kit_build.py` (kitgen picks
+  them up via `register_builder_modules()`); `python3 SourceArt/World/Tools/kitgen.py` writes them.
+- Size = `[catalog d, catalog w, height]` in cm (w along module Y, d along X; furniture faces +X with
+  its back to a wall at X 0). Exceptions: hedge and garden wall are edge pieces like the fences
+  (`mount: edge`, X = thickness); poster and height chart are wall-mounted (`mount: wall`).
+  `SM_Pool` is 1200x900 (pool_large, base mesh) with variant `small` (900x600, mesh `SM_Pool_Small`)
+  for pool_small (`variant_sizes`, `catalog_variant`).
+- Basement and pool sit below grade: pivot at the bottom, `grade_z` says where ground is (place at
+  Z = -grade_z).
+- Survivors have a `remnant` variant (`<id>_Remnant`, pool `SM_Pool_LargeRemnant` / `_SmallRemnant`)
+  for ruin and empty_lot: basement, pool, garden wall, tree, treehouse. Existing survivors
+  (`SM_Fence_Iron_1x1`, `SM_Steps_1x1`, `SM_Mailbox`) have no remnant mesh yet.
+- New slots (in kit_build.json `material_slots`, made by `ith_make_materials.py`): Floor
+  (M_ITH_Building stone), Wood (siding layer), Fabric (paint layer), Foliage (M_ITH_Ground), Water
+  (M_ITH_Glass), Decal (M_ITH_Sign). Slots per module differ a little from the plan below (e.g.
+  garden bed is Wood/Ground/Foliage, pool adds Trim coping and a Metal ladder); kit_build.json wins.
+- Tests: `BuildCatalogKitTests` in `Tools/tests/test_tools.py` checks the catalog against the kit.
 
 ## Yard and structure modules (kitgen placeholders first, then scanned materials)
 
@@ -23,7 +44,7 @@ Sizes: yard pieces in 3 m cells (300 cm), furniture in 50 cm units, as in the ca
 | Module | Size (cm) | Slots | Remnant (ruin / empty lot) | Surfaces (Megascans claimed 16 Dec) |
 |---|---|---|---|---|
 | SM_Basement_1x1 | 300x300, 250 deep below plinth | Wall, Floor | open pit with block walls, water at bottom | Smooth Concrete, Concrete Damaged |
-| SM_Stairs_1x1 | 300x300x300, straight flight + rail | Trim, Floor | stringers only | Painted Planks |
+| SM_Stairs_1x1 | 300x300x300, switchback, 16 x 18.75 cm risers, 28.57 going + rail | Trim, Floor | stringers only | Painted Planks |
 | SM_Deck_1x1 | 300x300x60, joists + boards | Trim, Floor | joists with gaps | Painted Wooden Planks |
 | SM_Pool | 2x3 or 3x4 cells, coping + shell + water plane | Wall, Floor, Water | cracked empty shell, leaves, then outline in grass | Smooth Concrete, Dirt, Leakage |
 | SM_Path_1x1 | 300x300x5 stepping slabs | Floor | slabs sunk in grass | Dirty Sidewalk Tiles, Lawn Grass |

@@ -108,6 +108,17 @@ PersonId giveBirth(World& w, PersonId motherId) {
   if (fatherId != kNone) text += " and " + w.nameOf(fatherId);
   const FactId f = w.addFact(FactKind::Birth, 0.35, text, {id, motherId, fatherId});
   w.witness(f);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::Birth;
+    e.subject = id;
+    e.other = motherId;
+    e.household = w.person(id).household;
+    e.building = e.household != kNone ? w.household(e.household).home : kNone;
+    e.fact = f;
+    e.text = text;
+    w.emit(std::move(e));
+  }
   std::string record;
   if (!narrBirthRecord(w, id, motherId, fatherId, record)) record = "Birth: " + text + ", " + w.yearLabel() + ".";
   w.addRecord(RecordKind::BirthRecord, id, kNone, w.townHall, record, {f});
@@ -147,12 +158,23 @@ void kill(World& w, PersonId id, const std::string& cause, DeathKind kind) {
   dead.pregnancyFather = kNone;
   w.thisYear.deaths++;
   w.stats.deaths++;
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::Death;
+    e.subject = id;
+    e.household = dead.household;
+    e.building = e.household != kNone ? w.household(e.household).home : kNone;
+    e.deathKind = kind;
+    e.text = cause;
+    w.emit(std::move(e));
+  }
   formMemoriesOf(w, id);
+  const int knewThem = peopleWhoKnew(w, id); // before onDeathLegacy clears partner and household
   onDeathLegacy(w, id);
   if (w.person(id).soul != kNone) {
     deathLifeEvent(w, id); // a dying moment, from life_events.json if loaded
     achievementHook(w, "death", id, kNone);
-    onPlayerLifeEnded(w, id);
+    onPlayerLifeEnded(w, id, knewThem);
     onPlayerDeath(w, id);
   }
 }
@@ -307,6 +329,13 @@ void generateTown(World& w) {
   w.cemetery = addBuilding(BuildingKind::Cemetery, "Cemetery", -1);
   for (size_t i = 0; i < tc.workplaces.size(); ++i)
     addBuilding(BuildingKind::Workplace, tc.workplaces[i].name, int(i));
+  w.landmarks.clear();
+  for (const LandmarkDef& d : tc.landmarks) { // no draw: founding the town's places costs no randomness
+    Landmark l;
+    l.name = d.name;
+    w.landmarks.push_back(l);
+  }
+  // (Whether each one is open at founding is settled once the founders exist, below.)
   static const char* streets[] = {"Elm Street", "Mill Road", "Church Lane", "River Street", "Oak Avenue", "Main Street"};
   // (house names only; the town itself is always the same town)
   auto taken = [&](const std::string& n) {
@@ -395,6 +424,9 @@ void generateTown(World& w) {
     if (home != kNone) w.building(home).pastOwners.push_back(a);
   }
   w.refreshLiving();
+  // A founding town too small for a place opens without it (no fact: it was never open).
+  for (size_t i = 0; i < w.landmarks.size() && i < tc.landmarks.size(); ++i)
+    if (!tc.landmarks[i].natural) w.landmarks[i].open = w.population() >= tc.landmarks[i].minPopulationToOpen;
   // Acquaintances across town.
   for (PersonId id : w.living) {
     for (int k = 0; k < 6; ++k) {

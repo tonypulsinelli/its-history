@@ -1,5 +1,5 @@
 id,priority,method,primary,fallback,child_route,status,hint
-loco_crawl,P0,retarget,ual,studio,own_clip,planned,UAL crawl; keyframe polish on baby body band
+loco_crawl,P0,keyframe,studio,,own_clip,planned,Baby crawl keyframed in-house; the free UAL packs have no crawl to block with
 loco_toddle,P0,keyframe,studio,cmu,own_clip,planned,Wide base; arms up; adult walk retarget as blocking
 loco_toddle_stumble_recover,P1,keyframe,studio,,own_clip,planned,Sit-down stumble
 loco_walk,P0,retarget,gasp,mixamo,body_band_runtime,planned,GASP walk loops + MM database
@@ -20,7 +20,7 @@ loco_sit_down_chair,P0,retarget,gasp,mixamo,body_band_runtime,planned,GASP 5.7 b
 loco_stand_up_chair,P0,retarget,gasp,mixamo,body_band_runtime,planned,GASP 5.7 bench stand
 loco_sit_down_sofa,P0,retarget,mixamo,gasp,body_band_runtime,planned,Mixamo sit on low seat
 loco_stand_up_sofa,P0,retarget,mixamo,gasp,body_band_runtime,planned,Mixamo stand from low seat
-loco_sit_floor,P1,retarget,ual,mixamo,body_band_runtime,planned,UAL sit ground
+loco_sit_floor,P1,retarget,mixamo,studio,body_band_runtime,planned,Mixamo sit on ground; not in the free UAL packs
 loco_door_open_through,P0,retarget,mixamo,studio,body_band_runtime,planned,
 loco_door_knock,P1,retarget,mixamo,studio,body_band_runtime,planned,
 loco_car_enter,P1,retarget,mixamo,studio,adult_only,planned,
@@ -46,15 +46,15 @@ idle_sit_floor,P1,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body e
 idle_lean_wall,P1,retarget,mixamo,ual,adult_only,planned,Gesture / body emote
 idle_breath_additive,P0,procedural,studio,,body_band_runtime,planned,Control Rig spine/chest breathing driven by exertion
 idle_wait_queue,P1,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
-needs_eat_table,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
+needs_eat_table,P0,keyframe,studio,mixamo,body_band_runtime,planned,Sit idle + keyframed fork/cup arm layer (Mixamo Sitting Drinking as blocking)
 needs_eat_highchair,P0,keyframe,studio,,own_clip,planned,Baby/toddler: keyframed on its own body band (never capture children)
 needs_drink_cup,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 needs_drink_bottle_baby,P1,keyframe,studio,,own_clip,planned,Baby/toddler: keyframed on its own body band (never capture children)
-needs_cook_stove,P0,retarget,mixamo,ual,adult_only,planned,Everyday action
+needs_cook_stove,P0,keyframe,studio,ual,adult_only,planned,Stand idle + keyframed stir/pan arm layer
 needs_wash_dishes,P1,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 needs_sleep_bed_get_in,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 needs_sleep_bed_loop,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
-needs_sleep_bed_wake,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
+needs_sleep_bed_wake,P0,keyframe,studio,,body_band_runtime,planned,Lie-to-sit in bed; keyframed on the bed mark
 needs_sleep_crib,P0,keyframe,studio,,own_clip,planned,Baby/toddler: keyframed on its own body band (never capture children)
 needs_nap_sofa,P1,retarget,mixamo,ual,adult_only,planned,Everyday action
 needs_toilet_door_close,P0,camera,studio,,body_band_runtime,planned,Door Close Fade; audio only
@@ -62,9 +62,9 @@ needs_potty_training,P1,camera,studio,,own_clip,planned,Door Close Fade
 needs_shower_curtain,P0,keyframe,studio,,body_band_runtime,planned,Opaque curtain; head and arm silhouette only; clothed
 needs_bath_baby,P1,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
 needs_brush_teeth,P1,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
-needs_read_book_sit,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
-needs_read_newspaper,P0,retarget,mixamo,ual,adult_only,planned,Everyday action
-needs_watch_tv,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
+needs_read_book_sit,P0,keyframe,studio,mixamo,body_band_runtime,planned,Mixamo sit idle + keyframed book-hold arm layer
+needs_read_newspaper,P0,keyframe,studio,mixamo,adult_only,planned,Mixamo sit idle + keyframed newspaper arm layer
+needs_watch_tv,P0,keyframe,studio,mixamo,body_band_runtime,planned,Mixamo sofa sit idle + small keyframed head/remote layer
 needs_play_blocks,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 needs_play_videogame,P1,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 needs_play_cards,P1,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
@@ -90,16 +90,16 @@ social_compliment,P1,retarget,mixamo,ual,body_band_runtime,planned,Gesture / bod
 social_flirt,P1,retarget,mixamo,ual,adult_only,planned,Gesture / body emote
 social_argue_loop,P0,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 social_argue_storm_off,P1,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
-social_insult,P0,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
-social_insult_receive,P0,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
+social_insult,P0,keyframe,studio,ual,body_band_runtime,planned,Dismissive gesture + face pose; no contact
+social_insult_receive,P0,keyframe,studio,ual,body_band_runtime,planned,Recoil/hurt gesture + face pose
 social_apologise,P0,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
 social_apology_accept,P1,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
-social_hug,P0,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
+social_hug,P0,keyframe,studio,,body_band_runtime,planned,Two-person scene keyframed together; contacts aligned
 social_hug_long_comfort,P1,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 social_kiss_cheek,P0,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 social_kiss_romantic,P1,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 social_hold_hands_walk,P1,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
-social_propose,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
+social_propose,P0,keyframe,studio,,adult_only,planned,Kneel + ring offer and reply as one two-person scene
 social_propose_accept,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 social_propose_reject,P1,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 social_slow_dance,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
@@ -107,7 +107,7 @@ social_gossip_whisper,P0,retarget,mixamo,studio,body_band_runtime,planned,Pair t
 social_gossip_gasp,P0,face_pose,studio,mh_template,body_band_runtime,planned,MetaHuman face pose asset from ARKit curves
 social_comfort,P0,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 social_high_five,P0,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
-social_shove,P0,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
+social_shove,P0,keyframe,studio,,body_band_runtime,planned,Two-person shove/stagger scene; no fall
 social_give_gift,P1,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 social_share_letter,P1,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 social_sabotage_sneak,P1,retarget,mixamo,ual,adult_only,planned,Gesture / body emote
@@ -179,14 +179,14 @@ life_birth_baby_handoff,P0,keyframe,studio,mixamo,adult_only,planned,Adult arms 
 life_birth_parent_first_hold,P0,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
 life_first_steps,P0,keyframe,studio,,own_clip,planned,Baby/toddler: keyframed on its own body band (never capture children)
 life_first_words,P1,keyframe,studio,,own_clip,planned,Baby/toddler: keyframed on its own body band (never capture children)
-life_birthday_blow_candles,P0,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
+life_birthday_blow_candles,P0,keyframe,studio,,body_band_runtime,planned,Lean + blow over the cake mark
 life_birthday_crowd_cheer,P1,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 life_graduation_cap_toss,P1,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 life_graduation_diploma,P1,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 life_wedding_walk_aisle,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 life_wedding_vows,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 life_wedding_ring_exchange,P1,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
-life_wedding_kiss_cutaway,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
+life_wedding_kiss_cutaway,P0,keyframe,studio,mixamo,adult_only,planned,Guests clap while the camera cuts away (Mixamo seated clapping if it downloads)
 life_wedding_first_dance,P1,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 life_move_carry_box,P0,retarget,mixamo,ual,adult_only,planned,Gesture / body emote
 life_move_pack_box,P1,retarget,mixamo,ual,adult_only,planned,Gesture / body emote
@@ -198,7 +198,7 @@ life_funeral_lay_flowers,P1,retarget,mixamo,ual,body_band_runtime,planned,Gestur
 life_funeral_console_group,P1,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 life_grave_visit_kneel,P0,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
 life_read_headstone,P0,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
-life_read_diary_found,P0,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
+life_read_diary_found,P0,keyframe,studio,mixamo,body_band_runtime,planned,Mixamo sit idle + keyframed open-book layer
 life_read_deed_letter,P1,retarget,mixamo,ual,adult_only,planned,Gesture / body emote
 life_uncanny_recognition,P0,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
 life_uncanny_recognition_child,P1,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
@@ -220,7 +220,7 @@ carry_support_elder,P2,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo
 object_pickup_floor,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 object_pickup_counter,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 object_putdown_counter,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
-object_handoff_give,P0,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
+object_handoff_give,P0,keyframe,studio,,body_band_runtime,planned,Two-person give/take scene; hands meet on the prop
 object_open_fridge,P1,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 object_use_computer,P1,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 object_mailbox_check,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action

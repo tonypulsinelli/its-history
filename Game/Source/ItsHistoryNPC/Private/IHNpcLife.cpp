@@ -39,6 +39,10 @@ struct FIHNpcState
 	ihnpc::Tuning Tuning = ihnpc::Tuning::defaults();
 	ihnpc::TownLayout Layout;
 	ihnpc::StreetGraph Streets;    // Data/Town/roads.json, metres
+	// Street lengths between doors, kept day to day: a replan only routes pairs that
+	// are new or whose doors moved (keyed by place-id pair, with both doors' x, y, z).
+	// Cleared with the graph and tuning on load and reload.
+	ihnpc::WalkCache WalkCache;
 	ihnpc::Town Town;
 	ihnpc::TownDay Day;
 	TMap<int32, int32> PersonIndex;  // person id -> index in Town.people
@@ -50,6 +54,7 @@ struct FIHNpcState
 	// Per gathering: the members the director shows (infants are never spawned), sorted.
 	TArray<TArray<int32>> Visible;
 	ihnpc::TalkBank Talk;          // Data/Narrative/interactions.json talk lines
+	ihnpc::NpcLines Lines;         // Data/Narrative/npc_lines.json: condolences, congratulations, greetings
 	TMap<int32, FIHNpcSpeech> Speech; // who is saying what right now
 	TSet<int32> OnScreen;             // people the director has spawned (refreshed by the speech ticker)
 	FName Topics[size_t(ihnpc::Talk::Count)];
@@ -192,6 +197,7 @@ void UIHNpcLife::LoadData()
 		S.Layout = ihnpc::TownLayout();
 	}
 	S.Streets = ihnpc::StreetGraph();
+	S.WalkCache.clear(); // routed on the old graph and tuning
 	S.StreetDetour.Reset();
 	const FString Roads = ReadData(TEXT("Town"), TEXT("roads.json"));
 	if (Roads.IsEmpty())
@@ -211,6 +217,14 @@ void UIHNpcLife::LoadData()
 	{
 		UE_LOG(LogItsHistoryNPC, Warning, TEXT("IH_NPC: no talk lines (%s); townsfolk talk without words."),
 			Interactions.IsEmpty() ? TEXT("Data/Narrative/interactions.json not found") : UTF8_TO_TCHAR(Err.c_str()));
+	}
+	S.Lines = ihnpc::NpcLines();
+	const FString NpcLinesText = ReadData(TEXT("Narrative"), TEXT("npc_lines.json"));
+	if (NpcLinesText.IsEmpty() || !ihnpc::loadNpcLines(Utf8(NpcLinesText), S.Lines, Err))
+	{
+		UE_LOG(LogItsHistoryNPC, Warning, TEXT("IH_NPC: no townsfolk lines (%s); condolences and congratulations without words, greetings from talk lines."),
+			NpcLinesText.IsEmpty() ? TEXT("Data/Narrative/npc_lines.json not found") : UTF8_TO_TCHAR(Err.c_str()));
+		S.Lines = ihnpc::NpcLines();
 	}
 	int32 TalkLines = 0;
 	for (size_t b = 0; b < size_t(ihnpc::Band::Count); ++b) TalkLines += int32(S.Talk.opener[b].size() + S.Talk.reply[b].size());
@@ -280,6 +294,9 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 			}
 		}
 	}
+	// Time walks by the real streets between those doors, so walkers keep a natural pace.
+	// Only new pairs and moved doors are routed (S.WalkCache); the rest are looked up.
+	ihnpc::fillWalkDistances(S.Town, S.Streets, S.Tuning, &S.WalkCache);
 	S.Day = ihnpc::planDay(S.Town, S.Tuning);
 	S.Speech.Reset(); // yesterday's words
 
@@ -335,9 +352,10 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 	Out.WalkSpeedMul = float(W.walkSpeedMul);
 	if (Out.bTravelling && !S.Streets.empty())
 	{
-		// The plan times walks as `detour` x the straight line; the real streets can be
-		// longer. Walk that much faster so people still arrive when the plan says (and
-		// never vanish at a door half way down the street).
+		// The plan times walks by the real streets (fillWalkDistances), else as `detour` x
+		// the straight line. Where the real route is longer than the plan's walk, walk that
+		// much faster so people still arrive when the plan says (and never vanish at a door
+		// half way down the street). With the street table filled this is ~1.
 		const uint64 Key = (uint64(uint32(W.from)) << 32) | uint64(uint32(W.place));
 		float* Ratio = S.StreetDetour.Find(Key);
 		if (!Ratio)
@@ -350,7 +368,7 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 				const ihnpc::Place& PA = S.Town.places[size_t(*A)];
 				const ihnpc::Place& PB = S.Town.places[size_t(*B)];
 				const ihnpc::Pt From{ PA.x, PA.y, PA.z }, To{ PB.x, PB.y, PB.z };
-				const double Planned = FMath::Sqrt(FMath::Square(PA.x - PB.x) + FMath::Square(PA.y - PB.y)) * S.Tuning.detour;
+				const double Planned = ihnpc::walkMetres(S.Town, S.Tuning, W.from, W.place);
 				const double Real = ihnpc::routeLength(ihnpc::walkRoute(S.Streets, S.Tuning, From, To));
 				if (Planned > 1.0) R = float(FMath::Clamp(Real / Planned, 1.0, FMath::Max(1.0, S.Tuning.streetSpeedCap)));
 			}
@@ -474,7 +492,7 @@ void UIHNpcLife::MakeWords(FIHNpcSpeech& Speech)
 	const ihnpc::Gathering& G = S.Day.gatherings[size_t(Speech.Gathering)];
 	if (Speech.Turn < 0 || size_t(Speech.Turn) >= G.chat.size()) return;
 	const int32 Cycle = FMath::Max(1, UIHSettings::Get()->VisualDaySimDays);
-	const std::string Line = ihnpc::fromsim::chatLine(*Simulation, S.Town, S.Day, S.Tuning, S.Talk, Speech.Gathering,
+	const std::string Line = ihnpc::fromsim::chatLine(*Simulation, S.Town, S.Day, S.Tuning, S.Talk, S.Lines, Speech.Gathering,
 		G.chat[size_t(Speech.Turn)], 4 * Cycle);
 	Speech.Line = UTF8_TO_TCHAR(Line.c_str());
 }
@@ -596,18 +614,30 @@ bool UIHNpcLife::GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm,
 	Out.KeepAwayCm = float(R.keepAway * 100.0);
 	(void)DistanceToPlayerCm;
 
-	// What they say to the player. Greetings use Narrative's talk lines by band;
-	// condolences and congratulations wait for Narrative's own banks (anim only for now).
-	if (R.say == ihnpc::Talk::Greet && !(W.speaking && W.talk != ihnpc::Talk::None))
+	// What they say to the player: Narrative's greetings by feeling, or at the
+	// player's family funeral / own wedding their condolences / congratulations.
+	if (R.say != ihnpc::Talk::None && !(W.speaking && W.talk != ihnpc::Talk::None))
 	{
 		ih::Simulation* Simulation = Sim->GetSimulation();
 		if (Simulation)
 		{
+			const ih::World& World = Simulation->world();
+			const uint64 Salt = Encounter ^ uint64(P.seed);
+			std::string Line;
+			if (R.say == ihnpc::Talk::Greet)
+			{
+				const int ClockMinute = (Minute + int(S.Tuning.dayStartHour * 60.0 + 0.5)) % 1440;
+				Line = ihnpc::fromsim::greetLine(World, S.Tuning, S.Talk, S.Lines, R.band, Npc.Id, Me, ClockMinute, S.Town.cal.season, Salt);
+			}
+			else if (R.say == ihnpc::Talk::Condole || R.say == ihnpc::Talk::Congratulate)
+			{
+				Line = ihnpc::fromsim::honourLine(World, S.Tuning, S.Lines, S.Town, S.Day, W.gathering, R.say, Npc.Id, Me, Salt);
+			}
 			FIHNpcSpeech Sp;
 			Sp.Key = -int64(Encounter) - 1;
 			Sp.ToPerson = Me;
 			Sp.Topic = S.Topics[size_t(R.say)];
-			Sp.Line = UTF8_TO_TCHAR(ihnpc::fromsim::greetLine(Simulation->world(), S.Talk, R.band, Npc.Id, Me, Encounter ^ uint64(P.seed)).c_str());
+			Sp.Line = UTF8_TO_TCHAR(Line.c_str());
 			Sp.Until = WorldTime() + FMath::Max(2.5, double(Out.LookSeconds) + 1.5);
 			if (!Sp.Line.IsEmpty()) Say(Npc.Id, Sp);
 		}

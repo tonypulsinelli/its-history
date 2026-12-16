@@ -1,0 +1,614 @@
+[
+ {
+  "id": "MUS_Stage_Infant",
+  "file": "SourceArt/Audio/Renders/Music/SW_ITH_MUS_Stage_Infant.wav",
+  "seconds": 26.667,
+  "channels": 2,
+  "peakDb": -1.25,
+  "rmsDb": -20,
+  "loop": true
+ },
+ {
+  "id": "MUS_Stage_Child",
+  "file": "SourceArt/Audio/Renders/Music/SW_ITH_MUS_Stage_Child.wav",
+  "seconds": 20.87,
+  "channels": 2,
+  "peakDb": -1,
+  "rmsDb": -20.2,
+  "loop": true
+ },
+ {
+  "id": "MUS_Stage_Adolescent",
+  "file": "SourceArt/Audio/Renders/Music/SW_ITH_MUS_Stage_Adolescent.wav",
+  "seconds": 19.2,
+  "channels": 2,
+  "peakDb": -1.12,
+  "rmsDb": -20,
+  "loop": true
+ },
+ {
+  "id": "MUS_Stage_Adult",
+  "file": "SourceArt/Audio/Renders/Music/SW_ITH_MUS_Stage_Adult.wav",
+  "seconds": 22.857,
+  "channels": 2,
+  "peakDb": -3.48,
+  "rmsDb": -20,
+  "loop": true
+ },
+ {
+  "id": "MUS_Stage_Elder",
+  "file": "SourceArt/Audio/Renders/Music/SW_ITH_MUS_Stage_Elder.wav",
+  "seconds": 26.667,
+  "channels": 2,
+  "peakDb": -2.15,
+  "rmsDb": -20,
+  "loop": true
+ },
+ {
+  "id": "MUS_Theme",
+  "file": "SourceArt/Audio/Renders/Music/SW_ITH_MUS_Theme.wav",
+  "seconds": 22.857,
+  "channels": 2,
+  "peakDb": -2.72,
+  "rmsDb": -19,
+  "loop": true
+ },
+ {
+  "id": "AMB_Thriving_Day",
+  "file": "SourceArt/Audio/Renders/Ambience/SW_ITH_AMB_Thriving_Day.wav",
+  "seconds": 40,
+  "channels": 2,
+  "peakDb": -11.46,
+  "rmsDb": -30,
+  "loop": true
+ },
+ {
+  "id": "AMB_Thriving_Night",
+  "file": "SourceArt/Audio/Renders/Ambience/SW_ITH_AMB_Thriving_Night.wav",
+  "seconds": 40,
+  "channels": 2,
+  "peakDb": -9.82,
+  "rmsDb": -30,
+  "loop": true
+ },
+ {
+  "id": "AMB_Decayed_Day",
+  "file": "SourceArt/Audio/Renders/Ambience/SW_ITH_AMB_Decayed_Day.wav",
+  "seconds": 40,
+  "channels": 2,
+  "peakDb": -11.67,
+  "rmsDb": -30,
+  "loop": true
+ },
+ {
+  "id": "AMB_Decayed_Night",
+  "file": "SourceArt/Audio/Renders/Ambience/SW_ITH_AMB_Decayed_Night.wav",
+  "seconds": 40,
+  "channels": 2,
+  "peakDb": -11.84,
+  "rmsDb": -30,
+  "loop": true
+ },
+ {
+  "id": "UI_Focus",
+  "file": "SourceArt/Audio/Renders/UI/SW_ITH_UI_Focus.wav",
+  "seconds": 0.4,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -28.24,
+  "loop": false
+ },
+ {
+  "id": "UI_Click",
+  "file": "SourceArt/Audio/Renders/UI/SW_ITH_UI_Click.wav",
+  "seconds": 1,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -17.7,
+  "loop": false
+ },
+ {
+  "id": "UI_Failed",
+  "file": "SourceArt/Audio/Renders/UI/SW_ITH_UI_Failed.wav",
+  "seconds": 0.395,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -27.42,
+  "loop": false
+ },
+ {
+  "id": "UI_Achievement",
+  "file": "SourceArt/Audio/Renders/UI/SW_ITH_UI_Achievement.wav",
+  "seconds": 2.6,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -19.1,
+  "loop": false
+ },
+ {
+  "id": "UI_RebirthChosen",
+  "file": "SourceArt/Audio/Renders/UI/SW_ITH_UI_RebirthChosen.wav",
+  "seconds": 2.5,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -20.11,
+  "loop": false
+ },
+ {
+  "id": "UI_SpeedPaused",
+  "file": "SourceArt/Audio/Renders/UI/SW_ITH_UI_SpeedPaused.wav",
+  "seconds": 0.6,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -29.42,
+  "loop": false
+ },
+ {
+  "id": "UI_SpeedNormal",
+  "file": "SourceArt/Audio/Renders/UI/SW_ITH_UI_SpeedNormal.wav",
+  "seconds": 0.8,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -35.21,
+  "loop": false
+ },
+ {
+  "id": "UI_SpeedFast",
+  "file": "SourceArt/Audio/Renders/UI/SW_ITH_UI_SpeedFast.wav",
+  "seconds": 1,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -30.63,
+  "loop": false
+ },
+ {
+  "id": "UI_SpeedFaster",
+  "file": "SourceArt/Audio/Renders/UI/SW_ITH_UI_SpeedFaster.wav",
+  "seconds": 1,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -29.78,
+  "loop": false
+ },
+ {
+  "id": "MS_Dying",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_MS_Dying.wav",
+  "seconds": 6.079,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -18.61,
+  "loop": false
+ },
+ {
+  "id": "MS_TimeSkip",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_MS_TimeSkip.wav",
+  "seconds": 13,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -22.04,
+  "loop": false
+ },
+ {
+  "id": "MS_Reborn",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_MS_Reborn.wav",
+  "seconds": 8.378,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -18.89,
+  "loop": false
+ },
+ {
+  "id": "MS_Ended",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_MS_Ended.wav",
+  "seconds": 8.05,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -20.31,
+  "loop": false
+ },
+ {
+  "id": "SKIP_Years",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_SKIP_Years.wav",
+  "seconds": 16.455,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -22.72,
+  "loop": false
+ },
+ {
+  "id": "SKIP_Bell",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_SKIP_Bell.wav",
+  "seconds": 3.279,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -18.14,
+  "loop": false
+ },
+ {
+  "id": "SKIP_Title",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_SKIP_Title.wav",
+  "seconds": 4,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -18.15,
+  "loop": false
+ },
+ {
+  "id": "SKIP_Loop",
+  "file": "SourceArt/Audio/Renders/Stingers/SW_ITH_SKIP_Loop.wav",
+  "seconds": 14.637,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -20.09,
+  "loop": false
+ },
+ {
+  "id": "VERB_Befriend",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_Befriend.wav",
+  "seconds": 1.4,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -22.18,
+  "loop": false
+ },
+ {
+  "id": "VERB_Insult",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_Insult.wav",
+  "seconds": 1.4,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -22.09,
+  "loop": false
+ },
+ {
+  "id": "VERB_Flirt",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_Flirt.wav",
+  "seconds": 1.8,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -21.43,
+  "loop": false
+ },
+ {
+  "id": "VERB_Sabotage",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_Sabotage.wav",
+  "seconds": 1.6,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -22.21,
+  "loop": false
+ },
+ {
+  "id": "VERB_HearStory",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_HearStory.wav",
+  "seconds": 1.2,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -24.49,
+  "loop": false
+ },
+ {
+  "id": "VERB_TellFact",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_TellFact.wav",
+  "seconds": 1.3,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -19.29,
+  "loop": false
+ },
+ {
+  "id": "VERB_WriteDiary",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_WriteDiary.wav",
+  "seconds": 1.6,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -20.12,
+  "loop": false
+ },
+ {
+  "id": "VERB_ReadRecord",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_ReadRecord.wav",
+  "seconds": 1.6,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -24.63,
+  "loop": false
+ },
+ {
+  "id": "VERB_VisitHeadstone",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_VisitHeadstone.wav",
+  "seconds": 5,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -21.3,
+  "loop": false
+ },
+ {
+  "id": "VERB_WriteDeadLetter",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_WriteDeadLetter.wav",
+  "seconds": 2,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -23.24,
+  "loop": false
+ },
+ {
+  "id": "VERB_TakeMedicine",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_TakeMedicine.wav",
+  "seconds": 1.056,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -30.88,
+  "loop": false
+ },
+ {
+  "id": "VERB_TakeRisk",
+  "file": "SourceArt/Audio/Renders/Verbs/SW_ITH_VERB_TakeRisk.wav",
+  "seconds": 2.4,
+  "channels": 1,
+  "peakDb": -6,
+  "rmsDb": -22.47,
+  "loop": false
+ },
+ {
+  "id": "FACT_Birth",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_Birth.wav",
+  "seconds": 3.5,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -20.1,
+  "loop": false
+ },
+ {
+  "id": "FACT_Death",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_Death.wav",
+  "seconds": 7,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -23.34,
+  "loop": false
+ },
+ {
+  "id": "FACT_Wedding",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_Wedding.wav",
+  "seconds": 6,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -22.05,
+  "loop": false
+ },
+ {
+  "id": "FACT_Bond",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_Bond.wav",
+  "seconds": 2,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -20.18,
+  "loop": false
+ },
+ {
+  "id": "FACT_Breakup",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_Breakup.wav",
+  "seconds": 2,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -20.06,
+  "loop": false
+ },
+ {
+  "id": "FACT_Friendship",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_Friendship.wav",
+  "seconds": 1.4,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -23.48,
+  "loop": false
+ },
+ {
+  "id": "FACT_Feud",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_Feud.wav",
+  "seconds": 1.8,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -23.02,
+  "loop": false
+ },
+ {
+  "id": "FACT_Slip",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_Slip.wav",
+  "seconds": 2.6,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -20.42,
+  "loop": false
+ },
+ {
+  "id": "FACT_Omen",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_Omen.wav",
+  "seconds": 2.4,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -20.49,
+  "loop": false
+ },
+ {
+  "id": "FACT_Killing",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_Killing.wav",
+  "seconds": 2.5,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -18.94,
+  "loop": false
+ },
+ {
+  "id": "FACT_MovedIn",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_MovedIn.wav",
+  "seconds": 1.6,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -28.5,
+  "loop": false
+ },
+ {
+  "id": "FACT_MovedOut",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_MovedOut.wav",
+  "seconds": 1.2,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -25.74,
+  "loop": false
+ },
+ {
+  "id": "FACT_Building",
+  "file": "SourceArt/Audio/Renders/Facts/SW_ITH_FACT_Building.wav",
+  "seconds": 1.6,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -36.74,
+  "loop": false
+ },
+ {
+  "id": "FS_Grass_01",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Grass_01.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -25.52,
+  "loop": false
+ },
+ {
+  "id": "FS_Grass_02",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Grass_02.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -25.79,
+  "loop": false
+ },
+ {
+  "id": "FS_Grass_03",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Grass_03.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -25.15,
+  "loop": false
+ },
+ {
+  "id": "FS_Grass_04",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Grass_04.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -25.76,
+  "loop": false
+ },
+ {
+  "id": "FS_Concrete_01",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Concrete_01.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -27.9,
+  "loop": false
+ },
+ {
+  "id": "FS_Concrete_02",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Concrete_02.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -26.82,
+  "loop": false
+ },
+ {
+  "id": "FS_Concrete_03",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Concrete_03.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -27.49,
+  "loop": false
+ },
+ {
+  "id": "FS_Concrete_04",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Concrete_04.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -26.66,
+  "loop": false
+ },
+ {
+  "id": "FS_Wood_01",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Wood_01.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -26.88,
+  "loop": false
+ },
+ {
+  "id": "FS_Wood_02",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Wood_02.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -27.79,
+  "loop": false
+ },
+ {
+  "id": "FS_Wood_03",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Wood_03.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -27.15,
+  "loop": false
+ },
+ {
+  "id": "FS_Wood_04",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Wood_04.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -27.28,
+  "loop": false
+ },
+ {
+  "id": "FS_Gravel_01",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Gravel_01.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -26.77,
+  "loop": false
+ },
+ {
+  "id": "FS_Gravel_02",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Gravel_02.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -26.77,
+  "loop": false
+ },
+ {
+  "id": "FS_Gravel_03",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Gravel_03.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -26.59,
+  "loop": false
+ },
+ {
+  "id": "FS_Gravel_04",
+  "file": "SourceArt/Audio/Renders/Footsteps/SW_ITH_FS_Gravel_04.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peakDb": -8,
+  "rmsDb": -26.76,
+  "loop": false
+ }
+]

@@ -5,6 +5,10 @@
 //   ih.ui.close <screen|all>     close it (all: every screen but the HUD)
 //   ih.ui.shot <screen> [name]   open it, wait a moment, take a screenshot
 //   ih.ui.list                   which class each screen uses (WBP or native)
+//   ih.ui.moments hold|release   shot runs: keep gameplay cards queued and HUD
+//                                toasts hidden (logs IH_UI_MOMENTS held|released)
+//   ih.ui.hud hide|show          proof runs: collapse the whole HUD layer (name plate,
+//                                needs, clock, nearby, key hints) (logs IH_UI_HUD hidden|shown)
 //   ih.ui.backtest [screen ...]  open each screen (default: notebook), press Esc
 //                                through Slate like a real key, log whether it closed
 //
@@ -260,6 +264,50 @@ namespace IhUIConsoleImpl
 		BackTestStep(Run);
 	}
 
+	static void Moments(const TArray<FString>& Args, UWorld* World)
+	{
+		UIhUISubsystem* UI = GetUI(World);
+		if (!UI)
+		{
+			return;
+		}
+		const FString Arg = Args.Num() > 0 ? Args[0].ToLower() : FString();
+		if (Arg == TEXT("hold"))
+		{
+			UI->SetMomentsHeld(true);
+		}
+		else if (Arg == TEXT("release"))
+		{
+			UI->SetMomentsHeld(false);
+		}
+		else
+		{
+			UE_LOG(LogItsHistoryUI, Display, TEXT("ih.ui.moments hold|release (now %s)"), UI->AreMomentsHeld() ? TEXT("held") : TEXT("released"));
+		}
+	}
+
+	static void Hud(const TArray<FString>& Args, UWorld* World)
+	{
+		UIhUISubsystem* UI = GetUI(World);
+		if (!UI)
+		{
+			return;
+		}
+		const FString Arg = Args.Num() > 0 ? Args[0].ToLower() : FString();
+		if (Arg == TEXT("hide"))
+		{
+			UI->SetHudHidden(true);
+		}
+		else if (Arg == TEXT("show"))
+		{
+			UI->SetHudHidden(false);
+		}
+		else
+		{
+			UE_LOG(LogItsHistoryUI, Display, TEXT("ih.ui.hud hide|show (now %s)"), UI->IsHudHidden() ? TEXT("hidden") : TEXT("shown"));
+		}
+	}
+
 	static void List(const TArray<FString>& Args, UWorld* World)
 	{
 		UIhUISubsystem* UI = GetUI(World);
@@ -296,6 +344,16 @@ static FAutoConsoleCommandWithWorldAndArgs GIhUIBackTest(
 	TEXT("ih.ui.backtest"),
 	TEXT("Open each screen (default notebook), press Esc through Slate and log IH_UI_BACKTEST <screen> PASS|FAIL, then IH_UI_BACKTEST_DONE <passed>/<total>. ih.ui.backtest [screen ...]"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&IhUIConsoleImpl::BackTest));
+
+static FAutoConsoleCommandWithWorldAndArgs GIhUIMoments(
+	TEXT("ih.ui.moments"),
+	TEXT("Shot runs: hold keeps gameplay cards queued and HUD toasts hidden; release shows them again. ih.ui.moments hold|release"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&IhUIConsoleImpl::Moments));
+
+static FAutoConsoleCommandWithWorldAndArgs GIhUIHud(
+	TEXT("ih.ui.hud"),
+	TEXT("Proof runs: hide collapses the whole HUD layer (name plate, needs, clock, nearby, key hints); show brings it back. ih.ui.hud hide|show"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&IhUIConsoleImpl::Hud));
 
 static FAutoConsoleCommandWithWorldAndArgs GIhUIList(
 	TEXT("ih.ui.list"),

@@ -54,7 +54,7 @@ OVERRIDES = {
     "loco_walk_sneak": ("retarget", "gasp", "mixamo", "GASP crouch walk, raised"),
     "loco_elder_walk": ("retarget", "style100", "mixamo", "100STYLE Old walk + elder stoop additive"),
     "loco_elder_shuffle_cane": ("retarget", "mixamo", "studio", "Mixamo old-man cane walk; cane IK from studio"),
-    "loco_crawl": ("retarget", "ual", "studio", "UAL crawl, keyframe polish on baby body band"),
+    "loco_crawl": ("keyframe", "studio", "", "Baby crawl keyframed in-house; the free UAL packs have no crawl to block with"),
     "loco_toddle": ("keyframe", "studio", "cmu", "Wide base, arms up; adult walk retarget as blocking"),
     "loco_toddle_stumble_recover": ("keyframe", "studio", "", "Sit-down stumble"),
     "loco_stairs_toddler_climb": ("keyframe", "studio", "", "Hands-and-knees stair climb"),
@@ -64,7 +64,7 @@ OVERRIDES = {
     "loco_stand_up_chair": ("retarget", "gasp", "mixamo", "GASP 5.7 bench stand"),
     "loco_sit_down_sofa": ("retarget", "mixamo", "gasp", "Mixamo sit on low seat"),
     "loco_stand_up_sofa": ("retarget", "mixamo", "gasp", "Mixamo stand from low seat"),
-    "loco_sit_floor": ("retarget", "ual", "mixamo", "UAL sit ground"),
+    "loco_sit_floor": ("retarget", "mixamo", "studio", "Mixamo sit on ground; not in the free UAL packs"),
     "loco_slip_fall_comic": ("retarget", "gasp", "mixamo", "GASP fall + land; pushed by studio"),
     "idle_stand_neutral": ("retarget", "gasp", "mh_template", "GASP idle + MM idle set"),
     "idle_breath_additive": ("procedural", "studio", "", "Control Rig spine/chest breathing driven by exertion"),
@@ -87,6 +87,24 @@ OVERRIDES = {
     "death_accident_cutaway": ("keyframe", "studio", "", "Startle pose only, then Sky Cut"),
     "death_by_person_cutaway": ("keyframe", "studio", "", "Confrontation stare only, then cut to exterior. No weapon, contact or method"),
     "death_choice_cutaway": ("keyframe", "studio", "", "Quiet sit by a window, then Drift Away. Never a method"),
+    # Not on Mixamo (Slice's download pass, 16 Dec): seated/standing prop work is the
+    # Mixamo sit/stand idle plus a keyframed arm-and-prop layer; paired contact is
+    # keyframed as one two-person scene so the contacts line up.
+    "needs_eat_table": ("keyframe", "studio", "mixamo", "Sit idle + keyframed fork/cup arm layer (Mixamo Sitting Drinking as blocking)"),
+    "needs_cook_stove": ("keyframe", "studio", "ual", "Stand idle + keyframed stir/pan arm layer"),
+    "needs_sleep_bed_wake": ("keyframe", "studio", "", "Lie-to-sit in bed, keyframed on the bed mark"),
+    "needs_read_book_sit": ("keyframe", "studio", "mixamo", "Mixamo sit idle + keyframed book-hold arm layer"),
+    "needs_read_newspaper": ("keyframe", "studio", "mixamo", "Mixamo sit idle + keyframed newspaper arm layer"),
+    "needs_watch_tv": ("keyframe", "studio", "mixamo", "Mixamo sofa sit idle + small keyframed head/remote layer"),
+    "social_insult": ("keyframe", "studio", "ual", "Dismissive gesture + face pose; no contact"),
+    "social_insult_receive": ("keyframe", "studio", "ual", "Recoil/hurt gesture + face pose"),
+    "social_hug": ("keyframe", "studio", "", "Two-person scene keyframed together, contacts aligned"),
+    "social_propose": ("keyframe", "studio", "", "Kneel + ring offer and reply as one two-person scene"),
+    "social_shove": ("keyframe", "studio", "", "Two-person shove/stagger scene; no fall"),
+    "life_birthday_blow_candles": ("keyframe", "studio", "", "Lean + blow over the cake mark"),
+    "life_read_diary_found": ("keyframe", "studio", "mixamo", "Mixamo sit idle + keyframed open-book layer"),
+    "object_handoff_give": ("keyframe", "studio", "", "Two-person give/take scene, hands meet on the prop"),
+    "life_wedding_kiss_cutaway": ("keyframe", "studio", "mixamo", "Guests clap while the camera cuts away (Mixamo seated clapping if it downloads)"),
 }
 
 CAMERA_IDS = {

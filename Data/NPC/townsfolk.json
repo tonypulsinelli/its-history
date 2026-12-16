@@ -238,13 +238,13 @@
   { "mood": "Elated", "anim": "emote_face_joy_big" }
 ],
 "chats": [
-  { "act": "Socialise", "turnMinutes": 3, "quietShare": 0, "gossipShare": 0.35, "topic": "SmallTalk", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7 },
-  { "act": "Meal", "turnMinutes": 4, "quietShare": 0.3, "gossipShare": 0.3, "topic": "SmallTalk", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7 },
-  { "act": "Visit", "turnMinutes": 4, "quietShare": 0, "gossipShare": 0.4, "topic": "SmallTalk", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7 },
-  { "act": "Stroll", "turnMinutes": 3, "quietShare": 0.4, "gossipShare": 0.25, "topic": "SmallTalk", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7 },
-  { "act": "Porch", "turnMinutes": 5, "quietShare": 0.3, "gossipShare": 0.45, "topic": "SmallTalk", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7 },
-  { "act": "Wedding", "turnMinutes": 2.5, "quietShare": 0, "gossipShare": 0.15, "topic": "Congratulate", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7 },
-  { "act": "Funeral", "turnMinutes": 6, "quietShare": 0.6, "gossipShare": 0, "topic": "Remember", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "life_funeral_mourn_stand", "laughAnim": "", "gaspAnim": "", "reactChance": 0, "replyShare": 0 }
+  { "act": "Socialise", "turnMinutes": 3, "quietShare": 0, "gossipShare": 0.35, "topic": "SmallTalk", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7, "principalShare": 0, "farewell": true },
+  { "act": "Meal", "turnMinutes": 4, "quietShare": 0.3, "gossipShare": 0.3, "topic": "SmallTalk", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7, "principalShare": 0, "farewell": true },
+  { "act": "Visit", "turnMinutes": 4, "quietShare": 0, "gossipShare": 0.4, "topic": "SmallTalk", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7, "principalShare": 0, "farewell": true },
+  { "act": "Stroll", "turnMinutes": 3, "quietShare": 0.4, "gossipShare": 0.25, "topic": "SmallTalk", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7, "principalShare": 0, "farewell": true },
+  { "act": "Porch", "turnMinutes": 5, "quietShare": 0.3, "gossipShare": 0.45, "topic": "SmallTalk", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7, "principalShare": 0, "farewell": true },
+  { "act": "Wedding", "turnMinutes": 2.5, "quietShare": 0, "gossipShare": 0.15, "topic": "Congratulate", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "social_chat_listen_loop", "laughAnim": "social_laugh", "gaspAnim": "social_gossip_gasp", "reactChance": 0.25, "replyShare": 0.7, "principalShare": 0.5, "farewell": true },
+  { "act": "Funeral", "turnMinutes": 6, "quietShare": 0.6, "gossipShare": 0, "topic": "Remember", "talkAnim": "social_chat_talk_loop", "gossipAnim": "social_gossip_whisper", "listenAnim": "life_funeral_mourn_stand", "laughAnim": "", "gaspAnim": "", "reactChance": 0, "replyShare": 0.6, "principalShare": 0.5, "farewell": false }
 ],
 "streetLaneInset": 0.5,
 "streetVergeMetres": 0.8,
@@ -252,9 +252,11 @@
 "streetDirectMetres": 12,
 "streetMiterLimit": 3,
 "streetSpeedCap": 1.6,
+"greetingAsideShare": 0.2,
 "bandEnemyAffinity": -0.4,
 "bandCloseAffinity": 0.7,
 "bandCloseFamiliarity": 0.6,
 "bandFriendAffinity": 0.45,
-"bandAcquaintanceFamiliarity": 0.1
+"bandAcquaintanceFamiliarity": 0.1,
+"bandDislikedAffinity": -0.15
 }

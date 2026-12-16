@@ -1,0 +1,1001 @@
+{
+ "schema": "its-history/world/street_dressing@1",
+ "credit": "A game by Apoth/TP",
+ "_doc": "WLD-07 street dressing rules, read by SourceArt/World/Tools/dressgen.py (spec: SourceArt/World/Docs/StreetDressing.md). Units cm. Streets come from Data/Town/roads.json (centre-lines, class width = curb-to-curb carriageway, sidewalk beyond each curb), lots from Data/Town/lots.json. Offsets are measured from the curb face (the carriageway edge). 'spacing' is along the street centre-line; 'phase' is the fraction of a spacing before the first one. side: both | alt (alternating, starting left) | left | right (left = left of the street's first-to-last point direction) | staggered (both, right side shifted half a spacing). face: street (+X of the module points at the carriageway), walk (+X points away from it), along (+X along the street). Every random choice is seeded from sha256(seed | road or lot id | rule), so a street always dresses the same. Upkeep (town average condition / 100, MPC_ITH_World.Upkeep) and lot Wear (0..100) are NOT inputs: every state is generated, and each placement carries the band in which it is visible (show.upkeep = [lo, hi) and show.lot_wear = [lo, hi), null = open). The dresser picks the state; the runtime can do the same.",
+ "seed": "ith-wld07",
+ "preview": {
+  "upkeep": 0.7,
+  "lot_wear": 15,
+  "_doc": "state shown by the PNG preview and spawned by ith_dress_street.py when no value is given"
+ },
+ "cross_section": {
+  "curb_width": 30,
+  "curb_module": "SM_Curb",
+  "slab_module": "SM_SidewalkSlab",
+  "slab_pitch": 150,
+  "min_walk": 90,
+  "_min_walk": "a furniture-zone prop must leave this much clear sidewalk behind it, or it is skipped",
+  "furniture_gap": 8,
+  "frontage_gap": 15,
+  "no_sidewalk_shoulder": 140,
+  "_no_sidewalk_shoulder": "roads without sidewalk: props stand this far beyond the edge of the carriageway"
+ },
+ "junction": {
+  "corner_radius": 450,
+  "_doc": "street props stop this far past the crossing street's back of sidewalk",
+  "no_parking_extra": 500
+ },
+ "classes": {
+  "downtown": {
+   "curb": true,
+   "slabs": true,
+   "lights": {
+    "module": "SM_PostLamp_Acorn",
+    "spacing": 1500,
+    "side": "staggered",
+    "face": "street",
+    "phase": 0.3
+   },
+   "corner_lights": {
+    "module": "SM_StreetLight_Cobra",
+    "_doc": "one cobra head at each block end, right-hand side, lighting the junction"
+   },
+   "poles": null,
+   "hydrants": {
+    "spacing": 5000,
+    "min_per_block": 2
+   },
+   "manholes": {
+    "spacing": 4500,
+    "lane_offset": -180
+   },
+   "storm_drains": {
+    "spacing": 6000,
+    "at_block_ends": true
+   },
+   "furniture": [
+    {
+     "module": "SM_TrashCan",
+     "spacing": 2200,
+     "side": "alt",
+     "zone": "furniture",
+     "face": "walk",
+     "phase": 0.15,
+     "variant": "metal"
+    },
+    {
+     "module": "SM_TrashCan",
+     "spacing": 2200,
+     "side": "alt_right",
+     "zone": "furniture",
+     "face": "walk",
+     "phase": 0.65,
+     "variant": "wire"
+    },
+    {
+     "module": "SM_Bench",
+     "spacing": 3000,
+     "side": "both",
+     "zone": "furniture",
+     "face": "walk",
+     "phase": 0.4
+    },
+    {
+     "module": "SM_Planter",
+     "spacing": 1800,
+     "side": "both",
+     "zone": "furniture",
+     "face": "street",
+     "phase": 0.85
+    },
+    {
+     "module": "SM_BikeRack",
+     "spacing": 4500,
+     "side": "alt",
+     "zone": "furniture",
+     "face": "street",
+     "phase": 0.55
+    },
+    {
+     "module": "SM_NewsBox",
+     "spacing": 0,
+     "side": "both",
+     "zone": "furniture",
+     "face": "walk",
+     "phase": 0.5,
+     "at": "block_ends",
+     "count": 3,
+     "gap": 55,
+     "from_end": 250
+    },
+    {
+     "module": "SM_CollectionMailbox",
+     "spacing": 0,
+     "side": "left",
+     "zone": "furniture",
+     "face": "street",
+     "phase": 0.5,
+     "at": "block_ends",
+     "count": 1,
+     "from_end": 550
+    },
+    {
+     "module": "SM_Payphone",
+     "spacing": 0,
+     "side": "right",
+     "zone": "furniture",
+     "face": "walk",
+     "phase": 0.5,
+     "at": "block_ends",
+     "count": 1,
+     "from_end": 650,
+     "age": 0.1
+    },
+    {
+     "module": "SM_Payphone",
+     "spacing": 0,
+     "side": "left",
+     "zone": "furniture",
+     "face": "walk",
+     "phase": 0.5,
+     "at": "middle",
+     "count": 1
+    }
+   ],
+   "bus_stop": null,
+   "parking": {
+    "stall": 620,
+    "lane_width": 240,
+    "density_full": 0.8,
+    "density_zero": 0.3
+   },
+   "clutter": [
+    {
+     "module": "SM_GarbageBags",
+     "spacing": 1300,
+     "zone": "frontage",
+     "face": "walk",
+     "upkeep_below": 0.6
+    },
+    {
+     "module": "SM_LeafPile",
+     "spacing": 2600,
+     "zone": "furniture",
+     "face": "along",
+     "upkeep_below": 0.45
+    },
+    {
+     "module": "SM_TrafficCone",
+     "spacing": 900,
+     "zone": "gutter",
+     "face": "along",
+     "upkeep_below": 0.4,
+     "cluster": 3
+    }
+   ]
+  },
+  "arterial": {
+   "curb": true,
+   "slabs": true,
+   "lights": {
+    "module": "SM_StreetLight_Cobra",
+    "spacing": 3200,
+    "side": "alt",
+    "face": "street",
+    "phase": 0.25
+   },
+   "poles": {
+    "module": "SM_UtilityPole",
+    "spacing": 3800,
+    "side": "right",
+    "span": "SM_PowerLine_Span",
+    "transformer": "SM_PoleTransformer",
+    "transformer_every": 4,
+    "from_curb": 45,
+    "phase": 0.1
+   },
+   "hydrants": {
+    "spacing": 9000,
+    "min_per_block": 1
+   },
+   "manholes": {
+    "spacing": 6000,
+    "lane_offset": -260
+   },
+   "storm_drains": {
+    "spacing": 7500,
+    "at_block_ends": true
+   },
+   "furniture": [
+    {
+     "module": "SM_TrashCan",
+     "spacing": 6000,
+     "side": "alt",
+     "zone": "furniture",
+     "face": "walk",
+     "phase": 0.3,
+     "variant": "metal"
+    },
+    {
+     "module": "SM_Bench",
+     "spacing": 9000,
+     "side": "alt",
+     "zone": "furniture",
+     "face": "walk",
+     "phase": 0.6
+    },
+    {
+     "module": "SM_NewsBox",
+     "spacing": 0,
+     "side": "both",
+     "zone": "furniture",
+     "face": "walk",
+     "phase": 0.5,
+     "at": "block_ends",
+     "count": 2,
+     "gap": 55,
+     "from_end": 300
+    }
+   ],
+   "bus_stop": {
+    "spacing": 25000,
+    "phase": 0.35,
+    "shelter": "SM_BusShelter",
+    "sign": "SM_BusStopSign",
+    "min_sidewalk": 240,
+    "bench_if_no_shelter": "SM_Bench",
+    "zone_length": 1500
+   },
+   "parking": {
+    "stall": 650,
+    "lane_width": 250,
+    "density_full": 0.55,
+    "density_zero": 0.2
+   },
+   "clutter": [
+    {
+     "module": "SM_GarbageBags",
+     "spacing": 2500,
+     "zone": "frontage",
+     "face": "walk",
+     "upkeep_below": 0.5
+    },
+    {
+     "module": "SM_TrafficCone",
+     "spacing": 1400,
+     "zone": "gutter",
+     "face": "along",
+     "upkeep_below": 0.35,
+     "cluster": 4
+    }
+   ]
+  },
+  "residential": {
+   "curb": true,
+   "slabs": true,
+   "lights": {
+    "module": "SM_StreetLight_Cobra",
+    "spacing": 4200,
+    "side": "left",
+    "face": "street",
+    "phase": 0.5
+   },
+   "poles": {
+    "module": "SM_UtilityPole",
+    "spacing": 3600,
+    "side": "right",
+    "span": "SM_PowerLine_Span",
+    "transformer": "SM_PoleTransformer",
+    "transformer_every": 3,
+    "from_curb": 40,
+    "phase": 0.2
+   },
+   "hydrants": {
+    "spacing": 12000,
+    "min_per_block": 1
+   },
+   "manholes": {
+    "spacing": 8000,
+    "lane_offset": 0
+   },
+   "storm_drains": {
+    "spacing": 9000,
+    "at_block_ends": true
+   },
+   "furniture": [],
+   "bus_stop": null,
+   "parking": {
+    "stall": 650,
+    "lane_width": 220,
+    "one_side": "left",
+    "density_full": 0.35,
+    "density_zero": 0.12
+   },
+   "clutter": [
+    {
+     "module": "SM_LeafPile",
+     "spacing": 2200,
+     "zone": "gutter",
+     "face": "along",
+     "upkeep_below": 0.55
+    },
+    {
+     "module": "SM_GarbageBags",
+     "spacing": 3500,
+     "zone": "furniture",
+     "face": "along",
+     "upkeep_below": 0.4
+    }
+   ]
+  },
+  "flats": {
+   "curb": false,
+   "slabs": true,
+   "lights": {
+    "module": "SM_StreetLight_Cobra",
+    "spacing": 5000,
+    "side": "right",
+    "face": "street",
+    "phase": 0.5
+   },
+   "poles": {
+    "module": "SM_UtilityPole",
+    "spacing": 3400,
+    "side": "left",
+    "span": "SM_PowerLine_Span",
+    "transformer": "SM_PoleTransformer",
+    "transformer_every": 3,
+    "from_curb": 40,
+    "phase": 0.3
+   },
+   "hydrants": {
+    "spacing": 14000,
+    "min_per_block": 1
+   },
+   "manholes": {
+    "spacing": 10000,
+    "lane_offset": 0
+   },
+   "storm_drains": null,
+   "furniture": [],
+   "bus_stop": null,
+   "parking": {
+    "stall": 650,
+    "lane_width": 220,
+    "one_side": "right",
+    "density_full": 0.3,
+    "density_zero": 0.15
+   },
+   "clutter": [
+    {
+     "module": "SM_GarbageBags",
+     "spacing": 2600,
+     "zone": "furniture",
+     "face": "along",
+     "upkeep_below": 0.55
+    },
+    {
+     "module": "SM_LeafPile",
+     "spacing": 2400,
+     "zone": "furniture",
+     "face": "along",
+     "upkeep_below": 0.6
+    }
+   ]
+  },
+  "hill": {
+   "curb": true,
+   "slabs": true,
+   "lights": {
+    "module": "SM_PostLamp_Acorn",
+    "spacing": 2600,
+    "side": "alt",
+    "face": "street",
+    "phase": 0.5
+   },
+   "poles": {
+    "module": "SM_UtilityPole",
+    "spacing": 4000,
+    "side": "right",
+    "span": "SM_PowerLine_Span",
+    "transformer": null,
+    "from_curb": 40,
+    "phase": 0.4
+   },
+   "hydrants": {
+    "spacing": 15000,
+    "min_per_block": 1
+   },
+   "manholes": null,
+   "storm_drains": {
+    "spacing": 8000,
+    "at_block_ends": false
+   },
+   "furniture": [
+    {
+     "module": "SM_Bench",
+     "spacing": 12000,
+     "side": "left",
+     "zone": "furniture",
+     "face": "walk",
+     "phase": 0.5
+    }
+   ],
+   "bus_stop": null,
+   "parking": null,
+   "clutter": [
+    {
+     "module": "SM_LeafPile",
+     "spacing": 2000,
+     "zone": "gutter",
+     "face": "along",
+     "upkeep_below": 0.6
+    }
+   ]
+  },
+  "bridge": {
+   "curb": true,
+   "slabs": false,
+   "lights": {
+    "module": "SM_PostLamp_Acorn",
+    "spacing": 1500,
+    "side": "both",
+    "face": "street",
+    "phase": 0.5
+   },
+   "poles": null,
+   "hydrants": null,
+   "manholes": null,
+   "storm_drains": null,
+   "furniture": [],
+   "bus_stop": null,
+   "parking": null,
+   "clutter": []
+  },
+  "county": {
+   "curb": false,
+   "slabs": false,
+   "lights": null,
+   "poles": {
+    "module": "SM_UtilityPole",
+    "spacing": 4500,
+    "side": "right",
+    "span": "SM_PowerLine_Span",
+    "transformer": "SM_PoleTransformer",
+    "transformer_every": 6,
+    "from_curb": 140,
+    "phase": 0.5
+   },
+   "hydrants": null,
+   "manholes": null,
+   "storm_drains": null,
+   "furniture": [],
+   "bus_stop": null,
+   "parking": null,
+   "clutter": [
+    {
+     "module": "SM_TrafficCone",
+     "spacing": 3000,
+     "zone": "shoulder",
+     "face": "along",
+     "upkeep_below": 0.3,
+     "cluster": 2
+    }
+   ]
+  },
+  "track": {
+   "curb": false,
+   "slabs": false,
+   "lights": null,
+   "poles": {
+    "module": "SM_UtilityPole",
+    "spacing": 4500,
+    "side": "left",
+    "span": "SM_PowerLine_Span",
+    "transformer": null,
+    "from_curb": 140,
+    "phase": 0.5
+   },
+   "hydrants": null,
+   "manholes": null,
+   "storm_drains": null,
+   "furniture": [],
+   "bus_stop": null,
+   "parking": null,
+   "clutter": []
+  },
+  "path": {
+   "_doc": "pedestrian only: not dressed here (Town owns path dressing)",
+   "skip": true
+  }
+ },
+ "junction_controls": {
+  "signal": {
+   "module": "SM_TrafficSignalMast",
+   "variant": "standard",
+   "per": "approach",
+   "_doc": "one mast per approach, on the right-hand curb before the crossing street, arm over the approach lanes"
+  },
+  "signal_blinking_yellow": {
+   "module": "SM_TrafficSignalMast",
+   "variant": "flasher",
+   "per": "approach"
+  },
+  "stop_all_way": {
+   "module": "SM_StopSign",
+   "per": "approach"
+  },
+  "stop_minor": {
+   "module": "SM_StopSign",
+   "per": "stopFor",
+   "_doc": "approaches of the streets in node.stopFor; without stopFor, the lower-class streets at the node"
+  },
+  "street_names": {
+   "module": "SM_StreetNameSign",
+   "_doc": "one corner post per junction or bend where two differently named streets meet"
+  },
+  "class_rank": [
+   "path",
+   "track",
+   "county",
+   "bridge",
+   "hill",
+   "flats",
+   "residential",
+   "downtown",
+   "arterial"
+  ]
+ },
+ "upkeep": {
+  "_doc": "How the run-down look is generated. Every rule makes extra variants with visibility bands; nothing here is evaluated at a single upkeep value.",
+  "missing": {
+   "modules": [
+    "SM_StopSign",
+    "SM_StreetNameSign",
+    "SM_BusStopSign",
+    "SM_TrashCan",
+    "SM_Planter",
+    "SM_NewsBox",
+    "SM_Payphone"
+   ],
+   "chance": 0.3,
+   "below": 0.35,
+   "_doc": "a seeded share of these simply is not there below the threshold (stolen sign, removed bin)"
+  },
+  "tilt": {
+   "modules": [
+    "SM_UtilityPole",
+    "SM_StopSign",
+    "SM_StreetNameSign",
+    "SM_StreetLight_Cobra",
+    "SM_PostLamp_Acorn",
+    "SM_BusStopSign",
+    "SM_CollectionMailbox"
+   ],
+   "chance": 0.3,
+   "below": 0.45,
+   "max_deg": 7,
+   "min_deg": 3,
+   "_doc": "a seeded share leans (pitch/roll about its base) below the threshold; the upright copy shows above it"
+  },
+  "fails_below": {
+   "modules": [
+    "SM_StreetLight_Cobra",
+    "SM_PostLamp_Acorn",
+    "SM_Payphone",
+    "SM_BusShelter",
+    "SM_TrafficSignalMast"
+   ],
+   "chance": 0.5,
+   "max": 0.5,
+   "_doc": "per-instance custom data slot 2: the lamp/lightbox goes dark (or flickers) when MPC Upkeep < this value; 0 = never"
+  },
+  "wear_jitter": 0.08,
+  "_wear": "per-instance custom data slot 0 = wear bias in -1..1 (module 'age' + seeded jitter + rule extras). Material Wear for dressing = saturate((1 - MPC_ITH_World.Upkeep) * 0.9 + bias) on street props, saturate(building Wear/100 + bias) on lot props."
+ },
+ "lots": {
+  "_doc": "Per-lot clutter by sim kind (lots.json 'kind'; workplaces also by name). Lot frame: X along the frontage, Y into the lot, front door facing -Y. anchors: driveway (on the driveway, cars only), driveway_mouth (beside the driveway at the sidewalk), driveway_head (end of the driveway, facing back down it), front_yard, house_side (side yard away from the driveway), back_yard, side_line (fence run along the parcel side), frontage (on the sidewalk's frontage strip in front of the building, for zero-setback shops), yard (anywhere outside the building). chance per lot; count = how many tries; lot_wear = visibility band in building Wear 0..100.",
+  "driveway": {
+   "kinds": [
+    "House"
+   ],
+   "width": 280,
+   "min_side_yard": 230,
+   "past_front": 550,
+   "_doc": "houses get a driveway beside the house on a seeded side when the side yard fits; Town has no driveways yet (see report)"
+  },
+  "kinds": {
+   "House": [
+    {
+     "module": "pool:cars",
+     "anchor": "driveway",
+     "chance": 0.55,
+     "lot_wear": [
+      0,
+      75
+     ]
+    },
+    {
+     "module": "SM_RecycleBin",
+     "anchor": "driveway_mouth",
+     "chance": 0.6,
+     "lot_wear": [
+      0,
+      70
+     ]
+    },
+    {
+     "module": "SM_TrashCan",
+     "variant": "metal",
+     "anchor": "driveway_mouth",
+     "chance": 0.45,
+     "lot_wear": [
+      0,
+      85
+     ]
+    },
+    {
+     "module": "SM_BasketballHoop",
+     "anchor": "driveway_head",
+     "chance": 0.35,
+     "lot_wear": [
+      0,
+      60
+     ]
+    },
+    {
+     "module": "SM_KidBike",
+     "anchor": "front_yard",
+     "chance": 0.3,
+     "lot_wear": [
+      5,
+      55
+     ]
+    },
+    {
+     "module": "SM_HoseReel",
+     "anchor": "house_side",
+     "chance": 0.5,
+     "lot_wear": [
+      0,
+      50
+     ]
+    },
+    {
+     "module": "SM_PicnicTable",
+     "anchor": "back_yard",
+     "chance": 0.4,
+     "lot_wear": [
+      0,
+      45
+     ]
+    },
+    {
+     "module": "SM_LeafPile",
+     "anchor": "front_yard",
+     "chance": 0.35,
+     "lot_wear": [
+      20,
+      100
+     ]
+    },
+    {
+     "module": "SM_GarbageBags",
+     "anchor": "driveway_mouth",
+     "chance": 0.5,
+     "lot_wear": [
+      35,
+      100
+     ]
+    },
+    {
+     "module": "SM_GarbageBags",
+     "anchor": "house_side",
+     "chance": 0.4,
+     "lot_wear": [
+      50,
+      100
+     ]
+    },
+    {
+     "module": "SM_Fence_ChainLink_1x1",
+     "anchor": "side_line",
+     "chance": 0.35
+    },
+    {
+     "module": "SM_TrafficCone",
+     "anchor": "front_yard",
+     "chance": 0.2,
+     "lot_wear": [
+      60,
+      100
+     ]
+    }
+   ],
+   "Reserve": [
+    {
+     "module": "SM_Fence_ChainLink_1x1",
+     "anchor": "side_line",
+     "chance": 0.5
+    },
+    {
+     "module": "SM_LeafPile",
+     "anchor": "yard",
+     "chance": 0.4
+    },
+    {
+     "module": "SM_GarbageBags",
+     "anchor": "yard",
+     "chance": 0.3,
+     "lot_wear": [
+      30,
+      100
+     ]
+    },
+    {
+     "module": "pool:cars",
+     "anchor": "yard",
+     "chance": 0.12,
+     "wear_bias": 0.3,
+     "_doc": "a car nobody moves"
+    }
+   ],
+   "Shop": [
+    {
+     "module": "SM_Planter",
+     "anchor": "frontage",
+     "chance": 0.55,
+     "count": 2,
+     "lot_wear": [
+      0,
+      60
+     ]
+    },
+    {
+     "module": "SM_TrashCan",
+     "variant": "metal",
+     "anchor": "frontage",
+     "chance": 0.4,
+     "lot_wear": [
+      0,
+      80
+     ]
+    },
+    {
+     "module": "SM_Bench",
+     "anchor": "frontage",
+     "chance": 0.25,
+     "lot_wear": [
+      0,
+      55
+     ]
+    },
+    {
+     "module": "SM_NewsBox",
+     "anchor": "frontage",
+     "chance": 0.2
+    },
+    {
+     "module": "SM_GarbageBags",
+     "anchor": "frontage",
+     "chance": 0.45,
+     "lot_wear": [
+      40,
+      100
+     ]
+    },
+    {
+     "module": "SM_GarbageBags",
+     "anchor": "back_yard",
+     "chance": 0.6
+    },
+    {
+     "module": "SM_RecycleBin",
+     "anchor": "back_yard",
+     "chance": 0.6,
+     "count": 2
+    }
+   ],
+   "Workplace": [
+    {
+     "module": "SM_TrashCan",
+     "variant": "metal",
+     "anchor": "frontage",
+     "chance": 0.6
+    },
+    {
+     "module": "SM_RecycleBin",
+     "anchor": "back_yard",
+     "chance": 0.7,
+     "count": 2
+    },
+    {
+     "module": "SM_GarbageBags",
+     "anchor": "back_yard",
+     "chance": 0.6,
+     "lot_wear": [
+      20,
+      100
+     ]
+    }
+   ],
+   "TownHall": [
+    {
+     "module": "SM_Bench",
+     "anchor": "front_yard",
+     "chance": 1.0,
+     "count": 2
+    },
+    {
+     "module": "SM_Planter",
+     "anchor": "front_yard",
+     "chance": 1.0,
+     "count": 4
+    },
+    {
+     "module": "SM_BikeRack",
+     "anchor": "front_yard",
+     "chance": 1.0
+    },
+    {
+     "module": "SM_TrashCan",
+     "variant": "metal",
+     "anchor": "front_yard",
+     "chance": 1.0
+    }
+   ],
+   "School": [
+    {
+     "module": "SM_BikeRack",
+     "anchor": "front_yard",
+     "chance": 1.0,
+     "count": 3
+    },
+    {
+     "module": "SM_BasketballHoop",
+     "anchor": "back_yard",
+     "chance": 1.0,
+     "count": 2
+    },
+    {
+     "module": "SM_PicnicTable",
+     "anchor": "back_yard",
+     "chance": 1.0,
+     "count": 3
+    },
+    {
+     "module": "SM_TrashCan",
+     "variant": "wire",
+     "anchor": "front_yard",
+     "chance": 1.0,
+     "count": 2
+    }
+   ],
+   "Cemetery": [
+    {
+     "module": "SM_Bench",
+     "anchor": "yard",
+     "chance": 1.0,
+     "count": 2
+    },
+    {
+     "module": "SM_TrashCan",
+     "variant": "wire",
+     "anchor": "yard",
+     "chance": 1.0
+    }
+   ]
+  },
+  "workplaces": {
+   "Newspaper": [
+    {
+     "module": "SM_NewsBox",
+     "anchor": "frontage",
+     "chance": 1.0,
+     "count": 3
+    }
+   ],
+   "Diner": [
+    {
+     "module": "SM_Planter",
+     "anchor": "frontage",
+     "chance": 1.0,
+     "count": 2
+    },
+    {
+     "module": "SM_Bench",
+     "anchor": "frontage",
+     "chance": 0.7
+    },
+    {
+     "module": "SM_GarbageBags",
+     "anchor": "back_yard",
+     "chance": 1.0,
+     "count": 2
+    }
+   ],
+   "Corner Store": [
+    {
+     "module": "SM_NewsBox",
+     "anchor": "frontage",
+     "chance": 1.0,
+     "count": 2
+    },
+    {
+     "module": "SM_Payphone",
+     "anchor": "frontage",
+     "chance": 1.0,
+     "wear_bias": 0.1
+    },
+    {
+     "module": "SM_BikeRack",
+     "anchor": "frontage",
+     "chance": 0.8
+    },
+    {
+     "module": "SM_GarbageBags",
+     "anchor": "back_yard",
+     "chance": 1.0
+    }
+   ],
+   "Clinic": [
+    {
+     "module": "SM_Bench",
+     "anchor": "frontage",
+     "chance": 1.0
+    },
+    {
+     "module": "SM_Planter",
+     "anchor": "frontage",
+     "chance": 1.0,
+     "count": 2
+    }
+   ],
+   "Auto Shop": [
+    {
+     "module": "pool:cars",
+     "anchor": "yard",
+     "chance": 1.0,
+     "count": 4,
+     "wear_bias": 0.25
+    },
+    {
+     "module": "SM_TrafficCone",
+     "anchor": "yard",
+     "chance": 1.0,
+     "count": 3
+    }
+   ],
+   "Lumber Mill": [
+    {
+     "module": "SM_Car_Pickup80s",
+     "anchor": "yard",
+     "chance": 1.0,
+     "count": 2
+    },
+    {
+     "module": "SM_TrafficCone",
+     "anchor": "yard",
+     "chance": 1.0,
+     "count": 2
+    }
+   ]
+  }
+ },
+ "pools": {
+  "cars": [
+   [
+    "SM_Car_Sedan80s",
+    5
+   ],
+   [
+    "SM_Car_Wagon80s",
+    3
+   ],
+   [
+    "SM_Car_Pickup80s",
+    3
+   ]
+  ]
+ }
+}
