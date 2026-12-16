@@ -56,6 +56,25 @@ UIHEraLook::UIHEraLook()
 	DyingGrade.FilmGrain = 0.2f;
 }
 
+FIHGrade UIHEraLook::GradeForLife(int32 LifeNumber, int32 GapYears, int32 Year) const
+{
+	if (GapGrades.Num() == 0) return GradeForYear(Year);
+	if (LifeNumber <= 1) return FirstLifeGrade;
+	for (const FIHGapGrade& G : GapGrades)
+	{
+		if (GapYears >= G.MinGapYears && GapYears <= G.MaxGapYears) return G.Grade;
+	}
+	// Outside every band (e.g. a causal loop's zero-year gap): the nearest band.
+	const FIHGapGrade* Best = &GapGrades[0];
+	int32 BestDist = MAX_int32;
+	for (const FIHGapGrade& G : GapGrades)
+	{
+		const int32 D = GapYears < G.MinGapYears ? G.MinGapYears - GapYears : GapYears - G.MaxGapYears;
+		if (D < BestDist) { BestDist = D; Best = &G; }
+	}
+	return Best->Grade;
+}
+
 FIHGrade UIHEraLook::GradeForYear(int32 Year) const
 {
 	if (EraKeys.Num() == 0) return FIHGrade();

@@ -51,7 +51,7 @@ void AIHGameMode::BeginPlay()
 	{
 		// Shots use a fixed town unless -ihseed= says otherwise.
 		const bool bSeedGiven = FCString::Strifind(FCommandLine::Get(), TEXT("-ihseed=")) != nullptr;
-		Sim->StartNewRun(bShots && !bSeedGiven ? 7 : 0);
+		Sim->StartNewRun(bShots && !bSeedGiven ? 1 : 0);
 	}
 	if (bShots)
 	{

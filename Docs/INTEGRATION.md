@@ -73,9 +73,19 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
 - Register classes in a **`UIHBuildingKit`** data asset: per kind, house
   variants (picked by `AppearanceSeed` + `Generation`, so a rebuilt lot can
   change design), and workplaces by sim name ("Tavern", "Clinic", ...).
-- Sky, sun, fog and grade: fill a **`UIHEraLook`** (grade keys by sim year,
-  time-skip grade, death grade, sun and moon) or subclass **`AIHAtmosphere`**.
-  A level that has its own directional light gets no spawned atmosphere.
+- Sky, sun, fog and grade: fill a **`UIHEraLook`** or subclass **`AIHAtmosphere`**.
+  The grade is **per life**: `GapGrades` (bands of years since the last life,
+  e.g. 2-14 / 15-40 / 41-60 / 61-80) with `FirstLifeGrade` for life 1; leave
+  them empty to key by sim year with `EraKeys` instead. A run-down town pulls
+  saturation down by up to `UpkeepDesaturation` (default 0.25). Time-skip and
+  death grades blend on top. A level that has its own directional light gets
+  no spawned atmosphere.
+- **`MPC_ITH_World`** (setting `WorldParameters`, default
+  `/Game/ItsHistory/World/Materials/MPC_ITH_World`): the atmosphere writes
+  `Night` (0..1), `Snow`, `Wet` (0..1, set on the atmosphere; no weather system
+  yet), `Season` (0 spring .. 4, from the sim week), `Upkeep` (town average
+  condition / 100, `UIHSimSubsystem::GetTownUpkeep`) and `EchoActive` (0/1)
+  every frame. Missing asset = nothing written.
 - Street dressing (lamps, trees, roads) is placeholder in
   `AIHTownDirector::BuildGround`; a Wren Street sub-level from World art
   replaces it (card needed: SLC-04).
@@ -96,6 +106,11 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
   In `Initialize`, `Collection.InitializeDependency<UIHSimSubsystem>()` and
   bind its delegates. Call `SetUIOwnsHud(true)` when your HUD is up; the
   placeholder canvas HUD then stops drawing.
+- Rebirth choice: when a life met all its omens, the time-skip pauses and
+  `OnBirthChoiceRequested(Choices)` fires (`IsAwaitingBirthChoice`,
+  `GetBirthChoices`: family, parents, home, `bPastLifeHome`, `bYourBlood`).
+  Answer with `ChooseBirth(Index)` or `ChooseBirth(-1)` for fate. If your UI
+  owns the HUD and nothing is bound, fate decides so the game never hangs.
 - Verbs: list with `GetVerbsFor(GetFocus())`, act with
   `AIHPlayerController::ChooseVerb`. Colours: Echo amber `#E8A33D` (past
   lives: `bPastLife`, `bRemembersPastSelf`, `bPastLifeHome`, `bEcho`), Ink
@@ -109,9 +124,14 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
 
 ### Narrative
 - Text in the slice comes from the sim's fact and record text. Narrative
-  data in `Data/Narrative/*.json` is read by the sim (Sim studio wires it);
-  UI-only copy (beat captions, title cards) can go in a string table under
-  `Game/Content/ItsHistory/Narrative/`.
+  data in `Data/Narrative/*.json` is read by the sim (Sim studio wires it).
+- UI-only copy comes from `Data/Narrative/ui_strings.json` through
+  **`FIHStrings`** (`FIHStrings::Get().Text(Id, Fallback, {{"name", ...}}, Pick)`),
+  loaded from `Content/ItsHistory/Core/Data/Narrative/` (packaged) or the repo's
+  `Data/Narrative/` (editor). Variants are chosen by
+  `FIHStrings::PickFor(RunSeed, LifeNumber, Id)`, never the sim RNG, so replays
+  match and the sim is untouched. `ih.strings.reload` re-reads the file. The
+  creator credit is forced to contain "Apoth/TP" whatever the file says.
 
 ### Audio
 - Today: a **`UIHAudioSet`** data asset maps event names to sounds; the
@@ -137,3 +157,9 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
   (`FPSemantics = Precise`). `IH_HASHCHECK seed=1 years=100` (a town with no
   player) must equal the GCC/Clang value for the same `Sim/` commit. At sim
   commit `fdc73ff`: seed 1 → `ba80796760bc899d`, seed 7 → `a97ad152c786acaa`.
+  **MSVC 14.51 / UE 5.8 on Tony's PC printed `ba80796760bc899d` for seed 1
+  (16 Dec 2026), matching GCC and Clang.**
+- The shot script uses seed 1 (its first life reaches adulthood) and always
+  takes the likeliest birth if a rebirth choice unlocks (`-ihautobirth` does
+  the same outside shots), so a shots run is not a replay of the CLI runner
+  once a choice unlocks.

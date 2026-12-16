@@ -18,6 +18,7 @@ class USkyLightComponent;
 class UExponentialHeightFogComponent;
 class UVolumetricCloudComponent;
 class UPostProcessComponent;
+class UMaterialParameterCollection;
 
 UCLASS(Blueprintable)
 class ITSHISTORYSIM_API AIHAtmosphere : public AActor
@@ -34,6 +35,12 @@ public:
 	// 0 day .. 1 deep night. Street lamps and windows read this.
 	UFUNCTION(BlueprintPure, Category = "ItsHistory")
 	float GetNightAlpha() const { return NightAlpha; }
+
+	// Weather the world art materials read through MPC_ITH_World (no weather system yet: set from Blueprint or a future weather actor).
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Weather", meta = (ClampMin = "0", ClampMax = "1"))
+	float Snow = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Weather", meta = (ClampMin = "0", ClampMax = "1"))
+	float Wet = 0.f;
 
 	// Freeze the clock at an hour (shots); negative releases it.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory")
@@ -58,6 +65,9 @@ protected:
 
 	UPROPERTY(Transient) TObjectPtr<UIHEraLook> Look;
 	UPROPERTY(Transient) TObjectPtr<UIHEraLook> DefaultLook;
+	UPROPERTY(Transient) TObjectPtr<UMaterialParameterCollection> WorldParams;
+	void WriteWorldParameters(float Season, float Upkeep, bool bEcho);
+	bool bTriedWorldParams = false;
 
 	float Hour = 10.f;
 	float NightAlpha = 0.f;

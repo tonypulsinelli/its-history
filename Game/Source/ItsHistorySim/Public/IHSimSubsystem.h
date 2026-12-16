@@ -39,6 +39,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnFocusChanged, const FIHFocus&, 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnVerbDone, const FIHVerbOption&, Verb, const FIHVerbResult&, Result);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnSpeedChanged, EIHSpeed, Speed);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnTimeSkip, const FIHTimeSkipView&, Skip);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnBirthChoice, const TArray<FIHBirthChoiceView>&, Choices);
 
 UCLASS()
 class ITSHISTORYSIM_API UIHSimSubsystem : public UGameInstanceSubsystem, public FTickableGameObject
@@ -88,6 +89,18 @@ public:
 	// The last time-skip (valid from Dying's end through Reborn, and after Ended).
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
 	const FIHTimeSkipView& GetLastTimeSkip() const { return LastSkip; }
+
+	/** Town average building condition, 0 (ruin) .. 1 (kept), over standing buildings. Refreshed each step. */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|World")
+	float GetTownUpkeep() const { return TownUpkeep; }
+
+	/** Something from a past life is in the world right now (a person who remembers you, a home, a record). */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|World")
+	bool HasEchoes() const { return EchoPeople.Num() + EchoBuildings.Num() + EchoRecords.Num() > 0; }
+
+	/** Years between the last life and this one (0 in the first life). */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|World")
+	int32 GetCurrentLifeGapYears() const { return CurrentLifeGap; }
 
 	/** True while the time-skip is paused for the player to pick their next birth (all omens met). */
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Rebirth")
@@ -220,6 +233,10 @@ public:
 	// Fired when the time-skip's years have been simulated (start of the sequence).
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Events") FIHOnTimeSkip OnTimeSkipResolved;
 
+	/** The time-skip has paused for the player to pick a birth. A UI that owns the HUD must bind this and call ChooseBirth, or fate decides. */
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Rebirth")
+	FIHOnBirthChoice OnBirthChoiceRequested;
+
 	// --- native access ---------------------------------------------------
 
 	// Null before a run and while the time-skip worker owns the sim.
@@ -260,6 +277,10 @@ private:
 	float DayAccumulator = 0.f;
 	double SecondsPerSimDay = 2.4;
 	bool bUIOwnsHud = false;
+	bool bBirthChoiceAnnounced = false;
+	float TownUpkeep = 1.f;
+	int32 CurrentLifeGap = 0;
+	void RefreshUpkeep();
 	FIHFocus Focus;
 
 	int32 TrackedPerson = -1; // the player's incarnation we last saw alive

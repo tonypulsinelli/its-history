@@ -558,7 +558,7 @@ void AIHDebugHUD::DrawTimeSkip()
 	const int32 Year = FMath::RoundToInt(FMath::Lerp(float(K.FromYear), float(K.ToYear), YearT));
 	Text(FString::Printf(TEXT("%s%d"), *K.YearPrefix, Year), W * 0.5f, H * 0.18f, PaperC, BigFont, 4.f, true);
 	const TCHAR* GapId = K.GapYears <= 5 ? TEXT("timeskip_card_short") : K.GapYears >= 60 ? TEXT("timeskip_card_long") : TEXT("timeskip_card");
-	const int32 SkipLife = Sim->GetPlayerLife().LifeNumber;
+	const int32 SkipLife = Sim->GetLastLife().LifeNumber;
 	Text(Say(Sim, SkipLife, GapId, TEXT("{gap} years later."), { { TEXT("gap"), FString::FromInt(K.GapYears) } }),
 		W * 0.5f, H * 0.18f + 150.f, IHColors::EchoAmber, BodyFont, 1.4f, true);
 	if (K.Headlines.Num() > 0)
@@ -655,7 +655,8 @@ void AIHDebugHUD::DrawEnded()
 		Text(FString::Join(L.Achievements, TEXT("   ")), W * 0.5f, H * 0.3f + 170.f, IHColors::EchoAmber, BodyFont, 1.2f, true);
 	}
 	UIHSimSubsystem* SimPtr = Sim;
-	Text(Say(Sim, L.LifeNumber, TEXT("run_end_credit"), TEXT("It's History. A game by Apoth/TP.")), W * 0.5f, H - 80.f, IHColors::PencilGrey, SmallFont, 1.f, true);
+	const FString EndCredit = Say(Sim, L.LifeNumber, TEXT("run_end_credit"), TEXT("It's History. A game by Apoth/TP."));
+	Text(EndCredit.Contains(TEXT("Apoth/TP")) ? EndCredit : FString(TEXT("It's History. A game by Apoth/TP.")), W * 0.5f, H - 80.f, IHColors::PencilGrey, SmallFont, 1.f, true);
 	Button(Say(Sim, L.LifeNumber, TEXT("menu_new_run"), TEXT("A new town")) + TEXT(" (Enter)"), W * 0.5f - 150.f, H * 0.3f + 250.f, 300.f, 48.f, true, true, [SimPtr]() { SimPtr->StartNewRun(0); }, IHColors::InkBlue);
 }
 

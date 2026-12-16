@@ -10,6 +10,8 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/Texture.h"
+#include "Kismet/KismetMaterialLibrary.h"
+#include "Materials/MaterialParameterCollection.h"
 
 AIHAtmosphere::AIHAtmosphere()
 {
@@ -28,6 +30,7 @@ AIHAtmosphere::AIHAtmosphere()
 	Sun->SetLightColor(FLinearColor(1.f, 0.95f, 0.88f));
 	Sun->bUseTemperature = false;
 	Sun->SetDynamicShadowCascades(4);
+	Sun->ForwardShadingPriority = 1;
 	Sun->SetCastShadows(true);
 
 	Moon = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("Moon"));
@@ -37,6 +40,8 @@ AIHAtmosphere::AIHAtmosphere()
 	Moon->SetAtmosphereSunLightIndex(1);
 	Moon->SetIntensity(0.f);
 	Moon->SetCastShadows(true);
+	// Only the sun may drive forward shading, translucency and volumetric fog (two directional lights otherwise compete).
+	Moon->ForwardShadingPriority = 0;
 
 	Atmosphere = CreateDefaultSubobject<USkyAtmosphereComponent>(TEXT("Atmosphere"));
 	Atmosphere->SetupAttachment(Root);
@@ -140,9 +145,15 @@ void AIHAtmosphere::Tick(float DeltaSeconds)
 	SkyLight->SetIntensity(FMath::Lerp(Look->SkyIntensityDay, Look->SkyIntensityNight, NightAlpha));
 	Fog->SetFogDensity(Look->FogDensity * (1.f + NightAlpha * 0.6f));
 
-	// Grade: era by year, then the beats on top.
-	const int32 Year = Sim && Sim->HasRun() && Phase != EIHPhase::TimeSkip ? Sim->GetDate().Year : 0;
-	FIHGrade G = Look->GradeForYear(Year);
+	// Grade: this life's grade (by the gap since the last life; world art's GapGrades), or the era by year,
+	// pulled toward grey when the town is run down; then the death and time-skip beats on top.
+	const bool bLive = Sim && Sim->HasRun() && Phase != EIHPhase::TimeSkip;
+	const int32 Year = bLive ? Sim->GetDate().Year : 0;
+	const int32 Life = bLive ? Sim->GetPlayerLife().LifeNumber : (Sim ? Sim->GetLastLife().LifeNumber : 1);
+	const int32 Gap = Sim ? Sim->GetCurrentLifeGapYears() : 0;
+	const float Upkeep = Sim ? Sim->GetTownUpkeep() : 1.f;
+	FIHGrade G = Look->GradeForLife(FMath::Max(1, Life), Gap, Year);
+	G.Saturation *= 1.f - Look->UpkeepDesaturation * (1.f - Upkeep);
 	const float SkipTarget = Phase == EIHPhase::TimeSkip ? 1.f : 0.f;
 	const float DyingTarget = Phase == EIHPhase::Dying ? 1.f : 0.f;
 	SmoothedSkip = FMath::FInterpTo(SmoothedSkip, SkipTarget, DeltaSeconds, 1.2f);
@@ -151,5 +162,31 @@ void AIHAtmosphere::Tick(float DeltaSeconds)
 	G = FIHGrade::Lerp(G, Look->DyingGrade, SmoothedDying);
 	ApplyGrade(G);
 
+	const float Season = bLive ? FMath::Fmod(float(Sim->GetDate().Week) / 13.f, 4.f) : 0.f;
+	WriteWorldParameters(Season, Upkeep, Sim && Sim->HasEchoes());
+
 	OnAtmosphereUpdated(Hour, NightAlpha);
+}
+
+void AIHAtmosphere::WriteWorldParameters(float Season, float Upkeep, bool bEcho)
+{
+	if (!WorldParams)
+	{
+		if (bTriedWorldParams) return;
+		bTriedWorldParams = true;
+		const UIHSettings* S = UIHSettings::Get();
+		WorldParams = S->WorldParameters.IsNull() ? nullptr : S->WorldParameters.LoadSynchronous();
+		if (!WorldParams)
+		{
+			UE_LOG(LogItsHistory, Log, TEXT("No %s yet; world materials get no Night/Upkeep."), *S->WorldParameters.ToString());
+			return;
+		}
+	}
+	UObject* Ctx = this;
+	UKismetMaterialLibrary::SetScalarParameterValue(Ctx, WorldParams, TEXT("Night"), NightAlpha);
+	UKismetMaterialLibrary::SetScalarParameterValue(Ctx, WorldParams, TEXT("Snow"), Snow);
+	UKismetMaterialLibrary::SetScalarParameterValue(Ctx, WorldParams, TEXT("Wet"), Wet);
+	UKismetMaterialLibrary::SetScalarParameterValue(Ctx, WorldParams, TEXT("Season"), Season);
+	UKismetMaterialLibrary::SetScalarParameterValue(Ctx, WorldParams, TEXT("Upkeep"), Upkeep);
+	UKismetMaterialLibrary::SetScalarParameterValue(Ctx, WorldParams, TEXT("EchoActive"), bEcho ? 1.f : 0.f);
 }

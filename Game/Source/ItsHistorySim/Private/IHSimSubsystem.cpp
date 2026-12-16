@@ -199,7 +199,7 @@ void UIHSimSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			if (V.Home >= 0 && V.Home < int32(W.buildings.size())) V.HomeName = ToF(W.buildings[size_t(V.Home)].name);
 			if (Soul)
 				for (const ih::HomeRef& H : Soul->homes)
-					if (H.building == V.Home) V.bPastLifeHome = true;
+					if (H.building == V.Home && V.Home >= 0 && H.generation == W.buildings[size_t(V.Home)].generation) V.bPastLifeHome = true;
 			V.bYourBlood = IsPastSelf(W, M) || DescendsFromPastSelf(W, M);
 			V.DueInDays = Mom.pregnancyDue != ih::kNone ? int32(Mom.pregnancyDue - W.today) : 0;
 			Out.Add(MoveTemp(V));
@@ -252,6 +252,8 @@ void UIHSimSubsystem::StartNewRun(int32 Seed)
 	if (Seed == 0) Seed = Settings->Seed;
 	if (Seed == 0) Seed = FMath::Max(1, int32(FDateTime::Now().GetTicks() % 2000000000));
 	RunSeed = Seed;
+	CurrentLifeGap = 0;
+	TownUpkeep = 1.f;
 
 	ih::SimConfig Config;
 	const FString TuningPath = FPaths::Combine(FPaths::ProjectContentDir(), Settings->SimTuningJson);
@@ -422,6 +424,21 @@ void UIHSimSubsystem::Tick(float DeltaTime)
 		if (bWorkerBusy && SkipFuture.IsValid() && SkipFuture.IsReady())
 		{
 			FinishTimeSkip();
+			PhaseTime = 0.f; // the card (years, headlines) plays in full from here, however long the worker took
+			bBirthChoiceAnnounced = false;
+		}
+		else if (IsAwaitingBirthChoice() && !bBirthChoiceAnnounced)
+		{
+			bBirthChoiceAnnounced = true;
+			if (bUIOwnsHud && !OnBirthChoiceRequested.IsBound())
+			{
+				UE_LOG(LogItsHistory, Warning, TEXT("Rebirth choice unlocked but no UI listens to OnBirthChoiceRequested; leaving it to fate."));
+				ChooseBirth(-1);
+			}
+			else
+			{
+				OnBirthChoiceRequested.Broadcast(GetBirthChoices());
+			}
 		}
 		else if (!bWorkerBusy && PhaseTime >= S->TimeSkipSeconds)
 		{
@@ -448,8 +465,23 @@ void UIHSimSubsystem::StepToWeekEnd()
 	DetectLifeChange();
 }
 
+void UIHSimSubsystem::RefreshUpkeep()
+{
+	if (!IsSimReadable()) return;
+	const ih::World& W = Sim->world();
+	double Sum = 0.0;
+	int32 N = 0;
+	for (const ih::Building& B : W.buildings)
+	{
+		Sum += B.condition;
+		++N;
+	}
+	TownUpkeep = N > 0 ? FMath::Clamp(float(Sum / N) / 100.f, 0.f, 1.f) : 1.f;
+}
+
 void UIHSimSubsystem::AfterSteps()
 {
+	RefreshUpkeep();
 	RefreshEchoes();
 	FlushPendingFacts();
 	OnStepped.Broadcast();
@@ -551,7 +583,8 @@ void UIHSimSubsystem::BeginTimeSkip()
 
 	bWorkerBusy = true;
 	ih::Simulation* SimPtr = Sim;
-	SkipFuture = Async(EAsyncExecution::ThreadPool, [SimPtr]() { return SimPtr->resolveAfterlife(); });
+	// A dedicated thread: it may wait a long time for the player's rebirth choice.
+	SkipFuture = Async(EAsyncExecution::Thread, [SimPtr]() { return SimPtr->resolveAfterlife(); });
 	SetPhase(EIHPhase::TimeSkip);
 }
 
@@ -570,6 +603,8 @@ void UIHSimSubsystem::FinishTimeSkip()
 	LastSkip.Births = W.stats.births - LastSkip.Births;
 	LastSkip.Deaths = W.stats.deaths - LastSkip.Deaths;
 	LastSkip.CausalRule = LastSkip.bReborn ? ToF(Soul.lastCausalRule) : FString();
+	if (LastSkip.bReborn) CurrentLifeGap = LastSkip.GapYears;
+	RefreshUpkeep();
 	if (LastSkip.bReborn && Soul.current != ih::kNone)
 	{
 		const ih::Person& New = W.person(Soul.current);

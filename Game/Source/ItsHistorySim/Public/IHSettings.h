@@ -11,6 +11,7 @@
 class UIHBuildingKit;
 class UIHCharacterKit;
 class UIHEraLook;
+class UMaterialParameterCollection;
 class UIHAudioSet;
 class AIHAtmosphere;
 
@@ -102,6 +103,10 @@ public:
 	// Lighting and grade: time of day, era grade, time-skip and death grades.
 	UPROPERTY(config, EditAnywhere, Category = "Studios")
 	TSoftObjectPtr<UIHEraLook> EraLook;
+
+	/** World art's material parameter collection; the atmosphere writes Night, Snow, Wet, Season, Upkeep, EchoActive each frame. */
+	UPROPERTY(config, EditAnywhere, Category = "Studios")
+	TSoftObjectPtr<UMaterialParameterCollection> WorldParameters = TSoftObjectPtr<UMaterialParameterCollection>(FSoftObjectPath(TEXT("/Game/ItsHistory/World/Materials/MPC_ITH_World.MPC_ITH_World")));
 
 	// Audio: sounds and music per named event.
 	UPROPERTY(config, EditAnywhere, Category = "Studios")

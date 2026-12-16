@@ -85,6 +85,17 @@ struct ITSHISTORYSIM_API FIHEraKey
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grade") FIHGrade Grade;
 };
 
+/** A life's grade, picked at rebirth by how many years passed since the last life (world art: grades.json "gap_years"). */
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHGapGrade
+{
+	GENERATED_BODY()
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grade") FName Id;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grade") int32 MinGapYears = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grade") int32 MaxGapYears = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grade") FIHGrade Grade;
+};
+
 UCLASS(BlueprintType)
 class ITSHISTORYSIM_API UIHEraLook : public UPrimaryDataAsset
 {
@@ -115,7 +126,22 @@ public:
 	// Tilt-shift: lower = stronger miniature blur.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Camera") float TiltShiftFStop = 1.2f;
 
+	// Per-life grades (the era is one blended look, no calendar): when set, these replace EraKeys.
+	// The first life uses FirstLifeGrade; later lives the band containing the gap in years.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grade")
+	TArray<FIHGapGrade> GapGrades;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grade")
+	FIHGrade FirstLifeGrade;
+
+	// A run-down town (upkeep 0) pulls saturation down by this much; a kept town (upkeep 1) not at all.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grade", meta = (ClampMin = "0", ClampMax = "1"))
+	float UpkeepDesaturation = 0.25f;
+
 	FIHGrade GradeForYear(int32 Year) const;
+
+	/** The grade for a life: GapGrades by GapYears (LifeNumber 1 = FirstLifeGrade), else GradeForYear(Year). */
+	FIHGrade GradeForLife(int32 LifeNumber, int32 GapYears, int32 Year) const;
 };
 
 // --- Audio -----------------------------------------------------------------
