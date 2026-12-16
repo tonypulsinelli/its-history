@@ -56,7 +56,11 @@ if (Test-Path $limFile) {
   if ($m) { $uatArgs += ('-additionalcookeroptions="' + $m.Matches[0].Groups[1].Value + '"') }
 }
 $t0 = Get-Date
-$p = Start-Process -FilePath 'cmd.exe' -ArgumentList (@('/c', "`"$UAT`"") + $uatArgs) -NoNewWindow `
+# cmd /c strips the first and last quote of its command line, so the quoted UAT path (C:\Program Files)
+# broke once quoted args followed it ("'C:\Program' is not recognized"). One extra pair of quotes around
+# the whole command survives that (Slice's hot fix on the PC, 16 Dec).
+$cmdLine = '/c ""' + $UAT + '" ' + ($uatArgs -join ' ') + '"'
+$p = Start-Process -FilePath 'cmd.exe' -ArgumentList $cmdLine -NoNewWindow `
   -RedirectStandardOutput $Log -RedirectStandardError ($Log + '.err') -PassThru
 $null = $p.Handle  # without this, ExitCode can come back empty
 $deadline = $t0.AddHours(4)
