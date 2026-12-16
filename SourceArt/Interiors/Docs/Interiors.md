@@ -88,6 +88,18 @@ Plan of all six floors: [house_a_looks.svg](house_a_looks.svg) (regenerate with
 - INT-03: `Game/Source/ItsHistoryInteriors`, a runtime module that fills `ihi::House` from the sim
   (occupants, Building::generation, Records located here, Build plans) and spawns the placements
   as instanced meshes, re-dressing when a time skip resolves.
+  - `UIHInteriorsSubsystem` (world subsystem) loads `Data/Interiors/*.csv` (packaged copy in
+    `Content/ItsHistory/Core/Data/Interiors`), and dresses each house with an `AIHInteriorActor`
+    attached to its building actor. It re-dresses when a house's stage, generation, household,
+    living members, records or past selves change (checked on `OnStepped`), on every time-skip
+    and on a Build plan change; never per frame. `ReDressAll`, `ReDressBuilding`,
+    `GetReadableRecordsInHouse`, `GetHiddenRecordsInHouse`, `SetLampsOn` are Blueprint-callable.
+  - `IHInteriorsSimBridge.cpp` is plain C++ over the sim's const `World`, checked headless
+    against real runs. Meshes: `SM_INT_<propId>` or the engine cube at the prop's size.
+    Per-instance custom data: **0 Dust, 1 Echo, 2 Sheet**; params.csv values go onto every
+    component's materials as scalars of the same names. Working lamps are point lights
+    (`ihi::litLamps`, the same pick as the blockout script), 8 per house at most.
+  - Slice registers the module: `SourceArt/Interiors/Slice/` (patch and README).
 - INT-04: interiors for the other recipes (storefront, diner, school).
 - Asked of World art (WLD-08): interior kit pieces (interior wall, doorway, floor, House A's L stair).
 
