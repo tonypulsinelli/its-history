@@ -79,7 +79,7 @@ MASTERS = {
     "M_ITH_Sign": ("#D8473C", 0.4, "sign"),
 }
 # Bump when the placeholder graph changes: masters without this parameter are rebuilt in place.
-PLACEHOLDER_TAG = "Placeholder3"
+PLACEHOLDER_TAG = "Placeholder4"
 MPC_PATH = "/Game/ItsHistory/World/Materials/MPC_ITH_World"
 MPC_SCALARS = ["Night", "Snow", "Wet", "Season", "Upkeep", "EchoActive"]
 # Survivor parts never vanish (Survivor = 1 on their own instances): the thread between lives.
@@ -337,13 +337,19 @@ def _build_graph(mat, colour, rough, kind):
     apos = g.node(unreal.MaterialExpressionActorPositionWS)
     relz = g.mask(g.sub(wpos, apos), "b")
     hgt = g.sat(g.div(relz, height_cm))                    # 0 at the ground .. 1 at the ridge
-    big = g.noise(wpos, 0.004)                              # blotches ~ 2-3 m
-    small = g.noise(wpos, 0.03)                             # speckle ~ 30 cm
+    big = g.noise(wpos, 0.004)                              # blotches ~ 2-3 m (layout only)
+    mid = g.noise(wpos, 0.015)                              # patches ~ 60 cm
+    small = g.noise(wpos, 0.06)                             # speckle ~ 15 cm
+    streak_pos = g.mul(wpos, g.node(unreal.MaterialExpressionConstant3Vector, constant=unreal.LinearColor(1.0, 1.0, 0.12, 1.0)))
+    streaks = g.noise(streak_pos, 0.03)                     # vertical rain streaks
+    breakup = g.add(g.mul(mid, 0.55), g.mul(small, 0.45))   # multi-scale mask, no camouflage blobs
     up = g.mask(g.node(unreal.MaterialExpressionVertexNormalWS), "b")
     # what stays standing: everything below 'top' (in building heights)
     #   Wear < 0.80: all; 0.95: lower half; 1.0: nothing (empty lot)
-    top = g.sub(g.sub(1.3, g.mul(g.ramp(W, 0.80, 0.95), 0.75)), g.mul(g.ramp(W, 0.95, 0.99), 0.9))
-    top = g.add(top, g.mul(g.sub(small, 0.5), 0.15))        # ragged broken edge
+    #   walls top out at ~0.78 of BuildingHeight, roof above: 0.80 -> 1.3 (all), 0.84 -> roof gone,
+    #   0.95 -> ~0.35 (ground floor stubs), 0.99 -> nothing
+    top = g.sub(g.sub(1.3, g.mul(g.ramp(W, 0.80, 0.95), 0.95)), g.mul(g.ramp(W, 0.95, 0.99), 0.6))
+    top = g.add(top, g.mul(g.sub(mid, 0.5), 0.12))          # ragged broken wall line (coarse, not confetti)
     standing = g.max(g.sat(g.mul(g.sub(top, hgt), 40.0)), survivor)
     out = {}
     keep_params = g.mul(g.add(g.add(layer, tag), height_cm), 0.0)   # keeps them reachable (0 contribution)
@@ -351,19 +357,19 @@ def _build_graph(mat, colour, rough, kind):
     if kind in ("building", "sign", "roof"):
         c = g.lerp(base, g.col(BLEACH), g.mul(g.ramp(W, 0.05, 0.70), 0.7))         # sun-faded paint
         if kind == "building":
-            peel = g.sat(g.mul(g.sub(g.add(big, g.mul(W, 1.4)), 1.3), 8.0))       # from ~0.4
+            peel = g.sat(g.mul(g.sub(g.add(breakup, g.mul(W, 1.3)), 1.25), 14.0))  # from ~0.4, small flakes
             c = g.lerp(c, g.col(OLD_WOOD), peel)
         if kind == "roof":
-            c = g.lerp(c, g.mul(c, 0.55), g.sat(g.mul(g.mul(small, W), 2.0)))     # mottled tiles
+            c = g.lerp(c, g.mul(c, 0.6), g.sat(g.mul(g.mul(breakup, W), 1.6)))   # mottled tiles
         grime = g.sat(g.add(g.mul(g.mul(W, 1.4), g.mul(g.one_minus(hgt), g.one_minus(hgt))),
-                            g.mul(g.ramp(W, 0.4, 1.0), g.mul(small, 0.6))))
+                            g.mul(g.ramp(W, 0.2, 0.9), g.mul(g.ramp(streaks, 0.45, 0.8), 0.7))))
         c = g.lerp(c, g.col(GRIME), g.mul(grime, 0.85))
         moss = g.mul(g.ramp(up, 0.3 if kind == "roof" else 0.6, 0.9), g.ramp(W, 0.35, 0.8))
         c = g.lerp(c, g.col(MOSS), g.mul(moss, 0.85))
         out["base"] = g.mul(c, g.one_minus(g.mul(W, 0.25)))
         out["rough"] = g.add(g.lerp(rough, 0.95, W), keep_params)
         if kind == "roof":
-            holes = g.sat(g.mul(g.sub(g.add(big, g.mul(W, 1.5)), 1.55), 10.0))    # from ~0.6
+            holes = g.sat(g.mul(g.sub(g.add(g.add(g.mul(big, 0.5), g.mul(mid, 0.5)), g.mul(W, 1.5)), 1.6), 12.0))  # from ~0.65, tile-sized
             out["mask"] = g.min(g.one_minus(holes), standing)
         else:
             out["mask"] = standing
@@ -381,8 +387,8 @@ def _build_graph(mat, colour, rough, kind):
             out["emissive"] = g.mul(g.mul(g.col(LIT_WINDOW), lit), 3.0)
         out["mask"] = standing
     else:  # ground
-        c = g.lerp(base, g.col(DRY_GRASS), g.ramp(W, 0.15, 0.6))
-        c = g.lerp(c, g.col(SOIL), g.mul(g.ramp(W, 0.5, 0.9), g.sat(g.mul(g.sub(big, 0.55), 4.0))))
+        c = g.lerp(base, g.col(DRY_GRASS), g.mul(g.ramp(W, 0.08, 0.45), g.add(0.6, g.mul(mid, 0.4))))
+        c = g.lerp(c, g.col(SOIL), g.mul(g.ramp(W, 0.3, 0.75), g.sat(g.mul(g.sub(breakup, 0.45), 4.0))))
         out["base"] = c
         out["rough"] = g.add(rough, keep_params)
     return out
