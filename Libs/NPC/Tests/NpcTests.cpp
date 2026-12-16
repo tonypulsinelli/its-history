@@ -1,5 +1,6 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library tests.
 #include "ItsHistoryNPC/Behaviour.h"
+#include "ItsHistoryNPC/Speech.h"
 #include "ItsHistoryNPC/Json.h"
 #include "ItsHistoryNPC/Planner.h"
 #include "ItsHistoryNPC/TownLayout.h"
@@ -100,6 +101,10 @@ static void testAnimIdsExist() {
   for (const WalkStyle& w : t.walks) CHECK_MSG(known(w.anim), w.anim);
   for (const ReactionRule& r : t.reactions) { CHECK_MSG(known(r.anim), r.anim); CHECK_MSG(known(r.face), r.face); }
   for (const MoodFace& f : t.faces) CHECK_MSG(known(f.anim) && !f.anim.empty(), f.anim);
+  for (const ChatTuning& c : t.chats) {
+    CHECK_MSG(known(c.talkAnim) && known(c.gossipAnim) && known(c.listenAnim), c.talkAnim);
+    CHECK_MSG(known(c.laughAnim) && known(c.gaspAnim), c.laughAnim);
+  }
   CHECK(std::string(t.faceFor(Mood::Grieving)) == "emote_face_grief" && std::string(t.faceFor(Mood::Neutral)).empty());
   CHECK(known("carry_groceries") && known("social_greet_nod") && known("emote_face_grief") && known("loco_walk"));
 }
@@ -381,6 +386,147 @@ static void testReactions() {
   CHECK(sawHug);
 }
 
+static void testChatter() {
+  std::printf("conversations: one voice at a time, everyone agrees who it is\n");
+  const Tuning tu = Tuning::defaults();
+  int spokenTurns = 0, gossip = 0, quiet = 0, repeats = 0, turns = 0, replies = 0, pairs = 0;
+  for (int day = 0; day < 7; ++day) {
+    Town t = town(30, 21, day, Season::Summer, 0.0, 0.0);
+    t.people[3].player = true;
+    TownDay d = planDay(t, tu);
+    for (size_t g = 0; g < d.gatherings.size(); ++g) {
+      const Gathering& gath = d.gatherings[g];
+      if (!tu.chatFor(gath.act)) { CHECK(gath.chat.empty()); continue; }
+      Id lastSpeaker = kNone;
+      const ChatTurn* prev = nullptr;
+      int talkers = 0;
+      for (Id m : gath.members) talkers += (!t.people[size_t(m)].player && t.people[size_t(m)].stage != Stage::Infant) ? 1 : 0;
+      for (const ChatTurn& c : gath.chat) {
+        ++turns;
+        CHECK(chatAt(d, int(g), c.start).turn == c.turn && chatAt(d, int(g), c.end - 1).turn == c.turn);
+        if (c.topic == Talk::None) { ++quiet; prev = &c; continue; }
+        ++spokenTurns;
+        pairs += talkers == 2 ? 1 : 0;
+        gossip += c.topic == Talk::Gossip ? 1 : 0;
+        CHECK(c.speaker != c.listener);
+        CHECK(!t.people[size_t(c.speaker)].player && t.people[size_t(c.speaker)].stage != Stage::Infant);
+        CHECK(!t.people[size_t(c.listener)].player);
+        repeats += c.speaker == lastSpeaker ? 1 : 0;
+        lastSpeaker = c.speaker;
+        // A reply answers the opener just before it, to the one who said it.
+        if (c.reply) {
+          ++replies;
+          CHECK(prev && prev->topic == c.topic && !prev->reply && prev->speaker == c.listener && prev->listener == c.speaker);
+          CHECK(c.topic == Talk::SmallTalk || c.topic == Talk::Congratulate);
+        }
+        // Both are there when the turn starts.
+        for (Id who : {c.speaker, c.listener}) {
+          const Block& b = blockAt(*d.planOf(who), c.start);
+          CHECK_MSG(b.gathering == int(g) && b.act == gath.act, "a voice from someone who isn't there");
+        }
+        // Everyone present agrees who is talking.
+        const int mid = (c.start + c.end) / 2;
+        int speaking = 0;
+        for (Id who : gath.members) {
+          const DayPlan* p = d.planOf(who);
+          if (!p || blockAt(*p, mid).gathering != int(g) || blockAt(*p, mid).act != gath.act) continue;
+          const Whereabouts w = whereabouts(d, t, tu, who, mid);
+          if (t.people[size_t(who)].stage == Stage::Infant || t.people[size_t(who)].player) { CHECK(!w.speaking); continue; }
+          CHECK(w.talk == c.topic && w.speaker == c.speaker && w.reply == c.reply);
+          speaking += w.speaking ? 1 : 0;
+        }
+        // The speaker talks unless they've already left (a turn is a few minutes).
+        const Block& sb = blockAt(*d.planOf(c.speaker), mid);
+        CHECK(speaking == ((sb.gathering == int(g) && sb.act == gath.act) ? 1 : 0));
+        prev = &c;
+      }
+    }
+  }
+  std::printf("  %d turns: %d spoken (%d gossip, %d replies, %d in pairs), %d quiet, %d same voice twice running\n", turns, spokenTurns,
+              gossip, replies, pairs, quiet, repeats);
+  CHECK(spokenTurns > 50 && gossip > 0 && quiet > 0 && replies > 0 && pairs > 0);
+  CHECK(repeats == 0); // nobody speaks two turns running, in pairs too
+  // The conversation never changes the plan's hash.
+  {
+    Town t = town(30, 21, 2, Season::Summer, 0.0, 0.0);
+    TownDay d = planDay(t, tu);
+    const uint64_t h = hashTownDay(d);
+    for (Gathering& g : d.gatherings) g.chat.clear();
+    CHECK(hashTownDay(d) == h);
+  }
+
+  // Bands follow interactions.json.
+  CHECK(bandOf(tu, 0.9, 0.9, true, false) == Band::Partner);
+  CHECK(bandOf(tu, -0.9, 0.9, false, true) == Band::Family);
+  CHECK(bandOf(tu, -0.5, 0.5, false, false) == Band::Enemy);
+  CHECK(bandOf(tu, 0.8, 0.7, false, false) == Band::Close);
+  CHECK(bandOf(tu, 0.5, 0.2, false, false) == Band::Friend);
+  CHECK(bandOf(tu, 0.1, 0.2, false, false) == Band::Acquaintance);
+  CHECK(bandOf(tu, 0.1, 0.05, false, false) == Band::Stranger);
+
+  // Mourners and wedding guests.
+  Person npc;
+  npc.stage = Stage::Adult;
+  npc.seed = 7;
+  PlayerTie tie;
+  tie.kin = true;
+  tie.familiarity = 0.6;
+  Reaction r = reactToPlayer(tu, npc, Mood::Grieving, tie, true, 3, Activity::Funeral);
+  CHECK(std::string(r.anim) == "social_hug_long_comfort" && r.say == Talk::Condole && r.band == Band::Family);
+  tie = PlayerTie();
+  r = reactToPlayer(tu, npc, Mood::Grieving, tie, true, 3, Activity::Funeral);
+  CHECK(std::string(r.kind) == "Glance" && r.say == Talk::None); // strangers at a funeral only look
+  tie.feud = true;
+  tie.familiarity = 0.6;
+  r = reactToPlayer(tu, npc, Mood::Neutral, tie, true, 3, Activity::Wedding);
+  CHECK(std::string(r.kind) == "Avoid" && r.say == Talk::None); // an enemy at a wedding keeps away
+  tie = PlayerTie();
+  tie.familiarity = 0.3;
+  r = reactToPlayer(tu, npc, Mood::Neutral, tie, true, 3, Activity::Wedding);
+  CHECK(std::string(r.kind) == "Wave" && r.say == Talk::Congratulate);
+  tie.affinity = 0.5;
+  tie.familiarity = 0.5;
+  r = reactToPlayer(tu, npc, Mood::Neutral, tie, true, 1, Activity::Stroll);
+  CHECK(std::string(r.kind) == "Wave" && r.say == Talk::Greet && r.band == Band::Friend);
+}
+
+static void testSpeech() {
+  std::printf("speech: Narrative's talk lines by band, tokens filled or the line skipped\n");
+  std::string text;
+  CHECK(readFile(std::string(IHNPC_DATA_DIR) + "/Narrative/interactions.json", text));
+  TalkBank bank;
+  std::string err;
+  CHECK_MSG(loadTalkBank(text, bank, err), err);
+  for (size_t b = 0; b < size_t(Band::Count); ++b) CHECK_MSG(!bank.opener[b].empty(), toString(Band(b)));
+  std::string out;
+  CHECK(fillTokens("Hi, {other_first}. I'm {first}.", {{"first", "Ada"}, {"other_first", "Bo"}}, out) && out == "Hi, Bo. I'm Ada.");
+  CHECK(!fillTokens("How's the {job}?", {{"first", "Ada"}}, out));
+  CHECK(!fillTokens("broken {first", {{"first", "Ada"}}, out));
+  const std::map<std::string, std::string> tok = {{"first", "Ada"}, {"other_first", "Bo"}};
+  for (uint64_t salt = 0; salt < 50; ++salt) {
+    for (size_t b = 0; b < size_t(Band::Count); ++b) {
+      const std::string a = pickLine(bank, Band(b), false, tok, salt);
+      CHECK(a == pickLine(bank, Band(b), false, tok, salt)); // the same turn says the same thing
+      CHECK(a.find('{') == std::string::npos);
+    }
+  }
+  // A reply with the opener's salt answers that opener (lines come in pairs).
+  for (uint64_t salt = 0; salt < 40; ++salt) {
+    const std::string o = pickLine(bank, Band::Family, false, tok, salt);
+    const std::string r = pickLine(bank, Band::Family, true, tok, salt);
+    for (size_t i = 0; i < bank.opener[size_t(Band::Family)].size(); ++i) {
+      std::string oi;
+      if (fillTokens(bank.opener[size_t(Band::Family)][i], tok, oi) && oi == o && i < bank.reply[size_t(Band::Family)].size()) {
+        std::string ri;
+        CHECK(fillTokens(bank.reply[size_t(Band::Family)][i], tok, ri) && ri == r);
+      }
+    }
+  }
+  TalkBank none;
+  CHECK(!loadTalkBank("{\"interactions\": []}", none, err));
+  CHECK(pickLine(none, Band::Friend, false, tok, 1).empty());
+}
+
 static void testFormation() {
   std::printf("formations\n");
   const Tuning tu = Tuning::defaults();
@@ -468,6 +614,8 @@ int main() {
   testFuneral();
   testWeather();
   testReactions();
+  testChatter();
+  testSpeech();
   testFormation();
   testWalks();
   testTownLayout();

@@ -1,0 +1,9 @@
+seed=1 policy=family c5d87a72e8bec208
+seed=1 policy=saboteur 4111f8d2af2b4586
+seed=1 policy=ownfather d01602909a4fe624
+seed=1 policy=mixed d06698cdb6a05939
+seed=1 narrative+likeness d64cc100ed1eddb0
+seed=2 policy=family 9e9b61adb9fe8ff1
+seed=2 policy=saboteur 35b68243f20487a0
+seed=2 policy=ownfather 31ae91250df9e6a7
+seed=2 policy=mixed e455fe12d73c3d2c

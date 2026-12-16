@@ -17,7 +17,7 @@ GRANT_HOOKS = {"yearly", "death", "incarnation", "birth", "readRecord", "visitHe
 FILES = [
     "town", "rare_events", "life_events", "interactions", "knowledge_gating",
     "legacy_templates", "gossip", "achievements", "causal_loops", "ui_strings",
-    "beats",
+    "beats", "npc_lines",
 ]
 
 TOKENS = {

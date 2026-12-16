@@ -28,6 +28,7 @@
 #include "IhBuildBuyScreen.h"
 #include "IhGameplayBridge.h"
 #include "IhGameplayCardScreen.h"
+#include "IhDayScreen.h"
 #include "IHGameplaySubsystem.h"
 #include "IhUIConverters.h"
 #include "IhUISettings.h"
@@ -1311,6 +1312,54 @@ bool UIhUISubsystem::OpenDareConfirm(FName DareId)
 	return GameplayBridge && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living && GameplayBridge->OpenDareConfirm(DareId);
 }
 
+bool UIhUISubsystem::IsLivingForGameplay() const
+{
+	return GameplayBridge && GameplayBridge->IsRunning() && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living;
+}
+
+FIhDayPlanVM UIhUISubsystem::GetDayPlan() const
+{
+	if (!IsLivingForGameplay())
+	{
+		return FIhDayPlanVM();
+	}
+	return GameplayBridge->BuildDayPlan();
+}
+
+bool UIhUISubsystem::PlanActivity(FName ActivityId)
+{
+	const bool bDone = IsLivingForGameplay() && GameplayBridge->PlanActivity(ActivityId);
+	if (bDone)
+	{
+		RefreshGameplayHud();
+	}
+	return bDone;
+}
+
+bool UIhUISubsystem::CancelPlanned(int32 Index)
+{
+	const bool bDone = IsLivingForGameplay() && GameplayBridge->CancelPlanned(Index);
+	if (bDone)
+	{
+		RefreshGameplayHud();
+	}
+	return bDone;
+}
+
+void UIhUISubsystem::SetAutopilot(bool bOn)
+{
+	if (IsLivingForGameplay())
+	{
+		GameplayBridge->SetAutopilot(bOn);
+		RefreshGameplayHud();
+	}
+}
+
+bool UIhUISubsystem::SetHabit(FName HabitId, bool bOn)
+{
+	return IsLivingForGameplay() && GameplayBridge->SetHabit(HabitId, bOn);
+}
+
 bool UIhUISubsystem::SkipAhead()
 {
 	return GameplayBridge && GameplayBridge->SkipAhead();
@@ -1863,6 +1912,21 @@ bool UIhUISubsystem::ChooseVerb(const FIHVerbOption& Verb)
 			return false;
 		}
 	}
+	// A risk shows its odds before the sim rolls (the dare confirm), never after.
+	if (Verb.Verb == EIHVerb::TakeRisk && GameplayBridge)
+	{
+		GameplayBridge->OpenRiskConfirm(Verb);
+		return true;
+	}
+	return PerformConfirmedVerb(Verb);
+}
+
+bool UIhUISubsystem::PerformConfirmedVerb(const FIHVerbOption& Verb)
+{
+	if (!Verb.bAvailable)
+	{
+		return false;
+	}
 	AIHPlayerController* PC = Cast<AIHPlayerController>(GetLocalController());
 	if (!PC)
 	{
@@ -2243,6 +2307,7 @@ TSubclassOf<UIhActivatableScreen> UIhUISubsystem::NativeScreenClass(EIhScreen Sc
 	case EIhScreen::NewRun: return UIhNewRunScreen::StaticClass();
 	case EIhScreen::BuildBuy: return UIhBuildBuyScreen::StaticClass();
 	case EIhScreen::GameplayCard: return UIhGameplayCardScreen::StaticClass();
+	case EIhScreen::Day: return UIhDayScreen::StaticClass();
 	}
 	return nullptr;
 }
@@ -2266,6 +2331,7 @@ TSubclassOf<UIhActivatableScreen> UIhUISubsystem::ScreenClass(EIhScreen Screen) 
 	case EIhScreen::NewRun: Soft = &S->NewRunScreenClass; break;
 	case EIhScreen::BuildBuy: Soft = &S->BuildBuyScreenClass; break;
 	case EIhScreen::GameplayCard: Soft = &S->GameplayCardScreenClass; break;
+	case EIhScreen::Day: Soft = &S->DayScreenClass; break;
 	}
 	// The Widget Blueprint wins when it exists.
 	if (Soft && !Soft->IsNull() && FPackageName::DoesPackageExist(Soft->ToSoftObjectPath().GetLongPackageName()))
@@ -2287,7 +2353,8 @@ bool UIhUISubsystem::ParseScreen(const FString& Name, EIhScreen& Out)
 		{TEXT("achievements"), EIhScreen::Achievements}, {TEXT("settings"), EIhScreen::Settings},
 		{TEXT("title"), EIhScreen::Title}, {TEXT("newrun"), EIhScreen::NewRun},
 		{TEXT("buildbuy"), EIhScreen::BuildBuy}, {TEXT("build"), EIhScreen::BuildBuy}, {TEXT("buy"), EIhScreen::BuildBuy},
-		{TEXT("gameplaycard"), EIhScreen::GameplayCard}, {TEXT("card"), EIhScreen::GameplayCard}};
+		{TEXT("gameplaycard"), EIhScreen::GameplayCard}, {TEXT("card"), EIhScreen::GameplayCard},
+		{TEXT("day"), EIhScreen::Day}, {TEXT("yourday"), EIhScreen::Day}, {TEXT("habits"), EIhScreen::Day}};
 	const FString Key = Name.Replace(TEXT("_"), TEXT("")).Replace(TEXT("-"), TEXT(""));
 	for (const TPair<const TCHAR*, EIhScreen>& N : Names)
 	{
@@ -2331,6 +2398,7 @@ UIhActivatableScreen* UIhUISubsystem::OpenScreen(EIhScreen Screen)
 	case EIhScreen::Notebook:
 	case EIhScreen::LifeOverview:
 	case EIhScreen::BuildBuy: Layer = EIhUILayer::GameMenu; break;
+	case EIhScreen::Day: Layer = EIhUILayer::GameMenu; break;
 	case EIhScreen::GameplayCard: Layer = EIhUILayer::Modal; break;
 	default: Layer = EIhUILayer::Menu; break;
 	}
@@ -2547,6 +2615,9 @@ void UIhUISubsystem::InstallInput(APlayerController* Owner)
 	UInputAction* Overview = MakeAction(TEXT("IA_UI_LifeOverview"), EInputActionValueType::Boolean);
 	InputContext->MapKey(Overview, EKeys::Tab);
 	InputContext->MapKey(Overview, EKeys::Gamepad_Special_Right); // Menu
+	// "Your day" (UI-09) on Y (P and O are Slice's).
+	UInputAction* Day = MakeAction(TEXT("IA_UI_Day"), EInputActionValueType::Boolean);
+	InputContext->MapKey(Day, EKeys::Y);
 
 	// Only while the wheel is up: confirm, cancel and the stick.
 	WheelInputContext = NewObject<UInputMappingContext>(this, TEXT("IMC_ItsHistoryUI_Wheel"));
@@ -2573,6 +2644,7 @@ void UIhUISubsystem::InstallInput(APlayerController* Owner)
 	UIInput->RegisterComponent();
 	UIInput->BindAction(Notebook, ETriggerEvent::Started, this, &UIhUISubsystem::OnNotebookAction);
 	UIInput->BindAction(Overview, ETriggerEvent::Started, this, &UIhUISubsystem::OnLifeOverviewAction);
+	UIInput->BindAction(Day, ETriggerEvent::Started, this, &UIhUISubsystem::OnDayAction);
 	UIInput->BindAction(Confirm, ETriggerEvent::Started, this, &UIhUISubsystem::OnWheelConfirmAction);
 	UIInput->BindAction(Cancel, ETriggerEvent::Started, this, &UIhUISubsystem::OnWheelCancelAction);
 	UIInput->BindAction(Stick, ETriggerEvent::Triggered, this, &UIhUISubsystem::OnWheelStickAction);
@@ -2646,6 +2718,14 @@ void UIhUISubsystem::OnLifeOverviewAction(const FInputActionValue& /*Value*/)
 	if (SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
 	{
 		ToggleScreen(EIhScreen::LifeOverview);
+	}
+}
+
+void UIhUISubsystem::OnDayAction(const FInputActionValue& /*Value*/)
+{
+	if (SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
+	{
+		ToggleScreen(EIhScreen::Day);
 	}
 }
 
