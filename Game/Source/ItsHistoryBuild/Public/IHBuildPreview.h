@@ -7,10 +7,16 @@
 // carrying its Wear (0 new .. 1 ruin) in custom data 0 so a kit material can
 // read it. World art's kit meshes replace the blocks in BLD-04.
 //
-// Input belongs to Slice's controller and UI: they choose a tool
-// (SetTool / SetDemolishTool), feed the mouse ray (AimFromRay) and call
-// Confirm. The ghost turns green when the spot is allowed, red when not, and
-// GetCursorVerdict gives UI the price and the reason.
+// While bDriveFromLocalPlayer is on (the default) the preview drives itself
+// from the first local player: each tick it deprojects the mouse into
+// AimFromRay, and it pushes its own Enhanced Input context (built in code,
+// priority 2, above Slice's 0 and UI's 1): left mouse Confirm, R rotate,
+// PageUp / PageDown floor, Delete demolish tool, B leave build mode. Esc is
+// left to UI's back action. Slice can turn it off (SetDriveFromLocalPlayer)
+// and feed AimFromRay / Confirm itself. UI picks the tool (SetTool, or the
+// subsystem's SetToolFromUI). The ghost turns green when the spot is allowed,
+// blue when only the permit is missing, red when not; OnCursorChanged and
+// GetCursorVerdict give UI the price and the reason.
 #pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
@@ -23,6 +29,11 @@ class UStaticMeshComponent;
 class UStaticMesh;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class APlayerController;
+class UEnhancedInputComponent;
+class UInputAction;
+class UInputMappingContext;
+struct FInputActionValue;
 
 // The World art kit grid (Data/World/kit.json): 3 m cells and storeys, 50 cm furniture snap.
 namespace IHBuildGrid
@@ -72,9 +83,36 @@ public:
 	// World height of a floor of this lot.
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Build")
 	float FloorHeight(int32 Floor) const;
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Build")
+	int32 GetWorkingFloor() const { return WorkingFloor; }
+
+	// --- driving from the local player ----------------------------------------
+	// On: mouse ray and keys from the first local player controller. Off: the
+	// caller feeds AimFromRay and calls Confirm, Rotate, SetFloor itself.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Build")
+	void SetDriveFromLocalPlayer(bool bOn);
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Build")
+	bool IsDrivenFromLocalPlayer() const { return bDriveFromLocalPlayer; }
+
+	// Fired when the cursor's action or verdict changes (also re-broadcast as
+	// UIHBuildSubsystem::OnBuildCursorChanged, which is what UI binds).
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Build") FIHOnBuildCursorChanged OnCursorChanged;
+
+	virtual void Tick(float DeltaSeconds) override;
 
 protected:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	void SendCursor(const FIHBuildAction& Shown);
+	// Local player input (bDriveFromLocalPlayer).
+	APlayerController* FindLocalController() const;
+	bool InstallLocalInput();
+	void RemoveLocalInput();
+	void OnConfirmKey(const FInputActionValue& Value);
+	void OnRotateKey(const FInputActionValue& Value);
+	void OnFloorUpKey(const FInputActionValue& Value);
+	void OnFloorDownKey(const FInputActionValue& Value);
+	void OnDemolishKey(const FInputActionValue& Value);
+	void OnLeaveKey(const FInputActionValue& Value);
 	UFUNCTION() void HandlePlanChanged(int32 InBuildingId);
 	void Rebuild();
 	void RefreshCursor();
@@ -90,6 +128,14 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> CubeMesh;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> BaseMaterial;
 	UPROPERTY(Transient) TObjectPtr<UIHBuildSubsystem> BuildOwner;
+	UPROPERTY(Transient) TObjectPtr<UInputMappingContext> BuildInputContext;
+	UPROPERTY(Transient) TObjectPtr<UEnhancedInputComponent> BuildInput;
+	UPROPERTY(Transient) TArray<TObjectPtr<UInputAction>> BuildInputActions;
+
+	// Off: Slice's controller (or anything else) feeds the cursor instead.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ItsHistory|Build") bool bDriveFromLocalPlayer = true;
+	// Above Slice's context (0) and UI's (1): left mouse is ours while building.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "ItsHistory|Build") int32 BuildInputPriority = 2;
 
 	TArray<FLinearColor> GroupColors;
 	FIHBuildAction CursorAction;
@@ -99,4 +145,12 @@ protected:
 	int32 BuildingId = -1;
 	int32 WorkingFloor = 0; // the floor the player chose; CursorAction.Floor may differ per piece
 	FIntPoint LotCells = FIntPoint(3, 3);
+
+	TWeakObjectPtr<APlayerController> DrivenBy; // the controller whose input stack holds BuildInput
+	bool bSavedShowMouseCursor = false;
+	bool bLeaveRequested = false;                // B pressed: leave on the next tick, not inside input dispatch
+	bool bGhostShown = false;
+	bool bCursorSent = false;
+	FIHBuildAction SentAction;
+	FIHBuildVerdict SentVerdict;
 };

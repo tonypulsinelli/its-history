@@ -24,6 +24,13 @@ void grant(World& w, SoulId s, const std::string& achievement) {
   if (soul.current != kNone) actors.push_back(soul.current);
   w.addFact(FactKind::Achievement, 0.0, "Achievement: " + achievement, actors, s);
   if (w.onAchievement) w.onAchievement(s, achievement);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::Achievement;
+    e.subject = soul.current;
+    e.id = achievement;
+    w.emit(std::move(e));
+  }
 }
 
 void yearlyCulture(World& w) {
@@ -301,6 +308,13 @@ void checkExtinction(World& w) {
   w.addFact(FactKind::Town, 1.0, "The last resident of the town is gone", {});
   w.runState = RunState::Ended;
   w.runEnd = RunEnd::Extinction;
+  if (w.rebirth.active) w.endGap(kNone, w.rebirth.causalRule);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::RunEnded;
+    e.id = "extinction";
+    w.emit(std::move(e));
+  }
   w.rebirth.active = false;
   const SoulId sid = w.playerSoul;
   if (sid == kNone) return;

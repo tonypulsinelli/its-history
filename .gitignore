@@ -12,3 +12,6 @@ Game/Content/ItsHistory/Core/Data/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# local-ci.sh scratch files
+/hashes-*.txt
