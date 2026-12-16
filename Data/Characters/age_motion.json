@@ -1,0 +1,30 @@
+{
+  "about": "Age-driven locomotion style, baby to elder (ANM-05). Must match defaultAgeMotion() in Libs/Characters/Private/AgeMotion.cpp (SourceArt/Characters/Tools/tests/test_age_motion.py checks). A game by Apoth/TP.",
+  "version": 1,
+  "howToApply": [
+    "Interpolate every field linearly between knots by the person's continuous ageYears; clamp to the first knot below 0 and to the last knot above 95.",
+    "walkSpeedScale multiplies walk_mps of the person's current stage in Data/Animation/gait.csv (stage from ihc::stageForAge: baby 0, toddler 1, child 4, teen 13, young_adult 20, adult 36, elder 60), on top of the router's legScale: desired walk m/s = walk_mps[stage] * legScale * walkSpeedScale. The speed steps at stage boundaries on purpose (the stage swap happens under the aging VFX).",
+    "walkSpeedScale 0 (under 0.75 years) means no upright walking: the baby crawls at the baby walk_mps unscaled, or is carried. Between 0.75 and 1 it ramps up for cruising and first steps.",
+    "canRun 0..1 multiplies the jog/run allowance; 0 = cannot run. A gait.csv speed of 0 still wins (toddlers and elders never jog there).",
+    "stoop, armSwing, bounce and toddleWobble are additive/layer weights 0..1. idleFidgetPerMin is the mean fidget rate while idle.",
+    "Modifiers: with fitness f in 0..1 (fitnessNeutral = no change), walkSpeedScale *= 1 + fitnessWalkGain * (f - fitnessNeutral) * 2 and canRun *= 1 + fitnessRunGain * (f - fitnessNeutral) * 2. With bodyMass m clamped to massMin..massMax, bounce *= 1 - massBounceGain * (m - massNeutral) and strideScale *= 1 - massStrideGain * (m - massNeutral). Results are clamped: weights and canRun to 0..1, walkSpeedScale to 0..walkSpeedScaleMax, strideScale to 0..strideScaleMax, idleFidgetPerMin to >= 0."
+  ],
+  "fields": ["walkSpeedScale", "strideScale", "stoop", "armSwing", "bounce", "toddleWobble", "idleFidgetPerMin", "canRun"],
+  "knots": [
+    {"ageYears": 0, "walkSpeedScale": 0, "strideScale": 0.5, "stoop": 0, "armSwing": 0.1, "bounce": 0, "toddleWobble": 0, "idleFidgetPerMin": 4, "canRun": 0},
+    {"ageYears": 0.75, "walkSpeedScale": 0, "strideScale": 0.5, "stoop": 0, "armSwing": 0.15, "bounce": 0.1, "toddleWobble": 0.9, "idleFidgetPerMin": 8, "canRun": 0},
+    {"ageYears": 1, "walkSpeedScale": 0.6, "strideScale": 0.55, "stoop": 0, "armSwing": 0.2, "bounce": 0.3, "toddleWobble": 1, "idleFidgetPerMin": 10, "canRun": 0},
+    {"ageYears": 2, "walkSpeedScale": 0.85, "strideScale": 0.7, "stoop": 0, "armSwing": 0.35, "bounce": 0.45, "toddleWobble": 0.7, "idleFidgetPerMin": 12, "canRun": 0},
+    {"ageYears": 4, "walkSpeedScale": 0.95, "strideScale": 0.85, "stoop": 0, "armSwing": 0.6, "bounce": 0.6, "toddleWobble": 0.3, "idleFidgetPerMin": 12, "canRun": 0.8},
+    {"ageYears": 8, "walkSpeedScale": 1, "strideScale": 0.95, "stoop": 0, "armSwing": 0.8, "bounce": 0.7, "toddleWobble": 0.05, "idleFidgetPerMin": 10, "canRun": 1},
+    {"ageYears": 13, "walkSpeedScale": 1, "strideScale": 1, "stoop": 0, "armSwing": 0.75, "bounce": 0.75, "toddleWobble": 0, "idleFidgetPerMin": 8, "canRun": 1},
+    {"ageYears": 18, "walkSpeedScale": 1, "strideScale": 1, "stoop": 0, "armSwing": 0.7, "bounce": 0.6, "toddleWobble": 0, "idleFidgetPerMin": 5, "canRun": 1},
+    {"ageYears": 30, "walkSpeedScale": 1, "strideScale": 1, "stoop": 0, "armSwing": 0.65, "bounce": 0.45, "toddleWobble": 0, "idleFidgetPerMin": 3, "canRun": 1},
+    {"ageYears": 50, "walkSpeedScale": 0.95, "strideScale": 0.98, "stoop": 0, "armSwing": 0.6, "bounce": 0.35, "toddleWobble": 0, "idleFidgetPerMin": 2.5, "canRun": 0.85},
+    {"ageYears": 65, "walkSpeedScale": 0.95, "strideScale": 0.93, "stoop": 0.1, "armSwing": 0.5, "bounce": 0.25, "toddleWobble": 0, "idleFidgetPerMin": 2, "canRun": 0.4},
+    {"ageYears": 75, "walkSpeedScale": 0.88, "strideScale": 0.86, "stoop": 0.35, "armSwing": 0.4, "bounce": 0.15, "toddleWobble": 0.05, "idleFidgetPerMin": 2, "canRun": 0.15},
+    {"ageYears": 85, "walkSpeedScale": 0.76, "strideScale": 0.78, "stoop": 0.55, "armSwing": 0.3, "bounce": 0.1, "toddleWobble": 0.12, "idleFidgetPerMin": 1.5, "canRun": 0},
+    {"ageYears": 95, "walkSpeedScale": 0.62, "strideScale": 0.7, "stoop": 0.7, "armSwing": 0.2, "bounce": 0.05, "toddleWobble": 0.2, "idleFidgetPerMin": 1, "canRun": 0}
+  ],
+  "modifiers": {"fitnessNeutral": 0.5, "fitnessWalkGain": 0.15, "fitnessRunGain": 0.4, "massNeutral": 1, "massMin": 0.6, "massMax": 1.8, "massBounceGain": 0.5, "massStrideGain": 0.1, "walkSpeedScaleMax": 1.5, "strideScaleMax": 1.5}
+}
