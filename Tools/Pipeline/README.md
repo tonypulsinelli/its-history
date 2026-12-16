@@ -115,6 +115,33 @@ Tony's rule (16 Dec): keep his PC under about 75% RAM, and use that whole budget
   `per_action_gb`, `per_shader_worker_gb`, `max_build_actions`, `max_shader_workers` (the last two pin the
   counts). A hand-written `BuildConfiguration.xml` without the `ih-pipeline` marker is never overwritten.
 
+### Parallel jobs (v3, PIP-06)
+
+Tony, 16 Dec: "you can do more than one at a time just dont go over 80% ram usage". Slice set
+`max_used_pct=80` in `caps.txt`. The loop now runs several jobs at once under that ceiling.
+
+- **Step classes** come from `tools\steps.txt`, one `name=class[,peak]` per line:
+  - `light`: never gated (the built-in light list is always light).
+  - `exclusive`: runs alone. Nothing of ours runs beside it, and it waits for foreign Unreal processes to end.
+    **Every step not listed is exclusive**, so an empty `steps.txt` behaves like v2. `build*` is always
+    exclusive, because UBT can't relink DLLs that a running editor or game holds.
+  - `shared,N`: may overlap other shared steps. N is its expected RAM peak in percentage points
+    (MetaHuman editor about 30, a build about 20, `-game` shots about 10; default 20).
+    Only list a step as shared once it reads its inputs per job (`%IH_JOB%`) and writes its verdict to
+    `%IH_RESULT%`. Shared steps' results come only from `%IH_RESULT%` (or their exit code).
+- **Per job:** each step gets `IH_JOB` (the job file name without `.txt`) and
+  `IH_RESULT` (`logs\jobs\<job>\<step>.result.txt`). The loop's own verdicts (90, 91, 92, 124, 126) go to
+  that file and to the v1 `logs\<step>.result.txt`.
+- **Admission:** at most `max_jobs` (3) jobs, and one job per studio (the 3rd part of the job name), so two
+  editors never save into the same studio folder. A step starts only if RAM use is under
+  `max_used_pct - start_margin_pct` and **RAM now + peaks of steps started in the last `ramp_sec`
+  (180) + its own peak ≤ `max_used_pct`**. An exclusive job waiting at the head of the queue holds back the jobs
+  behind it, so it can't starve. The request file still goes first.
+- **Over the ceiling** for `over_sec` (60): only the **newest** running step is stopped (`exit=92`). If other
+  jobs were running, its job goes back into the queue once, from the stopped step (`# requeued after RAM stop`;
+  the stopped run goes to `queue\done\`). If it was alone, it fails as in v2. Limits shrink 30% either way.
+- `runner-status.json` `running` is now a list: job, step, class, est_pct, started, waiting.
+
 Dry run: `powershell -NoProfile -ExecutionPolicy Bypass -File ih_loop.ps1 -Once` handles what's pending and
 then exits. The tests (`tests/test_ih_loop.ps1`) run under pwsh on Linux with sh scripts standing in for the steps.
 
