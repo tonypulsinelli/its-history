@@ -1,6 +1,7 @@
 // Tests for character genetics, aging and wardrobe. No framework: each test is
 // a function; CHECK records failures and the run returns non-zero on any.
 #include "ItsHistoryCharacters/AgeMotion.h"
+#include "ItsHistoryCharacters/BodyProportions.h"
 #include "ItsHistoryCharacters/Appearance.h"
 #include "ItsHistoryCharacters/Genome.h"
 #include "ItsHistoryCharacters/Lineage.h"
@@ -508,6 +509,32 @@ static void testAgeMotion() {
               motionFor(t, 85.0f).stoop, motionFor(t, 85.0f).walkSpeedScale);
 }
 
+static void testBodyProportions() {
+  const auto& keys = defaultBodyProportionKeys();
+  CHECK(keys.size() >= 2);
+  for (size_t i = 1; i < keys.size(); ++i) CHECK(keys[i].ageYears > keys[i - 1].ageYears);
+  // Keys reproduce exactly; adults and NaN are neutral; clamped at both ends.
+  for (const auto& k : keys) CHECK(bodyProportionsFor(k.ageYears).head == k.p.head && bodyProportionsFor(k.ageYears).leg == k.p.leg);
+  const BodyProportions adult = bodyProportionsFor(30.0f), nan = bodyProportionsFor(std::nanf(""));
+  CHECK(adult.trunk == 1.0f && adult.leg == 1.0f && adult.arm == 1.0f && adult.shoulder == 1.0f && adult.head == 1.0f && adult.hand == 1.0f);
+  CHECK(nan.head == 1.0f && nan.leg == 1.0f);
+  CHECK(bodyProportionsFor(-3.0f).head == keys.front().p.head && bodyProportionsFor(500.0f).head == keys.back().p.head);
+  // Children: bigger heads, shorter legs, shrinking towards adult as they grow.
+  float prevHead = 10.0f;
+  for (float a = 0.0f; a <= 18.0f; a += 0.25f) {
+    const BodyProportions p = bodyProportionsFor(a);
+    CHECK(p.head >= 1.0f && p.head <= prevHead + 1e-6f);
+    CHECK(p.leg > 0.5f && p.leg < 1.1f && p.trunk > 0.8f && p.trunk < 1.2f);
+    prevHead = p.head;
+  }
+  const BodyProportions mid = bodyProportionsFor(2.0f);
+  CHECK(mid.head < keys[1].p.head && mid.head > keys[2].p.head);
+  // Joint lists.
+  CHECK(jointsFor("head", false).size() == 1 && std::string(jointsFor("head", false)[0]) == "head");
+  CHECK(jointsFor("leg", true).size() == 4 && jointsFor("trunk", true).size() == 8);
+  CHECK(jointsFor("nope", true).empty() && jointsFor(nullptr, false).empty() && jointsFor("head", true).empty());
+}
+
 static void testStateHash() {
   // One number for "same seeds, same town of faces and clothes" across compilers.
   const Catalogue cat = loadCatalogue();
@@ -548,6 +575,7 @@ int main(int argc, char** argv) {
       {"bad_inputs", testBadInputs},
       {"lineage", testLineageFollowsTheSimsFamilyTree},
       {"age_motion", testAgeMotion},
+      {"body_proportions", testBodyProportions},
       {"state_hash", testStateHash},
   };
   int ran = 0;
