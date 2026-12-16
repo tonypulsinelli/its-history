@@ -203,7 +203,8 @@ std::string dumpConfig(const Config& c) {
                               "multipliers on the project's noon values, colours are sRGB hex. seasons: declination "
                               "sets how high the sun climbs; weights pick each day's weather (clear, hazy, cloudy, "
                               "overcast, fog, rain, storm, snow). weather: windowed types happen between a start and "
-                              "end hour (hours since dawn) and are 'around' outside it.") + ",\n";
+                              "end hour (hours since dawn) and are 'around' outside it. simWeather: the sim's storms (a blizzard in "
+                              "winter) and floods, which replace the rolled weather all day.") + ",\n";
   s += "  \"site\": {\n";
   s += "    \"latitudeDeg\": " + num(c.latitudeDeg) + ",\n";
   s += "    \"solarNoonClockHour\": " + num(c.solarNoonClockHour) + ",\n";
@@ -223,6 +224,9 @@ std::string dumpConfig(const Config& c) {
        ", \"streetLightsCloudElevDeg\": " + num(c.streetLightsCloudElevDeg) + " },\n";
   s += "  \"proof\": { \"dawnElevDeg\": " + num(c.proofDawnElevDeg) + ", \"duskElevDeg\": " + num(c.proofDuskElevDeg) +
        " },\n";
+  s += "  \"simWeather\": { \"blizzardSnow\": " + num(c.blizzardSnow) + ", \"blizzardWind\": " + num(c.blizzardWind) +
+       ", \"blizzardGust\": " + num(c.blizzardGust) + ", \"floodRain\": " + num(c.floodRain) +
+       ", \"floodCloud\": " + num(c.floodCloud) + " },\n";
   s += "  \"sunKeys\": [\n";
   for (size_t i = 0; i < c.sunKeys.size(); ++i) {
     const SunKey& k = c.sunKeys[i];
@@ -298,6 +302,12 @@ bool loadConfig(const std::string& text, Config& c, std::string& err) {
   const json::Value* proof = root.get("proof");
   readNum(proof, "dawnElevDeg", c.proofDawnElevDeg);
   readNum(proof, "duskElevDeg", c.proofDuskElevDeg);
+  const json::Value* simWeather = root.get("simWeather");
+  readNum(simWeather, "blizzardSnow", c.blizzardSnow);
+  readNum(simWeather, "blizzardWind", c.blizzardWind);
+  readNum(simWeather, "blizzardGust", c.blizzardGust);
+  readNum(simWeather, "floodRain", c.floodRain);
+  readNum(simWeather, "floodCloud", c.floodCloud);
 
   if (const json::Value* keys = root.get("sunKeys")) {
     if (keys->type != json::Value::Type::Array || keys->items.size() < 2) {

@@ -1,5 +1,5 @@
 {
-  "_doc": "Lighting and weather (Lighting studio, LGT). Generated from Libs/Lighting defaults by its_history_lighting_proto --dump-config; edit the C++ defaults or tune here and read it back (Unreal loads this file at startup). Hours are clock-face hours; one played day is one season. sunKeys: the light at each sun elevation (degrees), intensities are multipliers on the project's noon values, colours are sRGB hex. seasons: declination sets how high the sun climbs; weights pick each day's weather (clear, hazy, cloudy, overcast, fog, rain, storm, snow). weather: windowed types happen between a start and end hour (hours since dawn) and are 'around' outside it.",
+  "_doc": "Lighting and weather (Lighting studio, LGT). Generated from Libs/Lighting defaults by its_history_lighting_proto --dump-config; edit the C++ defaults or tune here and read it back (Unreal loads this file at startup). Hours are clock-face hours; one played day is one season. sunKeys: the light at each sun elevation (degrees), intensities are multipliers on the project's noon values, colours are sRGB hex. seasons: declination sets how high the sun climbs; weights pick each day's weather (clear, hazy, cloudy, overcast, fog, rain, storm, snow). weather: windowed types happen between a start and end hour (hours since dawn) and are 'around' outside it. simWeather: the sim's storms (a blizzard in winter) and floods, which replace the rolled weather all day.",
   "site": {
     "latitudeDeg": 42.4,
     "solarNoonClockHour": 12.5,
@@ -12,6 +12,7 @@
   "exposure": { "cloud": -0.8 },
   "nightLights": { "streetLightColor": "#FFB25E", "streetLightCandela": 320, "streetLightsElevDeg": 3, "streetLightsCloud": 0.85, "streetLightsCloudElevDeg": 12 },
   "proof": { "dawnElevDeg": 3, "duskElevDeg": -2 },
+  "simWeather": { "blizzardSnow": 1, "blizzardWind": 0.9, "blizzardGust": 0.1, "floodRain": 0.6, "floodCloud": 0.95 },
   "sunKeys": [
     { "elevDeg": -18, "sun": 0, "sunColor": "#FFFFFF", "sky": 0.08, "fogDensity": 0.018, "fogColor": "#0B1222", "exposureBias": -1.6, "night": 1 },
     { "elevDeg": -8, "sun": 0, "sunColor": "#FFFFFF", "sky": 0.14, "fogDensity": 0.019, "fogColor": "#1E2A44", "exposureBias": -1.5, "night": 1 },
