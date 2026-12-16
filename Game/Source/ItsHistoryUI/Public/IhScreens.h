@@ -24,6 +24,8 @@ class UIhRadialMenu;
 class UPanelWidget;
 class USlider;
 class UTextBlock;
+class UIHCinematicsSubsystem;
+struct FIHSkipFrame;
 class UVerticalBox;
 class UWidget;
 
@@ -490,12 +492,49 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UPanelWidget> BirthChoiceList;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> FateButton;
 
+	// --- Over the time-skip cinematic (UI-10) ------------------------------------------
+	// While UIHCinematicsSubsystem plays, the card and its veil step aside and only
+	// this overlay is drawn over the picture (Libs/UI SkipOverlay decides the words).
+	// The card comes back for the birth choice, and when no cinematic plays.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> CardPanel;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> CardVeil;
+	// "What happened" (ChangesText's box): hidden while a cinematic is still to roll.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> ChangesPanel;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> CinePanel;
+	// The counter's plate and the title's plate (hidden with their text).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> CineCounterPlate;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> CineTitlePlate;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CineCounterText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CinePopulationText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> CineHeadlineCard;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CineHeadlineYearText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CineHeadlineText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> CineTitleText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> SkipButton;
+	// Fires when the overlay switches on or off (a designer layout can animate it).
+	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnCinematicOverlay(bool bShown);
+
+public:
+	// The player asked to skip ahead: Cinematics jumps to the descent (or the epilogue).
+	UFUNCTION(BlueprintCallable, Category = "It's History") void SkipCinematic();
+
+protected:
+	virtual void NativeOnActivated() override;
+	virtual void NativeOnDeactivated() override;
+
 private:
 	void HandleContinue();
 	void HideBirthChoices();
+	UIHCinematicsSubsystem* GetCinematics() const;
+	void SetCinematicMode(bool bOn);
+	void ApplyCinematicFrame(const FIHSkipFrame& Frame);
 	FIhBar Progress;
 	TArray<TWeakObjectPtr<UIhButton>> ChoiceButtons;
 	bool bChoiceOpen = false;
+	FIhTimeSkipVM ShownSkip;
+	bool bCinematicMode = false;
+	bool bSawCinematic = false; // this skip had a cinematic: never fall back to the card after it ends
+	bool bCanSkip = false;
 };
 
 // --- Rebirth --------------------------------------------------------------------------------

@@ -413,6 +413,12 @@ private:
 	void PublishWheelTopicPage();
 	void AutoPauseForImportantEvent();
 	void HandleAccessibilityChanged();
+public:
+	// UIhTimeSkipScreen while Cinematics plays: hide the HUD and in-game panels, hold cards.
+	void SetCinematicCover(bool bCover);
+private:
+	// UI's Reduce motion setting, handed to the time-skip cinematic (UI-10).
+	void PushReduceMotionToCinematics();
 	FIhPalette CurrentPalette() const;
 	// Sim text as the UI may show it: the content filter, and no method in a
 	// death text about a past self who died by suicide. Every sim string the UE
@@ -522,6 +528,8 @@ private:
 	void SetMenuCover(bool bCover);
 	FTSTicker::FDelegateHandle MenuCoverTicker;
 	bool bMenuCover = false;
+	// The time-skip screen is showing Cinematics' sequence: covered like a menu (UI-10).
+	bool bCinematicCover = false;
 	// ih.ui.moments hold (shot runs): gameplay cards wait in the queue, HUD toasts stay hidden.
 	bool bMomentsHeld = false;
 	ESlateVisibility CoveredLayerVisibility[3] = { ESlateVisibility::Visible, ESlateVisibility::Visible, ESlateVisibility::Visible };
