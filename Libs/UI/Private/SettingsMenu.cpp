@@ -60,12 +60,12 @@ bool toggleValue(const AccessibilitySettings& s, SettingToggle t) {
 SettingHintVM toggleHint(SettingToggle t) {
   switch (t) {
     case SettingToggle::HighContrast: return settingsMenuHint("Darker panels and brighter text.", true);
-    case SettingToggle::ReduceMotion: return settingsMenuHint("Less camera and screen movement: the years between lives cut instead of sweeping.", false);
+    case SettingToggle::ReduceMotion: return settingsMenuHint("Notices appear without fading. The years between lives will cut instead of sweeping in a later build.", true);
     case SettingToggle::PlainNotebookFont: return settingsMenuHint("Your notebook is printed instead of handwritten.", true);
     case SettingToggle::Subtitles: return settingsMenuHint("Words for what people say and for important sounds.", false);
     case SettingToggle::HoldToToggle: return settingsMenuHint("Anything you hold down becomes a press to start and a press to stop.", false);
     case SettingToggle::Narration: return settingsMenuHint("Reads out the button or card you are on.", false);
-    case SettingToggle::AutoPause: return settingsMenuHint("Time stops for omens, deaths, echoes and achievements.", false);
+    case SettingToggle::AutoPause: return settingsMenuHint("Time stops for omens, deaths, echoes and achievements.", true);
     case SettingToggle::FlashingOff: return settingsMenuHint("No flashes or strobes: lightning, fireworks and camera flashes stay steady.", false);
     case SettingToggle::Count: break;
   }

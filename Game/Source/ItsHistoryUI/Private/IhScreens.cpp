@@ -1729,6 +1729,13 @@ void UIhSettingsScreen::PushToWidgets()
 	{
 		ResetBtn->SetDimmed(!EditStatus.resetEnabled);
 	}
+	// Apply / Reset just dimmed under keyboard or gamepad focus: move focus to Back.
+	const bool bApplyLost = ApplyButton && !EditStatus.applyEnabled && ApplyButton->HasAnyUserFocus();
+	const bool bResetLost = ResetButton && !EditStatus.resetEnabled && ResetButton->HasAnyUserFocus();
+	if ((bApplyLost || bResetLost) && CloseButton)
+	{
+		CloseButton->SetFocus();
+	}
 }
 
 void UIhSettingsScreen::StepTextScale(float Delta)

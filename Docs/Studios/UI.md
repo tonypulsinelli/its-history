@@ -732,9 +732,10 @@ Logic in `Libs/UI` `SettingsMenu.h` (tests `ui_settings_*`, `ui_newrun_*`).
   (`toggleHint`, `textScaleHint`, `uiScaleHint`, `paletteHint`). A setting
   that nothing in the game acts on yet is saved but says "Coming in a later
   build." (`SettingHintVM::live = false`, drawn at 75%). Today that is
-  Reduce motion (until UI-10 hands it to Cinematics), Subtitles,
-  Hold-to-toggle, Narration, Pause on important events and No flashing. When a
-  studio starts honouring one, flip its `live` flag in `SettingsMenu.cpp`.
+  Subtitles, Hold-to-toggle, Narration and No flashing. Reduce motion is live
+  (HUD notices skip the fade) and says the time-skip cut comes later (UI-10
+  hands it to Cinematics). When a studio starts honouring one, flip its
+  `live` flag and wording in `SettingsMenu.cpp`.
 - **Apply is dimmed until something changes**; the footer says "2 changes not
   applied yet." Back (button, Esc or gamepad B) with unapplied edits stays
   once and says "Press Back again to leave without applying."; the second Back
@@ -750,5 +751,6 @@ Logic in `Libs/UI` `SettingsMenu.h` (tests `ui_settings_*`, `ui_newrun_*`).
   variables `ih.access.ReduceMotion`, `ih.access.FlashingOff`,
   `ih.access.Subtitles`, `ih.access.HighContrast`, `ih.access.AutoPause`. Read
   with `IConsoleManager::Get().FindConsoleVariable(TEXT("ih.access.FlashingOff"))`
-  (null if the UI module isn't loaded: use the default). Only Settings writes
-  them.
+  (null if the UI module isn't loaded: use the default). Only the UI writes
+  them (subsystem start-up and Settings > Apply). A value typed in the console
+  outranks SetByCode, so later Applies are ignored for that variable until restart.

@@ -27,7 +27,8 @@ void UIhAccessibilitySettings::SetSettings(const FIhAccessibility& NewSettings)
 // module can honour them without depending on ItsHistoryUI:
 //   IConsoleManager::Get().FindConsoleVariable(TEXT("ih.access.ReduceMotion"))
 // (null when the UI module isn't loaded: use the default then). Read-only by
-// intent: Settings > Apply is the only writer (ECVF_SetByCode).
+// intent: only Apply() writes them (UI subsystem start-up and Settings > Apply,
+// ECVF_SetByCode). A console-typed value outranks SetByCode until restart.
 namespace IhAccessCVars
 {
 	static TAutoConsoleVariable<bool> ReduceMotion(TEXT("ih.access.ReduceMotion"), false,

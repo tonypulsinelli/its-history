@@ -16,10 +16,14 @@ TEST_CASE(ui_settings_every_row_has_a_distinct_honest_hint) {
     // A setting nothing acts on yet says so.
     const bool saysLater = h.hint.find("Coming in a later build.") != std::string::npos;
     CHECK(saysLater == !h.live);
+    if (!h.live) CHECK(h.hint.find("in a later build") != std::string::npos);
   }
   CHECK(hints.size() == size_t(SettingToggle::Count));
   CHECK(toggleHint(SettingToggle::HighContrast).live);
   CHECK(toggleHint(SettingToggle::PlainNotebookFont).live);
+  CHECK(toggleHint(SettingToggle::AutoPause).live);   // UIhUISubsystem::AutoPauseForImportantEvent
+  CHECK(toggleHint(SettingToggle::ReduceMotion).live); // HUD toasts skip the fade
+  CHECK(!toggleHint(SettingToggle::FlashingOff).live);
   CHECK(!toggleHint(SettingToggle::Narration).live);
   for (const std::string& s : settingsMenuStrings()) {
     CHECK_MSG(!containsIntimateWording(s), s);
