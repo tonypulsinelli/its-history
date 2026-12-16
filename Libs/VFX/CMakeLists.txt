@@ -43,4 +43,4 @@ add_test(NAME vfx_tool_year COMMAND its_history_vfx_tool --year)
 # Cross-compiler determinism: GCC, Clang and MSVC must print this exact value.
 # If a deliberate change moves it, update it here and say so in the PR.
 add_test(NAME vfx_golden COMMAND its_history_vfx_tool --golden)
-set_tests_properties(vfx_golden PROPERTIES PASS_REGULAR_EXPRESSION "VFX golden e98f782c8a90d124")
+set_tests_properties(vfx_golden PROPERTIES PASS_REGULAR_EXPRESSION "VFX golden 39e768278e9a6f98")

@@ -167,7 +167,7 @@ struct TimeSkipDef {
 struct FallsDef {
   // Per part: spray, mist, foam.
   int maxPuffs[3] = {160, 48, 64};       // at Epic and level 1
-  double lifeSec[3] = {1.6, 9.0, 6.0};
+  double lifeSec[3] = {0.75, 9.0, 6.0};    // spray lands in ~0.4-0.8 s
   double startScale[3] = {0.25, 1.6, 0.6};
   double endScale[3] = {0.9, 6.5, 2.2};
   double alpha[3] = {0.55, 0.22, 0.7};
