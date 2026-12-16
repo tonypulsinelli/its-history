@@ -213,6 +213,19 @@ Every number is in `Sim/Public/ItsHistory/Config.h` and in
 only the keys you change, unknown keys are errors, and `//` comments are
 allowed. An engine passes the same JSON to `applyConfigJson`.
 
+### House addresses from the town plan
+
+`applyTownLots(lotsJson, cfg, error)` reads Town's `Data/Town/lots.json` into
+`town.houseAddresses` (founding houses, in file order) and
+`town.newHouseAddresses` (houses the town builds as it grows), and sets
+`town.houses` and `town.maxHouses` to match. It refuses a file whose sim lots
+name a workplace or civic building the sim doesn't have, a house without a
+`simPhase` of `founding` or `growth`, a repeated address, or fewer founding
+houses than founding households. Call it before the town is generated; the
+runner's `--town-lots Data/Town/lots.json` does. Without it (or past the end
+of the list) the built-in names are used, and they are the same addresses, so
+`State hash` is the same either way. A test keeps the real file loadable.
+
 ## Narrative content (Data/Narrative)
 
 `Simulation::loadNarrative(NarrativeSources, error)` takes the text of

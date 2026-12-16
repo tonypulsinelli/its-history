@@ -305,7 +305,10 @@ void generateTown(World& w) {
   static const char* streets[] = {"Elm Street", "Mill Road", "Church Lane", "River Street", "Oak Avenue", "Main Street"};
   // (house names only; the town itself is always the same town)
   for (int i = 0; i < tc.houses; ++i)
-    addBuilding(BuildingKind::House, std::to_string(2 + 2 * (i / 6)) + " " + streets[i % 6], -1);
+    addBuilding(BuildingKind::House,
+                size_t(i) < tc.houseAddresses.size() ? tc.houseAddresses[size_t(i)]
+                                                     : std::to_string(2 + 2 * (i / 6)) + " " + streets[i % 6],
+                -1);
 
   std::vector<std::string> familyNames = w.cfg.names.family;
   for (int h = 0; h < tc.initialHouseholds; ++h) {

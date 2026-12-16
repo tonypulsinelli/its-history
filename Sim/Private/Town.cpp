@@ -421,7 +421,10 @@ static BuildingId buildOrRebuildHouse(World& w) {
   Building b;
   b.id = BuildingId(w.buildings.size());
   b.kind = BuildingKind::House;
-  b.name = std::to_string(2 + 2 * houses) + " New Road";
+  // The town plan's next growth lot, in order; past its end, more of New Road.
+  const int grown = houses - w.cfg.town.houses;
+  const auto& plan = w.cfg.town.newHouseAddresses;
+  b.name = grown >= 0 && size_t(grown) < plan.size() ? plan[size_t(grown)] : std::to_string(2 + 2 * houses) + " New Road";
   b.condition = 95;
   b.builtOn = w.today;
   w.buildings.push_back(b);
