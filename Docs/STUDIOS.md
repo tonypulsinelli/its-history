@@ -15,9 +15,14 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **Slice** — UE5 vertical slice and integration | `Game/` (the `.uproject`, `Game/Config/`, `Game/Source/ItsHistory/`, `Game/Content/ItsHistory/Core/`, maps), `Game/Source/ItsHistorySim/` (UE wrapper, shared with Sim) | everything |
 | **World art** | `Game/Content/ItsHistory/World/`, `SourceArt/World/`, `Data/World/` | `Data/`, UI tokens |
 | **Characters** | `Game/Content/ItsHistory/Characters/`, `SourceArt/Characters/`, `Libs/Characters/`, `Data/Characters/` | `Sim/Public/`, `Data/` |
-| **UI** | `Game/Content/ItsHistory/UI/`, `Game/Source/ItsHistoryUI/`, `SourceArt/UI/` | `Sim/Public/`, `Data/` |
+| **UI** | `Game/Content/ItsHistory/UI/`, `Game/Source/ItsHistoryUI/`, `SourceArt/UI/`, `Libs/UI/` | `Sim/Public/`, `Data/` |
 | **Narrative / content** | `Data/Narrative/` (JSON the sim and UE both read), `Game/Content/ItsHistory/Narrative/` | `Sim/Public/` |
 | **Audio** | `Game/Content/ItsHistory/Audio/`, `SourceArt/Audio/`, `Libs/Audio/`, `Data/Audio/` | `Sim/Public/`, `Data/` |
+| **NPC life** — townsfolk routines, navigation, crowds | `Game/Content/ItsHistory/NPC/`, `Game/Source/ItsHistoryNPC/`, `SourceArt/NPC/`, `Libs/NPC/`, `Data/NPC/` | `Sim/Public/`, `Data/` |
+| **Level design** — Marrow Falls town plan, PCG town generator, landmarks | `Game/Content/ItsHistory/Levels/` (town sub-levels, PCG graphs), `SourceArt/Levels/`, `Libs/Levels/`, `Data/Levels/` (town plan) | `Data/World/`, World art's kit |
+| **Animation** — shippable free animations, MetaHuman retargets incl. child bands, locomotion | `Game/Content/ItsHistory/Animation/`, `SourceArt/Animation/`, `Data/Animation/` | Characters' bodies and skeletons |
+| **Gameplay** — controls, needs, school and jobs, life pacing, Signs gameplay | `Game/Content/ItsHistory/Gameplay/`, `Game/Source/ItsHistoryGameplay/`, `SourceArt/Gameplay/`, `Libs/Gameplay/`, `Data/Gameplay/` | `Sim/Public/`, `Data/` |
+| **QA and playtest** | `QA/` (headless playtests, perf budgets, bug reports), `Game/Source/ItsHistoryTests/` (Unreal automation), `Game/Content/ItsHistory/QA/` | everything |
 | **Ops** — production | `.github/`, `.gitattributes`, `Docs/STUDIOS.md`, `Docs/ROADMAP.md` | everything |
 
 Each studio may also write its own page at `Docs/Studios/<studio>.md`.
@@ -50,6 +55,27 @@ each new entry in the PR; everything else in `Game/` stays Slice's.
 through a sub-level they own (`Game/Content/ItsHistory/<Studio>/Levels/`) or
 by asking Slice on the board. Two studios never edit the same `.umap`.
 
+**Where the new studios meet the old ones.**
+- *Level design and Slice:* Wren Street (SLC-04) is Slice's until the
+  vertical slice ships. Level design plans the whole town around it, puts
+  Wren Street in the town plan as a fixed block, and builds every other
+  district as its own sub-level. Slice keeps the persistent map, game mode
+  and streaming setup.
+- *Level design and World art:* World art makes the kit (meshes, materials,
+  wear); Level design places it. Level design never edits kit assets.
+- *Animation and Characters:* Characters owns bodies, skeletons and the five
+  body bands; Animation owns retargets, animation blueprints and clips.
+- *Gameplay, Sim, UI and Slice:* anything that changes a life's outcome
+  (needs that kill, school and job results, Signs) is decided by the sim or
+  goes through `PlayerApi`, so replays stay deterministic. Gameplay owns input,
+  the player's moment-to-moment loop and pacing; UI owns every widget, Gameplay
+  only publishes the values; Slice keeps the game mode and player controller,
+  and Gameplay plugs in through components in its own module.
+- *NPC life and Sim:* the sim decides who lives, works, marries and dies;
+  NPC life decides where people walk and what they do in the moment.
+- *QA:* reads everything, files bug cards for the owning studio, and never
+  fixes another studio's code. Its PC jobs are batched (see "PC jobs" below).
+
 ## Contracts (where studios meet)
 
 A *contract* is anything one studio builds and another reads. Changing one
@@ -66,6 +92,10 @@ section filled in.
 | Life colour grades, set per life by the years since the last life (one blended era, no calendar: the game counts "Year N") | World | Slice, UI |
 | `Libs/Characters/Public/ItsHistoryCharacters/MetaHuman.h`, `Lineage.h` | Characters | Slice |
 | Person seed (`Person::seed`) for genetics | Sim | Characters |
+| Town plan `Data/Levels/` (lots, streets, landmark ids) | Level design | Sim, NPC life, World, Slice |
+| Daily routine / schedule data `Data/NPC/` | NPC life | Gameplay, Audio |
+| Needs and pacing values `Data/Gameplay/` | Gameplay | Sim, UI |
+| Animation set per body band (clip names and tags) | Animation | Characters, NPC life, Gameplay |
 | Creator credit, exactly "Apoth/TP" | Ops | everyone (title screen, credits, README, store text) |
 
 ## Branches and pull requests
@@ -107,6 +137,18 @@ section filled in.
 - **PC jobs queue through the Slice thread.** Studios never start a build,
   shot or script run on the PC themselves; they ask Slice, which runs one
   job at a time so builds don't collide.
+- **PC queue order** (Slice runs the highest first):
+  1. A broken `main` build on the PC.
+  2. Proof for a PR that is otherwise ready to merge (CI green, Checker
+     passed), smallest first.
+  3. The current milestone's critical path (M0, then M1 slice cards).
+  4. Everything else: look-dev shots, experiments.
+  5. QA's nightly batch (automation tests, perf run, playtest capture),
+     run once a day while Tony is away from the PC.
+- **Before asking for a PC job:** CI is green and everything that can run
+  in the cloud (sim, `Libs/`, headless playtests) already passed. Batch
+  shots into one views file rather than several jobs. One queued job per
+  studio at a time.
 
 ## Gates (priced by how hard they are to undo)
 
