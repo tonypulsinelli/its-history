@@ -313,6 +313,26 @@ struct RebirthChoiceConfig {
   };
 };
 
+// The life-event director (only runs once life_events.json is loaded).
+struct NarrativeConfig {
+  double eventChancePerWeek = 0.012;       // per townsperson: about one moment in 1.6 years
+  double playerEventChancePerWeek = 0.08;  // the player's life is the one we watch
+  double npcRiskAversion = 1.0;            // NPCs avoid risky choices by conscientiousness x this
+};
+
+// Family resemblance and past-life recognition (only with World::likeness set).
+struct LikenessConfig {
+  double birthRemarkChance = 0.35;       // a newborn gets looked over for an ancestor's face
+  int ancestorGenerations = 3;           // grandparents (2) up to great-grandparents (3)
+  int minSharedFeatures = 2;             // a newborn: fewer shared features goes unremarked
+  int recognitionMinFeatures = 1;        // a past self's face: one feature is enough to haunt someone
+  double recognitionChancePerYear = 0.2; // per person who remembers a past self you resemble
+  double recognitionMinMemory = 0.3;     // their memory of that past self must be this vivid
+  double recognitionMinFamiliarity = 0.1; // and they must know your current self this well
+  double recognitionMinAge = 12.0;       // faces settle: nobody says it of a toddler
+  double recognitionUncanny = 0.12;      // added to your uncanny each time
+};
+
 struct SimConfig {
   TownConfig town;
   PopulationConfig population;
@@ -330,6 +350,8 @@ struct SimConfig {
   HealthConfig health;
   PacingConfig pacing;
   RebirthChoiceConfig rebirthChoice;
+  NarrativeConfig narrative;
+  LikenessConfig likeness;
 };
 
 // Applies overrides from a JSON document to cfg. Keys mirror the struct

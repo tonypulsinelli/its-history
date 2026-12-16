@@ -1,5 +1,6 @@
 // The town: households, housing, jobs, school, buildings and migration.
 #include "Systems.h"
+#include "NarrativeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -91,8 +92,10 @@ void moveHousehold(World& w, HouseholdId hhId, BuildingId house) {
   if (names.empty() && !hh.members.empty()) names = w.nameOf(hh.members[0]);
   const FactId f = w.addFact(FactKind::MovedIn, 0.3, names + " moved into " + b.name, hh.members);
   w.witness(f);
-  w.addRecord(RecordKind::Deed, hh.members.empty() ? kNone : hh.members[0], kNone, w.townHall,
-              "Deed: " + b.name + " to " + names + ", " + w.yearLabel() + ".", {f});
+  const PersonId head = hh.members.empty() ? kNone : hh.members[0];
+  std::string record;
+  if (!narrDeed(w, house, head, record)) record = "Deed: " + b.name + " to " + names + ", " + w.yearLabel() + ".";
+  w.addRecord(RecordKind::Deed, head, kNone, w.townHall, record, {f});
 }
 
 void rehomeOrphans(World& w, HouseholdId hhId) {

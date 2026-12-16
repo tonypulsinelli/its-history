@@ -1,6 +1,7 @@
 // Legacy: what survives a person. Memories in other minds, stories passed to
 // children (fading and warping), records, headstones and estates.
 #include "Systems.h"
+#include "NarrativeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -88,8 +89,9 @@ void onDeathLegacy(World& w, PersonId deadId) {
   const std::string text = dead.fullName() + " died " + how + " at " + std::to_string(age);
   const FactId f = w.addFact(FactKind::Death, std::min(1.0, 0.35 + 0.08 * mourners), text, {deadId});
   w.witness(f, kin);
-  w.addRecord(RecordKind::DeathRecord, deadId, kNone, w.townHall, "Death: " + text + ", " + w.yearLabel() + ".",
-              {f});
+  std::string record;
+  if (!narrDeathRecord(w, deadId, record)) record = "Death: " + text + ", " + w.yearLabel() + ".";
+  w.addRecord(RecordKind::DeathRecord, deadId, kNone, w.townHall, record, {f});
 
   // Headstone: only on some paths. Someone has to pay for it and care.
   const double wealth = dead.household != kNone ? w.household(dead.household).wealth : 0.0;
@@ -99,10 +101,13 @@ void onDeathLegacy(World& w, PersonId deadId) {
   if (kin.empty() && mourners == 0 && wealth < 150) chance = 0; // alone and broke
   if (stageOf(w, w.building(w.cemetery)) >= BuildingStage::Ruin) chance *= 0.3;
   if (w.rng.chance(chance)) {
-    std::string stone = "HERE LIES " + dead.fullName() + "\n" + w.yearLabel(dead.birthDay) + " - " +
-                        w.yearLabel();
-    const std::string epitaph = epitaphFor(w, dead, rep);
-    if (!epitaph.empty()) stone += "\n" + epitaph;
+    std::string stone;
+    if (!narrHeadstone(w, deadId, rep, mourners, !kin.empty(), stone)) {
+      stone = "HERE LIES " + w.person(deadId).fullName() + "\n" + w.yearLabel(w.person(deadId).birthDay) + " - " +
+              w.yearLabel();
+      const std::string epitaph = epitaphFor(w, w.person(deadId), rep);
+      if (!epitaph.empty()) stone += "\n" + epitaph;
+    }
     const RecordId r = w.addRecord(RecordKind::Headstone, deadId, kNone, w.cemetery, stone, {f});
     if (rep < lc.hatedThreshold && w.rng.chance(lc.defaceChanceIfHated)) {
       w.record(r).defaced = true;
@@ -236,8 +241,11 @@ static void printNewspaper(World& w, Day yearStart) {
                    [&](FactId a, FactId b) { return w.fact(a).significance > w.fact(b).significance; });
   if (int(items.size()) > w.cfg.legacy.maxNewspaperItemsPerYear) items.resize(size_t(w.cfg.legacy.maxNewspaperItemsPerYear));
   if (items.empty()) return;
-  std::string text = "THE TOWN COURIER, " + w.yearLabel(w.today - kDaysPerYear) + " in review:";
-  for (FactId f : items) text += "\n- " + w.fact(f).text;
+  std::string text;
+  if (!narrNewspaper(w, items, w.today - kDaysPerYear, text)) {
+    text = "THE TOWN COURIER, " + w.yearLabel(w.today - kDaysPerYear) + " in review:";
+    for (FactId f : items) text += "\n- " + w.fact(f).text;
+  }
   w.addRecord(RecordKind::Newspaper, kNone, kNone, w.townHall, text, items);
 }
 

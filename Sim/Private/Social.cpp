@@ -1,5 +1,6 @@
 // Social life: who meets whom, opinions, gossip, courtship, bonds, children.
 #include "Systems.h"
+#include "NarrativeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -377,9 +378,11 @@ void yearlySocial(World& w) {
       a.married = b.married = true;
       const FactId f = w.addFact(FactKind::Wedding, 0.6, w.nameOf(id) + " married " + w.nameOf(b.id), {id, b.id});
       w.witness(f);
-      w.addRecord(RecordKind::MarriageRecord, id, kNone, w.townHall,
-                  "Marriage of " + w.nameOf(id) + " and " + w.nameOf(b.id) + ", " + w.yearLabel() + ".",
-                  {f});
+      const PersonId bId = b.id;
+      std::string record;
+      if (!narrMarriageRecord(w, id, bId, record))
+        record = "Marriage of " + w.nameOf(id) + " and " + w.nameOf(bId) + ", " + w.yearLabel() + ".";
+      w.addRecord(RecordKind::MarriageRecord, id, kNone, w.townHall, record, {f});
       w.thisYear.weddings++;
       w.stats.weddings++;
     }
