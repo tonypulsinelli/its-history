@@ -2,7 +2,8 @@
 // readable town history, so the simulation can be judged without graphics.
 //
 //   its_history_runner [--seed N] [--lives N] [--policy family|saboteur|ownfather|mixed]
-//                      [--config overrides.json] [--dump-config] [--verbose]
+//                      [--config overrides.json] [--town-lots Data/Town/lots.json]
+//                      [--dump-config] [--verbose]
 #include "ItsHistory/Simulation.h"
 #include "CharacterLikeness.h"
 #include "Policies.h"
@@ -26,6 +27,7 @@ struct Options {
   int lives = 4;
   std::string policy = "mixed";
   std::string configPath;
+  std::string lotsPath; // Data/Town/lots.json: house addresses from the town plan
   bool dumpConfig = false;
   bool verbose = false;
   std::string narrativeDir; // Data/Narrative: load the text banks and life events
@@ -46,6 +48,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
     else if (a == "--lives" && next(v)) o.lives = std::atoi(v.c_str());
     else if (a == "--policy" && next(v)) o.policy = v;
     else if (a == "--config" && next(v)) o.configPath = v;
+    else if (a == "--town-lots" && next(v)) o.lotsPath = v;
     else if (a == "--dump-config") o.dumpConfig = true;
     else if (a == "--verbose") o.verbose = true;
     else if (a == "--narrative" && next(v)) o.narrativeDir = v;
@@ -267,6 +270,20 @@ int main(int argc, char** argv) {
     std::string err;
     if (!applyConfigJson(ss.str(), cfg, err)) {
       std::fprintf(stderr, "config error: %s\n", err.c_str());
+      return 2;
+    }
+  }
+  if (!opt.lotsPath.empty()) {
+    std::ifstream in(opt.lotsPath);
+    if (!in) {
+      std::fprintf(stderr, "cannot open %s\n", opt.lotsPath.c_str());
+      return 2;
+    }
+    std::stringstream ss;
+    ss << in.rdbuf();
+    std::string err;
+    if (!applyTownLots(ss.str(), cfg, err)) {
+      std::fprintf(stderr, "town lots error: %s\n", err.c_str());
       return 2;
     }
   }

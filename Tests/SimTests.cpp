@@ -1323,6 +1323,68 @@ TEST_CASE(nan_inputs_to_the_levers_count_as_neutral) {
   CHECK(!api.takeRisk("Nothing", nan));
 }
 
+TEST_CASE(town_lots_name_the_houses) {
+  std::string lots = R"({"schema": "its-history/town/lots@1", "lots": [
+    {"address": "Town Hall", "kind": "TownHall", "sim": true},
+    {"address": "Lumber Mill", "kind": "Workplace", "sim": true},
+    {"address": "9 Nowhere", "kind": "House", "sim": false})";
+  for (int i = 0; i < 34; ++i)
+    lots += ",{\"address\": \"" + std::to_string(i + 1) + " Plan Street\", \"kind\": \"House\", \"sim\": true, \"simPhase\": \"founding\"}";
+  lots += R"(,{"address": "1 Growth Way", "kind": "House", "sim": true, "simPhase": "growth"}]})";
+  SimConfig cfg;
+  std::string err;
+  CHECK(applyTownLots(lots, cfg, err));
+  CHECK(cfg.town.houses == 34);
+  CHECK(cfg.town.maxHouses == 35);
+  Fixture f(5, cfg);
+  int named = 0;
+  for (const auto& b : f.w().buildings) named += b.name.find("Plan Street") != std::string::npos;
+  CHECK(named == 34);
+  CHECK(f.w().buildings[3].kind == BuildingKind::Workplace);
+  // Workplaces must be ones the sim has; a typo is an error, not a silent new building.
+  SimConfig bad;
+  std::string broken = lots;
+  broken.replace(broken.find("Lumber Mill"), 11, "Lumbr Mill");
+  CHECK(!applyTownLots(broken, bad, err));
+  CHECK(err.find("Lumbr Mill") != std::string::npos);
+  CHECK(bad.town.houseAddresses.empty()); // nothing applied on error
+}
+
+TEST_CASE(the_real_town_plan_fits_the_sim) {
+  std::ifstream in(std::string(IH_SOURCE_DIR) + "/Data/Town/lots.json");
+  CHECK(bool(in));
+  std::stringstream ss;
+  ss << in.rdbuf();
+  SimConfig cfg;
+  std::string err;
+  CHECK(applyTownLots(ss.str(), cfg, err));
+  CHECK(err.empty());
+  CHECK(cfg.town.houses == 46 && cfg.town.maxHouses == 120);
+}
+
+TEST_CASE(town_lots_never_give_two_buildings_one_name) {
+  std::string lots = R"({"schema": "its-history/town/lots@1", "lots": [
+    {"address": "Lumber Mill", "kind": "Workplace", "sim": true})";
+  for (int i = 0; i < 34; ++i)
+    lots += ",{\"address\": \"" + std::to_string(i + 1) + " Plan Street\", \"kind\": \"House\", \"sim\": true, \"simPhase\": \"founding\"}";
+  SimConfig cfg;
+  std::string err;
+  CHECK(!applyTownLots(lots + R"(,{"address": "Lumber Mill", "kind": "House", "sim": true, "simPhase": "founding"}]})", cfg, err));
+  CHECK(!applyTownLots(lots + R"(,{"address": "x", "kind": "House", "sim": "true", "simPhase": "founding"}]})", cfg, err));
+  CHECK(!applyTownLots(lots + R"(,{"address": "  ", "kind": "House", "sim": true, "simPhase": "founding"}]})", cfg, err));
+  // A hand-edited config with a short list: the built-in names fill in without repeating it.
+  SimConfig shortList;
+  shortList.town.houseAddresses = {"6 Mill Road", "2 Elm Street"};
+  shortList.town.newHouseAddresses = {"96 New Road"};
+  Fixture f(5, shortList);
+  for (int y = 0; y < 60; ++y)
+    for (int d = 0; d < kDaysPerYear; ++d) f.sim.stepDay();
+  std::vector<std::string> names;
+  for (const auto& b : f.w().buildings) names.push_back(b.name);
+  std::sort(names.begin(), names.end());
+  CHECK(std::adjacent_find(names.begin(), names.end()) == names.end());
+}
+
 // ---- Achievement grant rules (narrative's A) and per-life counters (B) -------
 
 namespace {

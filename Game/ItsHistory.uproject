@@ -25,6 +25,15 @@
 			]
 		},
 		{
+			"Name": "ItsHistoryTown",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject"
+			]
+		},
+		{
 			"Name": "ItsHistory",
 			"Type": "Runtime",
 			"LoadingPhase": "Default",

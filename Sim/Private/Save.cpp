@@ -16,7 +16,8 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 3; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters
+constexpr uint32_t kVersion = 4; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+                                  // 4: town house addresses in the config (SIM-14)
 } // namespace
 
 struct Access {

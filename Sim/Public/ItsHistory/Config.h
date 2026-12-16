@@ -58,6 +58,11 @@ struct TownConfig {
   int initialHouseholds = 34;
   int houses = 46;
   int maxHouses = 120;
+  // House addresses from the town plan (Data/Town/lots.json, via applyTownLots):
+  // founding houses in order, then houses the town builds as it grows.
+  // Empty, or run out: the built-in names ("2 Elm Street", "94 New Road").
+  std::vector<std::string> houseAddresses;
+  std::vector<std::string> newHouseAddresses;
   std::vector<WorkplaceDef> workplaces{
       {"Hollow Creek Farms", 20, 0.85, 0.0, 0},
       {"Lumber Mill", 12, 1.0, 0.1, 25},
@@ -394,6 +399,13 @@ struct SimConfig {
 IH_API double realSecondsPerSimDay(const SimConfig& cfg, const std::string& preset);
 
 IH_API bool applyConfigJson(const std::string& json, SimConfig& cfg, std::string& error);
+
+// Reads Town's Data/Town/lots.json (schema its-history/town/lots@...) into
+// cfg.town: house addresses for founding ("simPhase": "founding") and growth
+// ("growth") lots, houses = founding count, maxHouses = founding + growth.
+// Also checks that every sim lot for a civic building or workplace names one the
+// sim has. Call before the town is generated. Returns false on any error.
+IH_API bool applyTownLots(const std::string& lotsJson, SimConfig& cfg, std::string& error);
 
 // Serializes the full config (all defaults) to JSON, for designers to edit.
 IH_API std::string configToJson(const SimConfig& cfg);

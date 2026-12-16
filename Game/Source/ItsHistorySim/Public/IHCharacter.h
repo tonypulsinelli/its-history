@@ -11,6 +11,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "IHTypes.h"
+#include "IHWhereabouts.h"
 #include "IHCharacter.generated.h"
 
 class UStaticMeshComponent;
@@ -75,6 +76,19 @@ public:
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "ItsHistory")
 	void OnPersonViewChanged(const FIHPersonView& View, bool bStageChanged);
+
+	// What they're doing (NPC life's planner): animation and face ids from the
+	// Characters studio's list. The anim BP reads these; NAME_None = default locomotion.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory")
+	void SetActivity(FName InAnimId, FName InFaceAnimId);
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FName ActivityAnim;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FName ActivityFace;
+
+	// The player came near and this NPC reacts (from FIHWhereaboutsHooks::ReactionProvider).
+	// The default turns to look at the player for LookSeconds.
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "ItsHistory")
+	void ReactToPlayer(const FIHReaction& Reaction, const FVector& PlayerLocation);
 
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory")
 	FIHOnArrived OnArrived;

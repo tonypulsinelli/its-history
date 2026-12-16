@@ -27,8 +27,11 @@ struct DareCheck {
   bool callsSim = false;       // true: run PlayerApi::takeRisk(label)
 };
 
-// simDeadlyChance = SimConfig::health.playerRiskDeathChance.
-// simHasDangerParam = the sim offers takeRisk(what, danger) (not yet).
+// simDeadlyChance = the sim's own chance for the risk, from
+// PlayerApi::riskDeathChance(danger) = health.deathChanceAtFullDanger x danger^3
+// (the plain takeRisk uses danger health.plainRiskDanger). The sim then refuses
+// another risk for health.riskCooldownDays (91).
+// simHasDangerParam = the sim offers takeRisk(what, danger) (SIM-10).
 DareCheck checkDare(const GameplayConfig& cfg, const DareDef& d, double ageYears, int daresToday,
                     double simDeadlyChance, bool simHasDangerParam);
 
