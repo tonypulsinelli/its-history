@@ -230,7 +230,8 @@ class Landmarks:
         for run_posts in self.railing_runs:
             self.railing(m, run_posts)
         px = posts[0][0]
-        carving = max(posts, key=lambda q: -abs(q[1] - (crest + cave + 4.0)))
+        built = [q for r in self.railing_runs for q in r]
+        carving = max(built, key=lambda q: -abs(q[1] - (crest + cave + 4.0)))  # on a built rail
         viewer = (carving[0] + 1.5, carving[1] + 1.0)
         to_falls = bearing(carving, (cx, crest))
         self.falls_anchors(m, f, cx, crest, cave, hw, up, pool, bed, lip_y, foot_y, ledge_x0, x_e, ledge_y0,

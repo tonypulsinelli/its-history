@@ -154,6 +154,11 @@ class LandmarkTests(unittest.TestCase):
             for a, b in zip(run, run[1:]):
                 self.assertLessEqual(abs(self.t.height(a) - self.t.height(b)), 0.3, (a, b))
 
+    def test_carving_is_on_a_built_rail(self):
+        c = self.doc["landmarks"]["the_falls"]["anchors"]["railing_carving"]["location"]
+        built = [q for r in self.b.railing_runs for q in r]
+        self.assertTrue(any(abs(q[0] - c[0] / CM) < 0.01 and abs(q[1] - c[1] / CM) < 0.01 for q in built))
+
     def test_railing_stands_on_the_rim(self):
         for p in self.b.railing_posts:
             self.assertGreater(self.t.height(p), self.t.ground(p) - 0.31, p)

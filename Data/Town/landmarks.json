@@ -45,20 +45,20 @@
     },
     "railing_carving": {
      "location": [
-      -24100.0,
-      34328.6,
-      473.5
+      -24150.0,
+      34738.1,
+      476.3
      ],
-     "yaw": -166.3,
+     "yaw": -159.7,
      "note": "TWENTY-SIX FEET. TWENTY-SIX YEARS. ASK MARROW. (graffiti hint, marrows_bet)"
     },
     "coin_viewer": {
      "location": [
-      -23950.0,
-      34428.6,
-      394.3
+      -24000.0,
+      34838.1,
+      408.4
      ],
-     "yaw": -166.3
+     "yaw": -159.7
     },
     "curtain_top": {
      "location": [
@@ -91,13 +91,13 @@
     "_doc": "Box (cm, axis-aligned) where the sim's place the_falls applies: takeRisk place, death place, the dare and its witness.",
     "centre": [
      -26695.0,
-     33150.0,
-     -183.2
+     33169.1,
+     -181.9
     ],
     "size": [
      7410.0,
-     4100.0,
-     2113.5
+     4138.1,
+     2116.3
     ],
     "yaw": 0.0
    },
