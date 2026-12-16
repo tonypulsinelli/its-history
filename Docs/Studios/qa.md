@@ -71,9 +71,37 @@ Bug cards follow `Tools/QA/bug-template.md`.
 | QA-16 | S3 | Design (Tony/Apoth) + Sim | **Came Up Laughing is near-certain on demand:** a player who goes over the Falls on a friend's dare at full danger every season earns it in 16/16 runs and loops on 100 of 128 lives (25% death per try, every 91 days, and any Falls death with a living darer counts). | policy `darer` | Decide if that is the intended difficulty (e.g. require a once-a-life dare, or lower full-danger odds at the Falls) |
 | QA-17 | S3 | Sim | **Your Own Heir is very rare** for a player trying for it: 1 of 80 heir-policy lives (1/16 runs). The child must be the first born in the house after the death, and the family often moves or the house passes on. | policy `heir` | Check the window and who stays in the house; Narrative's intent decides the target rate |
 | QA-18 | S3 | Narrative + Sim | 3 life events marked `implemented` never fired for a player in 1,333 lives: `pl_dead_letter`, `pl_wrong_story`, `adult_main_street_dark`. 18 of 53 `partial` events never fired either (list in the report). | report § Life events | Check their conditions against the sim; QA reruns after |
-| QA-19 | S4 | Narrative | 18 of 55 designed achievements were never earned (was 42): Your Own Grandchild, Haunting, The Same Name, Return to Sender, Family Resemblance, Boom Town, Allegedly, Unmarked, Setting the Record Straight, Long Table, Some Things Never Change, Water Under the Bridge, Cupid Unlicensed, Superstitious, Wrong Door, Family Tradition, Full Circle, Nana Bell Knew. Several have no grant rule yet (`grant: null`). | report § Achievement reachability | Grant rules, or QA policies that chase them (QA will add grandchild and matchmaker players) |
+| QA-19 | S4 | Narrative | 18 of 55 designed achievements were never earned (was 42): Your Own Grandchild, Haunting, The Same Name, Return to Sender, Family Resemblance, Boom Town, Allegedly, Unmarked, Setting the Record Straight, Long Table, Some Things Never Change, Water Under the Bridge, Cupid Unlicensed, Superstitious, Wrong Door, Family Tradition, Full Circle, Nana Bell Knew. Several have no grant rule yet (`grant: null`). | report § Achievement reachability | Grant rules, or QA policies that chase them (QA will add grandchild player (added; see chasers below)) |
+| QA-20 | S4 | Sim | **Long Table can't be earned:** a player who always wants children peaked at 5 in 91 lives (16 runs). | `qa_playtest --no-probes --seeds 1-16 --policies bigfamily --lives 8 --max-years 500` | Check fertility window and birth spacing against a 6-child target, or lower the bar |
+| QA-21 | S4 | Sim | **Unmarked never earned** by a hermit (no bonds, no children, lives to 100+): 0/16 runs, 85 lives. Either a stone still goes up or a living person keeps a memory. | `--policies hermit` as above | Log which condition fails at death; consider letting faded memories of a recluse lapse |
+| QA-22 | S4 | Narrative + Sim | **Superstitious (5 rebirth choices) unreached:** a player chasing omens unlocked the choice at most 4 times in a run, even over 1,000 years (9–12 lives). | `--policies omens --lives 14 --max-years 1000` | Ease omens or lower the bar to 4 |
+| QA-23 | S4 | Town + Sim | **Allegedly unreached:** Town Hall never reached EmptyLot in 112 runs × 500 years. | any sweep | Confirm Town Hall can decay that far; else a town event that razes it |
 
 **Resolved by this round:**
 - **QA-05 pacing:** fixed by the life-event director. The longest quiet stretch in an ordinary life fell from a median 35 years (7.8 real hours) to 4.5 years (about 1 real hour). An ordinary life now has about 64 life events, with no event repeating more than about 4 times in a life.
 - **QA-06:** 37 of 55 achievements are now reachable (was 13).
 - **QA-08 medicine:** medicine now matters. Taking it every week gives a median age at death of 82.4, against 72.7 without.
+
+## Achievement chasers, 16 Dec 2026 evening (main `4ca14bd`)
+
+Narrative asked whether the rare achievements are reachable when a player tries. Seven chaser policies
+(see `Tools/QA/README.md`, plus completionist) × 16 seeds, 8 lives, 500 years (plus a 14-life / 1,000-year run for the
+multi-life ones), with narrative, likeness and the save check. 0 crashes, 0 save failures.
+
+| Achievement | Chaser | Runs earning it | Notes |
+|---|---|---|---|
+| Your Own Grandchild | grandparent / looper | 16/16, 16/16 | own_grandchild fired on 52 of 122 lives. Easy once you know the trick. |
+| Long Table (6 children) | bigfamily | 0/16 | Most children any life had was 5, even always wanting more: QA-20 (Sim). |
+| Unmarked | hermit | 0/16 | Hermits lived to 100+, but someone still remembered them or a stone went up: QA-21 (Sim). |
+| Superstitious (5 choices) | omens | 0/16 (0/16 in 1,000 years) | At most 4 lives in a run unlocked the choice, in 9–12 lives: QA-22 (Narrative/Sim tuning). |
+| Wrong Door | grudge | 1/16 | Reachable, rare. |
+| Family Tradition | looper | 1/16 (2/16 in 1,000 years) | Reachable, rare. |
+| Full Circle | looper | 0/16 (1/16 in 1,000 years) | Reachable only in very long runs; own_mother fired once in 126 lives. |
+| Allegedly | all | 0/112 | Town Hall never reached EmptyLot in 500 years: QA-23 (Town/Sim). |
+
+QA-16 re-measure on Sim's `d781276` (Came Up Laughing needs 61+, once per run, 1 in 4): a young
+darer never earns it (0/16 runs, 0/125 lives). A `latedarer` who dares only from 61 earns it in 14/16
+runs; 14 of 38 eligible tries came back (37%, a little above 1 in 4).
+
+Harness fix: the loop invariants now know own_grandchild (a loop can land on a grandchild), and a
+descendant born after a normal gap is an ordinary rebirth, not a broken loop.

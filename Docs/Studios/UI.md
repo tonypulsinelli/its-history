@@ -769,6 +769,7 @@ Logic in `Libs/UI` `SettingsMenu.h` (tests `ui_settings_*`, `ui_newrun_*`).
   (null if the UI module isn't loaded: use the default). Only the UI writes
   them (subsystem start-up and Settings > Apply). A value typed in the console
   outranks SetByCode, so later Applies are ignored for that variable until restart.
+
 ## 17. Menus in front of the game (UI-14)
 
 From the PC shots (batch 17:09): the HUD showed through the title, and a
