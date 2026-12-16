@@ -746,16 +746,16 @@ void UIhTimeSkipScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 	CineCounterPlate = CounterPlate;
 	IhSlot::Pin(Cine, CounterPlate, BottomCenter, FVector2D(0.5f, 1.f), FVector2D(0.f, -64.f));
 	// One headline card at a time, lower left, like a clipping held up to the camera.
-	UBorder* Clipping = Build.Box(EIhTone::Paper, 10.f, FMargin(22.f, 14.f, 22.f, 16.f), 0.96f);
+	UBorder* ClipBorder = Build.Box(EIhTone::Paper, 10.f, FMargin(22.f, 14.f, 22.f, 16.f), 0.96f);
 	UVerticalBox* ClipBox = Build.VBox();
 	CineHeadlineYearText = Build.Text(FText::GetEmpty(), EIhFontRole::Record, 13.f, IhStyle::Medium, EIhTone::PencilOnPaper, 1.f, TEXT("CineHeadlineYearText"));
 	IhSlot::V(ClipBox, CineHeadlineYearText);
 	CineHeadlineText = Build.Para(FText::GetEmpty(), EIhFontRole::Record, 19.f, IhStyle::SemiBold, EIhTone::PaperText, 1.f, TEXT("CineHeadlineText"));
 	IhSlot::V(ClipBox, Build.Sized(CineHeadlineText, 460.f, 0.f), FMargin(0.f, 4.f, 0.f, 0.f));
-	Clipping->SetContent(ClipBox);
-	Clipping->SetVisibility(ESlateVisibility::Collapsed);
-	IhSlot::Pin(Cine, Clipping, BottomLeft, FVector2D(0.f, 1.f), FVector2D(72.f, -72.f));
-	CineHeadlineCard = Clipping;
+	ClipBorder->SetContent(ClipBox);
+	ClipBorder->SetVisibility(ESlateVisibility::Collapsed);
+	IhSlot::Pin(Cine, ClipBorder, BottomLeft, FVector2D(0.f, 1.f), FVector2D(72.f, -72.f));
+	CineHeadlineCard = ClipBorder;
 	// "34 years later", centred over the town.
 	UBorder* TitlePlate = Build.Box(EIhTone::Panel, 18.f, FMargin(36.f, 14.f, 36.f, 18.f), 0.55f);
 	CineTitleText = Centered(Build.Para(FText::GetEmpty(), EIhFontRole::Title, 84.f, IhStyle::Black, EIhTone::PanelText, 1.f, TEXT("CineTitleText")));
