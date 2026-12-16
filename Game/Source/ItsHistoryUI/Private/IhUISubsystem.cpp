@@ -32,6 +32,7 @@
 #include "IHBuildSubsystem.h"
 #include "IhSpeechBridge.h"
 #include "IHNpcLife.h"
+#include "IHCinematicsSubsystem.h"
 #include "IhGameplayCardScreen.h"
 #include "IhDayScreen.h"
 #include "IHGameplaySubsystem.h"
@@ -590,9 +591,13 @@ void UIhUISubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 		}
 		EnsureLayout();
 		RefreshAll();
+		// Also here, so a preview (ih.cine.preview) before the first death honours it.
+		PushReduceMotionToCinematics();
 		break;
 
 	case EIHPhase::Dying:
+		// Before the time-skip starts (Cinematics takes the view when Dying ends).
+		PushReduceMotionToCinematics();
 		BuildDeath();
 		if (bAuto)
 		{
@@ -862,6 +867,13 @@ void UIhUISubsystem::BuildTimeSkip(const FIHTimeSkipView& Skip)
 			Shown.Text = ShownString(F.Text, INDEX_NONE, F.Year);
 			Top.Add(Shown);
 		}
+	}
+	for (const FIHFactView& F : Top)
+	{
+		FIhHeadlineVM& H = T.AllowedHeadlines.AddDefaulted_GetRef();
+		H.FactId = F.Id;
+		H.Year = F.Year;
+		H.Text = FText::FromString(F.Text);
 	}
 	Top.StableSort([](const FIHFactView& A, const FIHFactView& B) { return A.Significance > B.Significance; });
 	if (Top.Num() > 3)
@@ -2122,8 +2134,19 @@ void UIhUISubsystem::AutoPauseForImportantEvent()
 	SimSubsystem->SetSpeed(EIHSpeed::Paused);
 }
 
+void UIhUISubsystem::PushReduceMotionToCinematics()
+{
+	// Cinematics reads it at the next time-skip (no orbit, cuts under a dip to black).
+	UWorld* World = GetWorld();
+	if (UIHCinematicsSubsystem* Cine = World ? World->GetSubsystem<UIHCinematicsSubsystem>() : nullptr)
+	{
+		Cine->SetReduceMotion(GetDefault<UIhAccessibilitySettings>()->GetSettings().bReduceMotion);
+	}
+}
+
 void UIhUISubsystem::HandleAccessibilityChanged()
 {
+	PushReduceMotionToCinematics();
 	RefreshAll();
 	OnAccessibilityChanged.Broadcast();
 }
@@ -2315,6 +2338,7 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 	// New layers start uncovered: TickMenuCover decides again from scratch.
 	bMenuCover = false;
 	MenuCoverHoldUntil = 0.0;
+	bCinematicCover = false;
 	if (!PrimaryLayout)
 	{
 		return nullptr;
@@ -2336,7 +2360,7 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 	// The new layout is up: cards held for the old one may show (TickMenuCover holds them again under a menu).
 	if (GameplayBridge)
 	{
-		GameplayBridge->SetHeld(false);
+		GameplayBridge->SetHeld(bMomentsHeld);
 	}
 	return PrimaryLayout;
 }
@@ -2510,12 +2534,23 @@ void UIhUISubsystem::CloseScreen(EIhScreen Screen)
 	OpenScreens.Remove(Screen);
 }
 
+void UIhUISubsystem::SetCinematicCover(bool bCover)
+{
+	// The time-skip cinematic is the whole picture: the HUD and in-game panels
+	// step aside like under a full-screen menu (UI-10). The poll lifts it.
+	bCinematicCover = bCover;
+	if (bCover)
+	{
+		SetMenuCover(true);
+	}
+}
+
 bool UIhUISubsystem::TickMenuCover(float /*DeltaSeconds*/)
 {
 	const UCommonActivatableWidgetStack* Menu = PrimaryLayout ? PrimaryLayout->GetLayer(EIhUILayer::Menu) : nullptr;
 	const UCommonActivatableWidget* Active = Menu ? Menu->GetActiveWidget() : nullptr;
-	const bool bCover = Active && (Active->IsA<UIhTitleScreen>() || Active->IsA<UIhNewRunScreen>() ||
-		Active->IsA<UIhSettingsScreen>() || Active->IsA<UIhAchievementsScreen>());
+	const bool bCover = bCinematicCover || (Active && (Active->IsA<UIhTitleScreen>() || Active->IsA<UIhNewRunScreen>() ||
+		Active->IsA<UIhSettingsScreen>() || Active->IsA<UIhAchievementsScreen>()));
 	// Just opened (OpenScreen covered already): wait for CommonUI's transition
 	// to make it the active screen before trusting the poll.
 	if (!bCover && bMenuCover && FPlatformTime::Seconds() < MenuCoverHoldUntil)
@@ -2553,7 +2588,21 @@ void UIhUISubsystem::SetMenuCover(bool bCover)
 	}
 	if (GameplayBridge)
 	{
-		GameplayBridge->SetHeld(bCover);
+		GameplayBridge->SetHeld(bCover || bMomentsHeld);
+	}
+}
+
+void UIhUISubsystem::SetMomentsHeld(bool bHold)
+{
+	if (bMomentsHeld == bHold)
+	{
+		return;
+	}
+	bMomentsHeld = bHold;
+	UE_LOG(LogItsHistoryUI, Display, TEXT("IH_UI_MOMENTS %s"), bHold ? TEXT("held") : TEXT("released"));
+	if (GameplayBridge)
+	{
+		GameplayBridge->SetHeld(bMenuCover || bMomentsHeld);
 	}
 }
 

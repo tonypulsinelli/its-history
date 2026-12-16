@@ -61,6 +61,7 @@ AIHCharacter::AIHCharacter()
 		C->SetRelativeLocation(Loc);
 		C->SetRelativeScale3D(Scale);
 		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->bReceivesDecals = false; // Lighting's snow/wet decals cover the valley, not people
 		return C;
 	};
 	// A wooden-peg figurine: fits the model-town look until real characters land.
@@ -162,6 +163,10 @@ void AIHCharacter::ApplyPersonView(const FIHPersonView& View)
 	}
 	if (bUsePlaceholder) UpdatePlaceholderLook();
 	OnPersonViewChanged(Person, bStageChanged);
+	// Look meshes (Characters) can be added by the provider or the event above: keep weather
+	// decals (snow, wet; LGT-04) off every part of a person.
+	TInlineComponentArray<UPrimitiveComponent*> Parts(this);
+	for (UPrimitiveComponent* P : Parts) if (P && P->bReceivesDecals) P->SetReceivesDecals(false);
 }
 
 void AIHCharacter::SetMeshColor(UStaticMeshComponent* Part, const FLinearColor& Color)

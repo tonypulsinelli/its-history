@@ -322,6 +322,26 @@ static void testFuneral() {
   }
   std::printf("  %d mourners for %zu kin\n", mourners, kin.size());
   CHECK(mourners > int(kin.size()));
+  // Condolences: from guests to the family (who may answer); never between kin.
+  auto family = [&](Id who) {
+    for (Id k : kin) if (k == who) return true;
+    return false;
+  };
+  int condole = 0, answered = 0;
+  for (const Gathering& g : d.gatherings) {
+    if (g.act != Activity::Funeral) continue;
+    CHECK(eventOf(t, g) != nullptr);
+    for (const ChatTurn& c : g.chat) {
+      if (c.topic != Talk::Condole) continue;
+      const Id bereaved = c.reply ? c.speaker : c.listener;
+      const Id guest = c.reply ? c.listener : c.speaker;
+      CHECK_MSG(family(bereaved) && !family(guest), "condolences to the family, from a guest");
+      condole += c.reply ? 0 : 1;
+      answered += c.reply ? 1 : 0;
+    }
+  }
+  std::printf("  %d condolences, %d answered\n", condole, answered);
+  CHECK(condole > 0);
 }
 
 static void testWeather() {
@@ -419,7 +439,7 @@ static void testChatter() {
         if (c.reply) {
           ++replies;
           CHECK(prev && prev->topic == c.topic && !prev->reply && prev->speaker == c.listener && prev->listener == c.speaker);
-          CHECK(c.topic == Talk::SmallTalk || c.topic == Talk::Congratulate);
+          CHECK(c.topic == Talk::SmallTalk || c.topic == Talk::Congratulate || c.topic == Talk::Condole);
         }
         // Both are there when the turn starts.
         for (Id who : {c.speaker, c.listener}) {
@@ -527,6 +547,41 @@ static void testSpeech() {
   TalkBank none;
   CHECK(!loadTalkBank("{\"interactions\": []}", none, err));
   CHECK(pickLine(none, Band::Friend, false, tok, 1).empty());
+  // npc_lines.json: banks by feeling, child condolences, greeting asides.
+  const Tuning tu = Tuning::defaults();
+  NpcLines nl;
+  CHECK(loadNpcLines("{\"banks\":{\"condolence\":{\"byBand\":{\"loved\":[\"Oh, {other_first}. {first} was the best of us.\"],"
+                     "\"neutral\":[\"Sorry about {name}. {He_She} was kind.\", \"{job} line\"]},"
+                     "\"byBandChild\":{\"loved\":[\"Oh, {other_first}. Little {first}.\"]}},"
+                     "\"greeting\":{\"byBand\":{\"liked\":[\"Hey, {other_first}.\"]},"
+                     "\"byTimeOfDay\":{\"morning\":[\"Morning!\"]},\"bySeason\":{\"winter\":[\"Cold one.\"]}}}}", nl, err));
+  const std::map<std::string, std::string> about = {{"other_first", "Ann"}, {"first", "Bo"}, {"name", "Bo Vance"}, {"He_She", "He"}};
+  CHECK(pickNpcLine(nl, LineKind::Condolence, Feeling::Loved, false, about, 3) == "Oh, Ann. Bo was the best of us.");
+  CHECK(pickNpcLine(nl, LineKind::Condolence, Feeling::Loved, true, about, 3) == "Oh, Ann. Little Bo.");
+  CHECK(pickNpcLine(nl, LineKind::Condolence, Feeling::Neutral, true, about, 3) == "Sorry about Bo Vance. He was kind."); // no child line: adult bank
+  for (uint64_t salt = 0; salt < 20; ++salt) // never the line with a token nobody gave
+    CHECK(pickNpcLine(nl, LineKind::Condolence, Feeling::Neutral, false, about, salt) == "Sorry about Bo Vance. He was kind.");
+  CHECK(pickNpcLine(nl, LineKind::Farewell, Feeling::Liked, false, about, 1).empty());
+  int asides = 0, hellos = 0;
+  for (uint64_t salt = 0; salt < 1000; ++salt) {
+    const std::string g = pickGreeting(nl, tu, Feeling::Liked, 8 * 60, Season::Winter, about, salt);
+    asides += (g == "Morning!" || g == "Cold one.") ? 1 : 0;
+    hellos += g == "Hey, Ann." ? 1 : 0;
+  }
+  CHECK(asides + hellos == 1000 && asides > 120 && asides < 280); // greetingAsideShare 0.2
+  CHECK(feelingOf(tu, Band::Partner, 0.0) == Feeling::Loved && feelingOf(tu, Band::Enemy, -0.9) == Feeling::Hated);
+  CHECK(feelingOf(tu, Band::Family, -0.6) == Feeling::Hated && feelingOf(tu, Band::Family, 0.2) == Feeling::Liked);
+  CHECK(feelingOf(tu, Band::Family, 0.8) == Feeling::Loved && feelingOf(tu, Band::Partner, -0.5) == Feeling::Hated);
+  CHECK(feelingOf(tu, Band::Stranger, -0.2) == Feeling::Disliked && feelingOf(tu, Band::Acquaintance, 0.1) == Feeling::Neutral);
+  NpcLines empty;
+  CHECK(!loadNpcLines("{\"banks\":{}}", empty, err));
+  // The real banks load, when Narrative's file is here.
+  std::string real;
+  if (readFile(std::string(IHNPC_DATA_DIR) + "/Narrative/npc_lines.json", real)) {
+    NpcLines rl;
+    CHECK_MSG(loadNpcLines(real, rl, err), err);
+    for (size_t f = 0; f < size_t(Feeling::Count); ++f) CHECK(!rl.byFeeling[size_t(LineKind::Condolence)][f].empty());
+  }
 }
 
 // Does segment p-q cross the rectangle (centre c, half sizes hx along u, hy along v)?
