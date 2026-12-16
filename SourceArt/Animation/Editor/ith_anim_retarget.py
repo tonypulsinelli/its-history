@@ -121,10 +121,11 @@ def _skeleton_of(obj):
                 seen.append("tag: none")
     except Exception as exc:  # noqa: BLE001
         seen.append("tag: %s" % exc)
-    C.warn("no skeleton on %s (%s)" % (obj.get_path_name(), "; ".join(seen)))
+    C.warn("no skeleton on %s [%s] (%s)" % (obj.get_path_name(), obj.get_class().get_name(), "; ".join(seen)))
     return None
 
 
+skeleton_of = _skeleton_of
 _skeleton_of_anim = _skeleton_of
 
 
@@ -246,10 +247,12 @@ def run_job(job) -> dict:
                    % (name, src_mesh.get_path_name(), clips[0].package_name))
             return out
         alt, _n = _mesh_on_skeleton(clip_skel.get_path_name())
-        C.warn("%s: source mesh %s has no skeleton; using %s (on the clips' skeleton %s)"
-               % (name, src_mesh.get_path_name(), alt.get_path_name() if alt else "no source mesh",
-                  clip_skel.get_path_name()))
-        src_mesh = alt
+        # Keep the proxy unless a mesh on the clips' skeleton turned up: the batch
+        # retarget needs a source mesh to initialise.
+        C.warn("%s: source mesh %s (%s) reads no skeleton; using %s (clips' skeleton %s)"
+               % (name, src_mesh.get_path_name(), src_mesh.get_class().get_name(),
+                  (alt or src_mesh).get_path_name(), clip_skel.get_path_name()))
+        src_mesh = alt or src_mesh
 
     if not hasattr(unreal.IKRetargetBatchOperation, "run_batch_retarget"):
         C.warn("%s: this engine has no IKRetargetBatchOperation.run_batch_retarget (needs UE 5.6+)" % name)
