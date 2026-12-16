@@ -1,0 +1,8 @@
+stage,walk_mps,jog_mps,run_mps
+baby,0.35,0,0
+toddler,0.7,0,0
+child,1.25,2.4,3.4
+teen,1.35,2.6,3.8
+young_adult,1.35,2.6,3.8
+adult,1.35,2.6,3.8
+elder,1.05,0,0

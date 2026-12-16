@@ -1,0 +1,1242 @@
+{
+ "schema": "its-history/town/roads@1",
+ "credit": "Apoth/TP",
+ "_doc": "GENERATED street graph. Nodes are junctions and street ends; edges carry the centre-line shape (cm, z from the terrain), class, width, sidewalk width, lanes and speed. control: signal, signal_blinking_yellow, stop_all_way, stop_minor (stopFor lists the streets that stop), single_lane_yield (edges).",
+ "classes": {
+  "arterial": {
+   "width": 1040.0,
+   "sidewalk": 280.0,
+   "speedKph": 40,
+   "lanes": 2,
+   "parking": "both",
+   "curb": true
+  },
+  "downtown": {
+   "width": 840.0,
+   "sidewalk": 260.0,
+   "speedKph": 25,
+   "lanes": 2,
+   "parking": "both",
+   "curb": true
+  },
+  "residential": {
+   "width": 720.0,
+   "sidewalk": 180.0,
+   "speedKph": 30,
+   "lanes": 2,
+   "parking": "one",
+   "curb": true
+  },
+  "flats": {
+   "width": 660.0,
+   "sidewalk": 150.0,
+   "speedKph": 30,
+   "lanes": 2,
+   "parking": "one",
+   "curb": false
+  },
+  "hill": {
+   "width": 600.0,
+   "sidewalk": 150.0,
+   "speedKph": 25,
+   "lanes": 2,
+   "parking": "none",
+   "curb": true
+  },
+  "bridge": {
+   "width": 420.0,
+   "sidewalk": 90.0,
+   "speedKph": 15,
+   "lanes": 1,
+   "parking": "none",
+   "curb": true
+  },
+  "county": {
+   "width": 700.0,
+   "sidewalk": 0.0,
+   "speedKph": 70,
+   "lanes": 2,
+   "parking": "none",
+   "curb": false
+  },
+  "track": {
+   "width": 400.0,
+   "sidewalk": 0.0,
+   "speedKph": 20,
+   "lanes": 1,
+   "parking": "none",
+   "curb": false
+  },
+  "path": {
+   "width": 200.0,
+   "sidewalk": 0.0,
+   "speedKph": 0,
+   "lanes": 0,
+   "parking": "none",
+   "curb": false,
+   "pedestrianOnly": true
+  }
+ },
+ "nodes": [
+  {
+   "id": 0,
+   "location": [
+    -9200.0,
+    0.0,
+    0.0
+   ],
+   "streets": [
+    "main_street",
+    "main_street_south",
+    "wren_street"
+   ],
+   "degree": 3,
+   "control": "signal_blinking_yellow",
+   "crosswalks": true
+  },
+  {
+   "id": 1,
+   "location": [
+    9200.0,
+    0.0,
+    0.0
+   ],
+   "streets": [
+    "elm_street",
+    "wren_street"
+   ],
+   "degree": 2
+  },
+  {
+   "id": 2,
+   "location": [
+    -9200.0,
+    20000.0,
+    0.0
+   ],
+   "streets": [
+    "church_lane",
+    "main_street"
+   ],
+   "degree": 3,
+   "control": "signal",
+   "crosswalks": true
+  },
+  {
+   "id": 3,
+   "location": [
+    -22800.0,
+    34500.0,
+    4.4
+   ],
+   "streets": [
+    "falls_trail",
+    "main_street",
+    "mill_road"
+   ],
+   "degree": 2
+  },
+  {
+   "id": 4,
+   "location": [
+    -9200.0,
+    -15500.0,
+    0.0
+   ],
+   "streets": [
+    "main_street_south",
+    "river_street"
+   ],
+   "degree": 3,
+   "control": "stop_all_way",
+   "crosswalks": true
+  },
+  {
+   "id": 5,
+   "location": [
+    -9200.0,
+    -33000.0,
+    0.0
+   ],
+   "streets": [
+    "county_road",
+    "main_street_south",
+    "new_road"
+   ],
+   "degree": 3,
+   "control": "stop_minor",
+   "crosswalks": false
+  },
+  {
+   "id": 6,
+   "location": [
+    -17033.3,
+    20000.0,
+    -133.9
+   ],
+   "streets": [
+    "church_lane",
+    "mill_road"
+   ],
+   "degree": 4,
+   "control": "stop_all_way",
+   "crosswalks": true
+  },
+  {
+   "id": 7,
+   "location": [
+    -17978.9,
+    -15500.0,
+    -166.5
+   ],
+   "streets": [
+    "mill_road",
+    "river_street"
+   ],
+   "degree": 4,
+   "control": "stop_all_way",
+   "crosswalks": true
+  },
+  {
+   "id": 8,
+   "location": [
+    -20000.0,
+    -21500.0,
+    -232.3
+   ],
+   "streets": [
+    "mill_road"
+   ],
+   "degree": 1
+  },
+  {
+   "id": 9,
+   "location": [
+    -23800.0,
+    26200.0,
+    -358.9
+   ],
+   "streets": [
+    "river_street"
+   ],
+   "degree": 1
+  },
+  {
+   "id": 10,
+   "location": [
+    -23800.0,
+    20000.0,
+    -369.6
+   ],
+   "streets": [
+    "church_lane",
+    "river_street"
+   ],
+   "degree": 4,
+   "stopFor": [
+    "church_lane"
+   ],
+   "control": "stop_minor",
+   "crosswalks": false
+  },
+  {
+   "id": 11,
+   "location": [
+    -47000.0,
+    30000.0,
+    2400.0
+   ],
+   "streets": [
+    "cemetery_steps",
+    "church_lane"
+   ],
+   "degree": 1
+  },
+  {
+   "id": 12,
+   "location": [
+    -29800.0,
+    20000.0,
+    -268.9
+   ],
+   "streets": [
+    "cemetery_steps",
+    "church_lane"
+   ],
+   "degree": 2
+  },
+  {
+   "id": 13,
+   "location": [
+    9200.0,
+    15000.0,
+    0.0
+   ],
+   "streets": [
+    "elm_street",
+    "oak_avenue"
+   ],
+   "degree": 3,
+   "control": "stop_all_way",
+   "crosswalks": true
+  },
+  {
+   "id": 14,
+   "location": [
+    9200.0,
+    32000.0,
+    0.0
+   ],
+   "streets": [
+    "elm_street",
+    "new_road_phase_two",
+    "quarry_track"
+   ],
+   "degree": 3,
+   "stopFor": [
+    "quarry_track"
+   ],
+   "control": "stop_minor",
+   "crosswalks": false
+  },
+  {
+   "id": 15,
+   "location": [
+    28500.0,
+    -2000.0,
+    1480.0
+   ],
+   "streets": [
+    "new_road",
+    "oak_avenue"
+   ],
+   "degree": 2
+  },
+  {
+   "id": 16,
+   "location": [
+    42000.0,
+    -2000.0,
+    2560.0
+   ],
+   "streets": [
+    "new_road",
+    "new_road_phase_two"
+   ],
+   "degree": 3,
+   "control": "stop_all_way",
+   "crosswalks": true
+  },
+  {
+   "id": 17,
+   "location": [
+    30000.0,
+    -32000.0,
+    1600.0
+   ],
+   "streets": [
+    "drive_in_lane",
+    "new_road"
+   ],
+   "degree": 3,
+   "stopFor": [
+    "drive_in_lane"
+   ],
+   "control": "stop_minor",
+   "crosswalks": false
+  },
+  {
+   "id": 18,
+   "location": [
+    -6000.0,
+    -70000.0,
+    -200.0
+   ],
+   "streets": [
+    "county_road"
+   ],
+   "degree": 1
+  },
+  {
+   "id": 19,
+   "location": [
+    38000.0,
+    50000.0,
+    2240.0
+   ],
+   "streets": [
+    "quarry_track"
+   ],
+   "degree": 1
+  },
+  {
+   "id": 20,
+   "location": [
+    36000.0,
+    -47000.0,
+    1082.2
+   ],
+   "streets": [
+    "drive_in_lane"
+   ],
+   "degree": 1
+  },
+  {
+   "id": 21,
+   "location": [
+    -23000.0,
+    46000.0,
+    495.1
+   ],
+   "streets": [
+    "falls_trail"
+   ],
+   "degree": 0
+  }
+ ],
+ "edges": [
+  {
+   "id": 0,
+   "street": "wren_street",
+   "name": "Wren Street",
+   "from": 0,
+   "to": 1,
+   "class": "downtown",
+   "width": 840.0,
+   "sidewalk": 260.0,
+   "lanes": 2,
+   "speedKph": 25,
+   "pedestrianOnly": false,
+   "length": 18400.0,
+   "shape": [
+    [
+     -9200.0,
+     0.0,
+     0.0
+    ],
+    [
+     9200.0,
+     0.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": 1,
+   "street": "main_street",
+   "name": "Main Street",
+   "from": 0,
+   "to": 2,
+   "class": "arterial",
+   "width": 1040.0,
+   "sidewalk": 280.0,
+   "lanes": 2,
+   "speedKph": 40,
+   "pedestrianOnly": false,
+   "length": 20000.0,
+   "shape": [
+    [
+     -9200.0,
+     0.0,
+     0.0
+    ],
+    [
+     -9200.0,
+     20000.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": 2,
+   "street": "main_street",
+   "name": "Main Street",
+   "from": 2,
+   "to": 3,
+   "class": "arterial",
+   "width": 1040.0,
+   "sidewalk": 280.0,
+   "lanes": 2,
+   "speedKph": 40,
+   "pedestrianOnly": false,
+   "length": 23858.0,
+   "shape": [
+    [
+     -9200.0,
+     20000.0,
+     0.0
+    ],
+    [
+     -9200.0,
+     28000.0,
+     0.0
+    ],
+    [
+     -14000.0,
+     33000.0,
+     18.0
+    ],
+    [
+     -22800.0,
+     34500.0,
+     4.4
+    ]
+   ]
+  },
+  {
+   "id": 3,
+   "street": "main_street_south",
+   "name": "Main Street",
+   "from": 0,
+   "to": 4,
+   "class": "arterial",
+   "width": 1040.0,
+   "sidewalk": 280.0,
+   "lanes": 2,
+   "speedKph": 40,
+   "pedestrianOnly": false,
+   "length": 15500.0,
+   "shape": [
+    [
+     -9200.0,
+     0.0,
+     0.0
+    ],
+    [
+     -9200.0,
+     -15500.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": 4,
+   "street": "main_street_south",
+   "name": "Main Street",
+   "from": 4,
+   "to": 5,
+   "class": "arterial",
+   "width": 1040.0,
+   "sidewalk": 280.0,
+   "lanes": 2,
+   "speedKph": 40,
+   "pedestrianOnly": false,
+   "length": 17500.0,
+   "shape": [
+    [
+     -9200.0,
+     -15500.0,
+     0.0
+    ],
+    [
+     -9200.0,
+     -33000.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": 5,
+   "street": "mill_road",
+   "name": "Mill Road",
+   "from": 3,
+   "to": 6,
+   "class": "flats",
+   "width": 660.0,
+   "sidewalk": 150.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 16963.6,
+   "shape": [
+    [
+     -22800.0,
+     34500.0,
+     4.4
+    ],
+    [
+     -17500.0,
+     30000.0,
+     -150.0
+    ],
+    [
+     -17033.3,
+     20000.0,
+     -133.9
+    ]
+   ]
+  },
+  {
+   "id": 6,
+   "street": "mill_road",
+   "name": "Mill Road",
+   "from": 6,
+   "to": 7,
+   "class": "flats",
+   "width": 660.0,
+   "sidewalk": 150.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 35698.7,
+   "shape": [
+    [
+     -17033.3,
+     20000.0,
+     -133.9
+    ],
+    [
+     -16800.0,
+     15000.0,
+     -125.9
+    ],
+    [
+     -16800.0,
+     -12000.0,
+     -125.9
+    ],
+    [
+     -17978.9,
+     -15500.0,
+     -166.5
+    ]
+   ]
+  },
+  {
+   "id": 7,
+   "street": "mill_road",
+   "name": "Mill Road",
+   "from": 7,
+   "to": 8,
+   "class": "flats",
+   "width": 660.0,
+   "sidewalk": 150.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 6331.2,
+   "shape": [
+    [
+     -17978.9,
+     -15500.0,
+     -166.5
+    ],
+    [
+     -20000.0,
+     -21500.0,
+     -232.3
+    ]
+   ]
+  },
+  {
+   "id": 8,
+   "street": "river_street",
+   "name": "River Street",
+   "from": 9,
+   "to": 10,
+   "class": "flats",
+   "width": 660.0,
+   "sidewalk": 150.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 6200.0,
+   "shape": [
+    [
+     -23800.0,
+     26200.0,
+     -358.9
+    ],
+    [
+     -23800.0,
+     20000.0,
+     -369.6
+    ]
+   ]
+  },
+  {
+   "id": 9,
+   "street": "river_street",
+   "name": "River Street",
+   "from": 10,
+   "to": 7,
+   "class": "flats",
+   "width": 660.0,
+   "sidewalk": 150.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 40106.4,
+   "shape": [
+    [
+     -23800.0,
+     20000.0,
+     -369.6
+    ],
+    [
+     -23800.0,
+     -14000.0,
+     -299.8
+    ],
+    [
+     -20000.0,
+     -15500.0,
+     -232.3
+    ],
+    [
+     -17978.9,
+     -15500.0,
+     -166.5
+    ]
+   ]
+  },
+  {
+   "id": 10,
+   "street": "river_street",
+   "name": "River Street",
+   "from": 7,
+   "to": 4,
+   "class": "flats",
+   "width": 660.0,
+   "sidewalk": 150.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 8778.9,
+   "shape": [
+    [
+     -17978.9,
+     -15500.0,
+     -166.5
+    ],
+    [
+     -9200.0,
+     -15500.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": 11,
+   "street": "church_lane",
+   "name": "Church Lane",
+   "from": 11,
+   "to": 12,
+   "class": "hill",
+   "width": 600.0,
+   "sidewalk": 150.0,
+   "lanes": 2,
+   "speedKph": 25,
+   "pedestrianOnly": false,
+   "length": 20192.9,
+   "shape": [
+    [
+     -47000.0,
+     30000.0,
+     2400.0
+    ],
+    [
+     -43000.0,
+     26200.0,
+     2400.0
+    ],
+    [
+     -38000.0,
+     23200.0,
+     2250.4
+    ],
+    [
+     -33000.0,
+     20800.0,
+     577.0
+    ],
+    [
+     -29800.0,
+     20000.0,
+     -268.9
+    ]
+   ]
+  },
+  {
+   "id": 12,
+   "street": "church_lane",
+   "name": "Church Lane",
+   "from": 12,
+   "to": 10,
+   "class": "bridge",
+   "width": 420.0,
+   "sidewalk": 90.0,
+   "lanes": 1,
+   "speedKph": 15,
+   "pedestrianOnly": false,
+   "length": 6000.0,
+   "shape": [
+    [
+     -29800.0,
+     20000.0,
+     -268.9
+    ],
+    [
+     -23800.0,
+     20000.0,
+     -369.6
+    ]
+   ],
+   "control": "single_lane_yield"
+  },
+  {
+   "id": 13,
+   "street": "church_lane",
+   "name": "Church Lane",
+   "from": 10,
+   "to": 6,
+   "class": "hill",
+   "width": 600.0,
+   "sidewalk": 150.0,
+   "lanes": 2,
+   "speedKph": 25,
+   "pedestrianOnly": false,
+   "length": 6766.7,
+   "shape": [
+    [
+     -23800.0,
+     20000.0,
+     -369.6
+    ],
+    [
+     -17033.3,
+     20000.0,
+     -133.9
+    ]
+   ]
+  },
+  {
+   "id": 14,
+   "street": "church_lane",
+   "name": "Church Lane",
+   "from": 6,
+   "to": 2,
+   "class": "hill",
+   "width": 600.0,
+   "sidewalk": 150.0,
+   "lanes": 2,
+   "speedKph": 25,
+   "pedestrianOnly": false,
+   "length": 7833.3,
+   "shape": [
+    [
+     -17033.3,
+     20000.0,
+     -133.9
+    ],
+    [
+     -16800.0,
+     20000.0,
+     -125.9
+    ],
+    [
+     -9200.0,
+     20000.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": 15,
+   "street": "elm_street",
+   "name": "Elm Street",
+   "from": 1,
+   "to": 13,
+   "class": "residential",
+   "width": 720.0,
+   "sidewalk": 180.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 15000.0,
+   "shape": [
+    [
+     9200.0,
+     0.0,
+     0.0
+    ],
+    [
+     9200.0,
+     15000.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": 16,
+   "street": "elm_street",
+   "name": "Elm Street",
+   "from": 13,
+   "to": 14,
+   "class": "residential",
+   "width": 720.0,
+   "sidewalk": 180.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 17000.0,
+   "shape": [
+    [
+     9200.0,
+     15000.0,
+     0.0
+    ],
+    [
+     9200.0,
+     32000.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": 17,
+   "street": "oak_avenue",
+   "name": "Oak Avenue",
+   "from": 13,
+   "to": 15,
+   "class": "residential",
+   "width": 720.0,
+   "sidewalk": 180.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 31495.7,
+   "shape": [
+    [
+     9200.0,
+     15000.0,
+     0.0
+    ],
+    [
+     20000.0,
+     15000.0,
+     800.0
+    ],
+    [
+     27000.0,
+     10000.0,
+     1360.0
+    ],
+    [
+     28500.0,
+     -2000.0,
+     1480.0
+    ]
+   ]
+  },
+  {
+   "id": 18,
+   "street": "new_road",
+   "name": "New Road",
+   "from": 15,
+   "to": 16,
+   "class": "residential",
+   "width": 720.0,
+   "sidewalk": 180.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 13500.0,
+   "shape": [
+    [
+     28500.0,
+     -2000.0,
+     1480.0
+    ],
+    [
+     42000.0,
+     -2000.0,
+     2560.0
+    ]
+   ]
+  },
+  {
+   "id": 19,
+   "street": "new_road",
+   "name": "New Road",
+   "from": 16,
+   "to": 17,
+   "class": "residential",
+   "width": 720.0,
+   "sidewalk": 180.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 40600.9,
+   "shape": [
+    [
+     42000.0,
+     -2000.0,
+     2560.0
+    ],
+    [
+     47000.0,
+     -14000.0,
+     2800.0
+    ],
+    [
+     44000.0,
+     -26000.0,
+     2720.0
+    ],
+    [
+     30000.0,
+     -32000.0,
+     1600.0
+    ]
+   ]
+  },
+  {
+   "id": 20,
+   "street": "new_road",
+   "name": "New Road",
+   "from": 17,
+   "to": 5,
+   "class": "residential",
+   "width": 720.0,
+   "sidewalk": 180.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 39237.0,
+   "shape": [
+    [
+     30000.0,
+     -32000.0,
+     1600.0
+    ],
+    [
+     10000.0,
+     -33200.0,
+     0.0
+    ],
+    [
+     -9200.0,
+     -33000.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": 21,
+   "street": "new_road_phase_two",
+   "name": "New Road",
+   "from": 16,
+   "to": 14,
+   "class": "residential",
+   "width": 720.0,
+   "sidewalk": 180.0,
+   "lanes": 2,
+   "speedKph": 30,
+   "pedestrianOnly": false,
+   "length": 66127.7,
+   "shape": [
+    [
+     42000.0,
+     -2000.0,
+     2560.0
+    ],
+    [
+     45000.0,
+     15000.0,
+     2800.0
+    ],
+    [
+     42000.0,
+     30000.0,
+     2560.0
+    ],
+    [
+     30000.0,
+     34000.0,
+     1600.0
+    ],
+    [
+     15000.0,
+     33000.0,
+     400.0
+    ],
+    [
+     9200.0,
+     32000.0,
+     0.0
+    ]
+   ]
+  },
+  {
+   "id": 22,
+   "street": "county_road",
+   "name": "Hollow Creek Road",
+   "from": 5,
+   "to": 18,
+   "class": "county",
+   "width": 700.0,
+   "sidewalk": 0.0,
+   "lanes": 2,
+   "speedKph": 70,
+   "pedestrianOnly": false,
+   "length": 37158.7,
+   "shape": [
+    [
+     -9200.0,
+     -33000.0,
+     0.0
+    ],
+    [
+     -8500.0,
+     -48000.0,
+     -100.0
+    ],
+    [
+     -7000.0,
+     -62000.0,
+     -200.0
+    ],
+    [
+     -6000.0,
+     -70000.0,
+     -200.0
+    ]
+   ]
+  },
+  {
+   "id": 23,
+   "street": "quarry_track",
+   "name": "Quarry Track",
+   "from": 14,
+   "to": 19,
+   "class": "track",
+   "width": 400.0,
+   "sidewalk": 0.0,
+   "lanes": 1,
+   "speedKph": 20,
+   "pedestrianOnly": false,
+   "length": 33963.0,
+   "shape": [
+    [
+     9200.0,
+     32000.0,
+     0.0
+    ],
+    [
+     25000.0,
+     42000.0,
+     1200.0
+    ],
+    [
+     38000.0,
+     50000.0,
+     2240.0
+    ]
+   ]
+  },
+  {
+   "id": 24,
+   "street": "drive_in_lane",
+   "name": "Rivoli Lane",
+   "from": 17,
+   "to": 20,
+   "class": "track",
+   "width": 400.0,
+   "sidewalk": 0.0,
+   "lanes": 1,
+   "speedKph": 20,
+   "pedestrianOnly": false,
+   "length": 16271.3,
+   "shape": [
+    [
+     30000.0,
+     -32000.0,
+     1600.0
+    ],
+    [
+     33000.0,
+     -42000.0,
+     1521.3
+    ],
+    [
+     36000.0,
+     -47000.0,
+     1082.2
+    ]
+   ]
+  },
+  {
+   "id": 25,
+   "street": "falls_trail",
+   "name": "Falls Trail",
+   "from": 3,
+   "to": 21,
+   "class": "path",
+   "width": 200.0,
+   "sidewalk": 0.0,
+   "lanes": 0,
+   "speedKph": 0,
+   "pedestrianOnly": true,
+   "length": 12561.5,
+   "shape": [
+    [
+     -22800.0,
+     34500.0,
+     4.4
+    ],
+    [
+     -24500.0,
+     36200.0,
+     282.2
+    ],
+    [
+     -25000.0,
+     40000.0,
+     351.0
+    ],
+    [
+     -23000.0,
+     46000.0,
+     495.1
+    ]
+   ]
+  },
+  {
+   "id": 26,
+   "street": "cemetery_steps",
+   "name": "Bell Steps",
+   "from": 11,
+   "to": 12,
+   "class": "path",
+   "width": 200.0,
+   "sidewalk": 0.0,
+   "lanes": 0,
+   "speedKph": 0,
+   "pedestrianOnly": true,
+   "length": 20275.0,
+   "shape": [
+    [
+     -47000.0,
+     30000.0,
+     2400.0
+    ],
+    [
+     -42000.0,
+     29000.0,
+     2400.0
+    ],
+    [
+     -36000.0,
+     25000.0,
+     1700.0
+    ],
+    [
+     -29800.0,
+     20000.0,
+     -268.9
+    ]
+   ]
+  }
+ ]
+}
