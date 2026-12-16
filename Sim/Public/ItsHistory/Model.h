@@ -123,7 +123,7 @@ struct Person {
   bool alive() const { return deathDay == kNone && !emigrated; }
   bool present() const { return alive(); }
   double ageYears(Day today) const { return daysToYears(today - birthDay); }
-  std::string fullName() const { return firstName + " " + lastName; }
+  std::string fullName() const { return firstName + (middleName.empty() ? "" : " " + middleName) + " " + lastName; }
 };
 
 // Directed opinion of `from` about `to`. Relationships are two-sided.

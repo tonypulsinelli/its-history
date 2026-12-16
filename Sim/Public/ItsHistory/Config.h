@@ -312,19 +312,20 @@ struct ReincarnationConfig {
       {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, "", "", "", false, 0, 0},
       {"own_mother", "Your Own Mother", true, "parent", "female", 0, 0, {}, true, "childbirth", "", "", false, 0, 0},
       {"own_grandchild", "Your Own Grandchild", true, "grandparent", "any", 0, 0, {}, true, "", "", "", false, 0, 0},
-      // Apoth/TP kept "Came Up Laughing": go over the Falls on a dare with a living
-      // witness who dared you, and come back exactly 26 years later. The place
-      // decides (a dare at the Falls is a drowning), not the dare's label.
+      // Order = Narrative priority: parent loops, then 4 killers_cradle, 5 heir, 6 letter, 7 Falls, 8 haunting.
       // Narrative's loop_killers_cradle (priority 4).
       {"killers_cradle", "Family Resemblance", true, "killer_child_or_grandchild", "any", 0, 0, {}, true, "killed", "",
        "", false, 0, 0},
-      // Narrative's loop_return_to_sender (priority 6): come back when your own dead letter is delivered.
-      {"return_to_sender", "Return to Sender", true, "any_birth", "any", 0, 0, {}, true, "", "", "", false, 0, 0,
-       "dead_letter"},
-      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26, 0},
       // Narrative's loop_your_own_heir (priority 5): leave the house to the first
       // child born in it after you die, and be that child.
       {"your_own_heir", "Your Own Heir", true, "born_in_house", "any", 0, 0, {}, true, "", "", "", false, 0, 0},
+      // Narrative's loop_return_to_sender (priority 6): come back when your own dead letter is delivered.
+      {"return_to_sender", "Return to Sender", true, "any_birth", "any", 0, 0, {}, true, "", "", "", false, 0, 0,
+       "dead_letter"},
+      // Apoth/TP kept "Came Up Laughing": go over the Falls on a dare with a living
+      // witness who dared you, and come back exactly 26 years later. The place
+      // decides (a dare at the Falls is a drowning), not the dare's label.
+      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26, 0},
       // Narrative's loop_haunting (priority 8): die hating someone, and if the gap
       // rolls 20 years or less, be born under their roof.
       {"haunting", "Haunting", true, "enemy_household", "any", 0, 0, {}, true, "", "", "", false, 0, 20},

@@ -201,15 +201,29 @@ static void sameName(World& w, SoulId soul, PersonId child) {
     }
   }
   if (best == kNone) return;
+  const std::string oldName = w.nameOf(child);
   Person& c = w.person(child);
   const Person& namesake = w.person(best);
   if (namesake.sex == c.sex) c.firstName = namesake.firstName;
   else c.middleName = namesake.firstName;
+  // The birth was written down a moment ago under the old name: the town knows the new one.
+  const std::string newName = w.nameOf(child);
+  auto rename = [&](std::string& text) {
+    const size_t at = text.find(oldName);
+    if (at != std::string::npos) text.replace(at, oldName.size(), newName);
+  };
+  for (auto& f : w.facts)
+    if (f.kind == FactKind::Birth && !f.actors.empty() && f.actors[0] == child) rename(f.text);
+  for (auto& r : w.records)
+    if (r.kind == RecordKind::BirthRecord && r.subject == child) rename(r.text);
   const FactId f = w.addFact(FactKind::Birth, 0.3,
                              w.nameOf(bestParent) + " named " + (namesake.sex == c.sex ? "the baby" : w.nameOf(child)) +
                                  " after " + w.nameOf(best) + (namesake.sex == c.sex ? ": " + w.nameOf(child) : ""),
                              {child, bestParent, best});
   w.witness(f);
+  Soul& s2 = w.soul(soul);
+  auto at = std::lower_bound(s2.loopsFired.begin(), s2.loopsFired.end(), std::string("the_same_name"));
+  if (at == s2.loopsFired.end() || *at != "the_same_name") s2.loopsFired.insert(at, "the_same_name");
   grant(w, soul, "The Same Name");
 }
 
@@ -312,7 +326,7 @@ void onPlayerDeath(World& w, PersonId deadId) {
     }
     if (rule.relation == "killer_child_or_grandchild") { // Family Resemblance: killed by a sworn enemy
       const PersonId killer = dead.killedBy;
-      if (killer == kNone || killer == deadId) continue;
+      if (killer == kNone || killer == deadId || !w.person(killer).alive()) continue;
       const Opinion* o = w.opinion(deadId, killer);
       if (!o || o->affinity > w.cfg.social.enemyThreshold) continue;
       plan.causalRule = rule.id;

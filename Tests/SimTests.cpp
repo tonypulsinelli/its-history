@@ -2368,6 +2368,21 @@ TEST_CASE(family_resemblance_is_born_to_the_sworn_enemy_who_killed_you) {
   CHECK(std::binary_search(s.pastEnemies.begin(), s.pastEnemies.end(), killer));
 }
 
+TEST_CASE(a_will_for_the_house_outranks_a_letter_to_yourself) {
+  // Narrative priority: Your Own Heir (5) before Return to Sender (6).
+  SimConfig cfg;
+  const auto& rules = cfg.reincarnation.causalRules;
+  auto pos = [&](const char* id) {
+    for (size_t i = 0; i < rules.size(); ++i)
+      if (rules[i].id == id) return int(i);
+    return -1;
+  };
+  CHECK(pos("killers_cradle") < pos("your_own_heir"));
+  CHECK(pos("your_own_heir") < pos("return_to_sender"));
+  CHECK(pos("return_to_sender") < pos("marrows_bet"));
+  CHECK(pos("marrows_bet") < pos("haunting"));
+}
+
 TEST_CASE(family_resemblance_needs_a_sworn_enemy_and_their_line) {
   {
     Fixture f(31); // killed by someone you didn't hate: no loop
@@ -2414,15 +2429,20 @@ TEST_CASE(the_same_name_a_fond_parent_names_the_child_after_a_past_self) {
   f.sim.player().die("Fell", false);
   rememberFondly(f, past);
   CHECK(f.sim.resolveAfterlife());
-  const Person& now = f.me();
+  const std::string first = f.me().firstName, middle = f.me().middleName;
   const std::string name = f.w().person(past).firstName;
-  CHECK(now.sex == Sex::Female ? now.firstName == name : now.middleName == name);
+  CHECK(f.me().sex == Sex::Female ? first == name : middle == name);
   CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("The Same Name"));
+  const std::string full = f.me().fullName();
+  bool recorded = false;
+  for (const auto& r : f.w().records)
+    if (r.kind == RecordKind::BirthRecord && r.subject == f.me().id) recorded = r.text.find(full) != std::string::npos;
+  CHECK(recorded); // the birth record carries the new name
   {
     const std::string bytes = f.sim.save();
     std::string err;
     CHECK_MSG(f.sim.load(bytes, err), err);
-    CHECK(f.me().firstName == now.firstName && f.me().middleName == now.middleName);
+    CHECK(f.me().firstName == first && f.me().middleName == middle);
   }
 }
 
@@ -2438,4 +2458,5 @@ TEST_CASE(the_same_name_needs_a_legible_undefaced_stone) {
   CHECK(f.sim.resolveAfterlife());
   CHECK(f.me().middleName.empty());
   CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("The Same Name"));
+  for (const auto& fact : f.w().facts) CHECK(fact.text.find(" named ") == std::string::npos || fact.kind != FactKind::Birth);
 }
