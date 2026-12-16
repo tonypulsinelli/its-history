@@ -237,10 +237,14 @@ struct HabitDef {
   double healthPerSeason = 0.0;
   int minAge = 0;
   double performance = 0.0; // added to work/school performance
+  // A harmful habit stops pushing once the score is at or below this floor, so
+  // it only shortens life a little (Tony, 2026-12-16).
+  double scoreFloor = -100.0;
   template <class V> void visit(V& v) {
     v.str("id", id);
     v.str("label", label);
     v.num("healthPerSeason", healthPerSeason);
+    v.num("scoreFloor", scoreFloor);
     v.integer("minAge", minAge);
     v.num("performance", performance);
   }

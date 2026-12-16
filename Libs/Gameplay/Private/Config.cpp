@@ -232,12 +232,12 @@ GameplayConfig defaultGameplayConfig() {
       {"mill_roof_storm", "Climb the mill roof in a storm", "mill", "deadly", 0.6, 0.06},
       {"trestle_night", "Walk the railway trestle at night", "trestle", "deadly", 0.6, 0.06},
   };
-  //  id              label             health/season  minAge  performance
+  //  id              label             health/season  minAge  performance  scoreFloor
   c.habits = {
       {"exercise", "Exercise", 2.0, 8, 0.0},
       {"eat_well", "Eat well", 1.0, 13, 0.0},
-      {"smoking", "Smoke", -3.0, 16, 0.0},
-      {"heavy_drinking", "Drink heavily", -3.0, 18, -0.03},
+      {"smoking", "Smoke", -1.0, 16, 0.0, -15.0},
+      {"heavy_drinking", "Drink heavily", -1.0, 18, -0.03, -15.0},
       {"overwork", "Overwork", -2.0, 16, 0.05},
   };
   c.milestones = {

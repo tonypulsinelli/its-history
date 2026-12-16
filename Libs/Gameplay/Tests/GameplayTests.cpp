@@ -403,8 +403,18 @@ static void habitsAndHealth() {
   CHECK(setHabit(cfg, h, "smoking", true, 20));
   CHECK(setHabit(cfg, h, "exercise", true, 20));
   CHECK(!setHabit(cfg, h, "juggling", true, 20));
-  NEAR(seasonHealthDelta(cfg, h, 0.0), -1.0, 1e-12);
-  NEAR(seasonHealthDelta(cfg, h, 0.6), -3.0, 1e-12); // hard living
+  NEAR(seasonHealthDelta(cfg, h, 0.0), 1.0, 1e-12);  // exercise +2, smoking -1
+  NEAR(seasonHealthDelta(cfg, h, 0.6), -1.0, 1e-12); // hard living
+  {
+    // Smoking and drinking for a whole life only shorten it a little: the score
+    // settles near their floor, far from scoreMin.
+    HealthState v;
+    CHECK(setHabit(cfg, v, "smoking", true, 30));
+    CHECK(setHabit(cfg, v, "heavy_drinking", true, 30));
+    for (int s = 0; s < 320; ++s) applyHealthSeason(cfg, v, 0.0);
+    CHECK(v.score <= -14.0 && v.score >= -17.0);
+    CHECK(illnessMultiplier(cfg.health, v.score) < 1.1);
+  }
   CHECK(setHabit(cfg, h, "smoking", false, 20));
   CHECK(!h.has("smoking") && h.has("exercise"));
   for (int s = 0; s < 200; ++s) applyHealthSeason(cfg, h, 0.0);

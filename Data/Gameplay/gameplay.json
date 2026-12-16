@@ -126,11 +126,11 @@
     { "id": "trestle_night", "label": "Walk the railway trestle at night", "place": "trestle", "tier": "deadly", "fun": 0.6, "respect": 0.06 }
   ],
   "habits": [
-    { "id": "exercise", "label": "Exercise", "healthPerSeason": 2, "minAge": 8, "performance": 0 },
-    { "id": "eat_well", "label": "Eat well", "healthPerSeason": 1, "minAge": 13, "performance": 0 },
-    { "id": "smoking", "label": "Smoke", "healthPerSeason": -3, "minAge": 16, "performance": 0 },
-    { "id": "heavy_drinking", "label": "Drink heavily", "healthPerSeason": -3, "minAge": 18, "performance": -0.03 },
-    { "id": "overwork", "label": "Overwork", "healthPerSeason": -2, "minAge": 16, "performance": 0.05 }
+    { "id": "exercise", "label": "Exercise", "healthPerSeason": 2, "scoreFloor": -100, "minAge": 8, "performance": 0 },
+    { "id": "eat_well", "label": "Eat well", "healthPerSeason": 1, "scoreFloor": -100, "minAge": 13, "performance": 0 },
+    { "id": "smoking", "label": "Smoke", "healthPerSeason": -1, "scoreFloor": -15, "minAge": 16, "performance": 0 },
+    { "id": "heavy_drinking", "label": "Drink heavily", "healthPerSeason": -1, "scoreFloor": -15, "minAge": 18, "performance": -0.03 },
+    { "id": "overwork", "label": "Overwork", "healthPerSeason": -2, "scoreFloor": -100, "minAge": 16, "performance": 0.05 }
   ],
   "health": {
     "scoreMin": -100,
