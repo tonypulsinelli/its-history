@@ -99,6 +99,9 @@ private:
 	// building, an empty scratch plan that is never kept.
 	ihb::Plan& PlanFor(int32 BuildingId) const;
 	void ResetIfNewRun() const;
+	bool ReadSimPlan(int32 BuildingId, ihb::Plan& Out) const; // false if the sim has none (or no hook yet)
+	void RebuildLot(ihb::Plan& Plan, const FIHBuildingView& View, int64 Day) const;
+	void AgeThroughSkip(int32 BuildingId, ihb::Plan& Plan, int32 Life) const;
 	bool MakeBuilder(int32 BuildingId, ihb::Builder& Out) const;
 	bool ToAction(const FIHBuildAction& In, ihb::Action& Out) const;
 	FIHBuildVerdict ToVerdict(const ihb::Verdict& V, bool bPermitPending) const;
@@ -126,6 +129,7 @@ private:
 	TMap<FString, FVector> LotsByAddress;              // Town's parcel: size X, size Y, slope (cm)
 	TMap<FString, FString> ZoningByAddress;
 	TMap<int32, int32> Generations;                    // building generation each plan was made for
+	TMap<int32, int32> GenerationsBeforeSkip;          // every building's generation at the player's death
 	int32 ActiveBuilding = -1;
 	int32 LastRun = -1;
 	int64 LastSteppedDay = -1;                         // OnStepped batches days; check the whole span

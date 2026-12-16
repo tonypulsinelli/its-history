@@ -182,7 +182,22 @@ ihb::Plan& UIHBuildSubsystem::PlanFor(int32 BuildingId) const
 {
 	ResetIfNewRun();
 	auto It = Plans.find(BuildingId);
-	if (It != Plans.end()) return It->second;
+	if (It != Plans.end())
+	{
+		// The town rebuilt this lot since the plan was made (an empty lot gets
+		// a new house at any time, not only during the skip): bring the plan up
+		// to the new building, keeping remnants and history.
+		FIHBuildingView Now;
+		const int32* Made = Generations.Find(BuildingId);
+		if (Made && Sim && Sim->GetSimulation() && Sim->GetBuilding(BuildingId, Now) && *Made != Now.Generation)
+		{
+			UIHBuildSubsystem* Self = const_cast<UIHBuildSubsystem*>(this);
+			Self->RebuildLot(It->second, Now, GetToday());
+			Self->Generations.Add(BuildingId, Now.Generation);
+			Self->PushPlanToSim(BuildingId, It->second);
+		}
+		return It->second;
+	}
 
 	// Never cache a plan made while the sim can't be read (before a run, or
 	// during the time-skip) or for a building it doesn't know: it would be a
@@ -194,23 +209,18 @@ ihb::Plan& UIHBuildSubsystem::PlanFor(int32 BuildingId) const
 		Scratch = ihb::Plan();
 		return Scratch;
 	}
-#if IHB_SIM_PLAN_GET
 	{
-#if IHB_SIM_PLAN_GET == 1
-		ih::PlayerApi Api(*const_cast<ih::Simulation*>(S));
-		const std::string Saved = Api.buildingPlanText(BuildingId);
-#else
-		const std::string Saved = S->buildingPlanText(BuildingId);
-#endif
 		ihb::Plan Loaded;
-		std::string Error;
-		if (!Saved.empty() && ihb::load(Saved, Loaded, Error))
+		if (ReadSimPlan(BuildingId, Loaded))
 		{
+			// The sim keeps the text, not the generation it was made for: if
+			// the lot was rebuilt since (e.g. a save from before), catch up.
+			const int32* Before = GenerationsBeforeSkip.Find(BuildingId);
+			if (Before && *Before != View.Generation) const_cast<UIHBuildSubsystem*>(this)->RebuildLot(Loaded, View, GetToday());
 			const_cast<UIHBuildSubsystem*>(this)->Generations.Add(BuildingId, View.Generation);
 			return Plans.emplace(BuildingId, Loaded).first->second;
 		}
 	}
-#endif
 	ihb::Lot Lot;
 	if (const FVector* Parcel = LotsByAddress.Find(View.Name))
 	{
@@ -238,6 +248,60 @@ ihb::Plan& UIHBuildSubsystem::PlanFor(int32 BuildingId) const
 	}
 	const_cast<UIHBuildSubsystem*>(this)->Generations.Add(BuildingId, View.Generation);
 	return Plans.emplace(BuildingId, Plan).first->second;
+}
+
+bool UIHBuildSubsystem::ReadSimPlan(int32 BuildingId, ihb::Plan& Out) const
+{
+#if IHB_SIM_PLAN_GET
+	const ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
+	if (!S) return false;
+#if IHB_SIM_PLAN_GET == 1
+	ih::PlayerApi Api(*const_cast<ih::Simulation*>(S));
+	const std::string Saved = Api.buildingPlanText(BuildingId);
+#else
+	const std::string Saved = S->buildingPlanText(BuildingId);
+#endif
+	if (Saved.empty()) return false;
+	std::string Error;
+	if (ihb::load(Saved, Out, Error)) return true;
+	UE_LOG(LogItsHistory, Warning, TEXT("Build: the sim's plan for building %d did not load: %s"), BuildingId, *ToF(Error));
+	return false;
+#else
+	(void)BuildingId;
+	(void)Out;
+	return false;
+#endif
+}
+
+void UIHBuildSubsystem::RebuildLot(ihb::Plan& Plan, const FIHBuildingView& View, int64 Day) const
+{
+	// The town's new house on the lot. Remnants stay; every other old piece
+	// is remembered as replaced, so "there was a pool here" still works.
+	const ihb::Plan Old = Plan;
+	ihb::Plan Fresh = ihb::startingPlan(Old.lot, BuildCatalog, BuildRules, Old.lot.kind == ihb::LotKind::House ? 2 : 3, 2,
+		View.AppearanceSeed > 0.5f ? 2 : 1, Day);
+	uint32 Next = Old.nextUid;
+	for (ihb::Piece& P : Fresh.pieces) P.uid = Next++;
+	Fresh.removed = Old.removed;
+	for (const ihb::Piece& P : Old.pieces)
+	{
+		if (P.remnant)
+		{
+			Fresh.pieces.push_back(P);
+			continue;
+		}
+		ihb::Removed Gone;
+		Gone.uid = P.uid;
+		Gone.def = P.def;
+		Gone.builder = P.builder;
+		Gone.soul = P.soul;
+		Gone.on = Day;
+		Gone.how = ihb::Gone::Replaced;
+		Gone.mark = P.mark;
+		Fresh.removed.push_back(Gone);
+	}
+	Fresh.nextUid = Next;
+	Plan = Fresh;
 }
 
 const ihb::Plan* UIHBuildSubsystem::FindPlan(int32 BuildingId) const
@@ -397,16 +461,29 @@ FIHBuildVerdict UIHBuildSubsystem::DoAction(const FIHBuildAction& Action)
 	}
 	const ih::Simulation* S = Sim->GetSimulation();
 	const int32 Household = S ? S->world().people[size_t(Who.person)].household : ih::kNone;
-	auto Spend = [this, Household](double Amount)
+	// Pays (or, negative, refunds) the household. False, and nothing paid, if it can't.
+	auto Spend = [this, Household](double Amount) -> bool
 	{
+		if (Amount == 0.0) return true;
 #if IHB_SIM_SPEND == 1
-		if (ih::Simulation* Mutable = Sim->GetSimulation()) { ih::PlayerApi Api(*Mutable); Api.spendOnBuilding(Amount); }
+		ih::Simulation* Mutable = Sim->GetSimulation();
+		if (!Mutable) return false;
+		ih::PlayerApi Api(*Mutable);
+		(void)Household;
+		return Api.spendOnBuilding(Amount);
 #elif IHB_SIM_SPEND == 2
-		if (ih::Simulation* Mutable = Sim->GetSimulation()) Mutable->spendOnBuilding(Amount);
+		ih::Simulation* Mutable = Sim->GetSimulation();
+		(void)Household;
+		return Mutable && Mutable->spendOnBuilding(Amount);
 #else
 		SpentByHousehold.FindOrAdd(Household) += Amount;
+		return true;
 #endif
-		(void)Household;
+	};
+	auto CantPay = [this](ihb::Verdict V)
+	{
+		V.refusal = ihb::Refusal::CantAfford;
+		return ToVerdict(V, false);
 	};
 
 	const FString Key = PermitKey(ActiveBuilding, Action);
@@ -418,17 +495,23 @@ FIHBuildVerdict UIHBuildSubsystem::DoAction(const FIHBuildAction& Action)
 		if (PermitPending(Key)) return ToVerdict(Check, true);
 		// File the permit: the fee now, granted after PermitDays sim days.
 		// (BLD-05: the sim records it as a town hall record.)
-		Spend(double(Check.permitFee));
+		if (!Spend(double(Check.permitFee))) return CantPay(Check);
 		PermitsReadyOn.Add(Key, Who.today + Check.permitDays);
 		OnPlanChanged.Broadcast(ActiveBuilding);
 		return ToVerdict(Check, true);
 	}
 	if (!Check.ok()) return ToVerdict(Check, false);
 
+	// Pay first (the net amount: a demolish refund is negative), then build.
+	if (!Spend(Check.cost)) return CantPay(Check);
 	uint32 NewUid = 0;
 	const ihb::Verdict Done = ihb::apply(Plan, BuildCatalog, BuildRules, Who, A, &NewUid);
-	if (!Done.ok()) return ToVerdict(Done, false);
-	Spend(Done.cost);
+	if (!Done.ok())
+	{
+		Spend(-Check.cost); // give it back; apply agreed with checkAction a moment ago, so this shouldn't happen
+		return ToVerdict(Done, false);
+	}
+	if (Done.cost != Check.cost) Spend(Done.cost - Check.cost);
 	PermitsReadyOn.Remove(Key);
 	const int32 PlacedDef = NewUid ? BuildCatalog.find(A.def) : -1;
 	if (PlacedDef >= 0 && BuildCatalog.pieces[size_t(PlacedDef)].signature)
@@ -617,6 +700,15 @@ void UIHBuildSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 	// Build mode belongs to a living player: it closes at death, at the end of
 	// the run and when a new run starts.
 	if (NewPhase != EIHPhase::Living) EndBuildMode();
+	if (NewPhase == EIHPhase::Dying)
+	{
+		// Each lot's generation before the gap, to spot the ones the town rebuilds.
+		GenerationsBeforeSkip.Reset();
+		if (const ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr)
+		{
+			for (const ih::Building& B : S->world().buildings) GenerationsBeforeSkip.Add(int32(B.id), B.generation);
+		}
+	}
 	if (Sim && Sim->GetRunNumber() != LastRun)
 	{
 		EndBuildMode();
@@ -638,85 +730,72 @@ void UIHBuildSubsystem::HandleStepped()
 	if (bChanged) OnPlanChanged.Broadcast(ActiveBuilding);
 }
 
+void UIHBuildSubsystem::AgeThroughSkip(int32 Id, ihb::Plan& Plan, int32 Life) const
+{
+	UIHBuildSubsystem* Self = const_cast<UIHBuildSubsystem*>(this);
+	const ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
+	FIHBuildingView View;
+	if (!S || !Sim->GetBuilding(Id, View)) return;
+	const ih::BuildingConfig& BuildingCfg = S->world().cfg.buildings;
+	// Build ages plans (Sim/ can't depend on Libs/). Until the sim passes a
+	// World::rng draw and the real owners, the seed is a hash of the run, the
+	// life and the building, and each lived-in building counts one stranger
+	// owner, so replays still match.
+	ihb::GapInput Gap;
+	Gap.seed = ihb::mix((uint64(uint32(LastRun)) << 40) ^ (uint64(uint32(Life)) << 20) ^ uint64(uint32(Id)));
+	Gap.conditionAfter = View.Condition;
+	Gap.ruinBelow = BuildingCfg.ruinBelow;
+	Gap.emptyLotBelow = BuildingCfg.emptyLotBelow;
+	Gap.dayAfter = S->world().today;
+	if (View.Residents > 0)
+	{
+		ihb::OwnerSpan Owner;
+		Owner.owner = -2; // someone the plan never recorded
+		Owner.wealth = 100.0;
+		Gap.owners.push_back(Owner);
+	}
+	// A new generation means the old building fell to an empty lot before the
+	// town rebuilt it: age the plan through that fall, so its survivors
+	// (pool outline, basement, trees) become remnants before the rebuild.
+	const int32* Before = GenerationsBeforeSkip.Find(Id);
+	if (!Before) Before = Generations.Find(Id);
+	const bool bRebuilt = Before && *Before != View.Generation;
+	if (bRebuilt) Gap.conditionAfter = FMath::Min(Gap.conditionAfter, Gap.emptyLotBelow - 1.0);
+	ihb::ageThroughGap(Plan, BuildCatalog, BuildRules, Gap);
+	if (bRebuilt) RebuildLot(Plan, View, Gap.dayAfter);
+	Self->Generations.Add(Id, View.Generation);
+	Self->PushPlanToSim(Id, Plan);
+}
+
 void UIHBuildSubsystem::HandleTimeSkip(const FIHTimeSkipView& Skip)
 {
 	EndBuildMode();
-	ResetIfNewRun(); // before the loop: nothing below may clear Plans
+	ResetIfNewRun(); // before the loops: nothing below may clear Plans
 	const ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
 	LastSteppedDay = S ? int64(S->world().today) : -1;
 	PermitsReadyOn.Reset(); // permits lapse with the life that filed them
-	if constexpr (IHB_SIM_PLAN_GET != 0)
-	{
-		// The sim ages its own plans in resolveAfterlife: drop the copies and reload.
-		Plans.clear();
-		Generations.Reset();
-		return;
-	}
 	// A causal loop or the end of the run: no years passed, nothing ages.
-	if (!S || Skip.GapYears <= 0) return;
-	const ih::BuildingConfig& BuildingCfg = S->world().cfg.buildings;
-	// Stand-in until BLD-05: the sim will run ageThroughGap inside
-	// resolveAfterlife with a World::rng draw and the real owner households.
-	// Here the seed is a hash of the run, the life and the building, and each
-	// lived-in building counts one stranger owner, so replays still match.
-	const int32 Life = Sim->GetLastLife().LifeNumber;
-	for (auto& Entry : Plans)
+	if (S && Skip.GapYears > 0)
 	{
-		const int32 Id = Entry.first;
-		FIHBuildingView View;
-		if (!Sim->GetBuilding(Id, View)) continue;
-		ihb::GapInput Gap;
-		Gap.seed = ihb::mix((uint64(uint32(LastRun)) << 40) ^ (uint64(uint32(Life)) << 20) ^ uint64(uint32(Id)));
-		Gap.conditionAfter = View.Condition;
-		Gap.ruinBelow = BuildingCfg.ruinBelow;
-		Gap.emptyLotBelow = BuildingCfg.emptyLotBelow;
-		Gap.dayAfter = S->world().today;
-		if (View.Residents > 0)
+		const int32 Life = Sim->GetLastLife().LifeNumber;
+		if constexpr (IHB_SIM_PLAN_GET != 0)
 		{
-			ihb::OwnerSpan Owner;
-			Owner.owner = -2; // someone the plan never recorded
-			Owner.wealth = 100.0;
-			Gap.owners.push_back(Owner);
-		}
-		// A new generation means the old building fell to an empty lot before the
-		// town rebuilt it: age the plan through that fall, so its survivors
-		// (pool outline, basement, trees) become remnants before the rebuild.
-		const int32* OldGeneration = Generations.Find(Id);
-		const bool bRebuilt = OldGeneration && *OldGeneration != View.Generation;
-		if (bRebuilt) Gap.conditionAfter = FMath::Min(Gap.conditionAfter, Gap.emptyLotBelow - 1.0);
-		ihb::ageThroughGap(Entry.second, BuildCatalog, BuildRules, Gap);
-
-		// A lot rebuilt during the gap gets the town's new house; remnants and history stay.
-		if (bRebuilt)
-		{
-			const ihb::Plan& Old = Entry.second;
-			ihb::Plan Fresh = ihb::startingPlan(Old.lot, BuildCatalog, BuildRules, Old.lot.kind == ihb::LotKind::House ? 2 : 3, 2,
-				View.AppearanceSeed > 0.5f ? 2 : 1, Gap.dayAfter);
-			uint32 Next = Old.nextUid;
-			for (ihb::Piece& P : Fresh.pieces) P.uid = Next++;
-			Fresh.removed = Old.removed;
-			for (const ihb::Piece& P : Old.pieces)
+			// The sim's save holds every plan: age each one it has, write it back.
+			Plans.clear();
+			const size_t Count = S->world().buildings.size();
+			for (size_t i = 0; i < Count; ++i)
 			{
-				if (P.remnant)
-				{
-					Fresh.pieces.push_back(P);
-					continue;
-				}
-				// Cleared for the new house: remembered, so "there was a pool here" still works.
-				ihb::Removed Gone;
-				Gone.uid = P.uid;
-				Gone.def = P.def;
-				Gone.builder = P.builder;
-				Gone.soul = P.soul;
-				Gone.on = Gap.dayAfter;
-				Gone.how = ihb::Gone::Replaced;
-				Gone.mark = P.mark;
-				Fresh.removed.push_back(Gone);
+				const int32 Id = int32(i);
+				ihb::Plan Plan;
+				if (!ReadSimPlan(Id, Plan)) continue;
+				AgeThroughSkip(Id, Plan, Life);
+				Plans.emplace(Id, Plan);
 			}
-			Fresh.nextUid = Next;
-			Entry.second = Fresh;
-			Generations.Add(Id, View.Generation);
 		}
-		PushPlanToSim(Id, Entry.second);
+		else
+		{
+			for (auto& Entry : Plans) AgeThroughSkip(Entry.first, Entry.second, Life);
+		}
 	}
+	GenerationsBeforeSkip.Reset();
 }

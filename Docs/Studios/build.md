@@ -71,11 +71,19 @@ repo's `Data/` directly.
 | `AIHBuildPreview` | Spawned at the building actor in build mode. Draws every piece as a placeholder block (one instanced component per look; custom data 0 = Wear). Remnants pencil grey, unfinished pieces scaffold yellow, past-life work Echo amber. Cursor: `SetTool(Piece)`, `SetDemolishTool()`, `Rotate()`, `SetFloor()`, `SetMark()`, `AimFromRay(Origin, Dir)` or `AimAt(World)`, `Confirm()`; the ghost is green (allowed), ink blue (allowed once the permit comes through) or red, and `GetCursorVerdict()` carries price, days and reason for UI. |
 | `FIHBuildAction`, `FIHBuildVerdict`, `FIHBuildCatalogItem`, `FIHBuildPieceView`, `FIHBuildEcho`, `EIHBuildCategory`, `EIHBuildSide` | Blueprint views of the library types (`IHBuildTypes.h`). |
 
-**Stand-ins until BLD-05 lands.** The subsystem keeps the plans itself, keeps a
-per-household spending ledger subtracted from the sim's wealth, and ages plans in
-`OnTimeSkipResolved` with a seed hashed from run, life and building (one unknown
-owner per lived-in building). `ItsHistoryBuild.Build.cs` switches each over to the
-sim when its signature appears in `Sim/Public/ItsHistory/Simulation.h`:
+**Who ages plans: Build.** `Sim/` can't depend on `Libs/`, so the sim only stores
+each plan's text. After a time-skip with years in it, the subsystem reads every
+stored plan, runs `ageThroughGap()` and writes it back (today with a seed hashed
+from run, life and building and one unknown owner per lived-in building; a sim
+`World::rng` draw and the real owners can be passed in later). A lot whose
+`Building::generation` changed is aged through its fall first (survivors become
+remnants), then gets the town's new house; old pieces are kept as `Replaced`.
+
+**Stand-ins until BLD-05 lands.** Without the sim hooks the subsystem keeps the
+plans itself and keeps a per-household spending ledger subtracted from the sim's
+wealth. `ItsHistoryBuild.Build.cs` switches each over to the sim when its
+signature appears in `Sim/Public/ItsHistory/Simulation.h`. Payments are made
+before the build and refused as `CantAfford` if `spendOnBuilding` says no:
 
 | Define | Signature the sim adds (on `PlayerApi` or `Simulation`) |
 |---|---|
