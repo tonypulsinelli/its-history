@@ -74,7 +74,8 @@ def pick_mesh_for_skeleton(candidates, want_skeleton: str) -> str:
         leaf = p.rsplit("/", 1)[-1].lower()
         clothing = "combinedskelmesh" in leaf or "/clothing/" in p.lower() or p.startswith("/Game/Fab/")
         body = "body" in leaf
-        return (clothing, not body, len(p), p)
+        medium = "_med_nrw" in leaf  # the skeleton's own build (Medium/NormalWeight) keeps its reference pose
+        return (clothing, not body, not medium, len(p), p)
     hits.sort(key=rank)
     return hits[0] if hits else ""
 
@@ -190,8 +191,9 @@ def run_job(job) -> dict:
         # The retargeter (or the named mesh) gave no mesh: take any body mesh on the
         # characters' skeleton instead.
         dst_mesh, seen = _mesh_on_skeleton(job["expect_skeleton"])
-        C.log("%s: target mesh %s not found; picked %s from %d skeletal meshes by skeleton"
-              % (name, want_dst, dst_mesh.get_path_name() if dst_mesh else None, seen))
+        out["target_mesh_fallback"] = True
+        C.warn("%s: target mesh %s not found; picked %s from %d skeletal meshes by skeleton (name it in the manifest)"
+               % (name, want_dst, dst_mesh.get_path_name() if dst_mesh else None, seen))
     if not dst_mesh:
         C.warn("%s: target mesh %s not found (and no mesh on %s)" % (name, want_dst, job.get("expect_skeleton")))
         return out
