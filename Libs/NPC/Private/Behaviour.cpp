@@ -216,7 +216,7 @@ void planChats(TownDay& day, const Town& town, const Tuning& t) {
     }
     if (talkers.size() < 2) continue;
     const int turnLen = int(c->turnMinutes + 0.5) < 1 ? 1 : int(c->turnMinutes + 0.5);
-    const uint64_t key = (uint64_t(uint32_t(day.dayIndex)) << 20) ^ uint64_t(gi);
+    const uint64_t key = mix(town.cal.townSeed) ^ (uint64_t(uint32_t(day.dayIndex)) << 20) ^ uint64_t(gi);
     Id lastVoice = kNone;
     ChatTurn opener;             // the last spoken opener, while it may still be answered
     bool canAnswer = false;

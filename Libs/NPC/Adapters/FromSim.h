@@ -204,6 +204,7 @@ inline Town town(const ih::World& w, const Tuning& t, const Calendar& cal, const
                  ih::Day eventsFrom, ih::Day eventsTo) {
   Town out;
   out.cal = cal;
+  out.cal.townSeed = w.seed;
   out.places = places(w, t, landmarks);
   Id church = kNone;
   for (const Place& l : landmarks) if (l.role == Role::Church && l.standing && (church == kNone || l.id < church)) church = l.id;
@@ -222,6 +223,21 @@ inline ih::FactId deathFactOf(const ih::World& w, ih::PersonId subject) {
     const ih::Fact& f = w.facts[k];
     if (f.kind != ih::FactKind::Death || f.actors.empty()) continue;
     if (f.actors.back() == subject) return f.id;
+  }
+  return ih::kNone;
+}
+
+// Who `p` was last with (alive or dead): Person::partner, or for the dead the
+// partner of their last Bond/Wedding (the sim clears it at death).
+inline ih::PersonId lastPartnerOf(const ih::World& w, ih::PersonId p) {
+  if (p < 0 || size_t(p) >= w.people.size()) return ih::kNone;
+  if (w.person(p).partner != ih::kNone) return w.person(p).partner;
+  for (size_t k = w.facts.size(); k-- > 0;) {
+    const ih::Fact& f = w.facts[k];
+    if (f.actors.size() < 2 || (f.kind != ih::FactKind::Wedding && f.kind != ih::FactKind::Bond && f.kind != ih::FactKind::Breakup)) continue;
+    const ih::PersonId other = f.actors[0] == p ? f.actors[1] : f.actors[1] == p ? f.actors[0] : ih::kNone;
+    if (other == ih::kNone) continue;
+    return f.kind == ih::FactKind::Breakup ? ih::kNone : other;
   }
   return ih::kNone;
 }
@@ -245,10 +261,21 @@ inline ih::FactId gossipFact(const ih::World& w, ih::PersonId speaker, ih::Perso
     if (w.today - kf.learnedOn > withinDays) break; // learning order: older from here on
     const ih::Fact& f = w.fact(kf.fact);
     if (f.significance < w.cfg.knowledge.gossipMinSignificance) continue;
-    bool aboutListener = false;
-    for (ih::PersonId a : f.actors) aboutListener = aboutListener || a == listener;
-    if (aboutListener) continue;
-    if (!deaths && (f.kind == ih::FactKind::Death || f.kind == ih::FactKind::Killing)) continue;
+    // Not about the listener or the speaker themselves.
+    bool involved = false;
+    for (ih::PersonId a : f.actors) involved = involved || a == listener || a == speaker;
+    if (involved) continue;
+    const bool death = f.kind == ih::FactKind::Death || f.kind == ih::FactKind::Killing;
+    if (death) {
+      if (!deaths) continue;
+      // A caused accident is {killer, victim}, and the gossip bank speaks of
+      // actors[0]: it would bury the living. The victim's own {dead} fact tells it.
+      if (f.kind == ih::FactKind::Death && f.actors.size() != 1) continue;
+      // Nobody breaks a death to the family as gossip.
+      bool family = false;
+      for (ih::PersonId a : f.actors) family = family || w.closeKin(a, listener) || lastPartnerOf(w, a) == listener;
+      if (family) continue;
+    }
     if (f.kind == ih::FactKind::Death && f.actors.size() == 1 && w.person(f.actors[0]).deathKind == ih::DeathKind::Suicide) continue;
     picks[n++] = f.id;
   }
@@ -293,6 +320,7 @@ inline std::string gossipLineFor(ih::Simulation& sim, ih::FactId fact, ih::Perso
 // nothing fits. `withinDays`: how recent gossip must be.
 inline std::string chatLine(ih::Simulation& sim, const Town& town, const TownDay& day, const Tuning& t, const TalkBank& bank,
                             int g, const ChatTurn& c, int withinDays) {
+  (void)town; // for graveside memories, once Narrative writes them
   const ih::World& w = sim.world();
   const ih::PersonId n = ih::PersonId(w.people.size());
   if (c.topic == Talk::None || c.speaker < 0 || c.speaker >= n || c.listener < 0 || c.listener >= n) return std::string();
@@ -310,14 +338,9 @@ inline std::string chatLine(ih::Simulation& sim, const Town& town, const TownDay
     }
     topic = Talk::SmallTalk;
   } else if (topic == Talk::Remember) {
-    if (g < 0 || size_t(g) >= day.gatherings.size()) return std::string();
-    const Gathering& gath = day.gatherings[size_t(g)];
-    for (const TownEvent& e : town.events) {
-      if (e.kind != EventKind::Funeral || e.place != gath.place || e.subject == kNone) continue;
-      if (e.startMin >= gath.end || gath.start >= e.startMin + e.durationMin) continue;
-      const ih::FactId f = deathFactOf(w, ih::PersonId(e.subject));
-      return f != ih::kNone ? gossipLineFor(sim, f, ih::PersonId(c.speaker), salt) : std::string();
-    }
+    // gossip.json's Death lines are news ("the funeral is on the bluff"), wrong
+    // at the funeral itself: mourners speak without words until Narrative
+    // writes memories for the graveside.
     return std::string();
   }
   if (topic != Talk::SmallTalk && topic != Talk::Congratulate) return std::string();

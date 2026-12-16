@@ -164,7 +164,10 @@ int main(int argc, char** argv) {
           if (f == ih::kNone) continue;
           const ih::Fact& fact = w.fact(f);
           bool wrongFact = !w.knows(c.speaker, f) || fact.significance < w.cfg.knowledge.gossipMinSignificance;
-          for (ih::PersonId a : fact.actors) wrongFact = wrongFact || a == c.listener;
+          for (ih::PersonId a : fact.actors) wrongFact = wrongFact || a == c.listener || a == c.speaker;
+          if (fact.kind == ih::FactKind::Death && fact.actors.size() != 1) wrongFact = true;
+          if (fact.kind == ih::FactKind::Death || fact.kind == ih::FactKind::Killing)
+            for (ih::PersonId a : fact.actors) wrongFact = wrongFact || w.closeKin(a, c.listener) || fromsim::lastPartnerOf(w, a) == c.listener;
           if (fact.kind == ih::FactKind::Death && w.person(fact.actors.back()).deathKind == ih::DeathKind::Suicide) wrongFact = true;
           if (wrongFact) { ++wrongTalk; std::printf("  BUG: gossip fact %d for %d -> %d\n", f, c.speaker, c.listener); }
         }

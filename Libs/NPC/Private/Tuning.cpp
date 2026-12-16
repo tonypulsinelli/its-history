@@ -316,19 +316,6 @@ Tuning Tuning::defaults() {
   {
     std::vector<ReactionRule> R;
     ReactionRule r;
-    // At a funeral: the bereaved comfort kin and dear friends; other mourners
-    // nod; nobody waves. At a wedding: the guests' congratulations.
-    r = rr("Hug", "social_hug_long_comfort", "emote_face_grief", 3.0); r.activity = Activity::Funeral; r.stages = mask({C, T, A, E});
-    r.needKin = true; r.minFamiliarity = 0.3; r.say = Talk::Condole; R.push_back(r);
-    r = rr("Hug", "social_hug_long_comfort", "emote_face_grief", 3.0); r.activity = Activity::Funeral; r.stages = mask({T, A, E});
-    r.minAffinity = 0.6; r.minFamiliarity = 0.5; r.say = Talk::Condole; R.push_back(r);
-    r = rr("Nod", "social_greet_nod", "emote_face_grief", 2.0); r.activity = Activity::Funeral; r.stages = mask({T, A, E});
-    r.minFamiliarity = 0.1; r.say = Talk::Condole; r.chance = 0.5; R.push_back(r);
-    r = rr("Glance", "", "emote_face_sad", 1.5); r.activity = Activity::Funeral; R.push_back(r);
-    r = rr("Hug", "social_greet_hug_quick", "emote_face_joy_big", 2.0); r.activity = Activity::Wedding; r.stages = mask({C, T, A, E});
-    r.needKin = true; r.minFamiliarity = 0.3; r.say = Talk::Congratulate; R.push_back(r);
-    r = rr("Wave", "social_greet_wave", "emote_face_happy", 1.5); r.activity = Activity::Wedding; r.minFamiliarity = 0.1;
-    r.say = Talk::Congratulate; R.push_back(r);
     // Infants only look.
     r = rr("Glance", "", "emote_face_surprised", 2.0); r.stages = mask({I}); R.push_back(r);
     // Someone who remembers a past self of the player: the uncanny double take.
@@ -338,6 +325,20 @@ Tuning Tuning::defaults() {
     // Enemies.
     r = rr("Avoid", "social_feud_glare", "emote_face_angry", 2.0); r.needFeud = true; r.keepAway = 6.0; R.push_back(r);
     r = rr("Glare", "social_feud_glare", "emote_face_angry", 1.5); r.maxAffinity = -0.35; r.minFamiliarity = 0.15; R.push_back(r);
+    // At a funeral (enemies above already kept their distance): the bereaved
+    // comfort kin and dear friends; other mourners nod; nobody waves. At a
+    // wedding: the guests' congratulations, from anyone not cool on the player.
+    r = rr("Hug", "social_hug_long_comfort", "emote_face_grief", 3.0); r.activity = Activity::Funeral; r.stages = mask({C, T, A, E});
+    r.needKin = true; r.minFamiliarity = 0.3; r.say = Talk::Condole; R.push_back(r);
+    r = rr("Hug", "social_hug_long_comfort", "emote_face_grief", 3.0); r.activity = Activity::Funeral; r.stages = mask({T, A, E});
+    r.minAffinity = 0.6; r.minFamiliarity = 0.5; r.say = Talk::Condole; R.push_back(r);
+    r = rr("Nod", "social_greet_nod", "emote_face_grief", 2.0); r.activity = Activity::Funeral; r.stages = mask({T, A, E});
+    r.minFamiliarity = 0.1; r.say = Talk::Condole; r.chance = 0.5; R.push_back(r);
+    r = rr("Glance", "", "emote_face_sad", 1.5); r.activity = Activity::Funeral; R.push_back(r);
+    r = rr("Hug", "social_greet_hug_quick", "emote_face_joy_big", 2.0); r.activity = Activity::Wedding; r.stages = mask({C, T, A, E});
+    r.needKin = true; r.minAffinity = 0.0; r.minFamiliarity = 0.3; r.say = Talk::Congratulate; R.push_back(r);
+    r = rr("Wave", "social_greet_wave", "emote_face_happy", 1.5); r.activity = Activity::Wedding; r.minFamiliarity = 0.1; r.minAffinity = -0.1;
+    r.say = Talk::Congratulate; R.push_back(r);
     // Family and sweethearts.
     r = rr("Hug", "social_greet_hug_quick", "emote_face_happy", 2.0); r.needKin = true; r.minAffinity = 0.3; r.minFamiliarity = 0.4; r.notGrieving = true; r.chance = 0.6; r.approach = true; r.say = Talk::Greet; R.push_back(r);
     r = rr("Smitten", "social_greet_wave", "emote_face_smitten", 2.5); r.stages = mask({T, A, E}); r.minRomance = 0.45; r.minAffinity = 0.2; r.say = Talk::Greet; R.push_back(r);

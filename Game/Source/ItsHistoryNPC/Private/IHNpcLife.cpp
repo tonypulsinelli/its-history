@@ -386,7 +386,9 @@ void UIHNpcLife::Say(int32 PersonId, FIHNpcSpeech& Speech)
 void UIHNpcLife::MakeWords(FIHNpcSpeech& Speech)
 {
 	FIHNpcState& S = *State;
-	ih::Simulation* Simulation = Sim ? Sim->GetSimulation() : nullptr;
+	// Never while the time-skip runs the sim on its worker thread, nor without today's plan.
+	if (!Sim || Sim->GetPhase() == EIHPhase::TimeSkip || PlannedDay < 0) return;
+	ih::Simulation* Simulation = Sim->GetSimulation();
 	if (!Simulation || !S.Day.gatherings.size() || Speech.Gathering < 0 || size_t(Speech.Gathering) >= S.Day.gatherings.size()) return;
 	const ihnpc::Gathering& G = S.Day.gatherings[size_t(Speech.Gathering)];
 	if (Speech.Turn < 0 || size_t(Speech.Turn) >= G.chat.size()) return;
@@ -404,9 +406,12 @@ bool UIHNpcLife::GetSpeech(int32 PersonId, FIHNpcSpeech& Out)
 	if (Sp->Until > 0.0 && WorldTime() > Sp->Until) return false;
 	if (Sp->Line.IsEmpty() && Sp->Gathering != INDEX_NONE)
 	{
+		if (!Sim || Sim->GetPhase() == EIHPhase::TimeSkip || PlannedDay < 0) return false;
 		MakeWords(*Sp);
 		Sp->Gathering = INDEX_NONE; // made once, even if nothing fits
-		if (!Sp->Line.IsEmpty()) OnSpeech.Broadcast(PersonId, *Sp);
+		Out = *Sp; // copy first: a handler may change the speech map
+		if (!Out.Line.IsEmpty()) OnSpeech.Broadcast(PersonId, Out);
+		return !Out.Line.IsEmpty();
 	}
 	if (Sp->Line.IsEmpty()) return false;
 	Out = *Sp;
@@ -418,6 +423,12 @@ bool UIHNpcLife::DrawSpeech(float DeltaSeconds)
 	(void)DeltaSeconds;
 	if (!State) return true;
 	FIHNpcState& S = *State;
+	if (!Sim || Sim->GetPhase() == EIHPhase::TimeSkip || PlannedDay < 0)
+	{
+		S.Speech.Reset(); // the sim runs on the time-skip thread: hands off the world
+		S.OnScreen.Reset();
+		return true;
+	}
 	const double Now = WorldTime();
 	// Greetings end on their own clock.
 	for (auto It = S.Speech.CreateIterator(); It; ++It)

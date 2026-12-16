@@ -157,6 +157,7 @@ struct Weather {
 struct Calendar {
   int dayIndex = 0;   // the visual day (FIHDate::DayIndex)
   int weekday = 0;    // 0..6; Tuning::restWeekday is the day off
+  uint64_t townSeed = 0; // the sim world's seed: different towns, different talk
   Season season = Season::Spring;
   Weather weather;
 };

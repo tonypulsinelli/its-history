@@ -128,8 +128,13 @@ falls back to its old agenda.
   - Gossip is a fact the speaker knows, through `Simulation::gossipLine`
     (`fromsim::gossipFact`: recent, significant, not about the listener, never
     a suicide).
-  - At a funeral, mourners mostly stand quiet, and when one speaks it's a
-    memory of the dead (`fromsim::deathFactOf`).
+  - At a funeral, mourners mostly stand quiet. When one speaks, the turn
+    is a memory of the dead, played as animation only: gossip.json's Death
+    lines are news ("the funeral is on the bluff") and don't fit the
+    graveside. Narrative has been asked for a remember bank.
+  - Gossip never concerns the speaker or the listener, never breaks a death
+    to the family, never tells a caused accident from the wrong side, and
+    never mentions a suicide.
   - Greetings to the player use the talk lines by band. Condolences and
     congratulations are animation only until Narrative writes their banks.
   - `UIHNpcLife::GetSpeech(PersonId)` and the `OnSpeech` event are for UI's
@@ -156,7 +161,8 @@ thread; `whereabouts` takes about 0.3 µs per person per call.
   Quarry Lake for teens in summer) once they have roles.
 
 - **Narrative:** short banks for condolences at a funeral, congratulations
-  at a wedding, and more greetings that need no `{job}` token (asked 16 Dec).
+  at a wedding, graveside memories of the dead, and more talk lines that need
+  no `{job}` token (asked 16 Dec).
 - **UI:** a speech bubble bound to `UIHNpcLife::OnSpeech` / `GetSpeech`.
 - **Sim:** nothing required. Nice to have later: a festival fact (town fair,
   Pike Derby) so `EventKind::Festival` fires from the sim, not the game.

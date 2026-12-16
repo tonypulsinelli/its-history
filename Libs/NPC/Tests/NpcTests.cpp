@@ -476,6 +476,11 @@ static void testChatter() {
   tie = PlayerTie();
   r = reactToPlayer(tu, npc, Mood::Grieving, tie, true, 3, Activity::Funeral);
   CHECK(std::string(r.kind) == "Glance" && r.say == Talk::None); // strangers at a funeral only look
+  tie.feud = true;
+  tie.familiarity = 0.6;
+  r = reactToPlayer(tu, npc, Mood::Neutral, tie, true, 3, Activity::Wedding);
+  CHECK(std::string(r.kind) == "Avoid" && r.say == Talk::None); // an enemy at a wedding keeps away
+  tie = PlayerTie();
   tie.familiarity = 0.3;
   r = reactToPlayer(tu, npc, Mood::Neutral, tie, true, 3, Activity::Wedding);
   CHECK(std::string(r.kind) == "Wave" && r.say == Talk::Congratulate);
