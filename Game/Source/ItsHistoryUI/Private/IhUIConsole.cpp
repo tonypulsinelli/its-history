@@ -7,7 +7,8 @@
 //   ih.ui.list                   which class each screen uses (WBP or native)
 //
 // Screens: hud, wheel, notebook, people, death, timeskip, rebirth,
-// achievements, settings, title, newrun.
+// achievements, settings, title, newrun, buildbuy (build and buy panels; with
+// no plan from the sim yet it stages a preview plan).
 // Shots go where Slice's -ihshots tour puts its own: -ihshotsdir=<dir>, or
 // Saved/IHShots. Each logs "IH_UI_SHOT <name> <path>".
 
@@ -27,7 +28,7 @@
 
 namespace IhUIConsoleImpl
 {
-	static const TCHAR* ScreenNames = TEXT("hud, wheel, notebook, people, death, timeskip, rebirth, achievements, settings, title, newrun");
+	static const TCHAR* ScreenNames = TEXT("hud, wheel, notebook, people, death, timeskip, rebirth, achievements, settings, title, newrun, buildbuy");
 
 	static UIhUISubsystem* GetUI(UWorld* World)
 	{
@@ -78,7 +79,7 @@ namespace IhUIConsoleImpl
 		}
 		if (Args.Num() > 0 && Args[0].Equals(TEXT("all"), ESearchCase::IgnoreCase))
 		{
-			for (uint8 i = static_cast<uint8>(EIhScreen::Wheel); i <= static_cast<uint8>(EIhScreen::NewRun); ++i)
+			for (uint8 i = static_cast<uint8>(EIhScreen::Wheel); i <= static_cast<uint8>(EIhScreen::BuildBuy); ++i)
 			{
 				UI->CloseScreen(static_cast<EIhScreen>(i));
 			}
@@ -119,7 +120,7 @@ namespace IhUIConsoleImpl
 		UIhUISubsystem* UI = GetUI(World);
 		UE_LOG(LogItsHistoryUI, Display, TEXT("CommonUI input routing: %s"),
 			UIhUISubsystem::IsCommonUIInputRouted(World) ? TEXT("yes (CommonGameViewportClient)") : TEXT("no (fallback input)"));
-		for (uint8 i = 0; i <= static_cast<uint8>(EIhScreen::NewRun); ++i)
+		for (uint8 i = 0; i <= static_cast<uint8>(EIhScreen::BuildBuy); ++i)
 		{
 			const EIhScreen Screen = static_cast<EIhScreen>(i);
 			const TSubclassOf<UIhActivatableScreen> Class = UI ? UI->ScreenClass(Screen) : UIhUISubsystem::NativeScreenClass(Screen);
@@ -133,7 +134,7 @@ namespace IhUIConsoleImpl
 
 static FAutoConsoleCommandWithWorldAndArgs GIhUIOpen(
 	TEXT("ih.ui.open"),
-	TEXT("Open a UI screen with live or preview data. ih.ui.open <hud|wheel|notebook|people|death|timeskip|rebirth|achievements|settings|title|newrun>"),
+	TEXT("Open a UI screen with live or preview data. ih.ui.open <hud|wheel|notebook|people|death|timeskip|rebirth|achievements|settings|title|newrun|buildbuy>"),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&IhUIConsoleImpl::Open));
 
 static FAutoConsoleCommandWithWorldAndArgs GIhUIClose(

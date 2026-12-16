@@ -84,7 +84,8 @@ enum class EIhScreen : uint8
 	Achievements,
 	Settings,
 	Title,
-	NewRun
+	NewRun,
+	BuildBuy // build and buy mode panels (COL-15); keep last
 };
 
 UCLASS(meta = (DisplayName = "It's History UI Subsystem"))
