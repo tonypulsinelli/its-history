@@ -16,6 +16,7 @@ FString UIHSettings::PresetName(EIHLifePreset Preset)
 	{
 	case EIHLifePreset::Brisk: return TEXT("Brisk");
 	case EIHLifePreset::Unhurried: return TEXT("Unhurried");
+	case EIHLifePreset::Demo: return TEXT("Demo");
 	default: return TEXT("Standard");
 	}
 }

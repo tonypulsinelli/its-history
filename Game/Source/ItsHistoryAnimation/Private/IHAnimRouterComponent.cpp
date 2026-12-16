@@ -122,7 +122,29 @@ void UIHAnimRouterComponent::BeginPlay()
 	if (UIHLocomotionComponent::IsEnabledByCVar()) UIHLocomotionComponent::EnsureOn(Cast<AIHCharacter>(GetOwner()));
 	// ANM-10 first-playable body (ih.anim.body, player by default); it decides itself when to show.
 	UIHPlayerBodyComponent::EnsureOn(Cast<AIHCharacter>(GetOwner()));
+	if (AIHCharacter* Owner = Cast<AIHCharacter>(GetOwner()))
+	{
+		Owner->OnInteractionPartnerChanged.AddUniqueDynamic(this, &UIHAnimRouterComponent::HandleInteractionPartner);
+		// A verb already running when this router attached (late attach, streaming in).
+		if (AIHCharacter* Current = Owner->GetInteractionPartner())
+		{
+			HandleInteractionPartner(Current, Owner->IsInteractionInitiator());
+			return; // SetPartner resolved
+		}
+	}
 	Resolve();
+}
+
+void UIHAnimRouterComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (AIHCharacter* Owner = Cast<AIHCharacter>(GetOwner()))
+		Owner->OnInteractionPartnerChanged.RemoveDynamic(this, &UIHAnimRouterComponent::HandleInteractionPartner);
+	Super::EndPlay(EndPlayReason);
+}
+
+void UIHAnimRouterComponent::HandleInteractionPartner(AIHCharacter* InPartner, bool bInitiator)
+{
+	SetPartner(InPartner, bInitiator ? EIHAnimRole::Initiator : EIHAnimRole::Partner);
 }
 
 void UIHAnimRouterComponent::SetMood(FName InMood, float InIntensity)
