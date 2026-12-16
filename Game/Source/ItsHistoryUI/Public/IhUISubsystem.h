@@ -55,7 +55,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnReborn, const FIhRebirthVM&, Re
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnRunEnded, const FIhDeathVM&, LastDeath);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FIhOnAccessibilityChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FIhOnPeopleChanged);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnBirthChoice, const TArray<FIHBirthChoiceView>&, Choices);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhUIOnBirthChoice, const TArray<FIHBirthChoiceView>&, Choices);
 
 // One of this run's past selves who died by suicide (only the player's
 // character can). Their death text is matched exactly, by name, cause and age,
@@ -298,7 +298,7 @@ public:
 	// PeopleViewModel was rebuilt (while the People screen is up).
 	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnPeopleChanged OnPeopleChanged;
 	// The time-skip paused for the player to pick a birth.
-	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhOnBirthChoice OnBirthChoice;
+	UPROPERTY(BlueprintAssignable, Category = "It's History|Events") FIhUIOnBirthChoice OnBirthChoice;
 
 private:
 	// UIHSimSubsystem delegates (exact signatures from IHSimSubsystem.h).
