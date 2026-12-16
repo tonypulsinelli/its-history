@@ -48,6 +48,10 @@ public class ItsHistoryGameplay : ModuleRules
 		Define("IHG_SLICE_VERB_DANGER", SimTypes.Contains("float Danger") ? 1 : 0);              // FIHVerbOption::Danger for TakeRisk
 		Define("IHG_SLICE_VERB_PLACE", SimTypes.Contains("FName Place") ? 1 : 0);                // FIHVerbOption::Place (deathPlace, Came Up Laughing)
 		Define("IHG_SLICE_PACE_SCALE", SimSub.Contains("void SetPaceScale(float") ? 1 : 0);   // normalScale
+		// GPL-05 Signs: an explicit per-omen "read in the Almanac" flag (asked of Sim). Without it
+		// SimSigns.h reads it from the Almanac record's facts the player's self knows.
+		string SimModel = ReadOrEmpty(Path.Combine(RepoRoot, "Sim", "Public", "ItsHistory", "Model.h"));
+		Define("IHG_SIM_OMEN_READ", SimModel.Contains("bool readInAlmanac") ? 1 : 0);
 	}
 
 	// Which class a signature sits in: 1 PlayerApi, 2 Simulation, 0 absent.
