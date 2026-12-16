@@ -219,13 +219,16 @@ nothing copied into the repo). Each person's face is a blend of three of them:
 - Because it uses adult values, one person has one face at every age; children wear it on
   the child body proportions of section 6. Kin have similar genes, so similar blends
   (Cleo and her daughter Edie both lean on Sunita).
-- `ith_chr_cast` reads each preset's face landmarks once per run (the plugin asset, or a
-  copy in `/Game/ItsHistory/Characters/MetaHumans/FaceBank`, never saved and deleted after
-  reading, so no copy of the presets lands in the repo), moves the new
-  character's landmarks to the weighted blend (centre aligned, so the head doesn't move),
-  then `commit_face_state`. The report's `faceBank` block records each preset's body sex
-  slider, skin tone and texture indices, which checks the guessed preset sexes and
-  tells us which face textures read as older.
+- `ith_chr_cast` reads every preset once per run (the plugin asset, or an unsaved copy in
+  `/Game/ItsHistory/Characters/MetaHumans/FaceBank` that is deleted after reading, so no copy
+  of the presets lands in the repo). It blends the presets' **face model coefficients** (a
+  fixed-size vector, 1397 values in 5.8.4; shared header values are kept exactly), sets them
+  on the new character and calls `commit_face_state`. Landmarks are only a fallback: the
+  first PC run (16 Dec) showed 5.8.4's presets carry 79 to 94 landmarks, so most can't be
+  blended that way.
+- The report's `faceBank` block records each preset's body sex slider, skin tone and texture
+  indices. The first run confirmed + on the Masculine/Feminine slider is feminine and
+  corrected four guessed preset sexes (Aoi, Bo and Cameron are men; Asha is borderline).
 
 The cast now has a **townsfolk line-up**: the player (Edie) and six townsfolk from two
 other families (three women, three men; in one family a parent is the grandparents'

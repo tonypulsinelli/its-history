@@ -1,7 +1,7 @@
 {
  "about": "Face bank for townsfolk variety (card CHR-02). Every person's face is a blend of a few of Epic's MetaHuman Character presets (shipped with the engine plugin, UE EULA), chosen from their adult face values (Libs/Characters genetics), so faces differ between people, kin look alike, and one person keeps one face at every age. Read by SourceArt/Characters/Editor/ith_chr_mapping.py face_plan(). A game by Apoth/TP.",
  "presetRoot": "/MetaHumanCharacter/Optional/Presets",
- "sexNote": "Preset sex is a guess from the preset's name; Bo and Cameron are 'any'. The cast run reports each preset's body sex slider so this list can be checked.",
+ "sexNote": "Preset sex checked against each preset's body Masculine/Feminine slider on the PC (UE 5.8.4, 16 Dec 2026; + is feminine): women +0.33..+0.64, men -0.40..-1.39. So Aoi (-0.59), Bo (-1.17) and Cameron (-1.35) are men; Asha (-0.13) is borderline, so 'any'. Celeste, Dominic, Etta, Grace, Jelena, Jorge, Mikel, Orlando, Sook-ja and Walter are still guessed from the name until the next run reads every preset.",
  "presets": [
   {
    "name": "Ada",
@@ -13,15 +13,15 @@
   },
   {
    "name": "Aoi",
-   "sex": "f"
+   "sex": "m"
   },
   {
    "name": "Asha",
-   "sex": "f"
+   "sex": "any"
   },
   {
    "name": "Bo",
-   "sex": "any"
+   "sex": "m"
   },
   {
    "name": "Bruce",
@@ -29,7 +29,7 @@
   },
   {
    "name": "Cameron",
-   "sex": "any"
+   "sex": "m"
   },
   {
    "name": "Celeste",

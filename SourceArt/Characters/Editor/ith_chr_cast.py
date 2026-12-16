@@ -22,11 +22,11 @@ For each cast entry, in /Game/ItsHistory/Characters/MetaHumans/Cast/<MHC_ITH_Nam
      get_preview_collection, on_edit_preview_collection, assemble_for_preview),
      then hair Melanin/Redness/Whiteness on every groom and our palette colours
      on the outfit's PrimaryColor*/SecondaryColor*.
-  6. face (card CHR-02): moves the face landmarks to a weighted blend of a few
-     of Epic's MetaHuman presets (Data/Characters/face_bank.json, picked from
-     the person's adult face values), then commit_face_state. Each preset's
-     landmarks are read once per run (opened directly, or from a tagged copy
-     under the face-bank scratch folder if the plugin asset won't open).
+  6. face (card CHR-02): sets the face to a weighted blend of a few of Epic's
+     MetaHuman presets (Data/Characters/face_bank.json, picked from the
+     person's adult face values): face model coefficients blended, else
+     landmarks, then commit_face_state. Every preset is read once per run
+     (opened directly, or from an unsaved tagged copy that is deleted after).
   7. saves. Building the rigged Blueprint is off unless ITH_CHR_BUILD=1.
 
 Writes cast.json (plans, what was applied, the instance parameter names found)
@@ -150,7 +150,7 @@ def apply_skin(sub, character, skin, applied):
     applied["skin"] = [skin["u"], skin["v"], skin["freckles"]]
 
 
-FACE_CACHE = {}   # preset name -> (landmarks as [(x, y, z)], info)
+FACE_CACHE = {}   # preset name -> ({"coeffs": [float], "lm": [(x, y, z)]}, info)
 
 
 def _xyz(v):
@@ -191,13 +191,14 @@ def _drop_copy(obj, scratch):
         C.warn("face bank: could not delete copy: %s" % exc)
 
 
-def preset_landmarks(sub, preset, scratch):
-    """Landmarks of one preset (cached), plus what we learn about it for the
-    report: its body sex slider, skin tone and texture indices."""
+def preset_face(sub, preset, scratch):
+    """Face model coefficients and landmarks of one preset (cached), plus what
+    we learn about it for the report: its body sex slider, skin tone and
+    texture indices."""
     name = preset["name"]
     if name in FACE_CACHE:
         return FACE_CACHE[name][0]
-    lm, info = None, {}
+    data, info = {"coeffs": None, "lm": None}, {}
     try:
         obj = _open_preset(sub, preset, scratch)
     except Exception as exc:  # noqa: BLE001
@@ -207,8 +208,16 @@ def preset_landmarks(sub, preset, scratch):
         C.warn("face bank: could not open preset %s" % name)
     else:
         try:
-            lm = [_xyz(v) for v in sub.get_face_landmarks(character=obj)]
-            info["landmarks"] = len(lm)
+            try:
+                data["coeffs"] = [float(x) for x in sub.get_face_model_coefficients(character=obj)]
+                info["coefficients"] = len(data["coeffs"])
+            except Exception as exc:  # noqa: BLE001
+                C.warn("face bank %s: coefficients: %s" % (name, exc))
+            try:
+                data["lm"] = [_xyz(v) for v in sub.get_face_landmarks(character=obj)]
+                info["landmarks"] = len(data["lm"])
+            except Exception as exc:  # noqa: BLE001
+                C.warn("face bank %s: landmarks: %s" % (name, exc))
             try:
                 for c in sub.get_body_constraints(obj):
                     if str(c.name).lower().replace(" ", "_") == "masculine/feminine":
@@ -223,7 +232,7 @@ def preset_landmarks(sub, preset, scratch):
             except Exception as exc:  # noqa: BLE001
                 C.warn("face bank %s: skin: %s" % (name, exc))
         except Exception as exc:  # noqa: BLE001
-            C.warn("face bank %s: landmarks: %s" % (name, exc))
+            C.warn("face bank %s: read: %s" % (name, exc))
         finally:
             try:
                 if sub.is_object_added_for_editing(obj):
@@ -231,33 +240,56 @@ def preset_landmarks(sub, preset, scratch):
             except Exception:  # noqa: BLE001
                 pass
             _drop_copy(obj, scratch)
-    FACE_CACHE[name] = (lm, info)
-    return lm
+    FACE_CACHE[name] = (data, info)
+    return data
 
 
 def apply_face(sub, character, face, scratch, applied):
-    """Move every face landmark toward the weighted blend of the plan's presets.
-    The blend's centre is moved onto the current face's centre first, so only
-    the shape changes, not where the head sits."""
+    """Give the character the weighted blend of the plan's preset faces.
+
+    First choice: blend the face model coefficients (one fixed-size vector per
+    face in 5.8.4, 1397 values; entries every face shares, such as the patch
+    sizes, are kept exactly) and set_face_model_coefficients. Fallback: move
+    the landmarks toward the presets' landmarks, centre aligned, only for
+    presets with the same landmark count (5.8.4 presets carry 79-94
+    landmarks, so this often can't use them). Then commit_face_state."""
     if not face:
         return
-    cur = [_xyz(v) for v in sub.get_face_landmarks(character=character)]
-    if not cur:
+    presets = [(p["name"], float(p["weight"]), preset_face(sub, p, scratch)) for p in face["presets"]]
+    k = float(face["strength"])
+    try:
+        cur = [float(x) for x in sub.get_face_model_coefficients(character=character)]
+    except Exception as exc:  # noqa: BLE001
+        C.warn("%s: face coefficients: %s" % (face["presets"][0]["name"], exc))
+        cur = []
+    if cur:
+        blended, used = M.blend_coefficients(cur, [(n, w, d["coeffs"]) for n, w, d in presets], k)
+        if blended is not None:
+            sub.set_face_model_coefficients(character=character, coefficients=blended)
+            sub.commit_face_state(character=character)
+            applied["face"] = used
+            applied["faceMethod"] = "coefficients"
+            return
+        C.warn("face bank: no preset coefficients matched %d values; trying landmarks" % len(cur))
+    lm_cur = [_xyz(v) for v in sub.get_face_landmarks(character=character)]
+    if not lm_cur:
         raise RuntimeError("no face landmarks")
-    sets = []
-    for p in face["presets"]:
-        lm = preset_landmarks(sub, p, scratch)
-        if not lm or len(lm) != len(cur):
-            C.warn("face bank: %s skipped (%s landmarks, need %d)" % (p["name"], len(lm or []), len(cur)))
-            continue
-        sets.append((p["name"], float(p["weight"]), lm))
-    raw, used = M.landmark_deltas(cur, sets, float(face["strength"]))
+    raw, used = M.landmark_deltas(lm_cur, [(n, w, d["lm"]) for n, w, d in presets], k)
     if raw is None:
-        raise RuntimeError("no preset landmarks to blend")
+        raise RuntimeError("no preset face data to blend")
     deltas = [unreal.Vector(d[0], d[1], d[2]) for d in raw]
-    sub.translate_face_landmarks(character=character, landmark_indices=list(range(len(cur))), deltas=deltas)
+    sub.translate_face_landmarks(character=character, landmark_indices=list(range(len(lm_cur))), deltas=deltas)
     sub.commit_face_state(character=character)
     applied["face"] = used
+    applied["faceMethod"] = "landmarks"
+
+
+def read_face_bank(sub, bank, scratch):
+    """Read every preset once up front, so the report covers the whole bank
+    (sex slider, skin, texture indices), not just the presets used."""
+    root = bank["presetRoot"].rstrip("/")
+    for p in bank.get("presets", []):
+        preset_face(sub, {"name": p["name"], "path": "%s/%s.%s" % (root, p["name"], p["name"])}, scratch)
 
 
 def add_item(coll, slot, item_path):
@@ -428,6 +460,10 @@ def main():
         C.warn("wardrobe search failed: %s" % exc)
         outfits, grooms = [], {}
     C.log("found %d outfits and grooms %s" % (len(outfits), {k: len(v) for k, v in grooms.items()}))
+    try:
+        read_face_bank(sub, bank, bank.get("scratchPath", C.CONTENT_ROOT + "/MetaHumans/FaceBank"))
+    except Exception as exc:  # noqa: BLE001
+        C.warn("face bank read failed: %s" % exc)
     results, built, faces = [], 0, 0
     for entry in cast:
         try:

@@ -294,6 +294,17 @@ class FaceBank(unittest.TestCase):
         self.assertEqual(d, [(0.0, 0.0, 0.0), (0.0, 0.0, 0.0)])  # blend shape equals ours
         self.assertEqual(M.landmark_deltas(cur, [("C", 1.0, [(0.0, 0.0, 0.0)])]), (None, []))
 
+    def test_blend_coefficients(self):
+        cur = [3.0, 1.0, 0.0, 0.0]          # index 0 stands for a header count
+        a = [3.0, 1.0, 4.0, 2.0]
+        b = [3.0, 1.0, 0.0, 6.0]
+        out, used = M.blend_coefficients(cur, [("A", 0.75, a), ("B", 0.25, b), ("C", 0.5, [1.0])])
+        self.assertEqual(out, [3.0, 1.0, 3.0, 3.0])
+        self.assertEqual(used, [["A", 0.75], ["B", 0.25]])
+        out, _ = M.blend_coefficients(cur, [("A", 1.0, a)], strength=0.5)
+        self.assertEqual(out, [3.0, 1.0, 2.0, 1.0])
+        self.assertEqual(M.blend_coefficients(cur, [("C", 1.0, [1.0])]), (None, []))
+
     def test_original_cast_kept(self):
         first = self.cast[:14]
         self.assertEqual([(e["name"], e["age"]) for e in first[:7]],

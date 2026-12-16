@@ -75,7 +75,7 @@ def body_plan(entry):
         "constraints": {"height": entry["heightCm"], "chest": mh["chestCm"],
                         "waist": mh["waistCm"], "hip": mh["hipsCm"]},
         # Unitless body sliders (UE 5.8.4): sex, and fat from our body mass.
-        # GUESS until the PC shots confirm the sign: + is feminine.
+        # + is feminine: confirmed by the presets' sliders on the PC (16 Dec 2026).
         "shape": {"masculine/feminine": (-1.2 if entry["sex"] == "m" else 1.2) * (0.25 if entry["age"] < 12 else 1.0),
                   "fat": round((entry.get("bodyMass", 0.5) - 0.5) * 3.0, 3)},
         # Child bands: MetaHuman can't make child bodies. Build at the smallest
@@ -299,6 +299,29 @@ def landmark_deltas(current, presets, strength=1.0):
     deltas = [(k * (t[0] - ct[0] + cc[0] - c[0]), k * (t[1] - ct[1] + cc[1] - c[1]),
                k * (t[2] - ct[2] + cc[2] - c[2])) for t, c in zip(target, current)]
     return deltas, used
+
+
+def blend_coefficients(current, presets, strength=1.0):
+    """Weighted blend of face model coefficient vectors [(name, weight, [float])].
+    Vectors of another length are skipped. Where every vector used (and the
+    current one) holds the same value, such as the patch sizes in the header,
+    that value is kept exactly. Result = current + strength * (blend - current).
+    Returns (vector, [[name, weight] used]) or (None, [])."""
+    n = len(current)
+    use = [(name, w, v) for name, w, v in presets if v and len(v) == n and w > 0.0]
+    if not use or n == 0:
+        return None, []
+    total = sum(w for _, w, _ in use)
+    k = float(strength)
+    out = []
+    for i in range(n):
+        vals = [v[i] for _, _, v in use]
+        if all(x == current[i] for x in vals):
+            out.append(current[i])
+            continue
+        b = sum(w * v[i] for _, w, v in use) / total
+        out.append(current[i] + k * (b - current[i]))
+    return out, [[name, w] for name, w, _ in use]
 
 
 def plan_for(entry, sets, outfit_items=(), groom_items=None, face_bank=None):
