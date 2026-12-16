@@ -18,6 +18,7 @@
 
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace ihv {
@@ -73,51 +74,131 @@ struct VehicleState {
 
 struct Obstacle { Pt pos; double radius = 0.6; }; // player, pedestrians crossing
 
+// Running totals since reset(), for tools, tests and the debug panel.
+struct TrafficStats {
+  int departed = 0;        // trips that pulled out
+  int arrived = 0;         // trips that parked (or left town)
+  int skipped = 0;         // trips never run (vehicle elsewhere, no route, cap full too long)
+  int rescued = 0;         // vehicles stuck too long, put at their destination (deadlock guard)
+  int maxActive = 0;       // most vehicles moving at once
+  double maxWaitS = 0;     // longest a moving vehicle stood still
+};
+
 class Traffic {
 public:
   // Places every vehicle at its start (parked at home, at its kerb spot, or
-  // off-map for visitors) and queues the trips. startHour = clock now.
+  // off-map for visitors) and queues the trips. startHour = clock now; trips
+  // that depart before it are not run (a vehicle starts where its first
+  // remaining trip leaves from).
   void reset(const Config& c, const Roads& roads, const Fleet& fleet, std::vector<Trip> trips,
              double startHour, const Conditions& cond);
   // Advances by dtSeconds of real time (fixed sub-steps of TrafficConfig::fixedStepS)
-  // with the clock at clockHour; departs trips whose hour has come.
+  // with the clock at clockHour; departs trips whose hour has come. The clock
+  // may wrap past midnight.
   void step(double dtSeconds, double clockHour);
   void setConditions(const Conditions& cond);
   void setObstacles(std::vector<Obstacle> obs);
 
-  const std::vector<VehicleState>& states() const { return states_; } // one per fleet vehicle
+  // One per fleet vehicle. A vehicle off the map (a visitor not in town) is
+  // Parked with lane == -1 and offMap(i) true: don't draw it.
+  const std::vector<VehicleState>& states() const { return states_; }
+  bool offMap(uint32_t vehicle) const { return vehicle < drive_.size() && drive_[vehicle].offMap; }
   int movingCount() const;
   // Stable digest of all states (positions rounded to cm) for determinism tests.
   uint64_t digest() const;
+  const TrafficStats& stats() const { return stats_; }
 
 private:
-  struct Impl;
   // Kept plain so the class stays copyable and RTTI-free; see Traffic.cpp.
+  struct Leg {
+    std::vector<int> lanes;   // lanes to drive, first = the lane the leg starts on
+    double target = 0;        // stop here on the last lane
+    double dwellS = 0;        // bus stop / delivery dwell at the end (0: drive on)
+  };
+  struct Drive {
+    // Where it is parked (when Parked).
+    bool offMap = false;
+    std::string address;      // address it is parked at ("" kerb with no address / off map)
+    int driveway = -1, slot = 0, kerb = -1;
+    // The trip being driven.
+    int trip = -1;
+    std::vector<Leg> legs;
+    size_t leg = 0, routeIdx = 0;
+    double speedFactor = 1;
+    double halfLen = 2.3;
+    double accel = 0;         // this sub-step's acceleration
+    double maxAdv = 0;        // furthest it may move this sub-step (leader / stop line)
+    bool dwelling = false;    // standing at a bus stop / delivery
+    double waitS = 0;         // dwell timer (stop sign, bus stop)
+    double stuckS = 0;        // standing still while under way
+    // Destination parking (reserved at departure).
+    int destDriveway = -1, destSlot = 0, destKerb = -1;
+    bool despawnAtEnd = false;
+    // Pulling in or out of a spot.
+    bool pullingIn = false;
+    double pullT = 0;
+    Pt spotPos;
+    double spotDirX = 1, spotDirY = 0;
+    // Junction rights.
+    int boxNode = -1, boxIn = -1, boxOut = -1;
+    int sharedLane = -1;      // single-lane edge claimed (lane index)
+    int sharedLane2 = -1;     // ... and its way back, when it turns round at the dead end
+    int stopNode = -1;        // node whose stop line it waits at
+    bool stopDone = false;
+    double arrivedAtS = 0;    // when it reached the stop line (sim seconds)
+    double lineWaitS = 0;
+    bool atLine = false;      // held at a stop line this sub-step
+  };
+  struct Occ { double along; uint32_t v; };
+
   const Config* cfg_ = nullptr;
   const Roads* roads_ = nullptr;
   const Fleet* fleet_ = nullptr;
   Conditions cond_;
   std::vector<Trip> trips_;
   size_t nextTrip_ = 0;
+  std::vector<std::pair<int, double>> pending_; // due trips not yet started (trip, sim second due), in order
   double accum_ = 0;
+  double timeS_ = 0;           // sim seconds since reset
+  double startHour_ = 0, lastClock_ = 0, dayOffsetH_ = 0;
   std::vector<VehicleState> states_;
   std::vector<Obstacle> obstacles_;
-  // Per-vehicle driving state (route, target, timers), parallel to states_.
-  struct Drive {
-    int trip = -1;
-    std::vector<int> route;
-    size_t routeIdx = 0;
-    double targetAlong = 0;   // on the last lane
-    double speedFactor = 1;
-    double waitS = 0;         // stop-sign dwell / bus dwell
-    int busStop = 0;
-    int parkSpot = -1;        // kerb spot taken at the end (-1 driveway / none)
-    bool despawnAtEnd = false;
-  };
   std::vector<Drive> drive_;
+  std::vector<uint32_t> active_; // vehicles not parked, ascending
   double signalClockS_ = 0;   // drives every signal's phase
   std::vector<int> spotTaken_; // kerb spot -> vehicle+1, 0 free
-  void subStep(double dt, double clockHour);
+  std::vector<uint32_t> drivewaySlots_; // bit k: slot k of driveway i taken
+  std::vector<std::vector<int>> boxHolders_; // node -> vehicles holding its junction box
+  std::vector<std::vector<int>> stopQueue_;  // node -> vehicles waiting at its stop lines
+  std::vector<int> sharedCount_;  // lane -> vehicles holding a claim in that direction
+  std::vector<std::vector<Occ>> occ_; // lane -> vehicles on it, by along
+  std::vector<int> degree_;       // drivable edges at each node
+  std::vector<std::string> mainStreet_; // node -> its most common street
+  std::vector<std::pair<std::string, int>> spotOf_; // address -> driveway, sorted
+  int edgeNode_ = -1;
+  TrafficStats stats_;
+
+  void subStep(double dt, double dayHour);
+  void startDue(double dayHour, double dt);
+  int tryStart(int tripIdx); // 1 started, 0 blocked, -1 impossible
+  void driveOne(uint32_t v, double dt);
+  void moveOne(uint32_t v, double dt);
+  void finishLeg(uint32_t v);
+  void park(uint32_t v, bool arrived);
+  void rescue(uint32_t v);
+  void releaseRights(uint32_t v);
+  void updatePose(uint32_t v);
+  void buildOcc();
+  void setActive(uint32_t v, bool on);
+  int drivewayOf(const std::string& address) const;
+  bool needsBox(int node) const;
+  bool stopsAt(int node, const std::string& street) const;
+  int lightFor(int node, const std::string& street) const; // 0 green, 1 amber, 2 red
+  bool canEnter(uint32_t v, int node, int inLane, int outLane);
+  bool entryClear(int lane, double along, double halfLen, uint32_t self) const;
+  double routeTime(const std::vector<int>& lanes, double fromAlong, double toAlong) const;
+  bool planLeg(int fromLane, double fromAlong, int spotDriveway, int spotKerb, double halfLen, Leg& out) const;
+  void parkedPose(uint32_t v);
 };
 
 } // namespace ihv

@@ -147,6 +147,11 @@ struct FleetConfig {
   double deliveryPerOpenShop = 0.25;
   int maxDeliveryVans = 6;
   double townFleetKeepYears = 14.0; // town buys a new bus / cruiser this often (poorer town: older)
+  double townFleetKeepWearMul = 1.0; // keep years x (1 + this x town mean wear / 100, at its stage's lower edge)
+  // Misc
+  int wealthBands = 3;             // wealth01 is quantised to this many bands for a car's choices (stable across small rank shifts)
+  int visitorCars = 6;             // out-of-town cars on the county road this year (Role::Visitor)
+  double dirtSpread = 0.4;         // dirt = wear/100 x [1-spread, 1+spread], hashed per car
 };
 
 struct TrafficConfig {

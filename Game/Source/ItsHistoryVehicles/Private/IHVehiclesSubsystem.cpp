@@ -1,0 +1,727 @@
+// It's History, a game by Apoth/TP. Vehicles and traffic studio.
+#include "IHVehiclesSubsystem.h"
+
+#include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/SceneComponent.h"
+#include "DrawDebugHelpers.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Actor.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
+#include "IHAtmosphere.h"
+#include "IHSimSubsystem.h"
+#include "IHTypes.h"
+#include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
+#include "UObject/SoftObjectPtr.h"
+#include "UObject/EnumProperty.h"
+#include "UObject/UnrealType.h"
+
+#include "Lib/IHVehInclude.h"
+IH_VEH_BEGIN
+#include "ItsHistory/Simulation.h"
+#include "ItsHistory/World.h"
+#include "ItsHistoryVehicles/Roads.h"
+#include "ItsHistoryVehicles/Traffic.h"
+#include "ItsHistoryVehicles/Vehicles.h"
+// Libs/Vehicles/Adapters/FromSim.h (header-only): ihv::Town from ih::World.
+#include "FromSim.h"
+#include "Json.h"
+#define IH_VEH_HAS_FROMSIM 1
+IH_VEH_END
+
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+DEFINE_LOG_CATEGORY(LogIHVehicles);
+
+// Everything from Libs/Vehicles lives here, out of the UHT-parsed header. Held by
+// pointer and never moved: ihv::Traffic keeps pointers to Config, Roads and Fleet.
+struct FIHVehState
+{
+	ihv::Config Config = ihv::defaultConfig();
+	ihv::Roads Roads;          // metres
+	ihv::Town Town;
+	std::map<std::string, std::string> Districts; // lots.json address -> district (pickups in the outskirts)
+	ihv::Fleet Fleet;
+	ihv::Traffic Traffic;
+	ihv::Conditions Cond;
+	int32 NumTrips = 0;
+	bool bTraffic = false;     // Traffic was reset with this Config, Roads and Fleet
+	bool bMeshes = false;      // UIHVehiclesSubsystem::Meshes were made for this Config
+
+	// Per model (same index as Config.models).
+	TArray<FVector> ModelScale; // placeholder cube: the model's size in metres (the cube is 1 m); real mesh: 1
+	TArray<float> ModelLift;    // cm to raise the instance (the cube's pivot is its centre)
+	TArray<TArray<FTransform>> Xf; // transforms last sent, per instance
+
+	// Per fleet vehicle.
+	TArray<int32> InstanceOf;  // instance index in Meshes[model], INDEX_NONE = not drawn
+	TArray<float> Custom;      // NumCustomData floats last sent
+
+	TWeakObjectPtr<AIHAtmosphere> Atmosphere;
+};
+
+namespace
+{
+FString ReadData(const FString& Studio, const FString& File)
+{
+	// The editor reads the repo copy first so ih.veh.reload picks up edits without a
+	// build; packaged games only have the staged copy.
+	const FString Staged = FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data") / Studio / File;
+	const FString Repo = FPaths::ProjectDir() / TEXT("../Data") / Studio / File;
+#if WITH_EDITOR
+	const FString Candidates[] = { Repo, Staged };
+#else
+	const FString Candidates[] = { Staged, Repo };
+#endif
+	for (const FString& C : Candidates)
+	{
+		FString Text;
+		if (FPaths::FileExists(C) && FFileHelper::LoadFileToString(Text, *C)) return Text;
+	}
+	return FString();
+}
+
+std::string Utf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
+
+FString Str(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
+
+FVector Cm(const ihv::Pt& P, double LiftCm = 0.0)
+{
+	return FVector(P.x * 100.0, P.y * 100.0, P.z * 100.0 + LiftCm);
+}
+
+// "/Game/ItsHistory/Vehicles/SM_X.SM_X", "/Game/ItsHistory/Vehicles/SM_X" or
+// "Game/Content/ItsHistory/Vehicles/SM_X(.uasset)" -> an object path.
+FString MeshObjectPath(const FString& In)
+{
+	FString P = In.TrimStartAndEnd().Replace(TEXT("\\"), TEXT("/"));
+	if (P.IsEmpty()) return P;
+	if (P.EndsWith(TEXT(".uasset"))) P = P.LeftChop(7);
+	if (P.StartsWith(TEXT("Game/Content/"))) P = TEXT("/Game/") + P.RightChop(13);
+	else if (P.StartsWith(TEXT("Content/"))) P = TEXT("/Game/") + P.RightChop(8);
+	else if (!P.StartsWith(TEXT("/"))) P = TEXT("/") + P;
+	if (!P.Contains(TEXT("."))) P += TEXT(".") + FPackageName::GetShortName(P);
+	return P;
+}
+
+TAutoConsoleVariable<int32> CVarDebug(TEXT("ih.veh.debug"), 0,
+	TEXT("1: draw the Vehicles studio's lanes (green, one-lane bridge orange), junction controls, kerb spots (blue) and driveways (yellow)."));
+
+UIHVehiclesSubsystem* SubsystemFor(UWorld* World)
+{
+	return World ? World->GetSubsystem<UIHVehiclesSubsystem>() : nullptr;
+}
+
+FAutoConsoleCommandWithWorldAndArgs GStatsCmd(
+	TEXT("ih.veh.stats"), TEXT("Log the town's vehicles by role, wear stage and driving mode."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+	{
+		if (UIHVehiclesSubsystem* Veh = SubsystemFor(World)) Veh->LogStats();
+	}));
+
+FAutoConsoleCommandWithWorldAndArgs GFreezeCmd(
+	TEXT("ih.veh.freeze"), TEXT("ih.veh.freeze [0/1]: stop traffic where it is (no argument toggles)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+	{
+		if (UIHVehiclesSubsystem* Veh = SubsystemFor(World))
+		{
+			Veh->SetFrozen(Args.Num() > 0 ? FCString::Atoi(*Args[0]) != 0 : !Veh->IsFrozen());
+			UE_LOG(LogIHVehicles, Display, TEXT("IH_VEH: traffic %s."), Veh->IsFrozen() ? TEXT("frozen") : TEXT("running"));
+		}
+	}));
+
+FAutoConsoleCommandWithWorldAndArgs GReloadCmd(
+	TEXT("ih.veh.reload"), TEXT("Reload Data/Vehicles and Data/Town and rebuild the fleet and the day's traffic."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>&, UWorld* World)
+	{
+		if (UIHVehiclesSubsystem* Veh = SubsystemFor(World)) Veh->Reload();
+	}));
+} // namespace
+
+UIHVehiclesSubsystem* UIHVehiclesSubsystem::Get(const UObject* WorldContext)
+{
+	return SubsystemFor(WorldContext ? WorldContext->GetWorld() : nullptr);
+}
+
+void UIHVehiclesSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+	State = MakeShared<FIHVehState>();
+}
+
+void UIHVehiclesSubsystem::Deinitialize()
+{
+	bBegun = false;
+	bDataOk = false;
+	Meshes.Reset();
+	Holder = nullptr;
+	State.Reset();
+	Super::Deinitialize();
+}
+
+void UIHVehiclesSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (!InWorld.IsGameWorld()) return;
+	bBegun = true;
+	LoadData();
+}
+
+TStatId UIHVehiclesSubsystem::GetStatId() const
+{
+	RETURN_QUICK_DECLARE_CYCLE_STAT(UIHVehiclesSubsystem, STATGROUP_Tickables);
+}
+
+bool UIHVehiclesSubsystem::IsTickable() const
+{
+	return !IsTemplate() && bBegun && bDataOk && State.IsValid();
+}
+
+UWorld* UIHVehiclesSubsystem::GetTickableGameObjectWorld() const
+{
+	return GetWorld();
+}
+
+void UIHVehiclesSubsystem::Reload()
+{
+	if (!bBegun) return;
+	LoadData();
+}
+
+void UIHVehiclesSubsystem::LoadData()
+{
+	// A fresh state: Traffic's pointers into the old Config/Roads/Fleet go with it.
+	State = MakeShared<FIHVehState>();
+	FIHVehState& S = *State;
+	BuiltDay = -1;
+	BuiltRun = -1;
+	bDataOk = false;
+	for (UHierarchicalInstancedStaticMeshComponent* C : Meshes)
+	{
+		if (C) C->DestroyComponent();
+	}
+	Meshes.Reset();
+
+	std::string Err;
+	const FString ConfigText = ReadData(TEXT("Vehicles"), TEXT("vehicles.json"));
+	if (ConfigText.IsEmpty())
+	{
+		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: Data/Vehicles/vehicles.json not found; using built-in defaults."));
+	}
+	else if (!ihv::loadConfig(Utf8(ConfigText), S.Config, Err))
+	{
+		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: vehicles.json rejected (%s); using built-in defaults."), *Str(Err));
+		S.Config = ihv::defaultConfig();
+	}
+	if (S.Config.models.empty())
+	{
+		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: no vehicle models; no traffic."));
+		return;
+	}
+
+	const FString RoadsText = ReadData(TEXT("Town"), TEXT("roads.json"));
+	const FString LotsText = ReadData(TEXT("Town"), TEXT("lots.json"));
+	if (RoadsText.IsEmpty())
+	{
+		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: Data/Town/roads.json not found; no traffic."));
+		return;
+	}
+	if (LotsText.IsEmpty())
+	{
+		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: Data/Town/lots.json not found; no driveways, household cars park at the kerb."));
+	}
+	ihv::RoadsOptions Opt;
+	Opt.kerbSpotM = S.Config.traffic.kerbSpotM;
+	Opt.kerbSpotJunctionGapM = S.Config.traffic.kerbSpotJunctionGapM;
+	Opt.drivewayOffsetM = S.Config.traffic.drivewayOffsetM;
+	Err.clear();
+	S.Districts.clear();
+	{
+		ihv::json::Value Lots;
+		std::string JErr;
+		if (!LotsText.IsEmpty() && ihv::json::parse(Utf8(LotsText), Lots, JErr))
+		{
+			if (const ihv::json::Value* Arr = Lots.get("lots"))
+			{
+				for (const ihv::json::Value& L : Arr->items)
+				{
+					const ihv::json::Value* A = L.get("address");
+					const ihv::json::Value* D = L.get("district");
+					if (A && D) S.Districts[A->s] = D->s;
+				}
+			}
+		}
+	}
+	if (!ihv::loadRoads(Utf8(RoadsText), Utf8(LotsText), Opt, S.Roads, Err))
+	{
+		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: Data/Town roads unreadable (%s); no traffic."), *Str(Err));
+		S.Roads = ihv::Roads();
+		return;
+	}
+	if (S.Roads.empty())
+	{
+		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: Data/Town/roads.json has no drivable lanes; no traffic."));
+		return;
+	}
+	bDataOk = true;
+	UE_LOG(LogIHVehicles, Log, TEXT("IH_VEH: %d models, %d paints, %d lanes, %d nodes, %d kerb spots, %d driveways."),
+		int32(S.Config.models.size()), int32(S.Config.paints.size()), int32(S.Roads.lanes.size()), int32(S.Roads.nodes.size()),
+		int32(S.Roads.kerb.size()), int32(S.Roads.driveways.size()));
+	BuildMeshes();
+}
+
+void UIHVehiclesSubsystem::BuildMeshes()
+{
+	FIHVehState& S = *State;
+	if (S.bMeshes) return;
+	UWorld* World = GetWorld();
+	if (!World) return;
+	if (!Holder)
+	{
+		FActorSpawnParameters P;
+		P.Name = TEXT("IHVehicles");
+		P.ObjectFlags |= RF_Transient;
+		Holder = World->SpawnActor<AActor>(AActor::StaticClass(), FTransform::Identity, P);
+		if (!Holder) return;
+		USceneComponent* Root = NewObject<USceneComponent>(Holder, TEXT("Root"));
+		Root->SetMobility(EComponentMobility::Movable);
+		Holder->SetRootComponent(Root);
+		Root->RegisterComponent();
+		bVisible = true;
+	}
+
+	UStaticMesh* Cube = nullptr;
+	const int32 NumModels = int32(S.Config.models.size());
+	S.ModelScale.SetNum(NumModels);
+	S.ModelLift.SetNum(NumModels);
+	S.Xf.SetNum(NumModels);
+	Meshes.SetNum(NumModels);
+	int32 Placeholders = 0;
+	for (int32 m = 0; m < NumModels; ++m)
+	{
+		const ihv::Model& Model = S.Config.models[size_t(m)];
+		UStaticMesh* Mesh = nullptr;
+		const FString Path = MeshObjectPath(Str(Model.mesh));
+		if (!Path.IsEmpty())
+		{
+			Mesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(Path)).LoadSynchronous();
+			if (!Mesh) UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: model %s: mesh %s not found; drawing a box."), *Str(Model.id), *Path);
+		}
+		if (Mesh)
+		{
+			// Real meshes: pivot on the ground at the body's centre, nose along +X, cm.
+			S.ModelScale[m] = FVector::OneVector;
+			S.ModelLift[m] = 0.f;
+		}
+		else
+		{
+			if (!Cube) Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+			Mesh = Cube;
+			// The engine cube is 100 cm with its pivot at the centre.
+			S.ModelScale[m] = FVector(Model.lengthM, Model.widthM, Model.heightM);
+			S.ModelLift[m] = float(Model.heightM * 50.0);
+			++Placeholders;
+		}
+		UHierarchicalInstancedStaticMeshComponent* C = NewObject<UHierarchicalInstancedStaticMeshComponent>(Holder);
+		C->SetupAttachment(Holder->GetRootComponent());
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetStaticMesh(Mesh);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetNumCustomDataFloats(NumCustomData);
+		C->RegisterComponent();
+		Meshes[m] = C;
+	}
+	S.bMeshes = true;
+	if (Placeholders > 0)
+	{
+		UE_LOG(LogIHVehicles, Log, TEXT("IH_VEH: %d of %d models drawn as placeholder boxes (no mesh yet)."), Placeholders, NumModels);
+	}
+}
+
+void UIHVehiclesSubsystem::SetVisible(bool bInVisible)
+{
+	if (bVisible == bInVisible || !Holder) return;
+	bVisible = bInVisible;
+	Holder->SetActorHiddenInGame(!bInVisible);
+}
+
+float UIHVehiclesSubsystem::ClockHour(const UIHSimSubsystem& Sim) const
+{
+	// The atmosphere's hour honours shot overrides (SetHourOverride); else the sim clock.
+	if (const AIHAtmosphere* A = State->Atmosphere.Get()) return A->GetHour();
+	return Sim.GetDate().Hour;
+}
+
+void UIHVehiclesSubsystem::ReadConditions(int32 Week)
+{
+	FIHVehState& S = *State;
+	ihv::Conditions C;
+	C.season = (Week / 13) & 3; // one played day = one season (same rule as NPC life)
+	AIHAtmosphere* A = S.Atmosphere.Get();
+	if (!A)
+	{
+		for (TActorIterator<AIHAtmosphere> It(GetWorld()); It; ++It)
+		{
+			A = *It;
+			break;
+		}
+		S.Atmosphere = A;
+	}
+	if (A)
+	{
+		C.night = A->GetNightAlpha();
+		C.rain = A->Wet;
+		C.snow = A->Snow;
+		// The Lighting studio's atmosphere (AIHLightingAtmosphere) publishes its
+		// FIHLightState as the UPROPERTY "State": read it by reflection so this module
+		// needs no dependency on ItsHistoryLighting.
+		const FStructProperty* Prop = FindFProperty<FStructProperty>(A->GetClass(), TEXT("State"));
+		if (Prop && Prop->Struct && Prop->Struct->GetFName() == FName(TEXT("IHLightState")))
+		{
+			const void* Light = Prop->ContainerPtrToValuePtr<void>(A);
+			auto Read = [Prop, Light](const TCHAR* Name, double& Out)
+			{
+				if (const FFloatProperty* F = FindFProperty<FFloatProperty>(Prop->Struct, Name))
+				{
+					Out = double(F->GetPropertyValue_InContainer(Light));
+				}
+			};
+			Read(TEXT("Rain"), C.rain);
+			Read(TEXT("Snow"), C.snow);
+			Read(TEXT("Fog"), C.fog);
+			Read(TEXT("NightAlpha"), C.night);
+			if (const FEnumProperty* E = FindFProperty<FEnumProperty>(Prop->Struct, TEXT("SeasonIndex")))
+			{
+				if (const FNumericProperty* N = E->GetUnderlyingProperty())
+				{
+					C.season = int(N->GetSignedIntPropertyValue(E->ContainerPtrToValuePtr<void>(Light))) & 3;
+				}
+			}
+		}
+	}
+	C.rain = FMath::Clamp(C.rain, 0.0, 1.0);
+	C.snow = FMath::Clamp(C.snow, 0.0, 1.0);
+	C.fog = FMath::Clamp(C.fog, 0.0, 1.0);
+	C.night = FMath::Clamp(C.night, 0.0, 1.0);
+	S.Cond = C;
+}
+
+void UIHVehiclesSubsystem::SetConditions(const FIHVehConditions& In)
+{
+	bConditionsOverride = true;
+	if (!State) return;
+	ihv::Conditions C;
+	C.season = FMath::Clamp(In.Season, 0, 3);
+	C.rain = FMath::Clamp(double(In.Rain), 0.0, 1.0);
+	C.snow = FMath::Clamp(double(In.Snow), 0.0, 1.0);
+	C.fog = FMath::Clamp(double(In.Fog), 0.0, 1.0);
+	C.night = FMath::Clamp(double(In.Night), 0.0, 1.0);
+	State->Cond = C;
+	if (State->bTraffic) State->Traffic.setConditions(C);
+}
+
+void UIHVehiclesSubsystem::SetObstacles(const TArray<FVector>& PositionsCm, float RadiusCm)
+{
+	if (!State || !State->bTraffic) return;
+	std::vector<ihv::Obstacle> Obs;
+	Obs.reserve(size_t(PositionsCm.Num()));
+	for (const FVector& P : PositionsCm)
+	{
+		ihv::Obstacle O;
+		O.pos.x = P.X / 100.0;
+		O.pos.y = P.Y / 100.0;
+		O.pos.z = P.Z / 100.0;
+		O.radius = FMath::Max(0.0, double(RadiusCm) / 100.0);
+		Obs.push_back(O);
+	}
+	State->Traffic.setObstacles(std::move(Obs));
+}
+
+bool UIHVehiclesSubsystem::Rebuild(const FIHDate& Date, UIHSimSubsystem& Sim)
+{
+	ih::Simulation* Simulation = Sim.GetSimulation();
+	if (!Simulation) return false;
+	const double T0 = FPlatformTime::Seconds();
+	FIHVehState& S = *State;
+	const ih::World& W = Simulation->world();
+#if IH_VEH_HAS_FROMSIM
+	S.Town = ihv::fromsim::town(S.Config, W, &S.Districts);
+#else
+	(void)W;
+	S.Town = ihv::Town();
+	S.Town.worldSeed = uint64_t(uint32(Sim.GetSeed()));
+	S.Town.year = Date.Year;
+	if (!bWarnedNoSim)
+	{
+		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: Libs/Vehicles/Adapters/FromSim.h missing; no household cars (town fleet and visitors only)."));
+		bWarnedNoSim = true;
+	}
+#endif
+	S.Fleet = ihv::buildFleet(S.Config, S.Town);
+	std::vector<ihv::Trip> Trips = ihv::planTrips(S.Config, S.Roads, S.Town, S.Fleet, int64_t(Date.DayIndex), S.Cond);
+	S.NumTrips = int32(Trips.size());
+	S.Traffic = ihv::Traffic();
+	S.Traffic.reset(S.Config, S.Roads, S.Fleet, std::move(Trips), double(ClockHour(Sim)), S.Cond);
+	S.bTraffic = true;
+	BuiltDay = Date.DayIndex;
+	BuiltRun = Sim.GetRunNumber();
+	BuildInstances();
+	UE_LOG(LogIHVehicles, Log, TEXT("IH_VEH: played day %d (year %d, season %d): %d vehicles (%d household, %d abandoned), %d trips, %.1f ms."),
+		Date.DayIndex, S.Town.year, S.Cond.season, int32(S.Fleet.vehicles.size()), S.Fleet.count(ihv::Role::Household),
+		S.Fleet.count(ihv::Role::Abandoned), S.NumTrips, (FPlatformTime::Seconds() - T0) * 1000.0);
+	return true;
+}
+
+void UIHVehiclesSubsystem::BuildInstances()
+{
+	BuildMeshes();
+	FIHVehState& S = *State;
+	const int32 NumVeh = int32(S.Fleet.vehicles.size());
+	S.InstanceOf.Init(INDEX_NONE, NumVeh);
+	S.Custom.Init(-1.f, NumVeh * NumCustomData);
+	for (int32 m = 0; m < Meshes.Num(); ++m)
+	{
+		if (Meshes[m]) Meshes[m]->ClearInstances();
+		S.Xf[m].Reset();
+	}
+	for (int32 i = 0; i < NumVeh; ++i)
+	{
+		const int32 m = S.Fleet.vehicles[size_t(i)].model;
+		if (!Meshes.IsValidIndex(m) || !Meshes[m]) continue;
+		S.InstanceOf[i] = Meshes[m]->AddInstance(FTransform::Identity);
+		S.Xf[m].Add(FTransform::Identity);
+	}
+	UpdateInstances(true);
+}
+
+void UIHVehiclesSubsystem::UpdateInstances(bool bForce)
+{
+	FIHVehState& S = *State;
+	if (!S.bTraffic) return;
+	const std::vector<ihv::VehicleState>& States = S.Traffic.states();
+	const int32 NumVeh = FMath::Min(int32(S.Fleet.vehicles.size()), S.InstanceOf.Num());
+	TArray<TArray<FTransform>> NewXf;
+	NewXf.SetNum(Meshes.Num());
+	for (int32 m = 0; m < Meshes.Num(); ++m) NewXf[m] = S.Xf[m];
+	TArray<bool> CustomDirty;
+	CustomDirty.Init(false, Meshes.Num());
+
+	for (int32 i = 0; i < NumVeh; ++i)
+	{
+		const int32 Inst = S.InstanceOf[i];
+		if (Inst == INDEX_NONE) continue;
+		const ihv::Vehicle& V = S.Fleet.vehicles[size_t(i)];
+		const int32 m = V.model;
+		UHierarchicalInstancedStaticMeshComponent* C = Meshes[m];
+		if (!C || !NewXf[m].IsValidIndex(Inst)) continue;
+
+		FTransform T(FRotator::ZeroRotator, FVector::ZeroVector, FVector::ZeroVector); // hidden
+		bool bHeadlights = false;
+		bool bBraking = false;
+		if (size_t(i) < States.size())
+		{
+			const ihv::VehicleState& St = States[size_t(i)];
+			// Visitors wait off the map until their trip; don't draw them there.
+			const bool bOffMap = S.Traffic.offMap(uint32_t(i));
+			if (!bOffMap)
+			{
+				FVector Dir(St.dirX, St.dirY, St.dirZ);
+				if (Dir.IsNearlyZero()) Dir = FVector::ForwardVector;
+				T = FTransform(Dir.Rotation(), Cm(St.pos, S.ModelLift[m]), S.ModelScale[m]);
+			}
+			bHeadlights = St.headlights;
+			bBraking = St.braking;
+		}
+		NewXf[m][Inst] = T;
+
+		ihv::Rgb Paint;
+		if (V.paint >= 0 && size_t(V.paint) < S.Config.paints.size()) Paint = S.Config.paints[size_t(V.paint)].color;
+		const float Data[NumCustomData] = {
+			float(Paint.r), float(Paint.g), float(Paint.b),
+			float(FMath::Clamp(V.wear / 100.0, 0.0, 1.0)),
+			float(FMath::Clamp(V.dirt, 0.0, 1.0)),
+			bHeadlights ? 1.f : 0.f,
+			bBraking ? 1.f : 0.f,
+			V.onBlocks ? 1.f : 0.f
+		};
+		float* Sent = &S.Custom[i * NumCustomData];
+		for (int32 k = 0; k < NumCustomData; ++k)
+		{
+			if (Sent[k] == Data[k]) continue;
+			Sent[k] = Data[k];
+			C->SetCustomDataValue(Inst, k, Data[k], false);
+			CustomDirty[m] = true;
+		}
+	}
+
+	for (int32 m = 0; m < Meshes.Num(); ++m)
+	{
+		UHierarchicalInstancedStaticMeshComponent* C = Meshes[m];
+		if (!C) continue;
+		bool bMoved = bForce;
+		for (int32 k = 0; !bMoved && k < NewXf[m].Num(); ++k)
+		{
+			bMoved = !NewXf[m][k].Equals(S.Xf[m][k], 0.1);
+		}
+		if (bMoved && NewXf[m].Num() > 0)
+		{
+			C->BatchUpdateInstancesTransforms(0, NewXf[m], true, true, true);
+			S.Xf[m] = MoveTemp(NewXf[m]);
+		}
+		else if (CustomDirty[m])
+		{
+			C->MarkRenderStateDirty();
+		}
+	}
+}
+
+void UIHVehiclesSubsystem::Tick(float DeltaTime)
+{
+	if (!State) return;
+	UIHSimSubsystem* Sim = UIHSimSubsystem::Get(GetWorld());
+	if (!Sim || !Sim->HasRun())
+	{
+		SetVisible(false);
+		return;
+	}
+	const EIHPhase Phase = Sim->GetPhase();
+	if (Phase == EIHPhase::TimeSkip || Phase == EIHPhase::Boot)
+	{
+		// Years pass: the next life gets a new fleet (older cars, new owners).
+		SetVisible(false);
+		BuiltDay = -1;
+		return;
+	}
+	FIHVehState& S = *State;
+	const FIHDate Date = Sim->GetDate();
+	if (!bConditionsOverride) ReadConditions(Date.Week);
+	if (BuiltDay != Date.DayIndex || BuiltRun != Sim->GetRunNumber())
+	{
+		if (!Rebuild(Date, *Sim)) return;
+	}
+	else if (!bConditionsOverride)
+	{
+		S.Traffic.setConditions(S.Cond);
+	}
+	SetVisible(true);
+	if (!bFrozen)
+	{
+		// Long hitches (loading, breakpoints) would make cars jump: cap the step.
+		S.Traffic.step(double(FMath::Clamp(DeltaTime, 0.f, 0.25f)), double(ClockHour(*Sim)));
+	}
+	UpdateInstances(false);
+	if (CVarDebug.GetValueOnGameThread() != 0) DrawDebug();
+}
+
+void UIHVehiclesSubsystem::DrawDebug() const
+{
+	UWorld* World = GetWorld();
+	if (!World || !State) return;
+	const FIHVehState& S = *State;
+	for (const ihv::Lane& L : S.Roads.lanes)
+	{
+		const FColor Col = L.shared ? FColor::Orange : FColor::Green;
+		const size_t N = L.pts.size();
+		for (size_t k = 1; k < N; ++k)
+		{
+			if (k + 1 == N)
+			{
+				DrawDebugDirectionalArrow(World, Cm(L.pts[k - 1], 40.0), Cm(L.pts[k], 40.0), 150.f, Col, false, -1.f, 0, 6.f);
+			}
+			else
+			{
+				DrawDebugLine(World, Cm(L.pts[k - 1], 40.0), Cm(L.pts[k], 40.0), Col, false, -1.f, 0, 6.f);
+			}
+		}
+	}
+	for (const ihv::Node& N : S.Roads.nodes)
+	{
+		FColor Col;
+		switch (N.control)
+		{
+		case ihv::Control::Signal: Col = FColor::Red; break;
+		case ihv::Control::BlinkingYellow: Col = FColor::Yellow; break;
+		case ihv::Control::StopAllWay: Col = FColor::Magenta; break;
+		case ihv::Control::StopMinor: Col = FColor::Purple; break;
+		default: continue;
+		}
+		DrawDebugPoint(World, Cm(N.pos, 80.0), 18.f, Col, false, -1.f, 0);
+	}
+	auto Spot = [World](const ihv::ParkingSpot& P, const FColor& Col)
+	{
+		const FVector At = Cm(P.pos, 30.0);
+		DrawDebugPoint(World, At, 10.f, Col, false, -1.f, 0);
+		DrawDebugLine(World, At, At + FVector(P.dirX, P.dirY, 0.0) * 200.0, Col, false, -1.f, 0, 3.f);
+	};
+	for (const ihv::ParkingSpot& P : S.Roads.kerb) Spot(P, FColor::Blue);
+	for (const ihv::ParkingSpot& P : S.Roads.driveways) Spot(P, FColor::Yellow);
+}
+
+FIHVehicleStats UIHVehiclesSubsystem::GetStats() const
+{
+	FIHVehicleStats Out;
+	Out.ByRole.Init(0, int32(ihv::Role::Count));
+	if (!State) return Out;
+	const FIHVehState& S = *State;
+	Out.PlayedDay = BuiltDay;
+	Out.Vehicles = int32(S.Fleet.vehicles.size());
+	Out.Moving = S.bTraffic ? S.Traffic.movingCount() : 0;
+	Out.Trips = S.NumTrips;
+	Out.Lanes = int32(S.Roads.lanes.size());
+	for (int32 r = 0; r < int32(ihv::Role::Count); ++r) Out.ByRole[r] = S.Fleet.count(ihv::Role(r));
+	return Out;
+}
+
+void UIHVehiclesSubsystem::LogStats() const
+{
+	if (!State || !bDataOk)
+	{
+		UE_LOG(LogIHVehicles, Display, TEXT("IH_VEH: no traffic (data missing; see earlier warnings)."));
+		return;
+	}
+	const FIHVehState& S = *State;
+	UE_LOG(LogIHVehicles, Display, TEXT("IH_VEH: played day %d, %d vehicles, %d trips, %d moving, %d lanes, %d kerb spots, %d driveways%s."),
+		BuiltDay, int32(S.Fleet.vehicles.size()), S.NumTrips, S.bTraffic ? S.Traffic.movingCount() : 0, int32(S.Roads.lanes.size()),
+		int32(S.Roads.kerb.size()), int32(S.Roads.driveways.size()), bFrozen ? TEXT(", frozen") : TEXT(""));
+
+	FString Roles;
+	for (int32 r = 0; r < int32(ihv::Role::Count); ++r)
+	{
+		Roles += FString::Printf(TEXT(" %s=%d"), UTF8_TO_TCHAR(ihv::toString(ihv::Role(r))), S.Fleet.count(ihv::Role(r)));
+	}
+	UE_LOG(LogIHVehicles, Display, TEXT("IH_VEH: by role:%s"), *Roles);
+
+	int32 Stages[int32(ihv::WearStage::Count)] = {};
+	for (const ihv::Vehicle& V : S.Fleet.vehicles)
+	{
+		const int32 St = int32(V.stage);
+		if (St >= 0 && St < int32(ihv::WearStage::Count)) ++Stages[St];
+	}
+	FString StageText;
+	for (int32 k = 0; k < int32(ihv::WearStage::Count); ++k)
+	{
+		StageText += FString::Printf(TEXT(" %s=%d"), UTF8_TO_TCHAR(ihv::toString(ihv::WearStage(k))), Stages[k]);
+	}
+	UE_LOG(LogIHVehicles, Display, TEXT("IH_VEH: by wear stage:%s"), *StageText);
+
+	if (S.bTraffic)
+	{
+		static const TCHAR* ModeNames[] = { TEXT("Parked"), TEXT("Pulling"), TEXT("Driving"), TEXT("Waiting"), TEXT("Stopped") };
+		int32 Modes[UE_ARRAY_COUNT(ModeNames)] = {};
+		for (const ihv::VehicleState& St : S.Traffic.states())
+		{
+			const int32 M = int32(St.mode);
+			if (M >= 0 && M < int32(UE_ARRAY_COUNT(ModeNames))) ++Modes[M];
+		}
+		FString ModeText;
+		for (int32 k = 0; k < int32(UE_ARRAY_COUNT(ModeNames)); ++k) ModeText += FString::Printf(TEXT(" %s=%d"), ModeNames[k], Modes[k]);
+		UE_LOG(LogIHVehicles, Display, TEXT("IH_VEH: by mode:%s"), *ModeText);
+	}
+}
