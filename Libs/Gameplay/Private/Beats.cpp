@@ -202,7 +202,8 @@ FactMilestone factMilestone(const std::string& kind, const std::vector<int64_t>&
 }
 
 std::string factEventName(const std::string& kind, const std::string& text) {
-  // Sim/Private/Fate.cpp writes this fact with this text; no other Omen fact starts so.
+  // Mirrors ih::kAllOmensMetFactText (Sim Types.h); Libs can't include Sim/. The
+  // Unreal module compares against the sim's constant directly.
   static const char kAllSigns[] = "Every sign of this life has come to pass";
   if (kind == "Omen" && text.compare(0, sizeof(kAllSigns) - 1, kAllSigns) == 0) return "Fact.Omen.All";
   return "Fact." + kind;
