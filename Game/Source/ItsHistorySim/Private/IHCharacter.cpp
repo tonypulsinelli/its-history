@@ -280,6 +280,15 @@ void AIHCharacter::SetActivity(FName InAnimId, FName InFaceAnimId)
 	ActivityFace = InFaceAnimId;
 }
 
+void AIHCharacter::SetInteractionPartner(AIHCharacter* InPartner, bool bInitiator)
+{
+	if (InPartner == this) InPartner = nullptr;
+	if (InteractionPartner.Get() == InPartner && (InPartner == nullptr || bInteractionInitiator == bInitiator)) return;
+	InteractionPartner = InPartner;
+	bInteractionInitiator = InPartner != nullptr && bInitiator;
+	OnInteractionPartnerChanged.Broadcast(InPartner, bInteractionInitiator);
+}
+
 void AIHCharacter::ReactToPlayer_Implementation(const FIHReaction& Reaction, const FVector& PlayerLocation)
 {
 	if (!Reaction.AnimId.IsNone() || !Reaction.FaceAnimId.IsNone()) SetActivity(Reaction.AnimId, Reaction.FaceAnimId);
