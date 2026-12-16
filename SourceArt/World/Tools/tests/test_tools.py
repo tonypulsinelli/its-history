@@ -515,6 +515,15 @@ class HouseScriptTests(unittest.TestCase):
                             self.assertLessEqual(abs(py), lot[1] / 2 + 0.01)
                     for slot in kit[mesh]["slots"]:
                         self.assertIn(H.part_material(part, slot), names)
+            # the house run imports only the building kit (not build/street/interior families)
+            base = set(H.base_kit_ids())
+            self.assertTrue({m for _, m, *_ in H.house_layout()} <= base)
+            self.assertNotIn("SM_Pool", base)
+            # street ground instances pick M_ITH_Ground's asphalt / sidewalk layers
+            plans = {p["name"]: p for p in M.plan_instances(C.load_data("kit"), C.load_data("art_tokens"))}
+            self.assertEqual(C.LAYER_INDEX[plans["MI_ITH_Ground_Street_Asphalt"]["layer"]], 1)
+            self.assertEqual(C.LAYER_INDEX[plans["MI_ITH_Ground_Street_Sidewalk"]["layer"]], 2)
+            self.assertEqual(C.LAYER_INDEX[plans["MI_ITH_Ground_Street_Curb"]["layer"]], 2)
         finally:
             sys.path.remove(EDITOR)
             sys.path.remove(os.path.dirname(script))
@@ -844,6 +853,8 @@ class ScannedMastersTests(unittest.TestCase):
                 names = [n["props"]["parameter_name"] for n in texs]
                 self.assertEqual(len(names), len(set(names)), "one sampler per texture/tile")
                 self.assertTrue(set(plan.outputs) >= {"base", "rough", "normal", "ao"})
+                # instance colours really reach the colour output (not only the zero-weight "keep" sum)
+                self.assertIn("BaseColor", plan.reachable_params({"base": plan.outputs["base"]}))
                 if name != "M_ITH_Ground":
                     self.assertIn("mask", plan.outputs)   # break-away / roof holes stay masked
                 # only the required roles: still builds, optional ones fall back to constants

@@ -430,12 +430,12 @@ def _wire_substrate(mat, out):
     return ok
 
 
-def make_master(name, colour, rough, kind):
+def make_master(name, colour, rough, kind, force=False):
     import ith_common as C
     path = C.master_path(name)
     existing = C.load_asset_or_none(path)
     if existing is not None:
-        if _master_ok(existing):
+        if _master_ok(existing) and not force:
             log(f"{name} is current ({PLACEHOLDER_TAG}), kept")
             return
         vec, sca = _param_names(existing)
@@ -482,6 +482,19 @@ def build_scanned_masters():
         return set()
     log(f"scanned masters: {sorted(done) or 'none (surfaces missing, see Saved/ITH/megascans_report.json)'}")
     return done
+
+
+def _scanned_failed():
+    mod = sys.modules.get("ith_scanned_masters")
+    return set(getattr(mod, "LAST_FAILED", ())) if mod is not None else set()
+
+
+def base_kit_ids():
+    """Module ids from kit.json itself (not its module_files): what BP_ITH_House_A is built from."""
+    import json
+    import ith_common as C
+    with open(os.path.join(C.DATA_DIR, "kit.json"), "r", encoding="utf-8") as f:
+        return [m["id"] for m in json.load(f)["modules"]]
 
 
 def make_survivor_instances():
@@ -594,14 +607,17 @@ def main():
     generate_meshes()
     ensure_mpc()
     scanned = build_scanned_masters()
+    failed = _scanned_failed()
     for name, (colour, rough, kind) in MASTERS.items():
         if name not in scanned:
-            make_master(name, colour, rough, kind)
+            make_master(name, colour, rough, kind, force=name in failed)
     import ith_make_materials
     import ith_import_kit
     ith_make_materials.make_materials()
     make_survivor_instances()
-    ith_import_kit.import_kit()
+    # the house needs only the building kit; build/street/interior families import on demand
+    # (ITH_KIT_ALL=1 imports every family)
+    ith_import_kit.import_kit(None if os.environ.get("ITH_KIT_ALL") == "1" else base_kit_ids())
     cls = build_house_bp()
     print(f"ITH_WORLD_HOUSE_CLASS={cls}")
     log(f"ITH_WORLD_HOUSE_CLASS={cls}")

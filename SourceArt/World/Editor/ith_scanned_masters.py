@@ -540,6 +540,8 @@ def graph_ground(g, colour, rough):
         t = g.ramp(P["big"], 0.35, 0.65)
         lawn = {k: g.lerp(lk[k], la[k], t) for k in ("bc", "n", "r")}
     bc = g.mul(lawn["bc"], g.lerp(0.85, 1.1, P["mid"]))
+    # instances recolour the scan (lawn greens, dead grass, foliage, bark) like the other masters do
+    bc = g.lerp(bc, _tint(g, bc, P["base"], 2.0), g.scalar("GroundTint", 0.8))
     n, r = lawn["n"], lawn["r"]
     # kept -> dry -> soil
     dry = g.mul(g.mul(g.lum(bc), g.col(DRY_GRASS)), 2.4)
@@ -708,13 +710,19 @@ def build_all(avail=None):
     if avail is None:
         avail = IM.run()
     done = set()
+    LAST_FAILED.clear()
     for name in SCANNED_MASTERS:
         try:
             if build_master(name, avail, surfaces):
                 done.add(name)
         except Exception as ex:  # noqa: BLE001
+            # its graph may be half rebuilt: callers must rebuild the placeholder, not trust old params
+            LAST_FAILED.add(name)
             log(f"WARNING {name}: scanned build failed ({ex}); placeholder will be used")
     return done
+
+
+LAST_FAILED = set()   # masters whose scanned build threw during the last build_all()
 
 
 if __name__ == "__main__":

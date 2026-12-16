@@ -44,7 +44,9 @@ PARAM_BASE_COLOR = "BaseColor"      # vector, linear colour
 PARAM_LAYER = "LayerIndex"          # scalar, see LAYER_INDEX
 PARAM_WEAR = "Wear"                 # material scalar 0..1 (= Wear/100), engine contract
 WEAR_CPD_INDEX = 0
-LAYER_INDEX = {"siding": 0, "brick": 1, "stone": 2, "stucco": 3, "paint": 4, "metal": 5}
+LAYER_INDEX = {"siding": 0, "brick": 1, "stone": 2, "stucco": 3, "paint": 4, "metal": 5,
+               # M_ITH_Ground's own layers (0 = lawn by default)
+               "street_asphalt": 1, "street_sidewalk": 2}
 
 
 def log(msg: str) -> None:
