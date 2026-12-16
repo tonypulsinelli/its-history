@@ -95,5 +95,4 @@ private:
 	float AgeArmSwing = 1.f;
 	float RequestedSpeedCmS = -1.f;
 	bool bMotionMatchingActive = false;
-	bool bLocomotionChecked = false; // ih.anim.mm: added UIHLocomotionComponent once
 };

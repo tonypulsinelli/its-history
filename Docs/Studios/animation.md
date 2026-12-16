@@ -80,10 +80,13 @@ sat and re-attaches the body under it; turning it off restores the body.
 2. **Enable.** Console `ih.anim.mm 1` (or `[ConsoleVariables] ih.anim.mm=1` in `DefaultEngine.ini`,
    or `bForceEnable` on a character Blueprint's `UIHLocomotionComponent`). The router adds the
    component to each `AIHCharacter`; `ih.anim.mm 0` tears it down. Paths are soft and editable:
-   `DriverMesh`, `DriverAnimClass` (default GASP's `SandboxCharacter_CMC_ABP`; our copy is
-   `ABP_IH_MM_Driver`), `BodyAnimClass`, `BodyMesh` (only used when the body has no mesh).
-   Missing assets: one warning (`LogIHAnimMM`), then nothing changes.
-3. **Speed.** The router now fills `DesiredSpeedCmS` = the director's walk speed x
+   `DriverMesh`, `DriverAnimClass` (default our copy `ABP_IH_MM_Driver`; if it is missing, GASP's
+   `SandboxCharacter_CMC_ABP` with one warning), `BodyAnimClass`, `BodyMesh` (only used when the
+   body has no mesh: then it goes at the capsule bottom, yaw -90, and the peg placeholder parts
+   are hidden until teardown). Missing assets: one warning (`LogIHAnimMM`), then nothing changes.
+   While the person has an `ActivityAnim` (or a montage plays on the body) MM is torn down, the
+   body gets its own AnimBP back, and MM is rebuilt when the activity ends.
+3. **Speed.** While MM drives the body, the router fills `DesiredSpeedCmS` (0 otherwise) = the director's walk speed x
    `WalkSpeedScale`, capped by the stage's gait (`Data/Animation/gait.csv` via `chooseGait`).
    `SetAgeMotion(WalkSpeedScale, Stoop, ArmSwing)` (router or locomotion component) stores the
    Characters studio's age motion in `FIHAnimState`. `bApplySpeedToMovement` (off) caps
@@ -98,6 +101,9 @@ What the PC run must check:
 - With `ih.anim.mm 1` in PIE: a walking person's MetaHuman body moves its feet (no T-pose, no
   slide), the mannequin is invisible and casts no shadow, and the log has one
   `Motion Matching on` line per person and no `assets missing` warning.
-- GASP's `SandboxCharacter_CMC_ABP` reads the pawn through `CharacterMovementComponent`; if it
-  needs GASP's pawn interface or a trajectory component our `AIHCharacter` lacks, note which
-  in the run report (next card adapts `ABP_IH_MM_Driver`).
+- Pawn interface: GASP's AnimBP gets gait/stance/overlay from the pawn through the Blueprint
+  interface `BPI_SandboxCharacter_Pawn` (`Get_PropertiesForAnimation`). C++ can't implement a
+  Blueprint interface, so `AIHCharacter` gives it defaults. `mm_setup.json` `pawn_interface`
+  says whether the driver references it, and `missing` then carries the manual step: a
+  Blueprint subclass of `AIHCharacter` implementing it, gait from the router's `DesiredSpeedCmS`.
+- `outputs.retarget_abp.ik_retargeters` names the IK Retargeter the retarget copy uses (warns if none).

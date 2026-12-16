@@ -86,6 +86,9 @@ UIHAnimCatalogSubsystem* UIHAnimRouterComponent::Catalog() const
 void UIHAnimRouterComponent::BeginPlay()
 {
 	Super::BeginPlay();
+	// ih.anim.mm 1: Motion Matching locomotion (ANM-03), off by default. Read once here;
+	// turning it on later adds the component through the cvar's change callback.
+	if (UIHLocomotionComponent::IsEnabledByCVar()) UIHLocomotionComponent::EnsureOn(Cast<AIHCharacter>(GetOwner()));
 	Resolve();
 }
 
@@ -133,12 +136,6 @@ float UIHAnimRouterComponent::CameraDistanceCm() const
 void UIHAnimRouterComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	if (!bLocomotionChecked && UIHLocomotionComponent::IsEnabledByCVar())
-	{
-		// ih.anim.mm 1: Motion Matching locomotion (ANM-03). Off by default.
-		bLocomotionChecked = true;
-		UIHLocomotionComponent::EnsureOn(Cast<AIHCharacter>(GetOwner()));
-	}
 	SinceResolve += DeltaTime;
 	const double Hz = ihanim::updateHzFor(static_cast<ihanim::Tier>(static_cast<uint8>(State.Tier)));
 	if (Hz <= 0.0)
@@ -190,8 +187,10 @@ void UIHAnimRouterComponent::Resolve()
 	// Leg scale ~ height vs the adult reference (children's exact leg factors live in
 	// the character body bands; height tracks them closely).
 	const double LegScale = FMath::Clamp(HeightCm / kAdultReferenceHeightCm, 0.3f, 1.3f);
+	if (bMotionMatchingActive)
 	{
-		// Desired top speed: what the director asks x the age scale, capped by the stage's gait.
+		// Desired top speed (Motion Matching only): what the director asks x the age scale,
+		// capped by the stage's gait.
 		float Requested = RequestedSpeedCmS;
 		if (Requested < 0.f)
 		{

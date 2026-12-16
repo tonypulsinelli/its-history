@@ -6,12 +6,16 @@
 // It's History, a game by Apoth/TP. *** UNTESTED IN UE until the PC builds it.
 //
 // Off by default: console variable `ih.anim.mm 1` (or bForceEnable on a character
-// Blueprint). Missing assets: logs once and does nothing. Assets come from
+// Blueprint). Missing assets: logs once and does nothing. While the owner has an
+// ActivityAnim or a montage plays, MM is torn down (body gets its own AnimBP back)
+// and rebuilt afterwards. When the body has no skeletal mesh (AIHCharacter's pegs),
+// SKM_Body goes on at the capsule bottom, yaw -90, and the pegs are hidden meanwhile. Assets come from
 // SourceArt/Animation/Editor/ith_anim_mm_setup.py (report mm_setup.json).
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Components/SkeletalMeshComponent.h"  // EAnimationMode
 #include "IHLocomotionComponent.generated.h"
 
 class AIHCharacter;
@@ -19,6 +23,7 @@ class UAnimInstance;
 class USceneComponent;
 class USkeletalMesh;
 class USkeletalMeshComponent;
+class UStaticMeshComponent;
 class UIHAnimRouterComponent;
 
 UCLASS(ClassGroup = (ItsHistory), meta = (BlueprintSpawnableComponent))
@@ -86,6 +91,9 @@ private:
 	UPROPERTY(Transient) TWeakObjectPtr<USceneComponent> OldBodyParent;
 	UPROPERTY(Transient) TSubclassOf<UAnimInstance> OldBodyAnimClass;
 	FName OldBodySocket;
+	TEnumAsByte<EAnimationMode::Type> OldBodyAnimMode = EAnimationMode::AnimationBlueprint;
+	bool bAssignedBodyMesh = false;  // the body had no mesh; Teardown clears it again
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> HiddenPlaceholders;  // AIHCharacter's pegs we hid
 	FTransform OldBodyRelative;
 	float BaseMaxWalkSpeed = -1.f;  // the director's speed, before our cap
 	float LastWrittenSpeed = -1.f;

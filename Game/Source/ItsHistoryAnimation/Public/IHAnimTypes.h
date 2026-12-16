@@ -69,7 +69,8 @@ struct ITSHISTORYANIMATION_API FIHAnimState
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float Stoop = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float ArmSwing = 1.f;
 	// Top speed (cm/s) this person should move at: the requested walk speed x WalkSpeedScale,
-	// capped by the stage's gait (Data/Animation/gait.csv; elders never run). 0 = stand.
+	// capped by the stage's gait (Data/Animation/gait.csv; elders never run). 0 = stand, and
+	// always 0 unless bMotionMatching (only computed while Motion Matching drives the body).
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") float DesiredSpeedCmS = 0.f;
 	// True while UIHLocomotionComponent drives the body from the hidden GASP mannequin.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bMotionMatching = false;

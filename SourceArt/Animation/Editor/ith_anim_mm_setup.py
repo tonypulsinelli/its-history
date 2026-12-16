@@ -22,7 +22,9 @@ What it does (read-mostly, idempotent):
        GASP's runtime retarget AnimBP      -> ABP_IH_MM_MetaHumanRetarget
      when the source exists and the copy doesn't. Existing copies are kept.
      GASP's originals are never modified or saved.
-  3. Records precisely what is missing (report "missing") instead of crashing.
+  3. Records precisely what is missing (report "missing") instead of crashing,
+     including the manual pawn-interface step (BPI_SandboxCharacter_Pawn) when
+     the driver AnimBP uses it, and which IK Retargeter the retarget copy uses.
 
 Run on the PC runner: run_script ith_anim_mm_setup. Report: logs\\Animation\\mm_setup.json.
 """
@@ -58,6 +60,20 @@ MH_SKELETON = "/MetaHumanCharacter/Female/Medium/NormalWeight/Body/metahuman_bas
 # Outputs (ours). UIHLocomotionComponent's defaults name these (tests check they agree).
 OUT_DRIVER = MM_ROOT + "/ABP_IH_MM_Driver"
 OUT_RETARGET = MM_ROOT + "/ABP_IH_MM_MetaHumanRetarget"
+
+# GASP's AnimBP reads gait/stance/overlay from the pawn through this Blueprint
+# interface (Get_PropertiesForAnimation). AIHCharacter is C++ and cannot implement it.
+PAWN_INTERFACE = "BPI_SandboxCharacter_Pawn"
+MANUAL_PAWN_INTERFACE = (
+    "The driver AnimBP reads gait/stance/overlay from the pawn through the Blueprint interface "
+    "%s (Get_PropertiesForAnimation); AIHCharacter (C++) does not implement it, so the driver "
+    "gets the interface defaults. Do once by hand: create a Blueprint subclass of AIHCharacter "
+    "(e.g. %s/BP_IH_MMCharacter), Class Settings > Implemented Interfaces > add %s, implement "
+    "Get_PropertiesForAnimation returning Gait from the IHAnimRouter component's "
+    "GetAnimState().DesiredSpeedCmS (walk below ~250 cm/s, run above), Stance = Stand, Overlay = Default; "
+    "register it in the UIHCharacterKit for the life stages that use Motion Matching."
+    % (PAWN_INTERFACE, MM_ROOT, PAWN_INTERFACE)
+)
 
 MANUAL_RETARGET_ABP = (
     "No runtime retarget AnimBlueprint came across with GASP. Build it by hand once: "
@@ -133,6 +149,22 @@ def looks_like_character_bp(package: str, parent_tag: str) -> bool:
     return named and ("character" in parent or "pawn" in parent or "sandbox" in parent or parent == "")
 
 
+def interface_refs(deps, name: str = PAWN_INTERFACE):
+    """Dependency package paths that name the interface (leaf match), sorted."""
+    return sorted(d for d in deps if d.rsplit("/", 1)[-1] == name)
+
+
+def retargeter_refs(deps):
+    """Dependency package paths that look like IK Retargeters (RTG_ leaf), sorted."""
+    return sorted(d for d in deps if d.rsplit("/", 1)[-1].startswith("RTG_"))
+
+
+def saved_action(saved, exists_after: bool) -> str:
+    """After duplicate_asset + save_asset: 'duplicated' only when the save said yes
+    and the copy is really there; else 'save_failed'."""
+    return "duplicated" if (saved is not False and exists_after) else "save_failed"
+
+
 def count_by(values):
     out = {}
     for v in values:
@@ -149,6 +181,24 @@ def _exists(pkg: str) -> bool:
     except Exception as exc:  # noqa: BLE001
         C.warn("does_asset_exist %s: %s" % (pkg, exc))
         return False
+
+
+def _deps_of(pkg: str):
+    """Hard + soft package dependencies of an asset (registry), as package paths."""
+    out = []
+    for soft in (False, True):
+        try:
+            opts = unreal.AssetRegistryDependencyOptions(
+                include_soft_package_references=soft,
+                include_hard_package_references=not soft,
+                include_searchable_names=False,
+                include_soft_management_references=False,
+                include_hard_management_references=False,
+            )
+            out += [str(d) for d in (C.registry().get_dependencies(pkg, opts) or [])]
+        except Exception as exc:  # noqa: BLE001
+            C.warn("dependencies of %s: %s" % (pkg, exc))
+    return sorted(set(out))
 
 
 def _prop(obj, name):
@@ -305,14 +355,18 @@ def _duplicate(src: str, dst: str, label: str, report):
             if made is None:
                 raise RuntimeError("duplicate_asset returned None")
             # Save only the new copy: the source (GASP's original) is never saved.
-            unreal.EditorAssetLibrary.save_asset(dst, only_if_is_dirty=False)
-            row["action"] = "duplicated"
-            C.log("%s: duplicated %s -> %s" % (label, src, dst))
+            saved = unreal.EditorAssetLibrary.save_asset(dst, only_if_is_dirty=False)
+            row["action"] = saved_action(saved, _exists(dst))
+            if row["action"] == "duplicated":
+                C.log("%s: duplicated %s -> %s" % (label, src, dst))
+            else:
+                C.warn("%s: duplicated %s -> %s but save_asset returned %r / not on disk; not counted as ready"
+                       % (label, src, dst, saved))
         except Exception as exc:  # noqa: BLE001
             row["action"] = "failed"
             row["error"] = str(exc)
             C.warn("%s: duplicate %s -> %s failed: %s" % (label, src, dst, exc))
-    elif action == "kept":
+    elif action == "kept":  # copy_action saw does_asset_exist(dst)
         C.log("%s: %s already exists, kept" % (label, dst))
     report["outputs"][label] = row
     return row
@@ -345,7 +399,21 @@ def main():
     _retargeters(report)
 
     # Driver: our own copy of the mannequin AnimBP, so we can tune it without touching GASP's.
-    _duplicate(DRIVER_ABP if report["inputs"]["driver_abp"]["exists"] else "", OUT_DRIVER, "driver_abp", report)
+    drow = _duplicate(DRIVER_ABP if report["inputs"]["driver_abp"]["exists"] else "", OUT_DRIVER, "driver_abp", report)
+
+    # Pawn interface: does the driver AnimBP (our copy, else GASP's) read the pawn through it?
+    driver_pkg = OUT_DRIVER if drow["action"] in ("kept", "duplicated") else (
+        DRIVER_ABP if report["inputs"]["driver_abp"]["exists"] else "")
+    refs = interface_refs(_deps_of(driver_pkg)) if driver_pkg else []
+    report["pawn_interface"] = {"interface": PAWN_INTERFACE, "driver_abp": driver_pkg,
+                                "referenced_by_driver": bool(refs), "references": refs,
+                                "implemented_by_AIHCharacter": False}
+    if refs:
+        C.warn("driver AnimBP %s uses %s; AIHCharacter does not implement it (gait/stance default)"
+               % (driver_pkg, PAWN_INTERFACE))
+        report["missing"].append(MANUAL_PAWN_INTERFACE)
+    elif driver_pkg:
+        C.log("driver AnimBP %s does not reference %s" % (driver_pkg, PAWN_INTERFACE))
 
     # Retarget AnimBP for the MetaHuman body.
     cands = retarget_abp_candidates(rows)
@@ -358,11 +426,19 @@ def main():
     if row["action"] == "missing":
         report["missing"].append(MANUAL_RETARGET_ABP)
         C.warn(MANUAL_RETARGET_ABP)
+    elif row["action"] in ("kept", "duplicated"):
+        rtgs = retargeter_refs(_deps_of(OUT_RETARGET))
+        row["ik_retargeters"] = rtgs
+        if rtgs:
+            C.log("retarget AnimBP %s uses %s" % (OUT_RETARGET, ", ".join(rtgs)))
+        else:
+            C.warn("retarget AnimBP %s references no IK Retargeter (RTG_*): set Retarget Pose From Mesh's "
+                   "IK Retargeter Asset to RTG_UEFN_to_Metahuman_nrw" % OUT_RETARGET)
 
     report["component_defaults"] = {
         "DriverMesh": object_path(DRIVER_MESH),
-        "DriverAnimClass": class_path(DRIVER_ABP),
-        "DriverAnimClass (our copy, optional)": class_path(OUT_DRIVER),
+        "DriverAnimClass": class_path(OUT_DRIVER),
+        "DriverAnimClass (fallback, logged)": class_path(DRIVER_ABP),
         "BodyAnimClass": class_path(OUT_RETARGET),
         "BodyMesh": object_path(BODY_MESH),
     }
