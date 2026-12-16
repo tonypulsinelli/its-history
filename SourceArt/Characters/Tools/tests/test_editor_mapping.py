@@ -392,6 +392,24 @@ class RealFabItems(unittest.TestCase):
             self.assertIn(want, used)
 
 
+class CastBatches(unittest.TestCase):
+    def test_batches_and_ledger(self):
+        assets = ["a", "b", "c", "d"]
+        dig = {"a": "1", "b": "2", "c": "3", "d": "4"}
+        ledger = {"a": {"complete": True, "digest": "1"},      # done
+                  "b": {"complete": True, "digest": "old"},    # plan changed: rebuild
+                  "c": {"complete": False, "digest": "3"}}     # failed: retry
+        self.assertEqual(M.cast_batch(assets, dig, ledger, 2), (["b", "c"], ["a"], ["d"]))
+        self.assertEqual(M.cast_batch(assets, dig, {}, 10), (assets, [], []))
+
+    def test_plan_digest_is_stable(self):
+        sets, bank = load("wardrobe_sets.json"), load("face_bank.json")
+        e = load("cast.json")["cast"][0]
+        d1 = M.plan_digest(M.plan_for(e, sets, REAL_FAB, None, bank))
+        self.assertEqual(d1, M.plan_digest(M.plan_for(dict(e), sets, list(REAL_FAB), None, bank)))
+        self.assertNotEqual(d1, M.plan_digest(M.plan_for(e, sets, [], None, bank)))
+
+
 class Portraits(unittest.TestCase):
     def test_names(self):
         self.assertEqual(P.portrait_names(""), P.DEFAULT)

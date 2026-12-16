@@ -29,10 +29,17 @@ For each cast entry, in /Game/ItsHistory/Characters/MetaHumans/Cast/<MHC_ITH_Nam
      (opened directly, or from an unsaved tagged copy that is deleted after).
   7. saves. Building the rigged Blueprint is off unless ITH_CHR_BUILD=1.
 
-Writes cast.json (plans, what was applied, the instance parameter names found)
-to Game/Saved/ITH/Characters and $ITH_RUNNER_OUT/Characters.
-Last line: ITH_CHR_CAST=<n complete>/<n planned> <report path>; complete =
-saved with body and skin applied. Re-running rebuilds only our own assets.
+Runs in batches (Tony's PC must stay under 75% RAM): ITH_CAST_BATCH characters
+per run (default 6), none started at ITH_CAST_RAM_STOP% RAM or more (default 62),
+each unloaded and garbage-collected after saving. A ledger
+(Game/Saved/ITH/Characters/cast_ledger.json) skips characters already saved
+complete from the same plan; ITH_CAST_REBUILD=1 ignores it. Preset face data is
+cached in face_cache.json; ITH_CAST_READ_BANK=1 reads all 29 presets for the report.
+Writes cast.json (all ledger results for the current plans, items found, face
+bank) to Game/Saved/ITH/Characters and $ITH_RUNNER_OUT/Characters.
+Last line: ITH_CHR_CAST=<n complete>/<n planned> left=<n> <report path>;
+complete = saved with body and skin applied. Re-run until left=0. Only our
+own assets are ever rebuilt.
 """
 from __future__ import annotations
 
@@ -196,10 +203,26 @@ def _drop_copy(obj, scratch):
         C.warn("face bank: could not delete copy: %s" % exc)
 
 
+def face_cache_path():
+    return os.path.join(C.SAVED_DIR, "face_cache.json")
+
+
+def load_face_cache():
+    """Preset face data read by earlier runs (saves opening presets again)."""
+    for name, pair in C.read_json(face_cache_path(), {}).items():
+        try:
+            data, info = pair
+            if data.get("lm"):
+                data["lm"] = [tuple(p) for p in data["lm"]]
+            FACE_CACHE.setdefault(name, (data, info))
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def preset_face(sub, preset, scratch):
-    """Face model coefficients and landmarks of one preset (cached), plus what
-    we learn about it for the report: its body sex slider, skin tone and
-    texture indices."""
+    """Face model coefficients and landmarks of one preset (cached in memory
+    and in Saved/ITH/Characters/face_cache.json), plus what we learn about it
+    for the report: its body sex slider, skin tone and texture indices."""
     name = preset["name"]
     if name in FACE_CACHE:
         return FACE_CACHE[name][0]
@@ -246,6 +269,9 @@ def preset_face(sub, preset, scratch):
                 pass
             _drop_copy(obj, scratch)
     FACE_CACHE[name] = (data, info)
+    if data["coeffs"] or data["lm"]:
+        C.write_json(face_cache_path(), {k: [v[0], v[1]] for k, v in FACE_CACHE.items()})
+    C.collect_garbage()
     return data
 
 
@@ -465,6 +491,12 @@ def build_one(sub, entry, sets, outfits, grooms, bank=None):
         except Exception:  # noqa: BLE001
             pass
     ok = unreal.EditorAssetLibrary.save_loaded_asset(character, False)
+    try:  # free the character before the next one (Tony's PC RAM rule)
+        unreal.EditorLoadingAndSavingUtils.unload_packages([character.get_outermost()])
+    except Exception as exc:  # noqa: BLE001
+        C.warn("%s: unload: %s" % (plan["asset"], exc))
+    del character
+    C.collect_garbage()
     return plan, applied, bool(ok)
 
 
@@ -498,23 +530,55 @@ def main():
         C.warn("wardrobe search failed: %s" % exc)
         outfits, grooms = [], {}
     C.log("found %d outfits and grooms %s" % (len(outfits), {k: len(v) for k, v in grooms.items()}))
-    try:
-        read_face_bank(sub, bank, bank.get("scratchPath", C.CONTENT_ROOT + "/MetaHumans/FaceBank"))
-    except Exception as exc:  # noqa: BLE001
-        C.warn("face bank read failed: %s" % exc)
-    results, built, faces = [], 0, 0
+    load_face_cache()
+    scratch = bank.get("scratchPath", C.CONTENT_ROOT + "/MetaHumans/FaceBank")
+    if os.environ.get("ITH_CAST_READ_BANK") == "1":  # read all 29 presets for the report
+        try:
+            read_face_bank(sub, bank, scratch)
+        except Exception as exc:  # noqa: BLE001
+            C.warn("face bank read failed: %s" % exc)
+    batch = max(1, C.env_int("ITH_CAST_BATCH", "6"))
+    ram_stop = C.env_int("ITH_CAST_RAM_STOP", "62")
+    ledger_file = os.path.join(C.SAVED_DIR, "cast_ledger.json")
+    ledger = {} if os.environ.get("ITH_CAST_REBUILD") == "1" else C.read_json(ledger_file, {})
+    by_asset, digests = {}, {}
     for entry in cast:
+        a = M.asset_name(entry)
+        by_asset[a] = entry
+        try:
+            digests[a] = M.plan_digest(M.plan_for(entry, sets, outfits, grooms, bank))
+        except Exception as exc:  # noqa: BLE001
+            C.warn("%s: plan: %s" % (a, exc))
+            digests[a] = ""
+    order = [M.asset_name(e) for e in cast]
+    todo, done, later = M.cast_batch(order, digests, ledger, batch)
+    C.log("cast batch %d: %d to build, %d already built, %d for later runs" % (batch, len(todo), len(done), len(later)))
+    failed = 0
+    for a in todo:
+        load = C.memory_load()
+        if load is not None and load >= ram_stop:
+            C.warn("RAM at %d%% (no new character at %d%%+): %s left for the next run" % (load, ram_stop, a))
+            later.append(a)
+            continue
+        entry = by_asset[a]
         try:
             plan, applied, ok = build_one(sub, entry, sets, outfits, grooms, bank)
         except Exception as exc:  # noqa: BLE001
             C.warn("%s %s: %s" % (entry["name"], entry["age"], exc))
-            plan, applied, ok = {"asset": M.asset_name(entry)}, {}, False
+            plan, applied, ok = {"asset": a}, {}, False
         whole = ok and complete(applied)
-        built += 1 if whole else 0
-        faces += 1 if "face" in applied else 0
-        results.append({"plan": plan, "applied": applied, "saved": ok, "complete": whole})
-        C.log("%s saved=%s complete=%s applied=%s" % (plan["asset"], ok, whole, sorted(applied)))
+        failed += 0 if whole else 1
+        ledger[a] = {"digest": digests[a], "complete": whole,
+                     "result": {"plan": plan, "applied": applied, "saved": ok, "complete": whole},
+                     "ramAfter": C.memory_load()}
+        C.write_json(ledger_file, ledger)
+        C.log("%s saved=%s complete=%s applied=%s" % (a, ok, whole, sorted(applied)))
+    results = [ledger[a]["result"] for a in order if a in ledger and ledger[a].get("digest") == digests[a]]
+    built = sum(1 for r in results if r.get("complete"))
+    faces = sum(1 for r in results if "face" in r.get("applied", {}))
+    left = len(order) - built
     path = C.write_report("cast.json", {"script": "ith_chr_cast", "results": results,
+                                        "batch": batch, "builtThisRun": len(todo), "left": left,
                                         "outfitItems": outfits, "groomItems": grooms,
                                         "faceBank": {k: v[1] for k, v in sorted(FACE_CACHE.items())},
                                         "problems": C.problems()})
@@ -525,10 +589,10 @@ def main():
     except Exception as exc:  # noqa: BLE001
         C.warn("face_coeffs.json: %s" % exc)
     C.log("ITH_CHR_FACES=%d/%d" % (faces, len(cast)))
-    line = "ITH_CHR_CAST=%d/%d %s" % (built, len(cast), path)
+    line = "ITH_CHR_CAST=%d/%d left=%d %s" % (built, len(cast), left, path)
     print(line)
     C.log(line)
-    return 0 if built == len(cast) else 1
+    return 0 if failed == 0 else 1
 
 
 if __name__ == "__main__":

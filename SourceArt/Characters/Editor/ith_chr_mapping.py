@@ -369,6 +369,30 @@ def blend_coefficients(current, presets, strength=1.0):
     return out, [[name, w] for name, w, _ in use]
 
 
+def plan_digest(plan) -> str:
+    """Stable digest of an edit plan: a ledger entry is reused only while the
+    plan (data, items found, face blend) is unchanged."""
+    import json
+    text = json.dumps(plan, sort_keys=True, default=str)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+
+
+def cast_batch(assets, digests, ledger, batch):
+    """Split the cast for one run: (to build now, already built, for later runs).
+    An asset counts as built if the ledger says it was saved complete from the
+    same plan digest. At most `batch` are built per run (Tony's PC RAM rule)."""
+    todo, done, later = [], [], []
+    for a in assets:
+        rec = ledger.get(a) or {}
+        if rec.get("complete") and rec.get("digest") == digests.get(a):
+            done.append(a)
+        elif len(todo) < batch:
+            todo.append(a)
+        else:
+            later.append(a)
+    return todo, done, later
+
+
 def plan_for(entry, sets, outfit_items=(), groom_items=None, face_bank=None):
     """Full edit plan for one cast entry. outfit_items / groom_items are what
     the asset registry holds (empty outside the editor)."""

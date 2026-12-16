@@ -29,7 +29,6 @@ ITH_CHR_FAB=<imported so far>/<files listed> left=<for later runs> <report path>
 """
 from __future__ import annotations
 
-import ctypes
 import json
 import os
 import sys
@@ -121,30 +120,10 @@ def write_ledger(ledger):
         C.warn("ledger: %s" % exc)
 
 
-def env_int(name, default):
-    try:
-        return int(os.environ.get(name, default))
-    except ValueError:
-        C.warn("%s is not a number; using %s" % (name, default))
-        return int(default)
+env_int = C.env_int
 
 
-def memory_load():
-    """Windows physical memory in use, percent (None elsewhere or on error)."""
-    try:
-        class MemStatus(ctypes.Structure):
-            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
-                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
-                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
-                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
-                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
-        st = MemStatus()
-        st.dwLength = ctypes.sizeof(MemStatus)
-        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
-            return int(st.dwMemoryLoad)
-    except Exception:  # noqa: BLE001
-        pass
-    return None
+memory_load = C.memory_load
 
 
 def batch_plan(paths, done_keys, batch):
