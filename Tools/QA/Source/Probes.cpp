@@ -197,19 +197,39 @@ std::vector<ProbeResult> runProbes(const SimConfig& cfg) {
 
   // --- 4. takeRisk at most once a day ---------------------------------------
   {
-    ProbeResult p = make("risk_once_a_day", "S2", "takeRisk rolls at most once per day");
+    ProbeResult p = make("risk_cooldown", "S2", "takeRisk rolls once, then waits out its cooldown");
     SimConfig c = cfg;
     c.health.deathChanceAtFullDanger = 1e-12; // draws a number but (almost) never kills
     const uint64_t seed = reachAny(r, c, 1, 18);
     if (!seed) { p.status = "info"; p.detail = "could not reach an adult"; }
     else {
-      r.api().takeRisk("a");
-      const uint64_t before = r.w().rng.state[0];
-      r.api().takeRisk("b");
-      const bool rolled = r.w().rng.state[0] != before;
-      p.detail = rolled ? "a second takeRisk the same day drew a random number" : "second call refused without a roll";
-      if (rolled) p.status = "FAIL";
-      p.detail += repro(seed, 1, 18);
+      const int cooldown = std::max(1, c.health.riskCooldownDays);
+      // Does this call draw a random number (i.e. actually roll)?
+      auto rolls = [&](const char* what) {
+        const uint64_t before = r.w().rng.state[0];
+        r.api().takeRisk(what);
+        return r.w().rng.state[0] != before;
+      };
+      std::string d;
+      const bool first = rolls("a");
+      if (!first) { p.status = "FAIL"; d += "the first risk did not roll. "; }
+      if (rolls("b")) { p.status = "FAIL"; d += "a second risk the same day rolled. "; }
+      int rolledEarly = 0, days = 0;
+      for (; days < cooldown - 1 && r.api().alive(); ++days) {
+        r.sim->stepDay();
+        rolledEarly += rolls("c") ? 1 : 0;
+      }
+      if (rolledEarly) { p.status = "FAIL"; d += std::to_string(rolledEarly) + " risks rolled inside the cooldown. "; }
+      bool after = false;
+      for (int extra = 0; extra < 3 && r.api().alive() && !after; ++extra) {
+        r.sim->stepDay();
+        after = rolls("d");
+      }
+      if (!after && r.api().alive()) { p.status = "FAIL"; d += "no risk was allowed again after the cooldown. "; }
+      if (d.empty())
+        d = "first risk rolled; every attempt during the " + std::to_string(cooldown) +
+            "-day cooldown was refused without a roll; allowed again after it. ";
+      p.detail = d + repro(seed, 1, 18);
     }
     out.push_back(p);
   }
