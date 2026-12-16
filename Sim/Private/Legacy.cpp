@@ -100,9 +100,12 @@ void onDeathLegacy(World& w, PersonId deadId) {
   if (!kin.empty()) chance += 0.25;
   if (kin.empty() && mourners == 0 && wealth < 150) chance = 0; // alone and broke
   if (stageOf(w, w.building(w.cemetery)) >= BuildingStage::Ruin) chance *= 0.3;
-  if (w.rng.chance(chance)) {
+  const bool prepaid = !w.person(deadId).epitaph.empty(); // chosen and paid for in life
+  if (w.rng.chance(chance) || prepaid) {
     std::string stone;
-    if (!narrHeadstone(w, deadId, rep, mourners, !kin.empty(), stone)) {
+    if (prepaid) {
+      stone = w.person(deadId).epitaph + "\n" + w.yearLabel(w.person(deadId).birthDay) + " - " + w.yearLabel();
+    } else if (!narrHeadstone(w, deadId, rep, mourners, !kin.empty(), stone)) {
       stone = "HERE LIES " + w.person(deadId).fullName() + "\n" + w.yearLabel(w.person(deadId).birthDay) + " - " +
               w.yearLabel();
       const std::string epitaph = epitaphFor(w, w.person(deadId), rep);
@@ -129,6 +132,7 @@ void onDeathLegacy(World& w, PersonId deadId) {
     }
   }
   if (d.partner != kNone) {
+    w.person(d.partner).latePartner = deadId;
     w.person(d.partner).partner = kNone;
     w.person(d.partner).married = false;
   }

@@ -220,9 +220,12 @@ bool compileCond(const std::string& raw, const JVal& cfgJson, EventCond& c) {
       return true;
     }
     c.rhsPath = unquote(rhs);
-    // A word on the right must be something we can compare against.
-    if (c.op != "==" && c.op != "!=") return knownValue(c.rhsPath);
-    return true;
+    if (c.rhsPath == "none" || knownValue(c.rhsPath)) return true;
+    // A bare word is only meaningful against text the sim keeps (cause, deathKind);
+    // anything else ("self.workplace == newspaper") would silently never hold.
+    const bool stringy = c.lhs == "cause" ||
+                         (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
+    return stringy && (c.op == "==" || c.op == "!=");
   }
   c.kind = EventCond::Truthy;
   if (!s.empty() && s[0] == '!') {
@@ -396,7 +399,7 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
           r = int(stageOf(w, w.building(w.households[size_t(me->household)].home))) == int(c.rhs);
       } else if (k == "otherDiedWithin") r = other && other->deathDay != kNone && w.today - other->deathDay <= Day(c.rhs);
       else if (k == "partnerDiedWithin") {
-        const PersonId pid = me ? me->partner : kNone;
+        const PersonId pid = me ? me->latePartner : kNone;
         r = pid != kNone && w.person(pid).deathDay != kNone && w.today - w.person(pid).deathDay <= Day(c.rhs);
       } else if (k == "householdBirthWithin") {
         if (me && me->household != kNone)
@@ -448,7 +451,7 @@ bool allHold(const World& w, const Scene& sc, const std::vector<EventCond>& cs) 
 // ---- casting {other} ------------------------------------------------------------
 
 bool castUnderstood(const std::string& d) {
-  static const char* keys[] = {"partner", "spouse", "classmate", "neighbor", "enemy", "friend", "crush",
+  static const char* keys[] = {"late partner", "partner", "spouse", "classmate", "neighbor", "enemy", "friend", "crush",
                                "someone you like", "coworker", "newborn sibling", "the deceased", "customer",
                                "clerk", "single adult", "new neighbor", "teenager"};
   for (const char* k : keys)
@@ -456,8 +459,22 @@ bool castUnderstood(const std::string& d) {
   return false;
 }
 
+// Parents, children, siblings and grandparents/grandchildren: never a romance cast.
+bool closeKin(const World& w, PersonId a, PersonId b) {
+  const Person& pa = w.person(a);
+  const Person& pb = w.person(b);
+  if (pa.mother == b || pa.father == b || pb.mother == a || pb.father == a) return true;
+  if ((pa.mother != kNone && pa.mother == pb.mother) || (pa.father != kNone && pa.father == pb.father)) return true;
+  for (PersonId g : {pa.mother, pa.father})
+    if (g != kNone && (w.person(g).mother == b || w.person(g).father == b)) return true;
+  for (PersonId g : {pb.mother, pb.father})
+    if (g != kNone && (w.person(g).mother == a || w.person(g).father == a)) return true;
+  return false;
+}
+
 PersonId castOther(World& w, PersonId self, const std::string& d) {
   const Person& me = w.person(self);
+  if (d.find("late partner") != std::string::npos) return me.latePartner;
   if (d.find("partner") != std::string::npos && d.find("not your partner") == std::string::npos) return me.partner;
   if (d.find("spouse") != std::string::npos) return me.married ? me.partner : kNone;
   if (d.find("newborn sibling") != std::string::npos) {
@@ -493,11 +510,14 @@ PersonId castOther(World& w, PersonId self, const std::string& d) {
     } else if (d.find("enemy") != std::string::npos) {
       fits = mine && theirs && mine->affinity <= w.cfg.social.enemyThreshold && theirs->affinity <= w.cfg.social.enemyThreshold;
     } else if (d.find("not your partner") != std::string::npos) {
-      fits = c != me.partner && mine && theirs && mine->romance >= 0.3 && theirs->romance >= 0.3;
+      fits = c != me.partner && mine && theirs && mine->romance >= 0.3 && theirs->romance >= 0.3 && !closeKin(w, self, c);
     } else if (d.find("single adult") != std::string::npos) {
-      fits = o.partner == kNone && age >= w.cfg.population.adultAge && mine && mine->affinity >= 0.2;
-    } else if (d.find("friend") != std::string::npos || d.find("crush") != std::string::npos ||
-               d.find("someone you like") != std::string::npos) {
+      // A date: both single, grown, unrelated.
+      fits = me.partner == kNone && o.partner == kNone && age >= w.cfg.population.adultAge &&
+             myAge >= w.cfg.population.adultAge && mine && mine->affinity >= 0.2 && !closeKin(w, self, c);
+    } else if (d.find("crush") != std::string::npos) {
+      fits = mine && mine->affinity >= 0.3 && !closeKin(w, self, c);
+    } else if (d.find("friend") != std::string::npos || d.find("someone you like") != std::string::npos) {
       fits = mine && mine->affinity >= 0.3;
     } else if (d.find("coworker") != std::string::npos) {
       fits = me.workplace != kNone && o.workplace == me.workplace;
@@ -633,10 +653,14 @@ void applyEffects(World& w, PersonId self, PersonId other, const JVal* effects, 
       RecordKind rk;
       if (!kind || !tmpl || !recordKindFrom(kind->str, rk)) continue;
       // Records the director writes itself; stones and dead letters need their own verbs.
-      if (rk != RecordKind::Diary && rk != RecordKind::Letter) continue;
       TextCtx c;
       c.subject = self;
       c.other = other;
+      if (rk == RecordKind::Headstone) { // a chosen inscription: carved when they die
+        w.person(self).epitaph = expandText(w, tmpl->str, c);
+        continue;
+      }
+      if (rk != RecordKind::Diary && rk != RecordKind::Letter) continue;
       const Person& p = w.person(self);
       const BuildingId where = p.household != kNone ? w.household(p.household).home : w.townHall;
       w.addRecord(rk, self, self, where == kNone ? w.townHall : where, expandText(w, tmpl->str, c), {});
@@ -849,6 +873,15 @@ bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfi
         }
       }
     }
+    // Conditions about {other} need someone cast as other.
+    if (d.live && d.castOther.empty())
+      for (const auto& ec : d.when)
+        if (ec.lhs.compare(0, 6, "other.") == 0 || ec.lhs.find("->other") != std::string::npos ||
+            ec.lhs.find("other->") != std::string::npos) {
+          d.live = false;
+          d.notLiveWhy = "conditions on other, but no cast for other";
+          break;
+        }
     if (d.stages.front() == "Death") {
       // Never for a suicide, whatever the file says (SCHEMA suicide rule).
       EventCond ec;

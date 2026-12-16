@@ -48,8 +48,6 @@ public:
   virtual bool acceptsBond(const World& w, const Person& self, const Person& other) = 0;
   // Is the character trying for a child this week?
   virtual bool wantsChild(const World& w, const Person& self) = 0;
-  // Only when this life's omens were all fulfilled: pick the next birth. The
-  // candidates are expecting mothers; return an index, or -1 to leave it to fate.
   // A life event (Data/Narrative/life_events.json) offers the character a choice.
   // Return an index into offer.choiceIds, or -1 to let the character's nature decide.
   virtual int chooseLifeEvent(const World& w, const LifeEventOffer& offer) {
@@ -57,6 +55,8 @@ public:
     (void)offer;
     return -1;
   }
+  // Only when this life's omens were all fulfilled: pick the next birth. The
+  // candidates are expecting mothers; return an index, or -1 to leave it to fate.
   virtual int chooseBirth(const World& w, const std::vector<PersonId>& mothers) {
     (void)w;
     (void)mothers;

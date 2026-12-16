@@ -57,6 +57,26 @@ bool knewWell(const World& w, PersonId who, PersonId subject, double minStrength
   return false;
 }
 
+// Kin share faces for ordinary reasons: a past self who is your ancestor or
+// sibling (Your Own Father, a rebirth into your own line) is no mystery.
+bool familyFace(const World& w, PersonId me, PersonId past, int generations) {
+  const Person& a = w.person(me);
+  const Person& b = w.person(past);
+  if ((a.mother != kNone && a.mother == b.mother) || (a.father != kNone && a.father == b.father)) return true;
+  std::vector<PersonId> gen{me};
+  for (int g = 0; g < generations && !gen.empty(); ++g) {
+    std::vector<PersonId> next;
+    for (PersonId p : gen)
+      for (PersonId parent : {w.person(p).mother, w.person(p).father})
+        if (parent != kNone) {
+          if (parent == past) return true;
+          next.push_back(parent);
+        }
+    gen.swap(next);
+  }
+  return false;
+}
+
 } // namespace
 
 void remarkOnLikeness(World& w, PersonId newborn) {
@@ -99,7 +119,7 @@ void yearlyRecognition(World& w) {
 
   std::vector<std::string> features;
   for (PersonId past : soul.incarnations) {
-    if (past == me) continue;
+    if (past == me || familyFace(w, me, past, std::max(2, lc.ancestorGenerations))) continue;
     features.clear();
     w.likeness(me, past, features);
     if (int(features.size()) < std::max(1, lc.recognitionMinFeatures)) continue;
@@ -111,8 +131,8 @@ void yearlyRecognition(World& w) {
       const Opinion* o = w.opinion(who, me);
       if (!o || o->familiarity < lc.recognitionMinFamiliarity) continue;
       if (!w.rng.chance(lc.recognitionChancePerYear)) continue;
-      const std::string text = w.nameOf(who) + " stares at " + w.nameOf(me) + " and says " + w.nameOf(past) +
-                               " had that same " + joinFeatures(features);
+      const std::string text =
+          w.nameOf(who) + " stares at " + w.nameOf(me) + ": \"You have " + w.nameOf(past) + "'s " + joinFeatures(features) + ".\"";
       const FactId f = w.addFact(FactKind::Resemblance, 0.3, text, {me, who, past}, w.playerSoul);
       w.witness(f);
       Person& self = w.person(me);

@@ -920,3 +920,98 @@ TEST_CASE(someone_who_knew_a_past_self_can_recognize_the_face) {
   sys::yearlyRecognition(w); // each person says it once
   CHECK(f.me().recognizedBy.size() == 1);
 }
+
+// ---- Checker follow-ups ------------------------------------------------------
+
+namespace {
+const char* kMoreEvents = R"({
+  "schema": "its-history/narrative/life_events@1",
+  "events": [
+    { "id": "test_stone", "stage": "Adult", "ageRange": [18, 120], "weight": 1, "cooldownYears": 99,
+      "text": "The stonecutter needs words.",
+      "choices": [ { "id": "test_stone_back", "label": "BACK SOON",
+        "effects": { "record": { "recordKind": "Headstone", "template": "{name}. BACK SOON." } } } ] },
+    { "id": "test_date", "stage": "Adult", "ageRange": [18, 120], "weight": 1, "cooldownYears": 0,
+      "trigger": { "cast": { "other": "a single adult you like" } },
+      "text": "{name} asks {other} to the lantern walk." } ]
+})";
+} // namespace
+
+TEST_CASE(a_chosen_epitaph_is_carved_on_the_stone) {
+  Fixture f(9, everyWeekForThePlayer());
+  f.agent.wantChoice = "test_stone_back";
+  NarrativeSources src;
+  src.lifeEvents = kMoreEvents;
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  f.makeAdult(Sex::Female, 60);
+  const PersonId me = f.me().id;
+  for (int d = 0; d < 7 * 30 && f.me().epitaph.empty(); ++d) f.sim.stepDay();
+  CHECK(f.w().person(me).epitaph.find("BACK SOON.") != std::string::npos);
+  f.sim.player().die("Heart failure", false);
+  bool carved = false;
+  for (const Record& r : f.w().records)
+    if (r.kind == RecordKind::Headstone && r.subject == me) carved = r.text.find("BACK SOON.") != std::string::npos;
+  CHECK(carved); // paid for in life: the stone is guaranteed
+}
+
+TEST_CASE(a_date_is_never_offered_to_the_married_or_to_kin) {
+  SimConfig cfg;
+  cfg.narrative.eventChancePerWeek = 0.5;
+  Simulation sim(cfg, 21);
+  NarrativeSources src;
+  src.lifeEvents = kMoreEvents;
+  std::string err;
+  CHECK(sim.loadNarrative(src, err));
+  sim.generateTown();
+  FamilyPolicy policy;
+  sim.startRun(&policy);
+  World& w = sim.world();
+  int dates = 0, bad = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId != "test_date") return;
+    ++dates;
+    const Person& a = w.person(r.subject);
+    const Person& b = w.person(r.other);
+    const bool kin = a.mother == r.other || a.father == r.other || b.mother == r.subject || b.father == r.subject ||
+                     (a.mother != kNone && a.mother == b.mother);
+    if (a.partner != kNone || b.partner != kNone || kin) ++bad;
+  };
+  sim.stepYears(30);
+  CHECK(dates > 0);
+  CHECK(bad == 0);
+}
+
+TEST_CASE(a_past_self_in_your_own_family_is_not_a_recognition) {
+  SimConfig cfg;
+  cfg.likeness.recognitionChancePerYear = 1.0;
+  Fixture f(17, cfg);
+  f.makeAdult(Sex::Male, 30);
+  World& w = f.w();
+  const PersonId past = f.me().id;
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  f.makeAdult(Sex::Male, 20);
+  const PersonId me = f.me().id;
+  f.me().father = past; // Your Own Father: of course you have his face
+  PersonId friendOfOld = kNone;
+  for (PersonId id : w.living)
+    if (id != me) friendOfOld = id;
+  Memory m;
+  m.subject = past;
+  m.strength = 0.8;
+  w.person(friendOfOld).memories.assign(1, m);
+  w.touch(friendOfOld, me).familiarity = 0.5;
+  w.likeness = [](PersonId, PersonId, std::vector<std::string>& out) { out = {"eyes", "mouth"}; };
+  sys::yearlyRecognition(w);
+  CHECK(f.me().recognizedBy.empty());
+}
+
+TEST_CASE(deeply_nested_json_is_rejected_not_a_crash) {
+  Simulation sim(SimConfig{}, 1);
+  NarrativeSources src;
+  src.gossip = "{\"schema\":\"its-history/narrative/gossip@1\",\"x\":" + std::string(100000, '[');
+  std::string err;
+  CHECK(!sim.loadNarrative(src, err));
+  CHECK(!err.empty());
+}

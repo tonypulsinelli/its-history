@@ -81,6 +81,10 @@ struct Person {
   std::map<std::string, Day> lifeEventsFired;
   // People who have said this person has a past self's face (once each).
   std::vector<PersonId> recognizedBy;
+  // An inscription the character chose and paid for (life events); it goes on the stone.
+  std::string epitaph;
+  // The partner who died most recently (Person::partner is cleared at a death).
+  PersonId latePartner = kNone;
   bool hasFlag(const std::string& f) const {
     for (const auto& x : flags)
       if (x == f) return true;

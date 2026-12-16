@@ -53,6 +53,8 @@ private:
     }
   }
   bool fail(const char* m) { err_ = m; return false; }
+  static constexpr int kMaxDepth = 128;
+  int depth_ = 0;
   bool lit(const char* w) {
     size_t n = 0;
     while (w[n]) ++n;
@@ -119,6 +121,14 @@ private:
   }
   bool value(JVal& v) {
     if (pos_ >= s_.size()) return fail("unexpected end");
+    // Bounded nesting: a hostile or broken file must fail, not blow the stack.
+    struct DepthGuard {
+      int& d;
+      ~DepthGuard() { --d; }
+    };
+    ++depth_;
+    DepthGuard guard{depth_};
+    if (depth_ > kMaxDepth) return fail("nested too deep");
     const char c = s_[pos_];
     if (c == '{') {
       v.type = JVal::Obj;
