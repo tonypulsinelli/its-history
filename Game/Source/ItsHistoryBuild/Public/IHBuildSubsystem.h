@@ -143,7 +143,8 @@ private:
 	void ResetIfNewRun() const;
 	bool ReadSimPlan(int32 BuildingId, ihb::Plan& Out) const; // false if the sim has none (or no hook yet)
 	void RebuildLot(ihb::Plan& Plan, const FIHBuildingView& View, int64 Day) const;
-	void AgeThroughSkip(int32 BuildingId, ihb::Plan& Plan, int32 Life);
+	// FromYear..ToYear: the gap's calendar years (FIHTimeSkipView); town builders run once per year in it.
+	void AgeThroughSkip(int32 BuildingId, ihb::Plan& Plan, int32 Life, int32 FromYear, int32 ToYear);
 	void FallAndRebuild(int32 BuildingId, ihb::Plan& Plan, const FIHBuildingView& View);
 	uint64 GapSeed(int32 BuildingId, int32 Life) const;
 	bool MakeBuilder(int32 BuildingId, ihb::Builder& Out) const;
@@ -159,6 +160,23 @@ private:
 	void LoadData();
 	void LoadLots();
 	void PushPlanToSim(int32 BuildingId, const ihb::Plan& Plan);
+
+	// --- town builders (IHBuildTownBuilders.cpp) ----------------------------
+	// Townsfolk households fix up their own homes (ihb::townProject), once per
+	// in-game year from HandleStepped and once per gap year in AgeThroughSkip.
+	void StepTownBuilders();                         // from HandleStepped: runs each new year since the last
+	void RunTownYear(int32 Year);                    // every lived-in, non-player building, in id order
+	// Ages every gap year's projects onto one plan before ageThroughGap (sim readable; OnTimeSkipResolved).
+	void TownProjectsThroughGap(int32 BuildingId, ihb::Plan& Plan, int32 FromYear, int32 ToYear);
+	// The household's eldest adult as an ihb::Builder (owns = true, soul = nobody),
+	// YearsBack years before today. False for no household, no adult or the player's household.
+	bool TownOwner(int32 Household, double YearsBack, ihb::Builder& Out) const;
+	// Rolls and applies one year's project; charges the household (spendForHousehold) when the sim can.
+	bool TryTownProject(int32 BuildingId, ihb::Plan& Plan, const ihb::Builder& Owner, int32 Household, uint64 Seed,
+		double* OutCost = nullptr);
+	uint64 TownSeed(int32 BuildingId, int32 Year) const;
+	int32 PlayerHousehold() const;
+	bool SpendForHousehold(int32 Household, double Amount); // true without the sim hook: not charged yet
 
 	UFUNCTION() void HandleTimeSkip(const FIHTimeSkipView& Skip);
 	UFUNCTION() void HandleStepped();
@@ -181,4 +199,5 @@ private:
 	int32 ActiveBuilding = -1;
 	int32 LastRun = -1;
 	int64 LastSteppedDay = -1;                         // OnStepped batches days; check the whole span
+	int32 LastTownYear = INDEX_NONE;                   // last in-game year the town builders ran (or first saw)
 };
