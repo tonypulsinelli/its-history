@@ -171,6 +171,20 @@ class TownMeshTests(unittest.TestCase):
                         holes.append((x, y))
         self.assertEqual(holes, [], "%d holes at Wren's ends, e.g. %s" % (len(holes), holes[:5]))
 
+    def test_no_sidewalk_across_the_wren_end_junctions(self):
+        # Wren's stubs carry curbs and sidewalks only up to the cross street's road edge.
+        streets = self.prims("SM_ITH_Town_Streets")
+        for n in self.gen.roads["nodes"]:
+            if "wren_street" not in n.get("streets", []):
+                continue
+            nx = n["location"][0] / 100.0
+            cross = max(e["width"] / 200.0 for e in self.gen.roads["edges"]
+                        if n["id"] in (e["from"], e["to"]) and e["street"] != "wren_street")
+            for slot in ("Sidewalk", "Curb"):
+                for p in streets[slot][0]:
+                    on_lanes = abs(p[0] - nx) < cross - 0.01 and abs(p[2]) < 6.8
+                    self.assertFalse(on_lanes, "%s across junction %s at %s" % (slot, n["id"], p))
+
     def test_street_skirts_reach_the_ground(self):
         b = tm.build(self.gen)
         for slot in ("Road", "Sidewalk", "Verge", "Path"):

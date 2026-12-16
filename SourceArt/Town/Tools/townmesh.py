@@ -292,6 +292,11 @@ class Builder:
             c = (n["location"][0] / 100.0, n["location"][1] / 100.0)
             if len(inc) >= 2:
                 r = max(e["width"] / 200.0 + e["sidewalk"] / 100.0 for e in inc) + 0.3
+                own = [e for e in inc if e["street"] in SLICE_STREETS]
+                if own:  # reach the corners of Slice's street where its sidewalks stop
+                    cross = max([e["width"] / 200.0 for e in inc if e not in own] or [0.0])
+                    half = max(e["width"] / 200.0 + e["sidewalk"] / 100.0 for e in own)
+                    r = max(r, math.hypot(cross, half) + 0.3)
                 self.pad_radius[n["id"]] = r
             else:
                 r = max([e["width"] / 200.0 for e in inc] or [1.0])
@@ -323,9 +328,19 @@ class Builder:
             if abs(end[0]) / 100.0 <= SLICE_WREN_X:
                 continue
             seam = (math.copysign(SLICE_WREN_X * 100.0, end[0]), end[1], 0.0)
-            stub = dict(e, shape=[seam, end], stub=True, street=e["street"] + "_town_stub")
-            stub["from"], stub["to"] = None, nid
-            out.append(stub)
+            # Curbs and sidewalks stop at the cross street's road edge; only asphalt runs
+            # on into the junction, under its pad.
+            cross = [c["width"] / 2.0 for c in self.roads["edges"]
+                     if nid in (c["from"], c["to"]) and c["street"] not in SLICE_STREETS]
+            edge = (math.copysign(abs(end[0]) - max(cross or [0.0]), end[0]), end[1], 0.0)
+            walk = dict(e, shape=[seam, edge], stub=True, street=e["street"] + "_town_stub")
+            walk["from"], walk["to"] = None, None
+            out.append(walk)
+            if abs(edge[0]) < abs(end[0]):
+                road = dict(e, shape=[edge, end], stub=True, sidewalk=0,
+                            street=e["street"] + "_town_stub")
+                road["from"], road["to"] = None, nid
+                out.append(road)
         return out
 
     def ease_ends(self, e, pts, zs):
