@@ -460,7 +460,9 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 	{
 		// The skip key works in the packaged game without any UI: Enter or gamepad B.
 		APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-		if (PC && (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right)))
+		// A press meant for the death scene can't also skip the whole time-skip: ignore the first 0.3 s of the lift.
+		const bool bJustLifted = bActive && SceneKind == EIHSceneKind::None && CarryTime < 0.3;
+		if (PC && !bJustLifted && (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right)))
 		{
 			SkipCurrent();
 		}
