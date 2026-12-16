@@ -27,6 +27,9 @@ THIRD_PARTY_INCLUDES_END
 #ifndef IHG_SIM_UNBORN
 #define IHG_SIM_UNBORN 0
 #endif
+#ifndef IHG_SIM_CAREER_LEVEL
+#define IHG_SIM_CAREER_LEVEL 0
+#endif
 #ifndef IHG_SIM_RISK_COOLDOWN
 #define IHG_SIM_RISK_COOLDOWN 0
 #endif
@@ -59,6 +62,12 @@ struct FIHGameplayState
 	bool bEmployed = false;
 	std::string Workplace;
 	int32 SimDay = 0;
+	// Narrative's cards (kept across lives) and this life's deal history.
+	ihg::BeatBook Book;
+	ihg::BeatHistory Dealt;
+	const ihg::BeatCard* Card = nullptr;
+	int32 LifeNumber = 1;
+	std::vector<std::string> FiredOnce; // first_* milestones already shown this life
 };
 
 namespace
@@ -100,11 +109,12 @@ void UIHGameplaySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	delete State;
 	State = new FIHGameplayState();
 	LoadConfig();
+	LoadBeats();
 	if (SimSub)
 	{
 		SimSub->OnPhaseChanged.AddDynamic(this, &UIHGameplaySubsystem::HandlePhaseChanged);
 		SimSub->OnSpeedChanged.AddDynamic(this, &UIHGameplaySubsystem::HandleSpeedChanged);
-		SimSub->OnFact.AddDynamic(this, &UIHGameplaySubsystem::HandleFact);
+		FactHandle = SimSub->OnFactNative.AddWeakLambda(this, [this](const ih::Fact& F) { HandleFactId(int32(F.id)); });
 	}
 }
 
@@ -114,7 +124,7 @@ void UIHGameplaySubsystem::Deinitialize()
 	{
 		SimSub->OnPhaseChanged.RemoveDynamic(this, &UIHGameplaySubsystem::HandlePhaseChanged);
 		SimSub->OnSpeedChanged.RemoveDynamic(this, &UIHGameplaySubsystem::HandleSpeedChanged);
-		SimSub->OnFact.RemoveDynamic(this, &UIHGameplaySubsystem::HandleFact);
+		SimSub->OnFactNative.Remove(FactHandle);
 	}
 	delete State;
 	State = nullptr;
@@ -162,13 +172,42 @@ void UIHGameplaySubsystem::LoadConfig()
 	UE_LOG(LogItsHistory, Warning, TEXT("gameplay.json not found; using built-in gameplay defaults."));
 }
 
+void UIHGameplaySubsystem::LoadBeats()
+{
+	// Narrative owns the file (Data/Narrative/beats.json); staged copy first.
+	const FString Candidates[] = {
+		FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/Narrative/beats.json"),
+		FPaths::ProjectDir() / TEXT("../Data/Narrative/beats.json"),
+	};
+	for (const FString& C : Candidates)
+	{
+		FString Json;
+		if (!FPaths::FileExists(C) || !FFileHelper::LoadFileToString(Json, *C)) continue;
+		ihg::BeatBook Book;
+		std::string Problem;
+		if (!ihg::parseBeatBook(ToS(Json), Book, Problem))
+		{
+			UE_LOG(LogItsHistory, Error, TEXT("beats.json at %s rejected: %s (no beat cards)"), *C, *ToF(Problem));
+			return;
+		}
+		State->Book = Book;
+		BeatsPath = FPaths::ConvertRelativePathToFull(C);
+		UE_LOG(LogItsHistory, Log, TEXT("Beat cards loaded from %s"), *BeatsPath);
+		return;
+	}
+	UE_LOG(LogItsHistory, Warning, TEXT("beats.json not found; school and work beats have no cards."));
+}
+
 // --- the loop --------------------------------------------------------------------
 
 void UIHGameplaySubsystem::ResetForLife(int32 Person)
 {
 	const ihg::GameplayConfig Cfg = State->Cfg;
+	const ihg::BeatBook Book = State->Book;
 	*State = FIHGameplayState();
 	State->Cfg = Cfg;
+	State->Book = Book;
+	Beat = FIHBeatView();
 	LifePerson = Person;
 	LastSimTime = -1.0;
 	LastPlayedDay = -1;
@@ -190,6 +229,7 @@ void UIHGameplaySubsystem::RefreshLife()
 	FIHGameplayState& S = *State;
 	S.Stage = ihg::Stage(uint8(Life.Stage));
 	S.Age = Life.AgeYears;
+	S.LifeNumber = FMath::Max(1, Life.LifeNumber);
 	FIHPersonView P;
 	S.bEnrolled = S.bEmployed = false;
 	S.Workplace.clear();
@@ -210,7 +250,7 @@ void UIHGameplaySubsystem::RefreshLife()
 	{
 		S.Career = ihg::CareerState();
 		S.Career.workplace = S.Workplace;
-		OnMoment.Broadcast(TEXT("first_job"), FText::FromString(ToF(ihg::jobTitle(S.Cfg, S.Workplace, 1))));
+		FireMilestone(TEXT("first_job"), S.SimDay, -1, -1); // once a life; later jobs just change the title
 	}
 	S.Ob = ihg::obligationFor(S.Cfg, S.Stage, S.bEnrolled, S.bEmployed);
 }
@@ -238,10 +278,7 @@ void UIHGameplaySubsystem::Tick(float DeltaTime)
 	if (LastAge > 0.f)
 	{
 		for (const ihg::MilestoneDef* M : ihg::ageMilestonesCrossed(S.Cfg, LastAge, Life.AgeYears))
-		{
-			OnMoment.Broadcast(ToN(M->id), FText::FromString(ToF(M->label)));
-			BeginMoment(ToN(M->id), M->pause);
-		}
+			FireMilestone(ToN(M->id), S.SimDay, -1, -1);
 	}
 	LastAge = Life.AgeYears;
 
@@ -308,10 +345,11 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 			if (!bBeatAsked && ClockHour >= BeatAt)
 			{
 				bBeatAsked = true;
+				DealBeat();
 				if (OnBeatRequested.IsBound())
 				{
 					BeginMoment(TEXT("beat"), true);
-					OnBeatRequested.Broadcast(GetObligation());
+					OnBeatRequested.Broadcast(GetObligation(), Beat);
 					return;
 				}
 			}
@@ -474,6 +512,8 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 	S.bStanceChosen = false;
 	S.bHadObligation = false;
 	S.Beat = 0.0;
+	S.Card = nullptr;
+	Beat = FIHBeatView();
 	bStancePending = bBeatAsked = false;
 	DaresToday = 0;
 	LastSeason = Sum;
@@ -652,16 +692,68 @@ void UIHGameplaySubsystem::HandleSpeedChanged(EIHSpeed NewSpeed)
 	bSkipping = false;
 }
 
-void UIHGameplaySubsystem::HandleFact(const FIHFactView& Fact)
+void UIHGameplaySubsystem::HandleFactId(int32 FactId)
 {
-	if (!State || !Fact.bInvolvesPlayer) return;
-	const std::string Event = "Fact." + ToS(Fact.KindName.ToString());
-	if (const ihg::MilestoneDef* M = ihg::milestoneForEvent(State->Cfg, Event))
+	if (!State || LifePerson < 0 || !SimSub) return;
+	ih::Simulation* Sim = SimSub->GetSimulation();
+	if (!Sim) return;
+	const ih::World& W = Sim->world();
+	if (FactId < 0 || FactId >= int32(W.facts.size()) || LifePerson >= int32(W.people.size())) return;
+	const ih::Fact& F = W.fact(FactId);
+	const std::string Kind = ih::toString(F.kind);
+	const ihg::MilestoneDef* M = ihg::milestoneForEvent(State->Cfg, "Fact." + Kind);
+	if (!M) return;
+
+	// Who counts as family for "loss": parents, siblings, partner, children.
+	const ih::Person& Me = W.person(LifePerson);
+	ihg::PlayerTies Ties;
+	Ties.self = LifePerson;
+	auto AddTie = [&Ties](int64_t Id) { if (Id >= 0) Ties.family.push_back(Id); };
+	AddTie(Me.mother);
+	AddTie(Me.father);
+	AddTie(Me.partner);
+	for (const ih::PersonId C : Me.children) AddTie(C);
+	for (const ih::PersonId Parent : {Me.mother, Me.father})
 	{
-		OnMoment.Broadcast(ToN(M->id), FText::FromString(ToF(M->label)));
-		BeginMoment(ToN(M->id), M->pause);
+		if (Parent < 0 || Parent >= ih::PersonId(W.people.size())) continue;
+		for (const ih::PersonId Sib : W.person(Parent).children)
+			if (Sib != LifePerson) AddTie(Sib);
 	}
-	if (Fact.KindName == FName(TEXT("Omen"))) State->Needs.addMoodlet(State->Cfg, "omen_met");
+	std::vector<int64_t> Actors;
+	for (const ih::PersonId A : F.actors) Actors.push_back(A);
+	const ihg::FactMilestone Hit = ihg::factMilestone(Kind, Actors, Ties);
+	if (!Hit.fires) return;
+	if (Kind == "Omen") State->Needs.addMoodlet(State->Cfg, "omen_met");
+	FireMilestone(ToN(M->id), int32(F.day), int32(Hit.other), int32(Hit.child));
+}
+
+void UIHGameplaySubsystem::FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child)
+{
+	FIHGameplayState& S = *State;
+	const std::string MId = ToS(Id.ToString());
+	const ihg::MilestoneDef* M = nullptr;
+	for (const ihg::MilestoneDef& D : S.Cfg.milestones)
+		if (D.id == MId) M = &D;
+	if (!M) return;
+	// "First friend", "first love", "first job": once a life.
+	if (MId.rfind("first_", 0) == 0)
+	{
+		for (const std::string& Done : S.FiredOnce)
+			if (Done == MId) return;
+		S.FiredOnce.push_back(MId);
+	}
+	std::string First, OtherFirst, ChildFirst;
+	if (const ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr)
+	{
+		const ih::World& W = Sim->world();
+		const auto NameOf = [&W](int32 P) { return P >= 0 && P < int32(W.people.size()) ? W.person(P).firstName : std::string(); };
+		First = NameOf(LifePerson);
+		OtherFirst = NameOf(Other);
+		ChildFirst = NameOf(Child);
+	}
+	const std::string Scene = ihg::milestoneText(S.Book, MId, S.Seed, SimDay, First, OtherFirst, ChildFirst);
+	OnMoment.Broadcast(Id, FText::FromString(ToF(Scene.empty() ? M->label : Scene)));
+	BeginMoment(Id, M->pause);
 }
 
 // --- player choices --------------------------------------------------------------------
@@ -700,6 +792,59 @@ void UIHGameplaySubsystem::ChooseStance(EIHStance NewStance)
 	EndMoment();
 }
 
+int32 UIHGameplaySubsystem::CareerLevel() const
+{
+#if IHG_SIM_CAREER_LEVEL == 1
+	if (ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr) return int32(Sim->player().careerLevel());
+#endif
+	return State->Career.level;
+}
+
+void UIHGameplaySubsystem::DealBeat()
+{
+	FIHGameplayState& S = *State;
+	Beat = FIHBeatView();
+	S.Card = nullptr;
+	ihg::BeatAsk Ask;
+	Ask.deck = S.Ob.kind == ihg::ObligationKind::School ? std::string("School") : S.Workplace;
+	Ask.stage = S.Stage;
+	Ask.careerLevel = CareerLevel();
+	Ask.lifeNumber = S.LifeNumber;
+	Ask.personSeed = S.Seed;
+	Ask.playedDay = LastPlayedDay;
+	S.Card = ihg::dealBeat(S.Book, Ask, S.Dealt, S.Cfg.career.beatNoRepeatPlayedDays);
+	if (!S.Card) return;
+	S.Dealt.add(S.Card->id, LastPlayedDay);
+	Beat.bValid = true;
+	Beat.Id = ToN(S.Card->id);
+	Beat.Deck = ToF(Ask.deck);
+	Beat.Text = FText::FromString(ToF(S.Card->text));
+	for (const ihg::BeatChoice& C : S.Card->choices)
+	{
+		FIHBeatChoiceView V;
+		V.Label = FText::FromString(ToF(C.label));
+		V.Result = FText::FromString(ToF(C.result));
+		V.Performance = float(C.performance);
+		V.Moodlet = C.moodlet.empty() ? NAME_None : ToN(C.moodlet);
+		Beat.Choices.Add(V);
+	}
+}
+
+FText UIHGameplaySubsystem::AnswerBeatChoice(int32 Choice)
+{
+	FIHGameplayState& S = *State;
+	if (!S.Card || Choice < 0 || Choice >= int32(S.Card->choices.size()))
+	{
+		EndMoment();
+		return FText::GetEmpty();
+	}
+	const ihg::BeatChoice& C = S.Card->choices[size_t(Choice)];
+	S.Beat = FMath::Clamp(C.performance, -0.5, 0.5);
+	if (!C.moodlet.empty()) S.Needs.addMoodlet(S.Cfg, C.moodlet);
+	EndMoment();
+	return FText::FromString(ToF(C.result));
+}
+
 void UIHGameplaySubsystem::AnswerBeat(float PerformanceDelta, FName Moodlet)
 {
 	FIHGameplayState& S = *State;
@@ -725,13 +870,13 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 	{
 		const bool bHurt = ihg::thrillHurts(S.Cfg, S.Seed, S.SimDay, Dare->id);
 		S.Needs.addMoodlet(S.Cfg, bHurt ? "hurt" : "thrilled");
-		OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(Dare->label)));
+		OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
 		return true;
 	}
 	// Deadly: the sim's own TakeRisk verb rolls, and the subsystem plays any death.
 	FIHVerbOption Verb;
 	Verb.Verb = EIHVerb::TakeRisk;
-	Verb.Label = FText::FromString(ToF(Dare->label));
+	Verb.Label = FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label)));
 	Verb.Target = LifePerson;
 	Verb.Fact = 0;
 	const FIHVerbResult Result = SimSub->DoVerb(Verb);
@@ -740,7 +885,7 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 		S.Needs.addMoodlet(S.Cfg, "thrilled");
 		S.Needs.addMoodlet(S.Cfg, "proud");
 	}
-	OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(Dare->label)));
+	OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
 	return true;
 }
 
@@ -875,7 +1020,7 @@ TArray<FIHDareView> UIHGameplaySubsystem::GetDares() const
 		const ihg::DareCheck C = ihg::checkDare(S.Cfg, D, S.Age, DaresToday, Deadly, false);
 		FIHDareView V;
 		V.Id = ToN(D.id);
-		V.Label = FText::FromString(ToF(D.label));
+		V.Label = FText::FromString(ToF(ihg::dareLabel(S.Book, D.place, D.label)));
 		V.Place = ToN(D.place);
 		V.Tier = EIHDareTier(uint8(C.tier));
 		const bool bSimRefuses = C.allowed && C.callsSim && !SimTakesRisk();
@@ -916,7 +1061,15 @@ TArray<FIHHabitView> UIHGameplaySubsystem::GetHabits() const
 
 FText UIHGameplaySubsystem::GetChapterTitle(EIHLifeStage Stage) const
 {
+	if (!State) return FText::GetEmpty();
+	if (const ihg::ChapterCard* N = State->Book.chapter(ihg::Stage(uint8(Stage)))) return FText::FromString(ToF(N->title));
+	if (const ihg::ChapterDef* C = State->Cfg.chapter(ihg::Stage(uint8(Stage)))) return FText::FromString(ToF(C->title));
+	return FText::GetEmpty();
+}
+
+FText UIHGameplaySubsystem::GetChapterSubtitle(EIHLifeStage Stage) const
+{
 	if (State)
-		if (const ihg::ChapterDef* C = State->Cfg.chapter(ihg::Stage(uint8(Stage)))) return FText::FromString(ToF(C->title));
+		if (const ihg::ChapterCard* N = State->Book.chapter(ihg::Stage(uint8(Stage)))) return FText::FromString(ToF(N->subtitle));
 	return FText::GetEmpty();
 }

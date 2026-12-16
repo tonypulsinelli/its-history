@@ -148,3 +148,27 @@ The module is not built until Slice registers it (Slice owns these files):
 add `{ "Name": "ItsHistoryGameplay", "Type": "Runtime", "LoadingPhase": "Default" }`
 to the `.uproject` `Modules`, and `"ItsHistoryGameplay"` to `ExtraModuleNames`
 in `ItsHistory.Target.cs` and `ItsHistoryEditor.Target.cs`.
+
+## Beat cards and milestone scenes (Narrative's beats.json)
+
+Narrative owns `Data/Narrative/beats.json`; Gameplay reads it (`Libs/Gameplay` `Beats.h`).
+
+- One beat card per school or work day, from the "School" deck (by stage) or the
+  workplace's deck (by career level, `minLevel`/`maxLevel`). `pastLife` cards only
+  from the second life on. Picked with the gameplay rng (person seed + played day).
+  A card is not dealt again within `career.beatNoRepeatPlayedDays` (8) played days;
+  when every fitting card is that recent, the one seen longest ago comes back.
+- Unreal: `OnBeatRequested(Obligation, Beat)`, `GetBeat()`, `AnswerBeatChoice(i)`
+  returns the result line. `AnswerBeat(float, FName)` stays for a beat with no card.
+- Milestone scenes: `OnMoment(Id, Text)` carries Narrative's text, with `{first}`,
+  `{other_first}` and `{child}` filled from the sim. Filters (`factMilestone`):
+  child_born only when the player is a parent; loss only for family (parents,
+  siblings, partner, children); omen_met only for a sign met (planting has no
+  actors); Friendship/Bond/Wedding name the other actor. `first_*` milestones show
+  once a life.
+- Chapter cards: `GetChapterTitle` / `GetChapterSubtitle` read beats.json first.
+- Dares: Marrow Falls has no railway, so gameplay.json uses Narrative's labels
+  (`church_lane_cart`, `truck_bend`, `bridge_girders`); `dareLabel` also applies any
+  `labelOverride` at runtime.
+- Staging: `Content/ItsHistory/Core/Data/Narrative/beats.json`, else
+  `Data/Narrative/beats.json` next to the project.

@@ -572,6 +572,194 @@ static void rollsAreStable() {
 
 struct TestCase { const char* name; void (*fn)(); };
 
+
+// --- beat cards and milestone scenes (Narrative, Data/Narrative/beats.json) ------------------
+
+static const char* kBeatsSample = R"({
+  "schema": "its-history/narrative/beats@1",
+  "decks": [
+    { "deck": "School", "cards": [
+      { "id": "c1", "text": "Kid card one", "stage": "child", "choices": [ { "label": "A", "performance": 0.04, "moodlet": "proud", "result": "ok" } ] },
+      { "id": "c2", "text": "Kid card two", "stage": "child", "choices": [ { "label": "A", "performance": 0, "moodlet": "", "result": "" } ] },
+      { "id": "t1", "text": "Teen card", "stage": "adolescent", "choices": [ { "label": "A", "performance": 0, "moodlet": "", "result": "" } ] },
+      { "id": "p1", "text": "Past life", "stage": "child", "pastLife": true, "choices": [ { "label": "A", "performance": 0, "moodlet": "", "result": "" } ] }
+    ] },
+    { "deck": "Diner", "cards": [
+      { "id": "d_low", "text": "Dishes", "maxLevel": 1, "choices": [ { "label": "A", "performance": 0, "moodlet": "", "result": "" } ] },
+      { "id": "d_mid", "text": "Floor", "minLevel": 2, "maxLevel": 4, "choices": [ { "label": "A", "performance": 0, "moodlet": "", "result": "" } ] },
+      { "id": "d_top", "text": "Books", "minLevel": 5, "choices": [ { "label": "A", "performance": 0, "moodlet": "", "result": "" } ] }
+    ] }
+  ],
+  "milestones": [
+    { "id": "wedding", "text": ["You and {other_first} are married.", "St. Agnes, a borrowed suit."] },
+    { "id": "child_born", "text": ["{child} is here."] }
+  ],
+  "chapters": [ { "stage": "child", "title": "Chapter 2: Small Hands", "subtitle": "Skinned knees." } ],
+  "darePlaces": [ { "place": "trestle", "name": "The Iron Bridge", "landmark": "pike_bridge", "labelOverride": "Walk the Iron Bridge girders at night" },
+                  { "place": "creek", "name": "Hollow Creek", "landmark": "farm_coop" } ]
+})";
+
+static void beatCards() {
+  BeatBook book;
+  std::string err;
+  CHECK(parseBeatBook(kBeatsSample, book, err));
+  CHECK(book.decks.size() == 2 && book.card("p1") && book.card("p1")->pastLife);
+  CHECK(!parseBeatBook(R"({"schema":"other"})", book, err));
+  CHECK(!parseBeatBook(R"({"schema":"its-history/narrative/beats@1","decks":[{"deck":"X","cards":[{"id":"n"}]}]})", book, err));
+  CHECK(parseBeatBook(kBeatsSample, book, err));
+
+  // Stage, level and past-life gates.
+  BeatHistory none;
+  BeatAsk kid{"School", Stage::Child, 1, 1, 42, 0};
+  for (int64_t d = 0; d < 40; ++d) {
+    kid.playedDay = d;
+    const BeatCard* c = dealBeat(book, kid, none, 8);
+    CHECK(c && (c->id == "c1" || c->id == "c2"));
+  }
+  BeatAsk teen{"School", Stage::Adolescent, 1, 3, 42, 5};
+  CHECK(dealBeat(book, teen, none, 8)->id == "t1");
+  BeatAsk cook{"Diner", Stage::Adult, 3, 1, 7, 0};
+  CHECK(dealBeat(book, cook, none, 8)->id == "d_mid");
+  cook.careerLevel = 1;
+  CHECK(dealBeat(book, cook, none, 8)->id == "d_low");
+  cook.careerLevel = 5;
+  CHECK(dealBeat(book, cook, none, 8)->id == "d_top");
+  cook.deck = "Bank";
+  CHECK(dealBeat(book, cook, none, 8) == nullptr);
+
+  // Same seed and day: same card. Past lives add the pastLife card.
+  BeatAsk again{"School", Stage::Child, 1, 2, 42, 3};
+  CHECK(dealBeat(book, again, none, 8) == dealBeat(book, again, none, 8));
+  bool sawPast = false;
+  for (int64_t d = 0; d < 60; ++d) { again.playedDay = d; sawPast = sawPast || dealBeat(book, again, none, 8)->id == "p1"; }
+  CHECK(sawPast);
+
+  // No repeat within the window; when all are recent, the oldest comes back.
+  BeatHistory h;
+  BeatAsk day{"School", Stage::Child, 1, 1, 9, 0};
+  const BeatCard* first = dealBeat(book, day, h, 8);
+  h.add(first->id, 0);
+  day.playedDay = 1;
+  const BeatCard* second = dealBeat(book, day, h, 8);
+  CHECK(second->id != first->id);
+  h.add(second->id, 1);
+  day.playedDay = 2;
+  CHECK(dealBeat(book, day, h, 8)->id == first->id); // both recent: oldest
+  day.playedDay = 9;
+  CHECK(dealBeat(book, day, h, 8) != nullptr);
+  {
+    // Over a long run of one deck, no card repeats inside 8 played days when the deck has more than 8.
+    BeatBook big;
+    BeatDeck d;
+    d.deck = "Mill";
+    for (int i = 0; i < 12; ++i) {
+      BeatCard c;
+      c.id = "m" + std::to_string(i);
+      c.choices.push_back(BeatChoice{});
+      d.cards.push_back(c);
+    }
+    big.decks.push_back(d);
+    BeatHistory run;
+    BeatAsk mill{"Mill", Stage::Adult, 1, 1, 1234, 0};
+    for (int64_t p = 0; p < 200; ++p) {
+      mill.playedDay = p;
+      const BeatCard* c = dealBeat(big, mill, run, 8);
+      const int64_t last = run.lastDealt(c->id);
+      CHECK(last < 0 || p - last >= 8);
+      run.add(c->id, p);
+    }
+  }
+
+  // Chapters, dare places.
+  CHECK(book.chapter(Stage::Child) && book.chapter(Stage::Child)->subtitle == "Skinned knees.");
+  CHECK(book.chapter(Stage::Elder) == nullptr);
+  CHECK(dareLabel(book, "trestle", "old") == "Walk the Iron Bridge girders at night");
+  CHECK(dareLabel(book, "creek", "Jump the creek") == "Jump the creek");
+  CHECK(dareLabel(book, "nowhere", "x") == "x");
+}
+
+static void factMilestones() {
+  PlayerTies me;
+  me.self = 10;
+  me.family = {3, 4, 11, 20};
+  // Birth: own birth no, a child of the player's yes, someone else's no.
+  CHECK(!factMilestone("Birth", {10, 3, 4}, me).fires);
+  FactMilestone b = factMilestone("Birth", {21, 30, 10}, me);
+  CHECK(b.fires && b.child == 21);
+  CHECK(factMilestone("Birth", {22, 10, -1}, me).fires);
+  CHECK(!factMilestone("Birth", {23, 30, 31}, me).fires);
+  // Death: family only, never the player's own.
+  CHECK(factMilestone("Death", {3}, me).fires);
+  CHECK(!factMilestone("Death", {50}, me).fires);
+  CHECK(!factMilestone("Death", {10}, me).fires);
+  // Omen: met (names the player) yes, planted (no actors) no.
+  CHECK(factMilestone("Omen", {10}, me).fires);
+  CHECK(!factMilestone("Omen", {}, me).fires);
+  // Friendship/Bond/Wedding: the other actor.
+  FactMilestone w = factMilestone("Wedding", {10, 77}, me);
+  CHECK(w.fires && w.other == 77);
+  CHECK(factMilestone("Bond", {77, 10}, me).other == 77);
+  CHECK(!factMilestone("Friendship", {77, 78}, me).fires);
+  PlayerTies nobody;
+  CHECK(!factMilestone("Omen", {10}, nobody).fires);
+
+  BeatBook book;
+  std::string err;
+  CHECK(parseBeatBook(kBeatsSample, book, err));
+  bool sawName = false, sawPlain = false;
+  for (int64_t d = 0; d < 40; ++d) {
+    const std::string t = milestoneText(book, "wedding", 5, d, "Ada", "Ruth", "");
+    CHECK(t.find('{') == std::string::npos);
+    sawName = sawName || t == "You and Ruth are married.";
+    sawPlain = sawPlain || t == "St. Agnes, a borrowed suit.";
+  }
+  CHECK(sawName && sawPlain);
+  for (int64_t d = 0; d < 20; ++d) CHECK(milestoneText(book, "wedding", 5, d, "Ada", "", "") == "St. Agnes, a borrowed suit.");
+  CHECK(milestoneText(book, "child_born", 5, 1, "Ada", "", "Tom") == "Tom is here.");
+  CHECK(milestoneText(book, "child_born", 5, 1, "Ada", "", "").empty());
+  CHECK(milestoneText(book, "nope", 5, 1, "Ada", "", "").empty());
+}
+
+#ifdef IHG_DATA_DIR
+// Narrative's real file, when it is in the tree: every deck matches a ladder,
+// every milestone and dare place matches gameplay.json, and every deck can deal.
+static void shippedBeatsMatchConfig() {
+  std::ifstream f(std::string(IHG_DATA_DIR) + "/../Narrative/beats.json", std::ios::binary);
+  if (!f) { std::printf("  (Data/Narrative/beats.json not in this tree: skipped)\n"); return; }
+  std::stringstream ss;
+  ss << f.rdbuf();
+  BeatBook book;
+  std::string err;
+  CHECK(parseBeatBook(ss.str(), book, err));
+  const GameplayConfig cfg = C();
+  for (const BeatDeck& d : book.decks) {
+    bool known = false;
+    for (const auto& l : cfg.ladders) known = known || l.workplace == d.deck;
+    CHECK(known);
+    for (int level = 1; level <= 5; ++level) {
+      BeatAsk a{d.deck, d.deck == "School" ? Stage::Child : Stage::Adult, level, 1, 1, 0};
+      CHECK(dealBeat(book, a, BeatHistory{}, cfg.career.beatNoRepeatPlayedDays) != nullptr);
+    }
+    for (const BeatCard& c : d.cards)
+      for (const BeatChoice& ch : c.choices) {
+        CHECK(ch.moodlet.empty() || cfg.moodlet(ch.moodlet) != nullptr);
+        CHECK(ch.performance >= -0.06 && ch.performance <= 0.08);
+      }
+  }
+  for (const MilestoneScene& m : book.milestones) {
+    bool known = false;
+    for (const MilestoneDef& d : cfg.milestones) known = known || d.id == m.id;
+    CHECK(known);
+  }
+  for (const DarePlace& p : book.darePlaces) {
+    bool used = false;
+    for (const DareDef& d : cfg.dares) used = used || d.place == p.place;
+    CHECK(used);
+  }
+  for (const DareDef& d : cfg.dares) CHECK(dareLabel(book, d.place, d.label) == d.label); // gameplay.json already matches
+}
+#endif
+
 int main(int argc, char** argv) {
   const TestCase tests[] = {
       {"enumOrdersMatchContracts", enumOrdersMatchContracts},
@@ -598,6 +786,11 @@ int main(int argc, char** argv) {
       {"lifeLength", lifeLength},
       {"omensAndSigns", omensAndSigns},
       {"rollsAreStable", rollsAreStable},
+      {"beatCards", beatCards},
+      {"factMilestones", factMilestones},
+#ifdef IHG_DATA_DIR
+      {"shippedBeatsMatchConfig", shippedBeatsMatchConfig},
+#endif
   };
   const char* filter = argc > 1 ? argv[1] : nullptr;
   int ran = 0;

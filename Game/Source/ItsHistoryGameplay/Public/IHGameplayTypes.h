@@ -142,3 +142,28 @@ struct ITSHISTORYGAMEPLAY_API FIHSeasonSummary
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSimAppliedEducation = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSimAppliedHealth = false;
 };
+
+// One choice on a beat card (Narrative, Data/Narrative/beats.json).
+USTRUCT(BlueprintType)
+struct ITSHISTORYGAMEPLAY_API FIHBeatChoiceView
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText Label;
+	// Shown after the player picks it.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText Result;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float Performance = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName Moodlet;
+};
+
+// Today's beat card at school or work: one a played day, dealt by the gameplay rng.
+USTRUCT(BlueprintType)
+struct ITSHISTORYGAMEPLAY_API FIHBeatView
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bValid = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName Id;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FString Deck;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText Text;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") TArray<FIHBeatChoiceView> Choices;
+};
+

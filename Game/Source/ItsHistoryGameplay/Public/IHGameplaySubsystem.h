@@ -24,7 +24,7 @@ class UIHSimSubsystem;
 struct FIHGameplayState; // Libs/Gameplay state, private
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnStanceRequested, const FIHObligationView&, Obligation);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnBeatRequested, const FIHObligationView&, Obligation);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnBeatRequested, const FIHObligationView&, Obligation, const FIHBeatView&, Beat);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnSeasonEnded, const FIHSeasonSummary&, Summary);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnActivityChanged, const FIHActivityView&, Activity);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnGameplayMoment, FName, Id, FText, Label);
@@ -58,8 +58,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") TArray<FIHActivityView> GetActivities() const;
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") bool IsAutopilot() const { return bAutopilot; }
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") const FIHSeasonSummary& GetLastSeason() const { return LastSeason; }
-	// Chapter title for a life stage (placeholder text until Narrative writes it).
+	// Chapter card for a life stage (Narrative's beats.json, else gameplay.json).
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") FText GetChapterTitle(EIHLifeStage Stage) const;
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") FText GetChapterSubtitle(EIHLifeStage Stage) const;
+	// Today's beat card (bValid false outside a school or work beat).
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") const FIHBeatView& GetBeat() const { return Beat; }
 
 	// --- the plan ------------------------------------------------------------
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") bool QueueActivity(FName Id);
@@ -69,7 +72,9 @@ public:
 
 	// --- school and work -----------------------------------------------------
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void ChooseStance(EIHStance Stance);
-	// The beat card's answer (Narrative's decks give the numbers).
+	// Pick a choice on today's beat card; returns the card's result line to show.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") FText AnswerBeatChoice(int32 Choice);
+	// A beat without a card (no beats.json): the UI's own numbers.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void AnswerBeat(float PerformanceDelta, FName Moodlet);
 
 	// --- risk and health -----------------------------------------------------
@@ -122,7 +127,13 @@ private:
 
 	UFUNCTION() void HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase);
 	UFUNCTION() void HandleSpeedChanged(EIHSpeed NewSpeed);
-	UFUNCTION() void HandleFact(const FIHFactView& Fact);
+	// Every sim fact, by id (bound to the sim's native fact event).
+	void HandleFactId(int32 FactId);
+	void LoadBeats();
+	void DealBeat();
+	int32 CareerLevel() const;
+	// A milestone moment: Narrative's scene text when there is one, else the label.
+	void FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child);
 
 	UPROPERTY(Transient) TObjectPtr<UIHSimSubsystem> SimSub;
 
@@ -130,6 +141,9 @@ private:
 	// constructors never need the complete type.
 	FIHGameplayState* State = nullptr;
 	FString ConfigPath;
+	FString BeatsPath;
+	FDelegateHandle FactHandle;
+	FIHBeatView Beat;
 
 	int32 LifePerson = -1;
 	double LastSimTime = -1.0; // sim day + alpha we last advanced to

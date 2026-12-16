@@ -96,7 +96,8 @@
     "gradeB": 0.7,
     "gradeC": 0.5,
     "gradeD": 0.35,
-    "dropOutAge": 16
+    "dropOutAge": 16,
+    "beatNoRepeatPlayedDays": 8
   },
   "ladders": [
     { "workplace": "School", "titles": ["Pupil", "Pupil", "Pupil", "Pupil", "Pupil"] },
@@ -118,12 +119,12 @@
   },
   "dares": [
     { "id": "creek_jump", "label": "Jump the creek at its widest", "place": "creek", "tier": "thrill", "fun": 0.3, "respect": 0.02 },
-    { "id": "mill_hill_cart", "label": "Ride a cart down Mill Hill", "place": "mill_hill", "tier": "thrill", "fun": 0.35, "respect": 0.02 },
+    { "id": "church_lane_cart", "label": "Ride a cart down Church Lane", "place": "mill_hill", "tier": "thrill", "fun": 0.35, "respect": 0.02 },
     { "id": "water_tower", "label": "Climb the water tower ladder", "place": "water_tower", "tier": "thrill", "fun": 0.3, "respect": 0.03 },
     { "id": "quarry_swim", "label": "Swim across the quarry", "place": "quarry", "tier": "reckless", "fun": 0.45, "respect": 0.04 },
-    { "id": "train_crossing", "label": "Race the train to the crossing", "place": "rail_crossing", "tier": "reckless", "fun": 0.5, "respect": 0.05 },
+    { "id": "truck_bend", "label": "Race a logging truck to the blind bend", "place": "rail_crossing", "tier": "reckless", "fun": 0.5, "respect": 0.05 },
     { "id": "mill_roof_storm", "label": "Climb the mill roof in a storm", "place": "mill", "tier": "deadly", "fun": 0.6, "respect": 0.06 },
-    { "id": "trestle_night", "label": "Walk the railway trestle at night", "place": "trestle", "tier": "deadly", "fun": 0.6, "respect": 0.06 }
+    { "id": "bridge_girders", "label": "Walk the Iron Bridge girders at night", "place": "trestle", "tier": "deadly", "fun": 0.6, "respect": 0.06 }
   ],
   "habits": [
     { "id": "exercise", "label": "Exercise", "healthPerSeason": 2, "scoreFloor": -100, "minAge": 8, "performance": 0 },

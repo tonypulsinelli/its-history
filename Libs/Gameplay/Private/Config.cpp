@@ -225,12 +225,12 @@ GameplayConfig defaultGameplayConfig() {
   };
   c.dares = {
       {"creek_jump", "Jump the creek at its widest", "creek", "thrill", 0.3, 0.02},
-      {"mill_hill_cart", "Ride a cart down Mill Hill", "mill_hill", "thrill", 0.35, 0.02},
+      {"church_lane_cart", "Ride a cart down Church Lane", "mill_hill", "thrill", 0.35, 0.02},
       {"water_tower", "Climb the water tower ladder", "water_tower", "thrill", 0.3, 0.03},
       {"quarry_swim", "Swim across the quarry", "quarry", "reckless", 0.45, 0.04},
-      {"train_crossing", "Race the train to the crossing", "rail_crossing", "reckless", 0.5, 0.05},
+      {"truck_bend", "Race a logging truck to the blind bend", "rail_crossing", "reckless", 0.5, 0.05},
       {"mill_roof_storm", "Climb the mill roof in a storm", "mill", "deadly", 0.6, 0.06},
-      {"trestle_night", "Walk the railway trestle at night", "trestle", "deadly", 0.6, 0.06},
+      {"bridge_girders", "Walk the Iron Bridge girders at night", "trestle", "deadly", 0.6, 0.06},
   };
   //  id              label             health/season  minAge  performance  scoreFloor
   c.habits = {

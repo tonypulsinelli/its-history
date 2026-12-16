@@ -1,0 +1,125 @@
+// Narrative's beat cards, milestone scenes, chapter cards and dare place names
+// (Data/Narrative/beats.json, schema its-history/narrative/beats@1), and the
+// rules that deal them: one beat card per school or work day, picked with the
+// gameplay rng, never the same card twice within beatNoRepeatPlayedDays.
+// Also the filters that decide which sim facts become a milestone scene.
+#pragma once
+
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "ItsHistoryGameplay/Types.h"
+
+namespace ihg {
+
+struct BeatChoice {
+  std::string label;
+  double performance = 0.0; // added to the season's school or work performance
+  std::string moodlet;      // gameplay.json moodlet id, or empty
+  std::string result;       // shown after the choice
+};
+
+struct BeatCard {
+  std::string id;
+  std::string text;
+  std::string stage;  // School decks: "child" or "adolescent"; empty = any
+  int minLevel = 0;   // 0 = no bound (career levels are 1-5)
+  int maxLevel = 0;
+  bool pastLife = false; // only from a soul's second life on
+  std::vector<BeatChoice> choices;
+};
+
+struct BeatDeck {
+  std::string deck; // "School" or a ladders[].workplace name
+  std::vector<BeatCard> cards;
+};
+
+struct MilestoneScene {
+  std::string id;                 // gameplay.json milestones[].id
+  std::vector<std::string> texts; // variants; may hold {first}, {other_first}, {child}
+};
+
+struct ChapterCard {
+  std::string stage;
+  std::string title;
+  std::string subtitle;
+};
+
+struct DarePlace {
+  std::string place; // gameplay.json dares[].place
+  std::string name;
+  std::string landmark;      // Town landmark id, or empty
+  std::string labelOverride; // replaces the dare label when set
+};
+
+struct BeatBook {
+  std::vector<BeatDeck> decks;
+  std::vector<MilestoneScene> milestones;
+  std::vector<ChapterCard> chapters;
+  std::vector<DarePlace> darePlaces;
+  const BeatDeck* deck(const std::string& name) const;
+  const BeatCard* card(const std::string& id) const;
+  const MilestoneScene* milestone(const std::string& id) const;
+  const ChapterCard* chapter(Stage s) const;
+  const DarePlace* darePlace(const std::string& place) const;
+};
+
+// Reads beats.json. False (and a message) on bad JSON, a wrong schema, or a
+// card without choices.
+bool parseBeatBook(const std::string& text, BeatBook& out, std::string& error);
+
+// Cards already dealt this life: id and the played day it was dealt on.
+struct BeatHistory {
+  std::vector<std::pair<std::string, int64_t>> dealt;
+  void add(const std::string& id, int64_t playedDay) { dealt.emplace_back(id, playedDay); }
+  int64_t lastDealt(const std::string& id) const; // -1 if never
+};
+
+struct BeatAsk {
+  std::string deck;     // "School" while enrolled, else the workplace name
+  Stage stage = Stage::Child;
+  int careerLevel = 1;  // 1-5; ignored for School
+  int lifeNumber = 1;   // 1 = first life
+  uint64_t personSeed = 0;
+  int64_t playedDay = 0;
+};
+
+// The card for this played day, or nullptr if the deck has none that fit.
+// Cards dealt within noRepeatDays played days are skipped; if every fitting
+// card was, the least recently dealt one is used. Deterministic per seed and day.
+const BeatCard* dealBeat(const BeatBook& book, const BeatAsk& ask, const BeatHistory& history, int noRepeatDays);
+
+// --- milestone scenes from sim facts -------------------------------------------------------
+
+// What the game knows about the player when a fact arrives.
+struct PlayerTies {
+  int64_t self = -1;
+  std::vector<int64_t> family; // parents, siblings, partner, children (not self)
+};
+
+struct FactMilestone {
+  bool fires = false;
+  int64_t other = -1; // Friendship/Bond/Wedding: the other person ({other_first})
+  int64_t child = -1; // Birth: the newborn ({child})
+};
+
+// kind = the sim FactKind name ("Birth", "Death", "Omen", "Friendship", ...),
+// actors as on ih::Fact. Rules (Narrative, PR #55):
+//  Birth: only when the player is a parent (actors[1] or [2]); child = actors[0].
+//  Death: only for a family member's death (never the player's own).
+//  Omen: only a sign met (the fact names the player); planting has no actors.
+//  Friendship/Bond/Wedding: the player is an actor; other = the other actor.
+//  Anything else: the player is an actor.
+FactMilestone factMilestone(const std::string& kind, const std::vector<int64_t>& actors, const PlayerTies& ties);
+
+// A milestone scene's text: a variant picked with the gameplay rng, skipping
+// variants whose placeholders can't be filled. Empty names = not known.
+std::string milestoneText(const BeatBook& book, const std::string& milestoneId, uint64_t personSeed, int64_t simDay,
+                          const std::string& first, const std::string& otherFirst, const std::string& child);
+
+// The dare's label after the place's labelOverride (Marrow Falls has no railway).
+std::string dareLabel(const BeatBook& book, const std::string& place, const std::string& configLabel);
+
+} // namespace ihg
