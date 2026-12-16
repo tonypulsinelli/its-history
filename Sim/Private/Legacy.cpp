@@ -83,7 +83,9 @@ void onDeathLegacy(World& w, PersonId deadId) {
     for (PersonId m : w.household(dead.household).members)
       if (m != deadId) kin.push_back(m);
 
-  const std::string text = dead.fullName() + " died (" + dead.causeOfDeath + ") at " + std::to_string(age);
+  // In-world text never names the method of a suicide (records, papers, gossip).
+  const std::string how = dead.deathKind == DeathKind::Suicide ? "by suicide" : "(" + dead.causeOfDeath + ")";
+  const std::string text = dead.fullName() + " died " + how + " at " + std::to_string(age);
   const FactId f = w.addFact(FactKind::Death, std::min(1.0, 0.35 + 0.08 * mourners), text, {deadId});
   w.witness(f, kin);
   w.addRecord(RecordKind::DeathRecord, deadId, kNone, w.townHall, "Death: " + text + ", " + w.yearLabel() + ".",
