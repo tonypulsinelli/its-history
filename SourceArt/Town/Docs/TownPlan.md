@@ -1,0 +1,191 @@
+# Marrow Falls: the town plan
+
+*It's History, a game by Apoth/TP.* Town studio (level design), cards TWN-01 to TWN-05.
+
+One town, forever. Every life is lived on these streets, so the plan has to hold up
+for a hundred years of wear, rebuilding and dying out, and still read at a glance from
+the Sims-style camera. This page is the design; the data is in `Data/Town/`.
+
+![plan](../Preview/town_plan.svg)
+
+## What lives where
+
+| File | Who writes it | What it is |
+|---|---|---|
+| `Data/Town/town_plan.json` | Town, by hand | The skeleton: river and Falls, terrain rules, streets as centre lines, road classes, parcel styles, landmarks, districts, family anchors, sightlines, parks |
+| `Data/Town/lots.json` | `towngen.py` | Every parcel (276): address, kind, building transform and footprint, parcel box, district, `sim` / `reserve` / `wren_street` flags |
+| `Data/Town/roads.json` | `towngen.py` | Street graph: 22 junction nodes with traffic controls, 27 edges with shape, class, width, sidewalk, lanes, speed |
+| `Data/Town/levels.json` | `towngen.py` | District id to Level Instance path, district camera anchors, landmark sites |
+| `SourceArt/Town/Tools/towngen.py` | Town | The generator. Pure Python, no randomness: same inputs, byte-identical outputs |
+
+Names are Narrative's (`Data/Narrative/town.json`). Anything the plan invents is marked
+`"proposal": true` for Narrative to rename or cut: Hollow Creek Road, Quarry Track,
+Rivoli Lane, Falls Trail, Bell Steps, Founders' Green, Falls Overlook.
+
+## Coordinates
+
+UE centimetres in every generated file, metres in the hand-written plan. +X east, +Y
+north, +Z up, matching the slice: Wren Street's centre line is the origin, running
+along +X, civic side north. UE is left-handed, so a top-down camera with north at the
+top of the screen shows east on the left; the plan's compass is still the one the sun
+and the story use (sun rises over the East Slope, sets behind the cemetery).
+
+The whole valley is one 2017 x 2017 m Landscape at 100 cm per vertex
+(`towngen.py --heightmap out.r16` prints the import location and Z scale). The town
+itself fills about 1 km x 1 km in the middle; the rest is woods, fields and river, so
+the camera never sees an edge.
+
+## The shape of the town
+
+The Marrow runs north to south down the west side. At the north end it drops 7.9 m
+(twenty-six feet) over a limestone shelf: the Falls. Everything else hangs off that.
+
+| District | Ground | Streets | Character |
+|---|---|---|---|
+| **Downtown** | flat, 6 m | Main Street (storefront core, Y -100..+100), Wren Street (Slice's set piece) | Town Hall, the Courier, Clinic, Lucky's, the Big Dipper all on Wren. Main is brick shopfronts with flats over them, then houses north towards the Falls |
+| **The Flats** | low, 2 to 4 m | River Street (houses on the town side only, docks on the water), Mill Road (Falls to the mill), the east end of Church Lane | Tight 15 m worker lots, porches, no curbs. The Undertow on pilings, the mill and its log pond at the south end |
+| **The Bluff** | 30 m, steep | Church Lane from the cemetery gates down to Pike Bridge | Big 24 m old-money lots, St. Agnes halfway down, the cemetery on top facing the Falls. Numbering starts at the gates, so 2 Church Lane is the house nearest the dead |
+| **East Slope** | climbs 8 m per 100 m | Elm Street (old elms, 20 m lots), Oak Avenue (24 m suburb lots, phase one that never got a phase two) | The school and the Pikes' field, the water tower on the skyline |
+| **Outskirts** | fields and woods | New Road (the growth loop), Hollow Creek Road, Quarry Track, Rivoli Lane | Auto Shop on the road in, the Co-op and its grain elevator, the mall, the drive-in, the quarry lake |
+
+**Founders' Green** fills the ground south of Wren between Main and Elm: bandstand,
+founders' stone, Little League diamond, Founders' Day picnic. It keeps the core from
+reading as a grid of houses and gives the camera a calm middle.
+
+### The 18 landmarks
+
+All 18 from `town.json` are placed, each in its narrative district (tests enforce it).
+Ten are sim buildings with a lot whose address equals the sim's `Building::name`:
+Town Hall, Schoolhouse, Cemetery, and the seven workplaces. Eight are set pieces with a
+site box and no sim state: the Falls, Pike Bridge (Church Lane's single-lane span),
+St. Agnes, the Undertow, the water tower, the Rivoli, the quarry lake and the mall.
+Set pieces still age: they read the town's overall decline (population and treasury)
+through World art's decay rules, so a dying town's church and drive-in rot with it.
+
+### The 12 founding families
+
+The sim picks which families found the town at random, so the plan never assigns a
+family a house. `familyAnchors` instead puts each family's lore somewhere you can find
+it: GARROW & SONS on the mill gable, REYES on the Big Dipper's neon, the Ellery
+stonecutter's yard by the cemetery gate, Thorne names on the biggest pews. Each is
+dressed only when the seed founds that family.
+
+## Lots and parcels
+
+A **lot** is where a sim building stands. The contract with Slice:
+
+- `transform.location` is the building's ground centre (Z from the terrain), `yaw` turns
+  local -Y (the front door) toward the street.
+- `footprint` is X along the frontage, Y in depth, and for sim buildings it is exactly
+  `Data/World/kit.json` `lot_footprints_cm` (House 900 x 900 and so on).
+- `parcel` is the whole plot around it (yard, drive, fence line) plus `slope`, the height
+  difference across it, so the building actor can raise its plinth on a hillside.
+
+Every parcel is one of:
+
+| Flag | Count | Meaning |
+|---|---|---|
+| `sim: true` | 130 | The sim's 46 founding houses, its 74 possible New Road houses (94..240 New Road), and 10 civic buildings and workplaces |
+| `reserve: true` | 104 | House parcels across the street from sim houses that the sim does not use yet. Dressed as yards, gardens, garages and vacant lots |
+| `zoning: shop` | 42 | Downtown shopfronts on Main and Wren with flats above, numbered from 100. Not sim buildings |
+| `wren_street: true` | 19 | Lots on Wren Street. Slice dresses them in SLC-04; Town never edits inside Wren's box |
+
+**Addresses follow the sim exactly.** `Sim/Private/Life.cpp` deals founding houses
+round-robin over Elm, Mill, Church, River, Oak and Main, numbered 2, 4 ... 16; `Town.cpp`
+names each new house `2 + 2 * (houses in town)` New Road, so New Road starts at 94. Even
+numbers are on the right walking from a street's first point, odd on the left (River
+Street flips this, because its right side is the river). A test reads both `.cpp` files
+and fails if the sim changes its naming without the plan.
+
+A lot keeps its address and place for the whole run. When the sim's building ages,
+falls to ruin, becomes an empty lot and is rebuilt (generation + 1), the lot does not
+move; only what stands on it changes. That is the promise the reincarnation loop needs:
+the house you died in is where you left it.
+
+**Proposed sim card** (for Sim): read house addresses from `lots.json` instead of the
+hard-coded list, so the reserve parcels and Wren Street's flats can be lived in, New
+Road can number from 2, and the founding layout can vary per seed while every address
+stays a real place.
+
+## Roads, traffic and paths
+
+`roads.json` is a graph of the town's streets. Road classes set width, sidewalks,
+curbs, lanes, speed and parking:
+
+| Class | Width | Sidewalk | Where |
+|---|---|---|---|
+| arterial | 10.4 m | 2.8 m | Main Street |
+| downtown | 8.4 m | 2.6 m | Wren Street (Slice's numbers) |
+| residential | 7.2 m | 1.8 m | Elm, Oak, New Road |
+| flats | 6.6 m | 1.5 m, no curb | Mill Road, River Street |
+| hill | 6.0 m | 1.5 m | Church Lane |
+| bridge | 4.2 m, one lane | 0.9 m | Pike Bridge: yield, honk before you cross |
+| county / track / path | | | Hollow Creek Road, Quarry and Rivoli tracks, Falls Trail, Bell Steps |
+
+Junction controls come from the plan where the canon names them (the Main and Wren
+light that blinks yellow forever, the working light at Main and Church Lane) and
+otherwise from road class: the lower road stops. Signals and all-way stops get
+crosswalks. In Unreal the graph drives road splines, intersection meshes, the light
+and sign props, and the lanes that ambient cars and walkers follow (ZoneGraph lanes
+for cars; sidewalks and paths feed the nav mesh). People in the sim travel between
+lots by name; the graph only has to make that trip look right.
+
+## Reading the town from the camera
+
+- Directions below are on the plan's map (north up, east right), not the UE top viewport,
+  which shows the same town mirrored left to right.
+- **Every district has one camera anchor** (`levels.json`): the overview height and
+  pitch that frames it. Downtown frames the Main and Wren crossing with the clock tower
+  in the top third; the Flats keep the river on the left and the Falls at the top; the
+  Bluff looks east from behind the headstones, so the dead get the view and so does the
+  player.
+- **Sightlines** in the plan are views the layout must keep open: Main's north bend
+  frames the Falls, Wren looks east up to the water tower, the cemetery gate faces the
+  Falls, and coming in from the south the town hall clock is the first civic thing you
+  see. PCG tree scatter keeps a clear corridor along each.
+- **Districts read by silhouette and ground**, not signs: brick and shopfront rhythm
+  downtown, low porches and bare dirt verges in the Flats, big trees and stone walls on
+  the Bluff, lawns and driveways on the slope, fields and pole lines in the outskirts.
+- **Landmarks are tall where it helps:** the clock tower, St. Agnes' steeple, the
+  grain elevator, the water tower and the drive-in screen are the five vertical marks
+  that tell you where you are from any height.
+
+## Building it in Unreal (TWN-04, TWN-05)
+
+1. **Landscape** from `--heightmap`, river and Falls as a Water Body River spline from
+   `river.centre`, the quarry lake as a Water Body Lake.
+2. **One persistent map owned by Slice** (World Partition). Each district is a Level
+   Instance the Town studio owns under `Game/Content/ItsHistory/Town/Levels/`, path in
+   `levels.json`. Slice loads them from that list; two studios never edit one `.umap`.
+3. **`UIHTownLayout`** (GameInstance subsystem, `Game/Source/ItsHistoryTown`) loads
+   `lots.json` and answers `FindLot(Address, OutTransform, OutFootprint)`. Slice's
+   follow-up: register the module (uproject, both Target.cs files), call `FindLot` at
+   the top of `AIHTownDirector::LotTransform` with its rows as the fallback, and stage
+   `Data/Town` into `Content/ItsHistory/Core/Data/Town` for packaged builds.
+4. **PCG, driven by the data:**
+   - *Street* graph per road edge: curbs, gutters, street lights every 30 m, hydrants,
+     mailboxes, power poles on the Flats and outskirts (wires, not buried), parked cars
+     from the era mix (station wagons beside hatchbacks).
+   - *Parcel* graph per lot: fence line, path to the door, driveway, yard dressing by
+     zoning and by the building's Wear (mown to overgrown, toys to rust), using
+     `Data/World/decay_rules.json`. Reserve parcels get gardens, garages, sheds or a
+     vacant lot, chosen by a hash of the address so they never change between runs.
+   - *Wild* graph outside lots: woods on the bluff and valley sides, fields south,
+     riverbank reeds, with exclusion corridors for sightlines.
+5. **Hand-built set pieces** for the landmarks: the Falls (mesh, spray, the curtain kids
+   stand behind, carved railing), Pike Bridge, St. Agnes, the cemetery terraces, the
+   Undertow on pilings, the mill and log pond, the water tower, the Rivoli, the mall,
+   the quarry. Each is its own Level Instance inside its district.
+
+Assets: free and commercially shippable only (Fab Standard / Megascans, CC0), every one
+logged in `SourceArt/Town/LICENSES.md` before import.
+
+## Rebuilding the data
+
+```sh
+python3 SourceArt/Town/Tools/towngen.py              # rewrite Data/Town/*.json
+python3 SourceArt/Town/Tools/towngen.py --check      # fail if they are stale
+python3 SourceArt/Town/Tools/towngen.py --svg SourceArt/Town/Preview/town_plan.svg
+python3 SourceArt/Town/Tools/towngen.py --heightmap Generated/marrow_falls.r16
+python3 -m unittest discover SourceArt/Town/Tools/tests
+```
