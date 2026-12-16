@@ -6,8 +6,11 @@
 // Sim/ can't depend on Libs/, so Build drives this, as it drives ageing:
 // once per in-game year from HandleStepped, and once per gap year inside
 // AgeThroughSkip (OnTimeSkipResolved, where the sim can be read). The choice
-// is ihb::townProject(), seeded from the run seed, the year and the building,
-// so the same run changes the same way in every session.
+// is ihb::townProject(), seeded from the run seed, the year and the building.
+// The rolls are the same in every session; what a household can afford is read
+// from the sim when the year's pass runs (the first step after the year turns),
+// so a project can differ slightly between sessions until the sim keeps
+// NPC building itself.
 //
 // Money: the sim has no way to spend an NPC household's money yet. When it
 // adds bool spendForHousehold(HouseholdId, double) (IHB_SIM_SPEND_HH, found by
@@ -33,7 +36,7 @@ THIRD_PARTY_INCLUDES_END
 namespace
 {
 	// Years of town building one OnStepped batch catches up on (a long fast-forward).
-	constexpr int32 MaxCatchUpYears = 5;
+	constexpr int32 MaxCatchUpYears = 200; // a long fast-forward still gets every year
 	// Gap years one skip runs town builders for (a skip is a few decades at most).
 	constexpr int32 MaxGapYears = 200;
 }
@@ -134,8 +137,11 @@ bool UIHBuildSubsystem::TryTownProject(int32 BuildingId, ihb::Plan& Plan, const 
 	return true;
 }
 
-void UIHBuildSubsystem::RunTownYear(int32 Year)
+void UIHBuildSubsystem::RunTownYear(int32 Year, int32 NowYear)
 {
+	// Catch-up years (a fast-forward stepped several years at once) use the
+	// owner's age as it was that year.
+	const double YearsBack = double(FMath::Max(0, NowYear - Year));
 	const ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
 	if (!S) return;
 	const int32 Player = PlayerHousehold();
@@ -151,7 +157,7 @@ void UIHBuildSubsystem::RunTownYear(int32 Year)
 		// Most buildings do nothing in a year: roll before touching the plan.
 		if (!ihb::townProjectRolls(BuildRules, Seed)) continue;
 		ihb::Builder Owner;
-		if (!TownOwner(B.occupant, 0.0, Owner)) continue;
+		if (!TownOwner(B.occupant, YearsBack, Owner)) continue;
 		Owner.buildingCondition = B.condition;
 		const int32 Household = B.occupant;
 		// The cached plan, else the sim's, else the town's starting house (PlanFor seeds and stores it).
@@ -176,7 +182,7 @@ void UIHBuildSubsystem::StepTownBuilders()
 		return;
 	}
 	if (Year == LastTownYear) return;
-	for (int32 Y = FMath::Max(LastTownYear + 1, Year - MaxCatchUpYears + 1); Y <= Year; ++Y) RunTownYear(Y);
+	for (int32 Y = FMath::Max(LastTownYear + 1, Year - MaxCatchUpYears + 1); Y <= Year; ++Y) RunTownYear(Y, Year);
 	LastTownYear = Year;
 }
 

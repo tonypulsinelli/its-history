@@ -91,6 +91,7 @@ namespace
 	// ih.build.kitmeshes: 1 draws World art's kit meshes, 0 placeholder blocks only.
 	void OnKitMeshesChanged(IConsoleVariable*)
 	{
+		if (!UObjectInitialized()) return; // set from an ini before UObjects exist
 		for (TObjectIterator<AIHBuildPreview> It; It; ++It)
 		{
 			AIHBuildPreview* Preview = *It;
@@ -654,9 +655,12 @@ bool AIHBuildPreview::DrawKitPiece(const FIHBuildPieceView& P, const TMap<FIntVe
 		}
 		const FIHBuildKitModule& PartMod = *Part.Module;
 		const bool bFitX = !bEdge && PartMod.bCatalogSized && PartMod.Mount == EIHBuildKitMount::None;
+		// Y only where the kit promises it matches the catalog (catalog-sized or edge/wall mounted),
+		// so small props like a 30 cm mailbox on a 50 cm unit aren't stretched.
+		const bool bFitY = PartMod.bCatalogSized || PartMod.Mount != EIHBuildKitMount::None;
 		const bool bFoundation = bComposite && PartMod.Id.StartsWith(TEXT("SM_Plinth"));
 		const float Z = bFoundation ? BaseZ - Part.Size.Z : BaseZ;
-		Placed += AddKitInstance(PartMesh, Part.Size, Turns, BoxMin, BoxMax, Z, bFitX, true, P.Wear, Part.MeshName);
+		Placed += AddKitInstance(PartMesh, Part.Size, Turns, BoxMin, BoxMax, Z, bFitX, bFitY, P.Wear, Part.MeshName);
 	}
 	if (!Placed.IsValid) return false;
 	Min = Placed.Min;
@@ -750,9 +754,9 @@ void AIHBuildPreview::AddOutline(const FLinearColor& Color, const FVector& Min, 
 {
 	// The box's twelve edges as thin bars (the mesh inside stays visible).
 	const float H = Thickness * 0.5f;
-	const float Xs[2] = {Min.X, Max.X};
-	const float Ys[2] = {Min.Y, Max.Y};
-	const float Zs[2] = {Min.Z, Max.Z};
+	const double Xs[2] = {Min.X, Max.X};
+	const double Ys[2] = {Min.Y, Max.Y};
+	const double Zs[2] = {Min.Z, Max.Z};
 	for (int32 i = 0; i < 2; ++i)
 	{
 		for (int32 j = 0; j < 2; ++j)

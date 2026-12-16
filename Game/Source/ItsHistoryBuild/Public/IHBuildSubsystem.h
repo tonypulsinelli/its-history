@@ -165,7 +165,7 @@ private:
 	// Townsfolk households fix up their own homes (ihb::townProject), once per
 	// in-game year from HandleStepped and once per gap year in AgeThroughSkip.
 	void StepTownBuilders();                         // from HandleStepped: runs each new year since the last
-	void RunTownYear(int32 Year);                    // every lived-in, non-player building, in id order
+	void RunTownYear(int32 Year, int32 NowYear);                    // every lived-in, non-player building, in id order
 	// Ages every gap year's projects onto one plan before ageThroughGap (sim readable; OnTimeSkipResolved).
 	void TownProjectsThroughGap(int32 BuildingId, ihb::Plan& Plan, int32 FromYear, int32 ToYear);
 	// The household's eldest adult as an ihb::Builder (owns = true, soul = nobody),
