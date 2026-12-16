@@ -30,12 +30,36 @@
 /Game/Content/ItsHistory/UI/        @tonypulsinelli   # UI
 /Game/Source/ItsHistoryUI/          @tonypulsinelli   # UI
 /SourceArt/UI/                      @tonypulsinelli   # UI
+/Libs/UI/                           @tonypulsinelli   # UI
 /Game/Content/ItsHistory/Narrative/ @tonypulsinelli   # Narrative
 /Data/Narrative/                    @tonypulsinelli   # Narrative
 /Game/Content/ItsHistory/Audio/     @tonypulsinelli   # Audio
 /SourceArt/Audio/                   @tonypulsinelli   # Audio
 /Libs/Audio/                        @tonypulsinelli   # Audio
 /Data/Audio/                        @tonypulsinelli   # Audio
+
+/Game/Content/ItsHistory/NPC/       @tonypulsinelli   # NPC life
+/Game/Source/ItsHistoryNPC/         @tonypulsinelli   # NPC life (built with Slice)
+/SourceArt/NPC/                     @tonypulsinelli   # NPC life
+/Libs/NPC/                          @tonypulsinelli   # NPC life
+/Data/NPC/                          @tonypulsinelli   # NPC life
+/Game/Content/ItsHistory/Levels/    @tonypulsinelli   # Level design (town sub-levels, PCG graphs, landmarks)
+/SourceArt/Levels/                  @tonypulsinelli   # Level design
+/Libs/Levels/                       @tonypulsinelli   # Level design
+/Data/Levels/                       @tonypulsinelli   # Level design (town plan)
+/Game/Content/ItsHistory/Animation/ @tonypulsinelli   # Animation
+/SourceArt/Animation/               @tonypulsinelli   # Animation
+/Data/Animation/                    @tonypulsinelli   # Animation
+/Game/Content/ItsHistory/Gameplay/  @tonypulsinelli   # Gameplay
+/Game/Source/ItsHistoryGameplay/    @tonypulsinelli   # Gameplay (built with Slice)
+/SourceArt/Gameplay/                @tonypulsinelli   # Gameplay
+/Libs/Gameplay/                     @tonypulsinelli   # Gameplay
+/Data/Gameplay/                     @tonypulsinelli   # Gameplay
+
+# QA and playtest
+/QA/                                @tonypulsinelli   # QA (headless playtests, perf budgets, bug reports)
+/Game/Source/ItsHistoryTests/       @tonypulsinelli   # QA (Unreal automation tests, built with Slice)
+/Game/Content/ItsHistory/QA/        @tonypulsinelli   # QA (test maps' sub-levels, perf views)
 
 # Any other studio's runtime library or data follows the same pattern: /Libs/<Studio>/, /Data/<Studio>/
 
