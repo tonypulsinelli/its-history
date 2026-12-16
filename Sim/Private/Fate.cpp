@@ -89,7 +89,7 @@ void yearlyCulture(World& w) {
   w.thisYear = YearCounters{};
 }
 
-static bool livesInPastHome(const World& w, SoulId sid) {
+bool livesInPastHome(const World& w, SoulId sid) {
   const Soul& s = w.soul(sid);
   if (s.current == kNone) return false;
   const Person& p = w.person(s.current);

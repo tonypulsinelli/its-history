@@ -632,6 +632,43 @@ static void checkerRegressions() {
   CHECK(lotFromParcel(900.0, 900.0, -40.0, "").dropCm == 40 && lotFromParcel(900.0, 900.0, 0.0, "").kind == LotKind::House);
 }
 
+// UI (COL-15): the panel and the cursor must agree on money, and a refused
+// spot still carries its real price.
+static void panelAgreesWithCursor() {
+  Plan p = lot();
+  Builder b = adult(70);
+  b.permitGranted = false;
+  put(p, adult(), Action::place("room", 2, 2));
+  // $70 covers a $60 room but not the $15 permit as well.
+  CHECK(availability(p, g_cat, g_rules, b)[size_t(g_cat.find("room"))] == Refusal::CantAfford);
+  CHECK_EQ_REF(why(p, b, Action::place("room", 3, 2)), Refusal::CantAfford);
+  b.permitGranted = true;
+  CHECK(availability(p, g_cat, g_rules, b)[size_t(g_cat.find("room"))] == Refusal::Ok);
+  // Refused spots keep their price and time.
+  const Verdict v = check(p, g_cat, g_rules, b, Action::place("room", 0, 0)); // in the setback
+  CHECK(v.refusal == Refusal::InSetback && v.cost == 60 && v.buildDays == 3 && v.permit && v.permitFee == g_rules.permitFee);
+  Builder kid = b;
+  kid.ageYears = 8;
+  const Verdict k = check(p, g_cat, g_rules, kid, Action::place("pool_small", 2, 4));
+  CHECK(k.refusal == Refusal::TooYoung && k.cost == 270 && k.buildDays == 7);
+  CHECK(check(p, g_cat, g_rules, b, Action::place("castle", 1, 1)).cost == 0);
+  // A refused demolish still carries its price and permit.
+  Builder owner = adult();
+  const uint32_t r1 = p.pieces[0].uid;
+  put(p, owner, Action::place("room_upper", 2, 2, 1));
+  const Verdict dv = check(p, g_cat, g_rules, owner, Action::demolish(r1));
+  CHECK(dv.refusal == Refusal::HoldsUp && dv.cost == 6 && dv.permit && dv.permitFee == g_rules.permitFee);
+  // Every piece: the panel says Ok exactly when the cheapest spot is affordable.
+  for (const PieceDef& d : g_cat.pieces)
+    for (int granted = 0; granted < 2; ++granted) {
+      Builder w = adult(double(d.cost) + 14);
+      w.permitGranted = granted != 0;
+      const bool affordable = d.signature || !d.permit || w.permitGranted || double(d.cost) + g_rules.permitFee <= w.wealth;
+      const Refusal r = availability(p, g_cat, g_rules, w)[size_t(g_cat.find(d.id))];
+      CHECK(r == (affordable ? Refusal::Ok : Refusal::CantAfford));
+    }
+}
+
 // A fixed scenario whose hash GCC, Clang and MSVC must all print the same.
 static void goldenHash() {
   Plan p = sampleHouse();
@@ -666,6 +703,7 @@ int main() {
   recognition();
   townParcels();
   checkerRegressions();
+  panelAgreesWithCursor();
   goldenHash();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail == 0 ? 0 : 1;

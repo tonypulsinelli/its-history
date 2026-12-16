@@ -1,0 +1,17 @@
+row,bands
+social_hug,same|adult_child|adult_toddler|adult_elder
+social_hug_long_comfort,same|adult_child|adult_toddler|adult_elder
+social_greet_hug_quick,same|adult_child|adult_toddler|adult_elder
+social_kiss_cheek,same|adult_child|adult_toddler|adult_elder
+social_comfort,same|adult_child|adult_toddler|adult_elder
+social_high_five,same|adult_child|adult_toddler|adult_elder
+social_greet_handshake,same|adult_child
+object_handoff_give,same|adult_child|adult_toddler
+social_give_gift,same|adult_child|adult_toddler
+life_first_steps,adult_toddler
+carry_toddler_hip,adult_toddler
+carry_piggyback,adult_child
+carry_tuck_in_bed,adult_child|adult_toddler
+carry_read_bedtime_story,adult_child|adult_toddler
+school_homework_help,same|adult_child
+carry_support_elder,adult_elder

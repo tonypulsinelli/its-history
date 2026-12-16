@@ -125,6 +125,30 @@ or `needs_sim` with the precise need.
 | 10 | **Streets as data**: the six street names are hard-coded in `Life.cpp`; Wren Street (the art boards' street) isn't one of them. | Wren Street houses |
 | 11 | **Achievement grants** for the 32 achievements marked `partial` (the data the check needs already exists). | Over half the achievement list |
 
+## Conditions the life-event director should add (ranked)
+
+From `its_history_runner --narrative Data/Narrative --narrative-report` on
+SIM-09: 46 of 91 life events run; these are what the other 45 wait on, most
+wanted first.
+
+| Rank | Condition | Events | Cost guess |
+|---|---|---|---|
+| 1 | **Past-self checks**: `other.memoryOf(soul.previous)` (impression, existence), a past incarnation's headstone or records (`Record::subject in soul.incarnations`), `soul.previous.headstone.legible`, walking past a building in `soul.homes`, "other was partner of soul.previous", living descendants | 11 | Medium. This is the game's core fantasy: the town remembering you |
+| 2 | **Places**: `landmark(<id>).exists / .open / .stage` for the landmarks that aren't sim buildings (St. Agnes, the Falls, the mall, the Rivoli, the Quarry, the Iron Bridge, the Undertow, the Main Street payphone) | 10 | Medium: a small landmark table with state |
+| 3 | **Workplaces by landmark id**: `workplace(<landmark>).open`, `!workplace(self.workplace).open`, `self.workplace == <landmark>` (map through `town.json` `simName`) | 5 | Cheap: `Building::open` exists |
+| 4 | **Casts**: "a grandchild", "the killer" (`Person::killedBy`) | 2 | Cheap |
+| 5 | **Set predicates**: `any(...)` / `count(...)` over household, children or classmates, `knows(fact)`, recent facts by kind about self | 5 | Medium |
+| 6 | **Town calendar and weddings**: Founders' Day, the Pike Derby, a wedding scheduled, attending someone's wedding | 4 | Medium |
+| 7 | **Household state**: a pet, parents away, a family moved in next door | 3 | Cheap to medium |
+| 8 | **Streets**: `self.household.home on <street>` | 2 | Cheap once streets are data |
+| 9 | **Weather and places in peril**: a seeded storm; someone drowning at the Quarry | 2 | Medium |
+| 10 | **Risk provenance**: "this death followed a player-chosen risk" | 1 | Cheap |
+
+Content-side notes for SIM-09: `adult_baby_born` (`fact.Birth with self as parent today`) never fired for the player in 12 test lives,
+because a same-day condition rarely meets the weekly roll; it needs a parent-scoped window ("a child of
+self born within N days"). A household window would wrongly catch a parent's new baby. `elder_widowed` needs the late partner cast after `Person::partner`
+is cleared; `adult_courier_year_review` needs `self.workplace == newspaper`. Both are sim-side.
+
 ## Decided
 
 - **Signs are all or nothing** (Tony, 2026-12-16): meet every Sign in the Almanac to choose your next birth; fewer gives a random birth.

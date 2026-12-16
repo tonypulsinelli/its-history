@@ -67,10 +67,15 @@ int rollGapYears(World& w, PersonId dead);
 void grant(World& w, SoulId s, const std::string& achievement);
 void yearlyCulture(World& w);
 void yearlyAchievements(World& w);
+// Likeness (World::likeness): a newborn said to have an ancestor's face, and
+// people who remember a past self seeing it in the player's current one.
+void remarkOnLikeness(World& w, PersonId newborn);
+void yearlyRecognition(World& w);
 void checkExtinction(World& w);
 void onIncarnated(World& w, PersonId child);
 void onPlayerLifeEnded(World& w, PersonId dead);
 bool isPastSelf(const World& w, SoulId s, PersonId p);
+bool livesInPastHome(const World& w, SoulId soul); // the incarnation lives in a home a past self had
 void drawOmens(World& w, PersonId child);
 void weeklyOmens(World& w);
 

@@ -4,7 +4,10 @@
 #include "TestFramework.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
+#include <fstream>
+#include <sstream>
 
 using namespace ih;
 
@@ -15,6 +18,15 @@ struct TestAgent : PlayerAgent {
   bool bond = false, child = false;
   bool acceptsBond(const World&, const Person&, const Person&) override { return bond; }
   bool wantsChild(const World&, const Person&) override { return child; }
+  // Life events: pick the choice with this id (else let the sim pick).
+  std::string wantChoice;
+  int offers = 0;
+  int chooseLifeEvent(const World&, const LifeEventOffer& o) override {
+    ++offers;
+    for (size_t i = 0; i < o.choiceIds.size(); ++i)
+      if (o.choiceIds[i] == wantChoice) return int(i);
+    return -1;
+  }
 };
 
 struct Fixture {
@@ -689,4 +701,492 @@ TEST_CASE(years_are_counted_from_the_founding_not_a_calendar) {
   sim.world().runState = RunState::Afterlife;
   sim.stepYears(33);
   CHECK(sim.world().yearLabel() == "Year 34");
+}
+
+// ---- Narrative text banks and the life-event director ----------------------
+
+namespace {
+
+std::string readData(const char* name) {
+  std::ifstream in(std::string(IH_SOURCE_DIR) + "/Data/Narrative/" + name);
+  std::stringstream ss;
+  ss << in.rdbuf();
+  return ss.str();
+}
+
+NarrativeSources realTextBanks() {
+  NarrativeSources src;
+  src.legacyTemplates = readData("legacy_templates.json");
+  src.gossip = readData("gossip.json");
+  return src;
+}
+
+// One test event: any adult, fires once per life, a safe and a risky choice.
+const char* kTestEvents = R"({
+  "schema": "its-history/narrative/life_events@1",
+  "events": [
+    { "id": "test_offer", "stage": "Adult", "ageRange": [18, 120], "weight": 1, "cooldownYears": 99,
+      "trigger": { "when": ["self.present"], "cast": { "other": "neighbor" } },
+      "text": "{name} is offered a dare by {other}.",
+      "effectsOnFire": { "familiarity": 0.3 },
+      "choices": [
+        { "id": "test_offer_safe", "label": "Say no", "resultText": "Sensible.", "effects": { "wealth": 100 },
+          "setsFlag": "said_no" },
+        { "id": "test_offer_risky", "label": "Climb the tower", "resultText": "Up you go.",
+          "risk": { "cause": "Fall", "chancePerUse": 1.0 } } ] },
+    { "id": "test_last_words", "stage": "Death", "ageRange": [0, 200], "weight": 1, "cooldownYears": 99,
+      "text": "{name} has last words." } ]
+})";
+
+SimConfig everyWeekForThePlayer() {
+  SimConfig cfg;
+  cfg.narrative.playerEventChancePerWeek = 1.0;
+  cfg.narrative.eventChancePerWeek = 0.0;
+  return cfg;
+}
+
+} // namespace
+
+TEST_CASE(text_banks_change_the_words_but_never_the_history) {
+  auto run = [](bool withText) {
+    Simulation sim(SimConfig{}, 31);
+    std::string err;
+    if (withText) CHECK(sim.loadNarrative(realTextBanks(), err));
+    sim.generateTown();
+    FamilyPolicy policy;
+    sim.startRun(&policy);
+    sim.stepYears(40);
+    std::string deaths;
+    for (const Record& r : sim.world().records)
+      if (r.kind == RecordKind::DeathRecord) deaths += r.text;
+    return std::make_pair(sim.stateHash(), deaths);
+  };
+  const auto plain = run(false), told = run(true);
+  CHECK(plain.first == told.first);
+  CHECK(!plain.second.empty());
+  CHECK(plain.second != told.second); // the banks really were used
+}
+
+TEST_CASE(text_banks_never_name_a_suicide_method) {
+  Fixture f(8);
+  std::string err;
+  CHECK(f.sim.loadNarrative(realTextBanks(), err));
+  f.makeAdult(Sex::Male, 40);
+  const PersonId me = f.me().id;
+  f.sim.player().die("Drowning", true);
+  World& w = f.w();
+  auto lower = [](std::string s) {
+    for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+    return s;
+  };
+  int seen = 0;
+  for (const Record& r : w.records)
+    if (r.subject == me) {
+      ++seen;
+      CHECK(lower(r.text).find("drown") == std::string::npos);
+    }
+  for (const Fact& fact : w.facts)
+    if (!fact.actors.empty() && fact.actors[0] == me && fact.kind == FactKind::Death) {
+      ++seen;
+      CHECK(lower(f.sim.gossipLine(fact.id)).find("drown") == std::string::npos);
+    }
+  CHECK(seen >= 2);
+}
+
+TEST_CASE(life_events_fire_apply_effects_and_honor_the_players_choice) {
+  Fixture f(9, everyWeekForThePlayer());
+  f.agent.wantChoice = "test_offer_safe";
+  NarrativeSources src;
+  src.lifeEvents = kTestEvents;
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventCount() == 2);
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  std::vector<LifeEventReport> seen;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (w.person(r.subject).soul == f.sim.playerSoul()) seen.push_back(r);
+  };
+  for (int d = 0; d < 7 * 20; ++d) f.sim.stepDay();
+  CHECK(seen.size() == 1); // cooldown 99 years: once per life
+  if (seen.size() != 1) return;
+  CHECK(f.agent.offers == 1);
+  CHECK(seen[0].choiceId == "test_offer_safe");
+  CHECK(seen[0].text.find("{") == std::string::npos);
+  CHECK(f.me().hasFlag("said_no"));
+  CHECK(f.me().alive());
+}
+
+TEST_CASE(a_chosen_life_event_risk_is_rolled_by_the_sim_as_an_accident) {
+  Fixture f(9, everyWeekForThePlayer());
+  f.agent.wantChoice = "test_offer_risky";
+  NarrativeSources src;
+  src.lifeEvents = kTestEvents;
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  f.makeAdult(Sex::Male, 30);
+  const PersonId me = f.me().id;
+  for (int d = 0; d < 14 && f.w().person(me).alive(); ++d) f.sim.stepDay();
+  const Person& p = f.w().person(me);
+  CHECK(!p.alive());
+  CHECK(p.deathKind == DeathKind::Accident);
+  CHECK(p.causeOfDeath == "Fall");
+}
+
+TEST_CASE(death_stage_life_events_skip_a_suicide) {
+  auto lastWords = [](bool bySuicide) {
+    Fixture f(10);
+    NarrativeSources src;
+    src.lifeEvents = kTestEvents;
+    std::string err;
+    CHECK(f.sim.loadNarrative(src, err));
+    f.makeAdult(Sex::Female, 50);
+    int fired = 0;
+    f.w().onLifeEvent = [&](const LifeEventReport& r) { fired += r.eventId == "test_last_words"; };
+    f.sim.player().die("Fall", bySuicide);
+    return fired;
+  };
+  CHECK(lastWords(false) == 1);
+  CHECK(lastWords(true) == 0);
+}
+
+// ---- Likeness hook (the game layer plugs the character library in) ---------
+
+TEST_CASE(newborns_are_said_to_have_an_ancestors_face_when_the_hook_says_so) {
+  SimConfig cfg;
+  cfg.likeness.birthRemarkChance = 1.0;
+  Simulation sim(cfg, 12);
+  sim.generateTown();
+  FamilyPolicy policy;
+  sim.startRun(&policy);
+  World& w = sim.world();
+  int asked = 0;
+  w.likeness = [&](PersonId, PersonId, std::vector<std::string>& f) {
+    ++asked;
+    f = {"eyes", "jaw"};
+  };
+  sim.stepYears(60);
+  CHECK(asked > 0);
+  int remarks = 0;
+  for (const Fact& f : w.facts) {
+    if (f.kind != FactKind::Resemblance) continue;
+    ++remarks;
+    CHECK(f.actors.size() == 2);
+    // The face belongs to a grandparent or great-grandparent, never a parent.
+    const Person& baby = w.person(f.actors[0]);
+    CHECK(f.actors[1] != baby.mother && f.actors[1] != baby.father);
+    CHECK(f.text.find("grand") != std::string::npos);
+    CHECK(f.text.find("eyes and jaw") != std::string::npos);
+  }
+  CHECK(remarks > 0);
+}
+
+TEST_CASE(someone_who_knew_a_past_self_can_recognize_the_face) {
+  SimConfig cfg;
+  cfg.likeness.recognitionChancePerYear = 1.0;
+  Fixture f(17, cfg);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  const PersonId past = f.me().id;
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  f.makeAdult(Sex::Male, 20);
+  const PersonId me = f.me().id;
+  PersonId friendOfOld = kNone;
+  for (PersonId id : w.living)
+    if (id != me) friendOfOld = id;
+  Memory m;
+  m.subject = past;
+  m.impression = 0.6;
+  m.strength = 0.8;
+  w.person(friendOfOld).memories.assign(1, m);
+  w.touch(friendOfOld, me).familiarity = 0.5;
+
+  sys::yearlyRecognition(w); // no hook: nobody sees anything
+  CHECK(f.me().recognizedBy.empty());
+
+  w.likeness = [&](PersonId a, PersonId b, std::vector<std::string>& out) {
+    if ((a == me && b == past) || (a == past && b == me)) out = {"eyes", "mouth"};
+  };
+  const double uncanny0 = f.me().uncanny;
+  const size_t facts0 = w.facts.size();
+  sys::yearlyRecognition(w);
+  CHECK(f.me().recognizedBy.size() == 1);
+  CHECK(f.me().recognizedBy[0] == friendOfOld);
+  CHECK(f.me().uncanny > uncanny0);
+  CHECK(w.facts.size() > facts0);
+  CHECK(w.facts[facts0].kind == FactKind::Resemblance);
+  sys::yearlyRecognition(w); // each person says it once
+  CHECK(f.me().recognizedBy.size() == 1);
+}
+
+// ---- Checker follow-ups ------------------------------------------------------
+
+namespace {
+const char* kMoreEvents = R"({
+  "schema": "its-history/narrative/life_events@1",
+  "events": [
+    { "id": "test_stone", "stage": "Adult", "ageRange": [18, 120], "weight": 1, "cooldownYears": 99,
+      "text": "The stonecutter needs words.",
+      "choices": [ { "id": "test_stone_back", "label": "BACK SOON",
+        "effects": { "record": { "recordKind": "Headstone", "template": "{name}. BACK SOON." } } } ] },
+    { "id": "test_date", "stage": "Adult", "ageRange": [18, 120], "weight": 1, "cooldownYears": 0,
+      "trigger": { "cast": { "other": "a single adult you like" } },
+      "text": "{name} asks {other} to the lantern walk." } ]
+})";
+} // namespace
+
+TEST_CASE(a_chosen_epitaph_is_carved_on_the_stone) {
+  Fixture f(9, everyWeekForThePlayer());
+  f.agent.wantChoice = "test_stone_back";
+  NarrativeSources src;
+  src.lifeEvents = kMoreEvents;
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  f.makeAdult(Sex::Female, 60);
+  const PersonId me = f.me().id;
+  for (int d = 0; d < 7 * 30 && f.me().epitaph.empty(); ++d) f.sim.stepDay();
+  CHECK(f.w().person(me).epitaph.find("BACK SOON.") != std::string::npos);
+  f.sim.player().die("Heart failure", false);
+  bool carved = false;
+  for (const Record& r : f.w().records)
+    if (r.kind == RecordKind::Headstone && r.subject == me) carved = r.text.find("BACK SOON.") != std::string::npos;
+  CHECK(carved); // paid for in life: the stone is guaranteed
+}
+
+TEST_CASE(a_date_is_never_offered_to_the_married_or_to_kin) {
+  SimConfig cfg;
+  cfg.narrative.eventChancePerWeek = 0.5;
+  Simulation sim(cfg, 21);
+  NarrativeSources src;
+  src.lifeEvents = kMoreEvents;
+  std::string err;
+  CHECK(sim.loadNarrative(src, err));
+  sim.generateTown();
+  FamilyPolicy policy;
+  sim.startRun(&policy);
+  World& w = sim.world();
+  int dates = 0, bad = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId != "test_date") return;
+    ++dates;
+    const Person& a = w.person(r.subject);
+    const Person& b = w.person(r.other);
+    const bool kin = a.mother == r.other || a.father == r.other || b.mother == r.subject || b.father == r.subject ||
+                     (a.mother != kNone && a.mother == b.mother);
+    if (a.partner != kNone || b.partner != kNone || kin) ++bad;
+  };
+  sim.stepYears(30);
+  CHECK(dates > 0);
+  CHECK(bad == 0);
+}
+
+TEST_CASE(a_past_self_in_your_own_family_is_not_a_recognition) {
+  SimConfig cfg;
+  cfg.likeness.recognitionChancePerYear = 1.0;
+  Fixture f(17, cfg);
+  f.makeAdult(Sex::Male, 30);
+  World& w = f.w();
+  const PersonId past = f.me().id;
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  f.makeAdult(Sex::Male, 20);
+  const PersonId me = f.me().id;
+  f.me().father = past; // Your Own Father: of course you have his face
+  PersonId friendOfOld = kNone;
+  for (PersonId id : w.living)
+    if (id != me) friendOfOld = id;
+  Memory m;
+  m.subject = past;
+  m.strength = 0.8;
+  w.person(friendOfOld).memories.assign(1, m);
+  w.touch(friendOfOld, me).familiarity = 0.5;
+  w.likeness = [](PersonId, PersonId, std::vector<std::string>& out) { out = {"eyes", "mouth"}; };
+  sys::yearlyRecognition(w);
+  CHECK(f.me().recognizedBy.empty());
+}
+
+TEST_CASE(deeply_nested_json_is_rejected_not_a_crash) {
+  Simulation sim(SimConfig{}, 1);
+  NarrativeSources src;
+  src.gossip = "{\"schema\":\"its-history/narrative/gossip@1\",\"x\":" + std::string(100000, '[');
+  std::string err;
+  CHECK(!sim.loadNarrative(src, err));
+  CHECK(!err.empty());
+}
+
+// ---- Save and load (SIM-03) ---------------------------------------------------
+
+namespace {
+// No memory of its own, so a loaded game gets an identical player.
+struct StatelessPlayer : PlayerAgent {
+  bool acceptsBond(const World&, const Person&, const Person&) override { return true; }
+  bool wantsChild(const World&, const Person&) override { return true; }
+};
+
+void fakeFaces(PersonId a, PersonId b, std::vector<std::string>& out) {
+  // Pure function of the two ids, like the real library is of their genomes.
+  if ((uint32_t(a) * 2654435761u ^ uint32_t(b) * 40503u) % 7 == 0) out = {"eyes", "chin"};
+}
+
+NarrativeSources allNarrative() {
+  NarrativeSources src = realTextBanks();
+  src.lifeEvents = readData("life_events.json");
+  return src;
+}
+} // namespace
+
+TEST_CASE(a_loaded_game_continues_bit_for_bit) {
+  StatelessPlayer player;
+  std::string err;
+  Simulation a(SimConfig{}, 77);
+  CHECK(a.loadNarrative(allNarrative(), err));
+  a.world().likeness = fakeFaces;
+  a.generateTown();
+  a.startRun(&player);
+  a.stepYears(35);
+  const std::string snapshot = a.save();
+  CHECK(snapshot.size() > 1000);
+
+  // A different seed and an empty town: everything must come from the file.
+  Simulation b(SimConfig{}, 1);
+  CHECK(b.loadNarrative(allNarrative(), err));
+  b.world().likeness = fakeFaces;
+  b.setAgent(&player);
+  CHECK(b.load(snapshot, err));
+  CHECK(b.save() == snapshot); // the round trip is exact
+  CHECK(b.stateHash() == a.stateHash());
+
+  a.stepYears(40);
+  b.stepYears(40);
+  CHECK(a.stateHash() == b.stateHash());
+  CHECK(a.save() == b.save()); // every field, not just what the hash samples
+  CHECK(b.world().agent == &player);
+}
+
+TEST_CASE(a_broken_save_is_refused_and_changes_nothing) {
+  Simulation a(SimConfig{}, 5);
+  a.generateTown();
+  StatelessPlayer player;
+  a.startRun(&player);
+  a.stepYears(10);
+  const std::string good = a.save();
+  const uint64_t before = a.stateHash();
+  std::string err;
+  // Every truncation fails cleanly.
+  for (size_t cut = 0; cut < good.size(); cut += 1 + good.size() / 300) {
+    err.clear();
+    CHECK(!a.load(good.substr(0, cut), err));
+    CHECK(!err.empty());
+  }
+  CHECK(!a.load(good + "x", err));
+  std::string wrongVersion = good;
+  wrongVersion[6] = char(99);
+  CHECK(!a.load(wrongVersion, err));
+  CHECK(err.find("not supported") != std::string::npos);
+  // Flipped bytes either load (a changed number) or are refused, never crash.
+  Rng r(3);
+  for (int i = 0; i < 200; ++i) {
+    std::string bad = good;
+    bad[size_t(r.range(10, int(bad.size()) - 1))] ^= char(1 << r.range(0, 7));
+    Simulation c(SimConfig{}, 5);
+    if (c.load(bad, err)) c.stepYears(1); // a loaded file must also run
+  }
+  CHECK(a.stateHash() == before);
+  CHECK(a.load(good, err));
+}
+
+TEST_CASE(loading_keeps_the_world_object_and_its_hooks) {
+  StatelessPlayer player;
+  Simulation a(SimConfig{}, 6);
+  a.generateTown();
+  a.startRun(&player);
+  a.stepYears(8);
+  const std::string snap = a.save();
+  Simulation b(SimConfig{}, 2);
+  b.generateTown();
+  b.startRun(&player);
+  World* before = &b.world();
+  int asked = 0;
+  // A hook that holds the world by reference, like the likeness adapter does.
+  b.world().likeness = [&b, before, &asked](PersonId x, PersonId y, std::vector<std::string>&) {
+    CHECK(&b.world() == before);
+    if (x >= 0 && y >= 0 && size_t(x) < before->people.size()) ++asked;
+  };
+  std::string err;
+  CHECK(b.load(snap, err));
+  CHECK(&b.world() == before);
+  CHECK(b.world().likeness != nullptr);
+  b.stepYears(10);
+  CHECK(asked > 0);
+}
+
+TEST_CASE(a_save_with_impossible_ids_is_refused) {
+  StatelessPlayer player;
+  Simulation a(SimConfig{}, 5);
+  a.generateTown();
+  a.startRun(&player);
+  a.stepYears(5);
+  World& w = a.world();
+  const PersonId someone = w.living.front();
+  w.feuds[World::pairKey(someone, PersonId(w.people.size()) + 7)] = w.today;
+  std::string err;
+  Simulation b(SimConfig{}, 1);
+  CHECK(!b.load(a.save(), err));
+  w.feuds.clear();
+  w.person(someone).children.push_back(kNone);
+  CHECK(!b.load(a.save(), err));
+  w.person(someone).children.pop_back();
+  w.person(someone).birthDay = -2000000000;
+  CHECK(!b.load(a.save(), err));
+}
+
+// ---- QA-01..04: player verbs hold against bad input ---------------------------
+
+TEST_CASE(player_verbs_refuse_any_negative_id) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 30);
+  PlayerApi& api = f.sim.player();
+  for (PersonId bad : {PersonId(-2), PersonId(-1000), PersonId(-2147483647)}) {
+    CHECK(!api.befriend(bad));
+    CHECK(!api.insult(bad));
+    CHECK(!api.flirt(bad));
+    CHECK(!api.sabotage(bad, f.w().living[0]));
+    CHECK(!api.tellFact(bad, 0));
+  }
+}
+
+TEST_CASE(a_slip_counts_each_witness_once_and_costs_an_action) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 30);
+  const PersonId witness = f.findSingle(Sex::Female, 20, 60);
+  const FactId secret = f.w().addFact(FactKind::Town, 0.9, "A secret", {f.me().id, witness});
+  f.w().witness(secret);
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  f.makeAdult(Sex::Female, 20);
+  PlayerApi& api = f.sim.player();
+  const PersonId v = f.w().living[0] == f.me().id ? f.w().living[1] : f.w().living[0];
+  const int before = api.actionsLeft();
+  const double u0 = f.me().uncanny;
+  CHECK(api.actOnPastLife(secret, std::vector<PersonId>(10, v)));
+  CHECK(f.me().uncanny - u0 < f.w().cfg.knowledge.slipWitnessSuspicion * 1.5); // one witness, once
+  CHECK(api.actionsLeft() == before - 1);
+  while (api.actionsLeft() > 0) api.actOnPastLife(secret, {v});
+  CHECK(!api.actOnPastLife(secret, {v})); // out of actions this week
+  CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Old Soul"));
+}
+
+TEST_CASE(a_dead_letter_year_is_clamped) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 30);
+  World& w = f.w();
+  const RecordId far = f.sim.player().writeDeadLetter("hello", 2147483000);
+  CHECK(far != kNone);
+  CHECK(w.record(far).deliverOn == w.cfg.knowledge.deadLetterMaxYears * kDaysPerYear);
+  f.w().playerActionsUsed = 0;
+  const RecordId past = f.sim.player().writeDeadLetter("hello", -2147483000);
+  CHECK(past != kNone);
+  CHECK(w.record(past).deliverOn == 0);
 }

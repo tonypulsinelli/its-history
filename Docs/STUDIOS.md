@@ -20,10 +20,10 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **Audio** | `Game/Content/ItsHistory/Audio/`, `SourceArt/Audio/`, `Libs/Audio/`, `Data/Audio/` | `Sim/Public/`, `Data/` |
 | **NPC life** — townsfolk routines, navigation, crowds | `Game/Content/ItsHistory/NPC/`, `Game/Source/ItsHistoryNPC/`, `SourceArt/NPC/`, `Libs/NPC/`, `Data/NPC/` | `Sim/Public/`, `Data/` |
 | **Town** — level design: Marrow Falls town plan, lots, PCG town generator, landmarks | `Game/Content/ItsHistory/Town/` (district Level Instances, PCG graphs), `Game/Source/ItsHistoryTown/` (thin lot reader, built with Slice), `SourceArt/Town/`, `Libs/Town/`, `Data/Town/` (town plan, `lots.json`) | `Data/World/`, World art's kit |
-| **Animation** — shippable free animations, MetaHuman retargets incl. child bands, locomotion | `Game/Content/ItsHistory/Animation/`, `SourceArt/Animation/`, `Data/Animation/` | Characters' bodies and skeletons |
+| **Animation** — shippable free animations, MetaHuman retargets incl. child bands, locomotion | `Game/Content/ItsHistory/Animation/`, `SourceArt/Animation/`, `Libs/Animation/` (anim router), `Data/Animation/`, runner entries `Game/Scripts/ith_anim_*.py` | Characters' bodies and skeletons |
 | **Gameplay** — controls, needs, school and jobs, life pacing, Signs gameplay | `Game/Content/ItsHistory/Gameplay/`, `Game/Source/ItsHistoryGameplay/`, `SourceArt/Gameplay/`, `Libs/Gameplay/`, `Data/Gameplay/` | `Sim/Public/`, `Data/` |
 | **Build** — build and buy mode: expand homes, pools, modify buildings | `Libs/Build/` (lot edit model), `Data/Build/` (buy catalog, build rules), `SourceArt/Build/`, `Game/Content/ItsHistory/Build/`, `Game/Source/ItsHistoryBuild/` (built with Slice) | `Sim/Public/`, `Data/Town/`, `Data/World/`, World art's kit |
-| **QA and playtest** | `QA/` (headless playtests, perf budgets, bug reports), `Game/Source/ItsHistoryTests/` (Unreal automation), `Game/Content/ItsHistory/QA/` | everything |
+| **QA and playtest** | `Tools/QA/` (headless playtest harness: standalone CMake that compiles `Sim/` and `Runner/Policies.cpp` read-only, report script), `Game/Source/ItsHistoryQA/` (editor-only Unreal automation tests, built with Slice), runner entries `Game/Scripts/ith_qa_*.py`, `Game/Content/ItsHistory/QA/` | everything |
 | **Ops** — production | `.github/`, `.gitattributes`, `Docs/STUDIOS.md`, `Docs/ROADMAP.md` | everything |
 
 Each studio may also write its own page at `Docs/Studios/<studio>.md`.
@@ -36,7 +36,8 @@ Each studio may also write its own page at `Docs/Studios/<studio>.md`.
 | Data that code or Unreal reads at runtime (CSV, JSON) | `Data/<Studio>/` |
 | Unreal assets | `Game/Content/ItsHistory/<Studio>/` |
 | Unreal C++ wrapping a library | `Game/Source/ItsHistory<Studio>/` (built with Slice) |
-| Art and audio source files, docs, prototypes, demos, offline tools, `LICENSES.md` | `SourceArt/<Studio>/` |
+| Art and audio source files, docs, prototypes, demos, offline art tools, `LICENSES.md` | `SourceArt/<Studio>/` |
+| Headless tools that build against `Sim/` or `Libs/` (test harnesses, reports) | `Tools/<Studio>/` — own `CMakeLists.txt` with `add_test`, built and tested by CI like `Libs/` |
 
 Rules for `Libs/<Studio>/` are the sim core's rules (see the repo `CLAUDE.md`):
 plain C++17, no engine headers, no exceptions, no RTTI, no third-party deps,
@@ -147,8 +148,14 @@ section filled in.
   builds with GCC, Clang and MSVC, runs the tests, then runs 12 seeded
   histories on each and fails if any compiler prints a different
   `State hash`. Determinism is a feature; a hash mismatch is a bug.
-- **Libs CI** (same workflow) builds every `Libs/<Studio>/` on GCC, Clang
-  and MSVC and runs its `ctest` tests. A library with no registered tests fails.
+- **Libs CI** (same workflow) builds every `Libs/<Studio>/` and
+  `Tools/<Studio>/` on GCC, Clang and MSVC and runs its `ctest` tests.
+  One with no registered tests fails. Keep a tool's ctest run a smoke test
+  (a few minutes at most); long playtest batches run outside CI.
+- **Tools CI** (`.github/workflows/tools-ci.yml`) runs studios' Python tool
+  tests and data checks. Today: Town's generator tests and
+  `towngen.py --check`, which fails if `Data/Town/*.json` is stale. A studio
+  that wants its tool checked asks Ops for a job; studios don't edit `.github/`.
 - Unreal builds can't run on GitHub's free runners (no engine). They run on
   Tony's PC through the It's History runner; the build log is the proof.
 - **PC jobs queue through the Slice thread.** Studios never start a build,

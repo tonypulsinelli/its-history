@@ -59,6 +59,11 @@ then depends on how it is lived:
 | `Legacy.cpp` | What survives a person: memories in other minds, stories told to children (fading and warping each retelling), death and marriage records, headstones (only on some paths; defaced if hated), estates, the newspaper, record decay, dead letters. |
 | `Afterlife.cpp` | The gap roll (weighted buckets, pulled shorter by unfinished threads), choosing which pregnancy the soul is born into (descendants and families who remember you weigh more), the omen-unlocked choice of birth, and causal loops. |
 | `Fate.cpp` | Town culture (trust, romance, prosperity, fear, memory), achievements, extinction, omens and the Almanac. |
+| `NarrativeText.cpp` | Renders records, headstones, the newspaper, stories and gossip from narrative's text banks (`Data/Narrative/legacy_templates.json`, `gossip.json`), with plain fallback text when none are loaded. |
+| `NarrativeEvents.cpp` | The life-event director: compiles `life_events.json` conditions, casts, effects and choices, and fires moments weekly and at death. |
+| `Likeness.cpp` | Family resemblance at birth and past-life recognition, from the game layer's `World::likeness` hook. |
+| `Save.cpp`, `SaveIO.h` | Save files: one `io()` per type writes and reads the whole world, exact to the bit. |
+| `Json.h` | The small JSON reader shared by config and narrative loading. |
 | `Simulation.cpp` | The public facade and `PlayerApi`, the player's verbs. |
 
 ## The player
@@ -206,12 +211,87 @@ Every number is in `Sim/Public/ItsHistory/Config.h` and in
 only the keys you change, unknown keys are errors, and `//` comments are
 allowed. An engine passes the same JSON to `applyConfigJson`.
 
+## Narrative content (Data/Narrative)
+
+`Simulation::loadNarrative(NarrativeSources, error)` takes the text of
+narrative's three files. Each is optional; an empty string means "not supplied".
+The runner's `--narrative Data/Narrative` loads them, and `--narrative-report`
+lists which life events the director can run and why the rest can't yet.
+
+**Text banks** (`legacy_templates.json`, `gossip.json`) change words only. Text
+choices draw from `World::textRng`, a stream separate from `World::rng`, so a
+run with the banks prints the same `State hash` as a run without. `[[slot]]`
+markers are composed first, then `{token}` placeholders are filled. Causes map
+to `causeKeys` by `deathKind` first, then the cause string. A suicide never
+renders a method: records, stones, papers, stories and gossip use the
+`bySuicide` lines. `Simulation::gossipLine(fact, teller)` gives the UI a line
+for any fact.
+
+**Life events** (`life_events.json`) change history, by design. Every week each
+present person rolls `narrative.eventChancePerWeek` (the player rolls
+`playerEventChancePerWeek`); a hit picks one eligible event by weight, matching
+stage (or `alsoStages`), `ageRange`, `pastLife`, cooldown, cast and every
+`when` condition. The player's choice comes from `PlayerAgent::chooseLifeEvent`
+(return -1 to let the sim choose); NPCs choose at random, avoiding risky
+choices by conscientiousness. A chosen `risk` is rolled by the sim and a death
+from it is `DeathKind::Accident`, never suicide. Death-stage events fire inside
+the death and never for a suicide. Every firing goes to `World::onLifeEvent`.
+
+Conditions the director understands (anything else marks the event not live,
+and the report says which condition):
+- `a OP b` with `== != < <= > >=`, where `a` is `self|other|partner|mother|father`
+  + `.age .ageDays .education .uncanny .married .suicide .present .partner
+  .workplace .killedBy .deathKind .household.home .household.wealth
+  .household.members.count .flag.X .traits.X`, or `soul.lives`, `school.open`,
+  `town_hall.open`, `cause`, `culture.X`, `opinion(a->b).affinity|familiarity|romance`;
+  and `b` is a number, a config key (`population.retireAge`), `none`, a word or a string.
+- A bare value (truthy) or `!value`; `a or b`.
+- `cause in [...]`, `cause startsWith "..."`, `other.age within N of self.age`,
+  `today == self.birthday`, `week == last of year`.
+- `season.spring|summer|autumn|winter`: the year in four quarters, spring first.
+- `newborn.alive`, `other in self.grandchildren`, `other == / != self.partner`,
+  `self.household.home in soul.homes`, `building(self.household.home).stage == X`,
+  `fact.Birth with self as parent today`, `fact.Death of other|self.partner within N days`,
+  `fact.Birth in self.household within N days`.
+
+Effects applied: `affinity`, `familiarity`, `romance` (a number, or
+`{value, with, dir}`), `uncanny`, `education`, `wealth`, `culture.*`,
+`buildingCondition` (home only), `fact`, and `record` (Diary or Letter).
+`learn`, `unlock` and `achievementProgress` wait on sim features.
+
+## Likeness (faces)
+
+The sim never computes faces and never includes `Libs/Characters`. The game
+layer sets `World::likeness(a, b, features)` to fill the features two people
+visibly share ("eyes", "jaw"), most striking first. `Runner/CharacterLikeness.h`
+is the reference adapter: it registers people in an `ihc::Lineage` lazily,
+parents first, from the sim's ids, `Person::seed` and parent ids, and answers
+with `ihc::sharedFeatures`. The runner's `--likeness` turns it on.
+
+With the hook set:
+- **At birth**, with chance `likeness.birthRemarkChance`, the newborn is compared
+  with grandparents up to `ancestorGenerations` back; the closest match with at
+  least `minSharedFeatures` becomes a `FactKind::Resemblance` fact ("People say
+  Maya has her late great-grandmother Gina's height and hair"), known to both
+  households.
+- **Each year**, someone who knew a past self of the player first-hand
+  (memory strength at least `recognitionMinMemory`) and has met the current self
+  (familiarity at least `recognitionMinFamiliarity`) may see that past face in
+  the player's (at least `recognitionMinFeatures` shared). That writes a
+  Resemblance fact and adds `recognitionUncanny`; each person says it once, and
+  at most one person a year. It is rare by design: an unrelated rebirth rarely
+  shares a face.
+
+With no hook set nothing here draws a random number, so history is unchanged.
+The hook feeds history, so it must be a pure function of the two people, and
+the game must plug in the same library the runner's CI hash uses.
+
 ## Determinism
 
 Same seed + same config + same player inputs (including birth choices) = the same history, bit for bit.
 The runner prints a `State hash` to check it. GCC and Clang produce identical
-hashes. The rules that keep it that way are in `CLAUDE.md`. MSVC has not been
-checked yet; do that when the UE5 module is first built on Windows.
+hashes, and CI checks MSVC against them, with and without narrative's life
+events and the likeness hook. The rules that keep it that way are in `CLAUDE.md`.
 
 ## Unreal Engine 5 integration
 
@@ -232,14 +312,37 @@ editor builds. The original plan:
 3. The time-skip runs `Simulation::resolveAfterlife()` on a worker thread behind
    the death and rebirth sequence.
 
-Saving is not built yet: everything a save needs is in `ih::World` (plus the
-RNG state), so a serializer is a contained follow-up.
+Saving: `std::string Simulation::save() const` and
+`bool Simulation::load(bytes, error)`. Write the bytes wherever the platform
+keeps saves (SaveGame slot, file). See "Save files" below.
+
+## Save files
+
+A save is the whole world as binary: every person, household, building,
+record, fact and soul, every opinion and contact list in its exact order, the
+config, and both random streams (`rng`, `textRng`). Doubles are stored as their
+exact bits, so a loaded game continues bit for bit: the tests save mid-run,
+load into a different `Simulation`, run 40 more years on both, and compare the
+two saves byte for byte.
+
+- **Not in the file:** the player agent, the hooks (`onFact`, `onLifeEvent`,
+  `onAchievement`, `likeness`) and the narrative banks. They belong to the
+  running game; `load()` keeps the ones already set. Load the same narrative
+  files and plug in the same likeness hook, or the future will differ. A
+  `PlayerAgent` with its own memory must save that itself.
+- **Config:** comes from the save, so a game keeps the tuning it started with.
+- **Safety:** the reader is bounds-checked, refuses counts the file can't hold,
+  range-checks every entity reference and enum, and checks ids. A bad file
+  returns false with a reason and leaves the current game untouched.
+- **Versions:** the header holds a format version (`save::kVersion` in
+  `Sim/Private/Save.cpp`). Adding a field to the model means adding it to
+  `Save.cpp`'s `io()` for that type and bumping the version; older versions are
+  refused until a migration branch is written for them.
 
 ## Known limits (next steps)
 
 - Pair bonds are opposite-sex only, because bonding currently doubles as the
   reproduction model. Same-sex couples and adoption need a decoupled family model.
-- No save/load serializer yet.
 - No wills, inheritance targeting, Your Own Heir or Haunting loops.
 - Town culture effects are first-pass numbers; the design crew should tune them
   with the runner.

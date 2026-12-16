@@ -1,0 +1,934 @@
+// The life-event director: authored moments from Data/Narrative/life_events.json.
+//
+// Weekly, each present person may meet one moment of their life stage (chance
+// narrative.eventChancePerWeek, higher for the player). Eligible events are
+// those whose every trigger condition holds; one is picked by weight with
+// World::rng. Its choice is made by PlayerAgent::chooseLifeEvent for the player
+// and by the character's nature for everyone else. Effects use the sim's own
+// fields (opinions, culture, wealth, facts, records), as SCHEMA.md lists them.
+//
+// Conditions understood (anything else keeps the event from firing, and
+// Simulation::lifeEventCoverage reports it):
+//   <value> <op> <number | config.path | none | word | 'text'>   op: >= <= == != > <
+//   <truthy value>, !<truthy value>
+//   cause == 'X', cause startsWith 'X', cause in ['X', 'Y']
+//   other.age within N of self.age
+// Values: self.|other.|partner.|mother.|father. + age, ageDays, education,
+//   uncanny, married, suicide, present, partner, workplace, killedBy,
+//   household.home, household.wealth, household.members.count, flag.<name>,
+//   traits.<trait>, deathKind;  soul.lives;  culture.<value>;
+//   school.open, town_hall.open;  opinion(a->b).affinity|familiarity|romance;
+//   today == self.birthday.
+#include "NarrativeText.h"
+#include "Systems.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
+namespace ih {
+namespace sys {
+
+using json::JVal;
+
+namespace {
+
+std::string trim(const std::string& s) {
+  size_t a = 0, b = s.size();
+  while (a < b && (s[a] == ' ' || s[a] == '\t')) ++a;
+  while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t')) --b;
+  return s.substr(a, b - a);
+}
+
+bool parseNumber(const std::string& s, double& out) {
+  if (s.empty()) return false;
+  char* end = nullptr;
+  out = std::strtod(s.c_str(), &end);
+  return end && *end == '\0';
+}
+
+const JVal* configValue(const JVal& cfgJson, const std::string& dotted) {
+  const JVal* v = &cfgJson;
+  size_t start = 0;
+  while (start <= dotted.size()) {
+    size_t dot = dotted.find('.', start);
+    if (dot == std::string::npos) dot = dotted.size();
+    if (!v || v->type != JVal::Obj) return nullptr;
+    v = v->get(dotted.substr(start, dot - start));
+    start = dot + 1;
+  }
+  return v;
+}
+
+std::string unquote(const std::string& s) {
+  if (s.size() >= 2 && (s.front() == '\'' || s.front() == '"') && s.back() == s.front()) return s.substr(1, s.size() - 2);
+  return s;
+}
+
+bool knownValue(const std::string& v) {
+  static const char* roots[] = {"self.", "other.", "partner.", "mother.", "father."};
+  static const char* fields[] = {"age", "ageDays", "education", "uncanny", "married", "suicide", "present",
+                                 "partner", "workplace", "killedBy", "household.home", "household.wealth",
+                                 "household.members.count", "deathKind", "mother.present", "father.present"};
+  for (const char* r : roots) {
+    const std::string rs(r);
+    if (v.compare(0, rs.size(), rs) != 0) continue;
+    const std::string f = v.substr(rs.size());
+    for (const char* k : fields)
+      if (f == k) return true;
+    if (f.compare(0, 5, "flag.") == 0 && f.size() > 5) return true;
+    if (f.compare(0, 7, "traits.") == 0) {
+      static const char* traits[] = {"sociability", "kindness", "ambition", "intelligence",
+                                     "conscientiousness", "romanticism", "familyDesire", "frailty"};
+      for (const char* t : traits)
+        if (f.substr(7) == t) return true;
+    }
+    return false;
+  }
+  if (v == "soul.lives" || v == "school.open" || v == "town_hall.open" || v == "cause") return true;
+  if (v.compare(0, 8, "culture.") == 0) {
+    const std::string c = v.substr(8);
+    return c == "trust" || c == "romance" || c == "prosperity" || c == "fear" || c == "memory";
+  }
+  if (v.compare(0, 8, "opinion(") == 0) {
+    const size_t close = v.find(").");
+    if (close == std::string::npos) return false;
+    const std::string inner = v.substr(8, close - 8);
+    const size_t arrow = inner.find("->");
+    if (arrow == std::string::npos) return false;
+    const std::string field = v.substr(close + 2);
+    auto who = [](const std::string& s) {
+      return s == "self" || s == "other" || s == "partner" || s == "mother" || s == "father";
+    };
+    return who(inner.substr(0, arrow)) && who(inner.substr(arrow + 2)) &&
+           (field == "affinity" || field == "familiarity" || field == "romance");
+  }
+  return false;
+}
+
+// Compiles one condition string. Returns false if the director can't read it.
+bool compileCond(const std::string& raw, const JVal& cfgJson, EventCond& c) {
+  std::string s = trim(raw);
+  // "a or b": any of them.
+  if (s.find(" or ") != std::string::npos && s.compare(0, 4, "any(") != 0) {
+    c.kind = EventCond::Or;
+    size_t start = 0;
+    while (start <= s.size()) {
+      size_t at = s.find(" or ", start);
+      if (at == std::string::npos) at = s.size();
+      EventCond part;
+      if (!compileCond(s.substr(start, at - start), cfgJson, part)) return false;
+      c.any.push_back(part);
+      start = at + 4;
+    }
+    return c.any.size() >= 2;
+  }
+  {
+    const size_t p = s.find("soul.incarnations.size");
+    if (p != std::string::npos) s.replace(p, 22, "soul.lives");
+  }
+  // Forms that read the town's state rather than a value (seasons, recent facts).
+  {
+    double n = 0;
+    auto special = [&](const char* key, double param) {
+      c.kind = EventCond::Special;
+      c.lhs = key;
+      c.rhs = param;
+      return true;
+    };
+    if (s == "season.spring") return special("season", 0);
+    if (s == "season.summer") return special("season", 1);
+    if (s == "season.autumn") return special("season", 2);
+    if (s == "season.winter") return special("season", 3);
+    if (s == "week == last of year") return special("lastWeek", 0);
+    if (s == "newborn.alive") return special("newbornAlive", 0);
+    if (s == "fact.Birth with self as parent today") return special("childBornToday", 0);
+    if (s == "other in self.grandchildren") return special("otherIsGrandchild", 0);
+    if (s == "self.household.home in soul.homes") return special("homeAgain", 0);
+    if (s == "other != self.partner") return special("otherNotPartner", 0);
+    if (s == "other == self.partner") return special("otherIsPartner", 0);
+    static const char* stages[] = {"Pristine", "Worn", "Shabby", "Derelict", "Ruin", "EmptyLot"};
+    const std::string homeStage = "building(self.household.home).stage == ";
+    if (s.compare(0, homeStage.size(), homeStage) == 0)
+      for (int i = 0; i < 6; ++i)
+        if (s.substr(homeStage.size()) == stages[i]) return special("homeStage", i);
+    auto within = [&](const std::string& prefix, const char* key) {
+      if (s.compare(0, prefix.size(), prefix) != 0) return false;
+      const std::string rest = s.substr(prefix.size());
+      if (rest.size() < 6 || rest.compare(rest.size() - 5, 5, " days") != 0) return false;
+      if (!parseNumber(rest.substr(0, rest.size() - 5), n)) return false;
+      return special(key, n);
+    };
+    if (within("fact.Death of other within ", "otherDiedWithin")) return true;
+    if (within("fact.Death of self.partner within ", "partnerDiedWithin")) return true;
+    if (within("fact.Birth in self.household within ", "householdBirthWithin")) return true;
+  }
+  if (s == "today == self.birthday") {
+    c.kind = EventCond::Truthy;
+    c.lhs = "self.birthday";
+    return true;
+  }
+  if (s.compare(0, 9, "cause in ") == 0) {
+    c.kind = EventCond::CauseIn;
+    std::string body = trim(s.substr(9));
+    if (body.size() < 2 || body.front() != '[' || body.back() != ']') return false;
+    body = body.substr(1, body.size() - 2);
+    size_t start = 0;
+    while (start <= body.size()) {
+      size_t comma = body.find(',', start);
+      if (comma == std::string::npos) comma = body.size();
+      const std::string item = unquote(trim(body.substr(start, comma - start)));
+      if (!item.empty()) c.list.push_back(item);
+      start = comma + 1;
+    }
+    return !c.list.empty();
+  }
+  if (s.compare(0, 17, "cause startsWith ") == 0) {
+    c.kind = EventCond::CausePrefix;
+    c.rhsPath = unquote(trim(s.substr(17)));
+    return !c.rhsPath.empty();
+  }
+  {
+    const size_t within = s.find(" within ");
+    const size_t of = s.find(" of ");
+    if (within != std::string::npos && of != std::string::npos && of > within) {
+      c.kind = EventCond::AgeWithin;
+      c.lhs = trim(s.substr(0, within));
+      c.rhsPath = trim(s.substr(of + 4));
+      if (!parseNumber(trim(s.substr(within + 8, of - within - 8)), c.rhs)) return false;
+      return (c.lhs == "other.age" || c.lhs == "partner.age") && c.rhsPath == "self.age";
+    }
+  }
+  static const char* ops[] = {">=", "<=", "==", "!=", ">", "<"};
+  for (const char* op : ops) {
+    const size_t at = s.find(std::string(" ") + op + " ");
+    if (at == std::string::npos) continue;
+    c.kind = EventCond::Compare;
+    c.op = op;
+    c.lhs = trim(s.substr(0, at));
+    const std::string rhs = trim(s.substr(at + std::string(op).size() + 2));
+    if (!knownValue(c.lhs)) return false;
+    if (parseNumber(rhs, c.rhs)) {
+      c.rhsIsNumber = true;
+      return true;
+    }
+    if (rhs.find('.') != std::string::npos && !knownValue(rhs)) {
+      const JVal* v = configValue(cfgJson, rhs);
+      if (!v || v->type != JVal::Num) return false;
+      c.rhs = v->num;
+      c.rhsIsNumber = true;
+      return true;
+    }
+    c.rhsPath = unquote(rhs);
+    if (c.rhsPath == "none" || knownValue(c.rhsPath)) return true;
+    // A bare word is only meaningful against text the sim keeps (cause, deathKind);
+    // anything else ("self.workplace == newspaper") would silently never hold.
+    const bool stringy = c.lhs == "cause" ||
+                         (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
+    return stringy && (c.op == "==" || c.op == "!=");
+  }
+  c.kind = EventCond::Truthy;
+  if (!s.empty() && s[0] == '!') {
+    c.negate = true;
+    s = trim(s.substr(1));
+  }
+  c.lhs = s;
+  return knownValue(s);
+}
+
+// ---- evaluation ---------------------------------------------------------------
+
+struct Scene {
+  PersonId self = kNone;
+  PersonId other = kNone;
+};
+
+PersonId roleOf(const World& w, const Scene& sc, const std::string& role) {
+  if (role == "self") return sc.self;
+  if (role == "other") return sc.other;
+  if (sc.self == kNone) return kNone;
+  const Person& p = w.person(sc.self);
+  if (role == "partner") return p.partner;
+  if (role == "mother") return p.mother;
+  if (role == "father") return p.father;
+  return kNone;
+}
+
+// Numeric value of a path; `ok` false if it can't be resolved in this scene.
+double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) {
+  ok = true;
+  if (v == "soul.lives") {
+    if (w.playerSoul == kNone || sc.self == kNone || w.person(sc.self).soul == kNone) return 1.0; // NPCs: one life
+    return double(w.soul(w.person(sc.self).soul).incarnations.size());
+  }
+  if (v == "school.open") return w.school != kNone && w.building(w.school).open ? 1.0 : 0.0;
+  if (v == "town_hall.open") return w.townHall != kNone && w.building(w.townHall).open ? 1.0 : 0.0;
+  if (v.compare(0, 8, "culture.") == 0) {
+    const std::string c = v.substr(8);
+    if (c == "trust") return w.culture.trust;
+    if (c == "romance") return w.culture.romance;
+    if (c == "prosperity") return w.culture.prosperity;
+    if (c == "fear") return w.culture.fear;
+    return w.culture.memory;
+  }
+  if (v.compare(0, 8, "opinion(") == 0) {
+    const size_t close = v.find(").");
+    const std::string inner = v.substr(8, close - 8);
+    const size_t arrow = inner.find("->");
+    const PersonId a = roleOf(w, sc, inner.substr(0, arrow));
+    const PersonId b = roleOf(w, sc, inner.substr(arrow + 2));
+    if (a == kNone || b == kNone) {
+      ok = false;
+      return 0.0;
+    }
+    const Opinion* o = w.opinion(a, b);
+    const std::string field = v.substr(close + 2);
+    if (!o) return 0.0;
+    return field == "affinity" ? o->affinity : field == "familiarity" ? o->familiarity : o->romance;
+  }
+  if (v == "self.birthday") {
+    if (sc.self == kNone) return 0.0;
+    const Day d = w.today - w.person(sc.self).birthDay;
+    return d > 0 && d % kDaysPerYear == 0 ? 1.0 : 0.0;
+  }
+  const size_t dot = v.find('.');
+  const std::string role = v.substr(0, dot);
+  std::string f = v.substr(dot + 1);
+  PersonId id = roleOf(w, sc, role);
+  if (f == "mother.present" || f == "father.present") {
+    if (id == kNone) {
+      ok = false;
+      return 0.0;
+    }
+    id = f[0] == 'm' ? w.person(id).mother : w.person(id).father;
+    f = "present";
+  }
+  if (id == kNone) {
+    if (f == "present") return 0.0;
+    ok = false;
+    return 0.0;
+  }
+  const Person& p = w.person(id);
+  const Day at = p.deathDay != kNone ? p.deathDay : w.today;
+  if (f == "age") return std::floor(p.ageYears(at));
+  if (f == "ageDays") return double(at - p.birthDay);
+  if (f == "education") return p.education;
+  if (f == "uncanny") return p.uncanny;
+  if (f == "married") return p.married ? 1.0 : 0.0;
+  if (f == "suicide") return (p.suicide || p.deathKind == DeathKind::Suicide) ? 1.0 : 0.0;
+  if (f == "present") return p.present() ? 1.0 : 0.0;
+  if (f == "partner") return p.partner != kNone ? 1.0 : 0.0;
+  if (f == "workplace") return p.workplace != kNone ? 1.0 : 0.0;
+  if (f == "killedBy") return p.killedBy != kNone ? 1.0 : 0.0;
+  if (f == "household.home") return p.household != kNone && w.households[size_t(p.household)].home != kNone ? 1.0 : 0.0;
+  if (f == "household.wealth") return p.household != kNone ? w.households[size_t(p.household)].wealth : 0.0;
+  if (f == "household.members.count")
+    return p.household != kNone ? double(w.households[size_t(p.household)].members.size()) : 0.0;
+  if (f.compare(0, 5, "flag.") == 0) return p.hasFlag(f.substr(5)) ? 1.0 : 0.0;
+  if (f.compare(0, 7, "traits.") == 0) {
+    const std::string t = f.substr(7);
+    const Traits& tr = p.traits;
+    if (t == "sociability") return tr.sociability;
+    if (t == "kindness") return tr.kindness;
+    if (t == "ambition") return tr.ambition;
+    if (t == "intelligence") return tr.intelligence;
+    if (t == "conscientiousness") return tr.conscientiousness;
+    if (t == "romanticism") return tr.romanticism;
+    if (t == "familyDesire") return tr.familyDesire;
+    return tr.frailty;
+  }
+  ok = false;
+  return 0.0;
+}
+
+std::string stringOf(const World& w, const Scene& sc, const std::string& v) {
+  if (v == "cause") return sc.self != kNone ? w.person(sc.self).causeOfDeath : std::string();
+  if (v.size() > 10 && v.compare(v.size() - 10, 10, ".deathKind") == 0) {
+    const PersonId id = roleOf(w, sc, v.substr(0, v.size() - 10));
+    return id != kNone ? toString(w.person(id).deathKind) : std::string();
+  }
+  return std::string();
+}
+
+bool holds(const World& w, const Scene& sc, const EventCond& c) {
+  bool r = false;
+  switch (c.kind) {
+    case EventCond::CauseIn: {
+      const std::string cause = stringOf(w, sc, "cause");
+      r = std::find(c.list.begin(), c.list.end(), cause) != c.list.end();
+      break;
+    }
+    case EventCond::CausePrefix:
+      r = stringOf(w, sc, "cause").compare(0, c.rhsPath.size(), c.rhsPath) == 0;
+      break;
+    case EventCond::AgeWithin: {
+      bool ok1 = true, ok2 = true;
+      const double a = valueOf(w, sc, c.lhs, ok1);
+      const double b = valueOf(w, sc, c.rhsPath, ok2);
+      r = ok1 && ok2 && std::fabs(a - b) <= c.rhs;
+      break;
+    }
+    case EventCond::Or:
+      for (const auto& part : c.any)
+        if (holds(w, sc, part)) {
+          r = true;
+          break;
+        }
+      break;
+    case EventCond::Special: {
+      const Person* me = sc.self != kNone ? &w.person(sc.self) : nullptr;
+      const Person* other = sc.other != kNone ? &w.person(sc.other) : nullptr;
+      const int dayOfYear = int(((w.today % kDaysPerYear) + kDaysPerYear) % kDaysPerYear);
+      const std::string& k = c.lhs;
+      if (k == "season") r = dayOfYear / (kDaysPerYear / 4) == int(c.rhs); // spring, summer, autumn, winter
+      else if (k == "lastWeek") r = dayOfYear >= kDaysPerYear - kDaysPerWeek;
+      else if (k == "newbornAlive" || k == "childBornToday") {
+        if (me)
+          for (PersonId ch : me->children)
+            if (w.person(ch).birthDay == w.today && (k == "childBornToday" || w.person(ch).alive())) r = true;
+      } else if (k == "otherIsGrandchild") {
+        if (me && other)
+          for (PersonId ch : me->children)
+            if (other->mother == ch || other->father == ch) r = true;
+      } else if (k == "homeAgain") {
+        r = me && me->soul != kNone && livesInPastHome(w, me->soul);
+      } else if (k == "otherNotPartner") r = me && sc.other != kNone && sc.other != me->partner;
+      else if (k == "otherIsPartner") r = me && sc.other != kNone && sc.other == me->partner;
+      else if (k == "homeStage") {
+        if (me && me->household != kNone && w.households[size_t(me->household)].home != kNone)
+          r = int(stageOf(w, w.building(w.households[size_t(me->household)].home))) == int(c.rhs);
+      } else if (k == "otherDiedWithin") r = other && other->deathDay != kNone && w.today - other->deathDay <= Day(c.rhs);
+      else if (k == "partnerDiedWithin") {
+        const PersonId pid = me ? me->latePartner : kNone;
+        r = pid != kNone && w.person(pid).deathDay != kNone && w.today - w.person(pid).deathDay <= Day(c.rhs);
+      } else if (k == "householdBirthWithin") {
+        if (me && me->household != kNone)
+          for (PersonId m : w.households[size_t(me->household)].members)
+            if (m != sc.self && w.today - w.person(m).birthDay <= Day(c.rhs)) r = true;
+      }
+      break;
+    }
+    case EventCond::Truthy: {
+      bool ok = true;
+      r = valueOf(w, sc, c.lhs, ok) != 0.0 && ok;
+      break;
+    }
+    case EventCond::Compare: {
+      const bool stringy = c.lhs == "cause" || (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
+      if (stringy) {
+        const std::string a = stringOf(w, sc, c.lhs);
+        r = c.op == "==" ? a == c.rhsPath : c.op == "!=" ? a != c.rhsPath : false;
+        break;
+      }
+      bool ok = true;
+      const double a = valueOf(w, sc, c.lhs, ok);
+      if (!ok) return false;
+      double b = c.rhs;
+      if (!c.rhsIsNumber) {
+        if (c.rhsPath == "none") {
+          // "x != none" asks whether x exists; valueOf gives 1/0 for those.
+          r = c.op == "!=" ? a != 0.0 : c.op == "==" ? a == 0.0 : false;
+          break;
+        }
+        bool ok2 = true;
+        b = valueOf(w, sc, c.rhsPath, ok2);
+        if (!ok2) return false;
+      }
+      r = c.op == ">=" ? a >= b : c.op == "<=" ? a <= b : c.op == "==" ? a == b : c.op == "!=" ? a != b
+          : c.op == ">" ? a > b : a < b;
+      break;
+    }
+  }
+  return c.negate ? !r : r;
+}
+
+bool allHold(const World& w, const Scene& sc, const std::vector<EventCond>& cs) {
+  for (const auto& c : cs)
+    if (!holds(w, sc, c)) return false;
+  return true;
+}
+
+// ---- casting {other} ------------------------------------------------------------
+
+bool castUnderstood(const std::string& d) {
+  static const char* keys[] = {"late partner", "partner", "spouse", "classmate", "neighbor", "enemy", "friend", "crush",
+                               "someone you like", "coworker", "newborn sibling", "the deceased", "customer",
+                               "clerk", "single adult", "new neighbor", "teenager"};
+  for (const char* k : keys)
+    if (d.find(k) != std::string::npos) return true;
+  return false;
+}
+
+// Parents, children, siblings and grandparents/grandchildren: never a romance cast.
+bool closeKin(const World& w, PersonId a, PersonId b) {
+  const Person& pa = w.person(a);
+  const Person& pb = w.person(b);
+  if (pa.mother == b || pa.father == b || pb.mother == a || pb.father == a) return true;
+  if ((pa.mother != kNone && pa.mother == pb.mother) || (pa.father != kNone && pa.father == pb.father)) return true;
+  for (PersonId g : {pa.mother, pa.father})
+    if (g != kNone && (w.person(g).mother == b || w.person(g).father == b)) return true;
+  for (PersonId g : {pb.mother, pb.father})
+    if (g != kNone && (w.person(g).mother == a || w.person(g).father == a)) return true;
+  return false;
+}
+
+PersonId castOther(World& w, PersonId self, const std::string& d) {
+  const Person& me = w.person(self);
+  if (d.find("late partner") != std::string::npos) return me.latePartner;
+  if (d.find("partner") != std::string::npos && d.find("not your partner") == std::string::npos) return me.partner;
+  if (d.find("spouse") != std::string::npos) return me.married ? me.partner : kNone;
+  if (d.find("newborn sibling") != std::string::npos) {
+    PersonId best = kNone;
+    if (me.mother != kNone)
+      for (PersonId c : w.person(me.mother).children)
+        if (c != self && w.person(c).alive() && w.today - w.person(c).birthDay <= 30) best = c;
+    return best;
+  }
+  if (d.find("the deceased") != std::string::npos) {
+    PersonId best = kNone;
+    Day when = kNone;
+    for (PersonId c : w.contacts(self))
+      if (w.person(c).deathDay != kNone && w.person(c).deathDay > when) {
+        best = c;
+        when = w.person(c).deathDay;
+      }
+    return best;
+  }
+  const double myAge = me.ageYears(w.today);
+  std::vector<PersonId> pool;
+  for (PersonId c : w.contacts(self)) {
+    const Person& o = w.person(c);
+    if (!o.present() || c == self) continue;
+    const Opinion* mine = w.opinion(self, c);
+    const Opinion* theirs = w.opinion(c, self);
+    const double age = o.ageYears(w.today);
+    bool fits = false;
+    if (d.find("classmate") != std::string::npos) {
+      fits = std::fabs(age - myAge) <= 1.0 && age < w.cfg.population.schoolEndAge;
+      if (d.find("dislikes you") != std::string::npos) fits = fits && theirs && theirs->affinity < 0.0;
+      if (d.find("you like") != std::string::npos) fits = fits && mine && mine->affinity >= 0.3;
+    } else if (d.find("enemy") != std::string::npos) {
+      fits = mine && theirs && mine->affinity <= w.cfg.social.enemyThreshold && theirs->affinity <= w.cfg.social.enemyThreshold;
+    } else if (d.find("not your partner") != std::string::npos) {
+      fits = c != me.partner && mine && theirs && mine->romance >= 0.3 && theirs->romance >= 0.3 && !closeKin(w, self, c);
+    } else if (d.find("single adult") != std::string::npos) {
+      // A date: both single, grown, unrelated.
+      fits = me.partner == kNone && o.partner == kNone && age >= w.cfg.population.adultAge &&
+             myAge >= w.cfg.population.adultAge && mine && mine->affinity >= 0.2 && !closeKin(w, self, c);
+    } else if (d.find("crush") != std::string::npos) {
+      fits = mine && mine->affinity >= 0.3 && !closeKin(w, self, c);
+    } else if (d.find("friend") != std::string::npos || d.find("someone you like") != std::string::npos) {
+      fits = mine && mine->affinity >= 0.3;
+    } else if (d.find("coworker") != std::string::npos) {
+      fits = me.workplace != kNone && o.workplace == me.workplace;
+    } else if (d.find("neighbor") != std::string::npos) {
+      fits = o.household != me.household && age >= w.cfg.population.adultAge;
+    } else if (d.find("teenager") != std::string::npos) {
+      fits = age >= 13 && age < w.cfg.population.adultAge;
+    } else { // a customer, a clerk: anyone grown the character knows
+      fits = age >= w.cfg.population.adultAge;
+    }
+    if (fits) pool.push_back(c);
+  }
+  if (pool.empty()) return kNone;
+  return pool[size_t(w.rng.range(0, int(pool.size()) - 1))];
+}
+
+// ---- effects ----------------------------------------------------------------------
+
+FactKind factKindFrom(const std::string& s, bool& ok) {
+  ok = true;
+  for (int k = 0; k <= int(FactKind::Omen); ++k)
+    if (s == toString(FactKind(k))) return FactKind(k);
+  ok = false;
+  return FactKind::Town;
+}
+
+bool recordKindFrom(const std::string& s, RecordKind& out) {
+  for (int k = 0; k <= int(RecordKind::Almanac); ++k) {
+    std::string name = toString(RecordKind(k));
+    std::string want = s;
+    for (auto& ch : want) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+    for (auto& ch : name) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+    std::string compact;
+    for (char ch : name)
+      if (ch != ' ' && ch != '_') compact += ch;
+    if (compact == want || name == want) {
+      out = RecordKind(k);
+      return true;
+    }
+  }
+  return false;
+}
+
+std::vector<PersonId> targetsFor(World& w, PersonId self, PersonId other, const std::string& with) {
+  const Person& p = w.person(self);
+  std::vector<PersonId> out;
+  if (with.empty() || with == "other") {
+    if (other != kNone) out.push_back(other);
+  } else if (with == "partner") {
+    if (p.partner != kNone) out.push_back(p.partner);
+  } else if (with == "mother") {
+    if (p.mother != kNone) out.push_back(p.mother);
+  } else if (with == "father") {
+    if (p.father != kNone) out.push_back(p.father);
+  } else if (with == "child") {
+    for (PersonId c : p.children) out.push_back(c);
+  } else if (with == "household" || with == "everyone_present") {
+    if (p.household != kNone)
+      for (PersonId m : w.household(p.household).members)
+        if (m != self) out.push_back(m);
+  }
+  out.erase(std::remove_if(out.begin(), out.end(), [&](PersonId id) { return !w.person(id).present(); }), out.end());
+  return out;
+}
+
+void opinionEffect(World& w, PersonId self, PersonId other, const char* field, const JVal& v) {
+  double value = 0.0;
+  std::string with;
+  bool both = false;
+  if (v.type == JVal::Num) value = v.num;
+  else if (v.type == JVal::Obj) {
+    if (const JVal* x = v.get("value")) value = x->num;
+    if (const JVal* x = v.get("with")) with = x->str;
+    if (const JVal* x = v.get("dir")) both = x->str == "both";
+  } else {
+    return;
+  }
+  for (PersonId t : targetsFor(w, self, other, with)) {
+    auto apply = [&](PersonId from, PersonId to) {
+      Opinion& o = w.touch(from, to);
+      double& f = field[0] == 'a' ? o.affinity : field[0] == 'f' ? o.familiarity : o.romance;
+      f = field[0] == 'a' ? clamp11(f + value) : clamp01(f + value);
+    };
+    apply(t, self); // the cast toward the subject
+    if (both) apply(self, t);
+  }
+}
+
+double clampCulture(double v) { return clamp01(v); }
+
+void applyEffects(World& w, PersonId self, PersonId other, const JVal* effects, const std::string& location) {
+  if (!effects || effects->type != JVal::Obj) return;
+  for (const auto& kv : effects->obj) {
+    const std::string& k = kv.first;
+    const JVal& v = kv.second;
+    if (k == "affinity" || k == "familiarity" || k == "romance") opinionEffect(w, self, other, k.c_str(), v);
+    else if (k == "uncanny" && v.type == JVal::Num) w.person(self).uncanny = std::max(0.0, w.person(self).uncanny + v.num);
+    else if (k == "education" && v.type == JVal::Num) w.person(self).education = std::max(0.0, w.person(self).education + v.num);
+    else if (k == "wealth" && v.type == JVal::Num) {
+      if (w.person(self).household != kNone) {
+        double& wealth = w.household(w.person(self).household).wealth;
+        wealth = std::max(0.0, wealth + v.num);
+      }
+    } else if (k.compare(0, 8, "culture.") == 0 && v.type == JVal::Num) {
+      const std::string c = k.substr(8);
+      double* t = c == "trust" ? &w.culture.trust : c == "romance" ? &w.culture.romance
+                : c == "prosperity" ? &w.culture.prosperity : c == "fear" ? &w.culture.fear
+                : c == "memory" ? &w.culture.memory : nullptr;
+      if (t) *t = clampCulture(*t + v.num);
+    } else if (k == "buildingCondition" && v.type == JVal::Num) {
+      // Only the subject's own home is a sim building the director can name for now.
+      if (location == "home" && w.person(self).household != kNone) {
+        const BuildingId b = w.household(w.person(self).household).home;
+        if (b != kNone) w.building(b).condition = std::min(100.0, std::max(0.0, w.building(b).condition + v.num));
+      }
+    } else if (k == "fact" && v.type == JVal::Obj) {
+      const JVal* kind = v.get("factKind");
+      const JVal* sig = v.get("significance");
+      const JVal* text = v.get("text");
+      bool ok = false;
+      const FactKind fk = kind ? factKindFrom(kind->str, ok) : FactKind::Town;
+      if (!ok || !text) continue;
+      TextCtx c;
+      c.subject = self;
+      c.other = other;
+      std::vector<PersonId> actors{self};
+      if (other != kNone) actors.push_back(other);
+      const FactId f = w.addFact(fk, sig ? sig->num : 0.3, expandText(w, text->str, c), actors);
+      w.witness(f);
+    } else if (k == "record" && v.type == JVal::Obj) {
+      const JVal* kind = v.get("recordKind");
+      const JVal* tmpl = v.get("template");
+      RecordKind rk;
+      if (!kind || !tmpl || !recordKindFrom(kind->str, rk)) continue;
+      // Records the director writes itself; stones and dead letters need their own verbs.
+      TextCtx c;
+      c.subject = self;
+      c.other = other;
+      if (rk == RecordKind::Headstone) { // a chosen inscription: carved when they die
+        w.person(self).epitaph = expandText(w, tmpl->str, c);
+        continue;
+      }
+      if (rk != RecordKind::Diary && rk != RecordKind::Letter) continue;
+      const Person& p = w.person(self);
+      const BuildingId where = p.household != kNone ? w.household(p.household).home : w.townHall;
+      w.addRecord(rk, self, self, where == kNone ? w.townHall : where, expandText(w, tmpl->str, c), {});
+    }
+    // learn, unlock, achievementProgress: need sim features that don't exist yet.
+  }
+}
+
+int npcChoice(World& w, PersonId self, const std::vector<const LifeEventChoice*>& options) {
+  std::vector<double> weights;
+  const double caution = w.person(self).traits.conscientiousness * w.cfg.narrative.npcRiskAversion;
+  for (const auto* c : options) weights.push_back(c->riskCause.empty() ? 1.0 : std::max(0.05, 1.0 - caution));
+  return w.rng.weighted(weights);
+}
+
+void fire(World& w, const LifeEventDef& ev, PersonId self, PersonId other, bool atDeath) {
+  LifeEventReport rep;
+  rep.eventId = ev.id;
+  rep.subject = self;
+  rep.other = other;
+  rep.day = w.today;
+  TextCtx ctx;
+  ctx.subject = self;
+  ctx.other = other;
+  std::string text;
+  if (ev.text && ev.text->type == JVal::Str) text = ev.text->str;
+  else if (ev.text && ev.text->type == JVal::Arr && !ev.text->arr.empty()) {
+    const JVal& t = ev.text->arr[size_t(w.textRng.range(0, int(ev.text->arr.size()) - 1))];
+    if (t.type == JVal::Str) text = t.str;
+  }
+  rep.text = expandText(w, text, ctx);
+  w.person(self).lifeEventsFired[ev.id] = w.today;
+  applyEffects(w, self, other, ev.effectsOnFire, ev.location);
+  // At a death the sim has already written the Death fact; don't print a second.
+  if (ev.fact && !atDeath) {
+    JVal wrap;
+    wrap.type = JVal::Obj;
+    wrap.obj.emplace_back("fact", *ev.fact);
+    applyEffects(w, self, other, &wrap, ev.location);
+  }
+
+  std::vector<const LifeEventChoice*> options;
+  Scene sc{self, other};
+  for (const auto& c : ev.choices)
+    if (c.requiresOk && allHold(w, sc, c.requirements) && !(atDeath && !c.riskCause.empty())) options.push_back(&c);
+  int pick = -1;
+  if (!options.empty()) {
+    const Person& p = w.person(self);
+    if (p.soul != kNone && p.soul == w.playerSoul && w.agent) {
+      LifeEventOffer offer;
+      offer.eventId = ev.id;
+      offer.subject = self;
+      offer.other = other;
+      offer.text = rep.text;
+      for (const auto* c : options) {
+        offer.choiceIds.push_back(c->id);
+        offer.choiceLabels.push_back(expandText(w, c->label, ctx));
+        offer.risky.push_back(!c->riskCause.empty());
+      }
+      pick = w.agent->chooseLifeEvent(w, offer);
+      if (pick < 0 || pick >= int(options.size())) pick = npcChoice(w, self, options);
+    } else {
+      pick = npcChoice(w, self, options);
+    }
+  }
+  if (pick >= 0) {
+    const LifeEventChoice& c = *options[size_t(pick)];
+    rep.choiceId = c.id;
+    rep.choiceLabel = expandText(w, c.label, ctx);
+    applyEffects(w, self, other, c.effects, ev.location);
+    if (!c.setsFlag.empty() && !w.person(self).hasFlag(c.setsFlag)) w.person(self).flags.push_back(c.setsFlag);
+    rep.resultText = expandText(w, c.resultText, ctx);
+    // A chosen risk: the sim rolls it, and a death from it is an accident.
+    if (!c.riskCause.empty() && w.person(self).alive() && w.rng.chance(c.riskChance)) {
+      kill(w, self, c.riskCause, DeathKind::Accident); // may deliver a baby: no Person& held here
+      w.refreshLiving();
+      rep.died = true;
+    }
+  }
+  if (w.onLifeEvent) w.onLifeEvent(rep);
+}
+
+bool eligible(const World& w, const LifeEventDef& ev, PersonId self, const std::string& stage) {
+  if (!ev.live) return false;
+  if (std::find(ev.stages.begin(), ev.stages.end(), stage) == ev.stages.end()) return false;
+  const Person& p = w.person(self);
+  const Day at = p.deathDay != kNone ? p.deathDay : w.today;
+  const int age = int(p.ageYears(at));
+  if (age < ev.minAge || age > ev.maxAge) return false;
+  if (ev.pastLife && (p.soul == kNone || w.soul(p.soul).incarnations.size() < 2)) return false;
+  auto it = p.lifeEventsFired.find(ev.id);
+  if (it != p.lifeEventsFired.end() && double(w.today - it->second) < ev.cooldownYears * kDaysPerYear) return false;
+  return true;
+}
+
+// Picks and fires one event for `self` among those that are eligible now.
+bool rollOne(World& w, PersonId self, const std::string& stage, bool atDeath) {
+  const NarrativeBank& bank = *w.narrative;
+  std::vector<const LifeEventDef*> cands;
+  std::vector<PersonId> others;
+  std::vector<double> weights;
+  for (const auto& ev : bank.events) {
+    if (!eligible(w, ev, self, stage)) continue;
+    PersonId other = kNone;
+    if (!ev.castOther.empty()) {
+      other = castOther(w, self, ev.castOther);
+      if (other == kNone) continue;
+    }
+    if (!allHold(w, Scene{self, other}, ev.when)) continue;
+    cands.push_back(&ev);
+    others.push_back(other);
+    weights.push_back(std::max(0.0, ev.weight));
+  }
+  const int pick = w.rng.weighted(weights);
+  if (pick < 0) return false;
+  fire(w, *cands[size_t(pick)], self, others[size_t(pick)], atDeath);
+  return true;
+}
+
+const char* stageName(LifeStage s) {
+  switch (s) {
+    case LifeStage::Infant: return "Infant";
+    case LifeStage::Child: return "Child";
+    case LifeStage::Adolescent: return "Adolescent";
+    case LifeStage::Adult: return "Adult";
+    case LifeStage::Elder: return "Elder";
+  }
+  return "Adult";
+}
+
+} // namespace
+
+bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfig& cfg, std::string& error) {
+  if (text.empty()) return true;
+  json::Parser parser(text);
+  JVal root;
+  std::string err;
+  if (!parser.parse(root, err)) {
+    error = "life_events.json: " + err;
+    return false;
+  }
+  const JVal* schema = root.type == JVal::Obj ? root.get("schema") : nullptr;
+  if (!schema || schema->str.compare(0, 33, "its-history/narrative/life_events") != 0) {
+    error = "life_events.json: schema must start with \"its-history/narrative/life_events@\"";
+    return false;
+  }
+  bank.lifeEvents = std::move(root);
+  const JVal* events = bank.lifeEvents.get("events");
+  if (!events || events->type != JVal::Arr) {
+    error = "life_events.json: missing \"events\" array";
+    return false;
+  }
+  // Config values the conditions name (population.elderAge, ...).
+  JVal cfgJson;
+  {
+    std::string e;
+    const std::string cfgText = configToJson(cfg); // the parser keeps a reference: keep it alive
+    json::Parser p(cfgText);
+    p.parse(cfgJson, e);
+  }
+  for (const auto& e : events->arr) {
+    if (e.type != JVal::Obj) continue;
+    LifeEventDef d;
+    auto str = [&](const char* k) -> std::string {
+      const JVal* v = e.get(k);
+      return v && v->type == JVal::Str ? v->str : std::string();
+    };
+    d.id = str("id");
+    if (d.id.empty()) continue;
+    d.stages.push_back(str("stage"));
+    if (const JVal* also = e.get("alsoStages"))
+      for (const auto& s : also->arr)
+        if (s.type == JVal::Str) d.stages.push_back(s.str);
+    if (const JVal* ar = e.get("ageRange"))
+      if (ar->type == JVal::Arr && ar->arr.size() == 2) {
+        d.minAge = int(ar->arr[0].num);
+        d.maxAge = int(ar->arr[1].num);
+      }
+    if (const JVal* v = e.get("weight")) d.weight = v->num;
+    if (const JVal* v = e.get("cooldownYears")) d.cooldownYears = v->num;
+    if (const JVal* v = e.get("pastLife")) d.pastLife = v->b;
+    d.location = str("location");
+    d.text = e.get("text");
+    d.fact = e.get("fact");
+    d.effectsOnFire = e.get("effectsOnFire");
+    const JVal* trig = e.get("trigger");
+    if (const JVal* when = trig ? trig->get("when") : nullptr)
+      for (const auto& c : when->arr) {
+        EventCond ec;
+        if (c.type != JVal::Str || !compileCond(c.str, cfgJson, ec)) {
+          if (d.live) d.notLiveWhy = "condition: " + (c.type == JVal::Str ? c.str : std::string("?"));
+          d.live = false;
+        } else {
+          d.when.push_back(ec);
+        }
+      }
+    if (const JVal* cast = trig ? trig->get("cast") : nullptr) {
+      if (const JVal* o = cast->get("other")) {
+        d.castOther = o->str;
+        if (!castUnderstood(d.castOther) && d.live) {
+          d.live = false;
+          d.notLiveWhy = "cast: " + d.castOther;
+        }
+      }
+      if (const JVal* t = cast->get("teller")) {
+        d.castTeller = t->str;
+        if (d.live) {
+          d.live = false;
+          d.notLiveWhy = "cast teller: " + d.castTeller;
+        }
+      }
+    }
+    // Conditions about {other} need someone cast as other.
+    if (d.live && d.castOther.empty())
+      for (const auto& ec : d.when)
+        if (ec.lhs.compare(0, 6, "other.") == 0 || ec.lhs.find("->other") != std::string::npos ||
+            ec.lhs.find("other->") != std::string::npos) {
+          d.live = false;
+          d.notLiveWhy = "conditions on other, but no cast for other";
+          break;
+        }
+    if (d.stages.front() == "Death") {
+      // Never for a suicide, whatever the file says (SCHEMA suicide rule).
+      EventCond ec;
+      compileCond("self.deathKind != suicide", cfgJson, ec);
+      d.when.push_back(ec);
+    }
+    if (const JVal* choices = e.get("choices"))
+      for (const auto& c : choices->arr) {
+        LifeEventChoice ch;
+        if (const JVal* v = c.get("id")) ch.id = v->str;
+        if (const JVal* v = c.get("label")) ch.label = v->str;
+        if (const JVal* v = c.get("resultText")) ch.resultText = v->str;
+        ch.effects = c.get("effects");
+        if (const JVal* v = c.get("setsFlag")) ch.setsFlag = v->str;
+        if (const JVal* r = c.get("risk")) {
+          if (const JVal* v = r->get("cause")) ch.riskCause = v->str;
+          if (const JVal* v = r->get("chancePerUse")) ch.riskChance = v->num;
+        }
+        if (const JVal* req = c.get("requires"))
+          for (const auto& rq : req->arr) {
+            EventCond ec;
+            if (rq.type == JVal::Str && compileCond(rq.str, cfgJson, ec)) ch.requirements.push_back(ec);
+            else ch.requiresOk = false;
+          }
+        d.choices.push_back(ch);
+      }
+    bank.events.push_back(d);
+  }
+  return true;
+}
+
+void weeklyLifeEvents(World& w) {
+  if (!w.narrative || w.narrative->events.empty()) return;
+  const auto& nc = w.cfg.narrative;
+  const std::vector<PersonId> people = w.living; // a risky choice can change `living`
+  for (PersonId id : people) {
+    if (!w.person(id).present()) continue;
+    const bool isPlayer = w.person(id).soul != kNone && w.person(id).soul == w.playerSoul;
+    if (!w.rng.chance(isPlayer ? nc.playerEventChancePerWeek : nc.eventChancePerWeek)) continue;
+    rollOne(w, id, stageName(w.stageOf(w.person(id))), false);
+  }
+}
+
+void deathLifeEvent(World& w, PersonId dead) {
+  if (!w.narrative || w.narrative->events.empty()) return;
+  rollOne(w, dead, "Death", true);
+}
+
+} // namespace sys
+} // namespace ih
