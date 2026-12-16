@@ -1,0 +1,672 @@
+// Tests for the build and buy mode library.
+// Run: cmake -S Libs/Build -B build/bld && cmake --build build/bld && ctest --test-dir build/bld
+#include "ItsHistoryBuild/Catalog.h"
+#include "ItsHistoryBuild/Edit.h"
+#include "ItsHistoryBuild/History.h"
+#include "ItsHistoryBuild/Plan.h"
+
+#include <cstdio>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+using namespace ihb;
+
+static int g_fail = 0, g_pass = 0;
+#define CHECK(cond)                                                                   \
+  do {                                                                                \
+    if (cond) ++g_pass;                                                               \
+    else { ++g_fail; std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); }    \
+  } while (0)
+#define CHECK_EQ_REF(a, b)                                                            \
+  do {                                                                                \
+    const auto va = (a); const auto vb = (b);                                         \
+    if (va == vb) ++g_pass;                                                           \
+    else { ++g_fail; std::printf("FAIL %s:%d  %s == %s (%s vs %s)\n", __FILE__, __LINE__, #a, #b, \
+                                 refusalName(va), refusalName(vb)); }                 \
+  } while (0)
+
+static std::string readFile(const std::string& path) {
+  std::ifstream f(path, std::ios::binary);
+  std::stringstream s;
+  s << f.rdbuf();
+  return s.str();
+}
+
+static Catalog g_cat;
+static Rules g_rules;
+
+static Builder adult(double wealth = 2000) {
+  Builder b;
+  b.person = 101;
+  b.soul = 7;
+  b.ageYears = 34;
+  b.wealth = wealth;
+  b.owns = true;
+  b.permitGranted = true;
+  b.today = 1000;
+  return b;
+}
+
+static Plan lot(int w = 6, int d = 7, LotKind k = LotKind::House) {
+  Plan p;
+  p.lot.width = w;
+  p.lot.depth = d;
+  p.lot.kind = k;
+  return p;
+}
+
+static uint32_t put(Plan& p, const Builder& b, const Action& a) {
+  uint32_t uid = 0;
+  const Verdict v = apply(p, g_cat, g_rules, b, a, &uid);
+  if (!v.ok()) std::printf("  (apply %s at %d,%d,%d refused: %s)\n", a.def.c_str(), a.x, a.y, a.floor, refusalName(v.refusal));
+  return uid;
+}
+
+static Refusal why(const Plan& p, const Builder& b, const Action& a) { return check(p, g_cat, g_rules, b, a).refusal; }
+
+// ---------------------------------------------------------------- data
+
+static void dataFilesLoad() {
+  std::string err;
+  CHECK(g_cat.parseCsv(readFile(std::string(IHB_DATA_DIR) + "/catalog.csv"), err));
+  if (!err.empty()) std::printf("  catalog: %s\n", err.c_str());
+  CHECK(g_cat.pieces.size() >= 40);
+  Rules fromFile;
+  CHECK(fromFile.parseCsv(readFile(std::string(IHB_DATA_DIR) + "/rules.csv"), err));
+  CHECK(fromFile.toCsv() == Rules().toCsv()); // file and defaults agree
+  // Every category has at least one piece.
+  for (int c = 0; c < int(Category::Count); ++c) {
+    bool any = false;
+    for (const PieceDef& d : g_cat.pieces) any = any || d.category == Category(c);
+    if (!any) std::printf("  no piece for %s\n", categoryName(Category(c)));
+    CHECK(any);
+  }
+}
+
+static void kitModulesExist() {
+  const std::string kit = readFile(std::string(IHB_DATA_DIR) + "/../World/kit.json");
+  CHECK(!kit.empty());
+  for (const PieceDef& d : g_cat.pieces) {
+    if (d.kitModule.empty() || d.kitModule.compare(0, 4, "TBD:") == 0) continue;
+    size_t a = 0;
+    while (a <= d.kitModule.size()) {
+      size_t b = d.kitModule.find('+', a);
+      if (b == std::string::npos) b = d.kitModule.size();
+      const std::string id = d.kitModule.substr(a, b - a);
+      const bool found = kit.find("\"" + id + "\"") != std::string::npos;
+      if (!found) std::printf("  %s: kit module %s not in Data/World/kit.json\n", d.id.c_str(), id.c_str());
+      CHECK(found);
+      a = b + 1;
+    }
+  }
+}
+
+static void badCsvIsRefused() {
+  Catalog c;
+  std::string err;
+  CHECK(!c.parseCsv("id,category\nx,Room\n", err));
+  CHECK(!err.empty());
+  const std::string head = "id,category,w,d,cost,build_days,permit,wear_pct,keep_pct,survivor,signature,outdoor,teen,kit_module,label\n";
+  CHECK(!c.parseCsv(head + "a,Castle,1,1,1,0,0,100,50,0,0,0,0,,A\n", err));
+  CHECK(err.find("Castle") != std::string::npos);
+  CHECK(!c.parseCsv(head + "a,Room,1,1,1,0,0,100,50,0,0,0,0,,A\na,Room,1,1,1,0,0,100,50,0,0,0,0,,A\n", err));
+  CHECK(!c.parseCsv(head + "a,Room,1,1,x,0,0,100,50,0,0,0,0,,A\n", err));
+  CHECK(c.parseCsv(head + "a,Room,1,1,1,0,0,100,50,0,0,0,0,,\"A, with comma\"\n", err));
+  CHECK(c.pieces.size() == 1 && c.pieces[0].label == "A, with comma");
+  Rules r;
+  CHECK(!r.parseCsv("key,value\nteen_aeg,13\n", err));
+  CHECK(r.parseCsv("max_storeys_house,3\n", err) && r.maxStoreysHouse == 3);
+}
+
+// ---------------------------------------------------------------- who may build
+
+static void ageAndOwnership() {
+  Plan p = lot();
+  Builder b = adult();
+  const uint32_t room = put(p, b, Action::place("room", 2, 2));
+  CHECK(room != 0);
+
+  Builder child = adult();
+  child.ageYears = 9;
+  CHECK_EQ_REF(why(p, child, Action::place("poster", 12, 12)), Refusal::TooYoung);
+
+  Builder teen = adult();
+  teen.ageYears = 15;
+  teen.ownRoom = {cellKey(2, 2, 0)};
+  CHECK_EQ_REF(why(p, teen, Action::place("poster", 12, 12)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, teen, Action::place("sofa", 12, 12)), Refusal::TeenOwnRoomOnly);   // not a teen piece
+  CHECK_EQ_REF(why(p, teen, Action::place("room", 3, 2)), Refusal::TeenOwnRoomOnly);
+  teen.ownRoom.clear();
+  CHECK_EQ_REF(why(p, teen, Action::place("poster", 12, 12)), Refusal::TeenOwnRoomOnly); // not their room
+
+  Builder stranger = adult();
+  stranger.owns = false;
+  CHECK_EQ_REF(why(p, stranger, Action::place("room", 3, 2)), Refusal::NotOwner);
+  Builder tenant = stranger;
+  tenant.tenant = true;
+  tenant.ownRoom = {cellKey(2, 2, 0)};
+  CHECK_EQ_REF(why(p, tenant, Action::place("sofa", 12, 12)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, tenant, Action::place("room", 3, 2)), Refusal::TenantOwnRoomOnly);
+  CHECK_EQ_REF(why(p, tenant, Action::demolish(room)), Refusal::TenantOwnRoomOnly);
+
+  std::vector<Refusal> av = availability(p, g_cat, g_rules, child);
+  for (Refusal r : av) CHECK(r == Refusal::TooYoung);
+  Builder poor = adult(20);
+  av = availability(p, g_cat, g_rules, poor);
+  CHECK(av[size_t(g_cat.find("pool_small"))] == Refusal::CantAfford);
+  CHECK(av[size_t(g_cat.find("poster"))] == Refusal::Ok);
+  CHECK(av[size_t(g_cat.find("initials_step"))] == Refusal::Ok); // signature pieces are free
+}
+
+static void moneyPermitsRepair() {
+  Plan p = lot();
+  Builder b = adult(100);
+  b.permitGranted = false;
+  Verdict v = check(p, g_cat, g_rules, b, Action::place("room", 2, 2));
+  CHECK(v.refusal == Refusal::NeedsPermit);
+  CHECK(v.permit && v.permitFee == g_rules.permitFee && v.permitDays == g_rules.permitDays);
+  CHECK(v.cost == 60);
+  b.permitGranted = true;
+  v = check(p, g_cat, g_rules, b, Action::place("room", 2, 2));
+  CHECK(v.ok() && v.buildDays == 3);
+  b.wealth = 59;
+  CHECK_EQ_REF(why(p, b, Action::place("room", 2, 2)), Refusal::CantAfford);
+  b.wealth = 70;
+  b.permitGranted = false; // 60 + 15 fee > 70
+  CHECK_EQ_REF(why(p, b, Action::place("room", 2, 2)), Refusal::CantAfford);
+  b = adult();
+  b.buildingCondition = 30;
+  CHECK_EQ_REF(why(p, b, Action::place("room", 2, 2)), Refusal::NeedsRepair);
+  CHECK_EQ_REF(why(p, b, Action::place("fence_picket", 0, 0, 0, Side::S)), Refusal::Ok); // fences are fine
+}
+
+// ---------------------------------------------------------------- where
+
+static void roomsAndFloors() {
+  Plan p = lot(4, 4);
+  Builder b = adult();
+  CHECK_EQ_REF(why(p, b, Action::place("room", 1, 0)), Refusal::InSetback);
+  CHECK_EQ_REF(why(p, b, Action::place("room", 4, 1)), Refusal::OutsideLot);
+  CHECK(put(p, b, Action::place("room", 1, 1)));
+  CHECK_EQ_REF(why(p, b, Action::place("room", 1, 1)), Refusal::Occupied);
+  CHECK_EQ_REF(why(p, b, Action::place("room", 3, 3)), Refusal::NotTouching);
+  CHECK(put(p, b, Action::place("room", 2, 1)));
+  // Coverage: 60% of 16 cells = 9.6, so the 10th ground cell is refused.
+  int placed = 2;
+  for (int y = 1; y < 4; ++y)
+    for (int x = 0; x < 4; ++x)
+      if (check(p, g_cat, g_rules, b, Action::place("room", x, y)).ok()) { put(p, b, Action::place("room", x, y)); ++placed; }
+  CHECK(placed == 9);
+  int cover = 0;
+  for (int y = 1; y < 4; ++y)
+    for (int x = 0; x < 4; ++x) cover += why(p, b, Action::place("room", x, y)) == Refusal::TooMuchCover;
+  CHECK(cover > 0);
+
+  CHECK_EQ_REF(why(p, b, Action::place("room_upper", 1, 1, 0)), Refusal::NoSupport);
+  CHECK(put(p, b, Action::place("room_upper", 1, 1, 1)));
+  CHECK_EQ_REF(why(p, b, Action::place("room_upper", 1, 1, 2)), Refusal::TooTall); // house: 2 storeys
+  Plan shop = lot(4, 4, LotKind::Shop);
+  put(shop, b, Action::place("room", 1, 1));
+  put(shop, b, Action::place("room_upper", 1, 1, 1));
+  CHECK_EQ_REF(why(shop, b, Action::place("room_upper", 1, 1, 2)), Refusal::Ok);    // shop: 3
+
+  // A floating upper room with nothing below.
+  CHECK_EQ_REF(why(p, b, Action::place("room_upper", 3, 0, 1)), Refusal::NoSupport);
+  CHECK_EQ_REF(why(p, b, Action::place("basement", 1, 1, -1)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, b, Action::place("basement", 0, 0, -1)), Refusal::NoSupport);
+  // Stairs need a room above.
+  CHECK_EQ_REF(why(p, b, Action::place("stairs", 2, 1, 0)), Refusal::NoSupport);
+  CHECK_EQ_REF(why(p, b, Action::place("stairs", 1, 1, 0)), Refusal::Ok);
+  // Roof needs a house.
+  Plan empty = lot();
+  CHECK_EQ_REF(why(empty, b, Action::place("roof_gable", 0, 0)), Refusal::NoSupport);
+}
+
+static void edgesAndFences() {
+  Plan p = lot();
+  Builder b = adult();
+  put(p, b, Action::place("room", 2, 2));
+  put(p, b, Action::place("room", 2, 3));
+  CHECK_EQ_REF(why(p, b, Action::place("window", 4, 4, 0, Side::S)), Refusal::NotInRoom);
+  CHECK_EQ_REF(why(p, b, Action::place("window", 2, 2, 0, Side::None)), Refusal::NoSupport);
+  CHECK(put(p, b, Action::place("wall", 2, 2, 0, Side::N)));
+  // The same edge seen from the room behind it.
+  CHECK_EQ_REF(why(p, b, Action::place("door", 2, 3, 0, Side::S)), Refusal::Occupied);
+  CHECK_EQ_REF(why(p, b, Action::place("door", 2, 2, 0, Side::S)), Refusal::Ok);
+  // Fences stay off the house.
+  CHECK_EQ_REF(why(p, b, Action::place("fence_picket", 2, 1, 0, Side::N)), Refusal::NotInYard);
+  CHECK(put(p, b, Action::place("fence_picket", 0, 0, 0, Side::S)));
+  CHECK_EQ_REF(why(p, b, Action::place("hedge", 0, 0, 0, Side::S)), Refusal::Occupied);
+  CHECK_EQ_REF(why(p, b, Action::place("hedge", 0, 0, 0, Side::W)), Refusal::Ok);
+}
+
+static void yardAndPools() {
+  Plan p = lot(6, 8);
+  Builder b = adult();
+  put(p, b, Action::place("room", 2, 2));
+  CHECK_EQ_REF(why(p, b, Action::place("pool_small", 0, 0)), Refusal::InSetback);
+  CHECK_EQ_REF(why(p, b, Action::place("pool_small", 1, 1)), Refusal::NotInYard); // covers the room
+  CHECK_EQ_REF(why(p, b, Action::place("pool_small", 5, 4)), Refusal::OutsideLot); // 2 wide from x=5
+  CHECK_EQ_REF(why(p, b, Action::place("pool_small", 4, 4)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, b, Action::place("pool_small", 3, 5, 0, Side::None, 1)), Refusal::Ok); // turned: 3 x 2
+  CHECK_EQ_REF(why(p, b, Action::place("pool_small", 4, 6, 0, Side::None, 1)), Refusal::OutsideLot);
+  const uint32_t pool = put(p, b, Action::place("pool_small", 4, 4));
+  CHECK(pool);
+  CHECK_EQ_REF(why(p, b, Action::place("tree", 5, 6)), Refusal::Occupied);
+  CHECK_EQ_REF(why(p, b, Action::place("porch", 0, 5)), Refusal::NotTouching);
+  CHECK_EQ_REF(why(p, b, Action::place("porch", 2, 1)), Refusal::Ok); // in the setback is fine for a porch
+  // Outdoor furniture: not in rooms, not in the pool.
+  CHECK_EQ_REF(why(p, b, Action::place("grill", 13, 13)), Refusal::NotInYard);
+  CHECK_EQ_REF(why(p, b, Action::place("grill", 4 * kSubPerCell, 4 * kSubPerCell)), Refusal::Occupied);
+  CHECK_EQ_REF(why(p, b, Action::place("grill", 0, 30)), Refusal::Ok);
+}
+
+static void furniture() {
+  Plan p = lot();
+  Builder b = adult();
+  put(p, b, Action::place("room", 2, 2));
+  put(p, b, Action::place("room", 3, 2));
+  const int x0 = 2 * kSubPerCell, y0 = 2 * kSubPerCell;
+  CHECK_EQ_REF(why(p, b, Action::place("sofa", 0, 0)), Refusal::NotInRoom);
+  // A sofa (4 x 2) straddling two rooms is fine.
+  CHECK(put(p, b, Action::place("sofa", x0 + 4, y0)));
+  CHECK_EQ_REF(why(p, b, Action::place("armchair", x0 + 5, y0 + 1)), Refusal::Occupied);
+  CHECK_EQ_REF(why(p, b, Action::place("armchair", x0 + 4, y0 + 2)), Refusal::Ok);
+  // Turned a quarter, the sofa (now 2 x 4) runs off the back of the room.
+  CHECK_EQ_REF(why(p, b, Action::place("sofa", x0, y0 + 3, 0, Side::None, 1)), Refusal::NotInRoom);
+  CHECK_EQ_REF(why(p, b, Action::place("sofa", x0, y0 + 2, 0, Side::None, 1)), Refusal::Ok);
+}
+
+// ---------------------------------------------------------------- changing things
+
+static void demolishAndReplace() {
+  Plan p = lot();
+  Builder b = adult(5000);
+  const uint32_t r1 = put(p, b, Action::place("room", 2, 2));
+  const uint32_t r2 = put(p, b, Action::place("room", 3, 2));
+  const uint32_t up = put(p, b, Action::place("room_upper", 2, 2, 1));
+  const uint32_t win = put(p, b, Action::place("window", 3, 2, 0, Side::E));
+  const uint32_t mid = put(p, b, Action::place("wall", 2, 2, 0, Side::E)); // between r1 and r2
+  const uint32_t chair = put(p, b, Action::place("armchair", 3 * kSubPerCell + 1, 2 * kSubPerCell + 1));
+  const uint32_t paint = put(p, b, Action::place("paint", 3, 2));
+  CHECK(r1 && r2 && up && win && mid && chair && paint);
+  CHECK_EQ_REF(why(p, b, Action::demolish(r1)), Refusal::HoldsUp);
+  CHECK_EQ_REF(why(p, b, Action::demolish(999)), Refusal::NoSuchPiece);
+  b.permitGranted = false;
+  CHECK_EQ_REF(why(p, b, Action::demolish(r2)), Refusal::NeedsPermit);
+  CHECK_EQ_REF(why(p, b, Action::demolish(chair)), Refusal::Ok); // furniture needs no permit
+  b.permitGranted = true;
+  const Verdict v = apply(p, g_cat, g_rules, b, Action::demolish(r2));
+  CHECK(v.ok());
+  CHECK(v.cost < 60 * 0.1); // demolish fee minus the chair's refund
+  // The window and chair and paint went with it; the shared wall stays (r1 still uses it).
+  CHECK(p.indexOf(r2) < 0 && p.indexOf(win) < 0 && p.indexOf(chair) < 0 && p.indexOf(paint) < 0);
+  CHECK(p.indexOf(mid) >= 0);
+  CHECK(p.removed.size() == 4);
+  CHECK(p.removed.back().uid == r2 && p.removed.back().how == Gone::Demolished && p.removed.back().by == b.person);
+
+  // A new roof style replaces the old one.
+  const uint32_t roof1 = put(p, b, Action::place("roof_gable", 0, 0));
+  const uint32_t roof2 = put(p, b, Action::place("roof_hip", 0, 0));
+  CHECK(roof1 && roof2 && p.indexOf(roof1) < 0 && p.indexOf(roof2) >= 0);
+  CHECK(p.removed.back().uid == roof1 && p.removed.back().how == Gone::Replaced);
+  // Furniture sells back for a refund.
+  const uint32_t sofa = put(p, b, Action::place("sofa", 2 * kSubPerCell, 2 * kSubPerCell));
+  const Verdict sell = check(p, g_cat, g_rules, b, Action::demolish(sofa));
+  CHECK(sell.ok() && sell.cost < 0);
+}
+
+static void signaturePieces() {
+  Plan p = lot();
+  Builder b = adult(0); // signature pieces are free
+  b.wealth = 0;
+  Action a = Action::place("initials_step", 1, 0);
+  a.mark = "T.P. '87 100%";
+  Verdict v = check(p, g_cat, g_rules, b, a);
+  CHECK(v.ok() && v.cost == 0);
+  uint32_t uid = 0;
+  apply(p, g_cat, g_rules, b, a, &uid);
+  CHECK(uid && p.pieces[size_t(p.indexOf(uid))].mark == "T.P. '87 100%");
+  b.signatureUsed = true;
+  CHECK_EQ_REF(why(p, b, Action::place("treehouse", 4, 4)), Refusal::SignatureUsed);
+  // Marks on ordinary pieces are ignored.
+  Builder rich = adult();
+  Action w = Action::place("tree", 3, 3);
+  w.mark = "nope";
+  apply(p, g_cat, g_rules, rich, w, &uid);
+  CHECK(p.pieces[size_t(p.indexOf(uid))].mark.empty());
+}
+
+// ---------------------------------------------------------------- saving
+
+static Plan sampleHouse() {
+  Plan p = lot(6, 8);
+  Builder b = adult(5000);
+  put(p, b, Action::place("room", 2, 2));
+  put(p, b, Action::place("room", 3, 2));
+  put(p, b, Action::place("room", 2, 3));
+  put(p, b, Action::place("room_upper", 2, 2, 1));
+  put(p, b, Action::place("room_upper", 2, 3, 1));
+  put(p, b, Action::place("stairs", 2, 3, 0));
+  put(p, b, Action::place("basement", 3, 2, -1));
+  put(p, b, Action::place("roof_gable", 0, 0));
+  put(p, b, Action::place("door", 2, 2, 0, Side::S));
+  put(p, b, Action::place("window", 3, 2, 0, Side::S));
+  put(p, b, Action::place("window", 2, 2, 1, Side::S));
+  put(p, b, Action::place("porch", 2, 1));
+  put(p, b, Action::place("pool_small", 4, 4));
+  put(p, b, Action::place("tree", 0, 6));
+  put(p, b, Action::place("fence_picket", 0, 0, 0, Side::S));
+  put(p, b, Action::place("fence_picket", 1, 0, 0, Side::S));
+  put(p, b, Action::place("sofa", 3 * kSubPerCell, 2 * kSubPerCell));
+  put(p, b, Action::place("piano", 2 * kSubPerCell, 2 * kSubPerCell));
+  put(p, b, Action::place("bed_double", 2 * kSubPerCell, 2 * kSubPerCell, 1));
+  put(p, b, Action::place("paint", 2, 2));
+  Action sig = Action::place("initials_step", 3, 1);
+  sig.mark = "A + T";
+  put(p, b, sig);
+  return p;
+}
+
+static void saveLoad() {
+  const Plan p = sampleHouse();
+  const std::string s = save(p);
+  Plan q;
+  std::string err;
+  CHECK(load(s, q, err));
+  if (!err.empty()) std::printf("  load: %s\n", err.c_str());
+  CHECK(save(q) == s);
+  CHECK(planHash(q) == planHash(p));
+  CHECK(q.pieces.size() == p.pieces.size() && q.nextUid == p.nextUid);
+  CHECK(!load("ihb-plan 2\nend\n", q, err));
+  CHECK(!load("ihb-plan 1\nlot 3 3 house\npiece 1 room\nend\n", q, err));
+  CHECK(!load("ihb-plan 1\nlot 3 3 house\n", q, err)); // truncated
+  // An empty mark and a mark that is just "-" both survive.
+  Plan m = lot();
+  Builder b = adult();
+  Action a = Action::place("initials_step", 1, 0);
+  a.mark = "-";
+  put(m, b, a);
+  CHECK(load(save(m), q, err) && q.pieces[0].mark == "-");
+}
+
+static void wearStages() {
+  CHECK(std::string(wearStage(1000)) == "new");
+  CHECK(std::string(wearStage(951)) == "new");
+  CHECK(std::string(wearStage(950)) == "kept");
+  CHECK(std::string(wearStage(700)) == "worn");
+  CHECK(std::string(wearStage(500)) == "shabby");
+  CHECK(std::string(wearStage(300)) == "derelict");
+  CHECK(std::string(wearStage(100)) == "ruin");
+  CHECK(std::string(wearStage(40)) == "empty_lot");
+}
+
+// ---------------------------------------------------------------- between lives
+
+static int countFate(const std::vector<FateEvent>& ev, Fate f) {
+  int n = 0;
+  for (const FateEvent& e : ev) n += e.fate == f;
+  return n;
+}
+
+static void gapIsDeterministic() {
+  GapInput g;
+  g.seed = 0xC0FFEEULL;
+  g.conditionAfter = 63.4;
+  g.dayAfter = 20000;
+  g.owners = {OwnerSpan{501, 120, 9000, {}}, OwnerSpan{502, 600, 15000, {}}};
+  Plan a = sampleHouse(), b = sampleHouse();
+  const auto ea = ageThroughGap(a, g_cat, g_rules, g);
+  const auto eb = ageThroughGap(b, g_cat, g_rules, g);
+  CHECK(planHash(a) == planHash(b));
+  CHECK(ea.size() == eb.size());
+  g.seed ^= 1;
+  Plan c = sampleHouse();
+  ageThroughGap(c, g_cat, g_rules, g);
+  CHECK(planHash(c) != planHash(a)); // a different seed, a different history (for this seed pair)
+  // Wear follows the building at the piece's own rate.
+  for (const Piece& p : a.pieces) {
+    if (p.renovator != kNobody || p.remnant) continue;
+    const PieceDef& d = g_cat.pieces[size_t(g_cat.find(p.def))];
+    const int expect = 1000 - (1000 - 634) * d.wearPct / 100;
+    CHECK(p.condition10 == (expect < 0 ? 0 : expect > 1000 ? 1000 : expect));
+  }
+}
+
+static void ownersFeelingsMatter() {
+  // Over many seeds, a builder's kin who loved them keep more than a stranger,
+  // and someone who hated them tears out more.
+  int keptLoved = 0, keptStranger = 0, keptHated = 0, keptSelf = 0;
+  for (uint64_t s = 1; s <= 300; ++s) {
+    GapInput g;
+    g.seed = s * 7919;
+    g.conditionAfter = 80;
+    Plan loved = sampleHouse(), stranger = sampleHouse(), hated = sampleHouse(), self = sampleHouse();
+    g.owners = {OwnerSpan{600, 100, 0, {Regard{101, 0.9, true}}}};
+    ageThroughGap(loved, g_cat, g_rules, g);
+    g.owners = {OwnerSpan{600, 100, 0, {}}};
+    ageThroughGap(stranger, g_cat, g_rules, g);
+    g.owners = {OwnerSpan{600, 100, 0, {Regard{101, -1.0, false}}}};
+    ageThroughGap(hated, g_cat, g_rules, g);
+    g.owners = {OwnerSpan{101, 100, 0, {}}};
+    ageThroughGap(self, g_cat, g_rules, g);
+    keptLoved += int(loved.pieces.size());
+    keptStranger += int(stranger.pieces.size());
+    keptHated += int(hated.pieces.size());
+    keptSelf += int(self.pieces.size());
+  }
+  CHECK(keptLoved > keptStranger);
+  CHECK(keptStranger > keptHated);
+  CHECK(keptSelf == 300 * int(sampleHouse().pieces.size()));
+}
+
+static void renovationRestores() {
+  int renovated = 0;
+  for (uint64_t s = 1; s <= 50; ++s) {
+    Plan p = sampleHouse();
+    GapInput g;
+    g.seed = s;
+    g.conditionAfter = 45;
+    g.owners = {OwnerSpan{700, 1000, 0, {}}};
+    const auto ev = ageThroughGap(p, g_cat, g_rules, g);
+    renovated += countFate(ev, Fate::Renovated);
+    for (const Piece& q : p.pieces)
+      if (q.renovator == 700) CHECK(q.condition10 >= g_rules.renovatedCondition * 10);
+  }
+  CHECK(renovated > 0);
+  // A poor owner never renovates.
+  Plan p = sampleHouse();
+  GapInput g;
+  g.seed = 3;
+  g.conditionAfter = 45;
+  g.owners = {OwnerSpan{700, 10, 0, {}}};
+  CHECK(countFate(ageThroughGap(p, g_cat, g_rules, g), Fate::Renovated) == 0);
+}
+
+static void ruinsLeaveRemnants() {
+  Plan p = sampleHouse();
+  GapInput g;
+  g.seed = 11;
+  g.conditionAfter = 12; // Ruin, not yet an empty lot
+  auto ev = ageThroughGap(p, g_cat, g_rules, g);
+  bool upper = false, ground = false, pool = false;
+  for (const Piece& q : p.pieces) {
+    const Category c = g_cat.pieces[size_t(g_cat.find(q.def))].category;
+    upper = upper || c == Category::UpperRoom;
+    ground = ground || (c == Category::Room && !q.remnant);
+    if (c == Category::Pool) pool = !q.remnant; // a pool still stands (drained) at Ruin
+  }
+  if (upper || !ground || !pool) std::printf("  ruin: upper %d ground %d pool %d\n", upper, ground, pool);
+  CHECK(!upper && ground && pool);
+  CHECK(countFate(ev, Fate::Ruined) > 0);
+
+  g.conditionAfter = 2; // Empty lot
+  ev = ageThroughGap(p, g_cat, g_rules, g);
+  for (const Piece& q : p.pieces) CHECK(q.remnant);
+  bool basement = false, tree = false, step = false;
+  for (const Piece& q : p.pieces) {
+    basement = basement || q.def == "basement";
+    tree = tree || q.def == "tree";
+    step = step || (q.def == "initials_step" && q.mark == "A + T");
+  }
+  CHECK(basement && tree && step);
+  // Remnants never block new building (a later owner can rebuild over them).
+  Builder b = adult();
+  b.person = 900;
+  b.soul = kNobody;
+  CHECK_EQ_REF(why(p, b, Action::place("room", 3, 2)), Refusal::Ok);
+}
+
+static void recognition() {
+  Plan p = sampleHouse();
+  std::vector<Echo> e = recognise(p, g_cat, 7);
+  CHECK(!e.empty());
+  CHECK(e[0].def == "initials_step" && e[0].mark == "A + T"); // signature first
+  for (size_t i = 1; i < e.size(); ++i) CHECK(e[i - 1].strength >= e[i].strength);
+  CHECK(recognise(p, g_cat, 8).empty());
+  CHECK(recognise(p, g_cat, kNobody).empty());
+  // After a stranger's tenure some things are missing; swapped decor leaves no echo.
+  GapInput g;
+  g.seed = 5;
+  g.conditionAfter = 70;
+  g.owners = {OwnerSpan{800, 50, 0, {Regard{101, -1.0, false}}}};
+  const auto ev = ageThroughGap(p, g_cat, g_rules, g);
+  e = recognise(p, g_cat, 7);
+  int missing = 0;
+  for (const Echo& x : e) missing += x.missing;
+  int demolished = countFate(ev, Fate::Demolished);
+  CHECK(missing == demolished);
+}
+
+static void townParcels() {
+  // 2 Church Lane in Town's lots.json: parcel 2400 x 3800 cm, slope 150.1 cm.
+  const Lot l = lotFromParcel(2400.0, 3800.0, 150.1, "house");
+  CHECK(l.width == 8 && l.depth == 12 && l.dropCm == 150 && l.kind == LotKind::House);
+  CHECK(lotFromParcel(1000.0, 899.0, 0.0, "shop").width == 3);
+  CHECK(lotFromParcel(1000.0, 899.0, 0.0, "shop").depth == 2);
+  CHECK(lotFromParcel(1000.0, 899.0, 0.0, "shop").kind == LotKind::Shop);
+  Plan p = startingPlan(l, g_cat, g_rules, 2, 2, 2, 50);
+  int rooms = 0, uppers = 0, stairs = 0, roofs = 0;
+  for (const Piece& q : p.pieces) {
+    CHECK(q.builder == kNobody && q.soul == kNobody && q.readyOn == 50);
+    rooms += q.def == "room"; uppers += q.def == "room_upper"; stairs += q.def == "stairs"; roofs += q.def == "roof_gable";
+  }
+  CHECK(rooms == 4 && uppers == 4 && stairs == 1 && roofs == 1);
+  CHECK(recognise(p, g_cat, 7).empty());
+  Builder b = adult();
+  CHECK_EQ_REF(why(p, b, Action::place("pool_small", 0, 6)), Refusal::TooSteep);
+  Plan flat = startingPlan(lotFromParcel(2400.0, 3800.0, 7.4, "house"), g_cat, g_rules, 2, 2, 1, 50);
+  CHECK_EQ_REF(why(flat, b, Action::place("pool_small", 0, 6)), Refusal::Ok);
+  Plan q;
+  std::string err;
+  CHECK(load(save(p), q, err) && q.lot.dropCm == 150);
+}
+
+// Checker findings on the first draft, kept as regressions.
+static void checkerRegressions() {
+  // A house never loses its roof to a later owner.
+  for (uint64_t seed = 1; seed <= 100; ++seed) {
+    Plan p = sampleHouse();
+    GapInput g;
+    g.seed = seed;
+    g.conditionAfter = 70;
+    g.owners = {OwnerSpan{900, 50, 0, {Regard{101, -1.0, false}}}, OwnerSpan{901, 50, 0, {}}};
+    ageThroughGap(p, g_cat, g_rules, g);
+    int roofs = 0;
+    for (const Piece& q : p.pieces) roofs += g_cat.pieces[size_t(g_cat.find(q.def))].category == Category::Roof;
+    CHECK(roofs == 1);
+  }
+  // After a ruin no wall, door or window hangs without a room.
+  {
+    Plan p = sampleHouse();
+    GapInput g;
+    g.seed = 11;
+    g.conditionAfter = 12;
+    ageThroughGap(p, g_cat, g_rules, g);
+    for (const Piece& q : p.pieces) {
+      const Category c = g_cat.pieces[size_t(g_cat.find(q.def))].category;
+      if (c != Category::Wall && c != Category::Door && c != Category::Window) continue;
+      Builder b = adult();
+      Plan probe = p;
+      // The edge's own cell must still hold a room: placing a room there must be refused as Occupied.
+      const bool hasRoom = why(probe, b, Action::place(q.floor == 0 ? "room" : "room_upper", q.x, q.y, q.floor)) == Refusal::Occupied;
+      if (!hasRoom) std::printf("  floating %s at %d,%d,%d\n", q.def.c_str(), q.x, q.y, q.floor);
+      CHECK(hasRoom);
+    }
+  }
+  Plan p = lot();
+  Builder b = adult();
+  put(p, b, Action::place("room", 2, 2));
+  // No room over outdoor furniture, or against a fence.
+  CHECK(put(p, b, Action::place("bench_garden", 3 * kSubPerCell, 2 * kSubPerCell)));
+  CHECK_EQ_REF(why(p, b, Action::place("room", 3, 2)), Refusal::Occupied);
+  CHECK(put(p, b, Action::place("fence_picket", 2, 3, 0, Side::E)));
+  CHECK_EQ_REF(why(p, b, Action::place("room", 2, 3)), Refusal::Occupied);
+  // Stairs give the same answer whichever flight is built first.
+  Plan s = lot(4, 4, LotKind::Shop);
+  put(s, b, Action::place("room", 1, 1));
+  put(s, b, Action::place("room_upper", 1, 1, 1));
+  put(s, b, Action::place("room_upper", 1, 1, 2));
+  Plan s2 = s;
+  CHECK(put(s, b, Action::place("stairs", 1, 1, 1)));
+  CHECK_EQ_REF(why(s, b, Action::place("stairs", 1, 1, 0)), Refusal::Occupied);
+  CHECK(put(s2, b, Action::place("stairs", 1, 1, 0)));
+  CHECK_EQ_REF(why(s2, b, Action::place("stairs", 1, 1, 1)), Refusal::Occupied);
+  // Demolishing the last room takes the roof with it.
+  Plan one = lot();
+  const uint32_t r = put(one, b, Action::place("room", 2, 2));
+  const uint32_t roof = put(one, b, Action::place("roof_flat", 0, 0));
+  apply(one, g_cat, g_rules, b, Action::demolish(r));
+  CHECK(one.indexOf(roof) < 0);
+  // Saves with Windows line ends load; duplicate uids and duplicate rules don't.
+  Plan h = sampleHouse();
+  std::string crlf;
+  for (char c : save(h)) { if (c == '\n') crlf += '\r'; crlf += c; }
+  Plan q;
+  std::string err;
+  CHECK(load(crlf, q, err) && planHash(q) == planHash(h));
+  CHECK(!load("ihb-plan 1\nlot 3 3 house 0\nnext 5\npiece 1 room 1 1 0 - 0 1000 -1 -1 0 0 -1 0 -\npiece 1 room 1 2 0 - 0 1000 -1 -1 0 0 -1 0 -\nend\n", q, err));
+  Rules rr;
+  CHECK(!rr.parseCsv("teen_age,13\nteen_age,14\n", err));
+  CHECK(lotFromParcel(900.0, 900.0, -40.0, "").dropCm == 40 && lotFromParcel(900.0, 900.0, 0.0, "").kind == LotKind::House);
+}
+
+// A fixed scenario whose hash GCC, Clang and MSVC must all print the same.
+static void goldenHash() {
+  Plan p = sampleHouse();
+  GapInput g;
+  g.seed = 0x1234ABCDULL;
+  g.conditionAfter = 57.25;
+  g.owners = {OwnerSpan{501, 400, 100, {Regard{101, 0.3, false}}}, OwnerSpan{502, 50, 200, {}}};
+  ageThroughGap(p, g_cat, g_rules, g);
+  const uint64_t h = planHash(p);
+  std::printf("Build plan hash: %016llx\n", (unsigned long long)h);
+  CHECK(h == 0x3f097e783c92b1feULL); // GCC and Clang agree; MSVC is checked in CI
+}
+
+int main() {
+  dataFilesLoad();
+  kitModulesExist();
+  badCsvIsRefused();
+  ageAndOwnership();
+  moneyPermitsRepair();
+  roomsAndFloors();
+  edgesAndFences();
+  yardAndPools();
+  furniture();
+  demolishAndReplace();
+  signaturePieces();
+  saveLoad();
+  wearStages();
+  gapIsDeterministic();
+  ownersFeelingsMatter();
+  renovationRestores();
+  ruinsLeaveRemnants();
+  recognition();
+  townParcels();
+  checkerRegressions();
+  goldenHash();
+  std::printf("%d passed, %d failed\n", g_pass, g_fail);
+  return g_fail == 0 ? 0 : 1;
+}
