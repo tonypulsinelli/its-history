@@ -231,6 +231,7 @@ GameplayConfig defaultGameplayConfig() {
       {"truck_bend", "Race a logging truck to the blind bend", "rail_crossing", "reckless", 0.5, 0.05, 0.45},
       {"mill_roof_storm", "Climb the mill roof in a storm", "mill", "deadly", 0.6, 0.06, 0.6},
       {"bridge_girders", "Walk the Iron Bridge girders at night", "trestle", "deadly", 0.6, 0.06, 0.6},
+      {"falls_jump", "Jump from the top of the Falls on a dare", "the_falls", "deadly", 0.65, 0.08, 0.6},
   };
   //  id              label             health/season  minAge  performance  scoreFloor
   c.habits = {
