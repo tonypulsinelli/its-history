@@ -142,10 +142,17 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> UnhurriedButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> BeginButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> LifeLengthText;
+	// Shown after the first Begin press while a life is under way (UI-11):
+	// "A new run starts a new town. The run you are in (life 3, Mara) ends ..."
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> WarningText;
 
 private:
 	void HandleBegin();
+	bool IsRunUnderway() const;
+	void RefreshConfirm();
 	EIHLifePreset Selected = EIHLifePreset::Standard;
+	// Begin was pressed once while a life is under way; the next press starts.
+	bool bBeginArmed = false;
 };
 
 // --- HUD -------------------------------------------------------------------------------
@@ -589,8 +596,20 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCheckBox> FlashingOffCheck;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> ApplyButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> CloseButton;
+	// UI-11: back to the shipped defaults (still needs Apply), and the line
+	// that says how many edits are not applied yet.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> ResetButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> StatusText;
+
+	// Back with unapplied edits stays once and says so; the second Back leaves.
+	virtual bool NativeOnHandleBackAction() override;
 
 private:
+	void ResetToDefaults();
+	void HandleClose();
+	// Any edit disarms a pending "Back again to leave".
+	void MarkEdited();
+	bool bDiscardArmed = false;
 	// Code layout: steppers and toggles are buttons (no engine slider / check box looks).
 	void StepTextScale(float Delta);
 	void StepUIScale(float Delta);
