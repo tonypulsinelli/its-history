@@ -618,29 +618,33 @@
       "achievement": "came_up_laughing",
       "priority": 7,
       "conditions": [
-        "The player's character dies by Drowning at the Falls while doing it on a dare or a bet: a risk death with at least one living witness who dared them.",
+        "The player's character is an Elder (61 or older) and dies by Drowning at the Falls on a dare or a bet: a risk death with at least one living witness who dared them.",
         "Suicide never counts. Going over on purpose to trigger the loop, alone, is not a dare.",
-        "No earlier loop fires.",
-        "The gap roll is replaced by exactly twenty-six years, the height of the Falls in feet. The soul takes the first birth on or after that date."
+        "No earlier loop fires, and Marrow's Bet hasn't already paid out once this run.",
+        "Even then the river gives you back only one time in four. When it does, the gap roll is replaced by exactly twenty-six years, the height of the Falls in feet, and the soul takes the first birth on or after that date."
       ],
       "breaksIf": [
-        "No witness, the wrong place, or a death the engine rules a suicide: normal gap roll."
+        "Younger than 61, no witness, the wrong place, or a death the engine rules a suicide: normal gap roll.",
+        "The river keeps you (three times in four): an ordinary drowning and a normal gap roll, unless a later loop (Your Own Heir) catches it.",
+        "It already paid out once this run: it never pays twice."
       ],
       "simRule": {
         "ruleId": "marrows_bet",
         "achievement": "Came Up Laughing",
         "enabled": true,
         "relation": "any_birth",
-        "requiredCause": "Drowning",
         "requiredPlace": "the_falls",
         "requiresDareWitness": true,
         "excludeSuicide": true,
         "fixedGapYears": 26,
-        "birthChoice": "first_on_or_after"
+        "birthChoice": "first_on_or_after",
+        "minAgeYears": 61,
+        "oncePerRun": true,
+        "chance": 0.25
       },
-      "simStatus": "needs_sim",
-      "simMismatch": null,
-      "simNeeds": "A place of death, a dare verb (or a witness who prompted the risk), and fixedGapYears in the causal rule system. Gameplay needs a Deadly dare at the Falls (place the_falls) whose takeRisk records the dared-by witness.",
+      "simStatus": "implemented",
+      "simMismatch": "The sim checks marrows_bet before your_own_heir (the reverse of this file's priorities 7 and 5), and the place decides, not a Drowning cause.",
+      "simNeeds": "",
       "hints": [
         {
           "kind": "legend",
@@ -665,7 +669,7 @@
           "kind": "library_book",
           "title": "What the River Keeps",
           "where": "schoolhouse",
-          "text": "The schoolbook barrel story has a second half nobody prints: that the river 'pays back to the day' anyone who goes over on a dare and doesn't come up."
+          "text": "The schoolbook barrel story has a second half nobody prints: that the river 'pays back to the day' any old fool who goes over on a dare and doesn't come up."
         }
       ],
       "reveal": {
@@ -682,6 +686,14 @@
           "canSayOnceInked": "The drowning made the Courier. Read it and you can mention 'the idiot who went over on a dare' as freely as anyone else does.",
           "slips": "Collecting on the bet is a slip, and the most satisfying one in the game."
         }
+      },
+      "simAlignmentNote": "Sim Config.h causalRules marrows_bet (PR #71, made rare for QA-16 on Tony's call 16 Dec): place the_falls, dare witness, fixedGapYears 26, minAgeYears 61, oncePerRun, chance 0.25 rolled with World::rng after every other condition holds.",
+      "notebook": {
+        "notebookPencil": "Old Marrow went over the Falls on a bet and came up laughing. Old. Somebody always forgets the old part.",
+        "notebookInk": "The river pays back to the day, twenty-six years, but only the old ones, only on a dare, only once, and not every time.",
+        "clearWhen": "The character is 61 or older, Marrow's Bet hasn't paid out this run, and someone who would dare them is alive.",
+        "clear": "You're old enough now. If someone dares you at the Falls, the river might give you back. It might not.",
+        "faded": "The river already paid out once. It doesn't pay twice."
       }
     },
     {
