@@ -447,5 +447,186 @@ class HouseScriptTests(unittest.TestCase):
             else:
                 sys.modules.pop("unreal", None)
 
+
+class ScannedMastersTests(unittest.TestCase):
+    """WLD-06: Megascans surfaces (Data/World/surfaces.json), the import planner and the scanned masters' node plan."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.saved = sys.modules.get("unreal")
+        sys.modules["unreal"] = make_unreal_stub()
+        sys.path.insert(0, EDITOR)
+        for n in ("ith_common", "ith_import_megascans", "ith_scanned_masters"):
+            sys.modules.pop(n, None)
+        cls.IM = importlib.import_module("ith_import_megascans")
+        cls.SM = importlib.import_module("ith_scanned_masters")
+        cls.S = load("surfaces.json")
+        cls.full = {r: {m: {"path": f"/Game/Test/{spec['asset']}/T_{m}", "channel": None} for m in spec["maps"]}
+                    for r, spec in cls.S["roles"].items()}
+
+    @classmethod
+    def tearDownClass(cls):
+        sys.path.remove(EDITOR)
+        for n in ("ith_common", "ith_import_megascans", "ith_scanned_masters"):
+            sys.modules.pop(n, None)
+        if cls.saved is None:
+            sys.modules.pop("unreal", None)
+        else:
+            sys.modules["unreal"] = cls.saved
+
+    def test_scripts_compile_and_marked(self):
+        for s in ("ith_import_megascans.py", "ith_scanned_masters.py"):
+            py_compile.compile(os.path.join(EDITOR, s), doraise=True, cfile=os.path.join(tempfile.gettempdir(), s + "c"))
+            with open(os.path.join(EDITOR, s), encoding="utf-8") as f:
+                self.assertIn("UNTESTED IN UE", f.read())
+
+    def test_surfaces_cover_roles_and_licences(self):
+        S = self.S
+        with open(os.path.join(WORLDART, "LICENSES.md"), encoding="utf-8") as f:
+            lic = f.read()
+        rows = [l for l in lic.splitlines() if l.startswith("| Megascans:")]
+        for slug, a in S["assets"].items():
+            with self.subTest(asset=slug):
+                self.assertTrue(any(f"Megascans: {a['name']} " in r and a["fab_uid"] in r for r in rows),
+                                f"{a['name']} ({a['fab_uid']}) has no row in LICENSES.md")
+                self.assertEqual(a["fab_url"], "https://www.fab.com/listings/" + a["fab_uid"])
+        for role, spec in S["roles"].items():
+            with self.subTest(role=role):
+                a = S["assets"][spec["asset"]]
+                self.assertEqual((spec["name"], spec["fab_uid"]), (a["name"], a["fab_uid"]))
+                self.assertTrue(spec["maps"] and set(spec["maps"]) <= set(self.IM.MAPS))
+                self.assertTrue(spec["fallback"] is None or spec["fallback"] in S["roles"])
+                if a["kind"] == "surface":
+                    self.assertGreater(spec["tile_cm"], 0)
+        for m, spec in S["masters"].items():
+            self.assertIn(m, self.SM.SCANNED_MASTERS)
+            for r in spec["required"] + spec["optional"]:
+                self.assertIn(r, S["roles"], f"{m} references unknown role {r}")
+        # every listed Megascans asset feeds some role, and the roles named in the card are there
+        self.assertEqual({r["asset"] for r in S["roles"].values()}, set(S["assets"]))
+        for r in ("wall_paint_new", "wall_paint_peel", "wood_bare", "brick_new", "brick_worn", "concrete", "roof_shingle",
+                  "metal_rust", "grime_leak_decal", "rain_streak_mask", "moss_soil", "lawn_kept", "soil", "asphalt"):
+            self.assertIn(r, S["roles"])
+
+    def test_zip_and_project_planning(self):
+        IM, S = self.IM, self.S
+        names = {"painted_wooden_facade_vdlmeh0_8k.zip": "PaintedWoodenFacade",
+                 "painted_wooden_planks_x1_4k.zip": "PaintedWoodenPlanks",
+                 "Painted-Planks-2K.zip": "PaintedPlanks",
+                 "tileable_leakage_ab_4k.zip": "TileableLeakage", "leakage_ab_4k.zip": "Leakage",
+                 "lawn_grass_q_2k.zip": "LawnGrass", "grass_lawn_q_2k.zip": "GrassLawn",
+                 "mossy_soil_4k.zip": "MossySoil", "soil_4k.zip": "Soil", "dirty_sidewalk_tiles_4k.zip": "DirtySidewalkTiles",
+                 "industrial_decal_leak_2_4k.zip": "IndustrialDecalLeak02", "unrelated_rock_4k.zip": None}
+        for n, slug in names.items():
+            self.assertEqual(IM.match_asset(n, S), slug, n)
+        members = ["vdlmeh0_8K_Albedo.jpg", "vdlmeh0_8K_Normal.jpg", "vdlmeh0_8K_NormalBump.jpg", "vdlmeh0_8K_Roughness.jpg",
+                   "vdlmeh0_8K_AO.jpg", "vdlmeh0_8K_Displacement.exr", "vdlmeh0_8K_Displacement.jpg", "vdlmeh0_8K_Cavity.jpg",
+                   "vdlmeh0_8K_Gloss.jpg", "vdlmeh0_Preview.png", "vdlmeh0.json"]
+        picked = IM.pick_members(members)
+        self.assertEqual({k: v[0] for k, v in picked.items()},
+                         {"BaseColor": "vdlmeh0_8K_Albedo.jpg", "Normal": "vdlmeh0_8K_Normal.jpg",
+                          "Roughness": "vdlmeh0_8K_Roughness.jpg", "AO": "vdlmeh0_8K_AO.jpg",
+                          "Height": "vdlmeh0_8K_Displacement.jpg", "Cavity": "vdlmeh0_8K_Cavity.jpg"})
+        for n, m in (("x_BaseColor.png", "BaseColor"), ("x_Normal.png", "Normal"), ("x_Roughness.png", "Roughness"),
+                     ("x_AO.png", "AO"), ("x_Displacement.png", "Height"), ("x_Opacity.png", "Opacity")):
+            self.assertEqual(IM.classify_map(n), [(m, None, 3)], n)
+        # texture settings: colour sRGB, normal map, masks linear + grayscale
+        self.assertEqual(IM.texture_settings("BaseColor")["srgb"], True)
+        n = IM.texture_settings("Normal")
+        self.assertEqual((n["srgb"], n["compression"], n["flip_green"]), (False, "TC_NORMALMAP", True))
+        self.assertFalse(IM.texture_settings("Normal", flip_green=False)["flip_green"])
+        for m in ("Roughness", "AO", "Height", "Cavity", "Opacity"):
+            st = IM.texture_settings(m)
+            self.assertEqual((st["srgb"], st["compression"]), (False, "TC_GRAYSCALE"), m)
+        self.assertEqual(IM.sampler_type_name("TC_NORMALMAP", False), "SAMPLERTYPE_NORMAL")
+        self.assertEqual(IM.sampler_type_name("TC_GRAYSCALE", False), "SAMPLERTYPE_LINEAR_GRAYSCALE")
+        self.assertEqual(IM.sampler_type_name("TC_MASKS", False, True), "SAMPLERTYPE_VIRTUAL_MASKS")
+        self.assertEqual(IM.sampler_type_name("TC_DEFAULT", True), "SAMPLERTYPE_COLOR")
+        # containers: the resolution nearest at/above the cap wins
+        plans = IM.plan_containers([("/d/painted_wooden_facade_v_8k.zip", members, ""),
+                                    ("/d/painted_wooden_facade_v_4k.zip", [m.replace("8K", "4K") for m in members], ""),
+                                    ("/d/painted_wooden_facade_v_1k.zip", [m.replace("8K", "1K") for m in members], ""),
+                                    ("/d/vdlmeh0.zip", ["vdlmeh0_2K_Albedo.jpg"], "Flaked Paint Wall vdlmeh0")], S, 4096)
+        self.assertEqual(plans["PaintedWoodenFacade"]["container"], "/d/painted_wooden_facade_v_4k.zip")
+        self.assertIn("FlakedPaintWall", plans)    # named only by the json inside the zip
+        # project: Fab plugin layout with packed ORDp, and our own imports winning
+        tex = ["/Game/Fab/Megascans/Surfaces/Flaked_Paint_Wall_ub3/Textures/T_ub3_4K_B",
+               "/Game/Fab/Megascans/Surfaces/Flaked_Paint_Wall_ub3/Textures/T_ub3_4K_N",
+               "/Game/Fab/Megascans/Surfaces/Flaked_Paint_Wall_ub3/Textures/T_ub3_4K_ORDp",
+               "/Game/Fab/Megascans/Surfaces/Soil/Mossy_Soil_k2/T_k2_2K_D",
+               "/Game/ItsHistory/World/Textures/Megascans/FlakedPaintWall/T_ITH_FlakedPaintWall_Normal"]
+        found = IM.plan_project(tex, S)
+        self.assertEqual(found["FlakedPaintWall"]["Height"], {"path": tex[2], "channel": "b"})
+        self.assertEqual(found["FlakedPaintWall"]["Normal"]["path"], tex[4])
+        self.assertIn("MossySoil", found)
+        self.assertNotIn("Soil", found)
+        # roles resolve with fallbacks; a master's report lists its missing required roles
+        by_asset = {"PaintedWoodenFacade": {m: {"path": "p", "channel": None} for m in ("BaseColor", "Normal", "Roughness", "Height")},
+                    "BrickWallWorn": {m: {"path": "b", "channel": None} for m in ("BaseColor", "Normal", "Roughness", "Height")}}
+        res = IM.resolve_roles(S, by_asset)
+        self.assertEqual(res["wall_paint_new"]["from"], "wall_paint_new")   # AO/Cavity optional
+        self.assertEqual(res["trim_paint"]["from"], "wall_paint_new")
+        self.assertEqual(res["brick_new"]["from"], "brick_worn")
+        self.assertNotIn("roof_shingle", res)
+        rep = IM.report(S, by_asset, res, {})
+        self.assertFalse(rep["masters"]["M_ITH_Building"]["scanned"])
+        self.assertIn("wall_paint_peel", rep["masters"]["M_ITH_Building"]["missing_required"])
+        with tempfile.TemporaryDirectory() as d:
+            import zipfile
+            with zipfile.ZipFile(os.path.join(d, "soil_q_2k.zip"), "w") as z:
+                z.writestr("q_2K_Albedo.jpg", b"x")
+            self.assertEqual([(os.path.basename(a), b) for a, b, _ in IM.scan_drop_dir(d)], [("soil_q_2k.zip", ["q_2K_Albedo.jpg"])])
+
+    def test_master_node_plans(self):
+        SM, S = self.SM, self.S
+        for name in SM.SCANNED_MASTERS:
+            with self.subTest(master=name):
+                spec = S["masters"][name]
+                plan = SM.plan_master(name, self.full, S)
+                reach = plan.reachable_params(plan.outputs)
+                for p in SM.REQUIRED_PARAMS + (SM.SCANNED_TAG,):
+                    self.assertIn(p, reach, f"{name} lost parameter {p}")
+                roles = plan.roles()
+                self.assertTrue(roles <= set(S["roles"]))
+                self.assertTrue(roles <= set(spec["required"] + spec["optional"]), roles - set(spec["required"] + spec["optional"]))
+                self.assertTrue(set(spec["required"]) <= plan.reachable_roles(plan.outputs))
+                texs = [n for n in plan.nodes if n["cls"] == "MaterialExpressionTextureSampleParameter2D"]
+                self.assertTrue(all(n["props"]["sampler_source"] == SM.SHARED_SAMPLER for n in texs))
+                self.assertLessEqual(len(texs), 64)
+                names = [n["props"]["parameter_name"] for n in texs]
+                self.assertEqual(len(names), len(set(names)), "one sampler per texture/tile")
+                self.assertTrue(set(plan.outputs) >= {"base", "rough", "normal", "ao"})
+                if name != "M_ITH_Ground":
+                    self.assertIn("mask", plan.outputs)   # break-away / roof holes stay masked
+                # only the required roles: still builds, optional ones fall back to constants
+                only = {r: self.full[r] for r in spec["required"]}
+                self.assertEqual(SM.missing_required(name, only, S), [])
+                lean = SM.plan_master(name, only, S)
+                self.assertTrue(lean.roles() <= set(spec["required"]))
+                self.assertTrue(set(SM.REQUIRED_PARAMS) <= lean.reachable_params(lean.outputs))
+                self.assertEqual(SM.missing_required(name, {}, S), spec["required"])
+                self.assertNotEqual(SM.signature(name, only, S), SM.signature(name, self.full, S))
+
+    def test_house_hook_skips_and_keeps_placeholders(self):
+        repo = os.path.abspath(os.path.join(WORLDART, "..", ".."))
+        scripts = os.path.join(repo, "Game", "Scripts")
+        sys.path.insert(0, scripts)
+        old = os.environ.get("ITH_SCANNED")
+        try:
+            sys.modules.pop("ith_world_house", None)
+            H = importlib.import_module("ith_world_house")
+            os.environ["ITH_SCANNED"] = "0"
+            self.assertEqual(H.build_scanned_masters(), set())
+            for n, spec in self.SM.SCANNED_MASTERS.items():
+                self.assertEqual(spec, H.MASTERS[n], "scanned and placeholder masters share defaults")
+            self.assertEqual(H.PLACEHOLDER_TAG, "Placeholder4")
+        finally:
+            sys.path.remove(scripts)
+            sys.modules.pop("ith_world_house", None)
+            if old is None:
+                os.environ.pop("ITH_SCANNED", None)
+            else:
+                os.environ["ITH_SCANNED"] = old
+
 if __name__ == "__main__":
     unittest.main()
