@@ -26,6 +26,7 @@ class APlayerController;
 class UEnhancedInputComponent;
 class UIhActivatableScreen;
 class UIhGameplayBridge;
+class UIhBuildBridge;
 class UIhHudViewModel;
 class UIhNotebookViewModel;
 class UIhPeopleViewModel;
@@ -393,6 +394,8 @@ private:
 
 	UPROPERTY(Transient) TObjectPtr<UIHSimSubsystem> SimSubsystem;
 	UPROPERTY(Transient) TObjectPtr<UIhGameplayBridge> GameplayBridge;
+	// Build mode (UI-13): opens the build-buy screen for UIHBuildSubsystem and feeds it.
+	UPROPERTY(Transient) TObjectPtr<UIhBuildBridge> BuildBridge;
 	// The life stage the HUD last showed, for the chapter card.
 	int32 HudStagePerson = INDEX_NONE;
 	EIHLifeStage HudStage = EIHLifeStage::Infant;

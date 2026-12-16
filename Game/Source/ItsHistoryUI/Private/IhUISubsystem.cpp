@@ -26,7 +26,9 @@
 #include "Widgets/CommonActivatableWidgetContainer.h"
 #include "IhScreens.h"
 #include "IhBuildBuyScreen.h"
+#include "IhBuildBridge.h"
 #include "IhGameplayBridge.h"
+#include "IHBuildSubsystem.h"
 #include "IhGameplayCardScreen.h"
 #include "IHGameplaySubsystem.h"
 #include "IhUIConverters.h"
@@ -312,6 +314,9 @@ void UIhUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	// The gameplay layer (stance, beats, dawn cards, mood, pacing) when it runs.
 	GameplayBridge = NewObject<UIhGameplayBridge>(this);
 	GameplayBridge->Start(this, Collection.InitializeDependency<UIHGameplaySubsystem>());
+	// The Build studio's build mode: OnBuildModeChanged opens the build-buy screen.
+	BuildBridge = NewObject<UIhBuildBridge>(this);
+	BuildBridge->Start(this, Collection.InitializeDependency<UIHBuildSubsystem>());
 	if (SimSubsystem && SimSubsystem->HasRun())
 	{
 		BeginLife();
@@ -327,6 +332,11 @@ void UIhUISubsystem::Deinitialize()
 	{
 		GameplayBridge->Stop();
 		GameplayBridge = nullptr;
+	}
+	if (BuildBridge)
+	{
+		BuildBridge->Stop();
+		BuildBridge = nullptr;
 	}
 	UnbindSimDelegates();
 	if (PrimaryLayout)
@@ -2827,7 +2837,12 @@ UIhActivatableScreen* UIhUISubsystem::StageScreen(EIhScreen Screen)
 		// Until the sim stores plans (BLD-05): the town's house with a past
 		// life's pieces, a hovered pool and a selected signed step.
 		UIhBuildBuyScreen* S = Cast<UIhBuildBuyScreen>(OpenScreen(EIhScreen::BuildBuy));
-		if (S && !S->HasBuildContext())
+		if (S && BuildBridge && BuildBridge->IsInBuildMode())
+		{
+			// Build mode is on (UI-13): the live plan, not the preview.
+			BuildBridge->AdoptScreen(S);
+		}
+		else if (S && !S->HasBuildContext())
 		{
 			S->StagePreview();
 		}

@@ -39,7 +39,7 @@ public class ItsHistoryUI : ModuleRules
 	// free functions (LifeLength: ih::realSecondsPerSimDay). Checked with nm on
 	// the standalone build. Always compiled.
 	static readonly string[] SimFreeLibSources = {
-		"AchievementCatalog", "BuildPanels", "ContentSafety", "GameplayCards", "LifeLength", "Settings", "Theme"
+		"AchievementCatalog", "BuildPanels", "ContentSafety", "GameplayCards", "HouseKit", "LifeLength", "Settings", "Theme"
 	};
 
 	const bool bUseRawSim = false;
@@ -76,11 +76,12 @@ public class ItsHistoryUI : ModuleRules
 		PrivateIncludePaths.Add(Path.Combine(RepoRoot, "Libs"));
 		bool bCompileBuildLib = ShouldCompileBuildLib(Target, RepoRoot);
 		PublicDefinitions.Add("IH_UI_COMPILE_BUILD_LIB=" + (bCompileBuildLib ? "1" : "0"));
-		if (!bCompileBuildLib)
-		{
-			// Monolithic, and ItsHistoryBuild compiles Libs/Build: link to its copy.
-			PrivateDependencyModuleNames.Add("ItsHistoryBuild");
-		}
+		// UIHBuildSubsystem (Build studio): build mode opens the build-buy screen
+		// and prices house kits (UI-13, Private/IhBuildBridge). When this module
+		// compiles its own Libs/Build copy (modular builds) the two copies are
+		// separate DLL-private symbols; GetBuildContext fills our ihb::Plan from
+		// the same headers. Monolithic: only ItsHistoryBuild's copy is compiled.
+		PrivateDependencyModuleNames.Add("ItsHistoryBuild");
 		WriteMissingBuildLibWrappers(BuildLibDir);
 
 		bool bRaw = bUseRawSim || System.Environment.GetEnvironmentVariable("IH_UI_USE_RAW_SIM") == "1";

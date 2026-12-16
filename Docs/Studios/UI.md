@@ -724,3 +724,42 @@ The clock: Gameplay's director pauses for its own moments (`BeginMoment`). For t
 
 Console: `ih.ui.open card` stages a stance card.
 
+## 16. Live build mode and "Build a house" (UI-13)
+
+`Private/IhBuildBridge` (owned by `UIhUISubsystem`) binds only the Build
+studio's `UIHBuildSubsystem`, as Docs/Studios/build.md "How UI binds" asks:
+
+| Build | UI |
+|---|---|
+| `OnBuildModeChanged(Id)` | opens `WBP_BuildBuy`; `-1` closes it |
+| `OnPlanChanged(Id)` (the building in build mode) | `GetBuildContext` -> `SetBuildKnowledge(soul)` + `SetBuildContext` |
+| `OnBuildCursorChanged(Action, Verdict)` | `SetHoveredDemolish(PieceUid)` when `bDemolish`; empty `Piece` -> `ClearHovered`; else `SetHoveredPlacement(Piece, X, Y, Floor, Rot)` with Rot = side (N/E/S/W 0..3) for edge pieces, else `Rotation` |
+| `SetToolFromUI(PieceId)` | the screen's `OnPieceChosen` |
+| `EndBuildMode()` | the player closes the screen (Esc, Close) |
+| `CheckHouseKit` / `BuildHouseKit` | the house card, below |
+
+`ih.ui.open buildbuy` while build mode is on shows the live plan; otherwise
+it still stages the preview.
+
+**Build a house.** On an empty lot (`ih::ui::isEmptyLot`: no standing ground
+or upper room; remnants don't count) a card at top centre offers a starter
+house. It has rooms (1..8) and storeys (1..3, the lot's rules may build
+fewer) steppers, the price and days, the permit, and one button. Words come
+from `Libs/UI` `HouseKit` (tests `ui_housekit_*`).
+
+| Build's verdict | Button | Note |
+|---|---|---|
+| Ok | "Build it" (`BuildHouseKit`) | |
+| NeedsPermit, not filed | "File the permit ($15)" (`BuildHouseKit` pays the fee and files) | amber: one permit covers the whole house |
+| NeedsPermit, pending | "Waiting for the permit", dimmed | |
+| anything else | dimmed | red reason ("You can't afford this house yet.", "A house won't fit on this lot.") |
+
+The screen knows nothing about Build's types: the bridge binds
+`UIhBuildBuyScreen::HouseKitHandler` and copies `FIHBuildVerdict` into
+`FIhHouseKitQuote`. Optional bindings: `HouseKitCard`,
+`HouseKitRoomsText`, `HouseKitStoreysText`, `HouseKitPriceText`,
+`HouseKitPermitText`, `HouseKitReasonText`, `HouseKitButton`; Blueprint
+event `OnHouseKitUpdated`. Not yet: buying the lot (`BuyLot`) and moving in
+(`MoveIn`), and naming builders the character knows (`SetBuildKnowledge`
+gets the soul only).
+

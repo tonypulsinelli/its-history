@@ -155,6 +155,29 @@ struct ITSHISTORYUI_API FIhInspectPieceVM
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnBuildPieceChosen, const FString&, PieceId);
 
+// A starter house's price on an empty lot (UI-13): the Build studio's
+// FIHBuildVerdict from CheckHouseKit / BuildHouseKit, field for field, so no
+// Build type appears in the UI's public headers.
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhHouseKitQuote
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadWrite, Category = "It's History") bool bKnown = false; // false: no price (not in build mode)
+	UPROPERTY(BlueprintReadWrite, Category = "It's History") bool bOk = false;
+	UPROPERTY(BlueprintReadWrite, Category = "It's History") FName Refusal;       // ihb::refusalName, "NoRoom", "NotInBuildMode"
+	UPROPERTY(BlueprintReadWrite, Category = "It's History") FString Reason;      // Build's plain-English fallback
+	UPROPERTY(BlueprintReadWrite, Category = "It's History") float Cost = 0.f;
+	UPROPERTY(BlueprintReadWrite, Category = "It's History") int32 BuildDays = 0;
+	UPROPERTY(BlueprintReadWrite, Category = "It's History") bool bNeedsPermit = false;
+	UPROPERTY(BlueprintReadWrite, Category = "It's History") int32 PermitFee = 0;
+	UPROPERTY(BlueprintReadWrite, Category = "It's History") int32 PermitDays = 0;
+	UPROPERTY(BlueprintReadWrite, Category = "It's History") bool bPermitPending = false;
+};
+
+// Prices (bBuild false) or builds (true) a starter house of Rooms x Storeys.
+DECLARE_DELEGATE_RetVal_ThreeParams(FIhHouseKitQuote, FIhHouseKitHandler, int32 /*Rooms*/, int32 /*Storeys*/, bool /*bBuild*/);
+
 // Pooled rows of the code layout (not UHT types).
 struct FIhBuyCardRow
 {
@@ -255,6 +278,13 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "It's History|Build")
 	FIhOnBuildPieceChosen OnPieceChosen;
 
+	// "Build a house" on an empty lot (UI-13). Bound by the UI's build bridge
+	// while the Build studio is in build mode; the house card shows only when
+	// this is bound, the plan has no house (ih::ui::isEmptyLot) and data loaded.
+	FIhHouseKitHandler HouseKitHandler;
+	// Re-prices the house card (call after binding or unbinding the handler).
+	void RefreshHouseKit();
+
 protected:
 	virtual void NativeOnInitialized() override;
 	virtual void NativeOnActivated() override;
@@ -293,6 +323,17 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> EchoPanel;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> EchoText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> CloseButton;
+	// The house card (UI-13), top centre, only on an empty lot in build mode.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> HouseKitCard;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> HouseKitRoomsText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> HouseKitStoreysText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> HouseKitPriceText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> HouseKitPermitText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> HouseKitReasonText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> HouseKitButton;
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "It's History|Build")
+	void OnHouseKitUpdated(bool bShown, int32 Rooms, int32 Storeys, const FIhHouseKitQuote& Quote);
 
 	// Placement tag offset from the cursor (slate units).
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "It's History|Build") FVector2D TagCursorOffset = FVector2D(28.f, 20.f);
@@ -308,6 +349,15 @@ private:
 	void PlaceTag(const FGeometry& MyGeometry);
 	void ShowEntryDetail(int32 EntryIndex);
 	void HandleCardClicked(int32 RowIndex);
+	void StepKitRooms(int32 Delta);
+	void StepKitStoreys(int32 Delta);
+	void HandleBuildHouse();
+
+	int32 KitRooms = 3;
+	int32 KitStoreys = 1;
+	FIhHouseKitQuote ShownKitQuote;
+	int32 KitAction = 0; // ih::ui::HouseKitAction
+	TWeakObjectPtr<UTextBlock> KitWarnText; // the permit note (amber); HouseKitReasonText is the hard no (red)
 
 	FIhBuildBuyState* State = nullptr;
 
