@@ -211,12 +211,12 @@ still meets up to 160 work days in a life, so keep growing decks toward about 20
 
 ## Decided
 
+- **"Came Up Laughing" (Marrow's Bet) stays** (Tony, decision card, 2026-12-16): dying at the Falls on a witnessed dare fixes the gap at 26 years. A dare is risk, never suicide; going over alone on purpose is not a dare.
 
 - **Signs are all or nothing** (Tony, 2026-12-16): meet every Sign in the Almanac to choose your next birth; fewer gives a random birth.
 
 ## Decisions waiting on Tony or Apoth
 
-- **"Came Up Laughing" (Marrow's Bet loop).** Dying at the Falls on a witnessed dare fixes the gap at 26 years. It rewards a deliberate fatal stunt, which sits close to the rule that suicide never pays off. Recommendation: keep it, because the sim already treats a dare as risk rather than suicide, but Tony or Apoth should say yes.
 
 - **A bar as a workplace.** The sim swapped its Tavern for a Diner (Lucky's).
   The Undertow is still in town as a landmark; whether bartending is a job is
