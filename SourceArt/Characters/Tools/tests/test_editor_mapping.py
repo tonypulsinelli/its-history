@@ -339,6 +339,21 @@ class FaceBank(unittest.TestCase):
         self.assertAlmostEqual(sum(p["weight"] for p in alt["presets"]), 1.0, places=3)
         self.assertEqual(M.pick_presets(f["ranked"], self.bank["blend"], root, set()), {"base": None, "presets": []})
 
+    def test_patch_layout(self):
+        # Two patches: [P, pose x8, n, coeffs...] as in UE 5.8.4 (22 patches, 1397 values).
+        def vec(pose, c1, c2):
+            return [2.0] + pose + [2.0] + c1 + pose + [1.0] + c2
+        pose = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 155.0, 3.9]
+        cur = vec(pose, [0.0, 0.0], [0.0])
+        self.assertEqual(M.patch_layout(cur), [0, 9, 20])
+        self.assertIsNone(M.patch_layout(cur + [0.0]))
+        a = vec([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 154.0, 3.5], [2.0, -1.0], [4.0])
+        out, used = M.blend_coefficients(cur, [("A", 1.0, a)])
+        self.assertEqual(out, a)
+        self.assertEqual(used, [["A", 1.0]])
+        bad = [2.0] + pose + [1.0] + [0.0, 0.0] + pose + [2.0] + [0.0]   # other patch sizes
+        self.assertEqual(M.blend_coefficients(cur, [("B", 1.0, bad)]), (None, []))
+
     def test_original_cast_kept(self):
         first = self.cast[:14]
         self.assertEqual([(e["name"], e["age"]) for e in first[:7]],

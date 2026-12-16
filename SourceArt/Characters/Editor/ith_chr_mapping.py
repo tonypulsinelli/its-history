@@ -317,14 +317,39 @@ def landmark_deltas(current, presets, strength=1.0):
 HEADER = 10   # Epic's example reads the first patch size at index 9
 
 
+def patch_layout(vec):
+    """Structure indices of a UE 5.8.4 face model coefficient vector, as read
+    from the 29 presets on the PC (16 Dec 2026): index 0 = number of patches P,
+    then per patch 8 pose values, the patch's coefficient count n, and n
+    coefficients (P = 22, 1397 values). Returns [0, size index per patch], or
+    None if the vector doesn't follow that layout exactly."""
+    n = len(vec)
+    if n == 0:
+        return None
+    p = vec[0]
+    if p <= 0 or not float(p).is_integer():
+        return None
+    i, idx = 1, [0]
+    for _ in range(int(p)):
+        s = i + 8
+        if s >= n:
+            return None
+        size = vec[s]
+        if size < 0 or not float(size).is_integer():
+            return None
+        idx.append(s)
+        i = s + 1 + int(size)
+    return idx if i == n else None
+
+
 def coefficient_structure(vec):
-    """Indices of a face coefficient vector that hold structure, not shape:
-    index 9, the first patch's size (per Epic's example), and, if the sizes
-    chain (size n at i, its n values, next size at i+1+n), every following
-    patch size. Stops where the chain stops making sense. Entries 0..8 are
-    not treated as structure: with them required equal, no preset matched a
-    new character on the PC (16 Dec). The cast run writes face_coeffs.json
-    with the real vectors so this can be checked."""
+    """Indices of a face coefficient vector that hold structure, not shape.
+    The patch layout (patch_layout) when the vector follows it; otherwise
+    index 9 and the chain of sizes after it (Epic's example reads the first
+    patch size at index 9)."""
+    lay = patch_layout(vec)
+    if lay is not None:
+        return lay
     n = len(vec)
     idx = [HEADER - 1] if n >= HEADER else []
     i = HEADER - 1
