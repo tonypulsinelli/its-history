@@ -56,6 +56,7 @@ struct Person {
   PersonId id = kNone;
   std::string firstName;
   std::string lastName;
+  std::string middleName; // The Same Name: a past self's name that is the other sex's
   Sex sex = Sex::Female;
   Day birthDay = 0;
   Day deathDay = kNone;
@@ -125,7 +126,7 @@ struct Person {
   bool alive() const { return deathDay == kNone && !emigrated; }
   bool present() const { return alive(); }
   double ageYears(Day today) const { return daysToYears(today - birthDay); }
-  std::string fullName() const { return firstName + " " + lastName; }
+  std::string fullName() const { return firstName + (middleName.empty() ? "" : " " + middleName) + " " + lastName; }
 };
 
 // Directed opinion of `from` about `to`. Relationships are two-sided.
@@ -263,6 +264,7 @@ struct Soul {
   bool lastBirthChosen = false;     // the current life was picked by the player
   int loopStreak = 0;               // consecutive lives entered through own_father/own_mother
   std::vector<std::string> loopsFired; // distinct causal loops fired this run (sorted)
+  std::vector<PersonId> pastEnemies;   // sworn enemies of past selves, at each death (sorted)
   std::vector<uint64_t> lifeFriendPairs, lifeFeudPairs; // pairs already counted this life (sorted)
   bool hasAchievement(const std::string& name) const;
 };
