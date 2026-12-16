@@ -376,7 +376,28 @@ std::vector<ProofShot> weatherShots(const Config& c, uint64_t seed, int64_t day)
   return out;
 }
 
-LightState evaluate(const Config& c, const Input& in) {
+// Inputs outside sane ranges (QA fuzz): a NaN/inf/astronomical clock becomes dawn,
+// a huge clock is wrapped first (keeps sun vectors unit length), days stay clear of int64 overflow.
+Input sanitize(const Config& c, const Input& raw) {
+  Input in = raw;
+  const double x = in.clockHour;
+  const bool finite = x == x && x < 1e15 && x > -1e15;
+  in.clockHour = finite ? wrap24(x) : wrap24(c.dawnClockHour == c.dawnClockHour ? c.dawnClockHour : 0.0);
+  const int64_t kDayLimit = int64_t(1) << 62;
+  if (in.playedDay > kDayLimit) in.playedDay = kDayLimit;
+  if (in.playedDay < -kDayLimit) in.playedDay = -kDayLimit;
+  return in;
+}
+
+// Shortest-way blend between two compass angles (degrees).
+double lerpAngle(double a, double b, double t) {
+  double d = wrap360(b - a);
+  if (d > 180.0) d -= 360.0;
+  return wrap360(a + d * t);
+}
+
+LightState evaluate(const Config& c, const Input& rawIn) {
+  const Input in = sanitize(c, rawIn);
   LightState o;
   o.playedDay = in.playedDay;
   const double h = wrap24(in.clockHour - c.dawnClockHour);
@@ -441,14 +462,21 @@ LightState evaluate(const Config& c, const Input& in) {
   o.windowLights = winDark > winCloud ? winDark : winCloud;
 
   // Weather for VFX / Audio / NPC life.
-  o.rain = clamp01(w.rain * (0.7 + 0.3 * noise(in.worldSeed, in.playedDay, 11, h, 0.5)));
-  o.snow = clamp01(w.snow * (0.7 + 0.3 * noise(in.worldSeed, in.playedDay, 12, h, 0.5)));
+  // Noise blends into tomorrow's with the night blend, so nothing jumps at dawn.
+  auto blendedNoise = [&](uint64_t salt, double period) {
+    const double today = noise(in.worldSeed, in.playedDay, salt, h, period);
+    return t > 0.0 ? lerp(today, noise(in.worldSeed, in.playedDay + 1, salt, h - 24.0, period), t) : today;
+  };
+  const double rainNoise = blendedNoise(11, 0.5);
+  const double snowNoise = blendedNoise(12, 0.5);
+  o.rain = clamp01(w.rain * (0.7 + 0.3 * rainNoise));
+  o.snow = clamp01(w.snow * (0.7 + 0.3 * snowNoise));
   o.fog = clamp01(w.fog);
-  const double gust = noise(in.worldSeed, in.playedDay, 13, h, 0.35);
+  const double gust = blendedNoise(13, 0.35);
   o.wind = clamp01(w.wind * (0.75 + 0.5 * gust));
   if (today.blizzard && t <= 0.0) o.wind = clamp01(c.blizzardWind + c.blizzardGust * (gust - 0.5));
   if (today.flood && !today.blizzard && o.rain < c.floodRain) o.rain = c.floodRain;
-  o.windDirDeg = wrap360(today.windDirDeg + 20.0 * (gust - 0.5));
+  o.windDirDeg = wrap360(lerpAngle(today.windDirDeg, tomorrow.windDirDeg, t) + 20.0 * (gust - 0.5));
   o.lightning = clamp01(w.lightning);
 
   // Surfaces.

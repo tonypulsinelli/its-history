@@ -175,6 +175,9 @@ void readNum(const json::Value* o, const char* k, double& v) {
 void readInt(const json::Value* o, const char* k, int& v) {
   double d = v;
   readNum(o, k, d);
+  if (!(d == d)) return;           // NaN: keep the default
+  if (d > 1e9) d = 1e9;            // keep the int cast defined
+  if (d < -1e9) d = -1e9;
   v = int(d);
 }
 bool readColor(const json::Value* o, const char* k, Rgb& v, std::string& err) {
@@ -278,7 +281,24 @@ std::string dumpConfig(const Config& c) {
   return s;
 }
 
-bool loadConfig(const std::string& text, Config& c, std::string& err) {
+namespace {
+bool loadConfigInto(const std::string& text, Config& c, std::string& err);
+}
+
+// Reads into a copy (short tables filled from the defaults) and only commits on success.
+bool loadConfig(const std::string& text, Config& out, std::string& err) {
+  Config c = out;
+  const Config d = defaultConfig();
+  if (c.sunKeys.empty()) c.sunKeys = d.sunKeys;
+  if (c.seasons.size() < d.seasons.size()) c.seasons = d.seasons;
+  if (c.weather.size() < d.weather.size()) c.weather = d.weather;
+  if (!loadConfigInto(text, c, err)) return false;
+  out = c;
+  return true;
+}
+
+namespace {
+bool loadConfigInto(const std::string& text, Config& c, std::string& err) {
   json::Value root;
   if (!json::parse(text, root, err)) return false;
   if (root.type != json::Value::Type::Object) {
@@ -381,6 +401,10 @@ bool loadConfig(const std::string& text, Config& c, std::string& err) {
     }
     for (size_t i = 0; i < weather->items.size(); ++i) {
       const json::Value& v = weather->items[i];
+      if (v.type != json::Value::Type::Object) {
+        err = "lighting.json: each weather entry must be an object";
+        return false;
+      }
       WeatherParams& w = c.weather[i];
       readStr(&v, "id", w.id);
       Weather check;
@@ -415,5 +439,6 @@ bool loadConfig(const std::string& text, Config& c, std::string& err) {
   }
   return true;
 }
+} // namespace
 
 } // namespace ihl
