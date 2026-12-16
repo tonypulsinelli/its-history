@@ -480,6 +480,8 @@ void deliverDeadLetters(World& w) {
     if (w.today < r.deliverOn || r.addressedSoul == kNone) continue;
     const PersonId cur = w.soul(r.addressedSoul).current;
     if (cur == kNone || cur == r.author || !w.person(cur).alive()) continue;
+    // It waits until the new self can read it (and can meet the moment that comes with it).
+    if (w.person(cur).ageYears(w.today) < w.cfg.population.schoolStartAge) continue;
     r.delivered = true;
     for (FactId f : r.facts) w.learn(cur, f, KnowledgeSource::Read);
     grant(w, r.addressedSoul, "Dead Letter");

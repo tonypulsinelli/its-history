@@ -1584,7 +1584,8 @@ bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfi
           d.live = false;
         } else {
           d.when.push_back(ec);
-          if (c.str.find("record.") != std::string::npos) d.needsRecord = true;
+          // Reads the record in hand: only answerable at a hook that carries one.
+          if (ec.lhs.compare(0, 7, "record.") == 0 || ec.lhs == "recordToMe" || ec.lhs == "recordDue") d.needsRecord = true;
         }
       }
     if (const JVal* cast = trig ? trig->get("cast") : nullptr) {

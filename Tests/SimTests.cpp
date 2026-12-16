@@ -372,7 +372,10 @@ TEST_CASE(dead_letter_reaches_the_next_self) {
   f.sim.player().die("Accident", false);
   CHECK(f.sim.resolveAfterlife());
   f.sim.step();
+  CHECK(!f.w().record(letter).delivered); // a newborn can't read it: it waits until school age
+  for (int i = 0; i < 6 * 52 && !f.w().record(letter).delivered; ++i) f.sim.step();
   CHECK(f.w().record(letter).delivered);
+  CHECK(f.me().ageYears(f.w().today) >= f.w().cfg.population.schoolStartAge);
   CHECK(f.sim.player().canDiscuss(f1));
   CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("Dead Letter"));
 }
