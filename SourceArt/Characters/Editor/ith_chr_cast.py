@@ -177,7 +177,10 @@ def _open_preset(sub, preset, scratch):
             C.warn("could not copy preset %s to %s" % (package, dest))
             return None
         lib.set_metadata_tag(dup, TAG_KEY, "facebank")  # never saved; deleted after reading
-    return dup if sub.try_add_object_to_edit(dup) else None
+    if sub.try_add_object_to_edit(dup):
+        return dup
+    _drop_copy(dup, scratch)
+    return None
 
 
 def _drop_copy(obj, scratch):
@@ -265,12 +268,16 @@ def apply_face(sub, character, face, scratch, applied):
     if cur:
         blended, used = M.blend_coefficients(cur, [(n, w, d["coeffs"]) for n, w, d in presets], k)
         if blended is not None:
-            sub.set_face_model_coefficients(character=character, coefficients=blended)
-            sub.commit_face_state(character=character)
-            applied["face"] = used
-            applied["faceMethod"] = "coefficients"
-            return
-        C.warn("face bank: no preset coefficients matched %d values; trying landmarks" % len(cur))
+            try:
+                sub.set_face_model_coefficients(character=character, coefficients=blended)
+                sub.commit_face_state(character=character)
+                applied["face"] = used
+                applied["faceMethod"] = "coefficients"
+                return
+            except Exception as exc:  # noqa: BLE001
+                C.warn("face coefficients refused (%s); trying landmarks" % exc)
+        else:
+            C.warn("face bank: no preset coefficients matched %d values; trying landmarks" % len(cur))
     lm_cur = [_xyz(v) for v in sub.get_face_landmarks(character=character)]
     if not lm_cur:
         raise RuntimeError("no face landmarks")

@@ -222,7 +222,8 @@ nothing copied into the repo). Each person's face is a blend of three of them:
 - `ith_chr_cast` reads every preset once per run (the plugin asset, or an unsaved copy in
   `/Game/ItsHistory/Characters/MetaHumans/FaceBank` that is deleted after reading, so no copy
   of the presets lands in the repo). It blends the presets' **face model coefficients** (a
-  fixed-size vector, 1397 values in 5.8.4; shared header values are kept exactly), sets them
+  fixed-size vector, 1397 values in 5.8.4; the header and patch sizes must match and are kept
+  exactly, so a preset with another structure is skipped), sets them
   on the new character and calls `commit_face_state`. Landmarks are only a fallback: the
   first PC run (16 Dec) showed 5.8.4's presets carry 79 to 94 landmarks, so most can't be
   blended that way.

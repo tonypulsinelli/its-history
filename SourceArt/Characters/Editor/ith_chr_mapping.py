@@ -301,26 +301,55 @@ def landmark_deltas(current, presets, strength=1.0):
     return deltas, used
 
 
+HEADER = 10   # Epic's example reads a patch size at index 9: entries 0..9 are structure
+
+
+def coefficient_structure(vec):
+    """Indices of a face coefficient vector that hold structure, not shape:
+    the header (0..9; index 9 is the first patch's size, per Epic's example)
+    and, if the sizes chain (size n at i, its n values, next size at i+1+n),
+    every following patch size. Stops where the chain stops making sense."""
+    n = len(vec)
+    idx = list(range(min(HEADER, n)))
+    i = HEADER - 1
+    while 0 <= i < n:
+        size = vec[i]
+        if size < 0 or not float(size).is_integer():
+            break
+        nxt = i + 1 + int(size)
+        if nxt >= n or nxt == i:
+            break
+        idx.append(nxt)
+        i = nxt
+    return idx
+
+
 def blend_coefficients(current, presets, strength=1.0):
     """Weighted blend of face model coefficient vectors [(name, weight, [float])].
-    Vectors of another length are skipped. Where every vector used (and the
-    current one) holds the same value, such as the patch sizes in the header,
-    that value is kept exactly. Result = current + strength * (blend - current).
+
+    A preset is used only if it has the current vector's length and the same
+    values at every structure index (coefficient_structure: header and patch
+    sizes); those are copied from the current face exactly. Where all used
+    presets hold the same value, it is taken exactly (no rounding drift).
+    Elsewhere: current + strength * (weighted blend - current).
     Returns (vector, [[name, weight] used]) or (None, [])."""
     n = len(current)
-    use = [(name, w, v) for name, w, v in presets if v and len(v) == n and w > 0.0]
+    struct = coefficient_structure(current)
+    use = [(name, w, v) for name, w, v in presets
+           if v and len(v) == n and w > 0.0 and all(v[i] == current[i] for i in struct)]
     if not use or n == 0:
         return None, []
+    fixed = set(struct)
     total = sum(w for _, w, _ in use)
     k = float(strength)
     out = []
     for i in range(n):
-        vals = [v[i] for _, _, v in use]
-        if all(x == current[i] for x in vals):
+        if i in fixed:
             out.append(current[i])
             continue
-        b = sum(w * v[i] for _, w, v in use) / total
-        out.append(current[i] + k * (b - current[i]))
+        vals = [v[i] for _, _, v in use]
+        b = vals[0] if all(x == vals[0] for x in vals) else sum(w * v[i] for _, w, v in use) / total
+        out.append(b if k == 1.0 else current[i] + k * (b - current[i]))
     return out, [[name, w] for name, w, _ in use]
 
 
