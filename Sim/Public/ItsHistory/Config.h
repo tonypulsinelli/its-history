@@ -195,6 +195,8 @@ struct KnowledgeConfig {
   int maxMemoriesPerPerson = 40;
   double recordLegibleBelowCondition = 25.0;
   double slipWitnessSuspicion = 0.15;
+  int slipMaxWitnessesCounted = 2;    // suspicion from one slip counts at most this many witnesses
+  int deadLetterMaxYears = 1000;      // dead letters can be addressed this far past the founding
   // Hearing that someone sabotaged a couple (or insulted someone) sours you on them.
   double scandalOpinionHit = 0.12;
   double insultOpinionHit = 0.03;
