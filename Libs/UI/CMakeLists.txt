@@ -67,6 +67,7 @@ add_executable(its_history_ui_tests
   "${CMAKE_CURRENT_SOURCE_DIR}/Tests/UICoreTests.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Tests/BuildPanelTests.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Tests/GameplayCardTests.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/Tests/DayPlanTests.cpp"
   "${IH_REPO_ROOT}/Runner/Policies.cpp")
 target_link_libraries(its_history_ui_tests PRIVATE ItsHistoryUILib)
 target_include_directories(its_history_ui_tests PRIVATE "${IH_REPO_ROOT}/Tests" "${IH_REPO_ROOT}/Runner"

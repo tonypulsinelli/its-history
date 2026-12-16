@@ -1,0 +1,103 @@
+# Pipeline and performance tools
+
+*It's History* — a game by **Apoth/TP**. Owner: Pipeline studio (cards `PIP-`).
+Packaged builds, asset and licence checks, shot diffs and PC runner improvements, so the
+studios wait less for Tony's PC. Shares perf budgets with QA (`Tools/QA/Unreal/budgets.json`, QA-12).
+No paid services and no GitHub-hosted runners: everything here runs in a thread's container
+(through `.github/local-ci.sh`) or on Tony's PC runner (through Slice's queue).
+
+## What's here
+
+| Path | What it is | Runs where |
+|---|---|---|
+| `validate_assets.py` | Asset and licence validator over the git index (below) | containers, `local-ci.sh` |
+| `tests/` | Its unit tests, each on a throwaway git repo | `local-ci.sh` |
+| `shotdiff.py` | Shot diff (PIP-02): compares two folders of runner screenshots view by view (below) | PC (Unreal's Python) or containers |
+| `Runner/package.bat`, `Runner/package.ps1` | Runner step `package`: editor build, `BuildCookRun` Win64, then a smoke run of the packaged game | Tony's PC (`tools\`) |
+| `Runner/ih_loop.ps1` | Runner loop v2 (PIP-03): the v1 request file plus a priority job queue, per-step time caps, an editor-open guard and `runner-status.json` (below) | Tony's PC (`tools\`), tested under pwsh |
+| `Runner/package_report.py` | Summarises a packaged build: exit, minutes, sizes, warnings by category, smoke result, growth vs last run | PC (Unreal's bundled Python) or anywhere on a copied log |
+
+## Asset and licence validator
+
+```sh
+python3 Tools/Pipeline/validate_assets.py              # exit 1 on any error; prints ASSET CHECK PASSED/FAILED
+python3 Tools/Pipeline/validate_assets.py --json a.json
+```
+
+| Check | Fails when |
+|---|---|
+| `LIC-BANNED` | A licence in use in any `SourceArt/<Studio>/LICENSES.md` table is GPL/AGPL/LGPL, NC, SA, ND, or personal/editorial use only. Tables under a "Rejected"/"Not allowed" heading, and rows that say "Not allowed", are skipped: they are our lists of what we refuse. |
+| `LIC-MISSING` | An art, audio, font or mesh file in `SourceArt/<Studio>/` or `Game/Content/ItsHistory/<Studio>/` is not named in that studio's `LICENSES.md`: by file name, by stem, or by its folder written as `Folder/` (use that for files our own tools generate). `.uasset`/`.umap` are exempt: log the source asset instead. |
+| `LFS-NOT-POINTER` | A type `.gitattributes` sends to Git LFS was committed raw (`git lfs install` was skipped). |
+| `BLOB-TOO-BIG` | Any other blob is over 5 MB. |
+| `LFS-QUOTA` | LFS content passes 80% (warning) or 100% (error) of GitHub's free 1 GiB. The budget is $0, so going over blocks pushes. |
+| `JUNK` | Unreal/IDE output (`Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`, `.vs/`), Python caches (`__pycache__/`, `.pyc`) or `.exe/.dll/.pdb/.lib/.so/.dylib` is committed. |
+| `UE-PATH` | A `.uasset`/`.umap` sits outside `Game/Content/ItsHistory/<Studio>/`, or a map is outside Slice's `Core/`/`Slice/` or a studio's `Levels/` (maps belong to Slice). |
+| `DATA-PARSE` | JSON under `Data/` or `Config/` doesn't parse (whole-line `//` comments are allowed, as the sim allows them), or a `Data/` CSV row has a different column count from its header (`#` lines are comments). |
+| `CREDIT` | `README.md` lacks the creator credit "Apoth/TP". |
+
+It reads only the git index, so check what you are about to commit: `git add` first.
+
+## Shot diff
+
+```sh
+python3 Tools/Pipeline/shotdiff.py BASELINE_DIR NEW_DIR --out diff/   # exit 0 match, 2 differ, 1 bad input
+```
+
+Per view (PNG name) it averages 8x8 blocks and counts the blocks whose colour moved more than 12
+(0-255). Over 2% of blocks moved marks the view CHANGED. That passes TAA and particle noise, and
+catches a moved camera, a missing house, a black frame or a lighting break. It also reports views
+that are MISSING, NEW or a different SIZE, plus brightness before and after. `--out` writes
+`report.md`, `report.json` and `<view>.diff.png` heat maps (red = changed blocks). Tune with
+`--threshold` and `--block-delta`. It's pure Python, about 3 s per 1080p shot.
+
+Use it to compare a slice build's `shots\` with the last good set, `shots-packaged\` with
+`shots\` (does the packaged game look like the editor build?), or the same views before and
+after a lighting or art PR.
+
+## Packaged build (runner step `package`)
+
+Install: Slice copies `Runner/package.bat`, `Runner/package.ps1`, `Runner/package_report.py` and
+`shotdiff.py` into the runner's `tools\` folder (`Claude outputs\ItsHistory\tools\`). Then queue `package` like any step.
+
+1. `build.bat` (sync + editor compile). Stops here if that fails.
+2. `RunUAT BuildCookRun -platform=Win64 -clientconfig=Development -build -cook -stage -pak -iostore -compressed -archive`
+   into `packaged\` (the last package moves to `packaged-prev\`; older ones are deleted). Killed after 4 h.
+3. Smoke: the packaged game runs the slice's `-ihshots` tour into `shots-packaged\` and quits. Killed after 10 min.
+4. `package_report.py` writes `logs\package-summary.json`, appends `logs\package-history.csv`
+   and puts the summary under the `exit=N` line of `logs\package.result.txt`.
+5. If `shotdiff.py` is installed, it compares `shots-packaged\` with the editor build's `shots\`
+   into `logs\shotdiff-packaged\` and `logs\shotdiff-packaged.txt`. This is information only and doesn't change the exit.
+
+`logs\package.txt` containing `shipping` makes a Shipping package instead (no logs in the smoke run).
+Nightly means: Slice queues `package` once a day in the QA nightly slot (queue order 5 in
+`Docs/STUDIOS.md`), while Tony is away from the PC. Nothing is scheduled on the PC itself.
+
+## Runner loop v2 and the job queue (PIP-03)
+
+`Runner/ih_loop.ps1` is a drop-in replacement for the runner's `tools\ih_loop.ps1`. Slice installs it
+after a dry run. Everything v1 does stays the same: `logs\build-request.txt` takes one step name
+(and `stop_loop`), `runner.txt` keeps its `run X` / `done X exit=N` lines, and each step still writes
+its own `logs\<step>.result.txt`. What v2 adds:
+
+- **Job queue:** `logs\queue\<prio>-<yyyyMMddHHmmss>-<studio>-<slug>.txt` holds 1 to 12 plain step names, one per
+  line (`#` lines are comments). Steps run in order, and the job stops at the first failing step. Prio 1 to 5 follows the
+  STUDIOS.md queue order. Lowest prio runs first, then the oldest, and the request file always goes first.
+  Step inputs stay in their own files (`script.txt`, `views.txt` and so on). Finished jobs move to `queue\done\`
+  with their results added. Bad names or steps move to `queue\rejected\`. Only Slice, or jobs Slice approves,
+  write to the queue.
+- **Failure:** a step fails if its process exits non-zero or if the first line of the result file it wrote
+  this run is `exit=N` with N not 0.
+- **Editor guard:** a `build*` step fails at once with `exit=90 editor open` when an `UnrealEditor.exe`
+  has `ItsHistory.uproject` on its command line. It doesn't wait.
+- **Time caps:** `tools\caps.txt` takes lines of `step=minutes` (the default is 180). A step over its cap has its
+  process tree killed and gets `exit=124` in `runner.txt` and in its result file.
+- **Status:** `logs\runner-status.json` (written atomically, no BOM) shows the running job, step and start
+  time, the queue, and the last 20 jobs with exit, failed step and minutes.
+- The loop waits for the step's own `cmd.exe` to exit, not for everything it started. So a step
+  that `start`s a long-lived program no longer blocks the runner. Steps should still never do that.
+
+Dry run: `powershell -NoProfile -ExecutionPolicy Bypass -File ih_loop.ps1 -Once` handles what's pending and
+then exits. The tests (`tests/test_ih_loop.ps1`) run under pwsh on Linux with sh scripts standing in for the steps.
+
+Run the tests: `.github/local-ci.sh Tools/Pipeline` (or `ctest` in a build of this folder).
