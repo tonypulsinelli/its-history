@@ -874,6 +874,48 @@ class ScannedMastersTests(unittest.TestCase):
                 self.assertEqual(SM.missing_required(name, {}, S), spec["required"])
                 self.assertNotEqual(SM.signature(name, only, S), SM.signature(name, self.full, S))
 
+    def test_outputs_wire_with_named_pins(self):
+        """UE's connect_material_property/expressions take an expression object and an output name;
+        a texture channel output is an (expression, "R") tuple and must be split (PC run 16 Dec: Roof failed)."""
+        SM, S = self.SM, self.S
+        calls = []
+
+        class _MEL:
+            @staticmethod
+            def connect_material_property(e, o, prop):
+                calls.append((e, o, prop))
+                return isinstance(e, SM.PlanNode) and isinstance(o, str)
+
+            @staticmethod
+            def connect_material_expressions(e, o, dst, pin):
+                calls.append((e, o, pin))
+                return isinstance(e, SM.PlanNode) and isinstance(o, str)
+
+        class _MP:
+            MP_BASE_COLOR, MP_ROUGHNESS, MP_NORMAL, MP_AMBIENT_OCCLUSION = "bc", "r", "n", "ao"
+            MP_METALLIC, MP_OPACITY_MASK, MP_FRONT_MATERIAL = "m", "mask", "front"
+
+        stub = type("unreal", (), {"MaterialEditingLibrary": _MEL, "MaterialProperty": _MP})
+        old = SM.unreal
+        SM.unreal = stub
+        try:
+            for name in SM.SCANNED_MASTERS:
+                spec = S["masters"][name]
+                for avail in (self.full, {r: self.full[r] for r in spec["required"]}):
+                    with self.subTest(master=name, n=len(avail)):
+                        plan = SM.plan_master(name, avail, S)
+                        if name == "M_ITH_Roof":
+                            self.assertTrue(any(isinstance(v, tuple) for v in plan.outputs.values()),
+                                            "the case that broke on the PC")
+                        del calls[:]
+                        self.assertTrue(all(SM._wire_legacy(plan.outputs)))
+                        self.assertGreaterEqual(len(calls), 4)
+                        for e, o, _ in calls:
+                            self.assertIsInstance(e, SM.PlanNode)
+                            self.assertIsInstance(o, str)
+        finally:
+            SM.unreal = old
+
     def test_house_hook_skips_and_keeps_placeholders(self):
         repo = os.path.abspath(os.path.join(WORLDART, "..", ".."))
         scripts = os.path.join(repo, "Game", "Scripts")
@@ -1303,6 +1345,33 @@ class SeasonalFoliageTests(unittest.TestCase):
                 sys.modules["unreal"] = saved
         self.addCleanup(restore)
         return importlib.import_module("ith_world_house")
+
+    def test_trees_launcher_imports_every_tree_module(self):
+        """Game/Scripts/ith_world_trees.py: the runner can't pass script args, so the launcher names the trees."""
+        H = self._house(make_unreal_stub())
+        sys.modules.pop("ith_world_trees", None)
+        self.addCleanup(lambda: sys.modules.pop("ith_world_trees", None))
+        T = importlib.import_module("ith_world_trees")
+        self.assertEqual(sorted(T.TREE_MODULES), sorted(self.TREES))
+        self.assertIn(T.FOLIAGE_MASTER, H.MASTERS)
+        import ith_import_kit as K
+        import ith_make_materials as M
+        calls = []
+        stubs = {(H, "ensure_numpy"): lambda: calls.append("numpy"),
+                 (H, "generate_meshes"): lambda: calls.append("meshes"),
+                 (H, "ensure_mpc"): lambda: calls.append("mpc"),
+                 (H, "make_master"): lambda name, *a, **k: calls.append(("master", name, k.get("force", False))),
+                 (M, "make_materials"): lambda: calls.append("materials"),
+                 (K, "import_kit"): lambda names=None, save=True: calls.append(("kit", tuple(names))) or list(names)}
+        for (mod, attr), fn in stubs.items():
+            self.addCleanup(setattr, mod, attr, getattr(mod, attr))
+            setattr(mod, attr, fn)
+        T.main()
+        self.assertEqual(calls, ["numpy", "meshes", "mpc", ("master", "M_ITH_Foliage", False), "materials",
+                                 ("kit", T.TREE_MODULES)])
+        # import_kit matches a module id to all of its variant meshes (SM_StreetTree_Maple_Lawn rides along)
+        maple = self.mods["SM_StreetTree_Maple"]
+        self.assertIn("lawn", maple.get("variants", []))
 
     def test_foliage_master_registered_and_others_unchanged(self):
         H = self._house(make_unreal_stub())

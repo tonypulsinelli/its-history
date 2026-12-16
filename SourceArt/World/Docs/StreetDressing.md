@@ -168,9 +168,10 @@ Smallest change (Slice owns the file; World art did not touch it):
    ```
    (`Outward` = the unit vector from the road toward that pavement: `Side * (S == 0 ? 1 : -1)` in the
    roads.json loop, `FVector(0, Side == 0 ? 1 : -1, 0)` in the row loop; `N`/`k`/`S` as in the loops.)
-3. Editor, once: run `Game/Scripts/ith_world_house.py` (builds `M_ITH_Foliage` and the foliage instances
-   via `ith_make_materials.py`), then
-   `py ".../SourceArt/World/Editor/ith_import_kit.py" SM_StreetTree_Maple SM_StreetTree_Maple_Lawn`.
+3. Editor, once: run `Game/Scripts/ith_world_house.py`, then `Game/Scripts/ith_world_trees.py`
+   (runner `run_script` names, no args). The second builds `M_ITH_Foliage` if missing and imports the four
+   tree modules with all their variants (`SM_StreetTree_Maple`, `SM_StreetTree_Maple_Lawn`, oak, birch,
+   conifer) into `/Game/ItsHistory/World/Kit`.
 
 The leaves then follow `MPC_ITH_World.Season`, which `AIHLightingAtmosphere::WriteWorldParameters` already
 writes; nothing else is needed at runtime. Alternative with no C++ beyond deleting the two tree branches:

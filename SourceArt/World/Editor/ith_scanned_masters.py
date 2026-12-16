@@ -621,16 +621,33 @@ def _ok(mat):
     return "BaseColor" in vec and "Wear" in sca and SCANNED_TAG in sca
 
 
+def _pin(v):
+    """(expression, output name) for a graph value: a bare expression or an (expression, "R"/"RGB") tuple."""
+    if isinstance(v, tuple):
+        return v[0], v[1]
+    return v, ""
+
+
+def _prop_link(v, prop):
+    e, o = _pin(v)
+    return unreal.MaterialEditingLibrary.connect_material_property(e, o, prop)
+
+
+def _expr_link(v, dst, pin):
+    e, o = _pin(v)
+    return unreal.MaterialEditingLibrary.connect_material_expressions(e, o, dst, pin)
+
+
 def _wire_legacy(out):
-    mel, MP = unreal.MaterialEditingLibrary, unreal.MaterialProperty
-    ok = [mel.connect_material_property(out["base"], "", MP.MP_BASE_COLOR),
-          mel.connect_material_property(out["rough"], "", MP.MP_ROUGHNESS),
-          mel.connect_material_property(out["normal"], "", MP.MP_NORMAL),
-          mel.connect_material_property(out["ao"], "", MP.MP_AMBIENT_OCCLUSION)]
+    MP = unreal.MaterialProperty
+    ok = [_prop_link(out["base"], MP.MP_BASE_COLOR),
+          _prop_link(out["rough"], MP.MP_ROUGHNESS),
+          _prop_link(out["normal"], MP.MP_NORMAL),
+          _prop_link(out["ao"], MP.MP_AMBIENT_OCCLUSION)]
     if "metallic" in out:
-        ok.append(mel.connect_material_property(out["metallic"], "", MP.MP_METALLIC))
+        ok.append(_prop_link(out["metallic"], MP.MP_METALLIC))
     if "mask" in out:
-        ok.append(mel.connect_material_property(out["mask"], "", MP.MP_OPACITY_MASK))
+        ok.append(_prop_link(out["mask"], MP.MP_OPACITY_MASK))
     return ok
 
 
@@ -642,14 +659,14 @@ def _wire_substrate(g, mat, out):
     if "metallic" in out:
         albedo = g.mul(out["base"], g.one_minus(out["metallic"]))
         f0 = g.lerp(g.vec3(0.04, 0.04, 0.04), out["base"], out["metallic"])
-    ok = [mel.connect_material_expressions(albedo, "", slab, "Diffuse Albedo"),
-          mel.connect_material_expressions(out["rough"], "", slab, "Roughness"),
-          mel.connect_material_expressions(out["normal"], "", slab, "Normal")]
+    ok = [_expr_link(albedo, slab, "Diffuse Albedo"),
+          _expr_link(out["rough"], slab, "Roughness"),
+          _expr_link(out["normal"], slab, "Normal")]
     if f0 is not None:
-        ok.append(mel.connect_material_expressions(f0, "", slab, "F0"))
-    ok.append(mel.connect_material_property(slab, "", unreal.MaterialProperty.MP_FRONT_MATERIAL))
+        ok.append(_expr_link(f0, slab, "F0"))
+    ok.append(_prop_link(slab, unreal.MaterialProperty.MP_FRONT_MATERIAL))
     if "mask" in out:
-        ok.append(mel.connect_material_property(out["mask"], "", unreal.MaterialProperty.MP_OPACITY_MASK))
+        ok.append(_prop_link(out["mask"], unreal.MaterialProperty.MP_OPACITY_MASK))
     return ok
 
 
