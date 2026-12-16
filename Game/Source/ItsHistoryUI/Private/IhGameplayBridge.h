@@ -43,6 +43,13 @@ public:
 	bool Poll(float OutNeeds[6], bool& bOutNeedsChanged);
 	void FillHud(FIhHudVM& Hud) const;
 
+	// "Your day" (UI-09): queue, activities, Autopilot, habits.
+	FIhDayPlanVM BuildDayPlan() const;
+	bool PlanActivity(FName Id);
+	bool CancelPlanned(int32 Index);
+	void SetAutopilot(bool bOn);
+	bool SetHabit(FName Id, bool bOn);
+
 	// Pacing buttons.
 	bool SkipAhead();
 	void LiveOutTheYears();
