@@ -259,7 +259,7 @@ void UIHCinematicsSubsystem::BeginBirthScene()
 	In.yourBlood = Me.bDescendantOfPastSelf;
 	const FVector CamLoc = PC->PlayerCameraManager->GetCameraLocation();
 	const FVector CamFwd = PC->PlayerCameraManager->GetCameraRotation().Vector();
-	In.startPose = Pose(CamLoc, CamLoc + CamFwd * 1000.0, PC->PlayerCameraManager->GetFOVAngle(), State->BirthTuning.fstopClose);
+	In.startPose = Pose(CamLoc, CamLoc + CamFwd * 1000.0, PC->PlayerCameraManager->GetFOVAngle(), State->BirthTuning.fstopNewborn);
 	FVector Door = ToF(State->Input.birthPlace);
 	if (AIHBuildingActor* Home = FindBuilding(Life.Home))
 	{
@@ -312,7 +312,7 @@ void UIHCinematicsSubsystem::BeginBirthScene()
 	if (GetGameplayPose(GLoc, GTarget, GFov) && FVector::Dist(GTarget, Door) < 5000.0)
 	{
 		In.hasGameplayPose = true;
-		In.gameplayPose = Pose(GLoc, GTarget, GFov, State->BirthTuning.fstopClose);
+		In.gameplayPose = Pose(GLoc, GTarget, GFov, State->BirthTuning.fstopNewborn);
 	}
 
 	State->Birth = ihcine::planBirth(In, State->BirthTuning);
