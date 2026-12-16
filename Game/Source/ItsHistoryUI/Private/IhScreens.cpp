@@ -1,7 +1,12 @@
 #include "IhScreens.h"
 
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
+#include "Camera/PlayerCameraManager.h"
 #include "CommonButtonBase.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/CheckBox.h"
 #include "Components/PanelWidget.h"
 #include "Components/Slider.h"
@@ -22,6 +27,10 @@
 #include "ItsHistoryUI/SettingsMenu.h"
 #include "ItsHistoryUIModule.h"
 #include "Framework/Application/SlateApplication.h"
+#include "GameFramework/Character.h"
+#include "IHCharacter.h"
+#include "IHTownDirector.h"
+#include "ItsHistoryUI/SpeechBubbles.h"
 #include "Kismet/KismetSystemLibrary.h"
 
 #define LOCTEXT_NAMESPACE "ItsHistoryUI"
@@ -458,7 +467,117 @@ void UIhHudScreen::NativeOnDeactivated()
 		}
 	}
 	bClaimedHud = false;
+	// No stale bubbles when the HUD comes back: hide the pool, re-pick at once.
+	for (FIhSpeechBubble& B : SpeechBubbles)
+	{
+		IhScreensImpl::ShowIf(B.Box.Get(), false);
+		B.PersonId = INDEX_NONE;
+	}
+	SpeechTimer = 0.2f;
 	Super::NativeOnDeactivated();
+}
+
+void UIhHudScreen::TickSpeechBubbles(float DeltaTime)
+{
+	UIhUISubsystem* UI = GetUISubsystem();
+	APlayerController* PC = GetOwningPlayer();
+	AIHTownDirector* Town = AIHTownDirector::Get(this);
+	if (!UI || !PC || !Town || !PC->PlayerCameraManager)
+	{
+		for (FIhSpeechBubble& B : SpeechBubbles)
+		{
+			IhScreensImpl::ShowIf(B.Box.Get(), false);
+			B.PersonId = INDEX_NONE;
+		}
+		return;
+	}
+	const FVector Camera = PC->PlayerCameraManager->GetCameraLocation();
+	const float ViewScale = FMath::Max(UWidgetLayoutLibrary::GetViewportScale(this), 0.01f);
+	const FVector2D View = UWidgetLayoutLibrary::GetViewportSize(this) / ViewScale;
+	auto HeadOf = [Town](int32 PersonId, FVector& Out) -> bool
+	{
+		const ACharacter* C = Town->FindCharacter(PersonId);
+		if (!C)
+		{
+			return false;
+		}
+		const UCapsuleComponent* Capsule = C->GetCapsuleComponent();
+		Out = C->GetActorLocation() + FVector(0.f, 0.f, (Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.f) + 35.f);
+		return true;
+	};
+	auto Project = [PC, View](const FVector& Where, FVector2D& Out) -> bool
+	{
+		return UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Where, Out, true) &&
+			Out.X >= 0.f && Out.Y >= 0.f && Out.X <= View.X && Out.Y <= View.Y;
+	};
+
+	// Who shows, a few times a second (NPC life's words; Libs/UI picks and trims).
+	SpeechTimer += DeltaTime;
+	if (SpeechTimer >= 0.2f)
+	{
+		SpeechTimer = 0.f;
+		TArray<FIhSpeakingNow> Speaking;
+		UI->GetSpeakingNow(Speaking);
+		const int32 Player = UI->GetPlayerPersonId();
+		std::vector<ih::ui::SpeechInput> In;
+		for (const FIhSpeakingNow& S : Speaking)
+		{
+			if (S.PersonId == Player)
+			{
+				continue; // the player's own character never gets a bubble from NPC life
+			}
+			FVector Head;
+			FVector2D Screen;
+			ih::ui::SpeechInput I;
+			I.personId = S.PersonId;
+			I.line = IhUI::ToUtf8(S.Line);
+			I.toPlayer = S.ToPerson == Player && Player != INDEX_NONE;
+			I.onScreen = HeadOf(S.PersonId, Head) && Project(Head, Screen);
+			I.distanceCm = I.onScreen ? FVector::Dist(Camera, Head) : 0.0;
+			In.push_back(I);
+		}
+		ih::ui::SpeechBubbleRules Rules;
+		Rules.maxBubbles = SpeechBubbles.Num();
+		const std::vector<ih::ui::SpeechBubbleVM> Picked = ih::ui::pickSpeechBubbles(In, Rules);
+		for (int32 i = 0; i < SpeechBubbles.Num(); ++i)
+		{
+			FIhSpeechBubble& B = SpeechBubbles[i];
+			if (i < static_cast<int32>(Picked.size()))
+			{
+				const ih::ui::SpeechBubbleVM& V = Picked[size_t(i)];
+				B.PersonId = V.personId;
+				B.bToPlayer = V.toPlayer;
+				IhScreensImpl::SetText(B.Text, IhUI::ToText(V.text));
+				SetBoxTone(B.Box.Get(), EIhTone::Panel, 0.92f, V.toPlayer ? EIhTone::InkOnDark : EIhTone::Clear, V.toPlayer ? 1.5f : 0.f);
+				if (UBorder* Bubble = B.Box.Get())
+				{
+					Bubble->SetRenderOpacity(V.alpha);
+				}
+			}
+			else
+			{
+				B.PersonId = INDEX_NONE;
+			}
+		}
+	}
+
+	// Every frame: follow the heads (hidden when off screen or gone).
+	for (FIhSpeechBubble& B : SpeechBubbles)
+	{
+		FVector Head;
+		FVector2D Screen;
+		const bool bShow = B.PersonId != INDEX_NONE && HeadOf(B.PersonId, Head) && Project(Head, Screen);
+		IhScreensImpl::ShowIf(B.Box.Get(), bShow, ESlateVisibility::HitTestInvisible);
+		if (bShow)
+		{
+			if (UCanvasPanelSlot* CanvasSlot = B.CanvasSlot.Get())
+			{
+				CanvasSlot->SetPosition(Screen);
+				// Behind every HUD panel (they sit at ZOrder 0); nearer bubbles on top.
+				CanvasSlot->SetZOrder(B.bToPlayer ? -1 : -51 - FMath::Clamp(static_cast<int32>(FVector::Dist(Camera, Head) / 100.f), 0, 49));
+			}
+		}
+	}
 }
 
 void UIhHudScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -485,6 +604,7 @@ void UIhHudScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		IhScreensImpl::SetTextIf(TimeText, FText::Format(LOCTEXT("HudTimeTick", "{0} · {1}"), Hud.Weekday, Hud.TimeOfDay));
 		RefreshPrompt();
 	}
+	TickSpeechBubbles(InDeltaTime);
 	NearbyTimer += InDeltaTime;
 	if (NearbyTimer >= NearbyRefreshSeconds)
 	{
