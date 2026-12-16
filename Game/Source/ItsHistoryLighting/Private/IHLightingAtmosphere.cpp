@@ -178,6 +178,19 @@ void AIHLightingAtmosphere::BeginPlay()
 	// LGT-13: Town's water materials (TWN-13) read MPC_ITH_Water; absent until Town's script has run.
 	WaterMPC = LoadObject<UMaterialParameterCollection>(nullptr, *WaterMPCPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	if (!WaterMPC) UE_LOG(LogItsHistory, Log, TEXT("Lighting: %s not built yet; river and Falls keep their defaults."), *WaterMPCPath);
+	WaterMPCNames.Reset();
+	if (WaterMPC)
+	{
+		// Only push parameters the collection has (a missing one would warn on every refresh).
+		for (const TCHAR* Name : { TEXT("RiverLevel"), TEXT("RiverSpeed"), TEXT("Turbidity"), TEXT("Ripple"), TEXT("RiverIce"),
+		                           TEXT("FallsFlow"), TEXT("FallsIce"), TEXT("Icicles") })
+		{
+			if (WaterMPC->GetScalarParameterByName(FName(Name))) WaterMPCNames.Add(FName(Name));
+			else UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s has no scalar %s; skipping it."), *WaterMPCPath, Name);
+		}
+		if (WaterMPC->GetVectorParameterByName(FName(TEXT("Tint")))) WaterMPCNames.Add(FName(TEXT("Tint")));
+		else UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s has no vector Tint; skipping it."), *WaterMPCPath);
+	}
 
 	FPostProcessSettings& P = LightPost->Settings;
 	// Lumen: the look depends on bounce light off wet asphalt and painted siding.
@@ -391,7 +404,9 @@ void AIHLightingAtmosphere::PushWaterToMPC()
 	};
 	for (const TPair<const TCHAR*, float>& S : Scalars)
 	{
-		UKismetMaterialLibrary::SetScalarParameterValue(this, WaterMPC, FName(S.Key), S.Value);
+		const FName Name(S.Key);
+		if (WaterMPCNames.Contains(Name)) UKismetMaterialLibrary::SetScalarParameterValue(this, WaterMPC, Name, S.Value);
 	}
-	UKismetMaterialLibrary::SetVectorParameterValue(this, WaterMPC, FName(TEXT("Tint")), Water.Tint);
+	const FName TintName(TEXT("Tint"));
+	if (WaterMPCNames.Contains(TintName)) UKismetMaterialLibrary::SetVectorParameterValue(this, WaterMPC, TintName, Water.Tint);
 }

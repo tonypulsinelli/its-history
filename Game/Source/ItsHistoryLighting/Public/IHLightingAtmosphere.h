@@ -116,6 +116,7 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialParameterCollection> WaterMPC;
+	TArray<FName> WaterMPCNames; // parameters WaterMPC actually has (checked at BeginPlay)
 
 	void PushWaterToMPC();
 
