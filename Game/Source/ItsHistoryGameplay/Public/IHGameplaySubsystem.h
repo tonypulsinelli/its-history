@@ -150,6 +150,10 @@ private:
 	int32 CareerLevel() const;
 	// A milestone moment: Narrative's scene text when there is one, else the label.
 	void FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child);
+	// The pacing in effect for the current pace preset (brief cards at Demo, GPL-04);
+	// sets Slice's pace scale. Runs at each new life and when the preset changes.
+	void RefreshPace();
+	double PresetSecondsPerSimDay() const;
 	// Season close: fire OnSignsChanged if any Sign's band moved since the last close.
 	void RefreshSigns(bool bBroadcast);
 
@@ -175,6 +179,9 @@ private:
 	bool bStancePending = false;
 	bool bBeatAsked = false;
 	bool bSkipping = false;
+	bool bMilestoneMoment = false; // the moment is a milestone card (brief cards end it by themselves)
+	float MomentHeldSeconds = 0.f;
+	double PaceSecondsPerSimDay = -1.0; // the preset pace RefreshPace last saw
 	double SkipHoursLeft = 0.0; // played hours until the skip target
 	double CalmHours = 0.0;
 	int32 DaresToday = 0;
