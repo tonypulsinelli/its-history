@@ -165,7 +165,8 @@ TEST_CASE(ui_build_availability_greys_teen_and_child_entries) {
   // An adult who can't afford the pool sees it greyed with the price.
   ihb::Builder poor = adultOwner();
   poor.wealth = 100;
-  const BuyEntryVM* pool = entryFor(buildBuyCatalog(data().cat, data().rules, plan, poor), "pool_small");
+  const BuyCatalogVM poorCat = buildBuyCatalog(data().cat, data().rules, plan, poor); // keep it alive: entryFor points into it
+  const BuyEntryVM* pool = entryFor(poorCat, "pool_small");
   CHECK(pool && !pool->available && pool->refusal == ihb::Refusal::CantAfford);
   CHECK_MSG(pool && pool->reason.find("$270") != std::string::npos, pool ? pool->reason : std::string("no pool"));
 }
