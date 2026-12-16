@@ -54,6 +54,14 @@ struct RebirthPlan {
   bool epilogue = false;
 };
 
+// A wedding the yearly roll has set (wedding.scheduled, wedding.attending). Held
+// on `day` (a weekly tick) if the two are still together and present.
+struct Wedding {
+  PersonId a = kNone;
+  PersonId b = kNone;
+  Day day = 0;
+};
+
 // Per-year counters feeding town culture and the history graph.
 struct YearCounters {
   int births = 0, deaths = 0, bonds = 0, weddings = 0, breakups = 0;
@@ -180,6 +188,11 @@ public:
   BuildingId school = kNone, townHall = kNone, cemetery = kNone;
   bool clinicOpen = true; // refreshed yearly with the other openings
   Day playerRiskDay = kNone; // last day the player took a risk (health.riskCooldownDays)
+  // Calendar and weather (NAR-11, Town.cpp weeklyTownLife).
+  std::map<std::string, Day> townEventsHeld; // calendar event name -> first day of its last holding
+  Day stormUntil = kNone; // weather.storm holds while today < stormUntil
+  Day floodUntil = kNone; // town.flood holds while today < floodUntil
+  std::vector<Wedding> weddings; // upcoming, in the order they were set
 
   std::map<uint64_t, Courtship> courtships; // ordered: deterministic iteration
   std::map<uint64_t, Day> feuds;            // pairs who became enemies (pair key -> day)

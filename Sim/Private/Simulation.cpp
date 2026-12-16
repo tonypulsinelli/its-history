@@ -89,6 +89,7 @@ void Simulation::weekly() {
   w.playerActionsUsed = 0;
   w.refreshLiving();
   if (w.runState == RunState::Alive && w.agent && api_->alive()) w.agent->takeTurn(*api_);
+  sys::weeklyTownLife(w); // before the life events: this week's calendar and weather
   sys::weeklyLifeEvents(w);
   sys::weeklyOmens(w);
   sys::weeklyViolence(w);

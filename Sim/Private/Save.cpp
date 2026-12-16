@@ -16,7 +16,7 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 13; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 14; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
                                   // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
@@ -27,6 +27,8 @@ constexpr uint32_t kVersion = 13; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   //     killer, Person::middleName, Soul::pastEnemies)
                                   // 13: World::landmarks, town.landmarks, economy.rebuildLandmarkCost and
                                   //     narrative.newNeighborDays/nextDoorNumberGap in the config (NAR-11)
+                                  // 14: Household flags and pets, World::townEventsHeld, stormUntil, floodUntil,
+                                  //     weddings; calendar, pets, romance.weddingDelayWeeks in the config (NAR-11)
 } // namespace
 
 struct Access {
@@ -151,6 +153,9 @@ template <class A> void io(A& a, Household& h) {
   refs(a, h.members, Ref::Person);
   a.f64(h.wealth);
   a.b(h.dissolved);
+  strings(a, h.flags);
+  a.day(h.petDiesOn);
+  a.day(h.petDiedOn);
 }
 
 template <class A> void io(A& a, Building& b) {
@@ -348,6 +353,35 @@ template <class A> void Access::world(A& a, World& w) {
   a.ref(w.cemetery, Ref::Building);
   a.b(w.clinicOpen);
   a.day(w.playerRiskDay);
+  {
+    // map<string, Day>: written in key order, read back the same way.
+    size_t n = w.townEventsHeld.size();
+    if (a.count(n, 8)) {
+      if (A::kReading) {
+        w.townEventsHeld.clear();
+        for (size_t i = 0; i < n && a.ok(); ++i) {
+          std::string k;
+          Day d = 0;
+          a.str(k);
+          a.day(d);
+          w.townEventsHeld[k] = d;
+        }
+      } else {
+        for (auto& kv : w.townEventsHeld) {
+          std::string k = kv.first;
+          a.str(k);
+          a.day(kv.second);
+        }
+      }
+    }
+  }
+  a.day(w.stormUntil);
+  a.day(w.floodUntil);
+  vec(a, w.weddings, 12, [](A& ar, Wedding& wd) {
+    ar.ref(wd.a, Ref::Person);
+    ar.ref(wd.b, Ref::Person);
+    ar.day(wd.day);
+  });
   keyed(a, w.courtships, 12, [](A& ar, Courtship& c) {
     ar.day(c.since);
     ar.ref(c.sabotagedBy, Ref::Soul);
