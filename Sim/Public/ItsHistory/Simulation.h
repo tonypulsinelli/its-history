@@ -147,7 +147,11 @@ public:
   bool takeRisk(const std::string& what);
   // A dare with a danger level (SIM-10): 0 = harmless .. 1 = reckless. The sim
   // rolls riskDeathChance(danger); same cooldown and accident death.
-  bool takeRisk(const std::string& what, double danger);
+  // With a place (a town.json place id, e.g. "the_falls") the dare is recorded:
+  // on a death as Person::deathPlace and Person::daredBy, otherwise as a fact.
+  // daredBy kNone: the sim names your closest living friend of about your age
+  // (health.dareFriendMaxAgeGap), or nobody. Without a place nothing is recorded.
+  bool takeRisk(const std::string& what, double danger, const std::string& place = "", PersonId daredBy = kNone);
   // The exact chance takeRisk(what, danger) kills, for the dare card.
   double riskDeathChance(double danger) const;
   // Days until the next risk is allowed (0 = ready), for the dare card.

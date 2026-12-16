@@ -16,6 +16,10 @@
 
 namespace ih {
 
+// The fact text when every omen of a life has come to pass (FactKind::Omen).
+// A stable contract: match on this, it won't be reworded.
+constexpr const char* kAllOmensMetFactText = "Every sign of this life has come to pass. Next time, you choose.";
+
 using PersonId = int32_t;
 using HouseholdId = int32_t;
 using BuildingId = int32_t;

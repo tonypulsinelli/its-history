@@ -52,6 +52,8 @@ struct Person {
   DeathKind deathKind = DeathKind::None; // set by the sim at death
   bool suicide = false; // the player chose to end this life (deathKind == Suicide)
   PersonId killedBy = kNone; // someone else caused this death (accident or violence)
+  std::string deathPlace;     // where a risk death happened (a town.json place id), "" if unknown
+  PersonId daredBy = kNone;   // who dared them into the risk that killed them
   Day medicineUntil = kNone; // the player is taking medicine until this day
   bool emigrated = false;
   Traits traits;

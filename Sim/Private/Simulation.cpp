@@ -484,13 +484,56 @@ int PlayerApi::riskCooldownDaysLeft() const { return riskCooldownLeft(sim_.world
 
 double PlayerApi::riskDeathChance(double danger) const { return riskChanceFor(sim_.world(), danger); }
 
-bool PlayerApi::takeRisk(const std::string& what, double danger) {
+// Who dared you, when the game doesn't say: your closest living friend of about
+// your age (both ways at social.friendThreshold), or nobody. No dice.
+static PersonId dareFriend(const World& w, PersonId me) {
+  const double t = w.cfg.social.friendThreshold;
+  const double myAge = w.person(me).ageYears(w.today);
+  PersonId best = kNone;
+  double bestAffinity = -2.0;
+  for (PersonId c : w.contacts(me)) {
+    const Person& o = w.person(c);
+    if (c == me || !o.present() || std::fabs(o.ageYears(w.today) - myAge) > w.cfg.health.dareFriendMaxAgeGap) continue;
+    const Opinion* mine = w.opinion(me, c);
+    const Opinion* theirs = w.opinion(c, me);
+    if (!mine || !theirs || mine->affinity < t || theirs->affinity < t) continue;
+    if (mine->affinity > bestAffinity || (mine->affinity == bestAffinity && c < best)) {
+      best = c;
+      bestAffinity = mine->affinity;
+    }
+  }
+  return best;
+}
+
+bool PlayerApi::takeRisk(const std::string& what, double danger, const std::string& place, PersonId daredBy) {
   if (!alive()) return false;
   World& w = world();
   if (riskCooldownLeft(w) > 0) return false; // one risk a season
   w.playerRiskDay = w.today;
-  if (!w.rng.chance(riskChanceFor(w, danger))) return false;
-  sys::kill(w, self().id, what, DeathKind::Accident);
+  const PersonId me = self().id;
+  // A dare at a place is remembered: who put you up to it, and where.
+  if (!place.empty()) {
+    if (daredBy != kNone && !validTarget(w, me, daredBy)) daredBy = kNone;
+    if (daredBy == kNone) daredBy = dareFriend(w, me);
+  } else {
+    daredBy = kNone;
+  }
+  if (!w.rng.chance(riskChanceFor(w, danger))) {
+    if (!place.empty()) {
+      std::string where = place;
+      std::replace(where.begin(), where.end(), '_', ' ');
+      const FactId f = w.addFact(FactKind::Town, 0.3,
+                                 w.nameOf(me) + " took a dare at " + where +
+                                     (daredBy != kNone ? " (" + w.nameOf(daredBy) + " dared them)" : "") + " and lived",
+                                 daredBy != kNone ? std::vector<PersonId>{me, daredBy} : std::vector<PersonId>{me},
+                                 w.playerSoul);
+      w.witness(f);
+    }
+    return false;
+  }
+  self().deathPlace = place;
+  self().daredBy = daredBy;
+  sys::kill(w, me, what, DeathKind::Accident);
   w.refreshLiving();
   return true;
 }

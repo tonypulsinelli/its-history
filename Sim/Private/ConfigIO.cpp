@@ -307,6 +307,10 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
       v.f("excludedCauses", d.excludedCauses);
       v.f("excludeSuicide", d.excludeSuicide);
       v.f("requiredDeathKind", d.requiredDeathKind);
+      v.f("requiredCause", d.requiredCause);
+      v.f("requiredPlace", d.requiredPlace);
+      v.f("requiresDareWitness", d.requiresDareWitness);
+      v.f("fixedGapYears", d.fixedGapYears);
     });
   });
   v.obj("culture", [&] {
@@ -362,6 +366,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("killingOpinionHit", h.killingOpinionHit);
     v.f("plainRiskDanger", h.plainRiskDanger);
     v.f("riskCooldownDays", h.riskCooldownDays);
+    v.f("dareFriendMaxAgeGap", h.dareFriendMaxAgeGap);
     v.f("deathChanceAtFullDanger", h.deathChanceAtFullDanger);
     v.f("riskDangerExponent", h.riskDangerExponent);
     v.f("lifestyleBest", h.lifestyleBest);

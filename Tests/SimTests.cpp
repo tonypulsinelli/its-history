@@ -1583,3 +1583,85 @@ TEST_CASE(a_hundredth_birthday_is_found_anywhere_in_the_season) {
   CHECK(f.sim.player().readRecord(rec));
   CHECK(w.soul(f.sim.playerSoul()).hasAchievement("Test Centenary"));
 }
+
+namespace {
+PersonId makeFriend(Fixture& f) {
+  World& w = f.w();
+  const PersonId me = f.me().id;
+  const double myAge = f.me().ageYears(w.today);
+  for (PersonId id : w.living) {
+    if (id == me || std::fabs(w.person(id).ageYears(w.today) - myAge) > 5) continue;
+    w.touch(me, id).affinity = 0.9;
+    w.touch(id, me).affinity = 0.9;
+    return id;
+  }
+  return kNone;
+}
+} // namespace
+
+TEST_CASE(came_up_laughing_drowning_on_a_dare_at_the_falls_returns_in_26_years) {
+  SimConfig cfg;
+  cfg.health.deathChanceAtFullDanger = 1.0;
+  Fixture f(9, cfg);
+  f.makeAdult(Sex::Male, 25);
+  const PersonId friendId = makeFriend(f);
+  CHECK(friendId != kNone);
+  const PersonId me = f.me().id;
+  CHECK(f.sim.player().takeRisk("Drowning, over the Falls on a dare", 1.0, "the_falls"));
+  World& w = f.w();
+  CHECK(w.person(me).deathPlace == "the_falls");
+  CHECK(w.person(me).daredBy == friendId);
+  CHECK(w.rebirth.causalRule == "marrows_bet");
+  CHECK(w.rebirth.gapYears == 26);
+  const Day died = w.person(me).deathDay;
+  CHECK(f.sim.resolveAfterlife());
+  const Soul& s = w.soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "marrows_bet");
+  CHECK(s.hasAchievement("Came Up Laughing"));
+  CHECK(f.me().birthDay >= died + 26 * kDaysPerYear);
+  CHECK(f.me().birthDay < died + 28 * kDaysPerYear);
+}
+
+TEST_CASE(came_up_laughing_needs_the_place_the_drowning_and_a_living_darer) {
+  SimConfig cfg;
+  cfg.health.deathChanceAtFullDanger = 1.0;
+  {
+    Fixture f(9, cfg); // nobody dared you: an ordinary gap
+    f.makeAdult(Sex::Male, 25);
+    for (PersonId c : f.w().contacts(f.me().id)) {
+      f.w().touch(f.me().id, c).affinity = 0.0;
+      f.w().touch(c, f.me().id).affinity = 0.0;
+    }
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "the_falls"));
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    Fixture f(9, cfg); // the wrong place
+    f.makeAdult(Sex::Male, 25);
+    makeFriend(f);
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "quarry_lake"));
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    Fixture f(9, cfg); // not a drowning
+    f.makeAdult(Sex::Male, 25);
+    makeFriend(f);
+    CHECK(f.sim.player().takeRisk("Fell from the rocks", 1.0, "the_falls"));
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig safe;
+    safe.health.deathChanceAtFullDanger = 0.0;
+    Fixture f(9, safe); // survived: the dare is a fact, nothing on the person
+    f.makeAdult(Sex::Male, 25);
+    const PersonId friendId = makeFriend(f);
+    const size_t facts = f.w().facts.size();
+    CHECK(!f.sim.player().takeRisk("Drowning", 1.0, "the_falls", f.me().id)); // yourself: ignored, the sim names a friend
+    CHECK(f.w().facts.size() == facts + 1);
+    const Fact& fact = f.w().facts.back();
+    CHECK(fact.text.find("the falls") != std::string::npos);
+    CHECK(std::find(fact.actors.begin(), fact.actors.end(), friendId) != fact.actors.end());
+    CHECK(f.me().deathPlace.empty() && f.me().daredBy == kNone);
+  }
+  CHECK(std::string(kAllOmensMetFactText).compare(0, 25, "Every sign of this life h") == 0);
+}
