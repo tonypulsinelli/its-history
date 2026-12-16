@@ -95,7 +95,7 @@ class YardTests(unittest.TestCase):
 
     def slab_plane(self, r, lx, ly):
         """Top of slab row r (as PCG would place a flat kit slab) at local (lx, ly) from its centre."""
-        return r[3] / CM + yards.SLAB + math.tan(math.radians(r[7])) * ly + math.tan(math.radians(r[8])) * lx
+        return r[3] / CM + yards.SLAB + math.tan(math.radians(r[7])) * lx + math.tan(math.radians(r[8])) * ly
 
     def test_slab_rows_follow_the_ribbon(self):
         """A kit slab placed from each row (z, yaw, pitch, roll) lies on the ribbon: within 2 cm
@@ -114,6 +114,20 @@ class YardTests(unittest.TestCase):
                 hit = self.ribbons().top(p)
                 self.assertIsNotNone(hit, (r, lx, ly))
                 self.assertLess(abs(self.slab_plane(r, lx, ly) - hit[0]), tol, (r, lx, ly, hit))
+
+    def test_slab_base_is_the_lowest_ground_under_it(self):
+        for r in self.y.instances:
+            if r[0] in ("walk_slab", "drive_slab"):
+                self.assertLessEqual(r[9], r[3] + 1, r)
+                self.assertLessEqual(r[9], self.gen.terrain.height((r[1] / CM, r[2] / CM)) * CM + 1, r)
+
+    def test_mailboxes_stand_level_with_their_walk(self):
+        for r in self.y.instances:
+            if r[0] != "mailbox":
+                continue
+            near = min((w for w in self.y.instances if w[0] == "walk_slab" and w[5] == r[5]),
+                       key=lambda w: math.hypot(w[1] - r[1], w[2] - r[2]))
+            self.assertLess(abs(r[3] - near[3]), 0.6 * CM, (r, near))  # a slab's length of ramp at most
 
     def test_yard_cars_stand_on_their_driveway(self):
         """Each car row (z, pitch, roll) puts its four wheels within 5 cm of its driveway's top."""
@@ -166,7 +180,7 @@ class YardTests(unittest.TestCase):
             self.assertEqual(len(spec["footprint_cm"]), 2)
             self.assertTrue(spec["height_cm"] > 0 and spec["note"], t)
         for r in doc["instances"]:
-            self.assertEqual(len(r), 9 if r[0] in ("walk_slab", "drive_slab", "car") else 7, r)
+            self.assertEqual(len(r), {"walk_slab": 10, "drive_slab": 10, "car": 9}.get(r[0], 7), r)
             self.assertIn(r[0], doc["types"])
             lot = self.lots[r[5]]
             self.assertEqual(r[6], lot["district"])
@@ -353,7 +367,7 @@ class YardTests(unittest.TestCase):
         t = self.gen.terrain
         for r in self.y.instances:
             g = t.height((r[1] / CM, r[2] / CM)) * CM
-            if r[0] in ("walk_slab", "drive_slab", "car"):  # may ramp up to a higher sidewalk
+            if r[0] in ("walk_slab", "drive_slab", "car", "mailbox"):  # may ramp up to a higher sidewalk
                 self.assertGreaterEqual(r[3], g - 10.0, r)
             else:
                 self.assertLessEqual(abs(r[3] - g), 0.51, r)
