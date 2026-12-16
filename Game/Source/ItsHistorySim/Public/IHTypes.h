@@ -1,0 +1,281 @@
+// UE-side views of the simulation. Studios (UI, world art, characters, audio)
+// read these instead of ih:: types, so they never touch sim memory directly.
+// Ids are the sim's ids (vector indices); -1 means none.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "IHTypes.generated.h"
+
+UENUM(BlueprintType)
+enum class EIHPhase : uint8
+{
+	Boot,      // no run yet
+	Living,    // the player's life is playing; the clock runs
+	Dying,     // death beat: the clock is stopped, the death card shows
+	TimeSkip,  // the years between lives. The sim runs on a worker: don't read it
+	Reborn,    // short beat after a rebirth, before control returns
+	Ended      // the run is over (extinction, or nobody to be reborn as)
+};
+
+UENUM(BlueprintType)
+enum class EIHSpeed : uint8
+{
+	Paused,
+	Normal,
+	Fast,
+	Faster,
+	Ultra   // debug and shots
+};
+
+UENUM(BlueprintType)
+enum class EIHLifePreset : uint8
+{
+	Short,     // about 12 real hours for a long life
+	Standard,  // about 18 hours
+	Long       // about 24 hours
+};
+
+UENUM(BlueprintType)
+enum class EIHSex : uint8 { Female, Male };
+
+UENUM(BlueprintType)
+enum class EIHLifeStage : uint8 { Infant, Child, Adolescent, Adult, Elder };
+
+UENUM(BlueprintType)
+enum class EIHBuildingKind : uint8 { House, School, TownHall, Cemetery, Workplace };
+
+// The design bible's condition stages (condition 0..100).
+UENUM(BlueprintType)
+enum class EIHBuildingStage : uint8 { Pristine, Worn, Shabby, Derelict, Ruin, EmptyLot };
+
+UENUM(BlueprintType)
+enum class EIHRecordKind : uint8
+{
+	BirthRecord, DeathRecord, MarriageRecord, Deed, Newspaper, Diary, Letter, DeadLetter, Headstone
+};
+
+UENUM(BlueprintType)
+enum class EIHFocusKind : uint8 { None, Person, Building, Record };
+
+UENUM(BlueprintType)
+enum class EIHVerb : uint8
+{
+	Befriend,
+	Insult,
+	Flirt,
+	Sabotage,        // spread rumors between Target and Target2
+	HearStory,       // let the person tell the story they most want to tell
+	TellFact,        // talk about Fact (knowledge-gated)
+	WriteDiary,      // at home
+	ReadRecord,      // Record
+	VisitHeadstone,  // Record (a headstone)
+	WriteDeadLetter  // at the town hall: a letter to a future self
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHFocus
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") EIHFocusKind Kind = EIHFocusKind::None;
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") int32 Id = -1;
+
+	bool IsSet() const { return Kind != EIHFocusKind::None && Id >= 0; }
+	bool operator==(const FIHFocus& O) const { return Kind == O.Kind && Id == O.Id; }
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHDate
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Year = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Week = 0;      // 0..51
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 SimDay = 0;    // days since founding
+	// 0..1 through the current week.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float WeekAlpha = 0.f;
+	// The visual day/night cycle spans UIHSettings::VisualDayWeeks sim weeks
+	// (a season by default). DayAlpha is 0..1 through it from 5 AM; DayIndex counts them.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float DayAlpha = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 DayIndex = 0;
+	// 0..24, from DayAlpha.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float Hour = 5.f;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHPersonView
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Id = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString FirstName;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString LastName;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") EIHSex Sex = EIHSex::Female;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") EIHLifeStage Stage = EIHLifeStage::Adult;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float AgeYears = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bAlive = true;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bIsPlayer = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Home = -1;       // building id
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Workplace = -1;  // building id (school for pupils)
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Partner = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bPregnant = false;
+	// The player's character's opinion of this person, and theirs of the player.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float AffinityFromPlayer = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float AffinityToPlayer = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float Familiarity = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float RomanceToPlayer = 0.f;
+	// Remembers one of the player's past selves (echo amber).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bRemembersPastSelf = false;
+	// A descendant of a past self (echo amber).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bDescendantOfPastSelf = false;
+	// Stable 0..1 per person, for appearance variation (skin, hair, clothes).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float AppearanceSeed = 0.f;
+
+	FString FullName() const { return FirstName + TEXT(" ") + LastName; }
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHBuildingView
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Id = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") EIHBuildingKind Kind = EIHBuildingKind::House;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString Name;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString OccupantFamily;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float Condition = 100.f; // 0..100, sim truth
+	// The single material parameter every building material reads: 0 new .. 1 ruin.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float Wear = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") EIHBuildingStage Stage = EIHBuildingStage::Pristine;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Generation = 0;  // bumps when an empty lot is rebuilt
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bOpen = true;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bPlayerHome = false;
+	// A past self lived here, in this same generation of the building (echo amber).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bPastLifeHome = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Residents = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Records = 0;      // legible records kept here
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Headstones = 0;   // cemetery only
+	// Stable 0..1 per building, for variation (paint colour, kit variant).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float AppearanceSeed = 0.f;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHRecordView
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Id = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") EIHRecordKind Kind = EIHRecordKind::Diary;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Location = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Subject = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Author = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 YearWritten = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString Title;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString Text;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float Condition = 100.f;
+	// About or by one of the player's past selves (echo amber).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bEcho = false;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHFactView
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Id = -1;
+	// ih::FactKind as a number (Birth=0 ... Reincarnation=17). See Types.h.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") uint8 Kind = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FName KindName;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Year = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float Significance = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString Text;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bCausedByPlayer = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bInvolvesPlayer = false;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHNotebookEntryView
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Fact = -1;
+	// Ink: this life knows it and can talk about it. Pencil: only the player remembers.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bInk = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FName Source;   // Lived, Told, Read, PublicRecord
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString Text;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHLifeView
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Person = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 LifeNumber = 0;   // 1 = first life
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString Name;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float AgeYears = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") EIHLifeStage Stage = EIHLifeStage::Infant;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 BirthYear = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 ActionsLeft = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Home = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Partner = -1;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Children = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bOpenToRomance = true;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bTryingForChild = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString CauseOfDeath;     // set once dead
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") TArray<FString> Achievements; // across all lives
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Population = 0;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHTimeSkipView
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 FromYear = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 ToYear = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 GapYears = 0;
+	// Empty for an ordinary rebirth; the rule id (own_father, ...) for a causal loop.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString CausalRule;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 PopulationBefore = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 PopulationAfter = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Births = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Deaths = 0;
+	// The biggest things that happened in the gap, oldest first.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") TArray<FIHFactView> Headlines;
+	// Building condition before the gap, by building id (for wear animation).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") TMap<int32, float> ConditionBefore;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bReborn = false; // false: the run ended
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString NewName;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString NewFamily;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHVerbOption
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") EIHVerb Verb = EIHVerb::Befriend;
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") FText Label;
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") int32 Target = -1;   // person
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") int32 Target2 = -1;  // second person (sabotage)
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") int32 Record = -1;
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") int32 Fact = -1;
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") int32 Building = -1; // where it happens
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") bool bAvailable = true;
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") FText Reason;          // why not available
+	// Shown in pencil grey: acting on it is a "slip" others may find uncanny.
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") bool bPastLife = false;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHVerbResult
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bSuccess = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FText Message;
+	// Story verbs: what was told, and whether it is wrong about the subject.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FString StoryText;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bStoryIsWrong = false;
+};

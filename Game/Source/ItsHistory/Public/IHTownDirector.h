@@ -1,0 +1,126 @@
+// Puts the simulation on the street: lays out lots, spawns a building actor per
+// sim building and a character per person who is out and about, runs the daily
+// routine (one visual day per sim week), walks the player's character to the
+// things the player clicks, and plays the time-skip on the buildings.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "IHTypes.h"
+#include "IHTownDirector.generated.h"
+
+class AIHBuildingActor;
+class AIHCharacter;
+class UIHSimSubsystem;
+class UIHBuildingKit;
+class UIHCharacterKit;
+class UStaticMesh;
+class UMaterialInterface;
+class UInstancedStaticMeshComponent;
+class UPointLightComponent;
+
+UCLASS()
+class ITSHISTORY_API AIHTownDirector : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AIHTownDirector();
+
+	static AIHTownDirector* Get(const UObject* WorldContext);
+
+	AIHCharacter* GetPlayerCharacter() const { return PlayerCharacter; }
+	AIHCharacter* FindCharacter(int32 PersonId) const;
+	AIHBuildingActor* FindBuilding(int32 BuildingId) const;
+
+	// Click on the ground: walk there (cancels a pending verb).
+	void MovePlayerTo(const FVector& Location);
+
+	// Walk to the verb's target, then do it.
+	void RequestVerb(const FIHVerbOption& Verb);
+
+	// Where the camera should frame the whole street.
+	FVector GetTownCentre() const { return TownCentre; }
+	float GetTownExtent() const { return TownExtent; }
+
+	// Shots and debug: freeze the visual hour (negative releases).
+	void SetHourOverride(float Hour);
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	UFUNCTION() void HandleStepped();
+	UFUNCTION() void HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase);
+	UFUNCTION() void HandleTimeSkip(const FIHTimeSkipView& Skip);
+	UFUNCTION() void HandleVerbDone(const FIHVerbOption& Verb, const FIHVerbResult& Result);
+	UFUNCTION() void HandleFocusChanged(const FIHFocus& Focus);
+
+	void BuildGround();
+	FTransform LotTransform(int32 BuildingId, EIHBuildingKind Kind, const FVector2D& Footprint);
+	void SyncBuildings(bool bForce);
+	AIHBuildingActor* SpawnBuilding(const FIHBuildingView& View);
+	void UpdatePeople(float DeltaSeconds);
+	AIHCharacter* SpawnPerson(const FIHPersonView& View, const FVector& At);
+	void DespawnPerson(int32 PersonId);
+	void SyncPlayer();
+	void ClearPeople();
+	void UpdateLamps();
+	void UpdatePendingVerb();
+	FVector DoorOf(int32 BuildingId) const;
+	FVector StreetPointNear(const FVector& Location, float Jitter, uint32 Seed) const;
+	float CurrentHour() const;
+
+	UPROPERTY(Transient) TObjectPtr<UIHSimSubsystem> Sim;
+	UPROPERTY(Transient) TObjectPtr<UIHBuildingKit> BuildingKit;
+	UPROPERTY(Transient) TObjectPtr<UIHCharacterKit> CharacterKit;
+	UPROPERTY(Transient) TMap<int32, TObjectPtr<AIHBuildingActor>> Buildings;
+	UPROPERTY(Transient) TMap<int32, TObjectPtr<AIHCharacter>> People;
+	UPROPERTY(Transient) TObjectPtr<AIHCharacter> PlayerCharacter;
+
+	UPROPERTY(VisibleAnywhere, Category = "ItsHistory") TObjectPtr<USceneComponent> Root;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> CubeMesh;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> CylinderMesh;
+	UPROPERTY(Transient) TObjectPtr<UStaticMesh> SphereMesh;
+	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> BaseMaterial;
+	UPROPERTY(Transient) TArray<TObjectPtr<UPointLightComponent>> Lamps;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> LampGlobes;
+
+	// Lots: assigned once per building id, so a house never moves between lives.
+	struct FRowCursor { float North = 0.f; float South = 0.f; };
+	TArray<FRowCursor> Rows;
+	TMap<int32, FTransform> Lots;
+	FVector TownCentre = FVector::ZeroVector;
+	float TownExtent = 8000.f;
+
+	// Per person: what they're doing outdoors now.
+	struct FAgenda
+	{
+		int32 Day = -1;       // sim day the agenda is for
+		float LeaveHome = 8.f;
+		float LeaveWork = 16.5f;
+		float EveningOut = -1.f; // hour they step out in the evening, or -1
+		float EveningBack = -1.f;
+		int32 EveningPlace = -1; // building they visit
+	};
+	TMap<int32, FAgenda> Agendas;
+	TMap<int32, float> EngagedUntil; // people stopped by the player, by world time
+
+	// The verb the player's character is walking toward.
+	bool bHasPendingVerb = false;
+	FIHVerbOption PendingVerb;
+	FVector PendingVerbSpot = FVector::ZeroVector;
+
+	// Time-skip animation.
+	bool bAnimatingSkip = false;
+	bool bSkipStagesApplied = false;
+	FIHTimeSkipView Skip;
+	TMap<int32, float> WearAfter;
+
+	float BuildingRefreshTimer = 0.f;
+	float PeopleTimer = 0.f;
+	int32 MaxVisiblePeople = 70;
+	float HourOverride = -1.f;
+	int32 HoverPerson = -1;
+};
