@@ -466,6 +466,10 @@
       {
         "name": "Unhurried",
         "realHoursPerLife": 24
+      },
+      {
+        "name": "Demo",
+        "realHoursPerLife": 0.625
       }
     ]
   }

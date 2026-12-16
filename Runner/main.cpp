@@ -33,6 +33,7 @@ struct Options {
   std::string narrativeDir; // Data/Narrative: load the text banks and life events
   bool narrativeReport = false;
   bool likeness = false; // plug Libs/Characters into World::likeness
+  std::string pace; // a pacing preset: print how long each life takes in real time at it
 };
 
 bool parseArgs(int argc, char** argv, Options& o) {
@@ -54,6 +55,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
     else if (a == "--narrative" && next(v)) o.narrativeDir = v;
     else if (a == "--narrative-report") o.narrativeReport = true;
     else if (a == "--likeness") o.likeness = true;
+    else if (a == "--pace" && next(v)) o.pace = v;
     else {
       std::fprintf(stderr, "unknown argument: %s\n", a.c_str());
       return false;
@@ -346,6 +348,8 @@ int main(int argc, char** argv) {
               int(w.households.size()));
 
   sim.startRun(policy.get());
+  const Day firstDay = w.today;
+  std::vector<double> lifeYears; // each played life's length, for --pace
   for (int life = 1; life <= opt.lives && sim.state() == RunState::Alive; ++life) {
     const PersonId me = w.soul(sim.playerSoul()).current;
     const size_t factStart = w.facts.size();
@@ -371,6 +375,7 @@ int main(int argc, char** argv) {
       moments.clear();
     }
     printDeath(sim, me);
+    if (!w.person(me).alive()) lifeYears.push_back(w.person(me).ageYears(w.person(me).deathDay));
     if (sim.state() == RunState::Ended || life == opt.lives) break;
     if (sim.state() == RunState::Alive) {
       std::printf("  The soul is reborn the same day (%s).\n", w.soul(sim.playerSoul()).lastCausalRule.c_str());
@@ -396,5 +401,22 @@ int main(int argc, char** argv) {
   }
   const double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
   printSummary(sim, secs);
+  bool paceKnown = false;
+  for (const auto& p : w.cfg.pacing.presets) paceKnown = paceKnown || p.name == opt.pace;
+  if (!opt.pace.empty() && !paceKnown)
+    std::printf("\nPace \"%s\" is not a preset; using \"%s\".\n", opt.pace.c_str(), w.cfg.pacing.defaultPreset.c_str());
+  if (!opt.pace.empty()) {
+    // Timing proof (sim clock only; Gameplay's cards and beats come on top): real time per life at the preset, and what a simulated day
+    // cost this machine against the real time the preset gives it.
+    const double perDay = realSecondsPerSimDay(w.cfg, opt.pace);
+    std::printf("\nPace \"%s\": %.4f real s per sim day (%.1f real min per %g-year life).\n", opt.pace.c_str(), perDay,
+                perDay * w.cfg.pacing.referenceLifeYears * kDaysPerYear / 60.0, w.cfg.pacing.referenceLifeYears);
+    for (size_t i = 0; i < lifeYears.size(); ++i)
+      std::printf("  Life %d: %.1f years = %.1f real min\n", int(i + 1), lifeYears[i],
+                  lifeYears[i] * kDaysPerYear * perDay / 60.0);
+    const double days = double(std::max(1, w.today - firstDay));
+    std::printf("  Sim cost: %.3f ms per sim day here (%.0fx headroom at this pace).\n", 1000.0 * secs / days,
+                perDay / (secs / days));
+  }
   return 0;
 }

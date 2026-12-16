@@ -160,7 +160,9 @@ struct PacePreset {
 struct PacingConfig {
   double referenceLifeYears = 80.0; // a typical full life the presets are sized for
   std::string defaultPreset = "Standard";
-  std::vector<PacePreset> presets{{"Brisk", 12.0}, {"Standard", 18.0}, {"Unhurried", 24.0}};
+  // "Demo" (SIM-05, for the M1 demo GPL-06): a whole life in about 30-45 real
+  // minutes. Not offered on the new-run screen; the demo build picks it by name.
+  std::vector<PacePreset> presets{{"Brisk", 12.0}, {"Standard", 18.0}, {"Unhurried", 24.0}, {"Demo", 0.625}};
 };
 
 struct SocialConfig {

@@ -91,7 +91,91 @@ FactId World::addFact(FactKind kind, double significance, const std::string& tex
   f.causedBySoul = causedBy;
   facts.push_back(f);
   if (onFact) onFact(facts.back());
+  if (eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::Fact;
+    e.fact = f.id;
+    e.factKind = kind;
+    e.subject = actors.empty() ? kNone : actors[0];
+    e.text = text;
+    emit(std::move(e));
+  }
   return f.id;
+}
+
+const char* toString(SimEventKind k) {
+  switch (k) {
+    case SimEventKind::Fact: return "Fact";
+    case SimEventKind::LifeEvent: return "LifeEvent";
+    case SimEventKind::Achievement: return "Achievement";
+    case SimEventKind::Birth: return "Birth";
+    case SimEventKind::Death: return "Death";
+    case SimEventKind::Moved: return "Moved";
+    case SimEventKind::LeftTown: return "LeftTown";
+    case SimEventKind::BuildingStage: return "BuildingStage";
+    case SimEventKind::Rebirth: return "Rebirth";
+    case SimEventKind::RunEnded: return "RunEnded";
+  }
+  return "?";
+}
+
+static GapSummary::BuildingChange buildingState(const World& w, const Building& b) {
+  GapSummary::BuildingChange c;
+  c.building = b.id;
+  c.conditionBefore = c.conditionAfter = b.condition;
+  c.stageBefore = c.stageAfter = b.stage(w.cfg.buildings.ruinBelow, w.cfg.buildings.emptyLotBelow);
+  c.generationBefore = c.generationAfter = b.generation;
+  c.occupantBefore = c.occupantAfter = b.occupant;
+  return c;
+}
+
+void World::beginGap() {
+  gapStart.clear();
+  if (!eventFeed) return;
+  for (const auto& b : buildings) gapStart.push_back(buildingState(*this, b));
+}
+
+void World::endGap(PersonId rebornAs, const std::string& causalRule) {
+  if (!eventFeed || rebirth.soul == kNone) {
+    gapStart.clear();
+    return;
+  }
+  GapSummary g;
+  g.valid = true;
+  g.soul = rebirth.soul;
+  g.previous = rebirth.previous;
+  g.rebornAs = rebornAs;
+  g.deathDay = rebirth.deathDay;
+  g.endDay = today;
+  g.gapYears = (today - rebirth.deathDay) / kDaysPerYear;
+  g.causalRule = causalRule;
+  g.beforeKnown = !gapStart.empty();
+  for (const auto& b : buildings) {
+    GapSummary::BuildingChange c = buildingState(*this, b);
+    if (size_t(b.id) < gapStart.size()) {
+      const auto& s = gapStart[size_t(b.id)];
+      c.conditionBefore = s.conditionBefore;
+      c.stageBefore = s.stageBefore;
+      c.generationBefore = s.generationBefore;
+      c.occupantBefore = s.occupantBefore;
+    } else if (g.beforeKnown) { // built during the gap
+      c.conditionBefore = 0;
+      c.stageBefore = BuildingStage::EmptyLot;
+      c.occupantBefore = kNone;
+    }
+    g.buildings.push_back(c);
+  }
+  for (const auto& p : people) {
+    if (p.id != rebornAs && p.birthDay >= g.deathDay && p.birthDay <= today) g.births.push_back(p.id);
+    if (p.id != g.previous && p.deathDay != kNone && p.deathDay >= g.deathDay && p.deathDay <= today)
+      g.deaths.push_back(p.id);
+  }
+  for (const auto& f : facts)
+    if (f.day >= g.deathDay && f.day <= today && (f.kind == FactKind::MovedIn || f.kind == FactKind::MovedOut))
+      g.moves.push_back(f.id);
+  g.remembered = soul(g.soul).pastLifeFacts;
+  lastGap = std::move(g);
+  gapStart.clear();
 }
 
 const KnownFact* World::knowledgeOf(PersonId p, FactId f) const {

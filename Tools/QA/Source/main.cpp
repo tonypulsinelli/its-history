@@ -176,6 +176,48 @@ int selfTest() {
   expect("building.condition_range", [&] { w.buildings[0].condition = 150.0; });
   expect("culture.range", [&] { w.culture.trust = -0.5; });
   expect("living.has_dead", [&] { w.person(w.living.back()).deathDay = w.today; });
+
+  // Run-end rules: forge the soul's incarnations into a broken chain.
+  Simulation sim2(cfg, 2);
+  sim2.generateTown();
+  qa::IdlePolicy idle;
+  sim2.startRun(&idle);
+  sim2.stepYears(30);
+  World& w2 = sim2.world();
+  Soul& soul = w2.soul(w2.playerSoul);
+  auto expectEnd = [&](const char* rule, bool found) {
+    qa::Violations v;
+    if (found) qa::checkRunEnd(sim2, v);
+    const bool caught = found && v.byRule.count(rule) > 0;
+    std::printf("selftest %-32s %s\n", rule, caught ? "caught" : (found ? "MISSED" : "MISSED (no setup)"));
+    failed += !caught;
+  };
+  // A stranger born within a year of a death: a gap under two years, no loop.
+  PersonId dead = kNone, stranger = kNone;
+  for (const Person& a : w2.people) {
+    if (a.deathDay == kNone || a.suicide) continue;
+    for (const Person& b : w2.people)
+      if (b.birthDay > a.deathDay && b.birthDay - a.deathDay < kDaysPerYear && b.father != a.id && b.mother != a.id &&
+          (b.father == kNone || (w2.person(b.father).father != a.id && w2.person(b.father).mother != a.id)) &&
+          (b.mother == kNone || (w2.person(b.mother).father != a.id && w2.person(b.mother).mother != a.id))) {
+        dead = a.id;
+        stranger = b.id;
+        break;
+      }
+    if (dead != kNone) break;
+  }
+  if (dead != kNone) soul.incarnations = {dead, stranger};
+  expectEnd("gap.under_two_years_without_loop", dead != kNone);
+  // A suicide on the day their child is born, reborn as that child.
+  PersonId parent = kNone, child = kNone;
+  for (const Person& c : w2.people)
+    if (c.mother != kNone && c.birthDay > 0) { parent = c.mother; child = c.id; break; }
+  if (parent != kNone) {
+    w2.person(parent).deathDay = w2.person(child).birthDay;
+    w2.person(parent).suicide = true;
+    soul.incarnations = {parent, child};
+  }
+  expectEnd("loop.rewarded_suicide", parent != kNone);
   return failed;
 }
 
