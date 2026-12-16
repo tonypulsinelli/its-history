@@ -106,9 +106,13 @@ FEMININE_WORDS = ("female", "women", "womens", "woman", "ladies", "girl", "girls
 MASCULINE_WORDS = ("male", "men", "mens", "man", "boy", "boys")
 
 
-def item_dress(path: str) -> str:
-    """'f', 'm' or 'any' from words in a wardrobe item's asset name."""
+def item_dress(path: str, overrides=None) -> str:
+    """'f', 'm' or 'any' from words in a wardrobe item's asset name.
+    overrides: {word: 'f'|'m'} for items whose names carry no sex word."""
     words = tokens(leaf(path))
+    for w in words:
+        if overrides and w in overrides:
+            return overrides[w]
     # Epic's legacy prefix: WI_F_Blouse / WI_M_Shirt (only right after WI_; grooms
     # use _S_/_M_/_L_ later in the name for length).
     if len(words) > 2 and words[0] == "wi" and words[1] in ("f", "m"):
@@ -121,9 +125,9 @@ def item_dress(path: str) -> str:
     return "any"
 
 
-def wearable(items, sex: str):
+def wearable(items, sex: str, overrides=None):
     """Conventional dress: drop items named for the other sex."""
-    return [i for i in items if item_dress(i) in ("any", sex)]
+    return [i for i in items if item_dress(i, overrides) in ("any", sex)]
 
 
 def outfit_plan(entry, sets, outfit_items, key):
@@ -134,7 +138,9 @@ def outfit_plan(entry, sets, outfit_items, key):
     slots = sets["slots"]
     palette = sets["palette"]
     sex = "m" if entry["sex"] == "m" else "f"
-    items = [i for i in wearable(outfit_items, sex) if not any(keyword_hit(d, i) for d in sets["outfitDefault"])]
+    items = [i for i in wearable(outfit_items, sex, sets.get("itemDress")) if not any(keyword_hit(d, i) for d in sets["outfitDefault"])]
+    if entry["age"] < sets.get("noCropOrYogaUnder", 13):  # children: no crop tops or yoga pants
+        items = [i for i in items if not ({"crop", "yoga"} & set(tokens(leaf(i))))]
     order = sets["outfitOrder"]
     pieces = sorted((p for p in entry.get("outfit", []) if slots.get(p["slot"], {}).get("usedForOutfit")),
                     key=lambda p: order.index(p["slot"]))

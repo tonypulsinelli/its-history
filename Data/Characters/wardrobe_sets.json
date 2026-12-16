@@ -35,16 +35,30 @@
         },
         {
           "ours": [
+            "cropped",
+            "crop"
+          ],
+          "metahuman": [
+            "crop top",
+            "tshirt",
+            "t shirt"
+          ]
+        },
+        {
+          "ours": [
             "shirt",
             "blouse",
             "flannel",
             "polo"
           ],
           "metahuman": [
+            "tucked t shirt",
+            "tucked tshirt",
             "shirt",
             "button",
             "polo",
-            "top"
+            "t shirt",
+            "tshirt"
           ]
         },
         {
@@ -55,17 +69,20 @@
             "tank"
           ],
           "metahuman": [
-            "tee",
+            "t shirt",
             "tshirt",
-            "t_shirt",
+            "tee",
+            "tucked t shirt",
+            "tucked tshirt",
             "top"
           ]
         }
       ],
       "fallback": [
-        "tee",
+        "t shirt",
         "tshirt",
-        "top",
+        "sweater",
+        "hoodie",
         "shirt"
       ],
       "usedForOutfit": true
@@ -74,10 +91,22 @@
       "rules": [
         {
           "ours": [
+            "leggings",
+            "yoga"
+          ],
+          "metahuman": [
+            "yoga pants",
+            "leggings"
+          ]
+        },
+        {
+          "ours": [
             "jeans",
             "denim"
           ],
           "metahuman": [
+            "jeans",
+            "slim jeans",
             "jean",
             "denim",
             "pant",
@@ -89,8 +118,7 @@
             "skirt"
           ],
           "metahuman": [
-            "skirt",
-            "pant"
+            "skirt"
           ]
         },
         {
@@ -98,6 +126,7 @@
             "shorts"
           ],
           "metahuman": [
+            "shorts",
             "short",
             "pant"
           ]
@@ -108,11 +137,11 @@
             "slacks",
             "cord",
             "chinos",
-            "leggings",
             "joggers",
             "sweatpants"
           ],
           "metahuman": [
+            "cargo pants",
             "trouser",
             "pant",
             "chino",
@@ -121,9 +150,10 @@
         }
       ],
       "fallback": [
-        "pant",
+        "jeans",
+        "cargo pants",
         "trouser",
-        "jean"
+        "shorts"
       ],
       "usedForOutfit": true
     },
@@ -245,6 +275,10 @@
             "high-tops"
           ],
           "metahuman": [
+            "running shoes",
+            "hightops",
+            "high tops",
+            "casual sneakers",
             "sneaker",
             "trainer",
             "shoe"
@@ -256,6 +290,8 @@
             "wellies"
           ],
           "metahuman": [
+            "boots",
+            "chelsea boots",
             "boot",
             "shoe"
           ]
@@ -266,6 +302,8 @@
             "flip"
           ],
           "metahuman": [
+            "flipflops",
+            "flip flops",
             "sandal",
             "flip",
             "shoe"
@@ -282,6 +320,9 @@
             "shoes"
           ],
           "metahuman": [
+            "flats",
+            "loafers",
+            "oxfords",
             "heel",
             "loafer",
             "oxford",
@@ -291,8 +332,9 @@
         }
       ],
       "fallback": [
-        "shoe",
+        "casual sneakers",
         "sneaker",
+        "shoe",
         "boot"
       ],
       "usedForOutfit": true
@@ -492,7 +534,7 @@
     "white": "#F5F2EA",
     "black": "#2A2828"
   },
-  "outfitNote": "UE 5.8.4 ships one built-in outfit (WI_DefaultGarment). Real variety comes from Epic's free 'MHC Web App to Parametric Clothing Set' on Fab (seller Epic Games; jeans, boots and more, each a MetaHuman wardrobe item), imported into the project under /Game. Each of our pieces gets its own wardrobe item in the Outfits slot; items whose asset name says female/women or male/men are only given to that sex (conventional dress). If no piece matches, the default garment is used, tinted with our palette.",
+  "outfitNote": "UE 5.8.4 ships one built-in outfit (WI_DefaultGarment). Real variety comes from Epic's free 'MHC Web App to Parametric Clothing Set' on Fab (seller Epic Games; 20 items claimed to Tony's Fab library on 16 Dec 2026, Fab Standard License), imported into the project under /Game. Each of our pieces gets its own wardrobe item in the Outfits slot; items whose asset name says female/women or male/men are only given to that sex (conventional dress). If no piece matches, the default garment is used, tinted with our palette.",
   "outfitRoots": [
     "/MetaHumanCharacter/Optional/Clothing",
     "/Game"
@@ -515,5 +557,12 @@
     "goatee",
     "peachfuzz",
     "groom"
-  ]
+  ],
+  "itemDress": {
+    "crop": "f",
+    "yoga": "f",
+    "flats": "f"
+  },
+  "itemDressNote": "Epic's free set names some items without a sex; these words in an item name mark it for one sex only (conventional dress).",
+  "noCropOrYogaUnder": 13
 }

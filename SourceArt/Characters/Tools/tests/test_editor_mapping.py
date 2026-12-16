@@ -63,7 +63,7 @@ class Mapping(unittest.TestCase):
             self.assertIn(o["primary"], self.sets["palette"])
             for x in o["pieces"]:
                 if x["item"]:
-                    self.assertIn(M.item_dress(x["item"]), ("any", e["sex"]), p["asset"])
+                    self.assertIn(M.item_dress(x["item"], self.sets["itemDress"]), ("any", e["sex"]), p["asset"])
                     self.assertNotEqual(x["item"], DEFAULT)
             self.assertTrue(0.0 <= p["skin"]["u"] <= 1.0)
             kids = e["metahuman"]["bodyBand"] in ("baby", "toddler", "child")
@@ -127,6 +127,20 @@ class Mapping(unittest.TestCase):
         self.assertIn("bottom", slots)
         picked = [x["item"] for x in o["pieces"] if x["item"]]
         self.assertEqual(len(picked), len(set(picked)))  # never the same item twice
+
+    def test_epic_free_set_dresses_the_whole_cast(self):
+        # The 20 items claimed from Fab on 16 Dec 2026 (asset names guessed from the listing titles).
+        names = ["Jeans", "SlimJeans", "Boots", "ChelseaBoots", "Hoodie", "Sweater", "TechwearOutfit", "Shorts",
+                 "CargoPants", "TShirt", "TuckedTShirt", "CropTop", "YogaPants", "Oxfords", "Loafers", "Flats",
+                 "FlipFlops", "HighTops", "RunningShoes", "CasualSneakers"]
+        items = [DEFAULT] + ["/Game/Fab/MH/WI_%s.WI_%s" % (n, n) for n in names]
+        for e in self.cast["cast"]:
+            o = M.plan_for(e, self.sets, items, FAKE_GROOMS)["outfit"]
+            slots = {x["slot"] for x in o["pieces"] if x["item"]}
+            self.assertTrue({"top", "bottom"} <= slots or "fullbody" in slots or o["default"], e["name"])
+            for x in o["pieces"]:
+                if x["item"] and (e["sex"] == "m" or e["age"] < 13):
+                    self.assertNotRegex(x["item"], "CropTop|YogaPants" + ("|Flats" if e["sex"] == "m" else ""), e["name"])
 
     def test_item_sex_from_names(self):
         self.assertEqual(M.item_dress("/X/WI_Shirt_Mens.WI_Shirt_Mens"), "m")
