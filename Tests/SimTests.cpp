@@ -706,6 +706,9 @@ TEST_CASE(life_length_presets_set_the_real_time_pace) {
   // A reference 80-year life at "Brisk" takes 12 real hours.
   const double hours = day12 * cfg.pacing.referenceLifeYears * kDaysPerYear / 3600.0;
   CHECK(hours > 11.99 && hours < 12.01);
+  // SIM-05: at the demo pace the sim clock runs an 80-year life in 37.5 real minutes.
+  const double demo = realSecondsPerSimDay(cfg, "Demo") * cfg.pacing.referenceLifeYears * kDaysPerYear / 60.0;
+  CHECK(demo > 37.49 && demo < 37.51);
 }
 
 TEST_CASE(years_are_counted_from_the_founding_not_a_calendar) {
@@ -1832,11 +1835,23 @@ PersonId makeFriend(Fixture& f) {
   }
   return kNone;
 }
+CausalRuleDef& laughingRule(SimConfig& cfg) {
+  for (auto& r : cfg.reincarnation.causalRules)
+    if (r.id == "marrows_bet") return r;
+  return cfg.reincarnation.causalRules.front();
+}
+// The loop's conditions, without its rarity (age, once a run, the roll).
+SimConfig sureLaughing() {
+  SimConfig cfg;
+  cfg.health.deathChanceAtFullDanger = 1.0;
+  laughingRule(cfg).minAgeYears = 0;
+  laughingRule(cfg).chance = 1.0;
+  return cfg;
+}
 } // namespace
 
 TEST_CASE(came_up_laughing_drowning_on_a_dare_at_the_falls_returns_in_26_years) {
-  SimConfig cfg;
-  cfg.health.deathChanceAtFullDanger = 1.0;
+  SimConfig cfg = sureLaughing();
   Fixture f(9, cfg);
   f.makeAdult(Sex::Male, 25);
   const PersonId friendId = makeFriend(f);
@@ -1860,8 +1875,7 @@ TEST_CASE(came_up_laughing_drowning_on_a_dare_at_the_falls_returns_in_26_years) 
 }
 
 TEST_CASE(came_up_laughing_needs_the_place_and_a_living_darer) {
-  SimConfig cfg;
-  cfg.health.deathChanceAtFullDanger = 1.0;
+  SimConfig cfg = sureLaughing();
   {
     Fixture f(9, cfg); // nobody dared you: an ordinary gap
     f.makeAdult(Sex::Male, 25);
@@ -1912,6 +1926,62 @@ TEST_CASE(came_up_laughing_needs_the_place_and_a_living_darer) {
     CHECK(f.w().rebirth.causalRule.empty());
   }
   CHECK(std::string(kAllOmensMetFactText).compare(0, 25, "Every sign of this life h") == 0);
+}
+
+TEST_CASE(came_up_laughing_is_rare_an_elder_once_a_run_and_one_time_in_four) {
+  {
+    SimConfig cfg; // the shipped rule
+    const CausalRuleDef& r = laughingRule(cfg);
+    CHECK(r.minAgeYears == 61 && r.oncePerRun && r.chance == 0.25);
+  }
+  {
+    SimConfig cfg = sureLaughing(); // too young: an ordinary drowning
+    laughingRule(cfg).minAgeYears = 61;
+    Fixture f(9, cfg);
+    f.makeAdult(Sex::Male, 25);
+    CHECK(makeFriend(f) != kNone);
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "the_falls"));
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig cfg = sureLaughing(); // an Elder: it comes back
+    laughingRule(cfg).minAgeYears = 61;
+    Fixture f(9, cfg);
+    f.makeAdult(Sex::Male, 61.05);
+    PersonId friendId = makeFriend(f);
+    if (friendId == kNone) { // nobody that age: make one
+      friendId = f.w().living[0] == f.me().id ? f.w().living[1] : f.w().living[0];
+      f.w().person(friendId).birthDay = f.me().birthDay;
+      f.w().touch(f.me().id, friendId).affinity = 0.9;
+      f.w().touch(friendId, f.me().id).affinity = 0.9;
+    }
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "the_falls", friendId));
+    CHECK(f.w().rebirth.causalRule == "marrows_bet");
+  }
+  {
+    SimConfig cfg = sureLaughing(); // once a run: the second time it's a drowning
+    Fixture f(9, cfg);
+    f.makeAdult(Sex::Male, 25);
+    CHECK(makeFriend(f) != kNone);
+    f.w().soul(f.sim.playerSoul()).loopsFired.push_back("marrows_bet");
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "the_falls"));
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  { // the roll: over many falls about one in four comes back
+    int fired = 0, tries = 0;
+    for (uint64_t seed = 1; seed <= 40; ++seed) {
+      SimConfig cfg = sureLaughing();
+      laughingRule(cfg).chance = 0.25;
+      Fixture f(seed, cfg);
+      f.makeAdult(Sex::Male, 25);
+      if (makeFriend(f) == kNone) continue;
+      if (!f.sim.player().takeRisk("Drowning", 1.0, "the_falls")) continue;
+      ++tries;
+      fired += f.w().rebirth.causalRule == "marrows_bet";
+    }
+    CHECK(tries >= 30);
+    CHECK(fired >= 3 && fired <= 18);
+  }
 }
 
 namespace {
@@ -2680,4 +2750,825 @@ TEST_CASE(the_last_of_a_class_is_the_one_whose_classmates_are_all_gone) {
   w.refreshLiving();
   for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
   CHECK(fired >= 2);
+}
+
+// ---- Haunting (loop_haunting) -----------------------------------------------
+
+namespace {
+// An enemy of the player who lives in a household with a woman who is expecting
+// in `dueInDays`. Returns the enemy.
+PersonId hauntSetup(Fixture& f, int dueInDays) {
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 50);
+  const PersonId me = f.me().id;
+  const PersonId enemy = f.findSingle(Sex::Female, 22, 38);
+  if (enemy == kNone) return kNone;
+  w.touch(me, enemy).affinity = -0.9;
+  w.touch(enemy, me).affinity = -0.9;
+  w.person(enemy).pregnancyDue = w.today + dueInDays;
+  w.person(enemy).pregnancyFather = kNone;
+  return enemy;
+}
+} // namespace
+
+TEST_CASE(haunting_is_born_under_the_enemys_roof_when_the_gap_is_short) {
+  SimConfig cfg;
+  cfg.reincarnation.gapBuckets = {{3, 3, 1.0}}; // every gap rolls 3 years
+  cfg.romance.bondThreshold = 2.0;
+  Fixture f(31, cfg);
+  const PersonId enemy = hauntSetup(f, 4 * kDaysPerYear);
+  CHECK(enemy != kNone);
+  const PersonId me = f.me().id;
+  f.sim.player().die("Fell", false);
+  World& w = f.w();
+  CHECK(w.rebirth.causalRule == "haunting");
+  CHECK(std::find(w.rebirth.enemies.begin(), w.rebirth.enemies.end(), enemy) != w.rebirth.enemies.end());
+  CHECK(w.rebirth.hauntUntil == w.person(me).deathDay + 20 * kDaysPerYear);
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.w().rebirth.causalRule == "haunting" && !f.w().rebirth.enemies.empty());
+  }
+  CHECK(f.sim.resolveAfterlife());
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "haunting");
+  CHECK(s.hasAchievement("Haunting"));
+  const Person& now = f.me();
+  bool underRoof = now.mother == enemy || now.father == enemy;
+  if (now.household != kNone)
+    for (PersonId m : f.w().household(now.household).members) underRoof = underRoof || m == enemy;
+  CHECK(underRoof);
+}
+
+TEST_CASE(haunting_needs_a_short_gap_a_living_enemy_and_no_suicide) {
+  {
+    SimConfig cfg;
+    cfg.reincarnation.gapBuckets = {{30, 30, 1.0}}; // the gap rolls over the window
+    Fixture f(31, cfg);
+    CHECK(hauntSetup(f, 4 * kDaysPerYear) != kNone);
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig cfg;
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    Fixture f(31, cfg);
+    CHECK(hauntSetup(f, 4 * kDaysPerYear) != kNone);
+    f.sim.player().die("Chosen", true); // suicide never counts
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig cfg;
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    Fixture f(31, cfg);
+    f.makeAdult(Sex::Male, 50);
+    for (PersonId c : f.w().contacts(f.me().id)) f.w().touch(f.me().id, c).affinity = 0.2; // nobody hated
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig cfg; // the enemy leaves town with no child on the way: ordinary birth resumes
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    Fixture f(31, cfg);
+    const PersonId enemy = hauntSetup(f, 4 * kDaysPerYear);
+    for (PersonId c : f.w().contacts(f.me().id))
+      if (c != enemy) f.w().touch(f.me().id, c).affinity = 0.2;
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule == "haunting");
+    f.w().person(enemy).pregnancyDue = kNone;
+    f.w().person(enemy).emigrated = true;
+    f.sim.step();
+    CHECK(f.w().rebirth.causalRule.empty() && f.w().rebirth.enemies.empty());
+    CHECK(f.w().rebirth.gapYears == 3); // the gap already rolled stands
+  }
+}
+
+TEST_CASE(haunting_waits_for_a_child_under_their_roof_and_no_longer) {
+  {
+    SimConfig cfg; // an enemy whose household never expects: the haunting lapses a birth window after the gap
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    cfg.romance.bondThreshold = 2.0;
+    Fixture f(31, cfg);
+    const PersonId enemy = hauntSetup(f, 4 * kDaysPerYear);
+    f.w().person(enemy).pregnancyDue = kNone;
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule == "haunting");
+    const Day lapse = f.w().rebirth.earliestBirth + Day(f.w().cfg.reincarnation.birthWindowYears * kDaysPerYear);
+    while (f.w().today < lapse - 7 && f.w().runState == RunState::Afterlife) {
+      f.sim.step();
+      if (f.w().today < lapse - 7) CHECK(f.w().rebirth.causalRule == "haunting");
+    }
+    for (int i = 0; i < 3 && !f.w().rebirth.causalRule.empty(); ++i) f.sim.step();
+    CHECK(f.w().runState != RunState::Afterlife || f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig cfg; // the enemy dies with his child on the way: the haunting holds and takes that child
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    cfg.romance.bondThreshold = 2.0;
+    Fixture f(31, cfg);
+    f.makeAdult(Sex::Male, 50);
+    const PersonId me = f.me().id;
+    World& w = f.w();
+    const PersonId enemy = f.findSingle(Sex::Male, 25, 45);
+    const PersonId mother = f.findSingle(Sex::Female, 22, 38);
+    CHECK(enemy != kNone && mother != kNone);
+    for (PersonId c : w.contacts(me)) w.touch(me, c).affinity = 0.2;
+    w.touch(me, enemy).affinity = -0.9;
+    w.person(mother).pregnancyDue = w.today + 4 * kDaysPerYear;
+    w.person(mother).pregnancyFather = enemy;
+    f.sim.player().die("Fell", false);
+    CHECK(w.rebirth.causalRule == "haunting");
+    sys::kill(w, enemy, "Illness", DeathKind::Illness);
+    f.sim.step();
+    CHECK(w.rebirth.causalRule == "haunting");
+    CHECK(f.sim.resolveAfterlife());
+    CHECK(f.w().soul(f.sim.playerSoul()).lastCausalRule == "haunting");
+    CHECK(f.me().mother == mother && f.me().father == enemy);
+  }
+}
+
+// ---- BLD-06: lots owned apart from living there -----------------------------
+
+TEST_CASE(a_household_buys_an_empty_lot_builds_and_moves_in) {
+  Fixture f(12);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  // Make one house an empty lot nobody lives on.
+  BuildingId lot = kNone;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::House && b.occupant == kNone) {
+      lot = b.id;
+      break;
+    }
+  if (lot == kNone) {
+    for (auto& b : w.buildings)
+      if (b.kind == BuildingKind::House && b.occupant != f.me().household && b.occupant != kNone) {
+        sys::moveHousehold(w, b.occupant, kNone);
+        lot = b.id;
+        break;
+      }
+  }
+  CHECK(lot != kNone);
+  w.building(lot).condition = 0.0;
+  const int gen = w.building(lot).generation;
+  CHECK(sys::stageOf(w, w.building(lot)) == BuildingStage::EmptyLot);
+  const HouseholdId hh = f.me().household;
+  CHECK(hh != kNone);
+  CHECK(f.sim.lotOwner(lot) == kNone);
+  CHECK(f.sim.lotOwner(-3) == kNone);
+  w.household(hh).wealth = 100;
+  CHECK(!api.buyLot(lot, 500));                       // can't afford it
+  CHECK(!api.buyLot(lot, std::nan("")));              // NaN reads as the default price (still too dear)
+  CHECK(w.building(lot).owner == kNone);
+  CHECK(!api.moveHome(lot));                          // not theirs
+  w.household(hh).wealth = 1000;
+  const double town = w.treasury;
+  CHECK(api.buyLot(lot, 500));
+  CHECK(f.sim.lotOwner(lot) == hh);
+  CHECK(w.household(hh).wealth == 500 && w.treasury == town + 500);
+  CHECK(w.records.back().kind == RecordKind::Deed);
+  CHECK(!api.buyLot(lot, 0));                         // already owned
+  // The town neither hands it to anyone nor rebuilds it.
+  // Build mode finished the house: it stands again, and still the town gives it to
+  // nobody, even with a family looking for a home.
+  f.sim.markBuilt(lot);
+  CHECK(sys::stageOf(w, w.building(lot)) != BuildingStage::EmptyLot);
+  CHECK(sys::findFreeHouse(w) != lot);
+  const PersonId lodger = f.findSingle(Sex::Male, 25, 60);
+  CHECK(lodger != kNone);
+  const HouseholdId homeless = sys::newHouseholdFor(w, lodger, "Lodger");
+  for (int i = 0; i < 8; ++i) f.sim.step();
+  CHECK(w.building(lot).occupant == kNone);
+  CHECK(w.household(homeless).home != lot);
+  CHECK(w.building(lot).generation == gen);
+  // Saved and loaded.
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.sim.lotOwner(lot) == hh);
+  }
+  World& w2 = f.w();
+  if (f.sim.player().alive()) {
+    CHECK(f.sim.player().moveHome(lot));
+    CHECK(w2.household(hh).home == lot && w2.building(lot).occupant == hh);
+    CHECK(sys::stageOf(w2, w2.building(lot)) != BuildingStage::EmptyLot);
+    CHECK(w2.building(lot).condition > 90);
+    CHECK(w2.building(lot).generation == gen); // build mode keeps its plan
+    CHECK(!f.sim.player().moveHome(lot));       // already home
+  }
+}
+
+TEST_CASE(an_owned_lot_returns_to_the_town_when_its_household_is_gone) {
+  Fixture f(12);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  BuildingId lot = kNone;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::House && b.occupant != f.me().household && b.occupant != kNone) {
+      sys::moveHousehold(w, b.occupant, kNone);
+      lot = b.id;
+      break;
+    }
+  CHECK(lot != kNone);
+  w.building(lot).condition = 0.0;
+  const PersonId me = f.me().id;
+  const HouseholdId solo = sys::newHouseholdFor(w, me, "Solo");
+  w.household(solo).wealth = 5000;
+  CHECK(f.sim.player().buyLot(lot));                  // the default price
+  CHECK(w.household(solo).wealth == 5000 - w.cfg.economy.defaultLotPrice);
+  f.sim.player().die("Fell", false);                  // the household dies with her
+  CHECK(w.building(lot).owner == kNone);
+}
+
+TEST_CASE(a_bought_lot_follows_the_player_to_a_new_household) {
+  Fixture f(12);
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  BuildingId lot = kNone;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::House && b.occupant != f.me().household && b.occupant != kNone) {
+      sys::moveHousehold(w, b.occupant, kNone);
+      lot = b.id;
+      break;
+    }
+  CHECK(lot != kNone);
+  w.building(lot).condition = 0.0;
+  const HouseholdId parents = f.me().household;
+  w.household(parents).wealth = 5000;
+  CHECK(f.sim.player().buyLot(lot, 300));
+  const HouseholdId mine = sys::newHouseholdFor(w, f.me().id, "Mine"); // she moves out
+  CHECK(f.sim.lotOwner(lot) == mine);
+  f.sim.markBuilt(lot);
+  CHECK(f.sim.player().moveHome(lot));
+  CHECK(w.household(mine).home == lot);
+}
+
+TEST_CASE(an_achievement_during_the_time_skip_keeps_the_save_loadable) {
+  Fixture f(5);
+  f.makeAdult(Sex::Male, 40);
+  f.sim.player().die("Fell", false);
+  World& w = f.w();
+  CHECK(w.runState == RunState::Afterlife);
+  sys::grant(w, f.sim.playerSoul(), "Test While Dead");
+  CHECK(w.facts.back().kind == FactKind::Achievement && w.facts.back().actors.empty());
+  // A save written before the fix: the fact named kNone.
+  w.facts.back().actors = {kNone};
+  const std::string bytes = f.sim.save();
+  std::string err;
+  CHECK_MSG(f.sim.load(bytes, err), err);
+  CHECK(f.w().facts.back().actors.empty());
+  CHECK(f.sim.resolveAfterlife());
+}
+
+// ---- QA-20 Long Table, QA-21 Unmarked ----------------------------------------
+
+namespace {
+// The player (a woman of 25) with a partner who wants no children at all.
+PersonId reluctantPartner(Fixture& f, double affinity) {
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 25);
+  const PersonId me = f.me().id;
+  const PersonId him = f.findSingle(Sex::Male, 22, 40);
+  if (him == kNone) return kNone;
+  w.person(me).partner = him;
+  w.person(him).partner = me;
+  w.person(him).traits.familyDesire = 0.0; // desiredChildren = 0
+  w.touch(him, me).affinity = affinity;
+  w.touch(me, him).affinity = 0.9;
+  f.agent.child = true;
+  return him;
+}
+} // namespace
+
+TEST_CASE(long_table_a_fond_partner_goes_along_with_more_children) {
+  SimConfig cfg;
+  cfg.romance.conceptionChancePerWeek = 1.0;
+  {
+    Fixture f(8, cfg);
+    CHECK(reluctantPartner(f, 0.8) != kNone);
+    for (int i = 0; i < 4 && f.me().pregnancyDue == kNone; ++i) f.sim.step();
+    CHECK(f.me().pregnancyDue != kNone);
+  }
+  {
+    Fixture f(8, cfg); // not fond enough: no
+    CHECK(reluctantPartner(f, 0.1) != kNone);
+    for (int i = 0; i < 4; ++i) f.sim.step();
+    CHECK(f.me().pregnancyDue == kNone);
+  }
+  {
+    SimConfig none = cfg; // and only up to a few more than they wanted
+    none.romance.partnerYieldExtraChildren = 0;
+    Fixture f(8, none);
+    CHECK(reluctantPartner(f, 0.8) != kNone);
+    for (int i = 0; i < 4; ++i) f.sim.step();
+    CHECK(f.me().pregnancyDue == kNone);
+  }
+}
+
+namespace {
+// The player alone in their own household, nobody's kin.
+void aloneInTheWorld(Fixture& f) {
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 70);
+  const PersonId me = f.me().id;
+  const HouseholdId hh = f.me().household;
+  if (hh != kNone) {
+    for (PersonId m : w.household(hh).members)
+      if (m != me) w.person(m).household = kNone;
+    w.household(hh).members = {me};
+    w.household(hh).wealth = 0;
+  }
+}
+} // namespace
+
+TEST_CASE(unmarked_needs_no_stone_and_nobody_who_really_knew_you) {
+  {
+    SimConfig cfg;
+    cfg.legacy.unmarkedMinFamiliarity = 1.01; // nobody knew them that well
+    cfg.legacy.headstoneUnknownChance = 0.0;
+    Fixture f(14, cfg);
+    aloneInTheWorld(f);
+    const PersonId me = f.me().id;
+    CHECK(f.me().children.empty() && f.me().partner == kNone);
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().person(me).headstone == kNone);
+    CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+  }
+  {
+    SimConfig cfg;
+    cfg.legacy.headstoneUnknownChance = 0.0;
+    cfg.legacy.headstoneBaseChance = 0.0;
+    cfg.legacy.headstonePerMourner = 0.0;
+    cfg.legacy.headstoneWealthBonus = 0.0;
+    Fixture f(14, cfg); // one old friend who knew them well: not Unmarked
+    aloneInTheWorld(f);
+    const PersonId me = f.me().id;
+    PersonId friendId = kNone;
+    for (PersonId id : f.w().living)
+      if (id != me && f.w().person(id).ageYears(f.w().today) >= 30 && friendId == kNone) friendId = id;
+    CHECK(friendId != kNone);
+    if (friendId == kNone) return;
+    f.w().touch(friendId, me).familiarity = 0.95;
+    f.w().touch(friendId, me).affinity = 0.5;
+    f.w().touch(me, friendId).familiarity = 0.95; // contacts run both ways
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().person(me).headstone == kNone);
+    CHECK(sys::peopleWhoKnew(f.w(), me) >= 1);
+    CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+  }
+  {
+    SimConfig cfg;
+    cfg.legacy.unmarkedMinFamiliarity = 1.01; // only kin can count
+    cfg.legacy.headstoneUnknownChance = 0.0;
+    cfg.legacy.headstoneBaseChance = 0.0;
+    cfg.legacy.headstonePerMourner = 0.0;
+    cfg.legacy.headstoneWealthBonus = 0.0;
+    Fixture f(14, cfg); // a living partner knew them: not Unmarked
+    aloneInTheWorld(f);
+    const PersonId me = f.me().id;
+    const PersonId wife = f.findSingle(Sex::Female, 30, 90);
+    CHECK(wife != kNone);
+    if (wife == kNone) return;
+    f.w().person(me).partner = wife;
+    f.w().person(wife).partner = me;
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().person(me).headstone == kNone);
+    CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+  }
+}
+
+TEST_CASE(keep_to_yourself_shuts_out_everyone_but_the_household) {
+  // Off by default, and the switch changes nothing until it's used.
+  {
+    Fixture a(21), b(21);
+    CHECK(!a.sim.player().keepsToSelf());
+    b.sim.player().keepToYourself(false);
+    a.sim.stepYears(3);
+    b.sim.stepYears(3);
+    CHECK(a.sim.stateHash() == b.sim.stateHash());
+  }
+  Fixture f(21);
+  f.makeAdult(Sex::Female, 30);
+  const PersonId me = f.me().id;
+  PlayerApi& api = f.sim.player();
+  api.keepToYourself(true);
+  CHECK(api.keepsToSelf());
+  CHECK(f.w().person(me).keepsToSelf);
+
+  auto inMyHouse = [&](PersonId c) {
+    const HouseholdId h = f.w().person(me).household;
+    return h != kNone && f.w().person(c).household == h;
+  };
+  // Someone outside who knew the character well.
+  PersonId outsider = kNone;
+  for (PersonId id : f.w().living)
+    if (id != me && !inMyHouse(id) && f.w().person(id).ageYears(f.w().today) >= 20) {
+      outsider = id;
+      break;
+    }
+  CHECK(outsider != kNone);
+  if (outsider == kNone) return;
+  f.w().touch(outsider, me).familiarity = 0.9;
+  f.w().touch(me, outsider).familiarity = 0.9;
+
+  PersonId housemate = kNone;
+  for (PersonId id : f.w().living)
+    if (id != me && inMyHouse(id) && f.w().person(id).ageYears(f.w().today) >= 3) housemate = id;
+  std::map<PersonId, double> before;
+  for (PersonId c : f.w().contacts(me))
+    if (const Opinion* o = f.w().opinion(c, me)) before[c] = o->familiarity;
+  const Day start = f.w().today;
+  f.sim.stepYears(1);
+  // Nobody outside the household has dealt with them, and they are fading.
+  int outsiders = 0;
+  for (PersonId c : f.w().contacts(me)) {
+    const Opinion* o = f.w().opinion(c, me);
+    if (!o || c == me || inMyHouse(c) || !f.w().person(c).alive()) continue;
+    ++outsiders;
+    auto it = before.find(c);
+    if (it != before.end()) CHECK(o->familiarity <= it->second + 1e-9 || o->familiarity <= 0.1 + 1e-9);
+    CHECK(o->lastContact <= start || before.find(c) == before.end()); // no interaction with anyone outside
+  }
+  CHECK(outsiders > 0);
+  // ...but the household still deals with them.
+  CHECK(housemate != kNone);
+  if (housemate != kNone) CHECK(f.w().opinion(housemate, me) && f.w().opinion(housemate, me)->lastContact > start);
+  CHECK(f.w().opinion(outsider, me)->familiarity <= 0.9 - 50 * f.w().cfg.social.keepToSelfFadePerWeek + 1e-9);
+  CHECK(f.w().opinion(outsider, me)->lastContact < start + 1); // no interaction since
+
+  // The player's own verbs still work.
+  const double fam = f.w().opinion(outsider, me)->familiarity;
+  while (api.actionsLeft() == 0) f.sim.stepDay();
+  CHECK(api.befriend(outsider));
+  CHECK(f.w().opinion(outsider, me)->familiarity > fam);
+
+  // It persists through a save.
+  std::string err;
+  const std::string snap = f.sim.save();
+  Simulation g(SimConfig{}, 1);
+  TestAgent agent;
+  g.setAgent(&agent);
+  CHECK(g.load(snap, err));
+  CHECK(g.player().keepsToSelf());
+  api.keepToYourself(false);
+  CHECK(!api.keepsToSelf());
+}
+
+TEST_CASE(keeping_to_yourself_keeps_you_out_of_other_peoples_stories) {
+  // Social life events cast a solitary character only at keepToSelfCastChance.
+  auto castsOfMeIn = [](double chance, bool on, uint64_t seed) {
+    SimConfig cfg;
+    cfg.social.keepToSelfCastChance = chance;
+    Simulation sim(cfg, seed);
+    std::string err;
+    CHECK(sim.loadNarrative(allNarrative(), err));
+    sim.generateTown();
+    TestAgent agent;
+    sim.startRun(&agent);
+    World& w = sim.world();
+    const PersonId me = sim.player().self().id;
+    sim.player().self().birthDay = w.today - yearsToDays(30);
+    sim.player().keepToYourself(on);
+    int n = 0;
+    w.onLifeEvent = [&](const LifeEventReport& r) {
+      if (r.other != me || r.subject == me) return;
+      const PersonId h = w.person(me).household;
+      if (h != kNone && w.person(r.subject).household == h) return; // the household is exempt
+      const Person& s = w.person(r.subject);
+      if (s.partner == me || s.latePartner == me || s.mother == me || s.father == me) return; // kin casts
+      const Person& m = w.person(me);
+      if (m.mother == r.subject || m.father == r.subject || s.killedBy == me) return;
+      ++n;
+    };
+    for (int week = 0; week < 52 * 15 && sim.player().alive(); ++week) sim.step();
+    return n;
+  };
+  // Several towns: whether anyone casts you in 15 years of one town is luck.
+  auto castsOfMe = [&](double chance, bool on) {
+    int n = 0;
+    for (uint64_t seed : {31u, 32u, 33u, 34u}) n += castsOfMeIn(chance, on, seed);
+    return n;
+  };
+  const int open = castsOfMe(0.0, false);
+  const int shut = castsOfMe(0.0, true);
+  CHECK(open > 0);
+  CHECK(shut == 0);
+}
+
+// ---- Event feed (SIM-04) ----------------------------------------------------
+
+TEST_CASE(the_event_feed_reports_in_order_and_never_changes_history) {
+  Fixture off(21), on(21);
+  on.sim.enableEventFeed(true);
+  std::vector<SimEvent> all;
+  for (int week = 0; week < 5 * kWeeksPerYear; ++week) {
+    off.sim.step();
+    on.sim.step();
+    for (auto& e : on.sim.takeEvents()) all.push_back(std::move(e));
+  }
+  CHECK(off.sim.stateHash() == on.sim.stateHash());
+  CHECK(std::equal(std::begin(off.w().textRng.state), std::end(off.w().textRng.state), std::begin(on.w().textRng.state)));
+  CHECK(off.sim.takeEvents().empty()); // off: nothing recorded
+  int facts = 0, births = 0;
+  Day last = 0;
+  bool ordered = true;
+  for (const auto& e : all) {
+    ordered = ordered && e.day >= last;
+    last = e.day;
+    facts += e.kind == SimEventKind::Fact;
+    if (e.kind == SimEventKind::Birth) {
+      ++births;
+      CHECK(on.w().person(e.subject).birthDay == e.day && on.w().person(e.subject).mother == e.other);
+    }
+    if (e.kind == SimEventKind::Fact) CHECK(on.w().fact(e.fact).kind == e.factKind);
+    if (e.kind == SimEventKind::Death) CHECK(on.w().person(e.subject).deathDay == e.day);
+  }
+  CHECK(ordered);
+  CHECK(births > 0);
+  // Every fact of the five years is in the feed, once.
+  int factsSince = 0;
+  for (const auto& f : on.w().facts) factsSince += f.day > off.w().today - 5 * kDaysPerYear;
+  CHECK(facts == factsSince);
+  CHECK(on.sim.takeEvents().empty()); // drained
+}
+
+TEST_CASE(the_gap_summary_tells_what_the_time_skip_changed) {
+  Fixture f(5);
+  f.sim.enableEventFeed(true);
+  f.makeAdult(Sex::Male, 40);
+  const PersonId me = f.me().id;
+  const SoulId soul = f.sim.playerSoul();
+  CHECK(!f.sim.lastGap().valid);
+  f.sim.player().die("Fell", false);
+  const Day died = f.w().today;
+  CHECK(f.sim.resolveAfterlife());
+  const GapSummary& g = f.sim.lastGap();
+  CHECK(g.valid && g.beforeKnown);
+  CHECK(g.soul == soul && g.previous == me && g.rebornAs == f.me().id);
+  CHECK(g.deathDay == died && g.endDay == f.w().today);
+  CHECK(g.gapYears == (g.endDay - g.deathDay) / kDaysPerYear);
+  CHECK(g.buildings.size() == f.w().buildings.size());
+  CHECK(g.remembered == f.w().soul(soul).pastLifeFacts);
+  CHECK(std::find(g.births.begin(), g.births.end(), g.rebornAs) == g.births.end());
+  CHECK(std::find(g.deaths.begin(), g.deaths.end(), me) == g.deaths.end());
+  for (PersonId b : g.births) CHECK(f.w().person(b).birthDay > died);
+  for (PersonId d : g.deaths) CHECK(f.w().person(d).deathDay >= died);
+  CHECK(std::is_sorted(g.births.begin(), g.births.end()));
+  bool aged = false;
+  for (const auto& c : g.buildings) { // "after" = at the rebirth (the week's upkeep may follow)
+    CHECK(c.building >= 0 && size_t(c.building) < f.w().buildings.size());
+    aged = aged || c.conditionBefore != c.conditionAfter;
+  }
+  CHECK(g.gapYears < 2 || aged);
+  for (FactId m : g.moves)
+    CHECK(f.w().fact(m).kind == FactKind::MovedIn || f.w().fact(m).kind == FactKind::MovedOut);
+  // The feed has the death, then the rebirth, in that order.
+  const auto events = f.sim.takeEvents();
+  int deathAt = -1, rebirthAt = -1;
+  for (size_t i = 0; i < events.size(); ++i) {
+    if (events[i].kind == SimEventKind::Death && events[i].subject == me) deathAt = int(i);
+    if (events[i].kind == SimEventKind::Rebirth) {
+      rebirthAt = int(i);
+      CHECK(events[i].subject == g.rebornAs && events[i].other == me);
+    }
+  }
+  CHECK(deathAt >= 0 && rebirthAt > deathAt);
+}
+
+TEST_CASE(the_feed_on_or_off_keeps_the_hash_across_death_and_rebirth) {
+  Fixture off(7), on(7);
+  on.sim.enableEventFeed(true);
+  int moved = 0, stages = 0, deaths = 0, rebirths = 0;
+  for (int life = 0; life < 2; ++life) {
+    for (Fixture* f : {&off, &on}) {
+      f->sim.stepYears(3);
+      if (f->sim.state() != RunState::Alive) continue;
+      f->sim.player().die("Fell", false);
+      f->sim.resolveAfterlife();
+    }
+    CHECK(off.sim.stateHash() == on.sim.stateHash());
+    for (const auto& e : on.sim.takeEvents()) {
+      moved += e.kind == SimEventKind::Moved;
+      stages += e.kind == SimEventKind::BuildingStage;
+      deaths += e.kind == SimEventKind::Death;
+      rebirths += e.kind == SimEventKind::Rebirth;
+      if (e.kind == SimEventKind::BuildingStage) CHECK(e.stageBefore != e.stageAfter && e.building != kNone);
+      if (e.kind == SimEventKind::Moved) CHECK(e.building != e.fromBuilding);
+    }
+  }
+  CHECK(moved > 0 && stages > 0 && deaths > 0);
+  CHECK(rebirths >= 1);
+}
+
+TEST_CASE(a_load_keeps_the_feed_switch_and_empties_the_list) {
+  Fixture f(5);
+  f.sim.enableEventFeed(true);
+  f.makeAdult(Sex::Male, 40);
+  f.sim.player().die("Fell", false); // mid-gap save: the "before" is lost on load
+  for (int i = 0; i < 3; ++i) f.sim.step();
+  const std::string bytes = f.sim.save();
+  CHECK(!f.w().events.empty());
+  std::string err;
+  CHECK_MSG(f.sim.load(bytes, err), err);
+  CHECK(f.sim.eventFeedEnabled());
+  CHECK(f.w().events.empty());
+  CHECK(f.sim.resolveAfterlife());
+  CHECK(f.sim.lastGap().valid && !f.sim.lastGap().beforeKnown);
+  for (const auto& c : f.sim.lastGap().buildings) CHECK(c.conditionBefore == c.conditionAfter);
+  f.sim.enableEventFeed(false);
+  CHECK(f.w().events.empty());
+}
+
+
+// ---- Return to Sender, Family Resemblance, The Same Name (QA-19) ------------
+
+TEST_CASE(return_to_sender_comes_back_when_your_letter_is_delivered) {
+  SimConfig cfg;
+  cfg.romance.bondThreshold = 2.0;
+  Fixture f(33, cfg);
+  f.makeAdult(Sex::Male, 50);
+  World& w = f.w();
+  const RecordId letter = f.sim.player().writeDeadLetter("See you soon.", w.year() + 6);
+  CHECK(letter != kNone);
+  f.sim.player().die("Fell", false);
+  CHECK(w.rebirth.causalRule == "return_to_sender");
+  CHECK(w.rebirth.letter == letter);
+  const Day due = w.record(letter).deliverOn;
+  CHECK(w.rebirth.earliestBirth == due);
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.w().rebirth.letter == letter);
+  }
+  CHECK(f.sim.resolveAfterlife());
+  CHECK(f.me().birthDay >= due);
+  for (const Person& p : f.w().people) { // the first birth in town on or after the day
+    bool bornHere = false; // immigrants' children were born elsewhere
+    for (const Fact& fact : f.w().facts)
+      bornHere = bornHere || (fact.kind == FactKind::Birth && !fact.actors.empty() && fact.actors[0] == p.id);
+    CHECK(!(bornHere && p.birthDay >= due && p.birthDay < f.me().birthDay));
+  }
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "return_to_sender" && s.hasAchievement("Return to Sender"));
+  f.sim.step(); // delivered on the new life's first week
+  CHECK(f.w().record(letter).delivered);
+}
+
+TEST_CASE(return_to_sender_needs_a_letter_due_after_the_gap_that_survives) {
+  {
+    Fixture f(33); // due too soon (inside the minimum gap): an ordinary roll
+    f.makeAdult(Sex::Male, 50);
+    CHECK(f.sim.player().writeDeadLetter("Soon.", f.w().year() + 1) != kNone);
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule != "return_to_sender");
+  }
+  {
+    Fixture f(33); // suicide never counts
+    f.makeAdult(Sex::Male, 50);
+    CHECK(f.sim.player().writeDeadLetter("Later.", f.w().year() + 6) != kNone);
+    f.sim.player().die("Fell", true);
+    CHECK(f.w().rebirth.causalRule != "return_to_sender");
+  }
+  {
+    Fixture f(33); // the letter burns: back to the roll, from the death
+    f.makeAdult(Sex::Male, 50);
+    const RecordId letter = f.sim.player().writeDeadLetter("Later.", f.w().year() + 6);
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule == "return_to_sender");
+    f.w().record(letter).destroyed = true;
+    f.sim.step();
+    CHECK(f.w().rebirth.causalRule.empty() && f.w().rebirth.letter == kNone);
+    CHECK(f.w().rebirth.earliestBirth == f.w().rebirth.deathDay + f.w().rebirth.gapYears * kDaysPerYear);
+  }
+}
+
+namespace {
+// A sworn enemy of the player, a young woman expecting in `dueInDays`, kills them.
+PersonId cradleSetup(Fixture& f, int dueInDays, double affinity) {
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 50);
+  const PersonId me = f.me().id;
+  const PersonId killer = f.findSingle(Sex::Female, 22, 38);
+  if (killer == kNone) return kNone;
+  w.touch(me, killer).affinity = affinity;
+  w.person(killer).pregnancyDue = w.today + dueInDays;
+  w.person(killer).pregnancyFather = kNone;
+  sys::killBy(w, me, killer, "Killed by " + w.nameOf(killer), true);
+  return killer;
+}
+} // namespace
+
+TEST_CASE(family_resemblance_is_born_to_the_sworn_enemy_who_killed_you) {
+  SimConfig cfg;
+  cfg.romance.bondThreshold = 2.0;
+  Fixture f(31, cfg);
+  const PersonId me = f.me().id;
+  const PersonId killer = cradleSetup(f, 3 * kDaysPerYear, -0.9);
+  CHECK(killer != kNone);
+  World& w = f.w();
+  CHECK(w.person(me).deathKind == DeathKind::Killed);
+  CHECK(w.rebirth.causalRule == "killers_cradle" && w.rebirth.killer == killer);
+  CHECK(w.rebirth.earliestBirth == w.rebirth.deathDay + 2 * kDaysPerYear);
+  CHECK(f.sim.resolveAfterlife());
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "killers_cradle" && s.hasAchievement("Family Resemblance"));
+  CHECK(f.me().mother == killer);
+  CHECK(std::binary_search(s.pastEnemies.begin(), s.pastEnemies.end(), killer));
+}
+
+TEST_CASE(a_will_for_the_house_outranks_a_letter_to_yourself) {
+  // Narrative priority: Your Own Heir (5) before Return to Sender (6).
+  SimConfig cfg;
+  const auto& rules = cfg.reincarnation.causalRules;
+  auto pos = [&](const char* id) {
+    for (size_t i = 0; i < rules.size(); ++i)
+      if (rules[i].id == id) return int(i);
+    return -1;
+  };
+  CHECK(pos("killers_cradle") < pos("your_own_heir"));
+  CHECK(pos("your_own_heir") < pos("return_to_sender"));
+  CHECK(pos("return_to_sender") < pos("marrows_bet"));
+  CHECK(pos("marrows_bet") < pos("haunting"));
+}
+
+TEST_CASE(family_resemblance_needs_a_sworn_enemy_and_their_line) {
+  {
+    Fixture f(31); // killed by someone you didn't hate: no loop
+    CHECK(cradleSetup(f, 3 * kDaysPerYear, 0.2) != kNone);
+    CHECK(f.w().rebirth.causalRule != "killers_cradle");
+  }
+  {
+    SimConfig cfg;
+    cfg.romance.bondThreshold = 2.0;
+    Fixture f(31, cfg); // the killer dies with no child on the way: the loop breaks
+    const PersonId killer = cradleSetup(f, 3 * kDaysPerYear, -0.9);
+    CHECK(f.w().rebirth.causalRule == "killers_cradle");
+    f.w().person(killer).pregnancyDue = kNone;
+    sys::kill(f.w(), killer, "Illness");
+    f.sim.step();
+    CHECK(f.w().rebirth.causalRule != "killers_cradle" && f.w().rebirth.killer == kNone);
+  }
+}
+
+namespace {
+// Everyone alive fondly remembers the player's last self, whose stone stands.
+void rememberFondly(Fixture& f, PersonId past) {
+  World& w = f.w();
+  if (w.person(past).headstone == kNone) {
+    const RecordId r = w.addRecord(RecordKind::Headstone, past, kNone, w.cemetery, "Here lies", {});
+    w.person(past).headstone = r;
+  }
+  for (PersonId id : w.living) {
+    Memory m;
+    m.subject = past;
+    m.impression = 0.9;
+    m.strength = 0.9;
+    w.person(id).memories.push_back(m);
+  }
+}
+} // namespace
+
+TEST_CASE(the_same_name_a_fond_parent_names_the_child_after_a_past_self) {
+  SimConfig cfg;
+  cfg.reincarnation.gapBuckets = {{2, 2, 1.0}};
+  Fixture f(12, cfg);
+  f.makeAdult(Sex::Female, 60);
+  const PersonId past = f.me().id;
+  f.sim.player().die("Fell", false);
+  rememberFondly(f, past);
+  CHECK(f.sim.resolveAfterlife());
+  const std::string first = f.me().firstName, middle = f.me().middleName;
+  const std::string name = f.w().person(past).firstName;
+  CHECK(f.me().sex == Sex::Female ? first == name : middle == name);
+  CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("The Same Name"));
+  const std::string full = f.me().fullName();
+  bool recorded = false;
+  for (const auto& r : f.w().records)
+    if (r.kind == RecordKind::BirthRecord && r.subject == f.me().id) recorded = r.text.find(full) != std::string::npos;
+  CHECK(recorded); // the birth record carries the new name
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.me().firstName == first && f.me().middleName == middle);
+  }
+}
+
+TEST_CASE(the_same_name_needs_a_legible_undefaced_stone) {
+  SimConfig cfg;
+  cfg.reincarnation.gapBuckets = {{2, 2, 1.0}};
+  Fixture f(12, cfg);
+  f.makeAdult(Sex::Female, 60);
+  const PersonId past = f.me().id;
+  f.sim.player().die("Fell", false);
+  rememberFondly(f, past);
+  f.w().record(f.w().person(past).headstone).defaced = true;
+  CHECK(f.sim.resolveAfterlife());
+  CHECK(f.me().middleName.empty());
+  CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("The Same Name"));
+  for (const auto& fact : f.w().facts) CHECK(fact.text.find(" named ") == std::string::npos || fact.kind != FactKind::Birth);
 }

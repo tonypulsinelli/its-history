@@ -56,6 +56,23 @@ public:
   bool wantsChild(const ih::World&, const ih::Person& self) override { return self.children.size() < 4; }
 };
 
+// Goes over the Falls on a dare from a friend at every chance from 16
+// (Came Up Laughing), otherwise a family life.
+class DarerPolicy : public ih::FamilyPolicy {
+public:
+  explicit DarerPolicy(double fromAge = 16) : fromAge_(fromAge) {}
+  void onDay(ih::PlayerApi& api) override;
+private:
+  double fromAge_;
+};
+
+// Plays the gameplay levers hard: lives healthily, studies and works at full
+// effort, sinks money into the house every season, quits a job now and then.
+class StriverPolicy : public ih::FamilyPolicy {
+public:
+  void takeTurn(ih::PlayerApi& api) override;
+};
+
 // Random verbs with random (sometimes nonsense but in-range) arguments.
 class FuzzPolicy : public ih::PlayerAgent {
 public:
@@ -64,6 +81,61 @@ public:
   bool acceptsBond(const ih::World& w, const ih::Person&, const ih::Person&) override;
   bool wantsChild(const ih::World& w, const ih::Person&) override;
   int chooseBirth(const ih::World& w, const std::vector<ih::PersonId>& m) override;
+  int chooseLifeEvent(const ih::World& w, const ih::LifeEventOffer& offer) override;
+  // Lets the fuzzer reach Simulation-level calls (building plans). Optional.
+  ih::Simulation* sim_ = nullptr;
+};
+
+// --- Achievement chasers (Narrative's QA-18/19 follow-up) -------------------
+// Each plays toward one rare achievement so the sweep measures whether it is
+// reachable at all; the sim still rolls every outcome.
+
+// Your Own Grandchild: a family life; on the day a grandchild is born, a
+// reckless dare (the sim decides if it kills).
+class GrandparentPolicy : public ih::FamilyPolicy {
+public:
+  void onDay(ih::PlayerApi& api) override;
+  bool wantsChild(const ih::World&, const ih::Person& self) override { return self.children.size() < 4; }
+};
+
+// Long Table: marries early and never stops wanting children.
+class BigFamilyPolicy : public ih::FamilyPolicy {
+public:
+  bool wantsChild(const ih::World&, const ih::Person&) override { return true; }
+};
+
+// Unmarked: keeps to themself, never bonds or has children, lives as long as
+// they can so everyone who knew them is gone first.
+class HermitPolicy : public ih::PlayerAgent {
+public:
+  void takeTurn(ih::PlayerApi& api) override;
+  bool acceptsBond(const ih::World&, const ih::Person&, const ih::Person&) override { return false; }
+  bool wantsChild(const ih::World&, const ih::Person&) override { return false; }
+};
+
+// Superstitious: the completionist plus extra friends, so every omen kind
+// (friends, enemy, married, children, age, diaries, echoes) gets a push.
+class OmensPolicy : public CompletionistPolicy {
+public:
+  void takeTurn(ih::PlayerApi& api) override;
+};
+
+// Wrong Door: chases omens, makes enemies on purpose, and with the choice
+// picks the mother whose family hated a past self the most.
+class GrudgePolicy : public OmensPolicy {
+public:
+  void takeTurn(ih::PlayerApi& api) override;
+  int chooseBirth(const ih::World& w, const std::vector<ih::PersonId>& mothers) override;
+};
+
+// Family Tradition / Full Circle: every loop it can reach. As a man a reckless
+// dare on each child's birth day (own_father); as a woman always wants
+// children (own_mother is the sim's call); on a grandchild's birth day, the
+// same dare (own_grandchild).
+class LooperPolicy : public ih::FamilyPolicy {
+public:
+  void onDay(ih::PlayerApi& api) override;
+  bool wantsChild(const ih::World&, const ih::Person&) override { return true; }
 };
 
 } // namespace qa

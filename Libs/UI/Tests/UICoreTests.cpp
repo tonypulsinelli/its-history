@@ -32,7 +32,8 @@ struct IdleAgent : PlayerAgent {
 // A run played by a scripted policy up to `yearsIntoLife` years into the
 // second life, with a snapshot of the town taken at the first death.
 struct SecondLife {
-  explicit SecondLife(uint64_t runSeed, int yearsIntoLife = 20) : sim(SimConfig{}, runSeed), seed(runSeed) {
+  explicit SecondLife(uint64_t runSeed, int yearsIntoLife = 20, const SimConfig& cfg = SimConfig{})
+      : sim(cfg, runSeed), seed(runSeed) {
     sim.generateTown();
     sim.startRun(&policy);
     while (sim.state() == RunState::Alive) sim.step();
@@ -63,9 +64,9 @@ struct SecondLife {
 // The first run from `seed` up (at most 40 seeds) whose player is reborn and
 // still alive `yearsIntoLife` years later. Sim changes reshuffle every seed,
 // so tests search instead of hard-coding one that happens to work today.
-std::unique_ptr<SecondLife> livingSecondLife(uint64_t seed, int yearsIntoLife = 20) {
+std::unique_ptr<SecondLife> livingSecondLife(uint64_t seed, int yearsIntoLife = 20, const SimConfig& cfg = SimConfig{}) {
   for (uint64_t s = seed; s < seed + 40; ++s) {
-    std::unique_ptr<SecondLife> run(new SecondLife(s, yearsIntoLife));
+    std::unique_ptr<SecondLife> run(new SecondLife(s, yearsIntoLife, cfg));
     if (run->alive()) return run;
   }
   return nullptr;
@@ -934,7 +935,12 @@ TEST_CASE(ui_time_skip_is_capped_and_counts_the_gap) {
 }
 
 TEST_CASE(ui_rebirth_card_and_causal_loop_title) {
-  auto lifeOwner = livingSecondLife(10, 0);
+  // The family policy writes itself dead letters, so Return to Sender (SIM-21) would
+  // place most rebirths: switch it off here to keep the plain "N years later" path.
+  SimConfig noLetter;
+  for (auto& rule : noLetter.reincarnation.causalRules)
+    if (rule.id == "return_to_sender") rule.enabled = false;
+  auto lifeOwner = livingSecondLife(10, 0, noLetter);
   CHECK(lifeOwner != nullptr);
   if (!lifeOwner) return;
   SecondLife& run = *lifeOwner;
@@ -991,6 +997,17 @@ TEST_CASE(ui_rebirth_card_and_causal_loop_title) {
   CHECK(loop.causalTitle == "Your Own Father");
   CHECK(loop.gapTitle == "Your Own Father");
   CHECK(!loop.bChoiceUnlocked && !loop.bHasChoice && !loop.bChosenByPlayer); // a loop is never a choice
+
+  // Return to Sender (SIM-21) reads as a loop too.
+  bool sawLetter = false;
+  for (uint64_t s = 10; s < 30 && !sawLetter; ++s) {
+    SecondLife run(s, 0);
+    if (!run.reborn || run.w().soul(run.soul()).lastCausalRule != "return_to_sender") continue;
+    sawLetter = true;
+    CHECK(run.rebirth.bCausalLoop);
+    CHECK(run.rebirth.causalTitle == "Return to Sender");
+  }
+  CHECK(sawLetter);
 }
 
 // Picks the last mother it is offered, and remembers the offer.

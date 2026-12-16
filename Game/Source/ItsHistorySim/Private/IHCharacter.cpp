@@ -77,6 +77,8 @@ FIHWhereaboutsHooks::FProvider FIHWhereaboutsHooks::Provider;
 FIHWhereaboutsHooks::FReactionProvider FIHWhereaboutsHooks::ReactionProvider;
 FIHWhereaboutsHooks::FDoorOf FIHWhereaboutsHooks::DoorOf;
 FIHWhereaboutsHooks::FLotOf FIHWhereaboutsHooks::LotOf;
+FIHWhereaboutsHooks::FRouteProvider FIHWhereaboutsHooks::RouteProvider;
+FIHWhereaboutsHooks::FPavementNear FIHWhereaboutsHooks::PavementNear;
 
 float AIHCharacter::StageScale(EIHLifeStage Stage)
 {

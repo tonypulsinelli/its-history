@@ -212,6 +212,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("enemyThreshold", s.enemyThreshold);
     v.f("friendThreshold", s.friendThreshold);
     v.f("opinionDecayPerYear", s.opinionDecayPerYear);
+    v.f("keepToSelfFadePerWeek", s.keepToSelfFadePerWeek);
+    v.f("keepToSelfCastChance", s.keepToSelfCastChance);
   });
   v.obj("romance", [&] {
     auto& r = c.romance;
@@ -231,6 +233,9 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("crowdedConceptionMultiplier", r.crowdedConceptionMultiplier);
     v.f("pregnancyDays", r.pregnancyDays);
     v.f("baseDesiredChildren", r.baseDesiredChildren);
+    v.f("partnerYieldExtraChildren", r.partnerYieldExtraChildren);
+    v.f("partnerYieldMaxChildren", r.partnerYieldMaxChildren);
+    v.f("partnerYieldMinAffinity", r.partnerYieldMinAffinity);
     v.f("traitInheritanceNoise", r.traitInheritanceNoise);
   });
   v.obj("economy", [&] {
@@ -242,6 +247,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("publicRepairCostPerPoint", e.publicRepairCostPerPoint);
     v.f("newHouseCost", e.newHouseCost);
     v.f("rebuildHouseCost", e.rebuildHouseCost);
+    v.f("defaultLotPrice", e.defaultLotPrice);
     v.f("rebuildLandmarkCost", e.rebuildLandmarkCost);
     v.f("schoolEducationPerWeek", e.schoolEducationPerWeek);
     v.f("startingWealthPerHousehold", e.startingWealthPerHousehold);
@@ -279,6 +285,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
   v.obj("legacy", [&] {
     auto& l = c.legacy;
     v.f("headstoneBaseChance", l.headstoneBaseChance);
+    v.f("unmarkedMinFamiliarity", l.unmarkedMinFamiliarity);
+    v.f("headstoneUnknownChance", l.headstoneUnknownChance);
     v.f("headstonePerMourner", l.headstonePerMourner);
     v.f("headstoneWealthBonus", l.headstoneWealthBonus);
     v.f("hatedThreshold", l.hatedThreshold);
@@ -309,6 +317,9 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("weightRemembersYou", r.weightRemembersYou);
     v.f("birthWindowYears", r.birthWindowYears);
     v.f("heirKinDepth", r.heirKinDepth);
+    v.f("sameNameEnabled", r.sameNameEnabled);
+    v.f("sameNameMinImpression", r.sameNameMinImpression);
+    v.f("sameNameMinStrength", r.sameNameMinStrength);
     v.template arr<CausalRuleDef>("causalRules", r.causalRules, [&](CausalRuleDef& d) {
       v.f("id", d.id);
       v.f("achievement", d.achievement);
@@ -324,6 +335,11 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
       v.f("requiredPlace", d.requiredPlace);
       v.f("requiresDareWitness", d.requiresDareWitness);
       v.f("fixedGapYears", d.fixedGapYears);
+      v.f("windowYears", d.windowYears);
+      v.f("minAgeYears", d.minAgeYears);
+      v.f("oncePerRun", d.oncePerRun);
+      v.f("chance", d.chance);
+      v.f("gapFrom", d.gapFrom);
     });
   });
   v.obj("culture", [&] {

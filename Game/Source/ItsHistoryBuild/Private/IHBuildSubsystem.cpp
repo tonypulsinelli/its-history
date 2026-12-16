@@ -29,6 +29,18 @@ THIRD_PARTY_INCLUDES_END
 #ifndef IHB_SIM_SPEND
 #define IHB_SIM_SPEND 0
 #endif
+#ifndef IHB_SIM_LOT_OWNER
+#define IHB_SIM_LOT_OWNER 0
+#endif
+#ifndef IHB_SIM_BUY_LOT
+#define IHB_SIM_BUY_LOT 0
+#endif
+#ifndef IHB_SIM_MOVE_HOME
+#define IHB_SIM_MOVE_HOME 0
+#endif
+#ifndef IHB_SIM_MARK_BUILT
+#define IHB_SIM_MARK_BUILT 0
+#endif
 
 namespace
 {
@@ -363,7 +375,20 @@ bool UIHBuildSubsystem::MakeBuilder(int32 BuildingId, ihb::Builder& Out) const
 	Out.ageYears = P.ageYears(W.today);
 	Out.today = W.today;
 	Out.buildingCondition = B.condition;
-	Out.owns = P.household != ih::kNone && B.occupant == P.household;
+	// An empty lot has nothing to repair: building a new house on it is allowed.
+	// Only while the plan has no standing room, so a decayed house still needs repair first.
+	if (B.condition < W.cfg.buildings.emptyLotBelow)
+	{
+		bool bStanding = false;
+		const ihb::Plan& Plan = PlanFor(BuildingId);
+		for (const ihb::Piece& Piece : Plan.pieces)
+		{
+			const int32 Di = BuildCatalog.find(Piece.def);
+			bStanding |= !Piece.remnant && Di >= 0 && BuildCatalog.pieces[size_t(Di)].category == ihb::Category::Room;
+		}
+		if (!bStanding) Out.buildingCondition = 100.0;
+	}
+	Out.owns = P.household != ih::kNone && (B.occupant == P.household || OwnsLot(P.household, BuildingId));
 	double Wealth = 0.0;
 	if (P.household != ih::kNone && size_t(P.household) < W.households.size())
 	{
@@ -488,24 +513,7 @@ FIHBuildVerdict UIHBuildSubsystem::DoAction(const FIHBuildAction& Action)
 	const ih::Simulation* S = Sim->GetSimulation();
 	const int32 Household = S ? S->world().people[size_t(Who.person)].household : ih::kNone;
 	// Pays (or, negative, refunds) the household. False, and nothing paid, if it can't.
-	auto Spend = [this, Household](double Amount) -> bool
-	{
-		if (Amount == 0.0) return true;
-#if IHB_SIM_SPEND == 1
-		ih::Simulation* Mutable = Sim->GetSimulation();
-		if (!Mutable) return false;
-		ih::PlayerApi Api(*Mutable);
-		(void)Household;
-		return Api.spendOnBuilding(Amount);
-#elif IHB_SIM_SPEND == 2
-		ih::Simulation* Mutable = Sim->GetSimulation();
-		(void)Household;
-		return Mutable && Mutable->spendOnBuilding(Amount);
-#else
-		SpentByHousehold.FindOrAdd(Household) += Amount;
-		return true;
-#endif
-	};
+	auto Spend = [this, Household](double Amount) -> bool { return PayFromHousehold(Household, Amount); };
 	auto CantPay = [this](ihb::Verdict V)
 	{
 		V.refusal = ihb::Refusal::CantAfford;
@@ -689,11 +697,43 @@ bool UIHBuildSubsystem::SetPlanText(int32 BuildingId, const FString& Text)
 	return true;
 }
 
+bool UIHBuildSubsystem::GetBuildContext(int32 BuildingId, ihb::Plan& OutPlan, ihb::Builder& OutWho) const
+{
+	ihb::Builder Who;
+	if (BuildingId < 0 || !MakeBuilder(BuildingId, Who)) return false;
+	OutPlan = PlanFor(BuildingId);
+	OutWho = Who;
+	return true;
+}
+
+void UIHBuildSubsystem::SetToolFromUI(const FString& PieceId)
+{
+	if (!IsValid(Preview)) return;
+	if (PieceId.IsEmpty())
+	{
+		Preview->SetTool(FString()); // no tool: the ghost and the tag go away
+		return;
+	}
+	if (BuildCatalog.find(ToStd(PieceId)) < 0)
+	{
+		UE_LOG(LogItsHistory, Warning, TEXT("Build: no catalog piece \"%s\"."), *PieceId);
+		return;
+	}
+	Preview->SetTool(PieceId);
+}
+
+FString UIHBuildSubsystem::GetBuildModeRefusal(int32 BuildingId) const
+{
+	if (!Sim || !Sim->GetSimulation()) return TEXT("The sim isn't running (or the time-skip is under way).");
+	if (Sim->GetPhase() != EIHPhase::Living) return TEXT("Only a living player can build.");
+	FIHBuildingView View;
+	if (BuildingId < 0 || !Sim->GetBuilding(BuildingId, View)) return FString::Printf(TEXT("There is no building %d."), BuildingId);
+	return FString();
+}
+
 bool UIHBuildSubsystem::BeginBuildMode(int32 BuildingId)
 {
-	if (!Sim || !Sim->GetSimulation() || Sim->GetPhase() != EIHPhase::Living) return false;
-	FIHBuildingView View;
-	if (!Sim->GetBuilding(BuildingId, View)) return false;
+	if (!GetBuildModeRefusal(BuildingId).IsEmpty()) return false;
 	EndBuildMode();
 	ActiveBuilding = BuildingId;
 	PlanFor(BuildingId);
@@ -751,7 +791,9 @@ void UIHBuildSubsystem::HandleStepped()
 	const int64 Today = GetToday();
 	const int64 Since = LastSteppedDay;
 	LastSteppedDay = Today;
-	if (ActiveBuilding < 0 || Since < 0 || Today <= Since) return;
+	if (Since < 0 || Today <= Since) return;
+	MarkFinishedHouses();
+	if (ActiveBuilding < 0) return;
 	// A piece finishing or a permit coming through redraws the lot.
 	bool bChanged = false;
 	for (const ihb::Piece& P : PlanFor(ActiveBuilding).pieces) bChanged |= P.readyOn > Since && P.readyOn <= Today;
@@ -835,4 +877,247 @@ void UIHBuildSubsystem::HandleTimeSkip(const FIHTimeSkipView& Skip)
 		}
 	}
 	GenerationsBeforeSkip.Reset();
+}
+
+// --- money and lots ------------------------------------------------------------
+
+bool UIHBuildSubsystem::PayFromHousehold(int32 Household, double Amount)
+{
+	if (Amount == 0.0) return true;
+#if IHB_SIM_SPEND == 1
+	ih::Simulation* Mutable = Sim ? Sim->GetSimulation() : nullptr;
+	if (!Mutable) return false;
+	ih::PlayerApi Api(*Mutable);
+	(void)Household;
+	return Api.spendOnBuilding(Amount);
+#elif IHB_SIM_SPEND == 2
+	ih::Simulation* Mutable = Sim ? Sim->GetSimulation() : nullptr;
+	(void)Household;
+	return Mutable && Mutable->spendOnBuilding(Amount);
+#else
+	if (Household == ih::kNone) return false;
+	SpentByHousehold.FindOrAdd(Household) += Amount;
+	return true;
+#endif
+}
+
+bool UIHBuildSubsystem::OwnsLot(int32 Household, int32 BuildingId) const
+{
+#if IHB_SIM_LOT_OWNER
+	const ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
+	if (!S || Household == ih::kNone) return false;
+#if IHB_SIM_LOT_OWNER == 1
+	ih::PlayerApi Api(*const_cast<ih::Simulation*>(S));
+	return Api.lotOwner(BuildingId) == Household;
+#else
+	return S->lotOwner(BuildingId) == Household;
+#endif
+#else
+	(void)Household;
+	(void)BuildingId;
+	return false;
+#endif
+}
+
+int32 UIHBuildSubsystem::GetLotPrice(int32 BuildingId) const
+{
+	if (BuildingId < 0) return 0;
+	return int32(ihb::lotPrice(PlanFor(BuildingId).lot, BuildRules));
+}
+
+bool UIHBuildSubsystem::BuyLot(int32 BuildingId, FString& OutReason)
+{
+	OutReason.Reset();
+	FIHBuildingView View;
+	if (!Sim || !Sim->GetSimulation() || !Sim->GetBuilding(BuildingId, View))
+	{
+		OutReason = TEXT("That lot isn't on the town map right now.");
+		return false;
+	}
+	if (View.Stage != EIHBuildingStage::EmptyLot)
+	{
+		OutReason = TEXT("Only an empty lot can be bought.");
+		return false;
+	}
+#if IHB_SIM_BUY_LOT
+	ih::Simulation* S = Sim->GetSimulation();
+#if IHB_SIM_BUY_LOT == 1
+	ih::PlayerApi Api(*S);
+	const bool bBought = Api.buyLot(BuildingId, double(GetLotPrice(BuildingId))); // the price the panel shows
+#else
+	const bool bBought = S->buyLot(BuildingId, double(GetLotPrice(BuildingId)));
+#endif
+	if (!bBought)
+	{
+		OutReason = TEXT("The lot can't be bought: not enough money, or it isn't for sale.");
+		return false;
+	}
+	OnPlanChanged.Broadcast(BuildingId);
+	return true;
+#else
+	OutReason = TEXT("Lots aren't for sale yet.");
+	return false;
+#endif
+}
+
+FString UIHBuildSubsystem::KitPermitKey(int32 BuildingId, int32 Rooms, int32 Storeys) const
+{
+	return FString::Printf(TEXT("%d/kit/%d/%d"), BuildingId, Rooms, Storeys);
+}
+
+FIHBuildVerdict UIHBuildSubsystem::CheckHouseKit(int32 Rooms, int32 Storeys) const
+{
+	FIHBuildVerdict R;
+	ihb::Builder Who;
+	if (ActiveBuilding < 0 || !MakeBuilder(ActiveBuilding, Who))
+	{
+		R.Refusal = TEXT("NotInBuildMode");
+		R.Reason = TEXT("You're not building right now.");
+		return R;
+	}
+	Rooms = FMath::Max(1, Rooms);
+	Storeys = FMath::Max(1, Storeys);
+	const ihb::Plan& Plan = PlanFor(ActiveBuilding);
+	const std::vector<ihb::Action> Kit = ihb::houseKit(Plan, BuildCatalog, BuildRules, Rooms, Storeys);
+	if (Kit.empty())
+	{
+		R.Refusal = TEXT("NoRoom");
+		R.Reason = TEXT("A house won't fit on this lot.");
+		return R;
+	}
+	const FString Key = KitPermitKey(ActiveBuilding, Rooms, Storeys);
+	Who.permitGranted = PermitGranted(Key);
+	ihb::Verdict V = ihb::priceKit(Plan, BuildCatalog, BuildRules, Who, Kit);
+	// Same tag as a single piece: building waits for the permit.
+	if (V.ok() && V.permit && !Who.permitGranted) V.refusal = ihb::Refusal::NeedsPermit;
+	return ToVerdict(V, PermitPending(Key));
+}
+
+FIHBuildVerdict UIHBuildSubsystem::BuildHouseKit(int32 Rooms, int32 Storeys)
+{
+	FIHBuildVerdict R;
+	ihb::Builder Who;
+	if (ActiveBuilding < 0 || !MakeBuilder(ActiveBuilding, Who))
+	{
+		R.Refusal = TEXT("NotInBuildMode");
+		R.Reason = TEXT("You're not building right now.");
+		return R;
+	}
+	Rooms = FMath::Max(1, Rooms);
+	Storeys = FMath::Max(1, Storeys);
+	ihb::Plan& Plan = PlanFor(ActiveBuilding);
+	const std::vector<ihb::Action> Kit = ihb::houseKit(Plan, BuildCatalog, BuildRules, Rooms, Storeys);
+	if (Kit.empty())
+	{
+		R.Refusal = TEXT("NoRoom");
+		R.Reason = TEXT("A house won't fit on this lot.");
+		return R;
+	}
+	const ih::Simulation* S = Sim->GetSimulation();
+	const int32 Household = S ? S->world().people[size_t(Who.person)].household : ih::kNone;
+	const FString Key = KitPermitKey(ActiveBuilding, Rooms, Storeys);
+	Who.permitGranted = PermitGranted(Key);
+	ihb::Verdict Check = ihb::priceKit(Plan, BuildCatalog, BuildRules, Who, Kit);
+	if (Check.refusal == ihb::Refusal::NeedsPermit || (Check.ok() && Check.permit && !Who.permitGranted))
+	{
+		// One filing covers the whole house: the fee now, built once it's granted.
+		Check.refusal = ihb::Refusal::NeedsPermit;
+		if (PermitPending(Key)) return ToVerdict(Check, true);
+		if (!PayFromHousehold(Household, double(Check.permitFee)))
+		{
+			Check.refusal = ihb::Refusal::CantAfford;
+			return ToVerdict(Check, false);
+		}
+		PermitsReadyOn.Add(Key, Who.today + Check.permitDays);
+		OnPlanChanged.Broadcast(ActiveBuilding);
+		Check.refusal = ihb::Refusal::NeedsPermit;
+		return ToVerdict(Check, true);
+	}
+	if (!Check.ok()) return ToVerdict(Check, false);
+	if (!PayFromHousehold(Household, Check.cost))
+	{
+		Check.refusal = ihb::Refusal::CantAfford;
+		return ToVerdict(Check, false);
+	}
+	const ihb::Verdict Done = ihb::applyKit(Plan, BuildCatalog, BuildRules, Who, Kit);
+	if (!Done.ok())
+	{
+		PayFromHousehold(Household, -Check.cost); // give it back
+		return ToVerdict(Done, false);
+	}
+	PermitsReadyOn.Remove(Key);
+	PushPlanToSim(ActiveBuilding, Plan);
+	OnPlanChanged.Broadcast(ActiveBuilding);
+	return ToVerdict(Done, false);
+}
+
+bool UIHBuildSubsystem::IsHabitable(int32 BuildingId, FString& OutWhyNot) const
+{
+	OutWhyNot.Reset();
+	if (BuildingId < 0 || !Sim || !Sim->GetSimulation())
+	{
+		OutWhyNot = TEXT("That building isn't on the town map right now.");
+		return false;
+	}
+	std::string Why;
+	const bool bOk = ihb::habitable(PlanFor(BuildingId), BuildCatalog, ihb::Day(GetToday()), &Why);
+	if (!bOk) OutWhyNot = ToF(Why);
+	return bOk;
+}
+
+bool UIHBuildSubsystem::MoveIn(int32 BuildingId, FString& OutReason)
+{
+	if (!IsHabitable(BuildingId, OutReason)) return false;
+	ihb::Builder Who;
+	if (!MakeBuilder(BuildingId, Who) || !Who.owns)
+	{
+		OutReason = TEXT("Your household doesn't own this house.");
+		return false;
+	}
+#if IHB_SIM_MOVE_HOME
+	ih::Simulation* S = Sim->GetSimulation();
+#if IHB_SIM_MOVE_HOME == 1
+	ih::PlayerApi Api(*S);
+	const bool bMoved = Api.moveHome(BuildingId);
+#else
+	const bool bMoved = S->moveHome(BuildingId);
+#endif
+	if (!bMoved)
+	{
+		OutReason = TEXT("The move didn't go through.");
+		return false;
+	}
+	OnPlanChanged.Broadcast(BuildingId);
+	return true;
+#else
+	OutReason = TEXT("Moving house isn't in the game yet.");
+	return false;
+#endif
+}
+
+void UIHBuildSubsystem::MarkFinishedHouses()
+{
+	// A house built on an empty or ruined lot counts as standing once it's
+	// habitable: the sim resets its condition (same generation, so the plan stays).
+#if IHB_SIM_MARK_BUILT
+	ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
+	if (!S) return;
+	const int64 Today = GetToday();
+	TArray<int32> Marked; // broadcast after the loop: listeners may read plans
+	for (auto& Entry : Plans)
+	{
+		FIHBuildingView View;
+		if (!Sim->GetBuilding(Entry.first, View)) continue;
+		if (View.Stage != EIHBuildingStage::EmptyLot && View.Stage != EIHBuildingStage::Ruin) continue;
+		if (!ihb::habitable(Entry.second, BuildCatalog, ihb::Day(Today))) continue;
+#if IHB_SIM_MARK_BUILT == 1
+		ih::PlayerApi Api(*S);
+		Api.markBuilt(Entry.first);
+#else
+		S->markBuilt(Entry.first);
+#endif
+		Marked.Add(Entry.first);
+	}
+	for (int32 Id : Marked) OnPlanChanged.Broadcast(Id);
+#endif
 }

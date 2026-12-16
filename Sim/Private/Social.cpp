@@ -285,11 +285,18 @@ static void conceptions(World& w) {
     if (!m.alive()) continue;
     const double af = f.ageYears(w.today), am = m.ageYears(w.today);
     if (af < rc.fertileMinAge || af > rc.fertileMaxAge || am < rc.fertileMinAge || am > 70) continue;
-    auto wants = [&](const Person& p) {
+    auto playerWants = [&](const Person& p) { return isPlayer(p) && w.agent && w.agent->wantsChild(w, p); };
+    auto wants = [&](const Person& p, const Person& partner) {
       if (isPlayer(p) && w.agent) return w.agent->wantsChild(w, p);
-      return npcWantsChild(w, p);
+      if (npcWantsChild(w, p)) return true;
+      // The player wants another: a fond partner goes along, up to a few more than they wanted.
+      if (!playerWants(partner)) return false;
+      const Opinion* o = w.opinion(p.id, partner.id);
+      return o && o->affinity >= rc.partnerYieldMinAffinity &&
+             int(p.children.size()) < std::min(desiredChildren(w, p) + rc.partnerYieldExtraChildren,
+                                               rc.partnerYieldMaxChildren);
     };
-    if (!wants(f) || !wants(m)) continue;
+    if (!wants(f, m) || !wants(m, f)) continue;
     double chance = rc.conceptionChancePerWeek;
     if (af > 35) chance *= 1.0 - (af - 35) / 12.0;
     const bool ownHome = f.household != kNone && w.household(f.household).home != kNone &&
@@ -341,6 +348,25 @@ static PersonId romanticTarget(World& w, const Person& p) {
   return kNone;
 }
 
+static bool sameHousehold(const World& w, PersonId a, PersonId b) {
+  const PersonId h = w.person(a).household;
+  return h != kNone && h == w.person(b).household;
+}
+
+// SIM-22: everyone outside the household forgets a little of someone who keeps
+// to themselves. No random draws, so the hash is unchanged while nobody does.
+static void fadeTheSolitary(World& w) {
+  const double fade = w.cfg.social.keepToSelfFadePerWeek;
+  for (PersonId id : w.living) {
+    if (!w.person(id).keepsToSelf) continue;
+    for (PersonId c : w.contacts(id)) {
+      if (c == id || sameHousehold(w, id, c)) continue;
+      Opinion* o = w.opinion(c, id);
+      if (o) o->familiarity = clamp01(o->familiarity - fade);
+    }
+  }
+}
+
 void weeklySocial(World& w) {
   holdWeddings(w); // after the week's life events, which saw the wedding as upcoming
   const auto& sc = w.cfg.social;
@@ -377,9 +403,12 @@ void weeklySocial(World& w) {
       else other = romanticTarget(w, p);
       if (other == kNone || other == id || !w.person(other).alive()) continue;
       if (w.person(other).ageYears(w.today) < 3) continue;
+      // Someone who keeps to themselves (SIM-22) only deals with their household.
+      if ((p.keepsToSelf || w.person(other).keepsToSelf) && !sameHousehold(w, id, other)) continue;
       interact(w, id, other, 0.0);
     }
   }
+  fadeTheSolitary(w);
   updateCourtships(w);
   partnersDrift(w);
   conceptions(w);

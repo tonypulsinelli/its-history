@@ -1,11 +1,14 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library tests.
 #include "ItsHistoryNPC/Behaviour.h"
+#include "ItsHistoryNPC/Speech.h"
+#include "ItsHistoryNPC/Streets.h"
 #include "ItsHistoryNPC/Json.h"
 #include "ItsHistoryNPC/Planner.h"
 #include "ItsHistoryNPC/TownLayout.h"
 #include "ItsHistoryNPC/Tuning.h"
 #include "SyntheticTown.h"
 
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -100,6 +103,10 @@ static void testAnimIdsExist() {
   for (const WalkStyle& w : t.walks) CHECK_MSG(known(w.anim), w.anim);
   for (const ReactionRule& r : t.reactions) { CHECK_MSG(known(r.anim), r.anim); CHECK_MSG(known(r.face), r.face); }
   for (const MoodFace& f : t.faces) CHECK_MSG(known(f.anim) && !f.anim.empty(), f.anim);
+  for (const ChatTuning& c : t.chats) {
+    CHECK_MSG(known(c.talkAnim) && known(c.gossipAnim) && known(c.listenAnim), c.talkAnim);
+    CHECK_MSG(known(c.laughAnim) && known(c.gaspAnim), c.laughAnim);
+  }
   CHECK(std::string(t.faceFor(Mood::Grieving)) == "emote_face_grief" && std::string(t.faceFor(Mood::Neutral)).empty());
   CHECK(known("carry_groceries") && known("social_greet_nod") && known("emote_face_grief") && known("loco_walk"));
 }
@@ -381,6 +388,269 @@ static void testReactions() {
   CHECK(sawHug);
 }
 
+static void testChatter() {
+  std::printf("conversations: one voice at a time, everyone agrees who it is\n");
+  const Tuning tu = Tuning::defaults();
+  int spokenTurns = 0, gossip = 0, quiet = 0, repeats = 0, turns = 0, replies = 0, pairs = 0;
+  for (int day = 0; day < 7; ++day) {
+    Town t = town(30, 21, day, Season::Summer, 0.0, 0.0);
+    t.people[3].player = true;
+    TownDay d = planDay(t, tu);
+    for (size_t g = 0; g < d.gatherings.size(); ++g) {
+      const Gathering& gath = d.gatherings[g];
+      if (!tu.chatFor(gath.act)) { CHECK(gath.chat.empty()); continue; }
+      Id lastSpeaker = kNone;
+      const ChatTurn* prev = nullptr;
+      int talkers = 0;
+      for (Id m : gath.members) talkers += (!t.people[size_t(m)].player && t.people[size_t(m)].stage != Stage::Infant) ? 1 : 0;
+      for (const ChatTurn& c : gath.chat) {
+        ++turns;
+        CHECK(chatAt(d, int(g), c.start).turn == c.turn && chatAt(d, int(g), c.end - 1).turn == c.turn);
+        if (c.topic == Talk::None) { ++quiet; prev = &c; continue; }
+        ++spokenTurns;
+        pairs += talkers == 2 ? 1 : 0;
+        gossip += c.topic == Talk::Gossip ? 1 : 0;
+        CHECK(c.speaker != c.listener);
+        CHECK(!t.people[size_t(c.speaker)].player && t.people[size_t(c.speaker)].stage != Stage::Infant);
+        CHECK(!t.people[size_t(c.listener)].player);
+        repeats += c.speaker == lastSpeaker ? 1 : 0;
+        lastSpeaker = c.speaker;
+        // A reply answers the opener just before it, to the one who said it.
+        if (c.reply) {
+          ++replies;
+          CHECK(prev && prev->topic == c.topic && !prev->reply && prev->speaker == c.listener && prev->listener == c.speaker);
+          CHECK(c.topic == Talk::SmallTalk || c.topic == Talk::Congratulate);
+        }
+        // Both are there when the turn starts.
+        for (Id who : {c.speaker, c.listener}) {
+          const Block& b = blockAt(*d.planOf(who), c.start);
+          CHECK_MSG(b.gathering == int(g) && b.act == gath.act, "a voice from someone who isn't there");
+        }
+        // Everyone present agrees who is talking.
+        const int mid = (c.start + c.end) / 2;
+        int speaking = 0;
+        for (Id who : gath.members) {
+          const DayPlan* p = d.planOf(who);
+          if (!p || blockAt(*p, mid).gathering != int(g) || blockAt(*p, mid).act != gath.act) continue;
+          const Whereabouts w = whereabouts(d, t, tu, who, mid);
+          if (t.people[size_t(who)].stage == Stage::Infant || t.people[size_t(who)].player) { CHECK(!w.speaking); continue; }
+          CHECK(w.talk == c.topic && w.speaker == c.speaker && w.reply == c.reply);
+          speaking += w.speaking ? 1 : 0;
+        }
+        // The speaker talks unless they've already left (a turn is a few minutes).
+        const Block& sb = blockAt(*d.planOf(c.speaker), mid);
+        CHECK(speaking == ((sb.gathering == int(g) && sb.act == gath.act) ? 1 : 0));
+        prev = &c;
+      }
+    }
+  }
+  std::printf("  %d turns: %d spoken (%d gossip, %d replies, %d in pairs), %d quiet, %d same voice twice running\n", turns, spokenTurns,
+              gossip, replies, pairs, quiet, repeats);
+  CHECK(spokenTurns > 50 && gossip > 0 && quiet > 0 && replies > 0 && pairs > 0);
+  CHECK(repeats == 0); // nobody speaks two turns running, in pairs too
+  // The conversation never changes the plan's hash.
+  {
+    Town t = town(30, 21, 2, Season::Summer, 0.0, 0.0);
+    TownDay d = planDay(t, tu);
+    const uint64_t h = hashTownDay(d);
+    for (Gathering& g : d.gatherings) g.chat.clear();
+    CHECK(hashTownDay(d) == h);
+  }
+
+  // Bands follow interactions.json.
+  CHECK(bandOf(tu, 0.9, 0.9, true, false) == Band::Partner);
+  CHECK(bandOf(tu, -0.9, 0.9, false, true) == Band::Family);
+  CHECK(bandOf(tu, -0.5, 0.5, false, false) == Band::Enemy);
+  CHECK(bandOf(tu, 0.8, 0.7, false, false) == Band::Close);
+  CHECK(bandOf(tu, 0.5, 0.2, false, false) == Band::Friend);
+  CHECK(bandOf(tu, 0.1, 0.2, false, false) == Band::Acquaintance);
+  CHECK(bandOf(tu, 0.1, 0.05, false, false) == Band::Stranger);
+
+  // Mourners and wedding guests.
+  Person npc;
+  npc.stage = Stage::Adult;
+  npc.seed = 7;
+  PlayerTie tie;
+  tie.kin = true;
+  tie.familiarity = 0.6;
+  Reaction r = reactToPlayer(tu, npc, Mood::Grieving, tie, true, 3, Activity::Funeral);
+  CHECK(std::string(r.anim) == "social_hug_long_comfort" && r.say == Talk::Condole && r.band == Band::Family);
+  tie = PlayerTie();
+  r = reactToPlayer(tu, npc, Mood::Grieving, tie, true, 3, Activity::Funeral);
+  CHECK(std::string(r.kind) == "Glance" && r.say == Talk::None); // strangers at a funeral only look
+  tie.feud = true;
+  tie.familiarity = 0.6;
+  r = reactToPlayer(tu, npc, Mood::Neutral, tie, true, 3, Activity::Wedding);
+  CHECK(std::string(r.kind) == "Avoid" && r.say == Talk::None); // an enemy at a wedding keeps away
+  tie = PlayerTie();
+  tie.familiarity = 0.3;
+  r = reactToPlayer(tu, npc, Mood::Neutral, tie, true, 3, Activity::Wedding);
+  CHECK(std::string(r.kind) == "Wave" && r.say == Talk::Congratulate);
+  tie.affinity = 0.5;
+  tie.familiarity = 0.5;
+  r = reactToPlayer(tu, npc, Mood::Neutral, tie, true, 1, Activity::Stroll);
+  CHECK(std::string(r.kind) == "Wave" && r.say == Talk::Greet && r.band == Band::Friend);
+}
+
+static void testSpeech() {
+  std::printf("speech: Narrative's talk lines by band, tokens filled or the line skipped\n");
+  std::string text;
+  CHECK(readFile(std::string(IHNPC_DATA_DIR) + "/Narrative/interactions.json", text));
+  TalkBank bank;
+  std::string err;
+  CHECK_MSG(loadTalkBank(text, bank, err), err);
+  for (size_t b = 0; b < size_t(Band::Count); ++b) CHECK_MSG(!bank.opener[b].empty(), toString(Band(b)));
+  std::string out;
+  CHECK(fillTokens("Hi, {other_first}. I'm {first}.", {{"first", "Ada"}, {"other_first", "Bo"}}, out) && out == "Hi, Bo. I'm Ada.");
+  CHECK(!fillTokens("How's the {job}?", {{"first", "Ada"}}, out));
+  CHECK(!fillTokens("broken {first", {{"first", "Ada"}}, out));
+  const std::map<std::string, std::string> tok = {{"first", "Ada"}, {"other_first", "Bo"}};
+  for (uint64_t salt = 0; salt < 50; ++salt) {
+    for (size_t b = 0; b < size_t(Band::Count); ++b) {
+      const std::string a = pickLine(bank, Band(b), false, tok, salt);
+      CHECK(a == pickLine(bank, Band(b), false, tok, salt)); // the same turn says the same thing
+      CHECK(a.find('{') == std::string::npos);
+    }
+  }
+  // A reply with the opener's salt answers that opener (lines come in pairs).
+  for (uint64_t salt = 0; salt < 40; ++salt) {
+    const std::string o = pickLine(bank, Band::Family, false, tok, salt);
+    const std::string r = pickLine(bank, Band::Family, true, tok, salt);
+    for (size_t i = 0; i < bank.opener[size_t(Band::Family)].size(); ++i) {
+      std::string oi;
+      if (fillTokens(bank.opener[size_t(Band::Family)][i], tok, oi) && oi == o && i < bank.reply[size_t(Band::Family)].size()) {
+        std::string ri;
+        CHECK(fillTokens(bank.reply[size_t(Band::Family)][i], tok, ri) && ri == r);
+      }
+    }
+  }
+  TalkBank none;
+  CHECK(!loadTalkBank("{\"interactions\": []}", none, err));
+  CHECK(pickLine(none, Band::Friend, false, tok, 1).empty());
+}
+
+// Does segment p-q cross the rectangle (centre c, half sizes hx along u, hy along v)?
+static bool segmentHitsBox(const Pt& p, const Pt& q, double cx, double cy, double ux, double uy, double hx, double hy) {
+  // Into box coordinates, then clip the segment against the box (Liang-Barsky).
+  const double vx = -uy, vy = ux;
+  const double px = (p.x - cx) * ux + (p.y - cy) * uy, py = (p.x - cx) * vx + (p.y - cy) * vy;
+  const double qx = (q.x - cx) * ux + (q.y - cy) * uy, qy = (q.x - cx) * vx + (q.y - cy) * vy;
+  double t0 = 0, t1 = 1;
+  const double dx = qx - px, dy = qy - py;
+  const double P[4] = {-dx, dx, -dy, dy}, Q[4] = {px + hx, hx - px, py + hy, hy - py};
+  for (int k = 0; k < 4; ++k) {
+    if (P[k] == 0) { if (Q[k] < 0) return false; continue; }
+    const double r = Q[k] / P[k];
+    if (P[k] < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+    else { if (r < t0) return false; if (r < t1) t1 = r; }
+  }
+  return t0 < t1;
+}
+
+static void testStreets() {
+  std::printf("streets: routes keep to the pavement, never through a house\n");
+  const Tuning tu = Tuning::defaults();
+  // A plain street along +X with lanes either side.
+  {
+    StreetGraph g;
+    std::string err;
+    CHECK(loadStreets("{\"nodes\":[{\"id\":0,\"location\":[0,0,0]},{\"id\":1,\"location\":[10000,0,0]},{\"id\":2,\"location\":[10000,10000,0]}],"
+                      "\"edges\":[{\"from\":0,\"to\":1,\"width\":800,\"sidewalk\":200},{\"from\":1,\"to\":2,\"width\":800,\"sidewalk\":200}]}", g, err));
+    CHECK(g.edges.size() == 2 && g.nodeEdges[1].size() == 2);
+    Pt a{10, 8, 0}, b{60, 8, 0}, c{60, -8, 0};
+    std::vector<Pt> r = walkRoute(g, tu, a, b);
+    CHECK(r.front().x == a.x && r.back().x == b.x);
+    for (size_t k = 1; k + 1 < r.size(); ++k) CHECK_MSG(r[k].y > 4.0, "walks on its own side, off the road"); // kerb at 4 m
+    r = walkRoute(g, tu, a, c); // crosses once, near the end
+    int crossings = 0;
+    for (size_t k = 0; k + 1 < r.size(); ++k) crossings += (r[k].y > 0) != (r[k + 1].y > 0) ? 1 : 0;
+    CHECK(crossings == 1);
+    CHECK(r[r.size() - 3].x > 55.0); // the crossing is at the goal, not at the start
+    // Round the corner onto the second street.
+    Pt d{108, 50, 0};
+    r = walkRoute(g, tu, a, d);
+    CHECK(routeLength(r) < 10 + 90 + 50 + 20);
+    for (size_t k = 1; k + 1 < r.size(); ++k) {
+      // Never cuts across the block inside the corner (x < 95, y > 5).
+      CHECK_MSG(!(r[k].x < 95.0 && r[k].y > 15.0), "cut the corner");
+    }
+    const Pt mid = pointAlong(r, 0.5);
+    CHECK(mid.x >= 0 && mid.x <= 120);
+    // Next door: straight over.
+    CHECK(walkRoute(g, tu, a, Pt{15, 8, 0}).size() == 2);
+    Pt pv;
+    CHECK(pavementNear(g, tu, Pt{30, 20, 0}, 2.0, pv));
+    CHECK(pv.y > 4.0 && pv.y < 6.0 && pv.x > 31.0 && pv.x < 33.0);
+    CHECK(!pavementNear(g, tu, Pt{30, 500, 0}, 2.0, pv)); // nowhere near a street
+  }
+  // A sharp junction (a 160 degree turn): the corner must not shoot down the street.
+  {
+    StreetGraph g;
+    std::string err;
+    CHECK(loadStreets("{\"nodes\":[{\"id\":0,\"location\":[0,0,0]},{\"id\":1,\"location\":[10000,0,0]},{\"id\":2,\"location\":[0,3600,0]}],"
+                      "\"edges\":[{\"from\":0,\"to\":1,\"width\":800,\"sidewalk\":200},{\"from\":1,\"to\":2,\"width\":800,\"sidewalk\":200}]}", g, err));
+    for (int side = -1; side <= 1; side += 2) {
+      const std::vector<Pt> r = walkRoute(g, tu, Pt{20, 8.0 * side, 0}, Pt{30, 36.0 * 0.7 + 8.0 * side, 0});
+      double far = 0;
+      for (const Pt& q : r) far = q.x > far ? q.x : far;
+      CHECK_MSG(far < 100.0 + 3.0 * 5.0 + 1.0, "sharp corner overshoots the junction");
+    }
+  }
+  // The real town: door to door between houses never passes through another house.
+  std::string roads, lots;
+  CHECK(readFile(std::string(IHNPC_DATA_DIR) + "/Town/roads.json", roads));
+  CHECK(readFile(std::string(IHNPC_DATA_DIR) + "/Town/lots.json", lots));
+  StreetGraph g;
+  std::string err;
+  CHECK_MSG(loadStreets(roads, g, err), err);
+  JsonValue root;
+  CHECK(parseJson(lots, root, err));
+  struct Box { double cx, cy, ux, uy, hx, hy; Pt door; };
+  std::vector<Box> boxes;
+  for (const JsonValue& l : root.get("lots")->array) {
+    const JsonValue* tr = l.get("transform");
+    const JsonValue* fp = l.get("footprint");
+    if (!tr || !fp || fp->type != JsonValue::Type::Array) continue;
+    const JsonValue* loc = tr->get("location");
+    const JsonValue* yaw = tr->get("yaw");
+    Box b;
+    b.cx = loc->array[0].number / 100.0;
+    b.cy = loc->array[1].number / 100.0;
+    const double rad = (yaw ? yaw->number : 0.0) * 3.14159265358979 / 180.0;
+    b.ux = std::cos(rad); b.uy = std::sin(rad);       // local +X (frontage)
+    b.hx = fp->array[0].number / 200.0 - 0.3;          // a little inside the walls
+    b.hy = fp->array[1].number / 200.0 - 0.3;
+    // Door on local -Y: centre - v * depth/2, v = (-uy, ux).
+    b.door = Pt{b.cx + b.uy * (b.hy + 0.3), b.cy - b.ux * (b.hy + 0.3), 0};
+    boxes.push_back(b);
+  }
+  CHECK(boxes.size() > 200);
+  int routes = 0, hits = 0, onStreets = 0;
+  double walked = 0, straight = 0;
+  for (size_t i = 0; i < boxes.size(); i += 7) {
+    for (size_t j = 3; j < boxes.size(); j += 29) {
+      if (i == j) continue;
+      const std::vector<Pt> r = walkRoute(g, tu, boxes[i].door, boxes[j].door);
+      ++routes;
+      onStreets += r.size() > 2 ? 1 : 0;
+      walked += routeLength(r);
+      straight += std::sqrt((boxes[i].door.x - boxes[j].door.x) * (boxes[i].door.x - boxes[j].door.x) +
+                            (boxes[i].door.y - boxes[j].door.y) * (boxes[i].door.y - boxes[j].door.y));
+      for (size_t k = 0; k + 1 < r.size(); ++k) {
+        for (size_t h = 0; h < boxes.size(); ++h) {
+          if ((k == 0 && h == i) || (k + 2 == r.size() && h == j)) continue; // leaving and entering their own door
+          const Box& b = boxes[h];
+          if (segmentHitsBox(r[k], r[k + 1], b.cx, b.cy, b.ux, b.uy, b.hx, b.hy)) ++hits;
+        }
+      }
+    }
+  }
+  std::printf("  %d routes (%d on the streets), %d pass through a house; walked %.0f m vs %.0f m straight\n", routes, onStreets, hits,
+              walked, straight);
+  CHECK(routes > 200 && onStreets * 10 > routes * 9);
+  CHECK(hits * 100 < routes); // well under one in a hundred (corners of houses that stand right at a junction)
+}
+
 static void testFormation() {
   std::printf("formations\n");
   const Tuning tu = Tuning::defaults();
@@ -468,6 +738,9 @@ int main() {
   testFuneral();
   testWeather();
   testReactions();
+  testChatter();
+  testSpeech();
+  testStreets();
   testFormation();
   testWalks();
   testTownLayout();

@@ -16,13 +16,18 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 11; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 14; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
-                                  // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will)
-                                  // 9: (Haunting, SIM thread); 10: World::landmarks, town.landmarks and
-                                  //    narrative.newNeighborDays/nextDoorNumberGap in the config (NAR-11)
-                                  // 11: Household flags and pets, World::townEventsHeld, stormUntil, floodUntil,
+                                  // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
+                                  // 9: Haunting (RebirthPlan::enemies, hauntUntil);
+                                  // 10: Building::owner (BLD-06);
+                                  // 11: Person::keepsToSelf (SIM-22);
+                                  // 12: Return to Sender, Family Resemblance, The Same Name (RebirthPlan::letter,
+                                  //     killer, Person::middleName, Soul::pastEnemies)
+                                  // 13: World::landmarks, town.landmarks, economy.rebuildLandmarkCost and
+                                  //     narrative.newNeighborDays/nextDoorNumberGap in the config (NAR-11)
+                                  // 14: Household flags and pets, World::townEventsHeld, stormUntil, floodUntil,
                                   //     weddings; calendar, pets, romance.weddingDelayWeeks in the config (NAR-11)
 } // namespace
 
@@ -116,6 +121,7 @@ template <class A> void io(A& a, Person& p) {
   refs(a, p.recognizedBy, Ref::Person);
   a.str(p.epitaph);
   a.ref(p.latePartner, Ref::Person);
+  a.str(p.middleName);
   vec(a, p.will, 12, [](A& ar, WillClause& c) {
     ar.str(c.id);
     ar.ref(c.beneficiary, Ref::Person);
@@ -130,6 +136,7 @@ template <class A> void io(A& a, Person& p) {
   a.i32(p.careerLevel);
   a.day(p.careerSince);
   a.day(p.jobBarredUntil);
+  a.b(p.keepsToSelf);
 }
 
 template <class A> void io(A& a, Opinion& o) {
@@ -163,6 +170,7 @@ template <class A> void io(A& a, Building& b) {
   a.i32(b.generation);
   refs(a, b.pastOwners, Ref::Person);
   a.str(b.planText);
+  a.ref(b.owner, Ref::Household);
 }
 
 template <class A> void io(A& a, Record& r) {
@@ -189,7 +197,11 @@ template <class A> void io(A& a, Fact& f) {
   a.e(f.kind, FactKind::Resemblance);
   a.f64(f.significance);
   a.str(f.text);
-  refs(a, f.actors, Ref::Person);
+  // QA-15: saves written before the fix can hold kNone (-1) here (an achievement
+  // granted during the time-skip). Read it as "nobody" and drop it, so those
+  // saves load; new saves never write it.
+  vec(a, f.actors, 4, [](A& ar, int32_t& x) { ar.ref(x, Ref::Person, true); });
+  if (A::kReading) f.actors.erase(std::remove(f.actors.begin(), f.actors.end(), kNone), f.actors.end());
   a.ref(f.causedBySoul, Ref::Soul);
 }
 
@@ -238,6 +250,7 @@ template <class A> void io(A& a, Soul& s) {
   strings(a, s.loopsFired);
   vec(a, s.lifeFriendPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
   vec(a, s.lifeFeudPairs, 8, [](A& ar, uint64_t& k) { ar.u64(k); });
+  refs(a, s.pastEnemies, Ref::Person);
 }
 
 template <class A> void io(A& a, TownCulture& c) {
@@ -274,6 +287,10 @@ template <class A> void io(A& a, RebirthPlan& r) {
   a.b(r.chosenByPlayer);
   a.b(r.epilogue);
   a.ref(r.heirHouse, Ref::Building);
+  refs(a, r.enemies, Ref::Person);
+  a.day(r.hauntUntil);
+  a.ref(r.letter, Ref::Record);
+  a.ref(r.killer, Ref::Person);
 }
 
 template <class A> void io(A& a, Rng& r) {
@@ -561,7 +578,9 @@ bool Simulation::load(const std::string& bytes, std::string& error) {
   auto onLifeEvent = std::move(w.onLifeEvent);
   auto onAchievement = std::move(w.onAchievement);
   auto likeness = std::move(w.likeness);
+  const bool eventFeed = w.eventFeed; // the switch is the game's; the list and gap start over
   w = std::move(*fresh);
+  w.eventFeed = eventFeed;
   w.agent = agent;
   w.onFact = std::move(onFact);
   w.onLifeEvent = std::move(onLifeEvent);

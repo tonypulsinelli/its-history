@@ -1,0 +1,83 @@
+// Per-person animation router. Reads its AIHCharacter (activity, speed, age,
+// look) and fills FIHAnimState for the anim blueprint. It's History, a game by Apoth/TP.
+//
+// *** UNTESTED IN UE until the PC builds it.
+//
+// The sim owns *what* a person does; this owns *how it looks* (ANIMATION.md 11).
+// Content rules live in Libs/Animation and are tested there: a minor never gets
+// an adult-only or romance clip, deaths always open on a cut that hides the body.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "IHAnimTypes.h"
+#include "IHTypes.h"
+#include "IHAnimRouterComponent.generated.h"
+
+class AIHCharacter;
+class UAnimSequenceBase;
+class UIHAnimCatalogSubsystem;
+
+UCLASS(ClassGroup = (ItsHistory), meta = (BlueprintSpawnableComponent))
+class ITSHISTORYANIMATION_API UIHAnimRouterComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UIHAnimRouterComponent();
+
+	// Adds a router to a character if it has none. UIHAnimAttachSubsystem calls it
+	// for every AIHCharacter in a game world, so no other module has to.
+	static UIHAnimRouterComponent* EnsureOn(AIHCharacter* Character);
+
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Animation")
+	const FIHAnimState& GetAnimState() const { return State; }
+
+	// The clip for the current row and stage, or null until clips are imported.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Animation")
+	UAnimSequenceBase* GetCurrentClip() const { return CurrentClip; }
+
+	// Mood from gameplay (neutral, happy, sad, angry, tired, tense, flirty, grief) and 0..1 intensity.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
+	void SetMood(FName InMood, float InIntensity);
+
+	// The other person in a paired or group row (picks the height band). Null clears it.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
+	void SetPartner(AIHCharacter* InPartner);
+
+	// Elders with a cane walk and stand with it. Defaults to the look's posture (>= 0.7).
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
+	void SetCaneOverride(bool bUseOverride, bool bHasCane);
+
+	// Re-resolve now (otherwise it runs at the crowd tier's rate).
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
+	void Refresh();
+
+	// The cutaway plan for this person's death. Every plan opens on a cut that hides
+	// the body; children get the cut alone. bShowSupportCard is set for a chosen end.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
+	FIHAnimDeathPlan MakeDeathPlan(EIHDeathKind Kind, bool bInBed) const;
+
+	// Distance (cm) the player camera is treated as from this person; <0 = measure it.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Animation")
+	float DistanceOverrideCm = -1.f;
+
+protected:
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+private:
+	void Resolve();
+	float CameraDistanceCm() const;
+	UIHAnimCatalogSubsystem* Catalog() const;
+
+	UPROPERTY(Transient) FIHAnimState State;
+	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> CurrentClip;
+	UPROPERTY(Transient) TWeakObjectPtr<AIHCharacter> Partner;
+	FName Mood = TEXT("neutral");
+	float MoodIntensity = 0.5f;
+	bool bCaneOverride = false;
+	bool bCaneValue = false;
+	float SinceResolve = 0.f; // carries the remainder so 60/30 Hz tiers keep their rate
+	bool bWarnedRefused = false;
+};

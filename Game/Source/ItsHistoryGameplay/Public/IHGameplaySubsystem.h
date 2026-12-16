@@ -54,6 +54,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") FIHObligationView GetObligation() const;
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") TArray<FIHDareView> GetDares() const;
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") TArray<FIHHabitView> GetHabits() const;
+	// For the wheel's Take a risk confirm (UI): the chance a risk at Danger (0..1)
+	// kills, as the sim will roll it. Danger <= 0 = the plain TakeRisk verb's chance.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") float GetRiskChance(float Danger) const;
+	// Seasons (played days) until the sim takes another risk, rounded up; 0 = ready.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") int32 GetRiskCooldownSeasons() const;
 	// Activities the player can queue now (stage allows, not asleep-only).
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") TArray<FIHActivityView> GetActivities() const;
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") bool IsAutopilot() const { return bAutopilot; }

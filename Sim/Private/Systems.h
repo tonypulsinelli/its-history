@@ -43,6 +43,8 @@ bool weddingOn(const World& w, const Wedding& wd);
 // --- Town.cpp: economy, jobs, school, buildings, housing, migration -------
 void weeklyEconomy(World& w);
 void weeklyBuildings(World& w);
+// Event feed (SIM-04): a building's stage changed; nothing if the feed is off or before == after.
+void emitStage(World& w, const Building& b, BuildingStage before, BuildingStage after);
 void yearlyTown(World& w);
 void moveHousehold(World& w, HouseholdId hh, BuildingId house);
 void leaveHousehold(World& w, PersonId p);
@@ -62,6 +64,9 @@ bool townEventOn(const World& w, const std::string& name);
 // --- Legacy.cpp: memories, stories, records, headstones -------------------
 void formMemoriesOf(World& w, PersonId gone);
 void onDeathLegacy(World& w, PersonId dead);
+// Living people who really knew `dead` (QA-21): kin, or a first-hand memory with
+// familiarity at least legacy.unmarkedMinFamiliarity. Call after formMemoriesOf.
+int peopleWhoKnew(const World& w, PersonId dead);
 // Wills (SIM-07). checkWill: false if the clauses can't be a will for `testator`
 // (unknown or repeated ids, a missing or invalid beneficiary, a clause whose need
 // isn't met, or two clauses that contradict); else `out` is the will with
@@ -103,7 +108,9 @@ void yearlyCareers(World& w);
 void yearlyRecognition(World& w);
 void checkExtinction(World& w);
 void onIncarnated(World& w, PersonId child);
-void onPlayerLifeEnded(World& w, PersonId dead);
+// `knewThem` = peopleWhoKnew(dead), counted before onDeathLegacy clears the
+// partner and household.
+void onPlayerLifeEnded(World& w, PersonId dead, int knewThem);
 bool isPastSelf(const World& w, SoulId s, PersonId p);
 bool livesInPastHome(const World& w, SoulId soul); // the incarnation lives in a home a past self had
 void drawOmens(World& w, PersonId child);
