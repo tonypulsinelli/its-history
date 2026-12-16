@@ -42,15 +42,20 @@ struct Resolution {
   std::string why;             // short trace for the dev overlay and coverage log
 };
 
-// Which clip variant a pair of people uses. `a` and `b` are the two heights.
+// Which clip variant a pair of people uses: by stage first (toddler/child with
+// someone older), then by height ratio (>= 1.3 bend, >= 1.6 kneel), then elder.
 HeightBand heightBandFor(Stage a, double heightA, Stage b, double heightB);
 
+// ok=false when no row fits, or when the only fit is an adult-only or romance
+// clip borrowed for a younger stage (content rule; `why` says so).
 Resolution resolve(const Catalog& cat, const Intent& in);
 
 // ---- Locomotion ------------------------------------------------------------
 enum class GaitKind : uint8_t { Crawl, Toddle, Walk, Jog, Run };
 const char* toString(GaitKind g);
+constexpr double kIdleSpeed = 0.15;  // m/s; slower than this the person stands (no foot sliding)
 struct GaitChoice {
+  bool idle = false;           // true: stand still, `row` is the idle for this stage/mood
   GaitKind gait = GaitKind::Walk;
   std::string row;             // base row for the gait (mood suffix applied for walks)
   double playRate = 1.0;       // for Animation Sharing / non-MM tiers: speed / (authored x legScale)
@@ -60,7 +65,10 @@ struct GaitChoice {
 GaitChoice chooseGait(const Catalog& cat, Stage stage, double desiredSpeed, double legScale,
                       const std::string& mood, bool hasCane);
 
-// ---- Interrupts (urgency 1 queue, 2 next blend-safe notify, 3 now) ---------
+// ---- Interrupts (ANIMATION.md section 11) ------------------------------------
+// Urgency 3 (fire, death) cancels anything now. Urgency 2 waits for the next
+// blend-safe notify. Urgency 1 queues. Studio addition: a new intent less urgent
+// than the one playing always queues, so a chat never cuts into a death beat.
 enum class InterruptAction : uint8_t { Now, AtBlendSafe, Queue };
 InterruptAction interruptFor(int newUrgency, int currentUrgency);
 
@@ -85,8 +93,10 @@ struct DeathPlan {
   std::vector<DeathStep> steps;
   bool showSupportCard = false;  // UI shows support resources (player-chosen end)
 };
-// inBed: the person is already in a bed (illness, old age).
-DeathPlan deathPlan(DeathKind kind, Stage stage, bool inBed);
+// inBed: the person is already in a bed (illness, old age). A first-step row
+// that doesn't cover `stage` is dropped, leaving the cut alone (never an adult
+// death clip on a child).
+DeathPlan deathPlan(const Catalog& cat, DeathKind kind, Stage stage, bool inBed);
 
 // ---- Coverage ------------------------------------------------------------------
 struct Coverage {

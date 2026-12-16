@@ -60,7 +60,7 @@ needs_nap_sofa,P1,retarget,mixamo,ual,adult_only,planned,Everyday action
 needs_toilet_door_close,P0,camera,studio,,body_band_runtime,planned,Door Close Fade; audio only
 needs_potty_training,P1,camera,studio,,own_clip,planned,Door Close Fade
 needs_shower_curtain,P0,keyframe,studio,,body_band_runtime,planned,Opaque curtain; head and arm silhouette only; clothed
-needs_bath_baby,P1,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
+needs_bath_baby,P1,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
 needs_brush_teeth,P1,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 needs_read_book_sit,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 needs_read_newspaper,P0,retarget,mixamo,ual,adult_only,planned,Everyday action
@@ -175,8 +175,8 @@ school_homework_table,P0,retarget,mixamo,ual,body_band_runtime,planned,Everyday 
 school_homework_help,P1,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 school_bus_board,P1,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
 school_report_card,P1,retarget,mixamo,ual,body_band_runtime,planned,Everyday action
-life_birth_baby_handoff,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
-life_birth_parent_first_hold,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
+life_birth_baby_handoff,P0,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
+life_birth_parent_first_hold,P0,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
 life_first_steps,P0,keyframe,studio,,own_clip,planned,Baby/toddler: keyframed on its own body band (never capture children)
 life_first_words,P1,keyframe,studio,,own_clip,planned,Baby/toddler: keyframed on its own body band (never capture children)
 life_birthday_blow_candles,P0,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
@@ -202,13 +202,13 @@ life_read_diary_found,P0,retarget,mixamo,ual,body_band_runtime,planned,Gesture /
 life_read_deed_letter,P1,retarget,mixamo,ual,adult_only,planned,Gesture / body emote
 life_uncanny_recognition,P0,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
 life_uncanny_recognition_child,P1,retarget,mixamo,ual,body_band_runtime,planned,Gesture / body emote
-carry_baby_hold_idle,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
-carry_baby_walk,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
-carry_baby_pickup,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
-carry_baby_putdown,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
-carry_baby_rock,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
-carry_baby_feed_bottle,P0,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
-carry_baby_burp,P1,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
+carry_baby_hold_idle,P0,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
+carry_baby_walk,P0,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
+carry_baby_pickup,P0,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
+carry_baby_putdown,P0,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
+carry_baby_rock,P0,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
+carry_baby_feed_bottle,P0,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
+carry_baby_burp,P1,keyframe,studio,mixamo,adult_only,planned,Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only
 carry_baby_change_cutaway,P1,keyframe,studio,,adult_only,planned,Back to camera; then fade
 carry_toddler_hip,P1,retarget,mixamo,studio,adult_only,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
 carry_piggyback,P1,retarget,mixamo,studio,body_band_runtime,planned,Pair two Mixamo takes; align contacts in a Contextual Anim Scene
@@ -236,11 +236,11 @@ aging_young_adult_to_adult,P0,keyframe,studio,,adult_only,planned,Twirl + VFX pe
 aging_adult_to_elder,P0,keyframe,studio,,adult_only,planned,Twirl + VFX peak hides the proportion lerp
 aging_mirror_look,P1,keyframe,studio,,adult_only,planned,Twirl + VFX peak hides the proportion lerp
 aging_back_ache,P1,keyframe,studio,,adult_only,planned,Additive: hand to lower back
-death_old_age_chair,P0,keyframe,studio,mixamo,adult_only,planned,Tasteful: held poses; fade before stillness
-death_old_age_bed,P0,keyframe,studio,mixamo,adult_only,planned,Tasteful: held poses; fade before stillness
-death_illness_bed_decline,P1,keyframe,studio,mixamo,adult_only,planned,Tasteful: held poses; fade before stillness
-death_illness_bed_final,P1,keyframe,studio,mixamo,adult_only,planned,Tasteful: held poses; fade before stillness
-death_illness_collapse_soft,P1,keyframe,studio,mixamo,adult_only,planned,Tasteful: held poses; fade before stillness
+death_old_age_chair,P0,keyframe,studio,,adult_only,planned,Tasteful: held poses; fade before stillness. Never a fall or injury clip
+death_old_age_bed,P0,keyframe,studio,,adult_only,planned,Tasteful: held poses; fade before stillness. Never a fall or injury clip
+death_illness_bed_decline,P1,keyframe,studio,,adult_only,planned,Tasteful: held poses; fade before stillness. Never a fall or injury clip
+death_illness_bed_final,P1,keyframe,studio,,adult_only,planned,Tasteful: held poses; fade before stillness. Never a fall or injury clip
+death_illness_collapse_soft,P1,keyframe,studio,,adult_only,planned,Tasteful: held poses; fade before stillness. Never a fall or injury clip
 death_accident_cutaway,P1,keyframe,studio,,body_band_runtime,planned,Startle pose only; then Sky Cut
 death_by_person_cutaway,P2,keyframe,studio,,adult_only,planned,Confrontation stare only; then cut to exterior. No weapon; contact or method
 death_choice_cutaway,P2,keyframe,studio,,adult_only,planned,Quiet sit by a window; then Drift Away. Never a method
@@ -248,7 +248,7 @@ death_ghost_rise,P0,keyframe,studio,,body_band_runtime,planned,Ghost: keyframed 
 death_ghost_linger_idle,P1,keyframe,studio,,body_band_runtime,planned,Ghost: keyframed float; no body
 death_ghost_dissolve,P0,keyframe,studio,,body_band_runtime,planned,Ghost: keyframed float; no body
 death_reaper_original_escort,P2,keyframe,studio,,body_band_runtime,planned,Ghost: keyframed float; no body
-death_mourner_find_reaction,P1,keyframe,studio,mixamo,body_band_runtime,planned,Tasteful: held poses; fade before stillness
+death_mourner_find_reaction,P1,keyframe,studio,,body_band_runtime,planned,Tasteful: held poses; fade before stillness. Never a fall or injury clip
 camera_moment_soul_lift,P0,camera,studio,,body_band_runtime,planned,Sequencer camera; body holds idle or is hidden
 camera_moment_reincarnate_arrival,P0,camera,studio,,own_clip,planned,Sequencer camera; body holds idle or is hidden
 camera_moment_uncanny_push,P0,camera,studio,,body_band_runtime,planned,Sequencer camera; body holds idle or is hidden

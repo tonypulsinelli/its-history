@@ -22,8 +22,11 @@ std::vector<std::string> split(const std::string& s, char sep) {
   return out;
 }
 
+// Lines without '\r', a leading UTF-8 BOM stripped. Blank lines become empty
+// strings; every loader skips them (the header must be the first line).
 std::vector<std::string> lines(const std::string& text) {
-  std::vector<std::string> out = split(text, '\n');
+  std::vector<std::string> out =
+      split(text.compare(0, 3, "\xEF\xBB\xBF") == 0 ? text.substr(3) : text, '\n');
   while (!out.empty() && out.back().empty()) out.pop_back();
   return out;
 }
@@ -151,10 +154,12 @@ bool Catalog::loadSources(const std::string& csv, std::string& error) {
     return fail(error, f, 0, "unexpected header");
   std::vector<std::string> v;
   for (size_t i = 1; i < ls.size(); ++i) {
+    if (ls[i].empty()) continue;
     if (!fields(ls[i], 8, v)) return fail(error, f, i, "expected 8 fields");
     auto it = index_.find(v[0]);
     if (it == index_.end()) return fail(error, f, i, "unknown row " + v[0]);
     Row& r = rows_[it->second];
+    if (r.method != Method::Unknown) return fail(error, f, i, "duplicate source line for " + v[0]);
     if (v[2] == "retarget") r.method = Method::Retarget;
     else if (v[2] == "keyframe") r.method = Method::Keyframe;
     else if (v[2] == "face_pose") r.method = Method::FacePose;
@@ -173,6 +178,7 @@ bool Catalog::loadAliases(const std::string& csv, std::string& error) {
   aliases_.clear();
   std::vector<std::string> v;
   for (size_t i = 1; i < ls.size(); ++i) {
+    if (ls[i].empty()) continue;
     if (!fields(ls[i], 4, v)) return fail(error, f, i, "expected 4 fields");
     Alias a;
     a.verb = v[0];
@@ -195,6 +201,7 @@ bool Catalog::loadMoods(const std::string& csv, std::string& error) {
   moods_.clear();
   std::vector<std::string> v;
   for (size_t i = 1; i < ls.size(); ++i) {
+    if (ls[i].empty()) continue;
     if (!fields(ls[i], 6, v)) return fail(error, f, i, "expected 6 fields");
     MoodEntry m{v[0], v[1], v[2], v[3], v[4], v[5]};
     if (!m.bodyAdditive.empty() && !find(m.bodyAdditive)) return fail(error, f, i, "unknown row " + m.bodyAdditive);
@@ -211,6 +218,7 @@ bool Catalog::loadHeightBands(const std::string& csv, std::string& error) {
   if (ls.empty() || ls[0] != "row,bands") return fail(error, f, 0, "unexpected header");
   std::vector<std::string> v;
   for (size_t i = 1; i < ls.size(); ++i) {
+    if (ls[i].empty()) continue;
     if (!fields(ls[i], 2, v)) return fail(error, f, i, "expected 2 fields");
     auto it = index_.find(v[0]);
     if (it == index_.end()) return fail(error, f, i, "unknown row " + v[0]);
@@ -231,7 +239,9 @@ bool Catalog::loadGait(const std::string& csv, std::string& error) {
   std::vector<std::string> ls = lines(csv);
   if (ls.empty() || ls[0] != "stage,walk_mps,jog_mps,run_mps") return fail(error, f, 0, "unexpected header");
   std::vector<std::string> v;
+  bool seen[kStageCount] = {};
   for (size_t i = 1; i < ls.size(); ++i) {
+    if (ls[i].empty()) continue;
     if (!fields(ls[i], 4, v)) return fail(error, f, i, "expected 4 fields");
     Stage s;
     if (!parseStage(v[0], s)) return fail(error, f, i, "bad stage");
@@ -240,8 +250,12 @@ bool Catalog::loadGait(const std::string& csv, std::string& error) {
     g.jog = std::strtod(v[2].c_str(), nullptr);
     g.run = std::strtod(v[3].c_str(), nullptr);
     if (!(g.walk > 0)) return fail(error, f, i, "walk speed must be > 0");
+    if (seen[int(s)]) return fail(error, f, i, "duplicate stage " + v[0]);
+    seen[int(s)] = true;
     gait_[int(s)] = g;
   }
+  for (int s = 0; s < kStageCount; ++s)
+    if (!seen[s]) return fail(error, f, 0, std::string("no line for stage ") + toString(Stage(s)));
   return true;
 }
 

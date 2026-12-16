@@ -73,12 +73,10 @@ def run_job(job) -> dict:
     inputs.set_editor_property("overwrite_existing_files", bool(job.get("overwrite", False)))
     inputs.set_editor_property("prefix", job.get("prefix", "AS_IH_"))
     inputs.set_editor_property("retain_additive_flags", True)
-    try:
-        created = unreal.IKRetargetBatchOperation.run_batch_retarget(inputs)
-    except AttributeError:  # older engines only have the deprecated call
-        created = unreal.IKRetargetBatchOperation.duplicate_and_retarget(
-            clips, src_mesh, dst_mesh, rtg_ad.get_asset(), "", "", job.get("prefix", "AS_IH_"), "",
-            job["dest"], False, False, bool(job.get("overwrite", False)))
+    if not hasattr(unreal.IKRetargetBatchOperation, "run_batch_retarget"):
+        C.warn("%s: this engine has no IKRetargetBatchOperation.run_batch_retarget (needs UE 5.6+)" % name)
+        return out
+    created = unreal.IKRetargetBatchOperation.run_batch_retarget(inputs)
     out["created"] = len(created or [])
     out["first"] = [str(a.package_name) for a in list(created or [])[:10]]
     out["ok"] = out["created"] > 0

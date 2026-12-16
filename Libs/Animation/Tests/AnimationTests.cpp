@@ -5,6 +5,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <limits>
 #include <string>
 
 using namespace ihanim;
@@ -103,6 +104,27 @@ static void stageGapsUseNearestOlderStage() {
   CHECK(r.exactStage);
 }
 
+static void minorsNeverBorrowAdultClips() {
+  const char* adultOnly[] = {"social_intimate_fade_offscreen", "social_kiss_romantic", "social_propose",
+                             "life_wedding_vows", "life_pregnancy_announce", "work_tavern_pour"};
+  const Stage minors[] = {Stage::Baby, Stage::Toddler, Stage::Child, Stage::Teen};
+  for (const char* id : adultOnly)
+    for (Stage s : minors) {
+      Resolution r = go(id, s);
+      CHECK(!r.ok && r.row.empty() && r.why.find("refused") != std::string::npos);
+    }
+  // Romance rows never stretch to an unlisted stage, even downwards by one.
+  CHECK(!go("social_flirt", Stage::Toddler).ok);
+  CHECK(!go("social_flirt", Stage::Child).ok);
+  CHECK(go("social_flirt", Stage::Teen).ok);
+  CHECK(!go("social_slow_dance", Stage::Child).ok);
+  // Everyday adult-ish rows still fall back for kids (handshake teen clip on a child).
+  CHECK(go("social_greet_handshake", Stage::Child).ok);
+  // A flirty mood on a child picks nothing romantic.
+  Resolution r = go("idle_stand", Stage::Child, "flirty");
+  CHECK(r.ok && r.face.empty() && r.row == "idle_stand_neutral");
+}
+
 static void heightBands() {
   CHECK(heightBandFor(Stage::Adult, 178, Stage::Adult, 170) == HeightBand::Same);
   CHECK(heightBandFor(Stage::Adult, 178, Stage::Child, 130) == HeightBand::AdultChild);
@@ -111,6 +133,10 @@ static void heightBands() {
   CHECK(heightBandFor(Stage::Adult, 175, Stage::Elder, 165) == HeightBand::AdultElder);
   CHECK(heightBandFor(Stage::Elder, 165, Stage::Elder, 160) == HeightBand::Same);
   CHECK(heightBandFor(Stage::Teen, 200, Stage::Teen, 150) == HeightBand::AdultChild);   // very different heights
+  CHECK(heightBandFor(Stage::Adult, 185, Stage::Adult, 160) == HeightBand::Same);        // tall and short adults
+  CHECK(heightBandFor(Stage::Child, 135, Stage::Child, 120) == HeightBand::Same);
+  CHECK(heightBandFor(Stage::Toddler, 85, Stage::Toddler, 80) == HeightBand::Same);
+  CHECK(heightBandFor(Stage::Teen, 165, Stage::Child, 150) == HeightBand::AdultChild);
 
   Intent in;
   in.verb = "social_hug"; in.stage = Stage::Adult; in.hasPartner = true;
@@ -165,6 +191,19 @@ static void gaits() {
   CHECK(kid.playRate >= 0.75 && kid.playRate <= 1.25);
 }
 
+static void gaitEdgeCases() {
+  double nan = std::numeric_limits<double>::quiet_NaN();
+  GaitChoice g = chooseGait(g_cat, Stage::Adult, nan, nan, "neutral", false);
+  CHECK(g.cappedSpeed == g.cappedSpeed && g.playRate == g.playRate);
+  CHECK(g.idle && g.row == "idle_stand_neutral");
+  g = chooseGait(g_cat, Stage::Adult, 0.1, 1.0, "sad", false);
+  CHECK(g.idle && g.row == "idle_stand_sad" && g.playRate == 1.0);
+  g = chooseGait(g_cat, Stage::Elder, -3, 0.0, "neutral", true);
+  CHECK(g.idle && g.row == "idle_elder_stand_cane");
+  g = chooseGait(g_cat, Stage::Adult, 0.5, 1.0, "neutral", false);
+  CHECK(!g.idle && g.gait == GaitKind::Walk);
+}
+
 static void interrupts() {
   CHECK(interruptFor(3, 3) == InterruptAction::Now);
   CHECK(interruptFor(3, 1) == InterruptAction::Now);
@@ -188,7 +227,7 @@ static void deathsAreTasteful() {
                              DeathKind::Accident, DeathKind::Killed, DeathKind::Suicide};
   for (DeathKind k : kinds) {
     for (int bed = 0; bed < 2; ++bed) {
-      DeathPlan p = deathPlan(k, Stage::Adult, bed != 0);
+      DeathPlan p = deathPlan(g_cat, k, Stage::Adult, bed != 0);
       CHECK(p.steps.size() >= 4);
       // The first step always ends in a cut and hides the body.
       CHECK(p.steps[0].cut != Cut::None && p.steps[0].hideBody);
@@ -200,23 +239,34 @@ static void deathsAreTasteful() {
         if (s.row.empty()) continue;
         const Row* r = g_cat.find(s.row);
         CHECK(r != nullptr);
-        if (r) CHECK(r->category == "death");
+        if (r) CHECK(r->category == "death" || r->id == "camera_moment_soul_lift");
         if (s.row == "death_ghost_rise") { ghostSeen = true; CHECK(s.hideBody); }
       }
       CHECK(ghostSeen && soul);
       CHECK(p.showSupportCard == (k == DeathKind::Suicide));
     }
   }
+  // Children: no adult death clip is ever borrowed; the cut alone carries it.
+  const DeathKind kidKinds[] = {DeathKind::Illness, DeathKind::Accident, DeathKind::Killed, DeathKind::Suicide};
+  const Stage young[] = {Stage::Baby, Stage::Toddler, Stage::Child};
+  for (DeathKind k : kidKinds)
+    for (Stage s : young)
+      for (int bed = 0; bed < 2; ++bed) {
+        DeathPlan p = deathPlan(g_cat, k, s, bed != 0);
+        CHECK(p.steps[0].cut != Cut::None && p.steps[0].hideBody);
+        const Row* r = p.steps[0].row.empty() ? nullptr : g_cat.find(p.steps[0].row);
+        CHECK(!r || r->covers(s));
+      }
   // Violent and chosen deaths are cutaways only (keyframed, studio-authored, nothing retargeted).
   const DeathKind hard[] = {DeathKind::Accident, DeathKind::Killed, DeathKind::Suicide};
   for (DeathKind k : hard) {
-    DeathPlan p = deathPlan(k, Stage::Teen, false);
+    DeathPlan p = deathPlan(g_cat, k, Stage::Teen, false);
     const Row* r = g_cat.find(p.steps[0].row);
     CHECK(r && r->id.find("cutaway") != std::string::npos && r->method == Method::Keyframe && r->primary == "studio");
   }
-  CHECK(deathPlan(DeathKind::Suicide, Stage::Adult, false).steps[0].cut == Cut::DriftAway);
-  CHECK(deathPlan(DeathKind::Accident, Stage::Adult, false).steps[0].cut == Cut::SkyCut);
-  CHECK(deathPlan(DeathKind::Childbirth, Stage::Adult, false).steps[0].cut == Cut::DoorsHold);
+  CHECK(deathPlan(g_cat, DeathKind::Suicide, Stage::Adult, false).steps[0].cut == Cut::DriftAway);
+  CHECK(deathPlan(g_cat, DeathKind::Accident, Stage::Adult, false).steps[0].cut == Cut::SkyCut);
+  CHECK(deathPlan(g_cat, DeathKind::Childbirth, Stage::Adult, false).steps[0].cut == Cut::DoorsHold);
 }
 
 static void intimacyIsOffScreen() {
@@ -254,6 +304,11 @@ static void parserRejectsBadData() {
   CHECK(!c.loadAnimations("id,category,name,stages,loop,priority,layer,sync,duration_s,notes\n"
                           "a,x,A,grownup,yes,P0,full_body,solo,1.0,n\n", err));
   CHECK(err.find(":2:") != std::string::npos);
+  CHECK(c.loadAnimations("\xEF\xBB\xBFid,category,name,stages,loop,priority,layer,sync,duration_s,notes\r\n\r\n"
+                         "a_b,x,A,adult,yes,P0,full_body,solo,1.0,n\r\n", err));
+  CHECK(c.loadSources("id,priority,method,primary,fallback,child_route,status,hint\n\na_b,P0,retarget,a,b,c,d,e\n", err));
+  CHECK(!c.loadSources("id,priority,method,primary,fallback,child_route,status,hint\na_b,P0,retarget,a,b,c,d,e\n", err));  // second line for a_b
+  CHECK(!c.loadGait("stage,walk_mps,jog_mps,run_mps\nadult,1.3,2.6,3.8\n", err) && err.find("no line for stage") != std::string::npos);
   CHECK(!c.loadSources("id,priority,method,primary,fallback,child_route,status,hint\nmissing,P0,retarget,a,b,c,d,e\n", err));
 }
 
@@ -275,9 +330,11 @@ int main() {
   walksByStageMoodAndCane();
   idlesAndAliases();
   stageGapsUseNearestOlderStage();
+  minorsNeverBorrowAdultClips();
   heightBands();
   pairedMoodIsClamped();
   gaits();
+  gaitEdgeCases();
   interrupts();
   tiers();
   deathsAreTasteful();

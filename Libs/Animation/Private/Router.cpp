@@ -1,6 +1,8 @@
 // Intent -> animation row. It's History, a game by Apoth/TP. Animation studio.
 #include "ItsHistoryAnimation/Router.h"
 
+#include <cstring>
+
 namespace ihanim {
 
 namespace {
@@ -35,10 +37,23 @@ HeightBand heightBandFor(Stage a, double heightA, Stage b, double heightB) {
   Stage shortS = aTaller ? b : a, tallS = aTaller ? a : b;
   double tall = aTaller ? heightA : heightB, shortH = aTaller ? heightB : heightA;
   double ratio = shortH > 1 ? tall / shortH : 99.0;
-  if (shortS <= Stage::Toddler || ratio >= 1.6) return HeightBand::AdultToddler;
-  if (shortS == Stage::Child || ratio >= 1.15) return HeightBand::AdultChild;
-  if ((a == Stage::Elder) != (b == Stage::Elder) && tallS != shortS) return HeightBand::AdultElder;
+  // Stage first: a toddler or child with anyone older needs the bend/kneel variant.
+  if (shortS <= Stage::Toddler && tallS > Stage::Toddler) return HeightBand::AdultToddler;
+  if (shortS == Stage::Child && tallS >= Stage::Teen) return HeightBand::AdultChild;
+  // Then very different heights at any age.
+  if (ratio >= 1.6) return HeightBand::AdultToddler;
+  if (ratio >= 1.3) return HeightBand::AdultChild;
+  if ((a == Stage::Elder) != (b == Stage::Elder)) return HeightBand::AdultElder;
   return HeightBand::Same;
+}
+
+static bool isRomance(const Row& r) {
+  static const char* const kRomance[] = {"social_flirt", "social_kiss_romantic", "social_intimate", "social_propose",
+                                         "social_slow_dance", "social_bond_lean", "life_wedding", "life_pregnancy",
+                                         "emote_face_smitten", "idle_stand_flirty", "camera_moment_wedding"};
+  for (const char* p : kRomance)
+    if (r.id.compare(0, std::strlen(p), p) == 0) return true;
+  return false;
 }
 
 Resolution resolve(const Catalog& cat, const Intent& in) {
@@ -71,10 +86,16 @@ Resolution resolve(const Catalog& cat, const Intent& in) {
   }
   if (!pick) { r.why += "no row for verb '" + in.verb + "'"; return r; }
 
-  r.ok = true;
-  r.row = pick->id;
   r.exactStage = pick->covers(in.stage);
   r.clipStage = r.exactStage ? in.stage : nearestCovered(*pick, in.stage);
+  // Content rule: a minor never borrows an adult-only clip, and romance rows
+  // never stretch to a stage they don't list.
+  if (!r.exactStage && ((in.stage <= Stage::Teen && r.clipStage >= Stage::YoungAdult) || isRomance(*pick))) {
+    r.why += std::string("refused: ") + pick->id + " is not for " + toString(in.stage);
+    return r;
+  }
+  r.ok = true;
+  r.row = pick->id;
   if (!r.exactStage) r.why += std::string("stage gap: ") + toString(in.stage) + " uses " + toString(r.clipStage) + "; ";
   r.layer = pick->layer;
   r.sync = pick->sync;
@@ -124,12 +145,26 @@ const char* toString(GaitKind g) {
 GaitChoice chooseGait(const Catalog& cat, Stage stage, double desiredSpeed, double legScale,
                       const std::string& mood, bool hasCane) {
   GaitChoice out;
+  if (!(legScale == legScale)) legScale = 1.0;        // NaN
+  if (!(desiredSpeed == desiredSpeed)) desiredSpeed = 0;
   legScale = clamp(legScale, 0.3, 1.3);
   const Gait& g = cat.gait(stage);
   double walk = g.walk * legScale, jog = g.jog * legScale, run = g.run * legScale;
   if (hasCane) { jog = 0; run = 0; }
   double top = run > 0 ? run : (jog > 0 ? jog : walk);
   double speed = clamp(desiredSpeed, 0.0, top);
+  if (speed < kIdleSpeed) {  // too slow to step without sliding: stand
+    Intent idle;
+    idle.verb = "idle_stand";
+    idle.stage = stage;
+    idle.mood = mood;
+    idle.hasCane = hasCane;
+    out.idle = true;
+    out.row = resolve(cat, idle).row;
+    out.cappedSpeed = 0;
+    out.playRate = 1.0;
+    return out;
+  }
   double authored = walk;
   std::string verb = "loco_walk";
   out.gait = stage == Stage::Baby ? GaitKind::Crawl : stage == Stage::Toddler ? GaitKind::Toddle : GaitKind::Walk;
@@ -144,7 +179,6 @@ GaitChoice chooseGait(const Catalog& cat, Stage stage, double desiredSpeed, doub
   out.row = res.row;
   out.cappedSpeed = speed;
   out.playRate = authored > 0 ? clamp(speed / authored, 0.75, 1.25) : 1.0;
-  if (speed <= 0) out.playRate = 1.0;
   return out;
 }
 
@@ -198,32 +232,44 @@ const char* toString(Cut c) {
   return "?";
 }
 
-DeathPlan deathPlan(DeathKind kind, Stage stage, bool inBed) {
-  (void)stage;  // the router picks the stage variant; the plan is the same at every age
+DeathPlan deathPlan(const Catalog& cat, DeathKind kind, Stage stage, bool inBed) {
   DeathPlan p;
+  DeathStep first;
+  first.hideBody = true;
   switch (kind) {
     case DeathKind::OldAge:
-      p.steps.push_back({inBed ? "death_old_age_bed" : "death_old_age_chair", Cut::Fade, true});
+      first.row = inBed ? "death_old_age_bed" : "death_old_age_chair";
+      first.cut = Cut::Fade;
       break;
     case DeathKind::Illness:
-      p.steps.push_back({inBed ? "death_illness_bed_final" : "death_illness_collapse_soft", Cut::Fade, true});
+      first.row = inBed ? "death_illness_bed_final" : "death_illness_collapse_soft";
+      first.cut = Cut::Fade;
       break;
     case DeathKind::Childbirth:
-      p.steps.push_back({"", Cut::DoorsHold, true});
+      first.cut = Cut::DoorsHold;
       break;
     case DeathKind::Accident:
-      p.steps.push_back({"death_accident_cutaway", Cut::SkyCut, true});
+      first.row = "death_accident_cutaway";
+      first.cut = Cut::SkyCut;
       break;
     case DeathKind::Killed:
-      p.steps.push_back({"death_by_person_cutaway", Cut::SkyCut, true});
+      first.row = "death_by_person_cutaway";
+      first.cut = Cut::SkyCut;
       break;
     case DeathKind::Suicide:
-      p.steps.push_back({"death_choice_cutaway", Cut::DriftAway, true});
+      first.row = "death_choice_cutaway";
+      first.cut = Cut::DriftAway;
       p.showSupportCard = true;
       break;
   }
+  // No clip for this age (a child's illness or accident): the cut alone carries it.
+  const Row* r = first.row.empty() ? nullptr : cat.find(first.row);
+  if (!r || !r->covers(stage)) first.row.clear();
+  p.steps.push_back(first);
+  // Shot order follows ANIMATION.md section 15: the camera's soul lift follows
+  // the ghost up; the ghost dissolves into the whiteout at its top.
   p.steps.push_back({"death_ghost_rise", Cut::None, true});
-  p.steps.push_back({"", Cut::SoulLift, true});
+  p.steps.push_back({"camera_moment_soul_lift", Cut::SoulLift, true});
   p.steps.push_back({"death_ghost_dissolve", Cut::None, true});
   return p;
 }

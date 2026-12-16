@@ -119,9 +119,13 @@ def rule(row):
     if cat == "death":
         if rid.startswith("death_ghost") or rid.startswith("death_reaper"):
             return ("keyframe", "studio", "", "Ghost: keyframed float, no body")
-        return ("keyframe", "studio", "mixamo", "Tasteful: held poses, fade before stillness")
+        # No outside fallback: free death clips are falls and injuries, which the content rules forbid.
+        return ("keyframe", "studio", "", "Tasteful: held poses, fade before stillness. Never a fall or injury clip")
     if layer == "additive":
         return ("keyframe", "studio", "mixamo", "Additive pose layer authored from a neutral base")
+    if rid.startswith("carry_baby") or rid in ("needs_bath_baby", "life_birth_baby_handoff", "life_birth_parent_first_hold"):
+        return ("keyframe", "studio", "mixamo",
+                "Adult arms keyframed around the swaddled baby prop on carry_chest/carry_hip_l; Mixamo carry as blocking only")
     if row["sync"] in ("paired", "group"):
         return ("retarget", "mixamo", "studio", "Pair two Mixamo takes, align contacts in a Contextual Anim Scene")
     if cat in ("work", "needs", "object", "school", "carry"):

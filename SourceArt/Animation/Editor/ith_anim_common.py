@@ -74,6 +74,8 @@ def validate_manifest(doc):
                 out.append("%s: missing %s" % (name, key))
         if j.get("source_ids") and not set(j["source_ids"]) <= {"gasp", "mh_template", "mixamo", "ual", "style100", "cmu"}:
             out.append("%s: unknown source id in %s" % (name, j["source_ids"]))
+        if j.get("enabled") and not j.get("target_mesh"):
+            out.append("%s: enabled but target_mesh is empty (name the MetaHuman body mesh)" % name)
         dest = j.get("dest", "")
         if not dest.startswith(RETARGET_ROOT + "/"):
             out.append("%s: dest must be under %s (Animation studio's own folder)" % (name, RETARGET_ROOT))
