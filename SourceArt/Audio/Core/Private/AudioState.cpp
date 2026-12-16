@@ -128,7 +128,7 @@ AudioParams computeParams(const Snapshot& s, Mood mood) {
   a[size_t(AmbLayer::Landmarks)] = smooth(0.0, 0.15, pop);
   for (double& x : a) x = clamp01(x);
 
-  p.churchBellActive = s.population >= 20;
+  p.churchBellActive = s.population >= 20 && s.churchCondition >= 40.0;
   // Diorama mix fades in above 40% camera height.
   p.miniature = smooth(0.4, 0.95, s.cameraHeight);
   return p;

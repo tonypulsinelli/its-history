@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>It's History: hear the town</title>
-<meta name="claude:search" content="A playable audio sketch for a life-sim game set in one small town across many lifetimes. Press play to hear an adaptive score, a recurring five-note motif that changes with each life, death and rebirth stingers, and town ambience that decays as buildings wear and people leave. Everything is generated live in the browser over an illustrated miniature street.">
+<meta name="claude:search" content="A playable audio sketch for a life-sim game set in one small town across many lifetimes. Press play to hear an adaptive score, a recurring four-note motif that changes with each life, death and rebirth stingers, and town ambience that decays as buildings wear and people leave. Everything is generated live in the browser over an illustrated miniature street.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@700;800&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -112,7 +112,7 @@ footer{padding:28px 0 40px;color:var(--soft);font-size:14px}
 
 <section id="thread"><div class="wrap">
  <h2>The Thread comes back in every life</h2>
- <p class="lead">Five notes belong to your soul and never change. The bar after them (amber) is how your last life ended, and each life moves up a fourth into a new key. The thread never resolves to the home note until the credits. Pick how this life ends, then die and come back to hear the next life's version.</p>
+ <p class="lead">Four notes belong to your soul and never change. The bar after them (amber) is how your last life ended, and each life moves up a fourth into a new key. The thread never resolves to the home note until the credits. Pick how this life ends, then die and come back to hear the next life's version.</p>
  <div class="lives" id="lives"></div>
  <div class="grid">
   <div class="panel">
@@ -323,8 +323,7 @@ const PROG={
  Celebration:[[0,MAJ],[5,MAJ],[7,MAJ],[0,MAJ],[0,MAJ],[5,MAJ],[7,MAJ],[0,MAJ]]
 };
 const MOOD_BPM={Mischief:6,Grief:-10,Tension:4,Celebration:8,Uncanny:-6};
-const MOOD_SCORE={Calm:.35,Social:.6,Tender:.6,Mischief:.75,Tension:.8,Grief:.7,Uncanny:.7,Celebration:.85};
-function layers(){const i=clamp(.2+.8*S.intensity*MOOD_SCORE[S.mood]/.85*1.0);const L=[1,smooth(.25,.55,i),smooth(.15,.45,i),smooth(.6,.9,i)];if(S.mood=='Grief'||S.mood=='Uncanny')L[1]=0;return L}
+function layers(){const i=clamp(.2+.8*S.intensity);const L=[1,smooth(.25,.55,i),smooth(.15,.45,i),smooth(.6,.9,i)];if(S.mood=='Grief'||S.mood=='Uncanny')L[1]=0;return L}
 let nextT=0,step=0,timer=null,stopAt=null;
 function motifEvents(m){const ev=[];let pos=-1;m.head.concat(m.tail).forEach(([d,e],i)=>{ev.push({step:(pos*2+128)%128,m:m.tonic+d,len:e,tail:i>=m.head.length});pos+=e});return ev}
 function bpm(){return Math.max(56,STAGES[S.stage].bpm+(MOOD_BPM[S.mood]||0))}
@@ -428,7 +427,7 @@ function ambTick(){
  if(Math.floor(t*5)%5==0)updateMeters();
 }
 function startAmb(){init();ctx.resume();if(!ambTimer)ambTimer=setInterval(ambTick,200);churchNext=T()+6}
-function stopAmbLoops(){if(!ctx)return;const t=T();Object.values(ambNodes).forEach(n=>n.gain&&n.gain.setTargetAtTime(0,t,.3))}
+function stopAmbLoops(){clearInterval(ambTimer);ambTimer=null;if(!ctx)return;const t=T();Object.values(ambNodes).forEach(n=>n.gain&&n.gain.setTargetAtTime(0,t,.3))}
 
 // ---------- tape + miniature ----------
 function applyTape(){const tp=tape(S.age);$('#tapeO').textContent=`Tape wear: wow ${tp.wow.toFixed(1)} cents, flutter ${tp.flutter.toFixed(1)} cents, top end ${(tp.lp/1000).toFixed(1)} kHz, hiss ${tp.hiss.toFixed(0)} dBFS`;
@@ -437,7 +436,7 @@ function applyMini(){const m=smooth(.4,.95,S.cam);$('#town').style.transform=`sc
  if(!ctx)return;const t=T();B.aHP.frequency.setTargetAtTime(20+260*m,t,.3);B.aShelf.gain.setTargetAtTime(3*m,t,.3);B.aComp.threshold.setTargetAtTime(-10-18*m,t,.3);B.aSend.gain.setTargetAtTime(.2-.15*m,t,.3);B.mMini.frequency.setTargetAtTime(20+80*m,t,.3);B.mSend.gain.setTargetAtTime(.25-.12*m,t,.3);B.aGain.gain.setTargetAtTime(1-.25*m,t,.3)}
 
 // ---------- motif playback + variants ----------
-function playMotif(m,inst,t0,{pad=true,v=.9,sp=null,dest}={}){init();ctx.resume();const e=sp||60/84/2;let t=t0;const d=dest||B.stg;
+function playMotif(m,inst,t0,{pad=true,v=.9,sp=null,dest}={}){init();ctx.resume();hiTimers.forEach(clearTimeout);hiTimers=[];const e=sp||60/84/2;let t=t0;const d=dest||B.stg;
  if(pad){note('pad',m.tonic-12,t0,e*9,.8,d);note('pad',m.tonic-12+4,t0,e*9,.8,d);note('pad',m.tonic-12+7,t0,e*9,.8,d);if(m.tail.length){const tt=t0+e*9;[5,9,12].forEach(i=>note('pad',m.tonic-12+i,tt,e*8,.7,d))}}
  m.head.concat(m.tail).forEach(([deg,len],i)=>{note(inst,m.tonic+deg,t,len*e*.95,v,d,{});highlight(i,t);t+=len*e});return t}
 let hiTimers=[];
@@ -464,8 +463,9 @@ function stCard(gap){init();ctx.resume();bell(36+tonicFor(S.life)%12,T()+.05,1.1
 function showCard(txt){$('#cardtxt').textContent=txt;$('#card').classList.add('on');setTimeout(()=>$('#card').classList.remove('on'),3200)}
 function stBirth(){init();ctx.resume();const t=T()+.1;const end=playMotif(motif(),'musicbox',t,{pad:true,v:1});breath(end+.1,B.stg,.8);return end-T()+1.5}
 async function stLoop(){init();ctx.resume();const m=motif(),sr=ctx.sampleRate,len=6.8;
- const oc=new OfflineAudioContext(2,Math.ceil(sr*len),sr);const saved=ctx;ctx=oc;let buf;
- try{const g=oc.createGain();g.connect(oc.destination);renderDeath(oc,g,0.05,m);buf=await oc.startRendering()}finally{ctx=saved}
+ const oc=new OfflineAudioContext(2,Math.ceil(sr*len),sr);const saved=ctx;ctx=oc;
+ try{const g=oc.createGain();g.connect(oc.destination);renderDeath(oc,g,0.05,m)}finally{ctx=saved}
+ const buf=await oc.startRendering();
  for(let ch=0;ch<buf.numberOfChannels;ch++)buf.getChannelData(ch).reverse();
  const s=ctx.createBufferSource();s.buffer=buf;s.connect(B.stg);duck(len+5);const t=T()+.05;s.start(t);
  const lm={tonic:m.tonic,head:HEAD,tail:LOOP_TAIL};
@@ -599,7 +599,7 @@ $('#sLoop').onclick=()=>{stLoop().then(()=>setTimeout(()=>renderRoll(),8000))};
 $('#moods').onclick=e=>{const m=e.target.dataset.m;if(!m)return;if(timer&&S.playing&&S.score){pendMood=m}else{S.mood=m}renderMoods();updateMeters()};
 $('#stages').onclick=e=>{const s=e.target.dataset.s;if(s==null)return;setStage(+s);S.age=STAGES[+s].age;$('#age').value=S.age;$('#ageO').textContent=S.age;applyTape()};
 $('#int').oninput=e=>{S.intensity=e.target.value/100;$('#intO').textContent=e.target.value+'%';updateMeters()};
-$('#age').oninput=e=>{S.age=+e.target.value;$('#ageO').textContent=S.age;const st=S.age<4?0:S.age<13?1:S.age<19?2:S.age<61?3:4;if(st!=S.stage&&st!==pendStage)setStage(st);applyTape()};
+$('#age').oninput=e=>{S.age=+e.target.value;$('#ageO').textContent=S.age;const st=S.age<4?0:S.age<13?1:S.age<18?2:S.age<61?3:4;if(st!=S.stage&&st!==pendStage)setStage(st);applyTape()};
 $('#gap').oninput=e=>{$('#gapO').textContent=e.target.value+' years'};
 const live=[['pop',v=>v,v=>v],['wear',v=>v,v=>v],['fear',v=>v/100,v=>v+'%'],['hour',v=>v,v=>v+':00'],['cam',v=>v/100,v=>v+'%']];
 live.forEach(([k,f,fmt])=>{$('#'+k).oninput=e=>{S[k]=f(+e.target.value);$('#'+k+'O').textContent=fmt(+e.target.value);drawTown();updateMeters();if(k=='cam')applyMini()}});

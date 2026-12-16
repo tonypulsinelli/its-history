@@ -77,6 +77,11 @@ static void causesMap() {
   CHECK(deathKindFromCause("Childbirth", false) == DeathKind::Childbirth);
   CHECK(deathKindFromCause("Accident", true) == DeathKind::Violence);
   CHECK(deathKindFromCause("something odd", false) == DeathKind::Other);
+  // every cause the sim produces today (origin/sim-core Life.cpp)
+  CHECK(deathKindFromCause("Infant fever", false) == DeathKind::Illness);
+  CHECK(deathKindFromCause("Influenza", false) == DeathKind::Illness);
+  CHECK(deathKindFromCause("Heart failure", false) == DeathKind::Illness);
+  CHECK(deathKindFromCause("Drowning", false) == DeathKind::Accident);
 }
 
 static void variants() {
@@ -123,6 +128,8 @@ static void ambienceFollowsTheTown() {
   CHECK(b.amb[size_t(AmbLayer::Crows)] > a.amb[size_t(AmbLayer::Crows)]);
   CHECK(b.amb[size_t(AmbLayer::Air)] > a.amb[size_t(AmbLayer::Air)]);
   CHECK(a.churchBellActive && !b.churchBellActive);
+  Snapshot ruinedChurch = thriving; ruinedChurch.churchCondition = 30;
+  CHECK(!computeParams(ruinedChurch, Mood::Calm).churchBellActive);
   Snapshot hi = thriving; hi.cameraHeight = 1.0;
   CHECK(computeParams(hi, Mood::Calm).miniature > 0.99);
   CHECK(computeParams(thriving, Mood::Calm).miniature == 0.0);

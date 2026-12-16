@@ -45,6 +45,7 @@ struct Snapshot {
   // Buildings within earshot: condition 0..100 and distance in metres
   struct NearBuilding { double condition; double distance; bool occupied; };
   std::vector<NearBuilding> nearby;
+  double churchCondition = 100; // 0..100; the bell stops when it is derelict (< 40)
   // Camera: 0 = over the shoulder, 1 = highest street view
   double cameraHeight = 0.3;
 };
@@ -84,7 +85,8 @@ private:
 // Compute everything except the mood (pass the selector's result).
 AudioParams computeParams(const Snapshot& s, Mood mood);
 
-// Wear stage thresholds match the sim's Building::stage defaults.
+// A linear 0..1 ramp over condition 100..5 (the sim's empty-lot threshold).
+// Building emitters use the sim's discrete Building::stage instead.
 double decayAmountForCondition(double condition); // 0 pristine .. 1 empty lot
 
 } // namespace iha

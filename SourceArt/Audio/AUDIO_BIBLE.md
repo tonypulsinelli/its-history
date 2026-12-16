@@ -20,7 +20,7 @@ Build and test the core: `cmake -S SourceArt/Audio -B build/audio && cmake --bui
 
 ## 1. The sound of the game in one paragraph
 
-The town is a miniature you can hold in your hand, and it sounds like one: warm, close, a little worn, like a home recording of a place you used to live. The score is small-ensemble and acoustic at heart (parlour piano, nylon guitar, celesta, a string quartet, a town brass band) with the 80s and 90s woven through it the same way they're woven through the streets: a Juno-style pad under the piano, an FM electric piano for teenagers, cassette wow on everything. One five-note melody, **The Thread**, belongs to the player's soul and comes back in every life, changed by how the last life ended. The town's own sound tells you how it's doing before anyone says a word: lawnmowers and porch radios when it's thriving, wind, pigeons and an unrung church bell when it isn't. The tone is the game's tone: warm, small-town, and allowed to be darkly funny.
+The town is a miniature you can hold in your hand, and it sounds like one: warm, close, a little worn, like a home recording of a place you used to live. The score is small-ensemble and acoustic at heart (parlour piano, nylon guitar, celesta, a string quartet, a town brass band) with the 80s and 90s woven through it the same way they're woven through the streets: a Juno-style pad under the piano, an FM electric piano for teenagers, cassette wow on everything. One short melody, **The Thread**, belongs to the player's soul and comes back in every life, changed by how the last life ended. The town's own sound tells you how it's doing before anyone says a word: lawnmowers and porch radios when it's thriving, wind, pigeons and an unrung church bell when it isn't. The tone is the game's tone: warm, small-town, and allowed to be darkly funny.
 
 ### Pillars
 
@@ -37,7 +37,7 @@ The town is a miniature you can hold in your hand, and it sounds like one: warm,
 
 ### The head (never changes)
 
-Five notes over a pickup and one bar of 4/4, in the life's key:
+Four notes over a pickup and one bar of 4/4, in the life's key:
 
 | Note | Scale degree | Length | Feel |
 |---|---|---|---|
@@ -60,9 +60,9 @@ The second bar answers the head, and its shape comes from how the previous life 
 | Accident | flat 6 bending to 5 | A sudden wrong note that corrects itself |
 | Killed by another | flat 7, flat 6, 5 | Falling, darker |
 | Childbirth | 5, 6, 5 | A turn around the same note: given, not taken |
-| Any rebirth through a causal loop | the head backwards (6, 2, 3, low 5) | A palindrome: the loop closes on itself |
+| Any rebirth through a causal loop | the head's notes backwards (6, 2, 3, low 5) | The loop closes on itself: the melody turns back the way it came |
 
-The game maps the sim's `causeOfDeath` text to these rows with `iha::deathKindFromCause()`.
+The game maps the sim's `causeOfDeath` text to these rows with `iha::deathKindFromCause()`: Infant fever, Illness, Influenza and Heart failure are Illness; Accident and Drowning are Accident. The sim has no "killed by another" flag yet, so the Violence tail waits on a Sim contract change (requested on the board).
 
 ### Keys walk around the circle
 
@@ -82,7 +82,7 @@ Life 1 is in D. Every new life moves up a perfect fourth (D, G, C, F, B flat, ..
 
 - **Rebirth:** the new life's full motif on music box, the first thing the player hears in each life.
 - **Title theme:** the head on parlour piano, unaccompanied, then the score enters.
-- **In the score:** the head is the opening gesture of every main cue, reharmonised by mood. The tail appears in Calm and Tender cues only, at most once every two minutes, so it stays special.
+- **In the score:** the head is the opening gesture of every main cue, reharmonised by mood. The tail appears in Calm, Tender and Grief cues only, at most once every two minutes, so it stays special.
 - **UI:** UI tones are tuned to the life's key and use motif notes (see section 6), so even the menus hum the thread.
 - **Achievements:** the town brass band plays the head.
 
@@ -98,8 +98,8 @@ Each life stage has its own ensemble and tempo. The motif's lead voice changes w
 |---|---|---|---|---|---|
 | Infancy | 0-3 | Music box | Celesta, soft pad, felt piano | 72 | Lullaby, mostly reverb tail |
 | Childhood | 4-12 | Toy glockenspiel | Ukulele, recorder, hand claps, pizzicato strings, woodblock | 92 | Saturday-morning cheer |
-| Adolescence | 13-18 | FM electric piano | Drum machine, chorused clean guitar, synth bass, Juno-style pad | 100 | The 80s/90s bedroom |
-| Adulthood | 19-60 | Parlour piano | Nylon guitar, upright bass, brushed kit, string quartet, Rhodes, occasional brass | 84 | Warm modern chamber with 80s pad underneath |
+| Adolescence | 13-17 | FM electric piano | Drum machine, chorused clean guitar, synth bass, Juno-style pad | 100 | The 80s/90s bedroom |
+| Adulthood | 18-60 | Parlour piano | Nylon guitar, upright bass, brushed kit, string quartet, Rhodes, occasional brass | 84 | Warm modern chamber with 80s pad underneath |
 | Old age | 61+ | Felt piano | Solo cello, sparse harmonium, tape-worn pad | 72 | Home recording, slower, more space |
 
 ### Moods
@@ -117,11 +117,11 @@ Eight moods. The game scores each one every frame from the sim (who you're with,
 | Uncanny | Slips, past-life traces in view | Whole-tone wash | Reversed piano, detuned music box, no pulse |
 | Celebration | Weddings, festivals | I, IV, V, I | Town brass band, claps |
 
-Moods are reharmonisations of the same material, not separate songs, so a switch at a bar line always sounds like the same piece turning.
+Tempo follows the life stage, nudged by mood: Mischief +6 BPM, Tension +4, Celebration +8, Uncanny -6, Grief -10 (never below 56). Moods are reharmonisations of the same material, not separate songs, so a switch at a bar line always sounds like the same piece turning.
 
 ### Vertical layers
 
-Every cue is built from four stems driven by the mood's intensity (0 to 1):
+Every cue is built from four stems driven by the mood's intensity, which is 0.2 + 0.8 x the winning mood score (0 to 1):
 
 | Layer | Contents | Fades in at intensity |
 |---|---|---|
@@ -136,7 +136,7 @@ Morning cues are brighter (higher voicings, more glock and guitar). Evening cues
 
 ### The music ages with you
 
-The music bus runs through a tape-wear chain whose settings follow the character's age (`iha::tapeWearForAge`): wow and flutter deepen, high frequencies roll off from 18 kHz toward 6 kHz, and tape hiss rises. A newborn's score is pristine; an 85-year-old's sounds like a cassette played a thousand times. Rebirth snaps it back to new. This is the audio twin of the era colour grade.
+The music bus runs through a tape-wear chain whose settings follow the character's age (`iha::tapeWearForAge`): wow and flutter deepen, high frequencies roll off from 18 kHz toward 5 kHz, and tape hiss rises. A newborn's score is pristine; an 85-year-old's sounds like a cassette played a thousand times. Rebirth snaps it back to new. This is the audio twin of the era colour grade.
 
 ### Silence is a mood too
 
@@ -151,7 +151,7 @@ All stingers are quantised on the music clock (Quartz) so they land musically, a
 | Moment | Cue | Quantised to |
 |---|---|---|
 | **Death** | The score stops on the next beat. The head plays once on felt piano; its last note slows like a tape machine losing power, then two seconds of silence. | Next beat |
-| **The Years** (time-skip) | Tape rewind wash with clock ticks that accelerate; under it the town ambience crossfades from the old state to the new. The town church bell strikes once per decade of the gap (rounded, 1 to 8 strikes), so a 34-year gap is three strikes. Length grows with the log of the gap: about 5 s for 2 years, about 13 s for 80. | Immediate, then bell strikes on beats |
+| **The Years** (time-skip) | Tape rewind wash with clock ticks that accelerate; under it the town ambience crossfades from the old state to the new. The town church bell strikes once per decade of the gap (rounded, 1 to 8 strikes), so a 34-year gap is three strikes. Length grows with the log of the gap: about 5 s for 2 years, about 14 s for 80. | Immediate, then bell strikes on beats |
 | **N years later** (title card) | One low church bell and the room tone of the new town. | On the card |
 | **Rebirth** | The new life's motif on music box, in the new key, then a baby's first breath. | Next bar |
 | **Closed loop** (Your Own Father / Mother / Grandchild) | The death stinger played backwards, then the motif forwards with the palindrome tail. The Years is skipped, as the loop skips the gap. | Next bar |
@@ -176,7 +176,7 @@ The town is mixed from ten layers whose gains come from the sim every frame (`ih
 | Upkeep | Occupied, well-kept buildings near you | Lawnmowers, sprinklers, porch radios, TV through windows | None |
 | Decay | Decayed buildings near you | None | Flapping tarps, broken-window whistle, dripping gutters |
 | Crows | Heavy decay, emptiness | None | Crows on the ruins |
-| Landmarks | Population above 20 | School bell, hourly church bell, distant train | Silent: the bell stops |
+| Landmarks | Fades in with population (full at about 45 people); the church bell only rings with 20 or more people and a church that isn't derelict | School bell, hourly church bell, distant train | Silent: the bell stops |
 
 ### Each building's sound follows its wear
 
@@ -300,7 +300,7 @@ UIHAudioDirectorSubsystem (UWorldSubsystem, owned by UE5 studio)
 - One clock, `IH_Music`, 4/4, BPM from the life stage. Tempo changes happen only at the start of a bar, ramped over one bar.
 - Mood changes queue on the next bar boundary (`PlayQuantized` with Bar quantisation).
 - Death stops on the next beat. Rebirth, loop rebirth and achievement fanfares wait for the next bar. UI one-shots are not quantised (latency matters more) but are tuned.
-- The time-skip's bell strikes fire on beats of a temporary 60 BPM clock so they are evenly spaced whatever the gap.
+- The time-skip's bell strikes are spaced evenly across the rewind (at least 0.9 s apart) on a temporary clock, so they fill the cue whatever the gap.
 
 ### Mixing
 
@@ -328,7 +328,7 @@ The sim must stay replayable, so **audio must never draw from `World::rng`**. Al
 
 ### Content naming
 
-`MS_` MetaSound source, `MSP_` MetaSound patch, `SW_` sound wave, `SC_` sound class, `SCC_` concurrency, `CB_` control bus, `CBM_` bus mix, `SA_` attenuation, `SM_` submix. Folders: `/Game/Audio/{Music, Stingers, Ambience, Buildings, UI, Foley, Voice, Events}`.
+`MS_` MetaSound source, `MSP_` MetaSound patch, `SW_` sound wave, `SC_` sound class, `SCC_` concurrency, `CB_` control bus, `CBM_` bus mix, `SA_` attenuation, `SM_` submix. Folders (inside Audio's own `Game/Content/ItsHistory/Audio/`): `/Game/ItsHistory/Audio/{Music, Stingers, Ambience, Buildings, UI, Foley, Voice, Events}`.
 
 ---
 

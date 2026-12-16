@@ -55,11 +55,13 @@ struct LifeContext {
   RebirthKind rebirth = RebirthKind::Normal;
 };
 
-// Map the sim's causeOfDeath text ("Old age", "Illness", "Accident",
-// "Childbirth", or free text such as "Fell from the mill roof").
+// Map the sim's causeOfDeath text ("Infant fever", "Old age", "Illness",
+// "Accident", "Influenza", "Heart failure", "Drowning", "Childbirth", or free
+// text such as "Fell from the mill roof"). The sim has no "killed by another"
+// flag yet; until it does, pass false and Violence comes only from the text.
 DeathKind deathKindFromCause(const std::string& cause, bool killedByAnother);
 
-// The head: low 5, up a major sixth to 3, step to 2, leap to 6. Never changes.
+// The head (four notes): low 5, up a major sixth to 3, step to 2, leap to 6. Never changes.
 const std::vector<Note>& motifHead();
 // The tail for a given ending (see the bible's tail table).
 std::vector<Note> motifTail(DeathKind previousDeath, RebirthKind rebirth);
