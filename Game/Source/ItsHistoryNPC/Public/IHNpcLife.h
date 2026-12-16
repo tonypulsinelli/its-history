@@ -67,6 +67,24 @@ struct ITSHISTORYNPC_API FIHNpcJourney
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FName Purpose;
 };
 
+// Someone out walking or cycling right now, on or off screen (Libs/NPC Walkers.h),
+// for the Vehicles studio: cars yield to these. Drivers are in their cars, never here.
+USTRUCT(BlueprintType)
+struct ITSHISTORYNPC_API FIHNpcWalker
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") int32 PersonId = INDEX_NONE;
+	// World position (cm) along the walk the director gives them (RouteProvider's route, TravelAlpha of the way).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FVector Location = FVector::ZeroVector;
+	// Unit vector the way they're going (flat, Z = 0).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FVector Heading = FVector::ForwardVector;
+	// Walk or Bike.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FName Mode;
+	// Off the pavement, crossing a carriageway (Data/Town/roads.json width).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") bool bOnRoad = false;
+};
+
 // A townsperson started saying something (for speech bubbles and voices).
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnNpcSpeech, int32, PersonId, const FIHNpcSpeech&, Speech);
 
@@ -112,6 +130,11 @@ public:
 	// Today's journeys (players and babies left out), by departure. Empty without a plan.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
 	void GetJourneys(TArray<FIHNpcJourney>& Out);
+
+	// Everyone walking or cycling at Hour (clock 0..24) today, by person id, on or off
+	// screen. Empty without a plan or in the small hours.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
+	void GetWalkers(float Hour, TArray<FIHNpcWalker>& Out);
 
 	// Fires when someone starts a line. UI binds speech bubbles here; Audio may voice it.
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|NPC")

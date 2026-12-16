@@ -9,6 +9,8 @@
 #include "ItsHistoryNPC/Journeys.h"
 #include "ItsHistoryNPC/Planner.h"
 #include "ItsHistoryNPC/Speech.h"
+#include "ItsHistoryNPC/Streets.h"
+#include "ItsHistoryNPC/Walkers.h"
 
 #include <cstdio>
 #include <fstream>
@@ -227,6 +229,24 @@ int main(int argc, char** argv) {
     for (const Journey& j : journeys(day, town, tuning)) { ++byMode[int(j.mode)]; km += j.metres / 1000.0; }
     std::printf("  journeys: %d walked, %d cycled, %d driven, %.1f km in all\n", byMode[int(TravelMode::Walk)],
                 byMode[int(TravelMode::Bike)], byMode[int(TravelMode::Drive)], km);
+  }
+  {
+    // Who is on foot or on a bike on the streets (Vehicles' cars yield to them), and how many are crossing.
+    StreetGraph streets;
+    std::string serr;
+    if (!loadStreets(read(dir + "roads.json"), streets, serr)) std::printf("  (roads.json: %s)\n", serr.c_str());
+    const std::vector<Journey> js = journeys(day, town, tuning);
+    WalkerCache cache;
+    std::printf("  walkers:");
+    for (int hh : {8, 12, 17}) {
+      int n = 0, bikes = 0, road = 0;
+      for (const Walker& wk : walkersAt(day, town, streets, tuning, js, tuning.planMinute(double(hh)), &cache)) {
+        ++n;
+        bikes += wk.mode == TravelMode::Bike ? 1 : 0;
+        road += wk.onRoad ? 1 : 0;
+      }
+      std::printf(" %02d:00 %d (%d cycling, %d crossing)%s", hh, n, bikes, road, hh == 17 ? "\n" : ",");
+    }
   }
   std::printf("\nTownDay hash %016llx\n", (unsigned long long)hashTownDay(day));
   return bad.empty() && wrongTalk == 0 ? 0 : 1;

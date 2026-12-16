@@ -26,6 +26,7 @@ THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryNPC/Streets.h"
 #include "ItsHistoryNPC/TownLayout.h"
 #include "ItsHistoryNPC/Tuning.h"
+#include "ItsHistoryNPC/Walkers.h"
 THIRD_PARTY_INCLUDES_END
 
 DEFINE_LOG_CATEGORY(LogItsHistoryNPC);
@@ -46,6 +47,8 @@ struct FIHNpcState
 	TMap<int32, int32> LandmarkIndex; // landmark id -> index in Town.places
 	TMap<int32, int32> PlaceIndex;    // any place id -> index in Town.places
 	TMap<uint64, float> StreetDetour; // (from, to) -> real street walk / planned walk (cleared on replan)
+	std::vector<ihnpc::Journey> Journeys; // today's, for GetWalkers (made on replan)
+	ihnpc::WalkerCache Walkers;           // walkers' routes per journey (cleared on replan)
 	FVector Eye = FVector::ZeroVector; // the camera, refreshed by the speech ticker
 	bool bHasEye = false;
 	// Per gathering: the members the director shows (infants are never spawned), sorted.
@@ -292,6 +295,8 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 	}
 	S.Day = ihnpc::planDay(S.Town, S.Tuning);
 	S.Speech.Reset(); // yesterday's words
+	S.Journeys = ihnpc::journeys(S.Day, S.Town, S.Tuning);
+	S.Walkers.clear(); // doors and streets may have moved since the last plan
 
 	S.PersonIndex.Reset();
 	for (int32 i = 0; i < int32(S.Town.people.size()); ++i) S.PersonIndex.Add(S.Town.people[size_t(i)].id, i);
@@ -718,5 +723,27 @@ void UIHNpcLife::GetJourneys(TArray<FIHNpcJourney>& Out)
 		O.ArriveHour = float(FMath::Fmod(J.departHour + double(J.arriveMinute - J.departMinute) / 60.0, 24.0));
 		O.Mode = S.Name(ihnpc::toString(J.mode));
 		O.Purpose = S.Name(ihnpc::toString(J.purpose));
+	}
+}
+
+// --- walkers (for Vehicles: cars yield to them) ----------------------------------
+
+void UIHNpcLife::GetWalkers(float Hour, TArray<FIHNpcWalker>& Out)
+{
+	Out.Reset();
+	if (!Sim || !EnsurePlan(Sim->GetDate())) return; // today's plan, even if nobody asked for whereabouts yet
+	FIHNpcState& S = *State;
+	const int Minute = S.Tuning.planMinute(double(Hour));
+	const std::vector<ihnpc::Walker> Ws = ihnpc::walkersAt(S.Day, S.Town, S.Streets, S.Tuning, S.Journeys, Minute, &S.Walkers);
+	Out.Reserve(int32(Ws.size()));
+	for (const ihnpc::Walker& W : Ws)
+	{
+		FIHNpcWalker& O = Out.AddDefaulted_GetRef();
+		O.PersonId = int32(W.person);
+		// Metres to world cm, as GetRoute / GetPavementNear hand the director its streets.
+		O.Location = ToVector(ihnpc::Pt{ W.x, W.y, W.z });
+		O.Heading = FVector(W.headingX, W.headingY, 0.0);
+		O.Mode = S.Name(ihnpc::toString(W.mode));
+		O.bOnRoad = W.onRoad;
 	}
 }
