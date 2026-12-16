@@ -109,7 +109,7 @@ struct Config {
   double streetLightsCloudElevDeg = 12.0;
   double proofDawnElevDeg = 3.0;    // LGT-01 shots: "dawn" = sun this high, rising
   double proofDuskElevDeg = -2.0;   // "dusk" = sun this far down, setting (sky still glowing, lamps on)
-  // LGT-07: storms and floods the sim owns (Input::simStorm / simFlood).
+  // LGT-09: storms and floods the sim owns (Input::simStorm / simFlood).
   double blizzardSnow = 1.0;        // a winter sim storm is a blizzard: snowfall at this strength ...
   double blizzardWind = 0.9;        // ... with this wind (before gusts) and no lightning
   double blizzardGust = 0.1;        // gusts swing blizzard wind by +-half this
@@ -139,7 +139,7 @@ struct DayWeather {
   Season season = Season::Spring;
   double start = 0.0, end = 0.0; // window, hours since dawn (windowed types)
   double windDirDeg = 0.0;       // direction the wind blows TOWARD: 0 = +X east, 90 = +Y north
-  // LGT-07: set when the sim's storm/flood flags decided the day (see Input).
+  // LGT-09: set when the sim's storm/flood flags decided the day (see Input).
   bool allDay = false;           // no front window: full strength from dawn to dawn
   bool blizzard = false;         // winter sim storm: Snow with blizzard snow and wind, no lightning
   bool flood = false;            // sim flood: steady rain floor, ground soaked (wet = puddles = 1)
@@ -154,7 +154,7 @@ struct Input {
   double clockHour = 12.0; // FIHDate::Hour, 0..24 clock face (day starts at dawnClockHour)
   int forceSeason = -1;    // 0..3 to pin the season (shots), -1 = from the day
   int forceWeather = -1;   // Weather value to pin the weather, -1 = rolled
-  // LGT-07: the sim owns storms and floods as town history (World::stormUntil /
+  // LGT-09: the sim owns storms and floods as town history (World::stormUntil /
   // World::floodUntil); pass "is it storming / flooded now" so what players see
   // matches what the town remembers. They replace the rolled weather for the
   // whole day (forceWeather still wins, for shots). A storm in winter is a

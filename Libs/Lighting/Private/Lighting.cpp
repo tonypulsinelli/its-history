@@ -209,7 +209,7 @@ void sunVector(const Config& c, double declDeg, double clockHour, double out[3])
 
 // The weather profile of a day at an hour since its dawn, with the front's envelope.
 WeatherParams profileAt(const Config& c, const DayWeather& dw, double h, double* envelopeOut) {
-  if (dw.allDay) { // LGT-07: the sim's storm or flood, full strength all day
+  if (dw.allDay) { // LGT-09: the sim's storm or flood, full strength all day
     WeatherParams w = weatherParams(c, dw.type);
     if (dw.blizzard) {
       w.snow = c.blizzardSnow;
@@ -268,7 +268,7 @@ Ground groundAt(const Config& c, uint64_t seed, int64_t day, const DayWeather& d
   return g;
 }
 
-// LGT-07: the sim's storm and flood flags replace the rolled weather (never a forced one).
+// LGT-09: the sim's storm and flood flags replace the rolled weather (never a forced one).
 DayWeather dayWeather(const Config& c, const Input& in, int64_t day) {
   DayWeather dw = weatherForDay(c, in.worldSeed, day, in.forceWeather, in.forceSeason);
   const bool forced = in.forceWeather >= 0 && in.forceWeather < int(Weather::Count);

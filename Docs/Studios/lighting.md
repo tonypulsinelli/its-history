@@ -29,7 +29,7 @@ Lighting decides the weather they draw.
   (never `World::rng`): clear, hazy, cloudy, overcast, morning fog, rain, storm,
   snow, with per-season odds. Rain, storm, snow and fog come as a front with a
   start and end hour. Same seed, same day, same weather on every machine.
-- **Storms and floods from the sim (LGT-07)**: the sim owns storms and floods
+- **Storms and floods from the sim (LGT-09)**: the sim owns storms and floods
   as town history (`World::stormUntil` / `World::floodUntil`), so the glue
   passes "storming now" / "flooded now" as `Input::simStorm` / `simFlood`, and
   they replace the rolled weather for the whole day (no front window). A storm
@@ -156,7 +156,7 @@ variation hashes the world seed, played day and house id (never `World::rng`).
 
 LGT-01 Wren Street at dawn, noon, dusk in 4 seasons · LGT-02 daily weather ·
 LGT-03 UE lighting actor · LGT-04 wet and snow surfaces · LGT-05 the Falls
-water and mist · LGT-06 night lights · LGT-07 storms and floods from the sim ·
+water and mist · LGT-06 night lights · LGT-09 storms and floods from the sim ·
 LGT-08 indoor light.
 
 ## Open

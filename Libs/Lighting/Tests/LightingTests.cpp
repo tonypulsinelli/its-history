@@ -171,7 +171,7 @@ static bool sameState(const LightState& a, const LightState& b) {
          a.streetLights == b.streetLights && a.windowLights == b.windowLights;
 }
 
-// LGT-07: the sim's storms and floods replace the rolled weather all day.
+// LGT-09: the sim's storms and floods replace the rolled weather all day.
 static void testSimWeather() {
   const Config c = defaultConfig();
   for (uint64_t seed = 1; seed <= 6; ++seed) {
@@ -235,7 +235,7 @@ static void testSimWeather() {
     CHECK(forced.weather == Weather::Clear && forced.lightning == 0.0 && forced.rain == 0.0);
     CHECK(sameState(clear, forced));
   }
-  // Flags off: exactly the rolled weather from before LGT-07 (sum taken with the pre-LGT-07 build).
+  // Flags off: exactly the rolled weather from before LGT-09 (sum taken with the pre-LGT-09 build).
   double sum = 0.0;
   for (uint64_t seed = 1; seed <= 3; ++seed)
     for (int64_t d = 0; d < 8; ++d)
