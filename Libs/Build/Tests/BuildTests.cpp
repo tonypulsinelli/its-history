@@ -40,7 +40,7 @@ static std::string readFile(const std::string& path) {
 static Catalog g_cat;
 static Rules g_rules;
 
-static Builder adult(double wealth = 2000) {
+static Builder adult(double wealth = 30000) {
   Builder b;
   b.person = 101;
   b.soul = 7;
@@ -185,7 +185,7 @@ static void ageAndOwnership() {
 
   std::vector<Refusal> av = availability(p, g_cat, g_rules, child);
   for (Refusal r : av) CHECK(r == Refusal::TooYoung);
-  Builder poor = adult(20);
+  Builder poor = adult(300);
   av = availability(p, g_cat, g_rules, poor);
   CHECK(av[size_t(g_cat.find("pool_small"))] == Refusal::CantAfford);
   CHECK(av[size_t(g_cat.find("poster"))] == Refusal::Ok);
@@ -194,19 +194,19 @@ static void ageAndOwnership() {
 
 static void moneyPermitsRepair() {
   Plan p = lot();
-  Builder b = adult(100);
+  Builder b = adult(1500);
   b.permitGranted = false;
   Verdict v = checkAction(p, g_cat, g_rules, b, Action::place("room", 2, 2));
   CHECK(v.refusal == Refusal::NeedsPermit);
   CHECK(v.permit && v.permitFee == g_rules.permitFee && v.permitDays == g_rules.permitDays);
-  CHECK(v.cost == 60);
+  CHECK(v.cost == 900);
   b.permitGranted = true;
   v = checkAction(p, g_cat, g_rules, b, Action::place("room", 2, 2));
   CHECK(v.ok() && v.buildDays == 3);
-  b.wealth = 59;
+  b.wealth = 899;
   CHECK_EQ_REF(why(p, b, Action::place("room", 2, 2)), Refusal::CantAfford);
-  b.wealth = 70;
-  b.permitGranted = false; // 60 + 15 fee > 70
+  b.wealth = 1050;
+  b.permitGranted = false; // 900 + 225 fee > 1050
   CHECK_EQ_REF(why(p, b, Action::place("room", 2, 2)), Refusal::CantAfford);
   b = adult();
   b.buildingCondition = 30;
@@ -315,7 +315,7 @@ static void furniture() {
 
 static void demolishAndReplace() {
   Plan p = lot();
-  Builder b = adult(5000);
+  Builder b = adult(75000);
   const uint32_t r1 = put(p, b, Action::place("room", 2, 2));
   const uint32_t r2 = put(p, b, Action::place("room", 3, 2));
   const uint32_t up = put(p, b, Action::place("room_upper", 2, 2, 1));
@@ -332,7 +332,7 @@ static void demolishAndReplace() {
   b.permitGranted = true;
   const Verdict v = apply(p, g_cat, g_rules, b, Action::demolish(r2));
   CHECK(v.ok());
-  CHECK(v.cost < 60 * 0.1); // demolish fee minus the chair's refund
+  CHECK(v.cost < 900 * 0.1); // demolish fee minus the chair's refund
   // The window and chair and paint went with it; the shared wall stays (r1 still uses it).
   CHECK(p.indexOf(r2) < 0 && p.indexOf(win) < 0 && p.indexOf(chair) < 0 && p.indexOf(paint) < 0);
   CHECK(p.indexOf(mid) >= 0);
@@ -375,7 +375,7 @@ static void signaturePieces() {
 
 static Plan sampleHouse() {
   Plan p = lot(6, 8);
-  Builder b = adult(5000);
+  Builder b = adult(75000);
   put(p, b, Action::place("room", 2, 2));
   put(p, b, Action::place("room", 3, 2));
   put(p, b, Action::place("room", 2, 3));
@@ -448,7 +448,7 @@ static void gapIsDeterministic() {
   g.seed = 0xC0FFEEULL;
   g.conditionAfter = 63.4;
   g.dayAfter = 20000;
-  g.owners = {OwnerSpan{501, 120, 9000, {}}, OwnerSpan{502, 600, 15000, {}}};
+  g.owners = {OwnerSpan{501, 1800, 9000, {}}, OwnerSpan{502, 9000, 15000, {}}};
   Plan a = sampleHouse(), b = sampleHouse();
   const auto ea = ageThroughGap(a, g_cat, g_rules, g);
   const auto eb = ageThroughGap(b, g_cat, g_rules, g);
@@ -476,13 +476,13 @@ static void ownersFeelingsMatter() {
     g.seed = s * 7919;
     g.conditionAfter = 80;
     Plan loved = sampleHouse(), stranger = sampleHouse(), hated = sampleHouse(), self = sampleHouse();
-    g.owners = {OwnerSpan{600, 100, 0, {Regard{101, 0.9, true}}}};
+    g.owners = {OwnerSpan{600, 1500, 0, {Regard{101, 0.9, true}}}};
     ageThroughGap(loved, g_cat, g_rules, g);
-    g.owners = {OwnerSpan{600, 100, 0, {}}};
+    g.owners = {OwnerSpan{600, 1500, 0, {}}};
     ageThroughGap(stranger, g_cat, g_rules, g);
-    g.owners = {OwnerSpan{600, 100, 0, {Regard{101, -1.0, false}}}};
+    g.owners = {OwnerSpan{600, 1500, 0, {Regard{101, -1.0, false}}}};
     ageThroughGap(hated, g_cat, g_rules, g);
-    g.owners = {OwnerSpan{101, 100, 0, {}}};
+    g.owners = {OwnerSpan{101, 1500, 0, {}}};
     ageThroughGap(self, g_cat, g_rules, g);
     keptLoved += int(loved.pieces.size());
     keptStranger += int(stranger.pieces.size());
@@ -501,7 +501,7 @@ static void renovationRestores() {
     GapInput g;
     g.seed = s;
     g.conditionAfter = 45;
-    g.owners = {OwnerSpan{700, 1000, 0, {}}};
+    g.owners = {OwnerSpan{700, 15000, 0, {}}};
     const auto ev = ageThroughGap(p, g_cat, g_rules, g);
     renovated += countFate(ev, Fate::Renovated);
     for (const Piece& q : p.pieces)
@@ -513,7 +513,7 @@ static void renovationRestores() {
   GapInput g;
   g.seed = 3;
   g.conditionAfter = 45;
-  g.owners = {OwnerSpan{700, 10, 0, {}}};
+  g.owners = {OwnerSpan{700, 150, 0, {}}};
   CHECK(countFate(ageThroughGap(p, g_cat, g_rules, g), Fate::Renovated) == 0);
 }
 
@@ -563,7 +563,7 @@ static void recognition() {
   GapInput g;
   g.seed = 5;
   g.conditionAfter = 70;
-  g.owners = {OwnerSpan{800, 50, 0, {Regard{101, -1.0, false}}}};
+  g.owners = {OwnerSpan{800, 750, 0, {Regard{101, -1.0, false}}}};
   const auto ev = ageThroughGap(p, g_cat, g_rules, g);
   e = recognise(p, g_cat, 7);
   int missing = 0;
@@ -604,7 +604,7 @@ static void checkerRegressions() {
     GapInput g;
     g.seed = seed;
     g.conditionAfter = 70;
-    g.owners = {OwnerSpan{900, 50, 0, {Regard{101, -1.0, false}}}, OwnerSpan{901, 50, 0, {}}};
+    g.owners = {OwnerSpan{900, 750, 0, {Regard{101, -1.0, false}}}, OwnerSpan{901, 750, 0, {}}};
     ageThroughGap(p, g_cat, g_rules, g);
     int roofs = 0;
     for (const Piece& q : p.pieces) roofs += g_cat.pieces[size_t(g_cat.find(q.def))].category == Category::Roof;
@@ -669,32 +669,32 @@ static void checkerRegressions() {
 // spot still carries its real price.
 static void panelAgreesWithCursor() {
   Plan p = lot();
-  Builder b = adult(70);
+  Builder b = adult(1050);
   b.permitGranted = false;
   put(p, adult(), Action::place("room", 2, 2));
-  // $70 covers a $60 room but not the $15 permit as well.
+  // $1,050 covers a $900 room but not the $225 permit as well.
   CHECK(availability(p, g_cat, g_rules, b)[size_t(g_cat.find("room"))] == Refusal::CantAfford);
   CHECK_EQ_REF(why(p, b, Action::place("room", 3, 2)), Refusal::CantAfford);
   b.permitGranted = true;
   CHECK(availability(p, g_cat, g_rules, b)[size_t(g_cat.find("room"))] == Refusal::Ok);
   // Refused spots keep their price and time.
   const Verdict v = checkAction(p, g_cat, g_rules, b, Action::place("room", 0, 0)); // in the setback
-  CHECK(v.refusal == Refusal::InSetback && v.cost == 60 && v.buildDays == 3 && v.permit && v.permitFee == g_rules.permitFee);
+  CHECK(v.refusal == Refusal::InSetback && v.cost == 900 && v.buildDays == 3 && v.permit && v.permitFee == g_rules.permitFee);
   Builder kid = b;
   kid.ageYears = 8;
   const Verdict k = checkAction(p, g_cat, g_rules, kid, Action::place("pool_small", 2, 4));
-  CHECK(k.refusal == Refusal::TooYoung && k.cost == 270 && k.buildDays == 7);
+  CHECK(k.refusal == Refusal::TooYoung && k.cost == 4050 && k.buildDays == 7);
   CHECK(checkAction(p, g_cat, g_rules, b, Action::place("castle", 1, 1)).cost == 0);
   // A refused demolish still carries its price and permit.
   Builder owner = adult();
   const uint32_t r1 = p.pieces[0].uid;
   put(p, owner, Action::place("room_upper", 2, 2, 1));
   const Verdict dv = checkAction(p, g_cat, g_rules, owner, Action::demolish(r1));
-  CHECK(dv.refusal == Refusal::HoldsUp && dv.cost == 6 && dv.permit && dv.permitFee == g_rules.permitFee);
+  CHECK(dv.refusal == Refusal::HoldsUp && dv.cost == 90 && dv.permit && dv.permitFee == g_rules.permitFee);
   // Every piece: the panel says Ok exactly when the cheapest spot is affordable.
   for (const PieceDef& d : g_cat.pieces)
     for (int granted = 0; granted < 2; ++granted) {
-      Builder w = adult(double(d.cost) + 14);
+      Builder w = adult(double(d.cost) + 224);
       w.permitGranted = granted != 0;
       const bool affordable = d.signature || !d.permit || w.permitGranted || double(d.cost) + g_rules.permitFee <= w.wealth;
       const Refusal r = availability(p, g_cat, g_rules, w)[size_t(g_cat.find(d.id))];
@@ -709,7 +709,7 @@ static void heritageListing() {
     GapInput g;
     g.seed = s * 104729;
     g.conditionAfter = 80;
-    g.owners = {OwnerSpan{600, 100, 0, {Regard{101, -1.0, false}}}};
+    g.owners = {OwnerSpan{600, 1500, 0, {Regard{101, -1.0, false}}}};
     Plan plain = sampleHouse(), listed = sampleHouse();
     ageThroughGap(plain, g_cat, g_rules, g);
     g.listed = true;
@@ -772,9 +772,9 @@ static void lotPrices() {
   l.kind = LotKind::Civic;
   CHECK(lotPrice(l, g_rules) == 2 * 96 * g_rules.lotPricePerCell);
   CHECK(lotPrice(lot(0, 5).lot, g_rules) == 0);
-  // About a third of a room per cell.
+  // About a tenth of a room per cell (GPL-07: land is cheap next to building).
   const int room = g_cat.pieces[size_t(g_cat.find("room"))].cost;
-  CHECK(g_rules.lotPricePerCell * 3 >= room - 3 && g_rules.lotPricePerCell * 3 <= room + 3);
+  CHECK(g_rules.lotPricePerCell * 10 >= room - 30 && g_rules.lotPricePerCell * 10 <= room + 30);
 }
 
 static void houseKits() {
@@ -786,7 +786,7 @@ static void houseKits() {
   CHECK(countDef(kit, "stairs") == 0 && countDef(kit, "room_upper") == 0);
   for (const Action& a : kit)
     if (a.def == "door") CHECK(a.side == Side::S && a.y == g_rules.setbackCells);
-  Builder b = adult(5000);
+  Builder b = adult(75000);
   const Verdict price = priceKit(p, g_cat, g_rules, b, kit);
   CHECK(price.ok());
   // Price: the pieces' sum less the kit discount; one permit fee per permit piece.
@@ -861,16 +861,16 @@ static void houseKits() {
 static void kitRefusals() {
   Plan p = lot(6, 8);
   const std::vector<Action> kit = houseKit(p, g_cat, g_rules, 2, 1);
-  const Verdict full = priceKit(p, g_cat, g_rules, adult(5000), kit);
-  Builder stranger = adult(5000);
+  const Verdict full = priceKit(p, g_cat, g_rules, adult(75000), kit);
+  Builder stranger = adult(75000);
   stranger.owns = false;
   Verdict v = priceKit(p, g_cat, g_rules, stranger, kit);
   CHECK_EQ_REF(v.refusal, Refusal::NotOwner);
   CHECK(v.cost == full.cost && v.buildDays == full.buildDays); // the whole price, refused or not
-  Builder teen = adult(5000);
+  Builder teen = adult(75000);
   teen.ageYears = 16;
   CHECK_EQ_REF(priceKit(p, g_cat, g_rules, teen, kit).refusal, Refusal::TeenInteriorOnly);
-  Builder kid = adult(5000);
+  Builder kid = adult(75000);
   kid.ageYears = 8;
   CHECK_EQ_REF(priceKit(p, g_cat, g_rules, kid, kit).refusal, Refusal::TooYoung);
   // Money is checked on the total, with permit fees unless granted.
@@ -895,7 +895,7 @@ static void kitRefusals() {
   const Action& last = kit[1]; // the second room
   put(blocked, adult(), Action::place("tree", last.x, last.y));
   const uint64_t blockedHash = planHash(blocked);
-  const Verdict bv = applyKit(blocked, g_cat, g_rules, adult(5000), kit);
+  const Verdict bv = applyKit(blocked, g_cat, g_rules, adult(75000), kit);
   CHECK_EQ_REF(bv.refusal, Refusal::Occupied);
   CHECK(bv.blocker != 0 && planHash(blocked) == blockedHash);
   // Hard refusals of other kinds come through: a pool kit on a slope.
@@ -903,14 +903,14 @@ static void kitRefusals() {
   steep.lot.dropCm = 300;
   std::vector<Action> withPool = houseKit(steep, g_cat, g_rules, 2, 1);
   withPool.push_back(Action::place("pool_small", 0, 6));
-  CHECK_EQ_REF(priceKit(steep, g_cat, g_rules, adult(5000), withPool).refusal, Refusal::TooSteep);
+  CHECK_EQ_REF(priceKit(steep, g_cat, g_rules, adult(75000), withPool).refusal, Refusal::TooSteep);
 }
 
 static void kitsAreDeterministic() {
   Plan a = lot(7, 9), c = lot(7, 9);
   const std::vector<Action> ka = houseKit(a, g_cat, g_rules, 3, 2), kc = houseKit(c, g_cat, g_rules, 3, 2);
   CHECK(ka.size() == kc.size());
-  CHECK(applyKit(a, g_cat, g_rules, adult(5000), ka).ok() && applyKit(c, g_cat, g_rules, adult(5000), kc).ok());
+  CHECK(applyKit(a, g_cat, g_rules, adult(75000), ka).ok() && applyKit(c, g_cat, g_rules, adult(75000), kc).ok());
   CHECK(planHash(a) == planHash(c));
   std::printf("Build kit hash: %016llx\n", (unsigned long long)planHash(a));
   CHECK(planHash(a) == 0xb9cd9d99129e245cULL); // GCC and Clang agree; MSVC is checked in CI
@@ -919,7 +919,7 @@ static void kitsAreDeterministic() {
 
 // ---------------------------------------------------------------- town builders
 
-static Builder townsfolk(double wealth = 1000) {
+static Builder townsfolk(double wealth = 15000) {
   Builder b;
   b.person = 900;
   b.soul = kNobody;
@@ -957,7 +957,7 @@ static void restoreActions() {
   CHECK(worn > 0);
   Builder b = townsfolk();
   Verdict v = checkAction(p, g_cat, g_rules, b, Action::restore(porch));
-  CHECK(v.ok() && !v.permit && v.cost == double((30 * worn + 999) / 1000));
+  CHECK(v.ok() && !v.permit && v.cost == double((450 * worn + 999) / 1000));
   CHECK(apply(p, g_cat, g_rules, b, Action::restore(porch)).ok());
   const Piece& q = p.pieces[size_t(p.indexOf(porch))];
   CHECK(q.condition10 == 1000 && q.renovator == 900 && q.builder == 101 && q.soul == 7);
@@ -977,10 +977,10 @@ static void restoreActions() {
   int pool = -1;
   for (const Piece& x : ruin.pieces) if (x.def == "pool_small") pool = int(x.uid);
   CHECK(pool > 0 && ruin.pieces[size_t(ruin.indexOf(uint32_t(pool)))].remnant);
-  Builder rich = townsfolk(5000);
+  Builder rich = townsfolk(75000);
   v = checkAction(ruin, g_cat, g_rules, rich, Action::restore(uint32_t(pool)));
   CHECK_EQ_REF(v.refusal, Refusal::NeedsPermit);
-  CHECK(v.cost == 270 && v.permit && v.buildDays == 7);
+  CHECK(v.cost == 4050 && v.permit && v.buildDays == 7);
   rich.permitGranted = true;
   Plan covered = ruin;
   CHECK(put(covered, rich, Action::place("patio", 4, 5)) != 0); // over the outline
@@ -1021,7 +1021,7 @@ static void townProjectsNeedAnAdultOwnerWithMoney() {
 
 // Many seeds, applied: within budget, on the lot, and a player's work is never torn out.
 static void townProjectsKeepTheRules() {
-  const double wealths[] = {40, 300, 1200, 6000};
+  const double wealths[] = {600, 4500, 18000, 90000};
   int applied = 0, restoredMine = 0;
   for (double w : wealths)
     for (uint64_t s = 1; s <= 1500; ++s) {
@@ -1066,7 +1066,7 @@ static void townProjectsLookRight() {
   int byCategory[size_t(Category::Count)] = {};
   const int N = 20000;
   for (int s = 1; s <= N; ++s) {
-    const std::vector<Action> proj = townProject(base, g_cat, g_rules, townsfolk(1500), mix(uint64_t(s)));
+    const std::vector<Action> proj = townProject(base, g_cat, g_rules, townsfolk(22500), mix(uint64_t(s)));
     if (proj.empty()) continue;
     ++projects;
     const PieceDef& d = g_cat.pieces[size_t(g_cat.find(proj[0].def))];
@@ -1087,13 +1087,13 @@ static void townProjectsLookRight() {
   Rules noPermits = g_rules;
   noPermits.townNpcPermits = 0;
   for (int s = 1; s <= 3000; ++s)
-    for (const Action& a : townProject(base, g_cat, noPermits, townsfolk(1500), mix(uint64_t(s))))
+    for (const Action& a : townProject(base, g_cat, noPermits, townsfolk(22500), mix(uint64_t(s))))
       CHECK(!g_cat.pieces[size_t(g_cat.find(a.def))].permit);
   // Chance 0: nothing ever happens.
   Rules never = g_rules;
   never.townProjectChanceBp = 0;
   int n = 0;
-  for (int s = 1; s <= 3000; ++s) n += int(townProject(base, g_cat, never, townsfolk(1500), uint64_t(s)).size());
+  for (int s = 1; s <= 3000; ++s) n += int(townProject(base, g_cat, never, townsfolk(22500), uint64_t(s)).size());
   CHECK(n == 0);
 }
 
@@ -1102,7 +1102,7 @@ static void townRepairsComeFirst() {
   const Plan p = agedHouse(30, 5);
   int projects = 0, repairs = 0;
   for (uint64_t s = 1; s <= 3000; ++s) {
-    const std::vector<Action> proj = townProject(p, g_cat, g_rules, townsfolk(3000), s);
+    const std::vector<Action> proj = townProject(p, g_cat, g_rules, townsfolk(45000), s);
     if (proj.empty()) continue;
     ++projects;
     if (proj[0].kind == Action::Kind::Restore) ++repairs;
@@ -1117,11 +1117,11 @@ static void townRepairsComeFirst() {
   for (Piece& q : town.pieces) q.condition10 = q.def.rfind("roof", 0) == 0 ? 200 : 900;
   int roofs = 0;
   for (uint64_t s = 1; s <= 3000; ++s) {
-    const std::vector<Action> proj = townProject(town, g_cat, g_rules, townsfolk(1000), s);
+    const std::vector<Action> proj = townProject(town, g_cat, g_rules, townsfolk(15000), s);
     if (proj.empty()) continue;
     CHECK(proj[0].kind == Action::Kind::Place && proj[0].def.rfind("roof", 0) == 0);
     Plan t = town;
-    CHECK(applyTownProject(t, g_cat, g_rules, townsfolk(1000), proj).ok());
+    CHECK(applyTownProject(t, g_cat, g_rules, townsfolk(15000), proj).ok());
     ++roofs;
   }
   CHECK(roofs > 0);
@@ -1133,7 +1133,7 @@ static void goldenHash() {
   GapInput g;
   g.seed = 0x1234ABCDULL;
   g.conditionAfter = 57.25;
-  g.owners = {OwnerSpan{501, 400, 100, {Regard{101, 0.3, false}}}, OwnerSpan{502, 50, 200, {}}};
+  g.owners = {OwnerSpan{501, 6000, 100, {Regard{101, 0.3, false}}}, OwnerSpan{502, 750, 200, {}}};
   ageThroughGap(p, g_cat, g_rules, g);
   const uint64_t h = planHash(p);
   std::printf("Build plan hash: %016llx\n", (unsigned long long)h);
@@ -1150,7 +1150,7 @@ static void qaEdgeInputs() {
     g.seed = seed * 0x9E3779B97F4A7C15ULL + 1;
     g.conditionAfter = 30 + double(seed % 60);
     g.dayAfter = 40000;
-    g.owners = {OwnerSpan{501, 20, 9000, {}}, OwnerSpan{502, 5000, 15000, {}}, OwnerSpan{503, 50, 20000, {}}};
+    g.owners = {OwnerSpan{501, 300, 9000, {}}, OwnerSpan{502, 75000, 15000, {}}, OwnerSpan{503, 750, 20000, {}}};
     ageThroughGap(p, g_cat, g_rules, g);
     std::string why;
     habitable(p, g_cat, 1000000, &why);
