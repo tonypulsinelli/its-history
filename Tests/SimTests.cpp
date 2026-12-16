@@ -2290,6 +2290,9 @@ TEST_CASE(keep_to_yourself_shuts_out_everyone_but_the_household) {
   f.w().touch(outsider, me).familiarity = 0.9;
   f.w().touch(me, outsider).familiarity = 0.9;
 
+  PersonId housemate = kNone;
+  for (PersonId id : f.w().living)
+    if (id != me && inMyHouse(id) && f.w().person(id).ageYears(f.w().today) >= 3) housemate = id;
   std::map<PersonId, double> before;
   for (PersonId c : f.w().contacts(me))
     if (const Opinion* o = f.w().opinion(c, me)) before[c] = o->familiarity;
@@ -2303,8 +2306,12 @@ TEST_CASE(keep_to_yourself_shuts_out_everyone_but_the_household) {
     ++outsiders;
     auto it = before.find(c);
     if (it != before.end()) CHECK(o->familiarity <= it->second + 1e-9 || o->familiarity <= 0.1 + 1e-9);
+    CHECK(o->lastContact <= start || before.find(c) == before.end()); // no interaction with anyone outside
   }
   CHECK(outsiders > 0);
+  // ...but the household still deals with them.
+  CHECK(housemate != kNone);
+  if (housemate != kNone) CHECK(f.w().opinion(housemate, me) && f.w().opinion(housemate, me)->lastContact > start);
   CHECK(f.w().opinion(outsider, me)->familiarity <= 0.9 - 50 * f.w().cfg.social.keepToSelfFadePerWeek + 1e-9);
   CHECK(f.w().opinion(outsider, me)->lastContact < start + 1); // no interaction since
 
@@ -2324,4 +2331,39 @@ TEST_CASE(keep_to_yourself_shuts_out_everyone_but_the_household) {
   CHECK(g.player().keepsToSelf());
   api.keepToYourself(false);
   CHECK(!api.keepsToSelf());
+}
+
+TEST_CASE(keeping_to_yourself_keeps_you_out_of_other_peoples_stories) {
+  // Social life events cast a solitary character only at keepToSelfCastChance.
+  auto castsOfMe = [](double chance, bool on) {
+    SimConfig cfg;
+    cfg.social.keepToSelfCastChance = chance;
+    Simulation sim(cfg, 31);
+    std::string err;
+    CHECK(sim.loadNarrative(allNarrative(), err));
+    sim.generateTown();
+    TestAgent agent;
+    sim.startRun(&agent);
+    World& w = sim.world();
+    const PersonId me = sim.player().self().id;
+    sim.player().self().birthDay = w.today - yearsToDays(30);
+    sim.player().keepToYourself(on);
+    int n = 0;
+    w.onLifeEvent = [&](const LifeEventReport& r) {
+      if (r.other != me || r.subject == me) return;
+      const PersonId h = w.person(me).household;
+      if (h != kNone && w.person(r.subject).household == h) return; // the household is exempt
+      const Person& s = w.person(r.subject);
+      if (s.partner == me || s.latePartner == me || s.mother == me || s.father == me) return; // kin casts
+      const Person& m = w.person(me);
+      if (m.mother == r.subject || m.father == r.subject || s.killedBy == me) return;
+      ++n;
+    };
+    for (int week = 0; week < 52 * 15 && sim.player().alive(); ++week) sim.step();
+    return n;
+  };
+  const int open = castsOfMe(0.0, false);
+  const int shut = castsOfMe(0.0, true);
+  CHECK(open > 0);
+  CHECK(shut == 0);
 }
