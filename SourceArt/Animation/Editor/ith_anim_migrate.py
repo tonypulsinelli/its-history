@@ -39,6 +39,7 @@ It may ship in the game. Never feed its clips to AI generation or training.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 
@@ -66,6 +67,7 @@ ROOT_RULES = [
 ]
 
 MAX_PACKAGES = 6000  # GASP has ~1,000 clips; far more means the closure pulled in the whole sample
+CHUNK = 100  # packages per rename_assets call; a cancelled prompt costs one chunk, then bisects
 
 
 # ---- Pure helpers (unit-tested offline) --------------------------------------
@@ -101,6 +103,98 @@ def _movable(pkg: str) -> bool:
     return pkg.startswith("/Game/") and not pkg.startswith(DEST_ROOT + "/") and pkg != DEST_ROOT
 
 
+_TEXT_EXT = (".ini", ".h", ".cpp", ".cs", ".uproject", ".uplugin")
+_WORD = re.compile(r"[A-Za-z0-9_]+")
+
+
+def _scanned_dir(parts) -> bool:
+    """Project top level, Config/, Source/, and Plugins/<any>/Config|Source/."""
+    low = [p.lower() for p in parts]
+    if low == ["."]:
+        return True
+    if low[0] in ("config", "source"):
+        return True
+    return low[0] == "plugins" and (len(low) <= 2 or low[2] in ("config", "source"))
+
+
+def names_in_project_text(project_dir: str, names):
+    """Asset names that appear as whole words in the project's config, source,
+    .uproject or plugin config/source. Unreal asks "Continue with rename?" for
+    those, and an unattended run answers Cancel, which aborts the whole call,
+    so they must stay behind. This is a best guess at what Unreal checks; the
+    chunked rename in prepare() is the real safety net."""
+    texts = []
+    for base, dirs, files in os.walk(project_dir):
+        rel = os.path.relpath(base, project_dir).replace("\\", "/")
+        parts = rel.split("/")
+        if not _scanned_dir(parts):
+            dirs[:] = []  # don't descend into Content, Intermediate, Saved, .git ...
+            continue
+        if parts[0].lower() == "plugins" and len(parts) == 2:
+            # Plugins/<Name>: only its Config and Source subfolders (and the .uplugin)
+            dirs[:] = [d for d in dirs if d.lower() in ("config", "source")]
+        elif parts == ["."]:
+            dirs[:] = [d for d in dirs if d.lower() in ("config", "source", "plugins")]
+        for f in files:
+            if not f.lower().endswith(_TEXT_EXT):
+                continue
+            if parts == ["."] and not f.lower().endswith(".uproject"):
+                continue
+            try:
+                with open(os.path.join(base, f), "r", encoding="utf-8", errors="replace") as fh:
+                    texts.append(fh.read())
+            except OSError:
+                pass
+    blob = "\n".join(texts)
+    tokens = set(_WORD.findall(blob))
+    found = set()
+    for n in set(names):
+        if not n:
+            continue
+        if _WORD.fullmatch(n):
+            if n in tokens:
+                found.add(n)
+        elif re.search(r"(?<![A-Za-z0-9_])" + re.escape(n) + r"(?![A-Za-z0-9_])", blob):
+            found.add(n)
+    return sorted(found)
+
+
+def rename_in_chunks(items, rename, landed, chunk=100):
+    """items: list of (package, rename_data). rename(list_of_data) -> bool,
+    landed(package) -> bool (true once it sits at its new path).
+
+    One cancelled "Continue with rename?" aborts a whole rename call, so rename
+    in chunks, check what actually landed, and bisect a failed chunk until the
+    package that refuses to move is found. Returns (moved, refused) package lists."""
+    moved, refused = [], []
+
+    def run(group):
+        if not group:
+            return
+        rename([d for _p, d in group])
+        left = []
+        for p, d in group:
+            if landed(p):
+                moved.append(p)
+            else:
+                left.append((p, d))
+        if not left:
+            return
+        if len(left) == 1:
+            refused.append(left[0][0])
+            return
+        if len(left) < len(group):
+            run(left)  # progress was made: retry the rest as one group
+            return
+        mid = len(left) // 2
+        run(left[:mid])
+        run(left[mid:])
+
+    for i in range(0, len(items), chunk):
+        run(list(items[i:i + chunk]))
+    return moved, refused
+
+
 def gasp_project_dir():
     env = os.environ.get("ITH_GASP_PROJECT", "").strip().strip('"')
     if env:
@@ -133,7 +227,8 @@ def copy_tree(src: str, dst: str, overwrite: bool):
         out = os.path.normpath(os.path.join(dst, rel))
         os.makedirs(out, exist_ok=True)
         for name in sorted(files):
-            if not name.endswith((".uasset", ".uexp", ".ubulk", ".umap")):
+            # Maps belong to Slice (STUDIOS.md): never copy a .umap into our folder.
+            if not name.endswith((".uasset", ".uexp", ".ubulk")):
                 continue
             shutil.copy2(os.path.join(base, name), os.path.join(out, name))
             n += 1
@@ -213,8 +308,13 @@ def prepare():
         return report
 
     tools = unreal.AssetToolsHelpers.get_asset_tools()
-    batch, skipped, by_class, by_folder = [], [], {}, {}
+    project_dir = os.path.dirname(str(unreal.Paths.convert_relative_path_to_full(unreal.Paths.get_project_file_path())))
+    named = set(names_in_project_text(project_dir, [p.rsplit("/", 1)[1] for p in packages]))
+    batch, skipped, by_class, by_folder, kept_named = [], [], {}, {}, []
     for pkg in packages:
+        if pkg.rsplit("/", 1)[1] in named:
+            kept_named.append(pkg)  # named in GASP's config/source: renaming it pops a dialog that cancels everything
+            continue
         datas = list(C.registry().get_assets_by_package_name(pkg) or [])
         cls = str(datas[0].asset_class_path.asset_name) if datas else "?"
         if cls == "ObjectRedirector":
@@ -227,25 +327,49 @@ def prepare():
             skipped.append(pkg)  # stays behind: moved assets that use it will break
             continue
         new_pkg = dest_path_for(pkg)
-        batch.append(unreal.AssetRenameData(asset, new_pkg.rsplit("/", 1)[0], new_pkg.rsplit("/", 1)[1]))
-    report.update({"by_class": by_class, "by_folder": by_folder, "skipped": skipped})
+        batch.append((pkg, unreal.AssetRenameData(asset, new_pkg.rsplit("/", 1)[0], new_pkg.rsplit("/", 1)[1])))
+    report.update({"by_class": by_class, "by_folder": by_folder, "skipped": skipped, "kept_named_in_config": kept_named})
+    for pkg in kept_named:
+        C.warn("named in GASP's config/source, stays behind: %s" % pkg)
     if skipped:
         C.warn("%d packages could not be loaded and stay behind; anything that uses them will break" % len(skipped))
-    soft, moving = set(), set(packages)
-    for pkg in packages:
-        for d in _deps_of(pkg, soft=True):
-            if _movable(d) and d not in moving:
+    report["gasp_plugins"] = enabled_plugins(str(unreal.Paths.get_project_file_path() or ""))
+
+    def landed(pkg):
+        return bool(unreal.EditorAssetLibrary.does_asset_exist(dest_path_for(pkg)))
+
+    moved, refused = rename_in_chunks(batch, tools.rename_assets, landed, chunk=CHUNK)
+    for pkg in refused:
+        C.warn("rename refused (likely a 'Continue with rename?' prompt answered Cancel): %s" % pkg)
+    left_behind = sorted(set(kept_named) | set(skipped) | set(refused))
+    moved_set = set(moved)
+
+    # What the moved assets still point at in /Game: hard refs to packages left
+    # behind will break after the copy phase; soft refs only fail when loaded.
+    hard_users, soft = {}, set()
+    for pkg in moved:
+        new_pkg = dest_path_for(pkg)  # the old path is a redirector now
+        for d in _deps_of(new_pkg):
+            if d in left_behind:
+                hard_users.setdefault(d, []).append(pkg)
+        for d in _deps_of(new_pkg, soft=True):
+            if _movable(d) and d not in moved_set:
                 soft.add(d)
+    report["left_behind_used_by"] = {k: sorted(v)[:50] for k, v in sorted(hard_users.items())}
+    for k, v in sorted(hard_users.items()):
+        C.warn("%s stays behind but %d moved packages use it (e.g. %s)" % (k, len(v), sorted(v)[0]))
     report["soft_refs_left_behind"] = sorted(soft)[:200]
     if soft:
         C.warn("%d soft references point at /Game assets that are not moved (listed in the report)" % len(soft))
-    gasp_uproject = str(unreal.Paths.get_project_file_path() or "")
-    report["gasp_plugins"] = enabled_plugins(gasp_uproject)
-    ok = tools.rename_assets(batch)
-    unreal.EditorAssetLibrary.save_directory(DEST_ROOT, only_if_is_dirty=False, recursive=True)
-    report.update({"moved": len(batch), "rename_ok": bool(ok), "dest": DEST_ROOT,
-                   "sample": [dest_path_for(p) for p in packages[:20]]})
-    C.log("prepare: moved %d packages to %s (ok=%s)" % (len(batch), DEST_ROOT, ok))
+
+    if moved:
+        unreal.EditorAssetLibrary.save_directory(DEST_ROOT, only_if_is_dirty=False, recursive=True)
+    moved_clips = len(C.assets_of("/Script/Engine", "AnimSequence", (DEST_ROOT,)))
+    report.update({"queued": len(batch), "moved": len(moved), "refused": refused, "rename_ok": not refused,
+                   "anim_sequences_at_dest": moved_clips, "dest": DEST_ROOT,
+                   "sample": [dest_path_for(p) for p in moved[:20]]})
+    C.log("prepare: moved %d of %d packages to %s (%d refused, %d kept back, %d clips there now)"
+          % (len(moved), len(batch), DEST_ROOT, len(refused), len(kept_named), moved_clips))
     return report
 
 

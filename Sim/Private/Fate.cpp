@@ -18,8 +18,19 @@ void grant(World& w, SoulId s, const std::string& achievement) {
   Soul& soul = w.soul(s);
   if (soul.hasAchievement(achievement)) return;
   soul.achievements.push_back(achievement);
-  w.addFact(FactKind::Achievement, 0.0, "Achievement: " + achievement, {soul.current}, s);
+  // During the time-skip the soul has no body (current == kNone): the fact names
+  // nobody rather than an invalid id (QA-15: such a fact made the save unloadable).
+  std::vector<PersonId> actors;
+  if (soul.current != kNone) actors.push_back(soul.current);
+  w.addFact(FactKind::Achievement, 0.0, "Achievement: " + achievement, actors, s);
   if (w.onAchievement) w.onAchievement(s, achievement);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::Achievement;
+    e.subject = soul.current;
+    e.id = achievement;
+    w.emit(std::move(e));
+  }
 }
 
 void yearlyCulture(World& w) {
@@ -216,15 +227,12 @@ void onIncarnated(World& w, PersonId child) {
   checkHomeAgain(w, p.soul);
 }
 
-void onPlayerLifeEnded(World& w, PersonId deadId) {
+void onPlayerLifeEnded(World& w, PersonId deadId, int knewThem) {
   const Person& dead = w.person(deadId);
   const SoulId sid = dead.soul;
-  // Unmarked: no stone, and nobody carries a memory of you.
-  bool remembered = false;
-  for (PersonId id : w.living)
-    for (const auto& m : w.person(id).memories)
-      if (m.subject == deadId) remembered = true;
-  if (dead.headstone == kNone && !remembered) grant(w, sid, "Unmarked");
+  // Unmarked: an adult with no stone, and nobody left who really knew them (QA-21).
+  if (dead.ageYears(w.today) >= w.cfg.population.adultAge && dead.headstone == kNone && knewThem == 0)
+    grant(w, sid, "Unmarked");
   // Ordinary Life: old age, no enemies, no scandals.
   const Soul& s = w.soul(sid);
   if (dead.ageYears(w.today) >= w.cfg.achievements.ordinaryLifeAge && s.life.sabotages == 0 && s.life.slips == 0 &&
@@ -297,6 +305,13 @@ void checkExtinction(World& w) {
   w.addFact(FactKind::Town, 1.0, "The last resident of the town is gone", {});
   w.runState = RunState::Ended;
   w.runEnd = RunEnd::Extinction;
+  if (w.rebirth.active) w.endGap(kNone, w.rebirth.causalRule);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::RunEnded;
+    e.id = "extinction";
+    w.emit(std::move(e));
+  }
   w.rebirth.active = false;
   const SoulId sid = w.playerSoul;
   if (sid == kNone) return;

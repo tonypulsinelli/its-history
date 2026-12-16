@@ -14,6 +14,7 @@
 #include "Playthrough.h"
 #include "Probes.h"
 #include "QaPolicies.h"
+#include "CharacterLikeness.h"
 
 #include <algorithm>
 #include <chrono>
@@ -51,6 +52,9 @@ struct Options {
   bool probes = true;
   bool sweep = true;
   bool selftest = false;
+  std::string narrativeDir = QA_REPO_DIR "/Data/Narrative"; // "" = built-in text only
+  bool likeness = true;
+  bool saveCheck = true;
 };
 
 std::vector<std::string> split(const std::string& s, char sep) {
@@ -84,11 +88,20 @@ bool parseArgs(int argc, char** argv, Options& o) {
     else if (a == "--probes-only") o.sweep = false;
     else if (a == "--no-probes") o.probes = false;
     else if (a == "--selftest") o.selftest = true;
+    else if (a == "--narrative" && next(v)) o.narrativeDir = v;
+    else if (a == "--no-narrative") o.narrativeDir.clear();
+    else if (a == "--no-likeness") o.likeness = false;
+    else if (a == "--no-save-check") o.saveCheck = false;
     else { std::fprintf(stderr, "unknown argument: %s\n", a.c_str()); return false; }
   }
   if (o.policies.empty()) o.policies = qa::allPolicies();
   for (const auto& p : o.policies)
     if (!qa::makeQaPolicy(p)) { std::fprintf(stderr, "unknown policy %s\n", p.c_str()); return false; }
+  if (!o.narrativeDir.empty() && !std::ifstream(o.narrativeDir + "/life_events.json")) {
+    std::fprintf(stderr, "cannot open %s/life_events.json (use --narrative DIR or --no-narrative)\n",
+                 o.narrativeDir.c_str());
+    return false;
+  }
   return true;
 }
 
@@ -117,16 +130,16 @@ std::string runLine(const RunRow& r, const qa::Violations& v) {
                 (unsigned long long)r.seed, r.lives, r.end.c_str(), r.years, r.finalPop, r.peakPop,
                 r.minPop == (1 << 30) ? 0 : r.minPop, (unsigned long long)r.hash, r.wallSec, r.facts, r.records,
                 r.peopleEver, v.total(), int(r.stuck));
-  return std::string(buf) + csvq(ach) + "," + csvq(r.stuckWhy);
+  return std::string(buf) + csvq(ach) + "," + csvq(r.stuckWhy) + "," + std::to_string(r.saveChecks);
 }
 
 std::string lifeLine(const RunRow& r, const LifeRow& l) {
   char buf[512];
-  std::snprintf(buf, sizeof buf, "%s,%llu,%d,%s,%.2f,%s,%d,%d,%d,%d,%d,%d,%d,%.3f,%.2f,%.2f,%.2f,%d,%d,%.1f,%.3f,", r.policy.c_str(),
+  std::snprintf(buf, sizeof buf, "%s,%llu,%d,%s,%.2f,%s,%d,%d,%d,%d,%d,%d,%d,%.3f,%.2f,%.2f,%.2f,%d,%d,%.1f,%.3f,%d,", r.policy.c_str(),
                 (unsigned long long)r.seed, l.life, l.sex.c_str(), l.ageAtDeath, l.deathKind.c_str(), l.children,
                 int(l.married), l.gapYearsAfter, l.omensMet, l.omens, int(l.choiceUnlocked), l.beats, l.beatsPerYear,
                 l.longestQuietYears, l.firstBondAge, l.firstChildAge, l.echoesAt12, l.achievementsEarned,
-                l.realMinutesStandard, l.skipWallSec);
+                l.realMinutesStandard, l.skipWallSec, l.lifeEvents);
   return std::string(buf) + csvq(l.cause) + "," + csvq(l.loopAfter);
 }
 
@@ -163,6 +176,48 @@ int selfTest() {
   expect("building.condition_range", [&] { w.buildings[0].condition = 150.0; });
   expect("culture.range", [&] { w.culture.trust = -0.5; });
   expect("living.has_dead", [&] { w.person(w.living.back()).deathDay = w.today; });
+
+  // Run-end rules: forge the soul's incarnations into a broken chain.
+  Simulation sim2(cfg, 2);
+  sim2.generateTown();
+  qa::IdlePolicy idle;
+  sim2.startRun(&idle);
+  sim2.stepYears(30);
+  World& w2 = sim2.world();
+  Soul& soul = w2.soul(w2.playerSoul);
+  auto expectEnd = [&](const char* rule, bool found) {
+    qa::Violations v;
+    if (found) qa::checkRunEnd(sim2, v);
+    const bool caught = found && v.byRule.count(rule) > 0;
+    std::printf("selftest %-32s %s\n", rule, caught ? "caught" : (found ? "MISSED" : "MISSED (no setup)"));
+    failed += !caught;
+  };
+  // A stranger born within a year of a death: a gap under two years, no loop.
+  PersonId dead = kNone, stranger = kNone;
+  for (const Person& a : w2.people) {
+    if (a.deathDay == kNone || a.suicide) continue;
+    for (const Person& b : w2.people)
+      if (b.birthDay > a.deathDay && b.birthDay - a.deathDay < kDaysPerYear && b.father != a.id && b.mother != a.id &&
+          (b.father == kNone || (w2.person(b.father).father != a.id && w2.person(b.father).mother != a.id)) &&
+          (b.mother == kNone || (w2.person(b.mother).father != a.id && w2.person(b.mother).mother != a.id))) {
+        dead = a.id;
+        stranger = b.id;
+        break;
+      }
+    if (dead != kNone) break;
+  }
+  if (dead != kNone) soul.incarnations = {dead, stranger};
+  expectEnd("gap.under_two_years_without_loop", dead != kNone);
+  // A suicide on the day their child is born, reborn as that child.
+  PersonId parent = kNone, child = kNone;
+  for (const Person& c : w2.people)
+    if (c.mother != kNone && c.birthDay > 0) { parent = c.mother; child = c.id; break; }
+  if (parent != kNone) {
+    w2.person(parent).deathDay = w2.person(child).birthDay;
+    w2.person(parent).suicide = true;
+    soul.incarnations = {parent, child};
+  }
+  expectEnd("loop.rewarded_suicide", parent != kNone);
   return failed;
 }
 
@@ -176,11 +231,35 @@ struct Job {
 void runJob(const SimConfig& cfg, const Job& j, const Options& opt, const std::string& path) {
   std::vector<LifeRow> lives;
   qa::Violations v;
-  const RunRow r = qa::playRun(cfg, j.policy, j.seed, opt.play, lives, v);
+  qa::PlayOptions play = opt.play;
+  NarrativeSources narrative;
+  if (!opt.narrativeDir.empty()) {
+    auto slurp = [&](const char* name, std::string& out) {
+      std::ifstream in(opt.narrativeDir + "/" + name);
+      std::stringstream ss;
+      ss << in.rdbuf();
+      out = ss.str();
+    };
+    slurp("legacy_templates.json", narrative.legacyTemplates);
+    slurp("gossip.json", narrative.gossip);
+    slurp("life_events.json", narrative.lifeEvents);
+    slurp("achievements.json", narrative.achievements);
+    slurp("town.json", narrative.town);
+    play.narrative = &narrative;
+  }
+  if (opt.likeness)
+    play.attachLikeness = [](World& w) {
+      auto faces = std::make_shared<CharacterLikeness>();
+      faces->attach(w);
+      return std::shared_ptr<void>(faces);
+    };
+  play.saveCheck = opt.saveCheck && !j.rerun;
+  const RunRow r = qa::playRun(cfg, j.policy, j.seed, play, lives, v);
   std::ofstream f(path);
   f << (j.rerun ? "D," : "R,") << runLine(r, v) << "\n";
   if (j.rerun) return;
   for (const auto& l : lives) f << "L," << lifeLine(r, l) << "\n";
+  for (const auto& e : r.eventCounts) f << "E," << r.policy << "," << r.seed << "," << e.first << "," << e.second << "\n";
   const std::string vl = violationLines(r, v);
   for (const auto& line : split(vl, '\n')) f << "V," << line << "\n";
 }
@@ -267,11 +346,12 @@ int main(int argc, char** argv) {
 
   // Gather in job order, so output is identical however many jobs ran at once.
   std::ofstream runs(opt.out + "/runs.csv"), livesCsv(opt.out + "/lives.csv"), viol(opt.out + "/violations.csv"),
-      det(opt.out + "/determinism.csv"), crash(opt.out + "/crashes.csv");
-  runs << "policy,seed,lives,end,years,final_pop,peak_pop,min_pop,hash,wall_s,facts,records,people_ever,violations,stuck,achievements,stuck_why\n";
+      det(opt.out + "/determinism.csv"), crash(opt.out + "/crashes.csv"), events(opt.out + "/events.csv");
+  events << "policy,seed,event,count\n";
+  runs << "policy,seed,lives,end,years,final_pop,peak_pop,min_pop,hash,wall_s,facts,records,people_ever,violations,stuck,achievements,stuck_why,save_checks\n";
   livesCsv << "policy,seed,life,sex,age_at_death,death_kind,children,married,gap_years_after,omens_met,omens,choice_unlocked,"
               "beats,beats_per_year,longest_quiet_years,first_bond_age,first_child_age,echoes_at_12,achievements_earned,"
-              "real_minutes_standard,skip_wall_s,cause,loop_after\n";
+              "real_minutes_standard,skip_wall_s,life_events,cause,loop_after\n";
   viol << "policy,seed,rule,count,examples\n";
   det << "policy,seed,hash_first,hash_rerun,match\n";
   crash << "policy,seed,how\n";
@@ -287,6 +367,7 @@ int main(int argc, char** argv) {
       if (line[0] == 'R') { runs << body << "\n"; if (cols.size() > 8) firstHash[key] = cols[8]; }
       else if (line[0] == 'L') livesCsv << body << "\n";
       else if (line[0] == 'V') viol << body << "\n";
+      else if (line[0] == 'E') events << body << "\n";
       else if (line[0] == 'D' && cols.size() > 8) {
         if (!firstHash.count(key)) continue; // the original run crashed: already counted
         const bool match = firstHash[key] == cols[8];

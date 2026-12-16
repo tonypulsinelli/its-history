@@ -8,6 +8,7 @@
 #include "EngineUtils.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "HAL/PlatformTime.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -26,8 +27,13 @@
 #include "Widgets/CommonActivatableWidgetContainer.h"
 #include "IhScreens.h"
 #include "IhBuildBuyScreen.h"
+#include "IhBuildBridge.h"
 #include "IhGameplayBridge.h"
+#include "IHBuildSubsystem.h"
+#include "IhSpeechBridge.h"
+#include "IHNpcLife.h"
 #include "IhGameplayCardScreen.h"
+#include "IhDayScreen.h"
 #include "IHGameplaySubsystem.h"
 #include "IhUIConverters.h"
 #include "IhUISettings.h"
@@ -309,9 +315,16 @@ void UIhUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Access->Apply();
 
 	BindSimDelegates();
+	MenuCoverTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateUObject(this, &UIhUISubsystem::TickMenuCover), 0.1f);
 	// The gameplay layer (stance, beats, dawn cards, mood, pacing) when it runs.
 	GameplayBridge = NewObject<UIhGameplayBridge>(this);
 	GameplayBridge->Start(this, Collection.InitializeDependency<UIHGameplaySubsystem>());
+	// The Build studio's build mode: OnBuildModeChanged opens the build-buy screen.
+	BuildBridge = NewObject<UIhBuildBridge>(this);
+	BuildBridge->Start(this, Collection.InitializeDependency<UIHBuildSubsystem>());
+	// NPC life's speech for the HUD's bubbles.
+	SpeechBridge = NewObject<UIhSpeechBridge>(this);
+	SpeechBridge->Start(Collection.InitializeDependency<UIHNpcLife>());
 	if (SimSubsystem && SimSubsystem->HasRun())
 	{
 		BeginLife();
@@ -322,11 +335,23 @@ void UIhUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 void UIhUISubsystem::Deinitialize()
 {
 	GetMutableDefault<UIhAccessibilitySettings>()->OnChanged.Remove(AccessibilityHandle);
+	FTSTicker::GetCoreTicker().RemoveTicker(MenuCoverTicker);
+	MenuCoverTicker.Reset();
 	RemoveInput();
 	if (GameplayBridge)
 	{
 		GameplayBridge->Stop();
 		GameplayBridge = nullptr;
+	}
+	if (BuildBridge)
+	{
+		BuildBridge->Stop();
+		BuildBridge = nullptr;
+	}
+	if (SpeechBridge)
+	{
+		SpeechBridge->Stop();
+		SpeechBridge = nullptr;
 	}
 	UnbindSimDelegates();
 	if (PrimaryLayout)
@@ -1311,6 +1336,54 @@ bool UIhUISubsystem::OpenDareConfirm(FName DareId)
 	return GameplayBridge && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living && GameplayBridge->OpenDareConfirm(DareId);
 }
 
+bool UIhUISubsystem::IsLivingForGameplay() const
+{
+	return GameplayBridge && GameplayBridge->IsRunning() && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living;
+}
+
+FIhDayPlanVM UIhUISubsystem::GetDayPlan() const
+{
+	if (!IsLivingForGameplay())
+	{
+		return FIhDayPlanVM();
+	}
+	return GameplayBridge->BuildDayPlan();
+}
+
+bool UIhUISubsystem::PlanActivity(FName ActivityId)
+{
+	const bool bDone = IsLivingForGameplay() && GameplayBridge->PlanActivity(ActivityId);
+	if (bDone)
+	{
+		RefreshGameplayHud();
+	}
+	return bDone;
+}
+
+bool UIhUISubsystem::CancelPlanned(int32 Index)
+{
+	const bool bDone = IsLivingForGameplay() && GameplayBridge->CancelPlanned(Index);
+	if (bDone)
+	{
+		RefreshGameplayHud();
+	}
+	return bDone;
+}
+
+void UIhUISubsystem::SetAutopilot(bool bOn)
+{
+	if (IsLivingForGameplay())
+	{
+		GameplayBridge->SetAutopilot(bOn);
+		RefreshGameplayHud();
+	}
+}
+
+bool UIhUISubsystem::SetHabit(FName HabitId, bool bOn)
+{
+	return IsLivingForGameplay() && GameplayBridge->SetHabit(HabitId, bOn);
+}
+
 bool UIhUISubsystem::SkipAhead()
 {
 	return GameplayBridge && GameplayBridge->SkipAhead();
@@ -1811,6 +1884,24 @@ void UIhUISubsystem::PopPause()
 	}
 }
 
+void UIhUISubsystem::GetSpeakingNow(TArray<FIhSpeakingNow>& Out)
+{
+	Out.Reset();
+	if (SpeechBridge && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
+	{
+		SpeechBridge->Gather(Out);
+	}
+	else if (SpeechBridge)
+	{
+		SpeechBridge->Reset();
+	}
+}
+
+int32 UIhUISubsystem::GetPlayerPersonId() const
+{
+	return SimSubsystem ? SimSubsystem->GetPlayerPerson() : INDEX_NONE;
+}
+
 void UIhUISubsystem::StartNewRun(EIHLifePreset LifeLength, int32 Seed)
 {
 	if (!SimSubsystem)
@@ -1819,6 +1910,12 @@ void UIhUISubsystem::StartNewRun(EIHLifePreset LifeLength, int32 Seed)
 	}
 	// Session only (never saved to settings); StartNewRun keeps it.
 	SimSubsystem->SetLifePreset(LifeLength);
+	// Cards of the run that ends (even one parked under the title) never show
+	// in the new one; the sim goes Boot -> Living without a phase broadcast.
+	if (GameplayBridge)
+	{
+		GameplayBridge->ClearQueue();
+	}
 	SimSubsystem->StartNewRun(Seed);
 }
 
@@ -1862,6 +1959,21 @@ bool UIhUISubsystem::ChooseVerb(const FIHVerbOption& Verb)
 		{
 			return false;
 		}
+	}
+	// A risk shows its odds before the sim rolls (the dare confirm), never after.
+	if (Verb.Verb == EIHVerb::TakeRisk && GameplayBridge)
+	{
+		GameplayBridge->OpenRiskConfirm(Verb);
+		return true;
+	}
+	return PerformConfirmedVerb(Verb);
+}
+
+bool UIhUISubsystem::PerformConfirmedVerb(const FIHVerbOption& Verb)
+{
+	if (!Verb.bAvailable)
+	{
+		return false;
 	}
 	AIHPlayerController* PC = Cast<AIHPlayerController>(GetLocalController());
 	if (!PC)
@@ -2200,6 +2312,9 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 		ActiveScreens.Reset();
 	}
 	PrimaryLayout = CreateWidget<UIhPrimaryLayout>(Owner, LayoutClass);
+	// New layers start uncovered: TickMenuCover decides again from scratch.
+	bMenuCover = false;
+	MenuCoverHoldUntil = 0.0;
 	if (!PrimaryLayout)
 	{
 		return nullptr;
@@ -2218,6 +2333,11 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 	OpenScreen(EIhScreen::Hud);
 	RefreshAll();
 	ApplyFallbackInput();
+	// The new layout is up: cards held for the old one may show (TickMenuCover holds them again under a menu).
+	if (GameplayBridge)
+	{
+		GameplayBridge->SetHeld(false);
+	}
 	return PrimaryLayout;
 }
 
@@ -2243,6 +2363,7 @@ TSubclassOf<UIhActivatableScreen> UIhUISubsystem::NativeScreenClass(EIhScreen Sc
 	case EIhScreen::NewRun: return UIhNewRunScreen::StaticClass();
 	case EIhScreen::BuildBuy: return UIhBuildBuyScreen::StaticClass();
 	case EIhScreen::GameplayCard: return UIhGameplayCardScreen::StaticClass();
+	case EIhScreen::Day: return UIhDayScreen::StaticClass();
 	}
 	return nullptr;
 }
@@ -2266,6 +2387,7 @@ TSubclassOf<UIhActivatableScreen> UIhUISubsystem::ScreenClass(EIhScreen Screen) 
 	case EIhScreen::NewRun: Soft = &S->NewRunScreenClass; break;
 	case EIhScreen::BuildBuy: Soft = &S->BuildBuyScreenClass; break;
 	case EIhScreen::GameplayCard: Soft = &S->GameplayCardScreenClass; break;
+	case EIhScreen::Day: Soft = &S->DayScreenClass; break;
 	}
 	// The Widget Blueprint wins when it exists.
 	if (Soft && !Soft->IsNull() && FPackageName::DoesPackageExist(Soft->ToSoftObjectPath().GetLongPackageName()))
@@ -2287,7 +2409,8 @@ bool UIhUISubsystem::ParseScreen(const FString& Name, EIhScreen& Out)
 		{TEXT("achievements"), EIhScreen::Achievements}, {TEXT("settings"), EIhScreen::Settings},
 		{TEXT("title"), EIhScreen::Title}, {TEXT("newrun"), EIhScreen::NewRun},
 		{TEXT("buildbuy"), EIhScreen::BuildBuy}, {TEXT("build"), EIhScreen::BuildBuy}, {TEXT("buy"), EIhScreen::BuildBuy},
-		{TEXT("gameplaycard"), EIhScreen::GameplayCard}, {TEXT("card"), EIhScreen::GameplayCard}};
+		{TEXT("gameplaycard"), EIhScreen::GameplayCard}, {TEXT("card"), EIhScreen::GameplayCard},
+		{TEXT("day"), EIhScreen::Day}, {TEXT("yourday"), EIhScreen::Day}, {TEXT("habits"), EIhScreen::Day}};
 	const FString Key = Name.Replace(TEXT("_"), TEXT("")).Replace(TEXT("-"), TEXT(""));
 	for (const TPair<const TCHAR*, EIhScreen>& N : Names)
 	{
@@ -2331,6 +2454,7 @@ UIhActivatableScreen* UIhUISubsystem::OpenScreen(EIhScreen Screen)
 	case EIhScreen::Notebook:
 	case EIhScreen::LifeOverview:
 	case EIhScreen::BuildBuy: Layer = EIhUILayer::GameMenu; break;
+	case EIhScreen::Day: Layer = EIhUILayer::GameMenu; break;
 	case EIhScreen::GameplayCard: Layer = EIhUILayer::Modal; break;
 	default: Layer = EIhUILayer::Menu; break;
 	}
@@ -2338,12 +2462,27 @@ UIhActivatableScreen* UIhUISubsystem::OpenScreen(EIhScreen Screen)
 	if (Widget)
 	{
 		OpenScreens.Add(Screen, Widget);
+		// A full-screen menu covers the game at once: CommonUI makes it the
+		// layer's active screen only after its transition, and a card fading
+		// out on the Modal layer would show over the menu until then.
+		if (Screen == EIhScreen::Title || Screen == EIhScreen::NewRun || Screen == EIhScreen::Settings ||
+			Screen == EIhScreen::Achievements)
+		{
+			MenuCoverHoldUntil = FPlatformTime::Seconds() + MenuCoverHoldSeconds;
+			SetMenuCover(true);
+		}
 	}
 	return Widget;
 }
 
 void UIhUISubsystem::CloseScreen(EIhScreen Screen)
 {
+	// A full-screen menu closing ends the hold: the poll decides from here.
+	if (Screen == EIhScreen::Title || Screen == EIhScreen::NewRun || Screen == EIhScreen::Settings ||
+		Screen == EIhScreen::Achievements)
+	{
+		MenuCoverHoldUntil = 0.0;
+	}
 	if (UIhActivatableScreen* Open = GetOpenScreen(Screen))
 	{
 		Open->DeactivateWidget();
@@ -2369,6 +2508,53 @@ void UIhUISubsystem::CloseScreen(EIhScreen Screen)
 		}
 	}
 	OpenScreens.Remove(Screen);
+}
+
+bool UIhUISubsystem::TickMenuCover(float /*DeltaSeconds*/)
+{
+	const UCommonActivatableWidgetStack* Menu = PrimaryLayout ? PrimaryLayout->GetLayer(EIhUILayer::Menu) : nullptr;
+	const UCommonActivatableWidget* Active = Menu ? Menu->GetActiveWidget() : nullptr;
+	const bool bCover = Active && (Active->IsA<UIhTitleScreen>() || Active->IsA<UIhNewRunScreen>() ||
+		Active->IsA<UIhSettingsScreen>() || Active->IsA<UIhAchievementsScreen>());
+	// Just opened (OpenScreen covered already): wait for CommonUI's transition
+	// to make it the active screen before trusting the poll.
+	if (!bCover && bMenuCover && FPlatformTime::Seconds() < MenuCoverHoldUntil)
+	{
+		return true;
+	}
+	SetMenuCover(bCover);
+	return true; // keep ticking
+}
+
+void UIhUISubsystem::SetMenuCover(bool bCover)
+{
+	if (bMenuCover == bCover)
+	{
+		return;
+	}
+	bMenuCover = bCover;
+	// Only what is drawn and clicked: the HUD and in-game panels underneath keep their state.
+	// The card layer goes too, so a parked card still fading out never shows over the menu.
+	const EIhUILayer Layers[3] = { EIhUILayer::Game, EIhUILayer::GameMenu, EIhUILayer::Modal };
+	for (int32 i = 0; i < 3; ++i)
+	{
+		if (UCommonActivatableWidgetStack* Stack = PrimaryLayout ? PrimaryLayout->GetLayer(Layers[i]) : nullptr)
+		{
+			if (bCover)
+			{
+				CoveredLayerVisibility[i] = Stack->GetVisibility();
+				Stack->SetVisibility(ESlateVisibility::Collapsed);
+			}
+			else
+			{
+				Stack->SetVisibility(CoveredLayerVisibility[i]);
+			}
+		}
+	}
+	if (GameplayBridge)
+	{
+		GameplayBridge->SetHeld(bCover);
+	}
 }
 
 void UIhUISubsystem::ToggleScreen(EIhScreen Screen)
@@ -2547,6 +2733,9 @@ void UIhUISubsystem::InstallInput(APlayerController* Owner)
 	UInputAction* Overview = MakeAction(TEXT("IA_UI_LifeOverview"), EInputActionValueType::Boolean);
 	InputContext->MapKey(Overview, EKeys::Tab);
 	InputContext->MapKey(Overview, EKeys::Gamepad_Special_Right); // Menu
+	// "Your day" (UI-09) on Y (P and O are Slice's).
+	UInputAction* Day = MakeAction(TEXT("IA_UI_Day"), EInputActionValueType::Boolean);
+	InputContext->MapKey(Day, EKeys::Y);
 
 	// Only while the wheel is up: confirm, cancel and the stick.
 	WheelInputContext = NewObject<UInputMappingContext>(this, TEXT("IMC_ItsHistoryUI_Wheel"));
@@ -2573,6 +2762,7 @@ void UIhUISubsystem::InstallInput(APlayerController* Owner)
 	UIInput->RegisterComponent();
 	UIInput->BindAction(Notebook, ETriggerEvent::Started, this, &UIhUISubsystem::OnNotebookAction);
 	UIInput->BindAction(Overview, ETriggerEvent::Started, this, &UIhUISubsystem::OnLifeOverviewAction);
+	UIInput->BindAction(Day, ETriggerEvent::Started, this, &UIhUISubsystem::OnDayAction);
 	UIInput->BindAction(Confirm, ETriggerEvent::Started, this, &UIhUISubsystem::OnWheelConfirmAction);
 	UIInput->BindAction(Cancel, ETriggerEvent::Started, this, &UIhUISubsystem::OnWheelCancelAction);
 	UIInput->BindAction(Stick, ETriggerEvent::Triggered, this, &UIhUISubsystem::OnWheelStickAction);
@@ -2635,7 +2825,8 @@ void UIhUISubsystem::RemoveInput()
 
 void UIhUISubsystem::OnNotebookAction(const FInputActionValue& /*Value*/)
 {
-	if (SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
+	// Not under a menu in front (title, settings...): the layer is hidden there.
+	if (!bMenuCover && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
 	{
 		ToggleScreen(EIhScreen::Notebook);
 	}
@@ -2643,14 +2834,28 @@ void UIhUISubsystem::OnNotebookAction(const FInputActionValue& /*Value*/)
 
 void UIhUISubsystem::OnLifeOverviewAction(const FInputActionValue& /*Value*/)
 {
-	if (SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
+	// Not under a menu in front (title, settings...): the layer is hidden there.
+	if (!bMenuCover && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
 	{
 		ToggleScreen(EIhScreen::LifeOverview);
 	}
 }
 
+void UIhUISubsystem::OnDayAction(const FInputActionValue& /*Value*/)
+{
+	// Not under a menu in front (title, settings...): the layer is hidden there.
+	if (!bMenuCover && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
+	{
+		ToggleScreen(EIhScreen::Day);
+	}
+}
+
 void UIhUISubsystem::OnWheelConfirmAction(const FInputActionValue& /*Value*/)
 {
+	if (bMenuCover)
+	{
+		return; // the wheel is hidden under a menu in front
+	}
 	if (UIhWheelScreen* Wheel = Cast<UIhWheelScreen>(GetOpenScreen(EIhScreen::Wheel)))
 	{
 		Wheel->ConfirmHovered();
@@ -2659,6 +2864,10 @@ void UIhUISubsystem::OnWheelConfirmAction(const FInputActionValue& /*Value*/)
 
 void UIhUISubsystem::OnWheelCancelAction(const FInputActionValue& /*Value*/)
 {
+	if (bMenuCover)
+	{
+		return; // the wheel is hidden under a menu in front
+	}
 	if (UIhWheelScreen* Wheel = Cast<UIhWheelScreen>(GetOpenScreen(EIhScreen::Wheel)))
 	{
 		Wheel->Cancel();
@@ -2667,6 +2876,10 @@ void UIhUISubsystem::OnWheelCancelAction(const FInputActionValue& /*Value*/)
 
 void UIhUISubsystem::OnWheelStickAction(const FInputActionValue& Value)
 {
+	if (bMenuCover)
+	{
+		return; // the wheel is hidden under a menu in front
+	}
 	if (UIhWheelScreen* Wheel = Cast<UIhWheelScreen>(GetOpenScreen(EIhScreen::Wheel)))
 	{
 		Wheel->SetStick(Value.Get<FVector2D>());
@@ -2827,7 +3040,12 @@ UIhActivatableScreen* UIhUISubsystem::StageScreen(EIhScreen Screen)
 		// Until the sim stores plans (BLD-05): the town's house with a past
 		// life's pieces, a hovered pool and a selected signed step.
 		UIhBuildBuyScreen* S = Cast<UIhBuildBuyScreen>(OpenScreen(EIhScreen::BuildBuy));
-		if (S && !S->HasBuildContext())
+		if (S && BuildBridge && BuildBridge->IsInBuildMode())
+		{
+			// Build mode is on (UI-13): the live plan, not the preview.
+			BuildBridge->AdoptScreen(S);
+		}
+		else if (S && !S->HasBuildContext())
 		{
 			S->StagePreview();
 		}

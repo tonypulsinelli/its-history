@@ -1,0 +1,163 @@
+// What the VFX studio draws, as pure functions of the moment. Unreal calls
+// these each frame and pushes the results into instanced meshes, Niagara user
+// parameters and material parameters. Nothing here decides weather (Lighting
+// does, in Libs/Lighting) or the time-skip timing (Cinematics does): those
+// arrive as inputs.
+#pragma once
+
+#include "ItsHistoryVFX/Config.h"
+#include "ItsHistoryVFX/Math.h"
+
+#include <cstdint>
+#include <vector>
+
+namespace ihv {
+
+// ---- Inputs -----------------------------------------------------------------
+
+// Field names match Lighting's ihl::LightState / FIHLightState.
+struct Weather {
+  double rain = 0.0;       // 0..1 falling rain
+  double snow = 0.0;       // 0..1 falling snow
+  double fog = 0.0;        // 0..1
+  double wind = 0.0;       // 0..1
+  double windDirDeg = 0.0; // 0 = +X (east), counter-clockwise toward +Y (north)
+};
+
+struct Scene {
+  double season = 0.0;  // 0..4: 0 spring, 1 summer, 2 autumn, 3 winter (fraction blends)
+  double night = 0.0;   // 0 day .. 1 deep night (AIHAtmosphere::GetNightAlpha)
+  double upkeep = 1.0;  // town average condition 0..1
+  Weather weather;
+  int quality = 3;      // 0 Low, 1 Medium, 2 High, 3 Epic
+  // Time-skip widening of season bumps (TimeSkipLayer::seasonBlur), 0 normally.
+  double seasonBlur = 0.0;
+  // Multiplies every field's count (TimeSkipLayer::ambientScale), 1 normally.
+  double ambientScale = 1.0;
+};
+
+// ---- Ambient fields -----------------------------------------------------------
+
+struct FieldLevel {
+  double intensity = 0.0; // 0..1 (before quality)
+  int count = 0;          // particles to draw, after quality and the shared budget
+};
+
+struct Ambient {
+  FieldLevel fields[kKindCount];
+  double windX = 0.0, windY = 0.0; // unit wind direction scaled by wind 0..1
+  int total = 0;
+};
+
+// How strongly a season bump fires at a point on the season wheel (0..1).
+double seasonWeight(double season, double peak, double width);
+
+Ambient evaluateAmbient(const Config& c, const Scene& s);
+
+// One drawn particle. Positions in world cm; rotation in degrees.
+struct Particle {
+  double x = 0.0, y = 0.0, z = 0.0;
+  double yaw = 0.0, pitch = 0.0, roll = 0.0;
+  double scaleX = 1.0, scaleY = 1.0; // quad scale (Y stretched along fall for rain)
+  Rgb colour;
+  double alpha = 1.0;     // includes edge fade near the box faces
+  double emissive = 0.0;  // includes blink
+};
+
+// Fills `out` with the first `count` particles of a field around the camera at
+// time t (seconds of game time; any monotonic clock). Stateless: particle i's
+// position depends only on (seed, kind, i, t, camera, wind), and particles do
+// not jump when the camera moves because the box wraps in world space.
+void evaluateField(const Config& c, Kind kind, int count, uint64_t seed, double t,
+                   double camX, double camY, double camZ, double windX, double windY,
+                   std::vector<Particle>& out);
+
+// ---- Echo glow ----------------------------------------------------------------
+
+enum class EchoKind : int { Person = 0, Building, Record, Headstone, BuiltPiece };
+
+struct EchoInput {
+  int strength = 0;            // 0..100 (sim Echoes / ihb::Echo::strength); UE maps flags to a strength
+  EchoKind kind = EchoKind::Person;
+  uint64_t objectId = 0;       // stable id (person, building, record): desyncs the pulse
+  double distanceCm = 0.0;     // from the player's character
+  double timeSec = 0.0;        // any clock
+  double secondsSinceSeen = -1;// <0 never seen yet; 0.. since the player first noticed it
+  bool reduceMotion = false;   // accessibility: no pulse, no motes
+};
+
+struct EchoGlow {
+  bool visible = false;
+  double intensity = 0.0;  // 0..1 emissive scale of the overlay
+  double rimWidth = 0.0;   // material fresnel width
+  Rgb colour;
+  double motesPerSec = 0.0;
+  double moteRiseCmPerSec = 0.0;
+};
+
+EchoGlow evaluateEcho(const Config& c, const EchoInput& in);
+
+// ---- Chimney smoke ------------------------------------------------------------
+
+struct SmokeInput {
+  uint64_t buildingId = 0;
+  bool occupied = false;
+  bool hasChimney = true;  // from the kit; false for flats, shops without one
+  double condition = 100;  // 0..100
+  double season = 0.0;     // 0..4
+  double hour = 12.0;      // 0..24
+  Weather weather;
+};
+
+struct Smoke {
+  bool active = false;
+  double use = 0.0;          // 0..1 how hard the fire is burning
+  double puffsPerSec = 0.0;
+  double riseCmPerSec = 0.0;
+  double driftX = 0.0, driftY = 0.0; // cm/s horizontal, from wind
+  Rgb colour;
+};
+
+// True if this building burns wood at all (stable for its id).
+bool hasFireplace(const Config& c, uint64_t buildingId);
+Smoke evaluateSmoke(const Config& c, const SmokeInput& in);
+
+// The puffs of one chimney at time t, relative to the chimney top (cm).
+// Stateless: puff j is born every lifetime/count seconds and rises, drifts,
+// swells and fades. `out` is cleared first.
+struct Puff {
+  double x = 0.0, y = 0.0, z = 0.0; // offset from the chimney top, cm
+  double scale = 1.0;               // UE quad scale (1 = 100 cm)
+  double alpha = 0.0;
+};
+void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, std::vector<Puff>& out);
+
+// ---- Time-skip layer ------------------------------------------------------------
+
+// Cinematics' FIHSkipFrame, the fields we read (names match).
+struct SkipFrame {
+  double sequenceAlpha = 0.0; // 0..1 over the whole skip
+  double yearsProgress = 0.0; // 0..1 over the years roll
+  int gapYears = 0;           // 0 = causal loop
+  double seasonPhase = 0.0;   // 0..4 wraps; drives the seasons racing past
+  double echoWeight = 0.0;    // 0..1 amber weight: rises, holds, falls
+  double fade = 0.0;          // 0..1 to black
+  bool loop = false;
+  bool runEnd = false;
+  bool reduceMotion = false;
+};
+
+struct TimeSkipLayer {
+  double season = 0.0;       // feed into Scene::season
+  double seasonBlur = 0.0;   // feed into Scene::seasonBlur
+  double ambientScale = 1.0; // feed into Scene::ambientScale
+  double dust = 0.0;         // extra dust intensity 0..1 (added to the dust field)
+  int emberCount = 0;        // amber embers rising around the camera
+  double emberAlpha = 0.0;
+  double emberRiseCmPerSec = 0.0;
+  Rgb emberColour;
+};
+
+TimeSkipLayer evaluateTimeSkip(const Config& c, const SkipFrame& f);
+
+} // namespace ihv

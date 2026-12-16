@@ -97,6 +97,24 @@ its own `logs\<step>.result.txt`. What v2 adds:
 - The loop waits for the step's own `cmd.exe` to exit, not for everything it started. So a step
   that `start`s a long-lived program no longer blocks the runner. Steps should still never do that.
 
+### Memory guard (PIP-05)
+
+Tony's rule (16 Dec): keep his PC under about 75% RAM, and use that whole budget. Don't throttle below it.
+
+- **Start:** a heavy step (anything not in the light list: `loggrep`, `sync`, `unpack`, `close_editor`,
+  `enginefile`, `listdl`, `findfab`, `wait_no_editor`) waits while RAM use is over 70% (`max_used_pct` 75 minus
+  `start_margin_pct` 5), or while any other Unreal process runs (editor, commandlet, shader workers, UBT,
+  AutomationTool, UnrealPak, the packaged game), so two never run at once. It fails with `exit=91` after `wait_max_min` (120).
+- **Sizing:** right before each heavy step, the room left under 75% sets the UBT parallel actions (2.5 GB each)
+  and the shader workers (1.5 GB each). They're written to `C:\ItsHistory\Game\Saved\UnrealBuildTool\BuildConfiguration.xml`
+  (UBT reads it on its own) and `tools\_limits.bat` (`IH_UE_LIMITS=-ini:Engine:[DevOptions.Shaders]:NumUnusedShaderCompilingThreads=N`).
+  Slice's step .bat files call `_limits.bat` and append `%IH_UE_LIMITS%` to Unreal command lines. `package.ps1` passes it to the cook.
+- **While running:** RAM over 75% for `over_sec` (60) stops the step's process tree with `exit=92`. Later runs then
+  size themselves 30% smaller (`tools\limits-shrink.txt`), and each clean heavy step grows them back 10%.
+- **Settings:** set any of these as numbers in `tools\caps.txt`: `max_used_pct`, `start_margin_pct`, `over_sec`, `wait_max_min`,
+  `per_action_gb`, `per_shader_worker_gb`, `max_build_actions`, `max_shader_workers` (the last two pin the
+  counts). A hand-written `BuildConfiguration.xml` without the `ih-pipeline` marker is never overwritten.
+
 Dry run: `powershell -NoProfile -ExecutionPolicy Bypass -File ih_loop.ps1 -Once` handles what's pending and
 then exits. The tests (`tests/test_ih_loop.ps1`) run under pwsh on Linux with sh scripts standing in for the steps.
 

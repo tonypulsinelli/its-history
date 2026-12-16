@@ -100,6 +100,34 @@ struct ReactionRule {
   double lookSeconds = 1.5;   // head-turn time
   bool approach = false;      // walks over to talk (only when free)
   double keepAway = 0.0;      // metres: crosses the street to keep this far away
+  Activity activity = Activity::Count; // only while the NPC is doing this (Count = any)
+  Talk say = Talk::None;      // what they say (Greet: interactions.json talk lines by band)
+};
+
+// Turn-taking in a group: one member speaks for a turn, the rest listen, and
+// the one addressed may laugh or gasp. Only for groups doing `act`.
+struct ChatTuning {
+  Activity act = Activity::Socialise;
+  double turnMinutes = 3.0;
+  double quietShare = 0.0;     // share of turns nobody speaks (a funeral)
+  double gossipShare = 0.35;   // share of spoken turns that are gossip (the rest: `topic`)
+  Talk topic = Talk::SmallTalk;
+  std::string talkAnim = "social_chat_talk_loop";
+  std::string gossipAnim = "social_gossip_whisper";
+  std::string listenAnim = "social_chat_listen_loop";
+  std::string laughAnim = "social_laugh";     // the one addressed, after small talk
+  std::string gaspAnim = "social_gossip_gasp"; // the one addressed, after gossip
+  double reactChance = 0.25;
+  double replyShare = 0.7;     // the one addressed answers next turn (small talk and congratulations only)
+};
+
+// Interaction bands (Data/Narrative/interactions.json), on the speaker's opinion
+// of the listener. fromsim::syncTuning copies enemy and friend from the sim.
+struct BandTuning {
+  double enemyAffinity = -0.4;          // affinity at or below: Enemy (sim social.enemyThreshold)
+  double closeAffinity = 0.7, closeFamiliarity = 0.6;
+  double friendAffinity = 0.45;         // sim social.friendThreshold
+  double acquaintanceFamiliarity = 0.1;
 };
 
 // The face a mood wears (Data/Characters/animations.csv emote ids).
@@ -198,11 +226,23 @@ struct Tuning {
   std::vector<WalkStyle> walks;
   std::vector<ReactionRule> reactions;
   std::vector<MoodFace> faces;
+  std::vector<ChatTuning> chats;
+  BandTuning bands;
 
   // --- who the game keeps on screen when the street is full (added to Slice's priority)
   int priorityEvent = 30;        // at a funeral or wedding
   int priorityGrieving = 10;
   int priorityGathering = 5;     // in any group
+  int priorityNear = 40;         // right by the camera, fading to 0 at priorityNearMetres:
+  double priorityNearMetres = 120.0; // the crowd follows the player round town
+
+  // --- walking on the streets (Data/Town/roads.json) ------------------
+  double streetLaneInset = 0.5;   // where on the pavement people walk: 0 kerb .. 1 house side
+  double streetVergeMetres = 0.8; // beside the road where there's no pavement
+  double streetSnapMetres = 60.0; // farther than this from any street: walk straight
+  double streetDirectMetres = 12.0; // closer than this: just walk over (next door)
+  double streetMiterLimit = 3.0;  // corner joins reach at most this many lane offsets past the end
+  double streetSpeedCap = 1.6;    // walk at most this much faster when the real street is longer than the plan's walk
 
   // --- formation (conversation circles) --------------------------------
   double circleBase = 0.55;      // metres for a pair
@@ -215,6 +255,7 @@ struct Tuning {
   const StageRhythm& rhythmFor(Stage s) const;
   const EventTuning* eventFor(EventKind k) const;
   const char* faceFor(Mood m) const; // "" when the mood has no face
+  const ChatTuning* chatFor(Activity a) const; // nullptr: that activity has no conversation
   Role roleForName(const std::string& simName, Role fallback) const;
   int planMinute(double clockHour) const; // clock hour -> minutes from the plan day's start
 };

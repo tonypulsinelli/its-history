@@ -19,6 +19,11 @@
 //   traits.<trait>, deathKind;  soul.lives;  culture.<value>;
 //   school.open, town_hall.open;  opinion(a->b).affinity|familiarity|romance;
 //   today == self.birthday.
+// Town life (NAR-11): weather.storm, town.flood, town.event == '<calendar event>',
+//   wedding.scheduled, wedding.attending, wedding.family == '<family name>',
+//   pet.died, <role>.household.flag.<name>, <role>.classmates.remaining|count,
+//   all classmates of self are dead or gone,
+//   any(fact in last N days, kind in [Kind, ...], actors contains <self|partner|mother|father>).
 #include "NarrativeText.h"
 #include "Systems.h"
 
@@ -104,7 +109,8 @@ bool knownValue(const std::string& v) {
   static const char* fields[] = {"age", "ageDays", "education", "uncanny", "married", "suicide", "present",
                                  "partner", "workplace", "killedBy", "household.home", "household.wealth",
                                  "household.members.count", "deathKind", "mother.present", "father.present",
-                                 "friends.count", "headstone.ownEpitaph"};
+                                 "friends.count", "headstone.ownEpitaph", "classmates.remaining",
+                                 "classmates.count"};
   for (const char* r : roots) {
     const std::string rs(r);
     if (v.compare(0, rs.size(), rs) != 0) continue;
@@ -112,6 +118,7 @@ bool knownValue(const std::string& v) {
     for (const char* k : fields)
       if (f == k) return true;
     if (f.compare(0, 5, "flag.") == 0 && f.size() > 5) return true;
+    if (f.compare(0, 15, "household.flag.") == 0 && f.size() > 15) return true;
     if (f.compare(0, 7, "traits.") == 0) {
       static const char* traits[] = {"sociability", "kindness", "ambition", "intelligence",
                                      "conscientiousness", "romanticism", "familyDesire", "frailty"};
@@ -219,6 +226,11 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
       return c.list.size() >= 2;
     }
   }
+  if (s == "all classmates of self are dead or gone") { // before "a or b" splits it
+    c.kind = EventCond::Special;
+    c.lhs = "lastOfClass";
+    return true;
+  }
   // "a or b": any of them.
   if (s.find(" or ") != std::string::npos && s.compare(0, 4, "any(") != 0) {
     c.kind = EventCond::Or;
@@ -281,6 +293,80 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
       }
     }
     if (s == "other == self.partner") return special("otherIsPartner", 0);
+    // Town life (NAR-11): weather, the calendar, weddings, pets, classmates, rumors.
+    if (s == "weather.storm") return special("storm", 0);
+    if (s == "town.flood") return special("flood", 0);
+    if (s == "wedding.scheduled") return special("weddingScheduled", 0);
+    if (s == "wedding.attending") return special("weddingAttending", 0);
+    if (s == "pet.died") return special("petDied", 0);
+    for (const char* op : {" == ", " != "}) {
+      // town.event == '<name>': a calendar.events name. wedding.family == '<family>': a last name.
+      for (const char* lhs : {"town.event", "wedding.family"}) {
+        const std::string head = std::string(lhs) + op;
+        if (s.compare(0, head.size(), head) != 0) continue;
+        const std::string word = unquote(trim(s.substr(head.size())));
+        if (word.empty()) return false;
+        if (lhs[0] == 't') {
+          bool known = false;
+          if (const JVal* list = configValue(cfgJson, "calendar.events"))
+            if (list->type == JVal::Arr)
+              for (const JVal& e : list->arr)
+                if (const JVal* nm = e.type == JVal::Obj ? e.get("name") : nullptr) known = known || (nm->type == JVal::Str && nm->str == word);
+          if (!known) return false; // not an event the sim holds
+        }
+        special(lhs[0] == 't' ? "townEvent" : "weddingFamily", 0);
+        c.rhsPath = word;
+        c.negate = op[1] == '!';
+        return true;
+      }
+    }
+    if (s.compare(0, 17, "any(fact in last ") == 0 && s.back() == ')') {
+      // any(fact in last N days, kind in [A, B], actors contains self): a recent fact.
+      const std::string body = s.substr(4, s.size() - 5);
+      std::vector<std::string> parts;
+      int depth = 0;
+      size_t start = 0;
+      for (size_t i = 0; i <= body.size(); ++i) {
+        const char ch = i < body.size() ? body[i] : ',';
+        if (ch == '[') ++depth;
+        if (ch == ']') --depth;
+        if (ch == ',' && depth == 0) {
+          parts.push_back(trim(body.substr(start, i - start)));
+          start = i + 1;
+        }
+      }
+      const std::string head = "fact in last ";
+      const std::string& first = parts[0];
+      if (first.size() < head.size() + 6 || first.compare(first.size() - 5, 5, " days") != 0) return false;
+      if (!parseNumber(first.substr(head.size(), first.size() - head.size() - 5), n) || n < 0) return false;
+      special("recentFact", n);
+      for (size_t i = 1; i < parts.size(); ++i) {
+        const std::string& p = parts[i];
+        if (p.compare(0, 8, "kind in ") == 0) {
+          std::string list = trim(p.substr(8));
+          if (list.size() < 2 || list.front() != '[' || list.back() != ']') return false;
+          list = list.substr(1, list.size() - 2);
+          size_t at = 0;
+          while (at <= list.size()) {
+            size_t comma = list.find(',', at);
+            if (comma == std::string::npos) comma = list.size();
+            const std::string kind = unquote(trim(list.substr(at, comma - at)));
+            bool ok = false;
+            for (int k = 0; k <= int(FactKind::Resemblance) && !ok; ++k) ok = kind == toString(FactKind(k));
+            if (!ok) return false;
+            c.list.push_back(kind);
+            at = comma + 1;
+          }
+        } else if (p.compare(0, 16, "actors contains ") == 0) {
+          const std::string role = trim(p.substr(16));
+          if (role != "self" && role != "partner" && role != "mother" && role != "father") return false;
+          c.rhsPath = role;
+        } else {
+          return false;
+        }
+      }
+      return true;
+    }
     static const char* stages[] = {"Pristine", "Worn", "Shabby", "Derelict", "Ruin", "EmptyLot"};
     const std::string homeStage = "building(self.household.home).stage == ";
     if (s.compare(0, homeStage.size(), homeStage) == 0)
@@ -585,6 +671,54 @@ std::vector<PersonId> newNeighbors(const World& w, PersonId self, Day days, bool
   return out;
 }
 
+// Weddings this week (day in [today, today + 7)) that `self` goes to as a guest:
+// not their own, and they know one of the couple (narrative.weddingGuestMinFamiliarity).
+std::vector<const Wedding*> attendedWeddings(const World& w, PersonId self) {
+  std::vector<const Wedding*> out;
+  if (self == kNone) return out;
+  const double t = w.cfg.narrative.weddingGuestMinFamiliarity;
+  for (const Wedding& wd : w.weddings) {
+    if (wd.day < w.today || wd.day >= w.today + kDaysPerWeek || wd.a == self || wd.b == self) continue;
+    if (!weddingOn(w, wd)) continue;
+    bool knows = false;
+    for (PersonId q : {wd.a, wd.b}) {
+      const Opinion* o = w.opinion(self, q);
+      knows = knows || (o && o->familiarity >= t);
+    }
+    if (knows) out.push_back(&wd);
+  }
+  return out;
+}
+
+// Classmates: everyone the town has known (World::people, living or not) born
+// within one year (364 days) either side of `id`'s birth, `id` excluded. A
+// stand-in for the school year, which the sim doesn't keep.
+void classmatesOf(const World& w, PersonId id, int& total, int& present) {
+  total = present = 0;
+  const Day born = w.person(id).birthDay;
+  for (const Person& q : w.people) {
+    if (q.id == id || std::abs(q.birthDay - born) > kDaysPerYear) continue;
+    ++total;
+    present += q.present() ? 1 : 0;
+  }
+}
+
+// The newest fact matching a recentFact condition (in its window, of its kinds,
+// naming its role) whose first actor (the one who did it) is present and not
+// `notBy`; kNone if none. `want` is the role's person.
+FactId recentFactMatch(const World& w, const EventCond& c, PersonId want, bool roleNeeded, PersonId notBy) {
+  for (size_t i = w.facts.size(); i-- > 0;) {
+    const Fact& f = w.facts[i];
+    if (w.today - f.day > Day(c.rhs)) break; // facts are written in day order
+    if (!c.list.empty() && std::find(c.list.begin(), c.list.end(), std::string(toString(f.kind))) == c.list.end()) continue;
+    if (roleNeeded && std::find(f.actors.begin(), f.actors.end(), want) == f.actors.end()) continue;
+    if (notBy != kNone && (f.actors.empty() || f.actors[0] == notBy || f.actors[0] == kNone || !w.person(f.actors[0]).present()))
+      continue;
+    return f.id;
+  }
+  return kNone;
+}
+
 PersonId roleOf(const World& w, const Scene& sc, const std::string& role) {
   if (role == "self") return sc.self;
   if (role == "other") return sc.other;
@@ -849,6 +983,13 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
   if (f == "household.members.count")
     return p.household != kNone ? double(w.households[size_t(p.household)].members.size()) : 0.0;
   if (f.compare(0, 5, "flag.") == 0) return p.hasFlag(f.substr(5)) ? 1.0 : 0.0;
+  if (f.compare(0, 15, "household.flag.") == 0)
+    return p.household != kNone && w.households[size_t(p.household)].hasFlag(f.substr(15)) ? 1.0 : 0.0;
+  if (f == "classmates.remaining" || f == "classmates.count") {
+    int total = 0, present = 0;
+    classmatesOf(w, id, total, present);
+    return double(f == "classmates.count" ? total : present);
+  }
   if (f.compare(0, 7, "traits.") == 0) {
     const std::string t = f.substr(7);
     const Traits& tr = p.traits;
@@ -1013,6 +1154,33 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
           }
       } else if (k == "movedInNextDoorWithin") {
         r = me && !newNeighbors(w, sc.self, Day(c.rhs), false).empty();
+      } else if (k == "storm") r = w.stormUntil != kNone && w.today < w.stormUntil;
+      else if (k == "flood") r = w.floodUntil != kNone && w.today < w.floodUntil;
+      else if (k == "townEvent") r = townEventOn(w, c.rhsPath);
+      else if (k == "weddingScheduled") {
+        if (me)
+          for (const Wedding& wd : w.weddings)
+            if ((wd.a == sc.self || wd.b == sc.self) && wd.day >= w.today && weddingOn(w, wd)) r = true;
+      } else if (k == "weddingAttending") r = me && !attendedWeddings(w, sc.self).empty();
+      else if (k == "weddingFamily") {
+        if (me)
+          for (const Wedding* wd : attendedWeddings(w, sc.self))
+            if (w.person(wd->a).lastName == c.rhsPath || w.person(wd->b).lastName == c.rhsPath) r = true;
+      } else if (k == "petDied") {
+        if (me && me->household != kNone) {
+          const Day died = w.households[size_t(me->household)].petDiedOn;
+          r = died != kNone && w.today >= died && w.today - died <= Day(w.cfg.narrative.petDiedDays);
+        }
+      } else if (k == "lastOfClass") {
+        if (me) {
+          int total = 0, present = 0;
+          classmatesOf(w, sc.self, total, present);
+          r = total > 0 && present == 0;
+        }
+      } else if (k == "recentFact") {
+        const PersonId want = c.rhsPath.empty() ? kNone : roleOf(w, sc, c.rhsPath);
+        if (!c.rhsPath.empty() && want == kNone) return false; // nobody in that role: never holds
+        r = recentFactMatch(w, c, want, !c.rhsPath.empty(), kNone) != kNone;
       } else if (k == "householdBirthWithin") {
         if (me && me->household != kNone)
           for (PersonId m : w.households[size_t(me->household)].members)
@@ -1064,6 +1232,8 @@ bool allHold(const World& w, const Scene& sc, const std::vector<EventCond>& cs) 
 // ---- casting {other} ------------------------------------------------------------
 
 bool castUnderstood(const std::string& d) {
+  if (d.find("being married") != std::string::npos || d == "the author of the rumor fact") return true;
+  if (d.size() > 12 && d.compare(0, 4, "the ") == 0 && d.compare(d.size() - 8, 8, " speaker") == 0) return true;
   if (d.compare(0, 10, "the killer") == 0 || d == "a grandchild" || d == "an adult child" ||
       d.find("former partner of a past incarnation") != std::string::npos)
     return true;
@@ -1202,6 +1372,11 @@ PersonId castOther(World& w, PersonId self, const std::string& d) {
   for (PersonId c : w.contacts(self)) {
     const Person& o = w.person(c);
     if (!o.present() || c == self) continue;
+    // Someone who keeps to themselves (SIM-22) turns up in fewer social events,
+    // theirs or anyone else's; the household is exempt. Drawn only for them.
+    if ((me.keepsToSelf || o.keepsToSelf) && (me.household == kNone || o.household != me.household) &&
+        !w.rng.chance(w.cfg.social.keepToSelfCastChance))
+      continue;
     const Opinion* mine = w.opinion(self, c);
     const Opinion* theirs = w.opinion(c, self);
     const double age = o.ageYears(w.today);
@@ -1235,6 +1410,47 @@ PersonId castOther(World& w, PersonId self, const std::string& d) {
   }
   if (pool.empty()) return kNone;
   return pool[size_t(w.rng.range(0, int(pool.size()) - 1))];
+}
+
+// Casts that need the event itself (its conditions), then the rest.
+PersonId castFor(World& w, PersonId self, const LifeEventDef& ev) {
+  const std::string& d = ev.castOther;
+  if (d.find("being married") != std::string::npos) {
+    // One of the couple at a wedding self attends this week: of ev.castFamily if
+    // that family is marrying, else the one self knows better (the first on a tie).
+    const std::vector<const Wedding*> ws = attendedWeddings(w, self);
+    if (!ev.castFamily.empty())
+      for (const Wedding* wd : ws)
+        for (PersonId q : {wd->a, wd->b})
+          if (w.person(q).lastName == ev.castFamily) return q;
+    if (!ev.castFamily.empty() || ws.empty()) return kNone; // "the Calloway being married": a Calloway or nobody
+    const Opinion* oa = w.opinion(self, ws[0]->a);
+    const Opinion* ob = w.opinion(self, ws[0]->b);
+    return (ob ? ob->familiarity : 0.0) > (oa ? oa->familiarity : 0.0) ? ws[0]->b : ws[0]->a;
+  }
+  if (d == "the author of the rumor fact") {
+    // The first actor (who did it) of the newest fact the rumor condition matches,
+    // present and not self.
+    if (!ev.hasCastFact) return kNone;
+    const Scene sc{self, kNone};
+    const std::string& role = ev.castFact.rhsPath;
+    const PersonId want = role.empty() ? kNone : roleOf(w, sc, role);
+    if (!role.empty() && want == kNone) return kNone;
+    const FactId f = recentFactMatch(w, ev.castFact, want, !role.empty(), self);
+    return f == kNone ? kNone : w.fact(f).actors[0];
+  }
+  if (d.size() > 12 && d.compare(0, 4, "the ") == 0 && d.compare(d.size() - 8, 8, " speaker") == 0) {
+    // "the Whitlock speaker": the eldest present grown-up of that family name, not self.
+    const std::string family = d.substr(4, d.size() - 12);
+    PersonId best = kNone;
+    for (PersonId id : w.living) {
+      const Person& q = w.person(id);
+      if (id == self || !q.present() || q.lastName != family || q.ageYears(w.today) < w.cfg.population.adultAge) continue;
+      if (best == kNone || q.birthDay < w.person(best).birthDay) best = id;
+    }
+    return best;
+  }
+  return castOther(w, self, d);
 }
 
 // ---- effects ----------------------------------------------------------------------
@@ -1343,7 +1559,12 @@ void applyEffects(World& w, PersonId self, PersonId other, const JVal* effects, 
       // Only the subject's own home is a sim building the director can name for now.
       if (location == "home" && w.person(self).household != kNone) {
         const BuildingId b = w.household(w.person(self).household).home;
-        if (b != kNone) w.building(b).condition = std::min(100.0, std::max(0.0, w.building(b).condition + v.num));
+        if (b != kNone) {
+          Building& bd = w.building(b);
+          const BuildingStage before = stageOf(w, bd);
+          bd.condition = std::min(100.0, std::max(0.0, bd.condition + v.num));
+          emitStage(w, bd, before, stageOf(w, bd));
+        }
       }
     } else if (k == "fact" && v.type == JVal::Obj) {
       const JVal* kind = v.get("factKind");
@@ -1444,7 +1665,14 @@ void fire(World& w, const LifeEventDef& ev, PersonId self, PersonId other, bool 
     rep.choiceId = c.id;
     rep.choiceLabel = expandText(w, c.label, ctx);
     applyEffects(w, self, other, c.effects, ev.location);
-    if (!c.setsFlag.empty() && !w.person(self).hasFlag(c.setsFlag)) w.person(self).flags.push_back(c.setsFlag);
+    if (c.setsFlag.compare(0, 10, "household.") == 0 && c.setsFlag.size() > 10) {
+      // "household.<name>": a flag on the household (self.household.flag.<name>).
+      const HouseholdId hh = w.person(self).household;
+      const std::string name = c.setsFlag.substr(10);
+      if (hh != kNone && !w.household(hh).hasFlag(name)) w.household(hh).flags.push_back(name);
+    } else if (!c.setsFlag.empty() && !w.person(self).hasFlag(c.setsFlag)) {
+      w.person(self).flags.push_back(c.setsFlag);
+    }
     rep.resultText = expandText(w, c.resultText, ctx);
     // A chosen risk: the sim rolls it, and a death from it is an accident.
     if (!c.riskCause.empty() && w.person(self).alive() && w.rng.chance(c.riskChance)) {
@@ -1455,6 +1683,16 @@ void fire(World& w, const LifeEventDef& ev, PersonId self, PersonId other, bool 
     }
   }
   if (w.onLifeEvent) w.onLifeEvent(rep);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::LifeEvent;
+    e.subject = rep.subject;
+    e.other = rep.other;
+    e.id = rep.eventId;
+    e.choice = rep.choiceId;
+    e.text = rep.text;
+    w.emit(std::move(e));
+  }
 }
 
 bool eligible(const World& w, const LifeEventDef& ev, PersonId self, const std::string& stage) {
@@ -1471,14 +1709,14 @@ bool eligible(const World& w, const LifeEventDef& ev, PersonId self, const std::
 }
 
 // Who {other} and {teller} are for `ev`; false if a cast finds nobody.
-bool castFor(World& w, const LifeEventDef& ev, PersonId self, PersonId& other, PersonId& teller) {
+bool castRoles(World& w, const LifeEventDef& ev, PersonId self, PersonId& other, PersonId& teller) {
   other = teller = kNone;
   if (!ev.castTeller.empty()) {
     teller = castOther(w, self, ev.castTeller);
     if (teller == kNone) return false;
   }
   if (!ev.castOther.empty()) {
-    other = ev.castOther == "the teller" ? teller : castOther(w, self, ev.castOther);
+    other = ev.castOther == "the teller" ? teller : castFor(w, self, ev);
     if (other == kNone) return false;
   }
   return true;
@@ -1495,7 +1733,7 @@ bool rollOne(World& w, PersonId self, const std::string& stage, bool atDeath, co
     if (ev.needsRecord != (ctx != nullptr)) continue;
     if (!eligible(w, ev, self, stage)) continue;
     PersonId other = kNone, teller = kNone;
-    if (!castFor(w, ev, self, other, teller)) continue;
+    if (!castRoles(w, ev, self, other, teller)) continue;
     if (!allHold(w, Scene{self, other, ctx}, ev.when)) continue;
     cands.push_back(&ev);
     others.push_back(other);
@@ -1602,6 +1840,30 @@ bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfi
           d.live = false;
           d.notLiveWhy = "cast teller: " + d.castTeller;
         }
+      }
+    }
+    // Casts that read the event's own conditions.
+    if (d.castOther.find("being married") != std::string::npos) {
+      for (const auto& ec : d.when)
+        if (ec.kind == EventCond::Special && ec.lhs == "weddingFamily" && !ec.negate) d.castFamily = ec.rhsPath;
+      const std::string& o = d.castOther;
+      const size_t at = o.find(" being married");
+      if (d.castFamily.empty() && o.compare(0, 4, "the ") == 0 && at > 4) {
+        const std::string word = o.substr(4, at - 4); // "the Calloway being married"
+        if (!word.empty() && std::isupper(static_cast<unsigned char>(word[0])) && word.find(' ') == std::string::npos)
+          d.castFamily = word;
+      }
+    }
+    if (d.castOther == "the author of the rumor fact") {
+      for (const auto& ec : d.when)
+        if (ec.kind == EventCond::Special && ec.lhs == "recentFact" && !ec.negate) {
+          d.castFact = ec;
+          d.hasCastFact = true;
+          break;
+        }
+      if (!d.hasCastFact && d.live) {
+        d.live = false;
+        d.notLiveWhy = "cast: " + d.castOther + " needs an any(fact in last N days, ...) condition";
       }
     }
     // Conditions about {other} need someone cast as other.

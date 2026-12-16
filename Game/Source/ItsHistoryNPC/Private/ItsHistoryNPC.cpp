@@ -12,6 +12,8 @@ public:
 	{
 		FIHWhereaboutsHooks::Provider = nullptr;
 		FIHWhereaboutsHooks::ReactionProvider = nullptr;
+		FIHWhereaboutsHooks::RouteProvider = nullptr;
+		FIHWhereaboutsHooks::PavementNear = nullptr;
 	}
 };
 
