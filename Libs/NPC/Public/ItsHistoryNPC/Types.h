@@ -90,6 +90,7 @@ struct Place {
   Role role = Role::Home;
   std::string name;
   double x = 0.0, y = 0.0; // metres, for walking times (game fills from the level)
+  double z = 0.0;          // metres (landmark spots: the game stands people there)
   bool open = true;        // the sim's Building::open (closed shops have no staff)
   bool standing = true;    // false for ruins and empty lots: nobody goes there
 };

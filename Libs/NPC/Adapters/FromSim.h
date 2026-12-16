@@ -76,8 +76,9 @@ inline std::vector<Place> places(const ih::World& w, const Tuning& t, const std:
     p.role = roleOf(b, t);
     p.name = b.name;
     p.open = b.open;
-    ih::BuildingStage st = b.stage(w.cfg.buildings.ruinBelow, w.cfg.buildings.emptyLotBelow);
-    p.standing = st != ih::BuildingStage::Ruin && st != ih::BuildingStage::EmptyLot;
+    // Not Building::stage(): it isn't exported from the sim's Unreal module.
+    // Same as stage() > Ruin while emptyLotBelow <= ruinBelow (stage() isn't exported to UE).
+    p.standing = b.condition >= w.cfg.buildings.ruinBelow && b.condition >= w.cfg.buildings.emptyLotBelow;
     out.push_back(p);
   }
   for (const Place& l : landmarks) out.push_back(l);
@@ -139,8 +140,8 @@ inline Person person(const ih::World& w, const Tuning& t, const ih::Person& p, c
 // Funerals, weddings and new babies from the sim's facts on days [fromDay, toDay).
 inline bool standing(const ih::World& w, Id building) {
   if (building == kNone || building >= Id(w.buildings.size())) return building != kNone; // landmarks: the game's call
-  ih::BuildingStage st = w.building(building).stage(w.cfg.buildings.ruinBelow, w.cfg.buildings.emptyLotBelow);
-  return st != ih::BuildingStage::Ruin && st != ih::BuildingStage::EmptyLot;
+  const double c = w.building(building).condition;
+  return c >= w.cfg.buildings.ruinBelow && c >= w.cfg.buildings.emptyLotBelow;
 }
 
 inline std::vector<TownEvent> events(const ih::World& w, const Tuning& t, ih::Day fromDay, ih::Day toDay, Id church,

@@ -99,6 +99,8 @@ static void testAnimIdsExist() {
   for (const IdleAnim& a : t.idles) CHECK_MSG(known(a.anim), a.anim);
   for (const WalkStyle& w : t.walks) CHECK_MSG(known(w.anim), w.anim);
   for (const ReactionRule& r : t.reactions) { CHECK_MSG(known(r.anim), r.anim); CHECK_MSG(known(r.face), r.face); }
+  for (const MoodFace& f : t.faces) CHECK_MSG(known(f.anim) && !f.anim.empty(), f.anim);
+  CHECK(std::string(t.faceFor(Mood::Grieving)) == "emote_face_grief" && std::string(t.faceFor(Mood::Neutral)).empty());
   CHECK(known("carry_groceries") && known("social_greet_nod") && known("emote_face_grief") && known("loco_walk"));
 }
 
