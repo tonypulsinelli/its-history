@@ -1746,6 +1746,21 @@ TEST_CASE(came_up_laughing_is_rare_an_elder_once_a_run_and_one_time_in_four) {
     CHECK(f.w().rebirth.causalRule.empty());
   }
   {
+    SimConfig cfg = sureLaughing(); // an Elder: it comes back
+    laughingRule(cfg).minAgeYears = 61;
+    Fixture f(9, cfg);
+    f.makeAdult(Sex::Male, 61.05);
+    PersonId friendId = makeFriend(f);
+    if (friendId == kNone) { // nobody that age: make one
+      friendId = f.w().living[0] == f.me().id ? f.w().living[1] : f.w().living[0];
+      f.w().person(friendId).birthDay = f.me().birthDay;
+      f.w().touch(f.me().id, friendId).affinity = 0.9;
+      f.w().touch(friendId, f.me().id).affinity = 0.9;
+    }
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "the_falls", friendId));
+    CHECK(f.w().rebirth.causalRule == "marrows_bet");
+  }
+  {
     SimConfig cfg = sureLaughing(); // once a run: the second time it's a drowning
     Fixture f(9, cfg);
     f.makeAdult(Sex::Male, 25);

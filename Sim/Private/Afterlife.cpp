@@ -198,7 +198,8 @@ void onPlayerDeath(World& w, PersonId deadId) {
   // Causal loops first: conditions fixed and testable, no dice.
   for (const auto& rule : w.cfg.reincarnation.causalRules) {
     if (!ruleApplies(w, rule, dead)) continue;
-    // Rarity: rolled only once every condition above is met (a rule at 1.0 never draws).
+    // Rarity: rolled once ruleApplies passes (a rule at 1.0 never draws). For family
+    // relations this is before the child is matched, so a miss there also draws.
     if (rule.chance < 1.0 && !w.rng.chance(rule.chance)) continue;
     if (rule.relation == "any_birth") { // no family tie: a fixed gap, then the first birth
       plan.causalRule = rule.id;
