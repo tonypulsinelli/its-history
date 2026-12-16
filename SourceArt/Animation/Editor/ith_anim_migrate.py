@@ -64,10 +64,10 @@ ROOT_RULES = [
     ("/Game", "/Script/Chooser", "ChooserTable"),
     ("/Game", "/Script/IKRig", "IKRetargeter"),
     ("/Game", "/Script/IKRig", "IKRigDefinition"),
-    # GASP's runtime retarget AnimBPs (mannequin -> MetaHuman and other bodies). Not
-    # pulled in by the clips' closure, so ANM-03 found none after the first migrate.
-    ("/Game/Blueprints/RetargetedCharacters", "/Script/Engine", "AnimBlueprint"),
-    ("/Game/MetaHumans", "/Script/Engine", "AnimBlueprint"),
+    # GASP's runtime retarget AnimBPs (mannequin -> MetaHuman etc.): not pulled in by
+    # the clips' closure, so ANM-03 found none after the first migrate. Only AnimBPs
+    # whose name says "retarget" (never MetaHuman Common's face/body post-process ABPs).
+    ("/Game", "/Script/Engine", "AnimBlueprint", "retarget"),
 ]
 
 MAX_PACKAGES = 6000  # GASP has ~1,000 clips; far more means the closure pulled in the whole sample
@@ -219,23 +219,41 @@ def gasp_project_dir():
     return ""
 
 
-def copy_tree(src: str, dst: str, overwrite: bool):
-    """Copies src -> dst. Returns (files_copied, problem or "")."""
+def copy_tree(src: str, dst: str, overwrite: bool, report=None):
+    """Copies asset files src -> dst. New files are always copied; identical
+    ones are skipped; files that differ are replaced only with overwrite (and
+    listed), so edits made in our project are never lost silently.
+    Returns (files_copied, problem or ""). report (dict) gets 'replaced' and
+    'kept_different' lists of relative paths."""
+    import filecmp
     if not os.path.isdir(src):
         return 0, "nothing to copy: %s does not exist (run phase 1 in the GASP project first)" % src
-    if os.path.exists(dst) and os.listdir(dst) and not overwrite:
-        return 0, "%s already has files; set ITH_ANM_OVERWRITE=1 to replace them" % dst
+    replaced, kept = [], []
     n = 0
     for base, _dirs, files in os.walk(src):
         rel = os.path.relpath(base, src)
         out = os.path.normpath(os.path.join(dst, rel))
-        os.makedirs(out, exist_ok=True)
         for name in sorted(files):
             # Maps belong to Slice (STUDIOS.md): never copy a .umap into our folder.
             if not name.endswith((".uasset", ".uexp", ".ubulk")):
                 continue
-            shutil.copy2(os.path.join(base, name), os.path.join(out, name))
+            a, b = os.path.join(base, name), os.path.join(out, name)
+            relname = os.path.normpath(os.path.join(rel, name)).replace("\\", "/")
+            if os.path.exists(b):
+                if filecmp.cmp(a, b, shallow=False):
+                    continue
+                if not overwrite:
+                    kept.append(relname)
+                    continue
+                replaced.append(relname)
+            os.makedirs(out, exist_ok=True)
+            shutil.copy2(a, b)
             n += 1
+    if report is not None:
+        report["replaced"] = replaced[:500]
+        report["kept_different"] = kept[:500]
+    if kept:
+        return n, "%d files differ from the GASP copy and were kept; set ITH_ANM_OVERWRITE=1 to replace them" % len(kept)
     return n, ""
 
 
@@ -294,12 +312,19 @@ def _deps_of(pkg: str, soft: bool = False):
 def prepare():
     C.scan(("/Game",))
     roots = []
-    for folder, module, cls in ROOT_RULES:
+    for rule in ROOT_RULES:
+        folder, module, cls = rule[:3]
+        name_has = rule[3] if len(rule) > 3 else ""
         try:
             found = C.assets_of(module, cls, (folder,))
         except Exception as exc:  # noqa: BLE001 -- a class whose plugin is off
             C.warn("query %s in %s: %s" % (cls, folder, exc))
             continue
+        if name_has:
+            found = [a for a in found if name_has in str(a.asset_name).lower()
+                     and not str(a.package_name).startswith(DEST_ROOT + "/")]
+            if not found:
+                C.warn("no %s in %s with '%s' in its name" % (cls, folder, name_has))
         roots += [str(a.package_name) for a in found]
         C.log("%s in %s: %d" % (cls, folder, len(found)))
     packages, truncated = closure(roots, _deps_of)
@@ -315,7 +340,11 @@ def prepare():
     project_dir = os.path.dirname(str(unreal.Paths.convert_relative_path_to_full(unreal.Paths.get_project_file_path())))
     named = set(names_in_project_text(project_dir, [p.rsplit("/", 1)[1] for p in packages]))
     batch, skipped, by_class, by_folder, kept_named = [], [], {}, {}, []
+    already = []
     for pkg in packages:
+        if unreal.EditorAssetLibrary.does_asset_exist(dest_path_for(pkg)):
+            already.append(pkg)  # moved by an earlier run (its old path may still be on disk)
+            continue
         if pkg.rsplit("/", 1)[1] in named:
             kept_named.append(pkg)  # named in GASP's config/source: renaming it pops a dialog that cancels everything
             continue
@@ -332,7 +361,8 @@ def prepare():
             continue
         new_pkg = dest_path_for(pkg)
         batch.append((pkg, unreal.AssetRenameData(asset, new_pkg.rsplit("/", 1)[0], new_pkg.rsplit("/", 1)[1])))
-    report.update({"by_class": by_class, "by_folder": by_folder, "skipped": skipped, "kept_named_in_config": kept_named})
+    report.update({"by_class": by_class, "by_folder": by_folder, "skipped": skipped, "kept_named_in_config": kept_named,
+                   "already_at_dest": len(already)})
     for pkg in kept_named:
         C.warn("named in GASP's config/source, stays behind: %s" % pkg)
     if skipped:
@@ -368,6 +398,9 @@ def prepare():
 
     if moved:
         unreal.EditorAssetLibrary.save_directory(DEST_ROOT, only_if_is_dirty=False, recursive=True)
+        # The redirectors left at the old paths (and fixed-up referencers) too, so a
+        # rerun sees the moves instead of the original files.
+        unreal.EditorAssetLibrary.save_directory("/Game", only_if_is_dirty=True, recursive=True)
     moved_clips = len(C.assets_of("/Script/Engine", "AnimSequence", (DEST_ROOT,)))
     report.update({"queued": len(batch), "moved": len(moved), "refused": refused, "rename_ok": not refused,
                    "anim_sequences_at_dest": moved_clips, "dest": DEST_ROOT,
@@ -399,7 +432,7 @@ def copy():
     if overwrite and is_cmdlet is not None and not is_cmdlet():
         C.warn("ITH_ANM_OVERWRITE needs a commandlet run (no open editor holding these assets)")
         return report
-    n, problem = copy_tree(src, dst, overwrite)
+    n, problem = copy_tree(src, dst, overwrite, report)
     if problem:
         C.warn(problem)
     report.update({"src": src, "dst": dst, "files": n})
