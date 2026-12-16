@@ -12,9 +12,12 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
+GRANT_HOOKS = {"yearly", "death", "incarnation", "birth", "readRecord", "visitHeadstone",
+               "actOnPastLife", "hearStory"}
 FILES = [
     "town", "rare_events", "life_events", "interactions", "knowledge_gating",
     "legacy_templates", "gossip", "achievements", "causal_loops", "ui_strings",
+    "beats",
 ]
 
 TOKENS = {
@@ -34,6 +37,8 @@ RECORD_KINDS = {
     "BirthRecord", "DeathRecord", "MarriageRecord", "Deed", "Newspaper",
     "Diary", "Letter", "DeadLetter", "Headstone", "Almanac",
 }
+# Kinds Narrative has asked Sim for: only allowed on a needs_sim legacy template.
+REQUESTED_RECORD_KINDS = {"Will"}  # SIM-07 wills
 
 EFFECT_KEYS = {
     "affinity", "familiarity", "romance", "uncanny", "wealth", "education",
@@ -45,6 +50,8 @@ EFFECT_KEYS = {
 # Keys whose string values a player can see. Length, year and rating checks
 # apply to these; rating also applies to every other string value.
 PLAYER_KEYS = {
+    "readingReaction", "noWill", "clerkFiling",
+    "result", "subtitle", "labelOverride",
     "text", "label", "actor", "reply", "failReply", "resultText", "dream",
     "clear", "onEarned", "unlockText", "hiddenDescription", "lines",
     "overheard", "scratchings", "witnessLines", "titleCard", "firstMoments",
@@ -73,7 +80,7 @@ ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 errors = []
 SLOT_RE = re.compile(r"\[\[([a-z_]+)\]\]")
 SLOTS = {"body", "epitaph", "scratching", "opening", "closing", "signoff",
-         "salutation", "job", "headline", "children", "cause"}
+         "salutation", "job", "headline", "children", "cause", "clauses"}
 PUBLIC_KEYS = {"description", "envelope", "playerReactions", "name", "title"}
 
 
@@ -87,7 +94,9 @@ def walk(file, node, path="", key=None):
             err(file, path, f"id '{node['id']}' is not lowercase snake_case")
         if "factKind" in node and node["factKind"] not in FACT_KINDS:
             err(file, path, f"unknown factKind '{node['factKind']}'")
-        if "recordKind" in node and isinstance(node["recordKind"], str) and node["recordKind"] not in RECORD_KINDS:
+        requested_ok = (file == "legacy_templates" and node.get("simStatus") == "needs_sim"
+                        and node.get("recordKind") in REQUESTED_RECORD_KINDS)
+        if "recordKind" in node and isinstance(node["recordKind"], str) and node["recordKind"] not in RECORD_KINDS and not requested_ok:
             err(file, path, f"unknown recordKind '{node['recordKind']}'")
         for k in ("effects", "success", "fail", "effectsOnFire"):
             eff = node.get(k)
@@ -166,6 +175,87 @@ def main():
                     collect(v, f"{path}[{j}]")
         collect(d)
 
+    # Beats: cross-check against the Gameplay studio's data.
+    beats = data.get("beats")
+    gp_path = ROOT.parent / "Gameplay" / "gameplay.json"
+    if beats and not gp_path.exists():
+        err("beats", "", "Data/Gameplay/gameplay.json is missing, so beats can't be checked")
+    elif beats:
+        gp = json.loads(gp_path.read_text(encoding="utf-8"))
+        decks = {l["workplace"] for l in gp.get("ladders", [])}
+        moods = {m["id"] for m in gp.get("moodlets", [])}
+        miles = {m["id"] for m in gp.get("milestones", [])}
+        dare_labels = {}
+        for dd in gp.get("dares", []):
+            dare_labels.setdefault(dd["place"], []).append(dd.get("label", ""))
+        landmark_ids = {l["id"] for l in data.get("town", {}).get("landmarks", [])}
+        num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+        seen_decks = set()
+        for d in beats.get("decks", []):
+            seen_decks.add(d["deck"])
+            if d["deck"] not in decks:
+                err("beats", d["deck"], "deck is not a gameplay.json ladders workplace")
+            for c in d.get("cards", []):
+                cid = c.get("id", "?")
+                if not c.get("text"):
+                    err("beats", cid, "card has no text")
+                if d["deck"] == "School":
+                    if c.get("stage") not in ("child", "adolescent"):
+                        err("beats", cid, "school cards need stage child or adolescent")
+                elif "stage" in c:
+                    err("beats", cid, "only school cards take a stage")
+                if "pastLife" in c and not isinstance(c["pastLife"], bool):
+                    err("beats", cid, "pastLife must be true or false")
+                lo, hi = c.get("minLevel", 1), c.get("maxLevel", 5)
+                if not (isinstance(lo, int) and isinstance(hi, int) and 1 <= lo <= hi <= 5):
+                    err("beats", cid, "minLevel/maxLevel must be whole numbers with 1 <= min <= max <= 5")
+                if not 2 <= len(c.get("choices", [])) <= 3:
+                    err("beats", cid, "a beat needs 2 or 3 choices")
+                for ch in c.get("choices", []):
+                    for k in ("label", "result"):
+                        if not isinstance(ch.get(k), str) or not ch.get(k).strip():
+                            err("beats", cid, f"a choice has no {k}")
+                    perf = ch.get("performance")
+                    if not num(perf):
+                        err("beats", cid, "a choice needs a numeric performance")
+                    elif not -0.06 <= perf <= 0.08:
+                        err("beats", cid, "performance outside -0.06..0.08")
+                    if ch.get("moodlet") and ch["moodlet"] not in moods:
+                        err("beats", cid, f"moodlet '{ch['moodlet']}' not in gameplay.json")
+        for w in decks - seen_decks:
+            err("beats", w, "workplace has no beat deck")
+        # Gameplay never repeats a card within 8 played days, so every band needs 9 first-life cards.
+        for d in beats.get("decks", []):
+            fresh = [c for c in d.get("cards", []) if not c.get("pastLife")]
+            if d["deck"] == "School":
+                bands = [(st, [c for c in fresh if c.get("stage") == st]) for st in ("child", "adolescent")]
+            else:
+                bands = [(f"level {n}", [c for c in fresh if c.get("minLevel", 1) <= n <= c.get("maxLevel", 5)])
+                         for n in range(1, 6)]
+            for band, cards in bands:
+                if len(cards) < 9:
+                    err("beats", d["deck"], f"{band} has {len(cards)} first-life cards; needs 9 so none repeats within 8 days")
+        for m in miles - {m["id"] for m in beats.get("milestones", [])}:
+            err("beats", m, "milestone has no scene text")
+        for m in beats.get("milestones", []):
+            if m.get("gameplayPending") and m["id"] in miles:
+                err("beats", m["id"], "gameplay.json has this milestone now: remove gameplayPending")
+            if m["id"] not in miles and not m.get("gameplayPending"):
+                err("beats", m["id"], "not a gameplay.json milestone")
+        gp_ch = {c["stage"]: c["title"] for c in gp.get("chapters", [])}
+        nar_ch = {c["stage"]: c["title"] for c in beats.get("chapters", [])}
+        if gp_ch != nar_ch:
+            err("beats", "chapters", "stages or titles differ from gameplay.json chapters")
+        for dp in beats.get("darePlaces", []):
+            if dp["place"] not in dare_labels:
+                err("beats", dp["place"], "not a gameplay.json dare place")
+            elif not dp.get("labelOverride") and any(re.search(r"train|rail|trestle", l, re.I) for l in dare_labels[dp["place"]]):
+                err("beats", dp["place"], "Marrow Falls has no railway: give a labelOverride")
+            if dp.get("landmark") and dp["landmark"] not in landmark_ids:
+                err("beats", dp["place"], f"landmark '{dp['landmark']}' not in town.json")
+        for pl in set(dare_labels) - {dp["place"] for dp in beats.get("darePlaces", [])}:
+            err("beats", pl, "dare place has no name")
+
     # Cross-references.
     ach = {a["id"]: a for a in data.get("achievements", {}).get("achievements", [])}
     names = {a["name"] for a in ach.values()}
@@ -174,6 +264,23 @@ def main():
             err("achievements", a["id"], "description over 110 chars")
         if not a.get("name"):
             err("achievements", a["id"], "missing name")
+        grant = a.get("grant")
+        if grant is None:
+            continue
+        if not isinstance(grant, list) or not grant:
+            err("achievements", a["id"], "grant must be a non-empty list of rules")
+            continue
+        for r in grant:
+            if not isinstance(r, dict) or set(r) - {"hook", "when"}:
+                err("achievements", a["id"], "grant rule has keys other than hook/when")
+                continue
+            if r.get("hook") not in GRANT_HOOKS:
+                err("achievements", a["id"], f"grant hook '{r.get('hook')}' not one of {sorted(GRANT_HOOKS)}")
+            w = r.get("when")
+            if not isinstance(w, list) or not w or not all(isinstance(c, str) and c.strip() for c in w):
+                err("achievements", a["id"], "grant 'when' must be a non-empty list of condition strings")
+            elif any(re.search(r"[+*/]|[A-Za-z_)\]]\s*-\s*[A-Za-z_(]", c) for c in w):
+                err("achievements", a["id"], "grant conditions can't do arithmetic; use 'or'")
     for required in ["Extinction", "Your Own Father", "Your Own Mother", "Your Own Heir",
                      "Your Own Grandchild", "Dead Letter", "Haunting", "Here Lies Me",
                      "Wrong About Me", "Old Soul", "Home Again", "Unmarked", "Dynasty",
@@ -225,6 +332,7 @@ def main():
             "life events": len(data["life_events"]["events"]),
             "achievements": len(ach),
             "causal loops": len(loops),
+            "beat cards": sum(len(d.get("cards", [])) for d in data.get("beats", {}).get("decks", [])),
         }
         print("Narrative data OK: " + ", ".join(f"{v} {k}" for k, v in counts.items()))
     return 0

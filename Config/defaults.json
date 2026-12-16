@@ -5,6 +5,8 @@
     "initialHouseholds": 34,
     "houses": 46,
     "maxHouses": 120,
+    "houseAddresses": [],
+    "newHouseAddresses": [],
     "schoolMinChildren": 6,
     "workplaces": [
       {
@@ -144,6 +146,8 @@
     "maxMemoriesPerPerson": 40,
     "recordLegibleBelowCondition": 25,
     "slipWitnessSuspicion": 0.15,
+    "slipMaxWitnessesCounted": 2,
+    "deadLetterMaxYears": 1000,
     "scandalOpinionHit": 0.12,
     "insultOpinionHit": 0.03
   },
@@ -275,8 +279,44 @@
     "violenceThreshold": -0.75,
     "violencePerEnemyPerYear": 0.004,
     "killingOpinionHit": 0.5,
-    "playerRiskDeathChance": 0.2,
+    "plainRiskDanger": 0.6,
+    "riskCooldownDays": 91,
+    "deathChanceAtFullDanger": 0.25,
+    "riskDangerExponent": 3,
+    "lifestyleBest": 0.6,
+    "lifestyleWorst": 1.8,
     "clinicWorkplace": "Clinic"
+  },
+  "narrative": {
+    "eventChancePerWeek": 0.012,
+    "playerEventChancePerWeek": 0.08,
+    "npcRiskAversion": 1
+  },
+  "career": {
+    "maxLevel": 5,
+    "wageStepPerLevel": 0.18,
+    "yearsPerPromotion": 3,
+    "promoteAbove": 0.6,
+    "promoteChance": 0.5,
+    "fireBelow": 0.25,
+    "fireChance": 0.3,
+    "jobBarDays": 91,
+    "npcConscientiousness": 0.5,
+    "npcAmbition": 0.3,
+    "npcEducation": 0.2,
+    "educationEffortMin": 0.25,
+    "educationEffortMax": 2
+  },
+  "likeness": {
+    "birthRemarkChance": 0.35,
+    "ancestorGenerations": 3,
+    "minSharedFeatures": 2,
+    "recognitionMinFeatures": 1,
+    "recognitionChancePerYear": 0.2,
+    "recognitionMinMemory": 0.3,
+    "recognitionMinFamiliarity": 0.1,
+    "recognitionMinAge": 12,
+    "recognitionUncanny": 0.12
   },
   "rebirthChoice": {
     "enabled": true,

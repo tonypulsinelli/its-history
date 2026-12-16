@@ -272,6 +272,12 @@ void UIHSimSubsystem::SetLifePreset(EIHLifePreset Preset)
 	if (Sim) SecondsPerSimDay = FMath::Max(0.01, ih::realSecondsPerSimDay(Sim->world().cfg, ToS(UIHSettings::PresetName(Preset))));
 }
 
+void UIHSimSubsystem::SetPaceScale(float Scale)
+{
+	PaceScale = FMath::Clamp(double(Scale), 0.1, 16.0);
+	UE_LOG(LogItsHistory, Log, TEXT("IH_PACE scale=%.2f (%.2f real s per sim day at Normal)"), PaceScale, SecondsPerSimDay / PaceScale);
+}
+
 void UIHSimSubsystem::StartNewRun(int32 Seed)
 {
 	if (Agent) Agent->Cancel();
@@ -438,7 +444,7 @@ void UIHSimSubsystem::Tick(float DeltaTime)
 	case EIHPhase::Living:
 	{
 		const float Mult = S->GetSpeedMultiplier(GetEffectiveSpeed());
-		DayAccumulator += DeltaTime * Mult;
+		DayAccumulator += DeltaTime * Mult * PaceScale;
 		const float Spd = float(SecondsPerSimDay);
 		int32 Steps = 0;
 		while (DayAccumulator >= Spd && Steps < S->MaxDaysPerFrame && Phase == EIHPhase::Living)
@@ -1239,7 +1245,9 @@ FIHVerbResult UIHSimSubsystem::DoVerb(const FIHVerbOption& Verb)
 	case EIHVerb::TakeRisk:
 	{
 		const int32 Index = FMath::Clamp(Verb.Fact, 0, int32(UE_ARRAY_COUNT(Risks)) - 1);
-		const bool bKilled = Api.takeRisk(ToS(Risks[Index]));
+		const bool bKilled = Verb.Danger > 0.f
+			? Api.takeRisk(ToS(Risks[Index]), double(FMath::Min(Verb.Danger, 1.f)))
+			: Api.takeRisk(ToS(Risks[Index]));
 		Result.bSuccess = !bKilled;
 		Result.Message = bKilled ? LOCTEXT("RiskDied", "It goes wrong.") : LOCTEXT("RiskLived", "Your heart pounds. You get away with it.");
 		if (bKilled)

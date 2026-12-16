@@ -1,5 +1,6 @@
 // Reincarnation: the gap roll, which birth the soul takes, and causal loops.
 #include "Systems.h"
+#include "NarrativeText.h"
 #include "DetMath.h"
 
 #include <algorithm>
@@ -69,7 +70,18 @@ static void incarnate(World& w, PersonId child) {
   s.lastGapYears = plan.previous == kNone ? 0 : (w.today - plan.deathDay) / kDaysPerYear;
   s.lastCausalRule = plan.causalRule;
   s.lastBirthChosen = plan.chosenByPlayer;
+  // Loops: which ones this run has seen, and how many lives in a row began as your own child.
+  bool parentLoop = false;
+  if (!plan.causalRule.empty()) {
+    auto at = std::lower_bound(s.loopsFired.begin(), s.loopsFired.end(), plan.causalRule);
+    if (at == s.loopsFired.end() || *at != plan.causalRule) s.loopsFired.insert(at, plan.causalRule);
+    for (const auto& r : w.cfg.reincarnation.causalRules)
+      if (r.id == plan.causalRule) parentLoop = r.relation == "parent";
+  }
+  s.loopStreak = parentLoop ? s.loopStreak + 1 : 0;
   s.life = LedgerTotals{};
+  s.lifeFriendPairs.clear();
+  s.lifeFeudPairs.clear();
   w.rebirth = RebirthPlan{};
   w.runState = RunState::Alive;
   // A private fact: only the soul knows. Nobody witnesses it.
@@ -78,6 +90,7 @@ static void incarnate(World& w, PersonId child) {
                 (plan.causalRule.empty() ? "" : " (" + plan.causalRule + ")"),
             {child}, s.id);
   onIncarnated(w, child);
+  achievementHook(w, "incarnation", child, plan.previous);
   if (!plan.causalRule.empty()) {
     for (const auto& r : w.cfg.reincarnation.causalRules)
       if (r.id == plan.causalRule) grant(w, s.id, r.achievement);

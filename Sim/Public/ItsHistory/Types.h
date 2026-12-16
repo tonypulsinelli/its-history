@@ -59,6 +59,7 @@ enum class RecordKind : uint8_t {
 // How a character came to hold a fact. Drives dialogue gating.
 enum class KnowledgeSource : uint8_t { Lived, Told, Read, PublicRecord };
 
+// Appending a kind? Also raise the last value Save.cpp accepts (save::io(Fact)).
 enum class FactKind : uint8_t {
   Birth,
   Death,
@@ -80,6 +81,7 @@ enum class FactKind : uint8_t {
   Reincarnation,
   Killing,
   Omen,
+  Resemblance, // someone is said to have a relative's (or a past self's) face
 };
 
 // How a death came about, decided by the sim (stable for audio, UI and loops).
@@ -97,5 +99,7 @@ IH_API const char* toString(RecordKind k);
 IH_API const char* toString(KnowledgeSource s);
 IH_API const char* toString(LifeStage s);
 IH_API const char* toString(DeathKind k);
+// The enum name ("Birth", "MovedIn"): the ids Data/Narrative uses for fact kinds.
+IH_API const char* toString(FactKind k);
 
 } // namespace ih

@@ -25,6 +25,25 @@
 			]
 		},
 		{
+			"Name": "ItsHistoryTown",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject"
+			]
+		},
+		{
+			"Name": "ItsHistoryGameplay",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"ItsHistorySim"
+			]
+		},
+		{
 			"Name": "ItsHistory",
 			"Type": "Runtime",
 			"LoadingPhase": "Default",
@@ -66,6 +85,10 @@
 		},
 		{
 			"Name": "ModelViewViewModel",
+			"Enabled": true
+		},
+		{
+			"Name": "MetaHumanCharacter",
 			"Enabled": true
 		}
 	]

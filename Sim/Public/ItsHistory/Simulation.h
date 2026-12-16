@@ -11,10 +11,31 @@
 namespace ih {
 
 class Simulation;
+
+// The Narrative studio's data files (Data/Narrative/*.json), as text. The engine
+// or the runner reads the files; the core never touches the file system. Leave
+// a field empty to keep the core's plain built-in text for it.
+struct NarrativeSources {
+  std::string legacyTemplates; // legacy_templates.json: records, stones, the paper
+  std::string gossip;          // gossip.json: gossip lines and how stories fade
+  std::string lifeEvents;      // life_events.json: authored moments (the director)
+  std::string achievements;    // achievements.json: its "grant" rules (who earns what, when)
+};
 class PlayerApi;
 
 // Decides for the player's current character. In the game this is backed by
 // player input and free will; in the headless runner by a scripted policy.
+// A life event's choice, as offered to PlayerAgent::chooseLifeEvent.
+struct LifeEventOffer {
+  std::string eventId;
+  PersonId subject = kNone;
+  PersonId other = kNone;
+  std::string text; // the moment, rendered
+  std::vector<std::string> choiceIds;
+  std::vector<std::string> choiceLabels;
+  std::vector<bool> risky; // the choice can kill (an accident, never suicide)
+};
+
 class PlayerAgent {
 public:
   virtual ~PlayerAgent() = default;
@@ -28,6 +49,13 @@ public:
   virtual bool acceptsBond(const World& w, const Person& self, const Person& other) = 0;
   // Is the character trying for a child this week?
   virtual bool wantsChild(const World& w, const Person& self) = 0;
+  // A life event (Data/Narrative/life_events.json) offers the character a choice.
+  // Return an index into offer.choiceIds, or -1 to let the character's nature decide.
+  virtual int chooseLifeEvent(const World& w, const LifeEventOffer& offer) {
+    (void)w;
+    (void)offer;
+    return -1;
+  }
   // Only when this life's omens were all fulfilled: pick the next birth. The
   // candidates are expecting mothers; return an index, or -1 to leave it to fate.
   virtual int chooseBirth(const World& w, const std::vector<PersonId>& mothers) {
@@ -67,6 +95,13 @@ struct Echoes {
   std::vector<PersonId> livingDescendants;
 };
 
+// A pregnancy the player's current self is a parent of (PlayerApi::unbornChildren).
+struct UnbornChild {
+  PersonId mother = kNone;
+  PersonId father = kNone; // kNone if not known
+  Day dueDay = kNone;
+};
+
 class IH_API PlayerApi {
 public:
   PlayerApi(Simulation& sim) : sim_(sim) {}
@@ -103,13 +138,43 @@ public:
   void visitHeadstone(RecordId headstone);                    // may earn "Here Lies Me"
   // Act on past-life knowledge the character can't explain (a "slip").
   bool actOnPastLife(FactId fact, const std::vector<PersonId>& witnesses);
-  // Do something dangerous today (climb the mill roof, swim the quarry). At most
-  // once per day; the sim rolls health.playerRiskDeathChance and, if it goes
-  // wrong, the character dies in an accident (DeathKind::Accident), which a
-  // causal loop accepts. Returns true if it killed the character. This is the
-  // legitimate way to court a same-day death; the outcome is the sim's.
-  // Like die(), may create a person (a near-term birth): don't hold a Person&.
+  // Do something dangerous (climb the mill roof, swim the quarry): a dare at
+  // health.plainRiskDanger. The sim rolls it and, if it goes wrong, the
+  // character dies in an accident (DeathKind::Accident), which a causal loop
+  // accepts. After any risk the next is refused for health.riskCooldownDays
+  // (one season). Returns true if it killed the character; the outcome is the
+  // sim's. Like die(), may create a person (a near-term birth): don't hold a Person&.
   bool takeRisk(const std::string& what);
+  // A dare with a danger level (SIM-10): 0 = harmless .. 1 = reckless. The sim
+  // rolls riskDeathChance(danger); same cooldown and accident death.
+  bool takeRisk(const std::string& what, double danger);
+  // The exact chance takeRisk(what, danger) kills, for the dare card.
+  double riskDeathChance(double danger) const;
+  // Days until the next risk is allowed (0 = ready), for the dare card.
+  int riskCooldownDaysLeft() const;
+
+  // --- gameplay levers (SIM-11..13); set once a season by the game ----------
+  // How healthily the character lives, 0..1 (0.5 = ordinary). Scales illness risk
+  // between health.lifestyleWorst and health.lifestyleBest. Free; it persists.
+  void setLifestyle(double healthScore);
+  // How hard the character studies: multiplies school learning, clamped to
+  // career.educationEffortMin..Max. Free; it persists.
+  void setEducationEffort(double multiplier);
+  // How well the character works, 0..1. The sim rolls promotions (above
+  // career.promoteAbove) and firings (below career.fireBelow) once a year.
+  void setWorkPerformance(double performance);
+  // 0 without a job, else 1..career.maxLevel at the current workplace.
+  int careerLevel() const;
+  // Leave the job (a fact; no new job for career.jobBarDays). Costs an action.
+  bool quitJob();
+  // Build mode (BLD-05): pay for building work from the player's household
+  // (a negative amount is a refund to it). False, and nothing changes, if the
+  // player isn't alive, has no household, the amount isn't finite, or the
+  // household can't afford it. Free (no action): build mode decides the time.
+  bool spendOnBuilding(double amount);
+  // Every pregnancy the current self is mother or father of, soonest first:
+  // the window for Your Own Father / Mother.
+  std::vector<UnbornChild> unbornChildren() const;
   // End this life now, for a death the game itself has already decided (e.g.
   // the character walked into traffic). bySuicide = the player chose it: then it
   // is DeathKind::Suicide and never satisfies a causal loop. Otherwise it is an
@@ -127,7 +192,7 @@ public:
   Echoes echoes() const;
 
 private:
-  Story tellStory(PersonId teller, size_t memoryIndex);
+  Story tellStory(PersonId teller, size_t memoryIndex, bool volunteered);
   bool spend();
   Simulation& sim_;
 };
@@ -155,6 +220,39 @@ public:
   // Advances to the end of the current week. The time-skip runs on this.
   void step();
   void stepYears(int years);
+  // Load narrative text banks (and the life-event director's events). Wording is
+  // picked with a separate RNG, so text alone never changes the history; life
+  // events do, by design. Returns false with `error` set if a file is malformed.
+  bool loadNarrative(const NarrativeSources& sources, std::string& error);
+  // A line a townsperson might say about a fact (gossip.json), told by `teller`
+  // (kNone for anyone). Empty when no gossip bank is loaded or none fits.
+  std::string gossipLine(FactId fact, PersonId teller = kNone);
+  // Life events the director can't fire yet, with the first reason (a trigger
+  // condition or cast it doesn't understand). Empty when all are live.
+  std::vector<std::pair<std::string, std::string>> lifeEventGaps() const;
+  int lifeEventCount() const;
+  // Achievement grant rules (achievements.json) the sim can't run yet, with the
+  // first reason; and how many rules were loaded.
+  std::vector<std::pair<std::string, std::string>> achievementRuleGaps() const;
+  int achievementRuleCount() const;
+  // Save files (SIM-03). save() returns the whole town, every life and the
+  // random streams as bytes; load() replaces the current world with them, so
+  // the game continues exactly as if it had never stopped. The agent, the
+  // hooks (onFact, onLifeEvent, onAchievement, likeness) and the narrative
+  // banks belong to the running game and are kept, not saved: load the same
+  // narrative files and plug in the same likeness hook (and clear any cache it
+  // keeps by person id). world() stays the same object, so references to it
+  // remain valid. The config comes from the save; narrative's life events are
+  // recompiled under it. On failure load() returns false, sets `error` and
+  // changes nothing.
+  std::string save() const;
+  bool load(const std::string& bytes, std::string& error);
+  // Build mode's plan for a building (Libs/Build save text), kept in the save.
+  // Empty = no plan yet (build mode seeds one). Unknown ids read as empty and
+  // are ignored on set; so is text over kMaxBuildingPlanBytes.
+  static constexpr size_t kMaxBuildingPlanBytes = size_t(1) << 20;
+  std::string buildingPlanText(BuildingId building) const;
+  void setBuildingPlanText(BuildingId building, const std::string& text);
   // In the afterlife: run the time-skip until the soul is reborn or the run ends.
   // Returns true if reborn.
   bool resolveAfterlife();

@@ -59,6 +59,11 @@ then depends on how it is lived:
 | `Legacy.cpp` | What survives a person: memories in other minds, stories told to children (fading and warping each retelling), death and marriage records, headstones (only on some paths; defaced if hated), estates, the newspaper, record decay, dead letters. |
 | `Afterlife.cpp` | The gap roll (weighted buckets, pulled shorter by unfinished threads), choosing which pregnancy the soul is born into (descendants and families who remember you weigh more), the omen-unlocked choice of birth, and causal loops. |
 | `Fate.cpp` | Town culture (trust, romance, prosperity, fear, memory), achievements, extinction, omens and the Almanac. |
+| `NarrativeText.cpp` | Renders records, headstones, the newspaper, stories and gossip from narrative's text banks (`Data/Narrative/legacy_templates.json`, `gossip.json`), with plain fallback text when none are loaded. |
+| `NarrativeEvents.cpp` | The life-event director: compiles `life_events.json` conditions, casts, effects and choices, and fires moments weekly and at death. |
+| `Likeness.cpp` | Family resemblance at birth and past-life recognition, from the game layer's `World::likeness` hook. |
+| `Save.cpp`, `SaveIO.h` | Save files: one `io()` per type writes and reads the whole world, exact to the bit. |
+| `Json.h` | The small JSON reader shared by config and narrative loading. |
 | `Simulation.cpp` | The public facade and `PlayerApi`, the player's verbs. |
 
 ## The player
@@ -69,10 +74,12 @@ The game (or the headless runner) implements `PlayerAgent`:
   `flirt`, `sabotage`, `tellFact`) cost one of `player.actionsPerWeek`; life
   verbs (`writeDiary`, `writeDeadLetter`, `readRecord`, `hearStory`,
   `hearStoryFrom`, `visitHeadstone`, `actOnPastLife`, `die`).
-- `takeRisk(what)`: do something dangerous today (once a day). The sim rolls
-  `health.playerRiskDeathChance`; if it goes wrong it is an accident, which a
-  causal loop accepts. This is how a player courts a same-day death without
-  scripting the outcome.
+- `takeRisk(what)`: do something dangerous, a dare at `health.plainRiskDanger`
+  (0.6: about 5%). The sim rolls it; if it goes wrong it is an accident, which a
+  causal loop accepts. After any risk the next is refused for
+  `health.riskCooldownDays` (91, one season; Tony, 2026-12-16: lower odds and a
+  cooldown, so death on demand isn't available). A same-day loop now has to be
+  courted with luck and timing, not repetition.
 - `die(cause, bySuicide)`: for a death the game has already decided. A death
   the player chose must be reported as suicide, and suicide never satisfies a
   causal loop. It can never be a death in childbirth, which only the sim decides.
@@ -196,7 +203,8 @@ roughly 150 and 260 people for centuries.
 
 Extinction, Your Own Father, Your Own Mother, Your Own Grandchild, Dead Letter,
 Here Lies Me, Wrong About Me, Old Soul, Home Again, Unmarked, Dynasty, Legend,
-Ghost Town, Ordinary Life. Not yet: Your Own Heir and Haunting (need wills and
+Ghost Town, Ordinary Life, plus every achievement narrative grants through
+`achievements.json` rules (below). Not yet: Your Own Heir and Haunting (need wills and
 enemy-household birth weighting).
 
 ## Tuning
@@ -206,12 +214,153 @@ Every number is in `Sim/Public/ItsHistory/Config.h` and in
 only the keys you change, unknown keys are errors, and `//` comments are
 allowed. An engine passes the same JSON to `applyConfigJson`.
 
+### House addresses from the town plan
+
+`applyTownLots(lotsJson, cfg, error)` reads Town's `Data/Town/lots.json` into
+`town.houseAddresses` (founding houses, in file order) and
+`town.newHouseAddresses` (houses the town builds as it grows), and sets
+`town.houses` and `town.maxHouses` to match. It refuses a file whose sim lots
+name a workplace or civic building the sim doesn't have, a house without a
+`simPhase` of `founding` or `growth`, a repeated address, or fewer founding
+houses than founding households. Call it before the town is generated; the
+runner's `--town-lots Data/Town/lots.json` does. Without it (or past the end
+of the list) the built-in names are used, and they are the same addresses, so
+`State hash` is the same either way. A test keeps the real file loadable.
+
+## Narrative content (Data/Narrative)
+
+`Simulation::loadNarrative(NarrativeSources, error)` takes the text of
+narrative's three files. Each is optional; an empty string means "not supplied".
+The runner's `--narrative Data/Narrative` loads them, and `--narrative-report`
+lists which life events the director can run and why the rest can't yet.
+
+**Text banks** (`legacy_templates.json`, `gossip.json`) change words only. Text
+choices draw from `World::textRng`, a stream separate from `World::rng`, so a
+run with the banks prints the same `State hash` as a run without. `[[slot]]`
+markers are composed first, then `{token}` placeholders are filled. Causes map
+to `causeKeys` by `deathKind` first, then the cause string. A suicide never
+renders a method: records, stones, papers, stories and gossip use the
+`bySuicide` lines. `Simulation::gossipLine(fact, teller)` gives the UI a line
+for any fact.
+
+**Life events** (`life_events.json`) change history, by design. Every week each
+present person rolls `narrative.eventChancePerWeek` (the player rolls
+`playerEventChancePerWeek`); a hit picks one eligible event by weight, matching
+stage (or `alsoStages`), `ageRange`, `pastLife`, cooldown, cast and every
+`when` condition. The player's choice comes from `PlayerAgent::chooseLifeEvent`
+(return -1 to let the sim choose); NPCs choose at random, avoiding risky
+choices by conscientiousness. A chosen `risk` is rolled by the sim and a death
+from it is `DeathKind::Accident`, never suicide. Death-stage events fire inside
+the death and never for a suicide. Every firing goes to `World::onLifeEvent`.
+
+Conditions the director understands (anything else marks the event not live,
+and the report says which condition):
+- `a OP b` with `== != < <= > >=`, where `a` is `self|other|partner|mother|father`
+  + `.age .ageDays .education .uncanny .married .suicide .present .partner
+  .workplace .killedBy .deathKind .household.home .household.wealth
+  .household.members.count .flag.X .traits.X`, or `soul.lives`, `school.open`,
+  `town_hall.open`, `cause`, `culture.X`, `opinion(a->b).affinity|familiarity|romance`;
+  and `b` is a number, a config key (`population.retireAge`), `none`, a word or a string.
+- A bare value (truthy) or `!value`; `a or b`.
+- `cause in [...]`, `cause startsWith "..."`, `other.age within N of self.age`,
+  `today == self.birthday`, `week == last of year`.
+- `season.spring|summer|autumn|winter`: the year in four quarters, spring first.
+- `newborn.alive`, `other in self.grandchildren`, `other == / != self.partner`,
+  `self.household.home in soul.homes`, `building(self.household.home).stage == X`,
+  `fact.Birth with self as parent today`, `fact.Death of other|self.partner within N days`,
+  `fact.Birth in self.household within N days`.
+
+Effects applied: `affinity`, `familiarity`, `romance` (a number, or
+`{value, with, dir}`), `uncanny`, `education`, `wealth`, `culture.*`,
+`buildingCondition` (home only), `fact`, and `record` (Diary or Letter).
+`learn`, `unlock` and `achievementProgress` wait on sim features.
+
+**Achievement grant rules** (`achievements.json`, schema
+`its-history/narrative/achievements@...`) are data: each achievement's `grant`
+list holds `{hook, when[]}` entries, and `when` uses the condition grammar
+above. When the sim reaches a hook it runs every live rule for that hook in file
+order and grants each achievement once per soul, only to the player's soul.
+`self` is always the current incarnation (the dying one at `death`); the yearly
+hook skips the gap between lives. `--narrative-report` lists rules the sim can't
+run yet, and `Simulation::achievementRuleGaps()` gives the same list.
+
+| Hook | When | `other` | Extra values |
+|---|---|---|---|
+| `yearly` | each new year, after the built-in achievements | none | |
+| `death` | the player's death, before the afterlife | none | |
+| `birth` | a child of the player's self is born | the newborn | |
+| `incarnation` | the soul enters its new body | the previous self | `birth.parentMemoryOfPastSelf` |
+| `readRecord` | `PlayerApi::readRecord` succeeds | the record's subject | `record.*` |
+| `visitHeadstone` | `PlayerApi::visitHeadstone` | the stone's subject | `record.*` |
+| `hearStory` | `PlayerApi::tellStory` | the teller | `story.*` |
+| `actOnPastLife` | `PlayerApi::actOnPastLife` (a slip) | the first witness | `act.witnesses` |
+
+Values the rules can read, beyond the life-event grammar (a rule that uses
+`record.`, `story.` or `act.` at a hook that doesn't carry them is reported as
+not live):
+- `soul.life.X` (this life) and `soul.ledger.X` (all lives) for every
+  `LedgerTotals` counter: `bondsPrevented bondsBroken sabotages insults
+  childrenTotal diariesWritten slips pastHeadstonesVisited pastRecordsRead
+  pastStoriesHeard factsTold factsInked peakWealthRank feuds friendships
+  choicesUnlocked`. `peakWealthRank` is 1 for the richest household; a life
+  never ranked has no rank, so a comparison on it doesn't hold. `factsInked`
+  counts past-life facts this life learned for real. `feuds`/`friendships`
+  count the player's self's pairs, each pair once a life.
+  `choicesUnlocked` counts lives whose omens all came to pass.
+- `soul.life.omensMet`, `soul.livingPastFacts` (also `soul.pastFactsAboutLiving`:
+  past-life facts about someone still alive), `soul.rebirthChoiceUnlocked`,
+  `soul.lastBirthChosen`, `soul.homes.lost` (past selves' homes now an empty lot),
+  `soul.loopStreak` (lives in a row entered through a parent loop such as
+  own_father or own_mother), `soul.loopsFired.count` (distinct causal loops this run).
+- `town.population` (people alive now), `building(town_hall).stage == X`,
+  `self.friends.count` (living contacts at `social.friendThreshold` both ways),
+  `self.headstone.ownEpitaph` (a stone carrying the epitaph chosen in life).
+- `record.kind == Diary|Newspaper|...`, `record.author`, `record.subject`,
+  `record.defaced`, `record.mentionsPastSelf` (a fact on it has a past self
+  among its actors), `record.subject.yearsSinceBirth`,
+  `record.subject.birthdayToday` (the same exact-day test as `self.birthday`),
+  `record.subject.birthdayThisSeason` (which birthday, 1st to Nth, falls in the
+  season being played, or 0: a played day is a whole season).
+- `story.subject`, `story.tellerIsSubjectsChild`, `act.witnesses`,
+  `birth.parentMemoryOfPastSelf` (the lowest impression either parent holds of
+  any past self; a rule using it doesn't hold if neither parent remembers one).
+- `<person> in soul.pastSelves` (or `!<person> in ...`) and `<person> in soul.pastSelves.descendants`
+  (descendants of any past self, up to 8 generations), where `<person>` is
+  `self other partner mother father record.author record.subject story.subject`.
+
+## Likeness (faces)
+
+The sim never computes faces and never includes `Libs/Characters`. The game
+layer sets `World::likeness(a, b, features)` to fill the features two people
+visibly share ("eyes", "jaw"), most striking first. `Runner/CharacterLikeness.h`
+is the reference adapter: it registers people in an `ihc::Lineage` lazily,
+parents first, from the sim's ids, `Person::seed` and parent ids, and answers
+with `ihc::sharedFeatures`. The runner's `--likeness` turns it on.
+
+With the hook set:
+- **At birth**, with chance `likeness.birthRemarkChance`, the newborn is compared
+  with grandparents up to `ancestorGenerations` back; the closest match with at
+  least `minSharedFeatures` becomes a `FactKind::Resemblance` fact ("People say
+  Maya has her late great-grandmother Gina's height and hair"), known to both
+  households.
+- **Each year**, someone who knew a past self of the player first-hand
+  (memory strength at least `recognitionMinMemory`) and has met the current self
+  (familiarity at least `recognitionMinFamiliarity`) may see that past face in
+  the player's (at least `recognitionMinFeatures` shared). That writes a
+  Resemblance fact and adds `recognitionUncanny`; each person says it once, and
+  at most one person a year. It is rare by design: an unrelated rebirth rarely
+  shares a face.
+
+With no hook set nothing here draws a random number, so history is unchanged.
+The hook feeds history, so it must be a pure function of the two people, and
+the game must plug in the same library the runner's CI hash uses.
+
 ## Determinism
 
 Same seed + same config + same player inputs (including birth choices) = the same history, bit for bit.
 The runner prints a `State hash` to check it. GCC and Clang produce identical
-hashes. The rules that keep it that way are in `CLAUDE.md`. MSVC has not been
-checked yet; do that when the UE5 module is first built on Windows.
+hashes, and CI checks MSVC against them, with and without narrative's life
+events and the likeness hook. The rules that keep it that way are in `CLAUDE.md`.
 
 ## Unreal Engine 5 integration
 
@@ -232,14 +381,76 @@ editor builds. The original plan:
 3. The time-skip runs `Simulation::resolveAfterlife()` on a worker thread behind
    the death and rebirth sequence.
 
-Saving is not built yet: everything a save needs is in `ih::World` (plus the
-RNG state), so a serializer is a contained follow-up.
+Saving: `std::string Simulation::save() const` and
+`bool Simulation::load(bytes, error)`. Write the bytes wherever the platform
+keeps saves (SaveGame slot, file). See "Save files" below.
+
+## Gameplay levers (SIM-10..13)
+
+The game sets these from its season beats; the sim rolls every outcome.
+
+| API | What it does |
+|---|---|
+| `takeRisk(what, danger)` | A dare, danger 0..1. Death chance = `health.deathChanceAtFullDanger` × danger^`riskDangerExponent` (defaults 0.25 and 3: 0.2 → 0.2%, 0.5 → 3.1%, 1 → 25%). One risk per `health.riskCooldownDays` (91) across both overloads; a death is an accident. The plain `takeRisk(what)` is danger `plainRiskDanger` (0.6, about 5%). |
+| `riskCooldownDaysLeft()` | Days until the next risk is allowed (0 = ready), for the dare card. |
+| `riskDeathChance(danger)` | The exact chance above, for the dare card. |
+| `setLifestyle(score)` | 0..1, 0.5 = ordinary. Illness risk × `lifestyleWorst` (1.8) at 0, ×1 at 0.5, × `lifestyleBest` (0.6) at 1. Persists. |
+| `setEducationEffort(mult)` | Multiplies school learning, clamped to `career.educationEffortMin..Max` (0.25..2). |
+| `setWorkPerformance(p)` | 0..1. Yearly, above `career.promoteAbove` (0.6) and after `yearsPerPromotion` (3) at a level, a `promoteChance` (0.5) roll promotes; below `fireBelow` (0.25) a `fireChance` (0.3) roll fires. NPCs' performance comes from conscientiousness, ambition and education. |
+| `careerLevel()` | 0 without a job, else 1..5. Wage × (1 + `wageStepPerLevel` × (level − 1)). A new workplace starts at 1. |
+| `quitJob()` | Costs an action; no new job for `career.jobBarDays` (one season). Being fired bars the same. The town hires once a year, so in practice the next job comes at the first yearly job market after the bar: a firing (rolled on market day) always waits a year. |
+| `unbornChildren()` | Every pregnancy the current self is mother or father of (mother, father, due day), soonest first. |
+
+The defaults for lifestyle and effort are neutral, so NPCs live exactly as
+before; careers apply to everyone, so NPC wages now rise with promotions.
+Invalid input (NaN) counts as the neutral value: ordinary lifestyle and effort,
+performance judged from traits, a harmless dare.
+
+## Build mode hooks (BLD-05)
+
+Build mode's lot plans (`Libs/Build`'s `ihb::Plan`) live in the sim as opaque
+save text, one per building, so they travel in the run save; the sim never
+reads them and never depends on `Libs/`. `Simulation::buildingPlanText(id)`
+returns it (empty = no plan yet: build mode seeds one with `startingPlan()`),
+and `setBuildingPlanText(id, text)` stores it (unknown ids and text over
+`kMaxBuildingPlanBytes`, 1 MiB, are ignored). A plan outlives a rebuild of its
+lot, so remnants and history stay; build mode sees a new house by
+`Building::generation`. Build mode ages plans through the time-skip itself
+(read, `ageThroughGap`, write back), since the sim can't use `Libs/`. `PlayerApi::spendOnBuilding(amount)` pays from
+the player's household (negative = refund); it refuses, changing nothing, when
+the player isn't alive, has no household, the amount isn't finite, or the
+household can't afford it, or a refund would overflow. NPC building and echo
+facts are still on the Build module's side.
+
+## Save files
+
+
+
+A save is the whole world as binary: every person, household, building,
+record, fact and soul, every opinion and contact list in its exact order, the
+config, and both random streams (`rng`, `textRng`). Doubles are stored as their
+exact bits, so a loaded game continues bit for bit: the tests save mid-run,
+load into a different `Simulation`, run 40 more years on both, and compare the
+two saves byte for byte.
+
+- **Not in the file:** the player agent, the hooks (`onFact`, `onLifeEvent`,
+  `onAchievement`, `likeness`) and the narrative banks. They belong to the
+  running game; `load()` keeps the ones already set. Load the same narrative
+  files and plug in the same likeness hook, or the future will differ. A
+  `PlayerAgent` with its own memory must save that itself.
+- **Config:** comes from the save, so a game keeps the tuning it started with.
+- **Safety:** the reader is bounds-checked, refuses counts the file can't hold,
+  range-checks every entity reference and enum, and checks ids. A bad file
+  returns false with a reason and leaves the current game untouched.
+- **Versions:** the header holds a format version (`save::kVersion` in
+  `Sim/Private/Save.cpp`). Adding a field to the model means adding it to
+  `Save.cpp`'s `io()` for that type and bumping the version; older versions are
+  refused until a migration branch is written for them.
 
 ## Known limits (next steps)
 
 - Pair bonds are opposite-sex only, because bonding currently doubles as the
   reproduction model. Same-sex couples and adoption need a decoupled family model.
-- No save/load serializer yet.
 - No wills, inheritance targeting, Your Own Heir or Haunting loops.
 - Town culture effects are first-pass numbers; the design crew should tune them
   with the runner.

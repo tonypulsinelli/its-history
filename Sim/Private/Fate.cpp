@@ -1,5 +1,6 @@
 // Town fate: slow culture values, achievements and the end of the town.
 #include "Systems.h"
+#include "NarrativeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -89,7 +90,7 @@ void yearlyCulture(World& w) {
   w.thisYear = YearCounters{};
 }
 
-static bool livesInPastHome(const World& w, SoulId sid) {
+bool livesInPastHome(const World& w, SoulId sid) {
   const Soul& s = w.soul(sid);
   if (s.current == kNone) return false;
   const Person& p = w.person(s.current);
@@ -198,6 +199,8 @@ void weeklyOmens(World& w) {
   }
   if (all) {
     s.rebirthChoiceUnlocked = true;
+    s.life.choicesUnlocked++;
+    s.ledger.choicesUnlocked++;
     w.addFact(FactKind::Omen, 0.0, "Every sign of this life has come to pass. Next time, you choose.", {s.current}, s.id);
   }
 }
@@ -236,6 +239,21 @@ void onPlayerLifeEnded(World& w, PersonId deadId) {
     }
     if (!enemies) grant(w, sid, "Ordinary Life");
   }
+}
+
+// Yearly: the player's household's rank by wealth (1 = richest), kept at its best.
+void updateWealthRank(World& w) {
+  if (w.playerSoul == kNone) return;
+  Soul& s = w.soul(w.playerSoul);
+  if (s.current == kNone || !w.person(s.current).alive()) return;
+  const HouseholdId mine = w.person(s.current).household;
+  if (mine == kNone) return;
+  const double wealth = w.households[size_t(mine)].wealth;
+  int rank = 1;
+  for (const Household& h : w.households)
+    if (!h.dissolved && !h.members.empty() && h.id != mine && h.wealth > wealth) ++rank;
+  if (s.life.peakWealthRank == 0 || rank < s.life.peakWealthRank) s.life.peakWealthRank = rank;
+  if (s.ledger.peakWealthRank == 0 || rank < s.ledger.peakWealthRank) s.ledger.peakWealthRank = rank;
 }
 
 void yearlyAchievements(World& w) {

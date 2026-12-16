@@ -5,6 +5,7 @@
 #include "ItsHistory/Random.h"
 
 #include <functional>
+#include <memory>
 #include <map>
 #include <unordered_map>
 #include <vector>
@@ -12,6 +13,8 @@
 namespace ih {
 
 class PlayerAgent;
+namespace save { struct Access; } // Sim/Private/Save.cpp
+struct NarrativeBank; // Sim/Private/NarrativeText.h
 
 struct Courtship {
   Day since = 0;
@@ -69,6 +72,19 @@ struct WorldStats {
 class World;
 IH_API uint64_t hashWorld(const World& w);
 
+// One life event that fired (World::onLifeEvent), for the game to show.
+struct LifeEventReport {
+  std::string eventId;
+  std::string choiceId; // empty if the event had no choices
+  PersonId subject = kNone;
+  PersonId other = kNone;
+  Day day = 0;
+  std::string text;       // the moment, rendered
+  std::string choiceLabel;
+  std::string resultText; // what came of the choice, rendered
+  bool died = false;      // a risky choice went wrong
+};
+
 class IH_API World {
 public:
   SimConfig cfg;
@@ -85,7 +101,7 @@ public:
   double treasury = 0.0;
   BuildingId school = kNone, townHall = kNone, cemetery = kNone;
   bool clinicOpen = true; // refreshed yearly with the other openings
-  Day playerRiskDay = kNone; // last day the player took a risk (once a day)
+  Day playerRiskDay = kNone; // last day the player took a risk (health.riskCooldownDays)
 
   std::map<uint64_t, Courtship> courtships; // ordered: deterministic iteration
   std::map<uint64_t, Day> feuds;            // pairs who became enemies (pair key -> day)
@@ -109,11 +125,25 @@ public:
 
   // Hook for engine/UI: called for every new fact.
   std::function<void(const Fact&)> onFact;
+  // Hook for engine/UI: called for every life event that fires.
+  std::function<void(const LifeEventReport&)> onLifeEvent;
+  // Physical likeness, plugged in by the game layer (the character library's
+  // sharedFeatures over its Lineage); the sim never computes faces itself.
+  // Fill `features` with what a and b visibly share, most striking first, as
+  // lowercase words ("eyes", "jaw"). Unset = nobody looks like anybody, and the
+  // sim draws nothing for it. When set it feeds history, so it must be a pure
+  // function of the two people (their ids, Person::seed, parents).
+  std::function<void(PersonId a, PersonId b, std::vector<std::string>& features)> likeness;
   // Hook for engine/UI: called when the player's soul earns an achievement.
   std::function<void(SoulId, const std::string&)> onAchievement;
 
-  explicit World(const SimConfig& c, uint64_t worldSeed) : cfg(c), rng(worldSeed), seed(worldSeed) {}
+  explicit World(const SimConfig& c, uint64_t worldSeed)
+      : cfg(c), rng(worldSeed), seed(worldSeed), textRng(mix64(worldSeed ^ 0x7E47B4A1C0DE5EEDull)) {}
   uint64_t seed = 0; // the world seed, for derived per-entity seeds
+  // Narrative text banks (Simulation::loadNarrative); null = plain fallback text.
+  std::shared_ptr<const NarrativeBank> narrative;
+  // Picks wording only. Kept apart from `rng` so text never changes history.
+  Rng textRng;
 
   PersonId addPerson(Person p); // assigns the id
   HouseholdId addHousehold(const std::string& familyName, BuildingId home, double wealth);
@@ -169,6 +199,7 @@ private:
   std::unordered_map<uint64_t, Opinion> opinions_;
   std::vector<std::vector<PersonId>> contacts_;
   std::vector<std::unordered_map<FactId, size_t>> knowIndex_;
+  friend struct save::Access;
   friend IH_API uint64_t hashWorld(const World& w); // every declaration must carry IH_API (MSVC C4273)
 };
 

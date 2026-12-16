@@ -2,7 +2,10 @@
 // no dependencies) plus one field list shared by both directions, so adding a
 // tunable means adding one line in visitConfig().
 #include "ItsHistory/Config.h"
+#include "Json.h"
+#include "SaveIO.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <functional>
@@ -13,132 +16,8 @@
 namespace ih {
 namespace {
 
-struct JVal {
-  enum Type { Null, Bool, Num, Str, Arr, Obj } type = Null;
-  bool b = false;
-  double num = 0;
-  std::string str;
-  std::vector<JVal> arr;
-  std::vector<std::pair<std::string, JVal>> obj;
-  const JVal* get(const std::string& k) const {
-    for (const auto& kv : obj)
-      if (kv.first == k) return &kv.second;
-    return nullptr;
-  }
-};
-
-class Parser {
-public:
-  explicit Parser(const std::string& s) : s_(s) {}
-  bool parse(JVal& out, std::string& err) {
-    ws();
-    if (!value(out)) {
-      err = "JSON parse error at offset " + std::to_string(pos_) + ": " + err_;
-      return false;
-    }
-    ws();
-    if (pos_ != s_.size()) {
-      err = "trailing characters at offset " + std::to_string(pos_);
-      return false;
-    }
-    return true;
-  }
-
-private:
-  void ws() {
-    while (pos_ < s_.size()) {
-      const char c = s_[pos_];
-      if (c == ' ' || c == '\n' || c == '\r' || c == '\t') ++pos_;
-      else if (c == '/' && pos_ + 1 < s_.size() && s_[pos_ + 1] == '/') { // allow // comments
-        while (pos_ < s_.size() && s_[pos_] != '\n') ++pos_;
-      } else break;
-    }
-  }
-  bool fail(const char* m) { err_ = m; return false; }
-  bool lit(const char* w) {
-    size_t n = 0;
-    while (w[n]) ++n;
-    if (s_.compare(pos_, n, w) != 0) return false;
-    pos_ += n;
-    return true;
-  }
-  bool str(std::string& out) {
-    if (s_[pos_] != '"') return fail("expected string");
-    ++pos_;
-    while (pos_ < s_.size() && s_[pos_] != '"') {
-      char c = s_[pos_++];
-      if (c == '\\' && pos_ < s_.size()) {
-        const char e = s_[pos_++];
-        switch (e) {
-          case 'n': c = '\n'; break;
-          case 't': c = '\t'; break;
-          case 'u': pos_ += 4; c = '?'; break;
-          default: c = e;
-        }
-      }
-      out += c;
-    }
-    if (pos_ >= s_.size()) return fail("unterminated string");
-    ++pos_;
-    return true;
-  }
-  bool value(JVal& v) {
-    if (pos_ >= s_.size()) return fail("unexpected end");
-    const char c = s_[pos_];
-    if (c == '{') {
-      v.type = JVal::Obj;
-      ++pos_;
-      ws();
-      if (s_[pos_] == '}') { ++pos_; return true; }
-      for (;;) {
-        ws();
-        std::string k;
-        if (!str(k)) return false;
-        ws();
-        if (s_[pos_] != ':') return fail("expected ':'");
-        ++pos_;
-        ws();
-        JVal child;
-        if (!value(child)) return false;
-        v.obj.emplace_back(k, std::move(child));
-        ws();
-        if (s_[pos_] == ',') { ++pos_; continue; }
-        if (s_[pos_] == '}') { ++pos_; return true; }
-        return fail("expected ',' or '}'");
-      }
-    }
-    if (c == '[') {
-      v.type = JVal::Arr;
-      ++pos_;
-      ws();
-      if (s_[pos_] == ']') { ++pos_; return true; }
-      for (;;) {
-        ws();
-        JVal child;
-        if (!value(child)) return false;
-        v.arr.push_back(std::move(child));
-        ws();
-        if (s_[pos_] == ',') { ++pos_; continue; }
-        if (s_[pos_] == ']') { ++pos_; return true; }
-        return fail("expected ',' or ']'");
-      }
-    }
-    if (c == '"') { v.type = JVal::Str; return str(v.str); }
-    if (lit("true")) { v.type = JVal::Bool; v.b = true; return true; }
-    if (lit("false")) { v.type = JVal::Bool; v.b = false; return true; }
-    if (lit("null")) { v.type = JVal::Null; return true; }
-    char* end = nullptr;
-    const double d = std::strtod(s_.c_str() + pos_, &end);
-    if (end == s_.c_str() + pos_) return fail("unexpected character");
-    pos_ = size_t(end - s_.c_str());
-    v.type = JVal::Num;
-    v.num = d;
-    return true;
-  }
-  const std::string& s_;
-  size_t pos_ = 0;
-  std::string err_;
-};
+using json::JVal;
+using json::Parser;
 
 // ---------------------------------------------------------------- reader
 class Reader {
@@ -282,6 +161,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("initialHouseholds", t.initialHouseholds);
     v.f("houses", t.houses);
     v.f("maxHouses", t.maxHouses);
+    v.f("houseAddresses", t.houseAddresses);
+    v.f("newHouseAddresses", t.newHouseAddresses);
     v.f("schoolMinChildren", t.schoolMinChildren);
     v.template arr<WorkplaceDef>("workplaces", t.workplaces, [&](WorkplaceDef& d) {
       v.f("name", d.name);
@@ -383,6 +264,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("maxMemoriesPerPerson", k.maxMemoriesPerPerson);
     v.f("recordLegibleBelowCondition", k.recordLegibleBelowCondition);
     v.f("slipWitnessSuspicion", k.slipWitnessSuspicion);
+    v.f("slipMaxWitnessesCounted", k.slipMaxWitnessesCounted);
+    v.f("deadLetterMaxYears", k.deadLetterMaxYears);
     v.f("scandalOpinionHit", k.scandalOpinionHit);
     v.f("insultOpinionHit", k.insultOpinionHit);
   });
@@ -477,8 +360,47 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("violenceThreshold", h.violenceThreshold);
     v.f("violencePerEnemyPerYear", h.violencePerEnemyPerYear);
     v.f("killingOpinionHit", h.killingOpinionHit);
-    v.f("playerRiskDeathChance", h.playerRiskDeathChance);
+    v.f("plainRiskDanger", h.plainRiskDanger);
+    v.f("riskCooldownDays", h.riskCooldownDays);
+    v.f("deathChanceAtFullDanger", h.deathChanceAtFullDanger);
+    v.f("riskDangerExponent", h.riskDangerExponent);
+    v.f("lifestyleBest", h.lifestyleBest);
+    v.f("lifestyleWorst", h.lifestyleWorst);
     v.f("clinicWorkplace", h.clinicWorkplace);
+  });
+  v.obj("narrative", [&] {
+    auto& n = c.narrative;
+    v.f("eventChancePerWeek", n.eventChancePerWeek);
+    v.f("playerEventChancePerWeek", n.playerEventChancePerWeek);
+    v.f("npcRiskAversion", n.npcRiskAversion);
+  });
+  v.obj("career", [&] {
+    auto& k = c.career;
+    v.f("maxLevel", k.maxLevel);
+    v.f("wageStepPerLevel", k.wageStepPerLevel);
+    v.f("yearsPerPromotion", k.yearsPerPromotion);
+    v.f("promoteAbove", k.promoteAbove);
+    v.f("promoteChance", k.promoteChance);
+    v.f("fireBelow", k.fireBelow);
+    v.f("fireChance", k.fireChance);
+    v.f("jobBarDays", k.jobBarDays);
+    v.f("npcConscientiousness", k.npcConscientiousness);
+    v.f("npcAmbition", k.npcAmbition);
+    v.f("npcEducation", k.npcEducation);
+    v.f("educationEffortMin", k.educationEffortMin);
+    v.f("educationEffortMax", k.educationEffortMax);
+  });
+  v.obj("likeness", [&] {
+    auto& l = c.likeness;
+    v.f("birthRemarkChance", l.birthRemarkChance);
+    v.f("ancestorGenerations", l.ancestorGenerations);
+    v.f("minSharedFeatures", l.minSharedFeatures);
+    v.f("recognitionMinFeatures", l.recognitionMinFeatures);
+    v.f("recognitionChancePerYear", l.recognitionChancePerYear);
+    v.f("recognitionMinMemory", l.recognitionMinMemory);
+    v.f("recognitionMinFamiliarity", l.recognitionMinFamiliarity);
+    v.f("recognitionMinAge", l.recognitionMinAge);
+    v.f("recognitionUncanny", l.recognitionUncanny);
   });
   v.obj("rebirthChoice", [&] {
     auto& r = c.rebirthChoice;
@@ -535,6 +457,112 @@ bool applyConfigJson(const std::string& json, SimConfig& cfg, std::string& error
   }
   cfg = copy;
   return true;
+}
+
+bool applyTownLots(const std::string& text, SimConfig& cfg, std::string& error) {
+  JVal root;
+  Parser parser(text);
+  if (!parser.parse(root, error)) {
+    error = "lots.json: " + error;
+    return false;
+  }
+  const JVal* schema = root.type == JVal::Obj ? root.get("schema") : nullptr;
+  if (!schema || schema->type != JVal::Str || schema->str.compare(0, 22, "its-history/town/lots@") != 0) {
+    error = "lots.json: schema must start with \"its-history/town/lots@\"";
+    return false;
+  }
+  const JVal* lots = root.get("lots");
+  if (!lots || lots->type != JVal::Arr) {
+    error = "lots.json: no lots array";
+    return false;
+  }
+  std::vector<std::string> founding, growth, all; // all: every sim address, to catch repeats
+  auto text_ = [](const JVal& o, const char* key) {
+    const JVal* v = o.get(key);
+    return v && v->type == JVal::Str ? v->str : std::string();
+  };
+  for (const JVal& lot : lots->arr) {
+    const JVal* sim = lot.type == JVal::Obj ? lot.get("sim") : nullptr;
+    if (!sim || sim->type != JVal::Bool) {
+      error = "lots.json: every lot needs \"sim\": true or false";
+      return false;
+    }
+    if (!sim->b) continue; // a parcel the sim doesn't use
+    const std::string address = text_(lot, "address"), kind = text_(lot, "kind"), phase = text_(lot, "simPhase");
+    if (address.find_first_not_of(" \t") == std::string::npos) {
+      error = "lots.json: a sim lot has no address";
+      return false;
+    }
+    if (std::find(all.begin(), all.end(), address) != all.end()) {
+      error = "lots.json: address used twice: " + address;
+      return false;
+    }
+    all.push_back(address);
+    if (kind == "House") {
+      if (phase == "founding") founding.push_back(address);
+      else if (phase == "growth") growth.push_back(address);
+      else {
+        error = "lots.json: house " + address + " has simPhase \"" + phase + "\" (want founding or growth)";
+        return false;
+      }
+    } else if (kind == "Workplace") {
+      bool known = false;
+      for (const auto& wp : cfg.town.workplaces) known = known || wp.name == address;
+      if (!known) {
+        error = "lots.json: workplace " + address + " is not one of the sim's town.workplaces";
+        return false;
+      }
+    } else if (!((kind == "TownHall" && address == "Town Hall") || (kind == "School" && address == "Schoolhouse") ||
+                 (kind == "Cemetery" && address == "Cemetery"))) {
+      error = "lots.json: sim lot " + address + " (" + kind + ") is not a building the sim has";
+      return false;
+    }
+  }
+  if (founding.empty()) {
+    error = "lots.json: no founding houses";
+    return false;
+  }
+  if (int(founding.size()) < cfg.town.initialHouseholds) {
+    error = "lots.json: " + std::to_string(founding.size()) + " founding houses for " +
+            std::to_string(cfg.town.initialHouseholds) + " founding households";
+    return false;
+  }
+  cfg.town.houses = int(founding.size());
+  cfg.town.maxHouses = int(founding.size() + growth.size());
+  cfg.town.houseAddresses = std::move(founding);
+  cfg.town.newHouseAddresses = std::move(growth);
+  return true;
+}
+
+// ---------------------------------------------------------------- save files
+// Binary and exact: a loaded game must run on bit-identical numbers.
+namespace {
+template <class A> class BinConfig {
+public:
+  explicit BinConfig(A& a) : a_(a) {}
+  void f(const char*, double& v) { a_.f64(v); }
+  void f(const char*, int& v) { int32_t x = int32_t(v); a_.i32(x); v = int(x); }
+  void f(const char*, bool& v) { a_.b(v); }
+  void f(const char*, std::string& v) { a_.str(v); }
+  void f(const char*, std::vector<std::string>& v) { save::strings(a_, v); }
+  void obj(const char*, const std::function<void()>& body) { body(); }
+  template <class T> void arr(const char*, std::vector<T>& v, const std::function<void(T&)>& body) {
+    save::vec(a_, v, 1, [&](A&, T& item) { body(item); });
+  }
+
+private:
+  A& a_;
+};
+} // namespace
+
+void save::config(save::Out& a, SimConfig& c) {
+  BinConfig<save::Out> v(a);
+  visitConfig(v, c);
+}
+
+void save::config(save::In& a, SimConfig& c) {
+  BinConfig<save::In> v(a);
+  visitConfig(v, c);
 }
 
 std::string configToJson(const SimConfig& cfg) {

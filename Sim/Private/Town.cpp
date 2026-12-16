@@ -1,5 +1,6 @@
 // The town: households, housing, jobs, school, buildings and migration.
 #include "Systems.h"
+#include "NarrativeText.h"
 
 #include <algorithm>
 #include <cmath>
@@ -91,8 +92,10 @@ void moveHousehold(World& w, HouseholdId hhId, BuildingId house) {
   if (names.empty() && !hh.members.empty()) names = w.nameOf(hh.members[0]);
   const FactId f = w.addFact(FactKind::MovedIn, 0.3, names + " moved into " + b.name, hh.members);
   w.witness(f);
-  w.addRecord(RecordKind::Deed, hh.members.empty() ? kNone : hh.members[0], kNone, w.townHall,
-              "Deed: " + b.name + " to " + names + ", " + w.yearLabel() + ".", {f});
+  const PersonId head = hh.members.empty() ? kNone : hh.members[0];
+  std::string record;
+  if (!narrDeed(w, house, head, record)) record = "Deed: " + b.name + " to " + names + ", " + w.yearLabel() + ".";
+  w.addRecord(RecordKind::Deed, head, kNone, w.townHall, record, {f});
 }
 
 void rehomeOrphans(World& w, HouseholdId hhId) {
@@ -180,7 +183,60 @@ void emigrate(World& w, PersonId pid) {
 static double wageOf(const World& w, const Person& p) {
   const Building& b = w.building(p.workplace);
   const double mul = b.workplaceDef >= 0 ? w.cfg.town.workplaces[size_t(b.workplaceDef)].wageMultiplier : 1.0;
-  return w.cfg.economy.baseWagePerWeek * mul * (0.6 + p.education);
+  const double career = 1.0 + w.cfg.career.wageStepPerLevel * double(std::max(1, careerLevelOf(w, p)) - 1);
+  return w.cfg.economy.baseWagePerWeek * mul * (0.6 + p.education) * career;
+}
+
+int careerLevelOf(const World&, const Person& p) {
+  if (p.workplace == kNone) return 0;
+  // A new workplace (hired, or moved jobs) starts at level 1.
+  return p.careerWorkplace == p.workplace ? std::max(1, std::min(p.careerLevel, 99)) : 1;
+}
+
+double performanceOf(const World& w, const Person& p) {
+  if (p.workPerformance >= 0.0) return clamp01(p.workPerformance);
+  const auto& k = w.cfg.career;
+  return clamp01(k.npcConscientiousness * p.traits.conscientiousness + k.npcAmbition * p.traits.ambition +
+                 k.npcEducation * p.education);
+}
+
+// Yearly: promotions and firings. The sim rolls both (COL-08); the player only
+// sets how hard they work (PlayerApi::setWorkPerformance).
+void yearlyCareers(World& w) {
+  const auto& k = w.cfg.career;
+  for (PersonId id : w.living) {
+    Person& p = w.person(id);
+    if (p.workplace == kNone) continue;
+    if (p.careerWorkplace != p.workplace) {
+      p.careerWorkplace = p.workplace;
+      p.careerLevel = 1;
+      p.careerSince = w.today;
+      continue; // judged after a full year
+    }
+    const double perf = performanceOf(w, p);
+    if (perf < k.fireBelow) {
+      if (w.rng.chance(k.fireChance)) {
+        const BuildingId was = p.workplace;
+        p.workplace = kNone;
+        p.careerLevel = 0;
+        p.careerWorkplace = kNone;
+        p.jobBarredUntil = w.today + k.jobBarDays;
+        const FactId f = w.addFact(FactKind::Town, 0.3, w.nameOf(id) + " was let go from " + w.building(was).name, {id});
+        w.witness(f);
+      }
+      continue;
+    }
+    if (perf >= k.promoteAbove && p.careerLevel < k.maxLevel &&
+        w.today - p.careerSince >= k.yearsPerPromotion * kDaysPerYear && w.rng.chance(k.promoteChance)) {
+      p.careerLevel++;
+      p.careerSince = w.today;
+      if (p.careerLevel >= 3) {
+        const FactId f = w.addFact(FactKind::Town, 0.2 + 0.05 * p.careerLevel,
+                                   w.nameOf(id) + " was promoted at " + w.building(p.workplace).name, {id});
+        w.witness(f);
+      }
+    }
+  }
 }
 
 void weeklyEconomy(World& w) {
@@ -191,7 +247,7 @@ void weeklyEconomy(World& w) {
     Person& p = w.person(id);
     const double age = p.ageYears(w.today);
     if (schoolOpen && age >= pc.schoolStartAge && age < pc.schoolEndAge)
-      p.education = clamp01(p.education + ec.schoolEducationPerWeek * (0.5 + p.traits.intelligence));
+      p.education = clamp01(p.education + ec.schoolEducationPerWeek * (0.5 + p.traits.intelligence) * p.educationEffort);
     if (p.workplace != kNone && p.household != kNone) {
       const double wage = wageOf(w, p);
       w.household(p.household).wealth += wage * (1.0 - ec.taxRate);
@@ -310,7 +366,9 @@ static void jobMarket(World& w) {
   for (PersonId id : w.living) {
     const Person& p = w.person(id);
     const double age = p.ageYears(w.today);
-    if (p.workplace == kNone && age >= pc.adultAge && age < pc.retireAge) seekers.push_back(id);
+    if (p.workplace == kNone && age >= pc.adultAge && age < pc.retireAge &&
+        (p.jobBarredUntil == kNone || w.today >= p.jobBarredUntil))
+      seekers.push_back(id);
   }
   std::stable_sort(seekers.begin(), seekers.end(), [&](PersonId a, PersonId b) {
     const Person& x = w.person(a);
@@ -332,6 +390,10 @@ static void jobMarket(World& w) {
     }
     if (best != kNone) {
       p.workplace = best;
+      // A hiring starts a career there afresh, even at a place worked before.
+      p.careerWorkplace = best;
+      p.careerLevel = 1;
+      p.careerSince = w.today;
       used[size_t(best)]++;
     }
   }
@@ -359,7 +421,17 @@ static BuildingId buildOrRebuildHouse(World& w) {
   Building b;
   b.id = BuildingId(w.buildings.size());
   b.kind = BuildingKind::House;
-  b.name = std::to_string(2 + 2 * houses) + " New Road";
+  // The town plan's next growth lot, in order; past its end, more of New Road.
+  const int grown = houses - w.cfg.town.houses;
+  const auto& plan = w.cfg.town.newHouseAddresses;
+  if (grown >= 0 && size_t(grown) < plan.size()) b.name = plan[size_t(grown)];
+  else
+    for (int n = houses;; ++n) { // more of New Road, never a name already standing or planned
+      b.name = std::to_string(2 + 2 * n) + " New Road";
+      bool taken = std::find(plan.begin(), plan.end(), b.name) != plan.end();
+      for (const auto& other : w.buildings) taken = taken || other.name == b.name;
+      if (!taken) break;
+    }
   b.condition = 95;
   b.builtOn = w.today;
   w.buildings.push_back(b);
@@ -509,6 +581,7 @@ static void emigration(World& w) {
 
 void yearlyTown(World& w) {
   openAndClose(w);
+  yearlyCareers(w);
   jobMarket(w);
   housing(w);
   immigration(w);

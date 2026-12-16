@@ -7,6 +7,9 @@
 #include "IHSettings.h"
 #include "IHSimSubsystem.h"
 #include "IHAtmosphere.h"
+#include "IHTownLayout.h"
+#include "Engine/LevelStreamingDynamic.h"
+#include "Misc/PackageName.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -16,6 +19,9 @@
 #include "EngineUtils.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
+
+
+const AIHTownDirector* AIHTownDirector::HooksOwner = nullptr;
 
 namespace
 {
@@ -89,7 +95,16 @@ void AIHTownDirector::BeginPlay()
 	BuildingKit = S->BuildingKit.IsNull() ? nullptr : S->BuildingKit.LoadSynchronous();
 	CharacterKit = S->CharacterKit.IsNull() ? nullptr : S->CharacterKit.LoadSynchronous();
 	Rows.SetNum(1);
+	const bool bTerrain = StreamTerrain();
 	BuildGround();
+	if (bTerrain)
+	{
+		// The Landscape is the floor now (Z 0 = Wren Street); the flat placeholder meadow would z-fight with it.
+		if (UActorComponent* Meadow = FindComponentByTag<UStaticMeshComponent>(TEXT("Meadow")))
+		{
+			Meadow->DestroyComponent();
+		}
+	}
 	if (Sim)
 	{
 		Sim->OnStepped.AddDynamic(this, &AIHTownDirector::HandleStepped);
@@ -99,10 +114,35 @@ void AIHTownDirector::BeginPlay()
 		Sim->OnFocusChanged.AddDynamic(this, &AIHTownDirector::HandleFocusChanged);
 		if (Sim->HasRun()) HandleStepped();
 	}
+	// Let planners (NPC life) ask where places are.
+	TWeakObjectPtr<AIHTownDirector> Weak(this);
+	HooksOwner = this;
+	FIHWhereaboutsHooks::DoorOf = [Weak](int32 BuildingId, FVector& Out)
+	{
+		const AIHTownDirector* D = Weak.Get();
+		if (!D || !D->Buildings.Contains(BuildingId)) return false;
+		Out = D->DoorOf(BuildingId);
+		return true;
+	};
+	FIHWhereaboutsHooks::LotOf = [Weak](int32 BuildingId, FTransform& Out)
+	{
+		const AIHTownDirector* D = Weak.Get();
+		const FTransform* T = D ? D->Lots.Find(BuildingId) : nullptr;
+		if (!T) return false;
+		Out = *T;
+		return true;
+	};
 }
 
 void AIHTownDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
+	// Another director (level travel, a second PIE world) may have installed its own hooks since.
+	if (HooksOwner == this)
+	{
+		FIHWhereaboutsHooks::DoorOf = nullptr;
+		FIHWhereaboutsHooks::LotOf = nullptr;
+		HooksOwner = nullptr;
+	}
 	if (Sim)
 	{
 		Sim->OnStepped.RemoveAll(this);
@@ -115,6 +155,20 @@ void AIHTownDirector::EndPlay(const EEndPlayReason::Type Reason)
 }
 
 // --- ground and streets ---------------------------------------------------
+
+bool AIHTownDirector::StreamTerrain()
+{
+	static const TCHAR* TerrainLevel = TEXT("/Game/ItsHistory/Town/Levels/L_Town_Terrain");
+	if (!FPackageName::DoesPackageExist(TerrainLevel)) return false;
+	bool bOk = false;
+	ULevelStreamingDynamic* Streamed = ULevelStreamingDynamic::LoadLevelInstance(GetWorld(), TerrainLevel, FVector::ZeroVector, FRotator::ZeroRotator, bOk);
+	if (!bOk || !Streamed) return false;
+	Streamed->SetShouldBeVisible(true);
+	// Shots and the first frame need the ground under the town at once.
+	GetWorld()->FlushLevelStreaming(EFlushLevelStreamingType::Full);
+	UE_LOG(LogItsHistory, Display, TEXT("IH_TERRAIN streamed %s"), TerrainLevel);
+	return true;
+}
 
 void AIHTownDirector::BuildGround()
 {
@@ -138,11 +192,21 @@ void AIHTownDirector::BuildGround()
 
 	const float SpanY = RowSpacing * (MaxRows + 2);
 	// Meadow under everything: the walkable floor.
-	Add(TEXT("Ground"), CubeMesh, FVector(0, SpanY * 0.5f - RowSpacing, -50.f), FVector(800.f, SpanY / 100.f + 200.f, 1.f), Hex(0x7E9F62), true);
+	Add(TEXT("Ground"), CubeMesh, FVector(0, SpanY * 0.5f - RowSpacing, -50.f), FVector(800.f, SpanY / 100.f + 200.f, 1.f), Hex(0x7E9F62), true)->ComponentTags.Add(TEXT("Meadow"));
 
 	const FLinearColor Asphalt = Hex(0x4B4A4F);
 	const FLinearColor Kerb = Hex(0xD8D1C2);
 	const FLinearColor Paint = Hex(0xF2E8C8);
+
+	// The Town studio's street graph (Data/Town/roads.json) replaces the slice's rows.
+	const UGameInstance* GI = GetGameInstance();
+	const UIHTownLayout* Layout = GI ? GI->GetSubsystem<UIHTownLayout>() : nullptr;
+	if (Layout && Layout->GetRoadEdges().Num() > 0)
+	{
+		BuildLayoutRoads(*Layout, Add, Asphalt, Kerb, Paint);
+		return;
+	}
+
 	for (int32 Row = 0; Row < MaxRows; ++Row)
 	{
 		const float Y = RoadY(Row);
@@ -205,9 +269,146 @@ void AIHTownDirector::BuildGround()
 	}
 }
 
-FTransform AIHTownDirector::LotTransform(int32 BuildingId, EIHBuildingKind Kind, const FVector2D& Footprint)
+template <typename FAddFn>
+void AIHTownDirector::BuildLayoutRoads(const UIHTownLayout& Layout, FAddFn& Add, const FLinearColor& Asphalt, const FLinearColor& Kerb, const FLinearColor& Paint)
+{
+	UInstancedStaticMeshComponent* Dashes = NewObject<UInstancedStaticMeshComponent>(this, TEXT("LayoutDashes"));
+	Dashes->SetupAttachment(Root);
+	Dashes->SetStaticMesh(CubeMesh);
+	Dashes->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Dashes->SetCastShadow(false);
+	Dashes->RegisterComponent();
+	if (BaseMaterial) Dashes->CreateAndSetMaterialInstanceDynamicFromMaterial(0, BaseMaterial)->SetVectorParameterValue(ColorParam, Paint);
+
+	int32 Segments = 0;
+	for (const FIHRoadEdge& E : Layout.GetRoadEdges())
+	{
+		const float Width = E.Width > 0.f ? E.Width : RoadHalf * 2.f;
+		const float Walk = E.Sidewalk > 0.f ? E.Sidewalk : Sidewalk;
+		float Along = 0.f; // distance along the edge, so lamps keep their spacing across bends
+		for (int32 i = 0; i + 1 < E.Shape.Num(); ++i)
+		{
+			const FVector A = E.Shape[i];
+			const FVector B = E.Shape[i + 1];
+			const FVector D = B - A;
+			const float Len = D.Size2D();
+			if (Len < 1.f) continue;
+			const FRotator Rot(FMath::RadiansToDegrees(FMath::Atan2(D.Z, Len)), FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0.f);
+			const FVector Dir2(D.X / Len, D.Y / Len, 0.f);
+			const FVector Side(-Dir2.Y, Dir2.X, 0.f);
+			const FVector Mid = (A + B) * 0.5f;
+			const FString Tag = FString::Printf(TEXT("%d_%d"), E.Id, i);
+			auto Strip = [&](const TCHAR* Kind, const FVector& Loc, float W, float ZUp, float Thick, const FLinearColor& C)
+			{
+				UStaticMeshComponent* M = Add(*FString::Printf(TEXT("%s%s"), Kind, *Tag), CubeMesh, Loc + FVector(0, 0, ZUp), FVector((D.Size() + W * 0.25f) / 100.f, W / 100.f, Thick), C, false);
+				M->SetRelativeRotation(Rot);
+				return M;
+			};
+			if (E.bPedestrianOnly)
+			{
+				Strip(TEXT("Path"), Mid, Width, 2.f, 0.04f, Kerb);
+			}
+			else
+			{
+				Strip(TEXT("Road"), Mid, Width, 1.f, 0.02f, Asphalt);
+				Strip(TEXT("WalkL"), Mid + Side * (Width + Walk) * 0.5f, Walk, 3.f, 0.06f, Kerb);
+				Strip(TEXT("WalkR"), Mid - Side * (Width + Walk) * 0.5f, Walk, 3.f, 0.06f, Kerb);
+				for (float t = 300.f; t < Len; t += 600.f)
+				{
+					const FVector P = A + D * (t / Len);
+					Dashes->AddInstance(FTransform(Rot, P + FVector(0, 0, 4.f), FVector(2.6f, 0.14f, 0.02f)));
+				}
+			}
+			// Lamps and street trees, alternating along both pavements.
+			const float Edge = Width * 0.5f + 40.f;
+			for (float t = FMath::Fmod(1700.f - FMath::Fmod(Along, 1700.f), 1700.f); t < Len; t += 1700.f)
+			{
+				const int32 k = FMath::RoundToInt((Along + t) / 1700.f);
+				const FVector P = A + D * (t / Len);
+				for (int32 S = 0; S < 2; ++S)
+				{
+					const FVector At = P + Side * (S == 0 ? Edge : -Edge);
+					const FString N = FString::Printf(TEXT("%s_%d_%d"), *Tag, k, S);
+					if ((k + S) % 2 == 0)
+					{
+						Add(*(TEXT("Pole") + N), CylinderMesh, At + FVector(0, 0, 220.f), FVector(0.12f, 0.12f, 4.4f), Hex(0x2D3436), false);
+						UStaticMeshComponent* Globe = Add(*(TEXT("Globe") + N), SphereMesh, At + FVector(0, 0, 450.f), FVector(0.4f), Hex(0xFFF1C9), false);
+						Globe->SetCastShadow(false);
+						LampGlobes.Add(Globe);
+						// Real lights only near Wren Street: hundreds of movable lights across the valley cost too much.
+						if (FVector2D(At).Size() <= NeighbourhoodRadius * 1.5f)
+						{
+							UPointLightComponent* L = NewObject<UPointLightComponent>(this, *(TEXT("Lamp") + N));
+							L->SetupAttachment(Root);
+							L->SetRelativeLocation(At + FVector(0, 0, 430.f));
+							L->SetMobility(EComponentMobility::Movable);
+							L->SetIntensityUnits(ELightUnits::Candelas);
+							L->SetIntensity(0.f);
+							L->SetAttenuationRadius(1400.f);
+							L->SetLightColor(FLinearColor(1.f, 0.78f, 0.5f));
+							L->SetCastShadows(false);
+							L->RegisterComponent();
+							Lamps.Add(L);
+						}
+					}
+					else if (!E.bPedestrianOnly)
+					{
+						Add(*(TEXT("TreeT") + N), CylinderMesh, At + FVector(0, 0, 110.f), FVector(0.22f, 0.22f, 2.2f), Hex(0x6A4B35), false);
+						Add(*(TEXT("TreeC") + N), SphereMesh, At + FVector(0, 0, 320.f), FVector(2.4f, 2.4f, 2.6f), Hex(0x6E9A4F), false);
+					}
+				}
+			}
+			Along += Len;
+			++Segments;
+		}
+	}
+	UE_LOG(LogItsHistory, Display, TEXT("IH_ROADS %d edges, %d segments, %d lamps lit"), Layout.GetRoadEdges().Num(), Segments, Lamps.Num());
+}
+
+bool AIHTownDirector::GetOverviewView(FVector& OutFocus, float& OutPitch, float& OutDistance) const
+{
+	// Town's levels.json gives each district a camera; frame Wren Street's district.
+	const UGameInstance* GI = GetGameInstance();
+	const UIHTownLayout* Layout = GI ? GI->GetSubsystem<UIHTownLayout>() : nullptr;
+	if (Layout)
+	{
+		FName Home;
+		for (const FIHTownLot& L : Layout->GetLots()) { if (L.bWrenStreet) { Home = L.District; break; } }
+		for (const FIHTownDistrict& D : Layout->GetDistricts())
+		{
+			if (D.Id != Home || D.CameraHeight <= 0.f || D.CameraPitch >= -5.f) continue;
+			OutFocus = D.CameraAnchor;
+			OutPitch = D.CameraPitch;
+			// Town's heights assume a wide lens; ours is 40 degrees, so pull back to show the same ground.
+			OutDistance = OverviewLensScale * D.CameraHeight / FMath::Sin(FMath::DegreesToRadians(-D.CameraPitch));
+			return true;
+		}
+	}
+	OutFocus = TownCentre;
+	OutPitch = -36.f;
+	OutDistance = TownExtent * 1.15f;
+	return false;
+}
+
+FTransform AIHTownDirector::LotTransform(int32 BuildingId, const FString& Address, EIHBuildingKind Kind, const FVector2D& Footprint)
 {
 	if (const FTransform* Found = Lots.Find(BuildingId)) return *Found;
+
+	// The Town studio's plan (Data/Town/lots.json) places every address it knows;
+	// anything it doesn't know falls back to the slice's rows below.
+	if (const UGameInstance* GI = GetGameInstance())
+	{
+		if (const UIHTownLayout* Layout = GI->GetSubsystem<UIHTownLayout>())
+		{
+			FTransform Planned;
+			FVector2D PlannedFootprint;
+			if (!Address.IsEmpty() && Layout->FindLot(Address, Planned, PlannedFootprint))
+			{
+				Lots.Add(BuildingId, Planned);
+				return Planned;
+			}
+		}
+	}
 
 	// Civic buildings take the north side of the first row (Wren Street);
 	// homes fill both sides, row by row. Assigned in id order, once.
@@ -269,7 +470,7 @@ AIHBuildingActor* AIHTownDirector::SpawnBuilding(const FIHBuildingView& View)
 		Footprint = Probe->GetFootprint();
 		Probe->Kind = Saved;
 	}
-	const FTransform T = LotTransform(View.Id, View.Kind, Footprint);
+	const FTransform T = LotTransform(View.Id, View.Name, View.Kind, Footprint);
 	AIHBuildingActor* B = GetWorld()->SpawnActorDeferred<AIHBuildingActor>(Class, T, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!B) return nullptr;
 	B->Kind = View.Kind;
@@ -277,11 +478,19 @@ AIHBuildingActor* AIHTownDirector::SpawnBuilding(const FIHBuildingView& View)
 	B->FinishSpawning(T);
 	Buildings.Add(View.Id, B);
 
-	// Frame the town.
-	FBox Box(ForceInit);
-	for (const TPair<int32, FTransform>& Lot : Lots) Box += Lot.Value.GetLocation();
+	// Frame the town. With Town's whole-valley lot plan the buildings spread over ~100 km^2, which
+	// reads as empty grass from above, so the overview frames the neighbourhood around Wren Street
+	// (its centre line is the origin) and falls back to every lot when none are near it.
+	FBox Near(ForceInit), All(ForceInit);
+	for (const TPair<int32, FTransform>& Lot : Lots)
+	{
+		const FVector L = Lot.Value.GetLocation();
+		All += L;
+		if (FVector2D(L).Size() <= NeighbourhoodRadius) Near += L;
+	}
+	const FBox& Box = Near.IsValid ? Near : All;
 	TownCentre = Box.GetCenter();
-	TownExtent = FMath::Max(4000.f, Box.GetExtent().Size2D());
+	TownExtent = FMath::Clamp(float(Box.GetExtent().Size2D()), 4000.f, NeighbourhoodRadius);
 	return B;
 }
 
@@ -567,6 +776,8 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 
 	struct FWant { int32 Id; FVector From; FVector To; bool bIndoorGoal; int32 Priority; };
 	TArray<FWant> Wants;
+	Whereabouts.Reset();
+	WalkSpeedMul.Reset();
 	const int32 Hall = Sim->GetTownHall();
 	const int32 Cemetery = Sim->GetCemetery();
 	TArray<int32> Places;
@@ -581,6 +792,30 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 		if (Id == Me) continue;
 		FIHPersonView P;
 		if (!Sim->GetPerson(Id, P) || P.Stage == EIHLifeStage::Infant) continue;
+
+		// NPC life's planner, when its module is loaded; the simple agenda below otherwise.
+		FIHWhereabouts WA;
+		if (FIHWhereaboutsHooks::Provider && FIHWhereaboutsHooks::Provider(P, Date, Hour, WA))
+		{
+			Whereabouts.Add(Id, WA);
+			const bool bEngagedNow = EngagedUntil.FindRef(Id) > Now;
+			if (!WA.bOutdoors && !bEngagedNow) continue;
+			const int32 HomeId = P.Home >= 0 ? P.Home : Hall;
+			const uint32 WSeed = Hash2(uint32(Id), uint32(Date.DayIndex) + 91u);
+			FWant W{ Id, FVector::ZeroVector, FVector::ZeroVector, false, 0 };
+			if (WA.bOutdoors)
+			{
+				W.bIndoorGoal = WA.bTravelling && WA.bEntersPlace && WA.Place >= 0 && WA.Place < FIHWhereabouts::LandmarkIdBase;
+				W.To = W.bIndoorGoal ? DoorOf(WA.Place) : PlaceSpot(WA.Place, HomeId, WA, WSeed);
+				const FVector FromSpot = WA.bTravelling ? PlaceSpot(WA.FromPlace, HomeId, FIHWhereabouts(), WSeed + 3u) : W.To;
+				W.From = FMath::Lerp(FromSpot, W.To, FMath::Clamp(WA.TravelAlpha, 0.f, 1.f));
+			}
+			W.Priority = WA.Priority + (Focus.Kind == EIHFocusKind::Person && Focus.Id == Id ? 100 : 0) + (bEngagedNow ? 50 : 0) +
+				(P.bRemembersPastSelf || P.bDescendantOfPastSelf ? 20 : 0) + (P.Familiarity > 0.2f ? 10 : 0) + (P.Home == Sim->GetPlayerLife().Home ? 10 : 0);
+			WalkSpeedMul.Add(Id, FMath::Clamp(WA.WalkSpeedMul, 0.2f, 3.f));
+			Wants.Add(W);
+			continue;
+		}
 
 		FAgenda& A = Agendas.FindOrAdd(Id);
 		if (A.Day != Date.DayIndex)
@@ -651,8 +886,10 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 			People.Add(W.Id, C);
 			C->MoveAlong(Route(W.From, W.To), W.bIndoorGoal ? 70.f : 40.f);
 		}
-		C->SetPace(Pace);
-		if (bEngaged) continue;
+		C->SetPace(Pace * WalkSpeedMul.FindRef(W.Id, 1.f));
+		if (bEngaged) continue; // a reaction owns the activity until it lapses
+		if (const FIHWhereabouts* WA = Whereabouts.Find(W.Id)) C->SetActivity(WA->AnimId, WA->FaceAnimId);
+		else C->SetActivity(NAME_None, NAME_None);
 		const FVector Goal = C->GetMoveGoal();
 		if (!W.To.IsZero() && FVector::Dist2D(Goal, W.To) > 200.f)
 		{
@@ -668,7 +905,8 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 	{
 		if (!Keep.Contains(P.Key)) Gone.Add(P.Key);
 	}
-	for (int32 Id : Gone) DespawnPerson(Id);
+	for (int32 Id : Gone) { DespawnPerson(Id); ReactedTo.Remove(Id); EngagedUntil.Remove(Id); }
+	UpdateReactions();
 
 	// Refresh looks occasionally (ageing, echo rings).
 	for (TPair<int32, TObjectPtr<AIHCharacter>>& P : People)
@@ -677,6 +915,54 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 		if (P.Value && Sim->GetPerson(P.Key, V)) P.Value->ApplyPersonView(V);
 	}
 	(void)DeltaSeconds;
+}
+
+FVector AIHTownDirector::PlaceSpot(int32 Place, int32 Home, const FIHWhereabouts& W, uint32 Seed) const
+{
+	FVector Spot;
+	if (Place >= FIHWhereabouts::LandmarkIdBase) Spot = W.LandmarkLocation;
+	else if (Place == INDEX_NONE) Spot = StreetPointNear(DoorOf(Home), 500.f, Seed);
+	else Spot = W.GatheringSize > 0 ? DoorOf(Place) : StreetPointNear(DoorOf(Place), 350.f, Seed);
+	if (W.GatheringSize > 0)
+	{
+		// A ring around the spot, one slot each, wider for bigger groups.
+		const float Angle = 2.f * PI * float(W.GatheringSlot) / float(FMath::Max(W.GatheringSize, 1));
+		const float Radius = 120.f + 25.f * FMath::Min(W.GatheringSize, 24);
+		Spot += FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.f);
+	}
+	return Spot;
+}
+
+void AIHTownDirector::UpdateReactions()
+{
+	if (!FIHWhereaboutsHooks::ReactionProvider || !PlayerCharacter || !Sim) return;
+	const FVector Me = PlayerCharacter->GetActorLocation();
+	const float R = FIHWhereaboutsHooks::ReactionRadiusCm;
+	for (TPair<int32, TObjectPtr<AIHCharacter>>& P : People)
+	{
+		AIHCharacter* C = P.Value;
+		if (!C || C->IsIndoors()) continue;
+		const float Dist = FVector::Dist2D(C->GetActorLocation(), Me);
+		if (Dist > R * 1.5f) { ReactedTo.Remove(P.Key); continue; }
+		if (Dist > R || ReactedTo.Contains(P.Key)) continue;
+		ReactedTo.Add(P.Key);
+		FIHReaction Re;
+		if (!FIHWhereaboutsHooks::ReactionProvider(C->GetPersonView(), Dist, Re)) continue;
+		C->ReactToPlayer(Re, Me);
+		// Hold their walk for the reaction (engaged people aren't re-routed).
+		const float Hold = FMath::Max(Re.LookSeconds, (Re.bApproach || Re.KeepAwayCm > Dist) ? 4.f : 0.f);
+		if (Hold > 0.f) EngagedUntil.Add(P.Key, FMath::Max(EngagedUntil.FindRef(P.Key), GetWorld()->GetTimeSeconds() + Hold));
+		if (Re.bApproach)
+		{
+			const FVector Dir = (C->GetActorLocation() - Me).GetSafeNormal2D();
+			C->MoveAlong({ Me + Dir * 160.f }, 40.f);
+		}
+		else if (Re.KeepAwayCm > Dist)
+		{
+			const FVector Dir = (C->GetActorLocation() - Me).GetSafeNormal2D();
+			C->MoveAlong({ Me + Dir * Re.KeepAwayCm }, 40.f);
+		}
+	}
 }
 
 void AIHTownDirector::UpdateLamps()

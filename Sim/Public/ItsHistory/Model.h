@@ -75,6 +75,29 @@ struct Person {
   std::vector<KnownFact> knowledge;   // in learning order
   std::vector<Memory> memories;
   double uncanny = 0.0;               // others' sense this one "knows things"
+  // Life-event director (Data/Narrative/life_events.json): flags its choices set,
+  // and when each event last fired for this person (for cooldowns).
+  std::vector<std::string> flags;
+  std::map<std::string, Day> lifeEventsFired;
+  // People who have said this person has a past self's face (once each).
+  std::vector<PersonId> recognizedBy;
+  // An inscription the character chose and paid for (life events); it goes on the stone.
+  std::string epitaph;
+  // The partner who died most recently (Person::partner is cleared at a death).
+  PersonId latePartner = kNone;
+  // Gameplay levers (SIM-11, SIM-12). Defaults are neutral, so NPCs live as before.
+  double lifestyle = 0.5;         // 0 unhealthy .. 1 healthy: illness risk multiplier
+  double educationEffort = 1.0;   // school learning rate multiplier
+  double workPerformance = -1.0;  // 0..1 set by the player; < 0 = judged from traits
+  BuildingId careerWorkplace = kNone; // where careerLevel was earned
+  int careerLevel = 0;            // 1..career.maxLevel while employed there
+  Day careerSince = kNone;        // day of the last promotion (or hiring)
+  Day jobBarredUntil = kNone;     // quit or fired: no new job before this day
+  bool hasFlag(const std::string& f) const {
+    for (const auto& x : flags)
+      if (x == f) return true;
+    return false;
+  }
 
   bool alive() const { return deathDay == kNone && !emigrated; }
   bool present() const { return alive(); }
@@ -110,6 +133,10 @@ struct Building {
   Day builtOn = 0;
   int generation = 0;         // bumps when an empty lot is rebuilt
   std::vector<PersonId> pastOwners; // people who lived here, in order
+  // Build mode's lot plan (Libs/Build ihb::Plan save text). Opaque to the sim and
+  // kept in the save, also across a rebuild (remnants and history stay; build
+  // mode tells a new house by `generation`).
+  std::string planText;
   BuildingStage stage(double ruinBelow, double lotBelow) const;
 };
 
@@ -170,6 +197,13 @@ struct LedgerTotals {
   int pastHeadstonesVisited = 0;
   int pastRecordsRead = 0;
   int pastStoriesHeard = 0;
+  // Achievement counters (narrative's group B).
+  int factsTold = 0;          // tellFact successes
+  int factsInked = 0;         // past-life (pencil) facts this life learned for real
+  int feuds = 0;              // the player's self became sworn enemies with someone
+  int friendships = 0;        // the player's self became friends with someone
+  int choicesUnlocked = 0;    // lives whose omens all came to pass (rebirth choice earned)
+  int peakWealthRank = 0;     // best yearly rank of the household by wealth (1 = richest; 0 = never ranked)
 };
 
 struct OmenState {
@@ -200,6 +234,9 @@ struct Soul {
   RecordId almanac = kNone;         // where this life's omens are written
   bool rebirthChoiceUnlocked = false; // earned this life, used at the next rebirth
   bool lastBirthChosen = false;     // the current life was picked by the player
+  int loopStreak = 0;               // consecutive lives entered through own_father/own_mother
+  std::vector<std::string> loopsFired; // distinct causal loops fired this run (sorted)
+  std::vector<uint64_t> lifeFriendPairs, lifeFeudPairs; // pairs already counted this life (sorted)
   bool hasAchievement(const std::string& name) const;
 };
 

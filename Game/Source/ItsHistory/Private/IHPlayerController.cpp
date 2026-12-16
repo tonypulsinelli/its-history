@@ -5,6 +5,7 @@
 #include "IHCameraPawn.h"
 #include "IHCharacter.h"
 #include "IHDebugHUD.h"
+#include "IHGameplaySubsystem.h"
 #include "IHSimSubsystem.h"
 #include "IHTownDirector.h"
 
@@ -93,6 +94,8 @@ void AIHPlayerController::SetupInputComponent()
 	Button(TEXT("IA_Speed2"), EKeys::Two, &AIHPlayerController::OnSpeed2);
 	Button(TEXT("IA_Speed3"), EKeys::Three, &AIHPlayerController::OnSpeed3);
 	Button(TEXT("IA_Speed4"), EKeys::Four, &AIHPlayerController::OnSpeed4);
+	Button(TEXT("IA_Director"), EKeys::Zero, &AIHPlayerController::OnDirector);
+	Button(TEXT("IA_Autopilot"), EKeys::P, &AIHPlayerController::OnAutopilot);
 	Button(TEXT("IA_Follow"), EKeys::F, &AIHPlayerController::OnFollow);
 	Button(TEXT("IA_Overview"), EKeys::O, &AIHPlayerController::OnOverview);
 	Button(TEXT("IA_Notebook"), EKeys::N, &AIHPlayerController::OnNotebook);
@@ -206,10 +209,43 @@ void AIHPlayerController::ChooseVerb(const FIHVerbOption& Verb)
 }
 
 void AIHPlayerController::OnPause(const FInputActionValue&) { if (UIHSimSubsystem* S = UIHSimSubsystem::Get(this)) S->TogglePause(); }
-void AIHPlayerController::OnSpeed1(const FInputActionValue&) { if (UIHSimSubsystem* S = UIHSimSubsystem::Get(this)) S->SetSpeed(EIHSpeed::Normal); }
-void AIHPlayerController::OnSpeed2(const FInputActionValue&) { if (UIHSimSubsystem* S = UIHSimSubsystem::Get(this)) S->SetSpeed(EIHSpeed::Fast); }
-void AIHPlayerController::OnSpeed3(const FInputActionValue&) { if (UIHSimSubsystem* S = UIHSimSubsystem::Get(this)) S->SetSpeed(EIHSpeed::Faster); }
-void AIHPlayerController::OnSpeed4(const FInputActionValue&) { if (UIHSimSubsystem* S = UIHSimSubsystem::Get(this)) S->SetSpeed(EIHSpeed::Ultra); }
+void AIHPlayerController::OnSpeed1(const FInputActionValue&) { SetPlayerSpeed(EIHSpeed::Normal); }
+void AIHPlayerController::OnSpeed2(const FInputActionValue&) { SetPlayerSpeed(EIHSpeed::Fast); }
+void AIHPlayerController::OnSpeed3(const FInputActionValue&) { SetPlayerSpeed(EIHSpeed::Faster); }
+void AIHPlayerController::OnSpeed4(const FInputActionValue&) { SetPlayerSpeed(EIHSpeed::Ultra); }
+void AIHPlayerController::OnDirector(const FInputActionValue&) { ReturnToDirector(); }
+static UIHGameplaySubsystem* GameplayOf(const APlayerController* PC)
+{
+	const UGameInstance* GI = PC ? PC->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UIHGameplaySubsystem>() : nullptr;
+}
+
+void AIHPlayerController::OnAutopilot(const FInputActionValue&)
+{
+	if (UIHGameplaySubsystem* G = GameplayOf(this)) G->SetAutopilot(!G->IsAutopilot());
+}
+
+void AIHPlayerController::SetPlayerSpeed(EIHSpeed Speed)
+{
+	if (UIHGameplaySubsystem* G = GameplayOf(this)) { G->SetPlayerSpeed(Speed); return; }
+	if (UIHSimSubsystem* S = UIHSimSubsystem::Get(this)) S->SetSpeed(Speed);
+}
+
+void AIHPlayerController::ReturnToDirector()
+{
+	if (UIHGameplaySubsystem* G = GameplayOf(this)) G->ReturnToDirector();
+}
+
+bool AIHPlayerController::QueueActivity(FName Id)
+{
+	UIHGameplaySubsystem* G = GameplayOf(this);
+	return G && G->QueueActivity(Id);
+}
+
+void AIHPlayerController::SetAutopilot(bool bOn)
+{
+	if (UIHGameplaySubsystem* G = GameplayOf(this)) G->SetAutopilot(bOn);
+}
 void AIHPlayerController::OnFollow(const FInputActionValue&) { FollowPlayer(); }
 void AIHPlayerController::OnOverview(const FInputActionValue&) { ShowOverview(); }
 
@@ -244,7 +280,9 @@ void AIHPlayerController::ShowOverview()
 {
 	AIHCameraPawn* Cam = GetCameraPawn();
 	AIHTownDirector* Director = AIHTownDirector::Get(this);
-	if (Cam && Director) Cam->SetView(Director->GetTownCentre(), -28.f, -48.f, Director->GetTownExtent() * 1.5f, false);
+	FVector Focus; float Pitch, Dist;
+	if (Cam && Director && Director->GetOverviewView(Focus, Pitch, Dist)) Cam->SetView(Focus, -28.f, Pitch, Dist, false);
+	else if (Cam && Director) Cam->SetView(Director->GetTownCentre(), -28.f, -48.f, Director->GetTownExtent() * 1.5f, false);
 }
 
 void AIHPlayerController::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)

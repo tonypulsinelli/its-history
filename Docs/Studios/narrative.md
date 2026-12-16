@@ -14,13 +14,14 @@ to write for it.
 |---|---|---|
 | `town.json` | Marrow Falls: founding, 8 streets, 5 districts, 18 landmarks (each with its sim building name), 12 founding families, 7 legends seeded on day 0 | canon |
 | `rare_events.json` | 36 rare events and their Signs (dream line, echoes, clear line), plus how they line up with the sim's Almanac omens | NAR-03 draft |
-| `life_events.json` | 91 authored moments from infancy to death (one for every sim cause of death), 3 choices each | |
+| `life_events.json` | 109 authored moments from infancy to death (one for every sim cause of death), 3 choices each | |
 | `interactions.json` | 22 social verbs with lines per relationship band, effects, memory written, NPC free will | |
 | `knowledge_gating.json` | What a new life can say and how; deflections, instincts, slips, uncanny tiers, the archivist, deja vu | |
 | `legacy_templates.json` | Clerk records, the Courier (headlines, obituaries), diaries, letters, dead letters, 81 epitaphs, defacements, house traces | |
 | `gossip.json` | Gossip per fact kind, the story-fading ladder (hops 0 to 4+) warped by how the teller felt | |
 | `achievements.json` | 55 achievements, 35 of them multi-life, with public-safe text | |
 | `causal_loops.json` | 10 deterministic loops, each with 4+ hints planted in town and its reveal card | |
+| `beats.json` | 127 school and work beat cards (at least 9 per band) (a deck per workplace, school split child/teen), 16 milestone scenes (one waiting on Gameplay), 5 chapter cards, 7 dare place names, for Gameplay | NAR-07 |
 | `ui_strings.json` | UI-only copy for the slice: title and credit, death card, time-skip, rebirth line, loop titles, run end | |
 | `sim/marrow-falls.config.json` | A sim config override the runner loads today: the Almanac's omen lines in the game's voice | |
 
@@ -118,20 +119,104 @@ or `needs_sim` with the precise need.
 | 3 | **Player verbs** for the 14 interactions marked `needs_sim` (talk, joke, argue, comfort, spread_rumor, introduce, apologize, reminisce, propose, break_up, ask_out, invite_home, threaten, forgive). `break_up` can wrap the internal `breakBond`. | The full social verb set |
 | 4 | **Places and presence**: `PlayerApi::visit(landmarkId)`, and the landmarks that aren't sim buildings (the Falls, St. Agnes, the Rivoli, the Undertow, Quarry Lake, the water tower, the mall, the Iron Bridge). | Most rare events and location-bound life events |
 | 5 | **Seasons and a seeded weather stream** (freezes, storms, floods), and town calendar events (Founders' Day, the Pike Derby, graduation). | Weather and festival events |
-| 6 | **Wills and epitaphs**: `writeWill`, `writeEpitaph` (elder), inheritance targeting. Already on the board as SIM-07. | Your Own Heir, self-chosen epitaphs |
+| 6 | **Wills and epitaphs**: `writeWill(clauses)`, `writeEpitaph` (elder), inheritance targeting, and a `Will` RecordKind read aloud at death. The text is ready: `legacy_templates.json` `templates.Will` (9 clause ids; `first_child_born_in_house` is the Your Own Heir clause, matching `simRule.requires.will`). On the board as SIM-07. | Your Own Heir, self-chosen epitaphs |
 | 7 | **Haunting**: weight rebirth into a sworn enemy's household (SIM-07); the Next of Kin loop also needs a `requiredCause` prefix match ("Killed by "). | Haunting, Next of Kin loop |
 | 8 | **Death kinds**: done on sim-core. `causeKeys` now selects by `Person::deathKind`, then by cause string. Your Own Mother stays a death in childbirth (`requiredDeathKind: "childbirth"`); widening it to any death on the birth day is a question with Tony. | Your Own Mother (implemented) |
 | 9 | **Founding family leans**: apply `town.json` `foundingFamilies[].lean` as small trait nudges when a founding household takes that surname. | Family character across generations |
 | 10 | **Streets as data**: the six street names are hard-coded in `Life.cpp`; Wren Street (the art boards' street) isn't one of them. | Wren Street houses |
-| 11 | **Achievement grants** for the 32 achievements marked `partial` (the data the check needs already exists). | Over half the achievement list |
+| 11 | **Achievement grants**: done (#48 runs the `grant` rules in `achievements.json`). | 38 rules live |
+
+## Conditions the life-event director should add (ranked)
+
+From `its_history_runner --narrative Data/Narrative --narrative-report` on
+SIM-09: 46 of 91 life events run; these are what the other 45 wait on, most
+wanted first.
+
+| Rank | Condition | Events | Cost guess |
+|---|---|---|---|
+| 1 | **Past-self checks**: `other.memoryOf(soul.previous)` (impression, existence), a past incarnation's headstone or records (`Record::subject in soul.incarnations`), `soul.previous.headstone.legible`, walking past a building in `soul.homes`, "other was partner of soul.previous", living descendants | 11 | Medium. This is the game's core fantasy: the town remembering you |
+| 2 | **Places**: `landmark(<id>).exists / .open / .stage` for the landmarks that aren't sim buildings (St. Agnes, the Falls, the mall, the Rivoli, the Quarry, the Iron Bridge, the Undertow, the Main Street payphone) | 10 | Medium: a small landmark table with state |
+| 3 | **Workplaces by landmark id**: `workplace(<landmark>).open`, `!workplace(self.workplace).open`, `self.workplace == <landmark>` (map through `town.json` `simName`) | 5 | Cheap: `Building::open` exists |
+| 4 | **Casts**: "a grandchild", "the killer" (`Person::killedBy`) | 2 | Cheap |
+| 5 | **Set predicates**: `any(...)` / `count(...)` over household, children or classmates, `knows(fact)`, recent facts by kind about self | 5 | Medium |
+| 6 | **Town calendar and weddings**: Founders' Day, the Pike Derby, a wedding scheduled, attending someone's wedding | 4 | Medium |
+| 7 | **Household state**: a pet, parents away, a family moved in next door | 3 | Cheap to medium |
+| 8 | **Streets**: `self.household.home on <street>` | 2 | Cheap once streets are data |
+| 9 | **Weather and places in peril**: a seeded storm; someone drowning at the Quarry | 2 | Medium |
+| 10 | **Risk provenance**: "this death followed a player-chosen risk" | 1 | Cheap |
+
+Content-side notes for SIM-09: `adult_baby_born` (`fact.Birth with self as parent today`) never fired for the player in 12 test lives,
+because a same-day condition rarely meets the weekly roll; it needs a parent-scoped window ("a child of
+self born within N days"). A household window would wrongly catch a parent's new baby. `elder_widowed` needs the late partner cast after `Person::partner`
+is cleared; `adult_courier_year_review` needs `self.workplace == newspaper`. Both are sim-side.
+
+## Pacing and achievement reachability (QA-05, QA-06)
+
+**Pacing.** Measured with `its_history_runner --verbose --narrative Data/Narrative` over
+90 lives (seeds 1 to 15, policies family and mixed, 3 lives each), counting the
+player's life-event moments. Before this pass, with the director live, the median
+longest quiet stretch was 18.5 years, almost all of it between ages 40 and 80.
+18 new events for the middle and late years (fence lines, old friends drifting,
+anniversaries, jury duty, the Co-op bench, a long winter alone) use only
+conditions the director already parses. Three events that came back every two or three years
+have longer cooldowns, and ten of the new adult events carry on into old age. After: **a median of 61 moments a life, and a median longest
+quiet stretch of 6 years** (about 1.3 real hours at Standard). The knob for overall
+density is Sim's `narrative.playerEventChancePerWeek`; per-event `cooldownYears`
+keep any one moment from repeating.
+
+**Achievements.** QA found 42 of 55 never earned. Grouped by what unblocks them, cheapest first:
+
+| Group | Achievements | What the sim needs |
+|---|---|---|
+| A. Grant hooks only: the data already exists | It Went Red, Nobody Dates Here Anymore, Lock Your Doors, Nobody Locks Anything, Allegedly, Dear Me, Somebody Had Opinions, Front Page, Keeping It in the Family, Condemned, How Did You Know That?, Hearsay, Still Here, Long Table, Wrecking Ball, Everybody's Cousin, Paying Attention, Picky, Superstitious, Forgot by Breakfast, Wrong Door, Family Tradition, Full Circle, *Happy Birthday, Me*, In Your Own Words (once the chosen epitaph reaches the stone) | One rule table: "grant X when condition C holds at hook H" (hooks: yearly, death, incarnation, birth, readRecord, visitHeadstone, actOnPastLife, hearStory), conditions in the director's grammar. Then Narrative owns the rules in `achievements.json` instead of Sim hand-writing 25 checks |
+| B. Per-life counters | Kettle Black (50 told facts), Due Diligence (20 facts inked from pencil), Poker Face (no slips while holding 10+ facts about the living), Easy Come (peak wealth rank) | Four counters on `Soul::life`; then group A's rule table grants them |
+| C. Past-life enemies on the Soul | Some Things Never Change, Water Under the Bridge, Setting the Record Straight | Keep past incarnations' sworn-enemy ids (and the teller of a wrong story) on the Soul |
+| D. Wills and loops (SIM-07 and the causal rule system) | Your Own Heir, Haunting, Family Resemblance, The Same Name, Return to Sender, Came Up Laughing | Wills; enemy-household and killer-descendant birth weighting; a naming hook; `gapFrom` and `fixedGapYears` rules; place of death |
+| E. New systems | Boom Town (player businesses), *Cupid, Unlicensed* (an introduce verb), Nana Bell Knew (birth attendants) | Later milestones; fine to stay unearned for the slice |
+| F. Rare by design | Your Own Grandchild | Implemented; needs a player who dies on a grandchild's birth day. QA's policies never try it |
+
+Recommendation: group A plus B as one Sim card. That alone makes 29 more achievements earnable.
+
+Sim agreed the rule format (2026-12-16). The 29 rules for groups A and B are written as `grant`
+arrays in `achievements.json`; `SCHEMA.md` ("Achievement grant rules") lists every value they
+read, so Sim can expose them. Narrative owns the rules from here: tune a threshold in the data,
+not in C++.
+
+Narrative's own calls while writing them: Easy Come means one of the five richest households
+(`peakWealthRank <= 5`) rather than the top tenth, so it doesn't get harder as the town grows;
+Nobody Dates Here Anymore and Lock Your Doors count either kind of deed to five, not their sum,
+because rules can't add. Sim doesn't need `slipsWhileKnowing`: Poker Face reads `soul.life.slips`
+and `soul.livingPastFacts` at death.
+
+After Sim's engine (#48): Full Circle needs three distinct loops, not five, because only three
+loops run by default; raise it to five when wills, Haunting and Marrow's Bet land. Happy
+Birthday, Me counts a visit in the played day (one season) that holds the hundredth birthday,
+because an exact-day test would almost never line up; it needs `record.subject.birthdayThisSeason == 100`
+(which birthday falls this season, 0 if none).
+
+## Beat cards (NAR-07)
+
+A beat is the one small choice the player makes each played day at school or work. Write it as
+a situation in a sentence or two, then 2 or 3 choices that are all defensible: the "right"
+answer should never be obvious from the performance number. Performance stays within
+-0.06..0.08 (the stance carries the season); a moodlet makes the choice felt. Results are one
+line, and the funny ones should land on the last word. `pastLife` cards are the uncanny ones:
+the player knows something they shouldn't, and the card never says why. Check every card against
+the ladder title at each level it can be dealt: a Dishwasher can't book the band, and a Foreman
+is never told to fetch the foreman. Gate with `minLevel`/`maxLevel`.
+
+Gameplay never repeats a card within 8 played days, so every band (school child, school teen,
+each job level 1-5) needs at least 9 first-life cards; the validator enforces it. A job deck
+still meets up to 160 work days in a life, so keep growing decks toward about 20 per band.
 
 ## Decided
+
+- **"Came Up Laughing" (Marrow's Bet) stays** (Tony, decision card, 2026-12-16): dying at the Falls on a witnessed dare fixes the gap at 26 years. A dare is risk, never suicide; going over alone on purpose is not a dare.
 
 - **Signs are all or nothing** (Tony, 2026-12-16): meet every Sign in the Almanac to choose your next birth; fewer gives a random birth.
 
 ## Decisions waiting on Tony or Apoth
 
-- **"Came Up Laughing" (Marrow's Bet loop).** Dying at the Falls on a witnessed dare fixes the gap at 26 years. It rewards a deliberate fatal stunt, which sits close to the rule that suicide never pays off. Recommendation: keep it, because the sim already treats a dare as risk rather than suicide, but Tony or Apoth should say yes.
 
 - **A bar as a workplace.** The sim swapped its Tavern for a Diner (Lucky's).
   The Undertow is still in town as a landmark; whether bartending is a job is
