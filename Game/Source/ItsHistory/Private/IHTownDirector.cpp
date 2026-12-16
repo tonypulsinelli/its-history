@@ -230,7 +230,7 @@ void AIHTownDirector::BuildGround()
 	const UIHTownLayout* Layout = GI ? GI->GetSubsystem<UIHTownLayout>() : nullptr;
 	if (Layout && Layout->GetRoadEdges().Num() > 0)
 	{
-		BuildLayoutRoads(*Layout, Add, Asphalt, Kerb, Paint);
+		BuildLayoutRoads(*Layout, Add, AddTree, Asphalt, Kerb, Paint);
 		return;
 	}
 
@@ -295,8 +295,8 @@ void AIHTownDirector::BuildGround()
 	}
 }
 
-template <typename FAddFn>
-void AIHTownDirector::BuildLayoutRoads(const UIHTownLayout& Layout, FAddFn& Add, const FLinearColor& Asphalt, const FLinearColor& Kerb, const FLinearColor& Paint)
+template <typename FAddFn, typename FTreeFn>
+void AIHTownDirector::BuildLayoutRoads(const UIHTownLayout& Layout, FAddFn& Add, FTreeFn& AddTree, const FLinearColor& Asphalt, const FLinearColor& Kerb, const FLinearColor& Paint)
 {
 	UInstancedStaticMeshComponent* Dashes = NewObject<UInstancedStaticMeshComponent>(this, TEXT("LayoutDashes"));
 	Dashes->SetupAttachment(Root);
