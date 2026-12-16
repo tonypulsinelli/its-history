@@ -292,6 +292,7 @@ public:
     world_->eventFeed = on;
     if (!on) {
       world_->events.clear();
+      world_->lastGap = GapSummary{};
       world_->gapStart.clear();
     }
   }

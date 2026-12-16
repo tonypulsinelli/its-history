@@ -281,7 +281,7 @@ void weeklyEconomy(World& w) {
   }
 }
 
-static void emitStage(World& w, const Building& b, BuildingStage before, BuildingStage after) {
+void emitStage(World& w, const Building& b, BuildingStage before, BuildingStage after) {
   if (!w.eventFeed || before == after) return;
   SimEvent e;
   e.kind = SimEventKind::BuildingStage;
@@ -483,6 +483,14 @@ static void housing(World& w) {
   for (auto& h : w.households) {
     if (h.dissolved || h.home == kNone) continue;
     if (!habitable(w, w.building(h.home))) {
+      if (w.eventFeed) {
+        SimEvent e;
+        e.kind = SimEventKind::Moved;
+        e.household = h.id;
+        e.subject = h.members.empty() ? kNone : h.members[0];
+        e.fromBuilding = h.home; // building stays kNone: homeless until a house is found
+        w.emit(std::move(e));
+      }
       w.building(h.home).occupant = kNone;
       h.home = kNone;
     }

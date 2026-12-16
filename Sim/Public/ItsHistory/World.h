@@ -148,7 +148,7 @@ struct GapSummary {
     HouseholdId occupantBefore = kNone, occupantAfter = kNone;
   };
   std::vector<BuildingChange> buildings; // every building; new ones have stageBefore = EmptyLot
-  std::vector<PersonId> births;          // born in the gap (excluding rebornAs), in id order
+  std::vector<PersonId> births;          // born from the death day on (excluding rebornAs), in id order
   std::vector<PersonId> deaths;          // died in the gap (excluding previous), in id order
   std::vector<FactId> moves;             // MovedIn/MovedOut facts of the gap, in order
   std::vector<FactId> remembered;        // what the soul carries over (Soul::pastLifeFacts)

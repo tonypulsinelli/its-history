@@ -1078,7 +1078,12 @@ void applyEffects(World& w, PersonId self, PersonId other, const JVal* effects, 
       // Only the subject's own home is a sim building the director can name for now.
       if (location == "home" && w.person(self).household != kNone) {
         const BuildingId b = w.household(w.person(self).household).home;
-        if (b != kNone) w.building(b).condition = std::min(100.0, std::max(0.0, w.building(b).condition + v.num));
+        if (b != kNone) {
+          Building& bd = w.building(b);
+          const BuildingStage before = stageOf(w, bd);
+          bd.condition = std::min(100.0, std::max(0.0, bd.condition + v.num));
+          emitStage(w, bd, before, stageOf(w, bd));
+        }
       }
     } else if (k == "fact" && v.type == JVal::Obj) {
       const JVal* kind = v.get("factKind");

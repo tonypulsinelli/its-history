@@ -166,7 +166,7 @@ void World::endGap(PersonId rebornAs, const std::string& causalRule) {
     g.buildings.push_back(c);
   }
   for (const auto& p : people) {
-    if (p.id != rebornAs && p.birthDay > g.deathDay && p.birthDay <= today) g.births.push_back(p.id);
+    if (p.id != rebornAs && p.birthDay >= g.deathDay && p.birthDay <= today) g.births.push_back(p.id);
     if (p.id != g.previous && p.deathDay != kNone && p.deathDay >= g.deathDay && p.deathDay <= today)
       g.deaths.push_back(p.id);
   }

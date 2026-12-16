@@ -2219,6 +2219,31 @@ TEST_CASE(the_gap_summary_tells_what_the_time_skip_changed) {
   CHECK(deathAt >= 0 && rebirthAt > deathAt);
 }
 
+TEST_CASE(the_feed_on_or_off_keeps_the_hash_across_death_and_rebirth) {
+  Fixture off(7), on(7);
+  on.sim.enableEventFeed(true);
+  int moved = 0, stages = 0, deaths = 0, rebirths = 0;
+  for (int life = 0; life < 2; ++life) {
+    for (Fixture* f : {&off, &on}) {
+      f->sim.stepYears(3);
+      if (f->sim.state() != RunState::Alive) continue;
+      f->sim.player().die("Fell", false);
+      f->sim.resolveAfterlife();
+    }
+    CHECK(off.sim.stateHash() == on.sim.stateHash());
+    for (const auto& e : on.sim.takeEvents()) {
+      moved += e.kind == SimEventKind::Moved;
+      stages += e.kind == SimEventKind::BuildingStage;
+      deaths += e.kind == SimEventKind::Death;
+      rebirths += e.kind == SimEventKind::Rebirth;
+      if (e.kind == SimEventKind::BuildingStage) CHECK(e.stageBefore != e.stageAfter && e.building != kNone);
+      if (e.kind == SimEventKind::Moved) CHECK(e.building != e.fromBuilding);
+    }
+  }
+  CHECK(moved > 0 && stages > 0 && deaths > 0);
+  CHECK(rebirths >= 1);
+}
+
 TEST_CASE(a_load_keeps_the_feed_switch_and_empties_the_list) {
   Fixture f(5);
   f.sim.enableEventFeed(true);

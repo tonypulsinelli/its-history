@@ -559,7 +559,9 @@ building states are lost: `beforeKnown` is false and before = after. "After"
 means at the moment of rebirth. The rest of that week's upkeep comes later, as
 `BuildingStage` events.
 
-A load keeps the feed switch on or off, and empties the list.
+A load keeps the feed switch on or off, and empties the list. The list grows
+until drained: after `resolveAfterlife()` one `takeEvents()` returns the whole
+time-skip (years of events), in order.
 
 ## Save files
 
