@@ -642,7 +642,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.winter"] },
       "weight": 1.0,
-      "cooldownYears": 2,
+      "cooldownYears": 4,
       "location": "st_agnes",
       "text": "Church Lane is iced into a perfect sled run. A funeral is coming up it, slowly, in the opposite direction.",
       "choices": [
@@ -1600,8 +1600,8 @@
         "when": ["self.partner != none", "self.age <= romance.fertileMaxAge", "partner.age <= romance.fertileMaxAge"],
         "cast": { "other": "partner" }
       },
-      "weight": 2.0,
-      "cooldownYears": 2,
+      "weight": 1.0,
+      "cooldownYears": 6,
       "location": "home",
       "text": "{first} and {other_first} sit up late at the kitchen table and talk about trying for a baby.",
       "choices": [
@@ -1911,8 +1911,8 @@
         "when": ["self.partner != none", "opinion(self->other).romance >= romance.courtingThreshold", "other != self.partner"],
         "cast": { "other": "someone who is not your partner, with mutual romance" }
       },
-      "weight": 1.0,
-      "cooldownYears": 3,
+      "weight": 0.5,
+      "cooldownYears": 8,
       "location": "falls_mall",
       "text": "Outside the Riverbend Mall after the late show, {first} and {other_first} leave in the same car. By ten the next morning, the street's group chat has ruled on it.",
       "choices": [
@@ -2499,6 +2499,454 @@
       "alsoStages": ["Child", "Adolescent"]
     },
     {
+      "id": "adult_midlife_purchase",
+      "stage": "Adult",
+      "ageRange": [42, 56],
+      "status": "proposal",
+      "trigger": { "when": ["self.household.wealth >= 150"] },
+      "weight": 2.0,
+      "cooldownYears": 99,
+      "location": "any",
+      "text": "{first} has been looking at the same ad in the Courier for three weeks. Nobody in the house is allowed to mention it.",
+      "choices": [
+        {
+          "id": "adult_midlife_purchase_bike",
+          "label": "Buy the motorcycle",
+          "effects": { "wealth": -120 },
+          "resultText": "It is loud, red and slightly too much for you. The whole of Oak Avenue hears you learn the clutch."
+        },
+        {
+          "id": "adult_midlife_purchase_class",
+          "label": "Sign up for a night class at the school instead",
+          "effects": { "education": 0.05, "wealth": -15 },
+          "resultText": "Tuesday nights, a plastic chair, a teacher half your age. You are the only one who does the reading."
+        },
+        {
+          "id": "adult_midlife_purchase_nothing",
+          "label": "Fold the paper and do nothing",
+          "effects": {},
+          "resultText": "The ad runs for two more weeks, then a Garrow buys the thing. You see it go past the house and feel fine. Mostly."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands. Motorcycle risk left out on purpose: QA-07 already flags death on demand."
+    },
+    {
+      "id": "adult_fence_line",
+      "stage": "Adult",
+      "ageRange": [28, 80],
+      "status": "proposal",
+      "trigger": { "when": ["self.household.home != none", "opinion(self->other).affinity < 0.1"], "cast": { "other": "a neighbor" } },
+      "weight": 2.0,
+      "cooldownYears": 12,
+      "location": "home",
+      "text": "{other_first} has put a surveyor's flag eighteen inches onto your side of the yard. It is bright orange. It is a statement.",
+      "choices": [
+        {
+          "id": "adult_fence_line_split",
+          "label": "Offer to split the cost of a proper fence",
+          "effects": { "affinity": { "value": 0.06, "dir": "both" }, "wealth": -20 },
+          "resultText": "You share a fence and, against all odds, a beer over it."
+        },
+        {
+          "id": "adult_fence_line_thorne",
+          "label": "Call a Thorne",
+          "effects": { "affinity": { "value": -0.12, "dir": "both" }, "wealth": -30 },
+          "resultText": "The letter has three pages and the word 'heretofore'. {other_first} hasn't waved since."
+        },
+        {
+          "id": "adult_fence_line_move",
+          "label": "Move the flag back at night",
+          "effects": { "affinity": { "value": -0.05, "dir": "both" } },
+          "resultText": "The flag moves back. You move it again. This goes on for a season and becomes a kind of friendship nobody admits to."
+        }
+      ],
+      "simStatus": "implemented",
+      "fact": { "factKind": "Town", "significance": 0.2, "text": "{name} and {other} argued over a fence line" },
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_coworker_send_off",
+      "stage": "Adult",
+      "ageRange": [30, 64],
+      "status": "proposal",
+      "trigger": { "when": ["self.workplace != none"], "cast": { "other": "a coworker" } },
+      "weight": 2.0,
+      "cooldownYears": 12,
+      "location": "any",
+      "text": "{other_first} is leaving {job} after a long time. Someone has bought a sheet cake that says GOOD LUCK in a font that suggests otherwise.",
+      "choices": [
+        {
+          "id": "adult_coworker_send_off_speech",
+          "label": "Give the speech",
+          "effects": { "affinity": { "value": 0.08 }, "familiarity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "You tell the one about the forklift. People laugh. {other_first} cries a little, and blames the frosting."
+        },
+        {
+          "id": "adult_coworker_send_off_card",
+          "label": "Sign the card and slip out early",
+          "effects": { "affinity": { "value": 0.02 } },
+          "resultText": "You write 'Don't be a stranger.' Everyone wrote that. It's a stranger card now."
+        },
+        {
+          "id": "adult_coworker_send_off_job",
+          "label": "Ask who's getting the job",
+          "effects": { "affinity": { "value": -0.04 } },
+          "resultText": "Two people hear you. By Friday the whole place has heard you."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_old_friend_drift",
+      "stage": "Adult",
+      "ageRange": [33, 80],
+      "status": "proposal",
+      "trigger": { "when": ["opinion(self->other).familiarity < 0.5"], "cast": { "other": "a friend" } },
+      "weight": 2.5,
+      "cooldownYears": 12,
+      "location": "any",
+      "text": "{first} realises it's been a year since talking to {other_first} properly. Maybe two. The kind of math you stop doing.",
+      "choices": [
+        {
+          "id": "adult_old_friend_drift_call",
+          "label": "Call tonight",
+          "effects": { "familiarity": { "value": 0.08, "dir": "both" }, "affinity": { "value": 0.04, "dir": "both" } },
+          "resultText": "It's awkward for ninety seconds and then it isn't. You hang up after an hour with a sore ear."
+        },
+        {
+          "id": "adult_old_friend_drift_letter",
+          "label": "Write a letter",
+          "effects": {
+            "familiarity": { "value": 0.04, "dir": "both" },
+            "record": {
+              "recordKind": "Letter",
+              "template": "Dear {other_first}, I keep meaning to call. I think about the summer we painted the shed. Write back. {first}"
+            }
+          },
+          "resultText": "You mail it before you can reread it. Somebody will find it in a shoebox one day."
+        },
+        {
+          "id": "adult_old_friend_drift_drift",
+          "label": "Let it drift",
+          "effects": { "familiarity": { "value": -0.05, "dir": "both" } },
+          "resultText": "Some friendships just become people you nod at in the Big Dipper. This is one now."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_main_street_dark",
+      "stage": "Adult",
+      "ageRange": [25, 90],
+      "status": "proposal",
+      "trigger": { "when": ["culture.prosperity <= 0.4"] },
+      "weight": 2.0,
+      "cooldownYears": 12,
+      "location": "town_hall",
+      "text": "Another window on Main Street has brown paper over it. The sign underneath still says GRAND OPENING.",
+      "choices": [
+        {
+          "id": "adult_main_street_dark_local",
+          "label": "Shop local, even when it costs more",
+          "effects": { "wealth": -10, "culture.prosperity": 0.002 },
+          "resultText": "The man at the hardware store knows your name now. He says it like it's helping."
+        },
+        {
+          "id": "adult_main_street_dark_drive",
+          "label": "Drive to the outlet mall two towns over",
+          "effects": { "wealth": 5 },
+          "resultText": "Everything is cheaper and nobody knows you. On the drive home you pass the paper windows again."
+        },
+        {
+          "id": "adult_main_street_dark_meeting",
+          "label": "Go to the council meeting about it",
+          "effects": { "culture.trust": 0.001, "familiarity": { "value": 0.02, "with": "everyone_present" } },
+          "resultText": "Forty people, one microphone, and a Whitlock who says 'synergy'. Nothing is decided. Everyone feels better."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_neighborhood_watch",
+      "stage": "Adult",
+      "ageRange": [25, 90],
+      "status": "proposal",
+      "trigger": { "when": ["culture.fear >= 0.35", "culture.fear < 0.65"] },
+      "weight": 2.0,
+      "cooldownYears": 12,
+      "location": "home",
+      "text": "There's a flyer on every porch on the street: NEIGHBORHOOD WATCH MEETING, THURSDAY, BRING A FLASHLIGHT AND YOUR CONCERNS.",
+      "choices": [
+        {
+          "id": "adult_neighborhood_watch_join",
+          "label": "Go, with a flashlight",
+          "effects": { "culture.trust": 0.001, "familiarity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "It is mostly people describing cars. You learn more about your neighbors in an hour than in ten years."
+        },
+        {
+          "id": "adult_neighborhood_watch_lock",
+          "label": "Stay home and buy a second lock",
+          "effects": { "wealth": -8, "culture.fear": 0.001 },
+          "resultText": "The lock is very good. You check it twice a night now, which you didn't before the flyer."
+        },
+        {
+          "id": "adult_neighborhood_watch_bin",
+          "label": "Put the flyer in the recycling",
+          "effects": {},
+          "resultText": "Someone sees you do it. At the meeting, you are a concern."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_good_year",
+      "stage": "Adult",
+      "ageRange": [25, 90],
+      "status": "proposal",
+      "trigger": { "when": ["culture.trust >= 0.62"] },
+      "weight": 2.0,
+      "cooldownYears": 12,
+      "location": "home",
+      "text": "A casserole appears on the porch with no note. Nobody is sick. Nobody died. The town is just in that kind of mood this year.",
+      "choices": [
+        {
+          "id": "adult_good_year_return",
+          "label": "Return the dish with something in it",
+          "effects": { "culture.trust": 0.001, "familiarity": { "value": 0.02, "with": "everyone_present" } },
+          "resultText": "It takes three days to find whose dish it is. The search is the best thing that happens all month."
+        },
+        {
+          "id": "adult_good_year_eat",
+          "label": "Eat it and say nothing",
+          "effects": {},
+          "resultText": "It is tuna noodle and it is perfect. The mystery is never solved, which is better."
+        },
+        {
+          "id": "adult_good_year_potluck",
+          "label": "Start a street potluck",
+          "effects": { "culture.trust": 0.002, "familiarity": { "value": 0.04, "with": "everyone_present" }, "wealth": -10 },
+          "resultText": "Eleven houses, two folding tables, one fight about mayonnaise. It becomes a yearly thing."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_shovel_the_walk",
+      "stage": "Adult",
+      "ageRange": [25, 85],
+      "status": "proposal",
+      "trigger": { "when": ["season.winter", "self.household.home != none"], "cast": { "other": "a neighbor" } },
+      "weight": 1.5,
+      "cooldownYears": 12,
+      "location": "home",
+      "text": "It snowed all night. {other_first}'s walk is still buried and the curtains haven't moved.",
+      "choices": [
+        {
+          "id": "adult_shovel_the_walk_shovel",
+          "label": "Shovel it before work",
+          "effects": { "affinity": { "value": 0.08 }, "familiarity": { "value": 0.04 } },
+          "resultText": "Forty minutes, a sore back, and a plate of cookies on your step by noon. You never discuss it."
+        },
+        {
+          "id": "adult_shovel_the_walk_knock",
+          "label": "Knock and check on them",
+          "effects": { "affinity": { "value": 0.05 }, "familiarity": { "value": 0.06 } },
+          "resultText": "Fine, just a cold. You end up staying for coffee and a story about the year the Falls froze."
+        },
+        {
+          "id": "adult_shovel_the_walk_own",
+          "label": "Do your own walk and go to work",
+          "effects": {},
+          "resultText": "By afternoon somebody else has done it. You notice who."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_teenager_asks",
+      "stage": "Adult",
+      "ageRange": [38, 85],
+      "status": "proposal",
+      "trigger": { "when": ["self.age >= 38"], "cast": { "other": "a teenager" } },
+      "weight": 1.5,
+      "cooldownYears": 15,
+      "location": "any",
+      "text": "{other_first}, all elbows and nerves, asks if you'd be a reference for a summer job. You've known this kid since the training wheels.",
+      "choices": [
+        {
+          "id": "adult_teenager_asks_yes",
+          "label": "Write a glowing one",
+          "effects": {
+            "affinity": { "value": 0.08 },
+            "record": {
+              "recordKind": "Letter",
+              "template": "To whom it may concern: {other_first} is honest, on time, and once returned my wallet with the money still in it. Hire them. {name}"
+            }
+          },
+          "resultText": "They get the job. They tell people you're the reason. You're not, but you let them."
+        },
+        {
+          "id": "adult_teenager_asks_advice",
+          "label": "Give advice instead",
+          "effects": { "affinity": { "value": 0.03 } },
+          "resultText": "You talk for twenty minutes about firm handshakes. The kid nods like a hostage."
+        },
+        {
+          "id": "adult_teenager_asks_honest",
+          "label": "Be honest about the lawn mower incident",
+          "effects": { "affinity": { "value": -0.06 } },
+          "resultText": "They don't get the job. They do learn something about you."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_enemy_in_line",
+      "stage": "Adult",
+      "ageRange": [25, 95],
+      "status": "proposal",
+      "trigger": { "when": ["opinion(self->other).affinity <= social.enemyThreshold"], "cast": { "other": "an enemy" } },
+      "weight": 2.0,
+      "cooldownYears": 8,
+      "location": "general_store",
+      "text": "There's one line open at the Big Dipper and {other_first} is in it, directly in front of you, buying the last of the good coffee.",
+      "choices": [
+        {
+          "id": "adult_enemy_in_line_nod",
+          "label": "Nod, like grown-ups",
+          "effects": { "affinity": { "value": 0.03, "dir": "both" } },
+          "resultText": "They nod back. It costs you both something. The cashier exhales."
+        },
+        {
+          "id": "adult_enemy_in_line_comment",
+          "label": "Say something about the coffee",
+          "effects": { "affinity": { "value": -0.05, "dir": "both" } },
+          "resultText": "It is a good line. Nobody laughs. The cashier will tell it at dinner for a week."
+        },
+        {
+          "id": "adult_enemy_in_line_leave",
+          "label": "Abandon the cart and leave",
+          "effects": {},
+          "resultText": "You go home without milk. Somehow they won this one too."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_spring_attic",
+      "stage": "Adult",
+      "ageRange": [30, 90],
+      "status": "proposal",
+      "trigger": { "when": ["season.spring", "self.household.home != none"] },
+      "weight": 1.5,
+      "cooldownYears": 12,
+      "location": "home",
+      "text": "Spring cleaning. The attic of {house} gives up a box nobody remembers packing: report cards, a mixtape, a photo of people at the Falls you can't quite name.",
+      "choices": [
+        {
+          "id": "adult_spring_attic_keep",
+          "label": "Keep the box and label it",
+          "effects": {
+            "culture.memory": 0.001,
+            "record": {
+              "recordKind": "Diary",
+              "template": "Found the box in the attic. Labelled it KEEP in big letters, so whoever finds it next knows somebody cared. {first}"
+            }
+          },
+          "resultText": "You write KEEP on it in marker. Someday someone will thank you, or at least not throw it out."
+        },
+        {
+          "id": "adult_spring_attic_ask",
+          "label": "Take the photo round to the neighbors",
+          "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "Old Mrs. Kettle names every face but one. She looks at that one a long time and changes the subject."
+        },
+        {
+          "id": "adult_spring_attic_toss",
+          "label": "Throw it all out",
+          "effects": { "culture.memory": -0.001 },
+          "resultText": "The bin is full of somebody's whole childhood. You feel lighter and a bit like a vandal."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_anniversary",
+      "stage": "Adult",
+      "ageRange": [35, 95],
+      "status": "proposal",
+      "trigger": { "when": ["self.married"], "cast": { "other": "spouse" } },
+      "weight": 1.5,
+      "cooldownYears": 10,
+      "location": "lucky_diner",
+      "text": "It's your anniversary. {other_first} says 'we don't have to do anything' in the voice that means you have to do something.",
+      "choices": [
+        {
+          "id": "adult_anniversary_diner",
+          "label": "Book the window booth at Lucky's",
+          "effects": { "affinity": { "value": 0.07, "dir": "both" }, "wealth": -12 },
+          "resultText": "Same booth as the first date. Same pie. The waitress pretends to remember you, which is the kindest thing anyone does all year."
+        },
+        {
+          "id": "adult_anniversary_falls",
+          "label": "Walk to the Falls Overlook at sunset",
+          "effects": { "affinity": { "value": 0.06, "dir": "both" } },
+          "resultText": "You find your old initials in the railing. Somebody has added a heart. Neither of you admits to it."
+        },
+        {
+          "id": "adult_anniversary_forgot",
+          "label": "You forgot. Improvise.",
+          "effects": { "affinity": { "value": -0.06, "dir": "both" }, "wealth": -25 },
+          "resultText": "Gas station flowers and a very good apology. It goes about as well as you'd expect."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "adult_jury_duty",
+      "stage": "Adult",
+      "ageRange": [25, 75],
+      "status": "proposal",
+      "trigger": { "when": ["town_hall.open"] },
+      "weight": 1.0,
+      "cooldownYears": 20,
+      "location": "town_hall",
+      "text": "A summons from Town Hall: jury duty. The case is a stolen lawn flamingo and the whole town has opinions.",
+      "choices": [
+        {
+          "id": "adult_jury_duty_serve",
+          "label": "Serve, and take it seriously",
+          "effects": { "culture.trust": 0.001, "familiarity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "Three days, eleven strangers, one flamingo in an evidence bag. Justice is done. Probably."
+        },
+        {
+          "id": "adult_jury_duty_excuse",
+          "label": "Get out of it",
+          "effects": {},
+          "resultText": "You tell the clerk you're biased against flamingos. It works. It is also, you realise, true."
+        },
+        {
+          "id": "adult_jury_duty_foreman",
+          "label": "Get yourself made foreman",
+          "effects": { "culture.trust": 0.001, "affinity": { "value": -0.02, "with": "everyone_present" } },
+          "resultText": "You run the room like a small, petty king. The verdict is fair. Nobody invites you to anything for a while."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
       "id": "pl_betrayed_friend_grandkid",
       "stage": "Child",
       "ageRange": [6, 17],
@@ -2883,6 +3331,185 @@
         }
       ],
       "simStatus": "needs_sim"
+    },
+    {
+      "id": "elder_pill_organizer",
+      "stage": "Elder",
+      "ageRange": [63, 105],
+      "status": "proposal",
+      "trigger": { "when": ["self.age >= 63"] },
+      "weight": 1.5,
+      "cooldownYears": 15,
+      "location": "home",
+      "text": "The pill organizer has a compartment for every day and a lid that requires the strength of a much younger person.",
+      "choices": [
+        {
+          "id": "elder_pill_organizer_system",
+          "label": "Make a system",
+          "effects": {
+            "record": {
+              "recordKind": "Diary",
+              "template": "New system for the pills. Mornings are blue, nights are white. If you are reading this, I forgot the system. {first}"
+            }
+          },
+          "resultText": "The system works perfectly for nine days."
+        },
+        {
+          "id": "elder_pill_organizer_ask",
+          "label": "Ask the grandkids to set it up",
+          "effects": { "familiarity": { "value": 0.04, "with": "household" } },
+          "resultText": "They put an alarm on your phone that plays a song you hate. You take every pill, out of spite."
+        },
+        {
+          "id": "elder_pill_organizer_wing",
+          "label": "Wing it",
+          "effects": {},
+          "resultText": "Some days are Tuesday twice. You feel fine. Mostly fine."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "elder_long_winter",
+      "stage": "Elder",
+      "ageRange": [65, 105],
+      "status": "proposal",
+      "trigger": { "when": ["season.winter", "!self.partner"] },
+      "weight": 2.0,
+      "cooldownYears": 5,
+      "location": "home",
+      "text": "The house is quiet in a way it never was. The radio does the talking now, mostly about the weather and the Pikes.",
+      "choices": [
+        {
+          "id": "elder_long_winter_bingo",
+          "label": "Go to Thursday bingo at St. Agnes",
+          "effects": {
+            "familiarity": { "value": 0.05, "with": "everyone_present" },
+            "affinity": { "value": 0.03, "with": "everyone_present" }
+          },
+          "resultText": "You win nothing for six weeks and then a ham. You carry the ham home like a trophy."
+        },
+        {
+          "id": "elder_long_winter_letter",
+          "label": "Write a letter to someone you haven't spoken to in years",
+          "effects": {
+            "record": {
+              "recordKind": "Letter",
+              "template": "I don't know if you're still at this address. I'm still at mine. The winters are long. Write if you like. {name}"
+            }
+          },
+          "resultText": "You never find out if it arrived. Writing it helped anyway."
+        },
+        {
+          "id": "elder_long_winter_radio",
+          "label": "Stay in with the radio",
+          "effects": {},
+          "resultText": "The Pikes lose in overtime. You argue with the announcer out loud, and that counts as company."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "elder_coop_bench",
+      "stage": "Elder",
+      "ageRange": [65, 105],
+      "status": "proposal",
+      "trigger": { "when": ["self.age >= 65"], "cast": { "other": "a customer at the Co-op" } },
+      "weight": 2.0,
+      "cooldownYears": 10,
+      "location": "farm_coop",
+      "text": "There's a space on the bench outside the Co-op. The men and women on it have been deciding what everything costs since before the elevator was painted.",
+      "choices": [
+        {
+          "id": "elder_coop_bench_sit",
+          "label": "Take the space",
+          "effects": { "familiarity": { "value": 0.06, "dir": "both" }, "affinity": { "value": 0.04, "dir": "both" } },
+          "resultText": "By noon you've fixed the price of feed, the school board and a marriage on Elm Street. None of them know yet."
+        },
+        {
+          "id": "elder_coop_bench_story",
+          "label": "Tell them about the old days",
+          "effects": { "familiarity": { "value": 0.04, "dir": "both" }, "culture.memory": 0.001 },
+          "resultText": "They correct every detail. They're all wrong. You let them."
+        },
+        {
+          "id": "elder_coop_bench_pass",
+          "label": "Walk past like you've got somewhere to be",
+          "effects": {},
+          "resultText": "You don't. They know you don't. The space is there tomorrow."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "elder_tell_the_teenager",
+      "stage": "Elder",
+      "ageRange": [65, 105],
+      "status": "proposal",
+      "trigger": { "when": ["self.age >= 65"], "cast": { "other": "a teenager" } },
+      "weight": 1.5,
+      "cooldownYears": 15,
+      "location": "any",
+      "text": "{other_first} has to interview someone old for a school project. Somebody gave them your name, which you choose to take as a compliment.",
+      "choices": [
+        {
+          "id": "elder_tell_the_teenager_truth",
+          "label": "Tell the truth, all of it",
+          "effects": { "affinity": { "value": 0.06 }, "culture.memory": 0.002 },
+          "resultText": "The kid's tape recorder runs out twice. They get an A. You get a copy of the tape."
+        },
+        {
+          "id": "elder_tell_the_teenager_tall",
+          "label": "Tell it taller than it was",
+          "effects": { "affinity": { "value": 0.05 }, "culture.memory": 0.001 },
+          "resultText": "In your version you were at the flood, the fire and the night the Falls froze. You were at one of them."
+        },
+        {
+          "id": "elder_tell_the_teenager_short",
+          "label": "Keep it short",
+          "effects": { "affinity": { "value": 0.01 } },
+          "resultText": "Ten minutes. The kid looks relieved and a bit disappointed, which is how you felt at that age about most things."
+        }
+      ],
+      "simStatus": "implemented",
+      "fact": { "factKind": "Town", "significance": 0.25, "text": "{name} told {other} about the old days for a school project" },
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
+    },
+    {
+      "id": "elder_last_drive",
+      "stage": "Elder",
+      "ageRange": [72, 105],
+      "status": "proposal",
+      "trigger": { "when": ["self.age >= 72"] },
+      "weight": 1.0,
+      "cooldownYears": 99,
+      "location": "clinic",
+      "text": "The clinic has written to say it's time for an eye test before the license is renewed. The letter is printed in very large type, which feels pointed.",
+      "choices": [
+        {
+          "id": "elder_last_drive_test",
+          "label": "Take the test",
+          "effects": {},
+          "resultText": "You pass, barely. The examiner says 'just daytime' like it's a suggestion."
+        },
+        {
+          "id": "elder_last_drive_give_up",
+          "label": "Hand the keys over before anyone has to ask",
+          "effects": { "affinity": { "value": 0.05, "with": "household" } },
+          "resultText": "You walk more now. You know every dog on Oak Avenue by name."
+        },
+        {
+          "id": "elder_last_drive_ignore",
+          "label": "Lose the letter",
+          "effects": { "affinity": { "value": -0.03, "with": "household" } },
+          "resultText": "Your family finds it in the fruit bowl. There is a meeting about it."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "Written for the quiet middle and late years (QA-05). Uses only conditions and casts the SIM-09 director understands."
     },
     {
       "id": "death_old_age",
