@@ -141,7 +141,13 @@ class Job:
                     for a in self.actors.get_all_level_actors():
                         self.actors.destroy_actor(a)
             else:
+                # new_level can't save into a folder that doesn't exist yet (PC, 16 Dec)
+                unreal.EditorAssetLibrary.make_directory(LEVEL.rsplit("/", 1)[0])
                 ok = les.new_level(LEVEL)
+                if not ok or not self.in_our_level():
+                    C.warn("new_level failed; trying new_blank_map + save_map")
+                    world = unreal.EditorLoadingAndSavingUtils.new_blank_map(False)
+                    ok = bool(world) and unreal.EditorLoadingAndSavingUtils.save_map(world, LEVEL)
         except Exception as exc:  # noqa: BLE001
             C.warn("level: %s" % exc)
         if not ok or not self.in_our_level():
