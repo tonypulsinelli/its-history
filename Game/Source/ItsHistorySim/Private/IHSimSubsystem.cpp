@@ -285,6 +285,7 @@ void UIHSimSubsystem::StartNewRun(int32 Seed)
 	if (Seed == 0) Seed = Settings->Seed;
 	if (Seed == 0) Seed = FMath::Max(1, int32(FDateTime::Now().GetTicks() % 2000000000));
 	RunSeed = Seed;
+	++RunNumber;
 	CurrentLifeGap = 0;
 	TownUpkeep = 1.f;
 

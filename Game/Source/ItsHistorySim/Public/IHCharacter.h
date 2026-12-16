@@ -82,8 +82,21 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "ItsHistory")
 	bool bUsePlaceholder = true;
 
-	// Uniform scale per life stage (placeholder and the capsule).
+	// Uniform scale per life stage (placeholder and the capsule), used when no look is resolved.
 	static float StageScale(EIHLifeStage Stage);
+
+	// The person's genetic look at their current age (body band, height, colours).
+	// Filled by LookProvider; bValid is false when no provider is registered.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory")
+	const FIHCharacterLook& GetLook() const { return Look; }
+
+	// Set by the ItsHistoryCharacters module at startup: resolves a person's look
+	// from their genes. ItsHistorySim can't depend on that module, so it calls in here.
+	using FLookProvider = TFunction<bool(const AIHCharacter& Character, const FIHPersonView& View, FIHCharacterLook& Out)>;
+	static FLookProvider LookProvider;
+
+	// Placeholder figure height in cm at scale 1 (adult proportions).
+	static constexpr float PlaceholderHeightCm = 172.f;
 
 protected:
 	virtual void BeginPlay() override;
@@ -98,6 +111,9 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> BaseMaterial;
 
 	FIHPersonView Person;
+	FIHCharacterLook Look;
+	EIHBodyBand AppliedBand = EIHBodyBand::Adult;
+	float AppliedScale = -1.f;
 	bool bHasView = false;
 	bool bStageApplied = false;
 	FVector MoveTarget = FVector::ZeroVector;

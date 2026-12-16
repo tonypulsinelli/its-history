@@ -11,6 +11,12 @@
 			"AdditionalDependencies": [ "Engine", "CoreUObject", "DeveloperSettings" ]
 		},
 		{
+			"Name": "ItsHistoryCharacters",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [ "Engine", "CoreUObject", "ItsHistorySim" ]
+		},
+		{
 			"Name": "ItsHistory",
 			"Type": "Runtime",
 			"LoadingPhase": "Default",

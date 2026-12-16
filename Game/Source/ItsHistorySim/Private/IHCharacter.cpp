@@ -72,6 +72,8 @@ AIHCharacter::AIHCharacter()
 	Ring->SetVisibility(false);
 }
 
+AIHCharacter::FLookProvider AIHCharacter::LookProvider;
+
 float AIHCharacter::StageScale(EIHLifeStage Stage)
 {
 	switch (Stage)
@@ -113,16 +115,42 @@ void AIHCharacter::ApplyPersonView(const FIHPersonView& View)
 	if (!HasActorBegunPlay()) return;
 	bStageApplied = true;
 
-	if (bStageChanged)
+	FIHCharacterLook NewLook;
+	if (LookProvider && LookProvider(*this, View, NewLook) && NewLook.bValid) Look = NewLook;
+	else Look = FIHCharacterLook();
+
+	// Scale: the genetic height when a look is resolved, else the stage default.
+	// Height changes every day while growing, so re-scale when it moves by >0.5%.
+	const float S = Look.bValid ? FMath::Clamp(Look.HeightCm / PlaceholderHeightCm, 0.26f, 1.25f) : StageScale(View.Stage);
+	const bool bBandChanged = Look.bValid && Look.BodyBand != AppliedBand;
+	if (bStageChanged || bBandChanged || AppliedScale < 0.f || FMath::Abs(S - AppliedScale) > AppliedScale * 0.005f)
 	{
-		const float S = StageScale(View.Stage);
 		// Scale the whole figure; keep feet on the ground.
 		const FVector Loc = GetActorLocation();
 		const float OldHalf = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		SetActorScale3D(FVector(S));
 		const float NewHalf = GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
 		SetActorLocation(Loc + FVector(0, 0, NewHalf - OldHalf));
-		BaseWalkSpeed = View.Stage == EIHLifeStage::Elder ? 120.f : (View.Stage == EIHLifeStage::Child ? 200.f : 180.f);
+		AppliedScale = S;
+	}
+	if (bStageChanged || bBandChanged)
+	{
+		if (Look.bValid)
+		{
+			AppliedBand = Look.BodyBand;
+			switch (Look.BodyBand)
+			{
+			case EIHBodyBand::Baby: BaseWalkSpeed = 40.f; break;     // carried / crawling
+			case EIHBodyBand::Toddler: BaseWalkSpeed = 90.f; break;
+			case EIHBodyBand::Child: BaseWalkSpeed = 200.f; break;
+			case EIHBodyBand::Teen: BaseWalkSpeed = 190.f; break;
+			case EIHBodyBand::Adult: BaseWalkSpeed = FMath::Lerp(180.f, 110.f, FMath::Clamp(Look.Posture, 0.f, 1.f)); break;
+			}
+		}
+		else
+		{
+			BaseWalkSpeed = View.Stage == EIHLifeStage::Elder ? 120.f : (View.Stage == EIHLifeStage::Child ? 200.f : 180.f);
+		}
 		SetPace(Pace);
 	}
 	if (bUsePlaceholder) UpdatePlaceholderLook();
@@ -144,13 +172,33 @@ void AIHCharacter::UpdatePlaceholderLook()
 	if (Person.bIsPlayer) Cloth = IHColors::InkBlue;
 	const float Bright = bHighlighted ? 1.25f : 1.f;
 	SetMeshColor(BodyMesh, Cloth * Bright);
-	SetMeshColor(HeadMesh, PickHex(Skin, FMath::Frac(Seed * 7.3f)) * Bright);
-	FLinearColor HairC = PickHex(Hair, FMath::Frac(Seed * 3.7f));
-	if (Person.Stage == EIHLifeStage::Elder) HairC = Hex(0xD9D6CF);
-	SetMeshColor(HairMesh, HairC * Bright);
-	// Long hair reads as a taller cap: a cheap but legible cue.
-	HairMesh->SetRelativeScale3D(Person.Sex == EIHSex::Female ? FVector(0.46f, 0.46f, 0.42f) : FVector(0.44f, 0.44f, 0.26f));
-	BodyMesh->SetRelativeScale3D(Person.Sex == EIHSex::Female ? FVector(0.56f, 0.56f, 1.2f) : FVector(0.5f, 0.5f, 1.2f));
+	if (Look.bValid)
+	{
+		// Genes: skin and hair colour, grey and baldness, head size by age (heads tall),
+		// body width by mass and frame, an elder's stoop.
+		SetMeshColor(HeadMesh, Look.Skin * Bright);
+		const FLinearColor Grey(0.85f, 0.84f, 0.81f);
+		SetMeshColor(HairMesh, FMath::Lerp(Look.Hair, Grey, FMath::Clamp(Look.GreyFraction, 0.f, 1.f)) * Bright);
+		const float Head = 0.42f * FMath::Clamp(7.5f / FMath::Max(Look.HeadsTall, 3.f), 0.9f, 1.9f);
+		HeadMesh->SetRelativeScale3D(FVector(Head));
+		const float Cap = Person.Sex == EIHSex::Female ? 0.42f : 0.26f;
+		const float HairZ = FMath::Lerp(Cap, 0.08f, FMath::Clamp((Look.Baldness - 0.3f) / 0.7f, 0.f, 1.f));
+		HairMesh->SetRelativeScale3D(FVector(Head * 1.06f, Head * 1.06f, HairZ * Head / 0.42f));
+		const float Frame = Person.Sex == EIHSex::Female ? Look.HipWidth : Look.ShoulderWidth;
+		const float Width = (0.44f + 0.12f * Look.BodyMass + 0.06f * Frame) * (Look.BodyBand == EIHBodyBand::Baby ? 1.25f : 1.f);
+		BodyMesh->SetRelativeScale3D(FVector(Width, Width, 1.2f));
+		BodyMesh->SetRelativeRotation(FRotator(-12.f * FMath::Clamp(Look.Posture, 0.f, 1.f), 0.f, 0.f));
+	}
+	else
+	{
+		SetMeshColor(HeadMesh, PickHex(Skin, FMath::Frac(Seed * 7.3f)) * Bright);
+		FLinearColor HairC = PickHex(Hair, FMath::Frac(Seed * 3.7f));
+		if (Person.Stage == EIHLifeStage::Elder) HairC = Hex(0xD9D6CF);
+		SetMeshColor(HairMesh, HairC * Bright);
+		// Long hair reads as a taller cap: a cheap but legible cue.
+		HairMesh->SetRelativeScale3D(Person.Sex == EIHSex::Female ? FVector(0.46f, 0.46f, 0.42f) : FVector(0.44f, 0.44f, 0.26f));
+		BodyMesh->SetRelativeScale3D(Person.Sex == EIHSex::Female ? FVector(0.56f, 0.56f, 1.2f) : FVector(0.5f, 0.5f, 1.2f));
+	}
 
 	// Ring: ink blue for you, amber for someone tied to a past life, white when focused.
 	const bool bEcho = Person.bRemembersPastSelf || Person.bDescendantOfPastSelf;

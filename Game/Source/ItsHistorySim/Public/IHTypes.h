@@ -43,6 +43,42 @@ enum class EIHSex : uint8 { Female, Male };
 UENUM(BlueprintType)
 enum class EIHLifeStage : uint8 { Infant, Child, Adolescent, Adult, Elder };
 
+// Body source for a person's age (ihc::BodyBand, Libs/Characters MetaHuman.h).
+// Adult 18+ and Teen 13-17 use MetaHuman bodies; Child 4-12, Toddler 1-3 and
+// Baby 0-1 use studio-built bodies on the MetaHuman skeleton.
+UENUM(BlueprintType)
+enum class EIHBodyBand : uint8 { Baby, Toddler, Child, Teen, Adult };
+
+// A person's look at their current age, resolved from their genes
+// (ItsHistoryCharacters module). Valid only when bValid is set.
+USTRUCT(BlueprintType)
+struct ITSHISTORYSIM_API FIHCharacterLook
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") bool bValid = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") EIHBodyBand BodyBand = EIHBodyBand::Adult;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float HeightCm = 170.f;
+	// Total height / head height: about 4 at birth, 7.5 for adults.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float HeadsTall = 7.5f;
+	// 0 slight .. 1 heavy; shoulder and hip width 0..1.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float BodyMass = 0.5f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float ShoulderWidth = 0.5f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float HipWidth = 0.5f;
+	// 0 upright .. 1 stooped elder.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float Posture = 0.f;
+	// Linear colours (converted from the library's sRGB swatches).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FLinearColor Skin = FLinearColor::White;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FLinearColor Hair = FLinearColor::Black;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FLinearColor Eyes = FLinearColor::Black;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float GreyFraction = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float Baldness = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float HairCurl = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") float Wrinkles = 0.f;
+	// Nearest baked MetaHuman face (stable across runs) for the real character pipeline.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int64 FaceKey = 0;
+};
+
 UENUM(BlueprintType)
 enum class EIHBuildingKind : uint8 { House, School, TownHall, Cemetery, Workplace };
 
