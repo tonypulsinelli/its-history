@@ -88,6 +88,9 @@ struct ITSHISTORYNPC_API FIHNpcWalker
 // A townsperson started saying something (for speech bubbles and voices).
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnNpcSpeech, int32, PersonId, const FIHNpcSpeech&, Speech);
 
+// A new day's plan is ready (DayIndex, RunNumber): GetJourneys/GetWalkers now give that day.
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnNpcDayPlanned, int32, DayIndex, int32, RunNumber);
+
 ITSHISTORYNPC_API DECLARE_LOG_CATEGORY_EXTERN(LogItsHistoryNPC, Log, All);
 
 UCLASS()
@@ -139,6 +142,11 @@ public:
 	// Fires when someone starts a line. UI binds speech bubbles here; Audio may voice it.
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|NPC")
 	FIHOnNpcSpeech OnSpeech;
+
+	// Fires once a day's plan is made (the first time anyone asks about that day).
+	// Vehicles can bind here, or simply call GetJourneys: it plans the day if needed.
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|NPC")
+	FIHOnNpcDayPlanned OnDayPlanned;
 
 private:
 	bool EnsurePlan(const FIHDate& Date);

@@ -592,6 +592,18 @@ static void testJourneys() {
     }
   }
   CHECK_MSG(cycled > 0, "some children cycle");
+  // journeyAt finds each journey at every minute it covers, and nothing outside travel.
+  const JourneyIndex idx = indexJourneys(js);
+  for (const Journey& j : js) {
+    CHECK(journeyAt(js, idx, j.person, j.departMinute) == &j);
+    CHECK(journeyAt(js, idx, j.person, j.arriveMinute - 1) == &j);
+    const Journey* after = journeyAt(js, idx, j.person, j.arriveMinute);
+    CHECK(after != &j);
+  }
+  for (const DayPlan& p : d.plans)
+    for (const Block& b : p.blocks)
+      if (b.act != Activity::Travel && b.end > b.start) CHECK(journeyAt(js, idx, p.person, b.start) == nullptr);
+  CHECK(journeyAt(js, idx, Id(999999), 600) == nullptr);
   std::printf("  with bikeShare 1: %d cycled\n", cycled);
 }
 

@@ -65,6 +65,10 @@ Children and teens from `journeyMinBikeAge` cycle trips past
 and players are left out. In Unreal: `UIHNpcLife::GetJourneys` gives
 `FIHNpcJourney` rows. Vehicles turns each Drive into an `ihv::Trip` (person =
 PersonId + 1, from/to by address = FromName/ToName).
+Drivers stay off the pavement: while someone is on a Drive journey
+(`journeyAt`), `GetWhereabouts` reports them indoors, so the director doesn't
+spawn them and Vehicles' car carries them. `UIHNpcLife::OnDayPlanned(DayIndex,
+RunNumber)` fires when a day's plan (and its journeys) is made.
 
 **Walkers** (`Walkers.h`, NPC-12): `walkersAt(day, town, streets, tuning,
 journeys, minute, &cache)` lists everyone walking or cycling at that plan

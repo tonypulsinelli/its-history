@@ -47,7 +47,8 @@ struct FIHNpcState
 	TMap<int32, int32> LandmarkIndex; // landmark id -> index in Town.places
 	TMap<int32, int32> PlaceIndex;    // any place id -> index in Town.places
 	TMap<uint64, float> StreetDetour; // (from, to) -> real street walk / planned walk (cleared on replan)
-	std::vector<ihnpc::Journey> Journeys; // today's, for GetWalkers (made on replan)
+	std::vector<ihnpc::Journey> Journeys; // today's, for GetJourneys/GetWalkers (made on replan)
+	ihnpc::JourneyIndex JourneysOf;       // each person's journeys, for drivers in GetWhereabouts
 	ihnpc::WalkerCache Walkers;           // walkers' routes per journey (cleared on replan)
 	FVector Eye = FVector::ZeroVector; // the camera, refreshed by the speech ticker
 	bool bHasEye = false;
@@ -296,6 +297,7 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 	S.Day = ihnpc::planDay(S.Town, S.Tuning);
 	S.Speech.Reset(); // yesterday's words
 	S.Journeys = ihnpc::journeys(S.Day, S.Town, S.Tuning);
+	S.JourneysOf = ihnpc::indexJourneys(S.Journeys);
 	S.Walkers.clear(); // doors and streets may have moved since the last plan
 
 	S.PersonIndex.Reset();
@@ -323,6 +325,7 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 
 	PlannedDay = Date.DayIndex;
 	PlannedRun = Sim->GetRunNumber();
+	OnDayPlanned.Broadcast(PlannedDay, PlannedRun); // journeys and walkers for this day are ready
 	const std::string Bad = ihnpc::validate(S.Day);
 	UE_LOG(LogItsHistoryNPC, Log, TEXT("IH_NPC planned day %d (%s): %d people, %d places (%d doors from the director), %d events, %d gatherings, %.2f ms%s%s"),
 		Date.DayIndex, UTF8_TO_TCHAR(ihnpc::toString(Cal.season)), int32(S.Town.people.size()), int32(S.Town.places.size()), FromDirector,
@@ -343,6 +346,12 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 
 	Out = FIHWhereabouts();
 	Out.bOutdoors = W.outdoors;
+	// A driver is in the household car (Vehicles draws it), not on the pavement.
+	if (W.act == ihnpc::Activity::Travel)
+	{
+		const ihnpc::Journey* J = ihnpc::journeyAt(S.Journeys, S.JourneysOf, Person.Id, Minute);
+		if (J && J->mode == ihnpc::TravelMode::Drive) Out.bOutdoors = false;
+	}
 	Out.Place = ToPlace(W.place);
 	Out.bTravelling = W.act == ihnpc::Activity::Travel;
 	Out.FromPlace = ToPlace(W.from);
@@ -709,7 +718,7 @@ void UIHNpcLife::GetJourneys(TArray<FIHNpcJourney>& Out)
 	Out.Reset();
 	if (!Sim || !EnsurePlan(Sim->GetDate())) return; // today's plan, even if nobody asked for whereabouts yet
 	FIHNpcState& S = *State;
-	const std::vector<ihnpc::Journey> Js = ihnpc::journeys(S.Day, S.Town, S.Tuning);
+	const std::vector<ihnpc::Journey>& Js = S.Journeys; // made with the plan
 	Out.Reserve(int32(Js.size()));
 	for (const ihnpc::Journey& J : Js)
 	{
