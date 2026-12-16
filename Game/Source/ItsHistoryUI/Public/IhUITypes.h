@@ -1,0 +1,491 @@
+// Blueprint-facing view models for the UI. They are filled from the
+// ItsHistorySim contract views (IHTypes.h) by default, and from the Libs/UI
+// builders (ih::ui) when IH_UI_USE_RAW_SIM is 1. Enum orders match the ih::ui /
+// ih enums exactly; IhUIConverters.cpp static_asserts the ones that are cast.
+// Where the contract already has a type (EIHLifeStage, EIHSpeed, EIHLifePreset,
+// EIHDeathKind, FIHVerbOption, FIHVerbResult, FIHFactView) it is used directly.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Fonts/SlateFontInfo.h"
+#include "IHTypes.h"
+
+#include "IhUITypes.generated.h"
+
+UENUM(BlueprintType)
+enum class EIhNeed : uint8 { Hunger, Energy, Hygiene, Social, Fun, Purpose };
+
+UENUM(BlueprintType)
+enum class EIhRelation : uint8 { Parent, Child, Partner, Sibling, Friend, Crush, Rival, Enemy, Acquaintance };
+
+UENUM(BlueprintType)
+enum class EIhKnowledgeSource : uint8 { Lived, Told, Read, PublicRecord };
+
+// What an omen fact says (ih::ui::OmenNews): new signs in the Almanac, one that
+// came to pass, or all of them (next time, you choose).
+UENUM(BlueprintType)
+enum class EIhOmenNews : uint8 { None, Dealt, CameToPass, AllMet };
+
+UENUM(BlueprintType)
+enum class EIhAchievementCategory : uint8 { Life, Legacy, Knowledge, CausalLoop, TownFate };
+
+UENUM(BlueprintType)
+enum class EIhBuildingChange : uint8 { StageChanged, Rebuilt, Opened, Closed, Built };
+
+UENUM(BlueprintType)
+enum class EIhRunEnd : uint8 { None, Extinction, NoBirths, Retired };
+
+UENUM(BlueprintType)
+enum class EIhColorSafePalette : uint8 { Off, Deuteranopia, Protanopia, Tritanopia };
+
+UENUM(BlueprintType)
+enum class EIhFontRole : uint8 { Title, UI, Record, Handwriting };
+
+// --- HUD / people -------------------------------------------------------------
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhNeedVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhNeed Need = EIhNeed::Hunger;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Label;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float Value = 1.f;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bCritical = false;
+	// Good / Warning / Danger from the active palette.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FLinearColor Tint = FLinearColor::White;
+};
+
+// A person in the People panel, the HUD's nearby list, or the time-skip.
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhPersonVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 PersonId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Name;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Age = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bKnown = true;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhRelation Relation = EIhRelation::Acquaintance;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText RelationText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float Affinity = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float Familiarity = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float Romance = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float Closeness = 0.f;
+	// Past-life echo: for the player's eyes only, never character knowledge.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHasEcho = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEchoPlayerOnly = true;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bRemembersPastSelf = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText EchoNote;
+};
+
+// One of this life's omens, as the sim dealt it (ih::Soul::omens). Omens are
+// written in one place in the world, the Almanac at the town hall, and shown in
+// one place in the UI, the Notebook's Omens tab. Gameplay never authors them.
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhOmenVM
+{
+	GENERATED_BODY()
+
+	// Position in this life's list (the Almanac's order).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Index = 0;
+	// OmenDef::id and ::kind from the sim's omen pool ("vows", "married"). None on the contract path.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FName OmenId;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FName Kind;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Text;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bFulfilled = false;
+	// The character has read it in the Almanac (raw path only).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bReadInAlmanac = false;
+	// "Written in the Almanac at the town hall. Anyone can read it there."
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Hint;
+};
+
+// The birth-choice meter: omens met of omens dealt this life.
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhOmenMeterVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEnabled = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Met = 0;
+	// Omens dealt (rebirthChoice.omensPerLife unless the pool ran short).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Total = 0;
+	// Every sign came to pass: the next birth is the player's to choose.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bBirthChoiceUnlocked = false;
+	// Births offered when unlocked (rebirthChoice.choices).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BirthChoices = 0;
+	// "the Almanac at the town hall"
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Place;
+};
+
+// A toast for one of the sim's omen facts.
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhOmenToastVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 FactId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhOmenNews News = EIhOmenNews::None;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Title;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Text;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Hint;
+};
+
+// One choice on the new-run screen. Hours come from the sim's pacing presets.
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhLifePresetVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIHLifePreset Preset = EIHLifePreset::Standard;
+	// The sim's preset name ("Brisk", "Standard", "Unhurried").
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Name;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float HoursPerLife = 0.f;
+	// "About 18 hours a life"
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText HoursText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bDefault = false;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhHudVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bValid = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 PersonId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Name;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Age = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 LifeNumber = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BirthYear = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIHLifeStage Stage = EIHLifeStage::Infant;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText StageLabel;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Date;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Weekday;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText TimeOfDay;
+	// 0..24 and 0..1 through the visual day (FIHDate), for the sky dial.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float Hour = 5.f;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float DayAlpha = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Year = 0;
+	// The town's calendar ("Year 34"): years count from the founding.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText YearLabel;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText TownName;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Population = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BirthsThisYear = 0;
+	// UIHSimSubsystem::GetSpeed() and GetEffectiveSpeed() (infancy plays faster).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIHSpeed RequestedSpeed = EIHSpeed::Normal;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIHSpeed Speed = EIHSpeed::Normal;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bPaused = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 ActionsLeft = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bOpenToRomance = true;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bTryingForChild = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhNeedVM> Needs;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bAnyNeedCritical = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhPersonVM> Nearby;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEchoNearby = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FIhOmenMeterVM Omens;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHasOmenToast = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FIhOmenToastVM OmenToast;
+};
+
+// --- Notebook -----------------------------------------------------------------
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhNotebookEntryVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 FactId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bInk = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhKnowledgeSource Source = EIhKnowledgeSource::Lived;
+	// "LIVED IT", "TOLD", "READ IT", "PUBLIC RECORD" or "PAST LIFE".
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Stamp;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Text;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText LearnedDate;
+	// Pencil only: how to find a this-life source.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Hint;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bSelectable = false;
+	// Ink blue or pencil grey from the active palette (paper background).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FLinearColor Tint = FLinearColor::Black;
+};
+
+// --- Interaction wheel ------------------------------------------------------------
+
+// One wedge of the interaction wheel: a verb from UIHSimSubsystem::GetVerbsFor.
+// Choosing it calls AIHPlayerController::ChooseVerb(Option).
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhWheelVerbVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FIHVerbOption Option;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Label;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEnabled = false;
+	// Why not available, or a warning for risky verbs.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Reason;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bRisky = false;
+	// Acting on a past life (Option.bPastLife): drawn in pencil, dashed.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bGated = false;
+	// TellFact: opens the topic list instead of acting at once.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bOpensTopics = false;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhWheelTopicVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 FactId = INDEX_NONE;
+	// The TellFact verb that says it (Option.Fact == FactId). Unused when gated.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FIHVerbOption Option;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Text;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhKnowledgeSource Source = EIhKnowledgeSource::Lived;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Stamp;
+	// "I heard that..." / "I read that..." / "The records say..."
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Lead;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bAboutTarget = false;
+	// Past-life only: drawn in pencil, never selectable.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bGated = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bSelectable = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Reason;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FLinearColor Tint = FLinearColor::White;
+};
+
+// One wedge of the radial menu.
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhRadialWedge
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "It's History") FName Id;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "It's History") FText Label;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "It's History") bool bEnabled = true;
+	// Gated wedges are drawn dashed and dim.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "It's History") bool bGated = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "It's History") bool bRisky = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "It's History") FText Reason;
+};
+
+// --- Death, time-skip, rebirth -------------------------------------------------------
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhDeathVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bValid = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 PersonId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Name;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 LifeNumber = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BirthYear = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 DeathYear = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Age = 0;
+	// "Year 3", "Year 71" (the town's calendar).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText BirthYearLabel;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText DeathYearLabel;
+	// How the death came about, as the sim decided it.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIHDeathKind DeathKind = EIHDeathKind::None;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText DeathKindLabel;
+	// Plain words. Never the method for a suicide.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Cause;
+	// Who caused it (killed, or an accident someone caused); only ever shown inside Cause.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 KilledById = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText KilledByName;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bSuicide = false;
+	// Suicide: a short, calm support line. Show it plainly, no effects.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText CareNote;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Epitaph;
+	// Legacy ledger. The contract views give name, years, cause, house and
+	// children; bDetailedLedger (IH_UI_USE_RAW_SIM) adds children living,
+	// remembered-by, records written and the headstone.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bDetailedLedger = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHadHome = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText HouseName;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHouseStanding = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText HouseStage;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 ChildrenAlive = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 ChildrenTotal = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 RememberedBy = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 RecordsAuthored = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHasHeadstone = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHeadstoneDefaced = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FText> AchievementsThisLife;
+	// The run is over (Extinction etc.): no time-skip follows.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bRunEnded = false;
+	// Nobody is left to be born as; the town lives out its last years unseen (raw path).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEpilogue = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText EpilogueText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhRunEnd RunEnd = EIhRunEnd::None;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText RunEndTitle;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText RunEndText;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhBuildingChangeVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BuildingId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhBuildingChange Kind = EIhBuildingChange::StageChanged;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bPastHome = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Text;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhKnewPersonVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 PersonId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Name;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhRelation Relation = EIhRelation::Acquaintance;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bAlive = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bLeftTown = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BirthYear = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 DeathYear = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Age = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Line;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhCultureDeltaVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Name;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float Before = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float After = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") float Delta = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Text;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhHeadlineVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 FactId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 Year = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Text;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhTimeSkipVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bValid = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 GapYears = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Title;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 StartYear = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 EndYear = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 PopulationBefore = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 PopulationAfter = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BirthsInGap = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 DeathsInGap = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhBuildingChangeVM> BuildingChanges;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhKnewPersonVM> PeopleYouKnew;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhCultureDeltaVM> Culture;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhHeadlineVM> Headlines;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhBirthCandidateVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 MotherId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 FatherId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText FamilyName;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText MotherName;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText FatherName;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Home;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bTiedToPastLife = false;
+	// Player-only.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText TieNote;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhRebirthVM
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bValid = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 PersonId = INDEX_NONE;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Name;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText BirthDate;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 BirthYear = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText MotherName;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText FatherName;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText HouseName;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 LifeNumber = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") int32 GapYears = 0;
+	// "34 years later", or the causal loop's title.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText GapTitle;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bCausalLoop = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FName CausalRuleId;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText CausalTitle;
+	// The births the sim offered (PlayerAgent::chooseBirth's list), when the omens unlocked a choice.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhBirthCandidateVM> Candidates;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bChoiceUnlocked = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHasChoice = false;
+	// This life was the player's pick (ih::Soul::lastBirthChosen).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bChosenByPlayer = false;
+};
+
+// --- Achievements -----------------------------------------------------------------
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhAchievementVM
+{
+	GENERATED_BODY()
+
+	// Exactly the sim's achievement string; use it as the platform achievement key.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FString Id;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Name;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Description;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhAchievementCategory Category = EIhAchievementCategory::Life;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEarned = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHidden = false;
+};
+
+// --- Theme and accessibility ----------------------------------------------------------
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhPalette
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor Paper = FLinearColor::White;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor Ink = FLinearColor::Black;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor Panel = FLinearColor::Black;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor PanelText = FLinearColor::White;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor Muted = FLinearColor::Gray;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor InkBlue = FLinearColor::Blue;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor InkBlueOnDark = FLinearColor::Blue;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor EchoAmber = FLinearColor::Yellow;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor Pencil = FLinearColor::Gray;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor PencilOnDark = FLinearColor::Gray;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor Good = FLinearColor::Green;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor Warning = FLinearColor::Yellow;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor Danger = FLinearColor::Red;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor OmenViolet = FLinearColor::White;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "It's History") FLinearColor OmenVioletOnDark = FLinearColor::White;
+};
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhAccessibility
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility", meta = (ClampMin = "0.8", ClampMax = "2.0")) float TextScale = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility", meta = (ClampMin = "0.75", ClampMax = "1.5")) float UIScale = 1.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") EIhColorSafePalette Palette = EIhColorSafePalette::Off;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bHighContrast = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bReduceMotion = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bPlainNotebookFont = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bSubtitles = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bHoldToToggle = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bNarration = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bAutoPauseOnImportant = true;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bFlashingOff = false;
+};
