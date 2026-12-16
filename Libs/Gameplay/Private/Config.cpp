@@ -227,10 +227,11 @@ GameplayConfig defaultGameplayConfig() {
       {"creek_jump", "Jump the creek at its widest", "creek", "thrill", 0.3, 0.02},
       {"church_lane_cart", "Ride a cart down Church Lane", "mill_hill", "thrill", 0.35, 0.02},
       {"water_tower", "Climb the water tower ladder", "water_tower", "thrill", 0.3, 0.03},
-      {"quarry_swim", "Swim across the quarry", "quarry", "reckless", 0.45, 0.04},
-      {"truck_bend", "Race a logging truck to the blind bend", "rail_crossing", "reckless", 0.5, 0.05},
-      {"mill_roof_storm", "Climb the mill roof in a storm", "mill", "deadly", 0.6, 0.06},
-      {"bridge_girders", "Walk the Iron Bridge girders at night", "trestle", "deadly", 0.6, 0.06},
+      {"quarry_swim", "Swim across the quarry", "quarry", "reckless", 0.45, 0.04, 0.4},
+      {"truck_bend", "Race a logging truck to the blind bend", "rail_crossing", "reckless", 0.5, 0.05, 0.45},
+      {"mill_roof_storm", "Climb the mill roof in a storm", "mill", "deadly", 0.6, 0.06, 0.6},
+      {"bridge_girders", "Walk the Iron Bridge girders at night", "trestle", "deadly", 0.6, 0.06, 0.6},
+      {"falls_jump", "Jump from the top of the Falls on a dare", "the_falls", "deadly", 0.65, 0.08, 0.6},
   };
   //  id              label             health/season  minAge  performance  scoreFloor
   c.habits = {
@@ -447,7 +448,11 @@ std::string validate(const GameplayConfig& c) {
   }
   DareTier tier;
   for (const DareDef& d : c.dares)
+  {
     if (!dareTierFromString(d.tier.c_str(), tier)) return "dare " + d.id + ": unknown tier " + d.tier;
+    if (tier != DareTier::Thrill && !(d.danger > 0.0 && d.danger < 1.0))
+      return "dare " + d.id + ": a risky dare needs a danger between 0 and 1";
+  }
   for (const LadderDef& l : c.ladders)
     if (int(l.titles.size()) != c.career.levels)
       return "ladder " + l.workplace + ": needs " + std::to_string(c.career.levels) + " titles";

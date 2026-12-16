@@ -328,10 +328,24 @@ void UIhHudScreen::NativeOnInitialized()
 			if (UIhUISubsystem* UI = GetUISubsystem()) { UI->ToggleScreen(EIhScreen::LifeOverview); }
 		});
 	}
+	if (SkipAheadButton)
+	{
+		SkipAheadButton->OnClicked().AddWeakLambda(this, [this]()
+		{
+			if (UIhUISubsystem* UI = GetUISubsystem()) { UI->SkipAhead(); }
+		});
+	}
+	if (LiveOutButton)
+	{
+		LiveOutButton->OnClicked().AddWeakLambda(this, [this]()
+		{
+			if (UIhUISubsystem* UI = GetUISubsystem()) { UI->LiveOutTheYears(); }
+		});
+	}
 	// The HUD never takes keyboard focus: a clicked speed or chip button would
 	// otherwise swallow Space (Slate's Accept), arrows and Tab that Slice's
 	// camera and pause bindings need.
-	for (UCommonButtonBase* B : { PauseButton.Get(), NormalSpeedButton.Get(), FastSpeedButton.Get(), FasterSpeedButton.Get(), UltraSpeedButton.Get(), NotebookButton.Get(), LifeOverviewButton.Get() })
+	for (UCommonButtonBase* B : { PauseButton.Get(), NormalSpeedButton.Get(), FastSpeedButton.Get(), FasterSpeedButton.Get(), UltraSpeedButton.Get(), NotebookButton.Get(), LifeOverviewButton.Get(), SkipAheadButton.Get(), LiveOutButton.Get() })
 	{
 		if (B)
 		{
@@ -450,6 +464,7 @@ void UIhHudScreen::HandleHudChanged(const FIhHudVM& Hud)
 	IhScreensImpl::SetText(EchoNoteText, Hud.EchoNote.IsEmpty() ? LOCTEXT("HudEchoDefault", "Something here feels familiar.") : Hud.EchoNote);
 	ApplySpeed(Hud);
 	ApplyNeeds(Hud);
+	ApplyGameplay(Hud);
 	ApplyNearby(Hud);
 	if (Hud.bEchoNearby != bLastEchoNearby)
 	{
@@ -501,7 +516,34 @@ void UIhHudScreen::ApplyNeeds(const FIhHudVM& Hud)
 		SetTextTone(Row.State.Get(), Need.bCritical ? EIhTone::Danger : bLow ? EIhTone::Warning : EIhTone::Muted);
 		SetBoxTone(Row.Bar.Fill.Get(), Need.bCritical ? EIhTone::Danger : bLow ? EIhTone::Warning : EIhTone::Good);
 	}
-	IhScreensImpl::SetText(NeedsMoodText, Hud.bHasNeeds ? FText::GetEmpty() : LOCTEXT("NeedsNoData", "no reading yet"));
+	IhScreensImpl::SetText(NeedsMoodText, !Hud.bHasNeeds ? LOCTEXT("NeedsNoData", "no reading yet")
+		: Hud.bHasGameplay ? Hud.MoodLabel : FText::GetEmpty());
+}
+
+void UIhHudScreen::ApplyGameplay(const FIhHudVM& Hud)
+{
+	if (ActivityText)
+	{
+		ActivityText->SetText(Hud.ActivityLine);
+		ActivityText->SetVisibility(Hud.bHasGameplay && !Hud.ActivityLine.IsEmpty() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	const auto Offer = [](UCommonButtonBase* Button, bool bShow, const FText& Label)
+	{
+		if (!Button)
+		{
+			return;
+		}
+		if (UIhButton* B = Cast<UIhButton>(Button))
+		{
+			if (!Label.IsEmpty())
+			{
+				B->SetLabel(Label);
+			}
+		}
+		Button->SetVisibility(bShow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	};
+	Offer(SkipAheadButton, Hud.bHasGameplay && Hud.bOfferSkip, Hud.SkipLabel);
+	Offer(LiveOutButton, Hud.bHasGameplay && Hud.bOfferLiveOut, Hud.LiveOutLabel);
 }
 
 void UIhHudScreen::ApplyNearby(const FIhHudVM& Hud)

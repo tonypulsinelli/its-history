@@ -807,7 +807,9 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 			{
 				W.bIndoorGoal = WA.bTravelling && WA.bEntersPlace && WA.Place >= 0 && WA.Place < FIHWhereabouts::LandmarkIdBase;
 				W.To = W.bIndoorGoal ? DoorOf(WA.Place) : PlaceSpot(WA.Place, HomeId, WA, WSeed);
-				const FVector FromSpot = WA.bTravelling ? PlaceSpot(WA.FromPlace, HomeId, FIHWhereabouts(), WSeed + 3u) : W.To;
+				FIHWhereabouts FromWA;
+				FromWA.LandmarkLocation = WA.FromLandmarkLocation;
+				const FVector FromSpot = WA.bTravelling ? PlaceSpot(WA.FromPlace, HomeId, FromWA, WSeed + 3u) : W.To;
 				W.From = FMath::Lerp(FromSpot, W.To, FMath::Clamp(WA.TravelAlpha, 0.f, 1.f));
 			}
 			W.Priority = WA.Priority + (Focus.Kind == EIHFocusKind::Person && Focus.Id == Id ? 100 : 0) + (bEngagedNow ? 50 : 0) +

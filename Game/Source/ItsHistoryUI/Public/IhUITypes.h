@@ -218,6 +218,15 @@ struct ITSHISTORYUI_API FIhHudVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FIhOmenMeterVM Omens;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHasOmenToast = false;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FIhOmenToastVM OmenToast;
+	// From the gameplay layer (UIHGameplaySubsystem) when it is running.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bHasGameplay = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText MoodLabel;        // "Good"
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText ActivityLine;     // "Eating - about an hour left"
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bAutopilot = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bOfferSkip = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText SkipLabel;        // "Skip to School"
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bOfferLiveOut = false;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText LiveOutLabel;     // "Live out the years"
 };
 
 // --- Notebook -----------------------------------------------------------------
@@ -521,4 +530,39 @@ struct ITSHISTORYUI_API FIhAccessibility
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bNarration = false;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bAutoPauseOnImportant = true;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Accessibility") bool bFlashingOff = false;
+};
+
+// --- Gameplay cards (UI-07) ----------------------------------------------------------------
+
+// Mirrors ih::ui::GameplayCardKind.
+UENUM(BlueprintType)
+enum class EIhUIGameplayCard : uint8 { Stance, Beat, Dawn, Chapter, Moment, Dare };
+
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhGameplayChoiceVM
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Label;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Hint;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bEnabled = true;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Reason;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bRecommended = false;
+};
+
+// A stance picker, beat, dawn, chapter, milestone or dare card (Libs/UI GameplayCards).
+USTRUCT(BlueprintType)
+struct ITSHISTORYUI_API FIhGameplayCardVM
+{
+	GENERATED_BODY()
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") EIhUIGameplayCard Kind = EIhUIGameplayCard::Moment;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Kicker;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Title;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText Body;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FText> Lines;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhGameplayChoiceVM> Choices;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText ContinueLabel;
+	// False: back can't close it (a beat card must be answered).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bDismissable = true;
+	// A Deadly dare: the card says so plainly.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") bool bWarning = false;
 };

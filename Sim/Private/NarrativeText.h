@@ -10,6 +10,7 @@
 #include "ItsHistory/World.h"
 #include "Json.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -20,7 +21,7 @@ namespace ih {
 // forms listed in NarrativeEvents.cpp. An event with any condition it doesn't
 // understand never fires (it is reported, so Narrative or Sim can close the gap).
 struct EventCond {
-  enum Kind { Compare, Truthy, CauseIn, CausePrefix, AgeWithin, Or, Special, InSet } kind = Truthy;
+  enum Kind { Compare, Truthy, CauseIn, CausePrefix, AgeWithin, Or, Special, InSet, AnyOf } kind = Truthy;
   bool negate = false;
   std::string lhs;           // value path ("self.age", "opinion(other->self).affinity", "cause")
   std::string op;            // ">=", "<=", "==", "!=", ">", "<"
@@ -28,7 +29,7 @@ struct EventCond {
   double rhs = 0.0;          // numbers (and config values, resolved at load)
   bool rhsIsNumber = false;
   std::vector<std::string> list; // CauseIn
-  std::vector<EventCond> any;     // Or: true if any holds
+  std::vector<EventCond> any;     // Or: true if any holds; AnyOf: the body, with the member as `other`
 };
 
 struct LifeEventChoice {
@@ -76,6 +77,7 @@ struct NarrativeBank {
   std::vector<LifeEventDef> events;
   json::JVal achievements; // achievements.json
   std::vector<AchievementRule> achievementRules;
+  std::map<std::string, std::string> landmarks; // town.json landmark id -> sim building name ("" = none yet)
   NarrativeSources sources; // kept so a loaded save can recompile under its own config
   bool hasLegacy() const { return legacy.type == json::JVal::Obj; }
   bool hasGossip() const { return gossip.type == json::JVal::Obj; }
@@ -106,6 +108,7 @@ std::string causePhrase(const World& w, const Person& dead, bool shortForm);
 // Kin words for {relation}: how `teller` relates to `subject`.
 std::string relationWord(const World& w, PersonId teller, PersonId subject, int hops);
 
+bool loadLandmarks(NarrativeBank& bank, const std::string& townJson, std::string& error);
 bool loadNarrativeBank(NarrativeBank& bank, const NarrativeSources& src, const SimConfig& cfg, std::string& error);
 bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfig& cfg, std::string& error);
 // Weekly: each present person may meet one authored moment of their stage.
@@ -136,6 +139,11 @@ bool narrHeadstone(World& w, PersonId dead, double rep, int mourners, bool kinAl
 bool narrNewspaper(World& w, const std::vector<FactId>& items, Day yearStart, std::string& out);
 bool narrStory(World& w, PersonId teller, PersonId listener, const Memory& m, bool volunteered, std::string& out);
 bool narrGossip(World& w, FactId f, PersonId teller, std::string& out);
+// templates.Will (SIM-07): the will as filed, one clause text per clause, each
+// with its own beneficiary as {other}; epitaph_request carries Person::epitaph.
+bool narrWill(World& w, PersonId testator, const std::vector<WillClause>& clauses, std::string& out);
+// The reading at death: reading.opening, then each clause's readingReaction.
+bool narrWillReading(World& w, PersonId testator, const std::vector<WillClause>& clauses, std::string& out);
 
 } // namespace sys
 } // namespace ih

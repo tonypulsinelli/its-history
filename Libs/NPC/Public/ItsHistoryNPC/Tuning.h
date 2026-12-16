@@ -102,6 +102,12 @@ struct ReactionRule {
   double keepAway = 0.0;      // metres: crosses the street to keep this far away
 };
 
+// The face a mood wears (Data/Characters/animations.csv emote ids).
+struct MoodFace {
+  Mood mood = Mood::Neutral;
+  std::string anim;
+};
+
 struct EventTuning {
   EventKind kind = EventKind::Funeral;
   double startHour = 10.0;
@@ -191,6 +197,12 @@ struct Tuning {
   std::vector<IdleAnim> idles;
   std::vector<WalkStyle> walks;
   std::vector<ReactionRule> reactions;
+  std::vector<MoodFace> faces;
+
+  // --- who the game keeps on screen when the street is full (added to Slice's priority)
+  int priorityEvent = 30;        // at a funeral or wedding
+  int priorityGrieving = 10;
+  int priorityGathering = 5;     // in any group
 
   // --- formation (conversation circles) --------------------------------
   double circleBase = 0.55;      // metres for a pair
@@ -202,6 +214,7 @@ struct Tuning {
   const RoleHours* hoursFor(Role r) const;
   const StageRhythm& rhythmFor(Stage s) const;
   const EventTuning* eventFor(EventKind k) const;
+  const char* faceFor(Mood m) const; // "" when the mood has no face
   Role roleForName(const std::string& simName, Role fallback) const;
   int planMinute(double clockHour) const; // clock hour -> minutes from the plan day's start
 };

@@ -348,6 +348,10 @@ void UIhHudScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 		UTextBlock* Mood = Build.Text(FText::GetEmpty(), EIhFontRole::Record, 11.f, IhStyle::Regular, EIhTone::Muted);
 		IhSlot::H(Header, Mood);
 		IhSlot::V(Box, Header, FMargin(0.f, 0.f, 0.f, 6.f));
+		// What the character is doing now (Gameplay): "Eating · about an hour left".
+		ActivityText = Build.Text(FText::GetEmpty(), EIhFontRole::UI, 13.f, IhStyle::Medium, EIhTone::InkOnDark, 1.f, TEXT("ActivityText"));
+		ActivityText->SetVisibility(ESlateVisibility::Collapsed);
+		IhSlot::V(Box, ActivityText, FMargin(0.f, 0.f, 0.f, 6.f));
 		for (int32 i = 0; i < 6; ++i)
 		{
 			FIhNeedRow Row;
@@ -363,6 +367,15 @@ void UIhHudScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 			Row.State = State;
 			NeedRows.Add(Row);
 		}
+		// Pacing: "Skip to School" through a quiet stretch, "Live out the years" late in life.
+		UHorizontalBox* Pace = Build.HBox();
+		SkipAheadButton = Build.Button(LOCTEXT("HudSkipAhead", "Skip ahead"), EIhButtonLook::Pill, FText::GetEmpty(), TEXT("SkipAheadButton"));
+		LiveOutButton = Build.Button(LOCTEXT("HudLiveOut", "Live out the years"), EIhButtonLook::Pill, FText::GetEmpty(), TEXT("LiveOutButton"));
+		SkipAheadButton->SetVisibility(ESlateVisibility::Collapsed);
+		LiveOutButton->SetVisibility(ESlateVisibility::Collapsed);
+		IhSlot::H(Pace, SkipAheadButton);
+		IhSlot::H(Pace, LiveOutButton, FMargin(6.f, 0.f, 0.f, 0.f));
+		IhSlot::V(Box, Pace, FMargin(0.f, 8.f, 0.f, 0.f));
 		Panel->SetContent(Box);
 		IhSlot::Pin(Root, Panel, BottomLeft, FVector2D(0.f, 1.f), FVector2D(Edge, -Edge));
 		NeedsMoodText = Mood;

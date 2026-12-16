@@ -323,6 +323,88 @@ bool narrDeed(World& w, BuildingId house, PersonId head, std::string& out) {
   return true;
 }
 
+// ---- wills (SIM-07) ----------------------------------------------------------
+
+namespace {
+const JVal* willClauseT(const JVal* t, const std::string& id) {
+  const JVal* clauses = t ? t->get("clauses") : nullptr;
+  if (!clauses || clauses->type != JVal::Arr) return nullptr;
+  for (const auto& c : clauses->arr) {
+    const JVal* cid = c.get("id");
+    if (cid && cid->type == JVal::Str && cid->str == id) return &c;
+  }
+  return nullptr;
+}
+
+bool hasHome(const World& w, PersonId p) {
+  const Person& x = w.person(p);
+  return x.household != kNone && w.household(x.household).home != kNone;
+}
+
+// Lines that name {house} only fit someone with a home.
+bool pickFitting(World& w, const JVal* v, bool home, std::string& out) {
+  if (!v || v->type != JVal::Arr) return pick(w, v, out);
+  JVal fit;
+  fit.type = JVal::Arr;
+  for (const auto& e : v->arr)
+    if (home || e.type != JVal::Str || e.str.find("{house}") == std::string::npos) fit.arr.push_back(e);
+  return pick(w, &fit, out);
+}
+
+// Player text goes in last, so braces in it are never read as tokens.
+std::string withEpitaph(std::string s, const std::string& epitaph) {
+  const std::string slot = "[[epitaph]]";
+  // One pass: an epitaph that itself says [[epitaph]] is not expanded again.
+  std::string out;
+  size_t from = 0;
+  for (size_t p; (p = s.find(slot, from)) != std::string::npos; from = p + slot.size()) out += s.substr(from, p - from) + epitaph;
+  return out + s.substr(from);
+}
+} // namespace
+
+bool narrWill(World& w, PersonId testator, const std::vector<WillClause>& clauses, std::string& out) {
+  const JVal* t = legacyT(w, "Will");
+  if (!t) return false;
+  const bool home = hasHome(w, testator);
+  TextCtx c;
+  c.subject = testator;
+  std::string opening, closing, body;
+  pickFitting(w, t->get("opening"), home, opening);
+  pickFitting(w, t->get("closing"), home, closing);
+  for (const auto& cl : clauses) {
+    const JVal* ct = willClauseT(t, cl.id);
+    std::string line;
+    if (!ct || !pick(w, ct->get("text"), line)) continue;
+    TextCtx cc = c;
+    cc.other = cl.beneficiary;
+    body += (body.empty() ? "" : "\n") + withEpitaph(expandText(w, line, cc), w.person(testator).epitaph);
+  }
+  const std::string format =
+      expandText(w, pickOr(w, t->get("format"), "THE LAST WILL OF {name}\n[[opening]]\n[[clauses]]\n[[closing]]"), c);
+  out = fillSlots(format, {{"opening", expandText(w, opening, c)}, {"clauses", body}, {"closing", expandText(w, closing, c)}});
+  return true;
+}
+
+bool narrWillReading(World& w, PersonId testator, const std::vector<WillClause>& clauses, std::string& out) {
+  const JVal* t = legacyT(w, "Will");
+  if (!t) return false;
+  const bool home = hasHome(w, testator);
+  TextCtx c;
+  c.subject = testator;
+  std::string opening;
+  pickFitting(w, path(t, {"reading", "opening"}), home, opening);
+  out = expandText(w, opening, c);
+  for (const auto& cl : clauses) {
+    const JVal* ct = willClauseT(t, cl.id);
+    std::string line;
+    if (!ct || !pick(w, ct->get("readingReaction"), line)) continue;
+    TextCtx cc = c;
+    cc.other = cl.beneficiary;
+    out += (out.empty() ? "" : "\n") + expandText(w, line, cc);
+  }
+  return true;
+}
+
 bool narrHeadstone(World& w, PersonId deadId, double rep, int mourners, bool kinAlive, std::string& out) {
   const JVal* t = legacyT(w, "Headstone");
   if (!t) return false;
@@ -613,6 +695,7 @@ static bool parseBank(const std::string& text, const char* file, const char* sch
 bool loadNarrativeBank(NarrativeBank& bank, const NarrativeSources& src, const SimConfig& cfg, std::string& error) {
   if (!parseBank(src.legacyTemplates, "legacy_templates.json", "legacy_templates", bank.legacy, error)) return false;
   if (!parseBank(src.gossip, "gossip.json", "gossip", bank.gossip, error)) return false;
+  if (!loadLandmarks(bank, src.town, error)) return false;
   if (!loadLifeEvents(bank, src.lifeEvents, cfg, error)) return false;
   if (!loadAchievementRules(bank, src.achievements, cfg, error)) return false;
   bank.sources = src;

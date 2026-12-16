@@ -491,9 +491,9 @@ ignoring case. Clashes found so far were renamed with `IhUI`:
   `FPackageName::DoesPackageExist`, and that the `ItsHistory` game module can
   be a dependency of `ItsHistoryUI` (it is only needed for
   `AIHPlayerController::ChooseVerb`).
-- Needs (hunger etc.) have no source in the sim or the contract yet:
-  `SetNeeds` is Blueprint-callable for whoever adds them. Until then the HUD
-  shows each need as "—" with an empty bar, never a guess.
+- Needs come from Gameplay's `UIHGameplaySubsystem::GetMood` (§13) while a
+  life is being played. `SetNeeds` stays Blueprint-callable. With no reading
+  the HUD shows each need as "—" with an empty bar, never a guess.
 - Nearby: nothing calls `SetNearbyPeople` yet, so the HUD reads the 5 nearest
   `AIHCharacter`s within `NearbyRadiusCm` itself (`RefreshNearbyFromWorld`,
   twice a second); a caller of `SetNearbyPeople` takes over.
@@ -540,12 +540,15 @@ Console commands (module `ItsHistoryUI`, `Private/IhUIConsole.cpp`):
 | `ih.ui.close <screen\|all>` | closes it (`all`: everything but the HUD) |
 | `ih.ui.shot <screen> [name]` | opens it, waits 0.75 s, screenshots with UI to `-ihshotsdir=` or `Saved/IHShots` as `<name>.png` (default `ui_<screen>`), logs `IH_UI_SHOT <name> <path>` |
 | `ih.ui.list` | each screen's class (WBP or native), whether it is open and code-built, and whether CommonUI routing is on |
+| `ih.ui.backtest [screen ...]` | for each screen (default `notebook`): opens it, waits 0.5 s, presses Esc through `FSlateApplication` (key down, then up: the real route through focus, CommonUI and Enhanced Input), waits 0.4 s and logs `IH_UI_BACKTEST <screen> PASS route=…` or `FAIL <not-opened\|not-active-before-esc\|still-open> route=<commonui\|commonui-viewport+ia_ui_back\|fallback+ia_ui_back>`, then `IH_UI_BACKTEST_DONE <passed>/<total>`. No mouse needed. Run it in a standalone or packaged game (not PIE, where an unhandled Esc can stop the session), with the window focused and the full console closed (use `-ExecCmds` or the one-line console). "Closed" means the screen is no longer active. For `wheel`, Slice's IA_Cancel also closes it |
 
 Screens: `hud wheel notebook people death timeskip rebirth achievements settings title newrun buildbuy`.
 On the runner: start the game with `-ihshots -ihshotsdir=<dir>` for the tour,
 or play and run e.g. `ih.ui.shot notebook`, `ih.ui.shot people`,
 `ih.ui.close all`, `ih.ui.shot title`, `ih.ui.shot settings` from the console
 (or `-ExecCmds="ih.ui.shot notebook"` once a run is going).
+Back check on the runner: `ih.ui.backtest notebook people achievements settings wheel`
+and grep the log for `IH_UI_BACKTEST`.
 
 ## 12. Build and buy panels (UI-05, card COL-15)
 
@@ -697,3 +700,27 @@ selected (strong amber Echo). The tag sits near the centre in the preview.
   `ItsHistoryBuild` module exists (`ShouldCompileBuildLib`). If Build later
   adds a module that compiles Libs/Build itself, ItsHistoryUI must depend on it
   and stop compiling its own copy, or monolithic builds get duplicate symbols.
+
+## 13. Gameplay cards and HUD (UI-07)
+
+The Gameplay studio's asks (Docs/Studios/gameplay.md) are bound to `UIHGameplaySubsystem` (module `ItsHistoryGameplay`, a private dependency of `ItsHistoryUI`) by `UIhGameplayBridge` (`Private/IhGameplayBridge.*`, owned by `UIhUISubsystem`).
+
+| Ask | Where |
+|---|---|
+| Stance picker (`OnStanceRequested`) | card: five stances, last one marked, "Same as last season" (or "Choose for me") keeps it for the season; `ChooseStance` |
+| Beat card (`OnBeatRequested`, 2nd param) | card that must be answered; `AnswerBeatChoice(i)`, then the result line on the same card |
+| Dawn card (`OnSeasonEnded`) | card: report card or job outcome, how work went, health, "Start the day" |
+| Chapter card | when the HUD sees this life's stage change: `GetChapterTitle` / `GetChapterSubtitle` |
+| Milestones (`OnMoment`) | card with Narrative's scene text; `deathbed` is left to the death screen |
+| Dare confirm | `UIhUISubsystem::OpenDareConfirm(DareId)`: tier, the sim's chance ("About 1 in 40"), cooldown; `TryDare` only on "Do it", the sim rolls |
+| Mood, needs | needs panel bars and the mood word in its header (`GetMood`) |
+| Current activity | line above the needs: "Eating · about an hour left" (+ "Autopilot") |
+| Skip ahead / Live out the years | pill buttons under the needs, shown only while `GetPacing` offers them |
+| Habits menu | not yet: a later card |
+
+Words come from `Libs/UI` `GameplayCards` (tested, sim-free, every string through `safeText`). One card at a time on `UIhGameplayCardScreen` (`EIhScreen::GameplayCard`, Modal layer, `WBP_GameplayCard` optional), stance and beat cards first.
+
+The clock: Gameplay's director pauses for its own moments (`BeginMoment`). For the UI's own cards (dawn, chapter, dare, a beat's result) the bridge calls `BeginMoment` and calls `EndMoment` when the last card closes. Card screens never use the UI's pause stack: a UI `SetSpeed` would count as the player's override and switch the director off. With no layout (headless runs) every card takes Gameplay's default at once, so nothing ever waits on an unseen card.
+
+Console: `ih.ui.open card` stages a stance card.
+

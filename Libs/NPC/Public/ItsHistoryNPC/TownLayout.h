@@ -18,7 +18,7 @@ namespace ihnpc {
 constexpr Id kLandmarkIdBase = 100000;
 
 struct TownLayout {
-  struct Spot { double x = 0, y = 0; }; // metres, +X east, +Y north
+  struct Spot { double x = 0, y = 0, z = 0; }; // metres, +X east, +Y north, +Z up
   std::map<std::string, Spot> byName;   // sim building name -> position
   std::vector<Place> landmarks;         // non-sim landmarks that have a role (Tuning::placeNames by landmark id)
 };

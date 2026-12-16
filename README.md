@@ -29,7 +29,7 @@ Runner options:
 |---|---|
 | `--seed N` | World seed. The same seed always gives the same history. |
 | `--lives N` | How many lives to play (default 4). |
-| `--policy P` | Scripted player: `family`, `saboteur` (Tony's "Extinction" run), `ownfather` (tries the causal loop), `mixed` (rotates). |
+| `--policy P` | Scripted player: `family`, `saboteur` (Tony's "Extinction" run), `ownfather` (tries the causal loop), `heir` (writes a will for Your Own Heir), `mixed` (rotates). |
 | `--config file.json` | Override any tuning value (see `Config/example-tuning.json`). |
 | `--dump-config` | Print every tunable with its default (`Config/defaults.json`). |
 | `--verbose` | List every event of each life. |

@@ -26,6 +26,9 @@
 #include "Widgets/CommonActivatableWidgetContainer.h"
 #include "IhScreens.h"
 #include "IhBuildBuyScreen.h"
+#include "IhGameplayBridge.h"
+#include "IhGameplayCardScreen.h"
+#include "IHGameplaySubsystem.h"
 #include "IhUIConverters.h"
 #include "IhUISettings.h"
 #include "IhUITheme.h"
@@ -306,6 +309,9 @@ void UIhUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Access->Apply();
 
 	BindSimDelegates();
+	// The gameplay layer (stance, beats, dawn cards, mood, pacing) when it runs.
+	GameplayBridge = NewObject<UIhGameplayBridge>(this);
+	GameplayBridge->Start(this, Collection.InitializeDependency<UIHGameplaySubsystem>());
 	if (SimSubsystem && SimSubsystem->HasRun())
 	{
 		BeginLife();
@@ -317,6 +323,11 @@ void UIhUISubsystem::Deinitialize()
 {
 	GetMutableDefault<UIhAccessibilitySettings>()->OnChanged.Remove(AccessibilityHandle);
 	RemoveInput();
+	if (GameplayBridge)
+	{
+		GameplayBridge->Stop();
+		GameplayBridge = nullptr;
+	}
 	UnbindSimDelegates();
 	if (PrimaryLayout)
 	{
@@ -519,6 +530,11 @@ void UIhUISubsystem::HandleFocusChanged(const FIHFocus& Focus)
 void UIhUISubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 {
 	const bool bAuto = UIhUISettings::Get()->bAutoScreens;
+	if (NewPhase != EIHPhase::Living && GameplayBridge)
+	{
+		// Gameplay drops its moments when the life ends: so do its cards.
+		GameplayBridge->ClearQueue();
+	}
 	switch (NewPhase)
 	{
 	case EIHPhase::Living:
@@ -1227,10 +1243,24 @@ void UIhUISubsystem::RebuildHud()
 	H.Omens = OmenMeter;
 	H.bHasOmenToast = bOmenToast;
 	H.OmenToast = OmenToast;
+	if (GameplayBridge)
+	{
+		GameplayBridge->FillHud(H);
+	}
+
+	// A new chapter of the same life (not a new life: rebirth has its own screen).
+	const bool bNewChapter = H.bValid && HudStagePerson == Life.Person && Life.Stage != HudStage
+		&& SimSubsystem->GetPhase() == EIHPhase::Living;
+	HudStagePerson = H.bValid ? Life.Person : INDEX_NONE;
+	HudStage = Life.Stage;
 
 	LastHud = H;
 	HudViewModel->SetFromVM(LastHud);
 	OnHudChanged.Broadcast(LastHud);
+	if (bNewChapter && GameplayBridge)
+	{
+		GameplayBridge->ShowChapter(Life.Stage);
+	}
 }
 
 void UIhUISubsystem::RefreshClock()
@@ -1250,6 +1280,48 @@ void UIhUISubsystem::RefreshClock()
 	LastHud.YearLabel = YearLabelOf(Date);
 	HudViewModel->SetDateText(LastHud.Date);
 	HudViewModel->SetTimeText(FText::Format(LOCTEXT("HudTime", "{0} {1}"), LastHud.Weekday, LastHud.TimeOfDay));
+	RefreshGameplayHud();
+}
+
+void UIhUISubsystem::RefreshGameplayHud()
+{
+	if (!GameplayBridge || !GameplayBridge->IsRunning() || !SimSubsystem || SimSubsystem->GetPhase() != EIHPhase::Living)
+	{
+		return;
+	}
+	float In[6];
+	bool bNeedsChanged = false;
+	const bool bChanged = GameplayBridge->Poll(In, bNeedsChanged);
+	if (bNeedsChanged)
+	{
+		for (int32 i = 0; i < 6; ++i)
+		{
+			Needs[i] = In[i];
+		}
+		bHasNeeds = true;
+	}
+	if (bChanged || bNeedsChanged)
+	{
+		RebuildHud();
+	}
+}
+
+bool UIhUISubsystem::OpenDareConfirm(FName DareId)
+{
+	return GameplayBridge && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living && GameplayBridge->OpenDareConfirm(DareId);
+}
+
+bool UIhUISubsystem::SkipAhead()
+{
+	return GameplayBridge && GameplayBridge->SkipAhead();
+}
+
+void UIhUISubsystem::LiveOutTheYears()
+{
+	if (GameplayBridge)
+	{
+		GameplayBridge->LiveOutTheYears();
+	}
 }
 
 void UIhUISubsystem::RebuildNotebook()
@@ -2170,6 +2242,7 @@ TSubclassOf<UIhActivatableScreen> UIhUISubsystem::NativeScreenClass(EIhScreen Sc
 	case EIhScreen::Title: return UIhTitleScreen::StaticClass();
 	case EIhScreen::NewRun: return UIhNewRunScreen::StaticClass();
 	case EIhScreen::BuildBuy: return UIhBuildBuyScreen::StaticClass();
+	case EIhScreen::GameplayCard: return UIhGameplayCardScreen::StaticClass();
 	}
 	return nullptr;
 }
@@ -2192,6 +2265,7 @@ TSubclassOf<UIhActivatableScreen> UIhUISubsystem::ScreenClass(EIhScreen Screen) 
 	case EIhScreen::Title: Soft = &S->TitleScreenClass; break;
 	case EIhScreen::NewRun: Soft = &S->NewRunScreenClass; break;
 	case EIhScreen::BuildBuy: Soft = &S->BuildBuyScreenClass; break;
+	case EIhScreen::GameplayCard: Soft = &S->GameplayCardScreenClass; break;
 	}
 	// The Widget Blueprint wins when it exists.
 	if (Soft && !Soft->IsNull() && FPackageName::DoesPackageExist(Soft->ToSoftObjectPath().GetLongPackageName()))
@@ -2212,7 +2286,8 @@ bool UIhUISubsystem::ParseScreen(const FString& Name, EIhScreen& Out)
 		{TEXT("death"), EIhScreen::Death}, {TEXT("timeskip"), EIhScreen::TimeSkip}, {TEXT("rebirth"), EIhScreen::Rebirth},
 		{TEXT("achievements"), EIhScreen::Achievements}, {TEXT("settings"), EIhScreen::Settings},
 		{TEXT("title"), EIhScreen::Title}, {TEXT("newrun"), EIhScreen::NewRun},
-		{TEXT("buildbuy"), EIhScreen::BuildBuy}, {TEXT("build"), EIhScreen::BuildBuy}, {TEXT("buy"), EIhScreen::BuildBuy}};
+		{TEXT("buildbuy"), EIhScreen::BuildBuy}, {TEXT("build"), EIhScreen::BuildBuy}, {TEXT("buy"), EIhScreen::BuildBuy},
+		{TEXT("gameplaycard"), EIhScreen::GameplayCard}, {TEXT("card"), EIhScreen::GameplayCard}};
 	const FString Key = Name.Replace(TEXT("_"), TEXT("")).Replace(TEXT("-"), TEXT(""));
 	for (const TPair<const TCHAR*, EIhScreen>& N : Names)
 	{
@@ -2256,6 +2331,7 @@ UIhActivatableScreen* UIhUISubsystem::OpenScreen(EIhScreen Screen)
 	case EIhScreen::Notebook:
 	case EIhScreen::LifeOverview:
 	case EIhScreen::BuildBuy: Layer = EIhUILayer::GameMenu; break;
+	case EIhScreen::GameplayCard: Layer = EIhUILayer::Modal; break;
 	default: Layer = EIhUILayer::Menu; break;
 	}
 	UIhActivatableScreen* Widget = Cast<UIhActivatableScreen>(PrimaryLayout->PushScreen(Layer, Class));
@@ -2756,6 +2832,15 @@ UIhActivatableScreen* UIhUISubsystem::StageScreen(EIhScreen Screen)
 			S->StagePreview();
 		}
 		return S;
+	}
+	case EIhScreen::GameplayCard:
+	{
+		// A stance card for today's obligation (school when there is none).
+		if (GameplayBridge && !GetOpenScreen(EIhScreen::GameplayCard))
+		{
+			GameplayBridge->StagePreview();
+		}
+		return GetOpenScreen(EIhScreen::GameplayCard) ? GetOpenScreen(EIhScreen::GameplayCard) : OpenScreen(Screen);
 	}
 	default:
 		return OpenScreen(Screen);

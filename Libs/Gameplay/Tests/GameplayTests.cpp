@@ -51,6 +51,10 @@ static void validateCatchesMistakes() {
   c.credit = "someone";
   CHECK(!validate(c).empty());
   c = C();
+  for (DareDef& d : c.dares)
+    if (d.id == "quarry_swim") d.danger = 0.0; // a risky dare with no danger
+  CHECK(!validate(c).empty());
+  c = C();
   std::swap(c.needs[0], c.needs[1]);
   CHECK(!validate(c).empty());
   c = C();
@@ -382,8 +386,10 @@ static void dares() {
   // Reckless waits for the sim's per-dare danger.
   c = checkDare(cfg, *reckless, 20, 0, 0.2, false);
   CHECK(!c.allowed);
-  c = checkDare(cfg, *reckless, 20, 0, 0.2, true);
-  CHECK(c.allowed && c.callsSim && c.deathChance == cfg.dare.recklessDeathChance);
+  c = checkDare(cfg, *reckless, 20, 0, 0.016, true);
+  CHECK(c.allowed && c.callsSim && c.deathChance == 0.016);
+  CHECK(!checkDare(cfg, *reckless, 20, 0, 1.0, true).allowed); // never a certain death
+  CHECK(reckless->danger > 0.0 && reckless->danger < deadly->danger && deadly->danger < 1.0);
   // Deadly shows the sim's own chance and goes through takeRisk.
   c = checkDare(cfg, *deadly, 30, 0, 0.2, false);
   CHECK(c.allowed && c.callsSim && c.deathChance == 0.2);

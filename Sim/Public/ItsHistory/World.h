@@ -38,6 +38,10 @@ struct RebirthPlan {
   PersonId chosenMother = kNone;
   bool choiceUnlocked = false; // the player picks among candidates (omens met)
   bool chosenByPlayer = false;
+  // Your Own Heir (relation "born_in_house"): the house the will left to the first
+  // child born in it. The loop holds while kin live there; the first birth to its
+  // household between earliestBirth and latestBirth takes the soul.
+  BuildingId heirHouse = kNone;
   // Nobody is left to be born as; the town plays out unseen before the run ends.
   bool epilogue = false;
 };
@@ -152,9 +156,11 @@ public:
   Person& person(PersonId id) { return people[size_t(id)]; }
   const Person& person(PersonId id) const { return people[size_t(id)]; }
   Household& household(HouseholdId id) { return households[size_t(id)]; }
+  const Household& household(HouseholdId id) const { return households[size_t(id)]; }
   Building& building(BuildingId id) { return buildings[size_t(id)]; }
   const Building& building(BuildingId id) const { return buildings[size_t(id)]; }
   Record& record(RecordId id) { return records[size_t(id)]; }
+  const Record& record(RecordId id) const { return records[size_t(id)]; }
   Fact& fact(FactId id) { return facts[size_t(id)]; }
   const Fact& fact(FactId id) const { return facts[size_t(id)]; }
   Soul& soul(SoulId id) { return souls[size_t(id)]; }

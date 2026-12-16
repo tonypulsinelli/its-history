@@ -24,12 +24,15 @@ void leaveHousehold(World& w, PersonId pid) {
   p.household = kNone;
   if (h.members.empty()) {
     h.dissolved = true;
-    if (h.home != kNone) {
-      w.building(h.home).occupant = kNone;
+    const BuildingId home = h.home;
+    if (home != kNone) {
+      w.building(home).occupant = kNone;
       h.home = kNone;
     }
     w.treasury += h.wealth * 0.5; // unclaimed estates go to the town
     h.wealth = 0;
+    // A house a will left to the first child born in it stays in the family.
+    if (home != kNone && w.rebirth.active && w.rebirth.heirHouse == home) keepHeirHouseInFamily(w, w.rebirth.previous, home);
   }
 }
 
@@ -359,7 +362,10 @@ static void jobMarket(World& w) {
     Person& p = w.person(id);
     if (p.workplace == kNone) continue;
     const Building& b = w.building(p.workplace);
-    if (!b.open || p.ageYears(w.today) >= pc.retireAge) p.workplace = kNone;
+    if (!b.open) {
+      p.workplace = kNone;
+      p.laidOffOn = w.today; // the place closed under them
+    } else if (p.ageYears(w.today) >= pc.retireAge) p.workplace = kNone;
     else used[size_t(p.workplace)]++;
   }
   std::vector<PersonId> seekers;

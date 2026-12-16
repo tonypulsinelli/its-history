@@ -484,13 +484,59 @@ int PlayerApi::riskCooldownDaysLeft() const { return riskCooldownLeft(sim_.world
 
 double PlayerApi::riskDeathChance(double danger) const { return riskChanceFor(sim_.world(), danger); }
 
-bool PlayerApi::takeRisk(const std::string& what, double danger) {
+// Who dared you, when the game doesn't say: your closest living friend of about
+// your age (both ways at social.friendThreshold), or nobody. No dice.
+static PersonId dareFriend(const World& w, PersonId me) {
+  const double t = w.cfg.social.friendThreshold;
+  const double myAge = w.person(me).ageYears(w.today);
+  PersonId best = kNone;
+  double bestAffinity = -2.0;
+  for (PersonId c : w.contacts(me)) {
+    const Person& o = w.person(c);
+    if (c == me || !o.present() || std::fabs(o.ageYears(w.today) - myAge) > w.cfg.health.dareFriendMaxAgeGap) continue;
+    const Opinion* mine = w.opinion(me, c);
+    const Opinion* theirs = w.opinion(c, me);
+    if (!mine || !theirs || mine->affinity < t || theirs->affinity < t) continue;
+    if (mine->affinity > bestAffinity || (mine->affinity == bestAffinity && c < best)) {
+      best = c;
+      bestAffinity = mine->affinity;
+    }
+  }
+  return best;
+}
+
+bool PlayerApi::takeRisk(const std::string& what, double danger, const std::string& place, PersonId daredBy) {
   if (!alive()) return false;
   World& w = world();
   if (riskCooldownLeft(w) > 0) return false; // one risk a season
   w.playerRiskDay = w.today;
-  if (!w.rng.chance(riskChanceFor(w, danger))) return false;
-  sys::kill(w, self().id, what, DeathKind::Accident);
+  const PersonId me = self().id;
+  // A dare at a place is remembered: who put you up to it, and where.
+  if (!place.empty()) {
+    // A darer the game names must be someone here and alive; otherwise nobody
+    // (never a stand-in). Only when the game names nobody does the sim pick.
+    if (daredBy == kNone) daredBy = dareFriend(w, me);
+    else if (!validTarget(w, me, daredBy)) daredBy = kNone;
+  } else {
+    daredBy = kNone;
+  }
+  if (!w.rng.chance(riskChanceFor(w, danger))) {
+    if (!place.empty()) {
+      std::string where = place;
+      std::replace(where.begin(), where.end(), '_', ' ');
+      const FactId f = w.addFact(FactKind::Town, 0.3,
+                                 w.nameOf(me) + " took a dare at " + where +
+                                     (daredBy != kNone ? " (" + w.nameOf(daredBy) + " dared them)" : "") + " and lived",
+                                 daredBy != kNone ? std::vector<PersonId>{me, daredBy} : std::vector<PersonId>{me},
+                                 w.playerSoul);
+      w.witness(f);
+    }
+    return false;
+  }
+  if (!self().hasFlag("riskDeath")) self().flags.push_back("riskDeath"); // the player's own dare
+  self().deathPlace = place;
+  self().daredBy = daredBy;
+  sys::kill(w, me, what, DeathKind::Accident);
   w.refreshLiving();
   return true;
 }
@@ -538,6 +584,27 @@ void Simulation::setBuildingPlanText(BuildingId building, const std::string& tex
   World& w = *world_;
   if (building < 0 || building >= BuildingId(w.buildings.size()) || text.size() > kMaxBuildingPlanBytes) return;
   w.buildings[size_t(building)].planText = text;
+}
+
+RecordId PlayerApi::writeWill(const std::vector<WillClause>& clauses) {
+  World& w = world();
+  if (!alive() || actionsLeft() <= 0) return kNone;
+  const PersonId me = self().id;
+  if (self().ageYears(w.today) < w.cfg.population.adultAge) return kNone;
+  std::vector<WillClause> will;
+  if (!sys::checkWill(w, me, clauses, will) || !spend()) return kNone;
+  return sys::fileWill(w, me, will);
+}
+
+bool PlayerApi::writeEpitaph(const std::string& text) {
+  World& w = world();
+  if (!alive()) return false;
+  Person& me = self();
+  if (me.ageYears(w.today) < w.cfg.population.elderAge) return false;
+  if (text.size() > size_t(std::max(0, w.cfg.legacy.maxEpitaphChars))) return false;
+  if (text.find_first_not_of(" \t\r\n") == std::string::npos) return false;
+  me.epitaph = text;
+  return true;
 }
 
 bool PlayerApi::quitJob() {

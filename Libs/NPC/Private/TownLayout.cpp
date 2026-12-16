@@ -6,11 +6,12 @@
 namespace ihnpc {
 
 namespace {
-bool xy(const JsonValue* v, double& x, double& y) {
+bool xy(const JsonValue* v, double& x, double& y, double* z = nullptr) {
   if (!v || v->type != JsonValue::Type::Array || v->array.size() < 2) return false;
   if (v->array[0].type != JsonValue::Type::Number || v->array[1].type != JsonValue::Type::Number) return false;
   x = v->array[0].number / 100.0; // cm -> m
   y = v->array[1].number / 100.0;
+  if (z && v->array.size() > 2 && v->array[2].type == JsonValue::Type::Number) *z = v->array[2].number / 100.0;
   return true;
 }
 const std::string* str(const JsonValue* v) { return v && v->type == JsonValue::Type::String ? &v->string : nullptr; }
@@ -32,7 +33,7 @@ bool loadTownLayout(const std::string& lotsJson, const std::string& planJson, co
     const std::string* address = str(l.get("address"));
     const JsonValue* tr = l.get("transform");
     TownLayout::Spot s;
-    if (!sim || sim->type != JsonValue::Type::Bool || !sim->boolean || !address || !tr || !xy(tr->get("location"), s.x, s.y)) continue;
+    if (!sim || sim->type != JsonValue::Type::Bool || !sim->boolean || !address || !tr || !xy(tr->get("location"), s.x, s.y, &s.z)) continue;
     out.byName[*address] = s;
   }
 
@@ -42,7 +43,7 @@ bool loadTownLayout(const std::string& lotsJson, const std::string& planJson, co
     for (const JsonValue& s : ls->array) {
       const std::string* id = str(s.get("id"));
       TownLayout::Spot p;
-      if (id && xy(s.get("centre"), p.x, p.y)) sites[*id] = p;
+      if (id && xy(s.get("centre"), p.x, p.y, &p.z)) sites[*id] = p;
     }
   }
   const JsonValue* marks = plan.get("landmarks");
@@ -66,6 +67,7 @@ bool loadTownLayout(const std::string& lotsJson, const std::string& planJson, co
     p.name = name ? *name : *id;
     p.x = site->second.x;
     p.y = site->second.y;
+    p.z = site->second.z;
     out.landmarks.push_back(p);
   }
   return true;
