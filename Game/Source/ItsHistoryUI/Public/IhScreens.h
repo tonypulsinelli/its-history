@@ -16,6 +16,7 @@
 #include "IhScreens.generated.h"
 
 class UBorder;
+class UCanvasPanelSlot;
 class UCheckBox;
 class UCommonButtonBase;
 class UIhButton;
@@ -226,6 +227,20 @@ private:
 	bool bClaimedHud = false;
 	float ClockTimer = 0.f;
 	float NearbyTimer = 0.f;
+
+	// Townsfolk speech bubbles (UI-15): a small pool behind the HUD panels,
+	// moved over each speaker's head every frame.
+	struct FIhSpeechBubble
+	{
+		TWeakObjectPtr<UBorder> Box;
+		TWeakObjectPtr<UTextBlock> Text;
+		TWeakObjectPtr<UCanvasPanelSlot> CanvasSlot;
+		int32 PersonId = INDEX_NONE;
+		bool bToPlayer = false;
+	};
+	TArray<FIhSpeechBubble> SpeechBubbles;
+	float SpeechTimer = 0.f;
+	void TickSpeechBubbles(float DeltaTime);
 
 	// Code layout (null with a designer tree).
 	TArray<FIhNeedRow> NeedRows;

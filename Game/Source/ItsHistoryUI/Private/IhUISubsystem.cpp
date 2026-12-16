@@ -27,6 +27,8 @@
 #include "IhScreens.h"
 #include "IhBuildBuyScreen.h"
 #include "IhGameplayBridge.h"
+#include "IhSpeechBridge.h"
+#include "IHNpcLife.h"
 #include "IhGameplayCardScreen.h"
 #include "IhDayScreen.h"
 #include "IHGameplaySubsystem.h"
@@ -313,6 +315,9 @@ void UIhUISubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	// The gameplay layer (stance, beats, dawn cards, mood, pacing) when it runs.
 	GameplayBridge = NewObject<UIhGameplayBridge>(this);
 	GameplayBridge->Start(this, Collection.InitializeDependency<UIHGameplaySubsystem>());
+	// NPC life's speech for the HUD's bubbles.
+	SpeechBridge = NewObject<UIhSpeechBridge>(this);
+	SpeechBridge->Start(Collection.InitializeDependency<UIHNpcLife>());
 	if (SimSubsystem && SimSubsystem->HasRun())
 	{
 		BeginLife();
@@ -328,6 +333,11 @@ void UIhUISubsystem::Deinitialize()
 	{
 		GameplayBridge->Stop();
 		GameplayBridge = nullptr;
+	}
+	if (SpeechBridge)
+	{
+		SpeechBridge->Stop();
+		SpeechBridge = nullptr;
 	}
 	UnbindSimDelegates();
 	if (PrimaryLayout)
@@ -1858,6 +1868,24 @@ void UIhUISubsystem::PopPause()
 			SimSubsystem->SetSpeed(SpeedBeforePause);
 		}
 	}
+}
+
+void UIhUISubsystem::GetSpeakingNow(TArray<FIhSpeakingNow>& Out)
+{
+	Out.Reset();
+	if (SpeechBridge && SimSubsystem && SimSubsystem->GetPhase() == EIHPhase::Living)
+	{
+		SpeechBridge->Gather(Out);
+	}
+	else if (SpeechBridge)
+	{
+		SpeechBridge->Reset();
+	}
+}
+
+int32 UIhUISubsystem::GetPlayerPersonId() const
+{
+	return SimSubsystem ? SimSubsystem->GetPlayerPerson() : INDEX_NONE;
 }
 
 void UIhUISubsystem::StartNewRun(EIHLifePreset LifeLength, int32 Seed)
