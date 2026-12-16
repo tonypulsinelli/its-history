@@ -157,7 +157,8 @@
     "archiveRecordDecayPerYear": 0.4,
     "houseRecordDecayPerYear": 1.2,
     "newOccupantDiscardChance": 0.3,
-    "maxNewspaperItemsPerYear": 6
+    "maxNewspaperItemsPerYear": 6,
+    "newspaperWorkplace": "Newspaper"
   },
   "reincarnation": {
     "gapBuckets": [

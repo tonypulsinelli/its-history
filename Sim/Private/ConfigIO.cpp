@@ -398,6 +398,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("houseRecordDecayPerYear", l.houseRecordDecayPerYear);
     v.f("newOccupantDiscardChance", l.newOccupantDiscardChance);
     v.f("maxNewspaperItemsPerYear", l.maxNewspaperItemsPerYear);
+    v.f("newspaperWorkplace", l.newspaperWorkplace);
   });
   v.obj("reincarnation", [&] {
     auto& r = c.reincarnation;

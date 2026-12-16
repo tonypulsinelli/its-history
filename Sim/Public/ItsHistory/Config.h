@@ -211,6 +211,7 @@ struct LegacyConfig {
   double houseRecordDecayPerYear = 1.2;
   double newOccupantDiscardChance = 0.3; // chance new residents throw out old papers
   int maxNewspaperItemsPerYear = 6;
+  std::string newspaperWorkplace = "Newspaper"; // workplace that prints the yearly paper
 };
 
 struct ReincarnationConfig {

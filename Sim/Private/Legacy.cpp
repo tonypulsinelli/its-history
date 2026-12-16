@@ -221,7 +221,7 @@ static void decayRecords(World& w) {
 static void printNewspaper(World& w, Day yearStart) {
   bool paper = false;
   for (const auto& b : w.buildings)
-    if (b.kind == BuildingKind::Workplace && b.open && w.cfg.town.workplaces[size_t(b.workplaceDef)].name == "Newspaper")
+    if (b.kind == BuildingKind::Workplace && b.open && w.cfg.town.workplaces[size_t(b.workplaceDef)].name == w.cfg.legacy.newspaperWorkplace)
       paper = true;
   if (!paper) return;
   std::vector<FactId> items;
