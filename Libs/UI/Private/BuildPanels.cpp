@@ -15,7 +15,7 @@ namespace {
 const char* buildOwnRefusalCopy(ihb::Refusal r) {
   switch (r) {
     case ihb::Refusal::TooYoung: return "Children can't build or buy. That comes later.";
-    case ihb::Refusal::TeenOwnRoomOnly: return "Teens can only decorate their own room.";
+    case ihb::Refusal::TeenInteriorOnly: return "Teens can work on the inside of the house, not add to it.";
     case ihb::Refusal::TenantOwnRoomOnly: return "You rent here, so only your own room is yours to change.";
     case ihb::Refusal::UnknownPiece: return "That isn't in the catalog.";
     case ihb::Refusal::Occupied: return "Something is already there.";
@@ -142,11 +142,11 @@ std::string buildRefusalCopy(ihb::Refusal r) {
 }
 
 std::string buildAvailabilityCopy(ihb::Refusal r, const ihb::PieceDef& def, const ihb::Builder& who) {
+  (void)who; // kept in the signature for tenant and age copy
   switch (r) {
     case ihb::Refusal::Ok: return "";
-    case ihb::Refusal::TeenOwnRoomOnly:
-      if (def.teen && who.ownRoom.empty()) return "Only for your own room, and you don't have one here.";
-      return def.teen ? "Only in your own room." : "Grown-ups only. You can decorate your own room.";
+    case ihb::Refusal::TeenInteriorOnly:
+      return "Grown-ups only. Teens can work on the inside of the house.";
     case ihb::Refusal::TenantOwnRoomOnly:
       return "You rent here. Only things for your own room.";
     case ihb::Refusal::NoSupport: return "Needs a house to go on.";
@@ -288,7 +288,7 @@ BuyCatalogVM buildBuyCatalog(const ihb::Catalog& cat, const ihb::Rules& rules, c
     if (d.keepPct >= 80) e.hints.push_back("Later owners tend to keep it.");
     else if (d.keepPct <= 25) e.hints.push_back("Later owners often replace it.");
     if (d.category == ihb::Category::Furniture && d.outdoor) e.hints.push_back("Goes in the yard.");
-    if (d.teen) e.hints.push_back("Teens can put it in their own room.");
+    if (d.teen) e.hints.push_back("Teens can do this too.");
     e.hintLine = buildJoin(e.hints, " ");
     e.refusal = i < avail.size() ? avail[i] : ihb::Refusal::UnknownPiece;
     e.available = e.refusal == ihb::Refusal::Ok;
@@ -320,9 +320,8 @@ BuyCatalogVM buildBuyCatalog(const ihb::Catalog& cat, const ihb::Rules& rules, c
     vm.heading = "Build";
     vm.subheading = buildRefusalCopy(ihb::Refusal::TooYoung);
   } else if (who.ageYears < rules.adultAge) {
-    vm.heading = "Decorate your room";
-    vm.subheading = who.ownRoom.empty() ? "You don't have a room of your own here."
-                                        : "Teens can change their own room. You have " + vm.wealthTag + ".";
+    vm.heading = "Fix up the house";
+    vm.subheading = "Teens can change anything inside, but can't build on. You have " + vm.wealthTag + ".";
   } else if (!who.owns && who.tenant) {
     vm.heading = "Decorate your room";
     vm.subheading = "You rent here. You have " + vm.wealthTag + ".";
@@ -343,7 +342,7 @@ PlacementTagVM buildPlacementTag(const ihb::Catalog& cat, const ihb::Rules& rule
   PlacementTagVM vm;
   if (!hovered) return vm;
   const ihb::Action& act = *hovered;
-  const ihb::Verdict v = ihb::check(plan, cat, rules, who, act);
+  const ihb::Verdict v = ihb::checkAction(plan, cat, rules, who, act);
   vm.visible = true;
   vm.demolish = act.kind == ihb::Action::Kind::Demolish;
   vm.refusal = v.refusal;
@@ -426,6 +425,8 @@ PlacementTagVM buildPlacementTag(const ihb::Catalog& cat, const ihb::Rules& rule
 PlanInspectVM buildPlanInspect(const ihb::Catalog& cat, const ihb::Plan& plan, const ihb::Builder& who,
                                const BuildKnowledge& know, uint32_t selectedUid) {
   PlanInspectVM vm;
+  vm.listed = know.listed;
+  if (know.listed) vm.listedLine = "Heritage listed. Later owners will mostly keep what's here.";
   vm.lotWidth = plan.lot.width;
   vm.lotDepth = plan.lot.depth;
   // recognise() only ever looks at the player's own soul.

@@ -545,8 +545,8 @@ changes a plan or spends money.
 
 ### What the player sees (`WBP_BuildBuy`, `UIhBuildBuyScreen`)
 
-- **Catalog panel, bottom left.** "Build" (or "Decorate your room" for teens
-  and tenants), "You have $400." (or why nothing can be built), category tabs
+- **Catalog panel, bottom left.** "Build" (or "Fix up the house" for teens,
+  "Decorate your room" for tenants), "You have $400." (or why nothing can be built), category tabs
   from the catalog's own categories (Rooms & structure, Doors & windows,
   Stairs & roofs, Yard & garden, Furniture, Paint & floors; a tab only shows
   if the catalog has pieces for it), and a grid of entry cards, three to a
@@ -554,7 +554,7 @@ changes a plan or spends money.
   charges), build days (`Instant`, `3 days`), a PERMIT badge (tooltip:
   `Permit $15, 7 days`) and a YOUR MARK badge for signature pieces. Entries
   `availability()` refuses are greyed with the reason on the card and in the
-  tooltip ("Teens can only decorate their own room.", "You can't afford it
+  tooltip ("Grown-ups only. Teens can work on the inside of the house.", "You can't afford it
   ($540)."). Clicking an available card picks it (`OnPieceChosen(PieceId)` for
   Slice's cursor); clicking a greyed one only shows why. Under the grid: the
   picked piece's wear / keep / survivor hints.
@@ -677,12 +677,10 @@ selected (strong amber Echo). The tag sits near the centre in the preview.
 
 ### UE compile rules for the Build headers
 
-- `ItsHistoryBuild/Edit.h` declares `ihb::check(...)`, which UE's `check()`
-  macro (Misc/AssertionMacros.h) mangles. Any UE file that includes `Edit.h`
-  or `BuildViewModels.h` after CoreMinimal must wrap the includes in
-  `#pragma push_macro("check")` / `#undef check` ... `#pragma pop_macro("check")`
-  (see `IhBuildBuyScreen.cpp`). The Lib wrappers only see `HAL/Platform.h`
-  and don't need it.
+- Call `ihb::checkAction`, never `ihb::check`: UE's `check()` macro
+  (Misc/AssertionMacros.h) hides the old name. Build PR #44 made `check` an
+  alias under `#ifndef check`, so `Edit.h` can be included after CoreMinimal
+  with no macro guard.
 - `ItsHistoryUI.Build.cs` compiles Libs/Build into this module only while no
   `ItsHistoryBuild` module exists (`ShouldCompileBuildLib`). If Build later
   adds a module that compiles Libs/Build itself, ItsHistoryUI must depend on it

@@ -87,7 +87,7 @@ struct BuyEntryVM {
   std::string permitTag;  // "Permit $15, 7 days" or ""
   bool signature = false; // carries the builder's mark, one a life
   bool outdoor = false;
-  bool teen = false;      // a teen may put it in their own room
+  bool teen = false;      // interior work a teen may do anywhere in the home
   bool artPending = false; // World art's kit module is still "TBD:" or empty (BLD-04)
   std::vector<std::string> hints; // wear / keep / survivor / signature lines
   std::string hintLine;   // hints joined with " "
@@ -102,7 +102,7 @@ struct BuyCatalogVM {
   std::vector<BuyEntryVM> entries; // by tab, then cost, then id (independent of CSV row order)
   int available = 0;
   bool anyAvailable = false;
-  // "Build", "Decorate your room" (teens, tenants), or the reason nothing is
+  // "Build", "Fix up the house" (teens), "Decorate your room" (tenants), or the reason nothing is
   // possible ("You're too young to build.").
   std::string heading;
   std::string subheading; // "You have $900." / the age line
@@ -166,6 +166,9 @@ struct BuildKnowledge {
   int startYear = 1;               // TownConfig::startYear
   std::string yearPrefix = "Year "; // TownConfig::yearPrefix
   int daysPerYear = 364;           // ih::kDaysPerYear
+  // The building is heritage-listed (ihb::GapInput::listed): public record,
+  // so the character may know it.
+  bool listed = false;
 };
 
 // A recognise() hit: the player's feeling, amber, never character knowledge.
@@ -213,6 +216,8 @@ struct PlanInspectVM {
   // Echoes of pieces that are gone ("Something is missing here."), strongest first.
   std::vector<BuildEchoVM> traces;
   int echoCount = 0;                  // pieces with an echo + traces
+  bool listed = false;                // heritage-listed building
+  std::string listedLine;             // "Heritage listed. Later owners will mostly keep what's here."
   int lotWidth = 0, lotDepth = 0;
 };
 

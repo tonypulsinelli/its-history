@@ -16,10 +16,6 @@
 #include "Misc/Paths.h"
 
 #include "Lib/IhUILibInclude.h"
-// ihb::check() collides with UE's check() macro (Misc/AssertionMacros.h).
-// This file never calls ihb::check itself; the guard only lets Edit.h parse.
-#pragma push_macro("check")
-#undef check
 IH_UI_LIB_BEGIN
 #include "ItsHistoryBuild/Catalog.h"
 #include "ItsHistoryBuild/Edit.h"
@@ -27,7 +23,6 @@ IH_UI_LIB_BEGIN
 #include "ItsHistoryBuild/Plan.h"
 #include "ItsHistoryUI/BuildViewModels.h"
 IH_UI_LIB_END
-#pragma pop_macro("check")
 
 #define LOCTEXT_NAMESPACE "ItsHistoryUI"
 
@@ -355,6 +350,16 @@ void UIhBuildBuyScreen::SetBuildKnowledge(int64 PlayerSoul, const TMap<int64, FS
 	Rebuild();
 }
 
+void UIhBuildBuyScreen::SetBuildListed(bool bListed)
+{
+	if (!State)
+	{
+		State = new FIhBuildBuyState();
+	}
+	State->Know.listed = bListed;
+	Rebuild();
+}
+
 void UIhBuildBuyScreen::SetCalendar(int32 StartYear, const FString& YearPrefix)
 {
 	if (!State)
@@ -471,6 +476,7 @@ void UIhBuildBuyScreen::Rebuild()
 	ShownTabs.Reset();
 	ShownEntries.Reset();
 	ShownTraces.Reset();
+	ShownListedLine = FText::GetEmpty();
 	ShownTag = FIhPlacementTagVM();
 	ShownPiece = FIhInspectPieceVM();
 	bShownPiece = false;
@@ -520,6 +526,7 @@ void UIhBuildBuyScreen::Rebuild()
 	{
 		ShownTraces.Add(ToEcho(Trace));
 	}
+	ShownListedLine = T(VM.inspect.listedLine);
 	ApplyCatalog();
 	ApplyTag();
 	ApplyInspect();
@@ -734,6 +741,7 @@ void UIhBuildBuyScreen::ApplyInspect()
 {
 	using namespace IhBuildBuyImpl;
 	OnInspectUpdated(ShownPiece, bShownPiece, ShownTraces);
+	SetLine(InspectListedText.Get(), ShownListedLine);
 	ShowIf(InspectDetails.Get(), bShownPiece);
 	ShowIf(InspectEmptyText.Get(), !bShownPiece);
 	if (bShownPiece)
@@ -916,6 +924,10 @@ void UIhBuildBuyScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 		UTextBlock* Restored = Build.Para(FText::GetEmpty(), EIhFontRole::UI, 12.f, IhStyle::Regular, EIhTone::Muted);
 		IhSlot::V(Details, Restored, FMargin(0.f, 4.f, 0.f, 0.f));
 		IhSlot::V(Box, Details);
+		// Heritage listing: public record, so ordinary ink (not Echo amber).
+		UTextBlock* Listed = Build.Para(FText::GetEmpty(), EIhFontRole::UI, 12.f, IhStyle::Medium, EIhTone::PanelText);
+		Listed->SetVisibility(ESlateVisibility::Collapsed);
+		IhSlot::V(Box, Listed, FMargin(0.f, 8.f, 0.f, 0.f));
 
 		// The echo: amber, and only ever the player's feeling.
 		UBorder* Echo = Build.Box(EIhTone::Panel, 12.f, FMargin(14.f, 10.f), 1.f, EIhTone::Echo, 1.5f, TEXT("EchoPanel"));
@@ -938,6 +950,7 @@ void UIhBuildBuyScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 		InspectFloorText = Floor;
 		InspectReadyText = Ready;
 		InspectRestoredText = Restored;
+		InspectListedText = Listed;
 		EchoPanel = Echo;
 		EchoLabelText = EchoLabel;
 		EchoNoteText = EchoNote;

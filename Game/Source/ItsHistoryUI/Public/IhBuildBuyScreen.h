@@ -191,6 +191,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "It's History|Build")
 	void SetBuildKnowledge(int64 PlayerSoul, const TMap<int64, FString>& KnownNames);
 
+	// The building is heritage-listed (ihb::GapInput::listed). A public record,
+	// so the inspector says so in ink: later owners keep most of what's here.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Build")
+	void SetBuildListed(bool bListed);
+
 	// The town calendar for "Year 34" (TownConfig::startYear, yearPrefix).
 	UFUNCTION(BlueprintCallable, Category = "It's History|Build")
 	void SetCalendar(int32 StartYear, const FString& YearPrefix);
@@ -312,6 +317,7 @@ private:
 	FIhInspectPieceVM ShownPiece;
 	bool bShownPiece = false;
 	TArray<FIhBuildEchoVM> ShownTraces;
+	FText ShownListedLine;
 	int32 CurrentTab = 0;
 	FString PickedPieceId;
 	bool bTagPositionSet = false;
@@ -329,6 +335,7 @@ private:
 	TWeakObjectPtr<UTextBlock> InspectFloorText;
 	TWeakObjectPtr<UTextBlock> InspectReadyText;
 	TWeakObjectPtr<UTextBlock> InspectRestoredText;
+	TWeakObjectPtr<UTextBlock> InspectListedText;
 	TWeakObjectPtr<UTextBlock> InspectEmptyText;
 	TWeakObjectPtr<UWidget> InspectDetails;
 	TWeakObjectPtr<UTextBlock> EchoNoteText;

@@ -145,19 +145,23 @@ TEST_CASE(ui_build_availability_greys_teen_and_child_entries) {
       ++teenPieces;
       CHECK(e.available);
     } else {
-      CHECK(!e.available && e.refusal == ihb::Refusal::TeenOwnRoomOnly);
+      CHECK(!e.available && e.refusal == ihb::Refusal::TeenInteriorOnly);
       CHECK(!e.reason.empty());
     }
   }
   CHECK(teenPieces > 0 && t.available == teenPieces);
-  CHECK(t.heading == "Decorate your room");
-  // A teen with no room of their own: nothing, and the reason says why.
+  CHECK(t.heading == "Fix up the house");
+  // Teens (Apoth/TP, 16 Dec): any interior work anywhere in the home, own room or not.
   ihb::Builder roomless = teen;
   roomless.ownRoom.clear();
   const BuyCatalogVM r = buildBuyCatalog(data().cat, data().rules, plan, roomless);
-  CHECK(!r.anyAvailable);
+  CHECK(r.anyAvailable && r.available == teenPieces);
   const BuyEntryVM* poster = entryFor(r, "poster");
-  CHECK(poster && poster->reason.find("own room") != std::string::npos);
+  CHECK(poster && poster->available);
+  // ...but no additions: a room is refused, and the card says teens can do the inside.
+  const BuyEntryVM* room = entryFor(r, "room");
+  CHECK(room && !room->available && room->refusal == ihb::Refusal::TeenInteriorOnly);
+  CHECK(room->reason.find("inside") != std::string::npos);
   // An adult who can't afford the pool sees it greyed with the price.
   ihb::Builder poor = adultOwner();
   poor.wealth = 100;
@@ -182,7 +186,7 @@ TEST_CASE(ui_build_cost_tags_and_permit_fees_match_check) {
       ihb::Action::place("paint", 2, 1),
   };
   for (const ihb::Action& a : actions) {
-    const ihb::Verdict v = ihb::check(plan, data().cat, data().rules, who, a);
+    const ihb::Verdict v = ihb::checkAction(plan, data().cat, data().rules, who, a);
     CHECK_MSG(v.ok(), a.def + ": " + ihb::refusalName(v.refusal));
     const PlacementTagVM tag = buildPlacementTag(data().cat, data().rules, plan, who, &a);
     CHECK(tag.visible && tag.ok && tag.reason.empty());
@@ -203,7 +207,7 @@ TEST_CASE(ui_build_cost_tags_and_permit_fees_match_check) {
   // Without a permit: NeedsPermit is a warning with the fee, and the total adds it.
   ihb::Builder filing = adultOwner();
   const ihb::Action room = ihb::Action::place("room", 4, 1);
-  const ihb::Verdict v = ihb::check(plan, data().cat, data().rules, filing, room);
+  const ihb::Verdict v = ihb::checkAction(plan, data().cat, data().rules, filing, room);
   CHECK(v.refusal == ihb::Refusal::NeedsPermit);
   const PlacementTagVM tag = buildPlacementTag(data().cat, data().rules, plan, filing, &room);
   CHECK(!tag.ok && tag.needsPermitFirst);
@@ -232,7 +236,7 @@ TEST_CASE(ui_build_refunds_blockers_and_demolish_lists) {
   CHECK(s.title.find("Sofa") != std::string::npos);
   // Removing the side room takes its wall and the armchair with it.
   const ihb::Action raze = ihb::Action::demolish(side);
-  const ihb::Verdict v = ihb::check(plan, data().cat, data().rules, who, raze);
+  const ihb::Verdict v = ihb::checkAction(plan, data().cat, data().rules, who, raze);
   const PlacementTagVM r = buildPlacementTag(data().cat, data().rules, plan, who, &raze);
   CHECK(r.alsoRemoved.size() == v.alsoRemoved.size() && !r.alsoRemoved.empty());
   for (size_t i = 0; i < r.alsoRemoved.size() && i < v.alsoRemoved.size(); ++i) CHECK(r.alsoRemoved[i].uid == v.alsoRemoved[i]);
@@ -449,4 +453,17 @@ TEST_CASE(ui_build_missing_echo_reads_mid_sentence) {
   faint.strength = kStrongBuildEcho - 1;
   faint.missing = true;
   CHECK(buildEchoLine(faint, data().cat).text == "Something is missing here.");
+}
+
+TEST_CASE(ui_build_heritage_listing_shows_in_the_inspector) {
+  ihb::Plan plan;
+  ihb::Builder who;
+  BuildKnowledge know;
+  buildPreviewContext(data().cat, data().rules, plan, who, know);
+  CHECK(!buildPlanInspect(data().cat, plan, who, know, 0).listed);
+  CHECK(buildPlanInspect(data().cat, plan, who, know, 0).listedLine.empty());
+  know.listed = true;
+  const PlanInspectVM l = buildPlanInspect(data().cat, plan, who, know, 0);
+  CHECK(l.listed && l.listedLine.find("Heritage listed") != std::string::npos);
+  CHECK(!containsIntimateWording(l.listedLine));
 }
