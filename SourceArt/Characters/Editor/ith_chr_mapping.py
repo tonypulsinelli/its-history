@@ -30,17 +30,9 @@ def tokens(text: str):
     return [t for t in re.split(r"[^a-z0-9]+", str(text).lower()) if t]
 
 
-NOT_HEAD_HAIR = ("brow", "lash", "beard", "moustache", "mustache", "stubble", "fuzz", "peachfuzz", "goatee")
-
-
 def leaf(path: str) -> str:
     """Asset name only: '/A/B/WI_Tee.WI_Tee' -> 'WI_Tee'. Folder names never match."""
     return str(path).replace("\\", "/").rsplit("/", 1)[-1].split(".", 1)[0]
-
-
-def is_head_hair(path: str) -> bool:
-    name = leaf(path).lower()
-    return any(k in name for k in ("hair", "groom")) and not any(k in name for k in NOT_HEAD_HAIR)
 
 
 def keyword_hit(keyword: str, candidate: str) -> bool:
@@ -95,45 +87,75 @@ def body_plan(entry):
     return plan
 
 
-def plan_for(entry, wardrobe_sets, wardrobe_items=(), groom_items=()):
-    """Full edit plan for one cast entry. wardrobe_items / groom_items are the
-    asset names the probe found (empty outside the editor)."""
+def srgb_to_linear(hexstr: str):
+    h = hexstr.lstrip("#")
+    out = []
+    for i in range(3):
+        c = int(h[2 * i:2 * i + 2], 16) / 255.0
+        out.append(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4)
+    return tuple(out)
+
+
+def outfit_plan(entry, sets, outfit_items, key):
+    """MetaHuman wears one whole outfit: build one keyword list from our pieces
+    (in outfitOrder) and pick the first item that matches."""
+    slots = sets["slots"]
+    pieces = sorted((p for p in entry.get("outfit", []) if slots.get(p["slot"], {}).get("usedForOutfit")),
+                    key=lambda p: sets["outfitOrder"].index(p["slot"]))
+    keywords = []
+    for p in pieces:
+        for kw in garment_keywords(slots[p["slot"]], p["name"]):
+            if kw not in keywords:
+                keywords.append(kw)
+    for kw in sets.get("outfitFallback", []):
+        if kw not in keywords:
+            keywords.append(kw)
+    colours = [p.get("colour") for p in pieces if p.get("colour") in sets["palette"]]
+    return {
+        "ours": [p["name"] for p in pieces],
+        "keywords": keywords,
+        "item": pick_item(keywords, outfit_items, key + "|outfit") if outfit_items else None,
+        "primary": colours[0] if colours else None,
+        "secondary": colours[1] if len(colours) > 1 else None,
+        "skipped": [p["name"] for p in entry.get("outfit", []) if p not in pieces],
+    }
+
+
+def groom_plan(entry, sets, groom_items, key):
+    """groom_items: {slot: [wardrobe item paths]}. Returns {slot: path or None}."""
+    g = sets["grooms"]
+    mh = entry["metahuman"]
+    want = {}
+    want["Hair"] = g["bald"] if entry.get("bald", 0.0) > 0.7 else g["byFamily"].get(mh["groom"], [])
+    for slot in g["always"]:
+        want[slot] = [""]  # any item: '' matches everything
+    rule = g["beardFrom"]
+    if entry["sex"] == "m" and entry["age"] >= rule["minAge"] and entry.get("beard", 0.0) >= rule["minBeard"]:
+        want["Beard"] = [""]
+    out = {}
+    for slot, kws in sorted(want.items()):
+        items = list(groom_items.get(slot, []))
+        out[slot] = {"keywords": kws, "item": pick_item(kws, items, key + "|" + slot) if items else None}
+    return out
+
+
+def plan_for(entry, sets, outfit_items=(), groom_items=None):
+    """Full edit plan for one cast entry. outfit_items / groom_items are what
+    the asset registry holds (empty outside the editor)."""
     mh = entry["metahuman"]
     key = entry.get("faceKey") or mh.get("faceKey") or entry["name"]
-    plan = {
+    hair = {"family": mh["groom"], "melanin": mh["melanin"], "redness": mh["redness"],
+            "whiteness": mh["whiteness"], "bald": entry.get("bald", 0.0)}
+    return {
         "asset": asset_name(entry),
         "sex": entry["sex"],
         "age": entry["age"],
         "body": body_plan(entry),
-        "skin": {"tone": mh["skinTone"], "undertone": mh["skinUndertone"],
+        "skin": {"u": mh["skinTone"], "v": mh["skinUndertone"],
                  "freckles": entry.get("freckles", 0.0), "wrinkles": entry.get("wrinkles", 0.0)},
         "eyes": {"iris": mh["iris"], "left": entry.get("eyeL"), "right": entry.get("eyeR")},
-        "hair": {"family": mh["groom"], "melanin": mh["melanin"], "redness": mh["redness"],
-                 "whiteness": mh["whiteness"], "bald": entry.get("bald", 0.0)},
+        "hair": hair,
+        "grooms": groom_plan(entry, sets, groom_items or {}, key),
+        "outfit": outfit_plan(entry, sets, outfit_items, key),
         "faceKey": key,
-        "clothes": [],
-        "skipped": [],
     }
-    grooms = wardrobe_sets["grooms"]
-    hair_kw = grooms["bald"] if plan["hair"]["bald"] > 0.7 else grooms["byFamily"].get(mh["groom"], [])
-    plan["hair"]["item"] = pick_item(hair_kw, groom_items, key) if groom_items else None
-    plan["hair"]["keywords"] = hair_kw
-    slots = wardrobe_sets["slots"]
-    for piece in entry.get("outfit", []):
-        rules = slots.get(piece["slot"])
-        if rules is None or not rules.get("metahumanSlot"):
-            plan["skipped"].append(piece["name"])
-            continue
-        kws = garment_keywords(rules, piece["name"])
-        item = pick_item(kws, wardrobe_items, key + piece["slot"]) if wardrobe_items else None
-        if item is None and piece["slot"] == "fullbody" and wardrobe_items:
-            split = rules.get("splitIfMissing", {})
-            for sub_slot, sub_name in sorted(split.items()):
-                sub_kws = garment_keywords(slots[sub_slot], sub_name)
-                sub_item = pick_item(sub_kws, wardrobe_items, key + sub_slot)
-                plan["clothes"].append({"ours": piece["name"], "slot": sub_slot, "colour": piece.get("colour"),
-                                        "keywords": sub_kws, "item": sub_item})
-            continue
-        plan["clothes"].append({"ours": piece["name"], "slot": piece["slot"], "colour": piece.get("colour"),
-                                "keywords": kws, "item": item})
-    return plan

@@ -56,6 +56,10 @@ def list_assets():
     out = {}
     for root in CONTENT_ROOTS:
         try:
+            reg.scan_paths_synchronous([root], True)  # a commandlet starts unscanned
+        except Exception as exc:  # noqa: BLE001
+            C.warn("scan %s: %s" % (root, exc))
+        try:
             assets = reg.get_assets_by_path(root, recursive=True)
         except Exception as exc:  # noqa: BLE001
             out[root] = "<error %s>" % exc
@@ -133,9 +137,11 @@ def probe_character(report):
     info = {"methods": C.methods(character)}
     _try(info, "properties", lambda: C.describe(character, depth=3))
     _try(info, "addedForEditing", lambda: sub.try_add_object_to_edit(character))
-    _try(info, "bodyConstraints", lambda: [C.describe(c, depth=2) for c in sub.get_body_constraints(character)])
+    _try(info, "bodyConstraints", lambda: [{"name": str(c.name), "min": c.min_measurement, "max": c.max_measurement,
+                                             "default": c.target_measurement}
+                                            for c in sub.get_body_constraints(character)])
     for attr in ("skin_settings", "eyes_settings", "head_model_settings", "makeup_settings",
-                 "face_evaluation_settings", "body_type", "internal_collection"):
+                 "face_evaluation_settings", "internal_collection"):
         _try(info, attr, lambda a=attr: C.describe(getattr(character, a), depth=3))
     _try(info, "faceModelCoefficients", lambda: len(sub.get_face_model_coefficients(character)))
     _try(info, "removeFromEditing", lambda: sub.remove_object_to_edit(character))

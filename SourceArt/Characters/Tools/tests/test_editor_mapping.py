@@ -13,11 +13,19 @@ import ith_chr_common as C  # noqa: E402
 import ith_chr_mapping as M  # noqa: E402
 
 DATA = os.path.join(REPO, "Data", "Characters")
-FAKE_CLOTHES = ["/MetaHumanCharacter/Wardrobe/WI_Hoodie_A", "/MetaHumanCharacter/Wardrobe/WI_Tee_Crew",
-                "/MetaHumanCharacter/Wardrobe/WI_Jeans_Slim", "/MetaHumanCharacter/Wardrobe/WI_Sneakers_Low",
-                "/MetaHumanCharacter/Wardrobe/WI_Boots_Work", "/MetaHumanCharacter/Wardrobe/WI_Chinos"]
-FAKE_GROOMS = ["/MetaHumanCharacter/Hair/Hair_Straight_Bob", "/MetaHumanCharacter/Hair/Hair_Curly_Long",
-               "/MetaHumanCharacter/Hair/Hair_Buzz"]
+OPT = "/MetaHumanCharacter/Optional"
+FAKE_OUTFITS = [OPT + "/Clothing/WI_DefaultGarment.WI_DefaultGarment", OPT + "/Clothing/WI_Hoodie_Jeans.WI_Hoodie_Jeans",
+                OPT + "/Clothing/WI_Dress_Summer.WI_Dress_Summer", OPT + "/Clothing/WI_Shirt_Chinos.WI_Shirt_Chinos"]
+FAKE_GROOMS = {
+    "Hair": [OPT + "/Grooms/Bindings/Hair/WI_Hair_S_Straight.WI_Hair_S_Straight",
+             OPT + "/Grooms/Bindings/Hair/WI_Hair_L_Curly.WI_Hair_L_Curly",
+             OPT + "/Grooms/Bindings/Hair/WI_Hair_Buzz.WI_Hair_Buzz",
+             OPT + "/Grooms/Bindings/Hair/WI_Hair_Coily_Afro.WI_Hair_Coily_Afro",
+             OPT + "/Grooms/Bindings/Hair/WI_Hair_M_Wavy.WI_Hair_M_Wavy"],
+    "Eyebrows": [OPT + "/Grooms/Bindings/Eyebrows/WI_Brows_Thin.WI_Brows_Thin"],
+    "Eyelashes": [OPT + "/Grooms/Bindings/Eyelashes/WI_Lashes_A.WI_Lashes_A"],
+    "Beard": [OPT + "/Grooms/Bindings/Beards/WI_Beard_Full.WI_Beard_Full"],
+}
 
 
 def load(name):
@@ -41,35 +49,64 @@ class Mapping(unittest.TestCase):
 
     def test_every_entry_plans(self):
         for e in self.cast["cast"]:
-            p = M.plan_for(e, self.sets, FAKE_CLOTHES, FAKE_GROOMS)
+            p = M.plan_for(e, self.sets, FAKE_OUTFITS, FAKE_GROOMS)
             self.assertTrue(p["asset"].startswith("MHC_ITH_"))
-            self.assertIsNotNone(p["hair"]["item"], p["asset"])
-            self.assertTrue(0.0 <= p["skin"]["tone"] <= 1.0)
+            self.assertIsNotNone(p["grooms"]["Hair"]["item"], p["asset"])
+            self.assertIsNotNone(p["grooms"]["Eyebrows"]["item"])
+            self.assertIsNotNone(p["outfit"]["item"], p["asset"])
+            self.assertIn(p["outfit"]["primary"], self.sets["palette"])
+            self.assertTrue(0.0 <= p["skin"]["u"] <= 1.0)
             kids = e["metahuman"]["bodyBand"] in ("baby", "toddler", "child")
             self.assertEqual(p["body"]["needsBodyBands"], kids)
             if kids:
                 self.assertTrue(0.3 < p["body"]["constraints"]["chestShare"] < 0.8)
+                self.assertNotIn("Beard", p["grooms"])
             else:
                 self.assertGreater(p["body"]["constraints"]["height"], 120)
 
     def test_plans_are_deterministic(self):
         e = self.cast["cast"][0]
-        a = M.plan_for(e, self.sets, FAKE_CLOTHES, FAKE_GROOMS)
-        b = M.plan_for(e, self.sets, list(reversed(FAKE_CLOTHES)), list(reversed(FAKE_GROOMS)))
+        a = M.plan_for(e, self.sets, FAKE_OUTFITS, FAKE_GROOMS)
+        rev = {k: list(reversed(v)) for k, v in FAKE_GROOMS.items()}
+        b = M.plan_for(e, self.sets, list(reversed(FAKE_OUTFITS)), rev)
         self.assertEqual(a, b)
 
     def test_without_items_plans_still_work(self):
         p = M.plan_for(self.cast["cast"][0], self.sets)
-        self.assertIsNone(p["hair"]["item"])
-        for c in p["clothes"]:
-            self.assertIsNone(c["item"])
+        self.assertIsNone(p["outfit"]["item"])
+        self.assertIsNone(p["grooms"]["Hair"]["item"])
+
+    def test_outfit_follows_our_garments(self):
+        e = dict(self.cast["cast"][0])
+        e["outfit"] = [{"slot": "top", "name": "Cropped Hoodie", "colour": "teal"},
+                       {"slot": "bottom", "name": "Straight Jeans", "colour": "denim"},
+                       {"slot": "headwear", "name": "Hard Hat", "colour": "mustard"}]
+        o = M.plan_for(e, self.sets, FAKE_OUTFITS, FAKE_GROOMS)["outfit"]
+        self.assertTrue(o["item"].endswith("WI_Hoodie_Jeans"))
+        self.assertEqual((o["primary"], o["secondary"]), ("teal", "denim"))
+        self.assertEqual(o["skipped"], ["Hard Hat"])
+        e["outfit"] = [{"slot": "fullbody", "name": "Ditsy Floral Midi Dress", "colour": "sage"}]
+        self.assertTrue(M.plan_for(e, self.sets, FAKE_OUTFITS, FAKE_GROOMS)["outfit"]["item"].endswith("WI_Dress_Summer"))
+        e["outfit"] = [{"slot": "fullbody", "name": "Snap Onesie", "colour": "sky"}]
+        self.assertTrue(M.plan_for(e, self.sets, FAKE_OUTFITS, FAKE_GROOMS)["outfit"]["item"].endswith("WI_DefaultGarment"))
+
+    def test_hair_follows_curl_and_beards_only_on_bearded_men(self):
+        e = dict(self.cast["cast"][0])
+        e["metahuman"] = dict(e["metahuman"], groom="coily")
+        e.update(sex="m", age=40.0, beard=0.9, bald=0.0)
+        p = M.plan_for(e, self.sets, FAKE_OUTFITS, FAKE_GROOMS)
+        self.assertTrue(p["grooms"]["Hair"]["item"].endswith("WI_Hair_Coily_Afro"))
+        self.assertIsNotNone(p["grooms"]["Beard"]["item"])
+        e.update(sex="f")
+        self.assertNotIn("Beard", M.plan_for(e, self.sets, FAKE_OUTFITS, FAKE_GROOMS)["grooms"])
+        e.update(bald=0.9)
+        self.assertTrue(M.plan_for(e, self.sets, FAKE_OUTFITS, FAKE_GROOMS)["grooms"]["Hair"]["item"].endswith("WI_Hair_Buzz"))
 
     def test_keyword_rules(self):
         top = self.sets["slots"]["top"]
         self.assertIn("hoodie", M.garment_keywords(top, "Cropped Hoodie"))
         self.assertIn("shirt", M.garment_keywords(top, "Heavy Flannel Work Shirt"))
-        self.assertEqual(M.pick_item(["sneaker"], FAKE_CLOTHES, "k"), "/MetaHumanCharacter/Wardrobe/WI_Sneakers_Low")
-        self.assertIsNone(M.pick_item(["gown"], FAKE_CLOTHES, "k"))
+        self.assertIsNone(M.pick_item(["gown"], FAKE_OUTFITS, "k"))
         self.assertFalse(M.keyword_hit("tee", "WI_Steel_Boots"))
 
     def test_folder_names_never_match(self):
@@ -77,28 +114,15 @@ class Mapping(unittest.TestCase):
         self.assertIsNone(M.pick_item(["short"], items, "k"))
         self.assertEqual(M.pick_item(["tee"], items, "k"), items[1])
 
-    def test_head_hair_pool(self):
-        self.assertTrue(M.is_head_hair("/MH/Grooms/Hair_Curly_Long"))
-        for p in ("/MH/Grooms/Hair_Eyebrows_Thin", "/MH/Grooms/Eyelashes_Hair", "/MH/Hair/Beard_Hair_Short"):
-            self.assertFalse(M.is_head_hair(p), p)
-
-    def test_fullbody_splits_when_missing(self):
-        e = dict(self.cast["cast"][0])
-        e["outfit"] = [{"slot": "fullbody", "name": "Snap Onesie", "colour": "sky"}]
-        p = M.plan_for(e, self.sets, FAKE_CLOTHES, FAKE_GROOMS)
-        self.assertEqual(sorted(c["slot"] for c in p["clothes"]), ["bottom", "top"])
-
-    def test_headwear_and_props_skipped(self):
-        e = dict(self.cast["cast"][0])
-        e["outfit"] = [{"slot": "headwear", "name": "Hard Hat", "colour": "yellow"}]
-        p = M.plan_for(e, self.sets, FAKE_CLOTHES, FAKE_GROOMS)
-        self.assertEqual(p["skipped"], ["Hard Hat"])
-
-    def test_every_csv_slot_is_mapped(self):
+    def test_palette_covers_the_csv(self):
         import csv
         with open(os.path.join(DATA, "wardrobe.csv"), encoding="utf-8-sig") as f:
-            slots = {row["slot"] for row in csv.DictReader(f)}
-        self.assertEqual(slots, set(self.sets["slots"]))
+            rows = list(csv.DictReader(f))
+        tokens = {t for r in rows for t in r["palette"].split("|")}
+        self.assertEqual(tokens, set(self.sets["palette"]))
+        self.assertEqual({r["slot"] for r in rows}, set(self.sets["slots"]))
+        lin = M.srgb_to_linear("#FFFFFF")
+        self.assertAlmostEqual(lin[0], 1.0)
 
 
 class Common(unittest.TestCase):

@@ -118,6 +118,8 @@ def describe(obj, depth: int = 2, _seen=None):
     if depth == 0:
         out["__repr__"] = repr(obj)[:200]
         return out
+    if type(obj).__name__ in ("Name", "Text", "SoftObjectPath", "TopLevelAssetPath"):
+        return str(obj)
     for name in sorted(dir(obj)):
         if name.startswith("_") or name in ("static_struct", "static_class", "cast", "copy"):
             continue

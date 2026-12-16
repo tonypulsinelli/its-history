@@ -181,14 +181,19 @@ All of them need the engine's **MetaHuman Character** plugin enabled in the proj
 2. `ith_chr_cast`: builds the proof cast (`Data/Characters/cast.json`, from
    `SourceArt/Characters/Tools/make_cast.py`: one family at a family-photo moment plus one
    child at eight ages) as `MetaHumanCharacter` assets in
-   `/Game/ItsHistory/Characters/MetaHumans/Cast/`: body constraints, skin tone, groom by curl
-   family with melanin/redness/whiteness, and clothes from `Data/Characters/wardrobe_sets.json`.
+   `/Game/ItsHistory/Characters/MetaHumans/Cast/`: body constraints (height 135-220 cm in
+   UE 5.8.4, so children use 135 cm plus `body_bands.json`), skin tone and freckles, grooms
+   (hair by curl family, eyebrows, eyelashes, beards on bearded men) with melanin, redness and
+   whiteness, and one outfit tinted with our palette.
    It only edits assets it made (metadata tag `ITH.Generated=cast`). Building rigged
    Blueprints is off unless `ITH_CHR_BUILD=1`, because auto-rigging uses Epic's cloud
    service and a signed-in Epic account.
-3. Wardrobe: `wardrobe_sets.json` maps each of our garment slots to MetaHuman's built-in
-   clothing by keyword, so it keeps working if Epic renames an item. Headwear and props are
-   studio-built later. Built-in items cover teen and adult shapes; child garments follow the
+3. Wardrobe: MetaHuman dresses a character in one whole outfit (slot `Outfits`, items under
+   `/MetaHumanCharacter/Optional/Clothing`). `wardrobe_sets.json` turns a person's garments
+   into one keyword list and tints the outfit's `PrimaryColor*` / `SecondaryColor*` with our
+   palette. Matching by keyword keeps working if Epic renames an item. Headwear and props are
+   studio-built later. The probe (UE 5.8.4, 16 Dec) confirmed the plugin, the factory, the
+   slots and the body ranges. Built-in items cover teen and adult shapes; child garments follow the
    body's joints, which is fine for the proof but real child garments are studio work.
 4. Proof shots come from the game (`-ihcastproof`), once Slice registers the built MetaHuman
    classes in the character kit and applies `body_bands.json`.
