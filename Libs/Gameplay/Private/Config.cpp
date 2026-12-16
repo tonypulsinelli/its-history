@@ -255,6 +255,7 @@ GameplayConfig defaultGameplayConfig() {
       {"first_job", "First job", "event", 0, "Gameplay.Hired", true},
       {"promoted", "Promotion", "event", 0, "Gameplay.Promoted", false},
       {"omen_met", "An omen fulfilled", "event", 0, "Fact.Omen", true},
+      {"all_omens_met", "Every sign met", "event", 0, "Fact.Omen.All", true},
       {"deathbed", "The last day", "event", 0, "Phase.Dying", true},
   };
   c.chapters = {

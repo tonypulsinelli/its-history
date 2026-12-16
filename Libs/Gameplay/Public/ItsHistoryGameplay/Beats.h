@@ -114,6 +114,11 @@ struct FactMilestone {
 //  Anything else: the player is an actor.
 FactMilestone factMilestone(const std::string& kind, const std::vector<int64_t>& actors, const PlayerTies& ties);
 
+// The milestone event name for a sim fact: "Fact.<Kind>", except the sim's
+// "every sign of this life has come to pass" Omen fact, which is
+// "Fact.Omen.All" (milestone all_omens_met) so it never doubles omen_met.
+std::string factEventName(const std::string& kind, const std::string& text);
+
 // A milestone scene's text: a variant picked with the gameplay rng, skipping
 // variants whose placeholders can't be filled. Empty names = not known.
 std::string milestoneText(const BeatBook& book, const std::string& milestoneId, uint64_t personSeed, int64_t simDay,

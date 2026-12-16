@@ -700,6 +700,15 @@ static void factMilestones() {
   CHECK(w.fires && w.other == 77);
   CHECK(factMilestone("Bond", {77, 10}, me).other == 77);
   CHECK(!factMilestone("Friendship", {77, 78}, me).fires);
+  CHECK(factEventName("Omen", "A sign came to pass: a flood") == "Fact.Omen");
+  CHECK(factEventName("Omen", "Every sign of this life has come to pass. Next time, you choose.") == "Fact.Omen.All");
+  CHECK(factEventName("Birth", "Every sign of this life has come to pass") == "Fact.Birth");
+  {
+    const GameplayConfig cfg = C();
+    const MilestoneDef* all = milestoneForEvent(cfg, "Fact.Omen.All");
+    const MilestoneDef* one = milestoneForEvent(cfg, "Fact.Omen");
+    CHECK(all && all->id == "all_omens_met" && one && one->id == "omen_met");
+  }
   PlayerTies nobody;
   CHECK(!factMilestone("Omen", {10}, nobody).fires);
 

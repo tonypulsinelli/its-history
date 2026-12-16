@@ -164,7 +164,8 @@ Narrative owns `Data/Narrative/beats.json`; Gameplay reads it (`Libs/Gameplay` `
   `{other_first}` and `{child}` filled from the sim. Filters (`factMilestone`):
   child_born only when the player is a parent; loss only for family (parents,
   siblings, partner, children); omen_met only for a sign met (planting has no
-  actors); Friendship/Bond/Wedding name the other actor. `first_*` milestones show
+  actors); the sim's "every sign of this life has come to pass" fact is
+  `Fact.Omen.All` and shows all_omens_met instead; Friendship/Bond/Wedding name the other actor. `first_*` milestones show
   once a life.
 - Chapter cards: `GetChapterTitle` / `GetChapterSubtitle` read beats.json first.
 - Dares: Marrow Falls has no railway, so gameplay.json uses Narrative's labels

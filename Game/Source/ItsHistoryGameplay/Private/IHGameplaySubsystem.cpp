@@ -701,7 +701,7 @@ void UIHGameplaySubsystem::HandleFactId(int32 FactId)
 	if (FactId < 0 || FactId >= int32(W.facts.size()) || LifePerson >= int32(W.people.size())) return;
 	const ih::Fact& F = W.fact(FactId);
 	const std::string Kind = ih::toString(F.kind);
-	const ihg::MilestoneDef* M = ihg::milestoneForEvent(State->Cfg, "Fact." + Kind);
+	const ihg::MilestoneDef* M = ihg::milestoneForEvent(State->Cfg, ihg::factEventName(Kind, F.text));
 	if (!M) return;
 
 	// Who counts as family for "loss": parents, siblings, partner, children.

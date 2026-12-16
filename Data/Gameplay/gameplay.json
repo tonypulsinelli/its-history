@@ -168,6 +168,7 @@
     { "id": "first_job", "label": "First job", "kind": "event", "age": 0, "event": "Gameplay.Hired", "pause": true },
     { "id": "promoted", "label": "Promotion", "kind": "event", "age": 0, "event": "Gameplay.Promoted", "pause": false },
     { "id": "omen_met", "label": "An omen fulfilled", "kind": "event", "age": 0, "event": "Fact.Omen", "pause": true },
+    { "id": "all_omens_met", "label": "Every sign met", "kind": "event", "age": 0, "event": "Fact.Omen.All", "pause": true },
     { "id": "deathbed", "label": "The last day", "kind": "event", "age": 0, "event": "Phase.Dying", "pause": true }
   ],
   "chapters": [
