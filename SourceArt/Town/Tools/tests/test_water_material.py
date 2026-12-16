@@ -70,6 +70,14 @@ class WaterMaterialTests(unittest.TestCase):
                 checked += 1
         self.assertGreater(checked, 50)
 
+    def test_vector_params_are_masked_to_rgb(self):
+        # a vector collection parameter is float4; lerping it with a float3 fails to compile
+        src = open(os.path.join(EDITOR, "ith_town_water.py")).read()
+        for n in water.VECTORS:
+            uses = re.findall(r'mpc\("%s"\)' % n, src)
+            masked = re.findall(r'mask\(self\.mpc\("%s"\), "rgb"\)' % n, src)
+            self.assertEqual(len(uses), len(masked), n)
+
     def test_streets_reapplies_water_after_reimport(self):
         src = open(os.path.join(EDITOR, "ith_town_streets.py")).read()
         main = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "main")

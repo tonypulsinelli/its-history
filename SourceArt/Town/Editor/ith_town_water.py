@@ -24,7 +24,8 @@ What it does (safe to re-run; it rebuilds only its own assets):
 The water mesh's UVs (townmesh.Builder.build_river / build_lakes): V = metres in from the
 mesh's edge everywhere (river, plunge pool, quarry lake), and the edge runs about 2 m under
 the banks, so ice grows from V = 2 m outward. U = metres downstream on the river and Falls
-(world X on the lake).
+(world X on the lake). The lake's V 0 ring sits only ~4% of its radius past the shore, so
+its ice reaches 1-2 m short of the river's (fine for now).
 
 Prints, last:  ITH_TOWN_WATER=<materials set on the mesh>
 Run: Game/Scripts/ith_town_water.py (runner run_script or run_script_editor).
@@ -62,7 +63,7 @@ ICE_REACH_M = 6.0        # full RiverIce reaches this far out from the bank
 MUD = (0.16, 0.10, 0.05)
 ICE = (0.70, 0.78, 0.82)
 FOAM = (0.85, 0.88, 0.88)
-FLOW_DIR_SPEED_CM = 250.0   # surface pattern speed at RiverSpeed 1 (cm/s, along U)
+FLOW_DIR_SPEED_CM = 250.0   # surface pattern speed at RiverSpeed 1 (cm/s, world space)
 FALLS_SPEED_CM = 600.0      # streak speed at FallsFlow 1
 
 
@@ -101,6 +102,11 @@ class Graph:
         coll = unreal.EditorAssetLibrary.load_asset(MPC_PATH)
         return self.node("MaterialExpressionCollectionParameter", collection=coll, parameter_name=name)
 
+    def tint(self):
+        """The MPC's Tint as float3 (a vector collection parameter is float4, and float4 lerped
+        with a float3 constant doesn't compile)."""
+        return self.mask(self.mpc("Tint"), "rgb")
+
     def op(self, cls, a, b):
         e = self.node(cls)
         self.link(a, e, "A")
@@ -129,7 +135,8 @@ class Graph:
         return e
 
     def mask(self, x, ch):
-        e = self.node("MaterialExpressionComponentMask", r=ch == "r", g=ch == "g", b=ch == "b", a=False)
+        """ch: the channels to keep, e.g. "g" or "rgb"."""
+        e = self.node("MaterialExpressionComponentMask", r="r" in ch, g="g" in ch, b="b" in ch, a="a" in ch)
         self.link(x, e)
         return e
 
@@ -159,9 +166,9 @@ def river_graph(g):
     roughness by Ripple, ice in from the banks by RiverIce, height by RiverLevel."""
     v = g.mask(g.node("MaterialExpressionTextureCoordinate"), "g")
     drift = g.mul(g.mul(g.node("MaterialExpressionTime"), g.mpc("RiverSpeed")), FLOW_DIR_SPEED_CM)
-    shift = g.append(g.append(drift, g.mul(drift, -1.0)), 0.0)  # the Marrow runs north to south
+    shift = g.append(g.append(drift, g.mul(drift, -1.0)), 0.0)  # world-space drift toward +X/-Y (a fixed diagonal, not along U)
     swirl = g.noise(g.add(g.node("MaterialExpressionWorldPosition"), shift), 0.004)
-    water = g.lerp(g.mpc("Tint"), g.vec3(MUD), g.mpc("Turbidity"))
+    water = g.lerp(g.tint(), g.vec3(MUD), g.mpc("Turbidity"))
     water = g.mul(water, g.add(0.85, g.mul(swirl, 0.3)))
     ice = ice_mask(g, v, g.mpc("RiverIce"))
     base = g.lerp(water, g.vec3(ICE), ice)
@@ -182,7 +189,7 @@ def falls_graph(g):
     pos = g.append(g.append(g.mul(v, 400.0), run), 0.0)  # streaks: stretched along the fall
     streak = g.noise(pos, 0.006, 3)
     white = g.sat(g.add(g.mul(flow, 0.8), g.mul(streak, 0.5)))
-    water = g.lerp(g.mpc("Tint"), g.vec3(MUD), g.mpc("Turbidity"))
+    water = g.lerp(g.tint(), g.vec3(MUD), g.mpc("Turbidity"))
     base = g.lerp(water, g.vec3(FOAM), white)
     ice = g.ramp(g.mpc("FallsIce"), 0.0, 1.0)
     base = g.lerp(base, g.vec3(ICE), ice)
@@ -208,18 +215,23 @@ def build_mpc():
         folder, name = MPC_PATH.rsplit("/", 1)
         mpc = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
             name, folder, unreal.MaterialParameterCollection, unreal.MaterialParameterCollectionFactoryNew())
-    scalars = []
-    for n, d in SCALARS.items():
-        p = unreal.CollectionScalarParameter()
-        p.set_editor_property("parameter_name", n)
-        p.set_editor_property("default_value", float(d))
-        scalars.append(p)
-    vectors = []
-    for n, (r, gg, b) in VECTORS.items():
-        p = unreal.CollectionVectorParameter()
-        p.set_editor_property("parameter_name", n)
-        p.set_editor_property("default_value", unreal.LinearColor(r, gg, b, 1.0))
-        vectors.append(p)
+    # Keep existing entries (each carries the GUID that material nodes look it up by): only
+    # reset their defaults and add the names that are missing.
+    def merged(prop, cls, wanted, value):
+        have = list(mpc.get_editor_property(prop))
+        names = [str(p.get_editor_property("parameter_name")) for p in have]
+        for n, d in wanted.items():
+            if n in names:
+                p = have[names.index(n)]
+            else:
+                p = cls()
+                p.set_editor_property("parameter_name", n)
+                have.append(p)
+            p.set_editor_property("default_value", value(d))
+        return have
+    scalars = merged("scalar_parameters", unreal.CollectionScalarParameter, SCALARS, float)
+    vectors = merged("vector_parameters", unreal.CollectionVectorParameter, VECTORS,
+                     lambda c: unreal.LinearColor(c[0], c[1], c[2], 1.0))
     mpc.set_editor_property("scalar_parameters", scalars)
     mpc.set_editor_property("vector_parameters", vectors)
     unreal.EditorAssetLibrary.save_loaded_asset(mpc)
