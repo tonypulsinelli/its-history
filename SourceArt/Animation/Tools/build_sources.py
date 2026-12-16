@@ -87,6 +87,24 @@ OVERRIDES = {
     "death_accident_cutaway": ("keyframe", "studio", "", "Startle pose only, then Sky Cut"),
     "death_by_person_cutaway": ("keyframe", "studio", "", "Confrontation stare only, then cut to exterior. No weapon, contact or method"),
     "death_choice_cutaway": ("keyframe", "studio", "", "Quiet sit by a window, then Drift Away. Never a method"),
+    # Not on Mixamo (Slice's download pass, 16 Dec): seated/standing prop work is the
+    # Mixamo sit/stand idle plus a keyframed arm-and-prop layer; paired contact is
+    # keyframed as one two-person scene so the contacts line up.
+    "needs_eat_table": ("keyframe", "studio", "mixamo", "Sit idle + keyframed fork/cup arm layer (Mixamo Sitting Drinking as blocking)"),
+    "needs_cook_stove": ("keyframe", "studio", "ual", "Stand idle + keyframed stir/pan arm layer"),
+    "needs_sleep_bed_wake": ("keyframe", "studio", "", "Lie-to-sit in bed, keyframed on the bed mark"),
+    "needs_read_book_sit": ("keyframe", "studio", "mixamo", "Mixamo sit idle + keyframed book-hold arm layer"),
+    "needs_read_newspaper": ("keyframe", "studio", "mixamo", "Mixamo sit idle + keyframed newspaper arm layer"),
+    "needs_watch_tv": ("keyframe", "studio", "mixamo", "Mixamo sofa sit idle + small keyframed head/remote layer"),
+    "social_insult": ("keyframe", "studio", "ual", "Dismissive gesture + face pose; no contact"),
+    "social_insult_receive": ("keyframe", "studio", "ual", "Recoil/hurt gesture + face pose"),
+    "social_hug": ("keyframe", "studio", "", "Two-person scene keyframed together, contacts aligned"),
+    "social_propose": ("keyframe", "studio", "", "Kneel + ring offer and reply as one two-person scene"),
+    "social_shove": ("keyframe", "studio", "", "Two-person shove/stagger scene; no fall"),
+    "life_birthday_blow_candles": ("keyframe", "studio", "", "Lean + blow over the cake mark"),
+    "life_read_diary_found": ("keyframe", "studio", "mixamo", "Mixamo sit idle + keyframed open-book layer"),
+    "object_handoff_give": ("keyframe", "studio", "", "Two-person give/take scene, hands meet on the prop"),
+    "life_wedding_kiss_cutaway": ("keyframe", "studio", "mixamo", "Guests clap while the camera cuts away (Mixamo seated clapping if it downloads)"),
 }
 
 CAMERA_IDS = {
