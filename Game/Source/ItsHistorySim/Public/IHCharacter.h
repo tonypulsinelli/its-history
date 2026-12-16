@@ -18,6 +18,8 @@ class UStaticMeshComponent;
 class UMaterialInterface;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnArrived, AIHCharacter*, Character);
+// The other person in a two-person verb changed (null = the verb ended). bInitiator: this one started it.
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnInteractionPartner, AIHCharacter*, Partner, bool, bInitiator);
 
 UCLASS(Blueprintable)
 class ITSHISTORYSIM_API AIHCharacter : public ACharacter
@@ -85,6 +87,21 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FName ActivityAnim;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FName ActivityFace;
 
+	// Two-person verbs (hug, flirt, befriend, proposal, ...): the town director sets the pair when the
+	// verb starts and clears it (null) when it ends. Animation's router binds OnInteractionPartnerChanged
+	// and calls SetPartner (initiator = side a, partner = side b). Broadcasts only on a change.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory")
+	void SetInteractionPartner(AIHCharacter* InPartner, bool bInitiator);
+
+	UFUNCTION(BlueprintPure, Category = "ItsHistory")
+	AIHCharacter* GetInteractionPartner() const { return InteractionPartner.Get(); }
+
+	UFUNCTION(BlueprintPure, Category = "ItsHistory")
+	bool IsInteractionInitiator() const { return bInteractionInitiator; }
+
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory")
+	FIHOnInteractionPartner OnInteractionPartnerChanged;
+
 	// The player came near and this NPC reacts (from FIHWhereaboutsHooks::ReactionProvider).
 	// The default turns to look at the player for LookSeconds.
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "ItsHistory")
@@ -140,4 +157,7 @@ protected:
 	bool bHighlighted = false;
 	float ReactionTime = -1.f;
 	bool bReactionGood = true;
+private:
+	TWeakObjectPtr<AIHCharacter> InteractionPartner;
+	bool bInteractionInitiator = false;
 };
