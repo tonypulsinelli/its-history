@@ -85,11 +85,42 @@ under `[/Script/ItsHistorySim.IHSettings]`. The proof run is the game with
 of Wren Street (`lgt01_<season>_<dawn|noon|dusk>.png`) and 4 weather shots
 (`lgt02_*.png`), then it quits.
 
+## Indoor light (LGT-08)
+
+`ihl::evaluateInterior(InteriorConfig, LightState outdoor, InteriorInput)` in
+`Libs/Lighting/Public/ItsHistoryLighting/Interior.h` lights one room at one
+moment. It is stateless and deterministic like `evaluate()`; per-house
+variation hashes the world seed, played day and house id (never `World::rng`).
+
+- **In**: room kind (`kitchen`, `living`, `dining`, `bedroom`, `bath`, `hall`
+  (= Interiors' `landing`), `basement`, `back_room`, `workplace`, `classroom`),
+  occupied, asleep, window azimuth (the way the glass faces *out*, degrees
+  clockwise from north, like `sunAzimuthDeg`), window size 0..1, upkeep 0..1.
+- **Out**: daylight through the window and its colour, a sun patch 0..1 when the
+  sun is up and in front of the glass, bounce light, practical lamps (tungsten
+  `#FFC98A`; some kitchens, baths and basements and most workplaces and
+  classrooms have a cool tube `#F2F5FF`), lamp candela and flicker (run-down
+  homes are dimmer and flicker some nights), the TV's `#9CC8FF` glow (living
+  rooms, 18:00 to 23:30, someone awake, most evenings), the window's emissive
+  and colour seen from the street, and an indoor exposure hint (EV).
+- **Only occupied homes light up**: an empty room has no lamps, TV or lit
+  window. Lamps come on when it's dim inside or night outside; bedtime turns
+  them off, except a hall light left on some nights.
+- Tunables: `Data/Lighting/interior.json` (generated; a test byte-compares it
+  with the C++ defaults). Look at a room through a day with
+  `its_history_lighting_interior_proto --interior --room kitchen --window 90 --season 3`;
+  regenerate the data with `--dump-interior > Data/Lighting/interior.json`.
+- **Interiors provides** per room: its kind, the window's outward azimuth (house
+  A's front windows face -Y, so 180; its east windows 90), and a window size
+  (0 for a windowless basement). Rooms with two windows can be evaluated per
+  window. The sim provides occupied, asleep, upkeep and the house id.
+
 ## Cards
 
 LGT-01 Wren Street at dawn, noon, dusk in 4 seasons · LGT-02 daily weather ·
 LGT-03 UE lighting actor · LGT-04 wet and snow surfaces · LGT-05 the Falls
-water and mist · LGT-06 night lights · LGT-07 storms and floods from the sim.
+water and mist · LGT-06 night lights · LGT-07 storms and floods from the sim ·
+LGT-08 indoor light.
 
 ## Open
 

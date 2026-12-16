@@ -12,7 +12,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(its_history_lighting STATIC
   Private/Json.cpp
   Private/Config.cpp
-  Private/Lighting.cpp)
+  Private/Lighting.cpp
+  Private/Interior.cpp)
 target_include_directories(its_history_lighting PUBLIC Public)
 
 function(ihl_flags target)
@@ -33,9 +34,22 @@ target_compile_definitions(its_history_lighting_tests PRIVATE
   IHL_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Lighting")
 add_test(NAME lighting_tests COMMAND its_history_lighting_tests)
 
+# LGT-08 indoor light.
+add_executable(its_history_lighting_interior_tests Tests/InteriorTests.cpp)
+target_link_libraries(its_history_lighting_interior_tests PRIVATE its_history_lighting)
+ihl_flags(its_history_lighting_interior_tests)
+target_compile_definitions(its_history_lighting_interior_tests PRIVATE
+  IHL_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Lighting")
+add_test(NAME lighting_interior_tests COMMAND its_history_lighting_interior_tests)
+
 # Headless tool: --dump-config (regenerates Data/Lighting/lighting.json),
 # --script (the light script table as JSON, for the look-dev page),
 # --calendar N (a run of played days' weather), --shots (LGT-01 shot hours).
 add_executable(its_history_lighting_proto Tools/LightingProto.cpp)
 target_link_libraries(its_history_lighting_proto PRIVATE its_history_lighting)
 ihl_flags(its_history_lighting_proto)
+
+# LGT-08: --dump-interior (regenerates Data/Lighting/interior.json), --interior (one room, hour by hour).
+add_executable(its_history_lighting_interior_proto Tools/InteriorProto.cpp)
+target_link_libraries(its_history_lighting_interior_proto PRIVATE its_history_lighting)
+ihl_flags(its_history_lighting_interior_proto)
