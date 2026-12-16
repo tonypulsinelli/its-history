@@ -82,6 +82,7 @@ void testProofLamps() {
   int lit[3] = {0, 0, 0};
   int i = 0;
   for (const ihi::proof::Case& c : ihi::proof::cases()) {
+    if (c.house.recipe != "house_a" || i >= 3) continue; // the three House A looks come first
     const ihi::Result r = ihi::dress(data(), c.house);
     lit[i] = int(ihi::litLamps(r, 100).size());
     const std::vector<std::size_t> capped = ihi::litLamps(r, 3);
