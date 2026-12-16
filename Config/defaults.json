@@ -110,6 +110,9 @@
     "crowdedConceptionMultiplier": 0.45,
     "pregnancyDays": 273,
     "baseDesiredChildren": 4.6,
+    "partnerYieldExtraChildren": 3,
+    "partnerYieldMaxChildren": 8,
+    "partnerYieldMinAffinity": 0.4,
     "traitInheritanceNoise": 0.12
   },
   "economy": {
@@ -120,6 +123,7 @@
     "publicRepairCostPerPoint": 2,
     "newHouseCost": 900,
     "rebuildHouseCost": 450,
+    "defaultLotPrice": 800,
     "schoolEducationPerWeek": 0.0019,
     "startingWealthPerHousehold": 120,
     "startingTreasury": 800
@@ -153,6 +157,8 @@
   },
   "legacy": {
     "headstoneBaseChance": 0.25,
+    "unmarkedMinFamiliarity": 0.7,
+    "headstoneUnknownChance": 0.1,
     "headstonePerMourner": 0.15,
     "headstoneWealthBonus": 0.2,
     "hatedThreshold": -0.3,
