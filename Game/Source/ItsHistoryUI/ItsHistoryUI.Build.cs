@@ -39,7 +39,7 @@ public class ItsHistoryUI : ModuleRules
 	// free functions (LifeLength: ih::realSecondsPerSimDay). Checked with nm on
 	// the standalone build. Always compiled.
 	static readonly string[] SimFreeLibSources = {
-		"AchievementCatalog", "BuildPanels", "ContentSafety", "LifeLength", "Settings", "Theme"
+		"AchievementCatalog", "BuildPanels", "ContentSafety", "GameplayCards", "LifeLength", "Settings", "Theme"
 	};
 
 	const bool bUseRawSim = false;
@@ -95,6 +95,8 @@ public class ItsHistoryUI : ModuleRules
 		});
 		// AIHPlayerController::ChooseVerb (Slice's gameplay module).
 		PrivateDependencyModuleNames.Add("ItsHistory");
+		// UIHGameplaySubsystem (Gameplay studio): stance, beats, dawn cards, mood, pacing (UI-07).
+		PrivateDependencyModuleNames.Add("ItsHistoryGameplay");
 	}
 
 	// Whether this module compiles its own copy of Libs/Build. Environment
