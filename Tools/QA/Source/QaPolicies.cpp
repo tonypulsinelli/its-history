@@ -9,7 +9,8 @@ namespace qa {
 
 const std::vector<std::string>& allPolicies() {
   static const std::vector<std::string> names{"family", "saboteur", "ownfather", "heir", "mixed", "idle", "yes",
-                                              "risk", "suicide", "medic", "completionist", "darer", "striver", "fuzz"};
+                                              "risk", "suicide", "medic", "completionist", "darer", "latedarer", "striver", "grandparent", "bigfamily", "hermit",
+                                              "omens", "grudge", "looper", "fuzz"};
   return names;
 }
 
@@ -22,7 +23,14 @@ std::unique_ptr<PlayerAgent> makeQaPolicy(const std::string& name) {
   if (name == "medic") return std::unique_ptr<PlayerAgent>(new MedicPolicy());
   if (name == "completionist") return std::unique_ptr<PlayerAgent>(new CompletionistPolicy());
   if (name == "darer") return std::unique_ptr<PlayerAgent>(new DarerPolicy());
+  if (name == "latedarer") return std::unique_ptr<PlayerAgent>(new DarerPolicy(61)); // Came Up Laughing needs 61+
   if (name == "striver") return std::unique_ptr<PlayerAgent>(new StriverPolicy());
+  if (name == "grandparent") return std::unique_ptr<PlayerAgent>(new GrandparentPolicy());
+  if (name == "bigfamily") return std::unique_ptr<PlayerAgent>(new BigFamilyPolicy());
+  if (name == "hermit") return std::unique_ptr<PlayerAgent>(new HermitPolicy());
+  if (name == "omens") return std::unique_ptr<PlayerAgent>(new OmensPolicy());
+  if (name == "grudge") return std::unique_ptr<PlayerAgent>(new GrudgePolicy());
+  if (name == "looper") return std::unique_ptr<PlayerAgent>(new LooperPolicy());
   if (name == "fuzz") return std::unique_ptr<PlayerAgent>(new FuzzPolicy());
   return nullptr;
 }
@@ -101,7 +109,7 @@ void CompletionistPolicy::takeTurn(PlayerApi& api) {
 
 void DarerPolicy::onDay(PlayerApi& api) {
   World& w = api.world();
-  if (age(w, api.self()) < 16 || api.riskCooldownDaysLeft() > 0) return;
+  if (age(w, api.self()) < fromAge_ || api.riskCooldownDaysLeft() > 0) return;
   // The friend who dares you: the closest living contact.
   const PersonId me = api.self().id;
   PersonId darer = kNone;
@@ -122,6 +130,87 @@ void StriverPolicy::takeTurn(PlayerApi& api) {
   if (week % 13 == 0) api.spendOnBuilding(250.0);
   if (week == 30 && api.careerLevel() > 0 && api.self().ageYears(w.today) > 50) api.quitJob();
   FamilyPolicy::takeTurn(api);
+}
+
+// True if one of `me`'s children's children is born today.
+static bool grandchildBornToday(const World& w, const Person& me) {
+  for (PersonId c : me.children)
+    for (PersonId g : w.person(c).children)
+      if (w.person(g).birthDay == w.today) return true;
+  return false;
+}
+
+void GrandparentPolicy::onDay(PlayerApi& api) {
+  const World& w = api.world();
+  if (api.riskCooldownDaysLeft() == 0 && grandchildBornToday(w, api.self()))
+    api.takeRisk("Fell from the mill roof", 1.0); // may create a person: nothing held after
+}
+
+void HermitPolicy::takeTurn(PlayerApi& api) {
+  api.takeMedicine();
+  api.setLifestyle(1.0);
+}
+
+void OmensPolicy::takeTurn(PlayerApi& api) {
+  World& w = api.world();
+  if (age(w, api.self()) >= 8) {
+    // Two more friendly calls a week on the people you like most.
+    const PersonId me = api.self().id;
+    std::vector<std::pair<double, PersonId>> liked;
+    for (PersonId c : w.contacts(me)) {
+      const Opinion* o = w.opinion(me, c);
+      if (o && w.person(c).alive()) liked.emplace_back(-o->affinity, c);
+    }
+    std::sort(liked.begin(), liked.end());
+    for (size_t i = 0; i < liked.size() && i < 2; ++i) api.befriend(liked[i].second);
+  }
+  CompletionistPolicy::takeTurn(api);
+}
+
+void GrudgePolicy::takeTurn(PlayerApi& api) {
+  World& w = api.world();
+  if (age(w, api.self()) >= 14 && (w.today / kDaysPerWeek) % 4 == 0) {
+    // Insult the contact you like least: enemies remember you for lives.
+    const PersonId me = api.self().id;
+    PersonId worst = kNone;
+    double low = 2;
+    for (PersonId c : w.contacts(me)) {
+      const Opinion* o = w.opinion(me, c);
+      if (o && w.person(c).alive() && !w.closeKin(me, c) && o->affinity < low) { low = o->affinity; worst = c; }
+    }
+    if (worst != kNone) api.insult(worst);
+  }
+  OmensPolicy::takeTurn(api);
+}
+
+int GrudgePolicy::chooseBirth(const World& w, const std::vector<PersonId>& mothers) {
+  const Soul& s = w.soul(w.playerSoul);
+  auto hate = [&](PersonId p) {
+    double worst = 0;
+    if (p == kNone) return worst;
+    for (const Memory& m : w.person(p).memories)
+      if (std::find(s.incarnations.begin(), s.incarnations.end(), m.subject) != s.incarnations.end())
+        worst = std::min(worst, m.impression);
+    return worst;
+  };
+  int best = 0;
+  double bestHate = 0;
+  for (size_t i = 0; i < mothers.size(); ++i) {
+    const Person& m = w.person(mothers[i]);
+    const double h = std::min(hate(m.id), hate(m.partner));
+    if (h < bestHate) { bestHate = h; best = int(i); }
+  }
+  return best;
+}
+
+void LooperPolicy::onDay(PlayerApi& api) {
+  const World& w = api.world();
+  const Person& me = api.self();
+  if (api.riskCooldownDaysLeft() > 0) return;
+  bool due = grandchildBornToday(w, me);
+  if (me.sex == Sex::Male)
+    for (PersonId c : me.children) due = due || w.person(c).birthDay == w.today;
+  if (due) api.takeRisk("Fell from the mill roof", 1.0); // may create a person: nothing held after
 }
 
 void FuzzPolicy::takeTurn(PlayerApi& api) {

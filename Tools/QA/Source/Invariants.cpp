@@ -162,12 +162,22 @@ void checkRunEnd(const Simulation& sim, Violations& v) {
     const Person& prev = w.person(s.incarnations[i - 1]);
     const Person& cur = w.person(s.incarnations[i]);
     if (cur.birthDay < prev.birthDay) v.add("soul.incarnations_out_of_order", cur.fullName());
-    const bool loopBirth = cur.father == prev.id || cur.mother == prev.id;
-    if (loopBirth && prev.suicide) v.add("loop.rewarded_suicide", prev.fullName() + " -> " + cur.fullName());
-    if (loopBirth && prev.deathDay != cur.birthDay)
+    // Loops land on a child (own_father/own_mother) or a grandchild (own_grandchild).
+    auto parentOf = [&](PersonId parent) {
+      if (parent == kNone) return false;
+      const Person& p = w.person(parent);
+      return parent == prev.id || p.father == prev.id || p.mother == prev.id;
+    };
+    const bool loopBirth = parentOf(cur.father) || parentOf(cur.mother);
+    // A descendant can also be an ordinary rebirth after a normal gap; only a
+    // birth inside the 2-year gap has to be a same-day loop.
+    const bool insideGap = prev.deathDay != kNone && cur.birthDay - prev.deathDay < 2 * kDaysPerYear;
+    const bool sameDayLoop = loopBirth && prev.deathDay == cur.birthDay;
+    if (sameDayLoop && prev.suicide) v.add("loop.rewarded_suicide", prev.fullName() + " -> " + cur.fullName());
+    if (insideGap && loopBirth && !sameDayLoop)
       v.add("loop.not_same_day", prev.fullName() + " died " + std::to_string(prev.deathDay) + ", child born " +
                                      std::to_string(cur.birthDay));
-    if (!loopBirth && prev.deathDay != kNone && cur.birthDay - prev.deathDay < 2 * kDaysPerYear)
+    if (insideGap && !loopBirth)
       v.add("gap.under_two_years_without_loop", prev.fullName() + " -> " + cur.fullName());
   }
   auto has = [&](const char* a) { return hasAchievement(s, a); };

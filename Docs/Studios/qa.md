@@ -77,3 +77,27 @@ Bug cards follow `Tools/QA/bug-template.md`.
 - **QA-05 pacing:** fixed by the life-event director. The longest quiet stretch in an ordinary life fell from a median 35 years (7.8 real hours) to 4.5 years (about 1 real hour). An ordinary life now has about 64 life events, with no event repeating more than about 4 times in a life.
 - **QA-06:** 37 of 55 achievements are now reachable (was 13).
 - **QA-08 medicine:** medicine now matters. Taking it every week gives a median age at death of 82.4, against 72.7 without.
+
+## Achievement chasers, 16 Dec 2026 evening (main `4ca14bd`)
+
+Narrative asked whether the rare achievements are reachable when a player tries. Seven chaser policies
+(see `Tools/QA/README.md`) × 16 seeds, 8 lives, 500 years (plus a 14-life / 1,000-year run for the
+multi-life ones), with narrative, likeness and the save check. 0 crashes, 0 save failures.
+
+| Achievement | Chaser | Runs earning it | Notes |
+|---|---|---|---|
+| Your Own Grandchild | grandparent / looper | 16/16, 16/16 | own_grandchild fired on 52 of 122 lives. Easy once you know the trick. |
+| Long Table (6 children) | bigfamily | 0/16 | Most children any life had was 5, even always wanting more: QA-20 (Sim). |
+| Unmarked | hermit | 0/16 | Hermits lived to 100+, but someone still remembered them or a stone went up: QA-21 (Sim). |
+| Superstitious (5 choices) | omens | 0/16 (0/16 in 1,000 years) | At most 4 lives in a run unlocked the choice, in 9–12 lives: QA-22 (Narrative/Sim tuning). |
+| Wrong Door | grudge | 1/16 | Reachable, rare. |
+| Family Tradition | looper | 1/16 (2/16 in 1,000 years) | Reachable, rare. |
+| Full Circle | looper | 0/16 (1/16 in 1,000 years) | Reachable only in very long runs; own_mother fired once in 126 lives. |
+| Allegedly | all | 0/119 | Town Hall never reached EmptyLot in 500 years: QA-23 (Town/Sim). |
+
+QA-16 re-measure on Sim's `d781276` (Came Up Laughing needs 61+, once per run, 1 in 4): a young
+darer never earns it (0/16 runs, 0/125 lives). A `latedarer` who dares only from 61 earns it in 14/16
+runs; 14 of 38 eligible tries came back (37%, a little above 1 in 4).
+
+Harness fix: the loop invariants now know own_grandchild (a loop can land on a grandchild), and a
+descendant born after a normal gap is an ordinary rebirth, not a broken loop.
