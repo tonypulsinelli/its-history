@@ -43,10 +43,11 @@
 /SourceArt/NPC/                     @tonypulsinelli   # NPC life
 /Libs/NPC/                          @tonypulsinelli   # NPC life
 /Data/NPC/                          @tonypulsinelli   # NPC life
-/Game/Content/ItsHistory/Levels/    @tonypulsinelli   # Level design (town sub-levels, PCG graphs, landmarks)
-/SourceArt/Levels/                  @tonypulsinelli   # Level design
-/Libs/Levels/                       @tonypulsinelli   # Level design
-/Data/Levels/                       @tonypulsinelli   # Level design (town plan)
+/Game/Content/ItsHistory/Town/      @tonypulsinelli   # Town (level design: district sub-levels, PCG graphs, landmarks)
+/Game/Source/ItsHistoryTown/        @tonypulsinelli   # Town (thin UE lot reader, built with Slice)
+/SourceArt/Town/                    @tonypulsinelli   # Town
+/Libs/Town/                         @tonypulsinelli   # Town
+/Data/Town/                         @tonypulsinelli   # Town (town plan, lots.json)
 /Game/Content/ItsHistory/Animation/ @tonypulsinelli   # Animation
 /SourceArt/Animation/               @tonypulsinelli   # Animation
 /Data/Animation/                    @tonypulsinelli   # Animation

@@ -19,7 +19,7 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **Narrative / content** | `Data/Narrative/` (JSON the sim and UE both read), `Game/Content/ItsHistory/Narrative/` | `Sim/Public/` |
 | **Audio** | `Game/Content/ItsHistory/Audio/`, `SourceArt/Audio/`, `Libs/Audio/`, `Data/Audio/` | `Sim/Public/`, `Data/` |
 | **NPC life** — townsfolk routines, navigation, crowds | `Game/Content/ItsHistory/NPC/`, `Game/Source/ItsHistoryNPC/`, `SourceArt/NPC/`, `Libs/NPC/`, `Data/NPC/` | `Sim/Public/`, `Data/` |
-| **Level design** — Marrow Falls town plan, PCG town generator, landmarks | `Game/Content/ItsHistory/Levels/` (town sub-levels, PCG graphs), `SourceArt/Levels/`, `Libs/Levels/`, `Data/Levels/` (town plan) | `Data/World/`, World art's kit |
+| **Town** — level design: Marrow Falls town plan, lots, PCG town generator, landmarks | `Game/Content/ItsHistory/Town/` (district Level Instances, PCG graphs), `Game/Source/ItsHistoryTown/` (thin lot reader, built with Slice), `SourceArt/Town/`, `Libs/Town/`, `Data/Town/` (town plan, `lots.json`) | `Data/World/`, World art's kit |
 | **Animation** — shippable free animations, MetaHuman retargets incl. child bands, locomotion | `Game/Content/ItsHistory/Animation/`, `SourceArt/Animation/`, `Data/Animation/` | Characters' bodies and skeletons |
 | **Gameplay** — controls, needs, school and jobs, life pacing, Signs gameplay | `Game/Content/ItsHistory/Gameplay/`, `Game/Source/ItsHistoryGameplay/`, `SourceArt/Gameplay/`, `Libs/Gameplay/`, `Data/Gameplay/` | `Sim/Public/`, `Data/` |
 | **QA and playtest** | `QA/` (headless playtests, perf budgets, bug reports), `Game/Source/ItsHistoryTests/` (Unreal automation), `Game/Content/ItsHistory/QA/` | everything |
@@ -56,13 +56,14 @@ through a sub-level they own (`Game/Content/ItsHistory/<Studio>/Levels/`) or
 by asking Slice on the board. Two studios never edit the same `.umap`.
 
 **Where the new studios meet the old ones.**
-- *Level design and Slice:* Wren Street (SLC-04) is Slice's until the
-  vertical slice ships. Level design plans the whole town around it, puts
-  Wren Street in the town plan as a fixed block, and builds every other
-  district as its own sub-level. Slice keeps the persistent map, game mode
-  and streaming setup.
-- *Level design and World art:* World art makes the kit (meshes, materials,
-  wear); Level design places it. Level design never edits kit assets.
+- *Town and Slice:* Wren Street (SLC-04) stays Slice's. Town only reserves
+  its lots in the town plan. Every other district is a Town-owned Level
+  Instance, so no `.umap` is ever shared. Slice keeps the persistent map,
+  game mode and streaming setup.
+- *Town and Sim:* addresses come from `Data/Town/lots.json`; a SIM card will
+  move the sim off the hard-coded addresses in `Life.cpp`.
+- *Town and World art:* World art makes the kit (meshes, materials, wear);
+  Town places it. Town never edits kit assets.
 - *Animation and Characters:* Characters owns bodies, skeletons and the five
   body bands; Animation owns retargets, animation blueprints and clips.
 - *Gameplay, Sim, UI and Slice:* anything that changes a life's outcome
@@ -92,7 +93,7 @@ section filled in.
 | Life colour grades, set per life by the years since the last life (one blended era, no calendar: the game counts "Year N") | World | Slice, UI |
 | `Libs/Characters/Public/ItsHistoryCharacters/MetaHuman.h`, `Lineage.h` | Characters | Slice |
 | Person seed (`Person::seed`) for genetics | Sim | Characters |
-| Town plan `Data/Levels/` (lots, streets, landmark ids) | Level design | Sim, NPC life, World, Slice |
+| Town plan and lots `Data/Town/` (lots, streets, addresses, landmark ids) | Town | Sim, NPC life, World, Slice |
 | Daily routine / schedule data `Data/NPC/` | NPC life | Gameplay, Audio |
 | Needs and pacing values `Data/Gameplay/` | Gameplay | Sim, UI |
 | Animation set per body band (clip names and tags) | Animation | Characters, NPC life, Gameplay |
