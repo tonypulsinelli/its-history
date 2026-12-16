@@ -1,0 +1,13 @@
+# Interior looks by Wear (0..100 = 100 - sim Building::condition). Owner: Interiors (INT).
+# World art's seven building stages (Data/World/wear_stages.json) map onto three interior looks:
+# kept (lived in and cared for), worn (tired: faded, scuffed, things not fixed), derelict (left).
+# Ranges are (wear_min, wear_max] like World art's wear_stage(): Wear 80 is still derelict.
+# floors: how many floors still hold anything (a ruin has lost its upper floor; an empty lot has none).
+stage,wear_min,wear_max,look,floors
+new,0,5,kept,2
+kept,5,20,kept,2
+worn,20,40,worn,2
+shabby,40,60,worn,2
+derelict,60,80,derelict,2
+ruin,80,95,derelict,1
+empty_lot,95,100,none,0
