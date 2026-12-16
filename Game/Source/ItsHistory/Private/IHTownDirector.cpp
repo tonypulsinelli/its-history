@@ -538,6 +538,8 @@ FVector AIHTownDirector::DoorOf(int32 BuildingId) const
 
 FVector AIHTownDirector::StreetPointNear(const FVector& Location, float Jitter, uint32 Seed) const
 {
+	FVector Pavement;
+	if (FIHWhereaboutsHooks::PavementNear && FIHWhereaboutsHooks::PavementNear(Location, (Rand01(Seed, 11) - 0.5f) * 2.f * Jitter, Pavement)) return Pavement;
 	return FVector(Location.X + (Rand01(Seed, 11) - 0.5f) * 2.f * Jitter, LaneY(Location.Y) + (Rand01(Seed, 12) - 0.5f) * Sidewalk * 0.6f, Location.Z);
 }
 
@@ -546,6 +548,8 @@ FVector AIHTownDirector::StreetPointNear(const FVector& Location, float Jitter, 
 static TArray<FVector> Route(const FVector& From, const FVector& To)
 {
 	TArray<FVector> P;
+	if (FIHWhereaboutsHooks::RouteProvider && FIHWhereaboutsHooks::RouteProvider(From, To, P) && P.Num() > 0) return P;
+	P.Reset();
 	const float FromLane = LaneY(From.Y), ToLane = LaneY(To.Y);
 	const int32 FromRow = RowOf(From.Y), ToRow = RowOf(To.Y);
 	const float Z = To.Z;
@@ -565,6 +569,22 @@ static TArray<FVector> Route(const FVector& From, const FVector& To)
 	P.Add(FVector(To.X, ToLane, Z));
 	P.Add(To);
 	return P;
+}
+
+// The point Alpha (0..1) of the way along a route, by length.
+static FVector PointAlong(const TArray<FVector>& P, float Alpha)
+{
+	if (P.Num() == 0) return FVector::ZeroVector;
+	float Total = 0.f;
+	for (int32 i = 1; i < P.Num(); ++i) Total += FVector::Dist(P[i - 1], P[i]);
+	float Left = FMath::Clamp(Alpha, 0.f, 1.f) * Total;
+	for (int32 i = 1; i < P.Num(); ++i)
+	{
+		const float Len = FVector::Dist(P[i - 1], P[i]);
+		if (Left <= Len && Len > 0.f) return FMath::Lerp(P[i - 1], P[i], Left / Len);
+		Left -= Len;
+	}
+	return P.Last();
 }
 
 // --- people ---------------------------------------------------------------
@@ -774,7 +794,7 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 	// Walk faster when the clock runs faster, so commutes still land.
 	const float Pace = FMath::Clamp(S->GetSpeedMultiplier(Sim->GetEffectiveSpeed()), 1.f, 5.f);
 
-	struct FWant { int32 Id; FVector From; FVector To; bool bIndoorGoal; int32 Priority; };
+	struct FWant { int32 Id; FVector From; FVector To; bool bIndoorGoal; int32 Priority; float Alpha = -1.f; }; // Alpha >= 0: From is the walk's start, spawn part-way
 	TArray<FWant> Wants;
 	Whereabouts.Reset();
 	WalkSpeedMul.Reset();
@@ -810,10 +830,12 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 				FIHWhereabouts FromWA;
 				FromWA.LandmarkLocation = WA.FromLandmarkLocation;
 				const FVector FromSpot = WA.bTravelling ? PlaceSpot(WA.FromPlace, HomeId, FromWA, WSeed + 3u) : W.To;
-				W.From = FMath::Lerp(FromSpot, W.To, FMath::Clamp(WA.TravelAlpha, 0.f, 1.f));
+				W.From = FromSpot;
+				if (WA.bTravelling) W.Alpha = FMath::Clamp(WA.TravelAlpha, 0.f, 1.f); // spawned part-way along the real walk
 			}
 			W.Priority = WA.Priority + (Focus.Kind == EIHFocusKind::Person && Focus.Id == Id ? 100 : 0) + (bEngagedNow ? 50 : 0) +
-				(P.bRemembersPastSelf || P.bDescendantOfPastSelf ? 20 : 0) + (P.Familiarity > 0.2f ? 10 : 0) + (P.Home == Sim->GetPlayerLife().Home ? 10 : 0);
+				(P.bRemembersPastSelf || P.bDescendantOfPastSelf ? 20 : 0) + (P.Familiarity > 0.2f ? 10 : 0) + (P.Home == Sim->GetPlayerLife().Home ? 10 : 0) +
+				(FindCharacter(Id) ? 15 : 0); // already on screen: don't pop out as the camera moves
 			WalkSpeedMul.Add(Id, FMath::Clamp(WA.WalkSpeedMul, 0.2f, 3.f));
 			Wants.Add(W);
 			continue;
@@ -883,10 +905,11 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 			if (bEngaged || W.To.IsZero()) continue;
 			FIHPersonView P;
 			Sim->GetPerson(W.Id, P);
-			C = SpawnPerson(P, W.From);
+			const FVector SpawnAt = W.Alpha >= 0.f ? PointAlong(Route(W.From, W.To), W.Alpha) : W.From;
+			C = SpawnPerson(P, SpawnAt);
 			if (!C) continue;
 			People.Add(W.Id, C);
-			C->MoveAlong(Route(W.From, W.To), W.bIndoorGoal ? 70.f : 40.f);
+			C->MoveAlong(Route(SpawnAt, W.To), W.bIndoorGoal ? 70.f : 40.f);
 		}
 		C->SetPace(Pace * WalkSpeedMul.FindRef(W.Id, 1.f));
 		if (bEngaged) continue; // a reaction owns the activity until it lapses

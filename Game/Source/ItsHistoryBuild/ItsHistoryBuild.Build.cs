@@ -5,7 +5,8 @@ using UnrealBuildTool;
 // Compiles the engine-independent rules in repo-root Libs/Build/ through
 // one-line wrappers under Private/Lib/ (Bld_<Name>.cpp, written here when the
 // library gains a file; commit them), keeps every building's lot plan in
-// UIHBuildSubsystem and draws them with AIHBuildPreview.
+// UIHBuildSubsystem and draws them with AIHBuildPreview, which also drives
+// the build cursor from the local player (IHBuildConsole.cpp: ih.build.*).
 //
 // The sim's plan storage and spending (BLD-05) are detected by reading
 // Sim/Public/ItsHistory/Simulation.h, so this module builds against any main
@@ -34,13 +35,19 @@ public class ItsHistoryBuild : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "ItsHistorySim"
 		});
-		PrivateDependencyModuleNames.AddRange(new string[] { "Json" });
+		// InputCore and EnhancedInput: AIHBuildPreview drives itself from the local player (IMC_ItsHistoryBuild).
+		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "InputCore", "EnhancedInput" });
 
 		// BLD-05 hooks (asked of Sim): 0 = not there yet, 1 = on PlayerApi, 2 = on Simulation.
 		string SimApi = ReadOrEmpty(Path.Combine(RepoRoot, "Sim", "Public", "ItsHistory", "Simulation.h"));
 		Define("IHB_SIM_PLAN_GET", Where(SimApi, "std::string buildingPlanText(BuildingId"));
 		Define("IHB_SIM_PLAN_SET", Where(SimApi, "void setBuildingPlanText(BuildingId"));
 		Define("IHB_SIM_SPEND", Where(SimApi, "bool spendOnBuilding(double"));
+		// BLD-06 hooks (asked of Sim): empty lots owned apart from living there, buying one, moving home.
+		Define("IHB_SIM_LOT_OWNER", Where(SimApi, "HouseholdId lotOwner(BuildingId"));
+		Define("IHB_SIM_BUY_LOT", Where(SimApi, "bool buyLot(BuildingId"));
+		Define("IHB_SIM_MOVE_HOME", Where(SimApi, "bool moveHome(BuildingId"));
+		Define("IHB_SIM_MARK_BUILT", Where(SimApi, "void markBuilt(BuildingId"));
 	}
 
 	// Which class a signature sits in: 1 PlayerApi, 2 Simulation, 0 absent.

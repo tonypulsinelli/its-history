@@ -39,7 +39,7 @@ public class ItsHistoryUI : ModuleRules
 	// free functions (LifeLength: ih::realSecondsPerSimDay). Checked with nm on
 	// the standalone build. Always compiled.
 	static readonly string[] SimFreeLibSources = {
-		"AchievementCatalog", "BuildPanels", "ContentSafety", "GameplayCards", "LifeLength", "Settings", "Theme"
+		"AchievementCatalog", "BuildPanels", "ContentSafety", "DayPlan", "GameplayCards", "LifeLength", "Settings", "SettingsMenu", "Theme"
 	};
 
 	const bool bUseRawSim = false;
@@ -97,6 +97,28 @@ public class ItsHistoryUI : ModuleRules
 		PrivateDependencyModuleNames.Add("ItsHistory");
 		// UIHGameplaySubsystem (Gameplay studio): stance, beats, dawn cards, mood, pacing (UI-07).
 		PrivateDependencyModuleNames.Add("ItsHistoryGameplay");
+		// The wheel's "Take a risk" confirm shows the sim's chance and cooldown once
+		// Gameplay publishes them (asked 16 Dec); switched on when the signatures appear.
+		string GplHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplaySubsystem.h");
+		string GplApi = File.Exists(GplHeader) ? File.ReadAllText(GplHeader) : "";
+		// Re-run these rules when Gameplay's header changes.
+		ExternalDependencies.Add(GplHeader);
+		PrivateDefinitions.Add("IH_UI_GPL_RISK_CHANCE=" + (HasDeclaration(GplApi, "float GetRiskChance(float") ? "1" : "0"));
+		PrivateDefinitions.Add("IH_UI_GPL_RISK_COOLDOWN=" + (HasDeclaration(GplApi, "int32 GetRiskCooldownSeasons(") ? "1" : "0"));
+	}
+
+	// A declaration on a line that is not a comment.
+	static bool HasDeclaration(string Header, string Signature)
+	{
+		foreach (string Line in Header.Split('\n'))
+		{
+			string T = Line.Trim();
+			if (!T.StartsWith("//") && T.Contains(Signature))
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	// Whether this module compiles its own copy of Libs/Build. Environment

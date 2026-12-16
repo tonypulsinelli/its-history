@@ -19,6 +19,7 @@
 #include "IhUIStyle.h"
 #include "IhUISubsystem.h"
 #include "IhViewModels.h"
+#include "ItsHistoryUI/SettingsMenu.h"
 #include "ItsHistoryUIModule.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Kismet/KismetSystemLibrary.h"
@@ -267,12 +268,47 @@ void UIhNewRunScreen::NativeOnActivated()
 			UCommonButtonBase* Card = P.Preset == EIHLifePreset::Brisk ? BriskButton.Get()
 				: P.Preset == EIHLifePreset::Unhurried ? UnhurriedButton.Get() : StandardButton.Get();
 			IhScreensImpl::SetLabel(Card, P.Name);
-			IhScreensImpl::SetHint(Card, P.HoursText);
+			IhScreensImpl::SetHint(Card, P.bDefault
+				? FText::Format(LOCTEXT("PresetHintDefault", "{0} · Recommended"), P.HoursText) : P.HoursText);
 		}
 	}
 	const UIhUISubsystem* UI = GetUISubsystem();
 	const UIHSimSubsystem* Sim = UI ? UI->GetSimSubsystem() : nullptr;
+	bBeginArmed = false;
 	SelectLifeLength(Sim ? Sim->GetLifePreset() : UIHSettings::Get()->LifePreset);
+	RefreshConfirm();
+}
+
+bool UIhNewRunScreen::IsRunUnderway() const
+{
+	const UIhUISubsystem* UI = GetUISubsystem();
+	const UIHSimSubsystem* Sim = UI ? UI->GetSimSubsystem() : nullptr;
+	// The same test as the title's Continue.
+	return Sim && Sim->GetPhase() != EIHPhase::Boot && Sim->GetPhase() != EIHPhase::Ended;
+}
+
+void UIhNewRunScreen::RefreshConfirm()
+{
+	const bool bUnderway = IsRunUnderway();
+	int32 LifeNumber = 0;
+	std::string PlayerName;
+	if (bUnderway)
+	{
+		if (UIhUISubsystem* UI = GetUISubsystem())
+		{
+			const FIhHudVM& Hud = UI->GetHud();
+			if (Hud.bValid)
+			{
+				LifeNumber = Hud.LifeNumber;
+				PlayerName = IhUI::ToUtf8(Hud.Name.ToString());
+			}
+		}
+	}
+	const ih::ui::NewRunConfirmVM RunConfirm = ih::ui::newRunConfirm(bUnderway, LifeNumber, PlayerName, bBeginArmed);
+	bBeginArmed = RunConfirm.armed;
+	IhScreensImpl::SetLabel(BeginButton, IhUI::ToText(RunConfirm.beginLabel));
+	IhScreensImpl::SetTextIf(WarningText, IhUI::ToText(RunConfirm.warning));
+	IhScreensImpl::ShowIf(WarningText, !RunConfirm.warning.empty(), ESlateVisibility::HitTestInvisible);
 }
 
 void UIhNewRunScreen::SelectLifeLength(EIHLifePreset Preset)
@@ -287,6 +323,14 @@ void UIhNewRunScreen::SelectLifeLength(EIHLifePreset Preset)
 
 void UIhNewRunScreen::HandleBegin()
 {
+	// A life under way: the first press only says what Begin will end.
+	if (!ih::ui::newRunBeginStarts(IsRunUnderway(), bBeginArmed))
+	{
+		bBeginArmed = true;
+		RefreshConfirm();
+		return;
+	}
+	bBeginArmed = false;
 	if (UIhUISubsystem* UI = GetUISubsystem())
 	{
 		UI->StartNewRun(Selected, 0);
@@ -328,6 +372,13 @@ void UIhHudScreen::NativeOnInitialized()
 			if (UIhUISubsystem* UI = GetUISubsystem()) { UI->ToggleScreen(EIhScreen::LifeOverview); }
 		});
 	}
+	if (DayButton)
+	{
+		DayButton->OnClicked().AddWeakLambda(this, [this]()
+		{
+			if (UIhUISubsystem* UI = GetUISubsystem()) { UI->ToggleScreen(EIhScreen::Day); }
+		});
+	}
 	if (SkipAheadButton)
 	{
 		SkipAheadButton->OnClicked().AddWeakLambda(this, [this]()
@@ -345,7 +396,7 @@ void UIhHudScreen::NativeOnInitialized()
 	// The HUD never takes keyboard focus: a clicked speed or chip button would
 	// otherwise swallow Space (Slate's Accept), arrows and Tab that Slice's
 	// camera and pause bindings need.
-	for (UCommonButtonBase* B : { PauseButton.Get(), NormalSpeedButton.Get(), FastSpeedButton.Get(), FasterSpeedButton.Get(), UltraSpeedButton.Get(), NotebookButton.Get(), LifeOverviewButton.Get(), SkipAheadButton.Get(), LiveOutButton.Get() })
+	for (UCommonButtonBase* B : { PauseButton.Get(), NormalSpeedButton.Get(), FastSpeedButton.Get(), FasterSpeedButton.Get(), UltraSpeedButton.Get(), NotebookButton.Get(), LifeOverviewButton.Get(), DayButton.Get(), SkipAheadButton.Get(), LiveOutButton.Get() })
 	{
 		if (B)
 		{
@@ -865,7 +916,8 @@ void UIhWheelScreen::HandleWedgeChosen(int32 WedgeIndex, FName WedgeId)
 		return;
 	}
 	// Performed only through AIHPlayerController::ChooseVerb; it clears the
-	// focus, which closes this screen.
+	// focus, which closes this screen. "Take a risk" asks first (the dare
+	// confirm), so for it this event means the card opened, not the act.
 	if (UI->ChooseVerb(Verb.Option))
 	{
 		OnVerbChosen(Verb.Option);
@@ -1576,7 +1628,8 @@ void UIhSettingsScreen::NativeOnInitialized()
 	if (FlashingOffCheck) { FlashingOffCheck->OnCheckStateChanged.AddUniqueDynamic(this, &UIhSettingsScreen::HandleFlashingOff); }
 	if (PaletteButton) { PaletteButton->OnClicked().AddUObject(this, &UIhSettingsScreen::CyclePalette); }
 	if (ApplyButton) { ApplyButton->OnClicked().AddUObject(this, &UIhSettingsScreen::ApplyEdits); }
-	if (CloseButton) { CloseButton->OnClicked().AddWeakLambda(this, [this]() { DeactivateWidget(); }); }
+	if (CloseButton) { CloseButton->OnClicked().AddUObject(this, &UIhSettingsScreen::HandleClose); }
+	if (ResetButton) { ResetButton->OnClicked().AddUObject(this, &UIhSettingsScreen::ResetToDefaults); }
 	for (int32 i = 0; i < ToggleRows.Num(); ++i)
 	{
 		if (UIhButton* B = ToggleRows[i].Button.Get())
@@ -1595,6 +1648,7 @@ void UIhSettingsScreen::NativeOnActivated()
 void UIhSettingsScreen::RevertEdits()
 {
 	Edited = GetDefault<UIhAccessibilitySettings>()->GetSettings();
+	bDiscardArmed = false;
 	PushToWidgets();
 	OnSettingsShown(Edited);
 }
@@ -1602,14 +1656,47 @@ void UIhSettingsScreen::RevertEdits()
 void UIhSettingsScreen::SetEdited(const FIhAccessibility& Settings)
 {
 	Edited = Settings;
-	PushToWidgets();
+	MarkEdited();
 }
 
 void UIhSettingsScreen::ApplyEdits()
 {
 	GetMutableDefault<UIhAccessibilitySettings>()->SetSettings(Edited);
 	Edited = GetDefault<UIhAccessibilitySettings>()->GetSettings(); // clamped
+	bDiscardArmed = false;
 	PushToWidgets();
+}
+
+void UIhSettingsScreen::ResetToDefaults()
+{
+	// The shipped defaults, as an edit: Apply still saves them.
+	Edited = IhUI::Convert(ih::ui::AccessibilitySettings{});
+	MarkEdited();
+}
+
+void UIhSettingsScreen::MarkEdited()
+{
+	bDiscardArmed = false;
+	PushToWidgets();
+}
+
+bool UIhSettingsScreen::NativeOnHandleBackAction()
+{
+	const ih::ui::AccessibilitySettings Applied = IhUI::ToCore(GetDefault<UIhAccessibilitySettings>()->GetSettings());
+	if (!ih::ui::settingsBackLeaves(Applied, IhUI::ToCore(Edited), bDiscardArmed))
+	{
+		// Unapplied edits: stay once and say so.
+		bDiscardArmed = true;
+		PushToWidgets();
+		return true;
+	}
+	return Super::NativeOnHandleBackAction();
+}
+
+void UIhSettingsScreen::HandleClose()
+{
+	// The Back button behaves like Esc (RequestBack runs NativeOnHandleBackAction first).
+	RequestBack();
 }
 
 void UIhSettingsScreen::PushToWidgets()
@@ -1637,18 +1724,38 @@ void UIhSettingsScreen::PushToWidgets()
 			B->SetActive(bOn);
 		}
 	}
+	const ih::ui::AccessibilitySettings Applied = IhUI::ToCore(GetDefault<UIhAccessibilitySettings>()->GetSettings());
+	const ih::ui::SettingsStatusVM EditStatus = ih::ui::settingsStatus(Applied, IhUI::ToCore(Edited), bDiscardArmed);
+	bDiscardArmed = EditStatus.discardArmed;
+	IhScreensImpl::SetTextIf(StatusText, IhUI::ToText(EditStatus.status));
+	if (UIhButton* ApplyBtn = Cast<UIhButton>(ApplyButton.Get()))
+	{
+		ApplyBtn->SetDimmed(!EditStatus.applyEnabled);
+		ApplyBtn->SetActive(EditStatus.applyEnabled);
+	}
+	if (UIhButton* ResetBtn = Cast<UIhButton>(ResetButton.Get()))
+	{
+		ResetBtn->SetDimmed(!EditStatus.resetEnabled);
+	}
+	// Apply / Reset just dimmed under keyboard or gamepad focus: move focus to Back.
+	const bool bApplyLost = ApplyButton && !EditStatus.applyEnabled && ApplyButton->HasAnyUserFocus();
+	const bool bResetLost = ResetButton && !EditStatus.resetEnabled && ResetButton->HasAnyUserFocus();
+	if ((bApplyLost || bResetLost) && CloseButton)
+	{
+		CloseButton->SetFocus();
+	}
 }
 
 void UIhSettingsScreen::StepTextScale(float Delta)
 {
 	Edited.TextScale = FMath::Clamp(FMath::RoundToFloat((Edited.TextScale + Delta) * 20.f) / 20.f, ih::ui::kMinTextScale, ih::ui::kMaxTextScale);
-	PushToWidgets();
+	MarkEdited();
 }
 
 void UIhSettingsScreen::StepUIScale(float Delta)
 {
 	Edited.UIScale = FMath::Clamp(FMath::RoundToFloat((Edited.UIScale + Delta) * 20.f) / 20.f, ih::ui::kMinUiScale, ih::ui::kMaxUiScale);
-	PushToWidgets();
+	MarkEdited();
 }
 
 void UIhSettingsScreen::Toggle(int32 Row)
@@ -1660,7 +1767,7 @@ void UIhSettingsScreen::Toggle(int32 Row)
 		{
 			bool& Value = Edited.*(IhScreensImpl::ToggleFields[Field]);
 			Value = !Value;
-			PushToWidgets();
+			MarkEdited();
 		}
 	}
 }
@@ -1668,18 +1775,20 @@ void UIhSettingsScreen::Toggle(int32 Row)
 void UIhSettingsScreen::CyclePalette()
 {
 	Edited.Palette = static_cast<EIhColorSafePalette>((static_cast<uint8>(Edited.Palette) + 1) % 4);
-	IhScreensImpl::SetTextIf(PaletteText, IhScreensImpl::PaletteLabel(Edited.Palette));
+	MarkEdited();
 }
 
-void UIhSettingsScreen::HandleTextScale(float Value) { Edited.TextScale = Value; }
-void UIhSettingsScreen::HandleUIScale(float Value) { Edited.UIScale = Value; }
-void UIhSettingsScreen::HandleHighContrast(bool bChecked) { Edited.bHighContrast = bChecked; }
-void UIhSettingsScreen::HandleReduceMotion(bool bChecked) { Edited.bReduceMotion = bChecked; }
-void UIhSettingsScreen::HandlePlainNotebookFont(bool bChecked) { Edited.bPlainNotebookFont = bChecked; }
-void UIhSettingsScreen::HandleSubtitles(bool bChecked) { Edited.bSubtitles = bChecked; }
-void UIhSettingsScreen::HandleHoldToToggle(bool bChecked) { Edited.bHoldToToggle = bChecked; }
-void UIhSettingsScreen::HandleNarration(bool bChecked) { Edited.bNarration = bChecked; }
-void UIhSettingsScreen::HandleAutoPause(bool bChecked) { Edited.bAutoPauseOnImportant = bChecked; }
-void UIhSettingsScreen::HandleFlashingOff(bool bChecked) { Edited.bFlashingOff = bChecked; }
+// Designer widgets (sliders, check boxes): MarkEdited re-pushes values, which
+// these widgets don't echo back as changes (SetValue / SetIsChecked fire nothing).
+void UIhSettingsScreen::HandleTextScale(float Value) { Edited.TextScale = Value; MarkEdited(); }
+void UIhSettingsScreen::HandleUIScale(float Value) { Edited.UIScale = Value; MarkEdited(); }
+void UIhSettingsScreen::HandleHighContrast(bool bChecked) { Edited.bHighContrast = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleReduceMotion(bool bChecked) { Edited.bReduceMotion = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandlePlainNotebookFont(bool bChecked) { Edited.bPlainNotebookFont = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleSubtitles(bool bChecked) { Edited.bSubtitles = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleHoldToToggle(bool bChecked) { Edited.bHoldToToggle = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleNarration(bool bChecked) { Edited.bNarration = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleAutoPause(bool bChecked) { Edited.bAutoPauseOnImportant = bChecked; MarkEdited(); }
+void UIhSettingsScreen::HandleFlashingOff(bool bChecked) { Edited.bFlashingOff = bChecked; MarkEdited(); }
 
 #undef LOCTEXT_NAMESPACE
