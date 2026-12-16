@@ -64,6 +64,12 @@ public:
 	// The provider behind FIHWhereaboutsHooks::ReactionProvider. False = no reaction.
 	bool GetReaction(const FIHPersonView& Npc, float DistanceToPlayerCm, FIHReaction& Out);
 
+	// The providers behind FIHWhereaboutsHooks::RouteProvider / PavementNear: walks on
+	// the Town studio's streets (Data/Town/roads.json), never through a house. False =
+	// no street graph loaded (the director keeps its own route).
+	bool GetRoute(const FVector& From, const FVector& To, TArray<FVector>& Out) const;
+	bool GetPavementNear(const FVector& Near, float ShiftCm, FVector& Out) const;
+
 	// What a person is doing now, for debug overlays ("Funeral at Cemetery, Grieving").
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
 	FString DescribePerson(int32 PersonId);
