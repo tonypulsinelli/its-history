@@ -10,7 +10,8 @@
 namespace iha {
 
 // How the previous life ended, as the music hears it. The game maps the sim's
-// free-text causeOfDeath through deathKindFromCause().
+// Person::deathKind through deathKindFromSimKind(); deathKindFromCause() is
+// only a fallback for free text.
 enum class DeathKind : uint8_t {
   None,       // first life of a run: nothing to remember yet
   OldAge,
@@ -63,7 +64,8 @@ DeathKind deathKindFromSimKind(const std::string& simKindName);
 // Fallback for free text (the player's own death, older saves): the sim's
 // causeOfDeath strings ("Infant illness", "Pneumonia", "Car accident", "Fall",
 // "Fire", "Killed by <name>", ...). killedByAnother = Person::killedBy != kNone
-// for a Killed death.
+// for a death whose deathKind is Killed (an Accident someone caused is still
+// an Accident: pass false).
 DeathKind deathKindFromCause(const std::string& cause, bool killedByAnother);
 
 // The head (four notes): low 5, up a major sixth to 3, step to 2, leap to 6. Never changes.

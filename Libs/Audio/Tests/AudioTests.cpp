@@ -1,4 +1,5 @@
-// Small self-contained tests for the audio core. Run: ./build/its_history_audio_tests
+// Small self-contained tests for the audio core.
+// Run: cmake -S Libs/Audio -B build/audio && cmake --build build/audio && ctest --test-dir build/audio
 #include "ItsHistoryAudio/AudioState.h"
 #include "ItsHistoryAudio/Motif.h"
 
@@ -88,6 +89,7 @@ static void causesMap() {
   CHECK(deathKindFromCause("Fall", false) == DeathKind::Accident);
   CHECK(deathKindFromCause("Fire", false) == DeathKind::Accident);
   CHECK(deathKindFromCause("Killed by Walter Hale", false) == DeathKind::Violence);
+  CHECK(deathKindFromCause("Killed by Fluellen Hart", false) == DeathKind::Violence);
   // the sim's own deathKind names (Person::deathKind toString)
   CHECK(deathKindFromSimKind("old age") == DeathKind::OldAge);
   CHECK(deathKindFromSimKind("illness") == DeathKind::Illness);

@@ -46,11 +46,11 @@ DeathKind deathKindFromCause(const std::string& cause, bool killedByAnother) {
   if (killedByAnother) return DeathKind::Violence;
   const std::string c = lower(cause);
   if (c.empty()) return DeathKind::Other;
+  if (has(c, "murder") || has(c, "killed by") || has(c, "shot") || has(c, "stabbed")) return DeathKind::Violence;
   if (has(c, "old age")) return DeathKind::OldAge;
   if (has(c, "childbirth")) return DeathKind::Childbirth;
   if (has(c, "illness") || has(c, "disease") || has(c, "sick") || has(c, "fever") || has(c, "influenza") ||
       has(c, "flu") || has(c, "heart") || has(c, "cancer") || has(c, "pneumonia")) return DeathKind::Illness;
-  if (has(c, "murder") || has(c, "killed by") || has(c, "shot") || has(c, "stabbed")) return DeathKind::Violence;
   if (has(c, "accident") || has(c, "fell") || has(c, "fall") || has(c, "crash") || has(c, "drown") ||
       has(c, "fire")) return DeathKind::Accident;
   return DeathKind::Other;

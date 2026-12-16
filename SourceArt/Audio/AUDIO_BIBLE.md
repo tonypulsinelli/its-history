@@ -273,7 +273,7 @@ Target: UE 5.8 (the version on Tony's PC). The UE5 vertical-slice studio owns in
 
 ### Slice first, director second
 
-For the vertical slice, Slice's `UIHAudioSet` data asset maps event names to sounds. `UIHSimSubsystem` fires `Fact.<Kind>`, `Verb.<Verb>`, `Verb.Failed`, `Phase.<Phase>`, `Achievement`, `UI.Focus` and `Speed.<Speed>` (see `Docs/INTEGRATION.md`). Audio fills that asset with the slice sounds from `Data/Audio/sfx_list.csv` (UI events map to the `UI_*` rows, `Phase.*` to the `MS_*` stingers, `Fact.*` and `Verb.*` to foley and voice). The full director below is a follow-up card after the slice PR merges, binding the same subsystem delegates and seeding its `FRandomStream` from the subsystem's `GetSeed()` plus the life number.
+For the vertical slice, Slice's `UIHAudioSet` data asset maps event names to sounds. `UIHSimSubsystem` fires `Fact.<Kind>`, `Verb.<Verb>`, `Verb.Failed`, `Phase.<Phase>`, `Achievement`, `UI.Focus` and `Speed.<Speed>` (see Slice's `Docs/INTEGRATION.md`, in their vertical-slice PR). Audio fills that asset with the slice sounds from `Data/Audio/sfx_list.csv` (UI events map to the `UI_*` rows, `Phase.*` to the `MS_*` stingers, `Fact.*` and `Verb.*` to foley and voice). The full director below is a follow-up card after the slice PR merges, binding the same subsystem delegates and seeding its `FRandomStream` from the subsystem's `GetSeed()` plus the life number.
 
 ### Architecture
 
