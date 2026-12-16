@@ -121,7 +121,7 @@
       "hiddenDescription": "Marrow went over in a barrel and came up laughing. The second half of the story is shorter.",
       "type": "causal_loop",
       "multiLife": true,
-      "condition": "Loop marrows_bet fires: an Elder (61+) dies by Drowning at the Falls on a witnessed dare (not suicide), and the river gives them back (one time in four, once per run); the gap is fixed at twenty-six years and the soul takes the first birth after.",
+      "condition": "Loop marrows_bet fires: an Elder (61+) dies by Drowning at the Falls on a witnessed dare (not suicide), and the river gives them back (one time in four, once per run); the gap is fixed at twenty-six years and the soul takes the first birth on or after that date.",
       "simStatus": "implemented",
       "simNeeds": "",
       "status": "decided",

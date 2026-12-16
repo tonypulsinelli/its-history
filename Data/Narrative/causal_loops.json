@@ -625,7 +625,7 @@
       ],
       "breaksIf": [
         "Younger than 61, no witness, the wrong place, or a death the engine rules a suicide: normal gap roll.",
-        "The river keeps you (three times in four): an ordinary drowning and a normal gap roll.",
+        "The river keeps you (three times in four): an ordinary drowning and a normal gap roll, unless a later loop (Your Own Heir) catches it.",
         "It already paid out once this run: it never pays twice."
       ],
       "simRule": {
@@ -633,7 +633,6 @@
         "achievement": "Came Up Laughing",
         "enabled": true,
         "relation": "any_birth",
-        "requiredCause": "Drowning",
         "requiredPlace": "the_falls",
         "requiresDareWitness": true,
         "excludeSuicide": true,
@@ -644,7 +643,7 @@
         "chance": 0.25
       },
       "simStatus": "implemented",
-      "simMismatch": null,
+      "simMismatch": "The sim checks marrows_bet before your_own_heir (the reverse of this file's priorities 7 and 5), and the place decides, not a Drowning cause.",
       "simNeeds": "",
       "hints": [
         {
@@ -670,7 +669,7 @@
           "kind": "library_book",
           "title": "What the River Keeps",
           "where": "schoolhouse",
-          "text": "The schoolbook barrel story has a second half nobody prints: that the river 'pays back to the day' anyone who goes over on a dare and doesn't come up."
+          "text": "The schoolbook barrel story has a second half nobody prints: that the river 'pays back to the day' any old fool who goes over on a dare and doesn't come up."
         }
       ],
       "reveal": {
