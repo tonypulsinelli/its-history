@@ -1,5 +1,5 @@
 {
- "_about": "Slice sound set (card AUD-02). Every file is original, synthesised by SourceArt/Audio/Demo/index.html and rendered by SourceArt/Audio/Tools/render.mjs into SourceArt/Audio/Renders/<folder>/<asset>.wav (44.1 kHz, 16-bit). The Unreal import (Game/Scripts/ith_audio_import.py) brings them into /Game/ItsHistory/Audio/<folder>/ and fills DA_ITH_AudioSet: 'events' are UIHAudioSet.Events keys, audioSetField names the other UIHAudioSet field. Loops are seamless. Key is life 1 (D).",
+ "_about": "Slice sound set (card AUD-02). Every file is original, synthesised by SourceArt/Audio/Demo/index.html and rendered by SourceArt/Audio/Tools/render.mjs into SourceArt/Audio/Renders/<folder>/<asset>.wav (44.1 kHz, 16-bit). The Unreal import (Game/Scripts/ith_audio_import.py) brings them into /Game/ItsHistory/Audio/<folder>/ and fills DA_ITH_AudioSet: 'events' are UIHAudioSet.Events keys, audioSetField names the other UIHAudioSet field. Loops are seamless. Key is life 1 (D). Keys Footstep.<Surface>.<n> and Amb.Decayed.<Day|Night> are not fired by the sim: the audio director (AUD-03) looks them up in Events.",
  "eventsNotMapped": {
   "Fact.Conception": "Never voiced: intimacy stays off-screen",
   "Fact.Sabotage": "Verb.Sabotage already plays",
@@ -164,7 +164,9 @@
    "loop": true,
    "mono": false,
    "seed": 32,
-   "events": [],
+   "events": [
+    "Amb.Decayed.Day"
+   ],
    "seconds": 40,
    "state": {
     "pop": 35,
@@ -183,7 +185,9 @@
    "loop": true,
    "mono": false,
    "seed": 33,
-   "events": [],
+   "events": [
+    "Amb.Decayed.Night"
+   ],
    "seconds": 40,
    "state": {
     "pop": 35,
@@ -696,7 +700,9 @@
    "loop": false,
    "mono": true,
    "seed": 201,
-   "events": [],
+   "events": [
+    "Footstep.Grass.1"
+   ],
    "peakDb": -8,
    "surface": "Grass"
   },
@@ -708,7 +714,9 @@
    "loop": false,
    "mono": true,
    "seed": 202,
-   "events": [],
+   "events": [
+    "Footstep.Grass.2"
+   ],
    "peakDb": -8,
    "surface": "Grass"
   },
@@ -720,7 +728,9 @@
    "loop": false,
    "mono": true,
    "seed": 203,
-   "events": [],
+   "events": [
+    "Footstep.Grass.3"
+   ],
    "peakDb": -8,
    "surface": "Grass"
   },
@@ -732,7 +742,9 @@
    "loop": false,
    "mono": true,
    "seed": 204,
-   "events": [],
+   "events": [
+    "Footstep.Grass.4"
+   ],
    "peakDb": -8,
    "surface": "Grass"
   },
@@ -744,7 +756,9 @@
    "loop": false,
    "mono": true,
    "seed": 211,
-   "events": [],
+   "events": [
+    "Footstep.Concrete.1"
+   ],
    "peakDb": -8,
    "surface": "Concrete"
   },
@@ -756,7 +770,9 @@
    "loop": false,
    "mono": true,
    "seed": 212,
-   "events": [],
+   "events": [
+    "Footstep.Concrete.2"
+   ],
    "peakDb": -8,
    "surface": "Concrete"
   },
@@ -768,7 +784,9 @@
    "loop": false,
    "mono": true,
    "seed": 213,
-   "events": [],
+   "events": [
+    "Footstep.Concrete.3"
+   ],
    "peakDb": -8,
    "surface": "Concrete"
   },
@@ -780,7 +798,9 @@
    "loop": false,
    "mono": true,
    "seed": 214,
-   "events": [],
+   "events": [
+    "Footstep.Concrete.4"
+   ],
    "peakDb": -8,
    "surface": "Concrete"
   },
@@ -792,7 +812,9 @@
    "loop": false,
    "mono": true,
    "seed": 221,
-   "events": [],
+   "events": [
+    "Footstep.Wood.1"
+   ],
    "peakDb": -8,
    "surface": "Wood"
   },
@@ -804,7 +826,9 @@
    "loop": false,
    "mono": true,
    "seed": 222,
-   "events": [],
+   "events": [
+    "Footstep.Wood.2"
+   ],
    "peakDb": -8,
    "surface": "Wood"
   },
@@ -816,7 +840,9 @@
    "loop": false,
    "mono": true,
    "seed": 223,
-   "events": [],
+   "events": [
+    "Footstep.Wood.3"
+   ],
    "peakDb": -8,
    "surface": "Wood"
   },
@@ -828,7 +854,9 @@
    "loop": false,
    "mono": true,
    "seed": 224,
-   "events": [],
+   "events": [
+    "Footstep.Wood.4"
+   ],
    "peakDb": -8,
    "surface": "Wood"
   },
@@ -840,7 +868,9 @@
    "loop": false,
    "mono": true,
    "seed": 231,
-   "events": [],
+   "events": [
+    "Footstep.Gravel.1"
+   ],
    "peakDb": -8,
    "surface": "Gravel"
   },
@@ -852,7 +882,9 @@
    "loop": false,
    "mono": true,
    "seed": 232,
-   "events": [],
+   "events": [
+    "Footstep.Gravel.2"
+   ],
    "peakDb": -8,
    "surface": "Gravel"
   },
@@ -864,7 +896,9 @@
    "loop": false,
    "mono": true,
    "seed": 233,
-   "events": [],
+   "events": [
+    "Footstep.Gravel.3"
+   ],
    "peakDb": -8,
    "surface": "Gravel"
   },
@@ -876,7 +910,9 @@
    "loop": false,
    "mono": true,
    "seed": 234,
-   "events": [],
+   "events": [
+    "Footstep.Gravel.4"
+   ],
    "peakDb": -8,
    "surface": "Gravel"
   }
