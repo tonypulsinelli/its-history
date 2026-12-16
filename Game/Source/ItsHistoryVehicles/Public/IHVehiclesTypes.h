@@ -55,6 +55,8 @@ struct ITSHISTORYVEHICLES_API FIHVehNpcDrive
 	/** Clock hour 0..24. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Vehicles") float DepartHour = 8.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Vehicles") bool bBike = false;
+	/** NPC life's Activity they travel to (FIHNpcJourney::Purpose): Work, School, ... (others count as errands). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Vehicles") FName Purpose;
 };
 
 /** What Audio needs to voice one vehicle (UIHVehiclesSubsystem::GetAudibleVehicles). */

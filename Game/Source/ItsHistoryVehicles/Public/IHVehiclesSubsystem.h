@@ -101,7 +101,8 @@ public:
 	 * Hook: NPC life's drives and bike rides for played day DayIndex
 	 * (UIHNpcLife::GetJourneys, Mode Drive/Bike, skip 0 m rows). Homes it names drive
 	 * exactly these instead of the guessed trips (ihv::mergeNpcDrives). Kept until the
-	 * day changes; calling it for the current day re-plans the rest of the day.
+	 * day changes. Call it at the start of the played day: a call for the current day
+	 * re-plans the rest of it, and cars already on the road restart where their next trip leaves.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Vehicles")
 	void SetNpcDrives(int32 DayIndex, const TArray<FIHVehNpcDrive>& Drives);

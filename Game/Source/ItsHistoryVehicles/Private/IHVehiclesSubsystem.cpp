@@ -479,6 +479,14 @@ bool UIHVehiclesSubsystem::Rebuild(const FIHDate& Date, UIHSimSubsystem& Sim)
 			N.to = Utf8(D.ToName);
 			N.departHour = double(D.DepartHour);
 			N.bike = D.bBike;
+			static const FName WorkName(TEXT("Work"));
+			static const FName SchoolName(TEXT("School"));
+			static const FName HomeName(TEXT("AtHome"));
+			static const FName SleepName(TEXT("Sleep"));
+			N.purpose = D.Purpose == WorkName ? ihv::Purpose::Commute
+				: D.Purpose == SchoolName ? ihv::Purpose::School
+				: (D.Purpose == HomeName || D.Purpose == SleepName) ? ihv::Purpose::Return
+				: ihv::Purpose::Errand;
 			Drives.push_back(N);
 		}
 		Trips = ihv::mergeNpcDrives(S.Config, S.Roads, S.Fleet, std::move(Trips), Drives);
