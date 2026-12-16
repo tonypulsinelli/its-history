@@ -191,7 +191,7 @@ def main():
             w = r.get("when")
             if not isinstance(w, list) or not w or not all(isinstance(c, str) and c.strip() for c in w):
                 err("achievements", a["id"], "grant 'when' must be a non-empty list of condition strings")
-            elif any(op in c for c in w for op in (" + ", " - ", " * ", " / ")):
+            elif any(re.search(r"[+*/]|[A-Za-z_)\]]\s*-\s*[A-Za-z_(]", c) for c in w):
                 err("achievements", a["id"], "grant conditions can't do arithmetic; use 'or'")
     for required in ["Extinction", "Your Own Father", "Your Own Mother", "Your Own Heir",
                      "Your Own Grandchild", "Dead Letter", "Haunting", "Here Lies Me",

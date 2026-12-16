@@ -181,6 +181,12 @@ arrays in `achievements.json`; `SCHEMA.md` ("Achievement grant rules") lists eve
 read, so Sim can expose them. Narrative owns the rules from here: tune a threshold in the data,
 not in C++.
 
+Narrative's own calls while writing them: Easy Come means one of the five richest households
+(`peakWealthRank <= 5`) rather than the top tenth, so it doesn't get harder as the town grows;
+Nobody Dates Here Anymore and Lock Your Doors count either kind of deed to five, not their sum,
+because rules can't add. Sim doesn't need `slipsWhileKnowing`: Poker Face reads `soul.life.slips`
+and `soul.livingPastFacts` at death.
+
 ## Decided
 
 - **Signs are all or nothing** (Tony, 2026-12-16): meet every Sign in the Almanac to choose your next birth; fewer gives a random birth.
