@@ -9,7 +9,7 @@
   "_note": "2016 m square: imports as one 2017x2017 UE Landscape at 100 cm per vertex."
  },
  "simContract": {
-  "_doc": "Mirrors how Sim/Private/Life.cpp and Town.cpp name buildings today. towngen reads Config/defaults.json for house counts and workplaces; tests fail if Life.cpp's street list changes without this.",
+  "_doc": "Since SIM-14 the sim reads its house addresses from lots.json (ih::applyTownLots): founding lots in file order, then growth lots. These rules keep the addresses the sim used before (Life.cpp's built-in names, its fallback when no lots.json is given). towngen reads Config/defaults.json for house counts and workplaces; tests mirror applyTownLots' checks.",
   "foundingStreets": [
    "elm_street",
    "mill_road",
