@@ -7,6 +7,7 @@
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryNPC/Behaviour.h"
 #include "ItsHistoryNPC/Planner.h"
+#include "ItsHistoryNPC/Speech.h"
 
 #include <cstdio>
 #include <fstream>
@@ -120,6 +121,67 @@ int main(int argc, char** argv) {
                   b.with != kNone ? (" with " + w.nameOf(b.with)).c_str() : "");
     }
   }
+  int wrongTalk = 0;
+  // What they're saying (NPC-04): Narrative's talk lines; gossip and memories
+  // of the dead through the sim's gossip bank (text only, never the history).
+  {
+    const std::string nar = std::string(IHNPC_DATA_DIR) + "/Narrative/";
+    ih::NarrativeSources src;
+    src.gossip = read(nar + "gossip.json");
+    src.legacyTemplates = read(nar + "legacy_templates.json");
+    std::string nerr;
+    if (!sim.loadNarrative(src, nerr)) std::printf("\n(narrative not loaded: %s)\n", nerr.c_str());
+    TalkBank bank;
+    if (!loadTalkBank(read(nar + "interactions.json"), bank, nerr)) std::printf("(talk lines: %s)\n", nerr.c_str());
+    std::printf("\nConversations:\n");
+    int said = 0, gossipSaid = 0, fallbacks = 0;
+    std::map<std::string, int> kinds;
+    for (size_t g = 0; g < day.gatherings.size(); ++g) {
+      const Gathering& gath = day.gatherings[g];
+      for (const ChatTurn& c : gath.chat) {
+        if (c.topic == Talk::None) continue;
+        const std::string line = fromsim::chatLine(sim, town, day, tuning, bank, int(g), c, 4 * visualDaySimDays);
+        Talk topic = c.topic;
+        if (topic == Talk::Gossip) {
+          // chatLine falls back to small talk when there's nothing worth telling.
+          const ih::FactId f = fromsim::gossipFact(w, c.speaker, c.listener, 4 * visualDaySimDays, 0, gath.act != Activity::Wedding);
+          if (f == ih::kNone) { topic = Talk::SmallTalk; ++fallbacks; } else ++gossipSaid;
+        }
+        ++kinds[std::string(toString(gath.act)) + "/" + toString(topic) + (c.reply ? " reply" : "") + (line.empty() ? " (no words)" : "")];
+        if (said >= 16 || (said % 3 != 0 && topic != Talk::Gossip && !c.reply && gath.act != Activity::Funeral)) { ++said; continue; }
+        int hh = (c.start + 300) % 1440;
+        std::printf("  %02d:%02d %-9s %s to %s (%s%s): %s\n", hh / 60, hh % 60, toString(gath.act), w.nameOf(c.speaker).c_str(),
+                    w.nameOf(c.listener).c_str(), toString(topic), c.reply ? ", reply" : "", line.empty() ? "(no words)" : line.c_str());
+        ++said;
+      }
+    }
+    // Self-checks on what may be said (the tool fails if any break).
+    for (size_t g = 0; g < day.gatherings.size(); ++g) {
+      for (const ChatTurn& c : day.gatherings[g].chat) {
+        if (c.topic != Talk::Gossip) continue;
+        for (uint64_t salt = 0; salt < 4; ++salt) {
+          const ih::FactId f = fromsim::gossipFact(w, c.speaker, c.listener, 4 * visualDaySimDays, salt);
+          if (f == ih::kNone) continue;
+          const ih::Fact& fact = w.fact(f);
+          bool wrongFact = !w.knows(c.speaker, f) || fact.significance < w.cfg.knowledge.gossipMinSignificance;
+          for (ih::PersonId a : fact.actors) wrongFact = wrongFact || a == c.listener || a == c.speaker;
+          if (fact.kind == ih::FactKind::Death && fact.actors.size() != 1) wrongFact = true;
+          if (fact.kind == ih::FactKind::Death || fact.kind == ih::FactKind::Killing)
+            for (ih::PersonId a : fact.actors) wrongFact = wrongFact || w.closeKin(a, c.listener) || fromsim::lastPartnerOf(w, a) == c.listener;
+          if (fact.kind == ih::FactKind::Death && w.person(fact.actors.back()).deathKind == ih::DeathKind::Suicide) wrongFact = true;
+          if (wrongFact) { ++wrongTalk; std::printf("  BUG: gossip fact %d for %d -> %d\n", f, c.speaker, c.listener); }
+        }
+      }
+    }
+    for (const TownEvent& e : town.events)
+      if (e.kind == EventKind::Funeral && e.subject != kNone && fromsim::deathFactOf(w, e.subject) == ih::kNone) {
+        ++wrongTalk;
+        std::printf("  BUG: no death fact for the funeral of %s\n", w.nameOf(e.subject).c_str());
+      }
+    std::printf("  gossip told %d, gossip fell back to small talk %d; turns by kind:", gossipSaid, fallbacks);
+    for (const auto& k : kinds) std::printf(" %s %d,", k.first.c_str(), k.second);
+    std::printf("\n");
+  }
   std::printf("\nTownDay hash %016llx\n", (unsigned long long)hashTownDay(day));
-  return bad.empty() ? 0 : 1;
+  return bad.empty() && wrongTalk == 0 ? 0 : 1;
 }

@@ -2239,3 +2239,20 @@ TEST_CASE(a_bought_lot_follows_the_player_to_a_new_household) {
   CHECK(f.sim.player().moveHome(lot));
   CHECK(w.household(mine).home == lot);
 }
+
+TEST_CASE(an_achievement_during_the_time_skip_keeps_the_save_loadable) {
+  Fixture f(5);
+  f.makeAdult(Sex::Male, 40);
+  f.sim.player().die("Fell", false);
+  World& w = f.w();
+  CHECK(w.runState == RunState::Afterlife);
+  sys::grant(w, f.sim.playerSoul(), "Test While Dead");
+  CHECK(w.facts.back().kind == FactKind::Achievement && w.facts.back().actors.empty());
+  // A save written before the fix: the fact named kNone.
+  w.facts.back().actors = {kNone};
+  const std::string bytes = f.sim.save();
+  std::string err;
+  CHECK_MSG(f.sim.load(bytes, err), err);
+  CHECK(f.w().facts.back().actors.empty());
+  CHECK(f.sim.resolveAfterlife());
+}

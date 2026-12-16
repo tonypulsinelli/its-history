@@ -2686,6 +2686,7 @@
       "name": "The girders under the Iron Bridge",
       "landmark": "pike_bridge",
       "labelOverride": "Walk the Iron Bridge girders at night"
-    }
+    },
+    { "place": "the_falls", "name": "The lip of the Falls, where Marrow went over", "landmark": "the_falls" }
   ]
 }

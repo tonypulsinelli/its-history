@@ -34,7 +34,12 @@ cmake --build build/gameplay -j
 ctest --test-dir build/gameplay
 ./build/gameplay/its_history_gameplay_proto            # prototype run
 ./build/gameplay/its_history_gameplay_proto --dump-config > Data/Gameplay/gameplay.json
+./build/gameplay/its_history_gameplay_simrun --seeds 1-6 --lives 3   # whole lives in the real sim
 ```
+
+The sim run (`Tools/GameplaySimRun.cpp`) is the one target that links the sim:
+CMake builds `../../Sim` and `Runner/Policies.cpp` next to it (option
+`IHG_SIM_RUN`, on when the sim is there). The library itself still doesn't.
 
 Rules: the sim core's (plain C++17, no engine headers, exceptions, RTTI or
 third-party code, `-ffp-contract=off`, no `<random>`). The library doesn't
@@ -81,6 +86,48 @@ At Standard and 2.0, one played hour at Normal is 16.9 real seconds and a
 free evening (8 played hours) about 2.3 minutes. The UE glue multiplies the
 sim's `realSecondsPerSimDay` by `normalScale`. Numbers come from
 `its_history_gameplay_proto` and move with the data.
+
+### Seeded run in the real sim (GPL-02, GPL-04)
+
+`its_history_gameplay_simrun` plays whole lives with a scripted player who does
+what `UIHGameplaySubsystem::EndSeason` does once a season: stance, mood and
+habits give a performance; pupils send `setEducationEffort`, workers
+`setWorkPerformance`; the health score goes to `setLifestyle`; a daredevil
+sends Reckless and Deadly dares to `takeRisk(what, danger, place)`. The sim
+rolls every outcome (promotions, firings, illness, accidents, death). Four
+styles: lean (Autopilot defaults: head down, Okay mood), diligent (shine in a
+good mood, exercise, eat well), slacker (coast and skip in a low mood, smoke,
+drink), daredevil (lean plus a risky dare in about a quarter of seasons when the
+cooldown allows). `--check` (ctest `gameplay_simrun`) plays each seed twice and
+needs the same State hash; it also reads every lever back from the sim's Person
+(it must keep what it was given), needs school seasons for every style, at
+least one sim promotion for lean and diligent workers, and a place on every
+dare death.
+
+Who counts as a pupil: the sim teaches everyone from
+`population.schoolStartAge` to `schoolEndAge` while the school is open; pupils
+have no workplace (the school is a teacher's job). The UE glue used to wait for
+`Workplace == School`, which never happens, so no child ever had a school day
+in Unreal. Fixed with this run.
+
+Results, seeds 1-6, 3 lives each (mean per life; hours = lean-back real hours
+for that life's actual length at the sim's presets):
+
+| Style | Lives | Mean age at death | Brisk 12 h | Standard 18 h | Unhurried 24 h | Ever worked | Sim promotions | Dares rolled (deaths) |
+|---|---|---|---|---|---|---|---|---|
+| lean | 18 | 62.2 | 9.8 h | 14.2 h | 18.6 h | 8 of 18 | 30 | 0 |
+| diligent | 18 | 82.9 | 13.6 h | 19.7 h | 25.9 h | 11 of 18 | 43 | 0 |
+| slacker | 18 | 68.3 | 10.8 h | 15.7 h | 20.6 h | 10 of 18 | 0 | 0 |
+| daredevil | 18 | 39.4 | 5.9 h | 8.4 h | 11.0 h | 11 of 18 | 22 | 439 (11) |
+
+An 80-year lean-back life: Brisk 12.6 h, Standard 18.2 h, Unhurried 23.8 h.
+Readings: healthy habits add years; smoking and drinking cost a few (Tony:
+"just a little"); the dare cooldown and lower odds mean a daredevil rolls
+about 24 risky dares a life and dies of one in 11 of 18 lives. Only about half
+of all lives ever hold a job: a sim job-market question, raised with Sim.
+
+The slice preset (SIM-05) will show up as another column once the sim adds it
+to `pacing.presets`; the run reads the list from the sim config.
 
 ## Asks to other studios
 
