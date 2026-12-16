@@ -39,6 +39,8 @@ public:
 	bool IsRunning() const { return Gameplay != nullptr; }
 	// Gameplay's Signs for this life (UI-21). False when Gameplay isn't running.
 	bool GetSigns(TArray<FIHSignView>& Out) const;
+	// The safe one-line text of the last moment with this id (Cinematics' milestone line, UI-20).
+	FText GetMomentLine(FName Id) const { return Id == LastMomentId ? LastMomentLine : FText::GetEmpty(); }
 
 	// HUD fields: mood band, activity line, Skip ahead / Live out the years.
 	// Needs go through UIhUISubsystem::SetNeeds. Returns true when something
@@ -128,4 +130,6 @@ private:
 	FText SkipLabel;
 	bool bOfferLiveOut = false;
 	FText LiveOutLabel;
+	FName LastMomentId;
+	FText LastMomentLine;
 };
