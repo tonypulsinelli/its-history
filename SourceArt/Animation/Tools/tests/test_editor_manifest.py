@@ -41,6 +41,9 @@ import ith_anim_retarget as R  # noqa: E402
 check(R.catalog_name("AS_IH_AS_MX_social_laugh__a", "AS_IH_", "AS_MX_") == "AS_IH_social_laugh", "role a maps to the catalog row name")
 check(R.catalog_name("AS_IH_AS_MX_social_kiss_cheek__b", "AS_IH_", "AS_MX_") == "AS_IH_social_kiss_cheek__b", "other roles keep __<role>")
 check(R.catalog_name("AS_IH_other", "AS_IH_", "AS_MX_") == "AS_IH_other", "names without the source tag are left alone")
+check(R.catalog_name("AS_IH_AS_UAL_loco_crawl__block", "AS_IH_", "AS_UAL_") == "AS_IH_AS_UAL_loco_crawl__block",
+      "blocking-only clips keep their source tag and never get a catalog name")
+check(R.catalog_name("AS_IH_AS_UAL_work_farm_harvest__a", "AS_IH_", "AS_UAL_") == "AS_IH_work_farm_harvest", "UAL role a")
 SK = "/MetaHumanCharacter/Female/Medium/NormalWeight/Body/metahuman_base_skel"
 cands = [("/Game/Fab/MetaHumans/Jeans/meshes/m_med_nrw_CombinedSkelMesh", "/Script/Engine.Skeleton'%s.metahuman_base_skel'" % SK),
          ("/MetaHumanCharacter/Optional/Clothing/DefaultGarment/SourceBodies/archetype_SkelMesh", SK + ".metahuman_base_skel"),
