@@ -459,7 +459,11 @@ def _build_foliage_graph(g, colour, rough):
     except Exception as ex:  # noqa: BLE001
         log(f"WARNING per-instance custom data unavailable ({ex}); foliage ignores the dressing wear bias")
         bias = g.const(0.0)
-    W = g.sat(g.add(W0, bias))
+    # street_dressing.json upkeep contract: dressed props wear with the town, sat((1 - Upkeep) * 0.9 + bias);
+    # trees on a building's lot also follow the building's Wear, so take the larger of the two
+    upkeep = g.mpc("Upkeep")
+    town = g.mul(g.one_minus(upkeep), 0.9) if upkeep is not None else g.const(0.0)
+    W = g.sat(g.add(g.max(W0, town), bias))
     w_sum = g.ramp(season, 0.0, 1.0)             # spring -> summer
     w_aut = g.ramp(season, 1.0, 2.0)             # summer -> autumn
     w_win = g.ramp(season, 2.0, 3.0)             # autumn -> winter

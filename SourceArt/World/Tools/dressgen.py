@@ -48,6 +48,9 @@ OUT_DIR = os.path.join(WORLDART, "Generated", "Dressing")
 GENERATOR = "ItsHistory dressgen 1.0 (A game by Apoth/TP)"
 ROAD_ZONES = ("roadway", "gutter", "parking")   # zones allowed on a carriageway
 SOLID_GAP = 15.0                               # cm kept between two solid props
+# street trees keep their crowns this far (cm, ground distance) from lamps, signals and utility poles
+TALL_CLEAR = 350.0
+TALL_MODULES = ("SM_StreetLight_Cobra", "SM_PostLamp_Acorn", "SM_UtilityPole", "SM_TrafficSignalMast")
 EPS = 0.5                                      # cm of slack in containment tests
 
 Vec2 = Tuple[float, float]
@@ -841,6 +844,16 @@ class Dresser:
                 return False
         return True
 
+    def _clear_of_tall(self, x, y, r) -> bool:
+        """Crowns stay out of lamp heads and power lines: no tree within r of a light, signal or pole."""
+        r2 = r * r
+        for q in self.placements:
+            if q["module"] in TALL_MODULES:
+                cx, cy = q["centre"]
+                if (cx - x) ** 2 + (cy - y) ** 2 < r2:
+                    return False
+        return True
+
     def dress_trees(self, e, cfg, lo, hi):
         """Street trees after lights, hydrants, bus stops and furniture, so they fill the gaps between them.
         zone 'furniture': in a tree grate in the sidewalk's furniture zone (needs pit + min_walk);
@@ -867,6 +880,7 @@ class Dresser:
         pool = self.R["pools"][cfg["pool"]]
         smin, smax = cfg.get("scale", [1.0, 1.0])
         hyd_clear = float(cfg.get("hydrant_clear", 300))
+        tall_clear = float(cfg.get("tall_clear", TALL_CLEAR))
         gap = float(cfg.get("gap", 80))
         shifts = cfg.get("shifts", [0, 200, -200, 400, -400])
         spacing = float(cfg["spacing"])
@@ -889,6 +903,8 @@ class Dresser:
                         continue
                     x, y, z, ang = line.offset_point(s2, side * (hw + d))
                     if not self._ring_clear(x, y, pit / 2.0, carriageway=True):
+                        continue
+                    if not self._clear_of_tall(x, y, tall_clear):
                         continue
                     p = self.make(mid, cfg.get("variant"), x, y, z, ang + 360.0 * r_yaw, "street_tree", zone,
                                   {"road": e["street"], "edge": eid, "s": round(s2, 1),

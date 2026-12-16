@@ -1214,7 +1214,7 @@ class SeasonalFoliageTests(unittest.TestCase):
     TREES = ["SM_StreetTree_Maple", "SM_StreetTree_Oak", "SM_YardTree_Birch", "SM_Tree_Conifer"]
     HEIGHTS = {"SM_StreetTree_Maple": (800, 950), "SM_StreetTree_Oak": (950, 1100),
                "SM_YardTree_Birch": (500, 700), "SM_Tree_Conifer": (800, 1000)}
-    WREN_MIN_TREES = 15        # 17 today
+    WREN_MIN_TREES = 12        # 14 today (kept 350 cm clear of lamps and poles)
 
     @classmethod
     def setUpClass(cls):
@@ -1339,15 +1339,19 @@ class SeasonalFoliageTests(unittest.TestCase):
         rs = np.linspace(0.02, 0.98, 49)
 
         def shown(season, ever=0.0, wear=0.0, **kw):
+            kw.setdefault("Upkeep", 1.0)   # a kept town unless a test says otherwise
             return np.array([graph_eval(out["mask"], dict(kw, Season=season, Evergreen=ever, Wear=wear,
                                                           vc=(0.0, 0.7, r))) for r in rs])
 
         def colour(season, ever=0.0, r=0.4, **kw):
+            kw.setdefault("Upkeep", 1.0)
             return graph_eval(out["base"], dict(kw, Season=season, Evergreen=ever, vc=(0.0, 0.7, r)))
 
         # deciduous: full in spring and summer, ~15 % down at autumn, bare in winter, buds back in the spring blend
         self.assertTrue(np.all(shown(0.0) == 1.0))
         self.assertTrue(np.all(shown(1.0) == 1.0))
+        # a run-down town thins street trees through MPC Upkeep (street_dressing.json upkeep contract)
+        self.assertLess(shown(1.0, Upkeep=0.0).mean(), 0.6)
         a = shown(2.0).mean()
         self.assertTrue(0.7 < a < 0.95, a)
         self.assertLess(shown(2.5).mean(), a)
@@ -1435,6 +1439,9 @@ class SeasonalFoliageTests(unittest.TestCase):
                     self.assertGreater(math.dist(h["centre"], p["centre"]), 250.0)
                 for q in lamps:
                     self.assertGreater(math.dist(q["centre"], p["centre"]), 120.0)
+                for q in doc["placements"]:   # crowns clear of lamp heads, signals and power lines
+                    if q["module"] in dressgen.TALL_MODULES:
+                        self.assertGreaterEqual(math.dist(q["centre"], p["centre"]), dressgen.TALL_CLEAR - 1)
                 ring = [(p["centre"][0] + 60 * math.cos(k * 0.785), p["centre"][1] + 60 * math.sin(k * 0.785)) for k in range(8)]
                 for q in ring + [tuple(p["centre"])]:
                     self.assertIsNone(town.in_carriageway(q))
