@@ -472,6 +472,27 @@ class Portraits(unittest.TestCase):
             self.assertEqual(P.portrait_batch(names, d, 1, {"A": 3, "B": 5}), ([], ["B", "C"], [], ["A"]))
             self.assertTrue(P.ledger_path(d).endswith("portraits_ledger.json"))
 
+    def test_ledger_is_sanitised_and_written_whole(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(P.read_ledger(d), {})
+            for bad in ([1, 2], "x", None):
+                C.write_json(P.ledger_path(d), bad)
+                self.assertEqual(P.read_ledger(d), {})
+            C.write_json(P.ledger_path(d), {"A": 2, "B": None, "C": "x", "D": "3", "E": -1})
+            self.assertEqual(P.read_ledger(d), {"A": 2, "D": 3})
+            self.assertFalse(os.path.exists(P.ledger_path(d) + ".tmp"))
+            with open(P.ledger_path(d), "w") as f:
+                f.write('{"A": 2')                       # truncated by a kill
+            self.assertEqual(P.read_ledger(d), {})
+
+    def test_low_memory_shots(self):
+        self.assertEqual(P.shot_size("body"), (864, 1296))
+        w, h = P.shot_size("body", 0.75)
+        self.assertEqual((w % 8, h % 8), (0, 0))
+        self.assertLess(w * h, 864 * 1296 * 0.6)
+        self.assertTrue(any(c.startswith("r.DynamicGlobalIlluminationMethod 0") for c in P.LOWMEM_CVARS))
+
     def test_framing(self):
         import math
         origin, extent = (0.0, 0.0, 85.0), (25.0, 25.0, 85.0)     # a 170 cm person

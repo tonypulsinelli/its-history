@@ -7,7 +7,7 @@
     "walkSpeedScale 0 (under 0.75 years) means no upright walking: the baby crawls at the baby walk_mps unscaled, or is carried. Between 0.75 and 1 it ramps up for cruising and first steps.",
     "canRun 0..1 multiplies the jog/run allowance; 0 = cannot run. A gait.csv speed of 0 still wins (toddlers and elders never jog there).",
     "stoop, armSwing, bounce and toddleWobble are additive/layer weights 0..1. idleFidgetPerMin is the mean fidget rate while idle.",
-    "Modifiers: with fitness f in 0..1 (fitnessNeutral = no change), walkSpeedScale *= 1 + fitnessWalkGain * (f - fitnessNeutral) * 2 and canRun *= 1 + fitnessRunGain * (f - fitnessNeutral) * 2. With bodyMass m clamped to massMin..massMax, bounce *= 1 - massBounceGain * (m - massNeutral) and strideScale *= 1 - massStrideGain * (m - massNeutral). Results are clamped: weights and canRun to 0..1, walkSpeedScale to 0..walkSpeedScaleMax, strideScale to 0..strideScaleMax, idleFidgetPerMin to >= 0."
+    "Modifiers: with fitness f in 0..1 (fitnessNeutral = no change), walkSpeedScale *= 1 + fitnessWalkGain * (f - fitnessNeutral) * 2 and canRun *= 1 + fitnessRunGain * (f - fitnessNeutral) * 2. With bodyMass m (the game's FIHCharacterLook.BodyMass, 0 slight .. 1 heavy, clamped to massMin..massMax), bounce *= 1 - massBounceGain * (m - massNeutral) * 2 and strideScale *= 1 - massStrideGain * (m - massNeutral) * 2. Fitness from ihc::Lifestyle::fitness (-1..1) is f = 0.5 + 0.5 * fitness (ihc::fitnessFromLifestyle); pass 0.5 while the game has no fitness. Results are clamped: weights and canRun to 0..1, walkSpeedScale to 0..walkSpeedScaleMax, strideScale to 0..strideScaleMax, idleFidgetPerMin to >= 0."
   ],
   "fields": ["walkSpeedScale", "strideScale", "stoop", "armSwing", "bounce", "toddleWobble", "idleFidgetPerMin", "canRun"],
   "knots": [
@@ -26,5 +26,5 @@
     {"ageYears": 85, "walkSpeedScale": 0.76, "strideScale": 0.78, "stoop": 0.55, "armSwing": 0.3, "bounce": 0.1, "toddleWobble": 0.12, "idleFidgetPerMin": 1.5, "canRun": 0},
     {"ageYears": 95, "walkSpeedScale": 0.62, "strideScale": 0.7, "stoop": 0.7, "armSwing": 0.2, "bounce": 0.05, "toddleWobble": 0.2, "idleFidgetPerMin": 1, "canRun": 0}
   ],
-  "modifiers": {"fitnessNeutral": 0.5, "fitnessWalkGain": 0.15, "fitnessRunGain": 0.4, "massNeutral": 1, "massMin": 0.6, "massMax": 1.8, "massBounceGain": 0.5, "massStrideGain": 0.1, "walkSpeedScaleMax": 1.5, "strideScaleMax": 1.5}
+  "modifiers": {"fitnessNeutral": 0.5, "fitnessWalkGain": 0.15, "fitnessRunGain": 0.4, "massNeutral": 0.5, "massMin": 0, "massMax": 1, "massBounceGain": 0.4, "massStrideGain": 0.08, "walkSpeedScaleMax": 1.5, "strideScaleMax": 1.5}
 }

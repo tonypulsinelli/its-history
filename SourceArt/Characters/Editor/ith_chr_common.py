@@ -176,10 +176,14 @@ def read_json(path, default):
 
 
 def write_json(path, doc):
+    """Written to a temp file and swapped in, so a job killed mid-write (RAM
+    guard) never leaves a truncated ledger behind."""
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             json.dump(doc, f, indent=1, sort_keys=True, default=str)
+        os.replace(tmp, path)
     except Exception as exc:  # noqa: BLE001
         warn("write %s: %s" % (path, exc))
 

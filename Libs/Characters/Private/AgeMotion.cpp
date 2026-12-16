@@ -114,7 +114,7 @@ Motion motionFor(const AgeMotionTable& t, float ageYears, float fitness, float b
 
   // Modifiers (multiplicative, so an age that cannot walk or run still cannot).
   const float fit = (fitness - md.fitnessNeutral) * 2.0f;
-  const float mass = bodyMass - md.massNeutral;
+  const float mass = (bodyMass - md.massNeutral) * 2.0f;
   m.walkSpeedScale *= clampf(1.0f + md.fitnessWalkGain * fit, 0.0f, 10.0f);
   m.canRun *= clampf(1.0f + md.fitnessRunGain * fit, 0.0f, 10.0f);
   m.bounce *= clampf(1.0f - md.massBounceGain * mass, 0.0f, 10.0f);
@@ -129,6 +129,12 @@ Motion motionFor(const AgeMotionTable& t, float ageYears, float fitness, float b
   m.idleFidgetPerMin = m.idleFidgetPerMin < 0.0f ? 0.0f : m.idleFidgetPerMin;
   m.canRun = clampf(m.canRun, 0.0f, 1.0f);
   return m;
+}
+
+float fitnessFromLifestyle(float lifestyleFitness) {
+  if (lifestyleFitness != lifestyleFitness) return 0.5f;
+  const float f = 0.5f + 0.5f * lifestyleFitness;
+  return f < 0.0f ? 0.0f : (f > 1.0f ? 1.0f : f);
 }
 
 } // namespace ihc

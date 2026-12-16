@@ -36,20 +36,22 @@ struct AgeMotionKnot {
   Motion motion;
 };
 
-// Fitness f (0..1) and body mass m (relative, 1 = neutral) adjust the age curve:
+// Fitness f and body mass m, both 0..1 with 0.5 = neutral, adjust the age curve:
 //   walkSpeedScale *= 1 + fitnessWalkGain * (f - fitnessNeutral) * 2
 //   canRun         *= 1 + fitnessRunGain  * (f - fitnessNeutral) * 2
-//   bounce         *= 1 - massBounceGain  * (m - massNeutral)   (m clamped to massMin..massMax)
-//   strideScale    *= 1 - massStrideGain  * (m - massNeutral)
+//   bounce         *= 1 - massBounceGain  * (m - massNeutral) * 2   (m clamped to massMin..massMax)
+//   strideScale    *= 1 - massStrideGain  * (m - massNeutral) * 2
+// m is the game's own body mass scale: FIHCharacterLook.BodyMass / ihc::Appearance::bodyMass
+// (0 slight .. 1 heavy). f comes from ihc::Lifestyle::fitness (-1..1) via fitnessFromLifestyle().
 struct MotionModifiers {
   float fitnessNeutral = 0.5f;
   float fitnessWalkGain = 0.15f;
   float fitnessRunGain = 0.4f;
-  float massNeutral = 1.0f;
-  float massMin = 0.6f;
-  float massMax = 1.8f;
-  float massBounceGain = 0.5f;
-  float massStrideGain = 0.1f;
+  float massNeutral = 0.5f;
+  float massMin = 0.0f;
+  float massMax = 1.0f;
+  float massBounceGain = 0.4f;
+  float massStrideGain = 0.08f;
   float walkSpeedScaleMax = 1.5f;
   float strideScaleMax = 1.5f;
 };
@@ -70,6 +72,10 @@ bool valid(const AgeMotionTable& t);
 // canRun to 0..1, walkSpeedScale to 0..walkSpeedScaleMax, strideScale to
 // 0..strideScaleMax, idleFidgetPerMin >= 0. NaN inputs fall back to age 0,
 // neutral fitness and neutral mass. An empty table gives an all-zero Motion.
-Motion motionFor(const AgeMotionTable& t, float ageYears, float fitness = 0.5f, float bodyMass = 1.0f);
+Motion motionFor(const AgeMotionTable& t, float ageYears, float fitness = 0.5f, float bodyMass = 0.5f);
+
+// ihc::Lifestyle::fitness (-1 unfit .. 0 average .. 1 fit) -> motionFor's 0..1 (0.5 = average).
+// The game layer has no fitness yet: pass 0.5 until it does.
+float fitnessFromLifestyle(float lifestyleFitness);
 
 } // namespace ihc

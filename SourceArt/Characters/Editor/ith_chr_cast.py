@@ -145,8 +145,8 @@ def apply_body(sub, character, body, applied):
 
 
 def apply_skin(sub, character, skin, applied, textures=None):
-    """Our skin tone (u, v) and freckles. textures: the face blend's base
-    preset's skin info ({"faceTexture", "bodyTexture"}), so each person gets
+    """Our skin tone (u, v) and freckles. textures: the skin info of the
+    preset the face step leaned on most (skin_source) ({"faceTexture", "bodyTexture"}), so each person gets
     that preset's scanned skin detail instead of everyone sharing index 0
     (MetaHuman synthesises the texture from the index and our tone)."""
     s = character.skin_settings

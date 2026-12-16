@@ -201,7 +201,7 @@ int main(int argc, char** argv) {
   }
   if (argc >= 3 && std::strcmp(argv[1], "motion") == 0)
     return motion(float(std::atof(argv[2])), argc >= 4 ? float(std::atof(argv[3])) : 0.5f,
-                  argc >= 5 ? float(std::atof(argv[4])) : 1.0f);
+                  argc >= 5 ? float(std::atof(argv[4])) : 0.5f);
   std::fprintf(stderr, "usage: ihc_tool families [seed] [count] | person <seed> <f|m> <age> | wardrobe [seed]"
                        " | motion <age> [fitness] [mass]\n");
   return 2;

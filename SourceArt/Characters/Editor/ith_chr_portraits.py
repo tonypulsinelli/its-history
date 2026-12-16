@@ -15,18 +15,25 @@ ITH_PORTRAIT_TRIES tries (default 3) a person is given up (gaveup=N), so one
 who always fails can't block the rest. Skinned asset and texture compiles are
 limited to one at a time, nobody new is opened at ITH_PORTRAIT_RAM_STOP% RAM
 (default 62), and the job stops (editor quits) if RAM reaches
-ITH_PORTRAIT_RAM_KILL% (default 72) while a person compiles or shoots.
+ITH_PORTRAIT_RAM_KILL% (default 72) while a person compiles or shoots (with
+ITH_PORTRAIT_NO_QUIT=1 it stops but the editor stays open).
+A RAM stop doesn't count as a try; delete portraits_ledger.json to retry
+people who were given up. ITH_PORTRAIT_LOWMEM=1 (default) turns off Lumen,
+reflections and virtual shadows for the session, caps the texture pool and
+shoots at 0.75 size.
 For each asset (ITH_PORTRAITS, ';'-separated names, else the default list):
-  1. opens the asset's MetaHuman editor (Epic's example: the preview actor
-     needs it), waits 60 ticks for it to open, then spawn_meta_human_actor
-     puts the preview actor in the level (up to 6 tries, 30 ticks apart);
+  1. adds the character for editing and spawn_meta_human_actor puts the
+     preview actor in the level (up to 6 tries, 30 ticks apart). The MetaHuman
+     asset editor (heavy: its own preview world) is opened only if that fails
+     (ITH_PORTRAIT_EDITOR_FALLBACK=1, default) or always with
+     ITH_PORTRAIT_EDITOR=1; then it waits 60 ticks and tries 6 more times;
   2. waits ITH_PORTRAIT_SETTLE ticks (default 90) for meshes, grooms and
      textures to stream in;
      (shots: each waits until its AutomationEditorTask reports done)
   3. takes four high-res shots with a camera actor framed on the actor's
      bounds: full body and face, from two sides 90 degrees apart (we don't
      know yet which way the preview actor faces);
-  4. closes the asset editor, which removes the preview actor, and only
+  4. closes the asset editor if open (it removes the preview actor), and only
      then releases the character from editing if the script added it.
 Lighting: the open world's own sun, or (if it has none) a sun, sky atmosphere
 and real-time sky light that the script adds. It never creates, loads or saves
@@ -104,8 +111,32 @@ def rotator(rot):
     return unreal.Rotator(roll=rot[2], pitch=rot[0], yaw=rot[1])
 
 
-def shot_size(kind):
-    return (768, 768) if kind == "face" else (864, 1296)
+def shot_size(kind, scale=1.0):
+    w, h = (768, 768) if kind == "face" else (864, 1296)
+    return int(w * scale) // 8 * 8, int(h * scale) // 8 * 8
+
+
+# Applied when ITH_PORTRAIT_LOWMEM=1 (default): portraits don't need Lumen,
+# virtual shadow maps or a big texture pool, and opening one MetaHuman already
+# pushed Tony's PC past the runner's 80% cap (16 Dec, portraits7).
+LOWMEM_CVARS = ("r.DynamicGlobalIlluminationMethod 0", "r.ReflectionMethod 0",
+                "r.Shadow.Virtual.Enable 0", "r.Streaming.PoolSize 1500",
+                "r.Streaming.LimitPoolSizeToVRAM 1")
+
+
+def read_ledger(directory):
+    """name -> tries, from portraits_ledger.json; anything malformed is dropped."""
+    doc = C.read_json(ledger_path(directory), {})
+    out = {}
+    if isinstance(doc, dict):
+        for k, v in doc.items():
+            try:
+                n = int(v)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(k, str) and n > 0:
+                out[k] = n
+    return out
 
 
 def shot_file(out_dir, asset, kind, yaw):
@@ -162,6 +193,9 @@ class Job:
         self.ram_kill = C.env_int("ITH_PORTRAIT_RAM_KILL", "72")
         self.ram_ticks = 0
         self.ram_tripped = False
+        self.use_editor = os.environ.get("ITH_PORTRAIT_EDITOR", "0") == "1"
+        self.editor_open = False
+        self.scale = 0.75 if os.environ.get("ITH_PORTRAIT_LOWMEM", "1") == "1" else 1.0
         self.results = []
         self.i = -1
         self.wait = 0
@@ -248,8 +282,8 @@ class Job:
         name = self.names[self.i]
         r = {"asset": name, "shots": []}
         self.results.append(r)
-        ledger = C.read_json(ledger_path(self.dir), {})
-        ledger[name] = int(ledger.get(name, 0)) + 1    # before opening: a crash counts as a try
+        ledger = read_ledger(self.dir)
+        ledger[name] = ledger.get(name, 0) + 1    # before opening: a crash counts as a try
         r["try"] = ledger[name]
         C.write_json(ledger_path(self.dir), ledger)
         path = "%s/%s" % (C.CAST_PATH, name)
@@ -258,18 +292,29 @@ class Job:
             C.warn("%s: not found" % path)
             r["error"] = "not found"
             return self.open_next()
-        try:
-            self.editors.open_editor_for_assets(assets=[self.character])
-        except Exception as exc:  # noqa: BLE001
-            C.warn("%s: open editor: %s" % (name, exc))
-            r["error"] = str(exc)
-            return self.open_next()
-        # The MetaHuman editor opens over several ticks (lighting environments,
-        # preview assembly): spawning straight away returned None on the PC.
         self.actor = None
         self.spawn_tries = 0
         self.shot = 0
-        self.wait = OPEN_WAIT
+        self.editor_open = False
+        if self.use_editor and not self.open_editor():
+            return self.open_next()
+        self.wait = OPEN_WAIT if self.editor_open else 10
+        return True
+
+    def open_editor(self):
+        """The MetaHuman asset editor (its own preview world, lighting and
+        viewport) costs a lot of RAM, so by default we only add the character
+        for editing and spawn; the editor is the fallback when spawning fails.
+        It opens over several ticks: spawning straight away returned None."""
+        r = self.results[-1]
+        try:
+            self.editors.open_editor_for_assets(assets=[self.character])
+        except Exception as exc:  # noqa: BLE001
+            C.warn("%s: open editor: %s" % (r["asset"], exc))
+            r["error"] = str(exc)
+            return False
+        self.editor_open = True
+        r["assetEditor"] = True
         return True
 
     def try_spawn(self):
@@ -304,6 +349,11 @@ class Job:
     def close_current(self):
         """Save, close the asset editor (it owns the preview actor and the edit
         data), and only then release the character from editing if we added it."""
+        if self.actor is not None and not self.editor_open:
+            try:  # spawned without the asset editor: nobody else removes it
+                self.actors.destroy_actor(self.actor)
+            except Exception as exc:  # noqa: BLE001
+                C.warn("remove preview actor: %s" % exc)
         if self.character is not None:
             try:  # our own cast asset: save it if the editor touched it, so quitting never prompts
                 unreal.EditorAssetLibrary.save_loaded_asset(self.character, True)
@@ -340,7 +390,12 @@ class Job:
             C.warn("RAM at %d%% (stop at %d%%): stopping; this person is retried next run" % (load, self.ram_kill))
             self.ram_tripped = True
             if self.results:
-                self.results[-1]["error"] = "RAM %d%%" % load
+                r = self.results[-1]
+                r["error"] = "RAM %d%%" % load
+                ledger = read_ledger(self.dir)   # the PC was busy: not this person's fault
+                if ledger.get(r["asset"], 0) > 0:
+                    ledger[r["asset"]] -= 1
+                    C.write_json(ledger_path(self.dir), ledger)
             return True
         return False
 
@@ -348,7 +403,7 @@ class Job:
         r = self.results[-1]
         kind, yaw = SHOTS[self.shot]
         origin, extent = self.actor.get_actor_bounds(False)
-        w, h = shot_size(kind)
+        w, h = shot_size(kind, self.scale)
         loc, rot = frame((origin.x, origin.y, origin.z), (extent.x, extent.y, extent.z), kind, yaw,
                          aspect=float(h) / w)
         self.camera.set_actor_location_and_rotation(unreal.Vector(*loc), rotator(rot), False, True)
@@ -407,6 +462,12 @@ class Job:
                 if self.spawn_tries < SPAWN_TRIES:
                     self.wait = 30
                     return
+                if not self.editor_open and os.environ.get("ITH_PORTRAIT_EDITOR_FALLBACK", "1") == "1":
+                    C.log("%s: no actor without the asset editor; opening it" % self.results[-1]["asset"])
+                    if self.open_editor():
+                        self.spawn_tries = 0
+                        self.wait = OPEN_WAIT
+                        return
                 C.warn("%s: spawn_meta_human_actor returned None %d times" % (self.results[-1]["asset"], self.spawn_tries))
                 self.results[-1]["error"] = "spawn returned None"
                 if not self.open_next():
@@ -429,24 +490,31 @@ class Job:
         if self.handle is not None:
             unreal.unregister_slate_post_tick_callback(self.handle)
             self.handle = None
-        self.close_current()
-        planned = sum(len(SHOTS) for _ in self.names)
-        written = 0
-        for r in self.results:
-            r["written"] = [f for f in r["shots"] if os.path.isfile(f)]
-            written += len(r["written"])
-        todo, _done, later, gave_up = portrait_batch(self.all_names, self.dir, 1,
-                                                     C.read_json(ledger_path(self.dir), {}), self.max_tries)
-        path = C.write_report("portraits.json", {"script": "ith_chr_portraits", "dir": self.dir,
-                                                 "results": self.results, "gaveUp": gave_up,
-                                                 "ramStopped": self.ram_tripped, "problems": C.problems()})
-        left = len(todo) + len(later)
-        line = "ITH_CHR_PORTRAITS=%d/%d left=%d gaveup=%d %s" % (written, planned, left, len(gave_up), path)
-        print(line)
-        C.log(line)
-        self.remove_spawned()   # the open world is never saved
-        if os.environ.get("ITH_PORTRAIT_NO_QUIT") != "1":
-            unreal.SystemLibrary.quit_editor()
+        try:
+            self.close_current()
+            planned = sum(len(SHOTS) for _ in self.names)
+            written = 0
+            for r in self.results:
+                r["written"] = [f for f in r["shots"] if os.path.isfile(f)]
+                written += len(r["written"])
+            todo, _done, later, gave_up = portrait_batch(self.all_names, self.dir, 1,
+                                                         read_ledger(self.dir), self.max_tries)
+            path = C.write_report("portraits.json", {"script": "ith_chr_portraits", "dir": self.dir,
+                                                     "results": self.results, "gaveUp": gave_up,
+                                                     "ramStopped": self.ram_tripped, "problems": C.problems()})
+            line = "ITH_CHR_PORTRAITS=%d/%d left=%d gaveup=%d %s" % (written, planned, len(todo) + len(later),
+                                                                     len(gave_up), path)
+            print(line)
+            C.log(line)
+        except Exception as exc:  # noqa: BLE001
+            print("ITH_CHR_PORTRAITS=error %s" % exc)
+            C.warn("finish: %s" % exc)
+        finally:
+            try:
+                self.remove_spawned()   # the open world is never saved
+            finally:
+                if os.environ.get("ITH_PORTRAIT_NO_QUIT") != "1":
+                    unreal.SystemLibrary.quit_editor()
 
 
 def main():
@@ -458,17 +526,31 @@ def main():
         return 1
     # Opening a MetaHuman compiles its skinned assets several at a time (about
     # 4.6 GB each) and pushed Tony's PC past 75% RAM (16 Dec): one at a time.
-    for cmd in ("Editor.AsyncSkinnedAssetCompilationMaxConcurrency 1",
-                "Editor.AsyncTextureCompilationMaxConcurrency 1"):
+    cmds = ["Editor.AsyncSkinnedAssetCompilationMaxConcurrency 1",
+            "Editor.AsyncTextureCompilationMaxConcurrency 1"]
+    if os.environ.get("ITH_PORTRAIT_LOWMEM", "1") == "1":
+        cmds += list(LOWMEM_CVARS)
+    for cmd in cmds:
         try:
             unreal.SystemLibrary.execute_console_command(None, cmd)
         except Exception as exc:  # noqa: BLE001
             C.warn("%s: %s" % (cmd, exc))
+    try:
+        return start()
+    except Exception as exc:  # noqa: BLE001  never leave the editor running for the runner's timeout
+        print("ITH_CHR_PORTRAITS=error %s" % exc)
+        C.warn("start: %s" % exc)
+        if os.environ.get("ITH_PORTRAIT_NO_QUIT") != "1":
+            unreal.SystemLibrary.quit_editor()
+        return 1
+
+
+def start():
     wanted = portrait_names(os.environ.get("ITH_PORTRAITS"))
     per_run = max(1, C.env_int("ITH_PORTRAITS_PER_RUN", "1"))
     d = out_dir()
     max_tries = max(1, C.env_int("ITH_PORTRAIT_TRIES", str(MAX_TRIES)))
-    todo, done, later, gave_up = portrait_batch(wanted, d, per_run, C.read_json(ledger_path(d), {}), max_tries)
+    todo, done, later, gave_up = portrait_batch(wanted, d, per_run, read_ledger(d), max_tries)
     C.log("portraits: %d this run, %d already shot, %d for later runs, %d given up (%s)" %
           (len(todo), len(done), len(later), len(gave_up), ", ".join(gave_up) or "none"))
     if not todo:

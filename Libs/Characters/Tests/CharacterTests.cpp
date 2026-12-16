@@ -458,7 +458,7 @@ static void testAgeMotion() {
 
   // Ranges valid everywhere, including extreme modifiers and garbage inputs.
   const float fits[] = {-1.0f, 0.0f, 0.5f, 1.0f, 2.0f, std::nanf("")};
-  const float masses[] = {0.0f, 0.6f, 1.0f, 1.8f, 5.0f, std::nanf("")};
+  const float masses[] = {-1.0f, 0.0f, 0.5f, 1.0f, 5.0f, std::nanf("")};
   for (float age = -2.0f; age <= 100.0f; age += 0.25f)
     for (float f : fits)
       for (float ms : masses) CHECK(motionInRange(t, motionFor(t, age, f, ms)));
@@ -472,8 +472,8 @@ static void testAgeMotion() {
       CHECK(m.stoop == prev.stoop && m.bounce == prev.bounce);
       prev = m;
     }
-    prev = motionFor(t, age, 0.5f, 0.6f);
-    for (float ms = 0.7f; ms <= 1.8001f; ms += 0.1f) {
+    prev = motionFor(t, age, 0.5f, 0.0f);
+    for (float ms = 0.1f; ms <= 1.0001f; ms += 0.1f) {
       const Motion m = motionFor(t, age, 0.5f, ms);
       CHECK(m.bounce <= prev.bounce && m.strideScale <= prev.strideScale);
       CHECK(m.walkSpeedScale == prev.walkSpeedScale);
@@ -483,7 +483,14 @@ static void testAgeMotion() {
   const Motion fit = motionFor(t, 30.0f, 1.0f), unfit = motionFor(t, 30.0f, 0.0f);
   CHECK(fit.walkSpeedScale > unfit.walkSpeedScale && fit.canRun >= unfit.canRun);
   CHECK(motionFor(t, 60.0f, 1.0f).canRun > motionFor(t, 60.0f, 0.0f).canRun);
-  CHECK(motionFor(t, 13.0f, 0.5f, 1.5f).bounce < motionFor(t, 13.0f, 0.5f, 0.8f).bounce);
+  CHECK(motionFor(t, 13.0f, 0.5f, 0.9f).bounce < motionFor(t, 13.0f, 0.5f, 0.2f).bounce);
+  // bodyMass uses the game's own scale (FIHCharacterLook.BodyMass): 0.5 = average = the curve as is.
+  CHECK(sameMotion(motionFor(t, 30.0f, 0.5f, 0.5f), motionFor(t, 30.0f)));
+  CHECK(motionFor(t, 30.0f, 0.5f, 1.0f).bounce < motionFor(t, 30.0f).bounce);
+  CHECK(motionFor(t, 30.0f, 0.5f, 0.0f).bounce > motionFor(t, 30.0f).bounce);
+  // Lifestyle fitness -1..1 maps onto 0..1.
+  CHECK(fitnessFromLifestyle(0.0f) == 0.5f && fitnessFromLifestyle(-1.0f) == 0.0f && fitnessFromLifestyle(1.0f) == 1.0f);
+  CHECK(fitnessFromLifestyle(3.0f) == 1.0f && fitnessFromLifestyle(std::nanf("")) == 0.5f);
 
   // Deterministic, and an empty or unsorted table is handled.
   CHECK(sameMotion(motionFor(t, 42.3f, 0.7f, 1.2f), motionFor(t, 42.3f, 0.7f, 1.2f)));

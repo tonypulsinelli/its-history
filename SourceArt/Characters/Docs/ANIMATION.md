@@ -87,25 +87,25 @@ Rules:
 
 ### 3.1 Age motion: baby to elder (ANM-05)
 
-Stages pick the clips; **age motion** shapes how a person moves *within* and across stages, by continuous age. Data: `Data/Characters/age_motion.json`. Code: `ihc::motionFor(table, ageYears, fitness = 0.5, bodyMass = 1.0)` in `Libs/Characters/Public/ItsHistoryCharacters/AgeMotion.h`, with the shipped table compiled in as `ihc::defaultAgeMotion()` (identical to the JSON; `SourceArt/Characters/Tools/tests/test_age_motion.py` fails if they drift). Try it: `ihc_tool motion <age> [fitness] [mass]`.
+Stages pick the clips; **age motion** shapes how a person moves *within* and across stages, by continuous age. Data: `Data/Characters/age_motion.json`. Code: `ihc::motionFor(table, ageYears, fitness = 0.5, bodyMass = 0.5)` in `Libs/Characters/Public/ItsHistoryCharacters/AgeMotion.h`, with the shipped table compiled in as `ihc::defaultAgeMotion()` (identical to the JSON; `SourceArt/Characters/Tools/tests/test_age_motion.py` fails if they drift). Try it: `ihc_tool motion <age> [fitness] [mass]`.
 
 Knots at ages 0, 0.75, 1, 2, 4, 8, 13, 18, 30, 50, 65, 75, 85 and 95, linearly interpolated, clamped below 0 and above 95. Deterministic (no RNG), outputs clamped to valid ranges.
 
 | Field | Range | Meaning |
 |---|---|---|
-| `walkSpeedScale` | 0..1.5 | Multiplies `walk_mps` of the person's **current stage** in `Data/Animation/gait.csv` (stage from `ihc::stageForAge`), on top of the router's `legScale`: desired walk m/s = `walk_mps[stage] × legScale × walkSpeedScale`. **0 = cannot walk upright** (under 0.75 years): the baby crawls at the baby row's `walk_mps`, unscaled, or is carried. It ramps up from 0.75 for cruising and first steps. The speed steps at stage boundaries on purpose; the stage swap happens under the aging VFX (2.4). |
+| `walkSpeedScale` | 0..1.5 | Multiplies `walk_mps` of the person's **current stage** in `Data/Animation/gait.csv` (stage from `ihc::stageForAge`), on top of the router's `legScale`: desired walk m/s = `walk_mps[stage] × legScale × walkSpeedScale`. **0 = cannot walk upright** (under 0.75 years): the baby crawls at the baby row's `walk_mps`, unscaled, or is carried. It ramps up from 0.75 for cruising and first steps: from 0.75 to 1 the person is still on the baby row (`walk_mps` 0.35), so crawling stays available at the unscaled baby speed, and `walkSpeedScale` gives the upright cruising speed (holding on to furniture) as `0.35 × walkSpeedScale`; the router picks upright over crawl when `walkSpeedScale > 0`. The speed steps at stage boundaries on purpose; the stage swap happens under the aging VFX (2.4). |
 | `strideScale` | 0..1.5 | Step length vs the body's natural stride at its leg length (below 1 = shorter steps; elders shuffle). Cadence follows as `walkSpeedScale / strideScale`. |
 | `stoop` | 0..1 | Stoop additive weight while moving. Rises from about 65. |
 | `armSwing` | 0..1 | Arm swing amplitude (toddlers hold arms up for balance, so low). |
 | `bounce` | 0..1 | Vertical pelvis bounce. Peaks in the teens. |
 | `toddleWobble` | 0..1 | Lateral sway amplitude. Highest at 1 year, gone by about 10, returns slightly in the very old. |
 | `idleFidgetPerMin` | ≥ 0 | Mean fidget rate while idle (feeds the personality fidget layer, section 4). Highest in young children. |
-| `canRun` | 0..1 | Jog/run allowance; **0 = cannot run**. A 0 in `gait.csv` still wins (toddlers and elders never jog there). |
+| `canRun` | 0..1 | Jog/run allowance; **0 = cannot run**. A 0 in `gait.csv` still wins (toddlers and elders never jog there today); the nonzero values at 2-4 and 60+ are there for when Animation adds a toddler scamper or elder shuffle-jog row. |
 
-Modifiers (constants under `modifiers` in the JSON): **fitness** f (0..1, 0.5 = neutral) gives `walkSpeedScale × (1 + 0.15 × (f − 0.5) × 2)` and `canRun × (1 + 0.4 × (f − 0.5) × 2)`. **bodyMass** m (relative, 1.0 = neutral, clamped 0.6..1.8) gives `bounce × (1 − 0.5 × (m − 1))` and `strideScale × (1 − 0.1 × (m − 1))`. Both are multiplicative, so an infant who cannot walk or run still cannot.
+Modifiers (constants under `modifiers` in the JSON): **fitness** f (0..1, 0.5 = neutral) gives `walkSpeedScale × (1 + 0.15 × (f − 0.5) × 2)` and `canRun × (1 + 0.4 × (f − 0.5) × 2)`. **bodyMass** m (the game's own scale: `FIHCharacterLook.BodyMass` / `ihc::Appearance::bodyMass`, 0 slight .. 1 heavy, 0.5 = average) gives `bounce × (1 − 0.4 × (m − 0.5) × 2)` and `strideScale × (1 − 0.08 × (m − 0.5) × 2)`. Fitness comes from `ihc::Lifestyle::fitness` (−1..1) through `ihc::fitnessFromLifestyle` (f = 0.5 + 0.5 × fitness); the game layer has no fitness yet, so pass 0.5 until it does. Both are multiplicative, so an infant who cannot walk or run still cannot.
 
 **Contract:**
-- **Slice (game layer)** calls `ihc::motionFor` next to reading `FIHPersonView` (`AgeYears`, plus the person's fitness and body mass) and passes the resulting `ihc::Motion` into `FIHAnimState`.
+- **Slice (game layer)** calls `ihc::motionFor` with `FIHPersonView.AgeYears`, `FIHCharacterLook.BodyMass` and fitness 0.5 (until the game has a fitness value) and passes the resulting `ihc::Motion` into `FIHAnimState`.
 - **Animation's router** sets the play rate from `walkSpeedScale` and `strideScale` on tiers without Motion Matching, the stage-posture stoop additive weight from `stoop`, and the toddle sway from `toddleWobble` (also arm swing, bounce and fidget rate on their layers). Proposal: the router uses the larger of `stoop` and the appearance `posture` (standing stoop from `ihc::Appearance`) so the two never stack.
 - **Motion Matching** uses `walk_mps[stage] × legScale × walkSpeedScale` as the desired speed, and only offers jog/run trajectories when `canRun > 0`.
 
