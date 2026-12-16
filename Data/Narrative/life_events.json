@@ -845,7 +845,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.spring", "town.event == 'pike_derby'"] },
       "weight": 1.5,
-      "cooldownYears": 1,
+      "cooldownYears": 3,
       "location": "pike_bridge",
       "text": "The Falls Pike Derby. Kids' division. The trophy is a spray-painted fish on a bowling trophy base.",
       "choices": [
@@ -1708,11 +1708,11 @@
       "ageRange": [18, 105],
       "status": "decided",
       "trigger": {
-        "when": ["fact.Death of other within 14 days", "opinion(self->other).familiarity >= knowledge.memoryMinFamiliarity"],
+        "when": ["fact.Death of other within 14 days", "opinion(self->other).familiarity >= 0.5"],
         "cast": { "other": "the deceased" }
       },
       "weight": 4.0,
-      "cooldownYears": 0,
+      "cooldownYears": 3,
       "location": "st_agnes",
       "text": [
         "St. Agnes is full for {other}. The organist plays around the dead key like a pothole.",
@@ -1738,7 +1738,8 @@
           "resultText": "You sign the book and go. Up the hill, the hole is already dug. The view, as always, is wasted on its residents."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "partial",
+      "note": "One funeral scene every few years, for someone self knew well (familiarity 0.5, not just the 0.3 that keeps a memory). Cooldown 3: QA runs showed up to 11 a life, two for one death."
     },
     {
       "id": "adult_courier_year_review",
@@ -1970,7 +1971,7 @@
       "status": "proposal",
       "trigger": { "when": ["culture.fear >= 0.65"], "cast": { "other": "next-door neighbor" } },
       "weight": 2.0,
-      "cooldownYears": 2,
+      "cooldownYears": 10,
       "location": "home",
       "text": "{first} knocks next door to borrow sugar. Three locks turn, then a chain, then the door stays shut. \"We're not buying,\" says a voice that has known you for years.",
       "choices": [
@@ -2037,7 +2038,7 @@
       "status": "proposal",
       "trigger": { "when": ["self.household.home != none", "building(self.household.home).stage == Shabby"] },
       "weight": 2.0,
-      "cooldownYears": 3,
+      "cooldownYears": 8,
       "location": "home",
       "text": "Rain is coming through the roof of {house} into a pot, then a bucket, then a second bucket.",
       "choices": [
@@ -2384,7 +2385,7 @@
       ],
       "simStatus": "partial",
       "alsoStages": ["Child", "Adolescent", "Elder"],
-      "note": "The sim has the feature, but the life-event director can't read these conditions or this cast yet, so the scene waits (QA-18; asked Sim)."
+      "note": "Fires once per letter, the day deliverDeadLetters hands it over (Legacy.cpp): delivery marks it delivered."
     },
     {
       "id": "pl_wrong_story",
@@ -2693,7 +2694,7 @@
       "status": "proposal",
       "trigger": { "when": ["culture.trust >= 0.62"] },
       "weight": 2.0,
-      "cooldownYears": 12,
+      "cooldownYears": 18,
       "location": "home",
       "text": "A casserole appears on the porch with no note. Nobody is sick. Nobody died. The town is just in that kind of mood this year.",
       "choices": [
@@ -2727,7 +2728,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.winter", "self.household.home != none"], "cast": { "other": "a neighbor" } },
       "weight": 1.5,
-      "cooldownYears": 12,
+      "cooldownYears": 18,
       "location": "home",
       "text": "It snowed all night. {other_first}'s walk is still buried and the curtains haven't moved.",
       "choices": [
@@ -2835,7 +2836,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.spring", "self.household.home != none"] },
       "weight": 1.5,
-      "cooldownYears": 12,
+      "cooldownYears": 18,
       "location": "home",
       "text": "Spring cleaning. The attic of {house} gives up a box nobody remembers packing: report cards, a mixtape, a photo of people at the Falls you can't quite name.",
       "choices": [
@@ -2875,7 +2876,7 @@
       "status": "proposal",
       "trigger": { "when": ["self.married"], "cast": { "other": "spouse" } },
       "weight": 1.5,
-      "cooldownYears": 10,
+      "cooldownYears": 15,
       "location": "lucky_diner",
       "text": "It's your anniversary. {other_first} says 'we don't have to do anything' in the voice that means you have to do something.",
       "choices": [
@@ -3369,7 +3370,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.winter", "!self.partner", "self.household.members.count == 1"] },
       "weight": 2.0,
-      "cooldownYears": 5,
+      "cooldownYears": 10,
       "location": "home",
       "text": "The house is quiet in a way it never was. The radio does the talking now, mostly about the weather and the Pikes.",
       "choices": [
