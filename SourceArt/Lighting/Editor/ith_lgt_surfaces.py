@@ -146,6 +146,9 @@ def build(name, blend, param, mask_fn, colour, rough):
         return False
     mat = _material(name)
     mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_DEFERRED_DECAL)
+    # UE 5.8 only compiles DeferredDecal materials with Translucent, AlphaComposite or
+    # Modulate. Opaque (the default) fails and the engine draws its grey default decal.
+    mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     try:  # UE 5.8 makes this protected: the DBuffer outputs follow from which pins are wired
         mat.set_editor_property("decal_blend_mode", blend)
     except Exception as ex:  # noqa: BLE001
