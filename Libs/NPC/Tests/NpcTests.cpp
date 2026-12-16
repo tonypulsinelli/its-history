@@ -602,6 +602,41 @@ static bool segmentHitsBox(const Pt& p, const Pt& q, double cx, double cy, doubl
   return t0 < t1;
 }
 
+static void testStreetWalkTimes() {
+  std::printf("streets: with a street graph, walks are timed by the real route\n");
+  const Tuning tu = Tuning::defaults();
+  StreetGraph g;
+  std::string err;
+  // An L of streets, 600 m each way: the route goes round the corner.
+  CHECK(loadStreets("{\"nodes\":[{\"id\":0,\"location\":[0,0,0]},{\"id\":1,\"location\":[60000,0,0]},{\"id\":2,\"location\":[60000,60000,0]}],"
+                    "\"edges\":[{\"from\":0,\"to\":1,\"width\":800,\"sidewalk\":200},{\"from\":1,\"to\":2,\"width\":800,\"sidewalk\":200}]}", g, err));
+  Town t;
+  auto place = [&](Id id, Role r, double x, double y) {
+    Place p; p.id = id; p.role = r; p.x = x; p.y = y; t.places.push_back(p);
+  };
+  place(7, Role::Home, 10, 8);
+  place(3, Role::Store, 608, 590);
+  place(5, Role::Home, 300, 8);   // nobody lives here: not filled
+  Person p; p.id = 1; p.home = 7; t.people.push_back(p);
+  const double straight = std::sqrt(598.0 * 598.0 + 582.0 * 582.0) * tu.detour;
+  const double speed = tu.rhythmFor(Stage::Adult).walkSpeed * 60.0;
+  CHECK(walkMetres(t, tu, 7, 3) == straight); // no graph yet
+  CHECK(fillWalkDistances(t, g, tu) == 1);
+  CHECK(t.walks.size() == 1 && t.walks[0].a == 3 && t.walks[0].b == 7);
+  const double real = routeLength(walkRoute(g, tu, Pt{608, 590, 0}, Pt{10, 8, 0}));
+  CHECK(real > straight); // round the corner is longer than the planner's guess
+  CHECK(walkMetres(t, tu, 7, 3) == real && walkMetres(t, tu, 3, 7) == real);
+  CHECK(travelMinutes(t, tu, 7, 3, Stage::Adult) == int(real / speed + 0.5));
+  CHECK(travelMinutes(t, tu, 7, 3, Stage::Adult) > int(straight / speed + 0.5));
+  // Unfilled pairs keep the straight line x detour.
+  const double dx = 300.0 - 10.0;
+  CHECK(walkMetres(t, tu, 7, 5) == dx * tu.detour);
+  CHECK(walkMetres(t, tu, 7, 99) < 0); // unknown place
+  // No graph: no table.
+  CHECK(fillWalkDistances(t, StreetGraph(), tu) == 0 && t.walks.empty());
+  CHECK(walkMetres(t, tu, 7, 3) == straight);
+}
+
 static void testStreets() {
   std::printf("streets: routes keep to the pavement, never through a house\n");
   const Tuning tu = Tuning::defaults();
@@ -796,6 +831,7 @@ int main() {
   testChatter();
   testSpeech();
   testStreets();
+  testStreetWalkTimes();
   testFormation();
   testWalks();
   testTownLayout();

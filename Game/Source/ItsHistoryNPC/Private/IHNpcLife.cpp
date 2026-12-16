@@ -289,6 +289,8 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 			}
 		}
 	}
+	// Time walks by the real streets between those doors, so walkers keep a natural pace.
+	ihnpc::fillWalkDistances(S.Town, S.Streets, S.Tuning);
 	S.Day = ihnpc::planDay(S.Town, S.Tuning);
 	S.Speech.Reset(); // yesterday's words
 
@@ -344,9 +346,10 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 	Out.WalkSpeedMul = float(W.walkSpeedMul);
 	if (Out.bTravelling && !S.Streets.empty())
 	{
-		// The plan times walks as `detour` x the straight line; the real streets can be
-		// longer. Walk that much faster so people still arrive when the plan says (and
-		// never vanish at a door half way down the street).
+		// The plan times walks by the real streets (fillWalkDistances), else as `detour` x
+		// the straight line. Where the real route is longer than the plan's walk, walk that
+		// much faster so people still arrive when the plan says (and never vanish at a door
+		// half way down the street). With the street table filled this is ~1.
 		const uint64 Key = (uint64(uint32(W.from)) << 32) | uint64(uint32(W.place));
 		float* Ratio = S.StreetDetour.Find(Key);
 		if (!Ratio)
@@ -359,7 +362,7 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 				const ihnpc::Place& PA = S.Town.places[size_t(*A)];
 				const ihnpc::Place& PB = S.Town.places[size_t(*B)];
 				const ihnpc::Pt From{ PA.x, PA.y, PA.z }, To{ PB.x, PB.y, PB.z };
-				const double Planned = FMath::Sqrt(FMath::Square(PA.x - PB.x) + FMath::Square(PA.y - PB.y)) * S.Tuning.detour;
+				const double Planned = ihnpc::walkMetres(S.Town, S.Tuning, W.from, W.place);
 				const double Real = ihnpc::routeLength(ihnpc::walkRoute(S.Streets, S.Tuning, From, To));
 				if (Planned > 1.0) R = float(FMath::Clamp(Real / Planned, 1.0, FMath::Max(1.0, S.Tuning.streetSpeedCap)));
 			}

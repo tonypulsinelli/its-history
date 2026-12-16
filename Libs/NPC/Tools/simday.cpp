@@ -8,7 +8,9 @@
 #include "ItsHistoryNPC/Behaviour.h"
 #include "ItsHistoryNPC/Planner.h"
 #include "ItsHistoryNPC/Speech.h"
+#include "ItsHistoryNPC/Streets.h"
 
+#include <chrono>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
@@ -61,6 +63,17 @@ int main(int argc, char** argv) {
   Town town = fromsim::town(w, tuning, cal, landmarks, w.today - visualDaySimDays, w.today + 1);
   int placed = applyLayout(town.places, layout);
   std::printf("Placed %d sim buildings from Data/Town lots, plus %zu landmarks\n", placed, landmarks.size());
+  // Walks timed on the real streets (Data/Town/roads.json), as the game does.
+  StreetGraph streets;
+  if (!loadStreets(read(dir + "roads.json"), streets, err)) {
+    std::fprintf(stderr, "can't read Data/Town/roads.json: %s\n", err.c_str());
+    return 1;
+  }
+  const auto t0 = std::chrono::steady_clock::now();
+  const int walks = fillWalkDistances(town, streets, tuning);
+  const double fillMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+  std::printf("Street walks: %d place pairs on %zu streets\n", walks, streets.edges.size());
+  std::fprintf(stderr, "fillWalkDistances: %.2f ms\n", fillMs); // stderr: timings differ run to run
 
   TownDay day = planDay(town, tuning);
   std::string bad = validate(day);

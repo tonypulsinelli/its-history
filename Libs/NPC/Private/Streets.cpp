@@ -4,6 +4,7 @@
 #include "ItsHistoryNPC/Json.h"
 #include "ItsHistoryNPC/Tuning.h"
 
+#include <algorithm>
 #include <cmath>
 #include <set>
 #include <utility>
@@ -404,6 +405,38 @@ std::vector<Pt> walkRoute(const StreetGraph& g, const Tuning& t, const Pt& from,
   }
   pushPt(route, to);
   return route;
+}
+
+int fillWalkDistances(Town& town, const StreetGraph& g, const Tuning& t) {
+  town.walks.clear();
+  if (g.empty()) return 0;
+  // The places anyone may walk between, by id (a std::set: sorted, deterministic).
+  std::set<Id> used;
+  for (const Place& p : town.places)
+    if (p.standing && p.role != Role::Home) used.insert(p.id);
+  for (const Person& p : town.people) {
+    if (p.home != kNone) used.insert(p.home);
+    if (p.work != kNone) used.insert(p.work);
+  }
+  std::vector<const Place*> at; // sorted by id; first place wins a repeated id
+  for (Id id : used) {
+    for (const Place& p : town.places) {
+      if (p.id == id) { at.push_back(&p); break; }
+    }
+  }
+  town.walks.reserve(at.size() * (at.size() > 0 ? at.size() - 1 : 0) / 2);
+  for (size_t i = 0; i < at.size(); ++i) {
+    const Pt from{at[i]->x, at[i]->y, at[i]->z};
+    for (size_t j = i + 1; j < at.size(); ++j) {
+      const Pt to{at[j]->x, at[j]->y, at[j]->z};
+      WalkDistance w;
+      w.a = at[i]->id;
+      w.b = at[j]->id;
+      w.metres = routeLength(walkRoute(g, t, from, to));
+      town.walks.push_back(w);
+    }
+  }
+  return int(town.walks.size());
 }
 
 } // namespace ihnpc
