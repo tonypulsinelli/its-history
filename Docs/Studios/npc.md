@@ -54,6 +54,18 @@ three passes over people in id order:
   mutes a greeting to a nod. Rules are data, first match wins.
 - `formationSlot(count, index)`: conversation circles (table-based, no trig).
 
+**Journeys** (`Journeys.h`, NPC-10): `journeys(day, town, tuning)` lists every
+trip townsfolk make that day (person, from, to, depart and arrive minute,
+purpose = what they're going to do, metres) and how they go: **Walk**,
+**Bike** or **Drive**. One car per household: the first adult of driving age
+(`journeyMinDriverAge`..`journeyMaxDriverAge`) with a trip of at least
+`journeyDriveOverMetres` takes it and drives all their trips that day.
+Children and teens from `journeyMinBikeAge` cycle trips past
+`journeyBikeOverMetres` with chance `journeyBikeShare`. Infants ride along
+and players are left out. In Unreal: `UIHNpcLife::GetJourneys` gives
+`FIHNpcJourney` rows. Vehicles turns each Drive into an `ihv::Trip` (person =
+PersonId + 1, from/to by address = FromName/ToName).
+
 Randomness is hashed from each person's sim seed, the day and a salt, so a
 person's day never shifts because someone else moved to town. GCC and Clang
 plan identical days (checked here, also against real sim towns on several

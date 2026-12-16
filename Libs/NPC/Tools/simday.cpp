@@ -6,6 +6,7 @@
 #include "FromSim.h"
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryNPC/Behaviour.h"
+#include "ItsHistoryNPC/Journeys.h"
 #include "ItsHistoryNPC/Planner.h"
 #include "ItsHistoryNPC/Speech.h"
 
@@ -218,6 +219,14 @@ int main(int argc, char** argv) {
     std::printf("  gossip told %d, gossip fell back to small talk %d; turns by kind:", gossipSaid, fallbacks);
     for (const auto& k : kinds) std::printf(" %s %d,", k.first.c_str(), k.second);
     std::printf("\n");
+  }
+  {
+    // Who walks, cycles or drives (Vehicles' trips come from the Drive ones).
+    int byMode[int(TravelMode::Count)] = {};
+    double km = 0;
+    for (const Journey& j : journeys(day, town, tuning)) { ++byMode[int(j.mode)]; km += j.metres / 1000.0; }
+    std::printf("  journeys: %d walked, %d cycled, %d driven, %.1f km in all\n", byMode[int(TravelMode::Walk)],
+                byMode[int(TravelMode::Bike)], byMode[int(TravelMode::Drive)], km);
   }
   std::printf("\nTownDay hash %016llx\n", (unsigned long long)hashTownDay(day));
   return bad.empty() && wrongTalk == 0 ? 0 : 1;

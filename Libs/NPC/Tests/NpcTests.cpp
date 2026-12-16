@@ -1,5 +1,6 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library tests.
 #include "ItsHistoryNPC/Behaviour.h"
+#include "ItsHistoryNPC/Journeys.h"
 #include "ItsHistoryNPC/Speech.h"
 #include "ItsHistoryNPC/Streets.h"
 #include "ItsHistoryNPC/Json.h"
@@ -12,6 +13,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <set>
 #include <sstream>
 #include <string>
@@ -512,6 +514,55 @@ static void testChatter() {
   CHECK(std::string(r.kind) == "Wave" && r.say == Talk::Greet && r.band == Band::Friend);
 }
 
+static void testJourneys() {
+  std::printf("journeys: who drives, cycles or walks\n");
+  const Tuning tu = Tuning::defaults();
+  Town t = town(30, 21, 2, Season::Summer, 0.0, 0.0);
+  t.people[3].player = true;
+  const TownDay d = planDay(t, tu);
+  const std::vector<Journey> js = journeys(d, t, tu);
+  int walks = 0, bikes = 0, drives = 0, travel = 0;
+  for (const DayPlan& p : d.plans) {
+    const Person& who = t.people[size_t(p.person)];
+    if (who.player || who.stage == Stage::Infant) continue;
+    for (const Block& b : p.blocks) travel += b.act == Activity::Travel ? 1 : 0;
+  }
+  CHECK(int(js.size()) == travel); // every travel block of everyone but the player and babies
+  std::map<Id, std::set<Id>> driversOf; // home -> who drove
+  for (size_t k = 0; k < js.size(); ++k) {
+    const Journey& j = js[k];
+    const Person& p = t.people[size_t(j.person)];
+    CHECK(!p.player && p.stage != Stage::Infant);
+    CHECK(j.departHour >= 0.0 && j.departHour < 24.0 && j.arriveMinute > j.departMinute);
+    if (k) CHECK(js[k - 1].departMinute < j.departMinute || (js[k - 1].departMinute == j.departMinute && js[k - 1].person <= j.person));
+    if (j.mode == TravelMode::Drive) {
+      ++drives;
+      CHECK(p.stage == Stage::Adult || p.stage == Stage::Elder);
+      CHECK(p.age >= tu.journeys.minDriverAge);
+      driversOf[p.home].insert(p.id);
+    } else if (j.mode == TravelMode::Bike) {
+      ++bikes;
+      CHECK(p.stage == Stage::Child || p.stage == Stage::Teen);
+      CHECK(j.metres >= tu.journeys.bikeOverMetres);
+    } else {
+      ++walks;
+    }
+  }
+  for (const auto& h : driversOf) CHECK_MSG(h.second.size() == 1, "one car per household");
+  std::printf("  %zu journeys: %d walked, %d cycled, %d driven\n", js.size(), walks, bikes, drives);
+  CHECK(walks > 0);
+  // Same input, same journeys.
+  const std::vector<Journey> again = journeys(d, t, tu);
+  CHECK(again.size() == js.size());
+  for (size_t k = 0; k < js.size() && k < again.size(); ++k) CHECK(again[k].mode == js[k].mode && again[k].person == js[k].person);
+  // Everyone drives when every trip is long enough and the car is free.
+  Tuning eager = tu;
+  eager.journeys.driveOverMetres = 0.0;
+  int eagerDrives = 0;
+  for (const Journey& j : journeys(d, t, eager)) eagerDrives += j.mode == TravelMode::Drive ? 1 : 0;
+  CHECK(eagerDrives >= drives);
+}
+
 static void testSpeech() {
   std::printf("speech: Narrative's talk lines by band, tokens filled or the line skipped\n");
   std::string text;
@@ -794,6 +845,7 @@ int main() {
   testWeather();
   testReactions();
   testChatter();
+  testJourneys();
   testSpeech();
   testStreets();
   testFormation();

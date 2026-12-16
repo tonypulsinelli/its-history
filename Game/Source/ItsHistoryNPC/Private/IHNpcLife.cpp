@@ -20,6 +20,7 @@ THIRD_PARTY_INCLUDES_START
 #include "FromSim.h"
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryNPC/Behaviour.h"
+#include "ItsHistoryNPC/Journeys.h"
 #include "ItsHistoryNPC/Planner.h"
 #include "ItsHistoryNPC/Speech.h"
 #include "ItsHistoryNPC/Streets.h"
@@ -694,4 +695,28 @@ bool UIHNpcLife::GetPavementNear(const FVector& Near, float ShiftCm, FVector& Ou
 	Out = ToVector(P);
 	Out.Z = Near.Z; // the director stands people at the place's height, as before
 	return true;
+}
+
+// --- journeys (for Vehicles) -------------------------------------------------
+
+void UIHNpcLife::GetJourneys(TArray<FIHNpcJourney>& Out)
+{
+	Out.Reset();
+	if (!Sim || !State || PlannedDay < 0 || Sim->GetPhase() == EIHPhase::TimeSkip) return;
+	FIHNpcState& S = *State;
+	const std::vector<ihnpc::Journey> Js = ihnpc::journeys(S.Day, S.Town, S.Tuning);
+	Out.Reserve(int32(Js.size()));
+	for (const ihnpc::Journey& J : Js)
+	{
+		FIHNpcJourney& O = Out.AddDefaulted_GetRef();
+		O.PersonId = int32(J.person);
+		O.From = ToPlace(J.from);
+		O.To = ToPlace(J.to);
+		O.FromName = UTF8_TO_TCHAR(J.fromName.c_str());
+		O.ToName = UTF8_TO_TCHAR(J.toName.c_str());
+		O.DepartHour = float(J.departHour);
+		O.ArriveHour = float(FMath::Fmod(J.departHour + double(J.arriveMinute - J.departMinute) / 60.0, 24.0));
+		O.Mode = S.Name(ihnpc::toString(J.mode));
+		O.Purpose = S.Name(ihnpc::toString(J.purpose));
+	}
 }
