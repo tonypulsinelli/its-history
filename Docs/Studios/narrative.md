@@ -113,14 +113,14 @@ or `needs_sim` with the precise need.
 
 | # | Request | Unlocks |
 |---|---|---|
-| 1 | **Text banks**: load `legacy_templates.json` and `gossip.json` and pick variants with `World::rng`, instead of the strings hard-coded in `Legacy.cpp`, `Life.cpp`, `Social.cpp`, `Town.cpp` and `PlayerApi::tellStory`. Fill `[[slot]]` composition first, then `{tokens}`. | Every record, headstone, obituary, newspaper and story text |
-| 2 | **Life-event director**: read `life_events.json` triggers once a week per eligible person, roll by weight and cooldown, apply choice effects; NPCs choose by traits, the player through `PlayerAgent`. | 86 life events |
+| 1 | **Text banks** (agreed, follow-up sim PR after this merges): load `legacy_templates.json` and `gossip.json` and pick variants with `World::rng`, instead of the strings hard-coded in `Legacy.cpp`, `Life.cpp`, `Social.cpp`, `Town.cpp` and `PlayerApi::tellStory`. Fill `[[slot]]` composition first, then `{tokens}`. | Every record, headstone, obituary, newspaper and story text |
+| 2 | **Life-event director** (agreed, same follow-up): read `life_events.json` triggers once a week per eligible person, roll by weight and cooldown, apply choice effects; NPCs choose by traits, the player through `PlayerAgent`. | 86 life events |
 | 3 | **Player verbs** for the 14 interactions marked `needs_sim` (talk, joke, argue, comfort, spread_rumor, introduce, apologize, reminisce, propose, break_up, ask_out, invite_home, threaten, forgive). `break_up` can wrap the internal `breakBond`. | The full social verb set |
 | 4 | **Places and presence**: `PlayerApi::visit(landmarkId)`, and the landmarks that aren't sim buildings (the Falls, St. Agnes, the Rivoli, the Undertow, Quarry Lake, the water tower, the mall, the Iron Bridge). | Most rare events and location-bound life events |
 | 5 | **Seasons and a seeded weather stream** (freezes, storms, floods), and town calendar events (Founders' Day, the Pike Derby, graduation). | Weather and festival events |
 | 6 | **Wills and epitaphs**: `writeWill`, `writeEpitaph` (elder), inheritance targeting. Already on the board as SIM-07. | Your Own Heir, self-chosen epitaphs |
 | 7 | **Haunting**: weight rebirth into a sworn enemy's household (SIM-07); the Next of Kin loop also needs a `requiredCause` prefix match ("Killed by "). | Haunting, Next of Kin loop |
-| 8 | **`own_mother` cause**: Apoth's answer is "a mother who dies on the day of the birth, with the baby surviving"; the sim requires the cause to be Childbirth. Proposed `requiredCause: ""`. Sim's call. | Your Own Mother as decided |
+| 8 | **Death kinds**: done on sim-core. `causeKeys` now selects by `Person::deathKind`, then by cause string. Your Own Mother stays a death in childbirth (`requiredDeathKind: "childbirth"`); widening it to any death on the birth day is a question with Tony. | Your Own Mother (implemented) |
 | 9 | **Founding family leans**: apply `town.json` `foundingFamilies[].lean` as small trait nudges when a founding household takes that surname. | Family character across generations |
 | 10 | **Streets as data**: the six street names are hard-coded in `Life.cpp`; Wren Street (the art boards' street) isn't one of them. | Wren Street houses |
 | 11 | **Achievement grants** for the 32 achievements marked `partial` (the data the check needs already exists). | Over half the achievement list |

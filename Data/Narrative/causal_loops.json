@@ -10,7 +10,7 @@
     "found_diary is a seeded resident's diary found in a house, written as if by someone who did it. It is never the player's own (that is Dead Letter)."
   ],
   "simConfigPatch": {
-    "notes": "Only remaining difference from sim-core: own_mother requiredCause ('Childbirth' in the sim, '' here). own_father and own_grandchild already match.",
+    "notes": "All three parent/grandparent rules match sim-core. The sim now uses requiredDeathKind (not requiredCause); own_mother = 'childbirth' unless Tony widens it.",
     "causalRules": [
       {
         "id": "own_mother",
@@ -22,7 +22,7 @@
         "maxDaysBeforeBirth": 0,
         "excludedCauses": [],
         "excludeSuicide": true,
-        "requiredCause": ""
+        "requiredDeathKind": "childbirth"
       },
       {
         "id": "own_father",
@@ -34,7 +34,7 @@
         "maxDaysBeforeBirth": 0,
         "excludedCauses": [],
         "excludeSuicide": true,
-        "requiredCause": ""
+        "requiredDeathKind": ""
       },
       {
         "id": "own_grandchild",
@@ -46,7 +46,7 @@
         "maxDaysBeforeBirth": 0,
         "excludedCauses": [],
         "excludeSuicide": true,
-        "requiredCause": ""
+        "requiredDeathKind": ""
       }
     ]
   },
@@ -101,7 +101,11 @@
           "where": "schoolhouse",
           "text": "Among mill families a father who died on the day of a birth was said to have 'gone into the cradle.' Widows were advised against naming the child after him. He would only answer to it."
         },
-        { "kind": "graffiti", "where": "pike_bridge", "text": "DIED TUESDAY. BORN TUESDAY. SAME GUY." },
+        {
+          "kind": "graffiti",
+          "where": "pike_bridge",
+          "text": "DIED TUESDAY. BORN TUESDAY. SAME GUY."
+        },
         {
           "kind": "found_diary",
           "where": "a house on Mill Road, in a seeded founding-era diary",
@@ -157,9 +161,9 @@
         "excludeSuicide": true,
         "requiredCause": ""
       },
-      "simStatus": "partial",
+      "simStatus": "implemented",
       "simMismatch": [
-        "Sim ships own_mother with requiredCause 'Childbirth'. Decided (Apoth, 2026-12-16): a mother who dies on the day of the birth, childbirth being the example, with the baby surviving. Proposed: requiredCause ''. Sent to Sim through the coordinator; Sim decides."
+        "Sim (sim-core cdcdda7) keeps Your Own Mother as a death in childbirth: requiredDeathKind 'childbirth', produced only by the maternal-mortality roll. That reads Apoth's 'yes' as agreeing to the bible's proposal. Widening it to any death on the birth day is a one-line data change (requiredDeathKind ''); the question is with Tony."
       ],
       "hints": [
         {
@@ -217,7 +221,9 @@
         "The baby survives. Suicide never counts.",
         "Checked after the parent loops. When it holds, the soul is forced into the grandchild and the two-year minimum gap is skipped."
       ],
-      "breaksIf": ["The death falls on any other day, or the grandchild is not born alive."],
+      "breaksIf": [
+        "The death falls on any other day, or the grandchild is not born alive."
+      ],
       "simRule": {
         "ruleId": "own_grandchild",
         "achievement": "Your Own Grandchild",
@@ -245,7 +251,11 @@
           "where": "schoolhouse",
           "text": "My grandmother died the day I was born, and my mother never once called me by my name when she was tired. She called me Mama."
         },
-        { "kind": "graffiti", "where": "water_tower", "text": "GRANDPA SAYS HI (HE'S THE BABY)" },
+        {
+          "kind": "graffiti",
+          "where": "water_tower",
+          "text": "GRANDPA SAYS HI (HE'S THE BABY)"
+        },
         {
           "kind": "legend",
           "legendId": "legend_father_in_the_cradle",
@@ -294,13 +304,25 @@
         "achievement": "Your Own Heir",
         "enabled": true,
         "relation": "born_in_house",
-        "requires": { "will": "first_child_born_in_house", "houseHeldBy": "kin", "houseOccupied": true, "houseStageNotAtLeast": "EmptyLot" },
+        "requires": {
+          "will": "first_child_born_in_house",
+          "houseHeldBy": "kin",
+          "houseOccupied": true,
+          "houseStageNotAtLeast": "EmptyLot"
+        },
         "minYearsAfterDeath": 2,
         "maxYearsAfterDeath": 80,
         "skipsGapRoll": true,
         "excludeSuicide": true,
-        "brokenBy": ["earlier_birth_in_house", "house_sold_outside_kin", "house_empty", "house_empty_lot"],
-        "onFire": { "transferDeed": true }
+        "brokenBy": [
+          "earlier_birth_in_house",
+          "house_sold_outside_kin",
+          "house_empty",
+          "house_empty_lot"
+        ],
+        "onFire": {
+          "transferDeed": true
+        }
       },
       "simStatus": "needs_sim",
       "simMismatch": null,
@@ -360,7 +382,9 @@
         "The letter has not been destroyed by archive decay or the loss of Town Hall.",
         "Delivery inks every fact the letter names for the current character, as Read. It does not change which birth the soul takes (see return_to_sender for that)."
       ],
-      "breaksIf": ["The archive rots or Town Hall becomes a ruin and the letter is destroyed before delivery."],
+      "breaksIf": [
+        "The archive rots or Town Hall becomes a ruin and the letter is destroyed before delivery."
+      ],
       "simRule": {
         "kind": "record_delivery",
         "recordKind": "DeadLetter",
@@ -392,7 +416,11 @@
           "where": "schoolhouse",
           "text": "The last letter in the book is addressed 'To whoever I am next.' The editor's note says only that it was collected."
         },
-        { "kind": "graffiti", "where": "town_hall", "text": "Scratched into the archive counter: WRITE IT DOWN. YOU WON'T REMEMBER." }
+        {
+          "kind": "graffiti",
+          "where": "town_hall",
+          "text": "Scratched into the archive counter: WRITE IT DOWN. YOU WON'T REMEMBER."
+        }
       ],
       "reveal": {
         "titleCard": "A letter for {first}.",
@@ -401,7 +429,10 @@
           "The handwriting is old-fashioned and familiar, like a voice from another room."
         ],
         "knowledgeGating": {
-          "neverSay": ["Who wrote the letter.", "Anything about the author that the letter itself does not say."],
+          "neverSay": [
+            "Who wrote the letter.",
+            "Anything about the author that the letter itself does not say."
+          ],
           "canSayOnceInked": "Every topic in the letter is inked as Read. You may cite it freely: 'I read it in a letter.'",
           "slips": "Acting on something the author knew but did not write down is still a slip. Write more next time."
         }
@@ -419,18 +450,29 @@
         "That past self's headstone exists, is legible and is not defaced.",
         "When both hold, the child is named after that past self. If several qualify, the most strongly remembered wins; ties go to the most recent life."
       ],
-      "breaksIf": ["No headstone, a defaced or illegible stone, or parents who only liked you a bit."],
+      "breaksIf": [
+        "No headstone, a defaced or illegible stone, or parents who only liked you a bit."
+      ],
       "simRule": {
         "ruleId": "the_same_name",
         "achievement": "The Same Name",
         "enabled": true,
         "trigger": "onIncarnated",
         "requires": {
-          "parentMemoryOfPastSelf": { "minImpression": 0.5, "minStrength": 0.3 },
+          "parentMemoryOfPastSelf": {
+            "minImpression": 0.5,
+            "minStrength": 0.3
+          },
           "pastSelfHeadstone": "exists_legible_not_defaced"
         },
-        "effect": { "firstName": "past_self_first_name", "ifNameDoesNotSuitChild": "past_self_first_name_as_middle_name" },
-        "tieBreak": ["memory_strength_desc", "most_recent_incarnation"]
+        "effect": {
+          "firstName": "past_self_first_name",
+          "ifNameDoesNotSuitChild": "past_self_first_name_as_middle_name"
+        },
+        "tieBreak": [
+          "memory_strength_desc",
+          "most_recent_incarnation"
+        ]
       },
       "simStatus": "needs_sim",
       "simMismatch": null,
@@ -454,7 +496,11 @@
           "where": "schoolhouse",
           "text": "In the Falls, a child named for the dear departed is said to 'carry the name home.' Families watch such children closely for the first year. Most watch for nothing."
         },
-        { "kind": "graffiti", "where": "water_tower", "text": "NAMED AFTER A DEAD GUY. STILL HERE." }
+        {
+          "kind": "graffiti",
+          "where": "water_tower",
+          "text": "NAMED AFTER A DEAD GUY. STILL HERE."
+        }
       ],
       "reveal": {
         "titleCard": "{gap} years later.",
@@ -464,7 +510,10 @@
           "Your name is already carved on a stone on the bluff. They've just reused it."
         ],
         "knowledgeGating": {
-          "neverSay": ["That the name was yours first.", "Anything about your namesake beyond the stone and what your family tells you."],
+          "neverSay": [
+            "That the name was yours first.",
+            "Anything about your namesake beyond the stone and what your family tells you."
+          ],
           "canSayOnceInked": "Families love telling a child about their namesake, so the namesake's story inks early, as hearsay, warped by love.",
           "slips": "Answering to a nickname nobody alive has used is a slip."
         }
@@ -492,7 +541,10 @@
         "achievement": "Haunting",
         "enabled": true,
         "relation": "enemy_household",
-        "requires": { "enemyAffinityAtMost": "social.enemyThreshold", "enemyAliveAtDeath": true },
+        "requires": {
+          "enemyAffinityAtMost": "social.enemyThreshold",
+          "enemyAliveAtDeath": true
+        },
         "appliesAfterGapRoll": true,
         "maxGapYears": 20,
         "household": "enemy_is_parent_or_member",
@@ -535,7 +587,10 @@
           "{other_first} leans over the crib. Older, softer, the same eyes. 'Look at that frown,' they say. 'Takes after me.'"
         ],
         "knowledgeGating": {
-          "neverSay": ["Why you hate them.", "What they did, unless it reached the Courier, the archive or someone's mouth in this life."],
+          "neverSay": [
+            "Why you hate them.",
+            "What they did, unless it reached the Courier, the archive or someone's mouth in this life."
+          ],
           "canSayOnceInked": "If the feud was public it's in the town's memory. Hearing about it from a neighbor lets you bring it up at dinner, which you will.",
           "slips": "Refusing to eat their cooking is instinct. Naming the thing they did is a slip."
         }
@@ -553,7 +608,9 @@
         "No earlier loop fires.",
         "The gap roll is replaced by exactly twenty-six years, the height of the Falls in feet. The soul takes the first birth on or after that date."
       ],
-      "breaksIf": ["No witness, the wrong place, or a death the engine rules a suicide: normal gap roll."],
+      "breaksIf": [
+        "No witness, the wrong place, or a death the engine rules a suicide: normal gap roll."
+      ],
       "simRule": {
         "ruleId": "marrows_bet",
         "achievement": "Came Up Laughing",
@@ -577,7 +634,11 @@
           "text": "A man named Marrow went over the Falls in a barrel on a bet, came up laughing, and was dead by supper of something else entirely.",
           "townJsonNote": "This legend's hints list in town.json is empty; it should list marrows_bet."
         },
-        { "kind": "graffiti", "where": "the_falls", "text": "Carved in the railing: TWENTY-SIX FEET. TWENTY-SIX YEARS. ASK MARROW." },
+        {
+          "kind": "graffiti",
+          "where": "the_falls",
+          "text": "Carved in the railing: TWENTY-SIX FEET. TWENTY-SIX YEARS. ASK MARROW."
+        },
         {
           "kind": "npc_line",
           "family": "dunn",
@@ -621,13 +682,18 @@
         "The gap roll is replaced: the soul takes the first birth in town on or after the earliest such delivery date.",
         "The letter must survive in the archive until then. It is delivered on the new character's first day, which also grants Dead Letter."
       ],
-      "breaksIf": ["The letter is destroyed first (archive decay, Town Hall a ruin): the normal gap roll resumes from the day of death."],
+      "breaksIf": [
+        "The letter is destroyed first (archive decay, Town Hall a ruin): the normal gap roll resumes from the day of death."
+      ],
       "simRule": {
         "ruleId": "return_to_sender",
         "achievement": "Return to Sender",
         "enabled": true,
         "relation": "any_birth",
-        "requires": { "sealedDeadLetterBySoul": true, "letterNotDestroyed": true },
+        "requires": {
+          "sealedDeadLetterBySoul": true,
+          "letterNotDestroyed": true
+        },
         "gapFrom": "earliest_dead_letter_deliverOn",
         "minGapYears": 2,
         "maxGapYears": 80,
@@ -651,7 +717,11 @@
           "where": "newspaper",
           "text": "Archive keeps a list of letters due out. Half of them go to some baby on its first day home. The archivist just tucks it in the bassinet. Nobody asks. I've stopped asking."
         },
-        { "kind": "graffiti", "where": "town_hall", "text": "On the basement door: WRITE TO YOURSELF. PICK THE DAY. BE ON TIME." },
+        {
+          "kind": "graffiti",
+          "where": "town_hall",
+          "text": "On the basement door: WRITE TO YOURSELF. PICK THE DAY. BE ON TIME."
+        },
         {
           "kind": "found_diary",
           "where": "an empty house on Wren Street",
@@ -665,7 +735,10 @@
           "The archivist leaves without a word. She has done this before."
         ],
         "knowledgeGating": {
-          "neverSay": ["That you chose the date.", "Who wrote the letter, or why it found you."],
+          "neverSay": [
+            "That you chose the date.",
+            "Who wrote the letter, or why it found you."
+          ],
           "canSayOnceInked": "Everything in the letter, once you can read it, is ink.",
           "slips": "Knowing what's in the envelope before you can read is a slip. Keep it to yourself for a few years."
         }
@@ -683,14 +756,18 @@
         "No parent loop fires.",
         "The soul is forced into the first child born to the killer, or to one of the killer's children, at least the two-year minimum after the death and within the eighty-year cap."
       ],
-      "breaksIf": ["The killer dies or leaves town with no such birth in the window: normal birth choice resumes."],
+      "breaksIf": [
+        "The killer dies or leaves town with no such birth in the window: normal birth choice resumes."
+      ],
       "simRule": {
         "ruleId": "killers_cradle",
         "achievement": "Family Resemblance",
         "enabled": true,
         "relation": "killer_child_or_grandchild",
         "requiredCause": "Killed by ",
-        "requires": { "killerAffinityAtMost": "social.enemyThreshold" },
+        "requires": {
+          "killerAffinityAtMost": "social.enemyThreshold"
+        },
         "minYearsAfterDeath": 2,
         "maxYearsAfterDeath": 80,
         "birthChoice": "first_in_window",
@@ -716,7 +793,11 @@
           "where": "schoolhouse",
           "text": "The killer raised the boy as his own, which he was, and in old age told the sheriff the boy 'knew.' The sheriff wrote 'senile' in the margin, then crossed it out."
         },
-        { "kind": "graffiti", "where": "pike_bridge", "text": "WHOEVER YOU KILL, YOU RAISE." },
+        {
+          "kind": "graffiti",
+          "where": "pike_bridge",
+          "text": "WHOEVER YOU KILL, YOU RAISE."
+        },
         {
           "kind": "courier_clipping",
           "where": "town_hall archive, bound Courier volumes",
@@ -730,7 +811,10 @@
           "You are going to have to learn to love this person, or at least to call them for your birthday."
         ],
         "knowledgeGating": {
-          "neverSay": ["What they did.", "How it happened, where, or what you said last."],
+          "neverSay": [
+            "What they did.",
+            "How it happened, where, or what you said last."
+          ],
           "canSayOnceInked": "If it went to trial it's in the archive and the Courier. Read it and you can accuse them to their face, at dinner, as a teenager.",
           "slips": "Flinching when they raise a hand is instinct. Naming the place it happened is a slip, and they will know."
         }

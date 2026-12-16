@@ -32,8 +32,8 @@
       "type": "causal_loop",
       "multiLife": true,
       "condition": "Causal rule own_mother fires: a female incarnation dies (not by suicide) on the same in-game day she gives birth, the baby survives; the soul is forced into that child, gap skipped.",
-      "simStatus": "partial",
-      "simNeeds": "Granted through causalRules already, but the shipped rule requires cause 'Childbirth'. Decided rule accepts any cause that day: set requiredCause to ''.",
+      "simStatus": "implemented",
+      "simNeeds": "",
       "status": "decided",
       "unlockText": "Your first opinion will be about the clinic's bedside manner. It will be very well informed.",
       "causalLoop": "loop_own_mother"

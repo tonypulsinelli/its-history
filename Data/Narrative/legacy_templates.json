@@ -4,15 +4,46 @@
   "notes": "Text banks for every sim RecordKind, replacing the hard-coded strings in Sim/Private/Legacy.cpp, Life.cpp, Social.cpp and Town.cpp. Pick variants with World::rng. Token subjects: for public records the subject is Record::subject; for Diary and Letter the subject IS the author, so {first} is the writer and {other}/{other_first} is the recipient or the person written about. Birth facts list actors (child, mother, father): {other} is the mother; there is no father token, so BirthRecord keeps the father on a clerk's line the sim appends (see Docs/Studios/narrative.md). Newspaper {year} is the year under review (the sim passes year()-1, as printNewspaper does now). Reputation comes from World::reputation(). Intimacy is never described: love letters are chaste, scandals are outcomes only.",
   "reputationBands": {
     "notes": "Matches Legacy.cpp epitaphFor and legacy.hatedThreshold. Check in order loved, liked, neutral, disliked, hated; a band matches when rep is inside min/max with the inclusive flags given.",
-    "order": ["loved", "liked", "neutral", "disliked", "hated"],
-    "loved": { "min": 0.45, "max": 1.0, "minInclusive": false, "maxInclusive": true },
-    "liked": { "min": 0.15, "max": 0.45, "minInclusive": false, "maxInclusive": true },
-    "neutral": { "min": -0.15, "max": 0.15, "minInclusive": false, "maxInclusive": true },
-    "disliked": { "min": -0.3, "max": -0.15, "minInclusive": true, "maxInclusive": true },
-    "hated": { "min": -1.0, "max": -0.3, "minInclusive": true, "maxInclusive": false }
+    "order": [
+      "loved",
+      "liked",
+      "neutral",
+      "disliked",
+      "hated"
+    ],
+    "loved": {
+      "min": 0.45,
+      "max": 1.0,
+      "minInclusive": false,
+      "maxInclusive": true
+    },
+    "liked": {
+      "min": 0.15,
+      "max": 0.45,
+      "minInclusive": false,
+      "maxInclusive": true
+    },
+    "neutral": {
+      "min": -0.15,
+      "max": 0.15,
+      "minInclusive": false,
+      "maxInclusive": true
+    },
+    "disliked": {
+      "min": -0.3,
+      "max": -0.15,
+      "minInclusive": true,
+      "maxInclusive": true
+    },
+    "hated": {
+      "min": -1.0,
+      "max": -0.3,
+      "minInclusive": true,
+      "maxInclusive": false
+    }
   },
   "causeKeys": {
-    "notes": "Maps Person::causeOfDeath (the sim's exact strings, Sim/Private/Life.cpp) to the keys used below. Match is exact unless match says prefix. self_chosen is selected when Person::suicide is true, whatever the cause string says. {cause} always renders the item's phrase (lower case, reads after 'died of'), never the raw sim string. short is the gossip form ('the fall'), for lines that name the event itself. For violence, killerPhrase follows the phrase where a line names the killer: {other} is Person::killedBy. Accidents can also carry a culprit (Person::killedBy set, a Death fact 'died in an accident caused by' at 0.6): the cause key stays the accident's own; only gossip and stories name the culprit.",
+    "notes": "Maps Person::causeOfDeath (the sim's exact strings, Sim/Private/Life.cpp) to the keys used below. Match is exact unless match says prefix. self_chosen is selected when Person::suicide is true, whatever the cause string says. {cause} always renders the item's phrase (lower case, reads after 'died of'), never the raw sim string. short is the gossip form ('the fall'), for lines that name the event itself. For violence, killerPhrase follows the phrase where a line names the killer: {other} is Person::killedBy. Accidents can also carry a culprit (Person::killedBy set, a Death fact 'died in an accident caused by' at 0.6): the cause key stays the accident's own; only gossip and stories name the culprit. Select by Person::deathKind first (illness, old age, childbirth, accident, killed, suicide; sim toString names), then by the exact cause string within that kind for finer lines. deathKind suicide always wins over the cause string.",
     "items": [
       {
         "id": "cause_old_age",
@@ -21,7 +52,8 @@
         "match": "exact",
         "phrase": "old age",
         "short": "old age",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "old age"
       },
       {
         "id": "cause_illness",
@@ -30,7 +62,8 @@
         "match": "exact",
         "phrase": "a long illness",
         "short": "the illness",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "illness"
       },
       {
         "id": "cause_influenza",
@@ -39,7 +72,8 @@
         "match": "exact",
         "phrase": "influenza",
         "short": "the flu",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "illness"
       },
       {
         "id": "cause_heart_failure",
@@ -48,7 +82,8 @@
         "match": "exact",
         "phrase": "heart failure",
         "short": "the heart trouble",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "illness"
       },
       {
         "id": "cause_cancer",
@@ -57,7 +92,8 @@
         "match": "exact",
         "phrase": "cancer",
         "short": "the cancer",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "illness"
       },
       {
         "id": "cause_pneumonia",
@@ -66,7 +102,8 @@
         "match": "exact",
         "phrase": "pneumonia",
         "short": "the pneumonia",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "illness"
       },
       {
         "id": "cause_infant_illness",
@@ -75,7 +112,8 @@
         "match": "exact",
         "phrase": "an illness in infancy",
         "short": "the fever",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "illness"
       },
       {
         "id": "cause_car_accident",
@@ -84,7 +122,8 @@
         "match": "exact",
         "phrase": "a car accident",
         "short": "the crash",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "accident"
       },
       {
         "id": "cause_fall",
@@ -93,7 +132,8 @@
         "match": "exact",
         "phrase": "a fall",
         "short": "the fall",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "accident"
       },
       {
         "id": "cause_drowning",
@@ -102,7 +142,8 @@
         "match": "exact",
         "phrase": "drowning",
         "short": "the water",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "accident"
       },
       {
         "id": "cause_fire",
@@ -111,7 +152,8 @@
         "match": "exact",
         "phrase": "a fire",
         "short": "the fire",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "accident"
       },
       {
         "id": "cause_childbirth",
@@ -120,7 +162,8 @@
         "match": "exact",
         "phrase": "childbirth",
         "short": "the birth",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "childbirth"
       },
       {
         "id": "cause_violence",
@@ -131,16 +174,18 @@
         "killerPhrase": "at the hands of {other}",
         "short": "what happened",
         "simStatus": "implemented",
-        "simNote": "Sim writes 'Killed by <Full Name>', sets Person::killedBy and a Killing fact (0.95, actors killer then victim)."
+        "simNote": "Sim writes 'Killed by <Full Name>', sets Person::killedBy and a Killing fact (0.95, actors killer then victim).",
+        "deathKind": "killed"
       },
       {
         "id": "cause_self_chosen",
         "key": "self_chosen",
         "simCause": "Person::suicide == true",
-        "match": "flag",
+        "match": "deathKind == suicide",
         "phrase": "a sorrow nobody saw in time",
         "short": "what happened",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": "suicide"
       },
       {
         "id": "cause_other",
@@ -149,7 +194,8 @@
         "match": "fallback",
         "phrase": "something the family keeps to itself",
         "short": "whatever it was",
-        "simStatus": "implemented"
+        "simStatus": "implemented",
+        "deathKind": null
       }
     ]
   },
@@ -198,14 +244,26 @@
           "Natural causes. The clinic signed it without a second look.",
           "Died at home. The doctor called it a long life and wrote that down too."
         ],
-        "illness": ["Certified by the Falls Family Clinic after a long illness.", "Illness, of some duration. The file is thick."],
-        "influenza": ["One of several this winter. See the clinic's list.", "Influenza. The clinic asks the town to get the shot."],
-        "heart_failure": ["Sudden. Certified the same day.", "Heart failure. No prior record at the clinic; {he_she} never went."],
+        "illness": [
+          "Certified by the Falls Family Clinic after a long illness.",
+          "Illness, of some duration. The file is thick."
+        ],
+        "influenza": [
+          "One of several this winter. See the clinic's list.",
+          "Influenza. The clinic asks the town to get the shot."
+        ],
+        "heart_failure": [
+          "Sudden. Certified the same day.",
+          "Heart failure. No prior record at the clinic; {he_she} never went."
+        ],
         "cancer": [
           "Certified by the Falls Family Clinic. Treatment records with the county hospital.",
           "Cancer. The clinic notes {he_she} kept every appointment."
         ],
-        "pneumonia": ["Pneumonia, following a winter cold.", "Pneumonia. The clinic notes it was caught late, as usual."],
+        "pneumonia": [
+          "Pneumonia, following a winter cold.",
+          "Pneumonia. The clinic notes it was caught late, as usual."
+        ],
         "infant_illness": [
           "Infant. Certified by the duty doctor. No fee charged.",
           "An illness in infancy. Entered on the same page as the birth."
@@ -218,8 +276,14 @@
           "Accidental fall. Certified the same day.",
           "A fall. The clinic notes the stairs, the ice, or the ladder; the clerk did not ask which."
         ],
-        "drowning": ["Recovered from the Marrow River below the Falls.", "Drowning. Recovered from Quarry Lake by volunteers."],
-        "fire": ["House fire. Fire company report attached.", "Fire. The house is noted separately in the register of buildings."],
+        "drowning": [
+          "Recovered from the Marrow River below the Falls.",
+          "Drowning. Recovered from Quarry Lake by volunteers."
+        ],
+        "fire": [
+          "House fire. Fire company report attached.",
+          "Fire. The house is noted separately in the register of buildings."
+        ],
         "childbirth": [
           "The child survived. See the register of births, same date.",
           "Childbirth. See the register of births, same page, same hand."
@@ -232,7 +296,10 @@
           "Cause certified by the clinic. Details withheld at the family's request.",
           "Certified. The family asked the clerk to leave the line short."
         ],
-        "other": ["Cause as certified. Nothing further entered.", "Certificate attached. The clerk had no further questions."]
+        "other": [
+          "Cause as certified. Nothing further entered.",
+          "Certificate attached. The clerk had no further questions."
+        ]
       }
     },
     "MarriageRecord": {
@@ -289,7 +356,11 @@
         "THE MARROW FALLS COURIER / Printed in the back room since the press came up the river",
         "THE MARROW FALLS COURIER / All the news that fits, and some that doesn't"
       ],
-      "yearInReviewHeader": ["THE YEAR IN REVIEW: {year}", "{year}: WHAT HAPPENED, AS FAR AS WE KNOW", "LOOKING BACK ON {year}"],
+      "yearInReviewHeader": [
+        "THE YEAR IN REVIEW: {year}",
+        "{year}: WHAT HAPPENED, AS FAR AS WE KNOW",
+        "LOOKING BACK ON {year}"
+      ],
       "yearInReviewIntro": [
         "Another year at the Falls. Here is what the town will be arguing about the details of for the next one.",
         "The river ran, the light on Main Street blinked, and the following people made news. Corrections by mail only.",
@@ -297,7 +368,10 @@
         "What follows is the official record. The unofficial record is at Lucky's Diner, booth three, most mornings.",
         "Births, deaths, weddings, feuds. The Courier has room for all of it and the classifieds besides."
       ],
-      "quietYearIntro": ["Nothing much happened this year, which, in Marrow Falls, is news.", "A quiet year. The editor checked twice."],
+      "quietYearIntro": [
+        "Nothing much happened this year, which, in Marrow Falls, is news.",
+        "A quiet year. The editor checked twice."
+      ],
       "noPaperLine": "No Courier was printed this year. The bound volume skips it like a missing tooth.",
       "itemFormat": "- [[headline]]",
       "headlines": {
@@ -306,7 +380,12 @@
           "NEW ARRIVAL ON THE {surname} SIDE",
           "{name} born; town population briefly optimistic"
         ],
-        "Death": ["{name}, {age}, DIES", "TOWN MOURNS {name}", "{name} LAID TO REST ON THE BLUFF", "REMEMBERING {name}"],
+        "Death": [
+          "{name}, {age}, DIES",
+          "TOWN MOURNS {name}",
+          "{name} LAID TO REST ON THE BLUFF",
+          "REMEMBERING {name}"
+        ],
         "Bond": [
           "{first} AND {other_first}: IT'S OFFICIAL, SAY FRIENDS",
           "SEEN TOGETHER AT THE RIVOLI: {name} AND {other}",
@@ -323,25 +402,49 @@
           "{name} and {other} married; nobody objected this time",
           "ST. AGNES HOSTS {surname} WEDDING"
         ],
-        "Conception": ["THE {surname} FAMILY IS EXPECTING", "STORK SPOTTED NEAR {house}"],
+        "Conception": [
+          "THE {surname} FAMILY IS EXPECTING",
+          "STORK SPOTTED NEAR {house}"
+        ],
         "Sabotage": [
           "TROUBLE AT {house}: {other} CRIES FOUL",
           "{name} NAMED IN {surname} DISPUTE",
           "SCANDAL: {name} ACCUSED; {other} 'NOT SURPRISED'",
           "WHO DID IT? TOWN POINTS AT {name}"
         ],
-        "Insult": ["WORDS EXCHANGED ON MAIN STREET", "{name} AND {other}: HARSH WORDS, NO APOLOGY"],
-        "Friendship": ["UNLIKELY PAIR: {first} AND {other_first}", "FRIENDS FOR LIFE, SAY {first} AND {other_first}"],
-        "Feud": ["{surname} FEUD HEATS UP", "{name} AND {other} NO LONGER SPEAKING", "BAD BLOOD: {first} VS. {other_first}"],
-        "MovedIn": ["NEW NEIGHBORS AT {house}", "{surname} FAMILY SETTLES IN", "WELCOME TO THE FALLS, {surname} HOUSEHOLD"],
-        "MovedOut": ["{name} LEAVES MARROW FALLS", "{first} HEADS FOR THE CITY; MOTHER 'FINE ABOUT IT'", "GOODBYE, {name}"],
+        "Insult": [
+          "WORDS EXCHANGED ON MAIN STREET",
+          "{name} AND {other}: HARSH WORDS, NO APOLOGY"
+        ],
+        "Friendship": [
+          "UNLIKELY PAIR: {first} AND {other_first}",
+          "FRIENDS FOR LIFE, SAY {first} AND {other_first}"
+        ],
+        "Feud": [
+          "{surname} FEUD HEATS UP",
+          "{name} AND {other} NO LONGER SPEAKING",
+          "BAD BLOOD: {first} VS. {other_first}"
+        ],
+        "MovedIn": [
+          "NEW NEIGHBORS AT {house}",
+          "{surname} FAMILY SETTLES IN",
+          "WELCOME TO THE FALLS, {surname} HOUSEHOLD"
+        ],
+        "MovedOut": [
+          "{name} LEAVES MARROW FALLS",
+          "{first} HEADS FOR THE CITY; MOTHER 'FINE ABOUT IT'",
+          "GOODBYE, {name}"
+        ],
         "Building": [
           "{house}: AN EYESORE OR A LANDMARK?",
           "WORK BEGINS AT {house}",
           "{house} FALLS INTO DISREPAIR; COUNCIL 'AWARE'",
           "NEW WALLS ON NEW ROAD: {house} GOES UP"
         ],
-        "Diary": ["LOCAL DIARIST KEEPS IT ALL ON PAPER", "{name} WRITES EVERYTHING DOWN, SAY NEIGHBORS"],
+        "Diary": [
+          "LOCAL DIARIST KEEPS IT ALL ON PAPER",
+          "{name} WRITES EVERYTHING DOWN, SAY NEIGHBORS"
+        ],
         "Slip": [
           "HOW DID {first} KNOW? TOWN ASKS",
           "LUCKY GUESS OR SOMETHING ELSE? THE {surname} CHILD",
@@ -353,13 +456,22 @@
           "BIG NEWS FOR THE FALLS AT {place}",
           "COUNCIL ON {place}: AND THAT'S FINAL"
         ],
-        "Achievement": ["NOTE: printed only if a future 'Odd Notes' column is added. Sim excludes this kind.", "ODD NOTES: {name}"],
+        "Achievement": [
+          "NOTE: printed only if a future 'Odd Notes' column is added. Sim excludes this kind.",
+          "ODD NOTES: {name}"
+        ],
         "Reincarnation": [
           "NOTE: never printed. The sim excludes this kind; nobody in town knows.",
           "ODD NOTES: The {surname} baby looks at people funny"
         ],
-        "Killing": ["TOWN IN SHOCK OVER DEATH OF {other}", "{name} NAMED IN DEATH OF {other}", "{other} KILLED; SHERIFF SPEAKS TO {name}"],
-        "Omen": ["NOTE: never printed. Omen facts carry significance 0.1 or less and are below the print line."]
+        "Killing": [
+          "TOWN IN SHOCK OVER DEATH OF {other}",
+          "{name} NAMED IN DEATH OF {other}",
+          "{other} KILLED; SHERIFF SPEAKS TO {name}"
+        ],
+        "Omen": [
+          "NOTE: never printed. Omen facts carry significance 0.1 or less and are below the print line."
+        ]
       },
       "headlineNotes": "Sim prints facts with significance >= 0.5, never Reincarnation, Achievement or Omen. Town and Building facts have no actors: {place} and {house} name the building. Killing facts list the killer first: {name} is the killer, {other} the victim. Headlines never print Fact::text.",
       "obituary": {
@@ -396,7 +508,10 @@
           ]
         },
         "childrenClause": {
-          "none": ["{He_She} had no children.", "{He_She} leaves no children, and a great many opinions."],
+          "none": [
+            "{He_She} had no children.",
+            "{He_She} leaves no children, and a great many opinions."
+          ],
           "one": [
             "{He_She} is survived by {child}.",
             "{His_Her} child, {child}, asks that you share a story about {him_her} if you have one."
@@ -413,8 +528,14 @@
             "Coworkers at {job} remember {him_her} as early, every day, for no reason anyone could find.",
             "{He_She} was at {job} longer than the coffee maker."
           ],
-          "unemployed": ["{He_She} was between jobs, as {he_she} put it, for some time.", "{He_She} kept busy."],
-          "retired": ["{He_She} retired from {job} and never once stopped talking about it.", "In retirement {he_she} took up the porch."],
+          "unemployed": [
+            "{He_She} was between jobs, as {he_she} put it, for some time.",
+            "{He_She} kept busy."
+          ],
+          "retired": [
+            "{He_She} retired from {job} and never once stopped talking about it.",
+            "In retirement {he_she} took up the porch."
+          ],
           "child": [
             "{He_She} was in school at the Consolidated, and {his_her} class will plant a tree.",
             "{His_Her} teachers say {he_she} asked good questions."
@@ -429,7 +550,10 @@
             "{He_She} died after an illness, faced with more patience than anyone expected.",
             "{He_She} had been unwell for some time."
           ],
-          "influenza": ["{He_She} died of influenza during a hard winter.", "The flu that went through the Falls this year took {him_her}."],
+          "influenza": [
+            "{He_She} died of influenza during a hard winter.",
+            "The flu that went through the Falls this year took {him_her}."
+          ],
           "heart_failure": [
             "{His_Her} heart gave out. Friends say it had been working overtime for years.",
             "{He_She} died suddenly of heart failure."
@@ -476,7 +600,10 @@
             "{His_Her} death is a matter for the county court. The family asks for privacy.",
             "{He_She} was killed this year. The Courier has nothing kind to add about how."
           ],
-          "other": ["The family has not shared the circumstances.", "{He_She} died this year."]
+          "other": [
+            "The family has not shared the circumstances.",
+            "{He_She} died this year."
+          ]
         },
         "closingByMourners": {
           "none": {
@@ -528,187 +655,250 @@
       "playerDrafts": [
         {
           "id": "diary_child_content_1",
-          "stage": ["Child"],
+          "stage": [
+            "Child"
+          ],
           "mood": "content",
           "text": "Today was good. I went to {place} and nobody yelled. My handwriting is better than {other_first}'s. Write that down. I did."
         },
         {
           "id": "diary_child_content_2",
-          "stage": ["Child"],
+          "stage": [
+            "Child"
+          ],
           "mood": "content",
           "text": "Dear diary. I am {age}. When I grow up I will work at {job} or be a pilot. Mom says pick one."
         },
         {
           "id": "diary_child_lonely_1",
-          "stage": ["Child"],
+          "stage": [
+            "Child"
+          ],
           "mood": "lonely",
           "text": "Nobody sat with me at lunch. I sat with the trophy case. It has one trophy in it. We have that in common."
         },
         {
           "id": "diary_child_angry_1",
-          "stage": ["Child"],
+          "stage": [
+            "Child"
+          ],
           "mood": "angry",
           "text": "{other_first} said a mean thing and the teacher did NOTHING. I will remember this forever. Probably."
         },
         {
           "id": "diary_child_grieving_1",
-          "stage": ["Child"],
+          "stage": [
+            "Child"
+          ],
           "mood": "grieving",
           "text": "We went up the bluff for {other_first}. Everyone wore black. I didn't know what to do with my hands."
         },
         {
           "id": "diary_child_uneasy_1",
-          "stage": ["Child"],
+          "stage": [
+            "Child"
+          ],
           "mood": "uneasy",
           "text": "Had the river dream again. I have never been in the river. In the dream I know how cold it is."
         },
         {
           "id": "diary_teen_in_love_1",
-          "stage": ["Adolescent"],
+          "stage": [
+            "Adolescent"
+          ],
           "mood": "in_love",
           "text": "{other_first} said hi to me at the Big Dipper. Not to everyone. To me. I am going to think about this for a week."
         },
         {
           "id": "diary_teen_in_love_2",
-          "stage": ["Adolescent"],
+          "stage": [
+            "Adolescent"
+          ],
           "mood": "in_love",
           "text": "Made {other_first} a tape. Side A is songs that are about nothing. Side B is songs that are about something. Do not tell anyone."
         },
         {
           "id": "diary_teen_angry_1",
-          "stage": ["Adolescent"],
+          "stage": [
+            "Adolescent"
+          ],
           "mood": "angry",
           "text": "Everyone in this town knows your business before you do. I am leaving the second I can. Write this down so I can laugh at it later."
         },
         {
           "id": "diary_teen_lonely_1",
-          "stage": ["Adolescent"],
+          "stage": [
+            "Adolescent"
+          ],
           "mood": "lonely",
           "text": "Sat on the water tower ladder. Didn't climb it. Just sat. The whole town looks small from the third rung."
         },
         {
           "id": "diary_teen_restless_1",
-          "stage": ["Adolescent"],
+          "stage": [
+            "Adolescent"
+          ],
           "mood": "restless",
           "text": "Nothing happens here. Nothing has ever happened here. The archive lady says that's not true but she would say that."
         },
         {
           "id": "diary_teen_uneasy_1",
-          "stage": ["Adolescent"],
+          "stage": [
+            "Adolescent"
+          ],
           "mood": "uneasy",
           "text": "Walked past {house} and stopped without meaning to. Like I'd forgotten something inside. I have never been inside."
         },
         {
           "id": "diary_teen_grieving_1",
-          "stage": ["Adolescent"],
+          "stage": [
+            "Adolescent"
+          ],
           "mood": "grieving",
           "text": "{other_first}'s gone. People keep saying 'at least'. At least nothing. I'm keeping the sweater."
         },
         {
           "id": "diary_adult_content_1",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "mood": "content",
           "text": "Long shift at {job}. Came home, sat on the steps, watched the light on Main Street blink. That's a good day, here."
         },
         {
           "id": "diary_adult_content_2",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "mood": "content",
           "text": "{child} lost a tooth and tried to sell it to me. Negotiated down. This family is going to be fine."
         },
         {
           "id": "diary_adult_in_love_1",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "mood": "in_love",
           "text": "{other_first} fell asleep during the second feature at the Rivoli. I watched the rest of it. Don't remember a frame."
         },
         {
           "id": "diary_adult_in_love_2",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "mood": "in_love",
           "text": "I think I'm going to marry {other_first}. Writing it here first, so the diary knows before the town does. That's a first."
         },
         {
           "id": "diary_adult_angry_1",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "mood": "angry",
           "text": "It was {other}. I know it was. I can't prove it yet, so I'm writing it here where it'll keep."
         },
         {
           "id": "diary_adult_angry_2",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "mood": "angry",
           "text": "Ran into {other_first} at the Undertow. Didn't throw anything. Proud of me. Somebody should be."
         },
         {
           "id": "diary_adult_lonely_1",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "mood": "lonely",
           "text": "Ate at Lucky's alone again. The waitress knows my order. That counts as a relationship in this town."
         },
         {
           "id": "diary_adult_restless_1",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "mood": "restless",
           "text": "Drove to the town line and sat there with the engine running. The sign says I'll be back. I didn't even leave."
         },
         {
           "id": "diary_adult_grieving_1",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "mood": "grieving",
           "text": "Buried {other_first} today. The stone isn't ready. Ellery says six weeks. I said {other_first} was never on time either."
         },
         {
           "id": "diary_adult_uneasy_1",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "mood": "uneasy",
           "text": "People look at me a beat too long lately. As if I'm about to say something. I wish I knew what."
         },
         {
           "id": "diary_adult_secret_1",
-          "stage": ["Adult", "Elder"],
+          "stage": [
+            "Adult",
+            "Elder"
+          ],
           "mood": "any",
           "text": "Putting this down so somebody knows after me: I {deed}. That's the truth of it. Do what you want with it."
         },
         {
           "id": "diary_elder_content_1",
-          "stage": ["Elder"],
+          "stage": [
+            "Elder"
+          ],
           "mood": "content",
           "text": "The grandkids think I'm old. I am old. I've also been to the top of the water tower, which is more than they can say."
         },
         {
           "id": "diary_elder_grieving_1",
-          "stage": ["Elder"],
+          "stage": [
+            "Elder"
+          ],
           "mood": "grieving",
           "text": "Another one gone up the bluff. I know more people on the hill than on Main Street now."
         },
         {
           "id": "diary_elder_lonely_1",
-          "stage": ["Elder"],
+          "stage": [
+            "Elder"
+          ],
           "mood": "lonely",
           "text": "Quiet day. Talked to the radio. It agreed with me about everything, which is how I know it isn't listening."
         },
         {
           "id": "diary_elder_reflective_1",
-          "stage": ["Elder"],
+          "stage": [
+            "Elder"
+          ],
           "mood": "any",
           "text": "If anybody reads this after I'm gone: I lived at {house}. I did my best, mostly. The roof leaks over the back bedroom. Sorry."
         },
         {
           "id": "diary_elder_reflective_2",
-          "stage": ["Elder"],
+          "stage": [
+            "Elder"
+          ],
           "mood": "any",
           "text": "Thinking about what goes on the stone. Not 'beloved'. Everybody's beloved on a stone. Something true."
         },
         {
           "id": "diary_elder_uneasy_1",
-          "stage": ["Elder"],
+          "stage": [
+            "Elder"
+          ],
           "mood": "uneasy",
           "text": "Strange thought tonight: that I'll see this town again. Not from up the hill. From down here. Silly. Writing it anyway."
         },
         {
           "id": "diary_elder_restless_1",
-          "stage": ["Elder"],
+          "stage": [
+            "Elder"
+          ],
           "mood": "restless",
           "text": "Doctor says slow down. I said to what. He didn't have an answer and neither do I."
         }
@@ -716,73 +906,102 @@
       "npcDiaries": [
         {
           "id": "npc_diary_mill_worker",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "simStatus": "needs_sim",
           "text": "Mill whistle at six. Same as yesterday. My hands smell like pine even in my sleep. {other_first} says it's nice. Liar."
         },
         {
           "id": "npc_diary_new_mother",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "simStatus": "needs_sim",
           "text": "{child} looked at me today like the baby was trying to place me. Nana Bell's old story. Don't be silly."
         },
         {
           "id": "npc_diary_jealous",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "simStatus": "needs_sim",
           "text": "Saw {other} leave the Undertow with someone who wasn't the one {other_first} married. Not my business. Writing it down anyway."
         },
         {
           "id": "npc_diary_feud",
-          "stage": ["Adult", "Elder"],
+          "stage": [
+            "Adult",
+            "Elder"
+          ],
           "simStatus": "needs_sim",
           "text": "{other} owes me an apology and a fence. I'll take the fence."
         },
         {
           "id": "npc_diary_about_past_self",
-          "stage": ["Adult", "Elder"],
+          "stage": [
+            "Adult",
+            "Elder"
+          ],
           "simStatus": "needs_sim",
           "text": "Thought about {other_first} today. Gone a while now. Still catch myself saving the good chair."
         },
         {
           "id": "npc_diary_about_player_slip",
-          "stage": ["Adult", "Elder"],
+          "stage": [
+            "Adult",
+            "Elder"
+          ],
           "simStatus": "needs_sim",
           "text": "The {surname} kid knew where the spare key was. Under the third flowerpot. Nobody told that kid. I moved it."
         },
         {
           "id": "npc_diary_teen",
-          "stage": ["Adolescent"],
+          "stage": [
+            "Adolescent"
+          ],
           "simStatus": "needs_sim",
           "text": "Mom found my last diary so this one lives in the cereal box. If you're reading this, Mom: hi. Stop."
         },
         {
           "id": "npc_diary_elder_ledger",
-          "stage": ["Elder"],
+          "stage": [
+            "Elder"
+          ],
           "simStatus": "needs_sim",
           "text": "Who owes who, this year. Long list. Shorter than last year. Some of them died, which is one way to settle up."
         },
         {
           "id": "npc_diary_archivist",
-          "stage": ["Adult", "Elder"],
+          "stage": [
+            "Adult",
+            "Elder"
+          ],
           "simStatus": "needs_sim",
           "text": "Delivered one of the old letters today. The child read it and didn't cry and didn't ask anything. That's how you can tell."
         },
         {
           "id": "npc_diary_grief",
-          "stage": ["Adult", "Elder"],
+          "stage": [
+            "Adult",
+            "Elder"
+          ],
           "simStatus": "needs_sim",
           "text": "Went up to see {other_first}'s stone. Somebody else had left flowers. Wish I knew who. Wish I didn't mind."
         },
         {
           "id": "npc_diary_childhood",
-          "stage": ["Child"],
+          "stage": [
+            "Child"
+          ],
           "simStatus": "needs_sim",
           "text": "Today me and {other_first} found a dead fish at the quarry and gave it a funeral. We were sad for almost a minute."
         },
         {
           "id": "npc_diary_leaving",
-          "stage": ["Adult"],
+          "stage": [
+            "Adult"
+          ],
           "simStatus": "needs_sim",
           "text": "Bus leaves Thursday. Not telling anyone until Wednesday. They'll all say they knew. Nobody knew."
         }
@@ -798,47 +1017,76 @@
       "kinds": {
         "to_family": {
           "id": "letter_to_family",
-          "salutation": ["Dear {other_first},", "{other_first},", "Hi kiddo,"],
+          "salutation": [
+            "Dear {other_first},",
+            "{other_first},",
+            "Hi kiddo,"
+          ],
           "body": [
             "Things at home are the same, which you'll be glad or sorry to hear. The light on Main Street still blinks. Your room is still your room.",
             "I know we don't say this kind of thing out loud in this family, so I'm writing it. I'm proud of you. There. Burn this.",
             "Your father says hello. He said a lot more than that but hello is the part I can put in a letter.",
             "Call when you can. Collect is fine. The phone in the kitchen still works if you jiggle it."
           ],
-          "signoff": ["Love, {first}", "Your one and only, {first}", "All my love, and some of your sweaters back, {first}"]
+          "signoff": [
+            "Love, {first}",
+            "Your one and only, {first}",
+            "All my love, and some of your sweaters back, {first}"
+          ]
         },
         "love": {
           "id": "letter_love",
-          "salutation": ["Dear {other_first},", "{other_first}:", "To {other_first}, who already knows,"],
+          "salutation": [
+            "Dear {other_first},",
+            "{other_first}:",
+            "To {other_first}, who already knows,"
+          ],
           "body": [
             "I keep thinking about the walk back from the Rivoli. I don't remember the movie. I remember you laughing at the wrong part.",
             "I'm no good at saying it so I'm writing it on the back of a Big Dipper receipt, which is very romantic, I'm told.",
             "When you're away the whole town is just buildings. When you're here it's somewhere.",
             "I want to grow old on a porch with you and argue about whose turn it is to rake. That's the whole proposal. Think about it."
           ],
-          "signoff": ["Yours, {first}", "Always, {first}", "{first} (the one who still has your jacket)"]
+          "signoff": [
+            "Yours, {first}",
+            "Always, {first}",
+            "{first} (the one who still has your jacket)"
+          ]
         },
         "apology": {
           "id": "letter_apology",
-          "salutation": ["{other_first},", "Dear {other_first},"],
+          "salutation": [
+            "{other_first},",
+            "Dear {other_first},"
+          ],
           "body": [
             "I was wrong. I've been wrong a while and I knew it most of that while. I'm sorry.",
             "I'm not asking you to forget it. I'm asking if we can be the kind of people who said hello at the Big Dipper again.",
             "What I did at {house} was low. You didn't deserve it. Nobody did, but you especially didn't."
           ],
-          "signoff": ["Sorry, {first}", "If you want to talk, you know where I live. Everyone does. {first}"]
+          "signoff": [
+            "Sorry, {first}",
+            "If you want to talk, you know where I live. Everyone does. {first}"
+          ]
         },
         "unsent": {
           "id": "letter_unsent",
           "notes": "Found folded in drawers, never mailed. The fold lines are worn from being reread.",
-          "salutation": ["{other_first},", "Dear {other_first}, I'm never sending this, so"],
+          "salutation": [
+            "{other_first},",
+            "Dear {other_first}, I'm never sending this, so"
+          ],
           "body": [
             "I wanted to tell you at the wedding. Then it was your wedding. So I'm telling this drawer instead.",
             "You were right about everything and I would rather die than tell you. Look at that. Both true.",
             "I saw you on Main Street today and you looked happy and I crossed the street so I wouldn't ruin it.",
             "If I'd said yes that summer, I wonder what this town would look like. Different. Maybe not better. Different."
           ],
-          "signoff": ["{first}", "(not signed)", "Never mind. {first}"]
+          "signoff": [
+            "{first}",
+            "(not signed)",
+            "Never mind. {first}"
+          ]
         }
       }
     },
@@ -904,73 +1152,181 @@
           ]
         },
         "liked": {
-          "withChildren": ["Devoted to family", "A good parent and a better neighbor", "Home now"],
-          "noChildren": ["A good neighbor", "Always waved", "Fondly remembered"]
+          "withChildren": [
+            "Devoted to family",
+            "A good parent and a better neighbor",
+            "Home now"
+          ],
+          "noChildren": [
+            "A good neighbor",
+            "Always waved",
+            "Fondly remembered"
+          ]
         },
         "neutral": {
-          "withChildren": ["Rest in peace", "Worked hard, rests now", "At rest"],
-          "noChildren": ["Rest in peace", "At rest", "Lived here"]
+          "withChildren": [
+            "Rest in peace",
+            "Worked hard, rests now",
+            "At rest"
+          ],
+          "noChildren": [
+            "Rest in peace",
+            "At rest",
+            "Lived here"
+          ]
         },
-        "disliked": { "withChildren": ["Rest", "Parent of {child}"], "noChildren": ["Rest", "Lived and died in Marrow Falls"] },
-        "hated": { "withChildren": [], "noChildren": [] }
+        "disliked": {
+          "withChildren": [
+            "Rest",
+            "Parent of {child}"
+          ],
+          "noChildren": [
+            "Rest",
+            "Lived and died in Marrow Falls"
+          ]
+        },
+        "hated": {
+          "withChildren": [],
+          "noChildren": []
+        }
       },
       "epitaphsByCause": {
-        "old_age": ["A long life, well argued", "Lived to see it all", "Finally sat down"],
-        "illness": ["Fought it with good humor", "No more pain"],
-        "influenza": ["Taken in a hard winter", "Spring came anyway"],
-        "heart_failure": ["The heart was always too big", "Went the way {he_she} lived: all at once"],
-        "cancer": ["Fought it with everything", "Brave every appointment", "Rest now. You earned it."],
-        "pneumonia": ["Should have worn the coat", "Through the long winter, and no further"],
-        "infant_illness": ["Here a little while", "Small, and held", "Too little for this world"],
-        "car_accident": ["Too soon, too fast", "We'll slow down for you", "A mile from home"],
-        "fall": ["Got the gutters done, though", "Down, but never out", "Watch your step up here"],
-        "drowning": ["The river keeps what it wants", "Gone below the Falls", "Swim easy"],
-        "fire": ["Gone in a blaze, like {he_she} did everything", "The house burned. The love didn't."],
-        "childbirth": ["Gave {his_her} life for {child}", "A mother first, and last"],
-        "self_chosen": ["At peace", "We wish we'd known", "Gone home"],
-        "violence": ["Taken from us", "Justice, someday", "Not forgotten. Not forgiven."]
+        "old_age": [
+          "A long life, well argued",
+          "Lived to see it all",
+          "Finally sat down"
+        ],
+        "illness": [
+          "Fought it with good humor",
+          "No more pain"
+        ],
+        "influenza": [
+          "Taken in a hard winter",
+          "Spring came anyway"
+        ],
+        "heart_failure": [
+          "The heart was always too big",
+          "Went the way {he_she} lived: all at once"
+        ],
+        "cancer": [
+          "Fought it with everything",
+          "Brave every appointment",
+          "Rest now. You earned it."
+        ],
+        "pneumonia": [
+          "Should have worn the coat",
+          "Through the long winter, and no further"
+        ],
+        "infant_illness": [
+          "Here a little while",
+          "Small, and held",
+          "Too little for this world"
+        ],
+        "car_accident": [
+          "Too soon, too fast",
+          "We'll slow down for you",
+          "A mile from home"
+        ],
+        "fall": [
+          "Got the gutters done, though",
+          "Down, but never out",
+          "Watch your step up here"
+        ],
+        "drowning": [
+          "The river keeps what it wants",
+          "Gone below the Falls",
+          "Swim easy"
+        ],
+        "fire": [
+          "Gone in a blaze, like {he_she} did everything",
+          "The house burned. The love didn't."
+        ],
+        "childbirth": [
+          "Gave {his_her} life for {child}",
+          "A mother first, and last"
+        ],
+        "self_chosen": [
+          "At peace",
+          "We wish we'd known",
+          "Gone home"
+        ],
+        "violence": [
+          "Taken from us",
+          "Justice, someday",
+          "Not forgotten. Not forgiven."
+        ]
       },
       "epitaphsByLegacy": [
         {
           "id": "epitaph_many_children",
           "condition": "children_count >= 5",
-          "lines": ["Mother of a crowd", "Father of a crowd", "{He_She} filled the house", "Survived by {children_count}, and outnumbered"]
+          "lines": [
+            "Mother of a crowd",
+            "Father of a crowd",
+            "{He_She} filled the house",
+            "Survived by {children_count}, and outnumbered"
+          ]
         },
         {
           "id": "epitaph_died_young",
           "condition": "age < 25 and cause != infant_illness",
-          "lines": ["All the years we didn't get", "Forever {age}", "Too young to have enemies"]
+          "lines": [
+            "All the years we didn't get",
+            "Forever {age}",
+            "Too young to have enemies"
+          ]
         },
         {
           "id": "epitaph_died_alone",
           "condition": "no kin alive and mourners == 0 and stone paid by estate",
-          "lines": ["Paid for by the estate", "Known to the county", "Somebody once"]
+          "lines": [
+            "Paid for by the estate",
+            "Known to the county",
+            "Somebody once"
+          ]
         },
         {
           "id": "epitaph_old_and_tough",
           "condition": "age >= 90",
-          "lines": ["Outlived the doctors", "Stubborn to the last", "Still here. Sort of."]
+          "lines": [
+            "Outlived the doctors",
+            "Stubborn to the last",
+            "Still here. Sort of."
+          ]
         },
         {
           "id": "epitaph_founding_family",
           "condition": "surname is a founding family in town.json",
-          "lines": ["Of the {surname} family, who {deed}", "A {surname}, like the rest of them"]
+          "lines": [
+            "Of the {surname} family, who {deed}",
+            "A {surname}, like the rest of them"
+          ]
         },
         {
           "id": "epitaph_feud",
           "condition": "an unresolved Feud fact at death",
-          "lines": ["Still not speaking to {other}", "Right, as usual"]
+          "lines": [
+            "Still not speaking to {other}",
+            "Right, as usual"
+          ]
         },
         {
           "id": "epitaph_married_long",
           "condition": "married at death and partner alive",
-          "lines": ["Wait for me", "Keep the porch swing for me"]
+          "lines": [
+            "Wait for me",
+            "Keep the porch swing for me"
+          ]
         },
         {
           "id": "epitaph_causal_loop_hint",
           "condition": "soul has unlocked a rare event this life",
           "simStatus": "needs_sim",
-          "lines": ["See you soon", "Back shortly", "Not gone. Just away."]
+          "lines": [
+            "See you soon",
+            "Back shortly",
+            "Not gone. Just away."
+          ]
         }
       ],
       "selfChosen": {
@@ -1078,15 +1434,24 @@
           "id": "trace_shabby_attic_box",
           "text": "In the attic, a box labeled '{surname}: DO NOT TOSS' in marker. Somebody tossed it. It landed here."
         },
-        { "id": "trace_shabby_calendar", "text": "A calendar on a nail, turned to a month nobody finished. Circled: a birthday." },
-        { "id": "trace_shabby_coats", "text": "Coats still on the hooks by the door, sized for a family that isn't coming back for them." },
+        {
+          "id": "trace_shabby_calendar",
+          "text": "A calendar on a nail, turned to a month nobody finished. Circled: a birthday."
+        },
+        {
+          "id": "trace_shabby_coats",
+          "text": "Coats still on the hooks by the door, sized for a family that isn't coming back for them."
+        },
         {
           "id": "trace_shabby_cracked_phone",
           "text": "A phone in the kitchen drawer, the screen cracked into a spiderweb, still in a case with a pike on it. It won't turn on. Somebody kept it anyway."
         }
       ],
       "Derelict": [
-        { "id": "trace_derelict_letters", "text": "A drift of envelopes under the mail slot, all addressed to {name}, all past caring." },
+        {
+          "id": "trace_derelict_letters",
+          "text": "A drift of envelopes under the mail slot, all addressed to {name}, all past caring."
+        },
         {
           "id": "trace_derelict_chair",
           "text": "One chair left in the front room, facing the window. Whoever sat here watched the street a long time."
@@ -1101,26 +1466,40 @@
           "id": "trace_ruin_tiles",
           "text": "Kitchen tiles in the weeds, still in their checkerboard. Somebody mopped these every Saturday."
         },
-        { "id": "trace_ruin_key", "text": "A house key on a rusted ring, under the third step, where it was always kept." },
+        {
+          "id": "trace_ruin_key",
+          "text": "A house key on a rusted ring, under the third step, where it was always kept."
+        },
         {
           "id": "trace_ruin_bottle",
           "text": "A medicine bottle with a pharmacy label from the Falls Family Clinic. The name has run, but the surname holds: {surname}."
         }
       ],
       "EmptyLot": [
-        { "id": "trace_lot_step", "text": "A single stone step on an empty lot, leading up to nothing." },
+        {
+          "id": "trace_lot_step",
+          "text": "A single stone step on an empty lot, leading up to nothing."
+        },
         {
           "id": "trace_lot_roses",
           "text": "A rosebush gone wild where a front yard used to be. Somebody planted it. Somebody kept it alive for years."
         },
-        { "id": "trace_lot_marbles", "text": "Kick the dirt by the old foundation and marbles come up, the good kind, the kind kids hid." }
+        {
+          "id": "trace_lot_marbles",
+          "text": "Kick the dirt by the old foundation and marbles come up, the good kind, the kind kids hid."
+        }
       ]
     },
     "byDeed": [
       {
         "id": "trace_height_chart",
         "trigger": "children_count >= 1",
-        "stages": ["Pristine", "Worn", "Shabby", "Derelict"],
+        "stages": [
+          "Pristine",
+          "Worn",
+          "Shabby",
+          "Derelict"
+        ],
         "text": [
           "Pencil lines climb the kitchen door frame, each with a name and an age. The last one says {child}, and stops at shoulder height.",
           "A height chart on the door frame, painted over twice. The marks show through anyway: {child}, {child}, {child}, growing."
@@ -1129,7 +1508,12 @@
       {
         "id": "trace_mixtape",
         "trigger": "Bond or Wedding fact",
-        "stages": ["Pristine", "Worn", "Shabby", "Derelict"],
+        "stages": [
+          "Pristine",
+          "Worn",
+          "Shabby",
+          "Derelict"
+        ],
         "text": [
           "A cassette in a shoebox, labeled in {first}'s hand: 'FOR {other_first}. SIDE B IS THE REAL ONE.'",
           "A mixtape behind the radiator. The label says 'DRIVING MUSIC' and then, smaller, 'for when you're mad at me'."
@@ -1138,7 +1522,11 @@
       {
         "id": "trace_vhs_overdue",
         "trigger": "lived in town while the Big Dipper was open",
-        "stages": ["Worn", "Shabby", "Derelict"],
+        "stages": [
+          "Worn",
+          "Shabby",
+          "Derelict"
+        ],
         "text": [
           "A VHS in a Big Dipper case, the rental sticker long overdue. The late fees, by the store's math, now exceed the value of the house.",
           "Under the TV stand: a Big Dipper tape, rewound, never returned. Be kind, the sticker says. Somebody wasn't.",
@@ -1148,17 +1536,32 @@
       {
         "id": "trace_diary_floorboard",
         "trigger": "Diary fact (wrote at least one diary)",
-        "stages": ["Pristine", "Worn", "Shabby", "Derelict"],
+        "stages": [
+          "Pristine",
+          "Worn",
+          "Shabby",
+          "Derelict"
+        ],
         "text": [
           "A loose floorboard in the back bedroom. Under it, a notebook. The first page says PRIVATE, underlined three times.",
           "A diary taped under a drawer, the tape gone brown. Whoever hid it wanted it found, or wanted it never found."
         ],
-        "effects": { "record": { "recordKind": "Diary", "template": "existing diary record of the past owner" } }
+        "effects": {
+          "record": {
+            "recordKind": "Diary",
+            "template": "existing diary record of the past owner"
+          }
+        }
       },
       {
         "id": "trace_mill_hardhat",
         "trigger": "workplace was Garrow Lumber Mill",
-        "stages": ["Worn", "Shabby", "Derelict", "Ruin"],
+        "stages": [
+          "Worn",
+          "Shabby",
+          "Derelict",
+          "Ruin"
+        ],
         "text": [
           "A hard hat on a nail in the shed, GARROW stenciled on the back and {first} written inside the brim.",
           "Sawdust in the boots by the back door, still. The mill gets into everything."
@@ -1167,13 +1570,24 @@
       {
         "id": "trace_mechanic_radio",
         "trigger": "workplace was Pike Auto & Radio Repair",
-        "stages": ["Worn", "Shabby", "Derelict"],
-        "text": ["A radio in the garage, half taken apart, every screw sorted into a muffin tin. It was going to be finished."]
+        "stages": [
+          "Worn",
+          "Shabby",
+          "Derelict"
+        ],
+        "text": [
+          "A radio in the garage, half taken apart, every screw sorted into a muffin tin. It was going to be finished."
+        ]
       },
       {
         "id": "trace_feud_list",
         "trigger": "Feud fact",
-        "stages": ["Pristine", "Worn", "Shabby", "Derelict"],
+        "stages": [
+          "Pristine",
+          "Worn",
+          "Shabby",
+          "Derelict"
+        ],
         "text": [
           "Taped inside a cupboard door: a list headed 'THINGS {other} HAS DONE', dated, ongoing.",
           "A dartboard in the basement with a photo of {other} pinned to it. The photo has seen some action."
@@ -1182,20 +1596,36 @@
       {
         "id": "trace_wedding_dress",
         "trigger": "Wedding fact",
-        "stages": ["Pristine", "Worn", "Shabby"],
-        "text": ["A garment bag in the attic. Inside, a wedding outfit, carefully kept, and a note: 'In case {child} wants it.'"]
+        "stages": [
+          "Pristine",
+          "Worn",
+          "Shabby"
+        ],
+        "text": [
+          "A garment bag in the attic. Inside, a wedding outfit, carefully kept, and a note: 'In case {child} wants it.'"
+        ]
       },
       {
         "id": "trace_will_coffee_can",
         "trigger": "Elder at death with household wealth",
-        "stages": ["Worn", "Shabby", "Derelict"],
+        "stages": [
+          "Worn",
+          "Shabby",
+          "Derelict"
+        ],
         "simStatus": "needs_sim",
-        "text": ["A coffee can at the back of the pantry. Inside: a will, a roll of bills, and a note that says 'not for the {surname}s'."]
+        "text": [
+          "A coffee can at the back of the pantry. Inside: a will, a roll of bills, and a note that says 'not for the {surname}s'."
+        ]
       },
       {
         "id": "trace_dead_letter_carbon",
         "trigger": "wrote a dead letter",
-        "stages": ["Pristine", "Worn", "Shabby"],
+        "stages": [
+          "Pristine",
+          "Worn",
+          "Shabby"
+        ],
         "text": [
           "A carbon copy of a letter, the top sheet long gone. All that's left is the indentation of one line: 'I {deed}, and I'd do it again.'"
         ]
@@ -1203,7 +1633,11 @@
       {
         "id": "trace_slip_notes",
         "trigger": "uncanny >= 0.5 at death",
-        "stages": ["Worn", "Shabby", "Derelict"],
+        "stages": [
+          "Worn",
+          "Shabby",
+          "Derelict"
+        ],
         "text": [
           "Notes in the margins of a phone book. Names, addresses, and a question mark after half of them, as if {first} was checking something {he_she} already knew."
         ]
@@ -1211,19 +1645,35 @@
       {
         "id": "trace_died_alone",
         "trigger": "died with no kin and no mourners",
-        "stages": ["Shabby", "Derelict", "Ruin"],
-        "text": ["A table set for one. The plate was washed. The town didn't notice for a while, and then it did."]
+        "stages": [
+          "Shabby",
+          "Derelict",
+          "Ruin"
+        ],
+        "text": [
+          "A table set for one. The plate was washed. The town didn't notice for a while, and then it did."
+        ]
       },
       {
         "id": "trace_drowned",
         "trigger": "cause drowning",
-        "stages": ["Worn", "Shabby", "Derelict"],
-        "text": ["A fishing rod by the back door, the line still tied, the hook still baited with something long gone."]
+        "stages": [
+          "Worn",
+          "Shabby",
+          "Derelict"
+        ],
+        "text": [
+          "A fishing rod by the back door, the line still tied, the hook still baited with something long gone."
+        ]
       },
       {
         "id": "trace_fire",
         "trigger": "cause fire",
-        "stages": ["Pristine", "Worn", "Shabby"],
+        "stages": [
+          "Pristine",
+          "Worn",
+          "Shabby"
+        ],
         "text": [
           "Under the new paint in the kitchen, a dark tide line up the wall where the smoke stopped. The new owners call it character."
         ]
@@ -1231,14 +1681,27 @@
       {
         "id": "trace_many_children",
         "trigger": "children_count >= 4",
-        "stages": ["Pristine", "Worn", "Shabby"],
-        "text": ["Bunk beds bolted to the wall, too heavy to move. Under the top bunk, in marker: '{child} SNORES'."]
+        "stages": [
+          "Pristine",
+          "Worn",
+          "Shabby"
+        ],
+        "text": [
+          "Bunk beds bolted to the wall, too heavy to move. Under the top bunk, in marker: '{child} SNORES'."
+        ]
       },
       {
         "id": "trace_courier_clippings",
         "trigger": "named in a printed Newspaper item",
-        "stages": ["Pristine", "Worn", "Shabby", "Derelict"],
-        "text": ["A scrapbook of Courier clippings, every one with {name} in it, every one trimmed with pinking shears by someone proud."]
+        "stages": [
+          "Pristine",
+          "Worn",
+          "Shabby",
+          "Derelict"
+        ],
+        "text": [
+          "A scrapbook of Courier clippings, every one with {name} in it, every one trimmed with pinking shears by someone proud."
+        ]
       }
     ]
   }
