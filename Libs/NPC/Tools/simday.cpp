@@ -8,7 +8,9 @@
 #include "ItsHistoryNPC/Behaviour.h"
 #include "ItsHistoryNPC/Planner.h"
 #include "ItsHistoryNPC/Speech.h"
+#include "ItsHistoryNPC/Streets.h"
 
+#include <chrono>
 #include <cstdio>
 #include <fstream>
 #include <sstream>
@@ -61,6 +63,29 @@ int main(int argc, char** argv) {
   Town town = fromsim::town(w, tuning, cal, landmarks, w.today - visualDaySimDays, w.today + 1);
   int placed = applyLayout(town.places, layout);
   std::printf("Placed %d sim buildings from Data/Town lots, plus %zu landmarks\n", placed, landmarks.size());
+  // Walks timed on the real streets (Data/Town/roads.json), as the game does.
+  // No roads.json: walks stay straight x detour.
+  StreetGraph streets;
+  if (!loadStreets(read(dir + "roads.json"), streets, err)) {
+    std::fprintf(stderr, "can't read Data/Town/roads.json (%s): walks timed without streets\n", err.c_str());
+    streets = StreetGraph();
+  }
+  // Fill twice through one cache, as the game does day after day: the first fill
+  // routes every pair (cold), the second only looks them up (warm).
+  WalkCache walkCache;
+  const auto t0 = std::chrono::steady_clock::now();
+  const int walks = fillWalkDistances(town, streets, tuning, &walkCache);
+  const auto t1 = std::chrono::steady_clock::now();
+  const std::vector<WalkDistance> cold = town.walks;
+  fillWalkDistances(town, streets, tuning, &walkCache);
+  const auto t2 = std::chrono::steady_clock::now();
+  bool same = cold.size() == town.walks.size();
+  for (size_t k = 0; same && k < cold.size(); ++k)
+    same = cold[k].a == town.walks[k].a && cold[k].b == town.walks[k].b && cold[k].metres == town.walks[k].metres;
+  std::printf("Street walks: %d place pairs on %zu streets\n", walks, streets.edges.size());
+  if (!same) std::printf("  BUG: cached street walks differ from a fresh fill\n");
+  std::fprintf(stderr, "fillWalkDistances: cold %.2f ms, warm %.2f ms\n", // stderr: timings differ run to run
+               std::chrono::duration<double, std::milli>(t1 - t0).count(), std::chrono::duration<double, std::milli>(t2 - t1).count());
 
   TownDay day = planDay(town, tuning);
   std::string bad = validate(day);

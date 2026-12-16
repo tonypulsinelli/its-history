@@ -39,6 +39,10 @@ struct FIHNpcState
 	ihnpc::Tuning Tuning = ihnpc::Tuning::defaults();
 	ihnpc::TownLayout Layout;
 	ihnpc::StreetGraph Streets;    // Data/Town/roads.json, metres
+	// Street lengths between doors, kept day to day: a replan only routes pairs that
+	// are new or whose doors moved (keyed by place-id pair, with both doors' x, y, z).
+	// Cleared with the graph and tuning on load and reload.
+	ihnpc::WalkCache WalkCache;
 	ihnpc::Town Town;
 	ihnpc::TownDay Day;
 	TMap<int32, int32> PersonIndex;  // person id -> index in Town.people
@@ -193,6 +197,7 @@ void UIHNpcLife::LoadData()
 		S.Layout = ihnpc::TownLayout();
 	}
 	S.Streets = ihnpc::StreetGraph();
+	S.WalkCache.clear(); // routed on the old graph and tuning
 	S.StreetDetour.Reset();
 	const FString Roads = ReadData(TEXT("Town"), TEXT("roads.json"));
 	if (Roads.IsEmpty())
@@ -289,6 +294,9 @@ bool UIHNpcLife::EnsurePlan(const FIHDate& Date)
 			}
 		}
 	}
+	// Time walks by the real streets between those doors, so walkers keep a natural pace.
+	// Only new pairs and moved doors are routed (S.WalkCache); the rest are looked up.
+	ihnpc::fillWalkDistances(S.Town, S.Streets, S.Tuning, &S.WalkCache);
 	S.Day = ihnpc::planDay(S.Town, S.Tuning);
 	S.Speech.Reset(); // yesterday's words
 
@@ -344,9 +352,10 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 	Out.WalkSpeedMul = float(W.walkSpeedMul);
 	if (Out.bTravelling && !S.Streets.empty())
 	{
-		// The plan times walks as `detour` x the straight line; the real streets can be
-		// longer. Walk that much faster so people still arrive when the plan says (and
-		// never vanish at a door half way down the street).
+		// The plan times walks by the real streets (fillWalkDistances), else as `detour` x
+		// the straight line. Where the real route is longer than the plan's walk, walk that
+		// much faster so people still arrive when the plan says (and never vanish at a door
+		// half way down the street). With the street table filled this is ~1.
 		const uint64 Key = (uint64(uint32(W.from)) << 32) | uint64(uint32(W.place));
 		float* Ratio = S.StreetDetour.Find(Key);
 		if (!Ratio)
@@ -359,7 +368,7 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 				const ihnpc::Place& PA = S.Town.places[size_t(*A)];
 				const ihnpc::Place& PB = S.Town.places[size_t(*B)];
 				const ihnpc::Pt From{ PA.x, PA.y, PA.z }, To{ PB.x, PB.y, PB.z };
-				const double Planned = FMath::Sqrt(FMath::Square(PA.x - PB.x) + FMath::Square(PA.y - PB.y)) * S.Tuning.detour;
+				const double Planned = ihnpc::walkMetres(S.Town, S.Tuning, W.from, W.place);
 				const double Real = ihnpc::routeLength(ihnpc::walkRoute(S.Streets, S.Tuning, From, To));
 				if (Planned > 1.0) R = float(FMath::Clamp(Real / Planned, 1.0, FMath::Max(1.0, S.Tuning.streetSpeedCap)));
 			}

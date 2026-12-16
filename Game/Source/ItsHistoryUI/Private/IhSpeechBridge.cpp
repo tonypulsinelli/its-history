@@ -52,5 +52,6 @@ void UIhSpeechBridge::Gather(TArray<FIhSpeakingNow>& Out)
 		Now.PersonId = Id;
 		Now.Line = Speech.Line;
 		Now.ToPerson = Speech.ToPerson;
+		Now.Topic = Speech.Topic;
 	}
 }

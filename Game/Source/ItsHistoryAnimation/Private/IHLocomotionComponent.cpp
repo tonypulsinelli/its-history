@@ -91,6 +91,11 @@ UIHAnimRouterComponent* UIHLocomotionComponent::Router() const
 	return Owner ? Owner->FindComponentByClass<UIHAnimRouterComponent>() : nullptr;
 }
 
+void UIHLocomotionComponent::SetAgeMotionFull(const FIHAgeMotion& Motion)
+{
+	if (UIHAnimRouterComponent* R = Router()) R->SetAgeMotionFull(Motion);
+}
+
 void UIHLocomotionComponent::SetAgeMotion(float WalkSpeedScale, float Stoop, float ArmSwing)
 {
 	if (UIHAnimRouterComponent* R = Router()) R->SetAgeMotion(WalkSpeedScale, Stoop, ArmSwing);

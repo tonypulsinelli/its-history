@@ -602,6 +602,91 @@ static void omensAndSigns() {
   CHECK(signIntensity(s, 1.0) == 1.0);
 }
 
+// Every kind the sim's OmenDef can name has a case: 0 with nothing done, 1 when
+// the sim would call it met (Fate.cpp omenMet), and the list matches the sim's.
+static void everyOmenKindHasACase() {
+  OmenCounts none;
+  OmenCounts all;
+  all.friendsNow = 8;
+  all.hasEnemy = all.married = true;
+  all.children = 3;
+  all.ageYears = 80;
+  all.diaries = 25;
+  all.pastHeadstone = all.pastRecord = all.pastStory = all.homeAgain = true;
+  // The sim's default pool (Sim/Public/ItsHistory/Config.h RebirthChoiceConfig::omenPool).
+  const struct { const char* kind; int param; } pool[] = {
+      {"friends", 8}, {"enemy", 0}, {"married", 0}, {"child", 3}, {"age", 80},
+      {"diaries", 25}, {"past_headstone", 0}, {"past_record", 0}, {"past_story", 0}, {"home_again", 0},
+  };
+  CHECK(int(sizeof(pool) / sizeof(pool[0])) == kOmenKindCount);
+  for (const auto& o : pool) {
+    CHECK(isKnownOmenKind(o.kind));
+    CHECK(omenProgress(o.kind, o.param, none) == 0.0);
+    CHECK(omenProgress(o.kind, o.param, all) == 1.0);
+  }
+  for (const char* k : kOmenKinds) CHECK(omenProgress(k, 1, all) == 1.0);
+  CHECK(!isKnownOmenKind("flood"));
+  // Partial counts.
+  OmenCounts c;
+  c.children = 2;
+  NEAR(omenProgress("child", 3, c), 2.0 / 3.0, 1e-12);
+  c.diaries = 5;
+  NEAR(omenProgress("diaries", 25, c), 0.2, 1e-12);
+  // The sim's child omen needs at least one child, even with param 0.
+  CHECK(omenProgress("child", 0, none) == 0.0);
+  c.children = 1;
+  CHECK(omenProgress("child", 0, c) == 1.0);
+  // Yes/no kinds don't half-count.
+  OmenCounts one;
+  one.pastStory = true;
+  CHECK(omenProgress("past_story", 0, one) == 1.0 && omenProgress("past_record", 0, one) == 0.0);
+}
+
+static void signBandsAndReadings() {
+  const SignsConfig s = C().signs;
+  CHECK(signBand(s, 0.0) == SignBand::None);
+  CHECK(signBand(s, signIntensity(s, s.signsFrom)) == SignBand::Faint); // crossing signsFrom: None -> Faint
+  CHECK(signBand(s, s.strongFrom - 1e-9) == SignBand::Faint);
+  CHECK(signBand(s, s.strongFrom) == SignBand::Strong);
+  CHECK(signBand(s, 0.999) == SignBand::Strong);
+  CHECK(signBand(s, 1.0) == SignBand::Peak);
+  CHECK(std::strcmp(toString(SignBand::Strong), "strong") == 0);
+  // Bands only climb as progress climbs.
+  int last = 0;
+  for (int i = 0; i <= 100; ++i) {
+    const int b = int(signBand(s, signIntensity(s, i / 100.0)));
+    CHECK(b >= last);
+    last = b;
+  }
+  CHECK(last == int(SignBand::Peak));
+
+  OmenCounts c;
+  c.friendsNow = 7;
+  SignReading r = readSign(s, "friends", 8, c, false);
+  NEAR(r.progress, 7.0 / 8.0, 1e-12);
+  CHECK(r.intensity > 0.2 && r.intensity < 1.0 && r.band != SignBand::None && r.band != SignBand::Peak);
+  // The sim says met: progress 1 and Peak even after friends drift away.
+  c.friendsNow = 2;
+  r = readSign(s, "friends", 8, c, true);
+  CHECK(r.progress == 1.0 && r.intensity == 1.0 && r.band == SignBand::Peak);
+  // Counts at 1 before the sim's weekly check: Strong, not Peak.
+  c.friendsNow = 8;
+  r = readSign(s, "friends", 8, c, false);
+  CHECK(r.progress == 1.0 && r.band == SignBand::Strong);
+  // Far off: nothing.
+  CHECK(readSign(s, "age", 80, OmenCounts(), false).band == SignBand::None);
+  // An unknown kind never hints unless the sim says met.
+  CHECK(readSign(s, "flood", 1, c, false).band == SignBand::None);
+  CHECK(readSign(s, "flood", 1, c, true).band == SignBand::Peak);
+  // Validation.
+  GameplayConfig bad = C();
+  bad.signs.strongFrom = 1.0;
+  CHECK(!validate(bad).empty());
+  bad = C();
+  bad.signs.signsFrom = 0.0;
+  CHECK(!validate(bad).empty());
+}
+
 static void rollsAreStable() {
   // Pinned values: any change to Rng.h breaks replays of gameplay-only rolls.
   CHECK(mix64(0) == 0xE220A8397B1DCDAFull);
@@ -837,6 +922,8 @@ int main(int argc, char** argv) {
       {"loopDay", loopDay},
       {"lifeLength", lifeLength},
       {"omensAndSigns", omensAndSigns},
+      {"everyOmenKindHasACase", everyOmenKindHasACase},
+      {"signBandsAndReadings", signBandsAndReadings},
       {"rollsAreStable", rollsAreStable},
       {"beatCards", beatCards},
       {"factMilestones", factMilestones},

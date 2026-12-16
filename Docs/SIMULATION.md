@@ -257,7 +257,7 @@ choose". At the next death (if no causal loop applies), the afterlife waits up t
 one birth window for `rebirthChoice.choices` expecting mothers and offers the
 likeliest ones to `PlayerAgent::chooseBirth`. Unlocks are rare: with 4 omens per
 life, about one life in eight for a player who works at it (the runner's family
-policy), and about one in twenty-five otherwise.
+policy), and about one in twenty-five otherwise. Its heading is neutral ("Signs for the year:"): a town record never names a reincarnation. Reading it marks each `OmenState::readInAlmanac` (SIM-26).
 
 ### How a death came about
 
@@ -402,6 +402,8 @@ and the report says which condition):
 - `fact.Layoff of self within N days`: their workplace closed under them
   (the yearly job market lets everyone go in the tick it closes, so a
   "workplace not open" test would never see them still employed).
+- `fact.Birth of a living self.child within N days`: like the plain form, but only a child still alive (SIM-26)
+- `fact.MovedOut of self within N days`: they left a household holding a parent of theirs for one with no parent in it (own home, a partner's, a couple's new house) (SIM-26; `Person::leftHomeOn`, a witnessed MovedOut fact and the permanent flag `leftHome`; emigration doesn't count)
 - `!<any condition>`. A value that can't be read (no such person, no memory)
   never holds, negated or not.
 - Your last life: `soul.previous` is the incarnation before this one.
@@ -578,6 +580,8 @@ The game sets these from its season beats; the sim rolls every outcome.
 | `riskDeathChance(danger)` | The exact chance above, for the dare card. |
 | `setLifestyle(score)` | 0..1, 0.5 = ordinary. Illness risk × `lifestyleWorst` (1.8) at 0, ×1 at 0.5, × `lifestyleBest` (0.6) at 1. Persists. |
 | `keepToYourself(on)` / `keepsToSelf()` | SIM-22 lifestyle setting. While on, nobody outside the household starts an interaction with the character (either side of `weeklySocial`), everyone outside it loses `social.keepToSelfFadePerWeek` (0.01) familiarity toward them each week, and a social life event casts them (as "other", or their own events casting a non-household contact) only at `social.keepToSelfCastChance` (0.25). Their own social verbs still work. Persists for the life (save v9). No random draws while nobody uses it, so the hash is unchanged. With it, a hermit who has no stone earns Unmarked. |
+| `Simulation::spendForHousehold(h, amount)` | BLD-08: `spendOnBuilding` for any household (townsfolk build projects). Negative = refund. False and no change if the household is missing, dissolved or empty, the amount isn't finite, or it can't afford it. No random draws. |
+| `livesInPastHome(world, soul)` | SIM-26: free function in `Simulation.h`; true if the soul's current self lives in a home a past self lived in (same building generation). |
 | `setEducationEffort(mult)` | Multiplies school learning, clamped to `career.educationEffortMin..Max` (0.25..2). |
 | `setWorkPerformance(p)` | 0..1. Yearly, above `career.promoteAbove` (0.6) and after `yearsPerPromotion` (3) at a level, a `promoteChance` (0.5) roll promotes; below `fireBelow` (0.25) a `fireChance` (0.3) roll fires. NPCs' performance comes from conscientiousness, ambition and education. |
 | `careerLevel()` | 0 without a job, else 1..5. Wage × (1 + `wageStepPerLevel` × (level − 1)). A new workplace starts at 1. |

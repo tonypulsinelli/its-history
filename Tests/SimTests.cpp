@@ -1,4 +1,5 @@
 #include "ItsHistory/Simulation.h"
+#include "NarrativeText.h"
 #include "Policies.h"
 #include "NarrativeText.h"
 #include "Systems.h"
@@ -605,7 +606,15 @@ TEST_CASE(meeting_every_omen_lets_you_choose_the_next_birth) {
   CHECK(s.almanac != kNone);
   // The Almanac is a public record anyone can read; it names the omen.
   CHECK(w.record(s.almanac).text.find("Take vows") != std::string::npos);
+  // SIM-26: the town's record never names a reincarnation.
+  CHECK(w.record(s.almanac).text.find("Signs for the year:") != std::string::npos);
+  CHECK(w.record(s.almanac).text.find("came back") == std::string::npos);
+  CHECK(!s.omens[0].readInAlmanac);
+  const RecordId other = w.addRecord(RecordKind::Newspaper, kNone, kNone, kNone, "News", {});
+  CHECK(sim.player().readRecord(other));
+  CHECK(!s.omens[0].readInAlmanac); // only the Almanac itself counts
   CHECK(sim.player().readRecord(s.almanac));
+  CHECK(s.omens[0].readInAlmanac);
   sim.player().self().married = true;
   sim.step();
   CHECK(s.omens[0].met);
@@ -3697,4 +3706,166 @@ TEST_CASE(the_same_name_needs_a_legible_undefaced_stone) {
   CHECK(f.me().middleName.empty());
   CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("The Same Name"));
   for (const auto& fact : f.w().facts) CHECK(fact.text.find(" named ") == std::string::npos || fact.kind != FactKind::Birth);
+}
+
+TEST_CASE(narrative_hooks_newest_child_living_birth_and_leaving_home) {
+  Fixture f(9);
+  NarrativeSources src;
+  src.achievements = R"J({ "schema": "its-history/narrative/achievements@1", "achievements": [
+    { "name": "Baby Here", "grant": [ { "hook": "readRecord", "when": ["fact.Birth of a living self.child within 30 days"] } ] },
+    { "name": "Any Baby", "grant": [ { "hook": "readRecord", "when": ["fact.Birth of self.child within 30 days"] } ] },
+    { "name": "Moved Out", "grant": [ { "hook": "readRecord", "when": ["fact.MovedOut of self within 60 days"] } ] } ] })J";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.achievementRuleGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  World& w = f.w();
+  const PersonId me = f.me().id;
+  // Two "children": an older one and a newborn (test shortcut: borrow townsfolk).
+  std::vector<PersonId> kids;
+  for (PersonId id : w.living)
+    if (id != me && w.person(id).soul == kNone && kids.size() < 2) kids.push_back(id);
+  CHECK(kids.size() == 2);
+  if (kids.size() < 2) return;
+  w.person(kids[0]).birthDay = w.today - yearsToDays(5);
+  w.person(kids[1]).birthDay = w.today - 3;
+  f.me().children = kids;
+  sys::TextCtx c;
+  c.subject = me;
+  CHECK(sys::expandText(w, "{newest_child}", c) == w.person(kids[1]).firstName);
+  // The newborn dies: the newest living child is named, and the living-birth check fails.
+  w.person(kids[1]).deathDay = w.today;
+  CHECK(sys::expandText(w, "{newest_child}", c) == w.person(kids[0]).firstName);
+  const RecordId rec = w.addRecord(RecordKind::Newspaper, kNone, kNone, kNone, "News", {});
+  CHECK(f.sim.player().readRecord(rec));
+  const SoulId soul = f.sim.playerSoul();
+  CHECK(w.soul(soul).hasAchievement("Any Baby"));
+  CHECK(!w.soul(soul).hasAchievement("Baby Here"));
+  w.person(kids[1]).deathDay = kNone; // alive after all
+  CHECK(f.sim.player().readRecord(rec));
+  CHECK(w.soul(soul).hasAchievement("Baby Here"));
+  CHECK(!w.soul(soul).hasAchievement("Moved Out"));
+  f.me().leftHomeOn = w.today - 90; // too long ago
+  CHECK(f.sim.player().readRecord(rec));
+  CHECK(!w.soul(soul).hasAchievement("Moved Out"));
+  f.me().leftHomeOn = w.today - 10;
+  CHECK(f.sim.player().readRecord(rec));
+  CHECK(w.soul(soul).hasAchievement("Moved Out"));
+  w.person(kids[0]).deathDay = w.today;
+  w.person(kids[1]).deathDay = w.today;
+  CHECK(sys::expandText(w, "{newest_child}", c) == w.person(kids[1]).firstName); // none alive: the newest
+
+  // Leaving a parent's household for one's own sets leftHome; a parentless move doesn't.
+  PersonId child = kNone;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (p.household == kNone || p.soul != kNone) continue;
+    for (PersonId m : w.household(p.household).members)
+      if (m == p.mother || m == p.father) child = id;
+    if (child != kNone) break;
+  }
+  CHECK(child != kNone);
+  if (child == kNone) return;
+  CHECK(!w.person(child).hasFlag("leftHome"));
+  const size_t factsBefore = w.facts.size();
+  sys::newHouseholdFor(w, child, w.person(child).lastName);
+  CHECK(w.person(child).hasFlag("leftHome"));
+  CHECK(w.person(child).leftHomeOn == w.today);
+  CHECK(w.facts.size() == factsBefore + 1 && w.facts.back().kind == FactKind::MovedOut &&
+        w.facts.back().actors == std::vector<PersonId>{child});
+  sys::newHouseholdFor(w, child, w.person(child).lastName); // alone now: no second flag
+  int n = 0;
+  for (const auto& fl : w.person(child).flags) n += fl == "leftHome";
+  CHECK(n == 1);
+  CHECK(w.facts.size() == factsBefore + 1); // no parent in that household: no second fact
+
+  // A partner who leaves their parents to join the couple's new home has left home too.
+  PersonId bride = kNone;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (id == child || p.soul != kNone || p.household == kNone || p.hasFlag("leftHome")) continue;
+    for (PersonId m : w.household(p.household).members)
+      if (m == p.mother || m == p.father) bride = id;
+    if (bride != kNone) break;
+  }
+  CHECK(bride != kNone);
+  if (bride != kNone) {
+    sys::joinHousehold(w, bride, w.person(child).household);
+    CHECK(w.person(bride).hasFlag("leftHome") && w.person(bride).leftHomeOn == w.today);
+  }
+  // Moving in with a parent (a lodger going back to mum) is not leaving home.
+  PersonId mum = w.person(child).mother != kNone ? w.person(child).mother : w.person(child).father;
+  if (mum != kNone && w.person(mum).alive() && w.person(mum).household != kNone) {
+    const Day was = w.person(child).leftHomeOn;
+    w.person(child).leftHomeOn = kNone;
+    sys::joinHousehold(w, child, w.person(mum).household);
+    CHECK(w.person(child).leftHomeOn == kNone);
+    w.person(child).leftHomeOn = was;
+  }
+  // Emigrating sets nothing.
+  PersonId leaver = kNone;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (p.soul != kNone || p.household == kNone || p.hasFlag("leftHome")) continue;
+    for (PersonId m : w.household(p.household).members)
+      if (m == p.mother || m == p.father) leaver = id;
+    if (leaver != kNone) break;
+  }
+  if (leaver != kNone) {
+    sys::emigrate(w, leaver);
+    CHECK(!w.person(leaver).hasFlag("leftHome") && w.person(leaver).leftHomeOn == kNone);
+  }
+  // Both new fields survive a save.
+  f.me().leftHomeOn = w.today - 3;
+  if (!w.soul(soul).omens.empty()) w.soul(soul).omens[0].readInAlmanac = true;
+  const std::string snap = f.sim.save();
+  Simulation g(SimConfig{}, 1);
+  TestAgent agent2;
+  g.setAgent(&agent2);
+  CHECK(g.load(snap, err));
+  CHECK(g.player().self().leftHomeOn == w.today - 3);
+  if (!w.soul(soul).omens.empty()) CHECK(g.world().soul(soul).omens[0].readInAlmanac);
+  CHECK(!livesInPastHome(w, SoulId(-1)));
+
+  // livesInPastHome is public and safe on a bad soul id.
+  CHECK(!livesInPastHome(w, SoulId(w.souls.size())));
+  CHECK(livesInPastHome(w, soul) == sys::livesInPastHome(w, soul));
+}
+
+TEST_CASE(any_household_can_pay_for_building_work) {
+  Fixture f(9);
+  World& w = f.w();
+  HouseholdId hh = kNone;
+  for (const auto& h : w.households)
+    if (!h.dissolved && !h.members.empty() && h.wealth > 10.0) {
+      hh = h.id;
+      break;
+    }
+  CHECK(hh != kNone);
+  if (hh == kNone) return;
+  w.household(hh).wealth = 100.0; // round numbers, so the sums are exact
+  CHECK(f.sim.spendForHousehold(hh, 10.0));
+  CHECK(w.household(hh).wealth == 90.0);
+  CHECK(f.sim.spendForHousehold(hh, -4.0)); // a refund
+  CHECK(w.household(hh).wealth == 94.0);
+  const double now = w.household(hh).wealth;
+  CHECK(!f.sim.spendForHousehold(hh, now + 1.0)); // can't afford it
+  CHECK(!f.sim.spendForHousehold(hh, std::numeric_limits<double>::quiet_NaN()));
+  CHECK(!f.sim.spendForHousehold(hh, std::numeric_limits<double>::infinity()));
+  CHECK(!f.sim.spendForHousehold(HouseholdId(w.households.size()), 1.0)); // no such household
+  CHECK(!f.sim.spendForHousehold(kNone, 1.0));
+  CHECK(!f.sim.spendForHousehold(HouseholdId(-5), 1.0));
+  CHECK(w.household(hh).wealth == now);
+  w.household(hh).wealth = 1e308;
+  CHECK(!f.sim.spendForHousehold(hh, -1e308)); // an absurd refund
+  CHECK(w.household(hh).wealth == 1e308);
+  w.household(hh).wealth = now;
+  // The sim clears a household's members before dissolving it; test each guard alone.
+  const std::vector<PersonId> members = w.household(hh).members;
+  w.household(hh).members.clear(); // empty
+  CHECK(!f.sim.spendForHousehold(hh, 1.0));
+  w.household(hh).members = members;
+  w.household(hh).dissolved = true; // gone
+  CHECK(!f.sim.spendForHousehold(hh, 1.0));
+  CHECK(w.household(hh).wealth == now);
 }
