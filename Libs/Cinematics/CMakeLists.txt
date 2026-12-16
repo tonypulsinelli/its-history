@@ -12,7 +12,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(its_history_cinematics STATIC
   Private/TimeSkip.cpp
-  Private/Death.cpp)
+  Private/Death.cpp
+  Private/Birth.cpp)
 target_include_directories(its_history_cinematics PUBLIC Public)
 
 function(ihcine_flags target)
@@ -46,3 +47,10 @@ ihcine_flags(its_history_cinematics_death_tests)
 target_compile_definitions(its_history_cinematics_death_tests PRIVATE
   IHCINE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Cinematics")
 add_test(NAME cinematics_death_tests COMMAND its_history_cinematics_death_tests)
+# Birth and first look (CIN-03); --dump-tuning regenerates Data/Cinematics/birth.json.
+add_executable(its_history_cinematics_birth_tests Tests/BirthTests.cpp)
+target_link_libraries(its_history_cinematics_birth_tests PRIVATE its_history_cinematics)
+ihcine_flags(its_history_cinematics_birth_tests)
+target_compile_definitions(its_history_cinematics_birth_tests PRIVATE
+  IHCINE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Cinematics")
+add_test(NAME cinematics_birth_tests COMMAND its_history_cinematics_birth_tests)

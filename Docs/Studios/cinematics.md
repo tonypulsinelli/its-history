@@ -155,3 +155,46 @@ UE supplies: the sim's death kind and age, the body's place, the gameplay camera
 present (place + kin), the newborn's place (childbirth), the home door, night 0..1,
 `DyingSeconds`, the Reduce motion setting and the person id. UE restores time dilation and
 letterbox during the lift.
+
+## Birth and first look (CIN-03)
+
+`Libs/Cinematics/Public/ItsHistoryCinematics/Birth.h`: `planBirth` once when the
+Reborn phase starts, `sampleBirth` every frame, `cuesBetween` for cues. Tuning:
+`Data/Cinematics/birth.json` (regenerate with `its_history_cinematics_birth_tests --dump-tuning`;
+a test byte-compares it). Tests: `its_history_cinematics_birth_tests`.
+
+It starts exactly where the time-skip's descent landed (`SkipPlan::landAt`) and
+ends exactly on the gameplay follow camera's pose, so neither seam jumps.
+Nothing intimate: the birth is the family at home, never a delivery.
+
+| Beat | Nominal | What you see |
+|---|---|---|
+| **Approach** | 1.4 s | A push-in towards the door; letterbox in; the picture goes soft and bright (blur 0 → 1, exposure lift, vignette). Ends on a declared cut, hidden by the full blur, to the newborn's eyes |
+| **FirstLook** | 1.8 s | The newborn's view (held in arms, 105 cm) on the middle of the family; the eyes open (blur 1 → 0 over 80%, exposure falls back); a slight drift, its side from a hash of the person id |
+| **Faces** | 1.5 s each, up to 3 | Each framed face gets a pan in and a slow push. Order: the mother first, then people who knew a past self, then the rest, ties by family index. Past-life faces pulse Echo amber while framed (`echoHighlight[i]`, nobody else ever glows). Omitted with no family |
+| **Handoff** | 1.6 s | Pull back to the gameplay pose (given, or derived: 900 cm boom, 32° down, 45° FOV, looking at the newborn, on the side the descent came from ± 15° by hash); letterbox, vignette and Echo out |
+
+Nominal length 9.3 s with three faces. The plan fits `secondsAvailable` (the
+Reborn phase): roomy time stretches beats up to 1.3×; squeezed time scales them
+down, first dropping faces (from the back) while one would get under 0.9 s. At
+today's `RebornSeconds` (3 s) nobody gets a face of their own (FirstLook still
+shows the family): **ask Slice for 9.3 s** (nominal; 5.6 s is the least that still frames three, 4.7 s two, 3.8 s one).
+
+**Causal loop** (Your Own Father): beats at 0.7×, at most 2 faces, Echo accent
+0.9 and full-strength highlights; `birth.motif` Arg 1 (Audio's palindrome tail).
+**Echo accent** (`echo`): 0.5 for a past-life home, 0.35 for your own bloodline,
+the strongest applies; rises through FirstLook, falls through Handoff.
+**Reduce motion**: no camera moves, no blur or exposure, steady highlights; the
+cuts (into FirstLook, each face, mid-Handoff) happen under short dips to black (`fade`).
+
+Frame: `beat`, `beatAlpha`, `sequenceAlpha`, `camera` (with `focusCm`, `fstop` 2
+for the newborn's shallow focus), `blur`, `vignette`, `exposureLift` (EV),
+`letterbox`, `fade`, `echo`, `echoHighlight` (per family index), `face` (family
+index framed, -1 none). Cues: `birth.motif` (0 s; Audio quantises to the next
+bar), `birth.breath` (the eyes open), `birth.echo` (Arg -1 for the scene accent,
+else the past-life face's index), `birth.face` (Arg family index), `birth.handoff`.
+
+What Unreal supplies (`BirthInput`): `startPose` (the skip's `landAt`), `homeDoor`,
+`newbornPlace` (the door if unknown), `family` (place, role, `pastLife`),
+`pastLifeHome`, `yourBlood`, `loop`, `gameplayPose` (optional), `secondsAvailable`
+(Reborn length), `reduceMotion`, `personId`.
