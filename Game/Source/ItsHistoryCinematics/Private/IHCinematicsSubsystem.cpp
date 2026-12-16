@@ -12,6 +12,7 @@
 #include "GameFramework/WorldSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "InputCoreTypes.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -290,6 +291,7 @@ void UIHCinematicsSubsystem::BeginSkip()
 	bActive = true;
 	bPlanned = false;
 	PreRoll = 0.0;
+	bSkipPending = false;
 	PlanTime = 0.0;
 	StageApplied.Reset();
 	ViewsAfter.Reset();
@@ -395,8 +397,52 @@ void UIHCinematicsSubsystem::EndSkip(bool bBlendBack)
 
 void UIHCinematicsSubsystem::SkipAhead()
 {
-	if (!bActive || !bPlanned || !State) return;
+	if (!bActive || !State) return;
+	if (!bPlanned)
+	{
+		bSkipPending = true; // applied the moment the plan arrives
+		return;
+	}
 	PlanTime = FMath::Max(PlanTime, State->Plan.skipToTime);
+}
+
+bool UIHCinematicsSubsystem::SkipCurrent()
+{
+	if (!State) return false;
+	switch (SceneKind)
+	{
+	case EIHSceneKind::Milestone:
+		EndScene(false);
+		return true;
+	case EIHSceneKind::Birth:
+#if IHCIN_SLICE_REBORN_HOLD
+		if (Sim) Sim->SetRebornHold(0.f); // the sim's own Reborn length decides when play resumes
+#endif
+		EndScene(true);
+		return true;
+	case EIHSceneKind::Death:
+		// The sim's Dying phase keeps its length; the scene jumps to its still last frame
+		// (cues on the way still fire, so the music stops cleanly).
+		if (SceneTime < State->Death.duration)
+		{
+			TickScene(State->Death.duration - SceneTime);
+			return true;
+		}
+		return false;
+	default:
+		break;
+	}
+	if (bActive && bPreview)
+	{
+		EndSkip(true);
+		return true;
+	}
+	if (bActive)
+	{
+		SkipAhead();
+		return true;
+	}
+	return false;
 }
 
 // --- every frame -------------------------------------------------------------------
@@ -410,6 +456,15 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 	const float Dilation = WS ? FMath::Max(0.01f, WS->GetEffectiveTimeDilation()) : 1.f;
 	const double RealDelta = double(DeltaTime) / double(Dilation);
 	if (Sim && Sim->GetPhase() == EIHPhase::Dying) OnDyingFrame.Broadcast(Sim->GetPhaseAlpha());
+	if (SceneKind != EIHSceneKind::None || bActive)
+	{
+		// The skip key works in the packaged game without any UI: Enter or gamepad B.
+		APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+		if (PC && (PC->WasInputKeyJustPressed(EKeys::Enter) || PC->WasInputKeyJustPressed(EKeys::Gamepad_FaceButton_Right)))
+		{
+			SkipCurrent();
+		}
+	}
 	if (SceneKind != EIHSceneKind::None) TickScene(RealDelta);
 	if (!bActive) return;
 	CarryTime += RealDelta;
@@ -442,6 +497,11 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 		return;
 	}
 
+	if (bSkipPending)
+	{
+		bSkipPending = false;
+		PlanTime = FMath::Max(PlanTime, State->Plan.skipToTime);
+	}
 	const ihcine::SkipPlan& Plan = State->Plan;
 	const double Prev = PlanTime;
 	PlanTime = FMath::Min(PlanTime + double(DeltaTime), Plan.duration);

@@ -43,7 +43,7 @@ public class ItsHistoryCinematics : ModuleRules
 		WriteMissingLibWrappers(LibDir);
 
 		PublicDependencyModuleNames.AddRange(new string[] {
-			"Core", "CoreUObject", "Engine", "CinematicCamera", "ItsHistorySim", "ItsHistoryGameplay"
+			"Core", "CoreUObject", "Engine", "InputCore", "CinematicCamera", "ItsHistorySim", "ItsHistoryGameplay"
 		});
 
 		string SimHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistorySim", "Public", "IHSimSubsystem.h");

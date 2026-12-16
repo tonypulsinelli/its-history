@@ -81,6 +81,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Cinematics") bool PlayMilestone(FName MilestoneId);
 	// The player pressed skip: jump to the descent (or the epilogue). Cards and bells in between are dropped.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Cinematics") void SkipAhead();
+	// The player's skip (Enter / gamepad B, or a UI button): a milestone or first look ends now
+	// (control back to the player), a death jumps to its still last frame, the time-skip jumps
+	// to the descent. Returns false when nothing was playing.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Cinematics") bool SkipCurrent();
 	// UI's Reduce motion setting: no orbit, fades instead of camera moves. Read at the next skip.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Cinematics") void SetReduceMotion(bool bOn) { bReduceMotion = bOn; }
 	// Which gap headlines may get a card (UI's content filters). Unset = all. Read
@@ -140,6 +144,7 @@ private:
 	bool bActive = false;
 	bool bPlanned = false;
 	bool bReduceMotion = false;
+	bool bSkipPending = false; // skip pressed while the gap was still resolving
 	bool bPreview = false;
 	double PreRoll = 0.0;   // seconds of lift played while the sim resolved
 	double PlanTime = 0.0;
