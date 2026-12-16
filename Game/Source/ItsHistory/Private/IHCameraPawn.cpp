@@ -16,7 +16,11 @@ AIHCameraPawn::AIHCameraPawn()
 
 	Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
 	Arm->SetupAttachment(Root);
-	Arm->bDoCollisionTest = false;
+	// Pull in when a roof, wall or hill sits between the focus and the lens (Town's terrain and
+	// packed lots put houses right behind the player).
+	Arm->bDoCollisionTest = true;
+	Arm->ProbeChannel = ECC_Camera;
+	Arm->ProbeSize = 16.f;
 	Arm->bEnableCameraLag = false;
 	Arm->bInheritPitch = false;
 	Arm->bInheritYaw = false;

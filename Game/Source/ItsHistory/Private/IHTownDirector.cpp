@@ -188,6 +188,16 @@ void AIHTownDirector::BuildGround()
 	const FLinearColor Asphalt = Hex(0x4B4A4F);
 	const FLinearColor Kerb = Hex(0xD8D1C2);
 	const FLinearColor Paint = Hex(0xF2E8C8);
+
+	// The Town studio's street graph (Data/Town/roads.json) replaces the slice's rows.
+	const UGameInstance* GI = GetGameInstance();
+	const UIHTownLayout* Layout = GI ? GI->GetSubsystem<UIHTownLayout>() : nullptr;
+	if (Layout && Layout->GetRoadEdges().Num() > 0)
+	{
+		BuildLayoutRoads(*Layout, Add, Asphalt, Kerb, Paint);
+		return;
+	}
+
 	for (int32 Row = 0; Row < MaxRows; ++Row)
 	{
 		const float Y = RoadY(Row);
@@ -248,6 +258,127 @@ void AIHTownDirector::BuildGround()
 		Add(*FString::Printf(TEXT("Cross%d"), int32(X)), CubeMesh, FVector(X, RowSpacing * (MaxRows - 1) * 0.5f, 1.5f),
 			FVector(RoadHalf * 2.f / 100.f, (RowSpacing * (MaxRows - 1) + RoadHalf * 2.f) / 100.f, 0.02f), Asphalt, false);
 	}
+}
+
+template <typename FAddFn>
+void AIHTownDirector::BuildLayoutRoads(const UIHTownLayout& Layout, FAddFn& Add, const FLinearColor& Asphalt, const FLinearColor& Kerb, const FLinearColor& Paint)
+{
+	UInstancedStaticMeshComponent* Dashes = NewObject<UInstancedStaticMeshComponent>(this, TEXT("LayoutDashes"));
+	Dashes->SetupAttachment(Root);
+	Dashes->SetStaticMesh(CubeMesh);
+	Dashes->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Dashes->SetCastShadow(false);
+	Dashes->RegisterComponent();
+	if (BaseMaterial) Dashes->CreateAndSetMaterialInstanceDynamicFromMaterial(0, BaseMaterial)->SetVectorParameterValue(ColorParam, Paint);
+
+	int32 Segments = 0;
+	for (const FIHRoadEdge& E : Layout.GetRoadEdges())
+	{
+		const float Width = E.Width > 0.f ? E.Width : RoadHalf * 2.f;
+		const float Walk = E.Sidewalk > 0.f ? E.Sidewalk : Sidewalk;
+		float Along = 0.f; // distance along the edge, so lamps keep their spacing across bends
+		for (int32 i = 0; i + 1 < E.Shape.Num(); ++i)
+		{
+			const FVector A = E.Shape[i];
+			const FVector B = E.Shape[i + 1];
+			const FVector D = B - A;
+			const float Len = D.Size2D();
+			if (Len < 1.f) continue;
+			const FRotator Rot(FMath::RadiansToDegrees(FMath::Atan2(D.Z, Len)), FMath::RadiansToDegrees(FMath::Atan2(D.Y, D.X)), 0.f);
+			const FVector Dir2(D.X / Len, D.Y / Len, 0.f);
+			const FVector Side(-Dir2.Y, Dir2.X, 0.f);
+			const FVector Mid = (A + B) * 0.5f;
+			const FString Tag = FString::Printf(TEXT("%d_%d"), E.Id, i);
+			auto Strip = [&](const TCHAR* Kind, const FVector& Loc, float W, float ZUp, float Thick, const FLinearColor& C)
+			{
+				UStaticMeshComponent* M = Add(*FString::Printf(TEXT("%s%s"), Kind, *Tag), CubeMesh, Loc + FVector(0, 0, ZUp), FVector((Len + W * 0.25f) / 100.f, W / 100.f, Thick), C, false);
+				M->SetRelativeRotation(Rot);
+				return M;
+			};
+			if (E.bPedestrianOnly)
+			{
+				Strip(TEXT("Path"), Mid, Width, 2.f, 0.04f, Kerb);
+			}
+			else
+			{
+				Strip(TEXT("Road"), Mid, Width, 1.f, 0.02f, Asphalt);
+				Strip(TEXT("WalkL"), Mid + Side * (Width + Walk) * 0.5f, Walk, 3.f, 0.06f, Kerb);
+				Strip(TEXT("WalkR"), Mid - Side * (Width + Walk) * 0.5f, Walk, 3.f, 0.06f, Kerb);
+				for (float t = 300.f; t < Len; t += 600.f)
+				{
+					const FVector P = A + D * (t / Len);
+					Dashes->AddInstance(FTransform(Rot, P + FVector(0, 0, 4.f), FVector(2.6f, 0.14f, 0.02f)));
+				}
+			}
+			// Lamps and street trees, alternating along both pavements.
+			const float Edge = Width * 0.5f + 40.f;
+			for (float t = FMath::Fmod(1700.f - FMath::Fmod(Along, 1700.f), 1700.f); t < Len; t += 1700.f)
+			{
+				const int32 k = FMath::RoundToInt((Along + t) / 1700.f);
+				const FVector P = A + D * (t / Len);
+				for (int32 S = 0; S < 2; ++S)
+				{
+					const FVector At = P + Side * (S == 0 ? Edge : -Edge);
+					const FString N = FString::Printf(TEXT("%s_%d_%d"), *Tag, k, S);
+					if ((k + S) % 2 == 0)
+					{
+						Add(*(TEXT("Pole") + N), CylinderMesh, At + FVector(0, 0, 220.f), FVector(0.12f, 0.12f, 4.4f), Hex(0x2D3436), false);
+						UStaticMeshComponent* Globe = Add(*(TEXT("Globe") + N), SphereMesh, At + FVector(0, 0, 450.f), FVector(0.4f), Hex(0xFFF1C9), false);
+						Globe->SetCastShadow(false);
+						LampGlobes.Add(Globe);
+						// Real lights only near Wren Street: hundreds of movable lights across the valley cost too much.
+						if (FVector2D(At).Size() <= NeighbourhoodRadius * 1.5f)
+						{
+							UPointLightComponent* L = NewObject<UPointLightComponent>(this, *(TEXT("Lamp") + N));
+							L->SetupAttachment(Root);
+							L->SetRelativeLocation(At + FVector(0, 0, 430.f));
+							L->SetMobility(EComponentMobility::Movable);
+							L->SetIntensityUnits(ELightUnits::Candelas);
+							L->SetIntensity(0.f);
+							L->SetAttenuationRadius(1400.f);
+							L->SetLightColor(FLinearColor(1.f, 0.78f, 0.5f));
+							L->SetCastShadows(false);
+							L->RegisterComponent();
+							Lamps.Add(L);
+						}
+					}
+					else if (!E.bPedestrianOnly)
+					{
+						Add(*(TEXT("TreeT") + N), CylinderMesh, At + FVector(0, 0, 110.f), FVector(0.22f, 0.22f, 2.2f), Hex(0x6A4B35), false);
+						Add(*(TEXT("TreeC") + N), SphereMesh, At + FVector(0, 0, 320.f), FVector(2.4f, 2.4f, 2.6f), Hex(0x6E9A4F), false);
+					}
+				}
+			}
+			Along += Len;
+			++Segments;
+		}
+	}
+	UE_LOG(LogItsHistory, Display, TEXT("IH_ROADS %d edges, %d segments, %d lamps lit"), Layout.GetRoadEdges().Num(), Segments, Lamps.Num());
+}
+
+bool AIHTownDirector::GetOverviewView(FVector& OutFocus, float& OutPitch, float& OutDistance) const
+{
+	// Town's levels.json gives each district a camera; frame Wren Street's district.
+	const UGameInstance* GI = GetGameInstance();
+	const UIHTownLayout* Layout = GI ? GI->GetSubsystem<UIHTownLayout>() : nullptr;
+	if (Layout)
+	{
+		FName Home;
+		for (const FIHTownLot& L : Layout->GetLots()) { if (L.bWrenStreet) { Home = L.District; break; } }
+		for (const FIHTownDistrict& D : Layout->GetDistricts())
+		{
+			if (D.Id != Home || D.CameraHeight <= 0.f || D.CameraPitch >= -5.f) continue;
+			OutFocus = D.CameraAnchor;
+			OutPitch = D.CameraPitch;
+			// Town's heights assume a wide lens; ours is 40 degrees, so pull back to show the same ground.
+			OutDistance = OverviewLensScale * D.CameraHeight / FMath::Sin(FMath::DegreesToRadians(-D.CameraPitch));
+			return true;
+		}
+	}
+	OutFocus = TownCentre;
+	OutPitch = -36.f;
+	OutDistance = TownExtent * 1.15f;
+	return false;
 }
 
 FTransform AIHTownDirector::LotTransform(int32 BuildingId, const FString& Address, EIHBuildingKind Kind, const FVector2D& Footprint)
