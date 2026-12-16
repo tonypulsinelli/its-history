@@ -516,6 +516,19 @@ the player isn't alive, has no household, the amount isn't finite, or the
 household can't afford it, or a refund would overflow. NPC building and echo
 facts are still on the Build module's side.
 
+### Lots (BLD-06)
+
+A household can own a lot without living there (`Building::owner`).
+`PlayerApi::buyLot(building, price)` buys an empty house lot that nobody lives on
+or owns: it pays `price` (build mode passes `ihb::lotPrice`; a missing or bad
+price means `economy.defaultLotPrice`) to the town and records a deed.
+`Simulation::lotOwner(building)` is the buyer, else the household living there.
+The town never houses anyone on an owned lot or rebuilds it. `PlayerApi::moveHome`
+moves the player's household into a house it owns and nobody lives in (build mode
+checks the plan is habitable first); a lot that was empty or in ruins counts as
+standing again (condition reset to 100, same generation, so build mode keeps its
+plan). Lots return to the town when their household dies out.
+
 ## Save files
 
 

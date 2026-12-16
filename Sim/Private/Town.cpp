@@ -31,6 +31,8 @@ void leaveHousehold(World& w, PersonId pid) {
     }
     w.treasury += h.wealth * 0.5; // unclaimed estates go to the town
     h.wealth = 0;
+    for (auto& b : w.buildings) // lots it owned go back to the town
+      if (b.owner == h.id) b.owner = kNone;
     // A house a will left to the first child born in it stays in the family.
     if (home != kNone && w.rebirth.active && w.rebirth.heirHouse == home) keepHeirHouseInFamily(w, w.rebirth.previous, home);
   }
@@ -62,7 +64,7 @@ HouseholdId newHouseholdFor(World& w, PersonId pid, const std::string& familyNam
 BuildingId findFreeHouse(World& w) {
   BuildingId best = kNone;
   for (const auto& b : w.buildings) {
-    if (b.kind != BuildingKind::House || b.occupant != kNone || !habitable(w, b)) continue;
+    if (b.kind != BuildingKind::House || b.occupant != kNone || b.owner != kNone || !habitable(w, b)) continue;
     if (best == kNone || b.condition > w.building(best).condition) best = b.id;
   }
   return best;
@@ -408,7 +410,7 @@ static void jobMarket(World& w) {
 static BuildingId buildOrRebuildHouse(World& w) {
   const auto& ec = w.cfg.economy;
   for (auto& b : w.buildings) {
-    if (b.kind != BuildingKind::House || b.occupant != kNone || habitable(w, b)) continue;
+    if (b.kind != BuildingKind::House || b.occupant != kNone || b.owner != kNone || habitable(w, b)) continue;
     if (w.treasury < ec.rebuildHouseCost) return kNone;
     w.treasury -= ec.rebuildHouseCost;
     if (stageOf(w, b) == BuildingStage::EmptyLot) {

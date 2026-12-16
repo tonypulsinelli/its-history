@@ -574,6 +574,51 @@ bool PlayerApi::spendOnBuilding(double amount) {
   return true;
 }
 
+bool PlayerApi::buyLot(BuildingId building, double price) {
+  World& w = world();
+  if (!alive() || self().household == kNone) return false;
+  if (building < 0 || building >= BuildingId(w.buildings.size())) return false;
+  if (!std::isfinite(price) || price < 0.0) price = w.cfg.economy.defaultLotPrice;
+  Building& b = w.buildings[size_t(building)];
+  if (b.kind != BuildingKind::House || b.occupant != kNone || b.owner != kNone) return false;
+  if (sys::stageOf(w, b) != BuildingStage::EmptyLot) return false;
+  const HouseholdId hh = self().household;
+  if (w.households[size_t(hh)].wealth < price) return false;
+  w.households[size_t(hh)].wealth -= price;
+  w.treasury += price;
+  b.owner = hh;
+  const PersonId me = self().id;
+  const FactId f = w.addFact(FactKind::Building, 0.3, w.nameOf(me) + " bought the empty lot at " + b.name, {me},
+                             w.playerSoul);
+  w.witness(f);
+  w.addRecord(RecordKind::Deed, me, kNone, w.townHall,
+              "Deed: the lot at " + b.name + " to " + w.nameOf(me) + ", " + w.yearLabel() + ".", {f});
+  return true;
+}
+
+bool PlayerApi::moveHome(BuildingId building) {
+  World& w = world();
+  if (!alive() || self().household == kNone) return false;
+  if (building < 0 || building >= BuildingId(w.buildings.size())) return false;
+  const HouseholdId hh = self().household;
+  Building& b = w.buildings[size_t(building)];
+  if (b.kind != BuildingKind::House || b.owner != hh || b.occupant != kNone) return false;
+  const BuildingStage st = sys::stageOf(w, b);
+  if (st == BuildingStage::EmptyLot || st == BuildingStage::Ruin) { // the player built it back
+    b.condition = 100.0;
+    b.builtOn = w.today;
+  }
+  sys::moveHousehold(w, hh, building);
+  return true;
+}
+
+HouseholdId Simulation::lotOwner(BuildingId building) const {
+  const World& w = *world_;
+  if (building < 0 || building >= BuildingId(w.buildings.size())) return kNone;
+  const Building& b = w.buildings[size_t(building)];
+  return b.owner != kNone ? b.owner : b.occupant;
+}
+
 std::string Simulation::buildingPlanText(BuildingId building) const {
   const World& w = *world_;
   if (building < 0 || building >= BuildingId(w.buildings.size())) return std::string();

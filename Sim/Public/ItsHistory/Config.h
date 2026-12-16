@@ -198,6 +198,7 @@ struct EconomyConfig {
   double publicRepairCostPerPoint = 2.0;
   double newHouseCost = 900.0;
   double rebuildHouseCost = 450.0;
+  double defaultLotPrice = 800.0; // PlayerApi::buyLot when build mode gives no price
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
   double startingWealthPerHousehold = 120.0;
   double startingTreasury = 800.0;
