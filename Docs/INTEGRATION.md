@@ -201,8 +201,15 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
   `ITSHISTORYSIM_API`.
 
 ### Narrative
-- Text in the slice comes from the sim's fact and record text. Narrative
-  data in `Data/Narrative/*.json` is read by the sim (Sim studio wires it).
+- Text in the slice comes from the sim's fact and record text. Each new run,
+  `UIHSimSubsystem` reads `legacy_templates.json`, `gossip.json`,
+  `life_events.json`, `achievements.json` and `town.json` (staged copy under
+  `Content/ItsHistory/Core/Data/Narrative/` first, then the repo's
+  `Data/Narrative/`) and calls `Simulation::loadNarrative` before
+  `generateTown`, as the runner's `--narrative` does. The log says
+  `IH_NARRATIVE loaded <dir>: N life events ...`; a malformed file is logged as
+  an Error and the run falls back to plain built-in text. The hash check
+  (`RunHashCheck`) stays narrative-free so it still matches the baseline.
 - UI-only copy comes from `Data/Narrative/ui_strings.json` through
   **`FIHStrings`** (`FIHStrings::Get().Text(Id, Fallback, {{"name", ...}}, Pick)`),
   loaded from `Content/ItsHistory/Core/Data/Narrative/` (packaged) or the repo's

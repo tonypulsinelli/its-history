@@ -182,6 +182,33 @@ namespace
 			if (Inc == P && Inc != S.current) return true;
 		return false;
 	}
+
+	// The Narrative studio's data (Data/Narrative/*.json) for Simulation::loadNarrative:
+	// the staged copy under Content first, then the repo's own folder (same order as
+	// IHStrings and Gameplay's beats.json). Returns the folder used, or empty if none.
+	FString ReadNarrativeSources(ih::NarrativeSources& Out)
+	{
+		const FString Dirs[] = {
+			FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/Narrative"),
+			FPaths::ProjectDir() / TEXT("../Data/Narrative"),
+		};
+		for (const FString& Dir : Dirs)
+		{
+			if (!FPaths::FileExists(Dir / TEXT("legacy_templates.json"))) continue;
+			auto Slurp = [&Dir](const TCHAR* Name, std::string& Into)
+			{
+				FString Text;
+				if (FFileHelper::LoadFileToString(Text, *(Dir / Name))) Into = ToS(Text);
+			};
+			Slurp(TEXT("legacy_templates.json"), Out.legacyTemplates);
+			Slurp(TEXT("gossip.json"), Out.gossip);
+			Slurp(TEXT("life_events.json"), Out.lifeEvents);
+			Slurp(TEXT("achievements.json"), Out.achievements);
+			Slurp(TEXT("town.json"), Out.town);
+			return FPaths::ConvertRelativePathToFull(Dir);
+		}
+		return FString();
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -333,6 +360,27 @@ void UIHSimSubsystem::StartNewRun(int32 Seed)
 		FScopeLock Lock(&PendingLock);
 		PendingAchievements.Add(ToF(Name));
 	};
+
+	{
+		// Before the town is founded, like the runner: life events, gossip, legacy
+		// text and achievement rules all come from these files.
+		ih::NarrativeSources Sources;
+		const FString Dir = ReadNarrativeSources(Sources);
+		std::string Error;
+		if (Dir.IsEmpty())
+		{
+			UE_LOG(LogItsHistory, Warning, TEXT("IH_NARRATIVE none found (Content/ItsHistory/Core/Data/Narrative or ../Data/Narrative): plain built-in text, no life events"));
+		}
+		else if (!Sim->loadNarrative(Sources, Error))
+		{
+			UE_LOG(LogItsHistory, Error, TEXT("IH_NARRATIVE rejected %s: %s (plain built-in text)"), *Dir, *ToF(Error));
+		}
+		else
+		{
+			UE_LOG(LogItsHistory, Display, TEXT("IH_NARRATIVE loaded %s: %d life events (%d waiting on the sim), %d achievement rules"),
+				*Dir, Sim->lifeEventCount(), int32(Sim->lifeEventGaps().size()), Sim->achievementRuleCount());
+		}
+	}
 
 	Sim->generateTown();
 	const int32 TownPop = W.population();
