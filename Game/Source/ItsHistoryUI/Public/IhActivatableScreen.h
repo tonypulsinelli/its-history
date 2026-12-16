@@ -73,6 +73,8 @@ public:
 	UIhActivatableScreen(const FObjectInitializer& ObjectInitializer);
 
 	virtual TOptional<FUIInputConfig> GetDesiredInputConfig() const override;
+	// Esc / gamepad B on a focused screen when CommonUI's back binding isn't in use.
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	UFUNCTION(BlueprintPure, Category = "It's History|UI")
 	UIhUISubsystem* GetUISubsystem() const;

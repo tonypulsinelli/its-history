@@ -27,6 +27,7 @@ enum class EIhButtonLook : uint8
 	Tab,     // Notebook paper tab
 	Card,    // a choice card (life length, birth)
 	Chip,    // key cap + label (HUD legend: "N  Notebook")
+	Entry,   // a catalog card's background (build and buy); its content is laid over it
 };
 
 // No brushes: UIhButton draws its own background so the palette applies.
@@ -70,6 +71,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "It's History|Button")
 	void SetDimmed(bool bInDimmed);
 
+	// Drawn greyed but still hoverable and clickable (a catalog entry that is
+	// unavailable: hovering shows why).
+	UFUNCTION(BlueprintCallable, Category = "It's History|Button")
+	void SetGreyed(bool bInGreyed);
+
 	// Echo amber accent (a birth tied to a past life).
 	UFUNCTION(BlueprintCallable, Category = "It's History|Button")
 	void SetEchoAccent(bool bInEcho);
@@ -103,6 +109,7 @@ private:
 	bool bActive = false;
 	bool bHoveredNow = false;
 	bool bDimmed = false;
+	bool bGreyed = false;
 	bool bEcho = false;
 	float FixedWidth = 0.f;
 };

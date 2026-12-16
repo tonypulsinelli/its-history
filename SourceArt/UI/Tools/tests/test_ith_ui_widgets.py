@@ -53,20 +53,35 @@ class ScriptTests(unittest.TestCase):
     def test_widget_paths_match_ui_settings(self):
         settings = read(UI_SRC, "Private", "IhUISettings.cpp")
         expected = set(re.findall(r'WidgetClassPath\(TEXT\("(\w+)"\), TEXT\("(\w+)"\)\)', settings))
-        self.assertEqual(len(expected), 12)
+        self.assertEqual(len(expected), 13)
         planned = {(folder, name) for folder, name, _ in self.mod.WIDGETS}
         self.assertEqual(planned, expected)
         for folder, name, _ in self.mod.WIDGETS:
             self.assertEqual(self.mod.widget_object_path(folder, name), f"/Game/ItsHistory/UI/{folder}/{name}.{name}_C")
 
     def test_parent_classes_exist_and_are_not_abstract(self):
-        headers = read(UI_SRC, "Public", "IhScreens.h") + read(UI_SRC, "Public", "IhPrimaryLayout.h")
+        headers = (read(UI_SRC, "Public", "IhScreens.h") + read(UI_SRC, "Public", "IhPrimaryLayout.h")
+                   + read(UI_SRC, "Public", "IhBuildBuyScreen.h"))
         for _, _, parent in self.mod.WIDGETS:
             self.assertTrue(parent.startswith("/Script/ItsHistoryUI."), parent)
             cls = "U" + parent.split(".")[-1]
             m = re.search(r"UCLASS\(((?:[^()]|\([^)]*\))*)\)\s*class ITSHISTORYUI_API " + cls + r"\b", headers)
             self.assertIsNotNone(m, cls)
             self.assertNotIn("Abstract", m.group(1), cls)
+
+    def test_build_buy_screen_is_wired(self):
+        # WBP_BuildBuy (COL-15): a settings path, a native fallback class, a console
+        # name, and the GameMenu layer like the other in-world panels.
+        self.assertIn(("Screens", "WBP_BuildBuy", "/Script/ItsHistoryUI.IhBuildBuyScreen"), self.mod.WIDGETS)
+        subsystem = read(UI_SRC, "Private", "IhUISubsystem.cpp")
+        self.assertIn("case EIhScreen::BuildBuy: return UIhBuildBuyScreen::StaticClass();", subsystem)
+        self.assertIn("case EIhScreen::BuildBuy: Soft = &S->BuildBuyScreenClass; break;", subsystem)
+        self.assertIn('{TEXT("buildbuy"), EIhScreen::BuildBuy}', subsystem)
+        self.assertRegex(subsystem, r"case EIhScreen::BuildBuy: Layer = EIhUILayer::GameMenu;")
+        console = read(UI_SRC, "Private", "IhUIConsole.cpp")
+        self.assertIn("buildbuy", console)
+        self.assertIn("static_cast<uint8>(EIhScreen::BuildBuy)", console)
+        self.assertNotIn("<= static_cast<uint8>(EIhScreen::NewRun)", console)
 
     def test_theme_path_matches_settings(self):
         settings = read(UI_SRC, "Private", "IhUISettings.cpp")

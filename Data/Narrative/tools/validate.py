@@ -37,6 +37,8 @@ RECORD_KINDS = {
     "BirthRecord", "DeathRecord", "MarriageRecord", "Deed", "Newspaper",
     "Diary", "Letter", "DeadLetter", "Headstone", "Almanac",
 }
+# Kinds Narrative has asked Sim for: only allowed on a needs_sim legacy template.
+REQUESTED_RECORD_KINDS = {"Will"}  # SIM-07 wills
 
 EFFECT_KEYS = {
     "affinity", "familiarity", "romance", "uncanny", "wealth", "education",
@@ -48,6 +50,7 @@ EFFECT_KEYS = {
 # Keys whose string values a player can see. Length, year and rating checks
 # apply to these; rating also applies to every other string value.
 PLAYER_KEYS = {
+    "readingReaction", "noWill", "clerkFiling",
     "result", "subtitle", "labelOverride",
     "text", "label", "actor", "reply", "failReply", "resultText", "dream",
     "clear", "onEarned", "unlockText", "hiddenDescription", "lines",
@@ -77,7 +80,7 @@ ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 errors = []
 SLOT_RE = re.compile(r"\[\[([a-z_]+)\]\]")
 SLOTS = {"body", "epitaph", "scratching", "opening", "closing", "signoff",
-         "salutation", "job", "headline", "children", "cause"}
+         "salutation", "job", "headline", "children", "cause", "clauses"}
 PUBLIC_KEYS = {"description", "envelope", "playerReactions", "name", "title"}
 
 
@@ -91,7 +94,9 @@ def walk(file, node, path="", key=None):
             err(file, path, f"id '{node['id']}' is not lowercase snake_case")
         if "factKind" in node and node["factKind"] not in FACT_KINDS:
             err(file, path, f"unknown factKind '{node['factKind']}'")
-        if "recordKind" in node and isinstance(node["recordKind"], str) and node["recordKind"] not in RECORD_KINDS:
+        requested_ok = (file == "legacy_templates" and node.get("simStatus") == "needs_sim"
+                        and node.get("recordKind") in REQUESTED_RECORD_KINDS)
+        if "recordKind" in node and isinstance(node["recordKind"], str) and node["recordKind"] not in RECORD_KINDS and not requested_ok:
             err(file, path, f"unknown recordKind '{node['recordKind']}'")
         for k in ("effects", "success", "fail", "effectsOnFire"):
             eff = node.get(k)

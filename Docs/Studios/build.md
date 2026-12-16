@@ -56,3 +56,46 @@ swallow the old name; `Edit.h` hides it wherever that macro is defined, so
 - Teens (13-17): any interior work anywhere in the home (catalog pieces marked `teen`), no additions.
 - Heritage listing: a rare civic event can list a building (`GapInput::listed`); later owners then
   remove only `listed_keep_pct` (25%) as often.
+
+## Unreal module (BLD-03): `Game/Source/ItsHistoryBuild/`
+
+Built with Slice. Registering it in `Game/ItsHistory.uproject` and both targets is
+Slice's change: `SourceArt/Build/Slice/register-build-module.patch` has it ready
+(`git apply` it). For packaged builds, Slice copies `Data/Build/*.csv` (and Town's
+`Data/Town/lots.json`) into `Content/ItsHistory/Core/Data/`; the editor reads the
+repo's `Data/` directly.
+
+| Type | What |
+|---|---|
+| `UIHBuildSubsystem` (GameInstance subsystem) | One `ihb::Plan` per sim building, seeded with `startingPlan()` from Town's parcel (`lots.json`, by address) or the building actor's footprint. `BeginBuildMode(BuildingId)` / `EndBuildMode()`, `GetCatalog()` (with `availability()`), `CheckAction()` / `DoAction()` (`checkAction` + `apply`; a piece that needs a permit files one first, granted after `permit_days` sim days), `GetPieces()`, `GetLotCells()`, `GetEchoes()` (past-life work), `GetSpendableWealth()`, `GetPlanText()` / `SetPlanText()`. Events `OnPlanChanged`, `OnBuildModeChanged`. |
+| `AIHBuildPreview` | Spawned at the building actor in build mode. Draws every piece as a placeholder block (one instanced component per look; custom data 0 = Wear). Remnants pencil grey, unfinished pieces scaffold yellow, past-life work Echo amber. Cursor: `SetTool(Piece)`, `SetDemolishTool()`, `Rotate()`, `SetFloor()`, `SetMark()`, `AimFromRay(Origin, Dir)` or `AimAt(World)`, `Confirm()`; the ghost is green (allowed), ink blue (allowed once the permit comes through) or red, and `GetCursorVerdict()` carries price, days and reason for UI. |
+| `FIHBuildAction`, `FIHBuildVerdict`, `FIHBuildCatalogItem`, `FIHBuildPieceView`, `FIHBuildEcho`, `EIHBuildCategory`, `EIHBuildSide` | Blueprint views of the library types (`IHBuildTypes.h`). |
+
+**Who ages plans: Build.** `Sim/` can't depend on `Libs/`, so the sim only stores
+each plan's text. After a time-skip with years in it, the subsystem reads every
+stored plan, runs `ageThroughGap()` and writes it back (today with a seed hashed
+from run, life and building and one unknown owner per lived-in building; a sim
+`World::rng` draw and the real owners can be passed in later). A lot whose
+`Building::generation` changed is aged through its fall first (survivors become
+remnants), then gets the town's new house; old pieces are kept as `Replaced`.
+
+**Stand-ins until BLD-05 lands.** Without the sim hooks the subsystem keeps the
+plans itself and keeps a per-household spending ledger subtracted from the sim's
+wealth. `ItsHistoryBuild.Build.cs` switches each over to the sim when its
+signature appears in `Sim/Public/ItsHistory/Simulation.h`. Payments are made
+before the build and refused as `CantAfford` if `spendOnBuilding` says no:
+
+| Define | Signature the sim adds (on `PlayerApi` or `Simulation`) |
+|---|---|
+| `IHB_SIM_PLAN_GET` | `std::string buildingPlanText(BuildingId) const` (empty = no plan yet) |
+| `IHB_SIM_PLAN_SET` | `void setBuildingPlanText(BuildingId, const std::string&)` |
+| `IHB_SIM_SPEND` | `bool spendOnBuilding(double amount)` (negative = refund to the player's household) |
+
+The subsystem talks to the sim only through those calls: it writes plans and
+spending to the sim once the SET and SPEND hooks exist, and otherwise reads
+`ih::Simulation` read-only, never held, and never during the time-skip (no plan
+is cached while the sim can't be read). Build mode closes when the player stops
+living (death, end of run, new run), and plans age only when a skip passed years.
+
+**Input** is Slice's (controller) and UI's (panels): neither is wired yet. The
+cursor needs a mouse ray each frame (`AimFromRay`) and a click (`Confirm`).

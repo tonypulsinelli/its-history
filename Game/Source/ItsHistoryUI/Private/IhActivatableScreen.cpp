@@ -9,6 +9,7 @@
 #include "IhUIStyle.h"
 #include "IhUISubsystem.h"
 #include "IhUITheme.h"
+#include "InputCoreTypes.h"
 
 UIhActivatableScreen::UIhActivatableScreen(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
@@ -27,6 +28,26 @@ TOptional<FUIInputConfig> UIhActivatableScreen::GetDesiredInputConfig() const
 		return FUIInputConfig(ECommonInputMode::Menu, EMouseCaptureMode::NoCapture);
 	}
 	return TOptional<FUIInputConfig>();
+}
+
+FReply UIhActivatableScreen::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	// With CommonUI routing but no default back action, a Menu screen keeps
+	// keys away from Enhanced Input, so the UI's IA_UI_Back can't fire: the
+	// focused screen takes Esc / gamepad B itself. Handled keys never reach
+	// the viewport, so this can't step back twice.
+	// Back goes to the top screen, not to whichever one holds focus.
+	const FKey Key = InKeyEvent.GetKey();
+	if (bWantsBack && !bIsBackHandler && (Key == EKeys::Escape || Key == EKeys::Gamepad_FaceButton_Right) &&
+		!InKeyEvent.IsRepeat())
+	{
+		UIhUISubsystem* UI = GetUISubsystem();
+		if (UI ? UI->RequestBackOnTop() : RequestBack())
+		{
+			return FReply::Handled();
+		}
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 UIhUISubsystem* UIhActivatableScreen::GetUISubsystem() const
@@ -63,11 +84,19 @@ void UIhActivatableScreen::NativeOnInitialized()
 			RestyleCodeLayout();
 		}
 	}
-	// Without CommonGameViewportClient, CommonUI's back binding has no router
-	// input to fire from (and no back action may be configured): the UI
-	// subsystem's own Enhanced Input back action calls RequestBack instead.
+	// CommonUI's back binding needs both CommonGameViewportClient and a default
+	// back action in CommonInputSettings. Without either, the UI subsystem's own
+	// Enhanced Input back action calls RequestBack instead (and CommonUI doesn't
+	// log "Cannot create action binding ... no action provided").
 	bWantsBack = bIsBackHandler;
-	if (bIsBackHandler && !UIhUISubsystem::IsCommonUIInputRouted(this))
+	// Menus stay in the focus path when their empty space is clicked, so Esc /
+	// gamepad B still reach NativeOnKeyDown (CommonUI's Menu mode keeps keys
+	// from Enhanced Input). The HUD never takes focus.
+	if (InputMode != EIhScreenInputMode::Game)
+	{
+		SetIsFocusable(true);
+	}
+	if (bIsBackHandler && !UIhUISubsystem::UsesCommonUIBack(this))
 	{
 		bIsBackHandler = false;
 	}
@@ -100,7 +129,8 @@ UWidget* UIhActivatableScreen::NativeGetDesiredFocusTarget() const
 			return Button;
 		}
 	}
-	return nullptr;
+	// No button: the screen itself holds focus, so back keys still reach it.
+	return const_cast<UIhActivatableScreen*>(this);
 }
 
 bool UIhActivatableScreen::RequestBack()

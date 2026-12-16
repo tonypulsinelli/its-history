@@ -341,6 +341,12 @@ struct ITSHISTORYSIM_API FIHVerbOption
 	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") FText Reason;          // why not available
 	// Shown in pencil grey: acting on it is a "slip" others may find uncanny.
 	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") bool bPastLife = false;
+	// TakeRisk only: 0..1 danger for takeRisk(what, danger) (Gameplay's Reckless dares).
+	// 0 = the plain dare (the sim's default danger and cooldown).
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") float Danger = 0.f;
+	// TakeRisk only: where the dare happens (Came Up Laughing). Passed to the sim once
+	// takeRisk(what, danger, place) lands; until then it is carried but unused.
+	UPROPERTY(BlueprintReadWrite, Category = "ItsHistory") FName Place;
 };
 
 USTRUCT(BlueprintType)

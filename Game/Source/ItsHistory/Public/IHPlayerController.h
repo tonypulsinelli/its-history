@@ -3,7 +3,8 @@
 //   Left click: focus a person or building / walk to a spot on the ground
 //   WASD / arrows: pan   Q E: orbit   R F-wheel: zoom   right-drag: orbit and tilt
 //   middle-drag: pan     F: follow your character   O: town overview
-//   Space: pause   1 2 3 4: speeds   N: notebook   Esc: close / clear focus
+//   Space: pause   1 2 3 4: speeds   0: speed back to the director   P: autopilot
+//   N: notebook   Esc: close / clear focus
 //   Enter: new run (after the run has ended)
 #pragma once
 
@@ -36,6 +37,21 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory")
 	void FollowPlayer();
 
+	// Speed buttons (keys 1-4, HUD). A pick is the player's: Gameplay holds it until
+	// ReturnToDirector (key 0) hands pacing back to its director.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay")
+	void SetPlayerSpeed(EIHSpeed Speed);
+
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay")
+	void ReturnToDirector();
+
+	// Day plan (UI's plan widget): queue an activity, or let the day run itself (key P toggles).
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay")
+	bool QueueActivity(FName Id);
+
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay")
+	void SetAutopilot(bool bOn);
+
 	AIHCameraPawn* GetCameraPawn() const;
 
 	// Hovered thing under the cursor, for labels.
@@ -59,6 +75,8 @@ protected:
 	void OnSpeed2(const FInputActionValue& Value);
 	void OnSpeed3(const FInputActionValue& Value);
 	void OnSpeed4(const FInputActionValue& Value);
+	void OnDirector(const FInputActionValue& Value);
+	void OnAutopilot(const FInputActionValue& Value);
 	void OnFollow(const FInputActionValue& Value);
 	void OnOverview(const FInputActionValue& Value);
 	void OnNotebook(const FInputActionValue& Value);
