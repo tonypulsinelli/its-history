@@ -288,7 +288,8 @@ static void testPseudo() {
 static void testPseudoVectors() {
   std::string text;
   if (!readFile(std::string(IHLOC_DATA_DIR) + "/pseudo_vectors.json", text)) {
-    std::printf("  (pseudo_vectors.json not found, skipped)\n");
+    std::printf("  pseudo_vectors.json not found\n");
+    CHECK(false);
     return;
   }
   minijson::Value root;
@@ -399,10 +400,8 @@ static void testDataTables() {
   namespace fs = std::filesystem;
   const fs::path dir = fs::path(IHLOC_DATA_DIR) / "StringTables";
   std::error_code ec;
-  if (!fs::is_directory(dir, ec)) {
-    std::printf("  (no %s yet, skipped)\n", dir.string().c_str());
-    return;
-  }
+  // The tables are committed, so a missing folder is a failure, not a skip.
+  CHECK(fs::is_directory(dir, ec));
   std::vector<fs::path> files;
   for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
     if (it->path().extension() == ".csv") files.push_back(it->path());
@@ -425,8 +424,26 @@ static void testDataTables() {
     if (again != text) std::printf("  %s does not round-trip byte-identical (sorted? LF? quoting?)\n", p.filename().string().c_str());
     CHECK(again == text);
     rows += r.table.size();
+    // Python (Tools/Localization/loc.py) wrote Pseudo/<same name>; C++ must agree on every row.
+    std::string ptext;
+    CHECK(readFile((fs::path(IHLOC_DATA_DIR) / "Pseudo" / p.filename()).string(), ptext));
+    const ReadResult pr = readStringTableCsv(ptext);
+    CHECK(pr.ok());
+    CHECK(pr.table.size() == r.table.size());
+    for (const StringRow& row : r.table.rows()) {
+      const StringRow* prow = pr.table.find(row.key);
+      CHECK(prow != nullptr);
+      if (!prow) continue;
+      const std::string mine = pseudoLocalize(row.source);
+      if (mine != prow->source) {
+        std::printf("  pseudo mismatch %s %s\n    C++:    %s\n    Python: %s\n", p.filename().string().c_str(),
+                    row.key.c_str(), mine.c_str(), prow->source.c_str());
+        CHECK(false);
+      }
+    }
   }
-  std::printf("  StringTables: %zu file(s), %zu row(s)\n", files.size(), rows);
+  CHECK(!files.empty());
+  std::printf("  StringTables: %zu file(s), %zu row(s), pseudo rows agree\n", files.size(), rows);
 }
 
 int main(int argc, char** argv) {

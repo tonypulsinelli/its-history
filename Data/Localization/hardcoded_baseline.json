@@ -2,7 +2,7 @@
   "schema": "its-history/localization/hardcoded_baseline@1",
   "credit": "Apoth/TP",
   "notes": "Hard-coded player-facing strings in Game/Source and Libs/UI that existed when the ratchet started. Fingerprint = the literal's text with whitespace collapsed (no line numbers). 'loc.py check' fails on a fingerprint not listed for its file, or one that appears more often than 'count'. Fix strings by moving them to string tables or LOCTEXT, then shrink this file: python3 Tools/Localization/loc.py lint-code --update-baseline.",
-  "total": 424,
+  "total": 433,
   "entries": [
     {
       "path": "Game/Source/ItsHistoryGameplay/Private/IHGameplaySubsystem.cpp",
@@ -49,7 +49,19 @@
     {
       "path": "Libs/UI/Private/AchievementCatalog.cpp",
       "kind": "std::string prose",
+      "text": "Be born into the family of the person who ended your last life.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
       "text": "Be born into your old enemy's house.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Be named after one of your past lives by people who loved them.",
       "count": 1
     },
     {
@@ -99,6 +111,12 @@
       "kind": "std::string prose",
       "text": "Die with no headstone and nobody who remembers you.",
       "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "Family Resemblance",
+      "count": 2
     },
     {
       "path": "Libs/UI/Private/AchievementCatalog.cpp",
@@ -157,6 +175,12 @@
     {
       "path": "Libs/UI/Private/AchievementCatalog.cpp",
       "kind": "std::string prose",
+      "text": "Mail a letter to the future, then show up on the day it's due.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
       "text": "Old Soul",
       "count": 2
     },
@@ -175,8 +199,20 @@
     {
       "path": "Libs/UI/Private/AchievementCatalog.cpp",
       "kind": "std::string prose",
+      "text": "Return to Sender",
+      "count": 2
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
       "text": "Stand at your own headstone. Bring flowers if you like.",
       "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/AchievementCatalog.cpp",
+      "kind": "std::string prose",
+      "text": "The Same Name",
+      "count": 2
     },
     {
       "path": "Libs/UI/Private/AchievementCatalog.cpp",

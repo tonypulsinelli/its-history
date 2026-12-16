@@ -224,6 +224,21 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("stale", out)
 
+    def test_check_warns_on_drift_and_fails_when_strict(self):
+        quiet(loc.cmd_extract, self.t.paths, Args())
+        quiet(loc.cmd_pseudo, self.t.paths, Args())
+        quiet(loc.cmd_budgets, self.t.paths, Args(update_baseline=True))
+        rc, out = quiet(loc.cmd_check, self.t.paths, Args(strict=True))
+        self.assertEqual(rc, 0, out)
+        demo = json.loads(json.dumps(DEMO))
+        demo["items"][0]["title"] = "Hello again {first}"
+        self.t.write(os.path.join(self.t.paths.narrative, "demo.json"), demo)
+        rc, out = quiet(loc.cmd_check, self.t.paths, Args())
+        self.assertEqual(rc, 0, out)
+        self.assertIn("loc check WARNING", out)
+        rc, out = quiet(loc.cmd_check, self.t.paths, Args(strict=True))
+        self.assertEqual(rc, 1, out)
+
     def test_unclassified_and_stale_rules_fail(self):
         demo = json.loads(json.dumps(DEMO))
         demo["items"][0]["brandNew"] = "Is this player text?"

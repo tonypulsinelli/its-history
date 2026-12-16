@@ -25,12 +25,14 @@ translations and files a card instead of editing source text (see `Docs/STUDIOS.
 
     python3 Tools/Localization/loc.py extract     # Data/Narrative -> StringTables (after any Narrative change)
     python3 Tools/Localization/loc.py pseudo      # StringTables -> Pseudo, and the test vectors
-    python3 Tools/Localization/loc.py check       # what CI runs: drift, CSV validity, overflow and hard-coded ratchets
+    python3 Tools/Localization/loc.py check       # what CI runs: CSV validity and pseudo agreement fail; drift only warns
+    python3 Tools/Localization/loc.py check --strict  # LOC's own gate: drift, new overflow and new hard-coded strings fail too
     python3 Tools/Localization/loc.py report      # audit summary (tables, words, hazards)
     .github/local-ci.sh Libs/Localization Tools/Localization
 
-A Narrative PR that changes text makes `loc.py check` fail with "stale". Run `extract` and `pseudo` and
-commit `Data/Localization/` in the same PR (Localization pre-approves this regeneration), or ping LOC.
+Other studios' changes never fail `local-ci.sh` because of Localization: a Narrative text change, a new
+hard-coded string or a new overflow prints `loc check WARNING` and passes. Localization runs `--strict`,
+re-extracts and re-baselines in its own PRs, and files a card for each new hard-coded string.
 
 ## Rules for every studio
 

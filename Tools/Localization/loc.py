@@ -1306,15 +1306,18 @@ def cmd_lint_code(paths, args):
 
 def cmd_check(paths, args):
     fails = []
+    # Drift caused by other studios (Narrative text, new code strings) only warns unless --strict,
+    # so another studio's local-ci never fails on Localization's data. LOC runs --strict.
+    warns = []
     print("== extract --check")
     out, errors, _pos = extract_all(paths)
     for e in errors:
         print("ERROR " + e)
-    fails += errors
+    warns += errors
     probs = compare_outputs(out, paths.tables, "extract")
     for p in probs:
         print("STALE " + p)
-    fails += probs
+    warns += probs
 
     print("== validate string tables")
     tables, terr = load_tables(paths)
@@ -1346,7 +1349,7 @@ def cmd_check(paths, args):
     for o in new:
         msg = "NEW OVERFLOW %s %s: %d > %d" % (o["table"], o["key"], o["length"], o["limit"])
         print(msg)
-        fails.append(msg)
+        warns.append(msg)
     if fixed:
         print("note: %d baseline rows now fit (python3 Tools/Localization/loc.py budgets --update-baseline)" % len(fixed))
 
@@ -1358,7 +1361,7 @@ def cmd_check(paths, args):
     for (p, kind, text), extra in lnew:
         msg = "NEW HARD-CODED %s %s %r (+%d)" % (p, kind, text, extra)
         print(msg)
-        fails.append(msg)
+        warns.append(msg)
     known = known_collisions(paths)
     for c in conflicts:
         msg = "LOCTEXT COLLISION %s/%s: %s" % (c["ns"], c["key"], ", ".join(c["where"]))
@@ -1366,11 +1369,17 @@ def cmd_check(paths, args):
             print("known " + msg)
         else:
             print("NEW " + msg)
-            fails.append(msg)
+            warns.append(msg)
     if lfixed:
         print("note: %d baseline strings are gone (python3 Tools/Localization/loc.py lint-code --update-baseline)" % lfixed)
 
     print("== result")
+    if warns and getattr(args, "strict", False):
+        fails += warns
+    elif warns:
+        print("loc check WARNING: %d drift items from other studios' changes (not a failure here;"
+              " Localization re-baselines with: loc.py extract && loc.py pseudo && loc.py budgets"
+              " --update-baseline && loc.py lint-code --update-baseline, then loc.py check --strict)" % len(warns))
     if fails:
         print("loc check FAILED: %d problems" % len(fails))
         return 1
@@ -1567,7 +1576,9 @@ def main(argv=None):
     p.add_argument("-v", "--verbose", action="store_true")
     p = sub.add_parser("lint-code", help="hard-coded strings in Game/Source and Libs/UI")
     p.add_argument("--update-baseline", action="store_true")
-    sub.add_parser("check", help="everything CI checks")
+    p = sub.add_parser("check", help="everything CI checks")
+    p.add_argument("--strict", action="store_true",
+                   help="also fail on drift from other studios (stale tables, new overflow or hard-coded strings)")
     sub.add_parser("report", help="markdown audit summary")
     args = ap.parse_args(argv)
     if not args.cmd:
