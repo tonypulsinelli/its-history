@@ -259,7 +259,7 @@ void UIHCinematicsSubsystem::BeginBirthScene()
 	In.yourBlood = Me.bDescendantOfPastSelf;
 	const FVector CamLoc = PC->PlayerCameraManager->GetCameraLocation();
 	const FVector CamFwd = PC->PlayerCameraManager->GetCameraRotation().Vector();
-	In.startPose = Pose(CamLoc, CamLoc + CamFwd * 1000.0, PC->PlayerCameraManager->GetFOVAngle(), State->BirthTuning.fstopClose);
+	In.startPose = Pose(CamLoc, CamLoc + CamFwd * 1000.0, PC->PlayerCameraManager->GetFOVAngle(), State->BirthTuning.fstopNewborn);
 	FVector Door = ToF(State->Input.birthPlace);
 	if (AIHBuildingActor* Home = FindBuilding(Life.Home))
 	{
@@ -312,7 +312,7 @@ void UIHCinematicsSubsystem::BeginBirthScene()
 	if (GetGameplayPose(GLoc, GTarget, GFov) && FVector::Dist(GTarget, Door) < 5000.0)
 	{
 		In.hasGameplayPose = true;
-		In.gameplayPose = Pose(GLoc, GTarget, GFov, State->BirthTuning.fstopClose);
+		In.gameplayPose = Pose(GLoc, GTarget, GFov, State->BirthTuning.fstopNewborn);
 	}
 
 	State->Birth = ihcine::planBirth(In, State->BirthTuning);
@@ -341,7 +341,17 @@ void UIHCinematicsSubsystem::HandleMoment(FName Id, FText Label)
 	PlayMilestone(Id);
 }
 
+void UIHCinematicsSubsystem::HandleMomentWith(FName Id, FText Label, int32 OtherPersonId)
+{
+	PlayMilestoneWith(Id, OtherPersonId);
+}
+
 bool UIHCinematicsSubsystem::PlayMilestone(FName MilestoneId)
+{
+	return PlayMilestoneWith(MilestoneId, -1);
+}
+
+bool UIHCinematicsSubsystem::PlayMilestoneWith(FName MilestoneId, int32 OtherPersonId)
 {
 	UWorld* World = GetWorld();
 	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
@@ -366,14 +376,17 @@ bool UIHCinematicsSubsystem::PlayMilestone(FName MilestoneId)
 	float GFov = 40.f;
 	if (!GetGameplayPose(GLoc, GTarget, GFov)) return false;
 	In.startPose = Pose(GLoc, GTarget, GFov, State->MilestoneTuning.fstopWide);
-	// The other person: the partner, else a parent nearby (first steps, first word).
-	const int32 OtherId = Me.Partner >= 0 ? Me.Partner : (Me.Mother >= 0 ? Me.Mother : Me.Father);
-	if (const AIHCharacter* Other = FindCharacter(OtherId))
+	// The other person: Gameplay's (friend, love, newborn, the one lost), else the partner,
+	// else a parent nearby (first steps, first word).
+	// The first of them who is actually standing nearby (the one lost usually isn't in the world).
+	for (const int32 OtherId : {OtherPersonId, Me.Partner, Me.Mother, Me.Father})
 	{
-		if (FVector::Dist(Other->GetActorLocation(), Pawn->GetActorLocation()) < 2500.0 && !Other->IsIndoors())
+		const AIHCharacter* Other = FindCharacter(OtherId);
+		if (Other && FVector::Dist(Other->GetActorLocation(), Pawn->GetActorLocation()) < 2500.0 && !Other->IsIndoors())
 		{
 			In.hasOther = true;
 			In.otherPlace = ToV(Other->GetActorLocation());
+			break;
 		}
 	}
 	if (AIHBuildingActor* Place = FindBuilding(Me.Workplace))

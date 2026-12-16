@@ -543,6 +543,7 @@ void UIhHudScreen::TickSpeechBubbles(float DeltaTime)
 			I.toPlayer = S.ToPerson == Player && Player != INDEX_NONE;
 			I.onScreen = HeadOf(S.PersonId, Head) && Project(Head, Screen);
 			I.distanceCm = I.onScreen ? FVector::Dist(Camera, Head) : 0.0;
+			I.quiet = ih::ui::isQuietTopic(IhUI::ToUtf8(S.Topic.ToString()));
 			In.push_back(I);
 		}
 		ih::ui::SpeechBubbleRules Rules;
@@ -557,7 +558,12 @@ void UIhHudScreen::TickSpeechBubbles(float DeltaTime)
 				B.PersonId = V.personId;
 				B.bToPlayer = V.toPlayer;
 				IhScreensImpl::SetText(B.Text, IhUI::ToText(V.text));
-				SetBoxTone(B.Box.Get(), EIhTone::Panel, 0.92f, V.toPlayer ? EIhTone::InkOnDark : EIhTone::Clear, V.toPlayer ? 1.5f : 0.f);
+				// Quiet lines (condolences, graveside memories, farewells): a fainter
+				// panel, muted words and a hairline ink edge when said to the player.
+				const float BubbleFill = V.quiet ? 0.72f : 0.92f;
+				const float BubbleEdge = V.toPlayer ? (V.quiet ? 1.f : 1.5f) : 0.f;
+				SetBoxTone(B.Box.Get(), EIhTone::Panel, BubbleFill, V.toPlayer ? EIhTone::InkOnDark : EIhTone::Clear, BubbleEdge);
+				SetTextTone(B.Text.Get(), V.quiet ? EIhTone::Muted : EIhTone::PanelText);
 				if (UBorder* Bubble = B.Box.Get())
 				{
 					Bubble->SetRenderOpacity(V.alpha);

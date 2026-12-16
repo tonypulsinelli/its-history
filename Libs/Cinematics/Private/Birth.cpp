@@ -289,7 +289,7 @@ BirthFrame sampleBirth(const BirthPlan& p, double t) {
   const BirthTuning& tu = p.tuning;
   BirthFrame f;
   f.echoHighlight.assign(p.familySize, 0.0);
-  t = std::min(std::max(t, 0.0), p.duration);
+  t = t == t ? std::min(std::max(t, 0.0), p.duration) : 0.0;
   f.time = t;
   f.sequenceAlpha = p.duration > 0 ? t / p.duration : 1;
   const BirthSegment* seg = segmentAt(p, t);

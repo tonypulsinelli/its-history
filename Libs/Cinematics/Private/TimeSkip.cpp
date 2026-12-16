@@ -188,7 +188,7 @@ double yearsSeconds(const SkipTuning& t, int gapYears) {
 }
 
 int bellStrikes(int gapYears) {
-  const int n = (gapYears + 5) / 10;  // one per decade, rounded half up
+  const int n = gapYears >= 75 ? 8 : (gapYears + 5) / 10;  // one per decade, rounded half up (no overflow)
   return n < 1 ? 1 : (n > 8 ? 8 : n);
 }
 
@@ -201,7 +201,7 @@ CameraPose liftPose(const SkipInput& in, const SkipTuning& t, double s, double* 
   Vec3 dir0;
   liftEnds(in, t, from, to, dir0);
   const double cap = t.liftSeconds * clamp01(t.preRollMaxFraction);
-  const double u = std::min(std::max(s, 0.0), cap);
+  const double u = s == s ? std::min(std::max(s, 0.0), cap) : 0.0;  // NaN = not started
   const double alpha = t.liftSeconds > 0 ? u / t.liftSeconds : 1;
   double f = 0;
   const CameraPose p = move(from, to, alpha, in.reduceMotion, &f);
@@ -249,7 +249,8 @@ SkipPlan planTimeSkip(const SkipInput& in, const SkipTuning& t) {
     addBeat(Beat::Descend, t.loopDescendSeconds);
     addCue(now, "skip.land", 0);
   } else {
-    p.liftSkipped = std::min(std::max(in.preRollSeconds, 0.0), t.liftSeconds * clamp01(t.preRollMaxFraction));
+    const double pre = in.preRollSeconds == in.preRollSeconds ? in.preRollSeconds : 0.0;  // NaN = none
+    p.liftSkipped = std::min(std::max(pre, 0.0), t.liftSeconds * clamp01(t.preRollMaxFraction));
     addCue(0, "skip.lift", 0);
     addBeat(Beat::Lift, t.liftSeconds - p.liftSkipped);
 
@@ -426,7 +427,7 @@ std::vector<Cue> cuesBetween(const SkipPlan& plan, double t0, double t1) {
 SkipFrame sampleTimeSkip(const SkipPlan& p, double t) {
   const SkipTuning& tu = p.tuning;
   SkipFrame f;
-  t = std::min(std::max(t, 0.0), p.duration);
+  t = t == t ? std::min(std::max(t, 0.0), p.duration) : 0.0;  // NaN = the start
   f.time = t;
   f.sequenceAlpha = p.duration > 0 ? t / p.duration : 1;
   const Segment* seg = segmentAt(p, t);
@@ -508,7 +509,12 @@ SkipFrame sampleTimeSkip(const SkipPlan& p, double t) {
       break;
     }
     case Beat::Descend: {
-      const CameraPose from = p.kind == SkipKind::Loop ? p.liftFrom : (p.gapYears > 0 ? p.overviewTo : p.overviewFrom);
+      CameraPose from = p.kind == SkipKind::Loop ? p.liftFrom : (p.gapYears > 0 ? p.overviewTo : p.overviewFrom);
+      if (p.kind == SkipKind::Loop && !p.reduceMotion) {
+        // Start where the Loop beat's push-in ended, so there is no snap back (QA S2).
+        from.position = lerpV(p.liftFrom.position, p.liftFrom.target, 0.08);
+        from.focusCm = dist(from.position, from.target);
+      }
       if (p.kind == SkipKind::Loop) {
         f.echo = 0;
         f.oldGrade = 0;

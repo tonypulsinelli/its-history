@@ -101,6 +101,7 @@ struct FIhSpeakingNow
 	int32 PersonId = INDEX_NONE;
 	FString Line;
 	int32 ToPerson = INDEX_NONE;
+	FName Topic; // NPC life's FIHNpcSpeech::Topic (Condole, Remember, Farewell get the quiet style)
 };
 
 UCLASS(meta = (DisplayName = "It's History UI Subsystem"))

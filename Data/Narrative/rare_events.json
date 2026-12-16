@@ -1,7 +1,7 @@
 {
   "schema": "its-history/narrative/rare_events@1",
   "credit": "Apoth/TP",
-  "notes": "The per-life rare-event pool, its Signs (omens), and the birth choice it unlocks. Apoth decided: random birth by default; each life rolls its own rare events; earning them unlocks some control over the next birth; the set differs per life so it can't be farmed; one consistent, learnable way to find them. Everything below that mechanism is a proposal. Past-life events (pastLife true) need Soul data and can never roll in a soul's first life. bindings say what {other} or {other_first} means in that event's text. Text never names the Signs or reincarnation in facts the town keeps: to the town, these are just things that happened. The Almanac at Town Hall is the only discovery route: the seventh-birthday dream points there, and echoes and clear lines start only after the character has read their page. NAR-03: almanacOmens gives player text for the sim's 10 omens (the only Signs dealt today). Each event below says in simOmen whether it is one of those 10 (none is) and how it relates; the 36 are a future pool.",
+  "notes": "The per-life rare-event pool, its Signs (omens), and the birth choice it unlocks. Apoth decided: random birth by default; each life rolls its own rare events; earning them unlocks some control over the next birth; the set differs per life so it can't be farmed; one consistent, learnable way to find them. Everything below that mechanism is a proposal. Past-life events (pastLife true) need Soul data and can never roll in a soul's first life. bindings say what {other} or {other_first} means in that event's text. Text never names the Signs or reincarnation in facts the town keeps: to the town, these are just things that happened. The Almanac at Town Hall is the only discovery route: the seventh-birthday dream points there. Echoes and hints play whether or not the character has read their page; only the clear line waits for it. NAR-03: almanacOmens gives player text for the sim's 10 omens (the only Signs dealt today). Each event below says in simOmen whether it is one of those 10 (none is) and how it relates; the 36 are a future pool.",
   "rules": {
     "status": "proposal",
     "roll": {
@@ -44,16 +44,17 @@
       },
       "clarityTiers": {
         "dream": "Cryptic one-liner, the first line the Almanac shows for the Sign. Despite the field name, it is read at Town Hall, never dreamed.",
-        "echoes": "Two to four in-world repeats, delivered in the listed order, each sharper than the last, only after the Almanac page has been read. Each is logged under its Sign.",
-        "clear": "A plain instruction, shown when the event's clearWhen holds (usually: the conditions are within one season, 13 weeks)."
+        "echoes": "Two to four in-world repeats, delivered in the listed order, each sharper than the last, whether or not the Almanac page has been read. Each is logged under its Sign.",
+        "clear": "A plain instruction, shown when the event's clearWhen holds (usually: the conditions are within one season, 13 weeks).",
+        "hints": "almanacOmens hints: faint lines when the character is a little way toward a Sign, strong lines when close to it. In-world, oblique, and played whether or not the Almanac page has been read, from the seventh birthday on (like echoes; nothing reaches a younger child). The met line is the peak."
       },
       "echoSchedule": {
-        "placement": "When the character first reads their Almanac page, World::rng places echo k of n uniformly inside the k-th equal slice of the time from that day to the event's maxAge (open windows capped at age 80). Before that day no echo is scheduled.",
+        "placement": "From the seventh birthday (the night of the Almanac dream; proposal), World::rng places echo k of n uniformly inside the k-th equal slice of the time from that day to the event's maxAge (open windows capped at age 80). Reading the Almanac page doesn't change the schedule.",
         "channelWait": "An echo waits for its channel to be available; after 52 weeks unavailable it arrives through stranger instead.",
-        "beforeClear": "The last echo arrives no later than the clear line. The clear line also waits until the Almanac page has been read.",
-        "unread": "If the Almanac page is never read, no echo and no clear line ever arrive, and the Signs stay blank. The events can still happen; they earn nothing."
+        "beforeClear": "The last echo arrives no later than the clear line. The clear line, and only the clear line, also waits until the Almanac page has been read.",
+        "unread": "If the Almanac page is never read, echoes and hints still arrive, but the Signs page stays blank, so the player has nothing to log them under, and no clear line ever arrives. The events can still happen."
       },
-      "echoesNeverMissed": "Once the Almanac page has been read, echoes find the character: the paper on the porch, the radio in the kitchen, a stranger at the bus stop. The player can't miss one by being elsewhere. Before it is read, there is nothing to miss.",
+      "echoesNeverMissed": "Echoes find the character, read or unread: the paper on the porch, the radio in the kitchen, a stranger at the bus stop. The player can't miss one by being elsewhere. Reading the page is what lets the player make sense of them.",
       "channels": {
         "headline": "A Courier headline or small item (needs the Courier open; otherwise falls back to stranger).",
         "radio": "Local radio heard at home, in a car or at work.",
@@ -64,7 +65,7 @@
         "fortune_cookie": "From the bowl by the till at the Big Dipper, or at Lucky's.",
         "answering_machine": "A message on the household's machine, from someone who seems to have the wrong number."
       },
-      "echoes": "Echoes are extra hints that sharpen a Sign the character has already read in the Almanac; they never reveal a Sign on their own and never replace the Almanac.",
+      "echoes": "Echoes and hints play whether or not the character has read the Almanac (decided 2026-12-16; only the clear line needs it read). They never reveal a Sign on their own and never replace the Almanac; they sharpen a Sign once it has been read.",
       "seventhBirthdayDream": [
         "A dream of the Town Hall basement: a long drawer, a page with your name on it, and a clerk's hand turning it toward you.",
         "In the dream the Town Hall clock is stopped at your bedtime, and somebody inside is holding a book open, waiting.",
@@ -173,7 +174,7 @@
     "status": "proposal",
     "simStatus": "implemented",
     "source": "Sim/Public/ItsHistory/Config.h (RebirthChoiceConfig::omenPool) and Sim/Private/Fate.cpp (drawOmens, omenMet, weeklyOmens). ids, kinds, params and order match Config.h exactly; the validator checks it.",
-    "notes": "Player-facing text for the sim's 10 omens, the only Signs the sim deals today (NAR-03). almanac: the line as written in the Almanac at Town Hall, under 90 chars, cryptic but fair. dream: the faded-ink line the Notebook shows under the Sign once its page has been read, like the 'dream' state in rules.signs.states; it never reveals a Sign on its own. echoes: in-world repeats on the channels in rules.signs.channels, delivered only after the page has been read. clear: the plain instruction, shown in the Notebook when clearWhen holds. met: what the Almanac page shows beside the Sign once it has come to pass. Anything the town keeps (almanac, met, echoes) never names reincarnation; dream and clear lines for past-life Signs are the Notebook's, which only the player sees. The sim decides dealt and met (simStatus implemented); the dream, echo and clear delivery is the game layer's (Slice/UI), using the state the sim exposes.",
+    "notes": "Player-facing text for the sim's 10 omens, the only Signs the sim deals today (NAR-03). almanac: the line as written in the Almanac at Town Hall, under 90 chars, cryptic but fair. dream: the faded-ink line the Notebook shows under the Sign once its page has been read, like the 'dream' state in rules.signs.states; it never reveals a Sign on its own. echoes: in-world repeats on the channels in rules.signs.channels, delivered whether or not the page has been read. hints: { faint, strong }, in-world lines on the same channels for GPL-05's Signs screen (FIHSignView::HintText): faint when the character is a little way toward the Sign, strong when close; the met line is the peak. Hints, like echoes, play whether or not the page has been read. clear: the plain instruction, shown in the Notebook when clearWhen holds. met: what the Almanac page shows beside the Sign once it has come to pass. Anything the town keeps (almanac, met, echoes, hints) never names reincarnation; dream and clear lines for past-life Signs are the Notebook's, which only the player sees. The sim decides dealt and met (simStatus implemented); the dream, echo and clear delivery is the game layer's (Slice/UI), using the state the sim exposes.",
     "simFacts": {
       "deal": "At each incarnation the sim deals rebirthChoice.omensPerLife (4) different omens from the omens possible at that birth, with World::rng, and writes them in one Almanac record at Town Hall (RecordKind::Almanac, Soul::almanac). The record is permanent: it never decays or burns.",
       "firstLife": "The four past-life omens (own_grave, own_hand, own_name, old_roof) are never dealt in a soul's first life, and later only when what they point at exists at that birth (dealtOnlyIf). A first life draws 4 of the other 6.",
@@ -182,7 +183,7 @@
       "fewerCandidates": "If fewer than 3 mothers are expecting, the sim waits up to one birth window for more, then offers those there are.",
       "unreadStillCounts": "The sim counts a Sign whether or not the Almanac has been read. rules.signs.earnOnlyAfterSigns (count only after reading) is a proposal the sim does not do; reading only changes what the player knows.",
       "repeats": "The sim can deal the same omen in two lives in a row; rules.roll.noRepeat applies only to the proposal pool below.",
-      "discovery": "The Almanac at Town Hall is the only way to learn a Sign. The seventh-birthday dream (life_events.json child_three_signs) points there and shows no Sign. Echoes and clear lines come only after the page is read and always point back to it."
+      "discovery": "The Almanac at Town Hall is the only way to learn a Sign. The seventh-birthday dream (life_events.json child_three_signs) points there and shows no Sign. Echoes and hints play whether or not the page is read and never show a Sign outright; only the clear line waits for the page to be read."
     },
     "omens": [
       {
@@ -209,6 +210,36 @@
             "text": "Cable access, a Lucky's Diner ad: \"Booths for eight! You bring the friends. We bring the pie. Nobody brings a ninth.\""
           }
         ],
+        "hints": {
+          "faint": [
+            {
+              "channel": "fortune_cookie",
+              "text": "A FRIEND IS A GIFT. SEVERAL FRIENDS IS A PARTY. PLAN ACCORDINGLY."
+            },
+            {
+              "channel": "stranger",
+              "text": "You can't have too many friends in a town this size. You can try, though. Somebody should."
+            },
+            {
+              "channel": "radio",
+              "text": "Morning show poll: how many people would help you move a couch? Callers average three. Aim higher."
+            }
+          ],
+          "strong": [
+            {
+              "channel": "tv",
+              "text": "A Lucky's Diner ad on cable access: \"Push two booths together. You've earned it. Now count the chairs.\""
+            },
+            {
+              "channel": "stranger",
+              "text": "Always somebody waving at you. A couple more and you'll need a bigger table. Town Hall's book would notice."
+            },
+            {
+              "channel": "child_rhyme",
+              "text": "Six at the table, seven at the door, eight and the Almanac asks for no more."
+            }
+          ]
+        },
         "clearWhen": "The character has 6 or more friends by the same both-ways test",
         "clear": "Have eight friends at the same time: people you like who like you right back, all of them alive. Keep the ones you've got.",
         "met": "Come to pass: eight chairs, all filled. Somebody brought a folding one anyway."
@@ -237,6 +268,36 @@
             "text": "Carved into a booth at Lucky's: YOU KNOW WHO YOU ARE. Under it, in a different knife: SO DO YOU."
           }
         ],
+        "hints": {
+          "faint": [
+            {
+              "channel": "graffiti",
+              "text": "Scratched on the Iron Bridge rail: EVERYBODY NEEDS ONE PERSON THEY CAN'T STAND."
+            },
+            {
+              "channel": "radio",
+              "text": "Advice hour: a caller asks if it's healthy to have a nemesis. The host says only if it's mutual."
+            },
+            {
+              "channel": "fortune_cookie",
+              "text": "NOT EVERYONE WILL LIKE YOU. ONE OF THEM SHOULD REALLY MEAN IT."
+            }
+          ],
+          "strong": [
+            {
+              "channel": "stranger",
+              "text": "Somebody in this town should want to dance on your grave. Ideally somebody you'd return the favor for."
+            },
+            {
+              "channel": "child_rhyme",
+              "text": "I don't like you, you don't like me, write it in the book for the whole town to see."
+            },
+            {
+              "channel": "answering_machine",
+              "text": "Yeah, it's me. You know who this is. We are not done. Wait, is this the right house? Doesn't matter. Not done."
+            }
+          ]
+        },
         "clearWhen": "Someone and the character each hold affinity <= -0.2 toward the other",
         "clear": "Make an enemy and mean it. It only counts if you hate each other at the same time, and both of you are still breathing.",
         "met": "Come to pass: one grudge, returned in full. Neither party has apologized."
@@ -265,6 +326,36 @@
             "text": "Every wedding in the Falls goes in the big book at Town Hall. The ink doesn't care if you're happy. It just wants the names."
           }
         ],
+        "hints": {
+          "faint": [
+            {
+              "channel": "headline",
+              "text": "WEDDING NOTICES RUN LONG THIS SPRING; TOWN HALL CLERK REQUESTS LEGIBLE SIGNATURES"
+            },
+            {
+              "channel": "fortune_cookie",
+              "text": "SOMEONE WILL ASK YOU A QUESTION. THE ANSWER IS TWO WORDS."
+            },
+            {
+              "channel": "radio",
+              "text": "Request line: a love song, dedicated to whoever's still making up their mind. You know who you are."
+            }
+          ],
+          "strong": [
+            {
+              "channel": "stranger",
+              "text": "Town Hall marries people on weekdays, no fuss. Ten minutes, one clerk, one pen. Just saying."
+            },
+            {
+              "channel": "answering_machine",
+              "text": "Hi! About the hall booking. Is it a yes? We need a yes by Friday. Oh, wrong number? Well, good luck anyway."
+            },
+            {
+              "channel": "child_rhyme",
+              "text": "Rings on the fingers, names on the line, the clerk at Town Hall says everything's fine."
+            }
+          ]
+        },
         "clearWhen": "The character has a partner (Person::partner is set)",
         "clear": "Get married. Big wedding or a quick one at Town Hall, it counts the week you're married.",
         "met": "Come to pass: two names on one line. The clerk underlined it twice."
@@ -293,6 +384,36 @@
             "text": "A FULL HOUSE BEATS A QUIET ONE. LUCKY NUMBERS: 1, 2, 3."
           }
         ],
+        "hints": {
+          "faint": [
+            {
+              "channel": "fortune_cookie",
+              "text": "A HOUSE GETS LOUDER BEFORE IT GETS WISER."
+            },
+            {
+              "channel": "tv",
+              "text": "Cable access diaper ad: \"For families of every size. Especially the bigger ones.\""
+            },
+            {
+              "channel": "stranger",
+              "text": "Big families built this town. Look at the pews at St. Agnes: whole rows with one last name."
+            }
+          ],
+          "strong": [
+            {
+              "channel": "child_rhyme",
+              "text": "One in the cradle, two on the stair, three at the table, and the big book's there."
+            },
+            {
+              "channel": "stranger",
+              "text": "Two kids? Lovely. My mother always said two is a couple and three is a household. Then she had six."
+            },
+            {
+              "channel": "radio",
+              "text": "Sale at the Big Dipper: lunch boxes, buy two, and the third one's practically begging."
+            }
+          ]
+        },
         "clearWhen": "Person::children holds 2",
         "clear": "Have three children of your own. You have {children_count}. It's a lovely number. It is not three.",
         "met": "Come to pass: three children, counted and named. The Almanac does not ask how you're sleeping."
@@ -321,6 +442,36 @@
             "text": "Fun fact for your drive: the Almanac at Town Hall is older than anybody in town. Several of you are working on that."
           }
         ],
+        "hints": {
+          "faint": [
+            {
+              "channel": "stranger",
+              "text": "Eat your greens and look both ways. This town rewards people who stick around."
+            },
+            {
+              "channel": "fortune_cookie",
+              "text": "THE LONG ROAD IS THE SCENIC ROUTE. TAKE YOUR TIME."
+            },
+            {
+              "channel": "headline",
+              "text": "COURIER TO PROFILE TOWN'S OLDEST RESIDENTS; ASKS THEM TO PLEASE HOLD STILL FOR THE PHOTO"
+            }
+          ],
+          "strong": [
+            {
+              "channel": "radio",
+              "text": "Health minute: hold the railing on the Hundred Steps and see the doctor. Eighty is right there."
+            },
+            {
+              "channel": "tv",
+              "text": "Cable access birthday corner is booking eightieths now. Bring your own candles. We're out."
+            },
+            {
+              "channel": "stranger",
+              "text": "Seventy-something? Kid. Don't do anything stupid for a few more winters and they'll put you on the radio."
+            }
+          ]
+        },
         "clearWhen": "Person::ageYears >= 75",
         "clear": "Live to eighty. You're {age}. Eat something green and stay off ladders.",
         "met": "Come to pass: eighty winters. The eighty-first is on the house."
@@ -349,6 +500,36 @@
             "text": "YOUR LIFE IS A STORY. WRITE IT DOWN BEFORE SOMEONE ELSE DOES."
           }
         ],
+        "hints": {
+          "faint": [
+            {
+              "channel": "fortune_cookie",
+              "text": "THE PALEST INK OUTLASTS THE BEST MEMORY."
+            },
+            {
+              "channel": "graffiti",
+              "text": "On the wall of the Rivoli Drive-In snack bar: DEAR DIARY, THE MOVIE WAS BAD. LOVE, ME."
+            },
+            {
+              "channel": "stranger",
+              "text": "My aunt kept a diary every year of her life. Nobody remembers her birthday. Everybody remembers those."
+            }
+          ],
+          "strong": [
+            {
+              "channel": "tv",
+              "text": "Late-night ad: \"Diaries with a lock and key! Write at home, where nobody's reading over your shoulder!\""
+            },
+            {
+              "channel": "stranger",
+              "text": "Twenty diaries in a drawer is a habit. A few more is a history. Write them at home, where they get honest."
+            },
+            {
+              "channel": "answering_machine",
+              "text": "Hi, Big Dipper here. Those blank diaries came in. All five. Hope you've got the shelf space."
+            }
+          ]
+        },
         "clearWhen": "Soul::life.diariesWritten >= 20",
         "clear": "Write twenty-five diaries this life, at home. Every one counts, even the boring ones.",
         "met": "Come to pass: twenty-five diaries. Somebody will read them. Probably the wrong somebody."
@@ -378,6 +559,36 @@
             "text": "BLUFFSIDE CEMETERY ASKS VISITORS TO STAY ON THE PATH, NOT ON THE RESIDENTS"
           }
         ],
+        "hints": {
+          "faint": [
+            {
+              "channel": "child_rhyme",
+              "text": "Up on the bluff where the old stones lean, there's a name you'd know if you'd ever been."
+            },
+            {
+              "channel": "fortune_cookie",
+              "text": "VISIT THE QUIET PLACES. ONE OF THEM IS SAVING YOU A SPOT."
+            },
+            {
+              "channel": "radio",
+              "text": "Volunteers wanted Saturday to weed Bluffside Cemetery. Some of those stones haven't had company in years."
+            }
+          ],
+          "strong": [
+            {
+              "channel": "stranger",
+              "text": "There's a stone up at Bluffside that looks at you funny. Not at me. I checked. Go see."
+            },
+            {
+              "channel": "graffiti",
+              "text": "Chalked on the gate at Bluffside Cemetery: SOMEBODY HERE HAS BEEN EXPECTING YOU."
+            },
+            {
+              "channel": "headline",
+              "text": "BLUFFSIDE CEMETERY LISTS ITS LEAST-VISITED GRAVES; READERS URGED TO STOP BY AND SAY HELLO"
+            }
+          ]
+        },
         "clearWhen": "13 weeks after the Almanac page is read, or as soon as the character enters Bluffside Cemetery",
         "clear": "Go to Bluffside Cemetery and stand at the headstone of someone you used to be.",
         "met": "Come to pass: a visitor on the bluff. The stone looked pleased. Stones can't, but it did.",
@@ -404,6 +615,36 @@
             "text": "Funny thing, handwriting. Mine's my mom's, and hers was Grandma's. Some hands just keep turning up."
           }
         ],
+        "hints": {
+          "faint": [
+            {
+              "channel": "stranger",
+              "text": "Town Hall keeps everybody's papers. Letters, deeds, diaries nobody claimed. You could get lost down there."
+            },
+            {
+              "channel": "fortune_cookie",
+              "text": "SOMEWHERE A LETTER WAITS FOR ITS READER. IT IS NOT IN A HURRY."
+            },
+            {
+              "channel": "radio",
+              "text": "Estate sale this weekend: old furniture, old books, a drawer full of somebody's letters. Everything must go."
+            }
+          ],
+          "strong": [
+            {
+              "channel": "graffiti",
+              "text": "In pencil on the archive door at Town Hall: SOME OF THESE PAGES KNOW YOUR HANDWRITING."
+            },
+            {
+              "channel": "answering_machine",
+              "text": "Town Hall archive again. Those unclaimed papers? Somebody should read them. That handwriting looks familiar."
+            },
+            {
+              "channel": "stranger",
+              "text": "Ever read a letter and know the next line before you got there? Try the archive at Town Hall. It happens."
+            }
+          ]
+        },
         "clearWhen": "13 weeks after the Almanac page is read",
         "clear": "Find something a past you wrote, a diary, a letter, a deed, and read it. Town Hall's archive is a start. An old house is another.",
         "met": "Come to pass: an old page, read at last by the right eyes.",
@@ -434,6 +675,36 @@
             "text": "Painted under the Iron Bridge: EVERYBODY HERE IS SOMEBODY'S STORY."
           }
         ],
+        "hints": {
+          "faint": [
+            {
+              "channel": "radio",
+              "text": "Story hour: tell us about someone you never met. Grandkids, call in. Your grandparents' stories count."
+            },
+            {
+              "channel": "fortune_cookie",
+              "text": "ASK FOR THE STORY BEHIND THE STORY. THEN ASK WHO TOLD IT."
+            },
+            {
+              "channel": "graffiti",
+              "text": "On a booth at Lucky's: ASK WHO TOLD THEM. THEN ASK WHO TOLD THAT ONE."
+            }
+          ],
+          "strong": [
+            {
+              "channel": "stranger",
+              "text": "My grandma told me about somebody from this town, long gone. Funny, you have the same laugh. Want to hear?"
+            },
+            {
+              "channel": "child_rhyme",
+              "text": "Tell me a tale of a person long dead, heard from a friend of a friend who said."
+            },
+            {
+              "channel": "tv",
+              "text": "Cable access oral history hour: \"Tell us about someone you only know from stories. Bring the good ones.\""
+            }
+          ]
+        },
         "clearWhen": "13 weeks after the Almanac page is read",
         "clear": "Get someone to tell you about one of your past lives. It only counts from someone who never met that person: a grandchild, a friend of a friend.",
         "met": "Come to pass: an old story, told secondhand, to a very good listener.",
@@ -464,6 +735,36 @@
             "text": "HOME IS WHERE YOU LEFT IT."
           }
         ],
+        "hints": {
+          "faint": [
+            {
+              "channel": "fortune_cookie",
+              "text": "THE RIGHT DOOR STICKS IN THE SAME PLACE IT ALWAYS DID."
+            },
+            {
+              "channel": "radio",
+              "text": "Real estate minute: the old houses in the Falls are going cheap. They come furnished with creaks."
+            },
+            {
+              "channel": "stranger",
+              "text": "Some houses in this town have stood a hundred years. Funny how they pick their people."
+            }
+          ],
+          "strong": [
+            {
+              "channel": "answering_machine",
+              "text": "Hi, calling about the house. The old one, still standing. It's for rent if you want it. I think it wants you."
+            },
+            {
+              "channel": "stranger",
+              "text": "Ever walk into a house and know where the light switch is? Don't argue with that. Move in."
+            },
+            {
+              "channel": "headline",
+              "text": "FOR RENT: OLDER HOME, ORIGINAL STAIRS. SEEKS TENANT WHO KNOWS THE THIRD ONE CREAKS"
+            }
+          ]
+        },
         "clearWhen": "13 weeks after the Almanac page is read",
         "clear": "Live again in a house you lived in before: move back in, or be born there. Same building, not a new one on the old lot.",
         "met": "Come to pass: an old roof, a new tenant, the same creak on the third stair.",

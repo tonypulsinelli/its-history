@@ -1,0 +1,20 @@
+IT'S HISTORY - first playable (rough). A game by Apoth/TP.
+===========================================================
+
+This is an early, rough build. Expect missing pieces, placeholder art and bugs.
+
+HOW TO START
+- Double-click ItsHistory.exe in this folder.
+- The first start can take a minute or two while Windows and the GPU warm up shaders.
+  Short hitches in the first minutes are normal.
+- Windowed mode: start it from a shortcut with  -windowed -ResX=1600 -ResY=900  added to the target.
+- To quit: Alt+F4 (or the in-game menu if it is shown).
+
+IF SOMETHING GOES WRONG
+- Logs:    ItsHistory\Saved\Logs\ItsHistory.log   (inside this folder)
+- Crashes: ItsHistory\Saved\Crashes\
+- This is a Development build: the ~ key (tilde, or the key left of 1) opens the console.
+  Handy commands:  stat fps   (frame rate)   stat unit   (where time goes)
+- Send the log file and a note of what you were doing to Claude in the It's History project.
+
+Do not move ItsHistory.exe out of this folder: it needs the ItsHistory\ folder next to it.

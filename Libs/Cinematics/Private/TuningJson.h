@@ -139,6 +139,10 @@ bool read(const std::string& text, std::vector<Field>& fields, std::string& erro
       if (!r.expect(',')) break;
     }
   }
+  if (r.err.empty()) {
+    r.ws();
+    if (r.i < r.s.size()) r.err = "unexpected text after the closing }";
+  }
   if (!r.err.empty()) {
     error = r.err;
     return false;

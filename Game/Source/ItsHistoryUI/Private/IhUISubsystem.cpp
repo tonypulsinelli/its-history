@@ -233,6 +233,14 @@ namespace IhUISubsystemImpl
 		return F.KindName == TEXT("Achievement") || F.KindName == TEXT("Reincarnation");
 	}
 
+	// A gap headline the UI may show: never conception, omens (the Notebook's),
+	// the soul's own bookkeeping or intimate wording. Also Cinematics' headline
+	// filter, so a headline the UI won't show gets no card or counter pause.
+	static bool IsShowableHeadline(const FIHFactView& F)
+	{
+		return !IsConception(F) && !IsOmen(F) && !IsMetaFact(F) && !IhUI::IsIntimate(F.Text);
+	}
+
 	// Kinds the whole town hears of (records at the town hall, the newspaper,
 	// what anyone can see), so the character could plausibly know them.
 	static bool IsPublicKind(const FIHFactView& F)
@@ -874,7 +882,7 @@ void UIhUISubsystem::BuildTimeSkip(const FIHTimeSkipView& Skip)
 	for (const FIHFactView& F : Skip.Headlines)
 	{
 		// Omens belong to the Notebook, never the headlines; nor the soul's own bookkeeping.
-		if (!IsConception(F) && !IsOmen(F) && !IsMetaFact(F) && !IhUI::IsIntimate(F.Text))
+		if (IsShowableHeadline(F))
 		{
 			FIHFactView Shown = F;
 			Shown.Text = ShownString(F.Text, INDEX_NONE, F.Year);
@@ -2154,6 +2162,9 @@ void UIhUISubsystem::PushReduceMotionToCinematics()
 	if (UIHCinematicsSubsystem* Cine = World ? World->GetSubsystem<UIHCinematicsSubsystem>() : nullptr)
 	{
 		Cine->SetReduceMotion(GetDefault<UIhAccessibilitySettings>()->GetSettings().bReduceMotion);
+		// The UI's content rules for gap headlines (a world subsystem: set again each
+		// Living and Dying). A plain function: nothing to capture.
+		Cine->SetHeadlineFilter([](const FIHFactView& F) { return IhUISubsystemImpl::IsShowableHeadline(F); });
 	}
 }
 

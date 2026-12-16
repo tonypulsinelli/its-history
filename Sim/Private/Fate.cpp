@@ -114,7 +114,7 @@ bool livesInPastHome(const World& w, SoulId sid) {
 }
 
 static void checkHomeAgain(World& w, SoulId sid) {
-  if (livesInPastHome(w, sid)) grant(w, sid, "Home Again");
+  if (sys::livesInPastHome(w, sid)) grant(w, sid, "Home Again");
 }
 
 // Can this omen still come to pass in the life just starting? Signs about past
@@ -154,12 +154,12 @@ void drawOmens(World& w, PersonId child) {
   for (size_t i = 0; i < rc.omenPool.size(); ++i)
     if (omenPossible(w, s, rc.omenPool[i])) pool.push_back(int(i));
   std::vector<FactId> facts;
-  std::string text = "THE ALMANAC, " + w.yearLabel() + "\nSigns for the one who came back this year:";
+  std::string text = "THE ALMANAC, " + w.yearLabel() + "\nSigns for the year:";
   for (int k = 0; k < rc.omensPerLife && !pool.empty(); ++k) {
     const int pick = w.rng.range(0, int(pool.size()) - 1);
     const int def = pool[size_t(pick)];
     pool.erase(pool.begin() + pick);
-    s.omens.push_back(OmenState{def, false});
+    s.omens.push_back(OmenState{def, false, false});
     const std::string& omen = rc.omenPool[size_t(def)].text;
     text += "\n- " + omen;
     facts.push_back(w.addFact(FactKind::Omen, 0.1, "The Almanac's sign: " + omen, {}, s.id));
@@ -191,7 +191,7 @@ static bool omenMet(const World& w, const Soul& s, const OmenDef& o) {
   if (o.kind == "past_headstone") return s.life.pastHeadstonesVisited > 0;
   if (o.kind == "past_record") return s.life.pastRecordsRead > 0;
   if (o.kind == "past_story") return s.life.pastStoriesHeard > 0;
-  if (o.kind == "home_again") return livesInPastHome(w, s.id);
+  if (o.kind == "home_again") return sys::livesInPastHome(w, s.id);
   return false;
 }
 

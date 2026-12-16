@@ -844,7 +844,8 @@ When a townsperson says something (NPC life's `UIHNpcLife::OnSpeech`), a small b
 | Lines spoken to the player | always first, with an ink outline |
 | Then | nearest to the camera, ties by person id |
 | Fade | from 15 m, down to 35% at 30 m; hidden past 30 m or off screen |
-| Length | 140 bytes of UTF-8 (about 140 letters in English; NPC life's authored lines all fit), cut at the last space past halfway (else mid-word) with "...", never inside a character |
+| Quiet lines (UI-18) | NPC life's `Topic` `Condole`, `Remember` (graveside memories) and `Farewell` (`ih::ui::isQuietTopic`): same order and fade, but 80% strength, a fainter panel (0.72), muted words (#A9A191) and a 1 px ink edge (not 1.5) when said to the player |
+| Length | 140 bytes of UTF-8 (about 140 letters in English; NPC life's authored lines all fit), cut at the last space past halfway (else mid-word) with "...", never inside a character. If the safety pass swaps in wording that doesn't fit, the bubble isn't shown. A distance that isn't a number hides it too (QA fuzz, S4) |
 
 Every frame the HUD projects each speaker's head (capsule top + 35 cm, from `AIHTownDirector::FindCharacter`) into the viewport and moves the bubble there. Bubbles draw behind every HUD panel (negative ZOrder), nearer bubbles on top. Every character a renderer draws as a gap (tabs, line breaks, no-break, thin and ideographic spaces, Braille blank) is collapsed to one space, and every invisible one (Unicode default-ignorables such as zero-width spaces, bidi marks, variation selectors and tag characters, soft hyphens, control characters) is dropped, before the safety pass, and the trimmed line is checked again. The player's own character never gets a bubble from NPC life. Bubbles are hit-test invisible and never take focus. The words are NPC life's; the UI only trims them, and its usual rules (no intimate wording, no suicide method) still apply through `safeText`.
 
@@ -871,8 +872,12 @@ choice included), or when the layout is rebuilt:
 Cinematics picks its cards from the sim's raw headline list, so the UI
 matches by fact id against `FIhTimeSkipVM::AllowedHeadlines` (every headline
 past the UI's filters: no conception, omens, soul bookkeeping or intimate
-text) and runs each through `safeText`. A card the UI does not allow simply
-doesn't show.
+text) and runs each through `safeText`. The same rule
+(`IsShowableHeadline`) is also Cinematics' headline filter
+(`UIHCinematicsSubsystem::SetHeadlineFilter`, set with Reduce motion at every
+Living and Dying, since it's a world subsystem), so a headline the UI won't show
+never gets a card or a pause in the counter (UI-19). The fact-id check stays as
+a second guard.
 
 The birth choice still takes the card (the lift holds while the sim waits),
 with the "What happened" list hidden so the years stay a surprise. Once a
