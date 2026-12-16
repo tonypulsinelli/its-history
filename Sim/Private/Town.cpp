@@ -365,9 +365,17 @@ static void openAndCloseLandmarks(World& w) {
     const LandmarkDef& def = w.cfg.town.landmarks[i];
     if (def.natural) continue;
     Landmark& l = w.landmarks[i];
-    const BuildingStage st = landmarkStage(w, l);
-    const bool standing = st != BuildingStage::Ruin && st != BuildingStage::EmptyLot;
     const int need = l.open ? def.minPopulationToOpen : def.minPopulationToOpen + def.minPopulationToOpen / 10 + 1;
+    BuildingStage st = landmarkStage(w, l);
+    if ((st == BuildingStage::Ruin || st == BuildingStage::EmptyLot) && pop >= need &&
+        w.treasury >= w.cfg.economy.rebuildLandmarkCost) {
+      // The town grew back into it.
+      w.treasury -= w.cfg.economy.rebuildLandmarkCost;
+      l.condition = 80;
+      w.addFact(FactKind::Building, 0.45, l.name + " was rebuilt", {});
+      st = landmarkStage(w, l);
+    }
+    const bool standing = st != BuildingStage::Ruin && st != BuildingStage::EmptyLot;
     const bool shouldOpen = pop >= need && standing;
     if (shouldOpen == l.open) continue;
     l.open = shouldOpen;

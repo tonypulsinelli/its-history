@@ -98,9 +98,9 @@ struct TownConfig {
   };
   // Names are town.json simName values (Data/Narrative/town.json landmarks).
   std::vector<LandmarkDef> landmarks{
-      {"The Undertow", 60, false},     {"The Falls", 0, true},       {"St. Agnes", 20, false},
-      {"Rivoli Drive-In", 120, false}, {"Quarry Lake", 0, true},     {"Water Tower", 0, false},
-      {"Riverbend Mall", 150, false},  {"Iron Bridge", 0, false},
+      {"The Undertow", 40, false},    {"The Falls", 0, true},   {"St. Agnes", 15, false},
+      {"Rivoli Drive-In", 80, false}, {"Quarry Lake", 0, true}, {"Water Tower", 0, false},
+      {"Riverbend Mall", 70, false},  {"Iron Bridge", 0, false},
   };
 
   int schoolMinChildren = 6; // then the school closes
@@ -214,6 +214,8 @@ struct EconomyConfig {
   double publicRepairCostPerPoint = 2.0;
   double newHouseCost = 900.0;
   double rebuildHouseCost = 450.0;
+  // A fallen landmark (bar, drive-in, mall) the town has grown back into, paid by the treasury.
+  double rebuildLandmarkCost = 1200.0;
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
   double startingWealthPerHousehold = 120.0;
   double startingTreasury = 800.0;
@@ -404,7 +406,7 @@ struct NarrativeConfig {
   double npcRiskAversion = 1.0;            // NPCs avoid risky choices by conscientiousness x this
   // "the new neighbor" cast: someone whose household moved in next door this many days ago or less.
   int newNeighborDays = 60;
-  // Next door: same street, house numbers at most this far apart (2 = the lot either side).
+  // Next door: same street, house numbers at most this far apart (4 = two lots either side, or across the road).
   int nextDoorNumberGap = 4;
 };
 

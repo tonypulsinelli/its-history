@@ -313,6 +313,7 @@ void generateTown(World& w) {
     l.name = d.name;
     w.landmarks.push_back(l);
   }
+  // (Whether each one is open at founding is settled once the founders exist, below.)
   static const char* streets[] = {"Elm Street", "Mill Road", "Church Lane", "River Street", "Oak Avenue", "Main Street"};
   // (house names only; the town itself is always the same town)
   auto taken = [&](const std::string& n) {
@@ -401,6 +402,9 @@ void generateTown(World& w) {
     if (home != kNone) w.building(home).pastOwners.push_back(a);
   }
   w.refreshLiving();
+  // A founding town too small for a place opens without it (no fact: it was never open).
+  for (size_t i = 0; i < w.landmarks.size() && i < tc.landmarks.size(); ++i)
+    if (!tc.landmarks[i].natural) w.landmarks[i].open = w.population() >= tc.landmarks[i].minPopulationToOpen;
   // Acquaintances across town.
   for (PersonId id : w.living) {
     for (int k = 0; k < 6; ++k) {

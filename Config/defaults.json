@@ -62,7 +62,7 @@
     "landmarks": [
       {
         "name": "The Undertow",
-        "minPopulationToOpen": 60,
+        "minPopulationToOpen": 40,
         "natural": false
       },
       {
@@ -72,12 +72,12 @@
       },
       {
         "name": "St. Agnes",
-        "minPopulationToOpen": 20,
+        "minPopulationToOpen": 15,
         "natural": false
       },
       {
         "name": "Rivoli Drive-In",
-        "minPopulationToOpen": 120,
+        "minPopulationToOpen": 80,
         "natural": false
       },
       {
@@ -92,7 +92,7 @@
       },
       {
         "name": "Riverbend Mall",
-        "minPopulationToOpen": 150,
+        "minPopulationToOpen": 70,
         "natural": false
       },
       {
@@ -162,6 +162,7 @@
     "publicRepairCostPerPoint": 2,
     "newHouseCost": 900,
     "rebuildHouseCost": 450,
+    "rebuildLandmarkCost": 1200,
     "schoolEducationPerWeek": 0.0019,
     "startingWealthPerHousehold": 120,
     "startingTreasury": 800

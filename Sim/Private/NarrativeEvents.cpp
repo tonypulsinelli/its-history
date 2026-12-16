@@ -158,6 +158,20 @@ bool knownValue(const std::string& v) {
 
 bool recordKindFrom(const std::string& s, RecordKind& out);
 
+// True if lhs is opinion(a->b).field and a or b is exactly "other". Roles are
+// compared whole: opinion(mother->father) names no other, though "mother->"
+// ends in "other->".
+bool opinionNamesOther(const std::string& lhs) {
+  if (lhs.compare(0, 8, "opinion(") != 0) return false;
+  const size_t close = lhs.find(").");
+  if (close == std::string::npos) return false;
+  const std::string inner = lhs.substr(8, close - 8);
+  const size_t arrow = inner.find("->");
+  if (arrow == std::string::npos) return false;
+  return inner.substr(0, arrow) == "other" || inner.substr(arrow + 2) == "other";
+}
+
+
 // Compiles one condition string. Returns false if the director can't read it.
 // What a condition may name besides config values: landmark ids from town.json.
 struct CondEnv {
@@ -166,6 +180,16 @@ struct CondEnv {
   const std::map<std::string, std::string>* streets = nullptr; // town.json street id -> address suffix
 };
 
+// A TownConfig::landmarks name: a place, never anyone's workplace.
+bool landmarkDefNamed(const JVal& cfgJson, const std::string& name) {
+  const JVal* list = configValue(cfgJson, "town.landmarks");
+  if (list && list->type == JVal::Arr)
+    for (const JVal& l : list->arr)
+      if (const JVal* n = l.type == JVal::Obj ? l.get("name") : nullptr)
+        if (n->type == JVal::Str && n->str == name) return true;
+  return false;
+}
+
 bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
   const JVal& cfgJson = env.cfg;
   std::string s = trim(raw);
@@ -173,9 +197,9 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
     // "<role>.household.home on <street id> [or <street id> ...]": town.json street ids.
     const std::string mid = ".household.home on ";
     const size_t at = s.find(mid);
-    if (at != std::string::npos) {
-      const std::string role = s.substr(0, at);
-      if (role != "self" && role != "other" && role != "partner" && role != "mother" && role != "father") return false;
+    const std::string role = at != std::string::npos ? s.substr(0, at) : std::string();
+    // Only when the condition starts with the role; "x or self.household.home on y" splits first.
+    if (role == "self" || role == "other" || role == "partner" || role == "mother" || role == "father") {
       c.kind = EventCond::Special;
       c.lhs = "homeOnStreet";
       c.list = {role};
@@ -254,6 +278,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
       if (close == std::string::npos || !env.landmarks) return false;
       const auto it = env.landmarks->find(s.substr(f.size(), close - f.size()));
       if (it == env.landmarks->end() || it->second.empty()) return false; // not a sim building (yet)
+      if (f == "workplace(" && landmarkDefNamed(cfgJson, it->second)) return false; // nobody works there
       const std::string rest = s.substr(close + 1);
       c.rhsPath = it->second;
       if (rest == ".exists") return special("placeExists", 0) && (c.rhsPath = it->second, true);
@@ -283,7 +308,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
           if (s.compare(0, head.size(), head) != 0 || !env.landmarks) continue;
           const auto it = env.landmarks->find(s.substr(head.size()));
           if (it == env.landmarks->end()) continue; // not a landmark id: the usual compare ("== none")
-          if (it->second.empty()) return false;     // a landmark with no sim building yet
+          if (it->second.empty() || landmarkDefNamed(cfgJson, it->second)) return false; // no sim workplace
           special("workplaceIs", 0);
           c.list = {r};
           c.rhsPath = it->second;
@@ -520,7 +545,7 @@ BuildingId homeOf(const World& w, PersonId id) {
 }
 
 // People present whose household moved in next door to `self` in the last `days`
-// days (MovedIn facts), in fact order. Adults first if `adultsOnly`.
+// days (MovedIn facts), by id. Only grown-ups if `adultsOnly`.
 std::vector<PersonId> newNeighbors(const World& w, PersonId self, Day days, bool adultsOnly) {
   std::vector<PersonId> out;
   const BuildingId mine = homeOf(w, self);
@@ -1439,10 +1464,10 @@ bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfi
     // Conditions about {other} need someone cast as other.
     if (d.live && d.castOther.empty())
       for (const auto& ec : d.when)
-        if (ec.lhs.compare(0, 6, "other.") == 0 || ec.lhs.find("->other") != std::string::npos ||
-            ec.lhs.find("other->") != std::string::npos || ec.lhs == "otherWasPreviousPartner" ||
+        if (ec.lhs.compare(0, 6, "other.") == 0 || opinionNamesOther(ec.lhs) || ec.lhs == "otherWasPreviousPartner" ||
             ec.lhs == "otherIsGrandchild" || ec.lhs == "otherNotPartner" || ec.lhs == "otherIsPartner" ||
-            ec.lhs == "otherDiedWithin" || ec.lhs == "otherMovedInWithin" || (ec.lhs == "workplaceIs" && !ec.list.empty() && ec.list[0] == "other") ||
+            ec.lhs == "otherDiedWithin" || ec.lhs == "otherMovedInWithin" ||
+            ((ec.lhs == "workplaceIs" || ec.lhs == "homeOnStreet") && !ec.list.empty() && ec.list[0] == "other") ||
             (ec.kind == EventCond::InSet && ec.lhs == "other")) {
           d.live = false;
           d.notLiveWhy = "conditions on other, but no cast for other";
