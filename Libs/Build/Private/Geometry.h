@@ -48,5 +48,8 @@ uint32_t furnitureOverlapping(const Plan& plan, const Catalog& cat, const Rect& 
 int groundRoomCells(const Plan& plan, const Catalog& cat);
 bool touchesGroundRoom(const Plan& plan, const Catalog& cat, int x, int y);
 int topFloor(const Plan& plan, const Catalog& cat); // -2 when there are no rooms
+// A ground-floor door from a room to the outside (the edge's other cell has no room).
+bool isExteriorDoor(const Plan& plan, const Catalog& cat, const Piece& p);
+int exteriorDoorCount(const Plan& plan, const Catalog& cat);
 
 } // namespace ihb

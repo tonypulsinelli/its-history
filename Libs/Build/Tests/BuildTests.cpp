@@ -7,6 +7,7 @@
 #include "ItsHistoryBuild/Town.h"
 
 #include <cstdio>
+#include <limits>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -1139,6 +1140,50 @@ static void goldenHash() {
   CHECK(h == 0x3f097e783c92b1feULL); // GCC and Clang agree; MSVC is checked in CI
 }
 
+// QA edge-input fuzzing (2026-12-16, /mnt/project-files/qa/2026-12-16-libfuzz.md).
+static void qaEdgeInputs() {
+  // QA-LF-BLD-4: owners in the gap never leave a standing house without a way in.
+  int checked = 0;
+  for (uint64_t seed = 0; seed < 3000; ++seed) {
+    Plan p = startingPlan(lot(6, 8).lot, g_cat, g_rules, 2 + int(seed % 2), 2, 1 + int(seed % 2), 0);
+    GapInput g;
+    g.seed = seed * 0x9E3779B97F4A7C15ULL + 1;
+    g.conditionAfter = 30 + double(seed % 60);
+    g.dayAfter = 40000;
+    g.owners = {OwnerSpan{501, 20, 9000, {}}, OwnerSpan{502, 5000, 15000, {}}, OwnerSpan{503, 50, 20000, {}}};
+    ageThroughGap(p, g_cat, g_rules, g);
+    std::string why;
+    habitable(p, g_cat, 1000000, &why);
+    if (why == "There's no door to the outside.") std::printf("  seed %llu lost its last outside door\n", (unsigned long long)seed);
+    CHECK(why != "There's no door to the outside.");
+    ++checked;
+  }
+  CHECK(checked == 3000);
+  // QA-LF-BLD-3: a roof can't be placed where load() would refuse it.
+  Plan house = startingPlan(lot(6, 8).lot, g_cat, g_rules, 2, 2, 1, 0);
+  CHECK_EQ_REF(checkAction(house, g_cat, g_rules, adult(), Action::place("roof_gable", 99999999, 3)).refusal, Refusal::OutsideLot);
+  CHECK_EQ_REF(checkAction(house, g_cat, g_rules, adult(), Action::place("roof_gable", 0, 0, 50)).refusal, Refusal::OutsideLot);
+  CHECK(checkAction(house, g_cat, g_rules, adult(), Action::place("roof_gable", 0, 0)).refusal != Refusal::OutsideLot);
+  // QA-LF-BLD-1: load() refuses "next 0" (new uids would clash).
+  std::string text = save(lot(3, 3));
+  const size_t at = text.find("next ");
+  CHECK(at != std::string::npos);
+  if (at != std::string::npos) {
+    const size_t end = text.find('\n', at);
+    text.replace(at, end - at, "next 0");
+    Plan back;
+    std::string err;
+    CHECK(!load(text, back, err) && !err.empty());
+  }
+  // QA S4: NaN wealth can't afford anything; NaN age is too young.
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  Plan empty = lot(6, 8);
+  CHECK_EQ_REF(checkAction(empty, g_cat, g_rules, adult(nan), Action::place("room", 2, 3)).refusal, Refusal::CantAfford);
+  Builder ageless = adult();
+  ageless.ageYears = nan;
+  CHECK_EQ_REF(checkAction(empty, g_cat, g_rules, ageless, Action::place("room", 2, 3)).refusal, Refusal::TooYoung);
+}
+
 int main() {
   dataFilesLoad();
   kitModulesExist();
@@ -1154,6 +1199,7 @@ int main() {
   saveLoad();
   wearStages();
   gapIsDeterministic();
+  qaEdgeInputs();
   ownersFeelingsMatter();
   renovationRestores();
   ruinsLeaveRemnants();
