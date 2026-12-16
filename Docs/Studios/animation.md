@@ -37,7 +37,8 @@ Studio README, licences and pipeline: [`SourceArt/Animation/`](../../SourceArt/A
   - `MoodTag` (Motion Matching), `BodyAdditiveRow` + weight, and `FaceRow` (the planner's face wins).
   - `HeightBand` when `SetPartner` names the other person.
   - `Role`: call `SetPartner(other, Initiator)` on the person who starts the row and
-    `SetPartner(other, Partner)` on the other. The partner plays the initiator's row
+    `SetPartner(other, Partner)` on the other. The router does this itself from
+    `AIHCharacter::OnInteractionPartnerChanged` (Slice, PR #185), bound in BeginPlay. The partner plays the initiator's row
     (`ihanim::partnerIntent`, role b clip). Content rules are checked for both stages on both
     sides: an adult never plays a romance or adult-only row toward a minor (slow dance still lists teens).
     If the initiator is refused, the partner is refused too. Until the initiator has resolved an

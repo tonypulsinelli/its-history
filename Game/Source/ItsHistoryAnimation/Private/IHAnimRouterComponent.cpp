@@ -90,7 +90,29 @@ void UIHAnimRouterComponent::BeginPlay()
 	// ih.anim.mm 1: Motion Matching locomotion (ANM-03), off by default. Read once here;
 	// turning it on later adds the component through the cvar's change callback.
 	if (UIHLocomotionComponent::IsEnabledByCVar()) UIHLocomotionComponent::EnsureOn(Cast<AIHCharacter>(GetOwner()));
+	if (AIHCharacter* Owner = Cast<AIHCharacter>(GetOwner()))
+	{
+		Owner->OnInteractionPartnerChanged.AddUniqueDynamic(this, &UIHAnimRouterComponent::HandleInteractionPartner);
+		// A verb already running when this router attached (late attach, streaming in).
+		if (AIHCharacter* Current = Owner->GetInteractionPartner())
+		{
+			HandleInteractionPartner(Current, Owner->IsInteractionInitiator());
+			return; // SetPartner resolved
+		}
+	}
 	Resolve();
+}
+
+void UIHAnimRouterComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (AIHCharacter* Owner = Cast<AIHCharacter>(GetOwner()))
+		Owner->OnInteractionPartnerChanged.RemoveDynamic(this, &UIHAnimRouterComponent::HandleInteractionPartner);
+	Super::EndPlay(EndPlayReason);
+}
+
+void UIHAnimRouterComponent::HandleInteractionPartner(AIHCharacter* InPartner, bool bInitiator)
+{
+	SetPartner(InPartner, bInitiator ? EIHAnimRole::Initiator : EIHAnimRole::Partner);
 }
 
 void UIHAnimRouterComponent::SetMood(FName InMood, float InIntensity)
