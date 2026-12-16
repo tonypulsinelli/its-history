@@ -67,6 +67,13 @@ struct CausalRuleDef {
   // the soul takes the first birth from then until death + windowYears into a
   // household with a living sworn enemy in it, or with one as a parent.
   int windowYears = 0;
+  // Rarity (QA-16, Tony: "make Came Up Laughing rare"). The deceased must be at
+  // least this old (0 = any age); with oncePerRun the soul can fire the rule only
+  // once a run; and once every other condition is met the sim rolls `chance`
+  // (World::rng). A failed roll means the normal gap roll, as if it never applied.
+  int minAgeYears = 0;
+  bool oncePerRun = false;
+  double chance = 1.0;
   // Every other met rule skips the gap: it is the only way past the 2-year minimum.
 };
 
@@ -159,7 +166,9 @@ struct PacePreset {
 struct PacingConfig {
   double referenceLifeYears = 80.0; // a typical full life the presets are sized for
   std::string defaultPreset = "Standard";
-  std::vector<PacePreset> presets{{"Brisk", 12.0}, {"Standard", 18.0}, {"Unhurried", 24.0}};
+  // "Demo" (SIM-05, for the M1 demo GPL-06): a whole life in about 30-45 real
+  // minutes. Not offered on the new-run screen; the demo build picks it by name.
+  std::vector<PacePreset> presets{{"Brisk", 12.0}, {"Standard", 18.0}, {"Unhurried", 24.0}, {"Demo", 0.625}};
 };
 
 struct SocialConfig {
@@ -298,7 +307,10 @@ struct ReincarnationConfig {
       // Apoth/TP kept "Came Up Laughing": go over the Falls on a dare with a living
       // witness who dared you, and come back exactly 26 years later. The place
       // decides (a dare at the Falls is a drowning), not the dare's label.
-      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26, 0},
+      // Tony made it rare (QA-16): only an Elder (Marrow was old: "it isn't funny
+      // young"), once a run, and the river pays back one time in four.
+      {"marrows_bet", "Came Up Laughing", true, "any_birth", "any", 0, 0, {}, true, "", "", "the_falls", true, 26, 0,
+       61, true, 0.25},
       // Narrative's loop_your_own_heir (priority 5): leave the house to the first
       // child born in it after you die, and be that child.
       {"your_own_heir", "Your Own Heir", true, "born_in_house", "any", 0, 0, {}, true, "", "", "", false, 0, 0},

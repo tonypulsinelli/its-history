@@ -33,6 +33,11 @@ static bool ruleApplies(const World& w, const CausalRuleDef& rule, const Person&
     return false;
   if (!rule.requiredPlace.empty() && dead.deathPlace != rule.requiredPlace) return false;
   if (rule.requiresDareWitness && (dead.daredBy == kNone || !w.person(dead.daredBy).alive())) return false;
+  if (rule.minAgeYears > 0 && dead.ageYears(w.today) < double(rule.minAgeYears)) return false;
+  if (rule.oncePerRun && dead.soul != kNone) {
+    const auto& fired = w.soul(dead.soul).loopsFired;
+    if (std::binary_search(fired.begin(), fired.end(), rule.id)) return false;
+  }
   return true;
 }
 
@@ -168,6 +173,7 @@ static void incarnate(World& w, PersonId child) {
   s.life = LedgerTotals{};
   s.lifeFriendPairs.clear();
   s.lifeFeudPairs.clear();
+  w.endGap(child, plan.causalRule); // reads w.rebirth, so before it is cleared
   w.rebirth = RebirthPlan{};
   w.runState = RunState::Alive;
   // A private fact: only the soul knows. Nobody witnesses it.
@@ -175,6 +181,15 @@ static void incarnate(World& w, PersonId child) {
             "A soul returned as " + w.nameOf(child) +
                 (plan.causalRule.empty() ? "" : " (" + plan.causalRule + ")"),
             {child}, s.id);
+  if (w.eventFeed) {
+    SimEvent e;
+    e.kind = SimEventKind::Rebirth;
+    e.subject = child;
+    e.other = plan.previous;
+    e.id = plan.causalRule;
+    e.household = w.person(child).household;
+    w.emit(std::move(e));
+  }
   onIncarnated(w, child);
   achievementHook(w, "incarnation", child, plan.previous);
   if (!plan.causalRule.empty()) {
@@ -223,6 +238,9 @@ void onPlayerDeath(World& w, PersonId deadId) {
   // Causal loops first: conditions fixed and testable, no dice.
   for (const auto& rule : w.cfg.reincarnation.causalRules) {
     if (!ruleApplies(w, rule, dead)) continue;
+    // Rarity: rolled once ruleApplies passes (a rule at 1.0 never draws). For family
+    // relations this is before the child is matched, so a miss there also draws.
+    if (rule.chance < 1.0 && !w.rng.chance(rule.chance)) continue;
     if (rule.relation == "any_birth") { // no family tie: a fixed gap, then the first birth
       plan.causalRule = rule.id;
       break;
@@ -291,6 +309,7 @@ void onPlayerDeath(World& w, PersonId deadId) {
   }
   plan.latestBirth = w.today + w.cfg.reincarnation.maxGapYears * kDaysPerYear;
   w.rebirth = plan;
+  w.beginGap();
   if (plan.forcedNewborn != kNone) incarnate(w, plan.forcedNewborn);
 }
 
@@ -398,7 +417,14 @@ void weeklyAfterlife(World& w) {
       return;
     w.runState = RunState::Ended;
     w.runEnd = RunEnd::NoBirths;
+    w.endGap(kNone, plan.causalRule);
     plan.active = false;
+    if (w.eventFeed) {
+      SimEvent e;
+      e.kind = SimEventKind::RunEnded;
+      e.id = "no_births";
+      w.emit(std::move(e));
+    }
     w.addFact(FactKind::Town, 0.0, "No child was born for the soul to return as", {}, plan.soul);
     return;
   }

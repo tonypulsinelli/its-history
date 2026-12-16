@@ -5,7 +5,16 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "GameFramework/PlayerController.h"
+#include "InputAction.h"
+#include "InputCoreTypes.h"
+#include "InputMappingContext.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
@@ -50,11 +59,28 @@ namespace
 	const FLinearColor GhostOk = Hex(0x4FBF6A);
 	const FLinearColor GhostNo = Hex(0xD0483C);
 	const FLinearColor GhostPermit = Hex(0x2F7FD1); // ink blue: allowed once the permit comes through
+
+	bool SameAction(const FIHBuildAction& A, const FIHBuildAction& B)
+	{
+		return A.Piece == B.Piece && A.X == B.X && A.Y == B.Y && A.Floor == B.Floor && A.Side == B.Side &&
+		       A.Rotation == B.Rotation && A.Mark == B.Mark && A.bDemolish == B.bDemolish && A.PieceUid == B.PieceUid;
+	}
+
+	bool SameVerdict(const FIHBuildVerdict& A, const FIHBuildVerdict& B)
+	{
+		return A.bOk == B.bOk && A.Refusal == B.Refusal && A.Reason == B.Reason && A.Cost == B.Cost &&
+		       A.BuildDays == B.BuildDays && A.bNeedsPermit == B.bNeedsPermit && A.PermitFee == B.PermitFee &&
+		       A.PermitDays == B.PermitDays && A.bPermitPending == B.bPermitPending && A.Blocker == B.Blocker &&
+		       A.PlacedUid == B.PlacedUid && A.AlsoRemoved == B.AlsoRemoved;
+	}
 }
 
 AIHBuildPreview::AIHBuildPreview()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	// Ticks only while it drives itself from the local player (see Setup).
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.bTickEvenWhenPaused = true;
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	SetRootComponent(Root);
 	Ghost = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Ghost"));
@@ -85,15 +111,168 @@ void AIHBuildPreview::Setup(UIHBuildSubsystem* InOwner, int32 InBuildingId)
 		Ghost->SetMaterial(0, GhostMid);
 	}
 	Rebuild();
+	SetDriveFromLocalPlayer(bDriveFromLocalPlayer);
 }
 
 void AIHBuildPreview::EndPlay(const EEndPlayReason::Type Reason)
 {
+	RemoveLocalInput();
 	if (IsValid(BuildOwner))
 	{
 		BuildOwner->OnPlanChanged.RemoveDynamic(this, &AIHBuildPreview::HandlePlanChanged);
 	}
 	Super::EndPlay(Reason);
+}
+
+// --- driving from the local player ----------------------------------------------
+
+void AIHBuildPreview::SetDriveFromLocalPlayer(bool bOn)
+{
+	bDriveFromLocalPlayer = bOn;
+	bLeaveRequested = false;
+	if (bOn)
+	{
+		InstallLocalInput(); // retried each tick until a local controller exists
+	}
+	else
+	{
+		RemoveLocalInput();
+	}
+	SetActorTickEnabled(bOn);
+}
+
+APlayerController* AIHBuildPreview::FindLocalController() const
+{
+	const UGameInstance* GI = GetGameInstance();
+	return GI ? GI->GetFirstLocalPlayerController(GetWorld()) : nullptr;
+}
+
+bool AIHBuildPreview::InstallLocalInput()
+{
+	APlayerController* PC = FindLocalController();
+	if (DrivenBy.IsValid() && DrivenBy.Get() == PC) return true;
+	RemoveLocalInput();
+	ULocalPlayer* LP = PC ? PC->GetLocalPlayer() : nullptr;
+	UEnhancedInputLocalPlayerSubsystem* EI = LP ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(LP) : nullptr;
+	if (!EI) return false;
+
+	// Built in code, like Slice's IMC_ItsHistorySlice and UI's IMC_ItsHistoryUI.
+	BuildInputContext = NewObject<UInputMappingContext>(this, MakeUniqueObjectName(this, UInputMappingContext::StaticClass(), TEXT("IMC_ItsHistoryBuild")));
+	BuildInput = NewObject<UEnhancedInputComponent>(this, MakeUniqueObjectName(this, UEnhancedInputComponent::StaticClass(), TEXT("IHBuildInput")));
+	BuildInput->RegisterComponent();
+	auto Button = [this](const TCHAR* Name, const FKey& Key, void (AIHBuildPreview::*Fn)(const FInputActionValue&))
+	{
+		UInputAction* A = NewObject<UInputAction>(this, MakeUniqueObjectName(this, UInputAction::StaticClass(), Name));
+		A->ValueType = EInputActionValueType::Boolean;
+		A->bTriggerWhenPaused = true;
+		BuildInputActions.Add(A);
+		BuildInputContext->MapKey(A, Key);
+		BuildInput->BindAction(A, ETriggerEvent::Started, this, Fn);
+		return A;
+	};
+	// Left mouse is consumed here, so Slice's click (walk / focus) waits until build mode ends.
+	// Clicks on UI widgets never reach Enhanced Input. Esc stays UI's back action.
+	Button(TEXT("IA_Build_Confirm"), EKeys::LeftMouseButton, &AIHBuildPreview::OnConfirmKey);
+	Button(TEXT("IA_Build_Rotate"), EKeys::R, &AIHBuildPreview::OnRotateKey);
+	Button(TEXT("IA_Build_FloorUp"), EKeys::PageUp, &AIHBuildPreview::OnFloorUpKey);
+	Button(TEXT("IA_Build_FloorDown"), EKeys::PageDown, &AIHBuildPreview::OnFloorDownKey);
+	Button(TEXT("IA_Build_Demolish"), EKeys::Delete, &AIHBuildPreview::OnDemolishKey);
+	Button(TEXT("IA_Build_Leave"), EKeys::B, &AIHBuildPreview::OnLeaveKey);
+	PC->PushInputComponent(BuildInput);
+	EI->AddMappingContext(BuildInputContext, BuildInputPriority);
+
+	bSavedShowMouseCursor = PC->ShouldShowMouseCursor();
+	PC->SetShowMouseCursor(true);
+	DrivenBy = PC;
+	return true;
+}
+
+void AIHBuildPreview::RemoveLocalInput()
+{
+	if (APlayerController* PC = DrivenBy.Get())
+	{
+		ULocalPlayer* LP = PC->GetLocalPlayer();
+		UEnhancedInputLocalPlayerSubsystem* EI = LP ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(LP) : nullptr;
+		if (EI && BuildInputContext)
+		{
+			EI->RemoveMappingContext(BuildInputContext);
+		}
+		if (BuildInput)
+		{
+			PC->PopInputComponent(BuildInput);
+		}
+		PC->SetShowMouseCursor(bSavedShowMouseCursor);
+	}
+	if (BuildInput)
+	{
+		BuildInput->DestroyComponent();
+	}
+	BuildInput = nullptr;
+	BuildInputContext = nullptr;
+	BuildInputActions.Reset();
+	DrivenBy.Reset();
+}
+
+void AIHBuildPreview::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (!bDriveFromLocalPlayer) return;
+	if (bLeaveRequested)
+	{
+		// Destroys this actor; done here rather than inside input dispatch.
+		bLeaveRequested = false;
+		if (IsValid(BuildOwner))
+		{
+			BuildOwner->EndBuildMode();
+		}
+		return;
+	}
+	if (!InstallLocalInput()) return;
+	APlayerController* PC = DrivenBy.Get();
+	FVector Origin, Direction;
+	if (PC && PC->DeprojectMousePositionToWorld(Origin, Direction))
+	{
+		// Skip the verdict when the mouse hasn't moved on the lot.
+		const float Z = FloorHeight(WorkingFloor);
+		if (!FMath::IsNearlyZero(Direction.Z))
+		{
+			const float T = (Z - Origin.Z) / Direction.Z;
+			const FVector Local = GetActorTransform().InverseTransformPosition(Origin + Direction * T);
+			if (T >= 0.f && (!bHasCursor || !Local.Equals(CursorLocal, 1.f)))
+			{
+				AimFromRay(Origin, Direction);
+			}
+		}
+	}
+}
+
+void AIHBuildPreview::OnConfirmKey(const FInputActionValue&)
+{
+	if (!bGhostShown) return;
+	const FIHBuildVerdict V = Confirm();
+	if (!V.bOk && V.Refusal != NAME_None)
+	{
+		UE_LOG(LogItsHistory, Log, TEXT("Build: %s (%s)"), *V.Reason, *V.Refusal.ToString());
+	}
+}
+
+void AIHBuildPreview::OnRotateKey(const FInputActionValue&) { Rotate(1); }
+void AIHBuildPreview::OnFloorUpKey(const FInputActionValue&) { SetFloor(WorkingFloor + 1); }
+void AIHBuildPreview::OnFloorDownKey(const FInputActionValue&) { SetFloor(WorkingFloor - 1); }
+void AIHBuildPreview::OnDemolishKey(const FInputActionValue&) { SetDemolishTool(); }
+void AIHBuildPreview::OnLeaveKey(const FInputActionValue&) { bLeaveRequested = true; }
+
+void AIHBuildPreview::SendCursor(const FIHBuildAction& Shown)
+{
+	if (bCursorSent && SameAction(Shown, SentAction) && SameVerdict(CursorVerdict, SentVerdict)) return;
+	bCursorSent = true;
+	SentAction = Shown;
+	SentVerdict = CursorVerdict;
+	OnCursorChanged.Broadcast(SentAction, SentVerdict);
+	if (IsValid(BuildOwner))
+	{
+		BuildOwner->OnBuildCursorChanged.Broadcast(SentAction, SentVerdict);
+	}
 }
 
 void AIHBuildPreview::HandlePlanChanged(int32 InBuildingId)
@@ -311,6 +490,9 @@ void AIHBuildPreview::RefreshCursor()
 	if (!BuildOwner || !bHasCursor || (CursorAction.Piece.IsEmpty() && !CursorAction.bDemolish))
 	{
 		Ghost->SetVisibility(false);
+		bGhostShown = false;
+		CursorVerdict = FIHBuildVerdict();
+		SendCursor(FIHBuildAction());
 		return;
 	}
 	// Position on the lot, from its street-side corner.
@@ -372,7 +554,9 @@ void AIHBuildPreview::RefreshCursor()
 		if (CursorAction.PieceUid == 0)
 		{
 			Ghost->SetVisibility(false);
+			bGhostShown = false;
 			CursorVerdict = FIHBuildVerdict();
+			SendCursor(FIHBuildAction());
 			return;
 		}
 	}
@@ -440,6 +624,8 @@ void AIHBuildPreview::RefreshCursor()
 		GhostMid->SetVectorParameterValue(ColorParam, CursorVerdict.bOk ? GhostOk : bPermitOnly ? GhostPermit : GhostNo);
 	}
 	Ghost->SetVisibility(true);
+	bGhostShown = true;
+	SendCursor(CursorAction);
 }
 
 FIHBuildVerdict AIHBuildPreview::Confirm()

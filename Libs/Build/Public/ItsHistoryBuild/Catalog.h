@@ -78,6 +78,9 @@ struct Rules {
   int refundPct = 25;          // selling furniture back refunds this share, scaled by condition
   int minConditionToExtend = 40; // building condition below this: repair before adding structure
   int maxPoolDropCm = 120;     // a pool needs a lot flatter than this (lots.json "slope")
+  // Empty lots (BLD-06)
+  int lotPricePerCell = 20;    // price of an empty lot per 3 m cell (shop and civic lots twice that)
+  int kitDiscountPct = 10;     // a starter house kit costs this much less than its pieces one by one
   // Time-skip: later owners (basis points are chances out of 10000 per owner change)
   int replaceDecorBp = 5500;
   int demolishYardBp = 2500;
@@ -96,6 +99,7 @@ struct Rules {
     f("permit_fee", permitFee); f("permit_days", permitDays);
     f("demolish_pct", demolishPct); f("refund_pct", refundPct);
     f("min_condition_to_extend", minConditionToExtend); f("max_pool_drop_cm", maxPoolDropCm);
+    f("lot_price_per_cell", lotPricePerCell); f("kit_discount_pct", kitDiscountPct);
     f("replace_decor_bp", replaceDecorBp); f("demolish_yard_bp", demolishYardBp);
     f("demolish_structure_bp", demolishStructureBp); f("renovate_bp", renovateBp);
     f("renovate_min_wealth", renovateMinWealth); f("renovated_condition", renovatedCondition);

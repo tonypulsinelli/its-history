@@ -705,6 +705,9 @@ TEST_CASE(life_length_presets_set_the_real_time_pace) {
   // A reference 80-year life at "Brisk" takes 12 real hours.
   const double hours = day12 * cfg.pacing.referenceLifeYears * kDaysPerYear / 3600.0;
   CHECK(hours > 11.99 && hours < 12.01);
+  // SIM-05: at the demo pace the sim clock runs an 80-year life in 37.5 real minutes.
+  const double demo = realSecondsPerSimDay(cfg, "Demo") * cfg.pacing.referenceLifeYears * kDaysPerYear / 60.0;
+  CHECK(demo > 37.49 && demo < 37.51);
 }
 
 TEST_CASE(years_are_counted_from_the_founding_not_a_calendar) {
@@ -1637,11 +1640,23 @@ PersonId makeFriend(Fixture& f) {
   }
   return kNone;
 }
+CausalRuleDef& laughingRule(SimConfig& cfg) {
+  for (auto& r : cfg.reincarnation.causalRules)
+    if (r.id == "marrows_bet") return r;
+  return cfg.reincarnation.causalRules.front();
+}
+// The loop's conditions, without its rarity (age, once a run, the roll).
+SimConfig sureLaughing() {
+  SimConfig cfg;
+  cfg.health.deathChanceAtFullDanger = 1.0;
+  laughingRule(cfg).minAgeYears = 0;
+  laughingRule(cfg).chance = 1.0;
+  return cfg;
+}
 } // namespace
 
 TEST_CASE(came_up_laughing_drowning_on_a_dare_at_the_falls_returns_in_26_years) {
-  SimConfig cfg;
-  cfg.health.deathChanceAtFullDanger = 1.0;
+  SimConfig cfg = sureLaughing();
   Fixture f(9, cfg);
   f.makeAdult(Sex::Male, 25);
   const PersonId friendId = makeFriend(f);
@@ -1665,8 +1680,7 @@ TEST_CASE(came_up_laughing_drowning_on_a_dare_at_the_falls_returns_in_26_years) 
 }
 
 TEST_CASE(came_up_laughing_needs_the_place_and_a_living_darer) {
-  SimConfig cfg;
-  cfg.health.deathChanceAtFullDanger = 1.0;
+  SimConfig cfg = sureLaughing();
   {
     Fixture f(9, cfg); // nobody dared you: an ordinary gap
     f.makeAdult(Sex::Male, 25);
@@ -1717,6 +1731,62 @@ TEST_CASE(came_up_laughing_needs_the_place_and_a_living_darer) {
     CHECK(f.w().rebirth.causalRule.empty());
   }
   CHECK(std::string(kAllOmensMetFactText).compare(0, 25, "Every sign of this life h") == 0);
+}
+
+TEST_CASE(came_up_laughing_is_rare_an_elder_once_a_run_and_one_time_in_four) {
+  {
+    SimConfig cfg; // the shipped rule
+    const CausalRuleDef& r = laughingRule(cfg);
+    CHECK(r.minAgeYears == 61 && r.oncePerRun && r.chance == 0.25);
+  }
+  {
+    SimConfig cfg = sureLaughing(); // too young: an ordinary drowning
+    laughingRule(cfg).minAgeYears = 61;
+    Fixture f(9, cfg);
+    f.makeAdult(Sex::Male, 25);
+    CHECK(makeFriend(f) != kNone);
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "the_falls"));
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  {
+    SimConfig cfg = sureLaughing(); // an Elder: it comes back
+    laughingRule(cfg).minAgeYears = 61;
+    Fixture f(9, cfg);
+    f.makeAdult(Sex::Male, 61.05);
+    PersonId friendId = makeFriend(f);
+    if (friendId == kNone) { // nobody that age: make one
+      friendId = f.w().living[0] == f.me().id ? f.w().living[1] : f.w().living[0];
+      f.w().person(friendId).birthDay = f.me().birthDay;
+      f.w().touch(f.me().id, friendId).affinity = 0.9;
+      f.w().touch(friendId, f.me().id).affinity = 0.9;
+    }
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "the_falls", friendId));
+    CHECK(f.w().rebirth.causalRule == "marrows_bet");
+  }
+  {
+    SimConfig cfg = sureLaughing(); // once a run: the second time it's a drowning
+    Fixture f(9, cfg);
+    f.makeAdult(Sex::Male, 25);
+    CHECK(makeFriend(f) != kNone);
+    f.w().soul(f.sim.playerSoul()).loopsFired.push_back("marrows_bet");
+    CHECK(f.sim.player().takeRisk("Drowning", 1.0, "the_falls"));
+    CHECK(f.w().rebirth.causalRule.empty());
+  }
+  { // the roll: over many falls about one in four comes back
+    int fired = 0, tries = 0;
+    for (uint64_t seed = 1; seed <= 40; ++seed) {
+      SimConfig cfg = sureLaughing();
+      laughingRule(cfg).chance = 0.25;
+      Fixture f(seed, cfg);
+      f.makeAdult(Sex::Male, 25);
+      if (makeFriend(f) == kNone) continue;
+      if (!f.sim.player().takeRisk("Drowning", 1.0, "the_falls")) continue;
+      ++tries;
+      fired += f.w().rebirth.causalRule == "marrows_bet";
+    }
+    CHECK(tries >= 30);
+    CHECK(fired >= 3 && fired <= 18);
+  }
 }
 
 namespace {
@@ -2273,4 +2343,128 @@ TEST_CASE(an_achievement_during_the_time_skip_keeps_the_save_loadable) {
   CHECK_MSG(f.sim.load(bytes, err), err);
   CHECK(f.w().facts.back().actors.empty());
   CHECK(f.sim.resolveAfterlife());
+}
+
+// ---- Event feed (SIM-04) ----------------------------------------------------
+
+TEST_CASE(the_event_feed_reports_in_order_and_never_changes_history) {
+  Fixture off(21), on(21);
+  on.sim.enableEventFeed(true);
+  std::vector<SimEvent> all;
+  for (int week = 0; week < 5 * kWeeksPerYear; ++week) {
+    off.sim.step();
+    on.sim.step();
+    for (auto& e : on.sim.takeEvents()) all.push_back(std::move(e));
+  }
+  CHECK(off.sim.stateHash() == on.sim.stateHash());
+  CHECK(std::equal(std::begin(off.w().textRng.state), std::end(off.w().textRng.state), std::begin(on.w().textRng.state)));
+  CHECK(off.sim.takeEvents().empty()); // off: nothing recorded
+  int facts = 0, births = 0;
+  Day last = 0;
+  bool ordered = true;
+  for (const auto& e : all) {
+    ordered = ordered && e.day >= last;
+    last = e.day;
+    facts += e.kind == SimEventKind::Fact;
+    if (e.kind == SimEventKind::Birth) {
+      ++births;
+      CHECK(on.w().person(e.subject).birthDay == e.day && on.w().person(e.subject).mother == e.other);
+    }
+    if (e.kind == SimEventKind::Fact) CHECK(on.w().fact(e.fact).kind == e.factKind);
+    if (e.kind == SimEventKind::Death) CHECK(on.w().person(e.subject).deathDay == e.day);
+  }
+  CHECK(ordered);
+  CHECK(births > 0);
+  // Every fact of the five years is in the feed, once.
+  int factsSince = 0;
+  for (const auto& f : on.w().facts) factsSince += f.day > off.w().today - 5 * kDaysPerYear;
+  CHECK(facts == factsSince);
+  CHECK(on.sim.takeEvents().empty()); // drained
+}
+
+TEST_CASE(the_gap_summary_tells_what_the_time_skip_changed) {
+  Fixture f(5);
+  f.sim.enableEventFeed(true);
+  f.makeAdult(Sex::Male, 40);
+  const PersonId me = f.me().id;
+  const SoulId soul = f.sim.playerSoul();
+  CHECK(!f.sim.lastGap().valid);
+  f.sim.player().die("Fell", false);
+  const Day died = f.w().today;
+  CHECK(f.sim.resolveAfterlife());
+  const GapSummary& g = f.sim.lastGap();
+  CHECK(g.valid && g.beforeKnown);
+  CHECK(g.soul == soul && g.previous == me && g.rebornAs == f.me().id);
+  CHECK(g.deathDay == died && g.endDay == f.w().today);
+  CHECK(g.gapYears == (g.endDay - g.deathDay) / kDaysPerYear);
+  CHECK(g.buildings.size() == f.w().buildings.size());
+  CHECK(g.remembered == f.w().soul(soul).pastLifeFacts);
+  CHECK(std::find(g.births.begin(), g.births.end(), g.rebornAs) == g.births.end());
+  CHECK(std::find(g.deaths.begin(), g.deaths.end(), me) == g.deaths.end());
+  for (PersonId b : g.births) CHECK(f.w().person(b).birthDay > died);
+  for (PersonId d : g.deaths) CHECK(f.w().person(d).deathDay >= died);
+  CHECK(std::is_sorted(g.births.begin(), g.births.end()));
+  bool aged = false;
+  for (const auto& c : g.buildings) { // "after" = at the rebirth (the week's upkeep may follow)
+    CHECK(c.building >= 0 && size_t(c.building) < f.w().buildings.size());
+    aged = aged || c.conditionBefore != c.conditionAfter;
+  }
+  CHECK(g.gapYears < 2 || aged);
+  for (FactId m : g.moves)
+    CHECK(f.w().fact(m).kind == FactKind::MovedIn || f.w().fact(m).kind == FactKind::MovedOut);
+  // The feed has the death, then the rebirth, in that order.
+  const auto events = f.sim.takeEvents();
+  int deathAt = -1, rebirthAt = -1;
+  for (size_t i = 0; i < events.size(); ++i) {
+    if (events[i].kind == SimEventKind::Death && events[i].subject == me) deathAt = int(i);
+    if (events[i].kind == SimEventKind::Rebirth) {
+      rebirthAt = int(i);
+      CHECK(events[i].subject == g.rebornAs && events[i].other == me);
+    }
+  }
+  CHECK(deathAt >= 0 && rebirthAt > deathAt);
+}
+
+TEST_CASE(the_feed_on_or_off_keeps_the_hash_across_death_and_rebirth) {
+  Fixture off(7), on(7);
+  on.sim.enableEventFeed(true);
+  int moved = 0, stages = 0, deaths = 0, rebirths = 0;
+  for (int life = 0; life < 2; ++life) {
+    for (Fixture* f : {&off, &on}) {
+      f->sim.stepYears(3);
+      if (f->sim.state() != RunState::Alive) continue;
+      f->sim.player().die("Fell", false);
+      f->sim.resolveAfterlife();
+    }
+    CHECK(off.sim.stateHash() == on.sim.stateHash());
+    for (const auto& e : on.sim.takeEvents()) {
+      moved += e.kind == SimEventKind::Moved;
+      stages += e.kind == SimEventKind::BuildingStage;
+      deaths += e.kind == SimEventKind::Death;
+      rebirths += e.kind == SimEventKind::Rebirth;
+      if (e.kind == SimEventKind::BuildingStage) CHECK(e.stageBefore != e.stageAfter && e.building != kNone);
+      if (e.kind == SimEventKind::Moved) CHECK(e.building != e.fromBuilding);
+    }
+  }
+  CHECK(moved > 0 && stages > 0 && deaths > 0);
+  CHECK(rebirths >= 1);
+}
+
+TEST_CASE(a_load_keeps_the_feed_switch_and_empties_the_list) {
+  Fixture f(5);
+  f.sim.enableEventFeed(true);
+  f.makeAdult(Sex::Male, 40);
+  f.sim.player().die("Fell", false); // mid-gap save: the "before" is lost on load
+  for (int i = 0; i < 3; ++i) f.sim.step();
+  const std::string bytes = f.sim.save();
+  CHECK(!f.w().events.empty());
+  std::string err;
+  CHECK_MSG(f.sim.load(bytes, err), err);
+  CHECK(f.sim.eventFeedEnabled());
+  CHECK(f.w().events.empty());
+  CHECK(f.sim.resolveAfterlife());
+  CHECK(f.sim.lastGap().valid && !f.sim.lastGap().beforeKnown);
+  for (const auto& c : f.sim.lastGap().buildings) CHECK(c.conditionBefore == c.conditionAfter);
+  f.sim.enableEventFeed(false);
+  CHECK(f.w().events.empty());
 }

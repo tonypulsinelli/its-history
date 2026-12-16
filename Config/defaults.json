@@ -215,7 +215,10 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
-        "windowYears": 0
+        "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1
       },
       {
         "id": "own_mother",
@@ -232,7 +235,10 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
-        "windowYears": 0
+        "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1
       },
       {
         "id": "own_grandchild",
@@ -249,7 +255,10 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
-        "windowYears": 0
+        "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1
       },
       {
         "id": "marrows_bet",
@@ -266,7 +275,10 @@
         "requiredPlace": "the_falls",
         "requiresDareWitness": true,
         "fixedGapYears": 26,
-        "windowYears": 0
+        "windowYears": 0,
+        "minAgeYears": 61,
+        "oncePerRun": true,
+        "chance": 0.25
       },
       {
         "id": "your_own_heir",
@@ -283,7 +295,10 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
-        "windowYears": 0
+        "windowYears": 0,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1
       },
       {
         "id": "haunting",
@@ -300,7 +315,10 @@
         "requiredPlace": "",
         "requiresDareWitness": false,
         "fixedGapYears": 0,
-        "windowYears": 20
+        "windowYears": 20,
+        "minAgeYears": 0,
+        "oncePerRun": false,
+        "chance": 1
       }
     ]
   },
@@ -473,6 +491,10 @@
       {
         "name": "Unhurried",
         "realHoursPerLife": 24
+      },
+      {
+        "name": "Demo",
+        "realHoursPerLife": 0.625
       }
     ]
   }

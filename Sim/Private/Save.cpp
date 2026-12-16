@@ -526,7 +526,9 @@ bool Simulation::load(const std::string& bytes, std::string& error) {
   auto onLifeEvent = std::move(w.onLifeEvent);
   auto onAchievement = std::move(w.onAchievement);
   auto likeness = std::move(w.likeness);
+  const bool eventFeed = w.eventFeed; // the switch is the game's; the list and gap start over
   w = std::move(*fresh);
+  w.eventFeed = eventFeed;
   w.agent = agent;
   w.onFact = std::move(onFact);
   w.onLifeEvent = std::move(onLifeEvent);
