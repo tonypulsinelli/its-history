@@ -103,6 +103,8 @@ protected:
 	TMap<int32, FTransform> Lots;
 	FVector TownCentre = FVector::ZeroVector;
 	float TownExtent = 8000.f;
+	// The director whose lambdas sit in FIHWhereaboutsHooks (EndPlay clears only its own).
+	static const AIHTownDirector* HooksOwner;
 	// Overview frames the lots within this distance (cm) of Wren Street's centre.
 	UPROPERTY(EditAnywhere, Category = "ItsHistory") float NeighbourhoodRadius = 12000.f;
 	// Multiplies Town's district camera distance (their framing assumes a wider lens than our 40 degrees).

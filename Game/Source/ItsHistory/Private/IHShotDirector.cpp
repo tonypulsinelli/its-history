@@ -103,7 +103,7 @@ void AIHShotDirector::BuildScript()
 		}
 	});
 	Add(4.0f, TEXT("01"), [=, this]() { Shot(TEXT("01_town_day")); });
-	Add(0.5f, TEXT("close"), [=, this]() { if (PC()) PC()->FollowPlayer(); if (Cam()) Cam()->SetView(Town()->GetPlayerCharacter() ? Town()->GetPlayerCharacter()->GetActorLocation() : FVector::ZeroVector, -40.f, -24.f, 1000.f, true); if (PC()) PC()->FollowPlayer(); });
+	Add(0.5f, TEXT("close"), [=, this]() { if (PC()) PC()->FollowPlayer(); if (Cam()) { const FVector F = Town()->GetPlayerCharacter() ? Town()->GetPlayerCharacter()->GetActorLocation() : FVector::ZeroVector; Cam()->SetView(F, Cam()->ClearYaw(F, -40.f, -24.f, 1000.f), -24.f, 1000.f, true); } if (PC()) PC()->FollowPlayer(); });
 	Add(3.0f, TEXT("02"), [=, this]() { Shot(TEXT("02_player_close")); });
 	Add(0.5f, TEXT("evening"), [=, this]() { Hour(17.2f); });
 	Add(3.0f, TEXT("focus person"), [=, this]()
@@ -112,7 +112,7 @@ void AIHShotDirector::BuildScript()
 		{
 			FIHFocus F; F.Kind = EIHFocusKind::Person; F.Id = C->GetSimId();
 			Sim()->SetFocus(F);
-			if (Cam()) Cam()->SetView(C->GetActorLocation(), -40.f, -30.f, 1500.f, true);
+			if (Cam()) Cam()->SetView(C->GetActorLocation(), Cam()->ClearYaw(C->GetActorLocation(), -40.f, -30.f, 1500.f), -30.f, 1500.f, true);
 		}
 	});
 	Add(2.5f, TEXT("03"), [=, this]() { Shot(TEXT("03_talk_menu")); });
@@ -123,7 +123,7 @@ void AIHShotDirector::BuildScript()
 		{
 			FIHFocus F; F.Kind = EIHFocusKind::Building; F.Id = Home;
 			Sim()->SetFocus(F);
-			if (Cam()) Cam()->SetView(B->GetActorLocation(), -20.f, -30.f, 2200.f, true);
+			if (Cam()) Cam()->SetView(B->GetActorLocation(), Cam()->ClearYaw(B->GetActorLocation(), -20.f, -30.f, 2200.f), -30.f, 2200.f, true);
 		}
 	});
 	Add(2.5f, TEXT("04"), [=, this]() { Shot(TEXT("04_home_menu")); });

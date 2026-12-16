@@ -5,6 +5,7 @@
 #include "IHSettings.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
+#include "Engine/World.h"
 
 AIHCameraPawn::AIHCameraPawn()
 {
@@ -18,9 +19,12 @@ AIHCameraPawn::AIHCameraPawn()
 	Arm->SetupAttachment(Root);
 	// Pull in when a roof, wall or hill sits between the focus and the lens (Town's terrain and
 	// packed lots put houses right behind the player).
-	Arm->bDoCollisionTest = true;
+	Arm->bDoCollisionTest = false; // switched on in Tick for the close follow camera
 	Arm->ProbeChannel = ECC_Camera;
 	Arm->ProbeSize = 16.f;
+	// Start the probe at chest height: foci sit on the ground (or in the hillside), and a sweep that
+	// starts inside the terrain would pull the lens onto the focus.
+	Arm->TargetOffset = FVector(0.f, 0.f, 150.f);
 	Arm->bEnableCameraLag = false;
 	Arm->bInheritPitch = false;
 	Arm->bInheritYaw = false;
@@ -92,14 +96,31 @@ void AIHCameraPawn::SetView(const FVector& Focus, float Yaw, float Pitch, float 
 	}
 }
 
+float AIHCameraPawn::ClearYaw(const FVector& Focus, float PreferredYaw, float Pitch, float Distance) const
+{
+	const UWorld* World = GetWorld();
+	if (!World) return PreferredYaw;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(IHClearYaw), false, this);
+	const FVector From = Focus + FVector(0.f, 0.f, 150.f);
+	for (int32 i = 0; i < 12; ++i)
+	{
+		// Preferred, then +30, -30, +60, -60 ... around it.
+		const float Step = 30.f * float((i + 1) / 2) * (i % 2 == 1 ? 1.f : -1.f);
+		const float Yaw = PreferredYaw + Step;
+		const FVector Back = FRotator(Pitch, Yaw, 0.f).Vector() * -Distance;
+		FHitResult Hit;
+		if (!World->LineTraceSingleByChannel(Hit, From, From + Back, ECC_Camera, Params)) return Yaw;
+	}
+	return PreferredYaw;
+}
+
 void AIHCameraPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	if (bFollowing && FollowTarget.IsValid())
 	{
-		FVector T = FollowTarget->GetActorLocation();
-		T.Z = 0.f;
-		FocusPoint = T;
+		// Feet height (the capsule centre sits ~90 cm up), so hillside lots frame correctly.
+		FocusPoint = FollowTarget->GetActorLocation() - FVector(0.f, 0.f, 90.f);
 	}
 	const FVector Loc = FMath::VInterpTo(GetActorLocation(), FocusPoint, DeltaSeconds, 6.f);
 	SetActorLocation(Loc);
@@ -108,6 +129,9 @@ void AIHCameraPawn::Tick(float DeltaSeconds)
 	CurrentDistance = FMath::FInterpTo(CurrentDistance, TargetDistance, DeltaSeconds, 7.f);
 	Arm->SetWorldRotation(FRotator(CurrentPitch, CurrentYaw, 0.f));
 	Arm->TargetArmLength = CurrentDistance;
+	// Pull in past roofs only for the close follow camera; overviews and framed shots keep their
+	// distance (a probe there snaps the lens onto whatever roof sits on the line).
+	Arm->bDoCollisionTest = bFollowing && CurrentDistance < 4000.f;
 	UpdateTiltShift();
 }
 

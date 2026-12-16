@@ -98,8 +98,13 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
   `BP_ITH_House*`, kinds and workplaces through `Data/World/kit.json`
   `assembly.sim_kind_to_recipe`). `DefaultGame.ini` names that asset. Re-run it
   whenever World art adds a building; a kind with no Blueprint stays placeholder.
-- Street dressing (lamps, trees, roads) is still placeholder in
-  `AIHTownDirector::BuildGround`.
+- Streets: with Town's road graph loaded (`Data/Town/roads.json`) the director
+  draws every edge's shape (asphalt, sidewalks, centre dashes, lamps and street
+  trees alternating every 17 m; real lights only within 1.5x
+  `NeighbourhoodRadius` of Wren Street; log `IH_ROADS`). Without it the old
+  placeholder rows are built. Meshes are still engine primitives.
+- Camera: while following at under 40 m the spring arm probes `ECC_Camera` from 150 cm above the focus, so roofs
+  and hills pull the lens in. Characters ignore the Camera channel.
 
 ### Town (layout and terrain)
 - `Game/Source/ItsHistoryTown` (Town studio): `UIHTownLayout` reads
@@ -109,8 +114,18 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
 - Terrain: if `/Game/ItsHistory/Town/Levels/L_Town_Terrain` exists (built by
   Town's `ith_town_terrain` script), the director streams it at the origin on
   BeginPlay (log `IH_TERRAIN`) and drops the flat placeholder meadow.
-- Packaged builds: `ItsHistory.Build.cs` stages `Data/Narrative` and
-  `Data/Town` JSON into `Content/ItsHistory/Core/Data/<Studio>/` (NonUFS).
+- Overview: `AIHTownDirector::GetOverviewView` uses Town's camera for Wren
+  Street's district (`levels.json` anchor/height/pitch), distance scaled by
+  `OverviewLensScale` (2.4, for our 40 degree lens); without a layout it frames
+  the placed lots within `NeighbourhoodRadius` (12000 cm). Shots log `IH_OVERVIEW`.
+- Data staging: `ItsHistory.Build.cs` copies `Data/Narrative`, `Data/Town` and
+  `Data/Gameplay` JSON and `Data/Build` JSON/CSV into `Content/ItsHistory/Core/Data/<Studio>/` (NonUFS) on
+  every build; that folder is gitignored.
+
+### Pace (Gameplay)
+- `UIHSimSubsystem::SetPaceScale(float)` (0.1..16, log `IH_PACE`) multiplies sim
+  time per real second at every speed; Gameplay passes `pacing.normalScale`.
+  `GetSecondsPerSimDay()` reports the scaled value; `GetPaceScale()` reads it.
 
 ### People in the street (NPC life)
 - `IHWhereabouts.h` (ItsHistorySim): `FIHWhereaboutsHooks::Provider` answers

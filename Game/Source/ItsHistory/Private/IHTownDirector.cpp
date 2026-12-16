@@ -20,6 +20,9 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
 
+
+const AIHTownDirector* AIHTownDirector::HooksOwner = nullptr;
+
 namespace
 {
 	// Street geometry (cm). Rows of lots face a road on both sides; rows are
@@ -113,6 +116,7 @@ void AIHTownDirector::BeginPlay()
 	}
 	// Let planners (NPC life) ask where places are.
 	TWeakObjectPtr<AIHTownDirector> Weak(this);
+	HooksOwner = this;
 	FIHWhereaboutsHooks::DoorOf = [Weak](int32 BuildingId, FVector& Out)
 	{
 		const AIHTownDirector* D = Weak.Get();
@@ -132,8 +136,13 @@ void AIHTownDirector::BeginPlay()
 
 void AIHTownDirector::EndPlay(const EEndPlayReason::Type Reason)
 {
-	FIHWhereaboutsHooks::DoorOf = nullptr;
-	FIHWhereaboutsHooks::LotOf = nullptr;
+	// Another director (level travel, a second PIE world) may have installed its own hooks since.
+	if (HooksOwner == this)
+	{
+		FIHWhereaboutsHooks::DoorOf = nullptr;
+		FIHWhereaboutsHooks::LotOf = nullptr;
+		HooksOwner = nullptr;
+	}
 	if (Sim)
 	{
 		Sim->OnStepped.RemoveAll(this);
@@ -291,7 +300,7 @@ void AIHTownDirector::BuildLayoutRoads(const UIHTownLayout& Layout, FAddFn& Add,
 			const FString Tag = FString::Printf(TEXT("%d_%d"), E.Id, i);
 			auto Strip = [&](const TCHAR* Kind, const FVector& Loc, float W, float ZUp, float Thick, const FLinearColor& C)
 			{
-				UStaticMeshComponent* M = Add(*FString::Printf(TEXT("%s%s"), Kind, *Tag), CubeMesh, Loc + FVector(0, 0, ZUp), FVector((Len + W * 0.25f) / 100.f, W / 100.f, Thick), C, false);
+				UStaticMeshComponent* M = Add(*FString::Printf(TEXT("%s%s"), Kind, *Tag), CubeMesh, Loc + FVector(0, 0, ZUp), FVector((D.Size() + W * 0.25f) / 100.f, W / 100.f, Thick), C, false);
 				M->SetRelativeRotation(Rot);
 				return M;
 			};
@@ -768,6 +777,7 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 	struct FWant { int32 Id; FVector From; FVector To; bool bIndoorGoal; int32 Priority; };
 	TArray<FWant> Wants;
 	Whereabouts.Reset();
+	WalkSpeedMul.Reset();
 	const int32 Hall = Sim->GetTownHall();
 	const int32 Cemetery = Sim->GetCemetery();
 	TArray<int32> Places;
@@ -877,8 +887,9 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 			C->MoveAlong(Route(W.From, W.To), W.bIndoorGoal ? 70.f : 40.f);
 		}
 		C->SetPace(Pace * WalkSpeedMul.FindRef(W.Id, 1.f));
+		if (bEngaged) continue; // a reaction owns the activity until it lapses
 		if (const FIHWhereabouts* WA = Whereabouts.Find(W.Id)) C->SetActivity(WA->AnimId, WA->FaceAnimId);
-		if (bEngaged) continue;
+		else C->SetActivity(NAME_None, NAME_None);
 		const FVector Goal = C->GetMoveGoal();
 		if (!W.To.IsZero() && FVector::Dist2D(Goal, W.To) > 200.f)
 		{
@@ -894,7 +905,7 @@ void AIHTownDirector::UpdatePeople(float DeltaSeconds)
 	{
 		if (!Keep.Contains(P.Key)) Gone.Add(P.Key);
 	}
-	for (int32 Id : Gone) { DespawnPerson(Id); ReactedTo.Remove(Id); }
+	for (int32 Id : Gone) { DespawnPerson(Id); ReactedTo.Remove(Id); EngagedUntil.Remove(Id); }
 	UpdateReactions();
 
 	// Refresh looks occasionally (ageing, echo rings).
