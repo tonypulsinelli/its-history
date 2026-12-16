@@ -356,21 +356,18 @@ PlacementTagVM buildPlacementTag(const ihb::Catalog& cat, const ihb::Rules& rule
     const ihb::PieceDef* d = buildDefOf(cat, act.def);
     vm.title = d ? pieceDisplayName(*d) : act.def;
   }
-  vm.priced = v.ok() || v.refusal == ihb::Refusal::NeedsPermit || v.refusal == ihb::Refusal::CantAfford;
+  // check() prices every known piece, refused or not (Build PR #39).
+  vm.priced = v.refusal != ihb::Refusal::UnknownPiece && v.refusal != ihb::Refusal::NoSuchPiece;
   vm.cost = v.cost;
   vm.refund = v.cost < 0;
   vm.buildDays = v.buildDays;
-  const ihb::PieceDef* listed = vm.demolish ? nullptr : buildDefOf(cat, act.def);
-  if (!vm.priced && !listed) {
-    // A refused demolish or an unknown piece: no price to show (never "Free").
-    vm.costTag.clear();
-    vm.daysTag = vm.demolish ? std::string("Instant") : std::string();
-  } else if (vm.priced) {
+  if (vm.priced) {
     vm.costTag = formatBuildMoney(v.cost);
     vm.daysTag = vm.demolish ? std::string("Instant") : formatBuildDays(v.buildDays);
   } else {
-    vm.costTag = formatBuildMoney(listed->signature ? 0.0 : double(listed->cost));
-    vm.daysTag = formatBuildDays(listed->buildDays);
+    // Nothing there, or not in the catalog: no price to show (never "Free").
+    vm.costTag.clear();
+    vm.daysTag.clear();
   }
   vm.permit = v.permit;
   vm.permitFee = v.permitFee;

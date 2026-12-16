@@ -658,15 +658,13 @@ $400, has never met person 101). A large pool is hovered over the small one
 (red tag: "Something is already there. (Small pool)") and the signed step is
 selected (strong amber Echo). The tag sits near the centre in the preview.
 
-### Notes for Build (not changed by us)
+### Build fixes the panels rely on (PR #39, merged)
 
-- `availability()` greys on `cost > wealth` without the permit fee, while
-  `check()` refuses `CantAfford` on `cost + permitFee`: a room ($60, permit
-  $15) shows available at $70 but every placement says "You can't afford it".
-  The card's tooltip shows the permit so the player can tell; a fix belongs
-  in `availability()`.
-- `check()` leaves `cost` / `buildDays` at 0 when the spot is refused, so the
-  tag shows the catalog's list price then (`PlacementTagVM::priced = false`).
+- `availability()` counts the permit fee, so a greyed card and the placement
+  tag agree on "You can't afford it".
+- `check()` prices every known piece even when the spot is refused, so the tag
+  always shows the real price. Only an unknown piece or a demolish of nothing
+  is unpriced, and then no cost is shown.
 
 ### UE compile rules for the Build headers
 

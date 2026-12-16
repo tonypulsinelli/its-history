@@ -129,9 +129,8 @@ struct PlacementTagVM {
   bool needsPermitFirst = false;
   ihb::Refusal refusal = ihb::Refusal::Ok;
   std::string title;      // "Small pool", "Remove Room", "Sell Sofa"
-  // check() prices an action only when the spot itself is fine (Ok,
-  // NeedsPermit, CantAfford). Otherwise `cost` is 0 and the tags show the
-  // catalog's list price instead (priced = false).
+  // check() prices every known piece, even a refused spot. Only an unknown
+  // piece id or a demolish of nothing is unpriced (priced = false, no tags).
   bool priced = false;
   double cost = 0;        // Verdict::cost (negative = refund)
   std::string costTag;    // "$270", "+$4.50" (refund), "Free"

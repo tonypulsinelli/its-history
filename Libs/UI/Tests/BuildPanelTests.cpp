@@ -243,8 +243,8 @@ TEST_CASE(ui_build_refunds_blockers_and_demolish_lists) {
   const PlacementTagVM b = buildPlacementTag(data().cat, data().rules, plan, who, &onSofa);
   CHECK(!b.ok && b.refusal == ihb::Refusal::Occupied && b.blocker == sofa);
   CHECK(b.blockerName == "Sofa" && b.reason.find("Sofa") != std::string::npos);
-  // check() doesn't price a refused spot: the tag shows the list price, marked unpriced.
-  CHECK(!b.priced && b.cost == 0 && b.costTag == "$8");
+  // check() prices a refused spot too (Build #39): the armchair's own price.
+  CHECK(b.priced && b.cost == 8 && b.costTag == "$8");
   CHECK(s.priced && r.priced);
   // Formatting.
   CHECK(formatBuildMoney(60) == "$60");
