@@ -402,6 +402,42 @@ static void dares() {
   CHECK(thrillHurts(cfg, 7, 123, "creek_jump") == thrillHurts(cfg, 7, 123, "creek_jump"));
 }
 
+static void keepToSelf() {
+  const GameplayConfig cfg = defaultGameplayConfig();
+  const HabitDef* k = cfg.habit("keep_to_self");
+  CHECK(k && k->simLever == "keepToYourself" && k->avoidCompany && k->seasonMoodlet == "lonely");
+  HealthState s;
+  CHECK(!setHabit(cfg, s, "keep_to_self", true, 12.0)); // adolescents and up
+  CHECK(!habitLeverOn(cfg, s, "keepToYourself") && habitSocialDrain(cfg, s) == 1.0 && !habitsAvoidCompany(cfg, s));
+  CHECK(setHabit(cfg, s, "keep_to_self", true, 30.0));
+  CHECK(habitLeverOn(cfg, s, "keepToYourself") && !habitLeverOn(cfg, s, ""));
+  NEAR(habitSocialDrain(cfg, s), 1.5, 1e-12);
+  CHECK(habitsAvoidCompany(cfg, s));
+  const auto m = habitSeasonMoodlets(cfg, s);
+  CHECK(m.size() == 1 && m[0] == "lonely" && cfg.moodlet("lonely"));
+  // Health is untouched: no push, and it recovers toward 0 as usual.
+  s.score = 0.0;
+  NEAR(seasonHealthDelta(cfg, s, 0.0), 0.0, 1e-12);
+  // Autopilot never picks chat or the diner while it's on, even starved of company.
+  const SeasonClock clock(cfg.clock);
+  Needs n;
+  n.set(Need::Social, 0.0);
+  n.set(Need::Fun, 0.3);
+  AutopilotContext ctx;
+  ctx.stage = Stage::Adult;
+  ctx.clockHour = 19.0;
+  ctx.companyNearby = true;
+  const ActivityDef* before = autopilotPick(cfg, clock, n, ctx);
+  CHECK(before && (before->place != "home" && before->social > 0.0));
+  ctx.avoidCompany = true;
+  for (int h = 10; h < 22; ++h) {
+    ctx.clockHour = double(h);
+    const ActivityDef* a = autopilotPick(cfg, clock, n, ctx);
+    CHECK(!a || a->place == "home" || a->social <= 0.0);
+  }
+  CHECK(setHabit(cfg, s, "keep_to_self", false, 30.0) && !habitLeverOn(cfg, s, "keepToYourself"));
+}
+
 static void habitsAndHealth() {
   const GameplayConfig cfg = C();
   HealthState h;
@@ -795,6 +831,7 @@ int main(int argc, char** argv) {
       {"careerLadder", careerLadder},
       {"dares", dares},
       {"habitsAndHealth", habitsAndHealth},
+      {"keepToSelf", keepToSelf},
       {"director", director},
       {"skipAndMilestones", skipAndMilestones},
       {"loopDay", loopDay},

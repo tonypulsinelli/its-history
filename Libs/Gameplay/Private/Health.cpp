@@ -100,4 +100,31 @@ double habitPerformance(const GameplayConfig& cfg, const HealthState& s) {
   return p;
 }
 
+double habitSocialDrain(const GameplayConfig& cfg, const HealthState& s) {
+  double m = 1.0;
+  for (const std::string& id : s.habits)
+    if (const HabitDef* h = cfg.habit(id)) m *= h->socialDrain;
+  return m;
+}
+
+bool habitsAvoidCompany(const GameplayConfig& cfg, const HealthState& s) {
+  for (const std::string& id : s.habits)
+    if (const HabitDef* h = cfg.habit(id); h && h->avoidCompany) return true;
+  return false;
+}
+
+std::vector<std::string> habitSeasonMoodlets(const GameplayConfig& cfg, const HealthState& s) {
+  std::vector<std::string> out;
+  for (const std::string& id : s.habits)
+    if (const HabitDef* h = cfg.habit(id); h && !h->seasonMoodlet.empty()) out.push_back(h->seasonMoodlet);
+  return out;
+}
+
+bool habitLeverOn(const GameplayConfig& cfg, const HealthState& s, const std::string& lever) {
+  if (lever.empty()) return false;
+  for (const std::string& id : s.habits)
+    if (const HabitDef* h = cfg.habit(id); h && h->simLever == lever) return true;
+  return false;
+}
+
 } // namespace ihg

@@ -57,6 +57,7 @@ struct AutopilotContext {
   bool familyHome = false;    // for family dinner
   bool hasYoungChildren = false;
   bool dinerOpen = true;
+  bool avoidCompany = false;  // Keep to yourself: no social activity away from home
 };
 
 // Best activity for the character's needs now, or nullptr to idle. Ties go to

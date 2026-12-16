@@ -39,6 +39,7 @@ bool stageAllows(const ActivityDef& a, Stage s) {
 }
 
 static bool placeOk(const ActivityDef& a, const AutopilotContext& c) {
+  if (c.avoidCompany && a.social > 0.0 && a.place != "home") return false;
   if (a.place == "diner") return c.dinerOpen;
   if (a.id == "chat") return c.companyNearby;
   if (a.id == "family_dinner") return c.familyHome;
