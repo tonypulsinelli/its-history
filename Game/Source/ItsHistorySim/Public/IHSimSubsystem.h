@@ -88,6 +88,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
 	int32 GetSeed() const { return RunSeed; }
 
+	// Counts StartNewRun calls this session: caches keyed by person id reset when it changes.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
+	int32 GetRunNumber() const { return RunNumber; }
+
 	// Seconds into the current phase, and 0..1 through it (Dying, TimeSkip, Reborn).
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
 	float GetPhaseTime() const { return PhaseTime; }
@@ -278,6 +282,7 @@ private:
 	ih::Simulation* Sim = nullptr;
 	FIHPlayerAgent* Agent = nullptr;
 	int32 RunSeed = 0;
+	int32 RunNumber = 0;
 
 	EIHPhase Phase = EIHPhase::Boot;
 	float PhaseTime = 0.f;
