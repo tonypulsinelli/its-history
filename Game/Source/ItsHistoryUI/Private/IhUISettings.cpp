@@ -29,6 +29,7 @@ UIhUISettings::UIhUISettings()
 	TitleScreenClass = TSoftClassPtr<UIhActivatableScreen>(WidgetClassPath(TEXT("Screens"), TEXT("WBP_Title")));
 	NewRunScreenClass = TSoftClassPtr<UIhActivatableScreen>(WidgetClassPath(TEXT("Screens"), TEXT("WBP_NewRun")));
 	BuildBuyScreenClass = TSoftClassPtr<UIhActivatableScreen>(WidgetClassPath(TEXT("Screens"), TEXT("WBP_BuildBuy")));
+	GameplayCardScreenClass = TSoftClassPtr<UIhActivatableScreen>(WidgetClassPath(TEXT("Screens"), TEXT("WBP_GameplayCard")));
 	// Game/Scripts/ith_ui_widgets.py makes this one.
 	Theme = TSoftObjectPtr<UIhUITheme>(FSoftObjectPath(TEXT("/Game/ItsHistory/UI/Theme/DA_IH_UITheme.DA_IH_UITheme")));
 }

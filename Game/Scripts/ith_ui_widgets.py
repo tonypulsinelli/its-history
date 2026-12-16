@@ -17,7 +17,7 @@ What it does, in order (safe to re-run; it only touches /Game/ItsHistory/UI):
      when step 2 made them (left empty otherwise; the theme then finds the Font Faces).
   4. Creates the Widget Blueprints the UI subsystem loads (UIhUISettings paths):
        /Game/ItsHistory/UI/Layout/WBP_PrimaryLayout   parent UIhPrimaryLayout
-       /Game/ItsHistory/UI/Screens/WBP_Hud ... WBP_NewRun, WBP_BuildBuy  parent UIh<Name>Screen
+       /Game/ItsHistory/UI/Screens/WBP_Hud ... WBP_NewRun, WBP_BuildBuy, WBP_GameplayCard  parent UIh<Name>Screen
      with empty widget trees, compiled and saved. An empty tree means the C++
      class builds its designed layout itself (code-first); open a WBP in the
      designer to replace it with your own. An existing WBP is never rebuilt,
@@ -81,6 +81,7 @@ WIDGETS = [
     ("Screens", "WBP_Title", "/Script/ItsHistoryUI.IhTitleScreen"),
     ("Screens", "WBP_NewRun", "/Script/ItsHistoryUI.IhNewRunScreen"),
     ("Screens", "WBP_BuildBuy", "/Script/ItsHistoryUI.IhBuildBuyScreen"),
+    ("Screens", "WBP_GameplayCard", "/Script/ItsHistoryUI.IhGameplayCardScreen"),
 ]
 
 

@@ -26,9 +26,11 @@ namespace IhGameplayCardImpl
 UIhGameplayCardScreen::UIhGameplayCardScreen(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	// A card is a decision: the season waits for it.
+	// A card is a decision: the season waits for it. Gameplay's director holds
+	// the clock (BeginMoment), not the UI's pause stack: a UI SetSpeed would
+	// count as the player's own speed and switch the director off.
 	InputMode = EIhScreenInputMode::Menu;
-	bPausesGame = true;
+	bPausesGame = false;
 	bIsBackHandler = true;
 }
 

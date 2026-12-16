@@ -95,6 +95,8 @@ public class ItsHistoryUI : ModuleRules
 		});
 		// AIHPlayerController::ChooseVerb (Slice's gameplay module).
 		PrivateDependencyModuleNames.Add("ItsHistory");
+		// UIHGameplaySubsystem (Gameplay studio): stance, beats, dawn cards, mood, pacing (UI-07).
+		PrivateDependencyModuleNames.Add("ItsHistoryGameplay");
 	}
 
 	// Whether this module compiles its own copy of Libs/Build. Environment

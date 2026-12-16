@@ -1,5 +1,7 @@
 #include "IhGameplayBridge.h"
 
+#include "Containers/Ticker.h"
+
 #include "IHGameplaySubsystem.h"
 #include "IHSimSubsystem.h"
 #include "IhGameplayCardScreen.h"
@@ -373,8 +375,19 @@ void UIhGameplayBridge::ShowNext()
 	UIhGameplayCardScreen* Screen = OpenCardScreen();
 	if (!Screen)
 	{
-		// No layout (yet): answer nothing, keep the cards for when it exists.
+		// No layout (a headless run, or before the HUD exists): Gameplay must
+		// never wait on a card nobody can see. Take each default and move on.
 		bShowing = false;
+		for (const FPending& P : Queue)
+		{
+			ResolveUnseen(P);
+		}
+		Queue.Reset();
+		if (bOurMoment && Gameplay)
+		{
+			bOurMoment = false;
+			Gameplay->EndMoment();
+		}
 		return;
 	}
 	Current = Queue[0];
@@ -389,6 +402,40 @@ void UIhGameplayBridge::ShowNext()
 	Screen->OnChoiceChosen = [WeakThis](int32 Index) { if (WeakThis.IsValid()) { WeakThis->OnChoice(Index); } };
 	Screen->OnContinued = [WeakThis]() { if (WeakThis.IsValid()) { WeakThis->OnContinue(); } };
 	Screen->ShowCard(Current.Card);
+}
+
+void UIhGameplayBridge::ResolveUnseen(const FPending& P)
+{
+	if (!Gameplay)
+	{
+		return;
+	}
+	switch (P.Action)
+	{
+	case EAction::Stance:
+		Gameplay->ChooseStance(Gameplay->GetObligation().Stance); // last season's stance
+		break;
+	case EAction::Beat:
+		Gameplay->AnswerBeatChoice(INDEX_NONE); // no answer: no performance change
+		break;
+	case EAction::Moment:
+		if (P.bGameplayMoment)
+		{
+			// A milestone's BeginMoment comes right after its broadcast: end it a tick later.
+			TWeakObjectPtr<UIHGameplaySubsystem> Weak(Gameplay);
+			FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Weak](float) -> bool
+			{
+				if (UIHGameplaySubsystem* G = Weak.Get())
+				{
+					G->EndMoment();
+				}
+				return false;
+			}));
+		}
+		break;
+	default:
+		break; // dawn, chapter, dare: nothing waits on them
+	}
 }
 
 void UIhGameplayBridge::OnChoice(int32 Index)
