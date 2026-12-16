@@ -419,9 +419,9 @@ public:
 	// Cinematics' death, birth and milestone scenes (UI-20), polled by the layout
 	// every frame. OutWeight = letterbox bars 0..1 (the scene's, else the
 	// time-skip's carry-over); OutLine = the milestone's one line while the scene
-	// shows text. True while a scene plays.
+	// shows text. True while a scene or the time-skip sequence plays.
 	bool GetSceneBars(float& OutWeight, FText& OutLine) const;
-	// While a scene plays: hide the HUD and in-game panels, hold cards.
+	// While a scene or the time-skip plays: hide the HUD and in-game panels, hold cards.
 	void SetSceneCover(bool bCover);
 private:
 	// UI's Reduce motion setting, handed to the time-skip cinematic (UI-10).

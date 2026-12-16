@@ -2581,9 +2581,13 @@ bool UIhUISubsystem::GetSceneBars(float& OutWeight, FText& OutLine) const
 		return true;
 	}
 	// The death scene's bars ease out over the start of the time-skip's lift.
+	// The time-skip counts as a scene too: the cover never drops between the
+	// death scene and the time-skip screen activating (CommonUI's transition),
+	// nor during the descent before the birth scene.
 	if (Cine->IsPlaying())
 	{
 		OutWeight = Clamp01(Cine->GetFrame().Letterbox);
+		return true;
 	}
 	return false;
 }
