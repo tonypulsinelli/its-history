@@ -4,6 +4,7 @@
 #include "ItsHistoryBuild/Edit.h"
 #include "ItsHistoryBuild/History.h"
 #include "ItsHistoryBuild/Plan.h"
+#include "ItsHistoryBuild/Town.h"
 
 #include <cstdio>
 #include <fstream>
@@ -914,6 +915,217 @@ static void kitsAreDeterministic() {
   CHECK(planHash(a) == 0xb9cd9d99129e245cULL); // GCC and Clang agree; MSVC is checked in CI
 }
 
+
+// ---------------------------------------------------------------- town builders
+
+static Builder townsfolk(double wealth = 1000) {
+  Builder b;
+  b.person = 900;
+  b.soul = kNobody;
+  b.ageYears = 52;
+  b.wealth = wealth;
+  b.owns = true;
+  b.today = 5000;
+  return b;
+}
+
+// A plan aged to `condition` by one stranger, so pieces are worn (or remnants).
+static Plan agedHouse(double condition, uint64_t seed = 77) {
+  Plan p = sampleHouse();
+  GapInput g;
+  g.seed = seed;
+  g.conditionAfter = condition;
+  ageThroughGap(p, g_cat, g_rules, g);
+  return p;
+}
+
+static bool isRoomCat(Category c) { return c == Category::Room || c == Category::UpperRoom; }
+
+static bool samePlace(const Action& a, const Action& b) {
+  return a.kind == b.kind && a.def == b.def && a.x == b.x && a.y == b.y && a.floor == b.floor && a.side == b.side &&
+         a.rot == b.rot && a.uid == b.uid;
+}
+
+static void restoreActions() {
+  Plan p = agedHouse(30);
+  uint32_t porch = 0;
+  for (const Piece& x : p.pieces) if (x.def == "porch") porch = x.uid;
+  const int pi = p.indexOf(porch);
+  CHECK(pi >= 0);
+  const int worn = 1000 - p.pieces[size_t(pi)].condition10;
+  CHECK(worn > 0);
+  Builder b = townsfolk();
+  Verdict v = checkAction(p, g_cat, g_rules, b, Action::restore(porch));
+  CHECK(v.ok() && !v.permit && v.cost == double((30 * worn + 999) / 1000));
+  CHECK(apply(p, g_cat, g_rules, b, Action::restore(porch)).ok());
+  const Piece& q = p.pieces[size_t(p.indexOf(porch))];
+  CHECK(q.condition10 == 1000 && q.renovator == 900 && q.builder == 101 && q.soul == 7);
+  bool restored = false;
+  for (const Echo& e : recognise(p, g_cat, 7)) restored = restored || (e.uid == porch && e.restoredByOther);
+  CHECK(restored);
+  // Children and strangers can't; a missing piece is NoSuchPiece.
+  Builder kid = b;
+  kid.ageYears = 9;
+  CHECK_EQ_REF(why(p, kid, Action::restore(porch)), Refusal::TooYoung);
+  Builder stranger = b;
+  stranger.owns = false;
+  CHECK_EQ_REF(why(p, stranger, Action::restore(porch)), Refusal::NotOwner);
+  CHECK_EQ_REF(why(p, b, Action::restore(9999)), Refusal::NoSuchPiece);
+  // A remnant pool is rebuilt at full price with its permit, if its spot is free.
+  Plan ruin = agedHouse(2);
+  int pool = -1;
+  for (const Piece& x : ruin.pieces) if (x.def == "pool_small") pool = int(x.uid);
+  CHECK(pool > 0 && ruin.pieces[size_t(ruin.indexOf(uint32_t(pool)))].remnant);
+  Builder rich = townsfolk(5000);
+  v = checkAction(ruin, g_cat, g_rules, rich, Action::restore(uint32_t(pool)));
+  CHECK_EQ_REF(v.refusal, Refusal::NeedsPermit);
+  CHECK(v.cost == 270 && v.permit && v.buildDays == 7);
+  rich.permitGranted = true;
+  Plan covered = ruin;
+  CHECK(put(covered, rich, Action::place("patio", 4, 5)) != 0); // over the outline
+  CHECK_EQ_REF(why(covered, rich, Action::restore(uint32_t(pool))), Refusal::Occupied);
+  CHECK(apply(ruin, g_cat, g_rules, rich, Action::restore(uint32_t(pool))).ok());
+  const Piece& np = ruin.pieces[size_t(ruin.indexOf(uint32_t(pool)))];
+  CHECK(!np.remnant && np.readyOn == rich.today + 7 && np.renovator == 900 && np.soul == 7);
+}
+
+static void townProjectsAreDeterministic() {
+  const Plan p = agedHouse(60);
+  int some = 0;
+  for (uint64_t s = 1; s <= 400; ++s) {
+    const std::vector<Action> a = townProject(p, g_cat, g_rules, townsfolk(), s);
+    const std::vector<Action> b = townProject(p, g_cat, g_rules, townsfolk(), s);
+    CHECK(a.size() == b.size() && a.size() <= 1);
+    if (!a.empty() && !b.empty()) CHECK(samePlace(a[0], b[0]));
+    some += int(a.size());
+    if (!townProjectRolls(g_rules, s)) CHECK(a.empty());
+  }
+  CHECK(some > 0);
+}
+
+static void townProjectsNeedAnAdultOwnerWithMoney() {
+  const Plan p = agedHouse(60);
+  Builder kid = townsfolk(), teen = townsfolk(), broke = townsfolk(0), tenant = townsfolk(), debt = townsfolk(-50);
+  kid.ageYears = 8;
+  teen.ageYears = 16;
+  tenant.owns = false;
+  tenant.tenant = true;
+  int n = 0;
+  for (uint64_t s = 1; s <= 2000; ++s)
+    n += int(townProject(p, g_cat, g_rules, kid, s).size() + townProject(p, g_cat, g_rules, teen, s).size() +
+             townProject(p, g_cat, g_rules, broke, s).size() + townProject(p, g_cat, g_rules, tenant, s).size() +
+             townProject(p, g_cat, g_rules, debt, s).size());
+  CHECK(n == 0);
+}
+
+// Many seeds, applied: within budget, on the lot, and a player's work is never torn out.
+static void townProjectsKeepTheRules() {
+  const double wealths[] = {40, 300, 1200, 6000};
+  int applied = 0, restoredMine = 0;
+  for (double w : wealths)
+    for (uint64_t s = 1; s <= 1500; ++s) {
+      Plan p = agedHouse(s % 3 == 0 ? 2 : (s % 3 == 1 ? 35 : 80), s);
+      const Builder who = townsfolk(w);
+      const std::vector<Action> proj = townProject(p, g_cat, g_rules, who, s * 7919);
+      if (proj.empty()) continue;
+      std::vector<uint32_t> mine;
+      for (const Piece& q : p.pieces) if (q.soul == 7) mine.push_back(q.uid);
+      const size_t removedBefore = p.removed.size();
+      const Verdict v = applyTownProject(p, g_cat, g_rules, who, proj);
+      CHECK(v.ok());
+      if (!v.ok()) { std::printf("  town project refused: %s\n", refusalName(v.refusal)); continue; }
+      ++applied;
+      CHECK(v.cost <= double((long long)w * g_rules.townProjectMaxCostPct / 100));
+      for (const Action& a : proj) {
+        CHECK(a.kind != Action::Kind::Demolish);
+        if (a.kind == Action::Kind::Place) {
+          const PieceDef& d = g_cat.pieces[size_t(g_cat.find(a.def))];
+          CHECK(!d.signature);
+          const int cx = d.category == Category::Furniture ? a.x / kSubPerCell : a.x;
+          const int cy = d.category == Category::Furniture ? a.y / kSubPerCell : a.y;
+          CHECK(p.inLot(cx, cy));
+        } else {
+          const Piece& q = p.pieces[size_t(p.indexOf(a.uid))];
+          CHECK(q.renovator == who.person);
+          if (q.soul == 7) ++restoredMine;
+        }
+      }
+      for (uint32_t u : mine) CHECK(p.indexOf(u) >= 0); // nothing of the player's went
+      for (size_t i = removedBefore; i < p.removed.size(); ++i) CHECK(p.removed[i].soul == kNobody);
+    }
+  CHECK(applied > 100);
+  CHECK(restoredMine > 0);
+}
+
+static void townProjectsLookRight() {
+  // A plain town house, fair condition, a middling household: how often and what.
+  Plan base = lot(7, 9);
+  base = startingPlan(base.lot, g_cat, g_rules, 2, 2, 1, 0);
+  int projects = 0, rooms = 0, pools = 0, permits = 0;
+  int byCategory[size_t(Category::Count)] = {};
+  const int N = 20000;
+  for (int s = 1; s <= N; ++s) {
+    const std::vector<Action> proj = townProject(base, g_cat, g_rules, townsfolk(1500), mix(uint64_t(s)));
+    if (proj.empty()) continue;
+    ++projects;
+    const PieceDef& d = g_cat.pieces[size_t(g_cat.find(proj[0].def))];
+    ++byCategory[size_t(d.category)];
+    rooms += isRoomCat(d.category);
+    pools += d.category == Category::Pool;
+    permits += d.permit;
+  }
+  int kinds = 0;
+  for (int c : byCategory) kinds += c > 0;
+  std::printf("Town projects: %d of %d building-years, %d rooms, %d pools, %d with permits, %d kinds\n", projects, N, rooms,
+              pools, permits, kinds);
+  CHECK(projects > N * 650 / 10000 && projects < N * 950 / 10000); // ~8%
+  CHECK(rooms > 0 && rooms * 100 < projects * 30);                 // rare
+  CHECK(pools > 0 && pools * 100 < projects * 25);
+  CHECK(kinds >= 6);
+  // No permits for townsfolk: no rooms, no pools.
+  Rules noPermits = g_rules;
+  noPermits.townNpcPermits = 0;
+  for (int s = 1; s <= 3000; ++s)
+    for (const Action& a : townProject(base, g_cat, noPermits, townsfolk(1500), mix(uint64_t(s))))
+      CHECK(!g_cat.pieces[size_t(g_cat.find(a.def))].permit);
+  // Chance 0: nothing ever happens.
+  Rules never = g_rules;
+  never.townProjectChanceBp = 0;
+  int n = 0;
+  for (int s = 1; s <= 3000; ++s) n += int(townProject(base, g_cat, never, townsfolk(1500), uint64_t(s)).size());
+  CHECK(n == 0);
+}
+
+static void townRepairsComeFirst() {
+  // A worn house: whenever a project happens, it is a repair.
+  const Plan p = agedHouse(30, 5);
+  int projects = 0, repairs = 0;
+  for (uint64_t s = 1; s <= 3000; ++s) {
+    const std::vector<Action> proj = townProject(p, g_cat, g_rules, townsfolk(3000), s);
+    if (proj.empty()) continue;
+    ++projects;
+    if (proj[0].kind == Action::Kind::Restore) ++repairs;
+    else {
+      const PieceDef& d = g_cat.pieces[size_t(g_cat.find(proj[0].def))];
+      CHECK(d.category == Category::Roof); // the only other repair: a town roof (here the player's, so never)
+    }
+  }
+  CHECK(projects > 0 && repairs == projects);
+  // A town house with a worn roof gets a new roof style.
+  Plan town = startingPlan(lot(7, 9).lot, g_cat, g_rules, 2, 2, 1, 0);
+  for (Piece& q : town.pieces) q.condition10 = q.def.rfind("roof", 0) == 0 ? 200 : 900;
+  int roofs = 0;
+  for (uint64_t s = 1; s <= 3000; ++s) {
+    const std::vector<Action> proj = townProject(town, g_cat, g_rules, townsfolk(1000), s);
+    if (proj.empty()) continue;
+    CHECK(proj[0].kind == Action::Kind::Place && proj[0].def.rfind("roof", 0) == 0);
+    Plan t = town;
+    CHECK(applyTownProject(t, g_cat, g_rules, townsfolk(1000), proj).ok());
+    ++roofs;
+  }
+  CHECK(roofs > 0);
+}
+
 // A fixed scenario whose hash GCC, Clang and MSVC must all print the same.
 static void goldenHash() {
   Plan p = sampleHouse();
@@ -955,6 +1167,12 @@ int main() {
   houseKits();
   kitRefusals();
   kitsAreDeterministic();
+  restoreActions();
+  townProjectsAreDeterministic();
+  townProjectsNeedAnAdultOwnerWithMoney();
+  townProjectsKeepTheRules();
+  townProjectsLookRight();
+  townRepairsComeFirst();
   CHECK(ihbUnrealMacroTest());
   // The old name still works for plain C++ callers.
   CHECK(check(lot(), g_cat, g_rules, adult(), Action::place("room", 2, 2)).ok());

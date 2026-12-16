@@ -11,7 +11,7 @@ Every file in `Data/Narrative/` follows this spec. The validator
 | File | What it holds |
 |---|---|
 | `town.json` | Marrow Falls: founding story, streets (including footpaths and back roads Town draws), parks, districts, landmarks (mapped to sim buildings), founding families, starting legends. |
-| `rare_events.json` | The per-life rare-event pool, each with its omen (Sign) and the birth-choice it unlocks. |
+| `rare_events.json` | `almanacOmens`: player text for the sim's 10 omens (the Signs dealt today). `events`: the richer per-life rare-event pool, each with its Sign and how it relates to a sim omen. |
 | `life_events.json` | Authored moments per life stage that the sim or the game can fire. |
 | `interactions.json` | Social verbs: requirements, lines by relationship band, effects, the memory each writes. |
 | `knowledge_gating.json` | What a new incarnation can say, how it says it (by source), deflections, slips, uncanny tiers, relearning routes. |
@@ -128,6 +128,21 @@ the actor), `achievementProgress`, `unlock` (a rare event or loop hint).
 ## Death pseudo-stage
 
 `life_events.json` uses `"stage": "Death"` for dying moments, selected by `Person::causeOfDeath` (exact string, or prefix `Killed by `). It is not an `ih::LifeStage`.
+
+## Signs: `almanacOmens` and `simOmen` (checked)
+
+`rare_events.json` `almanacOmens.omens` lists the sim's omens (`RebirthChoiceConfig::omenPool`
+in `Sim/Public/ItsHistory/Config.h`): the same `id`, `kind` and `param`, in the same order.
+Each has `pastLife` (true exactly for `past_headstone`, `past_record`, `past_story`,
+`home_again`), `simTest`, `almanac` (the Almanac's line, at most 90 chars), `dream`, 2 or 3
+`echoes` on `rules.signs.channels`, `clearWhen`, `clear` and `met`. `almanac`, `met` and echo
+text are kept by the town, so they never name reincarnation.
+
+Every pool event in `events` carries `simOmen`: `{ "omen": <sim omen id or null>, "relation":
+"none" | "implies" | "related", "note" }`. `implies`: earning the event also meets that sim
+omen. `related`: same theme, doesn't meet it. The sim deals only its omen pool, so every pool
+event's `simStatus` is `needs_sim`. `sim/marrow-falls.config.json` must keep the sim's ids,
+kinds and params.
 
 ## Achievement grant rules (checked)
 

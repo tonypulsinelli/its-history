@@ -13,6 +13,11 @@
 
 namespace ihanim {
 
+// Which side of a paired/group row a person plays. Clips: role a is
+// AS_IH_<row>, role b is AS_IH_<row>__b (Data/Animation/mixamo_downloads.csv `role`).
+enum class Role : uint8_t { Initiator, Partner };
+const char* toString(Role r);  // "a" / "b": the clip-name role token
+
 struct Intent {
   std::string verb;            // a row id ("social_hug") or a verb stem ("loco_walk", "idle_stand", "needs_sleep")
   Stage stage = Stage::Adult;
@@ -23,6 +28,10 @@ struct Intent {
   bool hasPartner = false;
   Stage partnerStage = Stage::Adult;
   double heightCm = 175, partnerHeightCm = 175;
+  // Partner: `verb` is the row the initiator resolved. It is matched exactly (no
+  // mood/alias/cane swap) so both people play the same row; content rules still
+  // apply to this person's own stage (and the partner's). Ignored (-> Initiator) on solo rows.
+  Role role = Role::Initiator;
 };
 
 struct Resolution {
@@ -32,6 +41,7 @@ struct Resolution {
   bool exactStage = false;     // false: nearest stage's variant, logged as a coverage gap
   Layer layer = Layer::FullBody;
   Sync sync = Sync::Solo;
+  Role role = Role::Initiator;  // Partner only on paired/group rows
   HeightBand band = HeightBand::Same;
   bool exactBand = true;       // false: the row has no clip for the band the pair needs
   std::string mmTag;           // Motion Matching mood tag
@@ -46,8 +56,16 @@ struct Resolution {
 // someone older), then by height ratio (>= 1.3 bend, >= 1.6 kneel), then elder.
 HeightBand heightBandFor(Stage a, double heightA, Stage b, double heightB);
 
+// Intent for the other person in a paired/group row the initiator resolved:
+// same row, role Partner, stages/heights swapped. `partnerMood` is the partner's own.
+// If the initiator was refused (ok=false) the partner resolves to nothing too.
+Intent partnerIntent(const Intent& initiator, const Resolution& initiatorRes, const std::string& partnerMood,
+                     double partnerMoodIntensity);
+
 // ok=false when no row fits, or when the only fit is an adult-only or romance
-// clip borrowed for a younger stage (content rule; `why` says so).
+// clip borrowed for a younger stage (content rule; `why` says so). With a partner
+// (hasPartner), the same rule is checked for partnerStage too: nobody plays a
+// romance or adult-only row toward a partner it would be refused for.
 Resolution resolve(const Catalog& cat, const Intent& in);
 
 // ---- Locomotion ------------------------------------------------------------

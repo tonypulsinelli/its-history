@@ -91,6 +91,12 @@ struct Rules {
   int affinityEffectPct = 60;    // how much an owner's feeling for the builder moves removal
   int kinKeepPct = 50;           // a builder's own kin remove this share as often
   int listedKeepPct = 25;        // on a heritage-listed building, owners remove this share as often
+  // Town builders (Town.h): townsfolk households fixing up their own homes, a year at a time.
+  int townProjectChanceBp = 800;   // chance per lived-in building per year that its household does a project
+  int townProjectMaxCostPct = 25;  // a project costs at most this share of the household's wealth
+  int townExtensionShareBp = 1000; // of the projects that aren't repairs, this share try an extra room first
+  int townWornBelowPct = 50;       // a piece below this condition is worn enough to fix up
+  int townNpcPermits = 1;          // 1: the town grants townsfolk permits by itself; 0: no permit pieces for them
   // Visiting `name = value` for the CSV reader and the dump; keep this list complete.
   template <class F> void visit(F&& f) {
     f("teen_age", teenAge); f("adult_age", adultAge);
@@ -105,6 +111,9 @@ struct Rules {
     f("renovate_min_wealth", renovateMinWealth); f("renovated_condition", renovatedCondition);
     f("affinity_effect_pct", affinityEffectPct); f("kin_keep_pct", kinKeepPct);
     f("listed_keep_pct", listedKeepPct);
+    f("town_project_chance_bp", townProjectChanceBp); f("town_project_max_cost_pct", townProjectMaxCostPct);
+    f("town_extension_share_bp", townExtensionShareBp); f("town_worn_below_pct", townWornBelowPct);
+    f("town_npc_permits", townNpcPermits);
   }
   // Parses rules.csv (`key,value`). Unknown keys are an error so typos don't hide.
   bool parseCsv(const std::string& text, std::string& error);

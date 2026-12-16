@@ -129,6 +129,119 @@ of all lives ever hold a job: a sim job-market question, raised with Sim.
 The slice preset (SIM-05) will show up as another column once the sim adds it
 to `pacing.presets`; the run reads the list from the sim config.
 
+## Economy (GPL-07)
+
+Ops and Build reported that lots look too dear next to kits (an 8x12 lot 1,920,
+a 2-room kit about 180). Ops' target: in seeded runs a mid-career adult can
+afford an extension (a room or two) after a few seasons to a couple of years of
+ordinary saving (read here as 0.5-2 years), and a lot plus a starter house
+takes about 5-15 years.
+
+**How it is measured.** `its_history_gameplay_simrun --economy` (ctest
+`gameplay_simrun_economy`) prices four things with Build's own library and CSVs
+(`ihb::lotPrice`, `houseKit` + `priceKit`, `checkAction`; the CMake links
+`Libs/Build` read-only), permit fee included:
+
+- 1-room extension: one `room` beside the town's 2x2 one-storey house on an 8x12 lot;
+- 2-room kit: `houseKit(empty 8x12 lot, 2 rooms, 1 storey)`;
+- 8x12 lot: `lotPrice`;
+- lot + starter house: the lot plus a 4-room one-storey kit (the town's 2x2 footprint).
+
+At the first season start at or past 25, 35, 45 and 55 it reads the player
+household's wealth, the player's take-home wage (the sim's `wageOf` formula
+after `taxRate`), the household's weekly net (every member's take-home less
+`livingCostPerMemberPerWeek` x members) and the wealth change over the past
+year, then prints weeks of the player's wage and years of household saving per
+item. "Mid-career" = ages 35 and 45 with a job and a positive household net.
+The agent never spends, so State hashes are unchanged by `--economy`.
+`--build-data DIR` reads other copies of `catalog.csv` and `rules.csv`;
+`--sim-config F` applies a sim config JSON like the runner's `--config`.
+
+**Finding.** Lots aren't too dear for the sim's wages. Everything is too cheap.
+A mid-career household saves about 20-30 a week: two earners, a career level
+or two, and living costs of only 2.2 a member. A room is a few weeks' wage,
+and a lot plus a house is little more than a year of saving. Wealth piles up
+with nothing to spend it on: the median lean household has about 21,000 at 35
+and 37,000 at 55. Lots look dear only next to kits: a lot costs about 11 times
+a 2-room kit.
+
+**Smaller change: Build's prices.** Changing the sim can't meet both targets.
+It scales all four items by the same factor, so their ratios stay fixed: the
+lot plus a house costs 29 times a 1-room extension. Over 0.5-2 years for the
+extension and 5-15 for the lot plus house, that leaves a window of about 2%
+(extension 0.50-0.51 years). It would also hit every NPC household. A trial with
+`livingCostPerMemberPerWeek` 2.2 -> 7.4 (`--sim-config`, seeds 1-6, lean) left
+the median player household at 0 wealth at 25 and 35. 27 of its readings had
+wealth 0 (4 before). The households that still saved went on saving fast
+(extension 0.07 years, lot + house 1.97). It also changed every State hash. Build's prices only
+touch build mode. Scaling every catalog price and the permit fee by 15 keeps the
+catalog's internal balance. Setting the lot price per cell to 90 brings the lot
+down to about 3 times a 2-room kit and 2 times a starter house.
+
+Before and after, seeds 1-6, 3 lives each, median years of household saving at
+mid-career [p25-p75]:
+
+| | 1-room extension | 2-room kit | 8x12 lot | lot + starter house |
+|---|---|---|---|---|
+| Price before | 75 | 179 | 1,920 | 2,207 |
+| Price after | 1,125 | 2,682 | 8,640 | 12,942 |
+| Lean (14 samples), before | 0.04 [0.03-0.05] | 0.11 [0.08-0.11] | 1.13 [0.89-1.20] | 1.30 [1.03-1.38] |
+| Lean (14 samples), after | **0.66** [0.52-0.71] | **1.58** [1.25-1.68] | 5.10 [4.02-5.42] | **7.64** [6.02-8.12] |
+| All four styles (57 samples), before | 0.05 [0.04-0.09] | 0.12 [0.10-0.21] | 1.24 [1.04-2.26] | 1.42 [1.19-2.59] |
+| All four styles (57 samples), after | **0.73** [0.61-1.32] | **1.73** [1.45-3.15] | 5.57 [4.66-10.16] | **8.35** [6.98-15.21] |
+| Target | 0.5-2 | 0.5-2 | | 5-15 |
+
+Lean, medians by age (wealth; weekly take-home and household net; weeks of the
+player's take-home wage, before -> after):
+
+| Age | Lives | Wealth | Take-home /wk | Household net /wk | 1-room ext | 2-room kit | 8x12 lot | lot + house |
+|---|---|---|---|---|---|---|---|---|
+| 25 | 14 | 9,286 | 0.0 | 15.9 | 5 -> 72 | 11 -> 172 | 123 -> 553 | 141 -> 828 |
+| 35 | 14 | 21,482 | 6.5 | 23.9 | 4 -> 57 | 9 -> 135 | 97 -> 435 | 111 -> 651 |
+| 45 | 13 | 25,247 | 15.0 | 30.7 | 3 -> 51 | 8 -> 121 | 86 -> 389 | 99 -> 582 |
+| 55 | 12 | 37,416 | 9.9 | 30.6 | 3 -> 52 | 8 -> 123 | 88 -> 397 | 101 -> 595 |
+
+(Take-home medians count players without a job as 0. Only about half of lives
+ever hold a job, see GPL-02. Weeks of wage use only lives with a job.)
+
+Per seed (lean, after), the medians spread: extension 0.48-1.01 years and lot +
+house 5.6-11.6 years over seeds 1 and 3-6. Seed 2 has a single mid-career
+sample, a low earner (2.05 and 23.6). The pooled medians meet both targets, for
+lean alone and for all four styles.
+
+To reproduce: `its_history_gameplay_simrun --seeds 1-6 --lives 3 --style lean
+--economy`, then the same with `--build-data DIR`, where DIR holds the edited
+copies below.
+
+**Proposed edits (for Build; Sim: none).**
+
+- `Data/Build/rules.csv`: `permit_fee` 15 -> 225; `lot_price_per_cell` 20 -> 90.
+- `Libs/Build/Public/ItsHistoryBuild/Catalog.h` (`Rules` defaults must match
+  rules.csv): `permitFee` 15 -> 225; `lotPricePerCell` 20 -> 90, and its comment
+  "about a third of a room" becomes "about a tenth of a room".
+- `Data/Build/catalog.csv`, column `cost`, every row x15:
+  `room` 60 -> 900, `room_upper` 80 -> 1200, `basement` 90 -> 1350, `wall` 4 -> 60, `door` 6 -> 90,
+  `window` 8 -> 120, `stairs` 25 -> 375, `roof_gable` 40 -> 600, `roof_hip` 45 -> 675, `roof_flat` 30 -> 450,
+  `porch` 30 -> 450, `deck` 25 -> 375, `pool_small` 270 -> 4050, `pool_large` 540 -> 8100, `path` 6 -> 90,
+  `driveway` 14 -> 210, `patio` 10 -> 150, `fence_picket` 3 -> 45, `fence_iron` 7 -> 105, `hedge` 2 -> 30,
+  `garden_wall` 7 -> 105, `garden_bed` 4 -> 60, `tree` 10 -> 150, `treehouse` 35 -> 525, `initials_step` 5 -> 75,
+  `height_chart` 1 -> 15, `paint` 3 -> 45, `wallpaper` 4 -> 60, `floor_wood` 6 -> 90, `bed_single` 12 -> 180,
+  `bed_double` 20 -> 300, `sofa` 18 -> 270, `armchair` 8 -> 120, `table_dining` 14 -> 210, `desk` 10 -> 150,
+  `bookcase` 9 -> 135, `tv_crt` 22 -> 330, `record_player` 15 -> 225, `poster` 2 -> 30, `fridge` 25 -> 375,
+  `stove` 20 -> 300, `grandfather_clock` 40 -> 600, `piano` 60 -> 900, `bench_garden` 8 -> 120, `grill` 10 -> 150,
+  `swing_set` 18 -> 270, `mailbox` 4 -> 60.
+  The targets only need the build pieces (rooms, door, window, roof, permit). Build may keep furniture
+  cheaper if it wants; scaling every row keeps the catalog's balance.
+- Build's tests that hard-code today's prices: `Libs/Build/Tests/BuildTests.cpp`
+  lines 200 and 680 (`v.cost == 60` -> 900) and 775 (the "a third of a room per
+  cell" check; with 90 a cell is a tenth of a room). Build's own run will find others.
+
+**Notes for Sim and Build (not part of the proposal).** Wealth has no real sink:
+it reaches tens of thousands by middle age. So Build's `renovate_min_wealth` (300,
+"well-off") counts nearly every household as well-off. Sim's `newHouseCost` 900
+and `rebuildHouseCost` 450 sit below the new player starter house (4,302).
+These are worth a look when Sim next tunes the economy.
+
 ## Asks to other studios
 
 - **Sim** (future SIM cards via the coordinator): `takeRisk(what, danger)`;
@@ -153,6 +266,23 @@ pacing director with Skip ahead, a loop day, the season summary). Source in
 `SourceArt/Gameplay/Prototype/`: edit `template.html`, then run `build.py`
 to bake the current data into `index.html`. Beat cards there are samples
 until Narrative writes the decks; Deadly dares roll in the page only.
+
+## Keep to yourself (SIM-22, the Unmarked achievement)
+
+A way of living in the habits panel, from 13: habit `keep_to_self`. It is free
+and persists until switched off. The glue switches the sim's
+`keepToYourself(bool)` on the toggle and checks it again at every season close.
+While it is on, nobody outside the household starts anything with you, the
+town's familiarity with you fades, and social life events pick you less. What it
+costs is on Gameplay's side: Social drains 1.5x (`socialDrain`), every season
+closes with a Lonely moodlet (-0.1 for 24 played hours, `seasonMoodlet`), and
+Autopilot never seeks company away from home (`avoidCompany`: chat, a night
+out, eating at the diner; playing on your own still happens). Family dinner
+still happens. The player's own social verbs still work and don't switch it
+off. No direct health or performance effect, but the lower mood shows in both
+through the mood modifier and hard living. Gameplay state isn't saved yet, so
+after loading a save the next season close re-syncs the sim flag from the
+habits panel, like the other levers.
 
 ## Unreal glue (GPL-03)
 
@@ -185,6 +315,7 @@ compiles and runs with all of them missing.
 | `IHG_SIM_WORK_PERFORMANCE` | SIM-12 `setWorkPerformance(double)` | the gameplay ladder shows a title only |
 | `IHG_SIM_LIFESTYLE` | SIM-11 `setLifestyle(double)` (the glue passes 0..1, 1 = healthiest) | health score shown, sim health unchanged |
 | `IHG_SIM_UNBORN` | SIM-13 `unbornChildren()` | no loop-day marking for due dates |
+| `IHG_SIM_KEEP_TO_SELF` | SIM-22 `keepToYourself(bool)` / `keepsToSelf()` | the habit costs Social and Autopilot avoids company, but the town still seeks you out |
 | `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` | Normal runs at the raw clock (lives ~half length) |
 | `IHG_SLICE_VERB_PLACE` | Slice `FIHVerbOption::Place` | the sim records no place for a dare death |
 | `IHG_SLICE_VERB_DANGER` | Slice `FIHVerbOption::Danger` (`float Danger` in IHTypes.h) | Reckless dares off; Deadly is the plain takeRisk |

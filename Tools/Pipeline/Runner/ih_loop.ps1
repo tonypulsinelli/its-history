@@ -67,7 +67,7 @@ function Get-Cap($name) { return Get-Setting $name $script:DefaultCapMin }
 
 # Steps that start no Unreal process and use little memory: they skip the memory guard.
 function Get-LightSteps {
-  return @('loggrep', 'sync', 'unpack', 'close_editor', 'enginefile', 'listdl', 'findfab', 'wait_no_editor')
+  return @('loggrep', 'close_editor', 'enginefile', 'listdl', 'findfab', 'wait_no_editor')
 }
 
 # Overridable in tests. Physical memory in GB: @{ free = ...; total = ... }, or $null if unknown.
@@ -207,7 +207,8 @@ function Move-Bounded($file, $dir, $keep) {
 #   light      starts no Unreal process; never gated (loggrep, sync of logs, close_editor...).
 #   exclusive  runs alone: nothing else of ours runs beside it, and it waits for foreign Unreal
 #              processes to end. Every step not listed is exclusive, so v2 behaviour is the default.
-#              build* is always exclusive (UBT can't relink DLLs a running editor or game holds).
+#              build*, sync*, unpack* and package* are always exclusive: they change the one shared tree
+#              in C:\ItsHistory or relink DLLs a running editor or game holds.
 #   shared     may overlap other shared steps. The number is its expected RAM peak in percentage
 #              points (MetaHuman editor ~30, -game shots ~10). Only list a step as shared once it
 #              reads its inputs per job (%IH_JOB%) and writes its result to %IH_RESULT%.
@@ -225,7 +226,9 @@ $script:Stopping = $false
 function Get-StepClass($name) {
   if ((Get-LightSteps) -contains $name) { return @{ class = 'light'; est = 0 } }
   $f = Join-Path $Tools 'steps.txt'
-  if (($name -notlike 'build*') -and (Test-Path $f)) {
+  # Steps that change the shared tree in C:\ItsHistory or relink its DLLs always run alone.
+  $treeStep = ($name -like 'build*') -or ($name -like 'sync*') -or ($name -like 'unpack*') -or ($name -like 'package*')
+  if ((-not $treeStep) -and (Test-Path $f)) {
     foreach ($l in Get-Content $f) {
       if ($l -match '^\s*([A-Za-z0-9_-]+)\s*=\s*(shared|exclusive|light)\s*(,\s*(\d+))?\s*$' -and $Matches[1] -eq $name) {
         $est = 20; if ($Matches[4]) { $est = [int]$Matches[4] }
