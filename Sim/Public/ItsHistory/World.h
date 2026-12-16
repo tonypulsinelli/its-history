@@ -169,7 +169,7 @@ private:
   std::unordered_map<uint64_t, Opinion> opinions_;
   std::vector<std::vector<PersonId>> contacts_;
   std::vector<std::unordered_map<FactId, size_t>> knowIndex_;
-  friend uint64_t hashWorld(const World& w);
+  friend IH_API uint64_t hashWorld(const World& w); // every declaration must carry IH_API (MSVC C4273)
 };
 
 IH_API uint64_t hashWorld(const World& w);
