@@ -328,11 +328,15 @@ The game sets these from its season beats; the sim rolls every outcome.
 | `setEducationEffort(mult)` | Multiplies school learning, clamped to `career.educationEffortMin..Max` (0.25..2). |
 | `setWorkPerformance(p)` | 0..1. Yearly, above `career.promoteAbove` (0.6) and after `yearsPerPromotion` (3) at a level, a `promoteChance` (0.5) roll promotes; below `fireBelow` (0.25) a `fireChance` (0.3) roll fires. NPCs' performance comes from conscientiousness, ambition and education. |
 | `careerLevel()` | 0 without a job, else 1..5. Wage × (1 + `wageStepPerLevel` × (level − 1)). A new workplace starts at 1. |
-| `quitJob()` | Costs an action; no new job for `career.jobBarDays` (one season). Being fired bars the same. |
+| `quitJob()` | Costs an action; no new job for `career.jobBarDays` (one season). Being fired bars the same. The town hires once a year, so in practice the next job comes at the first yearly job market after the bar: a firing (rolled on market day) always waits a year. |
 | `unbornChildren()` | Every pregnancy the current self is mother or father of (mother, father, due day), soonest first. |
 
 The defaults for lifestyle and effort are neutral, so NPCs live exactly as
 before; careers apply to everyone, so NPC wages now rise with promotions.
+Invalid input (NaN) counts as the neutral value: ordinary lifestyle and effort,
+performance judged from traits, a harmless dare.
+
+## Save files
 
 
 

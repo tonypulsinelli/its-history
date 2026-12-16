@@ -441,7 +441,7 @@ void PlayerApi::die(const std::string& cause, bool bySuicide) {
 }
 
 static double riskChanceFor(const World& w, double danger) {
-  const double d = danger < 0.0 ? 0.0 : (danger > 1.0 ? 1.0 : danger);
+  const double d = !(danger > 0.0) ? 0.0 : (danger > 1.0 ? 1.0 : danger); // NaN -> 0
   return w.cfg.health.deathChanceAtFullDanger * det::powi(d, std::max(1, w.cfg.health.riskDangerExponent));
 }
 
@@ -460,18 +460,19 @@ bool PlayerApi::takeRisk(const std::string& what, double danger) {
 
 void PlayerApi::setLifestyle(double healthScore) {
   if (!alive()) return;
-  self().lifestyle = sys::clamp01(healthScore);
+  self().lifestyle = healthScore == healthScore ? sys::clamp01(healthScore) : 0.5; // NaN -> ordinary
 }
 
 void PlayerApi::setEducationEffort(double m) {
   if (!alive()) return;
   const auto& k = world().cfg.career;
+  if (!(m == m)) m = 1.0; // NaN -> ordinary
   self().educationEffort = m < k.educationEffortMin ? k.educationEffortMin : (m > k.educationEffortMax ? k.educationEffortMax : m);
 }
 
 void PlayerApi::setWorkPerformance(double perf) {
   if (!alive()) return;
-  self().workPerformance = sys::clamp01(perf);
+  self().workPerformance = perf == perf ? sys::clamp01(perf) : -1.0; // NaN -> judged from traits
 }
 
 int PlayerApi::careerLevel() const {
@@ -487,6 +488,7 @@ bool PlayerApi::quitJob() {
   const BuildingId was = me.workplace;
   me.workplace = kNone;
   me.careerLevel = 0;
+  me.careerWorkplace = kNone;
   me.jobBarredUntil = w.today + w.cfg.career.jobBarDays;
   const FactId f = w.addFact(FactKind::Town, 0.25, w.nameOf(me.id) + " quit " + w.building(was).name, {me.id}, w.playerSoul);
   w.witness(f);

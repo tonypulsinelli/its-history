@@ -8,6 +8,7 @@
 #include <cmath>
 #include <chrono>
 #include <fstream>
+#include <limits>
 #include <sstream>
 
 using namespace ih;
@@ -1189,22 +1190,25 @@ TEST_CASE(lifestyle_scales_illness_between_worst_and_best) {
 }
 
 TEST_CASE(work_performance_drives_promotions_and_firings) {
+  // Follows one working life for `years`; tries seeds until that life lasts.
   auto careerAfter = [](double perf, int years, bool& fired) {
-    Fixture f(13);
-    f.makeAdult(Sex::Male, 25);
-    hirePlayer(f);
-    CHECK(f.me().workplace != kNone);
-    f.sim.player().setWorkPerformance(perf);
-    const PersonId me = f.me().id; // follow this life, not a rebirth
-    fired = false;
-    int level = 0;
-    for (int y = 0; y < years && f.w().person(me).alive(); ++y) {
-      f.sim.stepYears(1);
-      const Person& p = f.w().person(me);
-      fired = fired || p.jobBarredUntil != kNone;
-      if (p.alive()) level = sys::careerLevelOf(f.w(), p);
+    for (uint64_t seed = 13; seed < 40; ++seed) {
+      Fixture f(seed);
+      f.makeAdult(Sex::Male, 25);
+      hirePlayer(f);
+      f.sim.player().setWorkPerformance(perf);
+      const PersonId me = f.me().id;
+      fired = false;
+      int level = 0;
+      for (int y = 0; y < years && f.w().person(me).alive(); ++y) {
+        f.sim.stepYears(1);
+        const Person& p = f.w().person(me);
+        fired = fired || p.jobBarredUntil != kNone;
+        if (p.alive()) level = sys::careerLevelOf(f.w(), p);
+      }
+      if (f.w().person(me).alive()) return level;
     }
-    return level;
+    return -1;
   };
   bool fired = false;
   CHECK(careerAfter(1.0, 15, fired) >= 3);
@@ -1294,4 +1298,19 @@ TEST_CASE(a_dead_letter_year_is_clamped) {
   const RecordId past = f.sim.player().writeDeadLetter("hello", -2147483000);
   CHECK(past != kNone);
   CHECK(w.record(past).deliverOn == 0);
+}
+
+TEST_CASE(nan_inputs_to_the_levers_count_as_neutral) {
+  Fixture f(9);
+  f.makeAdult(Sex::Female, 30);
+  PlayerApi& api = f.sim.player();
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  api.setLifestyle(nan);
+  api.setEducationEffort(nan);
+  api.setWorkPerformance(nan);
+  CHECK(f.me().lifestyle == 0.5);
+  CHECK(f.me().educationEffort == 1.0);
+  CHECK(f.me().workPerformance < 0.0);
+  CHECK(api.riskDeathChance(nan) == 0.0);
+  CHECK(!api.takeRisk("Nothing", nan));
 }

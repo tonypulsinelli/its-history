@@ -72,7 +72,6 @@ void yearlyAchievements(World& w);
 void remarkOnLikeness(World& w, PersonId newborn);
 // Gameplay levers (SIM-10..12).
 double lifestyleFactor(const World& w, double healthScore);
-double riskDeathChance(const World& w, double danger);
 int careerLevelOf(const World& w, const Person& p); // 0 without a job
 double performanceOf(const World& w, const Person& p);
 void yearlyCareers(World& w);

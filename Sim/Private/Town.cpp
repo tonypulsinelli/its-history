@@ -190,7 +190,7 @@ static double wageOf(const World& w, const Person& p) {
 int careerLevelOf(const World&, const Person& p) {
   if (p.workplace == kNone) return 0;
   // A new workplace (hired, or moved jobs) starts at level 1.
-  return p.careerWorkplace == p.workplace ? std::max(1, p.careerLevel) : 1;
+  return p.careerWorkplace == p.workplace ? std::max(1, std::min(p.careerLevel, 99)) : 1;
 }
 
 double performanceOf(const World& w, const Person& p) {
@@ -219,6 +219,7 @@ void yearlyCareers(World& w) {
         const BuildingId was = p.workplace;
         p.workplace = kNone;
         p.careerLevel = 0;
+        p.careerWorkplace = kNone;
         p.jobBarredUntil = w.today + k.jobBarDays;
         const FactId f = w.addFact(FactKind::Town, 0.3, w.nameOf(id) + " was let go from " + w.building(was).name, {id});
         w.witness(f);
@@ -389,6 +390,10 @@ static void jobMarket(World& w) {
     }
     if (best != kNone) {
       p.workplace = best;
+      // A hiring starts a career there afresh, even at a place worked before.
+      p.careerWorkplace = best;
+      p.careerLevel = 1;
+      p.careerSince = w.today;
       used[size_t(best)]++;
     }
   }
