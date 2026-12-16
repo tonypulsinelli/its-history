@@ -739,3 +739,17 @@ The wheel's **Take a risk** verb (`EIHVerb::TakeRisk`) opens the same dare confi
 
 The subsystem calls are `GetDayPlan`, `PlanActivity`, `CancelPlanned`, `SetAutopilot` and `SetHabit`, all refused outside a living life. Habits are lifestyle and never a way to choose a death. Smoking and drinking shorten a life only a little (Tony), and no text says otherwise. Console: `ih.ui.open day`.
 
+## 17. Menus in front of the game (UI-14)
+
+From the PC shots (batch 17:09): the HUD showed through the title, and a
+season card sat on top of it.
+
+- While the Menu layer's active screen is the title, New run, Settings or
+  Achievements, `UIhUISubsystem` hides the Game and GameMenu layers (the HUD,
+  Your day, the notebook) and holds gameplay cards (`UIhGameplayBridge::SetHeld`).
+  A card already up is parked unanswered at the front of the queue and comes
+  back when the menu goes. The card layer sits above the menus, so without
+  this a card would cover them and take their input. This is polled every
+  0.1 s, because CommonUI removes a closed screen only after its transition.
+- Your day sits under the HUD's name card and above its needs panel
+  (460 x 590 at 24, 172 in 1080 layout units). Its lists scroll.
