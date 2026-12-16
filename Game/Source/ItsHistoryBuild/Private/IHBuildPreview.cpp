@@ -157,12 +157,12 @@ bool AIHBuildPreview::InstallLocalInput()
 	if (!EI) return false;
 
 	// Built in code, like Slice's IMC_ItsHistorySlice and UI's IMC_ItsHistoryUI.
-	BuildInputContext = NewObject<UInputMappingContext>(this, TEXT("IMC_ItsHistoryBuild"));
-	BuildInput = NewObject<UEnhancedInputComponent>(this, TEXT("IHBuildInput"));
+	BuildInputContext = NewObject<UInputMappingContext>(this, MakeUniqueObjectName(this, UInputMappingContext::StaticClass(), TEXT("IMC_ItsHistoryBuild")));
+	BuildInput = NewObject<UEnhancedInputComponent>(this, MakeUniqueObjectName(this, UEnhancedInputComponent::StaticClass(), TEXT("IHBuildInput")));
 	BuildInput->RegisterComponent();
 	auto Button = [this](const TCHAR* Name, const FKey& Key, void (AIHBuildPreview::*Fn)(const FInputActionValue&))
 	{
-		UInputAction* A = NewObject<UInputAction>(this, Name);
+		UInputAction* A = NewObject<UInputAction>(this, MakeUniqueObjectName(this, UInputAction::StaticClass(), Name));
 		A->ValueType = EInputActionValueType::Boolean;
 		A->bTriggerWhenPaused = true;
 		BuildInputActions.Add(A);

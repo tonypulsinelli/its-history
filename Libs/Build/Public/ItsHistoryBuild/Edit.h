@@ -134,7 +134,8 @@ std::vector<Action> houseKit(const Plan& plan, const Catalog& cat, const Rules& 
 
 // Prices a list of actions as one purchase: checks them in order on a copy of
 // the plan and sums cost (place costs less kit_discount_pct), the longest
-// build time and one permit fee per piece that needs a permit. Permits are
+// build time and one permit fee if any piece needs a permit (one application
+// covers the whole kit). Permits are
 // reported (permit, permitFee, permitDays), not refused; CantAfford counts the
 // fees unless who.permitGranted. Returns the first refusal (NotOwner,
 // TeenInteriorOnly, Occupied, ..., or CantAfford on the total) with the whole

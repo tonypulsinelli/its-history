@@ -373,7 +373,18 @@ bool UIHBuildSubsystem::MakeBuilder(int32 BuildingId, ihb::Builder& Out) const
 	Out.today = W.today;
 	Out.buildingCondition = B.condition;
 	// An empty lot has nothing to repair: building a new house on it is allowed.
-	if (B.condition < W.cfg.buildings.emptyLotBelow) Out.buildingCondition = 100.0;
+	// Only while the plan has no standing room, so a decayed house still needs repair first.
+	if (B.condition < W.cfg.buildings.emptyLotBelow)
+	{
+		bool bStanding = false;
+		const ihb::Plan& Plan = PlanFor(BuildingId);
+		for (const ihb::Piece& Piece : Plan.pieces)
+		{
+			const int32 Di = BuildCatalog.find(Piece.def);
+			bStanding |= !Piece.remnant && Di >= 0 && BuildCatalog.pieces[size_t(Di)].category == ihb::Category::Room;
+		}
+		if (!bStanding) Out.buildingCondition = 100.0;
+	}
 	Out.owns = P.household != ih::kNone && (B.occupant == P.household || OwnsLot(P.household, BuildingId));
 	double Wealth = 0.0;
 	if (P.household != ih::kNone && size_t(P.household) < W.households.size())
@@ -959,8 +970,10 @@ FIHBuildVerdict UIHBuildSubsystem::CheckHouseKit(int32 Rooms, int32 Storeys) con
 		R.Reason = TEXT("You're not building right now.");
 		return R;
 	}
+	Rooms = FMath::Max(1, Rooms);
+	Storeys = FMath::Max(1, Storeys);
 	const ihb::Plan& Plan = PlanFor(ActiveBuilding);
-	const std::vector<ihb::Action> Kit = ihb::houseKit(Plan, BuildCatalog, BuildRules, FMath::Max(1, Rooms), FMath::Max(1, Storeys));
+	const std::vector<ihb::Action> Kit = ihb::houseKit(Plan, BuildCatalog, BuildRules, Rooms, Storeys);
 	if (Kit.empty())
 	{
 		R.Refusal = TEXT("NoRoom");
@@ -969,7 +982,10 @@ FIHBuildVerdict UIHBuildSubsystem::CheckHouseKit(int32 Rooms, int32 Storeys) con
 	}
 	const FString Key = KitPermitKey(ActiveBuilding, Rooms, Storeys);
 	Who.permitGranted = PermitGranted(Key);
-	return ToVerdict(ihb::priceKit(Plan, BuildCatalog, BuildRules, Who, Kit), PermitPending(Key));
+	ihb::Verdict V = ihb::priceKit(Plan, BuildCatalog, BuildRules, Who, Kit);
+	// Same tag as a single piece: building waits for the permit.
+	if (V.ok() && V.permit && !Who.permitGranted) V.refusal = ihb::Refusal::NeedsPermit;
+	return ToVerdict(V, PermitPending(Key));
 }
 
 FIHBuildVerdict UIHBuildSubsystem::BuildHouseKit(int32 Rooms, int32 Storeys)
@@ -999,7 +1015,8 @@ FIHBuildVerdict UIHBuildSubsystem::BuildHouseKit(int32 Rooms, int32 Storeys)
 	ihb::Verdict Check = ihb::priceKit(Plan, BuildCatalog, BuildRules, Who, Kit);
 	if (Check.refusal == ihb::Refusal::NeedsPermit || (Check.ok() && Check.permit && !Who.permitGranted))
 	{
-		// One filing covers the whole house: the fees now, built once it's granted.
+		// One filing covers the whole house: the fee now, built once it's granted.
+		Check.refusal = ihb::Refusal::NeedsPermit;
 		if (PermitPending(Key)) return ToVerdict(Check, true);
 		if (!PayFromHousehold(Household, double(Check.permitFee)))
 		{

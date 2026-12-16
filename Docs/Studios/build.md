@@ -41,7 +41,7 @@ A player can buy an empty lot and build a whole new house on it (Apoth/TP, 16 De
   `startingPlan()`: centred just behind the setback, moved aside or back if a tree or fence is in the way, shrunk to the
   coverage and storey rules. Empty when not even one room fits.
 - `priceKit(plan, cat, rules, who, kit)`: one price for the lot of actions, `kit_discount_pct` (10%) off the pieces,
-  longest build time, one permit fee per permit piece (reported, not refused), and the first hard refusal (NotOwner,
+  longest build time, one permit fee for the whole kit if any piece needs one (reported, not refused), and the first hard refusal (NotOwner,
   TeenInteriorOnly, Occupied, CantAfford on the total...). On an empty lot the building's condition doesn't matter.
 - `applyKit(...)`: all or nothing; needs `permitGranted` like `apply()`.
 - `habitable(plan, cat, today, &why)`: a finished ground room, a finished door from it to the outside, a finished roof.

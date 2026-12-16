@@ -782,7 +782,7 @@ static void houseKits() {
   }
   CHECK(price.cost == double(sum - sum * g_rules.kitDiscountPct / 100));
   CHECK(price.cost < double(sum));
-  CHECK(price.permit && price.permitFee == permits * g_rules.permitFee && price.permitDays == g_rules.permitDays);
+  CHECK(price.permit && permits > 0 && price.permitFee == g_rules.permitFee && price.permitDays == g_rules.permitDays);
   CHECK(price.buildDays == days);
   CHECK(p.pieces.empty()); // pricing never changes the plan
   // Apply it, then it's a home once the last piece is finished.

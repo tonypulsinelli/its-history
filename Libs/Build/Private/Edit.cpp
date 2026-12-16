@@ -454,7 +454,7 @@ bool habitable(const Plan& plan, const Catalog& cat, Day today, std::string* why
     }
     return false;
   };
-  bool anyRoom = false, room = false, anyDoor = false, door = false, anyRoof = false, roof = false;
+  bool anyRoom = false, room = false, anyDoor = false, door = false, doorReady = false, anyRoof = false, roof = false;
   for (const Piece& p : plan.pieces) {
     if (p.remnant) continue;
     const PieceDef* d = defOf(cat, p);
@@ -474,6 +474,7 @@ bool habitable(const Plan& plan, const Catalog& cat, Day today, std::string* why
       const int ox = mineIsA ? bx : ax, oy = mineIsA ? by : ay;
       if (roomAt(plan, cat, ox, oy, 0) || !roomAt(plan, cat, p.x, p.y, 0)) continue; // not a way in
       anyDoor = true;
+      doorReady = doorReady || ready;
       door = door || (ready && finishedRoom(p.x, p.y));
     }
   }
@@ -481,7 +482,7 @@ bool habitable(const Plan& plan, const Catalog& cat, Day today, std::string* why
   if (!anyRoom) reason = "There's no house here yet.";
   else if (!room) reason = "The rooms aren't finished yet.";
   else if (!anyDoor) reason = "There's no door to the outside.";
-  else if (!door) reason = "The front door isn't finished yet.";
+  else if (!door) reason = doorReady ? "The room by the front door isn't finished yet." : "The front door isn't finished yet.";
   else if (!anyRoof) reason = "There's no roof.";
   else if (!roof) reason = "The roof isn't finished yet.";
   if (why) *why = reason ? reason : "";
@@ -568,7 +569,7 @@ Verdict runKit(Plan& work, const Catalog& cat, const Rules& rules, const Builder
   const long long discount = placeCost * rules.kitDiscountPct / 100;
   total.cost = double(placeCost - discount) + otherCost;
   total.permit = permits > 0;
-  total.permitFee = permits * rules.permitFee;
+  total.permitFee = total.permit ? rules.permitFee : 0; // one application covers the whole house
   total.permitDays = total.permit ? rules.permitDays : 0;
   if (total.ok()) {
     const double due = total.cost + ((total.permit && !who.permitGranted) ? total.permitFee : 0);
