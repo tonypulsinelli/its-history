@@ -95,4 +95,99 @@ std::string pickLine(const TalkBank& bank, Band band, bool reply, const std::map
   return std::string();
 }
 
+// --- npc_lines.json -----------------------------------------------------------
+
+namespace {
+const char* kFeelingNames[] = {"loved", "liked", "neutral", "disliked", "hated"};
+const char* kLineKindNames[] = {"condolence", "condolenceReply", "weddingCongrats", "weddingCongratsReply",
+                                "greeting", "greetingReply", "farewell"};
+const char* kTimeNames[] = {"morning", "afternoon", "evening", "night"};
+const char* kSeasonNames[] = {"spring", "summer", "autumn", "winter"};
+
+void byName(const JsonValue* obj, const char* const* names, size_t count, std::vector<std::string>* out) {
+  if (!obj || obj->type != JsonValue::Type::Object) return;
+  for (size_t k = 0; k < count; ++k) strings(obj->get(names[k]), out[k]);
+}
+
+std::string pickFrom(const std::vector<std::string>& pool, const std::map<std::string, std::string>& tokens, uint64_t salt) {
+  if (pool.empty()) return std::string();
+  const size_t n = pool.size();
+  const size_t start = size_t(mix(salt) % uint64_t(n));
+  for (size_t k = 0; k < n; ++k) {
+    std::string out;
+    if (fillTokens(pool[(start + k) % n], tokens, out)) return out;
+  }
+  return std::string();
+}
+} // namespace
+
+const char* toString(Feeling f) { return size_t(f) < size_t(Feeling::Count) ? kFeelingNames[size_t(f)] : "?"; }
+const char* toString(LineKind k) { return size_t(k) < size_t(LineKind::Count) ? kLineKindNames[size_t(k)] : "?"; }
+
+Feeling feelingOf(const Tuning& t, Band band, double affinity) {
+  switch (band) {
+    case Band::Close: return Feeling::Loved;
+    case Band::Partner:
+    case Band::Family:
+      // Kin and spouses who can't stand each other still don't say "I love you".
+      if (affinity <= t.bands.enemyAffinity) return Feeling::Hated;
+      if (affinity <= t.bands.dislikedAffinity) return Feeling::Disliked;
+      if (band == Band::Partner) return Feeling::Loved;
+      return affinity >= t.bands.closeAffinity ? Feeling::Loved : Feeling::Liked;
+    case Band::Enemy: return Feeling::Hated;
+    case Band::Friend: return Feeling::Liked;
+    default: return affinity <= t.bands.dislikedAffinity ? Feeling::Disliked : Feeling::Neutral;
+  }
+}
+
+bool NpcLines::empty() const {
+  for (size_t k = 0; k < size_t(LineKind::Count); ++k)
+    for (size_t f = 0; f < size_t(Feeling::Count); ++f)
+      if (!byFeeling[k][f].empty()) return false;
+  return true;
+}
+
+bool loadNpcLines(const std::string& text, NpcLines& out, std::string& error) {
+  out = NpcLines();
+  JsonValue root;
+  if (!parseJson(text, root, error)) { error = "npc_lines.json: " + error; return false; }
+  const JsonValue* banks = root.get("banks");
+  if (!banks || banks->type != JsonValue::Type::Object) { error = "npc_lines.json: no banks"; return false; }
+  for (size_t k = 0; k < size_t(LineKind::Count); ++k) {
+    const JsonValue* bank = banks->get(kLineKindNames[k]);
+    if (!bank) continue; // a bank Narrative hasn't written: that kind stays wordless
+    byName(bank->get("byBand"), kFeelingNames, size_t(Feeling::Count), out.byFeeling[k]);
+    byName(bank->get("byBandChild"), kFeelingNames, size_t(Feeling::Count), out.child[k]);
+    if (LineKind(k) == LineKind::Greeting) {
+      byName(bank->get("byTimeOfDay"), kTimeNames, 4, out.timeOfDay);
+      byName(bank->get("bySeason"), kSeasonNames, 4, out.season);
+    }
+  }
+  if (out.empty()) { error = "npc_lines.json: no lines"; return false; }
+  return true;
+}
+
+std::string pickNpcLine(const NpcLines& lines, LineKind kind, Feeling feeling, bool child,
+                        const std::map<std::string, std::string>& tokens, uint64_t salt) {
+  if (size_t(kind) >= size_t(LineKind::Count) || size_t(feeling) >= size_t(Feeling::Count)) return std::string();
+  const std::vector<std::string>& kids = lines.child[size_t(kind)][size_t(feeling)];
+  return pickFrom(child && !kids.empty() ? kids : lines.byFeeling[size_t(kind)][size_t(feeling)], tokens, salt);
+}
+
+std::string pickGreeting(const NpcLines& lines, const Tuning& t, Feeling feeling, int minute, Season season,
+                         const std::map<std::string, std::string>& tokens, uint64_t salt) {
+  const uint64_t h = mix(salt ^ 0x5851F42D4C957F2Dull);
+  const double roll = double(h >> 11) * (1.0 / 9007199254740992.0);
+  if (roll < t.greetingAsideShare) {
+    // Half the asides are about the time of day, half about the season.
+    const int m = ((minute % 1440) + 1440) % 1440;
+    const size_t tod = m >= 300 && m < 720 ? 0 : m >= 720 && m < 1020 ? 1 : m >= 1020 && m < 1260 ? 2 : 3;
+    const bool bySeason = (h & 1u) != 0;
+    const std::vector<std::string>& pool = bySeason ? lines.season[size_t(season) & 3u] : lines.timeOfDay[tod];
+    std::string aside = pickFrom(pool, tokens, salt);
+    if (!aside.empty()) return aside;
+  }
+  return pickNpcLine(lines, LineKind::Greeting, feeling, false, tokens, salt);
+}
+
 } // namespace ihnpc

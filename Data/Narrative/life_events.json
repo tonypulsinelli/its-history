@@ -3096,29 +3096,35 @@
       "weight": 4.0,
       "cooldownYears": 99,
       "location": "cemetery",
-      "text": "The stonecutter out by the cemetery gates needs words. He charges by the letter and doesn't pretend he doesn't.",
+      "text": "The stonecutter out by the cemetery gates needs words. Stones are priced by the letter, and nobody pretends otherwise.",
       "choices": [
         {
           "id": "elder_choose_epitaph_meant",
           "label": "HERE LIES {name}. {He_She} MEANT WELL.",
           "effects": { "record": { "recordKind": "Headstone", "template": "{He_She} meant well." } },
-          "resultText": "The stonecutter says it's honest. He's charged for honest before."
+          "resultText": "The stonecutter says it's honest. Honest has been paid for before."
         },
         {
           "id": "elder_choose_epitaph_sick",
           "label": "I TOLD YOU I WAS SICK.",
           "effects": { "record": { "recordKind": "Headstone", "template": "I told you I was sick." }, "culture.memory": 0.001 },
-          "resultText": "He laughs, which he never does. That stone will make strangers laugh for longer than anyone's grief lasts."
+          "resultText": "The stonecutter laughs, which never happens. That stone will make strangers laugh for longer than anyone's grief lasts."
         },
         {
           "id": "elder_choose_epitaph_back",
           "label": "BACK SOON.",
           "effects": { "record": { "recordKind": "Headstone", "template": "Back soon." }, "uncanny": 0.02 },
-          "resultText": "He chisels it without comment. Then, on your way out: \"My grandfather's stone says that too.\""
+          "resultText": "The stonecutter chisels it without comment. Then, on your way out: \"My grandfather's stone says that too.\""
+        },
+        {
+          "id": "elder_choose_epitaph_none",
+          "label": "No stone. Let the grass have it.",
+          "effects": {},
+          "resultText": "You keep your money. The stonecutter shrugs: plenty of folks in this town are under nothing but grass, and the grass doesn't misspell anybody."
         }
       ],
       "simStatus": "needs_sim",
-      "note": "The Headstone record is the chosen epitaph line only; the sim composes the stone (HERE LIES {name}, dates, [[epitaph]]) and a chosen epitaph wins over the generated one. Once per life via cooldownYears 99."
+      "note": "The Headstone record is the chosen epitaph line only; the sim composes the stone (HERE LIES {name}, dates, [[epitaph]]) and a chosen epitaph wins over the generated one. Once per life via cooldownYears 99. The fourth choice buys nothing, so a player who wants Unmarked can still turn the stone down (QA-21)."
     },
     {
       "id": "elder_grandkid_old_days",

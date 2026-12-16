@@ -7,6 +7,7 @@
 - Sound list: [`Data/Audio/sfx_list.csv`](../../Data/Audio/sfx_list.csv)
 - Parameter contract for Slice: [`Data/Audio/audio_params.json`](../../Data/Audio/audio_params.json)
 - Engine-independent C++ rules (motif per life, mood choice, ambience mix) with tests: `Libs/Audio/` (Public, Private, Tests; CI builds and runs it on GCC, Clang and MSVC)
+- Slice sound set (AUD-02): list `Data/Audio/slice_manifest.json`; files `SourceArt/Audio/Renders/` (not in git, see its README; copy in the project files at `audio/slice-renders/`); re-render with `node SourceArt/Audio/Tools/render.mjs`; import on the PC with the runner entry `Game/Scripts/ith_audio_import.py` (fills `/Game/ItsHistory/Audio/DA_ITH_AudioSet`)
 - Licences: [`SourceArt/Audio/LICENSES.md`](../../SourceArt/Audio/LICENSES.md)
 
 Build and test the audio core:
@@ -15,4 +16,11 @@ Build and test the audio core:
 cmake -S Libs/Audio -B build/audio && cmake --build build/audio && ctest --test-dir build/audio --output-on-failure
 ```
 
-Hand-offs: Slice wraps `Libs/Audio` from `Game/Source/ItsHistoryAudio/` (it has no engine headers and no RNG) and owns `UIHAudioDirectorSubsystem`. Audio builds MetaSound assets in `Game/Content/ItsHistory/Audio/`. Audio never draws from the sim's `World::rng`.
+Audio director (AUD-03): module `Game/Source/ItsHistoryAudio/` (Audio code, built with Slice's PC build), class `UIHAudioDirector` (a game-instance subsystem). It plays what `UIHSimSubsystem` doesn't:
+
+- stage music from `UIHAudioSet::StageMusic`, handed over over 6 s when the player's life stage changes; silent while dying and reborn (the stingers carry those beats), softer while paused;
+- Wren Street ambience: `AmbienceDay`/`AmbienceNight` (thriving) and Events `Amb.Decayed.Day`/`Amb.Decayed.Night`, equal-power mixed by the clock's hour and by the town (`GetTownUpkeep`, living population: worn buildings or an emptied town pull it to decayed);
+- `TimeSkipMusic` during the time-skip, if the set has one (empty today: the cinematic and `Phase.TimeSkip` stinger carry it);
+- `PlayFootstep(Surface, Location)` for animation notifies (Events `Footstep.<Grass|Concrete|Wood|Gravel>.<1-4>`, no repeats, seeded per run) and `PlayUISound(Event)` for UI code (`UI.Click`).
+
+The rules are `Libs/Audio` `Director.h` (tested on GCC and Clang); the module only applies them. One-shot events stay in `UIHSimSubsystem::PlayEventSound`. Audio never draws from the sim's `World::rng`. Next: bind the time-skip cinematic's `OnSkipCue` (bells, years roll) once it lands, then MetaSounds.
