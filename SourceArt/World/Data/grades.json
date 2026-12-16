@@ -1,0 +1,179 @@
+{
+  "_doc": "Life grades (Proposal, needs Tony's OK). The era is one blended look with no advancing calendar (Tony, 16 Dec), so grades are never tied to a calendar year. Each life's grade is chosen at rebirth from how many years passed since your last life (gap_years bands below), and its strength is scaled by town upkeep (average building condition): a run-down town pulls saturation down by up to upkeep_desaturation. Wear, upkeep and renovation stay the main way time shows; the grade is the mood under them. Units: lift is an additive offset, gamma/gain are per-channel multipliers around 1.0, saturation and contrast 1.0 = unchanged, split toning is hex + strength 0..1. 'temperature' is the colour of the light in Kelvin (lower = warmer, 6500 = neutral) and is BAKED into the LUT by Tools/lutgen.py: it is NOT UE's WhiteTemp (which works the other way round). In UE leave FIHGrade.WhiteTemp at 6500, Saturation and Contrast at 1, set Lut to the generated LUT, and take Vignette/FilmGrain from the PP_ITH_<id>.json sidecar.",
+  "neutral": {
+    "lift": [
+      0,
+      0,
+      0
+    ],
+    "gamma": [
+      1,
+      1,
+      1
+    ],
+    "gain": [
+      1,
+      1,
+      1
+    ],
+    "saturation": 1.0,
+    "contrast": 1.0,
+    "temperature": 6500,
+    "shadow_tint": "#000000",
+    "shadow_tint_strength": 0.0,
+    "highlight_tint": "#FFFFFF",
+    "highlight_tint_strength": 0.0,
+    "grain": 0.0,
+    "vignette": 0.25
+  },
+  "grades": [
+    {
+      "id": "clearday",
+      "label": "Clear Day",
+      "mood": "clean cool daylight, gentle contrast, honest colour",
+      "lift": [
+        0.0,
+        0.0,
+        0.01
+      ],
+      "gamma": [
+        0.99,
+        1.0,
+        1.02
+      ],
+      "gain": [
+        0.98,
+        1.0,
+        1.03
+      ],
+      "saturation": 0.98,
+      "contrast": 1.03,
+      "temperature": 6800,
+      "shadow_tint": "#24354F",
+      "shadow_tint_strength": 0.1,
+      "highlight_tint": "#F4FAFF",
+      "highlight_tint_strength": 0.08,
+      "grain": 0.0,
+      "vignette": 0.2,
+      "gap_years": [
+        2,
+        15
+      ]
+    },
+    {
+      "id": "sunprint",
+      "label": "Sunprint",
+      "mood": "warm saturated slide film, summer afternoons, cream highlights",
+      "lift": [
+        0.02,
+        0.01,
+        0.0
+      ],
+      "gamma": [
+        1.0,
+        0.98,
+        0.94
+      ],
+      "gain": [
+        1.04,
+        1.0,
+        0.92
+      ],
+      "saturation": 1.15,
+      "contrast": 1.08,
+      "temperature": 5600,
+      "shadow_tint": "#3A2A55",
+      "shadow_tint_strength": 0.18,
+      "highlight_tint": "#FFE6B0",
+      "highlight_tint_strength": 0.22,
+      "grain": 0.25,
+      "vignette": 0.35,
+      "gap_years": [
+        15,
+        35
+      ]
+    },
+    {
+      "id": "tapeglow",
+      "label": "Tape Glow",
+      "mood": "soft magenta-teal video bloom, lifted blacks, neon reads hot",
+      "lift": [
+        0.04,
+        0.02,
+        0.05
+      ],
+      "gamma": [
+        1.0,
+        1.02,
+        1.0
+      ],
+      "gain": [
+        1.0,
+        0.98,
+        1.02
+      ],
+      "saturation": 1.05,
+      "contrast": 0.94,
+      "temperature": 6200,
+      "shadow_tint": "#1F5A63",
+      "shadow_tint_strength": 0.25,
+      "highlight_tint": "#FFC0DA",
+      "highlight_tint_strength": 0.15,
+      "grain": 0.15,
+      "vignette": 0.3,
+      "gap_years": [
+        35,
+        55
+      ]
+    },
+    {
+      "id": "goldleaf",
+      "label": "Goldleaf",
+      "mood": "late-life amber, muted greens, nostalgic dusk feel",
+      "lift": [
+        0.03,
+        0.02,
+        0.0
+      ],
+      "gamma": [
+        1.02,
+        0.99,
+        0.92
+      ],
+      "gain": [
+        1.04,
+        1.0,
+        0.94
+      ],
+      "saturation": 0.9,
+      "contrast": 1.05,
+      "temperature": 5600,
+      "shadow_tint": "#4A3320",
+      "shadow_tint_strength": 0.2,
+      "highlight_tint": "#FFD79A",
+      "highlight_tint_strength": 0.25,
+      "grain": 0.2,
+      "vignette": 0.4,
+      "gap_years": [
+        55,
+        80
+      ]
+    }
+  ],
+  "memory_grade": {
+    "id": "echo",
+    "label": "Echo",
+    "mood": "used only while the player inspects a past-life object: desaturate the world, keep Echo amber objects in full colour",
+    "saturation": 0.35,
+    "contrast": 0.92,
+    "highlight_tint": "#E8A33D",
+    "highlight_tint_strength": 0.12,
+    "vignette": 0.55
+  },
+  "selection": {
+    "by": "gap_years",
+    "first_life": "clearday",
+    "upkeep_desaturation": 0.25,
+    "_rule": "First life uses first_life. On rebirth pick the grade whose gap_years band holds the gap (upper bound inclusive). Final saturation = grade.saturation * (1 - upkeep_desaturation * (1 - avg_condition/100)). The time-skip itself blends through the 'echo' memory grade."
+  }
+}

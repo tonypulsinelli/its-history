@@ -1,0 +1,18 @@
+# World art (It's History, a game by Apoth/TP)
+
+Start with [Docs/ArtBible.md](Docs/ArtBible.md).
+
+| Folder | What |
+|---|---|
+| `Data/` | The contract: `art_tokens.json` palette, `wear_stages.json`, `grades.json` life grades, `kit.json` modules and recipes, `decay_rules.json` PCG rules, `lighting_presets.json` |
+| `Docs/` | Art bible, building kit, master materials, decay dressing |
+| `Tools/` | `kitgen.py` placeholder meshes (.glb), `lutgen.py` grade LUTs, `kitpreview.py`, tests |
+| `Editor/` | Unreal Editor Python: import kit, make material instances, import LUTs, set Wear |
+| `Preview/` | Interactive look-dev page: `build.py` inlines `Data/` into `template.html` -> `index.html` |
+
+```sh
+python3 SourceArt/World/Tools/kitgen.py && python3 SourceArt/World/Tools/lutgen.py
+python3 -m unittest discover SourceArt/World/Tools/tests
+python3 SourceArt/World/Preview/build.py --check
+```
+Generated files go to `Generated/` (gitignored).

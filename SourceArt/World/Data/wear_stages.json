@@ -1,0 +1,14 @@
+{
+  "_doc": "Building Wear. Wear = 100 - sim condition (Sim/ Building::condition, 0..100, 100 = pristine). One material scalar 'Wear' (0..100) drives every building. Stage edges below match Sim/Private/Types.cpp Building::stage() and Config buildings.ruinBelow=20 / emptyLotBelow=5; if those config values change, read them at runtime, don't trust this table. 'new' vs 'kept' is art-only (the sim calls both Pristine).",
+  "stages": [
+    { "id": "new",      "wear_min": 0,  "wear_max": 5,   "sim_stage": "Pristine", "look": "Fresh paint, crisp edges, clean glass, trimmed lawn, new asphalt. Slight showroom sheen." },
+    { "id": "kept",     "wear_min": 5,  "wear_max": 20,  "sim_stage": "Pristine", "look": "Lived-in and loved: flowerpots, a doormat, light edge wear on steps and handrails, lawn mowed." },
+    { "id": "worn",     "wear_min": 20, "wear_max": 40,  "sim_stage": "Worn",     "look": "Paint fading toward bleach_target on sun side, roof slightly mottled, gutters stained, a toy left on the lawn, weeds in pavement cracks." },
+    { "id": "shabby",   "wear_min": 40, "wear_max": 60,  "sim_stage": "Shabby",   "look": "Peeling paint patches show base wood, a sagging gutter, a cracked pane taped, overgrown hedge, rust drips under metal, a car on blocks." },
+    { "id": "derelict", "wear_min": 60, "wear_max": 80,  "sim_stage": "Derelict", "look": "Boarded windows, missing shingles, ivy climbing, faded graffiti, tall grass, porch step broken, mailbox leaning. Still clearly a building." },
+    { "id": "ruin",     "wear_min": 80, "wear_max": 95,  "sim_stage": "Ruin",     "look": "Roof partly caved, walls broken above first floor, saplings inside, rubble skirt, foundation exposed at corners." },
+    { "id": "empty_lot","wear_min": 95, "wear_max": 100, "sim_stage": "EmptyLot", "look": "Building gone: foundation outline or slab, wild meadow, one survivor object (chimney, front steps, mailbox post or a tree) that a later life can recognise." }
+  ],
+  "survivor_objects": ["front_steps", "chimney_stack", "mailbox_post", "lot_tree", "gate_posts"],
+  "_survivor_rule": "Each lot stores which survivor object it keeps (seeded by building id) so the same lot always leaves the same trace. This is the visual thread between lives."
+}

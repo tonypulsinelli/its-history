@@ -1,0 +1,146 @@
+"""ith_make_materials -- create the It's History material instances from
+SourceArt/World/Data/kit.json + art_tokens.json (A game by Apoth/TP).
+
+*** UNTESTED IN UE: written against the UE 5.4+ Python API in a cloud
+*** container that cannot run Unreal. Check the Output Log on first run.
+
+Run from the editor Output Log (Python mode):
+    py "<repo>/SourceArt/World/Editor/ith_make_materials.py"
+or headless:
+    UnrealEditor-Cmd.exe <Project>.uproject -run=pythonscript
+        -script="<repo>/SourceArt/World/Editor/ith_make_materials.py"
+
+What it makes (in /Game/ItsHistory/World/Materials):
+  * MI_ITH_<Slot> for every kit material slot (Wall, Trim, Roof, Glass, Metal,
+    Ground, Sign), parented to the slot's master from kit.json. These are the
+    defaults ith_import_kit.py assigns.
+  * MI_ITH_<Slot>_<Group>_<Colour> palette variants (e.g.
+    MI_ITH_Wall_Siding_Cream, MI_ITH_Roof_Roof_Slate), one per relevant
+    art_tokens colour, so builders can pick a seeded colour without dynamic
+    instances.
+
+Masters are hand-authored (lead's spec) and looked up at
+/Game/ItsHistory/World/Materials/Masters/<M_ITH_*>. A missing master is
+reported and its instances are skipped -- re-run after authoring it.
+Parameters set: vector 'BaseColor' (linear) and scalar 'LayerIndex' (see
+ith_common.LAYER_INDEX). A parameter the master doesn't expose is logged,
+not fatal. Re-running updates existing instances in place.
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ith_common as C  # noqa: E402
+
+try:
+    import unreal  # type: ignore
+except ImportError:
+    unreal = None
+
+# Slot -> (default palette colour, list of palette groups/keys for variants, layer per group)
+SLOT_DEFAULTS = {
+    "Wall": ("siding", "cream"),
+    "Trim": ("trim", "white"),
+    "Roof": ("roof", "slate"),
+    "Glass": ("glass", "day"),
+    "Metal": ("accent_80s", "chrome"),
+    "Ground": ("ground", "grass"),
+    "Sign": ("accent_80s", "awning_red"),
+}
+# (group, [keys or None for all], layer name or None)
+SLOT_VARIANTS = {
+    "Wall": [("siding", None, "siding"), ("masonry", ["brick", "brick_dark"], "brick"),
+             ("masonry", ["stone", "concrete"], "stone"), ("wood", ["fresh", "weathered"], "siding"),
+             ("cemetery", ["headstone", "headstone_new"], "stone")],
+    "Trim": [("trim", None, "paint"), ("wood", ["fence_white", "fresh"], "paint")],
+    "Roof": [("roof", None, None)],
+    "Glass": [("glass", None, None)],
+    "Metal": [("accent_80s", ["chrome", "diner_teal", "awning_red"], "metal"), ("cemetery", ["iron"], "metal")],
+    "Ground": [("ground", None, None), ("street", None, None)],
+    "Sign": [("accent_80s", None, None)],
+}
+
+
+def pascal(s: str) -> str:
+    return "".join(p.capitalize() for p in s.split("_"))
+
+
+def plan_instances(kit: dict, tokens: dict):
+    """Pure planning step (unit-testable): list of dicts describing each MI."""
+    pal = tokens["palette"]
+    slots = kit["material_slots"]
+    plans = []
+    for slot, info in slots.items():
+        master = info["master"]
+        layer_default = (info.get("layer") or "").split("|")[0] or None
+        grp, key = SLOT_DEFAULTS.get(slot, (None, None))
+        colour = pal.get(grp, {}).get(key) if grp else None
+        plans.append({"name": C.slot_mi_name(slot), "slot": slot, "master": master,
+                      "color": colour, "layer": layer_default})
+        for (group, keys, layer) in SLOT_VARIANTS.get(slot, []):
+            colours = pal.get(group, {})
+            for k in (keys or list(colours.keys())):
+                if k not in colours:
+                    continue
+                plans.append({"name": f"MI_ITH_{slot}_{pascal(group)}_{pascal(k)}", "slot": slot,
+                              "master": master, "color": colours[k], "layer": layer or layer_default})
+    return plans
+
+
+def _create_or_load_mi(name: str):
+    path = C.asset_path(C.MATERIALS_PATH, name)
+    existing = C.load_asset_or_none(path)
+    if existing is not None:
+        return existing
+    factory = unreal.MaterialInstanceConstantFactoryNew()
+    return C.asset_tools().create_asset(name, C.MATERIALS_PATH, unreal.MaterialInstanceConstant, factory)
+
+
+def make_materials(save: bool = True):
+    kit = C.load_data("kit")
+    tokens = C.load_data("art_tokens")
+    C.ensure_directory(C.MATERIALS_PATH)
+    mel = unreal.MaterialEditingLibrary
+    masters = {}
+    made, skipped = [], []
+    for plan in plan_instances(kit, tokens):
+        mname = plan["master"]
+        if mname not in masters:
+            masters[mname] = C.load_asset_or_none(C.master_path(mname))
+            if masters[mname] is None:
+                C.warn(f"master {C.master_path(mname)} not found -- skipping its instances "
+                       f"(author it from the master spec, then re-run)")
+        parent = masters[mname]
+        if parent is None:
+            skipped.append(plan["name"])
+            continue
+        mi = _create_or_load_mi(plan["name"])
+        if mi is None:
+            C.warn(f"could not create {plan['name']}")
+            skipped.append(plan["name"])
+            continue
+        mel.set_material_instance_parent(mi, parent)
+        if plan["color"]:
+            ok = mel.set_material_instance_vector_parameter_value(mi, C.PARAM_BASE_COLOR, C.linear_color(plan["color"]))
+            if not ok:
+                C.warn(f"{plan['name']}: parent {mname} has no vector param '{C.PARAM_BASE_COLOR}'")
+        if plan["layer"] in C.LAYER_INDEX:
+            ok = mel.set_material_instance_scalar_parameter_value(mi, C.PARAM_LAYER, float(C.LAYER_INDEX[plan["layer"]]))
+            if not ok:
+                C.warn(f"{plan['name']}: parent {mname} has no scalar param '{C.PARAM_LAYER}'")
+        mel.update_material_instance(mi)
+        if save:
+            unreal.EditorAssetLibrary.save_loaded_asset(mi)
+        made.append(plan["name"])
+    C.log(f"ith_make_materials: {len(made)} instances made/updated, {len(skipped)} skipped (missing masters)")
+    return made, skipped
+
+
+if __name__ == "__main__":
+    if unreal is None:
+        for p in plan_instances(C.load_data("kit"), C.load_data("art_tokens")):
+            print(p)
+    else:
+        make_materials()
