@@ -1,0 +1,336 @@
+{
+ "schema": "its-history/town/levels@1",
+ "credit": "Apoth/TP",
+ "_doc": "GENERATED. District id -> Level Instance the Town studio owns. Slice loads these; never hard-code level names.",
+ "districts": [
+  {
+   "id": "downtown",
+   "name": "Downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "camera": {
+    "anchor": [
+     -2000.0,
+     1000.0,
+     0.0
+    ],
+    "height": 4200,
+    "pitch": -48
+   },
+   "lots": 58
+  },
+  {
+   "id": "the_flats",
+   "name": "The Flats",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Flats",
+   "camera": {
+    "anchor": [
+     -19000.0,
+     6000.0,
+     -201.0
+    ],
+    "height": 5200,
+    "pitch": -45
+   },
+   "lots": 27
+  },
+  {
+   "id": "bluff",
+   "name": "The Bluff",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Bluff",
+   "camera": {
+    "anchor": [
+     -40000.0,
+     26000.0,
+     2400.0
+    ],
+    "height": 5600,
+    "pitch": -40
+   },
+   "lots": 6
+  },
+  {
+   "id": "east_slope",
+   "name": "East Slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "camera": {
+    "anchor": [
+     19000.0,
+     6000.0,
+     720.0
+    ],
+    "height": 5000,
+    "pitch": -50
+   },
+   "lots": 62
+  },
+  {
+   "id": "outskirts",
+   "name": "Outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "camera": {
+    "anchor": [
+     25000.0,
+     -30000.0,
+     1200.0
+    ],
+    "height": 9000,
+    "pitch": -55
+   },
+   "lots": 123
+  }
+ ],
+ "landmarkSites": [
+  {
+   "id": "town_hall",
+   "kind": "site",
+   "centre": [
+    -6200.0,
+    1550.0,
+    0.0
+   ],
+   "size": [
+    3000.0,
+    1700.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "id": "newspaper",
+   "kind": "site",
+   "centre": [
+    -2400.0,
+    1550.0,
+    0.0
+   ],
+   "size": [
+    1600.0,
+    1700.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "id": "clinic",
+   "kind": "site",
+   "centre": [
+    400.0,
+    1550.0,
+    0.0
+   ],
+   "size": [
+    1700.0,
+    1700.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "id": "lucky_diner",
+   "kind": "site",
+   "centre": [
+    -5200.0,
+    -1550.0,
+    0.0
+   ],
+   "size": [
+    1800.0,
+    1700.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "id": "general_store",
+   "kind": "site",
+   "centre": [
+    6400.0,
+    -1550.0,
+    0.0
+   ],
+   "size": [
+    1800.0,
+    1700.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "id": "schoolhouse",
+   "kind": "site",
+   "centre": [
+    15760.0,
+    25000.0,
+    460.8
+   ],
+   "size": [
+    9000.0,
+    12000.0
+   ],
+   "yaw": 90.0
+  },
+  {
+   "id": "cemetery",
+   "kind": "site",
+   "centre": [
+    -51495.0,
+    34270.2,
+    2653.7
+   ],
+   "size": [
+    15000.0,
+    12000.0
+   ],
+   "yaw": 226.5
+  },
+  {
+   "id": "sawmill",
+   "kind": "site",
+   "centre": [
+    -21181.1,
+    -25006.4,
+    -263.8
+   ],
+   "size": [
+    9000.0,
+    7000.0
+   ],
+   "yaw": 341.4
+  },
+  {
+   "id": "farm_coop",
+   "kind": "site",
+   "centre": [
+    -5293.0,
+    -75656.0,
+    -200.0
+   ],
+   "size": [
+    14000.0,
+    11000.0
+   ],
+   "yaw": 7.1
+  },
+  {
+   "id": "workshop",
+   "kind": "site",
+   "centre": [
+    -6945.8,
+    -36899.2,
+    -0.8
+   ],
+   "size": [
+    4000.0,
+    3400.0
+   ],
+   "yaw": 272.7
+  },
+  {
+   "id": "tavern",
+   "kind": "site",
+   "centre": [
+    -25400.0,
+    -3800.0,
+    -832.5
+   ],
+   "size": [
+    2600.0,
+    2200.0
+   ],
+   "yaw": 270.0
+  },
+  {
+   "id": "st_agnes",
+   "kind": "site",
+   "centre": [
+    -42622.1,
+    22976.1,
+    2400.0
+   ],
+   "size": [
+    2600.0,
+    4200.0
+   ],
+   "yaw": 329.0
+  },
+  {
+   "id": "the_falls",
+   "kind": "site",
+   "centre": [
+    -27200.0,
+    33500.0,
+    -840.0
+   ],
+   "size": [
+    6000.0,
+    4000.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "id": "pike_bridge",
+   "kind": "bridge",
+   "centre": [
+    -26800.0,
+    20000.0,
+    -840.0
+   ],
+   "size": [
+    7200.0,
+    1100.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "id": "water_tower",
+   "kind": "site",
+   "centre": [
+    34000.0,
+    19000.0,
+    1920.0
+   ],
+   "size": [
+    1800.0,
+    1800.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "id": "rivoli_drive_in",
+   "kind": "site",
+   "centre": [
+    40000.0,
+    -54000.0,
+    206.2
+   ],
+   "size": [
+    15000.0,
+    13000.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "id": "quarry_lake",
+   "kind": "site",
+   "centre": [
+    43000.0,
+    59000.0,
+    840.0
+   ],
+   "size": [
+    19000.0,
+    14000.0
+   ],
+   "yaw": 0.0
+  },
+  {
+   "id": "falls_mall",
+   "kind": "site",
+   "centre": [
+    59000.0,
+    -15000.0,
+    2800.0
+   ],
+   "size": [
+    15000.0,
+    11000.0
+   ],
+   "yaw": 265.2
+  }
+ ]
+}

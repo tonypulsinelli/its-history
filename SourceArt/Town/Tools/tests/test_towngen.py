@@ -1,0 +1,241 @@
+"""Tests for the Marrow Falls town generator. Run: python3 -m unittest discover SourceArt/Town/Tools/tests"""
+import json
+import math
+import os
+import re
+import sys
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import towngen as tg  # noqa: E402
+
+ROOT = tg.ROOT
+
+
+def load(name):
+    with open(os.path.join(ROOT, "Data", "Town", name), encoding="utf-8") as f:
+        return json.load(f)
+
+
+def lot_box(l):
+    pc, sz = l["parcel"]["centre"], l["parcel"]["size"]
+    yaw = math.radians(l["transform"]["yaw"])
+    return tg.Box((pc[0] / 100, pc[1] / 100), (math.cos(yaw), math.sin(yaw)), sz[0] / 200, sz[1] / 200)
+
+
+def building_box(l):
+    loc, fp = l["transform"]["location"], l["footprint"]
+    yaw = math.radians(l["transform"]["yaw"])
+    return tg.Box((loc[0] / 100, loc[1] / 100), (math.cos(yaw), math.sin(yaw)), fp[0] / 200, fp[1] / 200)
+
+
+class TownGenTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.gen = tg.generate()
+        cls.lots_doc, cls.roads_doc, cls.levels_doc = cls.gen.outputs()
+        cls.lots = cls.lots_doc["lots"]
+        cls.by_addr = {l["address"]: l for l in cls.lots}
+        cls.plan, cls.config, cls.kit, cls.narr = tg.load_inputs()
+
+    # --- the files in the repo are what the generator makes
+    def test_committed_files_are_current(self):
+        self.assertEqual(load("lots.json"), json.loads(tg.dump(self.lots_doc)))
+        self.assertEqual(load("roads.json"), json.loads(tg.dump(self.roads_doc)))
+        self.assertEqual(load("levels.json"), json.loads(tg.dump(self.levels_doc)))
+
+    def test_deterministic(self):
+        again = tg.generate().outputs()
+        self.assertEqual(tg.dump(again[0]), tg.dump(self.lots_doc))
+        self.assertEqual(tg.dump(again[1]), tg.dump(self.roads_doc))
+
+    # --- the sim contract
+    def test_life_cpp_street_order_matches_plan(self):
+        with open(os.path.join(ROOT, "Sim", "Private", "Life.cpp"), encoding="utf-8") as f:
+            src = f.read()
+        m = re.search(r'static const char\* streets\[\] = \{([^}]*)\}', src)
+        self.assertIsNotNone(m, "Life.cpp no longer lists founding streets; update simContract")
+        sim_streets = re.findall(r'"([^"]+)"', m.group(1))
+        names = {s["id"]: s["name"] for s in self.narr["streets"]}
+        self.assertEqual(sim_streets, [names[s] for s in self.plan["simContract"]["foundingStreets"]])
+        self.assertIn('std::to_string(2 + 2 * (i / 6))', src)
+        with open(os.path.join(ROOT, "Sim", "Private", "Town.cpp"), encoding="utf-8") as f:
+            town = f.read()
+        self.assertIn('std::to_string(2 + 2 * houses) + " New Road"', town)
+
+    def test_every_sim_building_has_exactly_one_lot(self):
+        names = [n for n, _ in self.gen.sim_house_names(self.config["town"]["houses"], self.config["town"]["maxHouses"])]
+        names += ["Town Hall", "Schoolhouse", "Cemetery"] + [w["name"] for w in self.config["town"]["workplaces"]]
+        addrs = [l["address"] for l in self.lots]
+        self.assertEqual(len(addrs), len(set(addrs)), "addresses must be unique")
+        for n in names:
+            self.assertIn(n, self.by_addr, n)
+            self.assertTrue(self.by_addr[n]["sim"], n)
+        self.assertEqual(sum(1 for l in self.lots if l["sim"]), len(names))
+
+    def test_sim_footprints_match_kit(self):
+        fp = self.kit["assembly"]["lot_footprints_cm"]
+        for l in self.lots:
+            if l["sim"]:
+                self.assertEqual(l["footprint"], [float(v) for v in fp[l["kind"]]], l["address"])
+
+    # --- geometry
+    def test_no_parcels_overlap(self):
+        boxes = [(l["address"], lot_box(l)) for l in self.lots]
+        for i, (a, ba) in enumerate(boxes):
+            for b, bb in boxes[i + 1:]:
+                self.assertFalse(ba.overlaps(bb, -0.05), "%s overlaps %s" % (a, b))
+
+    def test_buildings_sit_inside_their_parcels(self):
+        for l in self.lots:
+            pb = lot_box(l)
+            for c in building_box(l).corners():
+                d = tg.sub(c, pb.c)
+                self.assertLessEqual(abs(tg.dot(d, pb.u)), pb.hu + 0.05, l["address"])
+                self.assertLessEqual(abs(tg.dot(d, pb.v)), pb.hv + 0.05, l["address"])
+
+    def test_parcels_clear_roads_river_and_bounds(self):
+        b0, b1 = self.plan["bounds"]["min"], self.plan["bounds"]["max"]
+        over_water = {lm["id"] for lm in self.plan["landmarks"] if lm.get("overWater")}
+        road_boxes = []
+        for s in self.plan["streets"]:
+            pts = [tuple(p) for p in s["points"]]
+            half = self.gen.road_half(s)
+            for i in range(len(pts) - 1):
+                road_boxes.append((s["id"], tg.seg_box(pts[i], pts[i + 1], half)))
+        river = [tg.seg_box(a, b, max(wa, wb) * 0.5 + 2.0) for a, b, wa, wb in self.gen.terrain.river_segs]
+        for l in self.lots:
+            box = lot_box(l)
+            for c in box.corners():
+                self.assertTrue(b0[0] <= c[0] <= b1[0] and b0[1] <= c[1] <= b1[1], l["address"])
+            for sid, rb in road_boxes:
+                self.assertFalse(box.overlaps(rb, -0.05), "%s sits on %s" % (l["address"], sid))
+            if l.get("landmark") not in over_water:
+                for rb in river:
+                    self.assertFalse(box.overlaps(rb, -0.05), "%s is in the river" % l["address"])
+
+    def test_front_doors_face_their_street(self):
+        for l in self.lots:
+            if not l["street"]:
+                continue
+            loc = l["transform"]["location"]
+            yaw = math.radians(l["transform"]["yaw"])
+            c = (loc[0] / 100, loc[1] / 100)
+            door = tg.add(c, (math.sin(yaw) * 5, -math.cos(yaw) * 5))  # local -Y, 5 m out
+            q, _ = self.gen.nearest_on_street(l["street"], c)
+            self.assertLess(tg.length(tg.sub(door, q)), tg.length(tg.sub(c, q)), l["address"])
+
+    def test_wren_lots_stay_in_slices_strip(self):
+        wren = [l for l in self.lots if l.get("wren_street")]
+        self.assertGreaterEqual(len(wren), 5)
+        for l in wren:
+            box = lot_box(l)
+            for c in box.corners():
+                self.assertLessEqual(abs(c[0]), 85.0 + 0.01, l["address"])
+                self.assertGreaterEqual(abs(c[1]), 7.0 - 0.01, l["address"])
+                self.assertLessEqual(abs(c[1]), 24.0 + 0.01, l["address"])
+            self.assertAlmostEqual(l["transform"]["location"][2], 0.0, delta=1.0, msg="Wren is flat at Z 0: " + l["address"])
+            self.assertLessEqual(l["parcel"]["slope"], 1.0, l["address"])
+        civic = {l["address"] for l in wren if l["sim"]}
+        self.assertTrue({"Town Hall", "Newspaper", "Clinic", "Diner", "Corner Store"} <= civic)
+        for l in wren:
+            if l["address"] in ("Town Hall", "Newspaper", "Clinic"):
+                self.assertGreater(l["transform"]["location"][1], 0, "civic side is north (+Y)")
+
+    def test_no_town_lot_inside_slices_box(self):
+        r = self.plan["reserved"][0]["rect"]
+        box = tg.Box(((r["min"][0] + r["max"][0]) / 2, 0.0), (1, 0), (r["max"][0] - r["min"][0]) / 2,
+                     (r["max"][1] - r["min"][1]) / 2)
+        for l in self.lots:
+            if not l.get("wren_street"):
+                self.assertFalse(lot_box(l).overlaps(box, -0.05), l["address"])
+
+    # --- roads
+    def test_street_graph_is_connected(self):
+        nodes, edges = self.roads_doc["nodes"], self.roads_doc["edges"]
+        adj = {n["id"]: set() for n in nodes}
+        for e in edges:
+            adj[e["from"]].add(e["to"])
+            adj[e["to"]].add(e["from"])
+        start = next(n["id"] for n in nodes if {"main_street", "wren_street"} <= set(n["streets"]))
+        seen, todo = {start}, [start]
+        while todo:
+            for m in adj[todo.pop()]:
+                if m not in seen:
+                    seen.add(m)
+                    todo.append(m)
+        self.assertEqual(seen, set(adj), "every junction reachable from Main and Wren")
+        streets_with_edges = {e["street"] for e in edges}
+        for l in self.lots:
+            if l["street"]:
+                self.assertIn(l["street"], streets_with_edges)
+
+    def test_edges_chain_end_to_end(self):
+        loc = {n["id"]: n["location"] for n in self.roads_doc["nodes"]}
+        for e in self.roads_doc["edges"]:
+            self.assertEqual(e["shape"][0][:2], loc[e["from"]][:2], e["id"])
+            self.assertEqual(e["shape"][-1][:2], loc[e["to"]][:2], e["id"])
+            self.assertGreater(e["length"], 0)
+
+    def test_named_controls(self):
+        nodes = self.roads_doc["nodes"]
+        mw = next(n for n in nodes if {"main_street", "wren_street"} <= set(n["streets"]))
+        self.assertEqual(mw["control"], "signal_blinking_yellow")
+        mc = next(n for n in nodes if {"main_street", "church_lane"} <= set(n["streets"]))
+        self.assertEqual(mc["control"], "signal")
+        bridge = [e for e in self.roads_doc["edges"] if e["class"] == "bridge"]
+        self.assertEqual(len(bridge), 1)
+        self.assertEqual(bridge[0]["lanes"], 1)
+        self.assertEqual(bridge[0]["control"], "single_lane_yield")
+
+    # --- canon
+    def test_every_narrative_landmark_is_placed(self):
+        placed = {s["id"] for s in self.levels_doc["landmarkSites"]} | {l.get("landmark") for l in self.lots}
+        for lm in self.narr["landmarks"]:
+            self.assertIn(lm["id"], placed, lm["id"])
+        self.assertEqual(len(self.narr["landmarks"]), 18)
+
+    def test_landmarks_sit_in_their_narrative_district(self):
+        want = {lm["id"]: lm["district"] for lm in self.narr["landmarks"]}
+        for s in self.levels_doc["landmarkSites"]:
+            c = (s["centre"][0] / 100, s["centre"][1] / 100)
+            self.assertEqual(self.gen.district_at(c), want[s["id"]], s["id"])
+
+    def test_sim_names_match_narrative_simname(self):
+        for lm in self.narr["landmarks"]:
+            if lm.get("simName"):
+                self.assertIn(lm["simName"], self.by_addr, lm["id"])
+
+    def test_family_anchors(self):
+        fams = {f["id"] for f in self.narr["foundingFamilies"]["families"]}
+        anchors = {k: v for k, v in self.plan["familyAnchors"].items() if not k.startswith("_")}
+        self.assertEqual(set(anchors), fams)
+        lm_ids = {lm["id"] for lm in self.plan["landmarks"]}
+        for k, v in anchors.items():
+            self.assertIn(v["landmark"], lm_ids, k)
+
+    def test_levels_cover_every_district(self):
+        ids = [d["id"] for d in self.levels_doc["districts"]]
+        self.assertEqual(sorted(ids), sorted(d["id"] for d in self.narr["districts"]))
+        paths = [d["level"] for d in self.levels_doc["districts"]]
+        self.assertEqual(len(paths), len(set(paths)))
+        for p in paths:
+            self.assertTrue(p.startswith("/Game/ItsHistory/Town/Levels/"), p)
+        for l in self.lots:
+            self.assertIn(l["district"], ids)
+
+    def test_credit(self):
+        for doc in (self.plan, self.lots_doc, self.roads_doc, self.levels_doc):
+            self.assertEqual(doc["credit"], "Apoth/TP")
+
+    def test_heightfield_is_sane(self):
+        t = self.gen.terrain
+        self.assertLess(t.height((-272, 200)), t.height((-92, 0)), "river below downtown")
+        self.assertGreater(t.height((-470, 300)), t.height((-92, 0)) + 15, "bluff above downtown")
+        self.assertGreater(t.height((300, 0)), t.height((92, 0)), "east slope climbs")
+        self.assertGreater(t.river_surface((-272, 400)) - t.river_surface((-272, 300)), 7.0, "the Falls drop")
+
+
+if __name__ == "__main__":
+    unittest.main()
