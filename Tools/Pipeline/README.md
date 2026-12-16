@@ -101,7 +101,7 @@ its own `logs\<step>.result.txt`. What v2 adds:
 
 Tony's rule (16 Dec): keep his PC under about 75% RAM, and use that whole budget. Don't throttle below it.
 
-- **Start:** a heavy step (anything not in the light list: `loggrep`, `sync`, `unpack`, `close_editor`,
+- **Start:** a heavy step (anything not in the light list: `loggrep`, `close_editor`,
   `enginefile`, `listdl`, `findfab`, `wait_no_editor`) waits while RAM use is over 70% (`max_used_pct` 75 minus
   `start_margin_pct` 5), or while any other Unreal process runs (editor, commandlet, shader workers, UBT,
   AutomationTool, UnrealPak, the packaged game), so two never run at once. It fails with `exit=91` after `wait_max_min` (120).
@@ -123,8 +123,12 @@ Tony, 16 Dec: "you can do more than one at a time just dont go over 80% ram usag
 - **Step classes** come from `tools\steps.txt`, one `name=class[,peak]` per line:
   - `light`: never gated (the built-in light list is always light).
   - `exclusive`: runs alone. Nothing of ours runs beside it, and it waits for foreign Unreal processes to end.
-    **Every step not listed is exclusive**, so an empty `steps.txt` behaves like v2. `build*` is always
-    exclusive, because UBT can't relink DLLs that a running editor or game holds.
+    **Every step not listed is exclusive**, so an empty `steps.txt` behaves like v2. `build*`, `sync*`,
+    `unpack*` and `package*` are always exclusive, whatever `steps.txt` says. They change the one shared tree in
+    `C:\ItsHistory`, or relink DLLs that a running editor or game holds.
+  - **How overlap actually happens:** there's one working tree, so a job that unpacks its own delta always runs
+    alone. Overlap comes from splitting work into one exclusive `unpack`/`sync`/`build` job, followed by several
+    shared jobs that only read that tree. `Runner/steps/job_script.bat` and `job_shots.bat` are ready-made shared steps.
   - `shared,N`: may overlap other shared steps. N is its expected RAM peak in percentage points
     (MetaHuman editor about 30, a build about 20, `-game` shots about 10; default 20).
     Only list a step as shared once it reads its inputs per job (`%IH_JOB%`) and writes its verdict to

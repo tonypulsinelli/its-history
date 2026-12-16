@@ -41,10 +41,17 @@
         "ual"
       ],
       "source": "/Game/ItsHistory/Animation/Source/UAL",
+      "include": "^AS_UAL_",
       "retargeter": "RTG_IH_UAL_to_MetaHuman",
       "source_mesh": "SK_IH_UALProxy",
-      "target_mesh": "",
-      "dest": "/Game/ItsHistory/Animation/Retargeted/UAL"
+      "target_mesh": "/MetaHumanCharacter/Body/IdentityTemplate/SKM_Body",
+      "dest": "/Game/ItsHistory/Animation/Retargeted/UAL",
+      "note": "Inputs come from ith_anim_import_ual (Data/Animation/ual_map.csv). Only the mapped AS_UAL_ copies are retargeted, never the raw _Takes. Enable once a PC import run shows the mapped clips on SK_IH_UALProxy's skeleton.",
+      "overwrite": true,
+      "prefix": "AS_IH_",
+      "rename_to_rows": "AS_UAL_",
+      "expect_skeleton": "/MetaHumanCharacter/Female/Medium/NormalWeight/Body/metahuman_base_skel",
+      "chunk": 10
     },
     {
       "name": "style100_walks",

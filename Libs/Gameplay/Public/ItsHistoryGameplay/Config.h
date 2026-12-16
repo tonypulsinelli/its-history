@@ -244,6 +244,11 @@ struct HabitDef {
   // A harmful habit stops pushing once the score is at or below this floor, so
   // it only shortens life a little (Tony, 2026-12-16).
   double scoreFloor = -100.0;
+  // A way of living rather than a vice (Keep to yourself, SIM-22):
+  double socialDrain = 1.0;  // multiplies the Social need's drain while active
+  bool avoidCompany = false; // Autopilot skips social activities away from home
+  std::string seasonMoodlet; // started at every season close while active, "" = none
+  std::string simLever;      // the sim lever the engine switches with it, "" = none ("keepToYourself")
   template <class V> void visit(V& v) {
     v.str("id", id);
     v.str("label", label);
@@ -251,6 +256,10 @@ struct HabitDef {
     v.num("scoreFloor", scoreFloor);
     v.integer("minAge", minAge);
     v.num("performance", performance);
+    v.num("socialDrain", socialDrain);
+    v.boolean("avoidCompany", avoidCompany);
+    v.str("seasonMoodlet", seasonMoodlet);
+    v.str("simLever", simLever);
   }
 };
 
@@ -354,9 +363,11 @@ struct PacingConfig {
 
 struct SignsConfig {
   double signsFrom = 0.75;   // omen progress where the world starts hinting
+  double strongFrom = 0.5;   // Sign intensity where a hint turns from Faint to Strong (SignBand)
   double markDaysBefore = 0; // loop day marking starts this many sim days before the due day
   template <class V> void visit(V& v) {
     v.num("signsFrom", signsFrom);
+    v.num("strongFrom", strongFrom);
     v.num("markDaysBefore", markDaysBefore);
   }
 };

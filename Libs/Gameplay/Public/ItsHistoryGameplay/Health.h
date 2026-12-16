@@ -56,4 +56,12 @@ double illnessMultiplier(const HealthConfig& c, double score);
 // Sum of HabitDef::performance for the active habits.
 double habitPerformance(const GameplayConfig& cfg, const HealthState& s);
 
+// Ways of living (Keep to yourself): product of the active habits' socialDrain,
+// whether any avoids company (AutopilotContext::avoidCompany), their season-close
+// moodlets in habit order, and whether one switches the named sim lever.
+double habitSocialDrain(const GameplayConfig& cfg, const HealthState& s);
+bool habitsAvoidCompany(const GameplayConfig& cfg, const HealthState& s);
+std::vector<std::string> habitSeasonMoodlets(const GameplayConfig& cfg, const HealthState& s);
+bool habitLeverOn(const GameplayConfig& cfg, const HealthState& s, const std::string& lever);
+
 } // namespace ihg

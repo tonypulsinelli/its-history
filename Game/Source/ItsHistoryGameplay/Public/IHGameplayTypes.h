@@ -29,6 +29,12 @@ enum class EIHObligation : uint8 { None, School, Work };
 UENUM(BlueprintType)
 enum class EIHDareTier : uint8 { Thrill, Reckless, Deadly };
 
+// How strongly the world hints at a Sign (ihg::SignBand, same order). None:
+// progress below signs.signsFrom. Faint: intensity below signs.strongFrom (0.5).
+// Strong: up to 1. Peak: the sim says the omen is met.
+UENUM(BlueprintType)
+enum class EIHSignBand : uint8 { None, Faint, Strong, Peak };
+
 USTRUCT(BlueprintType)
 struct ITSHISTORYGAMEPLAY_API FIHMoodletView
 {
@@ -176,3 +182,32 @@ struct ITSHISTORYGAMEPLAY_API FIHBeatView
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") TArray<FIHBeatChoiceView> Choices;
 };
 
+
+// One of this life's omens, as the world hints at it (GPL-05). The omens and
+// "met" are the sim's (ih::Soul::omens); progress and intensity come from
+// Libs/Gameplay Omens.h. The world hints whether or not the player has read
+// the Almanac: bRead only says whether the Notebook may show what the Sign is.
+USTRUCT(BlueprintType)
+struct ITSHISTORYGAMEPLAY_API FIHSignView
+{
+	GENERATED_BODY()
+	// OmenDef::id ("beloved") and OmenDef::kind ("friends") from the sim's omen pool.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName Id;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName Kind;
+	// OmenDef::param: how many friends, children, diaries, years (0 for yes/no kinds).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") int32 Param = 0;
+	// 0..1 towards the omen; 1 once met.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float Progress = 0.f;
+	// 0..1, how strongly the world hints (0 below signs.signsFrom, 1 when met). Audio and set dressing cue on this.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") float Intensity = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") EIHSignBand Band = EIHSignBand::None;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bMet = false;
+	// The player's current self has read this Sign in the Almanac at the town hall.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bRead = false;
+	// The Almanac's line for this Sign (OmenDef::text); empty until bRead, so
+	// the Almanac stays the one way to learn it.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText AlmanacText;
+	// Narrative's in-world hint for this Sign at its band. Empty until Narrative
+	// ships a sign hint bank in Data/Narrative (asked in Docs/Studios/gameplay.md).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText HintText;
+};

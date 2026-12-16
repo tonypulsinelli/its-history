@@ -48,7 +48,8 @@
     { "id": "let_go", "label": "Let go", "value": -0.35, "hours": 36 },
     { "id": "graduated", "label": "Graduated", "value": 0.3, "hours": 24 },
     { "id": "truant", "label": "Truant", "value": -0.05, "hours": 4 },
-    { "id": "stillness", "label": "Stillness", "value": 0, "hours": 24 }
+    { "id": "stillness", "label": "Stillness", "value": 0, "hours": 24 },
+    { "id": "lonely", "label": "Lonely", "value": -0.1, "hours": 24 }
   ],
   "activities": [
     { "id": "sleep", "label": "Sleep", "place": "home", "minStage": "infant", "hours": 8, "autopilot": true, "sleep": true, "simAction": false, "hunger": 0, "energy": 0.16, "hygiene": 0, "social": 0, "fun": 0, "purpose": 0, "moodlet": "well_rested" },
@@ -127,11 +128,12 @@
     { "id": "falls_jump", "label": "Jump from the top of the Falls on a dare", "place": "the_falls", "tier": "deadly", "fun": 0.65, "respect": 0.08, "danger": 0.6 }
   ],
   "habits": [
-    { "id": "exercise", "label": "Exercise", "healthPerSeason": 2, "scoreFloor": -100, "minAge": 8, "performance": 0 },
-    { "id": "eat_well", "label": "Eat well", "healthPerSeason": 1, "scoreFloor": -100, "minAge": 13, "performance": 0 },
-    { "id": "smoking", "label": "Smoke", "healthPerSeason": -1, "scoreFloor": -15, "minAge": 16, "performance": 0 },
-    { "id": "heavy_drinking", "label": "Drink heavily", "healthPerSeason": -1, "scoreFloor": -15, "minAge": 18, "performance": -0.03 },
-    { "id": "overwork", "label": "Overwork", "healthPerSeason": -2, "scoreFloor": -100, "minAge": 16, "performance": 0.05 }
+    { "id": "exercise", "label": "Exercise", "healthPerSeason": 2, "scoreFloor": -100, "minAge": 8, "performance": 0, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
+    { "id": "eat_well", "label": "Eat well", "healthPerSeason": 1, "scoreFloor": -100, "minAge": 13, "performance": 0, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
+    { "id": "smoking", "label": "Smoke", "healthPerSeason": -1, "scoreFloor": -15, "minAge": 16, "performance": 0, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
+    { "id": "heavy_drinking", "label": "Drink heavily", "healthPerSeason": -1, "scoreFloor": -15, "minAge": 18, "performance": -0.03, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
+    { "id": "overwork", "label": "Overwork", "healthPerSeason": -2, "scoreFloor": -100, "minAge": 16, "performance": 0.05, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
+    { "id": "keep_to_self", "label": "Keep to yourself", "healthPerSeason": 0, "scoreFloor": -100, "minAge": 13, "performance": 0, "socialDrain": 1.5, "avoidCompany": true, "seasonMoodlet": "lonely", "simLever": "keepToYourself" }
   ],
   "health": {
     "scoreMin": -100,
@@ -181,6 +183,7 @@
   ],
   "signs": {
     "signsFrom": 0.75,
+    "strongFrom": 0.5,
     "markDaysBefore": 0
   }
 }
