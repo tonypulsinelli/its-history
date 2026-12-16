@@ -51,6 +51,11 @@ namespace IhUI
 	FText DeathCause(EIHDeathKind Kind, const FString& RawCause, const FString& OtherName);
 	// A death fact or record about a suicide with the method taken out.
 	FString WithoutSuicideMethod(const FString& Text, const FString& FullName);
+	// Only "<FullName> died (<Cause>)" (followed by " at <Age>" when Age >= 0)
+	// is rewritten; other names, causes, ages and all other text stay as they are.
+	FString WithoutSuicideMethodOf(const FString& Text, const FString& FullName, const FString& Cause, int32 Age);
+	// For text known by id to be about FullName: any "<FullName> died (...)".
+	FString WithoutSuicideMethodIfPresent(const FString& Text, const FString& FullName);
 	FText SuicideCareNote();
 
 	// Omens from the sim's text (contract path): a fact's toast, an Almanac's signs.

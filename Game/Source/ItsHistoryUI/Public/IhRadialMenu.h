@@ -12,7 +12,7 @@ class SIhRadialMenu;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIhOnWedgeChosen, int32, WedgeIndex, FName, WedgeId);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIhOnWedgeHovered, int32, WedgeIndex, FName, WedgeId);
 
-UCLASS(DisplayName = "It's History Radial Menu")
+UCLASS(meta = (DisplayName = "It's History Radial Menu"))
 class ITSHISTORYUI_API UIhRadialMenu : public UWidget
 {
 	GENERATED_BODY()

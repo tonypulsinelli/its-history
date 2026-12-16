@@ -8,7 +8,7 @@
 
 #include "IhViewModels.generated.h"
 
-UCLASS(BlueprintType, DisplayName = "It's History HUD View Model")
+UCLASS(BlueprintType, meta = (DisplayName = "It's History HUD View Model"))
 class ITSHISTORYUI_API UIhHudViewModel : public UMVVMViewModelBase
 {
 	GENERATED_BODY()
@@ -73,7 +73,7 @@ private:
 	FIhHudVM Last;
 };
 
-UCLASS(BlueprintType, DisplayName = "It's History Notebook View Model")
+UCLASS(BlueprintType, meta = (DisplayName = "It's History Notebook View Model"))
 class ITSHISTORYUI_API UIhNotebookViewModel : public UMVVMViewModelBase
 {
 	GENERATED_BODY()
@@ -107,7 +107,7 @@ private:
 	FIhOmenMeterVM OmenMeter;
 };
 
-UCLASS(BlueprintType, DisplayName = "It's History People View Model")
+UCLASS(BlueprintType, meta = (DisplayName = "It's History People View Model"))
 class ITSHISTORYUI_API UIhPeopleViewModel : public UMVVMViewModelBase
 {
 	GENERATED_BODY()
@@ -125,7 +125,7 @@ private:
 	int32 Count = 0;
 };
 
-UCLASS(BlueprintType, DisplayName = "It's History Wheel View Model")
+UCLASS(BlueprintType, meta = (DisplayName = "It's History Wheel View Model"))
 class ITSHISTORYUI_API UIhWheelViewModel : public UMVVMViewModelBase
 {
 	GENERATED_BODY()
@@ -139,8 +139,12 @@ public:
 	void SetActionsLeft(int32 In) { UE_MVVM_SET_PROPERTY_VALUE(ActionsLeft, In); }
 	void SetVerbs(const TArray<FIhWheelVerbVM>& In);
 	void SetTopics(const TArray<FIhWheelTopicVM>& In);
+	void SetTopicPage(int32 In) { UE_MVVM_SET_PROPERTY_VALUE(TopicPage, In); }
+	void SetTopicPageCount(int32 In) { UE_MVVM_SET_PROPERTY_VALUE(TopicPageCount, In); }
 
 	const TArray<FIhWheelVerbVM>& GetVerbs() const { return Verbs; }
+	int32 GetTopicPage() const { return TopicPage; }
+	int32 GetTopicPageCount() const { return TopicPageCount; }
 	const TArray<FIhWheelTopicVM>& GetTopics() const { return Topics; }
 	int32 GetTargetId() const { return TargetId; }
 	const FText& GetTargetName() const { return TargetName; }
@@ -165,9 +169,14 @@ private:
 	int32 ActionsLeft = 0;
 	UPROPERTY(BlueprintReadOnly, FieldNotify, Category = "It's History", meta = (AllowPrivateAccess = "true"))
 	TArray<FIhWheelVerbVM> Verbs;
-	// Ink topics first, then pencil ones. Gated pencil entries (only the player
-	// remembers them) are shown but never selectable; the contract's one
-	// past-life "slip" is pencil too but selectable, and flagged in Reason.
+	// One page of topics: at most 8 ink ones, then at most 2 pencil ones.
+	// Pencil entries (only the player remembers them, including the contract's
+	// past-life "slip") are shown but never selectable.
 	UPROPERTY(BlueprintReadOnly, FieldNotify, Category = "It's History", meta = (AllowPrivateAccess = "true"))
 	TArray<FIhWheelTopicVM> Topics;
+	// Which page Topics is (0-based), and how many there are (at least 1).
+	UPROPERTY(BlueprintReadOnly, FieldNotify, Category = "It's History", meta = (AllowPrivateAccess = "true"))
+	int32 TopicPage = 0;
+	UPROPERTY(BlueprintReadOnly, FieldNotify, Category = "It's History", meta = (AllowPrivateAccess = "true"))
+	int32 TopicPageCount = 1;
 };

@@ -83,7 +83,8 @@ NotebookVM buildNotebook(const World& w, SoulId soul) {
   // Same split as PlayerApi::notebook(): ink = what the current character
   // holds; pencil = past-life facts the character doesn't hold.
   const Soul& s = w.soul(soul);
-  const PersonId cur = s.current;
+  // Only a living, valid incarnation has ink (soul.current is cleared at death).
+  const PersonId cur = detail::currentSelf(w, soul);
   if (cur != kNone) {
     const auto& knowledge = w.person(cur).knowledge;
     for (size_t i = knowledge.size(); i-- > 0;) {

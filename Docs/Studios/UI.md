@@ -25,7 +25,7 @@ Libs/UI/
   CMakeLists.txt                 standalone: compiles ../../Sim into a private static lib
   Public/ItsHistoryUI/           ContentSafety.h LifeLength.h Settings.h Theme.h ViewModels.h
   Private/                       builders (*.cpp) + UICommon.h
-  Tests/UICoreTests.cpp          24 tests (TestFramework.h from Tests/, policies from Runner/)
+  Tests/UICoreTests.cpp          29 tests (TestFramework.h from Tests/, policies from Runner/)
 Game/Source/ItsHistoryUI/
   ItsHistoryUI.Build.cs          IH_UI_USE_RAW_SIM switch, Libs/UI wrappers
   Public/   ItsHistoryUIModule.h IhUITypes.h IhUISubsystem.h IhUISettings.h IhViewModels.h
@@ -179,7 +179,8 @@ branch being built (it is on `nbwmde`). Not verified here: MSVC dllimport of
   `AchievementCatalog`, `ContentSafety`, `LifeLength` (calls the exported
   `ih::realSecondsPerSimDay`, so it needs Slice's `IH_API` define),
   `Settings`, `Theme`. Every screen is fed from the `IHTypes.h` views. What
-  you lose: kin labels (parent, sibling, crush) in People and the wheel, the
+  you lose: the crush label (parent, child and sibling come from the views'
+  `Mother`/`Father`), the
   full legacy ledger (children living, remembered by, records written,
   headstone), the time-skip's "people you knew" and culture shifts, parents on
   the rebirth card, birth candidates and the choice flags, the epilogue flag,
@@ -229,7 +230,17 @@ branch being built (it is on `nbwmde`). Not verified here: MSVC dllimport of
   engine's cause text (which may name a method) is never shown, the
   player's own death fact is rewritten everywhere it appears
   (`withoutSuicideMethod`: Notebook, headlines, ticker), and the death card
-  shows a short, calm support line (`CareNote`, `CareText`). `bEpilogue` says
+  shows a short, calm support line (`CareNote`, `CareText`). On the UE
+  contract path, which has no fact actor ids, every sim string the UI shows
+  (news, verb results, records read, headstones, stories heard, notebook,
+  topics, headlines) goes through `UIhUISubsystem::ShownString`: for each past
+  self who died by suicide it rewrites only the exact phrase
+  "<name> died (<their cause>) at <their age>" (`withoutSuicideMethodOf`), so
+  someone else of the same name, or with another cause or age, is never
+  relabelled; and when the text is known by id to be about a person (a
+  record's `Subject`) whose `FIHPersonView::DeathKind` is `Suicide`, their
+  death phrase loses its cause whatever it says
+  (`withoutSuicideMethodIfPresent`). `bEpilogue` says
   the town is living out its last years with nobody left to be born as.
 - **Dates** use the town's calendar: "Mar, Year 34" (`World::yearLabel`,
   `FIHDate::YearLabel`).
@@ -333,15 +344,42 @@ Colour-safe palettes (deuteranopia, protanopia, tritanopia) keep pencil < ink
 - **Knowledge gating.** Topics this life knows are ink, each with its source
   stamp (LIVED IT / TOLD / READ IT / PUBLIC RECORD). Past-life facts are
   pencil: shown dim and dashed with "Only you remember this. Find a this-life
-  source to say it." and never selectable. The one exception is the
-  contract's own past-life **slip** (`FIHVerbOption::bPastLife`): drawn in
-  pencil, flagged "A slip: they'll wonder how you could know.", and
-  selectable when the sim says it's available.
+  source to say it." and **never selectable**. That includes the contract's
+  own past-life **slip** (`FIHVerbOption::bPastLife`): drawn in pencil with
+  "Only you remember this. Saying it would be a slip: find a this-life source
+  first.", and not selectable (`bSelectable = false`, `Option.bAvailable =
+  false`), even when the sim offers it.
+- **Topics are paged.** A page of the wheel's topic list has at most 8 ink
+  topics and 2 pencil ones (10 wedges). Libs/UI: `buildWheel(w, soul, target,
+  topicPage)` returns one page with `topicPage`, `topicPageCount`,
+  `inkTopicTotal`, `gatedTopicTotal` (`kInkTopicsPerPage`,
+  `kGatedTopicsPerPage`; at most 24 ink and 6 pencil over all pages). UE:
+  `UIhWheelViewModel::Topics` is the current page, `TopicPage` /
+  `TopicPageCount` say which; `UIhUISubsystem::SetWheelTopicPage`,
+  `Next/PreviousWheelTopicPage` and `UIhWheelScreen::Next/PreviousTopicPage`
+  turn it, and the radial menu adds a "More... (1/3)" wedge when there is
+  more than one page.
 - **Echo notes are player-only** (EchoAmber), never character knowledge.
-- **No romance with minors.** Romance is zeroed in People unless both are
-  adults, and the wheel drops `Flirt` unless both the player's character and
-  the target are `EIHLifeStage::Adult` or older (the contract's `GetVerbsFor`
-  offers it from `Adolescent`; Slice/Sim are asked to match).
+- **No romance with minors or close kin.** Romance is zeroed in People and
+  the HUD, and the wheel drops `Flirt` (the only romance verb), unless both
+  the player's character and the target are adults and not close kin.
+  Libs/UI: adult is the sim's `SimConfig::population.adultAge` (no UI
+  constant) and kin is `World::closeKin`. UE: both must be
+  `EIHLifeStage::Adult` or older (the contract's `GetVerbsFor` offers it from
+  `Adolescent`; Slice/Sim are asked to match) and not kin by
+  `UIhUISubsystem::IsCloseKin`, which mirrors `World::closeKin` from the
+  views' `Mother`/`Father` (parent, child, sibling or half-sibling,
+  grandparent/grandchild to three generations, first cousin).
+- **The news ticker is what the character could know.** `OnNews` carries a
+  fact only if the player's character took part in it or caused it
+  (`bInvolvesPlayer`, `bCausedByPlayer`), or it is a public kind the town hall,
+  the newspaper or the street would carry (`Wedding`, `Death`, `Building`,
+  `Town`) with significance 0.5 or more. Conception, omen, `Achievement` and
+  `Reincarnation` facts never reach the ticker or the time-skip headlines.
+- **Auto-pause never carries into the next life.** With "auto-pause on
+  important events" on, the UI remembers the speed it paused and gives it
+  back when the next life starts (Reborn → Living), unless the player picked
+  a speed meanwhile.
 - **Deaths in plain words.** How someone died is said neutrally; a suicide
   is never described beyond the word, and its method never appears in any
   UI text (tested over the death card, notebook, headlines and every builder

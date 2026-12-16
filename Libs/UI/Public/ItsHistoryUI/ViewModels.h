@@ -232,17 +232,30 @@ struct WheelVM {
   std::string labelText;
   int actionsLeft = 0;
   std::vector<WheelVerbVM> verbs; // Flirt is omitted entirely for minors and close kin
-  std::vector<WheelTopicVM> topics; // ink topics first, then gated past-life ones
+  // One page of topics: at most kInkTopicsPerPage ink ones, then at most
+  // kGatedTopicsPerPage gated past-life ones (kMaxTopicsPerPage in all).
+  std::vector<WheelTopicVM> topics;
+  int topicPage = 0;       // which page `topics` is (clamped to the last page)
+  int topicPageCount = 1;  // pages of topics (always at least 1)
+  int inkTopicTotal = 0;   // ink topics over all pages
+  int gatedTopicTotal = 0; // gated topics over all pages
   PersonId sabotagePartner = kNone; // whom Sabotage would split them from
   EchoNote echo;
 };
 
-constexpr int kMaxInkTopics = 24;
-constexpr int kMaxGatedTopics = 8;
-constexpr int kAdultAge = 18;
+// The wheel's topic list is paged so it stays readable on a radial menu:
+// a page has at most 8 ink topics and 2 gated (pencil) ones.
+constexpr int kInkTopicsPerPage = 8;
+constexpr int kGatedTopicsPerPage = 2;
+constexpr int kMaxTopicsPerPage = kInkTopicsPerPage + kGatedTopicsPerPage;
+constexpr int kMaxInkTopics = 24;  // over all pages (3 pages)
+constexpr int kMaxGatedTopics = 6; // over all pages (3 pages)
+// Who counts as an adult (romance, people labels) is the sim's
+// SimConfig::population.adultAge, never a UI constant.
 extern const char* const kGatedTopicReason;
 
-WheelVM buildWheel(const World& w, SoulId soul, PersonId target);
+// topicPage picks which page of topics to return (clamped to the last one).
+WheelVM buildWheel(const World& w, SoulId soul, PersonId target, int topicPage = 0);
 
 struct VerbRequest {
   Verb verb = Verb::Talk;

@@ -147,10 +147,11 @@ TimeSkipVM buildTimeSkip(const TownSnapshot& before, const World& after, SoulId 
     n.leftTown = p.emigrated;
     n.birthYear = after.yearOf(p.birthDay);
     n.deathYear = p.deathDay != kNone ? after.yearOf(p.deathDay) : 0;
-    n.ageNow = detail::ageYearsAt(p, after.today);
+    // Someone who left town is not ageing here: their age when they left.
+    n.ageNow = detail::ageYearsAt(p, p.emigrated ? detail::departureDay(after, k.id, before.day) : after.today);
     n.line = n.name + " (" + n.labelText + "). ";
     if (n.alive) n.line += "Still here, " + std::to_string(n.ageNow) + " now.";
-    else if (n.leftTown) n.line += "Left town.";
+    else if (n.leftTown) n.line += "Left town, aged " + std::to_string(n.ageNow) + ".";
     else n.line += "Died in " + after.yearLabel(p.deathDay) + ", aged " + std::to_string(n.ageNow) + ".";
     n.line = safeText(n.line);
     vm.peopleYouKnew.push_back(n);

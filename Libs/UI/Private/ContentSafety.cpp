@@ -103,6 +103,61 @@ std::string withoutSuicideMethod(const std::string& text, const std::string& ful
   return (fullName.empty() ? std::string("Someone") : fullName) + " died by suicide";
 }
 
+namespace {
+// Rewrites "<name> died (<cause>)" wherever `closeOf` accepts it. closeOf(open)
+// gets the index just past "died (" and returns the index of the cause's
+// closing ')' if this is the death meant, or npos to leave it alone.
+template <typename CloseOf>
+std::string rewriteDeaths(const std::string& text, const std::string& fullName, CloseOf closeOf) {
+  if (fullName.empty()) return text;
+  const std::string head = fullName + " died (";
+  std::string out;
+  size_t from = 0;
+  for (;;) {
+    const size_t at = text.find(head, from);
+    if (at == std::string::npos) break;
+    const size_t open = at + head.size();
+    // A name that is the tail of a longer one ("Ann Bell" in "Joann Bell") isn't it.
+    const bool wordStart = at == 0 || !safetyIsAlpha(text[at - 1]);
+    const size_t close = wordStart ? closeOf(open) : std::string::npos;
+    if (close == std::string::npos) {
+      out += text.substr(from, open - from);
+      from = open;
+      continue;
+    }
+    out += text.substr(from, at - from) + fullName + " died by suicide";
+    from = close + 1;
+  }
+  return out + text.substr(from);
+}
+} // namespace
+
+std::string withoutSuicideMethodOf(const std::string& text, const std::string& fullName, const std::string& cause,
+                                   int age) {
+  const std::string ageTail = ") at " + std::to_string(age);
+  return rewriteDeaths(text, fullName, [&](size_t open) -> size_t {
+    if (text.compare(open, cause.size(), cause) != 0) return std::string::npos;
+    const size_t close = open + cause.size();
+    if (close >= text.size() || text[close] != ')') return std::string::npos;
+    if (age < 0) return close;
+    if (text.compare(close, ageTail.size(), ageTail) != 0) return std::string::npos;
+    const size_t end = close + ageTail.size();
+    const bool ageEnds = end >= text.size() || text[end] < '0' || text[end] > '9'; // "at 3" is not "at 34"
+    return ageEnds ? close : std::string::npos;
+  });
+}
+
+std::string withoutSuicideMethodIfPresent(const std::string& text, const std::string& fullName) {
+  // The sim writes "died (<cause>) at <age>": the cause ends at the last ")"
+  // before " at ", so a cause with brackets in it is still taken out whole.
+  return rewriteDeaths(text, fullName, [&](size_t open) -> size_t {
+    const size_t at = text.find(") at ", open);
+    const size_t line = text.find('\n', open);
+    if (at != std::string::npos && (line == std::string::npos || at < line)) return at;
+    return text.find(')', open);
+  });
+}
+
 const char* const kSuicideCareNote =
     "If this touches something in your own life, you don't have to carry it alone. "
     "Reaching out to someone you trust, or to a local support line, can help.";

@@ -18,7 +18,7 @@ enum class EIhScreenInputMode : uint8
 	All,  // both
 };
 
-UCLASS(Abstract, DisplayName = "It's History Screen")
+UCLASS(Abstract, meta = (DisplayName = "It's History Screen"))
 class ITSHISTORYUI_API UIhActivatableScreen : public UCommonActivatableWidget
 {
 	GENERATED_BODY()

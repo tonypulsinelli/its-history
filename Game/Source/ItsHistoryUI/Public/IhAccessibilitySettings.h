@@ -8,7 +8,7 @@
 
 #include "IhAccessibilitySettings.generated.h"
 
-UCLASS(Config = GameUserSettings, DisplayName = "It's History Accessibility")
+UCLASS(Config = GameUserSettings, meta = (DisplayName = "It's History Accessibility"))
 class ITSHISTORYUI_API UIhAccessibilitySettings : public UDeveloperSettings
 {
 	GENERATED_BODY()

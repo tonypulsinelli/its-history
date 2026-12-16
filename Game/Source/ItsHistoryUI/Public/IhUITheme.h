@@ -9,7 +9,7 @@
 
 #include "IhUITheme.generated.h"
 
-UCLASS(BlueprintType, DisplayName = "It's History UI Theme")
+UCLASS(BlueprintType, meta = (DisplayName = "It's History UI Theme"))
 class ITSHISTORYUI_API UIhUITheme : public UDataAsset
 {
 	GENERATED_BODY()

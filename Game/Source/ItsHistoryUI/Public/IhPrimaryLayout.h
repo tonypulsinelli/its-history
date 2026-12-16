@@ -19,7 +19,7 @@ enum class EIhUILayer : uint8
 	Modal,    // confirmations
 };
 
-UCLASS(Abstract, DisplayName = "It's History Primary Layout")
+UCLASS(Abstract, meta = (DisplayName = "It's History Primary Layout"))
 class ITSHISTORYUI_API UIhPrimaryLayout : public UCommonUserWidget
 {
 	GENERATED_BODY()

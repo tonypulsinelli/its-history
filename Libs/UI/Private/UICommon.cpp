@@ -106,6 +106,14 @@ PersonId lastIncarnation(const World& w, SoulId soul) {
 
 namespace detail {
 
+Day departureDay(const World& w, PersonId id, Day fallback) {
+  for (size_t i = w.facts.size(); i-- > 0;) {
+    const Fact& f = w.facts[i];
+    if (f.kind == FactKind::MovedOut && f.actors.size() == 1 && f.actors[0] == id) return f.day;
+  }
+  return fallback;
+}
+
 std::string firstNameOf(const World& w, PersonId id) {
   return validPersonId(w, id) ? safeText(w.person(id).firstName) : std::string("someone");
 }

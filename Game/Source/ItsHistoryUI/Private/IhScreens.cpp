@@ -17,6 +17,9 @@
 
 namespace IhScreensImpl
 {
+	// The wheel's "More..." wedge in the topic list (turns the page).
+	static const FName NextTopicPageWedge(TEXT("IhNextTopicPage"));
+
 	static void SetTextIf(UTextBlock* Block, const FText& Text)
 	{
 		if (Block)
@@ -335,6 +338,15 @@ void UIhWheelScreen::Refresh()
 		{
 			Wedges.Add(IhUI::MakeWedge(T));
 		}
+		// More than one page (8 ink + 2 pencil topics each): one last wedge turns the page.
+		if (VM->GetTopicPageCount() > 1)
+		{
+			FIhRadialWedge More;
+			More.Id = IhScreensImpl::NextTopicPageWedge;
+			More.Label = FText::Format(LOCTEXT("MoreTopics", "More... ({0}/{1})"),
+				FText::AsNumber(VM->GetTopicPage() + 1), FText::AsNumber(VM->GetTopicPageCount()));
+			Wedges.Add(More);
+		}
 		RadialMenu->SetWedges(Wedges);
 	}
 	else
@@ -382,6 +394,11 @@ void UIhWheelScreen::HandleWedgeChosen(int32 WedgeIndex, FName WedgeId)
 	}
 	if (bShowingTopics)
 	{
+		if (WedgeId == IhScreensImpl::NextTopicPageWedge)
+		{
+			NextTopicPage();
+			return;
+		}
 		const TArray<FIhWheelTopicVM>& Topics = UI->WheelViewModel->GetTopics();
 		if (Topics.IsValidIndex(WedgeIndex))
 		{
@@ -441,6 +458,30 @@ bool UIhWheelScreen::ChooseTopic(int32 FactId)
 		return false;
 	}
 	return false;
+}
+
+void UIhWheelScreen::NextTopicPage()
+{
+	if (UIhUISubsystem* UI = GetUISubsystem())
+	{
+		UI->NextWheelTopicPage(); // broadcasts OnWheelChanged, which refreshes the wedges
+		if (bShowingTopics && UI->WheelViewModel)
+		{
+			OnTopicPickerRequested(UI->WheelViewModel->GetTopics());
+		}
+	}
+}
+
+void UIhWheelScreen::PreviousTopicPage()
+{
+	if (UIhUISubsystem* UI = GetUISubsystem())
+	{
+		UI->PreviousWheelTopicPage();
+		if (bShowingTopics && UI->WheelViewModel)
+		{
+			OnTopicPickerRequested(UI->WheelViewModel->GetTopics());
+		}
+	}
 }
 
 void UIhWheelScreen::Cancel()

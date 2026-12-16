@@ -125,11 +125,12 @@ std::vector<std::string> allStrings(const World& w, SoulId soul) {
   if (me != kNone)
     for (PersonId c : w.contacts(me)) {
       const WheelVM wh = buildWheel(w, soul, c);
-      for (const auto& t : wh.topics) {
-        s.push_back(t.text);
-        s.push_back(t.reason);
-        s.push_back(t.lead);
-      }
+      for (int page = 0; page < wh.topicPageCount; ++page)
+        for (const auto& t : (page == 0 ? wh : buildWheel(w, soul, c, page)).topics) {
+          s.push_back(t.text);
+          s.push_back(t.reason);
+          s.push_back(t.lead);
+        }
       for (const auto& v : wh.verbs) {
         s.push_back(v.label);
         s.push_back(v.reason);
@@ -369,7 +370,7 @@ TEST_CASE(ui_people_are_sorted_labelled_and_echoes_are_player_only) {
       CHECK(x.echo.bPlayerOnly);
       CHECK(x.echo.text.find("can't know that") != std::string::npos);
     }
-    if (x.age < kAdultAge) CHECK(x.romance == 0.0 && x.label != RelationLabel::Crush);
+    if (x.age < run.w().cfg.population.adultAge) CHECK(x.romance == 0.0 && x.label != RelationLabel::Crush);
   }
   // Every living descendant of the past self carries an echo note.
   HudInput in;
@@ -620,7 +621,8 @@ TEST_CASE(ui_no_romance_verbs_with_minors_or_kin) {
     int flirtable = 0;
     for (PersonId id : w.living) {
       if (id == run.me()) continue;
-      const bool off = w.person(id).ageYears(w.today) < 18.0 || w.person(run.me()).ageYears(w.today) < 18.0 ||
+      const double adult = double(w.cfg.population.adultAge);
+      const bool off = w.person(id).ageYears(w.today) < adult || w.person(run.me()).ageYears(w.today) < adult ||
                        w.closeKin(run.me(), id);
       bool hasFlirt = false;
       for (const auto& v : buildWheel(w, run.soul(), id).verbs) hasFlirt = hasFlirt || v.verb == Verb::Flirt;
@@ -629,6 +631,179 @@ TEST_CASE(ui_no_romance_verbs_with_minors_or_kin) {
     }
     CHECK(flirtable > 0);
   }
+}
+
+TEST_CASE(ui_adult_age_comes_from_the_sim_config) {
+  // Raise the sim's adulthood age: a 19-year-old is a minor for the UI too.
+  SimConfig cfg;
+  cfg.population.adultAge = 21;
+  Simulation sim(cfg, 4);
+  sim.generateTown();
+  IdleAgent agent;
+  sim.startRun(&agent);
+  World& w = sim.world();
+  const PersonId me = sim.player().self().id;
+  w.person(me).birthDay = w.today - yearsToDays(30);
+  PersonId other = kNone;
+  for (PersonId id : w.living)
+    if (id != me && !w.closeKin(me, id) && w.person(id).partner == kNone) {
+      other = id;
+      break;
+    }
+  CHECK(other != kNone);
+  if (other == kNone) return;
+  auto hasFlirt = [&]() {
+    bool f = false;
+    for (const auto& v : buildWheel(w, sim.playerSoul(), other).verbs) f = f || v.verb == Verb::Flirt;
+    return f;
+  };
+  auto romanceShown = [&]() {
+    for (const PersonVM& x : buildPeople(w, sim.playerSoul()).people)
+      if (x.id == other) return x.romance;
+    return 0.0;
+  };
+  w.person(other).birthDay = w.today - yearsToDays(19) - 10;
+  CHECK(detail::isMinor(w, w.person(other)));
+  CHECK(!hasFlirt());
+  w.touch(me, other).romance = 0.8;
+  w.touch(me, other).familiarity = 0.8;
+  CHECK(romanceShown() == 0.0);
+  w.person(other).birthDay = w.today - yearsToDays(25);
+  CHECK(!detail::isMinor(w, w.person(other)));
+  CHECK(hasFlirt());
+  CHECK(romanceShown() > 0.0);
+}
+
+// --- topic paging and gossip ------------------------------------------------------
+
+TEST_CASE(ui_wheel_topics_are_paged_eight_ink_and_two_gated) {
+  SecondLife run(9, 30);
+  CHECK(run.reborn);
+  const World& w = run.w();
+  int multiPage = 0;
+  for (PersonId target : w.living) {
+    if (target == run.me()) continue;
+    const WheelVM first = buildWheel(w, run.soul(), target);
+    CHECK(first.topicPage == 0);
+    CHECK(first.topicPageCount >= 1);
+    CHECK(first.inkTopicTotal <= kMaxInkTopics && first.gatedTopicTotal <= kMaxGatedTopics);
+    if (first.topicPageCount > 1) ++multiPage;
+    std::set<FactId> seen;
+    int ink = 0, gated = 0;
+    for (int page = 0; page < first.topicPageCount; ++page) {
+      const WheelVM wh = page == 0 ? first : buildWheel(w, run.soul(), target, page);
+      CHECK(wh.topicPage == page && wh.topicPageCount == first.topicPageCount);
+      CHECK(int(wh.topics.size()) <= kMaxTopicsPerPage);
+      int pageInk = 0, pageGated = 0;
+      bool gatedStarted = false;
+      for (const WheelTopicVM& t : wh.topics) {
+        CHECK(seen.insert(t.fact).second); // no topic on two pages
+        if (t.bGated) {
+          ++pageGated;
+          gatedStarted = true;
+        } else {
+          ++pageInk;
+          CHECK(!gatedStarted); // ink first on every page
+        }
+      }
+      CHECK(pageInk <= kInkTopicsPerPage && pageGated <= kGatedTopicsPerPage);
+      ink += pageInk;
+      gated += pageGated;
+      // The verbs don't depend on the page.
+      CHECK(wh.verbs.size() == first.verbs.size());
+    }
+    CHECK(ink == first.inkTopicTotal && gated == first.gatedTopicTotal);
+    // Out-of-range pages clamp to the last one.
+    CHECK(buildWheel(w, run.soul(), target, 99).topicPage == first.topicPageCount - 1);
+    CHECK(buildWheel(w, run.soul(), target, -3).topicPage == 0);
+  }
+  CHECK(multiPage > 0);
+}
+
+TEST_CASE(ui_gossip_with_a_topic_needs_the_sims_significance) {
+  SecondLife run(9, 30);
+  CHECK(run.reborn);
+  World& w = run.sim.world();
+  const double bar = w.cfg.knowledge.gossipMinSignificance;
+  PersonId target = kNone;
+  FactId trivial = kNone, juicy = kNone;
+  for (PersonId id : w.living) {
+    if (id == run.me()) continue;
+    const WheelVM wh = buildWheel(w, run.soul(), id);
+    bool gossipOn = false;
+    for (const auto& v : wh.verbs) gossipOn = gossipOn || (v.verb == Verb::Gossip && v.enabled);
+    if (!gossipOn) continue;
+    FactId lo = kNone, hi = kNone;
+    for (const KnownFact& k : w.person(run.me()).knowledge) {
+      const Fact& f = w.fact(k.fact);
+      if (isMetaFact(f) || detail::containsId(f.actors, id) || w.knows(id, f.id)) continue;
+      if (f.significance < bar && lo == kNone) lo = f.id;
+      if (f.significance >= bar && hi == kNone) hi = f.id;
+    }
+    if (lo != kNone && hi != kNone) {
+      target = id;
+      trivial = lo;
+      juicy = hi;
+      break;
+    }
+  }
+  CHECK(target != kNone);
+  if (target == kNone) return;
+  const int before = run.sim.player().actionsLeft();
+  const VerbOutcome refused = performVerb(run.sim, {Verb::Gossip, target, trivial});
+  CHECK(refused.result == VerbResult::Refused);
+  CHECK(run.sim.player().actionsLeft() == before);
+  CHECK(!w.knows(target, trivial));
+  const VerbOutcome told = performVerb(run.sim, {Verb::Gossip, target, juicy});
+  CHECK(told.ok());
+  CHECK(w.knows(target, juicy));
+}
+
+// --- leaving town and the notebook's owner ------------------------------------------
+
+TEST_CASE(ui_time_skip_stops_ageing_people_who_left_town) {
+  SecondLife run(2, 0);
+  CHECK(run.reborn);
+  World& w = run.sim.world();
+  PersonId leaver = kNone;
+  for (const auto& k : run.snapshot.known)
+    if (detail::validPersonId(w, k.id) && w.person(k.id).alive() && w.person(k.id).soul == kNone) {
+      leaver = k.id;
+      break;
+    }
+  CHECK(leaver != kNone);
+  if (leaver == kNone) return;
+  // Wide enough that the leaver is in the list whatever their closeness.
+  TownSnapshot snap = run.snapshot;
+  snap.known.erase(std::remove_if(snap.known.begin(), snap.known.end(),
+                                  [&](const TownSnapshot::KnownPerson& k) { return k.id != leaver; }),
+                   snap.known.end());
+  const Day left = w.today;
+  sys::emigrate(w, leaver);
+  CHECK(w.person(leaver).emigrated);
+  CHECK(detail::departureDay(w, leaver, kNone) == left);
+  for (int i = 0; i < 3 * kWeeksPerYear && run.sim.state() == RunState::Alive; ++i) run.sim.step();
+  const TimeSkipVM t = buildTimeSkip(snap, w, run.soul());
+  CHECK(t.peopleYouKnew.size() == 1);
+  if (t.peopleYouKnew.empty()) return;
+  const KnewPersonVM& n = t.peopleYouKnew[0];
+  CHECK(n.leftTown && !n.alive);
+  CHECK(n.ageNow == detail::ageYearsAt(w.person(leaver), left));
+  CHECK(n.ageNow < detail::ageYearsAt(w.person(leaver), w.today));
+  CHECK(n.line.find("Left town, aged " + std::to_string(n.ageNow)) != std::string::npos);
+}
+
+TEST_CASE(ui_notebook_has_no_ink_without_a_living_self) {
+  SecondLife run(3, 10);
+  CHECK(run.reborn);
+  World& w = run.sim.world();
+  Soul& s = w.soul(run.soul());
+  const PersonId cur = s.current;
+  CHECK(!buildNotebook(w, run.soul()).ink.empty());
+  s.current = PersonId(w.people.size() + 7); // not a person
+  const NotebookVM bad = buildNotebook(w, run.soul());
+  CHECK(bad.valid && bad.ink.empty());
+  s.current = cur;
 }
 
 // --- read-only guarantee ---------------------------------------------------------
@@ -861,6 +1036,24 @@ TEST_CASE(ui_death_kind_text_never_describes_a_suicide) {
   CHECK(withoutSuicideMethod("Death: Ann Bell died (" + method + ") at 34, Year 9.", "Ann Bell") ==
         "Death: Ann Bell died by suicide at 34, Year 9.");
   CHECK(withoutSuicideMethod(method, "Ann Bell") == "Ann Bell died by suicide");
+  // Matching one known death: name, cause and age must all be that death's.
+  const std::string fact = "Ann Bell died (" + method + ") at 34";
+  CHECK(withoutSuicideMethodOf(fact, "Ann Bell", method, 34) == "Ann Bell died by suicide at 34");
+  CHECK(withoutSuicideMethodOf("Tom says Ann was kind. " + fact + ". So it goes.", "Ann Bell", method, 34) ==
+        "Tom says Ann was kind. Ann Bell died by suicide at 34. So it goes.");
+  CHECK(withoutSuicideMethodOf("Death: " + fact + ", Year 9.", "Ann Bell", method, -1) ==
+        "Death: Ann Bell died by suicide at 34, Year 9.");
+  // Someone else of the same name, another cause, another age: never relabelled.
+  for (const std::string& other : {std::string("Ann Bell died (Influenza) at 34"), "Ann Bell died (" + method + ") at 81",
+                                   "Ann Bell died (" + method + ") at 340", "Joann Bell died (" + method + ") at 34",
+                                   "Ann Bello died (" + method + ") at 34", std::string("Nothing about a death")})
+    CHECK_MSG(withoutSuicideMethodOf(other, "Ann Bell", method, 34) == other, other);
+  CHECK(withoutSuicideMethodOf(fact, "", method, 34) == fact);
+  // Known by id to be about her: any cause in the death phrase goes, the rest stays.
+  CHECK(withoutSuicideMethodIfPresent("Death: Ann Bell died (a (strange) fall) at 34, Year 9.", "Ann Bell") ==
+        "Death: Ann Bell died by suicide at 34, Year 9.");
+  CHECK(withoutSuicideMethodIfPresent("HERE LIES Ann Bell\nYear 3 - Year 37", "Ann Bell") ==
+        "HERE LIES Ann Bell\nYear 3 - Year 37");
   CHECK(deathCauseText(DeathKind::Suicide, method, "Kyle Bell") == "Died by suicide");
   CHECK(deathCauseText(DeathKind::Killed, "Killed by Kyle Bell", "Kyle Bell") == "Killed by Kyle Bell");
   CHECK(deathCauseText(DeathKind::Accident, "Car accident", "Kyle Bell") == "Car accident, caused by Kyle Bell");

@@ -35,6 +35,7 @@ class UInputAction;
 class UInputMappingContext;
 struct FInputActionValue;
 struct FIhUIRawState;
+struct FIhKinInfo;
 namespace ih
 {
 	class Simulation;
@@ -54,6 +55,18 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnReborn, const FIhRebirthVM&, Re
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIhOnRunEnded, const FIhDeathVM&, LastDeath);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FIhOnAccessibilityChanged);
 
+// One of this run's past selves who died by suicide (only the player's
+// character can). Their death text is matched exactly, by name, cause and age,
+// so nobody else's death is ever relabelled. Not a UHT type.
+struct FIhSuicideSelf
+{
+	int32 PersonId = INDEX_NONE;
+	FString Name;
+	FString Cause;      // FIHLifeView::CauseOfDeath: the sim's raw cause text
+	float AgeYears = -1.f;
+	int32 DeathYear = 0;
+};
+
 // Screens the subsystem knows how to open (classes from UIhUISettings).
 UENUM(BlueprintType)
 enum class EIhScreen : uint8
@@ -69,7 +82,7 @@ enum class EIhScreen : uint8
 	Settings
 };
 
-UCLASS(DisplayName = "It's History UI Subsystem")
+UCLASS(meta = (DisplayName = "It's History UI Subsystem"))
 class ITSHISTORYUI_API UIhUISubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
@@ -119,6 +132,16 @@ public:
 	// A topic from the wheel's topic list. Gated (pencil) topics are refused.
 	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
 	bool ChooseTopic(int32 FactId);
+
+	// The topic list is paged (at most 8 ink + 2 pencil topics a page):
+	// WheelViewModel's Topics is the current page, TopicPage / TopicPageCount say which.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
+	void SetWheelTopicPage(int32 Page);
+	// Next page, wrapping round to the first.
+	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
+	void NextWheelTopicPage();
+	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
+	void PreviousWheelTopicPage();
 
 	// Life-card stances (UIHSimSubsystem::SetOpenToRomance / SetTryingForChild).
 	UFUNCTION(BlueprintCallable, Category = "It's History|Verbs")
@@ -259,14 +282,27 @@ private:
 	void BuildTimeSkip(const FIHTimeSkipView& Skip);
 	void BuildRebirth();
 	void BuildRunEnded();
-	FIhPersonVM MakePerson(const FIHPersonView& P, const FIHLifeView& Life) const;
+	FIhPersonVM MakePerson(const FIHPersonView& P, const FIHLifeView& Life, const FIhKinInfo* PlayerKin = nullptr) const;
+	// Mirrors ih::World::closeKin from the views' Mother/Father ids: parent,
+	// child, sibling, ancestor/descendant to three generations, first cousin.
+	bool IsCloseKin(const FIhKinInfo& A, const FIhKinInfo& B) const;
+	void MakeKinInfo(const FIHPersonView& P, FIhKinInfo& Out) const;
+	// No romance with minors or close kin: both Adult or older, and not kin.
+	bool RomanceAllowed(const FIHPersonView& P, const FIHLifeView& Life, const FIhKinInfo* PlayerKin) const;
+	// Splits AllWheelTopics into WheelTopicPage's page and publishes it.
+	void PublishWheelTopicPage();
 	void AutoPauseForImportantEvent();
 	void HandleAccessibilityChanged();
 	FIhPalette CurrentPalette() const;
 	// Sim text as the UI may show it: the content filter, and no method in a
-	// death fact about a past self who died by suicide (SuicidePastSelves).
-	FText ShownText(const FString& SimText) const;
-	FString ShownString(const FString& SimText) const;
+	// death text about a past self who died by suicide. Every sim string the UE
+	// path shows goes through here (news, verb results, records, stories,
+	// notebook, topics, headlines). AboutPerson: a person id the text is known
+	// to be about (a record's Subject); if they died by suicide, their death
+	// phrase loses its cause whatever it says. Year: when the text was written
+	// (a fact's Year, a record's YearWritten), or INDEX_NONE if unknown.
+	FText ShownText(const FString& SimText, int32 AboutPerson = INDEX_NONE, int32 Year = INDEX_NONE) const;
+	FString ShownString(const FString& SimText, int32 AboutPerson = INDEX_NONE, int32 Year = INDEX_NONE) const;
 
 	// Layout, screens and input.
 	void EnsureLayout();
@@ -309,6 +345,16 @@ private:
 	int32 PauseCount = 0;
 	bool bWePaused = false;
 	EIHSpeed SpeedBeforePause = EIHSpeed::Normal;
+	// Auto-pause (accessibility): the speed before it, given back when the next
+	// life starts (Reborn -> Living) so a new life never begins paused by an
+	// event of the last one. Cleared if the player picks a speed themselves.
+	bool bAutoPaused = false;
+	EIHSpeed SpeedBeforeAutoPause = EIHSpeed::Normal;
+
+	// The wheel's full topic list (ink, then pencil) and the page shown.
+	TArray<FIhWheelTopicVM> AllWheelTopics;
+	int32 WheelTopicPage = 0;
+	FIHFocus WheelTopicFocus;
 
 	bool bNotebookVisible = false;
 	bool bPeopleVisible = false;
@@ -317,9 +363,9 @@ private:
 	bool bHudActive = false;
 	bool bLayoutUnavailable = false; // no WBP_PrimaryLayout asset (checked once per run)
 
-	// Full names of this run's past selves who died by suicide (only the
-	// player's character can), so their death facts never show the method.
-	TArray<FString> SuicidePastSelves;
+	// This run's past selves who died by suicide (only the player's character
+	// can), so their death texts never show the method.
+	TArray<FIhSuicideSelf> SuicidePastSelves;
 	TArray<FString> AchievementsAtLifeStart;
 	FIhHudVM LastHud;
 	FIhDeathVM LastDeath;

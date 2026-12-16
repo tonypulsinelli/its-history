@@ -33,6 +33,16 @@ IH_UI_LIB_END
 
 #define LOCTEXT_NAMESPACE "ItsHistoryUI"
 
+// Kinship from the views' Mother/Father ids, for IsCloseKin (ih::World::closeKin).
+struct FIhKinInfo
+{
+	int32 Id = INDEX_NONE;
+	int32 Mother = INDEX_NONE;
+	int32 Father = INDEX_NONE;
+	TArray<int32> Ancestors;    // parents, grandparents, great-grandparents
+	TArray<int32> Grandparents; // for first cousins
+};
+
 // State only the raw-sim path needs. Empty by default.
 struct FIhUIRawState
 {
@@ -194,28 +204,50 @@ namespace IhUISubsystemImpl
 		return F.KindName == TEXT("Omen");
 	}
 
-	// Only the player's character can die by suicide, so a death fact or
-	// record about one of the run's past selves who did loses its method.
-	static FString WithoutPastSuicideMethod(const FString& Text, const TArray<FString>& Names, const FIHLifeView& Last)
+	// Facts about the soul itself (achievements, reincarnations): the player's
+	// own bookkeeping, never town news.
+	static bool IsMetaFact(const FIHFactView& F)
 	{
-		auto Strip = [](const FString& Name, FString& Io)
+		return F.KindName == TEXT("Achievement") || F.KindName == TEXT("Reincarnation");
+	}
+
+	// Kinds the whole town hears of (records at the town hall, the newspaper,
+	// what anyone can see), so the character could plausibly know them.
+	static bool IsPublicKind(const FIHFactView& F)
+	{
+		return F.KindName == TEXT("Wedding") || F.KindName == TEXT("Death") || F.KindName == TEXT("Building")
+			|| F.KindName == TEXT("Town");
+	}
+
+	// The method taken out of one past self's suicide wherever its exact death
+	// phrase appears ("<Name> died (<Cause>) at <Age>"). The age in the sim's
+	// text is int(age in years); the view's float may round across a birthday,
+	// so a neighbouring age is accepted only when the float sits on the edge.
+	static FString WithoutSuicideOf(const FString& Text, const FIhSuicideSelf& Self, int32 Year)
+	{
+		if (Self.Name.IsEmpty() || Self.Cause.IsEmpty() || (Year != INDEX_NONE && Year < Self.DeathYear))
 		{
-			if (!Name.IsEmpty() && Io.Contains(Name + TEXT(" died (")))
-			{
-				Io = IhUI::WithoutSuicideMethod(Io, Name);
-			}
-		};
-		FString Out = Text;
-		for (const FString& Name : Names)
-		{
-			Strip(Name, Out);
+			return Text; // written before that death: it can't be about it
 		}
-		if (Last.DeathKind == EIHDeathKind::Suicide)
+		const int32 Age = FMath::FloorToInt(Self.AgeYears);
+		const float Frac = Self.AgeYears - float(Age);
+		FString Out = IhUI::WithoutSuicideMethodOf(Text, Self.Name, Self.Cause, Age);
+		if (Frac < 0.01f)
 		{
-			Strip(Last.Name, Out);
+			Out = IhUI::WithoutSuicideMethodOf(Out, Self.Name, Self.Cause, Age - 1);
+		}
+		if (Frac > 0.99f)
+		{
+			Out = IhUI::WithoutSuicideMethodOf(Out, Self.Name, Self.Cause, Age + 1);
 		}
 		return Out;
 	}
+
+	// The wheel's topic pages: 8 ink and 2 pencil topics at most (10 wedges),
+	// as Libs/UI kInkTopicsPerPage / kGatedTopicsPerPage.
+	static constexpr int32 InkTopicsPerPage = 8;
+	static constexpr int32 GatedTopicsPerPage = 2;
+	static constexpr int32 MaxGatedTopics = 6; // Libs/UI kMaxGatedTopics
 
 	static bool IsRisky(EIHVerb Verb)
 	{
@@ -390,15 +422,21 @@ void UIhUISubsystem::HandleFact(const FIHFactView& Fact)
 		ApplyOmenFact(Fact);
 		return;
 	}
-	// Intimacy is off-screen: conception facts are never news.
-	if (IsConception(Fact))
+	// Intimacy is off-screen: conception facts are never news. Achievements and
+	// reincarnations are the soul's own bookkeeping (toasts, Notebook), not news.
+	if (IsConception(Fact) || IsMetaFact(Fact))
 	{
 		return;
 	}
-	if (Fact.bInvolvesPlayer || Fact.bCausedByPlayer || Fact.Significance >= 0.5f)
+	// The ticker is what the character could plausibly know: things they took
+	// part in or caused, and big public events (weddings, deaths, buildings,
+	// town news) that the town hall, the newspaper or the street would carry.
+	// Private news about strangers stays out, however significant.
+	const bool bKnowable = Fact.bInvolvesPlayer || Fact.bCausedByPlayer || (IsPublicKind(Fact) && Fact.Significance >= 0.5f);
+	if (bKnowable)
 	{
 		FIHFactView Shown = Fact;
-		Shown.Text = ShownString(Fact.Text);
+		Shown.Text = ShownString(Fact.Text, INDEX_NONE, Fact.Year);
 		OnNews.Broadcast(Shown);
 	}
 }
@@ -409,16 +447,30 @@ void UIhUISubsystem::HandleAchievement(const FString& Achievement)
 	AutoPauseForImportantEvent();
 }
 
-void UIhUISubsystem::HandleSpeedChanged(EIHSpeed /*Speed*/)
+void UIhUISubsystem::HandleSpeedChanged(EIHSpeed Speed)
 {
+	if (Speed != EIHSpeed::Paused)
+	{
+		bAutoPaused = false; // the player chose a speed: nothing of ours to give back
+	}
 	RebuildHud();
 }
 
 void UIhUISubsystem::HandleVerbDone(const FIHVerbOption& Verb, const FIHVerbResult& Result)
 {
+	// Records (ReadRecord, VisitHeadstone) and stories (HearStory) carry sim
+	// text: a death record or headstone is about its Subject, matched by id.
+	int32 AboutPerson = INDEX_NONE;
+	int32 Year = INDEX_NONE;
+	FIHRecordView Record;
+	if (Verb.Record >= 0 && SimSubsystem && SimSubsystem->GetRecord(Verb.Record, Record))
+	{
+		AboutPerson = Record.Subject;
+		Year = Record.YearWritten;
+	}
 	FIHVerbResult Safe = Result;
-	Safe.Message = IhUI::SafeText(Result.Message.ToString());
-	Safe.StoryText = IhUI::SafeString(Result.StoryText);
+	Safe.Message = ShownText(Result.Message.ToString(), AboutPerson, Year);
+	Safe.StoryText = ShownString(Result.StoryText, AboutPerson, Year);
 	bNotebookDirty = true;
 	OnVerbResult.Broadcast(Verb, Safe);
 	RebuildHud();
@@ -460,6 +512,12 @@ void UIhUISubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 		if (OldPhase == EIHPhase::Boot || OldPhase == EIHPhase::Reborn || OldPhase == EIHPhase::Ended)
 		{
 			BeginLife();
+			// A new life never starts paused by an auto-pause from the last one.
+			if (bAutoPaused && SimSubsystem && SimSubsystem->GetSpeed() == EIHSpeed::Paused && PauseCount == 0)
+			{
+				SimSubsystem->SetSpeed(SpeedBeforeAutoPause);
+			}
+			bAutoPaused = false;
 		}
 		EnsureLayout();
 		RefreshAll();
@@ -533,15 +591,42 @@ void UIhUISubsystem::HandleTimeSkipResolved(const FIHTimeSkipView& Skip)
 
 // --- life beats --------------------------------------------------------------------
 
-FString UIhUISubsystem::ShownString(const FString& SimText) const
+FString UIhUISubsystem::ShownString(const FString& SimText, int32 AboutPerson, int32 Year) const
 {
-	const FIHLifeView Last = SimSubsystem ? SimSubsystem->GetLastLife() : FIHLifeView();
-	return IhUI::SafeString(IhUISubsystemImpl::WithoutPastSuicideMethod(SimText, SuicidePastSelves, Last));
+	using namespace IhUISubsystemImpl;
+	FString Out = SimText;
+	// Past selves who died by suicide: exact name, cause and age only.
+	for (const FIhSuicideSelf& Self : SuicidePastSelves)
+	{
+		Out = WithoutSuicideOf(Out, Self, Year);
+	}
+	if (SimSubsystem)
+	{
+		// The life that just ended, before BuildDeath has recorded it.
+		const FIHLifeView& Last = SimSubsystem->GetLastLife();
+		if (Last.DeathKind == EIHDeathKind::Suicide && Last.Person >= 0)
+		{
+			FIhSuicideSelf Self;
+			Self.PersonId = Last.Person;
+			Self.Name = Last.Name;
+			Self.Cause = Last.CauseOfDeath;
+			Self.AgeYears = Last.AgeYears;
+			Out = WithoutSuicideOf(Out, Self, INDEX_NONE);
+		}
+		// Known by id (a record's Subject): if they died by suicide, their death
+		// phrase loses its cause, whatever it says.
+		FIHPersonView About;
+		if (AboutPerson >= 0 && SimSubsystem->GetPerson(AboutPerson, About) && About.DeathKind == EIHDeathKind::Suicide)
+		{
+			Out = IhUI::WithoutSuicideMethodIfPresent(Out, About.FullName());
+		}
+	}
+	return IhUI::SafeString(Out);
 }
 
-FText UIhUISubsystem::ShownText(const FString& SimText) const
+FText UIhUISubsystem::ShownText(const FString& SimText, int32 AboutPerson, int32 Year) const
 {
-	return FText::FromString(ShownString(SimText));
+	return FText::FromString(ShownString(SimText, AboutPerson, Year));
 }
 
 void UIhUISubsystem::BeginLife()
@@ -592,9 +677,14 @@ void UIhUISubsystem::BuildDeath()
 	}
 	D.Cause = IhUI::DeathCause(Life.DeathKind, Life.CauseOfDeath, D.KilledByName.ToString());
 	D.CareNote = D.bSuicide ? IhUI::SuicideCareNote() : FText::GetEmpty();
-	if (D.bSuicide && !Life.Name.IsEmpty())
+	if (D.bSuicide && Life.Person >= 0 && !SuicidePastSelves.ContainsByPredicate([&](const FIhSuicideSelf& S) { return S.PersonId == Life.Person; }))
 	{
-		SuicidePastSelves.AddUnique(Life.Name);
+		FIhSuicideSelf& Self = SuicidePastSelves.AddDefaulted_GetRef();
+		Self.PersonId = Life.Person;
+		Self.Name = Life.Name;
+		Self.Cause = Life.CauseOfDeath;
+		Self.AgeYears = Life.AgeYears;
+		Self.DeathYear = D.DeathYear;
 	}
 	D.ChildrenTotal = Life.Children;
 	for (const FString& A : Life.Achievements)
@@ -656,11 +746,11 @@ void UIhUISubsystem::BuildTimeSkip(const FIHTimeSkipView& Skip)
 	TArray<FIHFactView> Top;
 	for (const FIHFactView& F : Skip.Headlines)
 	{
-		// Omens belong to the Notebook, never the headlines.
-		if (!IsConception(F) && !IsOmen(F) && !IhUI::IsIntimate(F.Text))
+		// Omens belong to the Notebook, never the headlines; nor the soul's own bookkeeping.
+		if (!IsConception(F) && !IsOmen(F) && !IsMetaFact(F) && !IhUI::IsIntimate(F.Text))
 		{
 			FIHFactView Shown = F;
-			Shown.Text = ShownString(F.Text);
+			Shown.Text = ShownString(F.Text, INDEX_NONE, F.Year);
 			Top.Add(Shown);
 		}
 	}
@@ -820,9 +910,113 @@ FIhPalette UIhUISubsystem::GetActivePalette() const
 	return IhUI::Convert(ih::ui::paletteFor(static_cast<ih::ui::ColorSafePalette>(A.Palette), A.bHighContrast));
 }
 
-FIhPersonVM UIhUISubsystem::MakePerson(const FIHPersonView& P, const FIHLifeView& Life) const
+void UIhUISubsystem::MakeKinInfo(const FIHPersonView& P, FIhKinInfo& Out) const
+{
+	Out = FIhKinInfo();
+	Out.Id = P.Id;
+	Out.Mother = P.Mother;
+	Out.Father = P.Father;
+	// Three generations up, as ih::World::isDescendantOf(.., 3) in closeKin.
+	TArray<int32> Level = {P.Mother, P.Father};
+	for (int32 Depth = 1; Depth <= 3 && Level.Num() > 0; ++Depth)
+	{
+		TArray<int32> Next;
+		for (int32 Id : Level)
+		{
+			if (Id < 0)
+			{
+				continue;
+			}
+			Out.Ancestors.AddUnique(Id);
+			if (Depth == 2)
+			{
+				Out.Grandparents.AddUnique(Id);
+			}
+			FIHPersonView A;
+			if (Depth < 3 && SimSubsystem && SimSubsystem->GetPerson(Id, A))
+			{
+				Next.Add(A.Mother);
+				Next.Add(A.Father);
+			}
+		}
+		Level = MoveTemp(Next);
+	}
+}
+
+bool UIhUISubsystem::IsCloseKin(const FIhKinInfo& A, const FIhKinInfo& B) const
+{
+	if (A.Id < 0 || B.Id < 0)
+	{
+		return false;
+	}
+	if (A.Id == B.Id)
+	{
+		return true;
+	}
+	// Parent or child.
+	if (A.Mother == B.Id || A.Father == B.Id || B.Mother == A.Id || B.Father == A.Id)
+	{
+		return true;
+	}
+	// Siblings and half-siblings: a shared parent.
+	if ((A.Mother >= 0 && A.Mother == B.Mother) || (A.Father >= 0 && A.Father == B.Father))
+	{
+		return true;
+	}
+	// Grandparent / grandchild and great-.
+	if (A.Ancestors.Contains(B.Id) || B.Ancestors.Contains(A.Id))
+	{
+		return true;
+	}
+	// First cousins share a grandparent.
+	for (int32 G : A.Grandparents)
+	{
+		if (B.Grandparents.Contains(G))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool UIhUISubsystem::RomanceAllowed(const FIHPersonView& P, const FIHLifeView& Life, const FIhKinInfo* PlayerKin) const
+{
+	// No romance with minors: both Adult or older (the contract offers Flirt
+	// from Adolescent; the UI doesn't).
+	if (P.Stage < EIHLifeStage::Adult || Life.Stage < EIHLifeStage::Adult || Life.Person < 0 || P.Id == Life.Person)
+	{
+		return false;
+	}
+	// No romance with close kin.
+	FIhKinInfo Local;
+	if (!PlayerKin)
+	{
+		FIHPersonView Self;
+		if (!SimSubsystem || !SimSubsystem->GetPerson(Life.Person, Self))
+		{
+			return false; // can't tell: say no
+		}
+		MakeKinInfo(Self, Local);
+		PlayerKin = &Local;
+	}
+	FIhKinInfo Them;
+	MakeKinInfo(P, Them);
+	return !IsCloseKin(*PlayerKin, Them);
+}
+
+FIhPersonVM UIhUISubsystem::MakePerson(const FIHPersonView& P, const FIHLifeView& Life, const FIhKinInfo* PlayerKin) const
 {
 	using namespace IhUISubsystemImpl;
+	FIhKinInfo Local;
+	if (!PlayerKin)
+	{
+		FIHPersonView Self;
+		if (SimSubsystem && Life.Person >= 0 && SimSubsystem->GetPerson(Life.Person, Self))
+		{
+			MakeKinInfo(Self, Local);
+			PlayerKin = &Local;
+		}
+	}
 	FIhPersonVM Out;
 	Out.PersonId = P.Id;
 	Out.Name = FText::FromString(P.FullName());
@@ -830,15 +1024,30 @@ FIhPersonVM UIhUISubsystem::MakePerson(const FIHPersonView& P, const FIHLifeView
 	Out.bKnown = P.Familiarity > 0.f;
 	Out.Affinity = P.AffinityFromPlayer;
 	Out.Familiarity = P.Familiarity;
-	// No romance shown with minors (either side).
-	const bool bBothAdults = P.Stage >= EIHLifeStage::Adult && Life.Stage >= EIHLifeStage::Adult;
-	Out.Romance = bBothAdults ? P.RomanceToPlayer : 0.f;
+	// No romance shown with minors (either side) or close kin.
+	Out.Romance = PlayerKin && RomanceAllowed(P, Life, PlayerKin) ? P.RomanceToPlayer : 0.f;
 	Out.Closeness = P.Familiarity * FMath::Abs(P.AffinityFromPlayer);
-	// The views carry no kinship, so the default path labels by feeling only;
-	// IH_UI_USE_RAW_SIM gives the full labels (parent, sibling, crush ...).
+	// Kin from the views' parent ids; otherwise by feeling. IH_UI_USE_RAW_SIM
+	// gives the full labels (crush, ...).
+	const bool bParent = PlayerKin && (PlayerKin->Mother == P.Id || PlayerKin->Father == P.Id);
+	const bool bChild = Life.Person >= 0 && (P.Mother == Life.Person || P.Father == Life.Person);
+	const bool bSibling = PlayerKin
+		&& ((PlayerKin->Mother >= 0 && PlayerKin->Mother == P.Mother) || (PlayerKin->Father >= 0 && PlayerKin->Father == P.Father));
 	if (Life.Partner == P.Id)
 	{
 		Out.Relation = EIhRelation::Partner;
+	}
+	else if (bParent)
+	{
+		Out.Relation = EIhRelation::Parent;
+	}
+	else if (bChild)
+	{
+		Out.Relation = EIhRelation::Child;
+	}
+	else if (bSibling)
+	{
+		Out.Relation = EIhRelation::Sibling;
 	}
 	else if (P.AffinityFromPlayer >= 0.4f)
 	{
@@ -920,12 +1129,19 @@ void UIhUISubsystem::RebuildHud()
 		N.Tint = N.bCritical ? Pal.Danger : (Needs[i] < 0.45f ? Pal.Warning : Pal.Good);
 		H.bAnyNeedCritical |= N.bCritical;
 	}
+	FIhKinInfo PlayerKin;
+	FIHPersonView Self;
+	const bool bHaveSelf = NearbyPeople.Num() > 0 && Life.Person >= 0 && SimSubsystem->GetPerson(Life.Person, Self);
+	if (bHaveSelf)
+	{
+		MakeKinInfo(Self, PlayerKin);
+	}
 	for (int32 Id : NearbyPeople)
 	{
 		FIHPersonView P;
 		if (Id != Life.Person && SimSubsystem->GetPerson(Id, P) && P.bAlive)
 		{
-			const FIhPersonVM VM = MakePerson(P, Life);
+			const FIhPersonVM VM = MakePerson(P, Life, bHaveSelf ? &PlayerKin : nullptr);
 			H.bEchoNearby |= VM.bHasEcho;
 			H.Nearby.Add(VM);
 		}
@@ -1048,6 +1264,13 @@ void UIhUISubsystem::RebuildPeople()
 	if (!bBuilt)
 	{
 		const FIHLifeView Life = SimSubsystem->GetPlayerLife();
+		FIhKinInfo PlayerKin;
+		FIHPersonView Self;
+		const bool bHaveSelf = Life.Person >= 0 && SimSubsystem->GetPerson(Life.Person, Self);
+		if (bHaveSelf)
+		{
+			MakeKinInfo(Self, PlayerKin);
+		}
 		for (int32 Id : SimSubsystem->GetLivingPeople())
 		{
 			FIHPersonView P;
@@ -1055,7 +1278,7 @@ void UIhUISubsystem::RebuildPeople()
 			{
 				continue;
 			}
-			People.Add(MakePerson(P, Life));
+			People.Add(MakePerson(P, Life, bHaveSelf ? &PlayerKin : nullptr));
 		}
 		People.StableSort([](const FIhPersonVM& A, const FIhPersonVM& B)
 		{
@@ -1089,10 +1312,19 @@ void UIhUISubsystem::RefreshWheel()
 		FIHPersonView P;
 		if (SimSubsystem->GetPerson(Focus.Id, P))
 		{
-			const FIhPersonVM VM = MakePerson(P, Life);
+			FIhKinInfo PlayerKin;
+			FIHPersonView Self;
+			const bool bHaveSelf = Life.Person >= 0 && SimSubsystem->GetPerson(Life.Person, Self);
+			if (bHaveSelf)
+			{
+				MakeKinInfo(Self, PlayerKin);
+			}
+			const FIhPersonVM VM = MakePerson(P, Life, bHaveSelf ? &PlayerKin : nullptr);
 			TargetId = P.Id;
-			// No romance with minors: both must be adults (the contract allows adolescents).
-			bRomanceAllowed = P.Stage >= EIHLifeStage::Adult && Life.Stage >= EIHLifeStage::Adult;
+			// No romance with minors or close kin: both Adult or older (the
+			// contract offers Flirt from Adolescent) and not kin (parent, child,
+			// sibling, grandparent, grandchild, first cousin).
+			bRomanceAllowed = bHaveSelf && RomanceAllowed(P, Life, &PlayerKin);
 			TargetName = VM.Name;
 			Relation = VM.RelationText;
 			bEcho = VM.bHasEcho;
@@ -1119,7 +1351,7 @@ void UIhUISubsystem::RefreshWheel()
 		FIHRecordView R;
 		if (SimSubsystem->GetRecord(Focus.Id, R))
 		{
-			TargetName = IhUI::SafeText(R.Title);
+			TargetName = ShownText(R.Title, R.Subject, R.YearWritten);
 			bEcho = R.bEcho;
 		}
 	}
@@ -1141,22 +1373,32 @@ void UIhUISubsystem::RefreshWheel()
 		}
 		if (O.Verb == EIHVerb::TellFact)
 		{
-			// Topics: ink ones are said in this life's voice; the past-life slip is
-			// drawn in pencil and flagged risky (others may find it uncanny).
+			// Topics: ink ones are said in this life's voice. The contract's
+			// past-life slip is pencil, and pencil is never selectable: shown dim
+			// with the reason, like every other thing only the player remembers.
 			FIhWheelTopicVM T;
 			T.FactId = O.Fact;
 			T.Option = O;
 			T.Text = ShownText(O.Label.ToString());
 			T.bGated = O.bPastLife;
-			T.bSelectable = O.bAvailable && !IhUI::IsIntimate(O.Label.ToString());
-			T.Reason = O.bPastLife ? LOCTEXT("Slip", "A slip: they'll wonder how you could know.") : O.Reason;
+			T.bSelectable = !O.bPastLife && O.bAvailable && !IhUI::IsIntimate(O.Label.ToString());
+			T.Option.bAvailable = T.bSelectable;
+			if (O.bPastLife)
+			{
+				T.Stamp = LOCTEXT("StampPastLife3", "PAST LIFE");
+				T.Reason = LOCTEXT("SlipGated", "Only you remember this. Saying it would be a slip: find a this-life source first.");
+			}
+			else
+			{
+				T.Reason = O.Reason;
+			}
 			T.Tint = O.bPastLife ? Pal.PencilOnDark : Pal.InkBlueOnDark;
 			Topics.Add(T);
 			continue;
 		}
 		FIhWheelVerbVM V;
 		V.Option = O;
-		V.Label = IhUI::SafeText(O.Label.ToString());
+		V.Label = ShownText(O.Label.ToString());
 		V.bEnabled = O.bAvailable;
 		V.Reason = O.bAvailable && IsRisky(O.Verb) ? LOCTEXT("RiskyVerb", "People will remember this.") : O.Reason;
 		V.bRisky = IsRisky(O.Verb);
@@ -1175,13 +1417,20 @@ void UIhUISubsystem::RefreshWheel()
 #if IH_UI_USE_RAW_SIM
 		if (ih::Simulation* Sim = SimSubsystem->GetPhase() != EIHPhase::TimeSkip ? SimSubsystem->GetSimulation() : nullptr)
 		{
-			// Libs/UI: every ink topic with its source stamp, then gated pencil ones.
+			// Libs/UI: every ink topic with its source stamp, then gated pencil
+			// ones, over all of its pages (this subsystem pages the merged list).
 			const ih::ui::WheelVM VM = ih::ui::buildWheel(Sim->world(), Sim->playerSoul(), Focus.Id);
 			const ih::ui::Palette P = ih::ui::paletteFor(ih::ui::ColorSafePalette::Off);
 			Relation = IhUI::ToText(VM.labelText);
 			bEcho = VM.echo.present;
 			EchoNote = IhUI::ToText(VM.echo.text);
-			for (const ih::ui::WheelTopicVM& Topic : VM.topics)
+			std::vector<ih::ui::WheelTopicVM> AllTopics = VM.topics;
+			for (int Page = 1; Page < VM.topicPageCount; ++Page)
+			{
+				const ih::ui::WheelVM More = ih::ui::buildWheel(Sim->world(), Sim->playerSoul(), Focus.Id, Page);
+				AllTopics.insert(AllTopics.end(), More.topics.begin(), More.topics.end());
+			}
+			for (const ih::ui::WheelTopicVM& Topic : AllTopics)
 			{
 				if (Listed.Contains(Topic.fact))
 				{
@@ -1227,7 +1476,7 @@ void UIhUISubsystem::RefreshWheel()
 			int32 Gated = 0;
 			for (const FIHNotebookEntryView& E : SimSubsystem->GetNotebook())
 			{
-				if (E.bInk || Listed.Contains(E.Fact) || Gated >= 8 || IhUI::IsIntimate(E.Text))
+				if (E.bInk || Listed.Contains(E.Fact) || Gated >= MaxGatedTopics || IhUI::IsIntimate(E.Text))
 				{
 					continue;
 				}
@@ -1244,6 +1493,9 @@ void UIhUISubsystem::RefreshWheel()
 				++Gated;
 			}
 		}
+		// Ink first, then pencil, each in the order built: the pages take
+		// InkTopicsPerPage of one and GatedTopicsPerPage of the other.
+		Topics.StableSort([](const FIhWheelTopicVM& A, const FIhWheelTopicVM& B) { return !A.bGated && B.bGated; });
 		if (Topics.Num() > 0)
 		{
 			// One wedge opens the topic list.
@@ -1269,8 +1521,59 @@ void UIhUISubsystem::RefreshWheel()
 	WheelViewModel->SetEchoNote(EchoNote);
 	WheelViewModel->SetActionsLeft(Life.ActionsLeft);
 	WheelViewModel->SetVerbs(Verbs);
-	WheelViewModel->SetTopics(Topics);
+	if (!(Focus == WheelTopicFocus))
+	{
+		WheelTopicPage = 0; // a new target starts on the first page
+		WheelTopicFocus = Focus;
+	}
+	AllWheelTopics = MoveTemp(Topics);
+	PublishWheelTopicPage();
 	OnWheelChanged.Broadcast();
+}
+
+void UIhUISubsystem::PublishWheelTopicPage()
+{
+	using namespace IhUISubsystemImpl;
+	TArray<FIhWheelTopicVM> Ink, Pencil;
+	for (const FIhWheelTopicVM& T : AllWheelTopics)
+	{
+		(T.bGated ? Pencil : Ink).Add(T);
+	}
+	const int32 InkPages = FMath::DivideAndRoundUp(Ink.Num(), InkTopicsPerPage);
+	const int32 PencilPages = FMath::DivideAndRoundUp(Pencil.Num(), GatedTopicsPerPage);
+	const int32 PageCount = FMath::Max(1, FMath::Max(InkPages, PencilPages));
+	WheelTopicPage = FMath::Clamp(WheelTopicPage, 0, PageCount - 1);
+	TArray<FIhWheelTopicVM> Page;
+	for (int32 i = WheelTopicPage * InkTopicsPerPage; i < Ink.Num() && i < (WheelTopicPage + 1) * InkTopicsPerPage; ++i)
+	{
+		Page.Add(Ink[i]);
+	}
+	for (int32 i = WheelTopicPage * GatedTopicsPerPage; i < Pencil.Num() && i < (WheelTopicPage + 1) * GatedTopicsPerPage; ++i)
+	{
+		Page.Add(Pencil[i]);
+	}
+	WheelViewModel->SetTopicPageCount(PageCount);
+	WheelViewModel->SetTopicPage(WheelTopicPage);
+	WheelViewModel->SetTopics(Page);
+}
+
+void UIhUISubsystem::SetWheelTopicPage(int32 Page)
+{
+	WheelTopicPage = Page;
+	PublishWheelTopicPage();
+	OnWheelChanged.Broadcast();
+}
+
+void UIhUISubsystem::NextWheelTopicPage()
+{
+	const int32 Count = FMath::Max(1, WheelViewModel->GetTopicPageCount());
+	SetWheelTopicPage((WheelTopicPage + 1) % Count);
+}
+
+void UIhUISubsystem::PreviousWheelTopicPage()
+{
+	const int32 Count = FMath::Max(1, WheelViewModel->GetTopicPageCount());
+	SetWheelTopicPage((WheelTopicPage + Count - 1) % Count);
 }
 
 void UIhUISubsystem::RefreshAll()
@@ -1401,7 +1704,7 @@ bool UIhUISubsystem::ChooseVerb(const FIHVerbOption& Verb)
 
 bool UIhUISubsystem::ChooseTopic(int32 FactId)
 {
-	for (const FIhWheelTopicVM& T : WheelViewModel->GetTopics())
+	for (const FIhWheelTopicVM& T : AllWheelTopics)
 	{
 		if (T.FactId == FactId)
 		{
@@ -1447,11 +1750,29 @@ void UIhUISubsystem::SetNearbyPeople(const TArray<int32>& PersonIds)
 
 void UIhUISubsystem::AutoPauseForImportantEvent()
 {
-	if (GetDefault<UIhAccessibilitySettings>()->GetSettings().bAutoPauseOnImportant && SimSubsystem
-		&& SimSubsystem->GetPhase() == EIHPhase::Living)
+	if (!GetDefault<UIhAccessibilitySettings>()->GetSettings().bAutoPauseOnImportant || !SimSubsystem)
 	{
-		SimSubsystem->SetSpeed(EIHSpeed::Paused);
+		return;
 	}
+	const EIHPhase Phase = SimSubsystem->GetPhase();
+	if (Phase != EIHPhase::Living && Phase != EIHPhase::Dying)
+	{
+		return;
+	}
+	// Remember the speed we took away (a bPausesGame screen may already hold
+	// it): it comes back when the next life starts (HandlePhaseChanged).
+	const EIHSpeed Current = bWePaused ? SpeedBeforePause : SimSubsystem->GetSpeed();
+	if (Current != EIHSpeed::Paused && !bAutoPaused)
+	{
+		SpeedBeforeAutoPause = Current;
+		bAutoPaused = true;
+	}
+	if (bWePaused)
+	{
+		// A pausing screen gives its speed back on close; keep the clock paused instead.
+		SpeedBeforePause = EIHSpeed::Paused;
+	}
+	SimSubsystem->SetSpeed(EIHSpeed::Paused);
 }
 
 void UIhUISubsystem::HandleAccessibilityChanged()

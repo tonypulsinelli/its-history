@@ -36,13 +36,24 @@ PersonId wheelSabotagePartner(const World& w, PersonId me, PersonId target) {
   return kNone;
 }
 
+// PlayerApi::sabotage (Sim/Private/Simulation.cpp) refuses unless the player
+// knows one of the two with at least this familiarity. The sim hard-codes it
+// (it is not in SimConfig); keep the two equal.
+constexpr double kSabotageMinFamiliarity = 0.25;
+
 bool wheelKnowsWell(const World& w, PersonId me, PersonId p) {
   const Opinion* o = w.opinion(me, p);
-  return o && o->familiarity >= 0.25; // PlayerApi::sabotage's rule
+  return o && o->familiarity >= kSabotageMinFamiliarity;
 }
 
-bool wheelGossipTopic(const World& w, const WheelTopicVM& t) {
-  return !t.bGated && !t.aboutTarget && w.fact(t.fact).significance >= w.cfg.knowledge.gossipMinSignificance;
+// Worth repeating as gossip: not about the listener, and as significant as the
+// sim's own gossip threshold (KnowledgeConfig::gossipMinSignificance).
+bool wheelGossipFact(const World& w, const Fact& f, PersonId target) {
+  return !wheelFactInvolves(f, target) && f.significance >= w.cfg.knowledge.gossipMinSignificance;
+}
+
+bool wheelGossipTopic(const World& w, const WheelTopicVM& t, PersonId target) {
+  return !t.bGated && wheelGossipFact(w, w.fact(t.fact), target);
 }
 
 WheelVerbVM wheelVerb(Verb v, bool enabled, const std::string& reason, bool risky) {
@@ -57,7 +68,7 @@ WheelVerbVM wheelVerb(Verb v, bool enabled, const std::string& reason, bool risk
 
 } // namespace
 
-WheelVM buildWheel(const World& w, SoulId soul, PersonId target) {
+WheelVM buildWheel(const World& w, SoulId soul, PersonId target, int topicPage) {
   WheelVM vm;
   const PersonId me = detail::currentSelf(w, soul);
   if (me == kNone || !detail::validPersonId(w, target) || target == me || !w.person(target).alive()) return vm;
@@ -89,19 +100,7 @@ WheelVM buildWheel(const World& w, SoulId soul, PersonId target) {
     if (a.second->significance != b.second->significance) return a.second->significance > b.second->significance;
     return a.first->learnedOn > b.first->learnedOn;
   });
-  for (const auto& kf : ink) {
-    if (int(vm.topics.size()) >= kMaxInkTopics) break;
-    WheelTopicVM t;
-    t.fact = kf.second->id;
-    t.text = displayFactText(w, *kf.second);
-    t.source = kf.first->source;
-    t.stamp = sourceStamp(t.source);
-    t.lead = wheelLead(t.source);
-    t.aboutTarget = wheelFactInvolves(*kf.second, target);
-    t.bGated = false;
-    t.bSelectable = true;
-    vm.topics.push_back(t);
-  }
+  if (ink.size() > size_t(kMaxInkTopics)) ink.resize(size_t(kMaxInkTopics));
   // Past-life facts about the target or their parents: shown, never usable.
   std::vector<const Fact*> gated;
   for (FactId id : w.soul(soul).pastLifeFacts) {
@@ -115,13 +114,37 @@ WheelVM buildWheel(const World& w, SoulId soul, PersonId target) {
     if (a->significance != b->significance) return a->significance > b->significance;
     return a->id > b->id;
   });
-  for (const Fact* f : gated) {
-    if (int(vm.topics.size()) >= kMaxInkTopics + kMaxGatedTopics) break;
+  if (gated.size() > size_t(kMaxGatedTopics)) gated.resize(size_t(kMaxGatedTopics));
+
+  // Pages: kInkTopicsPerPage ink then kGatedTopicsPerPage gated on each.
+  vm.inkTopicTotal = int(ink.size());
+  vm.gatedTopicTotal = int(gated.size());
+  const int inkPages = (vm.inkTopicTotal + kInkTopicsPerPage - 1) / kInkTopicsPerPage;
+  const int gatedPages = (vm.gatedTopicTotal + kGatedTopicsPerPage - 1) / kGatedTopicsPerPage;
+  vm.topicPageCount = std::max(1, std::max(inkPages, gatedPages));
+  vm.topicPage = std::min(std::max(0, topicPage), vm.topicPageCount - 1);
+  for (int i = vm.topicPage * kInkTopicsPerPage, end = std::min(vm.inkTopicTotal, i + kInkTopicsPerPage); i < end; ++i) {
+    const KnownFact& k = *ink[size_t(i)].first;
+    const Fact& f = *ink[size_t(i)].second;
     WheelTopicVM t;
-    t.fact = f->id;
-    t.text = displayFactText(w, *f);
+    t.fact = f.id;
+    t.text = displayFactText(w, f);
+    t.source = k.source;
+    t.stamp = sourceStamp(t.source);
+    t.lead = wheelLead(t.source);
+    t.aboutTarget = wheelFactInvolves(f, target);
+    t.bGated = false;
+    t.bSelectable = true;
+    vm.topics.push_back(t);
+  }
+  for (int i = vm.topicPage * kGatedTopicsPerPage, end = std::min(vm.gatedTopicTotal, i + kGatedTopicsPerPage); i < end;
+       ++i) {
+    const Fact& f = *gated[size_t(i)];
+    WheelTopicVM t;
+    t.fact = f.id;
+    t.text = displayFactText(w, f);
     t.stamp = "PAST LIFE";
-    t.aboutTarget = wheelFactInvolves(*f, target);
+    t.aboutTarget = wheelFactInvolves(f, target);
     t.bGated = true;
     t.bSelectable = false;
     t.reason = kGatedTopicReason;
@@ -146,8 +169,9 @@ WheelVM buildWheel(const World& w, SoulId soul, PersonId target) {
   }
   vm.verbs.push_back(wheelVerb(Verb::Comfort, open, reasonOr(""), false));
   vm.verbs.push_back(wheelVerb(Verb::Argue, open, reasonOr("They will remember this."), true));
+  // Over every ink topic, not just this page.
   bool anyGossip = false;
-  for (const WheelTopicVM& t : vm.topics) anyGossip = anyGossip || wheelGossipTopic(w, t);
+  for (const auto& kf : ink) anyGossip = anyGossip || wheelGossipFact(w, *kf.second, target);
   vm.verbs.push_back(wheelVerb(Verb::Gossip, open && anyGossip,
                                reasonOr(anyGossip ? "" : "You don't know anything worth repeating."), false));
   vm.verbs.push_back(wheelVerb(Verb::Insult, open, reasonOr("They will remember this."), true));
@@ -198,14 +222,22 @@ VerbOutcome performVerb(Simulation& sim, const VerbRequest& req) {
   }
   if (req.verb == Verb::Gossip) {
     if (topic == kNone) {
-      for (const WheelTopicVM& t : wheel.topics)
-        if (wheelGossipTopic(w, t)) {
-          topic = t.fact;
-          break;
-        }
+      for (int page = 0; page < wheel.topicPageCount && topic == kNone; ++page) {
+        const WheelVM paged = page == 0 ? wheel : buildWheel(w, soul, req.target, page);
+        for (const WheelTopicVM& t : paged.topics)
+          if (wheelGossipTopic(w, t, req.target)) {
+            topic = t.fact;
+            break;
+          }
+      }
     } else if (wheelFactInvolves(w.fact(topic), req.target)) {
       out.result = VerbResult::Refused;
       out.message = "That's not gossip, that's about them.";
+      return out;
+    } else if (!wheelGossipFact(w, w.fact(topic), req.target)) {
+      // Same rule as buildWheel: only what the sim itself would spread.
+      out.result = VerbResult::Refused;
+      out.message = "That's not worth repeating.";
       return out;
     }
   }

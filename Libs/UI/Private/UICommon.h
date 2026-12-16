@@ -74,7 +74,14 @@ inline bool sharesParent(const Person& a, const Person& b) {
   return (a.mother != kNone && a.mother == b.mother) || (a.father != kNone && a.father == b.father);
 }
 
-inline bool isMinor(const World& w, const Person& p) { return p.ageYears(w.today) < double(kAdultAge); }
+// The sim's own adulthood age (World::stageOf uses the same config value).
+inline bool isMinor(const World& w, const Person& p) {
+  return p.ageYears(w.today) < double(w.cfg.population.adultAge);
+}
+
+// The day someone left town: the sim's "<name> left town" fact
+// (FactKind::MovedOut, written by emigrate()); `fallback` if none is found.
+Day departureDay(const World& w, PersonId id, Day fallback);
 
 std::string firstNameOf(const World& w, PersonId id);
 std::string fullNameOf(const World& w, PersonId id);

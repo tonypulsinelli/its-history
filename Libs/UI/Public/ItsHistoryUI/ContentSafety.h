@@ -38,6 +38,18 @@ std::string deathCauseText(DeathKind kind, const std::string& rawCause, const st
 // "Ann Bell died (<cause>) at 34" -> "Ann Bell died by suicide at 34". Text that
 // doesn't have that shape becomes "<fullName> died by suicide".
 std::string withoutSuicideMethod(const std::string& text, const std::string& fullName);
+// For text that may mention a known suicide among other things (a story, a
+// diary, a newspaper), when the UI has no actor ids to go by. Rewrites every
+// "<fullName> died (<cause>)" whose name AND cause are exactly that death's,
+// and, when age >= 0, only where it goes on " at <age>" (the sim's death fact
+// shape). Other people's deaths, other causes and all other text are left
+// exactly as they are.
+std::string withoutSuicideMethodOf(const std::string& text, const std::string& fullName, const std::string& cause,
+                                   int age);
+// For text already known by id to be about this person (a death record or a
+// headstone whose subject died by suicide): rewrites every
+// "<fullName> died (<anything>)"; unchanged if there is none.
+std::string withoutSuicideMethodIfPresent(const std::string& text, const std::string& fullName);
 // The calm support line a death screen shows after a suicide (and nothing else).
 extern const char* const kSuicideCareNote;
 

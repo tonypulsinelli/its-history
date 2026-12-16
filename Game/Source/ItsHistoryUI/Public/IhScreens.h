@@ -161,6 +161,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "It's History") bool ConfirmHovered();
 	UFUNCTION(BlueprintCallable, Category = "It's History") void SetStick(FVector2D Stick);
 	UFUNCTION(BlueprintPure, Category = "It's History") bool IsShowingTopics() const { return bShowingTopics; }
+	// The topic list is paged (8 ink + 2 pencil a page); a "More..." wedge turns it too.
+	UFUNCTION(BlueprintCallable, Category = "It's History") void NextTopicPage();
+	UFUNCTION(BlueprintCallable, Category = "It's History") void PreviousTopicPage();
 
 protected:
 	virtual void NativeOnInitialized() override;

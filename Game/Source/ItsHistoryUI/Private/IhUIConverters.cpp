@@ -204,6 +204,16 @@ namespace IhUI
 		return ToFString(withoutSuicideMethod(ToUtf8(Text), ToUtf8(FullName)));
 	}
 
+	FString WithoutSuicideMethodOf(const FString& Text, const FString& FullName, const FString& Cause, int32 Age)
+	{
+		return ToFString(withoutSuicideMethodOf(ToUtf8(Text), ToUtf8(FullName), ToUtf8(Cause), Age));
+	}
+
+	FString WithoutSuicideMethodIfPresent(const FString& Text, const FString& FullName)
+	{
+		return ToFString(withoutSuicideMethodIfPresent(ToUtf8(Text), ToUtf8(FullName)));
+	}
+
 	FText SuicideCareNote()
 	{
 		return ToText(kSuicideCareNote);
