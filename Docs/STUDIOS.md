@@ -179,7 +179,10 @@ section filled in.
 - **Free:** branches, sandbox work, tests, reviews, PRs.
 - **Gate 1 — on Tony's PC:** builds, shots, perf runs. One at a time, only
   after the last built clean.
-- **Gate 2 — ask Tony first:** engine `.ini` changes, anything paid
+- **Gate 1 also covers engine `.ini` changes** (Slice owns `Game/Config/`):
+  Tony gave standing permission on 16 Dec 2026, so they need a Checker and a
+  clean PC build, not his OK.
+- **Gate 2 — ask Tony first:** anything paid
   (assets, LFS data packs, tools), accounts and keys, anything public.
 - **Never:** secrets in the repo; intimate content anywhere public-facing.
 
