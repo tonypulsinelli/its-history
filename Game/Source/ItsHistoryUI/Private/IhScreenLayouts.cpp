@@ -10,6 +10,7 @@
 // palettes, high contrast and the text scale restyle everything.
 
 #include "Blueprint/WidgetTree.h"
+#include "Components/SizeBox.h"
 #include "Components/PanelWidget.h"
 #include "IHSettings.h"
 #include "IhButton.h"
@@ -262,6 +263,23 @@ void UIhHudScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 {
 	using namespace IhLayoutImpl;
 	UCanvasPanel* Root = IhLayoutImpl::Root(Build);
+
+	// First, so every panel draws over them: townsfolk speech bubbles (UI-15),
+	// placed over heads each frame by TickSpeechBubbles.
+	for (int32 i = 0; i < 4; ++i)
+	{
+		UBorder* Bubble = Build.Box(EIhTone::Panel, 14.f, FMargin(14.f, 9.f), 0.92f);
+		USizeBox* Width = Build.Tree.ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		Width->SetMaxDesiredWidth(300.f);
+		UTextBlock* Words = Build.Para(FText::GetEmpty(), EIhFontRole::UI, 14.f, IhStyle::Medium, EIhTone::PanelText);
+		Width->SetContent(Words);
+		Bubble->SetContent(Width);
+		Bubble->SetVisibility(ESlateVisibility::Collapsed);
+		FIhSpeechBubble& Entry = SpeechBubbles.AddDefaulted_GetRef();
+		Entry.Box = Bubble;
+		Entry.Text = Words;
+		Entry.CanvasSlot = IhSlot::Pin(Root, Bubble, FAnchors(0.f, 0.f), FVector2D(0.5f, 1.f), FVector2D::ZeroVector);
+	}
 
 	// Top left: who you are.
 	{

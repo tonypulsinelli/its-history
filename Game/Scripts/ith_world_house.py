@@ -14,6 +14,12 @@ What it does, in order (safe to re-run; it only replaces its own assets):
      carries an older Placeholder* tag parameter (or ITH_REBUILD_MASTERS=1 is set);
      any other existing master, such as a hand-authored one from
      SourceArt/World/Docs/Materials.md, is never touched.
+  3b. WLD-06: when the Megascans of Data/World/surfaces.json are in the project
+     (Fab plugin) or in $ITH_MEGASCANS_DIR as zips, imports them
+     (Editor/ith_import_megascans.py) and builds scanned M_ITH_Building /
+     M_ITH_Roof / M_ITH_Ground (Editor/ith_scanned_masters.py, tag Scanned1)
+     instead of their placeholders. ITH_SCANNED=0 skips this. A master whose
+     surfaces are missing stays placeholder.
   4. Makes the palette material instances (Editor/ith_make_materials.py) and
      imports the kit into /Game/ItsHistory/World/Kit (Editor/ith_import_kit.py).
   5. Builds BP_ITH_House_A, a subclass of AIHBuildingActor with
@@ -424,16 +430,17 @@ def _wire_substrate(mat, out):
     return ok
 
 
-def make_master(name, colour, rough, kind):
+def make_master(name, colour, rough, kind, force=False):
     import ith_common as C
     path = C.master_path(name)
     existing = C.load_asset_or_none(path)
     if existing is not None:
-        if _master_ok(existing):
+        if _master_ok(existing) and not force:
             log(f"{name} is current ({PLACEHOLDER_TAG}), kept")
             return
         vec, sca = _param_names(existing)
-        ours = any(n.startswith("Placeholder") for n in sca) or os.environ.get("ITH_REBUILD_MASTERS") == "1"
+        ours = (any(n.startswith(("Placeholder", "Scanned")) for n in sca) or not (vec | sca)
+                or os.environ.get("ITH_REBUILD_MASTERS") == "1")
         if not ours:
             log(f"{name} looks hand-authored (params {sorted(vec | sca)}): kept")
             return
@@ -460,6 +467,34 @@ def make_master(name, colour, rough, kind):
         log(f"WARNING {name}: BaseColor/Wear still not exposed; instances will keep default colours")
     unreal.EditorAssetLibrary.save_loaded_asset(mat)
     log(f"made placeholder master {name} ({kind})")
+
+
+def build_scanned_masters():
+    """WLD-06: scanned masters where the Megascans surfaces are found. Returns the master names now scanned."""
+    if os.environ.get("ITH_SCANNED", "1") == "0":
+        log("ITH_SCANNED=0: scanned masters skipped, placeholders used")
+        return set()
+    try:
+        import ith_scanned_masters
+        done = ith_scanned_masters.build_all()
+    except Exception as ex:  # noqa: BLE001 -- never lose the house over the scans
+        log(f"WARNING scanned masters failed ({ex}); placeholders used")
+        return set()
+    log(f"scanned masters: {sorted(done) or 'none (surfaces missing, see Saved/ITH/megascans_report.json)'}")
+    return done
+
+
+def _scanned_failed():
+    mod = sys.modules.get("ith_scanned_masters")
+    return set(getattr(mod, "LAST_FAILED", ())) if mod is not None else set()
+
+
+def base_kit_ids():
+    """Module ids from kit.json itself (not its module_files): what BP_ITH_House_A is built from."""
+    import json
+    import ith_common as C
+    with open(os.path.join(C.DATA_DIR, "kit.json"), "r", encoding="utf-8") as f:
+        return [m["id"] for m in json.load(f)["modules"]]
 
 
 def make_survivor_instances():
@@ -571,13 +606,18 @@ def main():
     ensure_numpy()
     generate_meshes()
     ensure_mpc()
+    scanned = build_scanned_masters()
+    failed = _scanned_failed()
     for name, (colour, rough, kind) in MASTERS.items():
-        make_master(name, colour, rough, kind)
+        if name not in scanned:
+            make_master(name, colour, rough, kind, force=name in failed)
     import ith_make_materials
     import ith_import_kit
     ith_make_materials.make_materials()
     make_survivor_instances()
-    ith_import_kit.import_kit()
+    # the house needs only the building kit; build/street/interior families import on demand
+    # (ITH_KIT_ALL=1 imports every family)
+    ith_import_kit.import_kit(None if os.environ.get("ITH_KIT_ALL") == "1" else base_kit_ids())
     cls = build_house_bp()
     print(f"ITH_WORLD_HOUSE_CLASS={cls}")
     log(f"ITH_WORLD_HOUSE_CLASS={cls}")

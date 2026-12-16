@@ -1,0 +1,616 @@
+{
+ "_doc": "Street dressing (WLD-07): props that make the town dense and lived-in. Merged into kit.json via module_files. Builders: SourceArt/World/Tools/kit_street.py. Placement rules: street_dressing.json; generator: SourceArt/World/Tools/dressgen.py. Extra keys (ignored by kitgen): 'layer' groups modules for the dresser, 'materials' = per-slot material-instance override applied by Editor/ith_dress_street.py (names from ith_make_materials.plan_instances), 'base' = ground-contact rectangle [x0,y0,x1,y1] in module cm when it is smaller than the box (overhangs), 'overhead' = no ground contact, 'age' = wear bias added for things that are old by nature (payphones, wagons).",
+ "modules": [
+  {
+   "id": "SM_StreetLight_Cobra",
+   "size": [
+    300,
+    60,
+    900
+   ],
+   "slots": [
+    "Metal",
+    "Glass"
+   ],
+   "use": "davit pole, cobra head overhangs +X (the carriageway); pole sits in the furniture zone",
+   "layer": "lighting",
+   "base": [
+    0,
+    0,
+    60,
+    60
+   ]
+  },
+  {
+   "id": "SM_PostLamp_Acorn",
+   "size": [
+    60,
+    60,
+    420
+   ],
+   "slots": [
+    "Metal",
+    "Glass"
+   ],
+   "use": "older cast-iron acorn post lamp (downtown, square)",
+   "layer": "lighting",
+   "materials": {
+    "Metal": "MI_ITH_Metal_Cemetery_Iron"
+   },
+   "age": 0.1
+  },
+  {
+   "id": "SM_UtilityPole",
+   "size": [
+    40,
+    262,
+    1100
+   ],
+   "slots": [
+    "Wall",
+    "Metal",
+    "Glass",
+    "Sign"
+   ],
+   "use": "wood pole, crossarm along Y (across the street), insulators at Y 11/91/171/251, Z 1030; cable clamp Z 730 on +X",
+   "layer": "utility",
+   "materials": {
+    "Wall": "MI_ITH_Wall_Wood_Weathered"
+   },
+   "base": [
+    0,
+    111,
+    40,
+    151
+   ],
+   "age": 0.15
+  },
+  {
+   "id": "SM_PoleTransformer",
+   "size": [
+    55,
+    55,
+    120
+   ],
+   "slots": [
+    "Metal",
+    "Glass"
+   ],
+   "use": "pole-top transformer can, hung on a pole's +X face at Z ~700",
+   "layer": "utility",
+   "overhead": true,
+   "age": 0.1
+  },
+  {
+   "id": "SM_PowerLine_Span",
+   "size": [
+    242,
+    1000,
+    400
+   ],
+   "slots": [
+    "Metal"
+   ],
+   "use": "overhead conductors (X 1/81/161/241 at Z 398 ends) + cable bundle (X 121, Z 97 ends); authored 10 m, scaled along Y to the pole spacing",
+   "layer": "utility",
+   "materials": {
+    "Metal": "MI_ITH_Metal_Cemetery_Iron"
+   },
+   "overhead": true
+  },
+  {
+   "id": "SM_Hydrant",
+   "size": [
+    50,
+    50,
+    85
+   ],
+   "slots": [
+    "Metal"
+   ],
+   "use": "two-way hydrant, pumper nozzle faces +X (street)",
+   "layer": "furniture",
+   "materials": {
+    "Metal": "MI_ITH_Metal_Accent80s_AwningRed"
+   },
+   "age": 0.05
+  },
+  {
+   "id": "SM_TrashCan",
+   "size": [
+    65,
+    65,
+    100
+   ],
+   "slots": [
+    "Trim",
+    "Metal"
+   ],
+   "variants": [
+    "metal",
+    "wire"
+   ],
+   "use": "municipal litter can",
+   "layer": "furniture",
+   "materials": {
+    "Trim": "MI_ITH_Trim_Trim_Forest"
+   }
+  },
+  {
+   "id": "SM_RecycleBin",
+   "size": [
+    75,
+    60,
+    105
+   ],
+   "slots": [
+    "Trim",
+    "Ground",
+    "Metal"
+   ],
+   "use": "wheeled curbside cart, front (+X) faces the street",
+   "layer": "furniture",
+   "materials": {
+    "Trim": "MI_ITH_Trim_Trim_Navy",
+    "Ground": "MI_ITH_Ground_Street_Asphalt"
+   },
+   "age": -0.05
+  },
+  {
+   "id": "SM_NewsBox",
+   "size": [
+    45,
+    50,
+    110
+   ],
+   "slots": [
+    "Trim",
+    "Glass",
+    "Metal"
+   ],
+   "use": "generic coin-op newspaper box, window faces +X (walkway)",
+   "layer": "furniture",
+   "age": 0.1
+  },
+  {
+   "id": "SM_Payphone",
+   "size": [
+    45,
+    80,
+    230
+   ],
+   "slots": [
+    "Metal",
+    "Glass",
+    "Sign",
+    "Trim"
+   ],
+   "use": "80s/90s pedestal payphone with hood, phone faces +X",
+   "layer": "furniture",
+   "age": 0.2
+  },
+  {
+   "id": "SM_CollectionMailbox",
+   "size": [
+    55,
+    50,
+    125
+   ],
+   "slots": [
+    "Trim",
+    "Metal"
+   ],
+   "use": "unbranded blue collection box, chute on +X",
+   "layer": "furniture",
+   "materials": {
+    "Trim": "MI_ITH_Trim_Trim_Navy",
+    "Metal": "MI_ITH_Metal_Cemetery_Iron"
+   }
+  },
+  {
+   "id": "SM_BusShelter",
+   "size": [
+    180,
+    420,
+    260
+   ],
+   "slots": [
+    "Metal",
+    "Glass",
+    "Sign",
+    "Trim"
+   ],
+   "use": "glass shelter, open side +X faces the curb",
+   "layer": "transit",
+   "materials": {
+    "Trim": "MI_ITH_Trim_Wood_Fresh"
+   }
+  },
+  {
+   "id": "SM_BusStopSign",
+   "size": [
+    20,
+    50,
+    290
+   ],
+   "slots": [
+    "Metal",
+    "Sign",
+    "Glass"
+   ],
+   "use": "bus stop flag on a post with timetable case (+X)",
+   "layer": "transit"
+  },
+  {
+   "id": "SM_StreetNameSign",
+   "size": [
+    100,
+    100,
+    330
+   ],
+   "slots": [
+    "Metal",
+    "Sign"
+   ],
+   "use": "corner post with crossed blades (Y blade 284-302, X blade 306-324)",
+   "layer": "traffic",
+   "materials": {
+    "Sign": "MI_ITH_Sign_Accent80s_DinerTeal"
+   },
+   "base": [
+    46,
+    46,
+    54,
+    54
+   ]
+  },
+  {
+   "id": "SM_StopSign",
+   "size": [
+    10,
+    76,
+    250
+   ],
+   "slots": [
+    "Metal",
+    "Trim",
+    "Sign"
+   ],
+   "use": "octagon faces +X (the approaching driver)",
+   "layer": "traffic",
+   "base": [
+    0,
+    35,
+    6,
+    41
+   ]
+  },
+  {
+   "id": "SM_TrafficSignalMast",
+   "size": [
+    60,
+    900,
+    750
+   ],
+   "slots": [
+    "Metal",
+    "Trim",
+    "Glass",
+    "Sign"
+   ],
+   "variants": [
+    "standard",
+    "flasher"
+   ],
+   "use": "signal pole at the +Y end (base 0..60 x 840..900), mast arm reaches back along -Y over the approach lanes, heads face +X (arriving traffic); stand it on the right-hand curb",
+   "layer": "traffic",
+   "base": [
+    0,
+    840,
+    60,
+    900
+   ]
+  },
+  {
+   "id": "SM_TrafficCone",
+   "size": [
+    40,
+    40,
+    72
+   ],
+   "slots": [
+    "Sign",
+    "Trim"
+   ],
+   "use": "traffic cone (roadworks that never end at low upkeep)",
+   "layer": "clutter"
+  },
+  {
+   "id": "SM_Curb",
+   "size": [
+    30,
+    200,
+    15
+   ],
+   "slots": [
+    "Ground"
+   ],
+   "use": "curb tile 2 m, +X nose faces the carriageway, top 15 cm above the road; tiles along Y",
+   "layer": "surface",
+   "materials": {
+    "Ground": "MI_ITH_Ground_Street_Curb"
+   }
+  },
+  {
+   "id": "SM_SidewalkSlab",
+   "size": [
+    150,
+    150,
+    15
+   ],
+   "slots": [
+    "Ground"
+   ],
+   "use": "sidewalk flag, top flush with the curb; scaled in X to the sidewalk width",
+   "layer": "surface",
+   "materials": {
+    "Ground": "MI_ITH_Ground_Street_Sidewalk"
+   }
+  },
+  {
+   "id": "SM_Manhole",
+   "size": [
+    80,
+    80,
+    3
+   ],
+   "slots": [
+    "Metal"
+   ],
+   "use": "manhole cover on the carriageway",
+   "layer": "surface",
+   "materials": {
+    "Metal": "MI_ITH_Metal_Cemetery_Iron"
+   }
+  },
+  {
+   "id": "SM_StormDrain",
+   "size": [
+    50,
+    110,
+    3
+   ],
+   "slots": [
+    "Metal"
+   ],
+   "use": "curb-inlet grate in the gutter, +X against the curb",
+   "layer": "surface",
+   "materials": {
+    "Metal": "MI_ITH_Metal_Cemetery_Iron"
+   }
+  },
+  {
+   "id": "SM_Bench",
+   "size": [
+    70,
+    180,
+    85
+   ],
+   "slots": [
+    "Metal",
+    "Trim"
+   ],
+   "use": "park bench, sitter faces +X",
+   "layer": "furniture",
+   "materials": {
+    "Trim": "MI_ITH_Trim_Wood_Fresh",
+    "Metal": "MI_ITH_Metal_Cemetery_Iron"
+   }
+  },
+  {
+   "id": "SM_Planter",
+   "size": [
+    60,
+    120,
+    65
+   ],
+   "slots": [
+    "Wall",
+    "Ground"
+   ],
+   "use": "concrete planter with shrubs",
+   "layer": "furniture",
+   "materials": {
+    "Wall": "MI_ITH_Wall_Masonry_Concrete"
+   }
+  },
+  {
+   "id": "SM_BikeRack",
+   "size": [
+    60,
+    200,
+    85
+   ],
+   "slots": [
+    "Metal"
+   ],
+   "use": "three inverted-U hoops",
+   "layer": "furniture"
+  },
+  {
+   "id": "SM_PicnicTable",
+   "size": [
+    160,
+    180,
+    76
+   ],
+   "slots": [
+    "Trim"
+   ],
+   "use": "A-frame picnic table",
+   "layer": "lot",
+   "materials": {
+    "Trim": "MI_ITH_Trim_Wood_Fresh"
+   }
+  },
+  {
+   "id": "SM_BasketballHoop",
+   "size": [
+    130,
+    180,
+    350
+   ],
+   "slots": [
+    "Trim",
+    "Metal",
+    "Glass"
+   ],
+   "use": "portable driveway hoop, board faces +X (the driveway)",
+   "layer": "lot"
+  },
+  {
+   "id": "SM_Fence_ChainLink_1x1",
+   "size": [
+    10,
+    300,
+    150
+   ],
+   "slots": [
+    "Metal"
+   ],
+   "use": "chain-link bay, 300 along Y, tiles (next bay brings the next post)",
+   "layer": "lot",
+   "age": 0.1
+  },
+  {
+   "id": "SM_Car_Sedan80s",
+   "size": [
+    480,
+    180,
+    138
+   ],
+   "slots": [
+    "Trim",
+    "Glass",
+    "Metal",
+    "Ground",
+    "Sign"
+   ],
+   "use": "boxy 80s-90s four-door sedan, unbranded; nose +X",
+   "layer": "parking",
+   "materials": {
+    "Ground": "MI_ITH_Ground_Street_Asphalt"
+   },
+   "age": 0.1
+  },
+  {
+   "id": "SM_Car_Wagon80s",
+   "size": [
+    500,
+    185,
+    145
+   ],
+   "slots": [
+    "Trim",
+    "Glass",
+    "Metal",
+    "Ground",
+    "Sign",
+    "Wall"
+   ],
+   "use": "boxy station wagon with wood-panel sides, unbranded; nose +X",
+   "layer": "parking",
+   "materials": {
+    "Ground": "MI_ITH_Ground_Street_Asphalt",
+    "Wall": "MI_ITH_Wall_Wood_Fresh"
+   },
+   "age": 0.2
+  },
+  {
+   "id": "SM_Car_Pickup80s",
+   "size": [
+    520,
+    195,
+    175
+   ],
+   "slots": [
+    "Trim",
+    "Glass",
+    "Metal",
+    "Ground",
+    "Sign"
+   ],
+   "use": "boxy pickup, unbranded; nose +X",
+   "layer": "parking",
+   "materials": {
+    "Ground": "MI_ITH_Ground_Street_Asphalt"
+   },
+   "age": 0.15
+  },
+  {
+   "id": "SM_GarbageBags",
+   "size": [
+    90,
+    100,
+    70
+   ],
+   "slots": [
+    "Metal"
+   ],
+   "use": "three tied bags slumped together",
+   "layer": "clutter",
+   "materials": {
+    "Metal": "MI_ITH_Metal_Cemetery_Iron"
+   }
+  },
+  {
+   "id": "SM_LeafPile",
+   "size": [
+    150,
+    120,
+    35
+   ],
+   "slots": [
+    "Ground"
+   ],
+   "use": "raked leaf pile",
+   "layer": "clutter",
+   "materials": {
+    "Ground": "MI_ITH_Ground_Ground_GrassDead"
+   }
+  },
+  {
+   "id": "SM_KidBike",
+   "size": [
+    130,
+    50,
+    75
+   ],
+   "slots": [
+    "Ground",
+    "Metal",
+    "Sign",
+    "Trim"
+   ],
+   "use": "kid's bike on its kickstand, nose +X",
+   "layer": "lot",
+   "materials": {
+    "Ground": "MI_ITH_Ground_Street_Asphalt"
+   }
+  },
+  {
+   "id": "SM_HoseReel",
+   "size": [
+    55,
+    60,
+    75
+   ],
+   "slots": [
+    "Metal",
+    "Ground"
+   ],
+   "use": "garden hose reel cart (green hose)",
+   "layer": "lot"
+  }
+ ]
+}
