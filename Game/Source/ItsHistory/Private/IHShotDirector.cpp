@@ -107,6 +107,8 @@ void AIHShotDirector::BuildScript()
 	}, []() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
 	Add(3.0f, TEXT("overview"), [=, this]()
 	{
+		// AdvanceToAge can leave UI's "The years between" card up; shot 01 is the town.
+		UIConsole(TEXT("ih.ui.close all"));
 		if (Cam() && Town())
 		{
 			FVector Focus; float Pitch, Dist;
@@ -178,6 +180,7 @@ void AIHShotDirector::BuildScript()
 		if (Sim()->GetPhase() != EIHPhase::Living) return;
 		Sim()->SetSpeed(EIHSpeed::Paused);
 		Sim()->AdvanceToAge(14.f);
+		UIConsole(TEXT("ih.ui.close all"));
 		Hour(11.f);
 		if (Cam() && Town()) { FVector Focus; float Pitch, Dist; Town()->GetOverviewView(Focus, Pitch, Dist); Cam()->SetView(Focus, -28.f, Pitch, Dist, true); }
 	}, [Sim]() { return Sim() && (Sim()->GetPhase() == EIHPhase::Living || Sim()->GetPhase() == EIHPhase::Ended); });
@@ -204,6 +207,31 @@ void AIHShotDirector::BuildScript()
 		if (IConsoleManager::Get().FindConsoleObject(TEXT("ih.ui.open"))) Shot(TEXT("14_ui09_day"));
 		UIConsole(TEXT("ih.ui.close all"));
 	});
+	// 15: two townsfolk close together at midday, framed near enough to read UI's speech
+	// bubbles (UI-15, ih.npc.speech 1). Best effort: the pair nearest each other in view.
+	Add(0.5f, TEXT("talk"), [=, this]()
+	{
+		Hour(12.5f);
+		AIHTownDirector* T = Town();
+		AIHCharacter* Me = T ? T->GetPlayerCharacter() : nullptr;
+		TArray<AIHCharacter*> People;
+		for (TActorIterator<AIHCharacter> It(GetWorld()); It; ++It) if (*It != Me && !It->IsHidden()) People.Add(*It);
+		float BestD = TNumericLimits<float>::Max();
+		FVector Mid = FVector::ZeroVector;
+		for (int32 A = 0; A < People.Num(); ++A)
+			for (int32 B = A + 1; B < People.Num(); ++B)
+			{
+				const float D = FVector::Dist2D(People[A]->GetActorLocation(), People[B]->GetActorLocation());
+				if (D > 30.f && D < BestD) { BestD = D; Mid = (People[A]->GetActorLocation() + People[B]->GetActorLocation()) * 0.5f; }
+			}
+		if (Cam() && BestD < 2000.f)
+		{
+			Cam()->SetView(Mid, Cam()->ClearYaw(Mid, -35.f, -14.f, 700.f), -14.f, 700.f, true);
+			UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS talk pair %.0f cm apart at %s"), BestD, *Mid.ToString());
+		}
+		else UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS talk: no pair of townsfolk within 20 m"));
+	});
+	Add(3.0f, TEXT("15"), [=, this]() { Shot(TEXT("15_npc_talk")); });
 	Add(1.0f, TEXT("hash"), [=, this]()
 	{
 		UE_LOG(LogItsHistory, Display, TEXT("IH_HASHCHECK seed=1 years=100 hash=%s"), *UIHSimSubsystem::RunHashCheck(1, 100));
