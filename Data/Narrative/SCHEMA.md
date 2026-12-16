@@ -87,6 +87,8 @@ The validator scans every file for a banned-word list; fix the line, do not
 add exceptions. Death, grief, violence, cruelty, drink and swearing are allowed
 at an M level, written plainly and never for shock alone.
 
+**Suicide (checked):** for `DeathKind::Suicide`, text says "died by suicide" and never names or hints at a method, matching the sim (f652b51). `{cause}` templates are never used for that death; each bank has its own `bySuicide` lines (`gossip.json`, `legacy_templates.json` `self_chosen`, `ui_strings.json` `death_card_suicide`).
+
 ## Facts and significance
 
 Content that creates something the town can remember names a `factKind` from

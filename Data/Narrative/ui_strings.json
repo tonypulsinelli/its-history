@@ -1,7 +1,7 @@
 {
   "schema": "its-history/narrative/ui_strings@1",
   "credit": "Apoth/TP",
-  "notes": "UI-only copy the sim never produces: title and credits, the death card, the time-skip, the rebirth line, causal-loop title cards and the run's end. Replaces the placeholders in Game/Source/ItsHistory/Private/IHDebugHUD.cpp. Keys are stable; the UI studio picks variants with the sim's RNG so replays match. Causal-loop cards live in causal_loops.json (reveal.titleCard) and are referenced here by loop id. When a loop fires, the time-skip card is that loop's reveal.titleCard instead of timeskip_card.",
+  "notes": "UI-only copy the sim never produces: title and credits, the death card, the time-skip, the rebirth line, causal-loop title cards and the run's end. Replaces the placeholders in Game/Source/ItsHistory/Private/IHDebugHUD.cpp. Keys are stable; the UI studio picks variants with the sim's RNG so replays match. Causal-loop cards live in causal_loops.json (reveal.titleCard) and are referenced here by loop id. When a loop fires, the time-skip card is that loop's reveal.titleCard instead of timeskip_card. Suicide rule (sim f652b51): in-world text says 'died by suicide' and never names or hints at a method. A {cause} template is never used for this death: pick from the bank's bySuicide lines instead. death_card_suicide replaces death_card_cause for that death.",
   "strings": [
     {
       "id": "title_game",
@@ -64,6 +64,10 @@
     {
       "id": "death_card_killed",
       "text": "Killed by {other}."
+    },
+    {
+      "id": "death_card_suicide",
+      "text": "{He_She} died by suicide."
     },
     {
       "id": "death_card_young",

@@ -43,7 +43,7 @@
     }
   },
   "causeKeys": {
-    "notes": "Maps Person::causeOfDeath (the sim's exact strings, Sim/Private/Life.cpp) to the keys used below. Match is exact unless match says prefix. self_chosen is selected when Person::suicide is true, whatever the cause string says. {cause} always renders the item's phrase (lower case, reads after 'died of'), never the raw sim string. short is the gossip form ('the fall'), for lines that name the event itself. For violence, killerPhrase follows the phrase where a line names the killer: {other} is Person::killedBy. Accidents can also carry a culprit (Person::killedBy set, a Death fact 'died in an accident caused by' at 0.6): the cause key stays the accident's own; only gossip and stories name the culprit. Select by Person::deathKind first (illness, old age, childbirth, accident, killed, suicide; sim toString names), then by the exact cause string within that kind for finer lines. deathKind suicide always wins over the cause string.",
+    "notes": "Maps Person::causeOfDeath (the sim's exact strings, Sim/Private/Life.cpp) to the keys used below. Match is exact unless match says prefix. self_chosen is selected when Person::suicide is true, whatever the cause string says. {cause} always renders the item's phrase (lower case, reads after 'died of'), never the raw sim string. short is the gossip form ('the fall'), for lines that name the event itself. For violence, killerPhrase follows the phrase where a line names the killer: {other} is Person::killedBy. Accidents can also carry a culprit (Person::killedBy set, a Death fact 'died in an accident caused by' at 0.6): the cause key stays the accident's own; only gossip and stories name the culprit. Select by Person::deathKind first (illness, old age, childbirth, accident, killed, suicide; sim toString names), then by the exact cause string within that kind for finer lines. deathKind suicide always wins over the cause string. Suicide rule (sim f652b51): in-world text says 'died by suicide' and never names or hints at a method. A {cause} template is never used for this death: pick from the bank's bySuicide lines instead.",
     "items": [
       {
         "id": "cause_old_age",
@@ -182,10 +182,10 @@
         "key": "self_chosen",
         "simCause": "Person::suicide == true",
         "match": "deathKind == suicide",
-        "phrase": "a sorrow nobody saw in time",
-        "short": "what happened",
         "simStatus": "implemented",
-        "deathKind": "suicide"
+        "deathKind": "suicide",
+        "diedLine": "died by suicide",
+        "renderRule": "Suicide rule (sim f652b51): in-world text says 'died by suicide' and never names or hints at a method. A {cause} template is never used for this death: pick from the bank's bySuicide lines instead."
       },
       {
         "id": "cause_other",
@@ -293,8 +293,8 @@
           "Death by another's hand. The name is with the county court, not this office."
         ],
         "self_chosen": [
-          "Cause certified by the clinic. Details withheld at the family's request.",
-          "Certified. The family asked the clerk to leave the line short."
+          "Died by suicide. Certified by the clinic.",
+          "Died by suicide. The family asked the clerk to leave the line short."
         ],
         "other": [
           "Cause as certified. Nothing further entered.",
@@ -592,8 +592,8 @@
             "{He_She} died in childbirth. The baby lived."
           ],
           "self_chosen": [
-            "{He_She} died at home. The family asks that you call someone if you are struggling, and that you call them, too.",
-            "{His_Her} family asks for kindness and no questions."
+            "{He_She} died by suicide. The family asks that anyone who is struggling call someone, and that you call them, too.",
+            "{He_She} died by suicide. {His_Her} family asks for kindness and no questions."
           ],
           "violence": [
             "{He_She} died at the hands of {other}. The Courier will report what the court decides.",
@@ -1246,9 +1246,9 @@
           "A mother first, and last"
         ],
         "self_chosen": [
-          "At peace",
           "We wish we'd known",
-          "Gone home"
+          "Loved, and missed every day",
+          "Always one of us"
         ],
         "violence": [
           "Taken from us",

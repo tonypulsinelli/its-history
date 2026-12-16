@@ -119,6 +119,9 @@ def walk(file, node, path="", key=None):
         for slot in SLOT_RE.findall(node):
             if slot not in SLOTS:
                 err(file, path, f"unknown [[{slot}]] slot")
+        if key in PLAYER_KEYS and re.search(r"suicid", node, re.I):
+            if not re.search(r"by suicide", node, re.I) or re.search(r"committ\w* suicide|kill\w* (him|her|them)sel", node, re.I):
+                err(file, path, f"suicide wording: say 'died by suicide', never a method: \"{node[:80]}\"")
         if key in PUBLIC_KEYS and YEAR_RE.search(node):
             err(file, path, f"numeric year in shown text: \"{node[:80]}\"")
         if key in PLAYER_KEYS or (file == "town" and key in ("description", "geography", "folkVersion", "officialVersion")):
