@@ -78,7 +78,9 @@
 
 # Interiors and Set Dressing
 /Game/Content/ItsHistory/Interiors/ @tonypulsinelli   # Interiors
+/Game/Source/ItsHistoryInteriors/   @tonypulsinelli   # Interiors (built with Slice)
 /SourceArt/Interiors/               @tonypulsinelli   # Interiors
+/Libs/Interiors/                    @tonypulsinelli   # Interiors (dresser library)
 /Data/Interiors/                    @tonypulsinelli   # Interiors (prop sets)
 
 # Cinematics
