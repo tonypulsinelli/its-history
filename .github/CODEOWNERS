@@ -112,6 +112,7 @@
 /Data/Localization/                 @tonypulsinelli   # Localization
 /Game/Content/ItsHistory/Localization/ @tonypulsinelli # Localization
 /Tools/Localization/                @tonypulsinelli   # Localization
+/Libs/Localization/                 @tonypulsinelli   # Localization (text formatter)
 
 # Any other studio's runtime library or data follows the same pattern: /Libs/<Studio>/, /Data/<Studio>/
 
