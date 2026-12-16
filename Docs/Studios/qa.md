@@ -57,3 +57,23 @@ life found echoes of past lives by age 12.
   - Own Father now closes on 12% of ownfather-policy male lives that have a child (was 38%), and in 7 of 24 runs (was 19 of 24). The mixed player never earns it (was 6 of 24).
   - A player who takes the full-danger risk on the birth day gets 25% per attempt.
   - The `risk_cooldown` probe now asserts the cooldown.
+
+## Findings, 16 Dec 2026 afternoon (main `9b3b8bb`, with narrative data)
+
+Sweep: 14 player policies × 16 seeds, 8 lives, 500 years, with `Data/Narrative`, the likeness hook
+and a save→load→continue check at every death. 224 runs, 1,333 lives, 0 crashes, 0 soft-locks,
+28/28 determinism reruns matched. Report: `Tools/QA/Reports/2026-12-16-pm-narrative.md`.
+Bug cards follow `Tools/QA/bug-template.md`.
+
+| Card | Sev | Owner | Finding | Repro | Suggested fix |
+|---|---|---|---|---|---|
+| QA-15 | S1 | Sim | **Saves stop loading for good** once an achievement is granted during a time-skip (Dynasty, Dead Letter, yearly grants): `grant()` (`Sim/Private/Fate.cpp:21`) files the fact with actor `soul.current` = -1, and `load()` refuses -1 in id lists ("reference out of range"). 90 of 1,226 save checks failed, in 37 of 224 runs. With a local one-line patch (no actor when dead), all 97 checks on 7 policies matched hash-for-hash through the time-skip. | `qa_playtest --no-probes --seeds 1 --policies family --lives 3 --max-years 300` → `save.load_failed`, `fact.bad_actor` | Empty actor list when `soul.current == kNone`; consider a loader fix-up for existing saves |
+| QA-16 | S3 | Design (Tony/Apoth) + Sim | **Came Up Laughing is near-certain on demand:** a player who goes over the Falls on a friend's dare at full danger every season earns it in 16/16 runs and loops on 100 of 128 lives (25% death per try, every 91 days, and any Falls death with a living darer counts). | policy `darer` | Decide if that is the intended difficulty (e.g. require a once-a-life dare, or lower full-danger odds at the Falls) |
+| QA-17 | S3 | Sim | **Your Own Heir is very rare** for a player trying for it: 1 of 80 heir-policy lives (1/16 runs). The child must be the first born in the house after the death, and the family often moves or the house passes on. | policy `heir` | Check the window and who stays in the house; Narrative's intent decides the target rate |
+| QA-18 | S3 | Narrative + Sim | 3 life events marked `implemented` never fired for a player in 1,333 lives: `pl_dead_letter`, `pl_wrong_story`, `adult_main_street_dark`. 18 of 53 `partial` events never fired either (list in the report). | report § Life events | Check their conditions against the sim; QA reruns after |
+| QA-19 | S4 | Narrative | 18 of 55 designed achievements were never earned (was 42): Your Own Grandchild, Haunting, The Same Name, Return to Sender, Family Resemblance, Boom Town, Allegedly, Unmarked, Setting the Record Straight, Long Table, Some Things Never Change, Water Under the Bridge, Cupid Unlicensed, Superstitious, Wrong Door, Family Tradition, Full Circle, Nana Bell Knew. Several have no grant rule yet (`grant: null`). | report § Achievement reachability | Grant rules, or QA policies that chase them (QA will add grandchild and matchmaker players) |
+
+**Resolved by this round:**
+- **QA-05 pacing:** fixed by the life-event director. The longest quiet stretch in an ordinary life fell from a median 35 years (7.8 real hours) to 4.5 years (about 1 real hour). An ordinary life now has about 64 life events, with no event repeating more than about 4 times in a life.
+- **QA-06:** 37 of 55 achievements are now reachable (was 13).
+- **QA-08 medicine:** medicine now matters. Taking it every week gives a median age at death of 82.4, against 72.7 without.

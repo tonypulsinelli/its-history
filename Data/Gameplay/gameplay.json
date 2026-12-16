@@ -71,7 +71,7 @@
     { "id": "visit_grave", "label": "Visit a grave", "place": "cemetery", "minStage": "child", "hours": 1, "autopilot": false, "sleep": false, "simAction": true, "hunger": 0, "energy": 0, "hygiene": 0, "social": 0, "fun": 0, "purpose": 0.25, "moodlet": "remembered" }
   ],
   "stances": [
-    { "id": "headDown", "label": "Head down", "performance": 0.08, "variance": 0.02, "social": -0.01, "energyDrain": 1.3, "funDrain": 1.1, "attendance": 1 },
+    { "id": "headDown", "label": "Head down", "performance": 0.12, "variance": 0.02, "social": -0.01, "energyDrain": 1.3, "funDrain": 1.1, "attendance": 1 },
     { "id": "shine", "label": "Shine", "performance": 0.05, "variance": 0.15, "social": 0.02, "energyDrain": 1.1, "funDrain": 1, "attendance": 1 },
     { "id": "makeFriends", "label": "Make friends", "performance": -0.02, "variance": 0.03, "social": 0.08, "energyDrain": 1, "funDrain": 0.9, "attendance": 1 },
     { "id": "coast", "label": "Coast", "performance": -0.05, "variance": 0.02, "social": 0.02, "energyDrain": 0.8, "funDrain": 0.6, "attendance": 1 },

@@ -128,6 +128,14 @@ void checkWorld(const Simulation& sim, Violations& v) {
       if (f < 0 || f >= FactId(w.facts.size())) v.add("record.bad_fact", std::to_string(f));
   }
 
+  // Id lists hold real ids only: the save format refuses kNone inside them (SIM-03).
+  for (const Fact& f : w.facts)
+    for (PersonId p : f.actors)
+      if (!validPerson(w, p)) v.add("fact.bad_actor", "fact " + std::to_string(f.id) + " \"" + f.text.substr(0, 60) + "\" has actor " + std::to_string(p));
+  for (const Household& h : w.households)
+    for (PersonId p : h.members)
+      if (!validPerson(w, p)) v.add("household.bad_member", h.familyName);
+
   const TownCulture& c = w.culture;
   for (double d : {c.trust, c.romance, c.prosperity, c.fear, c.memory})
     if (!finite(d) || d < 0 || d > 1) v.add("culture.range", std::to_string(d) + ", " + when);
