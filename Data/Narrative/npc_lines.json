@@ -2,10 +2,10 @@
   "schema": "its-history/narrative/npc_lines@1",
   "credit": "Apoth/TP",
   "status": "proposal",
-  "notes": "Small spoken-line banks for townsfolk (NPCs, never the player) to say aloud to each other: condolences after a death, congratulations after a wedding, passing greetings, and goodbyes, each with a reply bank. Read by Libs/NPC; every variant is picked with the NPC lib's seeded rng (never rand()), so replays stay identical. Bands are the speaker's feeling toward the listener, from loved to hated: loved ~ affinity >= 0.7 (interactions.json close/partner), liked ~ friend (>= 0.45), neutral ~ acquaintance/stranger, disliked ~ mildly negative, hated ~ enemy (<= -0.4); the exact cut points belong to the NPC lib's tuning. Tokens are from SCHEMA.md only and every bank's notes say what each means there: {other_first} is always the person being spoken to; in condolence banks {name}/{first} and pronouns are the deceased; in wedding banks {name}/{first} are the listener's (or replier's) new spouse. {cause} is never used, so condolences are safe for deaths by suicide. No {job} anywhere. No numeric years.",
+  "notes": "Small spoken-line banks for townsfolk (NPCs, never the player) to say aloud to each other: condolences after a death, congratulations after a wedding, passing greetings, and goodbyes, each with a reply bank. Read by Libs/NPC; every variant is picked with the NPC lib's seeded rng (never rand()), so replays stay identical. Bands are the speaker's feeling toward the listener, from loved to hated: loved ~ affinity >= 0.7 (interactions.json close/partner), liked ~ friend (>= 0.45), neutral ~ acquaintance/stranger, disliked ~ mildly negative, hated ~ enemy (<= -0.4); the exact cut points belong to the NPC lib's tuning. Tokens are from SCHEMA.md only and every bank's notes say what each means there: {other_first} is always the person being spoken to; in condolence banks {name}/{first} and pronouns are the deceased; in wedding banks {name}/{first} are the listener's (or replier's) new spouse. {cause} is never used, so condolences are safe for deaths by suicide. No {job} anywhere. No numeric years. Every reply is chosen independently of the line it answers, so reply lines are written to fit any line of the matching bank (never a reply to one particular line). For a dead child (under 16), condolence banks use byBandChild.",
   "banks": {
     "condolence": {
-      "notes": "Said by a townsperson to someone who has just lost a person. Band = the speaker's feeling toward the listener. Tokens: {other_first} = the listener (the bereaved); {name} = the deceased's full name; {first} = the deceased's first name; {he_she}/{him_her}/{his_her}/{He_She} = the deceased's pronouns. {cause} is deliberately never used, so these lines are safe for every DeathKind including suicide.",
+      "notes": "Said by a townsperson to someone who has just lost a person. Band = the speaker's feeling toward the listener. Tokens: {other_first} = the listener (the bereaved); {name} = the deceased's full name; {first} = the deceased's first name; {he_she}/{him_her}/{his_her}/{He_She} = the deceased's pronouns. {cause} is deliberately never used, so these lines are safe for every DeathKind including suicide. Use byBandChild instead of byBand when the deceased was under 16: those lines are age-neutral and never mention work, the Courier, fixing things, or who the deceased was as a grown-up. Hated-band child lines drop the feud.",
       "tokens": [
         "other_first",
         "name",
@@ -57,10 +57,42 @@
           "I'm sorry for your loss. I'm sure you'll find someone else to blame for things now.",
           "Condolences. And no, I won't be bringing a casserole."
         ]
+      },
+      "byBandChild": {
+        "loved": [
+          "Oh, {other_first}. Come here. I've got you.",
+          "I'm not going anywhere. I'll sleep on the couch. Don't argue.",
+          "There's nothing to say. I'm just going to sit with you.",
+          "Whatever needs doing, I'll do it. You don't have to think about any of it."
+        ],
+        "liked": [
+          "I'm so sorry, {other_first}. I don't have words.",
+          "We're all thinking of you. If there's anything at all, call.",
+          "I'm so sorry. I dropped some food on the porch. Don't worry about the dishes.",
+          "I'm sorry. I won't keep you. I just wanted you to know we care."
+        ],
+        "neutral": [
+          "I'm so sorry for your loss.",
+          "I heard. I'm so sorry.",
+          "My deepest sympathies to your family.",
+          "I'm sorry. Truly."
+        ],
+        "disliked": [
+          "I'm sorry, {other_first}. Whatever else, I'm sorry.",
+          "None of the rest matters today. I'm sorry.",
+          "I'm so sorry. I'll keep out of your way.",
+          "I'm sorry. Nobody should go through this."
+        ],
+        "hated": [
+          "I'm sorry. I mean it. Not even I would wish this on you.",
+          "Whatever's between us, not today. I'm sorry.",
+          "I'm sorry for your loss.",
+          "I'll stay away. But I'm sorry."
+        ]
       }
     },
     "condolenceReply": {
-      "notes": "The bereaved answering a condolence. Band = the replier's feeling toward the condoler. Tokens: {other_first} = the condoler (the person being answered); {name} = the deceased's full name; {first} = the deceased's first name; {he_she}/{him_her}/{his_her}/{He_She} = the deceased's pronouns. No {cause}.",
+      "notes": "The bereaved answering a condolence. Band = the replier's feeling toward the condoler. Tokens: {other_first} = the condoler (the person being answered); {name} = the deceased's full name; {first} = the deceased's first name; {he_she}/{him_her}/{his_her}/{He_She} = the deceased's pronouns. No {cause}. byBandChild pairs with condolence.byBandChild (deceased under 16).",
       "tokens": [
         "other_first",
         "name",
@@ -73,7 +105,7 @@
       "byBand": {
         "loved": [
           "Don't let go yet. Just a minute more.",
-          "The casserole's terrible. Thank you. I mean it.",
+          "Stay a while. You don't have to talk. Just stay.",
           "{first} always said you'd be the one to show up first. {He_She} was right.",
           "I keep setting out two cups. Stay and drink the other one.",
           "I'll call. Probably at three in the morning. You asked for it.",
@@ -81,7 +113,7 @@
         ],
         "liked": [
           "Thank you. {He_She} liked you, you know.",
-          "That's kind. The porch step's still holding, by the way.",
+          "That's kind. Really. People have been so kind.",
           "Thanks, {other_first}. It hasn't really landed yet.",
           "Thank you. Come to the service, if you can. {first} would want a full room.",
           "I appreciate it. Everybody keeps saying that, but I do.",
@@ -93,23 +125,55 @@
           "That's kind of you to say.",
           "Appreciate it. One day at a time, I guess.",
           "Thanks. I'll tell the family you asked.",
-          "Thank you. {first} did love a wave."
+          "Thank you. {first} would've liked that you stopped."
         ],
         "disliked": [
           "Thanks. I'll take it.",
           "That's decent of you. Let's leave it there.",
           "Thank you. {first} never held a grudge. I'm trying to learn.",
-          "Noted. Thanks for the flowers.",
+          "Noted. Thank you.",
           "Appreciated. Today, anyway.",
           "Thanks. We can go back to not talking tomorrow."
         ],
         "hated": [
           "Thank you. You can go now.",
-          "{first} never could stand you either. Thanks for coming.",
+          "Thanks for coming. I didn't think you would.",
           "Save it for the guestbook, {other_first}.",
           "Don't. Not today.",
           "If you're here to make sure, {he_she}'s gone. You can leave.",
           "Bluffside's got a fine view. You're welcome to it. From a distance."
+        ]
+      },
+      "byBandChild": {
+        "loved": [
+          "Don't let go yet.",
+          "Stay. Please.",
+          "Thank you. I can't. Just stay.",
+          "I know. I know."
+        ],
+        "liked": [
+          "Thank you. It means a lot.",
+          "Thank you. I can't talk yet.",
+          "Thanks. We're... thanks.",
+          "Thank you for coming."
+        ],
+        "neutral": [
+          "Thank you.",
+          "Thank you. That's kind.",
+          "Thanks.",
+          "Thank you for saying so."
+        ],
+        "disliked": [
+          "Thank you.",
+          "I appreciate it.",
+          "Thanks. Really.",
+          "Thank you for that."
+        ],
+        "hated": [
+          "Thank you.",
+          "Okay.",
+          "I heard you.",
+          "Not today. But thank you."
         ]
       }
     },
@@ -122,7 +186,7 @@
       ],
       "byBand": {
         "loved": [
-          "{other_first}! You did it! I cried at St. Agnes and I'll deny it.",
+          "{other_first}! You did it! I cried at the ceremony and I'll deny it.",
           "You two. Finally. I had money on this, and I won.",
           "{first} is lucky and I told {first} so. Twice. With a finger point.",
           "I'm so happy I could punch somebody. Come here.",
@@ -156,7 +220,7 @@
         "hated": [
           "Congratulations. Poor {first}.",
           "Married. Huh. I'll start a pool at the Undertow.",
-          "Congrats, {other_first}. St. Agnes does annulments? No? Shame.",
+          "Congrats, {other_first}. I hear annulments are quick these days.",
           "I hear {first} said yes. Somebody should check on {first}.",
           "Lovely. Now there are two of you.",
           "Congratulations. I'll send a gift. Something from the Big Dipper's discount bin."
@@ -173,7 +237,7 @@
       "byBand": {
         "loved": [
           "I saw you crying. Everybody saw you crying. I love you for it.",
-          "Pay up on that bet and buy us dinner at Lucky's.",
+          "Come by Lucky's this week. Dinner's on us. Well, on {first}.",
           "{first} adores you. Says you're the scary friend. Take it as a compliment.",
           "Stop, you'll make me start again. I just got my face fixed.",
           "None of it would've happened without you. Mostly the parts where you shoved me.",
@@ -183,31 +247,31 @@
           "Thank you! The cake was from Lucky's, don't tell anyone.",
           "Thanks, {other_first}. Still can't believe it.",
           "Thank you! {first} says hi. {first} also says take some leftovers, please.",
-          "Thanks! Half a page. Don't jinx it.",
+          "Thanks! We're still floating a bit.",
           "Thank you! We'll have you over once we find the plates.",
-          "Thanks. The water heater's already making a noise, but thanks."
+          "Thanks. Married a whole week and nobody's left yet."
         ],
         "neutral": [
           "Thank you.",
           "Thanks. It was a good day.",
           "Appreciate it.",
-          "Thanks. Sorry about the cans on Main. That was my cousins.",
+          "Thanks. It was a long day, but a good one.",
           "Thank you. We're very happy.",
           "Thanks. Still getting used to the ring."
         ],
         "disliked": [
           "Thanks. I think.",
-          "The post office, yeah. That's what happened.",
-          "{first} knows exactly what {first} signed up for, thank you.",
+          "Sure. Thanks.",
+          "{first} and I are doing just fine, thank you.",
           "Thanks for the vote of confidence.",
           "We're happy. That's all you need to know.",
           "Appreciate it. Mostly."
         ],
         "hated": [
           "Don't hold your breath. Actually, do.",
-          "Start your pool. I'll take the over.",
+          "Keep your opinions. We'll keep each other.",
           "{first} is fine. {first} is better than fine. Unlike some of us.",
-          "Return the gift. Keep the receipt. Get a life with the money.",
+          "If you sent a gift, I'm regifting it.",
           "We'll be happy forever, just to spite you.",
           "Thanks, {other_first}. You weren't missed."
         ]
@@ -331,14 +395,14 @@
           "There you are. I was saving up complaints for you.",
           "Hey, you. Best thing I've seen all day, and I saw a dog in a raincoat.",
           "My day just got better too. Don't let it go to your head.",
-          "I'll take the bad coffee if you take the bad news."
+          "Got a minute? I've got a story you won't believe."
         ],
         "liked": [
           "Hey, {other_first}! Good to see you too.",
           "Hanging in there. You?",
-          "Suspiciously good. I slept. Can you believe it?",
+          "Good, actually. Suspiciously good.",
           "Hi! Can't stop, but hi.",
-          "The pothole and I have an understanding."
+          "Same old, same old. Good to see you, though."
         ],
         "neutral": [
           "Hi.",
@@ -356,10 +420,10 @@
         ],
         "hated": [
           "{other_first}.",
-          "It was.",
+          "Don't.",
           "Still here. Disappointed?",
-          "Keep walking yourself.",
-          "Takes one to know one."
+          "Keep walking, {other_first}.",
+          "Not today."
         ]
       }
     },
@@ -399,7 +463,7 @@
         ],
         "hated": [
           "Don't come back.",
-          "Mind the Falls on your way out. Or don't.",
+          "Don't hurry back. Or at all.",
           "Go on. Somebody's waiting to be disappointed by you.",
           "Bye, {other_first}. Drive like you drive.",
           "Hope the road's kind to you. It won't be."
