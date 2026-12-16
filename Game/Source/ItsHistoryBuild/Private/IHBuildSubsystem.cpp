@@ -192,7 +192,7 @@ ihb::Plan& UIHBuildSubsystem::PlanFor(int32 BuildingId) const
 		if (Made && Sim && Sim->GetSimulation() && Sim->GetBuilding(BuildingId, Now) && *Made != Now.Generation)
 		{
 			UIHBuildSubsystem* Self = const_cast<UIHBuildSubsystem*>(this);
-			Self->RebuildLot(It->second, Now, GetToday());
+			Self->FallAndRebuild(BuildingId, It->second, Now);
 			Self->Generations.Add(BuildingId, Now.Generation);
 			Self->PushPlanToSim(BuildingId, It->second);
 		}
@@ -213,10 +213,7 @@ ihb::Plan& UIHBuildSubsystem::PlanFor(int32 BuildingId) const
 		ihb::Plan Loaded;
 		if (ReadSimPlan(BuildingId, Loaded))
 		{
-			// The sim keeps the text, not the generation it was made for: if
-			// the lot was rebuilt since (e.g. a save from before), catch up.
-			const int32* Before = GenerationsBeforeSkip.Find(BuildingId);
-			if (Before && *Before != View.Generation) const_cast<UIHBuildSubsystem*>(this)->RebuildLot(Loaded, View, GetToday());
+			// The sim's text is current (every change and every skip writes it back).
 			const_cast<UIHBuildSubsystem*>(this)->Generations.Add(BuildingId, View.Generation);
 			return Plans.emplace(BuildingId, Loaded).first->second;
 		}
@@ -246,8 +243,37 @@ ihb::Plan& UIHBuildSubsystem::PlanFor(int32 BuildingId) const
 	{
 		Plan.lot = Lot;
 	}
-	const_cast<UIHBuildSubsystem*>(this)->Generations.Add(BuildingId, View.Generation);
-	return Plans.emplace(BuildingId, Plan).first->second;
+	UIHBuildSubsystem* Self = const_cast<UIHBuildSubsystem*>(this);
+	Self->Generations.Add(BuildingId, View.Generation);
+	ihb::Plan& Made = Plans.emplace(BuildingId, Plan).first->second;
+	// Store it in the sim at once, so the skip ages it even if nobody builds here.
+	Self->PushPlanToSim(BuildingId, Made);
+	return Made;
+}
+
+uint64 UIHBuildSubsystem::GapSeed(int32 BuildingId, int32 Life) const
+{
+	// Stand-in for a World::rng draw: the run's seed, the life and the building,
+	// so the same run ages the same way in any session.
+	const int32 RunSeed = Sim ? Sim->GetSeed() : 0;
+	return ihb::mix((uint64(uint32(RunSeed)) << 40) ^ (uint64(uint32(Life)) << 20) ^ uint64(uint32(BuildingId)));
+}
+
+void UIHBuildSubsystem::FallAndRebuild(int32 BuildingId, ihb::Plan& Plan, const FIHBuildingView& View)
+{
+	// The town rebuilt the lot during a life: the old building fell to an empty
+	// lot first, so its survivors become remnants, then the new house goes up.
+	const ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
+	if (!S) return;
+	const ih::BuildingConfig& BuildingCfg = S->world().cfg.buildings;
+	ihb::GapInput Gap;
+	Gap.seed = GapSeed(BuildingId, Sim->GetPlayerLife().LifeNumber);
+	Gap.ruinBelow = BuildingCfg.ruinBelow;
+	Gap.emptyLotBelow = BuildingCfg.emptyLotBelow;
+	Gap.conditionAfter = FMath::Max(0.0, Gap.emptyLotBelow - 1.0);
+	Gap.dayAfter = S->world().today;
+	ihb::ageThroughGap(Plan, BuildCatalog, BuildRules, Gap);
+	RebuildLot(Plan, View, Gap.dayAfter);
 }
 
 bool UIHBuildSubsystem::ReadSimPlan(int32 BuildingId, ihb::Plan& Out) const
@@ -511,7 +537,10 @@ FIHBuildVerdict UIHBuildSubsystem::DoAction(const FIHBuildAction& Action)
 		Spend(-Check.cost); // give it back; apply agreed with checkAction a moment ago, so this shouldn't happen
 		return ToVerdict(Done, false);
 	}
-	if (Done.cost != Check.cost) Spend(Done.cost - Check.cost);
+	if (Done.cost != Check.cost && !Spend(Done.cost - Check.cost))
+	{
+		UE_LOG(LogItsHistory, Warning, TEXT("Build: price changed between check and build on building %d; difference not paid."), ActiveBuilding);
+	}
 	PermitsReadyOn.Remove(Key);
 	const int32 PlacedDef = NewUid ? BuildCatalog.find(A.def) : -1;
 	if (PlacedDef >= 0 && BuildCatalog.pieces[size_t(PlacedDef)].signature)
@@ -730,9 +759,8 @@ void UIHBuildSubsystem::HandleStepped()
 	if (bChanged) OnPlanChanged.Broadcast(ActiveBuilding);
 }
 
-void UIHBuildSubsystem::AgeThroughSkip(int32 Id, ihb::Plan& Plan, int32 Life) const
+void UIHBuildSubsystem::AgeThroughSkip(int32 Id, ihb::Plan& Plan, int32 Life)
 {
-	UIHBuildSubsystem* Self = const_cast<UIHBuildSubsystem*>(this);
 	const ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
 	FIHBuildingView View;
 	if (!S || !Sim->GetBuilding(Id, View)) return;
@@ -742,7 +770,7 @@ void UIHBuildSubsystem::AgeThroughSkip(int32 Id, ihb::Plan& Plan, int32 Life) co
 	// life and the building, and each lived-in building counts one stranger
 	// owner, so replays still match.
 	ihb::GapInput Gap;
-	Gap.seed = ihb::mix((uint64(uint32(LastRun)) << 40) ^ (uint64(uint32(Life)) << 20) ^ uint64(uint32(Id)));
+	Gap.seed = GapSeed(Id, Life);
 	Gap.conditionAfter = View.Condition;
 	Gap.ruinBelow = BuildingCfg.ruinBelow;
 	Gap.emptyLotBelow = BuildingCfg.emptyLotBelow;
@@ -757,14 +785,16 @@ void UIHBuildSubsystem::AgeThroughSkip(int32 Id, ihb::Plan& Plan, int32 Life) co
 	// A new generation means the old building fell to an empty lot before the
 	// town rebuilt it: age the plan through that fall, so its survivors
 	// (pool outline, basement, trees) become remnants before the rebuild.
-	const int32* Before = GenerationsBeforeSkip.Find(Id);
-	if (!Before) Before = Generations.Find(Id);
+	// The generation the plan was made for comes first: a lot rebuilt during
+	// the life and never looked at again must still count as rebuilt.
+	const int32* Before = Generations.Find(Id);
+	if (!Before) Before = GenerationsBeforeSkip.Find(Id);
 	const bool bRebuilt = Before && *Before != View.Generation;
-	if (bRebuilt) Gap.conditionAfter = FMath::Min(Gap.conditionAfter, Gap.emptyLotBelow - 1.0);
+	if (bRebuilt) Gap.conditionAfter = FMath::Min(Gap.conditionAfter, FMath::Max(0.0, Gap.emptyLotBelow - 1.0));
 	ihb::ageThroughGap(Plan, BuildCatalog, BuildRules, Gap);
 	if (bRebuilt) RebuildLot(Plan, View, Gap.dayAfter);
-	Self->Generations.Add(Id, View.Generation);
-	Self->PushPlanToSim(Id, Plan);
+	Generations.Add(Id, View.Generation);
+	PushPlanToSim(Id, Plan);
 }
 
 void UIHBuildSubsystem::HandleTimeSkip(const FIHTimeSkipView& Skip)
@@ -781,13 +811,20 @@ void UIHBuildSubsystem::HandleTimeSkip(const FIHTimeSkipView& Skip)
 		if constexpr (IHB_SIM_PLAN_GET != 0)
 		{
 			// The sim's save holds every plan: age each one it has, write it back.
-			Plans.clear();
+			std::map<int32, ihb::Plan> Cache;
+			Cache.swap(Plans);
 			const size_t Count = S->world().buildings.size();
 			for (size_t i = 0; i < Count; ++i)
 			{
 				const int32 Id = int32(i);
 				ihb::Plan Plan;
-				if (!ReadSimPlan(Id, Plan)) continue;
+				if (!ReadSimPlan(Id, Plan))
+				{
+					// Not in the sim (no SET hook): age the cached copy instead.
+					auto Cached = Cache.find(Id);
+					if (Cached == Cache.end()) continue;
+					Plan = Cached->second;
+				}
 				AgeThroughSkip(Id, Plan, Life);
 				Plans.emplace(Id, Plan);
 			}

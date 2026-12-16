@@ -101,7 +101,9 @@ private:
 	void ResetIfNewRun() const;
 	bool ReadSimPlan(int32 BuildingId, ihb::Plan& Out) const; // false if the sim has none (or no hook yet)
 	void RebuildLot(ihb::Plan& Plan, const FIHBuildingView& View, int64 Day) const;
-	void AgeThroughSkip(int32 BuildingId, ihb::Plan& Plan, int32 Life) const;
+	void AgeThroughSkip(int32 BuildingId, ihb::Plan& Plan, int32 Life);
+	void FallAndRebuild(int32 BuildingId, ihb::Plan& Plan, const FIHBuildingView& View);
+	uint64 GapSeed(int32 BuildingId, int32 Life) const;
 	bool MakeBuilder(int32 BuildingId, ihb::Builder& Out) const;
 	bool ToAction(const FIHBuildAction& In, ihb::Action& Out) const;
 	FIHBuildVerdict ToVerdict(const ihb::Verdict& V, bool bPermitPending) const;
