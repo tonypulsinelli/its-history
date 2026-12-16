@@ -55,6 +55,7 @@ def main():
     det = read(os.path.join(out, "determinism.csv"))
     crashes = read(os.path.join(out, "crashes.csv"))
     probes = read(os.path.join(out, "probes.csv"))
+    events = read(os.path.join(out, "events.csv"))
 
     policies = []
     for r in runs:
@@ -86,6 +87,11 @@ def main():
         e[1].add(f"{v['policy']}/{v['seed']}")
         if not e[2]:
             e[2] = v["examples"]
+    checks = sum(int(r.get("save_checks") or 0) for r in runs)
+    save_bad = sum(int(v["count"]) for v in viol if v["rule"].startswith("save."))
+    if checks:
+        p(f"- Save/load round trips (save at each death, load, play both through the time-skip): {checks} done, "
+          f"**{save_bad} failed**")
     p(f"- World invariant violations: **{sum(e[0] for e in by_rule.values())}** across {len(by_rule)} rules")
     if by_rule:
         p()
@@ -176,8 +182,8 @@ def main():
       "(the same filter the headless runner prints), or an achievement. *Quiet stretch* is the longest "
       "run of years from age 6 with no beat. Real time is at the Standard pace preset.")
     p()
-    p("| Policy | Age at death | Beats/life | Beats per year | Longest quiet stretch (years) | = real hours at Standard | Children | First bond age |")
-    p("|---|---|---|---|---|---|---|---|")
+    p("| Policy | Age at death | Beats/life | Beats per year | Longest quiet stretch (years) | = real hours at Standard | Children | First bond age | Life events/life |")
+    p("|---|---|---|---|---|---|---|---|---|")
     for pol in policies:
         ls = [l for l in lives if l["policy"] == pol and l["death_kind"] != "alive"]
         q = med([float(l["longest_quiet_years"]) for l in ls])
@@ -186,7 +192,8 @@ def main():
                      for l in ls if float(l["age_at_death"]) > 0])
         p(f"| {pol} | {f(med([float(l['age_at_death']) for l in ls]))} | {f(med([int(l['beats']) for l in ls]),0)} | "
           f"{f(med([float(l['beats_per_year']) for l in ls]),2)} | {f(q)} | {f(hours)} | {f(med([int(l['children']) for l in ls]),0)} | "
-          f"{f(med([float(l['first_bond_age']) for l in ls if float(l['first_bond_age']) >= 0]))} |")
+          f"{f(med([float(l['first_bond_age']) for l in ls if float(l['first_bond_age']) >= 0]))} | "
+          f"{f(med([int(l.get('life_events') or 0) for l in ls]),0)} |")
     p()
     deaths = Counter(l["death_kind"] for l in lives if l["policy"] in ("family", "completionist", "medic", "idle"))
     p("How ordinary lives end (family, completionist, medic, idle): " + ", ".join(f"{k} {v}" for k, v in deaths.most_common()) + ".")
@@ -202,6 +209,32 @@ def main():
         p(f"Echoes of past lives present at age 12 (family, completionist, lives 2+): median {f(med(echoes),0)}; "
           f"{none} of {len(echoes)} lives ({pct(none, len(echoes))}) found none.")
         p()
+
+    # --- Life events coverage ------------------------------------------------------
+    if events or os.path.exists(os.path.join(out, "events.csv")):
+        p("## Life events (Data/Narrative/life_events.json)")
+        p()
+        fired = Counter()
+        for e in events:
+            fired[e["event"]] += int(e["count"])
+        try:
+            with open(os.path.join(repo, "Data", "Narrative", "life_events.json")) as fh:
+                authored = json.load(fh)["events"]
+        except (OSError, KeyError, ValueError):
+            authored = []
+        if authored:
+            by_status = defaultdict(list)
+            for ev in authored:
+                by_status[str(ev.get("simStatus", "?"))].append(ev["id"])
+            for status, ids in sorted(by_status.items()):
+                never = [i for i in ids if not fired[i]]
+                p(f"- simStatus `{status}`: {len(ids)} events, {len(ids) - len(never)} fired for a player at least once"
+                  + (f"; never: {', '.join(never[:40])}{' ...' if len(never) > 40 else ''}" if never else ""))
+            p()
+        if fired:
+            top = ", ".join(f"{k} {v}" for k, v in fired.most_common(8))
+            p(f"Most frequent: {top}.")
+            p()
 
     # --- Performance -------------------------------------------------------------
     p("## Sim cost (this machine)")

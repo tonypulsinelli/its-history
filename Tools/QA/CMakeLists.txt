@@ -16,7 +16,8 @@ if(MSVC)
 else()
   add_compile_options(-ffp-contract=off)
   if(QA_SANITIZE)
-    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer -g)
+    add_compile_options(-fsanitize=address,undefined -fno-sanitize=vptr -fno-omit-frame-pointer -g)
+    # vptr checks misfire when RTTI and -fno-rtti code share objects (the sim is built without RTTI).
     add_link_options(-fsanitize=address,undefined)
     add_compile_definitions(QA_SANITIZED=1)
   endif()
@@ -32,11 +33,16 @@ else()
   target_compile_options(qa_sim PRIVATE -fno-exceptions -fno-rtti)
 endif()
 
+# The character library, for the sim's likeness hook (Family Resemblance), as
+# the runner uses it. Only qa_playtest links it.
+add_subdirectory(${IH_ROOT}/Libs/Characters ${CMAKE_CURRENT_BINARY_DIR}/libs-characters EXCLUDE_FROM_ALL)
+
 add_executable(qa_playtest
   Source/main.cpp Source/Playthrough.cpp Source/Invariants.cpp Source/Probes.cpp Source/QaPolicies.cpp
   ${IH_ROOT}/Runner/Policies.cpp)
 target_include_directories(qa_playtest PRIVATE Source ${IH_ROOT}/Runner)
-target_link_libraries(qa_playtest PRIVATE qa_sim)
+target_link_libraries(qa_playtest PRIVATE qa_sim ItsHistoryCharacters)
+target_compile_definitions(qa_playtest PRIVATE QA_REPO_DIR="${IH_ROOT}")
 if(NOT MSVC)
   target_compile_options(qa_playtest PRIVATE -Wall -Wextra)
 endif()
