@@ -94,6 +94,17 @@
 				"ItsHistorySim",
 				"ItsHistory"
 			]
+		},
+		{
+			"Name": "ItsHistoryCinematics",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"CinematicCamera",
+				"ItsHistorySim"
+			]
 		}
 	],
 	"Plugins": [
