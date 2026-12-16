@@ -10,17 +10,21 @@ Anything marked **(proposal)** is a studio recommendation awaiting sign-off.
 
 ## 1. Direction
 
-- **The bar is maximum quality and immersion** in whatever art style the game settles on
-  (Tony, 2026-12-16). The final style is being chosen with the world art studio, so the
-  character system supports two proportion profiles and keeps everything else shared:
+- **Art style: "Lived-in Real"** (Tony, 2026-12-16): scanned surfaces and real lighting, warmed
+  by our own palette and per-life colour grades, with the miniature view as an optional
+  overview camera. The bar is maximum quality and immersion. Characters therefore default to
+  the **Natural** profile: real proportions, full MetaHuman detail.
 
-  | Profile | Adult heads tall | Baby | Use |
+  | Profile | Adult heads tall | Baby | Status |
   |---|---|---|---|
-  | **Natural** | 7.5 | 4.0 | Near-photoreal MetaHumans, real proportions |
-  | **Stylised** | 6.0 | 3.0 | Same MetaHumans with a larger head and slightly simplified materials, for a toy-town look |
+  | **Natural** | 7.5 | 4.0 | **Default.** MetaHumans with real proportions |
+  | **Stylised** | 6.0 | 3.0 | Kept in code as an option only (larger head); not used by the chosen style |
 
-  Switching is one parameter (`LookProfile`) in code and one scale on the head in Unreal.
-  Genes, colours, aging, wardrobe and animation are identical in both.
+  `LookProfile::Natural` is the default everywhere in code (`resolve()`, `toMetaHuman()`).
+  Genes, colours, aging, wardrobe and animation are identical in both profiles.
+- **In the miniature overview camera** characters keep Natural proportions; readability there
+  comes from outfit colour blocks, silhouette props and the player marker (section 2), not
+  bigger heads.
 - **MetaHuman is the base for every adult and teen face and body** (free in the standard
   Unreal licence; see `LICENSES.md`). Children use our own bodies on the MetaHuman skeleton,
   because MetaHuman has no official child bodies (section 6).

@@ -5,7 +5,7 @@ Owner: Character Studio, Animation
 Data: `Data/Characters/animations.csv` (259 rows: 117 P0, 138 P1, 4 P2)
 Engine: Unreal Engine 5 (Motion Matching, Animation Blueprint, IK Retargeter, Motion Warping, Contextual Animation, Animation Budget Allocator)
 
-Anything marked **(proposal)** is a studio recommendation that has not been signed off yet. Everything else follows from the brief: one character lived from birth to death across a 12-24 hour life, reincarnation into a new family in the same small town, a high three-quarter camera, MetaHuman-based characters in one of two proportion profiles while the art style is chosen (Natural, head about 1/7.5 of adult height, or Stylised, about 1/6; see `CHARACTERS.md`), comedy and drama, M rating with all intimacy off-screen and all deaths handled tastefully.
+Anything marked **(proposal)** is a studio recommendation that has not been signed off yet. Everything else follows from the brief: one character lived from birth to death across a 12-24 hour life, reincarnation into a new family in the same small town, a high three-quarter camera, MetaHuman-based characters with natural proportions (head about 1/7.5 of adult height; art style "Lived-in Real", Tony 2026-12-16; a Stylised profile stays in code as an option, see `CHARACTERS.md`), comedy and drama, M rating with all intimacy off-screen and all deaths handled tastefully.
 
 ---
 
