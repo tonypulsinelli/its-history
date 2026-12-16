@@ -29,6 +29,7 @@ Run: runner run_script step, or the Output Log: py "<repo>/Game/Scripts/ith_worl
 """
 from __future__ import annotations
 
+import importlib
 import os
 import subprocess
 import sys
@@ -153,6 +154,7 @@ def ensure_numpy():
         pass
     saved = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir())
     target = os.path.join(saved, "PythonDeps")
+    os.makedirs(target, exist_ok=True)  # a path added before it exists gets a cached None finder
     if target not in sys.path:
         sys.path.insert(0, target)
     try:
@@ -164,6 +166,7 @@ def ensure_numpy():
     exe = os.path.join(engine, "Binaries", "ThirdParty", "Python3", "Win64", "python.exe")
     log(f"numpy missing: installing into {target} with {exe}")
     subprocess.run([exe, "-m", "pip", "install", "--disable-pip-version-check", "--target", target, "numpy"], check=True)
+    importlib.invalidate_caches()
     import numpy  # noqa: F401,F811
 
 
