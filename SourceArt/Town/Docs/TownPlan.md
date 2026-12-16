@@ -46,7 +46,7 @@ The Marrow runs north to south down the west side. At the north end it drops 7.9
 |---|---|---|---|
 | **Downtown** | flat, 6 m | Main Street (storefront core, Y -100..+100), Wren Street (Slice's set piece) | Town Hall, the Courier, Clinic, Lucky's, the Big Dipper all on Wren. Main is brick shopfronts with flats over them, then houses north towards the Falls |
 | **The Flats** | low, 2 to 4 m | River Street (houses on the town side only, docks on the water), Mill Road (Falls to the mill), the east end of Church Lane | Tight 15 m worker lots, porches, no curbs. The Undertow on pilings, the mill and its log pond at the south end |
-| **The Bluff** | 30 m, steep | Church Lane from the cemetery gates down to Pike Bridge | Big 24 m old-money lots, St. Agnes halfway down, the cemetery on top facing the Falls. Numbering starts at the gates, so 2 Church Lane is the house nearest the dead |
+| **The Bluff** | 30 m, steep | Church Lane from the cemetery gates down to the Iron Bridge | Big 24 m old-money lots, St. Agnes halfway down, the cemetery on top facing the Falls. Numbering starts at the gates, so 2 Church Lane is the house nearest the dead |
 | **East Slope** | climbs 8 m per 100 m | Elm Street (old elms, 20 m lots), Oak Avenue (24 m suburb lots, phase one that never got a phase two) | The school and the Pikes' field, the water tower on the skyline |
 | **Outskirts** | fields and woods | New Road (the growth loop), Hollow Creek Road, Quarry Track, Rivoli Lane | Auto Shop on the road in, the Co-op and its grain elevator, the mall, the drive-in, the quarry lake |
 
@@ -59,7 +59,7 @@ reading as a grid of houses and gives the camera a calm middle.
 All 18 from `town.json` are placed, each in its narrative district (tests enforce it).
 Ten are sim buildings with a lot whose address equals the sim's `Building::name`:
 Town Hall, Schoolhouse, Cemetery, and the seven workplaces. Eight are set pieces with a
-site box and no sim state: the Falls, Pike Bridge (Church Lane's single-lane span),
+site box and no sim state: the Falls, the Iron Bridge (`pike_bridge`, Church Lane's single-lane span),
 St. Agnes, the Undertow, the water tower, the Rivoli, the quarry lake and the mall.
 Set pieces still age: they read the town's overall decline (population and treasury)
 through World art's decay rules, so a dying town's church and drive-in rot with it.
@@ -121,7 +121,7 @@ curbs, lanes, speed and parking:
 | residential | 7.2 m | 1.8 m | Elm, Oak, New Road |
 | flats | 6.6 m | 1.5 m, no curb | Mill Road, River Street |
 | hill | 6.0 m | 1.5 m | Church Lane |
-| bridge | 4.2 m, one lane | 0.9 m | Pike Bridge: yield, honk before you cross |
+| bridge | 4.2 m, one lane | 0.9 m | The Iron Bridge: yield, honk before you cross |
 | county / track / path | | | Hollow Creek Road, Quarry and Rivoli tracks, Marrow's Walk, Hundred Steps |
 
 Junction controls come from the plan where the canon names them (the Main and Wren
@@ -179,7 +179,7 @@ lots by name; the graph only has to make that trip look right.
    - *Wild* graph outside lots: woods on the bluff and valley sides, fields south,
      riverbank reeds, with exclusion corridors for sightlines.
 5. **Hand-built set pieces** for the landmarks: the Falls (mesh, spray, the curtain kids
-   stand behind, carved railing), Pike Bridge, St. Agnes, the cemetery terraces, the
+   stand behind, carved railing), the Iron Bridge, St. Agnes, the cemetery terraces, the
    Undertow on pilings, the mill and log pond, the water tower, the Rivoli, the mall,
    the quarry. Each is its own Level Instance inside its district.
 

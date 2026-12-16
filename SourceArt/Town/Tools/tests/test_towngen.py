@@ -230,6 +230,13 @@ class TownGenTests(unittest.TestCase):
         for l in self.lots:
             self.assertIn(l["district"], ids)
 
+    def test_every_street_and_park_has_a_name(self):
+        for st in self.plan["streets"]:
+            self.assertNotEqual(self.gen.street_name(st["id"]), st["id"], "no name for " + st["id"])
+        for pk in self.plan.get("parks", []):
+            self.assertNotEqual(self.gen.park_name(pk), pk["id"], "no name for " + pk["id"])
+            self.assertIn(pk["district"], [d["id"] for d in self.narr["districts"]])
+
     def test_credit(self):
         for doc in (self.plan, self.lots_doc, self.roads_doc, self.levels_doc):
             self.assertEqual(doc["credit"], "Apoth/TP")

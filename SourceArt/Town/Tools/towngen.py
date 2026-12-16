@@ -232,13 +232,19 @@ class Gen:
         self.blockers = []      # Box: roads, river, water, sites, lots
         self.warnings = []
         self.narr_names = {s["id"]: s["name"] for s in narrative["streets"]}
+        self.park_names = {p["id"]: p["name"] for p in narrative.get("parks", [])}
 
     # ---- helpers
     def street_name(self, sid):
+        """Narrative's name wins (Data/Narrative/town.json); the plan's own name is a fallback."""
         s = self.streets[sid]
-        if "name" in s:
-            return s["name"]
-        return self.narr_names.get(s.get("addressAs", sid), sid)
+        key = s.get("addressAs", sid)
+        if key in self.narr_names:
+            return self.narr_names[key]
+        return s.get("name", sid)
+
+    def park_name(self, pk):
+        return self.park_names.get(pk["id"], pk.get("name", pk["id"]))
 
     def road_half(self, s):
         c = self.classes[s["class"]]
@@ -874,7 +880,7 @@ def svg(gen, scale=0.5):
         cx = sum(q[0] for q in pk["polygon"]) / len(pk["polygon"])
         cy = sum(q[1] for q in pk["polygon"]) / len(pk["polygon"])
         x, y = P((cx, cy)).split(",")
-        o.append('<text x="%s" y="%s" font-size="11" text-anchor="middle" fill="#2f4a22" font-style="italic">%s</text>' % (x, y, pk["name"]))
+        o.append('<text x="%s" y="%s" font-size="11" text-anchor="middle" fill="#2f4a22" font-style="italic">%s</text>' % (x, y, gen.park_name(pk)))
     # river
     rc = gen.plan["river"]["centre"]
     for i in range(len(rc) - 1):
@@ -927,7 +933,7 @@ def svg(gen, scale=0.5):
         o.append('<text x="%s" y="%s" font-size="11" text-anchor="middle" fill="#1f2a1a" stroke="#fff" stroke-width="3" '
                  'paint-order="stroke">%s</text>' % (x, y, label))
     for s in gen.plan["streets"]:
-        if s["class"] == "path" and not s.get("name"):
+        if s["class"] == "path" and gen.street_name(s["id"]) == s["id"]:
             continue
         pts = s["points"]
         mid = len(pts) // 2

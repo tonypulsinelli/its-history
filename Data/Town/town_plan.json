@@ -203,7 +203,7 @@
    "id": "church_lane",
    "class": "hill",
    "parcel": "bluff_oldmoney",
-   "_note": "From the cemetery gates down the bluff, over Pike Bridge, to Main. The hearse drives it backwards. Numbers start at the top, so 2 Church Lane is the house nearest the dead.",
+   "_note": "From the cemetery gates down the bluff, over the Iron Bridge, to Main. The hearse drives it backwards. Numbers start at the top, so 2 Church Lane is the house nearest the dead.",
    "points": [[-470, 300], [-430, 262], [-380, 232], [-330, 208], [-298, 200], [-238, 200], [-168, 200], [-92, 200]],
    "bridgeSpan": [4, 5]
   },
@@ -258,14 +258,14 @@
    "points": [[300, -320], [330, -420], [360, -470]]
   },
   {
-   "id": "marrows_walk",
+   "id": "falls_trail",
    "name": "Marrow's Walk",
    "proposal": true,
    "class": "path",
    "points": [[-228, 345], [-245, 362], [-250, 400], [-230, 460]]
   },
   {
-   "id": "hundred_steps",
+   "id": "cemetery_steps",
    "name": "Hundred Steps",
    "proposal": true,
    "class": "path",
@@ -294,7 +294,7 @@
   {
    "at": "church_lane bridge",
    "kind": "single_lane_yield",
-   "_note": "Pike Bridge: one lane, honk before you cross."
+   "_note": "The Iron Bridge: one lane, honk before you cross."
   },
   {
    "default": "stop_minor",
@@ -669,6 +669,7 @@
  "parks": [
   {
    "id": "founders_green",
+   "district": "downtown",
    "name": "Founders' Green",
    "proposal": true,
    "polygon": [[-45, -288], [250, -288], [250, -50], [-45, -50]],
@@ -676,6 +677,7 @@
   },
   {
    "id": "falls_overlook",
+   "district": "the_flats",
    "name": "Falls Overlook",
    "proposal": true,
    "polygon": [[-248, 330], [-215, 330], [-215, 375], [-248, 375]],
