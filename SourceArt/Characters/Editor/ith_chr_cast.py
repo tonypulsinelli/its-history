@@ -176,9 +176,19 @@ def _open_preset(sub, preset, scratch):
         if dup is None:
             C.warn("could not copy preset %s to %s" % (package, dest))
             return None
-        lib.set_metadata_tag(dup, TAG_KEY, "facebank")
-        lib.save_loaded_asset(dup, False)
+        lib.set_metadata_tag(dup, TAG_KEY, "facebank")  # never saved; deleted after reading
     return dup if sub.try_add_object_to_edit(dup) else None
+
+
+def _drop_copy(obj, scratch):
+    """Delete our face-bank copy of a preset (we only read its landmarks), so
+    no copy of Epic's presets lands in the project or the repo."""
+    try:
+        path = obj.get_path_name().split(".", 1)[0]
+        if path.startswith(scratch + "/"):
+            unreal.EditorAssetLibrary.delete_asset(path)
+    except Exception as exc:  # noqa: BLE001
+        C.warn("face bank: could not delete copy: %s" % exc)
 
 
 def preset_landmarks(sub, preset, scratch):
@@ -188,7 +198,11 @@ def preset_landmarks(sub, preset, scratch):
     if name in FACE_CACHE:
         return FACE_CACHE[name][0]
     lm, info = None, {}
-    obj = _open_preset(sub, preset, scratch)
+    try:
+        obj = _open_preset(sub, preset, scratch)
+    except Exception as exc:  # noqa: BLE001
+        C.warn("face bank %s: open: %s" % (name, exc))
+        obj = None
     if obj is None:
         C.warn("face bank: could not open preset %s" % name)
     else:
@@ -216,13 +230,9 @@ def preset_landmarks(sub, preset, scratch):
                     sub.remove_object_to_edit(obj)
             except Exception:  # noqa: BLE001
                 pass
+            _drop_copy(obj, scratch)
     FACE_CACHE[name] = (lm, info)
     return lm
-
-
-def _centroid(points):
-    n = float(len(points))
-    return tuple(sum(p[i] for p in points) / n for i in range(3))
 
 
 def apply_face(sub, character, face, scratch, applied):
@@ -234,28 +244,17 @@ def apply_face(sub, character, face, scratch, applied):
     cur = [_xyz(v) for v in sub.get_face_landmarks(character=character)]
     if not cur:
         raise RuntimeError("no face landmarks")
-    target = [[0.0, 0.0, 0.0] for _ in cur]
-    used, total = [], 0.0
+    sets = []
     for p in face["presets"]:
         lm = preset_landmarks(sub, p, scratch)
         if not lm or len(lm) != len(cur):
             C.warn("face bank: %s skipped (%s landmarks, need %d)" % (p["name"], len(lm or []), len(cur)))
             continue
-        w = float(p["weight"])
-        for t, q in zip(target, lm):
-            t[0] += w * q[0]
-            t[1] += w * q[1]
-            t[2] += w * q[2]
-        used.append([p["name"], w])
-        total += w
-    if total <= 0.0:
+        sets.append((p["name"], float(p["weight"]), lm))
+    raw, used = M.landmark_deltas(cur, sets, float(face["strength"]))
+    if raw is None:
         raise RuntimeError("no preset landmarks to blend")
-    target = [(t[0] / total, t[1] / total, t[2] / total) for t in target]
-    ct, cc = _centroid(target), _centroid(cur)
-    k = float(face["strength"])
-    deltas = [unreal.Vector(k * (t[0] - ct[0] + cc[0] - c[0]),
-                            k * (t[1] - ct[1] + cc[1] - c[1]),
-                            k * (t[2] - ct[2] + cc[2] - c[2])) for t, c in zip(target, cur)]
+    deltas = [unreal.Vector(d[0], d[1], d[2]) for d in raw]
     sub.translate_face_landmarks(character=character, landmark_indices=list(range(len(cur))), deltas=deltas)
     sub.commit_face_state(character=character)
     applied["face"] = used

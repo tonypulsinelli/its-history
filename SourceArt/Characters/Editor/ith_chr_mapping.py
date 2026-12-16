@@ -237,6 +237,8 @@ def face_plan(entry, bank):
     genes give similar blends, so kin look alike. Presets whose sex is not the
     person's (or 'any') are never used. Returns None if the bank is empty."""
     morphs = entry.get("faceAdult") or entry.get("morphs") or {}
+    if not morphs:
+        return None  # no face values: keep MetaHuman's default face rather than a fake blend
     keys = sorted(morphs)
     vec = [(float(morphs[k]) - 0.5) * 2.0 for k in keys]
     pool = [p for p in bank.get("presets", []) if p["sex"] in (entry["sex"], "any")]
@@ -265,6 +267,38 @@ def face_plan(entry, bank):
         "presets": [{"name": name, "path": "%s/%s.%s" % (root, name, name), "weight": round(w, 4)}
                     for (_, name), w in zip(top, weights)],
     }
+
+
+def _centroid(points):
+    n = float(len(points))
+    return tuple(sum(p[i] for p in points) / n for i in range(3))
+
+
+def landmark_deltas(current, presets, strength=1.0):
+    """Per-landmark moves (x, y, z) that take the current face toward the
+    weighted blend of preset landmark sets [(name, weight, [(x, y, z)])].
+    The blend's centre is put on the current centre first, so the face
+    changes shape without the head moving. Sets with a different landmark
+    count are skipped. Returns (deltas, [[name, weight] used]) or (None, [])."""
+    target = [[0.0, 0.0, 0.0] for _ in current]
+    used, total = [], 0.0
+    for name, w, lm in presets:
+        if not lm or len(lm) != len(current) or w <= 0.0:
+            continue
+        for t, q in zip(target, lm):
+            t[0] += w * q[0]
+            t[1] += w * q[1]
+            t[2] += w * q[2]
+        used.append([name, w])
+        total += w
+    if total <= 0.0 or not current:
+        return None, []
+    target = [(t[0] / total, t[1] / total, t[2] / total) for t in target]
+    ct, cc = _centroid(target), _centroid(current)
+    k = float(strength)
+    deltas = [(k * (t[0] - ct[0] + cc[0] - c[0]), k * (t[1] - ct[1] + cc[1] - c[1]),
+               k * (t[2] - ct[2] + cc[2] - c[2])) for t, c in zip(target, current)]
+    return deltas, used
 
 
 def plan_for(entry, sets, outfit_items=(), groom_items=None, face_bank=None):

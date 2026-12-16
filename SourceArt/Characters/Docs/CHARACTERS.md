@@ -220,7 +220,8 @@ nothing copied into the repo). Each person's face is a blend of three of them:
   the child body proportions of section 6. Kin have similar genes, so similar blends
   (Cleo and her daughter Edie both lean on Sunita).
 - `ith_chr_cast` reads each preset's face landmarks once per run (the plugin asset, or a
-  tagged copy in `/Game/ItsHistory/Characters/MetaHumans/FaceBank`), moves the new
+  copy in `/Game/ItsHistory/Characters/MetaHumans/FaceBank`, never saved and deleted after
+  reading, so no copy of the presets lands in the repo), moves the new
   character's landmarks to the weighted blend (centre aligned, so the head doesn't move),
   then `commit_face_state`. The report's `faceBank` block records each preset's body sex
   slider, skin tone and texture indices, which checks the guessed preset sexes and

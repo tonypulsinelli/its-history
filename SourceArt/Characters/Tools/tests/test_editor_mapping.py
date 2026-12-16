@@ -273,6 +273,35 @@ class FaceBank(unittest.TestCase):
         self.assertIsNone(M.plan_for(self.cast[0], load("wardrobe_sets.json"))["face"])
         self.assertIsNotNone(M.plan_for(self.cast[0], load("wardrobe_sets.json"), face_bank=self.bank)["face"])
 
+    def test_kin_lean_on_the_same_preset(self):
+        by = {e["name"]: M.face_plan(e, self.bank) for e in self.cast}
+        self.assertEqual(by["Cleo"]["base"], by["Edie"]["base"])  # mother and daughter
+        self.assertNotEqual(by["Edie"]["base"], by["Lena"]["base"])  # strangers
+
+    def test_no_face_values_means_no_face(self):
+        e = {k: v for k, v in self.cast[0].items() if k not in ("faceAdult", "morphs")}
+        self.assertIsNone(M.face_plan(e, self.bank))
+
+    def test_landmark_deltas(self):
+        cur = [(0.0, 0.0, 0.0), (2.0, 0.0, 0.0)]
+        a = [(10.0, 0.0, 0.0), (14.0, 0.0, 0.0)]   # wider, shifted
+        b = [(0.0, 5.0, 0.0), (0.0, 5.0, 0.0)]     # all on one point
+        d, used = M.landmark_deltas(cur, [("A", 1.0, a)])
+        moved = [tuple(c[i] + x[i] for i in range(3)) for c, x in zip(cur, d)]
+        self.assertEqual(moved, [(-1.0, 0.0, 0.0), (3.0, 0.0, 0.0)])  # A's shape, our centre
+        d, used = M.landmark_deltas(cur, [("A", 0.5, a), ("B", 0.5, b)], strength=0.5)
+        self.assertEqual(used, [["A", 0.5], ["B", 0.5]])
+        self.assertEqual(d, [(0.0, 0.0, 0.0), (0.0, 0.0, 0.0)])  # blend shape equals ours
+        self.assertEqual(M.landmark_deltas(cur, [("C", 1.0, [(0.0, 0.0, 0.0)])]), (None, []))
+
+    def test_original_cast_kept(self):
+        first = self.cast[:14]
+        self.assertEqual([(e["name"], e["age"]) for e in first[:7]],
+                         [("Ada", 72.0), ("Bram", 72.0), ("Cleo", 45.0), ("Dev", 45.0),
+                          ("Finn", 16.0), ("Edie", 8.0), ("Hana", 2.5)])
+        self.assertTrue(all(e["group"] in ("family", "lineup") for e in first))
+        self.assertTrue(all(e["group"] == "townsfolk" for e in self.cast[14:]))
+
     def test_townsfolk_lineup_is_complete(self):
         have = {(e["name"], e["age"]) for e in self.cast}
         town = self.doc["townsfolk"]
