@@ -59,7 +59,7 @@ protected:
 	UFUNCTION() void HandleFocusChanged(const FIHFocus& Focus);
 
 	void BuildGround();
-	FTransform LotTransform(int32 BuildingId, EIHBuildingKind Kind, const FVector2D& Footprint);
+	FTransform LotTransform(int32 BuildingId, const FString& Address, EIHBuildingKind Kind, const FVector2D& Footprint);
 	void SyncBuildings(bool bForce);
 	AIHBuildingActor* SpawnBuilding(const FIHBuildingView& View);
 	void UpdatePeople(float DeltaSeconds);

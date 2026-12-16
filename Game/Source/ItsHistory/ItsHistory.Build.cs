@@ -1,3 +1,4 @@
+using System.IO;
 using UnrealBuildTool;
 
 // Gameplay for the vertical slice: game mode, camera, controller, town
@@ -10,7 +11,22 @@ public class ItsHistory : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] {
-			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "ItsHistorySim"
+			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "ItsHistorySim", "ItsHistoryTown"
 		});
+
+		// Packaged builds read the studios' runtime JSON from Content/ItsHistory/Core/Data/<Studio>/
+		// (DefaultGame.ini stages that folder as NonUFS). Stage the repo's Data/<Studio>/*.json
+		// there without copying them into the source tree.
+		string RepoData = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "..", "Data"));
+		foreach (string Studio in new string[] { "Narrative", "Town" })
+		{
+			string Dir = Path.Combine(RepoData, Studio);
+			if (!Directory.Exists(Dir)) continue;
+			foreach (string File in Directory.GetFiles(Dir, "*.json", SearchOption.AllDirectories))
+			{
+				string Rel = File.Substring(Dir.Length + 1).Replace('\\', '/');
+				RuntimeDependencies.Add("$(ProjectDir)/Content/ItsHistory/Core/Data/" + Studio + "/" + Rel, File, StagedFileType.NonUFS);
+			}
+		}
 	}
 }

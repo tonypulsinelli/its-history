@@ -7,6 +7,7 @@
 #include "IHSettings.h"
 #include "IHSimSubsystem.h"
 #include "IHAtmosphere.h"
+#include "IHTownLayout.h"
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
@@ -205,9 +206,25 @@ void AIHTownDirector::BuildGround()
 	}
 }
 
-FTransform AIHTownDirector::LotTransform(int32 BuildingId, EIHBuildingKind Kind, const FVector2D& Footprint)
+FTransform AIHTownDirector::LotTransform(int32 BuildingId, const FString& Address, EIHBuildingKind Kind, const FVector2D& Footprint)
 {
 	if (const FTransform* Found = Lots.Find(BuildingId)) return *Found;
+
+	// The Town studio's plan (Data/Town/lots.json) places every address it knows;
+	// anything it doesn't know falls back to the slice's rows below.
+	if (const UGameInstance* GI = GetGameInstance())
+	{
+		if (const UIHTownLayout* Layout = GI->GetSubsystem<UIHTownLayout>())
+		{
+			FTransform Planned;
+			FVector2D PlannedFootprint;
+			if (!Address.IsEmpty() && Layout->FindLot(Address, Planned, PlannedFootprint))
+			{
+				Lots.Add(BuildingId, Planned);
+				return Planned;
+			}
+		}
+	}
 
 	// Civic buildings take the north side of the first row (Wren Street);
 	// homes fill both sides, row by row. Assigned in id order, once.
@@ -269,7 +286,7 @@ AIHBuildingActor* AIHTownDirector::SpawnBuilding(const FIHBuildingView& View)
 		Footprint = Probe->GetFootprint();
 		Probe->Kind = Saved;
 	}
-	const FTransform T = LotTransform(View.Id, View.Kind, Footprint);
+	const FTransform T = LotTransform(View.Id, View.Name, View.Kind, Footprint);
 	AIHBuildingActor* B = GetWorld()->SpawnActorDeferred<AIHBuildingActor>(Class, T, this, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
 	if (!B) return nullptr;
 	B->Kind = View.Kind;
