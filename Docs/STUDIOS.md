@@ -152,6 +152,10 @@ section filled in.
   `Tools/<Studio>/` on GCC, Clang and MSVC and runs its `ctest` tests.
   One with no registered tests fails. Keep a tool's ctest run a smoke test
   (a few minutes at most); long playtest batches run outside CI.
+- **Tools CI** (`.github/workflows/tools-ci.yml`) runs studios' Python tool
+  tests and data checks. Today: Town's generator tests and
+  `towngen.py --check`, which fails if `Data/Town/*.json` is stale. A studio
+  that wants its tool checked asks Ops for a job; studios don't edit `.github/`.
 - Unreal builds can't run on GitHub's free runners (no engine). They run on
   Tony's PC through the It's History runner; the build log is the proof.
 - **PC jobs queue through the Slice thread.** Studios never start a build,
