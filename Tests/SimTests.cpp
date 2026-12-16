@@ -2580,6 +2580,118 @@ TEST_CASE(unmarked_needs_no_stone_and_nobody_who_really_knew_you) {
   }
 }
 
+TEST_CASE(keep_to_yourself_shuts_out_everyone_but_the_household) {
+  // Off by default, and the switch changes nothing until it's used.
+  {
+    Fixture a(21), b(21);
+    CHECK(!a.sim.player().keepsToSelf());
+    b.sim.player().keepToYourself(false);
+    a.sim.stepYears(3);
+    b.sim.stepYears(3);
+    CHECK(a.sim.stateHash() == b.sim.stateHash());
+  }
+  Fixture f(21);
+  f.makeAdult(Sex::Female, 30);
+  const PersonId me = f.me().id;
+  PlayerApi& api = f.sim.player();
+  api.keepToYourself(true);
+  CHECK(api.keepsToSelf());
+  CHECK(f.w().person(me).keepsToSelf);
+
+  auto inMyHouse = [&](PersonId c) {
+    const HouseholdId h = f.w().person(me).household;
+    return h != kNone && f.w().person(c).household == h;
+  };
+  // Someone outside who knew the character well.
+  PersonId outsider = kNone;
+  for (PersonId id : f.w().living)
+    if (id != me && !inMyHouse(id) && f.w().person(id).ageYears(f.w().today) >= 20) {
+      outsider = id;
+      break;
+    }
+  CHECK(outsider != kNone);
+  if (outsider == kNone) return;
+  f.w().touch(outsider, me).familiarity = 0.9;
+  f.w().touch(me, outsider).familiarity = 0.9;
+
+  PersonId housemate = kNone;
+  for (PersonId id : f.w().living)
+    if (id != me && inMyHouse(id) && f.w().person(id).ageYears(f.w().today) >= 3) housemate = id;
+  std::map<PersonId, double> before;
+  for (PersonId c : f.w().contacts(me))
+    if (const Opinion* o = f.w().opinion(c, me)) before[c] = o->familiarity;
+  const Day start = f.w().today;
+  f.sim.stepYears(1);
+  // Nobody outside the household has dealt with them, and they are fading.
+  int outsiders = 0;
+  for (PersonId c : f.w().contacts(me)) {
+    const Opinion* o = f.w().opinion(c, me);
+    if (!o || c == me || inMyHouse(c) || !f.w().person(c).alive()) continue;
+    ++outsiders;
+    auto it = before.find(c);
+    if (it != before.end()) CHECK(o->familiarity <= it->second + 1e-9 || o->familiarity <= 0.1 + 1e-9);
+    CHECK(o->lastContact <= start || before.find(c) == before.end()); // no interaction with anyone outside
+  }
+  CHECK(outsiders > 0);
+  // ...but the household still deals with them.
+  CHECK(housemate != kNone);
+  if (housemate != kNone) CHECK(f.w().opinion(housemate, me) && f.w().opinion(housemate, me)->lastContact > start);
+  CHECK(f.w().opinion(outsider, me)->familiarity <= 0.9 - 50 * f.w().cfg.social.keepToSelfFadePerWeek + 1e-9);
+  CHECK(f.w().opinion(outsider, me)->lastContact < start + 1); // no interaction since
+
+  // The player's own verbs still work.
+  const double fam = f.w().opinion(outsider, me)->familiarity;
+  while (api.actionsLeft() == 0) f.sim.stepDay();
+  CHECK(api.befriend(outsider));
+  CHECK(f.w().opinion(outsider, me)->familiarity > fam);
+
+  // It persists through a save.
+  std::string err;
+  const std::string snap = f.sim.save();
+  Simulation g(SimConfig{}, 1);
+  TestAgent agent;
+  g.setAgent(&agent);
+  CHECK(g.load(snap, err));
+  CHECK(g.player().keepsToSelf());
+  api.keepToYourself(false);
+  CHECK(!api.keepsToSelf());
+}
+
+TEST_CASE(keeping_to_yourself_keeps_you_out_of_other_peoples_stories) {
+  // Social life events cast a solitary character only at keepToSelfCastChance.
+  auto castsOfMe = [](double chance, bool on) {
+    SimConfig cfg;
+    cfg.social.keepToSelfCastChance = chance;
+    Simulation sim(cfg, 31);
+    std::string err;
+    CHECK(sim.loadNarrative(allNarrative(), err));
+    sim.generateTown();
+    TestAgent agent;
+    sim.startRun(&agent);
+    World& w = sim.world();
+    const PersonId me = sim.player().self().id;
+    sim.player().self().birthDay = w.today - yearsToDays(30);
+    sim.player().keepToYourself(on);
+    int n = 0;
+    w.onLifeEvent = [&](const LifeEventReport& r) {
+      if (r.other != me || r.subject == me) return;
+      const PersonId h = w.person(me).household;
+      if (h != kNone && w.person(r.subject).household == h) return; // the household is exempt
+      const Person& s = w.person(r.subject);
+      if (s.partner == me || s.latePartner == me || s.mother == me || s.father == me) return; // kin casts
+      const Person& m = w.person(me);
+      if (m.mother == r.subject || m.father == r.subject || s.killedBy == me) return;
+      ++n;
+    };
+    for (int week = 0; week < 52 * 15 && sim.player().alive(); ++week) sim.step();
+    return n;
+  };
+  const int open = castsOfMe(0.0, false);
+  const int shut = castsOfMe(0.0, true);
+  CHECK(open > 0);
+  CHECK(shut == 0);
+}
+
 // ---- Event feed (SIM-04) ----------------------------------------------------
 
 TEST_CASE(the_event_feed_reports_in_order_and_never_changes_history) {
@@ -2702,4 +2814,191 @@ TEST_CASE(a_load_keeps_the_feed_switch_and_empties_the_list) {
   for (const auto& c : f.sim.lastGap().buildings) CHECK(c.conditionBefore == c.conditionAfter);
   f.sim.enableEventFeed(false);
   CHECK(f.w().events.empty());
+}
+
+
+// ---- Return to Sender, Family Resemblance, The Same Name (QA-19) ------------
+
+TEST_CASE(return_to_sender_comes_back_when_your_letter_is_delivered) {
+  SimConfig cfg;
+  cfg.romance.bondThreshold = 2.0;
+  Fixture f(33, cfg);
+  f.makeAdult(Sex::Male, 50);
+  World& w = f.w();
+  const RecordId letter = f.sim.player().writeDeadLetter("See you soon.", w.year() + 6);
+  CHECK(letter != kNone);
+  f.sim.player().die("Fell", false);
+  CHECK(w.rebirth.causalRule == "return_to_sender");
+  CHECK(w.rebirth.letter == letter);
+  const Day due = w.record(letter).deliverOn;
+  CHECK(w.rebirth.earliestBirth == due);
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.w().rebirth.letter == letter);
+  }
+  CHECK(f.sim.resolveAfterlife());
+  CHECK(f.me().birthDay >= due);
+  for (const Person& p : f.w().people) // the first birth on or after the day
+    CHECK(!(p.birthDay >= due && p.birthDay < f.me().birthDay));
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "return_to_sender" && s.hasAchievement("Return to Sender"));
+  f.sim.step(); // delivered on the new life's first week
+  CHECK(f.w().record(letter).delivered);
+}
+
+TEST_CASE(return_to_sender_needs_a_letter_due_after_the_gap_that_survives) {
+  {
+    Fixture f(33); // due too soon (inside the minimum gap): an ordinary roll
+    f.makeAdult(Sex::Male, 50);
+    CHECK(f.sim.player().writeDeadLetter("Soon.", f.w().year() + 1) != kNone);
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule != "return_to_sender");
+  }
+  {
+    Fixture f(33); // suicide never counts
+    f.makeAdult(Sex::Male, 50);
+    CHECK(f.sim.player().writeDeadLetter("Later.", f.w().year() + 6) != kNone);
+    f.sim.player().die("Fell", true);
+    CHECK(f.w().rebirth.causalRule != "return_to_sender");
+  }
+  {
+    Fixture f(33); // the letter burns: back to the roll, from the death
+    f.makeAdult(Sex::Male, 50);
+    const RecordId letter = f.sim.player().writeDeadLetter("Later.", f.w().year() + 6);
+    f.sim.player().die("Fell", false);
+    CHECK(f.w().rebirth.causalRule == "return_to_sender");
+    f.w().record(letter).destroyed = true;
+    f.sim.step();
+    CHECK(f.w().rebirth.causalRule.empty() && f.w().rebirth.letter == kNone);
+    CHECK(f.w().rebirth.earliestBirth == f.w().rebirth.deathDay + f.w().rebirth.gapYears * kDaysPerYear);
+  }
+}
+
+namespace {
+// A sworn enemy of the player, a young woman expecting in `dueInDays`, kills them.
+PersonId cradleSetup(Fixture& f, int dueInDays, double affinity) {
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 50);
+  const PersonId me = f.me().id;
+  const PersonId killer = f.findSingle(Sex::Female, 22, 38);
+  if (killer == kNone) return kNone;
+  w.touch(me, killer).affinity = affinity;
+  w.person(killer).pregnancyDue = w.today + dueInDays;
+  w.person(killer).pregnancyFather = kNone;
+  sys::killBy(w, me, killer, "Killed by " + w.nameOf(killer), true);
+  return killer;
+}
+} // namespace
+
+TEST_CASE(family_resemblance_is_born_to_the_sworn_enemy_who_killed_you) {
+  SimConfig cfg;
+  cfg.romance.bondThreshold = 2.0;
+  Fixture f(31, cfg);
+  const PersonId me = f.me().id;
+  const PersonId killer = cradleSetup(f, 3 * kDaysPerYear, -0.9);
+  CHECK(killer != kNone);
+  World& w = f.w();
+  CHECK(w.person(me).deathKind == DeathKind::Killed);
+  CHECK(w.rebirth.causalRule == "killers_cradle" && w.rebirth.killer == killer);
+  CHECK(w.rebirth.earliestBirth == w.rebirth.deathDay + 2 * kDaysPerYear);
+  CHECK(f.sim.resolveAfterlife());
+  const Soul& s = f.w().soul(f.sim.playerSoul());
+  CHECK(s.lastCausalRule == "killers_cradle" && s.hasAchievement("Family Resemblance"));
+  CHECK(f.me().mother == killer);
+  CHECK(std::binary_search(s.pastEnemies.begin(), s.pastEnemies.end(), killer));
+}
+
+TEST_CASE(a_will_for_the_house_outranks_a_letter_to_yourself) {
+  // Narrative priority: Your Own Heir (5) before Return to Sender (6).
+  SimConfig cfg;
+  const auto& rules = cfg.reincarnation.causalRules;
+  auto pos = [&](const char* id) {
+    for (size_t i = 0; i < rules.size(); ++i)
+      if (rules[i].id == id) return int(i);
+    return -1;
+  };
+  CHECK(pos("killers_cradle") < pos("your_own_heir"));
+  CHECK(pos("your_own_heir") < pos("return_to_sender"));
+  CHECK(pos("return_to_sender") < pos("marrows_bet"));
+  CHECK(pos("marrows_bet") < pos("haunting"));
+}
+
+TEST_CASE(family_resemblance_needs_a_sworn_enemy_and_their_line) {
+  {
+    Fixture f(31); // killed by someone you didn't hate: no loop
+    CHECK(cradleSetup(f, 3 * kDaysPerYear, 0.2) != kNone);
+    CHECK(f.w().rebirth.causalRule != "killers_cradle");
+  }
+  {
+    SimConfig cfg;
+    cfg.romance.bondThreshold = 2.0;
+    Fixture f(31, cfg); // the killer dies with no child on the way: the loop breaks
+    const PersonId killer = cradleSetup(f, 3 * kDaysPerYear, -0.9);
+    CHECK(f.w().rebirth.causalRule == "killers_cradle");
+    f.w().person(killer).pregnancyDue = kNone;
+    sys::kill(f.w(), killer, "Illness");
+    f.sim.step();
+    CHECK(f.w().rebirth.causalRule != "killers_cradle" && f.w().rebirth.killer == kNone);
+  }
+}
+
+namespace {
+// Everyone alive fondly remembers the player's last self, whose stone stands.
+void rememberFondly(Fixture& f, PersonId past) {
+  World& w = f.w();
+  if (w.person(past).headstone == kNone) {
+    const RecordId r = w.addRecord(RecordKind::Headstone, past, kNone, w.cemetery, "Here lies", {});
+    w.person(past).headstone = r;
+  }
+  for (PersonId id : w.living) {
+    Memory m;
+    m.subject = past;
+    m.impression = 0.9;
+    m.strength = 0.9;
+    w.person(id).memories.push_back(m);
+  }
+}
+} // namespace
+
+TEST_CASE(the_same_name_a_fond_parent_names_the_child_after_a_past_self) {
+  SimConfig cfg;
+  cfg.reincarnation.gapBuckets = {{2, 2, 1.0}};
+  Fixture f(12, cfg);
+  f.makeAdult(Sex::Female, 60);
+  const PersonId past = f.me().id;
+  f.sim.player().die("Fell", false);
+  rememberFondly(f, past);
+  CHECK(f.sim.resolveAfterlife());
+  const std::string first = f.me().firstName, middle = f.me().middleName;
+  const std::string name = f.w().person(past).firstName;
+  CHECK(f.me().sex == Sex::Female ? first == name : middle == name);
+  CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("The Same Name"));
+  const std::string full = f.me().fullName();
+  bool recorded = false;
+  for (const auto& r : f.w().records)
+    if (r.kind == RecordKind::BirthRecord && r.subject == f.me().id) recorded = r.text.find(full) != std::string::npos;
+  CHECK(recorded); // the birth record carries the new name
+  {
+    const std::string bytes = f.sim.save();
+    std::string err;
+    CHECK_MSG(f.sim.load(bytes, err), err);
+    CHECK(f.me().firstName == first && f.me().middleName == middle);
+  }
+}
+
+TEST_CASE(the_same_name_needs_a_legible_undefaced_stone) {
+  SimConfig cfg;
+  cfg.reincarnation.gapBuckets = {{2, 2, 1.0}};
+  Fixture f(12, cfg);
+  f.makeAdult(Sex::Female, 60);
+  const PersonId past = f.me().id;
+  f.sim.player().die("Fell", false);
+  rememberFondly(f, past);
+  f.w().record(f.w().person(past).headstone).defaced = true;
+  CHECK(f.sim.resolveAfterlife());
+  CHECK(f.me().middleName.empty());
+  CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("The Same Name"));
+  for (const auto& fact : f.w().facts) CHECK(fact.text.find(" named ") == std::string::npos || fact.kind != FactKind::Birth);
 }

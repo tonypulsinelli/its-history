@@ -207,6 +207,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("enemyThreshold", s.enemyThreshold);
     v.f("friendThreshold", s.friendThreshold);
     v.f("opinionDecayPerYear", s.opinionDecayPerYear);
+    v.f("keepToSelfFadePerWeek", s.keepToSelfFadePerWeek);
+    v.f("keepToSelfCastChance", s.keepToSelfCastChance);
   });
   v.obj("romance", [&] {
     auto& r = c.romance;
@@ -308,6 +310,9 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("weightRemembersYou", r.weightRemembersYou);
     v.f("birthWindowYears", r.birthWindowYears);
     v.f("heirKinDepth", r.heirKinDepth);
+    v.f("sameNameEnabled", r.sameNameEnabled);
+    v.f("sameNameMinImpression", r.sameNameMinImpression);
+    v.f("sameNameMinStrength", r.sameNameMinStrength);
     v.template arr<CausalRuleDef>("causalRules", r.causalRules, [&](CausalRuleDef& d) {
       v.f("id", d.id);
       v.f("achievement", d.achievement);
@@ -327,6 +332,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
       v.f("minAgeYears", d.minAgeYears);
       v.f("oncePerRun", d.oncePerRun);
       v.f("chance", d.chance);
+      v.f("gapFrom", d.gapFrom);
     });
   });
   v.obj("culture", [&] {
