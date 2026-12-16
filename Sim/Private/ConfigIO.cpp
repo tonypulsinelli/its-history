@@ -357,7 +357,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("violenceThreshold", h.violenceThreshold);
     v.f("violencePerEnemyPerYear", h.violencePerEnemyPerYear);
     v.f("killingOpinionHit", h.killingOpinionHit);
-    v.f("playerRiskDeathChance", h.playerRiskDeathChance);
+    v.f("plainRiskDanger", h.plainRiskDanger);
+    v.f("riskCooldownDays", h.riskCooldownDays);
     v.f("deathChanceAtFullDanger", h.deathChanceAtFullDanger);
     v.f("riskDangerExponent", h.riskDangerExponent);
     v.f("lifestyleBest", h.lifestyleBest);

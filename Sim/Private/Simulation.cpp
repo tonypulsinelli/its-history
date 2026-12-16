@@ -469,12 +469,20 @@ static double riskChanceFor(const World& w, double danger) {
   return w.cfg.health.deathChanceAtFullDanger * det::powi(d, std::max(1, w.cfg.health.riskDangerExponent));
 }
 
+static int riskCooldownLeft(const World& w) {
+  if (w.playerRiskDay == kNone) return 0;
+  const int left = w.playerRiskDay + std::max(1, w.cfg.health.riskCooldownDays) - w.today;
+  return left > 0 ? left : 0;
+}
+
+int PlayerApi::riskCooldownDaysLeft() const { return riskCooldownLeft(sim_.world()); }
+
 double PlayerApi::riskDeathChance(double danger) const { return riskChanceFor(sim_.world(), danger); }
 
 bool PlayerApi::takeRisk(const std::string& what, double danger) {
   if (!alive()) return false;
   World& w = world();
-  if (w.playerRiskDay == w.today) return false; // once a day
+  if (riskCooldownLeft(w) > 0) return false; // one risk a season
   w.playerRiskDay = w.today;
   if (!w.rng.chance(riskChanceFor(w, danger))) return false;
   sys::kill(w, self().id, what, DeathKind::Accident);
@@ -534,14 +542,7 @@ std::vector<UnbornChild> PlayerApi::unbornChildren() const {
 }
 
 bool PlayerApi::takeRisk(const std::string& what) {
-  if (!alive()) return false;
-  World& w = world();
-  if (w.playerRiskDay == w.today) return false; // once a day
-  w.playerRiskDay = w.today;
-  if (!w.rng.chance(w.cfg.health.playerRiskDeathChance)) return false;
-  sys::kill(w, self().id, what, DeathKind::Accident);
-  w.refreshLiving();
-  return true;
+  return takeRisk(what, world().cfg.health.plainRiskDanger);
 }
 
 std::vector<NotebookEntry> PlayerApi::notebook() const {

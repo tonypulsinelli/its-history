@@ -107,7 +107,11 @@ struct HealthConfig {
   double violenceThreshold = -0.75;   // mutual hatred at or below this can turn deadly
   double violencePerEnemyPerYear = 0.004; // scaled up by town fear
   double killingOpinionHit = 0.5;     // what hearing of a killing does to your view of the killer
-  double playerRiskDeathChance = 0.2; // PlayerApi::takeRisk(what): chance the risk kills you
+  // Risks (Tony, 2026-12-16: lower odds and a cooldown). The plain takeRisk(what)
+  // is a dare at plainRiskDanger (0.6: about 5%). After any risk, the next is
+  // refused for riskCooldownDays (91 = one season, one played day).
+  double plainRiskDanger = 0.6;
+  int riskCooldownDays = 91;
   // takeRisk(what, danger): death chance = deathChanceAtFullDanger x danger^riskDangerExponent,
   // so a low-danger dare is rarely fatal (0.2 -> 0.2%, 0.5 -> 3%, 1.0 -> 25%).
   double deathChanceAtFullDanger = 0.25;
