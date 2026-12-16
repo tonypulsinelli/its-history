@@ -222,6 +222,7 @@ FIhDayPlanVM UIhGameplayBridge::BuildDayPlan() const
 	using namespace IhGameplayBridgeImpl;
 	std::vector<ih::ui::DayActivityInput> QueueIn, ActsIn;
 	std::vector<ih::ui::DayHabitInput> HabitsIn;
+	std::vector<ih::ui::DayDareInput> DaresIn;
 	if (Gameplay)
 	{
 		for (const FIHActivityView& A : Gameplay->GetQueue())
@@ -242,8 +243,20 @@ FIhDayPlanVM UIhGameplayBridge::BuildDayPlan() const
 			In.healthPerSeason = H.HealthPerSeason;
 			HabitsIn.push_back(In);
 		}
+		for (const FIHDareView& D : Gameplay->GetDares())
+		{
+			ih::ui::DayDareInput In;
+			In.id = S(D.Id.ToString());
+			In.label = S(D.Label);
+			In.tier = static_cast<ih::ui::GplDareTier>(static_cast<uint8>(D.Tier));
+			In.place = D.Place.IsNone() ? std::string() : S(D.Place.ToString());
+			In.available = D.bAvailable;
+			In.reason = S(D.Reason);
+			In.cooldownSeasonsLeft = D.CooldownSeasonsLeft;
+			DaresIn.push_back(In);
+		}
 	}
-	const ih::ui::DayPlanVM P = ih::ui::buildDayPlan(QueueIn, ActsIn, Gameplay && Gameplay->IsAutopilot(), HabitsIn);
+	const ih::ui::DayPlanVM P = ih::ui::buildDayPlan(QueueIn, ActsIn, Gameplay && Gameplay->IsAutopilot(), HabitsIn, DaresIn);
 	FIhDayPlanVM V;
 	V.bAvailable = Gameplay != nullptr;
 	V.Title = IhUI::ToText(P.title);
@@ -258,6 +271,9 @@ FIhDayPlanVM UIhGameplayBridge::BuildDayPlan() const
 	for (const ih::ui::DayRowVM& R : P.queue) { V.Queue.Add(DayRow(R)); }
 	for (const ih::ui::DayRowVM& R : P.activities) { V.Activities.Add(DayRow(R)); }
 	for (const ih::ui::DayRowVM& R : P.habits) { V.Habits.Add(DayRow(R)); }
+	V.DaresHeading = IhUI::ToText(P.daresHeading);
+	V.DaresHint = IhUI::ToText(P.daresHint);
+	for (const ih::ui::DayRowVM& R : P.dares) { V.Dares.Add(DayRow(R)); }
 	return V;
 }
 

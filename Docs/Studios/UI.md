@@ -714,7 +714,7 @@ The Gameplay studio's asks (Docs/Studios/gameplay.md) are bound to `UIHGameplayS
 | Dawn card (`OnSeasonEnded`) | card: report card or job outcome, how work went, health, "Start the day" |
 | Chapter card | when the HUD sees this life's stage change: `GetChapterTitle` / `GetChapterSubtitle` |
 | Milestones (`OnMoment`) | card with Narrative's scene text; `deathbed` is left to the death screen |
-| Dare confirm | `UIhUISubsystem::OpenDareConfirm(DareId)`: tier, the sim's chance ("About 1 in 40"), cooldown; `TryDare` only on "Do it", the sim rolls |
+| Dare confirm | `UIhUISubsystem::OpenDareConfirm(DareId)`: tier, the sim's chance ("About 1 in 40"), cooldown; `TryDare` only on "Do it", the sim rolls. "Not today" is always the recommended choice and takes keyboard focus first (a card focuses its enabled recommended choice, else the first enabled one, else Continue), so a stray Enter never takes a risk |
 | Mood, needs | needs panel bars and the mood word in its header (`GetMood`) |
 | Current activity | line above the needs: "Eating · about an hour left" (+ "Autopilot") |
 | Skip ahead / Live out the years | pill buttons under the needs, shown only while `GetPacing` offers them |
@@ -738,6 +738,7 @@ The wheel's **Take a risk** verb (`EIHVerb::TakeRisk`) opens the same dare confi
 | Add to your day: everything this life stage may do, with how long and where | `GetActivities`, `QueueActivity(id)` |
 | Autopilot switch with a one-line explanation | `IsAutopilot`, `SetAutopilot` |
 | Habits: on or off, "Healthier over the years" or "Hard on your health over the years", greyed with "Not old enough yet." | `GetHabits`, `SetHabit` |
+| Dares (UI-23): one row per Gameplay dare, labelled "A dare", "A reckless dare" or "A real risk" (plus the place when known), greyed with Gameplay's reason or the cooldown ("Not again for 2 seasons."). A row never takes the dare: it opens the dare card (`OpenDareConfirm`, odds shown, "Not today" focused) and closes Your day | `GetDares`, then `TryDare` only from the card's "Do it" |
 
 The subsystem calls are `GetDayPlan`, `PlanActivity`, `CancelPlanned`, `SetAutopilot` and `SetHabit`, all refused outside a living life. Habits are lifestyle and never a way to choose a death. Smoking and drinking shorten a life only a little (Tony), and no text says otherwise. Console: `ih.ui.open day`.
 

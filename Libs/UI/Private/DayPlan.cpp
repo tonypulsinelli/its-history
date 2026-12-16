@@ -46,9 +46,24 @@ std::string placeWords(const std::string& place) {
   return "";
 }
 
+std::string dareTierWords(GplDareTier tier) {
+  switch (tier) {
+    case GplDareTier::Deadly: return "A real risk";
+    case GplDareTier::Reckless: return "A reckless dare";
+    case GplDareTier::Thrill: break;
+  }
+  return "A dare";
+}
+
 DayPlanVM buildDayPlan(const std::vector<DayActivityInput>& queue,
                        const std::vector<DayActivityInput>& activities, bool autopilot,
                        const std::vector<DayHabitInput>& habits) {
+  return buildDayPlan(queue, activities, autopilot, habits, {});
+}
+
+DayPlanVM buildDayPlan(const std::vector<DayActivityInput>& queue,
+                       const std::vector<DayActivityInput>& activities, bool autopilot,
+                       const std::vector<DayHabitInput>& habits, const std::vector<DayDareInput>& dares) {
   DayPlanVM p;
   p.title = "Your day";
   p.queueHeading = "Next up";
@@ -90,13 +105,30 @@ DayPlanVM buildDayPlan(const std::vector<DayActivityInput>& queue,
     if (!h.allowed) r.reason = "Not old enough yet.";
     p.habits.push_back(r);
   }
+  p.daresHeading = "Dares";
+  p.daresHint = "A dare opens a card first. Risky ones show the odds, and the town decides, not you.";
+  for (const DayDareInput& d : dares) {
+    DayRowVM r;
+    r.id = d.id;
+    r.label = safeText(d.label);
+    std::string hint = dareTierWords(d.tier);
+    const std::string where = placeWords(d.place);
+    if (!where.empty()) hint += ", " + where;
+    r.hint = hint;
+    r.enabled = d.available && d.cooldownSeasonsLeft <= 0;
+    if (!d.available) r.reason = safeText(d.reason.empty() ? std::string("Not now.") : d.reason);
+    else if (d.cooldownSeasonsLeft > 0)
+      r.reason = d.cooldownSeasonsLeft == 1 ? std::string("Not again until next season.")
+                                            : "Not again for " + std::to_string(d.cooldownSeasonsLeft) + " seasons.";
+    p.dares.push_back(r);
+  }
   return p;
 }
 
 std::vector<std::string> dayPlanStrings(const DayPlanVM& p) {
   std::vector<std::string> out = {p.title, p.queueHeading, p.queueEmpty, p.addHeading, p.autopilotLabel,
-                                  p.autopilotHint, p.habitsHeading, p.habitsHint};
-  for (const std::vector<DayRowVM>* rows : {&p.queue, &p.activities, &p.habits}) {
+                                  p.autopilotHint, p.habitsHeading, p.habitsHint, p.daresHeading, p.daresHint};
+  for (const std::vector<DayRowVM>* rows : {&p.queue, &p.activities, &p.habits, &p.dares}) {
     for (const DayRowVM& r : *rows) {
       out.push_back(r.label);
       out.push_back(r.hint);
