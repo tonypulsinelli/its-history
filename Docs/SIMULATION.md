@@ -62,6 +62,7 @@ then depends on how it is lived:
 | `NarrativeText.cpp` | Renders records, headstones, the newspaper, stories and gossip from narrative's text banks (`Data/Narrative/legacy_templates.json`, `gossip.json`), with plain fallback text when none are loaded. |
 | `NarrativeEvents.cpp` | The life-event director: compiles `life_events.json` conditions, casts, effects and choices, and fires moments weekly and at death. |
 | `Likeness.cpp` | Family resemblance at birth and past-life recognition, from the game layer's `World::likeness` hook. |
+| `Save.cpp`, `SaveIO.h` | Save files: one `io()` per type writes and reads the whole world, exact to the bit. |
 | `Json.h` | The small JSON reader shared by config and narrative loading. |
 | `Simulation.cpp` | The public facade and `PlayerApi`, the player's verbs. |
 
@@ -311,14 +312,37 @@ editor builds. The original plan:
 3. The time-skip runs `Simulation::resolveAfterlife()` on a worker thread behind
    the death and rebirth sequence.
 
-Saving is not built yet: everything a save needs is in `ih::World` (plus the
-RNG state), so a serializer is a contained follow-up.
+Saving: `std::string Simulation::save() const` and
+`bool Simulation::load(bytes, error)`. Write the bytes wherever the platform
+keeps saves (SaveGame slot, file). See "Save files" below.
+
+## Save files
+
+A save is the whole world as binary: every person, household, building,
+record, fact and soul, every opinion and contact list in its exact order, the
+config, and both random streams (`rng`, `textRng`). Doubles are stored as their
+exact bits, so a loaded game continues bit for bit: the tests save mid-run,
+load into a different `Simulation`, run 40 more years on both, and compare the
+two saves byte for byte.
+
+- **Not in the file:** the player agent, the hooks (`onFact`, `onLifeEvent`,
+  `onAchievement`, `likeness`) and the narrative banks. They belong to the
+  running game; `load()` keeps the ones already set. Load the same narrative
+  files and plug in the same likeness hook, or the future will differ. A
+  `PlayerAgent` with its own memory must save that itself.
+- **Config:** comes from the save, so a game keeps the tuning it started with.
+- **Safety:** the reader is bounds-checked, refuses counts the file can't hold,
+  range-checks every entity reference and enum, and checks ids. A bad file
+  returns false with a reason and leaves the current game untouched.
+- **Versions:** the header holds a format version (`save::kVersion` in
+  `Sim/Private/Save.cpp`). Adding a field to the model means adding it to
+  `Save.cpp`'s `io()` for that type and bumping the version; older versions are
+  refused until a migration branch is written for them.
 
 ## Known limits (next steps)
 
 - Pair bonds are opposite-sex only, because bonding currently doubles as the
   reproduction model. Same-sex couples and adoption need a decoupled family model.
-- No save/load serializer yet.
 - No wills, inheritance targeting, Your Own Heir or Haunting loops.
 - Town culture effects are first-pass numbers; the design crew should tune them
   with the runner.

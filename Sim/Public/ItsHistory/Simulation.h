@@ -193,6 +193,15 @@ public:
   // condition or cast it doesn't understand). Empty when all are live.
   std::vector<std::pair<std::string, std::string>> lifeEventGaps() const;
   int lifeEventCount() const;
+  // Save files (SIM-03). save() returns the whole town, every life and the
+  // random streams as bytes; load() replaces the current world with them, so
+  // the game continues exactly as if it had never stopped. The agent, the
+  // hooks (onFact, onLifeEvent, onAchievement, likeness) and the narrative
+  // banks belong to the running game and are kept, not saved: load the same
+  // narrative files and plug in the same likeness hook. The config comes from
+  // the save. On failure load() returns false, sets `error` and changes nothing.
+  std::string save() const;
+  bool load(const std::string& bytes, std::string& error);
   // In the afterlife: run the time-skip until the soul is reborn or the run ends.
   // Returns true if reborn.
   bool resolveAfterlife();
