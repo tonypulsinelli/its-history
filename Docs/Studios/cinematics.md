@@ -281,3 +281,34 @@ first_school_day / first_job (the school's or workplace's door), the gameplay
 camera as `startPose`, optional `returnPose`, `secondsAvailable`, `reduceMotion`.
 Drive the scene's clock with real (undilated) time: `worldTimeScale` slows the
 world, not the scene, and a pausing milestone (`BeginMoment(Id, bPause)`) may stop the world entirely.
+
+## The scenes in Unreal (CIN-02..04)
+
+`UIHCinematicsSubsystem` plays all three on the same cine camera as the time-skip,
+and publishes `OnSceneFrame(FIHSceneFrame)`, `OnSceneCue(Name, Arg)`,
+`OnSceneStarted(Kind)` and `OnSceneEnded(Kind)`; `GetSceneKind()`, `GetSceneFrame()`.
+
+- **Death** starts with `Dying`: kind and age from `GetLastLife()`, the body from the
+  player's `AIHCharacter`, people within `kinRadiusCm` (kin = parents, children,
+  partner), the home door, night from the date, length = `DyingSeconds`. It holds its
+  last still frame; the time-skip's lift rises from it, and its drained colour comes
+  back over the first 1.5 s of the lift.
+- **Birth** starts when the time-skip's descent has landed and the sim is in `Reborn`:
+  the new family (mother, father, siblings) where the director has placed them (or
+  in an arc at the door), `bRemembersPastSelf` for the Echo highlight, past-life home
+  and your-blood accents. It gets only what is left of `RebornSeconds` (3 s: no face
+  shots) until Slice adds `SetRebornHold(float)` (`IHCIN_SLICE_REBORN_HOLD`); with the
+  hold it plays in full (9.3 s with three faces). Face and Echo cues carry sim ids.
+- **Milestones** start from Gameplay's `UIHGameplaySubsystem::OnMoment(Id, Label)` when
+  `milestones.json` has a recipe (loop_day and dare don't), only while `Living` and
+  nothing else plays. The other person is the partner, else a parent nearby; the place
+  is the person's workplace or school. `PlayMilestone(Id)` plays one on demand.
+- Slow motion slows only the townsfolk (`CustomTimeDilation` on `AIHCharacter`), never
+  the world, so the sim clock, the phase timers and replays are untouched.
+- Saturation, vignette, exposure and the eyes-opening blur go on the cine camera's
+  post-process; `Letterbox`, `Echo`, `bShowText`, `FacePerson` and `EchoHighlight`
+  are for UI, World and VFX to draw.
+
+Asks: Slice `SetRebornHold(float)`; UI letterbox bars and the milestone line from
+`FIHSceneFrame`; Gameplay a richer moment (who the other person is) so two-shots
+pick the right person; Audio the `death.*`, `birth.*` and `milestone.*` cues.

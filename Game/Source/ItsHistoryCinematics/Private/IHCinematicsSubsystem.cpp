@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/Pawn.h"
+#include "GameFramework/WorldSettings.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/FileHelper.h"
@@ -18,22 +19,14 @@
 #include "IHSimSubsystem.h"
 #include "ItsHistorySim.h"
 
-THIRD_PARTY_INCLUDES_START
-#include <algorithm>
-#include "ItsHistoryCinematics/TimeSkip.h"
-THIRD_PARTY_INCLUDES_END
+#include "IHCinematicsState.h"
+#include "IHGameplaySubsystem.h"
 
-struct FIHCinematicsState
-{
-	ihcine::SkipTuning Tuning = ihcine::defaultSkipTuning();
-	ihcine::SkipInput Input;
-	ihcine::SkipPlan Plan;
-};
+using IHCine::ToV;
+using IHCine::ToF;
 
 namespace
 {
-	ihcine::Vec3 ToV(const FVector& V) { return ihcine::Vec3{V.X, V.Y, V.Z}; }
-	FVector ToF(const ihcine::Vec3& V) { return FVector(V.x, V.y, V.z); }
 
 	EIHSkipBeat ToBeat(ihcine::Beat B)
 	{
@@ -76,8 +69,13 @@ void UIHCinematicsSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	delete State;
 	State = new FIHCinematicsState();
 	LoadTuning();
+	LoadSceneTuning();
 	UGameInstance* GI = InWorld.GetGameInstance();
 	Sim = GI ? GI->GetSubsystem<UIHSimSubsystem>() : nullptr;
+	if (UIHGameplaySubsystem* Gameplay = GI ? GI->GetSubsystem<UIHGameplaySubsystem>() : nullptr)
+	{
+		Gameplay->OnMoment.AddDynamic(this, &UIHCinematicsSubsystem::HandleMoment);
+	}
 	if (Sim)
 	{
 		Sim->OnPhaseChanged.AddDynamic(this, &UIHCinematicsSubsystem::HandlePhaseChanged);
@@ -105,6 +103,11 @@ void UIHCinematicsSubsystem::Deinitialize()
 		Sim->OnPhaseChanged.RemoveDynamic(this, &UIHCinematicsSubsystem::HandlePhaseChanged);
 		Sim->OnTimeSkipResolved.RemoveDynamic(this, &UIHCinematicsSubsystem::HandleTimeSkipResolved);
 	}
+	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
+	{
+		if (UIHGameplaySubsystem* Gameplay = GI->GetSubsystem<UIHGameplaySubsystem>()) Gameplay->OnMoment.RemoveDynamic(this, &UIHCinematicsSubsystem::HandleMoment);
+	}
+	ApplyTimeScale(1.f);
 	if (PreviewCommand)
 	{
 		IConsoleManager::Get().UnregisterConsoleObject(PreviewCommand);
@@ -153,12 +156,20 @@ void UIHCinematicsSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldP
 	{
 		// A preview still playing hands the view back before the real death plays.
 		if (bPreview) EndSkip(true);
+		if (SceneKind != EIHSceneKind::None) EndScene(false);
 		CaptureDeath();
+		BeginDeathScene();
 	}
 	else if (NewPhase == EIHPhase::TimeSkip)
 	{
 		// A real death ends any preview that was playing.
 		if (bPreview) EndSkip(false);
+		// The death's look (drained colour, bars) fades out over the lift instead of popping.
+		CarrySaturation = SceneKind == EIHSceneKind::Death ? SceneFrame.Saturation : 1.f;
+		CarryLetterbox = SceneKind == EIHSceneKind::Death ? SceneFrame.Letterbox : 0.f;
+		CarryTime = 0.0;
+		if (SceneKind != EIHSceneKind::None) EndScene(false);
+		ApplyTimeScale(1.f);
 		BeginSkip();
 	}
 #if !IHCIN_SLICE_SKIP_HOLD
@@ -176,6 +187,12 @@ void UIHCinematicsSubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldP
 		const bool bLanding = NewPhase == EIHPhase::Living && bPlanned && Frame.Beat == EIHSkipBeat::Descend;
 		if (!bLanding) EndSkip(true);
 	}
+	if ((NewPhase == EIHPhase::Living || NewPhase == EIHPhase::Boot) && SceneKind == EIHSceneKind::Birth)
+	{
+		// Control is back with the player: finish the first look by blending to the follow camera.
+		EndScene(true);
+	}
+	if (NewPhase == EIHPhase::Boot && SceneKind != EIHSceneKind::None) EndScene(true);
 }
 
 void UIHCinematicsSubsystem::CaptureDeath()
@@ -234,15 +251,10 @@ void UIHCinematicsSubsystem::BeginSkip()
 		In.deathPlace = In.townCentre;
 	}
 
-	if (!Camera)
-	{
-		FActorSpawnParameters Params;
-		Params.ObjectFlags |= RF_Transient;
-		Camera = World->SpawnActor<ACineCameraActor>(ACineCameraActor::StaticClass(), FTransform::Identity, Params);
-	}
+	EnsureCamera();
 	if (PC && Camera)
 	{
-		PreviousViewTarget = PC->GetViewTarget();
+		if (PC->GetViewTarget() != Camera) PreviousViewTarget = PC->GetViewTarget();
 		const ihcine::CameraPose P = ihcine::liftPose(In, State->Tuning, 0.0);
 		ApplyCamera(ToF(P.position), ToF(P.target), float(P.fovDeg), float(P.fstop), float(P.focusCm));
 		PC->SetViewTargetWithBlend(Camera, 0.f);
@@ -365,8 +377,19 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 	if (!State) return;
+	// Scenes run on real time, whatever the world's dilation (debug slomo included).
+	const AWorldSettings* WS = GetWorld() ? GetWorld()->GetWorldSettings() : nullptr;
+	const float Dilation = WS ? FMath::Max(0.01f, WS->GetEffectiveTimeDilation()) : 1.f;
+	const double RealDelta = double(DeltaTime) / double(Dilation);
 	if (Sim && Sim->GetPhase() == EIHPhase::Dying) OnDyingFrame.Broadcast(Sim->GetPhaseAlpha());
+	if (SceneKind != EIHSceneKind::None) TickScene(RealDelta);
 	if (!bActive) return;
+	CarryTime += RealDelta;
+	{
+		// The death's drained colour returns over the first 1.5 s of the lift.
+		const float A = FMath::SmoothStep(0.f, 1.f, float(CarryTime / 1.5));
+		ApplyPost(FMath::Lerp(CarrySaturation, 1.f, A), 0.f, 0.f, 0.f);
+	}
 
 	if (!bPlanned)
 	{
@@ -406,10 +429,19 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 
 	if (PlanTime >= Plan.duration)
 	{
-		// Hold the last frame until the sim hands control back; a preview, or a
-		// sim that already left the time-skip, ends now. The run's end stays dark.
-		const bool bSimMovedOn = Sim && Sim->GetPhase() != EIHPhase::TimeSkip && Sim->GetPhase() != EIHPhase::Ended;
-		if (bPreview || bSimMovedOn) EndSkip(true);
+		// Hold the last frame until the sim hands control back. In Reborn the
+		// first look at the new family takes over from where the descent landed;
+		// a preview, or a sim already back in Living, ends now. The run's end stays dark.
+		const EIHPhase Phase = Sim ? Sim->GetPhase() : EIHPhase::Living;
+		if (!bPreview && Phase == EIHPhase::Reborn)
+		{
+			EndSkip(false);
+			BeginBirthScene();
+		}
+		else if (bPreview || (Phase != EIHPhase::TimeSkip && Phase != EIHPhase::Ended))
+		{
+			EndSkip(true);
+		}
 	}
 }
 

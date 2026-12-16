@@ -16,6 +16,9 @@ using UnrealBuildTool;
 //   IHCIN_SLICE_OWNS_SKIP   UIHSimSubsystem::SetCinematicOwnsSkip(bool):
 //                           the town director stops its own wear lerp, and
 //                           this module drives each building on its window.
+//   IHCIN_SLICE_REBORN_HOLD UIHSimSubsystem::SetRebornHold(float Seconds): the
+//                           Reborn phase lasts long enough for the first look.
+// Milestone scenes start from ItsHistoryGameplay's UIHGameplaySubsystem::OnMoment.
 public class ItsHistoryCinematics : ModuleRules
 {
 	public ItsHistoryCinematics(ReadOnlyTargetRules Target) : base(Target)
@@ -37,12 +40,13 @@ public class ItsHistoryCinematics : ModuleRules
 		WriteMissingLibWrappers(LibDir);
 
 		PublicDependencyModuleNames.AddRange(new string[] {
-			"Core", "CoreUObject", "Engine", "CinematicCamera", "ItsHistorySim"
+			"Core", "CoreUObject", "Engine", "CinematicCamera", "ItsHistorySim", "ItsHistoryGameplay"
 		});
 
 		string SimSub = ReadOrEmpty(Path.Combine(RepoRoot, "Game", "Source", "ItsHistorySim", "Public", "IHSimSubsystem.h"));
 		PrivateDefinitions.Add("IHCIN_SLICE_SKIP_HOLD=" + (SimSub.Contains("void SetTimeSkipHold(float") ? 1 : 0));
 		PrivateDefinitions.Add("IHCIN_SLICE_OWNS_SKIP=" + (SimSub.Contains("void SetCinematicOwnsSkip(bool") ? 1 : 0));
+		PrivateDefinitions.Add("IHCIN_SLICE_REBORN_HOLD=" + (SimSub.Contains("void SetRebornHold(float") ? 1 : 0));
 	}
 
 	static string ReadOrEmpty(string File)
