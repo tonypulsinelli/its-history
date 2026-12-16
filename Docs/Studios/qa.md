@@ -48,3 +48,12 @@ What held up well: 0 crashes, 0 soft-locks, 0 world-invariant violations in
 and Clang produce identical hashes for all 11 player policies, no loop ever
 rewarded a suicide, no gap under 2 years without a loop, and every second-or-later
 life found echoes of past lives by age 12.
+
+## Follow-ups
+
+- **16 Dec, QA-01..04:** fixed in #37 and verified. All probes pass under ASan.
+- **16 Dec, QA-07:** Tony chose to lower the odds and add a cooldown, which landed in #43: a plain risk now kills about 5% of the time (0.25 × 0.6³), and the next one waits 91 days. Re-measured over 24 seeds × 10 lives:
+  - The `risk` player now dies at a median age of 18.1 instead of within a week of turning 16. Death on demand is gone.
+  - Own Father now closes on 12% of ownfather-policy male lives that have a child (was 38%), and in 7 of 24 runs (was 19 of 24). The mixed player never earns it (was 6 of 24).
+  - A player who takes the full-danger risk on the birth day gets 25% per attempt.
+  - The `risk_cooldown` probe now asserts the cooldown.

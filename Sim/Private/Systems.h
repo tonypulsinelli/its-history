@@ -67,9 +67,15 @@ int rollGapYears(World& w, PersonId dead);
 void grant(World& w, SoulId s, const std::string& achievement);
 void yearlyCulture(World& w);
 void yearlyAchievements(World& w);
+void updateWealthRank(World& w);
 // Likeness (World::likeness): a newborn said to have an ancestor's face, and
 // people who remember a past self seeing it in the player's current one.
 void remarkOnLikeness(World& w, PersonId newborn);
+// Gameplay levers (SIM-10..12).
+double lifestyleFactor(const World& w, double healthScore);
+int careerLevelOf(const World& w, const Person& p); // 0 without a job
+double performanceOf(const World& w, const Person& p);
+void yearlyCareers(World& w);
 void yearlyRecognition(World& w);
 void checkExtinction(World& w);
 void onIncarnated(World& w, PersonId child);

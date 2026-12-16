@@ -3,6 +3,7 @@
 #pragma once
 
 #include "ItsHistoryGameplay/Actions.h"
+#include "ItsHistoryGameplay/Beats.h"
 #include "ItsHistoryGameplay/Career.h"
 #include "ItsHistoryGameplay/Config.h"
 #include "ItsHistoryGameplay/Health.h"

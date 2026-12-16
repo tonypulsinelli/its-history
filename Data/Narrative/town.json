@@ -97,6 +97,60 @@
       "simName": "New Road",
       "district": "outskirts",
       "description": "Wherever the town builds next. The sim names every new house here. It has been 'new' for as long as anyone can remember and the joke never gets old to the people who make it."
+    },
+    {
+      "id": "county_road",
+      "name": "Hollow Creek Road",
+      "simName": null,
+      "district": "outskirts",
+      "description": "The way out of town, past the Co-op silos and forty miles of nothing. Everyone who leaves takes it. Most of them come back down it.",
+      "simNote": "Footpath or back road: no houses, so the sim never needs its name. Town's plan uses this id."
+    },
+    {
+      "id": "quarry_track",
+      "name": "Quarry Track",
+      "simName": null,
+      "district": "outskirts",
+      "description": "Gravel and potholes up to Quarry Lake. Officially closed since before anyone can remember, which is why every teenager in town knows it by heart.",
+      "simNote": "Footpath or back road: no houses, so the sim never needs its name. Town's plan uses this id."
+    },
+    {
+      "id": "drive_in_lane",
+      "name": "Rivoli Lane",
+      "simName": null,
+      "district": "outskirts",
+      "description": "A dirt lane to the Rivoli Drive-In. On summer Fridays the line of headlights backs up to the county road; on Saturday mornings it's popcorn boxes and one lost shoe.",
+      "simNote": "Footpath or back road: no houses, so the sim never needs its name. Town's plan uses this id."
+    },
+    {
+      "id": "falls_trail",
+      "name": "Marrow's Walk",
+      "simName": null,
+      "district": "the_flats",
+      "description": "The riverside path from the top of the Falls upriver, named for the man who went over them in a barrel. People walk it to think, to propose, and to scatter things they shouldn't.",
+      "simNote": "Footpath or back road: no houses, so the sim never needs its name. Town's plan uses this id."
+    },
+    {
+      "id": "cemetery_steps",
+      "name": "Hundred Steps",
+      "simName": null,
+      "district": "bluff",
+      "description": "Stone steps straight down the bluff from the cemetery gates to the bridge. Nobody agrees on the count, and nobody has ever got the same number twice. Mourners take them home.",
+      "simNote": "Footpath or back road: no houses, so the sim never needs its name. Town's plan uses this id."
+    }
+  ],
+  "parks": [
+    {
+      "id": "founders_green",
+      "name": "Founders' Green",
+      "district": "downtown",
+      "description": "Open grass south of Wren Street: a bandstand, the founders' stone, a Little League diamond with a backstop older than the coach. The Founders' Day picnic happens here, rain or shine, mostly rain."
+    },
+    {
+      "id": "falls_overlook",
+      "name": "Falls Overlook",
+      "district": "the_flats",
+      "description": "A railing, a coin viewer that eats quarters and shows you fog, and initials carved over initials. Every photo of the town is taken from here."
     }
   ],
   "districts": [

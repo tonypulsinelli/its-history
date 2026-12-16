@@ -74,10 +74,12 @@ The game (or the headless runner) implements `PlayerAgent`:
   `flirt`, `sabotage`, `tellFact`) cost one of `player.actionsPerWeek`; life
   verbs (`writeDiary`, `writeDeadLetter`, `readRecord`, `hearStory`,
   `hearStoryFrom`, `visitHeadstone`, `actOnPastLife`, `die`).
-- `takeRisk(what)`: do something dangerous today (once a day). The sim rolls
-  `health.playerRiskDeathChance`; if it goes wrong it is an accident, which a
-  causal loop accepts. This is how a player courts a same-day death without
-  scripting the outcome.
+- `takeRisk(what)`: do something dangerous, a dare at `health.plainRiskDanger`
+  (0.6: about 5%). The sim rolls it; if it goes wrong it is an accident, which a
+  causal loop accepts. After any risk the next is refused for
+  `health.riskCooldownDays` (91, one season; Tony, 2026-12-16: lower odds and a
+  cooldown, so death on demand isn't available). A same-day loop now has to be
+  courted with luck and timing, not repetition.
 - `die(cause, bySuicide)`: for a death the game has already decided. A death
   the player chose must be reported as suicide, and suicide never satisfies a
   causal loop. It can never be a death in childbirth, which only the sim decides.
@@ -201,7 +203,8 @@ roughly 150 and 260 people for centuries.
 
 Extinction, Your Own Father, Your Own Mother, Your Own Grandchild, Dead Letter,
 Here Lies Me, Wrong About Me, Old Soul, Home Again, Unmarked, Dynasty, Legend,
-Ghost Town, Ordinary Life. Not yet: Your Own Heir and Haunting (need wills and
+Ghost Town, Ordinary Life, plus every achievement narrative grants through
+`achievements.json` rules (below). Not yet: Your Own Heir and Haunting (need wills and
 enemy-household birth weighting).
 
 ## Tuning
@@ -210,6 +213,19 @@ Every number is in `Sim/Public/ItsHistory/Config.h` and in
 `Config/defaults.json`. Pass an override file with `--config`; it may contain
 only the keys you change, unknown keys are errors, and `//` comments are
 allowed. An engine passes the same JSON to `applyConfigJson`.
+
+### House addresses from the town plan
+
+`applyTownLots(lotsJson, cfg, error)` reads Town's `Data/Town/lots.json` into
+`town.houseAddresses` (founding houses, in file order) and
+`town.newHouseAddresses` (houses the town builds as it grows), and sets
+`town.houses` and `town.maxHouses` to match. It refuses a file whose sim lots
+name a workplace or civic building the sim doesn't have, a house without a
+`simPhase` of `founding` or `growth`, a repeated address, or fewer founding
+houses than founding households. Call it before the town is generated; the
+runner's `--town-lots Data/Town/lots.json` does. Without it (or past the end
+of the list) the built-in names are used, and they are the same addresses, so
+`State hash` is the same either way. A test keeps the real file loadable.
 
 ## Narrative content (Data/Narrative)
 
@@ -258,6 +274,59 @@ Effects applied: `affinity`, `familiarity`, `romance` (a number, or
 `{value, with, dir}`), `uncanny`, `education`, `wealth`, `culture.*`,
 `buildingCondition` (home only), `fact`, and `record` (Diary or Letter).
 `learn`, `unlock` and `achievementProgress` wait on sim features.
+
+**Achievement grant rules** (`achievements.json`, schema
+`its-history/narrative/achievements@...`) are data: each achievement's `grant`
+list holds `{hook, when[]}` entries, and `when` uses the condition grammar
+above. When the sim reaches a hook it runs every live rule for that hook in file
+order and grants each achievement once per soul, only to the player's soul.
+`self` is always the current incarnation (the dying one at `death`); the yearly
+hook skips the gap between lives. `--narrative-report` lists rules the sim can't
+run yet, and `Simulation::achievementRuleGaps()` gives the same list.
+
+| Hook | When | `other` | Extra values |
+|---|---|---|---|
+| `yearly` | each new year, after the built-in achievements | none | |
+| `death` | the player's death, before the afterlife | none | |
+| `birth` | a child of the player's self is born | the newborn | |
+| `incarnation` | the soul enters its new body | the previous self | `birth.parentMemoryOfPastSelf` |
+| `readRecord` | `PlayerApi::readRecord` succeeds | the record's subject | `record.*` |
+| `visitHeadstone` | `PlayerApi::visitHeadstone` | the stone's subject | `record.*` |
+| `hearStory` | `PlayerApi::tellStory` | the teller | `story.*` |
+| `actOnPastLife` | `PlayerApi::actOnPastLife` (a slip) | the first witness | `act.witnesses` |
+
+Values the rules can read, beyond the life-event grammar (a rule that uses
+`record.`, `story.` or `act.` at a hook that doesn't carry them is reported as
+not live):
+- `soul.life.X` (this life) and `soul.ledger.X` (all lives) for every
+  `LedgerTotals` counter: `bondsPrevented bondsBroken sabotages insults
+  childrenTotal diariesWritten slips pastHeadstonesVisited pastRecordsRead
+  pastStoriesHeard factsTold factsInked peakWealthRank feuds friendships
+  choicesUnlocked`. `peakWealthRank` is 1 for the richest household; a life
+  never ranked has no rank, so a comparison on it doesn't hold. `factsInked`
+  counts past-life facts this life learned for real. `feuds`/`friendships`
+  count the player's self's pairs, each pair once a life.
+  `choicesUnlocked` counts lives whose omens all came to pass.
+- `soul.life.omensMet`, `soul.livingPastFacts` (also `soul.pastFactsAboutLiving`:
+  past-life facts about someone still alive), `soul.rebirthChoiceUnlocked`,
+  `soul.lastBirthChosen`, `soul.homes.lost` (past selves' homes now an empty lot),
+  `soul.loopStreak` (lives in a row entered through a parent loop such as
+  own_father or own_mother), `soul.loopsFired.count` (distinct causal loops this run).
+- `town.population` (people alive now), `building(town_hall).stage == X`,
+  `self.friends.count` (living contacts at `social.friendThreshold` both ways),
+  `self.headstone.ownEpitaph` (a stone carrying the epitaph chosen in life).
+- `record.kind == Diary|Newspaper|...`, `record.author`, `record.subject`,
+  `record.defaced`, `record.mentionsPastSelf` (a fact on it has a past self
+  among its actors), `record.subject.yearsSinceBirth`,
+  `record.subject.birthdayToday` (the same exact-day test as `self.birthday`),
+  `record.subject.birthdayThisSeason` (which birthday, 1st to Nth, falls in the
+  season being played, or 0: a played day is a whole season).
+- `story.subject`, `story.tellerIsSubjectsChild`, `act.witnesses`,
+  `birth.parentMemoryOfPastSelf` (the lowest impression either parent holds of
+  any past self; a rule using it doesn't hold if neither parent remembers one).
+- `<person> in soul.pastSelves` (or `!<person> in ...`) and `<person> in soul.pastSelves.descendants`
+  (descendants of any past self, up to 8 generations), where `<person>` is
+  `self other partner mother father record.author record.subject story.subject`.
 
 ## Likeness (faces)
 
@@ -316,7 +385,30 @@ Saving: `std::string Simulation::save() const` and
 `bool Simulation::load(bytes, error)`. Write the bytes wherever the platform
 keeps saves (SaveGame slot, file). See "Save files" below.
 
+## Gameplay levers (SIM-10..13)
+
+The game sets these from its season beats; the sim rolls every outcome.
+
+| API | What it does |
+|---|---|
+| `takeRisk(what, danger)` | A dare, danger 0..1. Death chance = `health.deathChanceAtFullDanger` × danger^`riskDangerExponent` (defaults 0.25 and 3: 0.2 → 0.2%, 0.5 → 3.1%, 1 → 25%). One risk per `health.riskCooldownDays` (91) across both overloads; a death is an accident. The plain `takeRisk(what)` is danger `plainRiskDanger` (0.6, about 5%). |
+| `riskCooldownDaysLeft()` | Days until the next risk is allowed (0 = ready), for the dare card. |
+| `riskDeathChance(danger)` | The exact chance above, for the dare card. |
+| `setLifestyle(score)` | 0..1, 0.5 = ordinary. Illness risk × `lifestyleWorst` (1.8) at 0, ×1 at 0.5, × `lifestyleBest` (0.6) at 1. Persists. |
+| `setEducationEffort(mult)` | Multiplies school learning, clamped to `career.educationEffortMin..Max` (0.25..2). |
+| `setWorkPerformance(p)` | 0..1. Yearly, above `career.promoteAbove` (0.6) and after `yearsPerPromotion` (3) at a level, a `promoteChance` (0.5) roll promotes; below `fireBelow` (0.25) a `fireChance` (0.3) roll fires. NPCs' performance comes from conscientiousness, ambition and education. |
+| `careerLevel()` | 0 without a job, else 1..5. Wage × (1 + `wageStepPerLevel` × (level − 1)). A new workplace starts at 1. |
+| `quitJob()` | Costs an action; no new job for `career.jobBarDays` (one season). Being fired bars the same. The town hires once a year, so in practice the next job comes at the first yearly job market after the bar: a firing (rolled on market day) always waits a year. |
+| `unbornChildren()` | Every pregnancy the current self is mother or father of (mother, father, due day), soonest first. |
+
+The defaults for lifestyle and effort are neutral, so NPCs live exactly as
+before; careers apply to everyone, so NPC wages now rise with promotions.
+Invalid input (NaN) counts as the neutral value: ordinary lifestyle and effort,
+performance judged from traits, a harmless dare.
+
 ## Save files
+
+
 
 A save is the whole world as binary: every person, household, building,
 record, fact and soul, every opinion and contact list in its exact order, the

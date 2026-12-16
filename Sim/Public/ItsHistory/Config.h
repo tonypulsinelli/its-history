@@ -58,6 +58,11 @@ struct TownConfig {
   int initialHouseholds = 34;
   int houses = 46;
   int maxHouses = 120;
+  // House addresses from the town plan (Data/Town/lots.json, via applyTownLots):
+  // founding houses in order, then houses the town builds as it grows.
+  // Empty, or run out: the built-in names ("2 Elm Street", "94 New Road").
+  std::vector<std::string> houseAddresses;
+  std::vector<std::string> newHouseAddresses;
   std::vector<WorkplaceDef> workplaces{
       {"Hollow Creek Farms", 20, 0.85, 0.0, 0},
       {"Lumber Mill", 12, 1.0, 0.1, 25},
@@ -107,7 +112,18 @@ struct HealthConfig {
   double violenceThreshold = -0.75;   // mutual hatred at or below this can turn deadly
   double violencePerEnemyPerYear = 0.004; // scaled up by town fear
   double killingOpinionHit = 0.5;     // what hearing of a killing does to your view of the killer
-  double playerRiskDeathChance = 0.2; // PlayerApi::takeRisk: chance the risk kills you
+  // Risks (Tony, 2026-12-16: lower odds and a cooldown). The plain takeRisk(what)
+  // is a dare at plainRiskDanger (0.6: about 5%). After any risk, the next is
+  // refused for riskCooldownDays (91 = one season, one played day).
+  double plainRiskDanger = 0.6;
+  int riskCooldownDays = 91;
+  // takeRisk(what, danger): death chance = deathChanceAtFullDanger x danger^riskDangerExponent,
+  // so a low-danger dare is rarely fatal (0.2 -> 0.2%, 0.5 -> 3%, 1.0 -> 25%).
+  double deathChanceAtFullDanger = 0.25;
+  int riskDangerExponent = 3;
+  // setLifestyle(healthScore 0..1): illness risk x lifestyleWorst at 0, x1 at 0.5, x lifestyleBest at 1.
+  double lifestyleBest = 0.6;
+  double lifestyleWorst = 1.8;
   std::string clinicWorkplace = "Clinic"; // the workplace whose opening makes medicine easy to get
 };
 
@@ -168,6 +184,24 @@ struct EconomyConfig {
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
   double startingWealthPerHousehold = 120.0;
   double startingTreasury = 800.0;
+};
+
+// Careers (SIM-12): levels 1-5 at one workplace, promotions and firings rolled yearly.
+struct CareerConfig {
+  int maxLevel = 5;
+  double wageStepPerLevel = 0.18;    // wage x (1 + step x (level - 1))
+  int yearsPerPromotion = 3;          // at least this long at a level
+  double promoteAbove = 0.6;          // performance needed to be considered
+  double promoteChance = 0.5;         // per year, once considered
+  double fireBelow = 0.25;            // performance this low risks the sack
+  double fireChance = 0.3;            // per year
+  int jobBarDays = 91;                // after quitting or a firing: a season without a job
+  // An NPC's performance (the player's comes from setWorkPerformance).
+  double npcConscientiousness = 0.5;
+  double npcAmbition = 0.3;
+  double npcEducation = 0.2;
+  double educationEffortMin = 0.25;   // setEducationEffort clamps to this range
+  double educationEffortMax = 2.0;
 };
 
 struct BuildingConfig {
@@ -354,6 +388,7 @@ struct SimConfig {
   RebirthChoiceConfig rebirthChoice;
   NarrativeConfig narrative;
   LikenessConfig likeness;
+  CareerConfig career;
 };
 
 // Applies overrides from a JSON document to cfg. Keys mirror the struct
@@ -364,6 +399,13 @@ struct SimConfig {
 IH_API double realSecondsPerSimDay(const SimConfig& cfg, const std::string& preset);
 
 IH_API bool applyConfigJson(const std::string& json, SimConfig& cfg, std::string& error);
+
+// Reads Town's Data/Town/lots.json (schema its-history/town/lots@...) into
+// cfg.town: house addresses for founding ("simPhase": "founding") and growth
+// ("growth") lots, houses = founding count, maxHouses = founding + growth.
+// Also checks that every sim lot for a civic building or workplace names one the
+// sim has. Call before the town is generated. Returns false on any error.
+IH_API bool applyTownLots(const std::string& lotsJson, SimConfig& cfg, std::string& error);
 
 // Serializes the full config (all defaults) to JSON, for designers to edit.
 IH_API std::string configToJson(const SimConfig& cfg);

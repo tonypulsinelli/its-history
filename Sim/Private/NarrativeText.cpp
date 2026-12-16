@@ -614,6 +614,7 @@ bool loadNarrativeBank(NarrativeBank& bank, const NarrativeSources& src, const S
   if (!parseBank(src.legacyTemplates, "legacy_templates.json", "legacy_templates", bank.legacy, error)) return false;
   if (!parseBank(src.gossip, "gossip.json", "gossip", bank.gossip, error)) return false;
   if (!loadLifeEvents(bank, src.lifeEvents, cfg, error)) return false;
+  if (!loadAchievementRules(bank, src.achievements, cfg, error)) return false;
   bank.sources = src;
   return true;
 }

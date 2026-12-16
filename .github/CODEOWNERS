@@ -16,7 +16,7 @@
 
 # UE5 vertical slice studio (owns the Unreal project and every integration point)
 /Game/                              @tonypulsinelli   # Slice
-/Game/Config/                       @tonypulsinelli   # Slice + Tony sign-off (engine ini is a Gate 2 change)
+/Game/Config/                       @tonypulsinelli   # Slice (engine ini: Checker + PC build; Tony's standing OK, 16 Dec 2026)
 /Game/Source/ItsHistorySim/         @tonypulsinelli   # Slice + Sim (UE wrapper around Sim/)
 
 # Content studios: each owns one folder under Game/Content/ItsHistory and its source art

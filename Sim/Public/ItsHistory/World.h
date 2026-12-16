@@ -101,7 +101,7 @@ public:
   double treasury = 0.0;
   BuildingId school = kNone, townHall = kNone, cemetery = kNone;
   bool clinicOpen = true; // refreshed yearly with the other openings
-  Day playerRiskDay = kNone; // last day the player took a risk (once a day)
+  Day playerRiskDay = kNone; // last day the player took a risk (health.riskCooldownDays)
 
   std::map<uint64_t, Courtship> courtships; // ordered: deterministic iteration
   std::map<uint64_t, Day> feuds;            // pairs who became enemies (pair key -> day)

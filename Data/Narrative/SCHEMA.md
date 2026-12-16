@@ -10,7 +10,7 @@ Every file in `Data/Narrative/` follows this spec. The validator
 
 | File | What it holds |
 |---|---|
-| `town.json` | Marrow Falls: founding story, streets, districts, landmarks (mapped to sim buildings), founding families, starting legends. |
+| `town.json` | Marrow Falls: founding story, streets (including footpaths and back roads Town draws), parks, districts, landmarks (mapped to sim buildings), founding families, starting legends. |
 | `rare_events.json` | The per-life rare-event pool, each with its omen (Sign) and the birth-choice it unlocks. |
 | `life_events.json` | Authored moments per life stage that the sim or the game can fire. |
 | `interactions.json` | Social verbs: requirements, lines by relationship band, effects, the memory each writes. |
@@ -19,6 +19,7 @@ Every file in `Data/Narrative/` follows this spec. The validator
 | `gossip.json` | Gossip lines per fact kind and the story-fading ladder (hop 0 to 4+) with warping. |
 | `achievements.json` | Every achievement: name, public description, condition, sim status. |
 | `causal_loops.json` | Deterministic outcomes: conditions, hints planted in the world, reveal text. |
+| `beats.json` | Gameplay's played-day copy: school and workplace beat decks, milestone scenes, chapter cards, dare place names. Checked against `Data/Gameplay/gameplay.json`. |
 
 ## Common shape (checked)
 
@@ -162,7 +163,7 @@ reports any rule it can't compile:
 | `town.population`, `building(town_hall).stage` | any hook | population after this death; Town Hall's building stage |
 | `self.friends.count` | any hook | living contacts above `social.friendThreshold` affinity both ways |
 | `self.headstone.ownEpitaph` | `death` | the stone carries the epitaph this person wrote (needs epitaphs) |
-| `record.kind`, `.author`, `.subject`, `.defaced`, `record.mentionsPastSelf` (a newspaper fact's actors include a past self), `record.subject.yearsSinceBirth`, `record.subject.birthdayToday` | `readRecord`, `visitHeadstone` | the record read or the stone visited |
+| `record.kind`, `.author`, `.subject`, `.defaced`, `record.mentionsPastSelf` (a newspaper fact's actors include a past self), `record.subject.yearsSinceBirth`, `record.subject.birthdayThisSeason` (a number: which birthday of the subject falls in the current season, the length of one played day; 0 if none) | `readRecord`, `visitHeadstone` | the record read or the stone visited |
 | `story.subject`, `story.tellerIsSubjectsChild` | `hearStory` | the story heard; whether its teller is a child of its subject |
 | `act.witnesses` | `actOnPastLife` | how many saw the slip |
 | `birth.parentMemoryOfPastSelf` | `incarnation` | the lowest impression either parent holds of a past self |

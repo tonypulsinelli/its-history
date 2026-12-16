@@ -84,7 +84,7 @@ sim's `realSecondsPerSimDay` by `normalScale`. Numbers come from
 ## Asks to other studios
 
 - **Sim** (future SIM cards via the coordinator): `takeRisk(what, danger)`;
-  `setLifestyle(healthScore)` (illness multiplier from `illnessMultiplier`);
+  `setLifestyle(double 0..1, 1 = healthiest)` (illness multiplier from `illnessMultiplier`);
   education effort multiplier and a career level 1-5 with wage multiplier,
   quit and fired; the player's unborn children and due days.
 - **UI:** dawn card, chapter card, stance picker, beat card, dare confirm
@@ -105,3 +105,71 @@ pacing director with Skip ahead, a loop day, the season summary). Source in
 `SourceArt/Gameplay/Prototype/`: edit `template.html`, then run `build.py`
 to bake the current data into `index.html`. Beat cards there are samples
 until Narrative writes the decks; Deadly dares roll in the page only.
+
+## Unreal glue (GPL-03)
+
+`Game/Source/ItsHistoryGameplay/` wraps Libs/Gameplay for Unreal. It holds no
+rules of its own: every number comes from `gameplay.json`, every outcome goes
+through the sim.
+
+- `UIHGameplaySubsystem` (game instance subsystem, ticks while a life is lived)
+  reads the sim through `UIHSimSubsystem`, runs needs, the action queue,
+  Autopilot, school and work blocks, the season close and the pacing director.
+- UI reads views (`GetMood`, `GetActivity`, `GetQueue`, `GetPacing`,
+  `GetObligation`, `GetDares`, `GetHabits`, `GetLastSeason`) and listens to
+  `OnStanceRequested`, `OnBeatRequested`, `OnSeasonEnded`, `OnActivityChanged`
+  and `OnMoment`. UI owns every widget.
+- The player controller (Slice) calls `QueueActivity`, `SetAutopilot`,
+  `ChooseStance`, `AnswerBeat`, `TryDare`, `SetHabit`, `SetPlayerSpeed`,
+  `ReturnToDirector`, `SkipAhead` and `LiveOutTheYears`.
+- Config: `Content/ItsHistory/Core/Data/Gameplay/gameplay.json` when staged,
+  else `Data/Gameplay/gameplay.json` next to the project.
+
+### Sim hooks that are not merged yet
+
+`ItsHistoryGameplay.Build.cs` reads the sim and Slice headers and defines a
+flag per hook: 0 = missing, 1 = on `PlayerApi`, 2 = on `Simulation`. The module
+compiles and runs with all of them missing.
+
+| Flag | Hook | Without it |
+|---|---|---|
+| `IHG_SIM_EDUCATION_EFFORT` | SIM-12 `setEducationEffort(double)` | grade shown, sim education unchanged |
+| `IHG_SIM_WORK_PERFORMANCE` | SIM-12 `setWorkPerformance(double)` | the gameplay ladder shows a title only |
+| `IHG_SIM_LIFESTYLE` | SIM-11 `setLifestyle(double)` (the glue passes 0..1, 1 = healthiest) | health score shown, sim health unchanged |
+| `IHG_SIM_UNBORN` | SIM-13 `unbornChildren()` | no loop-day marking for due dates |
+| `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` | Normal runs at the raw clock (lives ~half length) |
+
+Deadly dares use today's `PlayerApi::takeRisk` through `DoVerb(TakeRisk)`.
+Reckless dares stay off until SIM-10 adds a danger argument.
+
+### Registration (ask for Slice)
+
+The module is not built until Slice registers it (Slice owns these files):
+add `{ "Name": "ItsHistoryGameplay", "Type": "Runtime", "LoadingPhase": "Default" }`
+to the `.uproject` `Modules`, and `"ItsHistoryGameplay"` to `ExtraModuleNames`
+in `ItsHistory.Target.cs` and `ItsHistoryEditor.Target.cs`.
+
+## Beat cards and milestone scenes (Narrative's beats.json)
+
+Narrative owns `Data/Narrative/beats.json`; Gameplay reads it (`Libs/Gameplay` `Beats.h`).
+
+- One beat card per school or work day, from the "School" deck (by stage) or the
+  workplace's deck (by career level, `minLevel`/`maxLevel`). `pastLife` cards only
+  from the second life on. Picked with the gameplay rng (person seed + played day).
+  A card is not dealt again within `career.beatNoRepeatPlayedDays` (8) played days;
+  when every fitting card is that recent, the one seen longest ago comes back.
+- Unreal: `OnBeatRequested(Obligation, Beat)`, `GetBeat()`, `AnswerBeatChoice(i)`
+  returns the result line. `AnswerBeat(float, FName)` stays for a beat with no card.
+- Milestone scenes: `OnMoment(Id, Text)` carries Narrative's text, with `{first}`,
+  `{other_first}` and `{child}` filled from the sim. Filters (`factMilestone`):
+  child_born only when the player is a parent; loss only for family (parents,
+  siblings, partner, children); omen_met only for a sign met (planting has no
+  actors); the sim's "every sign of this life has come to pass" fact is
+  `Fact.Omen.All` and shows all_omens_met instead; Friendship/Bond/Wedding name the other actor. `first_*` milestones show
+  once a life.
+- Chapter cards: `GetChapterTitle` / `GetChapterSubtitle` read beats.json first.
+- Dares: Marrow Falls has no railway, so gameplay.json uses Narrative's labels
+  (`church_lane_cart`, `truck_bend`, `bridge_girders`); `dareLabel` also applies any
+  `labelOverride` at runtime.
+- Staging: `Content/ItsHistory/Core/Data/Narrative/beats.json`, else
+  `Data/Narrative/beats.json` next to the project.

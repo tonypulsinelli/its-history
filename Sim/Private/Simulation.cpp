@@ -1,6 +1,7 @@
 #include "ItsHistory/Simulation.h"
 
 #include "Systems.h"
+#include "DetMath.h"
 #include "NarrativeText.h"
 
 #include <algorithm>
@@ -28,6 +29,18 @@ std::vector<std::pair<std::string, std::string>> Simulation::lifeEventGaps() con
     for (const auto& e : world_->narrative->events)
       if (!e.live) out.emplace_back(e.id, e.notLiveWhy);
   return out;
+}
+
+std::vector<std::pair<std::string, std::string>> Simulation::achievementRuleGaps() const {
+  std::vector<std::pair<std::string, std::string>> out;
+  if (world_->narrative)
+    for (const auto& r : world_->narrative->achievementRules)
+      if (!r.live) out.emplace_back(r.name, r.notLiveWhy);
+  return out;
+}
+
+int Simulation::achievementRuleCount() const {
+  return world_->narrative ? int(world_->narrative->achievementRules.size()) : 0;
 }
 
 int Simulation::lifeEventCount() const { return world_->narrative ? int(world_->narrative->events.size()) : 0; }
@@ -92,6 +105,8 @@ void Simulation::weekly() {
     sys::yearlyCulture(w);
     sys::yearlyRecognition(w);
     sys::yearlyAchievements(w);
+    sys::updateWealthRank(w);
+    if (w.playerSoul != kNone) sys::achievementHook(w, "yearly", w.soul(w.playerSoul).current, kNone);
     w.refreshLiving();
   }
   sys::checkExtinction(w);
@@ -233,6 +248,8 @@ bool PlayerApi::tellFact(PersonId t, FactId f) {
   if (!alive() || !validTarget(w, self().id, t) || !canDiscuss(f)) return false;
   if (!spend()) return false;
   w.learn(t, f, KnowledgeSource::Told);
+  w.soul(w.playerSoul).life.factsTold++;
+  w.soul(w.playerSoul).ledger.factsTold++;
   sys::interact(w, self().id, t, w.cfg.social.affinityStep * 0.5);
   return true;
 }
@@ -292,6 +309,9 @@ bool PlayerApi::readRecord(RecordId id) {
   const bool publicRecord = r.location == w.townHall || r.kind == RecordKind::Headstone;
   for (FactId f : r.facts)
     w.learn(self().id, f, publicRecord ? KnowledgeSource::PublicRecord : KnowledgeSource::Read);
+  sys::HookCtx ctx;
+  ctx.record = id;
+  sys::achievementHook(w, "readRecord", self().id, w.record(id).subject, ctx);
   return true;
 }
 
@@ -342,6 +362,10 @@ Story PlayerApi::tellStory(PersonId teller, size_t memoryIndex, bool volunteered
     if (m.hops > 0) w.soul(w.playerSoul).life.pastStoriesHeard++; // from someone who never met you
     if (s.wrong) sys::grant(w, w.playerSoul, "Wrong About Me");
   }
+  sys::HookCtx ctx;
+  ctx.storySubject = subject;
+  ctx.storyTeller = teller;
+  sys::achievementHook(w, "hearStory", self().id, teller, ctx);
   return s;
 }
 
@@ -391,6 +415,9 @@ void PlayerApi::visitHeadstone(RecordId id) {
     w.soul(w.playerSoul).life.pastHeadstonesVisited++;
     sys::grant(w, w.playerSoul, "Here Lies Me");
   }
+  sys::HookCtx ctx;
+  ctx.record = id;
+  sys::achievementHook(w, "visitHeadstone", self().id, w.record(id).subject, ctx);
 }
 
 bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn) {
@@ -422,6 +449,9 @@ bool PlayerApi::actOnPastLife(FactId f, const std::vector<PersonId>& witnessesIn
   w.soul(w.playerSoul).ledger.slips++;
   w.soul(w.playerSoul).life.slips++;
   if (self().uncanny >= 1.0) sys::grant(w, w.playerSoul, "Old Soul");
+  sys::HookCtx ctx;
+  ctx.witnesses = int(witnesses.size());
+  sys::achievementHook(w, "actOnPastLife", self().id, witnesses.empty() ? kNone : witnesses[0], ctx);
   return true;
 }
 
@@ -439,15 +469,85 @@ void PlayerApi::die(const std::string& cause, bool bySuicide) {
   w.refreshLiving();
 }
 
-bool PlayerApi::takeRisk(const std::string& what) {
+static double riskChanceFor(const World& w, double danger) {
+  const double d = !(danger > 0.0) ? 0.0 : (danger > 1.0 ? 1.0 : danger); // NaN -> 0
+  return w.cfg.health.deathChanceAtFullDanger * det::powi(d, std::max(1, w.cfg.health.riskDangerExponent));
+}
+
+static int riskCooldownLeft(const World& w) {
+  if (w.playerRiskDay == kNone) return 0;
+  const int left = w.playerRiskDay + std::max(1, w.cfg.health.riskCooldownDays) - w.today;
+  return left > 0 ? left : 0;
+}
+
+int PlayerApi::riskCooldownDaysLeft() const { return riskCooldownLeft(sim_.world()); }
+
+double PlayerApi::riskDeathChance(double danger) const { return riskChanceFor(sim_.world(), danger); }
+
+bool PlayerApi::takeRisk(const std::string& what, double danger) {
   if (!alive()) return false;
   World& w = world();
-  if (w.playerRiskDay == w.today) return false; // once a day
+  if (riskCooldownLeft(w) > 0) return false; // one risk a season
   w.playerRiskDay = w.today;
-  if (!w.rng.chance(w.cfg.health.playerRiskDeathChance)) return false;
+  if (!w.rng.chance(riskChanceFor(w, danger))) return false;
   sys::kill(w, self().id, what, DeathKind::Accident);
   w.refreshLiving();
   return true;
+}
+
+void PlayerApi::setLifestyle(double healthScore) {
+  if (!alive()) return;
+  self().lifestyle = healthScore == healthScore ? sys::clamp01(healthScore) : 0.5; // NaN -> ordinary
+}
+
+void PlayerApi::setEducationEffort(double m) {
+  if (!alive()) return;
+  const auto& k = world().cfg.career;
+  if (!(m == m)) m = 1.0; // NaN -> ordinary
+  self().educationEffort = m < k.educationEffortMin ? k.educationEffortMin : (m > k.educationEffortMax ? k.educationEffortMax : m);
+}
+
+void PlayerApi::setWorkPerformance(double perf) {
+  if (!alive()) return;
+  self().workPerformance = perf == perf ? sys::clamp01(perf) : -1.0; // NaN -> judged from traits
+}
+
+int PlayerApi::careerLevel() const {
+  if (!alive()) return 0;
+  const World& w = sim_.world();
+  return sys::careerLevelOf(w, w.person(w.soul(w.playerSoul).current));
+}
+
+bool PlayerApi::quitJob() {
+  if (!alive() || self().workplace == kNone || !spend()) return false;
+  World& w = world();
+  Person& me = self();
+  const BuildingId was = me.workplace;
+  me.workplace = kNone;
+  me.careerLevel = 0;
+  me.careerWorkplace = kNone;
+  me.jobBarredUntil = w.today + w.cfg.career.jobBarDays;
+  const FactId f = w.addFact(FactKind::Town, 0.25, w.nameOf(me.id) + " quit " + w.building(was).name, {me.id}, w.playerSoul);
+  w.witness(f);
+  return true;
+}
+
+std::vector<UnbornChild> PlayerApi::unbornChildren() const {
+  std::vector<UnbornChild> out;
+  if (!alive()) return out;
+  const World& w = sim_.world();
+  const PersonId me = w.soul(w.playerSoul).current;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (p.pregnancyDue == kNone) continue;
+    if (id == me || p.pregnancyFather == me) out.push_back(UnbornChild{id, p.pregnancyFather, p.pregnancyDue});
+  }
+  std::stable_sort(out.begin(), out.end(), [](const UnbornChild& a, const UnbornChild& b) { return a.dueDay < b.dueDay; });
+  return out;
+}
+
+bool PlayerApi::takeRisk(const std::string& what) {
+  return takeRisk(what, world().cfg.health.plainRiskDanger);
 }
 
 std::vector<NotebookEntry> PlayerApi::notebook() const {
