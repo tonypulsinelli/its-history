@@ -50,6 +50,7 @@
 /Data/Town/                         @tonypulsinelli   # Town (town plan, lots.json)
 /Game/Content/ItsHistory/Animation/ @tonypulsinelli   # Animation
 /SourceArt/Animation/               @tonypulsinelli   # Animation
+/Game/Source/ItsHistoryAnimation/   @tonypulsinelli   # Animation (UIHAnimRouter, built with Slice)
 /Libs/Animation/                    @tonypulsinelli   # Animation (anim router library)
 /Data/Animation/                    @tonypulsinelli   # Animation
 /Game/Content/ItsHistory/Gameplay/  @tonypulsinelli   # Gameplay
@@ -67,6 +68,36 @@
 /Tools/QA/                          @tonypulsinelli   # QA (headless playtest harness, report script; reads Sim/ and Runner/Policies.cpp)
 /Game/Source/ItsHistoryQA/          @tonypulsinelli   # QA (editor-only Unreal automation tests, built with Slice; Slice OKs the module)
 /Game/Content/ItsHistory/QA/        @tonypulsinelli   # QA (test maps' sub-levels, perf views)
+
+# Lighting and Weather
+/Game/Content/ItsHistory/Lighting/  @tonypulsinelli   # Lighting
+/Game/Source/ItsHistoryLighting/    @tonypulsinelli   # Lighting (built with Slice)
+/SourceArt/Lighting/                @tonypulsinelli   # Lighting
+/Libs/Lighting/                     @tonypulsinelli   # Lighting (deterministic weather)
+/Data/Lighting/                     @tonypulsinelli   # Lighting (lighting.json contract)
+
+# Interiors and Set Dressing
+/Game/Content/ItsHistory/Interiors/ @tonypulsinelli   # Interiors
+/Game/Source/ItsHistoryInteriors/   @tonypulsinelli   # Interiors (built with Slice)
+/SourceArt/Interiors/               @tonypulsinelli   # Interiors
+/Libs/Interiors/                    @tonypulsinelli   # Interiors (dresser library)
+/Data/Interiors/                    @tonypulsinelli   # Interiors (prop sets)
+
+# Cinematics
+/Game/Content/ItsHistory/Cinematics/ @tonypulsinelli  # Cinematics
+/Game/Source/ItsHistoryCinematics/  @tonypulsinelli   # Cinematics (built with Slice)
+/SourceArt/Cinematics/              @tonypulsinelli   # Cinematics
+/Data/Cinematics/                   @tonypulsinelli   # Cinematics
+
+# VFX
+/Game/Content/ItsHistory/VFX/       @tonypulsinelli   # VFX (Niagara)
+/Game/Source/ItsHistoryVFX/         @tonypulsinelli   # VFX (built with Slice)
+/SourceArt/VFX/                     @tonypulsinelli   # VFX
+/Libs/VFX/                          @tonypulsinelli   # VFX
+/Data/VFX/                          @tonypulsinelli   # VFX
+
+# Pipeline and Performance
+/Tools/Pipeline/                    @tonypulsinelli   # Pipeline (build, validation, shot-diff tools)
 
 # Any other studio's runtime library or data follows the same pattern: /Libs/<Studio>/, /Data/<Studio>/
 
