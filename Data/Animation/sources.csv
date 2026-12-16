@@ -1,5 +1,5 @@
 id,priority,method,primary,fallback,child_route,status,hint
-loco_crawl,P0,retarget,ual,studio,own_clip,planned,UAL crawl; keyframe polish on baby body band
+loco_crawl,P0,retarget,ual,studio,own_clip,planned,Adult UAL crawl as blocking only; studio keyframes the baby body over it
 loco_toddle,P0,keyframe,studio,cmu,own_clip,planned,Wide base; arms up; adult walk retarget as blocking
 loco_toddle_stumble_recover,P1,keyframe,studio,,own_clip,planned,Sit-down stumble
 loco_walk,P0,retarget,gasp,mixamo,body_band_runtime,planned,GASP walk loops + MM database
