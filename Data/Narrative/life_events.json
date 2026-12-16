@@ -54,13 +54,13 @@
           "id": "inf_baptism_st_agnes_scream",
           "label": "Scream through the entire thing",
           "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
-          "resultText": "The reverend raises his voice to match. Nobody hears the name. Half the church has to ask after."
+          "resultText": "The reverend just gets louder. Nobody hears the name. Half the church has to ask after."
         },
         {
           "id": "inf_baptism_st_agnes_sleep",
           "label": "Sleep through it like a professional",
           "effects": { "affinity": { "value": 0.03, "with": "everyone_present" } },
-          "resultText": "Grandma Bell says that's an old soul, sleeping through water. She means it as a compliment. Probably."
+          "resultText": "An old woman in the second pew says that's an old soul, sleeping through water. It's meant as a compliment. Probably."
         },
         {
           "id": "inf_baptism_st_agnes_glasses",
@@ -204,7 +204,7 @@
           "id": "inf_storm_outage_laugh",
           "label": "Laugh at the thunder",
           "effects": { "affinity": { "value": 0.05, "with": "household" } },
-          "resultText": "Grandpa declares {first} fearless. It becomes a family fact, the kind people bring up at your funeral."
+          "resultText": "Somebody at the window declares {first} fearless. It becomes a family fact, the kind people bring up at your funeral."
         }
       ],
       "simStatus": "implemented"
@@ -781,7 +781,7 @@
           "id": "child_lemonade_stand_fair",
           "label": "Charge a fair price",
           "effects": { "wealth": 1, "culture.trust": 0.001 },
-          "resultText": "You make four dollars and a regular. The regular is the mayor. He tips in campaign buttons."
+          "resultText": "You make four dollars and a regular. The regular is the mayor, who tips in campaign buttons."
         },
         {
           "id": "child_lemonade_stand_coop",
@@ -1225,7 +1225,7 @@
           "id": "teen_fake_id_undertow_coworker",
           "label": "Get spotted by your mom's coworker",
           "effects": { "affinity": { "value": -0.05, "with": "mother" } },
-          "resultText": "She doesn't say anything. She just buys you a soda and sits with you till your mom comes. Worse than yelling."
+          "resultText": "Not a word. Just a soda, and company till your mom comes. Worse than yelling."
         },
         {
           "id": "teen_fake_id_undertow_jukebox",
@@ -1457,7 +1457,6 @@
           "resultText": "The Flats call you a traitor in the warm way. You still drive down for the fish fry."
         }
       ],
-      "fact": { "factKind": "Town", "significance": 0.8, "text": "The river flooded the Flats" },
       "simStatus": "implemented",
       "note": "town.json: Mill Road 'floods every thirty years.' Runs on the sim's flood (town.flood, a rare outcome of a storm week) for households on Mill Road or River Street."
     },
@@ -1762,7 +1761,7 @@
           "id": "adult_courier_year_review_wedding",
           "label": "Lead with a wedding",
           "effects": { "culture.romance": 0.002, "culture.memory": 0.001 },
-          "resultText": "The bride buys forty copies. The town decides it was a good year, mostly because you said so."
+          "resultText": "The newlyweds buy forty copies. The town decides it was a good year, mostly because you said so."
         },
         {
           "id": "adult_courier_year_review_kindness",
@@ -3152,7 +3151,7 @@
       "stage": "Elder",
       "ageRange": [65, 105],
       "status": "proposal",
-      "trigger": { "when": ["workplace(lucky_diner).open"], "cast": { "other": "an elderly friend" } },
+      "trigger": { "when": ["workplace(lucky_diner).open", "other.age >= population.elderAge"], "cast": { "other": "an elderly friend" } },
       "weight": 1.5,
       "cooldownYears": 99,
       "location": "lucky_diner",
@@ -3246,13 +3245,13 @@
           "id": "elder_last_of_class_names",
           "label": "Read every name aloud",
           "effects": { "culture.memory": 0.002, "affinity": { "value": 0.05, "with": "everyone_present" } },
-          "resultText": "The whole food court goes quiet for the roll call. A security guard takes his cap off at the end."
+          "resultText": "The whole food court goes quiet for the roll call. A security guard takes off the uniform cap at the end."
         },
         {
           "id": "elder_last_of_class_toast",
           "label": "Toast the empty chairs",
           "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
-          "resultText": "Coffee, raised to nobody. The kid with the mop raises the mop. He's off the clock in five minutes and doesn't have to."
+          "resultText": "Coffee, raised to nobody. The kid with the mop raises the mop, five minutes from the end of the shift, and doesn't have to."
         }
       ],
       "simStatus": "implemented"
@@ -4091,7 +4090,7 @@
         }
       ],
       "simStatus": "implemented",
-      "note": "Needs condition soul.lastCausalRule == your_own_heir (Soul::lastCausalRule as a text compare, like cause). The deed and the Building fact already exist in the sim (incarnate() writes them when the heir loop fires); this scene dresses that moment."
+      "note": "soul.lastCausalRule == your_own_heir now compiles (#129). The deed and Building fact are written by the sim's incarnate(); this scene dresses that moment."
     },
     {
       "id": "pl_heir_house_after_gap",
@@ -4543,7 +4542,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy."
+      "note": "Waits on the sim: soul.lastCausalRule == haunting now runs (#129), but the cast 'the one a past incarnation died hating' doesn't: the sim must keep the Haunting rule's enemy on the Soul after incarnate() clears the RebirthPlan and cast them. The cast text avoids the word 'enemy' on purpose: castUnderstood would read that as a current-life mutual enemy. Never names the cause: if the death was a suicide, the game's funeral copy uses the bySuicide lines."
     },
     {
       "id": "adult_leaving_home",
