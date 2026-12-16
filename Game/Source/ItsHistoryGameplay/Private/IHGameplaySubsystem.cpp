@@ -33,6 +33,9 @@ THIRD_PARTY_INCLUDES_END
 #ifndef IHG_SIM_RISK_COOLDOWN
 #define IHG_SIM_RISK_COOLDOWN 0
 #endif
+#ifndef IHG_SLICE_VERB_PLACE
+#define IHG_SLICE_VERB_PLACE 0
+#endif
 #ifndef IHG_SLICE_VERB_DANGER
 #define IHG_SLICE_VERB_DANGER 0
 #endif
@@ -888,6 +891,9 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 	Verb.Fact = 0;
 #if IHG_DARE_DANGER
 	Verb.Danger = float(Dare->danger);
+#endif
+#if IHG_SLICE_VERB_PLACE
+	Verb.Place = ToN(Dare->place); // the sim records where it happened (and who dared)
 #endif
 	const FIHVerbResult Result = SimSub->DoVerb(Verb);
 	if (Result.bSuccess)

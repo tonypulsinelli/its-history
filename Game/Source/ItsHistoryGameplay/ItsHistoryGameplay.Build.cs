@@ -46,6 +46,7 @@ public class ItsHistoryGameplay : ModuleRules
 		Define("IHG_SIM_RISK_COOLDOWN", Where(SimApi, "int riskCooldownDaysLeft() const"));   // SIM-10 + Tony's cooldown
 		string SimTypes = ReadOrEmpty(Path.Combine(RepoRoot, "Game", "Source", "ItsHistorySim", "Public", "IHTypes.h"));
 		Define("IHG_SLICE_VERB_DANGER", SimTypes.Contains("float Danger") ? 1 : 0);              // FIHVerbOption::Danger for TakeRisk
+		Define("IHG_SLICE_VERB_PLACE", SimTypes.Contains("FName Place") ? 1 : 0);                // FIHVerbOption::Place (deathPlace, Came Up Laughing)
 		Define("IHG_SLICE_PACE_SCALE", SimSub.Contains("void SetPaceScale(float") ? 1 : 0);   // normalScale
 	}
 
