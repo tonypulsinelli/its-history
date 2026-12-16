@@ -100,6 +100,7 @@ void AIHShotDirector::BuildScript()
 	Add(1.5f, TEXT("setup"), [=, this]()
 	{
 		if (Hud()) Hud()->SkipTitle();
+		UIConsole(TEXT("ih.npc.speech 1")); // NPC's talk lines in the street shots (skipped without the NPC module)
 		Sim()->SetSpeed(EIHSpeed::Paused);
 		Sim()->AdvanceToAge(26.f);
 		Hour(10.5f);
