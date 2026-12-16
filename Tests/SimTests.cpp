@@ -372,7 +372,10 @@ TEST_CASE(dead_letter_reaches_the_next_self) {
   f.sim.player().die("Accident", false);
   CHECK(f.sim.resolveAfterlife());
   f.sim.step();
+  CHECK(!f.w().record(letter).delivered); // a newborn can't read it: it waits until school age
+  for (int i = 0; i < 6 * 52 && !f.w().record(letter).delivered; ++i) f.sim.step();
   CHECK(f.w().record(letter).delivered);
+  CHECK(f.me().ageYears(f.w().today) >= f.w().cfg.population.schoolStartAge);
   CHECK(f.sim.player().canDiscuss(f1));
   CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("Dead Letter"));
 }
@@ -1043,6 +1046,127 @@ TEST_CASE(opinion_roles_are_compared_whole_not_by_substring) {
   CHECK(!bank.events[1].live);
   CHECK(!bank.events[2].live);
   CHECK(bank.events[2].notLiveWhy == "conditions on other, but no cast for other");
+}
+
+// NAR-11 / QA-18: a dead letter's moment fires when the letter arrives, never weekly.
+TEST_CASE(a_dead_letter_moment_fires_on_delivery_with_the_archivist) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  NarrativeSources src;
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_letter", "stage": "Adult", "ageRange": [2, 105], "cooldownYears": 0,
+      "trigger": { "when": ["record.kind == DeadLetter", "record.addressedSoul == soul", "today >= record.deliverOn"],
+                   "cast": { "other": "the archivist" } }, "text": "{other} hands {first} an envelope." } ] })";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  CHECK(f.sim.lifeEventGaps().empty());
+  f.makeAdult(Sex::Female, 30);
+  std::vector<LifeEventReport> seen;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_letter") seen.push_back(r);
+  };
+  PersonId author = kNone;
+  for (PersonId id : w.living)
+    if (id != f.me().id) author = id;
+  const RecordId letter = w.addRecord(RecordKind::DeadLetter, author, author, w.townHall, "Dear me", {});
+  w.records[size_t(letter)].addressedSoul = f.sim.playerSoul();
+  w.records[size_t(letter)].deliverOn = w.today + 21;
+  for (int d = 0; d < 14; ++d) f.sim.stepDay();
+  CHECK(seen.empty()); // weekly rolls never pick it: no record in hand
+  for (int d = 0; d < 21; ++d) f.sim.stepDay();
+  CHECK(w.records[size_t(letter)].delivered);
+  CHECK(seen.size() == 1);
+  if (seen.size() == 1) {
+    CHECK(seen[0].other != kNone && seen[0].other != f.me().id);
+    CHECK(seen[0].text.find("{") == std::string::npos);
+  }
+  for (int d = 0; d < 28; ++d) f.sim.stepDay();
+  CHECK(seen.size() == 1);
+}
+
+BuildingId homeOfForTest(const World& w, PersonId id) {
+  return w.person(id).household != kNone ? w.household(w.person(id).household).home : kNone;
+}
+
+// Past-life finds and Narrative's heir scenes: a fake past self made by hand.
+TEST_CASE(past_life_conditions_and_casts_read_the_last_life) {
+  Fixture f(9, everyWeekForThePlayer());
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 30);
+  const SoulId soul = f.sim.playerSoul();
+  const PersonId me = f.me().id;
+  PersonId prev = kNone, teller = kNone;
+  for (PersonId id : w.living) {
+    if (id == me || w.person(id).household == f.me().household) continue;
+    if (prev == kNone) prev = id;
+    else if (teller == kNone && w.person(id).ageYears(w.today) >= 18) teller = id;
+  }
+  CHECK(prev != kNone && teller != kNone);
+  if (prev == kNone || teller == kNone) return;
+  w.person(prev).soul = soul;
+  w.soul(soul).incarnations.insert(w.soul(soul).incarnations.begin(), prev);
+  w.soul(soul).lastCausalRule = "your_own_heir";
+  // The teller remembers your last life the opposite way to how the town does.
+  const double truth = w.reputation(prev);
+  for (Memory& m : w.person(teller).memories)
+    if (m.subject == prev) m.subject = kNone;
+  Memory m;
+  m.subject = prev;
+  m.impression = truth >= 0 ? -0.9 : 0.9;
+  m.strength = 1.0;
+  w.person(teller).memories.push_back(m);
+  w.person(prev).will.push_back(WillClause{"to_enemy_nothing", teller, kNone});
+  w.person(prev).willRecord = w.addRecord(RecordKind::Will, prev, prev, w.townHall, "Will", {});
+
+  NarrativeSources src;
+  src.lifeEvents = R"J({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_story", "stage": "Adult", "ageRange": [8, 105], "cooldownYears": 0.01,
+      "trigger": { "when": ["soul.lives >= 2", "other.memoryOf(soul.previous).wrong",
+                            "soul.lastCausalRule == your_own_heir", "soul.previous.will.legible",
+                            "soul.previous.will.has(to_enemy_nothing, other)"],
+                   "cast": { "teller": "an NPC holding a memory of a past incarnation", "other": "the teller" } },
+      "text": "{teller} tells it wrong." },
+    { "id": "t_wrong_rule", "stage": "Adult", "ageRange": [8, 105], "cooldownYears": 0.01,
+      "trigger": { "when": ["soul.lastCausalRule == own_father"] }, "text": "x" },
+    { "id": "t_uncast_will", "stage": "Adult", "trigger": { "when": ["soul.previous.will.has(keepsake, other)"] }, "text": "x" } ] })J";
+  std::string err;
+  CHECK(f.sim.loadNarrative(src, err));
+  const auto gaps = f.sim.lifeEventGaps();
+  CHECK(gaps.size() == 1); // only the will clause about an uncast other
+  std::vector<LifeEventReport> seen;
+  int wrongRule = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_story") seen.push_back(r);
+    wrongRule += r.eventId == "t_wrong_rule";
+  };
+  for (int d = 0; d < 7 * 6; ++d) f.sim.stepDay();
+  CHECK(!seen.empty());
+  for (const auto& r : seen) {
+    CHECK(r.other == teller);
+    CHECK(r.text.find("{") == std::string::npos);
+  }
+  CHECK(wrongRule == 0);
+
+  // The old house (someone else lives there now) and a legible stone.
+  const BuildingId old = w.household(w.person(teller).household).home;
+  CHECK(old != kNone);
+  if (old == kNone) return;
+  w.soul(soul).homes.push_back(HomeRef{old, w.building(old).generation, prev});
+  w.addRecord(RecordKind::Headstone, prev, prev, w.cemetery, "Here lies", {});
+  Simulation& sim = f.sim;
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_house", "stage": "Adult", "ageRange": [8, 105], "cooldownYears": 0.01,
+      "trigger": { "when": ["soul.homes.standingElsewhere >= 1", "soul.pastHeadstones.legible >= 1"],
+                   "cast": { "other": "the current occupant" } }, "text": "x" } ] })";
+  CHECK(sim.loadNarrative(src, err));
+  CHECK(sim.lifeEventGaps().empty());
+  std::vector<PersonId> occupants;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.eventId == "t_house") occupants.push_back(r.other);
+  };
+  for (int d = 0; d < 7 * 4; ++d) sim.stepDay();
+  CHECK(!occupants.empty());
+  for (PersonId o : occupants) CHECK(o != kNone && homeOfForTest(w, o) == old);
 }
 
 TEST_CASE(death_stage_life_events_skip_a_suicide) {
@@ -3414,7 +3538,9 @@ TEST_CASE(return_to_sender_comes_back_when_your_letter_is_delivered) {
   }
   const Soul& s = f.w().soul(f.sim.playerSoul());
   CHECK(s.lastCausalRule == "return_to_sender" && s.hasAchievement("Return to Sender"));
-  f.sim.step(); // delivered on the new life's first week
+  f.sim.step();
+  CHECK(!f.w().record(letter).delivered); // it waits until the new self is school age (NAR-11)
+  for (int i = 0; i < 6 * 52 && !f.w().record(letter).delivered; ++i) f.sim.step();
   CHECK(f.w().record(letter).delivered);
 }
 
