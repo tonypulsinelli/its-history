@@ -159,6 +159,8 @@ const BEATS = {
     {t:'A double shift is up for grabs',c:[['Take it',0.07,''],['Go home on time',0,'well_rested']]},
     {t:'An old patient says you remind her of someone long gone',c:[['Ask who',0,'uncanny'],['Smile and move on',0.01,'']]}]
 };
+// Placeholder: the sim's health.playerRiskDeathChance (0.2). In the game the sim rolls.
+const DEADLY_CHANCE = 0.2;
 const SAMPLE_PEOPLE = ['Mara','Dev','Ruth','Calvin','Inez'];
 
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
@@ -231,7 +233,7 @@ function direct(){
   if(S.loop&&s!==0){s=1;why='A loop day never runs faster than Normal.';}
   if(s===3&&kind==='awake'){s=2;why+=' Ultra only runs while asleep or working, so Fast.';}
   const skip=!S.loop&&kind==='awake'&&S.queue.length===0&&!pendingBeat()&&b>=2&&S.calm>=CFG.pacing.calmHoursForSkip;
-  const live=!S.loop&&S.stage==='elder'&&S.queue.length===0&&kind==='awake';
+  const live=!S.loop&&S.stage==='elder'&&S.queue.length===0;
   return {s,why,skip,live};
 }
 function pendingBeat(){return false;}
@@ -304,20 +306,20 @@ function openStance(o){
 function openBeat(o){
   const deck=BEATS[o.kind==='school'?'school':'work'];const b=deck[S.day%deck.length];
   show(`<h2 id="dlgT">${b.t}</h2><div class="choices">${b.c.map((c,i)=>`<button data-i="${i}"><b>${c[0]}</b></button>`).join('')}</div><p class="note">Sample beat. Narrative writes the real decks.</p>`,()=>{
-    dlg.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>{const c=b.c[+x.dataset.i];S.beatDelta=c[1];if(c[2])addLet(c[2]);S.beatDone=true;S.log.push('Beat: '+c[0]);hide();});
+    dlg.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>{const c=b.c[+x.dataset.i];S.beatDelta=c[1];if(c[2])addLet(c[2]);S.beatDone=true;S.override=false;S.log.push('Beat: '+c[0]);hide();});
   });
 }
 function openDare(){
   const age=S.age;
   const tierMin={thrill:CFG.dare.thrillMinAge,reckless:CFG.dare.recklessMinAge,deadly:CFG.dare.deadlyMinAge};
   const rows=CFG.dares.map(d=>{let why='';if(d.tier==='reckless')why='Not in this build: the sim needs a per-dare danger first.';else if(age<tierMin[d.tier])why='Too young.';else if(S.dareUsed>=CFG.dare.perPlayedDay)why='Enough for one day.';
-    const risk=d.tier==='thrill'?'Scrapes only, never death':d.tier==='reckless'?'Death chance '+Math.round(CFG.dare.recklessDeathChance*100)+'%':'<span class="danger">Death chance 20%</span>';
+    const risk=d.tier==='thrill'?'Scrapes only, never death':d.tier==='reckless'?'Death chance '+Math.round(CFG.dare.recklessDeathChance*100)+'%':'<span class="danger">Death chance '+Math.round(DEADLY_CHANCE*100)+'%</span>';
     return `<button data-d="${d.id}" ${why?'disabled':''}><b>${d.label}</b><small>${d.tier[0].toUpperCase()+d.tier.slice(1)}. ${risk}. ${why}</small></button>`;}).join('');
   show(`<h2 id="dlgT">Try a dare</h2><p>Dares bring Fun and respect. The danger is shown before you commit; a death from a dare is an accident.</p><div class="choices">${rows}</div><button id="cx">Not today</button>`,()=>{
     dlg.querySelector('#cx').onclick=hide;
     dlg.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{const d=CFG.dares.find(z=>z.id===x.dataset.d);S.dareUsed++;S.needs.fun=clamp(S.needs.fun+d.fun,0,1);
       if(d.tier==='thrill'){if(Math.random()<CFG.dare.thrillHurtChance){addLet('hurt');toast('A scrape. Worth it?');}else{addLet('thrilled');toast('You made it. Thrilled.');}hide();}
-      else{if(Math.random()<.2){S.dead=true;hide();endDay('It went wrong at '+d.label.toLowerCase().replace(/^climb |^walk /,'')+'. The life ends here, as an accident.');}else{addLet('thrilled');addLet('proud');toast('You made it. People will talk about this.');hide();}}
+      else{if(Math.random()<DEADLY_CHANCE){S.dead=true;hide();endDay('It went wrong at '+d.label.toLowerCase().replace(/^climb |^walk /,'')+'. The life ends here, as an accident.');}else{addLet('thrilled');addLet('proud');toast('You made it. People will talk about this.');hide();}}
       S.calm=0;});
   });
 }
@@ -340,7 +342,7 @@ function endDay(deathText){
     else{const c=CFG.career;let out='';if(p>=c.goodAtOrAbove){S.good++;S.poor=0;}else if(p<c.poorBelow){S.poor++;S.good=0;}else{S.good=S.poor=0;}
       if(S.good>=c.promoteAfterGood&&S.level<c.levels){S.level++;S.good=S.poor=0;out=', promoted to '+title(S.level);addLet('promoted');}
       else if(S.level>1&&S.poor>=c.demoteAfterPoor){S.level--;S.good=S.poor=0;out=', demoted';addLet('demoted');}
-      else if(S.level<=1&&S.poor>=c.fireAfterPoorAtFloor){out=', let go';addLet('let_go');}
+      else if(S.level<=1&&S.poor>=c.fireAfterPoorAtFloor){out=', let go';addLet('let_go');S.job=null;S.good=S.poor=0;S.level=1;}
       lines.push(['Work',`${title(S.level)}, performance ${p.toFixed(2)}${out||(S.good?', one more good season to a promotion':'')}`]);}}
   lines.push(['Mood',BANDS.map((b,i)=>Math.round(S.band[i]/tot*100)+'% '+b.toLowerCase()).filter(x=>!x.startsWith('0%')).join(', ')]);
   lines.push(['Health',`${hd>0?'+':''}${hd} this season, score ${S.health.toFixed(1)}`]);
