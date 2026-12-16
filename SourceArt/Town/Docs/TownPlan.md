@@ -180,6 +180,17 @@ lots by name; the graph only has to make that trip look right.
 3. **One persistent map owned by Slice** (World Partition). Each district is a Level
    Instance the Town studio owns under `Game/Content/ItsHistory/Town/Levels/`, path in
    `levels.json`. Slice loads them from that list; two studios never edit one `.umap`.
+   District blockouts (TWN-07): `Game/Scripts/ith_town_districts.py` runs
+   `Tools/districts.py` and builds each district's level (`LI_Town_Downtown`, `_Flats`,
+   `_Bluff`, `_EastSlope`, `_Outskirts`) with one mesh holding what the sim doesn't build:
+   - Main Street's shopfronts: two or three storeys, a parapet, a glass storefront band
+     and a sign band.
+   - Reserve-lot dressing: a hedge, a garage, a shed or nothing, picked by a hash of the
+     address.
+   - St. Agnes (nave and spire), the Undertow on pilings, the water tower, the Rivoli's
+     screen and booth, the Falls Mall, and the Iron Bridge's truss.
+   Sim buildings and Wren Street stay Slice's. Slice streams each level like
+   `L_Town_Terrain` (`ULevelStreamingDynamic::LoadLevelInstance` at the origin).
 4. **`UIHTownLayout`** (GameInstance subsystem, `Game/Source/ItsHistoryTown`) loads
    `lots.json` and answers `FindLot(Address, OutTransform, OutFootprint)`. Slice's
    follow-up: register the module (uproject, both Target.cs files), call `FindLot` at
