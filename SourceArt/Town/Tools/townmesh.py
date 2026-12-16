@@ -385,20 +385,27 @@ class Builder:
             zs.append(max(self.h(p), self.h(l), self.h(r)) + ROAD_LIFT)
         return zs
 
-    def build_edge(self, e):
-        cls = self.classes[e["class"]]
-        w = e["width"] / 100.0
-        sw = e["sidewalk"] / 100.0
+    def sections(self, e):
+        """The street's cross-sections: (centre points, deck heights), as built."""
         raw = [(p[0] / 100.0, p[1] / 100.0) for p in e["shape"]]
         pts = resample(raw, STEP)
         if not e.get("stub"):
             pts = trim(pts, self.end_trim(e["from"]), self.end_trim(e["to"]))
         if len(pts) < 2:
-            return
-        half = w / 2 + sw
-        zs = self.edge_z(e, pts, half)
+            return pts, []
+        zs = self.edge_z(e, pts, e["width"] / 200.0 + e["sidewalk"] / 100.0)
         if e["class"] != "bridge" and not e.get("stub"):
             self.ease_ends(e, pts, zs)
+        return pts, zs
+
+    def build_edge(self, e):
+        cls = self.classes[e["class"]]
+        w = e["width"] / 100.0
+        sw = e["sidewalk"] / 100.0
+        pts, zs = self.sections(e)
+        if len(pts) < 2:
+            return
+        half = w / 2 + sw
         fr = frames(pts)
         along = [0.0]
         for a, b in zip(pts, pts[1:]):
@@ -612,6 +619,48 @@ def _runs(idxs):
 def build(gen=None):
     gen = gen or tg.generate()
     return Builder(gen).run()
+
+
+class Surface:
+    """Heights of the built street mesh, for things that stand on it (street furniture,
+    walks meeting the sidewalk, street trees): a vertical ray against the very triangles
+    Builder writes, so placements match the geometry exactly (curves, eased ends, pads)."""
+
+    CELL = 5.0
+    WHAT = {"Road": "road", "BridgeDeck": "road", "Sidewalk": "sidewalk", "Verge": "verge", "Path": "path",
+            "Curb": "sidewalk"}
+
+    def __init__(self, gen):
+        mesh = Builder(gen).run().streets_mesh
+        self.tris, self.grid = [], {}
+        for slot in sorted(mesh.slots):
+            pos, _, tris, _ = mesh.slots[slot]
+            for a, b, c in tris:
+                A, B, C = pos[a], pos[b], pos[c]
+                if abs((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0])) < 1e-9:
+                    continue  # vertical: curb faces, skirts
+                k = len(self.tris)
+                self.tris.append((A, B, C, self.WHAT.get(slot, slot)))
+                xs, ys = (A[0], B[0], C[0]), (A[1], B[1], C[1])
+                for i in range(int(math.floor(min(xs) / self.CELL)), int(math.floor(max(xs) / self.CELL)) + 1):
+                    for j in range(int(math.floor(min(ys) / self.CELL)), int(math.floor(max(ys) / self.CELL)) + 1):
+                        self.grid.setdefault((i, j), []).append(k)
+
+    def top(self, p):
+        """(z, what) of the highest paving over p (metres): what is 'road', 'sidewalk',
+        'verge' or 'path'; (None, None) off the paving."""
+        best = None
+        for k in self.grid.get((int(math.floor(p[0] / self.CELL)), int(math.floor(p[1] / self.CELL))), ()):
+            A, B, C, what = self.tris[k]
+            d = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1])
+            l1 = ((B[1] - C[1]) * (p[0] - C[0]) + (C[0] - B[0]) * (p[1] - C[1])) / d
+            l2 = ((C[1] - A[1]) * (p[0] - C[0]) + (A[0] - C[0]) * (p[1] - C[1])) / d
+            l3 = 1.0 - l1 - l2
+            if min(l1, l2, l3) >= -1e-9:
+                z = l1 * A[2] + l2 * B[2] + l3 * C[2]
+                if best is None or z > best[0]:
+                    best = (z, what)
+        return best if best else (None, None)
 
 
 def main(argv=None):

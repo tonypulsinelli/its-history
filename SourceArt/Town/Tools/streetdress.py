@@ -19,8 +19,10 @@ Outputs:
   SM_ITH_Town_Street_<District>.glb one merged grey box per district, under --out
 
 Roadside pieces stand on the sidewalk at the curb where the street has curbs (z = the sidewalk
-top), else just off the back of the verge on the terrain; parked cars sit on the road surface. Nothing goes in Wren's box, on a bridge, in the river, the Falls'
-place volume, the cemetery or a lot's building footprint. Footpaths (Marrow's Walk, Hundred
+top, from townmesh.Surface), else just off the back of the verge on the terrain; parked cars
+sit on the road surface. Nothing goes in Wren's box, on a bridge, in the river, the Falls'
+place volume, the cemetery, a landmark site, a lot's building footprint, or a house's front
+walk or driveway mouth (yards.drive_axis). Footpaths (Marrow's Walk, Hundred
 Steps) are not dressed. No mailboxes: yards are dressed elsewhere.
 
 Units and axes as townmesh.py (glTF metres, UE (X, Y, Z) -> glTF (X, Z, Y)); pivot at the world
@@ -42,6 +44,7 @@ import towngen as tg  # noqa: E402
 import townmesh as tm  # noqa: E402
 import districts as dist  # noqa: E402
 from landmarks import box  # noqa: E402
+import yards as yd  # noqa: E402  (its driveway rule; yards itself runs after this)
 
 CM = 100.0
 DATA_OUT = os.path.join(tg.ROOT, "Data", "Town", "street_dressing.json")
@@ -65,9 +68,9 @@ CAR_SLOT = 6.5                      # m between parking slots
 CAR_CURB_GAP = 0.25                 # m between the car's side and the road edge
 CAR_FILL = 40                       # % of slots taken
 CAR_JUNCTION_CLEAR = 12.0
-DRIVEWAY_HALF = 2.5
 HYDRANT_CLEAR = 4.5
-WALK_BAND = (2.4, 14.0)             # m (across, out from the door): a house's front walk and mailbox
+WALK_BAND = 2.4                     # m across a house's front walk (1.2 m) and its mailbox
+DRIVE_BAND = 3.0                    # m across a driveway mouth (2.4 m)
 PARKED_DISTRICTS = ("downtown", "east_slope")
 BUS_STOPS = (("main_street", "Main Street"), ("elm_street", "Elm Street"))
 
@@ -204,14 +207,24 @@ class StreetDress:
             self.footprints.append(((loc[0] / CM, loc[1] / CM), l["transform"]["yaw"],
                                     l["footprint"][0] / 200.0, l["footprint"][1] / 200.0))
         # each house's front walk (yards.py runs it straight from the door, local -Y, to the
-        # street): roadside pieces slide off it
-        self.walk_bands = []
+        # street) and driveway mouth (yards.drive_axis): no furniture or parked car in them
+        self.bands = []
         for l in gen.lots:
-            if l["kind"] == "House":
-                loc, yaw = l["transform"]["location"], l["transform"]["yaw"]
-                door = l["footprint"][1] / 200.0
-                self.walk_bands.append((local((loc[0] / CM, loc[1] / CM), yaw, 0.0, -door - WALK_BAND[1] / 2),
-                                        yaw, WALK_BAND[0] / 2, WALK_BAND[1] / 2))
+            if l["kind"] != "House" or l.get("wren_street"):
+                continue
+            loc, yaw = l["transform"]["location"], l["transform"]["yaw"]
+            c = (loc[0] / CM, loc[1] / CM)
+            front = l["footprint"][1] / 200.0
+            reach = min((project(self.pts[e["id"]], c)[1] for e in self.edges if e["street"] == l["street"]),
+                        default=front + 14.0)
+            if reach <= front:
+                continue
+            mid = -(front + reach) / 2
+            self.bands.append((local(c, yaw, 0.0, mid), yaw, WALK_BAND / 2, (reach - front) / 2))
+            dx = yd.drive_axis(l)
+            if dx is not None:
+                self.bands.append((local(c, yaw, dx, mid), yaw, DRIVE_BAND / 2, (reach - front) / 2))
+        self.sf = tm.Surface(gen)
         self.instances = []  # [type, x, y, z, yaw, district(, note)] in metres while building
         self.radii = []      # (x, y, r) of everything placed but cars, for spacing
         self.wires = []      # index pairs into instances
@@ -274,13 +287,15 @@ class StreetDress:
             dx, dy = p[0] - bx.c[0], p[1] - bx.c[1]
             if abs(dx * bx.u[0] + dy * bx.u[1]) < bx.hu + r and abs(-dx * bx.u[1] + dy * bx.u[0]) < bx.hv + r:
                 return "site"
-        for c, yaw, hx, hy in self.footprints + ([] if at_curb else self.walk_bands):
+        for c, yaw, hx, hy in self.footprints:
             a = math.radians(yaw)
             dx, dy = p[0] - c[0], p[1] - c[1]
             lx = dx * math.cos(a) + dy * math.sin(a)
             ly = -dx * math.sin(a) + dy * math.cos(a)
             if abs(lx) < hx + 0.5 + r and abs(ly) < hy + 0.5 + r:
                 return "footprint"
+        if self.in_band(p, r):
+            return "walk_or_drive"
         for e in self.edges:
             half = e["width"] / 200.0 + (0.0 if at_curb else e["sidewalk"] / CM) + LANE_CLEAR + r
             if at_curb and e["class"] == "bridge":
@@ -305,14 +320,18 @@ class StreetDress:
         out.append((self.outer(e) + BACK_OF_WALK + r, False))
         return out
 
-    def deck_z(self, e, c, t, curb):
-        """Top of the street at centre-line point c (tangent t): townmesh's flat cross-section
-        (never below the ground under either edge) plus the curb when on the sidewalk."""
-        half = self.outer(e)
-        left = (-t[1], t[0])
-        z = max(self.h(c), self.h((c[0] + left[0] * half, c[1] + left[1] * half)),
-                self.h((c[0] - left[0] * half, c[1] - left[1] * half))) + tm.ROAD_LIFT
-        return z + (tm.CURB if curb else 0.0)
+    def in_band(self, p, r):
+        for c, yaw, hx, hy in self.bands:
+            a = math.radians(yaw)
+            dx, dy = p[0] - c[0], p[1] - c[1]
+            if abs(dx * math.cos(a) + dy * math.sin(a)) < hx + r and abs(-dx * math.sin(a) + dy * math.cos(a)) < hy + r:
+                return True
+        return False
+
+    def paving_z(self, p):
+        """Top of the built street (townmesh sections, eased into the pads) at p, else the ground."""
+        z, _ = self.sf.top(p)
+        return self.h(p) if z is None else z
 
     def add(self, typ, p, yaw, r, note=None, z=None):
         row = [typ, p[0], p[1], self.h(p) if z is None else z, yaw % 360.0, self.gen.district_at(p)]
@@ -346,7 +365,7 @@ class StreetDress:
         for off, curb in self.offsets(e, r):
             p = (c[0] + right[0] * off * side, c[1] + right[1] * off * side)
             if not self.blocked(p, r, curb):
-                return p, u, (self.deck_z(e, c, u, True) if curb else None)
+                return p, u, (self.paving_z(p) if curb else None)
         return None, u, None
 
     def sign_approach(self, n, e, typ, r):
@@ -444,7 +463,7 @@ class StreetDress:
                     reasons.append(why)
                     continue
                 yaw = math.degrees(math.atan2(-left[1] * side, -left[0] * side))  # +X at the road
-                return self.add(typ, p, yaw, r, z=self.deck_z(e, c, t, True) if curb else None), ss
+                return self.add(typ, p, yaw, r, z=self.paving_z(p) if curb else None), ss
         self.skipped.append((typ, "edge %d at %.0f m: %s" % (e["id"], s, ",".join(sorted(set(reasons))))))
         return None, None
 
@@ -505,19 +524,6 @@ class StreetDress:
                     self.try_place("fire_hydrant", e, s, side, 0.3)
 
     # ------------------------------------------------------------------ parked cars
-    def driveways(self, e):
-        """(station, side) of every House lot's transform projected onto this edge."""
-        out = []
-        pts = self.pts[e["id"]]
-        for l in self.gen.lots:
-            if l["kind"] != "House" or l["street"] != e["street"]:
-                continue
-            loc = l["transform"]["location"]
-            s, d, side = project(pts, (loc[0] / CM, loc[1] / CM))
-            if d < 60.0:
-                out.append((s, side))
-        return out
-
     def cars(self):
         junctions = [(n["location"][0] / CM, n["location"][1] / CM) for n in self.roads["nodes"]
                      if len(n["streets"]) >= 2 or n.get("degree", 0) >= 2]
@@ -532,7 +538,6 @@ class StreetDress:
                 continue
             sides = (1, -1) if parking == "both" else (-1,)  # "one": the right of the edge's direction
             pts, L = self.pts[e["id"]], self.len[e["id"]]
-            drives = self.driveways(e)
             off = e["width"] / 200.0 - CAR_W / 2 - CAR_CURB_GAP
             nslots = int(L // CAR_SLOT)
             for side in sides:
@@ -549,7 +554,7 @@ class StreetDress:
                         continue
                     if any(math.hypot(p[0] - q[0], p[1] - q[1]) < CAR_JUNCTION_CLEAR + CAR_LEN / 2 for q in junctions):
                         continue
-                    if any(ds == side and abs(ds_s - s) < DRIVEWAY_HALF + CAR_LEN / 2 for ds_s, ds in drives):
+                    if self.in_band(p, CAR_LEN / 2):
                         continue
                     if any(math.hypot(p[0] - q[0], p[1] - q[1]) < HYDRANT_CLEAR + CAR_LEN / 2 for q in hydrants + stops):
                         continue
@@ -558,7 +563,7 @@ class StreetDress:
                         continue
                     fwd = t if side < 0 else (-t[0], -t[1])  # parked with the traffic on its side
                     self.add("parked_car", p, math.degrees(math.atan2(fwd[1], fwd[0])), CAR_LEN / 2,
-                             z=self.deck_z(e, c, t, False))
+                             z=self.paving_z(p))
                     self.car_meta.append((e["id"], s, side))
 
     # ------------------------------------------------------------------ meshes
@@ -653,9 +658,10 @@ class StreetDress:
             "credit": "A game by Apoth/TP",
             "_doc": "Generated by SourceArt/Town/Tools/streetdress.py from roads.json, lots.json and landmarks.json; "
                     "do not edit. instances: [type, x_cm, y_cm, z_cm, yaw_deg, district(, note)]; cm, UE axes "
-                    "(+X east, +Y north, Z 0 = Wren Street), z on the terrain, yaw points local +X (see each type's "
-                    "note). Roadside pieces stand just off the back of the sidewalk or verge, because sidewalks are "
-                    "raised meshes; parked cars stand on the road edge. wires: pairs of instance indices (power poles) "
+                    "(+X east, +Y north, Z 0 = Wren Street), z = what the piece stands on, yaw points local +X (see "
+                    "each type's note). On curbed streets roadside pieces stand on the sidewalk at the curb (z = the "
+                    "sidewalk top); elsewhere just off the verge (z = the terrain). Parked cars stand on the road "
+                    "surface. Nothing stands in a house's front walk or driveway mouth. wires: pairs of instance indices (power poles) "
                     "strung pole top to pole top. Every street but Wren Street; footpaths are not dressed.",
             "planHash": tg.plan_hash(),
             "types": TYPES,
@@ -683,6 +689,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=os.path.join(tg.ROOT, "SourceArt", "Town", "Generated"))
     ap.add_argument("--check", action="store_true", help="fail if Data/Town/street_dressing.json would change")
+    ap.add_argument("--meshes-only", action="store_true", help="write the .glb files, leave Data/Town alone")
     args = ap.parse_args(argv)
     b = build()
     text = dumps(b.doc())
@@ -697,8 +704,9 @@ def main(argv=None):
             return 1
         print("street_dressing.json current: %d instances" % len(b.instances))
         return 0
-    with open(DATA_OUT, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    if not args.meshes_only:
+        with open(DATA_OUT, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
     os.makedirs(args.out, exist_ok=True)
     for did, mesh in sorted(b.meshes.items()):
         path = os.path.join(args.out, mesh.name + ".glb")

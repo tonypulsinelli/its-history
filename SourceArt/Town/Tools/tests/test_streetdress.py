@@ -14,6 +14,7 @@ import towngen as tg  # noqa: E402
 import townmesh as tm  # noqa: E402
 import streetdress as sd  # noqa: E402
 from test_townmesh import accessor  # noqa: E402
+from meshtop import MeshTop  # noqa: E402
 
 CM = 100.0
 LIGHTS = ("street_lamp", "light_pole", "power_pole_lamp")
@@ -28,6 +29,7 @@ class StreetDressTests(unittest.TestCase):
     def setUpClass(cls):
         cls.gen = tg.generate()
         cls.s = sd.StreetDress(cls.gen).run()
+        cls.mesh_top = MeshTop(cls.gen)
         cls.doc = cls.s.doc()
         cls.rows = cls.doc["instances"]
         cls.t = cls.gen.terrain
@@ -119,28 +121,14 @@ class StreetDressTests(unittest.TestCase):
                                  (r, l["address"]))
 
     def test_on_the_ground(self):
-        """Off the street: on the terrain. On a sidewalk or the road: on townmesh's deck
-        (flat across, never below the ground under either edge), plus the curb on a sidewalk."""
+        """Measured on the built street mesh: a piece on the paving stands on its top (within
+        10 cm: the mesh is flat between 4 m sections and bends on curves, the crown adds 3 cm);
+        off it, on the terrain."""
         for r in self.rows:
             p = self.xy(r)
-            ground = self.t.height(p) * CM
-            wants = []  # where a piece on each street it stands on would sit
-            for e in self.s.edges:
-                if not self.s.dressed(e):
-                    continue
-                pts = self.s.pts[e["id"]]
-                for a, b in zip(pts, pts[1:]):
-                    d, t = sd.seg_dist(p, a, b)
-                    if d < e["width"] / 200.0 + e["sidewalk"] / CM:
-                        L = math.hypot(b[0] - a[0], b[1] - a[1])
-                        u = ((b[0] - a[0]) / L, (b[1] - a[1]) / L)
-                        c = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
-                        wants.append(self.s.deck_z(e, c, u, d > e["width"] / 200.0) * CM)
-            self.assertGreaterEqual(r[3], ground - 1.0, r)
-            if not wants:
-                self.assertLessEqual(abs(r[3] - ground), 5.0, r)
-            else:
-                self.assertLessEqual(min(abs(r[3] - w) for w in wants), 8.0, (r, wants))
+            hit = self.mesh_top.top(p)
+            want = hit[0] * CM if hit else self.t.height(p) * CM
+            self.assertLessEqual(abs(r[3] - want), 10.0, (r, hit))
 
     # ------------------------------------------------------------------ junctions
     def near(self, node, types, radius=25.0):
@@ -246,9 +234,7 @@ class StreetDressTests(unittest.TestCase):
             for l in self.gen.lots:
                 if l["kind"] != "House" or l["street"] != e["street"]:
                     continue
-                ls, ld, lside = sd.project(pts, (l["transform"]["location"][0] / CM, l["transform"]["location"][1] / CM))
-                if ld < 60.0 and lside == side:
-                    self.assertGreaterEqual(abs(ls - s), sd.DRIVEWAY_HALF + sd.CAR_LEN / 2 - 1e-6, (r, l["address"]))
+                self.assertFalse(self.s.in_band(p, 0.0), r)  # not across a walk or driveway mouth
         for a, b in zip(cars, cars[1:]):
             self.assertGreater(math.hypot(a[1] - b[1], a[2] - b[2]), sd.CAR_LEN * CM)
 

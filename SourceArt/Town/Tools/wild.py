@@ -34,15 +34,15 @@ sys.path.insert(0, HERE)
 import towngen as tg  # noqa: E402
 import townmesh as tm  # noqa: E402
 from landmarks import box  # noqa: E402
-from districts import prism  # noqa: E402
+from districts import WREN_BOX, prism  # noqa: E402
 
 CM = 100.0
 DATA_OUT = os.path.join(tg.ROOT, "Data", "Town", "wild.json")
 LANDMARKS = os.path.join(tg.ROOT, "Data", "Town", "landmarks.json")
 STREET_DRESSING = os.path.join(tg.ROOT, "Data", "Town", "street_dressing.json")
 YARD_DRESSING = os.path.join(tg.ROOT, "Data", "Town", "yard_dressing.json")
-PIECE_CLEAR = 0.4        # m between a trunk and a street or yard piece
-WREN_BOX = (92.0, 26.0)       # |x|, |y| m: Slice's
+PIECE_CLEAR = 0.4        # m between a trunk's side and a street or yard piece
+
 ROAD_MARGIN = 1.0             # m past a road's sidewalk
 BANK = 16.0                   # m past the river's half width: the carved banks, riverbank zone only
 EYE = 1.7                     # m: sightline eye height
@@ -72,6 +72,8 @@ TYPES = {
     "reeds":         (1.5, 0.8, 0.0, 0.0, 1.2, "reeds", "At the river's waterline, never in the water."),
     "orchard_apple": (5.0, 2.5, 0.35, 0.25, 5.5, "box", "The co-op's orchard, planted in rows."),
 }
+TREE_LAWN = 0.9          # m from the curb face to a street tree's centre
+TRUNK_HALF_MAX = max(t[3] for t in TYPES.values()) * 1.15 / 2  # m: widest trunk at the largest street-tree scale
 ZONES = ("bluff_woods", "valley_woods", "riverbank", "south_fields", "orchard", "founders_green", "street_trees")
 STREET_TREES = (("elm_street", "maple"), ("oak_avenue", "oak"))
 
@@ -158,6 +160,7 @@ class Wild:
         self.areas = []
         self.spatial = {}             # (i, j) -> [instance index]; lookups only
         self.rejected = {}
+        self.sf = tm.Surface(gen)
         self.build_exclusions()
         self.build_sightlines()
 
@@ -171,7 +174,7 @@ class Wild:
             half = e["width"] / 200.0 + e["sidewalk"] / 100.0 + ROAD_MARGIN
             pts = [(q[0] / CM, q[1] / CM) for q in e["shape"]]
             for a, b in zip(pts, pts[1:]):
-                shapes.append(("road", e["street"], a, b, half))
+                shapes.append(("road", e["street"], a, b, half, e["width"] / 200.0))
         for l in self.gen.lots:
             pc, ps, yaw = l["parcel"]["centre"], l["parcel"]["size"], math.radians(l["transform"]["yaw"])
             shapes.append(("box", ("lot", l["address"]), (pc[0] / CM, pc[1] / CM), (math.cos(yaw), math.sin(yaw)),
@@ -191,8 +194,9 @@ class Wild:
                 typ, x, y, _, yaw = row[:5]
                 fx, fy = doc["types"][typ].get("ground_cm", doc["types"][typ]["footprint_cm"])
                 a = math.radians(yaw)
+                pad = PIECE_CLEAR + TRUNK_HALF_MAX
                 shapes.append(("box", (tag, typ), (x / CM, y / CM), (math.cos(a), math.sin(a)),
-                               fx / 200.0 + PIECE_CLEAR, fy / 200.0 + PIECE_CLEAR))
+                               fx / 200.0 + pad, fy / 200.0 + pad))
         pv = self.lmk["landmarks"]["the_falls"]["placeVolume"]
         self.falls_box = ((pv["centre"][0] / CM, pv["centre"][1] / CM), (1.0, 0.0),
                           pv["size"][0] / 200.0, pv["size"][1] / 200.0)
@@ -244,7 +248,7 @@ class Wild:
             s = self.shapes[k]
             if s[0] == "road":
                 if s[1] == own_street:
-                    if seg_dist(p, s[2], s[3]) < s[4] - ROAD_MARGIN - 1.2:  # keep off the carriageway and curb
+                    if seg_dist(p, s[2], s[3]) < s[5] + 0.5:  # keep off the carriageway and curb
                         return "road"
                 elif seg_dist(p, s[2], s[3]) < s[4] + margin:
                     return "road"
@@ -300,7 +304,14 @@ class Wild:
             why = "spacing"
         z = None
         if why is None:
-            z = round(self.t.height(p) * CM) / CM
+            z = self.t.height(p)
+            if zone == "street_trees":  # on the raised sidewalk: stand on its top
+                top, _ = self.sf.top(p)
+                if top is None:
+                    why = "no_sidewalk"  # a gap in the paving (a junction's corner)
+                else:
+                    z = max(z, top)
+            z = round(z * CM) / CM
             if not self.crown_clear(kind, p, z, scale):
                 why = "sightline"
         if why:
@@ -347,7 +358,8 @@ class Wild:
     def street_trees(self):
         for sid, kind in STREET_TREES:
             s = self.gen.streets[sid]
-            half = self.gen.road_half(s)
+            curb = self.gen.classes[s["class"]]["width"] * 0.5  # the tree lawn: just in from the curb
+            off = curb + TREE_LAWN
             pts = [tuple(q) for q in s["points"]]
             total = tg.polyline_length(pts)
             for side in (-1, 1):
@@ -356,9 +368,14 @@ class Wild:
                 while st < total - 12.0:
                     p, t, _ = tg.point_at(pts, st)
                     n = tg.right_of(t)
-                    q = (p[0] + n[0] * side * (half - 0.4), p[1] + n[1] * side * (half - 0.4))
                     u = rnd(sid, side, k)
-                    self.place("street_trees", kind, q, u[3] * 360.0, 0.85 + 0.3 * u[4], own_street=sid, margin=0.0)
+                    for ds in (0.0, 2.0, -2.0, 4.0, -4.0):  # slide off a lamp, hydrant or sign
+                        pp, tt, _ = tg.point_at(pts, st + ds)
+                        nn = tg.right_of(tt)
+                        q = (pp[0] + nn[0] * side * off, pp[1] + nn[1] * side * off)
+                        if self.place("street_trees", kind, q, u[3] * 360.0, 0.85 + 0.3 * u[4], own_street=sid,
+                                      margin=0.0):
+                            break
                     st += 15.0
                     k += 1
 
@@ -610,6 +627,7 @@ def main(argv=None):
     ap.add_argument("--out", default=os.path.join(tg.ROOT, "SourceArt", "Town", "Generated"))
     ap.add_argument("--check", action="store_true", help="fail if Data/Town/wild.json would change")
     ap.add_argument("--data-only", action="store_true", help="write wild.json, skip the .glb files")
+    ap.add_argument("--meshes-only", action="store_true", help="write the .glb files, leave Data/Town alone")
     args = ap.parse_args(argv)
     w = build()
     text = dumps(w.doc())
@@ -627,13 +645,16 @@ def main(argv=None):
             return 1
         print("wild.json current: %d instances (%s)" % (len(w.instances), summary))
         return 0
-    with open(DATA_OUT, "w", encoding="utf-8", newline="\n") as f:
-        f.write(text)
+    if not args.meshes_only:
+        with open(DATA_OUT, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
     print("%s: %d instances (%s), %d areas, %d bytes" % (DATA_OUT, len(w.instances), summary, len(w.areas), len(text)))
     if args.data_only:
         return 0
     os.makedirs(args.out, exist_ok=True)
     for zone, mesh in w.meshes().items():
+        if not mesh.triangle_count():
+            continue  # nothing there: no empty asset to import
         path = os.path.join(args.out, mesh.name + ".glb")
         tm.write_glb(mesh, path, {"planHash": tg.plan_hash(), "zone": zone})
         print("%s: %d triangles" % (path, mesh.triangle_count()))

@@ -67,9 +67,16 @@ def plan():
 
 
 def write_meshes():
-    streetdress.main(["--out", GENERATED])
-    yards.main(["--out", GENERATED])
-    wild.main(["--out", GENERATED])
+    """Fresh .glb files only (the Data/Town JSON is the committed contract; never rewritten
+    here). Old copies go first, so a mesh a generator stops writing is not imported stale."""
+    for _, names in plan():
+        for n in names:
+            path = os.path.join(GENERATED, n + ".glb")
+            if os.path.exists(path):
+                os.remove(path)
+    for mod in (streetdress, yards, wild):
+        if mod.main(["--out", GENERATED, "--meshes-only"]) != 0:
+            raise RuntimeError(mod.__name__ + " failed")
 
 
 def main():

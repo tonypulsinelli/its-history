@@ -207,15 +207,19 @@ lots by name; the graph only has to make that trip look right.
    editor only (runner step `run_script_editor`). Rules the three share:
    - Lamps, hydrants and signs stand on the sidewalk at the curb on curbed streets (z is
      the sidewalk top); on uncurbed streets they stand just off the verge and slide off
-     each house's front-walk band. Parked cars sit on the road surface.
+     each house's front-walk band. No piece or parked car stands in a front walk or
+     driveway mouth (`yards.drive_axis` is the shared rule). Heights come from
+     `townmesh.Surface`, the built street's own sections. Parked cars sit on the road.
    - Yard pieces keep 0.2 m off every street piece's ground footprint (`ground_cm`: the
-     post, not the lamp arm); every sim house keeps its front walk and mailbox.
-   - Trunks keep 0.4 m off every street and yard piece, and off sightlines.
+     post, not the lamp arm); every sim house keeps its front walk and mailbox. Walks and
+     driveways ramp up (0.35 per metre) to meet a sidewalk that is higher than the yard.
+   - Trunks keep 0.4 m (trunk side) off every street and yard piece, and off sightlines.
+     Street trees stand on the sidewalk top.
    The JSON files are the contract for the PCG pass below, which swaps the grey boxes for
    kit meshes and dresses by Wear.
 6. **PCG, driven by the data:**
    - *Street* graph per road edge: curbs, gutters, street lights every 30 m, hydrants,
-     mailboxes, power poles on the Flats and outskirts (wires, not buried), parked cars
+     power poles on the Flats and outskirts (wires, not buried), parked cars
      from the era mix (station wagons beside hatchbacks).
    - *Parcel* graph per lot: fence line, path to the door, driveway, yard dressing by
      zoning and by the building's Wear (mown to overgrown, toys to rust), using

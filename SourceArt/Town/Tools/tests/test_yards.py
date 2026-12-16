@@ -15,6 +15,7 @@ import townmesh as tm  # noqa: E402
 import yards  # noqa: E402
 from landmarks import dist_point_segment  # noqa: E402
 from test_townmesh import accessor  # noqa: E402
+from meshtop import MeshTop  # noqa: E402
 
 CM = 100.0
 FENCES = ("fence_picket", "fence_chain")
@@ -38,6 +39,7 @@ class YardTests(unittest.TestCase):
         cls.y = yards.Yards(cls.gen).run()
         cls.text = yards.dumps(cls.y.doc())
         cls.lots = {l["address"]: l for l in cls.gen.lots}
+        cls.mesh_top = MeshTop(cls.gen)
         cls.dir = tempfile.mkdtemp()
         cls.glb = {}
         for did, mesh in cls.y.meshes.items():
@@ -46,6 +48,30 @@ class YardTests(unittest.TestCase):
             cls.glb[did] = tm.read_glb(path)
 
     # ------------------------------------------------------------------ data file
+    def test_walks_and_drives_meet_the_sidewalk_without_a_step_up(self):
+        """Measured on the built street mesh: the slab at a walk's or driveway's street end is
+        no more than 5 cm below the paving it meets."""
+        n = 0
+        for addr, (door, end, _) in self.y.walks.items():
+            self._meets(addr, "walk_slab", end, door)
+            n += 1
+        for addr, (end, back) in self.y.drives.items():
+            self._meets(addr, "drive_slab", end, back)
+        self.assertGreater(n, 100)
+
+    def _meets(self, addr, typ, end, other):
+        L = math.hypot(other[0] - end[0], other[1] - end[1])
+        d = ((other[0] - end[0]) / L, (other[1] - end[1]) / L)
+        out = (end[0] - d[0] * 0.3, end[1] - d[1] * 0.3)
+        hit = self.mesh_top.top(out)
+        if hit is None:
+            return  # the paving has a gap there (corner of a junction): nothing to meet
+        first = min((r for r in self.y.instances if r[0] == typ and r[5] == addr),
+                    key=lambda r: math.hypot(r[1] / CM - end[0], r[2] / CM - end[1]))
+        top = max(z1 for k, b, z0, z1, a in self.y.pieces if a == addr and k == typ
+                  and math.hypot(b.c[0] - first[1] / CM, b.c[1] - first[2] / CM) < 0.02)
+        self.assertGreaterEqual(top, hit[0] - 0.05, (addr, typ, top, hit))
+
     def test_clear_of_street_furniture(self):
         """No yard piece stands on a street piece's ground footprint (street_dressing.json)."""
         with open(yards.STREET_DRESSING, encoding="utf-8") as f:
@@ -268,7 +294,11 @@ class YardTests(unittest.TestCase):
     def test_everything_sits_on_the_ground(self):
         t = self.gen.terrain
         for r in self.y.instances:
-            self.assertLessEqual(abs(r[3] - t.height((r[1] / CM, r[2] / CM)) * CM), 0.51, r)
+            g = t.height((r[1] / CM, r[2] / CM)) * CM
+            if r[0] in ("walk_slab", "drive_slab"):  # may ramp up to a higher sidewalk
+                self.assertGreaterEqual(r[3], g - 0.51, r)
+            else:
+                self.assertLessEqual(abs(r[3] - g), 0.51, r)
         for kind, b, z0, z1, addr in self.y.pieces:
             zs = [t.height(p) for p in yards.points_of(b)]
             self.assertLess(z0, min(zs), (kind, addr))       # bottom under the lowest ground

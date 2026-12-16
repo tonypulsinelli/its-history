@@ -43,6 +43,7 @@ DATA_OUT = os.path.join(tg.ROOT, "Data", "Town", "yard_dressing.json")
 LANDMARKS = os.path.join(tg.ROOT, "Data", "Town", "landmarks.json")
 STREET_DRESSING = os.path.join(tg.ROOT, "Data", "Town", "street_dressing.json")
 STREET_CLEAR = 0.2       # m kept between yard pieces and street furniture
+RAMP_GRADE = 0.35        # rise per metre where a walk or driveway climbs to a higher sidewalk
 MESH_PREFIX = "SM_ITH_Town_Yard_"
 WREN_BOX = dist.WREN_BOX
 
@@ -122,6 +123,26 @@ def points_of(b):
     return cs + mids + [b.c]
 
 
+def drive_side(address):
+    """+1 or -1: which side of the house (lot-local X) a driveway goes."""
+    return 1 if pick(address + "|drive_side", 2) else -1
+
+
+def drive_axis(lot):
+    """Lot-local X of the driveway's centre line, or None if the lot gets none (a quarter
+    don't, by hash) or it won't fit the parcel. streetdress keeps the mouth clear with it."""
+    if pick(lot["address"] + "|drive", 4) == 0:
+        return None
+    yaw = lot["transform"]["yaw"]
+    u, v = frame(yaw)
+    loc = lot["transform"]["location"]
+    pc, ps = lot["parcel"]["centre"], lot["parcel"]["size"]
+    dxc, dyc = (pc[0] - loc[0]) / CM, (pc[1] - loc[1]) / CM
+    px, hx = dxc * u[0] + dyc * u[1], ps[0] / 200.0
+    dx = drive_side(lot["address"]) * (lot["footprint"][0] / 200.0 + FOOT_CLEAR + 0.02 + DRIVE_W / 2)
+    return dx if abs(dx - px) + DRIVE_W / 2 <= hx - 0.05 else None
+
+
 class Grid:
     """Things binned by 20 m cell, so a query only looks nearby."""
 
@@ -156,6 +177,7 @@ class Yards:
         self.walks = {}          # address -> (door point, street-end point, street id)
         self.clear = {}          # address -> [tg.Box] the fences keep off (walk, drive, mailbox)
         self.drives = {}
+        self.sf = tm.Surface(gen)
         self.fence_cands = []    # (lot, style, centre, yaw, tg.Box) before neighbours share a run         # address -> (street-end point, house-end point)
         self.solids()
 
@@ -266,14 +288,27 @@ class Yards:
         zs = [self.h(p) for p in points_of(b)]
         return min(zs), max(zs)
 
-    def emit(self, kind, p, yaw, lot, b):
+    def emit(self, kind, p, yaw, lot, b, floor=None):
+        """floor: lift the piece's top to at least this height (a walk or driveway ramping up
+        to the sidewalk it meets); the piece is then a solid block down into the ground."""
         x, y = int(round(p[0] * CM)), int(round(p[1] * CM))
         z = self.h((x / CM, y / CM))  # the ground under the written point
+        lo, hi = self.footing(b)
+        if floor is not None and floor > hi:
+            z, hi = z + (floor - hi), floor
         self.instances.append([kind, x, y, int(round(z * CM)),
                                round(((yaw + 180.0) % 360.0) - 180.0, 1), lot["address"], lot["district"]])
-        lo, hi = self.footing(b)
         self.pieces.append((kind, b, lo - BURY, hi, lot["address"]))
         return lo - BURY, hi
+
+    def ramp(self, end):
+        """f(distance from the street end) -> the least height a walk or driveway slab may
+        have there: the paving's top at `end`, falling at RAMP_GRADE, so it meets the
+        sidewalk without a step up. None off the paving."""
+        z, _ = self.sf.top(end)
+        if z is None:
+            return lambda d: None
+        return lambda d: z - RAMP_GRADE * max(d, 0.0)
 
     # ------------------------------------------------------------------ one lot
     def lot(self, lot):
@@ -322,26 +357,28 @@ class Yards:
                 walk.append(cy)
             ok = all(self.blocked(B(0.0, cy, WALK_W, WALK_STEP), street, addr) is None for cy in walk)
             if ok:
+                floor = self.ramp(W(0.0, ys - 0.3))
                 for cy in walk:
                     b = B(0.0, cy, WALK_W, WALK_STEP)
-                    z0, z1 = self.emit("walk_slab", b.c, yaw, lot, b)
+                    z0, z1 = self.emit("walk_slab", b.c, yaw, lot, b, floor(cy - ys - WALK_STEP / 2))
                     box(m, "Concrete", b.c, (WALK_W, WALK_STEP), z0, z1 + 0.04, yaw=yaw)
                 self.walks[addr] = (W(0.0, door), W(0.0, ys), street)
                 clear.append(B(0.0, (ys + door) / 2, WALK_W, door - ys))
             # driveway beside the house
-            side = 1 if pick(addr + "|drive_side", 2) else -1
+            side = drive_side(addr)
             car = None
-            if pick(addr + "|drive", 4) != 0:
-                dx = side * (fx / 2 + FOOT_CLEAR + 0.02 + DRIVE_W / 2)
-                if abs(dx - px) + DRIVE_W / 2 <= hx - 0.05:
+            dx = drive_axis(lot)
+            if dx is not None:
+                if True:
                     end = fy / 2
                     L = end - ys
                     n = max(1, int(math.ceil(L / DRIVE_STEP - 1e-9)))
                     slabs = [ys + DRIVE_STEP / 2 + i * DRIVE_STEP if i < n - 1 else end - DRIVE_STEP / 2 for i in range(n)]
                     if all(self.blocked(B(dx, cy, DRIVE_W, DRIVE_STEP), street) is None for cy in slabs):
+                        floor = self.ramp(W(dx, ys - 0.3))
                         for cy in slabs:
                             b = B(dx, cy, DRIVE_W, DRIVE_STEP)
-                            z0, z1 = self.emit("drive_slab", b.c, yaw, lot, b)
+                            z0, z1 = self.emit("drive_slab", b.c, yaw, lot, b, floor(cy - ys - DRIVE_STEP / 2))
                             box(m, "Asphalt", b.c, (DRIVE_W, DRIVE_STEP), z0, z1 + 0.04, yaw=yaw)
                         clear.append(B(dx, (ys + end) / 2, DRIVE_W, end - ys))
                         self.drives[addr] = (W(dx, ys), W(dx, end))
@@ -532,6 +569,8 @@ def main(argv=None):
             f.write(text)
     os.makedirs(args.out, exist_ok=True)
     for did, mesh in y.meshes.items():
+        if not mesh.triangle_count():
+            continue  # nothing there: no empty asset to import
         path = os.path.join(args.out, mesh.name + ".glb")
         tm.write_glb(mesh, path, {"planHash": tg.plan_hash(), "district": did, "level": y.levels[did]["level"]})
         print("%s: %d triangles" % (path, mesh.triangle_count()))

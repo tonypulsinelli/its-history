@@ -14,6 +14,7 @@ import towngen as tg  # noqa: E402
 import townmesh as tm  # noqa: E402
 import wild  # noqa: E402
 from test_townmesh import accessor  # noqa: E402
+from meshtop import MeshTop  # noqa: E402
 
 CM = 100.0
 
@@ -35,6 +36,7 @@ class WildTests(unittest.TestCase):
     def setUpClass(cls):
         cls.gen = tg.generate()
         cls.t = cls.gen.terrain
+        cls.mesh_top = MeshTop(cls.gen)
         cls.w = wild.Wild(cls.gen).run()
         cls.doc = cls.w.doc()
         cls.text = wild.dumps(cls.doc)
@@ -103,8 +105,13 @@ class WildTests(unittest.TestCase):
 
     def test_on_the_ground_and_in_bounds(self):
         b0, b1 = self.gen.plan["bounds"]["min"], self.gen.plan["bounds"]["max"]
-        for k, x, y, z, *_ in self.inst:
-            self.assertAlmostEqual(z, self.t.height((x, y)), delta=0.011)
+        for k, x, y, z, yaw, sc, zone in self.inst:
+            if zone == "street_trees":  # on the sidewalk's top (the built mesh), else the ground
+                hit = self.mesh_top.top((x, y))
+                self.assertIsNotNone(hit, (k, x, y))
+                self.assertAlmostEqual(z, max(hit[0], self.t.height((x, y))), delta=0.10)  # mesh bends on curves
+            else:
+                self.assertAlmostEqual(z, self.t.height((x, y)), delta=0.011)
             self.assertTrue(b0[0] < x < b1[0] and b0[1] < y < b1[1], (k, x, y))
 
     def test_nothing_in_wren_box(self):
