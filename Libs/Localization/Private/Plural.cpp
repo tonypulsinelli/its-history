@@ -225,5 +225,34 @@ PluralCategory ordinalCategory(std::string_view culture, int64_t count) {
   return P::Other;
 }
 
+std::vector<PluralCategory> requiredCategories(std::string_view culture, bool ordinal) {
+  using P = PluralCategory;
+  const CultureRules& r = rulesFor(culture);
+  if (ordinal) {
+    switch (r.ordinal) {
+      case Ordinal::En: return {P::One, P::Two, P::Few, P::Other};
+      case Ordinal::Fr: return {P::One, P::Other};
+      case Ordinal::It: return {P::Many, P::Other};
+      case Ordinal::Sv: return {P::One, P::Other};
+      case Ordinal::Uk: return {P::Few, P::Other};
+      case Ordinal::OtherOnly: return {P::Other};
+    }
+    return {P::Other};
+  }
+  switch (r.cardinal) {
+    case Cardinal::OneIV0: return {P::One, P::Other};
+    case Cardinal::NIs1: return {P::One, P::Other};
+    case Cardinal::Es: return {P::One, P::Many, P::Other};
+    case Cardinal::ItPtPT: return {P::One, P::Many, P::Other};
+    case Cardinal::FrPt: return {P::One, P::Many, P::Other};
+    case Cardinal::Pl: return {P::One, P::Few, P::Many, P::Other};
+    case Cardinal::RuUk: return {P::One, P::Few, P::Many, P::Other};
+    case Cardinal::Cs: return {P::One, P::Few, P::Other};  // many: v != 0 only
+    case Cardinal::Ar: return {P::Zero, P::One, P::Two, P::Few, P::Many, P::Other};
+    case Cardinal::OtherOnly: return {P::Other};
+  }
+  return {P::Other};
+}
+
 } // namespace loc
 } // namespace ih
