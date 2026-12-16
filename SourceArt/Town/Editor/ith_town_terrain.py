@@ -61,17 +61,14 @@ def ensure_heightmap():
 
 def ground_material():
     reg = unreal.AssetRegistryHelpers.get_asset_registry()
-    found = reg.get_assets_by_path(GROUND_MATERIAL_DIR, recursive=True)
-    names = sorted(str(a.asset_name) for a in found if str(a.asset_name).startswith("MI_ITH_Ground"))
-    for pick in [n for n in names if "Grass" in n] + names:
-        mat = unreal.load_asset(GROUND_MATERIAL_DIR + "/" + pick)
-        if mat is None:
-            for a in found:
-                if str(a.asset_name) == pick:
-                    mat = unreal.load_asset(str(a.package_name))
-                    break
+    reg.scan_paths_synchronous([GROUND_MATERIAL_DIR], True)  # headless runs may not have scanned yet
+    found = [a for a in reg.get_assets_by_path(GROUND_MATERIAL_DIR, recursive=True)
+             if str(a.asset_name).startswith("MI_ITH_Ground")]
+    found.sort(key=lambda a: ("Grass" not in str(a.asset_name), str(a.asset_name)))
+    for a in found:
+        mat = unreal.load_asset(str(a.package_name))
         if mat:
-            log("ground material " + pick)
+            log("ground material " + str(a.asset_name))
             return mat
     log("no MI_ITH_Ground* yet; engine default material")
     return None
@@ -79,10 +76,14 @@ def ground_material():
 
 def open_level():
     les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    # A plain level (no World Partition): Slice streams it as a sublevel, or wraps it
+    # in a Level Instance if its map is partitioned.
     if unreal.EditorAssetLibrary.does_asset_exist(LEVEL):
-        les.load_level(LEVEL)
+        ok = les.load_level(LEVEL)
     else:
-        les.new_level(LEVEL)
+        ok = les.new_level(LEVEL)
+    if not ok:
+        raise RuntimeError("could not open or create " + LEVEL)
     return les
 
 

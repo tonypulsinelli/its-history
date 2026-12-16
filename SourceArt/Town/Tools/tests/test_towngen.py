@@ -245,7 +245,10 @@ class TownGenTests(unittest.TestCase):
             self.assertEqual(side, json.loads(json.dumps(info)))
             self.assertAlmostEqual(side["landscapeScale"][2], (side["maxZ_m"] - side["minZ_m"]) / 512 * 100, places=3)
             self.assertEqual(side["planHash"], tg.plan_hash())
-            # Wren Street (origin) sits at Z 0: decode the vertex at the origin.
+            # Z 0 (Wren Street) decodes back to world Z 0 at the actor's location.
+            zero = round((0 - side["minZ_m"]) / (side["maxZ_m"] - side["minZ_m"]) * 65535)
+            world = side["landscapeLocation_cm"][2] + (zero - 32768) / 128.0 * side["landscapeScale"][2]
+            self.assertAlmostEqual(world, 0.0, delta=1.0)
             b0 = self.plan["bounds"]["min"]
             self.assertEqual(side["landscapeLocation_cm"][:2], [b0[0] * 100, b0[1] * 100])
 

@@ -784,14 +784,18 @@ def write_heightmap(gen, path, size=2017):
     b0 = gen.plan["bounds"]["min"]
     lo, hi = -20.0, 60.0  # metres above Wren Street mapped onto 0..65535
     rows = []
+    clamped = 0
     for j in range(size):
         y = b0[1] + j  # 1 m per vertex
         row = bytearray()
         for i in range(size):
             z = gen.terrain.height((b0[0] + i, y))
             v = int(round((z - lo) / (hi - lo) * 65535))
+            clamped += v < 0 or v > 65535
             row += struct.pack("<H", min(max(v, 0), 65535))
         rows.append(bytes(row))
+    if clamped:
+        print("warning: %d heightfield vertices outside %.0f..%.0f m were clamped" % (clamped, lo, hi), file=sys.stderr)
     with open(path, "wb") as f:
         for r in rows:
             f.write(r)
@@ -811,7 +815,7 @@ def plan_hash():
     h = hashlib.sha256()
     for p in (PLAN, os.path.abspath(__file__)):
         with open(p, "rb") as f:
-            h.update(f.read())
+            h.update(f.read().replace(b"\r\n", b"\n"))  # same hash on a CRLF checkout
     return h.hexdigest()[:16]
 
 
