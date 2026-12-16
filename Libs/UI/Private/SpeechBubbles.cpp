@@ -135,7 +135,7 @@ std::vector<SpeechBubbleVM> pickSpeechBubbles(const std::vector<SpeechInput>& in
       v.alpha = 1.0f;
     } else {
       const double t = (s->distanceCm - rules.fadeFromCm) / (rules.hideFromCm - rules.fadeFromCm);
-      v.alpha = float(1.0 - 0.65 * t); // never fainter than 35% while shown
+      v.alpha = float(1.0 - 0.65 * t); // never fainter than 35% while shown (28% for a quiet line)
     }
     v.quiet = s->quiet;
     if (v.quiet) v.alpha *= rules.quietAlpha;

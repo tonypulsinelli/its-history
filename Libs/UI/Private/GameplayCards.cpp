@@ -226,7 +226,7 @@ std::string activityLine(const std::string& label, double hoursLeft, bool fromAu
   std::string s = safeText(label);
   if (s.empty()) return "";
   if (hoursLeft >= 0.75) {
-    const long long h = (long long)(hoursLeft + 0.5);
+    const long long h = (long long)((hoursLeft > 1e6 ? 1e6 : hoursLeft) + 0.5); // inf can't overflow the cast (QA fuzz)
     s += h == 1 ? " \xC2\xB7 about an hour left" : " \xC2\xB7 about " + std::to_string(h) + " hours left";
   } else if (hoursLeft > 0.05) {
     s += " \xC2\xB7 almost done";
