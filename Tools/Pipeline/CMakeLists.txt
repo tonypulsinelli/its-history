@@ -16,3 +16,6 @@ add_test(NAME pipeline_assets
 add_test(NAME pipeline_package_summary
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/Runner/package_report.py
                  --selftest)
+# Shot diff: PNG decode (all filter types), SAME/CHANGED/MISSING/NEW/SIZE, heat maps.
+add_test(NAME pipeline_shotdiff
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/shotdiff.py --selftest)
