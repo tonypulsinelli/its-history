@@ -144,6 +144,8 @@
     "maxMemoriesPerPerson": 40,
     "recordLegibleBelowCondition": 25,
     "slipWitnessSuspicion": 0.15,
+    "slipMaxWitnessesCounted": 2,
+    "deadLetterMaxYears": 1000,
     "scandalOpinionHit": 0.12,
     "insultOpinionHit": 0.03
   },

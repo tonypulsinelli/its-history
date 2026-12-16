@@ -1015,3 +1015,52 @@ TEST_CASE(deeply_nested_json_is_rejected_not_a_crash) {
   CHECK(!sim.loadNarrative(src, err));
   CHECK(!err.empty());
 }
+
+// ---- QA-01..04: player verbs hold against bad input ---------------------------
+
+TEST_CASE(player_verbs_refuse_any_negative_id) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 30);
+  PlayerApi& api = f.sim.player();
+  for (PersonId bad : {PersonId(-2), PersonId(-1000), PersonId(-2147483647)}) {
+    CHECK(!api.befriend(bad));
+    CHECK(!api.insult(bad));
+    CHECK(!api.flirt(bad));
+    CHECK(!api.sabotage(bad, f.w().living[0]));
+    CHECK(!api.tellFact(bad, 0));
+  }
+}
+
+TEST_CASE(a_slip_counts_each_witness_once_and_costs_an_action) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 30);
+  const PersonId witness = f.findSingle(Sex::Female, 20, 60);
+  const FactId secret = f.w().addFact(FactKind::Town, 0.9, "A secret", {f.me().id, witness});
+  f.w().witness(secret);
+  f.sim.player().die("Accident", false);
+  CHECK(f.sim.resolveAfterlife());
+  f.makeAdult(Sex::Female, 20);
+  PlayerApi& api = f.sim.player();
+  const PersonId v = f.w().living[0] == f.me().id ? f.w().living[1] : f.w().living[0];
+  const int before = api.actionsLeft();
+  const double u0 = f.me().uncanny;
+  CHECK(api.actOnPastLife(secret, std::vector<PersonId>(10, v)));
+  CHECK(f.me().uncanny - u0 < f.w().cfg.knowledge.slipWitnessSuspicion * 1.5); // one witness, once
+  CHECK(api.actionsLeft() == before - 1);
+  while (api.actionsLeft() > 0) api.actOnPastLife(secret, {v});
+  CHECK(!api.actOnPastLife(secret, {v})); // out of actions this week
+  CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Old Soul"));
+}
+
+TEST_CASE(a_dead_letter_year_is_clamped) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 30);
+  World& w = f.w();
+  const RecordId far = f.sim.player().writeDeadLetter("hello", 2147483000);
+  CHECK(far != kNone);
+  CHECK(w.record(far).deliverOn == w.cfg.knowledge.deadLetterMaxYears * kDaysPerYear);
+  f.w().playerActionsUsed = 0;
+  const RecordId past = f.sim.player().writeDeadLetter("hello", -2147483000);
+  CHECK(past != kNone);
+  CHECK(w.record(past).deliverOn == 0);
+}

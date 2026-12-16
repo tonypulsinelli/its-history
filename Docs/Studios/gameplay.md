@@ -95,3 +95,13 @@ sim's `realSecondsPerSimDay` by `normalScale`. Numbers come from
 - **Audio:** loop-day stillness, Sign cues by `signIntensity`.
 - **World art / Town:** Sign set dressing, dare locations.
 - **Slice:** direct control and the Shoulder camera in the player controller.
+
+## Web prototype (GPL-02)
+
+**[One played day](https://claude.ai/artifact/ToLxB45THff8bDZw6Nn4o5)**: one
+season-day in the browser, using the shipped `Data/Gameplay/gameplay.json`
+(needs, Autopilot, plan queue, stance and beat cards, dares, habits, the
+pacing director with Skip ahead, a loop day, the season summary). Source in
+`SourceArt/Gameplay/Prototype/`: edit `template.html`, then run `build.py`
+to bake the current data into `index.html`. Beat cards there are samples
+until Narrative writes the decks; Deadly dares roll in the page only.

@@ -1,0 +1,14 @@
+{
+  "note": "QA proposal, 2026-12-16: 60 fps at 1440p, Epic scalability, Lumen + Nanite + Virtual Shadow Maps, on Tony's PC (the only Unreal machine). Revise at each milestone gate. Column names are the UE CSV profiler's; the first one present is used.",
+  "metrics": [
+    {"name": "Frame time", "columns": ["FrameTime"], "p95": 16.7, "unit": "ms"},
+    {"name": "Game thread", "columns": ["GameThreadTime"], "p95": 10.0, "unit": "ms"},
+    {"name": "Render thread", "columns": ["RenderThreadTime"], "p95": 12.0, "unit": "ms"},
+    {"name": "GPU", "columns": ["GPUTime", "GPU/Total"], "p95": 15.0, "unit": "ms"},
+    {"name": "Lumen (GPU)", "columns": ["GPU/LumenSceneUpdate", "GPU/Lumen"], "p95": 4.0, "unit": "ms"},
+    {"name": "Shadow depths (VSM, GPU)", "columns": ["GPU/ShadowDepths"], "p95": 3.0, "unit": "ms"},
+    {"name": "Nanite (GPU)", "columns": ["GPU/Nanite", "GPU/NaniteVisBuffer"], "p95": 3.0, "unit": "ms"},
+    {"name": "Physical memory used", "columns": ["Memory/PhysicalUsedMB", "PhysicalUsedMB"], "p95": 12000, "unit": "MB"},
+    {"name": "Sim step (game thread)", "columns": ["Exclusive/GameThread/IHSimStep", "IHSimStep"], "p95": 2.0, "unit": "ms"}
+  ]
+}

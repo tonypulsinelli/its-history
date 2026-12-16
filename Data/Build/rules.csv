@@ -1,0 +1,24 @@
+# Build mode rules for It's History (a game by Apoth/TP). Owner: Build (BLD).
+# Read by Libs/Build (ihb::Rules::parseCsv); defaults in Rules (Catalog.h) must match:
+# the library tests fail if they drift. Chances are basis points (out of 10000) per owner change.
+key,value
+teen_age,13
+adult_age,18
+setback_cells,1
+max_coverage_pct,60
+max_storeys_house,2
+max_storeys_shop,3
+permit_fee,15
+permit_days,7
+demolish_pct,10
+refund_pct,25
+min_condition_to_extend,40
+max_pool_drop_cm,120
+replace_decor_bp,5500
+demolish_yard_bp,2500
+demolish_structure_bp,800
+renovate_bp,3500
+renovate_min_wealth,300
+renovated_condition,85
+affinity_effect_pct,60
+kin_keep_pct,50
