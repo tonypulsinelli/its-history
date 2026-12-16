@@ -244,6 +244,8 @@ public:
 	// Omens met of omens dealt, and whether the next birth is the player's choice.
 	UFUNCTION(BlueprintPure, Category = "It's History|Omens")
 	FIhOmenMeterVM GetOmenMeter() const { return OmenMeter; }
+	// A one-line note about the player as a HUD news toast (brief cards' season news, UI-22).
+	void ShowBriefNews(const FString& Text);
 
 	// --- reads ------------------------------------------------------------------------
 	UFUNCTION(BlueprintPure, Category = "It's History|UI")

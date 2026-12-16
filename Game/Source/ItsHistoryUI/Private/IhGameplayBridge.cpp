@@ -334,8 +334,20 @@ void UIhGameplayBridge::HandleSeasonEnded(const FIHSeasonSummary& Summary)
 	In.jobTitle = IhGameplayBridgeImpl::S(Summary.JobTitle);
 	In.healthDelta = Summary.HealthDelta;
 	In.miserableShare = Summary.MiserableShare;
+	const ih::ui::GameplayCardVM Dawn = ih::ui::buildDawnCard(In);
+	// Brief cards (a short preset such as Demo, GPL-04): no dawn card. A season
+	// a few seconds long only gets a toast when the career moved (UI-22).
+	if (Summary.bBrief)
+	{
+		const bool bCareerNews = In.careerOutcome == "promoted" || In.careerOutcome == "demoted" || In.careerOutcome == "let_go";
+		if (bCareerNews && !Dawn.lines.empty() && Owner)
+		{
+			Owner->ShowBriefNews(IhUI::ToFString(Dawn.lines[0]));
+		}
+		return;
+	}
 	FPending P;
-	P.Card = IhGameplayBridgeImpl::ToVM(ih::ui::buildDawnCard(In));
+	P.Card = IhGameplayBridgeImpl::ToVM(Dawn);
 	P.Action = EAction::None;
 	P.Id = TEXT("dawn");
 	Enqueue(MoveTemp(P));
@@ -569,6 +581,25 @@ void UIhGameplayBridge::ShowNext()
 	Screen->OnContinued = [WeakThis]() { if (WeakThis.IsValid()) { WeakThis->OnContinue(); } };
 	Screen->OnClosed = [WeakThis]() { if (WeakThis.IsValid()) { WeakThis->OnScreenClosed(); } };
 	Screen->ShowCard(Current.Card);
+	++CardSerial;
+	// Brief cards: Gameplay ends a milestone's moment by itself after
+	// MilestoneSeconds; the card goes with it (UI-22). The player can still
+	// close it sooner. Never ends Gameplay's moment twice.
+	if (Current.Action == EAction::Moment && Current.bGameplayMoment && Gameplay && Gameplay->GetPacing().bBriefCards)
+	{
+		const float Seconds = FMath::Max(Gameplay->GetPacing().MilestoneSeconds, 1.f) + 0.25f;
+		const int32 Serial = CardSerial;
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakThis, Serial](float) -> bool
+		{
+			UIhGameplayBridge* Self = WeakThis.Get();
+			if (Self && Self->bShowing && Self->CardSerial == Serial)
+			{
+				Self->Current.bGameplayMoment = false; // Gameplay already ended it
+				Self->OnContinue();
+			}
+			return false; // once
+		}), Seconds);
+	}
 }
 
 void UIhGameplayBridge::ResolveUnseen(const FPending& P)

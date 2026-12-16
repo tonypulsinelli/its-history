@@ -887,3 +887,17 @@ black instead of orbiting. The Settings hint now says so.
 
 To see it on the PC: `ih.ui.open timeskip` then `ih.cine.preview 34` (or
 `ih.cine.preview 0 loop`, `ih.cine.preview 40 end`).
+
+## 22. Brief cards at Demo pace (UI-22, Gameplay GPL-04)
+
+A short preset (Demo, 0.625 h a life) plays with **brief cards**: Gameplay skips the
+stance picker and beat cards. It sets `FIHSeasonSummary::bBrief` and ends a pausing
+milestone moment by itself after `FIHPacingView::MilestoneSeconds`. The UI follows:
+
+- **Season end with `bBrief`:** no dawn card. A season lasts a few seconds, so only
+  career news (promoted, moved down, let go) becomes a HUD news toast
+  ("You · Year N"), through `UIhUISubsystem::ShowBriefNews` and `safeText`.
+- **Milestone card with `bBriefCards`:** it closes by itself MilestoneSeconds
+  (+0.25 s) after it shows, unless the player closes it sooner. A per-card serial
+  makes sure the timer closes only its own card. The UI then never calls
+  `EndMoment` for it, because Gameplay already has.
