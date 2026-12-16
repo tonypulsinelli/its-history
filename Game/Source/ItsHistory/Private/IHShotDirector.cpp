@@ -95,6 +95,7 @@ void AIHShotDirector::BuildScript()
 	Add(3.0f, TEXT("overview"), [=, this]()
 	{
 		if (Cam() && Town()) Cam()->SetView(Town()->GetTownCentre(), -28.f, -36.f, Town()->GetTownExtent() * 1.15f, true);
+		if (Town()) UE_LOG(LogItsHistory, Display, TEXT("IH_OVERVIEW centre=%s extent=%.0f"), *Town()->GetTownCentre().ToString(), Town()->GetTownExtent());
 	});
 	Add(4.0f, TEXT("01"), [=, this]() { Shot(TEXT("01_town_day")); });
 	Add(0.5f, TEXT("close"), [=, this]() { if (PC()) PC()->FollowPlayer(); if (Cam()) Cam()->SetView(Town()->GetPlayerCharacter() ? Town()->GetPlayerCharacter()->GetActorLocation() : FVector::ZeroVector, -40.f, -24.f, 1000.f, true); if (PC()) PC()->FollowPlayer(); });

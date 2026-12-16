@@ -338,11 +338,19 @@ AIHBuildingActor* AIHTownDirector::SpawnBuilding(const FIHBuildingView& View)
 	B->FinishSpawning(T);
 	Buildings.Add(View.Id, B);
 
-	// Frame the town.
-	FBox Box(ForceInit);
-	for (const TPair<int32, FTransform>& Lot : Lots) Box += Lot.Value.GetLocation();
+	// Frame the town. With Town's whole-valley lot plan the buildings spread over ~100 km^2, which
+	// reads as empty grass from above, so the overview frames the neighbourhood around Wren Street
+	// (its centre line is the origin) and falls back to every lot when none are near it.
+	FBox Near(ForceInit), All(ForceInit);
+	for (const TPair<int32, FTransform>& Lot : Lots)
+	{
+		const FVector L = Lot.Value.GetLocation();
+		All += L;
+		if (FVector2D(L).Size() <= NeighbourhoodRadius) Near += L;
+	}
+	const FBox& Box = Near.IsValid ? Near : All;
 	TownCentre = Box.GetCenter();
-	TownExtent = FMath::Max(4000.f, Box.GetExtent().Size2D());
+	TownExtent = FMath::Clamp(float(Box.GetExtent().Size2D()), 4000.f, NeighbourhoodRadius);
 	return B;
 }
 

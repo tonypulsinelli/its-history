@@ -97,6 +97,8 @@ protected:
 	TMap<int32, FTransform> Lots;
 	FVector TownCentre = FVector::ZeroVector;
 	float TownExtent = 8000.f;
+	// Overview frames the lots within this distance (cm) of Wren Street's centre.
+	UPROPERTY(EditAnywhere, Category = "ItsHistory") float NeighbourhoodRadius = 12000.f;
 
 	// Per person: what they're doing outdoors now.
 	struct FAgenda
