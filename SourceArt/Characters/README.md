@@ -39,7 +39,7 @@ The Unreal module that calls this library belongs to Slice
 ## Python tools and editor scripts
 
 ```
-python3 -m unittest discover SourceArt/Characters/Tools/tests   # 43 tests, no Unreal needed
+python3 -m unittest discover SourceArt/Characters/Tools/tests   # 46 tests, no Unreal needed
 python3 SourceArt/Characters/Tools/body_bands.py [--check]      # regenerate / check body_bands.json
 python3 SourceArt/Characters/Tools/make_cast.py build-characters/ihc_tool   # regenerate cast.json
 ```

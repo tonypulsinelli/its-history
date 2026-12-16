@@ -151,6 +151,8 @@ def apply_skin(sub, character, skin, applied):
 
 
 FACE_CACHE = {}   # preset name -> ({"coeffs": [float], "lm": [(x, y, z)]}, info)
+COEFF_DUMP = {}   # "current" (a new character's coefficients) -> [float], for face_coeffs.json
+BLEND = {"count": 3, "sharpness": 15.0, "minBaseWeight": 0.4}   # replaced by face_bank.json's in main()
 
 
 def _xyz(v):
@@ -254,41 +256,61 @@ def apply_face(sub, character, face, scratch, applied):
     face in 5.8.4, 1397 values; entries every face shares, such as the patch
     sizes, are kept exactly) and set_face_model_coefficients. Fallback: move
     the landmarks toward the presets' landmarks, centre aligned, only for
-    presets with the same landmark count (5.8.4 presets carry 79-94
-    landmarks, so this often can't use them). Then commit_face_state."""
+    presets with the same landmark count (5.8.4 presets carry 79-125
+    landmarks, so this often can't use them). If the planned presets have no
+    usable data, the next best-ranked presets that do are used instead
+    (applied facePick = "ranked"). Then commit_face_state."""
     if not face:
         return
-    presets = [(p["name"], float(p["weight"]), preset_face(sub, p, scratch)) for p in face["presets"]]
     k = float(face["strength"])
     try:
         cur = [float(x) for x in sub.get_face_model_coefficients(character=character)]
     except Exception as exc:  # noqa: BLE001
-        C.warn("%s: face coefficients: %s" % (face["presets"][0]["name"], exc))
+        C.warn("face coefficients: %s" % exc)
         cur = []
-    if cur:
-        blended, used = M.blend_coefficients(cur, [(n, w, d["coeffs"]) for n, w, d in presets], k)
-        if blended is not None:
-            try:
-                sub.set_face_model_coefficients(character=character, coefficients=blended)
+    if cur and "current" not in COEFF_DUMP:
+        COEFF_DUMP["current"] = cur
+    lm_cur = []
+    try:
+        lm_cur = [_xyz(v) for v in sub.get_face_landmarks(character=character)]
+    except Exception as exc:  # noqa: BLE001
+        C.warn("face landmarks: %s" % exc)
+    root = face["presets"][0]["path"].rsplit("/", 1)[0] if face["presets"] else ""
+    tries = [("plan", face["presets"])]
+    if face.get("ranked") and root:
+        # The planned presets may have no usable data (5.8.4 presets differ in
+        # landmark count): fall back to the next best-ranked presets that do.
+        usable = set()
+        for name, _ in face["ranked"]:
+            d = preset_face(sub, {"name": name, "path": "%s/%s.%s" % (root, name, name)}, scratch)
+            if (cur and M.blend_coefficients(cur, [(name, 1.0, d["coeffs"])])[0] is not None) or \
+                    (lm_cur and d["lm"] and len(d["lm"]) == len(lm_cur)):
+                usable.add(name)
+        alt = M.pick_presets(face["ranked"], BLEND, root, usable)["presets"]
+        if alt:
+            tries.append(("ranked", alt))
+    for which, presets in tries:
+        data = [(p["name"], float(p["weight"]), preset_face(sub, p, scratch)) for p in presets]
+        if cur:
+            blended, used = M.blend_coefficients(cur, [(n, w, d["coeffs"]) for n, w, d in data], k)
+            if blended is not None:
+                try:
+                    sub.set_face_model_coefficients(character=character, coefficients=blended)
+                    sub.commit_face_state(character=character)
+                    applied.update({"face": used, "faceMethod": "coefficients", "facePick": which})
+                    return
+                except Exception as exc:  # noqa: BLE001
+                    C.warn("face coefficients refused (%s); trying landmarks" % exc)
+        if lm_cur:
+            raw, used = M.landmark_deltas(lm_cur, [(n, w, d["lm"]) for n, w, d in data], k)
+            if raw is not None:
+                deltas = [unreal.Vector(d[0], d[1], d[2]) for d in raw]
+                sub.translate_face_landmarks(character=character, landmark_indices=list(range(len(lm_cur))),
+                                             deltas=deltas)
                 sub.commit_face_state(character=character)
-                applied["face"] = used
-                applied["faceMethod"] = "coefficients"
+                applied.update({"face": used, "faceMethod": "landmarks", "facePick": which})
                 return
-            except Exception as exc:  # noqa: BLE001
-                C.warn("face coefficients refused (%s); trying landmarks" % exc)
-        else:
-            C.warn("face bank: no preset coefficients matched %d values; trying landmarks" % len(cur))
-    lm_cur = [_xyz(v) for v in sub.get_face_landmarks(character=character)]
-    if not lm_cur:
-        raise RuntimeError("no face landmarks")
-    raw, used = M.landmark_deltas(lm_cur, [(n, w, d["lm"]) for n, w, d in presets], k)
-    if raw is None:
-        raise RuntimeError("no preset face data to blend")
-    deltas = [unreal.Vector(d[0], d[1], d[2]) for d in raw]
-    sub.translate_face_landmarks(character=character, landmark_indices=list(range(len(lm_cur))), deltas=deltas)
-    sub.commit_face_state(character=character)
-    applied["face"] = used
-    applied["faceMethod"] = "landmarks"
+    raise RuntimeError("no preset face data to blend")
 
 
 def read_face_bank(sub, bank, scratch):
@@ -457,6 +479,7 @@ def main():
         cast = C.load_data("cast")["cast"]
         sets = C.load_data("wardrobe_sets")
         bank = C.load_data("face_bank")
+        BLEND.update(bank.get("blend", {}))
     except Exception as exc:  # noqa: BLE001
         C.warn("could not read Data/Characters: %s" % exc)
         print("ITH_CHR_CAST=0/0 data-missing")
@@ -487,6 +510,12 @@ def main():
                                         "outfitItems": outfits, "groomItems": grooms,
                                         "faceBank": {k: v[1] for k, v in sorted(FACE_CACHE.items())},
                                         "problems": C.problems()})
+    try:  # real coefficient vectors, to check the structure rule offline
+        dump = {"current": COEFF_DUMP.get("current"),
+                "presets": {k: v[0]["coeffs"] for k, v in sorted(FACE_CACHE.items())}}
+        C.write_report("face_coeffs.json", dump)
+    except Exception as exc:  # noqa: BLE001
+        C.warn("face_coeffs.json: %s" % exc)
     C.log("ITH_CHR_FACES=%d/%d" % (faces, len(cast)))
     line = "ITH_CHR_CAST=%d/%d %s" % (built, len(cast), path)
     print(line)

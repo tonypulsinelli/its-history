@@ -1,7 +1,7 @@
 {
   "about": "Maps It's History garments (Data/Characters/wardrobe.csv) to MetaHuman Creator's built-in wardrobe items, which ship with the engine's MetaHuman Character plugin under the Unreal Engine EULA (see SourceArt/Characters/LICENSES.md). Each of a person's pieces (full-body or top and bottom, then outer and shoes) is matched by keyword to a MetaHuman wardrobe item and layered in the 'Outfits' slot; each item is tinted with that piece's palette colour (PrimaryColor*, and SecondaryColor* with the next piece's colour). A game by Apoth/TP.",
   "version": 2,
-  "status": "Slots and paths confirmed by ith_chr_probe on UE 5.8.4 (16 Dec 2026). Item names are matched by keyword because the probe could not list them yet.",
+  "status": "Slots and paths confirmed by ith_chr_probe on UE 5.8.4 (16 Dec 2026). Item names are matched by keyword because the probe could not list them yet. Fab item names checked on the PC (run5, 16 Dec 2026): Epic's OA_ items run words together (Cargopants, TCrop3QSlv, Yogaakn), so the keywords include those spellings.",
   "slots": {
     "top": {
       "rules": [
@@ -39,6 +39,7 @@
             "crop"
           ],
           "metahuman": [
+            "tcrop",
             "crop top",
             "tshirt",
             "t shirt"
@@ -72,6 +73,7 @@
             "t shirt",
             "tshirt",
             "tee",
+            "crewneck",
             "tucked t shirt",
             "tucked tshirt",
             "top"
@@ -95,6 +97,7 @@
             "yoga"
           ],
           "metahuman": [
+            "yoga",
             "yoga pants",
             "leggings"
           ]
@@ -141,6 +144,7 @@
             "sweatpants"
           ],
           "metahuman": [
+            "cargopants",
             "cargo pants",
             "trouser",
             "pant",
@@ -151,6 +155,7 @@
       ],
       "fallback": [
         "jeans",
+        "cargopants",
         "cargo pants",
         "trouser",
         "shorts"
@@ -276,7 +281,9 @@
           ],
           "metahuman": [
             "running shoes",
+            "runningshoes",
             "hightops",
+            "hightop",
             "high tops",
             "casual sneakers",
             "sneaker",
@@ -292,6 +299,7 @@
           "metahuman": [
             "boots",
             "chelsea boots",
+            "chelseaboots",
             "boot",
             "shoe"
           ]

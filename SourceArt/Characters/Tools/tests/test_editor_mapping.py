@@ -321,10 +321,22 @@ class FaceBank(unittest.TestCase):
         self.assertEqual(M.blend_coefficients(cur, [("X", 1.0, other)]), (None, []))
         # a chained patch size (index 12 = 1 after the first patch of 2) must match too
         cur2 = H + [0.5, 0.5, 1.0, 0.25]
-        self.assertEqual(M.coefficient_structure(cur2), list(range(10)) + [12])
+        self.assertEqual(M.coefficient_structure(cur2), [9, 12])
         out, used = M.blend_coefficients(cur2, [("A", 1.0, H + [3.0, 4.0, 1.0, 8.0]), ("B", 1.0, H + [3.0, 4.0, 2.0, 8.0])])
         self.assertEqual(used, [["A", 1.0]])
         self.assertEqual(out, H + [3.0, 4.0, 1.0, 8.0])
+
+    def test_ranked_fallback(self):
+        e = next(x for x in self.cast if x["name"] == "Lena")
+        f = M.face_plan(e, self.bank)
+        self.assertEqual([r[0] for r in f["ranked"][:3]], [p["name"] for p in f["presets"]])
+        root = self.bank["presetRoot"]
+        usable = {"Ada", "Sunita", "Zuri", "Sook-ja"}   # 79-landmark presets on the PC
+        alt = M.pick_presets(f["ranked"], self.bank["blend"], root, usable)
+        self.assertTrue(alt["presets"])
+        self.assertTrue(all(p["name"] in usable for p in alt["presets"]))
+        self.assertAlmostEqual(sum(p["weight"] for p in alt["presets"]), 1.0, places=3)
+        self.assertEqual(M.pick_presets(f["ranked"], self.bank["blend"], root, set()), {"base": None, "presets": []})
 
     def test_original_cast_kept(self):
         first = self.cast[:14]
@@ -350,7 +362,43 @@ class FaceBank(unittest.TestCase):
         self.assertEqual(sorted(sexes[t["name"]] for t in town if not t["player"]), ["f", "f", "f", "m", "m", "m"])
 
 
+# Real wardrobe item names imported from Epic's Fab packages on Tony's PC (run5, 16 Dec 2026).
+REAL_FAB = ["WI_OA_" + n for n in (
+    "Boots Cargopants CasualSneakers Chelseaboots Crewneckt CrewnecktTk Flats Flipflops Hightop Hoodie Jeans "
+    "Jeans_slm Jeansakn Jeansmcf Loafers Oxfords Runningshoes Shorts Sweater TCrop3QSlv TCropLngCufSlv TCropLngSlv "
+    "TCropPushCufSlv Tshirt3QSlv TshirtLngCufSlv TshirtLngSlv TshirtPushCufSlv TshirtTk3QSlv TshirtTkLngCufSlv "
+    "TshirtTkLngSlv TshirtTkPushCufSlv Yogaakn").split()]
+REAL_FAB = ["/Game/Fab/MetaHumans/%s.%s" % (n, n) for n in REAL_FAB] + [DEFAULT]
+
+
+class RealFabItems(unittest.TestCase):
+    def test_conventional_and_child_rules_hold_on_real_names(self):
+        sets = load("wardrobe_sets.json")
+        over = sets["itemDress"]
+        for n in ("TCrop3QSlv", "Yogaakn", "Flats"):
+            self.assertEqual(M.item_dress("/Game/Fab/MetaHumans/WI_OA_%s.WI_OA_%s" % (n, n), over), "f", n)
+        used = set()
+        for e in load("cast.json")["cast"]:
+            o = M.outfit_plan(e, sets, REAL_FAB, e["faceKey"])
+            for piece in o["pieces"]:
+                item = (piece["item"] or "").lower()
+                used.add(M.leaf(item))
+                if e["sex"] == "m":
+                    self.assertFalse(any(w in item for w in ("crop", "yoga", "flats")), (e["name"], item))
+                if e["age"] < 13:
+                    self.assertFalse(any(w in item for w in ("crop", "yoga")), (e["name"], e["age"], item))
+        for want in ("wi_oa_cargopants", "wi_oa_runningshoes"):  # run-together names now match
+            self.assertIn(want, used)
+
+
 class FabImport(unittest.TestCase):
+    def test_batches(self):
+        paths = ["c/oa_a.mhpkg", "c/oa_b.mhpkg", "c/oa_c.mhpkg", "c/oa_d.mhpkg"]
+        todo, done, later = F.batch_plan(paths, {"b"}, 2)
+        self.assertEqual((todo, done, later), (["c/oa_a.mhpkg", "c/oa_c.mhpkg"], ["c/oa_b.mhpkg"], ["c/oa_d.mhpkg"]))
+        if os.name != "nt":
+            self.assertIsNone(F.memory_load())
+
     def test_package_list(self):
         text = '# Tony\'s launcher cache\n"C:\\Cache\\oa_jeans.mhpkg"\n\nC:\\Cache\\oa_boots.mhpkg  # boots\nC:\\Cache\\oa_jeans.mhpkg\n'
         self.assertEqual(F.parse_package_list(text), ["C:\\Cache\\oa_jeans.mhpkg", "C:\\Cache\\oa_boots.mhpkg"])

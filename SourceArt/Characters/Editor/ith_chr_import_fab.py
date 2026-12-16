@@ -18,11 +18,14 @@ AssetTools.import_assets_automated (factory_name). Only the destination folder
 is saved; nothing is deleted or replaced.
 Packages already imported (a wardrobe item named after them under the
 destination) are skipped. Writes fab_import.json (per file: what was imported,
-seconds, problems; then every wardrobe item found under /Game). Last line:
-ITH_CHR_FAB=<files imported>/<files listed> <report path>.
+seconds, problems; then every wardrobe item found under /Game). Only ITH_FAB_BATCH (default 3) new packages per run, and none is started while
+Windows reports RAM in use at ITH_FAB_RAM_STOP percent (default 62) or more;
+garbage is collected after each. Re-run until left=0. Last line:
+ITH_CHR_FAB=<imported so far>/<files listed> left=<for later runs> <report path>.
 """
 from __future__ import annotations
 
+import ctypes
 import os
 import sys
 import time
@@ -68,6 +71,39 @@ def already_imported(key: str, items) -> bool:
         if name.replace("_", "") == flat:
             return True
     return False
+
+
+def memory_load():
+    """Windows physical memory in use, percent (None elsewhere or on error)."""
+    try:
+        class MemStatus(ctypes.Structure):
+            _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                        ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                        ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                        ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                        ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+        st = MemStatus()
+        st.dwLength = ctypes.sizeof(MemStatus)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+            return int(st.dwMemoryLoad)
+    except Exception:  # noqa: BLE001
+        pass
+    return None
+
+
+def batch_plan(paths, done_keys, batch):
+    """Split the list: (to import this run, already done, left for later runs).
+    Only `batch` new packages per run, so one editor never holds many GB of
+    imports (Tony's PC limit: stay under 75% RAM)."""
+    todo, done, later = [], [], []
+    for p in paths:
+        if package_key(p) in done_keys:
+            done.append(p)
+        elif len(todo) < batch:
+            todo.append(p)
+        else:
+            later.append(p)
+    return todo, done, later
 
 
 def package_list():
@@ -157,15 +193,26 @@ def main():
     except Exception as exc:  # noqa: BLE001
         C.warn("wardrobe scan: %s" % exc)
         before = []
-    results, done = [], 0
-    for p in paths:
+    batch = max(1, int(os.environ.get("ITH_FAB_BATCH", "3")))
+    ram_stop = int(os.environ.get("ITH_FAB_RAM_STOP", "62"))  # don't start a package above this
+    done_keys = {package_key(p) for p in paths if already_imported(package_key(p), before)}
+    todo, skipped, later = batch_plan(paths, done_keys, batch)
+    C.log("batch %d: %d to import, %d already imported, %d left for later runs" %
+          (batch, len(todo), len(skipped), len(later)))
+    results = [{"file": p, "key": package_key(p), "skipped": "already imported"} for p in skipped]
+    done = len(skipped)
+    for p in todo:
         r = {"file": p, "key": package_key(p)}
+        load = memory_load()
+        if load is not None and load >= ram_stop:
+            C.warn("RAM at %d%% (stop at %d%%): %s left for the next run" % (load, ram_stop, p))
+            r["deferred"] = "ram %d%%" % load
+            later.append(p)
+            results.append(r)
+            continue
         if not os.path.isfile(p):
             C.warn("missing file %s" % p)
             r["error"] = "missing"
-        elif already_imported(r["key"], before):
-            r["skipped"] = "already imported"
-            done += 1
         else:
             t0 = time.time()
             try:
@@ -179,20 +226,27 @@ def main():
                 C.warn("%s: %s" % (p, exc))
                 r["error"] = str(exc)
             r["seconds"] = round(time.time() - t0, 1)
+            try:  # free what the import loaded before the next one
+                unreal.SystemLibrary.collect_garbage()
+            except Exception as exc:  # noqa: BLE001
+                C.warn("collect_garbage: %s" % exc)
+            r["ramAfter"] = memory_load()
         results.append(r)
         C.log("%s -> %s" % (r["key"], {k: v for k, v in r.items() if k not in ("file", "key")}))
+    results += [{"file": p, "key": package_key(p), "later": True} for p in later if not any(x["file"] == p for x in results)]
     try:
         after = wardrobe_items("/Game")
     except Exception as exc:  # noqa: BLE001
         C.warn("wardrobe scan: %s" % exc)
         after = []
     path = C.write_report("fab_import.json", {"script": "ith_chr_import_fab", "source": source,
+                                              "batch": batch, "left": len(later),
                                               "results": results, "wardrobeItemsUnderGame": after,
                                               "problems": C.problems()})
-    line = "ITH_CHR_FAB=%d/%d %s" % (done, len(paths), path)
+    line = "ITH_CHR_FAB=%d/%d left=%d %s" % (done, len(paths), len(later), path)
     print(line)
     C.log(line)
-    return 0 if paths and done == len(paths) else 1
+    return 0 if paths and done + len(later) == len(paths) else 1
 
 
 if __name__ == "__main__":

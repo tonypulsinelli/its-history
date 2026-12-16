@@ -111,8 +111,10 @@ def item_dress(path: str, overrides=None) -> str:
     """'f', 'm' or 'any' from words in a wardrobe item's asset name.
     overrides: {word: 'f'|'m'} for items whose names carry no sex word."""
     words = tokens(leaf(path))
-    for w in words:
-        if overrides and w in overrides:
+    flat = "".join(words)
+    for w in sorted(overrides or {}):
+        # substring, not whole word: Epic's Fab items run words together (WI_OA_TCrop3QSlv, WI_OA_Yogaakn)
+        if w in flat:
             return overrides[w]
     # Epic's legacy prefix: WI_F_Blouse / WI_M_Shirt (only right after WI_; grooms
     # use _S_/_M_/_L_ later in the name for length).
@@ -141,7 +143,7 @@ def outfit_plan(entry, sets, outfit_items, key):
     sex = "m" if entry["sex"] == "m" else "f"
     items = [i for i in wearable(outfit_items, sex, sets.get("itemDress")) if not any(keyword_hit(d, i) for d in sets["outfitDefault"])]
     if entry["age"] < sets.get("noCropOrYogaUnder", 13):  # children: no crop tops or yoga pants
-        items = [i for i in items if not ({"crop", "yoga"} & set(tokens(leaf(i))))]
+        items = [i for i in items if not any(w in "".join(tokens(leaf(i))) for w in ("crop", "yoga"))]
     order = sets["outfitOrder"]
     pieces = sorted((p for p in entry.get("outfit", []) if slots.get(p["slot"], {}).get("usedForOutfit")),
                     key=lambda p: order.index(p["slot"]))
@@ -251,7 +253,22 @@ def face_plan(entry, bank):
         d = face_direction(p["name"], keys)
         scored.append((sum(a * b for a, b in zip(vec, d)) / n, p["name"]))
     scored.sort(key=lambda t: (-t[0], t[1]))
-    top = scored[:max(1, int(blend["count"]))]
+    root = bank["presetRoot"].rstrip("/")
+    plan = {"strength": float(blend["strength"]),
+            "ranked": [[name, round(sc, 6)] for sc, name in scored]}
+    plan.update(pick_presets(plan["ranked"], blend, root))
+    return plan
+
+
+def pick_presets(ranked, blend, root, usable=None):
+    """The blend from a ranked list [[name, score]] (best first): the first
+    blend.count names (only those in usable, if given), weighted by
+    exp(sharpness * (score - best)), the first at least minBaseWeight.
+    Returns {"base", "presets"} or {"base": None, "presets": []}."""
+    cand = [(sc, name) for name, sc in ranked if usable is None or name in usable]
+    top = cand[:max(1, int(blend["count"]))]
+    if not top:
+        return {"base": None, "presets": []}
     best = top[0][0]
     raw = [math.exp(float(blend["sharpness"]) * (sc - best)) for sc, _ in top]
     total = sum(raw)
@@ -260,13 +277,9 @@ def face_plan(entry, bank):
     if weights[0] < floor and len(weights) > 1:
         rest = sum(weights[1:])
         weights = [floor] + [w * (1.0 - floor) / rest for w in weights[1:]]
-    root = bank["presetRoot"].rstrip("/")
-    return {
-        "base": top[0][1],
-        "strength": float(blend["strength"]),
-        "presets": [{"name": name, "path": "%s/%s.%s" % (root, name, name), "weight": round(w, 4)}
-                    for (_, name), w in zip(top, weights)],
-    }
+    return {"base": top[0][1],
+            "presets": [{"name": name, "path": "%s/%s.%s" % (root, name, name), "weight": round(w, 4)}
+                        for (_, name), w in zip(top, weights)]}
 
 
 def _centroid(points):
@@ -301,16 +314,19 @@ def landmark_deltas(current, presets, strength=1.0):
     return deltas, used
 
 
-HEADER = 10   # Epic's example reads a patch size at index 9: entries 0..9 are structure
+HEADER = 10   # Epic's example reads the first patch size at index 9
 
 
 def coefficient_structure(vec):
     """Indices of a face coefficient vector that hold structure, not shape:
-    the header (0..9; index 9 is the first patch's size, per Epic's example)
-    and, if the sizes chain (size n at i, its n values, next size at i+1+n),
-    every following patch size. Stops where the chain stops making sense."""
+    index 9, the first patch's size (per Epic's example), and, if the sizes
+    chain (size n at i, its n values, next size at i+1+n), every following
+    patch size. Stops where the chain stops making sense. Entries 0..8 are
+    not treated as structure: with them required equal, no preset matched a
+    new character on the PC (16 Dec). The cast run writes face_coeffs.json
+    with the real vectors so this can be checked."""
     n = len(vec)
-    idx = list(range(min(HEADER, n)))
+    idx = [HEADER - 1] if n >= HEADER else []
     i = HEADER - 1
     while 0 <= i < n:
         size = vec[i]
