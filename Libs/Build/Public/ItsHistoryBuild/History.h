@@ -31,6 +31,7 @@ struct GapInput {
   double ruinBelow = 20;         // the sim's BuildingConfig values (pass them, don't copy them)
   double emptyLotBelow = 5;
   Day dayAfter = 0;
+  bool listed = false;           // heritage-listed by a rare civic event: owners keep far more
   std::vector<OwnerSpan> owners; // new owners only; empty = nobody touched it
 };
 

@@ -12,6 +12,8 @@
 
 using namespace ihb;
 
+bool ihbUnrealMacroTest(); // Tests/UnrealMacroTest.cpp
+
 static int g_fail = 0, g_pass = 0;
 #define CHECK(cond)                                                                   \
   do {                                                                                \
@@ -63,7 +65,7 @@ static uint32_t put(Plan& p, const Builder& b, const Action& a) {
   return uid;
 }
 
-static Refusal why(const Plan& p, const Builder& b, const Action& a) { return check(p, g_cat, g_rules, b, a).refusal; }
+static Refusal why(const Plan& p, const Builder& b, const Action& a) { return checkAction(p, g_cat, g_rules, b, a).refusal; }
 
 // ---------------------------------------------------------------- data
 
@@ -131,14 +133,27 @@ static void ageAndOwnership() {
   child.ageYears = 9;
   CHECK_EQ_REF(why(p, child, Action::place("poster", 12, 12)), Refusal::TooYoung);
 
+  // Teens (Apoth/TP, 16 Dec 2026): any interior work anywhere in the home, no additions.
   Builder teen = adult();
   teen.ageYears = 15;
-  teen.ownRoom = {cellKey(2, 2, 0)};
   CHECK_EQ_REF(why(p, teen, Action::place("poster", 12, 12)), Refusal::Ok);
-  CHECK_EQ_REF(why(p, teen, Action::place("sofa", 12, 12)), Refusal::TeenOwnRoomOnly);   // not a teen piece
-  CHECK_EQ_REF(why(p, teen, Action::place("room", 3, 2)), Refusal::TeenOwnRoomOnly);
-  teen.ownRoom.clear();
-  CHECK_EQ_REF(why(p, teen, Action::place("poster", 12, 12)), Refusal::TeenOwnRoomOnly); // not their room
+  CHECK_EQ_REF(why(p, teen, Action::place("sofa", 12, 12)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, teen, Action::place("paint", 2, 2)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, teen, Action::place("window", 2, 2, 0, Side::E)), Refusal::Ok);
+  CHECK_EQ_REF(why(p, teen, Action::place("room", 3, 2)), Refusal::TeenInteriorOnly);
+  CHECK_EQ_REF(why(p, teen, Action::place("pool_small", 2, 4)), Refusal::TeenInteriorOnly);
+  CHECK_EQ_REF(why(p, teen, Action::place("grill", 0, 30)), Refusal::TeenInteriorOnly);   // outdoor furniture
+  CHECK_EQ_REF(why(p, teen, Action::demolish(room)), Refusal::TeenInteriorOnly);
+  CHECK(Refusal::TeenOwnRoomOnly == Refusal::TeenInteriorOnly); // old name still compiles
+  for (const PieceDef& d : g_cat.pieces) {
+    const bool interior = d.category == Category::Wall || d.category == Category::Door || d.category == Category::Window ||
+                          d.category == Category::Surface || (d.category == Category::Furniture && !d.outdoor);
+    CHECK(d.teen == interior);
+  }
+  Builder teenTenant = teen;
+  teenTenant.owns = false;
+  teenTenant.tenant = true;
+  CHECK_EQ_REF(why(p, teenTenant, Action::place("sofa", 12, 12)), Refusal::TenantOwnRoomOnly);
 
   Builder stranger = adult();
   stranger.owns = false;
@@ -163,12 +178,12 @@ static void moneyPermitsRepair() {
   Plan p = lot();
   Builder b = adult(100);
   b.permitGranted = false;
-  Verdict v = check(p, g_cat, g_rules, b, Action::place("room", 2, 2));
+  Verdict v = checkAction(p, g_cat, g_rules, b, Action::place("room", 2, 2));
   CHECK(v.refusal == Refusal::NeedsPermit);
   CHECK(v.permit && v.permitFee == g_rules.permitFee && v.permitDays == g_rules.permitDays);
   CHECK(v.cost == 60);
   b.permitGranted = true;
-  v = check(p, g_cat, g_rules, b, Action::place("room", 2, 2));
+  v = checkAction(p, g_cat, g_rules, b, Action::place("room", 2, 2));
   CHECK(v.ok() && v.buildDays == 3);
   b.wealth = 59;
   CHECK_EQ_REF(why(p, b, Action::place("room", 2, 2)), Refusal::CantAfford);
@@ -196,7 +211,7 @@ static void roomsAndFloors() {
   int placed = 2;
   for (int y = 1; y < 4; ++y)
     for (int x = 0; x < 4; ++x)
-      if (check(p, g_cat, g_rules, b, Action::place("room", x, y)).ok()) { put(p, b, Action::place("room", x, y)); ++placed; }
+      if (checkAction(p, g_cat, g_rules, b, Action::place("room", x, y)).ok()) { put(p, b, Action::place("room", x, y)); ++placed; }
   CHECK(placed == 9);
   int cover = 0;
   for (int y = 1; y < 4; ++y)
@@ -313,7 +328,7 @@ static void demolishAndReplace() {
   CHECK(p.removed.back().uid == roof1 && p.removed.back().how == Gone::Replaced);
   // Furniture sells back for a refund.
   const uint32_t sofa = put(p, b, Action::place("sofa", 2 * kSubPerCell, 2 * kSubPerCell));
-  const Verdict sell = check(p, g_cat, g_rules, b, Action::demolish(sofa));
+  const Verdict sell = checkAction(p, g_cat, g_rules, b, Action::demolish(sofa));
   CHECK(sell.ok() && sell.cost < 0);
 }
 
@@ -323,7 +338,7 @@ static void signaturePieces() {
   b.wealth = 0;
   Action a = Action::place("initials_step", 1, 0);
   a.mark = "T.P. '87 100%";
-  Verdict v = check(p, g_cat, g_rules, b, a);
+  Verdict v = checkAction(p, g_cat, g_rules, b, a);
   CHECK(v.ok() && v.cost == 0);
   uint32_t uid = 0;
   apply(p, g_cat, g_rules, b, a, &uid);
@@ -645,18 +660,18 @@ static void panelAgreesWithCursor() {
   b.permitGranted = true;
   CHECK(availability(p, g_cat, g_rules, b)[size_t(g_cat.find("room"))] == Refusal::Ok);
   // Refused spots keep their price and time.
-  const Verdict v = check(p, g_cat, g_rules, b, Action::place("room", 0, 0)); // in the setback
+  const Verdict v = checkAction(p, g_cat, g_rules, b, Action::place("room", 0, 0)); // in the setback
   CHECK(v.refusal == Refusal::InSetback && v.cost == 60 && v.buildDays == 3 && v.permit && v.permitFee == g_rules.permitFee);
   Builder kid = b;
   kid.ageYears = 8;
-  const Verdict k = check(p, g_cat, g_rules, kid, Action::place("pool_small", 2, 4));
+  const Verdict k = checkAction(p, g_cat, g_rules, kid, Action::place("pool_small", 2, 4));
   CHECK(k.refusal == Refusal::TooYoung && k.cost == 270 && k.buildDays == 7);
-  CHECK(check(p, g_cat, g_rules, b, Action::place("castle", 1, 1)).cost == 0);
+  CHECK(checkAction(p, g_cat, g_rules, b, Action::place("castle", 1, 1)).cost == 0);
   // A refused demolish still carries its price and permit.
   Builder owner = adult();
   const uint32_t r1 = p.pieces[0].uid;
   put(p, owner, Action::place("room_upper", 2, 2, 1));
-  const Verdict dv = check(p, g_cat, g_rules, owner, Action::demolish(r1));
+  const Verdict dv = checkAction(p, g_cat, g_rules, owner, Action::demolish(r1));
   CHECK(dv.refusal == Refusal::HoldsUp && dv.cost == 6 && dv.permit && dv.permitFee == g_rules.permitFee);
   // Every piece: the panel says Ok exactly when the cheapest spot is affordable.
   for (const PieceDef& d : g_cat.pieces)
@@ -667,6 +682,24 @@ static void panelAgreesWithCursor() {
       const Refusal r = availability(p, g_cat, g_rules, w)[size_t(g_cat.find(d.id))];
       CHECK(r == (affordable ? Refusal::Ok : Refusal::CantAfford));
     }
+}
+
+// Heritage listing (Apoth/TP, 16 Dec 2026): later owners keep far more.
+static void heritageListing() {
+  int keptListed = 0, keptPlain = 0;
+  for (uint64_t s = 1; s <= 300; ++s) {
+    GapInput g;
+    g.seed = s * 104729;
+    g.conditionAfter = 80;
+    g.owners = {OwnerSpan{600, 100, 0, {Regard{101, -1.0, false}}}};
+    Plan plain = sampleHouse(), listed = sampleHouse();
+    ageThroughGap(plain, g_cat, g_rules, g);
+    g.listed = true;
+    ageThroughGap(listed, g_cat, g_rules, g);
+    keptPlain += int(plain.pieces.size());
+    keptListed += int(listed.pieces.size());
+  }
+  CHECK(keptListed > keptPlain);
 }
 
 // A fixed scenario whose hash GCC, Clang and MSVC must all print the same.
@@ -704,6 +737,10 @@ int main() {
   townParcels();
   checkerRegressions();
   panelAgreesWithCursor();
+  heritageListing();
+  CHECK(ihbUnrealMacroTest());
+  // The old name still works for plain C++ callers.
+  CHECK(check(lot(), g_cat, g_rules, adult(), Action::place("room", 2, 2)).ok());
   goldenHash();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail == 0 ? 0 : 1;

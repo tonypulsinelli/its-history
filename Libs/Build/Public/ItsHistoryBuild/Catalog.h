@@ -47,7 +47,7 @@ struct PieceDef {
   bool survivor = false;    // can outlast a ruin as a remnant (basement hole, pool outline, tree)
   bool signature = false;   // carries the builder's mark; one free per life
   bool outdoor = false;     // furniture placed in the yard instead of a room
-  bool teen = false;        // a teen may place it in their own room
+  bool teen = false;        // interior work a teen may do anywhere in the home
   std::string kitModule;    // World art kit module or recipe ("SM_Porch_1x1"); empty = to come (BLD-04)
   std::string label;        // UI fallback label; UI owns the real text
 };
@@ -63,7 +63,7 @@ struct Catalog {
 
 // Every tunable of build mode. Defaults match Data/Build/rules.csv.
 struct Rules {
-  // Age (years). Under teenAge: nothing. Teens: `teen` pieces in their own room.
+  // Age (years). Under teenAge: nothing. Teens: `teen` pieces (interior work) anywhere in the home.
   int teenAge = 13;
   int adultAge = 18;
   // Lot
@@ -87,6 +87,7 @@ struct Rules {
   int renovatedCondition = 85;   // condition a renovated piece returns to
   int affinityEffectPct = 60;    // how much an owner's feeling for the builder moves removal
   int kinKeepPct = 50;           // a builder's own kin remove this share as often
+  int listedKeepPct = 25;        // on a heritage-listed building, owners remove this share as often
   // Visiting `name = value` for the CSV reader and the dump; keep this list complete.
   template <class F> void visit(F&& f) {
     f("teen_age", teenAge); f("adult_age", adultAge);
@@ -99,6 +100,7 @@ struct Rules {
     f("demolish_structure_bp", demolishStructureBp); f("renovate_bp", renovateBp);
     f("renovate_min_wealth", renovateMinWealth); f("renovated_condition", renovatedCondition);
     f("affinity_effect_pct", affinityEffectPct); f("kin_keep_pct", kinKeepPct);
+    f("listed_keep_pct", listedKeepPct);
   }
   // Parses rules.csv (`key,value`). Unknown keys are an error so typos don't hide.
   bool parseCsv(const std::string& text, std::string& error);
