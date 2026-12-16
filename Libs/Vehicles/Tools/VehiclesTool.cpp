@@ -5,7 +5,7 @@
 //           [--config FILE]           as JSON with a summary (counts by role, kind, style, stage)
 #include "ItsHistoryVehicles/Vehicles.h"
 
-#include "../Private/Json.h"
+#include "../Private/VehJson.h"
 
 #include <cmath>
 #include <cstdio>

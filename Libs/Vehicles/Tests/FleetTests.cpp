@@ -1,7 +1,7 @@
 // Libs/Vehicles fleet and config tests. Plain checks, no framework (like the other libs).
 #include "ItsHistoryVehicles/Vehicles.h"
 
-#include "../Private/Json.h"
+#include "../Private/VehJson.h"
 
 #include <cstdio>
 #include <cstring>

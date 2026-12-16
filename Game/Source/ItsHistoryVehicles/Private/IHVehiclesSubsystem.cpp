@@ -29,7 +29,7 @@ IH_VEH_BEGIN
 #include "ItsHistoryVehicles/Vehicles.h"
 // Libs/Vehicles/Adapters/FromSim.h (header-only): ihv::Town from ih::World.
 #include "FromSim.h"
-#include "Json.h"
+#include "VehJson.h"
 #define IH_VEH_HAS_FROMSIM 1
 IH_VEH_END
 

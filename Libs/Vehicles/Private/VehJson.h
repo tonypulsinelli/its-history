@@ -27,4 +27,4 @@ std::string formatNumber(double d);
 std::string quote(const std::string& s);
 
 } // namespace json
-} // namespace ihl
+} // namespace ihv

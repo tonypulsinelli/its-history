@@ -11,7 +11,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(its_history_vehicles STATIC
-  Private/Json.cpp
+  Private/VehJson.cpp
   Private/Config.cpp
   Private/ConfigIO.cpp
   Private/Fleet.cpp

@@ -7,7 +7,7 @@
 // the state digest (same on every compiler).
 #include "ItsHistoryVehicles/Traffic.h"
 
-#include "../Private/Json.h"
+#include "../Private/VehJson.h"
 
 #include <cstdio>
 #include <cstdlib>
