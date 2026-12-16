@@ -266,26 +266,49 @@ def main():
     C.log("mixamo import report: %s" % path)
 
 
-def run(rows, folder, report):
+def _save_all():
+    # import_asset_tasks(save=True) saved the mesh but not its new Skeleton package on
+    # the PC (16 Dec): the proxy came back with a dangling skeleton. Save the folder.
+    unreal.EditorAssetLibrary.save_directory(DEST, only_if_is_dirty=False, recursive=True)
+
+
+def _import_proxy(folder):
+    proxy = os.path.join(folder, PROXY_FILE)
+    if not os.path.isfile(proxy):
+        C.warn("download %s (Y Bot, With Skin, T-pose) first" % PROXY_FILE)
+        return None
+    got = _import(proxy, PROXY_NAME)
+    _save_all()
     mesh = _load(DEST + "/" + PROXY_NAME)
     if mesh is None:
-        proxy = os.path.join(folder, PROXY_FILE)
-        if not os.path.isfile(proxy):
-            C.warn("download %s (Y Bot, With Skin, T-pose) first" % PROXY_FILE)
-            return
-        got = _import(proxy, PROXY_NAME)
-        mesh = _load(DEST + "/" + PROXY_NAME)
-        if mesh is None:
-            C.warn("proxy import made no %s (got %s)" % (PROXY_NAME, got[:3]))
-            return
+        C.warn("proxy import made no %s (got %s)" % (PROXY_NAME, got[:3]))
+    return mesh
+
+
+def run(rows, folder, report):
     import importlib
     import ith_anim_retarget as R  # same robust skeleton read (property, get_skeleton, registry tag)
     importlib.reload(R)  # an editor session may hold an older copy
+
+    mesh = _load(DEST + "/" + PROXY_NAME)
+    if mesh is not None and R.skeleton_of(mesh) is None:
+        # A proxy without its skeleton makes every clip under it useless ("Invalid
+        # USkeleton supplied"). Everything in DEST is rebuilt from the FBX files on
+        # disk, so start the folder over.
+        C.warn("%s has lost its skeleton: deleting %s and importing everything again" % (PROXY_NAME, DEST))
+        report["reimported_folder"] = True
+        mesh = None
+        unreal.EditorAssetLibrary.delete_directory(DEST)
+        unreal.SystemLibrary.collect_garbage()
+    if mesh is None:
+        mesh = _import_proxy(folder)
+        if mesh is None:
+            return
     skeleton = R.skeleton_of(mesh)
     report["proxy_skeleton"] = skeleton.get_path_name() if skeleton else None
     if skeleton is None:
         # Importing clips with skeleton=None would import them as skeletal meshes.
-        C.warn("%s has no skeleton: delete it and rerun so the proxy is imported again" % PROXY_NAME)
+        C.warn("%s has no skeleton even after import: check the proxy FBX (With Skin)" % PROXY_NAME)
         return
     for r in rows:
         if r["row"] == "_proxy":
@@ -306,9 +329,16 @@ def run(rows, folder, report):
             C.warn("%s imported somewhere else (%s): Interchange may have handled it" % (name, got[:2]))
         else:
             report["imported"].append(name)
+    _save_all()
     rig = _ensure_rig(mesh, report)
     if rig is not None:
         _ensure_retargeter(rig, report)
+    _save_all()
+    clips = C.assets_of("/Script/Engine", "AnimSequence", (DEST,))
+    bad = [str(a.asset_name) for a in clips if R.skeleton_of(a.get_asset()) is None]
+    report["clips_without_skeleton"] = bad
+    if bad:
+        C.warn("%d imported clips have no skeleton (e.g. %s)" % (len(bad), bad[0]))
     C.log("mixamo: %d imported, %d kept, %d files missing" % (
         len(report["imported"]), len(report["kept"]), len(report["missing_files"])))
 
