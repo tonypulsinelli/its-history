@@ -510,6 +510,49 @@ static void parserRejectsBadData() {
   CHECK(!c.loadSources("id,priority,method,primary,fallback,child_route,status,hint\nmissing,P0,retarget,a,b,c,d,e\n", err));
 }
 
+// QA fuzz findings (2026-12-16, main 50ba3c9).
+static void qaFuzzFindings() {
+  // S3: a catalog without moods must not crash resolve().
+  Catalog bare;
+  std::string err;
+  CHECK(bare.loadAnimations("id,category,name,stages,loop,priority,layer,sync,duration_s,notes\n"
+                            "loco_walk,x,Walk,adult,yes,P0,full_body,solo,1.0,n\n", err));
+  Intent in;
+  in.verb = "loco_walk";
+  in.stage = Stage::Adult;
+  in.mood = "happy";
+  Resolution r = resolve(bare, in);
+  CHECK(r.ok && r.row == "loco_walk" && r.bodyAdditive.empty());
+  in.verb = "idle_stand";
+  CHECK(!resolve(bare, in).ok);
+  Catalog empty;
+  CHECK(!resolve(empty, in).ok);
+  // S4: inf / nan numbers are rejected by the parser.
+  Catalog c;
+  CHECK(!c.loadAnimations("id,category,name,stages,loop,priority,layer,sync,duration_s,notes\n"
+                          "a,x,A,adult,yes,P0,full_body,solo,nan,n\n", err));
+  CHECK(!c.loadAnimations("id,category,name,stages,loop,priority,layer,sync,duration_s,notes\n"
+                          "b,x,B,adult,yes,P0,full_body,solo,inf,n\n", err));
+  const char* gaitHead = "stage,walk_mps,jog_mps,run_mps\n";
+  CHECK(!c.loadGait(std::string(gaitHead) + "adult,inf,2.6,3.8\n", err) && err.find("finite") != std::string::npos);
+  CHECK(!c.loadGait(std::string(gaitHead) + "adult,1.3,nan,3.8\n", err));
+  CHECK(!c.loadGait(std::string(gaitHead) + "adult,1.3,2.6,-1\n", err));
+  // S4: a NaN mood intensity never gives a NaN additive weight.
+  Intent m;
+  m.verb = "social_hug";
+  m.stage = Stage::Elder;
+  m.mood = "grief";
+  m.moodIntensity = std::numeric_limits<double>::quiet_NaN();
+  Resolution g = resolve(g_cat, m);
+  CHECK(g.additiveWeight == g.additiveWeight);
+  CHECK(g.additiveWeight >= 0 && g.additiveWeight <= 1);
+  // S4: height-band ties do not depend on argument order.
+  for (int a = 0; a < int(Stage::Count); ++a)
+    for (int b = 0; b < int(Stage::Count); ++b)
+      for (double h : {50.0, 120.0, 170.0, std::numeric_limits<double>::quiet_NaN()})
+        CHECK(heightBandFor(Stage(a), h, Stage(b), h) == heightBandFor(Stage(b), h, Stage(a), h));
+}
+
 static void deterministic() {
   // Same intent, same answer: a pure function of the data.
   Resolution a = go("social_hug", Stage::Elder, "grief");
@@ -542,6 +585,7 @@ int main() {
   intimacyIsOffScreen();
   babiesAreNeverCaptured();
   parserRejectsBadData();
+  qaFuzzFindings();
   deterministic();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail == 0 ? 0 : 1;
