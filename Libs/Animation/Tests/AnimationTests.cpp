@@ -167,6 +167,87 @@ static void pairedMoodIsClamped() {
   CHECK(r.layer == Layer::Face && r.face.empty() && r.bodyAdditive.empty());
 }
 
+static Intent pairIntent(const char* verb, Stage a, double ha, Stage b, double hb, const char* mood = "neutral") {
+  Intent in;
+  in.verb = verb; in.stage = a; in.heightCm = ha; in.mood = mood;
+  in.hasPartner = true; in.partnerStage = b; in.partnerHeightCm = hb;
+  return in;
+}
+
+static void partnerRole() {
+  CHECK_EQ(toString(Role::Initiator), "a");
+  CHECK_EQ(toString(Role::Partner), "b");
+  // Default is the initiator, on paired and solo rows alike.
+  Intent in = pairIntent("social_hug", Stage::Adult, 175, Stage::Toddler, 88);
+  CHECK(in.role == Role::Initiator);
+  Resolution a = resolve(g_cat, in);
+  CHECK(a.ok && a.role == Role::Initiator && a.sync == Sync::Paired);
+  // The partner resolves the same row as role b, with the same height band.
+  Intent pi = partnerIntent(in, a, "neutral", 0.5);
+  CHECK(pi.role == Role::Partner && pi.stage == Stage::Toddler && pi.partnerStage == Stage::Adult);
+  CHECK(pi.heightCm == 88 && pi.partnerHeightCm == 175);
+  Resolution b = resolve(g_cat, pi);
+  CHECK(b.ok && b.role == Role::Partner && b.row == a.row && b.sync == a.sync);
+  CHECK(b.band == a.band && b.band == HeightBand::AdultToddler);
+  CHECK(b.exactStage && b.clipStage == Stage::Toddler);
+  // Group rows too.
+  in = pairIntent("needs_play_cards", Stage::Adult, 175, Stage::Elder, 165);
+  a = resolve(g_cat, in);
+  b = resolve(g_cat, partnerIntent(in, a, "neutral", 0.5));
+  CHECK(a.sync == Sync::Group && b.ok && b.role == Role::Partner && b.row == a.row);
+  // A partner never swaps rows for its own mood: both halves come from one row.
+  in = pairIntent("social_greet_handshake", Stage::Adult, 175, Stage::Adult, 170);
+  a = resolve(g_cat, in);
+  b = resolve(g_cat, partnerIntent(in, a, "sad", 1.0));
+  CHECK(b.ok && b.row == a.row && b.role == Role::Partner && b.mmTag == "sad");
+  CHECK(b.additiveWeight <= 0.7 + 1e-9);  // still clamped on a paired row
+  // Partner on a solo row: no role b clip exists, so it resolves as the initiator would.
+  Intent solo;
+  solo.verb = "idle_stand"; solo.stage = Stage::Adult; solo.role = Role::Partner;
+  Resolution s = resolve(g_cat, solo);
+  CHECK(s.ok && s.role == Role::Initiator && s.row == "idle_stand_neutral");
+  CHECK(s.why.find("partner role") != std::string::npos);
+  // Partner on an unknown verb: nothing.
+  solo.verb = "no_such_verb";
+  CHECK(!resolve(g_cat, solo).ok);
+}
+
+static void partnerContentRules() {
+  // An adult initiates a romance row with a minor partner: the partner side is refused.
+  const char* romance[] = {"social_kiss_romantic", "social_propose_accept", "social_slow_dance", "social_intimate_fade_offscreen"};
+  const Stage minors[] = {Stage::Baby, Stage::Toddler, Stage::Child, Stage::Teen};
+  for (const char* id : romance)
+    for (Stage m : minors) {
+      Intent in = pairIntent(id, Stage::Adult, 175, m, 120);
+      Resolution a = resolve(g_cat, in);
+      Resolution b = resolve(g_cat, partnerIntent(in, a, "neutral", 0.5));
+      if (std::strcmp(id, "social_slow_dance") == 0 && m == Stage::Teen) {
+        CHECK(b.ok && b.role == Role::Partner);  // slow dance lists teens
+        continue;
+      }
+      CHECK(!b.ok && b.row.empty() && b.why.find("refused") != std::string::npos);
+    }
+  // Adult-only (non-romance) paired rows: a minor partner never borrows the adult clip.
+  Intent in = pairIntent("work_clinic_checkup", Stage::Adult, 175, Stage::Child, 130);
+  Resolution b = resolve(g_cat, partnerIntent(in, resolve(g_cat, in), "neutral", 0.5));
+  CHECK(!b.ok && b.why.find("refused") != std::string::npos);
+  // Everyday paired rows still stretch for a child partner (handshake teen clip), as role b.
+  in = pairIntent("social_greet_handshake", Stage::Adult, 175, Stage::Child, 130);
+  b = resolve(g_cat, partnerIntent(in, resolve(g_cat, in), "neutral", 0.5));
+  CHECK(b.ok && b.role == Role::Partner && !b.exactStage && b.clipStage == Stage::Teen);
+  // Refused initiator (a child asked for a romance row): the adult partner gets nothing either.
+  in = pairIntent("social_kiss_romantic", Stage::Child, 130, Stage::Adult, 175);
+  Resolution a = resolve(g_cat, in);
+  CHECK(!a.ok);
+  b = resolve(g_cat, partnerIntent(in, a, "neutral", 0.5));
+  CHECK(!b.ok && b.row.empty());
+  // Deterministic: same pair, same answer.
+  in = pairIntent("social_hug", Stage::Elder, 160, Stage::Child, 125, "grief");
+  Resolution x = resolve(g_cat, partnerIntent(in, resolve(g_cat, in), "grief", 0.9));
+  Resolution y = resolve(g_cat, partnerIntent(in, resolve(g_cat, in), "grief", 0.9));
+  CHECK(x.row == y.row && x.role == y.role && x.band == y.band && x.why == y.why && x.additiveWeight == y.additiveWeight);
+}
+
 static void gaits() {
   GaitChoice g = chooseGait(g_cat, Stage::Adult, 1.3, 1.0, "neutral", false);
   CHECK(g.gait == GaitKind::Walk && g.row == "loco_walk");
@@ -333,6 +414,8 @@ int main() {
   minorsNeverBorrowAdultClips();
   heightBands();
   pairedMoodIsClamped();
+  partnerRole();
+  partnerContentRules();
   gaits();
   gaitEdgeCases();
   interrupts();

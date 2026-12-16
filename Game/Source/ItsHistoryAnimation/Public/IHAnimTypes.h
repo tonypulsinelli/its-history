@@ -16,6 +16,10 @@ enum class EIHAnimLayer : uint8 { FullBody, UpperBody, Additive, Face };
 UENUM(BlueprintType)
 enum class EIHAnimSync : uint8 { Solo, Paired, Group };
 
+// Side of a paired/group row: Initiator plays AS_IH_<row>, Partner plays AS_IH_<row>__b.
+UENUM(BlueprintType)
+enum class EIHAnimRole : uint8 { Initiator, Partner };
+
 UENUM(BlueprintType)
 enum class EIHAnimGait : uint8 { Crawl, Toddle, Walk, Jog, Run };
 
@@ -46,6 +50,8 @@ struct ITSHISTORYANIMATION_API FIHAnimState
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bExactStage = true;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") EIHAnimLayer Layer = EIHAnimLayer::FullBody;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") EIHAnimSync Sync = EIHAnimSync::Solo;
+	// Partner only on a paired/group row this person joins as the second side (role b clip).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") EIHAnimRole Role = EIHAnimRole::Initiator;
 	// Locomotion: true when the row came from speed (no activity set).
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bLocomotion = true;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Animation") bool bIdle = true;

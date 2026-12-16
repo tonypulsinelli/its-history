@@ -22,6 +22,9 @@ Studio README, licences and pipeline: [`SourceArt/Animation/`](../../SourceArt/A
   `Content/ItsHistory/Core/Data/` when packaged or the repo's `Data/` in the editor.
   `FindClip(row, stage)` finds an imported clip by name under `/Game/ItsHistory/Animation/...`
   (`AM_IH_<row>__<stage>`, `AM_IH_<row>`, `AS_IH_<row>__<stage>`, `AS_IH_<row>`). It returns null until clips exist.
+  `FindClip(row, stage, EIHAnimRole::Partner)` is side b of a paired/group row: it tries
+  `AS_IH_<row>__b__<stage>` and `AS_IH_<row>__b` (and the `AM_` forms). It never borrows side a's clip
+  for a paired row; it logs once and returns null instead.
 - `UIHAnimAttachSubsystem` (game world): gives every `AIHCharacter` a `UIHAnimRouterComponent`
   as it spawns. No other module has to call anything.
 - `UIHAnimRouterComponent`: at the crowd tier's rate (hero 60 Hz, near 30, mid 15, far 10, off-lot 2),
@@ -31,6 +34,10 @@ Studio README, licences and pipeline: [`SourceArt/Animation/`](../../SourceArt/A
   - With no activity, `bLocomotion`, `Gait`, `bIdle` and `PlayRate` come from the speed and the person's height.
   - `MoodTag` (Motion Matching), `BodyAdditiveRow` + weight, and `FaceRow` (the planner's face wins).
   - `HeightBand` when `SetPartner` names the other person.
+  - `Role`: call `SetPartner(other, Initiator)` on the person who starts the row and
+    `SetPartner(other, Partner)` on the other. The partner plays the initiator's row
+    (`ihanim::partnerIntent`, role b clip). Content rules still apply to the partner's own stage.
+    If the initiator is refused, the partner is refused too.
   - `Tier`, and `TimeoutSeconds` for the sim's fallback.
 
   `GetCurrentClip()` is the imported clip for that row, if there is one.

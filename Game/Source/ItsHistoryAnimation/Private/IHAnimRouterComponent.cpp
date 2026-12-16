@@ -26,6 +26,7 @@ constexpr float kAdultReferenceHeightCm = 172.f;  // AIHCharacter::PlaceholderHe
 EIHAnimStage ToUE(ihanim::Stage S) { return static_cast<EIHAnimStage>(static_cast<uint8>(S)); }
 EIHAnimLayer ToUE(ihanim::Layer L) { return static_cast<EIHAnimLayer>(static_cast<uint8>(L)); }
 EIHAnimSync ToUE(ihanim::Sync S) { return static_cast<EIHAnimSync>(static_cast<uint8>(S)); }
+EIHAnimRole ToUE(ihanim::Role R) { return R == ihanim::Role::Partner ? EIHAnimRole::Partner : EIHAnimRole::Initiator; }
 EIHAnimGait ToUE(ihanim::GaitKind G) { return static_cast<EIHAnimGait>(static_cast<uint8>(G)); }
 EIHAnimTier ToUE(ihanim::Tier T) { return static_cast<EIHAnimTier>(static_cast<uint8>(T)); }
 EIHAnimCut ToUE(ihanim::Cut C) { return static_cast<EIHAnimCut>(static_cast<uint8>(C)); }
@@ -94,9 +95,10 @@ void UIHAnimRouterComponent::SetMood(FName InMood, float InIntensity)
 	Resolve();
 }
 
-void UIHAnimRouterComponent::SetPartner(AIHCharacter* InPartner)
+void UIHAnimRouterComponent::SetPartner(AIHCharacter* InPartner, EIHAnimRole InRole)
 {
 	Partner = InPartner;
+	PartnerRole = InPartner ? InRole : EIHAnimRole::Initiator;
 	Resolve();
 }
 
@@ -201,6 +203,23 @@ void UIHAnimRouterComponent::Resolve()
 			In.hasPartner = true;
 			In.partnerStage = StageOf(*P);
 			In.partnerHeightCm = HeightCmOf(*P);
+			if (PartnerRole == EIHAnimRole::Partner)
+			{
+				// Side b plays the row the initiator resolved, so both halves match.
+				In.role = ihanim::Role::Partner;
+				const UIHAnimRouterComponent* Other = P->FindComponentByClass<UIHAnimRouterComponent>();
+				const FIHAnimState* OtherState = Other ? &Other->GetAnimState() : nullptr;
+				if (OtherState && OtherState->bValid && !OtherState->bLocomotion && !OtherState->bIdle
+					&& OtherState->Sync != EIHAnimSync::Solo && !OtherState->RowId.IsNone())
+				{
+					In.verb = ToStd(OtherState->RowId);
+				}
+				else if (OtherState && !OtherState->bLocomotion && OtherState->bIdle)
+				{
+					// The initiator's activity was refused (it holds its idle): refuse side b too.
+					In.verb.clear();
+				}
+			}
 		}
 		Next.bLocomotion = false;
 		Next.bIdle = false;
@@ -230,6 +249,7 @@ void UIHAnimRouterComponent::Resolve()
 	Next.bExactStage = R.exactStage;
 	Next.Layer = ToUE(R.layer);
 	Next.Sync = ToUE(R.sync);
+	Next.Role = ToUE(R.role);
 	Next.MoodTag = ToName(R.mmTag);
 	Next.BodyAdditiveRow = ToName(R.bodyAdditive);
 	Next.BodyAdditiveWeight = float(R.additiveWeight);
@@ -239,9 +259,9 @@ void UIHAnimRouterComponent::Resolve()
 	Next.bExactBand = R.exactBand;
 	Next.TimeoutSeconds = float(R.timeoutS);
 
-	if (Next.RowId != State.RowId || Next.ClipStage != State.ClipStage)
+	if (Next.RowId != State.RowId || Next.ClipStage != State.ClipStage || Next.Role != State.Role)
 	{
-		CurrentClip = Next.bValid ? Sub->FindClip(Next.RowId, FName(UTF8_TO_TCHAR(ihanim::toString(R.clipStage)))) : nullptr;
+		CurrentClip = Next.bValid ? Sub->FindClip(Next.RowId, FName(UTF8_TO_TCHAR(ihanim::toString(R.clipStage))), Next.Role) : nullptr;
 	}
 	State = Next;
 }

@@ -100,22 +100,35 @@ const ihanim::Catalog* UIHAnimCatalogSubsystem::GetCatalog() const
 	return Catalog.Get();
 }
 
-UAnimSequenceBase* UIHAnimCatalogSubsystem::FindClip(FName RowId, FName StageToken)
+UAnimSequenceBase* UIHAnimCatalogSubsystem::FindClip(FName RowId, FName StageToken, EIHAnimRole Role)
 {
 	if (RowId.IsNone()) return nullptr;
-	const FName Key(*FString::Printf(TEXT("%s__%s"), *RowId.ToString(), *StageToken.ToString()));
+	const bool bPartner = Role == EIHAnimRole::Partner;
+	const FString Row = RowId.ToString(), StageStr = StageToken.ToString();
+	const FName Key(*FString::Printf(TEXT("%s__%s%s"), *Row, *StageStr, bPartner ? TEXT("__b") : TEXT("")));
 	if (const TObjectPtr<UAnimSequenceBase>* Hit = ClipCache.Find(Key))
 	{
 		if (*Hit) return Hit->Get();
 	}
 	if (ClipMisses.Contains(Key)) return nullptr;
 
-	const FString Row = RowId.ToString(), StageStr = StageToken.ToString();
+	// Side b of a paired/group row has its own clip; only a solo row may reuse side a's.
+	bool bPairedRow = false;
+	if (bPartner && Catalog.IsValid())
+	{
+		const ihanim::Row* CatRow = Catalog->find(std::string(TCHAR_TO_UTF8(*Row)));
+		bPairedRow = CatRow && CatRow->sync != ihanim::Sync::Solo;
+	}
 	TArray<FString> Names;
-	if (!StageToken.IsNone()) Names.Add(FString::Printf(TEXT("AM_IH_%s__%s"), *Row, *StageStr));
-	Names.Add(FString::Printf(TEXT("AM_IH_%s"), *Row));
-	if (!StageToken.IsNone()) Names.Add(FString::Printf(TEXT("AS_IH_%s__%s"), *Row, *StageStr));
-	Names.Add(FString::Printf(TEXT("AS_IH_%s"), *Row));
+	auto AddNames = [&Names, &StageToken, &StageStr](const FString& Base)
+	{
+		if (!StageToken.IsNone()) Names.Add(FString::Printf(TEXT("AM_IH_%s__%s"), *Base, *StageStr));
+		Names.Add(FString::Printf(TEXT("AM_IH_%s"), *Base));
+		if (!StageToken.IsNone()) Names.Add(FString::Printf(TEXT("AS_IH_%s__%s"), *Base, *StageStr));
+		Names.Add(FString::Printf(TEXT("AS_IH_%s"), *Base));
+	};
+	if (bPartner) AddNames(Row + TEXT("__b"));
+	if (!bPartner || !bPairedRow) AddNames(Row);
 	for (const FString& Folder : ClipFolders)
 	{
 		for (const FString& Name : Names)
@@ -127,6 +140,11 @@ UAnimSequenceBase* UIHAnimCatalogSubsystem::FindClip(FName RowId, FName StageTok
 				return Clip;
 			}
 		}
+	}
+	// Misses are cached, so this logs once per row/stage for the game instance.
+	if (bPartner && bPairedRow)
+	{
+		UE_LOG(LogIHAnim, Warning, TEXT("No partner (__b) clip for paired row %s at %s (FindClip returns null)"), *Row, *StageStr);
 	}
 	ClipMisses.Add(Key);
 	return nullptr;

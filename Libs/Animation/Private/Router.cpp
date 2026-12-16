@@ -56,24 +56,52 @@ static bool isRomance(const Row& r) {
   return false;
 }
 
+const char* toString(Role r) { return r == Role::Partner ? "b" : "a"; }
+
+Intent partnerIntent(const Intent& initiator, const Resolution& initiatorRes, const std::string& partnerMood,
+                     double partnerMoodIntensity) {
+  Intent p;
+  // A pair refused for the initiator is refused for both: empty verb resolves to nothing.
+  p.verb = initiatorRes.ok ? initiatorRes.row : std::string();
+  p.stage = initiator.partnerStage;
+  p.mood = partnerMood;
+  p.moodIntensity = partnerMoodIntensity;
+  p.hasPartner = true;
+  p.partnerStage = initiator.stage;
+  p.heightCm = initiator.partnerHeightCm;
+  p.partnerHeightCm = initiator.heightCm;
+  p.role = Role::Partner;
+  return p;
+}
+
 Resolution resolve(const Catalog& cat, const Intent& in) {
   Resolution r;
   const MoodEntry* mood = cat.mood(in.mood);
   if (!mood) { mood = cat.mood("neutral"); r.why += "unknown mood '" + in.mood + "' -> neutral; "; }
 
+  // The partner plays exactly the initiator's row: no mood, alias or cane swap,
+  // or the two halves of the pair would come from different rows.
+  const Row* exact = in.role == Role::Partner ? cat.find(in.verb) : nullptr;
+  const bool partnerSide = exact && exact->sync != Sync::Solo;
+
   // Candidate rows, best first.
   std::vector<std::string> cands;
-  if (in.hasCane)
+  if (partnerSide) {
+    push(cands, in.verb);
+  } else {
+    if (in.role == Role::Partner) r.why += "partner role on a solo or unknown row -> initiator; ";
+    if (in.hasCane)
+      for (const Alias& a : cat.aliases())
+        if (a.verb == in.verb && a.stage == in.stage && a.needsCane) push(cands, a.row);
+    std::string moodSuffix = in.verb == "loco_walk" ? mood->walkSuffix
+                           : in.verb == "idle_stand" ? mood->idleSuffix
+                           : (mood->mood == "neutral" ? std::string() : mood->mood);
+    if (!moodSuffix.empty()) push(cands, in.verb + "_" + moodSuffix);
     for (const Alias& a : cat.aliases())
-      if (a.verb == in.verb && a.stage == in.stage && a.needsCane) push(cands, a.row);
-  std::string moodSuffix = in.verb == "loco_walk" ? mood->walkSuffix
-                         : in.verb == "idle_stand" ? mood->idleSuffix
-                         : (mood->mood == "neutral" ? std::string() : mood->mood);
-  if (!moodSuffix.empty()) push(cands, in.verb + "_" + moodSuffix);
-  for (const Alias& a : cat.aliases())
-    if (a.verb == in.verb && a.stage == in.stage && !a.needsCane) push(cands, a.row);
-  push(cands, in.verb);
-  push(cands, in.verb + "_neutral");
+      if (a.verb == in.verb && a.stage == in.stage && !a.needsCane) push(cands, a.row);
+    push(cands, in.verb);
+    push(cands, in.verb + "_neutral");
+  }
 
   const Row* pick = nullptr;
   for (const std::string& c : cands) {
@@ -99,6 +127,7 @@ Resolution resolve(const Catalog& cat, const Intent& in) {
   if (!r.exactStage) r.why += std::string("stage gap: ") + toString(in.stage) + " uses " + toString(r.clipStage) + "; ";
   r.layer = pick->layer;
   r.sync = pick->sync;
+  r.role = partnerSide ? Role::Partner : Role::Initiator;
   r.timeoutS = pick->durationS * 1.5;
 
   if (pick->sync != Sync::Solo && in.hasPartner) {

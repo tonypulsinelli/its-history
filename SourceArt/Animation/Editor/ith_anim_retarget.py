@@ -131,7 +131,10 @@ _skeleton_of_anim = _skeleton_of
 
 def catalog_name(name: str, prefix: str, strip: str) -> str:
     """AS_IH_AS_MX_<row>__a -> AS_IH_<row>; other roles keep their __<role>
-    (the catalog looks up AS_IH_<row> and AS_IH_<row>__<stage>)."""
+    (AS_IH_<row>__b). The catalog (UIHAnimCatalogSubsystem::FindClip) looks up
+    AS_IH_<row>__<stage> / AS_IH_<row> for role a (Initiator) and
+    AS_IH_<row>__b__<stage> / AS_IH_<row>__b for role b (Partner) of a
+    paired/group row; side b never falls back to side a's clip."""
     if not name.startswith(prefix + strip):
         return name
     rest = name[len(prefix + strip):]

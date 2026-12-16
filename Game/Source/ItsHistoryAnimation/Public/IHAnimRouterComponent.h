@@ -42,8 +42,10 @@ public:
 	void SetMood(FName InMood, float InIntensity);
 
 	// The other person in a paired or group row (picks the height band). Null clears it.
+	// Call it on both people: the one who starts the row as Initiator (side a), the
+	// other as Partner (side b), which plays the initiator's row with the __b clip.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
-	void SetPartner(AIHCharacter* InPartner);
+	void SetPartner(AIHCharacter* InPartner, EIHAnimRole InRole = EIHAnimRole::Initiator);
 
 	// Elders with a cane walk and stand with it. Defaults to the look's posture (>= 0.7).
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
@@ -74,6 +76,7 @@ private:
 	UPROPERTY(Transient) FIHAnimState State;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> CurrentClip;
 	UPROPERTY(Transient) TWeakObjectPtr<AIHCharacter> Partner;
+	EIHAnimRole PartnerRole = EIHAnimRole::Initiator;
 	FName Mood = TEXT("neutral");
 	float MoodIntensity = 0.5f;
 	bool bCaneOverride = false;
