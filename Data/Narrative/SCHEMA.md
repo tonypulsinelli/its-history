@@ -10,7 +10,7 @@ Every file in `Data/Narrative/` follows this spec. The validator
 
 | File | What it holds |
 |---|---|
-| `town.json` | Marrow Falls: founding story, streets, districts, landmarks (mapped to sim buildings), founding families, starting legends. |
+| `town.json` | Marrow Falls: founding story, streets (including footpaths and back roads Town draws), parks, districts, landmarks (mapped to sim buildings), founding families, starting legends. |
 | `rare_events.json` | The per-life rare-event pool, each with its omen (Sign) and the birth-choice it unlocks. |
 | `life_events.json` | Authored moments per life stage that the sim or the game can fire. |
 | `interactions.json` | Social verbs: requirements, lines by relationship band, effects, the memory each writes. |
