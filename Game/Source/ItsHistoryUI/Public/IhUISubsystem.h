@@ -521,8 +521,6 @@ private:
 	bool bPeopleVisible = false;
 	bool bNotebookDirty = true;
 	bool bNewSigns = false;
-	// Gameplay's Signs drive the Omens page and gate the omen toasts (UI-21).
-	bool bSignsDriven = false;
 	bool bPeopleDirty = true;
 	bool bHudActive = false;
 	bool bLayoutUnavailable = false; // no WBP_PrimaryLayout asset (checked once per run)

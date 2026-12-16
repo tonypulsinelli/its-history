@@ -736,8 +736,8 @@ bool UIhGameplayBridge::GetSigns(TArray<FIHSignView>& Out) const
 
 void UIhGameplayBridge::HandleSignsChanged(const TArray<FIHSignView>& /*Signs*/)
 {
-	// A Sign changed band at the season's close: the Notebook re-reads and the
-	// HUD gives a quiet cue (UI-21). Never what the Sign is.
+	// A Sign changed band at the season's close: the Notebook re-reads and its
+	// Omens tab gets a dot (UI-21). Never what the Sign is.
 	if (Owner)
 	{
 		Owner->HandleSignsChanged();

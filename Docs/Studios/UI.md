@@ -905,4 +905,8 @@ The meter ("Signs come to pass: 2 of 4") and the all-met toast are unchanged.
 `OnSignsChanged` (a Sign changed band at a season's close) re-reads the page and puts a
 dot on the Notebook's Omens tab ("Omens •") until the page is opened
 (`UIhUISubsystem::HasNewSigns`, `MarkSignsSeen`). It never says which Sign. Without
-Gameplay (headless tools) the old path stays: the Almanac record's list.
+Gameplay (headless tools) the old path stays: the Almanac record's list. During a
+time skip `GetSigns()` is empty, so the page is empty and the meter off until the
+next life. A birth's unread signs give one "dealt" toast, not one each.
+`IH_UI_USE_RAW_SIM` (a debug switch, off in every build) still shows the soul's
+omens directly and is not gated.

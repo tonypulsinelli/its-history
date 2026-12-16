@@ -2196,8 +2196,7 @@ void UIhUISubsystem::RefreshOmens()
 	// Gameplay's Signs (UI-21): the Almanac's line only once the current self has
 	// read it; otherwise only where to read it. Never a Sign's kind or progress.
 	std::vector<ih::ui::SignInput> SignInputs;
-	bSignsDriven = GatherSignInputs(GameplayBridge, SignInputs);
-	if (bSignsDriven)
+	if (GatherSignInputs(GameplayBridge, SignInputs))
 	{
 		Omens.Reset();
 		for (const ih::ui::SignRowVM& R : ih::ui::buildSignRows(SignInputs))
@@ -2289,8 +2288,11 @@ void UIhUISubsystem::ApplyOmenFact(const FIHFactView& Fact)
 		return;
 	}
 	// Contract path bookkeeping (the raw path re-reads the soul in RefreshOmens).
+	bool bRepeatDealt = false;
 	if (Toast.News == EIhOmenNews::Dealt)
 	{
+		// Gated, every unread sign of a birth reads the same: one toast per birth.
+		bRepeatDealt = bGated && LastDealtOmenFact != INDEX_NONE && Fact.Id == LastDealtOmenFact + 1;
 		if (LastDealtOmenFact == INDEX_NONE || Fact.Id != LastDealtOmenFact + 1)
 		{
 			// A new birth's signs: the last life's list is done.
@@ -2321,6 +2323,11 @@ void UIhUISubsystem::ApplyOmenFact(const FIHFactView& Fact)
 		OmenMeter.bBirthChoiceUnlocked = true;
 	}
 	RefreshOmens();
+	if (bRepeatDealt)
+	{
+		bNotebookDirty = true;
+		return;
+	}
 	bOmenToast = true;
 	OmenToast = Toast;
 	OnOmen.Broadcast(Toast);

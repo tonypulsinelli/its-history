@@ -1316,7 +1316,7 @@ void UIhNotebookScreen::HandleNotebookChanged()
 	}
 	if (OmensTabButton)
 	{
-		OmensTabButton->SetLabel(UI->HasNewSigns() ? LOCTEXT("NotebookOmensNew", "Omens \u2022") : LOCTEXT("NotebookOmens", "Omens"));
+		IhScreensImpl::SetLabel(OmensTabButton, UI->HasNewSigns() ? LOCTEXT("NotebookOmensNew", "Omens •") : LOCTEXT("NotebookOmens", "Omens"));
 	}
 	IhScreensImpl::SetTextIf(InkCountText, FText::AsNumber(VM->GetInk().Num()));
 	IhScreensImpl::SetTextIf(PencilCountText, FText::AsNumber(VM->GetPencil().Num()));
