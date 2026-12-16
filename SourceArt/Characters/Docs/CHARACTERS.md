@@ -133,6 +133,14 @@ MetaHuman ships adult bodies only, and its face model is adult. Chosen route (CH
   body (adults are built at their height, so they scale by about 1.0; children are built at
   the smallest body and scale down). A newborn has a 1.8x relative head and 0.66x legs; a
   ten-year-old 1.2x and 0.99x; from 18 on, everything is 1.0 (an elder's stoop is posture).
+  **In the game (16 Dec):** the same keys are compiled into Libs/Characters
+  (`ihc::bodyProportionsFor`, `BodyProportions.h`; a test keeps them equal to the JSON), and
+  `UIHAgeBodyComponent` (Game/Source/ItsHistoryCharacters, added to every AIHCharacter by
+  `UIHAgeBodyAttachSubsystem`) applies them to whatever skeletal body the person has: a
+  `UPoseableMeshComponent` copies the body's animated pose after animation each frame, scales
+  the joints, and the original body is hidden but keeps animating. Under 18 only; cvar
+  `ih.chr.agebody` (default 1) turns it off, `ih.chr.agebody.tint` tints a material `Tint`
+  parameter with the skin colour where one exists. No asset references (cook-safe).
 - **Girth** (baby fat, chubby toddler limbs) comes from the MetaHuman body: the cast builder
   makes child entries at the smallest body with the child's chest, waist and hip shares.
 - **Teens (13-17):** MetaHuman bodies at teen measurements, with the small teen factors.
