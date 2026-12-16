@@ -32,6 +32,10 @@ struct Journey {
 // Every journey in the day (players and infants left out), sorted by
 // departMinute then person. Deterministic: who drives is decided per household
 // (one car each): its first adult to need a long trip keeps the car all day.
+// Simplifications: the car goes wherever its driver goes after the claim
+// (even from a place they walked to), and stays theirs all day. About a
+// quarter of journeys are 0 m steps between a home and the street outside it
+// (from or to = kNone): always Walk; Vehicles can skip them.
 std::vector<Journey> journeys(const TownDay& day, const Town& town, const Tuning& t);
 
 } // namespace ihnpc

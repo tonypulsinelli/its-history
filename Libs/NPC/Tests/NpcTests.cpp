@@ -561,6 +561,37 @@ static void testJourneys() {
   int eagerDrives = 0;
   for (const Journey& j : journeys(d, t, eager)) eagerDrives += j.mode == TravelMode::Drive ? 1 : 0;
   CHECK(eagerDrives >= drives);
+  // A household's driver drives every trip that goes somewhere once they hold the car; nobody past maxDriverAge drives.
+  for (const Journey& j : js) {
+    const Person& p = t.people[size_t(j.person)];
+    if (j.mode == TravelMode::Drive) CHECK(p.age <= tu.journeys.maxDriverAge);
+  }
+  for (const auto& h : driversOf) {
+    const Id driver = *h.second.begin();
+    bool holds = false;
+    for (const Journey& j : js) {
+      if (j.person != driver) continue;
+      holds = holds || j.mode == TravelMode::Drive;
+      if (holds && j.metres > 0.0) CHECK_MSG(j.mode == TravelMode::Drive, "the driver keeps the car");
+    }
+  }
+  // Every child or teen old enough cycles every long trip when the share is 1, never a short one.
+  Tuning bikers = tu;
+  bikers.journeys.bikeShare = 1.0;
+  int cycled = 0;
+  for (int seed = 0; seed < 4; ++seed) {
+    Town bt = town(40, 30 + seed, 2, Season::Summer, 0.0, 0.0);
+    const TownDay bd = planDay(bt, bikers);
+    for (const Journey& j : journeys(bd, bt, bikers)) {
+      const Person& p = bt.people[size_t(j.person)];
+      const bool young = p.stage == Stage::Child || p.stage == Stage::Teen;
+      const bool eligible = young && p.age >= bikers.journeys.minBikeAge && j.metres >= bikers.journeys.bikeOverMetres;
+      CHECK(eligible == (j.mode == TravelMode::Bike));
+      cycled += j.mode == TravelMode::Bike ? 1 : 0;
+    }
+  }
+  CHECK_MSG(cycled > 0, "some children cycle");
+  std::printf("  with bikeShare 1: %d cycled\n", cycled);
 }
 
 static void testSpeech() {

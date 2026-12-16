@@ -258,11 +258,11 @@
 "bandCloseFamiliarity": 0.6,
 "bandFriendAffinity": 0.45,
 "bandAcquaintanceFamiliarity": 0.1,
+"bandDislikedAffinity": -0.15,
 "journeyDriveOverMetres": 900,
 "journeyMinDriverAge": 17,
 "journeyMaxDriverAge": 88,
 "journeyBikeOverMetres": 600,
 "journeyMinBikeAge": 9,
-"journeyBikeShare": 0.4,
-"bandDislikedAffinity": -0.15
+"journeyBikeShare": 0.4
 }

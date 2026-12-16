@@ -702,7 +702,7 @@ bool UIHNpcLife::GetPavementNear(const FVector& Near, float ShiftCm, FVector& Ou
 void UIHNpcLife::GetJourneys(TArray<FIHNpcJourney>& Out)
 {
 	Out.Reset();
-	if (!Sim || !State || PlannedDay < 0 || Sim->GetPhase() == EIHPhase::TimeSkip) return;
+	if (!Sim || !EnsurePlan(Sim->GetDate())) return; // today's plan, even if nobody asked for whereabouts yet
 	FIHNpcState& S = *State;
 	const std::vector<ihnpc::Journey> Js = ihnpc::journeys(S.Day, S.Town, S.Tuning);
 	Out.Reserve(int32(Js.size()));
