@@ -38,6 +38,8 @@ void push(std::vector<std::string>& v, const std::string& s) {
 }  // namespace
 
 HeightBand heightBandFor(Stage a, double heightA, Stage b, double heightB) {
+  if (!(heightA == heightA)) heightA = 0;  // NaN: unknown height, stage decides
+  if (!(heightB == heightB)) heightB = 0;
   // Equal heights: the younger stage is the shorter one, so the answer does not
   // depend on argument order.
   bool aTaller = heightA > heightB || (heightA == heightB && a >= b);

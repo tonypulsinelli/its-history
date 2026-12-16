@@ -454,7 +454,7 @@ static void qaFuzzFindings() {
   // S4: height-band ties do not depend on argument order.
   for (int a = 0; a < int(Stage::Count); ++a)
     for (int b = 0; b < int(Stage::Count); ++b)
-      for (double h : {50.0, 120.0, 170.0})
+      for (double h : {50.0, 120.0, 170.0, std::numeric_limits<double>::quiet_NaN()})
         CHECK(heightBandFor(Stage(a), h, Stage(b), h) == heightBandFor(Stage(b), h, Stage(a), h));
 }
 
