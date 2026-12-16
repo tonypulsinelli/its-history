@@ -74,10 +74,12 @@ The game (or the headless runner) implements `PlayerAgent`:
   `flirt`, `sabotage`, `tellFact`) cost one of `player.actionsPerWeek`; life
   verbs (`writeDiary`, `writeDeadLetter`, `readRecord`, `hearStory`,
   `hearStoryFrom`, `visitHeadstone`, `actOnPastLife`, `die`).
-- `takeRisk(what)`: do something dangerous today (once a day). The sim rolls
-  `health.playerRiskDeathChance`; if it goes wrong it is an accident, which a
-  causal loop accepts. This is how a player courts a same-day death without
-  scripting the outcome.
+- `takeRisk(what)`: do something dangerous, a dare at `health.plainRiskDanger`
+  (0.6: about 5%). The sim rolls it; if it goes wrong it is an accident, which a
+  causal loop accepts. After any risk the next is refused for
+  `health.riskCooldownDays` (91, one season; Tony, 2026-12-16: lower odds and a
+  cooldown, so death on demand isn't available). A same-day loop now has to be
+  courted with luck and timing, not repetition.
 - `die(cause, bySuicide)`: for a death the game has already decided. A death
   the player chose must be reported as suicide, and suicide never satisfies a
   causal loop. It can never be a death in childbirth, which only the sim decides.
@@ -316,7 +318,30 @@ Saving: `std::string Simulation::save() const` and
 `bool Simulation::load(bytes, error)`. Write the bytes wherever the platform
 keeps saves (SaveGame slot, file). See "Save files" below.
 
+## Gameplay levers (SIM-10..13)
+
+The game sets these from its season beats; the sim rolls every outcome.
+
+| API | What it does |
+|---|---|
+| `takeRisk(what, danger)` | A dare, danger 0..1. Death chance = `health.deathChanceAtFullDanger` × danger^`riskDangerExponent` (defaults 0.25 and 3: 0.2 → 0.2%, 0.5 → 3.1%, 1 → 25%). One risk per `health.riskCooldownDays` (91) across both overloads; a death is an accident. The plain `takeRisk(what)` is danger `plainRiskDanger` (0.6, about 5%). |
+| `riskCooldownDaysLeft()` | Days until the next risk is allowed (0 = ready), for the dare card. |
+| `riskDeathChance(danger)` | The exact chance above, for the dare card. |
+| `setLifestyle(score)` | 0..1, 0.5 = ordinary. Illness risk × `lifestyleWorst` (1.8) at 0, ×1 at 0.5, × `lifestyleBest` (0.6) at 1. Persists. |
+| `setEducationEffort(mult)` | Multiplies school learning, clamped to `career.educationEffortMin..Max` (0.25..2). |
+| `setWorkPerformance(p)` | 0..1. Yearly, above `career.promoteAbove` (0.6) and after `yearsPerPromotion` (3) at a level, a `promoteChance` (0.5) roll promotes; below `fireBelow` (0.25) a `fireChance` (0.3) roll fires. NPCs' performance comes from conscientiousness, ambition and education. |
+| `careerLevel()` | 0 without a job, else 1..5. Wage × (1 + `wageStepPerLevel` × (level − 1)). A new workplace starts at 1. |
+| `quitJob()` | Costs an action; no new job for `career.jobBarDays` (one season). Being fired bars the same. The town hires once a year, so in practice the next job comes at the first yearly job market after the bar: a firing (rolled on market day) always waits a year. |
+| `unbornChildren()` | Every pregnancy the current self is mother or father of (mother, father, due day), soonest first. |
+
+The defaults for lifestyle and effort are neutral, so NPCs live exactly as
+before; careers apply to everyone, so NPC wages now rise with promotions.
+Invalid input (NaN) counts as the neutral value: ordinary lifestyle and effort,
+performance judged from traits, a harmless dare.
+
 ## Save files
+
+
 
 A save is the whole world as binary: every person, household, building,
 record, fact and soul, every opinion and contact list in its exact order, the

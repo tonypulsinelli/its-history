@@ -5,8 +5,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <chrono>
 #include <fstream>
+#include <limits>
 #include <sstream>
 
 using namespace ih;
@@ -284,7 +286,8 @@ static void setUpPregnancy(Fixture& f, int daysToBirth, PersonId& mother) {
 
 TEST_CASE(your_own_father_loop_is_guaranteed_on_the_birth_day) {
   SimConfig cfg;
-  cfg.health.playerRiskDeathChance = 1.0; // the risk always goes wrong, for the test
+  cfg.health.deathChanceAtFullDanger = 1.0; // the risk always goes wrong, for the test
+  cfg.health.plainRiskDanger = 1.0;
   Fixture f(21, cfg);
   PersonId mother;
   setUpPregnancy(f, 1, mother);
@@ -529,16 +532,26 @@ TEST_CASE(your_own_mother_holds_for_a_real_death_in_childbirth) {
   CHECK(f.me().mother == mum);
 }
 
-TEST_CASE(taking_a_risk_is_once_a_day_and_the_sims_call) {
+TEST_CASE(taking_a_risk_has_a_seasons_cooldown_and_is_the_sims_call) {
   SimConfig cfg;
-  cfg.health.playerRiskDeathChance = 0.0;
+  cfg.health.plainRiskDanger = 0.0; // harmless
   Fixture f(5, cfg);
-  CHECK(!f.sim.player().takeRisk("Swam the quarry"));
-  f.w().cfg.health.playerRiskDeathChance = 1.0;
-  CHECK(!f.sim.player().takeRisk("Swam the quarry")); // already took one today
+  f.makeAdult(Sex::Male, 20);
+  PlayerApi& api = f.sim.player();
+  CHECK(api.riskCooldownDaysLeft() == 0);
+  CHECK(!api.takeRisk("Swam the quarry"));
+  CHECK(api.riskCooldownDaysLeft() == cfg.health.riskCooldownDays);
+  f.w().cfg.health.plainRiskDanger = 1.0;
+  f.w().cfg.health.deathChanceAtFullDanger = 1.0;
+  CHECK(!api.takeRisk("Swam the quarry")); // cooling down
+  CHECK(!api.takeRisk("Swam the quarry", 1.0)); // either overload
+  for (int d = 0; d < cfg.health.riskCooldownDays - 1; ++d) f.sim.stepDay();
+  CHECK(api.riskCooldownDaysLeft() == 1);
+  CHECK(!api.takeRisk("Swam the quarry"));
   CHECK(f.sim.player().alive());
   f.sim.stepDay();
-  CHECK(f.sim.player().takeRisk("Swam the quarry"));
+  CHECK(api.riskCooldownDaysLeft() == 0);
+  CHECK(api.takeRisk("Swam the quarry"));
   CHECK(!f.sim.player().alive());
 }
 
@@ -1142,6 +1155,110 @@ TEST_CASE(a_save_with_impossible_ids_is_refused) {
   CHECK(!b.load(a.save(), err));
 }
 
+// ---- Gameplay levers (SIM-10..13) ----------------------------------------------
+
+namespace {
+// Give the player a job directly (the yearly job market is slow and full).
+void hirePlayer(Fixture& f) {
+  f.me().education = 0.7;
+  for (const Building& b : f.w().buildings)
+    if (b.kind == BuildingKind::Workplace && b.open) {
+      f.me().workplace = b.id;
+      return;
+    }
+}
+} // namespace
+
+TEST_CASE(dare_danger_sets_a_small_shown_chance) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 20);
+  PlayerApi& api = f.sim.player();
+  CHECK(api.riskDeathChance(0.0) == 0.0);
+  CHECK(std::fabs(api.riskDeathChance(1.0) - 0.25) < 1e-12);
+  CHECK(api.riskDeathChance(0.2) < 0.003); // a low dare is rarely fatal
+  CHECK(api.riskDeathChance(2.0) == api.riskDeathChance(1.0)); // clamped
+  // Harmless dares never kill; a second dare inside the cooldown is refused.
+  CHECK(!api.takeRisk("Jump the creek", 0.0));
+  CHECK(!api.takeRisk("Jump the creek", 1.0));
+  CHECK(f.me().alive());
+}
+
+TEST_CASE(lifestyle_scales_illness_between_worst_and_best) {
+  Fixture f(9);
+  f.makeAdult(Sex::Female, 50);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  const double base = sys::annualIllnessRisk(w, f.me());
+  api.setLifestyle(0.5);
+  CHECK(sys::annualIllnessRisk(w, f.me()) == base); // neutral is exactly neutral
+  api.setLifestyle(1.0);
+  CHECK(std::fabs(sys::annualIllnessRisk(w, f.me()) - base * w.cfg.health.lifestyleBest) < 1e-12);
+  api.setLifestyle(-5.0); // clamped to 0
+  CHECK(std::fabs(sys::annualIllnessRisk(w, f.me()) - base * w.cfg.health.lifestyleWorst) < 1e-12);
+}
+
+TEST_CASE(work_performance_drives_promotions_and_firings) {
+  // Follows one working life for `years`; tries seeds until that life lasts.
+  auto careerAfter = [](double perf, int years, bool& fired) {
+    for (uint64_t seed = 13; seed < 40; ++seed) {
+      Fixture f(seed);
+      f.makeAdult(Sex::Male, 25);
+      hirePlayer(f);
+      f.sim.player().setWorkPerformance(perf);
+      const PersonId me = f.me().id;
+      fired = false;
+      int level = 0;
+      for (int y = 0; y < years && f.w().person(me).alive(); ++y) {
+        f.sim.stepYears(1);
+        const Person& p = f.w().person(me);
+        fired = fired || p.jobBarredUntil != kNone;
+        if (p.alive()) level = sys::careerLevelOf(f.w(), p);
+      }
+      if (f.w().person(me).alive()) return level;
+    }
+    return -1;
+  };
+  bool fired = false;
+  CHECK(careerAfter(1.0, 15, fired) >= 3);
+  CHECK(!fired);
+  careerAfter(0.0, 15, fired);
+  CHECK(fired);
+}
+
+TEST_CASE(quitting_a_job_bars_work_for_a_season) {
+  Fixture f(13);
+  f.makeAdult(Sex::Male, 25);
+  hirePlayer(f);
+  CHECK(f.me().workplace != kNone);
+  f.w().playerActionsUsed = 0;
+  CHECK(f.sim.player().quitJob());
+  CHECK(f.me().workplace == kNone);
+  CHECK(f.sim.player().careerLevel() == 0);
+  CHECK(f.me().jobBarredUntil == f.w().today + f.w().cfg.career.jobBarDays);
+  CHECK(!f.sim.player().quitJob()); // nothing left to quit
+}
+
+TEST_CASE(the_player_sees_their_unborn_children) {
+  Fixture f(31);
+  PersonId mother = kNone;
+  setUpPregnancy(f, 40, mother);
+  const auto kids = f.sim.player().unbornChildren();
+  CHECK(kids.size() == 1);
+  if (kids.empty()) return;
+  CHECK(kids[0].mother == mother);
+  CHECK(kids[0].father == f.me().id);
+  CHECK(kids[0].dueDay == f.w().today + 40);
+}
+
+TEST_CASE(education_effort_is_clamped) {
+  Fixture f(9);
+  f.makeAdult(Sex::Male, 10);
+  f.sim.player().setEducationEffort(10.0);
+  CHECK(f.me().educationEffort == f.w().cfg.career.educationEffortMax);
+  f.sim.player().setEducationEffort(0.0);
+  CHECK(f.me().educationEffort == f.w().cfg.career.educationEffortMin);
+}
+
 // ---- QA-01..04: player verbs hold against bad input ---------------------------
 
 TEST_CASE(player_verbs_refuse_any_negative_id) {
@@ -1189,4 +1306,19 @@ TEST_CASE(a_dead_letter_year_is_clamped) {
   const RecordId past = f.sim.player().writeDeadLetter("hello", -2147483000);
   CHECK(past != kNone);
   CHECK(w.record(past).deliverOn == 0);
+}
+
+TEST_CASE(nan_inputs_to_the_levers_count_as_neutral) {
+  Fixture f(9);
+  f.makeAdult(Sex::Female, 30);
+  PlayerApi& api = f.sim.player();
+  const double nan = std::numeric_limits<double>::quiet_NaN();
+  api.setLifestyle(nan);
+  api.setEducationEffort(nan);
+  api.setWorkPerformance(nan);
+  CHECK(f.me().lifestyle == 0.5);
+  CHECK(f.me().educationEffort == 1.0);
+  CHECK(f.me().workPerformance < 0.0);
+  CHECK(api.riskDeathChance(nan) == 0.0);
+  CHECK(!api.takeRisk("Nothing", nan));
 }

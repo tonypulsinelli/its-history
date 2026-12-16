@@ -85,6 +85,14 @@ struct Person {
   std::string epitaph;
   // The partner who died most recently (Person::partner is cleared at a death).
   PersonId latePartner = kNone;
+  // Gameplay levers (SIM-11, SIM-12). Defaults are neutral, so NPCs live as before.
+  double lifestyle = 0.5;         // 0 unhealthy .. 1 healthy: illness risk multiplier
+  double educationEffort = 1.0;   // school learning rate multiplier
+  double workPerformance = -1.0;  // 0..1 set by the player; < 0 = judged from traits
+  BuildingId careerWorkplace = kNone; // where careerLevel was earned
+  int careerLevel = 0;            // 1..career.maxLevel while employed there
+  Day careerSince = kNone;        // day of the last promotion (or hiring)
+  Day jobBarredUntil = kNone;     // quit or fired: no new job before this day
   bool hasFlag(const std::string& f) const {
     for (const auto& x : flags)
       if (x == f) return true;

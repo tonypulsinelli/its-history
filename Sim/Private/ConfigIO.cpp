@@ -357,7 +357,12 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("violenceThreshold", h.violenceThreshold);
     v.f("violencePerEnemyPerYear", h.violencePerEnemyPerYear);
     v.f("killingOpinionHit", h.killingOpinionHit);
-    v.f("playerRiskDeathChance", h.playerRiskDeathChance);
+    v.f("plainRiskDanger", h.plainRiskDanger);
+    v.f("riskCooldownDays", h.riskCooldownDays);
+    v.f("deathChanceAtFullDanger", h.deathChanceAtFullDanger);
+    v.f("riskDangerExponent", h.riskDangerExponent);
+    v.f("lifestyleBest", h.lifestyleBest);
+    v.f("lifestyleWorst", h.lifestyleWorst);
     v.f("clinicWorkplace", h.clinicWorkplace);
   });
   v.obj("narrative", [&] {
@@ -365,6 +370,22 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("eventChancePerWeek", n.eventChancePerWeek);
     v.f("playerEventChancePerWeek", n.playerEventChancePerWeek);
     v.f("npcRiskAversion", n.npcRiskAversion);
+  });
+  v.obj("career", [&] {
+    auto& k = c.career;
+    v.f("maxLevel", k.maxLevel);
+    v.f("wageStepPerLevel", k.wageStepPerLevel);
+    v.f("yearsPerPromotion", k.yearsPerPromotion);
+    v.f("promoteAbove", k.promoteAbove);
+    v.f("promoteChance", k.promoteChance);
+    v.f("fireBelow", k.fireBelow);
+    v.f("fireChance", k.fireChance);
+    v.f("jobBarDays", k.jobBarDays);
+    v.f("npcConscientiousness", k.npcConscientiousness);
+    v.f("npcAmbition", k.npcAmbition);
+    v.f("npcEducation", k.npcEducation);
+    v.f("educationEffortMin", k.educationEffortMin);
+    v.f("educationEffortMax", k.educationEffortMax);
   });
   v.obj("likeness", [&] {
     auto& l = c.likeness;
