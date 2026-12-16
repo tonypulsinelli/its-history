@@ -1399,7 +1399,7 @@
       "recordKind": "Will",
       "status": "proposal",
       "simStatus": "needs_sim",
-      "notes": "For SIM-07 (wills and inheritance). The player writes a will with PlayerApi; each clause id below is a choice the sim understands. The sim keeps the record at Town Hall; at death the household hears it read. heir_first_born_in_house is the clause the Your Own Heir loop (causal_loops.json loop_your_own_heir) checks. {other} is the named beneficiary; {house} the testator's home; {name} the testator.",
+      "notes": "For SIM-07 (wills and inheritance). The player writes a will with PlayerApi; each clause id below is a choice the sim understands. The sim keeps the record at Town Hall; at death the household hears it read. first_child_born_in_house is the clause the Your Own Heir loop (causal_loops.json loop_your_own_heir) checks. {other} is each clause's own beneficiary (expand per clause); {house} the testator's home; {name} the testator. Clauses with needsHouse, needsChildren or needsElder are only offered when the testator has a home, has children, or is an Elder. reading.opening lines that name {house} need a home too.",
       "voice": "Plain, a little formal, written at the kitchen table. The testator's own words, not a lawyer's.",
       "format": "THE LAST WILL OF {name}\n[[opening]]\n[[clauses]]\n[[closing]]\nWitnessed at Marrow Falls Town Hall, {year}.",
       "opening": [
@@ -1410,16 +1410,16 @@
       ],
       "clauses": [
         {
-          "id": "heir_first_born_in_house",
+          "id": "first_child_born_in_house",
           "needsHouse": true,
           "loop": "loop_your_own_heir",
           "text": [
             "{house} goes to the first child born under its roof after I'm gone. Not before. Not someone who moves in with one already. The first one born there.",
-            "I leave {house} to the first baby born in it after my funeral. Whoever that is, I hope they like the creaky step."
+            "I leave {house} to the first baby born in it after I'm gone. Whoever that is, I hope they like the creaky step."
           ],
           "readingReaction": [
             "A strange clause, the family agrees. Nobody argues with it for long.",
-            "Somebody laughs. Nobody else does. The lawyer reads it twice."
+            "Somebody laughs. Nobody else does. The clerk reads it twice."
           ]
         },
         {
@@ -1442,7 +1442,8 @@
           ],
           "readingReaction": [
             "Everyone does the math in their heads. Everyone gets the same answer, eventually."
-          ]
+          ],
+          "needsChildren": true
         },
         {
           "id": "savings_to_person",
@@ -1495,7 +1496,8 @@
           "readingReaction": [
             "Somebody writes it down so the stonemason gets it right."
           ],
-          "notes": "[[epitaph]] is the epitaph the player chose (Headstone pool in this file). The In Your Own Words achievement reads self.headstone.ownEpitaph."
+          "notes": "This clause is writeEpitaph, offered to Elders only (Headstone priority: selfChosen if written in old age). [[epitaph]] is the player's pick from templates.Headstone.selfChosen options (or free text), stored in Person::epitaph; the In Your Own Words grant reads self.headstone.ownEpitaph.",
+          "needsElder": true
         },
         {
           "id": "no_fuss",
@@ -1516,7 +1518,7 @@
       "reading": {
         "voice": "Read aloud at the house by the Town Hall clerk, to whoever turns up.",
         "opening": [
-          "The clerk clears her throat, unfolds the paper, and the kitchen goes quiet.",
+          "The clerk unfolds the paper, and the kitchen goes quiet.",
           "Everyone sits where they always sat. One chair stays empty and nobody mentions it.",
           "The will is read at {house} on a gray afternoon, with the good cups out."
         ],

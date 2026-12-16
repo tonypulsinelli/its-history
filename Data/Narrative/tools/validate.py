@@ -36,8 +36,9 @@ FACT_KINDS = {
 RECORD_KINDS = {
     "BirthRecord", "DeathRecord", "MarriageRecord", "Deed", "Newspaper",
     "Diary", "Letter", "DeadLetter", "Headstone", "Almanac",
-    "Will",  # requested for SIM-07 (wills); not a sim RecordKind yet
 }
+# Kinds Narrative has asked Sim for: only allowed on a needs_sim legacy template.
+REQUESTED_RECORD_KINDS = {"Will"}  # SIM-07 wills
 
 EFFECT_KEYS = {
     "affinity", "familiarity", "romance", "uncanny", "wealth", "education",
@@ -93,7 +94,9 @@ def walk(file, node, path="", key=None):
             err(file, path, f"id '{node['id']}' is not lowercase snake_case")
         if "factKind" in node and node["factKind"] not in FACT_KINDS:
             err(file, path, f"unknown factKind '{node['factKind']}'")
-        if "recordKind" in node and isinstance(node["recordKind"], str) and node["recordKind"] not in RECORD_KINDS:
+        requested_ok = (file == "legacy_templates" and node.get("simStatus") == "needs_sim"
+                        and node.get("recordKind") in REQUESTED_RECORD_KINDS)
+        if "recordKind" in node and isinstance(node["recordKind"], str) and node["recordKind"] not in RECORD_KINDS and not requested_ok:
             err(file, path, f"unknown recordKind '{node['recordKind']}'")
         for k in ("effects", "success", "fail", "effectsOnFire"):
             eff = node.get(k)
