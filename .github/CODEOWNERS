@@ -24,6 +24,8 @@
 /SourceArt/World/                   @tonypulsinelli   # World art
 /Game/Content/ItsHistory/Characters/ @tonypulsinelli  # Characters
 /SourceArt/Characters/              @tonypulsinelli   # Characters
+/Libs/Characters/                   @tonypulsinelli   # Characters
+/Data/Characters/                   @tonypulsinelli   # Characters
 /Game/Content/ItsHistory/UI/        @tonypulsinelli   # UI
 /Game/Source/ItsHistoryUI/          @tonypulsinelli   # UI
 /SourceArt/UI/                      @tonypulsinelli   # UI
@@ -31,6 +33,10 @@
 /Data/Narrative/                    @tonypulsinelli   # Narrative
 /Game/Content/ItsHistory/Audio/     @tonypulsinelli   # Audio
 /SourceArt/Audio/                   @tonypulsinelli   # Audio
+/Libs/Audio/                        @tonypulsinelli   # Audio
+/Data/Audio/                        @tonypulsinelli   # Audio
+
+# Any other studio's runtime library or data follows the same pattern: /Libs/<Studio>/, /Data/<Studio>/
 
 # Production (Ops)
 /.github/                           @tonypulsinelli   # Ops

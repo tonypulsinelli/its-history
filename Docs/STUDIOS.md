@@ -14,13 +14,31 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **Sim** — simulation core | `Sim/`, `Runner/`, `Tests/`, `Config/`, `CMakeLists.txt`, `Docs/SIMULATION.md` | `Data/` |
 | **Slice** — UE5 vertical slice and integration | `Game/` (the `.uproject`, `Game/Config/`, `Game/Source/ItsHistory/`, `Game/Content/ItsHistory/Core/`, maps), `Game/Source/ItsHistorySim/` (UE wrapper, shared with Sim) | everything |
 | **World art** | `Game/Content/ItsHistory/World/`, `SourceArt/World/` | `Data/`, UI tokens |
-| **Characters** | `Game/Content/ItsHistory/Characters/`, `SourceArt/Characters/` | `Data/` |
+| **Characters** | `Game/Content/ItsHistory/Characters/`, `SourceArt/Characters/`, `Libs/Characters/`, `Data/Characters/` | `Sim/Public/`, `Data/` |
 | **UI** | `Game/Content/ItsHistory/UI/`, `Game/Source/ItsHistoryUI/`, `SourceArt/UI/` | `Sim/Public/`, `Data/` |
 | **Narrative / content** | `Data/Narrative/` (JSON the sim and UE both read), `Game/Content/ItsHistory/Narrative/` | `Sim/Public/` |
-| **Audio** | `Game/Content/ItsHistory/Audio/`, `SourceArt/Audio/` | `Data/` |
+| **Audio** | `Game/Content/ItsHistory/Audio/`, `SourceArt/Audio/`, `Libs/Audio/`, `Data/Audio/` | `Sim/Public/`, `Data/` |
 | **Ops** — production | `.github/`, `.gitattributes`, `Docs/STUDIOS.md`, `Docs/ROADMAP.md` | everything |
 
 Each studio may also write its own page at `Docs/Studios/<studio>.md`.
+
+### Where each kind of file goes
+
+| Kind of file | Folder |
+|---|---|
+| Engine-independent C++ that ships in the game (genetics, audio state, any runtime logic) | `Libs/<Studio>/` — `Public/`, `Private/`, `Tests/`, own `CMakeLists.txt` |
+| Data that code or Unreal reads at runtime (CSV, JSON) | `Data/<Studio>/` |
+| Unreal assets | `Game/Content/ItsHistory/<Studio>/` |
+| Unreal C++ wrapping a library | `Game/Source/ItsHistory<Studio>/` (built with Slice) |
+| Art and audio source files, docs, prototypes, demos, offline tools, `LICENSES.md` | `SourceArt/<Studio>/` |
+
+Rules for `Libs/<Studio>/` are the sim core's rules (see the repo `CLAUDE.md`):
+plain C++17, no engine headers, no exceptions, no RTTI, no third-party deps,
+no `<random>`, deterministic on every compiler. Its `CMakeLists.txt` must
+build standalone (`cmake -S Libs/<Studio> -B build`) and register its tests
+with `enable_testing()` + `add_test()`, because CI runs them with `ctest`.
+Randomness that must match the sim (who a person is, who their parents are)
+comes from the sim: take a seed or ids from `Sim/Public`, never invent your own.
 `.github/CODEOWNERS` mirrors this table.
 
 **Maps (`.umap`) belong to Slice.** Content studios place their work in a map
@@ -75,6 +93,8 @@ section filled in.
   builds with GCC, Clang and MSVC, runs the tests, then runs 12 seeded
   histories on each and fails if any compiler prints a different
   `State hash`. Determinism is a feature; a hash mismatch is a bug.
+- **Libs CI** (same workflow) builds every `Libs/<Studio>/` on GCC, Clang
+  and MSVC and runs its `ctest` tests. A library with no registered tests fails.
 - Unreal builds can't run on GitHub's free runners (no engine). They run on
   Tony's PC through the Unreal runner; the build log is the proof.
 

@@ -1,14 +1,15 @@
 # Builds and tests the engine-independent simulation core headlessly on every
 # compiler we ship with, then checks they all print the same State hash
 # (determinism: same seed, same history, on every platform).
+# Also builds and tests every engine-independent studio library under Libs/.
 name: Sim CI
 
 on:
   pull_request:
-    paths: ['Sim/**', 'Runner/**', 'Tests/**', 'Config/**', 'CMakeLists.txt', '.github/workflows/sim-ci.yml']
+    paths: ['Sim/**', 'Runner/**', 'Tests/**', 'Config/**', 'CMakeLists.txt', 'Libs/**', 'Data/**', '.github/workflows/sim-ci.yml']
   push:
     branches: [main]
-    paths: ['Sim/**', 'Runner/**', 'Tests/**', 'Config/**', 'CMakeLists.txt', '.github/workflows/sim-ci.yml']
+    paths: ['Sim/**', 'Runner/**', 'Tests/**', 'Config/**', 'CMakeLists.txt', 'Libs/**', 'Data/**', '.github/workflows/sim-ci.yml']
   workflow_dispatch:
 
 permissions:
@@ -101,3 +102,36 @@ jobs:
           done
           [ $ok -eq 1 ] && echo "All ${#files[@]} compilers agree."
           [ $ok -eq 1 ]
+
+  libs:
+    name: libs (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: gcc,   os: ubuntu-latest,  cxx: g++ }
+          - { name: clang, os: ubuntu-latest,  cxx: clang++ }
+          - { name: msvc,  os: windows-latest, cxx: '' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test each library in Libs/
+        shell: bash
+        run: |
+          shopt -s nullglob
+          libs=(Libs/*/CMakeLists.txt)
+          if [ ${#libs[@]} -eq 0 ]; then echo "::notice::No studio libraries yet; skipping."; exit 0; fi
+          fail=0
+          for f in "${libs[@]}"; do
+            d=$(dirname "$f"); n=$(basename "$d"); b="build-lib-$n"
+            echo "::group::$n"
+            if [ -n "${{ matrix.cxx }}" ]; then
+              cmake -S "$d" -B "$b" -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=${{ matrix.cxx }} || fail=1
+            else
+              cmake -S "$d" -B "$b" || fail=1
+            fi
+            cmake --build "$b" --config Release -j 4 || fail=1
+            ctest --test-dir "$b" -C Release --output-on-failure --no-tests=error || { echo "::error::$n: tests failed or none registered (add enable_testing() and add_test())"; fail=1; }
+            echo "::endgroup::"
+          done
+          exit $fail
