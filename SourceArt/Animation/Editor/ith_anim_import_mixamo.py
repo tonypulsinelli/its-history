@@ -266,10 +266,29 @@ def main():
     C.log("mixamo import report: %s" % path)
 
 
-def _save_all():
+def _proxy_skeleton_missing() -> str:
+    """The proxy's Skeleton tag path when that package is not on disk, else ''.
+    Reads the registry only, so probing a broken proxy raises no problem."""
+    import ith_anim_retarget as R
+    for ad in C.registry().get_assets_by_package_name(DEST + "/" + PROXY_NAME) or []:
+        path = R.skeleton_path_from_tag(C.tag(ad, "Skeleton"))
+        if path and not unreal.EditorAssetLibrary.does_asset_exist(path):
+            return path
+    return ""
+
+
+def _missing_sources(rows, folder):
+    return [r["file"] for r in rows if not os.path.isfile(os.path.join(folder, r["file"]))]
+
+
+def _save_all(dirty_only=False):
     # import_asset_tasks(save=True) saved the mesh but not its new Skeleton package on
     # the PC (16 Dec): the proxy came back with a dangling skeleton. Save the folder.
-    unreal.EditorAssetLibrary.save_directory(DEST, only_if_is_dirty=False, recursive=True)
+    unreal.EditorAssetLibrary.save_directory(DEST, only_if_is_dirty=dirty_only, recursive=True)
+
+
+def _proxy_file_missing(folder) -> bool:
+    return not os.path.isfile(os.path.join(folder, PROXY_FILE))
 
 
 def _import_proxy(folder):
@@ -291,14 +310,25 @@ def run(rows, folder, report):
     importlib.reload(R)  # an editor session may hold an older copy
 
     mesh = _load(DEST + "/" + PROXY_NAME)
-    if mesh is not None and R.skeleton_of(mesh) is None:
-        # A proxy without its skeleton makes every clip under it useless ("Invalid
-        # USkeleton supplied"). Everything in DEST is rebuilt from the FBX files on
-        # disk, so start the folder over.
-        C.warn("%s has lost its skeleton: deleting %s and importing everything again" % (PROXY_NAME, DEST))
+    lost = _proxy_skeleton_missing() if mesh is not None else ""
+    if lost:
+        # A proxy whose skeleton package is gone makes every clip under it useless
+        # ("Invalid USkeleton supplied"). DEST is ours and rebuilt from the FBX files,
+        # but only start it over when every file it came from is still on disk.
+        gone = _missing_sources(rows, folder)
+        imported_before = {str(a.asset_name) for a in C.assets_of("/Script/Engine", "AnimSequence", (DEST,))}
+        unrecoverable = [f for f in gone if asset_name_for(f) in imported_before]
+        if _proxy_file_missing(folder) or unrecoverable:
+            C.warn("%s lost its skeleton %s, but %s are not on disk to rebuild from; not deleting anything"
+                   % (PROXY_NAME, lost, ", ".join(([PROXY_FILE] if _proxy_file_missing(folder) else []) + unrecoverable[:10])))
+            return
+        C.log("%s lost its skeleton %s: deleting %s and importing everything again" % (PROXY_NAME, lost, DEST))
         report["reimported_folder"] = True
         mesh = None
-        unreal.EditorAssetLibrary.delete_directory(DEST)
+        unreal.SystemLibrary.collect_garbage()
+        if not unreal.EditorAssetLibrary.delete_directory(DEST) or unreal.EditorAssetLibrary.does_directory_have_assets(DEST):
+            C.warn("could not delete %s (files locked?); stopping" % DEST)
+            return
         unreal.SystemLibrary.collect_garbage()
     if mesh is None:
         mesh = _import_proxy(folder)
@@ -329,11 +359,11 @@ def run(rows, folder, report):
             C.warn("%s imported somewhere else (%s): Interchange may have handled it" % (name, got[:2]))
         else:
             report["imported"].append(name)
-    _save_all()
+    _save_all(dirty_only=True)
     rig = _ensure_rig(mesh, report)
     if rig is not None:
         _ensure_retargeter(rig, report)
-    _save_all()
+    _save_all(dirty_only=True)
     clips = C.assets_of("/Script/Engine", "AnimSequence", (DEST,))
     bad = [str(a.asset_name) for a in clips if R.skeleton_of(a.get_asset()) is None]
     report["clips_without_skeleton"] = bad
