@@ -16,7 +16,7 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 2; // 2: careers, lifestyle, effort (SIM-11, SIM-12)
+constexpr uint32_t kVersion = 3; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: building plans (BLD-05)
 } // namespace
 
 struct Access {
@@ -142,6 +142,7 @@ template <class A> void io(A& a, Building& b) {
   a.day(b.builtOn);
   a.i32(b.generation);
   refs(a, b.pastOwners, Ref::Person);
+  a.str(b.planText);
 }
 
 template <class A> void io(A& a, Record& r) {

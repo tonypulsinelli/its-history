@@ -489,6 +489,27 @@ int PlayerApi::careerLevel() const {
   return sys::careerLevelOf(w, w.person(w.soul(w.playerSoul).current));
 }
 
+bool PlayerApi::spendOnBuilding(double amount) {
+  if (!alive() || !std::isfinite(amount) || self().household == kNone) return false;
+  World& w = world();
+  Household& h = w.households[size_t(self().household)];
+  if (amount > 0.0 && h.wealth < amount) return false;
+  h.wealth -= amount;
+  return true;
+}
+
+std::string Simulation::buildingPlanText(BuildingId building) const {
+  const World& w = *world_;
+  if (building < 0 || building >= BuildingId(w.buildings.size())) return std::string();
+  return w.buildings[size_t(building)].planText;
+}
+
+void Simulation::setBuildingPlanText(BuildingId building, const std::string& text) {
+  World& w = *world_;
+  if (building < 0 || building >= BuildingId(w.buildings.size()) || text.size() > kMaxBuildingPlanBytes) return;
+  w.buildings[size_t(building)].planText = text;
+}
+
 bool PlayerApi::quitJob() {
   if (!alive() || self().workplace == kNone || !spend()) return false;
   World& w = world();

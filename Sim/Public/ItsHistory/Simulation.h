@@ -166,6 +166,11 @@ public:
   int careerLevel() const;
   // Leave the job (a fact; no new job for career.jobBarDays). Costs an action.
   bool quitJob();
+  // Build mode (BLD-05): pay for building work from the player's household
+  // (a negative amount is a refund to it). False, and nothing changes, if the
+  // player isn't alive, has no household, the amount isn't finite, or the
+  // household can't afford it. Free (no action): build mode decides the time.
+  bool spendOnBuilding(double amount);
   // Every pregnancy the current self is mother or father of, soonest first:
   // the window for Your Own Father / Mother.
   std::vector<UnbornChild> unbornChildren() const;
@@ -237,6 +242,12 @@ public:
   // changes nothing.
   std::string save() const;
   bool load(const std::string& bytes, std::string& error);
+  // Build mode's plan for a building (Libs/Build save text), kept in the save.
+  // Empty = no plan yet (build mode seeds one). Unknown ids read as empty and
+  // are ignored on set; so is text over kMaxBuildingPlanBytes.
+  static constexpr size_t kMaxBuildingPlanBytes = size_t(1) << 20;
+  std::string buildingPlanText(BuildingId building) const;
+  void setBuildingPlanText(BuildingId building, const std::string& text);
   // In the afterlife: run the time-skip until the soul is reborn or the run ends.
   // Returns true if reborn.
   bool resolveAfterlife();
