@@ -146,6 +146,7 @@ void UIHAnimRouterComponent::SetCaneOverride(bool bUseOverride, bool bHasCane)
 void UIHAnimRouterComponent::SetAgeMotionFull(const FIHAgeMotion& Motion)
 {
 	AgeMotion = Motion;
+	bAgeMotionSet = true;
 	// Body values don't depend on stage or speed: work them out once here, so Resolve
 	// (and the Motion Matching-off path) only copies them.
 	const ihanim::AgeGait Body = ihanim::desiredGait(ihanim::Gait{}, ihanim::Stage::Adult, 1.0, ToLib(Motion), 0.0, false);
@@ -222,7 +223,11 @@ void UIHAnimRouterComponent::Resolve()
 	Next.WalkSpeedScale = AgeMotion.WalkSpeedScale;
 	Next.StrideScale = AgeBody.StrideScale;
 	// max(ihc::Motion stoop, the look's posture): also right for callers that leave Posture 0.
-	Next.Stoop = FMath::Max(AgeBody.Stoop, Look.bValid && FMath::IsFinite(Look.Posture) ? FMath::Clamp(Look.Posture, 0.f, 1.f) : 0.f);
+	// Posture joins only once age motion is set or MM runs, so the cvar-off path keeps
+	// Stoop exactly as before. (desiredGait also maxes motion.posture: same result.)
+	Next.Stoop = (bAgeMotionSet || bMotionMatchingActive)
+		? FMath::Max(AgeBody.Stoop, Look.bValid && FMath::IsFinite(Look.Posture) ? FMath::Clamp(Look.Posture, 0.f, 1.f) : 0.f)
+		: AgeBody.Stoop;
 	Next.ArmSwing = AgeBody.ArmSwing;
 	Next.Bounce = AgeBody.Bounce;
 	Next.ToddleWobble = AgeBody.ToddleWobble;

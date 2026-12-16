@@ -101,6 +101,8 @@ private:
 	FIHAgeMotion AgeMotion;
 	// SetAgeMotionFull's clamped body values (StrideScale .. PlayRateScale only), copied each Resolve.
 	FIHAnimState AgeBody;
+	// True once SetAgeMotion/SetAgeMotionFull ran: only then does the look's posture feed Stoop.
+	bool bAgeMotionSet = false;
 	float RequestedSpeedCmS = -1.f;
 	bool bMotionMatchingActive = false;
 };
