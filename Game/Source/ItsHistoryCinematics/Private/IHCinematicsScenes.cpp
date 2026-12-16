@@ -351,7 +351,7 @@ bool UIHCinematicsSubsystem::PlayMilestone(FName MilestoneId)
 	return PlayMilestoneWith(MilestoneId, -1);
 }
 
-bool UIHCinematicsSubsystem::PlayMilestoneWith(FName MilestoneId, int32 OtherPersonId)
+bool UIHCinematicsSubsystem::PlayMilestoneWith(FName MilestoneId, int32 OtherPersonId, const FVector* PlaceDoor)
 {
 	UWorld* World = GetWorld();
 	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
@@ -389,7 +389,12 @@ bool UIHCinematicsSubsystem::PlayMilestoneWith(FName MilestoneId, int32 OtherPer
 			break;
 		}
 	}
-	if (AIHBuildingActor* Place = FindBuilding(Me.Workplace))
+	if (PlaceDoor)
+	{
+		In.hasPlaceDoor = true;
+		In.placeDoor = ToV(*PlaceDoor);
+	}
+	else if (AIHBuildingActor* Place = FindBuilding(Me.Workplace))
 	{
 		In.hasPlaceDoor = true;
 		In.placeDoor = ToV(Place->GetDoorLocation());
@@ -508,7 +513,8 @@ void UIHCinematicsSubsystem::TickScene(double RealDelta)
 		SceneFrame.Letterbox = float(F.letterbox);
 		SceneFrame.Echo = float(F.echo);
 		SceneFrame.WorldTimeScale = float(F.worldTimeScale);
-		SceneFrame.bShowText = F.showText;
+		// Recognition scenes have no line yet (Narrative owns the words): Echo and bars only.
+		SceneFrame.bShowText = F.showText && !SceneFrame.MilestoneId.ToString().StartsWith(TEXT("recognize_"));
 		OnSceneFrame.Broadcast(SceneFrame);
 		if (SceneTime >= P.duration) EndScene(false); // the plan already ended on the gameplay camera
 	}
@@ -541,4 +547,87 @@ void UIHCinematicsSubsystem::EndScene(bool bBlendBack, bool bKeepCamera)
 	else RestoreView(bBlendBack);
 	SceneFrame = FIHSceneFrame();
 	OnSceneEnded.Broadcast(Ended);
+}
+
+// --- recognition (CIN-09) --------------------------------------------------------------
+// The first time in a life the player finds a trace of a past self, a short Echo scene
+// plays (milestones.json recognize_* recipes). Each kind plays once a life; nothing is
+// said aloud, so a new life never "knows" more than it should.
+
+bool UIHCinematicsSubsystem::Recognize(FName Id, int32 OtherPersonId, const FVector* Place)
+{
+	if (!Sim) return false;
+	const FIHLifeView Life = Sim->GetPlayerLife();
+	if (Life.Person != RecognizedLife)
+	{
+		RecognizedLife = Life.Person;
+		Recognized.Reset();
+	}
+	if (Recognized.Contains(Id)) return false;
+	if (!PlayMilestoneWith(Id, OtherPersonId, Place)) return false;
+	Recognized.Add(Id);
+	UE_LOG(LogItsHistory, Log, TEXT("IH_CINE recognition %s (person %d)"), *Id.ToString(), Life.Person);
+	return true;
+}
+
+void UIHCinematicsSubsystem::HandleVerbDone(const FIHVerbOption& Verb, const FIHVerbResult& Result)
+{
+	if (!Sim || !Result.bSuccess || Verb.Record < 0) return;
+	if (Verb.Verb != EIHVerb::VisitHeadstone && Verb.Verb != EIHVerb::ReadRecord) return;
+	FIHRecordView Record;
+	if (!Sim->GetRecord(Verb.Record, Record) || !Record.bEcho) return; // only about or by a past self
+	const bool bGrave = Verb.Verb == EIHVerb::VisitHeadstone || Record.Kind == EIHRecordKind::Headstone;
+	FVector Door = FVector::ZeroVector;
+	const AIHBuildingActor* Where = FindBuilding(Record.Location);
+	if (Where) Door = Where->GetDoorLocation();
+	Recognize(bGrave ? FName(TEXT("recognize_grave")) : FName(TEXT("recognize_words")), -1, Where ? &Door : nullptr);
+}
+
+void UIHCinematicsSubsystem::CheckRecognition(double RealDelta)
+{
+	// Twice a second is plenty: these are places and people you walk up to.
+	RecognizeTimer += RealDelta;
+	if (RecognizeTimer < 0.5) return;
+	RecognizeTimer = 0.0;
+	UWorld* World = GetWorld();
+	if (!World || !Sim || !State || Sim->GetPhase() != EIHPhase::Living) return;
+	const FIHLifeView Life = Sim->GetPlayerLife();
+	FIHPersonView Me;
+	if (!Sim->GetPerson(Life.Person, Me) || Me.AgeYears < 4.f) return; // too young to feel it
+	const AIHCharacter* Pawn = FindCharacter(Life.Person);
+	if (!Pawn || Pawn->IsIndoors()) return;
+	const FVector At = Pawn->GetActorLocation();
+	if (Life.Person != RecognizedLife)
+	{
+		RecognizedLife = Life.Person;
+		Recognized.Reset();
+	}
+
+	// A roof you lived under before (not the one you live under now).
+	static const FName Home(TEXT("recognize_home"));
+	if (!Recognized.Contains(Home))
+	{
+		for (TActorIterator<AIHBuildingActor> It(World); It; ++It)
+		{
+			const FIHBuildingView& B = It->GetView();
+			if (!B.bPastLifeHome || B.Id == Life.Home) continue;
+			const FVector Door = It->GetDoorLocation();
+			if (FVector::Dist2D(Door, At) > 1500.0) continue;
+			if (Recognize(Home, -1, &Door)) return;
+			break;
+		}
+	}
+	// Someone who knew you before, close enough to look you in the face.
+	static const FName Face(TEXT("recognize_face"));
+	if (!Recognized.Contains(Face))
+	{
+		for (TActorIterator<AIHCharacter> It(World); It; ++It)
+		{
+			const FIHPersonView& P = It->GetPersonView();
+			if (P.Id == Life.Person || !P.bAlive || !P.bRemembersPastSelf || It->IsIndoors()) continue;
+			if (FVector::Dist(It->GetActorLocation(), At) > 400.0) continue;
+			if (Recognize(Face, P.Id, nullptr)) return;
+			break;
+		}
+	}
 }

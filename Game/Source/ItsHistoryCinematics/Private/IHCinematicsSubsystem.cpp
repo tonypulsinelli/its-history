@@ -85,6 +85,7 @@ void UIHCinematicsSubsystem::OnWorldBeginPlay(UWorld& InWorld)
 	{
 		Sim->OnPhaseChanged.AddDynamic(this, &UIHCinematicsSubsystem::HandlePhaseChanged);
 		Sim->OnTimeSkipResolved.AddDynamic(this, &UIHCinematicsSubsystem::HandleTimeSkipResolved);
+		Sim->OnVerbDone.AddDynamic(this, &UIHCinematicsSubsystem::HandleVerbDone);
 	}
 	if (!IConsoleManager::Get().FindConsoleObject(TEXT("ih.cine.preview")))
 	{
@@ -107,6 +108,7 @@ void UIHCinematicsSubsystem::Deinitialize()
 	{
 		Sim->OnPhaseChanged.RemoveDynamic(this, &UIHCinematicsSubsystem::HandlePhaseChanged);
 		Sim->OnTimeSkipResolved.RemoveDynamic(this, &UIHCinematicsSubsystem::HandleTimeSkipResolved);
+		Sim->OnVerbDone.RemoveDynamic(this, &UIHCinematicsSubsystem::HandleVerbDone);
 	}
 	if (UGameInstance* GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr)
 	{
@@ -468,6 +470,7 @@ void UIHCinematicsSubsystem::Tick(float DeltaTime)
 		}
 	}
 	if (SceneKind != EIHSceneKind::None) TickScene(RealDelta);
+	else if (!bActive) CheckRecognition(RealDelta);
 	if (!bActive) return;
 	CarryTime += RealDelta;
 	// The death's drained colour, vignette and bars ease out over the first 1.5 s of the lift.
