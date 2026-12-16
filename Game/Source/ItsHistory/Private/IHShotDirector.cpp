@@ -327,21 +327,23 @@ void AIHShotDirector::BuildSmoke()
 		Say(FString::Printf(TEXT("step needs action %s queued=%d"), *Picked.ToString(), bQueued ? 1 : 0));
 	});
 	Add(30.0f, TEXT("needs shot"), [=, this]() { Shot(TEXT("04_needs_action")); });
-	Add(0.5f, TEXT("dare"), [=, this]()
+	// The safest available dare, as a player confirming the wheel would. Tried as a child and again at 30,
+	// since most dares only open up later in life.
+	auto TryDare = [=, this](const TCHAR* When)
 	{
 		UIHGameplaySubsystem* G = Gpl();
 		FName Picked;
 		bool bOk = false;
 		if (G)
 		{
-			// The safest available dare, as a player confirming the wheel would.
 			const FIHDareView* Best = nullptr;
 			const TArray<FIHDareView> Dares = G->GetDares();
 			for (const FIHDareView& D : Dares) { if (D.bAvailable && (!Best || D.DeathChance < Best->DeathChance)) Best = &D; }
 			if (Best) { Picked = Best->Id; bOk = G->TryDare(Best->Id); }
 		}
-		Say(FString::Printf(TEXT("step dare %s ok=%d"), *Picked.ToString(), bOk ? 1 : 0));
-	});
+		Say(FString::Printf(TEXT("step dare %s %s ok=%d"), When, *Picked.ToString(), bOk ? 1 : 0));
+	};
+	Add(0.5f, TEXT("dare"), [=]() { TryDare(TEXT("child")); });
 	Add(3.0f, TEXT("dare shot"), [=, this]() { Shot(TEXT("05_dare")); });
 	Add(0.5f, TEXT("fast"), [=, this]() { Say(TEXT("step speed 3")); if (GEngine) GEngine->Exec(World, TEXT("ih.speed 3")); });
 	Add(20.0f, TEXT("fast shot"), [=, this]() { Shot(TEXT("06_fast")); });
@@ -351,6 +353,8 @@ void AIHShotDirector::BuildSmoke()
 		if (Sim() && Living()) { Sim()->SetSpeed(EIHSpeed::Paused); Sim()->AdvanceToAge(30.f); Sim()->SetSpeed(EIHSpeed::Normal); }
 	});
 	Add(3.0f, TEXT("age shot"), [=, this]() { Shot(TEXT("07_age30")); });
+	Add(0.5f, TEXT("dare adult"), [=]() { TryDare(TEXT("adult")); });
+	Add(3.0f, TEXT("dare adult shot"), [=, this]() { Shot(TEXT("07b_dare_adult")); });
 	Add(0.5f, TEXT("die"), [=, this]() { Say(TEXT("step die")); if (Sim() && Living()) Sim()->DebugDie(TEXT("Heart failure")); });
 	Add(3.0f, TEXT("death shot"), [=, this]() { Shot(TEXT("08_death")); });
 	Add(2.0f, TEXT("skip shot"), [=, this]() { Shot(TEXT("09_time_skip")); }, [Sim]() { return Sim() && Sim()->GetPhase() != EIHPhase::Dying; });

@@ -145,6 +145,15 @@
 				"CoreUObject",
 				"ItsHistorySim"
 			]
+		},
+		{
+			"Name": "ItsHistoryQA",
+			"Type": "Editor",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"ItsHistorySim"
+			]
 		}
 	],
 	"Plugins": [
