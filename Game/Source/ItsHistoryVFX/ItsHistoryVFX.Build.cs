@@ -5,9 +5,10 @@ using UnrealBuildTool;
 // Echo glow on past-life things and the time-skip particle layer. The maths is
 // the engine-free library in repo-root Libs/VFX/, compiled here through
 // one-line wrappers under Private/Lib/ (Vfx_<Name>.cpp, written here when the
-// library gains a file; commit them). Weather comes from Lighting and the
-// time-skip timing from Cinematics; until their modules land, console
-// variables (ih.vfx.*) and the sim's TimeSkip phase stand in.
+// library gains a file; commit them). Weather comes from Lighting
+// (AIHLightingAtmosphere::GetLightState) and the time-skip and dying beats from
+// Cinematics (UIHCinematicsSubsystem::OnSkipFrame / OnDyingFrame). Console
+// variables (ih.vfx.*) override the weather for shots.
 public class ItsHistoryVFX : ModuleRules
 {
 	public ItsHistoryVFX(ReadOnlyTargetRules Target) : base(Target)
@@ -28,8 +29,13 @@ public class ItsHistoryVFX : ModuleRules
 		WriteMissingLibWrappers(LibDir);
 
 		PublicDependencyModuleNames.AddRange(new string[] {
-			"Core", "CoreUObject", "Engine", "ItsHistorySim"
+			"Core", "CoreUObject", "Engine", "ItsHistorySim", "ItsHistoryLighting", "ItsHistoryCinematics"
 		});
+		// Lighting's air temperature (breath fog) lands in a later Lighting PR:
+		// switch it on when the field appears.
+		string LightTypes = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryLighting", "Public", "IHLightingTypes.h");
+		bool bAirTemp = File.Exists(LightTypes) && File.ReadAllText(LightTypes).Contains("float AirTempC");
+		PrivateDefinitions.Add("IHV_LGT_AIRTEMP=" + (bAirTemp ? "1" : "0"));
 	}
 
 	void WriteMissingLibWrappers(string LibDir)

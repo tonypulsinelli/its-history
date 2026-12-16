@@ -144,6 +144,17 @@ struct Household {
   std::vector<PersonId> members;
   double wealth = 0.0;
   bool dissolved = false;
+  // self.household.flag.<name>. The sim sets "pet" when the household first gets
+  // a pet (and keeps it: a pet household); life-event choices set others with
+  // setsFlag "household.<name>".
+  std::vector<std::string> flags;
+  Day petDiesOn = kNone; // the living pet's last day (kNone: no pet now)
+  Day petDiedOn = kNone; // when the last pet died (pet.died)
+  bool hasFlag(const std::string& f) const {
+    for (const auto& x : flags)
+      if (x == f) return true;
+    return false;
+  }
 };
 
 struct Building {
@@ -166,6 +177,14 @@ struct Building {
   // mode tells a new house by `generation`).
   std::string planText;
   BuildingStage stage(double ruinBelow, double lotBelow) const;
+};
+
+// The state of one TownConfig::landmarks place (same index). Natural places
+// stay at 100 and always open.
+struct Landmark {
+  std::string name;
+  double condition = 100.0; // 0..100, like a building
+  bool open = true;         // kept up and in use (the bar pours, the drive-in runs)
 };
 
 struct Record {

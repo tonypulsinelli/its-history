@@ -23,6 +23,7 @@ enum class Kind : int {
   Dust,         // sunbeam motes; thicker in a run-down town
   FogWisps,     // low, slow, large soft sheets in fog
   Embers,       // Echo amber embers rising: time-skip and strong echoes. Never ambient (baseline 0).
+  Drift,        // snow blown off roofs on a windy, clear day after snowfall
   Count
 };
 constexpr int kKindCount = int(Kind::Count);
@@ -71,6 +72,27 @@ struct FieldRule {
   bool byRain = false;
   bool bySnow = false;
   bool byFog = false;
+  // Roof drift: lying snow, no fresh snowfall, real wind.
+  bool byDrift = false;
+};
+
+// Breath fog in cold air.
+struct BreathDef {
+  double fullAtC = 0.0;       // fully visible at or below this
+  double noneAtC = 7.0;       // invisible at or above this
+  double periodSec = 3.4;     // one breath
+  double puffLifeSec = 1.6;
+  double riseCmPerSec = 6.0;
+  double outCmPerSec = 35.0;  // pushed forward from the mouth
+  double windCarryCmPerSec = 60.0; // world-space drift at wind 1 (the caller applies it with Puff::age)
+  double startScale = 0.04, endScale = 0.22;
+  double alpha = 0.32;
+  int puffsPerBreath = 3;
+  double maxDistanceCm = 2500.0; // only people near the camera breathe visibly
+  // Without Lighting's temperature: winter at any hour, spring/autumn early and late.
+  double fallbackShoulder = 0.6;  // spring/autumn strength before morningHour / after eveningHour
+  double morningHour = 8.0, eveningHour = 20.0;
+  std::string colour = "#F3F1EC"; // ground.snow: pale, not white
 };
 
 struct Quality {
@@ -133,6 +155,9 @@ struct TimeSkipDef {
   int emberCount = 240;          // amber embers rising off the old life, at EchoWeight 1
   double emberRiseCmPerSec = 60.0;
   double loopEmberScale = 1.4;   // a causal loop (GapYears 0) glows brighter: no years roll
+  double dyingDim = 0.5;         // ambient particles thin by this much at the end of the Dying beat
+  double dyingEmberShare = 0.3;  // share of emberCount rising by the end of the Dying beat
+  double maxLeanDeg = 35.0;      // rain streaks lean at most this far with the cross-wind
 };
 
 struct Config {
@@ -142,6 +167,7 @@ struct Config {
   EchoDef echo;
   SmokeDef smoke;
   TimeSkipDef timeSkip;
+  BreathDef breath;
 };
 
 const Config& defaultConfig();
