@@ -858,8 +858,9 @@ reach the town) and draws only a few words over the picture, read every frame
 from `GetFrame()`. `Libs/UI` `SkipOverlay` decides them (tests `ui_skip_*`). The HUD and in-game
 panels step aside the way they do under a full-screen menu
 (`UIhUISubsystem::SetCinematicCover`, §17; batch 7 shot 16 had the HUD over
-the sequence), and come back when the screen closes, when a birth choice brings
-the card back, or when the layout is rebuilt:
+the sequence), and come back when the sequence has ended and the screen closes
+(the scene cover, §20, keeps them hidden for as long as Cinematics plays, birth
+choice included), or when the layout is rebuilt:
 
 | On screen | When | From the frame |
 |---|---|---|
@@ -892,3 +893,25 @@ black instead of orbiting. The Settings hint now says so.
 
 To see it on the PC: `ih.ui.open timeskip` then `ih.cine.preview 34` (or
 `ih.cine.preview 0 loop`, `ih.cine.preview 40 end`).
+
+## 20. Letterbox bars and the milestone line (UI-20, Cinematics CIN-02..04)
+
+Cinematics plays three short scenes on its own camera: the death (`Dying`), the first
+look at the new family (`Reborn`) and life milestones (from Gameplay's `OnMoment`).
+The UI draws what the camera can't. `UIhPrimaryLayout` polls
+`UIhUISubsystem::GetSceneBars` every frame:
+
+| On screen | When | From |
+|---|---|---|
+| Black bars, top and bottom, each 12% of the screen's height at weight 1 (about 2.35:1 on 16:9) | while a scene plays; otherwise while the time-skip plays (the death's bars ease out over the first 1.5 s of the lift) | `GetSceneFrame().Letterbox` while `GetSceneKind() != None`, else `GetFrame().Letterbox` while `IsPlaying()` |
+| One line, centred in the lower bar, once the bars are more than half in | a Milestone scene with `bShowText` | the moment's text from Gameplay's `OnMoment` (the same `safeText`'d body as its card), matched by `MilestoneId` |
+
+The bars sit between the GameMenu and Menu layers, so a menu or the time-skip's words
+draw over them. They never take clicks. The code-built tree has them (also used
+when `WBP_PrimaryLayout` is empty); a `WBP_PrimaryLayout` with its own tree draws no
+bars, but the cover below still applies. While a scene or the time-skip sequence plays
+(`GetSceneBars` returns true), the HUD, panels and cards step aside the way they do
+under a menu (`SetSceneCover`, §17), with no gap between the death scene and the
+time-skip screen. Cards are held and come back when it ends, so a milestone's card
+follows its scene and never doubles its line. Reduce motion changes nothing here:
+Cinematics keeps the bars and the line either way.

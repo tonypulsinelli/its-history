@@ -33,5 +33,14 @@ PluralCategory pluralCategory(std::string_view culture, int64_t n, int visibleFr
 // Ordinal category ("1st", "2nd", "3rd", "4th").
 PluralCategory ordinalCategory(std::string_view culture, int64_t n);
 
+// The categories a culture's integer counts can select, plus "other" (always
+// required by the format syntax), in enum order. These are the forms a
+// translation must give in every |plural (ordinal = false) or |ordinal
+// (ordinal = true) block. Examples: en cardinal {one, other}; ru {one, few,
+// many, other}; ar {zero, one, two, few, many, other}; ja {other}; fr {one,
+// many, other} (many = exact millions); en ordinal {one, two, few, other}.
+// cs "many" is fractions only, so cs cardinal is {one, few, other}.
+std::vector<PluralCategory> requiredCategories(std::string_view culture, bool ordinal);
+
 } // namespace loc
 } // namespace ih
