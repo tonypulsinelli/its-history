@@ -1,0 +1,266 @@
+{
+  "schema": "its-history/localization/overflow_baseline@1",
+  "credit": "Apoth/TP",
+  "notes": "Rows whose pseudo-expanded length (args count 8, longest plural/gender form, brackets and padding) already exceeded MaxChars when the ratchet started. 'loc.py check' fails only on rows not listed here. Shrink this list, never grow it by hand: python3 Tools/Localization/loc.py budgets --update-baseline.",
+  "count": 43,
+  "rows": [
+    {
+      "table": "Narrative_Achievements",
+      "key": "achievements.came_up_laughing.hiddenDescription",
+      "length": 121,
+      "limit": 110
+    },
+    {
+      "table": "Narrative_Achievements",
+      "key": "achievements.family_resemblance.hiddenDescription",
+      "length": 119,
+      "limit": 110
+    },
+    {
+      "table": "Narrative_Achievements",
+      "key": "achievements.ghost_town.description",
+      "length": 116,
+      "limit": 110
+    },
+    {
+      "table": "Narrative_Achievements",
+      "key": "achievements.your_own_mother.hiddenDescription",
+      "length": 112,
+      "limit": 110
+    },
+    {
+      "table": "Narrative_CausalLoops",
+      "key": "loops.loop_dead_letter.hints.legend.text",
+      "length": 229,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_CausalLoops",
+      "key": "loops.loop_dead_letter.hints.npc_line.text",
+      "length": 256,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_CausalLoops",
+      "key": "loops.loop_own_father.hints.legend.text",
+      "length": 236,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_CausalLoops",
+      "key": "loops.loop_own_father.hints.library_book.text",
+      "length": 242,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_CausalLoops",
+      "key": "loops.loop_own_mother.hints.legend.text",
+      "length": 236,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_CausalLoops",
+      "key": "loops.loop_own_mother.hints.npc_line.text",
+      "length": 246,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_CausalLoops",
+      "key": "loops.loop_return_to_sender.hints.legend.text",
+      "length": 229,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_CausalLoops",
+      "key": "loops.loop_return_to_sender.hints.npc_line.text",
+      "length": 225,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_CausalLoops",
+      "key": "loops.loop_your_own_heir.hints.library_book.text",
+      "length": 262,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_CausalLoops",
+      "key": "loops.loop_your_own_heir.hints.npc_line.text",
+      "length": 236,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_LifeEvents",
+      "key": "events.pl_former_spouse_looks.text",
+      "length": 230,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_LifeEvents",
+      "key": "events.pl_heir_meet_the_other_heir.text",
+      "length": 223,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_LifeEvents",
+      "key": "events.teen_prom_rivoli.text",
+      "length": 230,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_NpcLines",
+      "key": "banks.remember.byBand.liked.v1",
+      "length": 147,
+      "limit": 140
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "foundingFamilies.families.garrow.story",
+      "length": 266,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "foundingFamilies.families.kettle.story",
+      "length": 285,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "foundingFamilies.families.pike.story",
+      "length": 256,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "foundingFamilies.families.reyes.story",
+      "length": 225,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.cemetery.description",
+      "length": 229,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.falls_mall.description",
+      "length": 247,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.farm_coop.description",
+      "length": 227,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.general_store.description",
+      "length": 259,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.newspaper.description",
+      "length": 272,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.pike_bridge.description",
+      "length": 226,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.rivoli_drive_in.description",
+      "length": 221,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.schoolhouse.description",
+      "length": 235,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.st_agnes.description",
+      "length": 252,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.tavern.description",
+      "length": 230,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.the_falls.description",
+      "length": 259,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "landmarks.town_hall.description",
+      "length": 255,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "legends.items.legend_father_in_the_cradle.text",
+      "length": 236,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "legends.items.legend_letter_to_nobody.text",
+      "length": 229,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "legends.items.legend_marrow_barrel.text",
+      "length": 262,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "legends.items.legend_signs.text",
+      "length": 266,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "parks.founders_green.description",
+      "length": 256,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "streets.cemetery_steps.description",
+      "length": 229,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "streets.falls_trail.description",
+      "length": 234,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "streets.new_road.description",
+      "length": 229,
+      "limit": 220
+    },
+    {
+      "table": "Narrative_Town",
+      "key": "town.founding.folkVersion",
+      "length": 256,
+      "limit": 220
+    }
+  ]
+}
