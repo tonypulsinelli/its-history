@@ -10,7 +10,7 @@
     "Milestone text is second person. {other_first} is the other person on the milestone's fact (Friendship, Bond, Wedding); {child} is the newborn (Birth facts where the player is a parent).",
     "darePlaces: name is the place's display name; labelOverride, where present, replaces the gameplay.json dare label (Marrow Falls has no railway). Pick variants with Gameplay's seeded rng.",
     "Every deck band (school stage, or job level 1-5) holds at least 9 first-life cards, so Gameplay's 8-day no-repeat rule always holds (checked).",
-    "A milestone with gameplayPending: true is text waiting for Gameplay to add its trigger (all_omens_met: the sim's 'every sign has come to pass' fact, filtered out of omen_met)."
+    "A milestone with gameplayPending: true is text waiting for Gameplay to add its trigger. all_omens_met fires on the sim's 'every sign has come to pass' fact, which Gameplay filters out of omen_met."
   ],
   "decks": [
     {
@@ -2643,7 +2643,6 @@
     },
     {
       "id": "all_omens_met",
-      "gameplayPending": true,
       "text": [
         "Every Sign in the Almanac has come to pass. The town is the same. You aren't. Next time, you'll get to choose.",
         "The last of this life's Signs is met. Somewhere, a door you didn't know about has been left open for you."
