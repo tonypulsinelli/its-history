@@ -13,7 +13,7 @@ board are linked from the [README](../README.md) once it lands; until then:
 |---|---|---|
 | **Sim** — simulation core | `Sim/`, `Runner/`, `Tests/`, `Config/`, `CMakeLists.txt`, `Docs/SIMULATION.md` | `Data/` |
 | **Slice** — UE5 vertical slice and integration | `Game/` (the `.uproject`, `Game/Config/`, `Game/Source/ItsHistory/`, `Game/Content/ItsHistory/Core/`, maps), `Game/Source/ItsHistorySim/` (UE wrapper, shared with Sim) | everything |
-| **World art** | `Game/Content/ItsHistory/World/`, `SourceArt/World/` | `Data/`, UI tokens |
+| **World art** | `Game/Content/ItsHistory/World/`, `SourceArt/World/`, `Data/World/` | `Data/`, UI tokens |
 | **Characters** | `Game/Content/ItsHistory/Characters/`, `SourceArt/Characters/`, `Libs/Characters/`, `Data/Characters/` | `Sim/Public/`, `Data/` |
 | **UI** | `Game/Content/ItsHistory/UI/`, `Game/Source/ItsHistoryUI/`, `SourceArt/UI/` | `Sim/Public/`, `Data/` |
 | **Narrative / content** | `Data/Narrative/` (JSON the sim and UE both read), `Game/Content/ItsHistory/Narrative/` | `Sim/Public/` |

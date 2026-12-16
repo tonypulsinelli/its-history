@@ -22,6 +22,7 @@
 # Content studios: each owns one folder under Game/Content/ItsHistory and its source art
 /Game/Content/ItsHistory/World/     @tonypulsinelli   # World art
 /SourceArt/World/                   @tonypulsinelli   # World art
+/Data/World/                        @tonypulsinelli   # World art
 /Game/Content/ItsHistory/Characters/ @tonypulsinelli  # Characters
 /SourceArt/Characters/              @tonypulsinelli   # Characters
 /Libs/Characters/                   @tonypulsinelli   # Characters
