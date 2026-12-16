@@ -68,6 +68,16 @@ enum class Activity : uint8_t {
 
 enum class Mood : uint8_t { Neutral, Happy, Sad, Angry, Tired, Grieving, Elated, Count };
 
+// What someone is saying. The game picks the words from Narrative's banks
+// (interactions.json talk lines by Band, gossip.json through the sim).
+enum class Talk : uint8_t { None, SmallTalk, Gossip, Remember, Greet, Condole, Congratulate, Count };
+
+// How two people stand, as Data/Narrative/interactions.json "bands" (first match wins).
+enum class Band : uint8_t { Partner, Family, Enemy, Close, Friend, Acquaintance, Stranger, Count };
+
+const char* toString(Talk t);
+const char* toString(Band b);
+bool parseTalk(const std::string& s, Talk& out);
 const char* toString(Role r);
 const char* toString(Stage s);
 const char* toString(Season s);
@@ -147,6 +157,7 @@ struct Weather {
 struct Calendar {
   int dayIndex = 0;   // the visual day (FIHDate::DayIndex)
   int weekday = 0;    // 0..6; Tuning::restWeekday is the day off
+  uint64_t townSeed = 0; // the sim world's seed: different towns, different talk
   Season season = Season::Spring;
   Weather weather;
 };
@@ -177,11 +188,22 @@ struct DayPlan {
 
 // People doing the same thing at the same place together (a chat at the
 // diner, a funeral, a class). The game clusters them with formationSlot().
+// One turn of a group's conversation (Tuning::chats).
+struct ChatTurn {
+  Talk topic = Talk::None;  // None: nobody speaks this turn
+  Id speaker = kNone, listener = kNone;
+  int turn = -1;
+  int start = 0, end = 0;   // plan minutes
+  bool reply = false;       // answering the turn before: `listener` spoke it
+  bool reacts = false;      // the listener laughs or gasps
+};
+
 struct Gathering {
   Activity act = Activity::Socialise;
   Id place = kNone;
   int start = 0, end = 0;
   std::vector<Id> members; // sorted
+  std::vector<ChatTurn> chat; // its conversation, turn by turn (empty: none); not part of hashTownDay
 };
 
 struct TownDay {
