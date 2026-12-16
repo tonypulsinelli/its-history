@@ -504,6 +504,7 @@ The game sets these from its season beats; the sim rolls every outcome.
 | `riskCooldownDaysLeft()` | Days until the next risk is allowed (0 = ready), for the dare card. |
 | `riskDeathChance(danger)` | The exact chance above, for the dare card. |
 | `setLifestyle(score)` | 0..1, 0.5 = ordinary. Illness risk × `lifestyleWorst` (1.8) at 0, ×1 at 0.5, × `lifestyleBest` (0.6) at 1. Persists. |
+| `keepToYourself(on)` / `keepsToSelf()` | SIM-22 lifestyle setting. While on, nobody outside the household starts an interaction with the character (either side of `weeklySocial`), everyone outside it loses `social.keepToSelfFadePerWeek` (0.01) familiarity toward them each week, and a social life event casts them (as "other", or their own events casting a non-household contact) only at `social.keepToSelfCastChance` (0.25). Their own social verbs still work. Persists for the life (save v9). No random draws while nobody uses it, so the hash is unchanged. With it, a hermit who has no stone earns Unmarked. |
 | `setEducationEffort(mult)` | Multiplies school learning, clamped to `career.educationEffortMin..Max` (0.25..2). |
 | `setWorkPerformance(p)` | 0..1. Yearly, above `career.promoteAbove` (0.6) and after `yearsPerPromotion` (3) at a level, a `promoteChance` (0.5) roll promotes; below `fireBelow` (0.25) a `fireChance` (0.3) roll fires. NPCs' performance comes from conscientiousness, ambition and education. |
 | `careerLevel()` | 0 without a job, else 1..5. Wage × (1 + `wageStepPerLevel` × (level − 1)). A new workplace starts at 1. |

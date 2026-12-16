@@ -92,7 +92,9 @@
     "argumentBaseChance": 0.08,
     "enemyThreshold": -0.4,
     "friendThreshold": 0.45,
-    "opinionDecayPerYear": 0.04
+    "opinionDecayPerYear": 0.04,
+    "keepToSelfFadePerWeek": 0.01,
+    "keepToSelfCastChance": 0.25
   },
   "romance": {
     "minAge": 18,

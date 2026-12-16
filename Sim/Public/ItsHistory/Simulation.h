@@ -162,6 +162,13 @@ public:
   // How healthily the character lives, 0..1 (0.5 = ordinary). Scales illness risk
   // between health.lifestyleWorst and health.lifestyleBest. Free; it persists.
   void setLifestyle(double healthScore);
+  // Keep to yourself (SIM-22), a lifestyle setting. While on, nobody outside the
+  // household starts an interaction with the character, everyone else forgets
+  // them a little each week (social.keepToSelfFadePerWeek), and social life events
+  // cast them only at social.keepToSelfCastChance. The player's own social verbs
+  // still work. Free; it persists for this life.
+  void keepToYourself(bool on);
+  bool keepsToSelf() const;
   // How hard the character studies: multiplies school learning, clamped to
   // career.educationEffortMin..Max. Free; it persists.
   void setEducationEffort(double multiplier);

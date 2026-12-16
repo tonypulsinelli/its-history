@@ -946,6 +946,11 @@ PersonId castOther(World& w, PersonId self, const std::string& d) {
   for (PersonId c : w.contacts(self)) {
     const Person& o = w.person(c);
     if (!o.present() || c == self) continue;
+    // Someone who keeps to themselves (SIM-22) turns up in fewer social events,
+    // theirs or anyone else's; the household is exempt. Drawn only for them.
+    if ((me.keepsToSelf || o.keepsToSelf) && (me.household == kNone || o.household != me.household) &&
+        !w.rng.chance(w.cfg.social.keepToSelfCastChance))
+      continue;
     const Opinion* mine = w.opinion(self, c);
     const Opinion* theirs = w.opinion(c, self);
     const double age = o.ageYears(w.today);

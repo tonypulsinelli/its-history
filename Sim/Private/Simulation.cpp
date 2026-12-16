@@ -546,6 +546,17 @@ void PlayerApi::setLifestyle(double healthScore) {
   self().lifestyle = healthScore == healthScore ? sys::clamp01(healthScore) : 0.5; // NaN -> ordinary
 }
 
+void PlayerApi::keepToYourself(bool on) {
+  if (!alive()) return;
+  self().keepsToSelf = on;
+}
+
+bool PlayerApi::keepsToSelf() const {
+  if (!alive()) return false;
+  const World& w = sim_.world();
+  return w.person(w.soul(w.playerSoul).current).keepsToSelf;
+}
+
 void PlayerApi::setEducationEffort(double m) {
   if (!alive()) return;
   const auto& k = world().cfg.career;
