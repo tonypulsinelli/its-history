@@ -1,0 +1,183 @@
+{
+  "schema": "its-history/gameplay@1",
+  "credit": "Apoth/TP",
+  "clock": {
+    "simDaysPerPlayedDay": 91,
+    "dawnHour": 5,
+    "bedtimeHour": { "infant": 19.5, "child": 20.5, "adolescent": 23, "adult": 23, "elder": 22 },
+    "wakeHour": { "infant": 7, "child": 7, "adolescent": 7, "adult": 6.5, "elder": 6 }
+  },
+  "needs": [
+    { "need": "hunger", "weight": 1, "decayPerHour": { "infant": 0.06, "child": 0.06, "adolescent": 0.06, "adult": 0.05, "elder": 0.04 } },
+    { "need": "energy", "weight": 1, "decayPerHour": { "infant": 0.05, "child": 0.045, "adolescent": 0.045, "adult": 0.05, "elder": 0.055 } },
+    { "need": "hygiene", "weight": 0.6, "decayPerHour": { "infant": 0.02, "child": 0.03, "adolescent": 0.04, "adult": 0.04, "elder": 0.035 } },
+    { "need": "social", "weight": 0.9, "decayPerHour": { "infant": 0.02, "child": 0.03, "adolescent": 0.05, "adult": 0.035, "elder": 0.03 } },
+    { "need": "fun", "weight": 0.9, "decayPerHour": { "infant": 0.03, "child": 0.06, "adolescent": 0.05, "adult": 0.035, "elder": 0.03 } },
+    { "need": "purpose", "weight": 0.8, "decayPerHour": { "infant": 0, "child": 0.01, "adolescent": 0.02, "adult": 0.03, "elder": 0.03 } }
+  ],
+  "mood": {
+    "criticalBelow": 0.2,
+    "criticalPenalty": -0.12,
+    "moodletCap": 0.6,
+    "sleepDrain": 0.3,
+    "miserableBelow": -0.5,
+    "lowBelow": -0.15,
+    "okayBelow": 0.2,
+    "goodBelow": 0.55,
+    "modMiserable": -0.15,
+    "modLow": -0.06,
+    "modOkay": 0,
+    "modGood": 0.05,
+    "modGlowing": 0.1
+  },
+  "moodlets": [
+    { "id": "proud", "label": "Proud", "value": 0.25, "hours": 6 },
+    { "id": "embarrassed", "label": "Embarrassed", "value": -0.2, "hours": 4 },
+    { "id": "thrilled", "label": "Thrilled", "value": 0.3, "hours": 4 },
+    { "id": "hurt", "label": "Hurt", "value": -0.2, "hours": 8 },
+    { "id": "grieving", "label": "Grieving", "value": -0.35, "hours": 48 },
+    { "id": "uncanny", "label": "A strange calm", "value": 0.1, "hours": 3 },
+    { "id": "well_rested", "label": "Well rested", "value": 0.1, "hours": 4 },
+    { "id": "good_meal", "label": "Good meal", "value": 0.08, "hours": 3 },
+    { "id": "studied", "label": "Ready for it", "value": 0.05, "hours": 6 },
+    { "id": "remembered", "label": "Remembered", "value": 0.1, "hours": 6 },
+    { "id": "loved", "label": "Loved", "value": 0.25, "hours": 8 },
+    { "id": "omen_met", "label": "An omen fulfilled", "value": 0.2, "hours": 6 },
+    { "id": "promoted", "label": "Promoted", "value": 0.3, "hours": 24 },
+    { "id": "demoted", "label": "Demoted", "value": -0.25, "hours": 24 },
+    { "id": "let_go", "label": "Let go", "value": -0.35, "hours": 36 },
+    { "id": "graduated", "label": "Graduated", "value": 0.3, "hours": 24 },
+    { "id": "truant", "label": "Truant", "value": -0.05, "hours": 4 },
+    { "id": "stillness", "label": "Stillness", "value": 0, "hours": 24 }
+  ],
+  "activities": [
+    { "id": "sleep", "label": "Sleep", "place": "home", "minStage": "infant", "hours": 8, "autopilot": true, "sleep": true, "hunger": 0, "energy": 0.16, "hygiene": 0, "social": 0, "fun": 0, "purpose": 0, "moodlet": "well_rested" },
+    { "id": "nap", "label": "Nap", "place": "home", "minStage": "infant", "hours": 1, "autopilot": true, "sleep": true, "hunger": 0, "energy": 0.12, "hygiene": 0, "social": 0, "fun": 0, "purpose": 0, "moodlet": "" },
+    { "id": "eat_home", "label": "Eat", "place": "home", "minStage": "infant", "hours": 0.5, "autopilot": true, "sleep": false, "hunger": 1, "energy": 0, "hygiene": 0, "social": 0.02, "fun": 0, "purpose": 0, "moodlet": "" },
+    { "id": "family_dinner", "label": "Family dinner", "place": "home", "minStage": "child", "hours": 1, "autopilot": true, "sleep": false, "hunger": 0.7, "energy": 0, "hygiene": 0, "social": 0.15, "fun": 0.03, "purpose": 0.02, "moodlet": "good_meal" },
+    { "id": "eat_out", "label": "Eat at the diner", "place": "diner", "minStage": "adolescent", "hours": 1, "autopilot": true, "sleep": false, "hunger": 0.7, "energy": 0, "hygiene": 0, "social": 0.1, "fun": 0.1, "purpose": 0, "moodlet": "good_meal" },
+    { "id": "shower", "label": "Shower", "place": "home", "minStage": "child", "hours": 0.5, "autopilot": true, "sleep": false, "hunger": 0, "energy": 0, "hygiene": 1.4, "social": 0, "fun": 0, "purpose": 0, "moodlet": "" },
+    { "id": "bath", "label": "Bath", "place": "home", "minStage": "infant", "hours": 1, "autopilot": true, "sleep": false, "hunger": 0, "energy": 0.03, "hygiene": 0.9, "social": 0, "fun": 0.1, "purpose": 0, "moodlet": "" },
+    { "id": "chat", "label": "Chat", "place": "anywhere", "minStage": "child", "hours": 1, "autopilot": true, "sleep": false, "hunger": 0, "energy": 0, "hygiene": 0, "social": 0.25, "fun": 0.05, "purpose": 0, "moodlet": "" },
+    { "id": "play", "label": "Play", "place": "anywhere", "minStage": "infant", "hours": 1, "autopilot": true, "sleep": false, "hunger": 0, "energy": -0.03, "hygiene": -0.02, "social": 0.05, "fun": 0.3, "purpose": 0, "moodlet": "" },
+    { "id": "watch_tv", "label": "Watch TV", "place": "home", "minStage": "child", "hours": 1, "autopilot": true, "sleep": false, "hunger": 0, "energy": 0.02, "hygiene": 0, "social": 0, "fun": 0.2, "purpose": 0, "moodlet": "" },
+    { "id": "hobby", "label": "Hobby", "place": "home", "minStage": "child", "hours": 1.5, "autopilot": true, "sleep": false, "hunger": 0, "energy": 0, "hygiene": 0, "social": 0, "fun": 0.25, "purpose": 0.05, "moodlet": "" },
+    { "id": "night_out", "label": "Night out", "place": "diner", "minStage": "adult", "hours": 2, "autopilot": true, "sleep": false, "hunger": 0.1, "energy": -0.03, "hygiene": 0, "social": 0.2, "fun": 0.2, "purpose": 0, "moodlet": "" },
+    { "id": "study", "label": "Study", "place": "home", "minStage": "child", "hours": 1, "autopilot": true, "sleep": false, "hunger": 0, "energy": -0.02, "hygiene": 0, "social": 0, "fun": -0.05, "purpose": 0.15, "moodlet": "studied" },
+    { "id": "exercise", "label": "Exercise", "place": "park", "minStage": "child", "hours": 1, "autopilot": false, "sleep": false, "hunger": 0, "energy": -0.06, "hygiene": -0.1, "social": 0, "fun": 0.08, "purpose": 0.05, "moodlet": "" },
+    { "id": "tend_child", "label": "Look after the kids", "place": "home", "minStage": "adult", "hours": 1, "autopilot": true, "sleep": false, "hunger": 0, "energy": -0.04, "hygiene": 0, "social": 0.05, "fun": 0.05, "purpose": 0.25, "moodlet": "" },
+    { "id": "write_diary", "label": "Write in your diary", "place": "home", "minStage": "child", "hours": 0.5, "autopilot": false, "sleep": false, "hunger": 0, "energy": 0, "hygiene": 0, "social": 0, "fun": 0, "purpose": 0.3, "moodlet": "" },
+    { "id": "read_record", "label": "Read", "place": "anywhere", "minStage": "child", "hours": 0.5, "autopilot": false, "sleep": false, "hunger": 0, "energy": 0, "hygiene": 0, "social": 0, "fun": 0.02, "purpose": 0.2, "moodlet": "" },
+    { "id": "visit_grave", "label": "Visit a grave", "place": "cemetery", "minStage": "child", "hours": 1, "autopilot": false, "sleep": false, "hunger": 0, "energy": 0, "hygiene": 0, "social": 0, "fun": 0, "purpose": 0.25, "moodlet": "remembered" }
+  ],
+  "stances": [
+    { "id": "headDown", "label": "Head down", "performance": 0.08, "variance": 0.02, "social": -0.01, "energyDrain": 1.3, "funDrain": 1.1, "attendance": 1 },
+    { "id": "shine", "label": "Shine", "performance": 0.05, "variance": 0.15, "social": 0.02, "energyDrain": 1.1, "funDrain": 1, "attendance": 1 },
+    { "id": "makeFriends", "label": "Make friends", "performance": -0.02, "variance": 0.03, "social": 0.08, "energyDrain": 1, "funDrain": 0.9, "attendance": 1 },
+    { "id": "coast", "label": "Coast", "performance": -0.05, "variance": 0.02, "social": 0.02, "energyDrain": 0.8, "funDrain": 0.6, "attendance": 1 },
+    { "id": "skip", "label": "Skip", "performance": -0.2, "variance": 0, "social": 0, "energyDrain": 1, "funDrain": 1, "attendance": 0.35 }
+  ],
+  "career": {
+    "schoolStartHour": 8,
+    "schoolEndHour": 15,
+    "workStartHour": 9,
+    "workEndHour": 17,
+    "basePerformance": 0.5,
+    "goodAtOrAbove": 0.65,
+    "poorBelow": 0.35,
+    "promoteAfterGood": 2,
+    "demoteAfterPoor": 2,
+    "fireAfterPoorAtFloor": 3,
+    "levels": 5,
+    "wagePerLevel": 0.15,
+    "eduMultAtZero": 0.6,
+    "eduMultAtOne": 1.4,
+    "gradeA": 0.85,
+    "gradeB": 0.7,
+    "gradeC": 0.5,
+    "gradeD": 0.35,
+    "dropOutAge": 16
+  },
+  "ladders": [
+    { "workplace": "School", "titles": ["Pupil", "Pupil", "Pupil", "Pupil", "Pupil"] },
+    { "workplace": "Hollow Creek Farms", "titles": ["Farmhand", "Field Lead", "Herd Manager", "Farm Manager", "Partner"] },
+    { "workplace": "Lumber Mill", "titles": ["Yard Hand", "Sawyer", "Head Sawyer", "Foreman", "Mill Manager"] },
+    { "workplace": "Corner Store", "titles": ["Stock Clerk", "Cashier", "Shift Lead", "Assistant Manager", "Store Manager"] },
+    { "workplace": "Diner", "titles": ["Dishwasher", "Server", "Line Cook", "Head Cook", "Manager"] },
+    { "workplace": "Clinic", "titles": ["Orderly", "Nurse", "Senior Nurse", "Doctor", "Head of Clinic"] },
+    { "workplace": "Newspaper", "titles": ["Paperboy", "Reporter", "Senior Reporter", "Editor", "Editor-in-Chief"] },
+    { "workplace": "Auto Shop", "titles": ["Apprentice", "Mechanic", "Senior Mechanic", "Shop Foreman", "Owner's Partner"] }
+  ],
+  "dare": {
+    "thrillMinAge": 8,
+    "recklessMinAge": 14,
+    "deadlyMinAge": 16,
+    "thrillHurtChance": 0.15,
+    "recklessDeathChance": 0.03,
+    "perPlayedDay": 1
+  },
+  "dares": [
+    { "id": "creek_jump", "label": "Jump the creek at its widest", "place": "creek", "tier": "thrill", "fun": 0.3, "respect": 0.02 },
+    { "id": "mill_hill_cart", "label": "Ride a cart down Mill Hill", "place": "mill_hill", "tier": "thrill", "fun": 0.35, "respect": 0.02 },
+    { "id": "water_tower", "label": "Climb the water tower ladder", "place": "water_tower", "tier": "thrill", "fun": 0.3, "respect": 0.03 },
+    { "id": "quarry_swim", "label": "Swim across the quarry", "place": "quarry", "tier": "reckless", "fun": 0.45, "respect": 0.04 },
+    { "id": "train_crossing", "label": "Race the train to the crossing", "place": "rail_crossing", "tier": "reckless", "fun": 0.5, "respect": 0.05 },
+    { "id": "mill_roof_storm", "label": "Climb the mill roof in a storm", "place": "mill", "tier": "deadly", "fun": 0.6, "respect": 0.06 },
+    { "id": "trestle_night", "label": "Walk the railway trestle at night", "place": "trestle", "tier": "deadly", "fun": 0.6, "respect": 0.06 }
+  ],
+  "habits": [
+    { "id": "exercise", "label": "Exercise", "healthPerSeason": 2, "minAge": 8, "performance": 0 },
+    { "id": "eat_well", "label": "Eat well", "healthPerSeason": 1, "minAge": 13, "performance": 0 },
+    { "id": "smoking", "label": "Smoke", "healthPerSeason": -3, "minAge": 16, "performance": 0 },
+    { "id": "heavy_drinking", "label": "Drink heavily", "healthPerSeason": -3, "minAge": 18, "performance": -0.03 },
+    { "id": "overwork", "label": "Overwork", "healthPerSeason": -2, "minAge": 16, "performance": 0.05 }
+  ],
+  "health": {
+    "scoreMin": -100,
+    "scoreMax": 100,
+    "illnessMultAtMin": 1.5,
+    "illnessMultAtMax": 0.6,
+    "hardLivingShare": 0.5,
+    "hardLivingPerSeason": -2,
+    "recoveryPerSeason": 0.5
+  },
+  "pacing": {
+    "fastMultiplier": 3,
+    "ultraMultiplier": 10,
+    "calmHoursForSkip": 2,
+    "pauseOnMoments": true,
+    "infancyFast": true,
+    "dawnCardSeconds": 2,
+    "beatSeconds": 15,
+    "milestoneSeconds": 20,
+    "normalScale": 2
+  },
+  "milestones": [
+    { "id": "first_word", "label": "First word", "kind": "age", "age": 1, "event": "", "pause": true },
+    { "id": "first_steps", "label": "First steps", "kind": "age", "age": 1.2, "event": "", "pause": true },
+    { "id": "first_school_day", "label": "First day of school", "kind": "age", "age": 5, "event": "", "pause": true },
+    { "id": "coming_of_age", "label": "Coming of age", "kind": "age", "age": 18, "event": "", "pause": true },
+    { "id": "retirement", "label": "Retirement", "kind": "age", "age": 65, "event": "", "pause": true },
+    { "id": "first_friend", "label": "A first real friend", "kind": "event", "age": 0, "event": "Fact.Friendship", "pause": true },
+    { "id": "first_love", "label": "First love", "kind": "event", "age": 0, "event": "Fact.Bond", "pause": true },
+    { "id": "wedding", "label": "Wedding", "kind": "event", "age": 0, "event": "Fact.Wedding", "pause": true },
+    { "id": "child_born", "label": "A child is born", "kind": "event", "age": 0, "event": "Fact.Birth", "pause": true },
+    { "id": "loss", "label": "A death in the family", "kind": "event", "age": 0, "event": "Fact.Death", "pause": true },
+    { "id": "graduated", "label": "Graduation", "kind": "event", "age": 0, "event": "Gameplay.Graduated", "pause": true },
+    { "id": "first_job", "label": "First job", "kind": "event", "age": 0, "event": "Gameplay.Hired", "pause": true },
+    { "id": "promoted", "label": "Promotion", "kind": "event", "age": 0, "event": "Gameplay.Promoted", "pause": false },
+    { "id": "omen_met", "label": "An omen fulfilled", "kind": "event", "age": 0, "event": "Fact.Omen", "pause": true },
+    { "id": "deathbed", "label": "The last day", "kind": "event", "age": 0, "event": "Phase.Dying", "pause": true }
+  ],
+  "chapters": [
+    { "stage": "infant", "title": "Chapter 1: First Light" },
+    { "stage": "child", "title": "Chapter 2: Small Hands" },
+    { "stage": "adolescent", "title": "Chapter 3: The Restless Years" },
+    { "stage": "adult", "title": "Chapter 4: Making a Life" },
+    { "stage": "elder", "title": "Chapter 5: Long Shadows" }
+  ],
+  "signs": {
+    "signsFrom": 0.75,
+    "markDaysBefore": 0
+  }
+}

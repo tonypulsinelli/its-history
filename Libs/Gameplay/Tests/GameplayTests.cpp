@@ -1,0 +1,586 @@
+// Tests for the gameplay rules library. IT'S HISTORY - a game by Apoth/TP.
+// Run: cmake -S Libs/Gameplay -B build/gameplay && cmake --build build/gameplay && ctest --test-dir build/gameplay
+//      ./build/gameplay/its_history_gameplay_tests [name-filter]
+#include "ItsHistoryGameplay/Gameplay.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <fstream>
+#include <sstream>
+#include <string>
+
+using namespace ihg;
+
+static int g_fail = 0, g_pass = 0;
+#define CHECK(cond)                                                                  \
+  do {                                                                               \
+    if (cond) ++g_pass;                                                              \
+    else { ++g_fail; std::printf("FAIL %s:%d  %s\n", __FILE__, __LINE__, #cond); }   \
+  } while (0)
+#define NEAR(a, b, eps) CHECK(std::fabs(double(a) - double(b)) <= (eps))
+
+static GameplayConfig C() { return defaultGameplayConfig(); }
+
+// --- contracts ----------------------------------------------------------------
+
+static void enumOrdersMatchContracts() {
+  // ih::ui::NeedKind: Hunger, Energy, Hygiene, Social, Fun, Purpose
+  CHECK(int(Need::Hunger) == 0 && int(Need::Purpose) == 5);
+  // ih::LifeStage: Infant, Child, Adolescent, Adult, Elder
+  CHECK(int(Stage::Infant) == 0 && int(Stage::Elder) == 4);
+  // ih::ui::TimeSpeed: Paused, Normal, Fast, Ultra; ih::ui::Activity: Awake, Asleep, Working
+  CHECK(int(Speed::Paused) == 0 && int(Speed::Ultra) == 3);
+  CHECK(int(Activity::Awake) == 0 && int(Activity::Working) == 2);
+}
+
+static void defaultsAreValid() {
+  const GameplayConfig c = C();
+  CHECK(validate(c).empty());
+  CHECK(c.credit == "Apoth/TP");
+  CHECK(c.clock.simDaysPerPlayedDay == 91); // = UIHSettings::VisualDaySimDays
+  CHECK(c.clock.dawnHour == 5.0);           // = FIHDate::Hour at DayAlpha 0
+  for (const ActivityDef& a : c.activities)
+    if (a.id == "write_diary" || a.id == "read_record" || a.id == "visit_grave") CHECK(!a.autopilot);
+}
+
+static void validateCatchesMistakes() {
+  GameplayConfig c = C();
+  c.credit = "someone";
+  CHECK(!validate(c).empty());
+  c = C();
+  std::swap(c.needs[0], c.needs[1]);
+  CHECK(!validate(c).empty());
+  c = C();
+  c.dares[0].tier = "extreme";
+  CHECK(!validate(c).empty());
+  c = C();
+  c.ladders[0].titles.pop_back();
+  CHECK(!validate(c).empty());
+  c = C();
+  c.activities[0].moodlet = "nope";
+  CHECK(!validate(c).empty());
+}
+
+// --- JSON ---------------------------------------------------------------------
+
+static void jsonRoundTrip() {
+  const GameplayConfig a = C();
+  const std::string j = gameplayConfigToJson(a);
+  GameplayConfig b;
+  b.needs.clear();
+  b.activities.clear();
+  std::string err;
+  CHECK(applyGameplayJson(j, b, err));
+  CHECK(err.empty());
+  CHECK(gameplayConfigToJson(b) == j);
+  CHECK(b.activities.size() == a.activities.size());
+  CHECK(b.needs[3].decayPerHour.adolescent == a.needs[3].decayPerHour.adolescent);
+}
+
+static void jsonPartialAndErrors() {
+  GameplayConfig c = C();
+  std::string err;
+  CHECK(applyGameplayJson("{\"pacing\": {\"fastMultiplier\": 4}}", c, err));
+  CHECK(c.pacing.fastMultiplier == 4.0);
+  CHECK(c.pacing.ultraMultiplier == 10.0); // untouched
+  CHECK(!c.activities.empty());            // untouched
+  const double before = c.career.gradeA;
+  CHECK(!applyGameplayJson("{\"career\": {\"gradeA\": \"high\"}}", c, err));
+  CHECK(!err.empty());
+  CHECK(c.career.gradeA == before); // a failed load changes nothing
+  CHECK(!applyGameplayJson("{\"career\": {", c, err));
+  CHECK(!applyGameplayJson("[1,2]", c, err));
+  CHECK(applyGameplayJson("{\"clock\": {\"simDaysPerPlayedDay\": 7}}", c, err));
+  CHECK(c.clock.simDaysPerPlayedDay == 7);
+  CHECK(!applyGameplayJson("{\"clock\": {\"simDaysPerPlayedDay\": 7.5}}", c, err));
+  CHECK(applyGameplayJson("{\"moodlets\": [{\"id\": \"x\", \"label\": \"caf\\u00e9\", \"value\": -1.5e-1}]}", c, err));
+  CHECK(c.moodlets.size() == 1 && c.moodlets[0].label == "caf\xC3\xA9" && c.moodlets[0].value == -0.15);
+}
+
+static void shippedDataMatchesDefaults() {
+#ifdef IHG_DATA_DIR
+  std::ifstream f(std::string(IHG_DATA_DIR) + "/gameplay.json", std::ios::binary);
+  CHECK(bool(f));
+  std::stringstream ss;
+  ss << f.rdbuf();
+  // Regenerate with: its_history_gameplay_proto --dump-config > Data/Gameplay/gameplay.json
+  CHECK(ss.str() == gameplayConfigToJson(C()));
+  GameplayConfig c = C();
+  std::string err;
+  CHECK(applyGameplayJson(ss.str(), c, err));
+  CHECK(validate(c).empty());
+#endif
+}
+
+// --- clock --------------------------------------------------------------------
+
+static void seasonClock() {
+  const GameplayConfig cfg = C();
+  const SeasonClock k(cfg.clock);
+  ClockTime t = k.at(0);
+  CHECK(t.playedDay == 0 && t.season == Season::Spring);
+  NEAR(t.clockHour, 5.0, 1e-12);
+  t = k.at(91);
+  CHECK(t.playedDay == 1 && t.season == Season::Summer);
+  t = k.at(364 + 2 * 91);
+  CHECK(t.playedDay == 6 && t.season == Season::Autumn);
+  NEAR(k.playedDaysPerYear(), 4.0, 1e-12);
+  // Half a played day in = 12 played hours = 5 PM.
+  t = k.at(45, 0.5);
+  NEAR(t.playedHour, 12.0, 1e-9);
+  NEAR(t.clockHour, 17.0, 1e-9);
+  // 8 AM on played day 2 and back.
+  const double d = k.simDayAtClockHour(2, 8.0);
+  NEAR(d, 182 + 3 * 91.0 / 24.0, 1e-9);
+  const int64_t whole = int64_t(d);
+  NEAR(k.at(whole, d - double(whole)).clockHour, 8.0, 1e-9);
+  // Standard preset: 18 h over 80 sim years -> ~8.44 s per played hour.
+  NEAR(k.realSecondsPerPlayedHour(18.0 * 3600 / (80 * 364.0)), 8.4375, 1e-6);
+  CHECK(k.isNight(Stage::Adult, 2.0) && !k.isNight(Stage::Adult, 12.0) && k.isNight(Stage::Child, 21.0));
+  NEAR(k.hoursUntilWake(Stage::Adult, 23.0), 7.5, 1e-12);
+  NEAR(k.hoursUntil(t, 8.0), 15.0, 1e-9);
+}
+
+// --- needs and mood -------------------------------------------------------------
+
+static void needsDrainAndRefill() {
+  const GameplayConfig cfg = C();
+  Needs n;
+  for (int i = 0; i < kNeedCount; ++i) n.set(Need(i), 1.0);
+  n.tick(cfg, Stage::Adult, 4.0);
+  NEAR(n.get(Need::Hunger), 1.0 - 0.05 * 4, 1e-9);
+  NEAR(n.get(Need::Purpose), 1.0 - 0.03 * 4, 1e-9);
+  n.set(Need::Hunger, 0.1);
+  n.tick(cfg, Stage::Adult, 0.5, cfg.activity("eat_home"));
+  NEAR(n.get(Need::Hunger), 0.1 + (1.0 - 0.05) * 0.5, 1e-9);
+  n.set(Need::Hunger, 0.0);
+  n.tick(cfg, Stage::Adult, 10.0);
+  CHECK(n.get(Need::Hunger) == 0.0); // clamps, nothing dies
+  // Sleep: energy up, the rest drain at sleepDrain.
+  Needs s;
+  s.set(Need::Energy, 0.2);
+  s.set(Need::Fun, 0.8);
+  s.tick(cfg, Stage::Adult, 2.0, cfg.activity("sleep"));
+  NEAR(s.get(Need::Energy), 0.2 + (0.16 - 0.05) * 2, 1e-9);
+  NEAR(s.get(Need::Fun), 0.8 - 0.035 * 0.3 * 2, 1e-9);
+  // One long tick == many short ones.
+  Needs a, b;
+  a.tick(cfg, Stage::Child, 3.0, cfg.activity("play"));
+  for (int i = 0; i < 12; ++i) b.tick(cfg, Stage::Child, 0.25, cfg.activity("play"));
+  for (int i = 0; i < kNeedCount; ++i) NEAR(a.get(Need(i)), b.get(Need(i)), 1e-12);
+}
+
+static void moodBandsAndMoodlets() {
+  const GameplayConfig cfg = C();
+  Needs n;
+  for (int i = 0; i < kNeedCount; ++i) n.set(Need(i), 1.0);
+  CHECK(n.band(cfg) == MoodBand::Glowing);
+  NEAR(n.modifier(cfg), 0.10, 1e-12);
+  for (int i = 0; i < kNeedCount; ++i) n.set(Need(i), 0.05);
+  CHECK(n.band(cfg) == MoodBand::Miserable);
+  NEAR(n.modifier(cfg), -0.15, 1e-12);
+  for (int i = 0; i < kNeedCount; ++i) n.set(Need(i), 0.5);
+  CHECK(n.band(cfg) == MoodBand::Okay);
+  CHECK(n.addMoodlet(cfg, "thrilled"));
+  CHECK(n.band(cfg) == MoodBand::Good);
+  CHECK(!n.addMoodlet(cfg, "no_such_moodlet"));
+  n.tick(cfg, Stage::Adult, 4.0); // thrilled lasts 4 h
+  CHECK(!n.hasMoodlet("thrilled"));
+  // Moodlets are capped.
+  Needs m;
+  for (int i = 0; i < kNeedCount; ++i) m.set(Need(i), 0.5);
+  m.addMoodlet(cfg, "grieving");
+  m.addMoodlet(cfg, "let_go");
+  NEAR(m.mood(cfg), -cfg.mood.moodletCap, 1e-12);
+  // Refreshing a moodlet doesn't stack it.
+  m.addMoodlet(cfg, "grieving");
+  CHECK(m.moodlets().size() == 2);
+}
+
+static void miserableShareCounts() {
+  const GameplayConfig cfg = C();
+  Needs n;
+  for (int i = 0; i < kNeedCount; ++i) n.set(Need(i), 0.0);
+  n.tick(cfg, Stage::Adult, 6.0);
+  for (int i = 0; i < kNeedCount; ++i) n.set(Need(i), 1.0);
+  n.tick(cfg, Stage::Adult, 2.0);
+  NEAR(n.miserableShare(), 0.75, 1e-9);
+  n.resetSeasonStats();
+  CHECK(n.miserableShare() == 0.0);
+}
+
+static void mostUrgent() {
+  const GameplayConfig cfg = C();
+  Needs n;
+  for (int i = 0; i < kNeedCount; ++i) n.set(Need(i), 0.9);
+  n.set(Need::Social, 0.1);
+  CHECK(n.mostUrgent(cfg) == Need::Social);
+}
+
+// --- queue and Autopilot ------------------------------------------------------------
+
+static void actionQueue() {
+  ActionQueue q;
+  for (int i = 0; i < ActionQueue::kMax; ++i) CHECK(q.push({ActionKind::Activity, "a" + std::to_string(i)}));
+  CHECK(!q.push({ActionKind::Activity, "overflow"}));
+  CHECK(q.move(4, 0));
+  CHECK(q.front()->id == "a4");
+  CHECK(q.cancel(0));
+  CHECK(q.front()->id == "a0");
+  CHECK(!q.cancel(9));
+  QueuedAction ap{ActionKind::Activity, "eat_home"};
+  ap.fromAutopilot = true;
+  q.clear();
+  q.push(ap);
+  q.push({ActionKind::Verb, "Befriend", 12});
+  q.clearAutopilot();
+  CHECK(q.size() == 1 && q.front()->id == "Befriend");
+  q.popFront();
+  CHECK(q.empty() && q.front() == nullptr);
+}
+
+static void autopilotPicks() {
+  const GameplayConfig cfg = C();
+  const SeasonClock k(cfg.clock);
+  AutopilotContext ctx;
+  ctx.stage = Stage::Adult;
+  ctx.clockHour = 12.0;
+  Needs n;
+  for (int i = 0; i < kNeedCount; ++i) n.set(Need(i), 0.9);
+  n.set(Need::Hunger, 0.05);
+  const ActivityDef* a = autopilotPick(cfg, k, n, ctx);
+  CHECK(a && (a->id == "eat_home" || a->id == "eat_out"));
+  n.set(Need::Hunger, 0.9);
+  n.set(Need::Hygiene, 0.05);
+  a = autopilotPick(cfg, k, n, ctx);
+  CHECK(a && a->id == "shower");
+  // Night: a full night's sleep, never a nap.
+  ctx.clockHour = 23.5;
+  a = autopilotPick(cfg, k, n, ctx);
+  CHECK(a && a->id == "sleep");
+  // Infants can't shower or study; chat needs company.
+  ctx.stage = Stage::Infant;
+  ctx.clockHour = 12.0;
+  n.set(Need::Hygiene, 0.05);
+  a = autopilotPick(cfg, k, n, ctx);
+  CHECK(a && a->id != "shower" && stageAllows(*a, Stage::Infant));
+  ctx.stage = Stage::Adult;
+  for (int i = 0; i < kNeedCount; ++i) n.set(Need(i), 0.9);
+  n.set(Need::Social, 0.05);
+  ctx.companyNearby = false;
+  a = autopilotPick(cfg, k, n, ctx);
+  CHECK(!a || a->id != "chat");
+  ctx.companyNearby = true;
+  a = autopilotPick(cfg, k, n, ctx);
+  CHECK(a && a->id == "chat");
+  // Never a sim verb, a dare or a record.
+  for (int i = 0; i < kNeedCount; ++i) n.set(Need(i), 0.0);
+  a = autopilotPick(cfg, k, n, ctx);
+  CHECK(a && a->autopilot);
+  // All needs full: idle.
+  for (int i = 0; i < kNeedCount; ++i) n.set(Need(i), 1.0);
+  CHECK(autopilotPick(cfg, k, n, ctx) == nullptr);
+}
+
+static void obligations() {
+  const GameplayConfig cfg = C();
+  Obligation o = obligationFor(cfg, Stage::Child, true, false);
+  CHECK(o.kind == ObligationKind::School && o.covers(8.0) && !o.covers(15.0));
+  o = obligationFor(cfg, Stage::Adult, false, true);
+  CHECK(o.kind == ObligationKind::Work && o.hours() == 8.0);
+  CHECK(obligationFor(cfg, Stage::Infant, true, true).kind == ObligationKind::None);
+  CHECK(obligationFor(cfg, Stage::Elder, false, false).kind == ObligationKind::None);
+}
+
+// --- school and work -------------------------------------------------------------
+
+static void performanceAndGrades() {
+  const GameplayConfig cfg = C();
+  SeasonInput in;
+  in.stance = Stance::HeadDown;
+  in.personSeed = 42;
+  const double p = seasonPerformance(cfg, in);
+  CHECK(p > 0.55 && p < 0.65);
+  CHECK(seasonPerformance(cfg, in) == p); // deterministic
+  in.moodModifier = 0.10;
+  CHECK(seasonPerformance(cfg, in) > p);
+  in.stance = Stance::Skip;
+  in.moodModifier = 0.0;
+  CHECK(seasonPerformance(cfg, in) < cfg.career.poorBelow);
+  in.stance = Stance::Shine;
+  double lo = 1, hi = 0;
+  for (int s = 0; s < 200; ++s) {
+    in.seasonIndex = s;
+    const double q = seasonPerformance(cfg, in);
+    lo = q < lo ? q : lo;
+    hi = q > hi ? q : hi;
+    CHECK(q >= 0.0 && q <= 1.0);
+  }
+  CHECK(hi - lo > 0.2); // Shine swings
+  CHECK(grade(cfg.career, 0.9) == 'A' && grade(cfg.career, 0.6) == 'C' && grade(cfg.career, 0.1) == 'F');
+  NEAR(educationMultiplier(cfg.career, 0.0), 0.6, 1e-12);
+  NEAR(educationMultiplier(cfg.career, 1.0), 1.4, 1e-12);
+}
+
+static void careerLadder() {
+  const GameplayConfig cfg = C();
+  CareerState s;
+  s.workplace = "Clinic";
+  CHECK(jobTitle(cfg, "Clinic", s.level) == "Orderly");
+  CHECK(applySeason(cfg.career, s, 0.8) == CareerOutcome::None);
+  CHECK(applySeason(cfg.career, s, 0.8) == CareerOutcome::Promoted);
+  CHECK(s.level == 2 && jobTitle(cfg, "Clinic", 2) == "Nurse");
+  NEAR(wageMultiplier(cfg.career, 2), 1.15, 1e-12);
+  CHECK(applySeason(cfg.career, s, 0.1) == CareerOutcome::None);
+  CHECK(applySeason(cfg.career, s, 0.1) == CareerOutcome::Demoted);
+  CHECK(s.level == 1);
+  CHECK(applySeason(cfg.career, s, 0.1) == CareerOutcome::None);
+  CHECK(applySeason(cfg.career, s, 0.1) == CareerOutcome::None);
+  CHECK(applySeason(cfg.career, s, 0.1) == CareerOutcome::LetGo);
+  CHECK(s.workplace.empty());
+  // An okay season breaks a streak.
+  CareerState t;
+  applySeason(cfg.career, t, 0.8);
+  applySeason(cfg.career, t, 0.5);
+  CHECK(applySeason(cfg.career, t, 0.8) == CareerOutcome::None);
+  // Top of the ladder stays put.
+  t.level = cfg.career.levels;
+  applySeason(cfg.career, t, 0.9);
+  CHECK(applySeason(cfg.career, t, 0.9) == CareerOutcome::None && t.level == cfg.career.levels);
+  CHECK(jobTitle(cfg, "Nowhere", 1).empty());
+}
+
+// --- risk and health ---------------------------------------------------------------
+
+static void dares() {
+  const GameplayConfig cfg = C();
+  const DareDef* thrill = cfg.dareDef("creek_jump");
+  const DareDef* reckless = cfg.dareDef("quarry_swim");
+  const DareDef* deadly = cfg.dareDef("mill_roof_storm");
+  CHECK(thrill && reckless && deadly);
+  DareCheck c = checkDare(cfg, *thrill, 9, 0, 0.2, false);
+  CHECK(c.allowed && !c.callsSim && c.deathChance == 0.0);
+  CHECK(!checkDare(cfg, *thrill, 6, 0, 0.2, false).allowed);
+  CHECK(!checkDare(cfg, *thrill, 9, 1, 0.2, false).allowed); // one a day
+  // Reckless waits for the sim's per-dare danger.
+  c = checkDare(cfg, *reckless, 20, 0, 0.2, false);
+  CHECK(!c.allowed);
+  c = checkDare(cfg, *reckless, 20, 0, 0.2, true);
+  CHECK(c.allowed && c.callsSim && c.deathChance == cfg.dare.recklessDeathChance);
+  // Deadly shows the sim's own chance and goes through takeRisk.
+  c = checkDare(cfg, *deadly, 30, 0, 0.2, false);
+  CHECK(c.allowed && c.callsSim && c.deathChance == 0.2);
+  CHECK(!checkDare(cfg, *deadly, 15, 0, 0.2, false).allowed);
+  // Thrill scrapes are deterministic and near the configured rate.
+  int hurts = 0;
+  for (int d = 0; d < 4000; ++d) hurts += thrillHurts(cfg, 7, d, "creek_jump") ? 1 : 0;
+  CHECK(hurts > 450 && hurts < 750);
+  CHECK(thrillHurts(cfg, 7, 123, "creek_jump") == thrillHurts(cfg, 7, 123, "creek_jump"));
+}
+
+static void habitsAndHealth() {
+  const GameplayConfig cfg = C();
+  HealthState h;
+  CHECK(!setHabit(cfg, h, "smoking", true, 12)); // too young
+  CHECK(setHabit(cfg, h, "smoking", true, 20));
+  CHECK(setHabit(cfg, h, "exercise", true, 20));
+  CHECK(!setHabit(cfg, h, "juggling", true, 20));
+  NEAR(seasonHealthDelta(cfg, h, 0.0), -1.0, 1e-12);
+  NEAR(seasonHealthDelta(cfg, h, 0.6), -3.0, 1e-12); // hard living
+  CHECK(setHabit(cfg, h, "smoking", false, 20));
+  CHECK(!h.has("smoking") && h.has("exercise"));
+  for (int s = 0; s < 200; ++s) applyHealthSeason(cfg, h, 0.0);
+  CHECK(h.score == cfg.health.scoreMax);
+  NEAR(illnessMultiplier(cfg.health, 0), 1.0, 1e-12);
+  NEAR(illnessMultiplier(cfg.health, 100), 0.6, 1e-12);
+  NEAR(illnessMultiplier(cfg.health, -100), 1.5, 1e-12);
+  NEAR(illnessMultiplier(cfg.health, -50), 1.25, 1e-12);
+  // No habits: drifts back toward 0.
+  HealthState d;
+  d.score = 1.2;
+  applyHealthSeason(cfg, d, 0.0);
+  NEAR(d.score, 0.7, 1e-12);
+  applyHealthSeason(cfg, d, 0.0);
+  applyHealthSeason(cfg, d, 0.0);
+  CHECK(d.score == 0.0);
+  HealthState w;
+  setHabit(cfg, w, "overwork", true, 30);
+  NEAR(habitPerformance(cfg, w), 0.05, 1e-12);
+}
+
+// --- pacing --------------------------------------------------------------------------
+
+static void director() {
+  const GameplayConfig cfg = C();
+  PacingInput in;
+  in.stage = Stage::Infant;
+  CHECK(direct(cfg.pacing, in).speed == Speed::Fast);
+  in.stage = Stage::Adult;
+  in.activity = Activity::Asleep;
+  CHECK(direct(cfg.pacing, in).speed == Speed::Ultra);
+  in.queueEmpty = false;
+  CHECK(direct(cfg.pacing, in).speed == Speed::Normal);
+  in.queueEmpty = true;
+  in.activity = Activity::Working;
+  in.beatPending = true;
+  CHECK(direct(cfg.pacing, in).speed == Speed::Normal);
+  in.beatPending = false;
+  // Awake: Ultra folds to Fast.
+  in.activity = Activity::Awake;
+  in.playerOverride = true;
+  in.playerSpeed = Speed::Ultra;
+  CHECK(direct(cfg.pacing, in).speed == Speed::Fast);
+  in.playerSpeed = Speed::Paused;
+  CHECK(direct(cfg.pacing, in).speed == Speed::Paused);
+  // Moments: Normal, pause if the milestone says so, override ends.
+  in.moment = true;
+  in.momentPauses = true;
+  PacingOutput o = direct(cfg.pacing, in);
+  CHECK(o.speed == Speed::Normal && o.pause && !o.offerSkip);
+  in.moment = false;
+  in.playerOverride = false;
+  // Calm stretch offers Skip; a notable person nearby, a bad mood or a loop day doesn't.
+  in.calmHours = 3;
+  in.mood = MoodBand::Good;
+  CHECK(direct(cfg.pacing, in).offerSkip);
+  in.notableNearby = true;
+  CHECK(!direct(cfg.pacing, in).offerSkip);
+  in.notableNearby = false;
+  in.mood = MoodBand::Low;
+  CHECK(!direct(cfg.pacing, in).offerSkip);
+  in.mood = MoodBand::Good;
+  in.markedDay = true;
+  o = direct(cfg.pacing, in);
+  CHECK(!o.offerSkip);
+  in.activity = Activity::Asleep;
+  CHECK(direct(cfg.pacing, in).speed == Speed::Normal); // a loop day never runs at Ultra
+  in.playerOverride = true;
+  in.playerSpeed = Speed::Ultra;
+  CHECK(direct(cfg.pacing, in).speed == Speed::Normal);
+  in.playerSpeed = Speed::Paused;
+  CHECK(direct(cfg.pacing, in).speed == Speed::Paused);
+  // Elders get "Live out the years".
+  PacingInput e;
+  e.stage = Stage::Elder;
+  CHECK(direct(cfg.pacing, e).offerLiveOut);
+  e.markedDay = true;
+  CHECK(!direct(cfg.pacing, e).offerLiveOut);
+  NEAR(speedMultiplier(cfg.pacing, Speed::Fast), 3.0, 0);
+  CHECK(speedMultiplier(cfg.pacing, Speed::Paused) == 0.0);
+}
+
+static void skipAndMilestones() {
+  std::vector<SkipTarget> t = {{3.0, "School"}, {14.0, "Friend off work"}, {9.0, "Dinner"}};
+  CHECK(pickSkip(4.0, t) == 2);
+  CHECK(pickSkip(20.0, t) == -1);
+  const GameplayConfig cfg = C();
+  std::vector<const MilestoneDef*> m = ageMilestonesCrossed(cfg, 0.9, 1.3);
+  CHECK(m.size() == 2 && m[0]->id == "first_word" && m[1]->id == "first_steps");
+  CHECK(ageMilestonesCrossed(cfg, 1.0, 1.1).empty()); // first_word already passed at 1.0
+  const MilestoneDef* w = milestoneForEvent(cfg, "Fact.Wedding");
+  CHECK(w && w->pause);
+  CHECK(milestoneForEvent(cfg, "Fact.Nothing") == nullptr);
+  CHECK(cfg.chapter(Stage::Adolescent) && !cfg.chapter(Stage::Adolescent)->title.empty());
+}
+
+static void loopDay() {
+  const GameplayConfig cfg = C();
+  const SeasonClock k(cfg.clock);
+  const std::vector<int64_t> due = {500}; // played day 5 = sim days 455..545
+  CHECK(isMarkedPlayedDay(k, 455, due, 0));
+  CHECK(isMarkedPlayedDay(k, 545, due, 0));
+  CHECK(!isMarkedPlayedDay(k, 454, due, 0));
+  CHECK(!isMarkedPlayedDay(k, 546, due, 0));
+  CHECK(isMarkedPlayedDay(k, 440, due, 60)); // marked from 60 sim days before
+  CHECK(!isMarkedPlayedDay(k, 440, {}, 60));
+}
+
+static void lifeLength() {
+  GameplayConfig cfg = C();
+  const LifeModel life;
+  const double standard = 18.0 * 3600 / (80 * 364.0);
+  CHECK(life.stageAt(3.9) == Stage::Infant && life.stageAt(4.0) == Stage::Child && life.stageAt(61) == Stage::Elder);
+  const LifeEstimate e = estimateLife(cfg, life, standard, 80, PlayStyle::LeanBack);
+  NEAR(e.playedDays, 320, 0);
+  // The shipped normalScale keeps a lean-back Standard life inside Apoth's 12-24 h.
+  CHECK(e.realHours > 16.0 && e.realHours < 20.0);
+  const LifeEstimate s = estimateLife(cfg, life, standard, 80, PlayStyle::Skipper);
+  CHECK(s.realHours < e.realHours);
+  const double k = calibrateNormalScale(cfg, life, standard, 80, 18.0);
+  cfg.pacing.normalScale = k;
+  NEAR(estimateLife(cfg, life, standard, 80, PlayStyle::LeanBack).realHours, 18.0, 1e-6);
+}
+
+// --- Signs -----------------------------------------------------------------------------
+
+static void omensAndSigns() {
+  OmenCounts c;
+  c.friendsNow = 6;
+  NEAR(omenProgress("friends", 8, c), 0.75, 1e-12);
+  c.friendsNow = 12;
+  CHECK(omenProgress("friends", 8, c) == 1.0);
+  CHECK(omenProgress("married", 0, c) == 0.0);
+  c.married = true;
+  CHECK(omenProgress("married", 0, c) == 1.0);
+  c.ageYears = 40;
+  NEAR(omenProgress("age", 80, c), 0.5, 1e-12);
+  CHECK(omenProgress("unknown_kind", 3, c) == 0.0);
+  const SignsConfig s = C().signs;
+  CHECK(signIntensity(s, 0.5) == 0.0);
+  NEAR(signIntensity(s, 0.75), 0.2, 1e-12);
+  CHECK(signIntensity(s, 0.9) > 0.2 && signIntensity(s, 0.9) < 1.0);
+  CHECK(signIntensity(s, 1.0) == 1.0);
+}
+
+static void rollsAreStable() {
+  // Pinned values: any change to Rng.h breaks replays of gameplay-only rolls.
+  CHECK(mix64(0) == 0xE220A8397B1DCDAFull);
+  const double r = roll01(1, 2, salt("stance"));
+  CHECK(r >= 0.0 && r < 1.0);
+  CHECK(roll01(1, 2, salt("stance")) == r);
+  CHECK(roll01(1, 3, salt("stance")) != r);
+  CHECK(salt("a") != salt("b"));
+}
+
+struct TestCase { const char* name; void (*fn)(); };
+
+int main(int argc, char** argv) {
+  const TestCase tests[] = {
+      {"enumOrdersMatchContracts", enumOrdersMatchContracts},
+      {"defaultsAreValid", defaultsAreValid},
+      {"validateCatchesMistakes", validateCatchesMistakes},
+      {"jsonRoundTrip", jsonRoundTrip},
+      {"jsonPartialAndErrors", jsonPartialAndErrors},
+      {"shippedDataMatchesDefaults", shippedDataMatchesDefaults},
+      {"seasonClock", seasonClock},
+      {"needsDrainAndRefill", needsDrainAndRefill},
+      {"moodBandsAndMoodlets", moodBandsAndMoodlets},
+      {"miserableShareCounts", miserableShareCounts},
+      {"mostUrgent", mostUrgent},
+      {"actionQueue", actionQueue},
+      {"autopilotPicks", autopilotPicks},
+      {"obligations", obligations},
+      {"performanceAndGrades", performanceAndGrades},
+      {"careerLadder", careerLadder},
+      {"dares", dares},
+      {"habitsAndHealth", habitsAndHealth},
+      {"director", director},
+      {"skipAndMilestones", skipAndMilestones},
+      {"loopDay", loopDay},
+      {"lifeLength", lifeLength},
+      {"omensAndSigns", omensAndSigns},
+      {"rollsAreStable", rollsAreStable},
+  };
+  const char* filter = argc > 1 ? argv[1] : nullptr;
+  int ran = 0;
+  for (const TestCase& t : tests) {
+    if (filter && !std::strstr(t.name, filter)) continue;
+    const int before = g_fail;
+    t.fn();
+    ++ran;
+    std::printf("%s %s\n", g_fail == before ? "ok  " : "FAIL", t.name);
+  }
+  std::printf("%d tests, %d checks passed, %d failed\n", ran, g_pass, g_fail);
+  return g_fail == 0 ? 0 : 1;
+}
