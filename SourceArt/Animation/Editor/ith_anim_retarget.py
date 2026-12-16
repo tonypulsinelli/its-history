@@ -50,11 +50,40 @@ def _mesh_from_retargeter(rtg, which: str):
             if mesh:
                 return mesh
     rig = ctl.get_ik_rig(side) if hasattr(ctl, "get_ik_rig") else None
+    C.log("retargeter %s side: ik rig %s" % (which, rig.get_path_name() if rig else None))
     if rig:
         rc = unreal.IKRigController.get_controller(rig)
         if hasattr(rc, "get_skeletal_mesh"):
             return rc.get_skeletal_mesh()
     return None
+
+
+def pick_mesh_for_skeleton(candidates, want_skeleton: str) -> str:
+    """candidates: [(mesh package path, Skeleton tag value)]. The best mesh on
+    want_skeleton: a plain body mesh first, then anything not clothing, then
+    clothing meshes (same skeleton, extra cloth). '' when none matches."""
+    want = want_skeleton.split(".")[0]
+    def pkg(tag_value):
+        v = (tag_value or "").strip().strip('"')
+        if "'" in v:  # /Script/Engine.Skeleton'/Path/Name.Name'
+            v = v.split("'")[1]
+        return v.split(".")[0]
+    hits = [p for p, sk in candidates if sk and pkg(sk) == want]
+
+    def rank(p):
+        leaf = p.rsplit("/", 1)[-1].lower()
+        clothing = "combinedskelmesh" in leaf or "/clothing/" in p.lower() or p.startswith("/Game/Fab/")
+        body = "body" in leaf
+        medium = "_med_nrw" in leaf  # the skeleton's own build (Medium/NormalWeight) keeps its reference pose
+        return (clothing, not body, not medium, len(p), p)
+    hits.sort(key=rank)
+    return hits[0] if hits else ""
+
+
+def _mesh_on_skeleton(want_skeleton: str):
+    rows = [(str(a.package_name), C.tag(a, "Skeleton")) for a in C.assets_of("/Script/Engine", "SkeletalMesh", ROOTS)]
+    path = pick_mesh_for_skeleton(rows, want_skeleton)
+    return (unreal.load_asset(path) if path else None), len(rows)
 
 
 def _skeleton_of(obj):
@@ -158,8 +187,15 @@ def run_job(job) -> dict:
     want_src, want_dst = job.get("source_mesh", ""), job.get("target_mesh", "")
     src_mesh = _mesh_from_retargeter(rtg, "source") if want_src == FROM_RETARGETER else _mesh(want_src)
     dst_mesh = _mesh_from_retargeter(rtg, "target") if want_dst == FROM_RETARGETER else _mesh(want_dst)
+    if not dst_mesh and job.get("expect_skeleton"):
+        # The retargeter (or the named mesh) gave no mesh: take any body mesh on the
+        # characters' skeleton instead.
+        dst_mesh, seen = _mesh_on_skeleton(job["expect_skeleton"])
+        out["target_mesh_fallback"] = True
+        C.warn("%s: target mesh %s not found; picked %s from %d skeletal meshes by skeleton (name it in the manifest)"
+               % (name, want_dst, dst_mesh.get_path_name() if dst_mesh else None, seen))
     if not dst_mesh:
-        C.warn("%s: target mesh %s not found" % (name, want_dst))
+        C.warn("%s: target mesh %s not found (and no mesh on %s)" % (name, want_dst, job.get("expect_skeleton")))
         return out
     dst_skel = _skeleton_of(dst_mesh)
     out["target_mesh"] = dst_mesh.get_path_name()

@@ -41,6 +41,24 @@ import ith_anim_retarget as R  # noqa: E402
 check(R.catalog_name("AS_IH_AS_MX_social_laugh__a", "AS_IH_", "AS_MX_") == "AS_IH_social_laugh", "role a maps to the catalog row name")
 check(R.catalog_name("AS_IH_AS_MX_social_kiss_cheek__b", "AS_IH_", "AS_MX_") == "AS_IH_social_kiss_cheek__b", "other roles keep __<role>")
 check(R.catalog_name("AS_IH_other", "AS_IH_", "AS_MX_") == "AS_IH_other", "names without the source tag are left alone")
+SK = "/MetaHumanCharacter/Female/Medium/NormalWeight/Body/metahuman_base_skel"
+cands = [("/Game/Fab/MetaHumans/Jeans/meshes/m_med_nrw_CombinedSkelMesh", "/Script/Engine.Skeleton'%s.metahuman_base_skel'" % SK),
+         ("/MetaHumanCharacter/Optional/Clothing/DefaultGarment/SourceBodies/archetype_SkelMesh", SK + ".metahuman_base_skel"),
+         ("/MetaHumanCharacter/Female/Medium/NormalWeight/Body/f_med_nrw_body", SK + ".metahuman_base_skel"),
+         ("/Game/X/SKM_UEFN", "/Game/X/SK_UEFN.SK_UEFN")]
+check(R.pick_mesh_for_skeleton(cands, SK) == "/MetaHumanCharacter/Female/Medium/NormalWeight/Body/f_med_nrw_body",
+      "picks the plain body mesh on the skeleton: %s" % R.pick_mesh_for_skeleton(cands, SK))
+check(R.pick_mesh_for_skeleton(cands[:1], SK).endswith("CombinedSkelMesh"), "clothing mesh is the last resort")
+check(R.pick_mesh_for_skeleton(cands[3:], SK) == "", "no mesh on another skeleton")
+check(R.pick_mesh_for_skeleton([("/A/SKM_Body", "None")], SK) == "", "a 'None' skeleton tag never matches")
+check(R.pick_mesh_for_skeleton([("/G/MH_Groom_Head", "/G/MH_Groom_Head_Skeleton.MH_Groom_Head_Skeleton")], SK) == "",
+      "groom head on its own skeleton is ignored")
+src = "/MetaHumanCharacter/Optional/Clothing/DefaultGarment/SourceBodies/"
+tie = [(src + "m_srt_unw_SkelMesh", SK + ".x"), (src + "f_tall_ovw_SkelMesh", SK + ".x"),
+       ("/Game/Fab/MetaHumans/Jeans/meshes/m_med_nrw_CombinedSkelMesh", SK + ".x"),
+       ("/Game/Fab/MetaHumans/Boots/meshes/f_med_ovw_CombinedSkelMesh", SK + ".x")]
+check(R.pick_mesh_for_skeleton(tie, SK).endswith("m_med_nrw_CombinedSkelMesh"),
+      "among clothing-ranked meshes the medium/normal-weight build wins: %s" % R.pick_mesh_for_skeleton(tie, SK))
 mx = [j for j in m["jobs"] if j["name"] == "mixamo_everyday"][0]
 check(mx["target_mesh"] == R.FROM_RETARGETER and mx.get("rename_to_rows") == "AS_MX_",
       "Mixamo job takes its target mesh from the retargeter and renames to catalog names")
