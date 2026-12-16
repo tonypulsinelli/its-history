@@ -56,9 +56,11 @@ section filled in.
 | `Sim/Public/ItsHistory/*.h` (sim API) | Sim | Slice, UI |
 | `Game/Source/ItsHistorySim/` (UE wrapper: sim state as UObjects/events) | Slice + Sim | UI, World, Characters, Audio |
 | `Data/Narrative/*.json` schemas | Narrative | Sim, Slice, UI |
-| Building `Wear` 0–100 and the 7 condition stages | Sim (number) / World (look) | World, Slice |
+| Building `Wear` 0–100 and the sim's 6 condition stages (art shows 7 looks: Pristine splits into new and kept) | Sim (number) / World (look) | World, Slice |
 | UI colour tokens: Echo amber `#E8A33D`, Ink blue `#2F7FD1`, pencil grey `#8B867C`; fonts Big Shoulders Display / Inter / IBM Plex Mono | UI | everyone |
-| Era colour grades (LUT per era: 1985 / 1996 / 2011 / 2026) | World | Slice, UI |
+| Life colour grades, set per life by the years since the last life (one blended era, no calendar: the game counts "Year N") | World | Slice, UI |
+| `Libs/Characters/Public/ItsHistoryCharacters/MetaHuman.h`, `Lineage.h` | Characters | Slice |
+| Person seed (`Person::seed`) for genetics | Sim | Characters |
 | Creator credit, exactly "Apoth/TP" | Ops | everyone (title screen, credits, README, store text) |
 
 ## Branches and pull requests
@@ -96,7 +98,10 @@ section filled in.
 - **Libs CI** (same workflow) builds every `Libs/<Studio>/` on GCC, Clang
   and MSVC and runs its `ctest` tests. A library with no registered tests fails.
 - Unreal builds can't run on GitHub's free runners (no engine). They run on
-  Tony's PC through the Unreal runner; the build log is the proof.
+  Tony's PC through the It's History runner; the build log is the proof.
+- **PC jobs queue through the Slice thread.** Studios never start a build,
+  shot or script run on the PC themselves; they ask Slice, which runs one
+  job at a time so builds don't collide.
 
 ## Gates (priced by how hard they are to undo)
 
