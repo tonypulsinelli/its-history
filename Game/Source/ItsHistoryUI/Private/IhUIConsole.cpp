@@ -194,6 +194,10 @@ namespace IhUIConsoleImpl
 			if (!Before || !Before->IsActivated())
 			{
 				UE_LOG(LogItsHistoryUI, Warning, TEXT("IH_UI_BACKTEST %s FAIL not-active-before-esc route=%s"), *Name, *Route);
+				if (Live)
+				{
+					Live->CloseScreen(Screen);
+				}
 				++Run->Index;
 				BackTestStep(Run);
 				return;
