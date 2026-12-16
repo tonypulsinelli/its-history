@@ -82,6 +82,17 @@ public:
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UMaterialInterface> EchoMaterial;
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") TSoftObjectPtr<UStaticMesh> QuadMesh;
 
+	// The Falls (VFX-08). Defaults match Data/Town/landmarks.json the_falls
+	// (anchors.spray, curtain.width); BeginPlay re-reads that file when staged.
+	// Frame: the anchor sits at the foot of the curtain on the pool surface,
+	// FallsYawDeg points downstream (away from the cliff face).
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") FVector FallsAnchor = FVector(-27500.0, 33180.0, -540.0);
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") float FallsYawDeg = -90.f;
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") float FallsWidthCm = 5000.f;
+	// Spray and foam only draw within this distance of the camera; mist reaches further.
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") float FallsNearCm = 15000.f;
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|VFX") float FallsFarCm = 40000.f;
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
@@ -96,6 +107,9 @@ protected:
 		double Rain = 0.0, Snow = 0.0, Fog = 0.0, Wind = 0.0, WindDirDeg = 0.0;
 		double SnowCover = 0.0, LightningFlash = 0.0, AirTempC = 10.0;
 		bool bHasAirTemp = false;
+		// Lighting's FIHWaterState (defaults: a steady pour when Lighting has none).
+		double FallsSpray = 0.6, FallsMist = 0.45, FallsFoam = 0.6, FallsFlow = 1.0, FallsIce = 0.0, FallsRainbow = 0.0;
+		FLinearColor MistColor = FLinearColor(0.88f, 0.87f, 0.84f);
 		FVector Camera = FVector::ZeroVector;
 		FVector Player = FVector::ZeroVector;
 		bool bHasPlayer = false;
@@ -108,12 +122,16 @@ protected:
 	int32 UpdateFields(const FMoment& M, double Time, double& OutBreath, bool bLayerSeason, double LayerSeason, double LayerBlur, double LayerScale, double LayerDust, int32 EmberCount, double EmberAlpha);
 	int32 UpdateBreath(const FMoment& M, double Time, double Breath);
 	int32 UpdateSmoke(const FMoment& M, double Time, bool bSkipping);
+	int32 UpdateFalls(const FMoment& M, double Time);
+	void ReadFallsLandmark();
 	void UpdateEchoes(const FMoment& M, double Time);
 	void WriteInstances(UInstancedStaticMeshComponent* Ism, const TArray<FTransform>& Xf, const TArray<FLinearColor>& Colour, const TArray<float>& Emissive);
 
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Fields;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> SmokeField;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> BreathField;
+	// Spray, mist, foam (ihv::FallsPart order).
+	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> FallsFields;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> LitMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SoftMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> EchoMat;
