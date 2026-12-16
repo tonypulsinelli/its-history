@@ -576,14 +576,27 @@ int PlayerApi::careerLevel() const {
   return sys::careerLevelOf(w, w.person(w.soul(w.playerSoul).current));
 }
 
-bool PlayerApi::spendOnBuilding(double amount) {
-  if (!alive() || !std::isfinite(amount) || self().household == kNone) return false;
-  World& w = world();
-  Household& h = w.households[size_t(self().household)];
+namespace {
+// Pay `amount` from a household (negative = a refund). False, and nothing
+// changes, if it is gone, the amount isn't finite, or it can't afford it.
+bool spendFrom(World& w, HouseholdId id, double amount) {
+  if (id < 0 || id >= HouseholdId(w.households.size()) || !std::isfinite(amount)) return false;
+  Household& h = w.households[size_t(id)];
+  if (h.dissolved || h.members.empty()) return false;
   if (amount > 0.0 && h.wealth < amount) return false;
   if (!std::isfinite(h.wealth - amount)) return false; // an absurd refund
   h.wealth -= amount;
   return true;
+}
+} // namespace
+
+bool PlayerApi::spendOnBuilding(double amount) {
+  if (!alive() || self().household == kNone) return false;
+  return spendFrom(world(), self().household, amount);
+}
+
+bool Simulation::spendForHousehold(HouseholdId household, double amount) {
+  return spendFrom(world(), household, amount);
 }
 
 bool PlayerApi::buyLot(BuildingId building, double price) {
