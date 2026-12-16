@@ -123,7 +123,7 @@ for that life's actual length at the sim's presets):
 An 80-year lean-back life: Brisk 12.6 h, Standard 18.2 h, Unhurried 23.8 h.
 Readings: healthy habits add years; smoking and drinking cost a few (Tony:
 "just a little"); the dare cooldown and lower odds mean a daredevil rolls
-about 40 risky dares a life and dies of one in 11 of 18 lives. Only about half
+about 24 risky dares a life and dies of one in 11 of 18 lives. Only about half
 of all lives ever hold a job: a sim job-market question, raised with Sim.
 
 The slice preset (SIM-05) will show up as another column once the sim adds it
