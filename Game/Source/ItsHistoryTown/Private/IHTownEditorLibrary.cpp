@@ -68,7 +68,8 @@ ALandscape* UIHTownEditorLibrary::BuildTownLandscape(const FString& HeightmapPat
 	PaintPerLayer.Add(FGuid(), TArray<FLandscapeImportLayerInfo>());
 
 	Landscape->Import(FGuid::NewGuid(), 0, 0, Size - 1, Size - 1, NumSubsections, SubsectionSizeQuads,
-		HeightPerLayer, nullptr, PaintPerLayer, ELandscapeImportAlphamapType::Additive);
+		HeightPerLayer, nullptr, PaintPerLayer, ELandscapeImportAlphamapType::Additive,
+		TArrayView<const FLandscapeLayer>()); // UE 5.8 made the edit-layer list required; empty = default layer
 
 	if (ULandscapeInfo* Info = Landscape->GetLandscapeInfo())
 	{
