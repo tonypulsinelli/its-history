@@ -32,5 +32,49 @@ en = {"jobs": [{"name": "b", "enabled": True, "source": "/x", "retargeter": "r",
                 "target_mesh": "", "dest": C.RETARGET_ROOT + "/B"}]}
 check(any("target_mesh is empty" in s for s in C.validate_manifest(en)), "enabled job needs a target mesh")
 check(C.validate_manifest({"jobs": []}) == ["manifest has no jobs"], "empty manifest")
+import ith_anim_migrate as M  # noqa: E402
+import tempfile  # noqa: E402
+
+check(M.dest_path_for("/Game/Characters/UEFN_Mannequin/Animations/AS_Walk")
+      == "/Game/ItsHistory/Animation/GASP/Characters/UEFN_Mannequin/Animations/AS_Walk", "dest path keeps GASP layout")
+try:
+    M.dest_path_for("/Engine/BasicShapes/Cube")
+    check(False, "engine packages are never moved")
+except ValueError:
+    pass
+graph = {"/Game/A/Clip1": ["/Game/A/Skel", "/Script/Engine", "/PoseSearch/X"], "/Game/A/Skel": ["/Game/A/Mesh"],
+         "/Game/A/Mesh": ["/Game/A/Skel", "/Engine/M"], "/Game/DB": ["/Game/A/Clip1", "/Game/ItsHistory/Animation/GASP/Old"]}
+pk, trunc = M.closure(["/Game/DB", "/Engine/Foo"], lambda p: graph.get(p, []))
+check(pk == ["/Game/A/Clip1", "/Game/A/Mesh", "/Game/A/Skel", "/Game/DB"] and not trunc, "closure: /Game only, cycles ok, moved skipped: %s" % pk)
+pk, trunc = M.closure(["/Game/DB"], lambda p: graph.get(p, []), limit=2)
+check(trunc, "closure stops at the limit")
+with tempfile.TemporaryDirectory() as t:
+    src, dst = os.path.join(t, "s"), os.path.join(t, "d")
+    os.makedirs(os.path.join(src, "Characters"))
+    for n in ("A.uasset", "A.uexp", "notes.txt"):
+        open(os.path.join(src, "Characters", n), "w").write("x")
+    n, prob = M.copy_tree(src, dst, False)
+    check(n == 2 and prob == "" and sorted(os.listdir(os.path.join(dst, "Characters"))) == ["A.uasset", "A.uexp"], "copies only asset files")
+    n, prob = M.copy_tree(src, dst, False)
+    check(n == 0 and "ITH_ANM_OVERWRITE" in prob, "refuses to overwrite")
+    n, prob = M.copy_tree(src, dst, True)
+    check(n == 2, "overwrite when asked")
+    n, prob = M.copy_tree(os.path.join(t, "missing"), dst, True)
+    check(n == 0 and "does not exist" in prob, "missing source")
+    up = os.path.join(t, "G.uproject")
+    open(up, "w").write('{"Plugins":[{"Name":"PoseSearch","Enabled":true},{"Name":"Off","Enabled":false},{"Name":"Chooser","Enabled":true}]}')
+    check(M.enabled_plugins(up) == ["Chooser", "PoseSearch"], "reads enabled plugins")
+    check(M.find_uproject(t) == up, "finds the .uproject")
+    check(M.enabled_plugins(os.path.join(t, "nope.uproject")) == [], "unreadable uproject")
+    check(M.missing_plugins(["Extra"], ["PoseSearch", "Chooser"], ["PoseSearch", "Chooser", "IKRig"]) == ["Extra", "IKRig"],
+          "lists plugins ItsHistory lacks")
+    os.environ["ITH_GASP_PROJECT"] = ""
+    os.environ["ITH_RUNNER_OUT"] = t
+    os.makedirs(os.path.join(t, "Animation"))
+    open(os.path.join(t, "Animation", "gasp_project.txt"), "w", encoding="utf-8-sig").write('"C:\\GASP"\r\n')
+    check(M.gasp_project_dir() == "C:\\GASP", "reads the GASP path from logs: %r" % M.gasp_project_dir())
+    os.environ["ITH_GASP_PROJECT"] = "D:\\G"
+    check(M.gasp_project_dir() == "D:\\G", "env var wins")
+
 print("ok" if fails == 0 else "%d failed" % fails)
 sys.exit(1 if fails else 0)
