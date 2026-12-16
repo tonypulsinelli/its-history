@@ -16,8 +16,9 @@ MetaHumanPackageFactory (UE 5.8 Python API: "import MetaHuman asset group
 packages"). Only if nothing new appears under the destination does it try
 AssetTools.import_assets_automated (factory_name). Only the destination folder
 is saved; nothing is deleted or replaced.
-Packages already imported (a wardrobe item named after them under the
-destination) are skipped. Writes fab_import.json (per file: what was imported,
+Packages already imported are skipped: in our ledger
+(Game/Saved/ITH/Characters/fab_imported.json), or the asset Epic's package is
+known to create is under the destination (KNOWN_ASSETS). Writes fab_import.json (per file: what was imported,
 seconds, problems; then every wardrobe item found under /Game). Only ITH_FAB_BATCH (default 3) new packages per run, and none is started while
 Windows reports RAM in use at ITH_FAB_RAM_STOP percent (default 62) or more;
 garbage is collected after each. Re-run until left=0. Last line:
@@ -26,6 +27,7 @@ ITH_CHR_FAB=<imported so far>/<files listed> left=<for later runs> <report path>
 from __future__ import annotations
 
 import ctypes
+import json
 import os
 import sys
 import time
@@ -60,17 +62,68 @@ def package_key(path: str) -> str:
     return name[3:] if name.startswith("oa_") else name
 
 
-def already_imported(key: str, items) -> bool:
-    """True if a wardrobe item is named exactly after the package (WI_ prefix,
-    case and underscores ignored), so 'jeans' doesn't match WI_SlimJeans."""
+# Asset each package creates under DEST, from the first import on Tony's PC
+# (16 Dec 2026): Epic's names don't follow the package names.
+KNOWN_ASSETS = {
+    "boots": "OA_Boots", "cargopants": "OA_Cargopants", "casualsneakers": "OA_CasualSneakers",
+    "chelseaboots": "OA_Chelseaboots", "croptopvariants": "OA_TCrop3QSlv", "flats": "OA_Flats",
+    "flipflops": "OA_Flipflops", "hightop": "OA_Hightop", "hightops": "OA_Hightop", "hoodie": "OA_Hoodie",
+    "jeans": "OA_Jeans", "loafers": "OA_Loafers", "oxfords": "OA_Oxfords", "runningshoes": "OA_Runningshoes",
+    "shorts": "OA_Shorts", "slimjeansvariants": "OA_Jeans_slm", "sweater": "OA_Sweater",
+    "tuckedtshirtvariants": "OA_TshirtTk3QSlv", "tshirtvariants": "OA_Tshirt3QSlv",
+    "yogapantsvariants": "OA_Yogaakn",
+}
+
+
+def already_imported(key: str, assets, ledger=None) -> bool:
+    """True if this package was imported before: listed in our ledger, or the
+    asset it is known to create (KNOWN_ASSETS) is under DEST, or an asset is
+    named exactly after the package (OA_/WI_ prefix, case and underscores
+    ignored, so 'jeans' never matches OA_Jeans_slm). assets: object or package
+    paths under DEST."""
+    if ledger and key in ledger:
+        return True
+    names = set()
+    for a in assets:
+        n = M.leaf(a).lower()
+        names.add(n)
+        for pre in ("wi_", "oa_", "wi_oa_"):
+            if n.startswith(pre):
+                names.add(n[len(pre):])
+    known = KNOWN_ASSETS.get(key)
+    if known and known.lower() in names:
+        return True
     flat = key.replace("_", "").replace(" ", "")
-    for i in items:
-        name = M.leaf(i).lower()
-        if name.startswith("wi_"):
-            name = name[3:]
-        if name.replace("_", "") == flat:
-            return True
-    return False
+    return any(n.replace("_", "") == flat for n in names if not n.startswith(("wi_", "oa_")))
+
+
+def ledger_path():
+    return os.path.join(C.SAVED_DIR, "fab_imported.json")
+
+
+def read_ledger():
+    try:
+        with open(ledger_path(), "r", encoding="utf-8") as f:
+            return dict(json.load(f))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def write_ledger(ledger):
+    try:
+        os.makedirs(C.SAVED_DIR, exist_ok=True)
+        with open(ledger_path(), "w", encoding="utf-8", newline="\n") as f:
+            json.dump(ledger, f, indent=2, sort_keys=True)
+    except Exception as exc:  # noqa: BLE001
+        C.warn("ledger: %s" % exc)
+
+
+def env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        C.warn("%s is not a number; using %s" % (name, default))
+        return int(default)
 
 
 def memory_load():
@@ -189,13 +242,14 @@ def main():
     paths, source = package_list()
     C.log("%d packages from %s" % (len(paths), source))
     try:
-        before = wardrobe_items(DEST)
+        before = sorted(assets_under(DEST))
     except Exception as exc:  # noqa: BLE001
-        C.warn("wardrobe scan: %s" % exc)
+        C.warn("asset scan: %s" % exc)
         before = []
-    batch = max(1, int(os.environ.get("ITH_FAB_BATCH", "3")))
-    ram_stop = int(os.environ.get("ITH_FAB_RAM_STOP", "62"))  # don't start a package above this
-    done_keys = {package_key(p) for p in paths if already_imported(package_key(p), before)}
+    ledger = read_ledger()
+    batch = max(1, env_int("ITH_FAB_BATCH", "3"))
+    ram_stop = env_int("ITH_FAB_RAM_STOP", "62")  # don't start a package at or above this
+    done_keys = {package_key(p) for p in paths if already_imported(package_key(p), before, ledger)}
     todo, skipped, later = batch_plan(paths, done_keys, batch)
     C.log("batch %d: %d to import, %d already imported, %d left for later runs" %
           (batch, len(todo), len(skipped), len(later)))
@@ -220,6 +274,8 @@ def main():
                 r.update({"imported": got, "how": how})
                 if got:
                     done += 1
+                    ledger[r["key"]] = got
+                    write_ledger(ledger)
                 else:
                     C.warn("%s: nothing imported" % p)
             except Exception as exc:  # noqa: BLE001

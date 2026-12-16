@@ -363,12 +363,12 @@ class FaceBank(unittest.TestCase):
 
 
 # Real wardrobe item names imported from Epic's Fab packages on Tony's PC (run5, 16 Dec 2026).
-REAL_FAB = ["WI_OA_" + n for n in (
+REAL_FAB_NAMES = ["WI_OA_" + n for n in (
     "Boots Cargopants CasualSneakers Chelseaboots Crewneckt CrewnecktTk Flats Flipflops Hightop Hoodie Jeans "
     "Jeans_slm Jeansakn Jeansmcf Loafers Oxfords Runningshoes Shorts Sweater TCrop3QSlv TCropLngCufSlv TCropLngSlv "
     "TCropPushCufSlv Tshirt3QSlv TshirtLngCufSlv TshirtLngSlv TshirtPushCufSlv TshirtTk3QSlv TshirtTkLngCufSlv "
     "TshirtTkLngSlv TshirtTkPushCufSlv Yogaakn").split()]
-REAL_FAB = ["/Game/Fab/MetaHumans/%s.%s" % (n, n) for n in REAL_FAB] + [DEFAULT]
+REAL_FAB = ["/Game/Fab/MetaHumans/%s.%s" % (n, n) for n in REAL_FAB_NAMES] + [DEFAULT]
 
 
 class RealFabItems(unittest.TestCase):
@@ -409,6 +409,17 @@ class FabImport(unittest.TestCase):
         items = ["/Game/Fab/MetaHumans/SlimJeans/WI_SlimJeans.WI_SlimJeans"]
         self.assertFalse(F.already_imported("jeans", items))
         self.assertTrue(F.already_imported("slimjeans", items))
+        self.assertTrue(F.already_imported("jeans", [], {"jeans": ["/Game/Fab/MetaHumans/OA_Jeans"]}))
+
+    def test_skip_with_real_imports(self):
+        # What the first PC import created (assets and wardrobe items, 16 Dec 2026).
+        real = ["/Game/Fab/MetaHumans/" + n[3:] for n in REAL_FAB_NAMES] + \
+               ["/Game/Fab/MetaHumans/" + n for n in REAL_FAB_NAMES]
+        for key in F.KNOWN_ASSETS:
+            self.assertTrue(F.already_imported(key, real), key)
+        only_slim = ["/Game/Fab/MetaHumans/OA_Jeans_slm", "/Game/Fab/MetaHumans/WI_OA_Jeans_slm"]
+        self.assertFalse(F.already_imported("jeans", only_slim))
+        self.assertFalse(F.already_imported("techwearoutfit", real))
 
 
 class Common(unittest.TestCase):

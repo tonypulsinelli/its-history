@@ -276,20 +276,28 @@ def apply_face(sub, character, face, scratch, applied):
     except Exception as exc:  # noqa: BLE001
         C.warn("face landmarks: %s" % exc)
     root = face["presets"][0]["path"].rsplit("/", 1)[0] if face["presets"] else ""
-    tries = [("plan", face["presets"])]
-    if face.get("ranked") and root:
+
+    def ranked_alternative():
         # The planned presets may have no usable data (5.8.4 presets differ in
         # landmark count): fall back to the next best-ranked presets that do.
+        # Only built when the plan fails; presets are read once (cached).
         usable = set()
-        for name, _ in face["ranked"]:
+        for name, _ in face.get("ranked", []):
             d = preset_face(sub, {"name": name, "path": "%s/%s.%s" % (root, name, name)}, scratch)
             if (cur and M.blend_coefficients(cur, [(name, 1.0, d["coeffs"])])[0] is not None) or \
                     (lm_cur and d["lm"] and len(d["lm"]) == len(lm_cur)):
                 usable.add(name)
-        alt = M.pick_presets(face["ranked"], BLEND, root, usable)["presets"]
-        if alt:
-            tries.append(("ranked", alt))
-    for which, presets in tries:
+        return M.pick_presets(face.get("ranked", []), BLEND, root, usable)["presets"]
+
+    for which in ("plan", "ranked"):
+        if which == "plan":
+            presets = face["presets"]
+        elif face.get("ranked") and root:
+            presets = ranked_alternative()
+        else:
+            presets = []
+        if not presets:
+            continue
         data = [(p["name"], float(p["weight"]), preset_face(sub, p, scratch)) for p in presets]
         if cur:
             blended, used = M.blend_coefficients(cur, [(n, w, d["coeffs"]) for n, w, d in data], k)
