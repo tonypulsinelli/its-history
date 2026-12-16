@@ -53,7 +53,7 @@ class ScriptTests(unittest.TestCase):
     def test_widget_paths_match_ui_settings(self):
         settings = read(UI_SRC, "Private", "IhUISettings.cpp")
         expected = set(re.findall(r'WidgetClassPath\(TEXT\("(\w+)"\), TEXT\("(\w+)"\)\)', settings))
-        self.assertEqual(len(expected), 14)
+        self.assertEqual(len(expected), 15)
         planned = {(folder, name) for folder, name, _ in self.mod.WIDGETS}
         self.assertEqual(planned, expected)
         for folder, name, _ in self.mod.WIDGETS:
@@ -62,7 +62,8 @@ class ScriptTests(unittest.TestCase):
     def test_parent_classes_exist_and_are_not_abstract(self):
         headers = (read(UI_SRC, "Public", "IhScreens.h") + read(UI_SRC, "Public", "IhPrimaryLayout.h")
                    + read(UI_SRC, "Public", "IhBuildBuyScreen.h")
-                   + read(UI_SRC, "Public", "IhGameplayCardScreen.h"))
+                   + read(UI_SRC, "Public", "IhGameplayCardScreen.h")
+                   + read(UI_SRC, "Public", "IhDayScreen.h"))
         for _, _, parent in self.mod.WIDGETS:
             self.assertTrue(parent.startswith("/Script/ItsHistoryUI."), parent)
             cls = "U" + parent.split(".")[-1]
@@ -92,8 +93,20 @@ class ScriptTests(unittest.TestCase):
         self.assertIn('{TEXT("card"), EIhScreen::GameplayCard}', subsystem)
         self.assertRegex(subsystem, r"case EIhScreen::GameplayCard: Layer = EIhUILayer::Modal;")
         console = read(UI_SRC, "Private", "IhUIConsole.cpp")
-        self.assertIn("static_cast<uint8>(EIhScreen::GameplayCard)", console)
         self.assertNotIn("<= static_cast<uint8>(EIhScreen::BuildBuy)", console)
+
+    def test_day_screen_is_wired(self):
+        # WBP_Day (UI-09): settings path, native fallback, console name, GameMenu layer, Y key.
+        self.assertIn(("Screens", "WBP_Day", "/Script/ItsHistoryUI.IhDayScreen"), self.mod.WIDGETS)
+        subsystem = read(UI_SRC, "Private", "IhUISubsystem.cpp")
+        self.assertIn("case EIhScreen::Day: return UIhDayScreen::StaticClass();", subsystem)
+        self.assertIn("case EIhScreen::Day: Soft = &S->DayScreenClass; break;", subsystem)
+        self.assertIn('{TEXT("day"), EIhScreen::Day}', subsystem)
+        self.assertRegex(subsystem, r"case EIhScreen::Day: Layer = EIhUILayer::GameMenu;")
+        self.assertIn("MapKey(Day, EKeys::Y)", subsystem)
+        console = read(UI_SRC, "Private", "IhUIConsole.cpp")
+        self.assertIn("static_cast<uint8>(EIhScreen::Day)", console)
+        self.assertNotIn("<= static_cast<uint8>(EIhScreen::GameplayCard)", console)
 
     def test_theme_path_matches_settings(self):
         settings = read(UI_SRC, "Private", "IhUISettings.cpp")

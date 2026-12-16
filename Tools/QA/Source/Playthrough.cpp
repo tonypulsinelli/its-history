@@ -10,6 +10,7 @@ using namespace ih;
 namespace qa {
 namespace {
 
+
 const char* runEndName(const World& w) {
   switch (w.runEnd) {
     case RunEnd::Extinction: return "extinction";
@@ -40,10 +41,35 @@ RunRow playRun(const SimConfig& cfg, const std::string& policyName, uint64_t see
   row.seed = seed;
   auto policy = makeQaPolicy(policyName);
   const auto t0 = std::chrono::steady_clock::now();
+  // Builds a sim the way the game does: narrative first, then the likeness hook.
+  auto prepare = [&](Simulation& s, std::shared_ptr<void>& keep, const char* who) {
+    if (opt.narrative) {
+      std::string err;
+      if (!s.loadNarrative(*opt.narrative, err)) v.add("narrative.load_failed", std::string(who) + ": " + err);
+    }
+    if (opt.attachLikeness) keep = opt.attachLikeness(s.world());
+  };
   Simulation sim(cfg, seed);
+  std::shared_ptr<void> likeness;
+  prepare(sim, likeness, "run");
+  if (policyName == "fuzz") static_cast<FuzzPolicy*>(policy.get())->sim_ = &sim;
+  World& w = sim.world();
+  std::vector<Day> eventDays; // the current life's life-event days
+  PersonId eventSubject = kNone;
+  int eventsThisLife = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.subject == kNone || r.subject != eventSubject) return;
+    eventDays.push_back(r.day);
+    ++eventsThisLife;
+    row.eventCounts[r.eventId]++;
+  };
   sim.generateTown();
   sim.startRun(policy.get());
-  World& w = sim.world();
+  // Save check state: a loaded copy stepping in lockstep through a time-skip.
+  std::unique_ptr<Simulation> copy;
+  std::unique_ptr<PlayerAgent> copyAgent;
+  std::shared_ptr<void> copyLikeness;
+  int copyWeeks = 0;
   const double minutesPerDay = realSecondsPerSimDay(cfg, "Standard") / 60.0;
 
   int lifeNo = 0;
@@ -83,6 +109,10 @@ RunRow playRun(const SimConfig& cfg, const std::string& policyName, uint64_t see
         cur.firstBondAge = p.ageYears(f.day);
       if (isBeat(f, me, sid)) beatDays.push_back(f.day);
     }
+    for (Day d : eventDays)
+      if (d <= end) beatDays.push_back(d);
+    std::sort(beatDays.begin(), beatDays.end());
+    cur.lifeEvents = eventsThisLife;
     if (!p.children.empty()) cur.firstChildAge = p.ageYears(w.person(p.children.front()).birthDay);
     cur.beats = int(beatDays.size());
     cur.beatsPerYear = cur.ageAtDeath > 0 ? cur.beats / cur.ageAtDeath : 0;
@@ -118,6 +148,9 @@ RunRow playRun(const SimConfig& cfg, const std::string& policyName, uint64_t see
     factFrom = w.facts.size();
     while (factFrom > 0 && w.facts[factFrom - 1].day >= w.person(me).birthDay) --factFrom;
     cur = LifeRow{};
+    eventDays.clear();
+    eventsThisLife = 0;
+    eventSubject = me;
     achBefore = int(s.achievements.size());
   };
 
@@ -127,6 +160,15 @@ RunRow playRun(const SimConfig& cfg, const std::string& policyName, uint64_t see
       break; // a capped run (end = cap_alive / cap_in_afterlife), not a soft-lock
     }
     sim.step();
+    if (copy) {
+      copy->step();
+      ++copyWeeks;
+      if (copy->stateHash() != sim.stateHash()) {
+        v.add("save.continuation_diverged", "seed " + std::to_string(seed) + ": loaded copy differs " +
+                                                std::to_string(copyWeeks) + " week(s) after a save at " + w.yearLabel());
+        copy.reset();
+      } else if (sim.state() != RunState::Afterlife || copyWeeks >= 90 * kWeeksPerYear) copy.reset(); // the whole skip (gaps run to 80 y)
+    }
     ++weeks;
     row.peakPop = std::max(row.peakPop, w.population());
     row.minPop = std::min(row.minPop, w.population());
@@ -144,6 +186,24 @@ RunRow playRun(const SimConfig& cfg, const std::string& policyName, uint64_t see
     if (me != kNone && (!w.person(me).alive() || s.current != me)) {
       closeLife();
       me = kNone;
+      if (opt.saveCheck && sim.state() == RunState::Afterlife && !copy) {
+        ++row.saveChecks;
+        const std::string bytes = sim.save();
+        copy.reset(new Simulation(cfg, seed));
+        prepare(*copy, copyLikeness, "loaded copy");
+        std::string err;
+        if (!copy->load(bytes, err)) {
+          v.add("save.load_failed", err);
+          copy.reset();
+        } else {
+          copyAgent = makeQaPolicy(policyName);
+          if (policyName == "fuzz") static_cast<FuzzPolicy*>(copyAgent.get())->sim_ = copy.get();
+          copy->setAgent(copyAgent.get());
+          copyWeeks = 0;
+          if (copy->stateHash() != sim.stateHash()) { v.add("save.hash_changed_on_load", w.yearLabel()); copy.reset(); }
+          else if (copy->save() != bytes) { v.add("save.not_byte_stable", w.yearLabel()); copy.reset(); }
+        }
+      }
       if (lifeNo >= opt.lives) { cappedByLives = true; break; }
     }
     if (me == kNone && sim.state() == RunState::Alive && s.current != kNone) openLife();

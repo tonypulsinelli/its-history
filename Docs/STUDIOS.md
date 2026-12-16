@@ -26,7 +26,7 @@ board are linked from the [README](../README.md) once it lands; until then:
 | **QA and playtest** | `Tools/QA/` (headless playtest harness: standalone CMake that compiles `Sim/` and `Runner/Policies.cpp` read-only, report script), `Game/Source/ItsHistoryQA/` (editor-only Unreal automation tests, built with Slice), runner entries `Game/Scripts/ith_qa_*.py`, `Game/Content/ItsHistory/QA/` | everything |
 | **Lighting and Weather** — sky, sun, Lumen look, light by season, rain, snow, fog, the Falls water | `Game/Content/ItsHistory/Lighting/`, `Game/Source/ItsHistoryLighting/` (built with Slice), `SourceArt/Lighting/`, `Libs/Lighting/` (deterministic weather per played day), `Data/Lighting/` (`lighting.json`) | `Data/World/`, `Sim/Public/`, `Data/Gameplay/` |
 | **Interiors and Set Dressing** — house interiors, dense lived-in props, clutter that tells each life's story and ages with Wear | `Game/Content/ItsHistory/Interiors/`, `Game/Source/ItsHistoryInteriors/` (built with Slice), `SourceArt/Interiors/`, `Libs/Interiors/` (dresser library, sim-core rules), `Data/Interiors/` (prop sets per room and per life), runner entries `Game/Scripts/ith_int_*.py` | World art's kit, `Data/Build/`, `Sim/Public/` |
-| **Cinematics** — rebirth and time-skip sequence, birth, death and milestone scenes, Sequencer cameras | `Game/Content/ItsHistory/Cinematics/`, `Game/Source/ItsHistoryCinematics/` (built with Slice), `SourceArt/Cinematics/`, `Data/Cinematics/` | `Sim/Public/` (event feed), `Data/Narrative/`, `Data/Lighting/` |
+| **Cinematics** — rebirth and time-skip sequence, birth, death and milestone scenes, Sequencer cameras | `Game/Content/ItsHistory/Cinematics/`, `Game/Source/ItsHistoryCinematics/` (built with Slice), `SourceArt/Cinematics/`, `Libs/Cinematics/` (time-skip planner, sim-core rules), `Data/Cinematics/` | `Sim/Public/` (event feed), `Data/Narrative/`, `Data/Lighting/` |
 | **VFX** — Niagara: weather particles, leaves, dust, smoke, the Echo amber glow, the time-skip transition | `Game/Content/ItsHistory/VFX/`, `Game/Source/ItsHistoryVFX/` (built with Slice), `SourceArt/VFX/`, `Libs/VFX/`, `Data/VFX/`, runner entries `Game/Scripts/ith_vfx_*.py` | `Sim/Public/`, `Data/World/`, `Data/Lighting/` (weather state; VFX never decides weather), Cinematics' time-skip progress, UI's Echo colour |
 | **Pipeline and Performance** — packaged builds, asset and licence validation, shot diffs, runner tooling | `Tools/Pipeline/` (asset and licence validator, packaging, shot diffs; its tests run in `local-ci.sh`), runner entries `Game/Scripts/ith_pipeline_*.py` (Slice OKs each), `Docs/Studios/pipeline.md`; shares QA-12 perf budgets with QA | everything |
 | **Ops** — production | `.github/`, `.gitattributes`, `Docs/STUDIOS.md`, `Docs/ROADMAP.md` | everything |
@@ -158,6 +158,8 @@ section filled in.
 - "Done" needs proof attached (`LOCAL CI PASSED` line, seed + State hash, screenshots,
   PC build log) and a **Checker** — a fresh reviewer who is not the builder.
 - Squash-merge. Tony is the reviewer of record (CODEOWNERS).
+- **Only Ops merges into `main`** (Tony, 16 Dec). Authors never merge their own
+  PRs, even when they have the rights: send Ops the final head instead.
 
 ## Binary assets
 

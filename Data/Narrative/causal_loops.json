@@ -289,14 +289,14 @@
       "achievement": "your_own_heir",
       "priority": 5,
       "conditions": [
-        "The player's character owns a house and writes a will leaving it to 'the first child born in this house after my death'.",
-        "They die by any cause except suicide, and no earlier loop fires.",
-        "The house stays held by kin (a household with a descendant, spouse or sibling of the deceased) and occupied, never sold outside the family, never emptied, never an empty lot.",
-        "The first child born to a household living in that house is born at least the two-year minimum after the death and within the eighty-year cap.",
-        "When all hold, the soul is forced into that child, who inherits the house under the will."
+        "The player's character owns a house and writes a will leaving it to 'the first child born in this house after my death'. The will must still be legible at Town Hall when they die.",
+        "They die while living in that house, by any cause except suicide, and no earlier loop fires.",
+        "Kin (a descendant, the widowed spouse or a sibling) hold the house. If the testator lived alone, or the last resident leaves, the nearest kin household moves in to keep it.",
+        "The first child born to the household living in that house is born at least the two-year minimum after the death and within the eighty-year cap.",
+        "When all hold, the soul is forced into that child, and a deed passes the house to them."
       ],
       "breaksIf": [
-        "A child is born in the house before the two-year minimum: that child inherits, the loop breaks, and the normal gap roll resumes from the day of death.",
+        "A child is born in the house before the two-year minimum: the will is spent on them, the loop breaks, and the normal gap roll resumes from the day of death. (The sim doesn't yet pass that child a deed; asked.)",
         "The house is sold outside the family, stands empty, or becomes an empty lot before the birth."
       ],
       "simRule": {
@@ -324,9 +324,9 @@
           "transferDeed": true
         }
       },
-      "simStatus": "needs_sim",
+      "simStatus": "implemented",
       "simMismatch": null,
-      "simNeeds": "Wills and inheritance targeting, a house-of-birth on each birth, and a 'born_in_house' relation in the causal rule system. The sim lists these as known gaps. The will's clause id is first_child_born_in_house (legacy_templates.json templates.Will).",
+      "simNeeds": null,
       "hints": [
         {
           "kind": "legend",
@@ -357,7 +357,7 @@
         "titleCard": "{gap} years later. Home.",
         "firstMoments": [
           "You know the crack in this ceiling. You meant to fix it. You're going to inherit it.",
-          "Downstairs, someone is reading a will aloud. The handwriting is yours. You'll have to learn it all over again."
+          "Downstairs, a clerk is explaining a deed to your parents. It carries out a will. The handwriting on it is yours. You'll have to learn it all over again."
         ],
         "knowledgeGating": {
           "neverSay": [
@@ -365,9 +365,17 @@
             "Where the deed box is, until someone shows you or you read the deed in the archive.",
             "What used to be in the rooms they've since renovated."
           ],
-          "canSayOnceInked": "The will is read aloud at your birth, so its terms are ink from day one. Claiming the house as an adult needs the will or the deed read again, in this life.",
+          "canSayOnceInked": "The deed is drawn up at your birth and the family hears whose will it carries out, so the house being yours is ink from day one. Quoting the will itself needs it read again, in this life, at Town Hall.",
           "slips": "Going straight to the loose floorboard is a slip. Walking to the house as a child is not: that looks like instinct."
         }
+      },
+      "simAlignmentNote": "Built in PR #74 (relation born_in_house, rule your_own_heir, Config.h). The sim reads the will at death, keeps RebirthPlan::heirHouse, moves the nearest kin household in if the house empties (keepHeirHouseInFamily, reincarnation.heirKinDepth generations, then siblings, a household that can still have a child first), and at the soul's birth writes a Building fact and a Deed passing the house to the child. Differences from this entry's simRule: the sim has no requires/brokenBy/onFire fields; those behaviors are hard-wired. Kin means a descendant, the widowed spouse or a sibling.",
+      "notebook": {
+        "notebookPencil": "A house that waits for its owner. Whose house? Whose owner?",
+        "notebookInk": "{house}: to the first child born in it after you're gone. Filed at Town Hall. Keep it in the family.",
+        "clearWhen": "The character's will at Town Hall is legible and carries first_child_born_in_house for the home they live in, kin live with them or nearby, and the character is an Elder.",
+        "clear": "Keep {house} standing and in the family. The first baby born there after you is the one it's been waiting for.",
+        "faded": "A baby was born in {house} too soon, or the house left the family. The will is spent. It isn't going to be you."
       }
     },
     {
@@ -594,6 +602,13 @@
           "canSayOnceInked": "If the feud was public it's in the town's memory. Hearing about it from a neighbor lets you bring it up at dinner, which you will.",
           "slips": "Refusing to eat their cooking is instinct. Naming the thing they did is a slip."
         }
+      },
+      "notebook": {
+        "notebookPencil": "A grudge is a tether. Stronger than love, the book says, because love lets go.",
+        "notebookInk": "{other_first} hates you, and is still alive. Grandma had a saying about that.",
+        "clearWhen": "The character has a living sworn enemy (affinity at or below social.enemyThreshold), that enemy's household could still have a child within twenty years, and the character is an Elder or has been ill this year.",
+        "clear": "If you go before {other_first} does, you won't go far. Their house has a spare room.",
+        "faded": "{other_first} is gone, and the grudge has nowhere left to live."
       }
     },
     {
