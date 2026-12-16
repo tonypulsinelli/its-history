@@ -1,0 +1,152 @@
+// Console commands for looking at the UI without playing to the moment a
+// screen appears (and for screenshots of each screen):
+//
+//   ih.ui.open <screen>          open a screen, staged with live or preview data
+//   ih.ui.close <screen|all>     close it (all: every screen but the HUD)
+//   ih.ui.shot <screen> [name]   open it, wait a moment, take a screenshot
+//   ih.ui.list                   which class each screen uses (WBP or native)
+//
+// Screens: hud, wheel, notebook, people, death, timeskip, rebirth,
+// achievements, settings, title, newrun.
+// Shots go where Slice's -ihshots tour puts its own: -ihshotsdir=<dir>, or
+// Saved/IHShots. Each logs "IH_UI_SHOT <name> <path>".
+
+#include "Containers/Ticker.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "HAL/IConsoleManager.h"
+#include "IhActivatableScreen.h"
+#include "IhUISubsystem.h"
+#include "ItsHistoryUIModule.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Misc/Paths.h"
+#include "UObject/UObjectGlobals.h"
+#include "UnrealClient.h"
+
+namespace IhUIConsoleImpl
+{
+	static const TCHAR* ScreenNames = TEXT("hud, wheel, notebook, people, death, timeskip, rebirth, achievements, settings, title, newrun");
+
+	static UIhUISubsystem* GetUI(UWorld* World)
+	{
+		UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+		return GI ? GI->GetSubsystem<UIhUISubsystem>() : nullptr;
+	}
+
+	static bool ParseArg(const TArray<FString>& Args, EIhScreen& Out)
+	{
+		if (Args.Num() < 1 || !UIhUISubsystem::ParseScreen(Args[0], Out))
+		{
+			UE_LOG(LogItsHistoryUI, Warning, TEXT("Name a screen: %s"), ScreenNames);
+			return false;
+		}
+		return true;
+	}
+
+	static FString ShotDir()
+	{
+		FString Dir;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("-ihshotsdir="), Dir))
+		{
+			Dir = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("IHShots"));
+		}
+		Dir = FPaths::ConvertRelativePathToFull(Dir);
+		IFileManager::Get().MakeDirectory(*Dir, true);
+		return Dir;
+	}
+
+	static void Open(const TArray<FString>& Args, UWorld* World)
+	{
+		EIhScreen Screen;
+		UIhUISubsystem* UI = GetUI(World);
+		if (!UI || !ParseArg(Args, Screen))
+		{
+			return;
+		}
+		UIhActivatableScreen* Opened = UI->StageScreen(Screen);
+		UE_LOG(LogItsHistoryUI, Display, TEXT("ih.ui.open %s -> %s"), *Args[0], Opened ? *Opened->GetClass()->GetPathName() : TEXT("(not opened: no layout or no sim yet)"));
+	}
+
+	static void Close(const TArray<FString>& Args, UWorld* World)
+	{
+		UIhUISubsystem* UI = GetUI(World);
+		if (!UI)
+		{
+			return;
+		}
+		if (Args.Num() > 0 && Args[0].Equals(TEXT("all"), ESearchCase::IgnoreCase))
+		{
+			for (uint8 i = static_cast<uint8>(EIhScreen::Wheel); i <= static_cast<uint8>(EIhScreen::NewRun); ++i)
+			{
+				UI->CloseScreen(static_cast<EIhScreen>(i));
+			}
+			return;
+		}
+		EIhScreen Screen;
+		if (ParseArg(Args, Screen))
+		{
+			UI->CloseScreen(Screen);
+		}
+	}
+
+	static void Shot(const TArray<FString>& Args, UWorld* World)
+	{
+		EIhScreen Screen;
+		UIhUISubsystem* UI = GetUI(World);
+		if (!UI || !ParseArg(Args, Screen))
+		{
+			return;
+		}
+		const FString Name = Args.Num() > 1 ? Args[1] : FString::Printf(TEXT("ui_%s"), *Args[0].ToLower());
+		if (Screen != EIhScreen::Hud)
+		{
+			UI->StageScreen(Screen);
+		}
+		// Let the screen build, lay out and paint (and fonts load) first.
+		const FString Path = FPaths::Combine(ShotDir(), Name + TEXT(".png"));
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Path, Name](float) -> bool
+		{
+			FScreenshotRequest::RequestScreenshot(Path, true, false);
+			UE_LOG(LogItsHistoryUI, Display, TEXT("IH_UI_SHOT %s %s"), *Name, *Path);
+			return false; // once
+		}), 0.75f);
+	}
+
+	static void List(const TArray<FString>& Args, UWorld* World)
+	{
+		UIhUISubsystem* UI = GetUI(World);
+		UE_LOG(LogItsHistoryUI, Display, TEXT("CommonUI input routing: %s"),
+			UIhUISubsystem::IsCommonUIInputRouted(World) ? TEXT("yes (CommonGameViewportClient)") : TEXT("no (fallback input)"));
+		for (uint8 i = 0; i <= static_cast<uint8>(EIhScreen::NewRun); ++i)
+		{
+			const EIhScreen Screen = static_cast<EIhScreen>(i);
+			const TSubclassOf<UIhActivatableScreen> Class = UI ? UI->ScreenClass(Screen) : UIhUISubsystem::NativeScreenClass(Screen);
+			const UIhActivatableScreen* Open = UI ? UI->GetOpenScreen(Screen) : nullptr;
+			UE_LOG(LogItsHistoryUI, Display, TEXT("  %-13s %s%s%s"), *StaticEnum<EIhScreen>()->GetNameStringByValue(i),
+				Class ? *Class->GetPathName() : TEXT("(none)"), Open ? TEXT("  [open]") : TEXT(""),
+				Open && Open->HasCodeLayout() ? TEXT(" [code layout]") : TEXT(""));
+		}
+	}
+}
+
+static FAutoConsoleCommandWithWorldAndArgs GIhUIOpen(
+	TEXT("ih.ui.open"),
+	TEXT("Open a UI screen with live or preview data. ih.ui.open <hud|wheel|notebook|people|death|timeskip|rebirth|achievements|settings|title|newrun>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&IhUIConsoleImpl::Open));
+
+static FAutoConsoleCommandWithWorldAndArgs GIhUIClose(
+	TEXT("ih.ui.close"),
+	TEXT("Close a UI screen. ih.ui.close <screen|all>"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&IhUIConsoleImpl::Close));
+
+static FAutoConsoleCommandWithWorldAndArgs GIhUIShot(
+	TEXT("ih.ui.shot"),
+	TEXT("Open a UI screen and screenshot it to -ihshotsdir (or Saved/IHShots). ih.ui.shot <screen> [name]"),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&IhUIConsoleImpl::Shot));
+
+static FAutoConsoleCommandWithWorldAndArgs GIhUIList(
+	TEXT("ih.ui.list"),
+	TEXT("List each UI screen's class (Widget Blueprint or native code layout) and whether it is open."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&IhUIConsoleImpl::List));

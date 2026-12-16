@@ -1,0 +1,3 @@
+# Font binaries are fetched, not committed: see fonts.json and SourceArt/UI/Tools/fetch_fonts.py.
+*.ttf
+*.otf
