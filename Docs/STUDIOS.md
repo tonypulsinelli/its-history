@@ -41,6 +41,11 @@ Randomness that must match the sim (who a person is, who their parents are)
 comes from the sim: take a seed or ids from `Sim/Public`, never invent your own.
 `.github/CODEOWNERS` mirrors this table.
 
+**Runner entry scripts.** The PC runner only runs `Game/Scripts/<name>.py`.
+A studio may add a thin entry there named `ith_<studio>_<job>.py` that only
+calls its own editor scripts in `SourceArt/<Studio>/Editor/`. Slice reviews
+each new entry in the PR; everything else in `Game/` stays Slice's.
+
 **Maps (`.umap`) belong to Slice.** Content studios place their work in a map
 through a sub-level they own (`Game/Content/ItsHistory/<Studio>/Levels/`) or
 by asking Slice on the board. Two studios never edit the same `.umap`.
