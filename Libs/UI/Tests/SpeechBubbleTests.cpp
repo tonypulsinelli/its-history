@@ -66,6 +66,14 @@ TEST_CASE(ui_speech_text_is_trimmed_safe_and_whole_words) {
   CHECK(bubbleText("They made\nlove all night.", 110) == safeText("They made love all night."));
   CHECK(bubbleText("They made  love.", 110) == safeText("They made love."));
   CHECK(bubbleText("They made  love.", 110) != "They made love.");
+  CHECK(bubbleText("They made\xC2\xA0love.", 110) == safeText("They made love."));   // no-break space
+  CHECK(bubbleText("They made\vlove.", 110) == safeText("They made love."));
+  CHECK(bubbleText("They made\xE2\x80\x89love.", 110) == safeText("They made love.")); // thin space
+  CHECK(bubbleText("They made l\xE2\x80\x8Bove.", 110) == safeText("They made love.")); // zero-width space
+  CHECK(bubbleText("They made l\xC2\xADove.", 110) == safeText("They made love."));     // soft hyphen
+  // A cut that makes a blocked phrase out of a longer word is caught too.
+  CHECK(safeText("made love...") != "made love...");
+  CHECK(bubbleText("made lovelyyyyyy", 12) == safeText("made love..."));
   for (const SpeechBubbleVM& b : pickSpeechBubbles({say(1, longLine.c_str(), 10)}, SpeechBubbleRules{}))
     CHECK(b.text == safeText(b.text));
 }

@@ -8,6 +8,41 @@
 namespace ih {
 namespace ui {
 
+namespace {
+
+unsigned char at(const std::string& s, size_t i) {
+  return i < s.size() ? static_cast<unsigned char>(s[i]) : 0;
+}
+
+// Bytes of the whitespace character starting at i (ASCII and the Unicode
+// spaces a text renderer draws as a gap), or 0.
+size_t whitespaceLength(const std::string& s, size_t i) {
+  const unsigned char c = at(s, i);
+  if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\v' || c == '\f') return 1;
+  if (c == 0xC2 && (at(s, i + 1) == 0xA0 || at(s, i + 1) == 0x85)) return 2; // no-break space, NEL
+  if (c == 0xE1 && at(s, i + 1) == 0x9A && at(s, i + 2) == 0x80) return 3;   // ogham space
+  if (c == 0xE2 && at(s, i + 1) == 0x80) {
+    const unsigned char d = at(s, i + 2);
+    if ((d >= 0x80 && d <= 0x8A) || d == 0xA8 || d == 0xA9 || d == 0xAF) return 3; // U+2000-200A, 2028, 2029, 202F
+  }
+  if (c == 0xE2 && at(s, i + 1) == 0x81 && at(s, i + 2) == 0x9F) return 3; // U+205F
+  if (c == 0xE3 && at(s, i + 1) == 0x80 && at(s, i + 2) == 0x80) return 3; // U+3000
+  return 0;
+}
+
+// Bytes of an invisible character at i (zero-width space/joiners, word
+// joiner, BOM, soft hyphen), or 0. These could split a word without a gap.
+size_t invisibleLength(const std::string& s, size_t i) {
+  const unsigned char c = at(s, i);
+  if (c == 0xC2 && at(s, i + 1) == 0xAD) return 2; // soft hyphen
+  if (c == 0xE2 && at(s, i + 1) == 0x80 && at(s, i + 2) >= 0x8B && at(s, i + 2) <= 0x8D) return 3; // U+200B-200D
+  if (c == 0xE2 && at(s, i + 1) == 0x81 && at(s, i + 2) == 0xA0) return 3; // U+2060
+  if (c == 0xEF && at(s, i + 1) == 0xBB && at(s, i + 2) == 0xBF) return 3; // U+FEFF
+  return 0;
+}
+
+} // namespace
+
 std::string bubbleText(const std::string& line, size_t maxChars) {
   // Collapse whitespace first so "made\nlove" cannot slip past safeText,
   // then check the whole line, then check again after trimming (a cut can
@@ -15,15 +50,22 @@ std::string bubbleText(const std::string& line, size_t maxChars) {
   std::string collapsed;
   collapsed.reserve(line.size());
   bool space = false;
-  for (char c : line) {
-    const bool ws = c == ' ' || c == '\t' || c == '\n' || c == '\r';
-    if (ws) {
+  for (size_t i = 0; i < line.size();) {
+    size_t n = invisibleLength(line, i);
+    if (n > 0) { // zero-width joiners and soft hyphens: dropped
+      i += n;
+      continue;
+    }
+    n = whitespaceLength(line, i);
+    if (n > 0) {
       space = !collapsed.empty();
+      i += n;
       continue;
     }
     if (space) collapsed += ' ';
     space = false;
-    collapsed += c;
+    collapsed += line[i];
+    ++i;
   }
   std::string out = safeText(collapsed);
   if (maxChars < 8) maxChars = 8;
