@@ -22,6 +22,11 @@ Studio README, licences and pipeline: [`SourceArt/Animation/`](../../SourceArt/A
   `Content/ItsHistory/Core/Data/` when packaged or the repo's `Data/` in the editor.
   `FindClip(row, stage)` finds an imported clip by name under `/Game/ItsHistory/Animation/...`
   (`AM_IH_<row>__<stage>`, `AM_IH_<row>`, `AS_IH_<row>__<stage>`, `AS_IH_<row>`). It returns null until clips exist.
+  `FindClip(row, stage, EIHAnimRole::Partner)` is side b of a paired/group row: it tries
+  `AS_IH_<row>__b__<stage>` and `AS_IH_<row>__b` (and the `AM_` forms). It never borrows side a's clip
+  for a paired row; it logs once and returns null instead. Before the catalog has loaded it can't tell
+  a solo row from a paired one, so a Partner lookup returns null (not cached).
+  In group rows every non-initiator plays the same `__b` clip; there is no `__c`, `__d`.
 - `UIHAnimAttachSubsystem` (game world): gives every `AIHCharacter` a `UIHAnimRouterComponent`
   as it spawns. No other module has to call anything.
 - `UIHAnimRouterComponent`: at the crowd tier's rate (hero 60 Hz, near 30, mid 15, far 10, off-lot 2),
@@ -31,6 +36,13 @@ Studio README, licences and pipeline: [`SourceArt/Animation/`](../../SourceArt/A
   - With no activity, `bLocomotion`, `Gait`, `bIdle` and `PlayRate` come from the speed and the person's height.
   - `MoodTag` (Motion Matching), `BodyAdditiveRow` + weight, and `FaceRow` (the planner's face wins).
   - `HeightBand` when `SetPartner` names the other person.
+  - `Role`: call `SetPartner(other, Initiator)` on the person who starts the row and
+    `SetPartner(other, Partner)` on the other. The partner plays the initiator's row
+    (`ihanim::partnerIntent`, role b clip). Content rules are checked for both stages on both
+    sides: an adult never plays a romance or adult-only row toward a minor (slow dance still lists teens).
+    If the initiator is refused, the partner is refused too. Until the initiator has resolved an
+    activity the partner holds its idle; whenever the initiator's row, refusal or role changes it
+    re-resolves the partner straight away.
   - `Tier`, and `TimeoutSeconds` for the sim's fallback.
 
   `GetCurrentClip()` is the imported clip for that row, if there is one.
