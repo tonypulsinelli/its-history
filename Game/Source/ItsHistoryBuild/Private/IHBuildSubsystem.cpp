@@ -106,7 +106,7 @@ void UIHBuildSubsystem::Deinitialize()
 
 void UIHBuildSubsystem::LoadData()
 {
-	FString Text, At, Rel;
+	FString Text, At;
 	std::string Error;
 	if (LoadDataFile(TEXT("Build/catalog.csv"), Text, At))
 	{
@@ -644,9 +644,16 @@ void UIHBuildSubsystem::HandleTimeSkip(const FIHTimeSkipView& Skip)
 	ResetIfNewRun(); // before the loop: nothing below may clear Plans
 	const ih::Simulation* S = Sim ? Sim->GetSimulation() : nullptr;
 	LastSteppedDay = S ? int64(S->world().today) : -1;
+	PermitsReadyOn.Reset(); // permits lapse with the life that filed them
+	if constexpr (IHB_SIM_PLAN_GET != 0)
+	{
+		// The sim ages its own plans in resolveAfterlife: drop the copies and reload.
+		Plans.clear();
+		Generations.Reset();
+		return;
+	}
 	// A causal loop or the end of the run: no years passed, nothing ages.
 	if (!S || Skip.GapYears <= 0) return;
-	PermitsReadyOn.Reset(); // permits lapse with the life that filed them
 	const ih::BuildingConfig& BuildingCfg = S->world().cfg.buildings;
 	// Stand-in until BLD-05: the sim will run ageThroughGap inside
 	// resolveAfterlife with a World::rng draw and the real owner households.
@@ -671,11 +678,16 @@ void UIHBuildSubsystem::HandleTimeSkip(const FIHTimeSkipView& Skip)
 			Owner.wealth = 100.0;
 			Gap.owners.push_back(Owner);
 		}
+		// A new generation means the old building fell to an empty lot before the
+		// town rebuilt it: age the plan through that fall, so its survivors
+		// (pool outline, basement, trees) become remnants before the rebuild.
+		const int32* OldGeneration = Generations.Find(Id);
+		const bool bRebuilt = OldGeneration && *OldGeneration != View.Generation;
+		if (bRebuilt) Gap.conditionAfter = FMath::Min(Gap.conditionAfter, Gap.emptyLotBelow - 1.0);
 		ihb::ageThroughGap(Entry.second, BuildCatalog, BuildRules, Gap);
 
 		// A lot rebuilt during the gap gets the town's new house; remnants and history stay.
-		const int32* OldGeneration = Generations.Find(Id);
-		if (OldGeneration && *OldGeneration != View.Generation)
+		if (bRebuilt)
 		{
 			const ihb::Plan& Old = Entry.second;
 			ihb::Plan Fresh = ihb::startingPlan(Old.lot, BuildCatalog, BuildRules, Old.lot.kind == ihb::LotKind::House ? 2 : 3, 2,
