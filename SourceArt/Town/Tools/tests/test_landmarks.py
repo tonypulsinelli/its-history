@@ -148,6 +148,12 @@ class LandmarkTests(unittest.TestCase):
         for (x, y), z in tops.items():
             self.assertGreater(z + 0.01, self.t.height((x, y)), "ground over the bleachers at %s" % ((x, y, z),))
 
+    def test_railing_rails_sit_on_their_posts(self):
+        self.assertTrue(self.b.railing_runs)
+        for run in self.b.railing_runs:
+            for a, b in zip(run, run[1:]):
+                self.assertLessEqual(abs(self.t.height(a) - self.t.height(b)), 0.3, (a, b))
+
     def test_railing_stands_on_the_rim(self):
         for p in self.b.railing_posts:
             self.assertGreater(self.t.height(p), self.t.ground(p) - 0.31, p)

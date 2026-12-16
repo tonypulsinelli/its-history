@@ -214,16 +214,20 @@ class Landmarks:
             posts.append((x, py))
         self.railing_posts = posts
         runs, cur = [], []
-        for q in posts:  # a gap where the stair comes up through the rim
+        for q in posts:
             if sy0 - 1.0 <= q[1] <= sy1 + 1.0 or abs(q[1] - dare[1]) <= 3.0:  # the stair; the way to the dare rock
                 if cur:
                     runs.append(cur)
                 cur = []
-            else:
-                cur.append(q)
+                continue
+            if cur and abs(self.h(q) - self.h(cur[-1])) > 0.3:  # too steep for a level rail: break it
+                runs.append(cur)
+                cur = []
+            cur.append(q)
         if cur:
             runs.append(cur)
-        for run_posts in runs:
+        self.railing_runs = [r for r in runs if len(r) > 1]
+        for run_posts in self.railing_runs:
             self.railing(m, run_posts)
         px = posts[0][0]
         carving = max(posts, key=lambda q: -abs(q[1] - (crest + cave + 4.0)))
