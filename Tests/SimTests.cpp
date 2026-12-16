@@ -2463,6 +2463,123 @@ TEST_CASE(an_achievement_during_the_time_skip_keeps_the_save_loadable) {
   CHECK(f.sim.resolveAfterlife());
 }
 
+// ---- QA-20 Long Table, QA-21 Unmarked ----------------------------------------
+
+namespace {
+// The player (a woman of 25) with a partner who wants no children at all.
+PersonId reluctantPartner(Fixture& f, double affinity) {
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 25);
+  const PersonId me = f.me().id;
+  const PersonId him = f.findSingle(Sex::Male, 22, 40);
+  if (him == kNone) return kNone;
+  w.person(me).partner = him;
+  w.person(him).partner = me;
+  w.person(him).traits.familyDesire = 0.0; // desiredChildren = 0
+  w.touch(him, me).affinity = affinity;
+  w.touch(me, him).affinity = 0.9;
+  f.agent.child = true;
+  return him;
+}
+} // namespace
+
+TEST_CASE(long_table_a_fond_partner_goes_along_with_more_children) {
+  SimConfig cfg;
+  cfg.romance.conceptionChancePerWeek = 1.0;
+  {
+    Fixture f(8, cfg);
+    CHECK(reluctantPartner(f, 0.8) != kNone);
+    for (int i = 0; i < 4 && f.me().pregnancyDue == kNone; ++i) f.sim.step();
+    CHECK(f.me().pregnancyDue != kNone);
+  }
+  {
+    Fixture f(8, cfg); // not fond enough: no
+    CHECK(reluctantPartner(f, 0.1) != kNone);
+    for (int i = 0; i < 4; ++i) f.sim.step();
+    CHECK(f.me().pregnancyDue == kNone);
+  }
+  {
+    SimConfig none = cfg; // and only up to a few more than they wanted
+    none.romance.partnerYieldExtraChildren = 0;
+    Fixture f(8, none);
+    CHECK(reluctantPartner(f, 0.8) != kNone);
+    for (int i = 0; i < 4; ++i) f.sim.step();
+    CHECK(f.me().pregnancyDue == kNone);
+  }
+}
+
+namespace {
+// The player alone in their own household, nobody's kin.
+void aloneInTheWorld(Fixture& f) {
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 70);
+  const PersonId me = f.me().id;
+  const HouseholdId hh = f.me().household;
+  if (hh != kNone) {
+    for (PersonId m : w.household(hh).members)
+      if (m != me) w.person(m).household = kNone;
+    w.household(hh).members = {me};
+    w.household(hh).wealth = 0;
+  }
+}
+} // namespace
+
+TEST_CASE(unmarked_needs_no_stone_and_nobody_who_really_knew_you) {
+  {
+    SimConfig cfg;
+    cfg.legacy.unmarkedMinFamiliarity = 1.01; // nobody knew them that well
+    cfg.legacy.headstoneUnknownChance = 0.0;
+    Fixture f(14, cfg);
+    aloneInTheWorld(f);
+    const PersonId me = f.me().id;
+    CHECK(f.me().children.empty() && f.me().partner == kNone);
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().person(me).headstone == kNone);
+    CHECK(f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+  }
+  {
+    SimConfig cfg;
+    cfg.legacy.headstoneUnknownChance = 0.0;
+    cfg.legacy.headstoneBaseChance = 0.0;
+    cfg.legacy.headstonePerMourner = 0.0;
+    cfg.legacy.headstoneWealthBonus = 0.0;
+    Fixture f(14, cfg); // one old friend who knew them well: not Unmarked
+    aloneInTheWorld(f);
+    const PersonId me = f.me().id;
+    PersonId friendId = kNone;
+    for (PersonId id : f.w().living)
+      if (id != me && f.w().person(id).ageYears(f.w().today) >= 30 && friendId == kNone) friendId = id;
+    CHECK(friendId != kNone);
+    if (friendId == kNone) return;
+    f.w().touch(friendId, me).familiarity = 0.95;
+    f.w().touch(friendId, me).affinity = 0.5;
+    f.w().touch(me, friendId).familiarity = 0.95; // contacts run both ways
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().person(me).headstone == kNone);
+    CHECK(sys::peopleWhoKnew(f.w(), me) >= 1);
+    CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+  }
+  {
+    SimConfig cfg;
+    cfg.legacy.unmarkedMinFamiliarity = 1.01; // only kin can count
+    cfg.legacy.headstoneUnknownChance = 0.0;
+    cfg.legacy.headstoneBaseChance = 0.0;
+    cfg.legacy.headstonePerMourner = 0.0;
+    cfg.legacy.headstoneWealthBonus = 0.0;
+    Fixture f(14, cfg); // a living partner knew them: not Unmarked
+    aloneInTheWorld(f);
+    const PersonId me = f.me().id;
+    const PersonId wife = f.findSingle(Sex::Female, 30, 90);
+    CHECK(wife != kNone);
+    if (wife == kNone) return;
+    f.w().person(me).partner = wife;
+    f.w().person(wife).partner = me;
+    f.sim.player().die("Old age", false);
+    CHECK(f.w().person(me).headstone == kNone);
+    CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+  }
+}
+
 // ---- Event feed (SIM-04) ----------------------------------------------------
 
 TEST_CASE(the_event_feed_reports_in_order_and_never_changes_history) {

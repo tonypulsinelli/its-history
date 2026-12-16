@@ -110,6 +110,9 @@
     "crowdedConceptionMultiplier": 0.45,
     "pregnancyDays": 273,
     "baseDesiredChildren": 4.6,
+    "partnerYieldExtraChildren": 3,
+    "partnerYieldMaxChildren": 8,
+    "partnerYieldMinAffinity": 0.4,
     "traitInheritanceNoise": 0.12
   },
   "economy": {
@@ -154,6 +157,8 @@
   },
   "legacy": {
     "headstoneBaseChance": 0.25,
+    "unmarkedMinFamiliarity": 0.7,
+    "headstoneUnknownChance": 0.1,
     "headstonePerMourner": 0.15,
     "headstoneWealthBonus": 0.2,
     "hatedThreshold": -0.3,
