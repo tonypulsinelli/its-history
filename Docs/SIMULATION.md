@@ -288,6 +288,21 @@ that window had children. In testing, a dedicated saboteur policy ends the town
 in two to six lives, and earned Extinction on all 8 seeds tried; a town left alone stays between
 roughly 150 and 260 people for centuries.
 
+### Who "knew you" (QA-21) and big families (QA-20)
+
+`sys::peopleWhoKnew(w, dead)` counts living kin (children, partner, household)
+or, without kin, living people with a first-hand memory of the dead whose
+familiarity with them is at least `legacy.unmarkedMinFamiliarity` (0.7). With
+nobody like that, a headstone goes up only `legacy.headstoneUnknownChance` (0.1)
+of the time, and an adult who dies that way with no stone earns **Unmarked**.
+Measured with QA's hermit policy: 2 of 16 runs earn it; mixed, idle and family
+players: 0 of 16.
+
+A conception needs both partners to want a child. When the player wants one, an
+NPC partner who has had all the children they wanted still goes along if their
+affinity to the player is at least `romance.partnerYieldMinAffinity` (0.4), for
+up to `romance.partnerYieldExtraChildren` (3) more.
+
 ## Achievements implemented
 
 Extinction, Your Own Father, Your Own Mother, Your Own Grandchild, Dead Letter,
@@ -534,6 +549,22 @@ the player's household (negative = refund); it refuses, changing nothing, when
 the player isn't alive, has no household, the amount isn't finite, or the
 household can't afford it, or a refund would overflow. NPC building and echo
 facts are still on the Build module's side.
+
+### Lots (BLD-06)
+
+A household can own a lot without living there (`Building::owner`).
+`PlayerApi::buyLot(building, price)` buys an empty house lot that nobody lives on
+or owns: it pays `price` (build mode should pass `ihb::lotPrice`; a missing or bad
+price means `economy.defaultLotPrice`) to the town and records a deed. Lots belong
+to the buyer's household and follow the player into a new household.
+`Simulation::lotOwner(building)` is the buyer, else the household living there.
+The town never houses anyone on an owned lot or rebuilds it. `PlayerApi::moveHome`
+moves the player's household into a house it owns and nobody lives in (build mode
+checks the plan is habitable first); `Simulation::markBuilt` (build mode calls it
+when a plan on an empty or ruined lot becomes habitable) and `moveHome` make the
+lot count as standing again (condition reset to 100, same generation, so build mode keeps its
+plan). Lots return to the town when their household dies out; a will can't leave a
+lot that isn't the home yet.
 
 ## Event feed (SIM-04)
 
