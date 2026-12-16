@@ -225,19 +225,19 @@ GameplayConfig defaultGameplayConfig() {
   };
   c.dares = {
       {"creek_jump", "Jump the creek at its widest", "creek", "thrill", 0.3, 0.02},
-      {"mill_hill_cart", "Ride a cart down Mill Hill", "mill_hill", "thrill", 0.35, 0.02},
+      {"church_lane_cart", "Ride a cart down Church Lane", "mill_hill", "thrill", 0.35, 0.02},
       {"water_tower", "Climb the water tower ladder", "water_tower", "thrill", 0.3, 0.03},
       {"quarry_swim", "Swim across the quarry", "quarry", "reckless", 0.45, 0.04},
-      {"train_crossing", "Race the train to the crossing", "rail_crossing", "reckless", 0.5, 0.05},
+      {"truck_bend", "Race a logging truck to the blind bend", "rail_crossing", "reckless", 0.5, 0.05},
       {"mill_roof_storm", "Climb the mill roof in a storm", "mill", "deadly", 0.6, 0.06},
-      {"trestle_night", "Walk the railway trestle at night", "trestle", "deadly", 0.6, 0.06},
+      {"bridge_girders", "Walk the Iron Bridge girders at night", "trestle", "deadly", 0.6, 0.06},
   };
-  //  id              label             health/season  minAge  performance
+  //  id              label             health/season  minAge  performance  scoreFloor
   c.habits = {
       {"exercise", "Exercise", 2.0, 8, 0.0},
       {"eat_well", "Eat well", 1.0, 13, 0.0},
-      {"smoking", "Smoke", -3.0, 16, 0.0},
-      {"heavy_drinking", "Drink heavily", -3.0, 18, -0.03},
+      {"smoking", "Smoke", -1.0, 16, 0.0, -15.0},
+      {"heavy_drinking", "Drink heavily", -1.0, 18, -0.03, -15.0},
       {"overwork", "Overwork", -2.0, 16, 0.05},
   };
   c.milestones = {
@@ -255,6 +255,7 @@ GameplayConfig defaultGameplayConfig() {
       {"first_job", "First job", "event", 0, "Gameplay.Hired", true},
       {"promoted", "Promotion", "event", 0, "Gameplay.Promoted", false},
       {"omen_met", "An omen fulfilled", "event", 0, "Fact.Omen", true},
+      {"all_omens_met", "Every sign met", "event", 0, "Fact.Omen.All", true},
       {"deathbed", "The last day", "event", 0, "Phase.Dying", true},
   };
   c.chapters = {
