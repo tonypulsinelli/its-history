@@ -245,6 +245,25 @@ void AIHShotDirector::BuildScript()
 		else UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS talk: no pair of townsfolk within 20 m"));
 	});
 	Add(3.0f, TEXT("15"), [=, this]() { Shot(TEXT("15_npc_talk")); });
+	// 16-18: UI's time-skip card over Cinematics' preview (UI-10). Skipped when either
+	// console command is missing.
+	auto HasCine = []() { return IConsoleManager::Get().FindConsoleObject(TEXT("ih.cine.preview")) && IConsoleManager::Get().FindConsoleObject(TEXT("ih.ui.open")); };
+	Add(0.5f, TEXT("cine"), [=, this]()
+	{
+		if (!HasCine()) return;
+		UIConsole(TEXT("ih.ui.close all"));
+		UIConsole(TEXT("ih.ui.open timeskip"));
+		UIConsole(TEXT("ih.cine.preview 34"));
+	});
+	Add(6.0f, TEXT("16"), [=, this]() { if (HasCine()) Shot(TEXT("16_timeskip_6s")); });
+	Add(9.0f, TEXT("17"), [=, this]() { if (HasCine()) Shot(TEXT("17_timeskip_15s")); });
+	Add(0.5f, TEXT("cine loop"), [=, this]() { if (HasCine()) UIConsole(TEXT("ih.cine.preview 0 loop")); });
+	Add(4.0f, TEXT("18"), [=, this]()
+	{
+		if (!HasCine()) return;
+		Shot(TEXT("18_timeskip_loop"));
+		UIConsole(TEXT("ih.ui.close all"));
+	});
 	Add(1.0f, TEXT("hash"), [=, this]()
 	{
 		UE_LOG(LogItsHistory, Display, TEXT("IH_HASHCHECK seed=1 years=100 hash=%s"), *UIHSimSubsystem::RunHashCheck(1, 100));
