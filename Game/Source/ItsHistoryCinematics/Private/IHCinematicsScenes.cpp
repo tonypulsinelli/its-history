@@ -378,13 +378,15 @@ bool UIHCinematicsSubsystem::PlayMilestoneWith(FName MilestoneId, int32 OtherPer
 	In.startPose = Pose(GLoc, GTarget, GFov, State->MilestoneTuning.fstopWide);
 	// The other person: Gameplay's (friend, love, newborn, the one lost), else the partner,
 	// else a parent nearby (first steps, first word).
-	const int32 OtherId = OtherPersonId >= 0 ? OtherPersonId : (Me.Partner >= 0 ? Me.Partner : (Me.Mother >= 0 ? Me.Mother : Me.Father));
-	if (const AIHCharacter* Other = FindCharacter(OtherId))
+	// The first of them who is actually standing nearby (the one lost usually isn't in the world).
+	for (const int32 OtherId : {OtherPersonId, Me.Partner, Me.Mother, Me.Father})
 	{
-		if (FVector::Dist(Other->GetActorLocation(), Pawn->GetActorLocation()) < 2500.0 && !Other->IsIndoors())
+		const AIHCharacter* Other = FindCharacter(OtherId);
+		if (Other && FVector::Dist(Other->GetActorLocation(), Pawn->GetActorLocation()) < 2500.0 && !Other->IsIndoors())
 		{
 			In.hasOther = true;
 			In.otherPlace = ToV(Other->GetActorLocation());
+			break;
 		}
 	}
 	if (AIHBuildingActor* Place = FindBuilding(Me.Workplace))

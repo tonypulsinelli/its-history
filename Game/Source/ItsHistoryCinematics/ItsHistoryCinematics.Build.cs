@@ -46,11 +46,15 @@ public class ItsHistoryCinematics : ModuleRules
 			"Core", "CoreUObject", "Engine", "CinematicCamera", "ItsHistorySim", "ItsHistoryGameplay"
 		});
 
-		string SimSub = ReadOrEmpty(Path.Combine(RepoRoot, "Game", "Source", "ItsHistorySim", "Public", "IHSimSubsystem.h"));
+		string SimHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistorySim", "Public", "IHSimSubsystem.h");
+		string SimSub = ReadOrEmpty(SimHeader);
+		if (File.Exists(SimHeader)) ExternalDependencies.Add(SimHeader); // re-run these checks when the header changes
 		PrivateDefinitions.Add("IHCIN_SLICE_SKIP_HOLD=" + (SimSub.Contains("void SetTimeSkipHold(float") ? 1 : 0));
 		PrivateDefinitions.Add("IHCIN_SLICE_OWNS_SKIP=" + (SimSub.Contains("void SetCinematicOwnsSkip(bool") ? 1 : 0));
 		PrivateDefinitions.Add("IHCIN_SLICE_REBORN_HOLD=" + (SimSub.Contains("void SetRebornHold(float") ? 1 : 0));
-		string GplSub = ReadOrEmpty(Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplaySubsystem.h"));
+		string GplHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplaySubsystem.h");
+		string GplSub = ReadOrEmpty(GplHeader);
+		if (File.Exists(GplHeader)) ExternalDependencies.Add(GplHeader);
 		PrivateDefinitions.Add("IHCIN_GPL_MOMENT_WITH=" + (GplSub.Contains("FIHOnGameplayMomentWith OnMomentWith") ? 1 : 0));
 	}
 
