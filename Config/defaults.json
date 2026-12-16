@@ -110,6 +110,8 @@
     "crowdedConceptionMultiplier": 0.45,
     "pregnancyDays": 273,
     "baseDesiredChildren": 4.6,
+    "partnerYieldExtraChildren": 3,
+    "partnerYieldMinAffinity": 0.4,
     "traitInheritanceNoise": 0.12
   },
   "economy": {

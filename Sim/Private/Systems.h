@@ -53,6 +53,9 @@ BuildingStage stageOf(const World& w, const Building& b);
 // --- Legacy.cpp: memories, stories, records, headstones -------------------
 void formMemoriesOf(World& w, PersonId gone);
 void onDeathLegacy(World& w, PersonId dead);
+// Living people who really knew `dead` (QA-21): kin, or a first-hand memory with
+// familiarity at least legacy.unmarkedMinFamiliarity. Call after formMemoriesOf.
+int peopleWhoKnew(const World& w, PersonId dead);
 // Wills (SIM-07). checkWill: false if the clauses can't be a will for `testator`
 // (unknown or repeated ids, a missing or invalid beneficiary, a clause whose need
 // isn't met, or two clauses that contradict); else `out` is the will with

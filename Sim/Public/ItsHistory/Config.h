@@ -187,6 +187,11 @@ struct RomanceConfig {
   double crowdedConceptionMultiplier = 0.45; // couples without their own home
   int pregnancyDays = 273;
   double baseDesiredChildren = 4.6;          // scaled by familyDesire
+  // QA-20 (Long Table): when the player wants a child, a partner who is fond of
+  // them (affinity at least partnerYieldMinAffinity) goes along for up to this many
+  // more children than they wanted themselves.
+  int partnerYieldExtraChildren = 3;
+  double partnerYieldMinAffinity = 0.4;
   double traitInheritanceNoise = 0.12;
 };
 
@@ -255,6 +260,11 @@ struct KnowledgeConfig {
 
 struct LegacyConfig {
   double headstoneBaseChance = 0.25;
+  // QA-21 (Unmarked): "knew you" = a living person with a first-hand memory of you
+  // whose familiarity with you is at least unmarkedMinFamiliarity, or living kin
+  // (children, partner, household). Nobody like that left: a stone only this often.
+  double unmarkedMinFamiliarity = 0.7;
+  double headstoneUnknownChance = 0.1;
   double headstonePerMourner = 0.15;
   double headstoneWealthBonus = 0.2;
   double hatedThreshold = -0.3;

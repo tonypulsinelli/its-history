@@ -225,6 +225,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("crowdedConceptionMultiplier", r.crowdedConceptionMultiplier);
     v.f("pregnancyDays", r.pregnancyDays);
     v.f("baseDesiredChildren", r.baseDesiredChildren);
+    v.f("partnerYieldExtraChildren", r.partnerYieldExtraChildren);
+    v.f("partnerYieldMinAffinity", r.partnerYieldMinAffinity);
     v.f("traitInheritanceNoise", r.traitInheritanceNoise);
   });
   v.obj("economy", [&] {
@@ -272,6 +274,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
   v.obj("legacy", [&] {
     auto& l = c.legacy;
     v.f("headstoneBaseChance", l.headstoneBaseChance);
+    v.f("unmarkedMinFamiliarity", l.unmarkedMinFamiliarity);
+    v.f("headstoneUnknownChance", l.headstoneUnknownChance);
     v.f("headstonePerMourner", l.headstonePerMourner);
     v.f("headstoneWealthBonus", l.headstoneWealthBonus);
     v.f("hatedThreshold", l.hatedThreshold);

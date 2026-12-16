@@ -285,11 +285,17 @@ static void conceptions(World& w) {
     if (!m.alive()) continue;
     const double af = f.ageYears(w.today), am = m.ageYears(w.today);
     if (af < rc.fertileMinAge || af > rc.fertileMaxAge || am < rc.fertileMinAge || am > 70) continue;
-    auto wants = [&](const Person& p) {
+    auto playerWants = [&](const Person& p) { return isPlayer(p) && w.agent && w.agent->wantsChild(w, p); };
+    auto wants = [&](const Person& p, const Person& partner) {
       if (isPlayer(p) && w.agent) return w.agent->wantsChild(w, p);
-      return npcWantsChild(w, p);
+      if (npcWantsChild(w, p)) return true;
+      // The player wants another: a fond partner goes along, up to a few more than they wanted.
+      if (!playerWants(partner)) return false;
+      const Opinion* o = w.opinion(p.id, partner.id);
+      return o && o->affinity >= rc.partnerYieldMinAffinity &&
+             int(p.children.size()) < desiredChildren(w, p) + rc.partnerYieldExtraChildren;
     };
-    if (!wants(f) || !wants(m)) continue;
+    if (!wants(f, m) || !wants(m, f)) continue;
     double chance = rc.conceptionChancePerWeek;
     if (af > 35) chance *= 1.0 - (af - 35) / 12.0;
     const bool ownHome = f.household != kNone && w.household(f.household).home != kNone &&
