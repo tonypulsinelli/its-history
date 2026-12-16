@@ -1,0 +1,105 @@
+"""ith_town_dressing -- street furniture, yards and wild land beyond Wren Street (TWN-10/11/12).
+
+A game by Apoth/TP. Not yet proven on the PC: the first runner pass is the proof.
+
+What it does (safe to re-run; it only replaces its own assets and actors):
+  1. Writes the grey-box meshes into SourceArt/Town/Generated/ with streetdress.py, yards.py
+     and wild.py (in that order: yards keep off the street pieces, trees off both):
+       SM_ITH_Town_Street_<District>  lamps, power poles and wires, hydrants, signs, parked cars
+       SM_ITH_Town_Yard_<District>    fences, front walks, driveways, mailboxes, back-yard props
+       SM_ITH_Town_Wild_<Zone>        woods, riverbank, fields, orchard, Founders' Green, street trees
+  2. Imports them under /Game/ItsHistory/Town/Meshes (Interchange layout,
+     Meshes/<Name>/StaticMeshes/<Name>) and saves everything there.
+  3. Places each district's Street and Yard meshes in that district's level from
+     Data/Town/levels.json (LI_Town_<District>, made by ith_town_districts), and the Wild meshes
+     in L_Town_Terrain, all at the world origin, labelled ITH_Town_Street_<District>,
+     ITH_Town_Yard_<District> and ITH_Town_Wild_<Zone>; then saves the levels.
+
+The instance lists (Data/Town/street_dressing.json, yard_dressing.json, wild.json) are the
+contract for the PCG/HISM pass that swaps these grey boxes for kit meshes.
+
+Needs L_Town_Terrain built from the current plan (ith_town_terrain) and the district levels
+(ith_town_districts; a missing district level is created empty).
+Prints, last:  ITH_TOWN_DRESSING=<meshes placed>
+Run: Game/Scripts/ith_town_dressing.py through the runner in the full editor (run_script_editor;
+the commandlet has no editor world to place actors in).
+"""
+from __future__ import annotations
+
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOWN = os.path.abspath(os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.join(TOWN, "Tools"))
+sys.path.insert(0, HERE)
+
+import streetdress  # noqa: E402
+import wild  # noqa: E402
+import yards  # noqa: E402
+import ith_town_districts as districts_ed  # noqa: E402
+import ith_town_streets as streets  # noqa: E402
+import ith_town_terrain as terrain  # noqa: E402
+
+try:
+    import unreal  # type: ignore
+except ImportError:  # tests
+    unreal = None
+
+GENERATED = os.path.join(TOWN, "Generated")
+
+
+def log(msg):
+    (unreal.log if unreal else print)("[ith_town_dressing] " + msg)
+
+
+def label(mesh_name):
+    return mesh_name.replace("SM_ITH_", "ITH_", 1)
+
+
+def plan():
+    """[(level path, [mesh names])]: districts' Street + Yard meshes, then the Wild zones."""
+    out = []
+    for did, path in districts_ed.district_levels():
+        out.append((path, [streetdress.mesh_name(did), yards.mesh_name(did)]))
+    out.append((terrain.LEVEL, [wild.mesh_name(z) for z in wild.ZONES]))
+    return out
+
+
+def write_meshes():
+    streetdress.main(["--out", GENERATED])
+    yards.main(["--out", GENERATED])
+    wild.main(["--out", GENERATED])
+
+
+def main():
+    if not unreal.EditorAssetLibrary.does_asset_exist(terrain.LEVEL):
+        raise RuntimeError(terrain.LEVEL + " is missing; run ith_town_terrain first")
+    streets.check_landscape_is_current()
+    write_meshes()
+    levels = plan()
+    meshes = {}
+    for _, names in levels:
+        for n in names:
+            glb = os.path.join(GENERATED, n + ".glb")
+            if not os.path.exists(glb):
+                log("no %s (nothing to dress there); skipped" % n)
+                continue
+            meshes[n] = streets.import_mesh(n, glb)
+    streets.save_imports()
+    les = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    placed = 0
+    for path, names in levels:
+        districts_ed.open_level(path, les)
+        for n in names:
+            if n in meshes:
+                streets.place(meshes[n], label(n))
+                placed += 1
+        if not les.save_current_level():
+            raise RuntimeError("could not save " + path)
+        log("dressed " + path)
+    print("ITH_TOWN_DRESSING=%d" % placed)
+
+
+if __name__ == "__main__" and unreal:
+    main()
