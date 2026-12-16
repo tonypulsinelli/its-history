@@ -1,0 +1,126 @@
+"""Tests for the street and water meshes. Run: python3 -m unittest discover SourceArt/Town/Tools/tests"""
+import math
+import os
+import struct
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+import towngen as tg  # noqa: E402
+import townmesh as tm  # noqa: E402
+
+
+def accessor(doc, binary, i):
+    acc = doc["accessors"][i]
+    view = doc["bufferViews"][acc["bufferView"]]
+    n = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}[acc["type"]]
+    fmt = "<%d%s" % (acc["count"] * n, "I" if acc["componentType"] == 5125 else "f")
+    flat = struct.unpack_from(fmt, binary, view["byteOffset"])
+    return [flat[k:k + n] for k in range(0, len(flat), n)] if n > 1 else list(flat)
+
+
+class TownMeshTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.gen = tg.generate()
+        cls.b = tm.Builder(cls.gen).run()
+        cls.dir = tempfile.mkdtemp()
+        cls.docs = {}
+        for mesh in (cls.b.streets_mesh, cls.b.water_mesh):
+            path = os.path.join(cls.dir, mesh.name + ".glb")
+            tm.write_glb(mesh, path)
+            cls.docs[mesh.name] = tm.read_glb(path)
+
+    def prims(self, name):
+        doc, binary = self.docs[name]
+        out = {}
+        for p in doc["meshes"][0]["primitives"]:
+            slot = doc["materials"][p["material"]]["name"]
+            pos = accessor(doc, binary, p["attributes"]["POSITION"])
+            nrm = accessor(doc, binary, p["attributes"]["NORMAL"])
+            idx = accessor(doc, binary, p["indices"])
+            out[slot] = (pos, nrm, idx)
+        return out
+
+    def test_every_slot_is_built(self):
+        self.assertEqual(set(self.prims("SM_ITH_Town_Streets")),
+                         {"Road", "Curb", "Sidewalk", "Verge", "Path", "BridgeDeck"})
+        self.assertEqual(set(self.prims("SM_ITH_Town_Water")), {"Water", "Falls"})
+
+    def test_buffers_are_valid(self):
+        for name in self.docs:
+            for slot, (pos, nrm, idx) in self.prims(name).items():
+                self.assertEqual(len(pos), len(nrm))
+                self.assertEqual(len(idx) % 3, 0)
+                self.assertLess(max(idx), len(pos), slot)
+                for p in pos:
+                    self.assertTrue(all(math.isfinite(v) for v in p))
+
+    def test_top_surfaces_face_up_and_sit_on_the_ground(self):
+        # glTF (x, y, z) = UE metres (X, Z, Y)
+        for slot in ("Road", "Sidewalk", "Path"):
+            pos, nrm, idx = self.prims("SM_ITH_Town_Streets")[slot]
+            ups = 0
+            for k in range(0, len(idx), 3):
+                a, b, c = (pos[i] for i in idx[k:k + 3])
+                n = tm._cross(tm._sub(b, a), tm._sub(c, a))
+                if abs(n[1]) > 0.9 * math.sqrt(tm._dot(n, n)):  # a flat triangle
+                    self.assertGreater(n[1], 0, slot + " top faces down")
+                    ups += 1
+                    for p in (a, b, c):
+                        ground = self.gen.terrain.height((p[0], p[2]))
+                        self.assertGreater(p[1], ground - 0.15, "%s under the ground at %s" % (slot, p))
+            self.assertGreater(ups, 50, slot)
+
+    def test_wren_street_is_left_to_slice(self):
+        pos, _, _ = self.prims("SM_ITH_Town_Streets")["Road"]
+        for p in pos:
+            inside = -80 < p[0] < 80 and -6 < p[2] < 6
+            self.assertFalse(inside, "Town road mesh inside Wren Street at %s" % (p,))
+
+    def test_the_falls_drop(self):
+        pos, _, _ = self.prims("SM_ITH_Town_Water")["Falls"]
+        ys = [p[1] for p in pos]
+        self.assertGreater(max(ys) - min(ys), 7.0)
+        crest = self.gen.plan["river"]["falls"]["crest"][0][1]
+        for p in pos:
+            self.assertTrue(crest - 3 <= p[2] <= crest + 15, p)
+
+    def test_river_is_water_everywhere_else(self):
+        pos, _, _ = self.prims("SM_ITH_Town_Water")["Water"]
+        north = [p for p in pos if p[2] > 400]
+        south = [p for p in pos if p[2] < 300]
+        self.assertTrue(north and south)
+        self.assertGreater(min(p[1] for p in north) - max(p[1] for p in south if abs(p[0] + 270) < 60), 7.0)
+
+    def test_bridge_spans_the_river_above_the_water(self):
+        pos, _, _ = self.prims("SM_ITH_Town_Streets")["BridgeDeck"]
+        top = max(p[1] for p in pos)
+        water = self.gen.terrain.river_surface((-270, 200))
+        self.assertGreater(top - water, 2.0)
+        xs = [p[0] for p in pos]
+        self.assertLess(min(xs), -280)
+        self.assertGreater(max(xs), -245)
+
+    def test_deterministic(self):
+        a = os.path.join(self.dir, "a.glb")
+        b = os.path.join(self.dir, "b.glb")
+        tm.write_glb(tm.build(self.gen).streets_mesh, a)
+        tm.write_glb(tm.build(self.gen).streets_mesh, b)
+        with open(a, "rb") as fa, open(b, "rb") as fb:
+            self.assertEqual(fa.read(), fb.read())
+
+    def test_editor_script_imports_without_unreal(self):
+        saved = list(sys.path)
+        sys.path.insert(0, os.path.join(tg.ROOT, "SourceArt", "Town", "Editor"))
+        try:
+            import ith_town_streets as st
+        finally:
+            sys.path[:] = saved
+        self.assertTrue(st.MESH_PATH.startswith("/Game/ItsHistory/Town/"))
+
+
+if __name__ == "__main__":
+    unittest.main()

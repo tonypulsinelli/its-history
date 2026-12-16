@@ -159,17 +159,25 @@ lots by name; the graph only has to make that trip look right.
    heightfield and calls `UIHTownEditorLibrary::BuildTownLandscape` (C++, editor only) to
    build a 2017 x 2017 Landscape labelled `ITH_Town_Landscape` into the Town-owned level
    `/Game/ItsHistory/Town/Levels/L_Town_Terrain`, which Slice streams under its map. Z 0 is
-   Wren Street, so lot Z values land on the ground. Next: the river and Falls as a Water
-   Body River spline from `river.centre`, the quarry lake as a Water Body Lake.
-2. **One persistent map owned by Slice** (World Partition). Each district is a Level
+   Wren Street, so lot Z values land on the ground.
+2. **Streets and water** (TWN-09): `Game/Scripts/ith_town_streets.py` runs
+   `Tools/townmesh.py`, which drapes every street but Wren on the terrain. Asphalt has a
+   3 cm crown. Curbs are 15 cm with raised sidewalks where the road class has curbs, and
+   gravel verges where it doesn't. There are junction pads and the Iron Bridge deck. The
+   river follows `river.centre` and drops 7.9 m at the Falls, and the quarry lake is a
+   sheet. Both meshes import to `/Game/ItsHistory/Town/Meshes/` and are placed in
+   `L_Town_Terrain`. Their slots are Road, Curb, Sidewalk, Verge, Path, BridgeDeck,
+   Water and Falls, ready for World art's materials. The UE Water plugin (spline river
+   with flow) can replace the water mesh later; that needs Slice to enable the plugin.
+3. **One persistent map owned by Slice** (World Partition). Each district is a Level
    Instance the Town studio owns under `Game/Content/ItsHistory/Town/Levels/`, path in
    `levels.json`. Slice loads them from that list; two studios never edit one `.umap`.
-3. **`UIHTownLayout`** (GameInstance subsystem, `Game/Source/ItsHistoryTown`) loads
+4. **`UIHTownLayout`** (GameInstance subsystem, `Game/Source/ItsHistoryTown`) loads
    `lots.json` and answers `FindLot(Address, OutTransform, OutFootprint)`. Slice's
    follow-up: register the module (uproject, both Target.cs files), call `FindLot` at
    the top of `AIHTownDirector::LotTransform` with its rows as the fallback, and stage
    `Data/Town` into `Content/ItsHistory/Core/Data/Town` for packaged builds.
-4. **PCG, driven by the data:**
+5. **PCG, driven by the data:**
    - *Street* graph per road edge: curbs, gutters, street lights every 30 m, hydrants,
      mailboxes, power poles on the Flats and outskirts (wires, not buried), parked cars
      from the era mix (station wagons beside hatchbacks).
@@ -179,7 +187,7 @@ lots by name; the graph only has to make that trip look right.
      vacant lot, chosen by a hash of the address so they never change between runs.
    - *Wild* graph outside lots: woods on the bluff and valley sides, fields south,
      riverbank reeds, with exclusion corridors for sightlines.
-5. **Hand-built set pieces** for the landmarks: the Falls (mesh, spray, the curtain kids
+6. **Hand-built set pieces** for the landmarks: the Falls (mesh, spray, the curtain kids
    stand behind, carved railing), the Iron Bridge, St. Agnes, the cemetery terraces, the
    Undertow on pilings, the mill and log pond, the water tower, the Rivoli, the mall,
    the quarry. Each is its own Level Instance inside its district.
