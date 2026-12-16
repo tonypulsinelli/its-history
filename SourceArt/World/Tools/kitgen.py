@@ -1033,6 +1033,8 @@ def register_builder_modules() -> None:
                 if k in BUILDERS:
                     raise ValueError(f"{fname}: builder {k} already registered")
                 BUILDERS[k] = fn
+            for slot, spec in getattr(mod, "SLOT_PREVIEW", {}).items():  # preview colours for new slots
+                SLOT_PREVIEW.setdefault(slot, spec)
 
 
 def generate(kit_path: str, tokens_path: Optional[str], out_dir: str, verbose: bool = True) -> dict:

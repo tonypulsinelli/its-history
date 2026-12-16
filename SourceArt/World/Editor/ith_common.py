@@ -117,15 +117,16 @@ def wear_from_condition(condition: float) -> float:
 def wear_stage(wear: float, stages=None) -> dict:
     """Stage dict for a Wear value.
 
-    Stage ranges are taken as (wear_min, wear_max] (the first stage also
-    includes its wear_min). Reason: the sim's thresholds are "condition
-    below N" (ruinBelow=20, emptyLotBelow=5), i.e. condition 20 exactly is
-    NOT a ruin -> Wear 80 belongs to the stage below the 80 edge.
+    Stage ranges are [wear_min, wear_max) (the last stage also includes its
+    wear_max, 100): a value exactly on a boundary belongs to the HIGHER stage,
+    the rule of Build's ihb::wearStage (Libs/Build/Private/Plan.cpp), so Wear
+    80 is a ruin. (Sim Building::stage() keeps condition 20.0 exactly in
+    Derelict; only exact edges differ.)
     """
     stages = stages or load_data("wear_stages")["stages"]
     w = max(0.0, min(100.0, float(wear)))
     for i, s in enumerate(stages):
-        if s["wear_min"] < w <= s["wear_max"] or (i == 0 and w == s["wear_min"]):
+        if s["wear_min"] <= w < s["wear_max"] or (i == len(stages) - 1 and w == s["wear_max"]):
             return s
     raise ValueError(f"no wear stage for {wear}")
 

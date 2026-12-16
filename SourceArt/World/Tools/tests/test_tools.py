@@ -129,6 +129,80 @@ class ModuleFilesTests(unittest.TestCase):
                     self.assertIn(s, kit["material_slots"], f"{m['id']}: unknown slot {s}")
 
 
+class BuildCatalogKitTests(unittest.TestCase):
+    """Every "TBD:" kit_module in Build's Data/Build/catalog.csv exists in the merged kit with the
+    catalog footprint, has a builder, and generates valid glbs (base, variants, survivor remnants)."""
+    CATALOG = os.path.join(WORLDART, "..", "..", "Data", "Build", "catalog.csv")
+    YARD_CELL, FURN_UNIT = 300, 50
+
+    @classmethod
+    def setUpClass(cls):
+        import csv
+        with open(cls.CATALOG, encoding="utf-8") as f:
+            rows = [ln for ln in f if ln.strip() and not ln.startswith("#")]
+        cls.rows = list(csv.DictReader(rows))
+        cls.kit = load("kit.json")
+        cls.mods = {m["id"]: m for m in cls.kit["modules"]}
+        cls.tbd = [r for r in cls.rows if r["kit_module"].startswith("TBD:")]
+
+    def expected_size(self, row, mod):
+        unit = self.FURN_UNIT if row["category"] == "Furniture" else self.YARD_CELL
+        size = mod["size"]
+        var = mod.get("catalog_variant", {}).get(row["id"])
+        if var:
+            size = mod["variant_sizes"][var]
+        return int(row["d"]) * unit, int(row["w"]) * unit, size
+
+    def test_catalog_modules_exist_with_footprint(self):
+        self.assertTrue(self.tbd, "catalog has no TBD modules?")
+        for row in self.tbd:
+            mid = row["kit_module"][4:]
+            with self.subTest(piece=row["id"], module=mid):
+                self.assertIn(mid, self.mods, "catalog names a module the kit lacks")
+                self.assertIn(mid, kitgen.BUILDERS)
+                mod = self.mods[mid]
+                self.assertIn(row["id"], mod.get("catalog", []), "kit_build.json 'catalog' must list the piece")
+                x, y, size = self.expected_size(row, mod)
+                # edge pieces (fence-like) and wall-mounted pieces: X is a thickness, not a footprint
+                if mod.get("mount") not in ("edge", "wall"):
+                    self.assertEqual(size[0], x, "X (catalog d)")
+                self.assertEqual(size[1], y, "Y (catalog w)")
+                if row["survivor"] == "1":
+                    self.assertTrue(any(v.endswith("remnant") for v in mod.get("variants", [])),
+                                    "survivor needs a remnant variant")
+
+    def test_catalog_modules_generate(self):
+        tol = float(self.kit["grid"]["bevel"]) * 2
+        tmp = tempfile.mkdtemp(prefix="ith_build_")
+        try:
+            for mid in sorted({r["kit_module"][4:] for r in self.tbd}):
+                mod = self.mods[mid]
+                for var in [None] + list(mod.get("variants", [])):
+                    name = mid if var is None else kitgen.variant_mesh_name(mid, var)
+                    with self.subTest(mesh=name):
+                        m = kitgen.build_module(mod, var if var else (mod.get("variants") or [None])[0])
+                        path = os.path.join(tmp, name + ".glb")
+                        kitgen.write_glb(m, path)
+                        doc, prims = validate_glb(path)
+                        ue = kitgen.gltf_to_ue_points(
+                            np.concatenate([p["pos"] for p in prims.values()]).astype(np.float64))
+                        lo, hi = ue.min(axis=0), ue.max(axis=0)
+                        size = np.array(mod.get("variant_sizes", {}).get(var, mod["size"]), dtype=float)
+                        self.assertTrue(np.all(lo >= -0.01) and np.all(hi <= size + 0.01), (lo, hi, size))
+                        slots = [mt["name"] for mt in doc["materials"]]
+                        self.assertTrue(set(slots) <= set(mod["slots"]), slots)
+                        if var is None or var in mod.get("variant_sizes", {}) and not var.endswith("remnant"):
+                            np.testing.assert_allclose(lo, 0.0, atol=0.01)
+                            np.testing.assert_allclose(hi, size, atol=tol)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_new_slots_have_materials(self):
+        for slot in ("Floor", "Wood", "Fabric", "Foliage", "Water", "Decal"):
+            self.assertIn(slot, self.kit["material_slots"])
+            self.assertIn(slot, kitgen.SLOT_PREVIEW)
+
+
 class KitTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -348,8 +422,10 @@ class EditorScriptTests(unittest.TestCase):
             self.assertEqual(C.wear_from_condition(35), 65)
             self.assertEqual(C.wear_from_condition(150), 0)
             self.assertEqual(C.wear_stage(0)["id"], "new")
-            self.assertEqual(C.wear_stage(80)["id"], "derelict")   # condition 20 is not < ruinBelow
-            self.assertEqual(C.wear_stage(81)["id"], "ruin")
+            self.assertEqual(C.wear_stage(79.9)["id"], "derelict")
+            self.assertEqual(C.wear_stage(80)["id"], "ruin")      # [min,max): an edge is the higher stage
+            self.assertEqual(C.wear_stage(5)["id"], "kept")       # ihb::wearStage(950) == "kept"
+            self.assertEqual(C.wear_stage(95)["id"], "empty_lot")
             self.assertEqual(C.wear_stage(100)["id"], "empty_lot")
             for w in range(0, 101):
                 C.wear_stage(w)

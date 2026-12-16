@@ -193,5 +193,6 @@ Shared paths and JSON loading live in `ith_common.py`.
   (`dmi`, default); `cpd` writes Custom Primitive Data[0] instead, for masters that opt in.
   See `Docs/Materials.md`.
 - Use vertex colour R as the edge-wear mask and G as the height (grime) mask.
-- Wear stages are `(wear_min, wear_max]`, and `new` also includes 0. The sim thresholds are
-  "condition *below* N", so condition 20 is not a ruin and Wear 80 counts as `derelict`.
+- Wear stages are `[wear_min, wear_max)`, and `empty_lot` also includes 100: a value exactly on a
+  boundary belongs to the *higher* stage, as in Build's `ihb::wearStage`, so Wear 80 counts as `ruin`.
+  (Sim `Building::stage()` keeps condition 20.0 exactly in Derelict; only exact edges differ.)

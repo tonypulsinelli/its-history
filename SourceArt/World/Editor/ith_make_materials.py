@@ -12,7 +12,8 @@ or headless:
 
 What it makes (in /Game/ItsHistory/World/Materials):
   * MI_ITH_<Slot> for every kit material slot (Wall, Trim, Roof, Glass, Metal,
-    Ground, Sign), parented to the slot's master from kit.json. These are the
+    Ground, Sign, and the build-and-buy slots Floor, Wood, Fabric, Foliage,
+    Water, Decal from kit_build.json), parented to the slot's master from kit.json. These are the
     defaults ith_import_kit.py assigns.
   * MI_ITH_<Slot>_<Group>_<Colour> palette variants (e.g.
     MI_ITH_Wall_Siding_Cream, MI_ITH_Roof_Roof_Slate), one per relevant
@@ -48,6 +49,13 @@ SLOT_DEFAULTS = {
     "Metal": ("accent_80s", "chrome"),
     "Ground": ("ground", "grass"),
     "Sign": ("accent_80s", "awning_red"),
+    # build-and-buy slots (Data/World/kit_build.json, BLD-04)
+    "Floor": ("masonry", "concrete"),
+    "Wood": ("wood", "fresh"),
+    "Fabric": ("siding", "sage"),
+    "Foliage": ("foliage", "summer"),
+    "Water": ("glass", "day"),
+    "Decal": ("decay", "soot"),
 }
 # (group, [keys or None for all], layer name or None)
 SLOT_VARIANTS = {
@@ -60,6 +68,10 @@ SLOT_VARIANTS = {
     "Metal": [("accent_80s", ["chrome", "diner_teal", "awning_red"], "metal"), ("cemetery", ["iron"], "metal")],
     "Ground": [("ground", None, None), ("street", None, None)],
     "Sign": [("accent_80s", None, None)],
+    "Floor": [("masonry", ["concrete", "stone", "brick"], "stone"), ("street", ["sidewalk", "asphalt"], "stone")],
+    "Wood": [("wood", None, "siding")],
+    "Fabric": [("siding", None, "paint"), ("trim", ["navy", "oxblood", "forest"], "paint")],
+    "Foliage": [("foliage", None, None)],
 }
 
 

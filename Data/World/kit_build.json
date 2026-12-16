@@ -1,4 +1,591 @@
 {
-  "_doc": "Build and buy pieces (BLD-04 / COL-13): yard, structure and furniture modules named in Data/Build/catalog.csv. Merged into kit.json via module_files. Builders: SourceArt/World/Tools/kit_build.py.",
-  "modules": []
+  "_doc": "Build and buy pieces (BLD-04 / COL-13): yard, structure and furniture modules named in Data/Build/catalog.csv. Merged into kit.json via module_files. Builders: SourceArt/World/Tools/kit_build.py. Size = [catalog d, catalog w, height]: catalog w runs along module Y, d along module X (furniture fronts face +X, backs to a wall at X 0). Yard pieces use 300 cm cells, furniture 50 cm units. Exceptions: 'mount' edge (fence-like, X is thickness) and wall (wall-mounted, X is thickness) only match the catalog in Y; SM_Pool serves two catalog sizes through 'variant_sizes' / 'catalog_variant'. 'grade_z' = ground level inside a below-grade module (place it at Z = -grade_z). 'catalog' = the catalog ids that use the module.",
+  "_remnant_rule": "Survivor pieces (catalog survivor=1) have a 'remnant' variant (mesh <id>_Remnant, or <id>_<Size>Remnant) shown at the ruin and empty_lot wear stages instead of the base mesh.",
+  "material_slots": {
+    "Floor": {
+      "master": "M_ITH_Building",
+      "layer": "stone",
+      "_use": "paving, slabs, treads, deck boards"
+    },
+    "Wood": {
+      "master": "M_ITH_Building",
+      "layer": "siding",
+      "_use": "timber and furniture wood, bark"
+    },
+    "Fabric": {
+      "master": "M_ITH_Building",
+      "layer": "paint",
+      "_use": "upholstery, bedding, book cloth; Wear fades it"
+    },
+    "Foliage": {
+      "master": "M_ITH_Ground",
+      "_use": "hedges, canopies, plants (temp until a foliage master)"
+    },
+    "Water": {
+      "master": "M_ITH_Glass",
+      "_use": "pool and puddle water planes"
+    },
+    "Decal": {
+      "master": "M_ITH_Sign",
+      "_use": "pencil marks, carved names, posters, stains (masked)"
+    }
+  },
+  "modules": [
+    {
+      "id": "SM_Basement_1x1",
+      "size": [
+        300,
+        300,
+        250
+      ],
+      "slots": [
+        "Wall",
+        "Floor",
+        "Water"
+      ],
+      "use": "Basement room under a plinth cell: block walls, bond beam, slab with drain. Below grade: place at Z = -grade_z. Remnant = open pit with broken courses and standing water.",
+      "catalog": [
+        "basement"
+      ],
+      "variants": [
+        "intact",
+        "remnant"
+      ],
+      "grade_z": 250
+    },
+    {
+      "id": "SM_Stairs_1x1",
+      "size": [
+        300,
+        300,
+        300
+      ],
+      "slots": [
+        "Trim",
+        "Floor"
+      ],
+      "use": "Switchback stair inside one cell: flight up +Y, half landing, flight back to the floor above; balustrade on the well.",
+      "catalog": [
+        "stairs"
+      ]
+    },
+    {
+      "id": "SM_Deck_1x1",
+      "size": [
+        300,
+        300,
+        60
+      ],
+      "slots": [
+        "Trim",
+        "Floor"
+      ],
+      "use": "Raised timber deck cell: posts on pads, beams, joists, 14 cm boards (tiles in X and Y).",
+      "catalog": [
+        "deck"
+      ]
+    },
+    {
+      "id": "SM_Pool",
+      "size": [
+        1200,
+        900,
+        190
+      ],
+      "slots": [
+        "Wall",
+        "Floor",
+        "Water",
+        "Trim",
+        "Metal"
+      ],
+      "use": "In-ground pool: block shell, sloped floor (deep end at -X), corner steps, coping 10 cm proud of grade, ladder, water plane. Below grade: place at Z = -grade_z. Catalog pool_large -> variant large (base mesh), pool_small -> variant small (SM_Pool_Small, 900 x 600). Remnant = cracked empty shell with leaves.",
+      "catalog": [
+        "pool_small",
+        "pool_large"
+      ],
+      "variants": [
+        "large",
+        "small",
+        "large_remnant",
+        "small_remnant"
+      ],
+      "grade_z": 180,
+      "variant_sizes": {
+        "large": [
+          1200,
+          900,
+          190
+        ],
+        "small": [
+          900,
+          600,
+          190
+        ],
+        "large_remnant": [
+          1200,
+          900,
+          190
+        ],
+        "small_remnant": [
+          900,
+          600,
+          190
+        ]
+      },
+      "catalog_variant": {
+        "pool_large": "large",
+        "pool_small": "small"
+      }
+    },
+    {
+      "id": "SM_Path_1x1",
+      "size": [
+        300,
+        300,
+        5
+      ],
+      "slots": [
+        "Floor",
+        "Ground"
+      ],
+      "use": "Stepping-slab garden path along X, set in its own 2 cm lawn plate.",
+      "catalog": [
+        "path"
+      ]
+    },
+    {
+      "id": "SM_Driveway",
+      "size": [
+        600,
+        300,
+        5
+      ],
+      "slots": [
+        "Floor",
+        "Decal"
+      ],
+      "use": "Asphalt driveway, 1 cell wide x 2 deep (street end at +X) with a concrete apron and an oil stain.",
+      "catalog": [
+        "driveway"
+      ]
+    },
+    {
+      "id": "SM_Patio_1x1",
+      "size": [
+        300,
+        300,
+        10
+      ],
+      "slots": [
+        "Floor"
+      ],
+      "use": "Precast slab patio cell (5 x 5 slabs on a mortar bed).",
+      "catalog": [
+        "patio"
+      ]
+    },
+    {
+      "id": "SM_Hedge_1x1",
+      "size": [
+        80,
+        300,
+        150
+      ],
+      "slots": [
+        "Foliage"
+      ],
+      "use": "Clipped hedge, an edge piece like the fences (runs along Y, tiles).",
+      "catalog": [
+        "hedge"
+      ],
+      "mount": "edge"
+    },
+    {
+      "id": "SM_GardenWall_1x1",
+      "size": [
+        40,
+        300,
+        120
+      ],
+      "slots": [
+        "Wall",
+        "Trim"
+      ],
+      "use": "Brick garden wall edge piece with a pier at Y 0..40 and coping. Remnant = broken courses, fallen bricks, the pier still standing.",
+      "catalog": [
+        "garden_wall"
+      ],
+      "variants": [
+        "intact",
+        "remnant"
+      ],
+      "mount": "edge"
+    },
+    {
+      "id": "SM_GardenBed_1x1",
+      "size": [
+        300,
+        300,
+        60
+      ],
+      "slots": [
+        "Wood",
+        "Ground",
+        "Foliage"
+      ],
+      "use": "Raised bed of timber sleepers with soil, rows of greens and staked tomatoes.",
+      "catalog": [
+        "garden_bed"
+      ]
+    },
+    {
+      "id": "SM_Tree_Sapling",
+      "size": [
+        300,
+        300,
+        500
+      ],
+      "slots": [
+        "Wood",
+        "Foliage",
+        "Ground"
+      ],
+      "use": "Young lot tree with a nursery stake and mulch ring; the game grows it by scale (wear_pct 0). Remnant = the same tree grown old, a storm-broken limb, ivy.",
+      "catalog": [
+        "tree"
+      ],
+      "variants": [
+        "young",
+        "remnant"
+      ]
+    },
+    {
+      "id": "SM_Treehouse",
+      "size": [
+        300,
+        300,
+        600
+      ],
+      "slots": [
+        "Wood",
+        "Trim",
+        "Wall",
+        "Decal",
+        "Roof",
+        "Foliage"
+      ],
+      "use": "Tree with a board platform, gabled hut round the trunk, ladder and railing; the carved name board over the door is a Decal the game writes (signature piece). Remnant = trunk, gappy platform, the carved name nailed to the trunk.",
+      "catalog": [
+        "treehouse"
+      ],
+      "variants": [
+        "intact",
+        "remnant"
+      ]
+    },
+    {
+      "id": "SM_HeightChart",
+      "size": [
+        2,
+        50,
+        200
+      ],
+      "slots": [
+        "Decal"
+      ],
+      "use": "Pencil height marks and dates on a door-frame casing (wall-mounted decal card; marks come from the game).",
+      "catalog": [
+        "height_chart"
+      ],
+      "mount": "wall"
+    },
+    {
+      "id": "SM_Bed_Single",
+      "size": [
+        200,
+        100,
+        100
+      ],
+      "slots": [
+        "Wood",
+        "Fabric"
+      ],
+      "use": "Single bed, slatted headboard, duvet folded back.",
+      "catalog": [
+        "bed_single"
+      ]
+    },
+    {
+      "id": "SM_Bed_Double",
+      "size": [
+        200,
+        150,
+        105
+      ],
+      "slots": [
+        "Wood",
+        "Fabric"
+      ],
+      "use": "Double bed, two pillows.",
+      "catalog": [
+        "bed_double"
+      ]
+    },
+    {
+      "id": "SM_Sofa",
+      "size": [
+        100,
+        200,
+        85
+      ],
+      "slots": [
+        "Wood",
+        "Fabric"
+      ],
+      "use": "Three-seat sofa, rolled arms, a throw over one arm.",
+      "catalog": [
+        "sofa"
+      ]
+    },
+    {
+      "id": "SM_Armchair",
+      "size": [
+        100,
+        100,
+        95
+      ],
+      "slots": [
+        "Wood",
+        "Fabric"
+      ],
+      "use": "Wing-back armchair with an antimacassar.",
+      "catalog": [
+        "armchair"
+      ]
+    },
+    {
+      "id": "SM_Table_Dining",
+      "size": [
+        100,
+        150,
+        76
+      ],
+      "slots": [
+        "Wood",
+        "Fabric"
+      ],
+      "use": "Oak dining table, turned legs, a runner.",
+      "catalog": [
+        "table_dining"
+      ]
+    },
+    {
+      "id": "SM_Desk",
+      "size": [
+        100,
+        150,
+        120
+      ],
+      "slots": [
+        "Wood",
+        "Metal",
+        "Fabric"
+      ],
+      "use": "Pedestal desk with lamp, books and its chair pushed in.",
+      "catalog": [
+        "desk"
+      ]
+    },
+    {
+      "id": "SM_Bookcase",
+      "size": [
+        50,
+        100,
+        190
+      ],
+      "slots": [
+        "Wood",
+        "Fabric"
+      ],
+      "use": "Bookcase with plinth and cornice, filled with books.",
+      "catalog": [
+        "bookcase"
+      ]
+    },
+    {
+      "id": "SM_TV_CRT",
+      "size": [
+        50,
+        100,
+        120
+      ],
+      "slots": [
+        "Wood",
+        "Trim",
+        "Glass",
+        "Metal"
+      ],
+      "use": "CRT set on a TV cabinet with a VCR and tapes, rabbit-ear antenna.",
+      "catalog": [
+        "tv_crt"
+      ]
+    },
+    {
+      "id": "SM_RecordPlayer",
+      "size": [
+        50,
+        50,
+        96
+      ],
+      "slots": [
+        "Wood",
+        "Fabric",
+        "Metal",
+        "Glass"
+      ],
+      "use": "Turntable with the dust cover up on a record cabinet full of LPs.",
+      "catalog": [
+        "record_player"
+      ]
+    },
+    {
+      "id": "SM_Poster",
+      "size": [
+        3,
+        50,
+        70
+      ],
+      "slots": [
+        "Decal",
+        "Metal"
+      ],
+      "use": "Wall poster (art from data, no brands), drawing pins, a curling corner.",
+      "catalog": [
+        "poster"
+      ],
+      "mount": "wall"
+    },
+    {
+      "id": "SM_Fridge",
+      "size": [
+        100,
+        100,
+        180
+      ],
+      "slots": [
+        "Trim",
+        "Metal",
+        "Decal"
+      ],
+      "use": "Side-by-side fridge with chrome handles, drawings and magnets on the door.",
+      "catalog": [
+        "fridge"
+      ]
+    },
+    {
+      "id": "SM_Stove",
+      "size": [
+        100,
+        100,
+        115
+      ],
+      "slots": [
+        "Trim",
+        "Metal",
+        "Glass"
+      ],
+      "use": "Electric range with coil rings, backguard clock and knobs, oven window, a kettle.",
+      "catalog": [
+        "stove"
+      ]
+    },
+    {
+      "id": "SM_GrandfatherClock",
+      "size": [
+        50,
+        50,
+        210
+      ],
+      "slots": [
+        "Wood",
+        "Glass",
+        "Metal",
+        "Trim"
+      ],
+      "use": "Longcase clock, pendulum behind glass, broken pediment. Heirloom (keep_pct 85).",
+      "catalog": [
+        "grandfather_clock"
+      ]
+    },
+    {
+      "id": "SM_Piano",
+      "size": [
+        100,
+        150,
+        136
+      ],
+      "slots": [
+        "Wood",
+        "Trim",
+        "Metal",
+        "Fabric"
+      ],
+      "use": "Upright piano with bench, sheet music and family photos.",
+      "catalog": [
+        "piano"
+      ]
+    },
+    {
+      "id": "SM_Bench_Garden",
+      "size": [
+        50,
+        150,
+        85
+      ],
+      "slots": [
+        "Metal",
+        "Wood"
+      ],
+      "use": "Garden bench, cast-iron ends and wooden slats.",
+      "catalog": [
+        "bench_garden"
+      ]
+    },
+    {
+      "id": "SM_Grill",
+      "size": [
+        100,
+        100,
+        115
+      ],
+      "slots": [
+        "Metal",
+        "Trim",
+        "Wood",
+        "Decal"
+      ],
+      "use": "Gas grill cart: closed lid, side shelves, propane bottle, spatula, grease stain.",
+      "catalog": [
+        "grill"
+      ]
+    },
+    {
+      "id": "SM_SwingSet",
+      "size": [
+        100,
+        200,
+        220
+      ],
+      "slots": [
+        "Metal",
+        "Trim",
+        "Decal"
+      ],
+      "use": "Tubular A-frame swing set with two seats and a worn patch underneath.",
+      "catalog": [
+        "swing_set"
+      ]
+    }
+  ]
 }
