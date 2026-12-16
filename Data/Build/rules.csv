@@ -14,6 +14,8 @@ demolish_pct,10
 refund_pct,25
 min_condition_to_extend,40
 max_pool_drop_cm,120
+lot_price_per_cell,20
+kit_discount_pct,10
 replace_decor_bp,5500
 demolish_yard_bp,2500
 demolish_structure_bp,800
