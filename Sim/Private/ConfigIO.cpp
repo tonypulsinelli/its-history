@@ -301,6 +301,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("weightDescendant", r.weightDescendant);
     v.f("weightRemembersYou", r.weightRemembersYou);
     v.f("birthWindowYears", r.birthWindowYears);
+    v.f("heirKinDepth", r.heirKinDepth);
     v.template arr<CausalRuleDef>("causalRules", r.causalRules, [&](CausalRuleDef& d) {
       v.f("id", d.id);
       v.f("achievement", d.achievement);

@@ -112,9 +112,10 @@ template <class A> void io(A& a, Person& p) {
   refs(a, p.recognizedBy, Ref::Person);
   a.str(p.epitaph);
   a.ref(p.latePartner, Ref::Person);
-  vec(a, p.will, 8, [](A& ar, WillClause& c) {
+  vec(a, p.will, 12, [](A& ar, WillClause& c) {
     ar.str(c.id);
     ar.ref(c.beneficiary, Ref::Person);
+    ar.ref(c.house, Ref::Building);
   });
   a.ref(p.willRecord, Ref::Record);
   a.ref(p.homeAtDeath, Ref::Building);

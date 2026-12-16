@@ -133,9 +133,11 @@ repeated ids, clauses whose need isn't met (a home for the two house clauses, a
 living child for `savings_split`, an Elder with an epitaph for
 `epitaph_request`) and contradicting pairs (both house clauses, or both savings
 clauses). Writing costs an action; writing again replaces the will (the older
-paper stays in the archive). With the text banks the will is written from the
+paper stays in the archive). A house clause names the home the will was written
+in; if they die living somewhere else, that clause is void. With the text banks the will is written from the
 template, each clause's `{other}` its own beneficiary; player words (the
-epitaph) are inserted last, so braces in them are never read as tokens.
+epitaph) are inserted last, in one pass, so braces or slot markers in them are
+never read as template text.
 
 At death, if the will at Town Hall is still legible, it is read aloud: a fact
 (the reading's opening and each clause's reaction) that the household, kin and
@@ -174,8 +176,9 @@ deceased (a descendant, the widowed spouse or a sibling) still live in the home
 they died in. The plan keeps the house (`RebirthPlan::heirHouse`) and waits.
 The will keeps the house in the family: if its last resident leaves (or the
 testator lived alone), the testator's nearest kin household moves in (children,
-then grandchildren and further down, then siblings; a household with a woman of
-childbearing age first). The first child born to the household living there takes the soul if it is born
+then grandchildren and further down to `reincarnation.heirKinDepth`
+generations, then siblings; a household with a woman between
+`romance.fertileMinAge` and `fertileMaxAge` first). The first child born to the household living there takes the soul if it is born
 at least `minGapYears` after the death and kin still hold the house; a fact and a
 deed pass the house to that child. A birth there inside the minimum, or the
 house emptying, leaving the family or becoming an empty lot, or reaching

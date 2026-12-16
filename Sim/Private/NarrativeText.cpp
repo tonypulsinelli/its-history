@@ -354,8 +354,11 @@ bool pickFitting(World& w, const JVal* v, bool home, std::string& out) {
 // Player text goes in last, so braces in it are never read as tokens.
 std::string withEpitaph(std::string s, const std::string& epitaph) {
   const std::string slot = "[[epitaph]]";
-  for (size_t p; (p = s.find(slot)) != std::string::npos;) s.replace(p, slot.size(), epitaph);
-  return s;
+  // One pass: an epitaph that itself says [[epitaph]] is not expanded again.
+  std::string out;
+  size_t from = 0;
+  for (size_t p; (p = s.find(slot, from)) != std::string::npos; from = p + slot.size()) out += s.substr(from, p - from) + epitaph;
+  return out + s.substr(from);
 }
 } // namespace
 

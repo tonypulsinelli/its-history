@@ -282,6 +282,8 @@ struct ReincarnationConfig {
   double weightDescendant = 2.0;
   double weightRemembersYou = 1.5;
   double birthWindowYears = 1.0; // pregnancies due within this window are candidates
+  // Your Own Heir: how many generations down count as kin holding the house.
+  int heirKinDepth = 4;
   std::vector<CausalRuleDef> causalRules{
       // Apoth: the father must die on the day the child is born; it skips the gap.
       {"own_father", "Your Own Father", true, "parent", "male", 0, 0, {}, true, "", "", "", false, 0},

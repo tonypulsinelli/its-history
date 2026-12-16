@@ -188,7 +188,10 @@ public:
   // character under population.adultAge. Costs an action. The will is filed at
   // Town Hall (RecordKind::Will), read aloud at death if still legible, and the
   // estate (their share of the household's money) and house follow it.
-  // first_child_born_in_house sets up Your Own Heir.
+  // first_child_born_in_house sets up Your Own Heir. A house clause names the
+  // home the will was written in and is void if they die somewhere else;
+  // house_to_person moves the heir in only if nobody else lives there (otherwise
+  // the family stays, and the reading still names the heir).
   RecordId writeWill(const std::vector<WillClause>& clauses);
   // The words for the character's own headstone (Elders only, at most
   // legacy.maxEpitaphChars, not blank). A stone is then always carved at death

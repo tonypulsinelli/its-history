@@ -47,6 +47,9 @@ struct Memory {
 struct WillClause {
   std::string id;
   PersonId beneficiary = kNone;
+  // Set by the sim: the house a house clause names (the home when it was written).
+  // At death the clause holds only if that is still the home they died in.
+  BuildingId house = kNone;
 };
 
 struct Person {

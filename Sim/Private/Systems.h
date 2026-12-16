@@ -66,6 +66,8 @@ RecordId fileWill(World& w, PersonId testator, const std::vector<WillClause>& cl
 void keepHeirHouseInFamily(World& w, PersonId testator, BuildingId house);
 // True if the person's will, still legible at Town Hall, has clause `id`.
 bool willHas(const World& w, const Person& p, const char* id);
+// The house a legible will's clause `id` names (kNone if none).
+BuildingId willHouse(const World& w, const Person& p, const char* id);
 void yearlyLegacy(World& w);
 void deliverDeadLetters(World& w);
 std::vector<FactId> factsAbout(const World& w, PersonId knower, PersonId subject, size_t max);

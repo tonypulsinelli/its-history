@@ -40,14 +40,15 @@ static bool ruleApplies(const World& w, const CausalRuleDef& rule, const Person&
 // sibling) live in the house, and it is still a house.
 static bool heldByKin(const World& w, PersonId deadId, BuildingId house) {
   const Building& b = w.building(house);
-  if (b.occupant == kNone || stageOf(w, b) == BuildingStage::EmptyLot) return false;
+  const BuildingStage st = stageOf(w, b);
+  if (b.occupant == kNone || st == BuildingStage::Ruin || st == BuildingStage::EmptyLot) return false;
   const Household& h = w.household(b.occupant);
   if (h.dissolved) return false;
   const Person& d = w.person(deadId);
   for (PersonId m : h.members) {
     const Person& p = w.person(m);
     if (m == deadId || !p.alive()) continue;
-    if (w.isDescendantOf(m, deadId, 8) || p.latePartner == deadId) return true;
+    if (w.isDescendantOf(m, deadId, w.cfg.reincarnation.heirKinDepth) || p.latePartner == deadId) return true;
     if ((d.mother != kNone && p.mother == d.mother) || (d.father != kNone && p.father == d.father)) return true;
   }
   return false;
@@ -59,7 +60,7 @@ void keepHeirHouseInFamily(World& w, PersonId testator, BuildingId house) {
   if (st == BuildingStage::Ruin || st == BuildingStage::EmptyLot) return;
   // Kin, nearest first: children, grandchildren, ... then siblings.
   std::vector<PersonId> kin, frontier = w.person(testator).children;
-  for (int depth = 0; depth < 4 && !frontier.empty(); ++depth) {
+  for (int depth = 0; depth < w.cfg.reincarnation.heirKinDepth && !frontier.empty(); ++depth) {
     std::vector<PersonId> next;
     for (PersonId c : frontier) {
       kin.push_back(c);
@@ -81,7 +82,8 @@ void keepHeirHouseInFamily(World& w, PersonId testator, BuildingId house) {
     for (PersonId m : w.household(p.household).members) {
       const Person& q = w.person(m);
       const double age = q.ageYears(w.today);
-      if (q.alive() && q.sex == Sex::Female && age >= w.cfg.population.adultAge && age <= 45) pick = p.household;
+      if (q.alive() && q.sex == Sex::Female && age >= w.cfg.romance.fertileMinAge && age <= w.cfg.romance.fertileMaxAge)
+        pick = p.household;
     }
     if (pick != kNone) break;
   }
@@ -196,7 +198,7 @@ void onPlayerDeath(World& w, PersonId deadId) {
       break;
     }
     if (rule.relation == "born_in_house") { // Your Own Heir: the will's house waits for its first child
-      if (dead.homeAtDeath == kNone || !willHas(w, dead, "first_child_born_in_house") ||
+      if (dead.homeAtDeath == kNone || willHouse(w, dead, "first_child_born_in_house") != dead.homeAtDeath ||
           !heldByKin(w, deadId, dead.homeAtDeath))
         continue;
       plan.causalRule = rule.id;

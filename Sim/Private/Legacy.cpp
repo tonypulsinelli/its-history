@@ -120,6 +120,13 @@ bool willLegible(const World& w, const Person& p) {
 
 bool willHas(const World& w, const Person& p, const char* id) { return willLegible(w, p) && hasClause(p.will, id); }
 
+BuildingId willHouse(const World& w, const Person& p, const char* id) {
+  if (!willLegible(w, p)) return kNone;
+  for (const auto& c : p.will)
+    if (c.id == id) return c.house;
+  return kNone;
+}
+
 bool checkWill(const World& w, PersonId testator, const std::vector<WillClause>& in, std::vector<WillClause>& out) {
   out.clear();
   if (in.empty() || in.size() > sizeof(kWillClauses) / sizeof(kWillClauses[0])) return false;
@@ -133,7 +140,8 @@ bool checkWill(const World& w, PersonId testator, const std::vector<WillClause>&
     if (!spec || hasClause(out, spec->id)) return false;
     if ((spec->needsHouse && !home) || (spec->needsChildren && !kids)) return false;
     if (spec->needsElder && (!elder || me.epitaph.empty())) return false; // writeEpitaph first
-    WillClause k{c.id, kNone};
+    WillClause k{c.id, kNone, kNone};
+    if (spec->needsHouse) k.house = w.household(me.household).home; // the house the will names
     if (spec->needsBeneficiary) {
       const PersonId b = c.beneficiary;
       if (b < 0 || b >= PersonId(w.people.size()) || b == testator || !w.person(b).alive()) return false;
@@ -188,7 +196,7 @@ static void readWill(World& w, PersonId deadId, const std::vector<PersonId>& kin
     const double members = double(std::max<size_t>(1, w.household(hh).members.size()));
     double estate = std::max(0.0, w.household(hh).wealth / members);
     if (hasClause(clauses, "town_bequest") && estate > 0) {
-      const double gift = estate * lc.willTownBequestShare;
+      const double gift = estate * clamp01(lc.willTownBequestShare);
       w.household(hh).wealth -= gift;
       w.treasury += gift;
       estate -= gift;
@@ -214,17 +222,18 @@ static void readWill(World& w, PersonId deadId, const std::vector<PersonId>& kin
           }
         estate = 0;
       } else if (c.id == "house_to_person" && w.person(c.beneficiary).alive()) {
-        // The heir moves in only if the house would otherwise stand empty.
+        // The heir moves in only if the house would otherwise stand empty. A will
+        // about a house they no longer lived in is void.
         const HouseholdId to = w.person(c.beneficiary).household;
         const BuildingId home = w.household(hh).home;
-        if (to == kNone || to == hh || home == kNone || w.household(hh).members.size() != 1) continue;
+        if (to == kNone || to == hh || home == kNone || home != c.house || w.household(hh).members.size() != 1) continue;
         const BuildingStage st = stageOf(w, w.building(home));
         if (st == BuildingStage::Ruin || st == BuildingStage::EmptyLot) continue;
         w.household(hh).home = kNone;
         w.building(home).occupant = kNone;
         moveHousehold(w, to, home);
       } else if (c.id == "first_child_born_in_house" && w.household(hh).members.size() == 1 &&
-                 w.household(hh).home != kNone) {
+                 w.household(hh).home != kNone && w.household(hh).home == c.house) {
         // Lived alone: the family moves in to keep the house (Your Own Heir).
         const BuildingId home = w.household(hh).home;
         w.household(hh).home = kNone;
@@ -234,27 +243,31 @@ static void readWill(World& w, PersonId deadId, const std::vector<PersonId>& kin
           w.household(hh).home = home;
           w.building(home).occupant = hh;
         }
-      } else if (c.id == "keepsake" && w.person(c.beneficiary).alive()) {
-        Memory* mine = nullptr;
-        for (auto& m : w.person(c.beneficiary).memories)
-          if (m.subject == deadId) mine = &m;
-        if (mine) {
-          mine->strength = std::max(mine->strength, lc.willKeepsakeStrength);
-          mine->impression = clamp11(mine->impression + lc.willKeepsakeWarmth);
-          if (std::find(mine->facts.begin(), mine->facts.end(), f) == mine->facts.end()) mine->facts.push_back(f);
-        } else {
-          Memory m;
-          m.subject = deadId;
-          m.impression = clamp11(lc.willKeepsakeWarmth);
-          m.strength = clamp01(lc.willKeepsakeStrength);
-          m.facts = {f};
-          m.formedOn = w.today;
-          addMemory(w, c.beneficiary, m);
-        }
-      } else if (c.id == "to_enemy_nothing" && w.person(c.beneficiary).alive()) {
-        for (auto& m : w.person(c.beneficiary).memories)
-          if (m.subject == deadId) m.impression = clamp11(m.impression + lc.willSnubImpression);
       }
+    }
+  }
+  // Words and memories, household or not.
+  for (const auto& c : clauses) {
+    if (c.id == "keepsake" && w.person(c.beneficiary).alive()) {
+      Memory* mine = nullptr;
+      for (auto& m : w.person(c.beneficiary).memories)
+        if (m.subject == deadId) mine = &m;
+      if (mine) {
+        mine->strength = std::max(mine->strength, lc.willKeepsakeStrength);
+        mine->impression = clamp11(mine->impression + lc.willKeepsakeWarmth);
+        if (std::find(mine->facts.begin(), mine->facts.end(), f) == mine->facts.end()) mine->facts.push_back(f);
+      } else {
+        Memory m;
+        m.subject = deadId;
+        m.impression = clamp11(lc.willKeepsakeWarmth);
+        m.strength = clamp01(lc.willKeepsakeStrength);
+        m.facts = {f};
+        m.formedOn = w.today;
+        addMemory(w, c.beneficiary, m);
+      }
+    } else if (c.id == "to_enemy_nothing" && w.person(c.beneficiary).alive()) {
+      for (auto& m : w.person(c.beneficiary).memories)
+        if (m.subject == deadId) m.impression = clamp11(m.impression + lc.willSnubImpression);
     }
   }
 }

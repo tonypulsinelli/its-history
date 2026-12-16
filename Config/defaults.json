@@ -198,6 +198,7 @@
     "weightDescendant": 2,
     "weightRemembersYou": 1.5,
     "birthWindowYears": 1,
+    "heirKinDepth": 4,
     "causalRules": [
       {
         "id": "own_father",
