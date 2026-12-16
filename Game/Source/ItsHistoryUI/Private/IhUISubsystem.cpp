@@ -2360,7 +2360,7 @@ UIhPrimaryLayout* UIhUISubsystem::CreatePrimaryLayout(APlayerController* Owner, 
 	// The new layout is up: cards held for the old one may show (TickMenuCover holds them again under a menu).
 	if (GameplayBridge)
 	{
-		GameplayBridge->SetHeld(false);
+		GameplayBridge->SetHeld(bMomentsHeld);
 	}
 	return PrimaryLayout;
 }
@@ -2588,7 +2588,21 @@ void UIhUISubsystem::SetMenuCover(bool bCover)
 	}
 	if (GameplayBridge)
 	{
-		GameplayBridge->SetHeld(bCover);
+		GameplayBridge->SetHeld(bCover || bMomentsHeld);
+	}
+}
+
+void UIhUISubsystem::SetMomentsHeld(bool bHold)
+{
+	if (bMomentsHeld == bHold)
+	{
+		return;
+	}
+	bMomentsHeld = bHold;
+	UE_LOG(LogItsHistoryUI, Display, TEXT("IH_UI_MOMENTS %s"), bHold ? TEXT("held") : TEXT("released"));
+	if (GameplayBridge)
+	{
+		GameplayBridge->SetHeld(bMenuCover || bMomentsHeld);
 	}
 }
 

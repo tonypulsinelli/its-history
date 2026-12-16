@@ -278,7 +278,15 @@ def run(rows, folder, report):
         if mesh is None:
             C.warn("proxy import made no %s (got %s)" % (PROXY_NAME, got[:3]))
             return
-    skeleton = mesh.get_editor_property("skeleton")
+    import importlib
+    import ith_anim_retarget as R  # same robust skeleton read (property, get_skeleton, registry tag)
+    importlib.reload(R)  # an editor session may hold an older copy
+    skeleton = R.skeleton_of(mesh)
+    report["proxy_skeleton"] = skeleton.get_path_name() if skeleton else None
+    if skeleton is None:
+        # Importing clips with skeleton=None would import them as skeletal meshes.
+        C.warn("%s has no skeleton: delete it and rerun so the proxy is imported again" % PROXY_NAME)
+        return
     for r in rows:
         if r["row"] == "_proxy":
             continue

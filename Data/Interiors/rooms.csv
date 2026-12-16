@@ -1,0 +1,16 @@
+# Rooms of a house interior for It's History (a game by Apoth/TP). Owner: Interiors (INT).
+# Read by Libs/Interiors (ihi::Layout). One file per house recipe; this is World art's
+# BP_ITH_House_A (Game/Scripts/ith_world_house.py): body 600 x 600 cm, two storeys.
+# Actor space, cm: pivot = ground centre of the 900 x 900 lot, +X east along the street,
+# front door faces -Y. Interior faces of the outer walls: x -280..280, y -180..380.
+# floor 0 top is z 40 (on the plinth), floor 1 top is z 360. Rooms are axis-aligned boxes.
+# kind drives which clutter rules apply (clutter.csv 'rooms').
+house,id,floor,x0,y0,x1,y1,kind,label
+house_a,living,0,5,-180,280,290,living,Front room
+house_a,dining,0,-280,-180,-5,95,dining,Dining room
+house_a,kitchen,0,-280,105,-5,380,kitchen,Kitchen
+house_a,landing,1,5,60,95,160,landing,Landing
+house_a,bed_main,1,5,-180,280,55,bedroom,Main bedroom
+house_a,bath,1,100,65,280,285,bath,Bathroom
+house_a,bed_front,1,-280,-180,-5,95,bedroom,Front bedroom
+house_a,bed_back,1,-280,105,-5,380,back_room,Back room

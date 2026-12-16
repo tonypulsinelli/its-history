@@ -615,6 +615,13 @@ void UIhHudScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		NearbyTimer = 0.f;
 		UI->RefreshNearbyFromWorld();
 	}
+	if (AreMomentsHeld())
+	{
+		// Shot run: anything already up goes at once.
+		IhScreensImpl::ShowIf(OmenToast.Get(), false);
+		IhScreensImpl::ShowIf(AchievementToast.Get(), false);
+		IhScreensImpl::ShowIf(NewsToast.Get(), false);
+	}
 	TickToast(OmenToast.Get(), OmenTimer, InDeltaTime);
 	TickToast(AchievementToast.Get(), AchievementTimer, InDeltaTime);
 	TickToast(NewsToast.Get(), NewsTimer, InDeltaTime);
@@ -821,6 +828,10 @@ void UIhHudScreen::TickToast(UWidget* Root, float& Timer, float DeltaTime)
 
 void UIhHudScreen::HandleOmen(const FIhOmenToastVM& Omen)
 {
+	if (AreMomentsHeld())
+	{
+		return; // shot run: the omen is in the Notebook, no toast over the town
+	}
 	IhScreensImpl::SetText(OmenTitleText, Omen.Title.IsEmpty() ? LOCTEXT("OmenDefaultTitle", "Omen") : Omen.Title);
 	IhScreensImpl::SetText(OmenBodyText, Omen.Text);
 	IhScreensImpl::SetText(OmenHintText, Omen.Hint.IsEmpty() ? LOCTEXT("OmenDefaultHint", "It's in your Notebook.") : Omen.Hint);
@@ -830,6 +841,10 @@ void UIhHudScreen::HandleOmen(const FIhOmenToastVM& Omen)
 
 void UIhHudScreen::HandleAchievement(const FIhAchievementVM& Achievement)
 {
+	if (AreMomentsHeld())
+	{
+		return;
+	}
 	IhScreensImpl::SetText(AchievementNameText, Achievement.Name);
 	IhScreensImpl::SetText(AchievementBodyText, Achievement.Description);
 	ShowToast(AchievementToast.Get(), AchievementTimer, ToastSeconds);
@@ -838,12 +853,22 @@ void UIhHudScreen::HandleAchievement(const FIhAchievementVM& Achievement)
 
 void UIhHudScreen::HandleNews(const FIHFactView& Fact)
 {
+	if (AreMomentsHeld())
+	{
+		return;
+	}
 	IhScreensImpl::SetText(NewsLabelText, Fact.bInvolvesPlayer
 		? FText::Format(LOCTEXT("NewsYou", "You · Year {0}"), IhScreensImpl::YearText(Fact.Year))
 		: FText::Format(LOCTEXT("NewsTown", "Town news · Year {0}"), IhScreensImpl::YearText(Fact.Year)));
 	IhScreensImpl::SetText(NewsBodyText, FText::FromString(Fact.Text));
 	ShowToast(NewsToast.Get(), NewsTimer, ToastSeconds);
 	PlayNewsTicker(Fact, ShouldReduceMotion());
+}
+
+bool UIhHudScreen::AreMomentsHeld() const
+{
+	const UIhUISubsystem* UI = GetUISubsystem();
+	return UI && UI->AreMomentsHeld();
 }
 
 void UIhHudScreen::HandleVerbResult(const FIHVerbOption& Verb, const FIHVerbResult& Result)

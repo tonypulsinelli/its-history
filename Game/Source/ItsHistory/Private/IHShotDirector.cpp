@@ -103,10 +103,21 @@ void AIHShotDirector::BuildScript()
 		UIConsole(TEXT("ih.npc.speech 1")); // NPC's talk lines in the street shots (skipped without the NPC module)
 		Sim()->SetSpeed(EIHSpeed::Paused);
 		Sim()->AdvanceToAge(26.f);
+		if (Sim()->GetPhase() != EIHPhase::Living) Sim()->SetSpeed(EIHSpeed::Normal); // let the time skip and rebirth play out
 		Hour(10.5f);
 	}, []() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
 	Add(3.0f, TEXT("overview"), [=, this]()
 	{
+		// If the first life ended inside AdvanceToAge (the sim may kill it young), the tour
+		// waited here for the next life: grow that one up too, then clear UI's
+		// "The years between" card so shot 01 is the town.
+		if (Sim()->GetPhase() == EIHPhase::Living && Sim()->GetPlayerLife().AgeYears < 20.f)
+		{
+			Sim()->SetSpeed(EIHSpeed::Paused);
+			Sim()->AdvanceToAge(26.f);
+			Hour(10.5f);
+		}
+		UIConsole(TEXT("ih.ui.close all"));
 		if (Cam() && Town())
 		{
 			FVector Focus; float Pitch, Dist;
@@ -114,7 +125,7 @@ void AIHShotDirector::BuildScript()
 			Cam()->SetView(Focus, -28.f, Pitch, Dist, true);
 			UE_LOG(LogItsHistory, Display, TEXT("IH_OVERVIEW %s focus=%s pitch=%.0f distance=%.0f"), bDistrict ? TEXT("district") : TEXT("lots"), *Focus.ToString(), Pitch, Dist);
 		}
-	});
+	}, [Sim]() { return Sim() && (Sim()->GetPhase() == EIHPhase::Living || Sim()->GetPhase() == EIHPhase::Ended); });
 	Add(4.0f, TEXT("01"), [=, this]() { Shot(TEXT("01_town_day")); });
 	Add(0.5f, TEXT("close"), [=, this]() { if (PC()) PC()->FollowPlayer(); if (Cam()) { const FVector F = Town()->GetPlayerCharacter() ? Town()->GetPlayerCharacter()->GetActorLocation() : FVector::ZeroVector; Cam()->SetView(F, Cam()->ClearYaw(F, -40.f, -24.f, 1000.f), -24.f, 1000.f, true); } if (PC()) PC()->FollowPlayer(); });
 	Add(3.0f, TEXT("02"), [=, this]() { Shot(TEXT("02_player_close")); });
@@ -178,6 +189,7 @@ void AIHShotDirector::BuildScript()
 		if (Sim()->GetPhase() != EIHPhase::Living) return;
 		Sim()->SetSpeed(EIHSpeed::Paused);
 		Sim()->AdvanceToAge(14.f);
+		UIConsole(TEXT("ih.ui.close all"));
 		Hour(11.f);
 		if (Cam() && Town()) { FVector Focus; float Pitch, Dist; Town()->GetOverviewView(Focus, Pitch, Dist); Cam()->SetView(Focus, -28.f, Pitch, Dist, true); }
 	}, [Sim]() { return Sim() && (Sim()->GetPhase() == EIHPhase::Living || Sim()->GetPhase() == EIHPhase::Ended); });
@@ -202,6 +214,54 @@ void AIHShotDirector::BuildScript()
 	Add(1.5f, TEXT("14"), [=, this]()
 	{
 		if (IConsoleManager::Get().FindConsoleObject(TEXT("ih.ui.open"))) Shot(TEXT("14_ui09_day"));
+		UIConsole(TEXT("ih.ui.close all"));
+	});
+	// 15: two townsfolk close together at midday, framed near enough to read UI's speech
+	// bubbles (UI-15, ih.npc.speech 1). Best effort: the pair nearest each other in view.
+	Add(0.5f, TEXT("talk"), [=, this]()
+	{
+		Hour(12.5f);
+		AIHTownDirector* T = Town();
+		AIHCharacter* Me = T ? T->GetPlayerCharacter() : nullptr;
+		TArray<AIHCharacter*> People;
+		// Street level only: townsfolk far below the player (the Falls basin, under the
+		// water plane) frame as a grey void.
+		const float GroundZ = Me ? Me->GetActorLocation().Z : 0.f;
+		for (TActorIterator<AIHCharacter> It(GetWorld()); It; ++It)
+			if (*It != Me && !It->IsHidden() && !It->IsIndoors() && FMath::Abs(It->GetActorLocation().Z - GroundZ) < 300.f) People.Add(*It);
+		float BestD = TNumericLimits<float>::Max();
+		FVector Mid = FVector::ZeroVector;
+		for (int32 A = 0; A < People.Num(); ++A)
+			for (int32 B = A + 1; B < People.Num(); ++B)
+			{
+				const float D = FVector::Dist2D(People[A]->GetActorLocation(), People[B]->GetActorLocation());
+				if (D > 30.f && D < BestD) { BestD = D; Mid = (People[A]->GetActorLocation() + People[B]->GetActorLocation()) * 0.5f; }
+			}
+		if (Cam() && BestD < 2000.f)
+		{
+			Cam()->SetView(Mid, Cam()->ClearYaw(Mid, -35.f, -20.f, 900.f), -20.f, 900.f, true);
+			UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS talk pair %.0f cm apart at %s"), BestD, *Mid.ToString());
+		}
+		else UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS talk: no pair of townsfolk within 20 m"));
+	});
+	Add(3.0f, TEXT("15"), [=, this]() { Shot(TEXT("15_npc_talk")); });
+	// 16-18: UI's time-skip card over Cinematics' preview (UI-10). Skipped when either
+	// console command is missing.
+	auto HasCine = []() { return IConsoleManager::Get().FindConsoleObject(TEXT("ih.cine.preview")) && IConsoleManager::Get().FindConsoleObject(TEXT("ih.ui.open")); };
+	Add(0.5f, TEXT("cine"), [=, this]()
+	{
+		if (!HasCine()) return;
+		UIConsole(TEXT("ih.ui.close all"));
+		UIConsole(TEXT("ih.ui.open timeskip"));
+		UIConsole(TEXT("ih.cine.preview 34"));
+	});
+	Add(6.0f, TEXT("16"), [=, this]() { if (HasCine()) Shot(TEXT("16_timeskip_6s")); });
+	Add(9.0f, TEXT("17"), [=, this]() { if (HasCine()) Shot(TEXT("17_timeskip_15s")); });
+	Add(0.5f, TEXT("cine loop"), [=, this]() { if (HasCine()) UIConsole(TEXT("ih.cine.preview 0 loop")); });
+	Add(4.0f, TEXT("18"), [=, this]()
+	{
+		if (!HasCine()) return;
+		Shot(TEXT("18_timeskip_loop"));
 		UIConsole(TEXT("ih.ui.close all"));
 	});
 	Add(1.0f, TEXT("hash"), [=, this]()
