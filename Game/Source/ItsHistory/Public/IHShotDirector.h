@@ -39,6 +39,8 @@ protected:
 	};
 	void Add(float Wait, const FString& Label, TFunction<void()> Do, TFunction<bool()> Until = nullptr);
 	void Shot(const FString& Name);
+	/** Runs one of UI's ih.ui.* console commands; false when the UI module didn't register it. */
+	bool UIConsole(const TCHAR* Command);
 	void BuildScript();
 	/** -ihwearproof: one building through all seven wear stages side by side (world art's style proof). */
 	void BuildWearProof();

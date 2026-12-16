@@ -193,6 +193,7 @@ static void testWardrobe() {
           for (Season se : seasons)
             for (uint64_t seed = 0; seed < 6; ++seed) {
               OutfitRequest r;
+              r.wearer = seed & 1u ? Dress::Masculine : Dress::Feminine; // conventional dress for both
               r.stage = Stage(st);
               r.currentEra = Era(era);
               r.formativeEra = Era((era + int(seed)) % int(Era::Count));
@@ -231,6 +232,59 @@ static void testWardrobe() {
     CHECK(uniformed >= 18);
   }
 
+  // Conventional dress (Tony, 2026-12-16): nobody wears the other sex's garments, every
+  // job still has a uniform for both, and both can dress for a funeral at every age.
+  for (int st = 0; st < kStageCount; ++st)
+    for (int sx = 0; sx < 2; ++sx)
+      for (uint64_t seed = 0; seed < 40; ++seed) {
+        OutfitRequest r;
+        r.stage = Stage(st);
+        r.wearer = sx ? Dress::Masculine : Dress::Feminine;
+        r.formality = Formality(seed % 4);
+        r.season = seed & 4u ? Season::Cold : Season::Warm;
+        r.socialClass = SocialClass(seed % 3);
+        r.currentEra = Era(seed % 3);
+        r.formativeEra = Era((seed / 3) % 3);
+        r.seed = seed * 131u + uint64_t(st);
+        const Outfit o = pickOutfit(cat, r);
+        for (const OutfitPiece& p : o.pieces)
+          CHECK(p.garment->dress == Dress::Any || p.garment->dress == r.wearer);
+        if (r.formality == Formality::Formal) CHECK(o.complete); // funerals, weddings: both, every age
+      }
+  // School uniform for both sexes.
+  for (int sx = 0; sx < 2; ++sx)
+    for (Stage st : {Stage::Child, Stage::Teen}) {
+      OutfitRequest r;
+      r.stage = st;
+      r.job = "student";
+      r.formality = Formality::Work;
+      r.wearer = sx ? Dress::Masculine : Dress::Feminine;
+      bool uniform = false;
+      for (uint64_t seed = 0; seed < 10 && !uniform; ++seed) {
+        r.seed = seed;
+        for (const OutfitPiece& p : pickOutfit(cat, r).pieces)
+          for (const std::string& j : p.garment->jobs) uniform = uniform || j == "student";
+      }
+      CHECK(uniform);
+    }
+  for (int sx = 0; sx < 2; ++sx)
+    for (const char* job : jobs) {
+      OutfitRequest r;
+      r.stage = Stage::Adult;
+      r.job = job;
+      r.formality = Formality::Work;
+      r.socialClass = SocialClass::Middle;
+      r.wearer = sx ? Dress::Masculine : Dress::Feminine;
+      bool uniform = false;
+      for (uint64_t seed = 0; seed < 10 && !uniform; ++seed) {
+        r.seed = seed;
+        for (const OutfitPiece& p : pickOutfit(cat, r).pieces)
+          for (const std::string& j : p.garment->jobs) uniform = uniform || j == job;
+      }
+      CHECK(uniform);
+    }
+  CHECK(conventionalDress(Sex::Male) == Dress::Masculine && conventionalDress(Sex::Female) == Dress::Feminine);
+
   // A job's formal piece (the mayor's chain) is never worn on an ordinary work day.
   bool chainAtWork = false;
   for (uint64_t seed = 0; seed < 60; ++seed) {
@@ -256,21 +310,24 @@ static void testWardrobe() {
 
 static void testCsvRejectsBadRows() {
   const std::string bad =
-      "id,slot,name,eras,classes,jobs,stages,cut,seasons,formality,weight,palette\n"
-      "ok_tee,top,Tee,modern,middle,any,adult,any,any,casual,1,sky\n"
-      "bad_slot,hat,Hat,modern,middle,any,adult,any,any,casual,1,sky\n"
+      "id,slot,name,eras,classes,jobs,stages,cut,seasons,formality,weight,palette,dress\n"
+      "ok_tee,top,Tee,modern,middle,any,adult,any,any,casual,1,sky,any\n"
+      "bad_slot,hat,Hat,modern,middle,any,adult,any,any,casual,1,sky,any\n"
       "short_row,top,Tee\n";
   const Catalogue c = parseWardrobeCsv(bad);
   CHECK(c.garments.size() == 1);
   CHECK(c.errors.size() == 2);
   CHECK(!parseWardrobeCsv("nope\n").errors.empty());
-  const std::string hdr = "id,slot,name,eras,classes,jobs,stages,cut,seasons,formality,weight,palette\n";
-  const std::string row = "ok_tee,top,Tee,modern,middle,any,adult,any,any,casual,1.5,sky\n";
+  const std::string hdr = "id,slot,name,eras,classes,jobs,stages,cut,seasons,formality,weight,palette,dress\n";
+  const std::string row = "ok_tee,top,Tee,modern,middle,any,adult,any,any,casual,1.5,sky,any\n";
   CHECK(parseWardrobeCsv("\xEF\xBB\xBF" + hdr + row).errors.empty());               // BOM
   CHECK(parseWardrobeCsv(hdr + row + row).errors.size() == 1);                         // duplicate id
-  CHECK(parseWardrobeCsv(hdr + "x,top,T,modern,middle,any,adult,any,any,casual,nan,sky\n").errors.size() == 1);
-  CHECK(parseWardrobeCsv(hdr + "x,top,T,modern,middle,any,adult,any,any,casual,2abc,sky\n").errors.size() == 1);
+  CHECK(parseWardrobeCsv(hdr + "x,top,T,modern,middle,any,adult,any,any,casual,nan,sky,any\n").errors.size() == 1);
+  CHECK(parseWardrobeCsv(hdr + "x,top,T,modern,middle,any,adult,any,any,casual,2abc,sky,any\n").errors.size() == 1);
   CHECK(parseWardrobeCsv(hdr + row).garments[0].weight == 1.5);
+  CHECK(parseWardrobeCsv(hdr + "x,top,T,modern,middle,any,adult,any,any,casual,1,sky,maybe\n").errors.size() == 1);
+  CHECK(parseWardrobeCsv(hdr + "x,top,T,modern,middle,any,adult,any,any,casual,1,sky,f\n").garments[0].dress ==
+        Dress::Feminine);
 }
 
 static void testLookProfilesAndMetaHuman() {

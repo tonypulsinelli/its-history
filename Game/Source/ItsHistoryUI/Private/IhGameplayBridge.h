@@ -1,0 +1,106 @@
+// The UI's door into the gameplay layer (card UI-07): Gameplay's
+// UIHGameplaySubsystem (Docs/Studios/gameplay.md) asks for a stance, a beat
+// answer, a season's dawn card and milestone cards through its delegates; this
+// turns each into a card (words from Libs/UI GameplayCards), shows them one at
+// a time on UIhGameplayCardScreen, and sends the player's choice back.
+//
+// Owned by UIhUISubsystem. Private to the module: no gameplay type appears in
+// the UI's public headers.
+//
+// Moments: Gameplay calls BeginMoment itself before asking for a stance or a
+// beat (and before a milestone), and ChooseStance / AnswerBeatChoice end it.
+// For the cards the UI adds (dawn, chapter, dare) the bridge begins the moment
+// and ends it when the last queued card closes, so the director, not the UI's
+// own pause stack, holds the clock (a UI SetSpeed would count as the player's
+// override and switch the director off).
+#pragma once
+
+#include "CoreMinimal.h"
+#include "IHGameplayTypes.h"
+#include "IhUITypes.h"
+#include "UObject/Object.h"
+
+#include "IhGameplayBridge.generated.h"
+
+class UIHGameplaySubsystem;
+class UIhGameplayCardScreen;
+class UIhUISubsystem;
+
+UCLASS(Transient)
+class UIhGameplayBridge : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	// Binds to Gameplay's delegates (no-op when the gameplay subsystem isn't there).
+	void Start(UIhUISubsystem* InOwner, UIHGameplaySubsystem* InGameplay);
+	void Stop();
+	bool IsRunning() const { return Gameplay != nullptr; }
+
+	// HUD fields: mood band, activity line, Skip ahead / Live out the years.
+	// Needs go through UIhUISubsystem::SetNeeds. Returns true when something
+	// the HUD shows changed since the last call (the caller rebuilds the HUD).
+	bool Poll(float OutNeeds[6], bool& bOutNeedsChanged);
+	void FillHud(FIhHudVM& Hud) const;
+
+	// Pacing buttons.
+	bool SkipAhead();
+	void LiveOutTheYears();
+
+	// The dare confirm: shows the sim's chance first; TryDare only on "Do it".
+	bool OpenDareConfirm(FName DareId);
+	// A new chapter of this life (the HUD saw the stage change).
+	void ShowChapter(EIHLifeStage Stage);
+	// Console / screenshots: a stance card for the current obligation (or school).
+	void StagePreview();
+
+	// Life ended or a new run started: drop queued cards (no moment is ended:
+	// Gameplay clears its own moments when the phase leaves Living).
+	void ClearQueue();
+
+private:
+	UFUNCTION() void HandleStanceRequested(const FIHObligationView& Obligation);
+	UFUNCTION() void HandleBeatRequested(const FIHObligationView& Obligation, const FIHBeatView& Beat);
+	UFUNCTION() void HandleSeasonEnded(const FIHSeasonSummary& Summary);
+	UFUNCTION() void HandleActivityChanged(const FIHActivityView& Activity);
+	UFUNCTION() void HandleMoment(FName Id, FText Label);
+
+	enum class EAction : uint8 { None, Stance, Beat, BeatResult, Dare, Moment };
+	struct FPending
+	{
+		FIhGameplayCardVM Card;
+		EAction Action = EAction::None;
+		FName Id;            // dare or moment id
+		bool bGameplayMoment = false; // Gameplay began this moment itself
+	};
+
+	void Enqueue(FPending&& Card, bool bFront = false);
+	void ShowNext();
+	void OnChoice(int32 Index);
+	void OnContinue();
+	void OnScreenClosed();
+	// No screen to show it on: Gameplay's default for that card.
+	void ResolveUnseen(const FPending& P);
+	UIhGameplayCardScreen* OpenCardScreen();
+
+	UPROPERTY(Transient) TObjectPtr<UIhUISubsystem> Owner;
+	UPROPERTY(Transient) TObjectPtr<UIHGameplaySubsystem> Gameplay;
+
+	TArray<FPending> Queue;
+	bool bShowing = false;
+	FPending Current;
+	// Whether the bridge began a moment that is still open.
+	bool bOurMoment = false;
+
+	// Last values shown on the HUD (Poll compares).
+	float LastNeeds[6] = {-1.f, -1.f, -1.f, -1.f, -1.f, -1.f};
+	EIHMoodBand LastBand = EIHMoodBand::Okay;
+	bool bHaveMood = false;
+	FText MoodLabel;
+	FText ActivityLine;
+	bool bAutopilotNow = false;
+	bool bOfferSkip = false;
+	FText SkipLabel;
+	bool bOfferLiveOut = false;
+	FText LiveOutLabel;
+};

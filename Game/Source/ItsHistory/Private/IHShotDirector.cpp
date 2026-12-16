@@ -9,7 +9,9 @@
 #include "IHSimSubsystem.h"
 #include "IHTownDirector.h"
 
+#include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
 #include "HAL/FileManager.h"
 #include "HAL/PlatformMisc.h"
@@ -58,6 +60,16 @@ void AIHShotDirector::Shot(const FString& Name)
 	FScreenshotRequest::RequestScreenshot(Path, true, false);
 	++ShotsTaken;
 	UE_LOG(LogItsHistory, Display, TEXT("IH_SHOT %s %s"), *Name, *Path);
+}
+
+bool AIHShotDirector::UIConsole(const TCHAR* Command)
+{
+	FString Name = Command, Args;
+	FString(Command).Split(TEXT(" "), &Name, &Args);
+	if (!GEngine || !IConsoleManager::Get().FindConsoleObject(*Name)) return false;
+	GEngine->Exec(GetWorld(), Command);
+	UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS ui %s"), Command);
+	return true;
 }
 
 void AIHShotDirector::BuildScript()
@@ -127,13 +139,25 @@ void AIHShotDirector::BuildScript()
 		}
 	});
 	Add(2.5f, TEXT("04"), [=, this]() { Shot(TEXT("04_home_menu")); });
-	Add(0.5f, TEXT("notebook"), [=, this]() { Sim()->SetFocus(FIHFocus()); if (Hud()) Hud()->SetNotebookOpen(true); });
+	// The notebook is UI's screen (ih.ui.open); the debug HUD's notebook is only the fallback.
+	Add(0.5f, TEXT("notebook"), [=, this]()
+	{
+		Sim()->SetFocus(FIHFocus());
+		if (!UIConsole(TEXT("ih.ui.open notebook")) && Hud()) Hud()->SetNotebookOpen(true);
+	});
 	Add(1.5f, TEXT("05"), [=, this]() { Shot(TEXT("05_notebook")); });
 	Add(0.5f, TEXT("dusk"), [=, this]()
 	{
-		if (Hud()) Hud()->SetNotebookOpen(false);
+		if (!UIConsole(TEXT("ih.ui.close all")) && Hud()) Hud()->SetNotebookOpen(false);
 		Hour(19.6f);
-		if (Cam() && Town()) Cam()->SetView(Town()->GetTownCentre(), 20.f, -22.f, 3200.f, true);
+		// Look down the overview focus (Wren Street's district road when Town's district
+		// camera exists, else the town centre), from a yaw with a clear line to it.
+		if (Cam() && Town())
+		{
+			FVector Focus; float Pitch, Dist;
+			Town()->GetOverviewView(Focus, Pitch, Dist);
+			Cam()->SetView(Focus, Cam()->ClearYaw(Focus, 20.f, -16.f, 2600.f), -16.f, 2600.f, true);
+		}
 	});
 	Add(4.0f, TEXT("06"), [=, this]() { Shot(TEXT("06_street_dusk")); });
 	Add(0.5f, TEXT("night"), [=, this]() { Hour(23.f); });

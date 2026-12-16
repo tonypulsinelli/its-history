@@ -12,12 +12,17 @@ All garments are original. There are no brands, logos, mascots or copies of outf
 
 ## 1. CSV contract (summary)
 
-`id,slot,name,eras,classes,jobs,stages,cut,seasons,formality,weight,palette`
+`id,slot,name,eras,classes,jobs,stages,cut,seasons,formality,weight,palette,dress`
 
 - There are no quotes, no commas inside fields, no blank lines and no comments. Multi-value fields are pipe-separated.
 - `slot`: top, bottom, fullbody, outer, shoes, headwear, accessory. A `fullbody` garment fills both top and bottom (dresses, overalls, scrubs, onesies, swaddles, pyjama sets).
 - `jobs`: `any` means everyday wear that anyone can pick. A job tag such as `farm` or `clinic` marks a uniform or workwear piece. `student` marks school uniform for children and teens.
-- `cut`: fitted, straight or any. This is a body-fit hint for the mesh, **not** a gender rule. Anyone can wear any garment.
+- `cut`: fitted, straight or any. This is a body-fit hint for the mesh.
+- `dress`: `f`, `m` or `any`. Townsfolk dress conventionally (Tony, 2026-12-16): the game asks for
+  `conventionalDress(sex)`, so women never get `m` pieces and men never get `f` pieces (dresses,
+  skirts, gowns, blouses, heels, pearls; suits with ties, waistcoat sets, flat caps). Trousers,
+  jeans, knitwear, coats, sneakers and every uniform are `any`. 61 rows are `f`, 11 are `m`. Every
+  stage, era, class and formality still has a complete outfit for both, and every job a uniform.
 - `weight`: relative pick weight, from 0.3 (wedding gown) to 3 (staples).
 - `palette`: the colour tokens the garment may be tinted with (section 4). The picker chooses one per garment.
 

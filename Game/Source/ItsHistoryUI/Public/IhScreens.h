@@ -193,6 +193,11 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> UltraSpeedButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> NotebookButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> LifeOverviewButton;
+	// Gameplay layer (UI-07): what the character is doing, and the pacing
+	// buttons (shown only while Gameplay offers them).
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> ActivityText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> SkipAheadButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> LiveOutButton;
 
 	// How often the clock text refreshes (the visual day moves every frame).
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "It's History") float ClockRefreshSeconds = 0.25f;
@@ -211,6 +216,7 @@ private:
 	void ApplyNeeds(const FIhHudVM& Hud);
 	void ApplyNearby(const FIhHudVM& Hud);
 	void ApplySpeed(const FIhHudVM& Hud);
+	void ApplyGameplay(const FIhHudVM& Hud);
 	void RefreshPrompt();
 	void ShowToast(UWidget* Root, float& Timer, float Seconds);
 	void TickToast(UWidget* Root, float& Timer, float DeltaTime);
