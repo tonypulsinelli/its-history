@@ -23,7 +23,8 @@ public class ItsHistory : ModuleRules
 		// the copies are gitignored. Edits made between builds (ih.town.reload) need a rebuild or
 		// a fresh copy, and new JSON files need UBT to re-run.
 		string RepoData = Path.GetFullPath(Path.Combine(ModuleDirectory, "..", "..", "..", "Data"));
-		foreach (string Studio in new string[] { "Narrative", "Town", "Gameplay", "Build" })
+		// Studios whose own module stages its folder (Animation, NPC, Vehicles, Lighting; Build stages World/kit*.json) are left out here.
+		foreach (string Studio in new string[] { "Narrative", "Town", "Gameplay", "Build", "Cinematics", "Audio", "Characters", "Interiors", "VFX", "Localization" })
 		{
 			string Dir = Path.Combine(RepoData, Studio);
 			if (!Directory.Exists(Dir)) continue;

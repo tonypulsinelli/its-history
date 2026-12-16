@@ -302,7 +302,14 @@ EIHLifePreset UIHSimSubsystem::GetLifePreset() const
 			if (CmdPreset.Equals(UIHSettings::PresetName(P), ESearchCase::IgnoreCase)) return P;
 		}
 	}
+#if WITH_EDITOR
 	return GetDefault<UIHSettings>()->LifePreset;
+#else
+	// Packaged games (the first playable) start at PackagedLifePreset (Demo by default);
+	// the -ihshots smoke tour keeps the editor preset so its shots match.
+	if (FParse::Param(FCommandLine::Get(), TEXT("ihshots"))) return GetDefault<UIHSettings>()->LifePreset;
+	return GetDefault<UIHSettings>()->PackagedLifePreset;
+#endif
 }
 
 void UIHSimSubsystem::SetLifePreset(EIHLifePreset Preset)
