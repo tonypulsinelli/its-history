@@ -221,8 +221,8 @@ Every townsperson now moves their age, baby to elder, on the ANM-10 body.
 
 - **What plays:** when the sim or director sets `ActivityAnim`, the router resolves the row. `UIHLocoAnimInstance`
   then plays that row's clip on its own skeleton. It fades in over 0.25 s, loops at the row's PlayRate, and fades
-  out before the next row. The age layer still applies (an elder stays stooped while talking). Arm damping never
-  touches an activity.
+  out before the next row. The age layer still applies (an elder stays stooped while talking). Arm damping fades
+  out as an activity fades in.
 - **How the clip is found:** through `UIHAnimRouterComponent::GetActivityClipFor(Skeleton)`, which calls
   `UIHAnimCatalogSubsystem::FindClipOnSkeleton`. It uses the same names as `FindClip`, but only a clip on that
   skeleton counts.
@@ -235,3 +235,5 @@ Every townsperson now moves their age, baby to elder, on the ANM-10 body.
   2. Then run `ith_anim_retarget` with `ITH_ANM_JOBS=mixamo_everyday_uefn` (job disabled until that first run
      proves the retargeter).
 - **Off switch:** `ih.anim.activity 0` turns the activity clips off (locomotion only).
+- Plain `FindClip` (the router's `CurrentClip`, death plans) skips `Retargeted/UEFN/*`: those copies are for the body only.
+- A missing clip is looked up again every 2 s while the row holds (the catalog may still be loading).

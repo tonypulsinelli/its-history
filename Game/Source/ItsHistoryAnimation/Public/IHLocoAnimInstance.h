@@ -39,6 +39,8 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Activity;
 	// Row the Activity lookup was made for (looked up again only when it changes).
 	FName ActivityKey;
+	// A miss is looked up again after this game time (catalog still loading, partner row).
+	double ActivityRetryAt = 0.0;
 
 	// The owner's router (age layer), found once.
 	TWeakObjectPtr<UIHAnimRouterComponent> Router;

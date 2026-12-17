@@ -7,6 +7,7 @@
 #include "Animation/AnimSequenceBase.h"
 #include "Animation/AnimationPoseData.h"
 #include "Animation/Skeleton.h"
+#include "Engine/World.h"
 #include "AnimationRuntime.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
@@ -171,10 +172,13 @@ protected:
 			if (AS.bValid && !AS.bLocomotion && !AS.RowId.IsNone())
 				Key = FName(*FString::Printf(TEXT("%s/%d/%d"), *AS.RowId.ToString(), int32(AS.ClipStage), int32(AS.Role)));
 		}
-		if (Key != Mut->ActivityKey)
+		const UWorld* World = Mut->GetWorld();
+		const double Now = World ? World->GetTimeSeconds() : 0.0;
+		if (Key != Mut->ActivityKey || (!Key.IsNone() && !Mut->Activity && Now >= Mut->ActivityRetryAt))
 		{
 			Mut->ActivityKey = Key;
 			Mut->Activity = Key.IsNone() ? nullptr : R->GetActivityClipFor(Mut->CurrentSkeleton);
+			Mut->ActivityRetryAt = Now + 2.0;  // misses are cached by the catalog: a retry is cheap
 		}
 		ActivityIn = Mut->Activity;
 		const float ActRate = R ? R->GetAnimState().PlayRate : 1.f;

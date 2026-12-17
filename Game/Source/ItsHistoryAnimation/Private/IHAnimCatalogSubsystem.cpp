@@ -144,6 +144,8 @@ UAnimSequenceBase* UIHAnimCatalogSubsystem::FindClipOnSkeleton(FName RowId, FNam
 	if (!bPartner || !bPairedRow) AddNames(Row);
 	for (const FString& Folder : ClipFolders)
 	{
+		// Plain FindClip is for the characters' own rig: the body-only UEFN copies need a skeleton.
+		if (!Skeleton && Folder.Contains(TEXT("/Retargeted/UEFN/"))) continue;
 		for (const FString& Name : Names)
 		{
 			const FString Path = FString::Printf(TEXT("%s/%s.%s"), *Folder, *Name, *Name);
