@@ -228,6 +228,11 @@ std::string dumpConfig(const Config& c) {
   o.kv("strong_at", num(e.strongAt));
   o.kv("motes_per_sec", num(e.motesPerSec));
   o.kv("mote_rise_cm_per_sec", num(e.moteRiseCmPerSec));
+  o.kv("mote_life_sec", num(e.moteLifeSec));
+  o.kv("mote_sway_cm", num(e.moteSwayCm));
+  o.kv("mote_scale", num(e.moteScale));
+  o.kv("mote_alpha", num(e.moteAlpha));
+  o.kv("mote_emissive", num(e.moteEmissive));
   o.kv("kind_scale_person_building_record_headstone_built", list(e.kindScale, 5));
   o.close();
   const SmokeDef& m = c.smoke;
@@ -285,6 +290,35 @@ std::string dumpConfig(const Config& c) {
   o.kv("morning_hour", num(b.morningHour));
   o.kv("evening_hour", num(b.eveningHour));
   o.kv("colour", str(b.colour));
+  o.close();
+  const FallsDef& f = c.falls;
+  o.open("falls");
+  static const char* kParts[3] = {"spray", "mist", "foam"};
+  for (int i = 0; i < 3; ++i) {
+    o.open(kParts[i]);
+    o.kv("max_puffs", num(f.maxPuffs[i]));
+    o.kv("life_sec", num(f.lifeSec[i]));
+    o.kv("start_scale", num(f.startScale[i]));
+    o.kv("end_scale", num(f.endScale[i]));
+    o.kv("alpha", num(f.alpha[i]));
+    o.close();
+  }
+  o.kv("spray_out_cm_per_sec", num(f.sprayOutCmPerSec));
+  o.kv("spray_up_cm_per_sec", num(f.sprayUpCmPerSec));
+  o.kv("gravity_cm_per_sec2", num(f.gravityCmPerSec2));
+  o.kv("mist_rise_cm_per_sec", num(f.mistRiseCmPerSec));
+  o.kv("mist_out_cm_per_sec", num(f.mistOutCmPerSec));
+  o.kv("foam_out_cm_per_sec", num(f.foamOutCmPerSec));
+  o.kv("wind_carry_cm_per_sec", num(f.windCarryCmPerSec));
+  o.kv("plunge_depth_cm", num(f.plungeDepthCm));
+  o.kv("rainbow_alpha", num(f.rainbowAlpha));
+  o.kv("rainbow_out_cm", num(f.rainbowOutCm));
+  o.kv("rainbow_up_cm", num(f.rainbowUpCm));
+  o.kv("rainbow_scale", num(f.rainbowScale));
+  o.kv("rainbow_view_min", num(f.rainbowViewMin));
+  o.kv("rainbow_view_full", num(f.rainbowViewFull));
+  o.kv("level_fade", num(f.levelFade));
+  o.kv("colour", str(f.colour));
   o.close();
   o.s += "\n}\n";
   return o.s;

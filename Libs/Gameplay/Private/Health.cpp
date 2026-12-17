@@ -2,7 +2,13 @@
 
 #include "ItsHistoryGameplay/Rng.h"
 
+#include <cmath>
+
 namespace ihg {
+
+// The sim's death chance as the card shows it: 0..1. A NaN chance can't be
+// trusted, so it shows (and is refused) as certain.
+static double shownChance(double p) { return std::isnan(p) ? 1.0 : (p < 0.0 ? 0.0 : (p > 1.0 ? 1.0 : p)); }
 
 DareCheck checkDare(const GameplayConfig& cfg, const DareDef& d, double age, int daresToday,
                     double simChance, bool simHasDangerParam) {
@@ -16,18 +22,18 @@ DareCheck checkDare(const GameplayConfig& cfg, const DareDef& d, double age, int
       break;
     case DareTier::Reckless:
       minAge = cfg.dare.recklessMinAge;
-      c.deathChance = simChance;
+      c.deathChance = shownChance(simChance);
       c.callsSim = true;
       if (!simHasDangerParam) { c.reason = "not in this build"; return c; }
       break;
     case DareTier::Deadly:
       minAge = cfg.dare.deadlyMinAge;
-      c.deathChance = simChance;
+      c.deathChance = shownChance(simChance);
       c.callsSim = true;
       break;
   }
   // A certain death isn't a dare: it would be a chosen death.
-  if (c.callsSim && !(simChance < 1.0)) { c.reason = "not in this build"; return c; }
+  if (c.callsSim && !(c.deathChance < 1.0)) { c.reason = "not in this build"; return c; }
   if (age < double(minAge)) { c.reason = "too young"; return c; }
   if (daresToday >= cfg.dare.perPlayedDay) { c.reason = "enough for one day"; return c; }
   c.allowed = true;

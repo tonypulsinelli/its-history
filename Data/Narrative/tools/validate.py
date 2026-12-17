@@ -23,7 +23,7 @@ FILES = [
 TOKENS = {
     "name", "first", "surname", "other", "other_first", "teller", "author",
     "player", "age", "year", "born", "died", "cause", "house", "place", "job",
-    "father", "child", "children_count", "gap", "he_she", "him_her", "his_her",
+    "father", "child", "newest_child", "children_count", "gap", "he_she", "him_her", "his_her",
     "He_She", "His_Her", "relation", "deed",
 }
 
@@ -149,7 +149,9 @@ SIM_OMENS_SNAPSHOT = [
     ("own_name", "past_story", 0), ("old_roof", "home_again", 0),
 ]
 PAST_OMEN_KINDS = {"past_headstone", "past_record", "past_story", "home_again"}
-# Words that would name reincarnation in text the town keeps (Almanac, echoes).
+# Longest almanacOmens hint line (GPL-05 Signs screen).
+HINT_MAX = 110
+# Words that would name reincarnation in text the town keeps (Almanac, echoes, hints).
 REINCARNATION_RE = re.compile(
     r"reincarnat|rebirth|reborn|born again|\bsouls?\b|past (life|lives|self|selves)|"
     r"previous (life|lives)|former (life|lives)|last life|other life|another life|"
@@ -201,7 +203,28 @@ def check_almanac_omens(rare):
                 err(F, oid, f"echo channel '{e.get('channel')}' not in rules.signs.channels")
             if not isinstance(e.get("text"), str) or not e["text"].strip():
                 err(F, oid, "an echo has no text")
-        kept = [o.get("almanac"), o.get("met")] + [e.get("text") for e in echoes]
+        hints = o.get("hints")
+        hint_lines = []
+        if not isinstance(hints, dict):
+            err(F, oid, "needs hints: { faint: [...], strong: [...] }")
+            hints = None
+        for tier in ("faint", "strong") if hints is not None else ():
+            lines = hints.get(tier)
+            if not isinstance(lines, list) or len(lines) < 2:
+                err(F, oid, f"hints.{tier} needs at least 2 lines")
+                continue
+            for h in lines:
+                if not isinstance(h, dict) or h.get("channel") not in channels:
+                    err(F, oid, f"hints.{tier} channel '{h.get('channel') if isinstance(h, dict) else h}' not in rules.signs.channels")
+                    continue
+                t = h.get("text")
+                if not isinstance(t, str) or not t.strip():
+                    err(F, oid, f"a hints.{tier} line has no text")
+                    continue
+                if len(t) > HINT_MAX:
+                    err(F, oid, f"hints.{tier} line is {len(t)} chars (max {HINT_MAX}): \"{t[:60]}\"")
+                hint_lines.append(t)
+        kept = [o.get("almanac"), o.get("met")] + [e.get("text") for e in echoes] + hint_lines
         for t in kept:
             if isinstance(t, str) and REINCARNATION_RE.search(t):
                 err(F, oid, f"the town keeps this line, so it can't name reincarnation: \"{t[:80]}\"")

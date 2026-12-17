@@ -13,7 +13,7 @@
 #include <sstream>
 #include <string>
 
-using namespace ihv;
+using namespace ihveh;
 
 static int failures = 0, checks = 0;
 #define CHECK(cond)                                                     \
@@ -419,12 +419,93 @@ static void testObstacle() {
   }
   CHECK(minDist > 1.5);
   CHECK(tr.states()[size_t(target)].speed < 0.2);
+  // 20 s held up: one honk after hornAfterS; then wait hornRepeatS for another.
+  const uint32_t h0 = tr.states()[size_t(target)].horns;
+  CHECK(h0 >= 1);
+  for (int i = 0; i < 300; ++i) tr.step(0.1, 8.0);
+  const uint32_t h1 = tr.states()[size_t(target)].horns;
+  CHECK(h1 >= h0 && h1 <= h0 + 2);
+}
+
+// NPC life's drives replace the guessed trips of the homes it speaks for.
+static void testNpcDrives() {
+  const Config c = defaultConfig();
+  const Roads& r = town_roads();
+  const Town town = syntheticTown(1);
+  const Fleet fleet = buildFleet(c, town);
+  Conditions spring;
+  const std::vector<Trip> planned = planTrips(c, r, town, fleet, 0, spring);
+  // A home with a car and a bike.
+  std::string home;
+  for (const Home& h : town.homes) {
+    int cars = 0, bikes = 0;
+    for (const Vehicle& v : fleet.vehicles)
+      if (v.role == Role::Household && v.home == h.address) (c.models[size_t(v.model)].kind == Kind::Bike ? bikes : cars)++;
+    if (cars >= 1 && bikes >= 1) { home = h.address; break; }
+  }
+  CHECK(!home.empty());
+  std::string work, shop, school;
+  for (const Workplace& w : town.workplaces) {
+    if (w.kind == "Workplace" && work.empty()) work = w.address;
+    if (w.kind == "Shop" && shop.empty()) shop = w.address;
+    if (w.kind == "School" && school.empty()) school = w.address;
+  }
+  CHECK(!work.empty() && !shop.empty() && !school.empty());
+  std::vector<NpcDrive> drives;
+  auto add = [&](uint64_t person, const std::string& f, const std::string& t, double hour, bool bike) {
+    NpcDrive d;
+    d.person = person;
+    d.from = f;
+    d.to = t;
+    d.departHour = hour;
+    d.bike = bike;
+    d.purpose = bike ? Purpose::School : Purpose::Commute;
+    drives.push_back(d);
+  };
+  add(7, home, work, 8.5, false);
+  add(7, shop, home, 17.25, false);              // walked work -> shop: the car is still at work
+  add(7, home, "Nowhere In Particular", 19.0, false); // no such lot: dropped
+  add(9, home, school, 7.5, true);
+  add(9, school, home, 15.25, true);
+  const std::vector<Trip> merged = mergeNpcDrives(c, r, fleet, planned, drives);
+  int npc = 0, guessedHere = 0;
+  for (const Trip& t : merged) {
+    const Vehicle& v = fleet.vehicles[t.vehicle];
+    if (t.person) {
+      ++npc;
+      CHECK(v.home == home);
+      CHECK((c.models[size_t(v.model)].kind == Kind::Bike) == (t.person == 9));
+    } else if (v.role == Role::Household && v.home == home) {
+      ++guessedHere;
+    }
+  }
+  CHECK(npc == 4);
+  CHECK(guessedHere == 0);
+  for (const Trip& t : merged)
+    if (t.person == 7 && t.departHour == 17.25) CHECK(t.from.address == work && t.to.address == home);
+  size_t others = 0;
+  for (const Trip& t : planned)
+    if (!(fleet.vehicles[t.vehicle].role == Role::Household && fleet.vehicles[t.vehicle].home == home)) ++others;
+  CHECK(merged.size() == others + 4);
+  for (size_t i = 1; i < merged.size(); ++i)
+    CHECK(merged[i - 1].departHour < merged[i].departHour ||
+          (merged[i - 1].departHour == merged[i].departHour && merged[i - 1].vehicle <= merged[i].vehicle));
+  // They really drive: the day runs and the NPC trips all arrive.
+  Traffic tr;
+  tr.reset(c, r, fleet, merged, 5.0, spring);
+  for (int sec = 0; sec < 24 * 3600; ++sec) {
+    const double hour = 5.0 + sec / 3600.0;
+    tr.step(1.0, hour >= 24.0 ? hour - 24.0 : hour);
+  }
+  CHECK(tr.stats().rescued == 0);
+  CHECK(tr.stats().skipped * 10 < tr.stats().departed);
+  CHECK(tr.stats().departed == tr.stats().arrived + tr.movingCount());
 }
 
 int main(int argc, char** argv) {
   const char* filter = argc > 1 ? argv[1] : "";
   struct { const char* name; void (*fn)(); } tests[] = {
-      {"lanes", testLanes}, {"routes", testRoutes}, {"trips", testTrips}, {"day", testDay}, {"obstacle", testObstacle},
+      {"lanes", testLanes}, {"routes", testRoutes}, {"trips", testTrips}, {"day", testDay}, {"obstacle", testObstacle}, {"npc", testNpcDrives},
   };
   for (auto& t : tests) {
     if (*filter && !std::strstr(t.name, filter)) continue;

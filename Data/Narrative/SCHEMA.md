@@ -63,6 +63,7 @@ other `{...}` fails validation. Each maps to sim data (`Sim/Public/ItsHistory/Mo
 | `{job}` | workplace name | `Building::name` of `Person::workplace` |
 | `{father}` | the father in a birth record | `Fact::actors[2]` of a Birth fact |
 | `{child}` | a child's first name | `Person::children` |
+| `{newest_child}` | first name of self's most recently born living child (the newest of all if none live) | SIM-26 `newestChild` |
 | `{children_count}` | number of children | |
 | `{gap}` | years since the soul's last death | `Soul::lastGapYears` |
 | `{he_she}` `{him_her}` `{his_her}` `{He_She}` `{His_Her}` | the subject's pronouns | `Person::sex` |
@@ -79,6 +80,29 @@ Rules:
 - No line over 220 characters; achievement descriptions under 110 **(checked)**.
 - No years written as numbers in templates: use `{year}`, `{born}`, `{died}`.
   The look is a blend of modern with 80s and 90s; the calendar never decides the era.
+
+### Translation-safe text (NAR-13, LOC audit)
+
+Localization extracts every string to a table, turns the pronoun tokens into a
+three-form gender argument (he / she / they) and lets translators reorder the
+sentence. The sim's renderer (`Sim/Private/NarrativeText.cpp`, `expandText`) only
+knows the tokens above: no `|gender(...)`, no `|plural(...)`. So write:
+
+- **No verb that agrees with a pronoun token.** Not `{He_She} was`, `{he_she} is`,
+  `{He_She}'s`, `{he_she} knows`. Use the name (`{first} was`), the object or
+  possessive (`The river took {him_her}`, `before {his_her} birth`), plain past tense
+  (`{He_She} died`, `{He_She} left`), or drop the subject (`Survived by {child}.`).
+  `{he_she}'d` is fine.
+- **No number token followed by a noun that inflects** (`{gap} years`, `{children_count} children`).
+  Say `made it to {age}`, `aged {age}`, or drop the count. The time-skip cards
+  (`{gap} years later`) wait on a plural form in Sim (see `Docs/Studios/narrative-localization.md`).
+- **No article or plural glued to a name.** Not `a {surname}` or `the {surname}s`:
+  write `somebody from the {surname} family`, `the {surname} family`, `any {surname}`.
+- **Prefer the full verb to a contraction on a name** (`{first} is expecting`, not `{first}'s expecting`).
+  A possessive (`{first}'s house`) is allowed; prefer `of`/`from` when it reads as well.
+- **No ALL-CAPS line with a token in it**: names render in mixed case. Write
+  headlines and stones in headline/sentence case; the UI may upper-case the whole
+  line (`ETextTransformPolicy::ToUpper`).
 
 ## Rating rule (checked)
 
@@ -135,8 +159,16 @@ the actor), `achievementProgress`, `unlock` (a rare event or loop hint).
 in `Sim/Public/ItsHistory/Config.h`): the same `id`, `kind` and `param`, in the same order.
 Each has `pastLife` (true exactly for `past_headstone`, `past_record`, `past_story`,
 `home_again`), `simTest`, `almanac` (the Almanac's line, at most 90 chars), `dream`, 2 or 3
-`echoes` on `rules.signs.channels`, `clearWhen`, `clear` and `met`. `almanac`, `met` and echo
-text are kept by the town, so they never name reincarnation.
+`echoes` on `rules.signs.channels`, `hints`, `clearWhen`, `clear` and `met`. `almanac`, `met`,
+echo and hint text are kept by the town, so they never name reincarnation.
+
+`hints` feeds GPL-05's Signs screen (`FIHSignView::HintText`): `{ "faint": [ {"channel",
+"text"}, ... ], "strong": [ ... ] }`, at least 2 lines in each, channels from
+`rules.signs.channels`, each line at most 110 chars, no tokens. `faint` plays when the
+character is a little way toward the Sign (an oblique nudge), `strong` when close (clearer,
+still in-world); the `met` line is the peak. Hints and echoes play whether or not the
+Almanac has been read; only the `clear` line needs it read. Past-life hints point at the
+place or thing, never at "your old" anything.
 
 Every pool event in `events` carries `simOmen`: `{ "omen": <sim omen id or null>, "relation":
 "none" | "implies" | "related", "note" }`. `implies`: earning the event also meets that sim
@@ -183,6 +215,10 @@ reports any rule it can't compile:
 | `story.subject`, `story.tellerIsSubjectsChild` | `hearStory` | the story heard; whether its teller is a child of its subject |
 | `act.witnesses` | `actOnPastLife` | how many saw the slip |
 | `birth.parentMemoryOfPastSelf` | `incarnation` | the lowest impression either parent holds of a past self |
+| `soul.life.matchesMade`, `soul.life.recordsCorrected` (and `soul.ledger.`) | any hook | couples the player introduced (`PlayerApi::introduce`) who married while that life lasted; wrong stories about a past self answered by telling the teller a fact about that self the player read (QA-19) |
+| `self.business.growth` | any hook | population now / population the day the player started the business (`PlayerApi::startBusiness`), best open one; 0 if none (QA-19) |
+| `self.friends.pastEnemies`, `self.enemies.pastEnemies` | any hook | living people in `Soul::pastEnemies` who are now friends both ways / at or below `social.enemyThreshold` in self's eyes (QA-19) |
+| `birth.attendant.family == <name>`, `birth.attendantRemembersPastSelf` | `incarnation` | who attended self's birth (a clinic worker, else the eldest grown-up of `narrative.midwifeFamily`, else the mother's mother) and whether they hold a memory of a past self (QA-19) |
 
 ## Exceptions to strict JSON
 

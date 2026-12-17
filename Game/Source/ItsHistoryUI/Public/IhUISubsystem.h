@@ -245,6 +245,14 @@ public:
 	// Omens met of omens dealt, and whether the next birth is the player's choice.
 	UFUNCTION(BlueprintPure, Category = "It's History|Omens")
 	FIhOmenMeterVM GetOmenMeter() const { return OmenMeter; }
+	// A one-line note about the player as a HUD news toast (brief cards' season news, UI-22).
+	void ShowBriefNews(const FString& Text);
+	// A Sign stirred since the Notebook's Omens page was last opened (UI-21):
+	// the tab shows a dot. Never says which Sign or what it is.
+	UFUNCTION(BlueprintPure, Category = "It's History") bool HasNewSigns() const { return bNewSigns; }
+	UFUNCTION(BlueprintCallable, Category = "It's History") void MarkSignsSeen();
+	// Gameplay's OnSignsChanged (via the gameplay bridge).
+	void HandleSignsChanged();
 
 	// --- reads ------------------------------------------------------------------------
 	UFUNCTION(BlueprintPure, Category = "It's History|UI")
@@ -423,6 +431,13 @@ private:
 public:
 	// UIhTimeSkipScreen while Cinematics plays: hide the HUD and in-game panels, hold cards.
 	void SetCinematicCover(bool bCover);
+	// Cinematics' death, birth and milestone scenes (UI-20), polled by the layout
+	// every frame. OutWeight = letterbox bars 0..1 (the scene's, else the
+	// time-skip's carry-over); OutLine = the milestone's one line while the scene
+	// shows text. True while a scene or the time-skip sequence plays.
+	bool GetSceneBars(float& OutWeight, FText& OutLine) const;
+	// While a scene or the time-skip plays: hide the HUD and in-game panels, hold cards.
+	void SetSceneCover(bool bCover);
 private:
 	// UI's Reduce motion setting, handed to the time-skip cinematic (UI-10).
 	void PushReduceMotionToCinematics();
@@ -515,6 +530,7 @@ private:
 	bool bNotebookVisible = false;
 	bool bPeopleVisible = false;
 	bool bNotebookDirty = true;
+	bool bNewSigns = false;
 	bool bPeopleDirty = true;
 	bool bHudActive = false;
 	bool bLayoutUnavailable = false; // no WBP_PrimaryLayout asset (checked once per run)
@@ -537,6 +553,8 @@ private:
 	bool bMenuCover = false;
 	// The time-skip screen is showing Cinematics' sequence: covered like a menu (UI-10).
 	bool bCinematicCover = false;
+	// A Cinematics scene (death, birth, milestone) is playing (UI-20).
+	bool bSceneCover = false;
 	// ih.ui.moments hold (shot runs): gameplay cards wait in the queue, HUD toasts stay hidden.
 	bool bMomentsHeld = false;
 	// ih.ui.hud hide (proof runs). HudShownVisibility = the Game layer's own visibility to restore.

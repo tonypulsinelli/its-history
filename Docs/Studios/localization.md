@@ -20,6 +20,8 @@ translations and files a card instead of editing source text (see `Docs/STUDIOS.
 | `Data/Localization/budgets.json` | MaxChars per key pattern (220 default, 110 achievement descriptions, 140 speech bubbles). |
 | `Data/Localization/*_baseline.json` | Ratchets: today's overflows (43) and hard-coded strings (424). Only new ones fail. Shrink them as studios fix their text. |
 | `Data/Localization/pseudo_vectors.json` | The pseudo map plus test vectors both the C++ and Python implementations must match. |
+| `Data/Localization/glossary.json` | Translator glossary (79 terms): the credit, the title, the town's names and the game's recurring concepts. See "Glossary". |
+| `Data/Localization/STYLE.md` | Translator style guide: voice per text family, rating and suicide rules, pronouns, syntax, length, era. See "Style guide". |
 
 ## How to run
 
@@ -33,6 +35,34 @@ translations and files a card instead of editing source text (see `Docs/STUDIOS.
 Other studios' changes never fail `local-ci.sh` because of Localization: a Narrative text change, a new
 hard-coded string or a new overflow prints `loc check WARNING` and passes. Localization runs `--strict`,
 re-extracts and re-baselines in its own PRs, and files a card for each new hard-coded string.
+
+## Glossary
+
+`Data/Localization/glossary.json` (`its-history/localization/glossary@1`) lists every term a translator
+must handle the same way everywhere, each with `id`, `term`, `kind`, `definition`, `note` and optional
+`forms` (short forms such as "Lucky's" for "Lucky's Diner"):
+
+- `doNotTranslate`: verbatim in every language ("Apoth/TP"). Checker **error** when missing.
+- `properNoun`: Marrow Falls and every street, park, district and landmark of `Data/Narrative/town.json`;
+  kept as is unless a culture's guide in STYLE.md says otherwise. Checker **warning** when missing.
+- `translateConsistently`: the title (marketing decides per language; English by default), Almanac,
+  Sign, Notebook, ink and pencil, Town Hall, the Falls, headstone, epitaph, the causal-loop and
+  achievement names, the "Year" label... Reviewed by people, not by code.
+
+Matching is whole-word and case-sensitive; a leading "The " is not matched (the article is translated).
+`loc.py check` validates the schema (unique ids and terms, valid kinds, the credit entry) and that
+`doNotTranslate` terms in English rows survive pseudo-localization. `its_history_loc_cli check-translations`
+loads `<TranslationsDir>/../glossary.json` when present, or `--glossary <file>` (ctest passes it).
+When Narrative adds a place or a recurring concept, LOC adds it here.
+
+## Style guide
+
+`Data/Localization/STYLE.md` is what a translator reads first: the voice of each text family (headstones,
+records, the Courier, gossip, NPC lines, the Almanac's cryptic-but-fair Signs, the second-person
+Notebook, achievements), rating M with intimacy off-screen, the suicide rule (never a method), a
+natural they/them neuter form in every language, plural/ordinal/gender syntax with examples, args,
+name order, the "Year N" era rule, MaxChars, and the credit. Per-culture decisions go in its
+"Culture guides" table.
 
 ## Rules for every studio
 
@@ -79,6 +109,28 @@ Game/Source/*, Sim/). The credit "Apoth/TP" is never translated, never pseudo-lo
   pseudo_vectors.json "map" (only letters every UI font has; b m v x q B F M V X Q map to themselves). 3. Pad with "~" so length grows: for source visible length L (code points, args excluded),
   add ceil(L*0.4) if L<=20 else ceil(L*0.3) tildes before the closing "]". 4. Leave {args}, plural/gender/ordinal keywords
   and selectors (one=, other=, |plural( ...) untouched, but pseudo the form texts inside them. 5. "Apoth/TP" untouched.
+
+## Translations (LOC-05a)
+- Layout: Data/Localization/Translations/<culture>/<Table>.csv, <culture> a canonical id from supportedCultures()
+  (en de fr es it pt-BR pt-PT nl sv da nb fi pl ru uk cs tr ja ko zh-Hans zh-Hant ar). Same name, header
+  (Key,SourceString,Comment,MaxChars) and CSV rules as the English table; SourceString holds the TRANSLATED text.
+  Rows pair by Key with Data/Localization/StringTables/<Table>.csv.
+- Missing row = untranslated (counted, not an error). Key no longer in English = stale (warning).
+- Checker: Libs/Localization Translation.h (checkTranslation / checkTranslationTable), run by ctest as
+  `its_history_loc_cli check-translations Data/Localization/StringTables Data/Localization/Translations [--glossary <file>]`
+  (prints per culture: tables, rows translated/total, errors, warnings; exit 1 on errors).
+- Errors: target fails validate(); empty target for a non-empty source; argument sets differ; an arg is a count in
+  one text and a gender in the other; a |plural or |ordinal block lacks a form for a category in
+  requiredCategories(culture) (Plural.h; e.g. ru one/few/many/other, ar zero/one/two/few/many/other, ja other,
+  fr one/many/other, en ordinal one/two/few/other); a |gender block without 3 forms; "Apoth/TP" in the source but not
+  verbatim in the target.
+- Errors also (LOC-05b): the translation's visible length (args as 8) over the English row's MaxChars; a
+  glossary `doNotTranslate` term of the English missing from the translation.
+- Warnings: target identical to the English (unless the row is only args/digits/punctuation); a plural form the
+  culture never selects; stale rows; a file not in canonical CSV form; over 90% of MaxChars; an arg used as a
+  plural/ordinal/gender selector in the translation but only as plain text in English (the game may pass it as
+  text; LOC adds the selector to the English first); a glossary `properNoun` of the English missing.
+- Never commit placeholder or machine-copied translations: leave a row out until it is translated.
 
 ## Font coverage (measured 16 Dec 2026)
 

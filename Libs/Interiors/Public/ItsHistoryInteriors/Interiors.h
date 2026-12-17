@@ -65,6 +65,38 @@ struct RecordRule {
   int hideBelow = 0;
 };
 
+// Data/Interiors/storeys.csv (INT-04): where each floor of a recipe stands. A recipe or
+// floor with no row uses House A's (floor 0 at z 40 under 300 cm, floor 1 at z 360 under 280).
+struct Storey {
+  std::string house;
+  int floor = 0;
+  double z = 0;      // top of the floor, actor cm
+  double height = 0; // floor to ceiling, cm
+};
+
+// Data/Interiors/windows.csv: each window's place, glass size and the way it faces
+// (azimuth, degrees clockwise from north in the actor's frame; +Y = north). For Lighting.
+struct Window {
+  std::string house, room, id, curtain, note;
+  int floor = 0;
+  double x = 0, y = 0, sill = 0, width = 0, height = 0;
+  double azimuth = 0; // 0 north, 90 east, 180 front (-Y), 270 west
+  double size = 0;    // glass area / 6 m^2, 0..1
+};
+
+// Data/Interiors/recipes.csv (INT-06): which recipe dresses which sim building. A row
+// matches the sim's BuildingKind name ("House", "School", "TownHall", "Cemetery",
+// "Workplace") and Building::name ('*' = any other name of that kind). Lookups:
+// Workplaces.h.
+struct RecipeRow {
+  std::string kind, workplace, recipe; // recipe "-" = no interior (yet)
+  std::string jobTag;                  // "-" = from the workplace name (job_<snake case>)
+  bool hasHours = false;
+  double opens = 0, closes = 0;        // 0..24: lit hours of the work floors
+  std::string workFloors;              // "*" or "0|1": floors the opening hours apply to
+  std::string note;
+};
+
 struct LookRow {
   std::string stage, look;
   double wearMin = 0, wearMax = 0;
@@ -106,12 +138,18 @@ struct Data {
   std::vector<RecordRule> records;
   std::vector<LookRow> looks;
   std::vector<Param> params;
+  std::vector<Storey> storeys;
+  std::vector<Window> windows;
+  std::vector<RecipeRow> recipes;
   Tuning tuning;
 
   const Room* room(const std::string& house, const std::string& id) const;
   const Prop* prop(const std::string& id) const;
   // Props of a group, in file order.
   std::vector<const Prop*> group(const std::string& group) const;
+  // Floor top (actor cm) and floor-to-ceiling height of a recipe's floor (storeys.csv).
+  double floorZ(const std::string& house, int floor) const;
+  double ceilingHeight(const std::string& house, int floor) const;
 };
 
 // Parses one file's text (the name picks the format: "rooms.csv", "slots.csv", ...).
@@ -160,6 +198,7 @@ struct House {
   std::vector<RecordIn> records;  // sim Records whose location is this building
   std::vector<Blocked> blocked;
   std::vector<std::string> extraTags; // anything else Unreal wants to test in 'needs'
+                                      // (a workplace: "workplace", "job_<name>"; Interiors.md)
   // Tags of the last household that lived here (tagsFor on them, the day they left
   // or died). An empty house keeps their furniture and what they left behind, so
   // a later life walks into the widow's front room, not a stranger's.
@@ -225,5 +264,8 @@ uint64_t resultHash(const Result& r, const House& house);
 double smoothstep(double e0, double e1, double x);
 uint64_t mix(uint64_t h, uint64_t v);
 uint64_t mixStr(uint64_t h, const std::string& s);
+// The tag a job (sim workplace name) gives: "job_" + snake case ("Corner Store" ->
+// "job_corner_store"); "" when the name has no letters or digits.
+std::string jobTag(const std::string& job);
 
 } // namespace ihi

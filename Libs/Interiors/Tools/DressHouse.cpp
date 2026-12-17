@@ -1,8 +1,8 @@
-// Dresses House A for the INT-01 proof households and prints what a visitor would find
-// (a game by Apoth/TP). Owner: Interiors (INT).
+// Dresses the proof cases (Proof.h: House A's three lives, then the storefront, diner and
+// school) and prints what a visitor would find (a game by Apoth/TP). Owner: Interiors (INT).
 //
-//   its_history_interiors_dress                    # read the three looks
-//   its_history_interiors_dress --write DIR        # write DIR/house_a_<look>.json (Unreal reads these)
+//   its_history_interiors_dress                    # read every look
+//   its_history_interiors_dress --write DIR        # write DIR/<recipe>_<look>.json (Unreal reads these)
 //   its_history_interiors_dress --check DIR        # fail if DIR's files are stale (ctest runs this)
 //   its_history_interiors_dress --data DIR ...     # another Data/Interiors
 #include "ItsHistoryInteriors/Interiors.h"
@@ -38,7 +38,8 @@ bool writeAll(const std::string& path, const std::string& text) {
 }
 
 void story(const ihi::Data& data, const ihi::proof::Case& c, const ihi::Result& r) {
-  std::printf("\n== %s: Wear %.0f, stage %s, look %s\n", c.name.c_str(), c.house.wear, r.stage.c_str(), r.look.c_str());
+  std::printf("\n== %s %s: Wear %.0f, stage %s, look %s%s\n", c.house.recipe.c_str(), c.name.c_str(), c.house.wear,
+              r.stage.c_str(), r.look.c_str(), c.house.occupants.empty() ? " (nobody here)" : "");
   std::printf("   tags:");
   for (const std::string& t : r.tags) std::printf(" %s", t.c_str());
   std::printf("\n   params:");
@@ -110,7 +111,7 @@ int main(int argc, char** argv) {
     } else {
       story(data, c, r);
     }
-    std::printf("Interior hash %s %016" PRIx64 "\n", c.name.c_str(), ihi::resultHash(r, c.house));
+    std::printf("Interior hash %s_%s %016" PRIx64 "\n", c.house.recipe.c_str(), c.name.c_str(), ihi::resultHash(r, c.house));
   }
   return stale ? 1 : 0;
 }

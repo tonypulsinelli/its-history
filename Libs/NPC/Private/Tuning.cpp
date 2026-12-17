@@ -652,6 +652,12 @@ void visit(V& v, Tuning& t) {
   v.f("bandFriendAffinity", t.bands.friendAffinity);
   v.f("bandAcquaintanceFamiliarity", t.bands.acquaintanceFamiliarity);
   v.f("bandDislikedAffinity", t.bands.dislikedAffinity);
+  v.f("journeyDriveOverMetres", t.journeys.driveOverMetres);
+  v.f("journeyMinDriverAge", t.journeys.minDriverAge);
+  v.f("journeyMaxDriverAge", t.journeys.maxDriverAge);
+  v.f("journeyBikeOverMetres", t.journeys.bikeOverMetres);
+  v.f("journeyMinBikeAge", t.journeys.minBikeAge);
+  v.f("journeyBikeShare", t.journeys.bikeShare);
 }
 
 } // namespace

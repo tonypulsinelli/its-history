@@ -24,7 +24,7 @@ season. Births, deaths, omens and loops keep their exact sim days.
 | Path | What it is |
 |---|---|
 | `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity and bands), `SimSigns.h` (header-only: reads this life's Signs out of a running sim; only the UE glue and the sim run include it), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
-| `Libs/Gameplay/Tests/GameplayTests.cpp` | 29 tests; `./its_history_gameplay_tests [name-filter]` |
+| `Libs/Gameplay/Tests/GameplayTests.cpp` | 39 tests; `./its_history_gameplay_tests [name-filter]` |
 | `Libs/Gameplay/Tools/GameplayProto.cpp` | headless prototype: life length per preset, one Autopilot day per stage, `--dump-config` |
 | `Data/Gameplay/gameplay.json` | the shipped tuning, a dump of the C++ defaults (a test checks they match) |
 
@@ -84,8 +84,48 @@ clock so the director's choices land on the preset:
 
 At Standard and 2.0, one played hour at Normal is 16.9 real seconds and a
 free evening (8 played hours) about 2.3 minutes. The UE glue multiplies the
-sim's `realSecondsPerSimDay` by `normalScale`. Numbers come from
-`its_history_gameplay_proto` and move with the data.
+sim's `realSecondsPerSimDay` by `normalScale` (it passes `1 / normalScale` to
+Slice's `SetPaceScale`, which speeds sim time up by its argument; before GPL-04
+it passed `normalScale` itself, so Unreal's clock ran four times faster than
+this model). Numbers come from `its_history_gameplay_proto` and move with the data.
+
+### The Demo preset and brief cards (GPL-04)
+
+SIM-05 added a fourth sim preset, **Demo** (0.625 real hours per 80-year life),
+for the M1 demo (GPL-06): one whole life in 30 to 45 real minutes. The clock
+scales with the preset but the cards don't: 2 s dawn cards (320 a life), 15 s
+school and work beats (about 190) and 20 s milestones put about 76 minutes of
+cards on top of a 35-minute clock, so a Demo life ran about 1.9 h.
+
+`pacing.brief` (in `gameplay.json`) is the rule: a preset under
+`belowHoursPerLife` (**4**) real hours per `referenceLifeYears` (80) life plays
+with **brief cards**: no dawn card (`skipDawnCards`; the season summary is a
+toast), no beat card (`skipBeats`), no stance picker (`skipStance`; last
+season's stance is kept), milestone cards at `cardScale` (**0.5**, so 10 s) and
+`brief.normalScale` (**2.0**) instead of `normalScale`. `ihg::paceFor(pacing,
+realSecondsPerSimDay)` gives the pacing in effect; `estimateLife` uses it. The
+rule reads the preset's pace, not its name, so Brisk, Standard and Unhurried
+(12 h and up) never change, and a new short preset gets brief cards by itself.
+
+| Preset (80-year life) | Before GPL-04, lean-back / skipper | GPL-04, lean-back / skipper |
+|---|---|---|
+| Brisk 12 h | 12.6 h / 9.1 h | 12.6 h / 9.1 h |
+| Standard 18 h | 18.2 h / 13.0 h | 18.2 h / 13.0 h |
+| Unhurried 24 h | 23.8 h / 17.0 h | 23.8 h / 17.0 h |
+| Demo 0.625 h | 1.86 h / 1.68 h (76 min of cards) | **38 min** / 27 min (3 min of cards) |
+
+In Unreal (`UIHGameplaySubsystem`), the glue reads the preset's pace from
+Slice (`GetSecondsPerSimDay() x GetPaceScale()`, guards `IHG_SLICE_SECONDS_PER_DAY`
+and `IHG_SLICE_PACE_READ`) at each new life and whenever it changes. With brief
+cards it skips the stance picker and the beat card, sets
+`FIHSeasonSummary::bBrief` (UI: a toast instead of the dawn card), and ends a
+pausing milestone moment by itself after `FIHPacingView::MilestoneSeconds` real
+seconds (the UI can still dismiss it sooner with `EndMoment`).
+`FIHPacingView::bBriefCards` and `PresetHoursPerLife` tell the UI which mode is on.
+
+Slice and UI still know only three presets (`EIHLifePreset`,
+`UIHSettings::PresetName`), so Unreal can't pick Demo yet; see "Asks to other
+studios".
 
 ### Seeded run in the real sim (GPL-02, GPL-04)
 
@@ -111,23 +151,24 @@ have no workplace (the school is a teacher's job). The UE glue used to wait for
 in Unreal. Fixed with this run.
 
 Results, seeds 1-6, 3 lives each (mean per life; hours = lean-back real hours
-for that life's actual length at the sim's presets):
+for that life's actual length at the sim's presets; Demo with brief cards):
 
-| Style | Lives | Mean age at death | Brisk 12 h | Standard 18 h | Unhurried 24 h | Ever worked | Sim promotions | Dares rolled (deaths) |
-|---|---|---|---|---|---|---|---|---|
-| lean | 18 | 62.2 | 9.8 h | 14.2 h | 18.6 h | 8 of 18 | 30 | 0 |
-| diligent | 18 | 82.9 | 13.6 h | 19.7 h | 25.9 h | 11 of 18 | 43 | 0 |
-| slacker | 18 | 68.3 | 10.8 h | 15.7 h | 20.6 h | 10 of 18 | 0 | 0 |
-| daredevil | 18 | 39.4 | 5.9 h | 8.4 h | 11.0 h | 11 of 18 | 22 | 439 (11) |
+| Style | Lives | Mean age at death | Brisk 12 h | Standard 18 h | Unhurried 24 h | Demo 0.625 h | Ever worked | Sim promotions | Dares rolled (deaths) |
+|---|---|---|---|---|---|---|---|---|---|
+| lean | 18 | 62.2 | 9.8 h | 14.2 h | 18.6 h | 30 min | 8 of 18 | 30 | 0 |
+| diligent | 18 | 82.9 | 13.6 h | 19.7 h | 25.9 h | 41 min | 11 of 18 | 43 | 0 |
+| slacker | 18 | 68.3 | 10.8 h | 15.7 h | 20.6 h | 33 min | 10 of 18 | 0 | 0 |
+| daredevil | 18 | 42.0 | 6.3 h | 9.0 h | 11.8 h | 20 min | 12 of 18 | 30 | 511 (11) |
 
-An 80-year lean-back life: Brisk 12.6 h, Standard 18.2 h, Unhurried 23.8 h.
+An 80-year life, lean-back / skipper: Brisk 12.6 h / 9.1 h, Standard 18.2 h /
+13.0 h, Unhurried 23.8 h / 17.0 h, Demo 38 min / 27 min.
 Readings: healthy habits add years; smoking and drinking cost a few (Tony:
 "just a little"); the dare cooldown and lower odds mean a daredevil rolls
 about 24 risky dares a life and dies of one in 11 of 18 lives. Only about half
 of all lives ever hold a job: a sim job-market question, raised with Sim.
 
-The slice preset (SIM-05) will show up as another column once the sim adds it
-to `pacing.presets`; the run reads the list from the sim config.
+The run reads the preset list from the sim config, so SIM-05's Demo is a
+column of its own (printed in minutes).
 
 ## Economy (GPL-07)
 
@@ -242,6 +283,29 @@ it reaches tens of thousands by middle age. So Build's `renovate_min_wealth` (30
 and `rebuildHouseCost` 450 sit below the new player starter house (4,302).
 These are worth a look when Sim next tunes the economy.
 
+## Edge inputs (QA-LF-GPL, GPL-09)
+
+QA's library sweep of 16 Dec 2026 found hangs and NaN leaks; all fixed, each
+with a test (`fuzz*` in `GameplayTests.cpp`, `gameplay_simrun_rejects_*` in ctest):
+
+- `validate()` range-checks every hour and time field: `clock.dawnHour`,
+  `bedtimeHour` and `wakeHour` per stage, school and work hours (clock hours,
+  0..24), activity hours (0, 24], moodlet hours > 0, `calmHoursForSkip`, card
+  seconds, `signs.markDaysBefore`, milestone ages (>= 0, finite). NaN fails
+  every check, including the pacing multipliers and `normalScale`.
+- The clock wraps hours with `std::fmod` (exact on every C runtime) instead of a
+  loop, so a huge hour can't hang it; NaN and inf read as hour 0.
+- `Needs::tick` ignores zero, negative and NaN hours and caps a tick at
+  `Needs::kMaxTickHours` (100000; inf counts as that). A tick of 1000 hours or
+  more stops stepping once nothing can change and counts the rest at the
+  current mood band; shorter ticks run exactly as before.
+- Clamps in Needs and Career are NaN-safe (`Needs::set` ignores a NaN).
+  `checkDare` shows a death chance in 0..1 (a NaN shows as 1 and is refused).
+  `pickSkip` never picks a NaN or infinite target.
+- `its_history_gameplay_simrun` takes `--seeds N` or `A-B` (whole numbers, A <= B,
+  at most 100000 seeds) and `--lives 1..1000`; anything else exits 2. The
+  prototype's `--seed` is checked the same way.
+
 ## Asks to other studios
 
 - **Sim** (future SIM cards via the coordinator): `takeRisk(what, danger)`;
@@ -256,6 +320,31 @@ These are worth a look when Sim next tunes the economy.
 - **Audio:** loop-day stillness, Sign cues by `signIntensity`.
 - **World art / Town:** Sign set dressing, dare locations.
 - **Slice:** direct control and the Shoulder camera in the player controller.
+  For the Demo preset (GPL-04, GPL-06): add `Demo` to `EIHLifePreset` (after
+  Unhurried, so saved values keep their meaning) and `"Demo"` to
+  `UIHSettings::PresetName`, so `SetLifePreset(Demo)` reaches
+  `ih::realSecondsPerSimDay(cfg, "Demo")`; a demo-build switch (settings or
+  `-ihpreset=Demo`) to start a run at Demo; keep `SetPaceScale`'s 0.1 floor
+  (Gameplay passes 0.5). Nothing in Gameplay needs to change: brief cards follow
+  the pace.
+- **Sim (GPL-10):** (1) Give the "every sign of this life has come to pass"
+  fact a kind or flag (a new `FactKind`, or a flag on `ih::Fact`), so
+  Gameplay and LOC stop matching `kAllOmensMetFactText`. (2) Give
+  `ih::WorkplaceDef` a stable `id` (e.g. `"lumber_mill"`), kept in saves, so
+  gameplay.json ladders and Narrative's beat decks can key by id, not by the
+  English display name.
+- **Narrative (GPL-10):** a `name` per chapter in beats.json `chapters[]`
+  ("Small Hands"), so the title isn't parsed out of "Chapter 2: Small Hands";
+  and the Sign hint lines (see Signs, Asks).
+- **Slice (GPL-10):** the M1 tour can call `ih.gpl.autopilot 1` and
+  `ih.gpl.nextmilestone` (or `SetAutopilotForced`, `SkipToNextMilestone`).
+  The skip only asks `SetSpeed(Ultra)`; if the tour sets a speed itself, that
+  cancels the skip, as a player's speed would.
+- **UI:** Demo is not offered on the new-run screen (SIM-05); `IhUIConverters`'
+  preset list and the life-length picker should skip it, or show it only in the
+  demo build. With `FIHSeasonSummary::bBrief`, show the season as a toast; with
+  `FIHPacingView::bBriefCards`, milestone cards close themselves after
+  `MilestoneSeconds`.
 
 ## Web prototype (GPL-02)
 
@@ -296,12 +385,30 @@ through the sim.
 - UI reads views (`GetMood`, `GetActivity`, `GetQueue`, `GetPacing`,
   `GetObligation`, `GetDares`, `GetHabits`, `GetLastSeason`, `GetSigns`) and listens to
   `OnStanceRequested`, `OnBeatRequested`, `OnSeasonEnded`, `OnActivityChanged`,
-  `OnMoment` and `OnSignsChanged`. UI owns every widget.
+  `OnMoment`, `OnMomentWith` (below) and `OnSignsChanged`. UI owns every widget.
 - The player controller (Slice) calls `QueueActivity`, `SetAutopilot`,
   `ChooseStance`, `AnswerBeat`, `TryDare`, `SetHabit`, `SetPlayerSpeed`,
   `ReturnToDirector`, `SkipAhead` and `LiveOutTheYears`.
 - Config: `Content/ItsHistory/Core/Data/Gameplay/gameplay.json` when staged,
   else `Data/Gameplay/gameplay.json` next to the project.
+
+### Demo hooks for the M1 tour (GPL-06, GPL-10)
+
+Slice drives the demo tour; Gameplay gives it two switches, as console commands
+(`Private/IHGameplayConsole.cpp`) and as BlueprintCallable functions:
+
+| Console | Blueprint | What it does |
+|---|---|---|
+| `ih.gpl.autopilot 0\|1` (no argument: logs the state) | `SetAutopilotForced(bool)` | Autopilot on or off now. On, an idle character picks at once. A later `SetAutopilot` from the UI still wins. |
+| `ih.gpl.nextmilestone` | `SkipToNextMilestone()` (returns false outside a living life) | Runs at Ultra until the next milestone moment fires (an age milestone, or an event one such as a wedding if it comes first). That moment then holds the clock as usual (brief cards end it after `MilestoneSeconds`), and after `EndMoment` the director paces again. |
+
+The skip goes through the same speed request as Skip ahead
+(`UIHSimSubsystem::SetSpeed(Ultra)`); Gameplay never steps the sim, Slice's
+subsystem runs the clock. While it runs, stance pickers and beat cards are
+skipped (last stance kept), a loop day doesn't slow it, and
+`FIHPacingView::bSkipping` and `bSkippingToMilestone` are true (`SkipTo` is
+"The next milestone"). The player picking a speed, any outside `SetSpeed`, or
+the life ending cancels it. `IsSkippingToMilestone()` reads the state.
 
 ### Sim hooks that are not merged yet
 
@@ -316,9 +423,11 @@ compiles and runs with all of them missing.
 | `IHG_SIM_LIFESTYLE` | SIM-11 `setLifestyle(double)` (the glue passes 0..1, 1 = healthiest) | health score shown, sim health unchanged |
 | `IHG_SIM_UNBORN` | SIM-13 `unbornChildren()` | no loop-day marking for due dates |
 | `IHG_SIM_KEEP_TO_SELF` | SIM-22 `keepToYourself(bool)` / `keepsToSelf()` | the habit costs Social and Autopilot avoids company, but the town still seeks you out |
-| `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` | Normal runs at the raw clock (lives ~half length) |
+| `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` (the glue passes `1 / normalScale`) | Normal runs at the raw clock (lives ~half length) |
+| `IHG_SLICE_SECONDS_PER_DAY`, `IHG_SLICE_PACE_READ` | Slice `GetSecondsPerSimDay()`, `GetPaceScale()` | the glue can't see the preset's pace: never brief cards (GPL-04) |
 | `IHG_SLICE_VERB_PLACE` | Slice `FIHVerbOption::Place` | the sim records no place for a dare death |
-| `IHG_SIM_OMEN_READ` | asked of Sim: `bool readInAlmanac` on `ih::OmenState` (Model.h) | read state comes from the Almanac record's facts the player's self knows (see Signs) |
+| `IHG_SIM_OMEN_READ` | SIM-26 (PR #188): `bool readInAlmanac` on `ih::OmenState` (Model.h) | read state comes from the Almanac record's facts the player's self knows (see Signs) |
+| `IHG_SIM_PAST_HOME` | SIM-26 (PR #188): public `bool livesInPastHome(const World&, SoulId)` in Simulation.h | `SimSigns.h` keeps its copy of Fate.cpp's rule. Without the define (the sim run) `SimSigns.h` finds the sim's function by argument-dependent lookup when Simulation.h declares it, and its template copy otherwise |
 | `IHG_SLICE_VERB_DANGER` | Slice `FIHVerbOption::Danger` (`float Danger` in IHTypes.h) | Reckless dares off; Deadly is the plain takeRisk |
 
 Dares go through `DoVerb(TakeRisk)`. With `IHG_SIM_RISK_COOLDOWN == 1` and
@@ -351,12 +460,52 @@ Narrative owns `Data/Narrative/beats.json`; Gameplay reads it (`Libs/Gameplay` `
   actors); the sim's "every sign of this life has come to pass" fact is
   `Fact.Omen.All` and shows all_omens_met instead; Friendship/Bond/Wedding name the other actor. `first_*` milestones show
   once a life.
+- `OnMomentWith(FName Id, FText Label, int32 OtherPersonId)` (GPL-09, asked by
+  Cinematics) fires right after `OnMoment`, for every moment, with the same Id and
+  Label. `OtherPersonId` is the sim person id (`ih::PersonId`) of the other person in
+  the moment, or -1:
+
+  | Moment | OtherPersonId |
+  |---|---|
+  | `first_friend`, `first_love`, `wedding` (Fact Friendship, Bond, Wedding) | the other actor, the one `{other_first}` names |
+  | `child_born` | the newborn, the one `{child}` names |
+  | `loss` | the family member who died |
+  | everything else: age milestones, `first_job`, `promoted`, `graduated`, `omen_met`, `all_omens_met`, `loop_day`, `dare`, `deathbed` | -1 |
+
+  It comes from `FactMilestone::with` in `Libs/Gameplay` (`Beats.h`). `OnMoment` is
+  unchanged; bind either one.
 - Chapter cards: `GetChapterTitle` / `GetChapterSubtitle` read beats.json first.
 - Dares: Marrow Falls has no railway, so gameplay.json uses Narrative's labels
   (`church_lane_cart`, `truck_bend`, `bridge_girders`); `dareLabel` also applies any
   `labelOverride` at runtime.
 - Staging: `Content/ItsHistory/Core/Data/Narrative/beats.json`, else
   `Data/Narrative/beats.json` next to the project.
+
+## Localization (GPL-10)
+
+What Gameplay changed for the LOC studio's asks, and what waits on others:
+
+- **School and work labels.** `FIHActivityView::Label` during school is
+  `NSLOCTEXT("ItsHistoryGameplay", "AtSchool", "At school")`. At work it is
+  `FText::Format` with named args `{Workplace}` (the sim's workplace name) and
+  `{JobTitle}` (the ladder title): key `AtWorkAs` "At work, {JobTitle}", or
+  `AtWorkplace` "At work, {Workplace}" when the workplace has no ladder. Both
+  args are passed to both patterns, so a translation may use either. The values
+  themselves are still data in English (gameplay.json ladders, the sim's names).
+- **Chapter titles.** `GetChapterTitle` formats
+  `NSLOCTEXT("ItsHistoryGameplay", "ChapterTitle", "Chapter {Number}: {Name}")`.
+  `{Number}` is 1 (infant) to 5 (elder) (`ihg::chapterNumber`). `{Name}` is
+  the chapter's `name`: gameplay.json `chapters[].name` (new; `title` stays for
+  older readers) or beats.json `chapters[].name`, else the title without its
+  leading "Chapter N: " (`ihg::chapterName`). A title in another form is shown
+  as it is.
+- **"Every sign has come to pass".** Sim has no fact kind or flag for it yet,
+  so `ihg::factEventName` (Beats.cpp) is the one place that matches the text,
+  with a TODO; the glue calls it, and `simrun --check` fails if the copy drifts
+  from `ih::kAllOmensMetFactText`.
+- **Ladders by workplace id.** `TownConfig::workplaces` (`ih::WorkplaceDef`) has
+  no id, only `name`, so `gameplay.json` ladders and beat decks still join by
+  display name. Asked of Sim below.
 
 ## Signs (GPL-05)
 
@@ -381,7 +530,13 @@ the Almanac has been read**: the world doesn't know what you've read.
   `omenReadInAlmanac(world, soul, index)` and `simSigns(world, signsCfg)`, one
   `SimSign` per omen of the player's current life. The UE glue and the sim run
   share it, so both read the sim the same way. It only reads.
-- Tests: `everyOmenKindHasACase`, `signBandsAndReadings`, `omensAndSigns`.
+- Partial steps (GPL-10, below): `OmenCounts` also carries the sim steps
+  towards the yes/no omens, `omenNearBand` turns them into a band, and
+  `omenProgress(cfg, ...)` / `readSign` raise progress to that band's floor
+  (`bandFloorProgress`). Met is still only the sim's.
+- Hint lines (GPL-10, below): `parseSignHints`, `pickSignHint`.
+- Tests: `everyOmenKindHasACase`, `signBandsAndReadings`, `omensAndSigns`,
+  `partialSigns`, `signHintLines`, `shippedSignHints`.
 - The sim run prints each life's Signs (dealt, met, read, seasons with a band
   change). `--check` fails if a sim omen kind has no case, or if the sim met an
   omen whose counts never go back down (age, diaries, child, past_*) while the
@@ -400,6 +555,56 @@ Counts can reach 1 up to a week before the sim's weekly check marks the omen
 met; until then the Sign stays Strong. Both edges are in `gameplay.json`
 (`signs.signsFrom`, `signs.strongFrom`).
 
+### Partial progress for the yes/no omens (GPL-10)
+
+Narrative found that the yes/no omens jumped from 0 to met, so their Faint and
+Strong hints never played, and `heir` at 2 of 3 children (0.667) sat under
+`signsFrom` (0.75). Each now reads a step the sim keeps (`SimSigns.h`
+`omenCountsFromSim`). A step only raises progress to its band's floor; the sim
+alone decides met, and only met is Peak.
+
+| Omen (kind) | Faint | Strong | Read from |
+|---|---|---|---|
+| `sworn_enemy` (enemy) | progress = the closest mutual dislike / `social.enemyThreshold` (Faint from 0.75 of the way, Strong from about 0.84) | | living contacts; the milder side of the two opinions counts, as the sim's test needs both |
+| `vows` (married) | courting | a partner, not married yet (waiting for the sim's yearly wedding roll) | `World::courtships`, `Person::partner` |
+| `heir` (child) | one child short (2 of 3) | | `Person::children` |
+| `own_grave` (past_headstone) | knows a fact written on a past self's standing headstone | | `Record` (Headstone, subject a past self), `World::knows` |
+| `own_hand` (past_record) | knows a fact held in a legible record by a past self's hand | such a record lies in the current home | `Record::author`, `location`, `condition` (as `PlayerApi::readRecord` checks) |
+| `own_name` (past_story) | a living contact carries a second-hand memory of a past self (`Memory::hops > 0`, as the sim's count needs) | a household member does | `Person::memories` |
+| `old_roof` (home_again) | none | none | |
+
+Not done, and why: the sim keeps no position for the player, so "near or at the
+place" (a past self's grave, an old home) can't be read; it is Unreal's to
+know. `old_roof` has no honest step: a past home still standing is true from
+birth in most second lives, so it would hint all life long without the player
+getting any closer. `beloved`, `old_bones` and `ink` were already fractions.
+
+Seeds 1-6, 3 lives each, all four styles: lives where the Sign hinted (Faint or
+Strong) before the sim met it, of lives it was dealt (before GPL-10, every
+yes/no omen was 0): beloved 25/31, sworn_enemy 4/34, vows 28/33, heir 34/42,
+old_bones 20/36, ink 36/48, own_grave 0/17, own_hand 12/13, own_name 17/19,
+old_roof 0/15. The sim run prints this line after its summary.
+
+### Hint lines (GPL-10)
+
+Narrative's hint bank lives in `Data/Narrative/rare_events.json`, under
+`almanacOmens`: per omen id, `hints.faint` and `hints.strong`, each an array of
+`{channel, text}`. `parseSignHints` reads `almanacOmens.<omen id>.hints` and
+also `almanacOmens.omens[]` entries with `id` and `hints` (the file's current
+layout). A file without hints gives an empty bank; that is not an error.
+
+`pickSignHint` gives the line for a Sign at Faint or Strong (none at None or
+Peak; Peak is the `omen_met` milestone), from age `signs.hintsFromAge` (7),
+whether or not the Almanac was read. The pick is
+`roll01(person seed, omen index, salt("sign_hint_faint" / "sign_hint_strong"))`,
+so a band keeps its line for the whole life. In Unreal the glue loads the bank
+at start (`Content/ItsHistory/Core/Data/Narrative/rare_events.json` when
+staged, else `Data/Narrative/rare_events.json`) and fills
+`FIHSignView::HintText` (the name stays `HintText`) and `HintChannel` (FName:
+radio, stranger, tv...). When the bank lacks the omen or band, both stay
+empty. Narrative's rare_events.json (NAR-11) has 3 faint and 3 strong lines for
+all 10 omens; `shippedSignHints` checks the shipped file loads them all.
+
 ### Unreal
 
 - `TArray<FIHSignView> UIHGameplaySubsystem::GetSigns() const` (BlueprintPure):
@@ -408,7 +613,8 @@ met; until then the Sign stays Strong. Both edges are in `gameplay.json`
   (IHGameplayTypes.h): `Id` and `Kind` (FName: the sim's OmenDef id and kind),
   `Param`, `Progress` 0..1, `Intensity` 0..1, `Band` (`EIHSignBand`: None,
   Faint, Strong, Peak), `bMet`, `bRead`, `AlmanacText` (the Almanac's line,
-  filled only once `bRead`), `HintText` (empty until Narrative's bank, below).
+  filled only once `bRead`), `HintText` and `HintChannel` (Narrative's hint
+  line and how it is delivered; see Hint lines).
 - `OnSignsChanged(const TArray<FIHSignView>& Signs)`: fired at a season close
   when any Sign's band changed since the last close. A new life snapshots its
   bands without firing, so the first close fires only on a real crossing.
@@ -416,34 +622,25 @@ met; until then the Sign stays Strong. Both edges are in `gameplay.json`
   writes one Omen fact per omen into the Almanac record (`Soul::almanac`), in
   `Soul::omens` order, and `PlayerApi::readRecord` teaches them to the reader.
   So `bRead` means the player's current self knows that fact from a record
-  (`KnowledgeSource::PublicRecord` or `Read`). If Sim adds
-  `bool readInAlmanac` to `OmenState`, the Build.cs switches
-  `IHG_SIM_OMEN_READ` on and the glue reads that instead.
+  (`KnowledgeSource::PublicRecord` or `Read`). Sim's PR #188 (SIM-26) adds
+  `bool readInAlmanac` to `OmenState`; once it is merged, the Build.cs
+  switches `IHG_SIM_OMEN_READ` on and the glue reads that instead.
 - UI owns every widget. Audio cues on `Intensity` or `Band`; World art and Town
   dress the set by `Kind` and `Band`.
 
 ### Asks
 
-- **Sim:** (1) Add `bool readInAlmanac = false;` to `ih::OmenState`. Set it in
-  `PlayerApi::readRecord` when the current self reads its own Almanac, and save
-  it in `Save.cpp` (bump `save::kVersion`). Today Gameplay works out the read
-  state from the Almanac record's facts, which relies on them staying one per
-  omen in `Soul::omens` order. That order is not a written contract. (2) If
-  that flag isn't wanted, write the order down as a contract in
-  `Fate.cpp drawOmens` and Model.h. (3) Make
-  `bool livesInPastHome(const World&, SoulId)` public (it is in Sim/Private
-  today), so `SimSigns.h` doesn't have to copy it. No omen kind lacks data:
-  every kind's count can be read from `Sim/Public`.
-- **Narrative:** Gameplay needs a Sign hint bank in Data/Narrative, keyed by the
-  sim's omen ids (`beloved`, `sworn_enemy`, `vows`, `heir`, `old_bones`, `ink`,
-  `own_grave`, `own_hand`, `own_name`, `old_roof`) or by kind. It should hold
-  lines for each band (Faint and Strong; Peak is the existing `omen_met`
-  milestone) and say how each line is delivered (radio, stranger, headline...).
-  None exists today: `rare_events.json` has dreams and echoes, but for its own
-  36 proposed events, not the sim's omen pool. Please also settle a conflict:
-  `rare_events.json` says echoes come only after the Almanac is read, while the
-  Signs design hints whether or not it was read. Every Sign carries `bRead`,
-  so the UI can follow either rule.
+- **Sim:** PR #188 (SIM-26) answers the earlier asks: `OmenState::readInAlmanac`
+  and a public `livesInPastHome`. Gameplay switches to both by itself when it
+  merges (`IHG_SIM_OMEN_READ`, `IHG_SIM_PAST_HOME`). Please keep the
+  signature `bool livesInPastHome(const World& w, SoulId soul)` in
+  `namespace ih` in Simulation.h, as the Build.cs looks for that text.
+- **Narrative:** add the hint lines under `almanacOmens` in `rare_events.json`:
+  for each omen, `hints.faint` and `hints.strong`, arrays of `{channel, text}`,
+  either on the `almanacOmens.omens[]` entry or as `almanacOmens.<omen id>.hints`.
+  Gameplay reads both shapes. Lines play from age 7, read or not; one is picked
+  per life, omen and band. `old_roof` never reaches Faint or Strong before it
+  is met, and `own_grave` rarely does, so those two need only a line or two.
 - **UI:** build the Notebook's Signs page from `GetSigns()`. Show `AlmanacText`
   only when `bRead`; otherwise show `notebook_signs_empty`. Add a cue on
   `OnSignsChanged`. Never show `Kind`, `Param` or `Progress` for a Sign whose

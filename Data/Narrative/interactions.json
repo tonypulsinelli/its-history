@@ -617,7 +617,7 @@
         "stranger": {
           "actor": [
             "Sorry to butt in, but you two have to meet. This is {name}.",
-            "You're new? Then meet {first}. {He_She} knows where everything is."
+            "You're new? Then meet {first}, who knows where everything is."
           ],
           "reply": ["Hi. Okay. Hi.", "Thank you. I've been lost since the welcome sign."]
         },
@@ -645,12 +645,12 @@
         "enemy": {
           "actor": [
             "Look, I know you hate me. But you'd like {first}.",
-            "{first}'s new in town. Show {first} the worst of it, you're the expert."
+            "{first} is new in town. Show {first} the worst of it, you're the expert."
           ],
           "reply": ["Anyone you like, I'm suspicious of.", "Hi, {first}. Run."]
         },
         "partner": {
-          "actor": ["Honey, this is {name}, from work.", "This is {first}. {He_She}'s the one I keep talking about. The pie one."],
+          "actor": ["Honey, this is {name}, from work.", "This is {first}, the one I keep talking about. The pie one."],
           "reply": ["Oh! The pie one. Hello, pie one.", "Nice to finally put a face to the complaining."]
         },
         "family": {
@@ -1283,7 +1283,7 @@
       "fail": {
         "affinity": { "value": -0.08 },
         "romance": { "value": -0.1 },
-        "fact": { "factKind": "Breakup", "significance": 0.4, "text": "{other_first} turned down {first}'s proposal" }
+        "fact": { "factKind": "Breakup", "significance": 0.4, "text": "{other_first} turned down a proposal from {first}" }
       },
       "memoryWritten": {
         "factKind": "Town",
@@ -1573,7 +1573,7 @@
       },
       "fail": {
         "affinity": { "value": -0.15, "dir": "both" },
-        "fact": { "factKind": "Feud", "significance": 0.45, "text": "{other_first} stood up to {first}'s threats" }
+        "fact": { "factKind": "Feud", "significance": 0.45, "text": "{other_first} stood up to threats from {first}" }
       },
       "memoryWritten": { "factKind": "Feud", "significance": 0.45, "text": "{first} threatened {other_first}" },
       "witnessRule": {

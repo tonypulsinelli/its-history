@@ -690,6 +690,223 @@ def b_hose_reel(m, sx, sy, sz, v):
     m.box("Metal", (sx - 10, c - 3, 2), (sx, c + 3, 8), 1)                 # spray nozzle on the ground
 
 
+# ---------------------------------------------------------------------------
+# trees (WLD-09): seasonal street and yard trees
+# ---------------------------------------------------------------------------
+# Bark = the Wood slot (M_ITH_Building, bark instance via kit_street.json 'materials'); leaves = the
+# Foliage slot (M_ITH_Foliage). Every leaf clump is ONE convex solid, so kitgen writes one stable
+# random per clump into COLOR_0.B (kitgen.PART_RANDOM_SLOTS): the master colours the clumps through
+# yellow/orange/red by it in autumn and clips them away in that order, leaving the limbs bare.
+# Limbs reach ~75 % of the way into their clump, so the winter silhouette still reads as a crown.
+def _hash01(i, salt=0):
+    """Deterministic hash -> [0,1) (no random generator, no Python hash())."""
+    x = (i * 2654435761 + salt * 40503 + 12345) & 0xFFFFFFFF
+    x ^= x >> 13
+    x = (x * 1274126177) & 0xFFFFFFFF
+    x ^= x >> 16
+    return x / 4294967296.0
+
+
+def clump(m, slot, c, r, bevel=0.0):
+    """Leaf clump: faceted ellipsoid from 26 face directions; axis faces sit exactly at c +/- r."""
+    kg = _kg()
+    normals, offsets, labels = [], [], []
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1):
+            for l in (-1, 0, 1):
+                if i == j == l == 0:
+                    continue
+                ln = math.sqrt(i * i + j * j + l * l)
+                n = (i / ln, j / ln, l / ln)
+                d = n[0] * c[0] + n[1] * c[1] + n[2] * c[2] + math.sqrt(
+                    (r[0] * n[0]) ** 2 + (r[1] * n[1]) ** 2 + (r[2] * n[2]) ** 2)
+                normals.append(n)
+                offsets.append(d)
+                labels.append(f"b{len(labels)}")
+    m.add(slot, kg.Solid(normals, offsets, labels), bevel)
+
+
+def limb(m, slot, p0, p1, r0, r1, n=6, bevel=0.0):
+    """Tapered n-sided branch along any 3D direction (apothem r0 at p0, r1 at p1), flat end caps."""
+    kg = _kg()
+    d = [p1[i] - p0[i] for i in range(3)]
+    L = math.sqrt(sum(v * v for v in d))
+    d = [v / L for v in d]
+    a = (0.0, 0.0, 1.0) if abs(d[2]) < 0.9 else (1.0, 0.0, 0.0)
+    u = [a[1] * d[2] - a[2] * d[1], a[2] * d[0] - a[0] * d[2], a[0] * d[1] - a[1] * d[0]]
+    lu = math.sqrt(sum(v * v for v in u))
+    u = [v / lu for v in u]
+    w = [d[1] * u[2] - d[2] * u[1], d[2] * u[0] - d[0] * u[2], d[0] * u[1] - d[1] * u[0]]
+    normals, offsets, labels = [], [], []
+    for k in range(n):
+        phi = 2 * math.pi * k / n
+        e = [math.cos(phi) * u[i] + math.sin(phi) * w[i] for i in range(3)]
+        nrm = [e[i] * L + d[i] * (r0 - r1) for i in range(3)]
+        q = [p0[i] + r0 * e[i] for i in range(3)]
+        normals.append(nrm)
+        offsets.append(sum(nrm[i] * q[i] for i in range(3)))
+        labels.append(f"s{k}")
+    normals += [[-v for v in d], d]
+    offsets += [-sum(d[i] * p0[i] for i in range(3)), sum(d[i] * p1[i] for i in range(3))]
+    labels += ["-a", "+a"]
+    m.add(slot, kg.Solid(normals, offsets, labels), bevel)
+
+
+def _crown_clumps(sx, sy, sz, zc, az, n, rmin, rmax, salt, flat=0.8, low=-0.45):
+    """Leaf clump list [(centre, radii)] filling an ellipsoid crown centred (sx/2, sy/2, zc) whose
+    horizontal semi-axes are sx/2, sy/2 (vertical az, top exactly at sz). Five 'extreme' clumps touch
+    the module box (+-X, +-Y, top) so the mesh fills it exactly; the rest sit on a jittered Fibonacci
+    shell over the upper crown (directions with z > low), so the bare trunk shows under the crown."""
+    cx, cy = sx / 2.0, sy / 2.0
+    ax, ay = sx / 2.0, sy / 2.0
+    out = []
+    golden = math.pi * (3.0 - math.sqrt(5.0))
+    for i in range(n):
+        z = 1.0 - (1.0 - low) * (i + 0.5) / n
+        rr = math.sqrt(max(0.0, 1.0 - z * z))
+        phi = i * golden + 2 * math.pi * _hash01(salt, 7)
+        r = rmin + (rmax - rmin) * _hash01(i, salt)
+        shell = 0.62 + 0.38 * _hash01(i, salt + 1)
+        rad = (r, r, r * flat)
+        c = (cx + math.cos(phi) * rr * (ax - r) * shell,
+             cy + math.sin(phi) * rr * (ay - r) * shell,
+             min(sz - rad[2], zc + z * (az - rad[2]) * shell))
+        out.append((c, rad))
+    r = rmax
+    rad = (r, r, r * flat)
+    for k, c in enumerate(((r, cy, zc), (sx - r, cy, zc), (cx, r, zc), (cx, sy - r, zc))):
+        ang = 0.25 * (_hash01(k, salt + 3) - 0.5)          # a little off-axis, still touching the face
+        if k < 2:
+            c = (c[0], cy + ang * (ay - r), zc + 0.3 * (az - rad[2]) * (_hash01(k, salt + 4) - 0.3))
+        else:
+            c = (cx + ang * (ax - r), c[1], zc + 0.3 * (az - rad[2]) * (_hash01(k, salt + 4) - 0.3))
+        out.append((c, rad))
+    out.append(((cx + 0.1 * (ax - r) * (_hash01(9, salt) - 0.5), cy, sz - rad[2]), rad))
+    return out
+
+
+def _deciduous(m, sx, sy, sz, v, spec):
+    """Trunk + scaffold limbs + a twig into every clump (Wood), clumps (Foliage), base ring (Ground/Metal)."""
+    cx, cy = sx / 2.0, sy / 2.0
+    salt = spec["salt"]
+    rt, clear = spec["trunk_r"], spec["clear"]
+    # ground: grate (iron frame on soil, street) or lawn (mulch ring)
+    if v == "grate":
+        m.box("Ground", (cx - 56, cy - 56, 0), (cx + 56, cy + 56, 1.5), 0.5)
+        for (x0, y0, x1, y1) in ((cx - 60, cy - 60, cx + 60, cy - 52), (cx - 60, cy + 52, cx + 60, cy + 60),
+                                 (cx - 60, cy - 52, cx - 52, cy + 52), (cx + 52, cy - 52, cx + 60, cy + 52)):
+            m.box("Metal", (x0, y0, 0), (x1, y1, 3), 1.0)
+        for k in range(-3, 4):
+            if abs(k) <= 1:
+                continue                      # the trunk opening
+            m.box("Metal", (cx - 52, cy + k * 14 - 2, 0), (cx + 52, cy + k * 14 + 2, 2.5), 0.4)
+        for k in (-1, 1):
+            m.box("Metal", (cx - 52, cy + k * 26 - 2, 0), (cx - rt - 8, cy + k * 26 + 2, 2.5), 0.4)
+            m.box("Metal", (cx + rt + 8, cy + k * 26 - 2, 0), (cx + 52, cy + k * 26 + 2, 2.5), 0.4)
+    elif v != "bare_ground":
+        m.prism("Ground", "z", ngon(cx, cy, spec.get("mulch", 70), 12), 0, 3, 1.0)
+    # trunk with a root flare, then a leader up into the crown
+    frustum(m, "Wood", cx, cy, 0, 30, rt + 9, rt, 8, 1.0)
+    lean = spec.get("lean", 0.0)
+    top = (cx + lean, cy, clear + 0.55 * (sz - clear))
+    limb(m, "Wood", (cx, cy, 28), (cx + lean * 0.5, cy, clear), rt, rt * 0.82, 8)
+    limb(m, "Wood", (cx + lean * 0.5, cy, clear - 5), top, rt * 0.82, rt * 0.4, 8)
+    # scaffold limbs
+    K = spec["limbs"]
+    segs = []
+    for k in range(K):
+        phi = 2 * math.pi * (k + 0.35 * _hash01(k, salt + 11)) / K
+        zb = clear - 10 + (top[2] - clear) * (k / float(K)) * 0.8
+        reach = spec["reach"] * (0.8 + 0.2 * _hash01(k, salt + 12))
+        rise = spec["rise"] * (0.8 + 0.4 * _hash01(k, salt + 13))
+        p0 = (cx + lean * 0.5, cy, zb)
+        p1 = (cx + math.cos(phi) * reach * (sx / 2.0), cy + math.sin(phi) * reach * (sy / 2.0),
+              min(sz - 60, zb + rise))
+        limb(m, "Wood", p0, p1, rt * 0.55, rt * 0.22, 6)
+        segs.append((p0, p1))
+    segs.append(((cx + lean * 0.5, cy, clear - 5), top))
+    # crown: clumps, each fed by a twig from the nearest point on a scaffold limb (or the leader), taken in
+    # the outer half of that limb so the bare crown branches along its limbs instead of from their tips
+    clumps = _crown_clumps(sx, sy, sz, spec["zc"], spec["az"], spec["clumps"], spec["rmin"], spec["rmax"],
+                           salt, spec.get("flat", 0.8), spec.get("low", -0.45))
+
+    def on_seg(c, seg):
+        a, b = seg
+        ab = [b[j] - a[j] for j in range(3)]
+        t = sum((c[j] - a[j]) * ab[j] for j in range(3)) / max(1e-9, sum(v * v for v in ab))
+        t = min(1.0, max(0.45, t))
+        q = tuple(a[j] + t * ab[j] for j in range(3))
+        return sum((c[j] - q[j]) ** 2 for j in range(3)), q
+
+    for i, (c, rad) in enumerate(clumps):
+        hub = min((on_seg(c, sg) for sg in segs), key=lambda dq: dq[0])[1]
+        tip = tuple(hub[j] + 0.75 * (c[j] - hub[j]) for j in range(3))
+        if sum((tip[j] - hub[j]) ** 2 for j in range(3)) > 400.0:
+            limb(m, "Wood", hub, tip, spec["twig"], spec["twig"] * 0.45, 5)
+    for c, rad in clumps:
+        clump(m, "Foliage", c, rad)
+
+
+TREE_SPECS = {
+    # maple: round crown, clear trunk to ~2.5 m (sidewalk clearance), red-leaning autumn (MI LeafHue)
+    "SM_StreetTree_Maple": dict(salt=11, trunk_r=14.0, clear=250.0, zc=560.0, az=320.0, clumps=56,
+                                rmin=62.0, rmax=92.0, limbs=6, reach=0.55, rise=200.0, twig=4.0, mulch=70),
+    # oak: broad, flatter crown, thick trunk, near-horizontal scaffold limbs
+    "SM_StreetTree_Oak": dict(salt=23, trunk_r=24.0, clear=280.0, zc=640.0, az=360.0, clumps=72,
+                              rmin=80.0, rmax=125.0, limbs=7, reach=0.6, rise=150.0, twig=5.0, flat=0.72,
+                              mulch=90),
+    # birch: small oval crown, slim slightly leaning white trunk, small clumps
+    "SM_YardTree_Birch": dict(salt=37, trunk_r=8.0, clear=200.0, zc=400.0, az=200.0, clumps=40,
+                              rmin=38.0, rmax=58.0, limbs=5, reach=0.5, rise=180.0, twig=2.5, lean=12.0,
+                              mulch=50, low=-0.6),
+}
+
+
+def b_street_tree_maple(m, sx, sy, sz, v):
+    """Street maple ~8.8 m, 7 m crown. Variants: grate (sidewalk, iron tree grate) / lawn (mulch ring)."""
+    _deciduous(m, sx, sy, sz, v or "grate", TREE_SPECS["SM_StreetTree_Maple"])
+
+
+def b_street_tree_oak(m, sx, sy, sz, v):
+    """Street oak ~10 m, broad 10 m crown. Variants: grate / lawn."""
+    _deciduous(m, sx, sy, sz, v or "grate", TREE_SPECS["SM_StreetTree_Oak"])
+
+
+def b_yard_tree_birch(m, sx, sy, sz, v):
+    """Yard birch ~6 m: white bark (MI override), small yellow-leaning crown, mulch ring."""
+    _deciduous(m, sx, sy, sz, "lawn", TREE_SPECS["SM_YardTree_Birch"])
+
+
+def b_tree_conifer(m, sx, sy, sz, v):
+    """Spruce ~9 m: trunk + seven stacked 8-sided cone tiers (each tier one Foliage part), evergreen."""
+    cx, cy = sx / 2.0, sy / 2.0
+    m.prism("Ground", "z", ngon(cx, cy, 60, 12), 0, 3, 1.0)                     # needle litter ring
+    frustum(m, "Wood", cx, cy, 0, 30, 20, 13, 8, 1.0)
+    frustum(m, "Wood", cx, cy, 30, sz - 60, 13, 3, 8, 0.0)
+    tiers = 7
+    z0, R = 90.0, sx / 2.0
+    for k in range(tiers):
+        t = k / float(tiers - 1)
+        zb = z0 + (sz - 160.0 - z0) * t * 0.92
+        h = 260.0 - 90.0 * t
+        r0 = R * (1.0 - 0.78 * t)
+        ztop = min(sz, zb + h) if k < tiers - 1 else sz
+        # tiers alternate a few degrees so their facets don't line up
+        if k == 0:
+            frustum(m, "Foliage", cx, cy, zb, ztop, r0, 10.0, 8, 0.0)
+        else:
+            j = 6.0 * (_hash01(k, 53) - 0.5)
+            frustum(m, "Foliage", cx + j, cy - j, zb, ztop, r0, 8.0, 8, 0.0)
+        # drooping skirt clumps under the lower tiers break the cone outline
+        if k < 3:
+            for q in range(4):
+                a = 2 * math.pi * (q + 0.5 + 0.3 * _hash01(q + 4 * k, 59)) / 4.0
+                rr = r0 * 0.55
+                cr = 0.3 * r0
+                clump(m, "Foliage", (cx + math.cos(a) * rr, cy + math.sin(a) * rr, zb + 25.0),
+                      (cr, cr, 22.0))
+
+
 BUILDERS = {
     "SM_StreetLight_Cobra": b_streetlight_cobra,
     "SM_PostLamp_Acorn": b_postlamp_acorn,
@@ -725,4 +942,8 @@ BUILDERS = {
     "SM_LeafPile": b_leaf_pile,
     "SM_KidBike": b_kid_bike,
     "SM_HoseReel": b_hose_reel,
+    "SM_StreetTree_Maple": b_street_tree_maple,
+    "SM_StreetTree_Oak": b_street_tree_oak,
+    "SM_YardTree_Birch": b_yard_tree_birch,
+    "SM_Tree_Conifer": b_tree_conifer,
 }

@@ -409,9 +409,12 @@ def main():
                                 "referenced_by_driver": bool(refs), "references": refs,
                                 "implemented_by_AIHCharacter": False}
     if refs:
-        C.warn("driver AnimBP %s uses %s; AIHCharacter does not implement it (gait/stance default)"
-               % (driver_pkg, PAWN_INTERFACE))
-        report["missing"].append(MANUAL_PAWN_INTERFACE)
+        # Not blocking: the interface defaults are Gait=Walk, Stance=Stand, which is what
+        # townsfolk do (velocity still comes from the CharacterMovementComponent). Running
+        # needs the Blueprint subclass below; it is a note, not a reason to stay off.
+        C.log("driver AnimBP %s uses %s; AIHCharacter does not implement it, so gait/stance use the "
+              "interface defaults (walk, stand). For runs: %s" % (driver_pkg, PAWN_INTERFACE, MANUAL_PAWN_INTERFACE))
+        report.setdefault("notes", []).append(MANUAL_PAWN_INTERFACE)
     elif driver_pkg:
         C.log("driver AnimBP %s does not reference %s" % (driver_pkg, PAWN_INTERFACE))
 

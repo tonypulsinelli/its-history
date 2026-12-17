@@ -1,10 +1,12 @@
 // Libs/Localization tests. Plain checks, no framework (like the other libs).
 // It's History, a game by Apoth/TP.
 #include "ItsHistoryLocalization/Format.h"
+#include "ItsHistoryLocalization/Glossary.h"
 #include "ItsHistoryLocalization/Measure.h"
 #include "ItsHistoryLocalization/Plural.h"
 #include "ItsHistoryLocalization/Pseudo.h"
 #include "ItsHistoryLocalization/StringTable.h"
+#include "ItsHistoryLocalization/Translation.h"
 
 #include "MiniJson.h"
 
@@ -16,6 +18,7 @@
 #include <sstream>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 using namespace ih::loc;
@@ -394,6 +397,232 @@ static void testStringTable() {
   CHECK(!isValidKey("a/b"));
 }
 
+// ---------------------------------------------------------------- translations (LOC-05a)
+
+static std::string cats(const std::vector<PluralCategory>& v) {
+  std::string s;
+  for (PluralCategory c : v) s += std::string(s.empty() ? "" : ",") + categoryName(c);
+  return s;
+}
+
+// requiredCategories must agree with pluralCategory / ordinalCategory: every
+// category an integer produces is in the set, and every category in the set
+// (other than "other", always required by the syntax) is produced by some n.
+static void testRequiredCategories() {
+  CHECK_EQ(cats(requiredCategories("en", false)), "one,other");
+  CHECK_EQ(cats(requiredCategories("ru", false)), "one,few,many,other");
+  CHECK_EQ(cats(requiredCategories("ar", false)), "zero,one,two,few,many,other");
+  CHECK_EQ(cats(requiredCategories("ja", false)), "other");
+  CHECK_EQ(cats(requiredCategories("fr", false)), "one,many,other");
+  CHECK_EQ(cats(requiredCategories("en", true)), "one,two,few,other");
+  CHECK_EQ(cats(requiredCategories("en-GB", true)), "one,two,few,other");
+  CHECK_EQ(cats(requiredCategories("cs", false)), "one,few,other");
+
+  std::vector<int64_t> ns;
+  for (int64_t n = 0; n <= 2000; ++n) ns.push_back(n);
+  for (int64_t n = 2001; n <= 2000000; n += 997) ns.push_back(n);
+  for (int64_t n : {1000000, 2000000, 1000001, 1000011, 1000100, 1999999}) ns.push_back(n);
+  for (const char* culture : supportedCultures()) {
+    for (bool ordinal : {false, true}) {
+      const std::vector<PluralCategory> need = requiredCategories(culture, ordinal);
+      CHECK(!need.empty() && need.back() == PluralCategory::Other);
+      CHECK(std::is_sorted(need.begin(), need.end()));
+      bool seen[6] = {};
+      for (int64_t n : ns) {
+        const PluralCategory c = ordinal ? ordinalCategory(culture, n) : pluralCategory(culture, n);
+        seen[size_t(c)] = true;
+        if (std::find(need.begin(), need.end(), c) == need.end()) {
+          std::printf("  %s %s: n=%lld gives %s, not in {%s}\n", culture, ordinal ? "ordinal" : "cardinal",
+                      (long long)n, categoryName(c), cats(need).c_str());
+          CHECK(false);
+          break;
+        }
+      }
+      for (PluralCategory c : need) {
+        if (c == PluralCategory::Other || seen[size_t(c)]) continue;
+        std::printf("  %s %s: %s is never produced\n", culture, ordinal ? "ordinal" : "cardinal", categoryName(c));
+        CHECK(false);
+      }
+    }
+  }
+}
+
+static bool hasIssue(const std::vector<Issue>& is, bool error, const char* text) {
+  for (const Issue& i : is)
+    if (i.error == error && i.message.find(text) != std::string::npos) return true;
+  return false;
+}
+
+static void dump(const std::vector<Issue>& is) {
+  for (const Issue& i : is) std::printf("    %s @%zu: %s\n", i.error ? "error" : "warning", i.offset, i.message.c_str());
+}
+
+static void testTranslation() {
+  const char* enCount = "{n}|plural(one=one apple,other={n} apples) for {first}";
+  // Good: every required form, same args.
+  {
+    const char* ru = "{n}|plural(one={n} яблоко,few={n} яблока,many={n} яблок,other={n} яблока) для {first}";
+    const char* ar = "{n}|plural(zero=لا تفاح,one=تفاحة,two=تفاحتان,few={n} تفاحات,many={n} تفاحة,other={n} تفاحة) لـ {first}";
+    const char* ja = "{first}に{n}|plural(other={n}個のりんご)";
+    const char* fr = "{n}|plural(one={n} pomme,many={n} de pommes,other={n} pommes) pour {first}";
+    for (auto [target, culture] : {std::pair<const char*, const char*>{ru, "ru"}, {ar, "ar"}, {ja, "ja"}, {fr, "fr"},
+                                   {fr, "fr-CA"}}) {
+      const std::vector<Issue> is = checkTranslation(enCount, target, culture);
+      if (!is.empty()) dump(is);
+      CHECK(is.empty());
+    }
+  }
+  // Bad: missing categories.
+  {
+    const std::vector<Issue> ru = checkTranslation(enCount, "{n}|plural(one={n} яблоко,other={n} яблок) для {first}", "ru");
+    CHECK(hasErrors(ru));
+    CHECK(hasIssue(ru, true, "no 'few' form"));
+    CHECK(hasIssue(ru, true, "no 'many' form"));
+    const std::vector<Issue> ar = checkTranslation(enCount, "{n}|plural(one=تفاحة,other={n} تفاحة) لـ {first}", "ar");
+    CHECK(hasIssue(ar, true, "no 'zero' form") && hasIssue(ar, true, "no 'two' form"));
+    const std::vector<Issue> fr = checkTranslation(enCount, "{n}|plural(one={n} pomme,other={n} pommes) pour {first}", "fr");
+    CHECK(hasIssue(fr, true, "no 'many' form (fr needs one, many, other)"));
+    // ja: an extra 'one' form is dead text, a warning only.
+    const std::vector<Issue> ja = checkTranslation(enCount, "{first}に{n}|plural(one=りんご,other={n}個のりんご)", "ja");
+    CHECK(!hasErrors(ja));
+    CHECK(hasIssue(ja, false, "'one' on {n} is never used in ja"));
+  }
+  // Ordinals.
+  {
+    const char* src = "the {n}|ordinal(one=st,two=nd,few=rd,other=th) child";
+    CHECK(checkTranslation(src, "le {n}|ordinal(one=er,other=e) enfant", "fr").empty());
+    CHECK(checkTranslation(src, "{n}番目の子", "ja").empty());
+    CHECK(hasIssue(checkTranslation(src, "the {n}|ordinal(one=st,other=th) kid", "en-GB"), true, "no 'two' form"));
+    CHECK(checkTranslation(src, "{n}|ordinal(one=er,other=e)", "fr").empty());
+  }
+  // Arguments: same set required, kinds must agree.
+  {
+    CHECK(hasIssue(checkTranslation("{first} met {other}", "{first} встретил", "ru"), true, "{other} of the source is missing"));
+    CHECK(hasIssue(checkTranslation("{first} left", "{first} ушёл {house}", "ru"), true, "{house} is not in the source"));
+    const char* g = "{subject_g}|gender(He,She,They) left";
+    CHECK(checkTranslation(g, "{subject_g}|gender(Il,Elle,Iel) est parti", "fr").empty());
+    CHECK(hasIssue(checkTranslation(g, "{subject_g}|gender(Il,Elle) est parti", "fr"), true, "neuter"));
+    CHECK(hasIssue(checkTranslation(g, "{subject_g}|plural(one=Il,many=Ils,other=Ils) est parti", "fr"), true,
+                   "gender in the source"));
+    CHECK(hasIssue(checkTranslation(enCount, "{n}|gender(a,b,c) {first}", "ja"), true, "count in the source but a gender"));
+  }
+  // validate() errors, empty target, the credit, untranslated.
+  {
+    CHECK(hasIssue(checkTranslation("{first} left", "{first ушёл", "ru"), true, "unbalanced"));
+    CHECK(hasIssue(checkTranslation("{first} left", "", "ru"), true, "empty"));
+    CHECK(checkTranslation("", "", "ru").empty());
+    CHECK(hasIssue(checkTranslation("A game by Apoth/TP", "Une jeu d'Apoth-TP", "fr"), true, "Apoth/TP"));
+    CHECK(checkTranslation("A game by Apoth/TP", "Un jeu d'Apoth/TP", "fr").empty());
+    CHECK(hasIssue(checkTranslation("Hello {first}", "Hello {first}", "fr"), false, "untranslated"));
+    CHECK(!hasErrors(checkTranslation("Hello {first}", "Hello {first}", "fr")));
+    CHECK(checkTranslation("{first}: {n}%", "{first}: {n}%", "fr").empty());  // only args and punctuation
+    CHECK(checkTranslation("Apoth/TP", "Apoth/TP", "ja").empty());
+    CHECK(hasIssue(checkTranslation("x", "y", "klingon"), true, "unsupported culture"));
+  }
+  // Tables: pairing by key, untranslated rows, stale rows.
+  {
+    const std::string h = "Key,SourceString,Comment,MaxChars\n";
+    const ReadResult en = readStringTableCsv(h + "a,\"{n}|plural(one=apple,other=apples)\",c,\nb,Hello,c,\nc,Bye,c,\n");
+    const ReadResult ru = readStringTableCsv(h + "a,\"{n}|plural(one=яблоко,other=яблок)\",c,\nb,Привет,c,\nz,Old,c,\n");
+    CHECK(en.ok() && ru.ok());
+    const TableCheck tc = checkTranslationTable(en.table, ru.table, "ru");
+    CHECK(tc.total == 3 && tc.translated == 2 && tc.stale == 1);
+    CHECK(tc.errors() == 2);  // a: no few, no many
+    CHECK(tc.warnings() == 1);
+    CHECK(tc.issues.back().key == "z" && !tc.issues.back().issue.error);
+    for (const RowIssue& ri : tc.issues)
+      if (ri.issue.error) CHECK(ri.key == "a");
+  }
+}
+
+// LOC-05b: selector added by a translation, MaxChars, glossary.
+static void testTranslationFollowUps() {
+  // (a) A selector the English never uses on that arg: a warning, not an error.
+  {
+    const std::vector<Issue> pl = checkTranslation("{first} has {n} apples", "{first} ma {n}|plural(one=jabłko,few=jabłka,many=jabłek,other=jabłka)", "pl");
+    CHECK(!hasErrors(pl));
+    CHECK(hasIssue(pl, false, "{n} is used as a plural/ordinal count here but only as plain text"));
+    const std::vector<Issue> fr = checkTranslation("{first} left", "{first}|gender(Il,Elle,Iel) est parti", "fr");
+    CHECK(!hasErrors(fr));
+    CHECK(hasIssue(fr, false, "{first} is used as a gender here"));
+    CHECK(hasIssue(fr, false, "Ask LOC to add the selector to the English first"));
+    // Same selector kind as English: no warning.
+    CHECK(checkTranslation("{n}|plural(one=a,other=b)", "{n}|plural(one=x,many=y,other=z)", "fr").empty());
+  }
+  // (b) Length against the English MaxChars (args count 8): error over, warning over 90%.
+  {
+    const std::string h = "Key,SourceString,Comment,MaxChars\n";
+    const ReadResult en = readStringTableCsv(h + "a,Hi {first},c,20\nb,Hello,c,10\nc,Bye,c,10\nd,Long,c,\n");
+    const ReadResult de = readStringTableCsv(h + "a,Hallo {first} und so,c,20\nb,Guten Tag!,c,10\nc,Tschüss,c,10\n"
+                                                 "d,Ein sehr sehr langer deutscher Satz ohne Grenze,c,\n");
+    CHECK(en.ok() && de.ok());
+    CHECK(visibleLength("Hallo {first} und so") == 21);
+    const TableCheck tc = checkTranslationTable(en.table, de.table, "de");
+    CHECK(tc.errors() == 1 && tc.warnings() == 1);
+    bool aErr = false, bWarn = false;
+    for (const RowIssue& ri : tc.issues) {
+      if (ri.key == "a" && ri.issue.error && ri.issue.message.find("too long: 21 chars") != std::string::npos) aErr = true;
+      if (ri.key == "b" && !ri.issue.error && ri.issue.message.find("over 90%") != std::string::npos) bWarn = true;
+      CHECK(ri.key != "c" && ri.key != "d");  // 7 of 10 is under 90%; no MaxChars = no limit
+    }
+    CHECK(aErr && bWarn);
+  }
+  // (c) Glossary.
+  {
+    Glossary g;
+    std::string err;
+    const char* json = R"({"schema":"its-history/localization/glossary@1","credit":"Apoth/TP","terms":[
+      {"id":"credit","term":"Apoth/TP","kind":"doNotTranslate","definition":"d","note":"n"},
+      {"id":"town","term":"Marrow Falls","kind":"properNoun","definition":"d","note":"n"},
+      {"id":"tavern","term":"The Undertow","kind":"properNoun","definition":"d","note":"n","forms":["Undertow Bar"]},
+      {"id":"almanac","term":"Almanac","kind":"translateConsistently","definition":"d","note":"n"}]})";
+    CHECK(readGlossaryJson(json, g, err));
+    CHECK(g.terms.size() == 4 && g.terms[2].forms.size() == 1 && g.terms[0].kind == GlossaryKind::DoNotTranslate);
+    CHECK(!readGlossaryJson(R"({"schema":"x","terms":[]})", g, err) && err.find("schema") != std::string::npos);
+    CHECK(!readGlossaryJson(R"({"schema":"its-history/localization/glossary@1","terms":[{"id":"a","term":"A","kind":"maybe"}]})", g, err) &&
+          err.find("kind") != std::string::npos);
+    CHECK(!readGlossaryJson(R"({"schema":"its-history/localization/glossary@1","terms":[{"id":"a","term":"A","kind":"properNoun"},{"id":"a","term":"B","kind":"properNoun"}]})", g, err) &&
+          err.find("duplicate") != std::string::npos);
+    CHECK(!readGlossaryJson(R"({"schema":"its-history/localization/glossary@1","terms":[{"id":"a","term":"","kind":"properNoun"}]})", g, err));
+    CHECK(!readGlossaryJson("{not json", g, err));
+    CHECK(readGlossaryJson(json, g, err));
+
+    CHECK(containsTerm("Drinks at the Undertow.", "The Undertow"));
+    CHECK(!containsTerm("Undertows", "The Undertow"));
+    CHECK(!containsTerm("XMarrow Falls", "Marrow Falls"));
+    CHECK(containsTerm("(Marrow Falls)", "Marrow Falls"));
+    CHECK(!containsTerm("marrow falls", "Marrow Falls"));
+
+    CHECK(checkGlossary("Welcome to Marrow Falls", "Willkommen in Marrow Falls", g).empty());
+    const std::vector<Issue> pn = checkGlossary("Welcome to Marrow Falls", "Добро пожаловать в Марроу-Фоллс", g);
+    CHECK(pn.size() == 1 && !hasErrors(pn) && hasIssue(pn, false, "proper noun \"Marrow Falls\" (town)"));
+    CHECK(hasIssue(checkGlossary("By Apoth/TP", "Par Apoth-TP", g), true, "\"Apoth/TP\" (credit) must stay verbatim"));
+    CHECK(checkGlossary("The Almanac", "L'Almanach", g).empty());       // translateConsistently: not checked
+    CHECK(checkGlossary("Night at the Undertow", "Nacht im Undertow", g).empty());
+    CHECK(hasIssue(checkGlossary("The Undertow Bar", "Die Undertow-Kneipe", g), false, "\"Undertow Bar\" (tavern)"));
+    CHECK(checkGlossary("A quiet night", "Eine ruhige Nacht", g).empty());  // nothing in the English
+
+    const std::string h = "Key,SourceString,Comment,MaxChars\n";
+    const ReadResult en = readStringTableCsv(h + "a,Marrow Falls,c,\nb,Hello,c,\n");
+    const ReadResult ru = readStringTableCsv(h + "a,Марроу-Фоллс,c,\nb,Привет,c,\n");
+    CHECK(checkTranslationTable(en.table, ru.table, "ru").issues.empty());
+    const TableCheck tc = checkTranslationTable(en.table, ru.table, "ru", &g);
+    CHECK(tc.errors() == 0 && tc.warnings() == 1 && tc.issues[0].key == "a");
+  }
+  // The committed glossary loads.
+  {
+    std::string text, err;
+    Glossary g;
+    CHECK(readFile(std::string(IHLOC_DATA_DIR) + "/glossary.json", text));
+    CHECK(readGlossaryJson(text, g, err));
+    if (!err.empty()) std::printf("  glossary.json: %s\n", err.c_str());
+    bool credit = false;
+    for (const GlossaryTerm& t : g.terms) credit = credit || (t.term == "Apoth/TP" && t.kind == GlossaryKind::DoNotTranslate);
+    CHECK(credit);
+    std::printf("  glossary.json: %zu term(s)\n", g.terms.size());
+  }
+}
+
 // Every CSV under Data/Localization/StringTables (if any): reads clean, every
 // SourceString validates, and the file round-trips byte-identical.
 static void testDataTables() {
@@ -455,6 +684,9 @@ int main(int argc, char** argv) {
       {"pseudo_vectors", testPseudoVectors},
       {"string_table", testStringTable},
       {"data_tables", testDataTables},
+      {"required_categories", testRequiredCategories},
+      {"translation", testTranslation},
+      {"translation_follow_ups", testTranslationFollowUps},
   };
   for (auto& t : tests) {
     if (*filter && !std::strstr(t.name, filter)) continue;
