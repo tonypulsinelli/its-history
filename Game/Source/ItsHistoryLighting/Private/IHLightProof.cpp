@@ -38,7 +38,8 @@ bool AIHLightProof::Setup()
 {
 	UWorld* World = GetWorld();
 	UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
-	if (!Sim || !Sim->HasRun()) return false;
+	// Wait for a living player: during the rebirth beat the life grade is still black and white.
+	if (!Sim || !Sim->HasRun() || Sim->GetPhase() != EIHPhase::Living) return false;
 
 	// Our sky, even if DefaultGame.ini doesn't name it yet.
 	AIHLightingAtmosphere* Sky = AIHLightingAtmosphere::Get(this);
@@ -121,13 +122,21 @@ void AIHLightProof::Tick(float DeltaSeconds)
 	}
 
 	const FShot& S = Shots[Index];
+	// A cinematic that ends mid-proof hands the view back to the overview pawn: take it back every shot.
+	auto HoldCamera = [this]()
+	{
+		APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+		if (PC && Camera && PC->GetViewTarget() != Camera) PC->SetViewTarget(Camera);
+	};
 	if (!bApplied)
 	{
 		bApplied = true;
+		HoldCamera();
 		if (AIHLightingAtmosphere* Sky = AIHLightingAtmosphere::Get(this)) Sky->SetLightOverride(S.Season, S.Hour, S.Weather);
 	}
 	if (!bShotRequested && Timer >= SettleSeconds)
 	{
+		HoldCamera();
 		const FString Path = FPaths::Combine(Dir, S.Name + TEXT(".png"));
 		FScreenshotRequest::RequestScreenshot(Path, false, false);
 		bShotRequested = true;
