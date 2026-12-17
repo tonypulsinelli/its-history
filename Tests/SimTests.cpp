@@ -700,6 +700,9 @@ TEST_CASE(medicine_costs_an_action_and_money_and_cannot_be_stacked) {
   CHECK(f.me().medicineUntil == w.today + w.cfg.health.playerMedicineDays);
   CHECK(!api.takeMedicine()); // still on a course: nothing spent
   CHECK(api.actionsLeft() == actions - 1);
+  f.me().medicineUntil = w.today + w.cfg.health.medicineRenewDays + 1;
+  CHECK(!api.takeMedicine()); // one day too early to renew
+  CHECK(hh.wealth == 1000 - w.cfg.health.medicineCourseCost);
   // Near the end of a course it can be renewed; dearer with the clinic shut.
   f.me().medicineUntil = w.today + w.cfg.health.medicineRenewDays;
   w.clinicOpen = false;
@@ -712,6 +715,18 @@ TEST_CASE(medicine_costs_an_action_and_money_and_cannot_be_stacked) {
   w.playerActionsUsed = 0;
   CHECK(!api.takeMedicine());
   CHECK(hh.wealth == 1 && api.actionsLeft() == w.cfg.player.actionsPerWeek);
+  // No actions left this week: refused, nothing taken.
+  hh.wealth = 1000;
+  w.playerActionsUsed = w.cfg.player.actionsPerWeek;
+  CHECK(!api.takeMedicine());
+  CHECK(hh.wealth == 1000);
+  // A broken config never pays the player.
+  w.playerActionsUsed = 0;
+  w.cfg.health.medicineCourseCost = -50;
+  CHECK(!api.takeMedicine());
+  w.cfg.health.medicineCourseCost = std::numeric_limits<double>::quiet_NaN();
+  CHECK(!api.takeMedicine());
+  CHECK(hh.wealth == 1000);
 }
 
 TEST_CASE(feuds_can_turn_deadly_and_the_town_learns_who_did_it) {

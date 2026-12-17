@@ -516,9 +516,12 @@ bool PlayerApi::takeMedicine() {
   Person& me = self();
   if (me.medicineUntil != kNone && me.medicineUntil - w.today > hc.medicineRenewDays) return false; // still on a course
   const double cost = medicineCost();
-  if (me.household == kNone || w.household(me.household).wealth < cost) return false;
+  if (!std::isfinite(cost) || cost < 0.0) return false; // a broken config never pays the player
+  if (me.household == kNone || me.household >= HouseholdId(w.households.size())) return false;
+  Household& hh = w.household(me.household);
+  if (hh.dissolved || hh.wealth < cost) return false;
   if (!spend()) return false;
-  w.household(me.household).wealth -= cost;
+  hh.wealth -= cost;
   me.medicineUntil = w.today + hc.playerMedicineDays;
   return true;
 }
