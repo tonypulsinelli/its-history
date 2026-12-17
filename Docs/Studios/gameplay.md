@@ -24,7 +24,7 @@ season. Births, deaths, omens and loops keep their exact sim days.
 | Path | What it is |
 |---|---|
 | `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity and bands), `SimSigns.h` (header-only: reads this life's Signs out of a running sim; only the UE glue and the sim run include it), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
-| `Libs/Gameplay/Tests/GameplayTests.cpp` | 31 tests; `./its_history_gameplay_tests [name-filter]` |
+| `Libs/Gameplay/Tests/GameplayTests.cpp` | 36 tests; `./its_history_gameplay_tests [name-filter]` |
 | `Libs/Gameplay/Tools/GameplayProto.cpp` | headless prototype: life length per preset, one Autopilot day per stage, `--dump-config` |
 | `Data/Gameplay/gameplay.json` | the shipped tuning, a dump of the C++ defaults (a test checks they match) |
 
@@ -283,6 +283,29 @@ it reaches tens of thousands by middle age. So Build's `renovate_min_wealth` (30
 and `rebuildHouseCost` 450 sit below the new player starter house (4,302).
 These are worth a look when Sim next tunes the economy.
 
+## Edge inputs (QA-LF-GPL, GPL-09)
+
+QA's library sweep of 16 Dec 2026 found hangs and NaN leaks; all fixed, each
+with a test (`fuzz*` in `GameplayTests.cpp`, `gameplay_simrun_rejects_*` in ctest):
+
+- `validate()` range-checks every hour and time field: `clock.dawnHour`,
+  `bedtimeHour` and `wakeHour` per stage, school and work hours (clock hours,
+  0..24), activity hours (0, 24], moodlet hours > 0, `calmHoursForSkip`, card
+  seconds, `signs.markDaysBefore`, milestone ages (>= 0, finite). NaN fails
+  every check, including the pacing multipliers and `normalScale`.
+- The clock wraps hours with `std::fmod` (exact on every C runtime) instead of a
+  loop, so a huge hour can't hang it; NaN and inf read as hour 0.
+- `Needs::tick` ignores zero, negative and NaN hours and caps a tick at
+  `Needs::kMaxTickHours` (100000; inf counts as that). A tick of 1000 hours or
+  more stops stepping once nothing can change and counts the rest at the
+  current mood band; shorter ticks run exactly as before.
+- Clamps in Needs and Career are NaN-safe (`Needs::set` ignores a NaN).
+  `checkDare` shows a death chance in 0..1 (a NaN shows as 1 and is refused).
+  `pickSkip` never picks a NaN or infinite target.
+- `its_history_gameplay_simrun` takes `--seeds N` or `A-B` (whole numbers, A <= B,
+  at most 100000 seeds) and `--lives 1..1000`; anything else exits 2. The
+  prototype's `--seed` is checked the same way.
+
 ## Asks to other studios
 
 - **Sim** (future SIM cards via the coordinator): `takeRisk(what, danger)`;
@@ -349,7 +372,7 @@ through the sim.
 - UI reads views (`GetMood`, `GetActivity`, `GetQueue`, `GetPacing`,
   `GetObligation`, `GetDares`, `GetHabits`, `GetLastSeason`, `GetSigns`) and listens to
   `OnStanceRequested`, `OnBeatRequested`, `OnSeasonEnded`, `OnActivityChanged`,
-  `OnMoment` and `OnSignsChanged`. UI owns every widget.
+  `OnMoment`, `OnMomentWith` (below) and `OnSignsChanged`. UI owns every widget.
 - The player controller (Slice) calls `QueueActivity`, `SetAutopilot`,
   `ChooseStance`, `AnswerBeat`, `TryDare`, `SetHabit`, `SetPlayerSpeed`,
   `ReturnToDirector`, `SkipAhead` and `LiveOutTheYears`.
@@ -405,6 +428,20 @@ Narrative owns `Data/Narrative/beats.json`; Gameplay reads it (`Libs/Gameplay` `
   actors); the sim's "every sign of this life has come to pass" fact is
   `Fact.Omen.All` and shows all_omens_met instead; Friendship/Bond/Wedding name the other actor. `first_*` milestones show
   once a life.
+- `OnMomentWith(FName Id, FText Label, int32 OtherPersonId)` (GPL-09, asked by
+  Cinematics) fires right after `OnMoment`, for every moment, with the same Id and
+  Label. `OtherPersonId` is the sim person id (`ih::PersonId`) of the other person in
+  the moment, or -1:
+
+  | Moment | OtherPersonId |
+  |---|---|
+  | `first_friend`, `first_love`, `wedding` (Fact Friendship, Bond, Wedding) | the other actor, the one `{other_first}` names |
+  | `child_born` | the newborn, the one `{child}` names |
+  | `loss` | the family member who died |
+  | everything else: age milestones, `first_job`, `promoted`, `graduated`, `omen_met`, `all_omens_met`, `loop_day`, `dare`, `deathbed` | -1 |
+
+  It comes from `FactMilestone::with` in `Libs/Gameplay` (`Beats.h`). `OnMoment` is
+  unchanged; bind either one.
 - Chapter cards: `GetChapterTitle` / `GetChapterSubtitle` read beats.json first.
 - Dares: Marrow Falls has no railway, so gameplay.json uses Narrative's labels
   (`church_lane_cart`, `truck_bend`, `bridge_girders`); `dareLabel` also applies any

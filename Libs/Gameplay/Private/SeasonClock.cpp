@@ -1,5 +1,7 @@
 #include "ItsHistoryGameplay/SeasonClock.h"
 
+#include <cmath>
+
 namespace ihg {
 
 const char* toString(Season s) {
@@ -12,9 +14,14 @@ const char* toString(Season s) {
   return "?";
 }
 
+// Into [0, 24). std::fmod is exact (IEEE remainder of the operands), so it is
+// the same on every C runtime, and it can't loop on a huge hour the way
+// repeated subtraction did (QA-LF-GPL-1). A non-finite hour reads as 0.
 static double wrap24(double h) {
-  while (h >= 24.0) h -= 24.0;
-  while (h < 0.0) h += 24.0;
+  if (!std::isfinite(h)) return 0.0;
+  h = std::fmod(h, 24.0);
+  if (h < 0.0) h += 24.0;
+  if (h >= 24.0) h = 0.0; // a tiny negative h rounds up to 24.0 when wrapped
   return h;
 }
 
