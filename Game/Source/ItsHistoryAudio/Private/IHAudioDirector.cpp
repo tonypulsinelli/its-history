@@ -106,14 +106,20 @@ const UIHAudioSet* UIHAudioDirector::GetSet()
 	if (!Set && !bSetFailed)
 	{
 		const UIHSettings* S = UIHSettings::Get();
-		if (S && !S->AudioSet.IsNull())
+		if (!S || S->AudioSet.IsNull())
+		{
+			// Nothing will play: say so once, so a silent build explains itself.
+			bSetFailed = true;
+			UE_LOG(LogIHAudio, Warning, TEXT("IH_AUDIO no AudioSet in [/Script/ItsHistorySim.IHSettings] (DefaultGame.ini): no music, ambience or time-skip sound."));
+		}
+		else
 		{
 			Set = S->AudioSet.LoadSynchronous();
 			if (!Set)
 			{
 				// Don't retry every frame; say so once.
 				bSetFailed = true;
-				UE_LOG(LogTemp, Warning, TEXT("ItsHistoryAudio: AudioSet %s did not load; no music or ambience."), *S->AudioSet.ToString());
+				UE_LOG(LogIHAudio, Warning, TEXT("IH_AUDIO AudioSet %s did not load (not cooked or not imported): no music or ambience."), *S->AudioSet.ToString());
 			}
 		}
 	}

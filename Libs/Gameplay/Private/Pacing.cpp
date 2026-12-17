@@ -2,6 +2,8 @@
 
 #include "ItsHistoryGameplay/Actions.h"
 
+#include <cmath>
+
 namespace ihg {
 
 Speed effectiveSpeed(Speed requested, Activity a) {
@@ -48,8 +50,10 @@ PacingOutput direct(const PacingConfig& cfg, const PacingInput& in) {
 
 int pickSkip(double now, const std::vector<SkipTarget>& targets) {
   int best = -1;
+  if (std::isnan(now)) return best; // no "now", no Skip (QA-LF-GPL, Pacing.cpp:52)
   for (size_t i = 0; i < targets.size(); ++i) {
-    if (targets[i].playedHour <= now) continue;
+    // A NaN or infinite target is never a place to skip to.
+    if (!std::isfinite(targets[i].playedHour) || targets[i].playedHour <= now) continue;
     if (best < 0 || targets[i].playedHour < targets[size_t(best)].playedHour) best = int(i);
   }
   return best;

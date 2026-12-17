@@ -81,7 +81,7 @@ std::vector<Note> motifTail(DeathKind previousDeath, RebirthKind rebirth) {
 
 int tonicForLife(int lifeIndex) {
   const int i = lifeIndex < 0 ? 0 : lifeIndex;
-  int tonic = 62 + (5 * i) % 12;
+  int tonic = 62 + (5 * (i % 12)) % 12; // reduce first: 5*i overflows for huge i
   if (tonic > 68) tonic -= 12;
   return tonic;
 }
@@ -139,7 +139,8 @@ StageVoice voiceForStage(LifeStage stage) {
 }
 
 TapeWear tapeWearForAge(double ageYears) {
-  const double a = std::min(std::max(ageYears, 0.0), 100.0) / 90.0;
+  const double age = std::isfinite(ageYears) ? ageYears : 0.0;
+  const double a = std::min(std::max(age, 0.0), 100.0) / 90.0;
   const double a2 = a * a;
   TapeWear t;
   t.wowDepthCents = 2.0 + 22.0 * a2;

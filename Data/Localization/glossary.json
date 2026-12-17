@@ -1,0 +1,590 @@
+{
+  "schema": "its-history/localization/glossary@1",
+  "credit": "Apoth/TP",
+  "notes": "Translator glossary for It's History. Kinds: doNotTranslate (verbatim, checked as an error), properNoun (keep as is unless the culture's guide in STYLE.md says otherwise; checked as a warning), translateConsistently (choose one translation and use it everywhere; reviewed by people). 'forms' are short forms the checker also looks for; a leading 'The ' is not matched. Sources: Data/Narrative/town.json, ui_strings.json, achievements.json, causal_loops.json, rare_events.json and the string tables.",
+  "terms": [
+    {
+      "id": "credit",
+      "term": "Apoth/TP",
+      "kind": "doNotTranslate",
+      "definition": "The studio credit: It's History is a game by Apoth/TP.",
+      "note": "Never translated, transliterated, spaced or re-cased. In string tables it arrives as the {credit} arg."
+    },
+    {
+      "id": "game_title",
+      "term": "It's History",
+      "kind": "translateConsistently",
+      "definition": "The game's title. A double meaning: the past, and 'it's over'.",
+      "note": "Policy: marketing decides the title per language. Until it does, keep the English title as is, in every culture."
+    },
+    {
+      "id": "almanac",
+      "term": "Almanac",
+      "kind": "translateConsistently",
+      "definition": "The Almanac of Marrow Falls: the big record book at Town Hall that lists the four Signs of each life. The only way to discover a Sign.",
+      "note": "Capitalised, always with the article ('the Almanac'). One word, used the same way everywhere (UI, Signs, echoes: 'the big book at Town Hall')."
+    },
+    {
+      "id": "sign",
+      "term": "Sign",
+      "kind": "translateConsistently",
+      "definition": "One of the four rare events dealt to each life and written in the Almanac. Meeting all of them lets the player choose the next birth.",
+      "note": "Capital S in English ('Signs'). Choose one noun and keep it; it must not name or imply reincarnation, magic or prophecy beyond a portent."
+    },
+    {
+      "id": "omen",
+      "term": "omen",
+      "kind": "translateConsistently",
+      "definition": "The code's and the Comment column's word for a Sign (sim omens, almanacOmens).",
+      "note": "Never appears in player text: when a Comment says 'omen', translate the text with your word for Sign."
+    },
+    {
+      "id": "come_to_pass",
+      "term": "come to pass",
+      "kind": "translateConsistently",
+      "definition": "The fixed phrase for a Sign that has been met ('Come to pass.', 'Every Sign on this page has come to pass.').",
+      "note": "Use the same verb phrase on the Almanac page, in the Notebook and in rebirth lines. Slightly old-fashioned, book-like."
+    },
+    {
+      "id": "notebook",
+      "term": "Notebook",
+      "kind": "translateConsistently",
+      "definition": "The player's notebook: what this character knows (ink), what only the player remembers (pencil), and the Signs page at the back.",
+      "note": "A plain school notebook, not a journal or grimoire. Lower case 'notebook' in prose means any notebook."
+    },
+    {
+      "id": "ink",
+      "term": "ink",
+      "kind": "translateConsistently",
+      "definition": "Notebook entries known in this life ('What {first} knows'). Faded ink: a Sign's cryptic line; dark ink: its plain instruction.",
+      "note": "Keep the ink/pencil contrast literal: it tells the player which memories are this life's."
+    },
+    {
+      "id": "pencil",
+      "term": "pencil",
+      "kind": "translateConsistently",
+      "definition": "Notebook entries half-remembered from a past life ('What only you remember'), struck through when outdated.",
+      "note": "Literal pencil. Pairs with 'ink'."
+    },
+    {
+      "id": "echo",
+      "term": "echo",
+      "kind": "translateConsistently",
+      "definition": "An in-world repeat of a known Sign on a channel named in the key (radio, headline, stranger, graffiti, fortune cookie, wrong number).",
+      "note": "A Comment word; the text never says 'echo'. Echoes are in the voice of their channel and never reveal a Sign on their own or name reincarnation."
+    },
+    {
+      "id": "past_life",
+      "term": "past life",
+      "kind": "translateConsistently",
+      "definition": "A previous incarnation of the player's soul ('past lives', 'a past life's grave').",
+      "note": "Used in achievements and the Notebook only; townsfolk never say it about the player. Pick one phrase and keep it."
+    },
+    {
+      "id": "old_soul",
+      "term": "Old Soul",
+      "kind": "translateConsistently",
+      "definition": "Achievement name and the name of an uncanny tier; also the folk phrase 'an old soul' (a child who seems older than they are).",
+      "note": "The achievement, the tier and the folk phrase must use the same words in your language."
+    },
+    {
+      "id": "town_hall",
+      "term": "Town Hall",
+      "kind": "translateConsistently",
+      "definition": "Marrow Falls Town Hall: holds the Almanac, the archive and the clerk.",
+      "note": "A common noun used as a name. Translate it once (e.g. the local word for a town hall) and use it everywhere, including inside 'Marrow Falls Town Hall'."
+    },
+    {
+      "id": "archivist",
+      "term": "archivist",
+      "kind": "translateConsistently",
+      "definition": "The Town Hall archivist who hands over records and dead letters.",
+      "note": "One recurring character; keep the same title every time."
+    },
+    {
+      "id": "the_falls",
+      "term": "the Falls",
+      "kind": "translateConsistently",
+      "definition": "Locals' name for the waterfall (and, loosely, the town).",
+      "note": "Keep the link with 'Marrow Falls': either keep 'Falls' or use your word for waterfall consistently. 'the bluff' faces the Falls."
+    },
+    {
+      "id": "the_bluff",
+      "term": "the bluff",
+      "kind": "translateConsistently",
+      "definition": "The west bluff above the river where the cemetery is ('a stone on the bluff').",
+      "note": "Lower case: the landform. The district name 'The Bluff' is a proper noun."
+    },
+    {
+      "id": "headstone",
+      "term": "headstone",
+      "kind": "translateConsistently",
+      "definition": "A grave marker; also 'stone' and 'grave' in the text. Headstones decay, get defaced and carry epitaphs.",
+      "note": "'stone' alone usually means the headstone ('Your last stone, on the bluff')."
+    },
+    {
+      "id": "epitaph",
+      "term": "epitaph",
+      "kind": "translateConsistently",
+      "definition": "The short line carved on a headstone.",
+      "note": "Carved in stone: short, plain, no exclamation marks. Stones are priced by the letter."
+    },
+    {
+      "id": "here_lies",
+      "term": "Here lies",
+      "kind": "translateConsistently",
+      "definition": "Fixed header carved on headstones ('Here lies {name}'); the UI may set it in capitals.",
+      "note": "Use your language's conventional headstone formula, in normal case: the UI decides capitals."
+    },
+    {
+      "id": "last_will",
+      "term": "THE LAST WILL OF",
+      "kind": "translateConsistently",
+      "definition": "Header of a will record ('THE LAST WILL OF {name}'), read aloud after a death.",
+      "note": "Use the legal formula of your language. A will is a legal document, never a 'testament' of faith."
+    },
+    {
+      "id": "dead_letter",
+      "term": "Dead Letter",
+      "kind": "translateConsistently",
+      "definition": "A letter written to a future self, kept by the archivist; also the achievement and causal loop of that name.",
+      "note": "Lower case 'dead letter' in prose, capitalised as the achievement. Same words in both."
+    },
+    {
+      "id": "year_in_review",
+      "term": "year in review",
+      "kind": "translateConsistently",
+      "definition": "The Courier's annual issue that lists what the town remembers of a year.",
+      "note": "Newspaper register. Keep 'the Courier's year in review' consistent with the masthead text."
+    },
+    {
+      "id": "year_label",
+      "term": "Year",
+      "kind": "translateConsistently",
+      "definition": "The in-game era label: 'Year 34'. Arrives filled in through {year}, {born} and {died}; the word also appears in records ('Year of birth').",
+      "note": "Never add a real calendar year, decade or month name. The look mixes the 80s, 90s and today; the calendar never decides the era."
+    },
+    {
+      "id": "chapter",
+      "term": "Chapter",
+      "kind": "translateConsistently",
+      "definition": "Chapter cards for each life stage ('Chapter 1: First Light' ... 'Chapter 5: Long Shadows').",
+      "note": "Keep the number before the colon; translate the title after it."
+    },
+    {
+      "id": "dare",
+      "term": "dare",
+      "kind": "translateConsistently",
+      "definition": "A risky act at a dare place (the Falls, the Water Tower, Quarry Lake...).",
+      "note": "Teen slang register. Never describe a method of self-harm; a dare is a risk, not a wish to die."
+    },
+    {
+      "id": "fate",
+      "term": "fate",
+      "kind": "translateConsistently",
+      "definition": "What picks the next birth when not every Sign came to pass ('fate picks the house').",
+      "note": "Lower case, impersonal; not a god."
+    },
+    {
+      "id": "next_door",
+      "term": "the next door",
+      "kind": "translateConsistently",
+      "definition": "Rebirth-choice image: meeting every Sign makes 'the next door yours to choose'.",
+      "note": "Keep the door image (three doors, three families expecting)."
+    },
+    {
+      "id": "nana_bell",
+      "term": "Nana Bell",
+      "kind": "translateConsistently",
+      "definition": "A town elder of the Bell family who 'could tell who a baby used to be'; also the achievement 'Nana Bell Knew'.",
+      "note": "Keep 'Bell' as is. 'Nana' may become your language's affectionate word for a grandmother, the same everywhere."
+    },
+    {
+      "id": "pike_derby",
+      "term": "Falls Pike Derby",
+      "kind": "translateConsistently",
+      "definition": "The town's yearly fishing contest ('Home of the Falls Pike Derby').",
+      "note": "An event name: keep 'Falls' and 'Pike' recognisable; 'Derby' may be translated."
+    },
+    {
+      "id": "loop_own_father",
+      "term": "Your Own Father",
+      "kind": "translateConsistently",
+      "definition": "Causal loop and achievement: the soul is reborn as its own father's son.",
+      "note": "Causal loop names are achievement names: the achievement, the loop title card and any line that names it must match. Loop title: 'You are your own father's son.'"
+    },
+    {
+      "id": "loop_own_mother",
+      "term": "Your Own Mother",
+      "kind": "translateConsistently",
+      "definition": "Causal loop and achievement: reborn as the child of its own past self (mother).",
+      "note": "Causal loop names are achievement names: the achievement, the loop title card and any line that names it must match. Loop title: 'You are your own mother's child.'"
+    },
+    {
+      "id": "loop_own_grandchild",
+      "term": "Your Own Grandchild",
+      "kind": "translateConsistently",
+      "definition": "Causal loop and achievement: reborn as its own grandchild.",
+      "note": "Causal loop names are achievement names: the achievement, the loop title card and any line that names it must match. Loop title: 'You are your own grandchild.'"
+    },
+    {
+      "id": "loop_your_own_heir",
+      "term": "Your Own Heir",
+      "kind": "translateConsistently",
+      "definition": "Causal loop and achievement: the soul inherits what it left itself.",
+      "note": "Causal loop names are achievement names: the achievement, the loop title card and any line that names it must match. Loop title: 'You came home for your inheritance.'"
+    },
+    {
+      "id": "loop_the_same_name",
+      "term": "The Same Name",
+      "kind": "translateConsistently",
+      "definition": "Causal loop and achievement: reborn under the name already carved on its old stone.",
+      "note": "Causal loop names are achievement names: the achievement, the loop title card and any line that names it must match."
+    },
+    {
+      "id": "loop_haunting",
+      "term": "Haunting",
+      "kind": "translateConsistently",
+      "definition": "Causal loop and achievement: reborn under the roof of the person who hated it.",
+      "note": "Causal loop names are achievement names: the achievement, the loop title card and any line that names it must match. Loop title: 'You were born under their roof.'"
+    },
+    {
+      "id": "loop_marrows_bet",
+      "term": "Marrow's Bet",
+      "kind": "translateConsistently",
+      "definition": "Causal loop (achievement 'Came Up Laughing'): going over the Falls on a dare in old age, like Marrow in the founding legend.",
+      "note": "Causal loop names are achievement names: the achievement, the loop title card and any line that names it must match. 'Marrow' is the man the river is named after: keep the name."
+    },
+    {
+      "id": "loop_came_up_laughing",
+      "term": "Came Up Laughing",
+      "kind": "translateConsistently",
+      "definition": "Achievement of the Marrow's Bet loop; echoes the folk founding story (Marrow came up laughing).",
+      "note": "Causal loop names are achievement names: the achievement, the loop title card and any line that names it must match. Must echo the legend's wording in your language."
+    },
+    {
+      "id": "loop_return_to_sender",
+      "term": "Return to Sender",
+      "kind": "translateConsistently",
+      "definition": "Causal loop and achievement: a letter comes back to the one who sent it.",
+      "note": "Causal loop names are achievement names: the achievement, the loop title card and any line that names it must match. Use the postal stamp phrase of your language."
+    },
+    {
+      "id": "loop_family_resemblance",
+      "term": "Family Resemblance",
+      "kind": "translateConsistently",
+      "definition": "Achievement of the killer's-cradle loop ('Next of Kin' in design docs).",
+      "note": "Causal loop names are achievement names: the achievement, the loop title card and any line that names it must match."
+    },
+    {
+      "id": "extinction",
+      "term": "Extinction",
+      "kind": "translateConsistently",
+      "definition": "Achievement name and run-end title when nobody is left to be born as.",
+      "note": "Causal loop names are achievement names: the achievement, the loop title card and any line that names it must match. The narrator's raised eyebrow: one dry word."
+    },
+    {
+      "id": "town",
+      "term": "Marrow Falls",
+      "kind": "properNoun",
+      "definition": "The town; every life happens here. Also the full name of the waterfall landmark (the_falls). Locals say 'the Falls', outsiders say 'Marrow'.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise."
+    },
+    {
+      "id": "marrow_river",
+      "term": "Marrow River",
+      "kind": "properNoun",
+      "definition": "The river that drops over the Falls, named for Marrow of the founding legend.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise."
+    },
+    {
+      "id": "street.main_street",
+      "term": "Main Street",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.mill_road",
+      "term": "Mill Road",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.church_lane",
+      "term": "Church Lane",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.river_street",
+      "term": "River Street",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.oak_avenue",
+      "term": "Oak Avenue",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.elm_street",
+      "term": "Elm Street",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.wren_street",
+      "term": "Wren Street",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.new_road",
+      "term": "New Road",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.county_road",
+      "term": "Hollow Creek Road",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.quarry_track",
+      "term": "Quarry Track",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.drive_in_lane",
+      "term": "Rivoli Lane",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.falls_trail",
+      "term": "Marrow's Walk",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "street.cemetery_steps",
+      "term": "Hundred Steps",
+      "kind": "properNoun",
+      "definition": "Street in Marrow Falls (town.json streets).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Street names also appear inside addresses the game builds in code ({house}, e.g. '14 Wren Street'), which stay in English, so a translated street name would not match the address."
+    },
+    {
+      "id": "park.founders_green",
+      "term": "Founders' Green",
+      "kind": "properNoun",
+      "definition": "Park in Marrow Falls (town.json parks).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise."
+    },
+    {
+      "id": "park.falls_overlook",
+      "term": "Falls Overlook",
+      "kind": "properNoun",
+      "definition": "Park in Marrow Falls (town.json parks).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise."
+    },
+    {
+      "id": "district.downtown",
+      "term": "Downtown",
+      "kind": "properNoun",
+      "definition": "District of Marrow Falls (town.json districts).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Capitalised only as the district name; a leading 'The' may take your language's article."
+    },
+    {
+      "id": "district.the_flats",
+      "term": "The Flats",
+      "kind": "properNoun",
+      "definition": "District of Marrow Falls (town.json districts).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Capitalised only as the district name; a leading 'The' may take your language's article."
+    },
+    {
+      "id": "district.bluff",
+      "term": "The Bluff",
+      "kind": "properNoun",
+      "definition": "District of Marrow Falls (town.json districts).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Capitalised only as the district name; a leading 'The' may take your language's article."
+    },
+    {
+      "id": "district.east_slope",
+      "term": "East Slope",
+      "kind": "properNoun",
+      "definition": "District of Marrow Falls (town.json districts).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Capitalised only as the district name; a leading 'The' may take your language's article."
+    },
+    {
+      "id": "district.outskirts",
+      "term": "Outskirts",
+      "kind": "properNoun",
+      "definition": "District of Marrow Falls (town.json districts).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Capitalised only as the district name; a leading 'The' may take your language's article."
+    },
+    {
+      "id": "landmark.town_hall",
+      "term": "Marrow Falls Town Hall",
+      "kind": "translateConsistently",
+      "definition": "Landmark: the town hall (Almanac, archive, clerk).",
+      "note": "'Marrow Falls' stays; 'Town Hall' uses the agreed translation (see town_hall)."
+    },
+    {
+      "id": "landmark.schoolhouse",
+      "term": "Marrow Falls Consolidated School",
+      "kind": "properNoun",
+      "definition": "Landmark: the one school, kindergarten to twelfth grade; locals say 'the Consolidated'.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Keep 'Consolidated' in the short form too.",
+      "forms": [
+        "Consolidated"
+      ]
+    },
+    {
+      "id": "landmark.cemetery",
+      "term": "Bluffside Cemetery",
+      "kind": "properNoun",
+      "definition": "Landmark: the cemetery on the west bluff, facing the Falls.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise.",
+      "forms": [
+        "Bluffside"
+      ]
+    },
+    {
+      "id": "landmark.farm_coop",
+      "term": "Hollow Creek Farms",
+      "kind": "properNoun",
+      "definition": "Landmark: the farm co-op.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise.",
+      "forms": [
+        "Hollow Creek"
+      ]
+    },
+    {
+      "id": "landmark.sawmill",
+      "term": "Garrow Lumber Mill",
+      "kind": "properNoun",
+      "definition": "Landmark: the sawmill, the reason the town exists (the noon whistle). Garrow is a founding family.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. 'the mill' in prose is a common noun."
+    },
+    {
+      "id": "landmark.general_store",
+      "term": "Big Dipper Grocery & Video",
+      "kind": "properNoun",
+      "definition": "Landmark: grocery in front, VHS rental in back.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise.",
+      "forms": [
+        "Big Dipper"
+      ]
+    },
+    {
+      "id": "landmark.tavern",
+      "term": "The Undertow",
+      "kind": "properNoun",
+      "definition": "Landmark: the river bar.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. The article may follow your language ('the Undertow')."
+    },
+    {
+      "id": "landmark.clinic",
+      "term": "Falls Family Clinic",
+      "kind": "properNoun",
+      "definition": "Landmark: the clinic; 'the clinic' in prose.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise."
+    },
+    {
+      "id": "landmark.newspaper",
+      "term": "The Marrow Falls Courier",
+      "kind": "properNoun",
+      "definition": "Landmark: the weekly paper; 'the Courier' in text. Headlines are written in headline case; the UI may upper-case them.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Keep 'Courier' in the short form.",
+      "forms": [
+        "Courier"
+      ]
+    },
+    {
+      "id": "landmark.workshop",
+      "term": "Pike Auto & Radio Repair",
+      "kind": "properNoun",
+      "definition": "Landmark: the repair shop; 'Pike Auto' in text. Pike is a founding family.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise.",
+      "forms": [
+        "Pike Auto"
+      ]
+    },
+    {
+      "id": "landmark.st_agnes",
+      "term": "St. Agnes of the Falls",
+      "kind": "properNoun",
+      "definition": "Landmark: the white clapboard church on Church Lane; 'St. Agnes' in text.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. A culture may use its usual form of the saint's name if its guide says so.",
+      "forms": [
+        "St. Agnes"
+      ]
+    },
+    {
+      "id": "landmark.rivoli_drive_in",
+      "term": "The Rivoli Drive-In",
+      "kind": "properNoun",
+      "definition": "Landmark: the drive-in cinema; 'the Rivoli' in text.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise.",
+      "forms": [
+        "Rivoli"
+      ]
+    },
+    {
+      "id": "landmark.lucky_diner",
+      "term": "Lucky's Diner",
+      "kind": "properNoun",
+      "definition": "Landmark: the diner where the gossip of the day is decided; 'Lucky's' in text.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise. Keep the possessive 's: it is part of the name.",
+      "forms": [
+        "Lucky's"
+      ]
+    },
+    {
+      "id": "landmark.quarry_lake",
+      "term": "Quarry Lake",
+      "kind": "properNoun",
+      "definition": "Landmark: the flooded quarry (NO SWIMMING).",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise."
+    },
+    {
+      "id": "landmark.water_tower",
+      "term": "The Water Tower",
+      "kind": "translateConsistently",
+      "definition": "Landmark and dare place; 'the water tower' in prose.",
+      "note": "A common noun: translate it, the same in the dare place name and in prose."
+    },
+    {
+      "id": "landmark.falls_mall",
+      "term": "Riverbend Mall",
+      "kind": "properNoun",
+      "definition": "Landmark: the half-empty mall; 'the mall' in prose.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise.",
+      "forms": [
+        "Riverbend"
+      ]
+    },
+    {
+      "id": "landmark.pike_bridge",
+      "term": "Iron Bridge",
+      "kind": "properNoun",
+      "definition": "Landmark: the single-lane iron truss bridge below the Falls.",
+      "note": "Proper noun: keep as is (Latin script), unless this culture's guide in STYLE.md says otherwise."
+    }
+  ]
+}

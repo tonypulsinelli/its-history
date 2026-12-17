@@ -4,10 +4,13 @@
 //   format <pattern> name=value... [--culture xx]   (value: integer, masculine/feminine/neuter, or text)
 //   pseudo <pattern>
 //   validate <csv>...                               (exit 1 on any error)
-//   check-translations <StringTablesDir> <TranslationsDir>
+//   check-translations <StringTablesDir> <TranslationsDir> [--glossary <file>]
 //                                                   (<TranslationsDir>/<culture>/<Table>.csv paired by
-//                                                   key with <StringTablesDir>/<Table>.csv; exit 1 on any error)
+//                                                   key with <StringTablesDir>/<Table>.csv; exit 1 on any error.
+//                                                   Glossary default: <TranslationsDir>/../glossary.json when
+//                                                   present; a --glossary file that cannot be read is an error)
 #include "ItsHistoryLocalization/Format.h"
+#include "ItsHistoryLocalization/Glossary.h"
 #include "ItsHistoryLocalization/Plural.h"
 #include "ItsHistoryLocalization/Measure.h"
 #include "ItsHistoryLocalization/Pseudo.h"
@@ -33,7 +36,7 @@ static int usage() {
                "usage: its_history_loc_cli format <pattern> name=value... [--culture xx]\n"
                "       its_history_loc_cli pseudo <pattern>\n"
                "       its_history_loc_cli validate <csv>...\n"
-               "       its_history_loc_cli check-translations <StringTablesDir> <TranslationsDir>\n");
+               "       its_history_loc_cli check-translations <StringTablesDir> <TranslationsDir> [--glossary <file>]\n");
   return 2;
 }
 
@@ -101,12 +104,32 @@ static std::vector<fs::path> listDir(const fs::path& dir, bool wantDirs) {
 }
 
 static int cmdCheckTranslations(int argc, char** argv) {
-  if (argc != 4) return usage();
+  if (argc != 4 && !(argc == 6 && std::string_view(argv[4]) == "--glossary")) return usage();
   const fs::path enDir = argv[2], trDir = argv[3];
   std::error_code ec;
   if (!fs::is_directory(enDir, ec) || !fs::is_directory(trDir, ec)) {
     std::fprintf(stderr, "check-translations: %s or %s is not a directory\n", argv[2], argv[3]);
     return 1;
+  }
+  // Glossary: --glossary <file> must load; otherwise <TranslationsDir>/../glossary.json if present.
+  Glossary glossary;
+  bool haveGlossary = false;
+  {
+    const bool given = argc == 6;
+    const fs::path gpath = given ? fs::path(argv[5]) : trDir / ".." / "glossary.json";
+    std::string gtext, gerr;
+    if (given || fs::is_regular_file(gpath, ec)) {
+      if (!readText(gpath.string(), gtext)) {
+        std::printf("%s: error: cannot read glossary\n", gpath.string().c_str());
+        return 1;
+      }
+      if (!readGlossaryJson(gtext, glossary, gerr)) {
+        std::printf("%s: error: %s\n", gpath.string().c_str(), gerr.c_str());
+        return 1;
+      }
+      haveGlossary = true;
+      std::printf("glossary: %zu term(s) from %s\n", glossary.terms.size(), gpath.string().c_str());
+    }
   }
   // English tables, read once. Untranslated rows of tables a culture has no
   // file for still count toward its total.
@@ -165,7 +188,7 @@ static int cmdCheckTranslations(int argc, char** argv) {
         ++warnings;
         continue;
       }
-      const TableCheck tc = checkTranslationTable(en->second.table, tr.table, culture);
+      const TableCheck tc = checkTranslationTable(en->second.table, tr.table, culture, haveGlossary ? &glossary : nullptr);
       for (const RowIssue& ri : tc.issues)
         std::printf("%s: %s: %s: %s\n", where.c_str(), ri.key.c_str(), ri.issue.error ? "error" : "warning",
                     ri.issue.message.c_str());

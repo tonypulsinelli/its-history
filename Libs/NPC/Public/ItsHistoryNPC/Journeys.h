@@ -1,0 +1,53 @@
+// IT'S HISTORY (a game by Apoth/TP) - townsfolk life library.
+// The day's journeys between places, and how each is made (on foot, by bike,
+// or driving the household car), from the planned Travel blocks. For the
+// Vehicles studio: a Drive journey is a car trip with this person at the wheel
+// (Libs/Vehicles ihv::Trip with Trip::person = id + 1); for the game: a driver
+// is in the car, not on the pavement, for that walk's time.
+#pragma once
+
+#include "ItsHistoryNPC/Tuning.h"
+#include "ItsHistoryNPC/Types.h"
+
+#include <map>
+#include <string>
+#include <vector>
+
+namespace ihnpc {
+
+enum class TravelMode : uint8_t { Walk, Bike, Drive, Count };
+const char* toString(TravelMode m);
+
+struct Journey {
+  Id person = kNone;
+  Id from = kNone, to = kNone;      // place ids (kNone = the street near home)
+  std::string fromName, toName;     // Place::name (sim Building::name = lots.json address; landmark names)
+  int departMinute = 0;             // plan minute the walk starts
+  int arriveMinute = 0;             // plan minute it ends
+  double departHour = 0.0;          // clock hour 0..24
+  Activity purpose = Activity::AtHome; // what they do on arrival
+  TravelMode mode = TravelMode::Walk;
+  double metres = 0.0;              // straight line x detour (the planner's walk estimate)
+};
+
+// Every journey in the day (players and infants left out), sorted by
+// departMinute then person. Deterministic: who drives is decided per household
+// (one car each): its first adult to need a long trip keeps the car all day.
+// Simplifications: the car goes wherever its driver goes after the claim
+// (even from a place they walked to), and stays theirs all day. About a
+// quarter of journeys are 0 m steps between a home and the street outside it
+// (from or to = kNone): always Walk; Vehicles can skip them.
+std::vector<Journey> journeys(const TownDay& day, const Town& town, const Tuning& t);
+
+// Each person's journeys (indices into the list journeys() returned), in order.
+struct JourneyIndex {
+  std::map<Id, std::vector<size_t>> byPerson;
+};
+JourneyIndex indexJourneys(const std::vector<Journey>& js);
+
+// The journey `person` is on at plan minute `minute` (departMinute <= minute <
+// arriveMinute), or nullptr. With it the game keeps drivers off the pavement:
+// they're in the car for that time.
+const Journey* journeyAt(const std::vector<Journey>& js, const JourneyIndex& index, Id person, int minute);
+
+} // namespace ihnpc

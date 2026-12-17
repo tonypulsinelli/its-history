@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ihv {
+namespace ihveh {
 
 namespace {
 
@@ -850,6 +850,18 @@ void Traffic::driveOne(uint32_t v, double dt) {
         }
       }
     }
+    // Held up by someone standing in the road: a short honk, now and then.
+    if (hit && vel < 0.5) {
+      d.blockedS += dt;
+      if (d.blockedS >= tc.hornAfterS && timeS_ - d.lastHornS >= tc.hornRepeatS) {
+        ++s.horns;
+        d.lastHornS = timeS_;
+      }
+    } else {
+      d.blockedS = 0;
+    }
+  } else {
+    d.blockedS = 0;
   }
 
   const double acc = amax * (1.0 - powi(vel / v0, int(tc.accelExponent + 0.5)) - inter);
@@ -1091,4 +1103,4 @@ void Traffic::updatePose(uint32_t v) {
   s.wipers = cond_.rain > 0.1 || cond_.snow > 0.1;
 }
 
-} // namespace ihv
+} // namespace ihveh

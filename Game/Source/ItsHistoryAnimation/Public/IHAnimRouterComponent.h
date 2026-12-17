@@ -44,6 +44,8 @@ public:
 	// The other person in a paired or group row (picks the height band). Null clears it.
 	// Call it on both people: the one who starts the row as Initiator (side a), the
 	// other as Partner (side b), which plays the initiator's row with the __b clip.
+	// Bound automatically to AIHCharacter::OnInteractionPartnerChanged, so verbs the
+	// town director runs on a target need no extra call.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	void SetPartner(AIHCharacter* InPartner, EIHAnimRole InRole = EIHAnimRole::Initiator);
 
@@ -81,10 +83,14 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 private:
 	void Resolve();
+	// AIHCharacter::OnInteractionPartnerChanged (two-person verbs, Slice): initiator plays side a,
+	// the other person side b; null clears the pair.
+	UFUNCTION() void HandleInteractionPartner(AIHCharacter* InPartner, bool bInitiator);
 	float CameraDistanceCm() const;
 	UIHAnimCatalogSubsystem* Catalog() const;
 

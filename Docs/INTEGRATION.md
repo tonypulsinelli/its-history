@@ -123,8 +123,21 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
   every build; that folder is gitignored.
 
 ### Pace (Gameplay)
-- `UIHSimSubsystem::SetPaceScale(float)` (0.1..16, log `IH_PACE`) multiplies sim
-  time per real second at every speed; Gameplay passes `pacing.normalScale`.
+- `UIHSimSubsystem::SetPaceScale(float)` (0.1..16, log `IH_PACE`) multiplies SIM
+  time per real second at every speed: 2 = the sim runs twice as FAST, 0.5 = twice as
+  slow. Gameplay's `pacing.normalScale` means the opposite (2 = slower), so Gameplay
+  passes `1 / normalScale` (GPL-04, #173). Don't pass normalScale straight through.
+- Life presets: `EIHLifePreset` = Brisk, Standard, Unhurried, Demo (in that order, matching
+  the sim's `SimConfig::pacing.presets`; Demo is about 38 real minutes a life, SIM-05). The
+  title screen offers the first three; `-ihpreset=Demo` (or any preset name) on the command line
+  starts runs at that preset unless code called `SetLifePreset`.
+- Two-person verbs: when the player's verb with a target starts, `AIHTownDirector` calls
+  `AIHCharacter::SetInteractionPartner` on both (player = initiator, target = partner) and clears
+  both (null) 3 s after the verb lands, when a new verb is queued, or when the phase leaves Living.
+  Animation's router binds `OnInteractionPartnerChanged` and calls `SetPartner` (ANM-07).
+- `SetRebornHold(float Seconds)` (SLC-13, log `IH_REBORN_HOLD`) keeps the run in Reborn for at
+  least that long so Cinematics' first look can finish: during Reborn it counts from now,
+  earlier it applies to the next Reborn; 0 releases; capped at 60 s; cleared when Reborn ends.
   `GetSecondsPerSimDay()` reports the scaled value; `GetPaceScale()` reads it.
 - Module `ItsHistoryGameplay` is registered in the uproject and both targets; the
   game module depends on it. `AIHPlayerController` routes keys 1-4 to

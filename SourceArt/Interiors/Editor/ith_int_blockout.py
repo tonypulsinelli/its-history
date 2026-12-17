@@ -21,8 +21,18 @@ What it does (safe to re-run: it only replaces its own assets):
   4. Renders 13 views with scene captures (1920 x 1080) to <ITH_RUNNER_OUT>/Interiors/
      int_*.png and prints ITH_INT_SHOT <name> <path> for each.
 
-Blockout, not art: real meshes come with INT-02 (free, shippable sources only), the interior
-kit walls and stairs with World art's WLD-08. Prints last: ITH_INT_HOUSE_DONE <shots>
+INT-02: where /Game/ItsHistory/Interiors/Props/SM_INT_<propId> exists (propgen.py's meshes,
+imported by ith_int_import_props.py) a placement uses that mesh at scale 1 (pivot at the
+footprint centre, base at z 0: location z = the base, not base + h/2; fallen = pitch -90 about
+the base, as Libs/Interiors meshPose), with its slot materials (M_INT_Prop instances) and
+Custom Primitive Data 0 Dust, 1 Echo, 2 Sheet, as the runtime module. Props without a mesh
+stay cubes and cylinders. Lighting: an unbound PostProcessVolume with manual exposure and a
+stronger sky light (first PC renders: shadow sides near black); the scene captures carry the
+same exposure override. ITH_INT_EXPOSURE_BIAS (default 0.0) and ITH_INT_SKY (default 2.5)
+tune them without editing.
+
+Blockout, not art: the interior kit walls and stairs come with World art's WLD-08.
+Prints last: ITH_INT_HOUSE_DONE <shots>
 """
 from __future__ import annotations
 
@@ -46,6 +56,7 @@ CONTENT = "/Game/ItsHistory/Interiors"
 MATERIAL_DIR = CONTENT + "/Materials"
 MATERIAL = "M_INT_Blockout"
 LEVEL = CONTENT + "/Levels/L_INT_HouseA_Looks"
+PROPS_DIR = CONTENT + "/Props"                  # INT-02 meshes: SM_INT_<propId>
 CUBE = "/Engine/BasicShapes/Cube.Cube"          # 100 cm, pivot at the centre
 CYLINDER = "/Engine/BasicShapes/Cylinder.Cylinder"
 
@@ -65,6 +76,14 @@ CPD_COLOR = 0        # 0,1,2 = linear RGB
 CPD_DUST = 3
 CPD_ECHO = 4
 CPD_SHEET = 5
+# ... and by M_INT_Prop (INT-02 meshes), as the runtime's per-instance data: 0 Dust, 1 Echo, 2 Sheet
+PROP_CPD_DUST, PROP_CPD_ECHO, PROP_CPD_SHEET = 0, 1, 2
+
+# Lighting (first PC renders: shadow sides near black under auto exposure). The sun stays at
+# 10 lux, the blockout's level since INT-01; exposure is manual so dark rooms don't pump.
+SUN_LUX = 10.0
+SKY_INTENSITY = float(os.environ.get("ITH_INT_SKY", "2.5"))
+EXPOSURE_BIAS = float(os.environ.get("ITH_INT_EXPOSURE_BIAS", "0.0"))
 
 # Lived-in palette (sRGB). Unknown groups fall back to their kind's colour.
 PALETTE = {
@@ -179,6 +198,35 @@ def box_transform(p, size):
         # its depth is how tall it lies. The dresser already moved the centre forward.
         return ((p["x"], p["y"], p["z"] + d / 2.0), (0.0, -90.0, yaw), (d / 100.0, w / 100.0, h / 100.0))
     return ((p["x"], p["y"], p["z"] + h / 2.0), (0.0, 0.0, yaw), (d / 100.0, w / 100.0, h / 100.0))
+
+
+def prop_mesh_path(prop_id):
+    return f"{PROPS_DIR}/SM_INT_{prop_id}"
+
+
+def mesh_transform(p, size):
+    """(location, rotation (roll, pitch, yaw), scale) of a placement as its INT-02 mesh: pivot at
+    the footprint centre, base at z 0, front +X. Same pose as Libs/Interiors ihi::meshPose
+    (centredBox = false): standing, the pivot sits on the base; fallen forward onto its front
+    (pitch -90), the base swings back up to stand d/2 off the floor and the pivot moves back
+    by h/2 along the facing, so the lying box is centred where the dresser put it."""
+    import math
+    w, d, h = size
+    yaw = float(p["yaw"])
+    if p.get("tilt"):
+        a = math.radians(yaw)
+        back = -h / 2.0
+        return ((p["x"] + math.cos(a) * back, p["y"] + math.sin(a) * back, p["z"] + d / 2.0),
+                (0.0, -90.0, yaw), (1.0, 1.0, 1.0))
+    return ((p["x"], p["y"], p["z"]), (0.0, 0.0, yaw), (1.0, 1.0, 1.0))
+
+
+def exposure_overrides():
+    """PostProcessSettings fields (name, value) for the volume and every scene capture."""
+    return [("override_auto_exposure_method", True), ("auto_exposure_method", "AEM_MANUAL"),
+            ("override_auto_exposure_apply_physical_camera_exposure", True),
+            ("auto_exposure_apply_physical_camera_exposure", False),
+            ("override_auto_exposure_bias", True), ("auto_exposure_bias", EXPOSURE_BIAS)]
 
 
 def shell(rooms):
@@ -356,6 +404,39 @@ class Builder:
         self.cyl = unreal.EditorAssetLibrary.load_asset(CYLINDER)
         self.actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
         self.count = 0
+        self.meshes = {}
+        self.mesh_count = 0
+
+    def prop_mesh(self, prop_id):
+        """SM_INT_<propId> if INT-02 imported it, else None (cached)."""
+        if prop_id not in self.meshes:
+            path = prop_mesh_path(prop_id)
+            ok = unreal.EditorAssetLibrary.does_asset_exist(path)
+            self.meshes[prop_id] = unreal.EditorAssetLibrary.load_asset(path) if ok else None
+        return self.meshes[prop_id]
+
+    def mesh(self, label, folder, sm, loc, rot, params, dust=0.0, echo=False, sheet=False):
+        a = self.actors.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*loc),
+                                               unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]))
+        if a is None:
+            warn(f"could not spawn {label}")
+            return None
+        a.set_actor_label(label)
+        a.set_folder_path(folder)
+        comp = a.static_mesh_component
+        comp.set_static_mesh(sm)
+        set_cpd(comp, PROP_CPD_DUST, dust)
+        set_cpd(comp, PROP_CPD_ECHO, 1.0 if echo else 0.0)
+        set_cpd(comp, PROP_CPD_SHEET, 1.0 if sheet else 0.0)
+        for name in ("Fade", "Grime"):
+            try:
+                comp.set_scalar_parameter_value_on_materials(name, float(params.get(name, 0.0)))
+            except Exception as ex:  # noqa: BLE001
+                warn(f"{label}: {name}: {ex}")
+                break
+        self.count += 1
+        self.mesh_count += 1
+        return a
 
     def shape(self, label, folder, round_, loc, rot, scale, colour_lin, dust=0.0, echo=False, sheet=False):
         a = self.actors.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(*loc),
@@ -412,18 +493,27 @@ def build_look(b, li, look, rooms, sizes):
             warn(f"{look}: unknown prop {p['prop']}")
             continue
         ox, oy = offset(li, p["floor"])
-        loc, rot, scale = box_transform(p, size)
-        hexc = RECORD_COLOUR if p["kind"] == "record" else PALETTE.get(p["group"], "#9A8A74")
         label = f"{look}_{p.get('slot') or p.get('rule') or p['kind']}_{i:03d}_{p['prop']}"
-        b.shape(label, f"{folder}/{p['kind']}", p["group"] in ROUND, (loc[0] + ox, loc[1] + oy, loc[2]), rot, scale,
-                aged(hexc, params), dust=p.get("dust", 0.0), echo=p.get("echo", False), sheet=p.get("covered", False))
+        sm = b.prop_mesh(p["prop"])
+        if sm is not None:
+            loc, rot, _ = mesh_transform(p, size)
+            b.mesh(label, f"{folder}/{p['kind']}", sm, (loc[0] + ox, loc[1] + oy, loc[2]), rot, params,
+                   dust=p.get("dust", 0.0), echo=p.get("echo", False), sheet=p.get("covered", False))
+        else:
+            loc, rot, scale = box_transform(p, size)
+            hexc = RECORD_COLOUR if p["kind"] == "record" else PALETTE.get(p["group"], "#9A8A74")
+            b.shape(label, f"{folder}/{p['kind']}", p["group"] in ROUND, (loc[0] + ox, loc[1] + oy, loc[2]), rot,
+                    scale, aged(hexc, params), dust=p.get("dust", 0.0), echo=p.get("echo", False),
+                    sheet=p.get("covered", False))
         if lamp_on(p, lights) and not p.get("tilt"):
             h = size[2]
-            z = loc[2] - h / 2.0 + (h * 0.8 if p["group"] != "ceiling_light" else -10.0)
+            z = p["z"] + (h * 0.8 if p["group"] != "ceiling_light" else -10.0)
+            loc = (p["x"], p["y"], z)
             b.light(f"{look}_lamp_{i:03d}", folder + "/Lights", (loc[0] + ox, loc[1] + oy, z),
                     intensity=6.0 if p["group"] == "ceiling_light" else 3.0, radius=450.0)
             lit += 1
-    log(f"{look}: {len(data['placements'])} placements ({hidden} on cut walls hidden), {lit} lamps lit, params {params}")
+    log(f"{look}: {len(data['placements'])} placements ({hidden} on cut walls hidden), {lit} lamps lit, "
+        f"{b.mesh_count} INT-02 meshes so far, params {params}")
 
 
 def build_lighting():
@@ -432,7 +522,7 @@ def build_lighting():
                                         unreal.Rotator(roll=0, pitch=-38, yaw=-135))
     if sun is not None:
         sun.set_actor_label("INT_Sun")
-        sun.light_component.set_intensity(10.0)
+        sun.light_component.set_intensity(SUN_LUX)
         r, g, b = srgb("#FFE2B8")
         sun.light_component.set_light_color(unreal.LinearColor(r, g, b, 1.0))
         for prop in ("atmosphere_sun_light", "b_atmosphere_sun_light"):
@@ -461,16 +551,40 @@ def build_lighting():
                     else:
                         warn(f"{SKY_CUBEMAP} missing: real-time sky capture instead")
                         lc.set_editor_property("real_time_capture", True)
-                    lc.set_intensity(1.5)
+                    lc.set_intensity(SKY_INTENSITY)
                     lc.recapture_sky()
                 except Exception as ex:  # noqa: BLE001
                     warn(f"sky light: {ex}")
+    ppv_cls = getattr(unreal, "PostProcessVolume", None)
+    if ppv_cls is not None:
+        ppv = actors.spawn_actor_from_class(ppv_cls, unreal.Vector(0, 0, 0))
+        if ppv is not None:
+            ppv.set_actor_label("INT_PostProcess")
+            try:
+                ppv.set_editor_property("unbound", True)
+            except Exception as ex:  # noqa: BLE001
+                warn(f"post process volume unbound: {ex}")
+            ppv.set_editor_property("settings", apply_exposure(ppv.get_editor_property("settings")))
+    else:
+        warn("no PostProcessVolume class: auto exposure stays")
     ground = unreal.get_editor_subsystem(unreal.EditorActorSubsystem).spawn_actor_from_class(
         unreal.StaticMeshActor, unreal.Vector(COLUMN_CM, ROW_CM / 2.0, -2.0))
     if ground is not None:
         ground.set_actor_label("INT_Ground")
         ground.static_mesh_component.set_static_mesh(unreal.EditorAssetLibrary.load_asset(CUBE))
         ground.set_actor_scale3d(unreal.Vector(60, 40, 0.04))
+
+
+def apply_exposure(settings):
+    """Manual exposure on a PostProcessSettings struct (returned: Python gets a copy)."""
+    for name, value in exposure_overrides():
+        try:
+            if name == "auto_exposure_method":
+                value = getattr(unreal.AutoExposureMethod, value)
+            settings.set_editor_property(name, value)
+        except Exception as ex:  # noqa: BLE001
+            warn(f"post process {name}: {ex}")
+    return settings
 
 
 def render(views, out_dir):
@@ -495,6 +609,11 @@ def render(views, out_dir):
         comp.set_editor_property("capture_every_frame", False)
         comp.set_editor_property("capture_on_movement", False)
         comp.set_editor_property("fov_angle", float(view[9]))
+        try:
+            comp.set_editor_property("post_process_settings", apply_exposure(comp.get_editor_property("post_process_settings")))
+            comp.set_editor_property("post_process_blend_weight", 1.0)
+        except Exception as ex:  # noqa: BLE001
+            warn(f"{view[0]}: capture post process: {ex}")
         comp.set_world_location_and_rotation(unreal.Vector(*loc), unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]),
                                              False, True)
         got = comp.get_world_location()

@@ -9,11 +9,18 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Kismet/KismetMaterialLibrary.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
 #include "IHLightingConfig.h"
+
+IH_LGT_BEGIN
+#include "ItsHistoryLighting/Water.h"
+#include "ItsHistoryLighting/Interior.h"
+IH_LGT_END
 
 namespace
 {
@@ -23,6 +30,45 @@ namespace
 		return Config;
 	}
 	bool bConfigLoaded = false;
+	ihl::WaterConfig& WaterConfig()
+	{
+		static ihl::WaterConfig Config = ihl::defaultWaterConfig();
+		return Config;
+	}
+	ihl::InteriorConfig& InteriorConfig()
+	{
+		static ihl::InteriorConfig Config = ihl::defaultInteriorConfig();
+		return Config;
+	}
+
+	// Reads Data/Lighting/<File> (staged copy first, then the repo next to Game/) with Load; false = not found.
+	template <typename TConfig, typename TLoad>
+	void LoadLightingFile(const TCHAR* File, TConfig& Out, const TConfig& Defaults, TLoad Load)
+	{
+		Out = Defaults;
+		const FString Candidates[] = {
+			FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/Lighting") / File,
+			FPaths::ProjectDir() / TEXT("../Data/Lighting") / File,
+		};
+		for (const FString& Path : Candidates)
+		{
+			FString Text;
+			if (!FFileHelper::LoadFileToString(Text, *Path)) continue;
+			TConfig Loaded = Defaults;
+			std::string Error;
+			if (Load(std::string(TCHAR_TO_UTF8(*Text)), Loaded, Error))
+			{
+				Out = Loaded;
+				UE_LOG(LogItsHistory, Log, TEXT("Lighting: read %s"), *Path);
+			}
+			else
+			{
+				UE_LOG(LogItsHistory, Error, TEXT("Lighting: %s rejected (%s); using the built-in values."), *Path, UTF8_TO_TCHAR(Error.c_str()));
+			}
+			return;
+		}
+		UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s not found; using the built-in values."), File);
+	}
 
 	FLinearColor ToLinear(const ihl::Rgb& C)
 	{
@@ -44,6 +90,10 @@ const ihl::Config& IHLightingConfig()
 void AIHLightingAtmosphere::ReloadConfig()
 {
 	bConfigLoaded = true;
+	LoadLightingFile(TEXT("water.json"), WaterConfig(), ihl::defaultWaterConfig(),
+		[](const std::string& T, ihl::WaterConfig& C, std::string& E) { return ihl::loadWaterConfig(T, C, E); });
+	LoadLightingFile(TEXT("interior.json"), InteriorConfig(), ihl::defaultInteriorConfig(),
+		[](const std::string& T, ihl::InteriorConfig& C, std::string& E) { return ihl::loadInteriorConfig(T, C, E); });
 	LightConfig() = ihl::defaultConfig();
 	// Staged copy first (packaged builds), then the repo's Data/ next to Game/.
 	const FString Candidates[] = {
@@ -125,6 +175,23 @@ void AIHLightingAtmosphere::BeginPlay()
 		Slot.Decal->SetWorldLocation(FVector(0.f, 0.f, 0.f));
 	}
 
+	// LGT-13: Town's water materials (TWN-13) read MPC_ITH_Water; absent until Town's script has run.
+	WaterMPC = LoadObject<UMaterialParameterCollection>(nullptr, *WaterMPCPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!WaterMPC) UE_LOG(LogItsHistory, Log, TEXT("Lighting: %s not built yet; river and Falls keep their defaults."), *WaterMPCPath);
+	WaterMPCNames.Reset();
+	if (WaterMPC)
+	{
+		// Only push parameters the collection has (a missing one would warn on every refresh).
+		for (const TCHAR* Name : { TEXT("RiverLevel"), TEXT("RiverSpeed"), TEXT("Turbidity"), TEXT("Ripple"), TEXT("RiverIce"),
+		                           TEXT("FallsFlow"), TEXT("FallsIce"), TEXT("Icicles") })
+		{
+			if (WaterMPC->GetScalarParameterByName(FName(Name))) WaterMPCNames.Add(FName(Name));
+			else UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s has no scalar %s; skipping it."), *WaterMPCPath, Name);
+		}
+		if (WaterMPC->GetVectorParameterByName(FName(TEXT("Tint")))) WaterMPCNames.Add(FName(TEXT("Tint")));
+		else UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s has no vector Tint; skipping it."), *WaterMPCPath);
+	}
+
 	FPostProcessSettings& P = LightPost->Settings;
 	// Lumen: the look depends on bounce light off wet asphalt and painted siding.
 	P.bOverride_DynamicGlobalIlluminationMethod = true;
@@ -143,6 +210,12 @@ void AIHLightingAtmosphere::BeginPlay()
 	P.AutoExposureSpeedUp = 1.5f;
 	P.bOverride_AutoExposureSpeedDown = true;
 	P.AutoExposureSpeedDown = 1.0f;
+	// LGT-12 season/night grade: only the shadows/midtones/highlights wheels, so the
+	// per-life grade (saturation, contrast, tint, white balance, LUT) stays AIHAtmosphere's.
+	P.bOverride_ColorGainShadows = true;
+	P.bOverride_ColorSaturationShadows = true;
+	P.bOverride_ColorSaturationMidtones = true;
+	P.bOverride_ColorGainHighlights = true;
 }
 
 void AIHLightingAtmosphere::SetLightOverride(int32 InSeason, float InHour, int32 InWeather)
@@ -150,6 +223,61 @@ void AIHLightingAtmosphere::SetLightOverride(int32 InSeason, float InHour, int32
 	OverrideSeason = InSeason >= 0 && InSeason < 4 ? InSeason : -1;
 	OverrideWeather = InWeather >= 0 && InWeather < int32(ihl::Weather::Count) ? InWeather : -1;
 	SetHourOverride(InHour);
+	WaterAge = 1e9f; // the look changed: refresh the water next tick
+}
+
+void AIHLightingAtmosphere::SetSimWeather(bool bStorm, bool bFlood)
+{
+	if (bStorm != bSimStorm || bFlood != bSimFlood) WaterAge = 1e9f;
+	bSimStorm = bStorm;
+	bSimFlood = bFlood;
+}
+
+FIHRoomLight AIHLightingAtmosphere::EvaluateRoomLight(FName RoomKind, bool bOccupied, bool bAsleep, float WindowAzimuthDeg,
+	float WindowSize, float Upkeep, int32 HouseId) const
+{
+	ihl::Input In;
+	In.worldSeed = LastSeed;
+	In.playedDay = LastPlayedDay;
+	In.clockHour = GetHour();
+	In.forceSeason = OverrideSeason;
+	In.forceWeather = OverrideWeather;
+	In.simStorm = bSimStorm;
+	In.simFlood = bSimFlood;
+	const ihl::LightState Outdoor = ihl::evaluate(IHLightingConfig(), In);
+
+	ihl::InteriorInput R;
+	if (!ihl::roomKindFromString(std::string(TCHAR_TO_UTF8(*RoomKind.ToString().ToLower())), R.room))
+	{
+		UE_LOG(LogItsHistory, Warning, TEXT("Lighting: unknown room kind '%s', lighting it as a living room."), *RoomKind.ToString());
+	}
+	R.occupied = bOccupied;
+	R.asleep = bAsleep;
+	R.windowAzimuthDeg = WindowAzimuthDeg;
+	R.windowSize = FMath::Clamp(WindowSize, 0.f, 1.f);
+	R.upkeep = FMath::Clamp(Upkeep, 0.f, 1.f);
+	R.worldSeed = LastSeed;
+	R.playedDay = LastPlayedDay;
+	R.houseId = HouseId;
+	const ihl::InteriorLight L = ihl::evaluateInterior(InteriorConfig(), Outdoor, R);
+
+	FIHRoomLight Out;
+	Out.Daylight = float(L.daylight);
+	Out.DaylightColor = ToLinear(L.daylightColor);
+	Out.SunPatch = float(L.sunPatch);
+	Out.Ambient = float(L.ambient);
+	Out.AmbientColor = ToLinear(L.ambientColor);
+	Out.Lamps = float(L.lamps);
+	Out.LampColor = ToLinear(L.lampColor);
+	Out.bFluorescent = L.fluorescent;
+	Out.LampCandela = float(L.lampCandela);
+	Out.LampFlicker = float(L.lampFlicker);
+	Out.Tv = float(L.tv);
+	Out.TvColor = ToLinear(L.tvColor);
+	Out.WindowEmissive = float(L.windowEmissive);
+	Out.WindowColor = ToLinear(L.windowColor);
+	Out.ExposureBias = float(L.exposureBias);
+	return Out;
 }
 
 void AIHLightingAtmosphere::Tick(float DeltaSeconds)
@@ -167,6 +295,9 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 	In.clockHour = GetHour();
 	In.forceSeason = OverrideSeason;
 	In.forceWeather = OverrideWeather;
+	In.simStorm = bSimStorm;
+	In.simFlood = bSimFlood;
+	LastSeed = In.worldSeed;
 	const ihl::Config& C = IHLightingConfig();
 	const ihl::LightState L = ihl::evaluate(C, In);
 
@@ -197,6 +328,13 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 
 	NightAlpha = float(L.nightAlpha);
 	LightPost->Settings.AutoExposureBias = float(L.exposureBias) + 1.5f * Flash;
+	{
+		FPostProcessSettings& P = LightPost->Settings;
+		P.ColorGainShadows = FVector4(L.gradeShadowGain.r, L.gradeShadowGain.g, L.gradeShadowGain.b, 1.0);
+		P.ColorSaturationShadows = FVector4(L.gradeShadowSat, L.gradeShadowSat, L.gradeShadowSat, 1.0);
+		P.ColorSaturationMidtones = FVector4(L.gradeMidSat, L.gradeMidSat, L.gradeMidSat, 1.0);
+		P.ColorGainHighlights = FVector4(L.gradeHighlightGain.r, L.gradeHighlightGain.g, L.gradeHighlightGain.b, 1.0);
+	}
 	Snow = float(L.snowCover);
 	Wet = float(L.wet);
 	// Only draw the full-screen surface decals when there's something on the ground.
@@ -234,9 +372,54 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 	State.Puddles = float(L.puddles);
 	State.SnowCover = float(L.snowCover);
 	State.AirTempC = float(L.airTempC);
+
+	// LGT-05: the water rebuilds the day so far (~48 light evaluations), so refresh it on a timer.
+	WaterAge += DeltaSeconds;
+	if (WaterAge >= WaterRefreshSeconds)
+	{
+		WaterAge = 0.f;
+		const ihl::WaterState W = ihl::evaluateWater(WaterConfig(), L, ihl::waterInputFor(In, &C));
+		Water.FallsFlow = float(W.fallsFlow);
+		Water.RiverLevel = float(W.riverLevel);
+		Water.RiverSpeed = float(W.riverSpeed);
+		Water.Turbidity = float(W.turbidity);
+		Water.Runoff = float(W.runoff);
+		Water.RiverIce = float(W.riverIce);
+		Water.FallsIce = float(W.fallsIce);
+		Water.Icicles = float(W.icicles);
+		Water.Spray = float(W.spray);
+		Water.Mist = float(W.mist);
+		Water.MistColor = ToLinear(W.mistColor);
+		Water.Rainbow = float(W.rainbow);
+		Water.RainbowAzimuthDeg = float(W.rainbowAzimuthDeg);
+		Water.Foam = float(W.foam);
+		Water.Tint = ToLinear(W.tint);
+		Water.Ripple = float(W.ripple);
+		Water.Roar = float(W.roar);
+		Water.bFlood = bSimFlood;
+		PushWaterToMPC();
+	}
 	if (bWeatherChanged)
 	{
 		bHaveWeather = true;
 		OnWeatherChanged.Broadcast(NewWeather);
 	}
+}
+
+void AIHLightingAtmosphere::PushWaterToMPC()
+{
+	if (!WaterMPC) return;
+	const TPair<const TCHAR*, float> Scalars[] = {
+		{ TEXT("RiverLevel"), Water.RiverLevel }, { TEXT("RiverSpeed"), Water.RiverSpeed },
+		{ TEXT("Turbidity"), Water.Turbidity },   { TEXT("Ripple"), Water.Ripple },
+		{ TEXT("RiverIce"), Water.RiverIce },     { TEXT("FallsFlow"), Water.FallsFlow },
+		{ TEXT("FallsIce"), Water.FallsIce },     { TEXT("Icicles"), Water.Icicles },
+	};
+	for (const TPair<const TCHAR*, float>& S : Scalars)
+	{
+		const FName Name(S.Key);
+		if (WaterMPCNames.Contains(Name)) UKismetMaterialLibrary::SetScalarParameterValue(this, WaterMPC, Name, S.Value);
+	}
+	const FName TintName(TEXT("Tint"));
+	if (WaterMPCNames.Contains(TintName)) UKismetMaterialLibrary::SetVectorParameterValue(this, WaterMPC, TintName, Water.Tint);
 }

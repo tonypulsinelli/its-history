@@ -9,10 +9,12 @@
 # area for floor/wall/ceiling is the room's floor area. rooms: room kinds joined by '|', or '*'.
 # echo: 1 = the object belonged to one of the player's own past lives (tag 'echo'); Unreal gives it the
 #   Echo amber glint, the only UI colour allowed in the world.
+# Workplaces (storefront, diner, school) carry the tag 'workplace' and their job_<name> even when shut
+#   (Interiors.md, "Workplaces"); 'vacant' there means closed.
 # needs: as in slots.csv. Seeds: hash(building id, generation, rule id, surface), so a lot that comes
 #   back thirty years later has the same mug on the same table, dustier.
 id,group,on,rooms,per_m2,max,house_max,wear_from,wear_full,fade_from,fade_full,needs,echo,note
-mugs,mug,table|counter|nightstand|desk,*,1.2,1,6,0,0,0,0,!vacant,0,a cup left where someone stopped
+mugs,mug,table|counter|nightstand|desk,living|dining|kitchen|landing|bedroom|bath|back_room|shop|storeroom|diner_kitchen|classroom|staff_room,1.2,1,6,0,0,0,0,!vacant,0,a cup left where someone stopped
 plates_out,plates,counter,kitchen,2.0,1,2,0,0,0,0,!vacant+!tidy,0,dishes not put away
 dish_rack,dish_rack,counter,kitchen,2.0,1,1,0,0,0,0,!vacant,0,
 fruit,fruit_bowl,table,kitchen|dining,1.5,1,1,0,0,30,45,!vacant+!poor,0,fruit while there's money and care
@@ -23,7 +25,7 @@ magazines,magazine,table,living,3.0,1,2,0,0,0,0,!vacant,0,
 crossword,crossword,table,living|kitchen,2.0,1,1,0,0,0,0,elder+!vacant,0,
 books_reader,books,table|nightstand|desk|floor,living|bedroom|back_room,0.6,3,12,0,0,0,0,reader,0,books everywhere in a reader's house
 book_open,book,nightstand|bed,bedroom,2.0,1,2,0,0,0,0,!vacant,0,
-family_photos,photo,mantel|shelf|dresser|nightstand,*,2.0,3,6,0,0,0,0,family|married,0,
+family_photos,photo,mantel|shelf|dresser|nightstand,*,2.0,3,6,0,0,0,0,family|married+!workplace,0,
 your_photo,echo_photo,mantel|dresser|shelf,living|bedroom,4.0,1,1,0,0,0,0,echo,1,someone kept a picture of a person you were
 your_keepsake,echo_keepsake,shelf|desk,back_room|bedroom,4.0,1,1,0,0,0,0,echo,1,
 toys_floor,toys,floor,living|bedroom|back_room,0.35,4,10,0,0,0,0,child|toddler+!vacant,0,
@@ -58,4 +60,39 @@ damp,stain,wall,*,0.12,3,8,35,75,0,0,-,0,leak stains spread down from the ceilin
 peel,peel,wall,living|dining|bedroom|back_room|landing,0.15,4,10,40,80,0,0,-,0,
 plaster,debris,floor,*,0.25,4,8,55,85,0,0,-,0,
 leaves,leaves,floor,*,0.3,5,10,60,85,0,0,vacant,0,blown in through broken panes
-glass,glass,floor,living|dining|kitchen|bedroom|back_room,0.12,2,5,58,75,0,0,vacant,0,
+glass,glass,floor,living|dining|kitchen|bedroom|back_room|shop|diner|classroom|hall|corridor|staff_room,0.12,2,5,58,75,0,0,vacant,0,
+# Workplaces (INT-04). Shop floors are the Corner Store unless the House says job_clinic or job_newspaper.
+stock_shelves,stock,shop_shelf,shop,5.0,6,0,0,0,0,0,!vacant+!job_clinic+!job_newspaper,0,tins and packets faced up
+stock_display,stock_display,display,shop,3.0,3,0,0,0,0,0,!vacant+!job_clinic+!job_newspaper,0,a pyramid of tins in the window
+stock_left,stock,shop_shelf,shop,1.0,2,0,0,0,0,0,vacant+!job_clinic+!job_newspaper,0,what nobody bought
+stock_scattered,stock,floor,shop|storeroom,0.25,8,12,45,75,0,0,vacant+!job_clinic+!job_newspaper,0,stock knocked off the shelves
+counter_bits,counter_bits,shop_counter,shop,6.0,2,0,0,0,0,0,!vacant+!job_clinic+!job_newspaper,0,penny sweets and the receipt spike
+stock_boxes,boxes,floor,storeroom,0.25,3,5,0,0,0,0,-,0,boxes waiting to be unpacked
+rack_stock,stock,rack,storeroom,2.0,3,0,0,0,0,0,!vacant+!job_clinic+!job_newspaper,0,
+waiting_magazines,magazine,table,shop,6.0,2,0,0,0,0,0,job_clinic+!vacant,0,old magazines in the waiting room
+clinic_kit,clinic_kit,desk|steel,shop,4.0,2,0,0,0,0,0,job_clinic+!vacant,0,
+files_scattered,files,floor,shop|storeroom,0.2,6,10,45,75,0,0,vacant+job_clinic,0,files spilled from the cabinets
+copy,copy_stack,desk|table,shop,3.0,1,0,0,0,0,0,job_newspaper+!vacant,0,typed copy waiting for the editor
+bundles,paper_bundle,floor,shop,0.05,3,3,0,0,0,0,job_newspaper+!vacant,0,today's paper tied up for the paper round
+papers_scattered,newspaper,floor,shop|storeroom,0.25,8,12,40,75,0,0,vacant+job_newspaper,0,old editions blown about the floor
+menus,menu,diner_table,diner,10.0,2,0,0,0,0,0,!vacant,0,
+menu_left,menu,diner_table,diner,10.0,1,3,0,0,0,0,vacant,0,a menu nobody put away
+coffee,coffee_cup,diner_table|diner_counter,diner,4.0,2,10,0,0,0,0,!vacant,0,fresh coffee while the diner is open
+condiments,condiments,diner_table|diner_counter,diner,6.0,1,0,0,0,0,0,-,0,sugar pourers stay when the diner shuts
+pie,pie,diner_counter,diner,2.0,1,2,0,0,0,0,!vacant,0,
+counter_plates,plates,diner_counter,diner,2.0,1,3,0,0,0,0,!vacant,0,a plate left at the counter
+coffee_pot,coffee_pot,backbar,diner,2.0,1,1,0,0,0,0,!vacant,0,a fresh pot on the warmer
+pans,pans,steel,diner_kitchen,3.0,2,4,0,0,0,0,!vacant,0,
+apron_hook,apron,wall,diner_kitchen,0.2,1,1,0,0,0,0,!vacant,0,
+your_snapshot,echo_photo,backbar,diner,6.0,1,1,0,0,0,0,echo,1,a snapshot of someone you were pinned behind the counter
+school_books,school_books,pupil_desk,classroom,12.0,1,40,0,0,0,0,!vacant,0,exercise books on every desk
+school_books_left,school_books,pupil_desk,classroom,4.0,1,6,0,0,0,0,vacant,0,
+books_scattered,school_books,floor,classroom|corridor,0.12,4,12,45,75,0,0,vacant,0,books swept off the desks
+chalk,chalk,desk,classroom,4.0,1,0,0,0,0,0,-,0,
+apple,apple,desk,classroom,3.0,1,1,0,0,0,0,!vacant+child,0,an apple for the teacher
+globe,globe,desk|shelf,classroom,2.0,1,2,0,0,0,0,-,0,
+marking,marking,desk|table,classroom|staff_room,3.0,2,6,0,0,0,0,!vacant,0,
+class_bags,school_bag,floor,classroom|corridor,0.08,3,10,0,0,0,0,!vacant+child|teen,0,
+balls,ball,floor,hall,0.02,3,3,0,0,0,0,!vacant+child|teen,0,
+school_trophies,trophy,trophy_shelf,corridor|hall,8.0,4,4,0,0,0,0,-,0,
+your_initials,echo_carving,pupil_desk,classroom,10.0,1,1,0,0,0,0,echo,1,initials someone you were carved in a desk lid
