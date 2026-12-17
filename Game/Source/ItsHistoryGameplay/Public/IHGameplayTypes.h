@@ -158,6 +158,8 @@ struct ITSHISTORYGAMEPLAY_API FIHSeasonSummary
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bSimAppliedHealth = false;
 	// Brief cards (Demo preset, GPL-04): show this as a toast, not a dawn card.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bBrief = false;
+	// The season the life was born in (or a save was loaded in): only partly lived, no dawn card (QA-28).
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bPartial = false;
 };
 
 // One choice on a beat card (Narrative, Data/Narrative/beats.json).

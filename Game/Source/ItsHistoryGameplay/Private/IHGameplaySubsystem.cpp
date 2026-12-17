@@ -581,6 +581,9 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 	Sum.PlayedDay = PlayedDay;
 	Sum.MiserableShare = float(S.Needs.miserableShare());
 	Sum.bBrief = S.bBrief && Cfg.pacing.brief.skipDawnCards;
+	// QA-28: the season the life was born in (or the save was loaded in) was only
+	// partly lived and nothing is behind you yet: UI shows no dawn card for it.
+	Sum.bPartial = PlayedDay == BirthPlayedDay;
 	ih::Simulation* Sim = SimSub->GetSimulation();
 	(void)Sim;
 
@@ -652,10 +655,7 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 	bStancePending = bBeatAsked = false;
 	DaresToday = 0;
 	LastSeason = Sum;
-	// QA-28: the season the life was born in is only part of a season and nothing
-	// is behind you yet, so no dawn card for it; the first summary is the first
-	// whole season.
-	if (PlayedDay != BirthPlayedDay) OnSeasonEnded.Broadcast(Sum);
+	OnSeasonEnded.Broadcast(Sum);
 	RefreshSigns(true);
 }
 
@@ -910,6 +910,10 @@ void UIHGameplaySubsystem::EndMoment()
 
 void UIHGameplaySubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 {
+	// A new life begins (or a run starts or ends): the next Living phase starts fresh even
+	// if the sim hands the player the same person id (a new run's first life).
+	if (NewPhase == EIHPhase::Reborn || NewPhase == EIHPhase::Ended || NewPhase == EIHPhase::Boot)
+		LifePerson = -1;
 	if (NewPhase != EIHPhase::Living)
 	{
 		bSkipping = false;
