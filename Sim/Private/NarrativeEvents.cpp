@@ -1212,14 +1212,15 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
             }
           }
       } else if (k == "householdBoughtHomeWithin") {
-        // A Deed at most N days old, to someone in self's household, for a move into a house.
-        if (me && me->household != kNone) {
-          const Household& hh = w.household(me->household);
+        // A Deed at most N days old for a move into a house that self was part of
+        // (self is on its MovedIn fact). Bare lots and the heir-house deed have no MovedIn fact.
+        if (me) {
           for (size_t i = w.records.size(); i-- > 0 && w.today - w.records[i].writtenOn <= Day(c.rhs);) {
             const Record& rec = w.records[i];
             if (rec.kind != RecordKind::Deed || rec.facts.empty()) continue;
-            if (w.facts[size_t(rec.facts[0])].kind != FactKind::MovedIn) continue;
-            if (std::find(hh.members.begin(), hh.members.end(), rec.subject) != hh.members.end()) {
+            const Fact& moved = w.facts[size_t(rec.facts[0])];
+            if (moved.kind != FactKind::MovedIn) continue;
+            if (std::find(moved.actors.begin(), moved.actors.end(), sc.self) != moved.actors.end()) {
               r = true;
               break;
             }

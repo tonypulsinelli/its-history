@@ -405,7 +405,7 @@ and the report says which condition):
 - `fact.Birth of a living self.child within N days`: like the plain form, but only a child still alive (SIM-26)
 - `fact.MovedOut of self within N days`: they left a household holding a parent of theirs for one with no parent in it (own home, a partner's, a couple's new house) (SIM-26; `Person::leftHomeOn`, a witnessed MovedOut fact and the permanent flag `leftHome`; emigration doesn't count)
 - `fact.MovedIn of self within N days`: self is named on a MovedIn fact at most N days old (moved into a house, was taken in, or arrived in town) (SIM-31)
-- `deed.boughtBy(self.household) within N days`: a Deed at most N days old, to someone in self's household, for a move into a house; a bare lot or an inheritance doesn't count (SIM-31)
+- `deed.boughtBy(self.household) within N days`: self's household took a house (a Deed for a move self was part of) at most N days ago. The sim has no separate purchase step: this covers any move into a house (bought, town-assigned, a newly-wed couple's or a leaver's new house, an heir moving in). Buying a bare lot doesn't count; marrying into a household that just moved doesn't either (SIM-31)
 - `!<any condition>`. A value that can't be read (no such person, no memory)
   never holds, negated or not.
 - Your last life: `soul.previous` is the incarnation before this one.

@@ -4513,6 +4513,14 @@ TEST_CASE(moving_into_a_house_shows_in_moved_in_and_bought_by_conditions) {
   sys::moveHousehold(w, hh, house);
   CHECK(sys::conditionHolds(w, me, "fact.MovedIn of self within 30 days", parsed) && parsed);
   CHECK(sys::conditionHolds(w, me, "deed.boughtBy(self.household) within 30 days", parsed) && parsed);
+  // Someone who joins afterwards (marrying in) didn't move: neither holds for them.
+  const PersonId later = f.findSingle(Sex::Male, 20, 60);
+  if (later != kNone) {
+    w.today += 1;
+    sys::joinHousehold(w, later, hh);
+    CHECK(w.person(later).household == hh);
+    CHECK(!sys::conditionHolds(w, later, "deed.boughtBy(self.household) within 30 days", parsed) && parsed);
+  }
   w.today += 31;
   CHECK(!sys::conditionHolds(w, me, "fact.MovedIn of self within 30 days", parsed) && parsed);
   CHECK(!sys::conditionHolds(w, me, "deed.boughtBy(self.household) within 30 days", parsed) && parsed);
