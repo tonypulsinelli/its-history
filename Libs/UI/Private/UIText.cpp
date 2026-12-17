@@ -32,6 +32,9 @@ void autoLoad() {
   if (c.rows.empty()) {
     std::vector<std::string> errors;
     loadUiTextDir(IH_UI_STRINGS_DIR, false, errors);
+#ifdef IH_UI_SHARED_STRINGS_DIR
+    loadSharedTextDir(IH_UI_SHARED_STRINGS_DIR, false, errors);
+#endif
   }
 #endif
 }
@@ -50,7 +53,7 @@ bool readFile(const std::string& path, std::string& out) {
 
 const std::vector<std::string>& uiTextTables() {
   static const std::vector<std::string> stems = {
-      "UI_Common", "UI_DayPlan", "UI_DeathRebirth", "UI_Echo", "UI_HouseKit", "UI_Hud", "UI_LifeLength",
+      "UI_Achievements", "UI_Build", "UI_Common", "UI_DayPlan", "UI_DeathRebirth", "UI_Echo", "UI_GameplayCards", "UI_HouseKit", "UI_Hud", "UI_LifeLength",
       "UI_Notebook", "UI_Omen", "UI_Safety", "UI_SettingsMenu", "UI_SkipOverlay", "UI_TimeSkip", "UI_Wheel",
   };
   return stems;
@@ -81,9 +84,16 @@ bool addUiTable(std::string_view csvText, bool overlay, std::string& error) {
   return true;
 }
 
-int loadUiTextDir(const std::string& dir, bool overlay, std::vector<std::string>& errors) {
+const std::vector<std::string>& uiSharedTextTables() {
+  static const std::vector<std::string> stems = {"Narrative_Achievements", "Narrative_UiStrings"};
+  return stems;
+}
+
+namespace {
+int loadTables(const std::vector<std::string>& stems, const std::string& dir, bool overlay,
+               std::vector<std::string>& errors) {
   int read = 0;
-  for (const std::string& stem : uiTextTables()) {
+  for (const std::string& stem : stems) {
     std::string text;
     const std::string path = dir + "/" + stem + ".csv";
     if (!readFile(path, text)) continue;
@@ -92,6 +102,15 @@ int loadUiTextDir(const std::string& dir, bool overlay, std::vector<std::string>
     if (!addUiTable(text, overlay, error)) errors.push_back(path + ": " + error);
   }
   return read;
+}
+}  // namespace
+
+int loadUiTextDir(const std::string& dir, bool overlay, std::vector<std::string>& errors) {
+  return loadTables(uiTextTables(), dir, overlay, errors);
+}
+
+int loadSharedTextDir(const std::string& dir, bool overlay, std::vector<std::string>& errors) {
+  return loadTables(uiSharedTextTables(), dir, overlay, errors);
 }
 
 void clearUiText() {
