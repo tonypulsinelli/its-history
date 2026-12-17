@@ -1937,7 +1937,7 @@
       "recordKind": "AdoptionRecord",
       "status": "proposal",
       "simStatus": "needs_sim",
-      "notes": "SIM-06. One record per adoption, filed at Town Hall. Tokens: {name} {first} {surname} = the child; {born} the child's birth year; {year} the adoption year; {other}/{other_first} the first parent; {partner} the second parent. 'couple' when there are two parents, 'single' when one. Never says why the child needed a home.",
+      "notes": "SIM-06. One record per adoption, filed at Town Hall. Tokens: {name} {first} {surname} = the child; {born} the child's birth year; {year} the adoption year; {other}/{other_first} the first parent; {partner} the second parent. 'couple' when there are two parents, 'single' when one. Never says why the child needed a home. SIM-06 (#301) adopts by couples only so far; 'single' waits for single-parent adoption.",
       "voice": "Town Hall clerk. Dry, complete, and for once a little pleased.",
       "format": "TOWN OF MARROW FALLS / REGISTER OF ADOPTIONS\n[[body]]\n[[clerkNote]]",
       "body": {
@@ -1972,15 +1972,15 @@
       "recordKind": "HeritagePlaque",
       "status": "proposal",
       "simStatus": "needs_sim",
-      "notes": "SIM-17. Cast-iron plaque the town bolts beside the door of a listed house; permanent, so later lives read it. Tokens: {house}, {year} = year listed, {born} = year built, {name} = the longest resident. The plaque never mentions past lives.",
+      "notes": "SIM-17 (#295). Cast-iron plaque the town bolts beside the door of a listed house; permanent, so later lives read it. Tokens: {house}, {year} = year listed, {born} = year built, {name} = the eldest person living there when it was listed (the sim doesn't track who lived there longest). The plaque never mentions past lives.",
       "voice": "Town historical committee: proud, slightly pompous, cast in iron.",
       "format": "MARROW FALLS HISTORIC REGISTER\n[[body]]",
       "body": [
-        "{house}. Built {born}. Listed {year}. Longest at home here: {name}.",
-        "{house}, built {born}, is entered on the town's register of historic places, {year}. Longest resident: {name}.",
-        "This house has stood since {born}. Listed by the town in {year}, in honor of {name}, who lived here longest.",
+        "{house}. Built {born}. Listed {year}, when {name} was the eldest under its roof.",
+        "{house}, built {born}, is entered on the town's register of historic places, {year}. Resident at listing: {name}.",
+        "This house has stood since {born}. Listed by the town in {year}, with thanks to {name} and household for keeping it standing.",
         "{house}. Est. {born}. Historic listing, {year}. Please do not lean bicycles on the plaque.",
-        "Listed {year}: {house}, built {born}. {name} lived here longer than anyone, and kept the porch light on.",
+        "Listed {year}: {house}, built {born}. {name} signed for this plaque and asked whether it came in another color.",
         "{house}. Built {born}, listed {year}. Changes to the front of this house require a form, a fee and a very long meeting."
       ]
     }
