@@ -1624,38 +1624,38 @@
       "ageRange": [16, 70],
       "status": "decided",
       "trigger": {
-        "when": ["fact.Birth of self.child within 60 days"],
+        "when": ["fact.Birth of a living self.child within 60 days"],
         "cast": { "other": "a clerk (the delivering nurse, a Bell if the family is present)" }
       },
       "weight": 10.0,
       "cooldownYears": 0.2,
       "location": "clinic",
       "text": [
-        "A baby, at the Falls Family Clinic, at four in the morning, delivered by a doctor who was supposed to be off this week.",
-        "It's a baby. It is loud, it is furious and it is yours. {first} now has {children_count} and no idea how that happened so fast."
+        "A baby, at the Falls Family Clinic, at four in the morning, delivered by a doctor who was supposed to be off this week. Welcome, {newest_child}.",
+        "It's a baby. {newest_child} is loud, furious and yours, and nobody at the clinic seems to think that's unusual."
       ],
       "choices": [
         {
           "id": "adult_baby_born_grand",
-          "label": "Name the baby after a grandparent",
+          "label": "Bring the baby to meet the grandparents",
           "effects": { "affinity": { "value": 0.05, "with": "household" }, "culture.memory": 0.001 },
-          "resultText": "A name with somebody already in it. The grandparent pretends to be fine about it and isn't, in the good way."
+          "resultText": "Everyone takes turns holding {newest_child} wrong. One of the grandparents cries and blames the heating."
         },
         {
           "id": "adult_baby_born_new",
-          "label": "Pick a name nobody in town has",
+          "label": "Put the announcement in the Courier",
           "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
-          "resultText": "The Courier spells it wrong twice. By the third baby announcement in town, they've given up."
+          "resultText": "The Courier spells {newest_child} wrong. By the time the correction runs, half the town has learned it the wrong way."
         },
         {
           "id": "adult_baby_born_bell",
-          "label": "Let the old nurse name the baby",
+          "label": "Let the old nurse hold the baby first",
           "effects": { "uncanny": 0.01, "affinity": { "value": 0.05, "with": "other" } },
-          "resultText": "The old nurse looks at the baby a long time before saying it. You don't ask why that name. You probably should."
+          "resultText": "The old nurse looks at {newest_child} a long time and says, \"Oh. It's you.\" Then laughs, as if that were a joke."
         }
       ],
       "simStatus": "implemented",
-      "note": "fact.Birth of self.child within 60 days: the sim already writes the Birth fact, so the event adds none; {child} is the first living child, not the newborn, so the text doesn't name the baby.",
+      "note": "fact.Birth of a living self.child within 60 days (SIM-26): a stillbirth or a child who died since never fires it. {newest_child} is the newborn. The sim names the baby, so the choices react to the birth instead of naming it. The sim already writes the Birth fact, so the event adds none.",
       "alsoStages": ["Adolescent", "Elder"]
     },
     {
@@ -4548,41 +4548,40 @@
     {
       "id": "adult_leaving_home",
       "stage": "Adult",
-      "ageRange": [18, 22],
-      "status": "proposal",
-      "trigger": { "when": ["!self.flag.leftHome", "self.household.members.count >= 3", "self.partner == none", "!self.married"] },
+      "ageRange": [16, 40],
+      "status": "decided",
+      "trigger": { "when": ["fact.MovedOut of self within 60 days"] },
       "weight": 5.0,
       "cooldownYears": 99,
       "location": "home",
       "text": [
-        "Every box in {house} that says KITCHEN is full of your stuff. The family is being very normal about it. Too normal.",
-        "You've found a place. It's small, it smells like the last tenant's cigarettes, and it's yours. Now you have to say so at dinner.",
-        "Somebody has to tell the family you're moving out. The car is already packed, which makes it harder to pretend it's a discussion."
+        "The first night in a place of your own. It's small, it smells like the last tenant's cigarettes, and it's yours. The quiet is very loud.",
+        "You've moved out. Home is being very normal about it. Somebody has already called twice to ask whether you own a can opener.",
+        "Your old room still has your posters up. They say it's because they haven't gotten around to it. Nobody believes that, including them."
       ],
       "choices": [
         {
-          "id": "adult_leaving_home_car",
-          "label": "Load the car and go tonight",
-          "effects": { "familiarity": { "value": -0.03, "with": "household" }, "wealth": -15 },
-          "resultText": "You make it in two trips. The second time you come back for the lamp, somebody has already turned your room into a sewing room.",
-          "setsFlag": "leftHome"
+          "id": "adult_leaving_home_call",
+          "label": "Call home every Sunday",
+          "effects": { "affinity": { "value": 0.04, "with": "mother" } },
+          "resultText": "The calls are short and mostly about the weather. Nobody ever hangs up first."
         },
         {
-          "id": "adult_leaving_home_slow",
-          "label": "Move one box a week",
-          "effects": { "affinity": { "value": 0.04, "with": "household" } },
-          "resultText": "It takes all summer. Nobody says it, but everyone likes it this way. The last box is mostly tapes.",
-          "setsFlag": "leftHome"
+          "id": "adult_leaving_home_dinner",
+          "label": "Go home for dinner, leave with leftovers",
+          "effects": { "wealth": 10, "affinity": { "value": 0.04, "with": "father" } },
+          "resultText": "Three containers of leftovers and a lecture. The containers have to come back. That's how they get you."
         },
         {
-          "id": "adult_leaving_home_stay",
-          "label": "Stay one more year. Rent is high.",
-          "effects": { "wealth": 20, "affinity": { "value": -0.02, "with": "household" } },
-          "resultText": "You save money. You also hear the phrase 'under my roof' more than any grown person should."
+          "id": "adult_leaving_home_quiet",
+          "label": "Don't call for a while",
+          "effects": { "affinity": { "value": -0.03, "with": "mother" } },
+          "resultText": "You need the quiet. Home gets one postcard in October. It's on the fridge by Friday."
         }
       ],
       "simStatus": "implemented",
-      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+      "note": "fact.MovedOut of self within 60 days (SIM-26): the sim moves people out of a parent's household (joinHousehold) and stamps Person::leftHomeOn; the scene is the aftermath, not the decision. Effects reach whichever parent is alive and in town (targetsFor drops absent ones).",
+      "alsoStages": ["Adolescent"]
     },
     {
       "id": "adult_first_week_job",
