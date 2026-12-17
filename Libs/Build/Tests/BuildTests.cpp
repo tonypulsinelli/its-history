@@ -458,7 +458,7 @@ static void gapIsDeterministic() {
   g.seed = 0xC0FFEEULL;
   g.conditionAfter = 63.4;
   g.dayAfter = 20000;
-  g.owners = {OwnerSpan{501, 1800, 9000, {}}, OwnerSpan{502, 9000, 15000, {}}};
+  g.owners = {OwnerSpan{501, 1800, 9000, {}}, OwnerSpan{502, 24000, 15000, {}}};
   Plan a = sampleHouse(), b = sampleHouse();
   const auto ea = ageThroughGap(a, g_cat, g_rules, g);
   const auto eb = ageThroughGap(b, g_cat, g_rules, g);
@@ -1143,7 +1143,7 @@ static void goldenHash() {
   GapInput g;
   g.seed = 0x1234ABCDULL;
   g.conditionAfter = 57.25;
-  g.owners = {OwnerSpan{501, 6000, 100, {Regard{101, 0.3, false}}}, OwnerSpan{502, 750, 200, {}}};
+  g.owners = {OwnerSpan{501, 16000, 100, {Regard{101, 0.3, false}}}, OwnerSpan{502, 750, 200, {}}};
   ageThroughGap(p, g_cat, g_rules, g);
   const uint64_t h = planHash(p);
   std::printf("Build plan hash: %016llx\n", (unsigned long long)h);

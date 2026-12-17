@@ -64,6 +64,8 @@ BLD-12 added these pieces:
 
 Town builders only pick outdoor furniture and trees, so a TBD piece never appears in the town on its own.
 
+**Who renovates between lives (BLD-13).** A gap owner renovates worn pieces only if the household holds `renovate_min_wealth` = 12,000. That is about the richest third of homes in the middle of a run (sim-only run, seeds 1-4: the median household holds about 2k after 10 years and 15k after 80; 12k sits at about the 67th percentile at 40-50 years). Wealth in the sim keeps growing, because nothing spends it down yet (Gameplay has raised this with Sim). So late in a long run, more homes pass the bar. If a wealth sink lands, check this bar again.
+
 ## Empty lots (BLD-06)
 
 A player can buy an empty lot and build a whole new house on it (Apoth/TP, 16 Dec 2026). In `Edit.h`:
