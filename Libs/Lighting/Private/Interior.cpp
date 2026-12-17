@@ -173,9 +173,17 @@ bool roomKindFromString(const std::string& s, RoomKind& out) {
       return true;
     }
   }
-  if (s == "landing") {
-    out = RoomKind::Hall;
-    return true;
+  // Interiors' finer room ids (rooms.csv / INT-07) light like these kinds.
+  static const struct { const char* alias; RoomKind kind; } kAliases[] = {
+      {"landing", RoomKind::Hall},          {"back_hall", RoomKind::Hall},     {"corridor", RoomKind::Hall},
+      {"washroom", RoomKind::Bath},         {"storeroom", RoomKind::BackRoom}, {"diner_kitchen", RoomKind::Kitchen},
+      {"shop", RoomKind::Workplace},        {"diner", RoomKind::Workplace},    {"staff_room", RoomKind::Workplace},
+  };
+  for (const auto& a : kAliases) {
+    if (s == a.alias) {
+      out = a.kind;
+      return true;
+    }
   }
   return false;
 }
@@ -266,7 +274,7 @@ bool loadInteriorConfig(const std::string& text, InteriorConfig& c, std::string&
       const json::Value* id = v.get("id");
       RoomKind k;
       if (!id || id->type != json::Value::Type::String || !roomKindFromString(id->s, k) || size_t(k) != i ||
-          id->s == "landing") {
+          id->s != toString(RoomKind(i))) {
         err = "interior.json: rooms[" + std::to_string(i) + "] must be " + toString(RoomKind(i));
         return false;
       }
