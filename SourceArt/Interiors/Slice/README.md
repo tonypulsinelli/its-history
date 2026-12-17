@@ -73,3 +73,29 @@ with IHI_LIGHTING=0` and the module compiles with no ItsHistoryLighting dependen
 `IH_INTPROOF_START dir=<dir> IHI_LIGHTING=0`, `IH_INTPROOF_NOLIGHTING built without ItsHistoryLighting
 (IHI_LIGHTING=0): shots at the current hour, no occupancy override`, one shot per view at the current hour
 (`<building>_<view>_<HHMM>_cur`, `occ=cur fromLighting=0`) and `IH_INTPROOF_DONE 4`.
+
+## INT-08: window glow, porch lights, the hand-off with Lighting
+
+Full description: `SourceArt/Interiors/Docs/Interiors.md`, "INT-08 Window glow and porches". Nothing to apply:
+no patch, no `Game/` edits outside `ItsHistoryInteriors`. New: `Data/Interiors/doors.csv` (staged with the other
+CSVs by #185's "Interiors" entry) and the library file `Libs/Interiors/Private/Exterior.cpp`, whose wrapper
+`Private/Lib/Int_Exterior.cpp` is committed.
+
+UBT prints `ItsHistoryInteriors: IHI_LIGHTING=1 IHI_BUILD_PIECES=<0|1> IHI_WINDOW_GLOW=1 IHI_HOUSE_WINDOWS=1 IHI_NIGHT_LIGHTS=<0|1>`.
+`IHI_NIGHT_LIGHTS` turns 1 by itself once Lighting's PR #284 (`UIHNightLightsSubsystem`) is on main; rebuild
+with `-NoUBTMakefiles` (or touch the Build.cs) after that merge so UBT re-reads the headers.
+
+What to check on the PC build:
+
+- It compiles on MSVC with each combination you can reach: today's main (`IHI_NIGHT_LIGHTS=0`), main + #284
+  (`=1`), and `IHI_NO_LIGHTING=1` (all of `IHI_LIGHTING`, `IHI_HOUSE_WINDOWS`, `IHI_NIGHT_LIGHTS` 0).
+- Log at start: `Interiors data from ...: N rooms, ..., 52 windows, 10 doors.` and no `doors.csv:` warning.
+- In PIE at night, per dressed house once: `Building <id> (<recipe>): window glow found World's glass for <n>
+  of <total> windows (<m> missed).` Expect 0 matched for now (Interiors.md "Known limit": World's house
+  windows are plain components with corner pivots); report the numbers so World/Slice can size the fix.
+- Porch lights: at dusk a warm point light 40 cm out and 230 cm up at the front door of some houses
+  (`IHInterior_<id>` > `Porch...` components); none at noon. `GetDoors()` on an interior lists its doors.
+- With #284: dressed houses' porches are lit once (ours), not twice; after a new run or a time-skip the
+  houses are still lit (each is claimed again).
+- `-ihintproof`: street lines end with `glassMatched=<n>/<total> porch=<candela>`; `IH_INTPROOF_START` shows
+  the three new defines. The 32/4 shot counts are unchanged.

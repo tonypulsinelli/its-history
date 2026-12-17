@@ -39,6 +39,15 @@
 // (GetWindows) say how its glass reads from the street. Re-evaluated on the sim step path
 // (UIHInteriorsSubsystem: SetPresence, UpdateRoomLight), never per frame. Without Lighting
 // everything stays as INT-03/06 had it.
+//
+// From the street (INT-08): after every room-light evaluation each window's GlassEmissive/GlassColor
+// is written onto World art's glass of the building we are attached to
+// (AIHBuildingActor::SetWindowGlow, IHI_WINDOW_GLOW), only when it changed by GlassGlowEpsilon. Each
+// front door (doors.csv, GetDoors) gets a porch light outside it, driven by Lighting's
+// AIHLightingAtmosphere::EvaluateHouseWindows (IHI_HOUSE_WINDOWS; without it there is none). While we
+// dress a house we tell Lighting's UIHNightLightsSubsystem to leave its windows and porch to us
+// (SetHouseLitByInteriors, IHI_NIGHT_LIGHTS); when we stop (EndPlay) we set its glass to glow 0 and
+// hand it back. Interiors.md "INT-08 Window glow and porches".
 #pragma once
 
 #include "CoreMinimal.h"
@@ -84,6 +93,16 @@ struct FIHInteriorLampSettings
 	float TvRadius = 350.f;
 	float FlickerInterval = 0.08f;   // s between flicker steps (one timer per interior, only while needed)
 	float HourStep = 0.05f;          // re-evaluate once Lighting's clock moved this many hours (or anything else changed)
+
+	// INT-08: the house from the street (UIHInteriorsSubsystem config; Interiors.md).
+	bool bWindowGlow = true;         // write GlassEmissive/GlassColor onto World's window glass
+	float GlassGlowEpsilon = 0.01f;  // rewrite a window only once its glow or a colour channel moved this much
+	float GlassMatchDistCm = 100.f;  // AIHBuildingActor::SetWindowGlow MaxDistCm
+	bool bPorchLights = true;        // a point light outside each front door (Lighting's porch)
+	float PorchOutCm = 40.f;         // out from the doorway's centre
+	float PorchUpCm = 230.f;         // above the threshold
+	float PorchRadius = 700.f;
+	bool bPorchShadows = false;
 };
 
 UCLASS(NotPlaceable)
@@ -187,6 +206,21 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
 	int32 GetBuildingId() const { return BuildingId; }
 
+	/**
+	 * INT-08: every outside door of this recipe (doors.csv), world values as of now, with its porch
+	 * light's place and Lighting's porch as of the last evaluation.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Interiors")
+	TArray<FIHInteriorDoor> GetDoors() const;
+
+	/** INT-08: windows whose glow found World's glass (SetWindowGlow returned true) at their last write. */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
+	int32 GetGlassMatchedCount() const;
+
+	/** INT-08: candela of the porch lights shining now, summed (0 when off or without Lighting's EvaluateHouseWindows). */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
+	float GetPorchCandela() const;
+
 	/** Every record placed here, world locations as of now. */
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Interiors")
 	TArray<FIHInteriorRecord> GetRecords() const;
@@ -229,6 +263,8 @@ protected:
 	/** INT-07: per window (index = Windows) and per room with a TV. */
 	UPROPERTY(Transient) TArray<TObjectPtr<URectLightComponent>> WindowLights;
 	UPROPERTY(Transient) TArray<TObjectPtr<UPointLightComponent>> TvLights;
+	/** INT-08: per Doors entry with bPorchLight (index = PorchDoor). */
+	UPROPERTY(Transient) TArray<TObjectPtr<UPointLightComponent>> PorchLights;
 	/** INT-07: one per rooms.csv room of the recipe, in file order. */
 	UPROPERTY(VisibleInstanceOnly, Transient, Category = "ItsHistory|Interiors") TArray<FIHInteriorRoomLight> RoomLights;
 
@@ -239,6 +275,17 @@ protected:
 	void TickFlicker();
 	void StopRoomLight();
 	float WorldAzimuthOf(const FIHInteriorWindow& Local, FVector* OutWorldFacing = nullptr) const;
+	float WorldAzimuthOfLocal(float LocalAzimuth, FVector* OutWorldFacing = nullptr) const;
+	/** INT-08: GlassEmissive/GlassColor onto the building's glass (changed windows only). */
+	void PushWindowGlow();
+	/** INT-08: Lighting's porch for this house (bLive: Lighting answered; else every porch off). */
+	void UpdatePorchLights(bool bLive);
+	/** INT-08: tell Lighting's night lights we light this house (true) or hand it back (false). */
+	void SetLitByInteriors(bool bOn);
+	/** INT-08: glass back to glow 0 and the house back to Lighting (we stop dressing it). */
+	void HandBackHouse();
+	/** INT-08: every window written since we took the house back to glow 0 on that building; forgets the writes. */
+	void ReleaseGlass();
 	float FlickerRand();
 
 	int32 BuildingId = -1;
@@ -274,6 +321,23 @@ protected:
 	TArray<float> FloorZs;        // per floor of the recipe (storeys.csv)
 	TArray<float> CeilingHeights;
 	TArray<FIHInteriorWindow> Windows; // local values; world ones filled on read
+
+	// INT-08.
+	TArray<FIHInteriorDoor> Doors;     // local values; world ones filled on read
+	TArray<int32> PorchDoor;           // per PorchLights entry: index into Doors
+	TArray<bool> DoorOnWorkFloor;      // per Doors entry: on a work floor of a building with opening hours
+	float FrontAzimuth = 180.f;        // actor frame (ihi::frontAzimuth)
+	struct FGlassWrite
+	{
+		float Glow = 0.f;
+		FLinearColor Color = FLinearColor::Black;
+		bool bWritten = false;         // written since we took the house
+		bool bMatched = false;         // SetWindowGlow found a glass instance then
+	};
+	TArray<FGlassWrite> GlassWrites;   // per Windows entry
+	TWeakObjectPtr<AActor> GlassBuilding; // the AIHBuildingActor written to (not named here, as LightingAtmosphere)
+	bool bGlassLogged = false;         // the matched/missed count was logged for this house
+	bool bLitByInteriors = false;      // we told Lighting's night lights we light this house
 
 	struct FRecordSpot
 	{

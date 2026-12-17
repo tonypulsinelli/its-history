@@ -409,6 +409,48 @@ static void scenes() {
   CHECK(d.music == 1.0 && d.street == 1.0);
 }
 
+static void indoors() {
+  using namespace iha;
+  DirectorInput in;
+  in.phase = Phase::Living;
+  in.hour = 12;
+  in.weather.rain = 0.9;
+  in.weather.wind = 0.8;
+  const BedMix out = bedMix(in);
+  CHECK(out.rainRoof == 0.0 && out.windHouse == 0.0);
+  CHECK(out.rainHeavy > 0.5 && out.wind > 0.2);
+  in.indoors = 1.0;
+  const BedMix inside = bedMix(in);
+  CHECK(inside.rainHeavy < 1e-9 && inside.rainLight < 1e-9 && inside.wind < 1e-9);
+  CHECK(inside.rainRoof > 0.8 && inside.rainRoof <= 1.0);
+  CHECK(inside.windHouse > 0.2);
+  // The street goes behind the walls, not silent.
+  const double streetOut = out.thrivingDay + out.decayedDay, streetIn = inside.thrivingDay + inside.decayedDay;
+  CHECK(streetIn > 0.0 && streetIn < streetOut * 0.4);
+  // Half in (a doorway): both sides, equal power.
+  in.indoors = 0.5;
+  const BedMix door = bedMix(in);
+  CHECK(door.rainHeavy > 0.3 && door.rainRoof > 0.3);
+  // Light rain is a patter on the roof; no rain, no roof.
+  in.indoors = 1.0;
+  in.weather.rain = 0.15;
+  const BedMix patter = bedMix(in);
+  CHECK(patter.rainRoof > 0.0 && patter.rainRoof < inside.rainRoof);
+  in.weather.rain = 0.0;
+  CHECK(bedMix(in).rainRoof == 0.0);
+  // Nothing indoors outside Living/Dying/Reborn.
+  in.weather.rain = 0.9;
+  in.phase = Phase::TimeSkip;
+  CHECK(bedMix(in).rainRoof == 0.0 && bedMix(in).windHouse == 0.0);
+  // Edge inputs.
+  in.phase = Phase::Living;
+  in.indoors = std::numeric_limits<double>::quiet_NaN();
+  CHECK(bedMix(in).rainRoof == 0.0);
+  in.indoors = 7.0;
+  CHECK(bedMix(in).rainHeavy < 1e-9);
+  CHECK(indoorStreetGain(0.0) == 1.0 && indoorStreetGain(1.0) == kIndoorStreet && indoorStreetGain(-2.0) == 1.0);
+}
+
 int main() {
   headIsInvariant();
   tailsFillOneBar();
@@ -427,6 +469,7 @@ int main() {
   weather();
   vehicles();
   scenes();
+  indoors();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

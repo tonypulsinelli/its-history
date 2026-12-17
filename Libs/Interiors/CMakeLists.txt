@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(its_history_interiors STATIC
   Private/Data.cpp
   Private/Dress.cpp
+  Private/Exterior.cpp
   Private/RoomLight.cpp
   Private/Runtime.cpp
   Private/Workplaces.cpp)
@@ -51,6 +52,13 @@ target_link_libraries(its_history_interiors_roomlight_tests PRIVATE its_history_
 ihi_flags(its_history_interiors_roomlight_tests)
 target_compile_definitions(its_history_interiors_roomlight_tests PRIVATE "IHI_DATA_DIR=\"${IHI_DATA_DIR}\"")
 add_test(NAME interiors_roomlight_tests COMMAND its_history_interiors_roomlight_tests)
+
+# Exterior.h (INT-08): doors.csv, porch light spots, the front's facing and window glow writes.
+add_executable(its_history_interiors_exterior_tests Tests/ExteriorTests.cpp)
+target_link_libraries(its_history_interiors_exterior_tests PRIVATE its_history_interiors)
+ihi_flags(its_history_interiors_exterior_tests)
+target_compile_definitions(its_history_interiors_exterior_tests PRIVATE "IHI_DATA_DIR=\"${IHI_DATA_DIR}\"")
+add_test(NAME interiors_exterior_tests COMMAND its_history_interiors_exterior_tests)
 
 # Reads a run: the three INT-01 looks, and checks the JSON Unreal reads is current.
 add_executable(its_history_interiors_dress Tools/DressHouse.cpp)

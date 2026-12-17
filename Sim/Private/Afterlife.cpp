@@ -139,14 +139,39 @@ static bool isEnemy(const RebirthPlan& plan, PersonId p) {
   return p != kNone && std::find(plan.enemies.begin(), plan.enemies.end(), p) != plan.enemies.end();
 }
 
-// A birth "under their roof": an enemy is a parent, or lives in the child's household.
+// A parent of the enemy's line: an enemy, or an enemy's descendant close enough
+// that the child is at most reincarnation.hauntKinDepth generations below them.
+static bool inEnemyLine(const World& w, const RebirthPlan& plan, PersonId parent) {
+  if (parent == kNone) return false;
+  if (isEnemy(plan, parent)) return true;
+  const int depth = w.cfg.reincarnation.hauntKinDepth - 1;
+  for (PersonId e : plan.enemies)
+    if (w.isDescendantOf(parent, e, depth)) return true;
+  return false;
+}
+
+// A birth into the enemy's family: a parent is of the enemy's line (the enemy,
+// a child or grandchild of theirs), or an enemy lives in the child's household.
 static bool inEnemyHousehold(const World& w, const RebirthPlan& plan, PersonId child) {
   const Person& c = w.person(child);
-  if (isEnemy(plan, c.mother) || isEnemy(plan, c.father)) return true;
+  if (inEnemyLine(w, plan, c.mother) || inEnemyLine(w, plan, c.father)) return true;
   if (c.household == kNone) return false;
   for (PersonId m : w.household(c.household).members)
     if (isEnemy(plan, m) && w.person(m).alive()) return true;
   return false;
+}
+
+// Wrong Door: the lowest impression an expecting mother, or the child's father,
+// holds of any of the soul's past selves (0 when neither remembers one).
+static double hatedPastSelf(const World& w, const Soul& s, PersonId mother) {
+  double low = 0.0;
+  for (PersonId par : {mother, w.person(mother).pregnancyFather}) {
+    if (par == kNone) continue;
+    for (const Memory& m : w.person(par).memories)
+      if (m.impression < low && std::find(s.incarnations.begin(), s.incarnations.end(), m.subject) != s.incarnations.end())
+        low = m.impression;
+  }
+  return low;
 }
 
 int rollGapYears(World& w, PersonId deadId) {
@@ -528,8 +553,8 @@ void weeklyAfterlife(World& w) {
     else return;
   }
   if (!plan.enemies.empty()) {
-    // Haunting holds, until the window closes, while a child is on the way under an
-    // enemy's roof (an enemy is a parent, or lives with the mother), or, for one
+    // Haunting holds, until the window closes, while a child is on the way in the
+    // enemy's family (a parent of the enemy's line, or an enemy lives with the mother), or, for one
     // birth window after the gap, while an enemy is still in town. Then the
     // ordinary choice resumes, on the gap already rolled.
     bool expecting = false, enemyHere = false;
@@ -537,7 +562,7 @@ void weeklyAfterlife(World& w) {
     for (PersonId id : w.living) {
       const Person& m = w.person(id);
       if (m.pregnancyDue == kNone) continue;
-      bool roof = isEnemy(plan, id) || isEnemy(plan, m.pregnancyFather);
+      bool roof = inEnemyLine(w, plan, id) || inEnemyLine(w, plan, m.pregnancyFather);
       if (!roof && m.household != kNone)
         for (PersonId x : w.household(m.household).members) roof = roof || (isEnemy(plan, x) && w.person(x).alive());
       expecting = expecting || roof;
@@ -602,6 +627,21 @@ void weeklyAfterlife(World& w) {
       std::vector<PersonId> offered;
       for (size_t i = 0; i < order.size() && int(offered.size()) < w.cfg.rebirthChoice.choices; ++i)
         offered.push_back(candidates[order[i]]);
+      // Wrong Door: the Signs always show one family that hated a past self, when
+      // one is expecting, in the last place (unless one is already offered).
+      if (w.cfg.rebirthChoice.offerWrongDoor && offered.size() >= 2) {
+        bool shown = false;
+        for (PersonId m : offered) shown = shown || hatedPastSelf(w, s, m) <= w.cfg.legacy.hatedThreshold;
+        double low = w.cfg.legacy.hatedThreshold;
+        PersonId door = kNone;
+        for (size_t i = 0; !shown && i < order.size(); ++i) {
+          const PersonId m = candidates[order[i]];
+          if (std::find(offered.begin(), offered.end(), m) != offered.end()) continue;
+          const double h = hatedPastSelf(w, s, m);
+          if (h <= low && (door == kNone || h < low)) { low = h; door = m; }
+        }
+        if (door != kNone) offered.back() = door;
+      }
       const int choice = w.agent->chooseBirth(w, offered);
       if (choice >= 0 && choice < int(offered.size())) {
         plan.chosenMother = offered[size_t(choice)];

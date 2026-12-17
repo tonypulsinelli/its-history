@@ -50,6 +50,12 @@ public class ItsHistoryBuild : ModuleRules
 				RuntimeDependencies.Add("$(ProjectDir)/Content/ItsHistory/Core/Data/World/" + Path.GetFileName(File), File, StagedFileType.NonUFS);
 			}
 		}
+		// IHBuildKit also reads Interiors' props.csv for "INT:<propId>" buy pieces (BLD-12).
+		string PropsCsv = Path.Combine(RepoRoot, "Data", "Interiors", "props.csv");
+		if (System.IO.File.Exists(PropsCsv))
+		{
+			RuntimeDependencies.Add("$(ProjectDir)/Content/ItsHistory/Core/Data/Interiors/props.csv", PropsCsv, StagedFileType.NonUFS);
+		}
 
 		// BLD-05 hooks (asked of Sim): 0 = not there yet, 1 = on PlayerApi, 2 = on Simulation.
 		string SimApi = ReadOrEmpty(Path.Combine(RepoRoot, "Sim", "Public", "ItsHistory", "Simulation.h"));

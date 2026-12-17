@@ -186,7 +186,10 @@
     "repairPerWeek": 0.25,
     "maintainTarget": 85,
     "ruinBelow": 20,
-    "emptyLotBelow": 5
+    "emptyLotBelow": 5,
+    "heritageListChancePerYear": 0.03,
+    "heritageMinAgeYears": 60,
+    "treasuryKeepsListed": true
   },
   "knowledge": {
     "gossipChance": 0.35,
@@ -257,6 +260,7 @@
     "weightRemembersYou": 1.5,
     "birthWindowYears": 1,
     "heirKinDepth": 4,
+    "hauntKinDepth": 3,
     "sameNameEnabled": true,
     "sameNameMinImpression": 0.5,
     "sameNameMinStrength": 0.3,
@@ -561,6 +565,7 @@
     "enabled": true,
     "omensPerLife": 4,
     "choices": 3,
+    "offerWrongDoor": true,
     "omenPool": [
       {
         "id": "beloved",

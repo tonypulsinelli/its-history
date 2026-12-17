@@ -111,6 +111,7 @@ struct TextCtx {
   std::string cause; // overrides the subject's cause phrase
   int age = -1;      // overrides the subject's age
   Day yearDay = kNone; // {year} names this day's year instead of today's
+  Day bornDay = kNone; // {born} names this day's year instead of the subject's birth (a house's year built)
 };
 
 std::string expandText(World& w, const std::string& tmpl, const TextCtx& c);
@@ -156,6 +157,8 @@ bool narrGossip(World& w, FactId f, PersonId teller, std::string& out);
 // templates.Will (SIM-07): the will as filed, one clause text per clause, each
 // with its own beneficiary as {other}; epitaph_request carries Person::epitaph.
 bool narrWill(World& w, PersonId testator, const std::vector<WillClause>& clauses, std::string& out);
+// SIM-17: templates.HeritagePlaque for a listed house; {name} = resident, {born} = year built.
+bool narrHeritagePlaque(World& w, BuildingId house, PersonId resident, std::string& out);
 // The reading at death: reading.opening, then each clause's readingReaction.
 bool narrWillReading(World& w, PersonId testator, const std::vector<WillClause>& clauses, std::string& out);
 
