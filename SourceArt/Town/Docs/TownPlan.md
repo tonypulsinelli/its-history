@@ -16,8 +16,8 @@ the Sims-style camera. This page is the design; the data is in `Data/Town/`.
 | `Data/Town/lots.json` | `towngen.py` | Every parcel (277): address, kind, building transform and footprint, parcel box, district, `sim` / `reserve` / `wren_street` flags |
 | `Data/Town/roads.json` | `towngen.py` | Street graph: 22 junction nodes with traffic controls, 27 edges with shape, class, width, sidewalk, lanes, speed |
 | `Data/Town/levels.json` | `towngen.py` | District id to Level Instance path, district camera anchors, landmark sites |
-| `Data/Town/street_dressing.json` | `streetdress.py` | Street furniture: lamps, power poles and their wires, hydrants, stop and signal posts, street-name signs, parked cars, two bus stops (type, cm, yaw, district; parked cars add rise_x/rise_y tilt angles) |
-| `Data/Town/yard_dressing.json` | `yards.py` | House-lot yards: fences, front walks, driveways, mailboxes, cars, garden beds, clotheslines, swing sets (type, cm, yaw, address, district; walk and driveway slabs and cars add rise_x/rise_y tilt angles, slabs a base height) |
+| `Data/Town/street_dressing.json` | `streetdress.py` | Street furniture: lamps, power poles and their wires, hydrants, stop and signal posts, street-name signs, parked-car spots, two bus stops (type, cm, yaw, district; parked cars add rise_x/rise_y tilt angles). Car rows are spot hints only: Vehicles parks the real fleet at runtime, so no car is baked into the meshes |
+| `Data/Town/yard_dressing.json` | `yards.py` | House-lot yards: fences, front walks, driveways, mailboxes, car spots (hints for Vehicles, not baked), garden beds, clotheslines, swing sets (type, cm, yaw, address, district; walk and driveway slabs and cars add rise_x/rise_y tilt angles, slabs a base height) |
 | `Data/Town/wild.json` | `wild.py` | Land outside the lots: trees, shrubs, reeds (type, cm, yaw, scale, zone) and field, meadow and orchard areas |
 | `SourceArt/Town/Tools/towngen.py` | Town | The generator. Pure Python, no randomness: same inputs, byte-identical outputs |
 
@@ -222,7 +222,7 @@ lots by name; the graph only has to make that trip look right.
      the sidewalk top); on uncurbed streets they stand just off the verge and slide off
      each house's front-walk band. No piece or parked car stands in a front walk or
      driveway mouth (`yards.drive_axis` is the shared rule). Heights come from
-     `townmesh.Surface`, a ray against the built street mesh. Parked cars sit on the road.
+     `townmesh.Surface`, a ray against the built street mesh. Parked-car spots sit on the road (hints for Vehicles, which parks the real fleet at runtime; no car is baked).
    - Yard pieces keep 0.2 m off every street piece's ground footprint (`ground_cm`: the
      post, not the lamp arm); every sim house keeps its front walk and mailbox. Walks and
      driveways are one continuous ribbon each. Each edge follows its own profile, max(the

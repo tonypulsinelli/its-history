@@ -395,5 +395,12 @@ class YardTests(unittest.TestCase):
                     self.assertTrue(all(math.isfinite(c) for c in q))
 
 
+    def test_cars_are_hints_not_baked(self):
+        # Vehicles parks the real fleet at runtime: the rows stay, the baked meshes carry no car
+        self.assertTrue(any(r[0] == "car" for r in self.y.instances))
+        for mesh in self.y.meshes.values():
+            pos, _, tris, _ = mesh.slots.get("CarBody", ([], [], [], []))
+            self.assertEqual(len(tris), 0, mesh.name)
+
 if __name__ == "__main__":
     unittest.main()

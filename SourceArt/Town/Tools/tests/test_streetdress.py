@@ -295,5 +295,12 @@ class StreetDressTests(unittest.TestCase):
         self.assertEqual(names, sorted(m.name + ".glb" for m in self.s.meshes.values()))
 
 
+    def test_cars_are_hints_not_baked(self):
+        # Vehicles parks the real fleet at runtime: the rows stay, the baked meshes carry no car
+        self.assertTrue(any(r[0] == "parked_car" for r in self.s.instances))
+        for mesh in self.s.meshes.values():
+            pos, _, tris, _ = mesh.slots.get("CarPaint", ([], [], [], []))
+            self.assertEqual(len(tris), 0, mesh.name)
+
 if __name__ == "__main__":
     unittest.main()
