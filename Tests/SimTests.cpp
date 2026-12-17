@@ -3205,9 +3205,9 @@ TEST_CASE(an_old_house_is_listed_with_a_plaque_and_kept_up) {
   CHECK(plaque != nullptr);
   if (!plaque) return;
   CHECK(plaque->permanent);
-  CHECK(plaque->text.find(b.name) != std::string::npos); // {house}
-  CHECK(plaque->text.find("{") == std::string::npos);    // every token filled
+  CHECK(plaque->text.find("{") == std::string::npos);    // every token filled (not every variant names the house)
   CHECK(!plaque->facts.empty());
+  if (!plaque->facts.empty()) CHECK(w.fact(plaque->facts[0]).text.find(b.name) != std::string::npos); // {place}
   const RecordId plaqueId = plaque->id;
   // The household lives it.
   for (PersonId m : w.household(b.occupant).members)
