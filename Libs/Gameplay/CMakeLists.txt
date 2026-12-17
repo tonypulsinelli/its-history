@@ -66,6 +66,8 @@ if (IHG_SIM_RUN AND EXISTS "${IHG_ROOT}/Sim/Public/ItsHistory/Simulation.h")
   target_include_directories(its_history_gameplay_simrun PRIVATE ${IHG_ROOT}/Runner)
   target_link_libraries(its_history_gameplay_simrun PRIVATE its_history_gameplay ihg_sim)
   ihg_flags(its_history_gameplay_simrun)
+  # --pacing-report (QA-05) reads Narrative's data (life events, beats.json) as the game does.
+  target_compile_definitions(its_history_gameplay_simrun PRIVATE "IHG_NARRATIVE_DIR=\"${IHG_ROOT}/Data/Narrative\"")
   # --economy (GPL-07) prices lots and kits with Build's own library and CSVs
   # (read-only: Libs/Build and Data/Build belong to Build).
   if (EXISTS "${IHG_ROOT}/Libs/Build/Public/ItsHistoryBuild/Edit.h")
@@ -79,6 +81,9 @@ if (IHG_SIM_RUN AND EXISTS "${IHG_ROOT}/Sim/Public/ItsHistory/Simulation.h")
   endif()
   # Determinism (each run played twice) and the wiring checks, one seed (~40 s).
   add_test(NAME gameplay_simrun COMMAND its_history_gameplay_simrun --seeds 1-1 --lives 2 --quiet --check)
+  # QA-05 (GPL-13): every lean life's longest quiet stretch between player beats at
+  # Standard stays within pacing.quiet.targetMinutes (Narrative's data loaded as in the game).
+  add_test(NAME gameplay_simrun_pacing COMMAND its_history_gameplay_simrun --seeds 1-2 --lives 2 --style lean --pacing-report --quiet --check)
   # Bad numbers exit 2 before any life is played (QA-LF-GPL: "abc" was seed 0,
   # 99999999999 lives overflowed atoi).
   foreach(bad "--seeds;abc" "--seeds;1-x" "--seeds;5-2" "--seeds;-3" "--seeds;99999999999999999999"

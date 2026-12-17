@@ -57,6 +57,19 @@ struct FIhNoteRow
 	TWeakObjectPtr<UTextBlock> Hint;
 };
 
+// A Notebook find (UI-26): an amber bar when it touches a past self, the kind
+// heading and where/when, the record's words as written, wear and echo lines.
+struct FIhFindRow
+{
+	TWeakObjectPtr<UWidget> Root;
+	TWeakObjectPtr<UBorder> EchoBar;
+	TWeakObjectPtr<UTextBlock> Heading;
+	TWeakObjectPtr<UTextBlock> Title;
+	TWeakObjectPtr<UTextBlock> Body;
+	TWeakObjectPtr<UTextBlock> Hint;
+	TWeakObjectPtr<UTextBlock> EchoLine;
+};
+
 // A Settings on/off row (Field indexes the screen's table of FIhAccessibility flags).
 struct FIhToggleRow
 {
@@ -366,7 +379,7 @@ private:
 // --- Notebook -------------------------------------------------------------------------------
 
 UENUM(BlueprintType)
-enum class EIhNotebookTab : uint8 { Ink, Pencil, Omens };
+enum class EIhNotebookTab : uint8 { Ink, Pencil, Omens, Finds };
 
 UCLASS()
 class ITSHISTORYUI_API UIhNotebookScreen : public UIhActivatableScreen
@@ -390,6 +403,7 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> InkTabButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> PencilTabButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> OmensTabButton;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UCommonButtonBase> FindsTabButton;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> InkCountText;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> PencilCountText;
 	// "Signs met: 2 of 4. Written in the Almanac at the town hall." / "Next time, you choose."
@@ -400,6 +414,14 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UVerticalBox> InkList;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UVerticalBox> PencilList;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UVerticalBox> OmenList;
+	// Finds (UI-26): records this life has read, then "Houses that felt like home".
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UWidget> FindsPage;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UVerticalBox> FindsList;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> FindsEmptyText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UTextBlock> FindsHomesHeaderText;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History", meta = (BindWidgetOptional)) TObjectPtr<UVerticalBox> FoundHomesList;
+	// For a designer tree: the Finds page's view.
+	UFUNCTION(BlueprintImplementableEvent, Category = "It's History") void OnFindsUpdated(const FIhFindsVM& Finds);
 
 private:
 	UFUNCTION() void HandleNotebookChanged();
@@ -407,10 +429,14 @@ private:
 	TArray<FIhNoteRow> InkRows;
 	TArray<FIhNoteRow> PencilRows;
 	TArray<FIhNoteRow> OmenRows;
+	TArray<FIhFindRow> FindRows;
+	TArray<FIhNoteRow> HomeRows;
+	void FillFinds();
 	EIhNotebookTab CurrentTab = EIhNotebookTab::Ink;
 	void HandleInkTab() { SelectTab(EIhNotebookTab::Ink); }
 	void HandlePencilTab() { SelectTab(EIhNotebookTab::Pencil); }
 	void HandleOmensTab() { SelectTab(EIhNotebookTab::Omens); }
+	void HandleFindsTab() { SelectTab(EIhNotebookTab::Finds); }
 };
 
 // --- Death ----------------------------------------------------------------------------------

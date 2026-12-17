@@ -53,7 +53,8 @@ bend between two named streets gets a street-name post at the most perpendicular
 
 Lots (by sim kind; workplaces also by name): houses get a driveway beside the house on a seeded side when
 the side yard fits, then a car on it, bins at its mouth, a hoop at its head, a kid's bike, hose reel,
-picnic table, leaf pile, chain-link side fence; shops get planters, bins, benches and news boxes on the
+picnic table and leaf pile (lot-line fences, house mailboxes and back-yard sets are Town's baked yard
+meshes, TWN-16; the side_line rules stay at chance 0); shops get planters, bins, benches and news boxes on the
 frontage strip (door kept clear) and bins and bags out back; the Newspaper gets three news boxes, the
 Corner Store a payphone, the Auto Shop a yard of tired cars, the School bike racks and hoops.
 

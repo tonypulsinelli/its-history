@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "ItsHistoryGameplay/Config.h"
 #include "ItsHistoryGameplay/Types.h"
 
 namespace ihg {
@@ -33,6 +34,8 @@ struct BeatCard {
 
 struct BeatDeck {
   std::string deck; // "School" or a ladders[].workplace name
+  std::string kicker; // the card header ("In retirement"); empty = the UI's "At <deck>"
+  bool quiet = false;  // a quiet-season deck (Home, Retired: QA-05)
   std::vector<BeatCard> cards;
 };
 
@@ -91,6 +94,31 @@ struct BeatAsk {
 // Cards dealt within noRepeatDays played days are skipped; if every fitting
 // card was, the least recently dealt one is used. Deterministic per seed and day.
 const BeatCard* dealBeat(const BeatBook& book, const BeatAsk& ask, const BeatHistory& history, int noRepeatDays);
+
+// --- quiet seasons (QA-05, GPL-13) ---------------------------------------------------------
+
+struct QuietAsk {
+  double ageYears = 0.0;
+  bool obligation = false;       // school or work today: that day has its own beat
+  int64_t playedDay = 0;
+  int64_t lastBeatPlayedDay = -1; // the played day of the last beat this life, -1 = none
+};
+
+// Is a quiet-season card due today (QuietConfig)? Off at afterPlayedDays 0.
+bool quietBeatDue(const QuietConfig& q, const QuietAsk& ask);
+
+struct QuietDeal {
+  const BeatCard* card = nullptr; // nullptr: not due, or no deck has a card that fits
+  std::string deck;               // the deck it came from (BeatHistory and the card's title)
+  bool oddJob = false;            // from oddJobDecks
+};
+
+// The quiet-season card for today (QuietConfig: own deck, then lastDeck, then
+// odd jobs for an adult or elder). From `ask`: stage, careerLevel (this life's
+// last), lifeNumber, personSeed; deck and playedDay are set here. Callers skip
+// it with brief cards (pacing.brief.skipBeats at a Demo pace), as the beat card.
+QuietDeal dealQuietBeat(const BeatBook& book, const QuietConfig& q, const QuietAsk& when, BeatAsk ask,
+                        const std::string& lastDeck, const BeatHistory& history, int noRepeatDays);
 
 // --- milestone scenes from sim facts -------------------------------------------------------
 

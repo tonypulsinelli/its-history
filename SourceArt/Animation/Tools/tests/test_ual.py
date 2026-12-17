@@ -159,5 +159,11 @@ with tempfile.TemporaryDirectory() as t:
     again = U.merge_first_run(t, {"UAL1": ["Idle_Loop"], "UAL2": ["Farm_Harvest"]})
     check(again == {"UAL1": ["Death01", "Idle_Loop"], "UAL2": ["Farm_Harvest"]}, "re-run keeps the first list: %s" % again)
 
+# ANM-04: UAL also gets a retargeter onto the UEFN mannequin body, and a matching (disabled) job.
+check(U.RTG_UEFN_NAME == "RTG_IH_UAL_to_UEFN", "UEFN retargeter name")
+import json as _json
+_jobs = {j["name"]: j for j in _json.load(open(os.path.join(HERE, "..", "..", "Editor", "retarget_manifest.json")))["jobs"]}
+check(_jobs.get("ual_cc0_uefn", {}).get("retargeter") == U.RTG_UEFN_NAME, "manifest job uses it")
+check(_jobs.get("ual_cc0_uefn", {}).get("dest") == "/Game/ItsHistory/Animation/Retargeted/UEFN/UAL", "lands where the catalog looks")
 print("ok" if fails == 0 else "%d failed" % fails)
 sys.exit(1 if fails else 0)

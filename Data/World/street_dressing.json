@@ -820,7 +820,8 @@
     {
      "module": "SM_Fence_ChainLink_1x1",
      "anchor": "side_line",
-     "chance": 0.35
+     "chance": 0.0,
+     "_doc": "Off (was 0.35): Town owns lot-line fences (TWN-16, baked yard meshes). Kept at chance 0 so the rule indices and every other lot's random draws stay the same."
     },
     {
      "module": "SM_TrafficCone",
@@ -850,7 +851,8 @@
     {
      "module": "SM_Fence_ChainLink_1x1",
      "anchor": "side_line",
-     "chance": 0.5
+     "chance": 0.0,
+     "_doc": "Off (was 0.5): Town owns lot-line fences (TWN-16, baked yard meshes). Kept at chance 0 so the rule indices and every other lot's random draws stay the same."
     },
     {
      "module": "SM_LeafPile",

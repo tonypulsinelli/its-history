@@ -1,5 +1,5 @@
 {
- "_about": "Slice sound set (card AUD-02). Every file is original, synthesised by SourceArt/Audio/Demo/index.html and rendered by SourceArt/Audio/Tools/render.mjs into SourceArt/Audio/Renders/<folder>/<asset>.wav (44.1 kHz, 16-bit). The Unreal import (Game/Scripts/ith_audio_import.py) brings them into /Game/ItsHistory/Audio/<folder>/ and fills DA_ITH_AudioSet: 'events' are UIHAudioSet.Events keys, audioSetField names the other UIHAudioSet field. Loops are seamless. Key is life 1 (D). Keys Footstep.<Surface>.<n> and Amb.Decayed.<Day|Night> are not fired by the sim: the audio director (AUD-03) looks them up in Events. Kind 'vehicle' (folder Vehicles) is mono and dry, length from the engine's GAME entry; its event keys are the sound ids (VEH_*), which the game's vehicle audio looks up. Keys in eventsNotMapped are removed from DA_ITH_AudioSet by the import, so a sound moved to the director never plays twice.",
+ "_about": "Slice sound set (card AUD-02). Every file is original, synthesised by SourceArt/Audio/Demo/index.html and rendered by SourceArt/Audio/Tools/render.mjs into SourceArt/Audio/Renders/<folder>/<asset>.wav (44.1 kHz, 16-bit). The Unreal import (Game/Scripts/ith_audio_import.py) brings them into /Game/ItsHistory/Audio/<folder>/ and fills DA_ITH_AudioSet: 'events' are UIHAudioSet.Events keys, audioSetField names the other UIHAudioSet field. Loops are seamless. Key is life 1 (D). Keys Footstep.<Surface>.<n> and Amb.Decayed.<Day|Night> are not fired by the sim: the audio director (AUD-03) looks them up in Events. Kind 'vehicle' (folder Vehicles) is mono and dry, length from the engine's GAME entry; its event keys are the sound ids (VEH_*), which the game's vehicle audio looks up. Keys in eventsNotMapped are removed from DA_ITH_AudioSet by the import, so a sound moved to the director never plays twice. Kind 'weather' (folder Weather) is stereo and dry (2D beds and thunder laid over the town), built like 'vehicle' (length from GAME, loops exactly periodic); its event keys are the sound ids (WX_*).",
  "eventsNotMapped": {
   "Fact.Conception": "Never voiced: intimacy stays off-screen",
   "Fact.Sabotage": "Verb.Sabotage already plays",
@@ -1242,6 +1242,133 @@
     "VEH_Horn_Bus"
    ],
    "peakDb": -3
+  },
+  {
+   "id": "WX_Rain_Light",
+   "kind": "weather",
+   "folder": "Weather",
+   "asset": "SW_ITH_WX_Rain_Light",
+   "loop": true,
+   "mono": false,
+   "seed": 401,
+   "events": [
+    "WX_Rain_Light"
+   ],
+   "seconds": 16,
+   "rmsDb": -30,
+   "peakDb": -3
+  },
+  {
+   "id": "WX_Rain_Heavy",
+   "kind": "weather",
+   "folder": "Weather",
+   "asset": "SW_ITH_WX_Rain_Heavy",
+   "loop": true,
+   "mono": false,
+   "seed": 402,
+   "events": [
+    "WX_Rain_Heavy"
+   ],
+   "seconds": 16,
+   "rmsDb": -21,
+   "peakDb": -3
+  },
+  {
+   "id": "WX_Wind",
+   "kind": "weather",
+   "folder": "Weather",
+   "asset": "SW_ITH_WX_Wind",
+   "loop": true,
+   "mono": false,
+   "seed": 403,
+   "events": [
+    "WX_Wind"
+   ],
+   "seconds": 16,
+   "rmsDb": -26,
+   "peakDb": -3
+  },
+  {
+   "id": "WX_Drips",
+   "kind": "weather",
+   "folder": "Weather",
+   "asset": "SW_ITH_WX_Drips",
+   "loop": true,
+   "mono": false,
+   "seed": 404,
+   "events": [
+    "WX_Drips"
+   ],
+   "seconds": 18,
+   "rmsDb": -32,
+   "peakDb": -3
+  },
+  {
+   "id": "WX_Snow",
+   "kind": "weather",
+   "folder": "Weather",
+   "asset": "SW_ITH_WX_Snow",
+   "loop": true,
+   "mono": false,
+   "seed": 405,
+   "events": [
+    "WX_Snow"
+   ],
+   "seconds": 18,
+   "rmsDb": -38,
+   "peakDb": -3
+  },
+  {
+   "id": "WX_Thunder_Near_01",
+   "kind": "weather",
+   "folder": "Weather",
+   "asset": "SW_ITH_WX_Thunder_Near_01",
+   "loop": false,
+   "mono": false,
+   "seed": 410,
+   "events": [
+    "WX_Thunder_Near_01"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "WX_Thunder_Near_02",
+   "kind": "weather",
+   "folder": "Weather",
+   "asset": "SW_ITH_WX_Thunder_Near_02",
+   "loop": false,
+   "mono": false,
+   "seed": 411,
+   "events": [
+    "WX_Thunder_Near_02"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "WX_Thunder_Far_01",
+   "kind": "weather",
+   "folder": "Weather",
+   "asset": "SW_ITH_WX_Thunder_Far_01",
+   "loop": false,
+   "mono": false,
+   "seed": 412,
+   "events": [
+    "WX_Thunder_Far_01"
+   ],
+   "peakDb": -6
+  },
+  {
+   "id": "WX_Thunder_Far_02",
+   "kind": "weather",
+   "folder": "Weather",
+   "asset": "SW_ITH_WX_Thunder_Far_02",
+   "loop": false,
+   "mono": false,
+   "seed": 413,
+   "events": [
+    "WX_Thunder_Far_02"
+   ],
+   "peakDb": -6
   }
  ]
 }

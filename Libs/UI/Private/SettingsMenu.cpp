@@ -1,18 +1,18 @@
 #include "ItsHistoryUI/SettingsMenu.h"
 
 #include "ItsHistoryUI/ContentSafety.h"
+#include "ItsHistoryUI/UIText.h"
 
 namespace ih {
 namespace ui {
 
 namespace {
 
-const char* const kLaterBuild = " Coming in a later build.";
-
-SettingHintVM settingsMenuHint(const char* text, bool live) {
+// key = the setting's hint row; a setting that does nothing yet says so.
+SettingHintVM settingsMenuHint(const char* key, bool live) {
   SettingHintVM h;
   h.live = live;
-  h.hint = safeText(live ? std::string(text) : std::string(text) + kLaterBuild);
+  h.hint = safeText(live ? tr(key) : tr("ui.settings.later_build", {{"hint", tr(key)}}));
   return h;
 }
 
@@ -59,22 +59,22 @@ bool toggleValue(const AccessibilitySettings& s, SettingToggle t) {
 
 SettingHintVM toggleHint(SettingToggle t) {
   switch (t) {
-    case SettingToggle::HighContrast: return settingsMenuHint("Darker panels and brighter text.", true);
-    case SettingToggle::ReduceMotion: return settingsMenuHint("Notices appear without fading, and the years between lives cut instead of sweeping.", true);
-    case SettingToggle::PlainNotebookFont: return settingsMenuHint("Your notebook is printed instead of handwritten.", true);
-    case SettingToggle::Subtitles: return settingsMenuHint("Words for what people say and for important sounds.", false);
-    case SettingToggle::HoldToToggle: return settingsMenuHint("Anything you hold down becomes a press to start and a press to stop.", false);
-    case SettingToggle::Narration: return settingsMenuHint("Reads out the button or card you are on.", false);
-    case SettingToggle::AutoPause: return settingsMenuHint("Time stops for omens, deaths, echoes and achievements.", true);
-    case SettingToggle::FlashingOff: return settingsMenuHint("No flashes or strobes: lightning, fireworks and camera flashes stay steady.", false);
+    case SettingToggle::HighContrast: return settingsMenuHint("ui.settings.hint_high_contrast", true);
+    case SettingToggle::ReduceMotion: return settingsMenuHint("ui.settings.hint_reduce_motion", true);
+    case SettingToggle::PlainNotebookFont: return settingsMenuHint("ui.settings.hint_plain_notebook_font", true);
+    case SettingToggle::Subtitles: return settingsMenuHint("ui.settings.hint_subtitles", false);
+    case SettingToggle::HoldToToggle: return settingsMenuHint("ui.settings.hint_hold_to_toggle", false);
+    case SettingToggle::Narration: return settingsMenuHint("ui.settings.hint_narration", false);
+    case SettingToggle::AutoPause: return settingsMenuHint("ui.settings.hint_auto_pause", true);
+    case SettingToggle::FlashingOff: return settingsMenuHint("ui.settings.hint_flashing_off", false);
     case SettingToggle::Count: break;
   }
   return SettingHintVM{};
 }
 
-SettingHintVM textScaleHint() { return settingsMenuHint("Every word in the game, from 80% to 200%.", true); }
-SettingHintVM uiScaleHint() { return settingsMenuHint("Panels, buttons and cards, from 75% to 150%.", true); }
-SettingHintVM paletteHint() { return settingsMenuHint("Colours picked to stay apart with colour blindness.", true); }
+SettingHintVM textScaleHint() { return settingsMenuHint("ui.settings.hint_text_scale", true); }
+SettingHintVM uiScaleHint() { return settingsMenuHint("ui.settings.hint_ui_scale", true); }
+SettingHintVM paletteHint() { return settingsMenuHint("ui.settings.hint_palette", true); }
 
 SettingsStatusVM settingsStatus(const AccessibilitySettings& applied, const AccessibilitySettings& edited,
                                 bool discardArmed) {
@@ -85,9 +85,9 @@ SettingsStatusVM settingsStatus(const AccessibilitySettings& applied, const Acce
   v.resetEnabled = settingsMenuDiff(AccessibilitySettings{}, edited) > 0;
   v.discardArmed = v.pending && discardArmed;
   if (v.discardArmed) {
-    v.status = "Not applied. Press Back again to leave without applying.";
+    v.status = tr("ui.settings.status_discard");
   } else if (v.pending) {
-    v.status = v.changed == 1 ? "1 change not applied yet." : std::to_string(v.changed) + " changes not applied yet.";
+    v.status = tr("ui.settings.status_changes", {{"changes", v.changed}});
   }
   v.status = safeText(v.status);
   return v;
@@ -102,14 +102,17 @@ NewRunConfirmVM newRunConfirm(bool runUnderway, int lifeNumber, const std::strin
   NewRunConfirmVM v;
   v.needsConfirm = runUnderway;
   v.armed = runUnderway && armed;
-  v.beginLabel = v.armed ? "End this run and begin" : "Begin life";
+  v.beginLabel = tr(v.armed ? "ui.settings.begin_end_run" : "ui.settings.begin_life");
   if (v.armed) {
     std::string who;
-    if (lifeNumber > 0) who = "life " + std::to_string(lifeNumber);
-    if (!name.empty()) who += who.empty() ? name : ", " + name;
-    v.warning = who.empty() ? "A new run starts a new town. The run you are in ends and can't be continued."
-                            : "A new run starts a new town. The run you are in (" + who +
-                                  ") ends and can't be continued.";
+    if (lifeNumber > 0 && !name.empty())
+      who = tr("ui.settings.who_life_name", {{"life", lifeNumber}, {"name", name}});
+    else if (lifeNumber > 0)
+      who = tr("ui.settings.who_life", {{"life", lifeNumber}});
+    else
+      who = name;
+    v.warning = who.empty() ? tr("ui.settings.new_run_warning")
+                            : tr("ui.settings.new_run_warning_who", {{"who", who}});
   }
   v.warning = safeText(v.warning);
   v.beginLabel = safeText(v.beginLabel);

@@ -3,6 +3,7 @@
 #include "ItsHistoryBuild/Edit.h"
 #include "ItsHistoryUI/BuildViewModels.h"
 #include "ItsHistoryUI/ContentSafety.h"
+#include "ItsHistoryUI/UIText.h"
 
 namespace ih {
 namespace ui {
@@ -21,16 +22,16 @@ bool houseKitRefusalFromName(const std::string& name, ihb::Refusal& out) {
 }
 
 std::string houseKitReason(const HouseKitQuote& q) {
-  if (q.refusal == "NoRoom") return "A house won't fit on this lot.";
-  if (q.refusal == "NotInBuildMode") return "You're not building right now.";
+  if (q.refusal == "NoRoom") return tr("ui.house_kit.refuse_no_room");
+  if (q.refusal == "NotInBuildMode") return tr("ui.house_kit.refuse_not_building");
   ihb::Refusal r = ihb::Refusal::Ok;
   if (houseKitRefusalFromName(q.refusal, r)) {
-    if (r == ihb::Refusal::CantAfford) return "You can't afford this house yet.";
-    if (r == ihb::Refusal::NotOwner) return "You don't own this lot.";
+    if (r == ihb::Refusal::CantAfford) return tr("ui.house_kit.refuse_cant_afford");
+    if (r == ihb::Refusal::NotOwner) return tr("ui.house_kit.refuse_not_owner");
     const std::string copy = buildRefusalCopy(r);
     if (!copy.empty()) return copy;
   }
-  return q.reason.empty() ? std::string("You can't build a house here.") : q.reason;
+  return q.reason.empty() ? tr("ui.house_kit.refuse_other") : q.reason;
 }
 
 } // namespace
@@ -76,41 +77,40 @@ HouseKitOfferVM buildHouseKitOffer(int rooms, int storeys, const HouseKitQuote& 
   rooms = clampKitRooms(rooms);
   storeys = clampKitStoreys(storeys);
   HouseKitOfferVM v;
-  v.kicker = "Empty lot";
-  v.title = "Build a house";
-  v.body = "Rooms, stairs, a front door, windows and a roof, built as one job. "
-           "If the lot is too small, you get as much house as fits.";
-  v.roomsLine = rooms == 1 ? "1 room" : std::to_string(rooms) + " rooms";
-  v.storeysLine = storeys == 1 ? "1 storey" : std::to_string(storeys) + " storeys";
+  v.kicker = tr("ui.house_kit.kicker");
+  v.title = tr("ui.house_kit.title");
+  v.body = tr("ui.house_kit.body");
+  v.roomsLine = tr("ui.house_kit.rooms", {{"rooms", rooms}});
+  v.storeysLine = tr("ui.house_kit.storeys", {{"storeys", storeys}});
   if (q.known && q.refusal != "NoRoom" && q.refusal != "NotInBuildMode") {
     v.costTag = formatBuildMoney(q.cost);
     v.daysTag = formatBuildDays(q.buildDays);
   }
   if (q.known && q.needsPermit) {
-    v.permitTag = q.permitPending ? "Permit filed, waiting for the town"
-                                  : "Permit " + formatBuildMoney(double(q.permitFee)) + ", " +
-                                        formatBuildDays(q.permitDays);
+    v.permitTag = q.permitPending ? tr("ui.house_kit.permit_pending")
+                                  : tr("ui.house_kit.permit_tag", {{"cost", formatBuildMoney(double(q.permitFee))},
+                                                                   {"days", formatBuildDays(q.permitDays)}});
   }
   if (!q.known) {
-    v.buttonLabel = "Build it";
+    v.buttonLabel = tr("ui.house_kit.build_it");
     v.action = HouseKitAction::None;
   } else if (q.ok) {
-    v.buttonLabel = "Build it";
+    v.buttonLabel = tr("ui.house_kit.build_it");
     v.action = HouseKitAction::Build;
   } else if (q.refusal == "NeedsPermit") {
     v.reasonIsWarning = true;
     if (q.permitPending) {
-      v.reason = "The town is looking at your permit. You can build once it's granted.";
-      v.buttonLabel = "Waiting for the permit";
+      v.reason = tr("ui.house_kit.permit_waiting_reason");
+      v.buttonLabel = tr("ui.house_kit.permit_waiting_button");
       v.action = HouseKitAction::None;
     } else {
-      v.reason = "A new house needs a permit first. One permit covers the whole house.";
-      v.buttonLabel = "File the permit (" + formatBuildMoney(double(q.permitFee)) + ")";
+      v.reason = tr("ui.house_kit.permit_needed_reason");
+      v.buttonLabel = tr("ui.house_kit.permit_file_button", {{"cost", formatBuildMoney(double(q.permitFee))}});
       v.action = HouseKitAction::FilePermit;
     }
   } else {
     v.reason = houseKitReason(q);
-    v.buttonLabel = "Build it";
+    v.buttonLabel = tr("ui.house_kit.build_it");
     v.action = HouseKitAction::None;
   }
   for (std::string* s : {&v.kicker, &v.title, &v.body, &v.roomsLine, &v.storeysLine, &v.costTag, &v.daysTag,

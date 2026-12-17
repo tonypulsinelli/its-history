@@ -705,12 +705,137 @@ static bool parseBank(const std::string& text, const char* file, const char* sch
   return true;
 }
 
+static bool loadSimLines(NarrativeBank& bank, const std::string& text, std::string& error) {
+  JVal root;
+  if (!parseBank(text, "sim_fallbacks.json", "sim_fallbacks", root, error)) return false;
+  if (root.type != JVal::Obj) return true; // not supplied
+  const JVal* lines = root.get("lines");
+  if (!lines || lines->type != JVal::Arr) {
+    error = "sim_fallbacks.json: missing \"lines\" array";
+    return false;
+  }
+  for (const auto& l : lines->arr) {
+    const JVal* id = l.type == JVal::Obj ? l.get("id") : nullptr;
+    const JVal* tx = l.type == JVal::Obj ? l.get("text") : nullptr;
+    if (!id || id->type != JVal::Str || !tx || tx->type != JVal::Str) {
+      error = "sim_fallbacks.json: every line needs a string id and text";
+      return false;
+    }
+    if (!bank.simLines.emplace(id->str, tx->str).second) {
+      error = "sim_fallbacks.json: duplicate id " + id->str;
+      return false;
+    }
+  }
+  return true;
+}
+
+static std::string argValue(const World& w, const TextArg& a) {
+  switch (a.kind) {
+    case TextArgKind::Person:
+      return a.id >= 0 && a.id < int64_t(w.people.size()) ? w.nameOf(PersonId(a.id)) : w.nameOf(kNone);
+    case TextArgKind::Building:
+      return a.id >= 0 && a.id < int64_t(w.buildings.size()) ? w.buildings[size_t(a.id)].name : std::string();
+    case TextArgKind::Day: return w.yearLabel(Day(a.id));
+    case TextArgKind::Number: return std::to_string(a.number);
+    case TextArgKind::Key: return a.key;
+    case TextArgKind::Fact:
+      return a.id >= 0 && a.id < int64_t(w.facts.size()) ? w.facts[size_t(a.id)].text : std::string();
+    case TextArgKind::Record:
+      return a.id >= 0 && a.id < int64_t(w.records.size()) ? w.records[size_t(a.id)].text : std::string();
+    case TextArgKind::Soul:
+    case TextArgKind::Template: return std::string();
+  }
+  return std::string();
+}
+
+// False when the arg can't be rendered here (a Template this file lacks).
+static bool argText(const World& w, const TextArg& a, std::string& out) {
+  static const std::string prefix = "Narrative_SimFallbacks/";
+  if (a.kind == TextArgKind::Template) {
+    // An omen's Almanac line: the sim's own copy of it (Config.h omenPool).
+    static const std::string omenPrefix = "Narrative_RareEvents/almanacOmens.omens.", omenSuffix = ".almanac";
+    if (a.key.size() > omenPrefix.size() + omenSuffix.size() && a.key.compare(0, omenPrefix.size(), omenPrefix) == 0 &&
+        a.key.compare(a.key.size() - omenSuffix.size(), omenSuffix.size(), omenSuffix) == 0) {
+      const std::string id = a.key.substr(omenPrefix.size(), a.key.size() - omenPrefix.size() - omenSuffix.size());
+      for (const OmenDef& o : w.cfg.rebirthChoice.omenPool)
+        if (o.id == id) {
+          out = o.text;
+          return true;
+        }
+      return false;
+    }
+    if (!w.narrative || a.key.compare(0, prefix.size(), prefix) != 0) return false;
+    auto it = w.narrative->simLines.find(a.key.substr(prefix.size()));
+    if (it == w.narrative->simLines.end() || it->second.find('{') != std::string::npos) return false;
+    out = it->second;
+    return true;
+  }
+  out = argValue(w, a);
+  return true;
+}
+
+
+std::string sayLine(const World& w, const TextRef& ref, const std::string& english) {
+  static const std::string prefix = "Narrative_SimFallbacks/";
+  if (!w.narrative || ref.templateId.compare(0, prefix.size(), prefix) != 0) return english;
+  auto it = w.narrative->simLines.find(ref.templateId.substr(prefix.size()));
+  if (it == w.narrative->simLines.end()) return english;
+  const std::string& t = it->second;
+  std::string out;
+  for (size_t i = 0; i < t.size();) {
+    if (t[i] == '{') {
+      const size_t close = t.find('}', i);
+      if (close != std::string::npos) {
+        std::string name = t.substr(i + 1, close - i - 1);
+        // "{name:bullets}": a list, one "- item" per line (the Almanac's Signs).
+        const std::string bulletsTag = ":bullets";
+        const bool bullets = name.size() > bulletsTag.size() &&
+                             name.compare(name.size() - bulletsTag.size(), bulletsTag.size(), bulletsTag) == 0;
+        if (bullets) name.resize(name.size() - bulletsTag.size());
+        bool found = false;
+        for (const auto& a : ref.args)
+          if (a.name == name) {
+            std::string v;
+            if (!argText(w, a, v)) return english;
+            out += v;
+            found = true;
+            break;
+          }
+        if (!found) {
+          // A list: args "<name>.0", "<name>.1", ... joined "a, b and c".
+          std::vector<std::string> items;
+          for (;;) {
+            const std::string key = name + "." + std::to_string(items.size());
+            const TextArg* hit = nullptr;
+            for (const auto& a : ref.args)
+              if (a.name == key) hit = &a;
+            if (!hit) break;
+            std::string v;
+            if (!argText(w, *hit, v)) return english;
+            items.push_back(v);
+          }
+          for (size_t k = 0; k < items.size(); ++k)
+            out += bullets ? (k == 0 ? "- " : "\n- ") + items[k]
+                           : (k == 0 ? "" : k + 1 == items.size() ? " and " : ", ") + items[k];
+          found = !items.empty();
+        }
+        if (!found) return english; // the file names a token this line doesn't fill
+        i = close + 1;
+        continue;
+      }
+    }
+    out += t[i++];
+  }
+  return out;
+}
+
 bool loadNarrativeBank(NarrativeBank& bank, const NarrativeSources& src, const SimConfig& cfg, std::string& error) {
   if (!parseBank(src.legacyTemplates, "legacy_templates.json", "legacy_templates", bank.legacy, error)) return false;
   if (!parseBank(src.gossip, "gossip.json", "gossip", bank.gossip, error)) return false;
   if (!loadLandmarks(bank, src.town, error)) return false;
   if (!loadLifeEvents(bank, src.lifeEvents, cfg, error)) return false;
   if (!loadAchievementRules(bank, src.achievements, cfg, error)) return false;
+  if (!loadSimLines(bank, src.simFallbacks, error)) return false;
   bank.sources = src;
   return true;
 }

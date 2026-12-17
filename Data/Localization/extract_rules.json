@@ -298,6 +298,14 @@
         { "path": "strings[id].text", "context": "UI copy (title, menus, death card, time skip, rebirth, run end, notebook headers)." }
       ],
       "internal": []
+    },
+    {
+      "file": "sim_fallbacks.json",
+      "table": "Narrative_SimFallbacks",
+      "text": [
+        { "path": "lines[id].text", "keyParts": [1], "context": "A fact or record line the sim writes (SIM-27). The sim stores this row's id plus args, and the game renders it in the reader's language. The key is the sim's templateId after 'Narrative_SimFallbacks/'." }
+      ],
+      "internal": []
     }
   ]
 }

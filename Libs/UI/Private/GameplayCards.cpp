@@ -86,10 +86,13 @@ GameplayCardVM buildStanceCard(GplObligation o, const std::string& jobTitle, int
 // --- beat card -------------------------------------------------------------------------------
 
 GameplayCardVM buildBeatCard(const std::string& deck, const std::string& text,
-                             const std::vector<std::string>& choiceLabels) {
+                             const std::vector<std::string>& choiceLabels, const std::string& kicker) {
   GameplayCardVM c;
   c.kind = GameplayCardKind::Beat;
-  c.kicker = deck.empty() ? std::string("Today") : (deck == "School" ? std::string("At school") : "At " + deck);
+  if (kicker.find_first_not_of(" \t\r\n") != std::string::npos)
+    c.kicker = kicker;
+  else
+    c.kicker = deck.empty() ? std::string("Today") : (deck == "School" ? std::string("At school") : "At " + deck);
   c.kicker = safeText(c.kicker);
   c.body = safeText(text);
   for (const std::string& l : choiceLabels) {

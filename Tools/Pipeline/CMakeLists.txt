@@ -16,6 +16,9 @@ add_test(NAME pipeline_assets
 add_test(NAME pipeline_package_summary
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/Runner/package_report.py
                  --selftest)
+# Nightly package status section for STATUS.md (PIP-12).
+add_test(NAME pipeline_nightly_status
+         COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/Runner/nightly_status.py --selftest)
 # Monolithic link check (PIP-11): symbol clashes between libs, on tiny g++ objects.
 add_test(NAME pipeline_symclash
          COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/symclash.py --selftest)

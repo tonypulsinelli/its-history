@@ -55,12 +55,23 @@ void formMemoriesOf(World& w, PersonId gone) {
   }
 }
 
-static std::string epitaphFor(const World& w, const Person& p, double rep) {
-  if (rep > 0.45) return p.children.empty() ? "Beloved by all who knew them" : "Beloved parent, missed by all";
-  if (rep > 0.15) return p.children.empty() ? "A good neighbor" : "Devoted to family";
-  if (rep > -0.15) return "Rest in peace";
+// The line id in sim_fallbacks.json ("" = no epitaph) and its built-in English.
+static std::string epitaphFor(const World& w, const Person& p, double rep, std::string* id = nullptr) {
+  const char* key = "";
+  const char* text = "";
+  if (rep > 0.45) {
+    key = p.children.empty() ? "epitaph.beloved_by_all" : "epitaph.beloved_parent";
+    text = p.children.empty() ? "Beloved by all who knew them" : "Beloved parent, missed by all";
+  } else if (rep > 0.15) {
+    key = p.children.empty() ? "epitaph.good_neighbor" : "epitaph.devoted_to_family";
+    text = p.children.empty() ? "A good neighbor" : "Devoted to family";
+  } else if (rep > -0.15) {
+    key = "epitaph.rest_in_peace";
+    text = "Rest in peace";
+  }
+  if (id) *id = key;
   (void)w;
-  return "";
+  return text;
 }
 
 // ---- wills (SIM-07) ------------------------------------------------------------
@@ -163,7 +174,8 @@ RecordId fileWill(World& w, PersonId testator, const std::vector<WillClause>& cl
     for (const auto& c : clauses) text += "\n" + plainClause(w, testator, c);
     text += "\nWitnessed at Town Hall, " + w.yearLabel() + ".";
   }
-  const FactId f = w.addFact(FactKind::Town, 0.1, w.nameOf(testator) + " made a will", {testator},
+  const FactId f = w.addFact(FactKind::Town, 0.1, simLine("fact.made_will", {textPerson("name", testator)}),
+                             w.nameOf(testator) + " made a will", {testator},
                              w.person(testator).soul);
   w.learn(testator, f, KnowledgeSource::Lived);
   const RecordId r = w.addRecord(RecordKind::Will, testator, testator, w.townHall, text, {f});
@@ -184,9 +196,12 @@ static void readWill(World& w, PersonId deadId, const std::vector<PersonId>& kin
       if (w.person(c.beneficiary).alive()) heard.push_back(c.beneficiary);
     }
   std::string text;
-  if (!narrWillReading(w, deadId, clauses, text) || text.empty())
+  TextRef ref;
+  if (!narrWillReading(w, deadId, clauses, text) || text.empty()) {
     text = "The will of " + dead.fullName() + " was read aloud";
-  const FactId f = w.addFact(FactKind::Town, 0.45, text, actors);
+    ref = simLine("fact.will_read", {textPerson("name", deadId)});
+  }
+  const FactId f = w.addFact(FactKind::Town, 0.45, ref, text, actors);
   w.witness(f, heard);
   w.record(dead.willRecord).facts.push_back(f);
 
@@ -318,11 +333,19 @@ void onDeathLegacy(World& w, PersonId deadId) {
   // In-world text never names the method of a suicide (records, papers, gossip).
   const std::string how = dead.deathKind == DeathKind::Suicide ? "by suicide" : "(" + dead.causeOfDeath + ")";
   const std::string text = dead.fullName() + " died " + how + " at " + std::to_string(age);
-  const FactId f = w.addFact(FactKind::Death, std::min(1.0, 0.35 + 0.08 * mourners), text, {deadId});
+  const TextRef deathRef =
+      dead.deathKind == DeathKind::Suicide
+          ? simLine("fact.died_suicide", {textPerson("name", deadId), textNumber("age", age)})
+          : simLine("fact.died", {textPerson("name", deadId), textKey("cause", dead.causeOfDeath), textNumber("age", age)});
+  const FactId f = w.addFact(FactKind::Death, std::min(1.0, 0.35 + 0.08 * mourners), deathRef, text, {deadId});
   w.witness(f, kin);
   std::string record;
-  if (!narrDeathRecord(w, deadId, record)) record = "Death: " + text + ", " + w.yearLabel() + ".";
-  w.addRecord(RecordKind::DeathRecord, deadId, kNone, w.townHall, record, {f});
+  if (narrDeathRecord(w, deadId, record))
+    w.addRecord(RecordKind::DeathRecord, deadId, kNone, w.townHall, record, {f});
+  else
+    w.addRecord(RecordKind::DeathRecord, deadId, kNone, w.townHall,
+                simLine("record.death", {textFact("fact", f), textDay("year", w.today)}),
+                "Death: " + text + ", " + w.yearLabel() + ".", {f});
 
   // Headstone: only on some paths. Someone has to pay for it and care.
   const double wealth = dead.household != kNone ? w.household(dead.household).wealth : 0.0;
@@ -335,15 +358,23 @@ void onDeathLegacy(World& w, PersonId deadId) {
   const bool prepaid = !w.person(deadId).epitaph.empty(); // chosen and paid for in life
   if (w.rng.chance(chance) || prepaid) {
     std::string stone;
+    TextRef stoneRef;
     if (prepaid) {
       stone = w.person(deadId).epitaph + "\n" + w.yearLabel(w.person(deadId).birthDay) + " - " + w.yearLabel();
     } else if (!narrHeadstone(w, deadId, rep, mourners, !kin.empty(), stone)) {
       stone = "HERE LIES " + w.person(deadId).fullName() + "\n" + w.yearLabel(w.person(deadId).birthDay) + " - " +
               w.yearLabel();
-      const std::string epitaph = epitaphFor(w, w.person(deadId), rep);
+      std::string epitaphId;
+      const std::string epitaph = epitaphFor(w, w.person(deadId), rep, &epitaphId);
       if (!epitaph.empty()) stone += "\n" + epitaph;
+      stoneRef = epitaph.empty() ? simLine("record.headstone", {textPerson("name", deadId),
+                                                                 textDay("born", w.person(deadId).birthDay),
+                                                                 textDay("died", w.today)})
+                                 : simLine("record.headstone_epitaph",
+                                           {textPerson("name", deadId), textDay("born", w.person(deadId).birthDay),
+                                            textDay("died", w.today), textTemplate("epitaph", "Narrative_SimFallbacks/" + epitaphId)});
     }
-    const RecordId r = w.addRecord(RecordKind::Headstone, deadId, kNone, w.cemetery, stone, {f});
+    const RecordId r = w.addRecord(RecordKind::Headstone, deadId, kNone, w.cemetery, stoneRef, stone, {f});
     if (rep < lc.hatedThreshold && w.rng.chance(lc.defaceChanceIfHated)) {
       w.record(r).defaced = true;
       w.record(r).text += "\n(someone has scratched a word into the stone)";
@@ -487,11 +518,26 @@ static void printNewspaper(World& w, Day yearStart) {
   w.addRecord(RecordKind::Newspaper, kNone, kNone, w.townHall, text, items);
 }
 
+// QA-09: knowledge held by people who are gone (dead or moved away for good) is
+// never read again: their memories were formed and a player's past self copied
+// theirs into Soul::pastLifeFacts the day they died. Without this a 600-year
+// town keeps 1.5 million dead entries and a 43 MB save.
+static void forgetTheGone(World& w) {
+  for (const Person& p : w.people) {
+    if (p.alive()) continue;
+    // Died today: next year's paper still covers today (its window is inclusive).
+    if (p.deathDay != kNone && p.deathDay >= w.today) continue;
+    if (!p.knowledge.empty()) w.forgetAll(p.id);
+    w.dropGoneTies(p.id);
+  }
+}
+
 void yearlyLegacy(World& w) {
   fadeMemories(w);
   tellStories(w);
   decayRecords(w);
-  printNewspaper(w, w.today - kDaysPerYear);
+  printNewspaper(w, w.today - kDaysPerYear); // the year's obituaries read the dead's ties: before forgetting
+  forgetTheGone(w);
 }
 
 void deliverDeadLetters(World& w) {

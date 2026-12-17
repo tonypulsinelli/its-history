@@ -246,6 +246,7 @@ void runJob(const SimConfig& cfg, const Job& j, const Options& opt, const std::s
     slurp("life_events.json", narrative.lifeEvents);
     slurp("achievements.json", narrative.achievements);
     slurp("town.json", narrative.town);
+    slurp("sim_fallbacks.json", narrative.simFallbacks);
     play.narrative = &narrative;
   }
   if (opt.likeness)
