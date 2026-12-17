@@ -16,6 +16,7 @@
 
 class UPostProcessComponent;
 class UDecalComponent;
+class UMaterialInstanceDynamic;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnLightningStrike, float, Strength);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnWeatherChanged, EIHLgtWeather, Weather);
@@ -77,6 +78,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "ItsHistory|Lighting") TObjectPtr<UDecalComponent> WetDecal;
 	/** Half-extent of the surface decals, cm (the valley is about 2 km across). */
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|Lighting") float SurfaceDecalHalfSize = 150000.f;
+
+	/** LGT-14: the sky's cloud material, driven by the weather. */
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> CloudMID;
 
 	int32 OverrideSeason = -1;
 	int32 OverrideWeather = -1;

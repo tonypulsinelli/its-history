@@ -134,6 +134,14 @@ struct Config {
   double gradeGoldenPeakDeg = 4.0;        // ... full at this ...
   double gradeGoldenHighDeg = 14.0;       // ... gone by this
   double gradeCloudDesat = 0.15;          // full cloud takes this share off midtone saturation
+  // LGT-14 volumetric clouds (engine m_SimpleVolumetricCloud parameters)
+  double cloudCoverageClear = -0.6;       // Cloud_GlobalCoverage at cloudCover 0 (engine default -0.2)
+  double cloudCoverageFull = 0.45;        // ... at cloudCover 1 (solid overcast)
+  double cloudDensityClear = 0.008;       // Cloud_GlobalDensity at cloudCover 0 (engine default)
+  double cloudDensityFull = 0.02;         // ... at cloudCover 1 (thick, dark-bottomed)
+  double cloudAlbedoClear = 0.98;         // Cloud_AlbedoColor grey level, fair weather
+  double cloudAlbedoRain = 0.55;          // ... under full rain or snow
+  double cloudStormFromLightning = 1.0;   // StormClouds = lightning x this (towering storm look)
   std::vector<SunKey> sunKeys;
   std::vector<SeasonParams> seasons;   // Spring, Summer, Autumn, Winter
   std::vector<WeatherParams> weather;  // one per Weather, in enum order
@@ -214,6 +222,11 @@ struct LightState {
   double gradeShadowSat = 1.0;
   double gradeMidSat = 1.0;
   Rgb gradeHighlightGain{1.0, 1.0, 1.0};
+  // LGT-14 volumetric cloud material parameters
+  double cloudCoverageParam = -0.2;  // Cloud_GlobalCoverage
+  double cloudDensityParam = 0.008;  // Cloud_GlobalDensity
+  double cloudAlbedo = 0.98;         // Cloud_AlbedoColor (grey)
+  double cloudStorm = 0.0;           // StormClouds 0..1
 };
 
 LightState evaluate(const Config& c, const Input& in);

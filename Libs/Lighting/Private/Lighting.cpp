@@ -511,6 +511,14 @@ LightState evaluate(const Config& c, const Input& rawIn) {
                         (1.0 - o.cloudCover);
   o.gradeHighlightGain = mul(sp.gradeHighlight, lerp(one, c.gradeGolden, golden));
   o.gradeMidSat = sp.gradeMidSat * (1.0 - c.gradeCloudDesat * o.cloudCover);
+
+  // Volumetric clouds (LGT-14): coverage and density follow the day's cloud, rain greys them,
+  // storms tower.
+  o.cloudCoverageParam = lerp(c.cloudCoverageClear, c.cloudCoverageFull, o.cloudCover);
+  o.cloudDensityParam = lerp(c.cloudDensityClear, c.cloudDensityFull, o.cloudCover);
+  const double wetSky = o.rain > o.snow ? o.rain : o.snow;
+  o.cloudAlbedo = lerp(c.cloudAlbedoClear, c.cloudAlbedoRain, clamp01(wetSky));
+  o.cloudStorm = clamp01(o.lightning * c.cloudStormFromLightning);
   return o;
 }
 

@@ -9,6 +9,8 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -125,6 +127,20 @@ void AIHLightingAtmosphere::BeginPlay()
 		Slot.Decal->SetWorldLocation(FVector(0.f, 0.f, 0.f));
 	}
 
+	// LGT-14: a dynamic instance of the cloud material so coverage, density and storms follow the weather.
+	if (Clouds)
+	{
+		if (UMaterialInterface* CloudMat = Clouds->GetMaterial())
+		{
+			CloudMID = UMaterialInstanceDynamic::Create(CloudMat, this);
+			Clouds->SetMaterial(CloudMID);
+		}
+		else
+		{
+			UE_LOG(LogItsHistory, Log, TEXT("Lighting: the cloud component has no material; clouds won't follow the weather."));
+		}
+	}
+
 	FPostProcessSettings& P = LightPost->Settings;
 	// Lumen: the look depends on bounce light off wet asphalt and painted siding.
 	P.bOverride_DynamicGlobalIlluminationMethod = true;
@@ -203,6 +219,15 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 
 	NightAlpha = float(L.nightAlpha);
 	LightPost->Settings.AutoExposureBias = float(L.exposureBias) + 1.5f * Flash;
+	if (CloudMID)
+	{
+		// Names from the engine's m_SimpleVolumetricCloud (LGT-14 probe); unknown names are ignored by the MID.
+		CloudMID->SetScalarParameterValue(TEXT("Cloud_GlobalCoverage"), float(L.cloudCoverageParam));
+		CloudMID->SetScalarParameterValue(TEXT("Cloud_GlobalDensity"), float(L.cloudDensityParam));
+		CloudMID->SetScalarParameterValue(TEXT("StormClouds"), float(L.cloudStorm));
+		const float A = float(L.cloudAlbedo);
+		CloudMID->SetVectorParameterValue(TEXT("Cloud_AlbedoColor"), FLinearColor(A, A, A, 0.5f));
+	}
 	{
 		FPostProcessSettings& P = LightPost->Settings;
 		P.ColorGainShadows = FVector4(L.gradeShadowGain.r, L.gradeShadowGain.g, L.gradeShadowGain.b, 1.0);

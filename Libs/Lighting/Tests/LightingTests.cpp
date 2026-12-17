@@ -371,6 +371,24 @@ static void testGrade() {
   }
 }
 
+static void testClouds() {
+  const Config& c = defaultConfig();
+  const double noon = noonClockHour(c);
+  const LightState clear = evaluate(c, at(1, noon, int(Weather::Clear)));
+  const LightState over = evaluate(c, at(1, noon, int(Weather::Overcast)));
+  const LightState rain = evaluate(c, at(0, noon, int(Weather::Rain)));
+  CHECK(clear.cloudCoverageParam < -0.3 && over.cloudCoverageParam > 0.2);
+  CHECK(over.cloudDensityParam > clear.cloudDensityParam);
+  CHECK(rain.cloudAlbedo < clear.cloudAlbedo && clear.cloudStorm == 0.0);
+  bool storm = false;
+  for (double h = 0.0; h < 24.0; h += 0.5) {
+    const LightState s = evaluate(c, at(1, h, int(Weather::Storm)));
+    CHECK(s.cloudStorm >= 0.0 && s.cloudStorm <= 1.0);
+    storm = storm || s.cloudStorm > 0.3;
+  }
+  CHECK(storm);
+}
+
 static void testSeasonBlend() {
   const Config c = defaultConfig();
   // Played day 3 is winter; in its last hours (clock 2..5) it blends toward spring.
@@ -421,7 +439,7 @@ int main(int argc, char** argv) {
       {"math", testMath},           {"sun_path", testSunPath},       {"light_script", testLightScript},
       {"weather", testWeather},     {"season_blend", testSeasonBlend}, {"config", testConfigRoundTrip},
       {"sim_weather", testSimWeather}, {"air_temp", testAirTemp},
-      {"robust", testRobustness}, {"grade", testGrade},
+      {"robust", testRobustness}, {"grade", testGrade}, {"clouds", testClouds},
   };
   for (auto& t : tests) {
     if (*filter && !std::strstr(t.name, filter)) continue;

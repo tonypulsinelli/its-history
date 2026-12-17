@@ -263,6 +263,10 @@ std::string dumpConfig(const Config& c) {
        ", \"golden\": " + gain(c.gradeGolden) + ", \"goldenLowDeg\": " + num(c.gradeGoldenLowDeg) +
        ", \"goldenPeakDeg\": " + num(c.gradeGoldenPeakDeg) + ", \"goldenHighDeg\": " + num(c.gradeGoldenHighDeg) +
        ", \"cloudDesat\": " + num(c.gradeCloudDesat) + " },\n";
+  s += "  \"clouds\": { \"coverageClear\": " + num(c.cloudCoverageClear) + ", \"coverageFull\": " + num(c.cloudCoverageFull) +
+       ", \"densityClear\": " + num(c.cloudDensityClear) + ", \"densityFull\": " + num(c.cloudDensityFull) +
+       ", \"albedoClear\": " + num(c.cloudAlbedoClear) + ", \"albedoRain\": " + num(c.cloudAlbedoRain) +
+       ", \"stormFromLightning\": " + num(c.cloudStormFromLightning) + " },\n";
   s += "  \"sunKeys\": [\n";
   for (size_t i = 0; i < c.sunKeys.size(); ++i) {
     const SunKey& k = c.sunKeys[i];
@@ -378,6 +382,14 @@ bool loadConfigInto(const std::string& text, Config& c, std::string& err) {
   readNum(grade, "goldenPeakDeg", c.gradeGoldenPeakDeg);
   readNum(grade, "goldenHighDeg", c.gradeGoldenHighDeg);
   readNum(grade, "cloudDesat", c.gradeCloudDesat);
+  const json::Value* clouds = root.get("clouds");
+  readNum(clouds, "coverageClear", c.cloudCoverageClear);
+  readNum(clouds, "coverageFull", c.cloudCoverageFull);
+  readNum(clouds, "densityClear", c.cloudDensityClear);
+  readNum(clouds, "densityFull", c.cloudDensityFull);
+  readNum(clouds, "albedoClear", c.cloudAlbedoClear);
+  readNum(clouds, "albedoRain", c.cloudAlbedoRain);
+  readNum(clouds, "stormFromLightning", c.cloudStormFromLightning);
 
   if (const json::Value* keys = root.get("sunKeys")) {
     if (keys->type != json::Value::Type::Array || keys->items.size() < 2) {

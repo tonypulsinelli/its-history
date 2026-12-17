@@ -15,6 +15,7 @@
   "simWeather": { "blizzardSnow": 1, "blizzardWind": 0.9, "blizzardGust": 0.1, "floodRain": 0.6, "floodCloud": 0.95 },
   "airTemp": { "sunLowDeg": -6, "sunHighDeg": 30, "cloudDamp": 0.6, "rainC": -2, "snowCapC": 0.5, "blizzardC": -6 },
   "grade": { "nightShadow": [0.88, 0.95, 1.12], "nightShadowSat": 0.7, "golden": [1.08, 1, 0.88], "goldenLowDeg": -2, "goldenPeakDeg": 4, "goldenHighDeg": 14, "cloudDesat": 0.15 },
+  "clouds": { "coverageClear": -0.6, "coverageFull": 0.45, "densityClear": 0.008, "densityFull": 0.02, "albedoClear": 0.98, "albedoRain": 0.55, "stormFromLightning": 1 },
   "sunKeys": [
     { "elevDeg": -18, "sun": 0, "sunColor": "#FFFFFF", "sky": 0.08, "fogDensity": 0.018, "fogColor": "#0B1222", "exposureBias": -1.6, "night": 1 },
     { "elevDeg": -8, "sun": 0, "sunColor": "#FFFFFF", "sky": 0.14, "fogDensity": 0.019, "fogColor": "#1E2A44", "exposureBias": -1.5, "night": 1 },
