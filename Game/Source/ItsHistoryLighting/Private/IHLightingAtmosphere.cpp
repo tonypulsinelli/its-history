@@ -240,11 +240,12 @@ void AIHLightingAtmosphere::SetLightOverride(int32 InSeason, float InHour, int32
 	OverrideWeather = InWeather >= 0 && InWeather < int32(ihl::Weather::Count) ? InWeather : -1;
 	SetHourOverride(InHour);
 	WaterAge = 1e9f; // the look changed: refresh the water next tick
+	LastOutdoor.Reset();
 }
 
 void AIHLightingAtmosphere::SetSimWeather(bool bStorm, bool bFlood)
 {
-	if (bStorm != bSimStorm || bFlood != bSimFlood) WaterAge = 1e9f;
+	if (bStorm != bSimStorm || bFlood != bSimFlood) { WaterAge = 1e9f; LastOutdoor.Reset(); }
 	bSimStorm = bStorm;
 	bSimFlood = bFlood;
 }
@@ -260,7 +261,8 @@ FIHRoomLight AIHLightingAtmosphere::EvaluateRoomLight(FName RoomKind, bool bOccu
 	In.forceWeather = OverrideWeather;
 	In.simStorm = bSimStorm;
 	In.simFlood = bSimFlood;
-	const ihl::LightState Outdoor = ihl::evaluate(IHLightingConfig(), In);
+	// The outdoor state this tick is cached by Tick (rooms are evaluated many times per tick).
+	const ihl::LightState Outdoor = LastOutdoor.IsValid() ? *LastOutdoor : ihl::evaluate(IHLightingConfig(), In);
 
 	ihl::InteriorInput R;
 	if (!ihl::roomKindFromString(std::string(TCHAR_TO_UTF8(*RoomKind.ToString().ToLower())), R.room))
@@ -316,6 +318,8 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 	LastSeed = In.worldSeed;
 	const ihl::Config& C = IHLightingConfig();
 	const ihl::LightState L = ihl::evaluate(C, In);
+	if (!LastOutdoor.IsValid()) LastOutdoor = MakeShared<ihl::LightState>();
+	*LastOutdoor = L;
 
 	// Sun: shines along -SunDirection.
 	const FVector ToSun = ToVector(L.sunDir);

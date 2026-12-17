@@ -14,6 +14,7 @@
 #include "IHLightingTypes.h"
 #include "IHLightingAtmosphere.generated.h"
 
+namespace ihl { struct LightState; }
 class UPostProcessComponent;
 class UDecalComponent;
 class UMaterialInstanceDynamic;
@@ -126,6 +127,7 @@ protected:
 	void PushWaterToMPC();
 
 	uint64 LastSeed = 1;
+	TSharedPtr<ihl::LightState> LastOutdoor; // this tick's outdoor light (EvaluateRoomLight reuses it)
 	bool bSimStorm = false;
 	bool bSimFlood = false;
 	float WaterAge = 1e9f;
