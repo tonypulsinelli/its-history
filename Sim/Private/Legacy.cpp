@@ -500,11 +500,11 @@ static void forgetTheGone(World& w) {
 }
 
 void yearlyLegacy(World& w) {
-  forgetTheGone(w);
   fadeMemories(w);
   tellStories(w);
   decayRecords(w);
-  printNewspaper(w, w.today - kDaysPerYear);
+  printNewspaper(w, w.today - kDaysPerYear); // the year's obituaries read the dead's ties: before forgetting
+  forgetTheGone(w);
 }
 
 void deliverDeadLetters(World& w) {
