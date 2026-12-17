@@ -57,7 +57,7 @@ struct FIHVehState
 
 	// Per model (same index as Config.models).
 	TArray<FVector> ModelScale; // placeholder cube: the model's size in metres (the cube is 1 m); real mesh: 1
-	TArray<float> ModelLift;    // cm to raise the instance (the cube's pivot is its centre)
+	TArray<FVector> ModelOffset; // cm, in the vehicle's frame: moves the mesh so its ground centre sits on the lane point
 	TArray<TArray<FTransform>> Xf; // transforms last sent, per instance
 
 	// Per fleet vehicle.
@@ -300,7 +300,7 @@ void UIHVehiclesSubsystem::BuildMeshes()
 	UStaticMesh* Cube = nullptr;
 	const int32 NumModels = int32(S.Config.models.size());
 	S.ModelScale.SetNum(NumModels);
-	S.ModelLift.SetNum(NumModels);
+	S.ModelOffset.SetNum(NumModels);
 	S.Xf.SetNum(NumModels);
 	Meshes.SetNum(NumModels);
 	int32 Placeholders = 0;
@@ -316,9 +316,11 @@ void UIHVehiclesSubsystem::BuildMeshes()
 		}
 		if (Mesh)
 		{
-			// Real meshes: pivot on the ground at the body's centre, nose along +X, cm.
+			// Real meshes: nose along +X, cm. Any pivot works (World's kit cars pivot at
+			// bottom-left-back): the bounds put the body's ground centre on the lane point.
+			const FBox B = Mesh->GetBoundingBox();
 			S.ModelScale[m] = FVector::OneVector;
-			S.ModelLift[m] = 0.f;
+			S.ModelOffset[m] = FVector(-B.GetCenter().X, -B.GetCenter().Y, -B.Min.Z);
 		}
 		else
 		{
@@ -326,7 +328,7 @@ void UIHVehiclesSubsystem::BuildMeshes()
 			Mesh = Cube;
 			// The engine cube is 100 cm with its pivot at the centre.
 			S.ModelScale[m] = FVector(Model.lengthM, Model.widthM, Model.heightM);
-			S.ModelLift[m] = float(Model.heightM * 50.0);
+			S.ModelOffset[m] = FVector(0.0, 0.0, Model.heightM * 50.0);
 			++Placeholders;
 		}
 		UHierarchicalInstancedStaticMeshComponent* C = NewObject<UHierarchicalInstancedStaticMeshComponent>(Holder);
@@ -559,7 +561,8 @@ void UIHVehiclesSubsystem::UpdateInstances(bool bForce)
 			{
 				FVector Dir(St.dirX, St.dirY, St.dirZ);
 				if (Dir.IsNearlyZero()) Dir = FVector::ForwardVector;
-				T = FTransform(Dir.Rotation(), Cm(St.pos, S.ModelLift[m]), S.ModelScale[m]);
+				const FRotator Rot = Dir.Rotation();
+				T = FTransform(Rot, Cm(St.pos) + Rot.RotateVector(S.ModelOffset[m]), S.ModelScale[m]);
 			}
 			bHeadlights = St.headlights;
 			bBraking = St.braking;
