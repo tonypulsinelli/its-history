@@ -14,7 +14,7 @@ what survives.
 
 | Path | What |
 |---|---|
-| `Libs/Build/` | `ihb::` library: catalog and rules (`Catalog.h`), lot plan and save text (`Plan.h`), check and apply one action (`Edit.h`), the time-skip and recognition (`History.h`), townsfolk fixing up their homes (`Town.h`) |
+| `Libs/Build/` | `ihb::` library: catalog and rules (`Catalog.h`), lot plan and save text (`Plan.h`), check and apply one action (`Edit.h`), undo within a build session (`Undo.h`), the time-skip and recognition (`History.h`), townsfolk fixing up their homes (`Town.h`) |
 | `Libs/Build/Tools/BuildStory.cpp` | `its_history_build_story`: one soul builds onto 2 Church Lane and comes back twice; read it to judge the feature |
 | `Data/Build/catalog.csv` | every piece: footprint, cost, build days, permit, wear rate, keep chance, survivor, signature, kit module |
 | `Data/Build/rules.csv` | ages, lot coverage, storeys, permits, demolish and refund shares, lot price and kit discount, the time-skip chances, town builders |
@@ -30,6 +30,22 @@ The test prints `Build plan hash`; GCC, Clang and MSVC must print the same.
   each piece's roll is `rollBp(seed, uid, owner * 2 + n)`, so visiting order never matters.
 - The library never moves money. `checkAction()` prices an action and says why not; the sim spends through `PlayerApi`.
 - Pieces built by the town have no builder or soul, so no player ever "recognises" them.
+
+## Move and undo
+
+- `Action::move(uid, x, y, floor, side, rot)` picks up a finished piece and puts it down elsewhere, keeping its uid,
+  builder, soul, mark, condition, renovator and `builtOn` (so a later life still recognises it). Free, instant, no
+  permit, money not checked. Only `movable()` pieces: furniture (indoors and out) and garden beds. Rooms, walls, doors,
+  windows, stairs, roofs, porches, pools, paving, fences, trees (rooted; they grow), surfaces, remnants and pieces still
+  being built are refused with `CantMove`. The destination gets exactly the placement checks of placing that piece
+  there, on the plan without the piece (a sofa may shift onto its own old spot); person rules as for placing it, at
+  both ends (a tenant moves things only within their own room).
+- `Undo.h`: a `UndoLog` of the edits made since entering build mode, like Sims: `applyRecorded()` (or `record()` with
+  the amount actually paid) keeps the plan text before each edit, `canUndo(log, today)` holds only while the last edit
+  was made today, and `undo(log, plan, today, &refund)` restores the plan exactly (next uid too) and returns what was
+  paid: positive gives money back, negative takes a furniture refund back. A permit fee comes back only if the caller
+  put it into that edit's `paid`; a filed permit is never un-filed. 64 edits at most (oldest dropped); an edit on a new
+  day drops the old day's entries; `clear()` when leaving build mode or when anything else changes the plan.
 
 ## Empty lots (BLD-06)
 
@@ -188,9 +204,21 @@ first local player (`bDriveFromLocalPlayer`, on by default; Slice can call
 tick it projects the mouse onto the working floor. It pushes its own Enhanced Input
 context, `IMC_ItsHistoryBuild` (priority 2, above Slice's 0 and UI's 1): **left
 mouse** places, files the permit or demolishes; **R** rotates; **PageUp / PageDown**
-change the floor (-1 basement to 3); **Delete** picks the demolish tool; **B** leaves
+change the floor (-1 basement to 3); **Delete** picks the demolish tool; **M** picks the move tool
+(click picks up furniture or a garden bed, click again puts it down, free and
+instant); **Ctrl+Z** undoes today's last edit in this session for a full refund
+(`CanUndo` / `GetUndoLabel` / `UndoLastEdit` on the subsystem for UI's button;
+`ih.build.move`, `ih.build.undo` on the console; a used permit isn't given back, so an undone room needs a new filing; moving in, a new day or leaving build mode makes the work final); **B** leaves
 build mode. Esc stays UI's back action, so closing the build-buy screen should call
-`EndBuildMode`. Console: `ih.build.begin [BuildingId]` (default: the player's home),
+`EndBuildMode`. **Build camera:** while it drives, the preview also blends the view
+(0.35 s) to its own `AIHBuildCamera` over the lot (pitch -50°, arm 2200) and back to
+the previous view target on leaving. Its keys sit in `IMC_ItsHistoryBuildCamera` (same
+priority, only while the camera is up, so they shadow Slice's camera keys):
+**WASD / arrows** pan, **mouse wheel** (or = / -) zoom, **Q / E** turn 45°, **Home**
+re-centres, **right-drag** orbits, **middle-drag** pans. The focus stays on the lot
+(plus 6 m) and follows the working floor. Move input is ignored while building. UI
+buttons: the subsystem's `SetBuildCameraZoom(0..1)`, `RotateBuildCamera(Steps)`,
+`RecentreBuildCamera()`. `ih.build.camera 0` keeps the player's camera. Console: `ih.build.begin [BuildingId]` (default: the player's home),
 `ih.build.end`, `ih.build.tool <pieceId>` (no id lists the catalog),
 `ih.build.demolish`, `ih.build.plan [BuildingId]`. Refusals are logged in plain words.
 

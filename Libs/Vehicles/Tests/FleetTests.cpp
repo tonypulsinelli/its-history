@@ -282,6 +282,56 @@ static void testAbandoned() {
   CHECK(buildFleet(c, fresh).count(Role::Abandoned) == 0);
 }
 
+// VEH-04: run-down lots keep old cars, and some have a dead car on blocks in the yard.
+static void testRundown() {
+  const Config c = defaultConfig();
+  double kept = 0, rundown = 0, keptWear = 0, rundownWear = 0;
+  int wrecks = 0, homes = 0;
+  for (int y = 5; y < 120; y += 7) {
+    Town a = makeTown(31, y, 150, 0.3);
+    Town b = a;
+    for (Home& h : a.homes) h.wear = 10.0;
+    for (Home& h : b.homes) h.wear = 65.0;
+    const Fleet fa = buildFleet(c, a);
+    const Fleet fb = buildFleet(c, b);
+    kept += meanAge(fa);
+    rundown += meanAge(fb);
+    for (const Vehicle& v : fa.vehicles) if (v.role == Role::Household) keptWear += v.wear;
+    for (const Vehicle& v : fb.vehicles) if (v.role == Role::Household) rundownWear += v.wear;
+    CHECK(fa.count(Role::Abandoned) == 0);
+    wrecks += fb.count(Role::Abandoned);
+    homes += int(b.homes.size());
+  }
+  std::printf("  mean car age: kept lots %.2f, run-down lots %.2f; yard wrecks %d of %d homes\n", kept / 17, rundown / 17,
+              wrecks, homes);
+  CHECK(rundown > kept * 1.15);
+  CHECK(rundownWear > keptWear);
+  const double share = double(wrecks) / double(homes);
+  CHECK(share > c.fleet.yardWreckChance * 0.6 && share < c.fleet.yardWreckChance * 1.4);
+  // The family leaves: their yard wreck is still there (same car), now abandoned.
+  Town lived = makeTown(32, 40, 120, 0.3);
+  for (Home& h : lived.homes) h.wear = 65.0;
+  Town left = lived;
+  for (Home& h : left.homes) h.household = 0;
+  left.population = 1; // somebody still lives in town
+  const Fleet fl = buildFleet(c, lived);
+  const Fleet fe = buildFleet(c, left);
+  std::set<uint64_t> after;
+  for (const Vehicle& v : fe.vehicles) if (v.role == Role::Abandoned) after.insert(v.key);
+  int yard = 0, stayed = 0;
+  for (const Vehicle& v : fl.vehicles) {
+    if (v.role != Role::Abandoned) continue;
+    ++yard;
+    CHECK(v.onBlocks);
+    stayed += after.count(v.key) ? 1 : 0;
+  }
+  CHECK(yard > 0);
+  CHECK(stayed == yard);
+  // Run-down owners still never drive past rundownScrapWear.
+  for (const Vehicle& v : fl.vehicles)
+    if (v.role == Role::Household) CHECK(v.wear < c.fleet.rundownScrapWear);
+}
+
 static void testTownFleet() {
   const Config c = defaultConfig();
   Town t = makeTown(4, 60, 60);
@@ -421,7 +471,7 @@ int main(int argc, char** argv) {
   struct T { const char* name; void (*fn)(); } tests[] = {
       {"config", testConfigRoundTrip}, {"wear_stages", testWearStages}, {"determinism", testDeterminism},
       {"continuity", testContinuity},  {"wealth", testWealth},          {"style", testStyleByAge},
-      {"abandoned", testAbandoned},    {"town_fleet", testTownFleet},   {"extinct", testExtinct},
+      {"abandoned", testAbandoned},    {"town_fleet", testTownFleet}, {"rundown", testRundown},   {"extinct", testExtinct},
       {"roster", testRoster},
   };
   for (const T& t : tests) {

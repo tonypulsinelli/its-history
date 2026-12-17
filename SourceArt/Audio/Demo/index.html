@@ -620,6 +620,27 @@ const GAME={
  SKIP_Title:[4,(t,d)=>{const g=ctx.createGain();g.gain.setValueAtTime(1,t+2.6);g.gain.linearRampToValueAtTime(0,t+3.9);g.connect(d);titleBell(t,g)}],
  SKIP_Loop:[16,(t,d,buf)=>{loopRebirth(t,d,buf,motif())},(sr,life)=>loopHead(sr,{tonic:tonicFor(life),head:HEAD})],
 };
+// ---------- scenes (AUD-08): death, birth and milestone cues of the cinematics (UIHCinematicsSubsystem::OnSceneCue) ----------
+// The birth motif: the thread for the new life, head + the last life's tail, on the music box at life 1's key (D);
+// the game pitches it to each life's key (iha::motifPitchForLife). One file per tail; Other shares None's notes.
+[['None',TAILS.None],['OldAge',TAILS.OldAge],['Illness',TAILS.Illness],['Accident',TAILS.Accident],['Violence',TAILS.Violence],['Childbirth',TAILS.Childbirth],['Loop',LOOP_TAIL]].forEach(([k,tail])=>{
+ GAME[`SCN_Birth_${k}`]=[11,(t,d)=>{playMotif({tonic:K0(),head:HEAD,tail},'musicbox',t,{pad:true,v:1,dest:d,quiet:true})}]});
+Object.assign(GAME,{
+ // death.release: one low breath out under the last of the picture
+ SCN_Death_Release:[6,(t,d)=>{note('felt',K0()-24,t,3.5,.7,d);note('pad',K0()-12+7,t+.2,3,.5,d);breath(t+.6,d,.7)}],
+ // birth.breath: the eyes open (a small breath and a high soft shimmer)
+ SCN_Birth_Breath:[3.5,(t,d)=>{breath(t,d,.9);swell(t,.8,.35,d);chime(K0()+28,t+.85,.25,d)}],
+ // birth.face: one soft glockenspiel note per face (the game raises it a step per face)
+ SCN_Birth_Face:[2.5,(t,d)=>{chime(K0()+16,t,.45,d)}],
+ // birth.echo: an amber shimmer, the colour of things from a past life
+ SCN_Birth_Echo:[6.5,(t,d)=>{noise(t,.6,filt('bandpass',3000,.9,vca(t,.04,.001,.5,d)),.5);note('amber',K0()+19,t+.05,1.8,.7,d);note('amber',K0()+14,t+.35,1.6,.5,d)}],
+ // milestones: a small phrase under the held shot
+ SCN_Mile_Tender:[6,(t,d)=>{const e=.34;[[4,1],[2,1],[9,2]].reduce((tt,[g,l])=>{note('musicbox',K0()+12+g,tt,l*e*1.4,.75,d);return tt+l*e},t);note('pad',K0()-12+4,t,2.6,.5,d);note('pad',K0()-12+9,t,2.6,.45,d)}],
+ SCN_Mile_Proud:[6,(t,d)=>{[0,4,7,12].forEach((g,i)=>note('piano',K0()+g,t+i*.18,1.8-i*.15,.7,d));bell(K0()+24,t+.75,.45,d,3)}],
+ SCN_Mile_Sorrow:[7,(t,d)=>{const e=.5;[[7,2],[5,2],[3,4]].reduce((tt,[g,l])=>{note('felt',K0()+g,tt,l*e*1.1,.7,d);return tt+l*e},t);note('pad',K0()-12,t,3.8,.55,d);note('pad',K0()-12+3,t,3.8,.45,d)}],
+ SCN_Mile_Echo:[6.5,(t,d)=>{swell(t,1,.5,d);note('reverse',K0()+9,t,1,.6,d);note('amber',K0()+14,t+1.05,2,.8,d);note('amber',K0()+9,t+1.45,2,.55,d);note('musicbox',K0()+2,t+1.85,1.6,.5,d)}],
+ SCN_Mile_SchoolBell:[4,(t,d)=>{for(let i=0;i<6;i++)bell(K0()+24+(i%2?0:2),t+i*.16,.5-.05*i,d,1.6)}],
+});
 ['Grass','Concrete','Wood','Gravel'].forEach(sf=>{for(let i=1;i<=4;i++)GAME[`FS_${sf}_0${i}`]=[.5,(t,d)=>footstep(sf,t,.9,d)]});
 // ---------- vehicles: engines, tyres, horns (mono; the game spatialises them) ----------
 // Each sound is computed sample by sample into one mono buffer. Loops are exactly periodic, so they
@@ -1137,7 +1158,7 @@ Object.entries(PRE).forEach(([id,p])=>{$('#'+id).onclick=()=>{Object.assign(S,p)
 $('#uiGrid').innerHTML=UIS.map(([m,n,d],i)=>`<button class="${m}" data-u="${i}">${n}<small>${d}</small></button>`).join('');
 $('#uiGrid').onclick=e=>{const b=e.target.closest('button');if(!b)return;init();wake();UIS[+b.dataset.u][3]()};
 const GLABEL=id=>id.replace(/^(UI|VERB|FACT|MS|SKIP|FS|VEH|WX)_/,'').replace(/_0(\d)$/,' $1').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ').replace(/([a-z])(\d)/g,'$1 $2');
-const GKIND=id=>id.startsWith('WX_')?(/Thunder/.test(id)?'ink':'pencil'):id.startsWith('VEH_')?(/(Idle|Drive|Freewheel|Rattle)$/.test(id)?'pencil':'ink'):id.startsWith('FS_')?'wood':id.startsWith('MS_')||id.startsWith('SKIP_')?'amber':id.startsWith('FACT_')?'pencil':'ink';
+const GKIND=id=>id.startsWith('WX_')?(/Thunder/.test(id)?'ink':'pencil'):id.startsWith('VEH_')?(/(Idle|Drive|Freewheel|Rattle)$/.test(id)?'pencil':'ink'):id.startsWith('FS_')?'wood':id.startsWith('MS_')||id.startsWith('SKIP_')||id.startsWith('SCN_')?'amber':id.startsWith('FACT_')?'pencil':'ink';
 const gBtn=id=>`<button class="${GKIND(id)}" data-g="${id}">${GLABEL(id)}${/^VEH_.*(Idle|Drive|Freewheel|Rattle)$/.test(id)||/^WX_(?!Thunder)/.test(id)?' (loop)':''}<small>${id}</small></button>`;
 $('#gameGrid').innerHTML=Object.keys(GAME).filter(id=>!id.startsWith('VEH_')&&!id.startsWith('WX_')).map(gBtn).join('');
 $('#vehGrid').innerHTML=Object.keys(GAME).filter(id=>id.startsWith('VEH_')).map(gBtn).join('');

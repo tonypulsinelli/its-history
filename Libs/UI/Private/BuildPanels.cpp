@@ -2,6 +2,7 @@
 #include "ItsHistoryUI/BuildViewModels.h"
 
 #include "ItsHistoryUI/ContentSafety.h"
+#include "ItsHistoryUI/UIText.h"
 
 #include <algorithm>
 
@@ -12,18 +13,18 @@ namespace {
 
 // Our copy for refusals whose library fallback reads poorly in a panel.
 // Empty means "use ihb::refusalText()".
-const char* buildOwnRefusalCopy(ihb::Refusal r) {
+std::string buildOwnRefusalCopy(ihb::Refusal r) {
   switch (r) {
-    case ihb::Refusal::TooYoung: return "Children can't build or buy. That comes later.";
-    case ihb::Refusal::TeenInteriorOnly: return "Teens can work on the inside of the house, not add to it.";
-    case ihb::Refusal::TenantOwnRoomOnly: return "You rent here, so only your own room is yours to change.";
-    case ihb::Refusal::UnknownPiece: return "That isn't in the catalog.";
-    case ihb::Refusal::Occupied: return "Something is already there.";
-    case ihb::Refusal::NeedsPermit: return "File a permit at the town hall first.";
-    case ihb::Refusal::HoldsUp: return "Something else rests on it. Take that away first.";
-    case ihb::Refusal::TooSteep: return "The ground slopes too much here for a pool.";
-    case ihb::Refusal::NoSupport: return "There's nothing here to hold it up.";
-    default: return "";
+    case ihb::Refusal::TooYoung: return tr("ui.build.refuse_too_young");
+    case ihb::Refusal::TeenInteriorOnly: return tr("ui.build.refuse_teen_interior");
+    case ihb::Refusal::TenantOwnRoomOnly: return tr("ui.build.refuse_tenant");
+    case ihb::Refusal::UnknownPiece: return tr("ui.build.refuse_unknown_piece");
+    case ihb::Refusal::Occupied: return tr("ui.build.refuse_occupied");
+    case ihb::Refusal::NeedsPermit: return tr("ui.build.refuse_needs_permit");
+    case ihb::Refusal::HoldsUp: return tr("ui.build.refuse_holds_up");
+    case ihb::Refusal::TooSteep: return tr("ui.build.refuse_too_steep");
+    case ihb::Refusal::NoSupport: return tr("ui.build.refuse_no_support");
+    default: return std::string();
   }
 }
 
@@ -48,23 +49,25 @@ std::string buildNameOfId(const ihb::Catalog& cat, const std::string& id) {
 
 // Money the player holds: never "Free", and never below zero.
 std::string buildWealthMoney(double wealth) {
-  std::string s = formatBuildMoney(wealth < 0 ? 0.0 : wealth);
-  if (s == "Free") s = "$0";
-  return s;
+  const double w = wealth < 0 ? 0.0 : wealth;
+  // formatBuildMoney says "Free" for nothing; money held reads $0 then.
+  // Written as !(>=) so a NaN wealth also reads $0.
+  return !(w * 100.0 + 0.5 >= 1.0) ? std::string("$0") : formatBuildMoney(w);
 }
 
-// "a small pool" / "an upstairs room": the name mid-sentence.
+// "a small pool" / "an upstairs room": the name mid-sentence. The article is a
+// table row per sound (English a/an); piece names are still the catalog's English.
 std::string buildWithArticle(const std::string& name) {
-  if (name.empty()) return "something";
+  if (name.empty()) return tr("ui.build.something");
   std::string n = name;
   if (n.size() > 1 && n[0] >= 'A' && n[0] <= 'Z' && !(n[1] >= 'A' && n[1] <= 'Z')) n[0] = char(n[0] - 'A' + 'a');
   const char c = n[0];
   const bool vowel = c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u';
-  return (vowel ? "an " : "a ") + n;
+  return tr(vowel ? "ui.build.article_vowel" : "ui.build.article", {{"name", n}});
 }
 
 std::string buildPermitTag(int fee, int days) {
-  return "Permit " + formatBuildMoney(double(fee)) + ", " + formatBuildDays(days);
+  return tr("ui.house_kit.permit_tag", {{"cost", formatBuildMoney(double(fee))}, {"days", formatBuildDays(days)}});
 }
 
 bool buildIsYardPiece(const ihb::PieceDef* d) {
@@ -78,29 +81,30 @@ int buildFloorDiv(int64_t a, int64_t b) {
 }
 
 std::string buildFloorLabel(const ihb::PieceDef* d, int floor) {
-  if (d && d->category == ihb::Category::Roof) return "Roof";
-  if (buildIsYardPiece(d)) return "Yard";
-  if (floor < 0) return "Basement";
-  if (floor == 0) return "Ground floor";
-  if (floor == 1) return "Upstairs";
-  return "Floor " + std::to_string(floor + 1);
+  if (d && d->category == ihb::Category::Roof) return tr("ui.build.floor_roof");
+  if (buildIsYardPiece(d)) return tr("ui.build.floor_yard");
+  if (floor < 0) return tr("ui.build.floor_basement");
+  if (floor == 0) return tr("ui.build.floor_ground");
+  if (floor == 1) return tr("ui.build.floor_upstairs");
+  return tr("ui.build.floor_n", {{"floor", floor + 1}});
 }
 
 // "Built by ..." without naming anyone the character doesn't know.
-std::string buildPersonLine(const char* verb, ihb::PersonKey person, const ihb::Builder& who,
+// restored: "Restored by ..." instead.
+std::string buildPersonLine(bool restored, ihb::PersonKey person, const ihb::Builder& who,
                             const BuildKnowledge& know, bool* known) {
   if (known) *known = false;
-  if (person == ihb::kNobody) return std::string(verb) + " the town";
+  if (person == ihb::kNobody) return tr(restored ? "ui.build.restored_by_town" : "ui.build.built_by_town");
   if (person == who.person) {
     if (known) *known = true;
-    return std::string(verb) + " you";
+    return tr(restored ? "ui.build.restored_by_you" : "ui.build.built_by_you");
   }
   const auto it = know.knownNames.find(person);
   if (it != know.knownNames.end() && !it->second.empty()) {
     if (known) *known = true;
-    return std::string(verb) + " " + safeText(it->second);
+    return tr(restored ? "ui.build.restored_by" : "ui.build.built_by", {{"name", safeText(it->second)}});
   }
-  return std::string(verb) + " someone you don't know";
+  return tr(restored ? "ui.build.restored_by_stranger" : "ui.build.built_by_stranger");
 }
 
 BuildEchoVM buildEchoFor(const ihb::Echo& e, const ihb::Catalog& cat) {
@@ -112,16 +116,16 @@ BuildEchoVM buildEchoFor(const ihb::Echo& e, const ihb::Catalog& cat) {
   v.strength = e.strength;
   v.strong = e.strength >= kStrongBuildEcho;
   v.missing = e.missing;
-  v.note = "Only you feel this.";
+  v.note = tr("ui.build.echo_note");
   if (e.missing) {
-    v.text = v.strong ? "You built " + buildWithArticle(buildNameOfId(cat, e.def)) + " here once. It's gone."
-                      : "Something is missing here.";
+    v.text = v.strong ? tr("ui.build.echo_gone", {{"thing", buildWithArticle(buildNameOfId(cat, e.def))}})
+                      : tr("ui.build.echo_missing");
   } else if (v.strong) {
-    v.text = "You built this.";
-    if (!e.mark.empty()) v.text += " Your mark is still on it.";
-    else if (e.restoredByOther) v.text += " Someone has looked after it.";
+    v.text = tr(!e.mark.empty()        ? "ui.build.echo_built_marked"
+                : e.restoredByOther ? "ui.build.echo_built_kept"
+                                    : "ui.build.echo_built");
   } else {
-    v.text = "This feels familiar.";
+    v.text = tr("ui.build.echo_familiar");
   }
   return v;
 }
@@ -134,11 +138,11 @@ BuildEchoVM buildEchoLine(const ihb::Echo& e, const ihb::Catalog& cat) { return 
 
 std::string buildRefusalCopy(ihb::Refusal r) {
   if (r == ihb::Refusal::Ok) return "";
-  const char* own = buildOwnRefusalCopy(r);
-  if (own[0]) return own;
+  const std::string own = buildOwnRefusalCopy(r);
+  if (!own.empty()) return own;
   const char* lib = ihb::refusalText(r);
   if (lib && lib[0]) return lib;
-  return "You can't do that here.";
+  return tr("ui.build.refuse_other");
 }
 
 std::string buildAvailabilityCopy(ihb::Refusal r, const ihb::PieceDef& def, const ihb::Builder& who) {
@@ -146,14 +150,12 @@ std::string buildAvailabilityCopy(ihb::Refusal r, const ihb::PieceDef& def, cons
   switch (r) {
     case ihb::Refusal::Ok: return "";
     case ihb::Refusal::TeenInteriorOnly:
-      return "Grown-ups only. Teens can work on the inside of the house.";
+      return tr("ui.build.avail_teen");
     case ihb::Refusal::TenantOwnRoomOnly:
-      return "You rent here. Only things for your own room.";
-    case ihb::Refusal::NoSupport: return "Needs a house to go on.";
-    case ihb::Refusal::CantAfford: {
-      const std::string price = formatBuildMoney(double(def.cost));
-      return "You can't afford it (" + price + ").";
-    }
+      return tr("ui.build.avail_tenant");
+    case ihb::Refusal::NoSupport: return tr("ui.build.avail_no_support");
+    case ihb::Refusal::CantAfford:
+      return tr("ui.build.avail_cant_afford", {{"price", formatBuildMoney(double(def.cost))}});
     default: return buildRefusalCopy(r);
   }
 }
@@ -165,7 +167,7 @@ std::string formatBuildMoney(double amount) {
   if (!(a > 0)) a = 0;
   if (a > 1e15) a = 1e15;
   const long long cents = (long long)(a * 100.0 + 0.5);
-  if (cents == 0) return "Free";
+  if (cents == 0) return tr("ui.build.free");
   std::string out = refund ? "+$" : "$";
   out += std::to_string(cents / 100);
   const long long rest = cents % 100;
@@ -178,37 +180,36 @@ std::string formatBuildMoney(double amount) {
 }
 
 std::string formatBuildDays(int days) {
-  if (days <= 0) return "Instant";
-  if (days == 1) return "1 day";
-  return std::to_string(days) + " days";
+  if (days <= 0) return tr("ui.build.instant");
+  return tr("ui.build.days", {{"days", days}});
 }
 
 std::string pieceDisplayName(const ihb::PieceDef& def) {
   // Our names where the catalog's working label is a description.
   static const char* const kNames[][2] = {
-      {"treehouse", "Treehouse"},
-      {"initials_step", "Initials in the step"},
-      {"height_chart", "Height marks"},
-      {"pool_large", "Large pool"},
-      {"room_upper", "Upstairs room"},
-      {"tv_crt", "Television"},
+      {"treehouse", "ui.build.piece_treehouse"},
+      {"initials_step", "ui.build.piece_initials_step"},
+      {"height_chart", "ui.build.piece_height_chart"},
+      {"pool_large", "ui.build.piece_pool_large"},
+      {"room_upper", "ui.build.piece_room_upper"},
+      {"tv_crt", "ui.build.piece_tv_crt"},
   };
   for (const auto& n : kNames)
-    if (def.id == n[0]) return n[1];
+    if (def.id == n[0]) return tr(n[1]);
   if (!def.label.empty()) return safeText(def.label);
   return def.id;
 }
 
-const char* wearStageLabel(const char* stage) {
+std::string wearStageLabel(const char* stage) {
   const std::string s = stage ? stage : "";
-  if (s == "new") return "New";
-  if (s == "kept") return "Well kept";
-  if (s == "worn") return "Worn";
-  if (s == "shabby") return "Shabby";
-  if (s == "derelict") return "Falling apart";
-  if (s == "ruin") return "A ruin";
-  if (s == "empty_lot") return "Barely there";
-  return "Unknown";
+  if (s == "new") return tr("ui.build.wear_new");
+  if (s == "kept") return tr("ui.build.wear_kept");
+  if (s == "worn") return tr("ui.build.wear_worn");
+  if (s == "shabby") return tr("ui.build.wear_shabby");
+  if (s == "derelict") return tr("ui.build.wear_derelict");
+  if (s == "ruin") return tr("ui.build.wear_ruin");
+  if (s == "empty_lot") return tr("ui.build.wear_empty_lot");
+  return tr("ui.build.wear_unknown");
 }
 
 // --- tabs -----------------------------------------------------------------------
@@ -225,15 +226,15 @@ const char* buyTabId(BuyTab t) {
   }
 }
 
-const char* buyTabLabel(BuyTab t) {
+std::string buyTabLabel(BuyTab t) {
   switch (t) {
-    case BuyTab::Structure: return "Rooms & structure";
-    case BuyTab::Openings: return "Doors & windows";
-    case BuyTab::StairsRoofs: return "Stairs & roofs";
-    case BuyTab::Yard: return "Yard & garden";
-    case BuyTab::Furniture: return "Furniture";
-    case BuyTab::Surfaces: return "Paint & floors";
-    default: return "Other";
+    case BuyTab::Structure: return tr("ui.build.tab_structure");
+    case BuyTab::Openings: return tr("ui.build.tab_openings");
+    case BuyTab::StairsRoofs: return tr("ui.build.tab_stairs_roofs");
+    case BuyTab::Yard: return tr("ui.build.tab_yard");
+    case BuyTab::Furniture: return tr("ui.build.tab_furniture");
+    case BuyTab::Surfaces: return tr("ui.build.tab_surfaces");
+    default: return tr("ui.build.tab_other");
   }
 }
 
@@ -283,15 +284,15 @@ BuyCatalogVM buildBuyCatalog(const ihb::Catalog& cat, const ihb::Rules& rules, c
     e.outdoor = d.outdoor;
     e.teen = d.teen;
     e.artPending = d.kitModule.empty() || d.kitModule.compare(0, 4, "TBD:") == 0;
-    if (d.signature) e.hints.push_back("Leaves your mark. Free, once a life.");
-    if (d.survivor) e.hints.push_back("Can outlast the house.");
-    if (d.wearPct == 0) e.hints.push_back("Grows instead of wearing.");
-    else if (d.wearPct >= 140) e.hints.push_back("Wears quickly.");
-    else if (d.wearPct <= 60) e.hints.push_back("Wears slowly.");
-    if (d.keepPct >= 80) e.hints.push_back("Later owners tend to keep it.");
-    else if (d.keepPct <= 25) e.hints.push_back("Later owners often replace it.");
-    if (d.category == ihb::Category::Furniture && d.outdoor) e.hints.push_back("Goes in the yard.");
-    if (d.teen) e.hints.push_back("Teens can do this too.");
+    if (d.signature) e.hints.push_back(tr("ui.build.hint_signature"));
+    if (d.survivor) e.hints.push_back(tr("ui.build.hint_survivor"));
+    if (d.wearPct == 0) e.hints.push_back(tr("ui.build.hint_grows"));
+    else if (d.wearPct >= 140) e.hints.push_back(tr("ui.build.hint_wears_fast"));
+    else if (d.wearPct <= 60) e.hints.push_back(tr("ui.build.hint_wears_slow"));
+    if (d.keepPct >= 80) e.hints.push_back(tr("ui.build.hint_kept"));
+    else if (d.keepPct <= 25) e.hints.push_back(tr("ui.build.hint_replaced"));
+    if (d.category == ihb::Category::Furniture && d.outdoor) e.hints.push_back(tr("ui.build.hint_yard"));
+    if (d.teen) e.hints.push_back(tr("ui.build.hint_teen"));
     e.hintLine = buildJoin(e.hints, " ");
     e.refusal = i < avail.size() ? avail[i] : ihb::Refusal::UnknownPiece;
     e.available = e.refusal == ihb::Refusal::Ok;
@@ -319,21 +320,22 @@ BuyCatalogVM buildBuyCatalog(const ihb::Catalog& cat, const ihb::Rules& rules, c
   }
   vm.anyAvailable = vm.available > 0;
   vm.wealthTag = buildWealthMoney(who.wealth);
+  const std::vector<TextArg> money = {{"money", vm.wealthTag}};
   if (who.ageYears < rules.teenAge) {
-    vm.heading = "Build";
+    vm.heading = tr("ui.build.heading");
     vm.subheading = buildRefusalCopy(ihb::Refusal::TooYoung);
   } else if (who.ageYears < rules.adultAge) {
-    vm.heading = "Fix up the house";
-    vm.subheading = "Teens can change anything inside, but can't build on. You have " + vm.wealthTag + ".";
+    vm.heading = tr("ui.build.heading_teen");
+    vm.subheading = tr("ui.build.sub_teen", money);
   } else if (!who.owns && who.tenant) {
-    vm.heading = "Decorate your room";
-    vm.subheading = "You rent here. You have " + vm.wealthTag + ".";
+    vm.heading = tr("ui.build.heading_tenant");
+    vm.subheading = tr("ui.build.sub_tenant", money);
   } else if (!who.owns) {
-    vm.heading = "Build";
+    vm.heading = tr("ui.build.heading");
     vm.subheading = buildRefusalCopy(ihb::Refusal::NotOwner);
   } else {
-    vm.heading = "Build";
-    vm.subheading = "You have " + vm.wealthTag + ".";
+    vm.heading = tr("ui.build.heading");
+    vm.subheading = tr("ui.build.sub_owner", money);
   }
   return vm;
 }
@@ -354,8 +356,8 @@ PlacementTagVM buildPlacementTag(const ihb::Catalog& cat, const ihb::Rules& rule
   if (vm.demolish) {
     const int pi = plan.indexOf(act.uid);
     const ihb::PieceDef* d = pi >= 0 ? buildDefOf(cat, plan.pieces[size_t(pi)].def) : nullptr;
-    const std::string name = pi >= 0 ? buildNameOfId(cat, plan.pieces[size_t(pi)].def) : std::string("it");
-    vm.title = (d && d->category == ihb::Category::Furniture ? "Sell " : "Remove ") + name;
+    const std::string name = pi >= 0 ? buildNameOfId(cat, plan.pieces[size_t(pi)].def) : tr("ui.build.it");
+    vm.title = tr(d && d->category == ihb::Category::Furniture ? "ui.build.sell" : "ui.build.remove", {{"name", name}});
   } else {
     const ihb::PieceDef* d = buildDefOf(cat, act.def);
     vm.title = d ? pieceDisplayName(*d) : act.def;
@@ -367,7 +369,7 @@ PlacementTagVM buildPlacementTag(const ihb::Catalog& cat, const ihb::Rules& rule
   vm.buildDays = v.buildDays;
   if (vm.priced) {
     vm.costTag = formatBuildMoney(v.cost);
-    vm.daysTag = vm.demolish ? std::string("Instant") : formatBuildDays(v.buildDays);
+    vm.daysTag = vm.demolish ? tr("ui.build.instant") : formatBuildDays(v.buildDays);
   } else {
     // Nothing there, or not in the catalog: no price to show (never "Free").
     vm.costTag.clear();
@@ -377,9 +379,9 @@ PlacementTagVM buildPlacementTag(const ihb::Catalog& cat, const ihb::Rules& rule
   vm.permitFee = v.permitFee;
   vm.permitDays = v.permitDays;
   vm.permitGranted = who.permitGranted;
-  if (v.permit) vm.permitTag = who.permitGranted ? std::string("Permit granted") : buildPermitTag(v.permitFee, v.permitDays);
+  if (v.permit) vm.permitTag = who.permitGranted ? tr("ui.build.permit_granted") : buildPermitTag(v.permitFee, v.permitDays);
   vm.totalDue = v.cost + ((v.permit && !who.permitGranted) ? double(v.permitFee) : 0.0);
-  if (v.permit && !who.permitGranted && v.permitFee > 0) vm.totalTag = formatBuildMoney(vm.totalDue) + " with the permit";
+  if (v.permit && !who.permitGranted && v.permitFee > 0) vm.totalTag = tr("ui.build.total_with_permit", {{"total", formatBuildMoney(vm.totalDue)}});
   vm.blocker = v.blocker;
   if (v.blocker) {
     const int bi = plan.indexOf(v.blocker);
@@ -388,21 +390,21 @@ PlacementTagVM buildPlacementTag(const ihb::Catalog& cat, const ihb::Rules& rule
   if (!vm.ok) {
     vm.reason = buildRefusalCopy(v.refusal);
     if (v.refusal == ihb::Refusal::NeedsPermit)
-      vm.reason = "File a permit at the town hall first: " + formatBuildMoney(double(v.permitFee)) + ", then " +
-                  formatBuildDays(v.permitDays) + " to wait.";
+      vm.reason = tr("ui.build.reason_permit",
+                     {{"fee", formatBuildMoney(double(v.permitFee))}, {"days", formatBuildDays(v.permitDays)}});
     else if (v.refusal == ihb::Refusal::CantAfford) {
       if (who.wealth < 0)
-        vm.reason = "You're " + formatBuildMoney(-who.wealth) + " in debt. Pay that off first.";
+        vm.reason = tr("ui.build.reason_debt", {{"debt", formatBuildMoney(-who.wealth)}});
       else if (vm.totalDue <= 0)
         vm.reason = buildRefusalCopy(v.refusal);
       else
-        vm.reason = "You can't afford it: " + formatBuildMoney(vm.totalDue) + ", and you have " +
-                    buildWealthMoney(who.wealth) + ".";
+        vm.reason = tr("ui.build.reason_cant_afford",
+                       {{"total", formatBuildMoney(vm.totalDue)}, {"money", buildWealthMoney(who.wealth)}});
     }
     else if (!vm.blockerName.empty() &&
              (v.refusal == ihb::Refusal::Occupied || v.refusal == ihb::Refusal::HoldsUp ||
               v.refusal == ihb::Refusal::NotInYard))
-      vm.reason += " (" + vm.blockerName + ")";
+      vm.reason = tr("ui.build.reason_with_blocker", {{"reason", vm.reason}, {"blocker", vm.blockerName}});
   }
   // What goes with a demolished piece: names in plan order, then a counted line.
   std::vector<std::string> order;
@@ -417,8 +419,9 @@ PlacementTagVM buildPlacementTag(const ihb::Catalog& cat, const ihb::Rules& rule
   }
   if (!order.empty()) {
     std::vector<std::string> parts;
-    for (const std::string& n : order) parts.push_back(counts[n] > 1 ? n + " (" + std::to_string(counts[n]) + ")" : n);
-    vm.alsoRemovedLine = "Also removes: " + buildJoin(parts, ", ");
+    for (const std::string& n : order)
+      parts.push_back(counts[n] > 1 ? tr("ui.build.name_count", {{"name", n}, {"count", counts[n]}}) : n);
+    vm.alsoRemovedLine = tr("ui.build.also_removes", {{"list", buildJoin(parts, ", ")}});
   }
   return vm;
 }
@@ -429,7 +432,7 @@ PlanInspectVM buildPlanInspect(const ihb::Catalog& cat, const ihb::Plan& plan, c
                                const BuildKnowledge& know, uint32_t selectedUid) {
   PlanInspectVM vm;
   vm.listed = know.listed;
-  if (know.listed) vm.listedLine = "Heritage listed. Later owners will mostly keep what's here.";
+  if (know.listed) vm.listedLine = tr("ui.build.heritage_listed");
   vm.lotWidth = plan.lot.width;
   vm.lotDepth = plan.lot.depth;
   // recognise() only ever looks at the player's own soul.
@@ -455,18 +458,19 @@ PlanInspectVM buildPlanInspect(const ihb::Catalog& cat, const ihb::Plan& plan, c
     row.y = p.y;
     row.floor = p.floor;
     row.floorLabel = buildFloorLabel(d, p.floor);
-    row.builtBy = buildPersonLine("Built by", p.builder, who, know, &row.builderKnown);
+    row.builtBy = buildPersonLine(false, p.builder, who, know, &row.builderKnown);
     row.builtYear = know.startYear + buildFloorDiv(p.builtOn, daysPerYear);
-    row.builtYearLabel = know.yearPrefix + std::to_string(row.builtYear);
+    row.builtYearLabel = know.yearPrefix.empty() ? tr("ui.skip.year", {{"year", row.builtYear}})
+                                                 : know.yearPrefix + std::to_string(row.builtYear);
     row.conditionPct = p.condition10 / 10;
     row.conditionLabel = wearStageLabel(ihb::wearStage(p.condition10));
     row.underConstruction = p.readyOn > who.today;
-    if (row.underConstruction) row.readyLine = "Ready in " + formatBuildDays(int(p.readyOn - who.today));
+    if (row.underConstruction) row.readyLine = tr("ui.build.ready_in", {{"days", formatBuildDays(int(p.readyOn - who.today))}});
     row.remnant = p.remnant;
-    if (p.remnant) row.conditionLabel = "What's left of it";
+    if (p.remnant) row.conditionLabel = tr("ui.build.remnant");
     row.mark = safeText(p.mark);
     if (p.renovator != ihb::kNobody && p.renovator != p.builder)
-      row.restoredBy = buildPersonLine("Restored by", p.renovator, who, know, nullptr);
+      row.restoredBy = buildPersonLine(true, p.renovator, who, know, nullptr);
     for (const ihb::Echo& e : echoes)
       if (!e.missing && e.uid == p.uid) {
         row.echo = buildEchoFor(e, cat);

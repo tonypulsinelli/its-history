@@ -26,6 +26,13 @@ namespace ui {
 // Every UI table stem, e.g. "UI_DayPlan" (file Libs/UI/Strings/UI_DayPlan.csv).
 const std::vector<std::string>& uiTextTables();
 
+// Other studios' generated tables the UI shows text from (in
+// Data/Localization/StringTables/): "Narrative_Achievements", "Narrative_UiStrings".
+// Their keys are Narrative's (achievements.<id>.name, strings.<id>.text ...), never ui.*.
+const std::vector<std::string>& uiSharedTextTables();
+// Reads <dir>/<stem>.csv for every stem of uiSharedTextTables() (overlay as below).
+int loadSharedTextDir(const std::string& dir, bool overlay, std::vector<std::string>& errors);
+
 // Adds the rows of one CSV. overlay = a translation: its rows replace English
 // rows with the same key (rows whose key English lacks are ignored). Returns
 // false and sets error on a malformed CSV (valid rows are still added).
