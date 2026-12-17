@@ -1,0 +1,301 @@
+{
+  "schema": "its-history/localization/extract_rules@1",
+  "credit": "Apoth/TP",
+  "notes": "Which strings in Data/Narrative/*.json are player-facing (text) and which are internal, per file. Read by Tools/Localization/loc.py extract. Every string in a listed file must match a 'text' or an 'internal' pattern, so a new Narrative field fails 'loc.py check' until Localization classifies it here. Owner: Localization (LOC). It's History, a game by Apoth/TP.",
+  "pathSyntax": [
+    "Paths are '.'-separated segments from the file's top-level object.",
+    "A segment is a dict key, or '*' (any key except those matching wildcardSkipKeys).",
+    "In 'text' rules a segment naming an array of objects carries the field that names each element: 'achievements[id]' (or 'hints[kind]', or 'x[id|kind]' to try in order). '[~]' iterates without adding to the key. '[#]' uses the element's position and is only for arrays with no id (each use is flagged as an ask to Narrative).",
+    "The last segment may hold a string (one row) or an array of strings (variants: '.v0', '.v1' ... by position; variant order is Narrative's).",
+    "The row key is the path's dict keys and element ids joined with '.', e.g. achievements.your_own_father.name.",
+    "In 'internal' patterns, arrays are written '[]', '*' matches one key and '**' any number of segments (also zero)."
+  ],
+  "wildcardSkipKeys": "^(notes?|.*Notes?|tokens|status|simStatus|simNeeds|id|schema|credit)$",
+  "internalEverywhere": [ "schema", "credit", "status", "**.notes", "**.note", "**.*Note", "**.*Notes", "**.designNotes[]", "**.id", "**.status", "**.simStatus", "**.simNeeds", "**.simNeeds[]" ],
+  "args": {
+    "name": "full name of the subject",
+    "first": "first name of the subject",
+    "surname": "family name of the subject (and the household)",
+    "other": "full name of the second person in the event (partner, target, victim)",
+    "other_first": "first name of the second person",
+    "teller": "name of whoever is telling the story",
+    "author": "name of whoever wrote the record",
+    "player": "first name of the player's current character",
+    "age": "the subject's age in whole years (a number)",
+    "year": "the in-game year, printed like 'Year 34'",
+    "born": "year of birth, printed like 'Year 34'",
+    "died": "year of death, printed like 'Year 34'",
+    "cause": "a cause-of-death phrase from the causeKeys rows of Narrative_LegacyTemplates (e.g. 'a fall')",
+    "house": "a building's name, usually an address like '14 Wren Street'",
+    "place": "a landmark's display name from Narrative_Town",
+    "job": "the name of a workplace (e.g. 'the Lumber Mill')",
+    "father": "the father's full name in a birth record",
+    "child": "a child's first name",
+    "children_count": "number of children (a number)",
+    "gap": "years since the soul's last death (a number)",
+    "relation": "how the teller is related to the subject, e.g. 'granddad' (an English phrase)",
+    "deed": "a subject-less past-tense phrase from the deedPhrases rows of Narrative_Gossip, e.g. 'married Ann Bell'",
+    "subject_g": "the subject's grammatical gender: masculine, feminine or neuter (neuter = they/them, also used when unknown)",
+    "credit": "the studio credit, inserted by code exactly as written; never translate it",
+    "slot_*": "a composition slot the game fills with another row's text before the args are filled"
+  },
+  "pronounTokens": {
+    "he_she": "{subject_g}|gender(he,she,they)",
+    "He_She": "{subject_g}|gender(He,She,They)",
+    "him_her": "{subject_g}|gender(him,her,them)",
+    "his_her": "{subject_g}|gender(his,her,their)",
+    "His_Her": "{subject_g}|gender(His,Her,Their)"
+  },
+  "skippedFiles": {
+    "sim/marrow-falls.config.json": "Sim config override (// comments, not read by Unreal). Its omen texts are copies; the source of truth is rare_events.json (rules.simAlignment), so they are not extracted twice.",
+    "tools/validate.py": "Narrative's validator, not data."
+  },
+  "files": [
+    {
+      "file": "achievements.json",
+      "table": "Narrative_Achievements",
+      "text": [
+        { "path": "achievements[id].name", "context": "Achievement name: achievements list, unlock toast, platform achievement. The sim grants by the English name; code must look the row up by key." },
+        { "path": "achievements[id].description", "context": "Public achievement description (store page and achievements list). Must stay under 110 characters." },
+        { "path": "achievements[id].hiddenDescription", "context": "Teaser shown instead of the description while a hidden achievement is unearned." },
+        { "path": "achievements[id].unlockText", "context": "Line shown when the achievement unlocks." }
+      ],
+      "internal": [ "designNotes[]", "achievements[].type", "achievements[].condition", "achievements[].causalLoop", "achievements[].grant[].**", "achievements[].note", "achievements[].simNeeds", "achievements[].status", "achievements[].simStatus" ]
+    },
+    {
+      "file": "beats.json",
+      "table": "Narrative_Beats",
+      "text": [
+        { "path": "decks[~].cards[id].text", "context": "Beat card text on a played day at school or work (second person)." },
+        { "path": "decks[~].cards[id].choices[#].label", "context": "A choice button on a beat card. Keep it short." },
+        { "path": "decks[~].cards[id].choices[#].result", "context": "Result shown after the player picks this choice." },
+        { "path": "milestones[id].text", "context": "Milestone scene text (second person)." },
+        { "path": "chapters[stage].title", "context": "Chapter card title for a life stage." },
+        { "path": "chapters[stage].subtitle", "context": "Chapter card subtitle under the title." },
+        { "path": "darePlaces[place].name", "context": "Display name of a place a dare happens at." },
+        { "path": "darePlaces[place].labelOverride", "context": "Label of the dare action at this place (replaces the Gameplay dare label)." }
+      ],
+      "internal": [ "designNotes[]", "decks[].deck", "decks[].cards[].stage", "decks[].cards[].choices[].moodlet", "darePlaces[].place", "darePlaces[].landmark", "chapters[].stage" ]
+    },
+    {
+      "file": "causal_loops.json",
+      "table": "Narrative_CausalLoops",
+      "text": [
+        { "path": "loops[id].hints[kind].text", "context": "An in-world hint for a causal loop: a legend, a line an elder says, a library book passage, graffiti or a diary." },
+        { "path": "loops[id].hints[kind].title", "context": "Title of the library book that holds this hint." },
+        { "path": "loops[id].reveal.titleCard", "context": "Title card shown when the causal loop closes (replaces the time-skip card)." },
+        { "path": "loops[id].reveal.firstMoments", "context": "First-moment narration after the loop's rebirth (second person)." },
+        { "path": "loops[id].reveal.nameCard", "context": "Card naming the new character after the loop's rebirth." },
+        { "path": "loops[id].notebook.notebookPencil", "context": "Notebook entry in pencil (half-remembered, from a past life)." },
+        { "path": "loops[id].notebook.notebookInk", "context": "Notebook entry in ink (known this life)." },
+        { "path": "loops[id].notebook.clear", "context": "Notebook: the plain instruction once the loop is set up." },
+        { "path": "loops[id].notebook.faded", "context": "Notebook: shown when the loop can no longer happen." }
+      ],
+      "internal": [ "designNotes[]", "simConfigPatch.**", "loops[].name", "loops[].achievement", "loops[].status", "loops[].conditions[]", "loops[].breaksIf[]", "loops[].simRule.**", "loops[].simStatus", "loops[].simNeeds", "loops[].simAlignmentNote", "loops[].simMismatch", "loops[].simMismatch[]", "loops[].hints[].kind", "loops[].hints[].legendId", "loops[].hints[].where", "loops[].hints[].family", "loops[].hints[].speaker", "loops[].hints[].variantNote", "loops[].hints[].townJsonNote", "loops[].reveal.knowledgeGating.**", "loops[].notebook.clearWhen" ]
+    },
+    {
+      "file": "gossip.json",
+      "table": "Narrative_Gossip",
+      "text": [
+        { "path": "gossip.*[id].text", "context": "Gossip an NPC says about a living event of this kind." },
+        { "path": "fadingLadder.rungs[id].byBand.*", "context": "A story retold at this rung of fading memory, by how the teller felt about the subject." },
+        { "path": "strongEvents.events[id].byHops.*.lines", "context": "A strong event (murder, fire...) as retold near, middle or as legend." },
+        { "path": "wrongAboutMe.kinds[id].overheard", "context": "The player overhears a story about their past self that gets them wrong." },
+        { "path": "wrongAboutMe.playerReactions", "context": "Narration of the player's reaction to hearing themself misremembered." },
+        { "path": "storyOpeners.byBand.*[id].text", "context": "How an NPC opens a story, by how they felt about its subject." },
+        { "path": "storyOpeners.byContext[id].text", "context": "How an NPC opens a story in a given place or situation." },
+        { "path": "deedPhrases.*", "context": "A {deed} phrase: past tense, with no subject. It is inserted after a name ('{name} {deed}.')." },
+        { "path": "bySuicide.gossip", "context": "Gossip about a death by suicide. Never name or hint at a method." },
+        { "path": "bySuicide.story", "context": "A retold story about a death by suicide. Never name or hint at a method." }
+      ],
+      "internal": [ "impressionBands.**", "gossip.*[].causeForm", "fadingLadder.rungs[].keeps[]", "strongEvents.events[].label", "strongEvents.events[].factKind", "strongEvents.events[].match", "strongEvents.events[].simNote", "wrongAboutMe.kinds[].when", "storyOpeners.byContext[].context" ]
+    },
+    {
+      "file": "interactions.json",
+      "table": "Narrative_Interactions",
+      "tokenRolesField": "tokenRoles",
+      "text": [
+        { "path": "interactions[id].label", "context": "Social verb in the interaction menu. Keep it short." },
+        { "path": "interactions[id].lines.*.actor", "context": "Line the actor says, by the actor's relationship band with the target." },
+        { "path": "interactions[id].lines.*.reply", "context": "Line the target replies, by relationship band." },
+        { "path": "interactions[id].failReply", "context": "Target's reply when the interaction fails." },
+        { "path": "interactions[id].memoryWritten.text", "context": "Fact text the interaction writes to memory; shown in the notebook and retold." },
+        { "path": "interactions[id].memoryWritten.escalate.text", "context": "Fact text when the interaction escalates." },
+        { "path": "interactions[id].memoryWritten.escalate.*.text", "context": "Fact text when the interaction escalates into a scandal." },
+        { "path": "interactions[id].success.fact.text", "context": "Fact text written on success; shown in the notebook and retold." },
+        { "path": "interactions[id].fail.fact.text", "context": "Fact text written on failure; shown in the notebook and retold." },
+        { "path": "interactions[id].sourceLinePrefix.*", "context": "Prefix put in front of a passed-on fact, by how the speaker knows it (CONCATENATED with the fact; see the report)." }
+      ],
+      "internal": [ "bands.**", "freeWill.**", "interactions[].simVerb", "interactions[].tokenRoles.*", "interactions[].requirements.**", "interactions[].successChance.**", "interactions[].success.**", "interactions[].fail.**", "interactions[].memoryWritten.**", "interactions[].witnessRule.**", "interactions[].simFallback", "interactions[].effectNote", "interactions[].simNote", "interactions[].note", "interactions[].bandsNote", "interactions[].presentation[]", "interactions[].subjectEffect.**" ]
+    },
+    {
+      "file": "knowledge_gating.json",
+      "table": "Narrative_KnowledgeGating",
+      "text": [
+        { "path": "topicCategories[id].label", "context": "Topic category name on the conversation wheel." },
+        { "path": "topicCategories[id].notebookPencil", "context": "Notebook entry in pencil for a topic of this kind (half-remembered)." },
+        { "path": "topicCategories[id].notebookInk", "context": "Notebook entry in ink for a topic of this kind (known this life)." },
+        { "path": "sourcePhrasing.*[id].text", "context": "How the character says a fact, by how they know it." },
+        { "path": "sourcePhrasing.citeByRecordKind.*", "context": "Phrase naming a record as a source; inserted into a sentence." },
+        { "path": "deflections.generic[id].text", "context": "The character trails off instead of saying a past-life memory." },
+        { "path": "deflections.byCategory.*[id].text", "context": "The character trails off instead of saying a past-life memory of this kind." },
+        { "path": "instinctActions.items[id].action", "context": "Action label for something done on instinct. Keep it short." },
+        { "path": "instinctActions.items[id].flavor", "context": "Narration of the instinct action." },
+        { "path": "instinctActions.items[id].witnessLines", "context": "What a witness says on seeing the instinct action." },
+        { "path": "inkActions.items[id].action", "context": "Action label for something that needs known facts. Keep it short." },
+        { "path": "inkActions.items[id].forcedSlip", "context": "What someone says when the player acts on a fact they could not know." },
+        { "path": "slips.witnessReactions.*[id].text", "context": "A witness reacts to the player knowing something they should not." },
+        { "path": "slips.uncannyTiers.tiers[id].title", "context": "Name of a tier of how uncanny the town finds the character." },
+        { "path": "slips.uncannyTiers.tiers[id].reactions.*", "context": "How an NPC greets the character at this uncanny tier, by the NPC's style." },
+        { "path": "archivist.greetings.*", "context": "The Town Hall archivist greets the player." },
+        { "path": "archivist.byArchiveStage.*", "context": "The archivist on the state of the archive building." },
+        { "path": "archivist.requests.*", "context": "The archivist answers a records request." },
+        { "path": "archivist.commentary", "context": "The archivist's idle remark." },
+        { "path": "archivist.deadLetterLegend", "context": "The archivist about the drawer of dead letters." },
+        { "path": "dejaVu.oldHome.*[id].text", "context": "Ambient narration (not dialogue) at a past life's home, by the building's state." },
+        { "path": "dejaVu.*[id].text", "context": "Ambient narration (not dialogue) at a place tied to a past life." }
+      ],
+      "internal": [ "topicCategories[].simMapping", "topicCategories[].examples[]", "inkPencilRules[].**", "instinctActions.items[].simStatus", "inkActions.items[].needs", "relearningRoutes.**", "slips.whatCounts[]", "slips.notSlips[]", "slips.uncannyTiers.tiers[].achievement", "archivist.id", "archivist.status", "archivist.simStatus" ]
+    },
+    {
+      "file": "legacy_templates.json",
+      "table": "Narrative_LegacyTemplates",
+      "skipValues": [ "^NOTE:" ],
+      "text": [
+        { "path": "causeKeys.items[id].phrase", "context": "A {cause} phrase (cause of death) inserted into sentences like 'Died of {cause}.'" },
+        { "path": "causeKeys.items[id].short", "context": "Short {cause} phrase for gossip ('It was {cause}, they're saying')." },
+        { "path": "causeKeys.items[id].killerPhrase", "context": "Phrase appended for a killing ('at the hands of {other}')." },
+        { "path": "causeKeys.items[id].diedLine", "context": "The only allowed wording for a death by suicide; never a method." },
+        { "path": "templates.*.format", "context": "Layout of a record: fixed header text plus {slot_*} lines the game fills." },
+        { "path": "templates.*.body", "context": "Main line of a public record, in the voice of the Town Hall clerk." },
+        { "path": "templates.*.clerkNote", "context": "Clerk's note at the end of a public record." },
+        { "path": "templates.*.formatNoEpitaph", "context": "Headstone layout with no epitaph." },
+        { "path": "templates.DeathRecord.byCause.*", "context": "Death register line for this cause." },
+        { "path": "templates.Deed.byOrigin.*", "context": "Deed line saying how the property changed hands." },
+        { "path": "templates.Newspaper.masthead", "context": "Courier newspaper masthead." },
+        { "path": "templates.Newspaper.yearInReviewHeader", "context": "Header of the Courier's year in review." },
+        { "path": "templates.Newspaper.yearInReviewIntro", "context": "Intro paragraph of the year in review." },
+        { "path": "templates.Newspaper.quietYearIntro", "context": "Intro when nothing happened this year." },
+        { "path": "templates.Newspaper.noPaperLine", "context": "Shown where a year has no Courier." },
+        { "path": "templates.Newspaper.itemFormat", "context": "Layout of one news item (a headline in a list)." },
+        { "path": "templates.Newspaper.headlines.*", "context": "Courier headline for a fact of this kind. ALL CAPS in English; names are inserted as written." },
+        { "path": "templates.Newspaper.obituary.format", "context": "Obituary layout: sentences from the slots, in this order." },
+        { "path": "templates.Newspaper.obituary.openingByBand.*", "context": "Obituary opening sentence, by the deceased's reputation." },
+        { "path": "templates.Newspaper.obituary.childrenClause.*", "context": "Obituary sentence about the deceased's children." },
+        { "path": "templates.Newspaper.obituary.jobClause.*", "context": "Obituary sentence about the deceased's work." },
+        { "path": "templates.Newspaper.obituary.causeClause.*", "context": "Obituary sentence about the cause of death." },
+        { "path": "templates.Newspaper.obituary.closingByMourners.*.lines", "context": "Obituary closing sentence, by how many mourners are expected." },
+        { "path": "templates.Diary.headerFormat", "context": "Header of a diary page." },
+        { "path": "templates.Diary.playerDrafts[id].text", "context": "Diary entry the player's character drafts (first person)." },
+        { "path": "templates.Diary.npcDiaries[id].text", "context": "Diary entry written by a townsperson (first person)." },
+        { "path": "templates.Letter.kinds.*.salutation", "context": "Letter salutation." },
+        { "path": "templates.Letter.kinds.*.body", "context": "Letter body." },
+        { "path": "templates.Letter.kinds.*.signoff", "context": "Letter sign-off." },
+        { "path": "templates.DeadLetter.envelope", "context": "Text on the envelope of a letter to a future self." },
+        { "path": "templates.DeadLetter.archivistHandover", "context": "The archivist hands over a dead letter." },
+        { "path": "templates.DeadLetter.onRead", "context": "Narration when the player reads a dead letter." },
+        { "path": "templates.DeadLetter.openingLines", "context": "Suggested opening line for a letter to a future self." },
+        { "path": "templates.Headstone.epitaphsByBand.*.*", "context": "Epitaph on a headstone, by reputation, with or without children. Short: it is carved in stone." },
+        { "path": "templates.Headstone.epitaphsByCause.*", "context": "Epitaph on a headstone, by cause of death. Short: it is carved in stone." },
+        { "path": "templates.Headstone.epitaphsByLegacy[id].lines", "context": "Epitaph on a headstone, by what the person left behind." },
+        { "path": "templates.Headstone.selfChosen.options", "context": "Epitaph an Elder can choose for their own stone (pick list)." },
+        { "path": "templates.Headstone.defacement.scratchings", "context": "A word scratched into a headstone. Short, ALL CAPS in English." },
+        { "path": "templates.Headstone.defacement.description", "context": "Description of a defaced headstone." },
+        { "path": "templates.Headstone.defacement.afterYears", "context": "Description of a defaced headstone years later." },
+        { "path": "templates.Headstone.unmarked.description", "context": "Description of an unmarked grave." },
+        { "path": "templates.Headstone.decay.*", "context": "Description of a headstone at this state of decay." },
+        { "path": "templates.Will.opening", "context": "Opening of a will (first person, the testator)." },
+        { "path": "templates.Will.clauses[id].text", "context": "A clause in a will." },
+        { "path": "templates.Will.clauses[id].readingReaction", "context": "Narration of the family's reaction when this clause is read aloud." },
+        { "path": "templates.Will.closing", "context": "Closing line of a will." },
+        { "path": "templates.Will.reading.opening", "context": "Narration as the will reading starts." },
+        { "path": "templates.Will.reading.noWill", "context": "Narration when there is no will." },
+        { "path": "templates.Will.clerkFiling", "context": "Clerk's filing note on a will." },
+        { "path": "houseTraces.byStage.*[id].text", "context": "A trace of a past resident found in a house, by the building's state." },
+        { "path": "houseTraces.byDeed[id].text", "context": "A trace of a past resident found in a house, left by something they did." }
+      ],
+      "internal": [ "reputationBands.**", "causeKeys.items[].key", "causeKeys.items[].simCause", "causeKeys.items[].match", "causeKeys.items[].deathKind", "causeKeys.items[].renderRule", "causeKeys.items[].simStatus", "templates.*.recordKind", "templates.*.voice", "templates.*.location", "templates.*.fatherLineNote", "templates.*.headlineNotes", "templates.*.descriptionNote", "templates.Newspaper.obituary.id", "templates.Newspaper.obituary.status", "templates.Newspaper.obituary.simStatus", "templates.Diary.playerDrafts[].stage[]", "templates.Diary.playerDrafts[].mood", "templates.Diary.npcDiaries[].stage[]", "templates.Diary.npcDiaries[].simStatus", "templates.*.kinds.*.id", "templates.Headstone.epitaphsByLegacy[].condition", "templates.Headstone.epitaphsByLegacy[].simStatus", "templates.Headstone.*.id", "templates.Headstone.*.status", "templates.Headstone.*.simStatus", "templates.Will.clauses[].loop", "templates.Will.reading.voice", "templates.Newspaper.headlines.*[]", "houseTraces.id", "houseTraces.status", "houseTraces.simStatus", "houseTraces.byDeed[].trigger", "houseTraces.byDeed[].stages[]", "houseTraces.byDeed[].effects.**", "houseTraces.byDeed[].simStatus" ]
+    },
+    {
+      "file": "life_events.json",
+      "table": "Narrative_LifeEvents",
+      "text": [
+        { "path": "events[id].text", "context": "Life event narration (second person, or about {first})." },
+        { "path": "events[id].textByBuildingStage.*", "context": "Life event narration used instead of the text when the building is in this state." },
+        { "path": "events[id].textVariants.*", "context": "Life event narration used instead of the text in this situation." },
+        { "path": "events[id].choices[id].label", "context": "A choice button in a life event. Keep it short." },
+        { "path": "events[id].choices[id].resultText", "context": "Result shown after the player picks this choice." },
+        { "path": "events[id].fact.text", "context": "Fact text the event writes to memory; shown in the notebook and retold." },
+        { "path": "events[id].choices[id].effects.fact.text", "context": "Fact text this choice writes to memory; shown in the notebook and retold." },
+        { "path": "events[id].choices[id].effects.record.template", "context": "Text of a record (diary page, letter) this choice writes." }
+      ],
+      "internal": [ "stages[]", "events[].stage", "events[].alsoStages[]", "events[].trigger.**", "events[].location", "events[].note", "events[].simNeeds", "events[].fact.factKind", "events[].fact.note", "events[].choices[].effects.**", "events[].choices[].risk.**", "events[].choices[].simVerb", "events[].choices[].requires[]", "events[].choices[].setsFlag", "events[].choices[].simStatus" ]
+    },
+    {
+      "file": "npc_lines.json",
+      "table": "Narrative_NpcLines",
+      "text": [
+        { "path": "banks.*.byBand.*", "context": "Spoken line (speech bubble) by the speaker's feeling toward the listener." },
+        { "path": "banks.*.byBandChild.*", "context": "Spoken line (speech bubble) when the person concerned was a child, by the speaker's feeling." },
+        { "path": "banks.*.byTimeOfDay.*", "context": "Spoken greeting (speech bubble) by time of day." },
+        { "path": "banks.*.bySeason.*", "context": "Spoken greeting (speech bubble) by season." }
+      ],
+      "internal": [ "banks.*.tokens[]" ]
+    },
+    {
+      "file": "rare_events.json",
+      "table": "Narrative_RareEvents",
+      "text": [
+        { "path": "events[id].name", "context": "Name of a rare event (a Sign) on the character's Almanac page." },
+        { "path": "events[id].sign.dream", "context": "The Sign's cryptic first line, in faded ink in the Almanac." },
+        { "path": "events[id].sign.echoes[channel].text", "context": "An in-world echo of the Sign, heard on the channel named in the key (radio, graffiti, child_rhyme, headline...)." },
+        { "path": "events[id].sign.clear", "context": "The Sign's plain instruction, in dark ink once it is close." },
+        { "path": "events[id].onEarned", "context": "Narration when the rare event happens (second person)." },
+        { "path": "events[id].fact.text", "context": "Fact text the event writes to memory; shown in the notebook and retold." },
+        { "path": "rules.signs.seventhBirthdayDream", "context": "The dream on the night of the seventh birthday that points at the Almanac." },
+        { "path": "almanacOmens.omens[id].almanac", "context": "An omen as written in the Almanac at Town Hall: cryptic but fair, under 90 characters. Never names reincarnation." },
+        { "path": "almanacOmens.omens[id].dream", "context": "Faded-ink Notebook line under the omen once its Almanac page has been read. Never reveals the omen on its own." },
+        { "path": "almanacOmens.omens[id].echoes[channel].text", "context": "An in-world repeat of the omen on the channel named in the key (fortune_cookie, stranger, tv...). Never names reincarnation." },
+        { "path": "almanacOmens.omens[id].clear", "context": "The omen's plain instruction, shown in the Notebook when it is close." },
+        { "path": "almanacOmens.omens[id].met", "context": "Shown on the Almanac page beside the omen once it has come to pass." }
+      ],
+      "internal": [ "rules.**", "events[].slot", "events[].kind", "events[].requires.**", "events[].trigger[]", "events[].sign.echoes[].channel", "events[].sign.clearWhen", "events[].choiceShape", "events[].fact.factKind", "events[].simNeeds[]", "events[].bindings.*", "events[].effects.*", "events[].simOmen.*", "almanacOmens.source", "almanacOmens.simFacts.*", "almanacOmens.omens[].kind", "almanacOmens.omens[].simTest", "almanacOmens.omens[].clearWhen", "almanacOmens.omens[].dealtOnlyIf", "almanacOmens.omens[].echoes[].channel" ]
+    },
+    {
+      "file": "town.json",
+      "table": "Narrative_Town",
+      "text": [
+        { "path": "town.name", "context": "The town's name (a proper name; usually kept as is)." },
+        { "path": "town.tagline", "context": "Town tagline." },
+        { "path": "town.welcomeSign", "context": "A line on the welcome sign at the town limits (ALL CAPS first line in English)." },
+        { "path": "town.founding.summary", "context": "The town's founding, as the town tells it." },
+        { "path": "town.founding.officialVersion", "context": "The official founding story (charter)." },
+        { "path": "town.founding.folkVersion", "context": "The folk version of the founding story." },
+        { "path": "town.founding.foundingFact.text", "context": "Fact text of the founding, shown in the notebook and retold." },
+        { "path": "streets[id].name", "context": "Street name (shown on signs and addresses)." },
+        { "path": "streets[id].description", "context": "Street description." },
+        { "path": "parks[id].name", "context": "Park name." },
+        { "path": "parks[id].description", "context": "Park description." },
+        { "path": "districts[id].name", "context": "District name." },
+        { "path": "districts[id].description", "context": "District description." },
+        { "path": "landmarks[id].name", "context": "Landmark's full name (the {place} arg)." },
+        { "path": "landmarks[id].short", "context": "Landmark's short name." },
+        { "path": "landmarks[id].description", "context": "Landmark description." },
+        { "path": "landmarks[id].decayLines.*", "context": "Landmark description at this state of decay." },
+        { "path": "foundingFamilies.families[id].story", "context": "A founding family's story, as the town tells it." },
+        { "path": "foundingFamilies.families[id].deedPhrase", "context": "A {deed} phrase for the family (past tense, no subject)." },
+        { "path": "legends.items[id].title", "context": "Title of a town legend." },
+        { "path": "legends.items[id].text", "context": "A town legend, as told." }
+      ],
+      "internal": [ "town.id", "town.nameNote", "town.welcomeSignNote", "town.geography", "town.eraTexture[]", "town.yearNote", "town.founding.truthNote", "town.founding.foundingFact.factKind", "streets[].simName", "streets[].district", "streets[].simNote", "parks[].district", "landmarks[].simBuilding", "landmarks[].simName", "landmarks[].district", "landmarks[].archiveNote", "landmarks[].note", "landmarks[].simNote", "foundingFamilies.families[].surname", "foundingFamilies.families[].role", "foundingFamilies.families[].loopHint", "foundingFamilies.families[].lean.**", "legends.items[].hints[]", "legends.items[].designNote", "landmarksNote" ]
+    },
+    {
+      "file": "ui_strings.json",
+      "table": "Narrative_UiStrings",
+      "text": [
+        { "path": "strings[id].text", "context": "UI copy (title, menus, death card, time skip, rebirth, run end, notebook headers)." }
+      ],
+      "internal": []
+    }
+  ]
+}

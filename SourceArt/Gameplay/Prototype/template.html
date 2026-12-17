@@ -108,7 +108,7 @@ footer{max-width:1240px;margin:auto;padding:0 max(4vw,16px) 28px;color:var(--sof
         </div>
         <div class="row">
           <label class="muted" for="preset">Life length</label>
-          <select id="preset"><option value="12">Brisk, 12 h</option><option value="18" selected>Standard, 18 h</option><option value="24">Unhurried, 24 h</option></select>
+          <select id="preset"><option value="12">Brisk, 12 h</option><option value="18" selected>Standard, 18 h</option><option value="24">Unhurried, 24 h</option><option value="0.625">Demo, about 38 min</option></select>
         </div>
       </div>
       <p class="muted" id="speedWhy" style="margin:8px 0 0">The director picks the speed until you choose one.</p>
@@ -270,8 +270,10 @@ function startNext(){
 function step(dh){
   if(S.ended)return;
   const h=clockHour(),o=inOb(h);
+  const br=brief();
+  if(o&&!S.stanceId&&br&&CFG.pacing.brief.skipStance){S.stanceId='headDown';S.doorMod=modOf(bandOf(mood()));S.beatAt=o.a+(o.b-o.a)*.45;}
   if(o&&!S.stanceId){openStance(o);return;}
-  if(o&&S.stanceId!=='skip'&&!S.beatDone&&S.beatAt!==null&&h>=S.beatAt){openBeat(o);return;}
+  if(o&&S.stanceId!=='skip'&&!S.beatDone&&S.beatAt!==null&&h>=S.beatAt){if(br&&CFG.pacing.brief.skipBeats)S.beatDone=true;else{openBeat(o);return;}}
   let act=null,drain=null,label;
   if(o&&S.stanceId!=='skip'){const st=stance(S.stanceId);drain={energy:st.energyDrain,fun:st.funDrain};act={hunger:0,energy:0,hygiene:0,social:st.social,fun:0,purpose:.04,sleep:false};label=(o.kind==='school'?'At school':'At work, '+title(S.level))+' ('+st.label.toLowerCase()+')';S.cur=null;}
   else{if(!S.cur||S.cur.left<=0)startNext();act=S.cur.def;label=S.cur.label;S.cur.left-=dh;}
@@ -281,12 +283,14 @@ function step(dh){
   S.hour+=dh;
   if(S.hour>=24){S.hour=24;endDay();}
 }
+// Brief cards (Libs/Gameplay paceFor): a preset under pacing.brief.belowHoursPerLife (the sim's Demo) keeps the stance and skips beats.
+function brief(){return (+document.getElementById('preset').value)<CFG.pacing.brief.belowHoursPerLife;}
 let last=null;
 function frame(t){
   if(last===null)last=t;let dt=Math.min(.25,(t-last)/1000);last=t;
   if(!document.getElementById('ov').classList.contains('show')&&!S.ended){
     const d=direct(),mult=speedMult(d.s);
-    const secPerHour=(+document.getElementById('preset').value)*3600/(80*364)*CFG.clock.simDaysPerPlayedDay/24*CFG.pacing.normalScale;
+    const secPerHour=(+document.getElementById('preset').value)*3600/(80*364)*CFG.clock.simDaysPerPlayedDay/24*(brief()?CFG.pacing.brief.normalScale:CFG.pacing.normalScale);
     if(mult>0){S.real+=dt;let dh=dt*mult/secPerHour;while(dh>1e-9&&!S.ended&&!document.getElementById('ov').classList.contains('show')){const k=Math.min(dh,.05);step(k);dh-=k;}}
   }
   render();requestAnimationFrame(frame);

@@ -17,7 +17,7 @@ const char* kActivityNames[] = {"Sleep", "AtHome", "Travel", "Work", "School", "
                                 "Funeral", "Mourn", "Wedding", "Clinic", "Carried"};
 const char* kMoodNames[] = {"Neutral", "Happy", "Sad", "Angry", "Tired", "Grieving", "Elated", "any"};
 const char* kEventNames[] = {"Funeral", "Wedding", "Birth", "Festival"};
-const char* kTalkNames[] = {"None", "SmallTalk", "Gossip", "Remember", "Greet", "Condole", "Congratulate"};
+const char* kTalkNames[] = {"None", "SmallTalk", "Gossip", "Remember", "Greet", "Condole", "Congratulate", "Farewell"};
 const char* kBandNames[] = {"partner", "family", "enemy", "close", "friend", "acquaintance", "stranger"};
 static_assert(sizeof(kTalkNames) / sizeof(*kTalkNames) == size_t(Talk::Count), "talk names");
 static_assert(sizeof(kBandNames) / sizeof(*kBandNames) == size_t(Band::Count), "band names");
@@ -109,9 +109,11 @@ Role Tuning::roleForName(const std::string& simName, Role fallback) const {
 }
 
 int Tuning::planMinute(double clockHour) const {
-  int m = int(clockHour * 60.0 + 0.5) - int(dayStartHour * 60.0 + 0.5);
-  while (m < 0) m += kMinutesPerDay;
-  while (m >= kMinutesPerDay) m -= kMinutesPerDay;
+  // Hours far outside a day (bad data) would overflow the int casts: treat as the day's start.
+  const double kFar = 1.0e6;
+  if (!(clockHour > -kFar && clockHour < kFar) || !(dayStartHour > -kFar && dayStartHour < kFar)) return 0;
+  int m = (int(clockHour * 60.0 + 0.5) - int(dayStartHour * 60.0 + 0.5)) % kMinutesPerDay;
+  if (m < 0) m += kMinutesPerDay;
   return m;
 }
 
@@ -365,6 +367,7 @@ Tuning Tuning::defaults() {
     c = ChatTuning(); c.act = Activity::Funeral; c.turnMinutes = 6.0; c.quietShare = 0.6; c.gossipShare = 0.0; c.topic = Talk::Remember;
     c.talkAnim = "social_chat_talk_loop"; c.listenAnim = "life_funeral_mourn_stand"; c.laughAnim = ""; c.gaspAnim = ""; c.reactChance = 0.0; c.replyShare = 0.6;
     c.principalShare = 0.5; // condolences to the family (they may answer); other turns are memories
+    c.farewell = false;
     t.chats.push_back(c);
   }
   auto mf = [](Mood m, const char* a) { MoodFace f; f.mood = m; f.anim = a; return f; };
@@ -443,9 +446,27 @@ struct Reader {
   void bad(const char* k, const char* why) {
     if (err->empty()) *err = path + "." + k + " " + why;
   }
-  void f(const char* k, double& v) { if (auto* j = at(k, JsonValue::Type::Number)) v = j->number; }
+  // Clock hours ("...Hour", open/close/wake) must fall within two days either side;
+  // durations ("...Hours", "hours") within a day; anything else within +-1e6.
+  static bool endsWith(const std::string& s, const char* tail) {
+    const std::string t(tail);
+    return s.size() >= t.size() && s.compare(s.size() - t.size(), t.size(), t) == 0;
+  }
+  void f(const char* k, double& v) {
+    auto* j = at(k, JsonValue::Type::Number);
+    if (!j) return;
+    const double x = j->number;
+    const std::string key(k);
+    const bool clock = endsWith(key, "Hour") || key == "open" || key == "close" || key == "wake" || key == "bed";
+    const bool span = endsWith(key, "Hours") || key == "hours";
+    if (!(x > -1.0e6 && x < 1.0e6)) { bad(k, "is out of range"); return; }
+    if (clock && !(x >= -48.0 && x <= 48.0)) { bad(k, "must be a clock hour (-48..48)"); return; }
+    if (span && !(x >= 0.0 && x <= 24.0)) { bad(k, "must be 0..24 hours"); return; }
+    v = x;
+  }
   void i(const char* k, int& v) {
     if (auto* j = at(k, JsonValue::Type::Number)) {
+      if (!(j->number > -1.0e9 && j->number < 1.0e9)) { bad(k, "is out of range"); return; }
       v = int(j->number);
       if (double(v) != j->number) bad(k, "must be a whole number");
     }
@@ -616,7 +637,7 @@ void visit(V& v, Tuning& t) {
     w.act("act", c.act); w.f("turnMinutes", c.turnMinutes); w.f("quietShare", c.quietShare); w.f("gossipShare", c.gossipShare);
     w.talk("topic", c.topic); w.s("talkAnim", c.talkAnim); w.s("gossipAnim", c.gossipAnim); w.s("listenAnim", c.listenAnim);
     w.s("laughAnim", c.laughAnim); w.s("gaspAnim", c.gaspAnim); w.f("reactChance", c.reactChance); w.f("replyShare", c.replyShare);
-    w.f("principalShare", c.principalShare);
+    w.f("principalShare", c.principalShare); w.b("farewell", c.farewell);
   });
   v.f("streetLaneInset", t.streetLaneInset);
   v.f("streetVergeMetres", t.streetVergeMetres);

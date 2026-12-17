@@ -163,10 +163,13 @@ falls back to its old agenda.
   - Gossip is a fact the speaker knows, through `Simulation::gossipLine`
     (`fromsim::gossipFact`: recent, significant, not about the listener, never
     a suicide).
-  - At a funeral, mourners mostly stand quiet. When one speaks, the turn
-    is a memory of the dead, played as animation only: gossip.json's Death
-    lines are news ("the funeral is on the bluff") and don't fit the
-    graveside. Narrative has been asked for a remember bank.
+  - At a funeral, mourners mostly stand quiet. When one speaks, it is a
+    graveside memory of the dead from npc_lines.json's `remember` bank,
+    picked by the speaker's feeling toward the DEAD (child lines for
+    under-16s) (NPC-06).
+  - A group's last words are a goodbye (`Talk::Farewell`, `farewell` bank,
+    `chats[].farewell`; off at funerals). Without the bank it falls back to
+    small talk.
   - Gossip never concerns the speaker or the listener, never breaks a death
     to the family, never tells a caused accident from the wrong side, and
     never mentions a suicide.
@@ -224,11 +227,13 @@ thread; `whereabouts` takes about 0.3 µs per person per call.
 - **Town:** more landmarks could join town life (the mall, the drive-in,
   Quarry Lake for teens in summer) once they have roles.
 
-- **Narrative:** graveside memories of the dead, and more talk lines that need
-  no `{job}` token. A few condolence lines assume the funeral is still to
+- **Narrative:** more talk lines that need no `{job}` token. A few condolence lines assume the funeral is still to
   come ("Is the service at St. Agnes?", "I'll sign the book at the funeral
   home"), but they're said at the graveside.
-- **UI:** a speech bubble bound to `UIHNpcLife::OnSpeech` / `GetSpeech`.
+- **UI:** speech bubbles are bound (UI PR #116). Topics: SmallTalk, Gossip,
+  Remember, Greet, Condole, Congratulate, Farewell.
+- **Slice:** when save/load lands in UE, bump the run number on load (or
+  call `UIHNpcLife::Reload`) so the town replans for the loaded world.
 - **Sim:** nothing required. Nice to have later: a festival fact (town fair,
   Pike Derby) so `EventKind::Festival` fires from the sim, not the game.
 - **Characters:** some idles reuse the closest existing id (porch sitting uses

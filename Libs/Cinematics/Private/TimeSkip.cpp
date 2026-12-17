@@ -1,5 +1,6 @@
 // IT'S HISTORY - a game by Apoth/TP. Cinematics studio (CIN-01): the time-skip plan.
 #include "ItsHistoryCinematics/TimeSkip.h"
+#include "TuningJson.h"
 
 #include <algorithm>
 #include <cmath>
@@ -187,7 +188,7 @@ double yearsSeconds(const SkipTuning& t, int gapYears) {
 }
 
 int bellStrikes(int gapYears) {
-  const int n = (gapYears + 5) / 10;  // one per decade, rounded half up
+  const int n = gapYears >= 75 ? 8 : (gapYears + 5) / 10;  // one per decade, rounded half up (no overflow)
   return n < 1 ? 1 : (n > 8 ? 8 : n);
 }
 
@@ -200,7 +201,7 @@ CameraPose liftPose(const SkipInput& in, const SkipTuning& t, double s, double* 
   Vec3 dir0;
   liftEnds(in, t, from, to, dir0);
   const double cap = t.liftSeconds * clamp01(t.preRollMaxFraction);
-  const double u = std::min(std::max(s, 0.0), cap);
+  const double u = s == s ? std::min(std::max(s, 0.0), cap) : 0.0;  // NaN = not started
   const double alpha = t.liftSeconds > 0 ? u / t.liftSeconds : 1;
   double f = 0;
   const CameraPose p = move(from, to, alpha, in.reduceMotion, &f);
@@ -248,7 +249,8 @@ SkipPlan planTimeSkip(const SkipInput& in, const SkipTuning& t) {
     addBeat(Beat::Descend, t.loopDescendSeconds);
     addCue(now, "skip.land", 0);
   } else {
-    p.liftSkipped = std::min(std::max(in.preRollSeconds, 0.0), t.liftSeconds * clamp01(t.preRollMaxFraction));
+    const double pre = in.preRollSeconds == in.preRollSeconds ? in.preRollSeconds : 0.0;  // NaN = none
+    p.liftSkipped = std::min(std::max(pre, 0.0), t.liftSeconds * clamp01(t.preRollMaxFraction));
     addCue(0, "skip.lift", 0);
     addBeat(Beat::Lift, t.liftSeconds - p.liftSkipped);
 
@@ -425,7 +427,7 @@ std::vector<Cue> cuesBetween(const SkipPlan& plan, double t0, double t1) {
 SkipFrame sampleTimeSkip(const SkipPlan& p, double t) {
   const SkipTuning& tu = p.tuning;
   SkipFrame f;
-  t = std::min(std::max(t, 0.0), p.duration);
+  t = t == t ? std::min(std::max(t, 0.0), p.duration) : 0.0;  // NaN = the start
   f.time = t;
   f.sequenceAlpha = p.duration > 0 ? t / p.duration : 1;
   const Segment* seg = segmentAt(p, t);
@@ -507,7 +509,12 @@ SkipFrame sampleTimeSkip(const SkipPlan& p, double t) {
       break;
     }
     case Beat::Descend: {
-      const CameraPose from = p.kind == SkipKind::Loop ? p.liftFrom : (p.gapYears > 0 ? p.overviewTo : p.overviewFrom);
+      CameraPose from = p.kind == SkipKind::Loop ? p.liftFrom : (p.gapYears > 0 ? p.overviewTo : p.overviewFrom);
+      if (p.kind == SkipKind::Loop && !p.reduceMotion) {
+        // Start where the Loop beat's push-in ended, so there is no snap back (QA S2).
+        from.position = lerpV(p.liftFrom.position, p.liftFrom.target, 0.08);
+        from.focusCm = dist(from.position, from.target);
+      }
       if (p.kind == SkipKind::Loop) {
         f.echo = 0;
         f.oldGrade = 0;
@@ -561,198 +568,90 @@ SkipFrame sampleTimeSkip(const SkipPlan& p, double t) {
 
 namespace {
 
-struct Field {
-  const char* name;
-  double* d;
-  int* i;
-};
-
-std::vector<Field> fields(SkipTuning& t) {
+std::vector<tj::Field> fields(SkipTuning& t) {
   return {
-      {"liftSeconds", &t.liftSeconds, nullptr},
-      {"titleSeconds", &t.titleSeconds, nullptr},
-      {"descendSeconds", &t.descendSeconds, nullptr},
-      {"loopHoldSeconds", &t.loopHoldSeconds, nullptr},
-      {"loopDescendSeconds", &t.loopDescendSeconds, nullptr},
-      {"epilogueSeconds", &t.epilogueSeconds, nullptr},
-      {"preRollMaxFraction", &t.preRollMaxFraction, nullptr},
-      {"maxCards", nullptr, &t.maxCards},
-      {"cardSeconds", &t.cardSeconds, nullptr},
-      {"cardGapSeconds", &t.cardGapSeconds, nullptr},
-      {"headlineDwellSeconds", &t.headlineDwellSeconds, nullptr},
-      {"dwellMaxShare", &t.dwellMaxShare, nullptr},
-      {"seasonYearsCap", &t.seasonYearsCap, nullptr},
-      {"wearSpread", &t.wearSpread, nullptr},
-      {"echoDuringYears", &t.echoDuringYears, nullptr},
-      {"startBoomCm", &t.startBoomCm, nullptr},
-      {"startHeightCm", &t.startHeightCm, nullptr},
-      {"endBoomCm", &t.endBoomCm, nullptr},
-      {"endHeightCm", &t.endHeightCm, nullptr},
-      {"targetHeightCm", &t.targetHeightCm, nullptr},
-      {"overviewDistance", &t.overviewDistance, nullptr},
-      {"overviewHeight", &t.overviewHeight, nullptr},
-      {"titlePushIn", &t.titlePushIn, nullptr},
-      {"orbitDegreesPerYear", &t.orbitDegreesPerYear, nullptr},
-      {"orbitDegreesMin", &t.orbitDegreesMin, nullptr},
-      {"orbitDegreesMax", &t.orbitDegreesMax, nullptr},
-      {"fovClose", &t.fovClose, nullptr},
-      {"fovOverview", &t.fovOverview, nullptr},
-      {"fstopClose", &t.fstopClose, nullptr},
-      {"fstopOverview", &t.fstopOverview, nullptr},
-      {"bellMinSpacingSeconds", &t.bellMinSpacingSeconds, nullptr},
+      tj::real("liftSeconds", t.liftSeconds),
+      tj::real("titleSeconds", t.titleSeconds),
+      tj::real("descendSeconds", t.descendSeconds),
+      tj::real("loopHoldSeconds", t.loopHoldSeconds),
+      tj::real("loopDescendSeconds", t.loopDescendSeconds),
+      tj::real("epilogueSeconds", t.epilogueSeconds),
+      tj::real("preRollMaxFraction", t.preRollMaxFraction),
+      tj::whole("maxCards", t.maxCards, 8),
+      tj::real("cardSeconds", t.cardSeconds),
+      tj::real("cardGapSeconds", t.cardGapSeconds),
+      tj::real("headlineDwellSeconds", t.headlineDwellSeconds),
+      tj::real("dwellMaxShare", t.dwellMaxShare),
+      tj::real("seasonYearsCap", t.seasonYearsCap),
+      tj::real("wearSpread", t.wearSpread),
+      tj::real("echoDuringYears", t.echoDuringYears),
+      tj::real("startBoomCm", t.startBoomCm),
+      tj::real("startHeightCm", t.startHeightCm),
+      tj::real("endBoomCm", t.endBoomCm),
+      tj::real("endHeightCm", t.endHeightCm),
+      tj::real("targetHeightCm", t.targetHeightCm),
+      tj::real("overviewDistance", t.overviewDistance),
+      tj::real("overviewHeight", t.overviewHeight),
+      tj::real("titlePushIn", t.titlePushIn),
+      tj::real("orbitDegreesPerYear", t.orbitDegreesPerYear),
+      tj::real("orbitDegreesMin", t.orbitDegreesMin),
+      tj::real("orbitDegreesMax", t.orbitDegreesMax),
+      tj::real("fovClose", t.fovClose),
+      tj::real("fovOverview", t.fovOverview),
+      tj::real("fstopClose", t.fstopClose),
+      tj::real("fstopOverview", t.fstopOverview),
+      tj::real("bellMinSpacingSeconds", t.bellMinSpacingSeconds),
   };
 }
-
-std::string num(double v) {
-  char buf[64];
-  std::snprintf(buf, sizeof buf, "%.10g", v);
-  return buf;
-}
-
-struct Reader {
-  const std::string& s;
-  size_t i = 0;
-  std::string err;
-  void ws() {
-    while (i < s.size() && (s[i] == ' ' || s[i] == '\n' || s[i] == '\r' || s[i] == '\t')) ++i;
-  }
-  bool eat(char c) {
-    ws();
-    if (i < s.size() && s[i] == c) {
-      ++i;
-      return true;
-    }
-    return false;
-  }
-  bool expect(char c) {
-    if (eat(c)) return true;
-    if (err.empty()) err = std::string("expected '") + c + "' at byte " + std::to_string(i);
-    return false;
-  }
-  bool str(std::string& out) {
-    if (!expect('"')) return false;
-    out.clear();
-    while (i < s.size() && s[i] != '"') {
-      if (s[i] == '\\' && i + 1 < s.size()) ++i;
-      out += s[i++];
-    }
-    return expect('"');
-  }
-  bool number(double& out) {
-    ws();
-    const char* begin = s.c_str() + i;
-    char* end = nullptr;
-    out = std::strtod(begin, &end);
-    if (end == begin) {
-      err = "expected a number at byte " + std::to_string(i);
-      return false;
-    }
-    i += size_t(end - begin);
-    return true;
-  }
-};
 
 }  // namespace
 
 std::string tuningToJson(const SkipTuning& in) {
   SkipTuning t = in;
-  std::string o = "{\n";
-  o += "  \"_doc\": \"Time-skip sequence tuning (Cinematics, CIN-01). Seconds unless named otherwise; distances in cm; "
-       "overviewDistance/overviewHeight are multiples of the town radius. yearsSecondsByGap = [gap years, seconds of the "
-       "years roll] points, linear between, clamped; it must match Audio's 'The Years' cue. Regenerate with "
-       "its_history_cinematics_proto --dump-tuning.\",\n";
-  o += "  \"yearsSecondsByGap\": [";
-  for (size_t k = 0; k < t.yearsSecondsByGap.size(); ++k) {
-    o += (k ? ", [" : "[") + num(t.yearsSecondsByGap[k].first) + ", " + num(t.yearsSecondsByGap[k].second) + "]";
-  }
-  o += "],\n";
-  const std::vector<Field> fs = fields(t);
-  for (size_t k = 0; k < fs.size(); ++k) {
-    o += "  \"" + std::string(fs[k].name) + "\": " + (fs[k].d ? num(*fs[k].d) : std::to_string(*fs[k].i));
-    o += k + 1 < fs.size() ? ",\n" : "\n";
-  }
-  o += "}\n";
-  return o;
+  std::string pts = "\"yearsSecondsByGap\": [";
+  for (size_t k = 0; k < t.yearsSecondsByGap.size(); ++k)
+    pts += (k ? ", [" : "[") + tj::num(t.yearsSecondsByGap[k].first) + ", " + tj::num(t.yearsSecondsByGap[k].second) + "]";
+  pts += "]";
+  return tj::write(
+      "Time-skip sequence tuning (Cinematics, CIN-01). Seconds unless named otherwise; distances in cm; "
+      "overviewDistance/overviewHeight are multiples of the town radius. yearsSecondsByGap = [gap years, seconds of the "
+      "years roll] points, linear between, clamped; it must match Audio's 'The Years' cue. Regenerate with "
+      "its_history_cinematics_proto --dump-tuning.",
+      {pts}, fields(t));
 }
 
 bool applyTuningJson(const std::string& text, SkipTuning& out, std::string& error) {
   SkipTuning t = out;
-  std::vector<Field> fs = fields(t);
-  Reader r{text, 0, std::string()};
-  if (!r.expect('{')) {
-    error = r.err;
-    return false;
-  }
-  if (!r.eat('}')) {
-    for (;;) {
-      std::string key;
-      if (!r.str(key) || !r.expect(':')) break;
-      if (key == "_doc") {
-        std::string ignored;
-        if (!r.str(ignored)) break;
-      } else if (key == "yearsSecondsByGap") {
-        std::vector<std::pair<double, double>> pts;
-        if (!r.expect('[')) break;
-        if (!r.eat(']')) {
-          for (;;) {
-            double g = 0, s = 0;
-            if (!r.expect('[') || !r.number(g) || !r.expect(',') || !r.number(s) || !r.expect(']')) break;
-            if (!std::isfinite(g) || !std::isfinite(s)) {
-              r.err = "yearsSecondsByGap: numbers must be finite";
-              break;
-            }
-            if (!pts.empty() && g <= pts.back().first) {
-              r.err = "yearsSecondsByGap: gaps must rise";
-              break;
-            }
-            if (s < 0) {
-              r.err = "yearsSecondsByGap: seconds must be >= 0";
-              break;
-            }
-            pts.push_back({g, s});
-            if (r.eat(']')) break;
-            if (!r.expect(',')) break;
-          }
+  std::vector<tj::Field> fs = fields(t);
+  auto special = [&t](const std::string& key, tj::Reader& r) -> int {
+    if (key != "yearsSecondsByGap") return 0;
+    std::vector<std::pair<double, double>> pts;
+    if (!r.expect('[')) return -1;
+    if (!r.eat(']')) {
+      for (;;) {
+        double g = 0, s = 0;
+        if (!r.expect('[') || !r.number(g) || !r.expect(',') || !r.number(s) || !r.expect(']')) return -1;
+        if (!pts.empty() && g <= pts.back().first) {
+          r.err = "yearsSecondsByGap: gaps must rise";
+          return -1;
         }
-        if (!r.err.empty()) break;
-        if (pts.empty()) {
-          r.err = "yearsSecondsByGap: needs at least one point";
-          break;
+        if (s < 0) {
+          r.err = "yearsSecondsByGap: seconds must be >= 0";
+          return -1;
         }
-        t.yearsSecondsByGap = pts;
-      } else {
-        Field* f = nullptr;
-        for (Field& c : fs)
-          if (key == c.name) f = &c;
-        if (!f) {
-          r.err = "unknown key \"" + key + "\"";
-          break;
-        }
-        double v = 0;
-        if (!r.number(v)) break;
-        if (!std::isfinite(v) || v < 0) {
-          r.err = key + " must be >= 0";
-          break;
-        }
-        if (f->i && v > 8) {
-          r.err = key + " must be 0..8";
-          break;
-        }
-        if (f->d) *f->d = v;
-        else *f->i = int(v);
+        pts.push_back({g, s});
+        if (r.eat(']')) break;
+        if (!r.expect(',')) return -1;
       }
-      if (r.eat('}')) break;
-      if (!r.expect(',')) break;
     }
-  }
-  if (!r.err.empty()) {
-    error = r.err;
-    return false;
-  }
-  if (t.maxCards > 8) {
-    error = "maxCards must be 0..8";
-    return false;
-  }
+    if (pts.empty()) {
+      r.err = "yearsSecondsByGap: needs at least one point";
+      return -1;
+    }
+    t.yearsSecondsByGap = pts;
+    return 1;
+  };
+  if (!tj::read(text, fs, error, special)) return false;
   out = t;
   return true;
 }

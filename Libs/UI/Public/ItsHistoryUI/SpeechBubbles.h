@@ -15,6 +15,7 @@ struct SpeechInput {
   bool toPlayer = false; // said to the player's character (a greeting, a condolence)
   bool onScreen = false; // the head projects inside the view
   double distanceCm = 0; // from the camera
+  bool quiet = false;    // a hushed line (condolence, graveside memory, farewell): see isQuietTopic
 };
 
 struct SpeechBubbleVM {
@@ -22,12 +23,14 @@ struct SpeechBubbleVM {
   std::string text;      // safe, trimmed
   bool toPlayer = false; // drawn in ink, on top
   float alpha = 1.0f;    // fades with distance
+  bool quiet = false;    // drawn softer: fainter panel, muted words, a thin ink edge when to the player
 };
 
 struct SpeechBubbleRules {
   int maxBubbles = 4;
   double fadeFromCm = 1500; // full strength nearer than this
   double hideFromCm = 3000; // none beyond this
+  float quietAlpha = 0.8f;  // a quiet bubble's strength relative to a normal one
   size_t maxChars = 140;    // bytes of UTF-8; longer lines end in "..." (at a space when one is past halfway)
 };
 
@@ -37,6 +40,9 @@ std::vector<SpeechBubbleVM> pickSpeechBubbles(const std::vector<SpeechInput>& in
 // Gaps collapsed and invisible characters dropped, then safeText, then trimmed
 // to maxChars bytes (never inside a character) and checked by safeText again.
 std::string bubbleText(const std::string& line, size_t maxChars);
+// NPC life's FIHNpcSpeech::Topic names that get the quiet style: Condole,
+// Remember (graveside memories) and Farewell. Exact, case-sensitive match.
+bool isQuietTopic(const std::string& topic);
 
 } // namespace ui
 } // namespace ih

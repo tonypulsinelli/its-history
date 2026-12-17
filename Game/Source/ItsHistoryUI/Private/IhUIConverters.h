@@ -17,6 +17,7 @@ IH_UI_LIB_BEGIN
 #include "ItsHistoryUI/ContentSafety.h"
 #include "ItsHistoryUI/LifeLength.h"
 #include "ItsHistoryUI/Settings.h"
+#include "ItsHistoryUI/Signs.h"
 #include "ItsHistoryUI/Theme.h"
 #include "ItsHistoryUI/ViewModels.h" // types only; builders are called only when IH_UI_USE_RAW_SIM
 IH_UI_LIB_END
@@ -60,6 +61,8 @@ namespace IhUI
 
 	// Omens from the sim's text (contract path): a fact's toast, an Almanac's signs.
 	FIhOmenToastVM MakeOmenToast(int32 FactId, const FString& FactText);
+	// The same, with Gameplay's Signs applied: an unread sign shows only where it is written (UI-21).
+	FIhOmenToastVM MakeGatedOmenToast(int32 FactId, const FString& FactText, const std::vector<ih::ui::SignInput>& Signs);
 	TArray<FString> AlmanacSigns(const FString& AlmanacText);
 	FText AlmanacPlace();
 	FText AlmanacHint(bool bRead);

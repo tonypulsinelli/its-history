@@ -105,3 +105,20 @@ runs; 14 of 38 eligible tries came back (37%, a little above 1 in 4).
 
 Harness fix: the loop invariants now know own_grandchild (a loop can land on a grandchild), and a
 descendant born after a normal gap is an ordinary rebirth, not a broken loop.
+
+## Evening sweep, 16 Dec 2026 (main `50ba3c9`)
+
+21 policies × 12 seeds, 8 lives, 500 years, with narrative, likeness and the save check: 252 runs,
+1,615 lives, 0 crashes, 0 soft-locks, 42/42 determinism reruns matched, 1,332 save round trips with
+0 failures, 0 invariant violations. Report: `Tools/QA/Reports/2026-12-16-evening.md`.
+
+- 48 of 55 achievements earned (was 37). Never: Boom Town, Allegedly, Setting the Record Straight,
+  Some Things Never Change, Water Under the Bridge, Cupid Unlicensed, Nana Bell Knew.
+- QA-21 Unmarked: the hermit (now `keepToYourself`, and turns the stone down when offered) earns it in 12/12 runs.
+- Haunting (SIM-20) is reachable: the grudge player earned it in 1/12 runs, but none of the six
+  `pl_haunt_*` life events fired, and none of the `pl_heir_*` ones either (Narrative + Sim, `needs_sim`).
+- Partial life events that never fired for a player in 1,615 lives include everyday ones:
+  `adult_own_wedding`, `adult_buy_house`, `adult_graduation`, `adult_laid_off`, `child_parents_fight`.
+
+Library edge-input sweep: `Tools/QA/Reports/2026-12-16-libfuzz.md` (harnesses `Tools/QA/LibFuzz`,
+`Tools/QA/LibFuzz2`). Fixes verified by QA: Lighting #171, VFX #161, Animation #172, Gameplay #183.

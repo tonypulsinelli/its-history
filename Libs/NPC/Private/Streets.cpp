@@ -4,6 +4,7 @@
 #include "ItsHistoryNPC/Json.h"
 #include "ItsHistoryNPC/Tuning.h"
 
+#include <algorithm>
 #include <cmath>
 #include <set>
 #include <utility>
@@ -404,6 +405,69 @@ std::vector<Pt> walkRoute(const StreetGraph& g, const Tuning& t, const Pt& from,
   }
   pushPt(route, to);
   return route;
+}
+
+namespace {
+bool samePt(const Pt& p, const Pt& q) { return p.x == q.x && p.y == q.y && p.z == q.z; }
+} // namespace
+
+int fillWalkDistances(Town& town, const StreetGraph& g, const Tuning& t, WalkCache* cache) {
+  town.walks.clear();
+  if (g.empty()) return 0;
+  // The places anyone may walk between, by id (a std::set: sorted, deterministic).
+  std::set<Id> used;
+  for (const Place& p : town.places)
+    if (p.standing && p.role != Role::Home) used.insert(p.id);
+  for (const Person& p : town.people) {
+    if (p.home != kNone) used.insert(p.home);
+    if (p.work != kNone) used.insert(p.work);
+  }
+  std::vector<const Place*> at; // sorted by id; first place wins a repeated id
+  for (Id id : used) {
+    for (const Place& p : town.places) {
+      if (p.id == id) { at.push_back(&p); break; }
+    }
+  }
+  uint32_t fill = 0;
+  if (cache) fill = ++cache->fills;
+  town.walks.reserve(at.size() * (at.size() > 0 ? at.size() - 1 : 0) / 2);
+  for (size_t i = 0; i < at.size(); ++i) {
+    const Pt from{at[i]->x, at[i]->y, at[i]->z};
+    for (size_t j = i + 1; j < at.size(); ++j) {
+      const Pt to{at[j]->x, at[j]->y, at[j]->z};
+      WalkDistance w;
+      w.a = at[i]->id;
+      w.b = at[j]->id;
+      if (cache) {
+        // Pairs come in (a, b) order, the map's own: lower_bound is also the insert hint.
+        const std::pair<Id, Id> key(w.a, w.b);
+        auto it = cache->pairs.lower_bound(key);
+        if (it == cache->pairs.end() || it->first != key) {
+          it = cache->pairs.emplace_hint(it, key, WalkCache::Entry());
+          it->second.a = from;
+          it->second.b = to;
+          it->second.metres = routeLength(walkRoute(g, t, from, to));
+        } else if (!samePt(it->second.a, from) || !samePt(it->second.b, to)) {
+          it->second.a = from; // a door moved: route it again
+          it->second.b = to;
+          it->second.metres = routeLength(walkRoute(g, t, from, to));
+        }
+        it->second.seen = fill;
+        w.metres = it->second.metres;
+      } else {
+        w.metres = routeLength(walkRoute(g, t, from, to));
+      }
+      town.walks.push_back(w);
+    }
+  }
+  if (cache) {
+    // Forget pairs nobody can walk any more (the dead's homes, pulled-down shops).
+    for (auto it = cache->pairs.begin(); it != cache->pairs.end();) {
+      if (it->second.seen != fill) it = cache->pairs.erase(it);
+      else ++it;
+    }
+  }
+  return int(town.walks.size());
 }
 
 } // namespace ihnpc

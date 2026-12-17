@@ -14,6 +14,8 @@ inline double clamp(double v, double lo, double hi) { return v < lo ? lo : (v > 
 inline double clamp01(double v) { return clamp(v, 0.0, 1.0); }
 inline double lerp(double a, double b, double t) { return a + (b - a) * t; }
 inline double absd(double v) { return v < 0.0 ? -v : v; }
+// v if finite, else fallback (NaN and +-inf never reach a cast or a count).
+inline double finiteOr(double v, double fallback) { return (v < 1e300 && v > -1e300) ? v : fallback; }
 inline double mind(double a, double b) { return a < b ? a : b; }
 inline double maxd(double a, double b) { return a > b ? a : b; }
 
@@ -31,7 +33,7 @@ double wrap(double x, double period);
 // Wrap x into [-period/2, period/2).
 double wrapSigned(double x, double period);
 
-// sin and cos to ~1e-9, from a fixed polynomial (same bits everywhere).
+// sin and cos to ~6e-8, from a fixed polynomial (same bits everywhere).
 double sin(double x);
 double cos(double x);
 

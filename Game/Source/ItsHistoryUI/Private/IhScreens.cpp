@@ -134,6 +134,11 @@ namespace IhScreensImpl
 				return FText::Format(LOCTEXT("LifeLength", "{0}: {1}."), P.Name, P.HoursText);
 			}
 		}
+		// Slice's Demo preset (packaged first playable) isn't on the picker.
+		if (static_cast<uint8>(Preset) > static_cast<uint8>(EIHLifePreset::Unhurried))
+		{
+			return LOCTEXT("LifeLengthDemo", "Demo: a whole life in about 40 minutes.");
+		}
 		return FText::GetEmpty();
 	}
 }
@@ -538,6 +543,7 @@ void UIhHudScreen::TickSpeechBubbles(float DeltaTime)
 			I.toPlayer = S.ToPerson == Player && Player != INDEX_NONE;
 			I.onScreen = HeadOf(S.PersonId, Head) && Project(Head, Screen);
 			I.distanceCm = I.onScreen ? FVector::Dist(Camera, Head) : 0.0;
+			I.quiet = ih::ui::isQuietTopic(IhUI::ToUtf8(S.Topic.ToString()));
 			In.push_back(I);
 		}
 		ih::ui::SpeechBubbleRules Rules;
@@ -552,7 +558,12 @@ void UIhHudScreen::TickSpeechBubbles(float DeltaTime)
 				B.PersonId = V.personId;
 				B.bToPlayer = V.toPlayer;
 				IhScreensImpl::SetText(B.Text, IhUI::ToText(V.text));
-				SetBoxTone(B.Box.Get(), EIhTone::Panel, 0.92f, V.toPlayer ? EIhTone::InkOnDark : EIhTone::Clear, V.toPlayer ? 1.5f : 0.f);
+				// Quiet lines (condolences, graveside memories, farewells): a fainter
+				// panel, muted words and a hairline ink edge when said to the player.
+				const float BubbleFill = V.quiet ? 0.72f : 0.92f;
+				const float BubbleEdge = V.toPlayer ? (V.quiet ? 1.f : 1.5f) : 0.f;
+				SetBoxTone(B.Box.Get(), EIhTone::Panel, BubbleFill, V.toPlayer ? EIhTone::InkOnDark : EIhTone::Clear, BubbleEdge);
+				SetTextTone(B.Text.Get(), V.quiet ? EIhTone::Muted : EIhTone::PanelText);
 				if (UBorder* Bubble = B.Box.Get())
 				{
 					Bubble->SetRenderOpacity(V.alpha);
@@ -1260,6 +1271,13 @@ void UIhNotebookScreen::SelectTab(EIhNotebookTab Tab)
 	IhScreensImpl::SetActive(InkTabButton, !bOmens);
 	IhScreensImpl::SetActive(PencilTabButton, Tab == EIhNotebookTab::Pencil);
 	IhScreensImpl::SetActive(OmensTabButton, bOmens);
+	if (bOmens)
+	{
+		if (UIhUISubsystem* UI = GetUISubsystem())
+		{
+			UI->MarkSignsSeen(); // rebuilds the Notebook, which clears the tab's dot
+		}
+	}
 	OnTabSelected(Tab);
 }
 
@@ -1302,6 +1320,15 @@ void UIhNotebookScreen::HandleNotebookChanged()
 		return;
 	}
 	const UIhNotebookViewModel* VM = UI->NotebookViewModel;
+	// A Sign stirred since the Omens page was last read: a dot on its tab (UI-21).
+	if (UI->HasNewSigns() && CurrentTab == EIhNotebookTab::Omens && IsActivated())
+	{
+		UI->MarkSignsSeen();
+	}
+	if (OmensTabButton)
+	{
+		IhScreensImpl::SetLabel(OmensTabButton, UI->HasNewSigns() ? LOCTEXT("NotebookOmensNew", "Omens •") : LOCTEXT("NotebookOmens", "Omens"));
+	}
 	IhScreensImpl::SetTextIf(InkCountText, FText::AsNumber(VM->GetInk().Num()));
 	IhScreensImpl::SetTextIf(PencilCountText, FText::AsNumber(VM->GetPencil().Num()));
 	// The birth-choice meter: omens met of omens dealt, from the sim. Omens are

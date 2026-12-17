@@ -31,6 +31,10 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnSkipCue, FName, Cue, int32, Ar
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnSkipStarted, EIHSkipKind, Kind);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FIHOnSkipEnded);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnDyingFrame, float, Alpha);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnSceneFrame, const FIHSceneFrame&, Frame);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnSceneCue, FName, Cue, int32, Arg);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnSceneStarted, EIHSceneKind, Kind);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnSceneEnded, EIHSceneKind, Kind);
 
 UCLASS()
 class ITSHISTORYCINEMATICS_API UIHCinematicsSubsystem : public UTickableWorldSubsystem
@@ -57,14 +61,30 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Cinematics") FIHOnSkipCue OnSkipCue;
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Cinematics") FIHOnSkipStarted OnSkipStarted;
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Cinematics") FIHOnSkipEnded OnSkipEnded;
-	// Every frame of the Dying beat, 0..1 (the death scene, CIN-02, will use it).
+	// Every frame of the Dying beat, 0..1.
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Cinematics") FIHOnDyingFrame OnDyingFrame;
+	// Death (Dying), birth (Reborn) and milestone scenes: every frame, cues, start and end.
+	// Cues: death.settle (Arg = kind), death.music_stop, death.silence (Arg = ms), death.release;
+	// birth.motif (Arg 1 = loop), birth.breath, birth.face (Arg = sim id), birth.echo (Arg = sim id,
+	// -1 = scene accent), birth.handoff; milestone.in (Arg = ms), milestone.<recipe cue>, milestone.out.
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Cinematics") FIHOnSceneFrame OnSceneFrame;
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Cinematics") FIHOnSceneCue OnSceneCue;
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Cinematics") FIHOnSceneStarted OnSceneStarted;
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Cinematics") FIHOnSceneEnded OnSceneEnded;
 
 	// --- control -------------------------------------------------------------
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Cinematics") bool IsPlaying() const { return bActive; }
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Cinematics") const FIHSkipFrame& GetFrame() const { return Frame; }
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Cinematics") EIHSceneKind GetSceneKind() const { return SceneKind; }
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Cinematics") const FIHSceneFrame& GetSceneFrame() const { return SceneFrame; }
+	// Play a milestone scene now (debug and tests; milestones normally come from Gameplay's OnMoment).
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Cinematics") bool PlayMilestone(FName MilestoneId);
 	// The player pressed skip: jump to the descent (or the epilogue). Cards and bells in between are dropped.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Cinematics") void SkipAhead();
+	// The player's skip (Enter / gamepad B, or a UI button): a milestone or first look ends now
+	// (control back to the player), a death jumps to its still last frame, the time-skip jumps
+	// to the descent. Returns false when nothing was playing.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Cinematics") bool SkipCurrent();
 	// UI's Reduce motion setting: no orbit, fades instead of camera moves. Read at the next skip.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Cinematics") void SetReduceMotion(bool bOn) { bReduceMotion = bOn; }
 	// Which gap headlines may get a card (UI's content filters). Unset = all. Read
@@ -83,6 +103,22 @@ public:
 private:
 	UFUNCTION() void HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase);
 	UFUNCTION() void HandleTimeSkipResolved(const FIHTimeSkipView& Skip);
+	UFUNCTION() void HandleMoment(FName Id, FText Label);
+	UFUNCTION() void HandleMomentWith(FName Id, FText Label, int32 OtherPersonId);
+	bool PlayMilestoneWith(FName MilestoneId, int32 OtherPersonId);
+
+	// Scenes (IHCinematicsScenes.cpp).
+	void LoadSceneTuning();
+	void BeginDeathScene();
+	void BeginBirthScene();
+	void TickScene(double RealDelta);
+	void EndScene(bool bBlendBack, bool bKeepCamera = false);
+	void RestoreView(bool bBlendBack);
+	void ApplyPost(float Saturation, float Vignette, float Blur, float ExposureBias);
+	void ApplyTimeScale(float Scale);
+	bool GetGameplayPose(FVector& OutLocation, FVector& OutTarget, float& OutFov) const;
+	class AIHCharacter* FindCharacter(int32 PersonId) const;
+	void EnsureCamera();
 
 	void LoadTuning();
 	void CaptureDeath();
@@ -108,9 +144,20 @@ private:
 	bool bActive = false;
 	bool bPlanned = false;
 	bool bReduceMotion = false;
+	bool bSkipPending = false; // skip pressed while the gap was still resolving
 	bool bPreview = false;
 	double PreRoll = 0.0;   // seconds of lift played while the sim resolved
 	double PlanTime = 0.0;
 	int32 StartSeason = 0;
 	IConsoleObject* PreviewCommand = nullptr;
+
+	// Scenes.
+	EIHSceneKind SceneKind = EIHSceneKind::None;
+	FIHSceneFrame SceneFrame;
+	double SceneTime = 0.0;
+	TArray<int32> FamilyIds;      // birth: family index -> sim person id
+	float CarrySaturation = 1.f;  // the death's look, faded out over the lift
+	float CarryLetterbox = 0.f;
+	float CarryVignette = 0.f;
+	double CarryTime = 0.0;
 };
