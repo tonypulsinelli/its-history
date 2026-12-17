@@ -244,6 +244,31 @@ class ExtractTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("UI_Demo.csv is stale", out)
 
+    def test_bad_source_table_is_an_error_not_a_crash(self):
+        os.makedirs(os.path.join(self.t.root, "Libs", "UI", "Strings"))
+        self.t.src("Libs/UI/Strings/UI_Bad.csv", "Key,Text\nui.bad.a,Hi\n")
+        self.t.src("Libs/UI/Strings/Narrative_Demo.csv", "Key,SourceString,Comment,MaxChars\nui.x,Hi,C,\n")
+        self.t.src("Libs/UI/Strings/UI bad.csv", "Key,SourceString,Comment,MaxChars\nui.x,Hi,C,\n")
+        rc, out = quiet(loc.cmd_extract, self.t.paths, Args())
+        self.assertEqual(rc, 1)
+        self.assertIn("UI_Bad.csv: header must be", out)
+        self.assertIn("Narrative_Demo: table id clashes", out)
+        self.assertIn("table file name must be", out)
+
+    def test_key_parts(self):
+        rules = json.loads(json.dumps(RULES))
+        rules["files"][0]["text"][0] = {"path": "items[id].title", "context": "Title.", "keyParts": [1]}
+        t = TempRepo(rules=rules)
+        try:
+            rows, errs, _ = loc.table_rows_for_file(t.paths, rules, rules["files"][0])
+            self.assertIn("one", [r["Key"] for r in rows])
+            for bad in ([5], "1", [], [True]):
+                rules["files"][0]["text"][0]["keyParts"] = bad
+                rows, errs, _ = loc.table_rows_for_file(t.paths, rules, rules["files"][0])
+                self.assertEqual(len([e for e in errs if "keyParts" in e]), 1, (bad, errs))
+        finally:
+            t.close()
+
     def test_check_warns_on_drift_and_fails_when_strict(self):
         quiet(loc.cmd_extract, self.t.paths, Args())
         quiet(loc.cmd_pseudo, self.t.paths, Args())
@@ -497,6 +522,10 @@ class SimIdTests(unittest.TestCase):
             os.makedirs(os.path.join(d, "Sim", "Private"))
             with open(os.path.join(d, "Sim", "Private", "A.cpp"), "w") as f:
                 f.write('auto a = simLine("fact.died", {});\n'
+                        'auto t = simLine(x ? "fact.died" : "fact.ternary", {});\n'
+                        'static const char* stage() { return "fact.helper"; }\n'
+                        'if (v == "record.mentionsPastSelf") {}\n'
+                        '// "fact.in_comment"\n'
                         'auto b = simLine("fact.nope", {});\n'
                         'if (r.field == "record.kind") {}\n'
                         'auto c = "Narrative_SimFallbacks/" + id;\n'
@@ -513,7 +542,11 @@ class SimIdTests(unittest.TestCase):
             self.assertIn("omens....", text)
             self.assertIn("Narrative_Missing", text)
             self.assertIn("epitaph.gone", text)
-            self.assertEqual(len(errs), 4)
+            self.assertIn("fact.ternary", text)
+            self.assertIn("fact.helper", text)
+            self.assertNotIn("mentionsPastSelf", text)
+            self.assertNotIn("in_comment", text)
+            self.assertEqual(len(errs), 6)
 
 
 if __name__ == "__main__":

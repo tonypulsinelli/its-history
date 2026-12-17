@@ -595,6 +595,7 @@ def table_rows_for_file(paths, rules, frule):
     roles_field = frule.get("tokenRolesField")
     rows = {}
     positional = []
+    bad_rules = set()
 
     for rule in frule["text"]:
         segs = parse_text_path(rule["path"])
@@ -606,6 +607,14 @@ def table_rows_for_file(paths, rules, frule):
             if any(rx.search(value) for rx in skip_values):
                 return
             if "keyParts" in rule:
+                kp = rule["keyParts"]
+                if (not isinstance(kp, list) or not kp
+                        or not all(isinstance(i, int) and not isinstance(i, bool) and 0 <= i < len(comps) for i in kp)):
+                    if ("keyParts", rule["path"]) not in bad_rules:
+                        bad_rules.add(("keyParts", rule["path"]))
+                        errors.append("%s: keyParts must be a non-empty list of component indexes below %d"
+                                      % (rule["path"], len(comps)))
+                    return
                 # The key is chosen components only, so a dotted id ("fact.wedding") can be the whole key:
                 # SIM-27 TextRef templateId "Narrative_SimFallbacks/<id>" names the row by its id alone.
                 key = ".".join(comps[i] for i in rule["keyParts"])
@@ -691,6 +700,7 @@ def extract_all(paths):
     out = {}
     errors = []
     positional = []
+    bad_rules = set()
     listed = set()
     for frule in rules["files"]:
         listed.add(frule["file"])
@@ -703,8 +713,11 @@ def extract_all(paths):
         out[frule["table"]] = write_csv_text(rows)
     for table, text, errs in source_tables(paths, budgets):
         errors.extend(errs)
+        if text is None:
+            continue
         if table in out:
-            errors.append("%s: table id clashes with an extracted Narrative table" % table)
+            errors.append("%s: table id clashes with another table" % table)
+            continue
         out[table] = text
     skipped = set(rules.get("skippedFiles", {}))
     for root, _dirs, files in os.walk(paths.narrative):
@@ -727,10 +740,15 @@ def source_tables(paths, budgets):
                 continue
             table = f[:-4]
             errs = []
+            if not re.match(r"^[A-Za-z][A-Za-z0-9_]*$", table):
+                yield table, None, ["%s/%s: table file name must be letters, digits and _" % (rel, f)]
+                continue
             header, rows, cerr = read_csv_text(read_text(os.path.join(folder, f)))
             errs += ["%s/%s: %s" % (rel, f, e) for e in cerr]
             if header != list(HEADER):
                 errs.append("%s/%s: header must be %s" % (rel, f, ",".join(HEADER)))
+                yield table, None, errs
+                continue
             for r in rows:
                 if not r.get("MaxChars"):
                     mc = max_chars_for(budgets, table, r["Key"])
@@ -1362,7 +1380,10 @@ def cmd_lint_code(paths, args):
 # sim text ids (SIM-27): every row id the sim names must exist in its table
 # ---------------------------------------------------------------------------
 
-SIM_FALLBACK_ID_RE = re.compile(r"^(fact|record|epitaph)\.[a-z0-9_]+$")
+SIM_FALLBACK_ID_RE = re.compile(r"^(fact|record|epitaph)\.[A-Za-z0-9_]+$")
+# Literals of that shape in Sim/ that are record fields a life event tests (NarrativeEvents.cpp), not rows.
+# Every other such literal is a row id, wherever it sits (ternary branch, helper return, variable).
+SIM_ID_NOT_ROWS = {"record.kind", "record.author", "record.subject", "record.defaced", "record.mentionsPastSelf"}
 TABLE_REF_RE = re.compile(r"^(Narrative_[A-Za-z]+)/(.*)$")
 
 
@@ -1380,14 +1401,13 @@ def sim_text_refs(paths):
             code, lits = lex_cpp(read_text(full))
             for lit in lits:
                 tail = code[lit.end:lit.end + 40].lstrip()
-                head = code[max(0, lit.start - 40):lit.start].rstrip()
                 m = TABLE_REF_RE.match(lit.text)
                 if m:
                     key = m.group(2)
                     # "Narrative_X/" + id, or a bare prefix used to test a ref: a prefix, not a row
                     exact = not tail.startswith("+") and key != "" and not key.endswith(".")
                     yield relp, lit.line, m.group(1), key, exact
-                elif SIM_FALLBACK_ID_RE.match(lit.text) and (head.endswith("simLine(") or lit.text.startswith("epitaph.")):
+                elif SIM_FALLBACK_ID_RE.match(lit.text) and lit.text not in SIM_ID_NOT_ROWS:
                     yield relp, lit.line, "Narrative_SimFallbacks", lit.text, True
 
 

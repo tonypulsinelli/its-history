@@ -37,11 +37,11 @@ Other studios' changes never fail `local-ci.sh` because of Localization: a Narra
 hard-coded string or a new overflow prints `loc check WARNING` and passes. Localization runs `--strict`,
 re-extracts and re-baselines in its own PRs, and files a card for each new hard-coded string.
 
-`check` also reads `Sim/` for the rows the sim names (SIM-27): every `simLine("<id>")` and `"epitaph.<id>"` must be a
+`check` also reads `Sim/` for the rows the sim names (SIM-27): every `"fact.<id>"`, `"record.<id>"` and `"epitaph.<id>"` literal (wherever it sits) must be a
 row of `Narrative_SimFallbacks` (built from `Data/Narrative/sim_fallbacks.json`, key = the id after
 `Narrative_SimFallbacks/`), every literal `"Narrative_<Table>/<key>"` must be a row, a `"Narrative_<Table>/<prefix>" + id`
 must match at least one row, and each `omenPool` id in `Config/defaults.json` needs its
-`Narrative_RareEvents` row `almanacOmens.omens.<id>.almanac`. A miss warns in other studios' runs and fails `--strict`.
+`Narrative_RareEvents` row `almanacOmens.omens.<id>.almanac`. Record field names that life events test (`record.kind` and a few more) are listed in `SIM_ID_NOT_ROWS` in loc.py. A miss warns in other studios' runs and fails `--strict`.
 
 ## Glossary
 
