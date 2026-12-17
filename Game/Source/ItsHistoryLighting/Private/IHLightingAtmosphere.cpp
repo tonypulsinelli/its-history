@@ -551,6 +551,8 @@ bool AIHLightingAtmosphere::IsHouseWindowLit(const FIHHouseWindows& Windows, int
 	W.litShare = Windows.LitShare;
 	W.emissive = Windows.Emissive;
 	return ihl::windowLit(W, LastSeed, HouseId, LastPlayedDay, WindowIndex);
+}
+
 void AIHLightingAtmosphere::ApplyLifeGrades()
 {
 	// A hand-made EraLook asset with its own GapGrades wins; otherwise grades.json fills a copy.
