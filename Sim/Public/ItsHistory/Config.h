@@ -274,6 +274,15 @@ struct EconomyConfig {
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
   double startingWealthPerHousehold = 120.0;
   double startingTreasury = 800.0;
+  // QA-23: public buildings and landmarks aren't repaired while the treasury is below this.
+  double publicRepairReserve = 400.0;
+  // QA-23: hard times = population under this share of its peak, prosperity under
+  // hardTimesProsperityBelow, or the treasury under publicRepairReserve. In hard times
+  // Town Hall can burn down (chance per year); once times recover the town rebuilds it.
+  double hardTimesPopulationShare = 0.5;
+  double hardTimesProsperityBelow = 0.3;
+  double townHallFireChancePerYear = 0.02;
+  double rebuildTownHallCost = 2000.0;
 };
 
 // Careers (SIM-12): levels 1-5 at one workplace, promotions and firings rolled yearly.

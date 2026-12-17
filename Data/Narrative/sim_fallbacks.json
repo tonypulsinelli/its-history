@@ -163,6 +163,11 @@
       "text": "{place} was rebuilt"
     },
     {
+      "id": "fact.town_hall_burned",
+      "text": "{place} burned down",
+      "note": "QA-23: Town Hall burns in hard times. Neutral wording: no cause, no blame."
+    },
+    {
       "id": "fact.opened",
       "text": "{place} opened its doors"
     },

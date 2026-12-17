@@ -4578,3 +4578,54 @@ TEST_CASE(distant_ancestors_read_the_same_with_or_without_the_file) {
   }
   CHECK(distant > 0);
 }
+
+TEST_CASE(town_hall_burns_in_hard_times_and_a_recovered_town_rebuilds_it) {
+  // QA-23: "Allegedly" (Town Hall reduced to an empty lot) must be reachable.
+  SimConfig cfg;
+  cfg.economy.townHallFireChancePerYear = 1.0;
+  Fixture f(12, cfg);
+  World& w = f.w();
+  CHECK(w.townHall != kNone);
+  const PersonId me = f.me().id;
+  bool parsed = false;
+  CHECK(!sys::conditionHolds(w, me, "building(town_hall).stage == EmptyLot", parsed) && parsed);
+  // A thriving town: no fire, even at certain odds.
+  sys::yearlyTown(w);
+  CHECK(sys::stageOf(w, w.building(w.townHall)) != BuildingStage::EmptyLot);
+  // Hard times: the town has fallen well below its peak.
+  const RecordId kept = w.addRecord(RecordKind::Deed, me, kNone, w.townHall, "Deed: test.", {});
+  w.peakPopulation = w.population() * 3;
+  sys::yearlyTown(w);
+  CHECK(sys::stageOf(w, w.building(w.townHall)) == BuildingStage::EmptyLot);
+  CHECK(w.records[size_t(kept)].destroyed); // the archive goes with it
+  bool burned = false;
+  for (const Fact& fact : w.facts) burned = burned || fact.ref.templateId == "Narrative_SimFallbacks/fact.town_hall_burned";
+  CHECK(burned);
+  CHECK(sys::conditionHolds(w, me, "building(town_hall).stage == EmptyLot", parsed) && parsed);
+  // Still hard times: it stays down.
+  sys::yearlyTown(w);
+  CHECK(sys::stageOf(w, w.building(w.townHall)) == BuildingStage::EmptyLot);
+  // Times recover and the treasury can pay: rebuilt.
+  w.peakPopulation = w.population();
+  w.treasury = cfg.economy.rebuildTownHallCost + cfg.economy.publicRepairReserve + 100;
+  sys::yearlyTown(w);
+  CHECK(sys::stageOf(w, w.building(w.townHall)) != BuildingStage::EmptyLot);
+  CHECK(w.treasury < cfg.economy.publicRepairReserve + 101 + 1e-6);
+  bool rebuilt = false;
+  for (const Fact& fact : w.facts) rebuilt = rebuilt || fact.text == w.building(w.townHall).name + " was rebuilt";
+  CHECK(rebuilt);
+}
+
+TEST_CASE(public_buildings_are_not_repaired_below_the_treasury_reserve) {
+  Fixture f(12);
+  World& w = f.w();
+  Building& hall = w.building(w.townHall);
+  hall.condition = 50;
+  w.treasury = w.cfg.economy.publicRepairReserve + 0.1; // less than one week of repairs above it
+  sys::weeklyBuildings(w);
+  CHECK(w.treasury >= w.cfg.economy.publicRepairReserve);
+  CHECK(w.building(w.townHall).condition < 50); // decayed, not repaired
+  w.treasury = 100000;
+  sys::weeklyBuildings(w);
+  CHECK(w.building(w.townHall).condition > 49.0);
+}

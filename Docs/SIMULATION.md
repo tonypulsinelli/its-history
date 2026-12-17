@@ -707,3 +707,10 @@ two saves byte for byte.
 - Only the player writes wills; NPCs don't.
 - Town culture effects are first-pass numbers; the design crew should tune them
   with the runner.
+
+## Hard times and Town Hall (QA-23)
+- Hard times: population under `economy.hardTimesPopulationShare` (0.5) of `World::peakPopulation`, prosperity under `hardTimesProsperityBelow` (0.3), or the treasury under `publicRepairReserve` (400).
+- In hard times, a standing Town Hall burns down with `townHallFireChancePerYear` (2%): condition 0 (EmptyLot), fact `fact.town_hall_burned`, and the archive kept there is lost like any building that reaches EmptyLot. Only hard times draw a random number, so a thriving town's run is unchanged.
+- Once times recover and the treasury can pay `rebuildTownHallCost` (2000) and still keep the reserve, a fallen Town Hall (Ruin or EmptyLot) is rebuilt to condition 80 (`fact.rebuilt`).
+- Public buildings and landmarks are not repaired when paying would take the treasury below `publicRepairReserve`.
+- `building(town_hall).stage == <Stage>` (Allegedly) is now evaluated; before QA-23 it was parsed but always false.

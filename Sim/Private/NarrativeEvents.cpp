@@ -1139,6 +1139,9 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       else if (k == "homeStage") {
         if (me && me->household != kNone && w.households[size_t(me->household)].home != kNone)
           r = int(stageOf(w, w.building(w.households[size_t(me->household)].home))) == int(c.rhs);
+      } else if (k == "townHallStage") {
+        // QA-23: parsed since NAR-11 but never evaluated, so "Allegedly" could never be granted.
+        r = w.townHall != kNone && int(stageOf(w, w.building(w.townHall))) == int(c.rhs);
       } else if (k == "otherDiedWithin") r = other && other->deathDay != kNone && w.today - other->deathDay <= Day(c.rhs);
       else if (k == "partnerDiedWithin") {
         const PersonId pid = me ? me->latePartner : kNone;
