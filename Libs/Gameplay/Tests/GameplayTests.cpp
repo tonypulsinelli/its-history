@@ -371,6 +371,51 @@ static void careerLadder() {
   CHECK(jobTitle(cfg, "Nowhere", 1).empty());
 }
 
+// GPL-12: where and when an unemployed player asks the sim for work.
+static void jobHunt() {
+  // A free place beats a full one; best wage first; ties keep the earlier entry.
+  std::vector<JobOpening> o(4);
+  o[0] = {10, 1.0, 1, 2.0};
+  o[1] = {11, 1.6, 0, 0.3}; // full, best wage
+  o[2] = {12, 1.2, 2, 2.0};
+  o[3] = {13, 1.2, 1, 2.0}; // same wage as 12: 12 wins
+  CHECK(pickOpening(o, 0.9, true) == 2);
+  CHECK(pickOpening({}, 0.9, true) == -1);
+  // Every place full: only where the player outdoes the weakest worker.
+  for (JobOpening& j : o) j.freeSlots = 0;
+  o[0].weakestPerformance = 0.2;
+  o[1].weakestPerformance = 0.7;
+  o[2].weakestPerformance = 0.5;
+  o[3].weakestPerformance = 0.6;
+  CHECK(pickOpening(o, 0.55, true) == 2); // 10 and 12 take them; 12 pays more
+  CHECK(pickOpening(o, 0.8, true) == 1);  // outdoes everyone: the best wage
+  CHECK(pickOpening(o, 0.35, true) == 0);
+  CHECK(pickOpening(o, 0.1, true) == -1); // outdoes nobody
+  CHECK(pickOpening(o, 0.2, true) == -1); // equal isn't outdoing (the sim needs more)
+  CHECK(pickOpening(o, 0.9, false) == -1); // not allowed to bump anyone
+  CHECK(pickOpening(o, std::nan(""), true) == -1);
+  // How often: 1 always, 0 never, in between about that share of seasons, stable per key.
+  int yes = 0;
+  for (int64_t season = 0; season < 4000; ++season) {
+    CHECK(applyThisSeason(1.0, 7, season));
+    CHECK(!applyThisSeason(0.0, 7, season));
+    CHECK(!applyThisSeason(std::nan(""), 7, season));
+    yes += applyThisSeason(0.25, 7, season) ? 1 : 0;
+  }
+  CHECK(yes > 900 && yes < 1100);
+  CHECK(applyThisSeason(0.25, 99, 3) == applyThisSeason(0.25, 99, 3));
+  // The defaults: every style but the slacker asks every season.
+  const GameplayConfig cfg = C();
+  NEAR(cfg.jobHunt.autopilotChance, 1.0, 0);
+  NEAR(cfg.jobHunt.leanChance, 1.0, 0);
+  CHECK(cfg.jobHunt.slackerChance < 0.5 && cfg.jobHunt.outdoWeakest);
+  GameplayConfig bad = cfg;
+  bad.jobHunt.slackerChance = 1.5;
+  CHECK(!validate(bad).empty());
+  bad.jobHunt.slackerChance = std::nan("");
+  CHECK(!validate(bad).empty());
+}
+
 // --- risk and health ---------------------------------------------------------------
 
 static void dares() {
@@ -1297,6 +1342,7 @@ int main(int argc, char** argv) {
       {"obligations", obligations},
       {"performanceAndGrades", performanceAndGrades},
       {"careerLadder", careerLadder},
+      {"jobHunt", jobHunt},
       {"dares", dares},
       {"habitsAndHealth", habitsAndHealth},
       {"keepToSelf", keepToSelf},

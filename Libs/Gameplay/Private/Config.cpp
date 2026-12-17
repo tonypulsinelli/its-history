@@ -506,6 +506,12 @@ std::string validate(const GameplayConfig& c) {
     return "mood: band edges must increase";
   if (!(c.career.poorBelow < c.career.goodAtOrAbove)) return "career: poorBelow must be < goodAtOrAbove";
   if (c.career.levels < 1) return "career.levels must be >= 1";
+  {
+    const JobHuntConfig& j = c.jobHunt;
+    const double chances[] = {j.autopilotChance, j.leanChance, j.diligentChance, j.slackerChance, j.daredevilChance};
+    for (double x : chances)
+      if (!(x >= 0.0 && x <= 1.0)) return "jobHunt: every chance must be in [0, 1]";
+  }
   if (!(c.pacing.fastMultiplier >= 1 && c.pacing.ultraMultiplier >= c.pacing.fastMultiplier &&
         std::isfinite(c.pacing.ultraMultiplier)))
     return "pacing: need 1 <= fast <= ultra";

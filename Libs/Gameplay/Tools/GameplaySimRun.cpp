@@ -20,7 +20,8 @@
 // --check: exits non-zero unless the run is deterministic (each seed and style
 // played twice gives the same State hash) and the wiring shows up: the sim keeps
 // every lever it is given (read back from the Person), every style has school
-// seasons, a lean or diligent worker gets promoted by the sim, the daredevil's
+// seasons, every style but slacker holds a job in some life (GPL-12: the player
+// asks for work with applyForJob), a lean or diligent worker gets promoted by the sim, the daredevil's
 // dares reach the sim, and every dare death carries its place. Signs (GPL-05):
 // every omen kind in the sim's pool has a gameplay case, and an omen the sim
 // marks met reads as met from the counts too (for kinds that never go back).
@@ -34,6 +35,7 @@
 // spends, so State hashes don't change.
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryGameplay/Gameplay.h"
+#include "ItsHistoryGameplay/SimJobs.h"
 #include "ItsHistoryGameplay/SimSigns.h"
 #include "Policies.h"
 #if IHG_WITH_BUILD
@@ -58,6 +60,8 @@ namespace {
 // diligent: shines in a good mood, exercises and eats well.
 // slacker: coasts and skips in a low mood, smokes and drinks.
 // daredevil: plays like lean but takes a Reckless or Deadly dare now and then.
+// Every style but slacker asks the sim for work each season while unemployed
+// (GPL-12, jobHunt in gameplay.json); the slacker only now and then.
 enum class Style : uint8_t { Lean, Diligent, Slacker, Daredevil };
 const char* toString(Style s) {
   return s == Style::Lean ? "lean" : s == Style::Diligent ? "diligent" : s == Style::Slacker ? "slacker" : "daredevil";
@@ -92,6 +96,8 @@ struct LifeLog {
   int grades[5] = {0, 0, 0, 0, 0}; // A B C D F
   int maxLevel = 0, lastLevel = 0, levelChanges = 0;
   int daresAsked = 0, daresTaken = 0, daresRefused = 0;
+  int jobAsks = 0, jobHires = 0; // GPL-12: applyForJob calls, and the ones the sim said yes to
+  double firstJobAge = -1.0;     // age at the first season start with a job (-1: never)
   int leversLost = 0; // a lever the sim didn't keep (read back after setting it)
   double healthScore = 0.0;
   double lifestyle = 0.5;
@@ -178,6 +184,10 @@ private:
       ihg::setHabit(cfg_, health_, "heavy_drinking", true, age);
     }
 
+    // Looking for work (GPL-12): an unemployed adult of working age, not in
+    // school, asks the sim once a season (by style) where it could hire them.
+    lookForWork(api, meId, seed, season);
+
     // School or work this season (the sim decides enrolment and hiring).
     // Same rule as UIHGameplaySubsystem: the sim teaches everyone of school age
     // while the school is open (pupils have no workplace); the rest with a
@@ -187,6 +197,7 @@ private:
     const bool schoolOpen = w.school != ih::kNone && w.building(w.school).open;
     const bool pupil = schoolOpen && age >= double(pop.schoolStartAge) && age < double(pop.schoolEndAge);
     const bool employed = place != ih::kNone && !pupil;
+    if (employed && log.firstJobAge < 0.0) log.firstJobAge = age;
     if (pupil || employed) {
       ihg::SeasonInput in;
       in.stance = stanceFor(season);
@@ -231,6 +242,25 @@ private:
     readSigns(api.world());
     // The daredevil takes a risky dare now and then; the sim rolls it.
     if (style_ == Style::Daredevil) tryDare(api, age, seed, season);
+  }
+
+  double jobHuntChance() const {
+    const ihg::JobHuntConfig& j = cfg_.jobHunt;
+    switch (style_) {
+    case Style::Diligent: return j.diligentChance;
+    case Style::Slacker: return j.slackerChance;
+    case Style::Daredevil: return j.daredevilChance;
+    default: return j.leanChance;
+    }
+  }
+
+  void lookForWork(ih::PlayerApi& api, ih::PersonId meId, uint64_t seed, int64_t season) {
+    const ih::World& w = api.world();
+    if (!ihg::simJobSeeker(w, meId) || !ihg::applyThisSeason(jobHuntChance(), seed, season)) return;
+    const ih::BuildingId at = ihg::simPickWorkplace(w, meId, cfg_.jobHunt.outdoWeakest);
+    if (at == ih::kNone) return;
+    ++log.jobAsks;
+    if (api.applyForJob(at)) ++log.jobHires;
   }
 
   void readSigns(const ih::World& w) {
@@ -326,6 +356,8 @@ private:
 
 struct Totals {
   int lives = 0, schoolLives = 0, workLives = 0, promotions = 0, leversLost = 0;
+  int adultLives = 0, jobAsks = 0, jobHires = 0; // adultLives: lived to population.adultAge
+  double firstJobAge = 0.0;                      // summed over lives that worked
   int daresAsked = 0, daresTaken = 0, dareDeaths = 0, accidentDareDeaths = 0;
   int signs = 0, signsMet = 0, signMismatches = 0;
   double years = 0.0;
@@ -682,6 +714,10 @@ int main(int argc, char** argv) {
         t.years += l.deathAge;
         if (l.schoolSeasons > 0) ++t.schoolLives;
         if (l.workSeasons > 0) ++t.workLives;
+        if (l.deathAge >= double(simCfg.population.adultAge)) ++t.adultLives;
+        t.jobAsks += l.jobAsks;
+        t.jobHires += l.jobHires;
+        if (l.firstJobAge >= 0.0) t.firstJobAge += l.firstJobAge;
         t.promotions += l.maxLevel > 1 ? l.maxLevel - 1 : 0;
         t.leversLost += l.leversLost;
         t.daresAsked += l.daresAsked;
@@ -706,8 +742,9 @@ int main(int argc, char** argv) {
                       l.schoolSeasons, l.schoolPerf / l.schoolSeasons, l.grades[0], l.grades[1], l.grades[2],
                       l.grades[3], l.grades[4]);
         if (l.workSeasons)
-          std::printf("    work %d seasons, avg %.2f -> sim career level %d (top %d, %d moves)\n", l.workSeasons,
-                      l.workPerf / l.workSeasons, l.lastLevel, l.maxLevel, l.levelChanges);
+          std::printf("    work %d seasons from age %.1f, avg %.2f -> sim career level %d (top %d, %d moves)\n",
+                      l.workSeasons, l.firstJobAge, l.workPerf / l.workSeasons, l.lastLevel, l.maxLevel, l.levelChanges);
+        if (l.jobAsks) std::printf("    asked the sim for work %d times, hired %d\n", l.jobAsks, l.jobHires);
         std::printf("    health score %.0f -> lifestyle %.2f; dares %d asked, %d rolled by the sim, %d refused\n",
                     l.healthScore, l.lifestyle, l.daresAsked, l.daresTaken, l.daresRefused);
         std::printf("    signs %d (%d met, %d read in the Almanac), band changes in %d seasons\n", l.signs, l.signsMet,
@@ -752,6 +789,14 @@ int main(int argc, char** argv) {
     std::printf("  %3d/%-3d %10d  %d/%d, %d  %d/%d\n", t.workLives, t.lives, t.promotions, t.daresTaken, t.daresAsked,
                 t.dareDeaths, t.signsMet, t.signs);
   }
+  std::printf("Looking for work (GPL-12): lives that ever worked, of lives that reached %d; applyForJob hired/asked; mean age at first job\n",
+              simCfg.population.adultAge);
+  for (size_t si = 0; si < styles.size(); ++si) {
+    const Totals& t = totals[si];
+    std::printf("  %-9s worked %d/%d adult lives (%.0f%%), hired %d/%d asks, first job at %.1f\n", toString(styles[si]),
+                t.workLives, t.adultLives, t.adultLives ? 100.0 * t.workLives / t.adultLives : 0.0, t.jobHires,
+                t.jobAsks, t.workLives ? t.firstJobAge / t.workLives : 0.0);
+  }
   std::printf("Reference %.0f-year life (lean-back / skipper):", simCfg.pacing.referenceLifeYears);
   for (const auto& p : presets) {
     const double sec = ih::realSecondsPerSimDay(simCfg, p.name);
@@ -783,9 +828,13 @@ int main(int argc, char** argv) {
         std::printf("FAIL %s: worked but the sim never promoted\n", toString(styles[si]));
         ok = false;
       }
-      // Hiring is the sim's job market, not gameplay wiring: report, don't fail
-      // (a small sample can miss every hire; SIM's player job-market card owns it).
-      if (t.workLives == 0) std::printf("NOTE %s: nobody was hired in this sample\n", toString(styles[si]));
+      // GPL-12: the player asks for work (applyForJob, SIM-23), so every style
+      // but the slacker (who rarely asks) must hold a job in some life.
+      if (t.workLives == 0) {
+        const bool must = styles[si] != Style::Slacker;
+        std::printf("%s %s: nobody was hired in this sample\n", must ? "FAIL" : "NOTE", toString(styles[si]));
+        if (must) ok = false;
+      }
       if (t.accidentDareDeaths != t.dareDeaths) { std::printf("FAIL %s: a dare death has no place\n", toString(styles[si])); ok = false; }
       if (t.signMismatches) {
         std::printf("FAIL %s: the sim met a Sign the counts don't show %d times\n", toString(styles[si]), t.signMismatches);
