@@ -45,6 +45,8 @@ public class ItsHistoryAudio : ModuleRules
 		PrivateDependencyModuleNames.Add("ItsHistoryLighting");
 		// Traffic (UIHVehiclesSubsystem::GetAudibleVehicles).
 		PrivateDependencyModuleNames.Add("ItsHistoryVehicles");
+		// Indoors (AIHInteriorActor boxes: rain on the roof, the street behind walls).
+		PrivateDependencyModuleNames.Add("ItsHistoryInteriors");
 	}
 
 	void WriteMissingLibWrappers(string LibDir)
