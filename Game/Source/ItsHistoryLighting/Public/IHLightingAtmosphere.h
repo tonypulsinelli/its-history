@@ -125,6 +125,9 @@ protected:
 
 	void PushWaterToMPC();
 
+	/** LGT-16: per-life grades from World art's grades.json into this atmosphere's own copy of the look. */
+	void ApplyLifeGrades();
+
 	uint64 LastSeed = 1;
 	bool bSimStorm = false;
 	bool bSimFlood = false;

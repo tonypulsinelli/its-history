@@ -16,10 +16,13 @@
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/PackageName.h"
+#include "UObject/SoftObjectPath.h"
 
 #include "IHLightingConfig.h"
 
 IH_LGT_BEGIN
+#include "ItsHistoryLighting/LifeGrades.h"
 #include "ItsHistoryLighting/Water.h"
 #include "ItsHistoryLighting/Interior.h"
 IH_LGT_END
@@ -159,6 +162,7 @@ void AIHLightingAtmosphere::BeginPlay()
 {
 	Super::BeginPlay();
 	if (!bConfigLoaded) ReloadConfig();
+	ApplyLifeGrades();
 
 	// LGT-04 materials (built by Game/Scripts/ith_lgt_surfaces.py); without them the town just stays dry.
 	const FVector Extent(SurfaceDecalHalfSize, SurfaceDecalHalfSize, SurfaceDecalHalfSize); // X = projection depth (down)
@@ -447,4 +451,76 @@ void AIHLightingAtmosphere::PushWaterToMPC()
 	}
 	const FName TintName(TEXT("Tint"));
 	if (WaterMPCNames.Contains(TintName)) UKismetMaterialLibrary::SetVectorParameterValue(this, WaterMPC, TintName, Water.Tint);
+}
+
+void AIHLightingAtmosphere::ApplyLifeGrades()
+{
+	// A hand-made EraLook asset with its own GapGrades wins; otherwise grades.json fills a copy.
+	if (!Look || Look->GapGrades.Num() > 0) return;
+	const FString Candidates[] = {
+		FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/World/grades.json"),
+		FPaths::ProjectDir() / TEXT("../Data/World/grades.json"),
+	};
+	FString Text, Path;
+	for (const FString& P : Candidates)
+	{
+		if (FFileHelper::LoadFileToString(Text, *P)) { Path = P; break; }
+	}
+	if (Path.IsEmpty())
+	{
+		UE_LOG(LogItsHistory, Warning, TEXT("Lighting: grades.json not found; lives keep the built-in grade."));
+		return;
+	}
+	ihl::LifeGrades G;
+	std::string Error;
+	if (!ihl::loadLifeGrades(std::string(TCHAR_TO_UTF8(*Text)), G, Error))
+	{
+		UE_LOG(LogItsHistory, Error, TEXT("Lighting: %s rejected (%s); lives keep the built-in grade."), *Path, UTF8_TO_TCHAR(Error.c_str()));
+		return;
+	}
+
+	UIHEraLook* Copy = DuplicateObject<UIHEraLook>(Look, this);
+	auto MakeGrade = [](const ihl::LifeGradeBand& B)
+	{
+		// The colour is baked into World art's LUT; the rest stays neutral (grades.json _doc).
+		FIHGrade Out;
+		Out.Saturation = 1.f;
+		Out.Contrast = 1.f;
+		Out.Tint = FLinearColor::White;
+		Out.WhiteTemp = 6500.f;
+		Out.Vignette = float(B.vignette);
+		Out.FilmGrain = float(B.grain);
+		const FString Id = UTF8_TO_TCHAR(B.id.c_str());
+		const FString Asset = FString::Printf(TEXT("/Game/ItsHistory/World/LUTs/T_LUT_ITH_%s.T_LUT_ITH_%s"), *Id, *Id);
+		if (FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Asset)))
+		{
+			Out.Lut = TSoftObjectPtr<UTexture>(FSoftObjectPath(Asset));
+			Out.LutIntensity = 1.f;
+		}
+		else
+		{
+			UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s not imported (run World art's ith_import_luts); grade '%s' has no colour."), *Asset, *Id);
+		}
+		return Out;
+	};
+	Copy->GapGrades.Reset();
+	for (const ihl::LifeGradeBand& B : G.bands)
+	{
+		FIHGapGrade Band;
+		Band.Id = FName(UTF8_TO_TCHAR(B.id.c_str()));
+		Band.MinGapYears = B.minGapYears;
+		Band.MaxGapYears = B.maxGapYears;
+		Band.Grade = MakeGrade(B);
+		Copy->GapGrades.Add(Band);
+		if (B.id == G.firstLife) Copy->FirstLifeGrade = Band.Grade;
+	}
+	Copy->UpkeepDesaturation = float(G.upkeepDesaturation);
+	// The years between lives blend through the Echo memory grade.
+	Copy->TimeSkipGrade.Saturation = float(G.echo.saturation);
+	Copy->TimeSkipGrade.Contrast = float(G.echo.contrast);
+	Copy->TimeSkipGrade.Vignette = float(G.echo.vignette);
+	const FLinearColor Amber = ToLinear(G.echo.highlightTint);
+	Copy->TimeSkipGrade.Tint = FMath::Lerp(FLinearColor::White, Amber, float(G.echo.highlightTintStrength));
+	Look = Copy;
+	UE_LOG(LogItsHistory, Log, TEXT("Lighting: %d life grades from %s (first life '%s')."), Copy->GapGrades.Num(), *Path, UTF8_TO_TCHAR(G.firstLife.c_str()));
 }
