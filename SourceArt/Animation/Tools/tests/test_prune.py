@@ -44,5 +44,10 @@ check(not any(n in ("SandboxCharacter_CMC", "SandboxCharacter_CMC_ABP", "SKM_UEF
 check(set(P.NOTIFY_NAMES) <= set(P.NAMES) and "GM_Sandbox" not in P.NOTIFY_NAMES, "notify names")
 check("LevelBlock_Traversable" in P.KEEP and "LevelBlock_Traversable" not in P.NAMES, "traversal block kept")
 check("SandboxCharacter_CMC" not in P.NAMES and "AC_TraversalLogic" not in P.NAMES, "CMC sample + traversal kept")
+deps = {"/G/L/Trav": ["/G/L/Block", "/Engine/X"], "/G/L/Block": ["/G/L/Mat", "/G/L/Trav"], "/G/L/Mat": [],
+        "/G/L/Logo": []}
+kept = P.kept_closure({"/G/L/Trav"}, ["/G/L/Trav", "/G/L/Block", "/G/L/Mat", "/G/L/Logo"], lambda p: deps.get(p, []))
+check(kept == {"/G/L/Trav", "/G/L/Block", "/G/L/Mat"}, "keep closure: %s" % kept)
+check(P.kept_closure(set(), ["/G/L/Logo"], lambda p: []) == set(), "empty keep")
 print("test_prune: all passed" if not fails else "%d failed" % fails)
 sys.exit(1 if fails else 0)
