@@ -107,6 +107,30 @@ struct Thunder {
 };
 Thunder thunderForStrike(uint32_t seed, int strike, double lightning);
 
+// --- Vehicles (AUD-07) -----------------------------------------------------
+// Families from the Vehicles studio's engineSound (Data/Vehicles/vehicles.json).
+enum class VehicleFamily : uint8_t { Car80s, Car90s, CarModern, EV, Truck, Bus, Bike, Unknown };
+VehicleFamily vehicleFamilyFromName(const char* engineSound); // "VEH_Car80s" etc., case-insensitive
+const char* vehicleFamilyName(VehicleFamily f);              // "Car80s"
+// Events keys for a family's loops, or "" when it has none (EV: no idle;
+// Bike: Freewheel as its drive loop, no idle).
+const char* vehicleIdleEvent(VehicleFamily f);
+const char* vehicleDriveEvent(VehicleFamily f);
+const char* vehicleHornEvent(VehicleFamily f); // Bike rings its bell
+
+// Mirrors FIHAudibleVehicle::Mode.
+enum class VehicleMode : uint8_t { Parked, Pulling, Driving, Waiting, Stopped };
+
+struct VehicleVoice {
+  double idle = 0, drive = 0, rattle = 0; // gains 0..1
+  double pitch = 1;                       // for both engine loops
+};
+// Idle while waiting with the engine on, cross-fading (equal power) to the
+// drive loop between 1 and 6 m/s; pitch 0.8 + speed/25, capped at 1.6; the
+// rattle layer = wear, a little louder when braking or pulling away.
+// Parked: silent.
+VehicleVoice vehicleVoice(VehicleFamily f, double speedMps, bool braking, VehicleMode mode, double wear01);
+
 // What the director does on each cue of the time-skip cinematic
 // (UIHCinematicsSubsystem::OnSkipCue). Events keys in brackets.
 enum class SkipAction : uint8_t {

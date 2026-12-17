@@ -295,6 +295,42 @@ static void weather() {
   CHECK(bedMix(fair).thrivingDay == 1.0 && bedMix(fair).rainLight == 0.0);
 }
 
+static void vehicles() {
+  CHECK(vehicleFamilyFromName("VEH_Car80s") == VehicleFamily::Car80s);
+  CHECK(vehicleFamilyFromName("veh_bus") == VehicleFamily::Bus && vehicleFamilyFromName("EV") == VehicleFamily::EV);
+  CHECK(vehicleFamilyFromName("VEH_Hovercraft") == VehicleFamily::Unknown && vehicleFamilyFromName(nullptr) == VehicleFamily::Unknown);
+  CHECK(std::string(vehicleFamilyName(VehicleFamily::CarModern)) == "CarModern");
+  // Every family's events match the manifest's keys (VEH_<Family>_Idle/_Drive).
+  for (VehicleFamily f : {VehicleFamily::Car80s, VehicleFamily::Car90s, VehicleFamily::CarModern, VehicleFamily::Truck, VehicleFamily::Bus}) {
+    CHECK(std::string(vehicleIdleEvent(f)) == std::string("VEH_") + vehicleFamilyName(f) + "_Idle");
+    CHECK(std::string(vehicleDriveEvent(f)) == std::string("VEH_") + vehicleFamilyName(f) + "_Drive");
+  }
+  CHECK(std::string(vehicleIdleEvent(VehicleFamily::EV)).empty() && std::string(vehicleDriveEvent(VehicleFamily::EV)) == "VEH_EV_Drive");
+  CHECK(std::string(vehicleDriveEvent(VehicleFamily::Bike)) == "VEH_Bike_Freewheel" && std::string(vehicleHornEvent(VehicleFamily::Bike)) == "VEH_Bike_Bell");
+  CHECK(std::string(vehicleHornEvent(VehicleFamily::Bus)) == "VEH_Horn_Bus" && std::string(vehicleHornEvent(VehicleFamily::EV)) == "VEH_Horn_Modern");
+  // Parked is silent; waiting idles; cruising drives; equal power across the change.
+  VehicleVoice parked = vehicleVoice(VehicleFamily::Car80s, 0, false, VehicleMode::Parked, 0.5);
+  CHECK(parked.idle == 0 && parked.drive == 0 && parked.rattle == 0);
+  VehicleVoice wait = vehicleVoice(VehicleFamily::Car80s, 0, false, VehicleMode::Waiting, 0);
+  CHECK(wait.idle == 1 && wait.drive == 0 && near(wait.pitch, 0.8));
+  VehicleVoice cruise = vehicleVoice(VehicleFamily::Car80s, 12, false, VehicleMode::Driving, 0);
+  CHECK(cruise.idle < 1e-9 && cruise.drive == 1 && near(cruise.pitch, 0.8 + 12.0 / 25.0));
+  VehicleVoice mid = vehicleVoice(VehicleFamily::Truck, 3.5, false, VehicleMode::Driving, 0);
+  CHECK(near(mid.idle * mid.idle + mid.drive * mid.drive, 1.0, 1e-9));
+  CHECK(vehicleVoice(VehicleFamily::Bus, 40, false, VehicleMode::Driving, 0).pitch == 1.6);
+  // EV: silent standing, whine when moving. Bike: only while rolling.
+  CHECK(vehicleVoice(VehicleFamily::EV, 0, false, VehicleMode::Waiting, 0).drive == 0);
+  CHECK(vehicleVoice(VehicleFamily::EV, 8, false, VehicleMode::Driving, 0).drive == 1);
+  CHECK(vehicleVoice(VehicleFamily::Bike, 0, false, VehicleMode::Waiting, 0).drive == 0);
+  CHECK(vehicleVoice(VehicleFamily::Bike, 5, false, VehicleMode::Driving, 0).drive == 1);
+  // Rattle follows wear, louder braking; NaN speed is treated as stopped.
+  VehicleVoice worn = vehicleVoice(VehicleFamily::Car80s, 10, false, VehicleMode::Driving, 0.8);
+  VehicleVoice wornBrake = vehicleVoice(VehicleFamily::Car80s, 10, true, VehicleMode::Driving, 0.8);
+  CHECK(worn.rattle > 0.7 && wornBrake.rattle == 1.0 && vehicleVoice(VehicleFamily::Car80s, 10, false, VehicleMode::Driving, 0).rattle == 0);
+  VehicleVoice junk = vehicleVoice(VehicleFamily::Car90s, std::numeric_limits<double>::quiet_NaN(), false, VehicleMode::Driving, std::numeric_limits<double>::quiet_NaN());
+  CHECK(junk.idle == 1 && junk.rattle == 0 && std::isfinite(junk.pitch));
+}
+
 int main() {
   headIsInvariant();
   tailsFillOneBar();
@@ -311,6 +347,7 @@ int main() {
   skipCues();
   edgeInputs();
   weather();
+  vehicles();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }
