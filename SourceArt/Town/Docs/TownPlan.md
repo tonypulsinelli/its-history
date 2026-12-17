@@ -210,14 +210,14 @@ lots by name; the graph only has to make that trip look right.
    kit instead (`Tools/kitdress.py`, placed by `Editor/ith_town_kit.py` from the same
    script): the `storefront` recipe (4 cells wide, a 400 cm shop storey with shopfronts, a
    door and steps, one or two flats, flat roof and parapet, sign band and awnings), two-bay
-   garages and sheds with a front gable, `SM_Hedge_1x1` runs round the gardens, and the
+   garages and sheds with a front gable, `SM_Hedge_1x1` runs along the gardens' fronts and sides, and the
    `church` recipe (three-cell nave with lancet sides, steep gable, a four-storey tower
    before the door, `SM_Steeple`). Each district level gets one HISM actor per kit mesh and
    material set (tag `ITH_TownKit`, folder `Town/Kit`, custom data 0 = wear bias). A
    plinth under each body reaches 30 cm below the lowest ground. The blockout mesh keeps
    only the Undertow, the water tower, the Rivoli, the Falls Mall and the bridge truss
    (Downtown and the Bluff have no blockout mesh left). Needs World's kit imported first
-   (`Game/Scripts/ith_world_kit.py`). Prints `ITH_TOWN_KIT=3283`.
+   (`Game/Scripts/ith_world_kit.py`). Prints `ITH_TOWN_KIT=3383`.
    Sim buildings and Wren Street stay Slice's. Slice streams each level like
    `L_Town_Terrain` (`ULevelStreamingDynamic::LoadLevelInstance` at the origin).
 4. **`UIHTownLayout`** (GameInstance subsystem, `Game/Source/ItsHistoryTown`) loads

@@ -70,7 +70,7 @@
    ],
    "yaw": 90.0,
    "wear_bias": 0.227,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -84,7 +84,7 @@
    ],
    "yaw": 90.0,
    "wear_bias": 0.192,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -98,7 +98,7 @@
    ],
    "yaw": 90.0,
    "wear_bias": 0.08,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -252,7 +252,7 @@
    ],
    "yaw": 90.0,
    "wear_bias": 0.132,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "shop",
@@ -350,7 +350,7 @@
    ],
    "yaw": 270.0,
    "wear_bias": 0.163,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "shop",
@@ -560,7 +560,7 @@
    ],
    "yaw": 272.7,
    "wear_bias": 0.265,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "shed",
@@ -616,7 +616,7 @@
    ],
    "yaw": 272.7,
    "wear_bias": 0.213,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -644,7 +644,7 @@
    ],
    "yaw": 90.0,
    "wear_bias": 0.23,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -658,7 +658,7 @@
    ],
    "yaw": 0.0,
    "wear_bias": 0.138,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -672,7 +672,7 @@
    ],
    "yaw": 0.0,
    "wear_bias": 0.13,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -700,7 +700,7 @@
    ],
    "yaw": 0.0,
    "wear_bias": 0.081,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -714,7 +714,7 @@
    ],
    "yaw": 0.0,
    "wear_bias": 0.218,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -756,7 +756,7 @@
    ],
    "yaw": 292.6,
    "wear_bias": 0.255,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -770,7 +770,7 @@
    ],
    "yaw": 292.6,
    "wear_bias": 0.104,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -784,7 +784,7 @@
    ],
    "yaw": 256.0,
    "wear_bias": 0.266,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -826,7 +826,7 @@
    ],
    "yaw": 256.0,
    "wear_bias": 0.015,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -840,7 +840,7 @@
    ],
    "yaw": 256.0,
    "wear_bias": 0.033,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -882,7 +882,7 @@
    ],
    "yaw": 203.2,
    "wear_bias": 0.175,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "shed",
@@ -910,7 +910,7 @@
    ],
    "yaw": 203.2,
    "wear_bias": 0.292,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -938,7 +938,7 @@
    ],
    "yaw": 203.2,
    "wear_bias": 0.187,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -966,7 +966,7 @@
    ],
    "yaw": 183.4,
    "wear_bias": 0.094,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "shed",
@@ -1008,7 +1008,7 @@
    ],
    "yaw": 183.4,
    "wear_bias": 0.194,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1022,7 +1022,7 @@
    ],
    "yaw": 183.4,
    "wear_bias": 0.165,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -1134,7 +1134,7 @@
    ],
    "yaw": 179.4,
    "wear_bias": 0.169,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1148,7 +1148,7 @@
    ],
    "yaw": 179.4,
    "wear_bias": 0.258,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "shed",
@@ -1190,7 +1190,7 @@
    ],
    "yaw": 179.4,
    "wear_bias": 0.097,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "shed",
@@ -1218,7 +1218,7 @@
    ],
    "yaw": 80.0,
    "wear_bias": 0.223,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1232,7 +1232,7 @@
    ],
    "yaw": 80.0,
    "wear_bias": 0.205,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1246,7 +1246,7 @@
    ],
    "yaw": 80.0,
    "wear_bias": 0.143,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1260,7 +1260,7 @@
    ],
    "yaw": 101.3,
    "wear_bias": 0.126,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1274,7 +1274,7 @@
    ],
    "yaw": 101.3,
    "wear_bias": 0.009,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1288,7 +1288,7 @@
    ],
    "yaw": 101.3,
    "wear_bias": 0.138,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1302,7 +1302,7 @@
    ],
    "yaw": 101.3,
    "wear_bias": 0.276,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -1330,7 +1330,7 @@
    ],
    "yaw": 101.3,
    "wear_bias": 0.155,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -1372,7 +1372,7 @@
    ],
    "yaw": 161.6,
    "wear_bias": 0.113,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1386,7 +1386,7 @@
    ],
    "yaw": 161.6,
    "wear_bias": 0.196,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1400,7 +1400,7 @@
    ],
    "yaw": 161.6,
    "wear_bias": 0.215,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1414,7 +1414,7 @@
    ],
    "yaw": 183.8,
    "wear_bias": 0.299,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1428,7 +1428,7 @@
    ],
    "yaw": 183.8,
    "wear_bias": 0.114,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -1456,7 +1456,7 @@
    ],
    "yaw": 183.8,
    "wear_bias": 0.008,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -1484,7 +1484,7 @@
    ],
    "yaw": 183.8,
    "wear_bias": 0.014,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1498,7 +1498,7 @@
    ],
    "yaw": 3.8,
    "wear_bias": 0.033,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -1526,7 +1526,7 @@
    ],
    "yaw": 0.0,
    "wear_bias": 0.278,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1540,7 +1540,7 @@
    ],
    "yaw": 324.5,
    "wear_bias": 0.054,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "shed",
@@ -1568,7 +1568,7 @@
    ],
    "yaw": 324.5,
    "wear_bias": 0.051,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garage",
@@ -1596,7 +1596,7 @@
    ],
    "yaw": 277.1,
    "wear_bias": 0.184,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1610,7 +1610,7 @@
    ],
    "yaw": 277.1,
    "wear_bias": 0.207,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1624,7 +1624,7 @@
    ],
    "yaw": 277.1,
    "wear_bias": 0.118,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1638,7 +1638,7 @@
    ],
    "yaw": 97.1,
    "wear_bias": 0.063,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "garden",
@@ -1652,7 +1652,7 @@
    ],
    "yaw": 270.0,
    "wear_bias": 0.244,
-   "parts": 7
+   "parts": 9
   },
   {
    "kind": "church",

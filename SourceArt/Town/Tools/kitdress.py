@@ -13,15 +13,17 @@ like every other building:
     with a front gable; gardens get World's clipped hedge (SM_Hedge_1x1) along the front
     and sides.
   * St. Agnes: the 'church' recipe. A three-cell nave with lancet sides and a steep gable,
-    a four-storey tower before the door, World's steeple on top, steps to Church Lane.
+    a four-storey entrance tower (door at its foot) before the nave's front, World's steeple
+    on top, steps to Church Lane.
 
 The Undertow, the water tower, the Rivoli, the Falls Mall and the Iron Bridge truss have no
 kit recipe yet and stay in the district blockout mesh.
 
 Frames (where each building stands) come from districts.Districts(kit=True), so nothing
 moves. Data/Town/kit_buildings.json is the committed contract (one row per building: kind,
-lot, district, level, world location and yaw, wear bias). The module instances are made
-from it here, at editor time, by SourceArt/Town/Editor/ith_town_kit.py: one HISM actor per
+lot, district, level, world location and yaw, wear bias); --check keeps it equal to the code.
+The module instances are computed by this module (KitDress.instances) at editor time and
+placed by SourceArt/Town/Editor/ith_town_kit.py: one HISM actor per
 (district, mesh, material set), custom data like World's street dressing
 (0 wear bias, 1 tint, 2 fails_below).
 
@@ -224,7 +226,8 @@ def hedges(fr):
     fx, fy = fr["lot"][0] * CM, fr["lot"][1] * CM
     b = Building({"Foliage": "MI_ITH_Foliage_Hedge"})
     hx, hy = fx / 2 - 40.0, fy / 2 - 40.0
-    runs = (((-hx, -hy), (hx, -hy)), ((-hx, hy), (-hx, -hy + 80.0)), ((hx, -hy + 80.0), (hx, hy)))
+    # the front run spans the whole footprint; the sides start at its inner face, so the corners close
+    runs = (((-fx / 2, -hy), (fx / 2, -hy)), ((-hx, hy), (-hx, -hy + 40.0)), ((hx, -hy + 40.0), (hx, hy)))
     for a, e in runs:
         L = math.hypot(e[0] - a[0], e[1] - a[1])
         n = max(1, int(round(L / CELL)))

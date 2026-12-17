@@ -7,8 +7,8 @@ What it does (safe to re-run; it only replaces its own assets and actors):
      since TWN-17 only what World's kit has no recipe for (the Undertow, the water tower, the
      Rivoli, the Falls Mall, the Iron Bridge truss).
   2. Imports them under /Game/ItsHistory/Town/Meshes (Interchange layout,
-     Meshes/<Name>/StaticMeshes/<Name>; slots WallA, WallB, WallC, Roof, Glass, Trim, Hedge,
-     Screen) and saves everything there.
+     Meshes/<Name>/StaticMeshes/<Name>; slots WallC, Roof, Glass, Trim, Screen and, in old
+     kit=False runs, WallA, WallB, Hedge) and saves everything there.
   3. For each district in Data/Town/levels.json, opens or creates its level (the "level"
      path, e.g. /Game/ItsHistory/Town/Levels/LI_Town_Downtown: a plain level, no World
      Partition, so Slice can stream it or wrap it in a Level Instance), places the mesh at

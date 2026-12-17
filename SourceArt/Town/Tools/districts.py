@@ -115,7 +115,7 @@ class Districts:
         their row in self.placed). kit=False keeps the old grey boxes (the TWN-07 blockout)."""
         self.gen = gen
         self.kit = kit
-        self.kit_frames = []  # dicts: kind, key, district, centre (m), yaw, size (m), base (m) ...
+        self.kit_frames = []  # dicts: kind, key, district, centre (m), yaw; lot (m), storeys, street_z or nave
         self.t = gen.terrain
         self.levels = {d["id"]: d for d in gen.outputs()[2]["districts"]}
         self.meshes = {d: tm.Mesh(self.mesh_name(d)) for d in self.levels}

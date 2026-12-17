@@ -98,13 +98,16 @@ class KitDressTests(unittest.TestCase):
             pts = [(q[0] / CM, q[1] / CM) for q in e["shape"]]
             roads += [(a, b, half) for a, b in zip(pts, pts[1:])]
         for row, _, part, cs in self.each_part():
-            mid = (sum(c[0] for c in cs) / len(cs) / CM, sum(c[1] for c in cs) / len(cs) / CM)
-            for a, b, w in roads:
-                ab = (b[0] - a[0], b[1] - a[1])
-                l2 = ab[0] ** 2 + ab[1] ** 2
-                t = min(max(((mid[0] - a[0]) * ab[0] + (mid[1] - a[1]) * ab[1]) / l2, 0), 1)
-                d = math.hypot(mid[0] - a[0] - ab[0] * t, mid[1] - a[1] - ab[1] * t)
-                self.assertGreater(d, w, "%s %s sits on a road" % (row["lot"], part[0]))
+            for mid in [(c[0] / CM, c[1] / CM) for c in cs[::2]]:
+                self.off_roads(roads, mid, w_extra=0.0, what=(row["lot"], part[0]))
+
+    def off_roads(self, roads, mid, w_extra, what):
+        for a, b, w in roads:
+            ab = (b[0] - a[0], b[1] - a[1])
+            l2 = ab[0] ** 2 + ab[1] ** 2
+            t = min(max(((mid[0] - a[0]) * ab[0] + (mid[1] - a[1]) * ab[1]) / l2, 0), 1)
+            d = math.hypot(mid[0] - a[0] - ab[0] * t, mid[1] - a[1] - ab[1] * t)
+            self.assertGreater(d, w + w_extra, "%s %s sits on a road" % what)
 
     def test_buildings_meet_the_ground(self):
         """The plinth reaches below the ground everywhere under it; the floor is not buried."""
@@ -127,6 +130,25 @@ class KitDressTests(unittest.TestCase):
             mid = (sum(c[0] for c in cs) / len(cs), sum(c[1] for c in cs) / len(cs))
             g = t.height((mid[0] / CM, mid[1] / CM)) * CM
             self.assertAlmostEqual(min(c[2] for c in cs), g - 10.0, delta=1.0)
+
+    def test_hedges_close_at_the_corners(self):
+        """Every point along the garden's front and side lines lies inside some hedge piece."""
+        for row, b in self.k.buildings:
+            if row["kind"] != "garden":
+                continue
+            lot = self.lots[row["lot"]]
+            fx, fy = lot["footprint"][0], lot["footprint"][1]
+            boxes = []
+            for mesh, (x, y, z), yaw, sc, _ in b.parts:
+                size = self.mods[mesh]["size"]
+                pts = [kd.rot(yaw, i * size[0], j * size[1] * sc[1]) for i in (0, 1) for j in (0, 1)]
+                xs, ys = [x + p[0] for p in pts], [y + p[1] for p in pts]
+                boxes.append((min(xs) - 0.5, max(xs) + 0.5, min(ys) - 0.5, max(ys) + 0.5))
+            line = [(-fx / 2 + 40 + t * (fx - 80) / 60, -fy / 2 + 40) for t in range(61)]
+            line += [(s * (fx / 2 - 40), -fy / 2 + t * (fy - 40) / 60) for s in (-1, 1) for t in range(61)]
+            line += [(s * (fx / 2 - 1), -fy / 2 + 1) for s in (-1, 1)]  # the outer corners themselves
+            for p in line:
+                self.assertTrue(any(a <= p[0] <= b2 and c <= p[1] <= d for a, b2, c, d in boxes), (row["lot"], p))
 
     def test_walls_close_the_body(self):
         """Wall rows meet at the corners: the outer faces of a shop make one closed rectangle."""
