@@ -95,6 +95,18 @@ void UIHCinematicsSubsystem::EnsureCamera()
 	FActorSpawnParameters Params;
 	Params.ObjectFlags |= RF_Transient;
 	Camera = World->SpawnActor<ACineCameraActor>(ACineCameraActor::StaticClass(), FTransform::Identity, Params);
+	// CIN-05: one camera body for every scene, the same one the baked Level Sequences use
+	// (SourceArt/Cinematics/Baked): a Super 35 gate and a fast prime, so the plans' f-stops are real.
+	if (UCineCameraComponent* C = Camera ? Camera->GetCineCameraComponent() : nullptr)
+	{
+		C->Filmback.SensorWidth = 24.89f;
+		C->Filmback.SensorHeight = 18.67f;
+		C->LensSettings.MinFStop = 1.2f;
+		C->LensSettings.MaxFStop = 22.f;
+		C->LensSettings.MinimumFocusDistance = 15.f;
+		C->FocusSettings.FocusMethod = ECameraFocusMethod::Manual;
+		C->FocusSettings.bSmoothFocusChanges = false; // the plans already ease focus; smoothing would blur cuts
+	}
 }
 
 AIHCharacter* UIHCinematicsSubsystem::FindCharacter(int32 PersonId) const
@@ -136,8 +148,28 @@ void UIHCinematicsSubsystem::ApplyPost(float Saturation, float Vignette, float B
 	if (!C) return;
 	FPostProcessSettings& P = C->PostProcessSettings;
 	C->PostProcessBlendWeight = 1.f;
-	P.bOverride_ColorSaturation = true;
+	// Only touch what the scene changes: the life's grade (Lighting's LUTs, the atmosphere's
+	// grade volume) must show through untouched at rest, so no saturation override at 1.
+	P.bOverride_ColorSaturation = Saturation < 0.999f;
 	P.ColorSaturation = FVector4(Saturation, Saturation, Saturation, 1.f);
+	// CIN-05 film look per scene: a little grain and lens fringe, more where the moment is
+	// raw (dying, the eyes opening), almost none in the everyday milestones.
+	float Grain = 0.f, Fringe = 0.f, MotionBlur = -1.f; // -1 = leave the project's motion blur
+	switch (SceneKind)
+	{
+	case EIHSceneKind::Death: Grain = 0.35f; Fringe = 0.6f; break;
+	case EIHSceneKind::Birth: Grain = 0.25f; Fringe = 1.0f; break;
+	case EIHSceneKind::Milestone: Grain = 0.12f; Fringe = 0.2f; break;
+	default:
+		if (bActive) { Grain = 0.28f; Fringe = 0.3f; MotionBlur = bReduceMotion ? 0.f : 0.25f; } // the time-skip: a soft orbit, none under reduce motion
+		break;
+	}
+	P.bOverride_FilmGrainIntensity = Grain > 0.f;
+	P.FilmGrainIntensity = Grain;
+	P.bOverride_SceneFringeIntensity = Fringe > 0.f;
+	P.SceneFringeIntensity = Fringe;
+	P.bOverride_MotionBlurAmount = MotionBlur >= 0.f;
+	P.MotionBlurAmount = FMath::Max(MotionBlur, 0.f);
 	P.bOverride_VignetteIntensity = Vignette > 0.f;
 	P.VignetteIntensity = Vignette;
 	P.bOverride_AutoExposureBias = ExposureBias != 0.f;
