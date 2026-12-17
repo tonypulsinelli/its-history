@@ -251,5 +251,8 @@ Use the sim's `ih::LifeStage`: `Infant` (0 to 3), `Child` (4 to 12),
   place (a building, landmark or dare place); people, streets, features (lists); family, event,
   achievement, loop, cause (names and ids); year, born, died (years); age (a number); fact (another
   fact's text); epitaph (an `epitaph.*` line); his, relation (English grammar words, until SIM-28).
+  omen (one Sign's Almanac line, row `Narrative_RareEvents/almanacOmens.omens.<id>.almanac`); omens
+  (a list of them). `{omens:bullets}` writes a list one item per line after "- " (the Almanac page; the
+  Signs screen reads those lines). Config.h omenPool text must equal rare_events.json `almanac` text.
 - Rewording a line changes only text: the state hash and QA's expected runs don't read it.
 
