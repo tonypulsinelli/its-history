@@ -20,7 +20,11 @@ Translated string tables, one folder per culture:
 
 Check (ctest runs this):
 
-    its_history_loc_cli check-translations Data/Localization/StringTables Data/Localization/Translations
+    its_history_loc_cli check-translations Data/Localization/StringTables Data/Localization/Translations \
+        --glossary Data/Localization/glossary.json
+
+Also checked: length against the English MaxChars (error over, warning over 90%) and the
+glossary (`doNotTranslate` verbatim, error; `properNoun` kept, warning). Read `../STYLE.md` first.
 
 No translations are committed yet. Never commit machine-made placeholder
 translations: an untranslated row should be missing, not copied from English.
