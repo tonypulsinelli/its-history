@@ -648,6 +648,21 @@ int32 AIHVfxDirector::UpdateSmoke(const FMoment& M, double Time, bool bSkipping)
 	std::vector<ihv::Puff> Puffs;
 	const double Q = C.quality.scale[FMath::Clamp(Quality, 0, 3)];
 	const FVector Cam = M.Camera;
+	// Ease each building's who's-home share (it steps when someone leaves or comes
+	// home): the fire dies down or catches up over about 20 s, so puffs never snap.
+	const double Dt = FMath::Clamp(Time - LastSmokeTime, 0.0, 0.5);
+	LastSmokeTime = Time;
+	for (FChimney& Ch : Chimneys)
+	{
+		if (Ch.HomeShare < 0.f)
+		{
+			HomeEased.Remove(Ch.Id);
+			continue;
+		}
+		float& E = HomeEased.FindOrAdd(Ch.Id, 1.f);
+		const float Step = float(Dt / 20.0);
+		E = Ch.HomeShare > E ? FMath::Min(Ch.HomeShare, E + Step) : FMath::Max(Ch.HomeShare, E - Step);
+	}
 	if (!bSkipping && SmokeField->IsVisible())
 	{
 		for (const FChimney& Ch : Chimneys)
@@ -657,7 +672,8 @@ int32 AIHVfxDirector::UpdateSmoke(const FMoment& M, double Time, bool bSkipping)
 			ihv::SmokeInput In;
 			In.buildingId = Ch.Id;
 			In.occupied = Ch.bOccupied;
-			In.homeShare = Ch.HomeShare;
+			const float* Eased = HomeEased.Find(Ch.Id);
+			In.homeShare = Eased ? *Eased : -1.0;
 			In.hasChimney = Ch.bHasChimney;
 			In.condition = Ch.Condition;
 			In.season = M.Season;
@@ -746,9 +762,10 @@ void AIHVfxDirector::ScanWhoIsHome(const FMoment& M)
 	for (const int32 Id : Sim->GetLivingPeople())
 	{
 		FIHPersonView P;
-		if (!Sim->GetPerson(Id, P) || P.Home < 0 || P.bIsPlayer) continue;
+		// Same filter and clock as the town director (the planner keeps its own hour).
+		if (!Sim->GetPerson(Id, P) || P.Home < 0 || P.bIsPlayer || P.Stage == EIHLifeStage::Infant) continue;
 		FIHWhereabouts W;
-		if (!FIHWhereaboutsHooks::Provider(P, Date, float(M.Hour), W))
+		if (!FIHWhereaboutsHooks::Provider(P, Date, Date.Hour, W))
 		{
 			Unknown.Add(P.Home);
 			continue;
@@ -775,6 +792,8 @@ int32 AIHVfxDirector::UpdateFootDust(const FMoment& M, double Time, bool bHide)
 	W.snow = M.Snow;
 	W.snowCover = M.SnowCover;
 	const double Dry = bHide ? 0.0 : ihv::groundDryness(C, M.Season, W);
+	const double DustDt = FMath::Clamp(Time - LastDustTime, 0.0, 0.5);
+	LastDustTime = Time;
 	if (Dry > 0.01 && DustField->IsVisible())
 	{
 		const ihv::Rgb Colour = ihv::hexToRgb(C.footDust.colour.c_str());
@@ -790,13 +809,19 @@ int32 AIHVfxDirector::UpdateFootDust(const FMoment& M, double Time, bool bHide)
 			const FVector Loc = P->GetActorLocation();
 			if (FVector::DistSquared(Loc, M.Camera) > MaxD2) continue;
 			const FVector Vel = P->GetVelocity();
-			const double Speed = FVector(Vel.X, Vel.Y, 0.0).Size();
-			if (Speed < C.footDust.minSpeedCmPerSec) continue;
+			const double RawSpeed = FVector(Vel.X, Vel.Y, 0.0).Size();
+			// Ease speed (~0.3 s) so a walker who stops lets the trail fade instead of vanishing.
+			float& Smoothed = DustSpeed.FindOrAdd(P->GetSimId(), float(RawSpeed));
+			Smoothed = float(FMath::Lerp(double(Smoothed), RawSpeed, FMath::Clamp(DustDt / 0.3, 0.0, 1.0)));
+			const double Speed = Smoothed;
+			if (Speed < 1.0) continue;
+			if (RawSpeed > 1.0) LastFwd.Add(P->GetSimId(), FVector(Vel.X, Vel.Y, 0.0) / RawSpeed);
 			++People;
 			FVector Origin, Extent;
 			P->GetActorBounds(true, Origin, Extent);
 			const FVector Feet = FVector(Loc.X, Loc.Y, Origin.Z - Extent.Z);
-			const FVector Fwd = FVector(Vel.X, Vel.Y, 0.0) / Speed;
+			const FVector* KeptFwd = LastFwd.Find(P->GetSimId());
+			const FVector Fwd = KeptFwd ? *KeptFwd : P->GetActorForwardVector();
 			const FVector Left = FVector(-Fwd.Y, Fwd.X, 0.0);
 			ihv::footDust(C, Dry, Speed, uint64(P->GetSimId()) + 991, Time, Puffs);
 			for (const ihv::Puff& D : Puffs)

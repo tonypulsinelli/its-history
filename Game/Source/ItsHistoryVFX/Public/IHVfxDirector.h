@@ -180,6 +180,11 @@ protected:
 	void ScanWhoIsHome(const FMoment& M);
 	TMap<int32, float> HomeShare;
 	double HomeScanAt = -100.0;
+	TMap<uint64, float> HomeEased; // chimney id -> eased share
+	double LastSmokeTime = 0.0;
+	TMap<int32, float> DustSpeed;  // sim id -> eased ground speed
+	TMap<int32, FVector> LastFwd;  // sim id -> last walking direction
+	double LastDustTime = 0.0;
 	double ScanAt = -100.0;
 
 	float DyingAlpha = 0.f;
