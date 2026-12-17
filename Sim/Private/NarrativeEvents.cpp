@@ -490,7 +490,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
       size_t comma = body.find(',', start);
       if (comma == std::string::npos) comma = body.size();
       const std::string item = unquote(trim(body.substr(start, comma - start)));
-      if (!item.empty()) c.list.push_back(item);
+      if (!item.empty()) c.list.push_back(causeIdOf(item)); // compared as ids (SIM-28)
       start = comma + 1;
     }
     return !c.list.empty();
@@ -512,7 +512,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
   }
   if (s.compare(0, 17, "cause startsWith ") == 0) {
     c.kind = EventCond::CausePrefix;
-    c.rhsPath = unquote(trim(s.substr(17)));
+    c.rhsPath = causeIdOf(unquote(trim(s.substr(17))));
     return !c.rhsPath.empty();
   }
   {
@@ -1050,7 +1050,7 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
 std::string stringOf(const World& w, const Scene& sc, const std::string& v) {
   if (v == "record.kind")
     return sc.ctx && sc.ctx->record != kNone ? std::string(toString(w.records[size_t(sc.ctx->record)].kind)) : std::string();
-  if (v == "cause") return sc.self != kNone ? w.person(sc.self).causeOfDeath : std::string();
+  if (v == "cause") return sc.self != kNone ? w.person(sc.self).causeId : std::string(); // an id (SIM-28)
   if (v == "soul.lastCausalRule") {
     const SoulId s = soulOf(w, sc);
     return s != kNone ? w.soul(s).lastCausalRule : std::string();
@@ -1071,7 +1071,7 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       break;
     }
     case EventCond::CausePrefix:
-      r = stringOf(w, sc, "cause").compare(0, c.rhsPath.size(), c.rhsPath) == 0;
+      r = causeIdStartsWith(stringOf(w, sc, "cause"), c.rhsPath);
       break;
     case EventCond::AgeWithin: {
       bool ok1 = true, ok2 = true;
@@ -1247,7 +1247,8 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       const bool stringy = c.lhs == "cause" || c.lhs == "record.kind" || c.lhs == "soul.lastCausalRule" || (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
       if (stringy) {
         const std::string a = stringOf(w, sc, c.lhs);
-        r = c.op == "==" ? a == c.rhsPath : c.op == "!=" ? a != c.rhsPath : false;
+        const std::string b = c.lhs == "cause" ? causeIdOf(c.rhsPath) : c.rhsPath; // causes compare as ids
+        r = c.op == "==" ? a == b : c.op == "!=" ? a != b : false;
         break;
       }
       bool ok = true;
@@ -2119,6 +2120,24 @@ void recordLifeEvent(World& w, PersonId self, const HookCtx& ctx) {
 void deathLifeEvent(World& w, PersonId dead) {
   if (!w.narrative || w.narrative->events.empty()) return;
   rollOne(w, dead, "Death", true);
+}
+
+// For tests and tools: does `condition` (life_events.json syntax) hold with `self` as self?
+// parsed = false when the director doesn't understand it.
+bool conditionHolds(const World& w, PersonId self, const std::string& condition, bool& parsed) {
+  JVal cfgJson;
+  std::string e;
+  const std::string cfgText = configToJson(w.cfg);
+  json::Parser p(cfgText);
+  p.parse(cfgJson, e);
+  const std::map<std::string, std::string> none;
+  const CondEnv env{cfgJson, &none, &none};
+  EventCond c;
+  parsed = compileCond(condition, env, c);
+  if (!parsed) return false;
+  Scene sc;
+  sc.self = self;
+  return holds(w, sc, c);
 }
 
 } // namespace sys

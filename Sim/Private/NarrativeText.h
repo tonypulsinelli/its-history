@@ -120,6 +120,7 @@ std::string causePhrase(const World& w, const Person& dead, bool shortForm);
 std::string relationWord(const World& w, PersonId teller, PersonId subject, int hops);
 
 bool loadLandmarks(NarrativeBank& bank, const std::string& townJson, std::string& error);
+bool conditionHolds(const World& w, PersonId self, const std::string& condition, bool& parsed);
 bool loadNarrativeBank(NarrativeBank& bank, const NarrativeSources& src, const SimConfig& cfg, std::string& error);
 bool loadLifeEvents(NarrativeBank& bank, const std::string& text, const SimConfig& cfg, std::string& error);
 // Weekly: each present person may meet one authored moment of their stage.

@@ -336,7 +336,8 @@ void onDeathLegacy(World& w, PersonId deadId) {
   const TextRef deathRef =
       dead.deathKind == DeathKind::Suicide
           ? simLine("fact.died_suicide", {textPerson("name", deadId), textNumber("age", age)})
-          : simLine("fact.died", {textPerson("name", deadId), textKey("cause", dead.causeOfDeath), textNumber("age", age)});
+          : simLine("fact.died", {textPerson("name", deadId), textTemplate("cause", "Narrative_SimFallbacks/cause." + dead.causeId),
+                                  textPerson("killer", dead.killedBy), textNumber("age", age)});
   const FactId f = w.addFact(FactKind::Death, std::min(1.0, 0.35 + 0.08 * mourners), deathRef, text, {deadId});
   w.witness(f, kin);
   std::string record;
