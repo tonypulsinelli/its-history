@@ -77,14 +77,14 @@ town_hall,rates,1,-580,-310,-225,150,council_office,Rates office
 town_hall,archive,1,-580,160,-225,550,archive_store,Archive store
 town_hall,mayor,1,225,-310,580,150,mayor_office,Mayor's office
 town_hall,committee,1,225,160,580,550,committee_room,Committee room
-farmhouse,kitchen,0,-580,-180,-70,130,kitchen,Farm kitchen
-farmhouse,hall,0,-60,-180,150,380,back_hall,Front hall and stairs
-farmhouse,office,0,160,-180,580,130,farm_office,Co-op office
-farmhouse,mud_room,0,-580,140,-70,380,mud_room,Boot room
-farmhouse,feed_store,0,160,140,580,380,feed_store,Feed store
-farmhouse,bunk_room,1,-580,-180,-70,130,bedroom,Hands' bunk room
-farmhouse,landing,1,-60,-180,150,380,landing,Landing
-farmhouse,bed_main,1,160,-180,580,130,bedroom,Manager's bedroom
+farmhouse,kitchen,0,-580,-180,0,130,kitchen,Farm kitchen
+farmhouse,hall,0,10,-180,280,380,back_hall,Front hall and stairs
+farmhouse,office,0,290,-180,580,130,farm_office,Co-op office
+farmhouse,mud_room,0,-580,140,0,380,mud_room,Boot room
+farmhouse,feed_store,0,290,140,580,380,feed_store,Feed store
+farmhouse,bunk_room,1,-580,-180,0,130,bedroom,Hands' bunk room
+farmhouse,landing,1,10,-180,280,380,landing,Landing
+farmhouse,bed_main,1,290,-180,580,130,bedroom,Manager's bedroom
 farmhouse,bath,1,-580,140,-300,380,bath,Bathroom
-farmhouse,box_room,1,-290,140,-70,380,box_room,Box room
-farmhouse,bed_back,1,160,140,580,380,bedroom,Back bedroom
+farmhouse,box_room,1,-290,140,0,380,box_room,Box room
+farmhouse,bed_back,1,290,140,580,380,bedroom,Back bedroom

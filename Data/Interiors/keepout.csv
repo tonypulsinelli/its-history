@@ -72,16 +72,16 @@ town_hall,rates_door,1,-240,-100,-150,0,rates office door (both sides)
 town_hall,archive_door,1,-240,180,-150,260,archive door (both sides)
 town_hall,mayor_door,1,150,-60,240,40,mayor's office door (both sides)
 town_hall,committee_door,1,150,200,240,290,committee room door (both sides)
-farmhouse,front_door,0,-10,-180,100,-80,front door swing
-farmhouse,stair,0,60,60,150,380,stair flight up the east side of the hall
-farmhouse,hall_walk,0,-10,-80,60,380,walk line through the hall
-farmhouse,kitchen_door,0,-110,-30,-20,70,kitchen door (both sides)
-farmhouse,office_door,0,110,-30,200,70,office door (both sides)
+farmhouse,front_door,0,100,-180,200,-80,front door swing
+farmhouse,stair,0,200,60,280,380,stair flight up the east side of the hall
+farmhouse,hall_walk,0,100,-80,200,380,walk line through the hall
+farmhouse,kitchen_door,0,-45,-30,45,70,kitchen door (both sides)
+farmhouse,office_door,0,240,-30,330,70,office door (both sides)
 farmhouse,mud_door,0,-500,100,-410,180,door from the kitchen to the boot room (both sides)
 farmhouse,back_door,0,-510,290,-390,380,back door swing
-farmhouse,feed_door,0,110,240,200,330,feed store door (both sides)
-farmhouse,void,1,60,60,150,380,stairwell
-farmhouse,lnd_walk,1,-60,-180,60,380,landing walk line
+farmhouse,feed_door,0,240,240,330,330,feed store door (both sides)
+farmhouse,void,1,200,60,280,380,stairwell
+farmhouse,lnd_walk,1,10,-180,200,380,landing walk line
 farmhouse,bunk_door,1,-110,-30,-20,70,bunk room door (both sides)
 farmhouse,bed_door,1,110,-30,200,70,bedroom door (both sides)
 farmhouse,bath_door,1,-110,160,-20,250,box room door (both sides)

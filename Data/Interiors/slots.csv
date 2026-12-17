@@ -597,72 +597,71 @@ town_hall,committee,cm_cupboard,cupboard,390,525,0,270,-,Stationery cupboard
 town_hall,committee,cm_notice,notice_board,227,355,130,0,-,Notice board
 town_hall,committee,cm_light,ceiling_light,390,355,280,0,-,Ceiling light
 farmhouse,kitchen,fk_range,farm_range,-545,-25,0,0,-,Range on the west wall
-farmhouse,kitchen,fk_sink,sink_unit,-200,-150,0,90,-,Sink under the window
-farmhouse,kitchen,fk_counter,counter,-297.5,-150,0,90,-,Counter
-farmhouse,kitchen,fk_table,farm_table,-330,15,0,90,-,The long table the hands eat at
-farmhouse,kitchen,fk_bench_s,farm_bench,-330,-70,0,90,-,Bench
-farmhouse,kitchen,fk_bench_n,farm_bench,-330,100,0,270,-,Bench
-farmhouse,kitchen,fk_chair,kitchen_chair,-470,15,0,0,-,Chair at the head of the table
-farmhouse,kitchen,fk_dresser,farm_dresser,-150,107.5,0,270,-,Dresser
-farmhouse,kitchen,fk_fridge,fridge,-115,0,0,180,-,Fridge
-farmhouse,kitchen,fk_bin,bin,-95,-100,0,180,-,Bin
-farmhouse,kitchen,fk_phone,wall_phone,-76,-60,150,180,-,Wall phone
+farmhouse,kitchen,fk_sink,sink_unit,-147.8,-150,0,90,-,Sink under the window
+farmhouse,kitchen,fk_counter,counter,-258.7,-150,0,90,-,Counter
+farmhouse,kitchen,fk_table,farm_table,-295.7,15,0,90,-,The long table the hands eat at
+farmhouse,kitchen,fk_bench_s,farm_bench,-295.7,-70,0,90,-,Bench
+farmhouse,kitchen,fk_bench_n,farm_bench,-295.7,100,0,270,-,Bench
+farmhouse,kitchen,fk_chair,kitchen_chair,-454.9,15,0,0,-,Chair at the head of the table
+farmhouse,kitchen,fk_dresser,farm_dresser,-91,107.5,0,270,-,Dresser
+farmhouse,kitchen,fk_fridge,fridge,-45,0,0,180,-,Fridge
+farmhouse,kitchen,fk_bin,bin,-25,-100,0,180,-,Bin
+farmhouse,kitchen,fk_phone,wall_phone,-6,-60,150,180,-,Wall phone
 farmhouse,kitchen,fk_calendar,calendar,-578,90,150,0,-,Calendar
-farmhouse,kitchen,fk_clock,wall_clock,-400,127,200,270,-,Clock
+farmhouse,kitchen,fk_clock,wall_clock,-375.3,127,200,270,-,Clock
 farmhouse,kitchen,fk_curtain_1,curtains_cafe,-450,-174,0,90,-,Kitchen window
-farmhouse,kitchen,fk_curtain_2,curtains_cafe,-200,-174,0,90,-,Kitchen window
-farmhouse,kitchen,fk_light_1,ceiling_light,-450,-25,300,0,-,Kitchen light
-farmhouse,kitchen,fk_light_2,ceiling_light,-200,-25,300,0,-,Kitchen light
-farmhouse,hall,fh_mat,door_mat,45,-154,0,90,-,Mat inside the front door
-farmhouse,hall,fh_coats,coat_rack,-35,-150,0,90,-,Coat stand
-farmhouse,hall,fh_light,ceiling_light,45,-50,300,0,-,Hall light
-farmhouse,office,fo_desk,office_desk,300,-142.5,0,90,-,Desk under the window
-farmhouse,office,fo_chair,office_chair,300,-77,0,270,-,Desk chair
-farmhouse,office,fo_filing_1,filing_cabinet,200,100,0,270,-,Filing cabinet
-farmhouse,office,fo_filing_2,filing_cabinet,250,100,0,270,-,Filing cabinet
+farmhouse,kitchen,fk_curtain_2,curtains_cafe,-150,-174,0,90,-,Kitchen window
+farmhouse,kitchen,fk_light_1,ceiling_light,-432.2,-25,300,0,-,Kitchen light
+farmhouse,kitchen,fk_light_2,ceiling_light,-147.8,-25,300,0,-,Kitchen light
+farmhouse,hall,fh_mat,door_mat,145,-154,0,90,-,Mat inside the front door
+farmhouse,hall,fh_coats,coat_rack,35,-150,0,90,-,Coat stand
+farmhouse,hall,fh_light,ceiling_light,145,-50,300,0,-,Hall light
+farmhouse,office,fo_desk,office_desk,450,-142.5,0,90,-,Desk under the window
+farmhouse,office,fo_chair,office_chair,450,-77,0,270,-,Desk chair
+farmhouse,office,fo_filing_1,filing_cabinet,320,100,0,270,-,Filing cabinet
+farmhouse,office,fo_filing_2,filing_cabinet,385,100,0,270,-,Filing cabinet
 farmhouse,office,fo_safe,safe,547.5,95,0,180,-,Safe for the co-op's takings
-farmhouse,office,fo_scale,sack_scale,460,-20,0,180,-,Sack scale
-farmhouse,office,fo_table,kitchen_table,470,-120,0,90,-,Table for grain samples
+farmhouse,office,fo_scale,sack_scale,497.1,-20,0,180,-,Sack scale
+farmhouse,office,fo_table,kitchen_table,350,-60,0,90,-,Table for grain samples
 farmhouse,office,fo_notice,notice_board,578,-40,120,180,-,Board of prices and sale days (made-up)
-farmhouse,office,fo_map,wall_map,162,-40,120,0,-,Map of the county's fields
-farmhouse,office,fo_phone,wall_phone,166,80,150,0,-,Wall phone
+farmhouse,office,fo_map,wall_map,292,-40,120,0,-,Map of the county's fields
+farmhouse,office,fo_phone,wall_phone,296,80,150,0,-,Wall phone
 farmhouse,office,fo_calendar,calendar,578,60,150,180,-,Calendar
-farmhouse,office,fo_light,ceiling_light,370,-25,300,0,-,Office light
-farmhouse,mud_room,fm_boots,boot_rack,-480,157.5,0,90,-,Boot rack
+farmhouse,office,fo_light,ceiling_light,435,-25,300,0,-,Office light
+farmhouse,mud_room,fm_boots,boot_rack,-466.3,157.5,0,90,-,Boot rack
 farmhouse,mud_room,fm_pegs,coat_pegs,-560,280,0,0,-,Coat pegs for wet coats
-farmhouse,mud_room,fm_sink,sink_unit,-250,350,0,270,-,Deep sink under the back window
-farmhouse,mud_room,fm_churns,milk_churns,-130,350,0,270,-,Milk churns
-farmhouse,mud_room,fm_freezer,chest_freezer,-135,200,0,90,-,Chest freezer
-farmhouse,mud_room,fm_mop,mop,-350,360,0,270,-,Mop and bucket
-farmhouse,mud_room,fm_mat,door_mat,-450,354,0,270,-,Mat at the back door
-farmhouse,mud_room,fm_light,ceiling_light,-325,260,300,0,-,Light
-farmhouse,feed_store,ff_sacks_1,feed_sacks,510,330,0,270,-,Feed sacks
-farmhouse,feed_store,ff_sacks_2,feed_sacks,510,190,0,90,-,Feed sacks
-farmhouse,feed_store,ff_bin,grain_bin,250,350,0,270,-,Corn bin
-farmhouse,feed_store,ff_truck,sack_truck,360,200,0,90,-,Sack truck
-farmhouse,feed_store,ff_boxes,boxes,230,200,0,0,-,Boxes
-farmhouse,feed_store,ff_light,ceiling_tube,370,260,300,0,-,Strip light
+farmhouse,mud_room,fm_sink,sink_unit,-204.7,350,0,270,-,Deep sink under the back window
+farmhouse,mud_room,fm_churns,milk_churns,-60,350,0,270,-,Milk churns
+farmhouse,mud_room,fm_freezer,chest_freezer,-65,200,0,90,-,Chest freezer
+farmhouse,mud_room,fm_mop,mop,-318.4,360,0,270,-,Mop and bucket
+farmhouse,mud_room,fm_mat,door_mat,-432.2,354,0,270,-,Mat at the back door
+farmhouse,mud_room,fm_light,ceiling_light,-290,260,300,0,-,Light
+farmhouse,feed_store,ff_sacks_1,feed_sacks,515,330,0,270,-,Feed sacks
+farmhouse,feed_store,ff_sacks_2,feed_sacks,515,190,0,90,-,Feed sacks
+farmhouse,feed_store,ff_bin,grain_bin,352.1,350,0,270,-,Corn bin
+farmhouse,feed_store,ff_truck,sack_truck,428.1,200,0,90,-,Sack truck
+farmhouse,feed_store,ff_boxes,boxes,338.3,200,0,0,-,Boxes
+farmhouse,feed_store,ff_light,ceiling_tube,435,260,300,0,-,Strip light
 farmhouse,bunk_room,fb_bed_1,bed_single,-520,30,0,270,-,Bunk for a farm hand
-farmhouse,bunk_room,fb_bed_2,bed_single,-400,30,0,270,-,Bunk for a farm hand
-farmhouse,bunk_room,fb_bed_3,bed_single,-280,30,0,270,-,Bunk for a farm hand
-farmhouse,bunk_room,fb_trunk,toy_chest,-400,-110,0,90,-,Trunk at the foot of a bed
-farmhouse,bunk_room,fb_wardrobe,wardrobe,-120,100,0,270,-,Wardrobe
+farmhouse,bunk_room,fb_bed_2,bed_single,-375.3,30,0,270,-,Bunk for a farm hand
+farmhouse,bunk_room,fb_bed_3,bed_single,-238.8,30,0,270,-,Bunk for a farm hand
+farmhouse,bunk_room,fb_trunk,toy_chest,-375.3,-110,0,90,-,Trunk at the foot of a bed
+farmhouse,bunk_room,fb_wardrobe,wardrobe,-50,100,0,270,-,Wardrobe
 farmhouse,bunk_room,fb_curtain_1,curtains,-450,-174,0,90,-,Front window
-farmhouse,bunk_room,fb_curtain_2,curtains,-200,-174,0,90,-,Front window
-farmhouse,bunk_room,fb_light,ceiling_light,-325,-25,280,0,-,Ceiling light
-farmhouse,landing,fl_shelf,bookcase_small,-45,200,0,0,-,Low shelf
-farmhouse,landing,fl_light,ceiling_light,0,0,280,0,-,Landing light
-farmhouse,bed_main,fr_bed,bed_double,370,27.5,0,270,-,Bed against the back wall
-farmhouse,bed_main,fr_ns_1,nightstand,260,110,0,270,-,Nightstand
-farmhouse,bed_main,fr_lamp_1,table_lamp,260,110,60,270,-,Bedside lamp
-farmhouse,bed_main,fr_ns_2,nightstand,480,110,0,270,-,Nightstand
+farmhouse,bunk_room,fb_curtain_2,curtains,-150,-174,0,90,-,Front window
+farmhouse,bunk_room,fb_light,ceiling_light,-290,-25,280,0,-,Ceiling light
+farmhouse,landing,fl_shelf,bookcase_small,25,200,0,0,-,Low shelf
+farmhouse,landing,fl_light,ceiling_light,145,0,280,0,-,Landing light
+farmhouse,bed_main,fr_bed,bed_double,435,27.5,0,270,-,Bed against the back wall
+farmhouse,bed_main,fr_ns_1,nightstand,340,110,0,270,-,Nightstand
+farmhouse,bed_main,fr_lamp_1,table_lamp,340,110,60,270,-,Bedside lamp
+farmhouse,bed_main,fr_ns_2,nightstand,530,110,0,270,-,Nightstand
 farmhouse,bed_main,fr_wardrobe,wardrobe,550,-60,0,180,-,Wardrobe
-farmhouse,bed_main,fr_dresser,dresser,185,-80,0,0,-,Dresser
+farmhouse,bed_main,fr_dresser,dresser,315,-80,0,0,-,Dresser
 farmhouse,bed_main,fr_chair,chair,540,-140,0,90,-,Chair by the window
-farmhouse,bed_main,fr_rug,rug,370,-60,0,0,-,Rug
-farmhouse,bed_main,fr_curtain_1,curtains,300,-174,0,90,-,Front window
+farmhouse,bed_main,fr_rug,rug,435,-60,0,0,-,Rug
 farmhouse,bed_main,fr_curtain_2,curtains,450,-174,0,90,-,Front window
-farmhouse,bed_main,fr_light,ceiling_light,370,-25,280,0,-,Ceiling light
+farmhouse,bed_main,fr_light,ceiling_light,435,-25,280,0,-,Ceiling light
 farmhouse,bath,fa_tub,bath_tub,-542.5,265,0,0,-,Bath
 farmhouse,bath,fa_toilet,toilet,-335,345,0,180,-,Toilet
 farmhouse,bath,fa_basin,basin,-400,162.5,0,90,-,Basin
@@ -670,13 +669,13 @@ farmhouse,bath,fa_cabinet,cabinet_mirror,-400,147,150,90,-,Mirror cabinet
 farmhouse,bath,fa_mat,bath_mat,-470,265,0,0,-,Bath mat
 farmhouse,bath,fa_light,ceiling_light,-440,260,280,0,-,Bathroom light
 farmhouse,box_room,fx_boxes_1,boxes,-250,345,0,270,-,Boxes
-farmhouse,box_room,fx_boxes_2,boxes,-180,345,0,270,-,Boxes
-farmhouse,box_room,fx_trunk,toy_chest,-120,200,0,180,-,Old trunk
-farmhouse,box_room,fx_light,ceiling_light,-180,260,280,0,-,Bare bulb
-farmhouse,bed_back,fe_bed,bed_single,260,260,0,0,-,Bed
-farmhouse,bed_back,fe_ns,nightstand,180,340,0,0,-,Nightstand
-farmhouse,bed_back,fe_lamp,table_lamp,180,340,60,0,-,Bedside lamp
+farmhouse,box_room,fx_boxes_2,boxes,-145,345,0,270,-,Boxes
+farmhouse,box_room,fx_trunk,toy_chest,-50,200,0,180,-,Old trunk
+farmhouse,box_room,fx_light,ceiling_light,-145,260,280,0,-,Bare bulb
+farmhouse,bed_back,fe_bed,bed_single,395,260,0,0,-,Bed
+farmhouse,bed_back,fe_ns,nightstand,310,340,0,0,-,Nightstand
+farmhouse,bed_back,fe_lamp,table_lamp,310,340,60,0,-,Bedside lamp
 farmhouse,bed_back,fe_wardrobe,wardrobe,520,170,0,90,-,Wardrobe
-farmhouse,bed_back,fe_chair,chair,500,330,0,180,-,Chair
-farmhouse,bed_back,fe_curtain,curtains,370,374,0,270,-,Back window
-farmhouse,bed_back,fe_light,ceiling_light,370,260,280,0,-,Ceiling light
+farmhouse,bed_back,fe_chair,chair,524.8,330,0,180,-,Chair
+farmhouse,bed_back,fe_curtain,curtains,435,374,0,270,-,Back window
+farmhouse,bed_back,fe_light,ceiling_light,435,260,280,0,-,Ceiling light
