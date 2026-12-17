@@ -678,9 +678,40 @@ TEST_CASE(medicine_and_frailty_change_how_long_you_live) {
   CHECK(frail > hardy);
   f.me().medicineUntil = w.today - 1; // stopped
   const double off = sys::annualIllnessRisk(w, f.me());
-  f.sim.player().takeMedicine();
+  CHECK(f.sim.player().takeMedicine());
   const double on = sys::annualIllnessRisk(w, f.me());
   CHECK(on < off);
+}
+
+TEST_CASE(medicine_costs_an_action_and_money_and_cannot_be_stacked) {
+  Fixture f(50);
+  f.makeAdult(Sex::Female, 60);
+  World& w = f.w();
+  PlayerApi& api = f.sim.player();
+  Household& hh = w.household(f.me().household);
+  w.clinicOpen = true;
+  hh.wealth = 1000;
+  w.playerActionsUsed = 0;
+  const int actions = api.actionsLeft();
+  CHECK(api.medicineCost() == w.cfg.health.medicineCourseCost);
+  CHECK(api.takeMedicine());
+  CHECK(api.actionsLeft() == actions - 1);
+  CHECK(hh.wealth == 1000 - w.cfg.health.medicineCourseCost);
+  CHECK(f.me().medicineUntil == w.today + w.cfg.health.playerMedicineDays);
+  CHECK(!api.takeMedicine()); // still on a course: nothing spent
+  CHECK(api.actionsLeft() == actions - 1);
+  // Near the end of a course it can be renewed; dearer with the clinic shut.
+  f.me().medicineUntil = w.today + w.cfg.health.medicineRenewDays;
+  w.clinicOpen = false;
+  const double before = hh.wealth;
+  CHECK(api.takeMedicine());
+  CHECK(hh.wealth == before - w.cfg.health.medicineCourseCost * w.cfg.health.noClinicMedicineCostFactor);
+  // Can't pay, can't have it.
+  f.me().medicineUntil = w.today - 1;
+  hh.wealth = 1;
+  w.playerActionsUsed = 0;
+  CHECK(!api.takeMedicine());
+  CHECK(hh.wealth == 1 && api.actionsLeft() == w.cfg.player.actionsPerWeek);
 }
 
 TEST_CASE(feuds_can_turn_deadly_and_the_town_learns_who_did_it) {

@@ -173,6 +173,11 @@ struct HealthConfig {
   double npcMedicineScale = 0.5;
   double noClinicMedicineFactor = 0.4; // medicine is less available when the clinic is closed
   int playerMedicineDays = 364;       // how long one takeMedicine() keeps you on medicine
+  // QA-08: a course costs one action and this much from the household, and can't
+  // be renewed while more than medicineRenewDays of it are left.
+  double medicineCourseCost = 50.0;   // about five weeks of a base wage
+  double noClinicMedicineCostFactor = 2.0; // dearer when the clinic is closed
+  int medicineRenewDays = 30;
   double accidentPerYear = 0.0015;
   double accidentCausedByOtherShare = 0.35; // share of accidents someone else caused
   double violenceThreshold = -0.75;   // mutual hatred at or below this can turn deadly
