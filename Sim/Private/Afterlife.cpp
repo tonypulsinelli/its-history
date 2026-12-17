@@ -259,6 +259,8 @@ static void incarnate(World& w, PersonId child) {
   s.loopStreak = parentLoop ? s.loopStreak + 1 : 0;
   s.life = LedgerTotals{};
   s.lifeFriendPairs.clear();
+  s.lifeIntroductions.clear();
+  s.lifeWrongStories.clear();
   s.lifeFeudPairs.clear();
   w.endGap(child, plan.causalRule); // reads w.rebirth, so before it is cleared
   w.rebirth = RebirthPlan{};

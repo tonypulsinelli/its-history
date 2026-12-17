@@ -120,6 +120,9 @@ struct Person {
   // SIM-26: the last day they left a parent's household for one of their own
   // (with a MovedOut fact and the leftHome flag); kNone if they never have.
   Day leftHomeOn = kNone;
+  // Who attended this birth (Nana Bell Knew): a clinic worker, the family midwife
+  // (narrative.midwifeFamily) or the mother's mother; kNone if nobody did.
+  PersonId deliveredBy = kNone;
   bool hasFlag(const std::string& f) const {
     for (const auto& x : flags)
       if (x == f) return true;
@@ -179,6 +182,10 @@ struct Building {
   // kept in the save, also across a rebuild (remnants and history stay; build
   // mode tells a new house by `generation`).
   std::string planText;
+  // A business the player started (PlayerApi::startBusiness): who, and the town's
+  // population that day (Boom Town). kNone = the town's own.
+  PersonId foundedBy = kNone;
+  int foundedPopulation = 0;
   BuildingStage stage(double ruinBelow, double lotBelow) const;
 };
 
@@ -309,6 +316,8 @@ struct LedgerTotals {
   int friendships = 0;        // the player's self became friends with someone
   int choicesUnlocked = 0;    // lives whose omens all came to pass (rebirth choice earned)
   int peakWealthRank = 0;     // best yearly rank of the household by wealth (1 = richest; 0 = never ranked)
+  int matchesMade = 0;        // couples the player introduced (PlayerApi::introduce) who married this life
+  int recordsCorrected = 0;   // wrong stories about a past self answered with a fact read in a record
 };
 
 struct OmenState {
@@ -346,6 +355,8 @@ struct Soul {
   std::vector<std::string> loopsFired; // distinct causal loops fired this run (sorted)
   std::vector<PersonId> pastEnemies;   // sworn enemies of past selves, at each death (sorted)
   std::vector<uint64_t> lifeFriendPairs, lifeFeudPairs; // pairs already counted this life (sorted)
+  std::vector<uint64_t> lifeIntroductions; // pairs this life introduced, not yet married (sorted; pairKey)
+  std::vector<uint64_t> lifeWrongStories;  // (teller << 32 | past self) wrong stories heard this life (sorted)
   bool hasAchievement(const std::string& name) const;
 };
 

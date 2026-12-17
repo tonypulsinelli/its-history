@@ -103,6 +103,11 @@
       "text": "{name} quit {place}"
     },
     {
+      "id": "fact.reopened_business",
+      "text": "{name} opened {place} again",
+      "note": "The player starts a closed business up again (QA-19)."
+    },
+    {
       "id": "fact.let_go",
       "text": "{name} was let go from {place}"
     },

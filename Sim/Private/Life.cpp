@@ -75,6 +75,38 @@ static Traits inherit(World& w, const Person& m, const Person* f) {
   return t;
 }
 
+// Who attends a birth (Nana Bell Knew). No randomness: a clinic worker when the
+// clinic is open (the midwife family's first), picked by the child's id; else the
+// eldest present grown-up of narrative.midwifeFamily; else the mother's mother.
+static PersonId birthAttendant(const World& w, PersonId motherId, PersonId child) {
+  const std::string& family = w.cfg.narrative.midwifeFamily;
+  std::vector<PersonId> nurses, midwives;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (id == motherId || id == child || !p.present() || p.workplace == kNone) continue;
+    const Building& b = w.building(p.workplace);
+    if (b.kind != BuildingKind::Workplace || !b.open || b.workplaceDef < 0 ||
+        w.cfg.town.workplaces[size_t(b.workplaceDef)].name != w.cfg.health.clinicWorkplace)
+      continue;
+    nurses.push_back(id);
+    if (!family.empty() && p.lastName == family) midwives.push_back(id);
+  }
+  const std::vector<PersonId>& pool = midwives.empty() ? nurses : midwives;
+  if (!pool.empty()) return pool[size_t(child) % pool.size()];
+  PersonId eldest = kNone;
+  if (!family.empty())
+    for (PersonId id : w.living) {
+      const Person& p = w.person(id);
+      if (id == motherId || id == child || !p.present() || p.lastName != family ||
+          p.ageYears(w.today) < w.cfg.population.adultAge)
+        continue;
+      if (eldest == kNone || p.birthDay < w.person(eldest).birthDay) eldest = id;
+    }
+  if (eldest != kNone) return eldest;
+  const PersonId gran = w.person(motherId).mother;
+  return gran != kNone && w.person(gran).present() ? gran : kNone;
+}
+
 PersonId giveBirth(World& w, PersonId motherId) {
   Person& mother = w.person(motherId);
   const PersonId fatherId = mother.pregnancyFather;
@@ -97,6 +129,7 @@ PersonId giveBirth(World& w, PersonId motherId) {
   w.person(motherId).children.push_back(id);
   if (fatherId != kNone) w.person(fatherId).children.push_back(id);
   if (w.person(motherId).household != kNone) joinHousehold(w, id, w.person(motherId).household);
+  w.person(id).deliveredBy = birthAttendant(w, motherId, id);
 
   bondFamily(w, motherId, id, 0.75, 0.6);
   if (fatherId != kNone && w.person(fatherId).alive()) bondFamily(w, fatherId, id, 0.7, 0.5);
