@@ -19,7 +19,7 @@ translations and files a card instead of editing source text (see `Docs/STUDIOS.
 | `Data/Localization/extract_rules.json` | Which Narrative JSON fields are player text and how each key is built. A new Narrative field fails `check` until it is classified here. |
 | `Data/Localization/budgets.json` | MaxChars per key pattern (220 default, 110 achievement descriptions, 140 speech bubbles). |
 | `Data/Localization/hardcoded_ignore.json` | C++ literals a player never sees (filter word lists, parse tokens, font names, developer errors), each group with its reason. The lint skips them. |
-| `Data/Localization/*_baseline.json` | Ratchets: today's overflows (44) and hard-coded strings (234). Only new ones fail. Shrink them as studios fix their text. |
+| `Data/Localization/*_baseline.json` | Ratchets: today's overflows (44) and hard-coded strings (28). Only new ones fail. Shrink them as studios fix their text. |
 | `Data/Localization/pseudo_vectors.json` | The pseudo map plus test vectors both the C++ and Python implementations must match. |
 | `Data/Localization/glossary.json` | Translator glossary (79 terms): the credit, the title, the town's names and the game's recurring concepts. See "Glossary". |
 | `Data/Localization/STYLE.md` | Translator style guide: voice per text family, rating and suicide rules, pronouns, syntax, length, era. See "Style guide". |
