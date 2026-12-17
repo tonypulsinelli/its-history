@@ -3157,7 +3157,7 @@
         },
         {
           "id": "ret_reunion_letter",
-          "text": "A letter from the high school: your class is having a reunion, and they'd like a head count.",
+          "text": "A letter in the mail: your old class is having a reunion, and they'd like a head count.",
           "choices": [
             {
               "label": "Go",
@@ -3253,37 +3253,37 @@
         },
         {
           "id": "ret_mower",
-          "text": "Your lawn mower finally won't start. It's older than some of the houses on your street.",
+          "text": "The furnace finally gives up, on the coldest night of the year. It's older than some of the houses on your street.",
           "choices": [
             {
               "label": "Fix it",
               "performance": 0.0,
               "moodlet": "proud",
-              "result": "A Saturday, a manual held together with tape and one part from the hardware store. It roars. So do you."
+              "result": "A manual held together with tape and one part from Pike Auto & Radio Repair. It roars. So do you."
             },
             {
-              "label": "Buy a new one",
+              "label": "Call somebody in",
               "performance": 0.0,
               "moodlet": "",
-              "result": "The new one starts on the first pull and has no personality whatsoever."
+              "result": "The new one is quiet, efficient and costs what a used car did once. It has no personality whatsoever."
             },
             {
-              "label": "Let the grass grow",
+              "label": "Wear two sweaters",
               "performance": 0.0,
               "moodlet": "stillness",
-              "result": "Wildflowers by July. The neighbors call it a meadow, some of them kindly."
+              "result": "You spend the winter under every blanket in the house. Spring has never felt so earned."
             }
           ]
         },
         {
           "id": "ret_school_visit",
-          "text": "The elementary school wants old-timers to come tell the third grade what the town used to be like.",
+          "text": "The Consolidated School asks old-timers to come in and tell the third grade how they spent their own third grade.",
           "choices": [
             {
               "label": "Go and tell them",
               "performance": 0.0,
               "moodlet": "remembered",
-              "result": "You tell them about the winters the river froze solid. They don't believe you. One kid asks if you knew any dinosaurs."
+              "result": "You tell them about the winter the river froze solid and nobody went to school for a week. They don't believe you. One kid asks if you knew any dinosaurs."
             },
             {
               "label": "Bring an old photo",
@@ -3307,7 +3307,7 @@
               "label": "Blow them out in one go",
               "performance": 0.0,
               "moodlet": "thrilled",
-              "result": "One breath, all of them. Somebody in the second pew applauds like it's a sport."
+              "result": "One breath, all of them. Somebody at the back of the parish hall applauds like it's a sport."
             },
             {
               "label": "Make a wish",
@@ -3729,7 +3729,7 @@
         },
         {
           "id": "home_evening_class",
-          "text": "The library is running a free evening class in bookkeeping. The flyer says 'No experience needed.'",
+          "text": "St. Agnes is running a free evening class in bookkeeping in the parish hall. The flyer says 'No experience needed.'",
           "choices": [
             {
               "label": "Sign up",
@@ -3777,7 +3777,7 @@
         },
         {
           "id": "home_radio_contest",
-          "text": "The radio station is giving away concert tickets to the ninth caller.",
+          "text": "Somebody on the radio is giving away concert tickets to the ninth caller.",
           "choices": [
             {
               "label": "Call",

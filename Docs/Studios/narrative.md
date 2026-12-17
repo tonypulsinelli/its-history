@@ -227,7 +227,7 @@ and `soul.livingPastFacts` at death.
 
 After Sim's engine (#48): Full Circle needs three distinct loops, not five, because only three
 loops run by default; raise it to five when wills, Haunting and Marrow's Bet land. Happy
-Birthday, Me counts a visit in the played day (one season) that holds the hundredth birthday,
+Birthday, Me counts a visit in the sim season (91 days; a played day is now a whole year, GPL-14) that holds the hundredth birthday,
 because an exact-day test would almost never line up; it needs `record.subject.birthdayThisSeason == 100`
 (which birthday falls this season, 0 if none).
 
