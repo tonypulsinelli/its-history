@@ -2838,7 +2838,7 @@
               "label": "Tell the kid next to you how it used to be",
               "performance": 0.0,
               "moodlet": "remembered",
-              "result": "Trout as long as your arm, back before the quarry closed. The kid doesn't believe a word. You barely do either."
+              "result": "Trout as long as your arm, back when the water was clearer. The kid doesn't believe a word. You barely do either."
             },
             {
               "label": "Pack up and get pie",
@@ -2910,7 +2910,7 @@
               "label": "Point out a move",
               "performance": 0.0,
               "moodlet": "hurt",
-              "result": "Both players turn on you at once. It's the first thing they've agreed on since the eighties."
+              "result": "Both players turn on you at once. It's the first thing they've agreed on in living memory."
             },
             {
               "label": "Challenge the winner",
@@ -3111,7 +3111,7 @@
     },
     {
       "deck": "Home",
-      "kicker": "At home",
+      "kicker": "Your own time",
       "quiet": true,
       "cards": [
         {
@@ -3260,7 +3260,7 @@
         },
         {
           "id": "home_bus_stop_regular",
-          "text": "The same person has been at the bus stop on Main Street three days running, and the bus has come twice.",
+          "text": "The same person has been at the bus stop on Main Street three days running and hasn't gotten on a bus once.",
           "choices": [
             {
               "label": "Ask where they're headed",
@@ -3344,7 +3344,7 @@
               "label": "Leave it for someone busier",
               "performance": 0.0,
               "moodlet": "",
-              "result": "That's the joke about church sign-up sheets. It's always someone busier."
+              "result": "Someone busier signs it. It's always the busiest people who do."
             }
           ]
         },
@@ -3416,7 +3416,7 @@
         },
         {
           "id": "home_answering_machine",
-          "text": "You call about a job you saw posted at the grocery store. It rings eight times and goes to a machine.",
+          "text": "You call about a notice on the grocery store board. It rings eight times and goes to a machine.",
           "choices": [
             {
               "label": "Leave a careful message",
@@ -3440,19 +3440,19 @@
         },
         {
           "id": "home_afternoon_light",
-          "text": "Mid-afternoon, the house is so quiet you can hear the clock in the next room.",
+          "text": "Mid-afternoon, and a patch of sun has crawled halfway across the living room floor.",
           "choices": [
             {
               "label": "Lie on the floor in the sun patch",
               "performance": 0.0,
               "moodlet": "well_rested",
-              "result": "You wake up with carpet on your cheek and no idea what time it is. Glorious."
+              "result": "You wake up with carpet on your cheek and the sun gone somewhere else. Glorious."
             },
             {
-              "label": "Listen to the clock",
+              "label": "Watch the light move",
               "performance": 0.0,
               "moodlet": "uncanny",
-              "result": "For a moment you're sure you've counted these exact ticks before, in some other quiet afternoon. Then it's just a clock."
+              "result": "For a moment you're sure you've watched this exact light cross a floor before, some other quiet afternoon. Then it's just the sun."
             },
             {
               "label": "Put the radio on",
