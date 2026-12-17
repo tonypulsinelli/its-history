@@ -292,6 +292,9 @@ Smoke evaluateSmoke(const Config& c, const SmokeInput& in) {
   tod = lerp(tod, m.nightUse, nightness);
 
   double use = use0 * tod * (0.8 + 0.4 * unit(hashCombine(in.buildingId, 2)));
+  // Nobody home: the fire is banked low (still a thread of smoke, never cold).
+  const double home = finiteOr(in.homeShare, -1.0);
+  if (home >= 0.0) use *= lerp(m.awayUse, 1.0, clamp01(home));
   use = clamp01(use);
   if (use < 0.02) return s;
 
@@ -378,6 +381,50 @@ FallsLevels evaluateFalls(const Config& c, const FallsInput& in) {
   L.part[2] = clamp01(finiteOr(in.foam, 0.0)) * liquid;
   L.rainbowAlpha = c.falls.rainbowAlpha * clamp01(finiteOr(in.rainbow, 0.0)) * smoothstep(0.0, 0.5, L.part[1]);
   return L;
+}
+
+double groundDryness(const Config& c, double season, const Weather& w) {
+  const FootDustDef& d = c.footDust;
+  const double summer = seasonWeight(finiteOr(season, 0.0), d.summerPeak, d.seasonWidth);
+  const double base = lerp(d.offSeason, 1.0, summer);
+  const double rain = clamp01(finiteOr(w.rain, 0.0));
+  const double snow = clamp01(finiteOr(w.snow, 0.0));
+  const double cover = clamp01(finiteOr(w.snowCover, 0.0));
+  const double wet = 1.0 - rain;
+  return clamp01(base * wet * wet * (1.0 - snow) * (1.0 - cover));
+}
+
+void footDust(const Config& c, double dryness, double speedCmPerSec, uint64_t personId, double t,
+              std::vector<Puff>& out) {
+  out.clear();
+  const FootDustDef& d = c.footDust;
+  const double dry = clamp01(finiteOr(dryness, 0.0));
+  const double speed = clamp(finiteOr(speedCmPerSec, 0.0), 0.0, 2000.0);
+  if (dry <= 0.0 || d.stepPeriodSec <= 0.0 || d.puffLifeSec <= 0.0) return;
+  const double amount = dry * smoothstep(d.minSpeedCmPerSec, d.fullSpeedCmPerSec, speed);
+  if (amount <= 0.0) return;
+  const uint64_t h = hashCombine(personId, 0xD057ull);
+  const double clk = wrap(finiteOr(t, 0.0) + unit(h) * d.stepPeriodSec, d.stepPeriodSec * 1099511627776.0);
+  const double steps = clk / d.stepPeriodSec;
+  const double whole = steps - frac(steps);
+  const double since = clk - whole * d.stepPeriodSec; // seconds since the latest step
+  int n = int(d.puffLifeSec / d.stepPeriodSec) + 1;
+  if (n > 16) n = 16;
+  for (int j = 0; j < n; ++j) {
+    const double age = since + double(j) * d.stepPeriodSec;
+    if (age > d.puffLifeSec) break;
+    const double k = age / d.puffLifeSec;
+    const uint64_t step = uint64_t(int64_t(whole)) - uint64_t(j);
+    const double u = unit(hashCombine(h, step));
+    Puff p;
+    p.age = age;
+    p.x = -speed * age - 8.0;                                // left where the foot was
+    p.y = ((step & 1ull) ? d.sideCm : -d.sideCm) + (u - 0.5) * 6.0;
+    p.z = 3.0 + d.riseCmPerSec * age;
+    p.scale = lerp(d.startScale, d.endScale, k) * (0.8 + 0.4 * u);
+    p.alpha = d.alpha * amount * smoothstep(0.0, 0.08, k) * (1.0 - smoothstep(0.4, 1.0, k));
+    out.push_back(p);
+  }
 }
 
 double rainbowOpacity(const Config& c, const FallsLevels& lv, double viewCos) {

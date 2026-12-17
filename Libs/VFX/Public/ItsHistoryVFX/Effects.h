@@ -114,6 +114,7 @@ EchoGlow evaluateEcho(const Config& c, const EchoInput& in);
 struct SmokeInput {
   uint64_t buildingId = 0;
   bool occupied = false;
+  double homeShare = -1.0; // share of residents home now (NPC whereabouts); <0 unknown = assume home
   bool hasChimney = true;  // from the kit; false for flats, shops without one
   double condition = 100;  // 0..100
   double season = 0.0;     // 0..4
@@ -161,6 +162,19 @@ void breathPuffs(const Config& c, double intensity, uint64_t personId, double t,
 // Puff::scale is the quad scale; colour is EchoDef::colour. `out` is cleared first.
 void echoMotes(const Config& c, const EchoGlow& g, uint64_t objectId, double extentX, double extentY, double extentZ,
                double t, std::vector<Puff>& out);
+
+// ---- Foot dust ------------------------------------------------------------------
+
+// How dry the ground is now, 0..1: summer peaks, rain and snow put it out.
+double groundDryness(const Config& c, double season, const Weather& w);
+
+// Dust behind one walker: a small puff at each step (steady cadence, alternating
+// feet), left where it was kicked up. Frame: x along the walker's facing (puffs
+// trail behind, so x < 0), y to their left, z up from the ground. Amount grows
+// with speed and dryness. World-space wind drift is the caller's
+// (FootDustDef::windCarryCmPerSec * age). `out` is cleared first.
+void footDust(const Config& c, double dryness, double speedCmPerSec, uint64_t personId, double t,
+              std::vector<Puff>& out);
 
 // ---- The Falls ------------------------------------------------------------------
 
