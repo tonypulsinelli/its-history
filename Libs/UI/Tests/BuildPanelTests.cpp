@@ -56,7 +56,7 @@ ihb::Builder adultOwner() {
   b.person = 50;
   b.soul = 3;
   b.ageYears = 35;
-  b.wealth = 600;
+  b.wealth = 9000; // GPL-07 prices (x15)
   b.owns = true;
   b.today = 5000;
   return b;
@@ -164,11 +164,11 @@ TEST_CASE(ui_build_availability_greys_teen_and_child_entries) {
   CHECK(room->reason.find("inside") != std::string::npos);
   // An adult who can't afford the pool sees it greyed with the price.
   ihb::Builder poor = adultOwner();
-  poor.wealth = 100;
+  poor.wealth = 1500;
   const BuyCatalogVM poorCat = buildBuyCatalog(data().cat, data().rules, plan, poor); // keep it alive: entryFor points into it
   const BuyEntryVM* pool = entryFor(poorCat, "pool_small");
   CHECK(pool && !pool->available && pool->refusal == ihb::Refusal::CantAfford);
-  CHECK_MSG(pool && pool->reason.find("$270") != std::string::npos, pool ? pool->reason : std::string("no pool"));
+  CHECK_MSG(pool && pool->reason.find(formatBuildMoney(4050)) != std::string::npos, pool ? pool->reason : std::string("no pool"));
 }
 
 TEST_CASE(ui_build_cost_tags_and_permit_fees_match_check) {
@@ -249,7 +249,7 @@ TEST_CASE(ui_build_refunds_blockers_and_demolish_lists) {
   CHECK(!b.ok && b.refusal == ihb::Refusal::Occupied && b.blocker == sofa);
   CHECK(b.blockerName == "Sofa" && b.reason.find("Sofa") != std::string::npos);
   // check() prices a refused spot too (Build #39): the armchair's own price.
-  CHECK(b.priced && b.cost == 8 && b.costTag == "$8");
+  CHECK(b.priced && b.cost == 120 && b.costTag == formatBuildMoney(120));
   CHECK(s.priced && r.priced);
   // Formatting.
   CHECK(formatBuildMoney(60) == "$60");

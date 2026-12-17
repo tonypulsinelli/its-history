@@ -29,6 +29,7 @@ CATEGORY = re.compile(r"\b(Log\w+|UATHelper|Cook\w*): (Warning|Error):\s*(.*)")
 COMPILE = re.compile(r"\b(error|warning) (C\d{4}|LNK\d{4})\b")
 SHOT_LINE = re.compile(r"IH_SHOTS (?:shot|saved|done)", re.IGNORECASE)
 CRASH = re.compile(r"Fatal error|Critical error|Unhandled Exception|Assertion failed", re.IGNORECASE)
+TOOK = re.compile(r"Took ([\d.]+)s to run (\S+)")
 CONTAINER_EXT = (".pak", ".utoc", ".ucas")
 HISTORY_FIELDS = ["when", "config", "exit", "minutes", "archive_mb", "containers_mb",
                   "warnings", "errors", "smoke_pictures", "smoke_errors"]
@@ -45,10 +46,17 @@ def read(path):
 def parse_uat(text):
     phases, cats, top = [], collections.Counter(), collections.Counter()
     exit_code, compile_errors = None, 0
+    phase, cook_seconds = None, None
     for line in text.splitlines():
         m = PHASE.search(line)
         if m:
             phases.append(f"{m.group(1).lower()} {m.group(2).lower()}")
+            phase = m.group(1).lower() if m.group(2) == "STARTED" else None
+            continue
+        m = TOOK.search(line)
+        if m and phase == "cook":
+            # UAT prints how long the cook commandlet ran; that is the cook-time budget's number.
+            cook_seconds = (cook_seconds or 0.0) + float(m.group(1))
             continue
         m = EXITCODE.search(line)
         if m:
@@ -67,6 +75,7 @@ def parse_uat(text):
             compile_errors += 1
     return {
         "uat_exit": exit_code,
+        "cook_minutes": round(cook_seconds / 60.0, 1) if cook_seconds is not None else None,
         "success": "BUILD SUCCESSFUL" in text and exit_code in (0, None),
         "phases": phases,
         "warnings": sum(n for (c, k), n in cats.items() if k == "warning"),
@@ -145,6 +154,31 @@ def append_history(path, row):
     return prev
 
 
+def check_budget(s, path):
+    """PIP-12: limits from package_budget.json ({"cook_minutes": 90, ...}). Each limit is a maximum,
+    except keys ending in _min. Missing numbers (e.g. no cook ran) are reported as unknown, never as a pass."""
+    if not path or not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        limits = {k: v for k, v in json.load(f).items() if not k.startswith("_")}
+    values = {"cook_minutes": s["uat"].get("cook_minutes"), "package_minutes": s["minutes"],
+              "archive_mb": s["archive_mb"], "containers_mb": s["containers_mb"],
+              "warnings": s["uat"]["warnings"], "smoke_pictures_min": s["smoke"]["pictures"]}
+    rows = []
+    for k, limit in limits.items():
+        v = values.get(k)
+        if v is None:
+            ok = None
+        elif k.endswith("_min"):
+            ok = v >= limit
+        else:
+            ok = v <= limit
+        rows.append({"key": k, "value": v, "limit": limit, "ok": ok})
+        if ok is False:
+            s["flags"].append(f"OVER BUDGET {k}: {v} vs {'min ' if k.endswith('_min') else ''}{limit}")
+    return rows
+
+
 def summarise(a):
     uat = parse_uat(read(a.log))
     archive_mb, containers_mb = dir_sizes(a.archive)
@@ -158,6 +192,9 @@ def summarise(a):
             s["flags"].append(f"nothing cooked from /Game/{f} (has source assets)")
     if smoke["crashed"]:
         s["flags"].append("smoke run log shows a crash or assertion")
+    budget = check_budget(s, getattr(a, "budget", None))
+    if budget is not None:
+        s["budget"] = budget
     if a.history:
         # Local PC time on purpose: the history is read by people on that PC.
         row = {"when": datetime.now().astimezone().strftime("%Y-%m-%d %H:%M"), "config": a.config, "exit": a.exit,
@@ -180,7 +217,7 @@ def render(s):
     u, m = s["uat"], s["smoke"]
     out = [f"config={s['config']} exit={s['exit']} minutes={s['minutes']} uat_exit={u['uat_exit']}",
            f"archive={s['archive_mb']} MB containers={s['containers_mb']} MB",
-           f"cook/build: {u['warnings']} warnings, {u['errors']} errors; phases: {', '.join(u['phases']) or 'none seen'}",
+           f"cook: {u.get('cook_minutes')} min; cook/build: {u['warnings']} warnings, {u['errors']} errors; phases: {', '.join(u['phases']) or 'none seen'}",
            f"smoke: {m['pictures']} pictures, {m['errors']} log errors{', CRASH' if m['crashed'] else ''}"]
     for k, n in sorted(u["by_category"].items(), key=lambda kv: -kv[1])[:8]:
         out.append(f"  {n:5} {k}")
@@ -190,6 +227,9 @@ def render(s):
         out.append("cooked packages per content folder (cooked / source):")
         for r in s["cooked"]["rows"]:
             out.append(f"  {r['cooked']:6} / {r['source']:<6} {r['folder']}")
+    for b in s.get("budget") or []:
+        mark = {True: "ok  ", False: "OVER", None: "??  "}[b["ok"]]
+        out.append(f"budget {mark} {b['key']}: {b['value']} (limit {b['limit']})")
     out += [f"FLAG {f}" for f in s["flags"]]
     return "\n".join(out)
 
@@ -200,6 +240,7 @@ Building ItsHistory...
 ********** BUILD COMMAND COMPLETED **********
 ********** COOK COMMAND STARTED **********
 LogCook: Display: Cooking /Game/ItsHistory/Slice/DA_ITH_BuildingKit
+Took 1800.0s to run UnrealEditor-Cmd.exe, ExitCode=0
 LogMaterial: Warning: Failed to compile Material /Game/ItsHistory/World/M_Brick for platform PCD3D_SM6
 LogMaterial: Warning: Failed to compile Material /Game/ItsHistory/World/M_Wood for platform PCD3D_SM6
 LogStaticMesh: Warning: SM_Door has 0 LODs
@@ -251,6 +292,15 @@ def selftest():
         s2 = summarise(ns)
         assert any(f.startswith("archive_mb grew") for f in s2["flags"]), s2["flags"]
         assert render(s2)
+        assert u["cook_minutes"] == 30.0, u
+        budget = os.path.join(t, "budget.json")
+        put(budget, b'{"_note": "x", "cook_minutes": 20, "archive_mb": 100, "smoke_pictures_min": 1, "nope": 5}')
+        ns.budget = budget
+        s4 = summarise(ns)
+        rows = {b["key"]: b["ok"] for b in s4["budget"]}
+        assert rows == {"cook_minutes": False, "archive_mb": True, "smoke_pictures_min": True, "nope": None}, rows
+        assert "FLAG OVER BUDGET cook_minutes: 30.0 vs 20" in render(s4), render(s4)
+        ns.budget = None
         # Cooked vs source: Megascans has source but nothing cooked -> flagged.
         content, cooked = os.path.join(t, "Content"), os.path.join(t, "Cooked")
         for root, rel in ((content, "ItsHistory/Slice/A.uasset"), (content, "ItsHistory/Slice/Map.umap"),
@@ -279,6 +329,7 @@ def main(argv=None):
     ap.add_argument("--exit", type=int, default=0)
     ap.add_argument("--content", help="project Content dir (source assets)")
     ap.add_argument("--cooked", help="cooked Content dir, e.g. Saved/Cooked/Windows/ItsHistory/Content")
+    ap.add_argument("--budget", help="package_budget.json (PIP-12)")
     ap.add_argument("--json")
     ap.add_argument("--history")
     ap.add_argument("--selftest", action="store_true")

@@ -74,7 +74,7 @@
     180
    ],
    "height_cm": 145,
-   "note": "On the driveway, nose (local +X) to the street; z is the driveway's top under it; fields 8 and 9 are rise_x_deg (raises the nose) and rise_y_deg (raises local +Y), as walk_slab. junk_car (car_on_blocks_80s) replaces it from Wear 45."
+   "note": "A hint only, not in the baked mesh: Vehicles (Libs/Vehicles) parks the real fleet at runtime. On the driveway, nose (local +X) to the street; z is the driveway's top under it; fields 8 and 9 are rise_x_deg (raises the nose) and rise_y_deg (raises local +Y), as walk_slab. junk_car (car_on_blocks_80s) replaces it from Wear 45."
   }
  },
  "instances": [

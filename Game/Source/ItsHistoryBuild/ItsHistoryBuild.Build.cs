@@ -38,6 +38,19 @@ public class ItsHistoryBuild : ModuleRules
 		// InputCore and EnhancedInput: AIHBuildPreview drives itself from the local player (IMC_ItsHistoryBuild).
 		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "InputCore", "EnhancedInput" });
 
+		// Packaged builds: IHBuildKit reads World's kit tables (kit.json and the
+		// kit_*.json files its module_files names) from Content/ItsHistory/Core/Data/World/.
+		// No other module stages Data/World, so stage them here (NonUFS, like
+		// ItsHistory.Build.cs does for Build, Town, Narrative and Gameplay).
+		string WorldData = Path.Combine(RepoRoot, "Data", "World");
+		if (Directory.Exists(WorldData))
+		{
+			foreach (string File in Directory.GetFiles(WorldData, "kit*.json"))
+			{
+				RuntimeDependencies.Add("$(ProjectDir)/Content/ItsHistory/Core/Data/World/" + Path.GetFileName(File), File, StagedFileType.NonUFS);
+			}
+		}
+
 		// BLD-05 hooks (asked of Sim): 0 = not there yet, 1 = on PlayerApi, 2 = on Simulation.
 		string SimApi = ReadOrEmpty(Path.Combine(RepoRoot, "Sim", "Public", "ItsHistory", "Simulation.h"));
 		Define("IHB_SIM_PLAN_GET", Where(SimApi, "std::string buildingPlanText(BuildingId"));
