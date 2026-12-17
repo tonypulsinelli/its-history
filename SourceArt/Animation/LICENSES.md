@@ -7,7 +7,13 @@ with it inside**. No NC (non-commercial), SA (share-alike), ND (no-derivatives) 
 licences. Record every outside asset here **before** it lands in the repo or the Unreal
 project. Source ids match `Data/Animation/sources.csv`.
 
-Status: **nothing imported yet.** GASP is in Tony's Fab library, waiting for the migrate run. Mixamo is approved, and the downloads are waiting in the PC queue. UAL (CC0) has a download plan in `Docs/UAL.md`, waiting for the PC. The table below is the approved list,
+Status (2026-12-17):
+- **GASP:** migrated into `/Game/ItsHistory/Animation/GASP` (2743 packages, 1879 clips). The player body (ANM-10) plays its `M_Neutral_Stand_Idle_Loop`, `M_Neutral_Walk_Loop_F` and `M_Neutral_Run_Loop_F` on `SKM_UEFN_Mannequin`.
+- **GASP config:** GASP's gameplay tags were copied from its `Config/DefaultGameplayTags.ini` into ours (Slice, PR #185): `Foley.*` with its `Ragdoll.Hand` redirect, and `MotionMatching.*`. They are part of the same Fab content and fall under the same licence.
+- **Mixamo:** 48 clips imported and retargeted to MetaHuman, using Tony's own Adobe account.
+- **UAL (CC0):** both free Standard packs are downloaded. The import is being redone at FBX scale x100 (`Docs/UAL.md`).
+
+The table below is the approved list,
 checked against each licence page on 2026-12-16.
 
 | Source id | Asset | Where from | Licence | Commercial game OK | Repo / redistribution | Notes |
