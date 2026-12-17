@@ -69,7 +69,15 @@ double seasonHealthDelta(const GameplayConfig& cfg, const HealthState& s, double
   double d = 0.0;
   for (const std::string& id : s.habits)
     if (const HabitDef* h = cfg.habit(id)) {
-      if (h->healthPerSeason < 0.0 && s.score <= h->scoreFloor) continue; // small, capped harm
+      if (h->healthPerSeason < 0.0) {
+        // Small, capped harm: never pushes the score past the habit's floor
+        // (GPL-14: a year's harm is a big step, so stop at the floor exactly).
+        const double now = s.score + d; // after the habits counted so far
+        if (now <= h->scoreFloor) continue;
+        const double room = h->scoreFloor - now; // negative
+        d += h->healthPerSeason < room ? room : h->healthPerSeason;
+        continue;
+      }
       d += h->healthPerSeason;
     }
   if (miserableShare >= cfg.health.hardLivingShare) d += cfg.health.hardLivingPerSeason;

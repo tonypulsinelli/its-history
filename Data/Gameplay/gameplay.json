@@ -2,7 +2,7 @@
   "schema": "its-history/gameplay@1",
   "credit": "Apoth/TP",
   "clock": {
-    "simDaysPerPlayedDay": 91,
+    "simDaysPerPlayedDay": 364,
     "dawnHour": 5,
     "bedtimeHour": { "infant": 19.5, "child": 20.5, "adolescent": 23, "adult": 23, "elder": 22 },
     "wakeHour": { "infant": 7, "child": 7, "adolescent": 7, "adult": 6.5, "elder": 6 }
@@ -123,7 +123,7 @@
     "recklessMinAge": 14,
     "deadlyMinAge": 16,
     "thrillHurtChance": 0.15,
-    "perPlayedDay": 1
+    "perPlayedDay": 2
   },
   "dares": [
     { "id": "creek_jump", "label": "Jump the creek at its widest", "place": "creek", "tier": "thrill", "fun": 0.3, "respect": 0.02, "danger": 0 },
@@ -136,11 +136,11 @@
     { "id": "falls_jump", "label": "Jump from the top of the Falls on a dare", "place": "the_falls", "tier": "deadly", "fun": 0.65, "respect": 0.08, "danger": 0.6 }
   ],
   "habits": [
-    { "id": "exercise", "label": "Exercise", "healthPerSeason": 2, "scoreFloor": -100, "minAge": 8, "performance": 0, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
-    { "id": "eat_well", "label": "Eat well", "healthPerSeason": 1, "scoreFloor": -100, "minAge": 13, "performance": 0, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
-    { "id": "smoking", "label": "Smoke", "healthPerSeason": -1, "scoreFloor": -15, "minAge": 16, "performance": 0, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
-    { "id": "heavy_drinking", "label": "Drink heavily", "healthPerSeason": -1, "scoreFloor": -15, "minAge": 18, "performance": -0.03, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
-    { "id": "overwork", "label": "Overwork", "healthPerSeason": -2, "scoreFloor": -100, "minAge": 16, "performance": 0.05, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
+    { "id": "exercise", "label": "Exercise", "healthPerSeason": 8, "scoreFloor": -100, "minAge": 8, "performance": 0, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
+    { "id": "eat_well", "label": "Eat well", "healthPerSeason": 4, "scoreFloor": -100, "minAge": 13, "performance": 0, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
+    { "id": "smoking", "label": "Smoke", "healthPerSeason": -4, "scoreFloor": -15, "minAge": 16, "performance": 0, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
+    { "id": "heavy_drinking", "label": "Drink heavily", "healthPerSeason": -4, "scoreFloor": -15, "minAge": 18, "performance": -0.03, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
+    { "id": "overwork", "label": "Overwork", "healthPerSeason": -8, "scoreFloor": -100, "minAge": 16, "performance": 0.05, "socialDrain": 1, "avoidCompany": false, "seasonMoodlet": "", "simLever": "" },
     { "id": "keep_to_self", "label": "Keep to yourself", "healthPerSeason": 0, "scoreFloor": -100, "minAge": 13, "performance": 0, "socialDrain": 1.5, "avoidCompany": true, "seasonMoodlet": "lonely", "simLever": "keepToYourself" }
   ],
   "health": {
@@ -149,8 +149,8 @@
     "illnessMultAtMin": 1.5,
     "illnessMultAtMax": 0.6,
     "hardLivingShare": 0.5,
-    "hardLivingPerSeason": -2,
-    "recoveryPerSeason": 0.5
+    "hardLivingPerSeason": -8,
+    "recoveryPerSeason": 2
   },
   "pacing": {
     "fastMultiplier": 3,
@@ -162,8 +162,9 @@
     "beatSeconds": 15,
     "milestoneSeconds": 20,
     "normalScale": 2,
+    "normalDay": { "minMinutes": 15, "maxMinutes": 20, "fromHours": 12, "toHours": 24 },
     "brief": { "belowHoursPerLife": 4, "referenceLifeYears": 80, "cardScale": 0.5, "skipDawnCards": true, "skipBeats": true, "skipStance": true, "normalScale": 2 },
-    "quiet": { "afterPlayedDays": 3, "minAge": 5, "atHour": 16, "homeDeck": "Home", "elderDeck": "Retired", "lastDeckFallback": true, "oddJobDecks": ["Hollow Creek Farms", "Corner Store", "Diner", "Auto Shop", "Lumber Mill"], "oddJobLevel": 1, "targetMinutes": 20 }
+    "quiet": { "afterPlayedDays": 1, "minAge": 5, "atHour": 16, "homeDeck": "Home", "elderDeck": "Retired", "lastDeckFallback": true, "oddJobDecks": ["Hollow Creek Farms", "Corner Store", "Diner", "Auto Shop", "Lumber Mill"], "oddJobLevel": 1, "targetMinutes": 20 }
   },
   "milestones": [
     { "id": "first_steps", "label": "First steps", "kind": "age", "age": 1, "event": "", "pause": true },

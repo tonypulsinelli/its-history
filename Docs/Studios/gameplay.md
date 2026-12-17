@@ -13,11 +13,23 @@ Unreal contract is [INTEGRATION.md](../INTEGRATION.md).
 ## The core frame
 
 A sim day lasts about 2 seconds at the Standard preset, so a Sims-style
-24-hour day can't be one sim day. **Every day you play is a season you live:**
-one visual day/night cycle covers 91 sim days (`UIHSettings::VisualDaySimDays`),
-four played days a year, about 320 in a full life. Routines are scheduled in
-clock-face hours; their results (grades, promotions, health) count for the
-season. Births, deaths, omens and loops keep their exact sim days.
+24-hour day can't be one sim day. **Every day you play is a year you live**
+(Tony, 17 Dec, GPL-14; it was one season before): one visual day/night cycle
+covers 364 sim days (`clock.simDaysPerPlayedDay` = `UIHSettings::VisualDaySimDays`),
+about 80 played days in a full life, and the four seasons pass inside the day
+(spring at dawn, winter late in the evening; `SeasonClock` keeps seasons on the
+sim year). **A played day lasts 15 to 20 real minutes at Normal** (Tony: "one day
+in the game should last 15-20 minutes of real life time"). Routines are
+scheduled in clock-face hours; their results (grades, promotions, health) count
+for the year. Births, deaths, omens and loops keep their exact sim days.
+
+Per-played-day numbers were rescaled for a year (GPL-14): habit health x4
+(exercise +8, eat well +4, smoking and heavy drinking -4 down to their -15 floor,
+which a year's harm now stops at exactly; overwork -8), hard living -8 and
+recovery 2 a played day, 2 dares a played day (the sim's per-dare risk cooldown
+still holds), and a quiet-day card on every played day without school or work
+(`pacing.quiet.afterPlayedDays` 1). Career rules (promote after 2 good, demote
+after 2 poor, fired after 3 poor at the floor) now count years.
 
 ## What's here
 
@@ -68,22 +80,32 @@ link the sim. Its enums mirror the contracts and a test pins their order:
   mode and player controller**; Gameplay plugs in through components in
   `Game/Source/ItsHistoryGameplay/` (card GPL-03).
 
-## Life length and `pacing.normalScale`
+## Life length and the Normal day (`pacing.normalDay`, GPL-14)
 
-The sim's presets size a life at Normal speed throughout. The pacing director
-runs sleep, school and work at Ultra and infancy at Fast, so a player who
-never touches the speed controls would live a Standard life in about 9.7 real
-hours, below Apoth's 12 to 24. `pacing.normalScale` (default **2.0**) slows the
-clock so the director's choices land on the preset:
+Since GPL-14 the length of a **played day at Normal** sets the clock:
+`pacing.normalDay` gives `minMinutes` (**15**) at `fromHours` (**12**, Brisk) up
+to `maxMinutes` (**20**) at `toHours` (**24**, Unhurried), straight-line between
+and clamped outside. `ihg::paceFor(pacing, realSecondsPerSimDay,
+simDaysPerPlayedDay)` turns that into the `normalScale` in effect, so
+`pacing.normalScale` in gameplay.json is only used when the played day's
+length is unknown or `normalDay.minMinutes` is 0. `ihg::normalDayMinutes` reads
+it back.
 
-| Preset | Raw clock, lean-back | normalScale 2.0, lean-back | normalScale 2.0, takes every Skip |
+The pacing director runs sleep, school and work at Ultra and infancy at Fast, so
+a played day you lean back through is shorter than a Normal day, and a whole
+life shorter than 80 Normal days:
+
+| Preset | Normal day | Lean-back life | Takes every Skip |
 |---|---|---|---|
-| Brisk 12 h | 6.9 h | about 12.6 h | about 9.1 h |
-| Standard 18 h | 9.7 h | about 18.2 h | about 13.0 h |
-| Unhurried 24 h | 12.6 h | about 23.8 h | about 17.0 h |
+| Brisk 12 h | 15.0 min | about 9.8 h | about 6.9 h |
+| Standard 18 h | 17.5 min | about 11.4 h | about 8.0 h |
+| Unhurried 24 h | 20.0 min | about 12.9 h | about 9.1 h |
 
-At Standard and 2.0, one played hour at Normal is 16.9 real seconds and a
-free evening (8 played hours) about 2.3 minutes. The UE glue multiplies the
+A free adult day lean-back is about 12 real minutes at Standard; one played hour
+at Normal is 43.75 real seconds, so the HUD clock's minutes tick about every
+0.7 s. Before GPL-14 (one season a day, normalScale 2.0) a Normal day was
+6.75 minutes and lives ran 12.6 / 18.2 / 23.8 h. Lives that play every hour at
+Normal run 80 x the Normal day (20 / 23.3 / 26.7 h). The UE glue multiplies the
 sim's `realSecondsPerSimDay` by `normalScale` (it passes `1 / normalScale` to
 Slice's `SetPaceScale`, which speeds sim time up by its argument; before GPL-04
 it passed `normalScale` itself, so Unreal's clock ran four times faster than
@@ -109,9 +131,9 @@ rule reads the preset's pace, not its name, so Brisk, Standard and Unhurried
 
 | Preset (80-year life) | Before GPL-04, lean-back / skipper | GPL-04, lean-back / skipper |
 |---|---|---|
-| Brisk 12 h | 12.6 h / 9.1 h | 12.6 h / 9.1 h |
-| Standard 18 h | 18.2 h / 13.0 h | 18.2 h / 13.0 h |
-| Unhurried 24 h | 23.8 h / 17.0 h | 23.8 h / 17.0 h |
+| Brisk 12 h | 12.6 h / 9.1 h | 12.6 h / 9.1 h (GPL-14: 9.8 h / 6.9 h) |
+| Standard 18 h | 18.2 h / 13.0 h | 18.2 h / 13.0 h (GPL-14: 11.4 h / 8.0 h) |
+| Unhurried 24 h | 23.8 h / 17.0 h | 23.8 h / 17.0 h (GPL-14: 12.9 h / 9.1 h) |
 | Demo 0.625 h | 1.86 h / 1.68 h (76 min of cards) | **38 min** / 27 min (3 min of cards) |
 
 In Unreal (`UIHGameplaySubsystem`), the glue reads the preset's pace from
@@ -163,8 +185,9 @@ for that life's actual length at the sim's presets; Demo with brief cards):
 | slacker | 18 | 68.3 | 10.8 h | 15.7 h | 20.6 h | 33 min | 10 of 18 | 0 | 0 |
 | daredevil | 18 | 42.0 | 6.3 h | 9.0 h | 11.8 h | 20 min | 12 of 18 | 30 | 511 (11) |
 
-An 80-year life, lean-back / skipper: Brisk 12.6 h / 9.1 h, Standard 18.2 h /
-13.0 h, Unhurried 23.8 h / 17.0 h, Demo 38 min / 27 min.
+An 80-year life, lean-back / skipper (GPL-14): Brisk 9.8 h / 6.9 h, Standard 11.4 h /
+8.0 h, Unhurried 12.9 h / 9.1 h, Demo 38 min / 27 min. (The table above is from
+before GPL-14, one season a day.)
 Readings: healthy habits add years; smoking and drinking cost a few (Tony:
 "just a little"); the dare cooldown and lower odds mean a daredevil rolls
 about 24 risky dares a life and dies of one in 11 of 18 lives. Only about half
@@ -595,7 +618,8 @@ Narrative owns `Data/Narrative/beats.json`; Gameplay reads it (`Libs/Gameplay` `
 
 QA-05 asked for no long quiet stretches. The sim cut the gaps between life
 events (about 4.5 years median); this pass looks at what Gameplay itself puts in
-front of the player at the Standard preset (18 h per 80-year life, normalScale 2).
+front of the player at the Standard preset (18 h per 80-year life, normalScale 2;
+GPL-14 numbers at the end of this section).
 
 **Measure.** `its_history_gameplay_simrun --pacing-report` loads Narrative's data
 the way the game does and lays each life's **player beats** on a real-time line:
@@ -666,6 +690,21 @@ performance 0). Nothing in Gameplay's code changes when they land: the own deck
 wins (the shipped-beats test already accepts the two deck names); Narrative's
 `validate.py` needs to accept `pacing.quiet.homeDeck` and `elderDeck` as deck names
 next to the ladders.
+
+**After GPL-14 (a day is a year, Standard Normal day 17.5 min).** Same report,
+seeds 1-10, 3 lives each, real minutes: every school or work day is a beat, and
+a played day without one gets a quiet card (`afterPlayedDays` 1).
+
+| Style | Beats per real hour | Longest quiet stretch, median life | Worst life | Play time in stretches over 20 min |
+|---|---|---|---|---|
+| lean | 14.2 | 12.5 | 19.6 | 0% |
+| diligent | 13.2 | 19.5 | 19.9 | 0% |
+| slacker | 11.1 | 17.7 | 20.3 | 0.1% |
+| daredevil | 17.8 | 12.1 | 19.9 | 0% |
+
+The longest stretches are now infancy (birth to the Child chapter, at Fast) and
+an elder's quiet day (a whole played day between 16:00 cards). The 8-day
+no-repeat window for beat cards is now 8 years.
 
 ## Localization (GPL-10)
 

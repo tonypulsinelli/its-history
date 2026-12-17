@@ -317,7 +317,7 @@ void UIHGameplaySubsystem::RefreshPace()
 	if (PaceSecondsPerSimDay >= 0.0 && FMath::Abs(Sec - PaceSecondsPerSimDay) <= 1e-4 * FMath::Max(Sec, 1e-3)) return;
 	PaceSecondsPerSimDay = Sec;
 	// Unknown pace (no Slice hook): the normal presets' pacing, never brief.
-	S.Pace = Sec > 0.0 ? ihg::paceFor(S.Cfg.pacing, Sec) : S.Cfg.pacing;
+	S.Pace = Sec > 0.0 ? ihg::paceFor(S.Cfg.pacing, Sec, S.Cfg.clock.simDaysPerPlayedDay) : S.Cfg.pacing;
 	S.bBrief = Sec > 0.0 && ihg::briefCards(S.Cfg.pacing, Sec);
 	Pacing.bBriefCards = S.bBrief;
 	Pacing.MilestoneSeconds = float(S.Pace.milestoneSeconds);
@@ -1345,7 +1345,7 @@ int32 UIHGameplaySubsystem::GetRiskCooldownSeasons() const
 {
 	const int32 Days = SimRiskCooldownDays();
 	if (Days <= 0) return 0;
-	const int32 VisualDay = FMath::Max(1, int32(State ? State->Cfg.clock.simDaysPerPlayedDay : 91));
+	const int32 VisualDay = FMath::Max(1, int32(State ? State->Cfg.clock.simDaysPerPlayedDay : 364));
 	return (Days + VisualDay - 1) / VisualDay;
 }
 

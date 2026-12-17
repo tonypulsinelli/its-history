@@ -26,11 +26,13 @@ struct PerStage {
 };
 
 // The season-day clock. One played day (one visual day/night cycle) stands for
-// simDaysPerPlayedDay sim days: 91 = one season, four played days a year.
+// simDaysPerPlayedDay sim days: 364 = one year of life (Tony, 17 Dec, GPL-14:
+// a played day lasts 15-20 real minutes at Normal, one day per year of life).
+// It was 91 (one season, four played days a year) before GPL-14.
 // Must equal UIHSettings::VisualDaySimDays. Played hour 0 is dawnHour on the
 // clock face, matching FIHDate::Hour (5 AM + DayAlpha * 24).
 struct ClockConfig {
-  int simDaysPerPlayedDay = 91;
+  int simDaysPerPlayedDay = 364;
   double dawnHour = 5.0;
   PerStage bedtimeHour{19.5, 20.5, 23.0, 23.0, 22.0};
   PerStage wakeHour{7.0, 7.0, 7.0, 6.5, 6.0};
@@ -248,7 +250,7 @@ struct DareConfig {
   double thrillHurtChance = 0.15;    // a Hurt moodlet, never death
   // Reckless dares need the sim's per-dare danger (asked as a SIM card); until
   // the sim has it they stay hidden, so the shown danger is never a lie.
-  int perPlayedDay = 1;
+  int perPlayedDay = 2; // a played day is a year since GPL-14 (was 1 a season); the sim's risk cooldown still holds
   template <class V> void visit(V& v) {
     v.integer("thrillMinAge", thrillMinAge);
     v.integer("recklessMinAge", recklessMinAge);
@@ -290,8 +292,8 @@ struct HealthConfig {
   double scoreMin = -100.0, scoreMax = 100.0;
   double illnessMultAtMin = 1.5, illnessMultAtMax = 0.6; // 1.0 at score 0
   double hardLivingShare = 0.5;     // share of a season spent Miserable
-  double hardLivingPerSeason = -2.0;
-  double recoveryPerSeason = 0.5;   // drift back toward 0 when no habit pushes
+  double hardLivingPerSeason = -8.0;   // per played day (a year since GPL-14; was -2 a season)
+  double recoveryPerSeason = 2.0;   // drift back toward 0 when no habit pushes (per played day; was 0.5)
   template <class V> void visit(V& v) {
     v.num("scoreMin", scoreMin);
     v.num("scoreMax", scoreMax);
@@ -371,7 +373,7 @@ struct BriefCardsConfig {
 // place"); for an adult or elder, odd jobs: one of oddJobDecks at level
 // oddJobLevel, picked with the gameplay rng (a shift picked up around town).
 struct QuietConfig {
-  int afterPlayedDays = 3;  // 0 = off
+  int afterPlayedDays = 1;  // 0 = off (3 when a played day was a season)
   double minAge = 5.0;
   double atHour = 16.0;     // clock-face hour, in free time
   std::string homeDeck = "Home";
@@ -395,6 +397,25 @@ struct QuietConfig {
   }
 };
 
+// How long one played day lasts at Normal, real minutes (Tony, 17 Dec, GPL-14:
+// "one day in the game should last 15-20 minutes"). Interpolated on the
+// preset's real hours per referenceLifeYears life, clamped: Brisk (12 h) gets
+// minMinutes, Unhurried (24 h) maxMinutes, Standard (18 h) halfway. This sets
+// the Normal-speed scale for the player presets; brief presets (Demo) keep
+// brief.normalScale, and minMinutes <= 0 falls back to pacing.normalScale.
+struct NormalDayConfig {
+  double minMinutes = 15.0;
+  double maxMinutes = 20.0;
+  double fromHours = 12.0;
+  double toHours = 24.0;
+  template <class V> void visit(V& v) {
+    v.num("minMinutes", minMinutes);
+    v.num("maxMinutes", maxMinutes);
+    v.num("fromHours", fromHours);
+    v.num("toHours", toHours);
+  }
+};
+
 struct PacingConfig {
   double fastMultiplier = 3.0;
   double ultraMultiplier = 10.0;
@@ -410,6 +431,7 @@ struct PacingConfig {
   // real hours). 1.0 = the sim's raw pace; 2.0 puts a lean-back Standard life
   // at about 18 h (its_history_gameplay_proto). See Docs/Studios/gameplay.md.
   double normalScale = 2.0;
+  NormalDayConfig normalDay; // real minutes per played day at Normal (GPL-14)
   BriefCardsConfig brief; // very short presets (Demo): see BriefCardsConfig
   QuietConfig quiet;      // quiet seasons (QA-05): see QuietConfig
   template <class V> void visit(V& v) {
@@ -422,6 +444,7 @@ struct PacingConfig {
     v.num("beatSeconds", beatSeconds);
     v.num("milestoneSeconds", milestoneSeconds);
     v.num("normalScale", normalScale);
+    v.object("normalDay", normalDay);
     v.object("brief", brief);
     v.object("quiet", quiet);
   }
