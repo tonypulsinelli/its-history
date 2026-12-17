@@ -7,8 +7,10 @@
 #include "ItsHistoryNPC/Planner.h"
 #include "ItsHistoryNPC/TownLayout.h"
 #include "ItsHistoryNPC/Tuning.h"
+#include "ItsHistoryNPC/Walkers.h"
 #include "SyntheticTown.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -600,6 +602,18 @@ static void testJourneys() {
     }
   }
   CHECK_MSG(cycled > 0, "some children cycle");
+  // journeyAt finds each journey at every minute it covers, and nothing outside travel.
+  const JourneyIndex idx = indexJourneys(js);
+  for (const Journey& j : js) {
+    CHECK(journeyAt(js, idx, j.person, j.departMinute) == &j);
+    CHECK(journeyAt(js, idx, j.person, j.arriveMinute - 1) == &j);
+    const Journey* after = journeyAt(js, idx, j.person, j.arriveMinute);
+    CHECK(after != &j);
+  }
+  for (const DayPlan& p : d.plans)
+    for (const Block& b : p.blocks)
+      if (b.act != Activity::Travel && b.end > b.start) CHECK(journeyAt(js, idx, p.person, b.start) == nullptr);
+  CHECK(journeyAt(js, idx, Id(999999), 600) == nullptr);
   std::printf("  with bikeShare 1: %d cycled\n", cycled);
 }
 
@@ -1070,6 +1084,304 @@ static void testTownLayout() {
   CHECK(!loadTownLayout("{", plan, levels, tu, layout, err) && err.find("lots.json") != std::string::npos);
 }
 
+// Distance from (x, y) to a route, and how far along it the nearest point is.
+static double routeDist(const std::vector<Pt>& r, double x, double y, double* along = nullptr) {
+  double best = 1e300, run = 0, at = 0;
+  for (size_t k = 0; k + 1 < r.size(); ++k) {
+    const double vx = r[k + 1].x - r[k].x, vy = r[k + 1].y - r[k].y;
+    const double l2 = vx * vx + vy * vy, l = std::sqrt(l2);
+    double u = l2 > 0 ? ((x - r[k].x) * vx + (y - r[k].y) * vy) / l2 : 0.0;
+    u = u < 0 ? 0 : u > 1 ? 1 : u;
+    const double dx = x - (r[k].x + vx * u), dy = y - (r[k].y + vy * u);
+    const double d = std::sqrt(dx * dx + dy * dy);
+    if (d < best) { best = d; at = run + l * u; }
+    run += l;
+  }
+  if (r.size() == 1) best = std::sqrt((x - r[0].x) * (x - r[0].x) + (y - r[0].y) * (y - r[0].y));
+  if (along) *along = at;
+  return best;
+}
+
+// The route the director walks for a journey (RouteProvider: exactly its ends).
+static std::vector<Pt> walkerRoute(const TownDay& d, const Town& t, const StreetGraph& g, const Tuning& tu, const Journey& j) {
+  Pt a, b;
+  if (!walkerEnds(d, t, g, tu, j, a, b)) return {};
+  std::vector<Pt> r = walkRoute(g, tu, a, b);
+  r.front() = a;
+  if (r.size() < 2) r.push_back(b); else r.back() = b;
+  return r;
+}
+
+// Checks every walker of a day against its journey and route; returns how many were seen.
+static int checkWalkers(const TownDay& d, const Town& t, const StreetGraph& g, const Tuning& tu, int& onRoad, int& journeysSeen) {
+  const std::vector<Journey> js = journeys(d, t, tu);
+  WalkerCache cache;
+  int seen = 0;
+  onRoad = 0;
+  std::set<size_t> used;
+  std::map<size_t, double> lastAlong; // journey -> last arc length
+  for (int m = 0; m < kMinutesPerDay; m += 3) {
+    const std::vector<Walker> ws = walkersAt(d, t, g, tu, js, m, &cache);
+    int expect = 0;
+    for (const Journey& j : js) expect += j.mode != TravelMode::Drive && m >= j.departMinute && m < j.arriveMinute ? 1 : 0;
+    CHECK_MSG(int(ws.size()) == expect, "every walker and cyclist out now, nobody else");
+    for (size_t k = 0; k < ws.size(); ++k) {
+      const Walker& w = ws[k];
+      if (k) CHECK(ws[k - 1].person < w.person);
+      CHECK(w.journey < js.size());
+      const Journey& j = js[w.journey];
+      CHECK(j.person == w.person && j.mode == w.mode && w.mode != TravelMode::Drive);
+      CHECK(m >= j.departMinute && m < j.arriveMinute);
+      const Person& p = t.people[size_t(w.person)];
+      CHECK(!p.player && p.stage != Stage::Infant);
+      const Whereabouts wh = whereabouts(d, t, tu, w.person, m);
+      CHECK(wh.act == Activity::Travel && wh.outdoors && std::fabs(wh.travelAlpha - w.alpha) < 1e-12);
+      CHECK(std::fabs(w.headingX * w.headingX + w.headingY * w.headingY - 1.0) < 1e-9);
+      const std::vector<Pt> r = walkerRoute(d, t, g, tu, j);
+      double along = 0;
+      CHECK_MSG(!r.empty() && routeDist(r, w.x, w.y, &along) < 1e-6, "on the walk's route");
+      const Pt exact = pointAlong(r, w.alpha);
+      CHECK(exact.x == w.x && exact.y == w.y);
+      auto it = lastAlong.find(w.journey);
+      if (it != lastAlong.end()) CHECK_MSG(along >= it->second - 1e-6, "moves from start to end");
+      lastAlong[w.journey] = along;
+      if (w.onRoad) {
+        ++onRoad;
+        bool inside = false;
+        for (const StreetGraph::Edge& e : g.edges) {
+          if (e.pedestrianOnly) continue;
+          std::vector<Pt> c = e.shape;
+          inside = inside || routeDist(c, w.x, w.y) < e.halfWidth;
+        }
+        CHECK(inside);
+      }
+      used.insert(w.journey);
+      ++seen;
+    }
+  }
+  journeysSeen = int(used.size());
+  return seen;
+}
+
+static void testPeopleAt() {
+  std::printf("peopleAt: who is in a building right now, indoors or not\n");
+  const Tuning tu = Tuning::defaults();
+  Town t = town(30, 23, 2, Season::Winter, 0.0, 0.0);
+  t.people[2].player = true;
+  const TownDay d = planDay(t, tu);
+  // A baby is never placed while the one carrying them is still on the way.
+  int carriedOnTheWay = 0;
+  for (int minute = 0; minute < 1440; minute += 7) {
+    for (const Person& p : t.people) {
+      if (p.stage != Stage::Infant) continue;
+      const Whereabouts w = whereabouts(d, t, tu, p.id, minute);
+      if (w.act != Activity::Carried || w.with == kNone) continue;
+      if (whereabouts(d, t, tu, w.with, minute).act != Activity::Travel) continue;
+      ++carriedOnTheWay;
+      CHECK_MSG(placeOf(d, t, tu, p.id, minute) == kNone, "carried baby is on the way, not there yet");
+      const std::vector<Id> there = peopleAt(d, t, tu, w.place, minute);
+      CHECK(std::find(there.begin(), there.end(), p.id) == there.end());
+    }
+  }
+  CHECK(carriedOnTheWay > 0); // the case is exercised
+  for (int minute : {0, 120, 300, 480, 720, 1000, 1300}) {
+    std::map<Id, std::vector<Id>> byPlace;
+    size_t placed = 0;
+    for (const Person& p : t.people) {
+      const Id at = placeOf(d, t, tu, p.id, minute);
+      if (p.player) { CHECK(at == kNone); continue; }
+      const Whereabouts w = whereabouts(d, t, tu, p.id, minute);
+      const bool carriedAlong = w.act == Activity::Carried && w.with != kNone &&
+                                whereabouts(d, t, tu, w.with, minute).act == Activity::Travel;
+      CHECK(at == (!w.planned || w.act == Activity::Travel || carriedAlong ? kNone : w.place));
+      if (at != kNone) { byPlace[at].push_back(p.id); ++placed; }
+    }
+    size_t listed = 0;
+    for (const Place& pl : t.places) {
+      const std::vector<Id> here = peopleAt(d, t, tu, pl.id, minute);
+      CHECK(std::is_sorted(here.begin(), here.end()));
+      std::vector<Id> want = byPlace[pl.id];
+      std::sort(want.begin(), want.end());
+      CHECK(here == want);
+      listed += here.size();
+    }
+    CHECK(listed == placed); // every placed person is somewhere listed
+  }
+  // In the small hours (03:00) households are home, infants with them.
+  int infantsHome = 0;
+  for (const Person& p : t.people) {
+    if (p.player || p.home == kNone) continue;
+    const std::vector<Id> home = peopleAt(d, t, tu, p.home, tu.planMinute(3.0));
+    const bool there = std::find(home.begin(), home.end(), p.id) != home.end();
+    CHECK_MSG(there, "asleep at home at 03:00");
+    if (p.stage == Stage::Infant && there) ++infantsHome;
+  }
+  CHECK(peopleAt(d, t, tu, kNone, 600).empty());
+  std::printf("  infants home at night: %d\n", infantsHome);
+}
+
+static void testWalkers() {
+  std::printf("walkers: who is out walking or cycling, and where\n");
+  Tuning tu = Tuning::defaults();
+  tu.journeys.bikeShare = 1.0; // some cyclists to see
+  Town t = town(40, 30, 2, Season::Summer, 0.0, 0.0);
+  t.people[3].player = true;
+  // Streets through the synthetic town: three east-west, three north-south.
+  StreetGraph g;
+  std::string err;
+  CHECK(loadStreets("{\"nodes\":[{\"id\":0,\"location\":[-5000,-10000,0]},{\"id\":1,\"location\":[40000,-10000,0]},{\"id\":2,\"location\":[80000,-10000,0]},"
+                    "{\"id\":3,\"location\":[-5000,0,0]},{\"id\":4,\"location\":[40000,0,0]},{\"id\":5,\"location\":[80000,0,0]},"
+                    "{\"id\":6,\"location\":[-5000,10000,0]},{\"id\":7,\"location\":[40000,10000,0]},{\"id\":8,\"location\":[80000,10000,0]}],"
+                    "\"edges\":[{\"from\":0,\"to\":1},{\"from\":1,\"to\":2},{\"from\":3,\"to\":4},{\"from\":4,\"to\":5},{\"from\":6,\"to\":7},{\"from\":7,\"to\":8},"
+                    "{\"from\":0,\"to\":3},{\"from\":3,\"to\":6},{\"from\":1,\"to\":4},{\"from\":4,\"to\":7},{\"from\":2,\"to\":5},{\"from\":5,\"to\":8}]}",
+                    g, err));
+  const TownDay d = planDay(t, tu);
+  const std::vector<Journey> js = journeys(d, t, tu);
+  int onRoad = 0, used = 0;
+  const int seen = checkWalkers(d, t, g, tu, onRoad, used);
+  int bikes = 0, walks = 0;
+  for (const Journey& j : js) { bikes += j.mode == TravelMode::Bike; walks += j.mode == TravelMode::Walk; }
+  std::printf("  synthetic town: %d walker sightings over %d journeys (%d walk, %d bike), %d crossing a road\n", seen, used, walks, bikes, onRoad);
+  CHECK(seen > 100 && onRoad > 0 && onRoad < seen);
+  // Cyclists show up, drivers never do.
+  bool sawBike = false;
+  for (int m = 0; m < kMinutesPerDay && !sawBike; m += 3)
+    for (const Walker& w : walkersAt(d, t, g, tu, js, m)) sawBike = sawBike || w.mode == TravelMode::Bike;
+  CHECK(bikes > 0 && sawBike);
+  Tuning eager = tu;
+  eager.journeys.driveOverMetres = 0.0;
+  const std::vector<Journey> ejs = journeys(d, t, eager);
+  int drivers = 0;
+  for (const Journey& j : ejs) drivers += j.mode == TravelMode::Drive;
+  CHECK(drivers > 0);
+  int eagerSeen = 0;
+  for (int m = 0; m < kMinutesPerDay; m += 3)
+    for (const Walker& w : walkersAt(d, t, g, eager, ejs, m)) {
+      ++eagerSeen;
+      CHECK(ejs[w.journey].mode != TravelMode::Drive);
+    }
+  CHECK(eagerSeen < seen);
+  // Start at the walk's start, end near its end.
+  for (size_t k = 0; k < js.size(); ++k) {
+    const Journey& j = js[k];
+    if (j.mode == TravelMode::Drive || j.metres < 50.0) continue;
+    const std::vector<Pt> r = walkerRoute(d, t, g, tu, j);
+    const std::vector<Walker> first = walkersAt(d, t, g, tu, js, j.departMinute);
+    const std::vector<Walker> last = walkersAt(d, t, g, tu, js, j.arriveMinute - 1);
+    for (const Walker& w : first) if (w.journey == k) CHECK(w.x == r.front().x && w.y == r.front().y && w.alpha == 0.0);
+    for (const Walker& w : last)
+      if (w.journey == k) {
+        const double step = routeLength(r) / double(j.arriveMinute - j.departMinute);
+        const double dx = w.x - r.back().x, dy = w.y - r.back().y;
+        CHECK(std::sqrt(dx * dx + dy * dy) <= step + 1e-6);
+      }
+  }
+  // Deterministic: with or without a cache, again and again.
+  WalkerCache c1, c2;
+  for (int m = 0; m < kMinutesPerDay; m += 37) {
+    const std::vector<Walker> a = walkersAt(d, t, g, tu, js, m, &c1);
+    const std::vector<Walker> b = walkersAt(d, t, g, tu, js, m);
+    const std::vector<Walker> b2 = walkersAt(d, t, g, tu, js, m, &c2);
+    CHECK(a.size() == b.size() && a.size() == b2.size());
+    for (size_t k = 0; k < a.size() && k < b.size() && k < b2.size(); ++k) {
+      CHECK(a[k].person == b[k].person && a[k].x == b[k].x && a[k].y == b[k].y && a[k].z == b[k].z && a[k].onRoad == b[k].onRoad);
+      CHECK(a[k].headingX == b2[k].headingX && a[k].headingY == b2[k].headingY && a[k].journey == b2[k].journey);
+    }
+  }
+  // A new day's journeys rebuild the cache by themselves.
+  Town t2 = town(40, 30, 3, Season::Summer, 0.0, 0.0);
+  const TownDay d2 = planDay(t2, tu);
+  const std::vector<Journey> js2 = journeys(d2, t2, tu);
+  for (int m = 0; m < kMinutesPerDay; m += 41) {
+    const std::vector<Walker> a = walkersAt(d2, t2, g, tu, js2, m, &c1);
+    const std::vector<Walker> b = walkersAt(d2, t2, g, tu, js2, m);
+    CHECK(a.size() == b.size());
+    for (size_t k = 0; k < a.size() && k < b.size(); ++k) CHECK(a[k].x == b[k].x && a[k].y == b[k].y);
+  }
+  // Nobody out in the small hours.
+  CHECK(walkersAt(d, t, g, tu, js, tu.planMinute(2.0)).empty());
+  CHECK(walkersAt(d, t, g, tu, js, tu.planMinute(3.5)).empty());
+  // No street graph: the straight line, never on a road.
+  const StreetGraph none;
+  for (const Walker& w : walkersAt(d, t, none, tu, js, tu.planMinute(8.0))) CHECK(!w.onRoad);
+
+  // Across the street: off the road at the ends, on it half way.
+  {
+    StreetGraph s;
+    CHECK(loadStreets("{\"nodes\":[{\"id\":0,\"location\":[-20000,0,0]},{\"id\":1,\"location\":[20000,0,0]}],"
+                      "\"edges\":[{\"from\":0,\"to\":1,\"width\":800,\"sidewalk\":200}]}", s, err));
+    Town x;
+    x.cal.dayIndex = 5;
+    Place a, b;
+    a.id = 0; a.name = "A"; a.x = -60; a.y = 12;
+    b.id = 1; b.name = "B"; b.x = 60; b.y = -12; b.role = Role::Store;
+    x.places = {a, b};
+    Person p;
+    p.id = 0; p.home = 0; p.age = 40; p.seed = 9;
+    x.people = {p};
+    TownDay xd;
+    xd.dayIndex = 5;
+    DayPlan pl;
+    pl.person = 0;
+    Block home, walk, shop;
+    home.start = 0; home.end = 300; home.act = Activity::AtHome; home.place = 0;
+    walk.start = 300; walk.end = 340; walk.act = Activity::Travel; walk.from = 0; walk.place = 1;
+    shop.start = 340; shop.end = kMinutesPerDay; shop.act = Activity::Errand; shop.place = 1;
+    pl.blocks = {home, walk, shop};
+    xd.plans = {pl};
+    Tuning walkOnly = tu;
+    walkOnly.journeys.driveOverMetres = 1e9;
+    const std::vector<Journey> xj = journeys(xd, x, walkOnly);
+    CHECK(xj.size() == 1);
+    bool sawRoad = false, sawPavement = false;
+    for (int m = 300; m < 340; ++m) {
+      const std::vector<Walker> w = walkersAt(xd, x, s, walkOnly, xj, m);
+      CHECK(w.size() == 1);
+      if (w.empty()) continue;
+      CHECK(w[0].onRoad == (std::fabs(w[0].y) < 4.0));
+      sawRoad = sawRoad || w[0].onRoad;
+      sawPavement = sawPavement || (!w[0].onRoad && std::fabs(w[0].y) < 6.5);
+      CHECK(w[0].headingX > 0.0 || w[0].headingY < 0.0); // eastward, then across to the south side
+    }
+    CHECK(sawRoad && sawPavement);
+    CHECK(walkersAt(xd, x, s, walkOnly, xj, 299).empty() && walkersAt(xd, x, s, walkOnly, xj, 340).empty());
+    // The walk ends at the shop's door (they go in), and starts on the pavement near home.
+    Pt from, to;
+    CHECK(walkerEnds(xd, x, s, walkOnly, xj[0], from, to));
+    CHECK(to.x == 60 && to.y == -12);
+    CHECK(from.y > 4.0 && from.y < 6.0 && std::fabs(from.x + 60.0) <= 3.5 + 1e-9);
+  }
+
+  // The real town's streets, people at real lots.
+  std::string roads, lots;
+  CHECK(readFile(std::string(IHNPC_DATA_DIR) + "/Town/roads.json", roads));
+  CHECK(readFile(std::string(IHNPC_DATA_DIR) + "/Town/lots.json", lots));
+  StreetGraph rg;
+  CHECK_MSG(loadStreets(roads, rg, err), err);
+  JsonValue root;
+  CHECK(parseJson(lots, root, err));
+  std::vector<Pt> spots;
+  if (const JsonValue* ls = root.get("lots"))
+    for (const JsonValue& l : ls->array) {
+      const JsonValue* tr = l.get("transform");
+      const JsonValue* loc = tr ? tr->get("location") : nullptr;
+      if (loc && loc->type == JsonValue::Type::Array && loc->array.size() >= 2)
+        spots.push_back(Pt{loc->array[0].number / 100.0, loc->array[1].number / 100.0, 0});
+    }
+  CHECK(spots.size() > 100);
+  Town rt = town(40, 33, 2, Season::Autumn, 0.0, 0.0);
+  for (size_t k = 0; k < rt.places.size() && !spots.empty(); ++k) {
+    const Pt& s = spots[(k * 7) % spots.size()];
+    rt.places[k].x = s.x;
+    rt.places[k].y = s.y;
+  }
+  const TownDay rd = planDay(rt, tu);
+  const int rseen = checkWalkers(rd, rt, rg, tu, onRoad, used);
+  std::printf("  real streets: %d walker sightings over %d journeys, %d crossing a road\n", rseen, used, onRoad);
+  CHECK(rseen > 100 && onRoad > 0 && onRoad * 4 < rseen);
+  CHECK(walkersAt(rd, rt, rg, tu, journeys(rd, rt, tu), tu.planMinute(2.5)).empty());
+}
+
 int main() {
   testJson();
   testTuningFile();
@@ -1087,6 +1399,8 @@ int main() {
   testBadInput();
   testSpeech();
   testStreets();
+  testWalkers();
+  testPeopleAt();
   testStreetWalkTimes();
   testStreetWalkCache();
   testStreetWalkHash();

@@ -16,6 +16,7 @@
 
 class UPostProcessComponent;
 class UDecalComponent;
+class UMaterialParameterCollection;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnLightningStrike, float, Strength);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnWeatherChanged, EIHLgtWeather, Weather);
@@ -61,12 +62,16 @@ public:
 	 * LGT-08: light for one room through one window, now. RoomKind is Interiors'
 	 * rooms.csv kind (kitchen, living, dining, bedroom, bath, hall/landing,
 	 * basement, back_room, workplace, classroom); WindowAzimuthDeg is the way the
-	 * glass faces out in the world (windows.csv azimuth + the lot's yaw);
+	 * glass faces out in the world (AIHInteriorActor::GetWindows() WorldAzimuth);
 	 * WindowSize 0..1 (windows.csv size, 0 = no window); Upkeep 0..1.
 	 */
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
 	FIHRoomLight EvaluateRoomLight(FName RoomKind, bool bOccupied, bool bAsleep, float WindowAzimuthDeg,
 		float WindowSize, float Upkeep, int32 HouseId) const;
+
+	/** LGT-13: Town's water collection (TWN-13); GetWaterState() is pushed into it on every water update. */
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|Lighting")
+	FString WaterMPCPath = TEXT("/Game/ItsHistory/Town/Materials/MPC_ITH_Water.MPC_ITH_Water");
 
 	/** Real seconds between water updates (each costs ~48 light evaluations). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Lighting")
@@ -108,6 +113,12 @@ protected:
 
 	UPROPERTY(VisibleInstanceOnly, Category = "ItsHistory|Lighting")
 	FIHWaterState Water;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollection> WaterMPC;
+	TArray<FName> WaterMPCNames; // parameters WaterMPC actually has (checked at BeginPlay)
+
+	void PushWaterToMPC();
 
 	uint64 LastSeed = 1;
 	bool bSimStorm = false;

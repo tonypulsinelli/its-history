@@ -24,8 +24,10 @@ What it does
     (bottom-left-back) and +X facade. If a mesh comes in 100x too small/large
     or mirrored, check the Interchange glTF pipeline settings, not kitgen;
   * assigns MI_ITH_<Slot> to every material slot by slot name (the glTF
-    material names are the kit slot names); importer-created materials are
-    left in place but unused -- delete them if you like;
+    material names are the kit slot names), or the module's kit 'materials'
+    override for that slot (WLD-09: tree bark/species foliage, evergreen
+    hedge), so a tree spawned as a plain mesh already has the right look;
+    importer-created materials are left in place but unused -- delete them if you like;
   * enables Nanite (ENABLE_NANITE). Nanite only supports opaque/masked
     materials: M_ITH_Glass must be Opaque or Masked (the miniature look uses
     opaque glossy glass anyway), otherwise set ENABLE_NANITE = False.
@@ -59,17 +61,34 @@ def _slot_names(sm):
     return [str(m.get_editor_property("material_slot_name")) for m in sm.get_editor_property("static_materials")]
 
 
-def assign_slot_materials(sm) -> int:
-    """Put MI_ITH_<Slot> on every slot whose name matches a kit slot."""
+def slot_material_name(slot: str, overrides=None) -> str:
+    """MI for a mesh slot: the module's kit 'materials' override (e.g. trees: bark and species foliage,
+    the hedge: evergreen foliage), else MI_ITH_<Slot>."""
+    base = slot.split("_")[0]   # kit slot names have no '_'; strip any suffix an importer may add
+    return (overrides or {}).get(base) or C.slot_mi_name(base)
+
+
+def module_material_overrides() -> dict:
+    """module id -> {slot: MI name} from the merged kit ('materials' key, optional)."""
+    try:
+        return {m["id"]: dict(m.get("materials", {})) for m in C.load_data("kit")["modules"]}
+    except (OSError, KeyError, ValueError):
+        return {}
+
+
+def assign_slot_materials(sm, overrides=None) -> int:
+    """Put MI_ITH_<Slot> (or the module's override) on every slot whose name matches a kit slot."""
     mats = list(sm.get_editor_property("static_materials"))
     changed = 0
     for i, sm_mat in enumerate(mats):
         slot = str(sm_mat.get_editor_property("material_slot_name"))
-        # kit slot names have no '_'; strip any suffix an importer may add
-        base = slot.split("_")[0]
-        mi = C.load_asset_or_none(C.asset_path(C.MATERIALS_PATH, C.slot_mi_name(base)))
+        name = slot_material_name(slot, overrides)
+        mi = C.load_asset_or_none(C.asset_path(C.MATERIALS_PATH, name))
+        if mi is None and name != C.slot_mi_name(slot.split("_")[0]):
+            C.warn(f"{sm.get_name()}: override {name} missing for slot '{slot}', using the slot default")
+            mi = C.load_asset_or_none(C.asset_path(C.MATERIALS_PATH, C.slot_mi_name(slot.split("_")[0])))
         if mi is None:
-            C.warn(f"{sm.get_name()}: no {C.slot_mi_name(base)} for slot '{slot}' (run ith_make_materials.py)")
+            C.warn(f"{sm.get_name()}: no {name} for slot '{slot}' (run ith_make_materials.py)")
             continue
         sm.set_material(i, mi)
         changed += 1
@@ -122,6 +141,7 @@ def import_kit(names=None, save: bool = True):
         wanted = set(names)
         entries = [e for e in entries if e["name"] in wanted or e["module"] in wanted]
     C.ensure_directory(C.KIT_PATH)
+    overrides = module_material_overrides()
     tasks = []
     for e in entries:
         glb = os.path.join(C.MESH_DIR, e["file"])
@@ -144,7 +164,7 @@ def import_kit(names=None, save: bool = True):
         got = set(_slot_names(sm))
         if not set(e["slots"]).issubset({s.split("_")[0] for s in got}):
             C.warn(f"{e['name']}: slots {sorted(got)} != expected {e['slots']}")
-        assigned = assign_slot_materials(sm)
+        assigned = assign_slot_materials(sm, overrides.get(e["module"]))
         if ENABLE_NANITE:
             enable_nanite(sm)
         if save:

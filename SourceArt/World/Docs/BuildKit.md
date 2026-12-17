@@ -32,7 +32,7 @@ already exist in `Data/World/kit.json`.
   for ruin and empty_lot: basement, pool, garden wall, tree, treehouse. Existing survivors
   (`SM_Fence_Iron_1x1`, `SM_Steps_1x1`, `SM_Mailbox`) have no remnant mesh yet.
 - New slots (in kit_build.json `material_slots`, made by `ith_make_materials.py`): Floor
-  (M_ITH_Building stone), Wood (siding layer), Fabric (paint layer), Foliage (M_ITH_Ground), Water
+  (M_ITH_Building stone), Wood (siding layer), Fabric (paint layer), Foliage (M_ITH_Foliage, seasonal, WLD-09), Water
   (M_ITH_Glass), Decal (M_ITH_Sign). Slots per module differ a little from the plan below (e.g.
   garden bed is Wood/Ground/Foliage, pool adds Trim coping and a Metal ladder); kit_build.json wins.
 - Tests: `BuildCatalogKitTests` in `Tools/tests/test_tools.py` checks the catalog against the kit.
@@ -50,7 +50,7 @@ Sizes: yard pieces in 3 m cells (300 cm), furniture in 50 cm units, as in the ca
 | SM_Path_1x1 | 300x300x5 stepping slabs | Floor | slabs sunk in grass | Dirty Sidewalk Tiles, Lawn Grass |
 | SM_Driveway (1x2) | 300x600x5 | Floor | cracked, weeds through | Asphalt Road, Dried Asphalt |
 | SM_Patio_1x1 | 300x300x10 | Floor | tilted slabs | Dirty Sidewalk Tiles |
-| SM_Hedge_1x1 | 300x80x150 | Foliage | overgrown then gone (no remnant) | Lawn Grass (temp), later a hedge scan |
+| SM_Hedge_1x1 | 300x80x150 | Foliage (`MI_ITH_Foliage_Hedge`, evergreen) | overgrown then gone (no remnant) | later a hedge scan |
 | SM_GardenWall_1x1 | 300x40x120, coping | Wall, Trim | broken courses | Brick Wall Worn, Red Brick Wall |
 | SM_GardenBed_1x1 | 300x300x30 timber edge + soil | Trim, Floor | soil mound with weeds | Soil, Mossy Soil |
 | SM_Tree_Sapling | grows, does not wear (`wear_pct 0`) | Foliage | stays (survivor) | needs a free tree set (Fab/Megascans or PCG) |

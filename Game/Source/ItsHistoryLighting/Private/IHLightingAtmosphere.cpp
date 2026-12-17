@@ -9,6 +9,8 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Kismet/KismetMaterialLibrary.h"
 #include "EngineUtils.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -171,6 +173,23 @@ void AIHLightingAtmosphere::BeginPlay()
 		Slot.Decal->SetDecalMaterial(Mat);
 		Slot.Decal->DecalSize = Extent;
 		Slot.Decal->SetWorldLocation(FVector(0.f, 0.f, 0.f));
+	}
+
+	// LGT-13: Town's water materials (TWN-13) read MPC_ITH_Water; absent until Town's script has run.
+	WaterMPC = LoadObject<UMaterialParameterCollection>(nullptr, *WaterMPCPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (!WaterMPC) UE_LOG(LogItsHistory, Log, TEXT("Lighting: %s not built yet; river and Falls keep their defaults."), *WaterMPCPath);
+	WaterMPCNames.Reset();
+	if (WaterMPC)
+	{
+		// Only push parameters the collection has (a missing one would warn on every refresh).
+		for (const TCHAR* Name : { TEXT("RiverLevel"), TEXT("RiverSpeed"), TEXT("Turbidity"), TEXT("Ripple"), TEXT("RiverIce"),
+		                           TEXT("FallsFlow"), TEXT("FallsIce"), TEXT("Icicles") })
+		{
+			if (WaterMPC->GetScalarParameterByName(FName(Name))) WaterMPCNames.Add(FName(Name));
+			else UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s has no scalar %s; skipping it."), *WaterMPCPath, Name);
+		}
+		if (WaterMPC->GetVectorParameterByName(FName(TEXT("Tint")))) WaterMPCNames.Add(FName(TEXT("Tint")));
+		else UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s has no vector Tint; skipping it."), *WaterMPCPath);
 	}
 
 	FPostProcessSettings& P = LightPost->Settings;
@@ -378,10 +397,29 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 		Water.Ripple = float(W.ripple);
 		Water.Roar = float(W.roar);
 		Water.bFlood = bSimFlood;
+		PushWaterToMPC();
 	}
 	if (bWeatherChanged)
 	{
 		bHaveWeather = true;
 		OnWeatherChanged.Broadcast(NewWeather);
 	}
+}
+
+void AIHLightingAtmosphere::PushWaterToMPC()
+{
+	if (!WaterMPC) return;
+	const TPair<const TCHAR*, float> Scalars[] = {
+		{ TEXT("RiverLevel"), Water.RiverLevel }, { TEXT("RiverSpeed"), Water.RiverSpeed },
+		{ TEXT("Turbidity"), Water.Turbidity },   { TEXT("Ripple"), Water.Ripple },
+		{ TEXT("RiverIce"), Water.RiverIce },     { TEXT("FallsFlow"), Water.FallsFlow },
+		{ TEXT("FallsIce"), Water.FallsIce },     { TEXT("Icicles"), Water.Icicles },
+	};
+	for (const TPair<const TCHAR*, float>& S : Scalars)
+	{
+		const FName Name(S.Key);
+		if (WaterMPCNames.Contains(Name)) UKismetMaterialLibrary::SetScalarParameterValue(this, WaterMPC, Name, S.Value);
+	}
+	const FName TintName(TEXT("Tint"));
+	if (WaterMPCNames.Contains(TintName)) UKismetMaterialLibrary::SetVectorParameterValue(this, WaterMPC, TintName, Water.Tint);
 }

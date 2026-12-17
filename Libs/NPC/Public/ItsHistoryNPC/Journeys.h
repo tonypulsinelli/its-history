@@ -9,6 +9,7 @@
 #include "ItsHistoryNPC/Tuning.h"
 #include "ItsHistoryNPC/Types.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -37,5 +38,16 @@ struct Journey {
 // quarter of journeys are 0 m steps between a home and the street outside it
 // (from or to = kNone): always Walk; Vehicles can skip them.
 std::vector<Journey> journeys(const TownDay& day, const Town& town, const Tuning& t);
+
+// Each person's journeys (indices into the list journeys() returned), in order.
+struct JourneyIndex {
+  std::map<Id, std::vector<size_t>> byPerson;
+};
+JourneyIndex indexJourneys(const std::vector<Journey>& js);
+
+// The journey `person` is on at plan minute `minute` (departMinute <= minute <
+// arriveMinute), or nullptr. With it the game keeps drivers off the pavement:
+// they're in the car for that time.
+const Journey* journeyAt(const std::vector<Journey>& js, const JourneyIndex& index, Id person, int minute);
 
 } // namespace ihnpc
