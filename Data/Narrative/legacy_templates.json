@@ -212,7 +212,7 @@
         "Child: {name}. Year of birth: {year}. Mother: {other}. Entered by the clerk the same week.",
         "Registered: {name}, born {year} in Marrow Falls. Mother: {other}. Weight not recorded; the clerk was not told.",
         "{name}. Born this year, {year}, to {other}. Name spelled as given. Clerk did not argue.",
-        "Birth entered: {name}, {year}. Mother: {other}. Delivered at the Falls Family Clinic, or near enough.",
+        "Birth entered: {name}, {year}. Mother: {other}. Place of delivery noted on the back.",
         "{name}, born in Marrow Falls in {year}. Mother of record: {other}. Name checked twice against the form.",
         "New entry, {year}: {name}. Mother: {other}. The clerk wrote it in the good ink.",
         "Born {year}: {name}, child of {other}. Registered within the week, as the county prefers.",
@@ -229,7 +229,7 @@
         "Middle name added later in pencil. Permitted.",
         "Filed the same afternoon. The clerk stayed late for it.",
         "Form completed at the clinic and walked over by a nurse on lunch.",
-        "Delivered during a snowstorm. The midwife got there anyway.",
+        "Delivered at night. The midwife got there anyway.",
         "Family brought donuts for the office. Not required. Appreciated.",
         "Name given at the counter, then changed back, then kept.",
         "Born at home. The clinic was informed after the fact and took it well."
@@ -534,7 +534,7 @@
           "{name} Named in {surname} Dispute",
           "Scandal: {name} Accused; {other} 'Not Surprised'",
           "Who Did It? Town Points at {name}",
-          "Foul Play Alleged at {house}; {name} Denies Everything"
+          "Mischief Alleged at {house}; {name} Denies Everything"
         ],
         "Insult": [
           "WORDS EXCHANGED ON MAIN STREET",
@@ -762,14 +762,14 @@
             "{He_She} stayed with us a very short time.",
             "{He_She} fought for as long as {he_she} could.",
             "Somebody held {him_her} the whole time, every minute.",
-            "{He_She} came early and left too soon.",
+            "Here too short a time, and loved the whole of it.",
             "Everyone who met {him_her} remembers {him_her}."
           ],
           "car_accident": [
             "{He_She} died in a car accident on Mill Road. The family asks people to slow down at the bend.",
             "{His_Her} death was sudden, on the road, a mile from home.",
             "{He_She} died in a car accident.",
-            "{His_Her} car left the road near the Falls.",
+            "The crash happened on the road near the Falls.",
             "{He_She} died in a crash on the county road. The family thanks the volunteers who came."
           ],
           "fall": [
@@ -864,7 +864,7 @@
               "Half the town is expected at the service. The other half will hear about it.",
               "Main Street will close for the procession up Church Lane.",
               "The Courier expects a full church and a longer lunch.",
-              "St. Agnes will open both doors for the service, which {he_she}'d have liked."
+              "St. Agnes will open both doors for the service, which {he_she} would have liked."
             ]
           }
         }
@@ -1393,7 +1393,7 @@
             "Gone ahead to save us seats",
             "Raised us right, mostly",
             "Every child knew the way home",
-            "Our first and best home",
+            "Home was wherever they were",
             "The kitchen is too quiet now",
             "Loved by the children, and theirs",
             "Taught us everything worth knowing"
@@ -1417,7 +1417,7 @@
             "A good parent and a better neighbor",
             "Home now",
             "Family first, always",
-            "Loved by the children",
+            "Never missed a school play",
             "Kept the family together",
             "Remembered at every supper",
             "A full house and a full life",
@@ -1471,7 +1471,7 @@
             "Settled",
             "Interred",
             "Stone paid in full",
-            "At rest, finally",
+            "At rest",
             "Family plot",
             "Here",
             "Buried by family"
@@ -1483,10 +1483,10 @@
             "Resident",
             "Here",
             "Stone paid in full",
-            "At rest, finally",
+            "At rest",
             "Of this county",
             "Died",
-            "Plot 14, row C"
+            "Plot paid for"
           ]
         },
         "hated": {
@@ -1564,7 +1564,7 @@
           "Down, but never out",
           "Watch your step up here",
           "One step too far",
-          "The ladder lost",
+          "The ground came up too fast",
           "Rest on level ground"
         ],
         "drowning": [
@@ -1587,15 +1587,15 @@
           "Gave {his_her} life for {child}",
           "A mother first, and last",
           "So {child} could live",
-          "Mother of {child}, for one day",
-          "Held {child} once. Enough."
+          "Mother of {child}, always",
+          "Held {child} once, and loved {child} always"
         ],
         "self_chosen": [
           "We wish we'd known",
           "Loved, and missed every day",
           "Always one of us",
           "Loved more than we said",
-          "At peace now",
+          "Loved, and still here with us",
           "Forever in our hearts"
         ],
         "violence": [
@@ -1881,7 +1881,7 @@
         "Signed in my own hand. Don't fight over the rest. There isn't any.",
         "If I've forgotten anyone, it wasn't on purpose. Probably.",
         "That's the lot. Eat something after. You'll feel better.",
-        "Signed and done. If you're cross with me, be cross over coffee, not in court.",
+        "Signed and done. If you're mad at me, be mad over coffee, not in court.",
         "I cared about more of you than I let on. That isn't a bequest, but it's true.",
         "That's everything I own and most of what I meant. Take care of each other.",
         "End of will. Somebody water the plants.",
