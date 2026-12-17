@@ -8,6 +8,7 @@
 
 namespace ihanim { class Catalog; }
 class UAnimSequenceBase;
+class USkeleton;
 
 UCLASS()
 class ITSHISTORYANIMATION_API UIHAnimCatalogSubsystem : public UGameInstanceSubsystem
@@ -37,6 +38,11 @@ public:
 	// Packaged builds need /Game/ItsHistory/Animation in DirectoriesToAlwaysCook (Slice).
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	UAnimSequenceBase* FindClip(FName RowId, FName StageToken, EIHAnimRole Role = EIHAnimRole::Initiator);
+
+	// ANM-04: the same lookup, but only a clip on Skeleton counts (e.g. the ANM-10 body's
+	// UEFN mannequin, whose everyday clips live under Retargeted/UEFN/<Source>). Null Skeleton
+	// = FindClip. Cached per skeleton.
+	UAnimSequenceBase* FindClipOnSkeleton(FName RowId, FName StageToken, EIHAnimRole Role, const USkeleton* Skeleton);
 
 	// Folders searched for clips, in order (Retargeted/<Source> first).
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|Animation")

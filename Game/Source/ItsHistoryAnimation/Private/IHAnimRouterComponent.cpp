@@ -236,6 +236,15 @@ void UIHAnimRouterComponent::SetAgeMotion(float WalkSpeedScale, float Stoop, flo
 	SetAgeMotionFull(M);
 }
 
+UAnimSequenceBase* UIHAnimRouterComponent::GetActivityClipFor(const USkeleton* Skeleton) const
+{
+	if (!Skeleton || !State.bValid || State.bLocomotion || State.RowId.IsNone()) return nullptr;
+	UIHAnimCatalogSubsystem* Sub = Catalog();
+	if (!Sub) return nullptr;
+	const ihanim::Stage ClipStage = static_cast<ihanim::Stage>(static_cast<uint8>(State.ClipStage));
+	return Sub->FindClipOnSkeleton(State.RowId, FName(UTF8_TO_TCHAR(ihanim::toString(ClipStage))), State.Role, Skeleton);
+}
+
 void UIHAnimRouterComponent::Refresh()
 {
 	Resolve();

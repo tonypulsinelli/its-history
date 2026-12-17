@@ -6,6 +6,8 @@
 #include "Animation/AnimNodeBase.h"
 #include "Animation/AnimSequenceBase.h"
 #include "Animation/AnimationPoseData.h"
+#include "Animation/Skeleton.h"
+#include "Engine/World.h"
 #include "AnimationRuntime.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
@@ -14,6 +16,12 @@
 namespace
 {
 constexpr float kEps = 0.01f;
+constexpr float kActivityFadePerSec = 4.f;  // 0.25 s in and out
+
+TAutoConsoleVariable<int32> CVarActivity(
+	TEXT("ih.anim.activity"), 1,
+	TEXT("ANM-04: play the router's activity clip on the native body when one exists on its skeleton (1, default); 0 = locomotion only."),
+	ECVF_Default);
 
 TAutoConsoleVariable<int32> CVarAgePose(
 	TEXT("ih.anim.agepose"), 1,
@@ -115,8 +123,14 @@ struct FIHLocoProxy : public FAnimInstanceProxy
 	float Bounce = kAdultBounce;
 	float Wobble = 0.f;
 	float PlayRateScale = 1.f;
+	// ANM-04 activity clip, copied from the router.
+	const UAnimSequenceBase* ActivityIn = nullptr;
+	float ActivityRate = 1.f;
 
 	// Worker-side state.
+	const UAnimSequenceBase* ActivityPlaying = nullptr;  // fading in, held, or fading out
+	double ActivityTime = 0.0;
+	float ActivityWeight = 0.f;
 	float SmoothSpeed = 0.f;
 	double IdleTime = 0.0;
 	double Phase = 0.0;      // 0..1 through the walk/run cycle (both kept in step)
@@ -150,6 +164,25 @@ protected:
 			if (const AActor* Owner = Mut->GetOwningActor()) Mut->Router = Owner->FindComponentByClass<UIHAnimRouterComponent>();
 		}
 		const UIHAnimRouterComponent* R = Mut->Router.Get();
+		// ANM-04: the router's activity row on this skeleton.
+		FName Key;
+		if (R && CVarActivity.GetValueOnGameThread() != 0)
+		{
+			const FIHAnimState& AS = R->GetAnimState();
+			if (AS.bValid && !AS.bLocomotion && !AS.RowId.IsNone())
+				Key = FName(*FString::Printf(TEXT("%s/%d/%d"), *AS.RowId.ToString(), int32(AS.ClipStage), int32(AS.Role)));
+		}
+		const UWorld* World = Mut->GetWorld();
+		const double Now = World ? World->GetTimeSeconds() : 0.0;
+		if (Key != Mut->ActivityKey || (!Key.IsNone() && !Mut->Activity && Now >= Mut->ActivityRetryAt))
+		{
+			Mut->ActivityKey = Key;
+			Mut->Activity = Key.IsNone() ? nullptr : R->GetActivityClipFor(Mut->CurrentSkeleton);
+			Mut->ActivityRetryAt = Now + 2.0;  // misses are cached by the catalog: a retry is cheap
+		}
+		ActivityIn = Mut->Activity;
+		const float ActRate = R ? R->GetAnimState().PlayRate : 1.f;
+		ActivityRate = (FMath::IsFinite(ActRate) && ActRate > 0.f) ? FMath::Clamp(ActRate, 0.25f, 3.f) : 1.f;
 		bAgePose = R && CVarAgePose.GetValueOnGameThread() != 0;
 		if (bAgePose)
 		{
@@ -185,6 +218,22 @@ protected:
 		const float Rate = FMath::Clamp(S / RefSpeed, 0.6f, 1.6f) * PlayRateScale;
 		const double Cycle = FMath::Lerp(LengthOf(Walk), Run ? LengthOf(Run) : LengthOf(Walk), double(RunWeight));
 		if (MoveWeight > 0.f) Phase = FMath::Fmod(Phase + Dt * Rate / Cycle, 1.0);
+
+		// Activity: fade the old clip out before the new one comes in (no pop between rows).
+		if (ActivityIn != ActivityPlaying)
+		{
+			ActivityWeight = FMath::Max(ActivityWeight - Dt * kActivityFadePerSec, 0.f);
+			if (ActivityWeight <= 0.f)
+			{
+				ActivityPlaying = ActivityIn;
+				ActivityTime = 0.0;
+			}
+		}
+		else if (ActivityPlaying)
+		{
+			ActivityWeight = FMath::Min(ActivityWeight + Dt * kActivityFadePerSec, 1.f);
+		}
+		if (ActivityPlaying) ActivityTime += Dt * ActivityRate;
 	}
 
 	void EvalLoco(FPoseContext& Out)
@@ -219,7 +268,8 @@ protected:
 		const FBoneContainer& BC = Pose.GetBoneContainer();
 
 		// Less arm swing than GASP's adult walk: pull the arms toward the idle pose.
-		const float Damp = FMath::Clamp(1.f - ArmSwing / kAdultArmSwing, 0.f, 0.85f) * MoveWeight;
+		// (Never over an activity clip: its arms are the point.)
+		const float Damp = FMath::Clamp(1.f - ArmSwing / kAdultArmSwing, 0.f, 0.85f) * MoveWeight * (1.f - ActivityWeight);
 		if (Damp > kEps && Idle)
 		{
 			FPoseContext I(this);
@@ -294,12 +344,27 @@ protected:
 
 	virtual bool Evaluate(FPoseContext& Output) override
 	{
-		if (!Idle && !Walk)
+		if (!Idle && !Walk && !ActivityPlaying)
 		{
 			Output.ResetToRefPose();
 			return true;
 		}
-		EvalBase(Output);
+		if (ActivityPlaying && ActivityWeight >= 1.f - kEps)
+		{
+			SampleInto(ActivityPlaying, ActivityTime, Output);
+		}
+		else if (!ActivityPlaying || ActivityWeight <= kEps)
+		{
+			EvalBase(Output);
+		}
+		else
+		{
+			FPoseContext Base(this), Act(this);
+			EvalBase(Base);
+			SampleInto(ActivityPlaying, ActivityTime, Act);
+			BlendInto(Base, Act, 1.f - ActivityWeight, Output);
+		}
+		// Age shapes activities too (an elder's stoop stays while they sit or talk).
 		ApplyAge(Output);
 		return true;
 	}

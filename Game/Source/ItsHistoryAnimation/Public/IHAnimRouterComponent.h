@@ -16,6 +16,7 @@
 
 class AIHCharacter;
 class UAnimSequenceBase;
+class USkeleton;
 class UIHAnimCatalogSubsystem;
 
 UCLASS(ClassGroup = (ItsHistory), meta = (BlueprintSpawnableComponent))
@@ -36,6 +37,10 @@ public:
 	// The clip for the current row and stage, or null until clips are imported.
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Animation")
 	UAnimSequenceBase* GetCurrentClip() const { return CurrentClip; }
+
+	// ANM-04: the current activity row's clip on a given skeleton (the ANM-10 body's
+	// mannequin), or null when the row is locomotion, invalid, or has no clip on that rig.
+	UAnimSequenceBase* GetActivityClipFor(const USkeleton* Skeleton) const;
 
 	// Mood from gameplay (neutral, happy, sad, angry, tired, tense, flirty, grief) and 0..1 intensity.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
