@@ -59,6 +59,12 @@ public class ItsHistoryGameplay : ModuleRules
 		Define("IHG_SIM_OMEN_READ", SimModel.Contains("bool readInAlmanac") ? 1 : 0);
 		// SIM-26 makes Fate.cpp's livesInPastHome public; SimSigns.h calls it then, else keeps its copy.
 		Define("IHG_SIM_PAST_HOME", SimApi.Contains("bool livesInPastHome(const World&") ? 1 : 0);
+		// NPC-13 (QA-27): who is at a building right now, indoors or out, from NPC life's plan.
+		// Autopilot's familyHome/companyNearby read it; without it they stay clock stubs.
+		string NpcLife = ReadOrEmpty(Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryNPC", "Public", "IHNpcLife.h"));
+		bool bWhoIsHere = NpcLife.Contains("void GetPeopleAt(int32 BuildingId, TArray<int32>& Out)");
+		Define("IHG_NPC_WHO_IS_HERE", bWhoIsHere ? 1 : 0);
+		if (bWhoIsHere) PrivateDependencyModuleNames.Add("ItsHistoryNPC");
 	}
 
 	// Which class a signature sits in: 1 PlayerApi, 2 Simulation, 0 absent.

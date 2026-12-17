@@ -6,6 +6,9 @@
 #include "Engine/GameInstance.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#if IHG_NPC_WHO_IS_HERE
+#include "IHNpcLife.h"
+#endif
 
 THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryGameplay/Gameplay.h"
@@ -540,9 +543,10 @@ void UIHGameplaySubsystem::StartNextActivity(float ClockHour)
 		ihg::AutopilotContext Ctx;
 		Ctx.stage = S.Stage;
 		Ctx.clockHour = ClockHour;
-		// Until NPC life publishes who is where: evenings have company, dinner time has family.
+		// Without NPC life's plan (NPC-13): evenings have company, dinner time has family.
 		Ctx.companyNearby = ClockHour >= 16.f && ClockHour < 22.f;
 		Ctx.familyHome = ClockHour >= 17.f && ClockHour < 20.f;
+		ReadWhoIsHome(Ctx.familyHome, Ctx.companyNearby);
 		Ctx.hasYoungChildren = SimSub->GetPlayerLife().Children > 0;
 		Ctx.avoidCompany = ihg::habitsAvoidCompany(Cfg, S.Health);
 		if (const ihg::ActivityDef* A = ihg::autopilotPick(Cfg, Clock, S.Needs, Ctx))
@@ -571,6 +575,48 @@ void UIHGameplaySubsystem::StartNextActivity(float ClockHour)
 		Current.Place = TEXT("anywhere");
 	}
 	OnActivityChanged.Broadcast(Current);
+}
+
+// NPC-13 (QA-27): who NPC life places at the player's home right now, asleep or awake,
+// with or without an actor. Narrows the clock stubs: no family dinner with nobody home,
+// no chat at home alone. No-op (keeps the stubs) without NPC life or a home.
+void UIHGameplaySubsystem::ReadWhoIsHome(bool& bFamilyHome, bool& bCompanyNearby)
+{
+#if IHG_NPC_WHO_IS_HERE
+	const ih::Simulation* Sim = SimSub ? SimSub->GetSimulation() : nullptr;
+	UGameInstance* GI = GetGameInstance();
+	UIHNpcLife* Npc = GI ? GI->GetSubsystem<UIHNpcLife>() : nullptr;
+	if (!Sim || !Npc || LifePerson < 0) return;
+	const ih::World& W = Sim->world();
+	if (LifePerson >= int32(W.people.size())) return;
+	const ih::HouseholdId H = W.person(LifePerson).household;
+	if (H == ih::kNone || size_t(H) >= W.households.size()) return;
+	const ih::BuildingId Home = W.household(H).home;
+	if (Home == ih::kNone || Home < 0) return;
+	// Where the player was for the activity that just ended (Current still shows it).
+	// "anywhere" and idle count as home: Autopilot's day starts and ends there.
+	const bool bAtHome = Current.Place.IsNone() || Current.Place == FName(TEXT("home")) || Current.Place == FName(TEXT("anywhere"));
+	// NPC life answers by its director's clock (and may plan the day first); close enough here.
+	TArray<int32> Here;
+	Npc->GetPeopleAt(int32(Home), Here);
+	// Babies don't make a dinner or a chat: count people past infancy (Gameplay's toddler age).
+	bool bFamily = false;
+	int32 Talkers = 0;
+	for (const int32 Id : Here)
+	{
+		if (Id < 0 || Id >= int32(W.people.size())) continue;
+		if (W.person(Id).ageYears(W.today) < 3.0) continue;
+		++Talkers;
+		if (W.person(Id).household == H) bFamily = true;
+	}
+	// The clock windows stay (dinner is at dinner time, chats when people are up);
+	// the plan says whether anybody is actually there. GetPeopleAt counts sleepers too.
+	bFamilyHome = bFamilyHome && bFamily;
+	if (bAtHome) bCompanyNearby = bCompanyNearby && Talkers > 0;
+#else
+	(void)bFamilyHome;
+	(void)bCompanyNearby;
+#endif
 }
 
 void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
