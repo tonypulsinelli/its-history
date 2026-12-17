@@ -325,6 +325,29 @@ void AIHShotDirector::BuildSmoke()
 		}
 		return T >= 15.f;
 	});
+	// QA-27: street pictures at 08:30, 12:30 and 17:30 game time (school/work runs, walks home). Ultra speed until
+	// the hour, answering cards on the way; gives up after 90 s so a stuck clock still finishes the walk.
+	struct FAt { float Hour; const TCHAR* Name; };
+	for (const FAt& At : { FAt{ 8.5f, TEXT("03b_street_0830") }, FAt{ 12.5f, TEXT("03c_street_1230") }, FAt{ 17.5f, TEXT("03d_street_1730") } })
+	{
+		TSharedRef<float> Clock = MakeShared<float>(0.f);
+		const float Hour = At.Hour;
+		const FString Name = At.Name;
+		Add(0.5f, Name + TEXT(" go"), [=, this]() { *Clock = 0.f; Say(FString::Printf(TEXT("step street %s"), *Name)); if (Sim()) Sim()->SetSpeed(EIHSpeed::Ultra); });
+		Add(0.5f, Name, [=, this]()
+		{
+			if (Sim()) Sim()->SetSpeed(EIHSpeed::Normal);
+			Unblock();
+			UE_LOG(LogItsHistory, Display, TEXT("IH_SMOKE step %s hour=%.2f after %.0f s"), *Name, Sim() ? Sim()->GetDate().Hour : -1.f, *Clock);
+			Shot(*Name);
+		}, [=, this]()
+		{
+			*Clock += World ? World->GetDeltaSeconds() : 0.016f;
+			if (Sim() && Sim()->GetSpeed() == EIHSpeed::Paused) { Unblock(); Sim()->SetSpeed(EIHSpeed::Ultra); }
+			const float H = Sim() ? Sim()->GetDate().Hour : 0.f;
+			return (H >= Hour && H < Hour + 3.f) || *Clock > 90.f;
+		});
+	}
 	Add(0.5f, TEXT("needs action"), [=, this]()
 	{
 		if (Sim()) Sim()->SetSpeed(EIHSpeed::Normal);
