@@ -38,6 +38,9 @@ public:
 		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_SkipOverlay", "ItsHistory.UI_SkipOverlay", "ItsHistory/Core/Data/Localization/StringTables/UI_SkipOverlay.csv");
 		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_TimeSkip", "ItsHistory.UI_TimeSkip", "ItsHistory/Core/Data/Localization/StringTables/UI_TimeSkip.csv");
 		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_Wheel", "ItsHistory.UI_Wheel", "ItsHistory/Core/Data/Localization/StringTables/UI_Wheel.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_GameplayCards", "ItsHistory.UI_GameplayCards", "ItsHistory/Core/Data/Localization/StringTables/UI_GameplayCards.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_Build", "ItsHistory.UI_Build", "ItsHistory/Core/Data/Localization/StringTables/UI_Build.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.UI_Achievements", "ItsHistory.UI_Achievements", "ItsHistory/Core/Data/Localization/StringTables/UI_Achievements.csv");
 	}
 };
 
