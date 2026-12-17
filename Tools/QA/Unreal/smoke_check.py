@@ -29,6 +29,13 @@ def check(text):
 
     steps = [x for x in lines if "IH_SMOKE step" in x]
     add("smoke script ran (-ihsmoke)", "Should", len(steps) >= 8, f"{len(steps)} IH_SMOKE step lines")
+    # Slice's smoke logs speed=<n> per step (from #185 125d288). Time must actually run in
+    # the life-1 steps, not sit paused behind a card until the debug commands force it.
+    speeds = [re.search(r"speed=(\d+)", x) for x in steps]
+    speeds = [int(m.group(1)) for m in speeds if m]
+    if speeds:
+        add("clock ran during the steps", "Must", any(v > 0 for v in speeds),
+            f"speeds logged: {speeds}")
     i, l = find(r"IH_NARRATIVE loaded .* life events")
     add("narrative loaded", "Must", i >= 0, l.strip()[-160:])
     i_run, l = find(r"New run: seed")
