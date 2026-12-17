@@ -377,7 +377,6 @@ void AIHTownDirector::BuildLayoutRoads(const UIHTownLayout& Layout, FAddFn& Add,
 							L->RegisterComponent();
 							Lamps.Add(L);
 							LampGlobeIndex.Add(LampGlobes.Num() - 1);
-					LampGlobeIndex.Add(LampGlobes.Num() - 1);
 						}
 					}
 					else if (!E.bPedestrianOnly)
