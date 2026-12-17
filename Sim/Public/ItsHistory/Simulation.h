@@ -182,6 +182,13 @@ public:
   int careerLevel() const;
   // Leave the job (a fact; no new job for career.jobBarDays). Costs an action.
   bool quitJob();
+  // Ask for a job at a workplace (SIM-23). Hired if it is open, the character is
+  // of working age, not barred (after quitting or a firing), schooled enough
+  // (minEducation), and either a place is free or they outdo the weakest worker
+  // there by work performance (that worker is let go). Changing jobs starts the
+  // career afresh. Costs an action only when it succeeds. The yearly job market
+  // also gives the player the first look at openings.
+  bool applyForJob(BuildingId workplace);
   // Build mode (BLD-05): pay for building work from the player's household
   // (a negative amount is a refund to it). False, and nothing changes, if the
   // player isn't alive, has no household, the amount isn't finite, or the
