@@ -29,7 +29,14 @@ GASP = C.CONTENT_ROOT + "/GASP"
 # Sample-only Blueprints that need GASP's Mover characters (kept back by the migrate) and
 # so can't compile here (Pipeline's asset audit, ANM-11).
 NAMES = ("BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode", "GM_Sandbox",
-         "SandboxCharacter_Mover_Ragdoll")
+         "SandboxCharacter_Mover_Ragdoll",
+         # PC dry run 2026-12-17: these only serve the targets above (sandbox game mode,
+         # Mover character's AnimBP), so they go with them.
+         "SandboxCharacter_Mover_ABP", "PC_Sandbox", "AC_VisualOverrideManager")
+NOTIFY_NAMES = ("BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode")
+# Kept even inside a target folder: GASP's traversal component (used by the CMC sample
+# character) casts to it.
+KEEP = ("LevelBlock_Traversable",)
 # The game has no ragdolls; Levels is GASP's demo level kit (its 6000x6000 logo texture too).
 FOLDERS = (GASP + "/Characters/UEFN_Mannequin/Animations/Ragdoll", GASP + "/Levels")
 # An outside referencer is safe only when it is a clip that merely carries one of the
@@ -109,10 +116,12 @@ def main():
     for a in _assets_under(GASP):
         if str(a.asset_name) in NAMES:
             targets.add(str(a.package_name))
+        if str(a.asset_name) in NOTIFY_NAMES:
             notify_pkgs.add(str(a.package_name))
     for folder in FOLDERS:
         for a in _assets_under(folder):
-            targets.add(str(a.package_name))
+            if str(a.asset_name) not in KEEP:
+                targets.add(str(a.package_name))
     targets = sorted(targets)
     report["targets"] = targets
     if not targets:
