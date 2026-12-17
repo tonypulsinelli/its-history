@@ -27,7 +27,7 @@ IH_VEH_BEGIN
 #include "ItsHistoryVehicles/Roads.h"
 #include "ItsHistoryVehicles/Traffic.h"
 #include "ItsHistoryVehicles/Vehicles.h"
-// Libs/Vehicles/Adapters/FromSim.h (header-only): ihv::Town from ih::World.
+// Libs/Vehicles/Adapters/FromSim.h (header-only): ihveh::Town from ih::World.
 #include "FromSim.h"
 #include "VehJson.h"
 #define IH_VEH_HAS_FROMSIM 1
@@ -41,16 +41,16 @@ IH_VEH_END
 DEFINE_LOG_CATEGORY(LogIHVehicles);
 
 // Everything from Libs/Vehicles lives here, out of the UHT-parsed header. Held by
-// pointer and never moved: ihv::Traffic keeps pointers to Config, Roads and Fleet.
+// pointer and never moved: ihveh::Traffic keeps pointers to Config, Roads and Fleet.
 struct FIHVehState
 {
-	ihv::Config Config = ihv::defaultConfig();
-	ihv::Roads Roads;          // metres
-	ihv::Town Town;
+	ihveh::Config Config = ihveh::defaultConfig();
+	ihveh::Roads Roads;          // metres
+	ihveh::Town Town;
 	std::map<std::string, std::string> Districts; // lots.json address -> district (pickups in the outskirts)
-	ihv::Fleet Fleet;
-	ihv::Traffic Traffic;
-	ihv::Conditions Cond;
+	ihveh::Fleet Fleet;
+	ihveh::Traffic Traffic;
+	ihveh::Conditions Cond;
 	int32 NumTrips = 0;
 	bool bTraffic = false;     // Traffic was reset with this Config, Roads and Fleet
 	bool bMeshes = false;      // UIHVehiclesSubsystem::Meshes were made for this Config
@@ -92,7 +92,7 @@ std::string Utf8(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 
 FString Str(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 
-FVector Cm(const ihv::Pt& P, double LiftCm = 0.0)
+FVector Cm(const ihveh::Pt& P, double LiftCm = 0.0)
 {
 	return FVector(P.x * 100.0, P.y * 100.0, P.z * 100.0 + LiftCm);
 }
@@ -215,10 +215,10 @@ void UIHVehiclesSubsystem::LoadData()
 	{
 		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: Data/Vehicles/vehicles.json not found; using built-in defaults."));
 	}
-	else if (!ihv::loadConfig(Utf8(ConfigText), S.Config, Err))
+	else if (!ihveh::loadConfig(Utf8(ConfigText), S.Config, Err))
 	{
 		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: vehicles.json rejected (%s); using built-in defaults."), *Str(Err));
-		S.Config = ihv::defaultConfig();
+		S.Config = ihveh::defaultConfig();
 	}
 	if (S.Config.models.empty())
 	{
@@ -237,32 +237,32 @@ void UIHVehiclesSubsystem::LoadData()
 	{
 		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: Data/Town/lots.json not found; no driveways, household cars park at the kerb."));
 	}
-	ihv::RoadsOptions Opt;
+	ihveh::RoadsOptions Opt;
 	Opt.kerbSpotM = S.Config.traffic.kerbSpotM;
 	Opt.kerbSpotJunctionGapM = S.Config.traffic.kerbSpotJunctionGapM;
 	Opt.drivewayOffsetM = S.Config.traffic.drivewayOffsetM;
 	Err.clear();
 	S.Districts.clear();
 	{
-		ihv::json::Value Lots;
+		ihveh::json::Value Lots;
 		std::string JErr;
-		if (!LotsText.IsEmpty() && ihv::json::parse(Utf8(LotsText), Lots, JErr))
+		if (!LotsText.IsEmpty() && ihveh::json::parse(Utf8(LotsText), Lots, JErr))
 		{
-			if (const ihv::json::Value* Arr = Lots.get("lots"))
+			if (const ihveh::json::Value* Arr = Lots.get("lots"))
 			{
-				for (const ihv::json::Value& L : Arr->items)
+				for (const ihveh::json::Value& L : Arr->items)
 				{
-					const ihv::json::Value* A = L.get("address");
-					const ihv::json::Value* D = L.get("district");
+					const ihveh::json::Value* A = L.get("address");
+					const ihveh::json::Value* D = L.get("district");
 					if (A && D) S.Districts[A->s] = D->s;
 				}
 			}
 		}
 	}
-	if (!ihv::loadRoads(Utf8(RoadsText), Utf8(LotsText), Opt, S.Roads, Err))
+	if (!ihveh::loadRoads(Utf8(RoadsText), Utf8(LotsText), Opt, S.Roads, Err))
 	{
 		UE_LOG(LogIHVehicles, Warning, TEXT("IH_VEH: Data/Town roads unreadable (%s); no traffic."), *Str(Err));
-		S.Roads = ihv::Roads();
+		S.Roads = ihveh::Roads();
 		return;
 	}
 	if (S.Roads.empty())
@@ -306,7 +306,7 @@ void UIHVehiclesSubsystem::BuildMeshes()
 	int32 Placeholders = 0;
 	for (int32 m = 0; m < NumModels; ++m)
 	{
-		const ihv::Model& Model = S.Config.models[size_t(m)];
+		const ihveh::Model& Model = S.Config.models[size_t(m)];
 		UStaticMesh* Mesh = nullptr;
 		const FString Path = MeshObjectPath(Str(Model.mesh));
 		if (!Path.IsEmpty())
@@ -362,7 +362,7 @@ float UIHVehiclesSubsystem::ClockHour(const UIHSimSubsystem& Sim) const
 void UIHVehiclesSubsystem::ReadConditions(int32 Week)
 {
 	FIHVehState& S = *State;
-	ihv::Conditions C;
+	ihveh::Conditions C;
 	C.season = (Week / 13) & 3; // one played day = one season (same rule as NPC life)
 	AIHAtmosphere* A = S.Atmosphere.Get();
 	if (!A)
@@ -417,7 +417,7 @@ void UIHVehiclesSubsystem::SetConditions(const FIHVehConditions& In)
 {
 	bConditionsOverride = true;
 	if (!State) return;
-	ihv::Conditions C;
+	ihveh::Conditions C;
 	C.season = FMath::Clamp(In.Season, 0, 3);
 	C.rain = FMath::Clamp(double(In.Rain), 0.0, 1.0);
 	C.snow = FMath::Clamp(double(In.Snow), 0.0, 1.0);
@@ -430,11 +430,11 @@ void UIHVehiclesSubsystem::SetConditions(const FIHVehConditions& In)
 void UIHVehiclesSubsystem::SetObstacles(const TArray<FVector>& PositionsCm, float RadiusCm)
 {
 	if (!State || !State->bTraffic) return;
-	std::vector<ihv::Obstacle> Obs;
+	std::vector<ihveh::Obstacle> Obs;
 	Obs.reserve(size_t(PositionsCm.Num()));
 	for (const FVector& P : PositionsCm)
 	{
-		ihv::Obstacle O;
+		ihveh::Obstacle O;
 		O.pos.x = P.X / 100.0;
 		O.pos.y = P.Y / 100.0;
 		O.pos.z = P.Z / 100.0;
@@ -452,10 +452,10 @@ bool UIHVehiclesSubsystem::Rebuild(const FIHDate& Date, UIHSimSubsystem& Sim)
 	FIHVehState& S = *State;
 	const ih::World& W = Simulation->world();
 #if IH_VEH_HAS_FROMSIM
-	S.Town = ihv::fromsim::town(S.Config, W, &S.Districts);
+	S.Town = ihveh::fromsim::town(S.Config, W, &S.Districts);
 #else
 	(void)W;
-	S.Town = ihv::Town();
+	S.Town = ihveh::Town();
 	S.Town.worldSeed = uint64_t(uint32(Sim.GetSeed()));
 	S.Town.year = Date.Year;
 	if (!bWarnedNoSim)
@@ -464,16 +464,16 @@ bool UIHVehiclesSubsystem::Rebuild(const FIHDate& Date, UIHSimSubsystem& Sim)
 		bWarnedNoSim = true;
 	}
 #endif
-	S.Fleet = ihv::buildFleet(S.Config, S.Town);
-	std::vector<ihv::Trip> Trips = ihv::planTrips(S.Config, S.Roads, S.Town, S.Fleet, int64_t(Date.DayIndex), S.Cond);
+	S.Fleet = ihveh::buildFleet(S.Config, S.Town);
+	std::vector<ihveh::Trip> Trips = ihveh::planTrips(S.Config, S.Roads, S.Town, S.Fleet, int64_t(Date.DayIndex), S.Cond);
 	if (NpcDrivesDay == Date.DayIndex && NpcDrives.Num() > 0)
 	{
-		std::vector<ihv::NpcDrive> Drives;
+		std::vector<ihveh::NpcDrive> Drives;
 		Drives.reserve(size_t(NpcDrives.Num()));
 		for (const FIHVehNpcDrive& D : NpcDrives)
 		{
 			if (D.PersonId < 0) continue;
-			ihv::NpcDrive N;
+			ihveh::NpcDrive N;
 			N.person = uint64_t(D.PersonId) + 1;
 			N.from = Utf8(D.FromName);
 			N.to = Utf8(D.ToName);
@@ -483,24 +483,24 @@ bool UIHVehiclesSubsystem::Rebuild(const FIHDate& Date, UIHSimSubsystem& Sim)
 			static const FName SchoolName(TEXT("School"));
 			static const FName HomeName(TEXT("AtHome"));
 			static const FName SleepName(TEXT("Sleep"));
-			N.purpose = D.Purpose == WorkName ? ihv::Purpose::Commute
-				: D.Purpose == SchoolName ? ihv::Purpose::School
-				: (D.Purpose == HomeName || D.Purpose == SleepName) ? ihv::Purpose::Return
-				: ihv::Purpose::Errand;
+			N.purpose = D.Purpose == WorkName ? ihveh::Purpose::Commute
+				: D.Purpose == SchoolName ? ihveh::Purpose::School
+				: (D.Purpose == HomeName || D.Purpose == SleepName) ? ihveh::Purpose::Return
+				: ihveh::Purpose::Errand;
 			Drives.push_back(N);
 		}
-		Trips = ihv::mergeNpcDrives(S.Config, S.Roads, S.Fleet, std::move(Trips), Drives);
+		Trips = ihveh::mergeNpcDrives(S.Config, S.Roads, S.Fleet, std::move(Trips), Drives);
 	}
 	S.NumTrips = int32(Trips.size());
-	S.Traffic = ihv::Traffic();
+	S.Traffic = ihveh::Traffic();
 	S.Traffic.reset(S.Config, S.Roads, S.Fleet, std::move(Trips), double(ClockHour(Sim)), S.Cond);
 	S.bTraffic = true;
 	BuiltDay = Date.DayIndex;
 	BuiltRun = Sim.GetRunNumber();
 	BuildInstances();
 	UE_LOG(LogIHVehicles, Log, TEXT("IH_VEH: played day %d (year %d, season %d): %d vehicles (%d household, %d abandoned), %d trips, %.1f ms."),
-		Date.DayIndex, S.Town.year, S.Cond.season, int32(S.Fleet.vehicles.size()), S.Fleet.count(ihv::Role::Household),
-		S.Fleet.count(ihv::Role::Abandoned), S.NumTrips, (FPlatformTime::Seconds() - T0) * 1000.0);
+		Date.DayIndex, S.Town.year, S.Cond.season, int32(S.Fleet.vehicles.size()), S.Fleet.count(ihveh::Role::Household),
+		S.Fleet.count(ihveh::Role::Abandoned), S.NumTrips, (FPlatformTime::Seconds() - T0) * 1000.0);
 	return true;
 }
 
@@ -530,7 +530,7 @@ void UIHVehiclesSubsystem::UpdateInstances(bool bForce)
 {
 	FIHVehState& S = *State;
 	if (!S.bTraffic) return;
-	const std::vector<ihv::VehicleState>& States = S.Traffic.states();
+	const std::vector<ihveh::VehicleState>& States = S.Traffic.states();
 	const int32 NumVeh = FMath::Min(int32(S.Fleet.vehicles.size()), S.InstanceOf.Num());
 	TArray<TArray<FTransform>> NewXf;
 	NewXf.SetNum(Meshes.Num());
@@ -542,7 +542,7 @@ void UIHVehiclesSubsystem::UpdateInstances(bool bForce)
 	{
 		const int32 Inst = S.InstanceOf[i];
 		if (Inst == INDEX_NONE) continue;
-		const ihv::Vehicle& V = S.Fleet.vehicles[size_t(i)];
+		const ihveh::Vehicle& V = S.Fleet.vehicles[size_t(i)];
 		const int32 m = V.model;
 		UHierarchicalInstancedStaticMeshComponent* C = Meshes[m];
 		if (!C || !NewXf[m].IsValidIndex(Inst)) continue;
@@ -552,7 +552,7 @@ void UIHVehiclesSubsystem::UpdateInstances(bool bForce)
 		bool bBraking = false;
 		if (size_t(i) < States.size())
 		{
-			const ihv::VehicleState& St = States[size_t(i)];
+			const ihveh::VehicleState& St = States[size_t(i)];
 			// Visitors wait off the map until their trip; don't draw them there.
 			const bool bOffMap = S.Traffic.offMap(uint32_t(i));
 			if (!bOffMap)
@@ -566,7 +566,7 @@ void UIHVehiclesSubsystem::UpdateInstances(bool bForce)
 		}
 		NewXf[m][Inst] = T;
 
-		ihv::Rgb Paint;
+		ihveh::Rgb Paint;
 		if (V.paint >= 0 && size_t(V.paint) < S.Config.paints.size()) Paint = S.Config.paints[size_t(V.paint)].color;
 		// World art's slot rule: [0] is Wear in every instanced master; paint goes
 		// in linear (converted here from the data's sRGB).
@@ -656,7 +656,7 @@ void UIHVehiclesSubsystem::DrawDebug() const
 	UWorld* World = GetWorld();
 	if (!World || !State) return;
 	const FIHVehState& S = *State;
-	for (const ihv::Lane& L : S.Roads.lanes)
+	for (const ihveh::Lane& L : S.Roads.lanes)
 	{
 		const FColor Col = L.shared ? FColor::Orange : FColor::Green;
 		const size_t N = L.pts.size();
@@ -672,27 +672,27 @@ void UIHVehiclesSubsystem::DrawDebug() const
 			}
 		}
 	}
-	for (const ihv::Node& N : S.Roads.nodes)
+	for (const ihveh::Node& N : S.Roads.nodes)
 	{
 		FColor Col;
 		switch (N.control)
 		{
-		case ihv::Control::Signal: Col = FColor::Red; break;
-		case ihv::Control::BlinkingYellow: Col = FColor::Yellow; break;
-		case ihv::Control::StopAllWay: Col = FColor::Magenta; break;
-		case ihv::Control::StopMinor: Col = FColor::Purple; break;
+		case ihveh::Control::Signal: Col = FColor::Red; break;
+		case ihveh::Control::BlinkingYellow: Col = FColor::Yellow; break;
+		case ihveh::Control::StopAllWay: Col = FColor::Magenta; break;
+		case ihveh::Control::StopMinor: Col = FColor::Purple; break;
 		default: continue;
 		}
 		DrawDebugPoint(World, Cm(N.pos, 80.0), 18.f, Col, false, -1.f, 0);
 	}
-	auto Spot = [World](const ihv::ParkingSpot& P, const FColor& Col)
+	auto Spot = [World](const ihveh::ParkingSpot& P, const FColor& Col)
 	{
 		const FVector At = Cm(P.pos, 30.0);
 		DrawDebugPoint(World, At, 10.f, Col, false, -1.f, 0);
 		DrawDebugLine(World, At, At + FVector(P.dirX, P.dirY, 0.0) * 200.0, Col, false, -1.f, 0, 3.f);
 	};
-	for (const ihv::ParkingSpot& P : S.Roads.kerb) Spot(P, FColor::Blue);
-	for (const ihv::ParkingSpot& P : S.Roads.driveways) Spot(P, FColor::Yellow);
+	for (const ihveh::ParkingSpot& P : S.Roads.kerb) Spot(P, FColor::Blue);
+	for (const ihveh::ParkingSpot& P : S.Roads.driveways) Spot(P, FColor::Yellow);
 }
 
 void UIHVehiclesSubsystem::SetNpcDrives(int32 DayIndex, const TArray<FIHVehNpcDrive>& Drives)
@@ -708,15 +708,15 @@ void UIHVehiclesSubsystem::GetAudibleVehicles(const FVector& ListenerCm, float R
 	if (!State || !bVisible) return;
 	const FIHVehState& S = *State;
 	if (!S.bTraffic) return;
-	const std::vector<ihv::VehicleState>& States = S.Traffic.states();
+	const std::vector<ihveh::VehicleState>& States = S.Traffic.states();
 	const float R2 = RadiusCm * RadiusCm;
 	for (size_t i = 0; i < States.size() && i < S.Fleet.vehicles.size(); ++i)
 	{
-		const ihv::VehicleState& St = States[i];
-		if (St.mode == ihv::VehicleState::Mode::Parked || S.Traffic.offMap(uint32_t(i))) continue;
+		const ihveh::VehicleState& St = States[i];
+		if (St.mode == ihveh::VehicleState::Mode::Parked || S.Traffic.offMap(uint32_t(i))) continue;
 		const FVector Loc = Cm(St.pos);
 		if (FVector::DistSquared(Loc, ListenerCm) > R2) continue;
-		const ihv::Vehicle& V = S.Fleet.vehicles[i];
+		const ihveh::Vehicle& V = S.Fleet.vehicles[i];
 		FIHAudibleVehicle A;
 		A.Id = int32(i);
 		if (V.model >= 0 && size_t(V.model) < S.Config.models.size())
@@ -738,7 +738,7 @@ void UIHVehiclesSubsystem::GetAudibleVehicles(const FVector& ListenerCm, float R
 FIHVehicleStats UIHVehiclesSubsystem::GetStats() const
 {
 	FIHVehicleStats Out;
-	Out.ByRole.Init(0, int32(ihv::Role::Count));
+	Out.ByRole.Init(0, int32(ihveh::Role::Count));
 	if (!State) return Out;
 	const FIHVehState& S = *State;
 	Out.PlayedDay = BuiltDay;
@@ -746,7 +746,7 @@ FIHVehicleStats UIHVehiclesSubsystem::GetStats() const
 	Out.Moving = S.bTraffic ? S.Traffic.movingCount() : 0;
 	Out.Trips = S.NumTrips;
 	Out.Lanes = int32(S.Roads.lanes.size());
-	for (int32 r = 0; r < int32(ihv::Role::Count); ++r) Out.ByRole[r] = S.Fleet.count(ihv::Role(r));
+	for (int32 r = 0; r < int32(ihveh::Role::Count); ++r) Out.ByRole[r] = S.Fleet.count(ihveh::Role(r));
 	return Out;
 }
 
@@ -763,22 +763,22 @@ void UIHVehiclesSubsystem::LogStats() const
 		int32(S.Roads.kerb.size()), int32(S.Roads.driveways.size()), bFrozen ? TEXT(", frozen") : TEXT(""));
 
 	FString Roles;
-	for (int32 r = 0; r < int32(ihv::Role::Count); ++r)
+	for (int32 r = 0; r < int32(ihveh::Role::Count); ++r)
 	{
-		Roles += FString::Printf(TEXT(" %s=%d"), UTF8_TO_TCHAR(ihv::toString(ihv::Role(r))), S.Fleet.count(ihv::Role(r)));
+		Roles += FString::Printf(TEXT(" %s=%d"), UTF8_TO_TCHAR(ihveh::toString(ihveh::Role(r))), S.Fleet.count(ihveh::Role(r)));
 	}
 	UE_LOG(LogIHVehicles, Display, TEXT("IH_VEH: by role:%s"), *Roles);
 
-	int32 Stages[int32(ihv::WearStage::Count)] = {};
-	for (const ihv::Vehicle& V : S.Fleet.vehicles)
+	int32 Stages[int32(ihveh::WearStage::Count)] = {};
+	for (const ihveh::Vehicle& V : S.Fleet.vehicles)
 	{
 		const int32 St = int32(V.stage);
-		if (St >= 0 && St < int32(ihv::WearStage::Count)) ++Stages[St];
+		if (St >= 0 && St < int32(ihveh::WearStage::Count)) ++Stages[St];
 	}
 	FString StageText;
-	for (int32 k = 0; k < int32(ihv::WearStage::Count); ++k)
+	for (int32 k = 0; k < int32(ihveh::WearStage::Count); ++k)
 	{
-		StageText += FString::Printf(TEXT(" %s=%d"), UTF8_TO_TCHAR(ihv::toString(ihv::WearStage(k))), Stages[k]);
+		StageText += FString::Printf(TEXT(" %s=%d"), UTF8_TO_TCHAR(ihveh::toString(ihveh::WearStage(k))), Stages[k]);
 	}
 	UE_LOG(LogIHVehicles, Display, TEXT("IH_VEH: by wear stage:%s"), *StageText);
 
@@ -786,7 +786,7 @@ void UIHVehiclesSubsystem::LogStats() const
 	{
 		static const TCHAR* ModeNames[] = { TEXT("Parked"), TEXT("Pulling"), TEXT("Driving"), TEXT("Waiting"), TEXT("Stopped") };
 		int32 Modes[UE_ARRAY_COUNT(ModeNames)] = {};
-		for (const ihv::VehicleState& St : S.Traffic.states())
+		for (const ihveh::VehicleState& St : S.Traffic.states())
 		{
 			const int32 M = int32(St.mode);
 			if (M >= 0 && M < int32(UE_ARRAY_COUNT(ModeNames))) ++Modes[M];

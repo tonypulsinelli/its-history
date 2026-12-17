@@ -11,7 +11,7 @@
 #include <map>
 #include <set>
 
-namespace ihv {
+namespace ihveh {
 
 namespace {
 
@@ -383,4 +383,4 @@ std::vector<Trip> mergeNpcDrives(const Config& c, const Roads& roads, const Flee
   return out;
 }
 
-} // namespace ihv
+} // namespace ihveh

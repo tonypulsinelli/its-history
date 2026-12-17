@@ -6,7 +6,7 @@
 
 #include "VehJson.h"
 
-namespace ihv {
+namespace ihveh {
 
 namespace {
 
@@ -351,4 +351,4 @@ bool loadConfig(const std::string& text, Config& out, std::string& error) {
   return true;
 }
 
-} // namespace ihv
+} // namespace ihveh

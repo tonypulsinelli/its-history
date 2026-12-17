@@ -12,7 +12,7 @@
 #include <algorithm>
 #include <cmath>
 
-namespace ihv {
+namespace ihveh {
 
 namespace {
 
@@ -1103,4 +1103,4 @@ void Traffic::updatePose(uint32_t v) {
   s.wipers = cond_.rain > 0.1 || cond_.snow > 0.1;
 }
 
-} // namespace ihv
+} // namespace ihveh

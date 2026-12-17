@@ -13,7 +13,7 @@
 #include <sstream>
 #include <string>
 
-using namespace ihv;
+using namespace ihveh;
 
 static int failures = 0, checks = 0;
 #define CHECK(cond)                                                     \

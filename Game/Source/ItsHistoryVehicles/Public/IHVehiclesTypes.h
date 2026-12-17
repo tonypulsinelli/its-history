@@ -1,5 +1,5 @@
 // What the Vehicles studio publishes to Blueprint: the fleet's roles and a
-// snapshot of counts (debug HUDs, Audio's traffic bed). Mirrors ihv::Role.
+// snapshot of counts (debug HUDs, Audio's traffic bed). Mirrors ihveh::Role.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -26,7 +26,7 @@ struct ITSHISTORYVEHICLES_API FIHVehicleStats
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Vehicles") TArray<int32> ByRole;
 };
 
-/** Weather and light the day's traffic reacts to. Mirrors ihv::Conditions. */
+/** Weather and light the day's traffic reacts to. Mirrors ihveh::Conditions. */
 USTRUCT(BlueprintType)
 struct ITSHISTORYVEHICLES_API FIHVehConditions
 {

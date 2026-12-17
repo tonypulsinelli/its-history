@@ -1,5 +1,5 @@
 // IT'S HISTORY (a game by Apoth/TP) - Vehicles and traffic library.
-// Builds an ihv::Town from the sim's World. Header-only, so the library itself
+// Builds an ihveh::Town from the sim's World. Header-only, so the library itself
 // never depends on Sim/: the UE wrapper and ihv_simfleet include this. Call it
 // between sim steps (never during the time-skip, when the sim runs on a
 // worker thread). Reads only; vehicles never feed back into the sim.
@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace ihv {
+namespace ihveh {
 namespace fromsim {
 
 // Children of bike age (Home::children).
@@ -107,4 +107,4 @@ inline Town town(const Config& c, const ih::World& w, const std::map<std::string
 }
 
 } // namespace fromsim
-} // namespace ihv
+} // namespace ihveh

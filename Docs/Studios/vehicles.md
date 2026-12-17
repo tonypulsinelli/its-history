@@ -9,7 +9,7 @@ or licence plates. Visual only: any crash with an outcome is rolled by the sim.
 
 | What | Where |
 |---|---|
-| Library (sim-core rules, GCC = Clang) | `Libs/Vehicles/` (`ihv`), tests via `ctest` |
+| Library (sim-core rules, GCC = Clang) | `Libs/Vehicles/` (`ihveh`), tests via `ctest` |
 | Roster and tuning (generated) | `Data/Vehicles/vehicles.json` — `ihv_tool --dump-config` |
 | Sim adapter (header-only) | `Libs/Vehicles/Adapters/FromSim.h` (`-DIHV_WITH_SIM=ON` builds `ihv_simfleet`) |
 | Unreal module (built with Slice) | `Game/Source/ItsHistoryVehicles/` (`UIHVehiclesSubsystem`) |

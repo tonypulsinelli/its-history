@@ -8,7 +8,7 @@
 // - Plain C++17, no engine headers, no exceptions, no RTTI, no third-party deps.
 // - Deterministic: everything is a pure function of its inputs (world seed,
 //   sim year, the town's households and buildings). Randomness is a hash of
-//   those ids (ihv::hash), never <random> and never World::rng: vehicles are
+//   those ids (ihveh::hash), never <random> and never World::rng: vehicles are
 //   visual only and never change a life's outcome. Any crash or death with an
 //   outcome is rolled by the sim, never here (STUDIOS.md).
 // - No std::exp/pow/log/trig: only + - * / sqrt floor.
@@ -30,7 +30,7 @@
 #include <string>
 #include <vector>
 
-namespace ihv {
+namespace ihveh {
 
 // ---------------------------------------------------------------- hashing
 // splitmix64 finaliser. hash(a, b, ...) folds ids into one stable value.
@@ -272,4 +272,4 @@ Vehicle householdCar(const Config& c, const Town& town, const Home& home, int sl
 
 double vehicleWear(const Config& c, double ageYears, double care, double homeWear, double townWear);
 
-} // namespace ihv
+} // namespace ihveh

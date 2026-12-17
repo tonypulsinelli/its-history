@@ -15,7 +15,7 @@
 #include <sstream>
 #include <string>
 
-using namespace ihv;
+using namespace ihveh;
 
 static bool readFile(const std::string& path, std::string& out) {
   std::ifstream f(path, std::ios::binary);

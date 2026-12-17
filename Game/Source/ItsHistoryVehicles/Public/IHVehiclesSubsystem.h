@@ -2,11 +2,11 @@
 //
 // Runs by itself in every game world once the module is loaded:
 // - on world begin play reads Data/Vehicles/vehicles.json (C++ defaults when
-//   missing) and Data/Town/roads.json + lots.json, and builds ihv::Roads;
+//   missing) and Data/Town/roads.json + lots.json, and builds ihveh::Roads;
 // - when the played day (FIHDate::DayIndex) or the run changes, and after the
-//   time-skip, builds ihv::Town from the sim (Libs/Vehicles/Adapters/FromSim.h),
+//   time-skip, builds ihveh::Town from the sim (Libs/Vehicles/Adapters/FromSim.h),
 //   the year's fleet, and the day's trips;
-// - every tick steps ihv::Traffic with the real frame time and the sim clock hour;
+// - every tick steps ihveh::Traffic with the real frame time and the sim clock hour;
 // - draws every vehicle, parked or moving, with one instanced mesh component per
 //   model (Model::mesh, or /Engine/BasicShapes/Cube scaled to the model's size).
 // No Town data = a warning in the log and no vehicles. Visual only: nothing here
@@ -100,7 +100,7 @@ public:
 	/**
 	 * Hook: NPC life's drives and bike rides for played day DayIndex
 	 * (UIHNpcLife::GetJourneys, Mode Drive/Bike, skip 0 m rows). Homes it names drive
-	 * exactly these instead of the guessed trips (ihv::mergeNpcDrives). Kept until the
+	 * exactly these instead of the guessed trips (ihveh::mergeNpcDrives). Kept until the
 	 * day changes. Call it at the start of the played day: a call for the current day
 	 * re-plans the rest of it, and cars already on the road restart where their next trip leaves.
 	 */
@@ -134,7 +134,7 @@ private:
 	TSharedPtr<FIHVehState> State;
 
 	UPROPERTY(Transient) TObjectPtr<AActor> Holder;
-	/** One per ihv::Model, same index. */
+	/** One per ihveh::Model, same index. */
 	UPROPERTY(Transient) TArray<TObjectPtr<UHierarchicalInstancedStaticMeshComponent>> Meshes;
 
 	TArray<FIHVehNpcDrive> NpcDrives;

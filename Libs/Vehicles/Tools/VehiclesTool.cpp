@@ -27,7 +27,7 @@
 #define IHV_DATA_DIR "Data"
 #endif
 
-using namespace ihv;
+using namespace ihveh;
 
 namespace {
 

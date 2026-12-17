@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-namespace ihv {
+namespace ihveh {
 
 enum class Purpose : uint8_t { Commute, School, Errand, Leisure, Delivery, Bus, SchoolBus, Patrol, Visitor, Return, Count };
 const char* toString(Purpose p);
@@ -227,4 +227,4 @@ private:
   void parkedPose(uint32_t v);
 };
 
-} // namespace ihv
+} // namespace ihveh
