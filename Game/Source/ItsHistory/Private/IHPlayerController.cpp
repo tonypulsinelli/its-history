@@ -8,6 +8,11 @@
 #include "IHGameplaySubsystem.h"
 #include "IHSimSubsystem.h"
 #include "IHTownDirector.h"
+#include "IHSettings.h"
+
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -118,6 +123,7 @@ void AIHPlayerController::BeginPlay()
 			if (Context) Sub->AddMappingContext(Context, 0);
 		}
 	}
+	ApplyStartAutopilot();
 	FInputModeGameAndUI Mode;
 	Mode.SetHideCursorDuringCapture(false);
 	Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
@@ -263,6 +269,24 @@ bool AIHPlayerController::QueueActivity(FName Id)
 {
 	UIHGameplaySubsystem* G = GameplayOf(this);
 	return G && G->QueueActivity(Id);
+}
+
+// SLC-37: a player's game starts with Autopilot off (Tony, 17 Dec), so they drive their own
+// character. Machine runs (editor, unattended, automation, shots/smoke/proof flags) keep it on.
+void AIHPlayerController::ApplyStartAutopilot()
+{
+	const UIHSettings* S = UIHSettings::Get();
+	if (!S || S->bAutopilotAtStart) return;
+	if (GIsEditor || GIsAutomationTesting || FApp::IsUnattended()) return;
+	static const TCHAR* const MachineRuns[] = {
+		TEXT("ihautopilot"), TEXT("ihshots"), TEXT("ihsmoke"), TEXT("ihautobirth"), TEXT("ihgapproof"),
+		TEXT("ihcastproof"), TEXT("ihwearproof"), TEXT("ihlightproof"), TEXT("ihintproof") };
+	for (const TCHAR* Flag : MachineRuns)
+	{
+		if (FParse::Param(FCommandLine::Get(), Flag)) { return; }
+	}
+	SetAutopilot(false);
+	UE_LOG(LogTemp, Display, TEXT("IH_AUTOPILOT off at start (P turns it on)"));
 }
 
 void AIHPlayerController::SetAutopilot(bool bOn)
