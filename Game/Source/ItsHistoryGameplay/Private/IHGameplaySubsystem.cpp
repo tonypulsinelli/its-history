@@ -88,6 +88,8 @@ struct FIHGameplayState
 	int32 SimDay = 0;
 	// Narrative's cards (kept across lives) and this life's deal history.
 	ihg::BeatBook Book;
+	// Narrative's Sign hint lines (rare_events.json almanacOmens hints; kept across lives).
+	ihg::SignHintBank Hints;
 	ihg::BeatHistory Dealt;
 	const ihg::BeatCard* Card = nullptr;
 	int32 LifeNumber = 1;
@@ -134,6 +136,7 @@ void UIHGameplaySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	State = new FIHGameplayState();
 	LoadConfig();
 	LoadBeats();
+	LoadSignHints();
 	if (SimSub)
 	{
 		SimSub->OnPhaseChanged.AddDynamic(this, &UIHGameplaySubsystem::HandlePhaseChanged);
@@ -222,22 +225,52 @@ void UIHGameplaySubsystem::LoadBeats()
 	UE_LOG(LogItsHistory, Warning, TEXT("beats.json not found; school and work beats have no cards."));
 }
 
+void UIHGameplaySubsystem::LoadSignHints()
+{
+	// Narrative owns the file (Data/Narrative/rare_events.json, almanacOmens.<omen>.hints); staged copy first.
+	const FString Candidates[] = {
+		FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/Narrative/rare_events.json"),
+		FPaths::ProjectDir() / TEXT("../Data/Narrative/rare_events.json"),
+	};
+	for (const FString& C : Candidates)
+	{
+		FString Json;
+		if (!FPaths::FileExists(C) || !FFileHelper::LoadFileToString(Json, *C)) continue;
+		ihg::SignHintBank Hints;
+		std::string Problem;
+		if (!ihg::parseSignHints(ToS(Json), Hints, Problem))
+		{
+			UE_LOG(LogItsHistory, Error, TEXT("rare_events.json at %s rejected: %s (no Sign hints)"), *C, *ToF(Problem));
+			return;
+		}
+		State->Hints = Hints;
+		UE_LOG(LogItsHistory, Log, TEXT("Sign hints for %d omens loaded from %s"), int32(Hints.omens.size()),
+		       *FPaths::ConvertRelativePathToFull(C));
+		return;
+	}
+	UE_LOG(LogItsHistory, Warning, TEXT("rare_events.json not found; Signs have no hint lines."));
+}
+
 // --- the loop --------------------------------------------------------------------
 
 void UIHGameplaySubsystem::ResetForLife(int32 Person)
 {
 	const ihg::GameplayConfig Cfg = State->Cfg;
 	const ihg::BeatBook Book = State->Book;
+	const ihg::SignHintBank Hints = State->Hints;
 	*State = FIHGameplayState();
 	State->Cfg = Cfg;
 	State->Book = Book;
+	State->Hints = Hints;
 	Beat = FIHBeatView();
 	LifePerson = Person;
 	LastSimTime = -1.0;
 	LastPlayedDay = -1;
+	BirthPlayedDay = -1;
 	LastAge = 0.f;
 	bPlayerOverride = false;
 	bMoment = bMomentPauses = bStancePending = bBeatAsked = bSkipping = false;
+	bSkipToMilestone = false;
 	CalmHours = 0.0;
 	DaresToday = 0;
 	bMilestoneMoment = false;
@@ -347,6 +380,7 @@ void UIHGameplaySubsystem::Tick(float DeltaTime)
 
 	if (LastPlayedDay >= 0 && PlayedDay != LastPlayedDay) CloseSeason(LastPlayedDay);
 	if (PlayedDay != LastPlayedDay) RefreshLoopDay(D.SimDay);
+	if (LastPlayedDay < 0) BirthPlayedDay = PlayedDay;
 	LastPlayedDay = PlayedDay;
 
 	// Age milestones crossed since the last tick.
@@ -397,7 +431,8 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 			if (!bStancePending)
 			{
 				bStancePending = true;
-				const bool bAsk = !(S.bBrief && S.Cfg.pacing.brief.skipStance);
+				// Brief cards and the demo's skip to the next milestone don't stop for the picker.
+				const bool bAsk = !(S.bBrief && S.Cfg.pacing.brief.skipStance) && !bSkipToMilestone;
 				if (bAsk && OnStanceRequested.IsBound())
 				{
 					BeginMoment(TEXT("stance"), true);
@@ -418,9 +453,9 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 		if (S.Stance != ihg::Stance::Skip && St)
 		{
 			const float BeatAt = float(S.Ob.startClock + (S.Ob.hours() * 0.45));
-			if (!bBeatAsked && ClockHour >= BeatAt && S.bBrief && S.Cfg.pacing.brief.skipBeats)
+			if (!bBeatAsked && ClockHour >= BeatAt && ((S.bBrief && S.Cfg.pacing.brief.skipBeats) || bSkipToMilestone))
 			{
-				bBeatAsked = true; // brief cards: no beat this season
+				bBeatAsked = true; // brief cards, or skipping to a milestone: no beat this season
 			}
 			if (!bBeatAsked && ClockHour >= BeatAt)
 			{
@@ -446,9 +481,22 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 			S.ActLeft = 0.0;
 			const bool bChanged = Current.Kind != EIHActivityKind::Working;
 			Current.Id = ToN(At.id);
-			Current.Label = FText::FromString(S.Ob.kind == ihg::ObligationKind::School
-				? TEXT("At school")
-				: FString::Printf(TEXT("At work, %s"), *ToF(ihg::jobTitle(Cfg, S.Workplace, S.Career.level))));
+			if (S.Ob.kind == ihg::ObligationKind::School)
+			{
+				Current.Label = NSLOCTEXT("ItsHistoryGameplay", "AtSchool", "At school");
+			}
+			else
+			{
+				// Both args go to both patterns, so a translation can use either.
+				// The values are data (gameplay.json ladders, the sim's workplace names).
+				const std::string Title = ihg::jobTitle(Cfg, S.Workplace, S.Career.level);
+				FFormatNamedArguments Args;
+				Args.Add(TEXT("Workplace"), FText::FromString(ToF(S.Workplace)));
+				Args.Add(TEXT("JobTitle"), FText::FromString(ToF(Title)));
+				Current.Label = Title.empty()
+					? FText::Format(NSLOCTEXT("ItsHistoryGameplay", "AtWorkplace", "At work, {Workplace}"), Args)
+					: FText::Format(NSLOCTEXT("ItsHistoryGameplay", "AtWorkAs", "At work, {JobTitle}"), Args);
+			}
 			Current.Place = S.Ob.kind == ihg::ObligationKind::School ? FName(TEXT("school")) : FName(TEXT("work"));
 			Current.Kind = EIHActivityKind::Working;
 			Current.bFromAutopilot = false;
@@ -533,6 +581,9 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 	Sum.PlayedDay = PlayedDay;
 	Sum.MiserableShare = float(S.Needs.miserableShare());
 	Sum.bBrief = S.bBrief && Cfg.pacing.brief.skipDawnCards;
+	// QA-28: the season the life was born in (or the save was loaded in) was only
+	// partly lived and nothing is behind you yet: UI shows no dawn card for it.
+	Sum.bPartial = PlayedDay == BirthPlayedDay;
 	ih::Simulation* Sim = SimSub->GetSimulation();
 	(void)Sim;
 
@@ -630,7 +681,14 @@ TArray<FIHSignView> UIHGameplaySubsystem::GetSigns() const
 		V.bRead = G.read;
 		// Only what the Almanac told this self: the one way to learn a Sign.
 		if (G.read && G.def >= 0 && G.def < int(Pool.size())) V.AlmanacText = FText::FromString(ToF(Pool[size_t(G.def)].text));
-		// HintText stays empty until Narrative ships a sign hint bank (Docs/Studios/gameplay.md, Signs).
+		// Narrative's hint line for this band (from age signs.hintsFromAge, read or not); empty
+		// when the bank has none for this omen and band.
+		const double Age = (LifePerson >= 0 && LifePerson < int32(W.people.size())) ? W.person(LifePerson).ageYears(W.today) : State->Age;
+		if (const ihg::SignHintLine* H = ihg::pickSignHint(State->Hints, State->Cfg.signs, G.id, G.reading.band, Age, State->Seed, G.index))
+		{
+			V.HintText = FText::FromString(ToF(H->text));
+			V.HintChannel = H->channel.empty() ? NAME_None : ToN(H->channel);
+		}
 		Out.Add(V);
 	}
 	return Out;
@@ -685,7 +743,7 @@ void UIHGameplaySubsystem::RefreshLoopDay(int32 SimDay)
 	if (Pacing.bLoopDay && !bWas)
 	{
 		S.Needs.addMoodlet(S.Cfg, "stillness");
-		OnMoment.Broadcast(TEXT("loop_day"), NSLOCTEXT("ItsHistoryGameplay", "LoopDay", "Something about today feels familiar."));
+		BroadcastMoment(TEXT("loop_day"), NSLOCTEXT("ItsHistoryGameplay", "LoopDay", "Something about today feels familiar."));
 	}
 }
 
@@ -738,10 +796,15 @@ void UIHGameplaySubsystem::RunDirector()
 
 	Pacing.DirectorSpeed = Out.pause ? EIHSpeed::Paused : ToEngineSpeed(uint8(Out.speed));
 	Pacing.bPlayerOverride = bPlayerOverride;
-	Pacing.bOfferSkip = Out.offerSkip && !bSkipping;
+	Pacing.bOfferSkip = Out.offerSkip && !bSkipping && !bSkipToMilestone;
 	Pacing.bOfferLiveOut = Out.offerLiveOut;
-	Pacing.bSkipping = bSkipping;
+	Pacing.bSkipping = bSkipping || bSkipToMilestone;
+	Pacing.bSkippingToMilestone = bSkipToMilestone;
 
+	// The demo's skip to the next milestone (GPL-06) runs until a milestone moment
+	// begins (FireMilestone ends it); other moments and loop days don't stop it.
+	// This is the one path that runs a causal-loop day faster than Normal (demo only).
+	if (bSkipToMilestone && !(bMoment && bMomentPauses)) { ApplySpeed(EIHSpeed::Ultra); return; }
 	if (bSkipping && (bMoment || Pacing.bLoopDay)) bSkipping = false;
 	if (bSkipping) { ApplySpeed(EIHSpeed::Ultra); return; }
 	if (!bPlayerOverride || bMoment || Pacing.bLoopDay) ApplySpeed(Pacing.DirectorSpeed);
@@ -751,6 +814,7 @@ void UIHGameplaySubsystem::SetPlayerSpeed(EIHSpeed NewSpeed)
 {
 	bPlayerOverride = true;
 	bSkipping = false;
+	bSkipToMilestone = false;
 	if (Pacing.bLoopDay && NewSpeed != EIHSpeed::Paused && int32(NewSpeed) > int32(EIHSpeed::Normal)) NewSpeed = EIHSpeed::Normal;
 	ApplySpeed(NewSpeed);
 }
@@ -794,9 +858,39 @@ void UIHGameplaySubsystem::LiveOutTheYears()
 	SetPlayerSpeed(EIHSpeed::Faster);
 }
 
+void UIHGameplaySubsystem::SetAutopilotForced(bool bOn)
+{
+	if (!State) return;
+	SetAutopilot(bOn);
+	// On: an idle character (nothing queued, no activity) lets Autopilot pick at once.
+	if (bOn && !State->Act && State->Queue.empty()) State->ActLeft = 0.0;
+	UE_LOG(LogItsHistory, Log, TEXT("IHG demo: Autopilot forced %s"), bOn ? TEXT("on") : TEXT("off"));
+}
+
+bool UIHGameplaySubsystem::SkipToNextMilestone()
+{
+	if (!State || !SimSub || SimSub->GetPhase() != EIHPhase::Living || LifePerson < 0) return false;
+	const FIHGameplayState& S = *State;
+	// The next age milestone is the one we can name ahead; an event milestone
+	// (a wedding, a birth) may come first, and ends the skip the same way.
+	const ihg::MilestoneDef* Next = nullptr;
+	for (const ihg::MilestoneDef& M : S.Cfg.milestones)
+		if (M.kind == "age" && M.age > S.Age && (!Next || M.age < Next->age)) Next = &M;
+	if (bMoment && !bMomentPauses) EndMoment(); // a moment that doesn't hold the clock: move on
+	bSkipToMilestone = true;
+	bSkipping = false;
+	bPlayerOverride = false;
+	Pacing.SkipTo = NSLOCTEXT("ItsHistoryGameplay", "ToNextMilestone", "The next milestone");
+	UE_LOG(LogItsHistory, Log, TEXT("IHG demo: skipping to the next milestone (age %.1f; next age milestone %s)"), S.Age,
+	       Next ? *FString::Printf(TEXT("%s at %.0f"), *ToF(Next->id), Next->age) : TEXT("none left"));
+	RunDirector();
+	return true;
+}
+
 void UIHGameplaySubsystem::BeginMoment(FName Id, bool bPause)
 {
 	bMoment = true;
+	OpenMomentId = Id;
 	bMomentPauses = bPause && State && State->Pace.pauseOnMoments;
 	bMilestoneMoment = false; // FireMilestone sets it after this
 	MomentHeldSeconds = 0.f;
@@ -808,6 +902,7 @@ void UIHGameplaySubsystem::BeginMoment(FName Id, bool bPause)
 void UIHGameplaySubsystem::EndMoment()
 {
 	bMoment = false;
+	OpenMomentId = NAME_None;
 	bMomentPauses = false;
 	bMilestoneMoment = false;
 	if (State) RunDirector();
@@ -815,16 +910,21 @@ void UIHGameplaySubsystem::EndMoment()
 
 void UIHGameplaySubsystem::HandlePhaseChanged(EIHPhase NewPhase, EIHPhase OldPhase)
 {
+	// A new life begins (or a run starts or ends): the next Living phase starts fresh even
+	// if the sim hands the player the same person id (a new run's first life).
+	if (NewPhase == EIHPhase::Reborn || NewPhase == EIHPhase::Ended || NewPhase == EIHPhase::Boot)
+		LifePerson = -1;
 	if (NewPhase != EIHPhase::Living)
 	{
 		bSkipping = false;
+		bSkipToMilestone = false;
 		bMoment = bMomentPauses = false;
 	}
 	if (NewPhase == EIHPhase::Dying)
 	{
 		const FIHMoodView M = GetMood();
 		(void)M;
-		OnMoment.Broadcast(TEXT("deathbed"), NSLOCTEXT("ItsHistoryGameplay", "Deathbed", "The last day"));
+		BroadcastMoment(TEXT("deathbed"), NSLOCTEXT("ItsHistoryGameplay", "Deathbed", "The last day"));
 	}
 }
 
@@ -834,6 +934,7 @@ void UIHGameplaySubsystem::HandleSpeedChanged(EIHSpeed NewSpeed)
 	// Someone else changed the speed (the player's keys or a UI button).
 	bPlayerOverride = true;
 	bSkipping = false;
+	bSkipToMilestone = false;
 }
 
 void UIHGameplaySubsystem::HandleFactId(int32 FactId)
@@ -845,10 +946,10 @@ void UIHGameplaySubsystem::HandleFactId(int32 FactId)
 	if (FactId < 0 || FactId >= int32(W.facts.size()) || LifePerson >= int32(W.people.size())) return;
 	const ih::Fact& F = W.fact(FactId);
 	const std::string Kind = ih::toString(F.kind);
-	// The sim's "every sign has come to pass" fact is a stable contract (ih::kAllOmensMetFactText):
-	// it shows all_omens_met, never omen_met.
-	const bool bAllOmens = F.kind == ih::FactKind::Omen && F.text == ih::kAllOmensMetFactText;
-	const ihg::MilestoneDef* M = ihg::milestoneForEvent(State->Cfg, bAllOmens ? std::string("Fact.Omen.All") : "Fact." + Kind);
+	// The sim's "every sign has come to pass" fact shows all_omens_met, never omen_met.
+	// ihg::factEventName is the one place that tells it apart (by its text until Sim
+	// gives it a kind or flag: a TODO there).
+	const ihg::MilestoneDef* M = ihg::milestoneForEvent(State->Cfg, ihg::factEventName(Kind, F.text));
 	if (!M) return;
 
 	// Who counts as family for "loss": parents, siblings, partner, children.
@@ -872,10 +973,16 @@ void UIHGameplaySubsystem::HandleFactId(int32 FactId)
 	const ihg::FactMilestone Hit = ihg::factMilestone(Kind, Actors, Ties);
 	if (!Hit.fires) return;
 	if (Kind == "Omen") State->Needs.addMoodlet(State->Cfg, "omen_met");
-	FireMilestone(ToN(M->id), int32(F.day), int32(Hit.other), int32(Hit.child));
+	FireMilestone(ToN(M->id), int32(F.day), int32(Hit.other), int32(Hit.child), int32(Hit.with));
 }
 
-void UIHGameplaySubsystem::FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child)
+void UIHGameplaySubsystem::BroadcastMoment(FName Id, const FText& Label, int32 OtherPersonId)
+{
+	OnMoment.Broadcast(Id, Label);
+	OnMomentWith.Broadcast(Id, Label, OtherPersonId);
+}
+
+void UIHGameplaySubsystem::FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child, int32 With)
 {
 	FIHGameplayState& S = *State;
 	const std::string MId = ToS(Id.ToString());
@@ -900,7 +1007,12 @@ void UIHGameplaySubsystem::FireMilestone(FName Id, int32 SimDay, int32 Other, in
 		ChildFirst = NameOf(Child);
 	}
 	const std::string Scene = ihg::milestoneText(S.Book, MId, S.Seed, SimDay, First, OtherFirst, ChildFirst);
-	OnMoment.Broadcast(Id, FText::FromString(ToF(Scene.empty() ? M->label : Scene)));
+	if (bSkipToMilestone)
+	{
+		bSkipToMilestone = false; // the demo's skip ends here; the moment takes the clock
+		UE_LOG(LogItsHistory, Log, TEXT("IHG demo: reached milestone %s"), *Id.ToString());
+	}
+	BroadcastMoment(Id, FText::FromString(ToF(Scene.empty() ? M->label : Scene)), With);
 	BeginMoment(Id, M->pause);
 	bMilestoneMoment = true;
 }
@@ -1018,7 +1130,7 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 	{
 		const bool bHurt = ihg::thrillHurts(S.Cfg, S.Seed, S.SimDay, Dare->id);
 		S.Needs.addMoodlet(S.Cfg, bHurt ? "hurt" : "thrilled");
-		OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
+		BroadcastMoment(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
 		return true;
 	}
 	// Reckless and Deadly: the sim's own TakeRisk verb rolls, and the sim subsystem plays any death.
@@ -1039,7 +1151,7 @@ bool UIHGameplaySubsystem::TryDare(FName Id)
 		S.Needs.addMoodlet(S.Cfg, "thrilled");
 		S.Needs.addMoodlet(S.Cfg, "proud");
 	}
-	OnMoment.Broadcast(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
+	BroadcastMoment(TEXT("dare"), FText::FromString(ToF(ihg::dareLabel(S.Book, Dare->place, Dare->label))));
 	return true;
 }
 
@@ -1200,6 +1312,16 @@ FIHObligationView UIHGameplaySubsystem::GetObligation() const
 	return V;
 }
 
+// Libs/Gameplay's checkDare gives short English codes; the player sees these sentences.
+static FText DareReasonText(const std::string& Code)
+{
+	if (Code.empty()) return FText::GetEmpty();
+	if (Code == "too young") return NSLOCTEXT("ItsHistoryGameplay", "DareTooYoung", "You're too young for this.");
+	if (Code == "enough for one day") return NSLOCTEXT("ItsHistoryGameplay", "DareEnoughToday", "That's enough for one day.");
+	if (Code == "not in this build") return NSLOCTEXT("ItsHistoryGameplay", "DareNotInBuild", "Not available yet.");
+	return NSLOCTEXT("ItsHistoryGameplay", "DareNotNow", "Not right now.");
+}
+
 TArray<FIHDareView> UIHGameplaySubsystem::GetDares() const
 {
 	TArray<FIHDareView> Out;
@@ -1225,7 +1347,7 @@ TArray<FIHDareView> UIHGameplaySubsystem::GetDares() const
 		else if (bSimRefuses)
 			V.Reason = NSLOCTEXT("ItsHistoryGameplay", "RiskNotNow", "Not now");
 		else
-			V.Reason = FText::FromString(ToF(C.reason));
+			V.Reason = DareReasonText(C.reason);
 		V.DeathChance = float(C.deathChance);
 		Out.Add(V);
 	}
@@ -1252,8 +1374,19 @@ TArray<FIHHabitView> UIHGameplaySubsystem::GetHabits() const
 FText UIHGameplaySubsystem::GetChapterTitle(EIHLifeStage Stage) const
 {
 	if (!State) return FText::GetEmpty();
-	if (const ihg::ChapterCard* N = State->Book.chapter(ihg::Stage(uint8(Stage)))) return FText::FromString(ToF(N->title));
-	if (const ihg::ChapterDef* C = State->Cfg.chapter(ihg::Stage(uint8(Stage)))) return FText::FromString(ToF(C->title));
+	const ihg::Stage St = ihg::Stage(uint8(Stage));
+	// A localized pattern around the chapter's own name; a title the data gives
+	// only whole (not "Chapter N: Name") is shown as it is.
+	const auto Card = [St](const std::string& Name, const std::string& Title) {
+		const std::string Own = ihg::chapterName(Name, Title);
+		if (Own.empty()) return FText::FromString(ToF(Title));
+		FFormatNamedArguments Args;
+		Args.Add(TEXT("Number"), FText::AsNumber(ihg::chapterNumber(St)));
+		Args.Add(TEXT("Name"), FText::FromString(ToF(Own)));
+		return FText::Format(NSLOCTEXT("ItsHistoryGameplay", "ChapterTitle", "Chapter {Number}: {Name}"), Args);
+	};
+	if (const ihg::ChapterCard* N = State->Book.chapter(St)) return Card(N->name, N->title);
+	if (const ihg::ChapterDef* C = State->Cfg.chapter(St)) return Card(C->name, C->title);
 	return FText::GetEmpty();
 }
 

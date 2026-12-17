@@ -10,6 +10,8 @@
 #include <string>
 #include <vector>
 
+#include "ItsHistoryUI/GameplayCards.h"
+
 namespace ih {
 namespace ui {
 
@@ -27,6 +29,19 @@ struct DayHabitInput {
   bool on = false;
   bool allowed = true; // old enough
   double healthPerSeason = 0;
+};
+
+// Gameplay's dares (FIHDareView). A row only opens the dare card (buildDareCard),
+// which shows the sim's chance and defaults to "Not today": the plan never takes
+// a dare by itself, and the sim rolls the risk.
+struct DayDareInput {
+  std::string id;
+  std::string label;   // "Walk the bridge girders"
+  GplDareTier tier = GplDareTier::Thrill;
+  std::string place;   // the_falls, park...: shown only when placeWords knows it
+  bool available = true;
+  std::string reason;  // Gameplay's, when not available
+  int cooldownSeasonsLeft = 0;
 };
 
 struct DayRowVM {
@@ -53,7 +68,13 @@ struct DayPlanVM {
   std::string habitsHeading;    // "Habits"
   std::string habitsHint;
   std::vector<DayRowVM> habits;
+  std::string daresHeading;     // "Dares"
+  std::string daresHint;
+  std::vector<DayRowVM> dares;  // tag = tier words; greyed with reason
 };
+
+// "A dare" / "A reckless dare" / "A real risk" (same words as the dare card's kicker).
+std::string dareTierWords(GplDareTier tier);
 
 // "half an hour", "1 hour", "1 and a half hours", "8 hours".
 std::string durationWords(double hours);
@@ -63,6 +84,9 @@ std::string placeWords(const std::string& place);
 DayPlanVM buildDayPlan(const std::vector<DayActivityInput>& queue,
                        const std::vector<DayActivityInput>& activities, bool autopilot,
                        const std::vector<DayHabitInput>& habits);
+DayPlanVM buildDayPlan(const std::vector<DayActivityInput>& queue,
+                       const std::vector<DayActivityInput>& activities, bool autopilot,
+                       const std::vector<DayHabitInput>& habits, const std::vector<DayDareInput>& dares);
 
 // Every string on the plan, for the content checks.
 std::vector<std::string> dayPlanStrings(const DayPlanVM& p);

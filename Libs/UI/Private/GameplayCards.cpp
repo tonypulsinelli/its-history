@@ -202,7 +202,9 @@ GameplayCardVM buildDareCard(const DareInput& d) {
                                            : "Not again for " + std::to_string(d.cooldownSeasonsLeft) + " seasons.";
   GameplayChoiceVM no;
   no.label = "Not today";
-  no.recommended = c.warning;
+  // Always the safe default: the card focuses the recommended choice, so a stray
+  // Enter on any dare (even a Thrill) answers "Not today", never "Do it".
+  no.recommended = true;
   c.choices.push_back(go);
   c.choices.push_back(no);
   c.continueLabel = "Not today";

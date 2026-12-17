@@ -1,5 +1,7 @@
 // Tests for character genetics, aging and wardrobe. No framework: each test is
 // a function; CHECK records failures and the run returns non-zero on any.
+#include "ItsHistoryCharacters/AgeMotion.h"
+#include "ItsHistoryCharacters/BodyProportions.h"
 #include "ItsHistoryCharacters/Appearance.h"
 #include "ItsHistoryCharacters/Genome.h"
 #include "ItsHistoryCharacters/Lineage.h"
@@ -400,6 +402,139 @@ static void testLineageFollowsTheSimsFamilyTree() {
   CHECK(fingerprint(again.add(30, 3001, 20, 21)) == fingerprint(kid));
 }
 
+static bool sameMotion(const Motion& a, const Motion& b) {
+  for (int i = 0; i < kMotionFieldCount; ++i)
+    if (motionField(a, i) != motionField(b, i)) return false;
+  return true;
+}
+
+static bool motionInRange(const AgeMotionTable& t, const Motion& m) {
+  for (int i = 0; i < kMotionFieldCount; ++i) {
+    const float v = motionField(m, i);
+    if (!(v == v) || v < 0.0f) return false;
+  }
+  return m.stoop <= 1.0f && m.armSwing <= 1.0f && m.bounce <= 1.0f && m.toddleWobble <= 1.0f && m.canRun <= 1.0f &&
+         m.walkSpeedScale <= t.modifiers.walkSpeedScaleMax && m.strideScale <= t.modifiers.strideScaleMax;
+}
+
+static void testAgeMotion() {
+  const AgeMotionTable& t = defaultAgeMotion();
+  CHECK(valid(t));
+  CHECK(t.knots.size() == 14);
+  CHECK(t.knots.front().ageYears == 0.0f && t.knots.back().ageYears == 95.0f);
+  CHECK(std::strcmp(motionFieldName(0), "walkSpeedScale") == 0 && std::strcmp(motionFieldName(7), "canRun") == 0);
+
+  // Knots reproduce exactly at neutral fitness and mass.
+  for (const AgeMotionKnot& k : t.knots) CHECK(sameMotion(motionFor(t, k.ageYears), k.motion));
+
+  // Midpoints interpolate linearly.
+  for (size_t i = 1; i < t.knots.size(); ++i) {
+    const AgeMotionKnot& a = t.knots[i - 1];
+    const AgeMotionKnot& b = t.knots[i];
+    const Motion mid = motionFor(t, 0.5f * (a.ageYears + b.ageYears));
+    for (int f = 0; f < kMotionFieldCount; ++f) {
+      const float want = 0.5f * (motionField(a.motion, f) + motionField(b.motion, f));
+      CHECK(std::fabs(motionField(mid, f) - want) < 1e-5f);
+    }
+  }
+
+  // Clamped outside the table.
+  CHECK(sameMotion(motionFor(t, -3.0f), t.knots.front().motion));
+  CHECK(sameMotion(motionFor(t, 120.0f), t.knots.back().motion));
+  CHECK(sameMotion(motionFor(t, 1e30f), t.knots.back().motion));
+  CHECK(sameMotion(motionFor(t, std::nanf("")), t.knots.front().motion));
+
+  // Infants: no walking, no running, whatever their fitness.
+  for (float age = 0.0f; age <= 0.75f; age += 0.05f) {
+    const Motion m = motionFor(t, age, 1.0f, 0.1f);
+    CHECK(m.walkSpeedScale == 0.0f && m.canRun == 0.0f);
+  }
+  CHECK(motionFor(t, 1.5f).canRun == 0.0f);
+  // Shape: toddlers wobble most, teens bounce most, elders stoop from ~65, kids fidget most.
+  CHECK(motionFor(t, 1.0f).toddleWobble > motionFor(t, 8.0f).toddleWobble);
+  CHECK(motionFor(t, 13.0f).bounce > motionFor(t, 30.0f).bounce);
+  CHECK(motionFor(t, 50.0f).stoop == 0.0f && motionFor(t, 85.0f).stoop > motionFor(t, 70.0f).stoop);
+  CHECK(motionFor(t, 3.0f).idleFidgetPerMin > motionFor(t, 40.0f).idleFidgetPerMin);
+  CHECK(motionFor(t, 90.0f).walkSpeedScale < motionFor(t, 65.0f).walkSpeedScale);
+
+  // Ranges valid everywhere, including extreme modifiers and garbage inputs.
+  const float fits[] = {-1.0f, 0.0f, 0.5f, 1.0f, 2.0f, std::nanf("")};
+  const float masses[] = {-1.0f, 0.0f, 0.5f, 1.0f, 5.0f, std::nanf("")};
+  for (float age = -2.0f; age <= 100.0f; age += 0.25f)
+    for (float f : fits)
+      for (float ms : masses) CHECK(motionInRange(t, motionFor(t, age, f, ms)));
+
+  // Modifiers are monotone: fitter walks faster and runs more; heavier bounces less, shorter stride.
+  for (float age = 0.0f; age <= 95.0f; age += 0.5f) {
+    Motion prev = motionFor(t, age, 0.0f);
+    for (float f = 0.1f; f <= 1.0001f; f += 0.1f) {
+      const Motion m = motionFor(t, age, f);
+      CHECK(m.walkSpeedScale >= prev.walkSpeedScale && m.canRun >= prev.canRun);
+      CHECK(m.stoop == prev.stoop && m.bounce == prev.bounce);
+      prev = m;
+    }
+    prev = motionFor(t, age, 0.5f, 0.0f);
+    for (float ms = 0.1f; ms <= 1.0001f; ms += 0.1f) {
+      const Motion m = motionFor(t, age, 0.5f, ms);
+      CHECK(m.bounce <= prev.bounce && m.strideScale <= prev.strideScale);
+      CHECK(m.walkSpeedScale == prev.walkSpeedScale);
+      prev = m;
+    }
+  }
+  const Motion fit = motionFor(t, 30.0f, 1.0f), unfit = motionFor(t, 30.0f, 0.0f);
+  CHECK(fit.walkSpeedScale > unfit.walkSpeedScale && fit.canRun >= unfit.canRun);
+  CHECK(motionFor(t, 60.0f, 1.0f).canRun > motionFor(t, 60.0f, 0.0f).canRun);
+  CHECK(motionFor(t, 13.0f, 0.5f, 0.9f).bounce < motionFor(t, 13.0f, 0.5f, 0.2f).bounce);
+  // bodyMass uses the game's own scale (FIHCharacterLook.BodyMass): 0.5 = average = the curve as is.
+  CHECK(sameMotion(motionFor(t, 30.0f, 0.5f, 0.5f), motionFor(t, 30.0f)));
+  CHECK(motionFor(t, 30.0f, 0.5f, 1.0f).bounce < motionFor(t, 30.0f).bounce);
+  CHECK(motionFor(t, 30.0f, 0.5f, 0.0f).bounce > motionFor(t, 30.0f).bounce);
+  // Lifestyle fitness -1..1 maps onto 0..1.
+  CHECK(fitnessFromLifestyle(0.0f) == 0.5f && fitnessFromLifestyle(-1.0f) == 0.0f && fitnessFromLifestyle(1.0f) == 1.0f);
+  CHECK(fitnessFromLifestyle(3.0f) == 1.0f && fitnessFromLifestyle(std::nanf("")) == 0.5f);
+
+  // Deterministic, and an empty or unsorted table is handled.
+  CHECK(sameMotion(motionFor(t, 42.3f, 0.7f, 0.8f), motionFor(t, 42.3f, 0.7f, 0.8f)));
+  AgeMotionTable empty;
+  CHECK(!valid(empty));
+  CHECK(motionFor(empty, 30.0f).walkSpeedScale == 0.0f);
+  AgeMotionTable bad = t;
+  bad.knots[3].ageYears = bad.knots[2].ageYears;
+  CHECK(!valid(bad));
+  bad = t;
+  bad.knots[5].motion.stoop = 1.5f;
+  CHECK(!valid(bad));
+  std::printf("  age 1: walk %.2f wobble %.2f | 15: bounce %.2f | 85: stoop %.2f walk %.2f\n",
+              motionFor(t, 1.0f).walkSpeedScale, motionFor(t, 1.0f).toddleWobble, motionFor(t, 15.0f).bounce,
+              motionFor(t, 85.0f).stoop, motionFor(t, 85.0f).walkSpeedScale);
+}
+
+static void testBodyProportions() {
+  const auto& keys = defaultBodyProportionKeys();
+  CHECK(keys.size() >= 2);
+  for (size_t i = 1; i < keys.size(); ++i) CHECK(keys[i].ageYears > keys[i - 1].ageYears);
+  // Keys reproduce exactly; adults and NaN are neutral; clamped at both ends.
+  for (const auto& k : keys) CHECK(bodyProportionsFor(k.ageYears).head == k.p.head && bodyProportionsFor(k.ageYears).leg == k.p.leg);
+  const BodyProportions adult = bodyProportionsFor(30.0f), nan = bodyProportionsFor(std::nanf(""));
+  CHECK(adult.trunk == 1.0f && adult.leg == 1.0f && adult.arm == 1.0f && adult.shoulder == 1.0f && adult.head == 1.0f && adult.hand == 1.0f);
+  CHECK(nan.head == 1.0f && nan.leg == 1.0f);
+  CHECK(bodyProportionsFor(-3.0f).head == keys.front().p.head && bodyProportionsFor(500.0f).head == keys.back().p.head);
+  // Children: bigger heads, shorter legs, shrinking towards adult as they grow.
+  float prevHead = 10.0f;
+  for (float a = 0.0f; a <= 18.0f; a += 0.25f) {
+    const BodyProportions p = bodyProportionsFor(a);
+    CHECK(p.head >= 1.0f && p.head <= prevHead + 1e-6f);
+    CHECK(p.leg > 0.5f && p.leg < 1.1f && p.trunk > 0.8f && p.trunk < 1.2f);
+    prevHead = p.head;
+  }
+  const BodyProportions mid = bodyProportionsFor(2.0f);
+  CHECK(mid.head < keys[1].p.head && mid.head > keys[2].p.head);
+  // Joint lists.
+  CHECK(jointsFor("head", false).size() == 1 && std::string(jointsFor("head", false)[0]) == "head");
+  CHECK(jointsFor("leg", true).size() == 4 && jointsFor("trunk", true).size() == 8);
+  CHECK(jointsFor("nope", true).empty() && jointsFor(nullptr, false).empty() && jointsFor("head", true).empty());
+}
+
 static void testStateHash() {
   // One number for "same seeds, same town of faces and clothes" across compilers.
   const Catalogue cat = loadCatalogue();
@@ -439,6 +574,8 @@ int main(int argc, char** argv) {
       {"look_profiles_and_metahuman", testLookProfilesAndMetaHuman},
       {"bad_inputs", testBadInputs},
       {"lineage", testLineageFollowsTheSimsFamilyTree},
+      {"age_motion", testAgeMotion},
+      {"body_proportions", testBodyProportions},
       {"state_hash", testStateHash},
   };
   int ran = 0;

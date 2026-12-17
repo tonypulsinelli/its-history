@@ -1,0 +1,14 @@
+# Where each floor of a building recipe stands (INT-04). Owner: Interiors (INT). Read by Libs/Interiors.
+# Actor cm, from World art's kit (Data/World/kit.json grid): plinth 40, storey 300 (a storefront's
+# ground floor storey_commercial_ground 400), floor slab 20. Floor 0's top is the plinth (z 40) and
+# its room is the full storey high; each upper floor's top is the storey below plus its 20 cm slab,
+# and its room is the storey minus that slab. A recipe or floor not listed uses House A's rows.
+# Recipes with more storeys than listed (a 3-storey storefront) keep the extra floors shut for now.
+house,floor,z,height,note
+house_a,0,40,300,plinth 40; storey 300
+house_a,1,360,280,40 + 300 + slab 20; storey 300 - slab 20
+storefront,0,40,400,commercial ground storey 400 (SM_Wall_Shopfront_1x1 is 400 tall)
+storefront,1,460,280,40 + 400 + slab 20; storey 300 - slab 20
+diner,0,40,300,one storey 300 (SM_Wall_Band_1x1)
+school,0,40,300,plinth 40; storey 300
+school,1,360,280,40 + 300 + slab 20; storey 300 - slab 20

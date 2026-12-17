@@ -12,7 +12,7 @@
     "wood":       { "fresh": "#B07E52", "weathered": "#9A9384", "fence_white": "#F2EEE4" },
     "glass":      { "day": "#9FC3D6", "night_lit": "#FFD58A", "dirty": "#7C7F6E", "boarded": "#A88B62" },
     "accent_80s": { "neon_magenta": "#FF4FA3", "neon_cyan": "#3FE3E0", "neon_lemon": "#F6F05A", "awning_red": "#D8473C", "chrome": "#D8DDE1", "diner_teal": "#3FA7A0" },
-    "foliage":    { "spring": "#9CCB63", "summer": "#5E9A48", "autumn_a": "#E0893A", "autumn_b": "#C4452F", "autumn_c": "#E7C04A", "bark": "#5E4A3A", "ivy": "#4F7A3A", "moss": "#6E8C48" },
+    "foliage":    { "spring": "#9CCB63", "summer": "#5E9A48", "autumn_a": "#E0893A", "autumn_b": "#C4452F", "autumn_c": "#E7C04A", "bark": "#5E4A3A", "ivy": "#4F7A3A", "moss": "#6E8C48", "oak": "#5A7F3C", "birch": "#86B04E", "conifer": "#3D5A3A", "hedge": "#4C7340", "bark_birch": "#D8D2C4", "dead_leaf": "#8A6B45" },
     "decay":      { "grime": "#5C4F3D", "soot": "#2F2C29", "rust": "#9B5B2F", "water_stain": "#6E6A5A", "bleach_target": "#D9D3C3", "graffiti_a": "#E24E8A", "graffiti_b": "#3BA0D8" },
     "cemetery":   { "headstone": "#ABA79E", "headstone_new": "#C9C6BF", "lichen": "#B8B46A", "iron": "#2F3236" }
   },

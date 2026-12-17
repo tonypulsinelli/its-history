@@ -50,7 +50,9 @@ file by hand and uses no external libraries. A module that lists `variants` also
   - `COLOR_0` (linear RGBA float):
     - **R**: edge-ness. 1 on chamfer faces, 0 on flat faces. Use it as the edge-wear mask.
     - **G**: height in the module, Z / size_z. Use it for grime or damp rising from the ground.
-    - **B**: 0 (reserved).
+    - **B**: per-part random (WLD-09): one stable value in 0.02..0.98 per convex solid, written for the
+      slots in `kitgen.PART_RANDOM_SLOTS` (Foliage: one leaf clump = one solid, so `M_ITH_Foliage` colours
+      and drops leaves clump by clump); 0 on every other slot. `ModuleMesh.add(..., part=v)` sets it explicitly.
     - **A**: 1.
 - **`kit_manifest.json`.** Lists every mesh with its slots, triangle count and measured
   bounds. `ith_import_kit.py` reads it.

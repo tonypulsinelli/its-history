@@ -16,6 +16,7 @@
 
 class UPostProcessComponent;
 class UDecalComponent;
+class UMaterialParameterCollection;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnLightningStrike, float, Strength);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnWeatherChanged, EIHLgtWeather, Weather);
@@ -44,6 +45,38 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
 	void ClearLightOverride() { SetLightOverride(-1, -1.f, -1); }
 
+	/**
+	 * LGT-09: the sim's storm and flood right now (Slice feeds these from the sim
+	 * once it records storms and floods; both false until then). A storm replaces
+	 * the rolled weather for the day (a blizzard in winter); a flood soaks the
+	 * ground and fills the river.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
+	void SetSimWeather(bool bStorm, bool bFlood);
+
+	/** LGT-05: the Falls and the river now (cached, refreshed every WaterRefreshSeconds). */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Lighting")
+	const FIHWaterState& GetWaterState() const { return Water; }
+
+	/**
+	 * LGT-08: light for one room through one window, now. RoomKind is Interiors'
+	 * rooms.csv kind (kitchen, living, dining, bedroom, bath, hall/landing,
+	 * basement, back_room, workplace, classroom); WindowAzimuthDeg is the way the
+	 * glass faces out in the world (AIHInteriorActor::GetWindows() WorldAzimuth);
+	 * WindowSize 0..1 (windows.csv size, 0 = no window); Upkeep 0..1.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
+	FIHRoomLight EvaluateRoomLight(FName RoomKind, bool bOccupied, bool bAsleep, float WindowAzimuthDeg,
+		float WindowSize, float Upkeep, int32 HouseId) const;
+
+	/** LGT-13: Town's water collection (TWN-13); GetWaterState() is pushed into it on every water update. */
+	UPROPERTY(EditAnywhere, Category = "ItsHistory|Lighting")
+	FString WaterMPCPath = TEXT("/Game/ItsHistory/Town/Materials/MPC_ITH_Water.MPC_ITH_Water");
+
+	/** Real seconds between water updates (each costs ~48 light evaluations). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Lighting")
+	float WaterRefreshSeconds = 1.f;
+
 	/** Audio plays thunder from this (a delay by distance is Audio's call). */
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Lighting")
 	FIHOnLightningStrike OnLightningStrike;
@@ -58,7 +91,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Lighting")
 	float LightningRate = 0.18f;
 
-	/** Reads Data/Lighting/lighting.json (staged copy first) over the C++ defaults. */
+	/** Reads Data/Lighting/lighting.json, water.json and interior.json (staged copies first) over the C++ defaults. */
 	static void ReloadConfig();
 
 protected:
@@ -78,6 +111,19 @@ protected:
 	/** Half-extent of the surface decals, cm (the valley is about 2 km across). */
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|Lighting") float SurfaceDecalHalfSize = 150000.f;
 
+	UPROPERTY(VisibleInstanceOnly, Category = "ItsHistory|Lighting")
+	FIHWaterState Water;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialParameterCollection> WaterMPC;
+	TArray<FName> WaterMPCNames; // parameters WaterMPC actually has (checked at BeginPlay)
+
+	void PushWaterToMPC();
+
+	uint64 LastSeed = 1;
+	bool bSimStorm = false;
+	bool bSimFlood = false;
+	float WaterAge = 1e9f;
 	int32 OverrideSeason = -1;
 	int32 OverrideWeather = -1;
 	int64 LastPlayedDay = 0;

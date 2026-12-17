@@ -28,6 +28,19 @@ public class ItsHistoryLighting : ModuleRules
 		PrivateIncludePaths.Add(Path.Combine(LibDir, "Private"));
 		WriteMissingLibWrappers(LibDir);
 
+		// Packaged builds read lighting.json, water.json and interior.json from
+		// Content/ItsHistory/Core/Data/Lighting/ (DefaultGame.ini stages that folder as NonUFS),
+		// like the other studios' data; the copies are gitignored. Missing files fall back to
+		// the C++ defaults, which tests keep byte-equal to the JSON.
+		string DataDir = Path.Combine(RepoRoot, "Data", "Lighting");
+		if (Directory.Exists(DataDir))
+		{
+			foreach (string File in Directory.GetFiles(DataDir, "*.json"))
+			{
+				RuntimeDependencies.Add("$(ProjectDir)/Content/ItsHistory/Core/Data/Lighting/" + Path.GetFileName(File), File, StagedFileType.NonUFS);
+			}
+		}
+
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "ItsHistorySim"
 		});

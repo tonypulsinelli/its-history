@@ -120,6 +120,9 @@ public:
   // Talk about a fact. Fails (no action spent) unless the character holds it
   // from a this-life source: knowledge gating.
   bool tellFact(PersonId target, FactId fact);
+  // Introduce two people the character knows to each other (Cupid, Unlicensed:
+  // if they marry while this life lasts, it counts as a match).
+  bool introduce(PersonId a, PersonId b);
 
   // --- life verbs ---------------------------------------------------------
   // Keep taking medicine for health.playerMedicineDays (cuts illness risk).
@@ -196,6 +199,10 @@ public:
   // (build mode's ihb::lotPrice; a negative or missing price means
   // economy.defaultLotPrice) to the town and records a deed. Free (no action).
   bool buyLot(BuildingId building, double price = -1.0);
+  // Start a business: reopen a closed, standing workplace under the character's
+  // name for economy.startBusinessCost from the household. The character works
+  // there, and it stays open while they are around (Boom Town). Costs one action.
+  bool startBusiness(BuildingId workplace);
   // Move the player's household into a house it owns that nobody else lives in
   // (build mode checks the plan is habitable first). A lot that was empty or in
   // ruins counts as standing again (condition reset, same generation, so build
