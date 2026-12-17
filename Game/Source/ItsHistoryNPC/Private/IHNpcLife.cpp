@@ -765,3 +765,24 @@ void UIHNpcLife::GetWalkers(float Hour, TArray<FIHNpcWalker>& Out)
 		O.bOnRoad = W.onRoad;
 	}
 }
+
+// --- who is where (for UI's Nearby and Gameplay's Autopilot) ---------------------
+
+void UIHNpcLife::GetPeopleAt(int32 BuildingId, TArray<int32>& Out)
+{
+	Out.Reset();
+	if (BuildingId == INDEX_NONE || !Sim || !EnsurePlan(Sim->GetDate())) return;
+	FIHNpcState& S = *State;
+	const int Minute = S.Tuning.planMinute(double(LastHour >= 0.f ? LastHour : CurrentHour())); // the director's clock
+	const std::vector<ihnpc::Id> Here = ihnpc::peopleAt(S.Day, S.Town, S.Tuning, ihnpc::Id(BuildingId), Minute);
+	Out.Reserve(int32(Here.size()));
+	for (ihnpc::Id Id : Here) Out.Add(int32(Id));
+}
+
+int32 UIHNpcLife::GetPlaceOf(int32 PersonId)
+{
+	if (PersonId == INDEX_NONE || !Sim || !EnsurePlan(Sim->GetDate())) return INDEX_NONE;
+	FIHNpcState& S = *State;
+	const int Minute = S.Tuning.planMinute(double(LastHour >= 0.f ? LastHour : CurrentHour())); // the director's clock
+	return ToPlace(ihnpc::placeOf(S.Day, S.Town, S.Tuning, ihnpc::Id(PersonId), Minute));
+}
