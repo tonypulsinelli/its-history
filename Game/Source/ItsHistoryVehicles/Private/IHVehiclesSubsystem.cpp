@@ -1,5 +1,7 @@
 // It's History, a game by Apoth/TP. Vehicles and traffic studio.
 #include "IHVehiclesSubsystem.h"
+#include "IHNpcLife.h"
+#include "Engine/GameInstance.h"
 
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
@@ -453,6 +455,7 @@ bool UIHVehiclesSubsystem::Rebuild(const FIHDate& Date, UIHSimSubsystem& Sim)
 	const double T0 = FPlatformTime::Seconds();
 	FIHVehState& S = *State;
 	const ih::World& W = Simulation->world();
+	PullNpcDrives(Date.DayIndex);
 #if IH_VEH_HAS_FROMSIM
 	S.Town = ihveh::fromsim::town(S.Config, W, &S.Districts);
 #else
@@ -698,10 +701,44 @@ void UIHVehiclesSubsystem::DrawDebug() const
 	for (const ihveh::ParkingSpot& P : S.Roads.driveways) Spot(P, FColor::Yellow);
 }
 
+void UIHVehiclesSubsystem::PullNpcDrives(int32 DayIndex)
+{
+	// NPC life's journeys for today (it plans the day itself if nobody asked yet).
+	// A caller that pushed drives for this day with SetNpcDrives wins.
+	if (NpcDrivesDay == DayIndex && bNpcDrivesPushed) return;
+	UWorld* World = GetWorld();
+	UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	UIHNpcLife* Npc = GI ? GI->GetSubsystem<UIHNpcLife>() : nullptr;
+	if (!Npc) return;
+	TArray<FIHNpcJourney> Journeys;
+	Npc->GetJourneys(Journeys);
+	static const FName DriveName(TEXT("Drive"));
+	static const FName BikeName(TEXT("Bike"));
+	TArray<FIHVehNpcDrive> Drives;
+	for (const FIHNpcJourney& J : Journeys)
+	{
+		if (J.Mode != DriveName && J.Mode != BikeName) continue;
+		if (J.FromName.IsEmpty() || J.ToName.IsEmpty() || J.FromName == J.ToName) continue; // 0 m steps
+		FIHVehNpcDrive D;
+		D.PersonId = J.PersonId;
+		D.FromName = J.FromName;
+		D.ToName = J.ToName;
+		D.DepartHour = J.DepartHour;
+		D.bBike = J.Mode == BikeName;
+		D.Purpose = J.Purpose;
+		Drives.Add(D);
+	}
+	NpcDrives = MoveTemp(Drives);
+	NpcDrivesDay = DayIndex;
+	bNpcDrivesPushed = false;
+	UE_LOG(LogIHVehicles, Log, TEXT("IH_VEH: played day %d: %d NPC drives and rides from NPC life."), DayIndex, NpcDrives.Num());
+}
+
 void UIHVehiclesSubsystem::SetNpcDrives(int32 DayIndex, const TArray<FIHVehNpcDrive>& Drives)
 {
 	NpcDrives = Drives;
 	NpcDrivesDay = DayIndex;
+	bNpcDrivesPushed = true;
 	if (BuiltDay == DayIndex) BuiltDay = -1; // re-plan the rest of today on the next tick
 }
 
