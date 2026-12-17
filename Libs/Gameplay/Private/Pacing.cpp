@@ -149,6 +149,38 @@ LifeEstimate estimateLife(const GameplayConfig& cfg, const LifeModel& life, doub
   return e;
 }
 
+double DayPace::clockSeconds() const {
+  double t = 0.0;
+  for (double h : hourSeconds) t += h;
+  return t;
+}
+
+double DayPace::secondsAt(double playedHour) const {
+  if (!(playedHour > 0.0)) return 0.0;
+  if (playedHour >= 24.0) return clockSeconds();
+  double t = 0.0;
+  const int whole = int(playedHour);
+  for (int h = 0; h < whole; ++h) t += hourSeconds[h];
+  return t + hourSeconds[whole] * (playedHour - double(whole));
+}
+
+DayPace dayPace(const GameplayConfig& cfg, const PacingConfig& pace, double secPerNormalHour, Stage st,
+                const Obligation& ob, PlayStyle style) {
+  DayPace d;
+  const SeasonClock clock(cfg.clock);
+  const double skipShare = style == PlayStyle::Skipper ? 0.4 : 0.0;
+  const double normal = secPerNormalHour, fast = secPerNormalHour / pace.fastMultiplier,
+               ultra = secPerNormalHour / pace.ultraMultiplier;
+  for (int h = 0; h < 24; ++h) {
+    double clockHour = cfg.clock.dawnHour + double(h) + 0.5;
+    if (clockHour >= 24.0) clockHour -= 24.0;
+    if (st == Stage::Infant && pace.infancyFast) d.hourSeconds[h] = fast;
+    else if (clock.isNight(st, cfg.clock.dawnHour + double(h) + 0.5) || ob.covers(clockHour)) d.hourSeconds[h] = ultra;
+    else d.hourSeconds[h] = normal * (1.0 - skipShare) + ultra * skipShare;
+  }
+  return d;
+}
+
 double calibrateNormalScale(const GameplayConfig& cfg, const LifeModel& life, double realSecondsPerSimDay,
                             double lifeYears, double presetHours) {
   GameplayConfig c = cfg;

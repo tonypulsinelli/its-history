@@ -154,11 +154,12 @@
     "beatSeconds": 15,
     "milestoneSeconds": 20,
     "normalScale": 2,
-    "brief": { "belowHoursPerLife": 4, "referenceLifeYears": 80, "cardScale": 0.5, "skipDawnCards": true, "skipBeats": true, "skipStance": true, "normalScale": 2 }
+    "brief": { "belowHoursPerLife": 4, "referenceLifeYears": 80, "cardScale": 0.5, "skipDawnCards": true, "skipBeats": true, "skipStance": true, "normalScale": 2 },
+    "quiet": { "afterPlayedDays": 3, "minAge": 5, "atHour": 16, "homeDeck": "Home", "elderDeck": "Retired", "lastDeckFallback": true, "oddJobDecks": ["Hollow Creek Farms", "Corner Store", "Diner", "Auto Shop", "Lumber Mill"], "oddJobLevel": 1, "targetMinutes": 20 }
   },
   "milestones": [
-    { "id": "first_word", "label": "First word", "kind": "age", "age": 1, "event": "", "pause": true },
-    { "id": "first_steps", "label": "First steps", "kind": "age", "age": 1.2, "event": "", "pause": true },
+    { "id": "first_steps", "label": "First steps", "kind": "age", "age": 1, "event": "", "pause": true },
+    { "id": "first_word", "label": "First word", "kind": "age", "age": 2, "event": "", "pause": true },
     { "id": "first_school_day", "label": "First day of school", "kind": "age", "age": 5, "event": "", "pause": true },
     { "id": "coming_of_age", "label": "Coming of age", "kind": "age", "age": 18, "event": "", "pause": true },
     { "id": "retirement", "label": "Retirement", "kind": "age", "age": 65, "event": "", "pause": true },

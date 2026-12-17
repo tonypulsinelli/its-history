@@ -544,9 +544,9 @@ static void skipAndMilestones() {
   CHECK(pickSkip(4.0, t) == 2);
   CHECK(pickSkip(20.0, t) == -1);
   const GameplayConfig cfg = C();
-  std::vector<const MilestoneDef*> m = ageMilestonesCrossed(cfg, 0.9, 1.3);
-  CHECK(m.size() == 2 && m[0]->id == "first_word" && m[1]->id == "first_steps");
-  CHECK(ageMilestonesCrossed(cfg, 1.0, 1.1).empty()); // first_word already passed at 1.0
+  std::vector<const MilestoneDef*> m = ageMilestonesCrossed(cfg, 0.9, 2.1);
+  CHECK(m.size() == 2 && m[0]->id == "first_steps" && m[1]->id == "first_word");
+  CHECK(ageMilestonesCrossed(cfg, 1.0, 1.9).empty()); // first_steps already passed at 1.0
   const MilestoneDef* w = milestoneForEvent(cfg, "Fact.Wedding");
   CHECK(w && w->pause);
   CHECK(milestoneForEvent(cfg, "Fact.Nothing") == nullptr);
@@ -1073,6 +1073,115 @@ static void factMilestones() {
   CHECK(milestoneText(book, "nope", 5, 1, "Ada", "", "").empty());
 }
 
+// --- quiet seasons and the day's real time (QA-05, GPL-13) -------------------------
+
+static void quietSeasons() {
+  BeatBook book;
+  std::string err;
+  CHECK(parseBeatBook(kBeatsSample, book, err));
+  QuietConfig q = C().pacing.quiet;
+  q.oddJobDecks = {"Diner"};
+  QuietAsk w;
+  w.ageYears = 70;
+  w.playedDay = 300;
+  w.lastBeatPlayedDay = 297;
+  CHECK(quietBeatDue(q, w)); // three played days since the last beat
+  w.lastBeatPlayedDay = 298;
+  CHECK(!quietBeatDue(q, w));
+  w.lastBeatPlayedDay = -1;
+  CHECK(quietBeatDue(q, w)); // nothing yet this life
+  w.lastBeatPlayedDay = 297;
+  w.obligation = true; // school or work brings its own beat
+  CHECK(!quietBeatDue(q, w));
+  w.obligation = false;
+  w.ageYears = 3.5; // infancy: milestones only
+  CHECK(!quietBeatDue(q, w));
+  w.ageYears = 70;
+  QuietConfig off = q;
+  off.afterPlayedDays = 0;
+  CHECK(!quietBeatDue(off, w));
+
+  BeatAsk a;
+  a.stage = Stage::Elder;
+  a.careerLevel = 5;
+  a.personSeed = 42;
+  // A retiree: no "Retired" deck yet, so the last workplace's deck at their last level.
+  QuietDeal d = dealQuietBeat(book, q, w, a, "Diner", BeatHistory{}, 8);
+  CHECK(d.card && d.deck == "Diner" && d.card->id == "d_top" && !d.oddJob);
+  // Never worked: School cards don't fit an adult, so odd jobs at oddJobLevel (1).
+  a.stage = Stage::Adult;
+  d = dealQuietBeat(book, q, w, a, "School", BeatHistory{}, 8);
+  CHECK(d.card && d.deck == "Diner" && d.card->id == "d_low" && d.oddJob);
+  // No odd-job decks and nothing else: no card.
+  QuietConfig none = q;
+  none.oddJobDecks.clear();
+  CHECK(!dealQuietBeat(book, none, w, a, "School", BeatHistory{}, 8).card);
+  CHECK(!dealQuietBeat(book, none, w, a, "", BeatHistory{}, 8).card);
+  // Not due: nothing dealt, whatever the decks.
+  w.lastBeatPlayedDay = 299;
+  CHECK(!dealQuietBeat(book, q, w, a, "Diner", BeatHistory{}, 8).card);
+  // Narrative's own deck wins once it exists (homeDeck before the Elder stage).
+  BeatBook home = book;
+  BeatDeck h;
+  h.deck = "Home";
+  BeatCard c;
+  c.id = "home1";
+  c.text = "Rain on the porch.";
+  c.choices.push_back(BeatChoice{"Listen", 0.0, "", ""});
+  h.cards.push_back(c);
+  home.decks.push_back(h);
+  w.lastBeatPlayedDay = 290;
+  d = dealQuietBeat(home, q, w, a, "Diner", BeatHistory{}, 8);
+  CHECK(d.card && d.deck == "Home" && d.card->id == "home1");
+  a.stage = Stage::Elder; // elderDeck ("Retired") isn't there: the last deck
+  d = dealQuietBeat(home, q, w, a, "Diner", BeatHistory{}, 8);
+  CHECK(d.card && d.deck == "Diner");
+  // Same seed and day, same card.
+  a.stage = Stage::Adult;
+  const QuietDeal again = dealQuietBeat(book, q, w, a, "School", BeatHistory{}, 8);
+  CHECK(again.card == dealQuietBeat(book, q, w, a, "School", BeatHistory{}, 8).card);
+
+  GameplayConfig bad = C();
+  bad.pacing.quiet.afterPlayedDays = -1;
+  CHECK(!validate(bad).empty());
+  bad = C();
+  bad.pacing.quiet.atHour = 24;
+  CHECK(!validate(bad).empty());
+  bad = C();
+  bad.pacing.quiet.oddJobDecks.push_back("Moon Base");
+  CHECK(!validate(bad).empty());
+  bad = C();
+  bad.pacing.quiet.oddJobLevel = 0;
+  CHECK(!validate(bad).empty());
+}
+
+static void dayPaceMatchesEstimate() {
+  const GameplayConfig cfg = C();
+  const SeasonClock clock(cfg.clock);
+  const double secPerDay = 18.0 * 3600.0 / (80.0 * 364.0); // Standard
+  const double hourSec = clock.realSecondsPerPlayedHour(secPerDay) * cfg.pacing.normalScale;
+  const Obligation none;
+  // Infancy runs at Fast all day.
+  const DayPace baby = dayPace(cfg, cfg.pacing, hourSec, Stage::Infant, none, PlayStyle::LeanBack);
+  NEAR(baby.clockSeconds(), 24.0 * hourSec / cfg.pacing.fastMultiplier, 1e-9);
+  NEAR(baby.secondsAt(12.0), baby.clockSeconds() / 2.0, 1e-9);
+  CHECK(baby.secondsAt(-1.0) == 0.0 && baby.secondsAt(30.0) == baby.clockSeconds());
+  // A workday: the work block and the night at Ultra, the rest at Normal.
+  const Obligation work = obligationFor(cfg, Stage::Adult, false, true);
+  const DayPace wd = dayPace(cfg, cfg.pacing, hourSec, Stage::Adult, work, PlayStyle::LeanBack);
+  double sleep = 0;
+  for (int h = 0; h < 24; ++h) sleep += clock.isNight(Stage::Adult, cfg.clock.dawnHour + h + 0.5) ? 1.0 : 0.0;
+  const double free = 24.0 - sleep - work.hours();
+  NEAR(wd.clockSeconds(), free * hourSec + (sleep + work.hours()) * hourSec / cfg.pacing.ultraMultiplier, 1e-6);
+  // Free hours at Normal take longer than the same hours at work.
+  const DayPace off = dayPace(cfg, cfg.pacing, hourSec, Stage::Adult, none, PlayStyle::LeanBack);
+  CHECK(off.clockSeconds() > wd.clockSeconds());
+  // A Skipper is faster on the same day.
+  CHECK(dayPace(cfg, cfg.pacing, hourSec, Stage::Adult, none, PlayStyle::Skipper).clockSeconds() < off.clockSeconds());
+  // The free adult day lasts a few real minutes at Standard (QA-05 sizes afterPlayedDays with it).
+  CHECK(off.clockSeconds() / 60.0 > 3.0 && off.clockSeconds() / 60.0 < 6.0);
+}
+
 #ifdef IHG_DATA_DIR
 // Narrative's real file, when it is in the tree: every deck matches a ladder,
 // every milestone and dare place matches gameplay.json, and every deck can deal.
@@ -1088,6 +1197,8 @@ static void shippedBeatsMatchConfig() {
   for (const BeatDeck& d : book.decks) {
     bool known = false;
     for (const auto& l : cfg.ladders) known = known || l.workplace == d.deck;
+    // QA-05: Narrative's quiet-season decks, once written, are keyed by pacing.quiet.
+    known = known || d.deck == cfg.pacing.quiet.homeDeck || d.deck == cfg.pacing.quiet.elderDeck;
     CHECK(known);
     for (int level = 1; level <= 5; ++level) {
       BeatAsk a{d.deck, d.deck == "School" ? Stage::Child : Stage::Adult, level, 1, 1, 0};
@@ -1110,6 +1221,11 @@ static void shippedBeatsMatchConfig() {
     CHECK(used);
   }
   for (const DareDef& d : cfg.dares) CHECK(dareLabel(book, d.place, d.label) == d.label); // gameplay.json already matches
+  // QA-05: every odd-job deck is in the book and deals at oddJobLevel.
+  for (const std::string& d : cfg.pacing.quiet.oddJobDecks) {
+    BeatAsk a{d, Stage::Adult, cfg.pacing.quiet.oddJobLevel, 1, 1, 0};
+    CHECK(dealBeat(book, a, BeatHistory{}, cfg.career.beatNoRepeatPlayedDays) != nullptr);
+  }
 }
 #endif
 
@@ -1313,6 +1429,8 @@ int main(int argc, char** argv) {
       {"rollsAreStable", rollsAreStable},
       {"beatCards", beatCards},
       {"factMilestones", factMilestones},
+      {"quietSeasons", quietSeasons},
+      {"dayPaceMatchesEstimate", dayPaceMatchesEstimate},
       {"fuzzClockHoursWrapAndValidate", fuzzClockHoursWrapAndValidate},
       {"fuzzNeedsTickAndClamps", fuzzNeedsTickAndClamps},
       {"fuzzCareerClampIsNanSafe", fuzzCareerClampIsNanSafe},

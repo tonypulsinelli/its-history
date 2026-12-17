@@ -167,6 +167,40 @@ const BeatCard* dealBeat(const BeatBook& book, const BeatAsk& ask, const BeatHis
   return fresh[i];
 }
 
+bool quietBeatDue(const QuietConfig& q, const QuietAsk& a) {
+  if (q.afterPlayedDays <= 0 || a.obligation || !(a.ageYears >= q.minAge)) return false;
+  return a.lastBeatPlayedDay < 0 || a.playedDay - a.lastBeatPlayedDay >= int64_t(q.afterPlayedDays);
+}
+
+QuietDeal dealQuietBeat(const BeatBook& book, const QuietConfig& q, const QuietAsk& when, BeatAsk ask,
+                        const std::string& lastDeck, const BeatHistory& history, int noRepeatDays) {
+  QuietDeal out;
+  if (!quietBeatDue(q, when)) return out;
+  ask.playedDay = when.playedDay;
+  auto tryDeck = [&](const std::string& deck, int level) {
+    if (out.card || deck.empty() || !book.deck(deck)) return;
+    BeatAsk a = ask;
+    a.deck = deck;
+    a.careerLevel = level;
+    out.card = dealBeat(book, a, history, noRepeatDays);
+    if (out.card) out.deck = deck;
+  };
+  tryDeck(ask.stage == Stage::Elder ? q.elderDeck : q.homeDeck, ask.careerLevel);
+  if (q.lastDeckFallback) tryDeck(lastDeck, ask.careerLevel);
+  if (!out.card && (ask.stage == Stage::Adult || ask.stage == Stage::Elder)) {
+    std::vector<const std::string*> decks;
+    for (const std::string& d : q.oddJobDecks)
+      if (book.deck(d)) decks.push_back(&d);
+    if (!decks.empty()) {
+      size_t i = size_t(roll01(ask.personSeed, when.playedDay, salt("quiet.oddjob")) * double(decks.size()));
+      if (i >= decks.size()) i = decks.size() - 1;
+      tryDeck(*decks[i], q.oddJobLevel);
+      out.oddJob = out.card != nullptr;
+    }
+  }
+  return out;
+}
+
 namespace {
 
 bool has(const std::vector<int64_t>& v, int64_t x) {
