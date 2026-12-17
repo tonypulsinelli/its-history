@@ -227,12 +227,13 @@ RunRow playRun(const SimConfig& cfg, const std::string& policyName, uint64_t see
   row.finalPop = w.population();
   row.achievements = w.soul(w.playerSoul).achievements;
   row.hash = sim.stateHash();
-  row.saveBytesFinal = sim.save().size();
-  row.saveBytesMax = std::max(row.saveBytesMax, row.saveBytesFinal);
   row.facts = int(w.facts.size());
   row.records = int(w.records.size());
   row.peopleEver = int(w.people.size());
   row.wallSec = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+  // After the clock stops, so wall_s (and ms per sim year) never includes this save.
+  row.saveBytesFinal = sim.save().size();
+  row.saveBytesMax = std::max(row.saveBytesMax, row.saveBytesFinal);
   return row;
 }
 
