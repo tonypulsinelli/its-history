@@ -17,6 +17,9 @@ limited to one at a time, nobody new is opened at ITH_PORTRAIT_RAM_STOP% RAM
 (default 62), and the job stops (editor quits) if RAM reaches
 ITH_PORTRAIT_RAM_KILL% (default 72) while a person compiles or shoots (with
 ITH_PORTRAIT_NO_QUIT=1 it stops but the editor stays open).
+ITH_PORTRAIT_BAKE=1 also saves the preview's transient meshes under
+/Game/ItsHistory/Characters/Baked/<person> and lists every part (probe for
+showing the cast in game; see bake_parts).
 A RAM stop is counted apart (portraits_ramstops.json, give up after
 ITH_PORTRAIT_RAM_STOPS, default 4) and sends the person behind untried ones;
 delete both ledgers to retry people who were given up. ITH_PORTRAIT_LOWMEM=1 (default) turns off Lumen,
@@ -218,6 +221,14 @@ def actor_box(origin, extent, rig_z, max_half=400.0):
             ["actor-cut"])
 
 
+BAKE_ROOT = "/Game/ItsHistory/Characters/Baked"
+
+
+def transient_path(path):
+    """True for objects that live only in memory (the MetaHuman preview's meshes)."""
+    return (not path) or path.startswith("/Engine/Transient") or "/Transient" in path.split(".")[0]
+
+
 def out_dir():
     base = os.environ.get("ITH_RUNNER_OUT")
     d = os.path.join(base, "Characters", "portraits") if base else os.path.join(C.SAVED_DIR, "portraits")
@@ -261,6 +272,7 @@ class Job:
         self.timeout = float(os.environ.get("ITH_PORTRAIT_TIMEOUT", "900"))
         self.settle = int(os.environ.get("ITH_PORTRAIT_SETTLE", "240"))
         self.in_tick = False
+        self.bake = os.environ.get("ITH_PORTRAIT_BAKE") == "1"
         self.spawned_at = 0.0
         # Without the asset editor nobody waits for the meshes: on the PC (16 Dec)
         # the shots fired ~10 s after spawning, before the skinned meshes were
@@ -473,6 +485,73 @@ class Job:
             C.warn("%s %s: %s" % (r["asset"], kind, exc))
         r["bounds"] = [list(origin), list(extent)]
 
+    def bake_parts(self):
+        """ITH_PORTRAIT_BAKE=1 (probe for CHR-02 in game): save the preview
+        actor's meshes (face, body, clothes; transient while the character is
+        being edited) as real assets under BAKE_ROOT/<person>, so the game can
+        show the edited face and outfit without Epic's cloud assembly. Records
+        every skinned part: its mesh, whether it was transient, the saved copy,
+        its leader component, and the groom assets. Never touches the cast asset."""
+        name = self.results[-1]["asset"]
+        dest = "%s/%s" % (BAKE_ROOT, name)
+        tools = unreal.AssetToolsHelpers.get_asset_tools()
+        parts = []
+        try:
+            comps = self.actor.get_components_by_class(unreal.SkinnedMeshComponent)
+        except Exception as exc:  # noqa: BLE001
+            C.warn("bake %s: %s" % (name, exc))
+            return [{"error": str(exc)}]
+        for c in comps:
+            entry = {"component": c.get_name(), "class": c.get_class().get_name()}
+            mesh = None
+            for getter in ("get_skinned_asset", "get_skeletal_mesh_asset"):
+                fn = getattr(c, getter, None)
+                if fn is not None:
+                    try:
+                        mesh = fn()
+                        break
+                    except Exception:  # noqa: BLE001
+                        continue
+            try:
+                leader = c.get_editor_property("leader_pose_component")
+                entry["leader"] = leader.get_name() if leader else None
+            except Exception:  # noqa: BLE001
+                pass
+            if mesh is None:
+                parts.append(entry)
+                continue
+            path = mesh.get_path_name()
+            entry["mesh"] = path
+            entry["transient"] = transient_path(path)
+            if entry["transient"]:
+                new_name = "SKM_%s_%s" % (name.replace("MHC_ITH_", ""), c.get_name())
+                try:
+                    copy = tools.duplicate_asset(new_name, dest, mesh)
+                    if copy is not None and unreal.EditorAssetLibrary.save_loaded_asset(copy, False):
+                        entry["saved"] = copy.get_path_name()
+                    else:
+                        entry["error"] = "duplicate/save returned nothing"
+                except Exception as exc:  # noqa: BLE001
+                    entry["error"] = str(exc)
+            try:
+                entry["materials"] = [m.get_path_name() if m else None for m in c.get_materials()]
+            except Exception:  # noqa: BLE001
+                pass
+            parts.append(entry)
+        try:
+            grooms = []
+            groom_cls = getattr(unreal, "GroomComponent", None)
+            if groom_cls is not None:
+                for g in self.actor.get_components_by_class(groom_cls):
+                    asset = g.get_editor_property("groom_asset")
+                    grooms.append({"component": g.get_name(), "groom": asset.get_path_name() if asset else None})
+            if grooms:
+                parts.append({"grooms": grooms})
+        except Exception as exc:  # noqa: BLE001
+            C.warn("bake grooms %s: %s" % (name, exc))
+        C.log("bake %s: %d parts, %d saved under %s" % (name, len(parts), sum(1 for p in parts if p.get("saved")), dest))
+        return parts
+
     def meshes_compiling(self):
         """True while any skinned mesh of the actor is still compiling, False
         when none is, None when this build doesn't tell us."""
@@ -645,6 +724,9 @@ class Job:
             if self.actor is not None and self.shot < len(SHOTS):
                 self.shot += 1
                 self.take_shot_index(self.shot - 1)
+                return
+            if self.actor is not None and self.bake and not self.results[-1].get("baked"):
+                self.results[-1]["baked"] = self.bake_parts()
                 return
             if not self.open_next():
                 self.finish()
