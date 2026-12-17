@@ -79,10 +79,11 @@ Id placeOf(const TownDay& day, const Town& town, const Tuning& tuning, Id person
 // Tuning::idleSliceMinutes. Empty when nothing matches.
 const char* idleAnim(const Tuning& tuning, Activity act, Role role, Stage stage, Mood mood, uint64_t personSeed, int minute);
 
-// The walk anim and speed multiplier for a person.
 // Does `p` carry an umbrella today (rain >= umbrellaRain, teens and up, a
 // per-person-per-day share)? Shown whenever they're outdoors.
 bool carriesUmbrella(const Town& town, const Tuning& t, const Person& p);
+
+// The walk anim and speed multiplier for a person.
 
 const WalkStyle* walkStyle(const Tuning& tuning, Stage stage, Mood mood, double age, double frailty);
 

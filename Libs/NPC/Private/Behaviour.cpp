@@ -150,7 +150,7 @@ Whereabouts whereabouts(const TownDay& day, const Town& town, const Tuning& t, I
     bool bags = k > 0 && plan->blocks[k - 1].act == Activity::Errand && p->stage != Stage::Child && p->stage != Stage::Infant;
     w.anim = bags ? "carry_groceries" : (ws ? ws->anim.c_str() : "loco_walk");
     w.walkSpeedMul = ws ? ws->speedMul : 1.0;
-    // Caught in the rain without an umbrella: hurry (not the old, frail, or anyone carrying bags or grieving).
+    // Caught in the rain without an umbrella: hurry (not elders, anyone past hurryMaxAge, the grieving, or anyone carrying bags).
     const double rain = town.cal.weather.rain;
     if (!bags && rain >= t.hurryRain && !t.hurryAnim.empty() && p->stage != Stage::Infant && p->stage != Stage::Elder &&
         p->age <= t.hurryMaxAge && plan->mood != Mood::Grieving && !carriesUmbrella(town, t, *p)) {

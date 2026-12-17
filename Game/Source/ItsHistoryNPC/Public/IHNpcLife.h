@@ -169,7 +169,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
 	void GetHouseStates(TArray<FIHNpcHouseState>& Out);
 
-	// One home's state now (false if HouseId isn't a home in today's plan).
+	// One home's state now (false if HouseId isn't a home in today's plan). Builds the whole
+	// list each call: for many houses per tick call GetHouseStates once instead.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
 	bool GetHouseState(int32 HouseId, bool& bOccupied, bool& bAsleep);
 
