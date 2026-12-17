@@ -55,7 +55,7 @@ HudVM buildHud(const World& w, SoulId soul, const HudInput& in) {
   for (int i = 0; i < 6; ++i) {
     NeedVM n;
     n.kind = NeedKind(i);
-    n.label = toString(n.kind);
+    n.label = needLabelText(n.kind);
     n.value = hudClamp01(values[i]);
     n.critical = n.value < kNeedCriticalBelow;
     vm.anyNeedCritical = vm.anyNeedCritical || n.critical;
@@ -88,7 +88,7 @@ HudVM buildHud(const World& w, SoulId soul, const HudInput& in) {
       n.name = detail::fullNameOf(w, id);
       n.known = w.opinion(me, id) != nullptr;
       n.label = relationLabel(w, me, id);
-      n.labelText = n.known ? toString(n.label) : "Stranger";
+      n.labelText = n.known ? relationLabelText(n.label) : tr("ui.common.stranger");
       auto it = echoes.find(id);
       if (it != echoes.end()) {
         n.echo = it->second;
@@ -119,7 +119,7 @@ PeopleVM buildPeople(const World& w, SoulId soul) {
     p.age = detail::ageYearsAt(o, w.today);
     p.alive = true;
     p.label = relationLabel(w, me, id);
-    p.labelText = toString(p.label);
+    p.labelText = relationLabelText(p.label);
     p.affinity = op->affinity;
     p.familiarity = op->familiarity;
     const bool noRomance = detail::isMinor(w, self) || detail::isMinor(w, o) || w.closeKin(me, id);

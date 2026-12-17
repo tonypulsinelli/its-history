@@ -565,7 +565,7 @@ TEST_CASE(ui_wheel_pencil_is_never_selectable_and_ink_cites_a_source) {
       if (t.bGated) {
         ++gatedSeen;
         CHECK(!t.bSelectable);
-        CHECK(t.reason == kGatedTopicReason);
+        CHECK(t.reason == gatedTopicReason());
         CHECK(!w.knows(run.me(), t.fact));
         CHECK(std::binary_search(w.soul(run.soul()).pastLifeFacts.begin(), w.soul(run.soul()).pastLifeFacts.end(), t.fact));
       } else {
@@ -617,7 +617,7 @@ TEST_CASE(ui_perform_verb_respects_knowledge_gating) {
   const int before = run.sim.player().actionsLeft();
   const VerbOutcome refused = performVerb(run.sim, {Verb::Talk, target, pencil});
   CHECK(refused.result == VerbResult::Gated);
-  CHECK(refused.message == kGatedTopicReason);
+  CHECK(refused.message == gatedTopicReason());
   CHECK(run.sim.player().actionsLeft() == before);
   CHECK(!w.knows(target, pencil) || w.knowledgeOf(target, pencil)->source != KnowledgeSource::Told);
   const VerbOutcome told = performVerb(run.sim, {Verb::Talk, target, ink});
