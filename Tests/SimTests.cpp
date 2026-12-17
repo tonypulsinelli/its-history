@@ -3069,6 +3069,46 @@ TEST_CASE(haunting_waits_for_a_child_under_their_roof_and_no_longer) {
   }
 }
 
+TEST_CASE(the_town_and_its_households_spend_what_they_hoard) {
+  // SIM-31: the treasury spends above its reserve; townsfolk spend above a cushion,
+  // thrifty ones less; the player's household keeps its savings.
+  Fixture f(7);
+  f.makeAdult(Sex::Female, 35);
+  World& w = f.w();
+  const auto& ec = w.cfg.economy;
+  const HouseholdId mine = f.me().household;
+  HouseholdId other = kNone, thrifty = kNone;
+  for (const Household& h : w.households) {
+    if (h.dissolved || h.id == mine || h.members.empty()) continue;
+    if (other == kNone) other = h.id;
+    else if (thrifty == kNone) thrifty = h.id;
+  }
+  CHECK(mine != kNone && other != kNone && thrifty != kNone);
+  if (mine == kNone || other == kNone || thrifty == kNone) return;
+  for (PersonId m : w.household(other).members) w.person(m).traits.conscientiousness = 0.0;
+  for (PersonId m : w.household(thrifty).members) w.person(m).traits.conscientiousness = 1.0;
+  w.treasury = 1e6;
+  w.household(mine).wealth = w.household(other).wealth = w.household(thrifty).wealth = 1e5;
+  f.sim.stepDay(); // the week's economy runs on the week's first day
+  for (int d = 1; d < kDaysPerWeek; ++d) f.sim.stepDay();
+  CHECK(w.treasury < 1e6 - (1e6 - ec.treasuryReserve) * ec.civicSpendPerWeek * 0.5);
+  CHECK(w.treasury > ec.treasuryReserve);
+  CHECK(w.household(other).wealth < 1e5 - 300);           // a spendthrift household spends
+  CHECK(w.household(other).wealth < w.household(thrifty).wealth); // more than a thrifty one
+  CHECK(w.household(mine).wealth > 1e5 - 200);            // the player's only pays living costs (and earns)
+  // Over the years, the treasury settles near its reserve and nobody keeps a fortune.
+  w.cfg.economy.civicSpendPerWeek = 0.05;
+  f.sim.stepYears(10);
+  CHECK(w.treasury < 1e5);
+  CHECK(w.household(other).dissolved || w.household(other).wealth < 5e4);
+  // Off switches.
+  Fixture g(7);
+  g.w().cfg.economy.civicSpendPerWeek = 0.0;
+  g.w().treasury = 1e6;
+  for (int d = 0; d < kDaysPerWeek; ++d) g.sim.stepDay();
+  CHECK(g.w().treasury >= 1e6);
+}
+
 // ---- BLD-06: lots owned apart from living there -----------------------------
 
 TEST_CASE(a_household_buys_an_empty_lot_builds_and_moves_in) {
