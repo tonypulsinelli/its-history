@@ -33,7 +33,8 @@ check(P.fragile({"/Game/__ExternalActors__/A": ["/Game/G/T2"]}, {}, []) == ["/Ga
       "unknown class blocks")
 check(P.fragile({"/Game/X/Lvl": ["/Game/G/T2"]}, {"/Game/X/Lvl": "World"}, []) == ["/Game/X/Lvl"], "level blocks")
 check(all(f.startswith(P.GASP + "/") for f in P.FOLDERS), "folders stay inside GASP")
-check(set(P.NAMES) == {"BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode"}, "names")
+check(set(P.NAMES) == {"BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode",
+                        "SandboxCharacter_Mover_Ragdoll"}, "names")
 # Never prune what the game uses: the MM driver, the mannequin, its locomotion loops.
 for keep in ("/Characters/UEFN_Mannequin/Meshes", "/Characters/UEFN_Mannequin/Animations/Walk",
              "/Blueprints/SandboxCharacter_CMC_ABP", "/MetaHumans"):
@@ -41,7 +42,21 @@ for keep in ("/Characters/UEFN_Mannequin/Meshes", "/Characters/UEFN_Mannequin/An
 check(not any(n in ("SandboxCharacter_CMC", "SandboxCharacter_CMC_ABP", "SKM_UEFN_Mannequin") for n in P.NAMES),
       "keeps the CMC character, its ABP and the mannequin")
 
-check(set(P.NOTIFY_NAMES) == set(P.NAMES), "notify names")
+check(set(P.NOTIFY_NAMES) == {"BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode"},
+      "notify names (only these leave clips safe)")
+# v3: repair, replace, missing deps, maps.
+check(P.REPAIR_NULL == {"GM_Sandbox": ("default_pawn_class",)}, "GM_Sandbox pawn class repair")
+check(P.PRUNE_CLASSES == ("World",), "maps pruned")
+names = {"T_GameAnimationSample_Logo": "/G/L/T/Logo", "T_Grid_Crosses": "/G/L/T/Grid"}
+check(P.plan_replacements(names) == {"/G/L/T/Logo": "/G/L/T/Grid"}, "logo -> grid")
+check(P.plan_replacements({"T_GameAnimationSample_Logo": "/G/L/T/Logo"}) == {}, "no grid: no replacement")
+check(P.plan_replacements({}) == {}, "already gone")
+deps2 = {"/Game/I/GM": ["/Game/Blueprints/SandboxCharacter_Mover", "/Game/I/PC", "/Script/Engine"],
+         "/Game/I/PC": ["/Game/I/GM"]}
+have = {"/Game/I/GM", "/Game/I/PC"}
+check(P.missing_deps(["/Game/I/PC", "/Game/I/GM"], lambda p: deps2.get(p, []), lambda p: p in have)
+      == {"/Game/I/GM": ["/Game/Blueprints/SandboxCharacter_Mover"]}, "missing deps only /Game ones")
+check("GM_Sandbox" not in P.NAMES and "PC_Sandbox" not in P.NAMES, "GM/PC repaired or kept, never pruned")
 check("LevelBlock_Traversable" in P.KEEP and "LevelBlock_Traversable" not in P.NAMES, "traversal block kept")
 check("SandboxCharacter_CMC" not in P.NAMES and "AC_TraversalLogic" not in P.NAMES, "CMC sample + traversal kept")
 check("SandboxCharacter_Mover_ABP" not in P.NAMES and "AC_VisualOverrideManager" not in P.NAMES,
