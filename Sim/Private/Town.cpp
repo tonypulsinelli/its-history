@@ -327,13 +327,16 @@ void weeklyEconomy(World& w) {
   }
   const HouseholdId playerHome =
       w.playerSoul != kNone && w.soul(w.playerSoul).current != kNone ? w.person(w.soul(w.playerSoul).current).household : kNone;
+  // Your Own Heir: the house waiting for the soul keeps its savings through the gap too.
+  const HouseholdId heirHome =
+      w.rebirth.active && w.rebirth.heirHouse != kNone ? w.building(w.rebirth.heirHouse).occupant : kNone;
   for (auto& h : w.households) {
     if (h.dissolved) continue;
     h.wealth -= ec.livingCostPerMemberPerWeek * double(h.members.size());
     if (h.wealth < 0) h.wealth = 0;
     // SIM-31: money above a comfortable cushion gets spent (thrifty adults spend less).
     if (ec.discretionarySpendPerWeek > 0 && h.wealth > ec.householdCushion &&
-        (h.id != playerHome || ec.playerHouseholdSpends)) {
+        ((h.id != playerHome && h.id != heirHome) || ec.playerHouseholdSpends)) {
       double thrift = 0;
       int adults = 0;
       for (PersonId m : h.members)
