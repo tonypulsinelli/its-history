@@ -163,8 +163,8 @@
     "bothSexesShare": 0.05,
     "adoptAfterYearsTogetherNoChildren": 5,
     "adoptMaxAge": 50,
-    "adoptChancePerYear": 0.2,
-    "adoptInfantFromAwayChance": 0.5,
+    "adoptChancePerYear": 0.4,
+    "adoptInfantFromAwayChance": 0.8,
     "adoptMaxChildren": 3,
     "adoptionCost": 100
   },

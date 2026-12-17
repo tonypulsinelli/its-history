@@ -266,9 +266,9 @@ struct RomanceConfig {
   // or a man and a woman with no child together after this many years as a couple.
   int adoptAfterYearsTogetherNoChildren = 5;
   int adoptMaxAge = 50;
-  double adoptChancePerYear = 0.2; // one roll per such couple a year
+  double adoptChancePerYear = 0.4; // one roll per such couple a year
   // With no orphan in town to take in, they adopt a baby from away this often.
-  double adoptInfantFromAwayChance = 0.5;
+  double adoptInfantFromAwayChance = 0.8;
   int adoptMaxChildren = 3;  // children of either partner plus adopted, at most
   double adoptionCost = 100; // from household wealth (paid to the town); a couple short of it waits
 };
