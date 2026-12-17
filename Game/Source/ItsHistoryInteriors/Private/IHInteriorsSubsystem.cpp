@@ -35,6 +35,15 @@ THIRD_PARTY_INCLUDES_END
 
 namespace
 {
+	// INT-07: who is in now and the upkeep, from the sim bridge, onto the interior.
+	void ApplyPresence(AIHInteriorActor& Interior, const ihint::SimBridge& Bridge, int32 Id)
+	{
+		const ihint::Presence P = Bridge.presence(Id);
+		TArray<uint8> Stages;
+		for (ihi::SleepStage S : P.stages) Stages.Add(uint8(S));
+		Interior.SetPresence(P.people, Stages, float(P.upkeep));
+	}
+
 	std::string ToStd(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
 	FString ToF(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 
@@ -284,13 +293,7 @@ void UIHInteriorsSubsystem::Refresh(bool bForce, int32 OnlyBuilding)
 	const ihint::SimBridge Bridge(S->world());
 	const std::string HouseOverride = ToStd(HouseRecipe);
 	const float Hour = CurrentHour();
-	FIHInteriorLampSettings Lamps;
-	Lamps.MaxLamps = MaxLampsPerHouse;
-	Lamps.CeilingCandela = CeilingLightCandela;
-	Lamps.LampCandela = LampCandela;
-	Lamps.Radius = LampRadius;
-	Lamps.bCastShadows = bLampShadows;
-	Lamps.bOn = bLampsOn;
+	const FIHInteriorLampSettings Lamps = MakeLampSettings();
 
 	TSet<int32> Keep;
 	int32 Dressed = 0;
@@ -318,7 +321,11 @@ void UIHInteriorsSubsystem::Refresh(bool bForce, int32 OnlyBuilding)
 		const uint64 Signature = ihi::mixStr(Bridge.signature(Id, int(View.Stage)), Recipe);
 		AIHInteriorActor* Interior = Interiors.FindRef(Id);
 		const bool bSameBuilding = Interior && DressedOn.FindRef(Id).Get() == Building;
-		if (!bForce && bSameBuilding && Signatures.FindRef(Id) == Signature) continue;
+		if (!bForce && bSameBuilding && Signatures.FindRef(Id) == Signature)
+		{
+			ApplyPresence(*Interior, Bridge, Id); // no re-dress, but bedtimes, staff and upkeep move on
+			continue;
+		}
 
 		ihi::House House;
 		House.recipe = Recipe;
@@ -349,6 +356,8 @@ void UIHInteriorsSubsystem::Refresh(bool bForce, int32 OnlyBuilding)
 		Interior->SimName = ToF(Name);
 		Interior->ApplyDress(Id, ToF(Recipe), Result, Data, ihi::resultHash(Result, House), *this, Lamps, bHouse ? nullptr : Row);
 		if (bOpeningHours) Interior->SetClockHour(Hour);
+		ApplyPresence(*Interior, Bridge, Id);
+		Interior->UpdateRoomLight(true);
 		Signatures.Add(Id, Signature);
 		++Dressed;
 		OnInteriorDressed.Broadcast(Id);
@@ -429,10 +438,48 @@ void UIHInteriorsSubsystem::UpdateOpeningHours()
 	}
 }
 
+FIHInteriorLampSettings UIHInteriorsSubsystem::MakeLampSettings() const
+{
+	FIHInteriorLampSettings Lamps;
+	Lamps.MaxLamps = MaxLampsPerHouse;
+	Lamps.CeilingCandela = CeilingLightCandela;
+	Lamps.LampCandela = LampCandela;
+	Lamps.Radius = LampRadius;
+	Lamps.bCastShadows = bLampShadows;
+	Lamps.bOn = bLampsOn;
+	Lamps.bRoomLight = bRoomLightFromLighting;
+	Lamps.SmallLampShare = SmallLampShare;
+	Lamps.bWindowLights = bWindowLights;
+	Lamps.WindowCandela = WindowLightCandela;
+	Lamps.SunPatchBoost = SunPatchBoost;
+	Lamps.WindowRadius = WindowLightRadius;
+	Lamps.WindowDrawDistance = WindowLightDrawDistance;
+	Lamps.bWindowShadows = bWindowLightShadows;
+	Lamps.bTvLights = bTvLights;
+	Lamps.TvCandela = TvCandela;
+	Lamps.TvRadius = TvRadius;
+	Lamps.FlickerInterval = FlickerInterval;
+	Lamps.HourStep = RoomLightHourStep;
+	return Lamps;
+}
+
+void UIHInteriorsSubsystem::RefreshRoomLights()
+{
+	for (auto& It : Interiors)
+	{
+		if (It.Value) It.Value->UpdateRoomLight(true);
+	}
+}
+
 void UIHInteriorsSubsystem::HandleStepped()
 {
 	Refresh(bPendingAll);
 	UpdateOpeningHours();
+	// INT-07: Refresh gave every interior who is in now; each re-asks Lighting once its clock moved.
+	for (auto& It : Interiors)
+	{
+		if (It.Value) It.Value->UpdateRoomLight(false);
+	}
 }
 
 void UIHInteriorsSubsystem::HandleTimeSkip(const FIHTimeSkipView& Skip)

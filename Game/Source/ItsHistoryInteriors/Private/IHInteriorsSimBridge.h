@@ -18,6 +18,7 @@ THIRD_PARTY_INCLUDES_START
 #endif
 #include "ItsHistory/World.h"
 #include "ItsHistoryInteriors/Interiors.h"
+#include "ItsHistoryInteriors/RoomLight.h"
 #include "ItsHistoryInteriors/Workplaces.h"
 #if defined(IHI_UNREAL) && IHI_UNREAL
 THIRD_PARTY_INCLUDES_END
@@ -29,6 +30,13 @@ THIRD_PARTY_INCLUDES_END
 #include <vector>
 
 namespace ihint {
+
+// Who is in a building now, for room light (INT-07; Interiors.md "Room light from Lighting").
+struct Presence {
+  bool people = false;                 // anyone lives (works, learns) here now
+  std::vector<ihi::SleepStage> stages; // their life stages, for bedtimes (id order)
+  double upkeep = 1.0;                 // Building::condition / 100
+};
 
 // The sim's RecordKind as its enum name ("Diary", "DeadLetter"), the ids records.csv uses.
 // (ih::toString(RecordKind) gives display words like "sealed letter", which records.csv doesn't.)
@@ -65,6 +73,11 @@ public:
   // shut, the player's incarnation, past selves, and the records kept here. Wear alone
   // (slow daily decay) doesn't change it.
   uint64_t signature(ih::BuildingId id, int stage) const;
+
+  // Room light (INT-07): a house's living household, a workplace's staff or the school's
+  // pupils (none while the sim has it shut), their stages and the building's upkeep.
+  // Read on every sim step, without a re-dress. Default (nobody, upkeep 1) for an unknown id.
+  Presence presence(ih::BuildingId id) const;
 
 private:
   bool fillHouse(const ih::Building& b, const ihi::Tuning& tuning, ihi::House& out) const;

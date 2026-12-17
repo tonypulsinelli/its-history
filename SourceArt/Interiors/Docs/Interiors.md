@@ -232,6 +232,8 @@ flat dresses from the staff's tags); no teachers; Town's `Shop` lots have no sim
   - Slice registers the module: `SourceArt/Interiors/Slice/` (patch and README).
 - INT-04: interiors for the other recipes (storefront, diner, school); see "Workplaces" above.
 - INT-06: the runtime module dresses workplaces and the school too; see "Workplaces in Unreal" below.
+- INT-07: room light, window light, TV glow and lit glass from the Lighting studio's model; see
+  "Room light from Lighting" below.
 - Asked of World art (WLD-08): interior kit pieces (interior wall, doorway, floor, House A's L stair).
 
 ## Known limits
@@ -251,6 +253,63 @@ flat dresses from the staff's tags); no teachers; Town's `Shop` lots have no sim
 ## Windows (for Lighting)
 
 `Data/Interiors/windows.csv` lists every window of every recipe: room, floor, wall centre (x, y), sill height, glass width and height in cm, `azimuth` (the way the glass faces outward, degrees clockwise from north in the actor's own frame: +Y north 0, +X east 90, the front (-Y) 180, -X west 270; in the world that is the azimuth minus the lot's Unreal yaw, since a positive yaw turns +X toward +Y: `AIHInteriorActor::GetWindows` gives `WorldAzimuth` and `WorldFacing`) and `size` (glass area / 6 m², capped at 1). `curtain` names the curtain slot hung on it. C++: `ihi::Data::windows`. Diner and school rows are estimates from the room boxes until World art's blueprints for those recipes fix them. The `windows` test keeps each window in its room's outer wall and each curtain facing into the room.
+
+## Room light from Lighting (INT-07)
+
+The Lighting studio's room model (LGT-08, `Libs/Lighting` `Interior.h`) lights our rooms; we own the
+calls, Lighting adds no component. `AIHInteriorActor::UpdateRoomLight` asks
+`AIHLightingAtmosphere::Get(this)->EvaluateRoomLight(RoomKind, bOccupied, bAsleep, WindowAzimuthDeg, WindowSize, Upkeep, HouseId)`
+for every rooms.csv room of the recipe, once per window (`WorldAzimuth` from `GetWindows`, windows.csv
+`size`), and lights the room from the window with the brighter `Daylight` (first on a tie); a room
+with no window is asked once with size 0. Engine-free parts: `Libs/Interiors` `RoomLight.h`
+(tests: `interiors_roomlight_tests`).
+
+- **RoomKind**: rooms.csv `kind` through `ihi::lightingRoomKind`. Lighting's kinds (kitchen, living,
+  dining, bedroom, bath, hall, landing, basement, back_room, workplace, classroom) pass through; ours map
+  to the nearest: back_hall, corridor = hall; washroom = bath; storeroom = back_room; diner_kitchen =
+  kitchen; shop, diner, staff_room = workplace. A test fails if a rooms.csv kind has no mapping or
+  Lighting stops reading one of those names.
+- **bOccupied / bAsleep** (`ihi::roomPresence`): a home is occupied while its household has a living
+  member; a workplace's work-floor rooms (recipes.csv `work_floors`) while the sim has it open *and*
+  the clock is inside its opening hours (nobody sleeps at work); the storefront's flat like a home, by
+  its staff. Asleep = everyone in is asleep (`ihi::householdAsleep`). Bedtimes are not ours: the NPC
+  studio's `Data/NPC/townsfolk.json` `stages` wake/bed per life stage (without the per-person jitter),
+  what the townsfolk actually do; a test checks our copy against the file. Stages come from age with
+  the sim's `World::stageOf` cut. The hour is Lighting's own clock (`AIHAtmosphere::GetHour`, which
+  follows the sim and `SetLightOverride`), so bedtime and dusk agree. (Gameplay's player bedtimes in
+  `gameplay.json` are for the player, not the town.)
+- **Upkeep** = sim `Building::condition` / 100 (Lighting reads 0..1). **HouseId** = sim building id.
+- **When**: on the existing sim-step path, never per frame: each `OnStepped` the subsystem gives every
+  interior who is in (`SimBridge::presence`: people, their stages, upkeep; no re-dress) and each
+  re-asks Lighting once Lighting's clock moved `RoomLightHourStep` hours or who is in, the opening
+  hours or `SetLampsOn` changed. Forced after every dress, on `SetClockHour` crossing the hours, and by
+  `RefreshRoomLight` / `UIHInteriorsSubsystem::RefreshRoomLights` (shots after `SetLightOverride`).
+- **Lamps**: the same working lamps as before (`ihi::litLamps`, `MaxLampsPerHouse`), now shown only
+  while Lighting has the room's `Lamps` on, at its `LampCandela` (Lighting already multiplies it by
+  `Lamps`, so we don't again) in `LampColor`; table and floor lamps at `SmallLampShare` of it.
+  `SetLampsOn(false)` and the INT-06 opening hours still switch them off. `LampFlicker` (run-down
+  houses) is animated by one timer per interior (`FlickerInterval`), running only while a flickering
+  lamp or a TV is visibly on.
+- **Windows**: one rect light per window, just inside the glass, facing into the room, the glass's
+  size, at `Daylight x WindowLightCandela x (1 + SunPatchBoost x SunPatch)` in `DaylightColor` (that
+  window's own call), hidden at night and beyond `WindowLightDrawDistance`.
+- **TV**: a point light in front of each room's first upright `tv` prop, `Tv x TvCandela` in `TvColor`,
+  flickering on the same timer.
+- **Glass from the street**: we have no glass mesh (the windows are World art's kit pieces), so each
+  `FIHInteriorWindow` from `GetWindows()` carries `GlassEmissive` / `GlassColor` (the room's
+  `WindowEmissive` / `WindowColor`; 0 when `SetLampsOn(false)` unless a TV is on), plus that window's
+  `Daylight` and `SunPatch`. `OnRoomLightChanged` fires after every evaluation: the building's
+  Blueprint (or World art's window material, as a per-window dynamic parameter) reads them there.
+  `GetRoomLights()` lists each room's inputs and answer (`FIHInteriorRoomLight`).
+- **Switches** (`[/Script/ItsHistoryInteriors.IHInteriorsSubsystem]`): `bRoomLightFromLighting`,
+  `SmallLampShare`, `bWindowLights`, `WindowLightCandela`, `SunPatchBoost`, `WindowLightRadius`,
+  `WindowLightDrawDistance`, `bWindowLightShadows`, `bTvLights`, `TvCandela`, `TvRadius`,
+  `FlickerInterval`, `RoomLightHourStep`. Without Lighting (the module builds with `IHI_LIGHTING=0`
+  when `Game/Source/ItsHistoryLighting` or its API isn't there, as `IHI_BUILD_PIECES` detects Build),
+  with the plain `AIHAtmosphere`, or with the switch off, everything stays as INT-03/06 had it.
+- **Cost**: about 10 calls per House A per re-ask, ~14 us each on this container (Lighting evaluates
+  the outdoor light inside every call), so a town of 40 interiors costs ~5 ms once per sim day
+  (2.4 s at Normal pace). Asked of Lighting: a batch call that evaluates the outdoor state once.
 
 ## Bad data (QA-LF-INT-1/2)
 
