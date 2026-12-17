@@ -46,10 +46,12 @@ public:
 	EIHSpeed InfancySpeed = EIHSpeed::Faster;
 
 	// Sim days per visual day/night cycle. The sim clock is daily and a life plays
-	// for hours (about 2.4 s per sim day on Standard), so one sim day per visual
-	// day would flash by; 91 days (a season) gives a ~3.6-minute day at Normal.
+	// for hours, so one sim day per visual day would flash by. Tony (17 Dec): one
+	// played day = one year of life, 15-20 real minutes; Gameplay #313 (GPL-14) sets
+	// clock.simDaysPerPlayedDay = 364 and paces Normal to 15 / 17.5 / 20 min.
+	// Keep this equal to Gameplay's simDaysPerPlayedDay (the glue warns if not).
 	UPROPERTY(config, EditAnywhere, Category = "Run")
-	int32 VisualDaySimDays = 91;
+	int32 VisualDaySimDays = 364;
 
 	// Most sim days stepped in one frame (bounds hitches at high speed).
 	UPROPERTY(config, EditAnywhere, Category = "Run")

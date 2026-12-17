@@ -54,8 +54,9 @@ the subsystem's delegates instead.
 `ih::realSecondsPerSimDay(preset)` real seconds at Normal speed (the sim's
 presets: Brisk ~12 h, Standard ~18 h, Unhurried ~24 h per life), so a death
 can land on an exact day (Your Own Father). The visual day/night cycle spans
-`VisualDaySimDays` sim days (91, about 3.6 minutes at Normal), so people have
-time to walk to work. Infancy plays at Faster automatically. Dates show as the
+`VisualDaySimDays` sim days (364: one played day is one year of life, about
+15 / 17.5 / 20 minutes at Normal on Brisk / Standard / Unhurried, GPL-14), so
+people have time to walk to work. Infancy plays at Faster automatically. Dates show as the
 sim's `yearLabel()` ("Year 34"): the era is a blend, not a real calendar.
 
 **Time-skip.** `resolveAfterlife()` runs on a worker thread. The sequence
