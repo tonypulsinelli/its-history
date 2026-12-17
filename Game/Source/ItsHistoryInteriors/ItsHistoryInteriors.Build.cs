@@ -12,7 +12,8 @@ using UnrealBuildTool;
 //
 // Build mode's furniture (BLD-03) blocks the slots under it when the Build
 // module's read API is there: detected by reading its public header, so this
-// module builds against any main and switches the hook on by itself.
+// module builds against any main and switches the hook on by itself. Room light
+// from Lighting (INT-07, IHI_LIGHTING) is detected the same way.
 public class ItsHistoryInteriors : ModuleRules
 {
 	public ItsHistoryInteriors(ReadOnlyTargetRules Target) : base(Target)
@@ -51,6 +52,20 @@ public class ItsHistoryInteriors : ModuleRules
 			PrivateDependencyModuleNames.Add("ItsHistoryBuild");
 		}
 		PrivateDefinitions.Add("IHI_BUILD_PIECES=" + (bBuildPieces ? "1" : "0"));
+
+		// INT-07: room light from the Lighting studio's model (AIHLightingAtmosphere::Get and
+		// EvaluateRoomLight, LGT-08), the same way: only when that module and its API are there.
+		// Without it the lamps keep INT-03's fixed candela and the windows get no light.
+		string LightingDir = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryLighting");
+		string LightingApi = ReadOrEmpty(Path.Combine(LightingDir, "Public", "IHLightingAtmosphere.h"));
+		bool bLighting = Directory.Exists(LightingDir)
+			&& LightingApi.Contains("static AIHLightingAtmosphere* Get(const UObject* WorldContext);")
+			&& LightingApi.Contains("FIHRoomLight EvaluateRoomLight(FName RoomKind, bool bOccupied, bool bAsleep, float WindowAzimuthDeg,");
+		if (bLighting)
+		{
+			PrivateDependencyModuleNames.Add("ItsHistoryLighting");
+		}
+		PrivateDefinitions.Add("IHI_LIGHTING=" + (bLighting ? "1" : "0"));
 	}
 
 	static string ReadOrEmpty(string File)
