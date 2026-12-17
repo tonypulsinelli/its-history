@@ -70,6 +70,19 @@ Drivers stay off the pavement: while someone is on a Drive journey
 spawn them and Vehicles' car carries them. `UIHNpcLife::OnDayPlanned(DayIndex,
 RunNumber)` fires when a day's plan (and its journeys) is made.
 
+**Night and rain** (NPC-15): outdoor free time (strolls, play, the park,
+the yard, graveside visits, a little less the porch) thins out after dark
+(`darkHour` by season, `darkMul` per free activity); the bar doesn't mind.
+In rain from `umbrellaRain`, teens and up carry an umbrella (`umbrellaShare`
+of them, per person per day) whenever outdoors (`Whereabouts::prop`,
+`UIHNpcLife::GetPropOf`); from `hurryRain`, those without one hurry
+(`hurryAnim` loco_jog, not elders, the grieving, or anyone with bags). The plan
+already keeps people in when it pours (free-time `rainMul`).
+`houseStates(...)` / `UIHNpcLife::GetHouseStates` give every home's occupants
+and whether all of them are asleep, for Lighting's lit windows
+(`EvaluateHouseWindows(HouseId, bOccupied, bAsleep, ...)`); the player isn't
+counted, so OR in the player's own home.
+
 **Who is where** (NPC-13): `peopleAt(day, town, tuning, place, minute)` and
 `placeOf(...)` answer "who is in this house now" from the plan, indoors or
 out, whether or not an actor is spawned (infants included, players left out).

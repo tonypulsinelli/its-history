@@ -55,6 +55,7 @@ struct FreeActivity {
   double sociability = 0.0; // weight *= 1 + sociability * (trait - 0.5) * 2
   double grief = 0.0;       // weight *= 1 + grief * person.grief
   double restDayMul = 1.0;  // weight multiplier on the rest day
+  double darkMul = 1.0;     // weight multiplier when it would start after dark (Tuning::darkHour)
   bool companion = false;   // looks for a friend to share it with
   int maxPerDay = 3;        // times a day someone picks this (being invited doesn't count)
 };
@@ -218,6 +219,14 @@ struct Tuning {
   double sickTired = 1.0;        // the sick are Tired
   double happyChance = 0.25;     // on a fine rest day, times sociability * 2
   double happyMaxRain = 0.3, happyMaxSnow = 0.5; // a fine day
+  // Night and rain (NPC-15).
+  SeasonMul darkHour;               // clock hour it gets dark, by season (free time outdoors thins after it)
+  double umbrellaRain = 0.35;       // from this much rain, teens and up outdoors may carry an umbrella
+  double umbrellaShare = 0.8;       // ... this share of them (per person per day)
+  double hurryRain = 0.5;           // from this much rain, those without one hurry when walking
+  std::string hurryAnim = "loco_jog";
+  double hurrySpeedMul = 1.25;
+  double hurryMaxAge = 70.0;        // older people don't run
   double idleMoodBoost = 2.0;    // mood-specific idles weigh this much more when they match
   double angryFeudChance = 0.5;  // when a feud enemy shares a gathering
   double elatedDays = 1.0;       // principals of a wedding or birth are Elated that day
