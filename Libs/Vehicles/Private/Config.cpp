@@ -104,6 +104,12 @@ Config defaultConfig() {
   c.models.push_back(model("bike_bmx",       "BMX",                   Kind::Bike,   N, 1.55, 0.60, 1.00, 1.0, 0.0, 25, 1.2, 1, true));
   c.models.push_back(model("bike_city",      "City bike",             Kind::Bike,   M, 1.80, 0.60, 1.15, 1.0, 0.0, 25, 1.0, 1, true));
 
+  // Bodies that exist already: World art's kit cars (unbranded, nose +X; the UE
+  // module centres any pivot). Paint custom data waits for M_ITH_Vehicle.
+  c.models[size_t(findModel(c, "sedan_80s"))].mesh = "/Game/ItsHistory/World/Kit/SM_Car_Sedan80s";
+  c.models[size_t(findModel(c, "wagon_80s"))].mesh = "/Game/ItsHistory/World/Kit/SM_Car_Wagon80s";
+  c.models[size_t(findModel(c, "pickup_80s"))].mesh = "/Game/ItsHistory/World/Kit/SM_Car_Pickup80s";
+
   // Engine sound families (Audio studio's keys: <family>_Idle/_Drive, buses add
   // _Brake/_Door, bikes _Freewheel/_Bell; horns and VEH_Rattle are shared).
   for (Model& md : c.models) {

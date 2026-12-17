@@ -51,6 +51,8 @@ TAKES = DEST + "/_Takes"
 PROXY_NAME = "SK_IH_UALProxy"
 RIG_NAME = "IK_IH_UAL"
 RTG_NAME = "RTG_IH_UAL_to_MetaHuman"
+# ANM-04: a copy on GASP's UEFN mannequin, the visible ANM-10 body.
+RTG_UEFN_NAME = "RTG_IH_UAL_to_UEFN"
 MAP_PATH = os.path.join(C.DATA_DIR, "ual_map.csv")
 PACKS = ("UAL1", "UAL2")
 PROXY_PACK = "UAL1"
@@ -425,6 +427,7 @@ def run(files, report):
     rig = M._ensure_rig(mesh, report, dest=DEST, name=RIG_NAME)
     if rig is not None:
         M._ensure_retargeter(rig, report, dest=DEST, name=RTG_NAME)
+        M._ensure_retargeter(rig, report, dest=DEST, name=RTG_UEFN_NAME, target=M._uefn_rig, label="uefn")
     M._save_all(dirty_only=True, dest=DEST)
     bad = [str(a.asset_name) for a in _anims_in(DEST) if str(a.asset_name).startswith("AS_UAL_")
            and R.skeleton_of(a.get_asset()) is None]

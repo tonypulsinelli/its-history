@@ -287,6 +287,73 @@
         "Not every Sign came to pass. Fate picks the house this time.",
         "The Almanac wanted all of them. You'll go where you're sent."
       ]
+    },
+    {
+      "id": "notebook_record_birth_record",
+      "text": "From the Register of Births"
+    },
+    {
+      "id": "notebook_record_death_record",
+      "text": "From the Register of Deaths"
+    },
+    {
+      "id": "notebook_record_marriage_record",
+      "text": "From the Register of Marriages"
+    },
+    {
+      "id": "notebook_record_deed",
+      "text": "From the deeds at Town Hall"
+    },
+    {
+      "id": "notebook_record_headstone",
+      "text": "Read at the cemetery"
+    },
+    {
+      "id": "notebook_record_will",
+      "text": "From a will on file"
+    },
+    {
+      "id": "notebook_record_letter",
+      "text": "A letter"
+    },
+    {
+      "id": "notebook_record_dead_letter",
+      "text": "A sealed letter from the archive"
+    },
+    {
+      "id": "notebook_record_newspaper",
+      "text": "From the Marrow Falls Courier"
+    },
+    {
+      "id": "notebook_record_diary",
+      "text": "From a diary"
+    },
+    {
+      "id": "notebook_record_almanac",
+      "text": "From the Almanac at Town Hall"
+    },
+    {
+      "id": "notebook_finds_header",
+      "text": "Finds"
+    },
+    {
+      "id": "notebook_finds_empty",
+      "text": [
+        "Nothing here yet. The town keeps more than it lets on.",
+        "Nothing yet. Read a few stones. Open a few drawers."
+      ]
+    },
+    {
+      "id": "notebook_finds_echo",
+      "text": [
+        "This one feels like yours.",
+        "You've read this before. You haven't.",
+        "The handwriting looks familiar."
+      ]
+    },
+    {
+      "id": "notebook_finds_house_header",
+      "text": "Houses that felt like home"
     }
   ]
 }

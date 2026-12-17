@@ -1,0 +1,51 @@
+Key,SourceString,Comment,MaxChars
+ui.common.month_apr,Apr,Short month name.,220
+ui.common.month_aug,Aug,Short month name.,220
+ui.common.month_dec,Dec,Short month name.,220
+ui.common.month_feb,Feb,Short month name.,220
+ui.common.month_jan,Jan,Short month name.,220
+ui.common.month_jul,Jul,Short month name.,220
+ui.common.month_jun,Jun,Short month name.,220
+ui.common.month_mar,Mar,Short month name.,220
+ui.common.month_may,May,Short month name.,220
+ui.common.month_nov,Nov,Short month name.,220
+ui.common.month_oct,Oct,Short month name.,220
+ui.common.month_sep,Sep,Short month name.,220
+ui.common.month_year,"{month}, {year}","A date in the town's calendar, e.g. ""Oct, Year 34"". {month} = short month, {year} = the year label.",220
+ui.common.need_energy,Energy,A need bar on the HUD.,220
+ui.common.need_fun,Fun,A need bar on the HUD.,220
+ui.common.need_hunger,Hunger,A need bar on the HUD.,220
+ui.common.need_hygiene,Hygiene,A need bar on the HUD.,220
+ui.common.need_purpose,Purpose,A need bar on the HUD.,220
+ui.common.need_social,Social,A need bar on the HUD.,220
+ui.common.no_time,No time at all,Time between two lives when none passed.,220
+ui.common.nobody,nobody,"Stands in for an unknown person's full name, lower case.",220
+ui.common.relation_acquaintance,Acquaintance,"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_child,Child,"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_crush,Crush,"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_enemy,Enemy,"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_friend,Friend,"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_parent,Parent,"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_partner,Partner,"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_rival,Rival,"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_sibling,Sibling,"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.someone,someone,"Stands in for an unknown person's first name, lower case.",220
+ui.common.stage_adolescent,Adolescence,"Stage of life, a label on the HUD.",220
+ui.common.stage_adult,Adulthood,"Stage of life, a label on the HUD.",220
+ui.common.stage_child,Childhood,"Stage of life, a label on the HUD.",220
+ui.common.stage_elder,Old age,"Stage of life, a label on the HUD.",220
+ui.common.stage_infant,Infancy,"Stage of life, a label on the HUD.",220
+ui.common.stamp_lived,LIVED IT,Notebook stamp: how you know a fact (you were there). Capitals are a style.,220
+ui.common.stamp_public_record,PUBLIC RECORD,Notebook stamp: how you know a fact (anyone can look it up). Capitals are a style.,220
+ui.common.stamp_read,READ IT,Notebook stamp: how you know a fact (you read it in a record). Capitals are a style.,220
+ui.common.stamp_told,TOLD,Notebook stamp: how you know a fact (someone told you). Capitals are a style.,220
+ui.common.stranger,Stranger,Label for someone the character has never met.,220
+ui.common.verb_argue,Argue,An action on the interaction wheel.,220
+ui.common.verb_comfort,Comfort,An action on the interaction wheel.,220
+ui.common.verb_flirt,Flirt,An action on the interaction wheel.,220
+ui.common.verb_gossip,Gossip,An action on the interaction wheel.,220
+ui.common.verb_insult,Insult,An action on the interaction wheel.,220
+ui.common.verb_introduce,Introduce,An action on the interaction wheel.,220
+ui.common.verb_joke,Joke,An action on the interaction wheel.,220
+ui.common.verb_sabotage,Sabotage,An action on the interaction wheel.,220
+ui.common.verb_talk,Talk,An action on the interaction wheel.,220

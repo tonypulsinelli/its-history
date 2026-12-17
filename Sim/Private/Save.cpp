@@ -34,7 +34,8 @@ constexpr uint32_t kVersion = 20; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   //     matchesMade/recordsCorrected, Soul::lifeIntroductions/lifeWrongStories,
                                   //     economy.startBusinessCost, narrative.midwifeFamily (QA-19)
                                   // 17: TextRef on Fact and Record (SIM-27)
-                                  // 18: (QA-08, #262)  19: Person::causeId (SIM-28)
+                                  // 18: health.medicineCourseCost, noClinicMedicineCostFactor, medicineRenewDays (QA-08)
+                                  // 19: Person::causeId (SIM-28)
                                   // 20: World::peakPopulation/townHallFellOn, economy.publicRepairReserve and Town Hall fire (QA-23)
 } // namespace
 

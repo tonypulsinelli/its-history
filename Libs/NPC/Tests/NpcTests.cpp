@@ -105,6 +105,7 @@ static void testAnimIdsExist() {
   auto known = [&](const std::string& a) { return a.empty() || ids.count(a) > 0; };
   for (const IdleAnim& a : t.idles) CHECK_MSG(known(a.anim), a.anim);
   for (const WalkStyle& w : t.walks) CHECK_MSG(known(w.anim), w.anim);
+  CHECK_MSG(known(t.hurryAnim), t.hurryAnim);
   for (const ReactionRule& r : t.reactions) { CHECK_MSG(known(r.anim), r.anim); CHECK_MSG(known(r.face), r.face); }
   for (const MoodFace& f : t.faces) CHECK_MSG(known(f.anim) && !f.anim.empty(), f.anim);
   for (const ChatTuning& c : t.chats) {
@@ -147,7 +148,7 @@ static void testDeterminism() {
     h ^= hashTownDay(planDay(x, tu)) + uint64_t(day);
   }
   std::printf("  week hash %016llx\n", (unsigned long long)h);
-  CHECK_MSG(h == 0x226b687843069456ull, "the week hash changed: if on purpose, pin the new value here");
+  CHECK_MSG(h == 0x6455856dcccab3a9ull, "the week hash changed: if on purpose, pin the new value here");
 }
 
 // Who is at school / work at 10 AM over `days` played days.
@@ -602,6 +603,39 @@ static void testJourneys() {
     }
   }
   CHECK_MSG(cycled > 0, "some children cycle");
+  // Boarding: a driver who was outdoors just before walks journeyBoardMinutes first, else is in the car at once.
+  {
+    Tuning eager2 = tu;
+    eager2.journeys.driveOverMetres = 0.0;
+    int boarded = 0, walkedFirst = 0;
+    for (int seed = 0; seed < 4; ++seed) {
+      Town bt = town(40, 50 + seed, 2, Season::Summer, 0.0, 0.0);
+      const TownDay bd = planDay(bt, eager2);
+      for (const Journey& j : journeys(bd, bt, eager2)) {
+        CHECK(j.boardMinute >= j.departMinute && (j.boardMinute < j.arriveMinute || j.boardMinute == j.departMinute));
+        CHECK(j.boardHour >= 0.0 && j.boardHour < 24.0);
+        if (j.mode != TravelMode::Drive) { CHECK(j.boardMinute == j.departMinute && j.carAt == kNone); continue; }
+        CHECK(j.carAt == (j.from != kNone ? j.from : bt.people[size_t(j.person)].home));
+        ++boarded;
+        const bool wasOut = j.departMinute > 0 && j.carAt < kLandmarkIdBase &&
+                            whereabouts(bd, bt, eager2, j.person, j.departMinute - 1).outdoors;
+        if (!wasOut) { CHECK(j.boardMinute == j.departMinute); continue; }
+        ++walkedFirst;
+        const int board = int(eager2.journeys.boardMinutes + 0.5);
+        CHECK(j.boardMinute == j.departMinute + std::min(board, (j.arriveMinute - j.departMinute) / 2));
+        CHECK(j.arriveMinute - j.boardMinute >= (j.arriveMinute - j.departMinute + 1) / 2); // the car gets half at least
+        if (j.boardMinute > j.departMinute) CHECK(boarding(j, j.departMinute) && !boarding(j, j.boardMinute));
+        CHECK(!inCar(j, j.departMinute) || j.boardMinute == j.departMinute);
+        CHECK(inCar(j, j.boardMinute));
+      }
+    }
+    std::printf("  boarding: %d drives, %d walked to the car first\n", boarded, walkedFirst);
+    CHECK(boarded > 0 && walkedFirst > 0);
+    Tuning none = eager2;
+    none.journeys.boardMinutes = 0.0;
+    Town bt = town(40, 50, 2, Season::Summer, 0.0, 0.0);
+    for (const Journey& j : journeys(planDay(bt, none), bt, none)) CHECK(j.boardMinute == j.departMinute);
+  }
   // journeyAt finds each journey at every minute it covers, and nothing outside travel.
   const JourneyIndex idx = indexJourneys(js);
   for (const Journey& j : js) {
@@ -902,7 +936,7 @@ static void testStreetWalkHash() {
   CHECK(h != plain); // the streets change the day
   // Fixed across compilers (GCC, Clang, MSVC must agree). Update only on purpose.
   std::printf("  street day hash %016llx\n", (unsigned long long)h);
-  CHECK_MSG(h == 0x6f86529461f69f2bull, "the street day hash changed: if on purpose, pin the new value here");
+  CHECK_MSG(h == 0x6f77857a0c20f286ull, "the street day hash changed: if on purpose, pin the new value here");
 }
 
 static void testStreets() {
@@ -1123,19 +1157,22 @@ static int checkWalkers(const TownDay& d, const Town& t, const StreetGraph& g, c
   for (int m = 0; m < kMinutesPerDay; m += 3) {
     const std::vector<Walker> ws = walkersAt(d, t, g, tu, js, m, &cache);
     int expect = 0;
-    for (const Journey& j : js) expect += j.mode != TravelMode::Drive && m >= j.departMinute && m < j.arriveMinute ? 1 : 0;
-    CHECK_MSG(int(ws.size()) == expect, "every walker and cyclist out now, nobody else");
+    for (const Journey& j : js) expect += !inCar(j, m) && m >= j.departMinute && m < j.arriveMinute ? 1 : 0;
+    CHECK_MSG(int(ws.size()) == expect, "every walker, cyclist and driver walking to the car out now, nobody else");
     for (size_t k = 0; k < ws.size(); ++k) {
       const Walker& w = ws[k];
       if (k) CHECK(ws[k - 1].person < w.person);
       CHECK(w.journey < js.size());
       const Journey& j = js[w.journey];
-      CHECK(j.person == w.person && j.mode == w.mode && w.mode != TravelMode::Drive);
+      CHECK(j.person == w.person && w.mode != TravelMode::Drive && !inCar(j, m));
+      CHECK(w.mode == (j.mode == TravelMode::Drive ? TravelMode::Walk : j.mode)); // walking to the car
       CHECK(m >= j.departMinute && m < j.arriveMinute);
       const Person& p = t.people[size_t(w.person)];
       CHECK(!p.player && p.stage != Stage::Infant);
       const Whereabouts wh = whereabouts(d, t, tu, w.person, m);
-      CHECK(wh.act == Activity::Travel && wh.outdoors && std::fabs(wh.travelAlpha - w.alpha) < 1e-12);
+      // Walking back to the car runs from setting off to boarding; any other walk is the planned one.
+      const double wantAlpha = boarding(j, m) ? double(m - j.departMinute) / double(j.boardMinute - j.departMinute) : wh.travelAlpha;
+      CHECK(wh.act == Activity::Travel && wh.outdoors && std::fabs(wantAlpha - w.alpha) < 1e-12);
       CHECK(std::fabs(w.headingX * w.headingX + w.headingY * w.headingY - 1.0) < 1e-9);
       const std::vector<Pt> r = walkerRoute(d, t, g, tu, j);
       double along = 0;
@@ -1161,6 +1198,89 @@ static int checkWalkers(const TownDay& d, const Town& t, const StreetGraph& g, c
   }
   journeysSeen = int(used.size());
   return seen;
+}
+
+static void testWeatherNight() {
+  std::printf("weather and night: fewer out after dark, umbrellas and hurrying in rain, lit-window house states\n");
+  const Tuning tu = Tuning::defaults();
+  Tuning light = tu;
+  for (FreeActivity& f : light.free) f.darkMul = 1.0;
+  // Free time outdoors that starts after dark thins out.
+  auto outdoorAfterDark = [](const TownDay& d, const Town& t, const Tuning& tt) {
+    int n = 0;
+    for (const DayPlan& p : d.plans)
+      for (const Block& b : p.blocks) {
+        const bool outside = b.act == Activity::Stroll || b.act == Activity::Play || b.act == Activity::Yard ||
+                             (b.act == Activity::Socialise && b.place != kNone &&
+                              whereabouts(d, t, tt, p.person, b.start).outdoors);
+        double h = tt.dayStartHour + b.start / 60.0;
+        if (h >= 24.0) h -= 24.0;
+        if (outside && (h >= tt.darkHour.v[size_t(t.cal.season)] || h < tt.dayStartHour)) ++n;
+      }
+    return n;
+  };
+  int withDark = 0, without = 0;
+  for (int seed = 0; seed < 6; ++seed)
+    for (Season se : {Season::Summer, Season::Winter}) {
+      Town t = town(40, 70 + seed, 2, se, 0.0, 0.0);
+      withDark += outdoorAfterDark(planDay(t, tu), t, tu);
+      without += outdoorAfterDark(planDay(t, light), t, light);
+    }
+  std::printf("  outdoor free time starting after dark: %d (was %d without the dark rule)\n", withDark, without);
+  CHECK(without > 0 && withDark < without);
+  // Umbrellas and hurrying.
+  for (double rain : {0.0, 0.6, 1.0}) {
+    Town t = town(40, 90, 2, Season::Autumn, rain, 0.0);
+    const TownDay d = planDay(t, tu);
+    int umbrellas = 0, teensUp = 0, hurried = 0;
+    for (const Person& p : t.people) {
+      const bool can = p.stage != Stage::Infant && p.stage != Stage::Child;
+      const bool has = carriesUmbrella(t, tu, p);
+      CHECK(!has || (can && rain >= tu.umbrellaRain));
+      CHECK(has == carriesUmbrella(t, tu, p)); // same all day
+      if (can) { ++teensUp; umbrellas += has; }
+      for (int m = 0; m < kMinutesPerDay; m += 5) {
+        const Whereabouts w = whereabouts(d, t, tu, p.id, m);
+        if (!w.planned) continue;
+        const bool shown = std::string(w.prop) == "umbrella";
+        CHECK(shown == (has && w.outdoors && w.act != Activity::Carried));
+        const bool hurry = w.act == Activity::Travel && std::string(w.anim) == tu.hurryAnim;
+        if (hurry) {
+          ++hurried;
+          CHECK(rain >= tu.hurryRain && !has && p.stage != Stage::Elder && p.stage != Stage::Infant);
+          CHECK(w.walkSpeedMul == tu.hurrySpeedMul);
+        }
+      }
+    }
+    std::printf("  rain %.1f: %d of %d teens and up carry umbrellas, %d hurried walk-minutes\n", rain, umbrellas, teensUp, hurried);
+    if (rain >= tu.umbrellaRain) CHECK(umbrellas > teensUp / 2 && umbrellas < teensUp);
+    else CHECK(umbrellas == 0);
+    if (rain >= tu.hurryRain) CHECK(hurried > 0);
+    else CHECK(hurried == 0);
+  }
+  // House states agree with peopleAt; night homes are asleep, midday ones emptier.
+  Town t = town(40, 95, 2, Season::Winter, 0.0, 0.0);
+  t.people[4].player = true;
+  const TownDay d = planDay(t, tu);
+  int homes = 0;
+  for (const Place& pl : t.places) homes += pl.role == Role::Home;
+  int occNight = 0, asleepNight = 0, occNoon = 0;
+  for (int minute : {tu.planMinute(3.0), tu.planMinute(12.0), tu.planMinute(19.0)}) {
+    const std::vector<HouseState> hs = houseStates(d, t, tu, minute);
+    CHECK(int(hs.size()) == homes);
+    for (size_t k = 0; k < hs.size(); ++k) {
+      const HouseState& h = hs[k];
+      if (k) CHECK(hs[k - 1].house < h.house);
+      CHECK(h.occupants == int(peopleAt(d, t, tu, h.house, minute).size()));
+      CHECK(h.asleep >= 0 && h.asleep <= h.occupants);
+      CHECK(h.allAsleep() == (h.occupants > 0 && h.asleep == h.occupants));
+      if (minute == tu.planMinute(3.0)) { occNight += h.occupied(); asleepNight += h.allAsleep(); }
+      if (minute == tu.planMinute(12.0)) occNoon += h.occupied();
+    }
+  }
+  std::printf("  homes %d: at 03:00 %d occupied (%d all asleep), at noon %d occupied\n", homes, occNight, asleepNight, occNoon);
+  CHECK(occNight > 0 && asleepNight * 10 >= occNight * 9); // nearly every home is asleep at 3 AM
+  CHECK(occNoon < occNight);
 }
 
 static void testPeopleAt() {
@@ -1258,7 +1378,8 @@ static void testWalkers() {
   for (int m = 0; m < kMinutesPerDay; m += 3)
     for (const Walker& w : walkersAt(d, t, g, eager, ejs, m)) {
       ++eagerSeen;
-      CHECK(ejs[w.journey].mode != TravelMode::Drive);
+      CHECK(!inCar(ejs[w.journey], m)); // a driver only shows while walking to the car
+      CHECK(w.mode != TravelMode::Drive);
     }
   CHECK(eagerSeen < seen);
   // Start at the walk's start, end near its end.
@@ -1401,6 +1522,7 @@ int main() {
   testStreets();
   testWalkers();
   testPeopleAt();
+  testWeatherNight();
   testStreetWalkTimes();
   testStreetWalkCache();
   testStreetWalkHash();

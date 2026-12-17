@@ -1,0 +1,2 @@
+Key,SourceString,Comment,MaxChars
+ui.life.hours_a_life,"[{hours}|plural(one=Áböüŧ 1 ĥöüŕ á ļíƒé,other=Áböüŧ {hours} ĥöüŕš á ļíƒé)~~~~~~~~]",Real playing time of one life at a pace preset.,220

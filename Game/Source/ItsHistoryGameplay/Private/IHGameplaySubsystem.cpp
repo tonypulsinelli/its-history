@@ -14,6 +14,7 @@ THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryGameplay/Gameplay.h"
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryGameplay/SimSigns.h" // after the sim's headers; reads them (GPL-05)
+#include "ItsHistoryGameplay/SimJobs.h"  // same pattern: picks a workplace to ask at (GPL-12)
 THIRD_PARTY_INCLUDES_END
 
 #include <string>
@@ -39,6 +40,9 @@ THIRD_PARTY_INCLUDES_END
 #endif
 #ifndef IHG_SIM_KEEP_TO_SELF
 #define IHG_SIM_KEEP_TO_SELF 0
+#endif
+#ifndef IHG_SIM_APPLY_JOB
+#define IHG_SIM_APPLY_JOB 0
 #endif
 #ifndef IHG_SLICE_VERB_PLACE
 #define IHG_SLICE_VERB_PLACE 0
@@ -97,6 +101,12 @@ struct FIHGameplayState
 	const ihg::BeatCard* Card = nullptr;
 	int32 LifeNumber = 1;
 	std::vector<std::string> FiredOnce; // first_* milestones already shown this life
+	// Quiet seasons (QA-05): the played day of the last beat (any moment, a Sign band,
+	// a chapter), this life's last school or work deck and level, and today's try.
+	int32 LastBeatPlayedDay = -1;
+	std::string LastDeck;
+	int32 LastLevel = 1;
+	bool bQuietAsked = false;
 };
 
 namespace
@@ -325,6 +335,7 @@ void UIHGameplaySubsystem::RefreshLife()
 {
 	const FIHLifeView Life = SimSub->GetPlayerLife();
 	FIHGameplayState& S = *State;
+	if (S.Stage != ihg::Stage(uint8(Life.Stage)) && LastPlayedDay >= 0) S.LastBeatPlayedDay = LastPlayedDay; // UI's chapter card
 	S.Stage = ihg::Stage(uint8(Life.Stage));
 	S.Age = Life.AgeYears;
 	S.LifeNumber = FMath::Max(1, Life.LifeNumber);
@@ -383,7 +394,11 @@ void UIHGameplaySubsystem::Tick(float DeltaTime)
 
 	if (LastPlayedDay >= 0 && PlayedDay != LastPlayedDay) CloseSeason(LastPlayedDay);
 	if (PlayedDay != LastPlayedDay) RefreshLoopDay(D.SimDay);
-	if (LastPlayedDay < 0) BirthPlayedDay = PlayedDay;
+	if (LastPlayedDay < 0)
+	{
+		BirthPlayedDay = PlayedDay;
+		if (S.LastBeatPlayedDay < 0) S.LastBeatPlayedDay = PlayedDay; // birth
+	}
 	LastPlayedDay = PlayedDay;
 
 	// Age milestones crossed since the last tick.
@@ -506,6 +521,20 @@ void UIHGameplaySubsystem::StepPlayed(double Hours, float ClockHour)
 			Current.HoursLeft = float(HoursForward(ClockHour, float(S.Ob.endClock)));
 			CalmHours = 0.0;
 			if (bChanged) OnActivityChanged.Broadcast(Current);
+			return;
+		}
+	}
+
+	// Quiet seasons (QA-05): a day without school or work deals a beat card once
+	// nothing has reached the player for pacing.quiet.afterPlayedDays played days.
+	if (!S.bQuietAsked && S.Ob.kind == ihg::ObligationKind::None &&
+	    HoursForward(float(S.Cfg.clock.dawnHour), ClockHour) >= HoursForward(float(S.Cfg.clock.dawnHour), float(S.Pace.quiet.atHour)))
+	{
+		S.bQuietAsked = true;
+		if (!(S.bBrief && S.Cfg.pacing.brief.skipBeats) && !bSkipToMilestone && DealQuietBeat() && OnBeatRequested.IsBound())
+		{
+			BeginMoment(TEXT("beat"), true);
+			OnBeatRequested.Broadcast(GetObligation(), Beat);
 			return;
 		}
 	}
@@ -674,6 +703,30 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 		}
 	}
 
+	// Looking for work (GPL-12): on Autopilot, an unemployed adult of working age
+	// who isn't in school asks the sim for a job once a season (jobHunt in
+	// gameplay.json) at the place SimJobs.h picks. The sim decides (SIM-23);
+	// RefreshLife picks up the new workplace (and first_job) next tick.
+#if IHG_SIM_APPLY_JOB
+	if (Sim && bAutopilot && Sim->player().alive() && Sim->player().actionsLeft() > 0 &&
+	    ihg::applyThisSeason(Cfg.jobHunt.autopilotChance, S.Seed, int64_t(PlayedDay)))
+	{
+		const ih::PersonId Me = Sim->player().self().id;
+		const ih::BuildingId At = ihg::simPickWorkplace(Sim->world(), Me, Cfg.jobHunt.outdoWeakest);
+		if (At != ih::kNone)
+		{
+#if IHG_SIM_APPLY_JOB == 1
+			const bool bHired = Sim->player().applyForJob(At);
+#else
+			const bool bHired = Sim->applyForJob(At);
+#endif
+			if (bHired)
+				UE_LOG(LogItsHistory, Log, TEXT("IHG autopilot: hired at %s (age %.1f)"),
+				       *ToF(Sim->world().building(At).name), S.Age);
+		}
+	}
+#endif
+
 	const double Before = S.Health.score;
 	ihg::applyHealthSeason(Cfg, S.Health, S.Needs.miserableShare());
 	for (const std::string& M : ihg::habitSeasonMoodlets(Cfg, S.Health)) S.Needs.addMoodlet(Cfg, M); // e.g. Lonely
@@ -699,6 +752,7 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 	S.Card = nullptr;
 	Beat = FIHBeatView();
 	bStancePending = bBeatAsked = false;
+	S.bQuietAsked = false;
 	DaresToday = 0;
 	LastSeason = Sum;
 	OnSeasonEnded.Broadcast(Sum);
@@ -762,7 +816,11 @@ void UIHGameplaySubsystem::RefreshSigns(bool bBroadcast)
 	}
 	SignBands = MoveTemp(Bands);
 	SignIds = MoveTemp(Ids);
-	if (bBroadcast && bChanged) OnSignsChanged.Broadcast(Signs);
+	if (bBroadcast && bChanged)
+	{
+		OnSignsChanged.Broadcast(Signs);
+		if (LastPlayedDay >= 0) State->LastBeatPlayedDay = LastPlayedDay; // quiet seasons (QA-05)
+	}
 }
 
 void UIHGameplaySubsystem::RefreshLoopDay(int32 SimDay)
@@ -939,6 +997,7 @@ void UIHGameplaySubsystem::BeginMoment(FName Id, bool bPause)
 	OpenMomentId = Id;
 	bMomentPauses = bPause && State && State->Pace.pauseOnMoments;
 	bMilestoneMoment = false; // FireMilestone sets it after this
+	if (State && LastPlayedDay >= 0) State->LastBeatPlayedDay = LastPlayedDay; // quiet seasons (QA-05)
 	MomentHeldSeconds = 0.f;
 	bPlayerOverride = false;
 	bSkipping = false;
@@ -1119,12 +1178,44 @@ void UIHGameplaySubsystem::DealBeat()
 	Ask.lifeNumber = S.LifeNumber;
 	Ask.personSeed = S.Seed;
 	Ask.playedDay = LastPlayedDay;
+	S.LastDeck = Ask.deck; // a quiet season's fallback deck (QA-05)
+	S.LastLevel = Ask.careerLevel;
 	S.Card = ihg::dealBeat(S.Book, Ask, S.Dealt, S.Cfg.career.beatNoRepeatPlayedDays);
+	FillBeatView(ToF(Ask.deck));
+}
+
+bool UIHGameplaySubsystem::DealQuietBeat()
+{
+	FIHGameplayState& S = *State;
+	Beat = FIHBeatView();
+	S.Card = nullptr;
+	ihg::QuietAsk When;
+	When.ageYears = S.Age;
+	When.obligation = S.Ob.kind != ihg::ObligationKind::None;
+	When.playedDay = LastPlayedDay;
+	When.lastBeatPlayedDay = S.LastBeatPlayedDay;
+	ihg::BeatAsk Ask;
+	Ask.stage = S.Stage;
+	Ask.careerLevel = S.LastLevel;
+	Ask.lifeNumber = S.LifeNumber;
+	Ask.personSeed = S.Seed;
+	const ihg::QuietDeal Deal =
+		ihg::dealQuietBeat(S.Book, S.Pace.quiet, When, Ask, S.LastDeck, S.Dealt, S.Cfg.career.beatNoRepeatPlayedDays);
+	S.Card = Deal.card;
+	FillBeatView(ToF(Deal.deck));
+	return S.Card != nullptr;
+}
+
+void UIHGameplaySubsystem::FillBeatView(const FString& Deck)
+{
+	FIHGameplayState& S = *State;
 	if (!S.Card) return;
 	S.Dealt.add(S.Card->id, LastPlayedDay);
 	Beat.bValid = true;
 	Beat.Id = ToN(S.Card->id);
-	Beat.Deck = ToF(Ask.deck);
+	Beat.Deck = Deck;
+	const ihg::BeatDeck* D = S.Book.deck(ToS(Deck));
+	Beat.Kicker = (D && !D->kicker.empty()) ? FText::FromString(ToF(D->kicker)) : FText::GetEmpty();
 	Beat.Text = FText::FromString(ToF(S.Card->text));
 	for (const ihg::BeatChoice& C : S.Card->choices)
 	{

@@ -13,12 +13,13 @@ translations and files a card instead of editing source text (see `Docs/STUDIOS.
 |---|---|
 | `Libs/Localization/` | Engine-free C++17 (sim-core rules): `format()` in UE `FText::Format` syntax with `plural`, `ordinal` and `gender`; CLDR plural rules for 22 cultures; `pseudoLocalize()`; length measure; string-table CSV reader/writer; CLI `its_history_loc_cli`. Libs/UI may link it; `Sim/` never does (Sim emits ids and args). |
 | `Tools/Localization/loc.py` | `extract`, `pseudo`, `budgets`, `lint-code`, `check`, `report` (stdlib Python). `check` runs in `local-ci.sh` through ctest. |
-| `Tools/Localization/UE/` | The Unreal localization target "Game" (eight `Game_*.ini`), the `DefaultGame`/`DefaultEditor` snippets, and the runner entry draft `ith_loc_gather.py`. Slice adopts these into `Game/`. See its README. |
+| `Game/Config/Localization/`, `Game/Scripts/ith_loc_*.py` | The Unreal localization target "Game" and one runner entry per pipeline step (LOC-06, Slice reviews). See `Docs/Studios/localization-unreal.md`. |
 | `Data/Localization/StringTables/` | One Unreal string-table CSV per Narrative file (`ItsHistory.Narrative_<Stem>`). Generated; never edit by hand. |
 | `Data/Localization/Pseudo/` | The same tables pseudo-localized (en-XA). Generated. |
 | `Data/Localization/extract_rules.json` | Which Narrative JSON fields are player text and how each key is built. A new Narrative field fails `check` until it is classified here. |
 | `Data/Localization/budgets.json` | MaxChars per key pattern (220 default, 110 achievement descriptions, 140 speech bubbles). |
-| `Data/Localization/*_baseline.json` | Ratchets: today's overflows (43) and hard-coded strings (424). Only new ones fail. Shrink them as studios fix their text. |
+| `Data/Localization/hardcoded_ignore.json` | C++ literals a player never sees (filter word lists, parse tokens, font names, developer errors), each group with its reason. The lint skips them. |
+| `Data/Localization/*_baseline.json` | Ratchets: today's overflows (44) and hard-coded strings (234). Only new ones fail. Shrink them as studios fix their text. |
 | `Data/Localization/pseudo_vectors.json` | The pseudo map plus test vectors both the C++ and Python implementations must match. |
 | `Data/Localization/glossary.json` | Translator glossary (79 terms): the credit, the title, the town's names and the game's recurring concepts. See "Glossary". |
 | `Data/Localization/STYLE.md` | Translator style guide: voice per text family, rating and suicide rules, pronouns, syntax, length, era. See "Style guide". |
@@ -35,6 +36,12 @@ translations and files a card instead of editing source text (see `Docs/STUDIOS.
 Other studios' changes never fail `local-ci.sh` because of Localization: a Narrative text change, a new
 hard-coded string or a new overflow prints `loc check WARNING` and passes. Localization runs `--strict`,
 re-extracts and re-baselines in its own PRs, and files a card for each new hard-coded string.
+
+`check` also reads `Sim/` for the rows the sim names (SIM-27): every `"fact.<id>"`, `"record.<id>"` and `"epitaph.<id>"` literal (wherever it sits) must be a
+row of `Narrative_SimFallbacks` (built from `Data/Narrative/sim_fallbacks.json`, key = the id after
+`Narrative_SimFallbacks/`), every literal `"Narrative_<Table>/<key>"` must be a row, a `"Narrative_<Table>/<prefix>" + id`
+must match at least one row, and each `omenPool` id in `Config/defaults.json` needs its
+`Narrative_RareEvents` row `almanacOmens.omens.<id>.almanac`. Record field names that life events test (`record.kind` and a few more) are listed in `SIM_ID_NOT_ROWS` in loc.py. A miss warns in other studios' runs and fails `--strict`.
 
 ## Glossary
 
@@ -393,9 +400,7 @@ Free OFL 1.1 fallbacks (licence text checked on the upstream repos, Dec 2026; OF
    per culture in the composite fonts (section 3) when the first non-Latin culture is scheduled.
 
 **Slice**
-1. SLC-LOC-1 (P0): take the UE localization config (`Tools/Localization/UE/Config/Localization/*.ini` into
-   `Game/Config/Localization/`, snippets into DefaultEditor.ini/DefaultGame.ini) and the runner entry
-   `Game/Scripts/ith_loc_gather.py`; first PC run proves the UNVERIFIED list in `Tools/Localization/UE/README.md`.
+1. SLC-LOC-1 (P0): DONE in LOC-06 (LOC's PR, Slice OK): the UE config and runner entries are in `Game/`; the first PC run proves the UNVERIFIED list in `Docs/Studios/localization-unreal.md`.
 2. SLC-LOC-2 (P0): add `"Localization"` to the studio list in `ItsHistory.Build.cs` (data staging) and register the
    string tables with `LOCTABLE_FROMFILE_GAME` at module startup (README "String tables").
 3. SLC-LOC-3 (P1): `FIHStrings` reads ui_strings through the string table for the active culture (keep the JSON fallback);

@@ -1,0 +1,51 @@
+Key,SourceString,Comment,MaxChars
+ui.common.month_apr,[Áþŕ~~],Short month name.,220
+ui.common.month_aug,[Áüĝ~~],Short month name.,220
+ui.common.month_dec,[Ðéç~~],Short month name.,220
+ui.common.month_feb,[Féb~~],Short month name.,220
+ui.common.month_jan,[Ĵáñ~~],Short month name.,220
+ui.common.month_jul,[Ĵüļ~~],Short month name.,220
+ui.common.month_jun,[Ĵüñ~~],Short month name.,220
+ui.common.month_mar,[Máŕ~~],Short month name.,220
+ui.common.month_may,[Máý~~],Short month name.,220
+ui.common.month_nov,[Ñöv~~],Short month name.,220
+ui.common.month_oct,[Öçŧ~~],Short month name.,220
+ui.common.month_sep,[Šéþ~~],Short month name.,220
+ui.common.month_year,"[{month}, {year}~]","A date in the town's calendar, e.g. ""Oct, Year 34"". {month} = short month, {year} = the year label.",220
+ui.common.need_energy,[Éñéŕĝý~~~],A need bar on the HUD.,220
+ui.common.need_fun,[Füñ~~],A need bar on the HUD.,220
+ui.common.need_hunger,[Ĥüñĝéŕ~~~],A need bar on the HUD.,220
+ui.common.need_hygiene,[Ĥýĝíéñé~~~],A need bar on the HUD.,220
+ui.common.need_purpose,[Þüŕþöšé~~~],A need bar on the HUD.,220
+ui.common.need_social,[Šöçíáļ~~~],A need bar on the HUD.,220
+ui.common.no_time,[Ñö ŧímé áŧ áļļ~~~~~~],Time between two lives when none passed.,220
+ui.common.nobody,[ñöböðý~~~],"Stands in for an unknown person's full name, lower case.",220
+ui.common.relation_acquaintance,[Áçqüáíñŧáñçé~~~~~],"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_child,[Çĥíļð~~],"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_crush,[Çŕüšĥ~~],"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_enemy,[Éñémý~~],"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_friend,[Fŕíéñð~~~],"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_parent,[Þáŕéñŧ~~~],"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_partner,[Þáŕŧñéŕ~~~],"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_rival,[Ŕíváļ~~],"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.relation_sibling,[Šíbļíñĝ~~~],"How the character relates to someone, a label in the People panel and the wheel.",220
+ui.common.someone,[šöméöñé~~~],"Stands in for an unknown person's first name, lower case.",220
+ui.common.stage_adolescent,[Áðöļéšçéñçé~~~~~],"Stage of life, a label on the HUD.",220
+ui.common.stage_adult,[Áðüļŧĥööð~~~~],"Stage of life, a label on the HUD.",220
+ui.common.stage_child,[Çĥíļðĥööð~~~~],"Stage of life, a label on the HUD.",220
+ui.common.stage_elder,[Öļð áĝé~~~],"Stage of life, a label on the HUD.",220
+ui.common.stage_infant,[Íñƒáñçý~~~],"Stage of life, a label on the HUD.",220
+ui.common.stamp_lived,[ĻÍVÉÐ ÍŦ~~~~],Notebook stamp: how you know a fact (you were there). Capitals are a style.,220
+ui.common.stamp_public_record,[ÞÜBĻÍÇ ŔÉÇÖŔÐ~~~~~~],Notebook stamp: how you know a fact (anyone can look it up). Capitals are a style.,220
+ui.common.stamp_read,[ŔÉÁÐ ÍŦ~~~],Notebook stamp: how you know a fact (you read it in a record). Capitals are a style.,220
+ui.common.stamp_told,[ŦÖĻÐ~~],Notebook stamp: how you know a fact (someone told you). Capitals are a style.,220
+ui.common.stranger,[Šŧŕáñĝéŕ~~~~],Label for someone the character has never met.,220
+ui.common.verb_argue,[Áŕĝüé~~],An action on the interaction wheel.,220
+ui.common.verb_comfort,[Çömƒöŕŧ~~~],An action on the interaction wheel.,220
+ui.common.verb_flirt,[Fļíŕŧ~~],An action on the interaction wheel.,220
+ui.common.verb_gossip,[Ĝöššíþ~~~],An action on the interaction wheel.,220
+ui.common.verb_insult,[Íñšüļŧ~~~],An action on the interaction wheel.,220
+ui.common.verb_introduce,[Íñŧŕöðüçé~~~~],An action on the interaction wheel.,220
+ui.common.verb_joke,[Ĵöķé~~],An action on the interaction wheel.,220
+ui.common.verb_sabotage,[Šáböŧáĝé~~~~],An action on the interaction wheel.,220
+ui.common.verb_talk,[Ŧáļķ~~],An action on the interaction wheel.,220

@@ -130,7 +130,8 @@ std::string runLine(const RunRow& r, const qa::Violations& v) {
                 (unsigned long long)r.seed, r.lives, r.end.c_str(), r.years, r.finalPop, r.peakPop,
                 r.minPop == (1 << 30) ? 0 : r.minPop, (unsigned long long)r.hash, r.wallSec, r.facts, r.records,
                 r.peopleEver, v.total(), int(r.stuck));
-  return std::string(buf) + csvq(ach) + "," + csvq(r.stuckWhy) + "," + std::to_string(r.saveChecks);
+  return std::string(buf) + csvq(ach) + "," + csvq(r.stuckWhy) + "," + std::to_string(r.saveChecks) + "," +
+         std::to_string(r.saveBytesMax) + "," + std::to_string(r.saveBytesFinal);
 }
 
 std::string lifeLine(const RunRow& r, const LifeRow& l) {
@@ -349,7 +350,7 @@ int main(int argc, char** argv) {
   std::ofstream runs(opt.out + "/runs.csv"), livesCsv(opt.out + "/lives.csv"), viol(opt.out + "/violations.csv"),
       det(opt.out + "/determinism.csv"), crash(opt.out + "/crashes.csv"), events(opt.out + "/events.csv");
   events << "policy,seed,event,count\n";
-  runs << "policy,seed,lives,end,years,final_pop,peak_pop,min_pop,hash,wall_s,facts,records,people_ever,violations,stuck,achievements,stuck_why,save_checks\n";
+  runs << "policy,seed,lives,end,years,final_pop,peak_pop,min_pop,hash,wall_s,facts,records,people_ever,violations,stuck,achievements,stuck_why,save_checks,save_bytes_max,save_bytes_final\n";
   livesCsv << "policy,seed,life,sex,age_at_death,death_kind,children,married,gap_years_after,omens_met,omens,choice_unlocked,"
               "beats,beats_per_year,longest_quiet_years,first_bond_age,first_child_age,echoes_at_12,achievements_earned,"
               "real_minutes_standard,skip_wall_s,life_events,cause,loop_after\n";
