@@ -331,9 +331,16 @@ void UIhGameplayBridge::HandleBeatRequested(const FIHObligationView& /*Obligatio
 void UIhGameplayBridge::HandleSeasonEnded(const FIHSeasonSummary& Summary)
 {
 	// QA-28: no "Another season behind you" card at birth, when nothing is behind you yet.
-	if (bFirstSeasonOfLife)
+	// Gameplay's bPartial (the season a life was born or a save loaded in) when it has
+	// one; before that, the first season closed in a life.
+#if IH_UI_GPL_SEASON_PARTIAL
+	const bool bSkipDawn = Summary.bPartial;
+#else
+	const bool bSkipDawn = bFirstSeasonOfLife;
+#endif
+	bFirstSeasonOfLife = false;
+	if (bSkipDawn)
 	{
-		bFirstSeasonOfLife = false;
 		return;
 	}
 	ih::ui::SeasonInput In;

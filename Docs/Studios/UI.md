@@ -711,7 +711,7 @@ The Gameplay studio's asks (Docs/Studios/gameplay.md) are bound to `UIHGameplayS
 |---|---|
 | Stance picker (`OnStanceRequested`) | card: five stances, last one marked, "Same as last season" (or "Choose for me") keeps it for the season; `ChooseStance` |
 | Beat card (`OnBeatRequested`, 2nd param) | card that must be answered; `AnswerBeatChoice(i)`, then the result line on the same card |
-| Dawn card (`OnSeasonEnded`) | card: report card or job outcome, how work went, health, "Start the day". None for the first season a life closes (QA-28: a life starts part-way through a season, so at birth nothing is behind you yet) |
+| Dawn card (`OnSeasonEnded`) | card: report card or job outcome, how work went, health, "Start the day". None for the first season a life closes (QA-28: a life starts part-way through a season, so at birth nothing is behind you yet). Keyed on Gameplay's `FIHSeasonSummary::bPartial` (also the season a save loaded in) once #214 lands (`IH_UI_GPL_SEASON_PARTIAL`, detected in Build.cs), else the first season closed after a new run or rebirth |
 | Chapter card | when the HUD sees this life's stage change: `GetChapterTitle` / `GetChapterSubtitle` |
 | Milestones (`OnMoment`) | card with Narrative's scene text; `deathbed` is left to the death screen |
 | Dare confirm | `UIhUISubsystem::OpenDareConfirm(DareId)`: tier, the sim's chance ("About 1 in 40"), cooldown; `TryDare` only on "Do it", the sim rolls |
