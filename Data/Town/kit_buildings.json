@@ -1,0 +1,1672 @@
+{
+ "_doc": "TWN-17: Town's district buildings built from World's kit (kitdress.py). One row per building: kind (shop | garage | shed | garden | church), lot (address or site id), district, level, actor location (cm, ground of the body; plinth reaches below) and yaw (door faces local -Y), wear_bias (per-instance custom data 0), parts (module instances). ith_town_kit.py places them as HISM actors tagged ITH_TownKit in the district level.",
+ "planHash": "821f6ca0743dbe5d",
+ "buildings": [
+  {
+   "kind": "garage",
+   "lot": "1 Church Lane",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -12280.0,
+    21815.0,
+    -4.9
+   ],
+   "yaw": 0.0,
+   "wear_bias": 0.239,
+   "parts": 13
+  },
+  {
+   "kind": "garage",
+   "lot": "3 Elm Street",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    7495.0,
+    5740.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.167,
+   "parts": 13
+  },
+  {
+   "kind": "garage",
+   "lot": "5 Elm Street",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    7495.0,
+    8040.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.308,
+   "parts": 13
+  },
+  {
+   "kind": "shed",
+   "lot": "7 Elm Street",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    7295.0,
+    9710.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.247,
+   "parts": 8
+  },
+  {
+   "kind": "garden",
+   "lot": "9 Elm Street",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    7590.0,
+    12040.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.227,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "11 Elm Street",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    7590.0,
+    14100.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.192,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "13 Elm Street",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    7590.0,
+    16160.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.08,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "15 Elm Street",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    7495.0,
+    18340.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.345,
+   "parts": 13
+  },
+  {
+   "kind": "shop",
+   "lot": "101 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    850.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.009,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "103 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    2210.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.067,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "105 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    3570.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.07,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "107 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    4930.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.04,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "109 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    6290.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.031,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "111 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    7650.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.059,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "113 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    9010.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.183,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "115 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    10370.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.154,
+   "parts": 83
+  },
+  {
+   "kind": "shed",
+   "lot": "1 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -11265.0,
+    12250.0,
+    -0.1
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.277,
+   "parts": 8
+  },
+  {
+   "kind": "garden",
+   "lot": "3 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10970.0,
+    13840.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.132,
+   "parts": 9
+  },
+  {
+   "kind": "shop",
+   "lot": "100 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    3450.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.056,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "102 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    4810.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.129,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "104 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    6170.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.163,
+   "parts": 101
+  },
+  {
+   "kind": "shop",
+   "lot": "106 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    7530.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.128,
+   "parts": 101
+  },
+  {
+   "kind": "shop",
+   "lot": "108 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    8890.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.071,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "110 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    10250.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.028,
+   "parts": 83
+  },
+  {
+   "kind": "garden",
+   "lot": "16 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7430.0,
+    24880.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.163,
+   "parts": 9
+  },
+  {
+   "kind": "shop",
+   "lot": "117 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    -3450.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.157,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "119 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    -4810.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.109,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "121 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    -6170.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.064,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "123 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    -7530.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.101,
+   "parts": 101
+  },
+  {
+   "kind": "shop",
+   "lot": "125 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    -8890.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.093,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "127 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -7480.0,
+    -10250.0,
+    0.0
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.066,
+   "parts": 101
+  },
+  {
+   "kind": "shop",
+   "lot": "112 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    -650.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.104,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "114 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    -2010.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.184,
+   "parts": 101
+  },
+  {
+   "kind": "shop",
+   "lot": "116 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    -3370.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.095,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "118 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    -4730.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.025,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "120 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    -6090.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.041,
+   "parts": 101
+  },
+  {
+   "kind": "shop",
+   "lot": "122 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    -7450.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.167,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "124 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    -8810.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.016,
+   "parts": 83
+  },
+  {
+   "kind": "shop",
+   "lot": "126 Main Street",
+   "district": "downtown",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Downtown",
+   "location": [
+    -10920.0,
+    -10170.0,
+    0.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.002,
+   "parts": 83
+  },
+  {
+   "kind": "garden",
+   "lot": "1 Mill Road",
+   "district": "the_flats",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Flats",
+   "location": [
+    -16214.2,
+    29261.8,
+    -106.1
+   ],
+   "yaw": 272.7,
+   "wear_bias": 0.265,
+   "parts": 9
+  },
+  {
+   "kind": "shed",
+   "lot": "5 Mill Road",
+   "district": "the_flats",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Flats",
+   "location": [
+    -15761.4,
+    25889.4,
+    -86.2
+   ],
+   "yaw": 272.7,
+   "wear_bias": 0.29,
+   "parts": 8
+  },
+  {
+   "kind": "shed",
+   "lot": "7 Mill Road",
+   "district": "the_flats",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Flats",
+   "location": [
+    -15688.6,
+    24331.1,
+    -83.9
+   ],
+   "yaw": 272.7,
+   "wear_bias": 0.379,
+   "parts": 8
+  },
+  {
+   "kind": "shed",
+   "lot": "9 Mill Road",
+   "district": "the_flats",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Flats",
+   "location": [
+    -15641.3,
+    23312.2,
+    -82.5
+   ],
+   "yaw": 272.7,
+   "wear_bias": 0.408,
+   "parts": 8
+  },
+  {
+   "kind": "garden",
+   "lot": "11 Mill Road",
+   "district": "the_flats",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Flats",
+   "location": [
+    -15850.6,
+    21470.3,
+    -94.1
+   ],
+   "yaw": 272.7,
+   "wear_bias": 0.213,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "13 Mill Road",
+   "district": "the_flats",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Flats",
+   "location": [
+    -15455.0,
+    13730.0,
+    -72.3
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.315,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "18 Mill Road",
+   "district": "the_flats",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Flats",
+   "location": [
+    -18050.0,
+    12690.0,
+    -169.0
+   ],
+   "yaw": 90.0,
+   "wear_bias": 0.23,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "93 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    33150.0,
+    -290.0,
+    1852.0
+   ],
+   "yaw": 0.0,
+   "wear_bias": 0.138,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "95 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    34910.0,
+    -290.0,
+    1992.8
+   ],
+   "yaw": 0.0,
+   "wear_bias": 0.13,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "97 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    36550.0,
+    -195.0,
+    2148.0
+   ],
+   "yaw": 0.0,
+   "wear_bias": 0.285,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "99 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    38430.0,
+    -290.0,
+    2274.4
+   ],
+   "yaw": 0.0,
+   "wear_bias": 0.081,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "101 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    40190.0,
+    -290.0,
+    2415.2
+   ],
+   "yaw": 0.0,
+   "wear_bias": 0.218,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "105 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    45408.4,
+    -5487.4,
+    2800.0
+   ],
+   "yaw": 292.6,
+   "wear_bias": 0.315,
+   "parts": 13
+  },
+  {
+   "kind": "garage",
+   "lot": "107 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    46085.3,
+    -7112.0,
+    2800.0
+   ],
+   "yaw": 292.6,
+   "wear_bias": 0.167,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "109 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    46628.5,
+    -8662.3,
+    2800.0
+   ],
+   "yaw": 292.6,
+   "wear_bias": 0.255,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "113 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    47982.3,
+    -11911.5,
+    2800.0
+   ],
+   "yaw": 292.6,
+   "wear_bias": 0.104,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "115 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    48452.8,
+    -15239.4,
+    2800.0
+   ],
+   "yaw": 256.0,
+   "wear_bias": 0.266,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "119 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    47662.2,
+    -18793.7,
+    2800.0
+   ],
+   "yaw": 256.0,
+   "wear_bias": 0.307,
+   "parts": 13
+  },
+  {
+   "kind": "shed",
+   "lot": "121 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    47523.8,
+    -20171.1,
+    2800.0
+   ],
+   "yaw": 256.0,
+   "wear_bias": 0.313,
+   "parts": 8
+  },
+  {
+   "kind": "garden",
+   "lot": "125 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    46318.5,
+    -23776.6,
+    2800.0
+   ],
+   "yaw": 256.0,
+   "wear_bias": 0.015,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "127 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    45891.6,
+    -25484.1,
+    2800.0
+   ],
+   "yaw": 256.0,
+   "wear_bias": 0.033,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "129 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    44040.0,
+    -27946.6,
+    2754.7
+   ],
+   "yaw": 203.2,
+   "wear_bias": 0.217,
+   "parts": 13
+  },
+  {
+   "kind": "shed",
+   "lot": "131 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    42639.0,
+    -28764.7,
+    2626.9
+   ],
+   "yaw": 203.2,
+   "wear_bias": 0.443,
+   "parts": 8
+  },
+  {
+   "kind": "garden",
+   "lot": "133 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    40656.9,
+    -29293.2,
+    2452.6
+   ],
+   "yaw": 203.2,
+   "wear_bias": 0.175,
+   "parts": 9
+  },
+  {
+   "kind": "shed",
+   "lot": "135 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    39403.6,
+    -30151.3,
+    2368.0
+   ],
+   "yaw": 203.2,
+   "wear_bias": 0.251,
+   "parts": 8
+  },
+  {
+   "kind": "garden",
+   "lot": "137 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    37421.5,
+    -30679.8,
+    2193.7
+   ],
+   "yaw": 203.2,
+   "wear_bias": 0.292,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "139 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    35731.0,
+    -31507.7,
+    2090.0
+   ],
+   "yaw": 203.2,
+   "wear_bias": 0.34,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "141 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    34186.2,
+    -32066.4,
+    1934.9
+   ],
+   "yaw": 203.2,
+   "wear_bias": 0.187,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "143 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    32495.6,
+    -32894.3,
+    1831.2
+   ],
+   "yaw": 203.2,
+   "wear_bias": 0.253,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "145 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    29054.3,
+    -33769.8,
+    1524.3
+   ],
+   "yaw": 183.4,
+   "wear_bias": 0.094,
+   "parts": 9
+  },
+  {
+   "kind": "shed",
+   "lot": "149 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    25827.6,
+    -34259.1,
+    1278.9
+   ],
+   "yaw": 183.4,
+   "wear_bias": 0.282,
+   "parts": 8
+  },
+  {
+   "kind": "garage",
+   "lot": "151 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    23669.6,
+    -34187.9,
+    1119.0
+   ],
+   "yaw": 183.4,
+   "wear_bias": 0.368,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "153 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    22026.9,
+    -34191.5,
+    962.2
+   ],
+   "yaw": 183.4,
+   "wear_bias": 0.194,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "155 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    20270.1,
+    -34296.9,
+    821.6
+   ],
+   "yaw": 183.4,
+   "wear_bias": 0.165,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "157 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    18399.1,
+    -34504.2,
+    697.3
+   ],
+   "yaw": 183.4,
+   "wear_bias": 0.378,
+   "parts": 13
+  },
+  {
+   "kind": "shed",
+   "lot": "159 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    16504.4,
+    -34818.2,
+    533.0
+   ],
+   "yaw": 183.4,
+   "wear_bias": 0.341,
+   "parts": 8
+  },
+  {
+   "kind": "garage",
+   "lot": "161 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    14885.4,
+    -34715.0,
+    416.2
+   ],
+   "yaw": 183.4,
+   "wear_bias": 0.425,
+   "parts": 13
+  },
+  {
+   "kind": "garage",
+   "lot": "163 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    13128.5,
+    -34820.4,
+    275.7
+   ],
+   "yaw": 183.4,
+   "wear_bias": 0.401,
+   "parts": 13
+  },
+  {
+   "kind": "garage",
+   "lot": "165 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    11611.3,
+    -34911.6,
+    154.3
+   ],
+   "yaw": 183.4,
+   "wear_bias": 0.228,
+   "parts": 13
+  },
+  {
+   "kind": "garage",
+   "lot": "167 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    8611.3,
+    -34990.6,
+    0.0
+   ],
+   "yaw": 179.4,
+   "wear_bias": 0.217,
+   "parts": 13
+  },
+  {
+   "kind": "shed",
+   "lot": "169 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    7239.3,
+    -35176.4,
+    0.0
+   ],
+   "yaw": 179.4,
+   "wear_bias": 0.339,
+   "parts": 8
+  },
+  {
+   "kind": "garden",
+   "lot": "171 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    5212.4,
+    -34860.2,
+    0.0
+   ],
+   "yaw": 179.4,
+   "wear_bias": 0.169,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "173 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    3452.5,
+    -34841.9,
+    0.0
+   ],
+   "yaw": 179.4,
+   "wear_bias": 0.258,
+   "parts": 9
+  },
+  {
+   "kind": "shed",
+   "lot": "175 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    1419.5,
+    -35115.8,
+    0.0
+   ],
+   "yaw": 179.4,
+   "wear_bias": 0.409,
+   "parts": 8
+  },
+  {
+   "kind": "garage",
+   "lot": "177 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    -188.3,
+    -34898.9,
+    0.0
+   ],
+   "yaw": 179.4,
+   "wear_bias": 0.248,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "181 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    -3587.1,
+    -34768.6,
+    0.0
+   ],
+   "yaw": 179.4,
+   "wear_bias": 0.097,
+   "parts": 9
+  },
+  {
+   "kind": "shed",
+   "lot": "183 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    40717.2,
+    2267.8,
+    2471.3
+   ],
+   "yaw": 80.0,
+   "wear_bias": 0.283,
+   "parts": 8
+  },
+  {
+   "kind": "garden",
+   "lot": "187 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    41666.3,
+    5948.9,
+    2533.3
+   ],
+   "yaw": 80.0,
+   "wear_bias": 0.223,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "189 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    41972.2,
+    7682.2,
+    2557.8
+   ],
+   "yaw": 80.0,
+   "wear_bias": 0.205,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "195 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    42889.8,
+    12881.8,
+    2631.2
+   ],
+   "yaw": 80.0,
+   "wear_bias": 0.143,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "197 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    43117.3,
+    15694.3,
+    2649.4
+   ],
+   "yaw": 101.3,
+   "wear_bias": 0.126,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "199 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    42772.1,
+    17420.1,
+    2621.8
+   ],
+   "yaw": 101.3,
+   "wear_bias": 0.009,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "201 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    42427.0,
+    19145.9,
+    2594.2
+   ],
+   "yaw": 101.3,
+   "wear_bias": 0.138,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "207 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    41391.5,
+    24323.4,
+    2511.3
+   ],
+   "yaw": 101.3,
+   "wear_bias": 0.276,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "209 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    40929.6,
+    26148.3,
+    2502.6
+   ],
+   "yaw": 101.3,
+   "wear_bias": 0.283,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "211 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    40701.1,
+    27775.0,
+    2456.1
+   ],
+   "yaw": 101.3,
+   "wear_bias": 0.155,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "213 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    38270.2,
+    29340.7,
+    2292.0
+   ],
+   "yaw": 161.6,
+   "wear_bias": 0.229,
+   "parts": 13
+  },
+  {
+   "kind": "garage",
+   "lot": "215 New Road",
+   "district": "outskirts",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Outskirts",
+   "location": [
+    36600.5,
+    29897.3,
+    2158.4
+   ],
+   "yaw": 161.6,
+   "wear_bias": 0.266,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "217 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    34846.9,
+    30581.9,
+    1987.8
+   ],
+   "yaw": 161.6,
+   "wear_bias": 0.113,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "219 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    33177.2,
+    31138.4,
+    1854.2
+   ],
+   "yaw": 161.6,
+   "wear_bias": 0.196,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "221 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    31507.6,
+    31695.0,
+    1720.6
+   ],
+   "yaw": 161.6,
+   "wear_bias": 0.215,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "225 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    27310.0,
+    32106.9,
+    1384.8
+   ],
+   "yaw": 183.8,
+   "wear_bias": 0.299,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "227 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    25553.9,
+    31989.8,
+    1244.3
+   ],
+   "yaw": 183.8,
+   "wear_bias": 0.114,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "229 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    23923.8,
+    31785.9,
+    1139.4
+   ],
+   "yaw": 183.8,
+   "wear_bias": 0.421,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "231 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    22041.7,
+    31755.6,
+    963.3
+   ],
+   "yaw": 183.8,
+   "wear_bias": 0.008,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "233 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    20411.6,
+    31551.8,
+    858.5
+   ],
+   "yaw": 183.8,
+   "wear_bias": 0.208,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "235 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    18529.5,
+    31521.5,
+    682.4
+   ],
+   "yaw": 183.8,
+   "wear_bias": 0.014,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "242 New Road",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    18302.0,
+    34933.9,
+    664.2
+   ],
+   "yaw": 3.8,
+   "wear_bias": 0.033,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "1 Oak Avenue",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    14720.0,
+    17005.0,
+    401.6
+   ],
+   "yaw": 0.0,
+   "wear_bias": 0.208,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "3 Oak Avenue",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    17060.0,
+    16910.0,
+    564.8
+   ],
+   "yaw": 0.0,
+   "wear_bias": 0.278,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "5 Oak Avenue",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    22086.6,
+    15856.7,
+    966.9
+   ],
+   "yaw": 324.5,
+   "wear_bias": 0.054,
+   "parts": 9
+  },
+  {
+   "kind": "shed",
+   "lot": "7 Oak Avenue",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    24479.5,
+    14510.3,
+    1175.1
+   ],
+   "yaw": 324.5,
+   "wear_bias": 0.324,
+   "parts": 8
+  },
+  {
+   "kind": "garden",
+   "lot": "9 Oak Avenue",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    26090.2,
+    12997.1,
+    1287.2
+   ],
+   "yaw": 324.5,
+   "wear_bias": 0.051,
+   "parts": 9
+  },
+  {
+   "kind": "garage",
+   "lot": "11 Oak Avenue",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    29123.5,
+    9177.0,
+    1556.7
+   ],
+   "yaw": 277.1,
+   "wear_bias": 0.346,
+   "parts": 13
+  },
+  {
+   "kind": "garden",
+   "lot": "13 Oak Avenue",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    29349.2,
+    6605.2,
+    1547.9
+   ],
+   "yaw": 277.1,
+   "wear_bias": 0.184,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "15 Oak Avenue",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    29654.3,
+    4164.2,
+    1572.3
+   ],
+   "yaw": 277.1,
+   "wear_bias": 0.207,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "17 Oak Avenue",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    29959.5,
+    1723.2,
+    1596.8
+   ],
+   "yaw": 277.1,
+   "wear_bias": 0.118,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "16 Oak Avenue",
+   "district": "east_slope",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_EastSlope",
+   "location": [
+    26186.3,
+    1110.4,
+    1294.9
+   ],
+   "yaw": 97.1,
+   "wear_bias": 0.063,
+   "parts": 9
+  },
+  {
+   "kind": "garden",
+   "lot": "18 River Street",
+   "district": "the_flats",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Flats",
+   "location": [
+    -22550.0,
+    3970.0,
+    -289.6
+   ],
+   "yaw": 270.0,
+   "wear_bias": 0.244,
+   "parts": 9
+  },
+  {
+   "kind": "church",
+   "lot": "st_agnes",
+   "district": "bluff",
+   "level": "/Game/ItsHistory/Town/Levels/LI_Town_Bluff",
+   "location": [
+    -42622.1,
+    22976.1,
+    2400.0
+   ],
+   "yaw": 149.036,
+   "wear_bias": 0.135,
+   "parts": 51
+  }
+ ]
+}

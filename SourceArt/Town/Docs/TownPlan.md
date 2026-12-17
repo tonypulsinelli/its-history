@@ -19,6 +19,7 @@ the Sims-style camera. This page is the design; the data is in `Data/Town/`.
 | `Data/Town/street_dressing.json` | `streetdress.py` | Street furniture positions (hints since TWN-16, nothing baked): lamps, power poles and their wires, hydrants, stop and signal posts, street-name signs, parked-car spots, two bus stops (type, cm, yaw, district; parked cars add rise_x/rise_y tilt angles). Car rows are spot hints only: Vehicles parks the real fleet at runtime, so no car is baked into the meshes |
 | `Data/Town/yard_dressing.json` | `yards.py` | House-lot yards (baked, except the car rows: spot hints for Vehicles): fences, front walks, driveways, mailboxes, car spots (hints for Vehicles, not baked), garden beds, clotheslines, swing sets (type, cm, yaw, address, district; walk and driveway slabs and cars add rise_x/rise_y tilt angles, slabs a base height) |
 | `Data/Town/wild.json` | `wild.py` | Land outside the lots: trees, shrubs, reeds (type, cm, yaw, scale, zone) and field, meadow and orchard areas. Baked, except the street_trees rows (hints for Slice's town director) |
+| `Data/Town/kit_buildings.json` | `kitdress.py` | District buildings built from World's kit (TWN-17): kind (shop, garage, shed, garden, church), lot, district, level, actor location (cm) and yaw, wear bias, module count |
 | `SourceArt/Town/Tools/towngen.py` | Town | The generator. Pure Python, no randomness: same inputs, byte-identical outputs |
 
 Names are Narrative's (`Data/Narrative/town.json`), including the streets, paths and
@@ -205,6 +206,18 @@ lots by name; the graph only has to make that trip look right.
      address.
    - St. Agnes (nave and spire), the Undertow on pilings, the water tower, the Rivoli's
      screen and booth, the Falls Mall, and the Iron Bridge's truss.
+   Since TWN-17 the shopfronts, reserve-lot dressing and St. Agnes are built from World's
+   kit instead (`Tools/kitdress.py`, placed by `Editor/ith_town_kit.py` from the same
+   script): the `storefront` recipe (4 cells wide, a 400 cm shop storey with shopfronts, a
+   door and steps, one or two flats, flat roof and parapet, sign band and awnings), two-bay
+   garages and sheds with a front gable, `SM_Hedge_1x1` runs along the gardens' fronts and sides, and the
+   `church` recipe (three-cell nave with lancet sides, steep gable, a four-storey tower
+   before the door, `SM_Steeple`). Each district level gets one HISM actor per kit mesh and
+   material set (tag `ITH_TownKit`, folder `Town/Kit`, custom data 0 = wear bias). A
+   plinth under each body reaches 30 cm below the lowest ground. The blockout mesh keeps
+   only the Undertow, the water tower, the Rivoli, the Falls Mall and the bridge truss
+   (Downtown and the Bluff have no blockout mesh left). Needs World's kit imported first
+   (`Game/Scripts/ith_world_kit.py`). Prints `ITH_TOWN_KIT=3383`.
    Sim buildings and Wren Street stay Slice's. Slice streams each level like
    `L_Town_Terrain` (`ULevelStreamingDynamic::LoadLevelInstance` at the origin).
 4. **`UIHTownLayout`** (GameInstance subsystem, `Game/Source/ItsHistoryTown`) loads

@@ -1,4 +1,4 @@
-"""Runner entry (Town studio): build one level per district with its blockout (shops, church, Undertow, water tower, Rivoli, mall, Iron Bridge truss).
+"""Runner entry (Town studio): build one level per district: World-kit shops, garages, sheds, hedges and St. Agnes (TWN-17), plus the blockout of the Undertow, water tower, Rivoli, mall and Iron Bridge truss.
 
 Thin launcher per Docs/STUDIOS.md: it only runs SourceArt/Town/Editor/ith_town_districts.py.
 A game by Apoth/TP.
