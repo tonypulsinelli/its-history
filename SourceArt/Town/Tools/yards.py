@@ -107,6 +107,12 @@ SLOTS = {
 for _k, _v in SLOTS.items():
     tm.SLOTS.setdefault(_k, _v)
 
+# TWN-16: the yard is Town's: walks and driveways, fences, house mailboxes and back-yard props
+# (World's runtime lot layer has no picket fences, house mailboxes, swing sets, clotheslines or
+# garden beds; it adds bins, bikes and hoops, and World leaves lot fences to Town). Only the cars
+# are not baked: Vehicles parks the fleet; their rows stay as spot hints.
+BAKED_SLOTS = ("Concrete", "Asphalt", "Picket", "ChainLink", "Metal", "Wood", "Soil")
+
 pick = dist.pick
 GRID = 20.0
 
@@ -587,6 +593,8 @@ class Yards:
         for lot in houses:
             self.lot(lot)
         self.fences()
+        for m in self.meshes.values():  # everything but the cars (TWN-16)
+            m.slots = {k: v for k, v in m.slots.items() if k in BAKED_SLOTS}
         return self
 
     # ------------------------------------------------------------------ output

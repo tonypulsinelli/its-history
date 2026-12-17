@@ -1,4 +1,4 @@
-"""Runner entry (Town studio): dress the town beyond Wren Street (street furniture, yards, woods and fields).
+"""Runner entry (Town studio): dress the town beyond Wren Street (yards, woods and fields; street furniture is placed at runtime by World and Slice).
 
 Thin launcher per Docs/STUDIOS.md: it only runs SourceArt/Town/Editor/ith_town_dressing.py.
 A game by Apoth/TP.

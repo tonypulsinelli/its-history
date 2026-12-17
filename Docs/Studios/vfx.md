@@ -129,3 +129,8 @@ Spray, mist and foam at the foot of the Falls, driven by Lighting's `FIHWaterSta
 Strong echoes (strength at or above `EchoDef::strongAt`, 60) shed slow amber motes that rise from the lower half of the object's bounds. The rate comes from `EchoGlow::motesPerSec`, which already fades with distance. Reduce Motion turns motes off.
 
 `ihv::echoMotes` is stateless: slots run on a clock and fade in near the rate threshold. In UE they draw in the `Vfx_echo_motes` field with the soft material, at `moteEmissive` glow, in Echo amber (#E8A33D).
+
+## Who's home and foot dust (VFX-03)
+
+- **Chimney smoke follows who is home.** Every 5 s the director asks NPC life's planner (`FIHWhereaboutsHooks::Provider`) where each resident is. A resident counts as home when they are indoors at their own home building. `SmokeInput::homeShare` is the share of residents at home. When nobody is home the fire is banked to `SmokeDef::awayUse` (0.2) of its use. When the planner has no answer, the building is "unknown" and smoke follows only the season and the hour, as before.
+- **Foot dust.** Walkers on dry ground kick up small puffs, one per step at a steady cadence on alternating feet, and each puff stays where it was kicked up. `ihv::groundDryness` peaks in mid-summer, and rain, falling snow and lying snow put it out. The amount grows from a walk to a run. The `Vfx_foot_dust` field draws up to 40 walkers within 30 m of the camera. Foot dust is off during the time-skip and the dying beat.

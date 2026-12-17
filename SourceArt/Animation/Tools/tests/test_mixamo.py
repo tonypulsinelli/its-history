@@ -66,5 +66,18 @@ with tempfile.TemporaryDirectory() as t:
     os.environ["ITH_MIXAMO_DIR"] = "D:\\\\M"
     check(M.mixamo_dir() == "D:\\\\M", "env var wins")
 
+# ANM-04: the UEFN mannequin IK rig for RTG_IH_Mixamo_to_UEFN.
+rigs = [("IK_metahuman", "/Game/ItsHistory/Animation/GASP/Characters/MetaHumans/Rigs/IK_metahuman"),
+        ("IK_UEFN_Mannequin", "/Game/ItsHistory/Animation/GASP/Characters/UEFN_Mannequin/Rigs/IK_UEFN_Mannequin"),
+        ("IK_UEFN_Mannequin", "/Game/Other/IK_UEFN_Mannequin"),
+        ("IK_Mannequin", "/Game/ItsHistory/Animation/GASP/Characters/UE5_Mannequins/Rigs/IK_Mannequin"),
+        ("IK_IH_Mixamo", "/Game/ItsHistory/Animation/Source/Mixamo/IK_IH_Mixamo")]
+check(M.uefn_rig_pick(rigs) == rigs[1][1], "UEFN rig under GASP wins")
+check(M.uefn_rig_pick(rigs[:1] + rigs[3:]) == rigs[3][1], "mannequin rig is the fallback")
+check(M.uefn_rig_pick([rigs[0], rigs[4]]) == "", "no mannequin rig: nothing (never MetaHuman or the proxy)")
+check(M.uefn_rig_pick(rigs, "IK_Mannequin") == rigs[3][1], "env name wins")
+check(M.uefn_rig_pick(rigs, "IK_Nope") == "", "env name that matches nothing: nothing")
+check(M.RTG_UEFN_NAME == "RTG_IH_Mixamo_to_UEFN", "retargeter name the manifest uses")
+
 print("ok" if fails == 0 else "%d failed" % fails)
 sys.exit(1 if fails else 0)

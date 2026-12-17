@@ -176,6 +176,92 @@ Thunder thunderForStrike(uint32_t seed, int strike, double lightning) {
   return t;
 }
 
+VehicleFamily vehicleFamilyFromName(const char* name) {
+  if (!name) return VehicleFamily::Unknown;
+  if ((name[0] == 'V' || name[0] == 'v') && (name[1] == 'E' || name[1] == 'e') &&
+      (name[2] == 'H' || name[2] == 'h') && name[3] == '_')
+    name += 4;
+  static const struct { const char* name; VehicleFamily f; } kMap[] = {
+    {"Car80s", VehicleFamily::Car80s}, {"Car90s", VehicleFamily::Car90s},
+    {"CarModern", VehicleFamily::CarModern}, {"EV", VehicleFamily::EV},
+    {"Truck", VehicleFamily::Truck}, {"Bus", VehicleFamily::Bus}, {"Bike", VehicleFamily::Bike},
+  };
+  for (const auto& e : kMap)
+    if (equalsNoCase(name, e.name)) return e.f;
+  return VehicleFamily::Unknown;
+}
+
+const char* vehicleFamilyName(VehicleFamily f) {
+  switch (f) {
+    case VehicleFamily::Car80s: return "Car80s";
+    case VehicleFamily::Car90s: return "Car90s";
+    case VehicleFamily::CarModern: return "CarModern";
+    case VehicleFamily::EV: return "EV";
+    case VehicleFamily::Truck: return "Truck";
+    case VehicleFamily::Bus: return "Bus";
+    case VehicleFamily::Bike: return "Bike";
+    case VehicleFamily::Unknown: break;
+  }
+  return "";
+}
+
+const char* vehicleIdleEvent(VehicleFamily f) {
+  switch (f) {
+    case VehicleFamily::Car80s: return "VEH_Car80s_Idle";
+    case VehicleFamily::Car90s: return "VEH_Car90s_Idle";
+    case VehicleFamily::CarModern: return "VEH_CarModern_Idle";
+    case VehicleFamily::Truck: return "VEH_Truck_Idle";
+    case VehicleFamily::Bus: return "VEH_Bus_Idle";
+    default: return "";
+  }
+}
+
+const char* vehicleDriveEvent(VehicleFamily f) {
+  switch (f) {
+    case VehicleFamily::Car80s: return "VEH_Car80s_Drive";
+    case VehicleFamily::Car90s: return "VEH_Car90s_Drive";
+    case VehicleFamily::CarModern: return "VEH_CarModern_Drive";
+    case VehicleFamily::EV: return "VEH_EV_Drive";
+    case VehicleFamily::Truck: return "VEH_Truck_Drive";
+    case VehicleFamily::Bus: return "VEH_Bus_Drive";
+    case VehicleFamily::Bike: return "VEH_Bike_Freewheel";
+    default: return "";
+  }
+}
+
+const char* vehicleHornEvent(VehicleFamily f) {
+  switch (f) {
+    case VehicleFamily::Car80s: case VehicleFamily::Car90s: case VehicleFamily::Truck: return "VEH_Horn_Old";
+    case VehicleFamily::CarModern: case VehicleFamily::EV: return "VEH_Horn_Modern";
+    case VehicleFamily::Bus: return "VEH_Horn_Bus";
+    case VehicleFamily::Bike: return "VEH_Bike_Bell";
+    default: return "";
+  }
+}
+
+VehicleVoice vehicleVoice(VehicleFamily f, double speedMps, bool braking, VehicleMode mode, double wear01) {
+  VehicleVoice v;
+  if (mode == VehicleMode::Parked || f == VehicleFamily::Unknown) return v;
+  const double speed = std::isfinite(speedMps) && speedMps > 0 ? speedMps : 0.0;
+  const double moving = smoothstep(1.0, 6.0, speed);
+  const bool hasIdle = vehicleIdleEvent(f)[0] != 0;
+  if (f == VehicleFamily::Bike) {
+    // A bike only ticks while it rolls.
+    v.drive = smoothstep(0.3, 2.0, speed);
+    v.pitch = 0.7 + 0.6 * smoothstep(0.0, 8.0, speed);
+    return v;
+  }
+  v.idle = hasIdle ? powerA(moving) : 0.0;
+  v.drive = hasIdle ? powerB(moving) : smoothstep(0.5, 4.0, speed); // EV: tyres and whine only when moving
+  double pitch = 0.8 + speed / 25.0;
+  v.pitch = pitch > 1.6 ? 1.6 : pitch;
+  const double wear = clamp01(wear01);
+  const double busy = (braking || mode == VehicleMode::Pulling) ? 1.25 : 1.0;
+  const double r = wear * busy * (0.5 + 0.5 * moving);
+  v.rattle = r > 1.0 ? 1.0 : r;
+  return v;
+}
+
 SkipAction skipCueAction(const char* cue) {
   if (!cue) return SkipAction::None;
   static const struct { const char* name; SkipAction a; } kMap[] = {

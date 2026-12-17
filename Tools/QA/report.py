@@ -92,6 +92,13 @@ def main():
     if checks:
         p(f"- Save/load round trips (save at each death, load, play both through the time-skip): {checks} done, "
           f"**{save_bad} failed**")
+    sizes = [(int(r.get("save_bytes_max") or 0), int(r.get("years") or 0), r) for r in runs if r.get("save_bytes_max")]
+    if sizes:
+        biggest = max(sizes, key=lambda t: t[0])
+        long_runs = [b for b, y, _ in sizes if y >= 500]
+        p(f"- Save size: median largest {med([b for b, _, _ in sizes]) / 1e6:.1f} MB, worst {biggest[0] / 1e6:.1f} MB "
+          f"({biggest[2]['policy']} seed {biggest[2]['seed']}, {biggest[1]} years)"
+          + (f"; runs of 500+ years median {med(long_runs) / 1e6:.1f} MB" if long_runs else ""))
     p(f"- World invariant violations: **{sum(e[0] for e in by_rule.values())}** across {len(by_rule)} rules")
     if by_rule:
         p()
