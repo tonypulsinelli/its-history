@@ -9,6 +9,7 @@
 #include "Async/Async.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "HAL/FileManager.h"
 #include "HAL/IConsoleManager.h"
 #include "HAL/PlatformProcess.h"
 #include "Kismet/GameplayStatics.h"
@@ -429,17 +430,117 @@ void UIHSimSubsystem::StartNewRun(int32 Seed)
 	UE_LOG(LogItsHistory, Log, TEXT("New run: seed %d, %s founded in %d with %d residents; first life born %d."),
 		RunSeed, *Settings->TownName, W.cfg.town.startYear, TownPop, W.year());
 
+	AnnounceFreshSim(TEXT("new run"));
+}
+
+void UIHSimSubsystem::AnnounceFreshSim(const TCHAR* Why)
+{
 	TrackedPerson = GetPlayerPerson();
 	DayAccumulator = 0.f;
 	Focus = FIHFocus();
 	LastSkip = FIHTimeSkipView();
 	LastLife = FIHLifeView();
+	bBirthChoiceAnnounced = false;
+	RefreshUpkeep();
 	RefreshEchoes();
 	OnSimReadyNative.Broadcast(*Sim);
-	// Listeners always see a fresh run as (Living or Ended) from Boot, so they rebuild.
+	// Listeners always see a fresh run (or a loaded one) as (Living or Ended) from Boot, so they rebuild.
 	Phase = EIHPhase::Boot;
 	SetPhase(Sim->state() == ih::RunState::Alive ? EIHPhase::Living : EIHPhase::Ended);
 	OnStepped.Broadcast();
+	UE_LOG(LogItsHistory, Log, TEXT("IH_SIM_READY %s run=%d"), Why, RunNumber);
+}
+
+// --- save / load (SLC-17) ----------------------------------------------------
+
+namespace
+{
+	bool ValidSlot(const FString& Slot)
+	{
+		if (Slot.IsEmpty() || Slot.Len() > 64) return false;
+		for (const TCHAR Ch : Slot)
+		{
+			if (!FChar::IsAlnum(Ch) && Ch != TEXT('-') && Ch != TEXT('_')) return false;
+		}
+		return true;
+	}
+}
+
+FString UIHSimSubsystem::SlotPath(const FString& Slot)
+{
+	return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("SaveGames"), Slot + TEXT(".ihsave"));
+}
+
+bool UIHSimSubsystem::HasSaveInSlot(const FString& Slot) const
+{
+	return ValidSlot(Slot) && FPaths::FileExists(SlotPath(Slot));
+}
+
+bool UIHSimSubsystem::SaveToSlot(const FString& Slot, FText& OutError)
+{
+	if (!ValidSlot(Slot)) { OutError = LOCTEXT("SaveBadSlot", "That save name can't be used."); return false; }
+	if (!IsSimReadable() || (Phase != EIHPhase::Living && Phase != EIHPhase::Ended))
+	{
+		OutError = LOCTEXT("SaveBusy", "You can save while a life is being lived, or after the run ends.");
+		return false;
+	}
+	const std::string Bytes = Sim->save();
+	TArray<uint8> Data;
+	Data.Append(reinterpret_cast<const uint8*>(Bytes.data()), int32(Bytes.size()));
+	// Write beside the slot first, then swap it in, so a crash mid-write never eats the old save.
+	const FString Path = SlotPath(Slot);
+	const FString Temp = Path + TEXT(".tmp");
+	IFileManager& FM = IFileManager::Get();
+	if (!FFileHelper::SaveArrayToFile(Data, *Temp) || !FM.Move(*Path, *Temp, true, true))
+	{
+		FM.Delete(*Temp, false, true, true);
+		OutError = LOCTEXT("SaveWriteFailed", "The save couldn't be written to disk.");
+		UE_LOG(LogItsHistory, Error, TEXT("IH_SAVE failed slot=%s path=%s"), *Slot, *Path);
+		return false;
+	}
+	UE_LOG(LogItsHistory, Display, TEXT("IH_SAVE slot=%s bytes=%d day=%d hash=%016llx"),
+		*Slot, Data.Num(), int32(Sim->world().today), (unsigned long long)Sim->stateHash());
+	return true;
+}
+
+bool UIHSimSubsystem::LoadFromSlot(const FString& Slot, FText& OutError)
+{
+	if (!ValidSlot(Slot)) { OutError = LOCTEXT("LoadBadSlot", "That save name can't be used."); return false; }
+	TArray<uint8> Data;
+	if (!FFileHelper::LoadFileToArray(Data, *SlotPath(Slot), FILEREAD_Silent))
+	{
+		OutError = LOCTEXT("LoadMissing", "There's no save by that name.");
+		return false;
+	}
+	// Stop any time-skip worker before touching the sim (as StartNewRun does).
+	if (Agent) Agent->Cancel();
+	if (SkipFuture.IsValid()) SkipFuture.Wait();
+	bWorkerBusy = false;
+	if (Agent) Agent->Rearm();
+	if (!Sim) StartNewRun(0); // narrative, hooks and the agent come from a running game
+
+	std::string Error;
+	const std::string Bytes(reinterpret_cast<const char*>(Data.GetData()), size_t(Data.Num()));
+	if (!Sim->load(Bytes, Error))
+	{
+		OutError = FText::Format(LOCTEXT("LoadRejected", "That save couldn't be read ({0})."), FText::FromString(ToF(Error)));
+		UE_LOG(LogItsHistory, Error, TEXT("IH_LOAD rejected slot=%s: %s"), *Slot, *ToF(Error));
+		return false;
+	}
+	{
+		// Facts and achievements queued by the replaced world are not news any more.
+		FScopeLock Lock(&PendingLock);
+		PendingFacts.Reset();
+		PendingAchievements.Reset();
+	}
+	++RunNumber; // caches keyed on the run (NPC day plans, vehicles, build, interiors, audio) rebuild
+	const ih::World& W = Sim->world();
+	SecondsPerSimDay = FMath::Max(0.01, ih::realSecondsPerSimDay(W.cfg, ToS(UIHSettings::PresetName(GetLifePreset()))));
+	CurrentLifeGap = W.playerSoul != ih::kNone ? W.soul(W.playerSoul).lastGapYears : 0;
+	UE_LOG(LogItsHistory, Display, TEXT("IH_LOAD slot=%s bytes=%d day=%d hash=%016llx run=%d"),
+		*Slot, Data.Num(), int32(W.today), (unsigned long long)Sim->stateHash(), RunNumber);
+	AnnounceFreshSim(TEXT("loaded"));
+	return true;
 }
 
 void UIHSimSubsystem::SetPhase(EIHPhase NewPhase)
@@ -1472,6 +1573,24 @@ namespace
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
 		{
 			if (UIHSimSubsystem* S = SubsystemFor(World)) S->StartNewRun(Args.Num() > 0 ? FCString::Atoi(*Args[0]) : 0);
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdSave(TEXT("ih.save"), TEXT("ih.save [slot]: save the run (default slot quick)"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			FText Error;
+			if (UIHSimSubsystem* S = SubsystemFor(World))
+				if (!S->SaveToSlot(Args.Num() > 0 ? Args[0] : FString(TEXT("quick")), Error))
+					UE_LOG(LogItsHistory, Warning, TEXT("IH_SAVE refused: %s"), *Error.ToString());
+		}));
+
+	FAutoConsoleCommandWithWorldAndArgs CmdLoad(TEXT("ih.load"), TEXT("ih.load [slot]: load a saved run (default slot quick)"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString>& Args, UWorld* World)
+		{
+			FText Error;
+			if (UIHSimSubsystem* S = SubsystemFor(World))
+				if (!S->LoadFromSlot(Args.Num() > 0 ? Args[0] : FString(TEXT("quick")), Error))
+					UE_LOG(LogItsHistory, Warning, TEXT("IH_LOAD refused: %s"), *Error.ToString());
 		}));
 
 	FAutoConsoleCommandWithWorldAndArgs CmdHash(TEXT("ih.hashcheck"),

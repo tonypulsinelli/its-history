@@ -391,6 +391,24 @@ void AIHShotDirector::BuildSmoke()
 		if (Sim() && Living()) { Sim()->SetSpeed(EIHSpeed::Paused); Sim()->AdvanceToAge(30.f); Sim()->SetSpeed(EIHSpeed::Normal); }
 	});
 	Add(3.0f, TEXT("age shot"), [=, this]() { Unblock(); Shot(TEXT("07_age30")); });
+	// SLC-17: save at 30, live two more weeks, load the save back. IH_SAVE and IH_LOAD log the state hash: they must match,
+	// the run number must go up, and the game must still be Living afterwards.
+	Add(0.5f, TEXT("save"), [=, this]()
+	{
+		FText Error;
+		const bool bSaved = Sim() && Living() && Sim()->SaveToSlot(TEXT("smoke"), Error);
+		Say(FString::Printf(TEXT("step save ok=%d %s"), bSaved ? 1 : 0, *Error.ToString()));
+		if (bSaved) { Sim()->SetSpeed(EIHSpeed::Paused); Sim()->AdvanceWeeks(2); Sim()->SetSpeed(EIHSpeed::Normal); }
+	});
+	Add(1.0f, TEXT("load"), [=, this]()
+	{
+		FText Error;
+		const int32 RunBefore = Sim() ? Sim()->GetRunNumber() : -1;
+		const bool bLoaded = Sim() && Sim()->HasSaveInSlot(TEXT("smoke")) && Sim()->LoadFromSlot(TEXT("smoke"), Error);
+		Say(FString::Printf(TEXT("step load ok=%d run %d->%d living=%d %s"), bLoaded ? 1 : 0, RunBefore,
+			Sim() ? Sim()->GetRunNumber() : -1, Living() ? 1 : 0, *Error.ToString()));
+	});
+	Add(3.0f, TEXT("load shot"), [=, this]() { Unblock(); Shot(TEXT("07a_loaded")); });
 	Add(0.5f, TEXT("dare adult"), [=]() { TryDare(TEXT("adult")); });
 	Add(3.0f, TEXT("dare adult shot"), [=, this]() { Unblock(); Shot(TEXT("07b_dare_adult")); });
 	Add(0.5f, TEXT("die"), [=, this]() { Say(TEXT("step die")); if (Sim() && Living()) Sim()->DebugDie(TEXT("Heart failure")); });

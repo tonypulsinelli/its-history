@@ -71,6 +71,20 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Run")
 	void StartNewRun(int32 Seed = 0);
 
+	// SLC-17 save/load. A slot is a plain name (letters, digits, - and _) saved as
+	// Saved/SaveGames/<Slot>.ihsave. Saving needs a readable sim (not mid time-skip).
+	// Loading replaces the whole town and life: it bumps GetRunNumber() (so studios
+	// that cache by run, like NPC life's day plan, rebuild), then re-announces the
+	// sim like a new run (OnSimReadyNative, Boot -> Living/Ended, OnStepped).
+	// On failure nothing changes and OutError says why.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Run")
+	bool SaveToSlot(const FString& Slot, FText& OutError);
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Run")
+	bool LoadFromSlot(const FString& Slot, FText& OutError);
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
+	bool HasSaveInSlot(const FString& Slot) const;
+	static FString SlotPath(const FString& Slot);
+
 	// Life length preset for this session (never saved to settings). Applies to the
 	// running clock at once and to later runs; StartNewRun keeps it.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Run")
@@ -296,6 +310,7 @@ public:
 
 private:
 	void StepOneDay();
+	void AnnounceFreshSim(const TCHAR* Why);
 	void StepToWeekEnd();
 	void AfterSteps();
 	void DetectLifeChange();
