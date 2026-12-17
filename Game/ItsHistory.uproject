@@ -135,6 +135,47 @@
 				"CoreUObject",
 				"ItsHistorySim"
 			]
+		},
+		{
+			"Name": "ItsHistoryVehicles",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"ItsHistorySim",
+				"ItsHistoryNPC"
+			]
+		},
+		{
+			"Name": "ItsHistoryInteriors",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"ItsHistorySim",
+				"ItsHistoryBuild"
+			]
+		},
+		{
+			"Name": "ItsHistoryWorld",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"CoreUObject",
+				"ItsHistorySim"
+			]
+		},
+		{
+			"Name": "ItsHistoryQA",
+			"Type": "Editor",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [
+				"Engine",
+				"ItsHistorySim"
+			]
 		}
 	],
 	"Plugins": [
