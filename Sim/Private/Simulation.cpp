@@ -86,7 +86,7 @@ void Simulation::step() {
 
 void Simulation::weekly() {
   World& w = *world_;
-  w.playerActionsUsed = 0;
+  if (w.today % w.playerActionPeriodDays() == 0) w.playerActionsUsed = 0; // SIM-34
   w.refreshLiving();
   if (w.runState == RunState::Alive && w.agent && api_->alive()) w.agent->takeTurn(*api_);
   sys::weeklyTownLife(w); // before the life events: this week's calendar and weather
@@ -140,7 +140,14 @@ bool PlayerApi::alive() const {
 }
 
 int PlayerApi::actionsLeft() const {
-  return std::max(0, sim_.world().cfg.player.actionsPerWeek - sim_.world().playerActionsUsed);
+  return std::max(0, sim_.world().cfg.player.actionsPerPeriod - sim_.world().playerActionsUsed);
+}
+
+int PlayerApi::actionsRefillInDays() const {
+  const World& w = sim_.world();
+  const Day period = w.playerActionPeriodDays();
+  const Day into = ((w.today % period) + period) % period;
+  return int(period - into);
 }
 
 bool PlayerApi::spend() {

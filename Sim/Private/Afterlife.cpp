@@ -287,6 +287,7 @@ static void incarnate(World& w, PersonId child) {
   s.lifeIntroductions.clear();
   s.lifeWrongStories.clear();
   s.lifeFeudPairs.clear();
+  w.playerActionsUsed = 0; // SIM-34: a new life starts with a full action budget
   w.endGap(child, plan.causalRule); // reads w.rebirth, so before it is cleared
   w.rebirth = RebirthPlan{};
   w.runState = RunState::Alive;

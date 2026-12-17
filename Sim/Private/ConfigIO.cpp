@@ -378,7 +378,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
   });
   v.obj("player", [&] {
     auto& p = c.player;
-    v.f("actionsPerWeek", p.actionsPerWeek);
+    v.f("actionsPerPeriod", p.actionsPerPeriod);
+    v.f("actionPeriodDays", p.actionPeriodDays);
     v.f("sabotageRomanceHit", p.sabotageRomanceHit);
     v.f("sabotageAffinityHit", p.sabotageAffinityHit);
     v.f("sabotageCaughtBase", p.sabotageCaughtBase);

@@ -209,7 +209,12 @@ public:
   bool extinct = false;
   SoulId playerSoul = kNone;
   PlayerAgent* agent = nullptr; // not owned, not saved
-  int playerActionsUsed = 0;
+  int playerActionsUsed = 0; // this action period (SIM-34)
+  // player.actionPeriodDays rounded up to whole weeks, at least one week, at most 100 years.
+  int playerActionPeriodDays() const {
+    const int d = cfg.player.actionPeriodDays > 100 * kDaysPerYear ? 100 * kDaysPerYear : cfg.player.actionPeriodDays;
+    return d <= kDaysPerWeek ? kDaysPerWeek : (d + kDaysPerWeek - 1) / kDaysPerWeek * kDaysPerWeek;
+  }
 
   // Living (present) people, rebuilt each tick, ordered by id.
   std::vector<PersonId> living;

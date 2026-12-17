@@ -116,23 +116,25 @@ std::vector<ProbeResult> runProbes(const SimConfig& cfg) {
 
   // --- 1. The weekly action budget holds across verbs -----------------------
   {
-    ProbeResult p = make("action_budget", "S2", "Three actions a week, whatever the verb");
+    ProbeResult p = make("action_budget", "S2", "The action budget holds across verbs");
     const uint64_t seed = reachAny(r, cfg, 1, 20);
     if (!seed) { p.status = "info"; p.detail = "could not reach an adult player"; }
     else {
       r.agent.quiet = true;
-      r.sim->step(); // fresh week, no turn taken
+      r.sim->step(); // no turn taken
       World& w = r.w();
+      w.playerActionsUsed = 0; // a full budget whatever the period (SIM-34)
       const PersonId me = r.api().self().id;
       int ok = 0;
       for (PersonId t : w.living)
         if (t != me && ok < 10) ok += r.api().befriend(t) ? 1 : 0;
-      p.detail = std::to_string(ok) + " befriend calls succeeded in one week (budget " +
-                 std::to_string(w.cfg.player.actionsPerWeek) + ").";
-      if (ok != w.cfg.player.actionsPerWeek) p.status = "FAIL";
+      p.detail = std::to_string(ok) + " befriend calls succeeded on a full budget (budget " +
+                 std::to_string(w.cfg.player.actionsPerPeriod) + ").";
+      if (ok != w.cfg.player.actionsPerPeriod) p.status = "FAIL";
       // Which verbs are free (cost no action)? Fresh week, fresh baseline per verb.
       std::string free;
       r.sim->step();
+      r.w().playerActionsUsed = 0;
       auto costs = [&](const char* name, const std::function<void()>& fn) {
         if (!r.api().alive()) return;
         const int before = r.api().actionsLeft();

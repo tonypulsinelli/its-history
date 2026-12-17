@@ -77,7 +77,7 @@ HudVM buildHud(const World& w, SoulId soul, const HudInput& in) {
   vm.birthYear = w.yearOf(p.birthDay);
   vm.stage = w.stageOf(p);
   vm.stageLabel = stageLabel(vm.stage);
-  vm.actionsLeft = std::max(0, w.cfg.player.actionsPerWeek - w.playerActionsUsed);
+  vm.actionsLeft = std::max(0, w.cfg.player.actionsPerPeriod - w.playerActionsUsed);
 
   if (!in.nearby.empty()) {
     const detail::EchoIndex echoes = detail::buildEchoIndex(w, soul);

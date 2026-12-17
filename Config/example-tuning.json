@@ -9,5 +9,5 @@
       { "minYears": 41, "maxYears": 80, "weight": 20 }
     ]
   },
-  "player": { "actionsPerWeek": 2 }
+  "player": { "actionsPerPeriod": 2 }
 }

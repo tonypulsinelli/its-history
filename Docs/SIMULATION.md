@@ -80,7 +80,10 @@ is lived:
 The game (or the headless runner) implements `PlayerAgent`:
 
 - `takeTurn(PlayerApi&)` once a week: social verbs (`befriend`, `insult`,
-  `flirt`, `sabotage`, `tellFact`) cost one of `player.actionsPerWeek`; life
+  `flirt`, `sabotage`, `tellFact`) cost one of `player.actionsPerPeriod`
+  (SIM-34: refilled every `player.actionPeriodDays`, rounded up to whole weeks, at
+  the week when `today % period == 0`; defaults 3 every 7 days; the game sets the
+  period to its played day, 364, and a few actions; `actionsRefillInDays()`); life
   verbs (`writeDiary`, `writeDeadLetter`, `readRecord`, `hearStory`,
   `hearStoryFrom`, `visitHeadstone`, `actOnPastLife`, `die`).
 - `takeRisk(what)`: do something dangerous, a dare at `health.plainRiskDanger`
