@@ -148,6 +148,25 @@ struct SmokeDef {
   double puffStartScale = 0.35;        // quad scale at birth (1 = 1 m)
   double puffEndScale = 2.8;           // and at death
   double puffAlpha = 0.45;             // peak opacity
+  double awayUse = 0.2;                // share of burning left when nobody is home (banked fire)
+};
+
+// Dust kicked up by feet on dry ground: summer roads, no rain, no snow.
+struct FootDustDef {
+  double summerPeak = 1.5;            // season of the driest ground (mid-summer)
+  double seasonWidth = 1.3;
+  double offSeason = 0.25;            // dryness outside summer, before weather
+  double minSpeedCmPerSec = 40.0;     // standing still kicks up nothing
+  double fullSpeedCmPerSec = 320.0;   // a run kicks up the most
+  double stepPeriodSec = 0.55;        // steady cadence (walk and run alike)
+  double puffLifeSec = 1.3;
+  double riseCmPerSec = 14.0;
+  double sideCm = 11.0;               // left/right foot offset
+  double startScale = 0.08, endScale = 0.45;
+  double alpha = 0.22;
+  double windCarryCmPerSec = 70.0;    // world-space drift at wind 1 (caller applies it with Puff::age)
+  double maxDistanceCm = 3000.0;
+  std::string colour = "#B8A88A";     // dry road dust
 };
 
 // Particle layer during the time-skip. Cinematics owns the sequence and hands
@@ -202,6 +221,7 @@ struct Config {
   TimeSkipDef timeSkip;
   BreathDef breath;
   FallsDef falls;
+  FootDustDef footDust;
 };
 
 const Config& defaultConfig();

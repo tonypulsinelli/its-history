@@ -37,7 +37,8 @@ public class ItsHistoryAnimation : ModuleRules
 			"Core", "CoreUObject", "Engine", "ItsHistorySim"
 		});
 		// ANM-10: UIHPlayerBodyComponent finds GASP's loops by name in the asset registry.
-		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry" });
+		// ANM-12: age motion (ihc::motionFor) through UIHCharacterLooks::AgeMotionFor.
+		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "ItsHistoryCharacters" });
 
 		// Packaged builds read the tables from Content/ItsHistory/Core/Data/ (NonUFS, like
 		// the NPC and Narrative data); editor builds also fall back to the repo's Data/.

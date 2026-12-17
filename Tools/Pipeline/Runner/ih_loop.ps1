@@ -72,7 +72,7 @@ function Get-Cap($name) { return Get-Setting $name $script:DefaultCapMin }
 
 # Steps that start no Unreal process and use little memory: they skip the memory guard.
 function Get-LightSteps {
-  return @('loggrep', 'close_editor', 'enginefile', 'listdl', 'findfab', 'wait_no_editor')
+  return @('loggrep', 'close_editor', 'enginefile', 'listdl', 'findfab', 'wait_no_editor', 'whyreboot')
 }
 
 # Overridable in tests. Physical memory in GB: @{ free = ...; total = ... }, or $null if unknown.
@@ -616,6 +616,14 @@ if (-not $Once) {
 }
 Read-History
 Move-Interrupted
+# PIP-13: after a restart, say why the PC went down (Windows System event log; read-only, a few seconds).
+$why = Join-Path $Tools 'whyreboot.ps1'
+if (-not $IsLinux -and (Test-Path $why)) {
+  try {
+    $v = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $why -Hours 24 2>$null | Select-Object -First 1
+    if ($v) { Log ("restart check: " + $v + " (logs\reboots.txt)") }
+  } catch { Log ("restart check failed: " + $_.Exception.Message) }
+}
 Log ("loop started (pid $PID, v3.3 parallel queue" + $(if ($Once) { ', once' } else { '' }) + ')')
 Write-Status $null
 if ($Once) { $null = Invoke-Pass; exit 0 }
