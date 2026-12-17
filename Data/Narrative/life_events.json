@@ -5871,6 +5871,43 @@
       ],
       "simStatus": "needs_sim",
       "note": "SIM-17 (agreed 17 Dec): building(self.household.home).listed; fires once per household. Plaque text is templates.HeritagePlaque."
+    },
+    {
+      "id": "adult_town_hall_ashes",
+      "stage": "Adult",
+      "alsoStages": ["Adolescent", "Elder"],
+      "ageRange": [10, 105],
+      "status": "proposal",
+      "trigger": { "when": ["building(town_hall).stage == EmptyLot"] },
+      "weight": 8.0,
+      "cooldownYears": 99,
+      "location": "town_hall",
+      "text": [
+        "Town Hall burned in the night. By morning it's a black shell on Main Street, still ticking as it cools. The basement archive went with it: births, deaths, deeds, letters. All of it.",
+        "Where Town Hall stood there's a fence, a smell that won't leave, and a hand-lettered sign taped to it: COUNCIL MEETS AT THE DINER UNTIL FURTHER NOTICE."
+      ],
+      "choices": [
+        {
+          "id": "adult_town_hall_ashes_sift",
+          "label": "Help sift what's left",
+          "effects": { "culture.memory": 0.002, "familiarity": { "value": 0.03, "with": "everyone_present" } },
+          "resultText": "Gloves, buckets, a long table on the lawn. Mostly ash. One marriage certificate, scorched at the edges, that nobody comes to claim."
+        },
+        {
+          "id": "adult_town_hall_ashes_almanac",
+          "label": "Ask whether the Almanac survived",
+          "effects": { "uncanny": 0.01 },
+          "resultText": "It did. The firefighters found it in the middle of the wreck without a single page singed. Nobody can explain it, so nobody tries."
+        },
+        {
+          "id": "adult_town_hall_ashes_watch",
+          "label": "Stand with the crowd and watch it smoke",
+          "effects": { "culture.trust": 0.001 },
+          "resultText": "Half the town is out there in coats over pajamas. Somebody brings coffee. Nobody says much. It's the most together the town has been in years."
+        }
+      ],
+      "simStatus": "implemented",
+      "note": "QA-31 / SIM-16 (Allegedly): Town Hall can burn (rare civic event, about 0.4% a year) and stand as an EmptyLot until the treasury rebuilds it about 6 years later. Public records kept there are lost; the Almanac is permanent and survives. Fires once per life while the lot is empty."
     }
   ]
 }
