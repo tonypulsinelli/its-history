@@ -536,6 +536,55 @@ static void testEchoMotes() {
   for (const Puff& p : a) CHECK(p.x == p.x && p.z == p.z);
 }
 
+static void testSmokeHomeAndDust() {
+  const Config& c = defaultConfig();
+  // Find a building that burns wood, on a winter evening.
+  SmokeInput in;
+  in.occupied = true; in.season = 3.5; in.hour = 18.5;
+  for (uint64_t id = 1; id < 50; ++id) { in.buildingId = id; if (hasFireplace(c, id)) break; }
+  const Smoke unknown = evaluateSmoke(c, in);
+  in.homeShare = 1.0; const Smoke all = evaluateSmoke(c, in);
+  in.homeShare = 0.0; const Smoke none = evaluateSmoke(c, in);
+  in.homeShare = 0.5; const Smoke half = evaluateSmoke(c, in);
+  CHECK(unknown.active && all.active && unknown.use == all.use);
+  CHECK(none.use < half.use && half.use < all.use);
+  CHECK(std::fabs(none.use - all.use * c.smoke.awayUse) < 1e-9);
+  in.homeShare = std::nan(""); CHECK(evaluateSmoke(c, in).use == all.use); // NaN = unknown
+
+  // Dryness: summer dust, rain and snow put it out.
+  Weather dry;
+  CHECK(groundDryness(c, 1.5, dry) > 0.95);
+  CHECK(groundDryness(c, 3.5, dry) < groundDryness(c, 1.5, dry));
+  Weather wet = dry; wet.rain = 1.0; CHECK(groundDryness(c, 1.5, wet) == 0.0);
+  Weather snowy = dry; snowy.snowCover = 1.0; CHECK(groundDryness(c, 1.5, snowy) == 0.0);
+
+  std::vector<Puff> a, b;
+  footDust(c, 1.0, 0.0, 3, 2.0, a); CHECK(a.empty());       // standing still
+  footDust(c, 0.0, 300.0, 3, 2.0, a); CHECK(a.empty());     // wet ground
+  footDust(c, 1.0, 300.0, 3, 2.0, a); CHECK(!a.empty());
+  for (const Puff& p : a) CHECK(p.x < 0.0 && p.z > 0.0 && p.alpha >= 0.0 && p.alpha <= c.footDust.alpha);
+  // Smooth in time and in speed: no visible puff jumps a frame later.
+  int pops = 0;
+  for (int f = 0; f < 600; ++f) {
+    const double v0 = 150.0 + 100.0 * std::sin(f * 0.01), v1 = 150.0 + 100.0 * std::sin((f + 1) * 0.01);
+    footDust(c, 0.8, v0, 9, f / 60.0, a);
+    footDust(c, 0.8, v1, 9, (f + 1) / 60.0, b);
+    for (const Puff& p : a) {
+      if (p.alpha < 0.01) continue;
+      double best = 1e30;
+      for (const Puff& q : b) {
+        // The walker moves on: compare in the ground frame (x + distance walked).
+        const double d = std::fabs((p.x - v0 / 60.0) - q.x) + std::fabs(p.y - q.y) + std::fabs(p.z - q.z);
+        if (d < best) best = d;
+      }
+      if (best > 6.0) ++pops;
+    }
+  }
+  CHECK(pops == 0);
+  footDust(c, std::nan(""), 1e300, 1, 1e300, a);
+  for (const Puff& p : a) CHECK(p.x == p.x);
+}
+
 static void testRainLean() {
   const Config& c = defaultConfig();
   std::vector<Particle> still, windy;
@@ -571,6 +620,7 @@ int main(int argc, char** argv) {
     {"robust_and_smooth", testRobustAndSmooth},
     {"falls", testFalls},
     {"echo_motes", testEchoMotes},
+    {"smoke_home_and_dust", testSmokeHomeAndDust},
   };
   int ran = 0;
   for (const T& t : tests) {

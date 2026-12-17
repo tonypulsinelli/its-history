@@ -7,6 +7,7 @@
 #include "IHLightingAtmosphere.h"
 #include "IHSimSubsystem.h"
 #include "IHVfxSubsystem.h"
+#include "IHWhereabouts.h"
 #include "ItsHistorySim.h"
 
 #include "Camera/PlayerCameraManager.h"
@@ -195,6 +196,7 @@ void AIHVfxDirector::LoadAssets()
 	SmokeField = MakeField(TEXT("Vfx_chimney_smoke"), SoftMat);
 	BreathField = MakeField(TEXT("Vfx_breath"), SoftMat);
 	MoteField = MakeField(TEXT("Vfx_echo_motes"), SoftMat);
+	DustField = MakeField(TEXT("Vfx_foot_dust"), SoftMat);
 	FallsFields.Reset();
 	FallsFields.Add(MakeField(TEXT("Vfx_falls_spray"), SoftMat));
 	FallsFields.Add(MakeField(TEXT("Vfx_falls_mist"), SoftMat));
@@ -333,6 +335,7 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	if (SmokeField) SmokeField->SetHiddenInGame(!bEnabled);
 	if (BreathField) BreathField->SetHiddenInGame(!bEnabled);
 	if (MoteField) MoteField->SetHiddenInGame(!bEnabled);
+	if (DustField) DustField->SetHiddenInGame(!bEnabled);
 	if (RainbowQuad) RainbowQuad->SetHiddenInGame(!bEnabled);
 	for (UInstancedStaticMeshComponent* F : FallsFields)
 	{
@@ -393,6 +396,11 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 		L = ihv::evaluateDying(ihv::defaultConfig(), DyingAlpha, bReduceMotion);
 	}
 
+	if (Time - HomeScanAt >= 5.0)
+	{
+		HomeScanAt = Time;
+		ScanWhoIsHome(M);
+	}
 	if (Time - ScanAt >= ScanSeconds)
 	{
 		ScanAt = Time;
@@ -404,6 +412,7 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	Count += UpdateSmoke(M, Time, bSkipping);
 	Count += UpdateBreath(M, Time, (bSkipping || bDying) ? 0.0 : Breath);
 	Count += UpdateFalls(M, Time);
+	Count += UpdateFootDust(M, Time, bSkipping || bDying);
 	Count += UpdateEchoes(M, Time);
 	LastParticleCount = Count;
 }
@@ -527,6 +536,7 @@ void AIHVfxDirector::Scan(const FMoment& M)
 		Ch.bOccupied = V.Residents > 0 && V.Stage != EIHBuildingStage::Ruin && V.Stage != EIHBuildingStage::EmptyLot;
 		Ch.bHasChimney = B->Kind == EIHBuildingKind::House;
 		Ch.Condition = V.Condition;
+		if (const float* Share = HomeShare.Find(V.Id)) Ch.HomeShare = *Share;
 		// Art kits mark the flue with a component tagged "Chimney"; the placeholder uses the roof's top.
 		bool bTagged = false;
 		TArray<USceneComponent*> Scene;
@@ -647,6 +657,7 @@ int32 AIHVfxDirector::UpdateSmoke(const FMoment& M, double Time, bool bSkipping)
 			ihv::SmokeInput In;
 			In.buildingId = Ch.Id;
 			In.occupied = Ch.bOccupied;
+			In.homeShare = Ch.HomeShare;
 			In.hasChimney = Ch.bHasChimney;
 			In.condition = Ch.Condition;
 			In.season = M.Season;
@@ -718,6 +729,88 @@ int32 AIHVfxDirector::UpdateBreath(const FMoment& M, double Time, double Breath)
 		}
 	}
 	WriteInstances(BreathField, Xf, Col, Emi);
+	return Xf.Num();
+}
+
+void AIHVfxDirector::ScanWhoIsHome(const FMoment& M)
+{
+	// Ask NPC life's planner where each resident is right now. Without a planner
+	// (or when it has no answer for someone) the building stays "unknown" and
+	// smoke follows the season and the hour alone.
+	HomeShare.Reset();
+	const UIHSimSubsystem* Sim = UIHSimSubsystem::Get(this);
+	if (!Sim || !Sim->HasRun() || Sim->GetPhase() == EIHPhase::TimeSkip || !FIHWhereaboutsHooks::Provider) return;
+	const FIHDate Date = Sim->GetDate();
+	TMap<int32, FIntPoint> Counts; // building id -> (home, asked)
+	TSet<int32> Unknown;
+	for (const int32 Id : Sim->GetLivingPeople())
+	{
+		FIHPersonView P;
+		if (!Sim->GetPerson(Id, P) || P.Home < 0 || P.bIsPlayer) continue;
+		FIHWhereabouts W;
+		if (!FIHWhereaboutsHooks::Provider(P, Date, float(M.Hour), W))
+		{
+			Unknown.Add(P.Home);
+			continue;
+		}
+		FIntPoint& C = Counts.FindOrAdd(P.Home);
+		C.Y += 1;
+		if (!W.bOutdoors && W.Place == P.Home) C.X += 1;
+	}
+	for (const TPair<int32, FIntPoint>& C : Counts)
+	{
+		if (C.Value.Y > 0 && !Unknown.Contains(C.Key)) HomeShare.Add(C.Key, float(C.Value.X) / float(C.Value.Y));
+	}
+}
+
+int32 AIHVfxDirector::UpdateFootDust(const FMoment& M, double Time, bool bHide)
+{
+	if (!DustField) return 0;
+	const ihv::Config& C = ihv::defaultConfig();
+	TArray<FTransform> Xf;
+	TArray<FLinearColor> Col;
+	TArray<float> Emi;
+	ihv::Weather W;
+	W.rain = M.Rain;
+	W.snow = M.Snow;
+	W.snowCover = M.SnowCover;
+	const double Dry = bHide ? 0.0 : ihv::groundDryness(C, M.Season, W);
+	if (Dry > 0.01 && DustField->IsVisible())
+	{
+		const ihv::Rgb Colour = ihv::hexToRgb(C.footDust.colour.c_str());
+		const double Rad = FMath::DegreesToRadians(M.WindDirDeg);
+		const FVector Wind = FVector(FMath::Cos(Rad), FMath::Sin(Rad), 0.0) * M.Wind;
+		const double MaxD2 = FMath::Square(C.footDust.maxDistanceCm);
+		std::vector<ihv::Puff> Puffs;
+		int32 People = 0;
+		for (TActorIterator<AIHCharacter> It(GetWorld()); It && People < 40; ++It)
+		{
+			const AIHCharacter* P = *It;
+			if (P->IsHidden() || P->IsIndoors()) continue;
+			const FVector Loc = P->GetActorLocation();
+			if (FVector::DistSquared(Loc, M.Camera) > MaxD2) continue;
+			const FVector Vel = P->GetVelocity();
+			const double Speed = FVector(Vel.X, Vel.Y, 0.0).Size();
+			if (Speed < C.footDust.minSpeedCmPerSec) continue;
+			++People;
+			FVector Origin, Extent;
+			P->GetActorBounds(true, Origin, Extent);
+			const FVector Feet = FVector(Loc.X, Loc.Y, Origin.Z - Extent.Z);
+			const FVector Fwd = FVector(Vel.X, Vel.Y, 0.0) / Speed;
+			const FVector Left = FVector(-Fwd.Y, Fwd.X, 0.0);
+			ihv::footDust(C, Dry, Speed, uint64(P->GetSimId()) + 991, Time, Puffs);
+			for (const ihv::Puff& D : Puffs)
+			{
+				const FVector Drift = Wind * (C.footDust.windCarryCmPerSec * D.age);
+				const FVector At = Feet + Fwd * D.x + Left * D.y + FVector(0.0, 0.0, D.z) + Drift;
+				const FRotator Face = FRotator(-90.0, (M.Camera - At).Rotation().Yaw, 0.0);
+				Xf.Add(FTransform(Face, At, FVector(D.scale)));
+				Col.Add(ToLinear(Colour, D.alpha));
+				Emi.Add(0.f);
+			}
+		}
+	}
+	WriteInstances(DustField, Xf, Col, Emi);
 	return Xf.Num();
 }
 
