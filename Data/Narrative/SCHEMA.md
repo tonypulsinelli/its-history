@@ -20,7 +20,7 @@ Every file in `Data/Narrative/` follows this spec. The validator
 | `achievements.json` | Every achievement: name, public description, condition, sim status. |
 | `causal_loops.json` | Deterministic outcomes: conditions, hints planted in the world, reveal text. |
 | `npc_lines.json` | Lines townsfolk say aloud (Libs/NPC): condolences, wedding congratulations, greetings, farewells and replies, by the speaker's feeling toward the listener. |
-| `beats.json` | Gameplay's played-day copy: school and workplace beat decks, milestone scenes, chapter cards, dare place names. Checked against `Data/Gameplay/gameplay.json`. |
+| `beats.json` | Gameplay's played-day copy: school and workplace beat decks, quiet-day decks (`Retired`, `Home`: `quiet: true`, a `kicker` header, no level bounds; named by gameplay.json `pacing.quiet`), milestone scenes, chapter cards, dare place names. Checked against `Data/Gameplay/gameplay.json`. |
 
 ## Common shape (checked)
 
