@@ -66,7 +66,7 @@ DeathVM buildDeath(const World& w, SoulId soul) {
   // A death the sim never classified (or a move away) keeps the sim's words.
   vm.cause = deathCauseText(vm.deathKind, p.causeOfDeath, vm.killedByName);
   if (vm.bSuicide)
-    vm.careNote = kSuicideCareNote;
+    vm.careNote = suicideCareNote();
 
   LegacyLedgerVM& L = vm.ledger;
   if (p.headstone != kNone && p.headstone < RecordId(w.records.size())) {

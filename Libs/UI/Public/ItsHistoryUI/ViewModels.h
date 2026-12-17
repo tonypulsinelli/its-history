@@ -45,7 +45,7 @@ struct OmenVM {
   bool fulfilled = false;      // OmenState::met
   FactId almanacFact = kNone;  // the Almanac's line for it (an Omen fact)
   bool bReadInAlmanac = false; // the current character has read it there
-  std::string hint;            // where it is written (kAlmanacHint / kAlmanacReadHint)
+  std::string hint;            // where it is written (almanacHint() / almanacReadHint())
 };
 
 // This life's omens and the birth choice they unlock.
@@ -56,7 +56,7 @@ struct OmenMeterVM {
   bool bBirthChoiceUnlocked = false; // Soul::rebirthChoiceUnlocked: next time, you choose
   int birthChoices = 0;          // rebirthChoice.choices: births offered when unlocked
   RecordId almanac = kNone;      // Soul::almanac
-  std::string place;             // kAlmanacPlace
+  std::string place;             // almanacPlace()
 };
 
 std::vector<OmenVM> buildOmens(const World& w, SoulId soul);

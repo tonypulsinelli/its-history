@@ -50,8 +50,8 @@ bool readFile(const std::string& path, std::string& out) {
 
 const std::vector<std::string>& uiTextTables() {
   static const std::vector<std::string> stems = {
-      "UI_DayPlan", "UI_DeathRebirth", "UI_HouseKit", "UI_LifeLength",
-      "UI_Notebook", "UI_SettingsMenu", "UI_SkipOverlay",
+      "UI_DayPlan", "UI_DeathRebirth", "UI_HouseKit", "UI_Hud", "UI_LifeLength",
+      "UI_Notebook", "UI_Omen", "UI_Safety", "UI_SettingsMenu", "UI_SkipOverlay",
   };
   return stems;
 }
