@@ -17,15 +17,26 @@ GRANT_HOOKS = {"yearly", "death", "incarnation", "birth", "readRecord", "visitHe
 FILES = [
     "town", "rare_events", "life_events", "interactions", "knowledge_gating",
     "legacy_templates", "gossip", "achievements", "causal_loops", "ui_strings",
-    "beats", "npc_lines",
+    "beats", "npc_lines", "sim_fallbacks",
 ]
 
 TOKENS = {
     "name", "first", "surname", "other", "other_first", "teller", "author",
     "player", "age", "year", "born", "died", "cause", "house", "place", "job",
-    "father", "child", "newest_child", "children_count", "gap", "he_she", "him_her", "his_her",
+    "father", "child", "newest_child", "partner", "children_count", "gap", "he_she", "him_her", "his_her",
     "He_She", "His_Her", "relation", "deed",
 }
+
+# sim_fallbacks.json (SIM-27): the sim's own lines. Ids are dotted string-table
+# keys ("fact.friends"); tokens are the arg names the sim fills. A list token
+# ({people}, {streets}, {features}) is filled from "<name>.0", "<name>.1", ...
+SIM_TOKENS = {
+    "name", "other", "third", "mother", "father", "child", "namesake", "ancestor",
+    "past", "testator", "place", "people", "family", "streets", "event", "year",
+    "born", "died", "age", "cause", "fact", "epitaph", "achievement", "loop",
+    "his", "relation", "features", "omen", "omens",
+}
+SIM_ID_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 
 FACT_KINDS = {
     "Birth", "Death", "Bond", "Breakup", "Wedding", "Conception", "Sabotage",
@@ -38,7 +49,7 @@ RECORD_KINDS = {
     "Diary", "Letter", "DeadLetter", "Headstone", "Almanac",
 }
 # Kinds Narrative has asked Sim for: only allowed on a needs_sim legacy template.
-REQUESTED_RECORD_KINDS = {"Will"}  # SIM-07 wills
+REQUESTED_RECORD_KINDS = {"Will", "AdoptionRecord", "HeritagePlaque"}  # SIM-07 wills, SIM-06 adoption, SIM-17 listing
 
 EFFECT_KEYS = {
     "affinity", "familiarity", "romance", "uncanny", "wealth", "education",
@@ -73,7 +84,7 @@ BANNED = [
     r"one-night stand", r"booty call", r"bedroom eyes",
 ]
 BANNED_RE = re.compile(r"\b(" + "|".join(BANNED) + r")\b", re.IGNORECASE)
-TOKEN_RE = re.compile(r"\{([A-Za-z_]+)\}")
+TOKEN_RE = re.compile(r"\{([A-Za-z_]+)(?::bullets)?\}")
 YEAR_RE = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
@@ -90,8 +101,10 @@ def err(file, path, msg):
 
 def walk(file, node, path="", key=None):
     if isinstance(node, dict):
-        if "id" in node and isinstance(node["id"], str) and not ID_RE.match(node["id"]):
-            err(file, path, f"id '{node['id']}' is not lowercase snake_case")
+        id_re = SIM_ID_RE if file == "sim_fallbacks" else ID_RE
+        if "id" in node and isinstance(node["id"], str) and not id_re.match(node["id"]):
+            err(file, path, f"id '{node['id']}' is not lowercase snake_case" +
+                (" with dots (fact.friends)" if file == "sim_fallbacks" else ""))
         if "factKind" in node and node["factKind"] not in FACT_KINDS:
             err(file, path, f"unknown factKind '{node['factKind']}'")
         requested_ok = (file == "legacy_templates" and node.get("simStatus") == "needs_sim"
@@ -123,7 +136,7 @@ def walk(file, node, path="", key=None):
         if m:
             err(file, path, f"rating: '{m.group(0)}' in \"{node[:80]}\"")
         for tok in TOKEN_RE.findall(node):
-            if tok not in TOKENS:
+            if tok not in (SIM_TOKENS if file == "sim_fallbacks" else TOKENS):
                 err(file, path, f"unknown token {{{tok}}}")
         for slot in SLOT_RE.findall(node):
             if slot not in SLOTS:
@@ -296,6 +309,9 @@ def main():
     elif beats:
         gp = json.loads(gp_path.read_text(encoding="utf-8"))
         decks = {l["workplace"] for l in gp.get("ladders", [])}
+        # Quiet-day decks (QA-05): named in gameplay.json pacing.quiet once Gameplay's #266 lands.
+        quiet_cfg = gp.get("pacing", {}).get("quiet", {})
+        quiet_decks = {quiet_cfg.get("homeDeck", "Home"), quiet_cfg.get("elderDeck", "Retired")}
         moods = {m["id"] for m in gp.get("moodlets", [])}
         miles = {m["id"] for m in gp.get("milestones", [])}
         dare_labels = {}
@@ -306,8 +322,13 @@ def main():
         seen_decks = set()
         for d in beats.get("decks", []):
             seen_decks.add(d["deck"])
-            if d["deck"] not in decks:
-                err("beats", d["deck"], "deck is not a gameplay.json ladders workplace")
+            if d["deck"] in quiet_decks:
+                if not d.get("quiet") or not isinstance(d.get("kicker"), str) or not d["kicker"].strip():
+                    err("beats", d["deck"], "a quiet deck needs quiet: true and a kicker (the card header)")
+            elif d["deck"] not in decks:
+                err("beats", d["deck"], "deck is not a gameplay.json ladders workplace or pacing.quiet deck")
+            elif d.get("quiet"):
+                err("beats", d["deck"], "only pacing.quiet decks are quiet")
             for c in d.get("cards", []):
                 cid = c.get("id", "?")
                 if not c.get("text"):
@@ -317,6 +338,8 @@ def main():
                         err("beats", cid, "school cards need stage child or adolescent")
                 elif "stage" in c:
                     err("beats", cid, "only school cards take a stage")
+                if d["deck"] in quiet_decks and ("minLevel" in c or "maxLevel" in c):
+                    err("beats", cid, "quiet-deck cards have no level bounds")
                 if "pastLife" in c and not isinstance(c["pastLife"], bool):
                     err("beats", cid, "pastLife must be true or false")
                 lo, hi = c.get("minLevel", 1), c.get("maxLevel", 5)

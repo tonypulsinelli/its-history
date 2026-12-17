@@ -7,7 +7,7 @@ Read [Docs/Interiors.md](Docs/Interiors.md) first.
 
 | Folder | What |
 |---|---|
-| `Data/Interiors/` | rooms, hand-dressed slots, props, story clutter, records, Wear looks, tuning (CSV); `storeys.csv` = floor heights per recipe; `recipes.csv` = which recipe dresses which sim building (INT-06); `proof/` = the dresser's output (House A, storefront, diner, school) |
+| `Data/Interiors/` | rooms, hand-dressed slots, props, story clutter, records, Wear looks, tuning (CSV); `storeys.csv` = floor heights per recipe; `recipes.csv` = which recipe dresses which sim building (INT-06); `proof/` = the dresser's output (House A, storefront, diner, school, workshop, town hall, farmhouse) |
 | `Libs/Interiors/` | the dresser: plain C++17, deterministic, under the sim's rules; tests and the `its_history_interiors_dress` tool |
 | `SourceArt/Interiors/Editor/` | Unreal editor scripts (`ith_int_blockout.py`, run by `Game/Scripts/ith_int_house.py`; `ith_int_import_props.py`, run with propgen and the blockout by `Game/Scripts/ith_int_props.py`) |
 | `SourceArt/Interiors/Tools/` | `plan_svg.py` (top-down plans from the proof JSON), `propgen.py` (INT-02: our own `.glb` per prop into `Generated/Meshes/`, gitignored), `prop_sheet.py` (contact sheet of those meshes without Unreal) and the scripts' tests |
@@ -22,7 +22,7 @@ cmake -S Libs/Interiors -B build-int && cmake --build build-int -j && ctest --te
 ./build-int/its_history_interiors_dress                                   # read every recipe's looks
 ./build-int/its_history_interiors_dress --write Data/Interiors/proof      # after any Data/Interiors change
 python3 SourceArt/Interiors/Tools/plan_svg.py SourceArt/Interiors/Docs/house_a_looks.svg
-for r in storefront diner school; do
+for r in storefront diner school workshop town_hall farmhouse; do
   python3 SourceArt/Interiors/Tools/plan_svg.py --recipe $r SourceArt/Interiors/Docs/${r}_looks.svg
 done
 python3 SourceArt/Interiors/Tools/propgen.py                             # INT-02 meshes + props_manifest.json

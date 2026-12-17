@@ -189,6 +189,44 @@ ColorSaturationShadows, ColorSaturationMidtones and ColorGainHighlights only; th
 snow greyer cloud, storms towering. Tunables: `"clouds"` in lighting.json. Parameter names come
 from `ith_lgt_cloudprobe.py` (runner `run_script`, read-only).
 
+## Night lights (LGT-06)
+
+`Libs/Lighting/NightLights.h`, tuned in `Data/Lighting/nightlights.json`
+(`its_history_nightlights_proto --dump-config`, `--evening` prints lamps and houses hour by hour).
+
+- **Street lamps** (`evaluateStreetLamp`, UE `EvaluateStreetLamp` / `EvaluateStreetLamps`): every lamp
+  has its own photocell threshold on `LightState.streetLights`, so they come on one by one. In the
+  evening a lamp strikes dim and pinkish (`strikeColor`) and warms to sodium; at dawn it just goes out.
+  Run-down streets (upkeep 0) have ~30% dead lamps and ~15% cycling on and off (`bCycling`,
+  `CyclePeriodSec`: the engine fades them), held for a year of seasons. Output: level, colour,
+  candela, globe emissive.
+- **Houses from the street** (`evaluateHouseWindows`, UE `EvaluateHouseWindows` + `IsHouseWindowLit`):
+  built on the LGT-08 room model, so a lit window outside matches the room inside. Occupied and awake:
+  35-80% of windows lit (per house and night), TV blue share in the evening; asleep: only a hall
+  light left on; empty: dark. Porch lights: often left on while the house is empty, some
+  switched off at bedtime, 15% yellow bug bulbs, burnt out in run-down houses.
+- Who calls it: Slice's `AIHTownDirector::UpdateLamps` (lamps), building facades and Interiors for
+  windows and porches, with who's home from the sim.
+## Per-life grade (LGT-16)
+
+The colour grade for a whole life is keyed by the years between lives, not the calendar year.
+World art owns the bands in `Data/World/grades.json` (2-14 Clear Day, 15-40 Sunprint,
+41-60 Tape Glow, 61-80 Goldleaf; first life = Clear Day; run-down town desaturates up to 25%;
+Echo = the time-skip/memory grade). `Libs/Lighting` reads it (`LifeGrades.h`:
+`loadLifeGrades`, `lifeGradeIndex`; gaps outside every band take the nearest band).
+
+In Unreal, `AIHLightingAtmosphere::ApplyLifeGrades()` runs at BeginPlay: it copies the
+atmosphere's `UIHEraLook`, fills `GapGrades` (one per band, LUT
+`/Game/ItsHistory/World/LUTs/T_LUT_ITH_<id>`, grain and vignette from the json, saturation,
+contrast and white temp neutral because the colour is baked into the LUT), `FirstLifeGrade`,
+`UpkeepDesaturation` and `TimeSkipGrade` (Echo amber tint), so `UIHEraLook::GradeForLife`
+picks the band from the gap instead of `GradeForYear`. A look asset that already has
+`GapGrades` is left alone. Missing LUT assets log a warning (run World's
+`ith_import_luts.py`). Build.cs stages grades.json into `Content/ItsHistory/Core/Data/World`.
+
+Proof: `-ihlightproof -ihgapproof` shoots summer noon under the grade for gaps of 10, 30, 50 and
+70 years (`lgt16_gap*.png`) through `PreviewLifeGrade(Gap)` (a negative gap restores the real bands).
+
 ## Cards
 
 LGT-01 Wren Street at dawn, noon, dusk in 4 seasons · LGT-02 daily weather ·
@@ -196,7 +234,8 @@ LGT-03 UE lighting actor · LGT-04 wet and snow surfaces · LGT-05 the Falls
 water and mist · LGT-06 night lights · LGT-09 storms and floods from the sim ·
 LGT-08 indoor light · LGT-10 edge-input fixes · LGT-11 Unreal glue for water,
 rooms and sim weather · LGT-12 season and night grade · LGT-13 water into Town's MPC ·
-LGT-14 clouds follow the weather.
+LGT-14 clouds follow the weather · LGT-15 room light cost and aliases ·
+LGT-16 per-life grade from years between lives.
 
 ## Open
 

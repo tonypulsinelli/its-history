@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(its_history_interiors STATIC
   Private/Data.cpp
   Private/Dress.cpp
+  Private/RoomLight.cpp
   Private/Runtime.cpp
   Private/Workplaces.cpp)
 target_include_directories(its_history_interiors PUBLIC Public PRIVATE Private)
@@ -42,6 +43,14 @@ target_include_directories(its_history_interiors_runtime_tests PRIVATE Tools)
 ihi_flags(its_history_interiors_runtime_tests)
 target_compile_definitions(its_history_interiors_runtime_tests PRIVATE "IHI_DATA_DIR=\"${IHI_DATA_DIR}\"")
 add_test(NAME interiors_runtime_tests COMMAND its_history_interiors_runtime_tests)
+
+# RoomLight.h (INT-07): what the Unreal module asks Lighting's room model (rooms and windows,
+# room kinds, who is in and asleep, upkeep). Cross-checks Data/NPC bedtimes and Lighting's room kinds.
+add_executable(its_history_interiors_roomlight_tests Tests/RoomLightTests.cpp)
+target_link_libraries(its_history_interiors_roomlight_tests PRIVATE its_history_interiors)
+ihi_flags(its_history_interiors_roomlight_tests)
+target_compile_definitions(its_history_interiors_roomlight_tests PRIVATE "IHI_DATA_DIR=\"${IHI_DATA_DIR}\"")
+add_test(NAME interiors_roomlight_tests COMMAND its_history_interiors_roomlight_tests)
 
 # Reads a run: the three INT-01 looks, and checks the JSON Unreal reads is current.
 add_executable(its_history_interiors_dress Tools/DressHouse.cpp)

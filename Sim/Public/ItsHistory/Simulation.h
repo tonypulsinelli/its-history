@@ -21,6 +21,7 @@ struct NarrativeSources {
   std::string lifeEvents;      // life_events.json: authored moments (the director)
   std::string achievements;    // achievements.json: its "grant" rules (who earns what, when)
   std::string town;            // town.json: landmark ids -> sim buildings (landmark(<id>), workplace(<id>))
+  std::string simFallbacks;    // sim_fallbacks.json: the sim's own lines by id (SIM-27); empty = built-in English
 };
 class PlayerApi;
 
@@ -126,7 +127,12 @@ public:
 
   // --- life verbs ---------------------------------------------------------
   // Keep taking medicine for health.playerMedicineDays (cuts illness risk).
-  void takeMedicine();
+  // A course of medicine (health.playerMedicineDays) for one action and
+  // health.medicineCourseCost from the household (x noClinicMedicineCostFactor
+  // with the clinic closed). False, and nothing spent, if the household can't pay,
+  // no action is left, or the current course has over medicineRenewDays to run.
+  bool takeMedicine();
+  double medicineCost() const;
   RecordId writeDiary(const std::string& text);              // kept at home
   RecordId writeDeadLetter(const std::string& text, int deliverYear); // town archive
   // Inks a record's facts if it is legible. Private papers in a house can only

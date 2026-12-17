@@ -15,6 +15,19 @@
 //   diner derelict      - the Diner closed for years: stools over, no coffee.
 //   school kept         - the school full (you are one of its nine-year-olds); worn: fewer
 //                         children, your initials in a desk lid (Echo); derelict: closed.
+// More recipes (INT-09):
+//   workshop kept       - the Lumber Mill, open: logs in, the saw running, sawdust round it.
+//   workshop worn       - the same recipe as the Auto Shop, open and tired: oil on the floor, rags;
+//                         you were a mechanic here once (Echo).
+//   workshop derelict   - the Lumber Mill closed for years: the good timber taken, sawdust and leaves.
+//   town_hall kept      - the clerks, the rates office and the mayor at work. The sim has no town hall
+//                         staff yet (Interiors.md, "More recipes"): the proof fills them as Unreal will
+//                         once it does. The registers are on the shelves.
+//   town_hall worn      - fewer clerks, forty years of notices; your name is in a register (Echo).
+//   town_hall derelict  - shut: dust on everything, notices on the floor, files spilled.
+//   farmhouse kept      - Hollow Creek Farms in season: the hands at the long table, eggs, mud.
+//   farmhouse worn      - the old manager and two hands; you worked the farm once (Echo).
+//   farmhouse derelict  - the co-op gone: straw blown about, the feed sacks taken.
 // Each case's file is <recipe>_<name>.json. House A's three come first and never change.
 #include "ItsHistoryInteriors/Interiors.h"
 
@@ -171,6 +184,76 @@ inline std::vector<Case> cases() {
   }
   {
     House h = workplace("school", "", 60, 76); // closed: too few children
+    h.lastTags = tagsFor(out.back().house, Tuning{});
+    h.pastSelf = true;
+    out.push_back(Case{"derelict", h});
+  }
+  // --- workshop (INT-09): the Lumber Mill and the Auto Shop ---
+  {
+    House h = workplace("workshop", "lumber_mill", 80, 14);
+    h.occupants = {worker(51, "Lumber Mill", 0.6, 0.5, 0.5), worker(28, "Lumber Mill", 0.45, 0.5, 0.7),
+                   worker(36, "Lumber Mill", 0.5, 0.55, 0.4), worker(19, "Lumber Mill", 0.4, 0.5, 0.6)};
+    out.push_back(Case{"kept", h});
+  }
+  {
+    House h = workplace("workshop", "auto_shop", 81, 47);
+    h.occupants = {worker(56, "Auto Shop", 0.35, 0.55, 0.5), worker(24, "Auto Shop", 0.4, 0.6, 0.7)};
+    h.pastSelf = true; // you were a mechanic here, a life ago
+    out.push_back(Case{"worn", h});
+  }
+  {
+    House open = workplace("workshop", "lumber_mill", 80, 30);
+    open.occupants = {worker(58, "Lumber Mill", 0.6, 0.5, 0.5), worker(33, "Lumber Mill", 0.5, 0.5, 0.5)};
+    House h = workplace("workshop", "lumber_mill", 80, 73); // the mill shut years ago
+    h.lastTags = tagsFor(open, Tuning{});
+    out.push_back(Case{"derelict", h});
+  }
+  // --- town hall ---
+  {
+    House h = workplace("town_hall", "", 90, 10);
+    Occupant mayor = worker(61, "Town Hall", 0.7, 0.7, 0.8);
+    mayor.ambition = 0.8;
+    mayor.education = 0.75;
+    h.occupants = {mayor, worker(44, "Town Hall", 0.75, 0.6, 0.5), worker(29, "Town Hall", 0.65, 0.6, 0.6)};
+    h.records = {RecordIn{1001, "BirthRecord", false, false}, RecordIn{1002, "MarriageRecord", false, false},
+                 RecordIn{1003, "DeathRecord", false, false}, RecordIn{1004, "Will", false, false},
+                 RecordIn{1005, "Almanac", false, false}, RecordIn{1006, "Newspaper", false, false}};
+    out.push_back(Case{"kept", h});
+  }
+  {
+    House h = workplace("town_hall", "", 90, 42);
+    h.occupants = {worker(57, "Town Hall", 0.5, 0.6, 0.5), worker(63, "Town Hall", 0.6, 0.5, 0.4)};
+    h.pastSelf = true; // your name is in the register
+    h.records = {RecordIn{1001, "BirthRecord", false, false}, RecordIn{1002, "MarriageRecord", false, false},
+                 RecordIn{1003, "DeathRecord", false, false}, RecordIn{1004, "Will", false, false},
+                 RecordIn{1005, "Almanac", false, false}, RecordIn{1007, "DeathRecord", false, false},
+                 RecordIn{1008, "Deed", false, false}};
+    out.push_back(Case{"worn", h});
+  }
+  {
+    House h = workplace("town_hall", "", 90, 74); // shut
+    h.lastTags = tagsFor(out.back().house, Tuning{});
+    h.pastSelf = true;
+    h.records = {RecordIn{1001, "BirthRecord", false, false}, RecordIn{1005, "Almanac", false, false},
+                 RecordIn{1004, "Will", true, false}};
+    out.push_back(Case{"derelict", h});
+  }
+  // --- farmhouse: Hollow Creek Farms ---
+  {
+    House h = workplace("farmhouse", "hollow_creek_farms", 100, 14);
+    h.occupants = {worker(49, "Hollow Creek Farms", 0.65, 0.5, 0.5), worker(23, "Hollow Creek Farms", 0.45, 0.5, 0.7),
+                   worker(31, "Hollow Creek Farms", 0.5, 0.5, 0.5), worker(19, "Hollow Creek Farms", 0.4, 0.5, 0.6)};
+    out.push_back(Case{"kept", h});
+  }
+  {
+    House h = workplace("farmhouse", "hollow_creek_farms", 100, 40);
+    h.occupants = {worker(71, "Hollow Creek Farms", 0.55, 0.5, 0.4), worker(38, "Hollow Creek Farms", 0.35, 0.5, 0.5),
+                   worker(26, "Hollow Creek Farms", 0.4, 0.5, 0.6)};
+    h.pastSelf = true; // you worked the farm once
+    out.push_back(Case{"worn", h});
+  }
+  {
+    House h = workplace("farmhouse", "hollow_creek_farms", 100, 70); // the co-op folded
     h.lastTags = tagsFor(out.back().house, Tuning{});
     h.pastSelf = true;
     out.push_back(Case{"derelict", h});

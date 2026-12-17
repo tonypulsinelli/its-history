@@ -14,6 +14,7 @@
 #include "IHLightingTypes.h"
 #include "IHLightingAtmosphere.generated.h"
 
+namespace ihl { struct LightState; }
 class UPostProcessComponent;
 class UDecalComponent;
 class UMaterialInstanceDynamic;
@@ -70,6 +71,29 @@ public:
 	FIHRoomLight EvaluateRoomLight(FName RoomKind, bool bOccupied, bool bAsleep, float WindowAzimuthDeg,
 		float WindowSize, float Upkeep, int32 HouseId) const;
 
+	/**
+	 * LGT-06: one street lamp now. LampId is stable per lamp (street dressing index);
+	 * Upkeep 0..1 of its street (run-down streets have dead and cycling lamps).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
+	FIHStreetLamp EvaluateStreetLamp(int32 LampId, float Upkeep) const;
+
+	/** LGT-06: many lamps at once (one outdoor evaluation). Out matches LampIds. */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
+	void EvaluateStreetLamps(const TArray<int32>& LampIds, float Upkeep, TArray<FIHStreetLamp>& Out) const;
+
+	/**
+	 * LGT-06: a house from the street at night: lit window share, colour, porch light.
+	 * bOccupied / bAsleep from the sim (who's home); FrontAzimuthDeg = where the front
+	 * windows face out, clockwise from north; Upkeep 0..1. Agrees with EvaluateRoomLight.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
+	FIHHouseWindows EvaluateHouseWindows(int32 HouseId, bool bOccupied, bool bAsleep, float FrontAzimuthDeg, float Upkeep) const;
+
+	/** LGT-06: is window WindowIndex of this house lit tonight (stable per night; more as LitShare rises)? */
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Lighting")
+	bool IsHouseWindowLit(const FIHHouseWindows& Windows, int32 HouseId, int32 WindowIndex) const;
+
 	/** LGT-13: Town's water collection (TWN-13); GetWaterState() is pushed into it on every water update. */
 	UPROPERTY(EditAnywhere, Category = "ItsHistory|Lighting")
 	FString WaterMPCPath = TEXT("/Game/ItsHistory/Town/Materials/MPC_ITH_Water.MPC_ITH_Water");
@@ -94,6 +118,14 @@ public:
 
 	/** Reads Data/Lighting/lighting.json, water.json and interior.json (staged copies first) over the C++ defaults. */
 	static void ReloadConfig();
+
+	/**
+	 * LGT-16 proof: show the life grade a life born GapYears after the last one gets, whatever
+	 * the current life is. GapYears < 0 restores the real per-life bands. Returns the band id
+	 * shown (NAME_None if grades.json was not applied).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Lighting")
+	FName PreviewLifeGrade(int32 GapYears);
 
 protected:
 	virtual void BeginPlay() override;
@@ -125,7 +157,15 @@ protected:
 
 	void PushWaterToMPC();
 
+	/** LGT-16: per-life grades from World art's grades.json into this atmosphere's own copy of the look. */
+	void ApplyLifeGrades();
+	TArray<FIHGapGrade> LifeBands;     // as applied from grades.json (PreviewLifeGrade restores these)
+	FIHGrade LifeFirstGrade;
+
 	uint64 LastSeed = 1;
+	TSharedPtr<ihl::LightState> LastOutdoor; // this tick's outdoor light (EvaluateRoomLight reuses it)
+	/** This tick's outdoor light (LastOutdoor), or evaluated now before the first tick. */
+	ihl::LightState OutdoorNow() const;
 	bool bSimStorm = false;
 	bool bSimFlood = false;
 	float WaterAge = 1e9f;

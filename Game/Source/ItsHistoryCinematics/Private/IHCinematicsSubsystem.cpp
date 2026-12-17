@@ -394,6 +394,7 @@ void UIHCinematicsSubsystem::EndSkip(bool bBlendBack)
 	if (Sim && !bPreview) Sim->SetCinematicOwnsSkip(false);
 #endif
 	bActive = false;
+	ApplyPost(1.f, 0.f, 0.f, 0.f); // drop the time-skip's grain, fringe and motion blur
 	bPlanned = false;
 	bPreview = false;
 	OnSkipEnded.Broadcast();

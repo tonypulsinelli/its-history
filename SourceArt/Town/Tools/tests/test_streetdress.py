@@ -291,8 +291,12 @@ class StreetDressTests(unittest.TestCase):
                 self.assertEqual(sd.main(["--check"]), 0)
         finally:
             sd.DATA_OUT = saved
+        # TWN-16: nothing is baked any more (World's runtime dressing, Slice's lamps and
+        # Vehicles' cars stand at these rows), so no glb is written
         names = sorted(f for f in os.listdir(out) if f.endswith(".glb"))
-        self.assertEqual(names, sorted(m.name + ".glb" for m in self.s.meshes.values()))
+        self.assertEqual(names, [])
+        self.assertEqual(sd.RUNTIME_ONLY, set(sd.TYPES))
+        self.assertEqual(sum(m.triangle_count() for m in self.s.meshes.values()), 0)
 
 
     def test_cars_are_hints_not_baked(self):

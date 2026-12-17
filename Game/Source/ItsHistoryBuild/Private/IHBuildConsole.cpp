@@ -4,7 +4,11 @@
 //   ih.build.end                  leave build mode
 //   ih.build.tool <pieceId>       pick a catalog piece for the cursor
 //   ih.build.demolish             the demolish tool
+//   ih.build.move                 the move tool (click picks up, click puts down)
+//   ih.build.undo                 undo today's last edit in this build session (also Ctrl+Z)
 //   ih.build.plan [BuildingId]    log a plan's save text (default: the building being edited, else home)
+//   ih.build.camera 0|1           console variable (IHBuildPreview.cpp): 1 (default) build mode
+//                                 takes the view with AIHBuildCamera, 0 keeps the player's camera
 #include "IHBuildPreview.h"
 #include "IHBuildSubsystem.h"
 #include "IHSimSubsystem.h"
@@ -82,7 +86,8 @@ namespace
 		else
 		{
 			UE_LOG(LogItsHistory, Display,
-				TEXT("ih.build.begin %d: building. Left mouse place, R rotate, PageUp/PageDown floor, Delete demolish, B leave."), Id);
+				TEXT("ih.build.begin %d: building. Left mouse place, R rotate, PageUp/PageDown floor, Delete demolish, M move, Ctrl+Z undo, B leave. ")
+				TEXT("Camera: WASD/arrows pan, wheel zoom, Q/E turn, Home re-centre, right-drag orbit."), Id);
 		}
 	}
 
@@ -131,6 +136,30 @@ namespace
 		}
 	}
 
+	void BuildMove(const TArray<FString>&, UWorld* World)
+	{
+		UIHBuildSubsystem* Build = BuildFor(World);
+		if (AIHBuildPreview* Preview = PreviewFor(Build, TEXT("ih.build.move")))
+		{
+			Preview->SetMoveTool();
+			UE_LOG(LogItsHistory, Display, TEXT("ih.build.move: move tool (left mouse picks up furniture or a garden bed, left mouse again puts it down)."));
+		}
+	}
+
+	void BuildUndo(const TArray<FString>&, UWorld* World)
+	{
+		UIHBuildSubsystem* Build = BuildFor(World);
+		if (!Build) return;
+		const FString Label = Build->GetUndoLabel();
+		if (Label.IsEmpty())
+		{
+			UE_LOG(LogItsHistory, Display, TEXT("ih.build.undo: nothing to undo (only today's edits in this build session)."));
+			return;
+		}
+		const bool bDone = Build->UndoLastEdit();
+		UE_LOG(LogItsHistory, Display, TEXT("ih.build.undo: %s%s"), *Label, bDone ? TEXT("") : TEXT(" refused (the household can't give the refund back)"));
+	}
+
 	void BuildPlan(const TArray<FString>& Args, UWorld* World)
 	{
 		UIHBuildSubsystem* Build = BuildFor(World);
@@ -166,6 +195,10 @@ namespace
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&BuildTool));
 	FAutoConsoleCommandWithWorldAndArgs CmdDemolish(TEXT("ih.build.demolish"), TEXT("ih.build.demolish: the demolish tool"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&BuildDemolish));
+	FAutoConsoleCommandWithWorldAndArgs CmdMove(TEXT("ih.build.move"), TEXT("ih.build.move: the move tool"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&BuildMove));
+	FAutoConsoleCommandWithWorldAndArgs CmdUndo(TEXT("ih.build.undo"), TEXT("ih.build.undo: undo today's last edit in this build session"),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&BuildUndo));
 	FAutoConsoleCommandWithWorldAndArgs CmdPlan(TEXT("ih.build.plan"),
 		TEXT("ih.build.plan [BuildingId]: log a plan's save text (default: the building being edited, else the player's home)"),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&BuildPlan));

@@ -8,6 +8,9 @@
 // stages new / kept / worn / shabby / derelict / ruin / empty lot in a row, shoots the row by day,
 // at dusk and at night, then each stage close up (wear_*.png), and quits.
 //
+// -ihsmoke: QA's smoke run for the first playable (title, Wren Street, camera, a needs action, a dare,
+// fast speed, age 30, death, time skip, rebirth, 60 s of the next life), IH_SMOKE lines, NN_*.png.
+//
 // -ihcastproof: lives the player to 26, then lines up (cast_*.png) the player at
 // ages 0.5 / 2.5 / 8 / 15 / 26 / 50 / 78 (Baby, Toddler, Child, Teen, Adult, Adult, elder Adult),
 // and a family from the sim: grandparents, a parent and their partner, and their children,
@@ -46,6 +49,8 @@ protected:
 	void BuildWearProof();
 	/** -ihcastproof: the player at seven ages (the five body bands) and a real three-generation family (characters proof). */
 	void BuildCastProof();
+	/** -ihsmoke: QA's first-playable smoke (Tools/QA/Unreal/SmokePlan.md): plays one life the way a player would, in real time, shots\smoke-style NN_*.png, then quits. */
+	void BuildSmoke();
 	TArray<TObjectPtr<AActor>> ProofActors;
 
 	TArray<FStep> Steps;

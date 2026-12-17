@@ -216,7 +216,7 @@ namespace IhUI
 
 	FText SuicideCareNote()
 	{
-		return ToText(kSuicideCareNote);
+		return ToText(suicideCareNote());
 	}
 
 	static FIhOmenToastVM ConvertToast(const OmenToastVM& T)
@@ -252,12 +252,12 @@ namespace IhUI
 
 	FText AlmanacPlace()
 	{
-		return ToText(kAlmanacPlace);
+		return ToText(almanacPlace());
 	}
 
 	FText AlmanacHint(bool bRead)
 	{
-		return ToText(bRead ? kAlmanacReadHint : kAlmanacHint);
+		return ToText(bRead ? almanacReadHint() : almanacHint());
 	}
 
 	TArray<FIhLifePresetVM> MakeLifePresets(const ih::SimConfig& Config)

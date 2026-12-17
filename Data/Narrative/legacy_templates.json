@@ -211,13 +211,28 @@
       "body": [
         "Child: {name}. Year of birth: {year}. Mother: {other}. Entered by the clerk the same week.",
         "Registered: {name}, born {year} in Marrow Falls. Mother: {other}. Weight not recorded; the clerk was not told.",
-        "{name}. Born this year, {year}, to {other}. Name spelled as given. Clerk did not argue."
+        "{name}. Born this year, {year}, to {other}. Name spelled as given. Clerk did not argue.",
+        "Birth entered: {name}, {year}. Mother: {other}. Place of delivery noted on the back.",
+        "{name}, born in Marrow Falls in {year}. Mother of record: {other}. Name checked twice against the form.",
+        "New entry, {year}: {name}. Mother: {other}. The clerk wrote it in the good ink.",
+        "Born {year}: {name}, child of {other}. Registered within the week, as the county prefers.",
+        "Registration of birth. Name: {name}. Year: {year}. Mother: {other}. Time of day left blank; nobody was looking at a clock.",
+        "{name}, entered {year}. Mother: {other}. The spelling was decided at the counter, after some discussion.",
+        "Child registered: {name}, of Marrow Falls, born {year}. Mother named as {other}. No corrections yet."
       ],
       "clerkNote": [
         "Copy filed. Original to drawer B.",
         "Witnessed by the duty midwife.",
         "Ink smudged at the mother's request; she wanted it to look lived in.",
-        "No fee charged. The town likes new people."
+        "No fee charged. The town likes new people.",
+        "Copy to the household. Copy to the county. The county will lose theirs.",
+        "Middle name added later in pencil. Permitted.",
+        "Filed the same afternoon. The clerk stayed late for it.",
+        "Form completed at the clinic and walked over by a nurse on lunch.",
+        "Delivered at night. The midwife got there anyway.",
+        "Family brought donuts for the office. Not required. Appreciated.",
+        "Name given at the counter, then changed back, then kept.",
+        "Born at home. The clinic was informed after the fact and took it well."
       ],
       "fatherLineNote": "The sim appends 'Father: <name>' or 'Father: not stated' after body; there is no father token in the spec."
     },
@@ -231,74 +246,134 @@
       "body": [
         "Deceased: {name}. Born {born}. Died {died}, aged {age}. Cause as certified: {cause}.",
         "{name}, of Marrow Falls. {born} to {died}. Age at death: {age}. Cause: {cause}.",
-        "Entered: the death of {name}, aged {age}, in {died}. Cause given as {cause}. Certificate attached."
+        "Entered: the death of {name}, aged {age}, in {died}. Cause given as {cause}. Certificate attached.",
+        "Death registered: {name}, born {born}, died {died}. Aged {age}. Cause: {cause}.",
+        "{name}. Life recorded as {born} to {died}. Certified cause: {cause}. Age entered as {age}.",
+        "Entry for {name}, of Marrow Falls, deceased {died} at age {age}. Cause stated: {cause}.",
+        "Register of deaths, {died}: {name}, aged {age}. Born {born}. Cause on the certificate: {cause}.",
+        "{name}, aged {age}, deceased in {died}. Cause as given by the clinic: {cause}. Entered without remark.",
+        "Closed entry: {name}. Born {born}. Died {died}. Cause of death: {cause}.",
+        "Record of death for {name}, who reached the age of {age} and died in {died}. Cause: {cause}."
       ],
       "clerkNote": [
         "Certified by the Falls Family Clinic.",
         "Burial or other arrangement to be noted by the family. Not yet noted.",
         "Notice sent to the Courier.",
-        "Next of kin informed. Next of kin already knew."
+        "Next of kin informed. Next of kin already knew.",
+        "Certificate received by mail. Filed on arrival.",
+        "Flowers left at the counter by somebody. The clerk put them in a jar.",
+        "Obituary requested by the family. Courier says next week.",
+        "Arrangements to follow. The family will call the office.",
+        "Name read aloud at the next town meeting, as is the custom.",
+        "Copy to the family. Copy to drawer C. The drawer is getting full.",
+        "Certificate checked against the register of births. The details matched.",
+        "Entered on a quiet morning. The office closed early that day."
       ],
       "byCause": {
         "old_age": [
           "Natural causes. The clinic signed it without a second look.",
-          "Died at home. The doctor called it a long life and wrote that down too."
+          "Died at home. The doctor called it a long life and wrote that down too.",
+          "Old age. Nothing to add, and nobody wanted to.",
+          "Died in sleep, per the family. The clinic agreed.",
+          "Natural causes, after a long run. The clerk rounded nothing."
         ],
         "illness": [
           "Certified by the Falls Family Clinic after a long illness.",
-          "Illness, of some duration. The file is thick."
+          "Illness, of some duration. The file is thick.",
+          "Illness. The clinic's notes run to several pages.",
+          "Died after an illness. Visitors were frequent to the end.",
+          "Illness, certified by the clinic. The pharmacy closed the account."
         ],
         "influenza": [
           "One of several this winter. See the clinic's list.",
-          "Influenza. The clinic asks the town to get the shot."
+          "Influenza. The clinic asks the town to get the shot.",
+          "Influenza. Entered with the others from this season.",
+          "Flu, the clinic says. The school was closed the same week.",
+          "Influenza, during a bad winter. The clinic ran out of beds."
         ],
         "heart_failure": [
           "Sudden. Certified the same day.",
-          "Heart failure. No prior record at the clinic; {he_she} never went."
+          "Heart failure. No prior record at the clinic; {he_she} never went.",
+          "Heart. It happened quickly, per the certificate.",
+          "Heart failure. The ambulance came from the county; it took a while.",
+          "Cardiac. The clinic had warned about it. Once."
         ],
         "cancer": [
           "Certified by the Falls Family Clinic. Treatment records with the county hospital.",
-          "Cancer. The clinic notes {he_she} kept every appointment."
+          "Cancer. The clinic notes {he_she} kept every appointment.",
+          "Cancer. Treated at the county hospital for some time.",
+          "Cancer, certified by the clinic. The family thanked the nurses by name.",
+          "A long illness, cancer. The file is in order."
         ],
         "pneumonia": [
           "Pneumonia, following a winter cold.",
-          "Pneumonia. The clinic notes it was caught late, as usual."
+          "Pneumonia. The clinic notes it was caught late, as usual.",
+          "Pneumonia. The clinic notes the house was cold.",
+          "Pneumonia, after a fall season of coughing.",
+          "Pneumonia. Certified by the duty doctor on a weekend."
         ],
         "infant_illness": [
           "Infant. Certified by the duty doctor. No fee charged.",
-          "An illness in infancy. Entered on the same page as the birth."
+          "An illness in infancy. Entered on the same page as the birth.",
+          "An infant. The clerk entered it quietly.",
+          "Illness in the first months. Certified by the clinic. No fee charged.",
+          "Infant death. See the birth register, same name, not far above."
         ],
         "car_accident": [
           "Road accident, Mill Road. Sheriff's report attached.",
-          "Car accident. County report to follow; it has not followed."
+          "Car accident. County report to follow; it has not followed.",
+          "Car accident on the county road. Report pending.",
+          "Collision near the Falls bridge. Sheriff's office has the details.",
+          "Road accident, at night. The county keeps the report; this office keeps the name."
         ],
         "fall": [
           "Accidental fall. Certified the same day.",
-          "A fall. The clinic notes the stairs, the ice, or the ladder; the clerk did not ask which."
+          "A fall. The clinic notes the stairs, the ice, or the ladder; the clerk did not ask which.",
+          "Fall at home. The clinic certified it as accidental.",
+          "Accidental fall. The clerk noted the date and left the rest to the clinic.",
+          "A fall. Found by a neighbor. Certified that evening."
         ],
         "drowning": [
           "Recovered from the Marrow River below the Falls.",
-          "Drowning. Recovered from Quarry Lake by volunteers."
+          "Drowning. Recovered from Quarry Lake by volunteers.",
+          "Drowning. The river was high that week.",
+          "Drowned. Volunteers searched until dark and again at first light.",
+          "Drowning, accidental. The county posted a sign afterward."
         ],
         "fire": [
           "House fire. Fire company report attached.",
-          "Fire. The house is noted separately in the register of buildings."
+          "Fire. The house is noted separately in the register of buildings.",
+          "Fire. The volunteer company was on scene within the hour.",
+          "Death by fire. The fire marshal's report is with the county.",
+          "Fire, at night. The neighbors tried."
         ],
         "childbirth": [
           "The child survived. See the register of births, same date.",
-          "Childbirth. See the register of births, same page, same hand."
+          "Childbirth. See the register of births, same page, same hand.",
+          "Childbirth. The midwife's statement is attached.",
+          "Died in childbirth. The infant is entered elsewhere in this book.",
+          "Childbirth. Certified by the duty doctor, who stayed the night."
         ],
         "violence": [
           "Cause certified by the county coroner. See police file, which is not kept here.",
-          "Death by another's hand. The name is with the county court, not this office."
+          "Death by another's hand. The name is with the county court, not this office.",
+          "Violent death. The county has the case; this office has only the name.",
+          "Killed. Coroner's finding attached. Questions to the sheriff, not the clerk.",
+          "Homicide, per the coroner. The file here is one page and stays that way."
         ],
         "self_chosen": [
           "Died by suicide. Certified by the clinic.",
-          "Died by suicide. The family asked the clerk to leave the line short."
+          "Died by suicide. The family asked the clerk to leave the line short.",
+          "Died by suicide. Entered with care.",
+          "Died by suicide. The family asked for privacy, and the record keeps it.",
+          "Died by suicide. No further remark entered."
         ],
         "other": [
           "Cause as certified. Nothing further entered.",
-          "Certificate attached. The clerk had no further questions."
+          "Certificate attached. The clerk had no further questions.",
+          "Cause as stated on the certificate. The clerk copied it exactly.",
+          "Cause entered as given. No further detail provided.",
+          "Certified. The clinic's wording is kept as written."
         ]
       }
     },
@@ -311,13 +386,28 @@
       "body": [
         "{name} and {other}, married in Marrow Falls, {year}. Both parties of sound mind, per their own statement.",
         "Married: {name} to {other}. Year: {year}. Witnesses signed; one signature illegible, likely deliberate.",
-        "Union of {name} and {other}, solemnized {year}. Licence fee paid in full, mostly in coins."
+        "Union of {name} and {other}, solemnized {year}. License fee paid in full, mostly in coins.",
+        "Marriage of {name} and {other}, recorded {year}. License issued and returned signed, on time.",
+        "{name} wed {other} in {year}, Marrow Falls. Two witnesses present; both stayed for cake.",
+        "Married in {year}: {name} and {other}. License number on file. Vows not recorded, as usual.",
+        "Register of marriages, {year}: {name} and {other}. Both parties appeared in person and on time, nearly.",
+        "{name} and {other}, joined in marriage, {year}. The officiant's handwriting is the worst on the page.",
+        "Union entered: {name} and {other}. Year of marriage: {year}. All forms in order, one form in triplicate.",
+        "License returned: {name} to {other}, married {year}. Rings not inspected; the clerk was told they exist."
       ],
       "clerkNote": [
         "No objections were raised. The clerk asked twice.",
         "One objection was raised and withdrawn.",
         "Ceremony at St. Agnes of the Falls.",
-        "Ceremony at Town Hall, on a lunch break."
+        "Ceremony at Town Hall, on a lunch break.",
+        "Ceremony at the Falls overlook. Weather held.",
+        "Ceremony in a backyard. Folding chairs borrowed from the church.",
+        "Officiated by the town judge, who was running late.",
+        "License picked up the morning of. The clerk opened early.",
+        "Name change requested. Paperwork attached.",
+        "No name change requested. Noted.",
+        "Reception at the Grange hall. Noise complaint filed, then dropped.",
+        "Witnesses: two. Spare witness on standby: one."
       ]
     },
     "Deed": {
@@ -330,7 +420,14 @@
       "body": [
         "Property: {house}. Transferred to the household of {name}, {year}. Boundaries as previously surveyed.",
         "{house}, with all fixtures, to {name}. Recorded {year}. Previous holder's name struck through, not erased.",
-        "Title to {house} entered under {surname}, {year}. Survey: unchanged. Fence: disputed."
+        "Title to {house} entered under {surname}, {year}. Survey: unchanged. Fence: disputed.",
+        "Deed recorded, {year}: {house}, conveyed to {name}. Lot lines per the old survey.",
+        "{house}, transferred {year}. New holder: {name}. Purchase price on file, not repeated here.",
+        "Conveyance of {house} to the {surname} family, {year}. Stamped, signed, and slightly crooked.",
+        "Title entry, {year}. Property: {house}. Holder of record: {name}. Easement for the mail carrier retained.",
+        "{name} takes title to {house}, {year}. Prior liens: none found, though the clerk looked.",
+        "Recorded {year}: {house} passes to {name}, with the driveway, the shed, and whatever is in the shed.",
+        "Transfer of {house} entered under {surname}, {year}. Property taxes current as of signing."
       ],
       "byOrigin": {
         "inherited": "Passed by inheritance from {other}, deceased.",
@@ -342,7 +439,15 @@
         "Keys handed over at the counter.",
         "Septic not inspected. Buyer was warned.",
         "Back taxes settled. Most of them.",
-        "Copy to the household. Copy to drawer D. Copy to the clerk's memory, which is better than the drawer."
+        "Copy to the household. Copy to drawer D. Copy to the clerk's memory, which is better than the drawer.",
+        "Well water. Tested once, in a previous decade.",
+        "Roof not inspected. Seller said it was fine. Seller moved away.",
+        "Recording fee paid by check. The check cleared.",
+        "Survey stakes missing on the east side. Neighbor knows where they were.",
+        "Closing held at the kitchen table. Coffee provided.",
+        "Garage key not included. Nobody has seen it in years.",
+        "Mortgage held by the Marrow Falls Savings and Loan.",
+        "Copy filed in drawer D, between two others that look just like it."
       ]
     },
     "Newspaper": {
@@ -354,12 +459,16 @@
       "masthead": [
         "THE MARROW FALLS COURIER",
         "THE MARROW FALLS COURIER / Printed in the back room since the press came up the river",
-        "THE MARROW FALLS COURIER / All the news that fits, and some that doesn't"
+        "THE MARROW FALLS COURIER / All the news that fits, and some that doesn't",
+        "THE MARROW FALLS COURIER / Weekly, wet ink, no refunds",
+        "THE MARROW FALLS COURIER / Serving the Falls since before the bridge"
       ],
       "yearInReviewHeader": [
         "The Year in Review: {year}",
         "{year}: What Happened, as Far as We Know",
-        "Looking Back on {year}"
+        "Looking Back on {year}",
+        "{year} at the Falls",
+        "The Courier Remembers {year}"
       ],
       "yearInReviewIntro": [
         "Another year at the Falls. Here is what the town will be arguing about the details of for the next one.",
@@ -370,7 +479,10 @@
       ],
       "quietYearIntro": [
         "Nothing much happened this year, which, in Marrow Falls, is news.",
-        "A quiet year. The editor checked twice."
+        "A quiet year. The editor checked twice.",
+        "Not much to report this year. The Courier reports it anyway, at length.",
+        "The river stayed in its banks and so did everybody else. A quiet year.",
+        "A slow year for news and a good one for everybody else."
       ],
       "noPaperLine": "No Courier was printed this year. The bound volume skips it like a missing tooth.",
       "itemFormat": "- [[headline]]",
@@ -378,83 +490,114 @@
         "Birth": [
           "Welcome, {first}: {surname} household grows by one",
           "New Arrival on the {surname} Side",
-          "{name} born; town population briefly optimistic"
+          "{name} born; town population briefly optimistic",
+          "{name} Arrives, Right on Time or Close Enough",
+          "Baby {first} Joins the {surname} Family"
         ],
         "Death": [
           "{name}, {age}, Dies",
           "Town Mourns {name}",
           "{name} Laid to Rest on the Bluff",
-          "Remembering {name}"
+          "Remembering {name}",
+          "Farewell to {name}"
         ],
         "Bond": [
           "{first} and {other_first}: It's Official, Say Friends",
           "Seen Together at the Rivoli: {name} and {other}",
-          "{name} and {other} now a couple; neighbors take credit"
+          "{name} and {other} now a couple; neighbors take credit",
+          "{name} and {other} Step Out Together",
+          "Hand in Hand on Main Street: {first} and {other_first}"
         ],
         "Breakup": [
           "{name} and {other} Part Ways",
           "It's Over for {first} and {other_first}",
-          "{name}, {other} split; Undertow jukebox blamed"
+          "{name}, {other} split; Undertow jukebox blamed",
+          "{first} and {other_first} Call It Quits",
+          "No More {name} and {other}, Sources Confirm"
         ],
         "Wedding": [
           "Wedding Bells: {name} Weds {other}",
           "{first} and {other_first} Say 'I Do'",
           "{name} and {other} married; nobody objected this time",
-          "St. Agnes Hosts {surname} Wedding"
+          "St. Agnes Hosts {surname} Wedding",
+          "{first} and {other_first} Tie the Knot at Last"
         ],
         "Conception": [
           "The {surname} Family Is Expecting",
-          "Stork Spotted Near {house}"
+          "Stork Spotted Near {house}",
+          "Good News Expected at {house}",
+          "Knitting Needles Busy at {house}",
+          "The {surname} Family Will Need a Bigger Table"
         ],
         "Sabotage": [
           "Trouble at {house}: {other} Cries Foul",
           "{name} Named in {surname} Dispute",
           "Scandal: {name} Accused; {other} 'Not Surprised'",
-          "Who Did It? Town Points at {name}"
+          "Who Did It? Town Points at {name}",
+          "Mischief Alleged at {house}; {name} Denies Everything"
         ],
         "Insult": [
           "WORDS EXCHANGED ON MAIN STREET",
-          "{name} and {other}: Harsh Words, No Apology"
+          "{name} and {other}: Harsh Words, No Apology",
+          "{name} Says It; {other} Hears It; Town Repeats It",
+          "Tempers Flare on Main Street: {name} and {other}",
+          "No Apology Coming, Says {name}"
         ],
         "Friendship": [
           "Unlikely Pair: {first} and {other_first}",
-          "Friends for Life, Say {first} and {other_first}"
+          "Friends for Life, Say {first} and {other_first}",
+          "{first} and {other_first}: Thick as Thieves",
+          "Best of Friends: {first} and {other_first} Share a Booth at Lucky's",
+          "Inseparable: {first} and {other_first}"
         ],
         "Feud": [
           "{surname} Feud Heats Up",
           "{name} and {other} No Longer Speaking",
-          "Bad Blood: {first} vs. {other_first}"
+          "Bad Blood: {first} vs. {other_first}",
+          "{first} and {other_first} Cross the Street to Avoid Each Other",
+          "Still No Truce Between {name} and {other}"
         ],
         "MovedIn": [
           "New Neighbors at {house}",
           "{surname} Family Settles In",
-          "Welcome to the Falls, {surname} Household"
+          "Welcome to the Falls, {surname} Household",
+          "Lights On Again at {house}",
+          "The {surname} Family Moves to the Falls"
         ],
         "MovedOut": [
           "{name} Leaves Marrow Falls",
           "{first} Heads for the City; Mother 'Fine About It'",
-          "Goodbye, {name}"
+          "Goodbye, {name}",
+          "{first} Says Farewell to the Falls",
+          "{name} Moves Away; Porch Light Left On"
         ],
         "Building": [
           "{house}: An Eyesore or a Landmark?",
           "Work Begins at {house}",
           "{house} Falls Into Disrepair; Council 'Aware'",
-          "New Walls on New Road: {house} Goes Up"
+          "New Walls on New Road: {house} Goes Up",
+          "{house} Gets a Fresh Coat of Paint, and Opinions"
         ],
         "Diary": [
           "LOCAL DIARIST KEEPS IT ALL ON PAPER",
-          "{name} Writes Everything Down, Say Neighbors"
+          "{name} Writes Everything Down, Say Neighbors",
+          "{name} Keeps a Diary, and Everybody Knows It",
+          "Watch What You Say Around {name}",
+          "What Is {name} Writing Down?"
         ],
         "Slip": [
           "How Did {first} Know? Town Asks",
           "Lucky Guess or Something Else? The {surname} Child",
-          "'{first} Just Knew,' Says Witness"
+          "'{first} Just Knew,' Says Witness",
+          "{first} Knew Before Anyone Said a Word",
+          "Odd Coincidence at the {surname} House"
         ],
         "Town": [
           "{place}: End of an Era",
           "{place} Opens Its Doors",
           "Big News for the Falls at {place}",
-          "Council on {place}: And That's Final"
+          "Council on {place}: And That's Final",
+          "Changes Coming to {place}, Council Says"
         ],
         "Achievement": [
           "NOTE: printed only if a future 'Odd Notes' column is added. Sim excludes this kind.",
@@ -467,10 +610,26 @@
         "Killing": [
           "Town in Shock Over Death of {other}",
           "{name} Named in Death of {other}",
-          "{other} Killed; Sheriff Speaks to {name}"
+          "{other} Killed; Sheriff Speaks to {name}",
+          "{other} Dead; {name} Questioned",
+          "Grief and Questions After Death of {other}"
         ],
         "Omen": [
           "NOTE: never printed. Omen facts carry significance 0.1 or less and are below the print line."
+        ],
+        "Adoption": [
+          "Welcome Home: {other} Adopts {name}",
+          "{name} Joins the {surname} Household",
+          "A New Name on the Mailbox: {name} Comes Home",
+          "Town Hall Stamps It Official: {name} Is Home",
+          "{other_first} Becomes a Parent, Paperwork and All"
+        ],
+        "HeritageListed": [
+          "{house} Joins the Town's Historic Register",
+          "Plaque Goes Up at {house}; Neighbors Pretend Not to Care",
+          "Committee Lists {house} as Historic",
+          "{house} Now Officially Old, Town Says",
+          "Historic Listing for {house}; Paint Colors Frozen Forever"
         ]
       },
       "headlineNotes": "Sim prints facts with significance >= 0.5, never Reincarnation, Achievement or Omen. Town and Building facts have no actors: {place} and {house} name the building. Killing facts list the killer first: {name} is the killer, {other} the victim. Headlines never print Fact::text.",
@@ -484,125 +643,197 @@
           "loved": [
             "{name}, who knew everyone in Marrow Falls and was glad to, died this year at {age}.",
             "Marrow Falls lost one of its best this year. {name} was {age}.",
-            "{name} has died at {age}, and the town is quieter in a way you can hear."
+            "{name} has died at {age}, and the town is quieter in a way you can hear.",
+            "{name} died this year at {age}. Ask anyone in town for a story; there are plenty.",
+            "Marrow Falls said goodbye this year to {name}, aged {age}, and did not want to."
           ],
           "liked": [
             "{name}, a familiar face at the Big Dipper and a good neighbor, died this year at {age}.",
             "{name}, {age}, of Marrow Falls, has died. {He_She} will be missed on {his_her} street.",
-            "We are sorry to report the death of {name}, {age}, who always waved."
+            "We are sorry to report the death of {name}, {age}, who always waved.",
+            "{name}, {age}, a good neighbor and a better listener, died this year.",
+            "The Courier is sad to report the death of {name}, {age}, who returned every borrowed dish."
           ],
           "neutral": [
             "{name}, {age}, of Marrow Falls, died this year.",
             "{name} has died, aged {age}.",
-            "The Courier notes the death of {name}, aged {age}."
+            "The Courier notes the death of {name}, aged {age}.",
+            "{name}, aged {age}, died this year in Marrow Falls.",
+            "Died this year: {name}, {age}."
           ],
           "disliked": [
             "{name}, {age}, died this year: known to many, with opinions about most of them.",
             "{name} has died at {age}. {He_She} lived in Marrow Falls {his_her} whole life and made sure we noticed.",
-            "{name}, {age}, a strong personality, has died."
+            "{name}, {age}, a strong personality, has died.",
+            "{name}, {age}, has died. {He_She} never once agreed to disagree.",
+            "{name} died this year at {age}, leaving behind a long list of complaints, all filed."
           ],
           "hated": [
             "{name}, {age}, has died.",
             "The death of {name}, {age}, is reported here as required.",
-            "{name} died this year. The family did not submit a photograph."
+            "{name} died this year. The family did not submit a photograph.",
+            "The Courier reports the death of {name}, aged {age}.",
+            "{name}, {age}, died this year. Services, if any, are private."
           ]
         },
         "childrenClause": {
           "none": [
             "{He_She} had no children.",
-            "{He_She} left no children, and a great many opinions."
+            "{He_She} left no children, and a great many opinions.",
+            "{He_She} had no children, and spoiled other people's instead.",
+            "{He_She} left no children. Neighbors say the whole street counted.",
+            "There were no children."
           ],
           "one": [
             "Survived by {child}.",
-            "{His_Her} child, {child}, asks that you share a story about {him_her} if you have one."
+            "{His_Her} child, {child}, asks that you share a story about {him_her} if you have one.",
+            "{His_Her} only child, {child}, survives.",
+            "{child} survives, and will be at the service.",
+            "Survived by {child}, who misses {him_her} already."
           ],
           "many": [
             "{He_She} left children behind, among them {child}, who wrote this.",
             "Survived by children, and by more grandchildren than the Courier has room to list.",
-            "{He_She} raised every one of {his_her} children in the Falls, and most of them stayed."
+            "{He_She} raised every one of {his_her} children in the Falls, and most of them stayed.",
+            "{He_She} leaves a houseful of children, {child} among them.",
+            "Survived by {his_her} children, who have asked the Courier to say thank you."
           ]
         },
         "jobClause": {
           "employed": [
             "{He_She} worked at {job}, where {he_she} will be hard to replace.",
             "Coworkers at {job} remember {him_her} as early, every day, for no reason anyone could find.",
-            "{He_She} lasted at {job} longer than the coffee maker."
+            "{He_She} lasted at {job} longer than the coffee maker.",
+            "{He_She} worked at {job}, and the place has already noticed the difference.",
+            "At {job}, nobody remembers {him_her} calling in sick."
           ],
           "unemployed": [
             "{He_She} spent some time between jobs, as {he_she} put it.",
-            "{He_She} kept busy."
+            "{He_She} kept busy.",
+            "{He_She} never held a job for long, and never seemed to mind.",
+            "{He_She} worked when work came, and fished when it didn't.",
+            "Between jobs, {he_she} did a great deal of other people's yard work for free."
           ],
           "retired": [
             "{He_She} retired from {job} and never once stopped talking about it.",
-            "In retirement {he_she} took up the porch."
+            "In retirement {he_she} took up the porch.",
+            "{He_She} retired from {job} and went straight to the garden.",
+            "{He_She} left {job} with a cake and a handshake and never went back, except most Tuesdays.",
+            "In retirement {he_she} fixed things for the neighbors, broken or not."
           ],
           "child": [
             "{He_She} went to school at the Consolidated, and {his_her} class will plant a tree.",
-            "{His_Her} teachers say {he_she} asked good questions."
+            "{His_Her} teachers say {he_she} asked good questions.",
+            "{His_Her} classmates at the Consolidated have left notes on {his_her} desk.",
+            "{He_She} loved recess and the library, in that order.",
+            "{His_Her} school will keep {his_her} drawing on the wall in the front hall."
           ]
         },
         "causeClause": {
           "old_age": [
             "{He_She} died peacefully, which surprised those who knew {him_her}.",
-            "{He_She} died at home, in old age, with the radio on."
+            "{He_She} died at home, in old age, with the radio on.",
+            "{He_She} died of old age, at home, on a quiet afternoon.",
+            "Old age caught up with {him_her} at last; it had been trying for years.",
+            "{He_She} died at a good age, tired and ready."
           ],
           "illness": [
             "{He_She} died after an illness, faced with more patience than anyone expected.",
-            "{He_She} had been unwell for some time."
+            "{He_She} had been unwell for some time.",
+            "{He_She} died after a long illness.",
+            "{He_She} died after an illness the doctors at County could not turn around.",
+            "{He_She} died after an illness, having made a list of who gets the casserole dishes back."
           ],
           "influenza": [
             "{He_She} died of influenza during a hard winter.",
-            "The flu that went through the Falls this year took {him_her}."
+            "The flu that went through the Falls this year took {him_her}.",
+            "{He_She} died of influenza.",
+            "Influenza took {him_her} in a single week.",
+            "{He_She} caught the flu that closed the Consolidated for days, and did not recover."
           ],
           "heart_failure": [
             "{His_Her} heart gave out. Friends say it had been working overtime for years.",
-            "{He_She} died suddenly of heart failure."
+            "{He_She} died suddenly of heart failure.",
+            "{He_She} died of heart failure, quickly.",
+            "{His_Her} heart stopped one ordinary morning.",
+            "{He_She} died of heart failure. Doctors at County say it was quick."
           ],
           "cancer": [
             "{He_She} died of cancer, after a year of casseroles {he_she} pretended to enjoy.",
-            "{He_She} had been ill with cancer for some time, and kept every one of {his_her} appointments, and most of {his_her} opinions."
+            "{He_She} had been ill with cancer for some time, and kept every one of {his_her} appointments, and most of {his_her} opinions.",
+            "{He_She} died of cancer.",
+            "{He_She} died of cancer after a long fight that {he_she} rarely talked about.",
+            "{He_She} died of cancer, with {his_her} sense of humor intact."
           ],
           "pneumonia": [
             "{He_She} died of pneumonia after a cold {he_she} refused to take seriously.",
-            "Pneumonia took {him_her} at the end of a long, wet winter."
+            "Pneumonia took {him_her} at the end of a long, wet winter.",
+            "{He_She} died of pneumonia.",
+            "Pneumonia took {him_her} in a matter of days.",
+            "{He_She} died of pneumonia at County, where {he_she} complained about the food to the end."
           ],
           "infant_illness": [
             "{He_She} stayed with us a very short time.",
             "{He_She} fought for as long as {he_she} could.",
-            "Somebody held {him_her} the whole time, every minute."
+            "Somebody held {him_her} the whole time, every minute.",
+            "Here too short a time, and loved the whole of it.",
+            "Everyone who met {him_her} remembers {him_her}."
           ],
           "car_accident": [
             "{He_She} died in a car accident on Mill Road. The family asks people to slow down at the bend.",
-            "{His_Her} death was sudden, on the road, a mile from home."
+            "{His_Her} death was sudden, on the road, a mile from home.",
+            "{He_She} died in a car accident.",
+            "The crash happened on the road near the Falls.",
+            "{He_She} died in a crash on the county road. The family thanks the volunteers who came."
           ],
           "fall": [
             "{He_She} died after a fall at home. The ladder has been taken to the dump.",
-            "{He_She} died after a fall, which {he_she} would have called embarrassing and then laughed about."
+            "{He_She} died after a fall, which {he_she} would have called embarrassing and then laughed about.",
+            "{He_She} died after a fall.",
+            "{He_She} died after a fall on stairs {he_she} had climbed thousands of times.",
+            "{He_She} died after a bad fall. The family asks that you hold the handrail."
           ],
           "drowning": [
             "{He_She} drowned in the Marrow River. The river has not commented.",
-            "The river below the Falls took {him_her}."
+            "The river below the Falls took {him_her}.",
+            "{He_She} drowned in the Marrow River, close to shore.",
+            "The water took {him_her}. The town has asked for a fence, again.",
+            "{He_She} died in the river. Volunteers searched until dark."
           ],
           "fire": [
             "{He_She} died in a fire at {house}. The fire company asks everyone to check their smoke alarms this week.",
-            "The fire took {him_her}. Neighbors did everything they could, and are still doing it."
+            "The fire took {him_her}. Neighbors did everything they could, and are still doing it.",
+            "{He_She} died in a fire.",
+            "{He_She} died when fire went through {house}.",
+            "The fire at {house} took {him_her}. The fire company was there in minutes, and it was not enough."
           ],
           "childbirth": [
             "{He_She} died bringing {child} into the world. {child} is doing well.",
-            "{He_She} died in childbirth. The baby lived."
+            "{He_She} died in childbirth. The baby lived.",
+            "{He_She} died giving birth to {child}.",
+            "{He_She} died the day {child} was born. {child} will be told everything good.",
+            "{He_She} died in childbirth. {child} survived and is home with family."
           ],
           "self_chosen": [
             "{He_She} died by suicide. The family asks that anyone who is struggling call someone, and that you call them, too.",
-            "{He_She} died by suicide. {His_Her} family asks for kindness and no questions."
+            "{He_She} died by suicide. {His_Her} family asks for kindness and no questions.",
+            "{He_She} died by suicide.",
+            "{He_She} died by suicide. {His_Her} family thanks everyone who has called.",
+            "{He_She} died by suicide. Anyone who is struggling is asked to reach out to someone today."
           ],
           "violence": [
             "{He_She} died at the hands of {other}. The Courier will report what the court decides.",
             "{His_Her} death is a matter for the county court. The family asks for privacy.",
-            "{He_She} died by violence this year. The Courier has nothing kind to add about how."
+            "{He_She} died by violence this year. The Courier has nothing kind to add about how.",
+            "{He_She} died by violence. The county court will hear the case.",
+            "{His_Her} death is under investigation by the sheriff. {other} has been questioned."
           ],
           "other": [
             "The family has not shared the circumstances.",
-            "{He_She} died this year."
+            "{He_She} died this year.",
+            "{He_She} died unexpectedly.",
+            "The circumstances of the death were not made public.",
+            "{He_She} died suddenly. Details were not released."
           ]
         },
         "closingByMourners": {
@@ -612,7 +843,9 @@
             "lines": [
               "No service is planned.",
               "Arrangements were handled by the county.",
-              "Anyone who knew {him_her} is asked to contact Town Hall."
+              "Anyone who knew {him_her} is asked to contact Town Hall.",
+              "There will be no public service.",
+              "If anyone wishes to say a few words for {him_her}, the bluff is open every day."
             ]
           },
           "few": {
@@ -621,7 +854,9 @@
             "lines": [
               "A small service will be held on the bluff.",
               "Close friends will gather at Lucky's after the burial.",
-              "Family asks for no flowers. One friend is bringing them anyway."
+              "Family asks for no flowers. One friend is bringing them anyway.",
+              "A graveside service will be held, followed by coffee.",
+              "The family will receive visitors at home."
             ]
           },
           "many": {
@@ -630,7 +865,9 @@
             "lines": [
               "Services at St. Agnes. Expect parking on Church Lane to be a problem.",
               "A wake will be held at the Undertow, first round on the family.",
-              "The service will be followed by a potluck, and you know who brings the potato salad."
+              "The service will be followed by a potluck, and you know who brings the potato salad.",
+              "Services at St. Agnes, followed by lunch in the church hall.",
+              "Visitation the evening before the service. Bring a story."
             ]
           },
           "crowd": {
@@ -639,7 +876,9 @@
             "lines": [
               "Services at St. Agnes. The overflow will stand on the steps, as {he_she} would have wanted.",
               "Half the town is expected at the service. The other half will hear about it.",
-              "Main Street will close for the procession up Church Lane."
+              "Main Street will close for the procession up Church Lane.",
+              "The Courier expects a full church and a longer lunch.",
+              "St. Agnes will open both doors for the service, which {he_she} would have liked."
             ]
           }
         }
@@ -1099,19 +1338,34 @@
       "envelope": [
         "To be delivered by the Marrow Falls archive, on the day it's meant for. Addressed to: whoever I am next.",
         "SEALED. Do not open until the day it's meant for. For the one who comes back.",
-        "For me. You'll know."
+        "For me. You'll know.",
+        "Hold at the archive until the date below. Deliver by hand. No forwarding.",
+        "Private. To be opened by the right person, on the right day. The archive will know.",
+        "Do not open early. Do not open late. Do not open just because you're curious.",
+        "Deliver on the date written inside the flap. Whoever is there to take it is who it's for.",
+        "Keep dry. Keep sealed. Keep it until the day comes."
       ],
       "archivistHandover": [
         "This came for you. Don't ask me how I know it's you. The drawer knows. I just open it.",
         "Sealed in the archive a long time ago. Addressed to nobody. Today, nobody is you. Sign here.",
         "We keep a drawer for these. Most of them never get picked up. Yours did. Take your time.",
         "Your name isn't on it. I'm giving it to you anyway. Forty years in this basement teaches you a few things.",
-        "Careful, the seal's old. Whoever wrote it pressed hard. Like they were afraid you wouldn't listen."
+        "Careful, the seal's old. Whoever wrote it pressed hard. Like they were afraid you wouldn't listen.",
+        "The date on this one came up this morning. Your name came up with it, more or less. Sign at the bottom.",
+        "I've been dusting this envelope for years. Glad to finally hand it over. Mind the edges.",
+        "Don't open it here. People always open it here. Fine, open it here.",
+        "It says to deliver today, to whoever ought to have it. I looked around, and it's you.",
+        "Some letters wait for an address. This one waited for a person. Here you go."
       ],
       "onRead": [
         "The handwriting is not yours. The phrasing is.",
         "{player} reads it twice. The second time it reads like a memory.",
-        "It knows things. Now {player} does too."
+        "It knows things. Now {player} does too.",
+        "{player} folds it up again and keeps a hand on it the rest of the day.",
+        "Halfway down the page, {player} stops reading and finishes the sentence from memory.",
+        "Some of it is advice. Some of it is a warning. All of it is meant for {player}.",
+        "The ink has faded. What it says has not.",
+        "{player} sees each joke coming before reaching the end of it."
       ],
       "openingLines": [
         "If you're reading this, it worked, or you're a nosy archivist. Hi, either way.",
@@ -1121,7 +1375,15 @@
         "Don't trust anybody who says they knew me well. I'll explain, but just don't.",
         "Look after {child}, if they're still around. Don't say why.",
         "The key to {house} is under the third step. Probably still. Things don't change much here.",
-        "First thing: the light on Main Street is not broken. Second thing: I'm sorry."
+        "First thing: the light on Main Street is not broken. Second thing: I'm sorry.",
+        "You won't recognize the handwriting. Trust it anyway.",
+        "Start with the river. Stay away from it after dark.",
+        "If {child} is still in town, go and say hello. You'll know what to say. You always did.",
+        "I'm writing this fast, so read it fast.",
+        "There are three people you can trust in this town. I'm one of them, which doesn't help you much now.",
+        "You've done this before. Don't let that make you careless.",
+        "Check the loose board in the hall at {house}. I left something there for us.",
+        "Before you do anything clever: don't. Read to the end first."
       ]
     },
     "Headstone": {
@@ -1142,47 +1404,103 @@
             "Beloved parent, missed by all",
             "The heart of the house",
             "Loved by everyone. We checked.",
-            "Gone ahead to save us seats"
+            "Gone ahead to save us seats",
+            "Raised us right, mostly",
+            "Every child knew the way home",
+            "Home was wherever they were",
+            "The kitchen is too quiet now",
+            "Loved by the children, and theirs",
+            "Taught us everything worth knowing"
           ],
           "noChildren": [
             "Beloved by all who knew {him_her}",
             "The whole town's friend",
             "Always the first to show up",
-            "Kept the porch light on"
+            "Kept the porch light on",
+            "Never met a stranger",
+            "The town is smaller without {him_her}",
+            "Everybody's favorite",
+            "Missed on every street in town",
+            "Always room at that table",
+            "Everyone came to say goodbye"
           ]
         },
         "liked": {
           "withChildren": [
             "Devoted to family",
             "A good parent and a better neighbor",
-            "Home now"
+            "Home now",
+            "Family first, always",
+            "Never missed a school play",
+            "Kept the family together",
+            "Remembered at every supper",
+            "A full house and a full life",
+            "The family will carry on",
+            "Proud of the kids, and it showed"
           ],
           "noChildren": [
             "A good neighbor",
             "Always waved",
-            "Fondly remembered"
+            "Fondly remembered",
+            "Good company",
+            "Never late with a casserole",
+            "Missed on Main Street",
+            "Kind to the neighbors",
+            "Well liked, and well known",
+            "A friend to this town",
+            "Remembered kindly"
           ]
         },
         "neutral": {
           "withChildren": [
             "Rest in peace",
             "Worked hard, rests now",
-            "At rest"
+            "At rest",
+            "Survived by family",
+            "Gone home",
+            "In loving memory",
+            "Rest easy",
+            "Peace at last",
+            "Remembered by family",
+            "Asleep"
           ],
           "noChildren": [
             "Rest in peace",
             "At rest",
-            "Lived here"
+            "Lived here",
+            "In memory",
+            "Gone home",
+            "Rest easy",
+            "Peace at last",
+            "Of Marrow Falls",
+            "Asleep",
+            "Resting"
           ]
         },
         "disliked": {
           "withChildren": [
             "Rest",
-            "Parent of {child}"
+            "Parent of {child}",
+            "Survived by {child}",
+            "Settled",
+            "Interred",
+            "Stone paid in full",
+            "At rest",
+            "Family plot",
+            "Here",
+            "Buried by family"
           ],
           "noChildren": [
             "Rest",
-            "Lived and died in Marrow Falls"
+            "Lived and died in Marrow Falls",
+            "Interred",
+            "Resident",
+            "Here",
+            "Stone paid in full",
+            "At rest",
+            "Of this county",
+            "Died",
+            "Plot paid for"
           ]
         },
         "hated": {
@@ -1194,66 +1512,113 @@
         "old_age": [
           "A long life, well argued",
           "Lived to see it all",
-          "Finally sat down"
+          "Finally sat down",
+          "Saw the whole thing through",
+          "Lived long, complained well",
+          "A good long run"
         ],
         "illness": [
           "Fought it with good humor",
-          "No more pain"
+          "No more pain",
+          "Sick no longer",
+          "Rest now, all is well",
+          "Through the long illness, and out",
+          "Brave to the end"
         ],
         "influenza": [
           "Taken in a hard winter",
-          "Spring came anyway"
+          "Spring came anyway",
+          "The fever broke too late",
+          "One cold winter too many",
+          "Gone with the first frost",
+          "Warm now"
         ],
         "heart_failure": [
           "The heart was always too big",
-          "Went the way {he_she} lived: all at once"
+          "Went the way {he_she} lived: all at once",
+          "A big heart, worn out",
+          "The heart gave out before the love did",
+          "All heart, to the last beat",
+          "Gave everything, heart included"
         ],
         "cancer": [
           "Fought it with everything",
           "Brave every appointment",
-          "Rest now. You earned it."
+          "Rest now. You earned it.",
+          "Never gave an inch",
+          "Courage to the last",
+          "Free of it now"
         ],
         "pneumonia": [
           "Should have worn the coat",
-          "Through the long winter, and no further"
+          "Through the long winter, and no further",
+          "Breathe easy now",
+          "The winter won this one",
+          "Caught in the cold",
+          "Rest where it's warm"
         ],
         "infant_illness": [
           "Here a little while",
           "Small, and held",
-          "Too little for this world"
+          "Too little for this world",
+          "Loved every day of it",
+          "A short visit, a long love",
+          "Our littlest"
         ],
         "car_accident": [
           "Too soon, too fast",
           "We'll slow down for you",
-          "A mile from home"
+          "A mile from home",
+          "Gone on the county road",
+          "Drive carefully. Please.",
+          "Never made it home"
         ],
         "fall": [
           "Got the gutters done, though",
           "Down, but never out",
-          "Watch your step up here"
+          "Watch your step up here",
+          "One step too far",
+          "The ground came up too fast",
+          "Rest on level ground"
         ],
         "drowning": [
           "The river keeps what it wants",
           "Gone below the Falls",
-          "Swim easy"
+          "Swim easy",
+          "Taken by the water",
+          "The river runs on",
+          "Safe on the far shore"
         ],
         "fire": [
           "Gone in a blaze, like {he_she} did everything",
-          "The house burned. The love didn't."
+          "The house burned. The love didn't.",
+          "Out of the smoke now",
+          "The fire took the house, not the memory",
+          "Burned bright, burned out",
+          "Cool and quiet now"
         ],
         "childbirth": [
           "Gave {his_her} life for {child}",
-          "A mother first, and last"
+          "A mother first, and last",
+          "So {child} could live",
+          "Mother of {child}, always",
+          "Held {child} once, and loved {child} always"
         ],
         "self_chosen": [
           "We wish we'd known",
           "Loved, and missed every day",
-          "Always one of us"
+          "Always one of us",
+          "Loved more than we said",
+          "Loved, and still here with us",
+          "Forever in our hearts"
         ],
         "violence": [
           "Taken from us",
           "Justice, someday",
-          "Not forgotten. Not forgiven."
+          "Not forgotten. Not forgiven.",
+          "Gone too soon, and wrongly",
+          "We remember what happened",
+          "Taken, not lost"
         ]
       },
       "epitaphsByLegacy": [
@@ -1369,7 +1734,11 @@
           "'[[scratching]]' is gouged into the granite, deep enough to last.",
           "Spray paint, half scrubbed off. You can still read '[[scratching]]'.",
           "The name has been chipped away. Under it, scratched: '[[scratching]]'.",
-          "Somebody has drawn a rat beside the dates. It is a good rat. Someone practiced."
+          "Somebody has drawn a rat beside the dates. It is a good rat. Someone practiced.",
+          "Someone has written '[[scratching]]' on the stone in marker. It has been there a while.",
+          "Under the dates, in careful capitals: '[[scratching]]'. Somebody took their time.",
+          "The epitaph has been scraped off and '[[scratching]]' cut in its place.",
+          "'[[scratching]]', in red paint that ran before it dried."
         ],
         "descriptionNote": "[[scratching]] is not a spec token: the game substitutes the chosen scratching string before token expansion. Proposed for the spec's token table if the validator rejects it.",
         "afterYears": [
@@ -1382,7 +1751,12 @@
         "description": [
           "A low marker, a number on it and nothing else.",
           "A patch of grass slightly greener than the rest. The register says someone is here.",
-          "A tin plate on a stake, the name long rusted off."
+          "A tin plate on a stake, the name long rusted off.",
+          "A flat stone flush with the grass. Whatever was carved on it has worn smooth.",
+          "A wooden cross gone silver with age. No name survives.",
+          "Just a gap in the row. The county map puts a name here; the ground does not.",
+          "A brick set on end, the kind used when nothing else was paid for.",
+          "A plastic funeral-home tag on a wire stake, faded past reading."
         ]
       },
       "decay": {
@@ -1406,7 +1780,13 @@
         "I, {name}, being of sound mind and mostly sound body, leave the following.",
         "This is my will. I wrote it myself, so if the spelling's off, that's on me and nobody else.",
         "To whoever reads this out loud: take your time. Some of these took me years.",
-        "I don't have much. Here is where it goes."
+        "I don't have much. Here is where it goes.",
+        "I, {name}, wrote this at the kitchen table with the radio off, so I mean every word.",
+        "Here is what I want done with my things. It's short, because I'd rather you were doing something else.",
+        "This is the last will of {name}, and the first thing I've ever finished on time.",
+        "I've rewritten this more than once. This is the one that counts.",
+        "Whoever is reading this, thank you. Read it slowly and don't do the voices.",
+        "Before anybody starts arguing: I knew exactly what I was doing when I wrote this."
       ],
       "clauses": [
         {
@@ -1513,23 +1893,95 @@
       "closing": [
         "That's all. Be kind to each other, or at least to the house.",
         "Signed in my own hand. Don't fight over the rest. There isn't any.",
-        "If I've forgotten anyone, it wasn't on purpose. Probably."
+        "If I've forgotten anyone, it wasn't on purpose. Probably.",
+        "That's the lot. Eat something after. You'll feel better.",
+        "Signed and done. If you're mad at me, be mad over coffee, not in court.",
+        "I cared about more of you than I let on. That isn't a bequest, but it's true.",
+        "That's everything I own and most of what I meant. Take care of each other.",
+        "End of will. Somebody water the plants.",
+        "I wrote this sober, in daylight, and I'd sign it again."
       ],
       "reading": {
         "voice": "Read aloud at the house by the Town Hall clerk, to whoever turns up.",
         "opening": [
           "The clerk unfolds the paper, and the kitchen goes quiet.",
           "Everyone sits where they always sat. One chair stays empty and nobody mentions it.",
-          "The will is read at {house} on a gray afternoon, with the good cups out."
+          "The will is read at {house} on a gray afternoon, with the good cups out.",
+          "The clerk clears their throat twice and begins.",
+          "Somebody puts the kettle on. The clerk waits for it to boil before reading a word.",
+          "The envelope comes from Town Hall in a folder of its own. The clerk reads in a flat, careful voice.",
+          "Coats stay on. Nobody expects this to take long, and nobody is right.",
+          "The clerk reads the first line, stops, and starts again from the top."
         ],
         "noWill": [
           "There's no will. The family divides things up the way families do: badly, and then all right.",
-          "{name} never wrote anything down. The town's rules decide where the house goes, and the town has never been sentimental."
+          "{name} never wrote anything down. The town's rules decide where the house goes, and the town has never been sentimental.",
+          "{name} left no will. Town Hall applies the rules in the order they were written, and nobody likes the order.",
+          "No will was ever filed. Somebody finds a shopping list in the kitchen drawer and, for a moment, hopes.",
+          "{name} always meant to write one. The clerk has heard that sentence many times and files it under 'meant to.'",
+          "Without a will, things go where the county says. The good scissors go wherever the quickest person says."
         ]
       },
       "clerkFiling": [
         "Filed at Town Hall, {year}. One copy. Read once, aloud. Kept forever, or until the basement floods.",
-        "Will of {name}, received and stamped. Witnessed by the clerk, who has seen stranger."
+        "Will of {name}, received and stamped. Witnessed by the clerk, who has seen stranger.",
+        "Will of {name}. Filed {year}. Read aloud once, as required.",
+        "Received at Town Hall, {year}. Signature matches. Coffee ring on page two, noted and not held against it.",
+        "Filed under W, {year}, between a deed and a dog license. Kept as long as the building stands.",
+        "Will of {name}, stamped and shelved, {year}. Witnessed by the clerk, who kept a straight face.",
+        "One will, handwritten, received {year}. Legible, mostly. The clerk has initialed the hard parts."
+      ]
+    },
+    "AdoptionRecord": {
+      "id": "adoption_record",
+      "recordKind": "AdoptionRecord",
+      "status": "proposal",
+      "simStatus": "needs_sim",
+      "notes": "SIM-06. One record per adoption, filed at Town Hall. Tokens: {name} {first} {surname} = the child; {born} the child's birth year; {year} the adoption year; {other}/{other_first} the first parent; {partner} the second parent. 'couple' when there are two parents, 'single' when one. Never says why the child needed a home.",
+      "voice": "Town Hall clerk. Dry, complete, and for once a little pleased.",
+      "format": "TOWN OF MARROW FALLS / REGISTER OF ADOPTIONS\n[[body]]\n[[clerkNote]]",
+      "body": {
+        "couple": [
+          "Child: {name}, born {born}. Adopted {year} by {other} and {partner}. Entered in full; nothing left blank.",
+          "{name}, born {born}, joins the household of {other} and {partner} as of {year}. Papers signed in the clerk's presence.",
+          "Adoption entered, {year}: {name}, to {other} and {partner}. Both signatures steady, more or less.",
+          "Registered: the adoption of {name} by {other} and {partner}, {year}. The clerk was asked to read it back twice.",
+          "{other} and {partner}, parents of {name} from {year}. Born {born}. Surname as written: {surname}."
+        ],
+        "single": [
+          "Child: {name}, born {born}. Adopted {year} by {other}. Entered in full; nothing left blank.",
+          "{name}, born {born}, joins the household of {other} as of {year}. Papers signed in the clerk's presence.",
+          "Adoption entered, {year}: {name}, to {other}. One signature, pressed hard enough to go through to the next page.",
+          "Registered: the adoption of {name} by {other}, {year}. The clerk was asked to read it back twice.",
+          "{other}, parent of {name} from {year}. Born {born}. Surname as written: {surname}."
+        ]
+      },
+      "clerkNote": [
+        "Copy filed. Original to drawer B, with the births.",
+        "No fee charged. The town likes new people.",
+        "Witnessed by the duty clerk, who kept a straight face for most of it.",
+        "A photograph was taken at the counter. The clerk is in it, by request.",
+        "The family asked to do the stamping themselves. The clerk allowed it.",
+        "Filed on a Friday. Somebody brought a cake.",
+        "Entered in the good ink.",
+        "The family stayed in the lobby for an hour afterward. Nobody minded."
+      ]
+    },
+    "HeritagePlaque": {
+      "id": "heritage_plaque",
+      "recordKind": "HeritagePlaque",
+      "status": "proposal",
+      "simStatus": "needs_sim",
+      "notes": "SIM-17. Cast-iron plaque the town bolts beside the door of a listed house; permanent, so later lives read it. Tokens: {house}, {year} = year listed, {born} = year built, {name} = the longest resident. The plaque never mentions past lives.",
+      "voice": "Town historical committee: proud, slightly pompous, cast in iron.",
+      "format": "MARROW FALLS HISTORIC REGISTER\n[[body]]",
+      "body": [
+        "{house}. Built {born}. Listed {year}. Longest at home here: {name}.",
+        "{house}, built {born}, is entered on the town's register of historic places, {year}. Longest resident: {name}.",
+        "This house has stood since {born}. Listed by the town in {year}, in honor of {name}, who lived here longest.",
+        "{house}. Est. {born}. Historic listing, {year}. Please do not lean bicycles on the plaque.",
+        "Listed {year}: {house}, built {born}. {name} lived here longer than anyone, and kept the porch light on.",
+        "{house}. Built {born}, listed {year}. Changes to the front of this house require a form, a fee and a very long meeting."
       ]
     }
   },

@@ -47,6 +47,13 @@
 "sickTired": 1,
 "happyChance": 0.25,
 "happyMaxRain": 0.3,
+"darkHour": [19.5, 20.5, 18, 16.75],
+"umbrellaRain": 0.35,
+"umbrellaShare": 0.8,
+"hurryRain": 0.5,
+"hurryAnim": "loco_jog",
+"hurrySpeedMul": 1.25,
+"hurryMaxAge": 70,
 "happyMaxSnow": 0.5,
 "idleMoodBoost": 2,
 "angryFeudChance": 0.5,
@@ -100,19 +107,19 @@
   { "stage": "elder", "wake": 6, "wakeJitter": 0.6, "bed": 21.5, "bedJitter": 0.6, "restDayLie": 0.5, "walkSpeed": 1 }
 ],
 "free": [
-  { "act": "AtHome", "role": "Home", "stages": "all", "weight": 3, "minHours": 0.5, "maxHours": 2, "fromHour": 5, "toHour": 24, "season": [1, 1, 1, 1], "rainMul": 1.4, "snowMul": 1.3, "sociability": -0.5, "grief": 0.6, "restDayMul": 1, "companion": false, "maxPerDay": 99 },
-  { "act": "Meal", "role": "Diner", "stages": "teen|adult|elder", "weight": 0.45, "minHours": 0.75, "maxHours": 1.25, "fromHour": 7, "toHour": 20, "season": [1, 1, 1, 1], "rainMul": 1.1, "snowMul": 1, "sociability": 0.6, "grief": -0.5, "restDayMul": 1.6, "companion": true, "maxPerDay": 1 },
-  { "act": "Errand", "role": "Store", "stages": "teen|adult|elder", "weight": 0.7, "minHours": 0.33, "maxHours": 0.75, "fromHour": 8.5, "toHour": 18.5, "season": [1, 1, 1, 1], "rainMul": 0.8, "snowMul": 0.7, "sociability": 0, "grief": 0, "restDayMul": 1, "companion": false, "maxPerDay": 1 },
-  { "act": "Socialise", "role": "Park", "stages": "teen|adult|elder", "weight": 0.4, "minHours": 0.75, "maxHours": 1.75, "fromHour": 9, "toHour": 20, "season": [1.1, 1.5, 0.9, 0.35], "rainMul": 0.15, "snowMul": 0.2, "sociability": 1, "grief": -0.6, "restDayMul": 1.8, "companion": true, "maxPerDay": 1 },
-  { "act": "Socialise", "role": "Bar", "stages": "adult|elder", "weight": 0.5, "minHours": 1, "maxHours": 2.5, "fromHour": 17, "toHour": 23, "season": [1, 1, 1, 1.2], "rainMul": 1.2, "snowMul": 1.2, "sociability": 1, "grief": 0.3, "restDayMul": 1.3, "companion": true, "maxPerDay": 1 },
-  { "act": "Visit", "role": "Home", "stages": "teen|adult|elder", "weight": 0.6, "minHours": 1, "maxHours": 2, "fromHour": 10, "toHour": 20.5, "season": [1, 1, 1, 1.15], "rainMul": 1.1, "snowMul": 1, "sociability": 0.8, "grief": -0.3, "restDayMul": 1.8, "companion": true, "maxPerDay": 1 },
-  { "act": "Stroll", "role": "Street", "stages": "teen|adult|elder", "weight": 0.6, "minHours": 0.33, "maxHours": 1, "fromHour": 7, "toHour": 21, "season": [1.1, 1.5, 0.9, 0.35], "rainMul": 0.1, "snowMul": 0.25, "sociability": 0.2, "grief": 0.3, "restDayMul": 1.6, "companion": false, "maxPerDay": 2 },
-  { "act": "Stroll", "role": "Park", "stages": "all", "weight": 0.35, "minHours": 0.5, "maxHours": 1.25, "fromHour": 8, "toHour": 20, "season": [1.1, 1.5, 0.9, 0.35], "rainMul": 0.1, "snowMul": 0.2, "sociability": 0.2, "grief": 0.4, "restDayMul": 1.8, "companion": true, "maxPerDay": 1 },
-  { "act": "Play", "role": "Street", "stages": "child", "weight": 1.6, "minHours": 0.75, "maxHours": 2, "fromHour": 8, "toHour": 19.5, "season": [1.1, 1.5, 0.9, 0.35], "rainMul": 0.15, "snowMul": 1.3, "sociability": 0.5, "grief": -0.6, "restDayMul": 1.4, "companion": true, "maxPerDay": 3 },
-  { "act": "Play", "role": "Park", "stages": "child", "weight": 1, "minHours": 0.75, "maxHours": 2, "fromHour": 9, "toHour": 19, "season": [1.1, 1.5, 0.9, 0.35], "rainMul": 0.1, "snowMul": 0.9, "sociability": 0.5, "grief": -0.6, "restDayMul": 1.6, "companion": true, "maxPerDay": 2 },
-  { "act": "Porch", "role": "Home", "stages": "adult|elder", "weight": 0.5, "minHours": 0.5, "maxHours": 1.5, "fromHour": 16, "toHour": 21, "season": [1, 1.8, 1, 0.1], "rainMul": 0.3, "snowMul": 0.05, "sociability": 0.4, "grief": 0.2, "restDayMul": 1.4, "companion": false, "maxPerDay": 1 },
-  { "act": "Yard", "role": "Home", "stages": "adult|elder", "weight": 0.45, "minHours": 0.5, "maxHours": 1.5, "fromHour": 8, "toHour": 18, "season": [1.6, 1.3, 1.2, 0.4], "rainMul": 0.05, "snowMul": 2, "sociability": 0, "grief": 0, "restDayMul": 2.2, "companion": false, "maxPerDay": 1 },
-  { "act": "Mourn", "role": "Cemetery", "stages": "teen|adult|elder", "weight": 0.03, "minHours": 0.33, "maxHours": 0.75, "fromHour": 8, "toHour": 18, "season": [1, 1, 1, 0.6], "rainMul": 0.5, "snowMul": 0.4, "sociability": 0, "grief": 60, "restDayMul": 1.8, "companion": false, "maxPerDay": 1 }
+  { "act": "AtHome", "role": "Home", "stages": "all", "weight": 3, "minHours": 0.5, "maxHours": 2, "fromHour": 5, "toHour": 24, "season": [1, 1, 1, 1], "rainMul": 1.4, "snowMul": 1.3, "sociability": -0.5, "grief": 0.6, "restDayMul": 1, "companion": false, "maxPerDay": 99, "darkMul": 1 },
+  { "act": "Meal", "role": "Diner", "stages": "teen|adult|elder", "weight": 0.45, "minHours": 0.75, "maxHours": 1.25, "fromHour": 7, "toHour": 20, "season": [1, 1, 1, 1], "rainMul": 1.1, "snowMul": 1, "sociability": 0.6, "grief": -0.5, "restDayMul": 1.6, "companion": true, "maxPerDay": 1, "darkMul": 1 },
+  { "act": "Errand", "role": "Store", "stages": "teen|adult|elder", "weight": 0.7, "minHours": 0.33, "maxHours": 0.75, "fromHour": 8.5, "toHour": 18.5, "season": [1, 1, 1, 1], "rainMul": 0.8, "snowMul": 0.7, "sociability": 0, "grief": 0, "restDayMul": 1, "companion": false, "maxPerDay": 1, "darkMul": 1 },
+  { "act": "Socialise", "role": "Park", "stages": "teen|adult|elder", "weight": 0.4, "minHours": 0.75, "maxHours": 1.75, "fromHour": 9, "toHour": 20, "season": [1.1, 1.5, 0.9, 0.35], "rainMul": 0.15, "snowMul": 0.2, "sociability": 1, "grief": -0.6, "restDayMul": 1.8, "companion": true, "maxPerDay": 1, "darkMul": 0.25 },
+  { "act": "Socialise", "role": "Bar", "stages": "adult|elder", "weight": 0.5, "minHours": 1, "maxHours": 2.5, "fromHour": 17, "toHour": 23, "season": [1, 1, 1, 1.2], "rainMul": 1.2, "snowMul": 1.2, "sociability": 1, "grief": 0.3, "restDayMul": 1.3, "companion": true, "maxPerDay": 1, "darkMul": 1 },
+  { "act": "Visit", "role": "Home", "stages": "teen|adult|elder", "weight": 0.6, "minHours": 1, "maxHours": 2, "fromHour": 10, "toHour": 20.5, "season": [1, 1, 1, 1.15], "rainMul": 1.1, "snowMul": 1, "sociability": 0.8, "grief": -0.3, "restDayMul": 1.8, "companion": true, "maxPerDay": 1, "darkMul": 1 },
+  { "act": "Stroll", "role": "Street", "stages": "teen|adult|elder", "weight": 0.6, "minHours": 0.33, "maxHours": 1, "fromHour": 7, "toHour": 21, "season": [1.1, 1.5, 0.9, 0.35], "rainMul": 0.1, "snowMul": 0.25, "sociability": 0.2, "grief": 0.3, "restDayMul": 1.6, "companion": false, "maxPerDay": 2, "darkMul": 0.2 },
+  { "act": "Stroll", "role": "Park", "stages": "all", "weight": 0.35, "minHours": 0.5, "maxHours": 1.25, "fromHour": 8, "toHour": 20, "season": [1.1, 1.5, 0.9, 0.35], "rainMul": 0.1, "snowMul": 0.2, "sociability": 0.2, "grief": 0.4, "restDayMul": 1.8, "companion": true, "maxPerDay": 1, "darkMul": 0.2 },
+  { "act": "Play", "role": "Street", "stages": "child", "weight": 1.6, "minHours": 0.75, "maxHours": 2, "fromHour": 8, "toHour": 19.5, "season": [1.1, 1.5, 0.9, 0.35], "rainMul": 0.15, "snowMul": 1.3, "sociability": 0.5, "grief": -0.6, "restDayMul": 1.4, "companion": true, "maxPerDay": 3, "darkMul": 0.2 },
+  { "act": "Play", "role": "Park", "stages": "child", "weight": 1, "minHours": 0.75, "maxHours": 2, "fromHour": 9, "toHour": 19, "season": [1.1, 1.5, 0.9, 0.35], "rainMul": 0.1, "snowMul": 0.9, "sociability": 0.5, "grief": -0.6, "restDayMul": 1.6, "companion": true, "maxPerDay": 2, "darkMul": 0.2 },
+  { "act": "Porch", "role": "Home", "stages": "adult|elder", "weight": 0.5, "minHours": 0.5, "maxHours": 1.5, "fromHour": 16, "toHour": 21, "season": [1, 1.8, 1, 0.1], "rainMul": 0.3, "snowMul": 0.05, "sociability": 0.4, "grief": 0.2, "restDayMul": 1.4, "companion": false, "maxPerDay": 1, "darkMul": 0.6 },
+  { "act": "Yard", "role": "Home", "stages": "adult|elder", "weight": 0.45, "minHours": 0.5, "maxHours": 1.5, "fromHour": 8, "toHour": 18, "season": [1.6, 1.3, 1.2, 0.4], "rainMul": 0.05, "snowMul": 2, "sociability": 0, "grief": 0, "restDayMul": 2.2, "companion": false, "maxPerDay": 1, "darkMul": 0.1 },
+  { "act": "Mourn", "role": "Cemetery", "stages": "teen|adult|elder", "weight": 0.03, "minHours": 0.33, "maxHours": 0.75, "fromHour": 8, "toHour": 18, "season": [1, 1, 1, 0.6], "rainMul": 0.5, "snowMul": 0.4, "sociability": 0, "grief": 60, "restDayMul": 1.8, "companion": false, "maxPerDay": 1, "darkMul": 0.2 }
 ],
 "events": [
   { "kind": "Funeral", "startHour": 10, "hours": 1.25, "minAffinity": 0.3, "acquaintance": 0.3, "minFamiliarity": 0.3, "everyone": false, "everyoneChance": 0 },
@@ -264,5 +271,6 @@
 "journeyMaxDriverAge": 88,
 "journeyBikeOverMetres": 600,
 "journeyMinBikeAge": 9,
-"journeyBikeShare": 0.4
+"journeyBikeShare": 0.4,
+"journeyBoardMinutes": 20
 }

@@ -5,6 +5,7 @@
 #include "IHCameraPawn.h"
 #include "IHCharacter.h"
 #include "IHDebugHUD.h"
+#include "IHGameplaySubsystem.h"
 #include "IHPlayerController.h"
 #include "IHSimSubsystem.h"
 #include "IHTownDirector.h"
@@ -46,6 +47,7 @@ void AIHShotDirector::BeginPlay()
 	UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS begin dir=%s"), *Dir);
 	if (FParse::Param(FCommandLine::Get(), TEXT("ihwearproof"))) BuildWearProof();
 	else if (FParse::Param(FCommandLine::Get(), TEXT("ihcastproof"))) BuildCastProof();
+	else if (FParse::Param(FCommandLine::Get(), TEXT("ihsmoke"))) BuildSmoke();
 	else BuildScript();
 }
 
@@ -60,6 +62,23 @@ void AIHShotDirector::Shot(const FString& Name)
 	FScreenshotRequest::RequestScreenshot(Path, true, false);
 	++ShotsTaken;
 	UE_LOG(LogItsHistory, Display, TEXT("IH_SHOT %s %s"), *Name, *Path);
+	// Where the shot looks from, what it looks at and where the player stands, so a shot of
+	// plain sky or ground can be diagnosed from the log alone (02/11 came out empty in b24c).
+	const APlayerController* PCtrl = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (PCtrl && PCtrl->PlayerCameraManager)
+	{
+		const AActor* VT = PCtrl->GetViewTarget();
+		const AIHTownDirector* T = AIHTownDirector::Get(GetWorld());
+		const AIHCharacter* Me = T ? T->GetPlayerCharacter() : nullptr;
+		FHitResult Hit;
+		const FVector CamLoc = PCtrl->PlayerCameraManager->GetCameraLocation();
+		const FRotator CamRot = PCtrl->PlayerCameraManager->GetCameraRotation();
+		const bool bHit = GetWorld()->LineTraceSingleByChannel(Hit, CamLoc, CamLoc + CamRot.Vector() * 50000.f, ECC_Visibility);
+		UE_LOG(LogItsHistory, Display, TEXT("IH_SHOT_CAM %s view=%s cam=%s rot=%s looksAt=%s player=%s"), *Name,
+			VT ? *VT->GetName() : TEXT("none"), *CamLoc.ToCompactString(), *CamRot.ToCompactString(),
+			bHit && Hit.GetActor() ? *FString::Printf(TEXT("%s@%.0fcm"), *Hit.GetActor()->GetName(), Hit.Distance) : TEXT("nothing"),
+			Me ? *Me->GetActorLocation().ToCompactString() : TEXT("none"));
+	}
 }
 
 bool AIHShotDirector::UIConsole(const TCHAR* Command)
@@ -271,6 +290,157 @@ void AIHShotDirector::BuildScript()
 		UE_LOG(LogItsHistory, Display, TEXT("IH_HASHCHECK seed=1 years=100 hash=%s"), *UIHSimSubsystem::RunHashCheck(1, 100));
 		UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken);
 	});
+	Add(2.0f, TEXT("quit"), []() { FPlatformMisc::RequestExit(false); });
+}
+
+void AIHShotDirector::BuildSmoke()
+{
+	UWorld* World = GetWorld();
+	auto Sim = [World]() { return UIHSimSubsystem::Get(World); };
+	auto PC = [World]() { return Cast<AIHPlayerController>(World->GetFirstPlayerController()); };
+	auto Cam = [PC]() { return PC() ? PC()->GetCameraPawn() : nullptr; };
+	auto Hud = [PC]() { return PC() ? Cast<AIHDebugHUD>(PC()->GetHUD()) : nullptr; };
+	auto Gpl = [World]() -> UIHGameplaySubsystem* { UGameInstance* GI = World ? World->GetGameInstance() : nullptr; return GI ? GI->GetSubsystem<UIHGameplaySubsystem>() : nullptr; };
+	// Each smoke step first answers whatever card is up (Gameplay's dawn/milestone cards pause the clock until
+	// the player continues), as a player pressing Continue would, then un-pauses. Batch 18b sat on "Start the day".
+	auto Unblock = [=, this]()
+	{
+		UIConsole(TEXT("ih.ui.close all"));
+		if (Sim() && Sim()->GetPhase() == EIHPhase::Living && Sim()->GetSpeed() == EIHSpeed::Paused) Sim()->SetSpeed(EIHSpeed::Normal);
+	};
+	auto Say = [=](const FString& What)
+	{
+		Unblock();
+		UE_LOG(LogItsHistory, Display, TEXT("IH_SMOKE %s speed=%d"), *What, Sim() ? (int32)Sim()->GetSpeed() : -1);
+	};
+	auto Living = [Sim]() { return Sim() && Sim()->GetPhase() == EIHPhase::Living; };
+	// Camera input is fed every tick by the "camera" step's Until (pan, rotate, zoom for 15 s).
+	TSharedRef<float> CamClock = MakeShared<float>(0.f);
+
+	Add(5.0f, TEXT("title"), [=, this]() { UE_LOG(LogItsHistory, Display, TEXT("IH_SMOKE step title")); Shot(TEXT("01_title")); },
+		[]() { return !GShaderCompilingManager || GShaderCompilingManager->GetNumRemainingJobs() == 0; });
+	Add(0.5f, TEXT("new game"), [=, this]()
+	{
+		if (Hud()) Hud()->SkipTitle();
+		UIConsole(TEXT("ih.ui.close all"));
+		if (Sim()) Sim()->SetSpeed(EIHSpeed::Normal);
+		Say(FString::Printf(TEXT("step new game preset=%s"), Sim() ? *UIHSettings::PresetName(Sim()->GetLifePreset()) : TEXT("?")));
+	});
+	Add(20.0f, TEXT("street"), [=, this]() { Say(TEXT("step wren street")); Unblock(); Shot(TEXT("02_wren_street")); }, Living);
+	Add(0.5f, TEXT("camera start"), [=, this]() { Say(TEXT("step camera")); *CamClock = 0.f; });
+	Add(0.0f, TEXT("camera"), [=, this]() { Shot(TEXT("03_camera")); }, [=, this]()
+	{
+		const float Dt = World ? World->GetDeltaSeconds() : 0.016f;
+		*CamClock += Dt;
+		const float T = *CamClock;
+		if (AIHCameraPawn* C = Cam())
+		{
+			if (T < 4.f) C->Pan(FVector2D(T < 2.f ? 1.f : -1.f, 0.f), Dt);        // D then A
+			else if (T < 8.f) C->Pan(FVector2D(0.f, T < 6.f ? 1.f : -1.f), Dt);   // W then S
+			else if (T < 11.f) C->Orbit((T < 9.5f ? 60.f : -60.f) * Dt, 0.f);    // E then Q
+			else if (T < 15.f) C->Zoom(T < 13.f ? 2.f * Dt : -2.f * Dt);         // in then out
+		}
+		return T >= 15.f;
+	});
+	// QA-27: street pictures at 08:30, 12:30 and 17:30 game time (school/work runs, walks home). Ultra speed until
+	// the hour, answering cards on the way; gives up after 90 s so a stuck clock still finishes the walk.
+	struct FAt { float Hour; const TCHAR* Name; };
+	for (const FAt& At : { FAt{ 8.5f, TEXT("03b_street_0830") }, FAt{ 12.5f, TEXT("03c_street_1230") }, FAt{ 17.5f, TEXT("03d_street_1730") } })
+	{
+		TSharedRef<float> Clock = MakeShared<float>(0.f);
+		const float Hour = At.Hour;
+		const FString Name = At.Name;
+		Add(0.5f, Name + TEXT(" go"), [=, this]() { *Clock = 0.f; Say(FString::Printf(TEXT("step street %s"), *Name)); if (Sim()) Sim()->SetSpeed(EIHSpeed::Ultra); });
+		Add(0.5f, Name, [=, this]()
+		{
+			if (Sim()) Sim()->SetSpeed(EIHSpeed::Normal);
+			Unblock();
+			UE_LOG(LogItsHistory, Display, TEXT("IH_SMOKE step %s hour=%.2f after %.0f s"), *Name, Sim() ? Sim()->GetDate().Hour : -1.f, *Clock);
+			Shot(*Name);
+		}, [=, this]()
+		{
+			*Clock += World ? World->GetDeltaSeconds() : 0.016f;
+			const float H = Sim() ? Sim()->GetDate().Hour : 0.f;
+			if ((H >= Hour && H < Hour + 3.f) || *Clock > 90.f) return true;
+			// Ultra skips a 3 h window between checks: drop to Normal for the last 3 game hours.
+			const float Ahead = FMath::Fmod(Hour - H + 24.f, 24.f);
+			const EIHSpeed Want = Ahead < 3.f ? EIHSpeed::Normal : EIHSpeed::Ultra;
+			if (Sim() && Sim()->GetSpeed() != Want) { if (Sim()->GetSpeed() == EIHSpeed::Paused) Unblock(); Sim()->SetSpeed(Want); }
+			return false;
+		});
+	}
+	Add(0.5f, TEXT("needs action"), [=, this]()
+	{
+		if (Sim()) Sim()->SetSpeed(EIHSpeed::Normal);
+		UIHGameplaySubsystem* G = Gpl();
+		FName Picked;
+		bool bQueued = false;
+		if (G)
+		{
+			for (const FIHActivityView& A : G->GetActivities()) { if (G->QueueActivity(A.Id)) { Picked = A.Id; bQueued = true; break; } }
+		}
+		Say(FString::Printf(TEXT("step needs action %s queued=%d"), *Picked.ToString(), bQueued ? 1 : 0));
+	});
+	Add(30.0f, TEXT("needs shot"), [=, this]() { Unblock(); Shot(TEXT("04_needs_action")); });
+	// The safest available dare, as a player confirming the wheel would. Tried as a child and again at 30,
+	// since most dares only open up later in life.
+	auto TryDare = [=, this](const TCHAR* When)
+	{
+		UIHGameplaySubsystem* G = Gpl();
+		FName Picked;
+		bool bOk = false;
+		if (G)
+		{
+			const FIHDareView* Best = nullptr;
+			const TArray<FIHDareView> Dares = G->GetDares();
+			for (const FIHDareView& D : Dares) { if (D.bAvailable && (!Best || D.DeathChance < Best->DeathChance)) Best = &D; }
+			if (Best) { Picked = Best->Id; bOk = G->TryDare(Best->Id); }
+		}
+		Say(FString::Printf(TEXT("step dare %s %s ok=%d"), When, *Picked.ToString(), bOk ? 1 : 0));
+	};
+	Add(0.5f, TEXT("dare"), [=]() { TryDare(TEXT("child")); });
+	Add(3.0f, TEXT("dare shot"), [=, this]() { Unblock(); Shot(TEXT("05_dare")); });
+	Add(0.5f, TEXT("fast"), [=, this]() { Say(TEXT("step speed 3")); if (GEngine) GEngine->Exec(World, TEXT("ih.speed 3")); });
+	Add(20.0f, TEXT("fast shot"), [=, this]() { Unblock(); Shot(TEXT("06_fast")); });
+	Add(0.5f, TEXT("age 30"), [=, this]()
+	{
+		Say(TEXT("step age 30"));
+		if (Sim() && Living()) { Sim()->SetSpeed(EIHSpeed::Paused); Sim()->AdvanceToAge(30.f); Sim()->SetSpeed(EIHSpeed::Normal); }
+	});
+	Add(3.0f, TEXT("age shot"), [=, this]() { Unblock(); Shot(TEXT("07_age30")); });
+	// SLC-17: save at 30, live two more weeks, load the save back. IH_SAVE and IH_LOAD log the state hash: they must match,
+	// the run number must go up, and the game must still be Living afterwards.
+	Add(0.5f, TEXT("save"), [=, this]()
+	{
+		FText Error;
+		const bool bSaved = Sim() && Living() && Sim()->SaveToSlot(TEXT("smoke"), Error);
+		Say(FString::Printf(TEXT("step save ok=%d %s"), bSaved ? 1 : 0, *Error.ToString()));
+		if (bSaved) { Sim()->SetSpeed(EIHSpeed::Paused); Sim()->AdvanceWeeks(2); Sim()->SetSpeed(EIHSpeed::Normal); }
+	});
+	Add(1.0f, TEXT("load"), [=, this]()
+	{
+		FText Error;
+		const int32 RunBefore = Sim() ? Sim()->GetRunNumber() : -1;
+		const bool bLoaded = Sim() && Sim()->HasSaveInSlot(TEXT("smoke")) && Sim()->LoadFromSlot(TEXT("smoke"), Error);
+		Say(FString::Printf(TEXT("step load ok=%d run %d->%d living=%d %s"), bLoaded ? 1 : 0, RunBefore,
+			Sim() ? Sim()->GetRunNumber() : -1, Living() ? 1 : 0, *Error.ToString()));
+	});
+	Add(3.0f, TEXT("load shot"), [=, this]() { Unblock(); Shot(TEXT("07a_loaded")); });
+	Add(0.5f, TEXT("dare adult"), [=]() { TryDare(TEXT("adult")); });
+	Add(3.0f, TEXT("dare adult shot"), [=, this]() { Unblock(); Shot(TEXT("07b_dare_adult")); });
+	Add(0.5f, TEXT("die"), [=, this]() { Say(TEXT("step die")); if (Sim() && Living()) Sim()->DebugDie(TEXT("Heart failure")); });
+	Add(3.0f, TEXT("death shot"), [=, this]() { Shot(TEXT("08_death")); });
+	Add(2.0f, TEXT("skip shot"), [=, this]() { Shot(TEXT("09_time_skip")); }, [Sim]() { return Sim() && Sim()->GetPhase() != EIHPhase::Dying; });
+	Add(4.0f, TEXT("skip shot 2"), [=, this]() { Shot(TEXT("09b_time_skip_4s")); }); // UI: the year counter is drawn ~4 s into the gap
+	// Death, time skip and rebirth play out on their own (the agent auto-picks a choice); up to 120 s.
+	TSharedRef<float> Waiting = MakeShared<float>(0.f);
+	Add(1.0f, TEXT("reborn"), [=, this]()
+	{
+		Say(FString::Printf(TEXT("step next life living=%d after %.0f s"), Living() ? 1 : 0, *Waiting));
+		Shot(TEXT("10_next_life"));
+	}, [=]() { *Waiting += World ? World->GetDeltaSeconds() : 0.016f; return (Living() && *Waiting > 3.f) || *Waiting > 120.f || (Sim() && Sim()->GetPhase() == EIHPhase::Ended); });
+	Add(60.0f, TEXT("next life shot"), [=, this]() { Say(TEXT("step next life 60 s")); Unblock(); Shot(TEXT("11_next_life_60s")); });
+	Add(1.0f, TEXT("done"), [=, this]() { Say(FString::Printf(TEXT("done shots=%d"), ShotsTaken)); UE_LOG(LogItsHistory, Display, TEXT("IH_SHOTS done count=%d"), ShotsTaken); });
 	Add(2.0f, TEXT("quit"), []() { FPlatformMisc::RequestExit(false); });
 }
 

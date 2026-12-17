@@ -134,7 +134,7 @@ struct FIHRoomLight
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Lamps = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor LampColor = FLinearColor::White;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") bool bFluorescent = false;
-	/** Per lamp, now. */
+	/** Per lamp, now: already includes Lamps (don't multiply by Lamps again). */
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float LampCandela = 0.f;
 	/** 0 steady .. 1 badly flickering (animate it). */
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float LampFlicker = 0.f;
@@ -146,4 +146,46 @@ struct FIHRoomLight
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor WindowColor = FLinearColor::White;
 	/** EV hint for an indoor camera. */
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float ExposureBias = 0.f;
+};
+
+/** LGT-06: one street lamp now (Libs/Lighting NightLights.h, from nightlights.json). */
+USTRUCT(BlueprintType)
+struct FIHStreetLamp
+{
+	GENERATED_BODY()
+
+	/** Output 0..1 (photocell stagger, strike and warm-up in the evening). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Level = 0.f;
+	/** Strike pink warming to sodium orange. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor Color = FLinearColor::White;
+	/** Point light intensity, candela. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Candela = 0.f;
+	/** Globe emissive 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Globe = 0.f;
+	/** Burnt out (run-down streets). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") bool bDead = false;
+	/** End-of-life cycling: fade off and back on every CyclePeriodSec (animate it). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") bool bCycling = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float CyclePeriodSec = 0.f;
+};
+
+/** LGT-06: a house seen from the street at night (Libs/Lighting NightLights.h). */
+USTRUCT(BlueprintType)
+struct FIHHouseWindows
+{
+	GENERATED_BODY()
+
+	/** Share of the house's windows lit 0..1; AIHLightingAtmosphere::IsHouseWindowLit picks which. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float LitShare = 0.f;
+	/** Brightness of a lit window 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Emissive = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor Color = FLinearColor::White;
+	/** Run-down lamp flicker 0..1 (animate it). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Flicker = 0.f;
+	/** TV share of the glow 0..1 (flicker it blue). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Tv = 0.f;
+	/** Porch light 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Porch = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor PorchColor = FLinearColor::White;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float PorchCandela = 0.f;
 };

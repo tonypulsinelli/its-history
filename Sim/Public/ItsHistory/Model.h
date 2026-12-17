@@ -197,6 +197,59 @@ struct Landmark {
   bool open = true;         // kept up and in use (the bar pours, the drive-in runs)
 };
 
+// SIM-27 (localization): what a line of in-world text says, as ids, so it can be
+// rendered again in any language. `text` on a Fact or Record is the English cache.
+// templateId names a string-table row "<Table>/<key>" (Narrative_* tables);
+// variant picks its ".vN" (-1 = none). Args fill the template's {tokens} by name.
+// A person is an id only: the renderer looks up names and gender; a Key arg
+// "<name>_g" = "x" hides the gender. Years are Day args; ages and counts are
+// Numbers. Lists are separate args plus a count, never joined in English.
+// A Fact or Record arg means that entry's own line: render its ref, not its English.
+// A defaced headstone's scratched note is not in its ref: show it from Record::defaced.
+enum class TextArgKind : uint8_t { Person, Building, Day, Number, Key, Soul, Record, Fact, Template };
+struct TextArg {
+  std::string name; // the token it fills, e.g. "name", "other", "place"
+  TextArgKind kind = TextArgKind::Key;
+  int64_t id = -1;     // Person/Building/Soul/Record/Fact id, a Day, or a Template's variant
+  int64_t number = 0;  // Number
+  std::string key;     // Key value, or a Template's templateId
+};
+struct TextRef {
+  std::string templateId;
+  int variant = -1;
+  std::vector<TextArg> args;
+  bool empty() const { return templateId.empty(); }
+};
+
+// Builders for the sim's own lines (Data/Narrative/sim_fallbacks.json).
+inline TextArg textPerson(const char* name, int32_t id) { return TextArg{name, TextArgKind::Person, id, 0, {}}; }
+inline TextArg textBuilding(const char* name, int32_t id) { return TextArg{name, TextArgKind::Building, id, 0, {}}; }
+inline TextArg textDay(const char* name, int32_t day) { return TextArg{name, TextArgKind::Day, day, 0, {}}; }
+inline TextArg textNumber(const char* name, int64_t n) { return TextArg{name, TextArgKind::Number, -1, n, {}}; }
+inline TextArg textKey(const char* name, const std::string& key) { return TextArg{name, TextArgKind::Key, -1, 0, key}; }
+inline TextArg textFact(const char* name, int32_t id) { return TextArg{name, TextArgKind::Fact, id, 0, {}}; }
+inline TextArg textTemplate(const char* name, const std::string& templateId) {
+  return TextArg{name, TextArgKind::Template, -1, 0, templateId};
+}
+// A line from sim_fallbacks.json, by its id there ("fact.friendship").
+inline TextRef simLine(const std::string& id, std::vector<TextArg> args = {}) {
+  return TextRef{"Narrative_SimFallbacks/" + id, -1, std::move(args)};
+}
+// A list as separate args "<name>.0", "<name>.1", ... plus Number "<name>_count".
+// The template's {<name>} token stands for the whole list.
+inline TextRef textList(TextRef ref, const std::string& name, const std::vector<int32_t>& people) {
+  for (size_t i = 0; i < people.size(); ++i)
+    ref.args.push_back(TextArg{name + "." + std::to_string(i), TextArgKind::Person, people[i], 0, {}});
+  ref.args.push_back(TextArg{name + "_count", TextArgKind::Number, -1, int64_t(people.size()), {}});
+  return ref;
+}
+inline TextRef textKeys(TextRef ref, const std::string& name, const std::vector<std::string>& keys) {
+  for (size_t i = 0; i < keys.size(); ++i)
+    ref.args.push_back(TextArg{name + "." + std::to_string(i), TextArgKind::Key, -1, 0, keys[i]});
+  ref.args.push_back(TextArg{name + "_count", TextArgKind::Number, -1, int64_t(keys.size()), {}});
+  return ref;
+}
+
 struct Record {
   RecordId id = kNone;
   bool permanent = false; // never decays or burns (the Almanac)
@@ -214,6 +267,7 @@ struct Record {
   Day deliverOn = kNone;
   SoulId addressedSoul = kNone;
   bool delivered = false;
+  TextRef ref; // SIM-27: `text` as ids (empty = not yet described)
 };
 
 // A chronicle entry. Every event in town is a fact characters can know.
@@ -225,6 +279,7 @@ struct Fact {
   std::string text;
   std::vector<PersonId> actors;
   SoulId causedBySoul = kNone; // player attribution
+  TextRef ref; // SIM-27: `text` as ids (empty = not yet described)
 };
 
 // Town-wide slow values that carry a culture across generations.

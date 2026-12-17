@@ -20,7 +20,8 @@ Every file in `Data/Narrative/` follows this spec. The validator
 | `achievements.json` | Every achievement: name, public description, condition, sim status. |
 | `causal_loops.json` | Deterministic outcomes: conditions, hints planted in the world, reveal text. |
 | `npc_lines.json` | Lines townsfolk say aloud (Libs/NPC): condolences, wedding congratulations, greetings, farewells and replies, by the speaker's feeling toward the listener. |
-| `beats.json` | Gameplay's played-day copy: school and workplace beat decks, milestone scenes, chapter cards, dare place names. Checked against `Data/Gameplay/gameplay.json`. |
+| `beats.json` | Gameplay's played-day copy: school and workplace beat decks, quiet-day decks (`Retired`, `Home`: `quiet: true`, a `kicker` header, no level bounds; named by gameplay.json `pacing.quiet`), milestone scenes, chapter cards, dare place names. Checked against `Data/Gameplay/gameplay.json`. |
+| `sim_fallbacks.json` | The sim's own lines (SIM-27): every fact or record the sim writes without a Narrative template, by id. See "Sim lines" below. |
 
 ## Common shape (checked)
 
@@ -63,6 +64,7 @@ other `{...}` fails validation. Each maps to sim data (`Sim/Public/ItsHistory/Mo
 | `{job}` | workplace name | `Building::name` of `Person::workplace` |
 | `{father}` | the father in a birth record | `Fact::actors[2]` of a Birth fact |
 | `{child}` | a child's first name | `Person::children` |
+| `{partner}` | the second parent on an adoption record (SIM-06) | `Fact::actors[2]` of an Adoption fact |
 | `{newest_child}` | first name of self's most recently born living child (the newest of all if none live) | SIM-26 `newestChild` |
 | `{children_count}` | number of children | |
 | `{gap}` | years since the soul's last death | `Soul::lastGapYears` |
@@ -229,3 +231,29 @@ reports any rule it can't compile:
 Use the sim's `ih::LifeStage`: `Infant` (0 to 3), `Child` (4 to 12),
 `Adolescent` (13 to 17), `Adult` (18 to 60), `Elder` (61+). Ages come from
 `Config/defaults.json` (`population.adultAge` 18, `elderAge` 61).
+
+## Sim lines (`sim_fallbacks.json`, SIM-27)
+
+```json
+{ "schema": "its-history/narrative/sim_fallbacks@1", "credit": "Apoth/TP", "notes": "...",
+  "lines": [ { "id": "fact.friends", "text": "{name} and {other} became friends", "note": "optional, for writers" } ] }
+```
+
+- Owner: Narrative. The sim wrote the first version with its built-in English, word for word.
+- Each line is string table row `Narrative_SimFallbacks/<id>`. A fact or record keeps that id and its
+  arguments (`Fact::ref`, `Record::ref`), so the game can show it again in any language.
+- `id`: dotted lowercase keys, `fact.*`, `record.*`, `epitaph.*` **(checked)**. Ids are the sim's:
+  rename one only together with Sim.
+- Tokens are the names of the arguments the sim fills **(checked against the list below)**. A line may
+  drop a token, but a token the sim doesn't fill for that line makes the sim use its built-in English.
+- Lists: `{people}`, `{streets}`, `{features}` are lists (args `people.0`, `people.1`, ... and a Number
+  `people_count`). In English they read "a, b and c".
+- Sim tokens: name, other, third, mother, father, child, namesake, ancestor, past, testator (people);
+  place (a building, landmark or dare place); people, streets, features (lists); family, event,
+  achievement, loop, cause (names and ids); year, born, died (years); age (a number); fact (another
+  fact's text); epitaph (an `epitaph.*` line); his, relation (English grammar words, until SIM-28).
+  omen (one Sign's Almanac line, row `Narrative_RareEvents/almanacOmens.omens.<id>.almanac`); omens
+  (a list of them). `{omens:bullets}` writes a list one item per line after "- " (the Almanac page; the
+  Signs screen reads those lines). Config.h omenPool text must equal rare_events.json `almanac` text.
+- Rewording a line changes only text: the state hash and QA's expected runs don't read it.
+
