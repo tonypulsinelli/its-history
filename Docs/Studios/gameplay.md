@@ -24,7 +24,7 @@ season. Births, deaths, omens and loops keep their exact sim days.
 | Path | What it is |
 |---|---|
 | `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity and bands), `SimSigns.h` (header-only: reads this life's Signs out of a running sim; only the UE glue and the sim run include it), `SimJobs.h` (header-only, same rule: where an unemployed player could ask the sim for work, GPL-12), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
-| `Libs/Gameplay/Tests/GameplayTests.cpp` | 40 tests; `./its_history_gameplay_tests [name-filter]` |
+| `Libs/Gameplay/Tests/GameplayTests.cpp` | 42 tests; `./its_history_gameplay_tests [name-filter]` |
 | `Libs/Gameplay/Tools/GameplayProto.cpp` | headless prototype: life length per preset, one Autopilot day per stage, `--dump-config` |
 | `Data/Gameplay/gameplay.json` | the shipped tuning, a dump of the C++ defaults (a test checks they match) |
 
@@ -172,7 +172,8 @@ of all lives ever held a job (the "Ever worked" column, before SIM-23); since
 SIM-23 and GPL-12 every life that reaches adulthood works (see below).
 
 The run reads the preset list from the sim config, so SIM-05's Demo is a
-column of its own (printed in minutes).
+column of its own (printed in minutes). `--pacing-report` times every player
+beat (see Pacing between beats below).
 
 ### Looking for work (GPL-12)
 
@@ -410,6 +411,8 @@ with a test (`fuzz*` in `GameplayTests.cpp`, `gameplay_simrun_rejects_*` in ctes
   `ih::WorkplaceDef` a stable `id` (e.g. `"lumber_mill"`), kept in saves, so
   gameplay.json ladders and Narrative's beat decks can key by id, not by the
   English display name.
+- **Narrative (QA-05, GPL-13):** a "Retired" deck (20 cards) and a "Home" deck
+  (15 cards); see Pacing between beats.
 - **Narrative (GPL-10):** a `name` per chapter in beats.json `chapters[]`
   ("Small Hands"), so the title isn't parsed out of "Chapter 2: Small Hands";
   and the Sign hint lines (see Signs, Asks).
@@ -559,6 +562,82 @@ Narrative owns `Data/Narrative/beats.json`; Gameplay reads it (`Libs/Gameplay` `
   `labelOverride` at runtime.
 - Staging: `Content/ItsHistory/Core/Data/Narrative/beats.json`, else
   `Data/Narrative/beats.json` next to the project.
+
+## Pacing between beats (QA-05, GPL-13)
+
+QA-05 asked for no long quiet stretches. The sim cut the gaps between life
+events (about 4.5 years median); this pass looks at what Gameplay itself puts in
+front of the player at the Standard preset (18 h per 80-year life, normalScale 2).
+
+**Measure.** `its_history_gameplay_simrun --pacing-report` loads Narrative's data
+the way the game does and lays each life's **player beats** on a real-time line:
+milestones (age, sim facts through `factMilestone`, first job, the last day),
+chapter cards, the stance picker and beat card of a school or work day,
+quiet-season cards, a Sign reaching a higher band, a dare and its cooldown ending.
+Each played day takes the time `ihg::dayPace` gives it (infancy at Fast, sleep and
+the school or work block at Ultra, free hours at Normal; a Skipper column takes
+Ultra for 40% of free hours) plus its cards (dawn 2 s, beat 15 s, milestone 20 s).
+The sim's own life events are printed as a separate "+ events" column: the game
+doesn't show them yet (INTEGRATION.md), so they don't count.
+
+Seeds 1-10, 3 lives each (30 lives per style), real minutes at Standard:
+
+| Style | Beats per real hour | Longest quiet stretch, median life | Worst life | Play time in stretches over 20 min |
+|---|---|---|---|---|
+| lean, before | 25.7 | 173.8 | 568.4 (9.5 h) | 31.6% |
+| lean, after | 26.8 | **17.4** | **18.6** | 0% |
+| diligent, before / after | 23.8 / 25.1 | 213.8 / 17.9 | 393.8 / 18.6 | 37.1% / 0% |
+| slacker, before / after | 19.2 / 20.5 | 139.8 / 17.5 | 376.2 / 18.6 | 40.5% / 0% |
+| daredevil, before / after | 40.4 / 40.5 | 19.9 / 16.2 | 60.2 / 18.6 | 4.4% / 0% |
+
+Seeds 11-20 (not tuned on) after: every style's worst life 18.6 min. The
+worst stretches left are infancy (age 2 to the Child chapter at 4), the
+3-day quiet rule itself, and a few between-jobs spells.
+
+**Causes, before.** Retirement (65 on: no school or work, so no stance picker or
+beat card; only family deaths and Signs; 25 of 30 lean lives had their longest
+stretch there, up to 9.5 h); adults waiting for a first job or between jobs (up
+to 56 min); infancy between first steps (1.2) and the Child chapter (4), 26 min.
+School and work days already had a beat every played day (about 3 min apart);
+the deck's no-repeat window never ran dry (it falls back to the oldest card).
+
+**Rules** (`pacing.quiet` in gameplay.json, `dealQuietBeat` in `Beats.h`):
+- A played day **without school or work** deals a beat card at `atHour` (16:00)
+  once `afterPlayedDays` (**3**) played days have passed since the last beat.
+  Never before `minAge` (**5**): infancy keeps its milestones only.
+- Deck, the first that has a card that fits: `homeDeck` ("Home", before the Elder
+  stage) or `elderDeck` ("Retired"), once Narrative writes them; else the deck of
+  this life's last school or work day at its last level ("back at the old place",
+  `lastDeckFallback`); else, for an adult or elder, **odd jobs**: one of
+  `oddJobDecks` (Farm, Corner Store, Diner, Auto Shop, Lumber Mill) at level
+  `oddJobLevel` (1), picked with `roll01(seed, playedDay, "quiet.oddjob")`. The
+  usual no-repeat window applies. Brief cards (Demo) skip it, like the beat card.
+- Infancy: **first steps at 1, first word at 2** (were 1 and 1.2), so birth, 1, 2
+  and the Child chapter at 4 are each at most about 18 minutes apart (infancy runs
+  at Fast). Narrative's first-word scene ("It's 'no'") suits a two-year-old.
+  No new milestone id, so Narrative's validator and Cinematics' recipes don't move.
+- `targetMinutes` (**20**): `--pacing-report --check` fails if any lean life's
+  longest quiet stretch is over it (ctest `gameplay_simrun_pacing`, seeds 1-2).
+
+In Unreal, `UIHGameplaySubsystem` keeps the played day of the last beat (any
+moment it opens, a Signs change, a stage change for the chapter card) and deals
+the quiet card through `OnBeatRequested` with an empty obligation
+(`GetObligation()` is None, `Beat.Deck` names the deck); answers go through
+`AnswerBeatChoice` as usual. The choice's performance is unused (there is no
+season to score); its moodlet applies.
+
+**Ask for Narrative** (the fallbacks are stand-ins; work cards read oddly to a
+retiree): in beats.json, (1) a **"Retired"** deck, 20 cards for 65 and over
+(a long-lived retiree gets 30-45 quiet cards: garden, grandchildren, the
+bench at the Co-op, old colleagues, the clinic waiting room, the town changing);
+(2) a **"Home"** deck, 15 cards for adults with no job (waiting for a first job,
+between jobs: the want ads, odd chores, family at the table, a day with nothing
+to do), no level bounds. Both need 9+ cards per band, like the other decks, for
+the 8-day no-repeat rule. Same shape as the work decks (2-3 choices, a moodlet or none,
+performance 0). Nothing in Gameplay's code changes when they land: the own deck
+wins (the shipped-beats test already accepts the two deck names); Narrative's
+`validate.py` needs to accept `pacing.quiet.homeDeck` and `elderDeck` as deck names
+next to the ladders.
 
 ## Localization (GPL-10)
 

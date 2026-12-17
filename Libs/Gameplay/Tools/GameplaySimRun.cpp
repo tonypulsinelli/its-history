@@ -16,6 +16,7 @@
 //   its_history_gameplay_simrun [--seeds A-B] [--lives N] [--style lean|diligent|slacker|daredevil|all]
 //                               [--config Data/Gameplay/gameplay.json] [--quiet] [--check]
 //                               [--economy] [--build-data DIR] [--sim-config F]
+//                               [--pacing-report] [--narrative DIR]
 //
 // --check: exits non-zero unless the run is deterministic (each seed and style
 // played twice gives the same State hash) and the wiring shows up: the sim keeps
@@ -33,6 +34,21 @@
 // (Data/Build, or --build-data DIR); --sim-config F applies a sim config JSON
 // override the way the runner's --config does. Read-only: the agent never
 // spends, so State hashes don't change.
+//
+// --pacing-report (QA-05, GPL-13): loads Narrative's data the way the game does
+// (Data/Narrative, or --narrative DIR: the sim's life events, and beats.json for
+// the beat cards) and puts every player beat of each life on a real-time line at
+// the Standard preset: milestones (age, fact, first job, the last day), chapter
+// cards, the stance picker and beat card of a school or work day, quiet-season
+// cards (pacing.quiet), a Sign reaching a higher band, a dare and its cooldown
+// ending. Each played day takes the time ihg::dayPace gives it (lean-back, and
+// a Skipper column) plus its cards. Prints per style the longest quiet stretch
+// between beats (median and max, real minutes), the median gap, beats per real
+// hour, and what the longest stretches were (retired, out of work...). The sim's
+// life events are not shown by the game yet (Docs/INTEGRATION.md), so they are a
+// separate "+ life events" column and don't count for the target. With --check:
+// fails unless the lean style's longest quiet stretch is at most
+// pacing.quiet.targetMinutes in every life.
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryGameplay/Gameplay.h"
 #include "ItsHistoryGameplay/SimJobs.h"
@@ -115,6 +131,55 @@ struct LifeLog {
   EconSnap econ[kEconAgeCount];
 };
 
+// --- pacing between beats (QA-05) ---------------------------------------------------------
+
+enum class BeatKind : uint8_t { Milestone, Chapter, Stance, BeatCard, Quiet, Sign, Dare, DareReady, LifeEvent };
+
+struct BeatEvt {
+  int64_t season = 0; // played day from birth
+  double hour = 0.0;  // played hours from dawn
+  BeatKind kind = BeatKind::Milestone;
+};
+
+// What a played day held for the timeline (taken at the season's start).
+struct SeasonRec {
+  bool set = false;
+  ihg::Stage stage = ihg::Stage::Infant;
+  bool school = false, work = false;
+  std::string deck; // "School" or the workplace name
+  int level = 1;
+  bool skip = false; // the Skip stance: no beat card
+};
+
+struct PaceLog {
+  int64_t birthDay = 0;
+  uint64_t seed = 0;
+  int lifeNumber = 1;
+  std::vector<SeasonRec> seasons;
+  std::vector<BeatEvt> beats;
+  std::vector<std::string> firedOnce; // first_* milestones
+  double lastAge = -1.0;
+  int lastStage = -1;
+  int lastCooldown = 0;
+  bool hired = false;
+  std::vector<uint8_t> bands;
+  void add(int64_t simDay, BeatKind k, int64_t perSeason) {
+    BeatEvt e;
+    const int64_t into = simDay - birthDay;
+    e.season = into / perSeason;
+    e.hour = (double(into - e.season * perSeason) + 0.5) * 24.0 / double(perSeason);
+    e.kind = k;
+    beats.push_back(e);
+  }
+  void addAt(int64_t season, double hour, BeatKind k) {
+    BeatEvt e;
+    e.season = season;
+    e.hour = hour;
+    e.kind = k;
+    beats.push_back(e);
+  }
+};
+
 // What the sim pays `p` per week before tax: Town.cpp's wageOf, read from
 // Sim/Public (workplace multiplier, education, career level).
 double weeklyWage(const ih::World& w, const ih::Person& p) {
@@ -137,6 +202,7 @@ public:
   void onDay(ih::PlayerApi& api) override {
     ih::World& w = api.world();
     const ih::Person& me = api.self();
+    if (pacing) trackDay(api);
     if (me.id != log.person) {
       // A same-day rebirth (a causal loop) skips play()'s read: keep the old log.
       if (log.person != ih::kNone) finished.push_back(log);
@@ -155,6 +221,54 @@ public:
 
   LifeLog log;
   std::vector<LifeLog> finished;
+  bool pacing = false;                 // --pacing-report: keep a PaceLog per life
+  std::map<ih::PersonId, PaceLog> pace; // by person (a std::map: iterated in id order)
+  int lifeNumber = 0;
+
+  PaceLog& paceOf(const ih::World& w, ih::PersonId id) {
+    auto it = pace.find(id);
+    if (it != pace.end()) return it->second;
+    PaceLog& p = pace[id];
+    p.birthDay = w.person(id).birthDay;
+    p.seed = w.person(id).seed;
+    p.lifeNumber = ++lifeNumber;
+    return p;
+  }
+
+  // A sim fact that Gameplay shows as a milestone (UIHGameplaySubsystem::HandleFactId).
+  void onFact(const ih::World& w, const ih::Fact& f) {
+    if (w.playerSoul == ih::kNone) return;
+    const ih::PersonId meId = w.soul(w.playerSoul).current;
+    if (meId == ih::kNone || meId >= ih::PersonId(w.people.size())) return;
+    const std::string kind = ih::toString(f.kind);
+    const ihg::MilestoneDef* m = ihg::milestoneForEvent(cfg_, ihg::factEventName(kind, f.text));
+    if (!m) return;
+    const ih::Person& me = w.person(meId);
+    if (me.deathDay != ih::kNone) return;
+    ihg::PlayerTies ties;
+    ties.self = meId;
+    auto tie = [&ties](ih::PersonId id) { if (id != ih::kNone) ties.family.push_back(id); };
+    tie(me.mother);
+    tie(me.father);
+    tie(me.partner);
+    tie(me.latePartner);
+    for (ih::PersonId c : me.children) tie(c);
+    for (ih::PersonId parent : {me.mother, me.father}) {
+      if (parent == ih::kNone) continue;
+      for (ih::PersonId sib : w.person(parent).children)
+        if (sib != meId) tie(sib);
+    }
+    std::vector<int64_t> actors(f.actors.begin(), f.actors.end());
+    if (!ihg::factMilestone(kind, actors, ties).fires) return;
+    milestone(w, meId, m->id, f.day);
+  }
+
+  // The sim's life events for the player (not shown in the game yet: a separate column).
+  void onLifeEvent(const ih::World& w, const ih::LifeEventReport& r) {
+    if (w.playerSoul == ih::kNone || r.subject == ih::kNone) return;
+    if (w.person(r.subject).soul != w.playerSoul || w.person(r.subject).deathDay != ih::kNone) return;
+    paceOf(w, r.subject).add(r.day, BeatKind::LifeEvent, cfg_.clock.simDaysPerPlayedDay);
+  }
 
   // The log for `person`'s life (empty if they never had a season).
   LifeLog logFor(ih::PersonId person) const {
@@ -167,6 +281,33 @@ public:
   }
 
 private:
+  void milestone(const ih::World& w, ih::PersonId id, const std::string& mid, int64_t day) {
+    PaceLog& p = paceOf(w, id);
+    if (mid.rfind("first_", 0) == 0) { // once a life, as FireMilestone
+      for (const std::string& d : p.firedOnce)
+        if (d == mid) return;
+      p.firedOnce.push_back(mid);
+    }
+    p.add(day, BeatKind::Milestone, cfg_.clock.simDaysPerPlayedDay);
+  }
+
+  // Age milestones, chapter cards and a dare's cooldown ending, day by day.
+  void trackDay(ih::PlayerApi& api) {
+    const ih::World& w = api.world();
+    const ih::Person& me = api.self();
+    PaceLog& p = paceOf(w, me.id);
+    const double age = me.ageYears(w.today);
+    if (p.lastAge >= 0.0)
+      for (const ihg::MilestoneDef* m : ihg::ageMilestonesCrossed(cfg_, p.lastAge, age)) milestone(w, me.id, m->id, w.today);
+    p.lastAge = age;
+    const int stage = int(w.stageOf(me));
+    if (p.lastStage >= 0 && stage != p.lastStage) p.add(w.today, BeatKind::Chapter, cfg_.clock.simDaysPerPlayedDay);
+    p.lastStage = stage;
+    const int cd = api.riskCooldownDaysLeft();
+    if (p.lastCooldown > 0 && cd == 0) p.add(w.today, BeatKind::DareReady, cfg_.clock.simDaysPerPlayedDay);
+    p.lastCooldown = cd;
+  }
+
   void endSeason(ih::PlayerApi& api, int64_t season) {
     ih::World& w = api.world();
     const ih::PersonId meId = api.self().id;
@@ -226,6 +367,28 @@ private:
       }
     }
     const int level = api.careerLevel();
+    if (pacing) {
+      PaceLog& p = paceOf(w, meId);
+      if (p.seasons.size() <= size_t(season)) p.seasons.resize(size_t(season) + 1);
+      SeasonRec& r = p.seasons[size_t(season)];
+      r.set = true;
+      r.stage = ihg::Stage(uint8_t(w.stageOf(w.person(meId))));
+      r.school = pupil;
+      r.work = employed;
+      r.deck = pupil ? std::string("School") : employed ? w.building(place).name : std::string();
+      r.level = level > 0 ? level : 1;
+      r.skip = (pupil || employed) && stanceFor(season) == ihg::Stance::Skip;
+      if (employed && !p.hired) {
+        p.hired = true; // UIHGameplaySubsystem fires first_job when the workplace first appears
+        const ihg::Obligation ob = ihg::obligationFor(cfg_, r.stage, false, true);
+        double h = ob.startClock - cfg_.clock.dawnHour;
+        if (h < 0) h += 24.0;
+        if (std::find(p.firedOnce.begin(), p.firedOnce.end(), "first_job") == p.firedOnce.end()) {
+          p.firedOnce.push_back("first_job");
+          p.addAt(season, h, BeatKind::Milestone);
+        }
+      }
+    }
     if (level != log.lastLevel && log.lastLevel != 0 && level != 0) ++log.levelChanges;
     if (level != 0) log.lastLevel = level;
     if (level > log.maxLevel) log.maxLevel = level;
@@ -240,6 +403,14 @@ private:
 
     // Signs before the dare: a dare can end this life.
     readSigns(api.world());
+    if (pacing) {
+      PaceLog& p = paceOf(w, meId);
+      bool up = false;
+      for (size_t i = 0; i < log.bands.size(); ++i)
+        if (i < p.bands.size() && log.bands[i] > p.bands[i]) up = true;
+      if (up) p.addAt(season, 0.0, BeatKind::Sign); // RefreshSigns at the season close (dawn)
+      p.bands = log.bands;
+    }
     // The daredevil takes a risky dare now and then; the sim rolls it.
     if (style_ == Style::Daredevil) tryDare(api, age, seed, season);
   }
@@ -340,10 +511,14 @@ private:
     const ihg::DareDef& d = *open[size_t(r * double(open.size())) % open.size()];
     ++log.daresAsked;
     const int before = api.riskCooldownDaysLeft();
+    const ih::PersonId meId = api.self().id;
     const bool died = api.takeRisk(d.label, d.danger, d.place);
     // takeRisk may create a person: no Person& is held across it.
     if (died) log.diedOfDare = true;
-    if (died || api.riskCooldownDaysLeft() > before) ++log.daresTaken;
+    if (died || api.riskCooldownDaysLeft() > before) {
+      ++log.daresTaken;
+      if (pacing) paceOf(api.world(), meId).addAt(season, 12.0, BeatKind::Dare);
+    }
     else ++log.daresRefused;
   }
 
@@ -367,14 +542,26 @@ struct Totals {
 struct RunResult {
   uint64_t hash = 0;
   std::vector<LifeLog> lives;
+  std::vector<PaceLog> pace; // --pacing-report: one per life, same order
 };
 
-RunResult play(const ih::SimConfig& simCfg, const ihg::GameplayConfig& cfg, uint64_t seed, Style style, int lives) {
+// narrative: Narrative's data for the sim (life events), or null to play without (the default run).
+RunResult play(const ih::SimConfig& simCfg, const ihg::GameplayConfig& cfg, uint64_t seed, Style style, int lives,
+               const ih::NarrativeSources* narrative = nullptr) {
   RunResult out;
   GameplayAgent agent(cfg, style);
   ih::Simulation sim(simCfg, seed);
+  if (narrative) {
+    std::string err;
+    if (!sim.loadNarrative(*narrative, err)) std::fprintf(stderr, "narrative: %s\n", err.c_str());
+  }
   sim.generateTown();
   ih::World& w = sim.world();
+  if (narrative) {
+    agent.pacing = true;
+    w.onFact = [&agent, &w](const ih::Fact& f) { agent.onFact(w, f); };
+    w.onLifeEvent = [&agent, &w](const ih::LifeEventReport& r) { agent.onLifeEvent(w, r); };
+  }
   sim.startRun(&agent);
   for (int life = 1; life <= lives && sim.state() == ih::RunState::Alive; ++life) {
     const ih::PersonId me = w.soul(sim.playerSoul()).current;
@@ -385,6 +572,7 @@ RunResult play(const ih::SimConfig& simCfg, const ihg::GameplayConfig& cfg, uint
     l.cause = p.causeOfDeath;
     l.place = p.deathPlace;
     out.lives.push_back(l);
+    if (agent.pacing) out.pace.push_back(agent.paceOf(w, me));
     if (sim.state() == ih::RunState::Ended || life == lives) break;
     if (sim.state() != ih::RunState::Alive) sim.resolveAfterlife();
   }
@@ -615,6 +803,167 @@ bool printEconomySummary(const std::vector<LifeLog>& lives, const Prices& pr) {
   return extOk && lotOk;
 }
 
+// ---------------------------------------------------------------- pacing between beats (QA-05)
+
+// Where a life's longest quiet stretch fell.
+enum { kQuietInfancy, kQuietSchool, kQuietWork, kQuietNoJob, kQuietRetired, kQuietCauseCount };
+const char* const kQuietCauseNames[kQuietCauseCount] = {"infancy (0-5)", "school", "work", "adult, no job",
+                                                        "elder, no job"};
+
+struct PaceResult {
+  double lifeMinutes = 0.0;
+  int beats = 0, lifeEvents = 0, quietCards = 0, oddJobs = 0, beatCards = 0;
+  double longest = 0.0, longestWithEvents = 0.0; // real minutes
+  double longestFromAge = 0.0, longestToAge = 0.0;
+  int longestCause = kQuietInfancy;
+  std::vector<double> gaps; // every gap between gameplay beats, real minutes
+};
+
+// Puts one life's beats on a real-time line at `secPerSimDay` (the Standard
+// preset), each played day timed by ihg::dayPace, dealing beat cards and
+// quiet-season cards the way UIHGameplaySubsystem does.
+PaceResult paceLife(const PaceLog& p, const ihg::GameplayConfig& cfg, const ihg::BeatBook& book, double secPerSimDay,
+                    double deathAge, ihg::PlayStyle style) {
+  PaceResult out;
+  const ihg::SeasonClock clock(cfg.clock);
+  const ihg::PacingConfig pace = ihg::paceFor(cfg.pacing, secPerSimDay);
+  const bool brief = ihg::briefCards(cfg.pacing, secPerSimDay);
+  const double secPerNormalHour = clock.realSecondsPerPlayedHour(secPerSimDay) * pace.normalScale;
+  const double perSeason = double(cfg.clock.simDaysPerPlayedDay);
+  const double lifeDays = deathAge * 364.0;
+  const int64_t seasons = int64_t(lifeDays / perSeason) + 1;
+  const double lastHour = (lifeDays - double(seasons - 1) * perSeason) * 24.0 / perSeason;
+  const ihg::LifeModel model;
+
+  struct Point { double t; int64_t season; bool event; };
+  std::vector<Point> pts;
+  pts.push_back({0.0, 0, false}); // birth
+  std::vector<BeatEvt> beats = p.beats;
+  std::stable_sort(beats.begin(), beats.end(), [](const BeatEvt& a, const BeatEvt& b) {
+    return a.season != b.season ? a.season < b.season : a.hour < b.hour;
+  });
+  ihg::BeatHistory history;
+  std::string lastDeck;
+  int lastLevel = 1;
+  int64_t lastBeatDay = 0; // birth
+  SeasonRec rec;
+  double t = 0.0;
+  size_t bi = 0;
+  for (int64_t s = 0; s < seasons; ++s) {
+    if (size_t(s) < p.seasons.size() && p.seasons[size_t(s)].set) rec = p.seasons[size_t(s)];
+    else {
+      const bool keep = rec.set;
+      rec = SeasonRec();
+      rec.set = keep;
+      rec.stage = model.stageAt((double(s) + 0.5) / clock.playedDaysPerYear());
+    }
+    const double age = double(s) / clock.playedDaysPerYear();
+    const ihg::Obligation ob = ihg::obligationFor(cfg, rec.stage, rec.school, rec.work);
+    const bool hasOb = ob.kind != ihg::ObligationKind::None;
+    const ihg::DayPace day = ihg::dayPace(cfg, pace, secPerNormalHour, rec.stage, ob, style);
+    const double endHour = s == seasons - 1 ? lastHour : 24.0;
+    // This day's beats: recorded ones, plus the school/work day's stance picker and beat card.
+    std::vector<BeatEvt> today;
+    while (bi < beats.size() && beats[bi].season < s) ++bi;
+    for (size_t k = bi; k < beats.size() && beats[k].season == s; ++k) today.push_back(beats[k]);
+    if (hasOb) {
+      lastDeck = rec.deck;
+      lastLevel = rec.level;
+      double start = ob.startClock - cfg.clock.dawnHour;
+      if (start < 0) start += 24.0;
+      today.push_back({s, start, BeatKind::Stance});
+      if (!rec.skip && !(brief && pace.brief.skipBeats)) {
+        ihg::BeatAsk ask;
+        ask.deck = rec.deck;
+        ask.stage = rec.stage;
+        ask.careerLevel = rec.level;
+        ask.lifeNumber = p.lifeNumber;
+        ask.personSeed = p.seed;
+        ask.playedDay = s;
+        if (const ihg::BeatCard* c = ihg::dealBeat(book, ask, history, cfg.career.beatNoRepeatPlayedDays)) {
+          history.add(c->id, s);
+          today.push_back({s, start + ob.hours() * 0.45, BeatKind::BeatCard});
+        }
+      }
+    }
+    std::stable_sort(today.begin(), today.end(), [](const BeatEvt& a, const BeatEvt& b) { return a.hour < b.hour; });
+    double quietHour = pace.quiet.atHour - cfg.clock.dawnHour;
+    if (quietHour < 0) quietHour += 24.0;
+    bool quietTried = hasOb || (brief && pace.brief.skipBeats);
+    double cards = s > 0 ? pace.dawnCardSeconds : 0.0; // QA-28: no dawn card for the birth season
+    auto place = [&](double hour, BeatKind k) {
+      const double at = t + cards + day.secondsAt(hour);
+      const bool event = k == BeatKind::LifeEvent;
+      pts.push_back({at, s, event});
+      if (event) { ++out.lifeEvents; return; }
+      ++out.beats;
+      lastBeatDay = s;
+      if (k == BeatKind::Milestone) cards += pace.milestoneSeconds;
+      if (k == BeatKind::BeatCard || k == BeatKind::Quiet) { cards += pace.beatSeconds; ++out.beatCards; }
+      if (k == BeatKind::Quiet) ++out.quietCards;
+    };
+    auto tryQuiet = [&]() {
+      quietTried = true;
+      ihg::QuietAsk when;
+      when.ageYears = age;
+      when.obligation = hasOb;
+      when.playedDay = s;
+      when.lastBeatPlayedDay = lastBeatDay;
+      ihg::BeatAsk ask;
+      ask.stage = rec.stage;
+      ask.careerLevel = lastLevel;
+      ask.lifeNumber = p.lifeNumber;
+      ask.personSeed = p.seed;
+      const ihg::QuietDeal d =
+          ihg::dealQuietBeat(book, pace.quiet, when, ask, lastDeck, history, cfg.career.beatNoRepeatPlayedDays);
+      if (d.card) {
+        history.add(d.card->id, s);
+        if (d.oddJob) ++out.oddJobs;
+        place(quietHour, BeatKind::Quiet);
+      }
+    };
+    for (const BeatEvt& e : today) {
+      if (e.hour > endHour) break;
+      if (!quietTried && e.hour > quietHour) tryQuiet();
+      place(e.hour, e.kind);
+    }
+    if (!quietTried && quietHour <= endHour) tryQuiet();
+    t += cards + day.secondsAt(endHour);
+  }
+  pts.push_back({t, seasons - 1, false}); // the last day (deathbed)
+  ++out.beats;
+  out.lifeMinutes = t / 60.0;
+  std::stable_sort(pts.begin(), pts.end(), [](const Point& a, const Point& b) { return a.t < b.t; });
+  double prev = 0.0, prevAll = 0.0;
+  int64_t prevSeason = 0;
+  for (const Point& q : pts) {
+    const double gapAll = (q.t - prevAll) / 60.0;
+    out.longestWithEvents = std::max(out.longestWithEvents, gapAll);
+    prevAll = q.t;
+    if (q.event) continue;
+    const double gap = (q.t - prev) / 60.0;
+    if (q.t > 0.0) out.gaps.push_back(gap);
+    if (gap > out.longest) {
+      out.longest = gap;
+      out.longestFromAge = double(prevSeason) / clock.playedDaysPerYear();
+      out.longestToAge = double(q.season) / clock.playedDaysPerYear();
+      const int64_t mid = (prevSeason + q.season) / 2;
+      SeasonRec r;
+      for (int64_t k = mid; k >= 0; --k)
+        if (size_t(k) < p.seasons.size() && p.seasons[size_t(k)].set) { r = p.seasons[size_t(k)]; break; }
+      const double midAge = double(mid) / clock.playedDaysPerYear();
+      out.longestCause = midAge < model.schoolFrom ? kQuietInfancy
+                         : r.school                ? kQuietSchool
+                         : r.work                  ? kQuietWork
+                         : r.stage == ihg::Stage::Elder ? kQuietRetired
+                                                        : kQuietNoJob;
+    }
+    prev = q.t;
+    prevSeason = q.season;
+  }
+  return out;
+}
+
 // Buy mode (GPL-07 with Build's BLD-12): every furniture piece in weeks of a
 // mid-career take-home wage W (ages 35 and 45, employed), against the agreed
 // tiers: everyday 0.5-1.5 W, household 2-4, big-ticket 5-10, heirloom 25-50.
@@ -655,7 +1004,13 @@ int main(int argc, char** argv) {
   uint64_t seedFrom = 1, seedTo = 4;
   int lives = 3;
   std::vector<Style> styles{Style::Lean, Style::Diligent, Style::Slacker, Style::Daredevil};
-  bool quiet = false, check = false, economy = false;
+  bool quiet = false, check = false, economy = false, pacingReport = false;
+  std::string narrativeDir =
+#ifdef IHG_NARRATIVE_DIR
+      IHG_NARRATIVE_DIR;
+#else
+      "Data/Narrative";
+#endif
   std::string buildDir =
 #ifdef IHG_BUILD_DATA_DIR
       IHG_BUILD_DATA_DIR;
@@ -701,10 +1056,12 @@ int main(int argc, char** argv) {
       }
     } else if (a == "--build-data" && more) buildDir = argv[++i];
     else if (a == "--economy") economy = true;
+    else if (a == "--pacing-report") pacingReport = true;
+    else if (a == "--narrative" && more) narrativeDir = argv[++i];
     else if (a == "--quiet") quiet = true;
     else if (a == "--check") check = true;
     else {
-      std::fprintf(stderr, "usage: %s [--seeds A-B] [--lives N] [--style lean|diligent|slacker|daredevil|all] [--config F] [--quiet] [--check] [--economy] [--build-data DIR] [--sim-config F]\n", argv[0]);
+      std::fprintf(stderr, "usage: %s [--seeds A-B] [--lives N] [--style lean|diligent|slacker|daredevil|all] [--config F] [--quiet] [--check] [--economy] [--build-data DIR] [--sim-config F] [--pacing-report] [--narrative DIR]\n", argv[0]);
       return 2;
     }
   }
@@ -718,6 +1075,27 @@ int main(int argc, char** argv) {
     if (!loadPrices(buildDir, prices, err)) { std::fprintf(stderr, "economy: %s\n", err.c_str()); return 2; }
   }
   std::vector<LifeLog> econLives;
+  // --pacing-report: Narrative's data as the game loads it (IHSimSubsystem), and the beat cards.
+  ih::NarrativeSources narrative;
+  ihg::BeatBook book;
+  if (pacingReport) {
+    const std::string d = narrativeDir + "/";
+    std::string text, err;
+    if (!readFile((d + "legacy_templates.json").c_str(), narrative.legacyTemplates) ||
+        !readFile((d + "gossip.json").c_str(), narrative.gossip) ||
+        !readFile((d + "beats.json").c_str(), text)) {
+      std::fprintf(stderr, "pacing: can't read Narrative's data in %s\n", narrativeDir.c_str());
+      return 2;
+    }
+    readFile((d + "life_events.json").c_str(), narrative.lifeEvents);
+    readFile((d + "achievements.json").c_str(), narrative.achievements);
+    readFile((d + "town.json").c_str(), narrative.town);
+    if (!ihg::parseBeatBook(text, book, err)) { std::fprintf(stderr, "pacing: beats.json: %s\n", err.c_str()); return 2; }
+  }
+  const ih::NarrativeSources* nar = pacingReport ? &narrative : nullptr;
+  const double standardSec = ih::realSecondsPerSimDay(simCfg, "Standard");
+  struct PaceTotals { std::vector<PaceResult> lean, skip; };
+  std::vector<PaceTotals> paceTotals(styles.size());
   const auto& presets = simCfg.pacing.presets;
   const ihg::LifeModel model;
   std::printf("IT'S HISTORY gameplay x sim run - a game by Apoth/TP\n");
@@ -740,9 +1118,9 @@ int main(int argc, char** argv) {
     Totals& t = totals[si];
     t.hours.assign(presets.size(), 0.0);
     for (uint64_t seed = seedFrom; seed <= seedTo; ++seed) {
-      const RunResult r = play(simCfg, cfg, seed, style, lives);
+      const RunResult r = play(simCfg, cfg, seed, style, lives, nar);
       if (check) {
-        const RunResult again = play(simCfg, cfg, seed, style, lives);
+        const RunResult again = play(simCfg, cfg, seed, style, lives, nar);
         if (again.hash != r.hash) {
           std::printf("FAIL determinism: seed %llu style %s hash %016llx vs %016llx\n", (unsigned long long)seed,
                       toString(style), (unsigned long long)r.hash, (unsigned long long)again.hash);
@@ -778,7 +1156,18 @@ int main(int argc, char** argv) {
           ++t.dareDeaths;
           if (!l.place.empty()) ++t.accidentDareDeaths;
         }
+        if (pacingReport && size_t(n - 1) < r.pace.size()) {
+          const PaceLog& pl = r.pace[size_t(n - 1)];
+          paceTotals[si].lean.push_back(paceLife(pl, cfg, book, standardSec, l.deathAge, ihg::PlayStyle::LeanBack));
+          paceTotals[si].skip.push_back(paceLife(pl, cfg, book, standardSec, l.deathAge, ihg::PlayStyle::Skipper));
+        }
         if (quiet) continue;
+        if (pacingReport && !paceTotals[si].lean.empty()) {
+          const PaceResult& pr = paceTotals[si].lean.back();
+          std::printf("  life %d pacing (Standard, lean-back): %d beats (%d beat cards, %d quiet, %d odd jobs) in %.0f min, longest quiet %.1f min from age %.1f to %.1f (%s); + %d life events: %.1f min\n",
+                      n, pr.beats, pr.beatCards, pr.quietCards, pr.oddJobs, pr.lifeMinutes, pr.longest, pr.longestFromAge,
+                      pr.longestToAge, kQuietCauseNames[pr.longestCause], pr.lifeEvents, pr.longestWithEvents);
+        }
         std::printf("  life %d: died at %.1f (%s%s%s)\n", n, l.deathAge, l.cause.empty() ? "?" : l.cause.c_str(),
                     l.place.empty() ? "" : ", place ", l.place.c_str());
         if (l.schoolSeasons)
@@ -858,6 +1247,51 @@ int main(int argc, char** argv) {
   if (economy) {
     econOk = printEconomySummary(econLives, prices);
     if (!printBuyCatalog(econLives, prices)) econOk = false;
+  }
+  if (pacingReport) {
+    std::printf("\nPacing between beats (QA-05) at Standard (%.0f h per %.0f-year life), real minutes. Beats: milestones, chapter cards,\n"
+                "stance pickers, beat cards (school, work, quiet season), Sign bands, dares. Life events: the sim's, not shown in the game yet.\n",
+                ih::realSecondsPerSimDay(simCfg, "Standard") * simCfg.pacing.referenceLifeYears * 364.0 / 3600.0,
+                simCfg.pacing.referenceLifeYears);
+    std::printf("(gap med: median gap between beats; quiet%%: share of play time inside stretches over pacing.quiet.targetMinutes\n"
+                " (%.0f); longest: the median life's longest quiet stretch, max: the worst life's; skip: takes every Skip ahead)\n",
+                cfg.pacing.quiet.targetMinutes);
+    std::printf("%-9s %5s %8s %8s %7s %9s %9s %9s %9s %11s %11s   longest stretch was in\n", "style", "lives", "beats/h",
+                "gap med", "quiet%", "longest", "max", "skip med", "skip max", "+events med", "+events max");
+    for (size_t si = 0; si < styles.size(); ++si) {
+      const PaceTotals& pt = paceTotals[si];
+      std::vector<double> longest, longestSkip, longestEv, gaps;
+      double beats = 0, minutes = 0;
+      int cause[kQuietCauseCount] = {};
+      for (const PaceResult& r : pt.lean) {
+        longest.push_back(r.longest);
+        longestEv.push_back(r.longestWithEvents);
+        gaps.insert(gaps.end(), r.gaps.begin(), r.gaps.end());
+        beats += r.beats;
+        minutes += r.lifeMinutes;
+        ++cause[r.longestCause];
+      }
+      for (const PaceResult& r : pt.skip) longestSkip.push_back(r.longest);
+      const double maxOf = longest.empty() ? 0.0 : *std::max_element(longest.begin(), longest.end());
+      double total = 0.0, over = 0.0;
+      for (double g : gaps) {
+        total += g;
+        if (g > cfg.pacing.quiet.targetMinutes) over += g;
+      }
+      const double typical = total > 0 ? 100.0 * over / total : 0.0;
+      std::printf("%-9s %5d %8.1f %8.1f %6.1f%% %9.1f %9.1f %9.1f %9.1f %11.1f %11.1f  ", toString(styles[si]), int(pt.lean.size()),
+                  minutes > 0 ? beats / (minutes / 60.0) : 0.0, median(gaps), typical, median(longest), maxOf, median(longestSkip),
+                  longestSkip.empty() ? 0.0 : *std::max_element(longestSkip.begin(), longestSkip.end()), median(longestEv),
+                  longestEv.empty() ? 0.0 : *std::max_element(longestEv.begin(), longestEv.end()));
+      for (int c = 0; c < kQuietCauseCount; ++c)
+        if (cause[c]) std::printf(" %s %d", kQuietCauseNames[c], cause[c]);
+      std::printf("\n");
+      if (check && styles[si] == Style::Lean && maxOf > cfg.pacing.quiet.targetMinutes) {
+        std::printf("FAIL lean: longest quiet stretch %.1f real min at Standard > pacing.quiet.targetMinutes %.1f\n", maxOf,
+                    cfg.pacing.quiet.targetMinutes);
+        ok = false;
+      }
+    }
   }
 
   if (check && economy && !econOk) {

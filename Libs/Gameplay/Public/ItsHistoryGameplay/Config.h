@@ -358,6 +358,43 @@ struct BriefCardsConfig {
   }
 };
 
+// Quiet seasons (QA-05, GPL-13). School and work days bring a stance picker
+// and a beat card, but a life with neither (waiting for a first job, between
+// jobs, retired) could go a real hour with nothing in front of the player. On a
+// played day without school or work, once afterPlayedDays played days have
+// passed since the last beat (a milestone, chapter card, stance picker, beat
+// card, Sign band, dare), a beat card is dealt at atHour (dealQuietBeat in
+// Beats.h). Never before minAge: infancy keeps its milestones only. Decks, the
+// first with a card that fits: homeDeck (no school or work, before the Elder
+// stage) or elderDeck, once Narrative writes them in beats.json; the deck of
+// this life's last school or work day (lastDeckFallback: "back at the old
+// place"); for an adult or elder, odd jobs: one of oddJobDecks at level
+// oddJobLevel, picked with the gameplay rng (a shift picked up around town).
+struct QuietConfig {
+  int afterPlayedDays = 3;  // 0 = off
+  double minAge = 5.0;
+  double atHour = 16.0;     // clock-face hour, in free time
+  std::string homeDeck = "Home";
+  std::string elderDeck = "Retired";
+  bool lastDeckFallback = true;
+  std::vector<std::string> oddJobDecks{"Hollow Creek Farms", "Corner Store", "Diner", "Auto Shop", "Lumber Mill"};
+  int oddJobLevel = 1;
+  // The sim run's --pacing-report --check: the lean style's longest quiet
+  // stretch between beats at the Standard preset, real minutes, every life.
+  double targetMinutes = 20.0;
+  template <class V> void visit(V& v) {
+    v.integer("afterPlayedDays", afterPlayedDays);
+    v.num("minAge", minAge);
+    v.num("atHour", atHour);
+    v.str("homeDeck", homeDeck);
+    v.str("elderDeck", elderDeck);
+    v.boolean("lastDeckFallback", lastDeckFallback);
+    v.strings("oddJobDecks", oddJobDecks);
+    v.integer("oddJobLevel", oddJobLevel);
+    v.num("targetMinutes", targetMinutes);
+  }
+};
+
 struct PacingConfig {
   double fastMultiplier = 3.0;
   double ultraMultiplier = 10.0;
@@ -374,6 +411,7 @@ struct PacingConfig {
   // at about 18 h (its_history_gameplay_proto). See Docs/Studios/gameplay.md.
   double normalScale = 2.0;
   BriefCardsConfig brief; // very short presets (Demo): see BriefCardsConfig
+  QuietConfig quiet;      // quiet seasons (QA-05): see QuietConfig
   template <class V> void visit(V& v) {
     v.num("fastMultiplier", fastMultiplier);
     v.num("ultraMultiplier", ultraMultiplier);
@@ -385,6 +423,7 @@ struct PacingConfig {
     v.num("milestoneSeconds", milestoneSeconds);
     v.num("normalScale", normalScale);
     v.object("brief", brief);
+    v.object("quiet", quiet);
   }
 };
 
