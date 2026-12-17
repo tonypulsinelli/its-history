@@ -193,3 +193,25 @@ children read at adult size). Same skeleton as the clips, so nothing is retarget
 - Missing mesh or clips: one warning in the log, the pegs stay. The log line
   `ih.anim.body: N clips under ...; idle X, walk Y, run Z` names what it picked.
 - Stopgap until MetaHuman bodies and Motion Matching (ANM-03) land; the sim hash is untouched.
+
+## ANM-12 age movement on the body
+
+Every townsperson now moves their age, baby to elder, on the ANM-10 body.
+- **Who fills it:** the router fills its age motion itself from the person's age and
+  `FIHCharacterLook::BodyMass` through `UIHCharacterLooks::AgeMotionFor` (Characters' `ihc::motionFor`,
+  `Data/Characters/age_motion.json`), refreshed when age moves a week. The look's Posture still
+  joins Stoop. A caller of `SetAgeMotionFull`/`SetAgeMotion` takes over for good (fitness, injuries).
+- **What the body does** (`UIHLocoAnimInstance`, after the GASP idle/walk/run blend):
+  - Stoop bends spine_01..05 forward up to 42° at Stoop 1, with neck and head counter-rotated so
+    the gaze stays level.
+  - Arm swing below the adult 0.65 pulls the arms toward the idle pose (at most 85%).
+  - `PlayRateScale` (1 / stride) makes shorter, quicker steps.
+  - Bounce above the adult 0.45 lifts the pelvis twice per stride (up to 6 cm).
+  - ToddleWobble rolls the pelvis up to 7° per stride, with a slow sway when idle.
+- **Cvars:**
+  - `ih.anim.agepose 0` turns the layer off for an A/B view.
+  - `ih.anim.age.override <years>` makes the PLAYER move as if that age (motion only; size, stage
+    and clips still follow the sim). Use it for PC proof shots, e.g. 8, 15 and 85, with `ih.anim.body 2`
+    so the townsfolk show their own ages.
+- **Limits:** the clips are still GASP's adult loops; the layer shapes them. Real child, teen and
+  elder takes (100STYLE "Old", keyframed toddlers) slot in through the router rows later.
