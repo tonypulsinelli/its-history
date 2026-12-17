@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace ihv {
+namespace ihveh {
 
 struct Pt { double x = 0, y = 0, z = 0; };
 
@@ -87,4 +87,4 @@ LaneSnap snapToLane(const Roads& r, double x, double y);
 // Ties break by lane index so every compiler picks the same way.
 std::vector<int> route(const Roads& r, int fromLane, double fromAlong, int toLane, double toAlong);
 
-} // namespace ihv
+} // namespace ihveh

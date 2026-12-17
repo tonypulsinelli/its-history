@@ -9,8 +9,9 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <set>
 
-namespace ihv {
+namespace ihveh {
 
 namespace {
 
@@ -306,4 +307,80 @@ std::vector<Trip> planTrips(const Config& c, const Roads& roads, const Town& tow
   return trips;
 }
 
-} // namespace ihv
+std::vector<Trip> mergeNpcDrives(const Config& c, const Roads& roads, const Fleet& fleet, std::vector<Trip> planned,
+                                 const std::vector<NpcDrive>& drives) {
+  std::set<std::string> lots;
+  for (const ParkingSpot& p : roads.driveways) lots.insert(p.address);
+
+  // Each person's home = the `from` of their first journey (drives come
+  // sorted by depart time from NPC life; sort again to be safe).
+  std::vector<NpcDrive> ds = drives;
+  std::stable_sort(ds.begin(), ds.end(), [](const NpcDrive& a, const NpcDrive& b) {
+    if (a.departHour != b.departHour) return a.departHour < b.departHour;
+    return a.person < b.person;
+  });
+  std::map<uint64_t, std::string> homeOf;
+  for (const NpcDrive& d : ds)
+    if (d.person != 0 && !homeOf.count(d.person)) homeOf[d.person] = d.from;
+
+  // Homes NPC life speaks for: their guessed household trips go.
+  std::set<std::string> npcHomes;
+  for (const auto& kv : homeOf) npcHomes.insert(kv.second);
+  std::vector<Trip> out;
+  out.reserve(planned.size() + ds.size());
+  for (Trip& t : planned) {
+    const Vehicle& v = fleet.vehicles[t.vehicle];
+    const bool household = v.role == Role::Household;
+    if (household && npcHomes.count(v.home)) continue;
+    out.push_back(std::move(t));
+  }
+
+  // Give each person a vehicle of the right kind at their home, in order of
+  // their first departure (ties by person id), first come first served.
+  std::map<uint64_t, int> vehicleOf;             // person -> fleet index, -1 none
+  std::set<uint32_t> taken;
+  std::map<uint32_t, std::string> where;         // vehicle -> address it is at now
+  for (const NpcDrive& d : ds) {
+    if (d.person == 0 || vehicleOf.count(d.person)) continue;
+    const std::string& home = homeOf[d.person];
+    int pick = -1;
+    for (const Vehicle& v : fleet.vehicles) {
+      if (v.role != Role::Household || v.home != home || taken.count(v.id)) continue;
+      if (v.model < 0 || size_t(v.model) >= c.models.size()) continue;
+      if (d.bike != (c.models[size_t(v.model)].kind == Kind::Bike)) continue;
+      pick = int(v.id);
+      break;
+    }
+    vehicleOf[d.person] = pick;
+    if (pick >= 0) {
+      taken.insert(uint32_t(pick));
+      where[uint32_t(pick)] = home;
+    }
+  }
+
+  for (const NpcDrive& d : ds) {
+    auto it = vehicleOf.find(d.person);
+    if (it == vehicleOf.end() || it->second < 0) continue;
+    if (!lots.count(d.to)) continue;
+    const uint32_t vid = uint32_t(it->second);
+    std::string& at = where[vid];
+    if (at == d.to) continue;                    // already there
+    Trip t;
+    t.vehicle = vid;
+    t.departHour = d.departHour;
+    t.purpose = d.purpose;
+    t.person = d.person;
+    t.from.address = at;                         // where the vehicle is, even if they walked a leg
+    t.to.address = d.to;
+    at = d.to;
+    out.push_back(std::move(t));
+  }
+
+  std::stable_sort(out.begin(), out.end(), [](const Trip& a, const Trip& b) {
+    if (a.departHour != b.departHour) return a.departHour < b.departHour;
+    return a.vehicle < b.vehicle;
+  });
+  return out;
+}
+
+} // namespace ihveh

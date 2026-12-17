@@ -5,7 +5,7 @@
 
 #include <cstring>
 
-namespace ihv {
+namespace ihveh {
 
 namespace {
 const char* const kKindNames[] = {"car", "wagon", "pickup", "van", "truck", "bus", "school_bus", "police", "bike"};
@@ -150,4 +150,4 @@ Config defaultConfig() {
   return c;
 }
 
-} // namespace ihv
+} // namespace ihveh
