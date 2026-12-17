@@ -56,8 +56,9 @@ public:
 	void SetHighlighted(bool bOn);
 
 	// Window glow (World #245 per-instance custom data: 3 = driven, 4 = glow, 5..7 = RGB).
-	// Finds the window instance nearest LocalPos (actor space, within MaxDistCm) in this actor's
-	// instanced mesh components whose mesh name contains "Window", and writes its custom data.
+	// Finds the window nearest LocalPos (actor space, within MaxDistCm, measured to the mesh bounds
+	// centre) among this actor's static mesh components (instanced or plain) whose mesh name contains
+	// "Window", and writes per-instance custom data (ISM) or custom primitive data (plain) 3..7.
 	// Returns false if no window instance is that close. Interiors calls it on OnRoomLightChanged.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory")
 	bool SetWindowGlow(FVector LocalPos, float Glow, FLinearColor Color, float MaxDistCm = 100.f);

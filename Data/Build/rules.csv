@@ -20,7 +20,7 @@ replace_decor_bp,5500
 demolish_yard_bp,2500
 demolish_structure_bp,800
 renovate_bp,3500
-renovate_min_wealth,4500
+renovate_min_wealth,12000
 renovated_condition,85
 affinity_effect_pct,60
 kin_keep_pct,50

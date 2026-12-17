@@ -115,3 +115,38 @@ struct ITSHISTORYINTERIORS_API FIHInteriorRoomLight
 	/** The room has a TV (props.csv group tv) and so a TV glow light. */
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") bool bHasTv = false;
 };
+
+/**
+ * One outside door of a dressed building (Data/Interiors/doors.csv, INT-08): where a visitor comes in,
+ * and its porch light. AIHInteriorActor::GetDoors.
+ */
+USTRUCT(BlueprintType)
+struct ITSHISTORYINTERIORS_API FIHInteriorDoor
+{
+	GENERATED_BODY()
+
+	/** doors.csv id (front, back, door_1, ...) and kind: front (the street door, with the porch light) or back. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FName Id;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FName Kind;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") int32 Floor = 0;
+	/** Centre of the threshold in the wall, actor space cm (z = that floor's top, storeys.csv). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FVector LocalPosition = FVector::ZeroVector;
+	/** The same point in world space, as of the call. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FVector WorldLocation = FVector::ZeroVector;
+	/** The opening, cm. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float Width = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float Height = 0.f;
+	/** The way the door faces out, as FIHInteriorWindow::Azimuth (180 = the front, -Y). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float Azimuth = 180.f;
+	/** The same in the world (clockwise from world +Y) and as a unit vector. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float WorldAzimuth = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FVector WorldFacing = FVector::ZeroVector;
+	/** This door has a porch light (front doors, when the module builds with Lighting's EvaluateHouseWindows). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") bool bPorchLight = false;
+	/** Where the porch light hangs, world space (PorchOutCm out, PorchUpCm up). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FVector PorchWorldLocation = FVector::ZeroVector;
+	/** Lighting's porch as of the last evaluation: 0..1, candela (0 = off) and colour. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float Porch = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float PorchCandela = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FLinearColor PorchColor = FLinearColor::Black;
+};

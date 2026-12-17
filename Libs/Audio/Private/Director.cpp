@@ -63,17 +63,30 @@ BedMix bedMix(const DirectorInput& in) {
   m.timeSkipMusic = skip;
   // Weather plays wherever the street does, and quiets the street.
   const WeatherMix wx = weatherMix(in.weather);
-  m.rainLight = street * wx.rainLight;
-  m.rainHeavy = street * wx.rainHeavy;
-  m.wind = street * wx.wind;
-  m.drips = street * wx.drips;
-  m.snow = street * wx.snow;
-  street *= wx.streetDuck;
+  // Inside, the outdoor weather beds give way (equal power) to the house's own:
+  // the roof and window take the rain, the walls the wind. Drips and the snow
+  // hush carry on faintly through the glass.
+  const double in01 = clamp01(in.indoors);
+  const double out = powerA(in01), ins = powerB(in01);
+  m.rainLight = street * wx.rainLight * out;
+  m.rainHeavy = street * wx.rainHeavy * out;
+  m.wind = street * wx.wind * out;
+  m.drips = street * wx.drips * (1.0 - 0.7 * in01);
+  m.snow = street * wx.snow * (1.0 - 0.5 * in01);
+  // Rain on the roof: louder the harder it rains (light rain is a patter).
+  m.rainRoof = street * ins * (wx.rainLight + wx.rainHeavy > 0.0 ? 0.55 * wx.rainLight + wx.rainHeavy : 0.0);
+  if (m.rainRoof > street) m.rainRoof = street;
+  m.windHouse = street * ins * wx.wind;
+  street *= wx.streetDuck * indoorStreetGain(in01);
   m.thrivingDay = street * kept * day;
   m.thrivingNight = street * kept * nite;
   m.decayedDay = street * worn * day;
   m.decayedNight = street * worn * nite;
   return m;
+}
+
+double indoorStreetGain(double indoors) {
+  return 1.0 - (1.0 - kIndoorStreet) * clamp01(indoors);
 }
 
 double approach(double current, double target, double dtSeconds, double seconds) {

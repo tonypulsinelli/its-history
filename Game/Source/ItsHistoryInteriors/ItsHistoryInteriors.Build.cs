@@ -15,6 +15,10 @@ using UnrealBuildTool;
 // module builds against any main and switches the hook on by itself. Room light
 // from Lighting (INT-07, IHI_LIGHTING) is detected the same way; the environment
 // variable IHI_NO_LIGHTING=1 forces it off (Slice tests the no-Lighting build with it).
+// INT-08 adds IHI_WINDOW_GLOW (World glass glow through AIHBuildingActor::SetWindowGlow),
+// IHI_HOUSE_WINDOWS (porch lights from Lighting's EvaluateHouseWindows) and IHI_NIGHT_LIGHTS (the
+// hand-off with Lighting's UIHNightLightsSubsystem), detected the same way; the last two need
+// IHI_LIGHTING, so IHI_NO_LIGHTING=1 turns them off too.
 public class ItsHistoryInteriors : ModuleRules
 {
 	public ItsHistoryInteriors(ReadOnlyTargetRules Target) : base(Target)
@@ -78,6 +82,30 @@ public class ItsHistoryInteriors : ModuleRules
 			PrivateDependencyModuleNames.Add("ItsHistoryLighting");
 		}
 		PrivateDefinitions.Add("IHI_LIGHTING=" + (bLighting ? "1" : "0"));
+
+		// INT-08: windows glow from the street, porch lights, and the hand-off with Lighting's night
+		// lights. Each detected by header text like the above, so this builds against any main.
+		// IHI_WINDOW_GLOW: Slice's AIHBuildingActor::SetWindowGlow (ItsHistorySim, already a dependency).
+		string BuildingApi = ReadOrEmpty(Path.Combine(RepoRoot, "Game", "Source", "ItsHistorySim", "Public", "IHBuildingActor.h"));
+		bool bWindowGlow = BuildingApi.Contains("bool SetWindowGlow(FVector LocalPos, float Glow, FLinearColor Color, float MaxDistCm");
+		PrivateDefinitions.Add("IHI_WINDOW_GLOW=" + (bWindowGlow ? "1" : "0"));
+		// IHI_HOUSE_WINDOWS: Lighting's AIHLightingAtmosphere::EvaluateHouseWindows and FIHHouseWindows'
+		// porch (LGT-06), for the porch lights. Without it: no porch lights.
+		string LightingTypes = ReadOrEmpty(Path.Combine(LightingDir, "Public", "IHLightingTypes.h"));
+		bool bHouseWindows = bLighting
+			&& LightingApi.Contains("FIHHouseWindows EvaluateHouseWindows(int32 HouseId, bool bOccupied, bool bAsleep, float FrontAzimuthDeg, float Upkeep) const;")
+			&& LightingTypes.Contains("float PorchCandela")
+			&& LightingTypes.Contains("FLinearColor PorchColor");
+		PrivateDefinitions.Add("IHI_HOUSE_WINDOWS=" + (bHouseWindows ? "1" : "0"));
+		// IHI_NIGHT_LIGHTS: Lighting's UIHNightLightsSubsystem::SetHouseLitByInteriors (LGT-17, PR #284):
+		// we tell it which houses we light, so it leaves their windows and porch to us.
+		string NightLightsApi = ReadOrEmpty(Path.Combine(LightingDir, "Public", "IHNightLightsSubsystem.h"));
+		bool bNightLights = bLighting
+			&& NightLightsApi.Contains("static UIHNightLightsSubsystem* Get(const UObject* WorldContext);")
+			&& NightLightsApi.Contains("void SetHouseLitByInteriors(int32 HouseId, bool");
+		PrivateDefinitions.Add("IHI_NIGHT_LIGHTS=" + (bNightLights ? "1" : "0"));
+		System.Console.WriteLine("ItsHistoryInteriors: IHI_LIGHTING=" + (bLighting ? 1 : 0) + " IHI_BUILD_PIECES=" + (bBuildPieces ? 1 : 0)
+			+ " IHI_WINDOW_GLOW=" + (bWindowGlow ? 1 : 0) + " IHI_HOUSE_WINDOWS=" + (bHouseWindows ? 1 : 0) + " IHI_NIGHT_LIGHTS=" + (bNightLights ? 1 : 0));
 	}
 
 	static string ReadOrEmpty(string File)

@@ -23,9 +23,9 @@ storefront,up_living,ul_front_1,1,300,-220,90,120,150,180,0.30,ul_curtain_1,Fron
 storefront,up_living,ul_front_2,1,470,-220,90,120,150,180,0.30,ul_curtain_2,Front window
 storefront,up_kitchen,uk_front,1,-50,-220,110,100,100,180,0.17,uk_curtain,Kitchen window
 storefront,up_bed,ub_front,1,-410,-220,90,120,150,180,0.30,ub_curtain,Front window
-diner,diner,dn_ribbon_w,0,-430,-220,100,260,120,180,0.52,-,Ribbon window (estimate)
-diner,diner,dn_ribbon_c,0,-150,-220,100,260,120,180,0.52,-,Ribbon window (estimate)
-diner,diner,dn_ribbon_e,0,130,-220,100,260,120,180,0.52,-,Ribbon window (estimate)
+diner,diner,dn_ribbon_w,0,-310,-220,100,260,120,180,0.52,-,Ribbon window west of the door (estimate; INT-08 moved it clear of the round corner)
+diner,diner,dn_ribbon_c,0,-120,-220,100,100,120,180,0.20,-,Ribbon window beside the door (estimate; INT-08 narrowed it clear of the kit door at x 0)
+diner,diner,dn_ribbon_e,0,170,-220,100,200,120,180,0.40,-,Ribbon window east of the door (estimate; INT-08 moved it clear of the kit door at x 0)
 school,class_1,c1_west_1,0,-730,0,90,240,200,270,0.80,-,Classroom window (estimate)
 school,class_1,c1_west_2,0,-730,300,90,240,200,270,0.80,-,Classroom window (estimate)
 school,hall,hl_front_1,0,200,-310,90,240,200,180,0.80,-,Hall window (estimate)

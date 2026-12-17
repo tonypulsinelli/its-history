@@ -108,7 +108,16 @@ static void kitModulesExist() {
       q = kit.find('"', e + 1);
     }
   }
+  // "INT:<propId>" pieces use Interiors' prop meshes (BLD-12): the prop must be in props.csv.
+  const std::string props = "\n" + readFile(std::string(IHB_DATA_DIR) + "/../Interiors/props.csv");
+  CHECK(props.size() > 1);
   for (const PieceDef& d : g_cat.pieces) {
+    if (d.kitModule.compare(0, 4, "INT:") == 0) {
+      const bool found = props.find("\n" + d.kitModule.substr(4) + ",") != std::string::npos;
+      if (!found) std::printf("  %s: Interiors prop %s not in Data/Interiors/props.csv\n", d.id.c_str(), d.kitModule.c_str() + 4);
+      CHECK(found);
+      continue;
+    }
     if (d.kitModule.empty() || d.kitModule.compare(0, 4, "TBD:") == 0) continue;
     size_t a = 0;
     while (a <= d.kitModule.size()) {
@@ -449,7 +458,7 @@ static void gapIsDeterministic() {
   g.seed = 0xC0FFEEULL;
   g.conditionAfter = 63.4;
   g.dayAfter = 20000;
-  g.owners = {OwnerSpan{501, 1800, 9000, {}}, OwnerSpan{502, 9000, 15000, {}}};
+  g.owners = {OwnerSpan{501, 1800, 9000, {}}, OwnerSpan{502, 24000, 15000, {}}};
   Plan a = sampleHouse(), b = sampleHouse();
   const auto ea = ageThroughGap(a, g_cat, g_rules, g);
   const auto eb = ageThroughGap(b, g_cat, g_rules, g);
@@ -1134,7 +1143,7 @@ static void goldenHash() {
   GapInput g;
   g.seed = 0x1234ABCDULL;
   g.conditionAfter = 57.25;
-  g.owners = {OwnerSpan{501, 6000, 100, {Regard{101, 0.3, false}}}, OwnerSpan{502, 750, 200, {}}};
+  g.owners = {OwnerSpan{501, 16000, 100, {Regard{101, 0.3, false}}}, OwnerSpan{502, 750, 200, {}}};
   ageThroughGap(p, g_cat, g_rules, g);
   const uint64_t h = planHash(p);
   std::printf("Build plan hash: %016llx\n", (unsigned long long)h);
@@ -1295,13 +1304,14 @@ static void undoInBuildMode() {
   CHECK(!canUndo(log, b.today));
   // Place, then undo: the plan text comes back exactly, and the price is refunded.
   const std::string before = save(p);
+  const double sofaPrice = double(g_cat.pieces[size_t(g_cat.find("sofa"))].cost);
   uint32_t sofa = 0;
   const Verdict v = applyRecorded(log, p, g_cat, g_rules, b, Action::place("sofa", 12, 12), &sofa);
-  CHECK(v.ok() && sofa && v.cost == 270);
+  CHECK(v.ok() && sofa && v.cost == sofaPrice);
   CHECK(canUndo(log, b.today) && undoLabel(log, b.today) == "sofa");
   double refund = 0;
   CHECK(undo(log, p, b.today, &refund));
-  CHECK(save(p) == before && refund == 270 && p.indexOf(sofa) < 0);
+  CHECK(save(p) == before && refund == sofaPrice && p.indexOf(sofa) < 0);
   CHECK(!canUndo(log, b.today) && !undo(log, p, b.today, &refund) && refund == 0);
   // The next piece gets the same uid it would have had: undo puts nextUid back too.
   uint32_t again = 0;

@@ -371,28 +371,46 @@ void AIHBuildingActor::Tick(float DeltaSeconds)
 
 bool AIHBuildingActor::SetWindowGlow(FVector LocalPos, float Glow, FLinearColor Color, float MaxDistCm)
 {
-	const FTransform ActorT = GetActorTransform();
-	const FVector WorldPos = ActorT.TransformPosition(LocalPos);
-	UInstancedStaticMeshComponent* Best = nullptr;
-	int32 BestIndex = INDEX_NONE;
+	// Measures to the window's BOUNDS CENTRE (kit pivots sit at the module's bottom-left-back
+	// corner, ~220 cm from the glass), in instanced and plain static mesh components alike.
+	const FVector WorldPos = GetActorTransform().TransformPosition(LocalPos);
+	UStaticMeshComponent* Best = nullptr;
+	int32 BestIndex = INDEX_NONE; // INDEX_NONE = a plain (non-instanced) component
 	float BestDistSq = FMath::Square(MaxDistCm);
-	TInlineComponentArray<UInstancedStaticMeshComponent*> Comps(this);
-	for (UInstancedStaticMeshComponent* C : Comps)
+	TInlineComponentArray<UStaticMeshComponent*> Comps(this);
+	for (UStaticMeshComponent* C : Comps)
 	{
 		const UStaticMesh* Mesh = C ? C->GetStaticMesh() : nullptr;
 		if (!Mesh || !Mesh->GetName().Contains(TEXT("Window"))) continue;
-		const int32 N = C->GetInstanceCount();
-		for (int32 i = 0; i < N; ++i)
+		const FVector LocalCentre = Mesh->GetBounds().Origin;
+		if (UInstancedStaticMeshComponent* ISM = Cast<UInstancedStaticMeshComponent>(C))
 		{
-			FTransform T;
-			if (!C->GetInstanceTransform(i, T, /*bWorldSpace=*/true)) continue;
-			const float D = FVector::DistSquared(T.GetLocation(), WorldPos);
-			if (D <= BestDistSq) { BestDistSq = D; Best = C; BestIndex = i; }
+			const int32 N = ISM->GetInstanceCount();
+			for (int32 i = 0; i < N; ++i)
+			{
+				FTransform T;
+				if (!ISM->GetInstanceTransform(i, T, /*bWorldSpace=*/true)) continue;
+				const float D = FVector::DistSquared(T.TransformPosition(LocalCentre), WorldPos);
+				if (D <= BestDistSq) { BestDistSq = D; Best = ISM; BestIndex = i; }
+			}
+		}
+		else
+		{
+			const float D = FVector::DistSquared(C->GetComponentTransform().TransformPosition(LocalCentre), WorldPos);
+			if (D <= BestDistSq) { BestDistSq = D; Best = C; BestIndex = INDEX_NONE; }
 		}
 	}
 	if (!Best) return false;
-	if (Best->NumCustomDataFloats < 8) Best->SetNumCustomDataFloats(8);
 	const float Data[5] = { 1.f, Glow, Color.R, Color.G, Color.B };
-	for (int32 k = 0; k < 5; ++k) Best->SetCustomDataValue(BestIndex, 3 + k, Data[k], /*bMarkRenderStateDirty=*/k == 4);
+	if (UInstancedStaticMeshComponent* ISM = Cast<UInstancedStaticMeshComponent>(Best))
+	{
+		if (ISM->NumCustomDataFloats < 8) ISM->SetNumCustomDataFloats(8);
+		for (int32 k = 0; k < 5; ++k) ISM->SetCustomDataValue(BestIndex, 3 + k, Data[k], /*bMarkRenderStateDirty=*/k == 4);
+	}
+	else
+	{
+		// Same slots as custom primitive data (the material's CustomPrimitiveData 3..7).
+		for (int32 k = 0; k < 5; ++k) Best->SetCustomPrimitiveDataFloat(3 + k, Data[k]);
+	}
 	return true;
 }

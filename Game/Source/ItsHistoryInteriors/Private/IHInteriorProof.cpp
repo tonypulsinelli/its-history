@@ -27,6 +27,15 @@
 #if IHI_LIGHTING
 #include "IHLightingAtmosphere.h"
 #endif
+#ifndef IHI_WINDOW_GLOW
+#define IHI_WINDOW_GLOW 0
+#endif
+#ifndef IHI_HOUSE_WINDOWS
+#define IHI_HOUSE_WINDOWS 0
+#endif
+#ifndef IHI_NIGHT_LIGHTS
+#define IHI_NIGHT_LIGHTS 0
+#endif
 
 THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryInteriors/RoomLight.h"
@@ -72,7 +81,8 @@ void AIHInteriorProof::BeginPlay()
 	{
 		Dir = FPaths::ProjectSavedDir() / TEXT("IntProof");
 	}
-	UE_LOG(LogItsHistoryInteriors, Display, TEXT("IH_INTPROOF_START dir=%s IHI_LIGHTING=%d"), *Dir, int32(IHI_LIGHTING));
+	UE_LOG(LogItsHistoryInteriors, Display, TEXT("IH_INTPROOF_START dir=%s IHI_LIGHTING=%d IHI_WINDOW_GLOW=%d IHI_HOUSE_WINDOWS=%d IHI_NIGHT_LIGHTS=%d"),
+		*Dir, int32(IHI_LIGHTING), int32(IHI_WINDOW_GLOW), int32(IHI_HOUSE_WINDOWS), int32(IHI_NIGHT_LIGHTS));
 }
 
 void AIHInteriorProof::AddViews(AIHInteriorActor& Interior, const FString& Building, const FString& LivingRoom, const TArray<float>& Hours, bool bOverride)
@@ -338,12 +348,19 @@ void AIHInteriorProof::Tick(float DeltaSeconds)
 #if IHI_LIGHTING
 		if (const AIHLightingAtmosphere* Sky = bLighting ? AIHLightingAtmosphere::Get(this) : nullptr) SkyHour = Sky->GetHour();
 #endif
+		// INT-08, street views only: windows whose glow found World's glass, and the porch lights' candela.
+		FString Street;
+		if (S.View == TEXT("street"))
+		{
+			Street = FString::Printf(TEXT(" glassMatched=%d/%d porch=%.2f"), Interior->GetGlassMatchedCount(),
+				Interior->GetWindows().Num(), Interior->GetPorchCandela());
+		}
 		UE_LOG(LogItsHistoryInteriors, Display, TEXT("IH_SHOT %s %s"), *S.Name, *Path);
 		UE_LOG(LogItsHistoryInteriors, Display,
-			TEXT("IH_INTPROOF building=%s view=%s hour=%.2f occ=%s fromLighting=%d lampLights=%d windowLights=%d glass=%.3f room=%s roomOcc=%d roomAsleep=%d roomLamps=%.2f skyHour=%.2f id=%d file=%s"),
+			TEXT("IH_INTPROOF building=%s view=%s hour=%.2f occ=%s fromLighting=%d lampLights=%d windowLights=%d glass=%.3f room=%s roomOcc=%d roomAsleep=%d roomLamps=%.2f skyHour=%.2f id=%d file=%s%s"),
 			*S.Building, *S.View, S.Hour, OccupancyName(S.Occupancy), Interior->IsRoomLightFromLighting() ? 1 : 0,
 			Interior->GetVisibleLampLightCount(), Interior->GetLitWindowLightCount(), Glass, *S.Room.ToString(),
-			RoomOccupied, RoomAsleep, RoomLamps, SkyHour, Interior->GetBuildingId(), *Path);
+			RoomOccupied, RoomAsleep, RoomLamps, SkyHour, Interior->GetBuildingId(), *Path, *Street);
 	}
 	if (bShotRequested && Timer >= SettleSeconds + 0.75f)
 	{

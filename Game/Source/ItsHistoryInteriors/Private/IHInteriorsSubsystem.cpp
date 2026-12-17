@@ -10,6 +10,7 @@
 
 THIRD_PARTY_INCLUDES_START
 #include "ItsHistory/Simulation.h"
+#include "ItsHistoryInteriors/Exterior.h"
 #include "ItsHistoryInteriors/Runtime.h"
 #include "ItsHistoryInteriors/Workplaces.h"
 THIRD_PARTY_INCLUDES_END
@@ -175,11 +176,20 @@ bool UIHInteriorsSubsystem::LoadData()
 	}
 	Data = std::move(Fresh);
 	bDataLoaded = true;
-	UE_LOG(LogItsHistoryInteriors, Log, TEXT("Interiors data from %s: %d rooms, %d slots, %d props, %d clutter rules."), *FirstAt,
-		int32(Data.rooms.size()), int32(Data.slots.size()), int32(Data.props.size()), int32(Data.clutter.size()));
+	UE_LOG(LogItsHistoryInteriors, Log, TEXT("Interiors data from %s: %d rooms, %d slots, %d props, %d clutter rules, %d windows, %d doors."), *FirstAt,
+		int32(Data.rooms.size()), int32(Data.slots.size()), int32(Data.props.size()), int32(Data.clutter.size()),
+		int32(Data.windows.size()), int32(Data.doors.size()));
 	if (!HouseRecipe.IsEmpty() && !ihi::hasRecipe(Data, ToStd(HouseRecipe)))
 	{
 		UE_LOG(LogItsHistoryInteriors, Warning, TEXT("HouseRecipe '%s' has no rooms in rooms.csv: houses stay empty."), *HouseRecipe);
+	}
+	// INT-08: doors.csv's cross-file checks (loadDir runs them headless). Logged; the doors still load.
+	{
+		std::string DoorError;
+		if (!ihi::checkDoors(Data, DoorError))
+		{
+			UE_LOG(LogItsHistoryInteriors, Warning, TEXT("%s"), *ToF(DoorError));
+		}
 	}
 	// loadDir checks this headless; the game reads file by file, so check it here too.
 	for (const ihi::RecipeRow& Row : Data.recipes)
@@ -468,6 +478,14 @@ FIHInteriorLampSettings UIHInteriorsSubsystem::MakeLampSettings() const
 	Lamps.TvRadius = TvRadius;
 	Lamps.FlickerInterval = FlickerInterval;
 	Lamps.HourStep = RoomLightHourStep;
+	Lamps.bWindowGlow = bWindowGlow;
+	Lamps.GlassGlowEpsilon = GlassGlowEpsilon;
+	Lamps.GlassMatchDistCm = GlassMatchDistCm;
+	Lamps.bPorchLights = bPorchLights;
+	Lamps.PorchOutCm = PorchOutCm;
+	Lamps.PorchUpCm = PorchUpCm;
+	Lamps.PorchRadius = PorchRadius;
+	Lamps.bPorchShadows = bPorchShadows;
 	return Lamps;
 }
 

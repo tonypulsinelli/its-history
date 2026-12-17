@@ -51,6 +51,18 @@ public class ItsHistoryLighting : ModuleRules
 			"Core", "CoreUObject", "Engine", "ItsHistorySim"
 		});
 		PrivateDependencyModuleNames.AddRange(new string[] { "RenderCore" });
+
+		// LGT-17: who's home per house from NPC life (NPC-15) when its header has the API.
+		// NPC never depends on Lighting, so this private dependency makes no cycle.
+		string NpcHeader = Path.Combine(ModuleDirectory, "..", "ItsHistoryNPC", "Public", "IHNpcLife.h");
+		bool bNpcHouses = File.Exists(NpcHeader)
+			&& File.ReadAllText(NpcHeader).Contains("void GetHouseStates(TArray<FIHNpcHouseState>& Out)")
+			&& File.ReadAllText(NpcHeader).Contains("struct ITSHISTORYNPC_API FIHNpcHouseState");
+		if (bNpcHouses)
+		{
+			PrivateDependencyModuleNames.Add("ItsHistoryNPC");
+		}
+		PrivateDefinitions.Add("IHL_NPC_HOUSE_STATES=" + (bNpcHouses ? "1" : "0"));
 	}
 
 	void WriteMissingLibWrappers(string LibDir)

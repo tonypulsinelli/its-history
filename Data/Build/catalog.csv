@@ -1,10 +1,12 @@
 # Build and buy catalog for It's History (a game by Apoth/TP). Owner: Build (BLD).
 # Read by Libs/Build (ihb::Catalog::parseCsv). Units: w,d in 3 m cells for yard pieces,
-# in 50 cm units for furniture (6 per cell). Money in sim units (a full-time wage is ~10 a week).
+# in 50 cm units for furniture (6 per cell). Money in sim units. Building prices are GPL-07 (x15); furniture follows
+# Gameplay's tiers in weeks of take-home wage (~20 a week): everyday 10-30, household 40-80, big 100-200, heirloom 500-1000.
 # wear_pct: how fast it wears next to its building (100 = same, 0 = never, e.g. trees grow instead).
 # keep_pct: how much later owners want to keep it (0..100). survivor: outlasts a ruin as a remnant.
 # teen: interior work a teen (13-17) may do anywhere in the home (Apoth/TP, 16 Dec 2026).
-# kit_module: World art kit id (Data/World/kit.json and its module_files, e.g. kit_build.json); "TBD:" = needs a module (BLD-04 / COL-13).
+# kit_module: World art kit id (Data/World/kit.json and its module_files, e.g. kit_build.json); "TBD:" = needs a module (BLD-04 / COL-13);
+#   "INT:<propId>" = Interiors' prop mesh (Data/Interiors/props.csv), drawn at its own size (BLD-12).
 id,category,w,d,cost,build_days,permit,wear_pct,keep_pct,survivor,signature,outdoor,teen,kit_module,label
 room,Room,1,1,900,3,1,100,85,0,0,0,0,SM_Plinth_1x1+SM_Floor_1x1,Room
 room_upper,UpperRoom,1,1,1200,4,1,110,80,0,0,0,0,SM_Floor_1x1,Upstairs room
@@ -35,21 +37,59 @@ height_chart,Furniture,1,1,15,0,0,80,60,0,1,0,1,SM_HeightChart,Height marks on t
 paint,Surface,1,1,45,0,0,120,25,0,0,0,1,,Paint
 wallpaper,Surface,1,1,60,0,0,120,20,0,0,0,1,,Wallpaper
 floor_wood,Surface,1,1,90,1,0,90,50,0,0,0,1,,Wood floor
-bed_single,Furniture,2,4,180,0,0,100,30,0,0,0,1,SM_Bed_Single,Single bed
-bed_double,Furniture,3,4,300,0,0,100,30,0,0,0,1,SM_Bed_Double,Double bed
-sofa,Furniture,4,2,270,0,0,110,25,0,0,0,1,SM_Sofa,Sofa
-armchair,Furniture,2,2,120,0,0,110,30,0,0,0,1,SM_Armchair,Armchair
-table_dining,Furniture,3,2,210,0,0,90,40,0,0,0,1,SM_Table_Dining,Dining table
-desk,Furniture,3,2,150,0,0,100,35,0,0,0,1,SM_Desk,Desk
-bookcase,Furniture,2,1,135,0,0,80,45,0,0,0,1,SM_Bookcase,Bookcase
-tv_crt,Furniture,2,1,330,0,0,100,15,0,0,0,1,SM_TV_CRT,CRT television
-record_player,Furniture,1,1,225,0,0,100,35,0,0,0,1,SM_RecordPlayer,Record player
-poster,Furniture,1,1,30,0,0,150,10,0,0,0,1,SM_Poster,Poster
-fridge,Furniture,2,2,375,0,0,100,30,0,0,0,1,SM_Fridge,Fridge
-stove,Furniture,2,2,300,0,0,100,30,0,0,0,1,SM_Stove,Stove
+bed_single,Furniture,2,4,60,0,0,100,30,0,0,0,1,SM_Bed_Single,Single bed
+bed_double,Furniture,3,4,120,0,0,100,30,0,0,0,1,SM_Bed_Double,Double bed
+sofa,Furniture,4,2,150,0,0,110,25,0,0,0,1,SM_Sofa,Sofa
+armchair,Furniture,2,2,60,0,0,110,30,0,0,0,1,SM_Armchair,Armchair
+table_dining,Furniture,3,2,90,0,0,90,40,0,0,0,1,SM_Table_Dining,Dining table
+desk,Furniture,3,2,60,0,0,100,35,0,0,0,1,SM_Desk,Desk
+bookcase,Furniture,2,1,50,0,0,80,45,0,0,0,1,SM_Bookcase,Bookcase
+tv_crt,Furniture,2,1,200,0,0,100,15,0,0,0,1,SM_TV_CRT,CRT television
+record_player,Furniture,1,1,90,0,0,100,35,0,0,0,1,SM_RecordPlayer,Record player
+poster,Furniture,1,1,10,0,0,150,10,0,0,0,1,SM_Poster,Poster
+fridge,Furniture,2,2,120,0,0,100,30,0,0,0,1,SM_Fridge,Fridge
+stove,Furniture,2,2,100,0,0,100,30,0,0,0,1,SM_Stove,Stove
 grandfather_clock,Furniture,1,1,600,0,0,50,85,0,0,0,1,SM_GrandfatherClock,Grandfather clock
 piano,Furniture,3,2,900,0,0,60,75,0,0,0,1,SM_Piano,Upright piano
-bench_garden,Furniture,3,1,120,0,0,140,40,0,0,1,0,SM_Bench_Garden,Garden bench
-grill,Furniture,2,2,150,0,0,150,30,0,0,1,0,SM_Grill,Barbecue grill
-swing_set,Furniture,4,2,270,1,0,160,35,0,0,1,0,SM_SwingSet,Swing set
-mailbox,Furniture,1,1,60,0,0,100,60,1,0,1,0,SM_Mailbox,Mailbox
+bench_garden,Furniture,3,1,50,0,0,140,40,0,0,1,0,SM_Bench_Garden,Garden bench
+grill,Furniture,2,2,60,0,0,150,30,0,0,1,0,SM_Grill,Barbecue grill
+swing_set,Furniture,4,2,150,1,0,160,35,0,0,1,0,SM_SwingSet,Swing set
+mailbox,Furniture,1,1,25,0,0,100,60,1,0,1,0,SM_Mailbox,Mailbox
+coffee_table,Furniture,2,2,50,0,0,100,25,0,0,0,1,INT:coffee_table_wood,Coffee table
+side_table,Furniture,1,1,25,0,0,100,20,0,0,0,1,INT:side_table_round,Side table
+floor_lamp,Furniture,1,1,25,0,0,110,20,0,0,0,1,INT:floor_lamp_arc,Floor lamp
+house_plant,Furniture,1,1,10,0,0,150,15,0,0,0,1,INT:house_plant_fern,House plant
+nightstand,Furniture,1,1,40,0,0,100,25,0,0,0,1,INT:nightstand_wood,Nightstand
+dresser,Furniture,3,1,70,0,0,90,35,0,0,0,1,INT:dresser_wood,Chest of drawers
+wardrobe,Furniture,2,2,80,0,0,90,35,0,0,0,1,INT:wardrobe_wood,Wardrobe
+bath_tub,Furniture,4,2,180,1,0,80,45,0,0,0,1,INT:bath_tub_claw,Bathtub
+toilet,Furniture,1,2,80,1,0,80,40,0,0,0,1,INT:toilet_ceramic,Toilet
+basin,Furniture,2,1,70,1,0,80,35,0,0,0,1,INT:basin_pedestal,Wash basin
+sink_unit,Furniture,2,2,120,1,0,90,35,0,0,0,1,INT:sink_unit_steel,Kitchen sink
+counter,Furniture,2,2,80,0,0,100,30,0,0,0,1,INT:counter_laminate,Kitchen counter
+kitchen_table,Furniture,2,2,60,0,0,100,30,0,0,0,1,INT:kitchen_table_small,Kitchen table
+kitchen_chair,Furniture,1,1,30,0,0,110,20,0,0,0,1,INT:kitchen_chair_wood,Kitchen chair
+dining_chair,Furniture,1,1,40,0,0,100,25,0,0,0,1,INT:dining_chair_spindle,Dining chair
+sideboard,Furniture,3,1,110,0,0,80,45,0,0,0,1,INT:sideboard_walnut,Sideboard
+coat_rack,Furniture,1,1,20,0,0,100,25,0,0,0,1,INT:coat_rack_bentwood,Coat rack
+high_chair,Furniture,1,2,40,0,0,110,20,0,0,0,1,INT:high_chair_wood,High chair
+playpen,Furniture,3,3,50,0,0,120,15,0,0,0,1,INT:playpen_wood,Playpen
+toy_chest,Furniture,2,1,45,0,0,110,40,0,0,0,1,INT:toy_chest_painted,Toy chest
+desk_chair,Furniture,1,1,40,0,0,110,20,0,0,0,1,INT:desk_chair_wood,Desk chair
+radio,Furniture,1,1,30,0,0,110,30,0,0,0,1,INT:radio_kitchen,Radio
+laundry_hamper,Furniture,1,1,10,0,0,130,10,0,0,0,1,INT:laundry_hamper_wicker,Laundry hamper
+bin,Furniture,1,1,10,0,0,130,5,0,0,0,1,INT:bin_pedal,Pedal bin
+magazine_rack,Furniture,2,1,20,0,0,110,20,0,0,0,1,INT:magazine_rack_home_wood,Magazine rack
+hall_bench,Furniture,6,1,60,0,0,90,35,0,0,0,1,INT:hall_bench,Hall bench
+wall_shelf,Furniture,4,1,50,0,0,100,30,0,0,0,1,INT:wall_shelf_home_pine,Wall shelves
+jukebox,Furniture,2,2,750,0,0,70,70,0,0,0,1,INT:jukebox,Jukebox
+picnic_table,Furniture,4,4,100,0,0,140,40,0,0,1,0,SM_PicnicTable,Picnic table
+basketball_hoop,Furniture,4,3,150,1,0,150,35,0,0,1,0,SM_BasketballHoop,Basketball hoop
+bike_rack,Furniture,4,2,40,0,0,130,20,0,0,1,0,SM_BikeRack,Bike rack
+planter,Furniture,3,2,25,0,0,130,30,0,0,1,0,SM_Planter,Planter
+hose_reel,Furniture,2,2,20,0,0,140,15,0,0,1,0,SM_HoseReel,Hose reel
+trash_can,Furniture,2,2,15,0,0,150,10,0,0,1,0,SM_TrashCan,Trash can
+recycle_bin,Furniture,2,2,15,0,0,150,10,0,0,1,0,SM_RecycleBin,Recycling bin
+kid_bike,Furniture,1,3,50,0,0,160,25,0,0,1,0,SM_KidBike,Kid's bike
+tree_birch,Tree,1,1,180,0,0,0,80,1,0,0,0,SM_YardTree_Birch,Birch tree
+tree_conifer,Tree,1,1,180,0,0,0,80,1,0,0,0,SM_Tree_Conifer,Pine tree
