@@ -4,6 +4,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
@@ -312,6 +313,7 @@ void AIHCharacter::PlayReaction_Implementation(EIHVerb Verb, bool bSuccess)
 void AIHCharacter::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	RescueIfUnderGround(DeltaSeconds);
 	if (bMoving)
 	{
 		FVector Delta = MoveTarget - GetActorLocation();
@@ -345,4 +347,51 @@ void AIHCharacter::Tick(float DeltaSeconds)
 		HairMesh->SetRelativeLocation(FVector(-3.f, 0, 70.f + Hop));
 		if (A >= 1.f) ReactionTime = -1.f;
 	}
+}
+
+// SLC-30b: people spawn at a building's door, and on hillside lots the terrain can sit above
+// the door, so the capsule started under the landscape (one-sided collision) and fell for
+// the whole run (tour/smoke cameras then followed it kilometres down). After a second of
+// free fall, look straight down from far above for the first thing that blocks and stand on it.
+void AIHCharacter::RescueIfUnderGround(float DeltaSeconds)
+{
+	const UCharacterMovementComponent* Move = GetCharacterMovement();
+	if (!Move || !Move->IsFalling() || bIndoors)
+	{
+		FallingFor = 0.f;
+		return;
+	}
+	FallingFor += DeltaSeconds;
+	if (FallingFor < 1.f) return;
+	FallingFor = 0.f;
+	UWorld* World = GetWorld();
+	if (!World) return;
+	const FVector At = GetActorLocation();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(IHRescue), false, this);
+	const float Half = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+	// Walk down from 2 km up through roofs and canopies to the LOWEST surface that is
+	// still above us: that is the ground we fell through, not a roof to stand on.
+	FHitResult Hit;
+	FVector Start(At.X, At.Y, At.Z + 200000.f);
+	const FVector End(At.X, At.Y, At.Z - 1000.f);
+	bool bFound = false;
+	FHitResult Best;
+	for (int32 Step = 0; Step < 8; ++Step)
+	{
+		if (!World->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldStatic, Params)) break;
+		if (Hit.ImpactPoint.Z + Half <= At.Z) break; // this surface is below us
+		Best = Hit;
+		bFound = true;
+		Start.Z = Hit.ImpactPoint.Z - 5.f;
+	}
+	if (!bFound) return; // ground is still below us: an ordinary fall
+	Hit = Best;
+	SetActorLocation(FVector(At.X, At.Y, Hit.ImpactPoint.Z + Half + 2.f), false, nullptr, ETeleportType::TeleportPhysics);
+	if (UCharacterMovementComponent* M = GetCharacterMovement())
+	{
+		M->Velocity = FVector::ZeroVector;
+		M->SetMovementMode(MOVE_Walking);
+	}
+	UE_LOG(LogItsHistory, Display, TEXT("IH_RESCUE %s was %.0f cm under the ground at (%.0f, %.0f); stood on %s"),
+		*GetName(), Hit.ImpactPoint.Z - At.Z, At.X, At.Y, Hit.GetActor() ? *Hit.GetActor()->GetName() : TEXT("?"));
 }
