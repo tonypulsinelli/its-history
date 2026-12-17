@@ -132,6 +132,10 @@ protected:
 	bool bHasPendingVerb = false;
 	FIHVerbOption PendingVerb;
 	FVector PendingVerbSpot = FVector::ZeroVector;
+	// The pair in the last two-person verb (AIHCharacter::SetInteractionPartner), cleared at this world time.
+	TWeakObjectPtr<AIHCharacter> PairA, PairB;
+	float PairClearAt = -1.f;
+	void ClearInteractionPair();
 
 	// Time-skip animation.
 	bool bAnimatingSkip = false;
