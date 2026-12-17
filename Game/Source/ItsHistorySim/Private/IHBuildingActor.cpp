@@ -368,3 +368,31 @@ void AIHBuildingActor::Tick(float DeltaSeconds)
 		EchoMarker->SetRelativeRotation(FRotator(45.f, T * 40.f, 45.f));
 	}
 }
+
+bool AIHBuildingActor::SetWindowGlow(FVector LocalPos, float Glow, FLinearColor Color, float MaxDistCm)
+{
+	const FTransform ActorT = GetActorTransform();
+	const FVector WorldPos = ActorT.TransformPosition(LocalPos);
+	UInstancedStaticMeshComponent* Best = nullptr;
+	int32 BestIndex = INDEX_NONE;
+	float BestDistSq = FMath::Square(MaxDistCm);
+	TInlineComponentArray<UInstancedStaticMeshComponent*> Comps(this);
+	for (UInstancedStaticMeshComponent* C : Comps)
+	{
+		const UStaticMesh* Mesh = C ? C->GetStaticMesh() : nullptr;
+		if (!Mesh || !Mesh->GetName().Contains(TEXT("Window"))) continue;
+		const int32 N = C->GetInstanceCount();
+		for (int32 i = 0; i < N; ++i)
+		{
+			FTransform T;
+			if (!C->GetInstanceTransform(i, T, /*bWorldSpace=*/true)) continue;
+			const float D = FVector::DistSquared(T.GetLocation(), WorldPos);
+			if (D <= BestDistSq) { BestDistSq = D; Best = C; BestIndex = i; }
+		}
+	}
+	if (!Best) return false;
+	if (Best->NumCustomDataFloats < 8) Best->SetNumCustomDataFloats(8);
+	const float Data[5] = { 1.f, Glow, Color.R, Color.G, Color.B };
+	for (int32 k = 0; k < 5; ++k) Best->SetCustomDataValue(BestIndex, 3 + k, Data[k], /*bMarkRenderStateDirty=*/k == 4);
+	return true;
+}
