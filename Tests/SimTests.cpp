@@ -4727,6 +4727,50 @@ TEST_CASE(same_sex_pairs_are_never_romantically_eligible) {
     CHECK(!sys::romanticallyEligible(w, w.person(men[i]), w.person(men[i + 1])));
 }
 
+// SIM-33: romance casts (crush, a date, a classmate you like, an affair, "opposite sex")
+// only ever pick a man for a woman or a woman for a man, never close kin.
+TEST_CASE(romance_casts_are_always_a_man_and_a_woman) {
+  SimConfig cfg;
+  cfg.narrative.eventChancePerWeek = 0.5;
+  Simulation sim(cfg, 21);
+  NarrativeSources src;
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_crush", "stage": "Teen", "ageRange": [13, 17], "weight": 1, "cooldownYears": 0,
+      "trigger": { "cast": { "other": "a friend or crush" } }, "text": "x" },
+    { "id": "t_class", "stage": "Teen", "ageRange": [13, 17], "weight": 1, "cooldownYears": 0,
+      "trigger": { "cast": { "other": "a classmate you like" } }, "text": "x" },
+    { "id": "t_date", "stage": "Adult", "ageRange": [18, 120], "weight": 1, "cooldownYears": 0,
+      "trigger": { "cast": { "other": "a single adult you like" } }, "text": "x" },
+    { "id": "t_tagged", "stage": "Adult", "ageRange": [18, 120], "weight": 1, "cooldownYears": 0,
+      "trigger": { "cast": { "other": "someone you like, opposite sex" } }, "text": "x" } ] })";
+  std::string err;
+  CHECK(sim.loadNarrative(src, err));
+  sim.generateTown();
+  FamilyPolicy policy;
+  sim.startRun(&policy);
+  World& w = sim.world();
+  int casts = 0, bad = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) {
+    if (r.other == kNone) return;
+    ++casts;
+    if (!sys::romanceAllowed(w, w.person(r.subject), w.person(r.other))) ++bad;
+  };
+  sim.stepYears(30);
+  CHECK(casts > 0);
+  CHECK(bad == 0);
+  // The rule itself.
+  PersonId woman = kNone, woman2 = kNone, man = kNone;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (p.sex == Sex::Female) (woman == kNone ? woman : woman2 == kNone ? woman2 : woman) = id;
+    else if (man == kNone) man = id;
+  }
+  CHECK(woman2 != kNone && man != kNone);
+  if (woman2 == kNone || man == kNone) return;
+  CHECK(!sys::romanceAllowed(w, w.person(woman), w.person(woman2)));
+  CHECK(sys::romanceAllowed(w, w.person(woman), w.person(man)) == !w.closeKin(woman, man));
+}
+
 // ---- SIM-06: adoption --------------------------------------------------------------
 
 namespace {

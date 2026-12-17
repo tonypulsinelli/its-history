@@ -35,6 +35,9 @@ void formBond(World& w, PersonId a, PersonId b);
 void breakBond(World& w, PersonId a, PersonId b, SoulId causedBy, bool rumors);
 void recordFailedBond(World& w, PersonId a, PersonId b, SoulId causedBy);
 bool romanticallyEligible(const World& w, const Person& a, const Person& b);
+// SIM-33: may a and b share any romance at all (a crush, a date, a romance line)?
+// Both alive, a man and a woman (Tony, 17 Dec), not close kin. No age or partner test.
+bool romanceAllowed(const World& w, const Person& a, const Person& b);
 void yearlySocial(World& w);
 // SIM-06: couples who qualify roll to adopt (RomanceConfig adopt*); run yearly from yearlyTown.
 void yearlyAdoptions(World& w);
