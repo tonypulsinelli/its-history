@@ -35,7 +35,7 @@ constexpr uint32_t kVersion = 20; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   //     economy.startBusinessCost, narrative.midwifeFamily (QA-19)
                                   // 17: TextRef on Fact and Record (SIM-27)
                                   // 18: (QA-08, #262)  19: Person::causeId (SIM-28)
-                                  // 20: World::peakPopulation, economy.publicRepairReserve and Town Hall fire (QA-23)
+                                  // 20: World::peakPopulation/townHallFellOn, economy.publicRepairReserve and Town Hall fire (QA-23)
 } // namespace
 
 struct Access {
@@ -389,6 +389,7 @@ template <class A> void Access::world(A& a, World& w) {
   io(a, w.culture);
   a.f64(w.treasury);
   a.i32(w.peakPopulation);
+  a.day(w.townHallFellOn);
   a.ref(w.school, Ref::Building);
   a.ref(w.townHall, Ref::Building);
   a.ref(w.cemetery, Ref::Building);

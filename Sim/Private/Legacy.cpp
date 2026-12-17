@@ -479,7 +479,10 @@ static void decayRecords(World& w) {
     double rate;
     const Building& where = w.building(r.location == kNone ? w.townHall : r.location);
     const BuildingStage st = stageOf(w, where);
-    if (st == BuildingStage::EmptyLot) {
+    // The archive burned with Town Hall (QA-23), but papers filed while it's down are
+    // kept somewhere makeshift: they wear as a neglected archive instead of vanishing.
+    const bool archive = r.location == kNone || r.location == w.townHall;
+    if (st == BuildingStage::EmptyLot && !archive) {
       r.destroyed = true;
       continue;
     }

@@ -283,6 +283,9 @@ struct EconomyConfig {
   double hardTimesProsperityBelow = 0.3;
   double townHallFireChancePerYear = 0.02;
   double rebuildTownHallCost = 2000.0;
+  // A town that shrank for good stays in hard times; it rebuilds a fallen hall
+  // anyway once it has been down this long (if prosperity and the treasury allow).
+  int townHallRebuildAfterYears = 20;
 };
 
 // Careers (SIM-12): levels 1-5 at one workplace, promotions and firings rolled yearly.

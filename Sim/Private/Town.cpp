@@ -823,16 +823,21 @@ static bool hardTimes(const World& w) {
 }
 
 static void townHallFortunes(World& w) {
+  const auto& ec = w.cfg.economy;
   w.peakPopulation = std::max(w.peakPopulation, w.population());
   if (w.townHall == kNone || w.population() == 0) return;
-  const auto& ec = w.cfg.economy;
   Building& hall = w.building(w.townHall);
   const BuildingStage before = stageOf(w, hall);
   const bool standing = before != BuildingStage::Ruin && before != BuildingStage::EmptyLot;
-  if (hardTimes(w)) {
+  if (standing) w.townHallFellOn = kNone;
+  else if (w.townHallFellOn == kNone) w.townHallFellOn = w.today; // burned, or let fall to ruin
+  const bool longDown = !standing && w.today - w.townHallFellOn >= Day(ec.townHallRebuildAfterYears) * kDaysPerYear &&
+                        w.culture.prosperity >= ec.hardTimesProsperityBelow;
+  if (hardTimes(w) && !longDown) {
     // Only hard times draw, so a thriving town's random stream is untouched.
     if (!standing || !w.rng.chance(ec.townHallFireChancePerYear)) return;
     hall.condition = 0;
+    w.townHallFellOn = w.today;
     std::vector<PersonId> witnesses;
     for (PersonId id : w.living)
       if (w.person(id).present()) witnesses.push_back(id);
@@ -846,6 +851,8 @@ static void townHallFortunes(World& w) {
   if (standing || w.treasury - ec.rebuildTownHallCost < ec.publicRepairReserve) return;
   w.treasury -= ec.rebuildTownHallCost;
   hall.condition = 80;
+  w.townHallFellOn = kNone;
+  emitStage(w, hall, before, stageOf(w, hall));
   w.addFact(FactKind::Building, 0.45, simLine("fact.rebuilt", {textBuilding("place", int32_t(hall.id))}),
             hall.name + " was rebuilt", {});
 }

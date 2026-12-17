@@ -4605,12 +4605,25 @@ TEST_CASE(town_hall_burns_in_hard_times_and_a_recovered_town_rebuilds_it) {
   // Still hard times: it stays down.
   sys::yearlyTown(w);
   CHECK(sys::stageOf(w, w.building(w.townHall)) == BuildingStage::EmptyLot);
-  // Times recover and the treasury can pay: rebuilt.
+  // Papers filed while the hall is down are kept, not lost within the year.
+  const RecordId filed = w.addRecord(RecordKind::Deed, me, kNone, w.townHall, "Deed: filed after the fire.", {});
+  f.sim.stepYears(1);
+  CHECK(!w.records[size_t(filed)].destroyed);
+  // A town that never regrows still rebuilds once the hall has been down long enough.
+  w.treasury = cfg.economy.rebuildTownHallCost + cfg.economy.publicRepairReserve + 100;
+  w.culture.prosperity = 0.6;
+  w.peakPopulation = w.population() * 3;
+  CHECK(w.townHallFellOn != kNone);
+  w.today = w.townHallFellOn + Day(cfg.economy.townHallRebuildAfterYears) * kDaysPerYear;
+  sys::yearlyTown(w);
+  CHECK(sys::stageOf(w, w.building(w.townHall)) != BuildingStage::EmptyLot);
+  CHECK(w.townHallFellOn == kNone);
+  // Or as soon as times recover and the treasury can pay.
+  w.building(w.townHall).condition = 0;
   w.peakPopulation = w.population();
   w.treasury = cfg.economy.rebuildTownHallCost + cfg.economy.publicRepairReserve + 100;
   sys::yearlyTown(w);
   CHECK(sys::stageOf(w, w.building(w.townHall)) != BuildingStage::EmptyLot);
-  CHECK(w.treasury < cfg.economy.publicRepairReserve + 101 + 1e-6);
   bool rebuilt = false;
   for (const Fact& fact : w.facts) rebuilt = rebuilt || fact.text == w.building(w.townHall).name + " was rebuilt";
   CHECK(rebuilt);

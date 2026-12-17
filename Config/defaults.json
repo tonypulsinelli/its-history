@@ -178,7 +178,8 @@
     "hardTimesPopulationShare": 0.5,
     "hardTimesProsperityBelow": 0.3,
     "townHallFireChancePerYear": 0.02,
-    "rebuildTownHallCost": 2000
+    "rebuildTownHallCost": 2000,
+    "townHallRebuildAfterYears": 20
   },
   "buildings": {
     "decayOccupiedPerWeek": 0.05,

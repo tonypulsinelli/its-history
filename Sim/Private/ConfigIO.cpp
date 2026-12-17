@@ -258,6 +258,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("hardTimesProsperityBelow", e.hardTimesProsperityBelow);
     v.f("townHallFireChancePerYear", e.townHallFireChancePerYear);
     v.f("rebuildTownHallCost", e.rebuildTownHallCost);
+    v.f("townHallRebuildAfterYears", e.townHallRebuildAfterYears);
   });
   v.obj("buildings", [&] {
     auto& b = c.buildings;

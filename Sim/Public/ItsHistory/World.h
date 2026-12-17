@@ -186,6 +186,7 @@ public:
   TownCulture culture;
   double treasury = 0.0;
   int peakPopulation = 0; // the most people the town has held at a yearly count (QA-23 hard times)
+  Day townHallFellOn = kNone; // when Town Hall last fell (burned or ruined); kNone while it stands
   BuildingId school = kNone, townHall = kNone, cemetery = kNone;
   bool clinicOpen = true; // refreshed yearly with the other openings
   Day playerRiskDay = kNone; // last day the player took a risk (health.riskCooldownDays)
