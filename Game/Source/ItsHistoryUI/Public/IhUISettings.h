@@ -79,6 +79,10 @@ public:
 	// within this distance of the player's character (cm).
 	UPROPERTY(Config, EditAnywhere, Category = "HUD", meta = (ClampMin = "100"))
 	float NearbyRadiusCm = 1500.f;
+	// QA-27: the player is "at" a building (its indoor people count as nearby) within
+	// this distance of the building's centre: a 9 m house's corner is about 6.4 m out.
+	UPROPERTY(Config, EditAnywhere, Category = "HUD", meta = (ClampMin = "100"))
+	float NearbyAtBuildingCm = 750.f;
 
 	// Colours and fonts (DA_IH_UITheme). Unset or missing: code tokens, and the
 	// fonts from /Game/ItsHistory/UI/Fonts or SourceArt/UI/Fonts (UIhUITheme::MakeFont).

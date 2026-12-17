@@ -20,6 +20,9 @@ What it makes (in /Game/ItsHistory/World/Materials):
     MI_ITH_Wall_Siding_Cream, MI_ITH_Roof_Roof_Slate), one per relevant
     art_tokens colour, so builders can pick a seeded colour without dynamic
     instances.
+  * Named presets with scalar parameters (SLOT_PRESETS, WLD-09): the foliage
+    instances MI_ITH_Foliage_<Maple|Oak|Birch|Deciduous|Conifer|Hedge|Ivy>
+    (Evergreen, LeafHue, LeafHueVariation on M_ITH_Foliage).
 
 Masters are hand-authored (lead's spec) and looked up at
 /Game/ItsHistory/World/Materials/Masters/<M_ITH_*>. A missing master is
@@ -73,11 +76,26 @@ SLOT_VARIANTS = {
                ("street", ["sidewalk", "curb"], "street_sidewalk"), ("street", ["line_paint"], None)],
     "Sign": [("accent_80s", None, None)],
     "Floor": [("masonry", ["concrete", "stone", "brick"], "stone"), ("street", ["sidewalk", "asphalt"], "stone")],
-    "Wood": [("wood", None, "siding")],
+    "Wood": [("wood", None, "siding"), ("foliage", ["bark", "bark_birch"], "siding")],   # bark: street/yard trees
     "Fabric": [("siding", None, "paint"), ("trim", ["navy", "oxblood", "forest"], "paint")],
-    "Foliage": [("foliage", None, None)],
+    # Foliage colours come from the season (M_ITH_Foliage reads MPC_ITH_World.Season), so there are no
+    # per-season palette variants: one instance per plant type, see FOLIAGE_PRESETS.
     "Plaster": [("siding", None, "paint"), ("trim", ["white"], "paint")],
 }
+
+# WLD-09: M_ITH_Foliage presets. name -> (palette group, key = summer BaseColor, scalar params).
+# LeafHue = where the autumn gradient sits (0 yellow .. 0.5 orange .. 1 red), LeafHueVariation = per-clump
+# spread around it, Evergreen = 1 keeps the leaves all year (darker, greyer in winter).
+FOLIAGE_PRESETS = {
+    "MI_ITH_Foliage_Deciduous": ("foliage", "summer", {"Evergreen": 0.0, "LeafHue": 0.5, "LeafHueVariation": 0.6}),
+    "MI_ITH_Foliage_Maple": ("foliage", "summer", {"Evergreen": 0.0, "LeafHue": 0.75, "LeafHueVariation": 0.6}),
+    "MI_ITH_Foliage_Oak": ("foliage", "oak", {"Evergreen": 0.0, "LeafHue": 0.45, "LeafHueVariation": 0.35}),
+    "MI_ITH_Foliage_Birch": ("foliage", "birch", {"Evergreen": 0.0, "LeafHue": 0.05, "LeafHueVariation": 0.25}),
+    "MI_ITH_Foliage_Conifer": ("foliage", "conifer", {"Evergreen": 1.0}),
+    "MI_ITH_Foliage_Hedge": ("foliage", "hedge", {"Evergreen": 1.0}),
+    "MI_ITH_Foliage_Ivy": ("foliage", "ivy", {"Evergreen": 1.0}),
+}
+SLOT_PRESETS = {"Foliage": FOLIAGE_PRESETS}
 
 
 def pascal(s: str) -> str:
@@ -103,6 +121,9 @@ def plan_instances(kit: dict, tokens: dict):
                     continue
                 plans.append({"name": f"MI_ITH_{slot}_{pascal(group)}_{pascal(k)}", "slot": slot,
                               "master": master, "color": colours[k], "layer": layer or layer_default})
+        for name, (group, key, scalars) in SLOT_PRESETS.get(slot, {}).items():
+            plans.append({"name": name, "slot": slot, "master": master, "color": pal.get(group, {}).get(key),
+                          "layer": layer_default, "scalars": dict(scalars)})
     return plans
 
 
@@ -152,6 +173,11 @@ def make_materials(save: bool = True):
                 C.warn(f"{mname} exposes no vector param '{C.PARAM_BASE_COLOR}' (vectors: {sorted(vec_names)}, scalars: {sorted(sca_names)})")
         if plan["layer"] in C.LAYER_INDEX and C.PARAM_LAYER in sca_names:
             mel.set_material_instance_scalar_parameter_value(mi, C.PARAM_LAYER, float(C.LAYER_INDEX[plan["layer"]]))
+        for pname, val in sorted(plan.get("scalars", {}).items()):
+            if pname in sca_names:
+                mel.set_material_instance_scalar_parameter_value(mi, pname, float(val))
+            else:
+                C.warn(f"{plan['name']}: {mname} exposes no scalar '{pname}'")
         mel.update_material_instance(mi)
         if save:
             unreal.EditorAssetLibrary.save_loaded_asset(mi)

@@ -142,6 +142,8 @@ SeasonParams lerp(const SeasonParams& a, const SeasonParams& b, double t) {
   o.fogTint = lerp(a.fogTint, b.fogTint, t);
   o.tempMeanC = lerp(a.tempMeanC, b.tempMeanC, t);
   o.tempSwingC = lerp(a.tempSwingC, b.tempSwingC, t);
+  o.gradeHighlight = lerp(a.gradeHighlight, b.gradeHighlight, t);
+  o.gradeMidSat = lerp(a.gradeMidSat, b.gradeMidSat, t);
   return o;
 }
 
@@ -498,6 +500,17 @@ LightState evaluate(const Config& c, const Input& rawIn) {
   if (today.blizzard) air += c.tempBlizzardC * (1.0 - t);
   if (air > c.tempSnowCapC) air = lerp(air, c.tempSnowCapC, o.snow);
   o.airTempC = air;
+
+  // Grade (LGT-12): moonlit blue shadows at night, warm highlights with the sun low, the
+  // season's highlight gain and midtone saturation, a little less colour under heavy cloud.
+  const Rgb one{1.0, 1.0, 1.0};
+  o.gradeShadowGain = lerp(one, c.gradeNightShadow, o.nightAlpha);
+  o.gradeShadowSat = lerp(1.0, c.gradeNightShadowSat, o.nightAlpha);
+  const double golden = smoothstep(c.gradeGoldenLowDeg, c.gradeGoldenPeakDeg, o.sunElevDeg) *
+                        (1.0 - smoothstep(c.gradeGoldenPeakDeg, c.gradeGoldenHighDeg, o.sunElevDeg)) *
+                        (1.0 - o.cloudCover);
+  o.gradeHighlightGain = mul(sp.gradeHighlight, lerp(one, c.gradeGolden, golden));
+  o.gradeMidSat = sp.gradeMidSat * (1.0 - c.gradeCloudDesat * o.cloudCover);
   return o;
 }
 

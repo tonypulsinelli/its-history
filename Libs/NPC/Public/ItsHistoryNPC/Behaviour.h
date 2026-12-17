@@ -52,6 +52,16 @@ Band bandOf(const Tuning& tuning, double affinity, double familiarity, bool part
 // Where `person` is at `minute` (plan minutes, see Tuning::planMinute).
 Whereabouts whereabouts(const TownDay& day, const Town& town, const Tuning& tuning, Id person, int minute);
 
+// Who is at `place` (a building or landmark id) at `minute`, indoors or out,
+// spawned or not: everyone planned there and not on the way (travelling, or a
+// baby carried by someone travelling), infants included, players left out (the
+// game knows where they are). Sorted by id.
+std::vector<Id> peopleAt(const TownDay& day, const Town& town, const Tuning& tuning, Id place, int minute);
+
+// Where `person` is at `minute`: a building or landmark id, or kNone while
+// travelling, for a player, or for anyone not in the plan.
+Id placeOf(const TownDay& day, const Town& town, const Tuning& tuning, Id person, int minute);
+
 // The idle anim for a person doing `act` at a place of `role`, changing every
 // Tuning::idleSliceMinutes. Empty when nothing matches.
 const char* idleAnim(const Tuning& tuning, Activity act, Role role, Stage stage, Mood mood, uint64_t personSeed, int minute);

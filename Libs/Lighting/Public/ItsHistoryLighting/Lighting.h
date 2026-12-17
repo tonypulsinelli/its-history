@@ -65,6 +65,9 @@ struct SeasonParams {
   double meltPerHour = 0.0;    // snow cover lost per sunny hour
   double tempMeanC = 10.0;     // air temperature, degrees C, halfway between night low and day high
   double tempSwingC = 5.0;     // half the day-night range (clear sky)
+  // LGT-12 season grade (on top of the per-life grade: only highlight gain and midtone saturation)
+  Rgb gradeHighlight{1.0, 1.0, 1.0}; // highlight gain (1 = neutral; may exceed 1)
+  double gradeMidSat = 1.0;           // midtone saturation multiplier
   double weights[size_t(Weather::Count)] = {}; // chance of each weather, any scale
 };
 
@@ -122,6 +125,15 @@ struct Config {
   double tempRainC = -2.0;          // full rain cools by this much
   double tempSnowCapC = 0.5;        // falling snow pulls the air toward this (never warmer)
   double tempBlizzardC = -6.0;      // a sim blizzard cools by this much more
+  // LGT-12 night and golden-hour grade (shadow gain/saturation, highlight warmth); the
+  // per-life grade owns overall saturation, contrast, tint, white balance and LUTs.
+  Rgb gradeNightShadow{0.88, 0.95, 1.12}; // shadow gain at full night (moonlit blue)
+  double gradeNightShadowSat = 0.7;       // shadow saturation at full night
+  Rgb gradeGolden{1.08, 1.0, 0.88};       // highlight gain with the sun low (multiplies the season's)
+  double gradeGoldenLowDeg = -2.0;        // golden from this sun height ...
+  double gradeGoldenPeakDeg = 4.0;        // ... full at this ...
+  double gradeGoldenHighDeg = 14.0;       // ... gone by this
+  double gradeCloudDesat = 0.15;          // full cloud takes this share off midtone saturation
   std::vector<SunKey> sunKeys;
   std::vector<SeasonParams> seasons;   // Spring, Summer, Autumn, Winter
   std::vector<WeatherParams> weather;  // one per Weather, in enum order
@@ -197,6 +209,11 @@ struct LightState {
   double wet = 0.0, puddles = 0.0, snowCover = 0.0;
   // Air temperature, degrees C (breath fog below ~7, frost, coats)
   double airTempC = 10.0;
+  // LGT-12 grade (post-process shadows/midtones/highlights; neutral = 1)
+  Rgb gradeShadowGain{1.0, 1.0, 1.0};
+  double gradeShadowSat = 1.0;
+  double gradeMidSat = 1.0;
+  Rgb gradeHighlightGain{1.0, 1.0, 1.0};
 };
 
 LightState evaluate(const Config& c, const Input& in);

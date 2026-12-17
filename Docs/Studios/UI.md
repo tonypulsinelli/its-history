@@ -148,6 +148,7 @@ assets exist:
 | `bAutoScreens` | on: life-beat screens and the wheel open by themselves |
 | `bAddInputMappingContext`, `InputMappingPriority` | on, 1 |
 | `NearbyRadiusCm` | 1500 (15 m): who the HUD lists as nearby, and the past-life-home echo range (x1.5) |
+| `NearbyAtBuildingCm` | 750 (7.5 m): within this of a building's centre you are "at" it, and the people NPC life places inside count as nearby (QA-27) |
 
 **Fallback classes.** A path that doesn't resolve is not an error any more:
 the subsystem uses the native C++ class (`UIhPrimaryLayout`, `UIhHudScreen`,
@@ -496,7 +497,12 @@ ignoring case. Clashes found so far were renamed with `IhUI`:
   the HUD shows each need as "—" with an empty bar, never a guess.
 - Nearby: nothing calls `SetNearbyPeople` yet, so the HUD reads the 5 nearest
   `AIHCharacter`s within `NearbyRadiusCm` itself (`RefreshNearbyFromWorld`,
-  twice a second); a caller of `SetNearbyPeople` takes over.
+  twice a second); a caller of `SetNearbyPeople` takes over. Indoor people
+  have no visible actor, so (QA-27, once NPC life's `UIHNpcLife::GetPeopleAt`
+  is on main: `IH_UI_NPC_PEOPLE_AT`) the people NPC life places in the nearest
+  building within `NearbyAtBuildingCm` (the one you are at) are added at its
+  distance; never the neighbours' houses, never the player. Landmarks aren't
+  counted yet.
 - Birth choice: Slice now raises `UIHSimSubsystem::OnBirthChoiceRequested`;
   the time-skip card shows the choices and answers with `ChooseBirth`
   ("Leave it to fate" = -1). With no card able to show it, fate decides.
@@ -711,10 +717,10 @@ The Gameplay studio's asks (Docs/Studios/gameplay.md) are bound to `UIHGameplayS
 |---|---|
 | Stance picker (`OnStanceRequested`) | card: five stances, last one marked, "Same as last season" (or "Choose for me") keeps it for the season; `ChooseStance` |
 | Beat card (`OnBeatRequested`, 2nd param) | card that must be answered; `AnswerBeatChoice(i)`, then the result line on the same card |
-| Dawn card (`OnSeasonEnded`) | card: report card or job outcome, how work went, health, "Start the day" |
+| Dawn card (`OnSeasonEnded`) | card: report card or job outcome, how work went, health, "Start the day". None for the first season a life closes (QA-28: a life starts part-way through a season, so at birth nothing is behind you yet). Keyed on Gameplay's `FIHSeasonSummary::bPartial` (also the season a save loaded in) once #214 lands (`IH_UI_GPL_SEASON_PARTIAL`, detected in Build.cs), else the first season closed after a new run or rebirth |
 | Chapter card | when the HUD sees this life's stage change: `GetChapterTitle` / `GetChapterSubtitle` |
 | Milestones (`OnMoment`) | card with Narrative's scene text; `deathbed` is left to the death screen |
-| Dare confirm | `UIhUISubsystem::OpenDareConfirm(DareId)`: tier, the sim's chance ("About 1 in 40"), cooldown; `TryDare` only on "Do it", the sim rolls |
+| Dare confirm | `UIhUISubsystem::OpenDareConfirm(DareId)`: tier, the sim's chance ("About 1 in 40"), cooldown; `TryDare` only on "Do it", the sim rolls. "Not today" is always the recommended choice and takes keyboard focus first (a card focuses its enabled recommended choice, else the first enabled one, else Continue), so a stray Enter never takes a risk |
 | Mood, needs | needs panel bars and the mood word in its header (`GetMood`) |
 | Current activity | line above the needs: "Eating · about an hour left" (+ "Autopilot") |
 | Skip ahead / Live out the years | pill buttons under the needs, shown only while `GetPacing` offers them |
@@ -738,6 +744,7 @@ The wheel's **Take a risk** verb (`EIHVerb::TakeRisk`) opens the same dare confi
 | Add to your day: everything this life stage may do, with how long and where | `GetActivities`, `QueueActivity(id)` |
 | Autopilot switch with a one-line explanation | `IsAutopilot`, `SetAutopilot` |
 | Habits: on or off, "Healthier over the years" or "Hard on your health over the years", greyed with "Not old enough yet." | `GetHabits`, `SetHabit` |
+| Dares (UI-23): one row per Gameplay dare, labelled "A dare", "A reckless dare" or "A real risk" (plus the place when known), greyed with Gameplay's reason or the cooldown ("Not again for 2 seasons."). A row never takes the dare: it opens the dare card (`OpenDareConfirm`, odds shown, "Not today" focused) and closes Your day | `GetDares`, then `TryDare` only from the card's "Do it" |
 
 The subsystem calls are `GetDayPlan`, `PlanActivity`, `CancelPlanned`, `SetAutopilot` and `SetHabit`, all refused outside a living life. Habits are lifestyle and never a way to choose a death. Smoking and drinking shorten a life only a little (Tony), and no text says otherwise. Console: `ih.ui.open day`.
 
@@ -845,7 +852,7 @@ When a townsperson says something (NPC life's `UIHNpcLife::OnSpeech`), a small b
 | Then | nearest to the camera, ties by person id |
 | Fade | from 15 m, down to 35% at 30 m; hidden past 30 m or off screen |
 | Quiet lines (UI-18) | NPC life's `Topic` `Condole`, `Remember` (graveside memories) and `Farewell` (`ih::ui::isQuietTopic`): same order and fade, but 80% strength, a fainter panel (0.72), muted words (#A9A191) and a 1 px ink edge (not 1.5) when said to the player |
-| Length | 140 bytes of UTF-8 (about 140 letters in English; NPC life's authored lines all fit), cut at the last space past halfway (else mid-word) with "...", never inside a character. If the safety pass swaps in wording that doesn't fit, the bubble isn't shown. A distance that isn't a number hides it too (QA fuzz, S4) |
+| Length | 140 characters (UTF-8 code points, not bytes, so Cyrillic or CJK get the same room as English; UI-23; NPC life's authored lines all fit), cut at the last space past halfway (else mid-word) with "...", never inside a character. If the safety pass swaps in wording that doesn't fit, the bubble isn't shown. A distance that isn't a number hides it too (QA fuzz, S4) |
 
 Every frame the HUD projects each speaker's head (capsule top + 35 cm, from `AIHTownDirector::FindCharacter`) into the viewport and moves the bubble there. Bubbles draw behind every HUD panel (negative ZOrder), nearer bubbles on top. Every character a renderer draws as a gap (tabs, line breaks, no-break, thin and ideographic spaces, Braille blank) is collapsed to one space, and every invisible one (Unicode default-ignorables such as zero-width spaces, bidi marks, variation selectors and tag characters, soft hyphens, control characters) is dropped, before the safety pass, and the trimmed line is checked again. The player's own character never gets a bubble from NPC life. Bubbles are hit-test invisible and never take focus. The words are NPC life's; the UI only trims them, and its usual rules (no intimate wording, no suicide method) still apply through `safeText`.
 
@@ -938,3 +945,17 @@ time skip `GetSigns()` is empty, so the page is empty and the meter off until th
 next life. A birth's unread signs give one "dealt" toast, not one each.
 `IH_UI_USE_RAW_SIM` (a debug switch, off in every build) still shows the soul's
 omens directly and is not gated.
+
+## 22. Brief cards at Demo pace (UI-22, Gameplay GPL-04)
+
+A short preset (Demo, 0.625 h a life) plays with **brief cards**: Gameplay skips the
+stance picker and beat cards. It sets `FIHSeasonSummary::bBrief` and ends a pausing
+milestone moment by itself after `FIHPacingView::MilestoneSeconds`. The UI follows:
+
+- **Season end with `bBrief`:** no dawn card. A season lasts a few seconds, so only
+  career news (promoted, moved down, let go) becomes a HUD news toast
+  ("You · Year N"), through `UIhUISubsystem::ShowBriefNews` and `safeText`.
+- **Milestone card with `bBriefCards`:** it closes by itself MilestoneSeconds
+  (+0.25 s) after it shows, unless the player closes it sooner. A per-card serial
+  makes sure the timer closes only its own card. The UI then never calls
+  `EndMoment` for it, because Gameplay already has.

@@ -1,6 +1,7 @@
 // Libs/Localization tests. Plain checks, no framework (like the other libs).
 // It's History, a game by Apoth/TP.
 #include "ItsHistoryLocalization/Format.h"
+#include "ItsHistoryLocalization/Glossary.h"
 #include "ItsHistoryLocalization/Measure.h"
 #include "ItsHistoryLocalization/Plural.h"
 #include "ItsHistoryLocalization/Pseudo.h"
@@ -534,6 +535,94 @@ static void testTranslation() {
   }
 }
 
+// LOC-05b: selector added by a translation, MaxChars, glossary.
+static void testTranslationFollowUps() {
+  // (a) A selector the English never uses on that arg: a warning, not an error.
+  {
+    const std::vector<Issue> pl = checkTranslation("{first} has {n} apples", "{first} ma {n}|plural(one=jabłko,few=jabłka,many=jabłek,other=jabłka)", "pl");
+    CHECK(!hasErrors(pl));
+    CHECK(hasIssue(pl, false, "{n} is used as a plural/ordinal count here but only as plain text"));
+    const std::vector<Issue> fr = checkTranslation("{first} left", "{first}|gender(Il,Elle,Iel) est parti", "fr");
+    CHECK(!hasErrors(fr));
+    CHECK(hasIssue(fr, false, "{first} is used as a gender here"));
+    CHECK(hasIssue(fr, false, "Ask LOC to add the selector to the English first"));
+    // Same selector kind as English: no warning.
+    CHECK(checkTranslation("{n}|plural(one=a,other=b)", "{n}|plural(one=x,many=y,other=z)", "fr").empty());
+  }
+  // (b) Length against the English MaxChars (args count 8): error over, warning over 90%.
+  {
+    const std::string h = "Key,SourceString,Comment,MaxChars\n";
+    const ReadResult en = readStringTableCsv(h + "a,Hi {first},c,20\nb,Hello,c,10\nc,Bye,c,10\nd,Long,c,\n");
+    const ReadResult de = readStringTableCsv(h + "a,Hallo {first} und so,c,20\nb,Guten Tag!,c,10\nc,Tschüss,c,10\n"
+                                                 "d,Ein sehr sehr langer deutscher Satz ohne Grenze,c,\n");
+    CHECK(en.ok() && de.ok());
+    CHECK(visibleLength("Hallo {first} und so") == 21);
+    const TableCheck tc = checkTranslationTable(en.table, de.table, "de");
+    CHECK(tc.errors() == 1 && tc.warnings() == 1);
+    bool aErr = false, bWarn = false;
+    for (const RowIssue& ri : tc.issues) {
+      if (ri.key == "a" && ri.issue.error && ri.issue.message.find("too long: 21 chars") != std::string::npos) aErr = true;
+      if (ri.key == "b" && !ri.issue.error && ri.issue.message.find("over 90%") != std::string::npos) bWarn = true;
+      CHECK(ri.key != "c" && ri.key != "d");  // 7 of 10 is under 90%; no MaxChars = no limit
+    }
+    CHECK(aErr && bWarn);
+  }
+  // (c) Glossary.
+  {
+    Glossary g;
+    std::string err;
+    const char* json = R"({"schema":"its-history/localization/glossary@1","credit":"Apoth/TP","terms":[
+      {"id":"credit","term":"Apoth/TP","kind":"doNotTranslate","definition":"d","note":"n"},
+      {"id":"town","term":"Marrow Falls","kind":"properNoun","definition":"d","note":"n"},
+      {"id":"tavern","term":"The Undertow","kind":"properNoun","definition":"d","note":"n","forms":["Undertow Bar"]},
+      {"id":"almanac","term":"Almanac","kind":"translateConsistently","definition":"d","note":"n"}]})";
+    CHECK(readGlossaryJson(json, g, err));
+    CHECK(g.terms.size() == 4 && g.terms[2].forms.size() == 1 && g.terms[0].kind == GlossaryKind::DoNotTranslate);
+    CHECK(!readGlossaryJson(R"({"schema":"x","terms":[]})", g, err) && err.find("schema") != std::string::npos);
+    CHECK(!readGlossaryJson(R"({"schema":"its-history/localization/glossary@1","terms":[{"id":"a","term":"A","kind":"maybe"}]})", g, err) &&
+          err.find("kind") != std::string::npos);
+    CHECK(!readGlossaryJson(R"({"schema":"its-history/localization/glossary@1","terms":[{"id":"a","term":"A","kind":"properNoun"},{"id":"a","term":"B","kind":"properNoun"}]})", g, err) &&
+          err.find("duplicate") != std::string::npos);
+    CHECK(!readGlossaryJson(R"({"schema":"its-history/localization/glossary@1","terms":[{"id":"a","term":"","kind":"properNoun"}]})", g, err));
+    CHECK(!readGlossaryJson("{not json", g, err));
+    CHECK(readGlossaryJson(json, g, err));
+
+    CHECK(containsTerm("Drinks at the Undertow.", "The Undertow"));
+    CHECK(!containsTerm("Undertows", "The Undertow"));
+    CHECK(!containsTerm("XMarrow Falls", "Marrow Falls"));
+    CHECK(containsTerm("(Marrow Falls)", "Marrow Falls"));
+    CHECK(!containsTerm("marrow falls", "Marrow Falls"));
+
+    CHECK(checkGlossary("Welcome to Marrow Falls", "Willkommen in Marrow Falls", g).empty());
+    const std::vector<Issue> pn = checkGlossary("Welcome to Marrow Falls", "Добро пожаловать в Марроу-Фоллс", g);
+    CHECK(pn.size() == 1 && !hasErrors(pn) && hasIssue(pn, false, "proper noun \"Marrow Falls\" (town)"));
+    CHECK(hasIssue(checkGlossary("By Apoth/TP", "Par Apoth-TP", g), true, "\"Apoth/TP\" (credit) must stay verbatim"));
+    CHECK(checkGlossary("The Almanac", "L'Almanach", g).empty());       // translateConsistently: not checked
+    CHECK(checkGlossary("Night at the Undertow", "Nacht im Undertow", g).empty());
+    CHECK(hasIssue(checkGlossary("The Undertow Bar", "Die Undertow-Kneipe", g), false, "\"Undertow Bar\" (tavern)"));
+    CHECK(checkGlossary("A quiet night", "Eine ruhige Nacht", g).empty());  // nothing in the English
+
+    const std::string h = "Key,SourceString,Comment,MaxChars\n";
+    const ReadResult en = readStringTableCsv(h + "a,Marrow Falls,c,\nb,Hello,c,\n");
+    const ReadResult ru = readStringTableCsv(h + "a,Марроу-Фоллс,c,\nb,Привет,c,\n");
+    CHECK(checkTranslationTable(en.table, ru.table, "ru").issues.empty());
+    const TableCheck tc = checkTranslationTable(en.table, ru.table, "ru", &g);
+    CHECK(tc.errors() == 0 && tc.warnings() == 1 && tc.issues[0].key == "a");
+  }
+  // The committed glossary loads.
+  {
+    std::string text, err;
+    Glossary g;
+    CHECK(readFile(std::string(IHLOC_DATA_DIR) + "/glossary.json", text));
+    CHECK(readGlossaryJson(text, g, err));
+    if (!err.empty()) std::printf("  glossary.json: %s\n", err.c_str());
+    bool credit = false;
+    for (const GlossaryTerm& t : g.terms) credit = credit || (t.term == "Apoth/TP" && t.kind == GlossaryKind::DoNotTranslate);
+    CHECK(credit);
+    std::printf("  glossary.json: %zu term(s)\n", g.terms.size());
+  }
+}
+
 // Every CSV under Data/Localization/StringTables (if any): reads clean, every
 // SourceString validates, and the file round-trips byte-identical.
 static void testDataTables() {
@@ -597,6 +686,7 @@ int main(int argc, char** argv) {
       {"data_tables", testDataTables},
       {"required_categories", testRequiredCategories},
       {"translation", testTranslation},
+      {"translation_follow_ups", testTranslationFollowUps},
   };
   for (auto& t : tests) {
     if (*filter && !std::strstr(t.name, filter)) continue;

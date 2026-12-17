@@ -312,3 +312,23 @@ and publishes `OnSceneFrame(FIHSceneFrame)`, `OnSceneCue(Name, Arg)`,
 Asks: Slice `SetRebornHold(float)`; UI letterbox bars and the milestone line from
 `FIHSceneFrame`; Gameplay a richer moment (who the other person is) so two-shots
 pick the right person; Audio the `death.*`, `birth.*` and `milestone.*` cues.
+
+## Recognition scenes (CIN-09)
+
+The first time in a life the player finds a trace of a past self, a short Echo scene
+plays. It uses the milestone planner with Cinematics' own `recognize_*` recipes in
+`milestones.json`; they are not beats.json ids. Each kind plays once per life. Nothing
+is said aloud (`bShowText` is false), so a new life never "knows" more than it should.
+
+| id | trigger (Unreal glue) | shot |
+|---|---|---|
+| `recognize_grave` | `OnVerbDone`: VisitHeadstone of a record with `bEcho` | HighLonely, Echo 0.8 |
+| `recognize_words` | `OnVerbDone`: ReadRecord of a record with `bEcho` (by or about a past self) | PushIn, Echo 0.7 |
+| `recognize_home` | outdoors, within 15 m of a `bPastLifeHome` building's door (not today's home) | Wide on that door, Echo 0.6 |
+| `recognize_face` | within 4 m of someone alive with `bRemembersPastSelf`, both outdoors | TwoShot with them, Echo 0.5 |
+
+Rules:
+- The player must be 4 or older.
+- Recognition only plays while Living, with no other scene or time-skip playing. Proximity is checked twice a second.
+- Audio cues are `milestone.recognize_grave`, `milestone.recognize_home`, `milestone.recognize_face` and `milestone.recognize_words`, between `milestone.in` and `milestone.out`.
+- Ask of Narrative (later): one line per recognition kind, written so it never reveals what the character couldn't know.

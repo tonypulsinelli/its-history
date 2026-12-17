@@ -779,7 +779,28 @@ void AIHTownDirector::UpdatePendingVerb()
 	bHasPendingVerb = false;
 	PlayerCharacter->StopMoving();
 	PlayerCharacter->FaceTowards(PendingVerbSpot);
+	ClearInteractionPair();
+	if (PendingVerb.Target >= 0)
+	{
+		if (AIHCharacter* Other = FindCharacter(PendingVerb.Target))
+		{
+			PairA = PlayerCharacter;
+			PairB = Other;
+			PlayerCharacter->SetInteractionPartner(Other, true);
+			Other->SetInteractionPartner(PlayerCharacter, false);
+			PairClearAt = GetWorld()->GetTimeSeconds() + 6.f; // HandleVerbDone shortens it
+		}
+	}
 	Sim->DoVerb(PendingVerb);
+}
+
+void AIHTownDirector::ClearInteractionPair()
+{
+	if (AIHCharacter* A = PairA.Get()) A->SetInteractionPartner(nullptr, true);
+	if (AIHCharacter* B = PairB.Get()) B->SetInteractionPartner(nullptr, false);
+	PairA.Reset();
+	PairB.Reset();
+	PairClearAt = -1.f;
 }
 
 void AIHTownDirector::HandleVerbDone(const FIHVerbOption& Verb, const FIHVerbResult& Result)
@@ -791,6 +812,7 @@ void AIHTownDirector::HandleVerbDone(const FIHVerbOption& Verb, const FIHVerbRes
 		{
 			Other->PlayReaction(Verb.Verb, Result.bSuccess);
 			EngagedUntil.Add(Verb.Target, GetWorld()->GetTimeSeconds() + 3.f);
+			if (PairB.Get() == Other) PairClearAt = GetWorld()->GetTimeSeconds() + 3.f;
 		}
 	}
 }
@@ -1136,5 +1158,9 @@ void AIHTownDirector::Tick(float DeltaSeconds)
 		UpdatePeople(DeltaSeconds);
 	}
 	UpdatePendingVerb();
+	if (PairClearAt >= 0.f && (GetWorld()->GetTimeSeconds() >= PairClearAt || bHasPendingVerb || (Sim && Sim->GetPhase() != EIHPhase::Living)))
+	{
+		ClearInteractionPair();
+	}
 	UpdateLamps();
 }

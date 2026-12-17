@@ -31,11 +31,17 @@ public class ItsHistoryVFX : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "ItsHistorySim", "ItsHistoryLighting", "ItsHistoryCinematics"
 		});
+		PrivateDependencyModuleNames.AddRange(new string[] { "Json" });
 		// Lighting's air temperature (breath fog) lands in a later Lighting PR:
 		// switch it on when the field appears.
 		string LightTypes = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryLighting", "Public", "IHLightingTypes.h");
 		bool bAirTemp = File.Exists(LightTypes) && File.ReadAllText(LightTypes).Contains("float AirTempC");
 		PrivateDefinitions.Add("IHV_LGT_AIRTEMP=" + (bAirTemp ? "1" : "0"));
+		// Lighting's Falls and river state (LGT-05/11): spray, mist, foam levels.
+		string LightAtmo = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryLighting", "Public", "IHLightingAtmosphere.h");
+		bool bWater = File.Exists(LightTypes) && File.ReadAllText(LightTypes).Contains("struct FIHWaterState")
+			&& File.Exists(LightAtmo) && File.ReadAllText(LightAtmo).Contains("GetWaterState()");
+		PrivateDefinitions.Add("IHV_LGT_WATER=" + (bWater ? "1" : "0"));
 	}
 
 	void WriteMissingLibWrappers(string LibDir)

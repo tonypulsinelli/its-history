@@ -115,6 +115,9 @@ private:
 	FPending Current;
 	// Whether the bridge began a moment that is still open.
 	bool bOurMoment = false;
+	// QA-28: a life starts part-way through a season, so the first season Gameplay
+	// closes is a sliver (or nothing at all at birth). It gets no dawn card.
+	bool bFirstSeasonOfLife = true;
 	// SetHeld: a menu is in front. bParking: the bridge is closing the card to park it.
 	bool bHeld = false;
 	bool bParking = false;
@@ -130,6 +133,8 @@ private:
 	FText SkipLabel;
 	bool bOfferLiveOut = false;
 	FText LiveOutLabel;
+	// Counts cards shown, so a brief card's timer closes only its own card (UI-22).
+	int32 CardSerial = 0;
 	FName LastMomentId;
 	FText LastMomentLine;
 };

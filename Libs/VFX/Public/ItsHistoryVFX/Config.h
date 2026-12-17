@@ -119,6 +119,11 @@ struct EchoDef {
   double strongAt = 60.0;         // matches UI's kStrongBuildEcho: strong echoes shed motes
   double motesPerSec = 3.0;       // amber motes rising off a strong echo at strength 100
   double moteRiseCmPerSec = 18.0;
+  double moteLifeSec = 4.0;       // each mote rises this long, then fades
+  double moteSwayCm = 6.0;        // slow side-to-side drift
+  double moteScale = 0.035;       // quad scale (3.5 cm)
+  double moteAlpha = 0.85;
+  double moteEmissive = 4.0;      // glow strength (material emissive multiplier)
   // Per kind intensity scale: person, building, record, headstone, built piece.
   double kindScale[5] = {1.0, 0.55, 0.9, 1.0, 0.7};
 };
@@ -160,6 +165,34 @@ struct TimeSkipDef {
   double maxLeanDeg = 35.0;      // rain streaks lean at most this far with the cross-wind
 };
 
+// The Falls: spray, mist and foam at the plunge pool, and the rainbow in the
+// mist. Lighting decides how much of each there is (FIHWaterState); this turns
+// those levels into particles. Frame: x along the lip, y out from the cliff
+// face, z up from the pool surface (cm).
+struct FallsDef {
+  // Per part: spray, mist, foam.
+  int maxPuffs[3] = {160, 48, 64};       // at Epic and level 1
+  double lifeSec[3] = {0.75, 9.0, 6.0};    // spray lands in ~0.4-0.8 s
+  double startScale[3] = {0.25, 1.6, 0.6};
+  double endScale[3] = {0.9, 6.5, 2.2};
+  double alpha[3] = {0.55, 0.22, 0.7};
+  double sprayOutCmPerSec = 420.0;       // thrown out of the plunge
+  double sprayUpCmPerSec = 380.0;
+  double gravityCmPerSec2 = 980.0;
+  double mistRiseCmPerSec = 45.0;
+  double mistOutCmPerSec = 60.0;
+  double foamOutCmPerSec = 90.0;         // white water spreading over the pool
+  double windCarryCmPerSec = 220.0;      // mist and spray drift at wind 1
+  double plungeDepthCm = 300.0;          // how far out from the face the water lands
+  double rainbowAlpha = 0.35;            // at Rainbow 1 with full mist
+  double rainbowOutCm = 1100.0;          // the bow hangs in the mist this far downstream
+  double rainbowUpCm = 250.0;            // and this high above the pool
+  double rainbowScale = 28.0;            // quad scale (1 = 1 m)
+  double rainbowViewMin = 0.45, rainbowViewFull = 0.85; // cos(view to antisolar): faint .. full
+  double levelFade = 0.08;               // slots fade in over this much level, never pop
+  std::string colour = "#F3F1EC";        // ground.snow: pale, not white
+};
+
 struct Config {
   Quality quality;
   std::vector<FieldDef> fields;  // kKindCount entries, in Kind order
@@ -168,6 +201,7 @@ struct Config {
   SmokeDef smoke;
   TimeSkipDef timeSkip;
   BreathDef breath;
+  FallsDef falls;
 };
 
 const Config& defaultConfig();

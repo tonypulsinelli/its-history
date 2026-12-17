@@ -292,13 +292,39 @@ ih::Simulation* UIHSimSubsystem::GetSimulation() const
 
 EIHLifePreset UIHSimSubsystem::GetLifePreset() const
 {
-	return LifePresetOverride.Get(GetDefault<UIHSettings>()->LifePreset);
+	if (LifePresetOverride.IsSet()) return LifePresetOverride.GetValue();
+	// -ihpreset=Brisk|Standard|Unhurried|Demo on the command line (GPL-06 demo runs) beats the settings.
+	FString CmdPreset;
+	if (FParse::Value(FCommandLine::Get(), TEXT("-ihpreset="), CmdPreset))
+	{
+		for (EIHLifePreset P : { EIHLifePreset::Brisk, EIHLifePreset::Standard, EIHLifePreset::Unhurried, EIHLifePreset::Demo })
+		{
+			if (CmdPreset.Equals(UIHSettings::PresetName(P), ESearchCase::IgnoreCase)) return P;
+		}
+	}
+	return GetDefault<UIHSettings>()->LifePreset;
 }
 
 void UIHSimSubsystem::SetLifePreset(EIHLifePreset Preset)
 {
 	LifePresetOverride = Preset;
 	if (Sim) SecondsPerSimDay = FMath::Max(0.01, ih::realSecondsPerSimDay(Sim->world().cfg, ToS(UIHSettings::PresetName(Preset))));
+}
+
+void UIHSimSubsystem::SetRebornHold(float Seconds)
+{
+	const float Hold = FMath::Clamp(Seconds, 0.f, 60.f);
+	if (Phase == EIHPhase::Reborn)
+	{
+		RebornHoldSeconds = Hold > 0.f ? PhaseTime + Hold : 0.f;
+		bRebornHoldPending = false;
+	}
+	else
+	{
+		RebornHoldSeconds = Hold;
+		bRebornHoldPending = Hold > 0.f;
+	}
+	UE_LOG(LogItsHistory, Log, TEXT("IH_REBORN_HOLD %.2f s (%s)"), Hold, Phase == EIHPhase::Reborn ? TEXT("now") : TEXT("next Reborn"));
 }
 
 void UIHSimSubsystem::SetPaceScale(float Scale)
@@ -415,6 +441,10 @@ void UIHSimSubsystem::SetPhase(EIHPhase NewPhase)
 	const EIHPhase Old = Phase;
 	Phase = NewPhase;
 	PhaseTime = 0.f;
+	// A hold set before Reborn starts counts from Reborn's first frame; leaving Reborn clears it.
+	if (NewPhase == EIHPhase::Reborn) bRebornHoldPending = false;
+	else if (Old == EIHPhase::Reborn) { RebornHoldSeconds = 0.f; bRebornHoldPending = false; }
+	if (Old == EIHPhase::Boot || NewPhase == EIHPhase::Ended) { RebornHoldSeconds = 0.f; bRebornHoldPending = false; }
 	const UEnum* Enum = StaticEnum<EIHPhase>();
 	UE_LOG(LogItsHistory, Log, TEXT("Phase %s -> %s"), *Enum->GetNameStringByValue(int64(Old)), *Enum->GetNameStringByValue(int64(NewPhase)));
 	PlayEventSound(FName(*(TEXT("Phase.") + Enum->GetNameStringByValue(int64(NewPhase)))));
@@ -429,7 +459,7 @@ float UIHSimSubsystem::GetPhaseAlpha() const
 	{
 	case EIHPhase::Dying: Length = S->DyingSeconds; break;
 	case EIHPhase::TimeSkip: Length = S->TimeSkipSeconds; break;
-	case EIHPhase::Reborn: Length = S->RebornSeconds; break;
+	case EIHPhase::Reborn: Length = FMath::Max(S->RebornSeconds, RebornHoldSeconds); break;
 	default: return 0.f;
 	}
 	return FMath::Clamp(PhaseTime / FMath::Max(0.01f, Length), 0.f, 1.f);
@@ -536,7 +566,7 @@ void UIHSimSubsystem::Tick(float DeltaTime)
 		}
 		break;
 	case EIHPhase::Reborn:
-		if (PhaseTime >= S->RebornSeconds) SetPhase(EIHPhase::Living);
+		if (PhaseTime >= FMath::Max(S->RebornSeconds, RebornHoldSeconds)) SetPhase(EIHPhase::Living);
 		break;
 	default:
 		break;

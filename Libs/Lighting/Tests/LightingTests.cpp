@@ -334,6 +334,43 @@ static void testRobustness() {
   CHECK(!loadConfig("{\"weather\": [1,2,3,4,5,6,7,8]}", empty, err));
 }
 
+static void testGrade() {
+  const Config& c = defaultConfig();
+  const double noon = noonClockHour(c);
+  auto at2 = [&](int season, double clock, int weather) { return evaluate(c, at(season, clock, weather)); };
+  // Clear noon: neutral shadows, the season's own highlight and saturation.
+  for (int s = 0; s < 4; ++s) {
+    const LightState l = at2(s, noon, int(Weather::Clear));
+    CHECK(near(l.gradeShadowGain.b, 1.0, 1e-9) && near(l.gradeShadowSat, 1.0, 1e-9));
+    CHECK(l.gradeMidSat > 0.8 && l.gradeMidSat < 1.1);
+  }
+  // Autumn warmer than winter, winter more muted than summer.
+  const LightState autumn = at2(2, noon, int(Weather::Clear)), winter = at2(3, noon, int(Weather::Clear));
+  const LightState summer = at2(1, noon, int(Weather::Clear));
+  CHECK(autumn.gradeHighlightGain.r - autumn.gradeHighlightGain.b > winter.gradeHighlightGain.r - winter.gradeHighlightGain.b);
+  CHECK(winter.gradeMidSat < summer.gradeMidSat);
+  // Night: blue, desaturated shadows.
+  const LightState night = at2(1, 1.0, int(Weather::Clear));
+  CHECK(night.gradeShadowGain.b > night.gradeShadowGain.r && night.gradeShadowSat < 0.8);
+  // Golden hour: warmer highlights than noon on a clear evening, not under full overcast.
+  const double dusk = clockHourAtSunElevation(c, Season::Summer, c.gradeGoldenPeakDeg, false);
+  const LightState gold = at2(1, dusk, int(Weather::Clear));
+  CHECK(gold.gradeHighlightGain.r / gold.gradeHighlightGain.b > summer.gradeHighlightGain.r / summer.gradeHighlightGain.b + 0.1);
+  const LightState grey = at2(1, dusk, int(Weather::Overcast));
+  CHECK(grey.gradeHighlightGain.r / grey.gradeHighlightGain.b < gold.gradeHighlightGain.r / gold.gradeHighlightGain.b);
+  CHECK(grey.gradeMidSat < gold.gradeMidSat);
+  // Smooth over a whole day (no jumps between half-hour samples bigger than 0.05).
+  for (int s = 0; s < 4; ++s) {
+    LightState prev = at2(s, 0.0, int(Weather::Clear));
+    for (double h = 0.25; h < 24.0; h += 0.25) {
+      const LightState l = at2(s, h, int(Weather::Clear));
+      CHECK(std::fabs(l.gradeHighlightGain.r - prev.gradeHighlightGain.r) < 0.05);
+      CHECK(std::fabs(l.gradeShadowSat - prev.gradeShadowSat) < 0.1);
+      prev = l;
+    }
+  }
+}
+
 static void testSeasonBlend() {
   const Config c = defaultConfig();
   // Played day 3 is winter; in its last hours (clock 2..5) it blends toward spring.
@@ -384,7 +421,7 @@ int main(int argc, char** argv) {
       {"math", testMath},           {"sun_path", testSunPath},       {"light_script", testLightScript},
       {"weather", testWeather},     {"season_blend", testSeasonBlend}, {"config", testConfigRoundTrip},
       {"sim_weather", testSimWeather}, {"air_temp", testAirTemp},
-      {"robust", testRobustness},
+      {"robust", testRobustness}, {"grade", testGrade},
   };
   for (auto& t : tests) {
     if (*filter && !std::strstr(t.name, filter)) continue;
