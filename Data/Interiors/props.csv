@@ -171,6 +171,8 @@ cooler_glass_door,cooler,150,75,200,-,0,0,-,55,0,0,-,plan: own model (no brands)
 chest_freezer,chest_freezer,130,70,85,-,0,0,-,0,0,0,-,plan: own model (no brands),Ice-cream chest freezer
 bread_rack,bread_rack,90,45,160,-,0,0,-,45,60,0,-,plan: own model,Wire bread rack
 magazine_rack,magazine_rack,90,35,120,-,0,0,-,0,58,0,-,plan: own model,Spinner rack of magazines and comics (made-up covers)
+magazine_rack_home_wood,magazine_rack_home,100,50,50,-,0,0,-,0,60,0,-,plan: own model,Low wooden magazine rack for a home (Build buy piece)
+wall_shelf_home_pine,wall_shelf_home,200,40,180,shelf,150,0,-,0,70,0,-,plan: own model,Open pine wall shelving for a home (Build buy piece)
 candy_rack,candy_rack,60,40,130,-,0,0,-,40,55,0,-,plan: own model (made-up wrappers),Sweets rack
 gumball_machine,gumball,30,30,110,-,0,0,-,40,50,0,-,plan: own model (plain red),Gumball machine
 display_shop,window_display,240,40,35,display,35,0,-,0,0,0,-,plan: own model,Window display platform

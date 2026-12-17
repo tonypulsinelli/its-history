@@ -482,7 +482,8 @@ GROUP_COLOURS = {
     "back_shelf": {"Wood": "#B08A5A"}, "shop_gondola": {"Metal": "#D8D8D0"},
     "wall_shelf": {"Wood": "#C8B090"}, "cooler": {"Metal": "#D8D8D4", "Emissive": "#F2F2E8"},
     "chest_freezer": {"Ceramic": "#F0F0EA"}, "bread_rack": {"Metal": "#C8C8C4", "Paper": "#C8964E"},
-    "magazine_rack": {"Paper": "#C85A54"}, "candy_rack": {"Paper": "#D86A4A"},
+    "magazine_rack": {"Paper": "#C85A54"},
+    "magazine_rack_home": {"Wood": "#A8784A", "Paper": "#C8B070"}, "wall_shelf_home": {"Wood": "#C8A06A", "Paper": "#5A6E8A"}, "candy_rack": {"Paper": "#D86A4A"},
     "window_display": {"Fabric": "#6E2E2E"}, "waiting_chairs": {"Fabric": "#4E6A8A"},
     "office_chair": {"Fabric": "#4A4A52", "Plastic": "#2A2A2A"},
     "filing_cabinet": {"Metal": "#7E8A7E"}, "beam_scale": {"Metal": "#E0E0DA"},
@@ -917,6 +918,35 @@ def shelves_case(g, n_shelves, side=2.0, plinth=8.0, books=True, back=True, top_
 
 def b_bookcase(g):
     shelves_case(g, 4 if g.h > 150 else 2)
+
+
+def b_wall_shelf_home(g):
+    """Open pine shelving for a home wall (Build's wall_shelf catalog piece): two bays, books and odds."""
+    shelves_case(g, 3)
+    g.box("Wood", g.bx + 1, g.fx - 1, -1.0, 1.0, 8.0, g.h - 2.5, 0.3)  # centre divider
+
+
+def b_magazine_rack_home(g):
+    """Low wooden magazine rack (Build's magazine_rack catalog piece): slotted, magazines leaning."""
+    leg = 3.0
+    for x in (g.bx + leg / 2, g.fx - leg / 2):
+        for y in (g.ly + leg / 2, g.ry - leg / 2):
+            g.cbox("Wood", x, y, 0, leg, leg, g.h, 0.4)
+    g.box("Wood", g.bx + 1, g.fx - 1, g.ly + 1, g.ry - 1, 6, 8, 0.4)  # floor of the rack
+    n = 3
+    for k in range(n + 1):
+        y = g.ly + 2 + (g.w - 4) * k / n
+        g.box("Wood", g.bx + 2, g.fx - 2, y - 0.8, y + 0.8, 8, g.h - 6, 0.3)
+    for k in range(n):
+        y0 = g.ly + 2 + (g.w - 4) * k / n
+        bay = (g.w - 4) / n
+        for j in range(4):
+            t = rnd(g.id, k * 10 + j)
+            if t < 0.15:
+                continue
+            x = g.bx + 6 + j * (g.d - 12) / 3.5
+            g.box("Paper", x - 0.6, x + 0.6, y0 + 3, y0 + bay - 3, 8, 8 + 26 + 6 * t, 0,
+                  rot=rot_y(-10 - 6 * t), about=(x, y0, 8))
 
 
 def b_coat_rack(g):
@@ -4175,7 +4205,8 @@ BUILDERS = {
     "back_room_main": b_back_room_main, "back_room_side": b_back_room_side, "boxes": b_boxes,
     # workplaces
     "ceiling_tube": b_ceiling_tube, "shop_counter": b_shop_counter, "register": b_register,
-    "back_shelf": b_back_shelf, "shop_gondola": b_gondola, "wall_shelf": b_wall_shelf, "cooler": b_cooler,
+    "back_shelf": b_back_shelf, "shop_gondola": b_gondola, "wall_shelf": b_wall_shelf, "wall_shelf_home": b_wall_shelf_home,
+    "magazine_rack_home": b_magazine_rack_home, "cooler": b_cooler,
     "chest_freezer": b_chest_freezer, "bread_rack": b_bread_rack, "magazine_rack": b_magazine_rack,
     "candy_rack": b_candy_rack, "gumball": b_gumball, "window_display": b_window_display,
     "waiting_chairs": b_waiting_chairs, "exam_couch": b_exam_couch, "privacy_screen": b_privacy_screen,

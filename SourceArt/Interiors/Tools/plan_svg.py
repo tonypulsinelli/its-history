@@ -58,7 +58,7 @@ LAYOUT = {"house_a": (0.9, 300), "storefront": (0.55, 300), "diner": (0.55, 300)
 EXTRA_PALETTE = {
     "coffee_cup": "#F2EEE4", "ceiling_tube": "#EFEADC", "shop_counter": "#8A6440", "register": "#5A5A60",
     "back_shelf": "#B08A5A", "shop_gondola": "#B8BCBE", "wall_shelf": "#B8BCBE", "cooler": "#9FB8C4",
-    "chest_freezer": "#E9E6DC", "bread_rack": "#A8A8A0", "magazine_rack": "#C85A54", "candy_rack": "#D9493A",
+    "chest_freezer": "#E9E6DC", "bread_rack": "#A8A8A0", "magazine_rack": "#C85A54", "magazine_rack_home": "#A8784A", "wall_shelf_home": "#C8A06A", "candy_rack": "#D9493A",
     "gumball": "#C0302A", "window_display": "#C9B79A", "waiting_chairs": "#5E7A8C", "low_table": "#9A7048",
     "exam_couch": "#6E8A80", "privacy_screen": "#D8D4C6", "office_desk": "#8C8A84", "office_chair": "#3E4A52",
     "filing_cabinet": "#7E8A86", "beam_scale": "#BFC4C6", "trolley": "#BFC4C6", "wall_cabinet": "#E8E4D8",

@@ -270,7 +270,7 @@ diner and school proofs keep their hashes.
 - INT-04: interiors for the other recipes (storefront, diner, school); see "Workplaces" above.
 - INT-06: the runtime module dresses workplaces and the school too; see "Workplaces in Unreal" below.
 - INT-09: the workshop (Lumber Mill, Auto Shop), town hall and farmhouse (Hollow Creek Farms), 62 more
-  props (317 in all); see "More recipes" below. `ith_int_props` should now import 317 meshes.
+  props (317 in all, plus Build's two home buy pieces magazine_rack_home_wood and wall_shelf_home_pine = 319); see "More recipes" below. `ith_int_props` should now import 319 meshes.
 - Asked of World art (WLD-08): interior kit pieces (interior wall, doorway, floor, House A's L stair).
 
 ## Known limits
