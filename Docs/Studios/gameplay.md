@@ -328,6 +328,38 @@ it reaches tens of thousands by middle age. So Build's `renovate_min_wealth` (30
 and `rebuildHouseCost` 450 sit below the new player starter house (4,302).
 These are worth a look when Sim next tunes the economy.
 
+### Buy mode prices (GPL-07 with Build's BLD-12, 17 Dec)
+
+This pass re-measured savings on main plus GPL-12, where every adult life works. Seeds 1-6, 3 lives,
+all styles, mid-career, 105 samples. Build prices still meet both targets: a 1-room extension takes
+0.70 years of saving [0.51-1.06], and a lot plus a starter house takes 8.05 years [5.89-12.19]. The
+median mid-career take-home wage is W = 24.1 a week.
+
+Buy prices (Build's `Data/Build/catalog.csv`, `cost`) follow tiers agreed with Build, in weeks of W:
+
+| Tier | Weeks of W | Examples |
+|---|---|---|
+| Everyday | 0.5-1.5 | poster, mailbox, plant, lamp |
+| Household | 2-4 | single bed, desk, bookcase, grill |
+| Big-ticket | 5-10 | sofa, double bed, fridge, TV |
+| Heirloom | 25-50 | grandfather clock, piano, jukebox |
+
+Build is re-pricing the old furniture from x15, in its own PR after #249; until that lands, main's catalog still has the x15 prices. A fridge goes from 375 to 120, which is 5 W
+instead of 16. A furnished bedroom (double bed, bookcase, desk, armchair) goes from 705 to 290,
+against 900 for the room itself.
+
+`simrun --economy` now prints each furniture piece in W, with its tier. With `--check`, it fails if
+any of these is missed:
+- a savings target;
+- a piece priced outside 0.25-60 W;
+- a furnished bedroom that costs more than its room.
+
+Still open:
+- **No wealth sink.** The median player household holds 44k at 55. That's a question for Sim's
+  living costs or upkeep.
+- **Build's `renovate_min_wealth` (4,500).** It sits below the median player household's wealth from
+  age 25 (about 10k). Player households are the only wealth data this pass has.
+
 ## Edge inputs (QA-LF-GPL, GPL-09)
 
 QA's library sweep of 16 Dec 2026 found hangs and NaN leaks; all fixed, each

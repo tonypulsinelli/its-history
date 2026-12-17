@@ -446,6 +446,8 @@ struct Prices {
   double item[kItemCount] = {0, 0, 0, 0};
   double starter = 0.0; // the starter house kit alone
   int lotPricePerCell = 0, roomCost = 0, permitFee = 0, kitDiscountPct = 0;
+  std::vector<std::pair<std::string, int>> furniture; // buy mode (BLD-12): id, cost, in catalog order
+  int bedroom = 0; // a furnished bedroom: bed_double + bookcase + desk + armchair (0 = a piece is missing)
 };
 
 #if IHG_WITH_BUILD
@@ -502,6 +504,14 @@ bool loadPrices(const std::string& dir, Prices& out, std::string& err) {
   out.kitDiscountPct = rules.kitDiscountPct;
   const int room = cat.find("room");
   out.roomCost = room >= 0 ? cat.pieces[size_t(room)].cost : 0;
+  for (const ihb::PieceDef& p : cat.pieces)
+    if (p.category == ihb::Category::Furniture) out.furniture.emplace_back(p.id, p.cost);
+  out.bedroom = 0;
+  for (const char* id : {"bed_double", "bookcase", "desk", "armchair"}) {
+    const int i = cat.find(id);
+    if (i < 0) { out.bedroom = 0; break; }
+    out.bedroom += cat.pieces[size_t(i)].cost;
+  }
   return true;
 }
 #else
@@ -603,6 +613,40 @@ bool printEconomySummary(const std::vector<LifeLog>& lives, const Prices& pr) {
   std::printf("TARGETS: extension 0.5-2 years (ext1 %.2f, kit2 %.2f) %s; lot + starter house 5-15 years (%.2f) %s\n", ext1,
               kit2, extOk ? "MET" : "MISSED", lh, lotOk ? "MET" : "MISSED");
   return extOk && lotOk;
+}
+
+// Buy mode (GPL-07 with Build's BLD-12): every furniture piece in weeks of a
+// mid-career take-home wage W (ages 35 and 45, employed), against the agreed
+// tiers: everyday 0.5-1.5 W, household 2-4, big-ticket 5-10, heirloom 25-50.
+// The check is the band they all fall in, 0.25-60 W, plus a furnished bedroom
+// costing no more than the room it goes in.
+bool printBuyCatalog(const std::vector<LifeLog>& lives, const Prices& pr) {
+  std::vector<double> take;
+  for (const LifeLog& l : lives)
+    for (int i = 1; i <= 2; ++i)
+      if (l.econ[i].taken && l.econ[i].takeHome > 0) take.push_back(l.econ[i].takeHome);
+  const double W = median(take);
+  std::printf("\nBuy mode (BLD-12): %d furniture pieces in weeks of a mid-career take-home wage (W = %.1f/wk, %d samples)\n",
+              int(pr.furniture.size()), W, int(take.size()));
+  if (W <= 0) {
+    std::printf("BUY: no mid-career wage sample\n");
+    return false;
+  }
+  bool ok = true;
+  int col = 0;
+  for (const auto& f : pr.furniture) {
+    const double weeks = double(f.second) / W;
+    const char* tier = weeks < 1.75 ? "everyday" : weeks < 4.5 ? "household" : weeks < 17.5 ? "big" : "heirloom";
+    const bool in = weeks >= 0.25 && weeks <= 60.0;
+    if (!in) ok = false;
+    std::printf("  %-18s %5d %5.1f W %-9s%s", f.first.c_str(), f.second, weeks, tier, in ? "" : " OUT");
+    if (++col % 3 == 0) std::printf("\n");
+  }
+  if (col % 3) std::printf("\n");
+  const bool bedOk = pr.bedroom > 0 && pr.bedroom <= pr.roomCost;
+  std::printf("BUY: furnished bedroom %d vs room %d (%s); every piece within 0.25-60 W %s\n", pr.bedroom, pr.roomCost,
+              bedOk ? "ok" : "TOO DEAR", ok ? "MET" : "MISSED");
+  return ok && bedOk;
 }
 
 } // namespace
@@ -810,8 +854,16 @@ int main(int argc, char** argv) {
   std::printf("Signs that hinted (Faint or Strong) before the sim met them, lives hinted/dealt:");
   for (const auto& h : hinted) std::printf("  %s %d/%d", h.first.c_str(), h.second.second, h.second.first);
   std::printf("\n");
-  if (economy) printEconomySummary(econLives, prices);
+  bool econOk = true;
+  if (economy) {
+    econOk = printEconomySummary(econLives, prices);
+    if (!printBuyCatalog(econLives, prices)) econOk = false;
+  }
 
+  if (check && economy && !econOk) {
+    std::printf("FAIL economy: a savings target or the buy-catalog band was missed\n");
+    ok = false;
+  }
   if (check) {
     // Gameplay tells the "every sign has come to pass" fact by its text (Beats.cpp
     // factEventName, until Sim gives it a kind or flag): the copy must match the sim's.
