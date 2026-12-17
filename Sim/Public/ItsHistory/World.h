@@ -210,9 +210,9 @@ public:
   SoulId playerSoul = kNone;
   PlayerAgent* agent = nullptr; // not owned, not saved
   int playerActionsUsed = 0; // this action period (SIM-34)
-  // player.actionPeriodDays rounded up to whole weeks, at least one week.
+  // player.actionPeriodDays rounded up to whole weeks, at least one week, at most 100 years.
   int playerActionPeriodDays() const {
-    const int d = cfg.player.actionPeriodDays;
+    const int d = cfg.player.actionPeriodDays > 100 * kDaysPerYear ? 100 * kDaysPerYear : cfg.player.actionPeriodDays;
     return d <= kDaysPerWeek ? kDaysPerWeek : (d + kDaysPerWeek - 1) / kDaysPerWeek * kDaysPerWeek;
   }
 
