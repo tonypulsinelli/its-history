@@ -98,10 +98,22 @@ std::vector<Journey> journeys(const TownDay& day, const Town& town, const Tuning
         whereabouts(day, town, t, j.person, j.departMinute - 1).outdoors)
       j.boardMinute = j.departMinute + std::min(board, (j.arriveMinute - j.departMinute) / 2); // the car gets half the trip at least
     if (j.boardMinute < j.departMinute) j.boardMinute = j.departMinute;
-    double h = double(j.boardMinute) / 60.0 + t.dayStartHour;
-    while (h >= 24.0) h -= 24.0;
-    while (h < 0.0) h += 24.0;
-    j.boardHour = h;
+    // Getting out: arriving somewhere they'll be seen outdoors (not a landmark,
+    // which has no kerb of its own), they walk the last bit from the car, which
+    // keeps at least half of what's left of the trip.
+    j.alightMinute = j.arriveMinute;
+    if (j.mode == TravelMode::Drive && board > 0 && j.to != kNone && j.to < kLandmarkIdBase &&
+        j.arriveMinute < kMinutesPerDay && whereabouts(day, town, t, j.person, j.arriveMinute).outdoors)
+      j.alightMinute = j.arriveMinute - std::min(board, (j.arriveMinute - j.boardMinute) / 2);
+    if (j.alightMinute < j.boardMinute) j.alightMinute = j.boardMinute;
+    auto clockOf = [&](int m) {
+      double h = double(m) / 60.0 + t.dayStartHour;
+      while (h >= 24.0) h -= 24.0;
+      while (h < 0.0) h += 24.0;
+      return h;
+    };
+    j.boardHour = clockOf(j.boardMinute);
+    j.alightHour = clockOf(j.alightMinute);
   }
   return out;
 }

@@ -36,6 +36,11 @@ struct Journey {
   // the street outside it), and go in there at boardMinute.
   int boardMinute = 0;
   double boardHour = 0.0;           // boardMinute as a clock hour 0..24
+  // Drive, arriving somewhere they'll stay outdoors: from alightMinute they're
+  // out of the car (it stops by the pavement there) and walk the last bit to
+  // the spot; else alightMinute = arriveMinute (straight indoors).
+  int alightMinute = 0;
+  double alightHour = 0.0;          // alightMinute as a clock hour 0..24
   Id carAt = kNone;                 // Drive: where the car waits (place id)
   std::string carAtName;            // its Place::name (address) for Vehicles
 };
@@ -51,12 +56,17 @@ std::vector<Journey> journeys(const TownDay& day, const Town& town, const Tuning
 
 // True while `person` is inside the car on journey `j` at `minute`.
 inline bool inCar(const Journey& j, int minute) {
-  return j.mode == TravelMode::Drive && minute >= j.boardMinute && minute < j.arriveMinute;
+  return j.mode == TravelMode::Drive && minute >= j.boardMinute && minute < j.alightMinute;
 }
 
 // True while a driver walks back to the car before getting in.
 inline bool boarding(const Journey& j, int minute) {
   return j.mode == TravelMode::Drive && minute >= j.departMinute && minute < j.boardMinute;
+}
+
+// True while a driver, out of the car, walks the last bit to where they're going.
+inline bool alighting(const Journey& j, int minute) {
+  return j.mode == TravelMode::Drive && minute >= j.alightMinute && minute < j.arriveMinute;
 }
 
 // Each person's journeys (indices into the list journeys() returned), in order.
@@ -67,7 +77,8 @@ JourneyIndex indexJourneys(const std::vector<Journey>& js);
 
 // The journey `person` is on at plan minute `minute` (departMinute <= minute <
 // arriveMinute), or nullptr. With it the game keeps drivers off the pavement:
-// inCar() from boardMinute; boarding() before that (walking back to the car).
+// inCar() from boardMinute to alightMinute; boarding() before that (walking
+// back to the car), alighting() after it (walking the last bit from the car).
 const Journey* journeyAt(const std::vector<Journey>& js, const JourneyIndex& index, Id person, int minute);
 
 } // namespace ihnpc

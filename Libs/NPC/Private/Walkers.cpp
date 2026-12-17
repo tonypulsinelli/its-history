@@ -92,7 +92,7 @@ bool spotOf(const StreetGraph& g, const Tuning& t, const Lookup& L, const Person
 }
 
 bool endsOf(const TownDay& day, const Town& town, const StreetGraph& g, const Tuning& t, const Lookup& L, const Journey& j,
-            Pt& from, Pt& to) {
+            bool alight, Pt& from, Pt& to) {
   auto pi = L.people.find(j.person);
   if (pi == L.people.end()) return false;
   const Person& who = *pi->second;
@@ -104,6 +104,11 @@ bool endsOf(const TownDay& day, const Town& town, const StreetGraph& g, const Tu
     enters = j.to != kNone && j.to < kLandmarkIdBase;
   }
   const uint32_t wseed = directorHash2(uint32_t(j.person), uint32_t(day.dayIndex) + 91u);
+  if (alight) {
+    // Out of the car by the pavement near where they're going, walking to the spot (as GetWhereabouts says).
+    if (!spotOf(g, t, L, who, j.to, false, wseed, to)) return false;
+    return spotOf(g, t, L, who, j.to, false, wseed + 3u, from);
+  }
   if (j.mode == TravelMode::Drive && j.boardMinute > j.departMinute) {
     // Seen setting off: the only walk is back to the car, in at its door (as GetWhereabouts says).
     const bool carDoor = j.carAt != kNone && j.carAt < kLandmarkIdBase;
@@ -180,6 +185,7 @@ uint64_t fingerprint(const TownDay& day, const std::vector<Journey>& js) {
     h = mix(h ^ (uint64_t(uint32_t(j.from)) << 32) ^ uint64_t(uint32_t(j.to)));
     h = mix(h ^ (uint64_t(uint32_t(j.departMinute)) << 32) ^ uint64_t(uint32_t(j.arriveMinute)));
     h = mix(h ^ uint64_t(j.mode) ^ (uint64_t(uint32_t(j.boardMinute)) << 8) ^ (uint64_t(uint32_t(j.carAt)) << 32));
+    h = mix(h ^ uint64_t(uint32_t(j.alightMinute)));
   }
   return h | 1u; // never 0 (an empty cache)
 }
@@ -187,9 +193,9 @@ uint64_t fingerprint(const TownDay& day, const std::vector<Journey>& js) {
 } // namespace
 
 bool walkerEnds(const TownDay& day, const Town& town, const StreetGraph& g, const Tuning& t, const Journey& j, Pt& from,
-                Pt& to) {
+                Pt& to, bool alight) {
   const Lookup L(town);
-  return endsOf(day, town, g, t, L, j, from, to);
+  return endsOf(day, town, g, t, L, j, alight, from, to);
 }
 
 std::vector<Walker> walkersAt(const TownDay& day, const Town& town, const StreetGraph& g, const Tuning& t,
@@ -201,35 +207,40 @@ std::vector<Walker> walkersAt(const TownDay& day, const Town& town, const Street
   WalkerCache local;
   WalkerCache& c = cache ? *cache : local;
   const uint64_t key = fingerprint(day, journeys);
-  if (c.key != key || c.state.size() != journeys.size()) {
+  // Two walks per journey at most: the walk (or back to the car), and getting out of it.
+  if (c.key != key || c.state.size() != 2 * journeys.size()) {
     c.clear();
     c.key = key;
-    c.state.assign(journeys.size(), 0);
-    c.routes.assign(journeys.size(), std::vector<Pt>());
+    c.state.assign(2 * journeys.size(), 0);
+    c.routes.assign(2 * journeys.size(), std::vector<Pt>());
   }
   std::unique_ptr<Lookup> L; // built only when a route is
   for (size_t k = 0; k < journeys.size(); ++k) {
     const Journey& j = journeys[k];
     if (minute < j.departMinute || minute >= j.arriveMinute || inCar(j, minute)) continue; // walking to the car counts
     if (j.arriveMinute <= j.departMinute) continue;
-    if (c.state[k] == 0) {
+    const bool alight = alighting(j, minute);
+    const size_t slot = 2 * k + (alight ? 1 : 0);
+    if (c.state[slot] == 0) {
       if (!L) L.reset(new Lookup(town));
       Pt from, to;
-      if (endsOf(day, town, g, t, *L, j, from, to)) {
-        c.routes[k] = routeOf(g, t, from, to);
-        c.state[k] = 1;
+      if (endsOf(day, town, g, t, *L, j, alight, from, to)) {
+        c.routes[slot] = routeOf(g, t, from, to);
+        c.state[slot] = 1;
       } else {
-        c.state[k] = 2;
+        c.state[slot] = 2;
       }
     }
-    if (c.state[k] != 1) continue;
-    const std::vector<Pt>& r = c.routes[k];
+    if (c.state[slot] != 1) continue;
+    const std::vector<Pt>& r = c.routes[slot];
     Walker w;
     w.person = j.person;
     w.mode = j.mode == TravelMode::Drive ? TravelMode::Walk : j.mode; // walking to the car
     w.journey = k;
-    const int walkEnd = boarding(j, minute) ? j.boardMinute : j.arriveMinute; // to the car, or the whole walk
-    w.alpha = double(minute - j.departMinute) / double(walkEnd - j.departMinute); // as GetWhereabouts' TravelAlpha
+    // To the car, from the car, or the whole walk (as GetWhereabouts' TravelAlpha).
+    const int walkStart = alight ? j.alightMinute : j.departMinute;
+    const int walkEnd = boarding(j, minute) ? j.boardMinute : j.arriveMinute;
+    w.alpha = double(minute - walkStart) / double(walkEnd - walkStart);
     const Pt p = pointAlong(r, w.alpha);
     w.x = p.x;
     w.y = p.y;

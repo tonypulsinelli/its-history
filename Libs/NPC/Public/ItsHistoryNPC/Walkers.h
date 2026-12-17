@@ -43,16 +43,19 @@ struct Walker {
 //  - to: the door, when they go in at the end of the walk; else as `from`.
 // z is the door's (or landmark's) height. Without a pavement nearby the
 // director falls back to its own grid; here the end is the door itself.
+// alight: the getting-out walk of a Drive journey (NPC-16, from alightMinute
+// to arriveMinute): from = a kerb spot by the destination (where the car
+// stops), to = the destination's own outdoor spot.
 // False when a place can't be found (not in town.places, or no home).
 bool walkerEnds(const TownDay& day, const Town& town, const StreetGraph& g, const Tuning& t, const Journey& j,
-                Pt& from, Pt& to);
+                Pt& from, Pt& to, bool alight = false);
 
 // Routes per journey, kept between calls by the caller (one per town/day).
 // Rebuilt by itself when the journeys or the day change; call clear() when the
 // street graph or place positions change without a new plan (a data reload).
 struct WalkerCache {
   uint64_t key = 0;                 // fingerprint of the day and journeys the routes are for
-  std::vector<uint8_t> state;       // per journey: 0 not built, 1 built, 2 no route (skip)
+  std::vector<uint8_t> state;       // per journey walk (2 x journey + getting out): 0 not built, 1 built, 2 no route (skip)
   std::vector<std::vector<Pt>> routes;
   void clear() { key = 0; state.clear(); routes.clear(); }
 };
