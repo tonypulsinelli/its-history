@@ -103,8 +103,14 @@ bool endsOf(const TownDay& day, const Town& town, const StreetGraph& g, const Tu
   } else {
     enters = j.to != kNone && j.to < kLandmarkIdBase;
   }
-  const bool door = enters && j.to != kNone && j.to < kLandmarkIdBase;
   const uint32_t wseed = directorHash2(uint32_t(j.person), uint32_t(day.dayIndex) + 91u);
+  if (j.mode == TravelMode::Drive && j.boardMinute > j.departMinute) {
+    // Seen setting off: the only walk is back to the car, in at its door (as GetWhereabouts says).
+    const bool carDoor = j.carAt != kNone && j.carAt < kLandmarkIdBase;
+    if (!spotOf(g, t, L, who, j.carAt, carDoor, wseed, to)) return false;
+    return spotOf(g, t, L, who, j.from, false, wseed + 3u, from);
+  }
+  const bool door = enters && j.to != kNone && j.to < kLandmarkIdBase;
   if (!spotOf(g, t, L, who, j.to, door, wseed, to)) return false;
   if (!spotOf(g, t, L, who, j.from, false, wseed + 3u, from)) return false;
   return true;
@@ -173,7 +179,7 @@ uint64_t fingerprint(const TownDay& day, const std::vector<Journey>& js) {
     h = mix(h ^ uint64_t(uint32_t(j.person)));
     h = mix(h ^ (uint64_t(uint32_t(j.from)) << 32) ^ uint64_t(uint32_t(j.to)));
     h = mix(h ^ (uint64_t(uint32_t(j.departMinute)) << 32) ^ uint64_t(uint32_t(j.arriveMinute)));
-    h = mix(h ^ uint64_t(j.mode));
+    h = mix(h ^ uint64_t(j.mode) ^ (uint64_t(uint32_t(j.boardMinute)) << 8) ^ (uint64_t(uint32_t(j.carAt)) << 32));
   }
   return h | 1u; // never 0 (an empty cache)
 }
@@ -204,7 +210,7 @@ std::vector<Walker> walkersAt(const TownDay& day, const Town& town, const Street
   std::unique_ptr<Lookup> L; // built only when a route is
   for (size_t k = 0; k < journeys.size(); ++k) {
     const Journey& j = journeys[k];
-    if (minute < j.departMinute || minute >= j.arriveMinute || j.mode == TravelMode::Drive) continue;
+    if (minute < j.departMinute || minute >= j.arriveMinute || inCar(j, minute)) continue; // walking to the car counts
     if (j.arriveMinute <= j.departMinute) continue;
     if (c.state[k] == 0) {
       if (!L) L.reset(new Lookup(town));
@@ -220,9 +226,10 @@ std::vector<Walker> walkersAt(const TownDay& day, const Town& town, const Street
     const std::vector<Pt>& r = c.routes[k];
     Walker w;
     w.person = j.person;
-    w.mode = j.mode;
+    w.mode = j.mode == TravelMode::Drive ? TravelMode::Walk : j.mode; // walking to the car
     w.journey = k;
-    w.alpha = double(minute - j.departMinute) / double(j.arriveMinute - j.departMinute); // as Whereabouts::travelAlpha
+    const int walkEnd = boarding(j, minute) ? j.boardMinute : j.arriveMinute; // to the car, or the whole walk
+    w.alpha = double(minute - j.departMinute) / double(walkEnd - j.departMinute); // as GetWhereabouts' TravelAlpha
     const Pt p = pointAlong(r, w.alpha);
     w.x = p.x;
     w.y = p.y;

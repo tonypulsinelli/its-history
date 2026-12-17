@@ -3,7 +3,8 @@
 // Waits for the town and shaders, pauses the sim, hides the HUD, frames
 // Wren Street from a fixed camera and shoots dawn, noon and dusk in every
 // season (lgt01_*.png, 12 shots), then fog, rain, storm and snow
-// (lgt02_*.png), logging "IH_SHOT <name> <path>" for each, and quits.
+// (lgt02_*.png). With -ihgapproof it instead shoots summer noon under each
+// per-life grade, gaps 10/30/50/70 years (lgt16_gap*.png). Logging "IH_SHOT <name> <path>" for each, and quits.
 // Spawned by UIHLightingWorldSubsystem; needs nothing from the game module.
 #pragma once
 
@@ -35,6 +36,7 @@ protected:
 		int32 Season = 0;
 		float Hour = 12.f;
 		int32 Weather = 0;
+		int32 GapYears = -1; // LGT-16 gap proof: preview this gap's life grade (-1 = keep the real one)
 	};
 	bool Setup();
 

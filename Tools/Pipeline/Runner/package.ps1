@@ -26,6 +26,7 @@ function Finish($code, $why) {
     $sum = & $Py (Join-Path $Tools 'package_report.py') --log $Log --smoke-log $Smoke --archive $Arch `
       --shots $Shots --config $Config --minutes $Minutes --exit $code `
       --content (Join-Path (Split-Path -Parent $Proj) 'Content') --cooked $Cooked `
+      --budget (Join-Path $Tools 'package_budget.json') `
       --json (Join-Path $Logs 'package-summary.json') --history (Join-Path $Logs 'package-history.csv') 2>&1 | Out-String
   }
   Set-Content $Res ("exit=$code $why`r`n" + $sum)
@@ -42,7 +43,14 @@ if (Test-Path $Arch) {
   if (Test-Path $Prev) { Remove-Item $Prev -Recurse -Force }
   Rename-Item $Arch $Prev
 }
-if (Test-Path $Shots) { Remove-Item $Shots -Recurse -Force }
+# PIP-12: the last run's packaged pictures become the baseline for tonight's shot diff.
+$ShotsPrev = Join-Path $Out 'shots-packaged-prev'
+if (Test-Path $Shots) {
+  if (@(Get-ChildItem $Shots -Filter '*.png' -ErrorAction SilentlyContinue).Count -gt 0) {
+    if (Test-Path $ShotsPrev) { Remove-Item $ShotsPrev -Recurse -Force }
+    Rename-Item $Shots $ShotsPrev
+  } else { Remove-Item $Shots -Recurse -Force }
+}
 foreach ($f in @($Log, ($Log + '.err'), $Smoke)) { if (Test-Path $f) { Remove-Item $f -Force } }
 
 $uatArgs = @('BuildCookRun', "-project=`"$Proj`"", '-noP4', '-platform=Win64', "-clientconfig=$Config",
@@ -90,5 +98,10 @@ $Diff = Join-Path $Tools 'shotdiff.py'
 $EdShots = Join-Path $Out 'shots'
 if ((Test-Path $Py) -and (Test-Path $Diff) -and (Test-Path $EdShots)) {
   & $Py $Diff $EdShots $Shots --out (Join-Path $Logs 'shotdiff-packaged') *> (Join-Path $Logs 'shotdiff-packaged.txt')
+}
+# PIP-12 (information only): did the packaged game's pictures change since the last package?
+foreach ($f in @('shotdiff-nightly', 'shotdiff-nightly.txt')) { $q = Join-Path $Logs $f; if (Test-Path $q) { Remove-Item $q -Recurse -Force } }
+if ((Test-Path $Py) -and (Test-Path $Diff) -and (Test-Path $ShotsPrev)) {
+  & $Py $Diff $ShotsPrev $Shots --out (Join-Path $Logs 'shotdiff-nightly') *> (Join-Path $Logs 'shotdiff-nightly.txt')
 }
 Finish 0 "packaged $Config in $Minutes min, smoke run $n pictures"

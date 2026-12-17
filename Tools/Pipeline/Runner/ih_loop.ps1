@@ -26,6 +26,9 @@
 #     runs then size themselves 30% smaller (tools\limits-shrink.txt), growing back 10% per clean heavy step.
 #   All settings are numbers in tools\caps.txt ("key=value").
 # Parallel jobs (v3, PIP-06): see the scheduler block below and Tools/Pipeline/README.md.
+# Daily jobs (v3.3, PIP-12): tools\schedule.txt lines "HH:mm[-HH:mm] <prio> <studio>-<slug> step[,step...]"
+#   drop that job into the queue once per day, at or after the start time and before the end (default
+#   start + 3 h; a window may cross midnight). Last fire dates live in tools\schedule-state.txt. -Once and -Library never fire.
 # Exit codes: a step fails if its process exits non-zero OR the first line of the result file it wrote
 # during this run reads exit=N with N not 0 (most steps report through that file).
 param(
@@ -45,6 +48,8 @@ $script:DefaultCapMin = 180
 $script:History = @()
 $script:OverSince = $null
 $script:WaitPollSec = 15
+$script:ScheduleOn = -not ($Once -or $Library)
+$script:ScheduleCheck = [datetime]::MinValue
 
 function Log($m) { Add-Content -Path $script:RunLog -Value ("{0} [loop] {1}" -f (Get-Date -Format 'HH:mm:ss'), $m) }
 
@@ -67,7 +72,7 @@ function Get-Cap($name) { return Get-Setting $name $script:DefaultCapMin }
 
 # Steps that start no Unreal process and use little memory: they skip the memory guard.
 function Get-LightSteps {
-  return @('loggrep', 'close_editor', 'enginefile', 'listdl', 'findfab', 'wait_no_editor')
+  return @('loggrep', 'close_editor', 'enginefile', 'listdl', 'findfab', 'wait_no_editor', 'whyreboot')
 }
 
 # Overridable in tests. Physical memory in GB: @{ free = ...; total = ... }, or $null if unknown.
@@ -384,8 +389,54 @@ function Requeue-Job($js) {
 }
 
 # One scheduler tick: reap finished steps, enforce caps and the RAM ceiling, start what may start.
+# PIP-12: daily jobs from tools\schedule.txt (nothing else on the PC is scheduled).
+function Invoke-Schedule([datetime]$now) {
+  $file = Join-Path $Tools 'schedule.txt'
+  if (-not (Test-Path $file)) { return $false }
+  $stateFile = Join-Path $Tools 'schedule-state.txt'
+  $state = @{}
+  if (Test-Path $stateFile) {
+    foreach ($l in Get-Content $stateFile) { if ($l -match '^([A-Za-z0-9_-]+)=(\d{4}-\d{2}-\d{2})$') { $state[$Matches[1]] = $Matches[2] } }
+  }
+  $fired = $false
+  foreach ($line in Get-Content $file) {
+    $t = $line.Trim()
+    if (-not $t -or $t.StartsWith('#')) { continue }
+    if ($t -notmatch '^(\d{1,2}):(\d{2})(?:-(\d{1,2}):(\d{2}))?\s+([1-5])\s+([A-Za-z0-9_-]{1,80})\s+([A-Za-z0-9_,-]+)$') {
+      Log "schedule: bad line '$t'"; continue
+    }
+    $startMin = [int]$Matches[1] * 60 + [int]$Matches[2]
+    $endMin = if ($Matches[3]) { [int]$Matches[3] * 60 + [int]$Matches[4] } else { $startMin + 180 }
+    $prio = $Matches[5]; $name = $Matches[6]
+    $steps = @($Matches[7].Split(',') | Where-Object { $_ })
+    if (@($steps | Where-Object { -not (Test-StepName $_) -or $_ -eq 'stop_loop' }).Count -or $steps.Count -gt 12) {
+      Log "schedule: bad steps in '$t'"; continue
+    }
+    # The window belongs to the day it started on, so 23:00-02:00 fired at 01:00 counts for yesterday.
+    $nowMin = $now.Hour * 60 + $now.Minute
+    $day = $now.Date
+    if ($nowMin -lt $startMin) { $day = $day.AddDays(-1); $nowMin += 1440 }
+    if ($nowMin -ge $endMin -and $endMin -gt $startMin) { continue }
+    if ($endMin -le $startMin -and $nowMin -ge $endMin + 1440) { continue }
+    $key = $day.ToString('yyyy-MM-dd')
+    if ($state[$name] -eq $key) { continue }
+    New-Item -ItemType Directory -Force -Path $script:Queue | Out-Null
+    $job = Join-Path $script:Queue ("{0}-{1}-{2}.txt" -f $prio, $now.ToString('yyyyMMddHHmmss'), $name)
+    Set-Content -Path $job -Value (@("# scheduled $key ($t)") + $steps)
+    $state[$name] = $key
+    Set-Content -Path $stateFile -Value @($state.Keys | Sort-Object | ForEach-Object { $_ + '=' + $state[$_] })
+    Log ("schedule: queued " + (Split-Path -Leaf $job))
+    $fired = $true
+  }
+  return $fired
+}
+
 function Invoke-Tick {
   $did = $false
+  if ($script:ScheduleOn -and ((Get-Date) - $script:ScheduleCheck).TotalSeconds -ge 30) {
+    $script:ScheduleCheck = Get-Date
+    if (Invoke-Schedule (Get-Date)) { $did = $true }
+  }
   # 1. finished or capped steps
   foreach ($js in @($script:Running)) {
     if (-not $js.proc) { continue }
@@ -565,7 +616,15 @@ if (-not $Once) {
 }
 Read-History
 Move-Interrupted
-Log ("loop started (pid $PID, v3 parallel queue" + $(if ($Once) { ', once' } else { '' }) + ')')
+# PIP-13: after a restart, say why the PC went down (Windows System event log; read-only, a few seconds).
+$why = Join-Path $Tools 'whyreboot.ps1'
+if (-not $IsLinux -and (Test-Path $why)) {
+  try {
+    $v = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $why -Hours 24 2>$null | Select-Object -First 1
+    if ($v) { Log ("restart check: " + $v + " (logs\reboots.txt)") }
+  } catch { Log ("restart check failed: " + $_.Exception.Message) }
+}
+Log ("loop started (pid $PID, v3.3 parallel queue" + $(if ($Once) { ', once' } else { '' }) + ')')
 Write-Status $null
 if ($Once) { $null = Invoke-Pass; exit 0 }
 while ($true) {

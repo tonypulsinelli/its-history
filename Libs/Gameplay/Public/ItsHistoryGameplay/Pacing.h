@@ -4,6 +4,7 @@
 // by at Ultra. A manual speed holds until the next moment.
 #pragma once
 
+#include "ItsHistoryGameplay/Actions.h"
 #include "ItsHistoryGameplay/SeasonClock.h"
 
 #include <string>
@@ -96,6 +97,21 @@ struct LifeEstimate {
 // Uses paceFor(cfg.pacing, realSecondsPerSimDay): brief cards at a Demo pace.
 LifeEstimate estimateLife(const GameplayConfig& cfg, const LifeModel& life, double realSecondsPerSimDay,
                           double lifeYears, PlayStyle style);
+
+// One played day's clock, hour by hour from dawn (QA-05 pacing report): the
+// real seconds each played hour takes at the director's speeds for `style`
+// (infancy at Fast, sleep and the school or work block at Ultra, free hours at
+// Normal; a Skipper takes Ultra for 40% of free hours, as estimateLife does).
+// Cards are not included: the caller adds dawn, beat and milestone seconds.
+struct DayPace {
+  double hourSeconds[24] = {};
+  double clockSeconds() const;               // the whole day
+  double secondsAt(double playedHour) const; // from dawn to this played hour (0..24)
+};
+// secPerNormalHour: real seconds of one played hour at Normal, normalScale included
+// (SeasonClock::realSecondsPerPlayedHour x pace.normalScale).
+DayPace dayPace(const GameplayConfig& cfg, const PacingConfig& pace, double secPerNormalHour, Stage stage,
+                const Obligation& ob, PlayStyle style);
 
 // normalScale that makes a LeanBack life of `lifeYears` last `presetHours`
 // (for a brief pace, the brief.normalScale that does).

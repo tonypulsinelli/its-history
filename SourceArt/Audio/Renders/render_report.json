@@ -781,5 +781,86 @@
   "peakDb": -3,
   "rmsDb": -15.83,
   "loop": false
+ },
+ {
+  "id": "WX_Rain_Light",
+  "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Rain_Light.wav",
+  "seconds": 16,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -30.52,
+  "loop": true
+ },
+ {
+  "id": "WX_Rain_Heavy",
+  "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Rain_Heavy.wav",
+  "seconds": 16,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -21.15,
+  "loop": true
+ },
+ {
+  "id": "WX_Wind",
+  "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Wind.wav",
+  "seconds": 16,
+  "channels": 2,
+  "peakDb": -7.02,
+  "rmsDb": -26,
+  "loop": true
+ },
+ {
+  "id": "WX_Drips",
+  "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Drips.wav",
+  "seconds": 18,
+  "channels": 2,
+  "peakDb": -6.75,
+  "rmsDb": -32,
+  "loop": true
+ },
+ {
+  "id": "WX_Snow",
+  "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Snow.wav",
+  "seconds": 18,
+  "channels": 2,
+  "peakDb": -18.27,
+  "rmsDb": -38,
+  "loop": true
+ },
+ {
+  "id": "WX_Thunder_Near_01",
+  "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Thunder_Near_01.wav",
+  "seconds": 6.046,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -26.29,
+  "loop": false
+ },
+ {
+  "id": "WX_Thunder_Near_02",
+  "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Thunder_Near_02.wav",
+  "seconds": 5.385,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -28.03,
+  "loop": false
+ },
+ {
+  "id": "WX_Thunder_Far_01",
+  "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Thunder_Far_01.wav",
+  "seconds": 8.386,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -23.05,
+  "loop": false
+ },
+ {
+  "id": "WX_Thunder_Far_02",
+  "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Thunder_Far_02.wav",
+  "seconds": 7.41,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -25.15,
+  "loop": false
  }
 ]

@@ -1,0 +1,10 @@
+Key,SourceString,Comment,MaxChars
+ui.omen.almanac_hint,Written in the Almanac at the town hall. Anyone can read it there.,Hint on an unread sign.,220
+ui.omen.almanac_place,the Almanac at the town hall,"Where every life's signs are written, lower case. Almanac = a record at the town hall.",220
+ui.omen.almanac_read_hint,Read in the Almanac at the town hall.,Hint on a sign the character has read.,220
+ui.omen.sign_met_unread,One of your signs. What it was is written in the Almanac.,Toast for a sign that came true before it was read.,220
+ui.omen.signs_unread,Your page is in the Almanac at Town Hall.,Notebook Signs page before the Almanac is read (Narrative notebook_signs_empty).,220
+ui.omen.toast_all,"Every sign of this life has come to pass. When this life ends, you will choose where you are born.",Toast text. Never name reincarnation outright.,220
+ui.omen.toast_all_title,"Next time, you choose",Toast title: every sign of this life came true.,220
+ui.omen.toast_dealt_title,New signs in the Almanac,Toast title when a life's signs are written.,220
+ui.omen.toast_met_title,A sign came to pass,Toast title.,220

@@ -44,6 +44,8 @@ class WildTests(unittest.TestCase):
         cls.dir = tempfile.mkdtemp()
         cls.glb = {}
         for zone, mesh in cls.w.meshes().items():
+            if not mesh.triangle_count():
+                continue  # not baked (wild.RUNTIME_ZONES), as main() skips it
             path = os.path.join(cls.dir, mesh.name + ".glb")
             tm.write_glb(mesh, path)
             cls.glb[zone] = tm.read_glb(path)
@@ -254,7 +256,9 @@ class WildTests(unittest.TestCase):
                 self.assertIsNone(self.w.blocked(p, margin=0.0), (a["id"], p))
 
     def test_meshes_are_valid_and_within_budget(self):
-        self.assertEqual(set(self.glb), set(wild.ZONES))
+        # TWN-16: street trees are placed by Slice's town director, so their zone isn't baked
+        self.assertEqual(set(self.glb), set(wild.ZONES) - set(wild.RUNTIME_ZONES))
+        self.assertTrue(any(i[6] == "street_trees" for i in self.inst))  # the rows stay as hints
         for zone, (doc, binary) in self.glb.items():
             self.assertEqual(doc["meshes"][0]["name"], wild.mesh_name(zone))
             tris = 0

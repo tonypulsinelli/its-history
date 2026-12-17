@@ -1,0 +1,19 @@
+Key,SourceString,Comment,MaxChars
+ui.echo.child_of,"{past}'s {g}|gender(son,daughter,child)","Shown only to the player: how a living person is tied to one of the player's past lives. {past} = the past life's first name, {g} = the living person's gender.",220
+ui.echo.descendant_of,"{past}'s descendant, {depth} generations down","Shown only to the player: how a living person is tied to one of the player's past lives. {past} = the past life's first name, {g} = the living person's gender. {depth} = generations, 5 or more.",220
+ui.echo.enemy_of,{past}'s enemy,"Shown only to the player: how a living person is tied to one of the player's past lives. {past} = the past life's first name, {g} = the living person's gender.",220
+ui.echo.former_partner_of,Once {past}'s partner,"Shown only to the player: how a living person is tied to one of the player's past lives. {past} = the past life's first name, {g} = the living person's gender.",220
+ui.echo.friend_of,{past}'s friend,"Shown only to the player: how a living person is tied to one of the player's past lives. {past} = the past life's first name, {g} = the living person's gender.",220
+ui.echo.grandchild_of,"{past}'s {g}|gender(grandson,granddaughter,grandchild)","Shown only to the player: how a living person is tied to one of the player's past lives. {past} = the past life's first name, {g} = the living person's gender.",220
+ui.echo.great_grandchild_of,"{past}'s {g}|gender(great-grandson,great-granddaughter,great-grandchild)","Shown only to the player: how a living person is tied to one of the player's past lives. {past} = the past life's first name, {g} = the living person's gender.",220
+ui.echo.great_great_grandchild_of,"{past}'s {g}|gender(great-great-grandson,great-great-granddaughter,great-great-grandchild)","Shown only to the player: how a living person is tied to one of the player's past lives. {past} = the past life's first name, {g} = the living person's gender.",220
+ui.echo.lives_in_old_house,Lives in {past}'s old house.,Rebirth choice: this family lives in a past life's house.,220
+ui.echo.note,{tie}.,Ends a tie line with a full stop. {tie} = one of the ui.echo lines.,220
+ui.echo.note_unknowable,{tie}. {name} can't know that.,"{tie} = one of the ui.echo lines; {name} = the current character, who cannot know about past lives.",220
+ui.echo.own_child,"This child would be {past}'s own. Yours, in other words.",Rebirth choice: this baby is the child of one of the player's past lives.,220
+ui.echo.parent_of,"{past}'s {g}|gender(father,mother,parent)","Shown only to the player: how a living person is tied to one of the player's past lives. {past} = the past life's first name, {g} = the living person's gender.",220
+ui.echo.remembers_bitterly,Remembers {name} bitterly,As above.,220
+ui.echo.remembers_fondly,Remembers {name} fondly,This person remembers one of the player's past lives. {name} = that life's first name.,220
+ui.echo.remembers_vaguely,Remembers {name} vaguely,As above.,220
+ui.echo.sibling_of,"{past}'s {g}|gender(brother,sister,sibling)","Shown only to the player: how a living person is tied to one of the player's past lives. {past} = the past life's first name, {g} = the living person's gender.",220
+ui.echo.spouse_of,"{past}'s {g}|gender(husband,wife,spouse)","Shown only to the player: how a living person is tied to one of the player's past lives. {past} = the past life's first name, {g} = the living person's gender.",220

@@ -46,6 +46,8 @@ PROXY_FILE = "mixamo_ybot.fbx"
 PROXY_NAME = "SK_IH_MixamoProxy"
 RIG_NAME = "IK_IH_Mixamo"
 RTG_NAME = "RTG_IH_Mixamo_to_MetaHuman"
+# ANM-04: the ANM-10 body is GASP's UEFN mannequin, so everyday clips need a copy on it too.
+RTG_UEFN_NAME = "RTG_IH_Mixamo_to_UEFN"
 CSV_PATH = os.path.join(C.DATA_DIR, "mixamo_downloads.csv")
 
 # Words that must never appear in a clip we import (content rules, ANIMATION.md 12.1).
@@ -214,15 +216,43 @@ def _metahuman_rig():
     return hits, (hits[0].get_asset() if hits else None)
 
 
-def _ensure_retargeter(src_rig, report, dest=DEST, name=RTG_NAME):
+def uefn_rig_pick(names_and_packages, want=""):
+    """Pure: the UEFN mannequin IK rig among (asset_name, package) pairs. `want` (env
+    ITH_UEFN_IKRIG) matches a name or package exactly; else names with 'uefn' win, then
+    'mannequin', packages under GASP first, shortest name next. Returns the package or ''."""
+    if want:
+        hits = [p for n, p in names_and_packages if n == want or p == want]
+        return sorted(hits)[0] if hits else ""
+    def score(item):
+        n, p = item[0].lower(), item[1]
+        if "uefn" in n:
+            tier = 0
+        elif "mannequin" in n or "manny" in n:
+            tier = 1
+        else:
+            return None
+        return (tier, 0 if "/GASP/" in p else 1, len(n), p)
+    ranked = sorted((score(i), i[1]) for i in names_and_packages if score(i) is not None)
+    return ranked[0][1] if ranked else ""
+
+
+def _uefn_rig():
+    rigs = C.assets_of("/Script/IKRig", "IKRigDefinition", ("/Game",))
+    pairs = [(str(a.asset_name), str(a.package_name)) for a in rigs]
+    pick = uefn_rig_pick(pairs, os.environ.get("ITH_UEFN_IKRIG", "").strip())
+    hits = [a for a in rigs if str(a.package_name) == pick]
+    return hits, (hits[0].get_asset() if hits else None)
+
+
+def _ensure_retargeter(src_rig, report, dest=DEST, name=RTG_NAME, target=_metahuman_rig, label="metahuman"):
     path = dest + "/" + name
     rtg = _load(path)
     if rtg is not None:
         return rtg
-    cands, mh = _metahuman_rig()
-    report["metahuman_ik_rig_candidates"] = [str(a.package_name) for a in cands]
+    cands, mh = target()
+    report[label + "_ik_rig_candidates"] = [str(a.package_name) for a in cands]
     if mh is None:
-        C.warn("no MetaHuman IK Rig found (set ITH_MH_IKRIG, or run the GASP migrate first)")
+        C.warn("no %s IK Rig found (set ITH_MH_IKRIG / ITH_UEFN_IKRIG, or run the GASP migrate first)" % label)
         return None
     rtg = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
         name, dest, unreal.IKRetargeter, unreal.IKRetargetFactory())
@@ -242,8 +272,9 @@ def _ensure_retargeter(src_rig, report, dest=DEST, name=RTG_NAME):
     _call(ctl, "auto_align_all_bones", unreal.RetargetSourceOrTarget.SOURCE, report=report)
     _call(ctl, "auto_align_all_bones", unreal.RetargetSourceOrTarget.TARGET, report=report)
     unreal.EditorAssetLibrary.save_loaded_asset(rtg)
-    report["retargeter_created"] = path
-    report["retargeter_target_rig"] = str(cands[0].package_name)
+    suffix = "" if label == "metahuman" else "_" + label
+    report["retargeter_created" + suffix] = path
+    report["retargeter_target_rig" + suffix] = str(cands[0].package_name)
     return rtg
 
 
@@ -374,6 +405,7 @@ def run(rows, folder, report):
     rig = _ensure_rig(mesh, report)
     if rig is not None:
         _ensure_retargeter(rig, report)
+        _ensure_retargeter(rig, report, name=RTG_UEFN_NAME, target=_uefn_rig, label="uefn")
     _save_all(dirty_only=True)
     clips = C.assets_of("/Script/Engine", "AnimSequence", (DEST,))
     bad = [str(a.asset_name) for a in clips if R.skeleton_of(a.get_asset()) is None]

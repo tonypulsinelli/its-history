@@ -37,7 +37,7 @@ enum class RoomKind : uint8_t {
   Kitchen, Living, Dining, Bedroom, Bath, Hall, Basement, BackRoom, Workplace, Classroom, Count
 };
 const char* toString(RoomKind k); // "kitchen", "living", ..., "back_room", "workplace", "classroom"
-bool roomKindFromString(const std::string& s, RoomKind& out); // also accepts "landing" (Hall)
+bool roomKindFromString(const std::string& s, RoomKind& out); // also Interiors' aliases: landing/back_hall/corridor (Hall), washroom (Bath), storeroom (BackRoom), diner_kitchen (Kitchen), shop/diner/staff_room (Workplace)
 
 struct RoomLightParams {
   std::string id;                // toString(RoomKind), in enum order
@@ -117,7 +117,7 @@ struct InteriorLight {
   double lamps = 0.0;          // practical lamps 0..1
   Rgb lampColor;
   bool fluorescent = false;
-  double lampCandela = 0.0;    // per lamp, now
+  double lampCandela = 0.0;    // per lamp, now: already lamps x config candela x room (don't multiply by lamps again)
   double lampFlicker = 0.0;    // 0 steady .. 1 badly flickering (the engine animates it)
   double tv = 0.0;             // 0..1
   Rgb tvColor;                 // the engine flickers around this
