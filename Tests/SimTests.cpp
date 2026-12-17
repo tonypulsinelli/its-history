@@ -4708,6 +4708,25 @@ TEST_CASE(public_buildings_are_not_repaired_below_the_treasury_reserve) {
   CHECK(w.building(w.townHall).condition > 49.0);
 }
 
+// Tony, 17 Dec: no same-sex couples. Two women or two men are never romantically eligible.
+TEST_CASE(same_sex_pairs_are_never_romantically_eligible) {
+  Fixture f(5);
+  World& w = f.w();
+  std::vector<PersonId> women, men;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    const double age = p.ageYears(w.today);
+    if (age < 20 || age > 60) continue;
+    (p.sex == Sex::Female ? women : men).push_back(id);
+  }
+  CHECK(women.size() >= 2 && men.size() >= 2);
+  if (women.size() < 2 || men.size() < 2) return;
+  for (size_t i = 0; i + 1 < women.size(); ++i)
+    CHECK(!sys::romanticallyEligible(w, w.person(women[i]), w.person(women[i + 1])));
+  for (size_t i = 0; i + 1 < men.size(); ++i)
+    CHECK(!sys::romanticallyEligible(w, w.person(men[i]), w.person(men[i + 1])));
+}
+
 // ---- SIM-06: adoption --------------------------------------------------------------
 
 namespace {

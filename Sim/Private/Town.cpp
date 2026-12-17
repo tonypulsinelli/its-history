@@ -698,12 +698,9 @@ static void housing(World& w) {
     if (house != kNone) moveHousehold(w, h.id, house);
   }
   // Couples lodging with family get a place of their own if one can be found or built.
-  // (Each couple once: from the woman, or for two women or two men the lower id.)
   for (PersonId id : std::vector<PersonId>(w.living)) {
     const Person& f = w.person(id);
-    if (f.partner == kNone || f.household == kNone) continue;
-    const Sex partnerSex = w.person(f.partner).sex;
-    if (partnerSex == f.sex ? f.partner < id : f.sex != Sex::Female) continue;
+    if (f.sex != Sex::Female || f.partner == kNone || f.household == kNone) continue;
     const Household& h = w.household(f.household);
     bool others = h.home == kNone;
     for (PersonId m : h.members) {
