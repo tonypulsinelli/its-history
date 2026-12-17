@@ -44,6 +44,9 @@ check(not any(n in ("SandboxCharacter_CMC", "SandboxCharacter_CMC_ABP", "SKM_UEF
 check(set(P.NOTIFY_NAMES) <= set(P.NAMES) and "GM_Sandbox" not in P.NOTIFY_NAMES, "notify names")
 check("LevelBlock_Traversable" in P.KEEP and "LevelBlock_Traversable" not in P.NAMES, "traversal block kept")
 check("SandboxCharacter_CMC" not in P.NAMES and "AC_TraversalLogic" not in P.NAMES, "CMC sample + traversal kept")
+check("SandboxCharacter_Mover_ABP" not in P.NAMES and "AC_VisualOverrideManager" not in P.NAMES,
+      "MM chooser's Mover ABP and the CMC's visual override manager kept")
+check(not any("Ragdoll" in f for f in P.FOLDERS), "Ragdoll anims kept (the Mover ABP uses them)")
 deps = {"/G/L/Trav": ["/G/L/Block", "/Engine/X"], "/G/L/Block": ["/G/L/Mat", "/G/L/Trav"], "/G/L/Mat": [],
         "/G/L/Logo": []}
 kept = P.kept_closure({"/G/L/Trav"}, ["/G/L/Trav", "/G/L/Block", "/G/L/Mat", "/G/L/Logo"], lambda p: deps.get(p, []))

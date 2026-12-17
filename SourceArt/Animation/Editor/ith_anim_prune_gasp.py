@@ -5,7 +5,8 @@ GASP's BP_AnimNotify_TriggerRagdoll, BP_NotifyState_OverrideMovementMode, GM_San
 and SandboxCharacter_Mover_Ragdoll need the Mover characters the migrate keeps back on
 purpose, so they fail to compile, and a Blueprint compile error can fail the cook
 (/Game/ItsHistory is always cooked). The game has no ragdolls and doesn't use GASP's
-demo level, so those go too: Animations/Ragdoll and GASP/Levels (with its 6000x6000 logo).
+demo level, so GASP/Levels (with its 6000x6000 logo) goes too. Animations/Ragdoll stays: the
+Mover AnimBP uses it, and GASP's Motion Matching chooser references that AnimBP.
 
 Two steps, both through the runner's run_script:
   1. default (dry run): lists the targets and every package OUTSIDE them that
@@ -30,16 +31,19 @@ GASP = C.CONTENT_ROOT + "/GASP"
 # so can't compile here (Pipeline's asset audit, ANM-11).
 NAMES = ("BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode", "GM_Sandbox",
          "SandboxCharacter_Mover_Ragdoll",
-         # PC dry run 2026-12-17: these only serve the targets above (sandbox game mode,
-         # Mover character's AnimBP), so they go with them.
-         "SandboxCharacter_Mover_ABP", "PC_Sandbox", "AC_VisualOverrideManager")
+         # PC dry run 2026-12-17: only serves GM_Sandbox, so it goes with it.
+         "PC_Sandbox")
+# NOT pruned (second PC dry run, 2026-12-17): SandboxCharacter_Mover_ABP (GASP's pose search
+# chooser CHT_PoseSearchDatabases_Relaxed, which Motion Matching needs, references it, and it
+# uses the Ragdoll blendspaces, so Animations/Ragdoll stays too) and AC_VisualOverrideManager
+# (SandboxCharacter_CMC uses it).
 NOTIFY_NAMES = ("BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode")
 # Kept even inside a target folder, with everything they depend on (parent class,
 # materials, meshes): GASP's traversal component (used by the CMC sample character)
 # casts to LevelBlock_Traversable.
 KEEP = ("LevelBlock_Traversable",)
-# The game has no ragdolls; Levels is GASP's demo level kit (its 6000x6000 logo texture too).
-FOLDERS = (GASP + "/Characters/UEFN_Mannequin/Animations/Ragdoll", GASP + "/Levels")
+# GASP's demo level kit (its 6000x6000 logo texture too).
+FOLDERS = (GASP + "/Levels",)
 # An outside referencer is safe only when it is a clip that merely carries one of the
 # notify Blueprints (it keeps working with an empty notify slot). Anything else (an
 # AnimBP, a level, a mesh, an unknown class, or a clip using a Ragdoll sequence) blocks.
@@ -139,7 +143,7 @@ def main():
     C.scan(("/Game",))  # referencers anywhere in the project, not just GASP
     apply = os.environ.get("ITH_PRUNE_APPLY", "") == "1"
     force = os.environ.get("ITH_PRUNE_FORCE", "") == "1"
-    report = {"about": "GASP prune (ANM-11: Mover-only BPs, ragdoll anims, demo level kit). A game by Apoth/TP.",
+    report = {"about": "GASP prune (ANM-11: Mover-only BPs, demo level kit). A game by Apoth/TP.",
               "apply": apply, "force": force, "targets": [], "outside_referencers": {},
               "fragile": [], "deleted": [], "failed": []}
     targets = set()
