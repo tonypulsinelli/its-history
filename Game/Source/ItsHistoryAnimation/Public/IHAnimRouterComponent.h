@@ -54,6 +54,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	void SetPartner(AIHCharacter* InPartner, EIHAnimRole InRole = EIHAnimRole::Initiator);
 
+	// NPC-15/ANM-13: a prop this person carries ("umbrella", or None to put it away). The
+	// ANM-10 body shows a simple umbrella in the right hand and raises that arm over any
+	// walk, idle or activity. NPC-15 (pending) will call it from UIHNpcLife::GetPropOf.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
+	void SetHeldProp(FName InProp);
+
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Animation")
+	FName GetHeldProp() const { return HeldProp; }
+
 	// Elders with a cane walk and stand with it. Defaults to the look's posture (>= 0.7).
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	void SetCaneOverride(bool bUseOverride, bool bHasCane);
@@ -109,6 +118,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> CurrentClip;
 	UPROPERTY(Transient) TWeakObjectPtr<AIHCharacter> Partner;
 	EIHAnimRole PartnerRole = EIHAnimRole::Initiator;
+	FName HeldProp;
 	FName Mood = TEXT("neutral");
 	float MoodIntensity = 0.5f;
 	bool bCaneOverride = false;

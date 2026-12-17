@@ -239,3 +239,17 @@ Every townsperson now moves their age, baby to elder, on the ANM-10 body.
 - **Off switch:** `ih.anim.activity 0` turns the activity clips off (locomotion only).
 - Plain `FindClip` (the router's `CurrentClip`, death plans) skips `Retargeted/UEFN/*`: those copies are for the body only.
 - A missing clip is looked up again every 2 s while the row holds (the catalog may still be loading).
+
+## ANM-13 umbrella in the rain (for NPC-15)
+
+- `UIHAnimRouterComponent::SetHeldProp(FName)` takes `"umbrella"` or None; it is stored in
+  `FIHAnimState::HeldProp`. NPC-15 (pending) will have the town director call it from `UIHNpcLife::GetPropOf(PersonId)`.
+- On the ANM-10 body:
+  - `UIHPlayerBodyComponent` shows a simple umbrella in `hand_r`, kept upright: an engine basic-shape
+    shaft and a dark canopy 100 cm wide. It follows the hand that is drawn (Characters' age-body copy
+    when there is one) and is left off when no visible hand has `hand_r`.
+  - `UIHLocoAnimInstance` lifts the right arm over any walk, idle or activity: the upper arm swings
+    45° forward, the forearm bends 80° up, and it fades over a third of a second.
+- No clip row or asset is needed. A real umbrella mesh (free, logged in LICENSES.md) can replace the
+  basic shapes later. The engine `/Engine/BasicShapes` meshes are loaded at runtime, as the shot director
+  and Build preview already do.
