@@ -4512,4 +4512,40 @@ TEST_CASE(life_event_cause_conditions_compare_ids) {
   const PersonId q = w.living[0] == p ? w.living[1] : w.living[0];
   sys::killBy(w, q, w.living[2], "Killed by " + w.nameOf(w.living[2]), true);
   CHECK(sys::conditionHolds(w, q, "cause startsWith 'Killed by '", parsed) && parsed);
+  // A prefix matches whole words only.
+  CHECK(causeIdStartsWith("killed_by", "killed_by") && causeIdStartsWith("killed_by_bob", "killed_by"));
+  CHECK(!causeIdStartsWith("killed_bystander", "killed_by"));
+}
+
+TEST_CASE(distant_ancestors_read_the_same_with_or_without_the_file) {
+  // Past great-great, the built-in English and relation.distant_grandparent both say forefather/foremother.
+  StatelessPlayer player;
+  std::string err;
+  NarrativeSources only;
+  only.simFallbacks = readData("sim_fallbacks.json");
+  SimConfig cfg;
+  cfg.likeness.ancestorGenerations = 6;
+  cfg.likeness.birthRemarkChance = 1.0;
+  cfg.likeness.minSharedFeatures = 1;
+  Simulation plain(cfg, 5);
+  plain.world().likeness = fakeFaces;
+  plain.generateTown();
+  plain.startRun(&player);
+  plain.stepYears(140);
+  Simulation filed(cfg, 5);
+  CHECK(filed.loadNarrative(only, err));
+  filed.world().likeness = fakeFaces;
+  filed.generateTown();
+  filed.startRun(&player);
+  filed.stepYears(140);
+  const World& a = plain.world();
+  const World& b = filed.world();
+  CHECK(a.facts.size() == b.facts.size());
+  size_t distant = 0;
+  for (size_t i = 0; i < a.facts.size() && i < b.facts.size(); ++i) {
+    CHECK(a.facts[i].text == b.facts[i].text);
+    if (b.facts[i].text.find("forefather") != std::string::npos || b.facts[i].text.find("foremother") != std::string::npos)
+      ++distant;
+  }
+  CHECK(distant > 0);
 }

@@ -1071,7 +1071,7 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       break;
     }
     case EventCond::CausePrefix:
-      r = stringOf(w, sc, "cause").compare(0, c.rhsPath.size(), c.rhsPath) == 0;
+      r = causeIdStartsWith(stringOf(w, sc, "cause"), c.rhsPath);
       break;
     case EventCond::AgeWithin: {
       bool ok1 = true, ok2 = true;

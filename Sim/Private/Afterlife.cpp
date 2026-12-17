@@ -31,7 +31,7 @@ static bool ruleApplies(const World& w, const CausalRuleDef& rule, const Person&
   if (!rule.requiredDeathKind.empty() && rule.requiredDeathKind != toString(dead.deathKind)) return false;
   if (!rule.requiredCause.empty()) {
     const std::string want = causeIdOf(rule.requiredCause);
-    if (dead.causeId.compare(0, want.size(), want) != 0) return false;
+    if (!causeIdStartsWith(dead.causeId, want)) return false;
   }
   if (!rule.requiredPlace.empty() && dead.deathPlace != rule.requiredPlace) return false;
   if (rule.requiresDareWitness && (dead.daredBy == kNone || !w.person(dead.daredBy).alive())) return false;

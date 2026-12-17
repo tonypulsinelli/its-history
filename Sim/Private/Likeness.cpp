@@ -35,11 +35,13 @@ static std::string relationLineId(int generation) {
   std::string id = "relation.grandparent";
   if (generation == 3) id = "relation.great_grandparent";
   if (generation == 4) id = "relation.great_great_grandparent";
-  if (generation > 4) id = "relation.distant_grandparent"; // the built-in English counts the greats
+  if (generation > 4) id = "relation.distant_grandparent";
   return "Narrative_SimFallbacks/" + id;
 }
 
 std::string ancestorWord(Sex s, int generation) {
+  // Past great-great, the line says forefather/foremother (relation.distant_grandparent).
+  if (generation > 4) return s == Sex::Female ? "foremother" : "forefather";
   std::string w = s == Sex::Female ? "grandmother" : "grandfather";
   for (int g = 2; g < generation; ++g) w = "great-" + w;
   return w;
