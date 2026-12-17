@@ -20,6 +20,7 @@ public:
 		LOCTABLE_FROMFILE_GAME("ItsHistory.Narrative_LifeEvents", "ItsHistory.Narrative_LifeEvents", "ItsHistory/Core/Data/Localization/StringTables/Narrative_LifeEvents.csv");
 		LOCTABLE_FROMFILE_GAME("ItsHistory.Narrative_NpcLines", "ItsHistory.Narrative_NpcLines", "ItsHistory/Core/Data/Localization/StringTables/Narrative_NpcLines.csv");
 		LOCTABLE_FROMFILE_GAME("ItsHistory.Narrative_RareEvents", "ItsHistory.Narrative_RareEvents", "ItsHistory/Core/Data/Localization/StringTables/Narrative_RareEvents.csv");
+		LOCTABLE_FROMFILE_GAME("ItsHistory.Narrative_SimFallbacks", "ItsHistory.Narrative_SimFallbacks", "ItsHistory/Core/Data/Localization/StringTables/Narrative_SimFallbacks.csv");
 		LOCTABLE_FROMFILE_GAME("ItsHistory.Narrative_Town", "ItsHistory.Narrative_Town", "ItsHistory/Core/Data/Localization/StringTables/Narrative_Town.csv");
 		LOCTABLE_FROMFILE_GAME("ItsHistory.Narrative_UiStrings", "ItsHistory.Narrative_UiStrings", "ItsHistory/Core/Data/Localization/StringTables/Narrative_UiStrings.csv");
 	}

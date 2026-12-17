@@ -1477,9 +1477,14 @@ FIHVerbResult UIHSimSubsystem::DoVerb(const FIHVerbOption& Verb)
 		Result.Message = Result.bSuccess ? FText::FromString(Result.StoryText) : LOCTEXT("ReadFail", "You can't make it out, or it isn't yours to read.");
 		break;
 	case EIHVerb::TakeMedicine:
-		Api.takeMedicine();
-		Result.bSuccess = true;
-		Result.Message = LOCTEXT("MedicineDone", "You take your medicine. It might buy you some years.");
+	{
+		const ih::Person& Self = W.person(ih::PersonId(GetPlayerPerson()));
+		const bool bOnCourse = Self.medicineUntil != ih::kNone && Self.medicineUntil >= W.today;
+		Result.bSuccess = Api.takeMedicine();
+		Result.Message = Result.bSuccess ? LOCTEXT("MedicineDone", "You take your medicine. It might buy you some years.")
+			: bOnCourse ? LOCTEXT("MedicineOnCourse", "You're still on your last course.")
+			: FText::Format(LOCTEXT("MedicineCost", "The household can't spare ${0} for it."), FText::AsNumber(FMath::CeilToInt(Api.medicineCost())));
+	}
 		break;
 	case EIHVerb::TakeRisk:
 	{
