@@ -70,6 +70,13 @@ Drivers stay off the pavement: while someone is on a Drive journey
 spawn them and Vehicles' car carries them. `UIHNpcLife::OnDayPlanned(DayIndex,
 RunNumber)` fires when a day's plan (and its journeys) is made.
 
+**Who is where** (NPC-13): `peopleAt(day, town, tuning, place, minute)` and
+`placeOf(...)` answer "who is in this house now" from the plan, indoors or
+out, whether or not an actor is spawned (infants included, players left out).
+In Unreal: `UIHNpcLife::GetPeopleAt(BuildingId, Out)` and
+`GetPlaceOf(PersonId)` at the sim's current hour, for UI's Nearby and
+Gameplay's Autopilot.
+
 **Walkers** (`Walkers.h`, NPC-12): `walkersAt(day, town, streets, tuning,
 journeys, minute, &cache)` lists everyone walking or cycling at that plan
 minute, on or off screen (drivers are in their cars, so never listed): person,

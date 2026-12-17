@@ -139,6 +139,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
 	void GetWalkers(float Hour, TArray<FIHNpcWalker>& Out);
 
+	// Who is in building (or landmark) BuildingId right now by the plan, indoors or out,
+	// actor spawned or not: sim person ids, sorted; infants included, the player left out.
+	// Empty without a plan, during a time skip, or for INDEX_NONE.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
+	void GetPeopleAt(int32 BuildingId, TArray<int32>& Out);
+
+	// The building (or landmark) PersonId is in right now by the plan, or INDEX_NONE while
+	// they travel, for the player, or for anyone not in today's plan.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|NPC")
+	int32 GetPlaceOf(int32 PersonId);
+
 	// Fires when someone starts a line. UI binds speech bubbles here; Audio may voice it.
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|NPC")
 	FIHOnNpcSpeech OnSpeech;

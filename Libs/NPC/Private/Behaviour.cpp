@@ -1,4 +1,5 @@
 // IT'S HISTORY (a game by Apoth/TP) - townsfolk life library.
+#include <algorithm>
 #include "ItsHistoryNPC/Behaviour.h"
 
 #include "Hash.h"
@@ -388,6 +389,26 @@ Slot formationSlot(const Tuning& t, int count, int index) {
   s.faceX = -x;
   s.faceY = -y;
   return s;
+}
+
+Id placeOf(const TownDay& day, const Town& town, const Tuning& t, Id person, int minute) {
+  for (const Person& p : town.people)
+    if (p.id == person && p.player) return kNone;
+  const Whereabouts w = whereabouts(day, town, t, person, minute);
+  if (!w.planned || w.act == Activity::Travel) return kNone;
+  return w.place;
+}
+
+std::vector<Id> peopleAt(const TownDay& day, const Town& town, const Tuning& t, Id place, int minute) {
+  std::vector<Id> out;
+  if (place == kNone) return out;
+  for (const Person& p : town.people) {
+    if (p.player) continue;
+    const Whereabouts w = whereabouts(day, town, t, p.id, minute);
+    if (w.planned && w.act != Activity::Travel && w.place == place) out.push_back(p.id);
+  }
+  std::sort(out.begin(), out.end());
+  return out;
 }
 
 } // namespace ihnpc

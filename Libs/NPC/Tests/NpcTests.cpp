@@ -10,6 +10,7 @@
 #include "ItsHistoryNPC/Walkers.h"
 #include "SyntheticTown.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1162,6 +1163,46 @@ static int checkWalkers(const TownDay& d, const Town& t, const StreetGraph& g, c
   return seen;
 }
 
+static void testPeopleAt() {
+  std::printf("peopleAt: who is in a building right now, indoors or not\n");
+  const Tuning tu = Tuning::defaults();
+  Town t = town(30, 23, 2, Season::Winter, 0.0, 0.0);
+  t.people[2].player = true;
+  const TownDay d = planDay(t, tu);
+  for (int minute : {0, 120, 300, 480, 720, 1000, 1300}) {
+    std::map<Id, std::vector<Id>> byPlace;
+    size_t placed = 0;
+    for (const Person& p : t.people) {
+      const Id at = placeOf(d, t, tu, p.id, minute);
+      if (p.player) { CHECK(at == kNone); continue; }
+      const Whereabouts w = whereabouts(d, t, tu, p.id, minute);
+      CHECK(at == (w.act == Activity::Travel ? kNone : w.place));
+      if (at != kNone) { byPlace[at].push_back(p.id); ++placed; }
+    }
+    size_t listed = 0;
+    for (const Place& pl : t.places) {
+      const std::vector<Id> here = peopleAt(d, t, tu, pl.id, minute);
+      CHECK(std::is_sorted(here.begin(), here.end()));
+      std::vector<Id> want = byPlace[pl.id];
+      std::sort(want.begin(), want.end());
+      CHECK(here == want);
+      listed += here.size();
+    }
+    CHECK(listed == placed); // every placed person is somewhere listed
+  }
+  // In the small hours (03:00) households are home, infants with them.
+  int infantsHome = 0;
+  for (const Person& p : t.people) {
+    if (p.player || p.home == kNone) continue;
+    const std::vector<Id> home = peopleAt(d, t, tu, p.home, tu.planMinute(3.0));
+    const bool there = std::find(home.begin(), home.end(), p.id) != home.end();
+    CHECK_MSG(there, "asleep at home at 03:00");
+    if (p.stage == Stage::Infant && there) ++infantsHome;
+  }
+  CHECK(peopleAt(d, t, tu, kNone, 600).empty());
+  std::printf("  infants home at night: %d\n", infantsHome);
+}
+
 static void testWalkers() {
   std::printf("walkers: who is out walking or cycling, and where\n");
   Tuning tu = Tuning::defaults();
@@ -1342,6 +1383,7 @@ int main() {
   testSpeech();
   testStreets();
   testWalkers();
+  testPeopleAt();
   testStreetWalkTimes();
   testStreetWalkCache();
   testStreetWalkHash();
