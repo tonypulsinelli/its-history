@@ -3,6 +3,8 @@
 //                                     (feeds the style guide boards)
 //   ihc_tool person <seed> <f|m> <age>  one person's resolved look as JSON
 //   ihc_tool wardrobe [seed]          JSON: outfits per era x class, and each job's uniform
+//   ihc_tool motion <age> [fitness] [mass]  JSON: how a person of this age moves (age_motion.json)
+#include "ItsHistoryCharacters/AgeMotion.h"
 #include "ItsHistoryCharacters/Appearance.h"
 #include "ItsHistoryCharacters/Genome.h"
 #include "ItsHistoryCharacters/MetaHuman.h"
@@ -167,6 +169,16 @@ static int wardrobe(uint64_t seed) {
   return 0;
 }
 
+// One person's age-driven movement style (ANM-05), as JSON. %.4f keeps the
+// table's two decimals exact so test_age_motion.py can compare knots.
+static int motion(float age, float fitness, float mass) {
+  const Motion m = motionFor(defaultAgeMotion(), age, fitness, mass);
+  std::printf("{\"age\":%.4f,\"fitness\":%.4f,\"bodyMass\":%.4f", age, fitness, mass);
+  for (int i = 0; i < kMotionFieldCount; ++i) std::printf(",\"%s\":%.4f", motionFieldName(i), motionField(m, i));
+  std::printf("}\n");
+  return 0;
+}
+
 int main(int argc, char** argv) {
   std::ifstream f(std::string(IHC_DATA_DIR) + "/wardrobe.csv", std::ios::binary);
   std::stringstream ss;
@@ -187,6 +199,10 @@ int main(int argc, char** argv) {
     std::printf("\n");
     return 0;
   }
-  std::fprintf(stderr, "usage: ihc_tool families [seed] [count] | person <seed> <f|m> <age> | wardrobe [seed]\n");
+  if (argc >= 3 && std::strcmp(argv[1], "motion") == 0)
+    return motion(float(std::atof(argv[2])), argc >= 4 ? float(std::atof(argv[3])) : 0.5f,
+                  argc >= 5 ? float(std::atof(argv[4])) : 0.5f);
+  std::fprintf(stderr, "usage: ihc_tool families [seed] [count] | person <seed> <f|m> <age> | wardrobe [seed]"
+                       " | motion <age> [fitness] [mass]\n");
   return 2;
 }

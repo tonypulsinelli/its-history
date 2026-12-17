@@ -133,6 +133,14 @@ MetaHuman ships adult bodies only, and its face model is adult. Chosen route (CH
   body (adults are built at their height, so they scale by about 1.0; children are built at
   the smallest body and scale down). A newborn has a 1.8x relative head and 0.66x legs; a
   ten-year-old 1.2x and 0.99x; from 18 on, everything is 1.0 (an elder's stoop is posture).
+  **In the game (16 Dec):** the same keys are compiled into Libs/Characters
+  (`ihc::bodyProportionsFor`, `BodyProportions.h`; a test keeps them equal to the JSON), and
+  `UIHAgeBodyComponent` (Game/Source/ItsHistoryCharacters, added to every AIHCharacter by
+  `UIHAgeBodyAttachSubsystem`) applies them to whatever skeletal body the person has: a
+  `UPoseableMeshComponent` copies the body's animated pose after animation each frame, scales
+  the joints, and the original body is hidden but keeps animating. Under 18 only; cvar
+  `ih.chr.agebody` (default 1) turns it off, `ih.chr.agebody.tint` tints a material `Tint`
+  parameter with the skin colour where one exists. No asset references (cook-safe).
 - **Girth** (baby fat, chubby toddler limbs) comes from the MetaHuman body: the cast builder
   makes child entries at the smallest body with the child's chest, waist and hip shares.
 - **Teens (13-17):** MetaHuman bodies at teen measurements, with the small teen factors.
@@ -194,8 +202,10 @@ All of them need the engine's **MetaHuman Character** plugin enabled in the proj
    palette. Matching by keyword keeps working if Epic renames an item. Headwear and props are
    studio-built later. The probe (UE 5.8.4, 16 Dec) confirmed the plugin, the factory, the
    slots and the body ranges, and the first cast run built all 14 people. **UE 5.8.4 ships one
-   built-in outfit** (shirt and shorts), so until we add free, shippable outfits everyone wears
-   it in our palette. Grooms are plentiful (38 hair, 18 brows, 16 beards, 16 moustaches) and are
+   built-in outfit** (shirt and shorts). Variety comes from Epic's free "MHC Web App to
+   Parametric Clothing Set" on Fab, imported under `/Game`: each of a person's garments gets its
+   own wardrobe item, layered in the `Outfits` slot and tinted with that garment's palette colour.
+   Items named for one sex go only to that sex. The default garment is the fallback. Grooms are plentiful (38 hair, 18 brows, 16 beards, 16 moustaches) and are
    picked conventionally by sex, curl family and age. Built-in items cover teen and adult shapes; child garments follow the
    body's joints, which is fine for the proof but real child garments are studio work.
 4. Proof shots come from the game (`-ihcastproof`), once Slice registers the built MetaHuman
@@ -203,11 +213,53 @@ All of them need the engine's **MetaHuman Character** plugin enabled in the proj
 
 The scripts are marked *untested in UE* until a runner log shows a pass.
 
+### 9.1 Face bank and the townsfolk line-up (CHR-02)
+
+MetaHuman starts every new character from one archetype face, so without help the whole
+town would be clones. `Data/Characters/face_bank.json` lists the 29 MetaHuman Character
+presets that ship with the engine plugin (`/MetaHumanCharacter/Optional/Presets`, UE EULA,
+nothing copied into the repo). Each person's face is a blend of three of them:
+
+- Each preset has a fixed direction in our face-value space (sha256 of its name). The
+  person's **adult** face values (`faceAdult`, at age 27) point most toward some presets;
+  the top three win, weighted by how strongly (`sharpness`), the first at least
+  `minBaseWeight`. Only presets of the person's sex (or `any`) are used.
+- Because it uses adult values, one person has one face at every age; children wear it on
+  the child body proportions of section 6. Kin have similar genes, so similar blends
+  (Cleo and her daughter Edie both lean on Sunita).
+- `ith_chr_cast` reads every preset once per run (the plugin asset, or an unsaved copy in
+  `/Game/ItsHistory/Characters/MetaHumans/FaceBank` that is deleted after reading, so no copy
+  of the presets lands in the repo). It blends the presets' **face model coefficients** (a
+  fixed-size vector, 1397 values in 5.8.4: patch count, then 22 patches of 8 pose values, a size
+  and the coefficients; the patch count and sizes must match and are kept
+  exactly, so a preset with another structure is skipped), sets them
+  on the new character and calls `commit_face_state`. Landmarks are only a fallback: the
+  first PC run (16 Dec) showed 5.8.4's presets carry 79 to 94 landmarks, so most can't be
+  blended that way.
+- The report's `faceBank` block records each preset's body sex slider, skin tone and texture
+  indices. The first run confirmed + on the Masculine/Feminine slider is feminine and
+  corrected four guessed preset sexes (Aoi, Bo and Cameron are men; Asha is borderline).
+
+Skin detail follows the face: each person takes the face and body texture index of their
+blend's base preset (MetaHuman synthesises the texture from that index and our own tone), so
+townsfolk no longer share texture 0. PC run 7 (16 Dec): all 38 faces blended by coefficients,
+13 different blends for 13 people.
+
+The cast now has a **townsfolk line-up**: the player (Edie) and six townsfolk from two
+other families (three women, three men; in one family a parent is the grandparents'
+child) at 8, 16, 45 and 72. 38 MetaHuman assets in all.
+
+Aging in the MetaHuman build today: height, girth and fat, sex shape, grey (groom
+Whiteness), elder and balding cuts, beards from 18, and posture at runtime. Not yet: lines
+and age spots (needs an age-ordered face texture choice; we pick it once the report shows
+the presets' textures), and a babyish face for the youngest (the `youth` value).
+
 ## 10. Next steps
 
 - Run the probe on the PC, then fix the cast builder's marked guesses against its report.
 - Slice: enable the MetaHuman Character plugin, apply `body_bands.json` in the character
   animation (Modify Bone on the listed joints, by `AgeYears`), and register MetaHuman classes.
-- Face bank script (landmark recipes) once the probe confirms the face landmark API.
+- Face bank: check the first PC run's landmark blend and preset sexes, then pick
+  age-ordered face textures for lines and age spots.
 - Sim hook for appearance: `sharedFeatures` events for gossip and uncanny moments (the sim
   defines the interface; the game layer plugs `Libs/Characters` into it).
