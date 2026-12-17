@@ -26,11 +26,13 @@ static bool ruleApplies(const World& w, const CausalRuleDef& rule, const Person&
   if (rule.deceasedSex == "male" && dead.sex != Sex::Male) return false;
   if (rule.deceasedSex == "female" && dead.sex != Sex::Female) return false;
   for (const auto& c : rule.excludedCauses)
-    if (c == dead.causeOfDeath) return false;
+    if (causeIdOf(c) == dead.causeId) return false;
   if (rule.excludeSuicide && (dead.suicide || dead.deathKind == DeathKind::Suicide)) return false;
   if (!rule.requiredDeathKind.empty() && rule.requiredDeathKind != toString(dead.deathKind)) return false;
-  if (!rule.requiredCause.empty() && dead.causeOfDeath.compare(0, rule.requiredCause.size(), rule.requiredCause) != 0)
-    return false;
+  if (!rule.requiredCause.empty()) {
+    const std::string want = causeIdOf(rule.requiredCause);
+    if (dead.causeId.compare(0, want.size(), want) != 0) return false;
+  }
   if (!rule.requiredPlace.empty() && dead.deathPlace != rule.requiredPlace) return false;
   if (rule.requiresDareWitness && (dead.daredBy == kNone || !w.person(dead.daredBy).alive())) return false;
   if (rule.minAgeYears > 0 && dead.ageYears(w.today) < double(rule.minAgeYears)) return false;

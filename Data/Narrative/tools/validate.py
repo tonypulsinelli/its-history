@@ -34,7 +34,7 @@ SIM_TOKENS = {
     "name", "other", "third", "mother", "father", "child", "namesake", "ancestor",
     "past", "testator", "place", "people", "family", "streets", "event", "year",
     "born", "died", "age", "cause", "fact", "epitaph", "achievement", "loop",
-    "his", "relation", "features", "omen", "omens",
+    "relation", "features", "omen", "omens", "name_g", "ancestor_g", "killer",
 }
 SIM_ID_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 

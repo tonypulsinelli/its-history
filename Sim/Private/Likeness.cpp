@@ -30,6 +30,15 @@ static std::vector<std::string> firstFeatures(const std::vector<std::string>& f)
   return std::vector<std::string>(f.begin(), f.begin() + std::ptrdiff_t(std::min<size_t>(f.size(), 3)));
 }
 
+// The relation line for an ancestor `generation` steps up (2 = grandparent).
+static std::string relationLineId(int generation) {
+  std::string id = "relation.grandparent";
+  if (generation == 3) id = "relation.great_grandparent";
+  if (generation == 4) id = "relation.great_great_grandparent";
+  if (generation > 4) id = "relation.distant_grandparent"; // the built-in English counts the greats
+  return "Narrative_SimFallbacks/" + id;
+}
+
 std::string ancestorWord(Sex s, int generation) {
   std::string w = s == Sex::Female ? "grandmother" : "grandfather";
   for (int g = 2; g < generation; ++g) w = "great-" + w;
@@ -110,11 +119,12 @@ void remarkOnLikeness(World& w, PersonId newborn) {
                      (anc.alive() ? "" : "late ") + ancestorWord(anc.sex, bestGen) + " " + w.nameOf(best) + "'s " +
                      joinFeatures(bestFeatures);
   const double significance = anc.alive() ? 0.15 : 0.25; // a dead face coming back is a story
-  // SIM-28 moves "his"/"her" and the ancestor word into the renderer (gender + generation).
+  // Grammar is the template's (SIM-28): "his/her" from {name_g}, the ancestor word from
+  // a relation line chosen by generation, gendered by {ancestor_g}.
   const TextRef ref = textKeys(simLine(anc.alive() ? "fact.resembles_ancestor" : "fact.resembles_late_ancestor",
-                                       {textPerson("name", newborn), textKey("his", possessive(baby.sex)),
-                                        textKey("relation", ancestorWord(anc.sex, bestGen)),
-                                        textNumber("generation", bestGen), textPerson("ancestor", best)}),
+                                       {textPerson("name", newborn), textPerson("ancestor", best),
+                                        textTemplate("relation", relationLineId(bestGen)),
+                                        textNumber("generation", bestGen)}),
                                "features", firstFeatures(bestFeatures));
   const FactId f = w.addFact(FactKind::Resemblance, significance, ref, text, {newborn, best});
   w.witness(f);

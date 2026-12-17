@@ -16,7 +16,7 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 17; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 19; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
                                   // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
@@ -34,6 +34,7 @@ constexpr uint32_t kVersion = 17; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   //     matchesMade/recordsCorrected, Soul::lifeIntroductions/lifeWrongStories,
                                   //     economy.startBusinessCost, narrative.midwifeFamily (QA-19)
                                   // 17: TextRef on Fact and Record (SIM-27)
+                                  // 18: (QA-08, #262)  19: Person::causeId (SIM-28)
 } // namespace
 
 struct Access {
@@ -77,6 +78,7 @@ template <class A> void io(A& a, Person& p) {
   a.day(p.birthDay);
   a.day(p.deathDay);
   a.str(p.causeOfDeath);
+  a.str(p.causeId);
   a.u64(p.seed);
   a.e(p.deathKind, DeathKind::Suicide);
   a.b(p.suicide);
