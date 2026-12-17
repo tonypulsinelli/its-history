@@ -39,7 +39,7 @@ TEST_CASE(ui_gpl_stance_card_has_five_distinct_choices) {
   }
   CHECK(buildStanceCard(GplObligation::School, "", 0, false, GplStance::HeadDown).title == "How do you go about school?");
   CHECK(buildStanceCard(GplObligation::Work, "Line cook", 2, false, GplStance::HeadDown).body == "Line cook, level 2.");
-  CHECK(buildStanceCard(GplObligation::School, "", 0, true, GplStance::Coast).continueLabel == "Same as last season");
+  CHECK(buildStanceCard(GplObligation::School, "", 0, true, GplStance::Coast).continueLabel == "Same as last year");
   CHECK(buildStanceCard(GplObligation::School, "", 0, false, GplStance::HeadDown).continueLabel == "Choose for me");
   CHECK(stanceLabel(GplStance::Skip, GplObligation::Work) == "Call in sick");
   CHECK(stanceLabel(GplStance::Skip, GplObligation::School) == "Skip");
@@ -80,14 +80,14 @@ TEST_CASE(ui_gpl_dawn_card_reads_the_season) {
   CHECK(c.lines[0] == "Promoted: Shift manager.");
   CHECK(c.lines[1] == "People noticed your work.");
   CHECK(c.lines[2] == "Your health slipped.");
-  CHECK(c.lines[3] == "It was a hard season.");
+  CHECK(c.lines[3] == "It was a hard year.");
   work.careerOutcome = "let_go";
   c = buildDawnCard(work);
   CHECK(c.lines[0] == "You were let go.");
   for (const std::string& l : c.lines) CHECK(l != "People noticed your work.");
   work.careerOutcome = "none";
   CHECK(buildDawnCard(work).lines[0] == "Still shift manager.");
-  CHECK(buildDawnCard(SeasonInput{}).lines.size() == 1 && buildDawnCard(SeasonInput{}).lines[0] == "A quiet season.");
+  CHECK(buildDawnCard(SeasonInput{}).lines.size() == 1 && buildDawnCard(SeasonInput{}).lines[0] == "A quiet year.");
   checkClean(c);
 }
 

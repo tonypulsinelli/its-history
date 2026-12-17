@@ -258,7 +258,7 @@ void UIhDayScreen::BuildCodeLayout(FIhLayoutBuilder& Build)
 
 	// Habits: on or off, greyed with a reason when too young.
 	IhSlot::V(Rows, Build.Label(LOCTEXT("DayHabits", "Habits"), EIhTone::InkOnDark), FMargin(0.f, 16.f, 0.f, 2.f));
-	IhSlot::V(Rows, Build.Para(LOCTEXT("DayHabitsHint", "Habits change your health a little every season."),
+	IhSlot::V(Rows, Build.Para(LOCTEXT("DayHabitsHint", "Habits change your health a little every year."),
 		EIhFontRole::UI, 12.f, IhStyle::Regular, EIhTone::Muted), FMargin(0.f, 0.f, 0.f, 2.f));
 	for (int32 i = 0; i < MaxHabitRows; ++i)
 	{

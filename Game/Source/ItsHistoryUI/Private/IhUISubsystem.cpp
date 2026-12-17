@@ -1352,7 +1352,8 @@ void UIhUISubsystem::RefreshClock()
 	LastHud.Year = Date.Year;
 	LastHud.YearLabel = YearLabelOf(Date);
 	HudViewModel->SetDateText(LastHud.Date);
-	HudViewModel->SetTimeText(FText::Format(LOCTEXT("HudTime", "{0} {1}"), LastHud.Weekday, LastHud.TimeOfDay));
+	// GPL-14: a played day is a year, so a weekday means nothing; the clock shows the time only.
+	HudViewModel->SetTimeText(LastHud.TimeOfDay);
 	RefreshGameplayHud();
 }
 

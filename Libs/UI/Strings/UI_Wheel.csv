@@ -1,6 +1,6 @@
 Key,SourceString,Comment,MaxChars
 ui.wheel.blocked_infant,You can only cry and coo.,Why a baby can't use the wheel.,
-ui.wheel.blocked_no_time,No time left this week.,Why actions are greyed out.,
+ui.wheel.blocked_no_time,No actions left for now.,Why actions are greyed out: the action budget is used up (it refills on its own).,
 ui.wheel.flirt_taken,They're with someone.,Warning on Flirt.,
 ui.wheel.gated_topic,Only you remember this. Find a this-life source to say it.,A past-life fact the character cannot bring up yet.,
 ui.wheel.gossip_nothing,You don't know anything worth repeating.,Why Gossip is greyed out.,

@@ -617,7 +617,7 @@ void UIhHudScreen::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		UI->RefreshClock();
 		const FIhHudVM& Hud = UI->GetHud();
 		IhScreensImpl::SetTextIf(DateText, Hud.Date);
-		IhScreensImpl::SetTextIf(TimeText, FText::Format(LOCTEXT("HudTimeTick", "{0} · {1}"), Hud.Weekday, Hud.TimeOfDay));
+		IhScreensImpl::SetTextIf(TimeText, Hud.TimeOfDay);
 		RefreshPrompt();
 	}
 	TickSpeechBubbles(InDeltaTime);
@@ -647,10 +647,10 @@ void UIhHudScreen::HandleHudChanged(const FIhHudVM& Hud)
 		? FText::Format(LOCTEXT("HudAge", "Life {0} · {1}, age {2}"), FText::AsNumber(Hud.LifeNumber), Hud.StageLabel, FText::AsNumber(Hud.Age))
 		: FText::GetEmpty());
 	SetTextIf(DateText, Hud.Date);
-	SetTextIf(TimeText, FText::Format(LOCTEXT("HudTimeDot", "{0} · {1}"), Hud.Weekday, Hud.TimeOfDay));
+	SetTextIf(TimeText, Hud.TimeOfDay);
 	SetTextIf(TownText, FText::Format(LOCTEXT("HudTown", "{0} · pop. {1}"), Hud.TownName, FText::AsNumber(Hud.Population)));
 	SetTextIf(SpeedText, Hud.bPaused ? SpeedLabel(EIHSpeed::Paused) : SpeedLabel(Hud.Speed));
-	SetTextIf(ActionsText, Hud.bValid ? FText::Format(LOCTEXT("HudActions", "{0} actions left this week"), FText::AsNumber(Hud.ActionsLeft)) : FText::GetEmpty());
+	SetTextIf(ActionsText, Hud.bValid ? FText::Format(LOCTEXT("HudActionsLeft", "{0} {0}|plural(one=action,other=actions) left"), FText::AsNumber(Hud.ActionsLeft)) : FText::GetEmpty());
 	if (EchoIndicator)
 	{
 		EchoIndicator->SetVisibility(Hud.bEchoNearby ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
@@ -1010,7 +1010,7 @@ void UIhWheelScreen::Refresh()
 	IhScreensImpl::SetTextIf(TargetNameText, VM->GetTargetName());
 	IhScreensImpl::SetTextIf(RelationText, VM->GetRelationText());
 	IhScreensImpl::SetTextIf(EchoText, VM->GetbHasEcho() ? VM->GetEchoNote() : FText::GetEmpty());
-	IhScreensImpl::SetTextIf(ActionsText, FText::Format(LOCTEXT("WheelActions", "{0} actions left this week"), FText::AsNumber(VM->GetActionsLeft())));
+	IhScreensImpl::SetTextIf(ActionsText, FText::Format(LOCTEXT("WheelActionsLeft", "{0} {0}|plural(one=action,other=actions) left"), FText::AsNumber(VM->GetActionsLeft())));
 }
 
 void UIhWheelScreen::HandleWedgeHovered(int32 WedgeIndex, FName WedgeId)
