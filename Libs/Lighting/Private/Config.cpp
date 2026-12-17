@@ -134,7 +134,7 @@ Config defaultConfig() {
              {28, 8, 22, 10, 10, 19, 3, 0}),
       season("summer", 23.44, 1.08, 1.00, 0.80, 1.40, "#FFFAF0", "#FFFAF0", 0.12, 0.0, 0.30,
              {42, 20, 14, 4, 3, 7, 10, 0}),
-      season("autumn", -8.0, 0.95, 0.97, 1.40, 1.15, "#FFF2DB", "#FFF5E6", 0.30, 0.0, 0.30,
+      season("autumn", -8.0, 0.95, 0.97, 1.15, 1.15, "#FFF2DB", "#FFF5E6", 0.30, 0.0, 0.30,
              {26, 8, 20, 15, 13, 16, 2, 0}),
       season("winter", -23.44, 0.85, 1.02, 1.50, 0.75, "#F7FAFF", "#F0F7FF", 0.0, 0.55, 0.015,
              {26, 2, 16, 18, 10, 4, 0, 24}),
@@ -142,8 +142,9 @@ Config defaultConfig() {
   // Air temperature (New England town): mean, half day-night range.
   const double temps[4][2] = {{10.0, 6.0}, {22.0, 6.0}, {11.0, 6.0}, {-3.0, 4.5}};
   // Season grade: spring fresh, summer warm and rich, autumn amber, winter cool and muted.
-  const double grades[4][4] = {{1.0, 1.02, 0.98, 1.04}, {1.03, 1.0, 0.95, 1.06},
-                               {1.06, 0.99, 0.88, 1.08}, {0.96, 0.99, 1.04, 0.86}};
+  // Midtone saturation stays near 1 (PC batch 20b: the lawns already read lime-saturated).
+  const double grades[4][4] = {{1.0, 1.02, 0.98, 1.0}, {1.03, 1.0, 0.95, 1.0},
+                               {1.06, 0.99, 0.88, 1.02}, {0.96, 0.99, 1.04, 0.86}};
   for (size_t i = 0; i < 4; ++i) {
     c.seasons[i].tempMeanC = temps[i][0];
     c.seasons[i].tempSwingC = temps[i][1];
@@ -247,6 +248,7 @@ std::string dumpConfig(const Config& c) {
        ", \"dryShadePerHour\": " + num(c.dryShadePerHour) + ", \"snowRisePerHour\": " + num(c.snowRisePerHour) +
        ", \"puddleStart\": " + num(c.puddleStart) + " },\n";
   s += "  \"exposure\": { \"cloud\": " + num(c.exposureCloud) + " },\n";
+  s += "  \"fogGrey\": { \"cloud\": " + num(c.fogGreyCloud) + ", \"fog\": " + num(c.fogGreyFog) + " },\n";
   s += "  \"nightLights\": { \"streetLightColor\": " + quote(toHex(c.streetLightColor)) +
        ", \"streetLightCandela\": " + num(c.streetLightCandela) + ", \"streetLightsElevDeg\": " + num(c.streetLightsElevDeg) +
        ", \"streetLightsCloud\": " + num(c.streetLightsCloud) +
@@ -263,6 +265,10 @@ std::string dumpConfig(const Config& c) {
        ", \"golden\": " + gain(c.gradeGolden) + ", \"goldenLowDeg\": " + num(c.gradeGoldenLowDeg) +
        ", \"goldenPeakDeg\": " + num(c.gradeGoldenPeakDeg) + ", \"goldenHighDeg\": " + num(c.gradeGoldenHighDeg) +
        ", \"cloudDesat\": " + num(c.gradeCloudDesat) + " },\n";
+  s += "  \"clouds\": { \"coverageClear\": " + num(c.cloudCoverageClear) + ", \"coverageFull\": " + num(c.cloudCoverageFull) +
+       ", \"densityClear\": " + num(c.cloudDensityClear) + ", \"densityFull\": " + num(c.cloudDensityFull) +
+       ", \"albedoClear\": " + num(c.cloudAlbedoClear) + ", \"albedoRain\": " + num(c.cloudAlbedoRain) +
+       ", \"stormFromLightning\": " + num(c.cloudStormFromLightning) + " },\n";
   s += "  \"sunKeys\": [\n";
   for (size_t i = 0; i < c.sunKeys.size(); ++i) {
     const SunKey& k = c.sunKeys[i];
@@ -353,6 +359,8 @@ bool loadConfigInto(const std::string& text, Config& c, std::string& err) {
   readNum(lights, "streetLightCandela", c.streetLightCandela);
   if (!readColor(lights, "streetLightColor", c.streetLightColor, err)) return false;
   readNum(root.get("exposure"), "cloud", c.exposureCloud);
+  readNum(root.get("fogGrey"), "cloud", c.fogGreyCloud);
+  readNum(root.get("fogGrey"), "fog", c.fogGreyFog);
   readNum(lights, "streetLightsCloud", c.streetLightsCloud);
   readNum(lights, "streetLightsCloudElevDeg", c.streetLightsCloudElevDeg);
   const json::Value* proof = root.get("proof");
@@ -378,6 +386,14 @@ bool loadConfigInto(const std::string& text, Config& c, std::string& err) {
   readNum(grade, "goldenPeakDeg", c.gradeGoldenPeakDeg);
   readNum(grade, "goldenHighDeg", c.gradeGoldenHighDeg);
   readNum(grade, "cloudDesat", c.gradeCloudDesat);
+  const json::Value* clouds = root.get("clouds");
+  readNum(clouds, "coverageClear", c.cloudCoverageClear);
+  readNum(clouds, "coverageFull", c.cloudCoverageFull);
+  readNum(clouds, "densityClear", c.cloudDensityClear);
+  readNum(clouds, "densityFull", c.cloudDensityFull);
+  readNum(clouds, "albedoClear", c.cloudAlbedoClear);
+  readNum(clouds, "albedoRain", c.cloudAlbedoRain);
+  readNum(clouds, "stormFromLightning", c.cloudStormFromLightning);
 
   if (const json::Value* keys = root.get("sunKeys")) {
     if (keys->type != json::Value::Type::Array || keys->items.size() < 2) {
