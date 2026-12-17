@@ -2,6 +2,7 @@
 #include "IHAnimCatalogSubsystem.h"
 
 #include "Animation/AnimSequenceBase.h"
+#include "Animation/Skeleton.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -48,6 +49,9 @@ void UIHAnimCatalogSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 			TEXT("/Game/ItsHistory/Animation/Retargeted/UAL"),
 			TEXT("/Game/ItsHistory/Animation/Retargeted/100STYLE"),
 			TEXT("/Game/ItsHistory/Animation/Keyframed"),
+			// ANM-04: copies on the ANM-10 body's UEFN mannequin (FindClipOnSkeleton finds them).
+			TEXT("/Game/ItsHistory/Animation/Retargeted/UEFN/Mixamo"),
+			TEXT("/Game/ItsHistory/Animation/Retargeted/UEFN/UAL"),
 		};
 	}
 
@@ -102,10 +106,16 @@ const ihanim::Catalog* UIHAnimCatalogSubsystem::GetCatalog() const
 
 UAnimSequenceBase* UIHAnimCatalogSubsystem::FindClip(FName RowId, FName StageToken, EIHAnimRole Role)
 {
+	return FindClipOnSkeleton(RowId, StageToken, Role, nullptr);
+}
+
+UAnimSequenceBase* UIHAnimCatalogSubsystem::FindClipOnSkeleton(FName RowId, FName StageToken, EIHAnimRole Role, const USkeleton* Skeleton)
+{
 	if (RowId.IsNone()) return nullptr;
 	const bool bPartner = Role == EIHAnimRole::Partner;
 	const FString Row = RowId.ToString(), StageStr = StageToken.ToString();
-	const FName Key(*FString::Printf(TEXT("%s__%s%s"), *Row, *StageStr, bPartner ? TEXT("__b") : TEXT("")));
+	const FName Key(*FString::Printf(TEXT("%s__%s%s%s%s"), *Row, *StageStr, bPartner ? TEXT("__b") : TEXT(""),
+		Skeleton ? TEXT("@") : TEXT(""), Skeleton ? *Skeleton->GetPathName() : TEXT("")));
 	if (const TObjectPtr<UAnimSequenceBase>* Hit = ClipCache.Find(Key))
 	{
 		if (*Hit) return Hit->Get();
@@ -137,7 +147,9 @@ UAnimSequenceBase* UIHAnimCatalogSubsystem::FindClip(FName RowId, FName StageTok
 		for (const FString& Name : Names)
 		{
 			const FString Path = FString::Printf(TEXT("%s/%s.%s"), *Folder, *Name, *Name);
-			if (UAnimSequenceBase* Clip = LoadObject<UAnimSequenceBase>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet))
+			UAnimSequenceBase* Clip = LoadObject<UAnimSequenceBase>(nullptr, *Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+			if (Clip && Skeleton && Clip->GetSkeleton() != Skeleton) Clip = nullptr;  // other rig: keep looking
+			if (Clip)
 			{
 				ClipCache.Add(Key, Clip);
 				return Clip;

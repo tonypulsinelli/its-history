@@ -216,3 +216,22 @@ Every townsperson now moves their age, baby to elder, on the ANM-10 body.
     so the townsfolk show their own ages.
 - **Limits:** the clips are still GASP's adult loops; the layer shapes them. Real child, teen and
   elder takes (100STYLE "Old", keyframed toddlers) slot in through the router rows later.
+
+## ANM-04 everyday clips on the body
+
+- **What plays:** when the sim or director sets `ActivityAnim`, the router resolves the row. `UIHLocoAnimInstance`
+  then plays that row's clip on its own skeleton. It fades in over 0.25 s, loops at the row's PlayRate, and fades
+  out before the next row. The age layer still applies (an elder stays stooped while talking). Arm damping never
+  touches an activity.
+- **How the clip is found:** through `UIHAnimRouterComponent::GetActivityClipFor(Skeleton)`, which calls
+  `UIHAnimCatalogSubsystem::FindClipOnSkeleton`. It uses the same names as `FindClip`, but only a clip on that
+  skeleton counts.
+- **Clip folders:**
+  - The body is GASP's UEFN mannequin, so its copies live in `Retargeted/UEFN/Mixamo` and `Retargeted/UEFN/UAL`.
+  - The MetaHuman copies stay in `Retargeted/Mixamo` and `Retargeted/UAL`.
+- **Pipeline (PC):**
+  1. Run `ith_anim_import_mixamo` again. It keeps the clips and adds `RTG_IH_Mixamo_to_UEFN`, which targets the
+     mannequin IK rig picked by name (env `ITH_UEFN_IKRIG` overrides).
+  2. Then run `ith_anim_retarget` with `ITH_ANM_JOBS=mixamo_everyday_uefn` (job disabled until that first run
+     proves the retargeter).
+- **Off switch:** `ih.anim.activity 0` turns the activity clips off (locomotion only).
