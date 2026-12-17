@@ -66,13 +66,21 @@ bool setHabit(const GameplayConfig& cfg, HealthState& s, const std::string& id, 
 }
 
 double seasonHealthDelta(const GameplayConfig& cfg, const HealthState& s, double miserableShare) {
+  // The good first (healthy habits, then hard living), then each harmful
+  // habit in config order, never past its floor (GPL-14: a year's harm is a
+  // big step, so it stops at the floor exactly). Config order, not the order
+  // the habits were taken up, so the result never depends on that.
   double d = 0.0;
-  for (const std::string& id : s.habits)
-    if (const HabitDef* h = cfg.habit(id)) {
-      if (h->healthPerSeason < 0.0 && s.score <= h->scoreFloor) continue; // small, capped harm
-      d += h->healthPerSeason;
-    }
+  for (const HabitDef& h : cfg.habits)
+    if (h.healthPerSeason > 0.0 && s.has(h.id)) d += h.healthPerSeason;
   if (miserableShare >= cfg.health.hardLivingShare) d += cfg.health.hardLivingPerSeason;
+  for (const HabitDef& h : cfg.habits)
+    if (h.healthPerSeason < 0.0 && s.has(h.id)) {
+      const double now = s.score + d;
+      if (now <= h.scoreFloor) continue;
+      const double room = h.scoreFloor - now; // negative
+      d += h.healthPerSeason < room ? room : h.healthPerSeason;
+    }
   return d;
 }
 
@@ -84,6 +92,14 @@ void applyHealthSeason(const GameplayConfig& cfg, HealthState& s, double miserab
     if (score > r) score -= r;
     else if (score < -r) score += r;
     else score = 0.0;
+    // A harmful habit held at its floor keeps the score there: recovery may
+    // lift a score that is below the floor up to it, never above it (no
+    // -15/-13 swing once a year's harm reaches the floor).
+    for (const HabitDef& h : cfg.habits)
+      if (h.healthPerSeason < 0.0 && s.has(h.id)) {
+        const double cap = s.score > h.scoreFloor ? s.score : h.scoreFloor;
+        if (score > cap) score = cap;
+      }
   }
   if (score < cfg.health.scoreMin) score = cfg.health.scoreMin;
   if (score > cfg.health.scoreMax) score = cfg.health.scoreMax;

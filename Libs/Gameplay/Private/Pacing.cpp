@@ -98,9 +98,19 @@ bool briefCards(const PacingConfig& cfg, double realSecondsPerSimDay) {
   return presetHoursPerLife(cfg, realSecondsPerSimDay) < cfg.brief.belowHoursPerLife;
 }
 
-PacingConfig paceFor(const PacingConfig& cfg, double realSecondsPerSimDay) {
+PacingConfig paceFor(const PacingConfig& cfg, double realSecondsPerSimDay, int simDaysPerPlayedDay) {
   PacingConfig p = cfg;
-  if (!briefCards(cfg, realSecondsPerSimDay)) return p;
+  if (!briefCards(cfg, realSecondsPerSimDay)) {
+    const NormalDayConfig& n = cfg.normalDay;
+    if (simDaysPerPlayedDay > 0 && std::isfinite(realSecondsPerSimDay) && realSecondsPerSimDay > 0 && n.minMinutes > 0) {
+      const double hours = presetHoursPerLife(cfg, realSecondsPerSimDay);
+      double t = n.toHours > n.fromHours ? (hours - n.fromHours) / (n.toHours - n.fromHours) : 0.0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const double minutes = n.minMinutes + (n.maxMinutes - n.minMinutes) * t;
+      p.normalScale = minutes * 60.0 / (double(simDaysPerPlayedDay) * realSecondsPerSimDay);
+    }
+    return p;
+  }
   const BriefCardsConfig& b = cfg.brief;
   p.dawnCardSeconds = b.skipDawnCards ? 0.0 : cfg.dawnCardSeconds * b.cardScale;
   p.beatSeconds = b.skipBeats ? 0.0 : cfg.beatSeconds * b.cardScale;
@@ -109,11 +119,16 @@ PacingConfig paceFor(const PacingConfig& cfg, double realSecondsPerSimDay) {
   return p;
 }
 
+double normalDayMinutes(const PacingConfig& pace, double realSecondsPerSimDay, int simDaysPerPlayedDay) {
+  if (realSecondsPerSimDay <= 0 || simDaysPerPlayedDay <= 0) return 0.0;
+  return double(simDaysPerPlayedDay) * realSecondsPerSimDay * pace.normalScale / 60.0;
+}
+
 LifeEstimate estimateLife(const GameplayConfig& cfg, const LifeModel& life, double realSecondsPerSimDay,
                           double lifeYears, PlayStyle style) {
   LifeEstimate e;
   const SeasonClock clock(cfg.clock);
-  const PacingConfig pace = paceFor(cfg.pacing, realSecondsPerSimDay);
+  const PacingConfig pace = paceFor(cfg.pacing, realSecondsPerSimDay, cfg.clock.simDaysPerPlayedDay);
   const double secPerHourNormal = clock.realSecondsPerPlayedHour(realSecondsPerSimDay) * pace.normalScale;
   const double fast = pace.fastMultiplier, ultra = pace.ultraMultiplier;
   const double daysPerYear = clock.playedDaysPerYear();
@@ -186,6 +201,7 @@ double calibrateNormalScale(const GameplayConfig& cfg, const LifeModel& life, do
   GameplayConfig c = cfg;
   c.pacing.normalScale = 1.0;
   c.pacing.brief.normalScale = 1.0;
+  c.pacing.normalDay.minMinutes = 0.0;
   const LifeEstimate e = estimateLife(c, life, realSecondsPerSimDay, lifeYears, PlayStyle::LeanBack);
   const double clockHours = e.realHours - e.cardHours; // cards don't scale with the clock
   if (clockHours <= 0) return 1.0;

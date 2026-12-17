@@ -26,12 +26,13 @@ static double secPerSimDay(int p) { return kPresetHours[p] * 3600 / (80 * 364.0)
 static void lifeTable(const GameplayConfig& cfg) {
   const LifeModel life;
   std::printf("Life length for an 80-year life (real hours)\n");
-  std::printf("%-10s %8s %10s %10s %10s %12s %14s %6s\n", "preset", "preset", "raw lean", "raw skip", "scale",
-              "calibrated", "shipped", "brief");
+  std::printf("%-10s %8s %10s %10s %10s %12s %14s %8s %6s\n", "preset", "preset", "raw lean", "raw skip", "scale",
+              "calibrated", "shipped", "day min", "brief");
   for (int p = 0; p < kPresets; ++p) {
     GameplayConfig c = cfg;
     c.pacing.normalScale = 1.0;
     c.pacing.brief.normalScale = 1.0;
+    c.pacing.normalDay.minMinutes = 0.0; // raw: the sim's pace, no normal-day minutes
     const double raw = kPresetHours[p], sec = secPerSimDay(p);
     const LifeEstimate lean = estimateLife(c, life, sec, 80, PlayStyle::LeanBack);
     const LifeEstimate skip = estimateLife(c, life, sec, 80, PlayStyle::Skipper);
@@ -41,8 +42,10 @@ static void lifeTable(const GameplayConfig& cfg) {
     const LifeEstimate calSkip = estimateLife(c, life, sec, 80, PlayStyle::Skipper);
     const LifeEstimate shipLean = estimateLife(cfg, life, sec, 80, PlayStyle::LeanBack);
     const LifeEstimate shipSkip = estimateLife(cfg, life, sec, 80, PlayStyle::Skipper);
-    std::printf("%-10s %8.3g %10.2f %10.2f %10.2f %6.2f/%5.2f %7.2f/%6.2f %6s\n", kPreset[p], raw, lean.realHours,
-                skip.realHours, scale, cal.realHours, calSkip.realHours, shipLean.realHours, shipSkip.realHours,
+    const int ppd = cfg.clock.simDaysPerPlayedDay;
+    const double dayMin = normalDayMinutes(paceFor(cfg.pacing, sec, ppd), sec, ppd);
+    std::printf("%-10s %8.3g %10.2f %10.2f %10.2f %6.2f/%5.2f %7.2f/%6.2f %8.1f %6s\n", kPreset[p], raw, lean.realHours,
+                skip.realHours, scale, cal.realHours, calSkip.realHours, shipLean.realHours, shipSkip.realHours, dayMin,
                 briefCards(cfg.pacing, sec) ? "yes" : "no");
   }
   {
@@ -57,8 +60,10 @@ static void lifeTable(const GameplayConfig& cfg) {
   std::printf("\nStandard: one played hour at Normal = %.1f real s (raw), one played day = %.1f real min (raw)\n",
               clock.realSecondsPerPlayedHour(secPerSimDay(1)), clock.realSecondsPerPlayedHour(secPerSimDay(1)) * 24 / 60);
   std::printf("calibrated = lean-back / skipper at the scale that makes lean-back hit the preset;\n"
-              "shipped = lean-back / skipper with gameplay.json's normalScale (brief.normalScale and brief cards\n"
-              "below pacing.brief.belowHoursPerLife)\n\n");
+              "shipped = lean-back / skipper as shipped: player presets get the normalScale that makes a played\n"
+              "day last pacing.normalDay's minutes at Normal (day min); below pacing.brief.belowHoursPerLife,\n"
+              "brief.normalScale and brief cards. Lean-back is shorter than 80 x day min because the director\n"
+              "runs nights, school and work at Ultra.\n\n");
 }
 
 // Plays one played day for a stage with Autopilot and the pacing director, and

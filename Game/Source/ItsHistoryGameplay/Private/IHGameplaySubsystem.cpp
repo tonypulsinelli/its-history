@@ -2,6 +2,7 @@
 #include "IHGameplaySubsystem.h"
 
 #include "IHSimSubsystem.h"
+#include "IHSettings.h"
 #include "ItsHistorySim.h"
 #include "Engine/GameInstance.h"
 #include "Misc/FileHelper.h"
@@ -295,6 +296,13 @@ void UIHGameplaySubsystem::ResetForLife(int32 Person)
 	RefreshSigns(false); // this life's starting bands: the first close fires only on a real crossing
 	PaceSecondsPerSimDay = -1.0;
 	RefreshPace();
+	// The visual day and the played day must be the same length (GPL-14: 364 =
+	// one year), or the clock face and school/work hours cycle out of step with
+	// Gameplay's day counters.
+	const int32 VisualDay = UIHSettings::Get()->VisualDaySimDays;
+	if (VisualDay != State->Cfg.clock.simDaysPerPlayedDay)
+		UE_LOG(LogItsHistory, Warning, TEXT("IHG: UIHSettings::VisualDaySimDays %d != gameplay clock.simDaysPerPlayedDay %d"),
+		       VisualDay, State->Cfg.clock.simDaysPerPlayedDay);
 }
 
 double UIHGameplaySubsystem::PresetSecondsPerSimDay() const
@@ -317,7 +325,7 @@ void UIHGameplaySubsystem::RefreshPace()
 	if (PaceSecondsPerSimDay >= 0.0 && FMath::Abs(Sec - PaceSecondsPerSimDay) <= 1e-4 * FMath::Max(Sec, 1e-3)) return;
 	PaceSecondsPerSimDay = Sec;
 	// Unknown pace (no Slice hook): the normal presets' pacing, never brief.
-	S.Pace = Sec > 0.0 ? ihg::paceFor(S.Cfg.pacing, Sec) : S.Cfg.pacing;
+	S.Pace = Sec > 0.0 ? ihg::paceFor(S.Cfg.pacing, Sec, S.Cfg.clock.simDaysPerPlayedDay) : S.Cfg.pacing;
 	S.bBrief = Sec > 0.0 && ihg::briefCards(S.Cfg.pacing, Sec);
 	Pacing.bBriefCards = S.bBrief;
 	Pacing.MilestoneSeconds = float(S.Pace.milestoneSeconds);
@@ -1345,8 +1353,10 @@ int32 UIHGameplaySubsystem::GetRiskCooldownSeasons() const
 {
 	const int32 Days = SimRiskCooldownDays();
 	if (Days <= 0) return 0;
-	const int32 VisualDay = FMath::Max(1, int32(State ? State->Cfg.clock.simDaysPerPlayedDay : 91));
-	return (Days + VisualDay - 1) / VisualDay;
+	// Seasons of the sim year (91 days), not played days: since GPL-14 a played
+	// day is a whole year and seasons pass inside it.
+	constexpr int32 SeasonDays = 91;
+	return (Days + SeasonDays - 1) / SeasonDays;
 }
 
 bool UIHGameplaySubsystem::SetHabit(FName Id, bool bOn)
@@ -1475,8 +1485,8 @@ TArray<FIHDareView> UIHGameplaySubsystem::GetDares() const
 		const bool bSimRefuses = C.allowed && C.callsSim && !SimTakesRisk();
 		V.bAvailable = C.allowed && !bSimRefuses;
 		V.CooldownDaysLeft = C.callsSim ? SimRiskCooldownDays() : 0;
-		const int32 VisualDay = FMath::Max(1, int32(S.Cfg.clock.simDaysPerPlayedDay));
-		V.CooldownSeasonsLeft = (V.CooldownDaysLeft + VisualDay - 1) / VisualDay;
+		constexpr int32 SeasonDays = 91; // seasons of the sim year (GPL-14: a played day is a year)
+		V.CooldownSeasonsLeft = (V.CooldownDaysLeft + SeasonDays - 1) / SeasonDays;
 		if (bSimRefuses && V.CooldownSeasonsLeft > 1)
 			V.Reason = FText::Format(NSLOCTEXT("ItsHistoryGameplay", "RiskSeasons", "Ready in {0} seasons"), V.CooldownSeasonsLeft);
 		else if (bSimRefuses && V.CooldownDaysLeft > 0)

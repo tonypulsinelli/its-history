@@ -235,13 +235,14 @@ GameplayConfig defaultGameplayConfig() {
       {"bridge_girders", "Walk the Iron Bridge girders at night", "trestle", "deadly", 0.6, 0.06, 0.6},
       {"falls_jump", "Jump from the top of the Falls on a dare", "the_falls", "deadly", 0.65, 0.08, 0.6},
   };
+  //  health per played day: one year since GPL-14 (x4 the old per-season values, same rate per year)
   //  id              label             health/season  minAge  performance  scoreFloor  socialDrain  avoidCompany  seasonMoodlet  simLever
   c.habits = {
-      {"exercise", "Exercise", 2.0, 8, 0.0, -100.0, 1.0, false, "", ""},
-      {"eat_well", "Eat well", 1.0, 13, 0.0, -100.0, 1.0, false, "", ""},
-      {"smoking", "Smoke", -1.0, 16, 0.0, -15.0, 1.0, false, "", ""},
-      {"heavy_drinking", "Drink heavily", -1.0, 18, -0.03, -15.0, 1.0, false, "", ""},
-      {"overwork", "Overwork", -2.0, 16, 0.05, -100.0, 1.0, false, "", ""},
+      {"exercise", "Exercise", 8.0, 8, 0.0, -100.0, 1.0, false, "", ""},
+      {"eat_well", "Eat well", 4.0, 13, 0.0, -100.0, 1.0, false, "", ""},
+      {"smoking", "Smoke", -4.0, 16, 0.0, -15.0, 1.0, false, "", ""},
+      {"heavy_drinking", "Drink heavily", -4.0, 18, -0.03, -15.0, 1.0, false, "", ""},
+      {"overwork", "Overwork", -8.0, 16, 0.05, -100.0, 1.0, false, "", ""},
       // Keep to yourself (SIM-22): the town stops seeking you out and forgets you
       // (the Unmarked achievement). Costs Social and a Lonely season; household stays.
       {"keep_to_self", "Keep to yourself", 0.0, 13, 0.0, -100.0, 1.5, true, "lonely", "keepToYourself"},
@@ -518,6 +519,10 @@ std::string validate(const GameplayConfig& c) {
         std::isfinite(c.pacing.ultraMultiplier)))
     return "pacing: need 1 <= fast <= ultra";
   if (!(std::isfinite(c.pacing.normalScale) && c.pacing.normalScale > 0)) return "pacing.normalScale must be > 0";
+  const NormalDayConfig& nd = c.pacing.normalDay;
+  if (!(std::isfinite(nd.minMinutes) && std::isfinite(nd.maxMinutes) && nd.maxMinutes >= nd.minMinutes &&
+        std::isfinite(nd.fromHours) && std::isfinite(nd.toHours) && nd.toHours > nd.fromHours))
+    return "pacing.normalDay: need finite minutes with max >= min and toHours > fromHours";
   const BriefCardsConfig& b = c.pacing.brief;
   if (b.normalScale <= 0) return "pacing.brief.normalScale must be > 0";
   if (b.cardScale < 0) return "pacing.brief.cardScale must be >= 0";

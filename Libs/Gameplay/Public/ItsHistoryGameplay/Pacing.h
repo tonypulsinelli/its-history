@@ -69,7 +69,11 @@ double presetHoursPerLife(const PacingConfig& cfg, double realSecondsPerSimDay);
 bool briefCards(const PacingConfig& cfg, double realSecondsPerSimDay);
 // The pacing in effect at this pace: cfg itself for the normal presets; for a
 // brief one, card seconds scaled or zeroed and brief.normalScale as normalScale.
-PacingConfig paceFor(const PacingConfig& cfg, double realSecondsPerSimDay);
+// simDaysPerPlayedDay > 0: the player presets get the normalScale that makes a
+// played day last pacing.normalDay's minutes at Normal (GPL-14).
+PacingConfig paceFor(const PacingConfig& cfg, double realSecondsPerSimDay, int simDaysPerPlayedDay = 0);
+// Real minutes one played day lasts at Normal for this pace (0 if unknown).
+double normalDayMinutes(const PacingConfig& pace, double realSecondsPerSimDay, int simDaysPerPlayedDay);
 
 // --- Life-length estimate (the headless prototype and calibration) ----------
 
@@ -94,7 +98,8 @@ struct LifeEstimate {
   double playedDays = 0.0;
 };
 
-// Uses paceFor(cfg.pacing, realSecondsPerSimDay): brief cards at a Demo pace.
+// Uses paceFor(cfg.pacing, realSecondsPerSimDay, cfg.clock.simDaysPerPlayedDay):
+// the Normal day's minutes, or brief cards at a Demo pace.
 LifeEstimate estimateLife(const GameplayConfig& cfg, const LifeModel& life, double realSecondsPerSimDay,
                           double lifeYears, PlayStyle style);
 

@@ -4,6 +4,7 @@
 #include "ItsHistoryGameplay/Gameplay.h"
 
 #include <cmath>
+#include <limits>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -40,7 +41,7 @@ static void defaultsAreValid() {
   const GameplayConfig c = C();
   CHECK(validate(c).empty());
   CHECK(c.credit == "Apoth/TP");
-  CHECK(c.clock.simDaysPerPlayedDay == 91); // = UIHSettings::VisualDaySimDays
+  CHECK(c.clock.simDaysPerPlayedDay == 364); // one played day = one year (Tony, 17 Dec); = UIHSettings::VisualDaySimDays
   CHECK(c.clock.dawnHour == 5.0);           // = FIHDate::Hour at DayAlpha 0
   for (const ActivityDef& a : c.activities)
     if (a.id == "write_diary" || a.id == "read_record" || a.id == "visit_grave") CHECK(a.simAction && !a.autopilot);
@@ -131,7 +132,24 @@ static void shippedDataMatchesDefaults() {
 // --- clock --------------------------------------------------------------------
 
 static void seasonClock() {
-  const GameplayConfig cfg = C();
+  {
+    // Shipped frame: one played day = one sim year (364 days), seasons pass
+    // inside the day (spring at dawn, winter late in the evening).
+    const GameplayConfig ship = C();
+    const SeasonClock y(ship.clock);
+    NEAR(y.playedDaysPerYear(), 1.0, 1e-12);
+    ClockTime u = y.at(364 * 3);
+    CHECK(u.playedDay == 3 && u.season == Season::Spring);
+    NEAR(u.clockHour, 5.0, 1e-12);
+    u = y.at(364 * 3 + 182);
+    CHECK(u.playedDay == 3 && u.season == Season::Autumn);
+    NEAR(u.clockHour, 17.0, 1e-9);
+    // Standard preset at raw sim pace: 18 h over 80 years = 13.5 min a day.
+    NEAR(y.realSecondsPerPlayedHour(18.0 * 3600 / (80 * 364.0)) * 24.0 / 60.0, 13.5, 1e-9);
+  }
+  // The clock maths is generic: a played day of one season still works.
+  GameplayConfig cfg = C();
+  cfg.clock.simDaysPerPlayedDay = 91;
   const SeasonClock k(cfg.clock);
   ClockTime t = k.at(0);
   CHECK(t.playedDay == 0 && t.season == Season::Spring);
@@ -427,7 +445,8 @@ static void dares() {
   DareCheck c = checkDare(cfg, *thrill, 9, 0, 0.2, false);
   CHECK(c.allowed && !c.callsSim && c.deathChance == 0.0);
   CHECK(!checkDare(cfg, *thrill, 6, 0, 0.2, false).allowed);
-  CHECK(!checkDare(cfg, *thrill, 9, 1, 0.2, false).allowed); // one a day
+  CHECK(checkDare(cfg, *thrill, 9, 1, 0.2, false).allowed);
+  CHECK(!checkDare(cfg, *thrill, 9, 2, 0.2, false).allowed); // two a day (a day is a year)
   // Reckless waits for the sim's per-dare danger.
   c = checkDare(cfg, *reckless, 20, 0, 0.2, false);
   CHECK(!c.allowed);
@@ -490,17 +509,57 @@ static void habitsAndHealth() {
   CHECK(setHabit(cfg, h, "smoking", true, 20));
   CHECK(setHabit(cfg, h, "exercise", true, 20));
   CHECK(!setHabit(cfg, h, "juggling", true, 20));
-  NEAR(seasonHealthDelta(cfg, h, 0.0), 1.0, 1e-12);  // exercise +2, smoking -1
-  NEAR(seasonHealthDelta(cfg, h, 0.6), -1.0, 1e-12); // hard living
+  NEAR(seasonHealthDelta(cfg, h, 0.0), 4.0, 1e-12);  // exercise +8, smoking -4 (per year)
+  NEAR(seasonHealthDelta(cfg, h, 0.6), -4.0, 1e-12); // hard living -8
   {
     // Smoking and drinking for a whole life only shorten it a little: the score
     // settles near their floor, far from scoreMin.
     HealthState v;
     CHECK(setHabit(cfg, v, "smoking", true, 30));
     CHECK(setHabit(cfg, v, "heavy_drinking", true, 30));
-    for (int s = 0; s < 320; ++s) applyHealthSeason(cfg, v, 0.0);
-    CHECK(v.score <= -14.0 && v.score >= -17.0);
+    for (int s = 0; s < 80; ++s) applyHealthSeason(cfg, v, 0.0);
+    NEAR(v.score, -15.0, 1e-12); // stops at the floor exactly, and stays there
+    applyHealthSeason(cfg, v, 0.0);
+    NEAR(v.score, -15.0, 1e-12);
     CHECK(illnessMultiplier(cfg.health, v.score) < 1.1);
+  }
+  {
+    // The order habits were taken up in never changes the result.
+    HealthState a, b;
+    a.score = b.score = -14.0;
+    CHECK(setHabit(cfg, a, "smoking", true, 30) && setHabit(cfg, a, "exercise", true, 30));
+    CHECK(setHabit(cfg, b, "exercise", true, 30) && setHabit(cfg, b, "smoking", true, 30));
+    NEAR(seasonHealthDelta(cfg, a, 0.0), seasonHealthDelta(cfg, b, 0.0), 1e-12);
+    NEAR(seasonHealthDelta(cfg, a, 0.0), 4.0, 1e-12); // +8 to -6, then smoking's full -4
+    HealthState c, e;
+    c.score = e.score = -14.0;
+    CHECK(setHabit(cfg, c, "smoking", true, 30) && setHabit(cfg, c, "overwork", true, 30));
+    CHECK(setHabit(cfg, e, "overwork", true, 30) && setHabit(cfg, e, "smoking", true, 30));
+    NEAR(seasonHealthDelta(cfg, c, 0.0), seasonHealthDelta(cfg, e, 0.0), 1e-12);
+  }
+  {
+    // Below the floor (hard living, overwork) a smoker still recovers, up to the floor.
+    HealthState v;
+    v.score = -50.0;
+    CHECK(setHabit(cfg, v, "smoking", true, 30));
+    applyHealthSeason(cfg, v, 0.0);
+    NEAR(v.score, -48.0, 1e-12);
+    for (int s = 0; s < 40; ++s) {
+      applyHealthSeason(cfg, v, 0.0);
+      CHECK(v.score <= -15.0 + 1e-12); // never overshoots the floor on the way up
+    }
+    NEAR(v.score, -15.0, 1e-12);
+    HealthState odd; // an odd gap to the floor: -16 -> -15, not -14
+    odd.score = -16.0;
+    CHECK(setHabit(cfg, odd, "smoking", true, 30));
+    applyHealthSeason(cfg, odd, 0.0);
+    NEAR(odd.score, -15.0, 1e-12);
+    // Healthy and harmful cancelling to 0 still drift toward 0.
+    HealthState w;
+    w.score = -40.0;
+    CHECK(setHabit(cfg, w, "exercise", true, 30));
+    applyHealthSeason(cfg, w, 0.6); // +8 - 8 hard living
+    NEAR(w.score, -38.0, 1e-12);
   }
   CHECK(setHabit(cfg, h, "smoking", false, 20));
   CHECK(!h.has("smoking") && h.has("exercise"));
@@ -512,9 +571,9 @@ static void habitsAndHealth() {
   NEAR(illnessMultiplier(cfg.health, -50), 1.25, 1e-12);
   // No habits: drifts back toward 0.
   HealthState d;
-  d.score = 1.2;
+  d.score = 4.8;
   applyHealthSeason(cfg, d, 0.0);
-  NEAR(d.score, 0.7, 1e-12);
+  NEAR(d.score, 2.8, 1e-12);
   applyHealthSeason(cfg, d, 0.0);
   applyHealthSeason(cfg, d, 0.0);
   CHECK(d.score == 0.0);
@@ -599,7 +658,8 @@ static void skipAndMilestones() {
 }
 
 static void loopDay() {
-  const GameplayConfig cfg = C();
+  GameplayConfig cfg = C();
+  cfg.clock.simDaysPerPlayedDay = 91; // generic: played day 5 = one season
   const SeasonClock k(cfg.clock);
   const std::vector<int64_t> due = {500}; // played day 5 = sim days 455..545
   CHECK(isMarkedPlayedDay(k, 455, due, 0));
@@ -616,13 +676,17 @@ static void lifeLength() {
   const double standard = 18.0 * 3600 / (80 * 364.0);
   CHECK(life.stageAt(3.9) == Stage::Infant && life.stageAt(4.0) == Stage::Child && life.stageAt(61) == Stage::Elder);
   const LifeEstimate e = estimateLife(cfg, life, standard, 80, PlayStyle::LeanBack);
-  NEAR(e.playedDays, 320, 0);
-  // The shipped normalScale keeps a lean-back Standard life inside Apoth's 12-24 h.
-  CHECK(e.realHours > 16.0 && e.realHours < 20.0);
+  NEAR(e.playedDays, 80, 0); // one played day per year (Tony, 17 Dec)
+  // A Normal day at Standard lasts 17.5 real minutes; the director's Ultra
+  // nights, school and work bring a lean-back life to about 11-12 h.
+  NEAR(normalDayMinutes(paceFor(cfg.pacing, standard, cfg.clock.simDaysPerPlayedDay), standard,
+                        cfg.clock.simDaysPerPlayedDay), 17.5, 1e-9);
+  CHECK(e.realHours > 10.0 && e.realHours < 13.0);
   const LifeEstimate s = estimateLife(cfg, life, standard, 80, PlayStyle::Skipper);
   CHECK(s.realHours < e.realHours);
   const double k = calibrateNormalScale(cfg, life, standard, 80, 18.0);
   cfg.pacing.normalScale = k;
+  cfg.pacing.normalDay.minMinutes = 0.0; // normalScale as given, not from the day length
   NEAR(estimateLife(cfg, life, standard, 80, PlayStyle::LeanBack).realHours, 18.0, 1e-6);
 }
 
@@ -638,10 +702,18 @@ static void demoPaceBriefCards() {
   NEAR(presetHoursPerLife(cfg.pacing, demo), 0.625, 1e-9);
   CHECK(briefCards(cfg.pacing, demo));
   for (double h : {12.0, 18.0, 24.0}) CHECK(!briefCards(cfg.pacing, secPerDay(h)));
-  // paceFor: the normal presets get the config untouched; Demo gets brief cards.
+  // paceFor: the normal presets keep their cards; Demo gets brief cards.
   const PacingConfig std18 = paceFor(cfg.pacing, secPerDay(18));
   CHECK(std18.dawnCardSeconds == cfg.pacing.dawnCardSeconds && std18.beatSeconds == cfg.pacing.beatSeconds);
   CHECK(std18.milestoneSeconds == cfg.pacing.milestoneSeconds && std18.normalScale == cfg.pacing.normalScale);
+  // GPL-14: given the played day's length, the Normal day lasts 15-20 real
+  // minutes (Brisk 15, Standard 17.5, Unhurried 20), whatever normalScale says.
+  const int ppd = cfg.clock.simDaysPerPlayedDay;
+  NEAR(normalDayMinutes(paceFor(cfg.pacing, secPerDay(12), ppd), secPerDay(12), ppd), 15.0, 1e-9);
+  NEAR(normalDayMinutes(paceFor(cfg.pacing, secPerDay(18), ppd), secPerDay(18), ppd), 17.5, 1e-9);
+  NEAR(normalDayMinutes(paceFor(cfg.pacing, secPerDay(24), ppd), secPerDay(24), ppd), 20.0, 1e-9);
+  NEAR(normalDayMinutes(paceFor(cfg.pacing, secPerDay(30), ppd), secPerDay(30), ppd), 20.0, 1e-9); // clamped
+  CHECK(paceFor(cfg.pacing, demo, ppd).normalScale == cfg.pacing.brief.normalScale);
   const PacingConfig d = paceFor(cfg.pacing, demo);
   CHECK(d.dawnCardSeconds == 0.0 && d.beatSeconds == 0.0);
   NEAR(d.milestoneSeconds, cfg.pacing.milestoneSeconds * cfg.pacing.brief.cardScale, 1e-12);
@@ -664,10 +736,10 @@ static void demoPaceBriefCards() {
   off.pacing.brief.belowHoursPerLife = 0.0;
   CHECK(estimateLife(off, life, demo, 80, PlayStyle::LeanBack).realHours > 1.5);
 
-  // The three player presets are unchanged (12.6 / 18.2 / 23.8 h lean-back).
-  NEAR(estimateLife(cfg, life, secPerDay(12), 80, PlayStyle::LeanBack).realHours, 12.56, 0.01);
-  NEAR(estimateLife(cfg, life, secPerDay(18), 80, PlayStyle::LeanBack).realHours, 18.20, 0.01);
-  NEAR(estimateLife(cfg, life, secPerDay(24), 80, PlayStyle::LeanBack).realHours, 23.84, 0.01);
+  // The three player presets, lean-back (GPL-14: a day is a year, 15-20 min at Normal).
+  NEAR(estimateLife(cfg, life, secPerDay(12), 80, PlayStyle::LeanBack).realHours, 9.79, 0.01);
+  NEAR(estimateLife(cfg, life, secPerDay(18), 80, PlayStyle::LeanBack).realHours, 11.36, 0.01);
+  NEAR(estimateLife(cfg, life, secPerDay(24), 80, PlayStyle::LeanBack).realHours, 12.93, 0.01);
   for (double h : {12.0, 18.0, 24.0})
     NEAR(estimateLife(cfg, life, secPerDay(h), 80, PlayStyle::LeanBack).realHours,
          estimateLife(off, life, secPerDay(h), 80, PlayStyle::LeanBack).realHours, 0);
@@ -1133,7 +1205,9 @@ static void quietSeasons() {
   BeatBook book;
   std::string err;
   CHECK(parseBeatBook(kBeatsSample, book, err));
+  CHECK(C().pacing.quiet.afterPlayedDays == 1); // a day is a year: every quiet year gets a card
   QuietConfig q = C().pacing.quiet;
+  q.afterPlayedDays = 3; // the rule itself, with a longer gap
   q.oddJobDecks = {"Diner"};
   QuietAsk w;
   w.ageYears = 70;
@@ -1211,13 +1285,29 @@ static void quietSeasons() {
   bad = C();
   bad.pacing.quiet.oddJobLevel = 0;
   CHECK(!validate(bad).empty());
+  // GPL-14 normal day.
+  bad = C();
+  bad.pacing.normalDay.maxMinutes = 10.0; // below minMinutes
+  CHECK(!validate(bad).empty());
+  bad = C();
+  bad.pacing.normalDay.toHours = bad.pacing.normalDay.fromHours;
+  CHECK(!validate(bad).empty());
+  bad = C();
+  bad.pacing.normalDay.minMinutes = std::nan("");
+  CHECK(!validate(bad).empty());
+  // An unusable pace leaves normalScale alone (never 0 or inf to the glue).
+  const GameplayConfig ok = C();
+  CHECK(paceFor(ok.pacing, std::numeric_limits<double>::infinity(), 364).normalScale == ok.pacing.normalScale);
+  CHECK(paceFor(ok.pacing, std::nan(""), 364).normalScale == ok.pacing.normalScale);
 }
 
 static void dayPaceMatchesEstimate() {
   const GameplayConfig cfg = C();
   const SeasonClock clock(cfg.clock);
   const double secPerDay = 18.0 * 3600.0 / (80.0 * 364.0); // Standard
-  const double hourSec = clock.realSecondsPerPlayedHour(secPerDay) * cfg.pacing.normalScale;
+  const double hourSec =
+      clock.realSecondsPerPlayedHour(secPerDay) * paceFor(cfg.pacing, secPerDay, cfg.clock.simDaysPerPlayedDay).normalScale;
+  NEAR(24.0 * hourSec / 60.0, 17.5, 1e-9); // the whole day at Normal
   const Obligation none;
   // Infancy runs at Fast all day.
   const DayPace baby = dayPace(cfg, cfg.pacing, hourSec, Stage::Infant, none, PlayStyle::LeanBack);
@@ -1236,8 +1326,8 @@ static void dayPaceMatchesEstimate() {
   CHECK(off.clockSeconds() > wd.clockSeconds());
   // A Skipper is faster on the same day.
   CHECK(dayPace(cfg, cfg.pacing, hourSec, Stage::Adult, none, PlayStyle::Skipper).clockSeconds() < off.clockSeconds());
-  // The free adult day lasts a few real minutes at Standard (QA-05 sizes afterPlayedDays with it).
-  CHECK(off.clockSeconds() / 60.0 > 3.0 && off.clockSeconds() / 60.0 < 6.0);
+  // The free adult day (nights at Ultra) lasts about 12 real minutes at Standard.
+  CHECK(off.clockSeconds() / 60.0 > 10.0 && off.clockSeconds() / 60.0 < 15.0);
 }
 
 #ifdef IHG_DATA_DIR

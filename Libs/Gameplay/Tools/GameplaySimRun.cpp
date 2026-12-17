@@ -826,7 +826,7 @@ PaceResult paceLife(const PaceLog& p, const ihg::GameplayConfig& cfg, const ihg:
                     double deathAge, ihg::PlayStyle style) {
   PaceResult out;
   const ihg::SeasonClock clock(cfg.clock);
-  const ihg::PacingConfig pace = ihg::paceFor(cfg.pacing, secPerSimDay);
+  const ihg::PacingConfig pace = ihg::paceFor(cfg.pacing, secPerSimDay, cfg.clock.simDaysPerPlayedDay);
   const bool brief = ihg::briefCards(cfg.pacing, secPerSimDay);
   const double secPerNormalHour = clock.realSecondsPerPlayedHour(secPerSimDay) * pace.normalScale;
   const double perSeason = double(cfg.clock.simDaysPerPlayedDay);
@@ -1099,9 +1099,10 @@ int main(int argc, char** argv) {
   const auto& presets = simCfg.pacing.presets;
   const ihg::LifeModel model;
   std::printf("IT'S HISTORY gameplay x sim run - a game by Apoth/TP\n");
-  std::printf("Seeds %llu-%llu, %d lives each. One played day = one season (%d sim days); normalScale %.2f.\n\n",
+  std::printf("Seeds %llu-%llu, %d lives each. One played day = one year of life (%d sim days); Normal day at Standard %.1f min.\n\n",
               (unsigned long long)seedFrom, (unsigned long long)seedTo, lives, cfg.clock.simDaysPerPlayedDay,
-              cfg.pacing.normalScale);
+              ihg::normalDayMinutes(ihg::paceFor(cfg.pacing, 18.0 * 3600.0 / (80.0 * 364.0), cfg.clock.simDaysPerPlayedDay),
+                                    18.0 * 3600.0 / (80.0 * 364.0), cfg.clock.simDaysPerPlayedDay));
 
   bool ok = true;
   // Every omen kind the sim can roll has a gameplay case (Omens.h).
@@ -1171,16 +1172,16 @@ int main(int argc, char** argv) {
         std::printf("  life %d: died at %.1f (%s%s%s)\n", n, l.deathAge, l.cause.empty() ? "?" : l.cause.c_str(),
                     l.place.empty() ? "" : ", place ", l.place.c_str());
         if (l.schoolSeasons)
-          std::printf("    school %d seasons, avg %.2f, grades A%d B%d C%d D%d F%d (education effort -> sim)\n",
+          std::printf("    school %d played days, avg %.2f, grades A%d B%d C%d D%d F%d (education effort -> sim)\n",
                       l.schoolSeasons, l.schoolPerf / l.schoolSeasons, l.grades[0], l.grades[1], l.grades[2],
                       l.grades[3], l.grades[4]);
         if (l.workSeasons)
-          std::printf("    work %d seasons from age %.1f, avg %.2f -> sim career level %d (top %d, %d moves)\n",
+          std::printf("    work %d played days from age %.1f, avg %.2f -> sim career level %d (top %d, %d moves)\n",
                       l.workSeasons, l.firstJobAge, l.workPerf / l.workSeasons, l.lastLevel, l.maxLevel, l.levelChanges);
         if (l.jobAsks) std::printf("    asked the sim for work %d times, hired %d\n", l.jobAsks, l.jobHires);
         std::printf("    health score %.0f -> lifestyle %.2f; dares %d asked, %d rolled by the sim, %d refused\n",
                     l.healthScore, l.lifestyle, l.daresAsked, l.daresTaken, l.daresRefused);
-        std::printf("    signs %d (%d met, %d read in the Almanac), band changes in %d seasons\n", l.signs, l.signsMet,
+        std::printf("    signs %d (%d met, %d read in the Almanac), band changes in %d played days\n", l.signs, l.signsMet,
                     l.signsRead, l.bandChanges);
         std::printf("    real hours (lean-back / skipper):");
         for (size_t p = 0; p < presets.size(); ++p) {
