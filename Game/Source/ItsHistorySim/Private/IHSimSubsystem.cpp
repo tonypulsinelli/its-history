@@ -112,7 +112,7 @@ namespace
 			TEXT("Birth"), TEXT("Death"), TEXT("Bond"), TEXT("Breakup"), TEXT("Wedding"), TEXT("Conception"),
 			TEXT("Sabotage"), TEXT("Insult"), TEXT("Friendship"), TEXT("Feud"), TEXT("MovedIn"), TEXT("MovedOut"),
 			TEXT("Building"), TEXT("Diary"), TEXT("Slip"), TEXT("Town"), TEXT("Achievement"), TEXT("Reincarnation"),
-			TEXT("Killing"), TEXT("Omen") };
+			TEXT("Killing"), TEXT("Omen"), TEXT("Resemblance"), TEXT("Adoption") };
 		const int32 I = int32(K);
 		return I >= 0 && I < int32(UE_ARRAY_COUNT(Names)) ? Names[I] : TEXT("Unknown");
 	}

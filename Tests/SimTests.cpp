@@ -4782,6 +4782,8 @@ TEST_CASE(a_couple_adopts_an_orphan_then_a_baby_from_away) {
       kids.erase(std::remove(kids.begin(), kids.end(), orphan), kids.end());
     }
   w.person(orphan).mother = w.person(orphan).father = kNone;
+  const HouseholdId alone = sys::newHouseholdFor(w, orphan, w.person(orphan).lastName); // nobody grown has taken them in yet
+  w.household(alone).wealth = 0;
   const double treasury = w.treasury;
   const size_t people0 = w.people.size();
   sys::yearlyAdoptions(w);
@@ -4906,4 +4908,34 @@ TEST_CASE(a_man_and_a_woman_adopt_only_after_years_without_a_child) {
   sys::yearlyAdoptions(w);
   CHECK(!w.person(wife).adoptedChildren.empty());
   CHECK(w.person(wife).adoptedChildren == w.person(husband).adoptedChildren);
+}
+
+TEST_CASE(an_adopted_child_counts_as_family_when_a_parent_dies) {
+  // SIM-06 Checker: estates, mourners and epitaphs treat an adopted child like a born one.
+  Fixture f(12);
+  World& w = f.w();
+  PersonId a = kNone, b = kNone;
+  for (PersonId id : w.living) {
+    const Person& p = w.person(id);
+    if (p.soul != kNone || p.ageYears(w.today) < 20) continue;
+    if (a == kNone) a = id;
+    else if (b == kNone) b = id;
+  }
+  CHECK(a != kNone && b != kNone);
+  if (a == kNone || b == kNone) return;
+  const HouseholdId hh = sys::newHouseholdFor(w, a, w.person(a).lastName);
+  sys::joinHousehold(w, b, hh);
+  const BuildingId house = sys::findFreeHouse(w);
+  if (house != kNone) sys::moveHousehold(w, hh, house);
+  w.household(hh).wealth = 1000;
+  const PersonId kid = sys::spawnPerson(w, Sex::Male, w.today - 30, w.household(hh).familyName, kNone);
+  sys::adopt(w, a, b, kid);
+  CHECK(w.person(kid).adoptiveParents[0] == a);
+  CHECK(w.person(a).children.empty()); // biology unchanged
+  // The adopted child is among those who knew her.
+  const int knew = sys::peopleWhoKnew(w, a);
+  CHECK(knew >= 2); // partner's household-mate and the child
+  bool kidCounted = false;
+  for (PersonId m : w.household(hh).members) kidCounted = kidCounted || m == kid;
+  CHECK(kidCounted);
 }

@@ -237,7 +237,7 @@ struct ITSHISTORYSIM_API FIHFactView
 	GENERATED_BODY()
 
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Id = -1;
-	// ih::FactKind as a number (Birth=0 ... Reincarnation=17). See Types.h.
+	// ih::FactKind as a number (Birth=0 ... Omen=19, Resemblance=20, Adoption=21). See Types.h.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") uint8 Kind = 0;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") FName KindName;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory") int32 Year = 0;

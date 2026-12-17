@@ -56,15 +56,22 @@ void formMemoriesOf(World& w, PersonId gone) {
 }
 
 // The line id in sim_fallbacks.json ("" = no epitaph) and its built-in English.
+// SIM-06: for estates, wills, mourning and epitaphs a child is a child, born or adopted.
+static std::vector<PersonId> familyChildren(const Person& p) {
+  std::vector<PersonId> out = p.children;
+  out.insert(out.end(), p.adoptedChildren.begin(), p.adoptedChildren.end());
+  return out;
+}
+
 static std::string epitaphFor(const World& w, const Person& p, double rep, std::string* id = nullptr) {
   const char* key = "";
   const char* text = "";
   if (rep > 0.45) {
-    key = p.children.empty() ? "epitaph.beloved_by_all" : "epitaph.beloved_parent";
-    text = p.children.empty() ? "Beloved by all who knew them" : "Beloved parent, missed by all";
+    key = familyChildren(p).empty() ? "epitaph.beloved_by_all" : "epitaph.beloved_parent";
+    text = familyChildren(p).empty() ? "Beloved by all who knew them" : "Beloved parent, missed by all";
   } else if (rep > 0.15) {
-    key = p.children.empty() ? "epitaph.good_neighbor" : "epitaph.devoted_to_family";
-    text = p.children.empty() ? "A good neighbor" : "Devoted to family";
+    key = familyChildren(p).empty() ? "epitaph.good_neighbor" : "epitaph.devoted_to_family";
+    text = familyChildren(p).empty() ? "A good neighbor" : "Devoted to family";
   } else if (rep > -0.15) {
     key = "epitaph.rest_in_peace";
     text = "Rest in peace";
@@ -144,7 +151,7 @@ bool checkWill(const World& w, PersonId testator, const std::vector<WillClause>&
   const Person& me = w.person(testator);
   const bool home = me.household != kNone && w.household(me.household).home != kNone;
   bool kids = false;
-  for (PersonId c : me.children) kids = kids || w.person(c).alive();
+  for (PersonId c : familyChildren(me)) kids = kids || w.person(c).alive();
   const bool elder = me.ageYears(w.today) >= w.cfg.population.elderAge;
   for (const auto& c : in) {
     const WillClauseSpec* spec = willSpec(c.id);
@@ -226,7 +233,7 @@ static void readWill(World& w, PersonId deadId, const std::vector<PersonId>& kin
         }
       } else if (c.id == "savings_split" && estate > 0) {
         std::vector<HouseholdId> heirs;
-        for (PersonId ch : w.person(deadId).children)
+        for (PersonId ch : familyChildren(w.person(deadId)))
           if (w.person(ch).alive() && w.person(ch).household != kNone) heirs.push_back(w.person(ch).household);
         if (heirs.empty()) continue;
         const double each = estate / double(heirs.size());
@@ -290,7 +297,7 @@ static void readWill(World& w, PersonId deadId, const std::vector<PersonId>& kin
 int peopleWhoKnew(const World& w, PersonId deadId) {
   const Person& dead = w.person(deadId);
   int n = 0;
-  for (PersonId c : dead.children) n += w.person(c).alive();
+  for (PersonId c : familyChildren(dead)) n += w.person(c).alive();
   if (dead.partner != kNone && w.person(dead.partner).alive()) ++n;
   if (dead.household != kNone)
     for (PersonId m : w.household(dead.household).members) n += m != deadId && w.person(m).alive();
@@ -323,7 +330,7 @@ void onDeathLegacy(World& w, PersonId deadId) {
     const Opinion* o = w.opinion(c, deadId);
     if (o && o->affinity >= 0.3 && o->familiarity >= 0.45) ++mourners;
   }
-  for (PersonId c : dead.children)
+  for (PersonId c : familyChildren(dead))
     if (w.person(c).alive()) kin.push_back(c);
   if (dead.partner != kNone && w.person(dead.partner).alive()) kin.push_back(dead.partner);
   if (dead.household != kNone)
@@ -390,7 +397,7 @@ void onDeathLegacy(World& w, PersonId deadId) {
   if (d.household != kNone && w.household(d.household).members.size() == 1) {
     Household& h = w.household(d.household);
     std::vector<HouseholdId> heirs;
-    for (PersonId c : d.children)
+    for (PersonId c : familyChildren(d))
       if (w.person(c).alive() && w.person(c).household != kNone) heirs.push_back(w.person(c).household);
     if (!heirs.empty()) {
       for (HouseholdId hh : heirs) w.household(hh).wealth += h.wealth / double(heirs.size());

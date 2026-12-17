@@ -561,6 +561,14 @@ static PersonId orphanToAdopt(const World& w) {
     if (!c.alive() || c.ageYears(w.today) >= w.cfg.population.adultAge) continue;
     if (c.adoptiveParents[0] != kNone || c.adoptiveParents[1] != kNone || c.partner != kNone) continue;
     if ((c.mother != kNone && w.person(c.mother).alive()) || (c.father != kNone && w.person(c.father).alive())) continue;
+    if (c.soul != kNone) continue; // never the player's character
+    // Already taken in by kin or a foster family (rehomeOrphans): they stay where they are.
+    if (c.household != kNone) {
+      bool grownUp = false;
+      for (PersonId m : w.household(c.household).members)
+        grownUp = grownUp || w.person(m).ageYears(w.today) >= w.cfg.population.adultAge;
+      if (grownUp) continue;
+    }
     if (best == kNone || c.birthDay > w.person(best).birthDay) best = id; // w.living is in id order: ties keep the lower id
   }
   return best;
