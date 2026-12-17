@@ -5867,7 +5867,7 @@
         }
       ],
       "simStatus": "needs_sim",
-      "note": "SIM-17 (agreed 17 Dec): building(self.household.home).listed; fires once per household. Plaque text is templates.HeritagePlaque."
+      "note": "SIM-17 (#295): building(self.household.home).listed; fires once per person (cooldown 99), so each adult in the house can get it. The sim lists one occupied house 60+ years old, Worn or better, about 3% a year. Plaque text is templates.HeritagePlaque."
     },
     {
       "id": "adult_town_hall_ashes",
@@ -5904,7 +5904,7 @@
         }
       ],
       "simStatus": "implemented",
-      "note": "QA-31 / SIM-16 (Allegedly): Town Hall can burn (rare civic event, about 0.4% a year) and stand as an EmptyLot until the treasury rebuilds it about 6 years later. Public records kept there are lost; the Almanac is permanent and survives. Fires once per life while the lot is empty."
+      "note": "QA-31 / SIM-16 (Allegedly): Town Hall can burn (rare civic event, about 0.2% a year) and stand as an EmptyLot until the treasury rebuilds it about 6 years later. Public records kept there are lost; the Almanac is permanent and survives. Fires once per life while the lot is empty. Sealed letters waiting for their day survive the fire."
     }
   ]
 }
