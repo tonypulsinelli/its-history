@@ -107,7 +107,8 @@ void speechChecks(Report& r, Mix& m, int scale) {
     const size_t chars = charCount(out);
     r.check(chars <= cap, "a bubble fits maxChars (" + std::to_string(chars) + " > " + std::to_string(cap) + " characters)", rp,
             out == "Something private happened." || out == "Something private happened...." ? "UI-Q1 bubbleText's safeText fallback (27 bytes) ignores maxChars" : nullptr);
-    r.check(out.size() <= 4 * cap, "a bubble's bytes stay within 4 per allowed character", rp);
+    // Up to 3 uncounted continuation bytes may lead and follow each character: 4n+3.
+    r.check(out.size() <= 4 * cap + 3, "a bubble's bytes stay within 4 per allowed character (+3)", rp);
     r.check(clean(out), "a bubble never shows intimate wording", rp);
     if (validUtf8(line)) r.check(validUtf8(out), "a bubble never splits a UTF-8 character", rp);
     r.check(bubbleText(line, maxChars) == out, "bubbleText deterministic", rp);
