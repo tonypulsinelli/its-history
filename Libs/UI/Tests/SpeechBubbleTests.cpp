@@ -17,6 +17,11 @@ SpeechInput say(int id, const char* line, double cm, bool toPlayer = false, bool
   s.onScreen = onScreen;
   return s;
 }
+size_t utf8Chars(const std::string& s) {
+  size_t n = 0;
+  for (unsigned char c : s) n += (c & 0xC0) != 0x80;
+  return n;
+}
 } // namespace
 
 TEST_CASE(ui_speech_picks_player_first_then_nearest) {
@@ -53,8 +58,8 @@ TEST_CASE(ui_speech_text_is_trimmed_safe_and_whole_words) {
   CHECK(t[t.size() - 4] != ' ');
   // Multi-byte characters are never cut in half.
   const std::string accents = "Caf\xC3\xA9 caf\xC3\xA9 caf\xC3\xA9 caf\xC3\xA9 caf\xC3\xA9 caf\xC3\xA9";
-  const std::string a = bubbleText(accents, 13); // cut lands mid-character
-  CHECK(a.size() <= 13);
+  const std::string a = bubbleText(accents, 13); // the limit counts characters, not bytes
+  CHECK(utf8Chars(a) <= 13 && a.size() > 13);
   CHECK(a.substr(a.size() - 3) == "...");
   for (size_t i = 0; i + 3 < a.size(); ++i) {
     const unsigned char c = static_cast<unsigned char>(a[i]);
@@ -125,4 +130,18 @@ TEST_CASE(ui_speech_nan_distance_hides_the_bubble) {
   const double nan = std::numeric_limits<double>::quiet_NaN();
   const std::vector<SpeechBubbleVM> v = pickSpeechBubbles({say(1, "Odd.", nan), say(2, "Fine.", 400)}, r);
   CHECK(v.size() == 1 && v[0].personId == 2);
+}
+
+TEST_CASE(ui_speech_limit_counts_letters_not_bytes) {
+  // 100 Cyrillic letters (200 bytes) fit a 140-character bubble whole.
+  std::string cyr;
+  for (int i = 0; i < 20; ++i) cyr += "\xD0\x94\xD0\xBE\xD0\xBC\xD0\xB0 "; // "Дома " x20 = 100 characters
+  while (!cyr.empty() && cyr.back() == ' ') cyr.pop_back();
+  CHECK(bubbleText(cyr, 140) == cyr);
+  const std::string cut = bubbleText(cyr + " " + cyr, 140);
+  CHECK(utf8Chars(cut) <= 140 && utf8Chars(cut) > 70);
+  CHECK(cut.substr(cut.size() - 3) == "...");
+  // Stray continuation bytes can't hide a long line behind a small count.
+  const std::string junk(600, '\x80');
+  CHECK(bubbleText(junk, 140).size() <= 140 * 4);
 }

@@ -43,6 +43,10 @@
       "text": "Unhurried: about twenty-four hours a life"
     },
     {
+      "id": "preset_demo",
+      "text": "Demo: about forty minutes a life"
+    },
+    {
       "id": "death_card_name",
       "text": "{name}"
     },
@@ -73,7 +77,7 @@
       "id": "death_card_young",
       "text": [
         "Not long enough.",
-        "{first} was {age}."
+        "Too soon. Far too soon."
       ]
     },
     {
@@ -129,18 +133,18 @@
     {
       "id": "rebirth_line",
       "text": [
-        "{first} {surname} was born on {house}.",
-        "A {surname}, this time.",
+        "{first} {surname} was born at {house}.",
+        "The {surname} family, this time.",
         "You are {first} now."
       ]
     },
     {
       "id": "rebirth_line_same_house",
-      "text": "Born on {house}. You know this hallway."
+      "text": "Born at {house}. You know this hallway."
     },
     {
       "id": "rebirth_line_descendant",
-      "text": "Born a {surname}. The family has your eyes, or you have theirs."
+      "text": "Born into the {surname} family. They have your eyes, or you have theirs."
     },
     {
       "id": "rebirth_choice_prompt",
@@ -224,7 +228,7 @@
     {
       "id": "almanac_page_header",
       "text": [
-        "Four Signs for {first}, written the year {he_she} was born.",
+        "Four Signs for {first}, written the year of {his_her} birth.",
         "{name}: four Signs, in a hand nobody in town can match."
       ]
     },

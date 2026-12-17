@@ -108,6 +108,7 @@ struct EchoGlow {
 
 EchoGlow evaluateEcho(const Config& c, const EchoInput& in);
 
+
 // ---- Chimney smoke ------------------------------------------------------------
 
 struct SmokeInput {
@@ -152,6 +153,48 @@ void smokePuffs(const Config& c, const Smoke& s, uint64_t buildingId, double t, 
 // facing, z is up; y stays 0. Wind drift is world-space, so the caller adds
 // it (windCarry * age, see BreathDef::windCarryCmPerSec and breathAge).
 void breathPuffs(const Config& c, double intensity, uint64_t personId, double t, std::vector<Puff>& out);
+
+// Amber motes rising off a strong echo (EchoGlow::motesPerSec > 0), stateless:
+// slots born on a fixed clock, shown when their hash is under the rate (fading
+// in near the threshold). Offsets are cm from the object's bounds centre; motes
+// start inside the lower half of its box (extent = half sizes) and rise.
+// Puff::scale is the quad scale; colour is EchoDef::colour. `out` is cleared first.
+void echoMotes(const Config& c, const EchoGlow& g, uint64_t objectId, double extentX, double extentY, double extentZ,
+               double t, std::vector<Puff>& out);
+
+// ---- The Falls ------------------------------------------------------------------
+
+// Lighting's FIHWaterState, the fields we read (0..1), plus the Falls' size
+// from Town and the wind turned into the Falls' frame by the caller.
+struct FallsInput {
+  double spray = 0.0, mist = 0.0, foam = 0.0, rainbow = 0.0;
+  double flow = 1.0;          // FallsFlow
+  double ice = 0.0;           // FallsIce: frozen water throws nothing
+  double windX = 0.0, windY = 0.0; // wind * direction, in the Falls' frame (-1..1)
+  double widthCm = 1200.0;    // lip width
+  double quality = 1.0;       // Quality::scale for the current level
+};
+
+enum class FallsPart { Spray = 0, Mist = 1, Foam = 2 };
+
+struct FallsLevels {
+  double part[3] = {0.0, 0.0, 0.0}; // spray, mist, foam after flow and ice
+  double rainbowAlpha = 0.0;        // the rainbow quad, already scaled by mist
+};
+FallsLevels evaluateFalls(const Config& c, const FallsInput& in);
+
+// How much of the rainbow shows from where the camera stands: a bow only
+// appears with the sun behind you. viewCos = cosine between the camera's line
+// of sight to the bow and Lighting's RainbowAzimuthDeg (antisolar) direction.
+double rainbowOpacity(const Config& c, const FallsLevels& lv, double viewCos);
+
+// The particles of one part at time t, in the Falls' frame. Stateless like
+// smoke: fixed slots on a clock, a slot shows when its hash is under the
+// level (fading in near the threshold), and its spot is re-drawn each cycle.
+// Foam lies flat on the pool (the caller draws it face-up); spray and mist
+// face the camera. `out` is cleared first.
+void fallsPuffs(const Config& c, const FallsInput& in, const FallsLevels& lv, FallsPart part, double t,
+                std::vector<Puff>& out);
 
 // ---- Time-skip layer ------------------------------------------------------------
 

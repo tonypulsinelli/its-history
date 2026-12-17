@@ -46,3 +46,31 @@ TEST_CASE(ui_day_plan_strings_are_clean) {
     CHECK_MSG(s.find("die") == std::string::npos && s.find("death") == std::string::npos, s);
   }
 }
+
+TEST_CASE(ui_day_plan_dares) {
+  std::vector<DayDareInput> dares(3);
+  dares[0].id = "cart";
+  dares[0].label = "Ride the cart down Church Lane";
+  dares[0].place = "park";
+  dares[1].id = "falls";
+  dares[1].label = "Jump at the Falls";
+  dares[1].tier = GplDareTier::Deadly;
+  dares[1].place = "the_falls";
+  dares[1].cooldownSeasonsLeft = 2;
+  dares[2].id = "girders";
+  dares[2].label = "Walk the bridge girders";
+  dares[2].tier = GplDareTier::Reckless;
+  dares[2].available = false;
+  dares[2].reason = "You're too young.";
+  const DayPlanVM p = buildDayPlan({}, {}, false, {}, dares);
+  CHECK(p.daresHeading == "Dares" && p.dares.size() == 3);
+  CHECK(p.dares[0].enabled && p.dares[0].hint == "A dare, in the park" && p.dares[0].reason.empty());
+  CHECK(!p.dares[1].enabled && p.dares[1].hint == "A real risk" && p.dares[1].reason == "Not again for 2 seasons.");
+  CHECK(!p.dares[2].enabled && p.dares[2].hint == "A reckless dare" && p.dares[2].reason == "You're too young.");
+  // The old overload has no dares; every string stays clean.
+  CHECK(buildDayPlan({}, {}, false, {}).dares.empty());
+  for (const std::string& s : dayPlanStrings(p)) {
+    CHECK_MSG(!containsIntimateWording(s), s);
+    CHECK_MSG(s.find("die") == std::string::npos && s.find("death") == std::string::npos, s);
+  }
+}

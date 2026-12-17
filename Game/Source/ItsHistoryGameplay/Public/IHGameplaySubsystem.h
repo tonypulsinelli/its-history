@@ -28,6 +28,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnBeatRequested, const FIHObliga
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnSeasonEnded, const FIHSeasonSummary&, Summary);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnActivityChanged, const FIHActivityView&, Activity);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FIHOnGameplayMoment, FName, Id, FText, Label);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FIHOnGameplayMomentWith, FName, Id, FText, Label, int32, OtherPersonId);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FIHOnSignsChanged, const TArray<FIHSignView>&, Signs);
 
 UCLASS()
@@ -99,10 +100,25 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void ReturnToDirector();
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") bool SkipAhead();
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void LiveOutTheYears();
+	// --- demo hooks (GPL-06: Slice's M1 tour; console ih.gpl.autopilot, ih.gpl.nextmilestone) ---
+	// Autopilot on or off now, whatever the UI last asked (a later SetAutopilot still wins).
+	// On: an idle character picks at once instead of waiting out the current half hour.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void SetAutopilotForced(bool bOn);
+	// Runs the clock at Ultra, through the same speed request Skip ahead uses, until the
+	// next milestone moment fires; that moment then takes the clock as usual and the
+	// director has it back after EndMoment. While skipping, stance pickers and beat cards
+	// are skipped (last stance kept) and a loop day doesn't slow it. The player picking a
+	// speed (SetPlayerSpeed or any outside SetSpeed) cancels it. Gameplay never steps the
+	// sim: Slice's subsystem still runs the clock. False when no life is being lived.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") bool SkipToNextMilestone();
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") bool IsSkippingToMilestone() const { return bSkipToMilestone; }
 	// A milestone or other moment: drops to Normal (pauses if bPause) and ends a manual speed.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void BeginMoment(FName Id, bool bPause);
 	// The player dismissed the moment's card: the director takes the clock back.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Gameplay") void EndMoment();
+	// True between BeginMoment and EndMoment; OpenMomentId is that moment's id (NAME_None when closed).
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") bool IsMomentOpen() const { return bMoment; }
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Gameplay") FName GetOpenMomentId() const { return bMoment ? OpenMomentId : NAME_None; }
 
 	// --- events ------------------------------------------------------------------
 	// School or work is starting and no stance is set this season. If nothing is
@@ -114,6 +130,11 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Gameplay") FIHOnActivityChanged OnActivityChanged;
 	// Milestones (age and event), omens met, loop days, dares: the UI and audio cue on these.
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Gameplay") FIHOnGameplayMoment OnMoment;
+	// Fires right alongside OnMoment, for every moment, with the same Id and Label plus
+	// the sim person id of the other person in it, or -1: the friend, partner or spouse
+	// (first_friend, first_love, wedding), the newborn (child_born), the deceased (loss).
+	// For Cinematics, who frames the scene on that person.
+	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Gameplay") FIHOnGameplayMomentWith OnMomentWith;
 	// At a season close, when any Sign changed band (None, Faint, Strong, Peak:
 	// edges at progress signs.signsFrom, intensity signs.strongFrom and 1). Carries GetSigns().
 	UPROPERTY(BlueprintAssignable, Category = "ItsHistory|Gameplay") FIHOnSignsChanged OnSignsChanged;
@@ -146,10 +167,18 @@ private:
 	// Every sim fact, by id (bound to the sim's native fact event).
 	void HandleFactId(int32 FactId);
 	void LoadBeats();
+	void LoadSignHints();
 	void DealBeat();
 	int32 CareerLevel() const;
 	// A milestone moment: Narrative's scene text when there is one, else the label.
-	void FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child);
+	// With = the other person for OnMomentWith (-1 = none).
+	void FireMilestone(FName Id, int32 SimDay, int32 Other, int32 Child, int32 With = -1);
+	// Broadcasts OnMoment, then OnMomentWith with the same Id and Label.
+	void BroadcastMoment(FName Id, const FText& Label, int32 OtherPersonId = -1);
+	// The pacing in effect for the current pace preset (brief cards at Demo, GPL-04);
+	// sets Slice's pace scale. Runs at each new life and when the preset changes.
+	void RefreshPace();
+	double PresetSecondsPerSimDay() const;
 	// Season close: fire OnSignsChanged if any Sign's band moved since the last close.
 	void RefreshSigns(bool bBroadcast);
 
@@ -166,15 +195,21 @@ private:
 	int32 LifePerson = -1;
 	double LastSimTime = -1.0; // sim day + alpha we last advanced to
 	int32 LastPlayedDay = -1;
+	int32 BirthPlayedDay = -1; // the played day the life was first seen on (no dawn card closes it)
 	float LastAge = 0.f;
 	bool bAutopilot = true;
 	bool bPlayerOverride = false;
 	bool bSettingSpeed = false;   // our own SetSpeed calls aren't the player's
 	bool bMoment = false;
 	bool bMomentPauses = false;
+	FName OpenMomentId;
 	bool bStancePending = false;
 	bool bBeatAsked = false;
 	bool bSkipping = false;
+	bool bSkipToMilestone = false; // SkipToNextMilestone: Ultra until the next milestone moment
+	bool bMilestoneMoment = false; // the moment is a milestone card (brief cards end it by themselves)
+	float MomentHeldSeconds = 0.f;
+	double PaceSecondsPerSimDay = -1.0; // the preset pace RefreshPace last saw
 	double SkipHoursLeft = 0.0; // played hours until the skip target
 	double CalmHours = 0.0;
 	int32 DaresToday = 0;

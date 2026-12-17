@@ -15,6 +15,11 @@
 
 #include "IHLightingConfig.h"
 
+IH_LGT_BEGIN
+#include "ItsHistoryLighting/Water.h"
+#include "ItsHistoryLighting/Interior.h"
+IH_LGT_END
+
 namespace
 {
 	ihl::Config& LightConfig()
@@ -23,6 +28,45 @@ namespace
 		return Config;
 	}
 	bool bConfigLoaded = false;
+	ihl::WaterConfig& WaterConfig()
+	{
+		static ihl::WaterConfig Config = ihl::defaultWaterConfig();
+		return Config;
+	}
+	ihl::InteriorConfig& InteriorConfig()
+	{
+		static ihl::InteriorConfig Config = ihl::defaultInteriorConfig();
+		return Config;
+	}
+
+	// Reads Data/Lighting/<File> (staged copy first, then the repo next to Game/) with Load; false = not found.
+	template <typename TConfig, typename TLoad>
+	void LoadLightingFile(const TCHAR* File, TConfig& Out, const TConfig& Defaults, TLoad Load)
+	{
+		Out = Defaults;
+		const FString Candidates[] = {
+			FPaths::ProjectContentDir() / TEXT("ItsHistory/Core/Data/Lighting") / File,
+			FPaths::ProjectDir() / TEXT("../Data/Lighting") / File,
+		};
+		for (const FString& Path : Candidates)
+		{
+			FString Text;
+			if (!FFileHelper::LoadFileToString(Text, *Path)) continue;
+			TConfig Loaded = Defaults;
+			std::string Error;
+			if (Load(std::string(TCHAR_TO_UTF8(*Text)), Loaded, Error))
+			{
+				Out = Loaded;
+				UE_LOG(LogItsHistory, Log, TEXT("Lighting: read %s"), *Path);
+			}
+			else
+			{
+				UE_LOG(LogItsHistory, Error, TEXT("Lighting: %s rejected (%s); using the built-in values."), *Path, UTF8_TO_TCHAR(Error.c_str()));
+			}
+			return;
+		}
+		UE_LOG(LogItsHistory, Warning, TEXT("Lighting: %s not found; using the built-in values."), File);
+	}
 
 	FLinearColor ToLinear(const ihl::Rgb& C)
 	{
@@ -44,6 +88,10 @@ const ihl::Config& IHLightingConfig()
 void AIHLightingAtmosphere::ReloadConfig()
 {
 	bConfigLoaded = true;
+	LoadLightingFile(TEXT("water.json"), WaterConfig(), ihl::defaultWaterConfig(),
+		[](const std::string& T, ihl::WaterConfig& C, std::string& E) { return ihl::loadWaterConfig(T, C, E); });
+	LoadLightingFile(TEXT("interior.json"), InteriorConfig(), ihl::defaultInteriorConfig(),
+		[](const std::string& T, ihl::InteriorConfig& C, std::string& E) { return ihl::loadInteriorConfig(T, C, E); });
 	LightConfig() = ihl::defaultConfig();
 	// Staged copy first (packaged builds), then the repo's Data/ next to Game/.
 	const FString Candidates[] = {
@@ -150,6 +198,61 @@ void AIHLightingAtmosphere::SetLightOverride(int32 InSeason, float InHour, int32
 	OverrideSeason = InSeason >= 0 && InSeason < 4 ? InSeason : -1;
 	OverrideWeather = InWeather >= 0 && InWeather < int32(ihl::Weather::Count) ? InWeather : -1;
 	SetHourOverride(InHour);
+	WaterAge = 1e9f; // the look changed: refresh the water next tick
+}
+
+void AIHLightingAtmosphere::SetSimWeather(bool bStorm, bool bFlood)
+{
+	if (bStorm != bSimStorm || bFlood != bSimFlood) WaterAge = 1e9f;
+	bSimStorm = bStorm;
+	bSimFlood = bFlood;
+}
+
+FIHRoomLight AIHLightingAtmosphere::EvaluateRoomLight(FName RoomKind, bool bOccupied, bool bAsleep, float WindowAzimuthDeg,
+	float WindowSize, float Upkeep, int32 HouseId) const
+{
+	ihl::Input In;
+	In.worldSeed = LastSeed;
+	In.playedDay = LastPlayedDay;
+	In.clockHour = GetHour();
+	In.forceSeason = OverrideSeason;
+	In.forceWeather = OverrideWeather;
+	In.simStorm = bSimStorm;
+	In.simFlood = bSimFlood;
+	const ihl::LightState Outdoor = ihl::evaluate(IHLightingConfig(), In);
+
+	ihl::InteriorInput R;
+	if (!ihl::roomKindFromString(std::string(TCHAR_TO_UTF8(*RoomKind.ToString().ToLower())), R.room))
+	{
+		UE_LOG(LogItsHistory, Warning, TEXT("Lighting: unknown room kind '%s', lighting it as a living room."), *RoomKind.ToString());
+	}
+	R.occupied = bOccupied;
+	R.asleep = bAsleep;
+	R.windowAzimuthDeg = WindowAzimuthDeg;
+	R.windowSize = FMath::Clamp(WindowSize, 0.f, 1.f);
+	R.upkeep = FMath::Clamp(Upkeep, 0.f, 1.f);
+	R.worldSeed = LastSeed;
+	R.playedDay = LastPlayedDay;
+	R.houseId = HouseId;
+	const ihl::InteriorLight L = ihl::evaluateInterior(InteriorConfig(), Outdoor, R);
+
+	FIHRoomLight Out;
+	Out.Daylight = float(L.daylight);
+	Out.DaylightColor = ToLinear(L.daylightColor);
+	Out.SunPatch = float(L.sunPatch);
+	Out.Ambient = float(L.ambient);
+	Out.AmbientColor = ToLinear(L.ambientColor);
+	Out.Lamps = float(L.lamps);
+	Out.LampColor = ToLinear(L.lampColor);
+	Out.bFluorescent = L.fluorescent;
+	Out.LampCandela = float(L.lampCandela);
+	Out.LampFlicker = float(L.lampFlicker);
+	Out.Tv = float(L.tv);
+	Out.TvColor = ToLinear(L.tvColor);
+	Out.WindowEmissive = float(L.windowEmissive);
+	Out.WindowColor = ToLinear(L.windowColor);
+	Out.ExposureBias = float(L.exposureBias);
+	return Out;
 }
 
 void AIHLightingAtmosphere::Tick(float DeltaSeconds)
@@ -167,6 +270,9 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 	In.clockHour = GetHour();
 	In.forceSeason = OverrideSeason;
 	In.forceWeather = OverrideWeather;
+	In.simStorm = bSimStorm;
+	In.simFlood = bSimFlood;
+	LastSeed = In.worldSeed;
 	const ihl::Config& C = IHLightingConfig();
 	const ihl::LightState L = ihl::evaluate(C, In);
 
@@ -234,6 +340,32 @@ void AIHLightingAtmosphere::Tick(float DeltaSeconds)
 	State.Puddles = float(L.puddles);
 	State.SnowCover = float(L.snowCover);
 	State.AirTempC = float(L.airTempC);
+
+	// LGT-05: the water rebuilds the day so far (~48 light evaluations), so refresh it on a timer.
+	WaterAge += DeltaSeconds;
+	if (WaterAge >= WaterRefreshSeconds)
+	{
+		WaterAge = 0.f;
+		const ihl::WaterState W = ihl::evaluateWater(WaterConfig(), L, ihl::waterInputFor(In, &C));
+		Water.FallsFlow = float(W.fallsFlow);
+		Water.RiverLevel = float(W.riverLevel);
+		Water.RiverSpeed = float(W.riverSpeed);
+		Water.Turbidity = float(W.turbidity);
+		Water.Runoff = float(W.runoff);
+		Water.RiverIce = float(W.riverIce);
+		Water.FallsIce = float(W.fallsIce);
+		Water.Icicles = float(W.icicles);
+		Water.Spray = float(W.spray);
+		Water.Mist = float(W.mist);
+		Water.MistColor = ToLinear(W.mistColor);
+		Water.Rainbow = float(W.rainbow);
+		Water.RainbowAzimuthDeg = float(W.rainbowAzimuthDeg);
+		Water.Foam = float(W.foam);
+		Water.Tint = ToLinear(W.tint);
+		Water.Ripple = float(W.ripple);
+		Water.Roar = float(W.roar);
+		Water.bFlood = bSimFlood;
+	}
 	if (bWeatherChanged)
 	{
 		bHaveWeather = true;
