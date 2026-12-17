@@ -405,14 +405,15 @@ class YardTests(unittest.TestCase):
         glass = sum(len(m.slots.get("Glass", ([], [], [], []))[2]) for m in self.y.meshes.values())
         self.assertLessEqual(glass, 0)
 
-    def test_only_paving_is_baked(self):
-        # TWN-16: World's runtime dressing owns fences, mailboxes and yard props; only the
-        # walks and driveways are baked, and their rows plus every other row stay as hints
+    def test_yard_is_baked_without_cars(self):
+        # TWN-16: Town owns the yard (paving, fences, house mailboxes, back-yard props); the
+        # cars are Vehicles' and stay only as rows
+        slots = set()
         for mesh in self.y.meshes.values():
-            self.assertLessEqual(set(mesh.slots), set(yards.BAKED_SLOTS), mesh.name)
-        self.assertGreater(sum(m.triangle_count() for m in self.y.meshes.values()), 1000)
-        kinds = {r[0] for r in self.y.instances}
-        self.assertLessEqual({"walk_slab", "drive_slab", "mailbox", "car"}, kinds)
+            slots |= {k for k, v in mesh.slots.items() if v[2]}
+        self.assertEqual(slots, set(yards.BAKED_SLOTS))
+        self.assertNotIn("CarBody", slots)
+        self.assertNotIn("Glass", slots)
 
 if __name__ == "__main__":
     unittest.main()

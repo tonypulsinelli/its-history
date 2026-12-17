@@ -1,4 +1,4 @@
-"""ith_town_dressing -- walks, driveways and wild land beyond Wren Street (TWN-10/11/12, TWN-16).
+"""ith_town_dressing -- yards and wild land beyond Wren Street (TWN-10/11/12, TWN-16).
 
 A game by Apoth/TP. Not yet proven on the PC: the first runner pass is the proof.
 
@@ -6,11 +6,11 @@ What it does (safe to re-run; it only replaces its own assets and actors):
   1. Writes the grey-box meshes into SourceArt/Town/Generated/ with streetdress.py, yards.py
      and wild.py (in that order: yards keep off the street pieces, trees off both). Since
      TWN-16 only what no other studio places is baked:
-       SM_ITH_Town_Yard_<District>    front walks and driveways (paving, ramped to the sidewalks)
+       SM_ITH_Town_Yard_<District>    front walks and driveways, fences, house mailboxes, back-yard props
        SM_ITH_Town_Wild_<Zone>        woods, riverbank, fields, orchard, Founders' Green
      Not baked (their rows stay in the JSON as measured position hints): signs, poles and wires,
-     hydrants, bus stops, fences, mailboxes and yard props (World's runtime dressing,
-     AIHStreetDressing), lamps and street trees (Slice's town director), cars (Vehicles). So no
+     hydrants, bus stops (World's runtime dressing, AIHStreetDressing), lamps and street trees
+     (Slice's town director), cars (Vehicles). So no
      SM_ITH_Town_Street_<District> is made, and an earlier run's Street actors are removed.
   2. Imports them under /Game/ItsHistory/Town/Meshes (Interchange layout,
      Meshes/<Name>/StaticMeshes/<Name>) and saves everything there.

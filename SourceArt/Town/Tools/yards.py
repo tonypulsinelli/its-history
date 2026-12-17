@@ -107,10 +107,11 @@ SLOTS = {
 for _k, _v in SLOTS.items():
     tm.SLOTS.setdefault(_k, _v)
 
-# TWN-16: only the paving is baked (front walks and driveways, ramped to the sidewalks). World's
-# runtime dressing (AIHStreetDressing, WLD-10) owns fences, mailboxes and back-yard props, and
-# Vehicles the cars; their rows stay in yard_dressing.json as measured position hints.
-BAKED_SLOTS = ("Concrete", "Asphalt")
+# TWN-16: the yard is Town's: walks and driveways, fences, house mailboxes and back-yard props
+# (World's runtime lot layer has no picket fences, house mailboxes, swing sets, clotheslines or
+# garden beds; it adds bins, bikes and hoops, and World leaves lot fences to Town). Only the cars
+# are not baked: Vehicles parks the fleet; their rows stay as spot hints.
+BAKED_SLOTS = ("Concrete", "Asphalt", "Picket", "ChainLink", "Metal", "Wood", "Soil")
 
 pick = dist.pick
 GRID = 20.0
@@ -592,7 +593,7 @@ class Yards:
         for lot in houses:
             self.lot(lot)
         self.fences()
-        for m in self.meshes.values():  # bake only the paving (TWN-16)
+        for m in self.meshes.values():  # everything but the cars (TWN-16)
             m.slots = {k: v for k, v in m.slots.items() if k in BAKED_SLOTS}
         return self
 
