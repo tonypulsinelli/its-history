@@ -123,7 +123,23 @@ std::vector<FateEvent> ageThroughGap(Plan& plan, const Catalog& cat, const Rules
       if (gap.listed) removeBp = removeBp * rules.listedKeepPct / 100;
       const bool holds = isRoom(d->category) && restsOnIt(plan, cat, p);
       // Bare walls stay with their room; a house is never left without a roof.
-      const bool canRemove = !holds && d->category != Category::Wall && d->category != Category::Roof;
+      bool canRemove = !holds && d->category != Category::Wall && d->category != Category::Roof;
+      // Nor without a way in: the last door to the outside stays (QA-LF-BLD-4), and so
+      // does a room whose removal would take every outside door with it.
+      if (canRemove) {
+        const int doors = exteriorDoorCount(plan, cat);
+        if (doors > 0 && isExteriorDoor(plan, cat, p) && doors == 1) canRemove = false;
+        if (canRemove && doors > 0 && isRoom(d->category)) {
+          std::vector<uint32_t> with;
+          attachments(plan, cat, p, with);
+          int going = 0;
+          for (uint32_t u : with) {
+            const int at = plan.indexOf(u);
+            if (at >= 0 && isExteriorDoor(plan, cat, plan.pieces[size_t(at)])) ++going;
+          }
+          if (going == doors) canRemove = false;
+        }
+      }
       if (canRemove && rollBp(gap.seed, uid, int(oi) * 2) < removeBp) {
         if (isRoom(d->category)) {
           std::vector<uint32_t> with;

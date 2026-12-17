@@ -88,9 +88,9 @@ bool allInOwnRoom(const Plan& plan, const Catalog& cat, const Builder& who, cons
 // Who may act at all, before looking at where. `ownRoomOk` is whether the
 // target sits in the builder's own room (computed by the caller when it matters).
 Refusal personCheck(const Rules& rules, const Builder& who, const PieceDef& d, bool ownRoomOk) {
-  if (who.ageYears < rules.teenAge) return Refusal::TooYoung;
+  if (!(who.ageYears >= rules.teenAge)) return Refusal::TooYoung; // NaN age is too young
   // Teens (Apoth/TP, 16 Dec 2026): any interior work anywhere in the home, no additions.
-  if (who.ageYears < rules.adultAge && !d.teen) return Refusal::TeenInteriorOnly;
+  if (!(who.ageYears >= rules.adultAge) && !d.teen) return Refusal::TeenInteriorOnly;
   if (!who.owns) {
     if (!who.tenant) return Refusal::NotOwner;
     const bool indoorDecor = (d.category == Category::Furniture && !d.outdoor) || d.category == Category::Surface;
@@ -160,6 +160,8 @@ Refusal placeGeometry(const Plan& plan, const Catalog& cat, const Rules& rules, 
       return Refusal::Ok;
     }
     case Category::Roof: {
+      // Same bounds as load() checks, so an edit never makes an unloadable save (QA-LF-BLD-3).
+      if (!plan.inLot(a.x, a.y) || a.floor < -10 || a.floor > 10) return Refusal::OutsideLot;
       if (topFloor(plan, cat) < 0) return Refusal::NoSupport;
       return Refusal::Ok; // replaces the current roof style
     }
@@ -303,7 +305,7 @@ Verdict checkDemolish(const Plan& plan, const Catalog& cat, const Rules& rules, 
   v.permitFee = rules.permitFee;
   v.permitDays = rules.permitDays;
   const double due = v.cost + ((v.permit && !who.permitGranted) ? rules.permitFee : 0);
-  if (due > who.wealth) { v.refusal = Refusal::CantAfford; return v; }
+  if (!(due <= who.wealth)) { v.refusal = Refusal::CantAfford; return v; }
   if (v.permit && !who.permitGranted) { v.refusal = Refusal::NeedsPermit; return v; }
   return v;
 }
@@ -339,7 +341,7 @@ Verdict checkRestore(const Plan& plan, const Catalog& cat, const Rules& rules, c
     v.blocker = 0;
   }
   const double due = v.cost + ((v.permit && !who.permitGranted) ? rules.permitFee : 0);
-  if (due > who.wealth) { v.refusal = Refusal::CantAfford; return v; }
+  if (!(due <= who.wealth)) { v.refusal = Refusal::CantAfford; return v; }
   if (v.permit && !who.permitGranted) { v.refusal = Refusal::NeedsPermit; return v; }
   return v;
 }
@@ -368,7 +370,7 @@ Verdict checkAction(const Plan& plan, const Catalog& cat, const Rules& rules, co
   if (!v.ok()) return v;
   v.blocker = 0;
   const double due = v.cost + ((v.permit && !who.permitGranted) ? rules.permitFee : 0);
-  if (due > who.wealth) { v.refusal = Refusal::CantAfford; return v; }
+  if (!(due <= who.wealth)) { v.refusal = Refusal::CantAfford; return v; }
   if (v.permit && !who.permitGranted) { v.refusal = Refusal::NeedsPermit; return v; }
   return v;
 }
@@ -627,7 +629,7 @@ Verdict runKit(Plan& work, const Catalog& cat, const Rules& rules, const Builder
   total.permitDays = total.permit ? rules.permitDays : 0;
   if (total.ok()) {
     const double due = total.cost + ((total.permit && !who.permitGranted) ? total.permitFee : 0);
-    if (due > who.wealth) total.refusal = Refusal::CantAfford;
+    if (!(due <= who.wealth)) total.refusal = Refusal::CantAfford;
   }
   return total;
 }
@@ -659,7 +661,7 @@ std::vector<Refusal> availability(const Plan& plan, const Catalog& cat, const Ru
     if (r == Refusal::Ok && extendsBuilding(d) && who.buildingCondition < rules.minConditionToExtend) r = Refusal::NeedsRepair;
     if (r == Refusal::Ok && d.signature && who.signatureUsed) r = Refusal::SignatureUsed;
     const double due = (d.signature ? 0.0 : double(d.cost)) + ((d.permit && !who.permitGranted) ? rules.permitFee : 0);
-    if (r == Refusal::Ok && due > who.wealth) r = Refusal::CantAfford; // same sum as checkAction()
+    if (r == Refusal::Ok && !(due <= who.wealth)) r = Refusal::CantAfford; // same sum as checkAction()
     if (r == Refusal::Ok && (d.category == Category::UpperRoom || d.category == Category::Basement ||
                              d.category == Category::Roof || d.category == Category::Stairs) &&
         topFloor(plan, cat) < 0)

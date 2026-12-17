@@ -35,7 +35,7 @@ The test prints `Build plan hash`; GCC, Clang and MSVC must print the same.
 
 A player can buy an empty lot and build a whole new house on it (Apoth/TP, 16 Dec 2026). In `Edit.h`:
 
-- `lotPrice(lot, rules)`: cells x `lot_price_per_cell` (20, about a third of a room), twice that for shop and civic lots.
+- `lotPrice(lot, rules)`: cells x `lot_price_per_cell` (90, about a tenth of a room; GPL-07 prices: room 900, permit 225), twice that for shop and civic lots.
 - `houseKit(plan, cat, rules, rooms, storeys)`: place actions for a compact starter house (`rooms` ground rooms, each
   upper floor over the whole footprint, stairs, a street-facing front door, windows, a gable roof). Same layout code as
   `startingPlan()`: centred just behind the setback, moved aside or back if a tree or fence is in the way, shrunk to the
