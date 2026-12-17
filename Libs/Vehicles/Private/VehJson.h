@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-namespace ihv {
+namespace ihveh {
 namespace json {
 
 struct Value {
@@ -27,4 +27,4 @@ std::string formatNumber(double d);
 std::string quote(const std::string& s);
 
 } // namespace json
-} // namespace ihv
+} // namespace ihveh

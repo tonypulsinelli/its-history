@@ -42,6 +42,7 @@ except ImportError:
 
 SCANNED_TAG = "Scanned1"
 SIG_PARAM = "ScannedSig"
+GRAPH_VERSION = "g2"   # bump on any graph change so built masters rebuild (g2: per-instance wear)
 MPC_PATH = "/Game/ItsHistory/World/Materials/MPC_ITH_World"
 # The interface instances, BP and engine rely on. Never rename.
 REQUIRED_PARAMS = ("Wear", "BaseColor", "LayerIndex", "Survivor", "BuildingHeight", "UVScale")
@@ -336,7 +337,8 @@ class _Lazy(dict):
 # ---------------------------------------------------------------------------
 def _common(g, colour, kind):
     P = {}
-    P["W"] = g.scalar("Wear", 0.0)
+    # Wear + PerInstanceCustomData[0] (instanced kit: dressgen bias, Build per-piece wear; 0 otherwise)
+    P["W"] = g.sat(g.add(g.scalar("Wear", 0.0), g.node("MaterialExpressionPerInstanceCustomData", data_index=0)))
     P["base"] = g.vector("BaseColor", colour)
     P["layer"] = g.scalar("LayerIndex", 0.0)
     P["tag"] = g.scalar(SCANNED_TAG, 1.0)
@@ -599,7 +601,7 @@ def missing_required(name, avail, surfaces):
 def signature(name, avail, surfaces):
     """Small integer (exact in a float32) from the master's texture set and this tag."""
     spec = surfaces["masters"][name]
-    items = [SCANNED_TAG]
+    items = [SCANNED_TAG, GRAPH_VERSION]
     for r in spec["required"] + spec["optional"]:
         for mp, src in sorted((avail.get(r) or {}).items()):
             items.append(f"{r}:{mp}:{src['path']}:{src.get('channel')}")
@@ -621,16 +623,33 @@ def _ok(mat):
     return "BaseColor" in vec and "Wear" in sca and SCANNED_TAG in sca
 
 
+def _pin(v):
+    """(expression, output name) for a graph value: a bare expression or an (expression, "R"/"RGB") tuple."""
+    if isinstance(v, tuple):
+        return v[0], v[1]
+    return v, ""
+
+
+def _prop_link(v, prop):
+    e, o = _pin(v)
+    return unreal.MaterialEditingLibrary.connect_material_property(e, o, prop)
+
+
+def _expr_link(v, dst, pin):
+    e, o = _pin(v)
+    return unreal.MaterialEditingLibrary.connect_material_expressions(e, o, dst, pin)
+
+
 def _wire_legacy(out):
-    mel, MP = unreal.MaterialEditingLibrary, unreal.MaterialProperty
-    ok = [mel.connect_material_property(out["base"], "", MP.MP_BASE_COLOR),
-          mel.connect_material_property(out["rough"], "", MP.MP_ROUGHNESS),
-          mel.connect_material_property(out["normal"], "", MP.MP_NORMAL),
-          mel.connect_material_property(out["ao"], "", MP.MP_AMBIENT_OCCLUSION)]
+    MP = unreal.MaterialProperty
+    ok = [_prop_link(out["base"], MP.MP_BASE_COLOR),
+          _prop_link(out["rough"], MP.MP_ROUGHNESS),
+          _prop_link(out["normal"], MP.MP_NORMAL),
+          _prop_link(out["ao"], MP.MP_AMBIENT_OCCLUSION)]
     if "metallic" in out:
-        ok.append(mel.connect_material_property(out["metallic"], "", MP.MP_METALLIC))
+        ok.append(_prop_link(out["metallic"], MP.MP_METALLIC))
     if "mask" in out:
-        ok.append(mel.connect_material_property(out["mask"], "", MP.MP_OPACITY_MASK))
+        ok.append(_prop_link(out["mask"], MP.MP_OPACITY_MASK))
     return ok
 
 
@@ -642,14 +661,14 @@ def _wire_substrate(g, mat, out):
     if "metallic" in out:
         albedo = g.mul(out["base"], g.one_minus(out["metallic"]))
         f0 = g.lerp(g.vec3(0.04, 0.04, 0.04), out["base"], out["metallic"])
-    ok = [mel.connect_material_expressions(albedo, "", slab, "Diffuse Albedo"),
-          mel.connect_material_expressions(out["rough"], "", slab, "Roughness"),
-          mel.connect_material_expressions(out["normal"], "", slab, "Normal")]
+    ok = [_expr_link(albedo, slab, "Diffuse Albedo"),
+          _expr_link(out["rough"], slab, "Roughness"),
+          _expr_link(out["normal"], slab, "Normal")]
     if f0 is not None:
-        ok.append(mel.connect_material_expressions(f0, "", slab, "F0"))
-    ok.append(mel.connect_material_property(slab, "", unreal.MaterialProperty.MP_FRONT_MATERIAL))
+        ok.append(_expr_link(f0, slab, "F0"))
+    ok.append(_prop_link(slab, unreal.MaterialProperty.MP_FRONT_MATERIAL))
     if "mask" in out:
-        ok.append(mel.connect_material_property(out["mask"], "", unreal.MaterialProperty.MP_OPACITY_MASK))
+        ok.append(_prop_link(out["mask"], unreal.MaterialProperty.MP_OPACITY_MASK))
     return ok
 
 

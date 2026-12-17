@@ -200,6 +200,9 @@ footer{padding:28px 0 40px;color:var(--soft);font-size:14px}
  <h2>Every sound going into the game</h2>
  <p class="lead">These are the one-shots the Unreal slice plays for each event, rendered into game files by the same engine you're hearing. Footsteps are on four surfaces with four variations each.</p>
  <div class="ui-grid" id="gameGrid"></div>
+ <h3>Vehicles</h3>
+ <p class="lead">Mono, dry, spatialised in the game. Loops (engine idle and cruise, tyres, the freewheel, a rattle layer the game adds at gain = wear) play once round and a few seconds past the seam; another loop stops the last one. Drive loops sit at a steady cruise: the game sets pitch from speed.</p>
+ <div class="ui-grid" id="vehGrid"></div>
 </div></section>
 
 <footer class="wrap">
@@ -615,6 +618,204 @@ const GAME={
  SKIP_Loop:[16,(t,d,buf)=>{loopRebirth(t,d,buf,motif())},(sr,life)=>loopHead(sr,{tonic:tonicFor(life),head:HEAD})],
 };
 ['Grass','Concrete','Wood','Gravel'].forEach(sf=>{for(let i=1;i<=4;i++)GAME[`FS_${sf}_0${i}`]=[.5,(t,d)=>footstep(sf,t,.9,d)]});
+// ---------- vehicles: engines, tyres, horns (mono; the game spatialises them) ----------
+// Each sound is computed sample by sample into one mono buffer. Loops are exactly periodic, so they
+// wrap with no seam: engine cycles, tones and modulations fit a whole number of times into the loop,
+// noise is filtered circularly (each filter runs over the buffer twice and keeps the second pass) and
+// events wrap round the end. Drive loops sit at a steady cruise; the game sets pitch ~ 0.8 + speed/25.
+const VTAU=2*Math.PI;
+function vcoef(type,f,q,sr){const w=VTAU*Math.min(f,sr*.45)/sr,cs=Math.cos(w),al=Math.sin(w)/(2*q),a0=1+al;let b0,b1,b2;
+ if(type=='lp'){b0=(1-cs)/2;b1=1-cs;b2=b0}else if(type=='hp'){b0=(1+cs)/2;b1=-1-cs;b2=b0}else{b0=al;b1=0;b2=-al}
+ return[b0/a0,b1/a0,b2/a0,-2*cs/a0,(1-al)/a0]}
+// biquad (lp|hp|bp). circ: steady-state response to the input as a periodic signal; else one pass from rest.
+function vf(x,type,f,q,circ=true){const[b0,b1,b2,a1,a2]=vcoef(type,f,q,ctx.sampleRate),n=x.length,y=new Float64Array(n);let x1=0,x2=0,y1=0,y2=0;
+ for(let p=circ?0:1;p<2;p++)for(let i=0;i<n;i++){const xi=x[i],yi=b0*xi+b1*x1+b2*x2-a1*y1-a2*y2;x2=x1;x1=xi;y2=y1;y1=yi;y[i]=yi}return y}
+const vres=(x,f,tau,circ)=>vf(x,'bp',f,Math.max(.5,Math.PI*f*tau),circ); // ringing resonance, time constant tau s
+const vrms=x=>{let s=0;for(let i=0;i<x.length;i++)s+=x[i]*x[i];return Math.sqrt(s/x.length)||1e-9};
+const vwhite=n=>{const o=new Float64Array(n);for(let i=0;i<n;i++)o[i]=rnd()*2-1;return o};
+// layers [signal, dB]: each signal is scaled to unit RMS first, so dB is its level in the mix
+function vmix(n,layers){const o=new Float64Array(n);layers.forEach(([x,dB])=>{if(!x||dB==null)return;const g=Math.pow(10,dB/20)/vrms(x);for(let i=0;i<n;i++)o[i]+=x[i]*g});return o}
+// smooth periodic random curve (-1..1), m knots round the loop (cyclic Catmull-Rom)
+function vcurve(n,m){m=Math.max(2,m);const k=[];for(let j=0;j<m;j++)k.push(rnd()*2-1);const o=new Float64Array(n);
+ for(let i=0;i<n;i++){const x=i/n*m,j=Math.floor(x),f=x-j,p0=k[(j+m-1)%m],p1=k[j%m],p2=k[(j+1)%m],p3=k[(j+2)%m];
+  o[i]=.5*(2*p1+(p2-p0)*f+(2*p0-5*p1+4*p2-p3)*f*f+(3*p1-p0-3*p2+p3)*f*f*f)}return o}
+// running phase (in cycles) of something turning at ~rate per second: a whole number N of cycles in the loop,
+// with a slow speed wobble (wob = relative deviation) that integrates back to N at the end
+function vphase(n,len,rate,wob,m){const N=Math.max(1,Math.round(rate*len)),c=vcurve(n,m||Math.round(len*1.3));let mean=0;for(let i=0;i<n;i++)mean+=c[i];mean/=n;
+ const ph=new Float64Array(n);let a=0;for(let i=0;i<n;i++){ph[i]=a;a+=1+wob*(c[i]-mean)}const k=N/a;for(let i=0;i<n;i++)ph[i]*=k;return{ph,N}}
+const vam=(x,c,d)=>{for(let i=0;i<x.length;i++)x[i]*=1+d*c[i];return x};
+// four-stroke engine. s: the engine, m: its mode (idle or drive). The firing rate gives the harmonics;
+// load sharpens the exhaust pulses (more upper harmonics), opens the intake and adds pipe rasp.
+function vEngine(s,m,len){
+ const sr=ctx.sampleRate,n=Math.round(sr*len),C=s.cyl,{ph,N}=vphase(n,len,m.rpm/120,m.wob),fc=N/len,fire=1/(fc*C);
+ const bal=[];for(let j=0;j<C;j++)bal.push(1+s.imb*(rnd()*2-1));
+ // every firing of the loop: strength (cylinder balance, cycle-to-cycle spread, the odd weak one), timing, pulse width
+ const A=new Float64Array(N*C),OF=new Float64Array(N*C),TW=new Float64Array(N*C);
+ for(let c=0;c<N;c++)for(let j=0;j<C;j++){const k=c*C+j;let a=bal[j]*(1+m.rough*(rnd()+rnd()-1));if(rnd()<(m.misfire||0))a*=.15+.35*rnd();
+  A[k]=a;OF[k]=(j+.5+m.jit*(rnd()-.5))/C;TW[k]=m.tau*(1+.3*m.rough*(rnd()*2-1))}
+ const TT=2*C,TK=new Float64Array(N*TT);for(let i=0;i<N*TT;i++){const a=.5+.5*rnd();TK[i]=rnd()<.5?a:-a} // valve-train ticks
+ const P=new Float64Array(n),E=new Float64Array(n),K=new Float64Array(n),T=new Float64Array(n);
+ let prev=Math.floor((ph[n-1]-N)*TT+.37);
+ for(let i=0;i<n;i++){const p=ph[i],c=Math.floor(p),fr=p-c;let ci=((c%N)+N)%N,jj=-1;
+  for(let q=C-1;q>=0;q--)if(OF[ci*C+q]<=fr){jj=q;break}
+  let k,u;if(jj<0){ci=(ci+N-1)%N;k=ci*C+C-1;u=(fr+1-OF[k])*C}else{k=ci*C+jj;u=(fr-OF[k])*C}
+  const x=u/TW[k];P[i]=A[k]*x*Math.exp(1-x);E[i]=A[k]*Math.exp(-u/(TW[k]*3));K[i]=A[k]*Math.exp(-u*fire/.0016);
+  const ti=Math.floor(p*TT+.37);if(ti!=prev)T[i]=TK[((ti%(N*TT))+N*TT)%(N*TT)];prev=ti}
+ // exhaust: pressure pulses plus the gas breath behind them, through pipe resonances and the silencer
+ const w=vwhite(n),raw=new Float64Array(n);for(let i=0;i<n;i++)raw[i]=P[i]+s.breath*(1+m.load)*E[i]*w[i];
+ const L=[[vf(vf(raw,'lp',s.lp*(1+.6*m.load),.7),'lp',s.lp*(1.5+.6*m.load),.6),0]];
+ s.exh.forEach(([f,q,dB])=>L.push([vf(raw,'bp',f,q),dB+5*m.load]));
+ const ex=vf(vmix(n,L),'hp',24,.7),rs=s.rasp*(.6+.9*m.load);
+ if(rs>0){const r0=vrms(ex);for(let i=0;i<n;i++)ex[i]=Math.tanh(ex[i]/r0*rs)/rs}
+ // intake: roar pulsed by the firings
+ const iw=vwhite(n),ix=new Float64Array(n);for(let i=0;i<n;i++)ix[i]=iw[i]*(.35+E[i]);
+ const intake=vmix(n,[[vf(ix,'bp',s.intakeF||450,1.1),0],[vf(ix,'bp',(s.intakeF||450)*3.4,1.6),-6]]);
+ // diesel combustion knock: a sharp burst at each firing ringing the block
+ let knock=null;if(s.knockSc){const kw=vwhite(n),kx=new Float64Array(n),sc=s.knockSc;for(let i=0;i<n;i++)kx[i]=kw[i]*K[i];
+  knock=vf(vmix(n,[[vres(kx,1150*sc,.004),0],[vres(kx,2450*sc,.0025),-2],[vres(kx,3900*sc,.0015),-6],[kx,-10]]),'hp',450,.7)}
+ const ticks=vmix(n,[[vres(T,3300,.002),0],[vres(T,5900,.0012),-3],[vres(T,1700,.003),-6]]);
+ // gearbox / accessory whine locked to the crank; turbo whistle; radiator fan
+ let whine=null;if(m.whine!=null){const kk=Math.max(1,Math.round(m.whineHz/fc)),cu=vcurve(n,Math.round(len*2));whine=new Float64Array(n);
+  for(let i=0;i<n;i++)whine[i]=(Math.sin(VTAU*kk*ph[i])+.25*Math.sin(VTAU*2*kk*ph[i]))*(1+.2*cu[i])}
+ let turbo=null;if(m.turbo){const tp=vphase(n,len,m.turbo[0],.003,Math.round(len)).ph;turbo=new Float64Array(n);for(let i=0;i<n;i++)turbo[i]=Math.sin(VTAU*tp[i]);
+  turbo=vmix(n,[[turbo,0],[vf(vwhite(n),'bp',m.turbo[0],6),-4]])}
+ let fan=null;if(m.fan!=null){const fp=vphase(n,len,s.fanHz||40,.002,3).ph;fan=vf(vwhite(n),'bp',520,.6);for(let i=0;i<n;i++)fan[i]*=1+.3*Math.sin(VTAU*fp[i])}
+ return vmix(n,[[ex,0],[intake,m.intake],[knock,m.knock],[ticks,s.tick+(m.tick||0)],[whine,m.whine],[turbo,m.turbo&&m.turbo[1]],[fan,m.fan]])}
+// tyres and wind at a steady speed: tread roar, the tyre's cavity hum, hiss, buffeting, road rumble
+function vRoad(n,len,r){const tex=vcurve(n,Math.round(len*5)),gust=vcurve(n,Math.round(len*.6));
+ const roar=vam(vf(vf(vwhite(n),'bp',r.roarF,.8),'lp',2600,.7),tex,.18),cav=vam(vf(vwhite(n),'bp',r.cav[0],5),tex,.25);
+ const hiss=vf(vf(vwhite(n),'hp',2800,.7),'lp',9000,.7),wind=vam(vf(vwhite(n),'bp',r.windF||380,.5),gust,.35),rumble=vam(vf(vf(vwhite(n),'lp',70,.7),'lp',70,.7),tex,.4);
+ return vf(vmix(n,[[roar,0],[cav,r.cav[1]],[hiss,r.hiss],[wind,r.wind],[rumble,r.rumble]]),'hp',28,.7)}
+const VCARS={
+ // carburettor four, tired silencer with a blow in it: lumpy idle, hunting revs, the odd weak firing, loud tappets
+ Car80s:{cyl:4,imb:.16,exh:[[105,2.5,-3],[330,3,-6],[1250,1.6,-12]],lp:1100,breath:.55,rasp:.55,tick:-21,intakeF:420,
+  road:{roarF:850,cav:[230,-12],hiss:-16,wind:-9,rumble:-7},
+  idle:{rpm:860,tau:.14,wob:.03,rough:.3,misfire:.03,jit:.14,load:.1,intake:-14},
+  drive:{rpm:2650,tau:.085,wob:.006,rough:.18,misfire:.004,jit:.07,load:.5,intake:-9,whine:-30,whineHz:720,road:-5}},
+ // fuel-injected straight six: even, quieter, better silenced
+ Car90s:{cyl:6,imb:.05,exh:[[90,2,-4],[260,2.5,-8],[900,1.5,-16]],lp:750,breath:.35,rasp:.2,tick:-30,intakeF:500,
+  road:{roarF:900,cav:[220,-13],hiss:-15,wind:-9,rumble:-9},
+  idle:{rpm:720,tau:.13,wob:.008,rough:.08,jit:.04,load:.1,intake:-18},
+  drive:{rpm:2300,tau:.09,wob:.004,rough:.07,jit:.03,load:.45,intake:-12,whine:-34,whineHz:820,road:-2}},
+ // modern four: a quiet hum with injector tick at idle; on the move it is mostly tyres and wind
+ CarModern:{cyl:4,imb:.03,exh:[[95,2,-5],[280,2,-10]],lp:520,breath:.25,rasp:.1,tick:-20,intakeF:520,
+  road:{roarF:950,cav:[210,-12],hiss:-13,wind:-8,rumble:-11},
+  idle:{rpm:700,tau:.13,wob:.006,rough:.06,jit:.03,load:.1,intake:-20,whine:-34,whineHz:1450},
+  drive:{rpm:1750,tau:.1,wob:.004,rough:.05,jit:.03,load:.35,intake:-16,tick:-6,whine:-40,whineHz:900,road:9}},
+ // van diesel four: clatter, turbo at speed
+ Truck:{cyl:4,imb:.08,exh:[[85,2.5,-3],[240,2.5,-7],[760,1.6,-14]],lp:800,breath:.3,rasp:.35,tick:-28,knockSc:1,intakeF:380,fanHz:36,
+  road:{roarF:780,cav:[200,-10],hiss:-16,wind:-9,rumble:-6},
+  idle:{rpm:820,tau:.07,wob:.012,rough:.14,jit:.06,load:.15,intake:-16,knock:-5,fan:-22},
+  drive:{rpm:2200,tau:.055,wob:.004,rough:.1,jit:.04,load:.55,intake:-10,knock:-9,turbo:[3900,-28],whine:-32,whineHz:600,road:-5}},
+ // big six-cylinder bus diesel: slow and deep, fan roar at the back, automatic gearbox whine
+ Bus:{cyl:6,imb:.06,exh:[[62,2,-3],[165,2.5,-6],[480,2,-12]],lp:600,breath:.3,rasp:.3,tick:-30,knockSc:.7,intakeF:320,fanHz:28,
+  road:{roarF:650,cav:[180,-10],hiss:-17,wind:-10,rumble:-4},
+  idle:{rpm:640,tau:.08,wob:.01,rough:.1,jit:.05,load:.15,intake:-16,knock:-7,fan:-16},
+  drive:{rpm:1550,tau:.06,wob:.004,rough:.08,jit:.04,load:.6,intake:-10,knock:-11,fan:-20,turbo:[3100,-26],whine:-28,whineHz:760,road:-4}},
+};
+function vCar(id,mode,len){const s=VCARS[id],m=s[mode],n=Math.round(ctx.sampleRate*len),eng=vEngine(s,m,len);
+ return vf(mode=='drive'?vmix(n,[[eng,0],[vRoad(n,len,s.road),m.road]]):eng,'hp',22,.7)}
+// electric: gear-mesh and motor-order whine, inverter switching sidebands, under tyre and wind
+function vEV(len){const sr=ctx.sampleRate,n=Math.round(sr*len),mo=vphase(n,len,98,.003,6).ph,fl=vcurve(n,Math.round(len*2)),wh=new Float64Array(n),pw=new Float64Array(n),fsw=Math.round(9000*len)/len;
+ const ords=[[21,1],[42,.25],[4,.35],[8,.2],[48,.3]];
+ for(let i=0;i<n;i++){let s=0;ords.forEach(([k,a])=>s+=a*Math.sin(VTAU*k*mo[i]));wh[i]=s*(1+.12*fl[i]);pw[i]=Math.sin(VTAU*fsw*i/sr)*(.3+Math.cos(VTAU*8*mo[i]))}
+ return vmix(n,[[vRoad(n,len,{roarF:950,cav:[210,-12],hiss:-12,wind:-8,rumble:-12}),0],[wh,-13],[pw,-32]])}
+// bicycle coasting: the freewheel's pawls tick over the ratchet teeth, light tyre on tarmac
+function vBike(len){const sr=ctx.sampleRate,n=Math.round(sr*len),{ph,N}=vphase(n,len,2.2,.01,3),TE=20,lv=[1,.7,.85];
+ const CA=new Float64Array(N*TE);for(let i=0;i<N*TE;i++)CA[i]=lv[i%3]*(.75+.5*rnd());
+ const X=new Float64Array(n);let prev=Math.floor((ph[n-1]-N)*TE+.5);
+ for(let i=0;i<n;i++){const ti=Math.floor(ph[i]*TE+.5);if(ti!=prev){const a=CA[((ti%(N*TE))+N*TE)%(N*TE)];X[i]+=a;X[(i+1)%n]-=.6*a;X[(i+2)%n]+=.2*a}prev=ti}
+ const clicks=vmix(n,[[vres(X,3400,.0025),0],[vres(X,5300,.0018),-2],[vres(X,7900,.001),-5],[vres(X,1250,.004),-10]]);
+ const wr=vcurve(n,Math.round(len*3)),tyre=vf(vf(vwhite(n),'bp',1800,.5),'lp',5000,.7);for(let i=0;i<n;i++)tyre[i]*=1+.18*Math.sin(VTAU*ph[i])+.1*wr[i];
+ return vmix(n,[[clicks,0],[tyre,-7],[vf(vf(vwhite(n),'lp',160,.7),'lp',160,.7),-20]])}
+// loose panels, heat shield, trim and an exhaust hanger knocking over an uneven road; layered under any engine
+function vRattle(len){const sr=ctx.sampleRate,n=Math.round(sr*len),bump=vcurve(n,Math.round(len*1.2)),ex=[0,1,2,3].map(()=>new Float64Array(n));
+ const hit=(b,t,a)=>{const i0=Math.round(t*sr);for(let j=0;j<24;j++)b[(i0+j)%n]+=a*(rnd()*2-1)*Math.exp(-j/6)};
+ for(let t=0;t<len;t+=.01){const bb=(bump[Math.floor(t/len*n)]+1)/2,r=rnd();if(r>.11*bb*bb+.006)continue;
+  const kind=rnd(),tt=t+rnd()*.01,a=.4+.6*rnd();
+  if(kind<.45){const hits=2+Math.floor(rnd()*4);let dt=0,aa=a;for(let h=0;h<hits;h++){hit(ex[0],tt+dt,aa);dt+=.018+.016*rnd();aa*=.55+.2*rnd()}}
+  else if(kind<.7){hit(ex[1],tt,a);if(rnd()<.5)hit(ex[1],tt+.025+.02*rnd(),a*.5)}
+  else if(kind<.92)hit(ex[2],tt,a);
+  else hit(ex[3],tt,a)}
+ const panel=vmix(n,[[vres(ex[0],420,.025),0],[vres(ex[0],690,.018),-2],[vres(ex[0],1150,.01),-5]]);
+ const shield=vmix(n,[[vres(ex[1],1830,.06),0],[vres(ex[1],2910,.045),-2],[vres(ex[1],4370,.03),-6]]);
+ const trim=vf(vres(ex[2],2600,.003),'hp',900,.7),clunk=vmix(n,[[vres(ex[3],140,.04),0],[vres(ex[3],260,.02),-4]]);
+ return vmix(n,[[panel,0],[shield,-6],[trim,-9],[clunk,-6]])}
+// horns: each a diaphragm tone (harmonic tilt, odd/even balance) through the horn's resonances
+function vHorn(o){const sr=ctx.sampleRate,n=Math.round(sr*(o.dur+o.rel*8)),out=new Float64Array(n);
+ o.f.forEach((f0,hi)=>{const W=2048,tab=new Float64Array(W+1),K=Math.max(1,Math.floor(9000/f0));
+  for(let k=1;k<=K;k++){const a=Math.pow(k,-o.tilt)*(k%2?1:o.even),p0=rnd()*VTAU;for(let i=0;i<=W;i++)tab[i]+=a*Math.sin(VTAU*k*i/W+p0)}
+  const jit=vf(vf(vwhite(n),'lp',25,.7,false),'lp',25,.7,false),jr=vrms(jit),det=1+(o.detune||0)*(rnd()*2-1);let ph=rnd();
+  for(let i=0;i<n;i++){const t=i/sr,jv=jit[i]/jr;let f=f0*det*(1-o.rise*Math.exp(-t/o.riseT))*(1+o.wav*jv);if(t>o.dur)f*=1-o.droop*Math.min(1,(t-o.dur)/(o.rel*3));
+   const a=Math.min(1,t/o.att)*(t>o.dur?Math.exp(-(t-o.dur)/o.rel):1)*(1+o.am*jv);
+   ph+=f/sr;ph-=Math.floor(ph);const x=ph*W,j=Math.floor(x),fr=x-j;out[i]+=a*o.lev[hi]*(tab[j]+(tab[j+1]-tab[j])*fr)}});
+ const rw=vwhite(n),rp=new Float64Array(n);for(let i=0;i<n;i++)rp[i]=rw[i]*Math.abs(out[i]);
+ const L=[[out,0],[vf(rp,'bp',3000,1,false),o.rasp]];o.form.forEach(([f,q,dB])=>L.push([vf(out,'bp',f,q,false),dB]));
+ return vf(vf(vmix(n,L),'hp',140,.7,false),'lp',o.lp,.7,false)}
+const VHORNS={
+ Old:{f:[350,440],lev:[1,.85],tilt:.75,even:.55,detune:.006,rise:.05,riseT:.025,att:.015,dur:.55,rel:.035,droop:.06,wav:.004,am:.08,form:[[1650,2.2,-1],[2900,3,-5]],rasp:-14,lp:6000},
+ Modern:{f:[415,505],lev:[1,.9],tilt:.9,even:.75,detune:.002,rise:.02,riseT:.012,att:.008,dur:.4,rel:.025,droop:.02,wav:.0015,am:.02,form:[[2200,1.6,-3],[3400,2.5,-9]],rasp:-26,lp:7500},
+ Bus:{f:[185,233],lev:[1,.8],tilt:.55,even:.8,detune:.003,rise:.1,riseT:.04,att:.03,dur:.75,rel:.045,droop:.04,wav:.002,am:.03,form:[[750,1.5,-2],[1500,2,-6]],rasp:-20,lp:3500},
+};
+// thumb-lever bicycle bell, struck twice: inharmonic dome partials, close pairs beating
+function vBell(){const sr=ctx.sampleRate,n=Math.round(sr*1.25),o=new Float64Array(n),f1=2380;
+ const PT=[[1,1,.38],[1.0048,.7,.36],[1.52,.22,.2],[2.29,.45,.22],[2.305,.3,.2],[3.61,.25,.1],[5.07,.12,.05]];
+ [[0,1],[.15,.72]].forEach(([ts,s])=>{const ps=PT.map(()=>rnd()*VTAU),i0=Math.round(ts*sr);
+  for(let i=i0;i<n;i++){const t=(i-i0)/sr;let v=0;PT.forEach(([r,a,tau],k)=>v+=a*Math.sin(VTAU*f1*r*t+ps[k])*Math.exp(-t/tau));o[i]+=s*v*Math.min(1,t/.0005)}
+  for(let j=0;j<60;j++)o[i0+j]+=s*.6*(rnd()*2-1)*Math.exp(-j/15)});
+ for(let i=0;i<n;i++){const t=i/sr;if(t>.85)o[i]*=.5+.5*Math.cos(Math.PI*Math.min(1,(t-.85)/.35))}
+ return vf(o,'hp',600,.7,false)}
+// shaped noise for one-shots: env(t) gives the level at t seconds
+function vshape(n,x,env){const sr=ctx.sampleRate;for(let i=0;i<n;i++)x[i]*=env(i/sr);return x}
+function vimp(n,list){const x=new Float64Array(n),sr=ctx.sampleRate;list.forEach(([t,a])=>{const i0=Math.round(t*sr);for(let j=0;j<12&&i0+j<n;j++)x[i0+j]+=a*(rnd()*2-1)*Math.exp(-j/3)});return x}
+// air brake: valve thump, the release blast, a valve whistle, then the reservoir sighing out
+function vBrake(){const sr=ctx.sampleRate,n=Math.round(sr*1.6),fl=vf(vwhite(n),'lp',30,.7,false),flr=vrms(fl);
+ const env=t=>t<.008?t/.008:t<.22?1-.25*(t-.008)/.21:.75*Math.exp(-(t-.22)/.27);
+ const blast=vshape(n,vmix(n,[[vf(vf(vwhite(n),'hp',1800,.7,false),'lp',11000,.7,false),0],[vf(vwhite(n),'bp',4200,.8,false),-2]]),t=>env(t)*(1+(t<.45?.18*fl[Math.round(t*sr)]/flr:0)));
+ const whistle=vshape(n,vf(vwhite(n),'bp',3650,45,false),t=>env(t)*(t<.6?1:Math.exp(-(t-.6)/.1)));
+ const thump=vmix(n,[[vres(vimp(n,[[0,1]]),95,.05,false),0],[vres(vimp(n,[[0,1]]),210,.02,false),-6]]);
+ const body=vshape(n,vf(vwhite(n),'bp',900,.7,false),env);
+ return vmix(n,[[blast,0],[whistle,-14],[thump,-8],[body,-10]])}
+// pneumatic folding door opening: solenoid click, air in, panels folding back, the stop, air out
+function vDoor(){const sr=ctx.sampleRate,n=Math.round(sr*1.6);
+ const click=vmix(n,[[vres(vimp(n,[[0,1]]),2400,.003,false),0],[vres(vimp(n,[[0,1]]),800,.008,false),-4]]);
+ const airIn=vshape(n,vf(vwhite(n),'hp',2500,.7,false),t=>t<.01?t/.01:Math.exp(-(t-.01)/.08));
+ const hump=t=>t<.1||t>.86?0:Math.pow(Math.sin(Math.PI*(t-.1)/.76),1.5);
+ const lr=vf(vwhite(n),'lp',25,.7,false),lrr=vrms(lr);
+ const move=vshape(n,vmix(n,[[vf(vwhite(n),'bp',700,.8,false),0],[vf(vwhite(n),'bp',1500,1.2,false),-5],[vf(vf(vwhite(n),'lp',220,.7,false),'lp',220,.7,false),-2]]),t=>hump(t)*(1+.35*lr[Math.round(t*sr)]/lrr));
+ const rub=vshape(n,vf(vwhite(n),'bp',1100,7,false),t=>hump(t)*hump(t));
+ const st=[[.84,1],[.872,.3],[.9,.12]];
+ const stop=vmix(n,[[vres(vimp(n,st),85,.06,false),0],[vres(vimp(n,st),160,.04,false),-4],[vres(vimp(n,st),520,.03,false),-8],[vres(vimp(n,st),1340,.015,false),-12]]);
+ const airOut=vshape(n,vf(vf(vwhite(n),'hp',1500,.7,false),'lp',8000,.7,false),t=>t<.88?0:t<.91?(t-.88)/.03:Math.exp(-(t-.91)/.13));
+ return vmix(n,[[click,-12],[airIn,-10],[move,-6],[rub,-20],[stop,0],[airOut,-9]])}
+let vehLive=null;
+// play a vehicle buffer at t into d. Loops in the page repeat a few seconds past one length, so the seam can be heard.
+function vPlay(x,t,d,loopLen){const b=ctx.createBuffer(1,x.length,ctx.sampleRate),c=b.getChannelData(0);let pk=1e-9;for(let i=0;i<x.length;i++)pk=Math.max(pk,Math.abs(x[i]));
+ const g=loopLen?Math.min(.08/vrms(x),.6/pk):.5/pk;for(let i=0;i<x.length;i++)c[i]=x[i]*g;
+ const s=ctx.createBufferSource();s.buffer=b;s.connect(d);
+ if(loopLen&&!(ctx instanceof OfflineAudioContext)){if(vehLive)vehLive.stop();s.loop=true;s.start(t);s.stop(t+loopLen+4);vehLive=s}else s.start(t);return s}
+const VLOOP=(len,make)=>[len,(t,d)=>vPlay(make(len),t,d,len)];
+Object.assign(GAME,{
+ VEH_Car80s_Idle:VLOOP(10,l=>vCar('Car80s','idle',l)),
+ VEH_Car80s_Drive:VLOOP(10,l=>vCar('Car80s','drive',l)),
+ VEH_Car90s_Idle:VLOOP(10,l=>vCar('Car90s','idle',l)),
+ VEH_Car90s_Drive:VLOOP(10,l=>vCar('Car90s','drive',l)),
+ VEH_CarModern_Idle:VLOOP(10,l=>vCar('CarModern','idle',l)),
+ VEH_CarModern_Drive:VLOOP(10,l=>vCar('CarModern','drive',l)),
+ VEH_EV_Drive:VLOOP(10,vEV),
+ VEH_Truck_Idle:VLOOP(10,l=>vCar('Truck','idle',l)),
+ VEH_Truck_Drive:VLOOP(10,l=>vCar('Truck','drive',l)),
+ VEH_Bus_Idle:VLOOP(12,l=>vCar('Bus','idle',l)),
+ VEH_Bus_Drive:VLOOP(12,l=>vCar('Bus','drive',l)),
+ VEH_Bike_Freewheel:VLOOP(8,vBike),
+ VEH_Rattle:VLOOP(12,vRattle),
+ VEH_Bus_Brake:[1.8,(t,d)=>vPlay(vBrake(),t,d)],
+ VEH_Bus_Door:[1.8,(t,d)=>vPlay(vDoor(),t,d)],
+ VEH_Bike_Bell:[1.5,(t,d)=>vPlay(vBell(),t,d)],
+ VEH_Horn_Old:[1.2,(t,d)=>vPlay(vHorn(VHORNS.Old),t,d)],
+ VEH_Horn_Modern:[1,(t,d)=>vPlay(vHorn(VHORNS.Modern),t,d)],
+ VEH_Horn_Bus:[1.4,(t,d)=>vPlay(vHorn(VHORNS.Bus),t,d)],
+});
 
 // ---------- offline renderer used by SourceArt/Audio/Tools/render.mjs ----------
 function wav16(chs,sr){const n=chs[0].length,c=chs.length,buf=new ArrayBuffer(44+n*c*2),v=new DataView(buf);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
@@ -623,18 +824,23 @@ function wav16(chs,sr){const n=chs[0].length,c=chs.length,buf=new ArrayBuffer(44
  let bin='';const u=new Uint8Array(buf);for(let i=0;i<u.length;i+=32768)bin+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(bin)}
 function stats(chs){let pk=0,ss=0,n=0;chs.forEach(c=>{for(const x of c){const a=Math.abs(x);if(a>pk)pk=a;ss+=x*x;n++}});return{peak:pk,rms:Math.sqrt(ss/Math.max(1,n))}}
 const db=x=>20*Math.log10(Math.max(x,1e-9));
-// job: {id, kind:'oneshot'|'music'|'amb', seconds, seed, mono, ...kind options, peakDb, rmsDb}
+// job: {id, kind:'oneshot'|'music'|'amb'|'vehicle', seconds, seed, mono, loop, ...kind options, peakDb, rmsDb}
+// vehicle: dry (straight to the output), length from GAME; loop:true is an exactly periodic loop, else a one-shot
 window.IHRender=async function(job){
  const sr=44100,chN=job.mono?1:2;
+ const veh=job.kind=='vehicle',shot=job.kind=='oneshot'||veh&&!job.loop;
+ if(veh&&!GAME[job.id])throw new Error(`no GAME entry for ${job.id}`);
+ if(veh&&job.seconds!=null&&Math.abs(job.seconds-GAME[job.id][0])>1e-6)throw new Error(`${job.id}: manifest seconds ${job.seconds} != GAME ${GAME[job.id][0]}`);
  const prep=job.kind=='oneshot'&&GAME[job.id]&&GAME[job.id][2],pre=prep?await prep(sr,(job.state&&job.state.life)||0):undefined;
  const saved={ctx,B,noiseBuf,irBuf,ambNodes,rnd,S:{...S}};
- let len=job.seconds,extra=job.kind=='music'?4:job.kind=='amb'?3:0;
+ let len=veh?GAME[job.id][0]:job.seconds,extra=job.kind=='music'?4:job.kind=='amb'?3:veh&&job.loop?.5:0;
  const oc=new OfflineAudioContext(2,Math.ceil(sr*(len+extra)),sr);
  rnd=seeded(job.seed||1);ctx=oc;let out;
  try{
   buildGraph();B.master.gain.value=1;
   Object.assign(S,{life:0,prev:'None',loop:false,playing:job.kind!='music',score:true,amb:true},job.state||{});
   if(job.kind=='oneshot'){GAME[job.id][1](0.02,B.stg,pre)}
+  else if(veh){GAME[job.id][1](0,oc.destination)}
   else if(job.kind=='music'){S.mood=job.mood||'Calm';S.stage=job.stage;S.intensity=job.intensity??.5;S.age=job.age??STAGES[job.stage].age;applyTape();
    const sp=60/bpm()/4,steps=Math.round(len/sp);for(let i=0;i<steps;i++){const b=Math.floor(i/16)%8,s=i%16;playStep(b,s,i*sp,sp)}}
   else if(job.kind=='amb'){S.amb=true;const a=ambParams(),tt=0;
@@ -647,11 +853,11 @@ window.IHRender=async function(job){
  const buf=await oc.startRendering();
  const n=Math.ceil(sr*len),X=Math.ceil(sr*extra);
  let chs=[0,1].map(c=>buf.getChannelData(c));
- if(job.kind=='oneshot'){chs=chs.map(c=>c.slice(0,n))}
- else{chs=chs.map(c=>{const o=c.slice(0,n);for(let i=0;i<X&&i<n;i++){if(job.kind=='music')o[i]+=c[n+i];else{const k=i/X;o[i]=o[i]*Math.sin(k*Math.PI/2)+c[n+i]*Math.cos(k*Math.PI/2)}}return o})}
+ if(shot){chs=chs.map(c=>c.slice(0,n))}
+ else{chs=chs.map(c=>{const o=c.slice(0,n);for(let i=0;i<X&&i<n;i++){if(job.kind=='music'||veh)o[i]+=c[n+i];else{const k=i/X;o[i]=o[i]*Math.sin(k*Math.PI/2)+c[n+i]*Math.cos(k*Math.PI/2)}}return o})}
  if(chN==1)chs=[chs[0].map((x,i)=>(x+chs[1][i])/2)];
  // one-shots: trim the silent tail (keep 0.1 s after it drops under -60 dB)
- if(job.kind=='oneshot'){let last=0;chs.forEach(c=>{for(let i=c.length-1;i>=0;i--)if(Math.abs(c[i])>.001){last=Math.max(last,i);break}});const end=Math.min(chs[0].length,last+Math.ceil(sr*.1));chs=chs.map(c=>c.slice(0,end));const f=Math.ceil(sr*.02);chs.forEach(c=>{for(let i=0;i<f&&i<c.length;i++)c[c.length-1-i]*=i/f})}
+ if(shot){let last=0;chs.forEach(c=>{for(let i=c.length-1;i>=0;i--)if(Math.abs(c[i])>.001){last=Math.max(last,i);break}});const end=Math.min(chs[0].length,last+Math.ceil(sr*.1));chs=chs.map(c=>c.slice(0,end));const f=Math.ceil(sr*.02);chs.forEach(c=>{for(let i=0;i<f&&i<c.length;i++)c[c.length-1-i]*=i/f})}
  let st=stats(chs),g=1;
  if(job.rmsDb!=null)g=Math.pow(10,(job.rmsDb-db(st.rms))/20);
  if(job.peakDb!=null)g=Math.min(job.rmsDb!=null?g:Infinity,Math.pow(10,(job.peakDb-db(st.peak))/20));
@@ -748,10 +954,14 @@ const PRE={pThrive:{pop:260,wear:92,fear:.1,hour:10},pFade:{pop:120,wear:55,fear
 Object.entries(PRE).forEach(([id,p])=>{$('#'+id).onclick=()=>{Object.assign(S,p);$('#pop').value=S.pop;$('#popO').textContent=S.pop;$('#wear').value=S.wear;$('#wearO').textContent=S.wear;$('#fear').value=S.fear*100;$('#fearO').textContent=Math.round(S.fear*100)+'%';$('#hour').value=S.hour;$('#hourO').textContent=S.hour+':00';drawTown();updateMeters()}});
 $('#uiGrid').innerHTML=UIS.map(([m,n,d],i)=>`<button class="${m}" data-u="${i}">${n}<small>${d}</small></button>`).join('');
 $('#uiGrid').onclick=e=>{const b=e.target.closest('button');if(!b)return;init();wake();UIS[+b.dataset.u][3]()};
-const GLABEL=id=>id.replace(/^(UI|VERB|FACT|MS|SKIP|FS)_/,'').replace(/_0(\d)$/,' $1').replace(/([a-z])([A-Z])/g,'$1 $2');
-const GKIND=id=>id.startsWith('FS_')?'wood':id.startsWith('MS_')||id.startsWith('SKIP_')?'amber':id.startsWith('FACT_')?'pencil':'ink';
-$('#gameGrid').innerHTML=Object.keys(GAME).map(id=>`<button class="${GKIND(id)}" data-g="${id}">${GLABEL(id)}<small>${id}</small></button>`).join('');
-$('#gameGrid').onclick=async e=>{const b=e.target.closest('button');if(!b)return;init();wake();const G=GAME[b.dataset.g],pre=G[2]?await G[2](ctx.sampleRate,S.life):undefined;G[1](T()+.03,B.stg,pre)};
+const GLABEL=id=>id.replace(/^(UI|VERB|FACT|MS|SKIP|FS|VEH)_/,'').replace(/_0(\d)$/,' $1').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/_/g,' ').replace(/([a-z])(\d)/g,'$1 $2');
+const GKIND=id=>id.startsWith('VEH_')?(/(Idle|Drive|Freewheel|Rattle)$/.test(id)?'pencil':'ink'):id.startsWith('FS_')?'wood':id.startsWith('MS_')||id.startsWith('SKIP_')?'amber':id.startsWith('FACT_')?'pencil':'ink';
+const gBtn=id=>`<button class="${GKIND(id)}" data-g="${id}">${GLABEL(id)}${/^VEH_.*(Idle|Drive|Freewheel|Rattle)$/.test(id)?' (loop)':''}<small>${id}</small></button>`;
+$('#gameGrid').innerHTML=Object.keys(GAME).filter(id=>!id.startsWith('VEH_')).map(gBtn).join('');
+$('#vehGrid').innerHTML=Object.keys(GAME).filter(id=>id.startsWith('VEH_')).map(gBtn).join('');
+// vehicles play dry (no stage reverb): in the game they are 3D sources
+const gClick=async e=>{const b=e.target.closest('button');if(!b)return;init();wake();const id=b.dataset.g,G=GAME[id],pre=G[2]?await G[2](ctx.sampleRate,S.life):undefined;G[1](T()+.03,id.startsWith('VEH_')?B.master:B.stg,pre)};
+$('#gameGrid').onclick=gClick;$('#vehGrid').onclick=gClick;
 renderMoods();renderStages();renderRoll();renderLives();drawTown();updateMeters();applyTape();
 }
 </script>

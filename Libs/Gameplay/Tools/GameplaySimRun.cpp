@@ -41,11 +41,13 @@
 #include "ItsHistoryBuild/Edit.h"
 #endif
 
+#include <cerrno>
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -101,6 +103,9 @@ struct LifeLog {
   int bandChanges = 0;   // seasons where some Sign changed band (OnSignsChanged in Unreal)
   int signMismatches = 0; // the sim says met but the counts disagree (kinds that never go back)
   std::vector<uint8_t> bands;
+  // GPL-10: each omen's id and the highest band it reached while the sim had not met it.
+  std::vector<std::string> signIds;
+  std::vector<uint8_t> unmetPeak;
   EconSnap econ[kEconAgeCount];
 };
 
@@ -246,6 +251,13 @@ private:
     }
     if (!log.bands.empty() && bands != log.bands) ++log.bandChanges;
     log.bands = bands;
+    if (log.signIds.size() != signs.size()) {
+      log.signIds.clear();
+      log.unmetPeak.assign(signs.size(), 0);
+      for (const ihg::SimSign& g : signs) log.signIds.push_back(g.id);
+    }
+    for (size_t i = 0; i < signs.size(); ++i)
+      if (!signs[i].met) log.unmetPeak[i] = std::max(log.unmetPeak[i], uint8_t(signs[i].reading.band));
   }
 
   // Wealth and income at each of kEconAges, the first season start at or past it.
@@ -354,6 +366,39 @@ bool readFile(const char* path, std::string& out) {
   std::stringstream ss;
   ss << f.rdbuf();
   out = ss.str();
+  return true;
+}
+
+// Whole decimal numbers only: no sign, no junk, no overflow (QA-LF-GPL, simrun).
+bool parseU64(const char* s, uint64_t& out) {
+  if (!s || *s < '0' || *s > '9') return false;
+  errno = 0;
+  char* end = nullptr;
+  const unsigned long long v = std::strtoull(s, &end, 10);
+  if (errno == ERANGE || end == s || *end != '\0') return false;
+  out = uint64_t(v);
+  return true;
+}
+
+constexpr long long kMaxLives = 1000;
+constexpr uint64_t kMaxSeedSpan = 100000; // seeds in one run
+
+// "N" or "A-B" with A <= B; the loop's ++seed must not wrap, so B < 2^64-1.
+bool parseSeeds(const std::string& v, uint64_t& from, uint64_t& to) {
+  const size_t dash = v.find('-');
+  const bool ok = dash == std::string::npos
+                      ? parseU64(v.c_str(), from) && parseU64(v.c_str(), to)
+                      : parseU64(v.substr(0, dash).c_str(), from) && parseU64(v.c_str() + dash + 1, to);
+  return ok && from <= to && to < UINT64_MAX && to - from < kMaxSeedSpan;
+}
+
+bool parseLives(const char* s, int& out) {
+  if (!s || *s < '0' || *s > '9') return false;
+  errno = 0;
+  char* end = nullptr;
+  const long long v = std::strtoll(s, &end, 10);
+  if (errno == ERANGE || end == s || *end != '\0' || v < 1 || v > kMaxLives) return false;
+  out = int(v);
   return true;
 }
 
@@ -548,10 +593,17 @@ int main(int argc, char** argv) {
     const bool more = i + 1 < argc;
     if (a == "--seeds" && more) {
       const std::string v = argv[++i];
-      const size_t dash = v.find('-');
-      seedFrom = std::strtoull(v.c_str(), nullptr, 10);
-      seedTo = dash == std::string::npos ? seedFrom : std::strtoull(v.c_str() + dash + 1, nullptr, 10);
-    } else if (a == "--lives" && more) lives = std::atoi(argv[++i]);
+      if (!parseSeeds(v, seedFrom, seedTo)) {
+        std::fprintf(stderr, "bad --seeds %s (want N or A-B, A <= B, at most %llu seeds)\n", v.c_str(),
+                     (unsigned long long)kMaxSeedSpan);
+        return 2;
+      }
+    } else if (a == "--lives" && more) {
+      if (!parseLives(argv[++i], lives)) {
+        std::fprintf(stderr, "bad --lives %s (want 1..%lld)\n", argv[i], kMaxLives);
+        return 2;
+      }
+    }
     else if (a == "--style" && more) {
       const std::string v = argv[++i];
       if (v == "lean") styles = {Style::Lean};
@@ -605,6 +657,8 @@ int main(int argc, char** argv) {
       if (check) ok = false;
     }
   std::vector<Totals> totals(styles.size());
+  // GPL-10: per omen id, lives dealt and lives where it hinted (Faint or Strong) before the sim met it.
+  std::map<std::string, std::pair<int, int>> hinted;
   for (size_t si = 0; si < styles.size(); ++si) {
     const Style style = styles[si];
     Totals& t = totals[si];
@@ -635,6 +689,11 @@ int main(int argc, char** argv) {
         t.signs += l.signs;
         t.signsMet += l.signsMet;
         t.signMismatches += l.signMismatches;
+        for (size_t i = 0; i < l.signIds.size(); ++i) {
+          auto& h = hinted[l.signIds[i]];
+          ++h.first;
+          if (l.unmetPeak[i] >= uint8_t(ihg::SignBand::Faint)) ++h.second;
+        }
         if (l.diedOfDare) {
           ++t.dareDeaths;
           if (!l.place.empty()) ++t.accidentDareDeaths;
@@ -703,9 +762,19 @@ int main(int argc, char** argv) {
                 ihg::briefCards(cfg.pacing, sec) ? " (brief cards)" : "");
   }
   std::printf("\n");
+  std::printf("Signs that hinted (Faint or Strong) before the sim met them, lives hinted/dealt:");
+  for (const auto& h : hinted) std::printf("  %s %d/%d", h.first.c_str(), h.second.second, h.second.first);
+  std::printf("\n");
   if (economy) printEconomySummary(econLives, prices);
 
   if (check) {
+    // Gameplay tells the "every sign has come to pass" fact by its text (Beats.cpp
+    // factEventName, until Sim gives it a kind or flag): the copy must match the sim's.
+    if (ihg::factEventName("Omen", ih::kAllOmensMetFactText) != "Fact.Omen.All" ||
+        ihg::factEventName("Omen", "A sign came to pass: x") != "Fact.Omen") {
+      std::printf("FAIL factEventName no longer matches ih::kAllOmensMetFactText\n");
+      ok = false;
+    }
     for (size_t si = 0; si < styles.size(); ++si) {
       const Totals& t = totals[si];
       if (t.leversLost) { std::printf("FAIL %s: the sim didn't keep a lever %d times\n", toString(styles[si]), t.leversLost); ok = false; }

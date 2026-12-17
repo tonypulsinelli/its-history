@@ -12,6 +12,7 @@
 #pragma once
 
 #include "ItsHistoryLocalization/Format.h"
+#include "ItsHistoryLocalization/Glossary.h"
 #include "ItsHistoryLocalization/StringTable.h"
 
 #include <cstddef>
@@ -37,7 +38,11 @@ namespace loc {
 // Warnings:
 //   - target is byte-identical to source (untranslated), unless the source has
 //     no letters outside args and "Apoth/TP" (only args, digits, punctuation);
-//   - a |plural or |ordinal form the culture never selects (dead text).
+//   - a |plural or |ordinal form the culture never selects (dead text);
+//   - an argument is a plural/ordinal or gender selector in the target but only
+//     plain text in the source. The game passes the value the English needs; a
+//     plain-text arg may arrive as text, and then the selector fails at run time.
+//     Ask LOC to add the selector to the English first (Narrative owns it).
 std::vector<Issue> checkTranslation(std::string_view source, std::string_view target, std::string_view culture);
 
 struct RowIssue {
@@ -55,9 +60,12 @@ struct TableCheck {
 };
 
 // Pairs rows by key. An English row with no translated row only counts as
-// untranslated (total - translated); it is not an issue.
+// untranslated (total - translated); it is not an issue. Besides checkTranslation():
+//   - length, when the English row has MaxChars > 0: error when the translation's
+//     visibleLength() (args as 8) is over MaxChars, warning over 90% of it;
+//   - checkGlossary() when glossary is given.
 TableCheck checkTranslationTable(const StringTable& english, const StringTable& translated,
-                                 std::string_view culture);
+                                 std::string_view culture, const Glossary* glossary = nullptr);
 
 } // namespace loc
 } // namespace ih

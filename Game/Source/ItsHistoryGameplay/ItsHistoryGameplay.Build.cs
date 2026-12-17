@@ -57,6 +57,8 @@ public class ItsHistoryGameplay : ModuleRules
 		// SimSigns.h reads it from the Almanac record's facts the player's self knows.
 		string SimModel = ReadOrEmpty(Path.Combine(RepoRoot, "Sim", "Public", "ItsHistory", "Model.h"));
 		Define("IHG_SIM_OMEN_READ", SimModel.Contains("bool readInAlmanac") ? 1 : 0);
+		// SIM-26 makes Fate.cpp's livesInPastHome public; SimSigns.h calls it then, else keeps its copy.
+		Define("IHG_SIM_PAST_HOME", SimApi.Contains("bool livesInPastHome(const World&") ? 1 : 0);
 	}
 
 	// Which class a signature sits in: 1 PlayerApi, 2 Simulation, 0 absent.

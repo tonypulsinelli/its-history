@@ -18,8 +18,8 @@
       "_use": "upholstery, bedding, book cloth; Wear fades it"
     },
     "Foliage": {
-      "master": "M_ITH_Ground",
-      "_use": "hedges, canopies, plants (temp until a foliage master)"
+      "master": "M_ITH_Foliage",
+      "_use": "hedges, canopies, plants, tree leaf clumps (WLD-09: seasonal, masked two-sided; one clump = one solid, per-clump random in vertex colour B)"
     },
     "Water": {
       "master": "M_ITH_Glass",
@@ -199,7 +199,10 @@
       "catalog": [
         "hedge"
       ],
-      "mount": "edge"
+      "mount": "edge",
+      "materials": {
+        "Foliage": "MI_ITH_Foliage_Hedge"
+      }
     },
     {
       "id": "SM_GardenWall_1x1",

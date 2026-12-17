@@ -183,6 +183,13 @@ public:
   int careerLevel() const;
   // Leave the job (a fact; no new job for career.jobBarDays). Costs an action.
   bool quitJob();
+  // Ask for a job at a workplace (SIM-23). Hired if it is open, the character is
+  // of working age, not barred (after quitting or a firing), schooled enough
+  // (minEducation), and either a place is free or they outdo the weakest worker
+  // there by work performance (that worker is let go). Changing jobs starts the
+  // career afresh. Costs an action only when it succeeds. The yearly job market
+  // also gives the player the first look at openings.
+  bool applyForJob(BuildingId workplace);
   // Build mode (BLD-05): pay for building work from the player's household
   // (a negative amount is a refund to it). False, and nothing changes, if the
   // player isn't alive, has no household, the amount isn't finite, or the
@@ -340,6 +347,13 @@ public:
     return out;
   }
   const GapSummary& lastGap() const { return world_->lastGap; }
+  // SIM-25: the sim's weather as town history, for Lighting (LGT-09 Input::simStorm /
+  // simFlood) and VFX. Read each played day; no randomness, no state change.
+  bool stormingNow() const { return world_->stormUntil != kNone && world_->today < world_->stormUntil; }
+  bool floodedNow() const { return world_->floodUntil != kNone && world_->today < world_->floodUntil; }
+  // Days until the storm / flood is over (0 when there is none).
+  int stormDaysLeft() const { return stormingNow() ? int(world_->stormUntil - world_->today) : 0; }
+  int floodDaysLeft() const { return floodedNow() ? int(world_->floodUntil - world_->today) : 0; }
 
   World& world() { return *world_; }
   const World& world() const { return *world_; }

@@ -45,6 +45,7 @@ struct ChapterCard {
   std::string stage;
   std::string title;
   std::string subtitle;
+  std::string name; // optional: the chapter's own name, without "Chapter N: "
 };
 
 struct DarePlace {
@@ -103,6 +104,9 @@ struct FactMilestone {
   bool fires = false;
   int64_t other = -1; // Friendship/Bond/Wedding: the other person ({other_first})
   int64_t child = -1; // Birth: the newborn ({child})
+  // The other person the moment is about (Unreal's OnMomentWith), -1 = none:
+  // other for Friendship/Bond/Wedding, the newborn for Birth, the deceased for Death.
+  int64_t with = -1;
 };
 
 // kind = the sim FactKind name ("Birth", "Death", "Omen", "Friendship", ...),
@@ -112,6 +116,7 @@ struct FactMilestone {
 //  Omen: only a sign met (the fact names the player); planting has no actors.
 //  Friendship/Bond/Wedding: the player is an actor; other = the other actor.
 //  Anything else: the player is an actor.
+// `with` is set whenever the moment has another person (see FactMilestone).
 FactMilestone factMilestone(const std::string& kind, const std::vector<int64_t>& actors, const PlayerTies& ties);
 
 // The milestone event name for a sim fact: "Fact.<Kind>", except the sim's
@@ -123,6 +128,13 @@ std::string factEventName(const std::string& kind, const std::string& text);
 // variants whose placeholders can't be filled. Empty names = not known.
 std::string milestoneText(const BeatBook& book, const std::string& milestoneId, uint64_t personSeed, int64_t simDay,
                           const std::string& first, const std::string& otherFirst, const std::string& child);
+
+// Chapter cards as format patterns (LOC): the chapter's number (1 = infant ..
+// 5 = elder) and its own name. `name` when set, else `title` without a leading
+// "Chapter <digits>: " (the shipped data's English form), else "" (the caller
+// then shows the title as it is).
+int chapterNumber(Stage s);
+std::string chapterName(const std::string& name, const std::string& title);
 
 // The dare's label after the place's labelOverride (Marrow Falls has no railway).
 std::string dareLabel(const BeatBook& book, const std::string& place, const std::string& configLabel);

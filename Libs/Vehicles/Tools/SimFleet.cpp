@@ -11,7 +11,7 @@
 #include <set>
 #include <string>
 
-using namespace ihv;
+using namespace ihveh;
 
 int main(int argc, char** argv) {
   uint64_t seed = 1;

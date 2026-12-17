@@ -4,7 +4,8 @@
 
 namespace ihg {
 
-static double clamp01(double v) { return v < 0 ? 0 : (v > 1 ? 1 : v); }
+// NaN-safe: a NaN reads as 0 (QA-LF-GPL, Career.cpp:7).
+static double clamp01(double v) { return !(v >= 0) ? 0 : (v > 1 ? 1 : v); }
 
 double seasonPerformance(const GameplayConfig& cfg, const SeasonInput& in) {
   const StanceDef* st = cfg.stance(in.stance);

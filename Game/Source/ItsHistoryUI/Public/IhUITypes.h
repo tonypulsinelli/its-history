@@ -605,4 +605,8 @@ struct ITSHISTORYUI_API FIhDayPlanVM
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText HabitsHeading;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText HabitsHint;
 	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhDayRowVM> Habits;
+	// Gameplay's dares (UI-23): a row opens the dare card (OpenDareConfirm), never the dare itself.
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText DaresHeading;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") FText DaresHint;
+	UPROPERTY(BlueprintReadOnly, Category = "It's History") TArray<FIhDayRowVM> Dares;
 };

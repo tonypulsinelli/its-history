@@ -198,6 +198,11 @@ MilestoneTuning defaultMilestoneTuning() {
       rec("omen_met",         S::PushIn,       5.0, 1.0, 0.7,  0.6,  1.0,  "omen"),
       rec("deathbed",         S::PushIn,       7.0, 1.0, 0.8,  0.25, 1.2,  "deathbed"),
       rec("all_omens_met",    S::HighLonely,   6.5, 1.0, 0.6,  1.0,  0.8,  "all_omens"),
+      // CIN-09 recognition: a trace of a past self found (Cinematics' own ids, not beats.json).
+      rec("recognize_grave",  S::HighLonely,   6.0, 1.0, 0.6,  0.8,  0.9,  "recognize_grave"),
+      rec("recognize_home",   S::Wide,         5.5, 0.8, 0.85, 0.6,  1.0,  "recognize_home"),
+      rec("recognize_face",   S::TwoShot,      4.5, 0.6, 0.9,  0.5,  1.2,  "recognize_face"),
+      rec("recognize_words",  S::PushIn,       4.5, 0.6, 0.9,  0.7,  0.8,  "recognize_words"),
   };
   return t;
 }

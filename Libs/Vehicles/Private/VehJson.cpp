@@ -4,7 +4,7 @@
 #include <cstdlib>
 #include <cstring>
 
-namespace ihv {
+namespace ihveh {
 namespace json {
 
 const Value* Value::get(const std::string& key) const {
@@ -233,4 +233,4 @@ std::string quote(const std::string& s) {
 }
 
 } // namespace json
-} // namespace ihv
+} // namespace ihveh
