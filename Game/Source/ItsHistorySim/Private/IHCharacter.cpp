@@ -378,7 +378,8 @@ void AIHCharacter::RescueIfUnderGround(float DeltaSeconds)
 	FHitResult Best;
 	for (int32 Step = 0; Step < 8; ++Step)
 	{
-		if (!World->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldStatic, Params)) break;
+		// Object-type query: only static world geometry, never another person's capsule.
+		if (!World->LineTraceSingleByObjectType(Hit, Start, End, FCollisionObjectQueryParams(ECC_WorldStatic), Params)) break;
 		if (Hit.ImpactPoint.Z + Half <= At.Z) break; // this surface is below us
 		Best = Hit;
 		bFound = true;
