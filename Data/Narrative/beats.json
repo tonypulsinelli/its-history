@@ -517,7 +517,7 @@
               "label": "Call the vet and wait",
               "performance": 0.01,
               "moodlet": "",
-              "result": "The vet arrives in time, just. The look says you should have tried."
+              "result": "The vet arrives in time, just. The vet's look says you should have tried."
             },
             {
               "label": "Wake the farm manager",
@@ -859,7 +859,7 @@
               "label": "Show the kid where to stand",
               "performance": 0.04,
               "moodlet": "proud",
-              "result": "The kid gets it. Twenty years from now the next kid will hear the same thing."
+              "result": "The kid gets it. Twenty years from now, the kid will tell the next one the same thing."
             },
             { "label": "Yell", "performance": 0.01, "moodlet": "", "result": "The kid moves. And flinches for a week." }
           ]
@@ -1643,7 +1643,7 @@
               "label": "Ask who",
               "performance": 0.0,
               "moodlet": "uncanny",
-              "result": "You hear the name. It's one you've never heard, and you know how it ends."
+              "result": "The patient says a name. You've never heard it, and you know how it ends."
             },
             {
               "label": "Smile and move on",
