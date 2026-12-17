@@ -289,7 +289,11 @@ void dailyLife(World& w) {
       if (w.rng.chance(pc.maternalMortality)) kill(w, id, "Childbirth", DeathKind::Childbirth);
       if (!w.person(id).alive()) continue;
     }
-    if (w.rng.chance(daily(annualIllnessRisk(w, w.person(id))))) {
+    // Illness is rolled once a week on each person's own weekday (days since birth),
+    // with that week's chance: the same yearly odds, a seventh of the det::exp/pow
+    // work, and the load spread evenly over the days (dailyLife was half the sim's CPU).
+    const Day lived = w.today - w.person(id).birthDay;
+    if (lived > 0 && lived % kDaysPerWeek == 0 && w.rng.chance(weekly(annualIllnessRisk(w, w.person(id))))) {
       const std::string cause = illnessFor(w, w.person(id).ageYears(w.today));
       kill(w, id, cause, cause == "Old age" ? DeathKind::OldAge : DeathKind::Illness);
       continue;
