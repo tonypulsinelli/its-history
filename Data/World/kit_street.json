@@ -1,5 +1,5 @@
 {
- "_doc": "Street dressing (WLD-07): props that make the town dense and lived-in. Merged into kit.json via module_files. Builders: SourceArt/World/Tools/kit_street.py. Placement rules: street_dressing.json; generator: SourceArt/World/Tools/dressgen.py. Extra keys (ignored by kitgen): 'layer' groups modules for the dresser, 'materials' = per-slot material-instance override applied by Editor/ith_dress_street.py (names from ith_make_materials.plan_instances), 'base' = ground-contact rectangle [x0,y0,x1,y1] in module cm when it is smaller than the box (overhangs), 'overhead' = no ground contact, 'age' = wear bias added for things that are old by nature (payphones, wagons).",
+ "_doc": "Street dressing (WLD-07): props that make the town dense and lived-in. Merged into kit.json via module_files. Builders: SourceArt/World/Tools/kit_street.py. Placement rules: street_dressing.json; generator: SourceArt/World/Tools/dressgen.py. Extra keys (ignored by kitgen): 'layer' groups modules for the dresser, 'materials' = per-slot material-instance override applied by Editor/ith_dress_street.py (names from ith_make_materials.plan_instances), 'base' = ground-contact rectangle [x0,y0,x1,y1] in module cm when it is smaller than the box (overhangs), 'overhead' = no ground contact, 'age' = wear bias added for things that are old by nature (payphones, wagons). WLD-09 trees: layer 'trees'; 'crown' = crown diameter in cm (lot placement keeps it off the house); leaf clumps are Foliage (M_ITH_Foliage: season from MPC_ITH_World.Season, per-clump random in vertex colour B), bark is Wood. 'lot_variant' = variant used when the module is placed on a lot (trees: lawn, not the sidewalk grate).",
  "modules": [
   {
    "id": "SM_StreetLight_Cobra",
@@ -611,6 +611,124 @@
    ],
    "use": "garden hose reel cart (green hose)",
    "layer": "lot"
+  },
+  {
+   "id": "SM_StreetTree_Maple",
+   "size": [
+    700,
+    700,
+    880
+   ],
+   "slots": [
+    "Wood",
+    "Foliage",
+    "Ground",
+    "Metal"
+   ],
+   "variants": [
+    "grate",
+    "lawn"
+   ],
+   "use": "street maple ~8.8 m, 7 m crown, clear trunk to 2.5 m; grate = iron tree grate in a sidewalk (downtown/arterial), lawn = mulch ring (verge/yard). Autumn red-leaning.",
+   "layer": "trees",
+   "base": [
+    325.0,
+    325.0,
+    375.0,
+    375.0
+   ],
+   "crown": 700,
+   "materials": {
+    "Wood": "MI_ITH_Wood_Foliage_Bark",
+    "Foliage": "MI_ITH_Foliage_Maple",
+    "Metal": "MI_ITH_Metal_Cemetery_Iron"
+   },
+   "lot_variant": "lawn"
+  },
+  {
+   "id": "SM_StreetTree_Oak",
+   "size": [
+    1000,
+    1000,
+    1000
+   ],
+   "slots": [
+    "Wood",
+    "Foliage",
+    "Ground",
+    "Metal"
+   ],
+   "variants": [
+    "grate",
+    "lawn"
+   ],
+   "use": "street oak ~10 m, broad 10 m crown; residential verges and yards (too wide for downtown). Autumn orange-brown.",
+   "layer": "trees",
+   "base": [
+    465.0,
+    465.0,
+    535.0,
+    535.0
+   ],
+   "crown": 1000,
+   "materials": {
+    "Wood": "MI_ITH_Wood_Foliage_Bark",
+    "Foliage": "MI_ITH_Foliage_Oak",
+    "Metal": "MI_ITH_Metal_Cemetery_Iron"
+   },
+   "lot_variant": "lawn"
+  },
+  {
+   "id": "SM_YardTree_Birch",
+   "size": [
+    450,
+    450,
+    600
+   ],
+   "slots": [
+    "Wood",
+    "Foliage",
+    "Ground"
+   ],
+   "use": "yard birch ~6 m, white bark, small oval crown; front and back yards. Autumn yellow.",
+   "layer": "trees",
+   "base": [
+    207.0,
+    207.0,
+    243.0,
+    243.0
+   ],
+   "crown": 450,
+   "materials": {
+    "Wood": "MI_ITH_Wood_Foliage_BarkBirch",
+    "Foliage": "MI_ITH_Foliage_Birch"
+   }
+  },
+  {
+   "id": "SM_Tree_Conifer",
+   "size": [
+    450,
+    450,
+    900
+   ],
+   "slots": [
+    "Wood",
+    "Foliage",
+    "Ground"
+   ],
+   "use": "spruce ~9 m, evergreen (Evergreen = 1: keeps its needles, darkens in winter); back yards, park edges.",
+   "layer": "trees",
+   "base": [
+    200.0,
+    200.0,
+    250.0,
+    250.0
+   ],
+   "crown": 450,
+   "materials": {
+    "Wood": "MI_ITH_Wood_Foliage_Bark",
+    "Foliage": "MI_ITH_Foliage_Conifer"
+   }
   }
  ]
 }

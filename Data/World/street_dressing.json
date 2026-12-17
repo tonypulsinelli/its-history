@@ -1,7 +1,7 @@
 {
  "schema": "its-history/world/street_dressing@1",
  "credit": "A game by Apoth/TP",
- "_doc": "WLD-07 street dressing rules, read by SourceArt/World/Tools/dressgen.py (spec: SourceArt/World/Docs/StreetDressing.md). Units cm. Streets come from Data/Town/roads.json (centre-lines, class width = curb-to-curb carriageway, sidewalk beyond each curb), lots from Data/Town/lots.json. Offsets are measured from the curb face (the carriageway edge). 'spacing' is along the street centre-line; 'phase' is the fraction of a spacing before the first one. side: both | alt (alternating, starting left) | left | right (left = left of the street's first-to-last point direction) | staggered (both, right side shifted half a spacing). face: street (+X of the module points at the carriageway), walk (+X points away from it), along (+X along the street). Every random choice is seeded from sha256(seed | road or lot id | rule), so a street always dresses the same. Upkeep (town average condition / 100, MPC_ITH_World.Upkeep) and lot Wear (0..100) are NOT inputs: every state is generated, and each placement carries the band in which it is visible (show.upkeep = [lo, hi) and show.lot_wear = [lo, hi), null = open). The dresser picks the state; the runtime can do the same.",
+ "_doc": "WLD-07 street dressing rules, read by SourceArt/World/Tools/dressgen.py (spec: SourceArt/World/Docs/StreetDressing.md). Units cm. Streets come from Data/Town/roads.json (centre-lines, class width = curb-to-curb carriageway, sidewalk beyond each curb), lots from Data/Town/lots.json. Offsets are measured from the curb face (the carriageway edge). 'spacing' is along the street centre-line; 'phase' is the fraction of a spacing before the first one. side: both | alt (alternating, starting left) | left | right (left = left of the street's first-to-last point direction) | staggered (both, right side shifted half a spacing). face: street (+X of the module points at the carriageway), walk (+X points away from it), along (+X along the street). Every random choice is seeded from sha256(seed | road or lot id | rule), so a street always dresses the same. Upkeep (town average condition / 100, MPC_ITH_World.Upkeep) and lot Wear (0..100) are NOT inputs: every state is generated, and each placement carries the band in which it is visible (show.upkeep = [lo, hi) and show.lot_wear = [lo, hi), null = open). The dresser picks the state; the runtime can do the same. WLD-09 'trees' per class: street trees placed after lights, hydrants, bus stops and furniture (they fill the gaps): zone furniture = in a tree grate in the sidewalk (pit cm square, needs pit + min_walk), zone verge = behind_walk cm behind the back of the sidewalk; spacing/phase/side as for furniture (staggered = right side shifted half a spacing, so trees fall between the staggered lamps); pool = weighted species from 'pools'; scale = [min, max] seeded; kept junction_clear cm past the corner clearance (sight lines), hydrant_clear cm from hydrants, gap cm from every solid prop, off driveways, curb cuts and bus-stop zones; each tree tries the shifts (cm along the street) in order. Lot trees: House rules with pool:yard_trees*, kept 40 % of the crown off the house.",
  "seed": "ith-wld07",
  "preview": {
   "upkeep": 0.7,
@@ -172,7 +172,31 @@
      "upkeep_below": 0.4,
      "cluster": 3
     }
-   ]
+   ],
+   "trees": {
+    "pool": "street_trees_downtown",
+    "variant": "grate",
+    "zone": "furniture",
+    "pit": 120,
+    "spacing": 1500,
+    "phase": 0.8,
+    "side": "staggered",
+    "scale": [
+     0.8,
+     0.92
+    ],
+    "gap": 80,
+    "hydrant_clear": 300,
+    "junction_clear": 600,
+    "shifts": [
+     0,
+     200,
+     -200,
+     400,
+     -400
+    ],
+    "_doc": "between the staggered acorn lamps (lamp phase 0.3 + half a spacing); maples kept small (scale) for the narrow downtown sidewalks"
+   }
   },
   "arterial": {
    "curb": true,
@@ -268,7 +292,30 @@
      "upkeep_below": 0.35,
      "cluster": 4
     }
-   ]
+   ],
+   "trees": {
+    "pool": "street_trees_downtown",
+    "variant": "grate",
+    "zone": "furniture",
+    "pit": 120,
+    "spacing": 1600,
+    "phase": 0.75,
+    "side": "both",
+    "scale": [
+     0.85,
+     1.0
+    ],
+    "gap": 80,
+    "hydrant_clear": 300,
+    "junction_clear": 800,
+    "shifts": [
+     0,
+     250,
+     -250,
+     500,
+     -500
+    ]
+   }
   },
   "residential": {
    "curb": true,
@@ -326,7 +373,31 @@
      "face": "along",
      "upkeep_below": 0.4
     }
-   ]
+   ],
+   "trees": {
+    "pool": "street_trees",
+    "variant": "lawn",
+    "zone": "verge",
+    "behind_walk": 130,
+    "spacing": 1100,
+    "phase": 0.3,
+    "side": "both",
+    "scale": [
+     0.9,
+     1.05
+    ],
+    "gap": 80,
+    "hydrant_clear": 300,
+    "junction_clear": 600,
+    "shifts": [
+     0,
+     200,
+     -200,
+     400,
+     -400
+    ],
+    "_doc": "tree lawn behind the walk (Town has no separate tree-lawn strip; the 180 cm residential sidewalk is too narrow for a grate)"
+   }
   },
   "flats": {
    "curb": false,
@@ -381,7 +452,30 @@
      "face": "along",
      "upkeep_below": 0.6
     }
-   ]
+   ],
+   "trees": {
+    "pool": "street_trees",
+    "variant": "lawn",
+    "zone": "verge",
+    "behind_walk": 130,
+    "spacing": 1600,
+    "phase": 0.5,
+    "side": "both",
+    "scale": [
+     0.85,
+     1.0
+    ],
+    "gap": 80,
+    "hydrant_clear": 300,
+    "junction_clear": 600,
+    "shifts": [
+     0,
+     200,
+     -200,
+     400,
+     -400
+    ]
+   }
   },
   "hill": {
    "curb": true,
@@ -431,7 +525,30 @@
      "face": "along",
      "upkeep_below": 0.6
     }
-   ]
+   ],
+   "trees": {
+    "pool": "street_trees",
+    "variant": "lawn",
+    "zone": "verge",
+    "behind_walk": 130,
+    "spacing": 1400,
+    "phase": 0.5,
+    "side": "both",
+    "scale": [
+     0.85,
+     1.0
+    ],
+    "gap": 80,
+    "hydrant_clear": 300,
+    "junction_clear": 600,
+    "shifts": [
+     0,
+     200,
+     -200,
+     400,
+     -400
+    ]
+   }
   },
   "bridge": {
    "curb": true,
@@ -450,7 +567,8 @@
    "furniture": [],
    "bus_stop": null,
    "parking": null,
-   "clutter": []
+   "clutter": [],
+   "trees": null
   },
   "county": {
    "curb": false,
@@ -481,7 +599,8 @@
      "upkeep_below": 0.3,
      "cluster": 2
     }
-   ]
+   ],
+   "trees": null
   },
   "track": {
    "curb": false,
@@ -502,7 +621,8 @@
    "furniture": [],
    "bus_stop": null,
    "parking": null,
-   "clutter": []
+   "clutter": [],
+   "trees": null
   },
   "path": {
    "_doc": "pedestrian only: not dressed here (Town owns path dressing)",
@@ -710,6 +830,20 @@
       60,
       100
      ]
+    },
+    {
+     "module": "pool:yard_trees",
+     "anchor": "back_yard",
+     "chance": 0.8,
+     "count": 2,
+     "trunk_clear": 120,
+     "_doc": "WLD-09 yard trees: birch/conifer mostly, the odd maple"
+    },
+    {
+     "module": "pool:yard_trees_front",
+     "anchor": "front_yard",
+     "chance": 0.5,
+     "trunk_clear": 120
     }
    ],
    "Reserve": [
@@ -995,6 +1129,50 @@
    [
     "SM_Car_Pickup80s",
     3
+   ]
+  ],
+  "street_trees_downtown": [
+   [
+    "SM_StreetTree_Maple",
+    1
+   ]
+  ],
+  "street_trees": [
+   [
+    "SM_StreetTree_Maple",
+    3
+   ],
+   [
+    "SM_StreetTree_Oak",
+    2
+   ]
+  ],
+  "yard_trees": [
+   [
+    "SM_YardTree_Birch",
+    3
+   ],
+   [
+    "SM_Tree_Conifer",
+    3
+   ],
+   [
+    "SM_StreetTree_Maple",
+    1
+   ]
+  ],
+  "yard_trees_front": [
+   [
+    "SM_YardTree_Birch",
+    4
+   ],
+   [
+    "SM_Tree_Conifer",
+    1
+   ],
+   [
+    "SM_StreetTree_Maple",
+    2
    ]
   ]
  }
