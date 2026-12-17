@@ -835,6 +835,9 @@ class Builder:
                         # a flush verge corner sits 1 cm under the street verges it meets,
                         # so where it overlaps them the two never shimmer
                         z = min(z, min(A["z"], B["z"]) - 0.03)
+                        lo = below.lowest(q, pad=0.0)
+                        if lo is not None:  # over a street that falls away: follow it down
+                            z = min(z, lo - 0.01)
                     return z
                 slot = "Sidewalk" if curbed else "Verge"
                 nc, no = len(curb), len(outer)
