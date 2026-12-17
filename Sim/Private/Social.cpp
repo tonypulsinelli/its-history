@@ -38,6 +38,10 @@ bool romanticallyEligible(const World& w, const Person& a, const Person& b) {
   return true;
 }
 
+bool romanceAllowed(const World& w, const Person& a, const Person& b) {
+  return a.alive() && b.alive() && a.sex != b.sex && !w.closeKin(a.id, b.id);
+}
+
 static double compatibility(const Traits& a, const Traits& b) {
   const double d = std::fabs(a.kindness - b.kindness) + std::fabs(a.sociability - b.sociability) +
                    std::fabs(a.ambition - b.ambition) + std::fabs(a.intelligence - b.intelligence);

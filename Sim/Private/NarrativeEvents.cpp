@@ -1354,6 +1354,14 @@ bool closeKin(const World& w, PersonId a, PersonId b) {
   return false;
 }
 
+// SIM-33: casts that carry romance only ever pick someone the subject may share romance
+// with (sys::romanceAllowed: opposite sex, not close kin). "opposite sex" tags any other cast.
+bool romanceCast(const std::string& d) {
+  return d.find("crush") != std::string::npos || d.find("single adult") != std::string::npos ||
+         d.find("classmate you like") != std::string::npos || d.find("not your partner") != std::string::npos ||
+         d.find("opposite sex") != std::string::npos;
+}
+
 PersonId castOther(World& w, PersonId self, const std::string& d) {
   const Person& me = w.person(self);
   if (d.compare(0, 10, "the killer") == 0) return me.killedBy;
@@ -1465,10 +1473,12 @@ PersonId castOther(World& w, PersonId self, const std::string& d) {
     return best;
   }
   const double myAge = me.ageYears(w.today);
+  const bool romantic = romanceCast(d);
   std::vector<PersonId> pool;
   for (PersonId c : w.contacts(self)) {
     const Person& o = w.person(c);
     if (!o.present() || c == self) continue;
+    if (romantic && !sys::romanceAllowed(w, me, o)) continue; // before any draw below
     // Someone who keeps to themselves (SIM-22) turns up in fewer social events,
     // theirs or anyone else's; the household is exempt. Drawn only for them.
     if ((me.keepsToSelf || o.keepsToSelf) && (me.household == kNone || o.household != me.household) &&
@@ -1621,6 +1631,8 @@ void opinionEffect(World& w, PersonId self, PersonId other, const char* field, c
     return;
   }
   for (PersonId t : targetsFor(w, self, other, with)) {
+    // SIM-33: romance only ever grows between a man and a woman who aren't close kin.
+    if (field[0] == 'r' && !sys::romanceAllowed(w, w.person(self), w.person(t))) continue;
     auto apply = [&](PersonId from, PersonId to) {
       Opinion& o = w.touch(from, to);
       double& f = field[0] == 'a' ? o.affinity : field[0] == 'f' ? o.familiarity : o.romance;
