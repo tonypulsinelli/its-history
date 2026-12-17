@@ -65,6 +65,26 @@ Children and teens from `journeyMinBikeAge` cycle trips past
 and players are left out. In Unreal: `UIHNpcLife::GetJourneys` gives
 `FIHNpcJourney` rows. Vehicles turns each Drive into an `ihv::Trip` (person =
 PersonId + 1, from/to by address = FromName/ToName).
+Drivers stay off the pavement: while someone is on a Drive journey
+(`journeyAt`), `GetWhereabouts` reports them indoors, so the director doesn't
+spawn them and Vehicles' car carries them. `UIHNpcLife::OnDayPlanned(DayIndex,
+RunNumber)` fires when a day's plan (and its journeys) is made.
+
+**Walkers** (`Walkers.h`, NPC-12): `walkersAt(day, town, streets, tuning,
+journeys, minute, &cache)` lists everyone walking or cycling at that plan
+minute, on or off screen (drivers are in their cars, so never listed): person,
+x/y/z in metres (the frame of the places and `roads.json`), a unit heading,
+Walk or Bike, and `onRoad` = inside a carriageway (within `width/2` of a
+street's centre line that isn't a footpath), i.e. crossing. The position is
+where the town director would put them: the same ends (a pavement spot near
+the place they leave, with the director's per-person jitter; the door they go
+in at, or a pavement spot where they stop outside; a landmark's spot), the
+same `walkRoute`, and `travelAlpha` of the way along it. Cyclists ride the
+walking route. The caller keeps a `WalkerCache` (one route per journey, rebuilt
+by itself on a new day; `clear()` after a data reload): about 0.03 ms a call
+for a 170-person town. Vehicles passes each walker to
+`ihv::Traffic::setObstacles` as `{x, y}`. In Unreal: `UIHNpcLife::GetWalkers(Hour)`
+gives `FIHNpcWalker` rows (world cm, the same metres x 100 as the streets).
 
 Randomness is hashed from each person's sim seed, the day and a salt, so a
 person's day never shifts because someone else moved to town. GCC and Clang
