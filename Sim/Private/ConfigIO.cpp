@@ -265,6 +265,9 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("emptyLotBelow", b.emptyLotBelow);
     v.f("townHallFireChancePerYear", b.townHallFireChancePerYear);
     v.f("townHallRebuildYears", b.townHallRebuildYears);
+    v.f("heritageListChancePerYear", b.heritageListChancePerYear);
+    v.f("heritageMinAgeYears", b.heritageMinAgeYears);
+    v.f("treasuryKeepsListed", b.treasuryKeepsListed);
   });
   v.obj("knowledge", [&] {
     auto& k = c.knowledge;

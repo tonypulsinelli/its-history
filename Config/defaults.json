@@ -184,7 +184,10 @@
     "ruinBelow": 20,
     "emptyLotBelow": 5,
     "townHallFireChancePerYear": 0.004,
-    "townHallRebuildYears": 6
+    "townHallRebuildYears": 6,
+    "heritageListChancePerYear": 0.03,
+    "heritageMinAgeYears": 60,
+    "treasuryKeepsListed": true
   },
   "knowledge": {
     "gossipChance": 0.35,

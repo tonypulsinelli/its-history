@@ -47,6 +47,7 @@ void weeklyBuildings(World& w);
 void emitStage(World& w, const Building& b, BuildingStage before, BuildingStage after);
 void yearlyTown(World& w);
 void townHallFate(World& w); // SIM-16: Town Hall fire and rebuild (yearly, not at founding)
+void heritageListing(World& w); // SIM-17: a rare yearly civic event lists one old house
 void moveHousehold(World& w, HouseholdId hh, BuildingId house);
 void leaveHousehold(World& w, PersonId p);
 void joinHousehold(World& w, PersonId p, HouseholdId hh);

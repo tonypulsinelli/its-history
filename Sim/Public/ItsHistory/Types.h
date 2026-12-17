@@ -58,7 +58,8 @@ enum class RecordKind : uint8_t {
   DeadLetter,
   Headstone,
   Almanac,
-  Will, // a will at Town Hall (SIM-07); keep last: Save.cpp and recordKindFrom range over it
+  Will,           // a will at Town Hall (SIM-07)
+  HeritagePlaque, // a listed house's plaque (SIM-17); keep last: Save.cpp and recordKindFrom range over it
 };
 
 // How a character came to hold a fact. Drives dialogue gating.
