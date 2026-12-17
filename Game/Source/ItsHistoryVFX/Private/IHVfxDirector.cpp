@@ -748,8 +748,8 @@ int32 AIHVfxDirector::UpdateFalls(const FMoment& M, double Time)
 	const double Dist = FVector::Dist(M.Camera, FallsAnchor);
 	ihv::FallsInput In;
 	// Fade out over the last 20% of each range (levels thin slots smoothly, no pop).
-	const double Near = 1.0 - FMath::SmoothStep(0.8 * FallsNearCm, FallsNearCm, Dist);
-	const double Far = 1.0 - FMath::SmoothStep(0.8 * FallsFarCm, FallsFarCm, Dist);
+	const double Near = 1.0 - FMath::SmoothStep(0.8 * double(FallsNearCm), double(FallsNearCm), Dist);
+	const double Far = 1.0 - FMath::SmoothStep(0.8 * double(FallsFarCm), double(FallsFarCm), Dist);
 	In.spray = M.FallsSpray * Near;
 	In.foam = M.FallsFoam * Near;
 	In.mist = M.FallsMist * Far;
