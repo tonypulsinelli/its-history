@@ -1,0 +1,51 @@
+{
+  "schema": "its-history/localization/hardcoded_ignore@1",
+  "credit": "Apoth/TP",
+  "notes": "C++ literals the hard-coded-string lint (loc.py lint-code) must skip because a player never sees them. Every group names its file and the reason. Anything a player can read does NOT belong here: it belongs in the baseline until its owner moves it to a string table or LOCTEXT. Owner: Localization (LOC).",
+  "groups": [
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "reason": "English filter word list (intimacy off-screen rule). Matched against text, never displayed. UI's ask: make the filter language-independent (ids, not words).",
+      "texts": [
+        "hook up",
+        "hooked up",
+        "in bed with",
+        "in the act",
+        "made love",
+        "make love",
+        "making love",
+        "one-night stand",
+        "pregnancy test",
+        "sleep with",
+        "sleeping with",
+        "sleeps with",
+        "slept with"
+      ]
+    },
+    {
+      "path": "Libs/UI/Private/ContentSafety.cpp",
+      "reason": "Parse tokens used to find and strip a method from English death text (suicide rule). Never displayed.",
+      "texts": [
+        ") at",
+        ", caused by",
+        "died ("
+      ]
+    },
+    {
+      "path": "Libs/UI/Private/Theme.cpp",
+      "reason": "Font family names (UI tokens), not text.",
+      "texts": [
+        "Big Shoulders Display",
+        "IBM Plex Mono"
+      ]
+    },
+    {
+      "path": "Libs/UI/Private/Settings.cpp",
+      "reason": "Developer parse errors for the settings file, logged, not shown.",
+      "texts": [
+        "bad value for",
+        "missing '=' in '"
+      ]
+    }
+  ]
+}

@@ -48,7 +48,10 @@ class Paths:
         self.budgets = os.path.join(self.loc, "budgets.json")
         self.overflow_baseline = os.path.join(self.loc, "overflow_baseline.json")
         self.hardcoded_baseline = os.path.join(self.loc, "hardcoded_baseline.json")
+        self.hardcoded_ignore = os.path.join(self.loc, "hardcoded_ignore.json")
         self.glossary = os.path.join(self.loc, "glossary.json")
+        # English tables other studios write directly in our CSV format (UI-28: Libs/UI/Strings/UI_<Area>.csv).
+        self.source_tables = [os.path.join(self.repo, "Libs", "UI", "Strings")]
 
 
 def rel(paths, p):
@@ -602,11 +605,19 @@ def table_rows_for_file(paths, rules, frule):
                 return
             if any(rx.search(value) for rx in skip_values):
                 return
-            for c in comps:
-                if not COMPONENT_RE.match(c):
-                    errors.append("%s: key component %r has characters outside [A-Za-z0-9_-]" % (rule["path"], c))
+            if "keyParts" in rule:
+                # The key is chosen components only, so a dotted id ("fact.wedding") can be the whole key:
+                # SIM-27 TextRef templateId "Narrative_SimFallbacks/<id>" names the row by its id alone.
+                key = ".".join(comps[i] for i in rule["keyParts"])
+                if not re.match(r"^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*$", key):
+                    errors.append("%s: key %r has characters outside [A-Za-z0-9_.-]" % (rule["path"], key))
                     return
-            key = ".".join(comps)
+            else:
+                for c in comps:
+                    if not COMPONENT_RE.match(c):
+                        errors.append("%s: key component %r has characters outside [A-Za-z0-9_-]" % (rule["path"], c))
+                        return
+                key = ".".join(comps)
             hits[0] += 1
             text = convert_text(value, pronouns)
             roles = {}
@@ -690,6 +701,11 @@ def extract_all(paths):
             mc = max_chars_for(budgets, frule["table"], r["Key"])
             r["MaxChars"] = "" if mc is None else str(mc)
         out[frule["table"]] = write_csv_text(rows)
+    for table, text, errs in source_tables(paths, budgets):
+        errors.extend(errs)
+        if table in out:
+            errors.append("%s: table id clashes with an extracted Narrative table" % table)
+        out[table] = text
     skipped = set(rules.get("skippedFiles", {}))
     for root, _dirs, files in os.walk(paths.narrative):
         for f in files:
@@ -697,6 +713,29 @@ def extract_all(paths):
             if relp.endswith(".json") and relp not in listed and relp not in skipped:
                 errors.append("Data/Narrative/%s is not in extract_rules.json (files or skippedFiles)" % relp)
     return out, errors, positional
+
+
+def source_tables(paths, budgets):
+    """Tables another studio owns in our CSV format: read, check, default empty MaxChars from budgets.json,
+    and re-emit canonically. The owner's English is never changed. Yields (table, csv text, errors)."""
+    for folder in getattr(paths, "source_tables", []):
+        if not os.path.isdir(folder):
+            continue
+        rel = os.path.relpath(folder, paths.repo).replace(os.sep, "/")
+        for f in sorted(os.listdir(folder)):
+            if not f.endswith(".csv"):
+                continue
+            table = f[:-4]
+            errs = []
+            header, rows, cerr = read_csv_text(read_text(os.path.join(folder, f)))
+            errs += ["%s/%s: %s" % (rel, f, e) for e in cerr]
+            if header != list(HEADER):
+                errs.append("%s/%s: header must be %s" % (rel, f, ",".join(HEADER)))
+            for r in rows:
+                if not r.get("MaxChars"):
+                    mc = max_chars_for(budgets, table, r["Key"])
+                    r["MaxChars"] = "" if mc is None else str(mc)
+            yield table, write_csv_text(sorted(rows, key=lambda r: r["Key"])), errs
 
 
 def compare_outputs(expected, folder, label):
@@ -1204,7 +1243,21 @@ def lint_sources(paths):
             h, l = lint_file(rp, fh.read())
         hits.extend(h)
         loc.extend(l)
+    ignore = load_hardcoded_ignore(paths)
+    hits = [h for h in hits if (h["path"], h["text"]) not in ignore]
     return files, hits, loc
+
+
+def load_hardcoded_ignore(paths):
+    """Literals that are never shown to a player (filter word lists, parse tokens, font names, developer
+    errors). Each entry names its file, its exact text and why; reviewed like code."""
+    if not os.path.exists(paths.hardcoded_ignore):
+        return set()
+    out = set()
+    for group in load_json(paths.hardcoded_ignore).get("groups", []):
+        for t in group["texts"]:
+            out.add((group["path"], t))
+    return out
 
 
 def count_hits(hits):
@@ -1305,6 +1358,79 @@ def cmd_lint_code(paths, args):
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# sim text ids (SIM-27): every row id the sim names must exist in its table
+# ---------------------------------------------------------------------------
+
+SIM_FALLBACK_ID_RE = re.compile(r"^(fact|record|epitaph)\.[a-z0-9_]+$")
+TABLE_REF_RE = re.compile(r"^(Narrative_[A-Za-z]+)/(.*)$")
+
+
+def sim_text_refs(paths):
+    """Yields (relpath, line, table, key, exact) for each string-table row the sim names in Sim/.
+    exact=False is a prefix the code finishes at run time ("Narrative_X/" + id)."""
+    root = os.path.join(paths.repo, "Sim")
+    for dirpath, dirs, names in os.walk(root):
+        dirs.sort()
+        for nm in sorted(names):
+            if not nm.endswith((".cpp", ".h")):
+                continue
+            full = os.path.join(dirpath, nm)
+            relp = rel(paths, full)
+            code, lits = lex_cpp(read_text(full))
+            for lit in lits:
+                tail = code[lit.end:lit.end + 40].lstrip()
+                head = code[max(0, lit.start - 40):lit.start].rstrip()
+                m = TABLE_REF_RE.match(lit.text)
+                if m:
+                    key = m.group(2)
+                    # "Narrative_X/" + id, or a bare prefix used to test a ref: a prefix, not a row
+                    exact = not tail.startswith("+") and key != "" and not key.endswith(".")
+                    yield relp, lit.line, m.group(1), key, exact
+                elif SIM_FALLBACK_ID_RE.match(lit.text) and (head.endswith("simLine(") or lit.text.startswith("epitaph.")):
+                    yield relp, lit.line, "Narrative_SimFallbacks", lit.text, True
+
+
+def sim_omen_ids(paths):
+    """Omen ids in the sim's default config; Fate.cpp turns each into a Narrative_RareEvents row."""
+    p = os.path.join(paths.repo, "Config", "defaults.json")
+    if not os.path.exists(p):
+        return []
+    found = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k == "omenPool" and isinstance(v, list):
+                    found.extend(x.get("id", "") for x in v if isinstance(x, dict))
+                else:
+                    walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(load_json(p))
+    return found
+
+
+def check_sim_ids(paths, tables):
+    errs = []
+    keys = {name: {r["Key"] for r in rows} for name, rows in tables.items()}
+    for relp, line, table, key, exact in sim_text_refs(paths):
+        have = keys.get(table)
+        if have is None:
+            errs.append("sim ids: %s:%d names table %s, which does not exist" % (relp, line, table))
+        elif exact and key not in have:
+            errs.append("sim ids: %s:%d names %s/%s, which is not a row" % (relp, line, table, key))
+        elif not exact and not any(k.startswith(key) for k in have):
+            errs.append("sim ids: %s:%d builds %s/%s..., and no row starts that way" % (relp, line, table, key))
+    rare = keys.get("Narrative_RareEvents", set())
+    for oid in sim_omen_ids(paths):
+        k = "almanacOmens.omens.%s.almanac" % oid
+        if k not in rare:
+            errs.append("sim ids: omen %r in Config/defaults.json has no Narrative_RareEvents row %s" % (oid, k))
+    return errs
+
+
 def cmd_check(paths, args):
     fails = []
     # Drift caused by other studios (Narrative text, new code strings) only warns unless --strict,
@@ -1343,6 +1469,13 @@ def cmd_check(paths, args):
         for p in pp:
             print("STALE " + p)
         fails += pp
+
+    print("== sim text ids")
+    serr = check_sim_ids(paths, tables)
+    for e in serr:
+        print("ERROR " + e)
+    print("%d problems" % len(serr))
+    warns += serr
 
     print("== glossary")
     gerr = check_glossary(paths, tables)
