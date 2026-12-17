@@ -16,6 +16,7 @@
 
 class AIHCharacter;
 class UAnimSequenceBase;
+class USkeleton;
 class UIHAnimCatalogSubsystem;
 
 UCLASS(ClassGroup = (ItsHistory), meta = (BlueprintSpawnableComponent))
@@ -37,6 +38,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Animation")
 	UAnimSequenceBase* GetCurrentClip() const { return CurrentClip; }
 
+	// ANM-04: the current activity row's clip on a given skeleton (the ANM-10 body's
+	// mannequin), or null when the row is locomotion, invalid, or has no clip on that rig.
+	UAnimSequenceBase* GetActivityClipFor(const USkeleton* Skeleton) const;
+
 	// Mood from gameplay (neutral, happy, sad, angry, tired, tense, flirty, grief) and 0..1 intensity.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	void SetMood(FName InMood, float InIntensity);
@@ -55,6 +60,8 @@ public:
 
 	// ANM-05 age motion (Characters studio, ihc::Motion, plus the look's Posture). Stored in
 	// GetAnimState(); drives DesiredSpeedCmS through ihanim::desiredGait.
+	// ANM-12: without a caller the router fills it itself from the person's age and body
+	// mass (UIHCharacterLooks::AgeMotionFor); the first call here takes over for good.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Animation")
 	void SetAgeMotionFull(const FIHAgeMotion& Motion);
 
@@ -88,6 +95,10 @@ protected:
 
 private:
 	void Resolve();
+	// Stores Motion and its body values (no Resolve).
+	void ApplyAgeMotion(const FIHAgeMotion& Motion);
+	// ANM-12: age motion from the person's age (or ih.anim.age.override) unless a caller set it.
+	void UpdateAutoAgeMotion(const AIHCharacter& Owner);
 	// AIHCharacter::OnInteractionPartnerChanged (two-person verbs, Slice): initiator plays side a,
 	// the other person side b; null clears the pair.
 	UFUNCTION() void HandleInteractionPartner(AIHCharacter* InPartner, bool bInitiator);
@@ -107,8 +118,12 @@ private:
 	FIHAgeMotion AgeMotion;
 	// SetAgeMotionFull's clamped body values (StrideScale .. PlayRateScale only), copied each Resolve.
 	FIHAnimState AgeBody;
-	// True once SetAgeMotion/SetAgeMotionFull ran: only then does the look's posture feed Stoop.
+	// True once age motion is filled (by a caller or, since ANM-12, automatically): the look's posture feeds Stoop.
 	bool bAgeMotionSet = false;
+	// True once a caller used SetAgeMotion/SetAgeMotionFull: the automatic fill stops.
+	bool bAgeMotionExternal = false;
+	float AutoAgeYears = -1000.f;
+	float AutoBodyMass = -1.f;
 	float RequestedSpeedCmS = -1.f;
 	bool bMotionMatchingActive = false;
 };

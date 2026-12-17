@@ -51,6 +51,16 @@ static uint64_t golden() {
     for (const Puff& p : puffs) { mixd(p.x); mixd(p.z); mixd(p.scale); mixd(p.alpha); mixd(p.age); }
     const TimeSkipLayer dl = evaluateDying(c, s / 15.0, (s % 3) == 0);
     mixd(dl.ambientScale); h = hashCombine(h, uint64_t(dl.emberCount));
+    // Who's home and foot dust.
+    SmokeInput hs = m;
+    hs.homeShare = (s % 4) / 3.0;
+    const Smoke hsm = evaluateSmoke(c, hs);
+    mixd(hsm.use);
+    Weather gw; gw.rain = (s % 3) * 0.2; gw.snowCover = (s % 5 == 0) ? 0.5 : 0.0;
+    const double dryv = groundDryness(c, s * 0.27, gw);
+    mixd(dryv);
+    footDust(c, dryv, 40.0 * s, uint64_t(s), s * 0.61, puffs);
+    for (const Puff& p : puffs) { mixd(p.x); mixd(p.y); mixd(p.z); mixd(p.alpha); }
     // Echo motes.
     EchoInput ei; ei.strength = 60 + s * 3; ei.distanceCm = 200.0 * s; ei.timeSec = s * 0.9; ei.objectId = uint64_t(s) * 31;
     const EchoGlow eg = evaluateEcho(c, ei);

@@ -1,0 +1,346 @@
+{
+  "schema": "its-history/narrative/sim_fallbacks@1",
+  "credit": "Apoth/TP",
+  "notes": "The sim's own lines (SIM-27). Each fact or record the sim writes without a Narrative template names one of these by id (string table Narrative_SimFallbacks/<id>) with its arguments, so it can be shown in any language. Tokens in braces are filled by name from the sim's arguments; a list token such as {people} joins its items as 'a, b and c'. Change wording freely; keep every token the line has today, and add no new tokens without asking Sim.",
+  "lines": [
+    {
+      "id": "fact.town_founded",
+      "text": "The town was founded",
+      "note": "Town founding."
+    },
+    {
+      "id": "fact.born_to_parents",
+      "text": "{name} was born to {mother} and {father}"
+    },
+    {
+      "id": "fact.born_to_mother",
+      "text": "{name} was born to {mother}",
+      "note": "No known father."
+    },
+    {
+      "id": "record.birth",
+      "text": "Birth: {fact}, {year}.",
+      "note": "{fact} is the birth fact's text."
+    },
+    {
+      "id": "fact.named_baby_after",
+      "text": "{name} named the baby after {namesake}: {child}",
+      "note": "The Same Name loop, when the namesake is a girl for a girl or a boy for a boy."
+    },
+    {
+      "id": "fact.named_child_after",
+      "text": "{name} named {child} after {namesake}"
+    },
+    {
+      "id": "fact.friends",
+      "text": "{name} and {other} became friends"
+    },
+    {
+      "id": "fact.enemies",
+      "text": "{name} and {other} became enemies"
+    },
+    {
+      "id": "fact.couple",
+      "text": "{name} and {other} became a couple"
+    },
+    {
+      "id": "fact.breakup",
+      "text": "{name} and {other} split up"
+    },
+    {
+      "id": "fact.breakup_rumors",
+      "text": "{name} and {other} split up amid ugly rumors",
+      "note": "After the player spread rumors."
+    },
+    {
+      "id": "fact.expecting",
+      "text": "{name} is expecting a child with {other}"
+    },
+    {
+      "id": "fact.married",
+      "text": "{name} married {other}"
+    },
+    {
+      "id": "record.marriage",
+      "text": "Marriage of {name} and {other}, {year}."
+    },
+    {
+      "id": "fact.insulted",
+      "text": "{name} insulted {other}"
+    },
+    {
+      "id": "fact.caught_spreading_rumors",
+      "text": "{name} was caught spreading rumors about {other} and {third}"
+    },
+    {
+      "id": "fact.kept_diary",
+      "text": "{name} kept a diary"
+    },
+    {
+      "id": "fact.slip",
+      "text": "{name} knew something they had no way of knowing",
+      "note": "A reincarnation slip."
+    },
+    {
+      "id": "fact.dare_lived",
+      "text": "{name} took a dare at {place} and lived",
+      "note": "{place} is a dare place name."
+    },
+    {
+      "id": "fact.dare_lived_dared",
+      "text": "{name} took a dare at {place} ({other} dared them) and lived"
+    },
+    {
+      "id": "fact.bought_lot",
+      "text": "{name} bought the empty lot at {place}"
+    },
+    {
+      "id": "record.deed_lot",
+      "text": "Deed: the lot at {place} to {name}, {year}."
+    },
+    {
+      "id": "fact.quit",
+      "text": "{name} quit {place}"
+    },
+    {
+      "id": "fact.reopened_business",
+      "text": "{name} opened {place} again",
+      "note": "The player starts a closed business up again (QA-19)."
+    },
+    {
+      "id": "fact.let_go",
+      "text": "{name} was let go from {place}"
+    },
+    {
+      "id": "fact.promoted",
+      "text": "{name} was promoted at {place}"
+    },
+    {
+      "id": "fact.taken_on",
+      "text": "{name} was taken on at {place}",
+      "note": "The player asked for work and got it (SIM-23)."
+    },
+    {
+      "id": "fact.lost_place",
+      "text": "{name} lost a place at {place}",
+      "note": "Displaced when the player was taken on (SIM-23)."
+    },
+    {
+      "id": "fact.moved_in",
+      "text": "{people} moved into {place}",
+      "note": "{people} is a list of residents."
+    },
+    {
+      "id": "record.deed",
+      "text": "Deed: {place} to {people}, {year}.",
+      "note": "{people} is a list of residents."
+    },
+    {
+      "id": "fact.taken_in",
+      "text": "{people} were taken in by the {family} family",
+      "note": "Orphans; {people} is a list of children."
+    },
+    {
+      "id": "fact.moved_out_of_family_home",
+      "text": "{name} moved out of the family home",
+      "note": "Leaving a parent's household (SIM-26)."
+    },
+    {
+      "id": "fact.left_town",
+      "text": "{name} left town"
+    },
+    {
+      "id": "fact.town_hall_burned",
+      "text": "{place} burned down",
+      "note": "Rare civic event (SIM-16): Town Hall becomes an empty lot and its archive is lost; the Almanac survives."
+    },
+    {
+      "id": "fact.town_hall_rebuilt",
+      "text": "{place} was rebuilt",
+      "note": "The treasury rebuilds Town Hall buildings.townHallRebuildYears after it was lost (SIM-16)."
+    },
+    {
+      "id": "fact.family_moved_to_town",
+      "text": "The {family} family moved to town",
+      "note": "Immigrants."
+    },
+    {
+      "id": "fact.built",
+      "text": "{place} was built"
+    },
+    {
+      "id": "fact.rebuilt",
+      "text": "{place} was rebuilt"
+    },
+    {
+      "id": "fact.opened",
+      "text": "{place} opened its doors"
+    },
+    {
+      "id": "fact.closed",
+      "text": "{place} closed down"
+    },
+    {
+      "id": "fact.now_well_kept",
+      "text": "{place} is now well kept"
+    },
+    {
+      "id": "fact.now_worn",
+      "text": "{place} is now worn"
+    },
+    {
+      "id": "fact.now_shabby",
+      "text": "{place} is now shabby"
+    },
+    {
+      "id": "fact.now_derelict",
+      "text": "{place} is now derelict"
+    },
+    {
+      "id": "fact.now_ruin",
+      "text": "{place} is now a ruin"
+    },
+    {
+      "id": "fact.now_empty_lot",
+      "text": "{place} is now an empty lot"
+    },
+    {
+      "id": "fact.flood",
+      "text": "The river flooded {streets}",
+      "note": "{streets} is a list of street names."
+    },
+    {
+      "id": "fact.flood_low_streets",
+      "text": "The river flooded the low streets"
+    },
+    {
+      "id": "fact.town_event_held",
+      "text": "{event} was held",
+      "note": "{event} is the town event's title."
+    },
+    {
+      "id": "fact.killed",
+      "text": "{name} killed {other}"
+    },
+    {
+      "id": "fact.died_in_accident",
+      "text": "{name} died in an accident caused by {other}"
+    },
+    {
+      "id": "fact.died",
+      "text": "{name} died ({cause}) at {age}",
+      "note": "{cause} is the cause of death."
+    },
+    {
+      "id": "fact.died_suicide",
+      "text": "{name} died by suicide at {age}",
+      "note": "Never name a method."
+    },
+    {
+      "id": "record.death",
+      "text": "Death: {fact}, {year}.",
+      "note": "{fact} is the death fact's text."
+    },
+    {
+      "id": "record.headstone",
+      "text": "HERE LIES {name}\n{born} - {died}"
+    },
+    {
+      "id": "record.headstone_epitaph",
+      "text": "HERE LIES {name}\n{born} - {died}\n{epitaph}",
+      "note": "{epitaph} is one of the epitaph lines below."
+    },
+    {
+      "id": "epitaph.beloved_by_all",
+      "text": "Beloved by all who knew them"
+    },
+    {
+      "id": "epitaph.beloved_parent",
+      "text": "Beloved parent, missed by all"
+    },
+    {
+      "id": "epitaph.good_neighbor",
+      "text": "A good neighbor"
+    },
+    {
+      "id": "epitaph.devoted_to_family",
+      "text": "Devoted to family"
+    },
+    {
+      "id": "epitaph.rest_in_peace",
+      "text": "Rest in peace"
+    },
+    {
+      "id": "fact.made_will",
+      "text": "{name} made a will"
+    },
+    {
+      "id": "fact.will_read",
+      "text": "The will of {name} was read aloud"
+    },
+    {
+      "id": "fact.heir_house",
+      "text": "Under the will of {testator}, {place} passed to {name}, the first child born there since",
+      "note": "An heir born into the house."
+    },
+    {
+      "id": "record.deed_fact",
+      "text": "Deed: {fact}, {year}."
+    },
+    {
+      "id": "fact.resembles_ancestor",
+      "text": "People say {name} has {his} {relation} {ancestor}'s {features}",
+      "note": "{features} is a list of up to three features."
+    },
+    {
+      "id": "fact.resembles_late_ancestor",
+      "text": "People say {name} has {his} late {relation} {ancestor}'s {features}"
+    },
+    {
+      "id": "fact.recognized",
+      "text": "{name} stares at {other}: \"You have {past}'s {features}.\"",
+      "note": "Someone recognizes a past life's face."
+    },
+    {
+      "id": "fact.soul_returned",
+      "text": "A soul returned as {name}",
+      "note": "Private to the soul."
+    },
+    {
+      "id": "fact.soul_returned_loop",
+      "text": "A soul returned as {name} ({loop})",
+      "note": "{loop} is the causal loop's id."
+    },
+    {
+      "id": "fact.no_child_to_return_as",
+      "text": "No child was born for the soul to return as"
+    },
+    {
+      "id": "record.almanac",
+      "text": "THE ALMANAC, {year}\nSigns for the year:\n{omens:bullets}\nShould every Sign come to pass, the next door is yours to choose. All of them, mind. Not most.",
+      "note": "The Almanac page at Town Hall. {omens:bullets} puts each Sign on its own line after \"- \"; the Signs screen reads those lines, so keep them."
+    },
+    {
+      "id": "fact.almanac_sign",
+      "text": "The Almanac's sign: {omen}",
+      "note": "{omen} is the Sign's almanac line (rare_events.json). The UI recognizes this prefix: change it only with UI."
+    },
+    {
+      "id": "fact.sign_came_to_pass",
+      "text": "A sign came to pass: {omen}",
+      "note": "The UI recognizes this prefix: change it only with UI."
+    },
+    {
+      "id": "fact.all_signs_met",
+      "text": "Every sign of this life has come to pass. Next time, you choose."
+    },
+    {
+      "id": "fact.achievement",
+      "text": "Achievement: {achievement}"
+    },
+    {
+      "id": "fact.last_resident_gone",
+      "text": "The last resident of the town is gone"
+    }
+  ]
+}

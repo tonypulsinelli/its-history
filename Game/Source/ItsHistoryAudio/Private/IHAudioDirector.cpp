@@ -182,6 +182,7 @@ void UIHAudioDirector::StopAll()
 	if (IsValid(Years)) Years->Stop();
 	Years = nullptr;
 	PendingThunder.Reset();
+	StopVehicles();
 	if (AIHLightingAtmosphere* A = Atmo.Get()) A->OnLightningStrike.RemoveDynamic(this, &UIHAudioDirector::HandleLightningStrike);
 	Atmo = nullptr;
 	AtmoRetry = 0.f;
@@ -472,6 +473,7 @@ void UIHAudioDirector::Tick(float DeltaTime)
 	In.population = Population;
 	In.paused = Sim->GetSpeed() == EIHSpeed::Paused;
 	UpdateWeather(DeltaTime, In.weather);
+	UpdateVehicles(DeltaTime, Phase == EIHPhase::Living || Phase == EIHPhase::Reborn);
 	const iha::BedMix Mix = iha::bedMix(In);
 	const double Targets[BedCount] = {
 		Mix.stageMusic, Mix.timeSkipMusic, Mix.thrivingDay, Mix.thrivingNight, Mix.decayedDay, Mix.decayedNight,
@@ -546,7 +548,7 @@ FString UIHAudioDirector::GetDebugString() const
 		Out += FString::Printf(TEXT(" %s %.2f%s"), Names[B], Gains[B], Beds.IsValidIndex(B) && Beds[B] ? TEXT("*") : TEXT(""));
 	}
 	if (OutgoingMusic) Out += FString::Printf(TEXT(" | out %.2f"), OutgoingGain);
-	Out += FString::Printf(TEXT(" | strikes %d thunder %d"), Strikes, PendingThunder.Num());
+	Out += FString::Printf(TEXT(" | strikes %d thunder %d | vehicles %d"), Strikes, PendingThunder.Num(), Vehicles.Num());
 	Out += FString::Printf(TEXT(" | cine %s years %s %.1fs land %s"),
 		Cine.IsValid() ? TEXT("yes") : TEXT("no"), Years ? TEXT("on") : TEXT("off"), YearsLeft, bLandPlayed ? TEXT("yes") : TEXT("no"));
 	return Out;

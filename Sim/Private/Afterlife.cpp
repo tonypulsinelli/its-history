@@ -246,7 +246,13 @@ static void sameName(World& w, SoulId soul, PersonId child) {
     if (f.kind == FactKind::Birth && !f.actors.empty() && f.actors[0] == child) rename(f.text);
   for (auto& r : w.records)
     if (r.kind == RecordKind::BirthRecord && r.subject == child) rename(r.text);
-  const FactId f = w.addFact(FactKind::Birth, 0.3,
+  const TextRef namedRef =
+      namesake.sex == c.sex
+          ? simLine("fact.named_baby_after",
+                    {textPerson("name", bestParent), textPerson("namesake", best), textPerson("child", child)})
+          : simLine("fact.named_child_after",
+                    {textPerson("name", bestParent), textPerson("child", child), textPerson("namesake", best)});
+  const FactId f = w.addFact(FactKind::Birth, 0.3, namedRef,
                              w.nameOf(bestParent) + " named " + (namesake.sex == c.sex ? "the baby" : w.nameOf(child)) +
                                  " after " + w.nameOf(best) + (namesake.sex == c.sex ? ": " + w.nameOf(child) : ""),
                              {child, bestParent, best});
@@ -287,6 +293,9 @@ static void incarnate(World& w, PersonId child) {
   sameName(w, s.id, child); // first, so the facts and hooks below use the name
   // A private fact: only the soul knows. Nobody witnesses it.
   w.addFact(FactKind::Reincarnation, 0.0,
+            plan.causalRule.empty()
+                ? simLine("fact.soul_returned", {textPerson("name", child)})
+                : simLine("fact.soul_returned_loop", {textPerson("name", child), textKey("loop", plan.causalRule)}),
             "A soul returned as " + w.nameOf(child) +
                 (plan.causalRule.empty() ? "" : " (" + plan.causalRule + ")"),
             {child}, s.id);
@@ -310,9 +319,15 @@ static void incarnate(World& w, PersonId child) {
     const Building& b = w.building(plan.heirHouse);
     const std::string text = "Under the will of " + w.nameOf(plan.previous) + ", " + b.name + " passed to " +
                              w.nameOf(child) + ", the first child born there since";
-    const FactId f = w.addFact(FactKind::Building, 0.5, text, {child, plan.previous});
+    const FactId f = w.addFact(
+        FactKind::Building, 0.5,
+        simLine("fact.heir_house",
+                {textPerson("testator", plan.previous), textBuilding("place", int32_t(b.id)), textPerson("name", child)}),
+        text, {child, plan.previous});
     w.witness(f, w.household(b.occupant).members);
-    w.addRecord(RecordKind::Deed, child, kNone, w.townHall, "Deed: " + text + ", " + w.yearLabel() + ".", {f});
+    w.addRecord(RecordKind::Deed, child, kNone, w.townHall,
+                simLine("record.deed_fact", {textFact("fact", f), textDay("year", w.today)}),
+                "Deed: " + text + ", " + w.yearLabel() + ".", {f});
   }
 }
 
@@ -583,7 +598,8 @@ void weeklyAfterlife(World& w) {
       e.id = "no_births";
       w.emit(std::move(e));
     }
-    w.addFact(FactKind::Town, 0.0, "No child was born for the soul to return as", {}, plan.soul);
+    w.addFact(FactKind::Town, 0.0, simLine("fact.no_child_to_return_as"), "No child was born for the soul to return as", {},
+              plan.soul);
     return;
   }
   if (plan.chosenMother == kNone) {

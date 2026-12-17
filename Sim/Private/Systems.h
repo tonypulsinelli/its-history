@@ -31,7 +31,7 @@ int desiredChildren(const World& w, const Person& p);
 void weeklySocial(World& w);
 void interact(World& w, PersonId a, PersonId b, double bias);
 void formBond(World& w, PersonId a, PersonId b);
-void breakBond(World& w, PersonId a, PersonId b, SoulId causedBy, const std::string& why);
+void breakBond(World& w, PersonId a, PersonId b, SoulId causedBy, bool rumors);
 void recordFailedBond(World& w, PersonId a, PersonId b, SoulId causedBy);
 bool romanticallyEligible(const World& w, const Person& a, const Person& b);
 void yearlySocial(World& w);

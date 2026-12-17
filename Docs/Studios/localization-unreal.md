@@ -1,21 +1,31 @@
 # Unreal localization pipeline (target "Game")
 
-*It's History*, a game by **Apoth/TP**. Owner: Localization studio (LOC). Status: **draft, not yet run on the PC.**
-Nothing here is live until Slice copies it into `Game/` (Slice owns `Game/Config/` and `Game/Scripts/`).
+*It's History*, a game by **Apoth/TP**. Owner: Localization studio (LOC); `Game/` files reviewed and run by Slice.
+Status: **in Game/ since LOC-06 (PR, Slice OK 17 Dec); first PC run pending.**
 
-## What's here
+## Where the files live
 
-| File | Goes to | Owner after the copy |
-|---|---|---|
-| `Config/Localization/Game_Gather.ini` | `Game/Config/Localization/` | Slice (LOC edits through a PR) |
-| `Config/Localization/Game_Export.ini`, `Game_Import.ini` | same | same |
-| `Config/Localization/Game_Compile.ini`, `Game_GenerateReports.ini` | same | same |
-| `Config/Localization/Game_ExportDialogueScript.ini`, `Game_ImportDialogueScript.ini`, `Game_ImportDialogue.ini` | same (no voiced dialogue yet: kept so the Dashboard's set is complete) | same |
-| `snippets/DefaultEditor.Localization.ini` | merged into `Game/Config/DefaultEditor.ini` (new file) | Slice |
-| `snippets/DefaultGame.Localization.ini` | merged into `Game/Config/DefaultGame.ini` | Slice |
-| `ith_loc_gather.py` | proposed as `Game/Scripts/ith_loc_gather.py` | LOC, reviewed by Slice |
+| File | What |
+|---|---|
+| `Game/Config/Localization/Game_*.ini` | The eight target configs the Localization Dashboard writes (gather, export, import, compile, reports, three dialogue steps kept for completeness). Cultures: en (native), en-XA (pseudo), es (placeholder). |
+| `Game/Config/DefaultEditor.ini` | Registers target "Game" in the Dashboard (`[/Script/Localization.LocalizationSettings] GameTargetsSettings`). |
+| `Game/Config/DefaultGame.ini` | `[Internationalization] LocalizationPaths`, `InternationalizationPreset=All`, `CulturesToStage` en, en-XA, es. |
+| `Game/Scripts/ith_loc_pipeline.py` | The whole pipeline in one script (`--steps`, `--dry-run`). |
+| `Game/Scripts/ith_loc_<step>.py` | One runner entry per step, so each is one runner step: `ith_loc_sync`, `ith_loc_gather`, `ith_loc_export`, `ith_loc_pseudo`, `ith_loc_placeholder`, `ith_loc_import`, `ith_loc_compile`, `ith_loc_reports`. Each prints `IH_LOC_GATHER=OK/FAIL` and writes `ith_loc_<step>.json` to `%ITH_RUNNER_OUT%`. |
 
-These are `.ini` changes, so they are Gate 1 (Checker plus a clean PC build, no Tony OK needed).
+These are `.ini` and runner-entry changes: Gate 1 (Checker plus a clean PC run).
+
+Runner job for a full localize pass (logs\scripts\<job>.txt, one name per line, in this order):
+`ith_loc_sync`, `ith_loc_gather`, `ith_loc_export`, `ith_loc_pseudo`, `ith_loc_placeholder`, `ith_loc_import`,
+`ith_loc_compile`, `ith_loc_reports`.
+
+**Spanish placeholder (es).** The `placeholder` step fills every *empty* `msgstr` in `es/Game.po` with
+`"[ES] " + English`. No machine translation, and a real translation is never overwritten. It proves the culture
+switch, staging and fonts before translators start: launch with `-culture=es` and every localized string should
+start with `[ES]`; any line without it is hard-coded English (file it against the owning studio). Remove `es` from
+`PLACEHOLDER_CULTURES` in `ith_loc_pipeline.py` when real Spanish arrives, and clear the imported `[ES]` lines
+from `es/Game.po` first: once imported they look like translations, so `only_empty` won't touch them.
+A failed step raises `RuntimeError` inside the editor, so the runner records the job as failed.
 
 ## The pipeline, end to end
 
@@ -47,7 +57,7 @@ UnrealEditor-Cmd.exe <repo>/Game/ItsHistory.uproject -run=GatherText -config=<re
     -SCCProvider=None -Unattended -LogLocalizationConflicts -NoShaderCompile -nullrhi -abslog=<log>
 ```
 
-`ith_loc_gather.py` runs `sync, gather, export, pseudo, import, compile, reports` in order, stops at the first
+`ith_loc_pipeline.py` runs `sync, gather, export, pseudo, placeholder, import, compile, reports` in order, stops at the first
 failure, writes a JSON summary (per step: exit code, seconds, warning and error counts, first errors, log path;
 plus the conflict report's size) and prints `IH_LOC_GATHER=OK <n> steps` or `IH_LOC_GATHER=FAIL <step>: <reason>`.
 `--dry-run` prints the command lines and runs nothing (works in containers). `--steps gather,reports` runs a subset.
@@ -102,7 +112,7 @@ Never both for one table id: two registrations of one id is a conflict.
 LOC's pseudo-localization is our own deterministic transform (contract in `Data/Localization/pseudo_vectors.json`,
 identical in Python and C++). In UE it is a normal culture:
 
-1. Run the pipeline (`ith_loc_gather.py`): export writes `Content/Localization/Game/en-XA/Game.po`, the `pseudo`
+1. Run the pipeline (`ith_loc_pipeline.py`): export writes `Content/Localization/Game/en-XA/Game.po`, the `pseudo`
    step fills every `msgstr` with `pseudo(msgid)` (`Tools/Localization/loc.py` `pseudo`, tested on a sample .po) (the credit "Apoth/TP" stays verbatim), import and compile
    produce `en-XA/Game.locres`.
 2. See it:

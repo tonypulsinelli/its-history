@@ -84,12 +84,17 @@ struct NarrativeBank {
   std::vector<AchievementRule> achievementRules;
   std::map<std::string, std::string> landmarks; // town.json landmark id -> sim building name ("" = none yet)
   std::map<std::string, std::string> streets;   // town.json street id -> street name in sim addresses ("" = none)
+  std::map<std::string, std::string> simLines;  // sim_fallbacks.json id -> English line with {tokens} (SIM-27)
   NarrativeSources sources; // kept so a loaded save can recompile under its own config
   bool hasLegacy() const { return legacy.type == json::JVal::Obj; }
   bool hasGossip() const { return gossip.type == json::JVal::Obj; }
 };
 
 namespace sys {
+
+// SIM-27: the English for a TextRef. Uses sim_fallbacks.json's line (tokens filled
+// from the ref's args) when loaded and the ref names one; else `english`.
+std::string sayLine(const World& w, const TextRef& ref, const std::string& english);
 
 // Everything a template's {tokens} can refer to. Unset fields render from the
 // subject where they can (house = their home, job = their workplace, ...).
