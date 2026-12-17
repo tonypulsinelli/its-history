@@ -537,6 +537,22 @@ static void habitsAndHealth() {
     CHECK(setHabit(cfg, e, "overwork", true, 30) && setHabit(cfg, e, "smoking", true, 30));
     NEAR(seasonHealthDelta(cfg, c, 0.0), seasonHealthDelta(cfg, e, 0.0), 1e-12);
   }
+  {
+    // Below the floor (hard living, overwork) a smoker still recovers, up to the floor.
+    HealthState v;
+    v.score = -50.0;
+    CHECK(setHabit(cfg, v, "smoking", true, 30));
+    applyHealthSeason(cfg, v, 0.0);
+    NEAR(v.score, -48.0, 1e-12);
+    for (int s = 0; s < 40; ++s) applyHealthSeason(cfg, v, 0.0);
+    NEAR(v.score, -15.0, 1e-12);
+    // Healthy and harmful cancelling to 0 still drift toward 0.
+    HealthState w;
+    w.score = -40.0;
+    CHECK(setHabit(cfg, w, "exercise", true, 30));
+    applyHealthSeason(cfg, w, 0.6); // +8 - 8 hard living
+    NEAR(w.score, -38.0, 1e-12);
+  }
   CHECK(setHabit(cfg, h, "smoking", false, 20));
   CHECK(!h.has("smoking") && h.has("exercise"));
   for (int s = 0; s < 200; ++s) applyHealthSeason(cfg, h, 0.0);

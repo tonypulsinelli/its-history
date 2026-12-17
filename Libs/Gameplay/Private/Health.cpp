@@ -87,15 +87,19 @@ double seasonHealthDelta(const GameplayConfig& cfg, const HealthState& s, double
 void applyHealthSeason(const GameplayConfig& cfg, HealthState& s, double miserableShare) {
   const double d = seasonHealthDelta(cfg, s, miserableShare);
   double score = s.score + d;
-  // A harmful habit held at its floor still pushes: no drift back up.
-  bool pushing = d != 0.0;
-  for (const HabitDef& h : cfg.habits)
-    if (h.healthPerSeason != 0.0 && s.has(h.id)) pushing = true;
-  if (!pushing) { // nothing pushing: drift back toward 0
+  if (d == 0.0) { // nothing pushing: drift back toward 0
     const double r = cfg.health.recoveryPerSeason;
     if (score > r) score -= r;
     else if (score < -r) score += r;
     else score = 0.0;
+    // A harmful habit held at its floor keeps the score there: recovery may
+    // lift a score that is below the floor up to it, never above it (no
+    // -15/-13 swing once a year's harm reaches the floor).
+    for (const HabitDef& h : cfg.habits)
+      if (h.healthPerSeason < 0.0 && s.has(h.id) && s.score >= h.scoreFloor - 1e-9) {
+        const double cap = s.score > h.scoreFloor ? s.score : h.scoreFloor;
+        if (score > cap) score = cap;
+      }
   }
   if (score < cfg.health.scoreMin) score = cfg.health.scoreMin;
   if (score > cfg.health.scoreMax) score = cfg.health.scoreMax;
