@@ -124,12 +124,14 @@ protected:
 	int32 UpdateSmoke(const FMoment& M, double Time, bool bSkipping);
 	int32 UpdateFalls(const FMoment& M, double Time);
 	void ReadFallsLandmark();
-	void UpdateEchoes(const FMoment& M, double Time);
+	int32 UpdateEchoes(const FMoment& M, double Time); // returns motes drawn
 	void WriteInstances(UInstancedStaticMeshComponent* Ism, const TArray<FTransform>& Xf, const TArray<FLinearColor>& Colour, const TArray<float>& Emissive);
 
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> Fields;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> SmokeField;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> BreathField;
+	// Amber motes off strong echoes (VFX-09).
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> MoteField;
 	// Spray, mist, foam (ihv::FallsPart order).
 	UPROPERTY(Transient) TArray<TObjectPtr<UInstancedStaticMeshComponent>> FallsFields;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> LitMat;

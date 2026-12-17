@@ -192,6 +192,7 @@ void AIHVfxDirector::LoadAssets()
 	}
 	SmokeField = MakeField(TEXT("Vfx_chimney_smoke"), SoftMat);
 	BreathField = MakeField(TEXT("Vfx_breath"), SoftMat);
+	MoteField = MakeField(TEXT("Vfx_echo_motes"), SoftMat);
 	FallsFields.Reset();
 	FallsFields.Add(MakeField(TEXT("Vfx_falls_spray"), SoftMat));
 	FallsFields.Add(MakeField(TEXT("Vfx_falls_mist"), SoftMat));
@@ -313,6 +314,7 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	}
 	if (SmokeField) SmokeField->SetHiddenInGame(!bEnabled);
 	if (BreathField) BreathField->SetHiddenInGame(!bEnabled);
+	if (MoteField) MoteField->SetHiddenInGame(!bEnabled);
 	for (UInstancedStaticMeshComponent* F : FallsFields)
 	{
 		if (F) F->SetHiddenInGame(!bEnabled);
@@ -383,7 +385,7 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	Count += UpdateSmoke(M, Time, bSkipping);
 	Count += UpdateBreath(M, Time, (bSkipping || bDying) ? 0.0 : Breath);
 	Count += UpdateFalls(M, Time);
-	UpdateEchoes(M, Time);
+	Count += UpdateEchoes(M, Time);
 	LastParticleCount = Count;
 }
 
@@ -557,9 +559,15 @@ void AIHVfxDirector::ClearEcho(FEchoState& State)
 	State.Mid.Reset();
 }
 
-void AIHVfxDirector::UpdateEchoes(const FMoment& M, double Time)
+int32 AIHVfxDirector::UpdateEchoes(const FMoment& M, double Time)
 {
 	const ihv::Config& C = ihv::defaultConfig();
+	TArray<FTransform> Xf;
+	TArray<FLinearColor> Col;
+	TArray<float> Emi;
+	std::vector<ihv::Puff> Motes;
+	const ihv::Rgb Amber = ihv::hexToRgb(C.echo.colour.c_str());
+	const bool bMotes = MoteField && MoteField->IsVisible();
 	FVector From = M.Camera;
 	for (TActorIterator<AIHCharacter> It(GetWorld()); It; ++It)
 	{
@@ -582,7 +590,23 @@ void AIHVfxDirector::UpdateEchoes(const FMoment& M, double Time)
 		const ihv::EchoGlow G = ihv::evaluateEcho(C, In);
 		Mid->SetScalarParameterValue(TEXT("EchoIntensity"), G.visible ? float(G.intensity) : 0.f);
 		Mid->SetScalarParameterValue(TEXT("EchoRim"), float(G.rimWidth));
+		if (bMotes && G.visible && G.motesPerSec > 0.0)
+		{
+			FVector Origin, Extent;
+			Actor->GetActorBounds(true, Origin, Extent);
+			ihv::echoMotes(C, G, E.Value.Id, Extent.X, Extent.Y, Extent.Z, Time, Motes);
+			for (const ihv::Puff& P : Motes)
+			{
+				const FVector At = Origin + FVector(P.x, P.y, P.z);
+				const FRotator Face = FRotator(-90.0, (M.Camera - At).Rotation().Yaw, 0.0);
+				Xf.Add(FTransform(Face, At, FVector(P.scale)));
+				Col.Add(ToLinear(Amber, P.alpha));
+				Emi.Add(float(C.echo.moteEmissive));
+			}
+		}
 	}
+	if (MoteField) WriteInstances(MoteField, Xf, Col, Emi);
+	return Xf.Num();
 }
 
 int32 AIHVfxDirector::UpdateSmoke(const FMoment& M, double Time, bool bSkipping)

@@ -119,6 +119,11 @@ struct EchoDef {
   double strongAt = 60.0;         // matches UI's kStrongBuildEcho: strong echoes shed motes
   double motesPerSec = 3.0;       // amber motes rising off a strong echo at strength 100
   double moteRiseCmPerSec = 18.0;
+  double moteLifeSec = 4.0;       // each mote rises this long, then fades
+  double moteSwayCm = 6.0;        // slow side-to-side drift
+  double moteScale = 0.035;       // quad scale (3.5 cm)
+  double moteAlpha = 0.85;
+  double moteEmissive = 4.0;      // glow strength (material emissive multiplier)
   // Per kind intensity scale: person, building, record, headstone, built piece.
   double kindScale[5] = {1.0, 0.55, 0.9, 1.0, 0.7};
 };
