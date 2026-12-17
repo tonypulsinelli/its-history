@@ -279,6 +279,16 @@ struct EconomyConfig {
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
   double startingWealthPerHousehold = 120.0;
   double startingTreasury = 800.0;
+  // SIM-31 wealth sinks. The treasury spends this share a week of what it holds
+  // above treasuryReserve. Households spend discretionarySpendPerWeek (x 1.5 -
+  // mean adult conscientiousness) of their wealth above householdCushion (a little
+  // above a lot plus a starter house at build-mode prices); 0 = off.
+  // The player's household only when playerHouseholdSpends.
+  double treasuryReserve = 10000.0;
+  double civicSpendPerWeek = 0.01;
+  double householdCushion = 15000.0;
+  double discretionarySpendPerWeek = 0.005;
+  bool playerHouseholdSpends = false;
 };
 
 // Careers (SIM-12): levels 1-5 at one workplace, promotions and firings rolled yearly.

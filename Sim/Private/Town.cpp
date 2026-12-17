@@ -325,11 +325,30 @@ void weeklyEconomy(World& w) {
       w.treasury += wage * ec.taxRate;
     }
   }
+  const HouseholdId playerHome =
+      w.playerSoul != kNone && w.soul(w.playerSoul).current != kNone ? w.person(w.soul(w.playerSoul).current).household : kNone;
   for (auto& h : w.households) {
     if (h.dissolved) continue;
     h.wealth -= ec.livingCostPerMemberPerWeek * double(h.members.size());
     if (h.wealth < 0) h.wealth = 0;
+    // SIM-31: money above a comfortable cushion gets spent (thrifty adults spend less).
+    if (ec.discretionarySpendPerWeek > 0 && h.wealth > ec.householdCushion &&
+        (h.id != playerHome || ec.playerHouseholdSpends)) {
+      double thrift = 0;
+      int adults = 0;
+      for (PersonId m : h.members)
+        if (w.person(m).ageYears(w.today) >= pc.adultAge) {
+          thrift += w.person(m).traits.conscientiousness;
+          ++adults;
+        }
+      thrift = adults ? thrift / adults : 0.5;
+      h.wealth -= (h.wealth - ec.householdCushion) * ec.discretionarySpendPerWeek * (1.5 - thrift);
+    }
   }
+  // SIM-31: the town spends what it holds above its reserve (services, upkeep, the
+  // fair), instead of hoarding every tax it ever took.
+  if (ec.civicSpendPerWeek > 0 && w.treasury > ec.treasuryReserve)
+    w.treasury -= (w.treasury - ec.treasuryReserve) * ec.civicSpendPerWeek;
 }
 
 void emitStage(World& w, const Building& b, BuildingStage before, BuildingStage after) {
