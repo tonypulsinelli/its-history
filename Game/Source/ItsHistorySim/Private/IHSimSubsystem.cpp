@@ -159,6 +159,7 @@ namespace
 		case ih::RecordKind::Headstone: return TEXT("Headstone");
 		case ih::RecordKind::Almanac: return TEXT("Almanac");
 		case ih::RecordKind::Will: return TEXT("Will");
+		case ih::RecordKind::HeritagePlaque: return TEXT("Heritage plaque");
 		}
 		return TEXT("Record");
 	}
