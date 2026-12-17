@@ -33,7 +33,7 @@ check(P.fragile({"/Game/__ExternalActors__/A": ["/Game/G/T2"]}, {}, []) == ["/Ga
       "unknown class blocks")
 check(P.fragile({"/Game/X/Lvl": ["/Game/G/T2"]}, {"/Game/X/Lvl": "World"}, []) == ["/Game/X/Lvl"], "level blocks")
 check(all(f.startswith(P.GASP + "/") for f in P.FOLDERS), "folders stay inside GASP")
-check("BP_AnimNotify_TriggerRagdoll" in P.NAMES and "GM_Sandbox" in P.NAMES, "names")
+check(set(P.NAMES) == {"BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode"}, "names")
 # Never prune what the game uses: the MM driver, the mannequin, its locomotion loops.
 for keep in ("/Characters/UEFN_Mannequin/Meshes", "/Characters/UEFN_Mannequin/Animations/Walk",
              "/Blueprints/SandboxCharacter_CMC_ABP", "/MetaHumans"):
@@ -41,7 +41,7 @@ for keep in ("/Characters/UEFN_Mannequin/Meshes", "/Characters/UEFN_Mannequin/An
 check(not any(n in ("SandboxCharacter_CMC", "SandboxCharacter_CMC_ABP", "SKM_UEFN_Mannequin") for n in P.NAMES),
       "keeps the CMC character, its ABP and the mannequin")
 
-check(set(P.NOTIFY_NAMES) <= set(P.NAMES) and "GM_Sandbox" not in P.NOTIFY_NAMES, "notify names")
+check(set(P.NOTIFY_NAMES) == set(P.NAMES), "notify names")
 check("LevelBlock_Traversable" in P.KEEP and "LevelBlock_Traversable" not in P.NAMES, "traversal block kept")
 check("SandboxCharacter_CMC" not in P.NAMES and "AC_TraversalLogic" not in P.NAMES, "CMC sample + traversal kept")
 check("SandboxCharacter_Mover_ABP" not in P.NAMES and "AC_VisualOverrideManager" not in P.NAMES,

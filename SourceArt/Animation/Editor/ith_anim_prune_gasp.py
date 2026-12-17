@@ -1,10 +1,9 @@
 """Prune GASP content It's History can never compile or use (Animation studio,
 It's History, a game by Apoth/TP).
 
-GASP's BP_AnimNotify_TriggerRagdoll, BP_NotifyState_OverrideMovementMode, GM_Sandbox
-and SandboxCharacter_Mover_Ragdoll need the Mover characters the migrate keeps back on
-purpose, so they fail to compile, and a Blueprint compile error can fail the cook
-(/Game/ItsHistory is always cooked). The game has no ragdolls and doesn't use GASP's
+GASP's BP_AnimNotify_TriggerRagdoll and BP_NotifyState_OverrideMovementMode cast to the
+Mover characters the migrate keeps back on purpose, so they fail to compile and failed the
+cook (/Game/ItsHistory is always cooked). The game has no ragdolls and doesn't use GASP's
 demo level, so GASP/Levels (with its 6000x6000 logo) goes too. Animations/Ragdoll stays: the
 Mover AnimBP uses it, and GASP's Motion Matching chooser references that AnimBP.
 
@@ -29,14 +28,14 @@ import ith_anim_common as C
 GASP = C.CONTENT_ROOT + "/GASP"
 # Sample-only Blueprints that need GASP's Mover characters (kept back by the migrate) and
 # so can't compile here (Pipeline's asset audit, ANM-11).
-NAMES = ("BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode", "GM_Sandbox",
-         "SandboxCharacter_Mover_Ragdoll",
-         # PC dry run 2026-12-17: only serves GM_Sandbox, so it goes with it.
-         "PC_Sandbox")
-# NOT pruned (second PC dry run, 2026-12-17): SandboxCharacter_Mover_ABP (GASP's pose search
-# chooser CHT_PoseSearchDatabases_Relaxed, which Motion Matching needs, references it, and it
-# uses the Ragdoll blendspaces, so Animations/Ragdoll stays too) and AC_VisualOverrideManager
-# (SandboxCharacter_CMC uses it).
+# Only what failed the b21 cook (2026-12-17): the two notify Blueprints that cast to the
+# Mover classes. Clips carrying them keep working with an empty notify slot.
+NAMES = ("BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode")
+# NOT pruned (PC dry runs, 2026-12-17), because something we keep uses them:
+# SandboxCharacter_Mover_ABP (GASP's Motion Matching chooser CHT_PoseSearchDatabases_Relaxed
+# references it; it uses Animations/Ragdoll, so that stays), AC_VisualOverrideManager
+# (SandboxCharacter_CMC uses it; it uses GM_Sandbox, which uses PC_Sandbox), and
+# SandboxCharacter_Mover_Ragdoll (sample-only, but it did not fail the cook).
 NOTIFY_NAMES = ("BP_AnimNotify_TriggerRagdoll", "BP_NotifyState_OverrideMovementMode")
 # Kept even inside a target folder, with everything they depend on (parent class,
 # materials, meshes): GASP's traversal component (used by the CMC sample character)
