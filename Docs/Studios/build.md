@@ -58,7 +58,7 @@ The test prints `Build plan hash`; GCC, Clang and MSVC must print the same.
   - heirloom 500-1000 (piano, grandfather clock, jukebox)
 
 BLD-12 added these pieces:
-- 28 indoor pieces matching Interiors' prop groups (props.csv `catalog` links a prop to its buy piece). 26 of them draw Interiors' own prop mesh: their `kit_module` is `INT:<propId>`, which means `/Game/ItsHistory/Interiors/Props/SM_INT_<propId>` at its props.csv size (cm, w across the front, d front to back), never stretched. This follows World's advice, so the house and the buy screen show the same piece. The magazine rack and wall shelves stay `TBD:` until Interiors makes them.
+- 28 indoor pieces matching Interiors' prop groups (props.csv `catalog` links a prop to its buy piece). All of them draw Interiors' own prop mesh: their `kit_module` is `INT:<propId>`, which means `/Game/ItsHistory/Interiors/Props/SM_INT_<propId>` at its props.csv size (cm, w across the front, d front to back), never stretched. This follows World's advice, so the house and the buy screen show the same piece.
 - 8 yard pieces that use World's street kit meshes already (picnic table, basketball hoop, bike rack, planter, hose reel, trash and recycling bins, kid's bike).
 - Two tree kinds (birch, pine).
 

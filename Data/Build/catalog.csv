@@ -79,9 +79,9 @@ desk_chair,Furniture,1,1,40,0,0,110,20,0,0,0,1,INT:desk_chair_wood,Desk chair
 radio,Furniture,1,1,30,0,0,110,30,0,0,0,1,INT:radio_kitchen,Radio
 laundry_hamper,Furniture,1,1,10,0,0,130,10,0,0,0,1,INT:laundry_hamper_wicker,Laundry hamper
 bin,Furniture,1,1,10,0,0,130,5,0,0,0,1,INT:bin_pedal,Pedal bin
-magazine_rack,Furniture,2,1,20,0,0,110,20,0,0,0,1,TBD:SM_MagazineRack,Magazine rack
+magazine_rack,Furniture,2,1,20,0,0,110,20,0,0,0,1,INT:magazine_rack_home_wood,Magazine rack
 hall_bench,Furniture,6,1,60,0,0,90,35,0,0,0,1,INT:hall_bench,Hall bench
-wall_shelf,Furniture,4,1,50,0,0,100,30,0,0,0,1,TBD:SM_WallShelf,Wall shelves
+wall_shelf,Furniture,4,1,50,0,0,100,30,0,0,0,1,INT:wall_shelf_home_pine,Wall shelves
 jukebox,Furniture,2,2,750,0,0,70,70,0,0,0,1,INT:jukebox,Jukebox
 picnic_table,Furniture,4,4,100,0,0,140,40,0,0,1,0,SM_PicnicTable,Picnic table
 basketball_hoop,Furniture,4,3,150,1,0,150,35,0,0,1,0,SM_BasketballHoop,Basketball hoop
