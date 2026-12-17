@@ -291,6 +291,14 @@ public:
   bool knows(PersonId p, FactId f) const;
   const KnownFact* knowledgeOf(PersonId p, FactId f) const;
   void learn(PersonId p, FactId f, KnowledgeSource src);
+  // QA-09: the dead and the departed take what they knew with them. Clears their
+  // knowledge and its index (facts themselves stay: ids are stable). Returns the
+  // number of entries dropped.
+  size_t forgetAll(PersonId p);
+  // QA-09: drop what two gone people (neither ever a player's incarnation) thought
+  // of each other, and the gone person's own contact list. Living people's lists
+  // are left alone: their order drives the RNG. Returns opinions dropped.
+  size_t dropGoneTies(PersonId p);
   // Actors and their households learn the fact as lived experience.
   void witness(FactId f, const std::vector<PersonId>& extraWitnesses = {});
 
