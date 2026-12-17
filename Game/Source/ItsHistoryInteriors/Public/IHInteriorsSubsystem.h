@@ -24,7 +24,9 @@
 //  - ReDressAll / ReDressBuilding.
 // Slow daily Wear on its own doesn't re-dress: the look catches up at the next of those.
 // On every OnStepped it also passes the clock's hour to each interior, so a workplace's
-// work floors go dark outside its recipes.csv opening hours (no re-dress).
+// work floors go dark outside its recipes.csv opening hours (no re-dress), and (INT-07) who is in
+// and the building's upkeep, then has every interior re-ask Lighting for its room light
+// (AIHInteriorActor::UpdateRoomLight; skipped until Lighting's clock moved RoomLightHourStep).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -37,6 +39,7 @@ THIRD_PARTY_INCLUDES_END
 #include "IHInteriorsSubsystem.generated.h"
 
 class AIHInteriorActor;
+struct FIHInteriorLampSettings;
 class AIHBuildingActor;
 class UIHSimSubsystem;
 class UStaticMesh;
@@ -78,6 +81,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Interiors")
 	void SetLampsOn(bool bOn);
 
+	/** INT-07: every interior re-asks Lighting for its room light now (shots, after SetLightOverride). */
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Interiors")
+	void RefreshRoomLights();
+
 	/** Reloads Data/Interiors and re-dresses every interior. */
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Interiors")
 	bool ReloadData();
@@ -106,6 +113,30 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float LampCandela = 3.f;
 	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float LampRadius = 450.f;
 	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") bool bLampShadows = false;
+	// INT-07: room light from Lighting (only when the module was built with ItsHistoryLighting and the
+	// world's atmosphere is an AIHLightingAtmosphere; Interiors.md "Room light from Lighting").
+	/** Off: INT-03's fixed lamps, no window or TV lights. */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") bool bRoomLightFromLighting = true;
+	/** Table and floor lamps shine at this share of Lighting's LampCandela (ceiling lights at all of it). */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float SmallLampShare = 0.5f;
+	/** One rect light per window, facing into the room. */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") bool bWindowLights = true;
+	/** A window's rect light: candela at Lighting's Daylight 1 (x noon), x (1 + SunPatchBoost x SunPatch). */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float WindowLightCandela = 20000.f;
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float SunPatchBoost = 1.f;
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float WindowLightRadius = 600.f;
+	/** Window lights beyond this (cm from the camera) aren't drawn; 0 = always. */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float WindowLightDrawDistance = 4000.f;
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") bool bWindowLightShadows = false;
+	/** A glow light in front of each room's TV prop: candela at Lighting's Tv 1. */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") bool bTvLights = true;
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float TvCandela = 60.f;
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float TvRadius = 350.f;
+	/** Seconds between flicker steps (run-down lamps, TVs); one timer per interior, only while needed. */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float FlickerInterval = 0.08f;
+	/** On a sim step, an interior re-asks Lighting once its clock moved this many hours (or who is in changed). */
+	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") float RoomLightHourStep = 0.05f;
+
 	/** Where INT-02's meshes live: <PropMeshFolder>/SM_INT_<propId>. */
 	UPROPERTY(Config, EditAnywhere, Category = "ItsHistory|Interiors") FString PropMeshFolder = TEXT("/Game/ItsHistory/Interiors/Props");
 
@@ -125,6 +156,7 @@ private:
 	void AddPlayerFurniture(int32 BuildingId, ihi::House& House) const;
 	float CurrentHour() const;
 	void UpdateOpeningHours();
+	FIHInteriorLampSettings MakeLampSettings() const;
 
 	UFUNCTION() void HandleStepped();
 	UFUNCTION() void HandleTimeSkip(const FIHTimeSkipView& Skip);

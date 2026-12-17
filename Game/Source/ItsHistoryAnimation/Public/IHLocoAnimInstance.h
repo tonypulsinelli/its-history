@@ -2,6 +2,9 @@
 // to author or cook. A custom proxy samples GASP's own loops (same skeleton as the
 // UEFN mannequin, so no retarget) and blends them by the owner's ground speed,
 // walk and run kept in phase, root bone pinned (the capsule moves the actor).
+// ANM-12: on top, an age layer from the owner's UIHAnimRouterComponent state (ihc::Motion
+// via the router): elder stoop with the head kept level, damped arm swing, shorter quicker
+// steps (PlayRateScale), child bounce and toddler wobble. cvar ih.anim.agepose (1 = on).
 // It's History, a game by Apoth/TP. Animation studio (ANM-10, first playable).
 // *** UNTESTED IN UE until the PC builds it.
 #pragma once
@@ -11,6 +14,7 @@
 #include "IHLocoAnimInstance.generated.h"
 
 class UAnimSequenceBase;
+class UIHAnimRouterComponent;
 
 UCLASS(Transient, NotBlueprintable)
 class ITSHISTORYANIMATION_API UIHLocoAnimInstance : public UAnimInstance
@@ -28,6 +32,10 @@ public:
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Idle;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Walk;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> Run;
+
+	// The owner's router (age layer), found once.
+	TWeakObjectPtr<UIHAnimRouterComponent> Router;
+	bool bLookedForRouter = false;
 
 protected:
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;

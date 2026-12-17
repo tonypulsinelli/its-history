@@ -17,6 +17,21 @@
 namespace ihc { class Lineage; struct Genome; }
 class UIHSimSubsystem;
 
+// ihc::Motion (Libs/Characters AgeMotion.h, Data/Characters/age_motion.json) for the
+// game layer: how a person moves at an age, baby to elder. Animation's router reads it
+// (ANM-05/ANM-12) so every townsperson gets age movement without an extra caller.
+struct FIHAgeMotionValues
+{
+	float WalkSpeedScale = 1.f;
+	float StrideScale = 1.f;
+	float Stoop = 0.f;
+	float ArmSwing = 1.f;
+	float Bounce = 0.f;
+	float ToddleWobble = 0.f;
+	float IdleFidgetPerMin = 0.f;
+	float CanRun = 1.f;
+};
+
 UCLASS()
 class ITSHISTORYCHARACTERS_API UIHCharacterLooks : public UGameInstanceSubsystem
 {
@@ -42,6 +57,10 @@ public:
 	float GetResemblance(int32 PersonA, int32 PersonB);
 
 	static EIHBodyBand BodyBandForAge(float AgeYears);
+
+	// ihc::motionFor(defaultAgeMotion(), AgeYears, Fitness, BodyMass). BodyMass is
+	// FIHCharacterLook::BodyMass; Fitness 0..1 (0.5 = average, the game has no fitness yet).
+	static FIHAgeMotionValues AgeMotionFor(float AgeYears, float BodyMass = 0.5f, float Fitness = 0.5f);
 
 private:
 	UIHSimSubsystem* GetSim() const;

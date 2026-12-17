@@ -65,4 +65,53 @@ struct ITSHISTORYINTERIORS_API FIHInteriorWindow
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float Size = 0.f;
 	/** The curtain slot hung on it (slots.csv), None if none. */
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FName Curtain;
+
+	// --- INT-07, from Lighting's room model as of the last evaluation (0 without Lighting) ---
+
+	/**
+	 * The glass seen from the street, 0..1, and its colour: the room's WindowEmissive and
+	 * WindowColor. We have no glass mesh (the window is World art's kit piece): their window
+	 * material reads these (OnRoomLightChanged, or a per-window dynamic material parameter).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float GlassEmissive = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FLinearColor GlassColor = FLinearColor::Black;
+	/** Daylight in through this window (x noon) and the sun's patch on the floor 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float Daylight = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float SunPatch = 0.f;
+};
+
+/**
+ * One room's light from the Lighting studio's model (INT-07), as of the last evaluation:
+ * AIHInteriorActor::GetRoomLights. A room with two windows is lit from the brighter one.
+ */
+USTRUCT(BlueprintType)
+struct ITSHISTORYINTERIORS_API FIHInteriorRoomLight
+{
+	GENERATED_BODY()
+
+	/** rooms.csv id, its kind, and the kind passed to Lighting (ihi::lightingRoomKind). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FName Room;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FName Kind;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FName LightingKind;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") int32 Floor = 0;
+	/** What we told Lighting. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") bool bOccupied = false;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") bool bAsleep = false;
+	/** windows.csv window it was lit through (the brighter), None for a room with no window. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FName Window;
+	/** Lighting's answer for that window. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float Daylight = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float Lamps = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float LampCandela = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FLinearColor LampColor = FLinearColor::White;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float LampFlicker = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float Tv = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FLinearColor TvColor = FLinearColor::White;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float WindowEmissive = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") FLinearColor WindowColor = FLinearColor::Black;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") float ExposureBias = 0.f;
+	/** Point lights of this room's working lamps (MaxLampsPerHouse caps them per building). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") int32 LampLights = 0;
+	/** The room has a TV (props.csv group tv) and so a TV glow light. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Interiors") bool bHasTv = false;
 };
