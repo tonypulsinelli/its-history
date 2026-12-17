@@ -590,21 +590,29 @@ void UIHGameplaySubsystem::ReadWhoIsHome(bool& bFamilyHome, bool& bCompanyNearby
 	const ih::World& W = Sim->world();
 	if (LifePerson >= int32(W.people.size())) return;
 	const ih::HouseholdId H = W.person(LifePerson).household;
-	if (H == ih::kNone || H < 0 || size_t(H) >= W.households.size()) return;
+	if (H == ih::kNone || size_t(H) >= W.households.size()) return;
 	const ih::BuildingId Home = W.household(H).home;
 	if (Home == ih::kNone || Home < 0) return;
 	// Where the player was for the activity that just ended (Current still shows it).
 	// "anywhere" and idle count as home: Autopilot's day starts and ends there.
 	const bool bAtHome = Current.Place.IsNone() || Current.Place == FName(TEXT("home")) || Current.Place == FName(TEXT("anywhere"));
+	// NPC life answers by its director's clock (and may plan the day first); close enough here.
 	TArray<int32> Here;
 	Npc->GetPeopleAt(int32(Home), Here);
+	// Babies don't make a dinner or a chat: count people past infancy (Gameplay's toddler age).
 	bool bFamily = false;
+	int32 Talkers = 0;
 	for (const int32 Id : Here)
-		if (Id >= 0 && Id < int32(W.people.size()) && W.person(Id).household == H) { bFamily = true; break; }
+	{
+		if (Id < 0 || Id >= int32(W.people.size())) continue;
+		if (W.person(Id).ageYears(W.today) < 3.0) continue;
+		++Talkers;
+		if (W.person(Id).household == H) bFamily = true;
+	}
 	// The clock windows stay (dinner is at dinner time, chats when people are up);
 	// the plan says whether anybody is actually there. GetPeopleAt counts sleepers too.
 	bFamilyHome = bFamilyHome && bFamily;
-	if (bAtHome) bCompanyNearby = bCompanyNearby && Here.Num() > 0;
+	if (bAtHome) bCompanyNearby = bCompanyNearby && Talkers > 0;
 #else
 	(void)bFamilyHome;
 	(void)bCompanyNearby;
