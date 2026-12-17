@@ -964,7 +964,7 @@ milestone moment by itself after `FIHPacingView::MilestoneSeconds`. The UI follo
 
 The Notebook's fourth tab, **Finds**, lists the papers *this* life has read
 (registers, headstones, letters, deeds, diaries, newspapers, the Almanac, wills),
-and under "Places you know" the homes a past self lived in that this life has
+and under "Houses that felt like home" the homes a past self lived in that this life has
 stood near and felt. Words: `Libs/UI` `Finds` (tested, sim-free).
 
 | Rule | How |

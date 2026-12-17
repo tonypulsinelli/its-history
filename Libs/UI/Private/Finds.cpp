@@ -21,9 +21,9 @@ const char* const kKindKeys[] = {"birth_record", "death_record", "marriage_recor
                                  "letter", "dead_letter", "headstone", "almanac", "will"};
 const char* const kKindHeadings[] = {
     "From the Register of Births", "From the Register of Deaths", "From the Register of Marriages",
-    "A deed",                      "From an old newspaper",       "From a diary",
-    "A letter",                    "A letter, sealed for years",  "Read at the cemetery",
-    "From the Almanac",            "A will"};
+    "From the deeds at Town Hall", "From the Marrow Falls Courier", "From a diary",
+    "A letter",                    "A sealed letter from the archive", "Read at the cemetery",
+    "From the Almanac at Town Hall", "From a will on file"};
 constexpr size_t kKinds = sizeof(kKindKeys) / sizeof(kKindKeys[0]);
 
 size_t kindIndex(FindKind k) {

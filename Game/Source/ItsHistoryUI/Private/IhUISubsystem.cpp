@@ -2264,7 +2264,7 @@ void UIhUISubsystem::RefreshNearbyFromWorld()
 		if (Actor && FVector::Dist2D(Actor->GetActorLocation(), Here) <= Radius * 1.5f)
 		{
 			PlaceEcho = FText::Format(LOCTEXT("EchoPlace", "You lived at {0} once. Only you feel it."), ShownText(B.Name));
-			FeltHomeIds.AddUnique(B.Id); // UI-26: the Notebook's "Places you know"
+			FeltHomeIds.AddUnique(B.Id); // UI-26: the Notebook's "Houses that felt like home"
 			break;
 		}
 	}

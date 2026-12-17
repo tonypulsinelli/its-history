@@ -95,5 +95,5 @@ TEST_CASE(ui_finds_homes_are_feelings) {
   CHECK(!vm.isEmpty && vm.homes.size() == 2);
   CHECK(vm.homes[0].buildingId == 12 && vm.homes[1].buildingId == 11);
   CHECK(vm.homes[0].line == "You lived here once. Only you feel it.");
-  CHECK(vm.homesHeader == "Places you know");
+  CHECK(vm.homesHeader == "Houses that felt like home");
 }

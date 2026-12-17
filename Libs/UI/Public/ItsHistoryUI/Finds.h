@@ -75,9 +75,10 @@ struct FindsVM {
 // Narrative's ui_strings.json ids, with the English used when a key is missing.
 struct FindsWords {
   std::string header = "Finds";
-  std::string empty = "Nothing found yet. Old papers turn up at Town Hall, in houses and in the cemetery.";
+  // English defaults = Narrative's first variant of each ui_strings.json id (NAR-18).
+  std::string empty = "Nothing here yet. The town keeps more than it lets on.";
   std::string echo = "This one feels like yours.";
-  std::string homesHeader = "Places you know";
+  std::string homesHeader = "Houses that felt like home";
   std::string homeLine = "You lived here once. Only you feel it.";
   std::string wear = "Hard to read in places.";
   std::vector<std::string> kindHeadings; // by FindKind; empty or short = defaults
