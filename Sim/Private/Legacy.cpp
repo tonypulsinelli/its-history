@@ -487,7 +487,20 @@ static void printNewspaper(World& w, Day yearStart) {
   w.addRecord(RecordKind::Newspaper, kNone, kNone, w.townHall, text, items);
 }
 
+// QA-09: knowledge held by people who are gone (dead or moved away for good) is
+// never read again: their memories were formed and a player's past self copied
+// theirs into Soul::pastLifeFacts the day they died. Without this a 600-year
+// town keeps 1.5 million dead entries and a 43 MB save.
+static void forgetTheGone(World& w) {
+  for (const Person& p : w.people) {
+    if (p.alive()) continue;
+    if (!p.knowledge.empty()) w.forgetAll(p.id);
+    w.dropGoneTies(p.id);
+  }
+}
+
 void yearlyLegacy(World& w) {
+  forgetTheGone(w);
   fadeMemories(w);
   tellStories(w);
   decayRecords(w);
