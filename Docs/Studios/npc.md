@@ -63,12 +63,16 @@ purpose = what they're going to do, metres) and how they go: **Walk**,
 Children and teens from `journeyMinBikeAge` cycle trips past
 `journeyBikeOverMetres` with chance `journeyBikeShare`. Infants ride along
 and players are left out. In Unreal: `UIHNpcLife::GetJourneys` gives
-`FIHNpcJourney` rows. Vehicles turns each Drive into an `ihv::Trip` (person =
+`FIHNpcJourney` rows. Vehicles turns each Drive into an `ihveh::Trip` (person =
 PersonId + 1, from/to by address = FromName/ToName).
 Drivers stay off the pavement: while someone is on a Drive journey
 (`journeyAt`), `GetWhereabouts` reports them indoors, so the director doesn't
 spawn them and Vehicles' car carries them. `UIHNpcLife::OnDayPlanned(DayIndex,
 RunNumber)` fires when a day's plan (and its journeys) is made.
+A driver who was outdoors just before leaving (so maybe on screen) walks for
+`journeyBoardMinutes` first and only then gets in (`Journey::boardMinute`,
+`FIHNpcJourney::BoardHour`), so nobody vanishes in front of the camera;
+Vehicles starts the car at BoardHour. From indoors they're in the car at once.
 
 **Who is where** (NPC-13): `peopleAt(day, town, tuning, place, minute)` and
 `placeOf(...)` answer "who is in this house now" from the plan, indoors or
@@ -79,7 +83,7 @@ Gameplay's Autopilot.
 
 **Walkers** (`Walkers.h`, NPC-12): `walkersAt(day, town, streets, tuning,
 journeys, minute, &cache)` lists everyone walking or cycling at that plan
-minute, on or off screen (drivers are in their cars, so never listed): person,
+minute, on or off screen (drivers only while walking to the car): person,
 x/y/z in metres (the frame of the places and `roads.json`), a unit heading,
 Walk or Bike, and `onRoad` = inside a carriageway (within `width/2` of a
 street's centre line that isn't a footpath), i.e. crossing. The position is
@@ -90,7 +94,7 @@ same `walkRoute`, and `travelAlpha` of the way along it. Cyclists ride the
 walking route. The caller keeps a `WalkerCache` (one route per journey, rebuilt
 by itself on a new day; `clear()` after a data reload): about 0.03 ms a call
 for a 170-person town. Vehicles passes each walker to
-`ihv::Traffic::setObstacles` as `{x, y}`. In Unreal: `UIHNpcLife::GetWalkers(Hour)`
+`ihveh::Traffic::setObstacles` as `{x, y}`. In Unreal: `UIHNpcLife::GetWalkers(Hour)`
 gives `FIHNpcWalker` rows (world cm, the same metres x 100 as the streets).
 
 Randomness is hashed from each person's sim seed, the day and a salt, so a

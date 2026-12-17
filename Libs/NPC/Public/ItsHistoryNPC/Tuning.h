@@ -160,6 +160,7 @@ struct JourneyTuning {
   double bikeOverMetres = 600.0;  // children and teens may cycle at least this far
   double minBikeAge = 9.0;
   double bikeShare = 0.4;         // share of them who do (per person per day)
+  double boardMinutes = 2.0;      // a driver seen outdoors walks this long before getting in the car
 };
 
 struct Tuning {

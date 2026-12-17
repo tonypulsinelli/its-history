@@ -602,6 +602,34 @@ static void testJourneys() {
     }
   }
   CHECK_MSG(cycled > 0, "some children cycle");
+  // Boarding: a driver who was outdoors just before walks journeyBoardMinutes first, else is in the car at once.
+  {
+    Tuning eager2 = tu;
+    eager2.journeys.driveOverMetres = 0.0;
+    int boarded = 0, walkedFirst = 0;
+    for (int seed = 0; seed < 4; ++seed) {
+      Town bt = town(40, 50 + seed, 2, Season::Summer, 0.0, 0.0);
+      const TownDay bd = planDay(bt, eager2);
+      for (const Journey& j : journeys(bd, bt, eager2)) {
+        CHECK(j.boardMinute >= j.departMinute && (j.boardMinute < j.arriveMinute || j.boardMinute == j.departMinute));
+        CHECK(j.boardHour >= 0.0 && j.boardHour < 24.0);
+        if (j.mode != TravelMode::Drive) { CHECK(j.boardMinute == j.departMinute); continue; }
+        ++boarded;
+        const bool wasOut = j.departMinute > 0 && whereabouts(bd, bt, eager2, j.person, j.departMinute - 1).outdoors;
+        if (!wasOut) { CHECK(j.boardMinute == j.departMinute); continue; }
+        ++walkedFirst;
+        CHECK(j.boardMinute == std::min(j.departMinute + 2, j.arriveMinute - 1));
+        CHECK(!inCar(j, j.departMinute) || j.boardMinute == j.departMinute);
+        CHECK(inCar(j, j.boardMinute));
+      }
+    }
+    std::printf("  boarding: %d drives, %d walked to the car first\n", boarded, walkedFirst);
+    CHECK(boarded > 0 && walkedFirst > 0);
+    Tuning none = eager2;
+    none.journeys.boardMinutes = 0.0;
+    Town bt = town(40, 50, 2, Season::Summer, 0.0, 0.0);
+    for (const Journey& j : journeys(planDay(bt, none), bt, none)) CHECK(j.boardMinute == j.departMinute);
+  }
   // journeyAt finds each journey at every minute it covers, and nothing outside travel.
   const JourneyIndex idx = indexJourneys(js);
   for (const Journey& j : js) {
@@ -1123,14 +1151,15 @@ static int checkWalkers(const TownDay& d, const Town& t, const StreetGraph& g, c
   for (int m = 0; m < kMinutesPerDay; m += 3) {
     const std::vector<Walker> ws = walkersAt(d, t, g, tu, js, m, &cache);
     int expect = 0;
-    for (const Journey& j : js) expect += j.mode != TravelMode::Drive && m >= j.departMinute && m < j.arriveMinute ? 1 : 0;
-    CHECK_MSG(int(ws.size()) == expect, "every walker and cyclist out now, nobody else");
+    for (const Journey& j : js) expect += !inCar(j, m) && m >= j.departMinute && m < j.arriveMinute ? 1 : 0;
+    CHECK_MSG(int(ws.size()) == expect, "every walker, cyclist and driver walking to the car out now, nobody else");
     for (size_t k = 0; k < ws.size(); ++k) {
       const Walker& w = ws[k];
       if (k) CHECK(ws[k - 1].person < w.person);
       CHECK(w.journey < js.size());
       const Journey& j = js[w.journey];
-      CHECK(j.person == w.person && j.mode == w.mode && w.mode != TravelMode::Drive);
+      CHECK(j.person == w.person && w.mode != TravelMode::Drive && !inCar(j, m));
+      CHECK(w.mode == (j.mode == TravelMode::Drive ? TravelMode::Walk : j.mode)); // walking to the car
       CHECK(m >= j.departMinute && m < j.arriveMinute);
       const Person& p = t.people[size_t(w.person)];
       CHECK(!p.player && p.stage != Stage::Infant);
@@ -1258,7 +1287,8 @@ static void testWalkers() {
   for (int m = 0; m < kMinutesPerDay; m += 3)
     for (const Walker& w : walkersAt(d, t, g, eager, ejs, m)) {
       ++eagerSeen;
-      CHECK(ejs[w.journey].mode != TravelMode::Drive);
+      CHECK(!inCar(ejs[w.journey], m)); // a driver only shows while walking to the car
+      CHECK(w.mode != TravelMode::Drive);
     }
   CHECK(eagerSeen < seen);
   // Start at the walk's start, end near its end.

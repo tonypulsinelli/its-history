@@ -61,6 +61,8 @@ struct ITSHISTORYNPC_API FIHNpcJourney
 	// Clock hours (0..24) the walk would start and end.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float DepartHour = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float ArriveHour = 0.f;
+	// Drive: when the driver gets in (the car leaves). Later than DepartHour when they set off from outdoors.
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") float BoardHour = 0.f;
 	// Walk, Bike or Drive.
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|NPC") FName Mode;
 	// What they do on arrival (Work, School, AtHome, Socialise...).

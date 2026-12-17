@@ -358,7 +358,7 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 	if (W.act == ihnpc::Activity::Travel)
 	{
 		const ihnpc::Journey* J = ihnpc::journeyAt(S.Journeys, S.JourneysOf, Person.Id, Minute);
-		if (J && J->mode == ihnpc::TravelMode::Drive) Out.bOutdoors = false;
+		if (J && ihnpc::inCar(*J, Minute)) Out.bOutdoors = false; // before BoardHour they walk to the car
 	}
 	Out.Place = ToPlace(W.place);
 	Out.bTravelling = W.act == ihnpc::Activity::Travel;
@@ -738,6 +738,7 @@ void UIHNpcLife::GetJourneys(TArray<FIHNpcJourney>& Out)
 		O.FromName = UTF8_TO_TCHAR(J.fromName.c_str());
 		O.ToName = UTF8_TO_TCHAR(J.toName.c_str());
 		O.DepartHour = float(J.departHour);
+		O.BoardHour = float(J.boardHour);
 		O.ArriveHour = float(FMath::Fmod(J.departHour + double(J.arriveMinute - J.departMinute) / 60.0, 24.0));
 		O.Mode = S.Name(ihnpc::toString(J.mode));
 		O.Purpose = S.Name(ihnpc::toString(J.purpose));

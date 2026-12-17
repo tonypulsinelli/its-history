@@ -173,7 +173,7 @@ uint64_t fingerprint(const TownDay& day, const std::vector<Journey>& js) {
     h = mix(h ^ uint64_t(uint32_t(j.person)));
     h = mix(h ^ (uint64_t(uint32_t(j.from)) << 32) ^ uint64_t(uint32_t(j.to)));
     h = mix(h ^ (uint64_t(uint32_t(j.departMinute)) << 32) ^ uint64_t(uint32_t(j.arriveMinute)));
-    h = mix(h ^ uint64_t(j.mode));
+    h = mix(h ^ uint64_t(j.mode) ^ (uint64_t(uint32_t(j.boardMinute)) << 8));
   }
   return h | 1u; // never 0 (an empty cache)
 }
@@ -204,7 +204,7 @@ std::vector<Walker> walkersAt(const TownDay& day, const Town& town, const Street
   std::unique_ptr<Lookup> L; // built only when a route is
   for (size_t k = 0; k < journeys.size(); ++k) {
     const Journey& j = journeys[k];
-    if (minute < j.departMinute || minute >= j.arriveMinute || j.mode == TravelMode::Drive) continue;
+    if (minute < j.departMinute || minute >= j.arriveMinute || inCar(j, minute)) continue; // walking to the car counts
     if (j.arriveMinute <= j.departMinute) continue;
     if (c.state[k] == 0) {
       if (!L) L.reset(new Lookup(town));
@@ -220,7 +220,7 @@ std::vector<Walker> walkersAt(const TownDay& day, const Town& town, const Street
     const std::vector<Pt>& r = c.routes[k];
     Walker w;
     w.person = j.person;
-    w.mode = j.mode;
+    w.mode = j.mode == TravelMode::Drive ? TravelMode::Walk : j.mode; // walking to the car
     w.journey = k;
     w.alpha = double(minute - j.departMinute) / double(j.arriveMinute - j.departMinute); // as Whereabouts::travelAlpha
     const Pt p = pointAlong(r, w.alpha);

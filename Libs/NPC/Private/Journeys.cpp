@@ -2,6 +2,7 @@
 #include "ItsHistoryNPC/Journeys.h"
 
 #include "Hash.h"
+#include "ItsHistoryNPC/Behaviour.h"
 
 #include <algorithm>
 #include <cmath>
@@ -80,6 +81,20 @@ std::vector<Journey> journeys(const TownDay& day, const Town& town, const Tuning
       Roll r(p.seed, uint64_t(uint32_t(day.dayIndex)), kSaltJourney);
       if (r.next() < t.journeys.bikeShare) j.mode = TravelMode::Bike;
     }
+  }
+  // When boarding: a driver who was outdoors just before (seen on screen) walks
+  // a little first, so they don't vanish; from indoors they're in the car at once.
+  const int board = t.journeys.boardMinutes > 0.0 ? int(t.journeys.boardMinutes + 0.5) : 0;
+  for (Journey& j : out) {
+    j.boardMinute = j.departMinute;
+    if (j.mode == TravelMode::Drive && board > 0 && j.departMinute > 0 &&
+        whereabouts(day, town, t, j.person, j.departMinute - 1).outdoors)
+      j.boardMinute = std::min(j.departMinute + board, j.arriveMinute - 1);
+    if (j.boardMinute < j.departMinute) j.boardMinute = j.departMinute;
+    double h = double(j.boardMinute) / 60.0 + t.dayStartHour;
+    while (h >= 24.0) h -= 24.0;
+    while (h < 0.0) h += 24.0;
+    j.boardHour = h;
   }
   return out;
 }

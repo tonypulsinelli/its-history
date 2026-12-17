@@ -264,5 +264,6 @@
 "journeyMaxDriverAge": 88,
 "journeyBikeOverMetres": 600,
 "journeyMinBikeAge": 9,
-"journeyBikeShare": 0.4
+"journeyBikeShare": 0.4,
+"journeyBoardMinutes": 2
 }
