@@ -447,3 +447,236 @@ school,staff_room,sr_notice,notice_board,370,-12,120,270,-,Notice board
 school,staff_room,sr_bin,bin,690,-40,0,180,-,Bin
 school,staff_room,sr_clock,wall_clock,725,-230,200,180,-,Clock
 school,staff_room,sr_light,ceiling_light,370,-160,280,0,-,Ceiling light
+workshop,work_floor,wb_bench_1,workbench,-400,392.5,0,270,-,Bench along the back wall
+workshop,work_floor,wb_bench_2,workbench,-180,392.5,0,270,-,Bench along the back wall
+workshop,work_floor,wb_tools_1,tool_wall,-400,426,100,270,-,Tool board over the bench
+workshop,work_floor,wb_tools_2,tool_wall,-180,426,100,270,-,Tool board over the bench
+workshop,work_floor,wb_rack,stock_rack,100,405,0,270,-,Rack along the back wall
+workshop,work_floor,wb_stove,shop_stove,-400,200,0,270,-,Stove
+workshop,work_floor,wb_clock,wall_clock,100,427,230,270,-,Clock over the rack
+workshop,work_floor,wb_pegs,coat_pegs,-500,-405,0,90,-,Coat pegs by the roller door
+workshop,work_floor,wb_bin,bin,275,-60,0,180,-,Bin by the office door
+workshop,work_floor,wb_mat,door_mat,-150,-404,0,90,-,Mat inside the roller door
+workshop,work_floor,lm_saw,saw_table,-150,0,0,270,!job_auto_shop,Saw bench in line with the roller door
+workshop,work_floor,lm_logs,log_pile,-520,-50,0,0,!job_auto_shop,Logs along the west wall
+workshop,work_floor,lm_horse_1,sawhorse,-330,-200,0,0,!job_auto_shop,Sawhorse
+workshop,work_floor,lm_horse_2,sawhorse,-330,-60,0,0,!job_auto_shop,Sawhorse
+workshop,work_floor,lm_lathe,lathe,-550,250,0,0,!job_auto_shop,Lathe on the west wall
+workshop,work_floor,lm_planks,plank_stack,150,50,0,90,!job_auto_shop,Planks seasoning in the second bay
+workshop,work_floor,lm_broom,mop,240,-150,0,180,!job_auto_shop,Broom and bucket for the sawdust
+workshop,work_floor,as_lift,car_lift,-150,0,0,270,job_auto_shop,Car lift in the first bay
+workshop,work_floor,as_hoist,engine_hoist,150,150,0,270,job_auto_shop,Engine hoist in the second bay
+workshop,work_floor,as_drums,oil_drums,-547.5,-300,0,0,job_auto_shop,Oil drums on the west wall
+workshop,work_floor,as_tyres_1,tyre_stack,-545,-150,0,0,job_auto_shop,Tyres
+workshop,work_floor,as_tyres_2,tyre_stack,-545,-70,0,0,job_auto_shop,Tyres
+workshop,work_floor,as_tyres_3,tyre_stack,-545,10,0,0,job_auto_shop,Tyres
+workshop,work_floor,as_chest,tool_chest,250,405,0,270,job_auto_shop,Roller tool chest
+workshop,work_floor,as_truck,sack_truck,-545,280,0,0,job_auto_shop,Sack truck
+workshop,work_floor,wb_light_1,ceiling_tube,-300,-150,300,90,-,Strip light
+workshop,work_floor,wb_light_2,ceiling_tube,-300,200,300,90,-,Strip light
+workshop,work_floor,wb_light_3,ceiling_tube,100,-150,300,90,-,Strip light
+workshop,work_floor,wb_light_4,ceiling_tube,100,200,300,90,-,Strip light
+workshop,office,wo_desk,office_desk,440,-380,0,90,-,Desk under the window
+workshop,office,wo_chair,office_chair,440,-315,0,270,-,Desk chair
+workshop,office,wo_typewriter,typewriter,410,-385,76,90,-,Typewriter for the invoices
+workshop,office,wo_filing,filing_cabinet,550,-200,0,180,-,Filing cabinet
+workshop,office,wo_safe,safe,340,-127,0,0,-,Wages safe
+workshop,office,wo_phone,wall_phone,574,-300,140,180,-,Wall phone
+workshop,office,wo_calendar,calendar,578,-140,140,180,-,Calendar
+workshop,office,wo_notice,notice_board,307,-300,130,0,-,Board of orders and job sheets
+workshop,office,wo_light,ceiling_light,442,-260,300,0,-,Office light
+workshop,stores,ws_rack_1,stock_rack,555,50,0,180,-,Rack of stores
+workshop,stores,ws_rack_2,stock_rack,430,155,0,270,-,Rack of stores
+workshop,stores,ws_boxes,boxes,350,-40,0,0,-,Boxes of fixings
+workshop,stores,ws_truck,sack_truck,340,60,0,0,!job_auto_shop,Sack truck
+workshop,stores,ws_light,ceiling_tube,440,50,300,0,-,Strip light
+workshop,washroom,ww_toilet,toilet,545,395,0,180,-,Toilet
+workshop,washroom,ww_basin,basin,327.5,300,0,0,-,Basin
+workshop,washroom,ww_mirror,cabinet_mirror,312,300,150,0,-,Mirror
+workshop,washroom,ww_mop,mop,340,400,0,0,-,Mop and bucket
+workshop,washroom,ww_pegs,coat_pegs,440,210,0,90,-,Coat pegs for overalls
+workshop,washroom,ww_light,ceiling_light,440,310,300,0,-,Light
+town_hall,lobby,lb_model,town_model,0,60,0,270,-,Model of the town in the middle of the hall
+town_hall,lobby,lb_bench_w,lobby_bench,-162.5,-150,0,0,-,Settle on the west wall
+town_hall,lobby,lb_bench_e,lobby_bench,162.5,-150,0,180,-,Settle on the east wall
+town_hall,lobby,lb_leaflets,notice_rack,-170,150,0,0,-,Rack of leaflets and forms
+town_hall,lobby,lb_notice,notice_board,188,150,120,180,-,Notice board
+town_hall,lobby,lb_honour,honour_board,-188,-150,160,0,-,Board of the mayors' years over the settle
+town_hall,lobby,lb_clock,wall_clock,0,-306,230,90,-,Clock over the door
+town_hall,lobby,lb_mat,door_mat,0,-284,0,90,-,Mat inside the door
+town_hall,lobby,lb_coats,coat_rack,160,-280,0,180,-,Coat stand by the door
+town_hall,lobby,lb_light_1,ceiling_light,0,-150,300,0,-,Hall light
+town_hall,lobby,lb_light_2,ceiling_light,0,150,300,0,-,Hall light
+town_hall,clerks,cl_counter,clerk_counter,-350,-50,0,0,-,Public counter
+town_hall,clerks,cl_desk_1,office_desk,-480,-220,0,180,-,Clerk's desk
+town_hall,clerks,cl_chair_1,office_chair,-547.5,-220,0,0,-,Clerk's chair
+town_hall,clerks,cl_type_1,typewriter,-480,-200,76,180,-,Typewriter
+town_hall,clerks,cl_desk_2,office_desk,-480,20,0,180,-,Clerk's desk
+town_hall,clerks,cl_chair_2,office_chair,-547.5,20,0,0,-,Clerk's chair
+town_hall,clerks,cl_filing_1,filing_cabinet,-540,120,0,270,-,Filing cabinet
+town_hall,clerks,cl_filing_2,filing_cabinet,-490,120,0,270,-,Filing cabinet
+town_hall,clerks,cl_filing_3,filing_cabinet,-440,120,0,270,-,Filing cabinet
+town_hall,clerks,cl_safe,safe,-370,117.5,0,270,-,Safe for the rates money
+town_hall,clerks,cl_radiator,radiator,-450,-300,0,90,-,Radiator under the window
+town_hall,clerks,cl_clock,wall_clock,-575,-80,220,0,-,Clock
+town_hall,clerks,cl_light,ceiling_light,-390,-80,300,0,-,Office light
+town_hall,records,rc_shelf_1,archive_shelf,-555,290,0,0,-,Register shelves
+town_hall,records,rc_shelf_2,archive_shelf,-400,525,0,270,-,Register shelves
+town_hall,records,rc_shelf_3,archive_shelf,-225,380,0,180,-,Register shelves
+town_hall,records,rc_chest,plan_chest,-400,330,0,270,-,Plan chest to read the records on
+town_hall,records,rc_chair,desk_chair,-400,260,0,90,-,Reading chair
+town_hall,records,rc_light,ceiling_tube,-390,360,300,0,-,Strip light
+town_hall,chamber,ch_table,council_table,430,180,0,180,-,Council table
+town_hall,chamber,ch_mayor,mayor_chair,430,395,0,270,-,The mayor's chair at the head of the table
+town_hall,chamber,ch_chair_w1,council_chair,345,45,0,0,-,Councillor's chair
+town_hall,chamber,ch_chair_w2,council_chair,345,135,0,0,-,Councillor's chair
+town_hall,chamber,ch_chair_w3,council_chair,345,225,0,0,-,Councillor's chair
+town_hall,chamber,ch_chair_w4,council_chair,345,315,0,0,-,Councillor's chair
+town_hall,chamber,ch_chair_e1,council_chair,515,45,0,180,-,Councillor's chair
+town_hall,chamber,ch_chair_e2,council_chair,515,135,0,180,-,Councillor's chair
+town_hall,chamber,ch_chair_e3,council_chair,515,225,0,180,-,Councillor's chair
+town_hall,chamber,ch_chair_e4,council_chair,515,315,0,180,-,Councillor's chair
+town_hall,chamber,ch_public_1,lobby_bench,295,-130,0,90,-,Public bench
+town_hall,chamber,ch_public_2,lobby_bench,485,-130,0,90,-,Public bench
+town_hall,chamber,ch_public_3,lobby_bench,295,-230,0,90,-,Public bench
+town_hall,chamber,ch_public_4,lobby_bench,485,-230,0,90,-,Public bench
+town_hall,chamber,ch_ballot,ballot_box,225,250,0,0,-,Ballot box by the wall
+town_hall,chamber,ch_portrait,portrait_founder,430,547,150,270,-,The founder over the mayor's chair
+town_hall,chamber,ch_clock,wall_clock,577,180,230,180,-,Clock
+town_hall,chamber,ch_radiator,radiator,450,-300,0,90,-,Radiator under the window
+town_hall,chamber,ch_curtain_s,curtains,450,-304,0,90,-,Front window
+town_hall,chamber,ch_curtain_e1,curtains,574,100,0,180,-,Side window
+town_hall,chamber,ch_curtain_e2,curtains,574,350,0,180,-,Side window
+town_hall,chamber,ch_light_1,ceiling_light,430,100,300,0,-,Chamber light
+town_hall,chamber,ch_light_2,ceiling_light,430,300,300,0,-,Chamber light
+town_hall,chamber,ch_light_3,ceiling_light,390,-180,300,0,-,Gallery light
+town_hall,landing,ln_notice,notice_board,-213,0,130,0,-,Notice board
+town_hall,landing,ln_picture,wall_map,213,0,120,180,-,Map of the county
+town_hall,landing,ln_plant,house_plant,-160,-280,0,90,!vacant,Plant by the window
+town_hall,landing,ln_bench,lobby_bench,187.5,-150,0,180,-,Settle outside the mayor's office
+town_hall,landing,ln_light_1,ceiling_light,0,-150,280,0,-,Hall light
+town_hall,landing,ln_light_2,ceiling_light,0,150,280,0,-,Hall light
+town_hall,rates,rt_desk_1,office_desk,-470,-180,0,270,-,Rates clerk's desk
+town_hall,rates,rt_chair_1,office_chair,-470,-245,0,90,-,Chair
+town_hall,rates,rt_type_1,typewriter,-470,-185,76,270,-,Typewriter
+town_hall,rates,rt_desk_2,office_desk,-300,-180,0,270,-,Rates clerk's desk
+town_hall,rates,rt_chair_2,office_chair,-300,-245,0,90,-,Chair
+town_hall,rates,rt_type_2,typewriter,-300,-185,76,270,-,Typewriter
+town_hall,rates,rt_filing_1,filing_cabinet,-540,120,0,270,-,Filing cabinet
+town_hall,rates,rt_filing_2,filing_cabinet,-490,120,0,270,-,Filing cabinet
+town_hall,rates,rt_leaflets,notice_rack,-270,100,0,270,-,Rack of rate forms
+town_hall,rates,rt_radiator,radiator,-450,-300,0,90,-,Radiator under the window
+town_hall,rates,rt_clock,wall_clock,-575,-80,200,0,-,Clock
+town_hall,rates,rt_light,ceiling_light,-390,-80,280,0,-,Office light
+town_hall,archive,ar_shelf_1,archive_shelf,-555,355,0,0,-,Archive shelves
+town_hall,archive,ar_shelf_2,archive_shelf,-390,525,0,270,-,Archive shelves
+town_hall,archive,ar_boxes_1,boxes,-420,300,0,90,-,Boxes of old files
+town_hall,archive,ar_boxes_2,boxes,-340,300,0,90,-,Boxes of old files
+town_hall,archive,ar_ballot,ballot_box,-260,420,0,180,-,An old ballot box
+town_hall,archive,ar_chest,plan_chest,-300,210,0,90,-,Old plan chest
+town_hall,archive,ar_light,ceiling_light,-390,355,280,0,-,Bare bulb
+town_hall,mayor,my_desk,mayor_desk,390,-150,0,270,-,The mayor's desk
+town_hall,mayor,my_chair,mayor_chair,390,-235,0,90,-,The mayor's chair
+town_hall,mayor,my_visitor_1,council_chair,340,-55,0,270,-,Visitor's chair
+town_hall,mayor,my_visitor_2,council_chair,440,-55,0,270,-,Visitor's chair
+town_hall,mayor,my_rug,rug,390,-130,0,90,-,Rug
+town_hall,mayor,my_bookcase,bookcase,564,-60,0,180,-,Bookcase
+town_hall,mayor,my_filing,filing_cabinet,255,100,0,0,-,Filing cabinet
+town_hall,mayor,my_portrait,portrait_founder,390,147,150,270,-,The founder
+town_hall,mayor,my_coats,coat_rack,255,-280,0,90,-,Coat stand
+town_hall,mayor,my_radiator,radiator,450,-300,0,90,-,Radiator under the window
+town_hall,mayor,my_curtain,curtains,450,-304,0,90,-,Front window
+town_hall,mayor,my_clock,wall_clock,575,-200,200,180,-,Clock
+town_hall,mayor,my_light,ceiling_light,390,-80,280,0,-,Ceiling light
+town_hall,committee,cm_table,staff_table,390,355,0,0,-,Committee table
+town_hall,committee,cm_chair_1,council_chair,310,310,0,0,-,Chair
+town_hall,committee,cm_chair_2,council_chair,310,400,0,0,-,Chair
+town_hall,committee,cm_chair_3,council_chair,470,310,0,180,-,Chair
+town_hall,committee,cm_chair_4,council_chair,470,400,0,180,-,Chair
+town_hall,committee,cm_cupboard,cupboard,390,525,0,270,-,Stationery cupboard
+town_hall,committee,cm_notice,notice_board,227,355,130,0,-,Notice board
+town_hall,committee,cm_light,ceiling_light,390,355,280,0,-,Ceiling light
+farmhouse,kitchen,fk_range,farm_range,-545,-25,0,0,-,Range on the west wall
+farmhouse,kitchen,fk_sink,sink_unit,-200,-150,0,90,-,Sink under the window
+farmhouse,kitchen,fk_counter,counter,-297.5,-150,0,90,-,Counter
+farmhouse,kitchen,fk_table,farm_table,-330,15,0,90,-,The long table the hands eat at
+farmhouse,kitchen,fk_bench_s,farm_bench,-330,-70,0,90,-,Bench
+farmhouse,kitchen,fk_bench_n,farm_bench,-330,100,0,270,-,Bench
+farmhouse,kitchen,fk_chair,kitchen_chair,-470,15,0,0,-,Chair at the head of the table
+farmhouse,kitchen,fk_dresser,farm_dresser,-150,107.5,0,270,-,Dresser
+farmhouse,kitchen,fk_fridge,fridge,-115,0,0,180,-,Fridge
+farmhouse,kitchen,fk_bin,bin,-95,-100,0,180,-,Bin
+farmhouse,kitchen,fk_phone,wall_phone,-76,-60,150,180,-,Wall phone
+farmhouse,kitchen,fk_calendar,calendar,-578,90,150,0,-,Calendar
+farmhouse,kitchen,fk_clock,wall_clock,-400,127,200,270,-,Clock
+farmhouse,kitchen,fk_curtain_1,curtains_cafe,-450,-174,0,90,-,Kitchen window
+farmhouse,kitchen,fk_curtain_2,curtains_cafe,-200,-174,0,90,-,Kitchen window
+farmhouse,kitchen,fk_light_1,ceiling_light,-450,-25,300,0,-,Kitchen light
+farmhouse,kitchen,fk_light_2,ceiling_light,-200,-25,300,0,-,Kitchen light
+farmhouse,hall,fh_mat,door_mat,45,-154,0,90,-,Mat inside the front door
+farmhouse,hall,fh_coats,coat_rack,-35,-150,0,90,-,Coat stand
+farmhouse,hall,fh_light,ceiling_light,45,-50,300,0,-,Hall light
+farmhouse,office,fo_desk,office_desk,300,-142.5,0,90,-,Desk under the window
+farmhouse,office,fo_chair,office_chair,300,-77,0,270,-,Desk chair
+farmhouse,office,fo_filing_1,filing_cabinet,200,100,0,270,-,Filing cabinet
+farmhouse,office,fo_filing_2,filing_cabinet,250,100,0,270,-,Filing cabinet
+farmhouse,office,fo_safe,safe,547.5,95,0,180,-,Safe for the co-op's takings
+farmhouse,office,fo_scale,sack_scale,460,-20,0,180,-,Sack scale
+farmhouse,office,fo_table,kitchen_table,470,-120,0,90,-,Table for grain samples
+farmhouse,office,fo_notice,notice_board,578,-40,120,180,-,Board of prices and sale days (made-up)
+farmhouse,office,fo_map,wall_map,162,-40,120,0,-,Map of the county's fields
+farmhouse,office,fo_phone,wall_phone,166,80,150,0,-,Wall phone
+farmhouse,office,fo_calendar,calendar,578,60,150,180,-,Calendar
+farmhouse,office,fo_light,ceiling_light,370,-25,300,0,-,Office light
+farmhouse,mud_room,fm_boots,boot_rack,-480,157.5,0,90,-,Boot rack
+farmhouse,mud_room,fm_pegs,coat_pegs,-560,280,0,0,-,Coat pegs for wet coats
+farmhouse,mud_room,fm_sink,sink_unit,-250,350,0,270,-,Deep sink under the back window
+farmhouse,mud_room,fm_churns,milk_churns,-130,350,0,270,-,Milk churns
+farmhouse,mud_room,fm_freezer,chest_freezer,-135,200,0,90,-,Chest freezer
+farmhouse,mud_room,fm_mop,mop,-350,360,0,270,-,Mop and bucket
+farmhouse,mud_room,fm_mat,door_mat,-450,354,0,270,-,Mat at the back door
+farmhouse,mud_room,fm_light,ceiling_light,-325,260,300,0,-,Light
+farmhouse,feed_store,ff_sacks_1,feed_sacks,510,330,0,270,-,Feed sacks
+farmhouse,feed_store,ff_sacks_2,feed_sacks,510,190,0,90,-,Feed sacks
+farmhouse,feed_store,ff_bin,grain_bin,250,350,0,270,-,Corn bin
+farmhouse,feed_store,ff_truck,sack_truck,360,200,0,90,-,Sack truck
+farmhouse,feed_store,ff_boxes,boxes,230,200,0,0,-,Boxes
+farmhouse,feed_store,ff_light,ceiling_tube,370,260,300,0,-,Strip light
+farmhouse,bunk_room,fb_bed_1,bed_single,-520,30,0,270,-,Bunk for a farm hand
+farmhouse,bunk_room,fb_bed_2,bed_single,-400,30,0,270,-,Bunk for a farm hand
+farmhouse,bunk_room,fb_bed_3,bed_single,-280,30,0,270,-,Bunk for a farm hand
+farmhouse,bunk_room,fb_trunk,toy_chest,-400,-110,0,90,-,Trunk at the foot of a bed
+farmhouse,bunk_room,fb_wardrobe,wardrobe,-120,100,0,270,-,Wardrobe
+farmhouse,bunk_room,fb_curtain_1,curtains,-450,-174,0,90,-,Front window
+farmhouse,bunk_room,fb_curtain_2,curtains,-200,-174,0,90,-,Front window
+farmhouse,bunk_room,fb_light,ceiling_light,-325,-25,280,0,-,Ceiling light
+farmhouse,landing,fl_shelf,bookcase_small,-45,200,0,0,-,Low shelf
+farmhouse,landing,fl_light,ceiling_light,0,0,280,0,-,Landing light
+farmhouse,bed_main,fr_bed,bed_double,370,27.5,0,270,-,Bed against the back wall
+farmhouse,bed_main,fr_ns_1,nightstand,260,110,0,270,-,Nightstand
+farmhouse,bed_main,fr_lamp_1,table_lamp,260,110,60,270,-,Bedside lamp
+farmhouse,bed_main,fr_ns_2,nightstand,480,110,0,270,-,Nightstand
+farmhouse,bed_main,fr_wardrobe,wardrobe,550,-60,0,180,-,Wardrobe
+farmhouse,bed_main,fr_dresser,dresser,185,-80,0,0,-,Dresser
+farmhouse,bed_main,fr_chair,chair,540,-140,0,90,-,Chair by the window
+farmhouse,bed_main,fr_rug,rug,370,-60,0,0,-,Rug
+farmhouse,bed_main,fr_curtain_1,curtains,300,-174,0,90,-,Front window
+farmhouse,bed_main,fr_curtain_2,curtains,450,-174,0,90,-,Front window
+farmhouse,bed_main,fr_light,ceiling_light,370,-25,280,0,-,Ceiling light
+farmhouse,bath,fa_tub,bath_tub,-542.5,265,0,0,-,Bath
+farmhouse,bath,fa_toilet,toilet,-335,345,0,180,-,Toilet
+farmhouse,bath,fa_basin,basin,-400,162.5,0,90,-,Basin
+farmhouse,bath,fa_cabinet,cabinet_mirror,-400,147,150,90,-,Mirror cabinet
+farmhouse,bath,fa_mat,bath_mat,-470,265,0,0,-,Bath mat
+farmhouse,bath,fa_light,ceiling_light,-440,260,280,0,-,Bathroom light
+farmhouse,box_room,fx_boxes_1,boxes,-250,345,0,270,-,Boxes
+farmhouse,box_room,fx_boxes_2,boxes,-180,345,0,270,-,Boxes
+farmhouse,box_room,fx_trunk,toy_chest,-120,200,0,180,-,Old trunk
+farmhouse,box_room,fx_light,ceiling_light,-180,260,280,0,-,Bare bulb
+farmhouse,bed_back,fe_bed,bed_single,260,260,0,0,-,Bed
+farmhouse,bed_back,fe_ns,nightstand,180,340,0,0,-,Nightstand
+farmhouse,bed_back,fe_lamp,table_lamp,180,340,60,0,-,Bedside lamp
+farmhouse,bed_back,fe_wardrobe,wardrobe,520,170,0,90,-,Wardrobe
+farmhouse,bed_back,fe_chair,chair,500,330,0,180,-,Chair
+farmhouse,bed_back,fe_curtain,curtains,370,374,0,270,-,Back window
+farmhouse,bed_back,fe_light,ceiling_light,370,260,280,0,-,Ceiling light
