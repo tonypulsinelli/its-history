@@ -365,15 +365,8 @@ static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage
                              simLine(stageLineId(after), {textBuilding("place", int32_t(b.id))}), text, {});
   if (b.occupant != kNone) w.witness(f, w.household(b.occupant).members);
   if (after == BuildingStage::EmptyLot) {
-    const bool hall = b.id == w.townHall;
-    if (hall) {
-      w.townHallLostOn = w.today;
-      b.open = false;
-    }
-    // At Town Hall, sealed letters still waiting for their day are in the safe.
     for (auto& r : w.records)
-      if (r.location == b.id && !r.permanent && !(hall && r.kind == RecordKind::DeadLetter && !r.delivered))
-        r.destroyed = true;
+      if (r.location == b.id && !r.permanent) r.destroyed = true;
   }
 }
 
@@ -831,44 +824,6 @@ static void emigration(World& w) {
     if (w.rng.chance(chance)) emigrate(w, id);
   }
   w.refreshLiving();
-}
-
-// Town Hall burns down, rarely (Allegedly, SIM-16); the town rebuilds it once the
-// lot has stood empty long enough, however it was lost (fire, or neglect in an
-// emptied town). The archive goes with it, not the Almanac. Yearly, after the
-// town's founding (Simulation::step), never during generateTown.
-void townHallFate(World& w) {
-  if (w.townHall == kNone || w.population() == 0) return;
-  Building& b = w.building(w.townHall);
-  const auto& bc = w.cfg.buildings;
-  const BuildingStage before = stageOf(w, b);
-  if (before == BuildingStage::EmptyLot) {
-    const double cost = w.cfg.economy.rebuildTownHallCost;
-    if (w.townHallLostOn == kNone || w.today - w.townHallLostOn < Day(bc.townHallRebuildYears) * kDaysPerYear ||
-        w.treasury < cost)
-      return;
-    w.treasury -= cost;
-    b.condition = 100.0;
-    b.open = true;
-    b.generation++; // a new building on the old site
-    b.pastOwners.clear();
-    b.builtOn = w.today;
-    w.townHallLostOn = kNone;
-    emitStage(w, b, before, stageOf(w, b));
-    w.witness(w.addFact(FactKind::Town, 0.5, simLine("fact.town_hall_rebuilt", {textBuilding("place", int32_t(b.id))}),
-                        b.name + " was rebuilt", {}), w.living);
-    return;
-  }
-  if (bc.townHallFireChancePerYear <= 0 || !w.rng.chance(bc.townHallFireChancePerYear)) return;
-  w.witness(w.addFact(FactKind::Town, 0.7, simLine("fact.town_hall_burned", {textBuilding("place", int32_t(b.id))}),
-                      b.name + " burned down", {}), w.living); // the whole town sees the smoke
-  b.condition = 0.0;
-  b.open = false;
-  w.townHallLostOn = w.today;
-  emitStage(w, b, before, stageOf(w, b)); // the fire is the fact; the archive goes with the lot
-  // Sealed letters still waiting for their day are in the safe (a loop depends on them).
-  for (auto& r : w.records)
-    if (r.location == b.id && !r.permanent && !(r.kind == RecordKind::DeadLetter && !r.delivered)) r.destroyed = true;
 }
 
 // The house's longest resident, as near as the town can tell: the eldest of the

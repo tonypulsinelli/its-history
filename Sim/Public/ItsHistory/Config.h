@@ -274,7 +274,6 @@ struct EconomyConfig {
   double defaultLotPrice = 800.0; // PlayerApi::buyLot when build mode gives no price
   // A fallen landmark (bar, drive-in, mall) the town has grown back into, paid by the treasury.
   double rebuildLandmarkCost = 1200.0;
-  double rebuildTownHallCost = 6000.0; // buildings.townHallRebuildYears after Town Hall is lost
   // PlayerApi::startBusiness: reopen a closed workplace under the player's name.
   double startBusinessCost = 800.0;
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
@@ -309,13 +308,6 @@ struct BuildingConfig {
   double maintainTarget = 85.0;
   double ruinBelow = 20.0;
   double emptyLotBelow = 5.0;
-  // Town Hall can burn down (a civic event, rolled yearly while anyone lives in
-  // town): it becomes an empty lot and the archive kept there is lost (the
-  // Almanac is kept safe). The treasury rebuilds it once the site has stood empty
-  // for townHallRebuildYears and economy.rebuildTownHallCost is in hand (also
-  // when it fell to an empty lot from neglect).
-  double townHallFireChancePerYear = 0.002;
-  int townHallRebuildYears = 6;
   // Heritage listing (SIM-17), rolled yearly: one occupied house at least
   // heritageMinAgeYears old and no worse than Worn is listed, picked at random.
   double heritageListChancePerYear = 0.03;

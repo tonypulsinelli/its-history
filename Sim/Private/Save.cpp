@@ -35,9 +35,7 @@ constexpr uint32_t kVersion = 20; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   //     economy.startBusinessCost, narrative.midwifeFamily (QA-19)
                                   // 17: TextRef on Fact and Record (SIM-27)
                                   // 18: health.medicineCourseCost, noClinicMedicineCostFactor, medicineRenewDays (QA-08)
-                                  // 19: World::townHallLostOn; buildings.townHallFireChancePerYear/RebuildYears,
-                                  //     economy.rebuildTownHallCost, reincarnation.hauntKinDepth,
-                                  //     rebirthChoice.offerWrongDoor in the config (SIM-16)
+                                  // 19: reincarnation.hauntKinDepth, rebirthChoice.offerWrongDoor in the config (SIM-16)
                                   // 20: Building::listed/listedOn, RecordKind::HeritagePlaque; buildings.heritage*,
                                   //     treasuryKeepsListed in the config (SIM-17)
 } // namespace
@@ -422,7 +420,6 @@ template <class A> void Access::world(A& a, World& w) {
   }
   a.day(w.stormUntil);
   a.day(w.floodUntil);
-  a.day(w.townHallLostOn);
   vec(a, w.weddings, 12, [](A& ar, Wedding& wd) {
     ar.ref(wd.a, Ref::Person);
     ar.ref(wd.b, Ref::Person);

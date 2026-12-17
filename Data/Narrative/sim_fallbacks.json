@@ -150,16 +150,6 @@
       "text": "{name} left town"
     },
     {
-      "id": "fact.town_hall_burned",
-      "text": "{place} burned down",
-      "note": "Rare civic event (SIM-16): Town Hall becomes an empty lot and its archive is lost; the Almanac survives."
-    },
-    {
-      "id": "fact.town_hall_rebuilt",
-      "text": "{place} was rebuilt",
-      "note": "The treasury rebuilds Town Hall buildings.townHallRebuildYears after it was lost (SIM-16)."
-    },
-    {
       "id": "fact.heritage_listed",
       "text": "{place} was put on the town's historic register",
       "note": "Heritage listing (SIM-17): a rare civic event lists one old, well-kept house; its plaque is templates.HeritagePlaque."

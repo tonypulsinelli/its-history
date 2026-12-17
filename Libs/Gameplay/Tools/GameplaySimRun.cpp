@@ -1319,7 +1319,10 @@ int main(int argc, char** argv) {
       if (t.workLives == 0) {
         // A sample where every life of this style ended before adulthood says nothing about hiring.
         const bool must = styles[si] != Style::Slacker && t.adultLives > 0;
-        std::printf("%s %s: nobody was hired in this sample\n", must ? "FAIL" : "NOTE", toString(styles[si]));
+        if (t.adultLives == 0)
+          std::printf("NOTE %s: no life reached adulthood in this sample (hiring not checked)\n", toString(styles[si]));
+        else
+          std::printf("%s %s: nobody was hired in this sample\n", must ? "FAIL" : "NOTE", toString(styles[si]));
         if (must) ok = false;
       }
       if (t.accidentDareDeaths != t.dareDeaths) { std::printf("FAIL %s: a dare death has no place\n", toString(styles[si])); ok = false; }

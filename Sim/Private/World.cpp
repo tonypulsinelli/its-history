@@ -363,7 +363,6 @@ uint64_t hashWorld(const World& w) {
   }
   for (const auto& l : w.landmarks) add(hd(l.condition) ^ uint64_t(l.open));
   add(uint64_t(int64_t(w.stormUntil)) ^ (uint64_t(int64_t(w.floodUntil)) << 32));
-  add(uint64_t(int64_t(w.townHallLostOn)));
   for (const auto& wd : w.weddings) add(uint64_t(wd.a + 1) ^ (uint64_t(wd.day) << 32));
   for (const auto& hh : w.households) add(uint64_t(int64_t(hh.petDiesOn)) ^ hh.flags.size());
   for (const auto& r : w.records) add(hd(r.condition) ^ uint64_t(r.destroyed));

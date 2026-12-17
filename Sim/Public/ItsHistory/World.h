@@ -192,7 +192,6 @@ public:
   std::map<std::string, Day> townEventsHeld; // calendar event name -> first day of its last holding
   Day stormUntil = kNone; // weather.storm holds while today < stormUntil
   Day floodUntil = kNone; // town.flood holds while today < floodUntil
-  Day townHallLostOn = kNone; // the day Town Hall became an empty lot (SIM-16); kNone while it stands
   std::vector<Wedding> weddings; // upcoming, in the order they were set
 
   std::map<uint64_t, Courtship> courtships; // ordered: deterministic iteration

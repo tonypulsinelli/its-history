@@ -249,7 +249,6 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("rebuildHouseCost", e.rebuildHouseCost);
     v.f("defaultLotPrice", e.defaultLotPrice);
     v.f("rebuildLandmarkCost", e.rebuildLandmarkCost);
-    v.f("rebuildTownHallCost", e.rebuildTownHallCost);
     v.f("startBusinessCost", e.startBusinessCost);
     v.f("schoolEducationPerWeek", e.schoolEducationPerWeek);
     v.f("startingWealthPerHousehold", e.startingWealthPerHousehold);
@@ -263,8 +262,6 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("maintainTarget", b.maintainTarget);
     v.f("ruinBelow", b.ruinBelow);
     v.f("emptyLotBelow", b.emptyLotBelow);
-    v.f("townHallFireChancePerYear", b.townHallFireChancePerYear);
-    v.f("townHallRebuildYears", b.townHallRebuildYears);
     v.f("heritageListChancePerYear", b.heritageListChancePerYear);
     v.f("heritageMinAgeYears", b.heritageMinAgeYears);
     v.f("treasuryKeepsListed", b.treasuryKeepsListed);

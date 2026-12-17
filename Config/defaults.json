@@ -170,7 +170,6 @@
     "rebuildHouseCost": 450,
     "defaultLotPrice": 800,
     "rebuildLandmarkCost": 1200,
-    "rebuildTownHallCost": 6000,
     "startBusinessCost": 800,
     "schoolEducationPerWeek": 0.0019,
     "startingWealthPerHousehold": 120,
@@ -183,8 +182,6 @@
     "maintainTarget": 85,
     "ruinBelow": 20,
     "emptyLotBelow": 5,
-    "townHallFireChancePerYear": 0.002,
-    "townHallRebuildYears": 6,
     "heritageListChancePerYear": 0.03,
     "heritageMinAgeYears": 60,
     "treasuryKeepsListed": true
