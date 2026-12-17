@@ -179,7 +179,8 @@ protected:
 	UStaticMesh* LoadKitMesh(const FString& MeshName);
 	UInstancedStaticMeshComponent* KitGroup(UStaticMesh* Mesh);
 	FBox AddKitInstance(UStaticMesh* Mesh, const FVector& ModuleSize, int32 QuarterTurns, const FVector& BoxMin,
-	                    const FVector& BoxMax, float BaseZ, bool bFitX, bool bFitY, float Wear, const FString& MeshName);
+	                    const FVector& BoxMax, float BaseZ, bool bFitX, bool bFitY, float Wear, const FString& MeshName,
+	                    bool bCentrePivot = false);
 	void AddOutline(const FLinearColor& Color, const FVector& Min, const FVector& Max, float Thickness);
 
 	UPROPERTY(VisibleAnywhere, Category = "ItsHistory") TObjectPtr<USceneComponent> Root;

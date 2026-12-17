@@ -249,7 +249,8 @@ TEST_CASE(ui_build_refunds_blockers_and_demolish_lists) {
   CHECK(!b.ok && b.refusal == ihb::Refusal::Occupied && b.blocker == sofa);
   CHECK(b.blockerName == "Sofa" && b.reason.find("Sofa") != std::string::npos);
   // check() prices a refused spot too (Build #39): the armchair's own price.
-  CHECK(b.priced && b.cost == 120 && b.costTag == formatBuildMoney(120));
+  const double armchair = double(data().cat.pieces[size_t(data().cat.find("armchair"))].cost); // GPL-07 prices live in Data/Build/catalog.csv
+  CHECK(b.priced && b.cost == armchair && b.costTag == formatBuildMoney(armchair));
   CHECK(s.priced && r.priced);
   // Formatting.
   CHECK(formatBuildMoney(60) == "$60");

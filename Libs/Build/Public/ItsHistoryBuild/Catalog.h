@@ -86,7 +86,7 @@ struct Rules {
   int demolishYardBp = 2500;
   int demolishStructureBp = 800;
   int renovateBp = 3500;         // a well-off owner restores a piece
-  int renovateMinWealth = 4500;  // household wealth for "well-off"
+  int renovateMinWealth = 12000; // household wealth for "well-off" (BLD-13: about the top third of homes mid-run)
   int renovatedCondition = 85;   // condition a renovated piece returns to
   int affinityEffectPct = 60;    // how much an owner's feeling for the builder moves removal
   int kinKeepPct = 50;           // a builder's own kin remove this share as often

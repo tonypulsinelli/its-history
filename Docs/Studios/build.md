@@ -47,6 +47,25 @@ The test prints `Build plan hash`; GCC, Clang and MSVC must print the same.
   put it into that edit's `paid`; a filed permit is never un-filed. 64 edits at most (oldest dropped); an edit on a new
   day drops the old day's entries; `clear()` when leaving build mode or when anything else changes the plan.
 
+## Buy catalog (BLD-12)
+
+`Data/Build/catalog.csv` is the one buy catalog: 85 pieces. Prices live in its `cost` column.
+- Building pieces use the GPL-07 prices (×15).
+- Furniture follows Gameplay's tiers in weeks of take-home wage (about 20 a week):
+  - everyday 10-30 (poster, plant, lamp, bin)
+  - household 40-80 (chairs, desk, wardrobe, toilet)
+  - big-ticket 100-200 (sofa, fridge, TV, bathtub)
+  - heirloom 500-1000 (piano, grandfather clock, jukebox)
+
+BLD-12 added these pieces:
+- 28 indoor pieces matching Interiors' prop groups (props.csv `catalog` links a prop to its buy piece). 26 of them draw Interiors' own prop mesh: their `kit_module` is `INT:<propId>`, which means `/Game/ItsHistory/Interiors/Props/SM_INT_<propId>` at its props.csv size (cm, w across the front, d front to back), never stretched. This follows World's advice, so the house and the buy screen show the same piece. The magazine rack and wall shelves stay `TBD:` until Interiors makes them.
+- 8 yard pieces that use World's street kit meshes already (picnic table, basketball hoop, bike rack, planter, hose reel, trash and recycling bins, kid's bike).
+- Two tree kinds (birch, pine).
+
+Town builders only pick outdoor furniture and trees, so a TBD piece never appears in the town on its own.
+
+**Who renovates between lives (BLD-13).** A gap owner renovates worn pieces only if the household holds `renovate_min_wealth` = 12,000. That is about the richest third of homes in the middle of a run (sim-only run, seeds 1-4: the median household holds about 2k after 10 years and 15k after 80; 12k sits at about the 67th percentile at 40-50 years). Wealth in the sim keeps growing, because nothing spends it down yet (Gameplay has raised this with Sim). So late in a long run, more homes pass the bar. If a wealth sink lands, check this bar again.
+
 ## Empty lots (BLD-06)
 
 A player can buy an empty lot and build a whole new house on it (Apoth/TP, 16 Dec 2026). In `Edit.h`:
