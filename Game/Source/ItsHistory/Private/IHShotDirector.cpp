@@ -369,6 +369,7 @@ void AIHShotDirector::BuildSmoke()
 	Add(0.5f, TEXT("die"), [=, this]() { Say(TEXT("step die")); if (Sim() && Living()) Sim()->DebugDie(TEXT("Heart failure")); });
 	Add(3.0f, TEXT("death shot"), [=, this]() { Shot(TEXT("08_death")); });
 	Add(2.0f, TEXT("skip shot"), [=, this]() { Shot(TEXT("09_time_skip")); }, [Sim]() { return Sim() && Sim()->GetPhase() != EIHPhase::Dying; });
+	Add(4.0f, TEXT("skip shot 2"), [=, this]() { Shot(TEXT("09b_time_skip_4s")); }); // UI: the year counter is drawn ~4 s into the gap
 	// Death, time skip and rebirth play out on their own (the agent auto-picks a choice); up to 120 s.
 	TSharedRef<float> Waiting = MakeShared<float>(0.f);
 	Add(1.0f, TEXT("reborn"), [=, this]()
