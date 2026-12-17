@@ -233,6 +233,18 @@ picks the band from the gap instead of `GradeForYear`. A look asset that already
 Proof: `-ihlightproof -ihgapproof` shoots summer noon under the grade for gaps of 10, 30, 50 and
 70 years (`lgt16_gap*.png`) through `PreviewLifeGrade(Gap)` (a negative gap restores the real bands).
 
+## Seasons inside a played day (LGT-18)
+
+Gameplay's GPL-14 makes one played day a whole year (`VisualDaySimDays` 364): spring at dawn,
+summer by day, autumn at dusk, winter at night. Lighting no longer keys the season on the
+played day. `Input::seasonPos` = seasons since founding, `(FIHDate::SimDay + SimDayAlpha) / 91`,
+drives the season, the weather roll (one per season segment), the blend into the next season
+(the last `seasonBlendHours` of each segment's virtual day) and the ground; the fraction maps onto
+the segment's 24 virtual hours. The sun still follows the clock, under the blended season's path.
+With 91 sim days per played day this is exactly the old behaviour (tested bit for bit).
+Pinned shots (`SetLightOverride` with a season) keep the old keying; the death and time-skip
+beats hold the current segment. `weatherDayOf(Input)` gives the segment (water history uses it).
+
 ## Cards
 
 LGT-01 Wren Street at dawn, noon, dusk in 4 seasons · LGT-02 daily weather ·
@@ -241,7 +253,7 @@ water and mist · LGT-06 night lights · LGT-09 storms and floods from the sim �
 LGT-08 indoor light · LGT-10 edge-input fixes · LGT-11 Unreal glue for water,
 rooms and sim weather · LGT-12 season and night grade · LGT-13 water into Town's MPC ·
 LGT-14 clouds follow the weather · LGT-15 room light cost and aliases ·
-LGT-16 per-life grade from years between lives · LGT-17 night lights wired into the town.
+LGT-16 per-life grade from years between lives · LGT-17 night lights wired into the town · LGT-18 seasons inside a played day.
 
 ## Open
 

@@ -292,6 +292,12 @@ DayWeather dayWeather(const Config& c, const Input& in, int64_t day) {
 
 // ---------------------------------------------------------------- public
 
+int64_t weatherDayOf(const Input& in) {
+  const double sp = in.seasonPos;
+  if (sp == sp && sp >= 0.0 && sp < 4503599627370496.0) return int64_t(std::floor(sp));
+  return in.playedDay;
+}
+
 Season seasonOfDay(int64_t playedDay) {
   return Season(int(((playedDay % 4) + 4) % 4));
 }
@@ -388,6 +394,15 @@ Input sanitize(const Config& c, const Input& raw) {
   const int64_t kDayLimit = int64_t(1) << 62;
   if (in.playedDay > kDayLimit) in.playedDay = kDayLimit;
   if (in.playedDay < -kDayLimit) in.playedDay = -kDayLimit;
+  // LGT-18: a sane season position replaces playedDay with its segment; anything else is ignored.
+  const double sp = in.seasonPos;
+  if (sp == sp && sp >= 0.0 && sp < 4503599627370496.0) { // 2^52: the fraction still means something
+    const double seg = std::floor(sp);
+    in.playedDay = int64_t(seg);
+    in.seasonPos = sp - seg; // keep only the fraction
+  } else {
+    in.seasonPos = -1.0;
+  }
   return in;
 }
 
@@ -402,7 +417,8 @@ LightState evaluate(const Config& c, const Input& rawIn) {
   const Input in = sanitize(c, rawIn);
   LightState o;
   o.playedDay = in.playedDay;
-  const double h = wrap24(in.clockHour - c.dawnClockHour);
+  // Hours through the weather day: from the season position when set (LGT-18), else the clock.
+  const double h = in.seasonPos >= 0.0 ? in.seasonPos * 24.0 : wrap24(in.clockHour - c.dawnClockHour);
   o.hoursSinceDawn = h;
 
   const bool pinned = in.forceSeason >= 0 && in.forceSeason < 4;

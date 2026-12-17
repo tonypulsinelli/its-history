@@ -434,13 +434,74 @@ static void testConfigRoundTrip() {
   CHECK(!loadConfig("[1,2]", bad, err));
 }
 
+// LGT-18: Input::seasonPos (seasons since founding) drives season and weather; the sun follows the clock.
+static bool sameSeasonState(const LightState& a, const LightState& b) {
+  return a.seasonIndex == b.seasonIndex && a.season == b.season && a.weather == b.weather &&
+         a.sunElevDeg == b.sunElevDeg && a.cloudCover == b.cloudCover && a.rain == b.rain && a.snow == b.snow &&
+         a.wet == b.wet && a.snowCover == b.snowCover && a.fogDensity == b.fogDensity && a.wind == b.wind &&
+         a.airTempC == b.airTempC && a.playedDay == b.playedDay;
+}
+static void testSeasonsInADay() {
+  const Config c = defaultConfig();
+  // One season per played day: seasonPos = day + hours/24 gives exactly the old state.
+  for (int64_t day = 0; day < 12; ++day) {
+    for (int q = 0; q < 16; ++q) {
+      const double hs = q * 1.5; // hs / 24 = q / 16: exact in binary, so the paths agree bit for bit
+      Input a;
+      a.worldSeed = 7;
+      a.playedDay = day;
+      a.clockHour = c.dawnClockHour + hs;
+      Input b = a;
+      b.playedDay = 999; // ignored when seasonPos is set
+      b.seasonPos = double(day) + hs / 24.0;
+      CHECK(sameSeasonState(evaluate(c, a), evaluate(c, b)));
+      CHECK(weatherDayOf(b) == day);
+    }
+  }
+  // One played day = one year (GPL-14): spring at dawn, summer by day, autumn at dusk, winter at night.
+  const int64_t year = 5;
+  auto at = [&](double clock) {
+    Input in;
+    in.worldSeed = 3;
+    in.playedDay = year;
+    in.clockHour = clock;
+    const double alpha = (clock - c.dawnClockHour < 0 ? clock - c.dawnClockHour + 24.0 : clock - c.dawnClockHour) / 24.0;
+    in.seasonPos = double(year * 4) + alpha * 4.0;
+    return evaluate(c, in);
+  };
+  CHECK(at(7.0).seasonIndex == Season::Spring);
+  CHECK(at(13.0).seasonIndex == Season::Summer);
+  CHECK(at(19.0).seasonIndex == Season::Autumn);
+  CHECK(at(1.0).seasonIndex == Season::Winter);
+  // The sun is the clock's, under the season's own path: summer noon is higher than a pinned spring noon.
+  Input spring;
+  spring.forceSeason = 0;
+  spring.clockHour = 12.5;
+  CHECK(at(12.5).sunElevDeg > evaluate(c, spring).sunElevDeg + 3.0);
+  // Each season segment rolls its own weather.
+  CHECK(at(13.0).playedDay == year * 4 + 1 && at(1.0).playedDay == year * 4 + 3);
+  // Junk positions fall back to playedDay.
+  Input bad;
+  bad.playedDay = 2;
+  bad.clockHour = 12.0;
+  Input plain = bad;
+  for (double junk : {-1.0, -0.5, 1e300}) {
+    bad.seasonPos = junk;
+    CHECK(sameSeasonState(evaluate(c, bad), evaluate(c, plain)));
+  }
+  volatile double zero = 0.0;
+  bad.seasonPos = zero / zero; // NaN
+  CHECK(sameSeasonState(evaluate(c, bad), evaluate(c, plain)));
+  CHECK(weatherDayOf(bad) == 2);
+}
+
 int main(int argc, char** argv) {
   const char* filter = argc > 1 ? argv[1] : "";
   struct { const char* name; void (*fn)(); } tests[] = {
       {"math", testMath},           {"sun_path", testSunPath},       {"light_script", testLightScript},
       {"weather", testWeather},     {"season_blend", testSeasonBlend}, {"config", testConfigRoundTrip},
       {"sim_weather", testSimWeather}, {"air_temp", testAirTemp},
-      {"robust", testRobustness}, {"grade", testGrade}, {"clouds", testClouds},
+      {"robust", testRobustness}, {"grade", testGrade}, {"clouds", testClouds}, {"seasons_in_a_day", testSeasonsInADay},
   };
   for (auto& t : tests) {
     if (*filter && !std::strstr(t.name, filter)) continue;
