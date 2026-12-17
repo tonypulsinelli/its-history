@@ -34,7 +34,7 @@ SIM_TOKENS = {
     "name", "other", "third", "mother", "father", "child", "namesake", "ancestor",
     "past", "testator", "place", "people", "family", "streets", "event", "year",
     "born", "died", "age", "cause", "fact", "epitaph", "achievement", "loop",
-    "his", "relation", "features",
+    "his", "relation", "features", "omen", "omens",
 }
 SIM_ID_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 
@@ -84,7 +84,7 @@ BANNED = [
     r"one-night stand", r"booty call", r"bedroom eyes",
 ]
 BANNED_RE = re.compile(r"\b(" + "|".join(BANNED) + r")\b", re.IGNORECASE)
-TOKEN_RE = re.compile(r"\{([A-Za-z_]+)\}")
+TOKEN_RE = re.compile(r"\{([A-Za-z_]+)(?::bullets)?\}")
 YEAR_RE = re.compile(r"\b(1[89]\d\d|20\d\d)\b")
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 

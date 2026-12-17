@@ -296,6 +296,21 @@
       "text": "No child was born for the soul to return as"
     },
     {
+      "id": "record.almanac",
+      "text": "THE ALMANAC, {year}\nSigns for the year:\n{omens:bullets}\nShould every Sign come to pass, the next door is yours to choose. All of them, mind. Not most.",
+      "note": "The Almanac page at Town Hall. {omens:bullets} puts each Sign on its own line after \"- \"; the Signs screen reads those lines, so keep them."
+    },
+    {
+      "id": "fact.almanac_sign",
+      "text": "The Almanac's sign: {omen}",
+      "note": "{omen} is the Sign's almanac line (rare_events.json). The UI recognizes this prefix: change it only with UI."
+    },
+    {
+      "id": "fact.sign_came_to_pass",
+      "text": "A sign came to pass: {omen}",
+      "note": "The UI recognizes this prefix: change it only with UI."
+    },
+    {
       "id": "fact.all_signs_met",
       "text": "Every sign of this life has come to pass. Next time, you choose."
     },

@@ -145,6 +145,9 @@ static bool omenPossible(const World& w, const Soul& s, const OmenDef& o) {
   return true;
 }
 
+// An omen's Almanac line in Narrative's string table (rare_events.json almanacOmens).
+static std::string omenLineId(const OmenDef& o) { return "Narrative_RareEvents/almanacOmens.omens." + o.id + ".almanac"; }
+
 void drawOmens(World& w, PersonId child) {
   const auto& rc = w.cfg.rebirthChoice;
   Soul& s = w.soul(w.person(child).soul);
@@ -155,6 +158,7 @@ void drawOmens(World& w, PersonId child) {
   for (size_t i = 0; i < rc.omenPool.size(); ++i)
     if (omenPossible(w, s, rc.omenPool[i])) pool.push_back(int(i));
   std::vector<FactId> facts;
+  std::vector<std::string> omenLines; // string-table rows for the record's ref
   std::string text = "THE ALMANAC, " + w.yearLabel() + "\nSigns for the year:";
   for (int k = 0; k < rc.omensPerLife && !pool.empty(); ++k) {
     const int pick = w.rng.range(0, int(pool.size()) - 1);
@@ -163,10 +167,16 @@ void drawOmens(World& w, PersonId child) {
     s.omens.push_back(OmenState{def, false, false});
     const std::string& omen = rc.omenPool[size_t(def)].text;
     text += "\n- " + omen;
-    facts.push_back(w.addFact(FactKind::Omen, 0.1, "The Almanac's sign: " + omen, {}, s.id));
+    omenLines.push_back(omenLineId(rc.omenPool[size_t(def)]));
+    facts.push_back(w.addFact(FactKind::Omen, 0.1, simLine("fact.almanac_sign", {textTemplate("omen", omenLines.back())}),
+                              "The Almanac's sign: " + omen, {}, s.id));
   }
-  text += "\nShould every sign come to pass, the next door is yours to choose.";
-  s.almanac = w.addRecord(RecordKind::Almanac, kNone, kNone, w.townHall, text, facts);
+  text += "\nShould every Sign come to pass, the next door is yours to choose. All of them, mind. Not most.";
+  TextRef ref = simLine("record.almanac", {textDay("year", w.today)});
+  for (size_t i = 0; i < omenLines.size(); ++i)
+    ref.args.push_back(TextArg{"omens." + std::to_string(i), TextArgKind::Template, -1, 0, omenLines[i]});
+  ref.args.push_back(textNumber("omens_count", int64_t(omenLines.size())));
+  s.almanac = w.addRecord(RecordKind::Almanac, kNone, kNone, w.townHall, ref, text, facts);
   w.record(s.almanac).permanent = true; // the one sure place to find the signs
 }
 
@@ -204,7 +214,9 @@ void weeklyOmens(World& w) {
   for (auto& o : s.omens) {
     if (!o.met && omenMet(w, s, w.cfg.rebirthChoice.omenPool[size_t(o.def)])) {
       o.met = true;
-      w.addFact(FactKind::Omen, 0.0, "A sign came to pass: " + w.cfg.rebirthChoice.omenPool[size_t(o.def)].text,
+      const OmenDef& od = w.cfg.rebirthChoice.omenPool[size_t(o.def)];
+      w.addFact(FactKind::Omen, 0.0, simLine("fact.sign_came_to_pass", {textTemplate("omen", omenLineId(od))}),
+                "A sign came to pass: " + od.text,
                 {s.current}, s.id);
     }
     all = all && o.met;

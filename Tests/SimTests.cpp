@@ -4146,8 +4146,16 @@ TEST_CASE(sim_lines_are_ids_with_args_and_the_file_matches_the_built_in_english)
   for (const Record& r : w.records) check(r.ref, r.text, !r.defaced);
   CHECK(described > 500);
   for (const char* id : {"fact.town_founded", "fact.friends", "fact.married", "fact.moved_in", "fact.died", "record.birth",
-                         "record.death", "record.deed", "record.marriage"})
+                         "record.death", "record.deed", "record.marriage", "record.almanac", "fact.almanac_sign"})
     CHECK(ids.count(id) == 1);
+  // The Almanac page keeps one "- " line per Sign (the Signs screen reads them) and Narrative's footer.
+  for (const Record& r : w.records)
+    if (r.kind == RecordKind::Almanac) {
+      size_t bullets = 0;
+      for (size_t at = r.text.find("\n- "); at != std::string::npos; at = r.text.find("\n- ", at + 1)) ++bullets;
+      CHECK(bullets == size_t(SimConfig{}.rebirthChoice.omensPerLife));
+      CHECK(r.text.find("All of them, mind. Not most.") != std::string::npos);
+    }
 
   // The plain run wrote the same refs (ids are the sim's, not the file's) and,
   // word for word, the same English (the hash doesn't read text, so compare it).

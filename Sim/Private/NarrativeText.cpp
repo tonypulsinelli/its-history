@@ -752,6 +752,18 @@ static std::string argValue(const World& w, const TextArg& a) {
 static bool argText(const World& w, const TextArg& a, std::string& out) {
   static const std::string prefix = "Narrative_SimFallbacks/";
   if (a.kind == TextArgKind::Template) {
+    // An omen's Almanac line: the sim's own copy of it (Config.h omenPool).
+    static const std::string omenPrefix = "Narrative_RareEvents/almanacOmens.omens.", omenSuffix = ".almanac";
+    if (a.key.size() > omenPrefix.size() + omenSuffix.size() && a.key.compare(0, omenPrefix.size(), omenPrefix) == 0 &&
+        a.key.compare(a.key.size() - omenSuffix.size(), omenSuffix.size(), omenSuffix) == 0) {
+      const std::string id = a.key.substr(omenPrefix.size(), a.key.size() - omenPrefix.size() - omenSuffix.size());
+      for (const OmenDef& o : w.cfg.rebirthChoice.omenPool)
+        if (o.id == id) {
+          out = o.text;
+          return true;
+        }
+      return false;
+    }
     if (!w.narrative || a.key.compare(0, prefix.size(), prefix) != 0) return false;
     auto it = w.narrative->simLines.find(a.key.substr(prefix.size()));
     if (it == w.narrative->simLines.end() || it->second.find('{') != std::string::npos) return false;
@@ -774,7 +786,12 @@ std::string sayLine(const World& w, const TextRef& ref, const std::string& engli
     if (t[i] == '{') {
       const size_t close = t.find('}', i);
       if (close != std::string::npos) {
-        const std::string name = t.substr(i + 1, close - i - 1);
+        std::string name = t.substr(i + 1, close - i - 1);
+        // "{name:bullets}": a list, one "- item" per line (the Almanac's Signs).
+        const std::string bulletsTag = ":bullets";
+        const bool bullets = name.size() > bulletsTag.size() &&
+                             name.compare(name.size() - bulletsTag.size(), bulletsTag.size(), bulletsTag) == 0;
+        if (bullets) name.resize(name.size() - bulletsTag.size());
         bool found = false;
         for (const auto& a : ref.args)
           if (a.name == name) {
@@ -798,7 +815,8 @@ std::string sayLine(const World& w, const TextRef& ref, const std::string& engli
             items.push_back(v);
           }
           for (size_t k = 0; k < items.size(); ++k)
-            out += (k == 0 ? "" : k + 1 == items.size() ? " and " : ", ") + items[k];
+            out += bullets ? (k == 0 ? "- " : "\n- ") + items[k]
+                           : (k == 0 ? "" : k + 1 == items.size() ? " and " : ", ") + items[k];
           found = !items.empty();
         }
         if (!found) return english; // the file names a token this line doesn't fill
