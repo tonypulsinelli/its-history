@@ -1303,6 +1303,16 @@ FIHObligationView UIHGameplaySubsystem::GetObligation() const
 	return V;
 }
 
+// Libs/Gameplay's checkDare gives short English codes; the player sees these sentences.
+static FText DareReasonText(const std::string& Code)
+{
+	if (Code.empty()) return FText::GetEmpty();
+	if (Code == "too young") return NSLOCTEXT("ItsHistoryGameplay", "DareTooYoung", "You're too young for this.");
+	if (Code == "enough for one day") return NSLOCTEXT("ItsHistoryGameplay", "DareEnoughToday", "That's enough for one day.");
+	if (Code == "not in this build") return NSLOCTEXT("ItsHistoryGameplay", "DareNotInBuild", "Not available yet.");
+	return NSLOCTEXT("ItsHistoryGameplay", "DareNotNow", "Not right now.");
+}
+
 TArray<FIHDareView> UIHGameplaySubsystem::GetDares() const
 {
 	TArray<FIHDareView> Out;
@@ -1328,7 +1338,7 @@ TArray<FIHDareView> UIHGameplaySubsystem::GetDares() const
 		else if (bSimRefuses)
 			V.Reason = NSLOCTEXT("ItsHistoryGameplay", "RiskNotNow", "Not now");
 		else
-			V.Reason = FText::FromString(ToF(C.reason));
+			V.Reason = DareReasonText(C.reason);
 		V.DeathChance = float(C.deathChance);
 		Out.Add(V);
 	}
