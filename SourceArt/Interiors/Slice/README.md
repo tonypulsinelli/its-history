@@ -28,7 +28,7 @@ finds the `AIHBuildingActor`s the town director spawns and attaches one `AIHInte
 - The module compiles on MSVC (no exceptions, no RTTI, Precise FP; library files through
   `Private/Lib/Int_*.cpp`, like Build's). Commit any new `Int_*.cpp` wrapper UBT writes.
 - Log at start: `LogItsHistoryInteriors: Interiors data from .../Interiors: N rooms, ...`.
-- In PIE, each house on Wren Street has an `IHInterior_<id>` child actor; with INT-02 meshes
+- In PIE, each house on Wren Street has an interior child actor (labelled `IHInterior_<id>` in the editor); with INT-02 meshes
   missing it shows grey cubes in the INT-01 layout. `FallbackCubes` on the actor says how many.
 - The same seed and life give the same `InteriorHash` per house on every run (and the same as
   the Linux check, once one is wired into a runner script).

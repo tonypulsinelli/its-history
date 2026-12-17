@@ -330,9 +330,13 @@ void UIHInteriorsSubsystem::Refresh(bool bForce, int32 OnlyBuilding)
 		{
 			FActorSpawnParameters Params;
 			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-			Params.Name = MakeUniqueObjectName(World, AIHInteriorActor::StaticClass(), FName(*FString::Printf(TEXT("IHInterior_%d"), Id)));
+			// No fixed Params.Name: a new run destroys and respawns interiors, and a destroyed actor keeps
+			// its name in the level until GC, so a fixed name is fatal ("Cannot generate unique name").
 			Interior = World->SpawnActor<AIHInteriorActor>(AIHInteriorActor::StaticClass(), Building->GetActorTransform(), Params);
 			if (!Interior) continue;
+#if WITH_EDITOR
+			Interior->SetActorLabel(FString::Printf(TEXT("IHInterior_%d"), Id));
+#endif
 			Interiors.Add(Id, Interior);
 		}
 		if (!bSameBuilding)
