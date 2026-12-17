@@ -104,6 +104,8 @@ struct Config {
   double dryShadePerHour = 0.06;
   double snowRisePerHour = 0.35;    // per hour of full snowfall
   double puddleStart = 0.45;        // wet above this pools in puddles
+  double fogGreyCloud = 0.6;        // fog colour goes this far to grey under full cloud ...
+  double fogGreyFog = 0.85;         // ... and this far in a full fog bank (PC shots: brown fog read as smog)
   double exposureCloud = -0.8;      // EV under full cloud by day (a bright overcast sky must not blow out)
   Rgb streetLightColor;             // sodium lamps (set in defaultConfig)
   double streetLightCandela = 320.0;// per lamp at full

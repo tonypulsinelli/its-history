@@ -238,6 +238,7 @@ static void testSimWeather() {
   }
   // Flags off: exactly the rolled weather from before LGT-09 (sum taken with the pre-LGT-09 build),
   // outside the night blend (the dawn-continuity fix changed wind and noise inside it on purpose).
+  // Re-pinned for the batch 20b tuning (greyer fog colour, autumn fogMul 1.15): 3172.3206402190817 before.
   double sum = 0.0;
   for (uint64_t seed = 1; seed <= 3; ++seed)
     for (int64_t d = 0; d < 8; ++d)
@@ -250,7 +251,7 @@ static void testSimWeather() {
         if (s.hoursSinceDawn >= 24.0 - c.seasonBlendHours) continue;
         sum += stateSum(s);
       }
-  CHECK(near(sum, 3172.3206402190817, 1e-9));
+  CHECK(near(sum, 3171.2153144688182, 1e-9));
   // Same flags, same answer (deterministic).
   Input r;
   r.playedDay = 5;

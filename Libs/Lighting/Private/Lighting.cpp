@@ -438,7 +438,8 @@ LightState evaluate(const Config& c, const Input& rawIn) {
   o.fogDensity = k.fogDensity * sp.fogMul * w.fogMul;
   const Rgb fc = mul(k.fogColor, sp.fogTint);
   const double grey = 0.3 * fc.r + 0.55 * fc.g + 0.15 * fc.b;
-  o.fogColor = clampRgb(lerp(fc, Rgb{grey, grey, grey * 1.04}, o.cloudCover * 0.6));
+  const double greyCloud = o.cloudCover * c.fogGreyCloud, greyFog = clamp01(w.fog) * c.fogGreyFog;
+  o.fogColor = clampRgb(lerp(fc, Rgb{grey, grey, grey * 1.04}, greyCloud > greyFog ? greyCloud : greyFog));
   o.exposureBias = k.exposureBias + c.exposureCloud * o.cloudCover * (1.0 - clamp01(k.night));
   o.nightAlpha = clamp01(k.night);
 
