@@ -42,6 +42,7 @@
 "griefGrieving": 0.45,
 "griefSad": 0.15,
 "griefSimDays": 728,
+"gossipSimDays": 364,
 "griefKin": 1,
 "griefFriend": 0.7,
 "sickTired": 1,

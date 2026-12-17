@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <fstream>
 #include <sstream>
+#include <algorithm>
 #include <cstdlib>
 #include <map>
 #include <string>
@@ -26,14 +27,15 @@ int main(int argc, char** argv) {
   uint64_t seed = 1;
   int years = 30, show = 6;
   std::string at = "17:30";
+  int visualDaySimDays = 364; // UIHSettings::VisualDaySimDays (a sim year a played day since GPL-14)
   for (int i = 1; i + 1 < argc; i += 2) {
     std::string a = argv[i];
     if (a == "--seed") seed = std::strtoull(argv[i + 1], nullptr, 10);
     else if (a == "--years") years = std::atoi(argv[i + 1]);
     else if (a == "--people") show = std::atoi(argv[i + 1]);
     else if (a == "--at") at = argv[i + 1];
+    else if (a == "--day-sim-days") visualDaySimDays = std::max(1, std::atoi(argv[i + 1]));
   }
-  const int visualDaySimDays = 91; // UIHSettings::VisualDaySimDays default
 
   ih::SimConfig cfg;
   ih::Simulation sim(cfg, seed);
@@ -61,8 +63,10 @@ int main(int argc, char** argv) {
   Calendar cal;
   cal.dayIndex = w.today / visualDaySimDays;
   cal.weekday = cal.dayIndex % 7; // only used when tuning.weekdays is on
-  cal.season = fromsim::seasonOfWeek((w.today / ih::kDaysPerWeek) % ih::kWeeksPerYear);
-  Town town = fromsim::town(w, tuning, cal, landmarks, w.today - visualDaySimDays, w.today + 1);
+  // The played day that holds today, as the game's clock does; events from the
+  // VisualDaySimDays ending today (the game plans at the day's start).
+  fromsim::setPlayedDay(cal, ih::Day(cal.dayIndex) * visualDaySimDays, visualDaySimDays);
+  Town town = fromsim::town(w, tuning, cal, landmarks, w.today - visualDaySimDays + 1, w.today + 1);
   int placed = applyLayout(town.places, layout);
   std::printf("Placed %d sim buildings from Data/Town lots, plus %zu landmarks\n", placed, landmarks.size());
   // Walks timed on the real streets (Data/Town/roads.json), as the game does.
@@ -169,11 +173,11 @@ int main(int argc, char** argv) {
       const Gathering& gath = day.gatherings[g];
       for (const ChatTurn& c : gath.chat) {
         if (c.topic == Talk::None) continue;
-        const std::string line = fromsim::chatLine(sim, town, day, tuning, bank, lines, int(g), c, 4 * visualDaySimDays);
+        const std::string line = fromsim::chatLine(sim, town, day, tuning, bank, lines, int(g), c, tuning.gossipSimDays);
         Talk topic = c.topic;
         if (topic == Talk::Gossip) {
           // chatLine falls back to small talk when there's nothing worth telling.
-          const ih::FactId f = fromsim::gossipFact(w, c.speaker, c.listener, 4 * visualDaySimDays, 0, gath.act != Activity::Wedding);
+          const ih::FactId f = fromsim::gossipFact(w, c.speaker, c.listener, tuning.gossipSimDays, 0, gath.act != Activity::Wedding);
           if (f == ih::kNone) { topic = Talk::SmallTalk; ++fallbacks; } else ++gossipSaid;
         }
         ++kinds[std::string(toString(gath.act)) + "/" + toString(topic) + (c.reply ? " reply" : "") + (line.empty() ? " (no words)" : "")];
@@ -203,7 +207,7 @@ int main(int argc, char** argv) {
       for (const ChatTurn& c : day.gatherings[g].chat) {
         if (c.topic != Talk::Gossip) continue;
         for (uint64_t salt = 0; salt < 4; ++salt) {
-          const ih::FactId f = fromsim::gossipFact(w, c.speaker, c.listener, 4 * visualDaySimDays, salt);
+          const ih::FactId f = fromsim::gossipFact(w, c.speaker, c.listener, tuning.gossipSimDays, salt);
           if (f == ih::kNone) continue;
           const ih::Fact& fact = w.fact(f);
           bool wrongFact = !w.knows(c.speaker, f) || fact.significance < w.cfg.knowledge.gossipMinSignificance;
