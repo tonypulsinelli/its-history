@@ -28,6 +28,20 @@ IH_SIM_END
 
 #define LOCTEXT_NAMESPACE "ItsHistory"
 
+namespace
+{
+	// Proof-only: force the town upkeep the presentation reads (street lamps, windows), e.g.
+	// -ExecCmds="ih.town.upkeep 0.2" for a run-down street. Below 0 = off. Never changes the sim.
+	float GIHTownUpkeepOverride = -1.f;
+	FAutoConsoleVariableRef CVarIHTownUpkeep(TEXT("ih.town.upkeep"), GIHTownUpkeepOverride,
+		TEXT("Force GetTownUpkeep() for proof shots (0..1; below 0 = off). Presentation only."), ECVF_Cheat);
+}
+
+float UIHSimSubsystem::GetTownUpkeep() const
+{
+	return GIHTownUpkeepOverride >= 0.f ? FMath::Clamp(GIHTownUpkeepOverride, 0.f, 1.f) : TownUpkeep;
+}
+
 // ---------------------------------------------------------------------------
 // The player's side of ih::PlayerAgent. The player acts in real time through
 // DoVerb, so takeTurn does nothing; bonding and children follow two stances

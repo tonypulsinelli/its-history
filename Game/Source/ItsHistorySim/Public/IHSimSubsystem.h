@@ -116,9 +116,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
 	const FIHTimeSkipView& GetLastTimeSkip() const { return LastSkip; }
 
-	/** Town average building condition, 0 (ruin) .. 1 (kept), over standing buildings. Refreshed each step. */
+	/** Town average building condition, 0 (ruin) .. 1 (kept), over standing buildings. Refreshed each step.
+	 *  Proof shots can force it with the cvar ih.town.upkeep (0..1; below 0 = off, the default). */
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|World")
-	float GetTownUpkeep() const { return TownUpkeep; }
+	float GetTownUpkeep() const;
 
 	/** Something from a past life is in the world right now (a person who remembers you, a home, a record). */
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|World")
