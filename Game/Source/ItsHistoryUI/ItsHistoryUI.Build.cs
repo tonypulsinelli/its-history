@@ -121,6 +121,8 @@ public class ItsHistoryUI : ModuleRules
 		string GplTypesHeader = Path.Combine(RepoRoot, "Game", "Source", "ItsHistoryGameplay", "Public", "IHGameplayTypes.h");
 		string GplTypes = File.Exists(GplTypesHeader) ? File.ReadAllText(GplTypesHeader) : "";
 		ExternalDependencies.Add(GplTypesHeader);
+		// Beat cards: the deck's own header from Narrative ("In retirement"), Gameplay #266.
+		PrivateDefinitions.Add("IH_UI_GPL_BEAT_KICKER=" + (HasDeclaration(GplTypes, "FText Kicker") ? "1" : "0"));
 		PrivateDefinitions.Add("IH_UI_GPL_SEASON_PARTIAL=" + (HasDeclaration(GplTypes, "bool bPartial") ? "1" : "0"));
 	}
 

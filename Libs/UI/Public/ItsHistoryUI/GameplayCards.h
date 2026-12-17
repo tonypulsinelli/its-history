@@ -63,8 +63,10 @@ GameplayCardVM buildStanceCard(GplObligation o, const std::string& jobTitle, int
 // --- beat card -------------------------------------------------------------------------------
 
 // deck: "School" or a workplace name. Choices are Narrative's labels as given.
+// kicker: the deck's own header from Narrative ("In retirement", "At home"); when
+// not blank it replaces the "At <deck>" line.
 GameplayCardVM buildBeatCard(const std::string& deck, const std::string& text,
-                             const std::vector<std::string>& choiceLabels);
+                             const std::vector<std::string>& choiceLabels, const std::string& kicker = std::string());
 // After a choice: the same card with the result line as its body and only Continue.
 GameplayCardVM beatAnswered(const GameplayCardVM& card, int choice, const std::string& result);
 
