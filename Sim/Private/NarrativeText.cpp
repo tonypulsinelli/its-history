@@ -141,7 +141,8 @@ const JVal* causeItem(const World& w, const Person& p) {
     if (dk && dk->type == JVal::Str && dk->str != kind) continue;
     if (!sc || sc->type != JVal::Str) continue;
     const bool prefix = match && match->str == "prefix";
-    if (prefix ? p.causeOfDeath.compare(0, sc->str.size(), sc->str) == 0 : p.causeOfDeath == sc->str) return &it;
+    const std::string want = causeIdOf(sc->str);
+    if (prefix ? p.causeId.compare(0, want.size(), want) == 0 : p.causeId == want) return &it;
     if (dk && dk->type == JVal::Str && !kindOnly) kindOnly = &it;
   }
   return kindOnly ? kindOnly : fallback;
@@ -748,8 +749,11 @@ static std::string argValue(const World& w, const TextArg& a) {
   return std::string();
 }
 
+static bool renderLine(const World& w, const std::string& t, const std::vector<TextArg>& args, int depth,
+                       std::string& out);
+
 // False when the arg can't be rendered here (a Template this file lacks).
-static bool argText(const World& w, const TextArg& a, std::string& out) {
+static bool argText(const World& w, const TextArg& a, const std::vector<TextArg>& args, int depth, std::string& out) {
   static const std::string prefix = "Narrative_SimFallbacks/";
   if (a.kind == TextArgKind::Template) {
     // An omen's Almanac line: the sim's own copy of it (Config.h omenPool).
@@ -764,69 +768,106 @@ static bool argText(const World& w, const TextArg& a, std::string& out) {
         }
       return false;
     }
-    if (!w.narrative || a.key.compare(0, prefix.size(), prefix) != 0) return false;
+    if (!w.narrative || depth >= 3 || a.key.compare(0, prefix.size(), prefix) != 0) return false;
     auto it = w.narrative->simLines.find(a.key.substr(prefix.size()));
-    if (it == w.narrative->simLines.end() || it->second.find('{') != std::string::npos) return false;
-    out = it->second;
-    return true;
+    if (it == w.narrative->simLines.end()) return false;
+    out.clear();
+    return renderLine(w, it->second, args, depth + 1, out); // a sub-line sees the same args
   }
   out = argValue(w, a);
   return true;
 }
 
+// A gender selector's value: Key "<name>" (masculine/feminine/neuter), else for
+// "<x>_g" the sex of Person arg "<x>". -1 = unknown.
+static int genderOf(const World& w, const std::string& name, const std::vector<TextArg>& args) {
+  for (const auto& a : args)
+    if (a.name == name && a.kind == TextArgKind::Key)
+      return a.key == "masculine" ? 0 : a.key == "feminine" ? 1 : a.key == "neuter" ? 2 : -1;
+  if (name.size() > 2 && name.compare(name.size() - 2, 2, "_g") == 0) {
+    const std::string who = name.substr(0, name.size() - 2);
+    for (const auto& a : args)
+      if (a.name == who && a.kind == TextArgKind::Person && a.id >= 0 && a.id < int64_t(w.people.size()))
+        return w.people[size_t(a.id)].sex == Sex::Female ? 1 : 0;
+  }
+  return -1;
+}
+
+// Fills {tokens} from args. Supports lists ("{x}" from args x.0, x.1, ...; "{x:bullets}")
+// and "{g}|gender(masculine form,feminine form,neuter form)". False = can't render here.
+static bool renderLine(const World& w, const std::string& t, const std::vector<TextArg>& args, int depth,
+                       std::string& out) {
+  for (size_t i = 0; i < t.size();) {
+    if (t[i] != '{') {
+      out += t[i++];
+      continue;
+    }
+    const size_t close = t.find('}', i);
+    if (close == std::string::npos) return false;
+    std::string name = t.substr(i + 1, close - i - 1);
+    i = close + 1;
+    static const std::string genderTag = "|gender(";
+    if (t.compare(i, genderTag.size(), genderTag) == 0) {
+      const size_t end = t.find(')', i);
+      if (end == std::string::npos) return false;
+      std::vector<std::string> forms;
+      const std::string body = t.substr(i + genderTag.size(), end - i - genderTag.size());
+      for (size_t at = 0;;) {
+        const size_t comma = body.find(',', at);
+        forms.push_back(body.substr(at, comma == std::string::npos ? std::string::npos : comma - at));
+        if (comma == std::string::npos) break;
+        at = comma + 1;
+      }
+      const int g = genderOf(w, name, args);
+      if (g < 0 || size_t(g) >= forms.size()) return false;
+      out += forms[size_t(g)];
+      i = end + 1;
+      continue;
+    }
+    // "{name:bullets}": a list, one "- item" per line (the Almanac's Signs).
+    const std::string bulletsTag = ":bullets";
+    const bool bullets = name.size() > bulletsTag.size() &&
+                         name.compare(name.size() - bulletsTag.size(), bulletsTag.size(), bulletsTag) == 0;
+    if (bullets) name.resize(name.size() - bulletsTag.size());
+    bool found = false;
+    for (const auto& a : args)
+      if (a.name == name) {
+        std::string v;
+        if (!argText(w, a, args, depth, v)) return false;
+        out += v;
+        found = true;
+        break;
+      }
+    if (!found) {
+      // A list: args "<name>.0", "<name>.1", ... joined "a, b and c".
+      std::vector<std::string> items;
+      for (;;) {
+        const std::string key = name + "." + std::to_string(items.size());
+        const TextArg* hit = nullptr;
+        for (const auto& a : args)
+          if (a.name == key) hit = &a;
+        if (!hit) break;
+        std::string v;
+        if (!argText(w, *hit, args, depth, v)) return false;
+        items.push_back(v);
+      }
+      for (size_t k = 0; k < items.size(); ++k)
+        out += bullets ? (k == 0 ? "- " : "\n- ") + items[k]
+                       : (k == 0 ? "" : k + 1 == items.size() ? " and " : ", ") + items[k];
+      found = !items.empty();
+    }
+    if (!found) return false; // the file names a token this line doesn't fill
+  }
+  return true;
+}
 
 std::string sayLine(const World& w, const TextRef& ref, const std::string& english) {
   static const std::string prefix = "Narrative_SimFallbacks/";
   if (!w.narrative || ref.templateId.compare(0, prefix.size(), prefix) != 0) return english;
   auto it = w.narrative->simLines.find(ref.templateId.substr(prefix.size()));
   if (it == w.narrative->simLines.end()) return english;
-  const std::string& t = it->second;
   std::string out;
-  for (size_t i = 0; i < t.size();) {
-    if (t[i] == '{') {
-      const size_t close = t.find('}', i);
-      if (close != std::string::npos) {
-        std::string name = t.substr(i + 1, close - i - 1);
-        // "{name:bullets}": a list, one "- item" per line (the Almanac's Signs).
-        const std::string bulletsTag = ":bullets";
-        const bool bullets = name.size() > bulletsTag.size() &&
-                             name.compare(name.size() - bulletsTag.size(), bulletsTag.size(), bulletsTag) == 0;
-        if (bullets) name.resize(name.size() - bulletsTag.size());
-        bool found = false;
-        for (const auto& a : ref.args)
-          if (a.name == name) {
-            std::string v;
-            if (!argText(w, a, v)) return english;
-            out += v;
-            found = true;
-            break;
-          }
-        if (!found) {
-          // A list: args "<name>.0", "<name>.1", ... joined "a, b and c".
-          std::vector<std::string> items;
-          for (;;) {
-            const std::string key = name + "." + std::to_string(items.size());
-            const TextArg* hit = nullptr;
-            for (const auto& a : ref.args)
-              if (a.name == key) hit = &a;
-            if (!hit) break;
-            std::string v;
-            if (!argText(w, *hit, v)) return english;
-            items.push_back(v);
-          }
-          for (size_t k = 0; k < items.size(); ++k)
-            out += bullets ? (k == 0 ? "- " : "\n- ") + items[k]
-                           : (k == 0 ? "" : k + 1 == items.size() ? " and " : ", ") + items[k];
-          found = !items.empty();
-        }
-        if (!found) return english; // the file names a token this line doesn't fill
-        i = close + 1;
-        continue;
-      }
-    }
-    out += t[i++];
-  }
-  return out;
+  return renderLine(w, it->second, ref.args, 0, out) ? out : english;
 }
 
 bool loadNarrativeBank(NarrativeBank& bank, const NarrativeSources& src, const SimConfig& cfg, std::string& error) {

@@ -444,6 +444,9 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
     if (within("fact.MovedOut of self within ", "leftHomeWithin")) return true; // left a parent's home (SIM-26)
     if (within("fact.MovedIn next door within ", "movedInNextDoorWithin")) return true;
     if (within("fact.MovedIn of other within ", "otherMovedInWithin")) return true;
+    if (within("fact.MovedIn of self within ", "selfMovedInWithin")) return true;
+    // A deed for a house the household moved into (not a bare lot, not an inheritance).
+    if (within("deed.boughtBy(self.household) within ", "householdBoughtHomeWithin")) return true;
   }
   if (s == "today == self.birthday") {
     c.kind = EventCond::Truthy;
@@ -490,7 +493,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
       size_t comma = body.find(',', start);
       if (comma == std::string::npos) comma = body.size();
       const std::string item = unquote(trim(body.substr(start, comma - start)));
-      if (!item.empty()) c.list.push_back(item);
+      if (!item.empty()) c.list.push_back(causeIdOf(item)); // compared as ids (SIM-28)
       start = comma + 1;
     }
     return !c.list.empty();
@@ -512,7 +515,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
   }
   if (s.compare(0, 17, "cause startsWith ") == 0) {
     c.kind = EventCond::CausePrefix;
-    c.rhsPath = unquote(trim(s.substr(17)));
+    c.rhsPath = causeIdOf(unquote(trim(s.substr(17))));
     return !c.rhsPath.empty();
   }
   {
@@ -1050,7 +1053,7 @@ double valueOf(const World& w, const Scene& sc, const std::string& v, bool& ok) 
 std::string stringOf(const World& w, const Scene& sc, const std::string& v) {
   if (v == "record.kind")
     return sc.ctx && sc.ctx->record != kNone ? std::string(toString(w.records[size_t(sc.ctx->record)].kind)) : std::string();
-  if (v == "cause") return sc.self != kNone ? w.person(sc.self).causeOfDeath : std::string();
+  if (v == "cause") return sc.self != kNone ? w.person(sc.self).causeId : std::string(); // an id (SIM-28)
   if (v == "soul.lastCausalRule") {
     const SoulId s = soulOf(w, sc);
     return s != kNone ? w.soul(s).lastCausalRule : std::string();
@@ -1071,7 +1074,7 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       break;
     }
     case EventCond::CausePrefix:
-      r = stringOf(w, sc, "cause").compare(0, c.rhsPath.size(), c.rhsPath) == 0;
+      r = causeIdStartsWith(stringOf(w, sc, "cause"), c.rhsPath);
       break;
     case EventCond::AgeWithin: {
       bool ok1 = true, ok2 = true;
@@ -1198,6 +1201,31 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
               break;
             }
           }
+      } else if (k == "selfMovedInWithin") {
+        // A MovedIn fact naming self, at most N days old.
+        if (me)
+          for (size_t i = w.facts.size(); i-- > 0 && w.today - w.facts[i].day <= Day(c.rhs);) {
+            const Fact& f = w.facts[i];
+            if (f.kind == FactKind::MovedIn && std::find(f.actors.begin(), f.actors.end(), sc.self) != f.actors.end()) {
+              r = true;
+              break;
+            }
+          }
+      } else if (k == "householdBoughtHomeWithin") {
+        // A Deed at most N days old for a move into a house that self was part of
+        // (self is on its MovedIn fact). Bare lots and the heir-house deed have no MovedIn fact.
+        if (me) {
+          for (size_t i = w.records.size(); i-- > 0 && w.today - w.records[i].writtenOn <= Day(c.rhs);) {
+            const Record& rec = w.records[i];
+            if (rec.kind != RecordKind::Deed || rec.facts.empty()) continue;
+            const Fact& moved = w.facts[size_t(rec.facts[0])];
+            if (moved.kind != FactKind::MovedIn) continue;
+            if (std::find(moved.actors.begin(), moved.actors.end(), sc.self) != moved.actors.end()) {
+              r = true;
+              break;
+            }
+          }
+        }
       } else if (k == "movedInNextDoorWithin") {
         r = me && !newNeighbors(w, sc.self, Day(c.rhs), false).empty();
       } else if (k == "storm") r = w.stormUntil != kNone && w.today < w.stormUntil;
@@ -1247,7 +1275,8 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       const bool stringy = c.lhs == "cause" || c.lhs == "record.kind" || c.lhs == "soul.lastCausalRule" || (c.lhs.size() > 10 && c.lhs.compare(c.lhs.size() - 10, 10, ".deathKind") == 0);
       if (stringy) {
         const std::string a = stringOf(w, sc, c.lhs);
-        r = c.op == "==" ? a == c.rhsPath : c.op == "!=" ? a != c.rhsPath : false;
+        const std::string b = c.lhs == "cause" ? causeIdOf(c.rhsPath) : c.rhsPath; // causes compare as ids
+        r = c.op == "==" ? a == b : c.op == "!=" ? a != b : false;
         break;
       }
       bool ok = true;
@@ -2119,6 +2148,24 @@ void recordLifeEvent(World& w, PersonId self, const HookCtx& ctx) {
 void deathLifeEvent(World& w, PersonId dead) {
   if (!w.narrative || w.narrative->events.empty()) return;
   rollOne(w, dead, "Death", true);
+}
+
+// For tests and tools: does `condition` (life_events.json syntax) hold with `self` as self?
+// parsed = false when the director doesn't understand it.
+bool conditionHolds(const World& w, PersonId self, const std::string& condition, bool& parsed) {
+  JVal cfgJson;
+  std::string e;
+  const std::string cfgText = configToJson(w.cfg);
+  json::Parser p(cfgText);
+  p.parse(cfgJson, e);
+  const std::map<std::string, std::string> none;
+  const CondEnv env{cfgJson, &none, &none};
+  EventCond c;
+  parsed = compileCond(condition, env, c);
+  if (!parsed) return false;
+  Scene sc;
+  sc.self = self;
+  return holds(w, sc, c);
 }
 
 } // namespace sys

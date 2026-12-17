@@ -16,6 +16,32 @@
 
 namespace ih {
 
+// SIM-28: a cause of death as an id: the English lower-cased, every run of other
+// characters one '_', trimmed ("Car accident" -> "car_accident", "Killed by " -> "killed_by").
+// Data that names causes in English ('Old age') is compared through this, never as text.
+inline std::string causeIdOf(const std::string& english) {
+  std::string out;
+  bool gap = false;
+  for (char ch : english) {
+    const bool alnum = (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || (ch >= 'A' && ch <= 'Z');
+    if (!alnum) {
+      gap = !out.empty();
+      continue;
+    }
+    if (gap) out += '_';
+    gap = false;
+    out += (ch >= 'A' && ch <= 'Z') ? char(ch - 'A' + 'a') : ch;
+  }
+  return out;
+}
+
+// A cause id "starts with" another on a whole word: "killed_by" matches "killed_by"
+// and "killed_by_bob", never "killed_bystander".
+inline bool causeIdStartsWith(const std::string& id, const std::string& want) {
+  if (id.compare(0, want.size(), want) != 0) return false;
+  return want.empty() || id.size() == want.size() || id[want.size()] == '_';
+}
+
 // The fact text when every omen of a life has come to pass (FactKind::Omen).
 // A stable contract: match on this, it won't be reworded.
 constexpr const char* kAllOmensMetFactText = "Every sign of this life has come to pass. Next time, you choose.";

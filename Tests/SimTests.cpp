@@ -750,6 +750,7 @@ TEST_CASE(feuds_can_turn_deadly_and_the_town_learns_who_did_it) {
   const PersonId victim = aDead ? a : b, killer = aDead ? b : a;
   CHECK(w.person(victim).killedBy == killer);
   CHECK(w.person(victim).causeOfDeath == "Killed by " + w.nameOf(killer));
+  CHECK(w.person(victim).causeId == "killed_by"); // SIM-28: compared as an id
   bool known = false;
   for (const auto& f : w.facts) known = known || (f.kind == FactKind::Killing && f.actors[0] == killer);
   CHECK(known);
@@ -909,6 +910,7 @@ TEST_CASE(a_chosen_life_event_risk_is_rolled_by_the_sim_as_an_accident) {
   CHECK(!p.alive());
   CHECK(p.deathKind == DeathKind::Accident);
   CHECK(p.causeOfDeath == "Fall");
+  CHECK(p.causeId == "fall");
 }
 
 // NAR-11: town.json landmarks the sim keeps (bar, church, drive-in, falls, ...).
@@ -4509,4 +4511,127 @@ TEST_CASE(clinic_staff_attend_births_and_a_bell_on_staff_comes_first) {
   const PersonId gran = w.person(mother).mother;
   const PersonId third = sys::giveBirth(w, mother);
   CHECK(w.person(third).deliveredBy == (gran != kNone && w.person(gran).present() ? gran : kNone));
+}
+
+// SIM-28: causes are ids, and grammar comes from the template, not from code.
+TEST_CASE(causes_are_ids_and_pronouns_come_from_gender_args) {
+  CHECK(causeIdOf("Old age") == "old_age");
+  CHECK(causeIdOf("Car accident") == "car_accident");
+  CHECK(causeIdOf("Killed by ") == "killed_by");
+  CHECK(causeIdOf("  Heart-failure!! ") == "heart_failure");
+  CHECK(causeIdOf("") == "");
+
+  std::string err;
+  NarrativeSources src;
+  src.simFallbacks = R"J({ "schema": "its-history/narrative/sim_fallbacks@1", "lines": [
+    { "id": "t.pronoun", "text": "{name} lost {name_g}|gender(his,her,their) hat" },
+    { "id": "t.rel", "text": "{ancestor_g}|gender(grandfather,grandmother,grandparent)" },
+    { "id": "t.outer", "text": "{name} has {name_g}|gender(his,her,their) {relation} {ancestor}'s eyes" },
+    { "id": "t.two", "text": "{name_g}|gender(he,she)" } ] })J";
+  Simulation sim(SimConfig{}, 4);
+  CHECK(sim.loadNarrative(src, err));
+  sim.generateTown();
+  World& w = sim.world();
+  PersonId man = kNone, woman = kNone;
+  for (PersonId id : w.living) {
+    if (w.person(id).sex == Sex::Male && man == kNone) man = id;
+    if (w.person(id).sex == Sex::Female && woman == kNone) woman = id;
+  }
+  CHECK(man != kNone && woman != kNone);
+  auto line = [](const char* id, std::vector<TextArg> args) {
+    return TextRef{std::string("Narrative_SimFallbacks/") + id, -1, std::move(args)};
+  };
+  CHECK(w.say(line("t.pronoun", {textPerson("name", man)}), "x") == w.nameOf(man) + " lost his hat");
+  CHECK(w.say(line("t.pronoun", {textPerson("name", woman)}), "x") == w.nameOf(woman) + " lost her hat");
+  // "<name>_g" as a Key overrides the person's sex (neuter = they).
+  CHECK(w.say(line("t.pronoun", {textPerson("name", woman), textKey("name_g", "neuter")}), "x") ==
+        w.nameOf(woman) + " lost their hat");
+  // A sub-line sees the outer line's args.
+  CHECK(w.say(line("t.outer", {textPerson("name", man), textPerson("ancestor", woman),
+                               textTemplate("relation", "Narrative_SimFallbacks/t.rel")}),
+              "x") == w.nameOf(man) + " has his grandmother " + w.nameOf(woman) + "'s eyes");
+  // A gender block without the form asked for can't render: built-in English.
+  CHECK(w.say(line("t.two", {textPerson("name", woman), textKey("name_g", "neuter")}), "english") == "english");
+}
+
+TEST_CASE(moving_into_a_house_shows_in_moved_in_and_bought_by_conditions) {
+  Fixture f(12);
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 30);
+  const PersonId me = f.me().id;
+  w.today += 2000; // well past the founding moves
+  bool parsed = false;
+  CHECK(!sys::conditionHolds(w, me, "fact.MovedIn of self within 30 days", parsed) && parsed);
+  CHECK(!sys::conditionHolds(w, me, "deed.boughtBy(self.household) within 30 days", parsed) && parsed);
+  const HouseholdId hh = sys::newHouseholdFor(w, me, w.person(me).lastName);
+  const BuildingId house = sys::findFreeHouse(w);
+  CHECK(house != kNone);
+  if (house == kNone) return;
+  sys::moveHousehold(w, hh, house);
+  CHECK(sys::conditionHolds(w, me, "fact.MovedIn of self within 30 days", parsed) && parsed);
+  CHECK(sys::conditionHolds(w, me, "deed.boughtBy(self.household) within 30 days", parsed) && parsed);
+  // Someone who joins afterwards (marrying in) didn't move: neither holds for them.
+  const PersonId later = f.findSingle(Sex::Male, 20, 60);
+  if (later != kNone) {
+    w.today += 1;
+    sys::joinHousehold(w, later, hh);
+    CHECK(w.person(later).household == hh);
+    CHECK(!sys::conditionHolds(w, later, "deed.boughtBy(self.household) within 30 days", parsed) && parsed);
+  }
+  w.today += 31;
+  CHECK(!sys::conditionHolds(w, me, "fact.MovedIn of self within 30 days", parsed) && parsed);
+  CHECK(!sys::conditionHolds(w, me, "deed.boughtBy(self.household) within 30 days", parsed) && parsed);
+}
+
+TEST_CASE(life_event_cause_conditions_compare_ids) {
+  // Narrative writes causes in English ('Old age'); the sim compares them as ids.
+  Fixture f(12);
+  World& w = f.w();
+  const PersonId p = w.living[0];
+  sys::kill(w, p, "Old age", DeathKind::OldAge);
+  CHECK(w.person(p).causeId == "old_age");
+  bool parsed = false;
+  CHECK(sys::conditionHolds(w, p, "cause == 'Old age'", parsed) && parsed);
+  CHECK(sys::conditionHolds(w, p, "cause in ['Fire', 'Old age']", parsed) && parsed);
+  CHECK(!sys::conditionHolds(w, p, "cause startsWith 'Killed by '", parsed) && parsed);
+  CHECK(!sys::conditionHolds(w, p, "cause == 'Fire'", parsed) && parsed);
+  const PersonId q = w.living[0] == p ? w.living[1] : w.living[0];
+  sys::killBy(w, q, w.living[2], "Killed by " + w.nameOf(w.living[2]), true);
+  CHECK(sys::conditionHolds(w, q, "cause startsWith 'Killed by '", parsed) && parsed);
+  // A prefix matches whole words only.
+  CHECK(causeIdStartsWith("killed_by", "killed_by") && causeIdStartsWith("killed_by_bob", "killed_by"));
+  CHECK(!causeIdStartsWith("killed_bystander", "killed_by"));
+}
+
+TEST_CASE(distant_ancestors_read_the_same_with_or_without_the_file) {
+  // Past great-great, the built-in English and relation.distant_grandparent both say forefather/foremother.
+  StatelessPlayer player;
+  std::string err;
+  NarrativeSources only;
+  only.simFallbacks = readData("sim_fallbacks.json");
+  SimConfig cfg;
+  cfg.likeness.ancestorGenerations = 6;
+  cfg.likeness.birthRemarkChance = 1.0;
+  cfg.likeness.minSharedFeatures = 1;
+  Simulation plain(cfg, 5);
+  plain.world().likeness = fakeFaces;
+  plain.generateTown();
+  plain.startRun(&player);
+  plain.stepYears(140);
+  Simulation filed(cfg, 5);
+  CHECK(filed.loadNarrative(only, err));
+  filed.world().likeness = fakeFaces;
+  filed.generateTown();
+  filed.startRun(&player);
+  filed.stepYears(140);
+  const World& a = plain.world();
+  const World& b = filed.world();
+  CHECK(a.facts.size() == b.facts.size());
+  size_t distant = 0;
+  for (size_t i = 0; i < a.facts.size() && i < b.facts.size(); ++i) {
+    CHECK(a.facts[i].text == b.facts[i].text);
+    if (b.facts[i].text.find("forefather") != std::string::npos || b.facts[i].text.find("foremother") != std::string::npos)
+      ++distant;
+  }
+  CHECK(distant > 0);
 }
