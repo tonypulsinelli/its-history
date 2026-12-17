@@ -266,6 +266,7 @@ void UIHGameplaySubsystem::ResetForLife(int32 Person)
 	LifePerson = Person;
 	LastSimTime = -1.0;
 	LastPlayedDay = -1;
+	BirthPlayedDay = -1;
 	LastAge = 0.f;
 	bPlayerOverride = false;
 	bMoment = bMomentPauses = bStancePending = bBeatAsked = bSkipping = false;
@@ -379,6 +380,7 @@ void UIHGameplaySubsystem::Tick(float DeltaTime)
 
 	if (LastPlayedDay >= 0 && PlayedDay != LastPlayedDay) CloseSeason(LastPlayedDay);
 	if (PlayedDay != LastPlayedDay) RefreshLoopDay(D.SimDay);
+	if (LastPlayedDay < 0) BirthPlayedDay = PlayedDay;
 	LastPlayedDay = PlayedDay;
 
 	// Age milestones crossed since the last tick.
@@ -650,7 +652,10 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 	bStancePending = bBeatAsked = false;
 	DaresToday = 0;
 	LastSeason = Sum;
-	OnSeasonEnded.Broadcast(Sum);
+	// QA-28: the season the life was born in is only part of a season and nothing
+	// is behind you yet, so no dawn card for it; the first summary is the first
+	// whole season.
+	if (PlayedDay != BirthPlayedDay) OnSeasonEnded.Broadcast(Sum);
 	RefreshSigns(true);
 }
 

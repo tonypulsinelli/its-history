@@ -195,6 +195,7 @@ private:
 	int32 LifePerson = -1;
 	double LastSimTime = -1.0; // sim day + alpha we last advanced to
 	int32 LastPlayedDay = -1;
+	int32 BirthPlayedDay = -1; // the played day the life was first seen on (no dawn card closes it)
 	float LastAge = 0.f;
 	bool bAutopilot = true;
 	bool bPlayerOverride = false;
