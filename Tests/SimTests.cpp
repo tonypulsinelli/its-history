@@ -3146,6 +3146,8 @@ TEST_CASE(town_hall_can_burn_down_and_is_rebuilt) {
   w.treasury = 1e6;
   const RecordId alm = w.soul(sim.playerSoul()).almanac;
   const RecordId deed = w.addRecord(RecordKind::Deed, kNone, kNone, w.townHall, "A deed", {});
+  const RecordId sealed = w.addRecord(RecordKind::DeadLetter, kNone, kNone, w.townHall, "Sealed", {});
+  w.record(sealed).deliverOn = w.today + 40 * kDaysPerYear; // in the safe
   CHECK(w.townHallLostOn == kNone);
   while (w.townHallLostOn == kNone && w.today < 2 * kDaysPerYear) sim.step();
   CHECK(sys::stageOf(w, w.building(w.townHall)) == BuildingStage::EmptyLot);
@@ -3154,6 +3156,7 @@ TEST_CASE(town_hall_can_burn_down_and_is_rebuilt) {
   CHECK(!w.building(w.townHall).open);
   const int gen = w.building(w.townHall).generation;
   CHECK(!w.record(alm).destroyed);
+  CHECK(!w.record(sealed).destroyed);
   bool told = false;
   for (const Fact& fa : w.facts)
     told = told || (fa.text == w.building(w.townHall).name + " burned down" &&
@@ -3164,6 +3167,11 @@ TEST_CASE(town_hall_can_burn_down_and_is_rebuilt) {
   w.cfg.buildings.townHallFireChancePerYear = 0.0;
   for (int i = 0; i < 2 * kWeeksPerYear && sim.player().alive(); ++i) sim.step();
   if (sim.player().alive()) CHECK(w.soul(sim.playerSoul()).hasAchievement("Allegedly"));
+  // Filed while the hall is an empty lot: kept elsewhere, not lost; the sealed letter waits on.
+  const RecordId filed = w.addRecord(RecordKind::Deed, kNone, kNone, w.townHall, "A new deed", {});
+  for (int i = 0; i < kWeeksPerYear + 1; ++i) sim.step();
+  CHECK(!w.record(filed).destroyed);
+  CHECK(!w.record(sealed).destroyed);
   // Rebuilt once the lot has stood empty long enough, paid by the treasury.
   while (w.townHallLostOn != kNone && w.today < lost + Day(w.cfg.buildings.townHallRebuildYears + 2) * kDaysPerYear)
     sim.step();

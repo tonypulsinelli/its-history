@@ -848,8 +848,9 @@ void townHallFate(World& w) {
   b.open = false;
   w.townHallLostOn = w.today;
   emitStage(w, b, before, stageOf(w, b)); // the fire is the fact; the archive goes with the lot
+  // Sealed letters still waiting for their day are in the safe (a loop depends on them).
   for (auto& r : w.records)
-    if (r.location == b.id && !r.permanent) r.destroyed = true;
+    if (r.location == b.id && !r.permanent && !(r.kind == RecordKind::DeadLetter && !r.delivered)) r.destroyed = true;
 }
 
 void yearlyTown(World& w) {
