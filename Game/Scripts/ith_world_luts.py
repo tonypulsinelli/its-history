@@ -2,7 +2,7 @@
 
 Runner launcher (run_script takes no args): runs SourceArt/World/Tools/lutgen.py on
 Data/World/grades.json (writes SourceArt/World/Generated/LUTs), then ith_import_luts imports
-/Game/ItsHistory/World/LUTs/T_LUT_ITH_<id> (clearday, sunprint, tapeglow, goldleaf, echo).
+/Game/ItsHistory/World/LUTs/T_LUT_ITH_<id> (neutral, clearday, sunprint, tapeglow, goldleaf, echo).
 Lighting's runtime grades (LGT-16) load those textures by that path.
 
 lutgen needs numpy and Pillow; both are pip-installed into <Project>/Saved/PythonDeps with the
