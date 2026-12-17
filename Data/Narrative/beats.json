@@ -1,17 +1,17 @@
 {
   "schema": "its-history/narrative/beats@1",
   "credit": "Apoth/TP",
-  "notes": "Beat cards, milestone scenes, chapter cards and dare place names for the Gameplay studio's played day (Data/Gameplay/gameplay.json). Second person: 'you' is the player. One beat card per played day at school or work, picked with Gameplay's seeded rng from the matching deck.",
+  "notes": "Beat cards, milestone scenes, chapter cards and dare place names for the Gameplay studio's played day (Data/Gameplay/gameplay.json). Second person: 'you' is the player. One beat card per played day (one year of life) at school or work, picked with Gameplay's seeded rng from the matching deck.",
   "designNotes": [
     "decks are keyed by the ladders[].workplace names in gameplay.json (the sim's workplace names). School cards carry stage child or adolescent.",
-    "performance is added to the season's work or school performance (Career beat). Keep it within -0.06..0.08; the stance does the heavy lifting.",
+    "performance is added to the played day's work or school performance (one played day = one year of life, Gameplay GPL-14) (Career beat). Keep it within -0.06..0.08; the stance does the heavy lifting.",
     "moodlet is a gameplay.json moodlets id, or empty. result is shown after the choice.",
     "minLevel and maxLevel (1-5, both optional) deal a card only between those career levels, so a card never asks a Dishwasher to run the floor or a Foreman to wait for the foreman. pastLife cards only deal in a soul's second life or later.",
     "Milestone text is second person. {other_first} is the other person on the milestone's fact (Friendship, Bond, Wedding); {child} is the newborn (Birth facts where the player is a parent).",
     "darePlaces: name is the place's display name; labelOverride, where present, replaces the gameplay.json dare label (Marrow Falls has no railway). Pick variants with Gameplay's seeded rng.",
-    "Every deck band (school stage, or job level 1-5) holds at least 9 first-life cards, so Gameplay's 8-day no-repeat rule always holds (checked).",
+    "Every deck band (school stage, or job level 1-5) holds at least 9 first-life cards, so Gameplay's 8-played-day (8-year) no-repeat rule always holds (checked).",
     "A milestone with gameplayPending: true is text waiting for Gameplay to add its trigger. all_omens_met fires on the sim's 'every sign has come to pass' fact, which Gameplay filters out of omen_met.",
-    "Quiet decks (QA-05, Gameplay PR #266): 'Retired' (pacing.quiet.elderDeck) and 'Home' (pacing.quiet.homeDeck) are dealt on days with no school or work. They have no level bands (every card fits every level), quiet: true, and a kicker: the card header Gameplay shows instead of 'At <deck>'. Performance stays at 0 except small nudges for productive choices."
+    "Quiet decks (QA-05, Gameplay PR #266): 'Retired' (pacing.quiet.elderDeck) and 'Home' (pacing.quiet.homeDeck) are dealt on days with no school or work. They have no level bands (every card fits every level), quiet: true, and a kicker: the card header Gameplay shows instead of 'At <deck>'. Performance stays at 0 except small nudges for productive choices. With one played day per year (GPL-14) a quiet card comes every year without school or work, so Retired holds 30 cards and Home 24: a long retirement deals 20-30."
   ],
   "decks": [
     {
@@ -892,7 +892,12 @@
               "moodlet": "proud",
               "result": "The kid gets it. Twenty years from now, the kid will tell the next one the same thing."
             },
-            { "label": "Yell", "performance": 0.01, "moodlet": "", "result": "The kid moves. And flinches for a week." }
+            {
+              "label": "Yell",
+              "performance": 0.01,
+              "moodlet": "",
+              "result": "The kid moves. And flinches for a week."
+            }
           ]
         },
         {
@@ -3101,6 +3106,222 @@
               "result": "Old age, you tell yourself. It plays tricks. Still, you look back once."
             }
           ]
+        },
+        {
+          "id": "ret_new_neighbors",
+          "text": "New people moved in across the street. Young, loud, two cars, and a dog with opinions.",
+          "choices": [
+            {
+              "label": "Bring something over",
+              "performance": 0.0,
+              "moodlet": "loved",
+              "result": "A plate of cookies and twenty minutes of how things used to be. They nod like it's a museum tour. They'll come around."
+            },
+            {
+              "label": "Learn the dog's name first",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "The dog is called Biscuit. You still don't know theirs. Biscuit is enough for now."
+            },
+            {
+              "label": "Watch from the window",
+              "performance": 0.0,
+              "moodlet": "lonely",
+              "result": "You know their whole schedule inside a week. You'd make a fine spy, or a fine ghost."
+            }
+          ]
+        },
+        {
+          "id": "ret_eye_test",
+          "text": "The license renewal letter says you have to take the eye test again.",
+          "choices": [
+            {
+              "label": "Take it and pass",
+              "performance": 0.0,
+              "moodlet": "proud",
+              "result": "Every letter, top to bottom. The clerk looks almost disappointed."
+            },
+            {
+              "label": "Squint and hope",
+              "performance": 0.0,
+              "moodlet": "embarrassed",
+              "result": "You pass on the second try. You don't mention the first one to anybody."
+            },
+            {
+              "label": "Hand over the keys",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "Walking is slower. You see more. Somebody waves at you from every porch."
+            }
+          ]
+        },
+        {
+          "id": "ret_reunion_letter",
+          "text": "A letter from the high school: your class is having a reunion, and they'd like a head count.",
+          "choices": [
+            {
+              "label": "Go",
+              "performance": 0.0,
+              "moodlet": "remembered",
+              "result": "Name tags help. Half the room is a stranger with a laugh you'd know anywhere."
+            },
+            {
+              "label": "Send your regrets",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "You check 'unable to attend' and then look at the old class photo for an hour."
+            },
+            {
+              "label": "Read the 'In Memoriam' page",
+              "performance": 0.0,
+              "moodlet": "grieving",
+              "result": "It's a long page now. You read every name out loud, quietly, in the kitchen."
+            }
+          ]
+        },
+        {
+          "id": "ret_snow_shovel",
+          "text": "It snowed a foot overnight. The driveway is right where you left it, underneath.",
+          "choices": [
+            {
+              "label": "Shovel it yourself",
+              "performance": 0.0,
+              "moodlet": "proud",
+              "result": "It takes all morning and two rests. Your back files a formal complaint."
+            },
+            {
+              "label": "Pay the kid next door",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "Ten dollars and a lecture on technique from a twelve-year-old. Money well spent."
+            },
+            {
+              "label": "Wait for spring",
+              "performance": 0.0,
+              "moodlet": "well_rested",
+              "result": "You make soup. The snow isn't going anywhere, and for once, neither are you."
+            }
+          ]
+        },
+        {
+          "id": "ret_hearing",
+          "text": "At the diner, everybody seems to be mumbling lately. All of them. At once.",
+          "choices": [
+            {
+              "label": "Get your hearing checked",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "The world comes back loud: birds, the fridge, the clock in the hall. Some of it you missed. Some of it, not so much."
+            },
+            {
+              "label": "Nod and smile",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "You agree to three things you didn't hear. One of them was a casserole sign-up."
+            },
+            {
+              "label": "Sit closer to the counter",
+              "performance": 0.0,
+              "moodlet": "good_meal",
+              "result": "The cook tells you the specials in person. You get extra fries for listening."
+            }
+          ]
+        },
+        {
+          "id": "ret_jigsaw",
+          "text": "A thousand-piece jigsaw of the Falls has covered the dining room table for a while now.",
+          "choices": [
+            {
+              "label": "Finish it",
+              "performance": 0.0,
+              "moodlet": "proud",
+              "result": "The last piece is missing. You find it in a shoe a month later, and it's the best day of the year."
+            },
+            {
+              "label": "Glue it and frame it",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "It hangs in the hall with one hole in the sky. Visitors never notice. You always do."
+            },
+            {
+              "label": "Box it up for the church sale",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "Somebody buys it for a quarter. The Falls goes to a new table, one piece short."
+            }
+          ]
+        },
+        {
+          "id": "ret_mower",
+          "text": "Your lawn mower finally won't start. It's older than some of the houses on your street.",
+          "choices": [
+            {
+              "label": "Fix it",
+              "performance": 0.0,
+              "moodlet": "proud",
+              "result": "A Saturday, a manual held together with tape and one part from the hardware store. It roars. So do you."
+            },
+            {
+              "label": "Buy a new one",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "The new one starts on the first pull and has no personality whatsoever."
+            },
+            {
+              "label": "Let the grass grow",
+              "performance": 0.0,
+              "moodlet": "stillness",
+              "result": "Wildflowers by July. The neighbors call it a meadow, some of them kindly."
+            }
+          ]
+        },
+        {
+          "id": "ret_school_visit",
+          "text": "The elementary school wants old-timers to come tell the third grade what the town used to be like.",
+          "choices": [
+            {
+              "label": "Go and tell them",
+              "performance": 0.0,
+              "moodlet": "remembered",
+              "result": "You tell them about the winters the river froze solid. They don't believe you. One kid asks if you knew any dinosaurs."
+            },
+            {
+              "label": "Bring an old photo",
+              "performance": 0.0,
+              "moodlet": "loved",
+              "result": "They pass it around like a relic. One kid says the cars look like toasters. The kid isn't wrong."
+            },
+            {
+              "label": "Say you're busy",
+              "performance": 0.0,
+              "moodlet": "lonely",
+              "result": "You aren't busy. You spend the afternoon working out what you would have said."
+            }
+          ]
+        },
+        {
+          "id": "ret_birthday_cake",
+          "text": "Somebody at St. Agnes remembered your birthday. The cake has the wrong number of candles, because the right number won't fit.",
+          "choices": [
+            {
+              "label": "Blow them out in one go",
+              "performance": 0.0,
+              "moodlet": "thrilled",
+              "result": "One breath, all of them. Somebody in the second pew applauds like it's a sport."
+            },
+            {
+              "label": "Make a wish",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "You wish for something you won't tell anyone. It's the same wish as last year."
+            },
+            {
+              "label": "Cut it for everyone",
+              "performance": 0.0,
+              "moodlet": "loved",
+              "result": "Everybody gets a corner piece somehow. A small miracle, with frosting."
+            }
+          ]
         }
       ]
     },
@@ -3479,6 +3700,198 @@
               "performance": 0.0,
               "moodlet": "",
               "result": "Lucky guess. Good eyes. That's all it was."
+            }
+          ]
+        },
+        {
+          "id": "home_garage_sale",
+          "text": "You hold a garage sale. Most of what's on the tables, you forgot you owned.",
+          "choices": [
+            {
+              "label": "Haggle hard",
+              "performance": 0.0,
+              "moodlet": "proud",
+              "result": "You get three dollars more for a lamp than it cost new. You'll be telling that one for years."
+            },
+            {
+              "label": "Give things away",
+              "performance": 0.0,
+              "moodlet": "loved",
+              "result": "By noon the driveway is empty and you've met half the street."
+            },
+            {
+              "label": "Buy something back from yourself",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "The waffle iron goes back inside. Some things deserve a second chance."
+            }
+          ]
+        },
+        {
+          "id": "home_evening_class",
+          "text": "The library is running a free evening class in bookkeeping. The flyer says 'No experience needed.'",
+          "choices": [
+            {
+              "label": "Sign up",
+              "performance": 0.02,
+              "moodlet": "studied",
+              "result": "Tuesdays and Thursdays, a cold room and a teacher who loves ledgers more than people. You learn something anyway."
+            },
+            {
+              "label": "Take the flyer home",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "It goes on the fridge under a magnet, where good intentions live."
+            },
+            {
+              "label": "Draw on the back of it",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "It's a pretty good drawing of a duck. No experience needed."
+            }
+          ]
+        },
+        {
+          "id": "home_fence",
+          "text": "The fence out back has been leaning since the last big storm.",
+          "choices": [
+            {
+              "label": "Fix it properly",
+              "performance": 0.0,
+              "moodlet": "proud",
+              "result": "Two weekends, new posts and a blister you're oddly proud of. It stands straighter than you do."
+            },
+            {
+              "label": "Prop it with a two-by-four",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "It holds. Half the repairs in this town are a two-by-four that held."
+            },
+            {
+              "label": "Paint it and call it rustic",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "From the street it looks deliberate. From the yard it looks like a fence that's tired."
+            }
+          ]
+        },
+        {
+          "id": "home_radio_contest",
+          "text": "The radio station is giving away concert tickets to the ninth caller.",
+          "choices": [
+            {
+              "label": "Call",
+              "performance": 0.0,
+              "moodlet": "thrilled",
+              "result": "Busy, busy, busy, then a voice says you're caller nine. You scream on live radio. The neighbors heard it twice."
+            },
+            {
+              "label": "Let somebody else win",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "Caller nine sounds like somebody who really needed it. Fair enough."
+            },
+            {
+              "label": "Leave the dial where it is",
+              "performance": 0.0,
+              "moodlet": "stillness",
+              "result": "The song after the contest is one you haven't heard in years. That's the real prize."
+            }
+          ]
+        },
+        {
+          "id": "home_cooking",
+          "text": "You decide this is the year you learn to cook something that isn't eggs.",
+          "choices": [
+            {
+              "label": "Bread",
+              "performance": 0.0,
+              "moodlet": "good_meal",
+              "result": "Your first loaf could stop a door. Your tenth could make someone cry. You get there."
+            },
+            {
+              "label": "Soup",
+              "performance": 0.0,
+              "moodlet": "good_meal",
+              "result": "Soup forgives everything. So do the people you feed it to."
+            },
+            {
+              "label": "Eggs, but fancy",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "You make an omelet with a French name. It is eggs."
+            }
+          ]
+        },
+        {
+          "id": "home_bike_chain",
+          "text": "A kid on your street can't get the chain back on a bike and is about to give up.",
+          "choices": [
+            {
+              "label": "Put the chain back on",
+              "performance": 0.0,
+              "moodlet": "loved",
+              "result": "Grease to the elbows. The kid rides off without a thank-you, then circles back for one."
+            },
+            {
+              "label": "Show how, hands off",
+              "performance": 0.0,
+              "moodlet": "proud",
+              "result": "It takes four tries. On the fifth the kid does it alone, and you both act like it was nothing."
+            },
+            {
+              "label": "Keep walking",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "Half a block later you hear the chain click on. Kids usually figure it out."
+            }
+          ]
+        },
+        {
+          "id": "home_town_hall_line",
+          "text": "You spend a morning in line at Town Hall to renew some paperwork. The line has a personality.",
+          "choices": [
+            {
+              "label": "Make friends with the line",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "By the window you know three life stories and a recipe for pickled eggs."
+            },
+            {
+              "label": "Read every notice on the wall",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "You learn more about septic permits than anyone should."
+            },
+            {
+              "label": "Come back tomorrow",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "Tomorrow the line is longer and has a different personality. Worse."
+            }
+          ]
+        },
+        {
+          "id": "home_long_walk",
+          "text": "No plans, no hurry. You pick a road out of town you've never walked to the end of.",
+          "choices": [
+            {
+              "label": "Walk to the end",
+              "performance": 0.0,
+              "moodlet": "thrilled",
+              "result": "It ends at a fence, a field and a horse who is not impressed. Worth every step."
+            },
+            {
+              "label": "Turn back at the bridge",
+              "performance": 0.0,
+              "moodlet": "stillness",
+              "result": "You stand on the bridge a while. The river doesn't need anything from you either."
+            },
+            {
+              "label": "Wave down a ride home",
+              "performance": 0.0,
+              "moodlet": "",
+              "result": "A pickup stops. The driver asks no questions and plays the radio too loud. It's perfect."
             }
           ]
         }

@@ -236,7 +236,7 @@ because an exact-day test would almost never line up; it needs `record.subject.b
 A beat is the one small choice the player makes each played day at school or work. Write it as
 a situation in a sentence or two, then 2 or 3 choices that are all defensible: the "right"
 answer should never be obvious from the performance number. Performance stays within
--0.06..0.08 (the stance carries the season); a moodlet makes the choice felt. Results are one
+-0.06..0.08 (the stance carries the played day, one year of life); a moodlet makes the choice felt. Results are one
 line, and the funny ones should land on the last word. `pastLife` cards are the uncanny ones:
 the player knows something they shouldn't, and the card never says why. Check every card against
 the ladder title at each level it can be dealt: a Dishwasher can't book the band, and a Foreman
