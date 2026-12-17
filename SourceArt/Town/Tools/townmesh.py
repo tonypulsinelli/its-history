@@ -140,6 +140,9 @@ class Mesh:
             pos.append(p)
             uv.append((p[0], p[1]))
         for t in out:
+            a, b, c = xy[t[0]], xy[t[1]], xy[t[2]]
+            if abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) < 0.01:
+                continue  # a sliver (< 0.005 m2)
             tris.append((base + t[0], base + t[1], base + t[2]))
             hints.append(hint)
         return True
@@ -154,6 +157,9 @@ class Mesh:
             pos.append(p)
             uv.append((p[0], p[1]))
         for i in range(len(arc) - 1):
+            a, b = arc[i], arc[i + 1]
+            if abs((a[0] - centre[0]) * (b[1] - centre[1]) - (a[1] - centre[1]) * (b[0] - centre[0])) < 0.01:
+                continue  # a sliver (< 0.005 m2)
             tris.append((base, base + 1 + i, base + 2 + i))
             hints.append(hint)
 
@@ -599,8 +605,7 @@ class Builder:
 
     # --- corners
     CORNER_PTS = 9          # points along each corner's curb and outer edge
-    CORNER_MAX_DEG = 150.0  # up to this gap the corner runs to a point where the edges meet
-    CORNER_FLAT_DEG = 200.0  # up to this, straight across; wider (a bend's outside) on an arc
+    CORNER_MIN_DEG = 45.0   # narrower gaps are already covered by the two streets
 
     def junction_ends(self, nid):
         """Every street end at a pad: (outward dir, end point, end z, half road width,
@@ -628,7 +633,7 @@ class Builder:
                 p, z, q = pts[-1], zs[-1], pts[-2]
             d = tg.norm((q[0] - p[0], q[1] - p[1]))
             ends.append({"nid": nid, "d": d, "p": p, "z": z, "hw": e["width"] / 200.0, "sw": e["sidewalk"] / 100.0,
-                         "curb": bool(self.classes[e["class"]].get("curb")) and e["class"] != "bridge",
+                         "curb": bool(self.classes[e["class"]].get("curb")) or e["class"] == "bridge",
                          "slice": False})
         ends.sort(key=lambda en: math.atan2(en["d"][1], en["d"][0]))
         return c, ends
@@ -644,92 +649,107 @@ class Builder:
         u_ = (w[0] * da[1] - w[1] * da[0]) / den
         return (a[0] + da[0] * s_, a[1] + da[1] * s_), s_, u_
 
-    @staticmethod
-    def _polyline_pts(poly, n):
-        """n points evenly along a polyline."""
-        seg = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(poly, poly[1:])]
-        total = sum(seg) or 1.0
-        out = []
-        for i in range(n):
-            target, k = total * i / (n - 1), 0
-            while k < len(seg) - 1 and target > seg[k]:
-                target -= seg[k]
-                k += 1
-            t = min(target / seg[k], 1.0) if seg[k] else 0.0
-            a, b = poly[k], poly[k + 1]
-            out.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
-        return out
-
     def corner_edges(self, c, A, B):
-        """The curb line and outer line of the corner between end A and the next end B
-        (counter-clockwise), as CORNER_PTS points each from A's side to B's; None if the
-        two streets already overlap there."""
+        """The curb line and the outer line of the corner between end A and the next end B
+        (counter-clockwise), each a polyline from A's side to B's; None for a gap too narrow
+        to pave (the two streets already cover it)."""
         n = self.CORNER_PTS
+        gap = (math.atan2(B["d"][1], B["d"][0]) - math.atan2(A["d"][1], A["d"][0])) % (2 * math.pi)
+        if math.degrees(gap) < self.CORNER_MIN_DEG:
+            return None
         la = (-A["d"][1], A["d"][0])   # A's side facing B
         lb = (B["d"][1], -B["d"][0])   # B's side facing A
-        a_curb = (A["p"][0] + la[0] * A["hw"], A["p"][1] + la[1] * A["hw"])
-        b_curb = (B["p"][0] + lb[0] * B["hw"], B["p"][1] + lb[1] * B["hw"])
-        a_out = (A["p"][0] + la[0] * (A["hw"] + A["sw"]), A["p"][1] + la[1] * (A["hw"] + A["sw"]))
-        b_out = (B["p"][0] + lb[0] * (B["hw"] + B["sw"]), B["p"][1] + lb[1] * (B["hw"] + B["sw"]))
-        gap = (math.atan2(B["d"][1], B["d"][0]) - math.atan2(A["d"][1], A["d"][0])) % (2 * math.pi)
-        if math.degrees(gap) <= self.CORNER_MAX_DEG:
+        wa, wb = A["hw"] + A["sw"], B["hw"] + B["sw"]
+
+        def off(e, l, w):
+            return (e["p"][0] + l[0] * w, e["p"][1] + l[1] * w)
+        a_curb, b_curb, a_out, b_out = off(A, la, A["hw"]), off(B, lb, B["hw"]), off(A, la, wa), off(B, lb, wb)
+        reach = 3.0 * self.pad_radius.get(A["nid"], 10.0)
+
+        def near(x):
+            return x and math.hypot(x[0][0] - c[0], x[0][1] - c[1]) <= reach
+        if math.degrees(gap) <= 180.0:
             xo = self._cross_lines(a_out, A["d"], b_out, B["d"])
-            xc = self._cross_lines(a_curb, A["d"], b_curb, B["d"])
-            if not xo or math.hypot(xo[0][0] - c[0], xo[0][1] - c[1]) > 3.0 * self.pad_radius.get(A.get("nid"), 10.0):
-                return None
-            # The outer corner is where the two sidewalks' outer edges meet. It can lie
-            # behind a street's end (a narrow street beside a wide one), so the outline
-            # runs back along that edge: a polygon, not a strip.
-            outer = [a_out, xo[0], b_out]
-            # curb: a quadratic curve tucked into the corner of the two curb lines
-            y = xc[0] if xc else ((a_curb[0] + b_curb[0]) / 2, (a_curb[1] + b_curb[1]) / 2)
-            curb = []
-            for i in range(n):
-                t = i / (n - 1)
-                curb.append(((1 - t) ** 2 * a_curb[0] + 2 * (1 - t) * t * y[0] + t * t * b_curb[0],
-                             (1 - t) ** 2 * a_curb[1] + 2 * (1 - t) * t * y[1] + t * t * b_curb[1]))
-            return curb, outer
+            if near(xo):
+                # to a point where the two outer edges meet (behind an end if a narrow
+                # street meets a wide one), and a rounded curb tucked into the corner
+                xc = self._cross_lines(a_curb, A["d"], b_curb, B["d"])
+                y = xc[0] if near(xc) else ((a_curb[0] + b_curb[0]) / 2, (a_curb[1] + b_curb[1]) / 2)
+                curb = []
+                for i in range(n):
+                    t = i / (n - 1)
+                    curb.append(((1 - t) ** 2 * a_curb[0] + 2 * (1 - t) * t * y[0] + t * t * b_curb[0],
+                                 (1 - t) ** 2 * a_curb[1] + 2 * (1 - t) * t * y[1] + t * t * b_curb[1]))
+                return curb, [a_out, xo[0], b_out]
+        # Round the outside of a bend (or a near-straight side whose edges don't meet): back
+        # along each edge to where it passes the junction, then an arc round the centre.
+        a0 = math.atan2(la[1], la[0])
+        span = (math.atan2(lb[1], lb[0]) - a0 + math.pi) % (2 * math.pi) - math.pi
 
-        if math.degrees(gap) <= self.CORNER_FLAT_DEG:
-            # near-straight (the far side of a T): the sidewalk runs straight across
-            mid = ((a_out[0] + b_out[0]) / 2, (a_out[1] + b_out[1]) / 2)
-            curb = [(a_curb[0] + (b_curb[0] - a_curb[0]) * i / (n - 1),
-                     a_curb[1] + (b_curb[1] - a_curb[1]) * i / (n - 1)) for i in range(n)]
-            return curb, [a_out, mid, b_out]
+        def arc(ra, rb):
+            return [(c[0] + (ra + (rb - ra) * i / (n - 1)) * math.cos(a0 + span * i / (n - 1)),
+                     c[1] + (ra + (rb - ra) * i / (n - 1)) * math.sin(a0 + span * i / (n - 1))) for i in range(n)]
+        return [a_curb] + arc(A["hw"], B["hw"]) + [b_curb], [a_out] + arc(wa, wb) + [b_out]
 
-        def arc(p0, p1):
-            a0 = math.atan2(p0[1] - c[1], p0[0] - c[0])
-            span = (math.atan2(p1[1] - c[1], p1[0] - c[0]) - a0) % (2 * math.pi)
-            r0, r1 = math.hypot(p0[0] - c[0], p0[1] - c[1]), math.hypot(p1[0] - c[0], p1[1] - c[1])
-            out = []
-            for i in range(n):
-                t = i / (n - 1)
-                ang, r = a0 + span * t, r0 + (r1 - r0) * t
-                out.append((c[0] + r * math.cos(ang), c[1] + r * math.sin(ang)))
-            return out
-        return arc(a_curb, b_curb), arc(a_out, b_out)
+    @staticmethod
+    def _top(e):
+        """Height of an end's outer band over its deck: sidewalk, verge, or none."""
+        if e["sw"] <= 0:
+            return 0.0
+        return CURB if e["curb"] else -0.02
+
+    @staticmethod
+    def _clean(ring):
+        """Drop repeated and collinear points from a closed outline of ((x, y), z)."""
+        out = []
+        for pz in ring:
+            if out and math.hypot(pz[0][0] - out[-1][0][0], pz[0][1] - out[-1][0][1]) < 0.02:
+                continue
+            out.append(pz)
+        if len(out) > 1 and math.hypot(out[0][0][0] - out[-1][0][0], out[0][0][1] - out[-1][0][1]) < 0.02:
+            out.pop()
+        changed = True
+        while changed and len(out) > 3:
+            changed = False
+            for i in range(len(out)):
+                a, b, c = out[i - 1][0], out[i][0], out[(i + 1) % len(out)][0]
+                if abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) < 1e-4:
+                    out.pop(i)
+                    changed = True
+                    break
+        return out
+
+    @staticmethod
+    def _out_of_wren(p):
+        """Push a point out of the box round Slice's Wren (onto its X edge)."""
+        if abs(p[0]) < SLICE_TOWN_X and abs(p[1]) < SLICE_TOWN_Y:
+            return (math.copysign(SLICE_TOWN_X, p[0] if p[0] else 1.0), p[1])
+        return p
 
     def build_corners(self):
-        """Pave the corners between the streets at each junction pad: road out to a rounded
-        curb, a raised sidewalk from there to where the two sidewalks' outer edges meet
-        (flush verge on streets without curbs), and skirts into the ground."""
+        """Pave the corners between the streets at each junction pad: road from the pad out
+        to each street's end and to a rounded curb, then the corner's sidewalk (raised where
+        either street has curbs, ramping to a flush verge where the other has none) out to
+        where the two streets' outer edges meet, and skirts into the ground."""
         self.corners = []
         up = (0.0, 0.0, 1.0)
         for nid in sorted(self.pad_radius):
             c, ends = self.junction_ends(nid)
-            if len(ends) < 2:
+            real = [e for e in ends if not e["slice"]]
+            if len(ends) < 2 or not real:
                 continue
-            fill_z = self.node_z[nid] + PAD_LIFT - 0.01
-            for A in ends:
-                # the pad is a circle and a street end is square: fill the slivers between
-                if A["slice"]:
-                    continue
-                left = (-A["d"][1], A["d"][0])
-                w = A["hw"] + (A["sw"] if not A["curb"] else 0.0)
+            # the road fill sits a hair under the pad and under every street end and verge
+            fill_z = min(self.node_z[nid] + PAD_LIFT, min(e["z"] for e in real) - 0.02) - 0.01
+
+            def fill(points):
                 self.streets_mesh.fan_open("Road", (c[0], c[1], fill_z),
-                                           [(A["p"][0] - left[0] * w, A["p"][1] - left[1] * w, fill_z),
-                                            (A["p"][0], A["p"][1], fill_z),
-                                            (A["p"][0] + left[0] * w, A["p"][1] + left[1] * w, fill_z)])
+                                           [(q[0], q[1], fill_z) for q in map(self._out_of_wren, points)])
+            for A in real:
+                # the pad is a circle and a street's end is square: fill the slivers between
+                left = (-A["d"][1], A["d"][0])
+                w = A["hw"] + A["sw"]
+                fill([(A["p"][0] - left[0] * w, A["p"][1] - left[1] * w), A["p"],
+                      (A["p"][0] + left[0] * w, A["p"][1] + left[1] * w)])
             for k, A in enumerate(ends):
                 B = ends[(k + 1) % len(ends)]
                 if A["slice"] or B["slice"] or A is B:
@@ -738,61 +758,66 @@ class Builder:
                 if not got:
                     continue
                 curb, outer = got
-                if any(abs(p[0]) < SLICE_TOWN_X and abs(p[1]) < SLICE_TOWN_Y for p in curb + outer):
+                if any(abs(q[0]) < SLICE_TOWN_X and abs(q[1]) < SLICE_TOWN_Y for q in curb + outer):
                     continue  # Slice's Wren Street box
-                n = len(curb)
-                zs = [A["z"] + (B["z"] - A["z"]) * i / (n - 1) for i in range(n)]
-                fill_z = self.node_z[nid] + PAD_LIFT - 0.01
-                # road out to the curb: a fan from the pad centre, a hair under the pad
-                self.streets_mesh.fan_open("Road", (c[0], c[1], fill_z),
-                                           [(p[0], p[1], min(z, fill_z)) for p, z in zip(curb, zs)])
-                both_curbed = A["curb"] and B["curb"] and A["sw"] > 0 and B["sw"] > 0
+                fill(curb)
                 if A["sw"] <= 0 and B["sw"] <= 0:
-                    self.corners.append({"node": nid, "curb": curb, "outer": curb, "kind": "road"})
-                    edge, lift, slot = curb, 0.0, "Road"
-                else:
-                    lift = CURB if both_curbed else -0.02
-                    slot = "Sidewalk" if both_curbed else "Verge"
-                    if len(outer) == n:  # arc: a band between the two lines
-                        rows = [[(o[0], o[1], z + lift), (q[0], q[1], z + lift)] for o, q, z in zip(outer, curb, zs)]
-                        uvs = [[(i, 0.0), (i, 1.0)] for i in range(n)]
-                        self.streets_mesh.strip(slot, rows, uvs, up)
-                    else:   # to a point: outline outer A -> corner -> outer B, back along the curb
-                        za, zb = zs[0] + lift, zs[-1] + lift
-                        hit = _segments_meet(curb[0], outer[0], curb[-1], outer[2])
-                        if hit:  # the two ends' cross-sections cross: only the nook inside is bare
-                            ring = [(hit, (za + zb) / 2)]
-                        else:
-                            ring = [(outer[0], za), (outer[1], (za + zb) / 2), (outer[2], zb)]
-                        ring += [(q, z + lift) for q, z in zip(reversed(curb), reversed(zs))]
-                        ring = [pz for i, pz in enumerate(ring)
-                                if math.hypot(pz[0][0] - ring[i - 1][0][0], pz[0][1] - ring[i - 1][0][1]) > 0.01]
-                        if not self.streets_mesh.polygon(slot, [(p[0], p[1], z) for p, z in ring], up):
-                            # mixed or odd corners (a street with no sidewalk beside one with):
-                            # pave flush from the pad out to the outer corner instead
-                            self.streets_mesh.fan_open("Road", (c[0], c[1], fill_z),
-                                                       [(p[0], p[1], fill_z) for p in outer])
-                            self.corners.append({"node": nid, "curb": outer, "outer": outer, "kind": "road"})
-                            edge, lift, slot = outer, fill_z - (zs[0] + zs[-1]) / 2, "Road"
-                            self._skirt_corner(c, edge, [zs[0], (zs[0] + zs[-1]) / 2, zs[-1]], lift, slot)
-                            continue
-                    if both_curbed:
-                        rows = [[(q[0], q[1], z + CURB), (q[0], q[1], min(z, fill_z) - 0.02)] for q, z in zip(curb, zs)]
-                        uvs = [[(i, 0.0), (i, CURB)] for i in range(n)]
-                        self.streets_mesh.strip("Curb", rows, uvs,
-                                                lambda r_, c_, rr=rows, cc=c: (cc[0] - rr[r_][0][0], cc[1] - rr[r_][0][1], 0.0))
-                    self.corners.append({"node": nid, "curb": curb, "outer": outer,
-                                         "kind": "sidewalk" if both_curbed else "verge"})
-                    edge = outer
-                ez = zs if len(edge) == n else [zs[0], (zs[0] + zs[-1]) / 2, zs[-1]]
-                self._skirt_corner(c, edge, ez, lift, slot)
+                    self.corners.append({"node": nid, "curb": curb, "outer": outer, "kind": "road"})
+                    continue
+                raised = [e for e in (A, B) if e["curb"] and e["sw"] > 0]
+                curbed = bool(raised)
+                ta, tb = A["z"] + self._top(A), B["z"] + self._top(B)
+                flush_end = None
+                if len(raised) == 1:
+                    # A sidewalk street meets one without: the corner stays raised all round
+                    # and ends in a curb along the other street's end, like a sidewalk's end.
+                    flush_end = B if raised[0] is A else A
+                    ta = tb = max(raised[0]["z"] + CURB, flush_end["z"] + 0.01)
 
-    def _skirt_corner(self, c, edge, ez, lift, slot):
-        """A corner's outer edge, walled down into the ground."""
+                def zq(q):
+                    """Blend the two ends' tops by how far q is from each end's line."""
+                    da = abs((q[0] - A["p"][0]) * A["d"][0] + (q[1] - A["p"][1]) * A["d"][1])
+                    db = abs((q[0] - B["p"][0]) * B["d"][0] + (q[1] - B["p"][1]) * B["d"][1])
+                    # squared, so the top is level for a while off each end's line
+                    return ta if da + db < 1e-6 else ta + (tb - ta) * da * da / (da * da + db * db)
+                slot = "Sidewalk" if curbed else "Verge"
+                nc, no = len(curb), len(outer)
+                hit = _segments_meet(curb[0], outer[0], curb[-1], outer[-1])
+                if hit:  # the two ends' cross-sections cross: only the nook inside them is bare
+                    ring, edge = [(hit, (ta + tb) / 2)], []
+                else:
+                    edge = [(q, zq(q)) for q in outer]
+                    ring = list(edge)
+                ring += [(q, zq(q)) for q in reversed(curb)]
+                ring = self._clean(ring)
+                if not self.streets_mesh.polygon(slot, [(q[0], q[1], z) for q, z in ring], up):
+                    # an outline that crosses itself: pave flush out to the outer line instead
+                    fill(outer)
+                    self.corners.append({"node": nid, "curb": outer, "outer": outer, "kind": "road"})
+                    continue
+                if curbed:  # curb face down to the road fill, where the corner stands above it
+                    rows = [[(q[0], q[1], zq(q)), (q[0], q[1], fill_z - 0.02)] for q in curb]
+                    uvs = [[(i, 0.0), (i, CURB)] for i in range(nc)]
+                    self.streets_mesh.strip("Curb", rows, uvs,
+                                            lambda r_, c_, rr=rows, cc=c: (cc[0] - rr[r_][0][0], cc[1] - rr[r_][0][1], 0.0))
+                if flush_end is not None:  # the curb at the flush street's end
+                    q0 = curb[0] if flush_end is A else curb[-1]
+                    q1 = hit or (outer[0] if flush_end is A else outer[-1])
+                    zl = flush_end["z"] - 0.05
+                    rows = [[(q0[0], q0[1], ta), (q0[0], q0[1], zl)], [(q1[0], q1[1], ta), (q1[0], q1[1], zl)]]
+                    self.streets_mesh.strip("Curb", rows, [[(0, 0), (0, 1)], [(1, 0), (1, 1)]],
+                                            (flush_end["d"][0], flush_end["d"][1], 0.0))
+                if edge:
+                    self._skirt_corner(c, edge, slot)
+                self.corners.append({"node": nid, "curb": curb, "outer": outer,
+                                     "kind": "sidewalk" if curbed else "verge"})
+
+    def _skirt_corner(self, c, edge, slot):
+        """A corner's outer edge ((x, y), top z), walled down into the ground."""
         rows = []
-        for q, z in zip(edge, ez):
-            depth = max(SKIRT, z + lift - self.h(q) + 0.3)
-            rows.append([(q[0], q[1], z + lift), (q[0], q[1], z + lift - depth)])
+        for q, z in edge:
+            depth = max(SKIRT, z - self.h(q) + 0.3)
+            rows.append([(q[0], q[1], z), (q[0], q[1], z - depth)])
         uvs = [[(i, 0.0), (i, 1.0)] for i in range(len(rows))]
         self.streets_mesh.strip(slot, rows, uvs,
                                 lambda r_, c_, rr=rows, cc=c: (rr[r_][0][0] - cc[0], rr[r_][0][1] - cc[1], 0.0))
