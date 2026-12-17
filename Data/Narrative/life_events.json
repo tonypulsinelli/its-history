@@ -1637,9 +1637,9 @@
       "choices": [
         {
           "id": "adult_baby_born_grand",
-          "label": "Bring the baby to meet the grandparents",
+          "label": "Show the baby off to the family",
           "effects": { "affinity": { "value": 0.05, "with": "household" }, "culture.memory": 0.001 },
-          "resultText": "Everyone takes turns holding {newest_child} wrong. One of the grandparents cries and blames the heating."
+          "resultText": "Everyone takes turns holding {newest_child} wrong. Somebody cries and blames the heating."
         },
         {
           "id": "adult_baby_born_new",
@@ -4555,7 +4555,7 @@
       "cooldownYears": 99,
       "location": "home",
       "text": [
-        "The first night in a place of your own. It's small, it smells like the last tenant's cigarettes, and it's yours. The quiet is very loud.",
+        "The first night under a new roof. The boxes aren't unpacked, the kitchen drawer is somebody else's idea of order, and nobody is going to ask where you've been. The quiet is very loud.",
         "You've moved out. Home is being very normal about it. Somebody has already called twice to ask whether you own a can opener.",
         "Your old room still has your posters up. They say it's because they haven't gotten around to it. Nobody believes that, including them."
       ],
