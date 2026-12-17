@@ -3185,6 +3185,23 @@ TEST_CASE(town_hall_can_burn_down_and_is_rebuilt) {
   CHECK(sys::stageOf(w, w.building(w.townHall)) == BuildingStage::Pristine);
   CHECK(w.building(w.townHall).open && w.building(w.townHall).generation == gen + 1);
   {
+    // Lost to neglect (the weekly decay reaching an empty lot): closed, letters kept, rebuilt later.
+    Simulation n(cfg, 3);
+    n.generateTown();
+    TestAgent a2;
+    n.startRun(&a2);
+    World& nw = n.world();
+    nw.cfg.buildings.townHallFireChancePerYear = 0.0;
+    const RecordId kept = nw.addRecord(RecordKind::DeadLetter, kNone, kNone, nw.townHall, "Sealed", {});
+    nw.record(kept).deliverOn = nw.today + 40 * kDaysPerYear;
+    nw.building(nw.townHall).condition = nw.cfg.buildings.emptyLotBelow + 0.01; // one more week of wear
+    nw.cfg.economy.publicRepairCostPerPoint = 1e12;                              // nothing can pay for repairs
+    for (int i = 0; i < 4 && nw.townHallLostOn == kNone; ++i) n.step();
+    CHECK(nw.townHallLostOn != kNone);
+    CHECK(!nw.building(nw.townHall).open);
+    CHECK(!nw.record(kept).destroyed);
+  }
+  {
     // The empty lot day survives a save and load.
     Simulation a(cfg, 3);
     a.generateTown();
