@@ -505,6 +505,19 @@ void UIhUISubsystem::HandleFact(const FIHFactView& Fact)
 	}
 }
 
+void UIhUISubsystem::ShowBriefNews(const FString& Text)
+{
+	if (Text.IsEmpty() || !SimSubsystem)
+	{
+		return;
+	}
+	FIHFactView Shown;
+	Shown.Year = SimSubsystem->GetDate().Year;
+	Shown.Text = IhUI::SafeString(Text);
+	Shown.bInvolvesPlayer = true;
+	OnNews.Broadcast(Shown);
+}
+
 void UIhUISubsystem::HandleAchievement(const FString& Achievement)
 {
 	OnAchievementShown.Broadcast(IhUI::MakeAchievement(Achievement, true));

@@ -130,6 +130,8 @@ private:
 	FText SkipLabel;
 	bool bOfferLiveOut = false;
 	FText LiveOutLabel;
+	// Counts cards shown, so a brief card's timer closes only its own card (UI-22).
+	int32 CardSerial = 0;
 	FName LastMomentId;
 	FText LastMomentLine;
 };
