@@ -187,7 +187,6 @@ bool loadNightLightConfig(const std::string& text, NightLightConfig& out, std::s
 
 StreetLamp evaluateStreetLamp(const NightLightConfig& c, const Config& light, const LightState& outdoor,
                               const StreetLampInput& in) {
-  (void)light;
   StreetLamp o;
   o.color = outdoor.streetLightColor;
   const double upkeep = nlClamp01(in.upkeep);
@@ -253,7 +252,8 @@ HouseWindows evaluateHouseWindows(const NightLightConfig& c, const InteriorConfi
     if (on && in.occupied && in.asleep) {
       on = nlHash01(in.worldSeed, kHouse, in.houseId, in.playedDay, kSaltPorchBed) >= c.porchOffAfterBed;
     }
-    const int64_t spell = in.playedDay / 4; // a burnt-out bulb stays out for a year of seasons
+    // A burnt-out bulb stays out as long as a broken street lamp (repairDays).
+    const int64_t spell = int64_t(std::floor(double(in.playedDay) / c.repairDays));
     if (on && nlHash01(in.worldSeed, kHouse, in.houseId, spell, kSaltPorchDead) < c.porchRunDownDead * (1.0 - upkeep)) {
       on = false;
     }

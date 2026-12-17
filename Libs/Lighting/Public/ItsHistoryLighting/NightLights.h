@@ -41,7 +41,7 @@ struct NightLightConfig {
   Rgb strikeColor;                 // ~#FF5E5E pinkish red, warming to LightState.streetLightColor
   double deadChanceRunDown = 0.3;  // share of lamps out at upkeep 0 (none at upkeep 1)
   double cyclingChanceRunDown = 0.15; // share cycling on and off at upkeep 0
-  double repairDays = 4.0;         // played days a dead or cycling lamp stays that way (4 = a year)
+  double repairDays = 4.0;         // played days a dead or cycling lamp (or burnt-out porch bulb) stays that way (4 = a year)
   double cyclePeriodMin = 40.0;    // seconds per off-on cycle (the engine animates it)
   double cyclePeriodMax = 110.0;
   double globeOffGlow = 0.0;       // globe emissive with the lamp off (0 = dark glass)
