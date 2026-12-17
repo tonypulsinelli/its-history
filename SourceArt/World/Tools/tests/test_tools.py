@@ -1438,6 +1438,30 @@ class SeasonalFoliageTests(unittest.TestCase):
         maple = self.mods["SM_StreetTree_Maple"]
         self.assertIn("lawn", maple.get("variants", []))
 
+    def test_luts_launcher_generates_then_imports(self):
+        """Game/Scripts/ith_world_luts.py: lutgen on Data/World/grades.json into Generated/LUTs, then
+        ith_import_luts (T_LUT_ITH_<id>, the path Lighting's runtime grades load)."""
+        H = self._house(make_unreal_stub())
+        sys.modules.pop("ith_world_luts", None)
+        self.addCleanup(lambda: sys.modules.pop("ith_world_luts", None))
+        L = importlib.import_module("ith_world_luts")
+        import ith_common as C
+        import ith_import_luts as I
+        import lutgen
+        calls = []
+        stubs = {(H, "ensure_numpy"): lambda: calls.append("numpy"),
+                 (L, "ensure_pillow"): lambda: calls.append("pillow"),
+                 (lutgen, "generate"): lambda g, t, out, **k: calls.append(("lutgen", g, t, out)),
+                 (I, "import_luts"): lambda save=True: calls.append("import") or ["T_LUT_ITH_clearday"]}
+        for (mod, attr), fn in stubs.items():
+            self.addCleanup(setattr, mod, attr, getattr(mod, attr))
+            setattr(mod, attr, fn)
+        L.main()
+        self.assertEqual(calls, ["numpy", "pillow",
+                                 ("lutgen", os.path.join(C.DATA_DIR, "grades.json"),
+                                  os.path.join(C.DATA_DIR, "art_tokens.json"), C.LUT_DIR), "import"])
+        self.assertEqual(C.LUT_PATH, "/Game/ItsHistory/World/LUTs")
+
     def test_foliage_master_registered_and_others_unchanged(self):
         H = self._house(make_unreal_stub())
         self.assertEqual(H.MASTERS["M_ITH_Foliage"][2], "foliage")
