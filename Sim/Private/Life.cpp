@@ -186,7 +186,7 @@ PersonId giveBirth(World& w, PersonId motherId) {
   return id;
 }
 
-void kill(World& w, PersonId id, const std::string& cause, DeathKind kind) {
+void kill(World& w, PersonId id, const std::string& cause, DeathKind kind, const char* causeId) {
   Person& p = w.person(id);
   if (!p.alive()) return;
   // A mother close to term: the baby is delivered and survives.
@@ -194,6 +194,7 @@ void kill(World& w, PersonId id, const std::string& cause, DeathKind kind) {
   Person& dead = w.person(id);
   dead.deathDay = w.today;
   dead.causeOfDeath = cause;
+  dead.causeId = causeId ? std::string(causeId) : causeIdOf(cause);
   dead.deathKind = kind;
   if (kind == DeathKind::Suicide) dead.suicide = true;
   dead.pregnancyDue = kNone;
@@ -278,7 +279,7 @@ void killBy(World& w, PersonId victim, PersonId killer, const std::string& cause
   const FactId f = w.addFact(intentional ? FactKind::Killing : FactKind::Death, intentional ? 0.95 : 0.6, ref, text,
                              {killer, victim}, soul);
   w.witness(f);
-  kill(w, victim, cause, intentional ? DeathKind::Killed : DeathKind::Accident);
+  kill(w, victim, cause, intentional ? DeathKind::Killed : DeathKind::Accident, intentional ? "killed_by" : nullptr);
 }
 
 static double daily(double annual) {
@@ -307,7 +308,7 @@ void dailyLife(World& w) {
     const Day lived = w.today - w.person(id).birthDay;
     if (lived > 0 && lived % kDaysPerWeek == 0 && w.rng.chance(weekly(annualIllnessRisk(w, w.person(id))))) {
       const std::string cause = illnessFor(w, w.person(id).ageYears(w.today));
-      kill(w, id, cause, cause == "Old age" ? DeathKind::OldAge : DeathKind::Illness);
+      kill(w, id, cause, causeIdOf(cause) == "old_age" ? DeathKind::OldAge : DeathKind::Illness);
       continue;
     }
     if (w.rng.chance(accidentToday)) {

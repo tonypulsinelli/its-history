@@ -336,7 +336,8 @@ void onDeathLegacy(World& w, PersonId deadId) {
   const TextRef deathRef =
       dead.deathKind == DeathKind::Suicide
           ? simLine("fact.died_suicide", {textPerson("name", deadId), textNumber("age", age)})
-          : simLine("fact.died", {textPerson("name", deadId), textKey("cause", dead.causeOfDeath), textNumber("age", age)});
+          : simLine("fact.died", {textPerson("name", deadId), textTemplate("cause", "Narrative_SimFallbacks/cause." + dead.causeId),
+                                  textPerson("killer", dead.killedBy), textNumber("age", age)});
   const FactId f = w.addFact(FactKind::Death, std::min(1.0, 0.35 + 0.08 * mourners), deathRef, text, {deadId});
   w.witness(f, kin);
   std::string record;
@@ -478,7 +479,11 @@ static void decayRecords(World& w) {
     double rate;
     const Building& where = w.building(r.location == kNone ? w.townHall : r.location);
     const BuildingStage st = stageOf(w, where);
-    if (st == BuildingStage::EmptyLot) {
+    // The archive burned with Town Hall (QA-23), but papers filed while it's down are
+    // kept somewhere makeshift: they wear as a neglected archive instead of vanishing.
+    const bool archive = r.location == kNone || r.location == w.townHall;
+    const bool waitingLetter = r.kind == RecordKind::DeadLetter && !r.delivered && r.deliverOn != kNone;
+    if (st == BuildingStage::EmptyLot && !archive && !waitingLetter) {
       r.destroyed = true;
       continue;
     }

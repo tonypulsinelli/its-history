@@ -16,7 +16,7 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 18; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 20; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
                                   // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
@@ -35,6 +35,8 @@ constexpr uint32_t kVersion = 18; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   //     economy.startBusinessCost, narrative.midwifeFamily (QA-19)
                                   // 17: TextRef on Fact and Record (SIM-27)
                                   // 18: health.medicineCourseCost, noClinicMedicineCostFactor, medicineRenewDays (QA-08)
+                                  // 19: Person::causeId (SIM-28)
+                                  // 20: World::peakPopulation/townHallFellOn, economy.publicRepairReserve and Town Hall fire (QA-23)
 } // namespace
 
 struct Access {
@@ -78,6 +80,7 @@ template <class A> void io(A& a, Person& p) {
   a.day(p.birthDay);
   a.day(p.deathDay);
   a.str(p.causeOfDeath);
+  a.str(p.causeId);
   a.u64(p.seed);
   a.e(p.deathKind, DeathKind::Suicide);
   a.b(p.suicide);
@@ -386,6 +389,8 @@ template <class A> void Access::world(A& a, World& w) {
   vec(a, w.souls, 40, [](A& ar, Soul& s) { io(ar, s); });
   io(a, w.culture);
   a.f64(w.treasury);
+  a.i32(w.peakPopulation);
+  a.day(w.townHallFellOn);
   a.ref(w.school, Ref::Building);
   a.ref(w.townHall, Ref::Building);
   a.ref(w.cemetery, Ref::Building);

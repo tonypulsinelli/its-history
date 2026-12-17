@@ -173,7 +173,13 @@
     "startBusinessCost": 800,
     "schoolEducationPerWeek": 0.0019,
     "startingWealthPerHousehold": 120,
-    "startingTreasury": 800
+    "startingTreasury": 800,
+    "publicRepairReserve": 400,
+    "hardTimesPopulationShare": 0.5,
+    "hardTimesProsperityBelow": 0.3,
+    "townHallFireChancePerYear": 0.02,
+    "rebuildTownHallCost": 2000,
+    "townHallRebuildAfterYears": 20
   },
   "buildings": {
     "decayOccupiedPerWeek": 0.05,

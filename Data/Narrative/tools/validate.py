@@ -34,7 +34,7 @@ SIM_TOKENS = {
     "name", "other", "third", "mother", "father", "child", "namesake", "ancestor",
     "past", "testator", "place", "people", "family", "streets", "event", "year",
     "born", "died", "age", "cause", "fact", "epitaph", "achievement", "loop",
-    "his", "relation", "features", "omen", "omens",
+    "relation", "features", "omen", "omens", "name_g", "ancestor_g", "killer",
 }
 SIM_ID_RE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
 
@@ -138,6 +138,14 @@ def walk(file, node, path="", key=None):
         for tok in TOKEN_RE.findall(node):
             if tok not in (SIM_TOKENS if file == "sim_fallbacks" else TOKENS):
                 err(file, path, f"unknown token {{{tok}}}")
+        if file == "sim_fallbacks":
+            for gm in re.finditer(r"\|gender\(", node):
+                close = node.find(")", gm.end())
+                forms = node[gm.end():close].split(",") if close >= 0 else []
+                if close < 0 or "(" in node[gm.end():close]:
+                    err(file, path, f"|gender( block has no closing ')': \"{node[:80]}\"")
+                elif len(forms) != 3 or any(not f.strip() or f != f.strip() for f in forms):
+                    err(file, path, f"|gender(...) needs exactly 3 non-empty forms (masculine,feminine,neuter) with no spaces around commas: \"{node[:80]}\"")
         for slot in SLOT_RE.findall(node):
             if slot not in SLOTS:
                 err(file, path, f"unknown [[{slot}]] slot")

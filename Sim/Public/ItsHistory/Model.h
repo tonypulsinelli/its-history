@@ -60,7 +60,8 @@ struct Person {
   Sex sex = Sex::Female;
   Day birthDay = 0;
   Day deathDay = kNone;
-  std::string causeOfDeath;
+  std::string causeOfDeath; // English, for show (a cache); compare causeId instead
+  std::string causeId;      // SIM-28: the cause as an id ("old_age", "car_accident", "killed_by")
   uint64_t seed = 0; // stable per-person seed (appearance); with mother/father ids
   DeathKind deathKind = DeathKind::None; // set by the sim at death
   bool suicide = false; // the player chose to end this life (deathKind == Suicide)
