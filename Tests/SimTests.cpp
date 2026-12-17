@@ -4497,6 +4497,27 @@ TEST_CASE(causes_are_ids_and_pronouns_come_from_gender_args) {
   CHECK(w.say(line("t.two", {textPerson("name", woman), textKey("name_g", "neuter")}), "english") == "english");
 }
 
+TEST_CASE(moving_into_a_house_shows_in_moved_in_and_bought_by_conditions) {
+  Fixture f(12);
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 30);
+  const PersonId me = f.me().id;
+  w.today += 2000; // well past the founding moves
+  bool parsed = false;
+  CHECK(!sys::conditionHolds(w, me, "fact.MovedIn of self within 30 days", parsed) && parsed);
+  CHECK(!sys::conditionHolds(w, me, "deed.boughtBy(self.household) within 30 days", parsed) && parsed);
+  const HouseholdId hh = sys::newHouseholdFor(w, me, w.person(me).lastName);
+  const BuildingId house = sys::findFreeHouse(w);
+  CHECK(house != kNone);
+  if (house == kNone) return;
+  sys::moveHousehold(w, hh, house);
+  CHECK(sys::conditionHolds(w, me, "fact.MovedIn of self within 30 days", parsed) && parsed);
+  CHECK(sys::conditionHolds(w, me, "deed.boughtBy(self.household) within 30 days", parsed) && parsed);
+  w.today += 31;
+  CHECK(!sys::conditionHolds(w, me, "fact.MovedIn of self within 30 days", parsed) && parsed);
+  CHECK(!sys::conditionHolds(w, me, "deed.boughtBy(self.household) within 30 days", parsed) && parsed);
+}
+
 TEST_CASE(life_event_cause_conditions_compare_ids) {
   // Narrative writes causes in English ('Old age'); the sim compares them as ids.
   Fixture f(12);

@@ -404,6 +404,8 @@ and the report says which condition):
   "workplace not open" test would never see them still employed).
 - `fact.Birth of a living self.child within N days`: like the plain form, but only a child still alive (SIM-26)
 - `fact.MovedOut of self within N days`: they left a household holding a parent of theirs for one with no parent in it (own home, a partner's, a couple's new house) (SIM-26; `Person::leftHomeOn`, a witnessed MovedOut fact and the permanent flag `leftHome`; emigration doesn't count)
+- `fact.MovedIn of self within N days`: self is named on a MovedIn fact at most N days old (moved into a house, was taken in, or arrived in town) (SIM-31)
+- `deed.boughtBy(self.household) within N days`: a Deed at most N days old, to someone in self's household, for a move into a house; a bare lot or an inheritance doesn't count (SIM-31)
 - `!<any condition>`. A value that can't be read (no such person, no memory)
   never holds, negated or not.
 - Your last life: `soul.previous` is the incarnation before this one.

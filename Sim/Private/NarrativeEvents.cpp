@@ -444,6 +444,9 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
     if (within("fact.MovedOut of self within ", "leftHomeWithin")) return true; // left a parent's home (SIM-26)
     if (within("fact.MovedIn next door within ", "movedInNextDoorWithin")) return true;
     if (within("fact.MovedIn of other within ", "otherMovedInWithin")) return true;
+    if (within("fact.MovedIn of self within ", "selfMovedInWithin")) return true;
+    // A deed for a house the household moved into (not a bare lot, not an inheritance).
+    if (within("deed.boughtBy(self.household) within ", "householdBoughtHomeWithin")) return true;
   }
   if (s == "today == self.birthday") {
     c.kind = EventCond::Truthy;
@@ -1198,6 +1201,30 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
               break;
             }
           }
+      } else if (k == "selfMovedInWithin") {
+        // A MovedIn fact naming self, at most N days old.
+        if (me)
+          for (size_t i = w.facts.size(); i-- > 0 && w.today - w.facts[i].day <= Day(c.rhs);) {
+            const Fact& f = w.facts[i];
+            if (f.kind == FactKind::MovedIn && std::find(f.actors.begin(), f.actors.end(), sc.self) != f.actors.end()) {
+              r = true;
+              break;
+            }
+          }
+      } else if (k == "householdBoughtHomeWithin") {
+        // A Deed at most N days old, to someone in self's household, for a move into a house.
+        if (me && me->household != kNone) {
+          const Household& hh = w.household(me->household);
+          for (size_t i = w.records.size(); i-- > 0 && w.today - w.records[i].writtenOn <= Day(c.rhs);) {
+            const Record& rec = w.records[i];
+            if (rec.kind != RecordKind::Deed || rec.facts.empty()) continue;
+            if (w.facts[size_t(rec.facts[0])].kind != FactKind::MovedIn) continue;
+            if (std::find(hh.members.begin(), hh.members.end(), rec.subject) != hh.members.end()) {
+              r = true;
+              break;
+            }
+          }
+        }
       } else if (k == "movedInNextDoorWithin") {
         r = me && !newNeighbors(w, sc.self, Day(c.rhs), false).empty();
       } else if (k == "storm") r = w.stormUntil != kNone && w.today < w.stormUntil;
