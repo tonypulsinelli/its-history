@@ -979,7 +979,7 @@ Agreed with Localization (Docs/Studios/localization.md, asks UI-LOC-2 and UI-LOC
   (`ItsHistoryUI/UIText.h`). A key with no row renders as the key itself.
   Libs/UI links four files of Libs/Localization (Plural, Parse, Format,
   StringTable); Unreal compiles them through `Private/Lib/LocLib_<Name>.cpp`.
-- **Loading:** standalone builds (ctest, QA's LibFuzz2) define `IH_UI_STRINGS_DIR`
+- **Loading:** standalone builds (ctest; QA's LibFuzz2 from its PR #270) define `IH_UI_STRINGS_DIR`
   and load on first use. Unreal: `IhUI::LoadUiText()` at `UIhUISubsystem::Initialize`
   reads `Content/ItsHistory/Core/Data/UI/` (staged by ItsHistoryUI.Build.cs) or the
   repo's `Libs/UI/Strings`, then overlays

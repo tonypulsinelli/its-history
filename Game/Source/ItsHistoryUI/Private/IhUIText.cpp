@@ -37,15 +37,18 @@ namespace
 		return Read;
 	}
 
-	// First folder that holds the given table set: the packaged copy, else the repo.
+	// First folder holding any UI table (a translation may cover only some):
+	// the packaged copy, else the repo.
 	FString IhFirstDirWith(const TArray<FString>& Dirs)
 	{
-		const std::string& First = ih::ui::uiTextTables().front();
 		for (const FString& Dir : Dirs)
 		{
-			if (IFileManager::Get().FileExists(*(Dir / (FString(UTF8_TO_TCHAR(First.c_str())) + TEXT(".csv")))))
+			for (const std::string& Stem : ih::ui::uiTextTables())
 			{
-				return Dir;
+				if (IFileManager::Get().FileExists(*(Dir / (FString(UTF8_TO_TCHAR(Stem.c_str())) + TEXT(".csv")))))
+				{
+					return Dir;
+				}
 			}
 		}
 		return FString();
