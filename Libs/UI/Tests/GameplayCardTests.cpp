@@ -118,6 +118,8 @@ TEST_CASE(ui_gpl_dare_card_shows_the_sims_chance_first) {
   t.label = "Ride the cart down Church Lane";
   c = buildDareCard(t);
   CHECK(!c.warning && c.body.find("kill") == std::string::npos);
+  // Every dare recommends "Not today" (the card focuses it first), never "Do it".
+  CHECK(!c.choices[0].recommended && c.choices[1].recommended && c.choices[1].label == "Not today");
   checkClean(c);
 }
 

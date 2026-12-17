@@ -37,7 +37,8 @@ Studio README, licences and pipeline: [`SourceArt/Animation/`](../../SourceArt/A
   - `MoodTag` (Motion Matching), `BodyAdditiveRow` + weight, and `FaceRow` (the planner's face wins).
   - `HeightBand` when `SetPartner` names the other person.
   - `Role`: call `SetPartner(other, Initiator)` on the person who starts the row and
-    `SetPartner(other, Partner)` on the other. The partner plays the initiator's row
+    `SetPartner(other, Partner)` on the other. The router does this itself from
+    `AIHCharacter::OnInteractionPartnerChanged` (Slice, PR #185), bound in BeginPlay. The partner plays the initiator's row
     (`ihanim::partnerIntent`, role b clip). Content rules are checked for both stages on both
     sides: an adult never plays a romance or adult-only row toward a minor (slow dance still lists teens).
     If the initiator is refused, the partner is refused too. Until the initiator has resolved an
@@ -177,3 +178,18 @@ Rules (`desiredGait`, `Data/Animation/gait.csv` per stage):
 What the PC run must check: the module builds (new struct, new UFUNCTIONs, new lib file); with
 `ih.anim.mm 1`, a baby under 0.75 years crawls slowly, a toddler toddles, an elder never
 breaks into a jog, and `DesiredSpeedCmS` for an adult at the default pace (180) is 135 x height / 172 cm.
+
+## ANM-10 first-playable body (OPS-13)
+
+`UIHPlayerBodyComponent` (added to every AIHCharacter by the router) puts GASP's
+`SKM_UEFN_Mannequin` on `ACharacter::GetMesh()` for the player, hides the wooden pegs and runs
+`UIHLocoAnimInstance`: a native anim instance (custom proxy, no AnimGraph asset) that blends
+GASP's own idle, walk and run loops by ground speed (walk and run in phase, root bone pinned,
+children read at adult size). Same skeleton as the clips, so nothing is retargeted.
+- `ih.anim.body` 0 off, 1 player (default), 2 everyone. Stands down while `ih.anim.mm` is 1.
+- Clips are found by name under `/Game/ItsHistory/Animation/GASP/Characters/UEFN_Mannequin/Animations`
+  (asset registry, so cooked builds work); `ih.anim.body.idle|walk|run` take object paths to override.
+  `ih.anim.body.walkspeed|runspeed` (160 / 450 cm/s) set the speeds where the loops play at rate 1.
+- Missing mesh or clips: one warning in the log, the pegs stay. The log line
+  `ih.anim.body: N clips under ...; idle X, walk Y, run Z` names what it picked.
+- Stopgap until MetaHuman bodies and Motion Matching (ANM-03) land; the sim hash is untouched.

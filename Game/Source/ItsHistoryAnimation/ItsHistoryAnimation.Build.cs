@@ -36,6 +36,8 @@ public class ItsHistoryAnimation : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "ItsHistorySim"
 		});
+		// ANM-10: UIHPlayerBodyComponent finds GASP's loops by name in the asset registry.
+		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry" });
 
 		// Packaged builds read the tables from Content/ItsHistory/Core/Data/ (NonUFS, like
 		// the NPC and Narrative data); editor builds also fall back to the repo's Data/.

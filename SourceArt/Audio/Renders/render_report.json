@@ -610,5 +610,176 @@
   "peakDb": -8,
   "rmsDb": -26.76,
   "loop": false
+ },
+ {
+  "id": "VEH_Car80s_Idle",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Car80s_Idle.wav",
+  "seconds": 10,
+  "channels": 1,
+  "peakDb": -8.94,
+  "rmsDb": -22,
+  "loop": true
+ },
+ {
+  "id": "VEH_Car80s_Drive",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Car80s_Drive.wav",
+  "seconds": 10,
+  "channels": 1,
+  "peakDb": -7.72,
+  "rmsDb": -20,
+  "loop": true
+ },
+ {
+  "id": "VEH_Car90s_Idle",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Car90s_Idle.wav",
+  "seconds": 10,
+  "channels": 1,
+  "peakDb": -13.28,
+  "rmsDb": -24,
+  "loop": true
+ },
+ {
+  "id": "VEH_Car90s_Drive",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Car90s_Drive.wav",
+  "seconds": 10,
+  "channels": 1,
+  "peakDb": -8.43,
+  "rmsDb": -21,
+  "loop": true
+ },
+ {
+  "id": "VEH_CarModern_Idle",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_CarModern_Idle.wav",
+  "seconds": 10,
+  "channels": 1,
+  "peakDb": -16.96,
+  "rmsDb": -28,
+  "loop": true
+ },
+ {
+  "id": "VEH_CarModern_Drive",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_CarModern_Drive.wav",
+  "seconds": 10,
+  "channels": 1,
+  "peakDb": -9.16,
+  "rmsDb": -22,
+  "loop": true
+ },
+ {
+  "id": "VEH_EV_Drive",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_EV_Drive.wav",
+  "seconds": 10,
+  "channels": 1,
+  "peakDb": -10.31,
+  "rmsDb": -24,
+  "loop": true
+ },
+ {
+  "id": "VEH_Truck_Idle",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Truck_Idle.wav",
+  "seconds": 10,
+  "channels": 1,
+  "peakDb": -3,
+  "rmsDb": -22.09,
+  "loop": true
+ },
+ {
+  "id": "VEH_Truck_Drive",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Truck_Drive.wav",
+  "seconds": 10,
+  "channels": 1,
+  "peakDb": -5.54,
+  "rmsDb": -19,
+  "loop": true
+ },
+ {
+  "id": "VEH_Bus_Idle",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Bus_Idle.wav",
+  "seconds": 12,
+  "channels": 1,
+  "peakDb": -3.51,
+  "rmsDb": -20,
+  "loop": true
+ },
+ {
+  "id": "VEH_Bus_Drive",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Bus_Drive.wav",
+  "seconds": 12,
+  "channels": 1,
+  "peakDb": -4.55,
+  "rmsDb": -18,
+  "loop": true
+ },
+ {
+  "id": "VEH_Bike_Freewheel",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Bike_Freewheel.wav",
+  "seconds": 8,
+  "channels": 1,
+  "peakDb": -5.88,
+  "rmsDb": -28,
+  "loop": true
+ },
+ {
+  "id": "VEH_Rattle",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Rattle.wav",
+  "seconds": 12,
+  "channels": 1,
+  "peakDb": -3,
+  "rmsDb": -32.61,
+  "loop": true
+ },
+ {
+  "id": "VEH_Bus_Brake",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Bus_Brake.wav",
+  "seconds": 1.635,
+  "channels": 1,
+  "peakDb": -3,
+  "rmsDb": -30.2,
+  "loop": false
+ },
+ {
+  "id": "VEH_Bus_Door",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Bus_Door.wav",
+  "seconds": 1.633,
+  "channels": 1,
+  "peakDb": -3,
+  "rmsDb": -27.56,
+  "loop": false
+ },
+ {
+  "id": "VEH_Bike_Bell",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Bike_Bell.wav",
+  "seconds": 1.231,
+  "channels": 1,
+  "peakDb": -3,
+  "rmsDb": -19.23,
+  "loop": false
+ },
+ {
+  "id": "VEH_Horn_Old",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Horn_Old.wav",
+  "seconds": 0.854,
+  "channels": 1,
+  "peakDb": -3,
+  "rmsDb": -16.59,
+  "loop": false
+ },
+ {
+  "id": "VEH_Horn_Modern",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Horn_Modern.wav",
+  "seconds": 0.642,
+  "channels": 1,
+  "peakDb": -3,
+  "rmsDb": -15.99,
+  "loop": false
+ },
+ {
+  "id": "VEH_Horn_Bus",
+  "file": "SourceArt/Audio/Renders/Vehicles/SW_ITH_VEH_Horn_Bus.wav",
+  "seconds": 1.109,
+  "channels": 1,
+  "peakDb": -3,
+  "rmsDb": -15.83,
+  "loop": false
  }
 ]

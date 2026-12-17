@@ -21,7 +21,7 @@
 
 #include <cmath>
 
-namespace ihv {
+namespace ihveh {
 
 namespace {
 
@@ -337,4 +337,4 @@ Fleet buildFleet(const Config& c, const Town& town) {
   return out;
 }
 
-} // namespace ihv
+} // namespace ihveh

@@ -10,6 +10,9 @@
 namespace ihi {
 namespace {
 
+constexpr double kMaxNumber = 1e6; // cm, days, money: all far below this
+constexpr int kMaxFloor = 9;
+
 struct Table {
   std::vector<std::string> header;
   std::vector<std::vector<std::string>> rows;
@@ -80,11 +83,14 @@ public:
     char* end = nullptr;
     out = std::strtod(v.c_str(), &end);
     if (v.empty() || end == nullptr || *end != '\0') return fail(t_.lines[r], std::string(col) + " '" + v + "' is not a number");
+    // Reject nan/inf and absurd sizes (QA-LF-INT-2): nothing in a house is a kilometre long.
+    if (!(out >= -kMaxNumber && out <= kMaxNumber)) return fail(t_.lines[r], std::string(col) + " '" + v + "' is out of range");
     return true;
   }
   bool integer(size_t r, const char* col, int& out) {
     double d = 0;
     if (!num(r, col, d)) return false;
+    if (!(d >= -1e6 && d <= 1e6)) return fail(t_.lines[r], std::string(col) + " is out of range");
     out = int(d);
     if (double(out) != d) return fail(t_.lines[r], std::string(col) + " must be a whole number");
     return true;
@@ -99,6 +105,11 @@ public:
   bool rect(size_t r, Rect& out) {
     if (!num(r, "x0", out.x0) || !num(r, "y0", out.y0) || !num(r, "x1", out.x1) || !num(r, "y1", out.y1)) return false;
     if (out.x0 >= out.x1 || out.y0 >= out.y1) return fail(t_.lines[r], "box is empty or inverted");
+    return true;
+  }
+  bool floorNo(size_t r, int& out) {
+    if (!integer(r, "floor", out)) return false;
+    if (out < 0 || out > kMaxFloor) return fail(t_.lines[r], "floor must be 0.." + std::to_string(kMaxFloor));
     return true;
   }
   bool fail(int line, const std::string& what) {
@@ -122,7 +133,7 @@ bool parseRooms(Reader& rd, Data& d) {
     room.id = rd.s(r, "id");
     room.kind = rd.s(r, "kind");
     room.label = rd.s(r, "label");
-    if (!rd.integer(r, "floor", room.floor) || !rd.rect(r, room.box)) return false;
+    if (!rd.floorNo(r, room.floor) || !rd.rect(r, room.box)) return false;
     if (d.room(room.house, room.id) != nullptr) return rd.fail(rd.line(r), "duplicate room " + room.id);
     d.rooms.push_back(room);
   }
@@ -136,7 +147,7 @@ bool parseKeepouts(Reader& rd, Data& d) {
     k.house = rd.s(r, "house");
     k.id = rd.s(r, "id");
     k.why = rd.s(r, "why");
-    if (!rd.integer(r, "floor", k.floor) || !rd.rect(r, k.box)) return false;
+    if (!rd.floorNo(r, k.floor) || !rd.rect(r, k.box)) return false;
     d.keepouts.push_back(k);
   }
   return true;
@@ -220,13 +231,105 @@ bool parseRecords(Reader& rd, Data& d) {
   return true;
 }
 
+bool parseWindows(Reader& rd, Data& d) {
+  if (!rd.need({"house", "room", "id", "floor", "x", "y", "sill", "width", "height", "azimuth", "size", "curtain", "note"}))
+    return false;
+  for (size_t r = 0; r < rd.rows(); ++r) {
+    Window w;
+    w.house = rd.s(r, "house");
+    w.room = rd.s(r, "room");
+    w.id = rd.s(r, "id");
+    w.curtain = rd.s(r, "curtain");
+    w.note = rd.s(r, "note");
+    if (!rd.floorNo(r, w.floor) || !rd.num(r, "x", w.x) || !rd.num(r, "y", w.y) || !rd.num(r, "sill", w.sill) ||
+        !rd.num(r, "width", w.width) || !rd.num(r, "height", w.height) || !rd.num(r, "azimuth", w.azimuth) ||
+        !rd.num(r, "size", w.size))
+      return false;
+    if (w.width <= 0 || w.height <= 0) return rd.fail(rd.line(r), "window has no glass");
+    if (w.azimuth < 0 || w.azimuth >= 360) return rd.fail(rd.line(r), "azimuth must be 0..359");
+    if (w.size < 0 || w.size > 1) return rd.fail(rd.line(r), "size must be 0..1");
+    if (d.room(w.house, w.room) == nullptr) return rd.fail(rd.line(r), "no room " + w.house + "/" + w.room);
+    if (d.room(w.house, w.room)->floor != w.floor) return rd.fail(rd.line(r), "floor differs from room " + w.room);
+    for (const Window& o : d.windows) {
+      if (o.house == w.house && o.id == w.id) return rd.fail(rd.line(r), "duplicate window " + w.id);
+    }
+    d.windows.push_back(w);
+  }
+  return true;
+}
+
+bool parseStoreys(Reader& rd, Data& d) {
+  if (!rd.need({"house", "floor", "z", "height", "note"})) return false;
+  for (size_t r = 0; r < rd.rows(); ++r) {
+    Storey st;
+    st.house = rd.s(r, "house");
+    if (!rd.floorNo(r, st.floor) || !rd.num(r, "z", st.z) || !rd.num(r, "height", st.height)) return false;
+    if (st.height <= 0) return rd.fail(rd.line(r), "height must be positive");
+    for (const Storey& o : d.storeys) {
+      if (o.house == st.house && o.floor == st.floor) return rd.fail(rd.line(r), "duplicate floor");
+    }
+    d.storeys.push_back(st);
+  }
+  return true;
+}
+
+bool validFloors(const std::string& list) {
+  if (list == "*" || list == "-") return true;
+  std::string cur;
+  for (size_t i = 0; i <= list.size(); ++i) {
+    if (i == list.size() || list[i] == '|') {
+      if (cur.size() != 1 || cur[0] < '0' || cur[0] > char('0' + kMaxFloor)) return false;
+      cur.clear();
+    } else {
+      cur += list[i];
+    }
+  }
+  return true;
+}
+
+bool parseRecipeRows(Reader& rd, Data& d) {
+  if (!rd.need({"building_kind", "workplace", "recipe", "job_tag", "opens", "closes", "work_floors", "note"})) return false;
+  static const char* const kKinds[] = {"House", "School", "TownHall", "Cemetery", "Workplace"};
+  for (size_t r = 0; r < rd.rows(); ++r) {
+    RecipeRow row;
+    row.kind = rd.s(r, "building_kind");
+    row.workplace = rd.s(r, "workplace");
+    row.recipe = rd.s(r, "recipe");
+    row.jobTag = rd.s(r, "job_tag");
+    row.workFloors = rd.s(r, "work_floors");
+    row.note = rd.s(r, "note");
+    bool knownKind = false;
+    for (const char* k : kKinds) knownKind = knownKind || row.kind == k;
+    if (!knownKind) return rd.fail(rd.line(r), "unknown building_kind '" + row.kind + "'");
+    if (row.workplace.empty() || row.recipe.empty()) return rd.fail(rd.line(r), "workplace and recipe can't be empty");
+    if (row.jobTag != "-" && (row.jobTag.rfind("job_", 0) != 0 || row.jobTag.size() <= 4))
+      return rd.fail(rd.line(r), "job_tag must be '-' or job_<name>");
+    const bool opens = rd.s(r, "opens") != "-", closes = rd.s(r, "closes") != "-";
+    if (opens != closes) return rd.fail(rd.line(r), "give both opens and closes, or neither");
+    if (opens) {
+      if (!rd.num(r, "opens", row.opens) || !rd.num(r, "closes", row.closes)) return false;
+      if (row.opens < 0 || row.opens > 24 || row.closes < 0 || row.closes > 24)
+        return rd.fail(rd.line(r), "opening hours must be 0..24");
+      row.hasHours = true;
+    }
+    if (!validFloors(row.workFloors)) return rd.fail(rd.line(r), "work_floors must be '*', '-' or floors like 0|1");
+    for (const RecipeRow& o : d.recipes) {
+      if (o.kind == row.kind && o.workplace == row.workplace)
+        return rd.fail(rd.line(r), "duplicate row " + row.kind + "/" + row.workplace);
+    }
+    d.recipes.push_back(row);
+  }
+  return true;
+}
+
 bool parseLooks(Reader& rd, Data& d) {
   if (!rd.need({"stage", "wear_min", "wear_max", "look", "floors"})) return false;
   for (size_t r = 0; r < rd.rows(); ++r) {
     LookRow l;
     l.stage = rd.s(r, "stage");
     l.look = rd.s(r, "look");
-    if (!rd.num(r, "wear_min", l.wearMin) || !rd.num(r, "wear_max", l.wearMax) || !rd.integer(r, "floors", l.floors))
+    if (!rd.num(r, "wear_min", l.wearMin) || !rd.num(r, "wear_max", l.wearMax) || !rd.integer(r, "floors", l.floors) ||
+        l.floors < 0 || l.floors > kMaxFloor + 1)
       return false;
     if (!d.looks.empty() && d.looks.back().wearMax != l.wearMin) return rd.fail(rd.line(r), "stages must touch");
     d.looks.push_back(l);
@@ -312,9 +415,29 @@ std::vector<const Prop*> Data::group(const std::string& g) const {
   return out;
 }
 
+// House A's floors: the fallback for a recipe or floor storeys.csv doesn't list.
+constexpr double kDefaultFloorZ[2] = {40.0, 360.0};
+constexpr double kDefaultCeiling[2] = {300.0, 280.0};
+
+double Data::floorZ(const std::string& house, int floor) const {
+  for (const Storey& s : storeys) {
+    if (s.house == house && s.floor == floor) return s.z;
+  }
+  return kDefaultFloorZ[floor > 0 ? 1 : 0];
+}
+
+double Data::ceilingHeight(const std::string& house, int floor) const {
+  for (const Storey& s : storeys) {
+    if (s.house == house && s.floor == floor) return s.height;
+  }
+  return kDefaultCeiling[floor > 0 ? 1 : 0];
+}
+
 const std::vector<std::string>& fileNames() {
-  static const std::vector<std::string> names = {"tuning.csv", "rooms.csv",   "keepout.csv", "slots.csv", "props.csv",
-                                                 "clutter.csv", "records.csv", "looks.csv",   "params.csv"};
+  static const std::vector<std::string> names = {"tuning.csv",  "rooms.csv",   "keepout.csv", "slots.csv",
+                                                 "props.csv",   "clutter.csv", "records.csv", "looks.csv",
+                                                 "params.csv",  "storeys.csv", "windows.csv",
+                                                 "recipes.csv"};
   return names;
 }
 
@@ -330,9 +453,47 @@ bool parseFile(const std::string& name, const std::string& text, Data& out, std:
   if (name == "looks.csv") return parseLooks(rd, out);
   if (name == "params.csv") return parseParams(rd, out);
   if (name == "tuning.csv") return parseTuning(rd, out);
+  if (name == "storeys.csv") return parseStoreys(rd, out);
+  if (name == "windows.csv") return parseWindows(rd, out);
+  if (name == "recipes.csv") return parseRecipeRows(rd, out);
   error = name + ": unknown file";
   return false;
 }
+
+namespace {
+// Every room must stand on a storey its building has (QA-LF-INT-1): a house
+// storeys.csv doesn't list has House A's two floors.
+bool checkFloors(const Data& d, std::string& error) {
+  for (const Room& room : d.rooms) {
+    bool listed = false, any = false;
+    for (const Storey& st : d.storeys) {
+      if (st.house != room.house) continue;
+      any = true;
+      listed = listed || st.floor == room.floor;
+    }
+    if (any ? !listed : room.floor > 1) {
+      error = "rooms.csv: room " + room.house + "/" + room.id + " is on floor " + std::to_string(room.floor) +
+              ", which storeys.csv doesn't list";
+      return false;
+    }
+  }
+  return true;
+}
+
+// Every recipe recipes.csv names has rooms (INT-06): a typo would leave buildings bare.
+bool checkRecipes(const Data& d, std::string& error) {
+  for (const RecipeRow& row : d.recipes) {
+    if (row.recipe == "-") continue;
+    bool rooms = false;
+    for (const Room& room : d.rooms) rooms = rooms || room.house == row.recipe;
+    if (!rooms) {
+      error = "recipes.csv: " + row.kind + "/" + row.workplace + " names recipe " + row.recipe + ", which rooms.csv doesn't have";
+      return false;
+    }
+  }
+  return true;
+}
+} // namespace
 
 bool loadDir(const std::string& dir, Data& out, std::string& error) {
   for (const std::string& name : fileNames()) {
@@ -343,7 +504,7 @@ bool loadDir(const std::string& dir, Data& out, std::string& error) {
     }
     if (!parseFile(name, text, out, error)) return false;
   }
-  return true;
+  return checkFloors(out, error) && checkRecipes(out, error);
 }
 
 } // namespace ihi

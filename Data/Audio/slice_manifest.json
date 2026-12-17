@@ -1,5 +1,5 @@
 {
- "_about": "Slice sound set (card AUD-02). Every file is original, synthesised by SourceArt/Audio/Demo/index.html and rendered by SourceArt/Audio/Tools/render.mjs into SourceArt/Audio/Renders/<folder>/<asset>.wav (44.1 kHz, 16-bit). The Unreal import (Game/Scripts/ith_audio_import.py) brings them into /Game/ItsHistory/Audio/<folder>/ and fills DA_ITH_AudioSet: 'events' are UIHAudioSet.Events keys, audioSetField names the other UIHAudioSet field. Loops are seamless. Key is life 1 (D). Keys Footstep.<Surface>.<n> and Amb.Decayed.<Day|Night> are not fired by the sim: the audio director (AUD-03) looks them up in Events. Keys in eventsNotMapped are removed from DA_ITH_AudioSet by the import, so a sound moved to the director never plays twice.",
+ "_about": "Slice sound set (card AUD-02). Every file is original, synthesised by SourceArt/Audio/Demo/index.html and rendered by SourceArt/Audio/Tools/render.mjs into SourceArt/Audio/Renders/<folder>/<asset>.wav (44.1 kHz, 16-bit). The Unreal import (Game/Scripts/ith_audio_import.py) brings them into /Game/ItsHistory/Audio/<folder>/ and fills DA_ITH_AudioSet: 'events' are UIHAudioSet.Events keys, audioSetField names the other UIHAudioSet field. Loops are seamless. Key is life 1 (D). Keys Footstep.<Surface>.<n> and Amb.Decayed.<Day|Night> are not fired by the sim: the audio director (AUD-03) looks them up in Events. Kind 'vehicle' (folder Vehicles) is mono and dry, length from the engine's GAME entry; its event keys are the sound ids (VEH_*), which the game's vehicle audio looks up. Keys in eventsNotMapped are removed from DA_ITH_AudioSet by the import, so a sound moved to the director never plays twice.",
  "eventsNotMapped": {
   "Fact.Conception": "Never voiced: intimacy stays off-screen",
   "Fact.Sabotage": "Verb.Sabotage already plays",
@@ -969,6 +969,279 @@
    ],
    "peakDb": -8,
    "surface": "Gravel"
+  },
+  {
+   "id": "VEH_Car80s_Idle",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Car80s_Idle",
+   "loop": true,
+   "mono": true,
+   "seed": 300,
+   "events": [
+    "VEH_Car80s_Idle"
+   ],
+   "seconds": 10,
+   "rmsDb": -22,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Car80s_Drive",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Car80s_Drive",
+   "loop": true,
+   "mono": true,
+   "seed": 301,
+   "events": [
+    "VEH_Car80s_Drive"
+   ],
+   "seconds": 10,
+   "rmsDb": -20,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Car90s_Idle",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Car90s_Idle",
+   "loop": true,
+   "mono": true,
+   "seed": 302,
+   "events": [
+    "VEH_Car90s_Idle"
+   ],
+   "seconds": 10,
+   "rmsDb": -24,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Car90s_Drive",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Car90s_Drive",
+   "loop": true,
+   "mono": true,
+   "seed": 303,
+   "events": [
+    "VEH_Car90s_Drive"
+   ],
+   "seconds": 10,
+   "rmsDb": -21,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_CarModern_Idle",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_CarModern_Idle",
+   "loop": true,
+   "mono": true,
+   "seed": 304,
+   "events": [
+    "VEH_CarModern_Idle"
+   ],
+   "seconds": 10,
+   "rmsDb": -28,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_CarModern_Drive",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_CarModern_Drive",
+   "loop": true,
+   "mono": true,
+   "seed": 305,
+   "events": [
+    "VEH_CarModern_Drive"
+   ],
+   "seconds": 10,
+   "rmsDb": -22,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_EV_Drive",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_EV_Drive",
+   "loop": true,
+   "mono": true,
+   "seed": 306,
+   "events": [
+    "VEH_EV_Drive"
+   ],
+   "seconds": 10,
+   "rmsDb": -24,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Truck_Idle",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Truck_Idle",
+   "loop": true,
+   "mono": true,
+   "seed": 307,
+   "events": [
+    "VEH_Truck_Idle"
+   ],
+   "seconds": 10,
+   "rmsDb": -21,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Truck_Drive",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Truck_Drive",
+   "loop": true,
+   "mono": true,
+   "seed": 308,
+   "events": [
+    "VEH_Truck_Drive"
+   ],
+   "seconds": 10,
+   "rmsDb": -19,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Bus_Idle",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Bus_Idle",
+   "loop": true,
+   "mono": true,
+   "seed": 309,
+   "events": [
+    "VEH_Bus_Idle"
+   ],
+   "seconds": 12,
+   "rmsDb": -20,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Bus_Drive",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Bus_Drive",
+   "loop": true,
+   "mono": true,
+   "seed": 310,
+   "events": [
+    "VEH_Bus_Drive"
+   ],
+   "seconds": 12,
+   "rmsDb": -18,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Bike_Freewheel",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Bike_Freewheel",
+   "loop": true,
+   "mono": true,
+   "seed": 311,
+   "events": [
+    "VEH_Bike_Freewheel"
+   ],
+   "seconds": 8,
+   "rmsDb": -28,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Rattle",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Rattle",
+   "loop": true,
+   "mono": true,
+   "seed": 312,
+   "events": [
+    "VEH_Rattle"
+   ],
+   "seconds": 12,
+   "rmsDb": -26,
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Bus_Brake",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Bus_Brake",
+   "loop": false,
+   "mono": true,
+   "seed": 320,
+   "events": [
+    "VEH_Bus_Brake"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Bus_Door",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Bus_Door",
+   "loop": false,
+   "mono": true,
+   "seed": 321,
+   "events": [
+    "VEH_Bus_Door"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Bike_Bell",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Bike_Bell",
+   "loop": false,
+   "mono": true,
+   "seed": 322,
+   "events": [
+    "VEH_Bike_Bell"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Horn_Old",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Horn_Old",
+   "loop": false,
+   "mono": true,
+   "seed": 323,
+   "events": [
+    "VEH_Horn_Old"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Horn_Modern",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Horn_Modern",
+   "loop": false,
+   "mono": true,
+   "seed": 324,
+   "events": [
+    "VEH_Horn_Modern"
+   ],
+   "peakDb": -3
+  },
+  {
+   "id": "VEH_Horn_Bus",
+   "kind": "vehicle",
+   "folder": "Vehicles",
+   "asset": "SW_ITH_VEH_Horn_Bus",
+   "loop": false,
+   "mono": true,
+   "seed": 325,
+   "events": [
+    "VEH_Horn_Bus"
+   ],
+   "peakDb": -3
   }
  ]
 }

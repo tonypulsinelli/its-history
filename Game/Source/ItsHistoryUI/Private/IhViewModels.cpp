@@ -29,7 +29,7 @@ void UIhHudViewModel::SetFromVM(const FIhHudVM& VM)
 {
 	Last = VM;
 	SetName(VM.Name);
-	SetAgeText(VM.bValid ? FText::Format(NSLOCTEXT("ItsHistoryUI", "HudAge", "{0}, age {1}"), VM.StageLabel, FText::AsNumber(VM.Age))
+	SetAgeText(VM.bValid ? FText::Format(NSLOCTEXT("ItsHistoryUI", "HudAgeStage", "{0}, age {1}"), VM.StageLabel, FText::AsNumber(VM.Age))
 	                     : FText::GetEmpty());
 	SetDateText(VM.Date);
 	SetTimeText(FText::Format(NSLOCTEXT("ItsHistoryUI", "HudTime", "{0} {1}"), VM.Weekday, VM.TimeOfDay));

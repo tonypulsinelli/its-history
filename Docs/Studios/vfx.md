@@ -113,3 +113,19 @@ textures, VFX-04 time-skip binding to Cinematics, VFX-05 PC proof shots.
 `SourceArt/VFX/Preview/build.py` bakes the data into `dist/index.html`, a
 browser port of the same maths (counts match the C++ tool). Hosted copy:
 https://claude.ai/artifact/JznWRDhFrkJYbr1xGsnhR6
+
+## The Falls (VFX-08)
+
+Spray, mist and foam at the foot of the Falls, driven by Lighting's `FIHWaterState` (`Spray`, `Mist`, `MistColor`, `Foam`, `FallsFlow`, `FallsIce`). Frozen or dry falls throw nothing.
+
+- Lib: `ihv::evaluateFalls` (levels) and `ihv::fallsPuffs` (stateless slots on a clock, like smoke). The tuning is in `FallsDef`, and `Data/VFX/vfx.json` has it under `falls`.
+- UE: `AIHVfxDirector::UpdateFalls`. The anchor, yaw and width come from `Data/Town/landmarks.json` (`the_falls.anchors.spray`, `curtain.width`), with built-in defaults when that file isn't staged. Spray and foam draw within `FallsNearCm` (150 m) and mist within `FallsFarCm` (400 m).
+- `IHV_LGT_WATER` switches on automatically when Lighting's `GetWaterState()` lands. Until then, the director uses a steady default pour.
+- Console: `ih.vfx.Falls 0..1` overrides all three levels.
+- Rainbow (VFX-10): `M_ITH_VfxRainbow` is a spectrum ring with only its upper half shown, judged in world space. It is one quad in the mist (`rainbowOutCm` downstream, `rainbowUpCm` up) that faces the camera. `ihv::rainbowOpacity` shows it only when the sun is behind the viewer (Lighting's `RainbowAzimuthDeg`).
+
+## Echo motes (VFX-09)
+
+Strong echoes (strength at or above `EchoDef::strongAt`, 60) shed slow amber motes that rise from the lower half of the object's bounds. The rate comes from `EchoGlow::motesPerSec`, which already fades with distance. Reduce Motion turns motes off.
+
+`ihv::echoMotes` is stateless: slots run on a clock and fade in near the rate threshold. In UE they draw in the `Vfx_echo_motes` field with the soft material, at `moteEmissive` glow, in Echo amber (#E8A33D).

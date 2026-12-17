@@ -67,3 +67,83 @@ struct ITSHISTORYLIGHTING_API FIHLightState
 	/** Air temperature, degrees C (breath fog below ~7, frost, coats). */
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float AirTempC = 10.f;
 };
+
+/**
+ * LGT-05: the Falls and the river now (Libs/Lighting Water.h, from water.json).
+ * Town's water material, VFX's Falls Niagara and Audio's Falls loop read this
+ * via AIHLightingAtmosphere::GetWaterState(). Refreshed every WaterRefreshSeconds.
+ */
+USTRUCT(BlueprintType)
+struct FIHWaterState
+{
+	GENERATED_BODY()
+
+	/** How hard the Falls pour 0..1 (curtain thickness and speed). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float FallsFlow = 0.f;
+	/** 0 low water .. 1 bank-full (water plane height). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float RiverLevel = 0.f;
+	/** Flow speed (flowmap panning). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float RiverSpeed = 0.f;
+	/** 0 clear .. 1 brown (depth fade, scattering). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Turbidity = 0.f;
+	/** Lagged rain + melt reaching the river, hours of full rain (unbounded). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Runoff = 0.f;
+	/** Ice on slack river edges and the plunge-pool rim 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float RiverIce = 0.f;
+	/** Ice on the Falls' face and rocks 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float FallsIce = 0.f;
+	/** Icicle curtain on the lip 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Icicles = 0.f;
+	/** Spray amount (VFX spawn rate) 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Spray = 0.f;
+	/** Mist opacity 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Mist = 0.f;
+	/** Mist colour (linear), lit by sun or fog. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor MistColor = FLinearColor::White;
+	/** Spray rainbow strength 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Rainbow = 0.f;
+	/** Where the rainbow shows: opposite the sun, degrees clockwise from north. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float RainbowAzimuthDeg = 0.f;
+	/** White water at the foot of the Falls and the riffles 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Foam = 0.f;
+	/** Water colour (linear). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor Tint = FLinearColor::White;
+	/** Surface ripple from rain and wind 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Ripple = 0.f;
+	/** Loudness hint for Audio's Falls loop 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Roar = 0.f;
+	/** The sim's flood was in force when this was computed. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") bool bFlood = false;
+};
+
+/** LGT-08: light for one room through one window (Libs/Lighting Interior.h, from interior.json). */
+USTRUCT(BlueprintType)
+struct FIHRoomLight
+{
+	GENERATED_BODY()
+
+	/** Daylight inside, x noon. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Daylight = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor DaylightColor = FLinearColor::White;
+	/** The sun's square on the floor 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float SunPatch = 0.f;
+	/** Bounce light, x noon. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Ambient = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor AmbientColor = FLinearColor::White;
+	/** Practical lamps 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Lamps = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor LampColor = FLinearColor::White;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") bool bFluorescent = false;
+	/** Per lamp, now. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float LampCandela = 0.f;
+	/** 0 steady .. 1 badly flickering (animate it). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float LampFlicker = 0.f;
+	/** TV glow 0..1 (flicker around TvColor). */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Tv = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor TvColor = FLinearColor::White;
+	/** The window seen from the street 0..1. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float WindowEmissive = 0.f;
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor WindowColor = FLinearColor::White;
+	/** EV hint for an indoor camera. */
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float ExposureBias = 0.f;
+};

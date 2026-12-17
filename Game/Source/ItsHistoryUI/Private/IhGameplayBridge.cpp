@@ -64,6 +64,7 @@ namespace IhGameplayBridgeImpl
 void UIhGameplayBridge::Start(UIhUISubsystem* InOwner, UIHGameplaySubsystem* InGameplay)
 {
 	Stop();
+	bFirstSeasonOfLife = true;
 	Owner = InOwner;
 	Gameplay = InGameplay;
 	if (!Gameplay)
@@ -100,6 +101,8 @@ void UIhGameplayBridge::ClearQueue()
 {
 	Queue.Reset();
 	bOurMoment = false;
+	// Called when a life ends and when a new game starts: the next season closed is a new life's first.
+	bFirstSeasonOfLife = true;
 	if (bShowing)
 	{
 		bShowing = false;
@@ -224,6 +227,7 @@ FIhDayPlanVM UIhGameplayBridge::BuildDayPlan() const
 	using namespace IhGameplayBridgeImpl;
 	std::vector<ih::ui::DayActivityInput> QueueIn, ActsIn;
 	std::vector<ih::ui::DayHabitInput> HabitsIn;
+	std::vector<ih::ui::DayDareInput> DaresIn;
 	if (Gameplay)
 	{
 		for (const FIHActivityView& A : Gameplay->GetQueue())
@@ -244,8 +248,20 @@ FIhDayPlanVM UIhGameplayBridge::BuildDayPlan() const
 			In.healthPerSeason = H.HealthPerSeason;
 			HabitsIn.push_back(In);
 		}
+		for (const FIHDareView& D : Gameplay->GetDares())
+		{
+			ih::ui::DayDareInput In;
+			In.id = S(D.Id.ToString());
+			In.label = S(D.Label);
+			In.tier = static_cast<ih::ui::GplDareTier>(static_cast<uint8>(D.Tier));
+			In.place = D.Place.IsNone() ? std::string() : S(D.Place.ToString());
+			In.available = D.bAvailable;
+			In.reason = S(D.Reason);
+			In.cooldownSeasonsLeft = D.CooldownSeasonsLeft;
+			DaresIn.push_back(In);
+		}
 	}
-	const ih::ui::DayPlanVM P = ih::ui::buildDayPlan(QueueIn, ActsIn, Gameplay && Gameplay->IsAutopilot(), HabitsIn);
+	const ih::ui::DayPlanVM P = ih::ui::buildDayPlan(QueueIn, ActsIn, Gameplay && Gameplay->IsAutopilot(), HabitsIn, DaresIn);
 	FIhDayPlanVM V;
 	V.bAvailable = Gameplay != nullptr;
 	V.Title = IhUI::ToText(P.title);
@@ -260,6 +276,9 @@ FIhDayPlanVM UIhGameplayBridge::BuildDayPlan() const
 	for (const ih::ui::DayRowVM& R : P.queue) { V.Queue.Add(DayRow(R)); }
 	for (const ih::ui::DayRowVM& R : P.activities) { V.Activities.Add(DayRow(R)); }
 	for (const ih::ui::DayRowVM& R : P.habits) { V.Habits.Add(DayRow(R)); }
+	V.DaresHeading = IhUI::ToText(P.daresHeading);
+	V.DaresHint = IhUI::ToText(P.daresHint);
+	for (const ih::ui::DayRowVM& R : P.dares) { V.Dares.Add(DayRow(R)); }
 	return V;
 }
 
@@ -327,6 +346,19 @@ void UIhGameplayBridge::HandleBeatRequested(const FIHObligationView& /*Obligatio
 
 void UIhGameplayBridge::HandleSeasonEnded(const FIHSeasonSummary& Summary)
 {
+	// QA-28: no "Another season behind you" card at birth, when nothing is behind you yet.
+	// Gameplay's bPartial (the season a life was born or a save loaded in) when it has
+	// one; before that, the first season closed in a life.
+#if IH_UI_GPL_SEASON_PARTIAL
+	const bool bSkipDawn = Summary.bPartial;
+#else
+	const bool bSkipDawn = bFirstSeasonOfLife;
+#endif
+	bFirstSeasonOfLife = false;
+	if (bSkipDawn)
+	{
+		return;
+	}
 	ih::ui::SeasonInput In;
 	In.playedDay = Summary.PlayedDay;
 	In.obligation = IhGameplayBridgeImpl::Ob(Summary.Obligation);

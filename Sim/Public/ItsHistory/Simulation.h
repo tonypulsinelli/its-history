@@ -340,6 +340,13 @@ public:
     return out;
   }
   const GapSummary& lastGap() const { return world_->lastGap; }
+  // SIM-25: the sim's weather as town history, for Lighting (LGT-09 Input::simStorm /
+  // simFlood) and VFX. Read each played day; no randomness, no state change.
+  bool stormingNow() const { return world_->stormUntil != kNone && world_->today < world_->stormUntil; }
+  bool floodedNow() const { return world_->floodUntil != kNone && world_->today < world_->floodUntil; }
+  // Days until the storm / flood is over (0 when there is none).
+  int stormDaysLeft() const { return stormingNow() ? int(world_->stormUntil - world_->today) : 0; }
+  int floodDaysLeft() const { return floodedNow() ? int(world_->floodUntil - world_->today) : 0; }
 
   World& world() { return *world_; }
   const World& world() const { return *world_; }

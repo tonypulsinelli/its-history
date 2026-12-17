@@ -21,7 +21,7 @@
 #include <utility>
 #include <vector>
 
-namespace ihv {
+namespace ihveh {
 
 enum class Purpose : uint8_t { Commute, School, Errand, Leisure, Delivery, Bus, SchoolBus, Patrol, Visitor, Return, Count };
 const char* toString(Purpose p);
@@ -54,6 +54,29 @@ struct Conditions {
 std::vector<Trip> planTrips(const Config& c, const Roads& roads, const Town& town, const Fleet& fleet,
                             int64_t playedDay, const Conditions& cond);
 
+// One drive or bike ride NPC life planned for a townsperson today
+// (ihnpc::journeys, mode Drive or Bike; skip its 0 m rows). Addresses are sim
+// Building::name, the same as lots.json.
+struct NpcDrive {
+  uint64_t person = 0;     // sim PersonId + 1
+  std::string from, to;    // addresses
+  double departHour = 8.0; // clock hour 0..24
+  bool bike = false;
+  Purpose purpose = Purpose::Errand;
+};
+
+// NPC life decides who drives (STUDIOS.md): every home that has a driver or
+// rider in `drives` loses its guessed household trips from `planned`, and its
+// vehicles drive NPC life's journeys instead. Each person takes one of their
+// home's vehicles (cars for drives, bikes for rides; the home is the `from` of
+// their first journey) and keeps it all day; a drive that starts where the
+// vehicle isn't (they walked a leg) starts from wherever the vehicle is.
+// Drives to a place with no lot, or from a home with no free vehicle, are
+// dropped. Town fleet, visitors and homes NPC life didn't mention keep
+// planTrips' trips. Sorted like planTrips. Pure function.
+std::vector<Trip> mergeNpcDrives(const Config& c, const Roads& roads, const Fleet& fleet, std::vector<Trip> planned,
+                                 const std::vector<NpcDrive>& drives);
+
 // The bus loop (addresses of its stops), from Town's roads and lots.
 std::vector<std::string> busLoop(const Roads& roads);
 
@@ -70,6 +93,7 @@ struct VehicleState {
   bool headlights = false;
   int indicator = 0;       // -1 left, 0 off, +1 right
   bool wipers = false;
+  uint32_t horns = 0;      // honks so far (Audio plays one each time it goes up)
 };
 
 struct Obstacle { Pt pos; double radius = 0.6; }; // player, pedestrians crossing
@@ -131,6 +155,8 @@ private:
     bool dwelling = false;    // standing at a bus stop / delivery
     double waitS = 0;         // dwell timer (stop sign, bus stop)
     double stuckS = 0;        // standing still while under way
+    double blockedS = 0;      // held up by an obstacle (player / pedestrian)
+    double lastHornS = -1e9;
     // Destination parking (reserved at departure).
     int destDriveway = -1, destSlot = 0, destKerb = -1;
     bool despawnAtEnd = false;
@@ -201,4 +227,4 @@ private:
   void parkedPose(uint32_t v);
 };
 
-} // namespace ihv
+} // namespace ihveh

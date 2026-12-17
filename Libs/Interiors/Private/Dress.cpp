@@ -7,9 +7,6 @@
 namespace ihi {
 namespace {
 
-constexpr double kFloorZ[2] = {40.0, 360.0};    // floor tops (World art's House A: plinth, then one storey)
-constexpr double kCeiling[2] = {300.0, 280.0};  // room height above each floor
-
 // splitmix64 finaliser: the only source of randomness here, seeded from the building.
 uint64_t fin(uint64_t z) {
   z += 0x9E3779B97F4A7C15ull;
@@ -114,6 +111,7 @@ double ramp(double from, double full, double wear) {
 
 std::string fmt(double v, int decimals) {
   char buf[64];
+  if (!(v >= -1e9 && v <= 1e9)) v = 0; // never print nan/inf into the JSON
   if (decimals == 1) std::snprintf(buf, sizeof buf, "%.1f", v);
   else std::snprintf(buf, sizeof buf, "%.3f", v);
   std::string s(buf);
@@ -124,6 +122,13 @@ std::string fmt(double v, int decimals) {
 std::string quote(const std::string& s) {
   std::string out = "\"";
   for (char c : s) {
+    unsigned char u = static_cast<unsigned char>(c);
+    if (u < 0x20) {
+      char buf[8];
+      std::snprintf(buf, sizeof buf, "\\u%04x", unsigned(u));
+      out += buf;
+      continue;
+    }
     if (c == '"' || c == '\\') out += '\\';
     out += c;
   }
@@ -231,7 +236,7 @@ private:
       pl.floor = room->floor;
       pl.x = s.x;
       pl.y = s.y;
-      pl.z = kFloorZ[room->floor] + s.z;
+      pl.z = d_.floorZ(h_.recipe, room->floor) + s.z;
       pl.yaw = s.yaw;
       pl.echo = asksFor(p->needs, "echo");
       // Something that stood on furniture (a lamp on a side table) follows what happened to it.
@@ -240,7 +245,7 @@ private:
       if (s.z > 0) supportFor(s, *room, support, lostSupport);
       if (support != nullptr && support->covered) pl.covered = true;
       if (lostSupport) {
-        pl.z = kFloorZ[room->floor];
+        pl.z = d_.floorZ(h_.recipe, room->floor);
         pl.tilt = 90;
         pl.yaw = s.yaw + double(seq.below(181) - 90);
       }
@@ -364,7 +369,7 @@ private:
     if (ceiling) {
       x = (side & 1) ? b.x1 - 2 : b.x0 + 2;
       y = (side & 2) ? b.y1 - 2 : b.y0 + 2;
-      z = kFloorZ[room.floor] + kCeiling[room.floor] - p.h;
+      z = d_.floorZ(h_.recipe, room.floor) + d_.ceilingHeight(h_.recipe, room.floor) - p.h;
       yaw = (side & 1) ? ((side & 2) ? 225 : 135) : ((side & 2) ? 315 : 45);
       return;
     }
@@ -375,8 +380,8 @@ private:
       case 2: x = b.x0 + t * (b.x1 - b.x0); y = b.y0 + 1; yaw = 90; break;
       default: x = b.x0 + t * (b.x1 - b.x0); y = b.y1 - 1; yaw = 270; break;
     }
-    double top = kCeiling[room.floor] - p.h;
-    z = kFloorZ[room.floor] + (top > 40 ? 40 + seq.unit() * (top - 40) : 0);
+    double top = d_.ceilingHeight(h_.recipe, room.floor) - p.h;
+    z = d_.floorZ(h_.recipe, room.floor) + (top > 40 ? 40 + seq.unit() * (top - 40) : 0);
   }
 
   void records() {
@@ -440,7 +445,7 @@ private:
             for (int i = 0; i < n; ++i) {
               const Prop& p = *props[size_t(seq.below(int(props.size())))];
               Placement pl = clutterPlacement(rule, p, room.id, room.floor);
-              double z = kFloorZ[room.floor];
+              double z = d_.floorZ(h_.recipe, room.floor);
               bool ok = true;
               if (on == "floor") ok = placeOnFloor(room, p, seq, pl.x, pl.y, pl.yaw);
               else placeOnWall(room, p, seq, on == "ceiling", pl.x, pl.y, z, pl.yaw);
@@ -533,6 +538,11 @@ uint64_t mixStr(uint64_t h, const std::string& s) {
   return mix(h, f);
 }
 
+std::string jobTag(const std::string& job) {
+  const std::string s = snake(job);
+  return s.empty() ? std::string() : "job_" + s;
+}
+
 const char* kindName(Kind k) {
   switch (k) {
     case Kind::Furniture: return "furniture";
@@ -562,7 +572,7 @@ std::vector<std::string> tagsFor(const House& house, const Tuning& t) {
     }
     if (p.age >= t.elderAge) add("elder");
     if (p.player) add("player");
-    if (!p.job.empty()) add("job_" + snake(p.job));
+    if (!jobTag(p.job).empty()) add(jobTag(p.job));
     maxInt = std::max(maxInt, p.intelligence);
     maxAmb = std::max(maxAmb, p.ambition);
     maxSoc = std::max(maxSoc, p.sociability);
@@ -637,7 +647,11 @@ int needsWeight(const std::string& needs) {
 }
 
 Result dress(const Data& data, const House& house) {
-  Dresser dresser(data, house);
+  // A NaN or out-of-range wear from a caller dresses as the nearest real value.
+  House h = house;
+  if (!(h.wear >= 0)) h.wear = 0;
+  if (h.wear > 100) h.wear = 100;
+  Dresser dresser(data, h);
   return dresser.run();
 }
 
