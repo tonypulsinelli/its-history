@@ -8,12 +8,37 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "Editor"))
 import ith_int_blockout as B  # noqa: E402
 
+sys.path.insert(0, os.path.join(HERE, ".."))
+import plan_svg as P  # noqa: E402
+
 
 class BlockoutTests(unittest.TestCase):
     def test_every_group_has_a_colour(self):
+        # House A's groups in the blockout palette; INT-04's in plan_svg's until the blockout draws them.
         groups = {p["group"] for p in B.read_csv("props.csv")}
-        missing = sorted(g for g in groups if g not in B.PALETTE and not g.startswith("record_"))
+        missing = sorted(g for g in groups if g not in P.PALETTE and not g.startswith("record_"))
         self.assertEqual(missing, [])
+        house = {s["group"] for s in B.read_csv("slots.csv") if s["house"] == "house_a"}
+        self.assertEqual(sorted(g for g in house if g not in B.PALETTE), [])
+
+    def test_every_room_kind_has_a_floor_colour(self):
+        kinds = {r["kind"] for r in B.read_csv("rooms.csv")}
+        self.assertEqual(sorted(k for k in kinds if k not in P.FLOOR_COLOUR), [])
+
+    def test_plans_for_every_recipe(self):
+        import tempfile
+        recipes = sorted({r["house"] for r in B.read_csv("rooms.csv")})
+        self.assertEqual(recipes, ["diner", "house_a", "school", "storefront"])
+        with tempfile.TemporaryDirectory() as tmp:
+            for recipe in recipes:
+                out = P.main(["--recipe", recipe, os.path.join(tmp, recipe + ".svg")])
+                with open(out, encoding="utf-8") as f:
+                    svg = f.read()
+                self.assertIn("Apoth/TP", svg)
+                self.assertEqual(svg.count("ground floor"), 3)
+                # the plans in Docs/ are current (regenerate: plan_svg.py --recipe R Docs/R_looks.svg)
+                with open(os.path.join(HERE, "..", "..", "Docs", recipe + "_looks.svg"), encoding="utf-8") as f:
+                    self.assertEqual(f.read(), svg, recipe)
 
     def test_proof_files_name_known_props(self):
         sizes = B.prop_sizes()
@@ -32,6 +57,47 @@ class BlockoutTests(unittest.TestCase):
         loc, rot, scale = B.box_transform({"x": 0, "y": 0, "z": 40, "yaw": 0, "tilt": 90}, (80, 32, 180))
         self.assertEqual(loc[2], 40 + 16)  # a fallen bookcase lies as high as it was deep
         self.assertEqual(rot[1], -90.0)
+
+    def test_mesh_sits_on_its_base(self):
+        # INT-02 meshes: pivot at the footprint centre, base at z 0 -> location z is the base
+        loc, rot, scale = B.mesh_transform({"x": 10, "y": 20, "z": 40, "yaw": 90}, (200, 90, 85))
+        self.assertEqual(loc, (10, 20, 40))
+        self.assertEqual(rot, (0.0, 0.0, 90.0))
+        self.assertEqual(scale, (1.0, 1.0, 1.0))
+
+    def test_fallen_mesh_matches_the_runtime_pose(self):
+        # Libs/Interiors meshPose(centredBox=false): up d/2, forward -h/2, pitch -90
+        import math
+        for yaw in (0.0, 90.0, 180.0, -45.0):
+            loc, rot, _ = B.mesh_transform({"x": 100, "y": 50, "z": 40, "yaw": yaw, "tilt": 90}, (80, 32, 180))
+            self.assertEqual(rot, (0.0, -90.0, yaw))
+            self.assertAlmostEqual(loc[2], 40 + 16)
+            self.assertAlmostEqual(loc[0], 100 - 90 * math.cos(math.radians(yaw)))
+            self.assertAlmostEqual(loc[1], 50 - 90 * math.sin(math.radians(yaw)))
+
+    def test_fallen_mesh_centre_where_the_box_was(self):
+        # rotating the mesh's centre (0, 0, h/2) by pitch -90 about the pivot lands on the box centre
+        import math
+        size = (80, 32, 180)
+        p = {"x": 0, "y": 0, "z": 0, "yaw": 0, "tilt": 90}
+        (mx, my, mz), _, _ = B.mesh_transform(p, size)
+        (bx, by, bz), _, _ = B.box_transform(p, size)
+        t = math.radians(-90.0)   # UE pitch: x' = x cos t - z sin t, z' = x sin t + z cos t
+        vx, vz = 0.0, size[2] / 2.0
+        cx = mx + vx * math.cos(t) - vz * math.sin(t)
+        cz = mz + vx * math.sin(t) + vz * math.cos(t)
+        self.assertAlmostEqual(cx, bx)
+        self.assertAlmostEqual(my, by)
+        self.assertAlmostEqual(cz, bz)
+
+    def test_prop_mesh_path_matches_the_importer(self):
+        import ith_int_import_props as I
+        self.assertEqual(B.prop_mesh_path("sofa_floral"), I.mesh_path("sofa_floral"))
+
+    def test_exposure_is_manual(self):
+        o = dict(B.exposure_overrides())
+        self.assertEqual(o["auto_exposure_method"], "AEM_MANUAL")
+        self.assertTrue(o["override_auto_exposure_bias"])
 
     def test_shell_has_a_floor_and_four_walls_per_room(self):
         rooms = [r for r in B.read_csv("rooms.csv") if r["house"] == "house_a"]

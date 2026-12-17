@@ -13,7 +13,7 @@
 #include <set>
 #include <utility>
 
-namespace ihv {
+namespace ihveh {
 
 namespace {
 
@@ -403,4 +403,4 @@ std::vector<int> route(const Roads& r, int fromLane, double fromAlong, int toLan
   return path;
 }
 
-} // namespace ihv
+} // namespace ihveh

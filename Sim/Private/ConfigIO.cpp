@@ -249,6 +249,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("rebuildHouseCost", e.rebuildHouseCost);
     v.f("defaultLotPrice", e.defaultLotPrice);
     v.f("rebuildLandmarkCost", e.rebuildLandmarkCost);
+    v.f("startBusinessCost", e.startBusinessCost);
     v.f("schoolEducationPerWeek", e.schoolEducationPerWeek);
     v.f("startingWealthPerHousehold", e.startingWealthPerHousehold);
     v.f("startingTreasury", e.startingTreasury);
@@ -411,6 +412,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("nextDoorNumberGap", n.nextDoorNumberGap);
     v.f("weddingGuestMinFamiliarity", n.weddingGuestMinFamiliarity);
     v.f("petDiedDays", n.petDiedDays);
+    v.f("midwifeFamily", n.midwifeFamily);
   });
   v.obj("calendar", [&] {
     auto& k = c.calendar;

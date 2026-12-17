@@ -156,6 +156,8 @@
     "rainBikeMul": 0.2,
     "visitorsPerHour": 2,
     "maxActive": 60,
+    "hornAfterS": 2.5,
+    "hornRepeatS": 15,
     "busHeadwayH": 1,
     "busFirstHour": 6,
     "busLastHour": 21,
