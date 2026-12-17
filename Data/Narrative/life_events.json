@@ -1241,11 +1241,8 @@
       "stage": "Adolescent",
       "ageRange": [13, 17],
       "status": "proposal",
-      "trigger": {
-        "when": ["any(fact in last 30 days, kind in [Sabotage, Insult], actors contains self)"],
-        "cast": { "other": "the author of the rumor fact" }
-      },
-      "weight": 1.5,
+      "trigger": { "when": ["self.age >= 13"], "cast": { "other": "a classmate who dislikes you" } },
+      "weight": 2.0,
       "cooldownYears": 2,
       "location": "schoolhouse",
       "text": "A rumor about {first} is going around the class group chat. It's wrong, but in a very specific way, so someone put work into it.",
@@ -1272,7 +1269,8 @@
           "resultText": "It was {other_first}. Of course it was. You don't forget, and neither will your kids."
         }
       ],
-      "simStatus": "implemented"
+      "simStatus": "implemented",
+      "note": "QA-31c: a recent Sabotage/Insult fact never matched a player teen. Now cast from a classmate who dislikes self (the director's classmate + 'dislikes you' cast), who started the rumor."
     },
     {
       "id": "teen_driving_test",
@@ -1348,7 +1346,7 @@
       "stage": "Adult",
       "ageRange": [18, 18],
       "status": "decided",
-      "trigger": { "when": ["self.age == population.schoolEndAge", "school.open", "self.flag.inSchool"] },
+      "trigger": { "when": ["self.age == population.schoolEndAge", "school.open"] },
       "weight": 5.0,
       "cooldownYears": 99,
       "location": "schoolhouse",
@@ -1377,7 +1375,8 @@
         }
       ],
       "fact": { "factKind": "Town", "significance": 0.25, "text": "{name} graduated from Marrow Falls Consolidated" },
-      "simStatus": "partial"
+      "simStatus": "partial",
+      "note": "QA-31c: nothing ever set self.flag.inSchool, so this never fired. Pupils are everyone of school age while the school is open (Social.cpp), so school.open is enough."
     },
     {
       "id": "adult_mill_accident",
@@ -2108,9 +2107,9 @@
       "stage": "Adult",
       "ageRange": [18, 105],
       "status": "proposal",
-      "trigger": { "when": ["culture.prosperity <= 0.35", "landmark(falls_mall).exists"] },
+      "trigger": { "when": ["culture.prosperity <= 0.65", "landmark(falls_mall).exists"] },
       "weight": 1.5,
-      "cooldownYears": 10,
+      "cooldownYears": 99,
       "location": "falls_mall",
       "text": "Riverbend Mall's fountain has been drained. A janitor is sweeping up decades of pennies into a bucket. Every penny was a wish.",
       "choices": [
@@ -2136,7 +2135,8 @@
           "resultText": "It clinks on concrete. The janitor laughs, then stops sweeping for a second, then makes one too."
         }
       ],
-      "simStatus": "implemented"
+      "simStatus": "implemented",
+      "note": "QA-31c: prosperity never fell to 0.35 in 48 lives (runs end between 0.60 and 0.90), so this fired for nobody. At 0.65 it plays in leaner stretches, once per life."
     },
     {
       "id": "adult_new_neighbors",
