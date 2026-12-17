@@ -141,9 +141,14 @@ Config defaultConfig() {
   };
   // Air temperature (New England town): mean, half day-night range.
   const double temps[4][2] = {{10.0, 6.0}, {22.0, 6.0}, {11.0, 6.0}, {-3.0, 4.5}};
+  // Season grade: spring fresh, summer warm and rich, autumn amber, winter cool and muted.
+  const double grades[4][4] = {{1.0, 1.02, 0.98, 1.04}, {1.03, 1.0, 0.95, 1.06},
+                               {1.06, 0.99, 0.88, 1.08}, {0.96, 0.99, 1.04, 0.86}};
   for (size_t i = 0; i < 4; ++i) {
     c.seasons[i].tempMeanC = temps[i][0];
     c.seasons[i].tempSwingC = temps[i][1];
+    c.seasons[i].gradeHighlight = Rgb{grades[i][0], grades[i][1], grades[i][2]};
+    c.seasons[i].gradeMidSat = grades[i][3];
   }
   c.weather = {
       weather("clear", 0.08, 1.00, 1.00, 1.0, 0.00, 1.0, 0.0, 0.0, 0.15, 0.0),
@@ -166,6 +171,7 @@ using json::formatNumber;
 using json::quote;
 
 std::string num(double d) { return formatNumber(d); }
+std::string gain(const Rgb& v) { return "[" + num(v.r) + ", " + num(v.g) + ", " + num(v.b) + "]"; }
 
 void readNum(const json::Value* o, const char* k, double& v) {
   if (!o) return;
@@ -179,6 +185,20 @@ void readInt(const json::Value* o, const char* k, int& v) {
   if (d > 1e9) d = 1e9;            // keep the int cast defined
   if (d < -1e9) d = -1e9;
   v = int(d);
+}
+// A gain triple [r, g, b] (values may exceed 1, unlike "#RRGGBB" colours).
+bool readGain(const json::Value* o, const char* k, Rgb& v, std::string& err) {
+  if (!o) return true;
+  const json::Value* x = o->get(k);
+  if (!x) return true;
+  if (x->type != json::Value::Type::Array || x->items.size() != 3 ||
+      x->items[0].type != json::Value::Type::Number || x->items[1].type != json::Value::Type::Number ||
+      x->items[2].type != json::Value::Type::Number) {
+    err = std::string("bad gain for ") + k + " (want [r, g, b])";
+    return false;
+  }
+  v = Rgb{x->items[0].n, x->items[1].n, x->items[2].n};
+  return true;
 }
 bool readColor(const json::Value* o, const char* k, Rgb& v, std::string& err) {
   if (!o) return true;
@@ -239,6 +259,10 @@ std::string dumpConfig(const Config& c) {
   s += "  \"airTemp\": { \"sunLowDeg\": " + num(c.tempSunLowDeg) + ", \"sunHighDeg\": " + num(c.tempSunHighDeg) +
        ", \"cloudDamp\": " + num(c.tempCloudDamp) + ", \"rainC\": " + num(c.tempRainC) +
        ", \"snowCapC\": " + num(c.tempSnowCapC) + ", \"blizzardC\": " + num(c.tempBlizzardC) + " },\n";
+  s += "  \"grade\": { \"nightShadow\": " + gain(c.gradeNightShadow) + ", \"nightShadowSat\": " + num(c.gradeNightShadowSat) +
+       ", \"golden\": " + gain(c.gradeGolden) + ", \"goldenLowDeg\": " + num(c.gradeGoldenLowDeg) +
+       ", \"goldenPeakDeg\": " + num(c.gradeGoldenPeakDeg) + ", \"goldenHighDeg\": " + num(c.gradeGoldenHighDeg) +
+       ", \"cloudDesat\": " + num(c.gradeCloudDesat) + " },\n";
   s += "  \"sunKeys\": [\n";
   for (size_t i = 0; i < c.sunKeys.size(); ++i) {
     const SunKey& k = c.sunKeys[i];
@@ -256,7 +280,9 @@ std::string dumpConfig(const Config& c) {
          ", \"mieScale\": " + num(p.mieScale) + ",\n      \"sunTint\": " + quote(toHex(p.sunTint)) +
          ", \"fogTint\": " + quote(toHex(p.fogTint)) + ", \"dew\": " + num(p.dew) +
          ", \"snowBase\": " + num(p.snowBase) + ", \"meltPerHour\": " + num(p.meltPerHour) +
-         ", \"tempMeanC\": " + num(p.tempMeanC) + ", \"tempSwingC\": " + num(p.tempSwingC) + ",\n      \"weights\": {";
+         ", \"tempMeanC\": " + num(p.tempMeanC) + ", \"tempSwingC\": " + num(p.tempSwingC) +
+         ", \"gradeHighlight\": " + gain(p.gradeHighlight) + ", \"gradeMidSat\": " + num(p.gradeMidSat) +
+         ",\n      \"weights\": {";
     for (int w = 0; w < int(Weather::Count); ++w) {
       s += std::string(w ? ", " : " ") + quote(toString(Weather(w))) + ": " + num(p.weights[w]);
     }
@@ -345,6 +371,13 @@ bool loadConfigInto(const std::string& text, Config& c, std::string& err) {
   readNum(airTemp, "rainC", c.tempRainC);
   readNum(airTemp, "snowCapC", c.tempSnowCapC);
   readNum(airTemp, "blizzardC", c.tempBlizzardC);
+  const json::Value* grade = root.get("grade");
+  if (!readGain(grade, "nightShadow", c.gradeNightShadow, err) || !readGain(grade, "golden", c.gradeGolden, err)) return false;
+  readNum(grade, "nightShadowSat", c.gradeNightShadowSat);
+  readNum(grade, "goldenLowDeg", c.gradeGoldenLowDeg);
+  readNum(grade, "goldenPeakDeg", c.gradeGoldenPeakDeg);
+  readNum(grade, "goldenHighDeg", c.gradeGoldenHighDeg);
+  readNum(grade, "cloudDesat", c.gradeCloudDesat);
 
   if (const json::Value* keys = root.get("sunKeys")) {
     if (keys->type != json::Value::Type::Array || keys->items.size() < 2) {
@@ -388,6 +421,8 @@ bool loadConfigInto(const std::string& text, Config& c, std::string& err) {
       readNum(&v, "meltPerHour", p.meltPerHour);
       readNum(&v, "tempMeanC", p.tempMeanC);
       readNum(&v, "tempSwingC", p.tempSwingC);
+      readNum(&v, "gradeMidSat", p.gradeMidSat);
+      if (!readGain(&v, "gradeHighlight", p.gradeHighlight, err)) return false;
       if (!readColor(&v, "sunTint", p.sunTint, err) || !readColor(&v, "fogTint", p.fogTint, err)) return false;
       if (const json::Value* w = v.get("weights")) {
         for (int k = 0; k < int(Weather::Count); ++k) readNum(w, toString(Weather(k)), p.weights[k]);
