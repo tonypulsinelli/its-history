@@ -78,6 +78,29 @@ Dirt     = smoothstep(0.2, 0.7, W): blends glass.dirty, adds streaks, lowers ref
 Cracked  = Wear >= 0.4 on seeded panes: crack normal + mask
 ```
 
+### Window glow (per window, for Interiors)
+
+Per-instance custom data on the window piece drives each window's glow (Interiors' `AIHInteriorActor`
+publishes `FIHInteriorWindow.GlassEmissive` / `GlassColor`; whoever owns the window instance writes them
+on `OnRoomLightChanged`):
+
+| index | meaning | undriven |
+| --- | --- | --- |
+| 0 | wear added to `Wear` (every kit master) | 0 |
+| 1 | glow strength, 0..1+ (`GlassEmissive`) | -1 |
+| 2, 3, 4 | glow colour, linear RGB (`GlassColor`) | -1 |
+
+```
+Glow   = data1 < 0 ? MPC Night                       // nobody drives it: old look, every window lit at night
+                   : data1 * lerp(0.15, 1, Night)    // driven: 0 = dark; daylight dims it to 15%
+Colour = data2 < 0 ? LIT_WINDOW : (data2, data3, data4)
+Emissive = Colour * Glow * 3 * (not boarded, not broken)
+```
+
+This works on instanced meshes (ISM/HISM): call `SetNumCustomDataFloats(5)` and then
+`SetCustomDataValue(Instance, 1..4, ...)`. A plain `UStaticMeshComponent`, or an instancer with only 1 float
+(Build #162), reads the defaults, so it keeps the undriven look.
+
 Boarded windows at Derelict are a mesh swap, not a material state. Close-up translucent glass
 (`M_ITH_GlassClose`) only for interiors the camera enters.
 

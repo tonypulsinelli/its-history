@@ -878,6 +878,59 @@ class ScannedMastersTests(unittest.TestCase):
                 self.assertEqual(SM.missing_required(name, {}, S), spec["required"])
                 self.assertNotEqual(SM.signature(name, only, S), SM.signature(name, self.full, S))
 
+    def test_window_glow_math(self):
+        """Glass emissive from per-instance custom data 1..4 (Interiors' window glow), evaluated with
+        a numeric stand-in for the material graph; -1 (undriven) keeps the old Night-lit look."""
+        repo = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", ".."))
+        scripts = os.path.join(repo, "Game", "Scripts")
+        sys.path.insert(0, scripts)
+        try:
+            sys.modules.pop("ith_world_house", None)
+            H = importlib.import_module("ith_world_house")
+
+            def vec(x):
+                return x if isinstance(x, tuple) else (x, x, x)
+
+            def op(f):
+                def run(a, b):
+                    if isinstance(a, tuple) or isinstance(b, tuple):
+                        return tuple(f(p, q) for p, q in zip(vec(a), vec(b)))
+                    return f(a, b)
+                return run
+
+            class Num:
+                def __init__(self, data):
+                    self.data = data
+                def expr(self, cls, data_index, const_default_value):
+                    return self.data.get(data_index, const_default_value)
+                def const(self, v): return float(v)
+                def col(self, h): return tuple(int(h[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+                add = staticmethod(op(lambda a, b: a + b))
+                mul = staticmethod(op(lambda a, b: a * b))
+                max = staticmethod(op(max))
+                def sat(self, x): return min(1.0, max(0.0, x))
+                def lerp(self, a, b, t):
+                    return op(lambda p, q: p + (q - p) * t)(a, b)
+
+            lit = Num({}).col(H.LIT_WINDOW)
+            # nobody drives it: lit by Night, warm colour
+            self.assertEqual(H._window_glow(Num({}), 0.8), (0.8, lit))
+            self.assertEqual(H._window_glow(Num({}), None)[0], 0.0)
+            # driven dark at night: off even though Night = 1
+            self.assertEqual(H._window_glow(Num({1: 0.0}), 1.0)[0], 0.0)
+            # driven bright at night, own colour
+            s, c = H._window_glow(Num({1: 1.5, 2: 0.2, 3: 0.4, 4: 1.0}), 1.0)
+            self.assertAlmostEqual(s, 1.5)
+            for got, want in zip(c, (0.2, 0.4, 1.0)):
+                self.assertAlmostEqual(got, want)
+            # driven by day: dimmed to 15%; colour unset -> warm default
+            s, c = H._window_glow(Num({1: 1.0}), 0.0)
+            self.assertAlmostEqual(s, 0.15)
+            self.assertEqual(c, lit)
+        finally:
+            sys.path.remove(scripts)
+            sys.modules.pop("ith_world_house", None)
+
     def test_outputs_wire_with_named_pins(self):
         """UE's connect_material_property/expressions take an expression object and an output name;
         a texture channel output is an (expression, "R") tuple and must be split (PC run 16 Dec: Roof failed)."""
@@ -932,7 +985,7 @@ class ScannedMastersTests(unittest.TestCase):
             self.assertEqual(H.build_scanned_masters(), set())
             for n, spec in self.SM.SCANNED_MASTERS.items():
                 self.assertEqual(spec, H.MASTERS[n], "scanned and placeholder masters share defaults")
-            self.assertEqual(H.PLACEHOLDER_TAG, "Placeholder5")
+            self.assertEqual(H.PLACEHOLDER_TAG, "Placeholder6")
         finally:
             sys.path.remove(scripts)
             sys.modules.pop("ith_world_house", None)
@@ -1391,7 +1444,7 @@ class SeasonalFoliageTests(unittest.TestCase):
             "M_ITH_Building": ("#EFE4C8", 0.6, "building"), "M_ITH_Roof": ("#5D6571", 0.7, "roof"),
             "M_ITH_Glass": ("#9FC3D6", 0.08, "glass"), "M_ITH_Ground": ("#86B25C", 0.85, "ground"),
             "M_ITH_Sign": ("#D8473C", 0.4, "sign")})
-        self.assertEqual(H.PLACEHOLDER_TAG, "Placeholder5")
+        self.assertEqual(H.PLACEHOLDER_TAG, "Placeholder6")
         self.assertIn("Season", H.MPC_SCALARS)
         self.assertIn("Snow", H.MPC_SCALARS)
         # never a scanned master, so the house script's placeholder loop builds it
