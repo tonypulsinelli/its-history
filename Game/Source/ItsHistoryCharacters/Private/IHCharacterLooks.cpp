@@ -4,6 +4,7 @@
 #include "Engine/GameInstance.h"
 
 THIRD_PARTY_INCLUDES_START
+#include "ItsHistoryCharacters/AgeMotion.h"
 #include "ItsHistoryCharacters/Appearance.h"
 #include "ItsHistoryCharacters/Lineage.h"
 #include "ItsHistoryCharacters/MetaHuman.h"
@@ -83,6 +84,21 @@ EIHBodyBand UIHCharacterLooks::BodyBandForAge(float AgeYears)
 	if (AgeYears < 13.f) return EIHBodyBand::Child;
 	if (AgeYears < 18.f) return EIHBodyBand::Teen;
 	return EIHBodyBand::Adult;
+}
+
+FIHAgeMotionValues UIHCharacterLooks::AgeMotionFor(float AgeYears, float BodyMass, float Fitness)
+{
+	const ihc::Motion M = ihc::motionFor(ihc::defaultAgeMotion(), AgeYears, Fitness, BodyMass);
+	FIHAgeMotionValues V;
+	V.WalkSpeedScale = M.walkSpeedScale;
+	V.StrideScale = M.strideScale;
+	V.Stoop = M.stoop;
+	V.ArmSwing = M.armSwing;
+	V.Bounce = M.bounce;
+	V.ToddleWobble = M.toddleWobble;
+	V.IdleFidgetPerMin = M.idleFidgetPerMin;
+	V.CanRun = M.canRun;
+	return V;
 }
 
 bool UIHCharacterLooks::GetLook(int32 PersonId, FIHCharacterLook& Out)

@@ -5,11 +5,22 @@
 
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/RectLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
+
+#ifndef IHI_LIGHTING
+#define IHI_LIGHTING 0
+#endif
+#if IHI_LIGHTING
+#include "IHLightingAtmosphere.h"
+#endif
 
 THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryInteriors/Interiors.h"
+#include "ItsHistoryInteriors/RoomLight.h"
 #include "ItsHistoryInteriors/Runtime.h"
 #include "ItsHistoryInteriors/Workplaces.h"
 THIRD_PARTY_INCLUDES_END
@@ -26,6 +37,21 @@ namespace
 
 	FString ToF(const std::string& S) { return FString(UTF8_TO_TCHAR(S.c_str())); }
 	std::string ToStd(const FString& S) { return std::string(TCHAR_TO_UTF8(*S)); }
+
+	// Glass and lights under this are treated as dark (no flicker timer, light hidden).
+	constexpr float kLit = 1e-3f;
+
+#if IHI_LIGHTING
+	uint32 MixKey(uint32 H, uint32 V) { return (H ^ V) * 16777619u + 0x9E3779B9u; }
+	uint32 FloatBits(float F) { uint32 U; FMemory::Memcpy(&U, &F, sizeof(U)); return U; }
+#endif
+
+	// Unit vector out through the glass in the actor's frame: azimuth is clockwise from +Y toward +X.
+	FVector LocalFacingOf(const FIHInteriorWindow& W)
+	{
+		const double Rad = FMath::DegreesToRadians(double(W.Azimuth));
+		return FVector(FMath::Sin(Rad), FMath::Cos(Rad), 0.0);
+	}
 }
 
 AIHInteriorActor::AIHInteriorActor()
@@ -77,6 +103,33 @@ void AIHInteriorActor::ClearDress()
 	}
 	LampLights.Reset();
 	LampOnWorkFloor.Reset();
+	LampRoom.Reset();
+	LampCeiling.Reset();
+	for (URectLightComponent* Light : WindowLights)
+	{
+		if (Light)
+		{
+			RemoveInstanceComponent(Light);
+			Light->DestroyComponent();
+		}
+	}
+	WindowLights.Reset();
+	for (UPointLightComponent* Light : TvLights)
+	{
+		if (Light)
+		{
+			RemoveInstanceComponent(Light);
+			Light->DestroyComponent();
+		}
+	}
+	TvLights.Reset();
+	TvRoom.Reset();
+	RoomLights.Reset();
+	RoomSetups.Reset();
+	if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(FlickerTimer);
+	bRoomLightLive = false;
+	LastLightHour = -100.f;
+	LastLightKey = 0;
 	RecordSpots.Reset();
 	FloorZs.Reset();
 	CeilingHeights.Reset();
@@ -108,6 +161,9 @@ void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, c
 	bHasHours = Row && Row->hasHours;
 	OpensHour = bHasHours ? float(Row->opens) : 0.f;
 	ClosesHour = bHasHours ? float(Row->closes) : 0.f;
+	LampSettings = Lamps;
+	FlickerState = uint32(InBuildingId) * 2654435761u + 1u;
+	if (FlickerState == 0) FlickerState = 1;
 
 	// This recipe's floors (storeys.csv): every floor up to the highest one it has rooms on.
 	int32 TopFloor = 0;
@@ -136,6 +192,27 @@ void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, c
 		V.LocalPosition = FVector(W.x, W.y, Data.floorZ(RecipeId, W.floor) + W.sill + W.height * 0.5);
 		Windows.Add(V);
 	}
+	// INT-07: every room of the recipe and its windows (indices into Windows, which holds this
+	// recipe's windows.csv rows in file order: ihi::roomWindows' indices).
+	TMap<FName, int32> RoomIndex;
+	for (const ihi::RoomWindows& RW : ihi::roomWindows(Data, RecipeId))
+	{
+		FIHInteriorRoomLight V;
+		V.Room = FName(ToF(RW.room));
+		V.Kind = FName(ToF(RW.kind));
+		V.LightingKind = FName(UTF8_TO_TCHAR(ihi::lightingRoomKind(RW.kind)));
+		V.Floor = RW.floor;
+		FRoomSetup Setup;
+		for (size_t W : RW.windows)
+		{
+			if (Windows.IsValidIndex(int32(W))) Setup.Windows.Add(int32(W));
+		}
+		Setup.bWorkRoom = bHasHours && ihi::workFloor(*Row, RW.floor);
+		RoomIndex.Add(V.Room, RoomLights.Num());
+		RoomLights.Add(V);
+		RoomSetups.Add(Setup);
+	}
+
 	for (const ihi::ParamValue& P : Result.params)
 	{
 		FIHInteriorParam V;
@@ -217,7 +294,71 @@ void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, c
 		AddInstanceComponent(Light);
 		LampLights.Add(Light);
 		LampOnWorkFloor.Add(bHasHours && ihi::workFloor(*Row, P.floor));
+		const int32* Room = RoomIndex.Find(FName(ToF(P.room)));
+		LampRoom.Add(Room ? *Room : -1);
+		LampCeiling.Add(P.group == "ceiling_light");
+		if (Room) ++RoomLights[*Room].LampLights;
 	}
+
+#if IHI_LIGHTING
+	if (Lamps.bRoomLight)
+	{
+		// INT-07: a rect light per window, just inside the glass, facing into the room (a rect
+		// light shines along its +X), the size of the glass. Lit by UpdateRoomLight.
+		if (Lamps.bWindowLights)
+		{
+			for (const FIHInteriorWindow& W : Windows)
+			{
+				const FVector Out = LocalFacingOf(W);
+				URectLightComponent* Light = NewObject<URectLightComponent>(this, MakeUniqueObjectName(this, URectLightComponent::StaticClass(), TEXT("Window")));
+				Light->SetMobility(EComponentMobility::Movable);
+				Light->SetupAttachment(Root);
+				Light->SetRelativeLocation(W.LocalPosition - Out * 5.0);
+				Light->SetRelativeRotation((-Out).Rotation());
+				Light->SetSourceWidth(W.Width);
+				Light->SetSourceHeight(W.Height);
+				Light->SetIntensityUnits(ELightUnits::Candelas);
+				Light->SetIntensity(0.f);
+				Light->SetAttenuationRadius(Lamps.WindowRadius);
+				Light->SetCastShadows(Lamps.bWindowShadows);
+				Light->MaxDrawDistance = FMath::Max(0.f, Lamps.WindowDrawDistance);
+				Light->SetVisibility(false);
+				Light->RegisterComponent();
+				AddInstanceComponent(Light);
+				WindowLights.Add(Light);
+			}
+		}
+		// A glow in front of each room's first upright TV (props.csv group tv).
+		if (Lamps.bTvLights)
+		{
+			TSet<int32> RoomsWithTv;
+			for (const ihi::Placement& P : Result.placements)
+			{
+				if (P.group != "tv" || P.hidden || P.tilt != 0) continue;
+				const int32* Room = RoomIndex.Find(FName(ToF(P.room)));
+				const ihi::Prop* Prop = Data.prop(P.prop);
+				if (!Room || !Prop || RoomsWithTv.Contains(*Room)) continue;
+				RoomsWithTv.Add(*Room);
+				const FVector Front = FRotator(0.0, P.yaw, 0.0).RotateVector(FVector(Prop->d * 0.5 + 25.0, 0.0, 0.0));
+				UPointLightComponent* Light = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), TEXT("Tv")));
+				Light->SetMobility(EComponentMobility::Movable);
+				Light->SetupAttachment(Root);
+				Light->SetRelativeLocation(FVector(P.x, P.y, P.z + Prop->h * 0.6) + Front);
+				Light->SetIntensityUnits(ELightUnits::Candelas);
+				Light->SetIntensity(0.f);
+				Light->SetAttenuationRadius(Lamps.TvRadius);
+				Light->SetCastShadows(false);
+				Light->SetVisibility(false);
+				Light->RegisterComponent();
+				AddInstanceComponent(Light);
+				TvLights.Add(Light);
+				TvRoom.Add(*Room);
+				RoomLights[*Room].bHasTv = true;
+			}
+		}
+	}
+#endif
+
 	bLampsOn = Lamps.bOn;
 	UpdateLampVisibility();
 
@@ -225,10 +366,17 @@ void AIHInteriorActor::ApplyDress(int32 InBuildingId, const FString& InRecipe, c
 	OnDressed();
 }
 
+void AIHInteriorActor::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld()) World->GetTimerManager().ClearTimer(FlickerTimer);
+	Super::EndPlay(EndPlayReason);
+}
+
 void AIHInteriorActor::SetLampsOn(bool bOn)
 {
 	bLampsOn = bOn;
 	UpdateLampVisibility();
+	if (bRoomLightLive) UpdateRoomLight(true); // the glass and the flicker timer follow the switch
 }
 
 void AIHInteriorActor::SetClockHour(float Hour)
@@ -241,6 +389,7 @@ void AIHInteriorActor::SetClockHour(float Hour)
 	if (bNow == bInHours) return;
 	bInHours = bNow;
 	UpdateLampVisibility();
+	if (bRoomLightLive) UpdateRoomLight(true); // the work floors open or shut
 }
 
 void AIHInteriorActor::UpdateLampVisibility()
@@ -248,8 +397,258 @@ void AIHInteriorActor::UpdateLampVisibility()
 	for (int32 I = 0; I < LampLights.Num(); ++I)
 	{
 		const bool bWorkFloor = LampOnWorkFloor.IsValidIndex(I) && LampOnWorkFloor[I];
-		if (LampLights[I]) LampLights[I]->SetVisibility(bLampsOn && (!bWorkFloor || bInHours));
+		bool bVisible = bLampsOn && (!bWorkFloor || bInHours);
+		// INT-07: and Lighting has this room's lamps on.
+		const int32 Room = LampRoom.IsValidIndex(I) ? LampRoom[I] : -1;
+		if (bRoomLightLive && RoomLights.IsValidIndex(Room)) bVisible = bVisible && RoomLights[Room].Lamps > kLit;
+		if (LampLights[I]) LampLights[I]->SetVisibility(bVisible);
 	}
+	for (int32 I = 0; I < TvLights.Num(); ++I)
+	{
+		const int32 Room = TvRoom.IsValidIndex(I) ? TvRoom[I] : -1;
+		const bool bVisible = bRoomLightLive && RoomLights.IsValidIndex(Room) && RoomLights[Room].Tv > kLit;
+		if (TvLights[I]) TvLights[I]->SetVisibility(bVisible);
+	}
+}
+
+void AIHInteriorActor::SetPresence(bool bInPeople, const TArray<uint8>& InSleepStages, float InUpkeep)
+{
+	bPeople = bInPeople;
+	SleepStages = InSleepStages;
+	Upkeep = FMath::Clamp(InUpkeep, 0.f, 1.f);
+}
+
+float AIHInteriorActor::FlickerRand()
+{
+	// xorshift32: visual only, never the sim's rng.
+	FlickerState ^= FlickerState << 13;
+	FlickerState ^= FlickerState >> 17;
+	FlickerState ^= FlickerState << 5;
+	return float(FlickerState & 0xFFFFFFu) / float(0x1000000u);
+}
+
+void AIHInteriorActor::ApplyLightIntensities(bool bAnimate)
+{
+	for (int32 I = 0; I < LampLights.Num(); ++I)
+	{
+		UPointLightComponent* Light = LampLights[I];
+		if (!Light) continue;
+		const bool bCeiling = LampCeiling.IsValidIndex(I) && LampCeiling[I];
+		const int32 Room = LampRoom.IsValidIndex(I) ? LampRoom[I] : -1;
+		if (!bRoomLightLive || !RoomLights.IsValidIndex(Room))
+		{
+			// INT-03's fixed lamps.
+			if (!bAnimate)
+			{
+				Light->SetIntensity(bCeiling ? LampSettings.CeilingCandela : LampSettings.LampCandela);
+				Light->SetLightColor(LampSettings.Color);
+			}
+			continue;
+		}
+		const FIHInteriorRoomLight& R = RoomLights[Room];
+		float Factor = 1.f;
+		if (bAnimate && R.LampFlicker > kLit)
+		{
+			// Mostly a faint shimmer; now and then (more often the worse it is) a deep dip.
+			const float Pick = FlickerRand();
+			const float Depth = FlickerRand();
+			Factor = Pick < 0.12f * R.LampFlicker ? 1.f - R.LampFlicker * (0.5f + 0.5f * Depth) : 1.f - 0.08f * R.LampFlicker * Depth;
+		}
+		else if (bAnimate)
+		{
+			continue; // steady lamps keep their intensity
+		}
+		Light->SetIntensity(R.LampCandela * (bCeiling ? 1.f : LampSettings.SmallLampShare) * Factor);
+		if (!bAnimate) Light->SetLightColor(R.LampColor);
+	}
+	for (int32 I = 0; I < TvLights.Num(); ++I)
+	{
+		UPointLightComponent* Light = TvLights[I];
+		const int32 Room = TvRoom.IsValidIndex(I) ? TvRoom[I] : -1;
+		if (!Light || !RoomLights.IsValidIndex(Room)) continue;
+		const FIHInteriorRoomLight& R = RoomLights[Room];
+		const float Factor = bAnimate ? 0.7f + 0.3f * FlickerRand() : 1.f;
+		Light->SetIntensity(R.Tv * LampSettings.TvCandela * Factor);
+		if (!bAnimate) Light->SetLightColor(R.TvColor);
+	}
+}
+
+void AIHInteriorActor::UpdateFlickerTimer()
+{
+	UWorld* World = GetWorld();
+	if (!World) return;
+	// Only while something visibly flickers: a lit lamp in a flickering room, or a TV on.
+	bool bNeeded = false;
+	if (bRoomLightLive)
+	{
+		for (int32 I = 0; I < LampLights.Num() && !bNeeded; ++I)
+		{
+			const int32 Room = LampRoom.IsValidIndex(I) ? LampRoom[I] : -1;
+			bNeeded = LampLights[I] && LampLights[I]->IsVisible() && RoomLights.IsValidIndex(Room) && RoomLights[Room].LampFlicker > kLit;
+		}
+		for (int32 I = 0; I < TvLights.Num() && !bNeeded; ++I) bNeeded = TvLights[I] && TvLights[I]->IsVisible();
+	}
+	FTimerManager& Timers = World->GetTimerManager();
+	if (bNeeded && !Timers.IsTimerActive(FlickerTimer))
+	{
+		Timers.SetTimer(FlickerTimer, this, &AIHInteriorActor::TickFlicker, FMath::Max(0.02f, LampSettings.FlickerInterval), true);
+	}
+	else if (!bNeeded && Timers.IsTimerActive(FlickerTimer))
+	{
+		Timers.ClearTimer(FlickerTimer);
+	}
+}
+
+void AIHInteriorActor::TickFlicker()
+{
+	ApplyLightIntensities(true);
+}
+
+void AIHInteriorActor::StopRoomLight()
+{
+	if (!bRoomLightLive) return;
+	bRoomLightLive = false;
+	for (FIHInteriorWindow& W : Windows)
+	{
+		W.GlassEmissive = 0.f;
+		W.GlassColor = FLinearColor::Black;
+		W.Daylight = 0.f;
+		W.SunPatch = 0.f;
+	}
+	for (URectLightComponent* Light : WindowLights)
+	{
+		if (Light) Light->SetVisibility(false);
+	}
+	ApplyLightIntensities(false);
+	UpdateLampVisibility();
+	UpdateFlickerTimer();
+	OnRoomLightChanged();
+}
+
+void AIHInteriorActor::UpdateRoomLight(bool bForce)
+{
+#if IHI_LIGHTING
+	if (!LampSettings.bRoomLight || RoomLights.Num() == 0)
+	{
+		StopRoomLight();
+		return;
+	}
+	AIHLightingAtmosphere* Atmosphere = Cast<AIHLightingAtmosphere>(LightingAtmosphere.Get());
+	if (!Atmosphere)
+	{
+		Atmosphere = AIHLightingAtmosphere::Get(this);
+		LightingAtmosphere = Atmosphere;
+	}
+	if (!Atmosphere)
+	{
+		StopRoomLight(); // the plain sky: INT-03's lamps
+		return;
+	}
+
+	// Lighting's own clock (it follows the sim, and SetLightOverride for shots): bedtimes agree with its dusk.
+	const float Hour = Atmosphere->GetHour();
+	uint32 Key = MixKey(0x494E5437u, bPeople ? 1u : 2u);
+	Key = MixKey(Key, FloatBits(Upkeep));
+	Key = MixKey(Key, (bInHours ? 1u : 0u) | (bLampsOn ? 2u : 0u));
+	for (uint8 S : SleepStages) Key = MixKey(Key, S);
+	Key = MixKey(Key, uint32(ForceOccupied + 2));
+	if (!bForce && bRoomLightLive && Key == LastLightKey && FMath::Abs(Hour - LastLightHour) < LampSettings.HourStep) return;
+	LastLightKey = Key;
+	LastLightHour = Hour;
+
+	std::vector<ihi::SleepStage> Stages;
+	for (uint8 S : SleepStages) Stages.push_back(ihi::SleepStage(FMath::Min<uint8>(S, uint8(ihi::SleepStage::Elder))));
+	const bool bHouseholdAsleep = ihi::householdAsleep(Stages, double(Hour));
+
+	for (int32 R = 0; R < RoomLights.Num(); ++R)
+	{
+		FIHInteriorRoomLight& Room = RoomLights[R];
+		const FRoomSetup& Setup = RoomSetups[R];
+		const ihi::RoomPresence In = ihi::forcePresence(ihi::roomPresence(bPeople, bHouseholdAsleep, Setup.bWorkRoom, bInHours), ForceOccupied);
+		Room.bOccupied = In.occupied;
+		Room.bAsleep = In.asleep;
+
+		// One call per window; the room is lit from the brighter. No window: size 0.
+		FIHRoomLight Best;
+		if (Setup.Windows.Num() == 0)
+		{
+			Best = Atmosphere->EvaluateRoomLight(Room.LightingKind, In.occupied, In.asleep, 180.f, 0.f, Upkeep, BuildingId);
+			Room.Window = NAME_None;
+		}
+		else
+		{
+			std::vector<double> Daylight;
+			TArray<FIHRoomLight> PerWindow;
+			for (int32 W : Setup.Windows)
+			{
+				const FIHRoomLight L = Atmosphere->EvaluateRoomLight(Room.LightingKind, In.occupied, In.asleep,
+					WorldAzimuthOf(Windows[W]), Windows[W].Size, Upkeep, BuildingId);
+				PerWindow.Add(L);
+				Daylight.push_back(double(L.Daylight));
+				// Each window's own daylight for its rect light.
+				Windows[W].Daylight = L.Daylight;
+				Windows[W].SunPatch = L.SunPatch;
+				if (URectLightComponent* Light = WindowLights.IsValidIndex(W) ? WindowLights[W].Get() : nullptr)
+				{
+					const float Candela = L.Daylight * LampSettings.WindowCandela * (1.f + LampSettings.SunPatchBoost * L.SunPatch);
+					Light->SetIntensity(Candela);
+					Light->SetLightColor(L.DaylightColor);
+					Light->SetVisibility(Candela > kLit);
+				}
+			}
+			const int32 Pick = FMath::Max(0, ihi::brighterWindow(Daylight));
+			Best = PerWindow[Pick];
+			Room.Window = Windows[Setup.Windows[Pick]].Id;
+		}
+
+		Room.Daylight = Best.Daylight;
+		Room.Lamps = Best.Lamps;
+		Room.LampCandela = Best.LampCandela; // already x Lamps (Libs/Lighting: lampCandela = lamps x candela x room)
+		Room.LampColor = Best.LampColor;
+		Room.LampFlicker = Best.LampFlicker;
+		Room.Tv = Best.Tv;
+		Room.TvColor = Best.TvColor;
+		Room.WindowEmissive = Best.WindowEmissive;
+		Room.WindowColor = Best.WindowColor;
+		Room.ExposureBias = Best.ExposureBias;
+
+		// The glass from the street: the room's lamps and TV. SetLampsOn(false) leaves only a TV's glow.
+		const bool bGlassLit = bLampsOn || Best.Tv > kLit;
+		for (int32 W : Setup.Windows)
+		{
+			Windows[W].GlassEmissive = bGlassLit ? Best.WindowEmissive : 0.f;
+			Windows[W].GlassColor = bGlassLit ? (bLampsOn ? Best.WindowColor : Best.TvColor) : FLinearColor::Black;
+		}
+	}
+
+	bRoomLightLive = true;
+	ApplyLightIntensities(false);
+	UpdateLampVisibility();
+	UpdateFlickerTimer();
+	OnRoomLightChanged();
+#else
+	(void)bForce;
+#endif
+}
+
+int32 AIHInteriorActor::GetVisibleLampLightCount() const
+{
+	int32 Count = 0;
+	for (const UPointLightComponent* Light : LampLights)
+	{
+		if (Light && Light->IsVisible()) ++Count;
+	}
+	return Count;
+}
+
+int32 AIHInteriorActor::GetLitWindowLightCount() const
+{
+	int32 Count = 0;
+	for (const URectLightComponent* Light : WindowLights)
+	{
+		if (Light && Light->IsVisible()) ++Count;
+	}
+	return Count;
 }
 
 float AIHInteriorActor::GetFloorZ(int32 Floor) const
@@ -270,16 +669,20 @@ TArray<FIHInteriorWindow> AIHInteriorActor::GetWindows() const
 	{
 		FIHInteriorWindow V = Local;
 		V.WorldLocation = Xf.TransformPosition(Local.LocalPosition);
-		// Azimuth is clockwise from +Y toward +X: the facing is (sin, cos) in the actor's XY.
-		const double Rad = FMath::DegreesToRadians(double(Local.Azimuth));
-		const FVector LocalFacing(FMath::Sin(Rad), FMath::Cos(Rad), 0.0);
-		V.WorldFacing = Xf.TransformVectorNoScale(LocalFacing).GetSafeNormal();
-		double WorldDeg = FMath::RadiansToDegrees(FMath::Atan2(V.WorldFacing.X, V.WorldFacing.Y));
-		if (WorldDeg < 0.0) WorldDeg += 360.0;
-		V.WorldAzimuth = float(WorldDeg);
+		V.WorldAzimuth = WorldAzimuthOf(Local, &V.WorldFacing);
 		Out.Add(V);
 	}
 	return Out;
+}
+
+float AIHInteriorActor::WorldAzimuthOf(const FIHInteriorWindow& Local, FVector* OutWorldFacing) const
+{
+	// Azimuth is clockwise from +Y toward +X: the facing is (sin, cos) in the actor's XY.
+	const FVector WorldFacing = GetActorTransform().TransformVectorNoScale(LocalFacingOf(Local)).GetSafeNormal();
+	if (OutWorldFacing) *OutWorldFacing = WorldFacing;
+	double WorldDeg = FMath::RadiansToDegrees(FMath::Atan2(WorldFacing.X, WorldFacing.Y));
+	if (WorldDeg < 0.0) WorldDeg += 360.0;
+	return float(WorldDeg);
 }
 
 TArray<FIHInteriorRecord> AIHInteriorActor::GetRecords() const

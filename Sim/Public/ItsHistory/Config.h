@@ -471,16 +471,17 @@ struct RebirthChoiceConfig {
   int omensPerLife = 4;
   int choices = 3; // candidate births offered when unlocked
   std::vector<OmenDef> omenPool{
-      {"beloved", "friends", 8, "Be loved by eight friends at once."},
-      {"sworn_enemy", "enemy", 0, "Make an enemy who would see you buried."},
-      {"vows", "married", 0, "Take vows before the whole town."},
-      {"heir", "child", 3, "Bring three children into the world."},
-      {"old_bones", "age", 80, "See eighty winters."},
-      {"ink", "diaries", 25, "Fill twenty-five diaries with your days."},
-      {"own_grave", "past_headstone", 0, "Stand where your old bones lie."},
-      {"own_hand", "past_record", 0, "Read words written by a hand that was once yours."},
-      {"own_name", "past_story", 0, "Hear yourself spoken of by someone who never met you."},
-      {"old_roof", "home_again", 0, "Sleep again under an old roof."},
+      // Text = Narrative's almanacOmens[].almanac (rare_events.json), word for word.
+      {"beloved", "friends", 8, "Eight at your table at once, and every one of them glad you came."},
+      {"sworn_enemy", "enemy", 0, "Someone in this town will hate you, and you'll hate them right back."},
+      {"vows", "married", 0, "Say \"I do\" where it counts, and let the clerk write it down."},
+      {"heir", "child", 3, "Bring three children into the world, and learn all their names."},
+      {"old_bones", "age", 80, "See eighty winters, and complain about most of them."},
+      {"ink", "diaries", 25, "Twenty-five diaries in your own hand, kept under your own roof."},
+      {"own_grave", "past_headstone", 0, "Stand at a stone on the bluff that has been expecting you."},
+      {"own_hand", "past_record", 0, "Read a page in handwriting you'd swear was your own."},
+      {"own_name", "past_story", 0, "Hear a secondhand story about someone you'll recognize too well."},
+      {"old_roof", "home_again", 0, "Live under a roof that already knows where you keep the spoons."},
   };
 };
 

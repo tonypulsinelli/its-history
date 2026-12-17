@@ -17,6 +17,7 @@ IH_UI_LIB_BEGIN
 #include "ItsHistoryUI/ContentSafety.h"
 #include "ItsHistoryUI/LifeLength.h"
 #include "ItsHistoryUI/Settings.h"
+#include "ItsHistoryUI/Finds.h"
 #include "ItsHistoryUI/Signs.h"
 #include "ItsHistoryUI/Theme.h"
 #include "ItsHistoryUI/ViewModels.h" // types only; builders are called only when IH_UI_USE_RAW_SIM
