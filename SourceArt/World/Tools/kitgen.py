@@ -315,7 +315,9 @@ class ModuleMesh:
     def __init__(self, name: str, size: Sequence[float]):
         self.name = name
         self.size = [float(s) for s in size]
-        # slot -> list of (tri (3,3) UE points, UE normal, edge flag)
+        # slot -> list of (tri (3,3) UE points, UE normal, edge flag, part) where part is
+        # COLOR_0.B (per-solid random, 0..1). Callers that build their own 3-tuples
+        # (tri, normal, edge) still work: part defaults to 0.0.
         self.slots: Dict[str, List] = {}
         self.slot_order: List[str] = []
         self.part_count: Dict[str, int] = {}
@@ -365,7 +367,9 @@ class ModuleMesh:
         tris = self.slots[slot]
         pos, nrm, uv, col = [], [], [], []
         sz = max(self.size[2], 1e-6)
-        for tri, n, edge, part in tris:
+        for t in tris:
+            tri, n, edge = t[0], t[1], t[2]
+            part = t[3] if len(t) > 3 else 0.0
             g = ue_to_gltf_points(tri)
             gn = ue_to_gltf_dirs(n)
             if np.cross(g[1] - g[0], g[2] - g[0]) @ gn < 0:
