@@ -96,7 +96,7 @@ void applyHealthSeason(const GameplayConfig& cfg, HealthState& s, double miserab
     // lift a score that is below the floor up to it, never above it (no
     // -15/-13 swing once a year's harm reaches the floor).
     for (const HabitDef& h : cfg.habits)
-      if (h.healthPerSeason < 0.0 && s.has(h.id) && s.score >= h.scoreFloor - 1e-9) {
+      if (h.healthPerSeason < 0.0 && s.has(h.id)) {
         const double cap = s.score > h.scoreFloor ? s.score : h.scoreFloor;
         if (score > cap) score = cap;
       }

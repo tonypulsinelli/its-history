@@ -544,8 +544,16 @@ static void habitsAndHealth() {
     CHECK(setHabit(cfg, v, "smoking", true, 30));
     applyHealthSeason(cfg, v, 0.0);
     NEAR(v.score, -48.0, 1e-12);
-    for (int s = 0; s < 40; ++s) applyHealthSeason(cfg, v, 0.0);
+    for (int s = 0; s < 40; ++s) {
+      applyHealthSeason(cfg, v, 0.0);
+      CHECK(v.score <= -15.0 + 1e-12); // never overshoots the floor on the way up
+    }
     NEAR(v.score, -15.0, 1e-12);
+    HealthState odd; // an odd gap to the floor: -16 -> -15, not -14
+    odd.score = -16.0;
+    CHECK(setHabit(cfg, odd, "smoking", true, 30));
+    applyHealthSeason(cfg, odd, 0.0);
+    NEAR(odd.score, -15.0, 1e-12);
     // Healthy and harmful cancelling to 0 still drift toward 0.
     HealthState w;
     w.score = -40.0;
