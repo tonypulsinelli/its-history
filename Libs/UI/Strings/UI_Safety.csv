@@ -1,0 +1,5 @@
+Key,SourceString,Comment,MaxChars
+ui.safety.care_note,"If this touches something in your own life, you don't have to carry it alone. Reaching out to someone you trust, or to a local support line, can help.","Shown after a death by suicide. Calm, supportive, never a method. Translators: keep the meaning exactly.",
+ui.safety.expecting,{name} is expecting a baby,Notebook line. {name} = the mother's full name.,
+ui.safety.expecting_someone,Someone is expecting a baby,Notebook line when the mother is unknown.,
+ui.safety.private,Something private happened.,Replaces any line that would describe intimacy. Keep it discreet.,

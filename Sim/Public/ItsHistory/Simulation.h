@@ -127,7 +127,12 @@ public:
 
   // --- life verbs ---------------------------------------------------------
   // Keep taking medicine for health.playerMedicineDays (cuts illness risk).
-  void takeMedicine();
+  // A course of medicine (health.playerMedicineDays) for one action and
+  // health.medicineCourseCost from the household (x noClinicMedicineCostFactor
+  // with the clinic closed). False, and nothing spent, if the household can't pay,
+  // no action is left, or the current course has over medicineRenewDays to run.
+  bool takeMedicine();
+  double medicineCost() const;
   RecordId writeDiary(const std::string& text);              // kept at home
   RecordId writeDeadLetter(const std::string& text, int deliverYear); // town archive
   // Inks a record's facts if it is legible. Private papers in a house can only

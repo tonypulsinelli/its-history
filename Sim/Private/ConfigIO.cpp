@@ -396,6 +396,9 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("npcMedicineScale", h.npcMedicineScale);
     v.f("noClinicMedicineFactor", h.noClinicMedicineFactor);
     v.f("playerMedicineDays", h.playerMedicineDays);
+    v.f("medicineCourseCost", h.medicineCourseCost);
+    v.f("noClinicMedicineCostFactor", h.noClinicMedicineCostFactor);
+    v.f("medicineRenewDays", h.medicineRenewDays);
     v.f("accidentPerYear", h.accidentPerYear);
     v.f("accidentCausedByOtherShare", h.accidentCausedByOtherShare);
     v.f("violenceThreshold", h.violenceThreshold);

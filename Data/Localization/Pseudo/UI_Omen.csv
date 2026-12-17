@@ -1,0 +1,10 @@
+Key,SourceString,Comment,MaxChars
+ui.omen.almanac_hint,[Ŵŕíŧŧéñ íñ ŧĥé Áļmáñáç áŧ ŧĥé ŧöŵñ ĥáļļ. Áñýöñé çáñ ŕéáð íŧ ŧĥéŕé.~~~~~~~~~~~~~~~~~~~~],Hint on an unread sign.,220
+ui.omen.almanac_place,[ŧĥé Áļmáñáç áŧ ŧĥé ŧöŵñ ĥáļļ~~~~~~~~~],"Where every life's signs are written, lower case. Almanac = a record at the town hall.",220
+ui.omen.almanac_read_hint,[Ŕéáð íñ ŧĥé Áļmáñáç áŧ ŧĥé ŧöŵñ ĥáļļ.~~~~~~~~~~~~],Hint on a sign the character has read.,220
+ui.omen.sign_met_unread,[Öñé öƒ ýöüŕ šíĝñš. Ŵĥáŧ íŧ ŵáš íš ŵŕíŧŧéñ íñ ŧĥé Áļmáñáç.~~~~~~~~~~~~~~~~~~],Toast for a sign that came true before it was read.,220
+ui.omen.signs_unread,[Ýöüŕ þáĝé íš íñ ŧĥé Áļmáñáç áŧ Ŧöŵñ Ĥáļļ.~~~~~~~~~~~~~],Notebook Signs page before the Almanac is read (Narrative notebook_signs_empty).,220
+ui.omen.toast_all,"[Évéŕý šíĝñ öƒ ŧĥíš ļíƒé ĥáš çömé ŧö þášš. Ŵĥéñ ŧĥíš ļíƒé éñðš, ýöü ŵíļļ çĥööšé ŵĥéŕé ýöü áŕé böŕñ.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]",Toast text. Never name reincarnation outright.,220
+ui.omen.toast_all_title,"[Ñéxŧ ŧímé, ýöü çĥööšé~~~~~~~]",Toast title: every sign of this life came true.,220
+ui.omen.toast_dealt_title,[Ñéŵ šíĝñš íñ ŧĥé Áļmáñáç~~~~~~~~],Toast title when a life's signs are written.,220
+ui.omen.toast_met_title,[Á šíĝñ çámé ŧö þášš~~~~~~~~],Toast title.,220

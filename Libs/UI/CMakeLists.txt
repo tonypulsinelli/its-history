@@ -52,12 +52,32 @@ add_library(ItsHistoryUIBuildCore STATIC ${IH_UI_BUILD_SOURCES})
 target_include_directories(ItsHistoryUIBuildCore PUBLIC "${IH_BUILD_DIR}/Public" PRIVATE "${IH_BUILD_DIR}/Private")
 ih_ui_core_flags(ItsHistoryUIBuildCore)
 
+# The Localization studio's formatter and string-table reader (Libs/Localization,
+# never copied, never edited): the UI's text lives in Libs/UI/Strings/*.csv and
+# renders through ih::loc::format (UI-28).
+set(IH_LOC_DIR "${IH_REPO_ROOT}/Libs/Localization")
+if(NOT EXISTS "${IH_LOC_DIR}/Public/ItsHistoryLocalization/Format.h")
+  message(FATAL_ERROR "Libs/UI: localization library not found at ${IH_LOC_DIR}")
+endif()
+add_library(ItsHistoryUILocCore STATIC
+  "${IH_LOC_DIR}/Private/Plural.cpp" "${IH_LOC_DIR}/Private/Parse.cpp"
+  "${IH_LOC_DIR}/Private/Format.cpp" "${IH_LOC_DIR}/Private/StringTable.cpp")
+target_include_directories(ItsHistoryUILocCore PUBLIC "${IH_LOC_DIR}/Public" PRIVATE "${IH_LOC_DIR}/Private")
+if(MSVC)
+  target_compile_options(ItsHistoryUILocCore PRIVATE /W4 /utf-8 /GR- /EHs-c- /fp:precise)
+  target_compile_definitions(ItsHistoryUILocCore PRIVATE _HAS_EXCEPTIONS=0)
+else()
+  target_compile_options(ItsHistoryUILocCore PRIVATE -Wall -Wextra -Wpedantic -fno-exceptions -fno-rtti -ffp-contract=off)
+endif()
+
 # The UI view-model library.
 file(GLOB IH_UI_SOURCES CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/Private/*.cpp")
 add_library(ItsHistoryUILib STATIC ${IH_UI_SOURCES})
 target_include_directories(ItsHistoryUILib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Public"
                                            PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Private")
-target_link_libraries(ItsHistoryUILib PUBLIC ItsHistoryUISimCore ItsHistoryUIBuildCore)
+target_link_libraries(ItsHistoryUILib PUBLIC ItsHistoryUISimCore ItsHistoryUIBuildCore ItsHistoryUILocCore)
+# Standalone builds read the English tables straight from the repo.
+target_compile_definitions(ItsHistoryUILib PRIVATE IH_UI_STRINGS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Strings")
 ih_ui_core_flags(ItsHistoryUILib)
 
 # Tests: the repo's dependency-free harness and the runner's scripted policies.
@@ -74,6 +94,7 @@ add_executable(its_history_ui_tests
   "${CMAKE_CURRENT_SOURCE_DIR}/Tests/SkipOverlayTests.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Tests/SignsTests.cpp"
   "${CMAKE_CURRENT_SOURCE_DIR}/Tests/FindsTests.cpp"
+  "${CMAKE_CURRENT_SOURCE_DIR}/Tests/UITextTests.cpp"
   "${IH_REPO_ROOT}/Runner/Policies.cpp")
 target_link_libraries(its_history_ui_tests PRIVATE ItsHistoryUILib)
 target_include_directories(its_history_ui_tests PRIVATE "${IH_REPO_ROOT}/Tests" "${IH_REPO_ROOT}/Runner"

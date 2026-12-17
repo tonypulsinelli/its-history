@@ -339,6 +339,34 @@ std::string dumpConfig(const Config& c) {
   o.kv("max_distance_cm", num(d.maxDistanceCm));
   o.kv("colour", str(d.colour));
   o.close();
+  const WetDef& wd = c.wet;
+  o.open("wet");
+  static const char* kImpacts[3] = {"splash", "ripple", "snow_settle"};
+  for (int i = 0; i < 3; ++i) {
+    o.open(kImpacts[i]);
+    o.kv("max_impacts", num(wd.maxImpacts[i]));
+    o.kv("life_sec", num(wd.lifeSec[i]));
+    o.kv("start_scale", num(wd.startScale[i]));
+    o.kv("end_scale", num(wd.endScale[i]));
+    o.kv("alpha", num(wd.alpha[i]));
+    o.kv("rise", num(wd.rise[i]));
+    o.close();
+  }
+  o.kv("box_cm", num(wd.boxCm));
+  o.kv("edge_fade_cm", num(wd.edgeFadeCm));
+  o.kv("snow_cover_share", num(wd.snowCoverShare));
+  o.kv("drip_per_metre_per_sec", num(wd.dripPerMetrePerSec));
+  o.kv("drip_life_sec", num(wd.dripLifeSec));
+  o.kv("drip_gravity_cm_per_sec2", num(wd.dripGravityCmPerSec2));
+  o.kv("drip_scale", num(wd.dripScale));
+  o.kv("drip_stretch", num(wd.dripStretch));
+  o.kv("drip_alpha", num(wd.dripAlpha));
+  o.kv("drip_after_rain", num(wd.dripAfterRain));
+  o.kv("eave_height_share", num(wd.eaveHeightShare));
+  o.kv("drip_max_distance_cm", num(wd.dripMaxDistanceCm));
+  o.kv("colour_water", str(wd.colourWater));
+  o.kv("colour_snow", str(wd.colourSnow));
+  o.close();
   o.s += "\n}\n";
   return o.s;
 }

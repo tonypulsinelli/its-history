@@ -802,3 +802,49 @@ int32 UIHNpcLife::GetPlaceOf(int32 PersonId)
 	const int Minute = S.Tuning.planMinute(double(LastHour >= 0.f ? LastHour : CurrentHour())); // the director's clock
 	return ToPlace(ihnpc::placeOf(S.Day, S.Town, S.Tuning, ihnpc::Id(PersonId), Minute));
 }
+
+// --- night and rain (NPC-15) --------------------------------------------------------
+
+void UIHNpcLife::GetHouseStates(TArray<FIHNpcHouseState>& Out)
+{
+	Out.Reset();
+	if (!Sim || !EnsurePlan(Sim->GetDate())) return;
+	FIHNpcState& S = *State;
+	const int Minute = S.Tuning.planMinute(double(LastHour >= 0.f ? LastHour : CurrentHour())); // the director's clock
+	const std::vector<ihnpc::HouseState> Hs = ihnpc::houseStates(S.Day, S.Town, S.Tuning, Minute);
+	Out.Reserve(int32(Hs.size()));
+	for (const ihnpc::HouseState& H : Hs)
+	{
+		FIHNpcHouseState& O = Out.AddDefaulted_GetRef();
+		O.HouseId = ToPlace(H.house);
+		O.Occupants = H.occupants;
+		O.bOccupied = H.occupied();
+		O.bAsleep = H.allAsleep();
+	}
+}
+
+bool UIHNpcLife::GetHouseState(int32 HouseId, bool& bOccupied, bool& bAsleep)
+{
+	bOccupied = false;
+	bAsleep = false;
+	if (HouseId == INDEX_NONE) return false;
+	TArray<FIHNpcHouseState> All;
+	GetHouseStates(All);
+	for (const FIHNpcHouseState& H : All)
+	{
+		if (H.HouseId != HouseId) continue;
+		bOccupied = H.bOccupied;
+		bAsleep = H.bAsleep;
+		return true;
+	}
+	return false;
+}
+
+FName UIHNpcLife::GetPropOf(int32 PersonId)
+{
+	if (PersonId == INDEX_NONE || !Sim || !EnsurePlan(Sim->GetDate())) return NAME_None;
+	FIHNpcState& S = *State;
+	const int Minute = S.Tuning.planMinute(double(LastHour >= 0.f ? LastHour : CurrentHour()));
+	const ihnpc::Whereabouts W = ihnpc::whereabouts(S.Day, S.Town, S.Tuning, ihnpc::Id(PersonId), Minute);
+	return W.planned && W.prop[0] ? S.Name(W.prop) : NAME_None;
+}

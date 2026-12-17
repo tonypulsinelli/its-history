@@ -1,0 +1,19 @@
+Key,SourceString,Comment,MaxChars
+ui.wheel.blocked_infant,You can only cry and coo.,Why a baby can't use the wheel.,220
+ui.wheel.blocked_no_time,No time left this week.,Why actions are greyed out.,220
+ui.wheel.flirt_taken,They're with someone.,Warning on Flirt.,220
+ui.wheel.gated_topic,Only you remember this. Find a this-life source to say it.,A past-life fact the character cannot bring up yet.,220
+ui.wheel.gossip_nothing,You don't know anything worth repeating.,Why Gossip is greyed out.,220
+ui.wheel.introduce_later,Introductions aren't in the simulation yet.,Why Introduce is greyed out (a later build).,220
+ui.wheel.lead_public_record,The records say...,Said before passing on a public record.,220
+ui.wheel.lead_read,I read that...,Said before passing on something you read.,220
+ui.wheel.lead_told,I heard that...,Said before passing on something you were told.,220
+ui.wheel.msg_about_them,"That's not gossip, that's about them.",Gossip refused: the fact is about the listener.,220
+ui.wheel.msg_failed,It didn't work.,Action failed.,220
+ui.wheel.msg_nobody,There's nobody to talk to.,Action refused.,220
+ui.wheel.msg_not_option,Not an option.,Action refused.,220
+ui.wheel.msg_not_worth,That's not worth repeating.,Gossip refused.,220
+ui.wheel.remembered,They will remember this.,Warning on Argue and Insult.,220
+ui.wheel.sabotage_nobody,They aren't seeing anyone.,Why Sabotage is greyed out.,220
+ui.wheel.sabotage_not_close,You don't know them well enough.,Why Sabotage is greyed out.,220
+ui.wheel.sabotage_risk,"If you're caught, the whole town hears.",Warning on Sabotage (splitting up a couple).,220

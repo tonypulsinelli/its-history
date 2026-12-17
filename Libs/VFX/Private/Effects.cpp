@@ -427,6 +427,108 @@ void footDust(const Config& c, double dryness, double speedCmPerSec, uint64_t pe
   }
 }
 
+WetLevels evaluateWet(const Config& c, const Weather& w, double wet, double puddles) {
+  const WetDef& d = c.wet;
+  WetLevels L;
+  const double rain = clamp01(finiteOr(w.rain, 0.0));
+  const double snow = clamp01(finiteOr(w.snow, 0.0));
+  const double cover = clamp01(finiteOr(w.snowCover, 0.0));
+  const double wt = clamp01(finiteOr(wet, 0.0));
+  const double pd = clamp01(finiteOr(puddles, 0.0));
+  L.impact[0] = rain;
+  L.impact[1] = rain * pd;
+  L.impact[2] = snow * smoothstep(0.0, maxd(d.snowCoverShare, 1e-6), cover);
+  L.drip = clamp01(maxd(rain, wt * d.dripAfterRain * (1.0 - rain)));
+  return L;
+}
+
+void wetImpacts(const Config& c, Impact kind, double level, double quality, double camX, double camY, double t,
+                std::vector<Puff>& out) {
+  out.clear();
+  const WetDef& d = c.wet;
+  const int ki = int(kind);
+  if (ki < 0 || ki > 2) return;
+  const double lv = clamp01(finiteOr(level, 0.0));
+  const double q = clamp01(finiteOr(quality, 1.0));
+  const int slots = int(roundd(double(d.maxImpacts[ki]) * q));
+  const double life = d.lifeSec[ki];
+  if (lv <= 0.0 || slots <= 0 || !(life > 0.0) || !(d.boxCm > 0.0)) return;
+  const double box = d.boxCm, half = box * 0.5;
+  const double cx = clamp(finiteOr(camX, 0.0), -1e9, 1e9), cy = clamp(finiteOr(camY, 0.0), -1e9, 1e9);
+  const double tt = finiteOr(t, 0.0);
+  const uint64_t base = hashCombine(0x5E7ull, uint64_t(ki + 1));
+  for (int i = 0; i < slots; ++i) {
+    const uint64_t h = hashCombine(base, uint64_t(i));
+    const double span = life * (0.85 + 0.3 * unit(h));
+    const double clk = wrap(tt + unit(hash64(h)) * span, span * 1099511627776.0);
+    const double cyc = clk / span;
+    const double whole = cyc - frac(cyc);
+    const double age = clk - whole * span;
+    const uint64_t hc = hashCombine(h, uint64_t(int64_t(whole)));
+    const double gate = unit(hashCombine(hc, 5));
+    if (gate >= lv) continue;
+    const double dx = wrapSigned(unit(hashCombine(hc, 1)) * box - cx, box);
+    const double dy = wrapSigned(unit(hashCombine(hc, 2)) * box - cy, box);
+    const double edge = mind(half - absd(dx), half - absd(dy));
+    const double k = age / span;
+    Puff p;
+    p.age = age;
+    p.x = cx + dx;
+    p.y = cy + dy;
+    p.z = 1.0 + d.rise[ki] * age;
+    p.scale = lerp(d.startScale[ki], d.endScale[ki], k);
+    const double show = smoothstep(0.0, 1.0, (lv - gate) / 0.08);
+    const double fadeIn = kind == Impact::Splash ? smoothstep(0.0, 0.05, k) : smoothstep(0.0, 0.15, k);
+    p.alpha = d.alpha[ki] * show * fadeIn * (1.0 - smoothstep(0.3, 0.9, k)) * smoothstep(0.0, maxd(d.edgeFadeCm, 1.0), edge);
+    out.push_back(p);
+  }
+}
+
+void eaveDrips(const Config& c, double level, double lengthCm, uint64_t eaveId, double t, std::vector<Puff>& out) {
+  out.clear();
+  const WetDef& d = c.wet;
+  const double lv = clamp01(finiteOr(level, 0.0));
+  const double len = clamp(finiteOr(lengthCm, 0.0), 0.0, 10000.0);
+  if (lv <= 0.0 || len <= 0.0 || !(d.dripLifeSec > 0.0)) return;
+  // Slots: enough for the full rate along this eave, then gated by the level.
+  int slots = int(roundd(d.dripPerMetrePerSec * (len / 100.0) * d.dripLifeSec)) + 1;
+  if (slots > 64) slots = 64;
+  const double life = d.dripLifeSec;
+  const double tt = finiteOr(t, 0.0);
+  const uint64_t base = hashCombine(eaveId, 0xD819ull);
+  for (int i = 0; i < slots; ++i) {
+    const uint64_t h = hashCombine(base, uint64_t(i));
+    const double span = life * (1.0 + 2.0 * unit(h)); // drips hang a while before they fall
+    const double clk = wrap(tt + unit(hash64(h)) * span, span * 1099511627776.0);
+    const double cyc = clk / span;
+    const double whole = cyc - frac(cyc);
+    const double age = clk - whole * span;
+    const double hangs = span - life;                  // swelling at the eave, then the fall
+    const uint64_t hc = hashCombine(h, uint64_t(int64_t(whole)));
+    const double gate = unit(hashCombine(hc, 3));
+    if (gate >= lv) continue;
+    const double show = smoothstep(0.0, 1.0, (lv - gate) / 0.08);
+    Puff p;
+    p.x = (unit(hashCombine(hc, 1)) - 0.5) * len;
+    p.y = 0.0;
+    if (age < hangs) {
+      const double k = age / maxd(hangs, 1e-6);
+      p.age = 0.0;
+      p.z = -1.0;
+      p.scale = d.dripScale * (0.3 + 0.7 * k);
+      p.alpha = d.dripAlpha * show * smoothstep(0.0, 0.5, k);
+    } else {
+      const double fall = age - hangs;
+      const double k = fall / life;
+      p.age = fall;
+      p.z = -1.0 - 0.5 * d.dripGravityCmPerSec2 * fall * fall;
+      p.scale = d.dripScale;
+      p.alpha = d.dripAlpha * show * (1.0 - smoothstep(0.7, 1.0, k));
+    }
+    out.push_back(p);
+  }
+}
+
 double rainbowOpacity(const Config& c, const FallsLevels& lv, double viewCos) {
   const FallsDef& f = c.falls;
   const double v = clamp(finiteOr(viewCos, -1.0), -1.0, 1.0);

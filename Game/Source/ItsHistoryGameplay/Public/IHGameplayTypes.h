@@ -182,6 +182,8 @@ struct ITSHISTORYGAMEPLAY_API FIHBeatView
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") bool bValid = false;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FName Id;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FString Deck;
+	// The card header from Narrative's deck ("In retirement", "At home"); empty = "At <Deck>".
+	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText Kicker;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") FText Text;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Gameplay") TArray<FIHBeatChoiceView> Choices;
 };

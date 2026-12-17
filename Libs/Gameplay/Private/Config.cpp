@@ -247,8 +247,10 @@ GameplayConfig defaultGameplayConfig() {
       {"keep_to_self", "Keep to yourself", 0.0, 13, 0.0, -100.0, 1.5, true, "lonely", "keepToYourself"},
   };
   c.milestones = {
-      {"first_word", "First word", "age", 1.0, "", true},
-      {"first_steps", "First steps", "age", 1.2, "", true},
+      // QA-05: steps at 1 and the first word ("no", Narrative's scene) at 2 space
+      // infancy's moments (birth, 1, 2, the Child chapter at 4) under 20 real minutes.
+      {"first_steps", "First steps", "age", 1.0, "", true},
+      {"first_word", "First word", "age", 2.0, "", true},
       {"first_school_day", "First day of school", "age", 5.0, "", true},
       {"coming_of_age", "Coming of age", "age", 18.0, "", true},
       {"retirement", "Retirement", "age", 65.0, "", true},
@@ -506,6 +508,12 @@ std::string validate(const GameplayConfig& c) {
     return "mood: band edges must increase";
   if (!(c.career.poorBelow < c.career.goodAtOrAbove)) return "career: poorBelow must be < goodAtOrAbove";
   if (c.career.levels < 1) return "career.levels must be >= 1";
+  {
+    const JobHuntConfig& j = c.jobHunt;
+    const double chances[] = {j.autopilotChance, j.leanChance, j.diligentChance, j.slackerChance, j.daredevilChance};
+    for (double x : chances)
+      if (!(x >= 0.0 && x <= 1.0)) return "jobHunt: every chance must be in [0, 1]";
+  }
   if (!(c.pacing.fastMultiplier >= 1 && c.pacing.ultraMultiplier >= c.pacing.fastMultiplier &&
         std::isfinite(c.pacing.ultraMultiplier)))
     return "pacing: need 1 <= fast <= ultra";
@@ -515,6 +523,14 @@ std::string validate(const GameplayConfig& c) {
   if (b.cardScale < 0) return "pacing.brief.cardScale must be >= 0";
   if (b.belowHoursPerLife < 0) return "pacing.brief.belowHoursPerLife must be >= 0";
   if (b.referenceLifeYears <= 0) return "pacing.brief.referenceLifeYears must be > 0";
+  const QuietConfig& q = c.pacing.quiet;
+  if (q.afterPlayedDays < 0) return "pacing.quiet.afterPlayedDays must be >= 0 (0 = off)";
+  if (!finiteAtLeast0(q.minAge)) return "pacing.quiet.minAge must be >= 0";
+  if (!clockHour(q.atHour)) return "pacing.quiet.atHour must be a clock hour in [0, 24)";
+  if (q.oddJobLevel < 1 || q.oddJobLevel > c.career.levels) return "pacing.quiet.oddJobLevel must be a career level";
+  for (const std::string& d : q.oddJobDecks)
+    if (!c.ladder(d)) return "pacing.quiet.oddJobDecks: " + d + " is not a ladders[].workplace";
+  if (!(std::isfinite(q.targetMinutes) && q.targetMinutes > 0)) return "pacing.quiet.targetMinutes must be > 0";
   if (!(c.signs.signsFrom > 0 && c.signs.signsFrom <= 1)) return "signs.signsFrom must be in (0, 1]";
   if (!(c.signs.strongFrom > 0 && c.signs.strongFrom < 1)) return "signs.strongFrom must be in (0, 1)";
   if (!(c.signs.hintsFromAge >= 0)) return "signs.hintsFromAge must be 0 or more";

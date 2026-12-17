@@ -44,12 +44,15 @@ namespace
 	TAutoConsoleVariable<float> CVarSeason(TEXT("ih.vfx.Season"), -1.f, TEXT("VFX: season 0..4 (0 spring, 1 summer, 2 autumn, 3 winter; negative = from the sim)."));
 	TAutoConsoleVariable<float> CVarSnowCover(TEXT("ih.vfx.SnowCover"), -1.f, TEXT("VFX: lying snow 0..1 for roof drift (negative = from Lighting)."));
 	TAutoConsoleVariable<float> CVarFalls(TEXT("ih.vfx.Falls"), -1.f, TEXT("VFX: Falls spray, mist and foam 0..1 together (negative = from Lighting)."));
+	TAutoConsoleVariable<float> CVarWet(TEXT("ih.vfx.Wet"), -1.f, TEXT("VFX: wet surfaces 0..1 for eave drips (negative = from Lighting)."));
+	TAutoConsoleVariable<float> CVarPuddles(TEXT("ih.vfx.Puddles"), -1.f, TEXT("VFX: puddles 0..1 for rain ripples (negative = from Lighting)."));
 	TAutoConsoleVariable<int32> CVarEnable(TEXT("ih.vfx.Enable"), 1, TEXT("VFX: 0 hides every VFX studio effect."));
 
 	const TCHAR* LitPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxLit.M_ITH_VfxLit");
 	const TCHAR* SoftPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxSoft.M_ITH_VfxSoft");
 	const TCHAR* EchoPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_EchoOverlay.M_ITH_EchoOverlay");
 	const TCHAR* RainbowPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxRainbow.M_ITH_VfxRainbow");
+	const TCHAR* RingPath = TEXT("/Game/ItsHistory/VFX/Materials/M_ITH_VfxRing.M_ITH_VfxRing");
 	// Our own copy (ith_vfx_build) is always cooked; the engine plane is the editor fallback.
 	const TCHAR* QuadPath = TEXT("/Game/ItsHistory/VFX/Meshes/SM_ITH_VfxQuad.SM_ITH_VfxQuad");
 	const TCHAR* EnginePlanePath = TEXT("/Engine/BasicShapes/Plane.Plane");
@@ -84,6 +87,7 @@ AIHVfxDirector::AIHVfxDirector()
 	SoftMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(SoftPath));
 	EchoMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(EchoPath));
 	RainbowMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(RainbowPath));
+	RingMaterial = TSoftObjectPtr<UMaterialInterface>(FSoftObjectPath(RingPath));
 	QuadMesh = TSoftObjectPtr<UStaticMesh>(FSoftObjectPath(QuadPath));
 }
 
@@ -197,6 +201,13 @@ void AIHVfxDirector::LoadAssets()
 	BreathField = MakeField(TEXT("Vfx_breath"), SoftMat);
 	MoteField = MakeField(TEXT("Vfx_echo_motes"), SoftMat);
 	DustField = MakeField(TEXT("Vfx_foot_dust"), SoftMat);
+	// Ripples need the ring material (older material builds: no ripples, the rest still works).
+	UMaterialInterface* RingMat = RingMaterial.IsNull() ? nullptr : RingMaterial.LoadSynchronous();
+	WetFields.Reset();
+	WetFields.Add(MakeField(TEXT("Vfx_rain_splash"), SoftMat));
+	WetFields.Add(MakeField(TEXT("Vfx_puddle_ripple"), RingMat));
+	WetFields.Add(MakeField(TEXT("Vfx_snow_settle"), SoftMat));
+	DripField = MakeField(TEXT("Vfx_eave_drips"), SoftMat);
 	FallsFields.Reset();
 	FallsFields.Add(MakeField(TEXT("Vfx_falls_spray"), SoftMat));
 	FallsFields.Add(MakeField(TEXT("Vfx_falls_mist"), SoftMat));
@@ -258,6 +269,8 @@ AIHVfxDirector::FMoment AIHVfxDirector::ReadMoment() const
 		M.Wind = L.Wind;
 		M.WindDirDeg = L.WindDirDeg;
 		M.SnowCover = L.SnowCover;
+		M.Wet = L.Wet;
+		M.Puddles = L.Puddles;
 		M.LightningFlash = L.LightningFlash;
 		M.Hour = L.Hour;
 		M.Night = L.NightAlpha;
@@ -296,6 +309,8 @@ AIHVfxDirector::FMoment AIHVfxDirector::ReadMoment() const
 	Over(CVarWindDir, M.WindDirDeg);
 	Over(CVarSeason, M.Season);
 	Over(CVarSnowCover, M.SnowCover);
+	Over(CVarWet, M.Wet);
+	Over(CVarPuddles, M.Puddles);
 	return M;
 }
 
@@ -336,6 +351,11 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	if (BreathField) BreathField->SetHiddenInGame(!bEnabled);
 	if (MoteField) MoteField->SetHiddenInGame(!bEnabled);
 	if (DustField) DustField->SetHiddenInGame(!bEnabled);
+	if (DripField) DripField->SetHiddenInGame(!bEnabled);
+	for (UInstancedStaticMeshComponent* F : WetFields)
+	{
+		if (F) F->SetHiddenInGame(!bEnabled);
+	}
 	if (RainbowQuad) RainbowQuad->SetHiddenInGame(!bEnabled);
 	for (UInstancedStaticMeshComponent* F : FallsFields)
 	{
@@ -413,6 +433,7 @@ void AIHVfxDirector::Tick(float DeltaSeconds)
 	Count += UpdateBreath(M, Time, (bSkipping || bDying) ? 0.0 : Breath);
 	Count += UpdateFalls(M, Time);
 	Count += UpdateFootDust(M, Time, bSkipping || bDying);
+	Count += UpdateWet(M, Time, bSkipping || bDying);
 	Count += UpdateEchoes(M, Time);
 	LastParticleCount = Count;
 }
@@ -525,6 +546,8 @@ void AIHVfxDirector::Scan(const FMoment& M)
 	};
 
 	Chimneys.Reset();
+	Eaves.Reset();
+	const double EaveRange2 = FMath::Square(ihv::defaultConfig().wet.dripMaxDistanceCm + 1500.0);
 	for (TActorIterator<AIHBuildingActor> It(World); It; ++It)
 	{
 		AIHBuildingActor* B = *It;
@@ -557,6 +580,44 @@ void AIHVfxDirector::Scan(const FMoment& M)
 			Ch.Top = FVector(Origin.X + Extent.X * 0.3, Origin.Y + Extent.Y * 0.15, Origin.Z + Extent.Z);
 		}
 		if (Ch.bHasChimney) Chimneys.Add(Ch);
+
+		// Eaves: where the roof meets the top of the walls, front and back (lots:
+		// frontage along local X). Only houses with a body and a roof standing;
+		// art kits without parts named Body/Roof get no drips.
+		const bool bRoofed = V.Stage != EIHBuildingStage::EmptyLot && V.Stage != EIHBuildingStage::Ruin;
+		if (bRoofed && FVector::DistSquared(B->GetActorLocation(), M.Camera) < EaveRange2)
+		{
+			UStaticMeshComponent* BodyPart = nullptr;
+			UStaticMeshComponent* RoofPart = nullptr;
+			TArray<UStaticMeshComponent*> Parts;
+			B->GetComponents<UStaticMeshComponent>(Parts);
+			for (UStaticMeshComponent* P : Parts)
+			{
+				if (!P->GetStaticMesh() || !P->IsVisible()) continue;
+				if (P->GetFName() == TEXT("Body")) BodyPart = P;
+				else if (P->GetFName() == TEXT("Roof")) RoofPart = P;
+			}
+			if (BodyPart && RoofPart)
+			{
+				// Parts hang off the actor root: their relative transforms are actor-local.
+				const FBox BodyBox = BodyPart->GetStaticMesh()->GetBoundingBox().TransformBy(BodyPart->GetRelativeTransform());
+				const FBox RoofBox = RoofPart->GetStaticMesh()->GetBoundingBox().TransformBy(RoofPart->GetRelativeTransform());
+				const FTransform T = B->GetActorTransform();
+				const double Z = BodyBox.Min.Z + (BodyBox.Max.Z - BodyBox.Min.Z) * ihv::defaultConfig().wet.eaveHeightShare;
+				for (int32 Side = 0; Side < 2; ++Side)
+				{
+					// Drip line: the roof's overhang edge, at least a hand's width out from the wall.
+					const double Y = Side == 0 ? FMath::Min(RoofBox.Min.Y, BodyBox.Min.Y - 8.0) : FMath::Max(RoofBox.Max.Y, BodyBox.Max.Y + 8.0);
+					FEave E;
+					E.Start = T.TransformPosition(FVector(BodyBox.Min.X, Y, Z));
+					const FVector End = T.TransformPosition(FVector(BodyBox.Max.X, Y, Z));
+					E.Length = float(FVector::Dist(E.Start, End));
+					E.Dir = (End - E.Start).GetSafeNormal();
+					E.Id = (uint64(V.Id) + 1) * 2 + uint64(Side);
+					if (E.Length > 100.f) Eaves.Add(E);
+				}
+			}
+		}
 	}
 
 	for (TActorIterator<AIHCharacter> It(World); It; ++It)
@@ -746,6 +807,111 @@ int32 AIHVfxDirector::UpdateBreath(const FMoment& M, double Time, double Breath)
 	}
 	WriteInstances(BreathField, Xf, Col, Emi);
 	return Xf.Num();
+}
+
+bool AIHVfxDirector::GroundZ(double X, double Y, double CamZ, double& OutZ)
+{
+	const FIntPoint Cell(FMath::FloorToInt32(X / 200.0), FMath::FloorToInt32(Y / 200.0));
+	if (const float* Z = GroundCache.Find(Cell))
+	{
+		OutZ = *Z;
+		return true;
+	}
+	if (GroundTracesThisFrame >= 48) return false; // fill the cache over a few frames
+	++GroundTracesThisFrame;
+	const FVector C((double(Cell.X) + 0.5) * 200.0, (double(Cell.Y) + 0.5) * 200.0, 0.0);
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(IHVfxGround), false, this);
+	// World geometry only: a person standing in the cell must never become the ground.
+	const FCollisionObjectQueryParams Objects(ECC_TO_BITFIELD(ECC_WorldStatic));
+	float Z = float(CamZ) - 100000.f; // miss: never drawn (cached so it isn't re-traced every frame)
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, FVector(C.X, C.Y, CamZ + 3000.0), FVector(C.X, C.Y, CamZ - 5000.0), Objects, Params))
+	{
+		Z = float(Hit.ImpactPoint.Z);
+	}
+	if (GroundCache.Num() > 6000) GroundCache.Reset();
+	GroundCache.Add(Cell, Z);
+	OutZ = Z;
+	return Z > float(CamZ) - 50000.f;
+}
+
+int32 AIHVfxDirector::UpdateWet(const FMoment& M, double Time, bool bHide)
+{
+	GroundTracesThisFrame = 0;
+	// Re-trace now and then: buildings go up and come down between visits.
+	if (Time - GroundCacheAt > 30.0)
+	{
+		GroundCacheAt = Time;
+		GroundCache.Reset();
+	}
+	if (WetFields.Num() != 3 || !DripField) return 0;
+	const ihv::Config& C = ihv::defaultConfig();
+	ihv::Weather W;
+	W.rain = M.Rain;
+	W.snow = M.Snow;
+	W.snowCover = M.SnowCover;
+	ihv::WetLevels Lv = ihv::evaluateWet(C, W, M.Wet, M.Puddles);
+	if (bHide) Lv = ihv::WetLevels();
+	const double Q = C.quality.scale[FMath::Clamp(Quality, 0, 3)];
+	const ihv::Rgb Water = ihv::hexToRgb(C.wet.colourWater.c_str());
+	const ihv::Rgb SnowC = ihv::hexToRgb(C.wet.colourSnow.c_str());
+	int32 Count = 0;
+	std::vector<ihv::Puff> Puffs;
+	for (int32 K = 0; K < 3; ++K)
+	{
+		UInstancedStaticMeshComponent* Ism = WetFields[K];
+		if (!Ism) continue;
+		TArray<FTransform> Xf;
+		TArray<FLinearColor> Col;
+		TArray<float> Emi;
+		if (Ism->IsVisible() && Lv.impact[K] > 0.0)
+		{
+			ihv::wetImpacts(C, ihv::Impact(K), Lv.impact[K], Q, M.Camera.X, M.Camera.Y, Time, Puffs);
+			for (const ihv::Puff& P : Puffs)
+			{
+				double Z = 0.0;
+				if (!GroundZ(P.x, P.y, M.Camera.Z, Z)) continue;
+				// +6 cm: roads and pavements have no collision and sit a few cm above the traced ground.
+				const FVector At(P.x, P.y, Z + 6.0 + P.z);
+				// Ripples lie flat on the water; splashes and snow puffs face the camera.
+				const FRotator Face = K == int32(ihv::Impact::Ripple)
+					? FRotator::ZeroRotator
+					: FRotator(-90.0, (M.Camera - At).Rotation().Yaw, 0.0);
+				Xf.Add(FTransform(Face, At, FVector(P.scale)));
+				Col.Add(ToLinear(K == int32(ihv::Impact::SnowSettle) ? SnowC : Water, P.alpha));
+				Emi.Add(0.f);
+			}
+		}
+		WriteInstances(Ism, Xf, Col, Emi);
+		Count += Xf.Num();
+	}
+
+	TArray<FTransform> Xf;
+	TArray<FLinearColor> Col;
+	TArray<float> Emi;
+	if (DripField->IsVisible() && Lv.drip > 0.0)
+	{
+		const double MaxD2 = FMath::Square(C.wet.dripMaxDistanceCm);
+		for (const FEave& E : Eaves)
+		{
+			const FVector Mid = E.Start + E.Dir * (E.Length * 0.5);
+			if (FVector::DistSquared(Mid, M.Camera) > MaxD2) continue;
+			ihv::eaveDrips(C, Lv.drip * Q, E.Length, E.Id, Time, Puffs);
+			for (const ihv::Puff& P : Puffs)
+			{
+				const FVector At = Mid + E.Dir * P.x + FVector(0.0, 0.0, P.z);
+				const FRotator Face = FRotator(-90.0, (M.Camera - At).Rotation().Yaw, 0.0);
+				// After the -90 pitch the quad's local X is vertical (as for rain streaks):
+				// round while it hangs, stretched while it falls.
+				const double Tall = P.age > 0.0 ? C.wet.dripStretch : 1.0;
+				Xf.Add(FTransform(Face, At, FVector(P.scale * Tall, P.scale, P.scale)));
+				Col.Add(ToLinear(Water, P.alpha));
+				Emi.Add(0.3f);
+			}
+		}
+	}
+	WriteInstances(DripField, Xf, Col, Emi);
+	return Count + Xf.Num();
 }
 
 void AIHVfxDirector::ScanWhoIsHome(const FMoment& M)

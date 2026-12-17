@@ -105,6 +105,7 @@ static void testAnimIdsExist() {
   auto known = [&](const std::string& a) { return a.empty() || ids.count(a) > 0; };
   for (const IdleAnim& a : t.idles) CHECK_MSG(known(a.anim), a.anim);
   for (const WalkStyle& w : t.walks) CHECK_MSG(known(w.anim), w.anim);
+  CHECK_MSG(known(t.hurryAnim), t.hurryAnim);
   for (const ReactionRule& r : t.reactions) { CHECK_MSG(known(r.anim), r.anim); CHECK_MSG(known(r.face), r.face); }
   for (const MoodFace& f : t.faces) CHECK_MSG(known(f.anim) && !f.anim.empty(), f.anim);
   for (const ChatTuning& c : t.chats) {
@@ -147,7 +148,7 @@ static void testDeterminism() {
     h ^= hashTownDay(planDay(x, tu)) + uint64_t(day);
   }
   std::printf("  week hash %016llx\n", (unsigned long long)h);
-  CHECK_MSG(h == 0x226b687843069456ull, "the week hash changed: if on purpose, pin the new value here");
+  CHECK_MSG(h == 0x6455856dcccab3a9ull, "the week hash changed: if on purpose, pin the new value here");
 }
 
 // Who is at school / work at 10 AM over `days` played days.
@@ -935,7 +936,7 @@ static void testStreetWalkHash() {
   CHECK(h != plain); // the streets change the day
   // Fixed across compilers (GCC, Clang, MSVC must agree). Update only on purpose.
   std::printf("  street day hash %016llx\n", (unsigned long long)h);
-  CHECK_MSG(h == 0x6f86529461f69f2bull, "the street day hash changed: if on purpose, pin the new value here");
+  CHECK_MSG(h == 0x6f77857a0c20f286ull, "the street day hash changed: if on purpose, pin the new value here");
 }
 
 static void testStreets() {
@@ -1199,6 +1200,89 @@ static int checkWalkers(const TownDay& d, const Town& t, const StreetGraph& g, c
   return seen;
 }
 
+static void testWeatherNight() {
+  std::printf("weather and night: fewer out after dark, umbrellas and hurrying in rain, lit-window house states\n");
+  const Tuning tu = Tuning::defaults();
+  Tuning light = tu;
+  for (FreeActivity& f : light.free) f.darkMul = 1.0;
+  // Free time outdoors that starts after dark thins out.
+  auto outdoorAfterDark = [](const TownDay& d, const Town& t, const Tuning& tt) {
+    int n = 0;
+    for (const DayPlan& p : d.plans)
+      for (const Block& b : p.blocks) {
+        const bool outside = b.act == Activity::Stroll || b.act == Activity::Play || b.act == Activity::Yard ||
+                             (b.act == Activity::Socialise && b.place != kNone &&
+                              whereabouts(d, t, tt, p.person, b.start).outdoors);
+        double h = tt.dayStartHour + b.start / 60.0;
+        if (h >= 24.0) h -= 24.0;
+        if (outside && (h >= tt.darkHour.v[size_t(t.cal.season)] || h < tt.dayStartHour)) ++n;
+      }
+    return n;
+  };
+  int withDark = 0, without = 0;
+  for (int seed = 0; seed < 6; ++seed)
+    for (Season se : {Season::Summer, Season::Winter}) {
+      Town t = town(40, 70 + seed, 2, se, 0.0, 0.0);
+      withDark += outdoorAfterDark(planDay(t, tu), t, tu);
+      without += outdoorAfterDark(planDay(t, light), t, light);
+    }
+  std::printf("  outdoor free time starting after dark: %d (was %d without the dark rule)\n", withDark, without);
+  CHECK(without > 0 && withDark < without);
+  // Umbrellas and hurrying.
+  for (double rain : {0.0, 0.6, 1.0}) {
+    Town t = town(40, 90, 2, Season::Autumn, rain, 0.0);
+    const TownDay d = planDay(t, tu);
+    int umbrellas = 0, teensUp = 0, hurried = 0;
+    for (const Person& p : t.people) {
+      const bool can = p.stage != Stage::Infant && p.stage != Stage::Child;
+      const bool has = carriesUmbrella(t, tu, p);
+      CHECK(!has || (can && rain >= tu.umbrellaRain));
+      CHECK(has == carriesUmbrella(t, tu, p)); // same all day
+      if (can) { ++teensUp; umbrellas += has; }
+      for (int m = 0; m < kMinutesPerDay; m += 5) {
+        const Whereabouts w = whereabouts(d, t, tu, p.id, m);
+        if (!w.planned) continue;
+        const bool shown = std::string(w.prop) == "umbrella";
+        CHECK(shown == (has && w.outdoors && w.act != Activity::Carried));
+        const bool hurry = w.act == Activity::Travel && std::string(w.anim) == tu.hurryAnim;
+        if (hurry) {
+          ++hurried;
+          CHECK(rain >= tu.hurryRain && !has && p.stage != Stage::Elder && p.stage != Stage::Infant);
+          CHECK(w.walkSpeedMul == tu.hurrySpeedMul);
+        }
+      }
+    }
+    std::printf("  rain %.1f: %d of %d teens and up carry umbrellas, %d hurried walk-minutes\n", rain, umbrellas, teensUp, hurried);
+    if (rain >= tu.umbrellaRain) CHECK(umbrellas > teensUp / 2 && umbrellas < teensUp);
+    else CHECK(umbrellas == 0);
+    if (rain >= tu.hurryRain) CHECK(hurried > 0);
+    else CHECK(hurried == 0);
+  }
+  // House states agree with peopleAt; night homes are asleep, midday ones emptier.
+  Town t = town(40, 95, 2, Season::Winter, 0.0, 0.0);
+  t.people[4].player = true;
+  const TownDay d = planDay(t, tu);
+  int homes = 0;
+  for (const Place& pl : t.places) homes += pl.role == Role::Home;
+  int occNight = 0, asleepNight = 0, occNoon = 0;
+  for (int minute : {tu.planMinute(3.0), tu.planMinute(12.0), tu.planMinute(19.0)}) {
+    const std::vector<HouseState> hs = houseStates(d, t, tu, minute);
+    CHECK(int(hs.size()) == homes);
+    for (size_t k = 0; k < hs.size(); ++k) {
+      const HouseState& h = hs[k];
+      if (k) CHECK(hs[k - 1].house < h.house);
+      CHECK(h.occupants == int(peopleAt(d, t, tu, h.house, minute).size()));
+      CHECK(h.asleep >= 0 && h.asleep <= h.occupants);
+      CHECK(h.allAsleep() == (h.occupants > 0 && h.asleep == h.occupants));
+      if (minute == tu.planMinute(3.0)) { occNight += h.occupied(); asleepNight += h.allAsleep(); }
+      if (minute == tu.planMinute(12.0)) occNoon += h.occupied();
+    }
+  }
+  std::printf("  homes %d: at 03:00 %d occupied (%d all asleep), at noon %d occupied\n", homes, occNight, asleepNight, occNoon);
+  CHECK(occNight > 0 && asleepNight * 10 >= occNight * 9); // nearly every home is asleep at 3 AM
+  CHECK(occNoon < occNight);
+}
+
 static void testPeopleAt() {
   std::printf("peopleAt: who is in a building right now, indoors or not\n");
   const Tuning tu = Tuning::defaults();
@@ -1438,6 +1522,7 @@ int main() {
   testStreets();
   testWalkers();
   testPeopleAt();
+  testWeatherNight();
   testStreetWalkTimes();
   testStreetWalkCache();
   testStreetWalkHash();

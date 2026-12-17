@@ -1,14 +1,18 @@
 // HUD and People view models.
 #include "UICommon.h"
 
+#include "ItsHistoryUI/UIText.h"
+
 namespace ih {
 namespace ui {
 
 namespace {
 
-const char* hudWeekdayName(int d) {
-  static const char* const kDays[7] = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
-  return kDays[((d % 7) + 7) % 7];
+std::string hudWeekdayName(int d) {
+  static const char* const kDays[7] = {"ui.hud.day_monday", "ui.hud.day_tuesday", "ui.hud.day_wednesday",
+                                       "ui.hud.day_thursday", "ui.hud.day_friday", "ui.hud.day_saturday",
+                                       "ui.hud.day_sunday"};
+  return tr(kDays[((d % 7) + 7) % 7]);
 }
 
 std::string hudTimeOfDay(int minuteOfDay) {
@@ -16,7 +20,9 @@ std::string hudTimeOfDay(int minuteOfDay) {
   const int h24 = m / 60;
   m %= 60;
   const int h12 = h24 % 12 == 0 ? 12 : h24 % 12;
-  return std::to_string(h12) + ":" + (m < 10 ? "0" : "") + std::to_string(m) + (h24 < 12 ? " AM" : " PM");
+  const std::string minute = (m < 10 ? "0" : "") + std::to_string(m);
+  return tr(h24 < 12 ? "ui.hud.clock_am" : "ui.hud.clock_pm",
+            {{"hour", h12}, {"hour24", h24}, {"minute", minute}});
 }
 
 // NaN counts as 0 (QA fuzz).
@@ -49,7 +55,7 @@ HudVM buildHud(const World& w, SoulId soul, const HudInput& in) {
   for (int i = 0; i < 6; ++i) {
     NeedVM n;
     n.kind = NeedKind(i);
-    n.label = toString(n.kind);
+    n.label = needLabelText(n.kind);
     n.value = hudClamp01(values[i]);
     n.critical = n.value < kNeedCriticalBelow;
     vm.anyNeedCritical = vm.anyNeedCritical || n.critical;
@@ -82,7 +88,7 @@ HudVM buildHud(const World& w, SoulId soul, const HudInput& in) {
       n.name = detail::fullNameOf(w, id);
       n.known = w.opinion(me, id) != nullptr;
       n.label = relationLabel(w, me, id);
-      n.labelText = n.known ? toString(n.label) : "Stranger";
+      n.labelText = n.known ? relationLabelText(n.label) : tr("ui.common.stranger");
       auto it = echoes.find(id);
       if (it != echoes.end()) {
         n.echo = it->second;
@@ -113,7 +119,7 @@ PeopleVM buildPeople(const World& w, SoulId soul) {
     p.age = detail::ageYearsAt(o, w.today);
     p.alive = true;
     p.label = relationLabel(w, me, id);
-    p.labelText = toString(p.label);
+    p.labelText = relationLabelText(p.label);
     p.affinity = op->affinity;
     p.familiarity = op->familiarity;
     const bool noRomance = detail::isMinor(w, self) || detail::isMinor(w, o) || w.closeKin(me, id);
