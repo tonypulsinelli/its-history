@@ -269,6 +269,7 @@ struct EconomyConfig {
   double defaultLotPrice = 800.0; // PlayerApi::buyLot when build mode gives no price
   // A fallen landmark (bar, drive-in, mall) the town has grown back into, paid by the treasury.
   double rebuildLandmarkCost = 1200.0;
+  double rebuildTownHallCost = 6000.0; // buildings.townHallRebuildYears after Town Hall is lost
   // PlayerApi::startBusiness: reopen a closed workplace under the player's name.
   double startBusinessCost = 800.0;
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
@@ -303,6 +304,12 @@ struct BuildingConfig {
   double maintainTarget = 85.0;
   double ruinBelow = 20.0;
   double emptyLotBelow = 5.0;
+  // Town Hall can burn down (a civic event, rolled yearly while anyone lives in
+  // town): it becomes an empty lot and the archive kept there is lost (the
+  // Almanac is kept safe). The treasury rebuilds it once the site has stood empty
+  // for townHallRebuildYears and economy.rebuildTownHallCost is in hand.
+  double townHallFireChancePerYear = 0.004;
+  int townHallRebuildYears = 6;
 };
 
 struct KnowledgeConfig {
@@ -362,6 +369,10 @@ struct ReincarnationConfig {
   double birthWindowYears = 1.0; // pregnancies due within this window are candidates
   // Your Own Heir: how many generations down count as kin holding the house.
   int heirKinDepth = 4;
+  // Haunting: a birth counts as the enemy's family when the child is at most this
+  // many generations below an enemy (1 = the enemy's own child; 3 = great-grandchild),
+  // or an enemy lives in the child's household.
+  int hauntKinDepth = 3;
   // The Same Name (Narrative's loop_the_same_name): at a rebirth, a new parent who
   // fondly remembers a past self (impression and strength at least these) whose
   // headstone is still legible and undefaced names the child after them (as the
@@ -465,6 +476,9 @@ struct RebirthChoiceConfig {
   bool enabled = true;
   int omensPerLife = 4;
   int choices = 3; // candidate births offered when unlocked
+  // Wrong Door: when no offered family hated a past self but an expecting one did,
+  // it takes the last place (legacy.hatedThreshold or lower, the most hated first).
+  bool offerWrongDoor = true;
   std::vector<OmenDef> omenPool{
       {"beloved", "friends", 8, "Be loved by eight friends at once."},
       {"sworn_enemy", "enemy", 0, "Make an enemy who would see you buried."},

@@ -5,6 +5,7 @@
 #include "Systems.h"
 #include "TestFramework.h"
 
+#include <set>
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -1004,9 +1005,10 @@ TEST_CASE(the_new_neighbor_is_a_recent_arrival_next_door) {
     }
   CHECK(home != kNone && them != kNone);
   if (home == kNone || them == kNone) return;
-  w.building(home).name = "10 Elm Street";
-  w.building(w.household(them).home).name = "40 Elm Street"; // same street, too far along
+  w.building(home).name = "10 Testing Lane";
+  w.building(w.household(them).home).name = "40 Testing Lane"; // same street, too far along
   w.addFact(FactKind::MovedIn, 0.3, "They moved in", w.household(them).members);
+  const BuildingId nextHome = w.household(them).home;
   std::vector<PersonId> others;
   int nextDoor = 0;
   w.onLifeEvent = [&](const LifeEventReport& r) {
@@ -1016,12 +1018,13 @@ TEST_CASE(the_new_neighbor_is_a_recent_arrival_next_door) {
   for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
   CHECK(others.empty());
   CHECK(nextDoor == 0);
-  w.building(w.household(them).home).name = "12 Elm Street";
+  w.building(w.household(them).home).name = "12 Testing Lane";
   for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
   CHECK(!others.empty());
   CHECK(nextDoor > 0);
   for (PersonId o : others) {
-    CHECK(o != kNone && w.person(o).household == them);
+    // Someone living at the house next door (a made-up street: no real house is near).
+    CHECK(o != kNone && w.person(o).household != kNone && w.household(w.person(o).household).home == nextHome);
     CHECK(w.person(o).ageYears(w.today) >= 18);
   }
   // Past the window nobody is new any more.
@@ -3021,6 +3024,151 @@ TEST_CASE(haunting_waits_for_a_child_under_their_roof_and_no_longer) {
   }
 }
 
+TEST_CASE(haunting_takes_a_grandchild_of_the_enemy) {
+  // SIM-16: the enemy's family counts, down to reincarnation.hauntKinDepth generations.
+  for (int depth : {3, 1}) {
+    SimConfig cfg;
+    cfg.reincarnation.gapBuckets = {{3, 3, 1.0}};
+    cfg.reincarnation.hauntKinDepth = depth;
+    cfg.romance.bondThreshold = 2.0;
+    Fixture f(31, cfg);
+    f.makeAdult(Sex::Male, 50);
+    World& w = f.w();
+    const PersonId me = f.me().id;
+    const PersonId enemy = f.findSingle(Sex::Male, 40, 95);
+    const PersonId mother = f.findSingle(Sex::Female, 22, 38);
+    CHECK(enemy != kNone && mother != kNone);
+    if (enemy == kNone || mother == kNone) return;
+    for (PersonId c : w.contacts(me)) w.touch(me, c).affinity = 0.2;
+    w.touch(me, enemy).affinity = -0.9;
+    // The mother is the enemy's daughter, living elsewhere: her child is his grandchild.
+    w.person(mother).father = enemy;
+    w.person(enemy).children.push_back(mother);
+    CHECK(w.person(mother).household != w.person(enemy).household);
+    w.person(mother).pregnancyDue = w.today + 4 * kDaysPerYear;
+    w.person(mother).pregnancyFather = kNone;
+    f.sim.player().die("Fell", false);
+    CHECK(w.rebirth.causalRule == "haunting");
+    CHECK(f.sim.resolveAfterlife());
+    const Soul& s = f.w().soul(f.sim.playerSoul());
+    if (depth == 3) {
+      CHECK(s.lastCausalRule == "haunting" && s.hasAchievement("Haunting"));
+      CHECK(f.me().mother == mother);
+    } else {
+      CHECK(s.lastCausalRule != "haunting"); // a grandchild is too far down
+    }
+  }
+}
+
+TEST_CASE(the_signs_always_show_a_wrong_door) {
+  // SIM-16 (Wrong Door): an expecting family that hated a past self takes the last place.
+  for (bool offer : {true, false}) {
+    SimConfig cfg;
+    cfg.rebirthChoice.omensPerLife = 1;
+    cfg.rebirthChoice.omenPool = {{"vows", "married", 0, "Take vows before the whole town."}};
+    cfg.rebirthChoice.offerWrongDoor = offer;
+    cfg.reincarnation.gapBuckets = {{2, 2, 1.0}};
+    cfg.reincarnation.weightRemembersYou = 1.0; // only descent weighs: the three daughters outrank everyone
+    Simulation sim(cfg, 44);
+    sim.generateTown();
+    std::string err;
+    NarrativeSources src = realTextBanks();
+    src.achievements = readData("achievements.json");
+    CHECK(sim.loadNarrative(src, err));
+    ChoosyAgent agent;
+    sim.startRun(&agent);
+    World& w = sim.world();
+    Soul& s = w.soul(sim.playerSoul());
+    CHECK(sim.player().readRecord(s.almanac));
+    sim.player().self().married = true;
+    sim.step();
+    CHECK(s.rebirthChoiceUnlocked);
+    const PersonId me = sim.player().self().id;
+    sim.player().die("Accident", false);
+    CHECK(w.rebirth.choiceUnlocked);
+    // Three daughters who loved them (they outrank everyone), and one woman who hated them.
+    std::vector<PersonId> women;
+    for (PersonId id : w.living) {
+      const Person& p = w.person(id);
+      const double a = p.ageYears(w.today);
+      if (p.sex == Sex::Female && a >= 20 && a <= 34 && p.soul == kNone) women.push_back(id);
+      if (women.size() == 4) break;
+    }
+    CHECK(women.size() == 4);
+    if (women.size() < 4) return;
+    for (size_t i = 0; i < 4; ++i) {
+      Person& m = w.person(women[i]);
+      m.pregnancyDue = w.rebirth.earliestBirth + 30;
+      m.pregnancyFather = kNone;
+      Memory mem;
+      mem.subject = me;
+      mem.impression = i < 3 ? 0.8 : -0.9;
+      mem.strength = 0.9;
+      m.memories.push_back(mem);
+      if (i < 3) m.father = me;
+    }
+    const PersonId hater = women[3];
+    CHECK(sim.resolveAfterlife());
+    const bool shown = std::find(agent.offered.begin(), agent.offered.end(), hater) != agent.offered.end();
+    if (offer) {
+      CHECK(shown && !agent.offered.empty() && agent.offered.back() == hater);
+      CHECK(sim.player().self().mother == hater);
+      CHECK(w.soul(sim.playerSoul()).hasAchievement("Wrong Door"));
+    } else {
+      CHECK(!shown);
+    }
+  }
+}
+
+TEST_CASE(town_hall_can_burn_down_and_is_rebuilt) {
+  // SIM-16 (Allegedly): the fire leaves an empty lot, the archive goes, the Almanac stays.
+  SimConfig cfg;
+  Simulation sim(cfg, 3);
+  sim.generateTown();
+  std::string err;
+  NarrativeSources src = realTextBanks();
+  src.achievements = readData("achievements.json");
+  CHECK(sim.loadNarrative(src, err));
+  TestAgent agent;
+  sim.startRun(&agent);
+  World& w = sim.world();
+  CHECK(sys::stageOf(w, w.building(w.townHall)) != BuildingStage::EmptyLot);
+  w.cfg.buildings.townHallFireChancePerYear = 1.0; // from now on (not in the town's history)
+  w.treasury = 1e6;
+  const RecordId alm = w.soul(sim.playerSoul()).almanac;
+  const RecordId deed = w.addRecord(RecordKind::Deed, kNone, kNone, w.townHall, "A deed", {});
+  CHECK(w.townHallLostOn == kNone);
+  while (w.townHallLostOn == kNone && w.today < 2 * kDaysPerYear) sim.step();
+  CHECK(sys::stageOf(w, w.building(w.townHall)) == BuildingStage::EmptyLot);
+  CHECK(w.townHallLostOn != kNone);
+  CHECK(w.record(deed).destroyed);
+  CHECK(!w.record(alm).destroyed);
+  bool told = false;
+  for (const Fact& fa : w.facts) told = told || fa.text == w.building(w.townHall).name + " burned down";
+  CHECK(told);
+  // Allegedly: an incarnation lives to see the empty lot (yearly hook).
+  const Day lost = w.townHallLostOn;
+  w.cfg.buildings.townHallFireChancePerYear = 0.0;
+  for (int i = 0; i < 2 * kWeeksPerYear && sim.player().alive(); ++i) sim.step();
+  if (sim.player().alive()) CHECK(w.soul(sim.playerSoul()).hasAchievement("Allegedly"));
+  // Rebuilt once the lot has stood empty long enough, paid by the treasury.
+  while (w.townHallLostOn != kNone && w.today < lost + Day(w.cfg.buildings.townHallRebuildYears + 2) * kDaysPerYear)
+    sim.step();
+  CHECK(w.townHallLostOn == kNone);
+  CHECK(w.today >= lost + Day(w.cfg.buildings.townHallRebuildYears) * kDaysPerYear);
+  CHECK(sys::stageOf(w, w.building(w.townHall)) == BuildingStage::Pristine);
+  {
+    // The empty lot day survives a save and load.
+    Simulation a(cfg, 3);
+    a.generateTown();
+    a.world().townHallLostOn = 1234;
+    const std::string bytes = a.save();
+    std::string e2;
+    CHECK_MSG(a.load(bytes, e2), e2);
+    CHECK(a.world().townHallLostOn == 1234);
+  }
+}
+
 // ---- BLD-06: lots owned apart from living there -----------------------------
 
 TEST_CASE(a_household_buys_an_empty_lot_builds_and_moves_in) {
@@ -3259,17 +3407,23 @@ TEST_CASE(unmarked_needs_no_stone_and_nobody_who_really_knew_you) {
     cfg.legacy.headstoneBaseChance = 0.0;
     cfg.legacy.headstonePerMourner = 0.0;
     cfg.legacy.headstoneWealthBonus = 0.0;
-    Fixture f(14, cfg); // a living partner knew them: not Unmarked
-    aloneInTheWorld(f);
-    const PersonId me = f.me().id;
-    const PersonId wife = f.findSingle(Sex::Female, 30, 90);
-    CHECK(wife != kNone);
-    if (wife == kNone) return;
-    f.w().person(me).partner = wife;
-    f.w().person(wife).partner = me;
-    f.sim.player().die("Old age", false);
-    CHECK(f.w().person(me).headstone == kNone);
-    CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+    // A living partner knew them: not Unmarked. Kin still raise the odds of a stone
+    // (+0.25), so try towns until one leaves them without one.
+    bool tried = false;
+    for (uint64_t seed = 14; seed < 40 && !tried; ++seed) {
+      Fixture f(seed, cfg);
+      aloneInTheWorld(f);
+      const PersonId me = f.me().id;
+      const PersonId wife = f.findSingle(Sex::Female, 30, 90);
+      if (wife == kNone) continue;
+      f.w().person(me).partner = wife;
+      f.w().person(wife).partner = me;
+      f.sim.player().die("Old age", false);
+      if (f.w().person(me).headstone != kNone) continue;
+      tried = true;
+      CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+    }
+    CHECK(tried);
   }
 }
 
@@ -3313,13 +3467,17 @@ TEST_CASE(keep_to_yourself_shuts_out_everyone_but_the_household) {
   std::map<PersonId, double> before;
   for (PersonId c : f.w().contacts(me))
     if (const Opinion* o = f.w().opinion(c, me)) before[c] = o->familiarity;
+  // Whoever shared the house at the start counts as household all year (she may move out).
+  std::set<PersonId> housemates;
+  for (PersonId id : f.w().living)
+    if (id != me && inMyHouse(id)) housemates.insert(id);
   const Day start = f.w().today;
   f.sim.stepYears(1);
   // Nobody outside the household has dealt with them, and they are fading.
   int outsiders = 0;
   for (PersonId c : f.w().contacts(me)) {
     const Opinion* o = f.w().opinion(c, me);
-    if (!o || c == me || inMyHouse(c) || !f.w().person(c).alive()) continue;
+    if (!o || c == me || inMyHouse(c) || housemates.count(c) || !f.w().person(c).alive()) continue;
     ++outsiders;
     auto it = before.find(c);
     if (it != before.end()) CHECK(o->familiarity <= it->second + 1e-9 || o->familiarity <= 0.1 + 1e-9);
@@ -3547,6 +3705,9 @@ TEST_CASE(return_to_sender_comes_back_when_your_letter_is_delivered) {
   }
   const Soul& s = f.w().soul(f.sim.playerSoul());
   CHECK(s.lastCausalRule == "return_to_sender" && s.hasAchievement("Return to Sender"));
+  // The new self has to live to school age to read it: no illness or accidents from here.
+  f.w().cfg.population.infantMortality = f.w().cfg.population.mortalityBase = f.w().cfg.population.gompertzA = 0.0;
+  f.w().cfg.health.accidentPerYear = 0.0;
   f.sim.step();
   CHECK(!f.w().record(letter).delivered); // it waits until the new self is school age (NAR-11)
   for (int i = 0; i < 6 * 52 && !f.w().record(letter).delivered; ++i) f.sim.step();

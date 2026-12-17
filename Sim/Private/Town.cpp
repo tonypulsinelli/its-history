@@ -334,6 +334,7 @@ static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage
   const FactId f = w.addFact(FactKind::Building, after >= BuildingStage::Ruin ? 0.45 : 0.25, text, {});
   if (b.occupant != kNone) w.witness(f, w.household(b.occupant).members);
   if (after == BuildingStage::EmptyLot) {
+    if (b.id == w.townHall) w.townHallLostOn = w.today;
     for (auto& r : w.records)
       if (r.location == b.id && !r.permanent) r.destroyed = true;
   }
@@ -770,7 +771,33 @@ static void emigration(World& w) {
   w.refreshLiving();
 }
 
+// Town Hall burns down, rarely (Allegedly, SIM-16); the town rebuilds it once the
+// lot has stood empty long enough. The archive goes with it (stageFact), not the Almanac.
+static void townHallFate(World& w) {
+  if (w.townHall == kNone || w.population() == 0) return;
+  Building& b = w.building(w.townHall);
+  const auto& bc = w.cfg.buildings;
+  const BuildingStage before = stageOf(w, b);
+  if (before == BuildingStage::EmptyLot) {
+    const double cost = w.cfg.economy.rebuildTownHallCost;
+    if (w.townHallLostOn == kNone || w.today - w.townHallLostOn < Day(bc.townHallRebuildYears) * kDaysPerYear ||
+        w.treasury < cost)
+      return;
+    w.treasury -= cost;
+    b.condition = 100.0;
+    w.townHallLostOn = kNone;
+    emitStage(w, b, before, stageOf(w, b));
+    w.witness(w.addFact(FactKind::Town, 0.5, b.name + " was rebuilt", {}));
+    return;
+  }
+  if (bc.townHallFireChancePerYear <= 0 || !w.rng.chance(bc.townHallFireChancePerYear)) return;
+  w.witness(w.addFact(FactKind::Town, 0.7, b.name + " burned down", {}));
+  b.condition = 0.0;
+  stageFact(w, b, before, stageOf(w, b));
+}
+
 void yearlyTown(World& w) {
+  townHallFate(w);
   openAndClose(w);
   yearlyCareers(w);
   jobMarket(w);

@@ -249,6 +249,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("rebuildHouseCost", e.rebuildHouseCost);
     v.f("defaultLotPrice", e.defaultLotPrice);
     v.f("rebuildLandmarkCost", e.rebuildLandmarkCost);
+    v.f("rebuildTownHallCost", e.rebuildTownHallCost);
     v.f("startBusinessCost", e.startBusinessCost);
     v.f("schoolEducationPerWeek", e.schoolEducationPerWeek);
     v.f("startingWealthPerHousehold", e.startingWealthPerHousehold);
@@ -262,6 +263,8 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("maintainTarget", b.maintainTarget);
     v.f("ruinBelow", b.ruinBelow);
     v.f("emptyLotBelow", b.emptyLotBelow);
+    v.f("townHallFireChancePerYear", b.townHallFireChancePerYear);
+    v.f("townHallRebuildYears", b.townHallRebuildYears);
   });
   v.obj("knowledge", [&] {
     auto& k = c.knowledge;
@@ -318,6 +321,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("weightRemembersYou", r.weightRemembersYou);
     v.f("birthWindowYears", r.birthWindowYears);
     v.f("heirKinDepth", r.heirKinDepth);
+    v.f("hauntKinDepth", r.hauntKinDepth);
     v.f("sameNameEnabled", r.sameNameEnabled);
     v.f("sameNameMinImpression", r.sameNameMinImpression);
     v.f("sameNameMinStrength", r.sameNameMinStrength);
@@ -471,6 +475,7 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("enabled", r.enabled);
     v.f("omensPerLife", r.omensPerLife);
     v.f("choices", r.choices);
+    v.f("offerWrongDoor", r.offerWrongDoor);
     v.template arr<OmenDef>("omenPool", r.omenPool, [&](OmenDef& d) {
       v.f("id", d.id);
       v.f("kind", d.kind);

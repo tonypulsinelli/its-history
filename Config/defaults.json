@@ -170,6 +170,7 @@
     "rebuildHouseCost": 450,
     "defaultLotPrice": 800,
     "rebuildLandmarkCost": 1200,
+    "rebuildTownHallCost": 6000,
     "startBusinessCost": 800,
     "schoolEducationPerWeek": 0.0019,
     "startingWealthPerHousehold": 120,
@@ -181,7 +182,9 @@
     "repairPerWeek": 0.25,
     "maintainTarget": 85,
     "ruinBelow": 20,
-    "emptyLotBelow": 5
+    "emptyLotBelow": 5,
+    "townHallFireChancePerYear": 0.004,
+    "townHallRebuildYears": 6
   },
   "knowledge": {
     "gossipChance": 0.35,
@@ -252,6 +255,7 @@
     "weightRemembersYou": 1.5,
     "birthWindowYears": 1,
     "heirKinDepth": 4,
+    "hauntKinDepth": 3,
     "sameNameEnabled": true,
     "sameNameMinImpression": 0.5,
     "sameNameMinStrength": 0.3,
@@ -553,6 +557,7 @@
     "enabled": true,
     "omensPerLife": 4,
     "choices": 3,
+    "offerWrongDoor": true,
     "omenPool": [
       {
         "id": "beloved",

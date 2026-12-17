@@ -16,7 +16,7 @@ namespace save {
 
 namespace {
 constexpr char kMagic[6] = {'I', 'H', 'S', 'A', 'V', 'E'};
-constexpr uint32_t kVersion = 16; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
+constexpr uint32_t kVersion = 17; // 2: careers, lifestyle, effort (SIM-11, SIM-12); 3: achievement counters;
                                   // 4: town house addresses in the config (SIM-14); 5: building plans (BLD-05);
                                   // 6: Person::laidOffOn (#63); 7: deathPlace, daredBy, loop gap rules;
                                   // 8: wills (Person::will, willRecord, homeAtDeath, RebirthPlan::heirHouse, RecordKind::Will);
@@ -33,6 +33,9 @@ constexpr uint32_t kVersion = 16; // 2: careers, lifestyle, effort (SIM-11, SIM-
                                   // 16: Person::deliveredBy, Building::foundedBy/foundedPopulation, ledger
                                   //     matchesMade/recordsCorrected, Soul::lifeIntroductions/lifeWrongStories,
                                   //     economy.startBusinessCost, narrative.midwifeFamily (QA-19)
+                                  // 17: World::townHallLostOn; buildings.townHallFireChancePerYear/RebuildYears,
+                                  //     economy.rebuildTownHallCost, reincarnation.hauntKinDepth,
+                                  //     rebirthChoice.offerWrongDoor in the config (SIM-16)
 } // namespace
 
 struct Access {
@@ -390,6 +393,7 @@ template <class A> void Access::world(A& a, World& w) {
   }
   a.day(w.stormUntil);
   a.day(w.floodUntil);
+  a.day(w.townHallLostOn);
   vec(a, w.weddings, 12, [](A& ar, Wedding& wd) {
     ar.ref(wd.a, Ref::Person);
     ar.ref(wd.b, Ref::Person);
