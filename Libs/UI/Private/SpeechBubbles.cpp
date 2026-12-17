@@ -61,6 +61,34 @@ bool isInvisible(unsigned cp) {
 
 } // namespace
 
+namespace {
+// Characters, not bytes (Localization: Cyrillic or Greek take two bytes a
+// letter, CJK three). Every byte that doesn't continue a UTF-8 sequence counts
+// as one; so does each stray continuation byte past 3 in a row, so no input
+// can hide unbounded bytes behind a small count.
+size_t charCount(const std::string& s) {
+  size_t n = 0, run = 0;
+  for (unsigned char b : s) {
+    if ((b & 0xC0) == 0x80 && run < 3) { ++run; continue; }
+    run = 0;
+    ++n;
+  }
+  return n;
+}
+// Byte offset where character number `chars` starts (s.size() if fewer).
+size_t byteOfChar(const std::string& s, size_t chars) {
+  size_t n = 0, run = 0;
+  for (size_t i = 0; i < s.size(); ++i) {
+    const unsigned char b = static_cast<unsigned char>(s[i]);
+    if ((b & 0xC0) == 0x80 && run < 3) { ++run; continue; }
+    run = 0;
+    if (n == chars) return i;
+    ++n;
+  }
+  return s.size();
+}
+} // namespace
+
 std::string bubbleText(const std::string& line, size_t maxChars) {
   // Collapse whitespace first so "made\nlove" cannot slip past safeText,
   // then check the whole line, then check again after trimming (a cut can
@@ -89,17 +117,17 @@ std::string bubbleText(const std::string& line, size_t maxChars) {
   }
   std::string out = safeText(collapsed);
   if (maxChars < 8) maxChars = 8;
-  if (out.size() <= maxChars) return out;
-  size_t cut = maxChars - 3;
-  // Never split a UTF-8 sequence.
+  if (charCount(out) <= maxChars) return out;
+  // Cut at a character boundary, so never inside a UTF-8 sequence.
+  size_t cut = byteOfChar(out, maxChars - 3);
   while (cut > 0 && (static_cast<unsigned char>(out[cut]) & 0xC0) == 0x80) --cut;
   const size_t space_at = out.rfind(' ', cut);
-  if (space_at != std::string::npos && space_at > maxChars / 2) cut = space_at;
+  if (space_at != std::string::npos && space_at > byteOfChar(out, maxChars / 2)) cut = space_at;
   out.resize(cut);
   while (!out.empty() && (out.back() == ' ' || out.back() == ',' || out.back() == '.')) out.pop_back();
   // safeText may swap in its own (longer) wording: a bubble that won't fit is not shown (QA fuzz).
   std::string trimmed = safeText(out + "...");
-  if (trimmed.size() > maxChars) trimmed.clear();
+  if (charCount(trimmed) > maxChars) trimmed.clear();
   return trimmed;
 }
 
