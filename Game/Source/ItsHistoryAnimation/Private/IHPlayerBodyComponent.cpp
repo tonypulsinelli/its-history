@@ -13,7 +13,11 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "HAL/IConsoleManager.h"
+#include "IHAnimRouterComponent.h"
 #include "IHCharacter.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "Engine/StaticMesh.h"
 #include "IHLocoAnimInstance.h"
 #include "IHLocomotionComponent.h"
 #include "Modules/ModuleManager.h"
@@ -36,6 +40,14 @@ const TCHAR* const kMesh = TEXT("/Game/ItsHistory/Animation/GASP/Characters/UEFN
 const TCHAR* const kAnimRoot = TEXT("/Game/ItsHistory/Animation/GASP/Characters/UEFN_Mannequin/Animations");
 
 bool GWarned = false;  // once per process
+
+// ANM-13 umbrella from engine basic shapes (100 cm unit meshes, pivot at the centre):
+// a thin shaft rising from the hand and a shallow dark canopy over the head.
+const TCHAR* const kCylinder = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+const TCHAR* const kCone = TEXT("/Engine/BasicShapes/Cone.Cone");
+const TCHAR* const kShapeMaterial = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
+const FName kHandSocket(TEXT("hand_r"));
+const FName kUmbrella(TEXT("umbrella"));
 
 enum class EKind { Idle, Walk, Run };
 
@@ -158,7 +170,65 @@ void UIHPlayerBodyComponent::TickComponent(float DeltaTime, ELevelTick TickType,
 			Anim->WalkRefSpeed = CVarWalkRef.GetValueOnGameThread();
 			Anim->RunRefSpeed = CVarRunRef.GetValueOnGameThread();
 		}
+		UpdateProp();
 	}
+}
+
+void UIHPlayerBodyComponent::UpdateProp()
+{
+	AIHCharacter* Owner = Cast<AIHCharacter>(GetOwner());
+	const UIHAnimRouterComponent* Router = Owner ? Owner->FindComponentByClass<UIHAnimRouterComponent>() : nullptr;
+	const bool bWant = Router && Router->GetHeldProp() == kUmbrella;
+	if (!bWant)
+	{
+		RemoveProp();
+		return;
+	}
+	if (PropRoot) return;
+	USkeletalMeshComponent* Body = Owner->GetMesh();
+	UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, kCylinder);
+	UStaticMesh* Cone = LoadObject<UStaticMesh>(nullptr, kCone);
+	if (!Body || !Cylinder || !Cone) return;
+
+	PropRoot = NewObject<USceneComponent>(Owner);  // unnamed: a re-shown umbrella never clashes with one awaiting GC
+	PropRoot->SetupAttachment(Body, Body->DoesSocketExist(kHandSocket) ? kHandSocket : NAME_None);
+	PropRoot->SetUsingAbsoluteRotation(true);  // stays upright whatever the hand does
+	PropRoot->RegisterComponent();
+	PropRoot->SetWorldRotation(FRotator::ZeroRotator);
+
+	UMaterialInstanceDynamic* Mat = nullptr;
+	if (UMaterialInterface* Base = LoadObject<UMaterialInterface>(nullptr, kShapeMaterial))
+	{
+		Mat = UMaterialInstanceDynamic::Create(Base, PropRoot);
+		Mat->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.05f, 0.07f, 0.12f));  // dark navy
+	}
+	auto Part = [&](UStaticMesh* Mesh, const FVector& Loc, const FVector& Scale)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Owner);
+		C->SetStaticMesh(Mesh);
+		C->SetupAttachment(PropRoot);
+		C->SetRelativeLocation(Loc);
+		C->SetRelativeScale3D(Scale);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(true);
+		if (Mat) C->SetMaterial(0, Mat);
+		C->RegisterComponent();
+		PropParts.Add(C);
+	};
+	// Shaft 85 cm from just below the hand; canopy 100 cm wide, 30 cm deep, over it.
+	Part(Cylinder, FVector(0.f, 0.f, 37.f), FVector(0.025f, 0.025f, 0.85f));
+	Part(Cone, FVector(0.f, 0.f, 82.f), FVector(1.f, 1.f, 0.3f));
+}
+
+void UIHPlayerBodyComponent::RemoveProp()
+{
+	for (UStaticMeshComponent* C : PropParts)
+	{
+		if (C) C->DestroyComponent();
+	}
+	PropParts.Reset();
+	if (PropRoot) PropRoot->DestroyComponent();
+	PropRoot = nullptr;
 }
 
 void UIHPlayerBodyComponent::EndPlay(const EEndPlayReason::Type Reason)
@@ -274,6 +344,7 @@ void UIHPlayerBodyComponent::Hide()
 		if (UStaticMeshComponent* Part = P.Get(); Part && !bTakenOver) Part->SetVisibility(true);  // MM keeps them hidden
 	}
 	HiddenPegs.Reset();
+	RemoveProp();
 	bAssignedMesh = false;
 	bShowing = false;
 }
