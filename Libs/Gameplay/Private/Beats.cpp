@@ -73,6 +73,8 @@ bool parseBeatBook(const std::string& text, BeatBook& out, std::string& error) {
     for (const json::Value& d : *decks) {
       BeatDeck deck;
       deck.deck = str(d, "deck");
+      deck.kicker = str(d, "kicker");
+      deck.quiet = flag(d, "quiet");
       if (const auto* cards = arr(d, "cards")) {
         for (const json::Value& c : *cards) {
           BeatCard card;

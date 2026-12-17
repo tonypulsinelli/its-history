@@ -934,6 +934,15 @@ static void beatCards() {
   CHECK(book.decks.size() == 2 && book.card("p1") && book.card("p1")->pastLife);
   CHECK(!parseBeatBook(R"({"schema":"other"})", book, err));
   CHECK(!parseBeatBook(R"({"schema":"its-history/narrative/beats@1","decks":[{"deck":"X","cards":[{"id":"n"}]}]})", book, err));
+  // Quiet decks (QA-05): a deck-level kicker and quiet flag; other decks have neither.
+  {
+    BeatBook q;
+    CHECK(parseBeatBook(R"({"schema":"its-history/narrative/beats@1","decks":[
+      {"deck":"Retired","kicker":"In retirement","quiet":true,"cards":[{"id":"r1","text":"Tea.","choices":[{"label":"Sip","performance":0}]}]},
+      {"deck":"Diner","cards":[{"id":"d1","text":"Rush.","choices":[{"label":"Go","performance":0}]}]}]})", q, err));
+    CHECK(q.deck("Retired") && q.deck("Retired")->kicker == "In retirement" && q.deck("Retired")->quiet);
+    CHECK(q.deck("Diner") && q.deck("Diner")->kicker.empty() && !q.deck("Diner")->quiet);
+  }
   CHECK(parseBeatBook(kBeatsSample, book, err));
 
   // Stage, level and past-life gates.

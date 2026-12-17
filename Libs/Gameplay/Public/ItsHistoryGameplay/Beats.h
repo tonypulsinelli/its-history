@@ -34,6 +34,8 @@ struct BeatCard {
 
 struct BeatDeck {
   std::string deck; // "School" or a ladders[].workplace name
+  std::string kicker; // the card header ("In retirement"); empty = the UI's "At <deck>"
+  bool quiet = false;  // a quiet-season deck (Home, Retired: QA-05)
   std::vector<BeatCard> cards;
 };
 

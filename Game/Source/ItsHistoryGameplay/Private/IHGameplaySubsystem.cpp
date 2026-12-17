@@ -1186,6 +1186,8 @@ void UIHGameplaySubsystem::FillBeatView(const FString& Deck)
 	Beat.bValid = true;
 	Beat.Id = ToN(S.Card->id);
 	Beat.Deck = Deck;
+	const ihg::BeatDeck* D = S.Book.deck(ToS(Deck));
+	Beat.Kicker = (D && !D->kicker.empty()) ? FText::FromString(ToF(D->kicker)) : FText::GetEmpty();
 	Beat.Text = FText::FromString(ToF(S.Card->text));
 	for (const ihg::BeatChoice& C : S.Card->choices)
 	{
