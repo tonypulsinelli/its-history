@@ -125,6 +125,12 @@ protected:
 	TSet<int32> ReactedTo; // NPCs that already reacted to the player on this approach
 	TMap<int32, float> WalkSpeedMul; // from the whereabouts provider
 	TMap<int32, FIHWhereabouts> Whereabouts; // this update's answers from the provider
+	// Walk-in grace: the plan clock can send someone indoors while their actor is still on the pavement.
+	// Keep walking them to the door they were heading for, for at most WalkInGraceSeconds of real time.
+	struct FGoingIn { FVector Door = FVector::ZeroVector; float Until = 0.f; };
+	TMap<int32, FVector> IndoorDoor; // last indoor goal (door) of each on-screen walker
+	TMap<int32, FGoingIn> GoingIn;   // walkers whose plan already has them inside
+	UPROPERTY(EditAnywhere, Category = "ItsHistory") float WalkInGraceSeconds = 4.f;
 	FVector PlaceSpot(int32 Place, int32 Home, const FIHWhereabouts& W, uint32 Seed) const;
 	void UpdateReactions();
 

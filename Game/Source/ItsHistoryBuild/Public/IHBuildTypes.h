@@ -15,7 +15,7 @@ enum class EIHBuildCategory : uint8
 UENUM(BlueprintType)
 enum class EIHBuildSide : uint8 { N, E, S, W, None };
 
-// One place or demolish action. Cells are 3 m; furniture X/Y are 50 cm units
+// One place, demolish or move action. Cells are 3 m; furniture X/Y are 50 cm units
 // (cell * 6 + offset). Floor -1 is the basement.
 USTRUCT(BlueprintType)
 struct ITSHISTORYBUILD_API FIHBuildAction
@@ -29,7 +29,10 @@ struct ITSHISTORYBUILD_API FIHBuildAction
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Build") int32 Rotation = 0; // quarter turns
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Build") FString Mark;    // signature pieces
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Build") bool bDemolish = false;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Build") int32 PieceUid = 0; // demolish
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Build") int32 PieceUid = 0; // demolish, move
+	// Move PieceUid to X/Y/Floor/Rotation (furniture and garden beds; free and
+	// instant; keeps who built it). Piece names the moved piece, for the ghost.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "ItsHistory|Build") bool bMove = false;
 };
 
 // ihb::Verdict. Cost, days and permit are filled even when refused.

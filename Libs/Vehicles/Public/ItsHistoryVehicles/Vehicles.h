@@ -140,6 +140,12 @@ struct FleetConfig {
   // Abandoned cars at empty/derelict houses
   double abandonedChance = 0.35;   // per house at Shabby or worse with no occupant
   double abandonedMinHouseWear = 40.0;
+  double yardWreckChance = 0.2;    // per lived-in house at Shabby or worse: a dead car on blocks in the yard
+  // Run-down homes (house Wear >= rundownMinHouseWear) keep old cars longer
+  double rundownMinHouseWear = 40.0;
+  double rundownKeepMul = 1.5;     // cycle length x (1 + this x house stage floor / 100)
+  double rundownUsedMul = 0.8;     // used age at purchase x (1 + this x house stage floor / 100)
+  double rundownScrapWear = 96.0;  // they drive it until this (instead of scrapWear)
   // Town fleet
   int busMinPopulation = 60;       // below this the town bus stops running
   int schoolBusMinPupils = 6;

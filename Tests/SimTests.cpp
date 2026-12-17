@@ -1052,9 +1052,10 @@ TEST_CASE(the_new_neighbor_is_a_recent_arrival_next_door) {
     }
   CHECK(home != kNone && them != kNone);
   if (home == kNone || them == kNone) return;
-  w.building(home).name = "10 Elm Street";
-  w.building(w.household(them).home).name = "40 Elm Street"; // same street, too far along
+  w.building(home).name = "10 Testing Lane";
+  w.building(w.household(them).home).name = "40 Testing Lane"; // same street, too far along
   w.addFact(FactKind::MovedIn, 0.3, "They moved in", w.household(them).members);
+  const BuildingId nextHome = w.household(them).home;
   std::vector<PersonId> others;
   int nextDoor = 0;
   w.onLifeEvent = [&](const LifeEventReport& r) {
@@ -1064,12 +1065,13 @@ TEST_CASE(the_new_neighbor_is_a_recent_arrival_next_door) {
   for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
   CHECK(others.empty());
   CHECK(nextDoor == 0);
-  w.building(w.household(them).home).name = "12 Elm Street";
+  w.building(w.household(them).home).name = "12 Testing Lane";
   for (int d = 0; d < 7 * 3; ++d) f.sim.stepDay();
   CHECK(!others.empty());
   CHECK(nextDoor > 0);
   for (PersonId o : others) {
-    CHECK(o != kNone && w.person(o).household == them);
+    // Someone living at the house next door (a made-up street: no real house is near).
+    CHECK(o != kNone && w.person(o).household != kNone && w.household(w.person(o).household).home == nextHome);
     CHECK(w.person(o).ageYears(w.today) >= 18);
   }
   // Past the window nobody is new any more.
@@ -3347,17 +3349,23 @@ TEST_CASE(unmarked_needs_no_stone_and_nobody_who_really_knew_you) {
     cfg.legacy.headstoneBaseChance = 0.0;
     cfg.legacy.headstonePerMourner = 0.0;
     cfg.legacy.headstoneWealthBonus = 0.0;
-    Fixture f(14, cfg); // a living partner knew them: not Unmarked
-    aloneInTheWorld(f);
-    const PersonId me = f.me().id;
-    const PersonId wife = f.findSingle(Sex::Female, 30, 90);
-    CHECK(wife != kNone);
-    if (wife == kNone) return;
-    f.w().person(me).partner = wife;
-    f.w().person(wife).partner = me;
-    f.sim.player().die("Old age", false);
-    CHECK(f.w().person(me).headstone == kNone);
-    CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+    // A living partner knew them: not Unmarked. Kin still raise the odds of a stone
+    // (+0.25), so try towns until one leaves them without one.
+    bool tried = false;
+    for (uint64_t seed = 14; seed < 40 && !tried; ++seed) {
+      Fixture f(seed, cfg);
+      aloneInTheWorld(f);
+      const PersonId me = f.me().id;
+      const PersonId wife = f.findSingle(Sex::Female, 30, 90);
+      if (wife == kNone) continue;
+      f.w().person(me).partner = wife;
+      f.w().person(wife).partner = me;
+      f.sim.player().die("Old age", false);
+      if (f.w().person(me).headstone != kNone) continue;
+      tried = true;
+      CHECK(!f.w().soul(f.sim.playerSoul()).hasAchievement("Unmarked"));
+    }
+    CHECK(tried);
   }
 }
 
@@ -3635,6 +3643,9 @@ TEST_CASE(return_to_sender_comes_back_when_your_letter_is_delivered) {
   }
   const Soul& s = f.w().soul(f.sim.playerSoul());
   CHECK(s.lastCausalRule == "return_to_sender" && s.hasAchievement("Return to Sender"));
+  // The new self has to live to school age to read it: no illness or accidents from here.
+  f.w().cfg.population.infantMortality = f.w().cfg.population.mortalityBase = f.w().cfg.population.gompertzA = 0.0;
+  f.w().cfg.health.accidentPerYear = 0.0;
   f.sim.step();
   CHECK(!f.w().record(letter).delivered); // it waits until the new self is school age (NAR-11)
   for (int i = 0; i < 6 * 52 && !f.w().record(letter).delivered; ++i) f.sim.step();

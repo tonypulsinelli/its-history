@@ -71,6 +71,20 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Run")
 	void StartNewRun(int32 Seed = 0);
 
+	// SLC-17 save/load. A slot is a plain name (letters, digits, - and _) saved as
+	// Saved/SaveGames/<Slot>.ihsave. Saving needs a readable sim (not mid time-skip).
+	// Loading replaces the whole town and life: it bumps GetRunNumber() (so studios
+	// that cache by run, like NPC life's day plan, rebuild), then re-announces the
+	// sim like a new run (OnSimReadyNative, Boot -> Living/Ended, OnStepped).
+	// On failure nothing changes and OutError says why.
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Run")
+	bool SaveToSlot(const FString& Slot, FText& OutError);
+	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Run")
+	bool LoadFromSlot(const FString& Slot, FText& OutError);
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
+	bool HasSaveInSlot(const FString& Slot) const;
+	static FString SlotPath(const FString& Slot);
+
 	// Life length preset for this session (never saved to settings). Applies to the
 	// running clock at once and to later runs; StartNewRun keeps it.
 	UFUNCTION(BlueprintCallable, Category = "ItsHistory|Run")
@@ -102,9 +116,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Run")
 	const FIHTimeSkipView& GetLastTimeSkip() const { return LastSkip; }
 
-	/** Town average building condition, 0 (ruin) .. 1 (kept), over standing buildings. Refreshed each step. */
+	/** Town average building condition, 0 (ruin) .. 1 (kept), over standing buildings. Refreshed each step.
+	 *  Proof shots can force it with the cvar ih.town.upkeep (0..1; below 0 = off, the default). */
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|World")
-	float GetTownUpkeep() const { return TownUpkeep; }
+	float GetTownUpkeep() const;
 
 	/** Something from a past life is in the world right now (a person who remembers you, a home, a record). */
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|World")
@@ -204,6 +219,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
 	bool GetRecord(int32 Id, FIHRecordView& Out) const;
 
+	// Records this incarnation has read (UI-26): legible, undestroyed records holding at least one fact
+	// the current life knows with source Read or PublicRecord. Newest read first (ties: newest written first). Empty between lives.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
+	TArray<FIHRecordView> GetReadRecords() const;
+
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
 	TArray<FIHNotebookEntryView> GetNotebook() const;
 
@@ -217,6 +237,17 @@ public:
 	int32 GetTownHall() const;
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
 	int32 GetCemetery() const;
+
+	// Town weather events (SIM-25): a storm or flood the sim has rolled, and how many days remain.
+	// False / 0 while the time-skip owns the sim. Lighting reads these for its sky and water.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
+	bool IsStorming() const;
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
+	bool IsFlooded() const;
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
+	int32 StormDaysLeft() const;
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
+	int32 FloodDaysLeft() const;
 
 	// --- focus and verbs -------------------------------------------------
 
@@ -280,6 +311,7 @@ public:
 
 private:
 	void StepOneDay();
+	void AnnounceFreshSim(const TCHAR* Why);
 	void StepToWeekEnd();
 	void AfterSteps();
 	void DetectLifeChange();

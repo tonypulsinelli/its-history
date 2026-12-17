@@ -189,6 +189,24 @@ ColorSaturationShadows, ColorSaturationMidtones and ColorGainHighlights only; th
 snow greyer cloud, storms towering. Tunables: `"clouds"` in lighting.json. Parameter names come
 from `ith_lgt_cloudprobe.py` (runner `run_script`, read-only).
 
+## Night lights (LGT-06)
+
+`Libs/Lighting/NightLights.h`, tuned in `Data/Lighting/nightlights.json`
+(`its_history_nightlights_proto --dump-config`, `--evening` prints lamps and houses hour by hour).
+
+- **Street lamps** (`evaluateStreetLamp`, UE `EvaluateStreetLamp` / `EvaluateStreetLamps`): every lamp
+  has its own photocell threshold on `LightState.streetLights`, so they come on one by one. In the
+  evening a lamp strikes dim and pinkish (`strikeColor`) and warms to sodium; at dawn it just goes out.
+  Run-down streets (upkeep 0) have ~30% dead lamps and ~15% cycling on and off (`bCycling`,
+  `CyclePeriodSec`: the engine fades them), held for a year of seasons. Output: level, colour,
+  candela, globe emissive.
+- **Houses from the street** (`evaluateHouseWindows`, UE `EvaluateHouseWindows` + `IsHouseWindowLit`):
+  built on the LGT-08 room model, so a lit window outside matches the room inside. Occupied and awake:
+  35-80% of windows lit (per house and night), TV blue share in the evening; asleep: only a hall
+  light left on; empty: dark. Porch lights: often left on while the house is empty, some
+  switched off at bedtime, 15% yellow bug bulbs, burnt out in run-down houses.
+- Who calls it: Slice's `AIHTownDirector::UpdateLamps` (lamps), building facades and Interiors for
+  windows and porches, with who's home from the sim.
 ## Per-life grade (LGT-16)
 
 The colour grade for a whole life is keyed by the years between lives, not the calendar year.

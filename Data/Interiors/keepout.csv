@@ -51,3 +51,38 @@ school,up_walk,1,-240,-310,-60,250,walk line along the corridor
 school,class2_door,1,-380,-300,-230,-200,classroom door (both sides)
 school,staff_door,1,-60,-220,80,-120,staff room door (both sides)
 school,class3_door,1,-60,60,80,180,classroom door (both sides)
+workshop,door_1,0,-280,-430,-20,-330,first roller door (logs or cars come in here)
+workshop,door_2,0,20,-430,280,-330,second roller door
+workshop,bay_walk,0,200,-330,295,100,walk line from the second door to the office and stores
+workshop,office_door,0,240,-260,350,-160,office door (both sides)
+workshop,stores_door,0,240,0,350,90,stores door (both sides)
+workshop,wash_door,0,240,330,350,420,washroom door (both sides)
+workshop,stove_hot,0,-450,140,-350,260,round the stove
+town_hall,front_door,0,-70,-310,70,-200,front door swing (under the portico)
+town_hall,hall_walk,0,-60,-200,60,250,walk line up the entrance hall
+town_hall,stair,0,-190,250,190,550,U stair at the back of the hall
+town_hall,clerks_door,0,-240,-100,-150,0,clerk's office door (both sides)
+town_hall,public_side,0,-315,-170,-200,70,the public's side of the counter
+town_hall,records_door,0,-240,180,-150,260,records room door (both sides)
+town_hall,chamber_door,0,150,-60,240,40,council chamber door (both sides)
+town_hall,chamber_aisle,0,385,-310,395,0,aisle between the public benches
+town_hall,void,1,-190,250,190,550,stairwell
+town_hall,up_walk,1,-60,-310,60,250,walk line along the upstairs hall
+town_hall,rates_door,1,-240,-100,-150,0,rates office door (both sides)
+town_hall,archive_door,1,-240,180,-150,260,archive door (both sides)
+town_hall,mayor_door,1,150,-60,240,40,mayor's office door (both sides)
+town_hall,committee_door,1,150,200,240,290,committee room door (both sides)
+farmhouse,front_door,0,100,-180,200,-80,front door swing
+farmhouse,stair,0,200,60,280,380,stair flight up the east side of the hall
+farmhouse,hall_walk,0,100,-80,200,380,walk line through the hall
+farmhouse,kitchen_door,0,-45,-30,45,70,kitchen door (both sides)
+farmhouse,office_door,0,240,-30,330,70,office door (both sides)
+farmhouse,mud_door,0,-500,100,-410,180,door from the kitchen to the boot room (both sides)
+farmhouse,back_door,0,-510,290,-390,380,back door swing
+farmhouse,feed_door,0,240,240,330,330,feed store door (both sides)
+farmhouse,void,1,200,60,280,380,stairwell
+farmhouse,lnd_walk,1,10,-180,200,380,landing walk line
+farmhouse,bunk_door,1,-110,-30,-20,70,bunk room door (both sides)
+farmhouse,bed_door,1,110,-30,200,70,bedroom door (both sides)
+farmhouse,bath_door,1,-110,160,-20,250,box room door (both sides)
+farmhouse,back_bed_door,1,110,240,200,330,back bedroom door (both sides)
