@@ -48,6 +48,7 @@ class Paths:
         self.budgets = os.path.join(self.loc, "budgets.json")
         self.overflow_baseline = os.path.join(self.loc, "overflow_baseline.json")
         self.hardcoded_baseline = os.path.join(self.loc, "hardcoded_baseline.json")
+        self.glossary = os.path.join(self.loc, "glossary.json")
 
 
 def rel(paths, p):
@@ -1343,6 +1344,12 @@ def cmd_check(paths, args):
             print("STALE " + p)
         fails += pp
 
+    print("== glossary")
+    gerr = check_glossary(paths, tables)
+    for e in gerr:
+        print("ERROR " + e)
+    fails += gerr
+
     print("== overflow ratchet")
     new, fixed, over = overflow_ratchet(paths, tables)
     print("%d rows overflow when pseudo-expanded (%d baseline, %d new)" % (len(over), len(over) - len(new), len(new)))
@@ -1385,6 +1392,121 @@ def cmd_check(paths, args):
         return 1
     print("loc check passed")
     return 0
+
+
+# ---------------------------------------------------------------------------
+# glossary (Data/Localization/glossary.json; the C++ checker applies it to translations)
+# ---------------------------------------------------------------------------
+
+GLOSSARY_SCHEMA = "its-history/localization/glossary@1"
+GLOSSARY_KINDS = ("doNotTranslate", "translateConsistently", "properNoun")
+
+
+def glossary_forms(term):
+    """The term and its extra forms, each without a leading 'The ' (as Libs/Localization matches them)."""
+    out = []
+    for f in [term["term"]] + list(term.get("forms", [])):
+        out.append(f[4:] if f.startswith("The ") and len(f) > 4 else f)
+    return out
+
+
+def contains_term(text, form):
+    """Whole-word, case-sensitive match (ASCII letters/digits are word bytes), like containsTerm() in C++."""
+    at = text.find(form)
+    while at != -1:
+        end = at + len(form)
+        before = text[at - 1] if at > 0 else ""
+        after = text[end] if end < len(text) else ""
+        if not (before.isascii() and before.isalnum()) and not (after.isascii() and after.isalnum()):
+            return True
+        at = text.find(form, at + 1)
+    return False
+
+
+def validate_glossary(doc):
+    """Schema errors of a glossary document (list of strings)."""
+    errs = []
+    if not isinstance(doc, dict):
+        return ["glossary: not a JSON object"]
+    if doc.get("schema") != GLOSSARY_SCHEMA:
+        errs.append("glossary: schema must be %r" % GLOSSARY_SCHEMA)
+    if doc.get("credit") != CREDIT:
+        errs.append("glossary: credit must be %r" % CREDIT)
+    terms = doc.get("terms")
+    if not isinstance(terms, list) or not terms:
+        return errs + ["glossary: terms must be a non-empty array"]
+    ids, words = set(), set()
+    for i, t in enumerate(terms):
+        where = "glossary: terms[%d]" % i
+        if not isinstance(t, dict):
+            errs.append(where + " is not an object")
+            continue
+        tid = t.get("id")
+        if not isinstance(tid, str) or not tid.strip():
+            errs.append(where + " has no id")
+        elif tid in ids:
+            errs.append("glossary: duplicate id %r" % tid)
+        else:
+            ids.add(tid)
+            where = "glossary: %s" % tid
+        for k in ("term", "definition", "note"):
+            if not isinstance(t.get(k), str) or not t.get(k).strip():
+                errs.append(where + " needs a non-empty %r" % k)
+        if t.get("kind") not in GLOSSARY_KINDS:
+            errs.append(where + " kind must be one of " + ", ".join(GLOSSARY_KINDS))
+        forms = t.get("forms", [])
+        if not isinstance(forms, list) or not all(isinstance(f, str) and f.strip() for f in forms):
+            errs.append(where + " forms must be an array of non-empty strings")
+        if isinstance(t.get("term"), str):
+            if t["term"] in words:
+                errs.append(where + " duplicate term %r" % t["term"])
+            words.add(t["term"])
+        extra = set(t) - {"id", "term", "kind", "definition", "note", "forms"}
+        if extra:
+            errs.append(where + " unknown field(s) " + ", ".join(sorted(extra)))
+    if not any(isinstance(t, dict) and t.get("term") == CREDIT and t.get("kind") == "doNotTranslate" for t in terms):
+        errs.append("glossary: %r must be a doNotTranslate term" % CREDIT)
+    return errs
+
+
+def glossary_vs_tables(doc, tables, cmap):
+    """doNotTranslate terms that occur in English rows must survive pseudo-localization verbatim,
+    or the pseudo build would already show them 'translated'. Returns (errors, uses per id)."""
+    errs, uses = [], {}
+    dnt = [t for t in doc.get("terms", []) if isinstance(t, dict) and t.get("kind") == "doNotTranslate"]
+    for name, rows in sorted(tables.items()):
+        for r in rows:
+            src = r["SourceString"]
+            for t in dnt:
+                for f in glossary_forms(t):
+                    if not contains_term(src, f):
+                        continue
+                    uses[t["id"]] = uses.get(t["id"], 0) + 1
+                    if f not in pseudo(src, cmap):
+                        errs.append("glossary: doNotTranslate %r in %s %s is altered by pseudo-localization"
+                                    % (f, name, r["Key"]))
+    return errs, uses
+
+
+def check_glossary(paths, tables):
+    if not os.path.exists(paths.glossary):
+        print("no glossary.json (skipped)")
+        return []
+    try:
+        doc = load_json(paths.glossary)
+    except ValueError as e:
+        return ["glossary: invalid JSON: %s" % e]
+    errs = validate_glossary(doc)
+    if errs:
+        return errs
+    cmap = load_pseudo_map(paths)
+    perr, uses = glossary_vs_tables(doc, tables, cmap)
+    kinds = {}
+    for t in doc["terms"]:
+        kinds[t["kind"]] = kinds.get(t["kind"], 0) + 1
+    print("%d terms (%s); doNotTranslate in English rows: %d" % (
+        len(doc["terms"]), ", ".join("%s %d" % (k, kinds.get(k, 0)) for k in GLOSSARY_KINDS), sum(uses.values())))
+    return perr
 
 
 # ---------------------------------------------------------------------------

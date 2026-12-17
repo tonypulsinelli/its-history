@@ -166,3 +166,21 @@ Dry run: `powershell -NoProfile -ExecutionPolicy Bypass -File ih_loop.ps1 -Once`
 then exits. The tests (`tests/test_ih_loop.ps1`) run under pwsh on Linux with sh scripts standing in for the steps.
 
 Run the tests: `.github/local-ci.sh Tools/Pipeline` (or `ctest` in a build of this folder).
+
+## Editor asset audit (PIP-04)
+
+`Game/Scripts/ith_pipeline_audit.py` (Slice OK'd the name) runs under `run_script` or `job_script` in the commandlet.
+It reads the asset registry only. It never loads, saves or dirties an asset, so it is light on RAM even with GASP's
+~2,700 assets. The rules are in `Editor/asset_audit.py` and are tested on Linux by `tests/test_asset_audit.py`. The PC
+needs that file at `C:\ItsHistory\Tools\Pipeline\Editor\` (include it in the sync delta).
+The report goes to `logs\Pipeline\asset-audit.{json,md}` (or `Saved\Pipeline\`) and lists:
+
+| Code | Meaning |
+|---|---|
+| BROKEN-REF | a /Game package hard-references a /Game package that doesn't exist |
+| TEX-BIG | texture side over 4096 |
+| TEX-NPOT | texture side not a power of two (no mips or streaming) |
+| MESH-HEAVY | static mesh over 100k triangles with Nanite off |
+| NOT-COOKED | top-level folder outside /Game/ItsHistory that nothing in /Game/ItsHistory hard-references (a packaged game lacks it unless it is in DirectoriesToAlwaysCook) |
+
+A missing registry tag never produces a finding. It is counted under "unknown". Material compiles are not checked.

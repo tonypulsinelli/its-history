@@ -1,5 +1,5 @@
 // "Your day" (card UI-09): the plan queue, activities to add, the Autopilot
-// switch and the habits menu, on Gameplay's UIHGameplaySubsystem (through
+// switch, the habits menu and the dares (each opens the dare card), on Gameplay's UIHGameplaySubsystem (through
 // UIhUISubsystem; words from Libs/UI DayPlan). Opens from the HUD's "Your day"
 // chip or the Y key. The game keeps running behind it.
 #pragma once
@@ -30,6 +30,7 @@ public:
 	static constexpr int32 MaxQueueRows = 8;
 	static constexpr int32 MaxActivityRows = 20;
 	static constexpr int32 MaxHabitRows = 8;
+	static constexpr int32 MaxDareRows = 8;
 
 	// How often the queue is re-read while the screen is up (activities finish).
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "It's History") float RefreshSeconds = 0.5f;
@@ -52,6 +53,7 @@ private:
 	void HandleQueueRow(int32 Index);
 	void HandleActivityRow(int32 Index);
 	void HandleHabitRow(int32 Index);
+	void HandleDareRow(int32 Index);
 	void HandleAutopilot();
 
 	FIhDayPlanVM Shown;
@@ -60,4 +62,8 @@ private:
 	TArray<TWeakObjectPtr<UIhButton>> ActivityRows;
 	TArray<TWeakObjectPtr<UIhButton>> HabitRows;
 	TArray<TWeakObjectPtr<UTextBlock>> HabitReasons;
+	TArray<TWeakObjectPtr<UIhButton>> DareRows;
+	TArray<TWeakObjectPtr<UTextBlock>> DareReasons;
+	TWeakObjectPtr<UTextBlock> DaresHeadingText;
+	TWeakObjectPtr<UTextBlock> DaresHintText;
 };

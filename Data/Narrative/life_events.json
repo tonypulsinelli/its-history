@@ -845,7 +845,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.spring", "town.event == 'pike_derby'"] },
       "weight": 1.5,
-      "cooldownYears": 1,
+      "cooldownYears": 3,
       "location": "pike_bridge",
       "text": "The Falls Pike Derby. Kids' division. The trophy is a spray-painted fish on a bowling trophy base.",
       "choices": [
@@ -1624,38 +1624,38 @@
       "ageRange": [16, 70],
       "status": "decided",
       "trigger": {
-        "when": ["fact.Birth of self.child within 60 days"],
+        "when": ["fact.Birth of a living self.child within 60 days"],
         "cast": { "other": "a clerk (the delivering nurse, a Bell if the family is present)" }
       },
       "weight": 10.0,
       "cooldownYears": 0.2,
       "location": "clinic",
       "text": [
-        "A baby, at the Falls Family Clinic, at four in the morning, delivered by a doctor who was supposed to be off this week.",
-        "It's a baby. It is loud, it is furious and it is yours. {first} now has {children_count} and no idea how that happened so fast."
+        "A baby, at the Falls Family Clinic, at four in the morning, delivered by a doctor who was supposed to be off this week. Welcome, {newest_child}.",
+        "It's a baby. {newest_child} is loud, furious and yours, and nobody at the clinic seems to think that's unusual."
       ],
       "choices": [
         {
           "id": "adult_baby_born_grand",
-          "label": "Name the baby after a grandparent",
+          "label": "Show the baby off to the family",
           "effects": { "affinity": { "value": 0.05, "with": "household" }, "culture.memory": 0.001 },
-          "resultText": "A name with somebody already in it. The grandparent pretends to be fine about it and isn't, in the good way."
+          "resultText": "Everyone takes turns holding {newest_child} wrong. Somebody cries and blames the heating."
         },
         {
           "id": "adult_baby_born_new",
-          "label": "Pick a name nobody in town has",
+          "label": "Put the announcement in the Courier",
           "effects": { "familiarity": { "value": 0.03, "with": "everyone_present" } },
-          "resultText": "The Courier spells it wrong twice. By the third baby announcement in town, they've given up."
+          "resultText": "The Courier spells {newest_child} wrong. By the time the correction runs, half the town has learned it the wrong way."
         },
         {
           "id": "adult_baby_born_bell",
-          "label": "Let the old nurse name the baby",
+          "label": "Let the old nurse hold the baby first",
           "effects": { "uncanny": 0.01, "affinity": { "value": 0.05, "with": "other" } },
-          "resultText": "The old nurse looks at the baby a long time before saying it. You don't ask why that name. You probably should."
+          "resultText": "The old nurse looks at {newest_child} a long time and says, \"Oh. It's you.\" Then laughs, as if that were a joke."
         }
       ],
       "simStatus": "implemented",
-      "note": "fact.Birth of self.child within 60 days: the sim already writes the Birth fact, so the event adds none; {child} is the first living child, not the newborn, so the text doesn't name the baby.",
+      "note": "fact.Birth of a living self.child within 60 days (SIM-26): a stillbirth or a child who died since never fires it. {newest_child} is the newborn. The sim names the baby, so the choices react to the birth instead of naming it. The sim already writes the Birth fact, so the event adds none.",
       "alsoStages": ["Adolescent", "Elder"]
     },
     {
@@ -1708,11 +1708,11 @@
       "ageRange": [18, 105],
       "status": "decided",
       "trigger": {
-        "when": ["fact.Death of other within 14 days", "opinion(self->other).familiarity >= knowledge.memoryMinFamiliarity"],
+        "when": ["fact.Death of other within 14 days", "opinion(self->other).familiarity >= 0.5"],
         "cast": { "other": "the deceased" }
       },
       "weight": 4.0,
-      "cooldownYears": 0,
+      "cooldownYears": 3,
       "location": "st_agnes",
       "text": [
         "St. Agnes is full for {other}. The organist plays around the dead key like a pothole.",
@@ -1738,7 +1738,8 @@
           "resultText": "You sign the book and go. Up the hill, the hole is already dug. The view, as always, is wasted on its residents."
         }
       ],
-      "simStatus": "partial"
+      "simStatus": "partial",
+      "note": "One funeral scene every few years, for someone self knew well (familiarity 0.5, not just the 0.3 that keeps a memory). Cooldown 3: QA runs showed up to 11 a life, two for one death."
     },
     {
       "id": "adult_courier_year_review",
@@ -1970,7 +1971,7 @@
       "status": "proposal",
       "trigger": { "when": ["culture.fear >= 0.65"], "cast": { "other": "next-door neighbor" } },
       "weight": 2.0,
-      "cooldownYears": 2,
+      "cooldownYears": 10,
       "location": "home",
       "text": "{first} knocks next door to borrow sugar. Three locks turn, then a chain, then the door stays shut. \"We're not buying,\" says a voice that has known you for years.",
       "choices": [
@@ -2037,7 +2038,7 @@
       "status": "proposal",
       "trigger": { "when": ["self.household.home != none", "building(self.household.home).stage == Shabby"] },
       "weight": 2.0,
-      "cooldownYears": 3,
+      "cooldownYears": 8,
       "location": "home",
       "text": "Rain is coming through the roof of {house} into a pot, then a bucket, then a second bucket.",
       "choices": [
@@ -2384,7 +2385,7 @@
       ],
       "simStatus": "partial",
       "alsoStages": ["Child", "Adolescent", "Elder"],
-      "note": "The sim has the feature, but the life-event director can't read these conditions or this cast yet, so the scene waits (QA-18; asked Sim)."
+      "note": "Fires once per letter, the day deliverDeadLetters hands it over (Legacy.cpp): delivery marks it delivered."
     },
     {
       "id": "pl_wrong_story",
@@ -2693,7 +2694,7 @@
       "status": "proposal",
       "trigger": { "when": ["culture.trust >= 0.62"] },
       "weight": 2.0,
-      "cooldownYears": 12,
+      "cooldownYears": 18,
       "location": "home",
       "text": "A casserole appears on the porch with no note. Nobody is sick. Nobody died. The town is just in that kind of mood this year.",
       "choices": [
@@ -2727,7 +2728,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.winter", "self.household.home != none"], "cast": { "other": "a neighbor" } },
       "weight": 1.5,
-      "cooldownYears": 12,
+      "cooldownYears": 18,
       "location": "home",
       "text": "It snowed all night. {other_first}'s walk is still buried and the curtains haven't moved.",
       "choices": [
@@ -2835,7 +2836,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.spring", "self.household.home != none"] },
       "weight": 1.5,
-      "cooldownYears": 12,
+      "cooldownYears": 18,
       "location": "home",
       "text": "Spring cleaning. The attic of {house} gives up a box nobody remembers packing: report cards, a mixtape, a photo of people at the Falls you can't quite name.",
       "choices": [
@@ -2875,7 +2876,7 @@
       "status": "proposal",
       "trigger": { "when": ["self.married"], "cast": { "other": "spouse" } },
       "weight": 1.5,
-      "cooldownYears": 10,
+      "cooldownYears": 15,
       "location": "lucky_diner",
       "text": "It's your anniversary. {other_first} says 'we don't have to do anything' in the voice that means you have to do something.",
       "choices": [
@@ -3369,7 +3370,7 @@
       "status": "proposal",
       "trigger": { "when": ["season.winter", "!self.partner", "self.household.members.count == 1"] },
       "weight": 2.0,
-      "cooldownYears": 5,
+      "cooldownYears": 10,
       "location": "home",
       "text": "The house is quiet in a way it never was. The radio does the talking now, mostly about the weather and the Pikes.",
       "choices": [
@@ -4547,41 +4548,40 @@
     {
       "id": "adult_leaving_home",
       "stage": "Adult",
-      "ageRange": [18, 22],
-      "status": "proposal",
-      "trigger": { "when": ["!self.flag.leftHome", "self.household.members.count >= 3", "self.partner == none", "!self.married"] },
+      "ageRange": [16, 40],
+      "status": "decided",
+      "trigger": { "when": ["fact.MovedOut of self within 60 days"] },
       "weight": 5.0,
       "cooldownYears": 99,
       "location": "home",
       "text": [
-        "Every box in {house} that says KITCHEN is full of your stuff. The family is being very normal about it. Too normal.",
-        "You've found a place. It's small, it smells like the last tenant's cigarettes, and it's yours. Now you have to say so at dinner.",
-        "Somebody has to tell the family you're moving out. The car is already packed, which makes it harder to pretend it's a discussion."
+        "The first night under a new roof. The boxes aren't unpacked, the kitchen drawer is somebody else's idea of order, and nobody is going to ask where you've been. The quiet is very loud.",
+        "You've moved out. Home is being very normal about it. Somebody has already called twice to ask whether you own a can opener.",
+        "Your old room still has your posters up. They say it's because they haven't gotten around to it. Nobody believes that, including them."
       ],
       "choices": [
         {
-          "id": "adult_leaving_home_car",
-          "label": "Load the car and go tonight",
-          "effects": { "familiarity": { "value": -0.03, "with": "household" }, "wealth": -15 },
-          "resultText": "You make it in two trips. The second time you come back for the lamp, somebody has already turned your room into a sewing room.",
-          "setsFlag": "leftHome"
+          "id": "adult_leaving_home_call",
+          "label": "Call home every Sunday",
+          "effects": { "affinity": { "value": 0.04, "with": "mother" } },
+          "resultText": "The calls are short and mostly about the weather. Nobody ever hangs up first."
         },
         {
-          "id": "adult_leaving_home_slow",
-          "label": "Move one box a week",
-          "effects": { "affinity": { "value": 0.04, "with": "household" } },
-          "resultText": "It takes all summer. Nobody says it, but everyone likes it this way. The last box is mostly tapes.",
-          "setsFlag": "leftHome"
+          "id": "adult_leaving_home_dinner",
+          "label": "Go home for dinner, leave with leftovers",
+          "effects": { "wealth": 10, "affinity": { "value": 0.04, "with": "father" } },
+          "resultText": "Three containers of leftovers and a lecture. The containers have to come back. That's how they get you."
         },
         {
-          "id": "adult_leaving_home_stay",
-          "label": "Stay one more year. Rent is high.",
-          "effects": { "wealth": 20, "affinity": { "value": -0.02, "with": "household" } },
-          "resultText": "You save money. You also hear the phrase 'under my roof' more than any grown person should."
+          "id": "adult_leaving_home_quiet",
+          "label": "Don't call for a while",
+          "effects": { "affinity": { "value": -0.03, "with": "mother" } },
+          "resultText": "You need the quiet. Home gets one postcard in October. It's on the fridge by Friday."
         }
       ],
       "simStatus": "implemented",
-      "note": "Adult variety pass: 18-25 gap and repeat-proofing for 26-60. Uses only conditions and casts the director parses."
+      "note": "fact.MovedOut of self within 60 days (SIM-26): the sim moves people out of a parent's household (joinHousehold) and stamps Person::leftHomeOn; the scene is the aftermath, not the decision. Effects reach whichever parent is alive and in town (targetsFor drops absent ones).",
+      "alsoStages": ["Adolescent"]
     },
     {
       "id": "adult_first_week_job",

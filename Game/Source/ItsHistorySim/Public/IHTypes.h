@@ -34,7 +34,8 @@ enum class EIHLifePreset : uint8
 {
 	Brisk,     // about 12 real hours
 	Standard,  // about 18 hours
-	Unhurried  // about 24 hours
+	Unhurried, // about 24 hours
+	Demo       // the M1 demo: a whole life in about 38 real minutes (SIM-05; keep last so saved values keep their meaning)
 };
 
 UENUM(BlueprintType)

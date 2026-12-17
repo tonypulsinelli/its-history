@@ -305,6 +305,8 @@ bool PlayerApi::readRecord(RecordId id) {
     const HouseholdId occ = w.building(at).occupant;
     if (occ != kNone && occ != self().household) return false;
   }
+  if (id == w.soul(w.playerSoul).almanac) // SIM-26: this life's own Almanac
+    for (auto& o : w.soul(w.playerSoul).omens) o.readInAlmanac = true;
   if (sys::isPastSelf(w, w.playerSoul, r.author)) // written by a hand that was once yours
     w.soul(w.playerSoul).life.pastRecordsRead++;
   const bool publicRecord = r.location == w.townHall || r.kind == RecordKind::Headstone;
@@ -755,6 +757,11 @@ Echoes PlayerApi::echoes() const {
         break;
       }
   return e;
+}
+
+bool livesInPastHome(const World& w, SoulId soul) {
+  if (soul < 0 || soul >= SoulId(w.souls.size())) return false;
+  return sys::livesInPastHome(w, soul);
 }
 
 } // namespace ih

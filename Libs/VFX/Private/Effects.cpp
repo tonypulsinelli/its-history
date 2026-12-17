@@ -226,6 +226,47 @@ EchoGlow evaluateEcho(const Config& c, const EchoInput& in) {
   return g;
 }
 
+void echoMotes(const Config& c, const EchoGlow& g, uint64_t objectId, double extentX, double extentY, double extentZ,
+               double t, std::vector<Puff>& out) {
+  out.clear();
+  const EchoDef& e = c.echo;
+  const double rate = finiteOr(g.motesPerSec, 0.0);
+  if (rate <= 0.0 || e.motesPerSec <= 0.0 || e.moteLifeSec <= 0.0) return;
+  const double level = clamp01(rate / e.motesPerSec);
+  int slots = int(roundd(e.motesPerSec * e.moteLifeSec));
+  if (slots < 1) slots = 1;
+  if (slots > 64) slots = 64;
+  const double ex = clamp(absd(finiteOr(extentX, 0.0)), 0.0, 5000.0);
+  const double ey = clamp(absd(finiteOr(extentY, 0.0)), 0.0, 5000.0);
+  const double ez = clamp(absd(finiteOr(extentZ, 0.0)), 0.0, 5000.0);
+  const double life = e.moteLifeSec;
+  const double step = life / double(slots);
+  const double tt = finiteOr(t, 0.0) + unit(hashCombine(objectId, 0x307Eull)) * life; // desync objects
+  const uint64_t base = hashCombine(objectId, 0xA0B3ull);
+  for (int i = 0; i < slots; ++i) {
+    // Slot i is born at i*step + n*life; cycle n re-draws its spot.
+    const double clk = wrap(tt - double(i) * step, life * 1099511627776.0);
+    const double cyc = clk / life;
+    const double whole = cyc - frac(cyc);
+    const double age = clk - whole * life;
+    const uint64_t hc = hashCombine(hashCombine(base, uint64_t(i)), uint64_t(int64_t(whole)));
+    const double gate = unit(hashCombine(hc, 9));
+    if (gate >= level) continue;
+    const double k = age / life;
+    const double u1 = unit(hashCombine(hc, 1)), u2 = unit(hashCombine(hc, 2)), u3 = unit(hashCombine(hc, 3));
+    const double sway = e.moteSwayCm * sin(kTwoPi * (age / 2.6 + u3));
+    Puff p;
+    p.age = age;
+    p.x = (u1 - 0.5) * 1.6 * ex + sway;
+    p.y = (u2 - 0.5) * 1.6 * ey + 0.6 * e.moteSwayCm * cos(kTwoPi * (age / 3.1 + u3));
+    p.z = -ez + ez * u3 + finiteOr(g.moteRiseCmPerSec, 0.0) * age;
+    p.scale = e.moteScale * (0.7 + 0.6 * u1);
+    const double show = smoothstep(0.0, 1.0, (level - gate) / 0.08);
+    p.alpha = e.moteAlpha * show * smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.6, 1.0, k));
+    out.push_back(p);
+  }
+}
+
 bool hasFireplace(const Config& c, uint64_t buildingId) {
   return unit(hashCombine(buildingId, 0xF12Eull)) < c.smoke.fireplaceShare;
 }
@@ -325,6 +366,81 @@ void breathPuffs(const Config& c, double intensity, uint64_t personId, double t,
     p.z = b.riseCmPerSec * age;
     p.scale = lerp(b.startScale, b.endScale, k);
     p.alpha = b.alpha * clamp01(intensity) * smoothstep(0.0, 0.1, k) * (1.0 - smoothstep(0.35, 1.0, k));
+    out.push_back(p);
+  }
+}
+
+FallsLevels evaluateFalls(const Config& c, const FallsInput& in) {
+  FallsLevels L;
+  const double liquid = clamp01(finiteOr(in.flow, 0.0)) * (1.0 - clamp01(finiteOr(in.ice, 0.0)));
+  L.part[0] = clamp01(finiteOr(in.spray, 0.0)) * liquid;
+  L.part[1] = clamp01(finiteOr(in.mist, 0.0)) * liquid;
+  L.part[2] = clamp01(finiteOr(in.foam, 0.0)) * liquid;
+  L.rainbowAlpha = c.falls.rainbowAlpha * clamp01(finiteOr(in.rainbow, 0.0)) * smoothstep(0.0, 0.5, L.part[1]);
+  return L;
+}
+
+double rainbowOpacity(const Config& c, const FallsLevels& lv, double viewCos) {
+  const FallsDef& f = c.falls;
+  const double v = clamp(finiteOr(viewCos, -1.0), -1.0, 1.0);
+  return clamp01(finiteOr(lv.rainbowAlpha, 0.0)) * smoothstep(f.rainbowViewMin, f.rainbowViewFull, v);
+}
+
+void fallsPuffs(const Config& c, const FallsInput& in, const FallsLevels& lv, FallsPart part, double t,
+                std::vector<Puff>& out) {
+  out.clear();
+  const FallsDef& f = c.falls;
+  const int pi = int(part);
+  if (pi < 0 || pi > 2) return;
+  const double level = clamp01(finiteOr(lv.part[pi], 0.0));
+  const double life = f.lifeSec[pi];
+  const double q = clamp01(finiteOr(in.quality, 1.0));
+  const int slots = int(roundd(double(f.maxPuffs[pi]) * q));
+  if (level <= 0.0 || life <= 0.0 || slots <= 0) return;
+  const double fade = f.levelFade > 1e-6 ? f.levelFade : 1e-6;
+  const double tt = finiteOr(t, 0.0);
+  const double w = finiteOr(in.widthCm, 0.0) > 0.0 ? in.widthCm : 0.0;
+  const double wx = clamp(finiteOr(in.windX, 0.0), -1.0, 1.0) * f.windCarryCmPerSec;
+  const double wy = clamp(finiteOr(in.windY, 0.0), -1.0, 1.0) * f.windCarryCmPerSec;
+  const uint64_t base = hashCombine(0xFA115ull, uint64_t(pi + 1));
+  for (int i = 0; i < slots; ++i) {
+    const uint64_t h = hashCombine(base, uint64_t(i));
+    const double span = life * (0.8 + 0.4 * unit(h));
+    const double clk = tt + unit(hash64(h)) * span;
+    // Cycle index on a 2^40 wrap so huge t never overflows the cast.
+    const double cyc = clk / span;
+    const double cycWrapped = wrap(cyc, 1099511627776.0);
+    const double whole = cycWrapped - frac(cycWrapped);
+    const double age = (cycWrapped - whole) * span;
+    const uint64_t hc = hashCombine(h, uint64_t(int64_t(whole)));
+    const double gate = unit(hashCombine(hc, 7));
+    if (gate >= level) continue;
+    const double k = age / span;
+    const double u1 = unit(hashCombine(hc, 1)), u2 = unit(hashCombine(hc, 2)), u3 = unit(hashCombine(hc, 3));
+    Puff p;
+    p.age = age;
+    p.x = (u1 - 0.5) * w;
+    const double show = smoothstep(0.0, 1.0, (level - gate) / fade);
+    if (part == FallsPart::Spray) {
+      const double vy = f.sprayOutCmPerSec * (0.4 + 0.6 * u2);
+      const double vz = f.sprayUpCmPerSec * (0.5 + 0.5 * u3);
+      p.y = f.plungeDepthCm + vy * age + wy * age;
+      p.x += wx * age;
+      p.z = vz * age - 0.5 * f.gravityCmPerSec2 * age * age;
+      if (p.z < 0.0) continue; // back in the pool (already faded out: see below)
+      // Fade in the last 40 cm above the water so a drop never pops away.
+      p.alpha = f.alpha[pi] * show * smoothstep(0.0, 0.1, k) * (1.0 - smoothstep(0.6, 1.0, k)) * smoothstep(0.0, 40.0, p.z);
+    } else if (part == FallsPart::Mist) {
+      p.y = f.plungeDepthCm * (0.5 + u2) + f.mistOutCmPerSec * age + wy * age;
+      p.x += wx * age;
+      p.z = 50.0 * u3 + f.mistRiseCmPerSec * age;
+      p.alpha = f.alpha[pi] * show * smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.5, 1.0, k));
+    } else {
+      p.y = f.plungeDepthCm * (0.6 + 0.8 * u2) + f.foamOutCmPerSec * age * (1.0 - 0.5 * k);
+      p.z = 2.0;
+      p.alpha = f.alpha[pi] * show * smoothstep(0.0, 0.15, k) * (1.0 - smoothstep(0.55, 1.0, k));
+    }
+    p.scale = lerp(f.startScale[pi], f.endScale[pi], k);
     out.push_back(p);
   }
 }

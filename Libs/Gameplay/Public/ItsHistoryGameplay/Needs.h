@@ -35,6 +35,10 @@ public:
   // Advance `hours` played hours. `activity` may be null (idle). Adds the
   // activity's per-hour deltas, subtracts the stage's drain (scaled), ticks
   // moodlets down and records the hours spent in each mood band.
+  // Zero, negative and NaN hours do nothing; more than kMaxTickHours (inf
+  // included) counts as kMaxTickHours. Safety limits, not tuning.
+  static constexpr double kMaxTickHours = 100000.0;
+  static constexpr double kSettleAfterHours = 1000.0;
   void tick(const GameplayConfig& cfg, Stage stage, double hours, const ActivityDef* activity = nullptr,
             const DrainScale* drain = nullptr);
 
@@ -57,6 +61,9 @@ public:
   void resetSeasonStats() { bandHours_.fill(0.0); }
 
 private:
+  // True when another step of this activity would change no need.
+  bool settled(const GameplayConfig& cfg, Stage stage, const ActivityDef* activity, const DrainScale* drain) const;
+
   std::array<double, kNeedCount> values_{};
   std::vector<ActiveMoodlet> moodlets_;
   std::array<double, kMoodBandCount> bandHours_{};
