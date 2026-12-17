@@ -170,6 +170,11 @@
     "rebuildHouseCost": 450,
     "defaultLotPrice": 800,
     "rebuildLandmarkCost": 1200,
+    "treasuryReserve": 10000,
+    "civicSpendPerWeek": 0.01,
+    "householdCushion": 15000,
+    "discretionarySpendPerWeek": 0.005,
+    "playerHouseholdSpends": false,
     "startBusinessCost": 800,
     "schoolEducationPerWeek": 0.0019,
     "startingWealthPerHousehold": 120,
@@ -181,7 +186,10 @@
     "repairPerWeek": 0.25,
     "maintainTarget": 85,
     "ruinBelow": 20,
-    "emptyLotBelow": 5
+    "emptyLotBelow": 5,
+    "heritageListChancePerYear": 0.03,
+    "heritageMinAgeYears": 60,
+    "treasuryKeepsListed": true
   },
   "knowledge": {
     "gossipChance": 0.35,

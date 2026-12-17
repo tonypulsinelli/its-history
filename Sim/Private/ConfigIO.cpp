@@ -249,6 +249,11 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("rebuildHouseCost", e.rebuildHouseCost);
     v.f("defaultLotPrice", e.defaultLotPrice);
     v.f("rebuildLandmarkCost", e.rebuildLandmarkCost);
+    v.f("treasuryReserve", e.treasuryReserve);
+    v.f("civicSpendPerWeek", e.civicSpendPerWeek);
+    v.f("householdCushion", e.householdCushion);
+    v.f("discretionarySpendPerWeek", e.discretionarySpendPerWeek);
+    v.f("playerHouseholdSpends", e.playerHouseholdSpends);
     v.f("startBusinessCost", e.startBusinessCost);
     v.f("schoolEducationPerWeek", e.schoolEducationPerWeek);
     v.f("startingWealthPerHousehold", e.startingWealthPerHousehold);
@@ -262,6 +267,9 @@ template <class V> void visitConfig(V& v, SimConfig& c) {
     v.f("maintainTarget", b.maintainTarget);
     v.f("ruinBelow", b.ruinBelow);
     v.f("emptyLotBelow", b.emptyLotBelow);
+    v.f("heritageListChancePerYear", b.heritageListChancePerYear);
+    v.f("heritageMinAgeYears", b.heritageMinAgeYears);
+    v.f("treasuryKeepsListed", b.treasuryKeepsListed);
   });
   v.obj("knowledge", [&] {
     auto& k = c.knowledge;

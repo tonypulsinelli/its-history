@@ -374,6 +374,9 @@ TEST_CASE(dead_letter_reaches_the_next_self) {
   CHECK(letter != kNone);
   f.sim.player().die("Accident", false);
   CHECK(f.sim.resolveAfterlife());
+  // The new self has to live to school age to read it: no illness or accidents from here.
+  f.w().cfg.population.infantMortality = f.w().cfg.population.mortalityBase = f.w().cfg.population.gompertzA = 0.0;
+  f.w().cfg.health.accidentPerYear = 0.0;
   f.sim.step();
   CHECK(!f.w().record(letter).delivered); // a newborn can't read it: it waits until school age
   for (int i = 0; i < 6 * 52 && !f.w().record(letter).delivered; ++i) f.sim.step();
@@ -2398,8 +2401,10 @@ TEST_CASE(your_own_heir_is_born_in_the_house_the_will_left) {
   CHECK(s.hasAchievement("Your Own Heir"));
   CHECK(f.me().mother == girl);
   CHECK(f.w().household(f.me().household).home == house);
-  CHECK(f.w().records.back().kind == RecordKind::Deed);
-  CHECK(f.w().records.back().subject == f.me().id);
+  const Record* deed = nullptr; // the newest deed (other records may follow it)
+  for (const Record& r : f.w().records)
+    if (r.kind == RecordKind::Deed) deed = &r;
+  CHECK(deed && deed->subject == f.me().id);
 }
 
 TEST_CASE(your_own_heir_breaks_on_an_early_birth_an_empty_house_or_suicide) {
@@ -3072,6 +3077,46 @@ TEST_CASE(haunting_waits_for_a_child_under_their_roof_and_no_longer) {
   }
 }
 
+TEST_CASE(the_town_and_its_households_spend_what_they_hoard) {
+  // SIM-31: the treasury spends above its reserve; townsfolk spend above a cushion,
+  // thrifty ones less; the player's household keeps its savings.
+  Fixture f(7);
+  f.makeAdult(Sex::Female, 35);
+  World& w = f.w();
+  const auto& ec = w.cfg.economy;
+  const HouseholdId mine = f.me().household;
+  HouseholdId other = kNone, thrifty = kNone;
+  for (const Household& h : w.households) {
+    if (h.dissolved || h.id == mine || h.members.empty()) continue;
+    if (other == kNone) other = h.id;
+    else if (thrifty == kNone) thrifty = h.id;
+  }
+  CHECK(mine != kNone && other != kNone && thrifty != kNone);
+  if (mine == kNone || other == kNone || thrifty == kNone) return;
+  for (PersonId m : w.household(other).members) w.person(m).traits.conscientiousness = 0.0;
+  for (PersonId m : w.household(thrifty).members) w.person(m).traits.conscientiousness = 1.0;
+  w.treasury = 1e6;
+  w.household(mine).wealth = w.household(other).wealth = w.household(thrifty).wealth = 1e5;
+  f.sim.stepDay(); // the week's economy runs on the week's first day
+  for (int d = 1; d < kDaysPerWeek; ++d) f.sim.stepDay();
+  CHECK(w.treasury < 1e6 - (1e6 - ec.treasuryReserve) * ec.civicSpendPerWeek * 0.5);
+  CHECK(w.treasury > ec.treasuryReserve);
+  CHECK(w.household(other).wealth < 1e5 - 300);           // a spendthrift household spends
+  CHECK(w.household(other).wealth < w.household(thrifty).wealth); // more than a thrifty one
+  CHECK(w.household(mine).wealth > 1e5 - 200);            // the player's only pays living costs (and earns)
+  // Over the years, the treasury settles near its reserve and nobody keeps a fortune.
+  w.cfg.economy.civicSpendPerWeek = 0.05;
+  f.sim.stepYears(10);
+  CHECK(w.treasury < 1e5);
+  CHECK(w.household(other).dissolved || w.household(other).wealth < 5e4);
+  // Off switches.
+  Fixture g(7);
+  g.w().cfg.economy.civicSpendPerWeek = 0.0;
+  g.w().treasury = 1e6;
+  for (int d = 0; d < kDaysPerWeek; ++d) g.sim.stepDay();
+  CHECK(g.w().treasury >= 1e6);
+}
+
 TEST_CASE(haunting_takes_a_grandchild_of_the_enemy) {
   // SIM-16: the enemy's family counts, down to reincarnation.hauntKinDepth generations.
   for (int depth : {3, 1}) {
@@ -3166,6 +3211,92 @@ TEST_CASE(the_signs_always_show_a_wrong_door) {
       CHECK(!shown);
     }
   }
+}
+
+TEST_CASE(an_old_house_is_listed_with_a_plaque_and_kept_up) {
+  // SIM-17: the civic event lists one old, kept, lived-in house; a permanent plaque; the treasury keeps it.
+  SimConfig cfg;
+  Simulation sim(cfg, 5);
+  sim.generateTown();
+  std::string err;
+  NarrativeSources src = realTextBanks();
+  CHECK(sim.loadNarrative(src, err));
+  TestAgent agent;
+  sim.startRun(&agent);
+  World& w = sim.world();
+  for (const Building& b : w.buildings) CHECK(!b.listed); // never at founding (min age)
+  w.cfg.buildings.heritageListChancePerYear = 1.0;
+  w.cfg.buildings.heritageMinAgeYears = 0;
+  w.treasury = 1e6;
+  BuildingId listed = kNone;
+  for (int i = 0; i < 2 * kWeeksPerYear && listed == kNone; ++i) {
+    sim.step();
+    for (const Building& b : w.buildings)
+      if (b.listed) listed = b.id;
+  }
+  CHECK(listed != kNone);
+  if (listed == kNone) return;
+  Building& b = w.building(listed);
+  CHECK(b.kind == BuildingKind::House && b.occupant != kNone && b.listedOn != kNone);
+  CHECK(sys::stageOf(w, b) <= BuildingStage::Worn);
+  const Record* plaque = nullptr;
+  for (const Record& r : w.records)
+    if (r.kind == RecordKind::HeritagePlaque && r.location == listed) plaque = &r;
+  CHECK(plaque != nullptr);
+  if (!plaque) return;
+  CHECK(plaque->permanent);
+  CHECK(plaque->text.find("{") == std::string::npos);    // every token filled (not every variant names the house)
+  CHECK(!plaque->facts.empty());
+  if (!plaque->facts.empty()) CHECK(w.fact(plaque->facts[0]).text.find(b.name) != std::string::npos); // {place}
+  const RecordId plaqueId = plaque->id;
+  // The household lives it.
+  for (PersonId m : w.household(b.occupant).members)
+    if (w.person(m).alive()) CHECK(w.knows(m, w.record(plaqueId).facts[0]));
+  // Kept up by the treasury even when nobody can pay or lives there.
+  w.cfg.buildings.heritageListChancePerYear = 0.0;
+  const HouseholdId h = b.occupant;
+  w.household(h).wealth = 0;
+  b.condition = 50;
+  for (int i = 0; i < kWeeksPerYear; ++i) sim.step();
+  CHECK(w.building(listed).condition > 55);
+  CHECK(w.building(listed).listed);
+  // The condition and the save.
+  const std::string bytes = sim.save();
+  CHECK_MSG(sim.load(bytes, err), err);
+  CHECK(sim.world().building(listed).listed && sim.world().building(listed).listedOn != kNone);
+  CHECK(sim.world().record(plaqueId).kind == RecordKind::HeritagePlaque);
+  CHECK(std::string(toString(RecordKind::HeritagePlaque)) == "heritage plaque");
+}
+
+TEST_CASE(a_listed_home_is_a_condition_and_the_plaque_can_be_read) {
+  StatelessPlayer player;
+  std::string err;
+  NarrativeSources src;
+  src.lifeEvents = R"({ "schema": "its-history/narrative/life_events@1", "events": [
+    { "id": "t_listed", "stage": "Adult", "ageRange": [18, 120], "weight": 1, "cooldownYears": 99,
+      "trigger": { "when": ["building(self.household.home).listed"] },
+      "text": "Listed.",
+      "choices": [ { "id": "t_read", "label": "Read it", "effects": { "learn": ["record:heritage_plaque"] }, "resultText": "Read." } ] }
+  ] })";
+  Fixture f(5);
+  CHECK(f.sim.loadNarrative(src, err));
+  f.makeAdult(Sex::Female, 40);
+  World& w = f.w();
+  const PersonId me = f.me().id;
+  const HouseholdId hh = f.me().household;
+  CHECK(hh != kNone && w.household(hh).home != kNone);
+  if (hh == kNone || w.household(hh).home == kNone) return;
+  const BuildingId home = w.household(hh).home;
+  int fired = 0;
+  w.onLifeEvent = [&](const LifeEventReport& r) { fired += r.eventId == "t_listed" && r.subject == me; };
+  for (int d = 0; d < 7 * 4; ++d) f.sim.stepDay();
+  CHECK(fired == 0); // not listed
+  const FactId fact = w.addFact(FactKind::Building, 0.4, "Listed", {});
+  const RecordId r = w.addRecord(RecordKind::HeritagePlaque, kNone, kNone, home, "Plaque", {fact});
+  w.record(r).permanent = true;
+  w.building(home).listed = true;
+  for (int d = 0; d < 7 * 20 && fired == 0; ++d) f.sim.stepDay();
+  CHECK(fired == 1);
 }
 
 // ---- BLD-06: lots owned apart from living there -----------------------------

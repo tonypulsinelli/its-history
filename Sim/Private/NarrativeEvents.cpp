@@ -375,6 +375,7 @@ bool compileCond(const std::string& raw, const CondEnv& env, EventCond& c) {
     if (s.compare(0, homeStage.size(), homeStage) == 0)
       for (int i = 0; i < 6; ++i)
         if (s.substr(homeStage.size()) == stages[i]) return special("homeStage", i);
+    if (s == "building(self.household.home).listed") return special("homeListed", 0); // SIM-17
     if (s == "other was partner of soul.previous") return special("otherWasPreviousPartner", 0);
     // Places by town.json landmark id: landmark(<id>) / workplace(<id>) .exists, .open, .stage OP <Stage>.
     // (No "workplace(self.workplace).open": the yearly job market lets everyone at a
@@ -1136,6 +1137,9 @@ bool holds(const World& w, const Scene& sc, const EventCond& c) {
       else if (k == "homeStage") {
         if (me && me->household != kNone && w.households[size_t(me->household)].home != kNone)
           r = int(stageOf(w, w.building(w.households[size_t(me->household)].home))) == int(c.rhs);
+      } else if (k == "homeListed") {
+        r = me && me->household != kNone && w.households[size_t(me->household)].home != kNone &&
+            w.building(w.households[size_t(me->household)].home).listed;
       } else if (k == "otherDiedWithin") r = other && other->deathDay != kNone && w.today - other->deathDay <= Day(c.rhs);
       else if (k == "partnerDiedWithin") {
         const PersonId pid = me ? me->latePartner : kNone;
@@ -1521,14 +1525,14 @@ FactKind factKindFrom(const std::string& s, bool& ok) {
 bool recordKindFrom(const std::string& s, RecordKind& out) {
   // The enum's own names first ("DeadLetter"), then the display words ("sealed letter").
   static const char* ids[] = {"BirthRecord", "DeathRecord", "MarriageRecord", "Deed", "Newspaper", "Diary",
-                              "Letter",      "DeadLetter",  "Headstone",      "Almanac", "Will"};
-  static_assert(sizeof(ids) / sizeof(ids[0]) == size_t(RecordKind::Will) + 1, "one id per RecordKind");
-  for (int k = 0; k <= int(RecordKind::Will); ++k)
+                              "Letter",      "DeadLetter",  "Headstone",      "Almanac", "Will", "HeritagePlaque"};
+  static_assert(sizeof(ids) / sizeof(ids[0]) == size_t(RecordKind::HeritagePlaque) + 1, "one id per RecordKind");
+  for (int k = 0; k <= int(RecordKind::HeritagePlaque); ++k)
     if (s == ids[k]) {
       out = RecordKind(k);
       return true;
     }
-  for (int k = 0; k <= int(RecordKind::Will); ++k) {
+  for (int k = 0; k <= int(RecordKind::HeritagePlaque); ++k) {
     std::string name = toString(RecordKind(k));
     std::string want = s;
     for (auto& ch : want) ch = char(std::tolower(static_cast<unsigned char>(ch)));
@@ -1635,6 +1639,17 @@ void applyEffects(World& w, PersonId self, PersonId other, const JVal* effects, 
       if (other != kNone) actors.push_back(other);
       const FactId f = w.addFact(fk, sig ? sig->num : 0.3, expandText(w, text->str, c), actors);
       w.witness(f);
+    } else if (k == "learn" && v.type == JVal::Arr) {
+      // "record:heritage_plaque" (SIM-17): read the plaque on your own house, as if from the record.
+      for (const JVal& item : v.arr) {
+        if (item.type != JVal::Str || item.str != "record:heritage_plaque") continue;
+        const Person& p = w.person(self);
+        const BuildingId home = p.household != kNone ? w.household(p.household).home : kNone;
+        if (home == kNone) continue;
+        for (const Record& r : w.records)
+          if (r.kind == RecordKind::HeritagePlaque && r.location == home && !r.destroyed)
+            for (FactId f : r.facts) w.learn(self, f, KnowledgeSource::Read);
+      }
     } else if (k == "record" && v.type == JVal::Obj) {
       const JVal* kind = v.get("recordKind");
       const JVal* tmpl = v.get("template");
@@ -1653,7 +1668,7 @@ void applyEffects(World& w, PersonId self, PersonId other, const JVal* effects, 
       const BuildingId where = p.household != kNone ? w.household(p.household).home : w.townHall;
       w.addRecord(rk, self, self, where == kNone ? w.townHall : where, expandText(w, tmpl->str, c), {});
     }
-    // learn, unlock, achievementProgress: need sim features that don't exist yet.
+    // unlock, achievementProgress, and learn items other than record:heritage_plaque: not built yet.
   }
 }
 
