@@ -189,6 +189,7 @@ RunRow playRun(const SimConfig& cfg, const std::string& policyName, uint64_t see
       if (opt.saveCheck && sim.state() == RunState::Afterlife && !copy) {
         ++row.saveChecks;
         const std::string bytes = sim.save();
+        row.saveBytesMax = std::max(row.saveBytesMax, bytes.size());
         copy.reset(new Simulation(cfg, seed));
         prepare(*copy, copyLikeness, "loaded copy");
         std::string err;
@@ -226,6 +227,8 @@ RunRow playRun(const SimConfig& cfg, const std::string& policyName, uint64_t see
   row.finalPop = w.population();
   row.achievements = w.soul(w.playerSoul).achievements;
   row.hash = sim.stateHash();
+  row.saveBytesFinal = sim.save().size();
+  row.saveBytesMax = std::max(row.saveBytesMax, row.saveBytesFinal);
   row.facts = int(w.facts.size());
   row.records = int(w.records.size());
   row.peopleEver = int(w.people.size());
