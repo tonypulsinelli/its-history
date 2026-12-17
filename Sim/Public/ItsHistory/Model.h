@@ -194,6 +194,8 @@ struct Landmark {
 // A person is an id only: the renderer looks up names and gender; a Key arg
 // "<name>_g" = "x" hides the gender. Years are Day args; ages and counts are
 // Numbers. Lists are separate args plus a count, never joined in English.
+// A Fact or Record arg means that entry's own line: render its ref, not its English.
+// A defaced headstone's scratched note is not in its ref: show it from Record::defaced.
 enum class TextArgKind : uint8_t { Person, Building, Day, Number, Key, Soul, Record, Fact, Template };
 struct TextArg {
   std::string name; // the token it fills, e.g. "name", "other", "place"

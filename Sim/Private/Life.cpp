@@ -121,7 +121,7 @@ PersonId giveBirth(World& w, PersonId motherId) {
     e.household = w.person(id).household;
     e.building = e.household != kNone ? w.household(e.household).home : kNone;
     e.fact = f;
-    e.text = text;
+    e.text = w.fact(f).text; // the rendered line, as the fact reads
     w.emit(std::move(e));
   }
   std::string record;

@@ -719,7 +719,7 @@ static bool loadSimLines(NarrativeBank& bank, const std::string& text, std::stri
 static std::string argValue(const World& w, const TextArg& a) {
   switch (a.kind) {
     case TextArgKind::Person:
-      return a.id >= 0 && a.id < int64_t(w.people.size()) ? w.nameOf(PersonId(a.id)) : std::string("someone");
+      return a.id >= 0 && a.id < int64_t(w.people.size()) ? w.nameOf(PersonId(a.id)) : w.nameOf(kNone);
     case TextArgKind::Building:
       return a.id >= 0 && a.id < int64_t(w.buildings.size()) ? w.buildings[size_t(a.id)].name : std::string();
     case TextArgKind::Day: return w.yearLabel(Day(a.id));
