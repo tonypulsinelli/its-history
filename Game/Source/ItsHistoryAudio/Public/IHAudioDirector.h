@@ -19,6 +19,7 @@ class UIHAudioSet;
 class UIHSimSubsystem;
 class UIHCinematicsSubsystem;
 class AIHLightingAtmosphere;
+class AIHCharacter;
 class USoundAttenuation;
 
 /**
@@ -187,6 +188,7 @@ private:
 	float Indoors = 0.f;
 	float IndoorCheck = 0.f, InteriorRefresh = 0.f;
 	bool bPawnInside = false;
+	TWeakObjectPtr<const AIHCharacter> PlayerBody;
 	TArray<FBox> InteriorBoxes;
 	// birth.face cues heard in this birth scene (each a step higher).
 	int32 FacesHeard = 0;

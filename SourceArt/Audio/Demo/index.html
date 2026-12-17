@@ -1017,8 +1017,8 @@ Object.assign(GAME,{
   const roof=wRain(l,{sway:.2,near:[ws('tile',{rate:520,amp:.8,pan:[-.9,.9]}),ws('splash',{rate:10,amp:.5,pan:[-.8,.8]})],far:[ws('tile',{rate:900,amp:.5})],farLp:1800,farDb:-3,
    bodyHp:120,bodyLp:1400,bodyDb:-2,fizzDb:-30,low:-5,gutters:[{rate:60,f:[240,700],bt:[.01,.035],rise:[.2,.6],pan:-.7,w:.05,hf:600,hiss:-8,dB:-7}],room:.5,wet:.5});
   const dull=[vf(vf(roof[0],'lp',1100,.7),'lp',1500,.7),vf(vf(roof[1],'lp',1100,.7),'lp',1500,.7)];
-  const glass=[new Float64Array(n),new Float64Array(n)];wrainOn(glass[0],glass[1],l,{tn:[.0002,.0005],f:[2800,4200],q:[6,10],mix:.15,res:1,body:[[5200,6400],12,.25],pan:[.45,.85],amp:1},vcurve(n,6),.5);
-  return wverb(wmix(n,[[dull,0],[glass,-11]]),.45,.7,.35)}),
+  const glass=[new Float64Array(n),new Float64Array(n)];wrainOn(glass[0],glass[1],l,{tn:[.0002,.0005],f:[2800,4200],q:[6,10],mix:.15,res:1,body:[[5200,6400],12,.25],pan:[.45,.85],amp:1,rate:28},vcurve(n,6),.5);
+  return wverb(wmix(n,[[dull,0],[glass,-19]]),.45,.7,.35)}),
  // wind round the house from inside: low buffets on the walls, a draught whistling thinly at a window frame
  // on the strongest gusts, the air outside dulled by the glass
  WX_Wind_House:WLOOP(16,l=>{const n=Math.round(ctx.sampleRate*l),w=wWind(n,l,{gk:.4,f0:150,fs:1.6,q:1.1,base:.2,air:-20,airLp:1800,buff:0,wh:[[760,.6,.55,-17],[1040,.74,.6,-23]]});

@@ -190,6 +190,7 @@ void UIHAudioDirector::StopAll()
 	PendingThunder.Reset();
 	StopVehicles();
 	InteriorBoxes.Reset(); // the next world's interiors are gathered afresh
+	PlayerBody = nullptr;
 	InteriorRefresh = 0.f;
 	IndoorCheck = 0.f;
 	bPawnInside = false;
@@ -367,7 +368,9 @@ void UIHAudioDirector::UpdateIndoors(float DeltaTime)
 {
 	// The player is inside when their character says so (hidden in a building)
 	// or stands within a dressed interior's box. Checked 4 times a second; the
-	// interiors are gathered every 5 s (they're re-dressed, not moved).
+	// interiors are gathered every 5 s (they're re-dressed, not moved). The
+	// player's pawn is the camera, so their body is the AIHCharacter whose sim
+	// id is the player's person (found again when the life changes).
 	UWorld* World = BedWorld.Get();
 	IndoorCheck -= DeltaTime;
 	InteriorRefresh -= DeltaTime;
@@ -385,7 +388,18 @@ void UIHAudioDirector::UpdateIndoors(float DeltaTime)
 	{
 		IndoorCheck = 0.25f;
 		bPawnInside = false;
-		if (const AIHCharacter* Me = Cast<AIHCharacter>(UGameplayStatics::GetPlayerPawn(World, 0)))
+		const int32 PersonId = Sim ? Sim->GetPlayerLife().Person : -1;
+		const AIHCharacter* Me = PlayerBody.Get();
+		if (PersonId >= 0 && (!Me || Me->GetSimId() != PersonId))
+		{
+			Me = nullptr;
+			for (TActorIterator<AIHCharacter> It(World); It; ++It)
+			{
+				if (It->GetSimId() == PersonId) { Me = *It; break; }
+			}
+			PlayerBody = Me;
+		}
+		if (PersonId >= 0 && Me)
 		{
 			bPawnInside = Me->IsIndoors();
 			const FVector P = Me->GetActorLocation();

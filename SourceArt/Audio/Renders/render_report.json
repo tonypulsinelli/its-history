@@ -1012,7 +1012,7 @@
   "file": "SourceArt/Audio/Renders/Weather/SW_ITH_WX_Rain_Roof.wav",
   "seconds": 16.0,
   "channels": 2,
-  "peakDb": -5.94,
+  "peakDb": -4.02,
   "rmsDb": -23,
   "loop": true
  },
