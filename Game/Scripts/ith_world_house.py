@@ -87,7 +87,7 @@ MASTERS = {
     "M_ITH_Foliage": ("#5E9A48", 0.8, "foliage"),
 }
 # Bump when the placeholder graph changes: masters without this parameter are rebuilt in place.
-PLACEHOLDER_TAG = "Placeholder5"   # 5: Wear + PerInstanceCustomData[0] (instanced kit, Build #162)
+PLACEHOLDER_TAG = "Placeholder6"   # 5: Wear + PerInstanceCustomData[0] (instanced kit, Build #162); 6: window glow custom data 3..7
 MPC_PATH = "/Game/ItsHistory/World/Materials/MPC_ITH_World"
 MPC_SCALARS = ["Night", "Snow", "Wet", "Season", "Upkeep", "EchoActive"]
 # Survivor parts never vanish (Survivor = 1 on their own instances): the thread between lives.
@@ -358,6 +358,37 @@ def _instance_wear(g):
         return g.const(0.0)
 
 
+def _custom_data(g, index, default):
+    """PerInstanceCustomData[index]; `default` where the mesh has no such float (plain static
+    mesh component, or an instancer with fewer floats)."""
+    try:
+        return g.expr("MaterialExpressionPerInstanceCustomData", data_index=index, const_default_value=float(default))
+    except Exception as ex:  # noqa: BLE001
+        log(f"WARNING per-instance custom data {index} unavailable ({ex}); using {default}")
+        return g.const(default)
+
+
+WINDOW_GLOW_DATA = 3   # custom data 3 = driven flag, 4 = glow, 5..7 = RGB (0..2 are wear/tint/fails_below)
+
+
+def _window_glow(g, night):
+    """Glass emissive (Docs/Materials.md "Window glow"): returns (strength, colour).
+    Custom data 3 = driven flag (1 = this window is driven), 4 = glow 0..1+ (Interiors'
+    FIHInteriorWindow.GlassEmissive), 5..7 = linear RGB (GlassColor). Undriven (flag 0, the value on
+    every instancer that doesn't write it, incl. street dressing's 3 floats) keeps the old look:
+    lit by MPC Night in LIT_WINDOW. A driven glow still dims by day (15%)."""
+    i = WINDOW_GLOW_DATA
+    driven = g.sat(_custom_data(g, i, 0.0))
+    glow = g.max(_custom_data(g, i + 1, 0.0), 0.0)
+    day_dim = g.lerp(0.15, 1.0, night) if night is not None else g.const(1.0)
+    fallback = night if night is not None else g.const(0.0)
+    strength = g.lerp(fallback, g.mul(glow, day_dim), driven)
+    r, gr, b = (g.max(_custom_data(g, i + k, 0.0), 0.0) for k in (2, 3, 4))
+    rgb = g.add(g.add(g.mul(r, g.col("#FF0000")), g.mul(gr, g.col("#00FF00"))), g.mul(b, g.col("#0000FF")))
+    colour = g.lerp(g.col(LIT_WINDOW), rgb, driven)
+    return strength, colour
+
+
 def _build_graph(mat, colour, rough, kind):
     """Placeholder master with a strong, staged Wear response (Docs/Materials.md, simplified).
     Returns dict of output pins -> nodes."""
@@ -418,10 +449,9 @@ def _build_graph(mat, colour, rough, kind):
         planks = g.add(0.8, g.mul(g.frac(g.div(relz, 18.0)), 0.25))
         out["base"] = g.lerp(dirty, g.mul(g.col(BOARDS), planks), boarded)
         out["rough"] = g.add(g.lerp(rough, 0.9, g.max(boarded, g.mul(W, 0.6))), keep_params)
-        night = g.mpc("Night")
-        if night is not None:
-            lit = g.mul(g.mul(g.one_minus(boarded), g.one_minus(g.ramp(W, 0.55, 0.6))), night)
-            out["emissive"] = g.mul(g.mul(g.col(LIT_WINDOW), lit), 3.0)
+        strength, glow_colour = _window_glow(g, g.mpc("Night"))
+        lit = g.mul(g.mul(g.one_minus(boarded), g.one_minus(g.ramp(W, 0.55, 0.6))), strength)
+        out["emissive"] = g.mul(g.mul(glow_colour, lit), 3.0)
         out["mask"] = standing
     else:  # ground
         c = g.lerp(base, g.col(DRY_GRASS), g.mul(g.ramp(W, 0.08, 0.45), g.add(0.6, g.mul(mid, 0.4))))
