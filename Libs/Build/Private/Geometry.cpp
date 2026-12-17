@@ -89,4 +89,21 @@ int topFloor(const Plan& plan, const Catalog& cat) {
   return top;
 }
 
+bool isExteriorDoor(const Plan& plan, const Catalog& cat, const Piece& p) {
+  if (p.remnant || p.floor != 0 || p.side == Side::None) return false;
+  const PieceDef* d = defOf(cat, p);
+  if (!d || d->category != Category::Door) return false;
+  int ax, ay, bx, by;
+  edgeCells(edgeOf(p.x, p.y, 0, p.side), ax, ay, bx, by);
+  const bool mineIsA = ax == p.x && ay == p.y;
+  const int ox = mineIsA ? bx : ax, oy = mineIsA ? by : ay;
+  return roomAt(plan, cat, p.x, p.y, 0) && !roomAt(plan, cat, ox, oy, 0);
+}
+
+int exteriorDoorCount(const Plan& plan, const Catalog& cat) {
+  int n = 0;
+  for (const Piece& p : plan.pieces) n += isExteriorDoor(plan, cat, p) ? 1 : 0;
+  return n;
+}
+
 } // namespace ihb

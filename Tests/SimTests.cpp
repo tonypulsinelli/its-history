@@ -4099,6 +4099,165 @@ TEST_CASE(any_household_can_pay_for_building_work) {
   CHECK(w.household(hh).wealth == now);
 }
 
+TEST_CASE(the_gone_forget_but_the_living_and_past_selves_keep_their_ties) {
+  Fixture f(9);
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 40);
+  // A past self, with an opinion of someone who will die before the year turns.
+  const PersonId me = f.me().id;
+  PersonId x = kNone, y = kNone;
+  for (PersonId id : w.living) {
+    if (id == me || w.person(id).soul != kNone) continue;
+    if (x == kNone) x = id;
+    else if (y == kNone) y = id;
+  }
+  CHECK(x != kNone && y != kNone);
+  w.touch(me, x).affinity = -0.5;
+  w.touch(x, y).affinity = 0.4; // two townsfolk who knew each other
+  w.touch(y, x).affinity = 0.4;
+  // Someone alive who knew x: their list must keep its exact order.
+  PersonId z = kNone;
+  for (PersonId id : w.living)
+    if (id != me && id != x && id != y && w.person(id).soul == kNone) z = id;
+  CHECK(z != kNone);
+  w.touch(z, x);
+  sys::kill(w, x, "Fell", DeathKind::Accident);
+  sys::kill(w, y, "Fell", DeathKind::Accident);
+  f.sim.player().die("Fell", false);
+  const std::vector<PersonId> zBefore = w.contacts(z);
+  CHECK(!w.person(x).knowledge.empty());
+  for (int d = 0; d < kDaysPerYear + 7; ++d) f.sim.stepDay();
+  CHECK(w.person(x).knowledge.empty() && w.person(y).knowledge.empty());
+  CHECK(w.opinion(x, y) == nullptr && w.opinion(y, x) == nullptr); // two gone townsfolk
+  CHECK(w.opinion(me, x) != nullptr);                              // a past self keeps hers
+  CHECK(w.person(me).knowledge.empty());                           // (copied into pastLifeFacts at death)
+  CHECK(!w.soul(w.person(me).soul).pastLifeFacts.empty());
+  // The living keep their lists exactly (their order drives the RNG), dead entries included.
+  const std::vector<PersonId>& zAfter = w.contacts(z);
+  CHECK(zAfter.size() >= zBefore.size());
+  CHECK(std::equal(zBefore.begin(), zBefore.end(), zAfter.begin()));
+  for (const Person& p : w.people)
+    if (!p.alive()) CHECK(p.knowledge.empty());
+}
+
+TEST_CASE(the_player_can_ask_for_work_and_gets_first_look_at_openings) {
+  Fixture f(9);
+  World& w = f.w();
+  f.makeAdult(Sex::Male, 30);
+  const PersonId me = f.me().id;
+  f.me().workplace = kNone;
+  f.me().education = 0.0; // poor grades
+  PlayerApi& api = f.sim.player();
+  BuildingId farm = kNone, clinic = kNone;
+  for (const auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace) {
+      const auto& def = w.cfg.town.workplaces[size_t(b.workplaceDef)];
+      if (def.minEducation <= 0.0 && farm == kNone) farm = b.id;
+      if (def.minEducation >= 0.5 && clinic == kNone) clinic = b.id;
+    }
+  CHECK(farm != kNone && clinic != kNone);
+  if (farm == kNone || clinic == kNone) return;
+  while (api.actionsLeft() == 0) f.sim.stepDay();
+  const int start = api.actionsLeft();
+  CHECK(!api.applyForJob(clinic)); // not schooled enough
+  CHECK(!api.applyForJob(BuildingId(-1)));
+  w.building(farm).open = false;
+  CHECK(!api.applyForJob(farm)); // closed
+  w.building(farm).open = true;
+  f.makeAdult(Sex::Male, 70);
+  CHECK(!api.applyForJob(farm)); // past retirement age
+  f.makeAdult(Sex::Male, 30);
+  CHECK(api.actionsLeft() == start); // refusals cost nothing
+  // Fill the farm with steady workers, then make one of them poor at it.
+  const int slots = w.cfg.town.workplaces[size_t(w.building(farm).workplaceDef)].jobSlots;
+  int taken = 0;
+  PersonId weakest = kNone;
+  for (PersonId id : w.living) {
+    Person& o = w.person(id);
+    if (o.workplace == farm) ++taken;
+  }
+  for (PersonId id : w.living) {
+    Person& o = w.person(id);
+    if (taken >= slots) break;
+    const double age = o.ageYears(w.today);
+    if (id == me || o.workplace != kNone || age < 20 || age > 60) continue;
+    o.workplace = farm;
+    ++taken;
+  }
+  CHECK(taken > 0);
+  w.cfg.town.workplaces[size_t(w.building(farm).workplaceDef)].jobSlots = taken; // full now
+  for (PersonId id : w.living) {
+    Person& o = w.person(id);
+    if (o.workplace != farm) continue;
+    o.workPerformance = 0.9;
+    if (weakest == kNone) weakest = id;
+  }
+  CHECK(weakest != kNone);
+  if (weakest == kNone) return;
+  api.setWorkPerformance(0.5);
+  CHECK(!api.applyForJob(farm)); // full, and every worker is better
+  w.person(weakest).workPerformance = 0.1;
+  const int before = api.actionsLeft();
+  CHECK(api.applyForJob(farm));
+  CHECK(f.me().workplace == farm && api.careerLevel() == 1 && f.me().careerWorkplace == farm);
+  CHECK(w.person(weakest).careerLevel == 0 && w.person(weakest).careerWorkplace == kNone);
+  CHECK(w.person(weakest).workplace == kNone && w.person(weakest).laidOffOn == w.today);
+  CHECK(api.actionsLeft() == before - 1);
+  CHECK(!api.applyForJob(farm)); // already works there
+  // Barred after quitting.
+  while (api.actionsLeft() == 0) f.sim.stepDay();
+  CHECK(api.quitJob());
+  while (api.actionsLeft() == 0) f.sim.stepDay();
+  CHECK(!api.applyForJob(farm));
+}
+
+TEST_CASE(the_yearly_job_market_seats_the_player_first) {
+  // A poorly schooled adult player with no job: the market seats them before
+  // better-schooled townsfolk, as long as a no-schooling job has room.
+  Fixture f(9);
+  World& w = f.w();
+  f.makeAdult(Sex::Female, 25);
+  f.me().workplace = kNone;
+  f.me().education = 0.0;
+  // Free exactly one no-schooling slot; unemployed townsfolk with better grades compete for it.
+  BuildingId diner = kNone;
+  for (const auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace && b.name == "Diner") diner = b.id;
+  CHECK(diner != kNone);
+  if (diner == kNone) return;
+  for (auto& b : w.buildings)
+    if (b.kind == BuildingKind::Workplace && b.id != diner) b.open = false; // only the diner hires
+  int slots = w.cfg.town.workplaces[size_t(w.building(diner).workplaceDef)].jobSlots;
+  for (PersonId id : w.living) {
+    Person& o = w.person(id);
+    if (o.workplace == diner && o.id != f.me().id) {
+      if (slots > 1) --slots;
+      else o.workplace = kNone;
+    }
+  }
+  const PersonId me = f.me().id;
+  for (int d = 0; d < kDaysPerYear + 7 && w.person(me).alive(); ++d) {
+    f.sim.stepDay();
+    if (w.person(me).workplace != kNone) break;
+  }
+  CHECK(w.person(me).workplace == diner);
+}
+
+TEST_CASE(weather_getters_follow_the_storm_and_flood_days) {
+  Fixture f(9);
+  World& w = f.w();
+  w.stormUntil = kNone;
+  w.floodUntil = kNone;
+  CHECK(!f.sim.stormingNow() && !f.sim.floodedNow());
+  CHECK(f.sim.stormDaysLeft() == 0 && f.sim.floodDaysLeft() == 0);
+  w.stormUntil = w.today + 3;
+  w.floodUntil = w.today + 10;
+  CHECK(f.sim.stormingNow() && f.sim.floodedNow());
+  CHECK(f.sim.stormDaysLeft() == 3 && f.sim.floodDaysLeft() == 10);
+  w.stormUntil = w.today; // over today
+  CHECK(!f.sim.stormingNow() && f.sim.stormDaysLeft() == 0);
+}
+
 TEST_CASE(qa19_fields_survive_a_save_and_load) {
   Fixture f(9);
   f.makeAdult(Sex::Male, 35);

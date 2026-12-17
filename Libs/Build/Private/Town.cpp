@@ -187,7 +187,7 @@ bool townProjectRolls(const Rules& rules, uint64_t seed) {
 std::vector<Action> townProject(const Plan& plan, const Catalog& cat, const Rules& rules, const Builder& owner,
                                 uint64_t seed) {
   std::vector<Action> out;
-  if (owner.ageYears < rules.adultAge || !owner.owns || !(owner.wealth >= 1.0)) return out;
+  if (!(owner.ageYears >= rules.adultAge) || !owner.owns || !(owner.wealth >= 1.0)) return out;
   if (!townProjectRolls(rules, seed)) return out;
   // Whole units: no float rounding can move a choice.
   const long long wealth = owner.wealth > 1e15 ? (long long)1e15 : (long long)owner.wealth;

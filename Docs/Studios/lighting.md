@@ -180,16 +180,24 @@ autumn rich, a little less under heavy cloud). Tunables: `seasons[].gradeHighlig
 ColorSaturationShadows, ColorSaturationMidtones and ColorGainHighlights only; the life grade
 (AIHAtmosphere: overall saturation, contrast, tint, white balance, LUT) is never touched.
 
+## Clouds follow the weather (LGT-14)
+
+`AIHLightingAtmosphere` makes a dynamic instance of the sky's cloud material (the engine's
+`m_SimpleVolumetricCloud_Inst`) and drives `Cloud_GlobalCoverage`, `Cloud_GlobalDensity`,
+`Cloud_AlbedoColor` and `StormClouds` from `LightState.cloudCoverageParam`, `cloudDensityParam`,
+`cloudAlbedo` and `cloudStorm`: clear days show scattered cloud, overcast a full deck, rain and
+snow greyer cloud, storms towering. Tunables: `"clouds"` in lighting.json. Parameter names come
+from `ith_lgt_cloudprobe.py` (runner `run_script`, read-only).
+
 ## Cards
 
 LGT-01 Wren Street at dawn, noon, dusk in 4 seasons · LGT-02 daily weather ·
 LGT-03 UE lighting actor · LGT-04 wet and snow surfaces · LGT-05 the Falls
 water and mist · LGT-06 night lights · LGT-09 storms and floods from the sim ·
 LGT-08 indoor light · LGT-10 edge-input fixes · LGT-11 Unreal glue for water,
-rooms and sim weather · LGT-12 season and night grade.
+rooms and sim weather · LGT-12 season and night grade · LGT-13 water into Town's MPC ·
+LGT-14 clouds follow the weather.
 
 ## Open
 
-- Cloud coverage: the volumetric cloud material needs a coverage parameter
-  (LGT follow-up); overcast currently reads through sun, sky and fog only.
 - Values are tuned on paper; re-tune by eye from the first PC shots.
