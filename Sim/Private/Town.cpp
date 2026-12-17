@@ -356,6 +356,12 @@ static const char* stageLineId(BuildingStage s) {
   return "fact.now_derelict";
 }
 
+// A dead letter still waiting for its day (Return to Sender) is kept apart from the
+// archive: it survives the building it was left at (QA-23).
+static bool undeliveredDeadLetter(const Record& r) {
+  return r.kind == RecordKind::DeadLetter && !r.delivered && r.deliverOn != kNone;
+}
+
 static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage after) {
   emitStage(w, b, before, after);
   if (after <= before) return;
@@ -366,7 +372,7 @@ static void stageFact(World& w, Building& b, BuildingStage before, BuildingStage
   if (b.occupant != kNone) w.witness(f, w.household(b.occupant).members);
   if (after == BuildingStage::EmptyLot) {
     for (auto& r : w.records)
-      if (r.location == b.id && !r.permanent) r.destroyed = true;
+      if (r.location == b.id && !r.permanent && !undeliveredDeadLetter(r)) r.destroyed = true;
   }
 }
 
@@ -831,12 +837,14 @@ static void townHallFortunes(World& w) {
   const bool standing = before != BuildingStage::Ruin && before != BuildingStage::EmptyLot;
   if (standing) w.townHallFellOn = kNone;
   else if (w.townHallFellOn == kNone) w.townHallFellOn = w.today; // burned, or let fall to ruin
+  if (!standing) hall.open = false;
   const bool longDown = !standing && w.today - w.townHallFellOn >= Day(ec.townHallRebuildAfterYears) * kDaysPerYear &&
                         w.culture.prosperity >= ec.hardTimesProsperityBelow;
   if (hardTimes(w) && !longDown) {
     // Only hard times draw, so a thriving town's random stream is untouched.
     if (!standing || !w.rng.chance(ec.townHallFireChancePerYear)) return;
     hall.condition = 0;
+    hall.open = false;
     w.townHallFellOn = w.today;
     std::vector<PersonId> witnesses;
     for (PersonId id : w.living)
@@ -851,6 +859,7 @@ static void townHallFortunes(World& w) {
   if (standing || w.treasury - ec.rebuildTownHallCost < ec.publicRepairReserve) return;
   w.treasury -= ec.rebuildTownHallCost;
   hall.condition = 80;
+  hall.open = true;
   w.townHallFellOn = kNone;
   emitStage(w, hall, before, stageOf(w, hall));
   w.addFact(FactKind::Building, 0.45, simLine("fact.rebuilt", {textBuilding("place", int32_t(hall.id))}),
