@@ -184,3 +184,14 @@ The report goes to `logs\Pipeline\asset-audit.{json,md}` (or `Saved\Pipeline\`) 
 | NOT-COOKED | top-level folder outside /Game/ItsHistory that nothing in /Game/ItsHistory hard-references (a packaged game lacks it unless it is in DirectoriesToAlwaysCook) |
 
 A missing registry tag never produces a finding. It is counted under "unknown". Material compiles are not checked.
+
+## One-exe link check (PIP-11, `symclash.py`)
+
+The packaged game links every studio lib and the sim into one exe. The editor builds one DLL per module,
+so it never sees two libs that define the same global symbol, but the package link fails on it
+(Vehicles and VFX both defined `ihv::dumpConfig`/`ihv::defaultConfig`, 16 Dec). After the libs stage, `.github/local-ci.sh`
+runs `symclash.py`. It reads the objects of every static-library target in `build-ci-Libs-*` and `build-ci-sim-g++`,
+maps each object back to its source file, and reports strong global symbols (nm T/D/B/R) defined by two
+different source files. A lib that compiles another lib's or the sim's sources is the same source, so that is not a clash.
+A full run fails on a clash. A partial run only warns, because it can read older build dirs.
+Fix a clash with a studio-unique namespace, or make the symbol `static`/`inline`/anonymous-namespace.
