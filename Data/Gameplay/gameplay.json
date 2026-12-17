@@ -110,6 +110,14 @@
     { "workplace": "Newspaper", "titles": ["Paperboy", "Reporter", "Senior Reporter", "Editor", "Editor-in-Chief"] },
     { "workplace": "Auto Shop", "titles": ["Apprentice", "Mechanic", "Senior Mechanic", "Shop Foreman", "Owner's Partner"] }
   ],
+  "jobHunt": {
+    "autopilotChance": 1,
+    "leanChance": 1,
+    "diligentChance": 1,
+    "slackerChance": 0.1,
+    "daredevilChance": 1,
+    "outdoWeakest": true
+  },
   "dare": {
     "thrillMinAge": 8,
     "recklessMinAge": 14,

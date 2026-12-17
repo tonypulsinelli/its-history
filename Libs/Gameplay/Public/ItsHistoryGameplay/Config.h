@@ -189,6 +189,29 @@ struct CareerConfig {
   }
 };
 
+// Looking for work (GPL-12). An adult of working age with no job and not in
+// school asks the sim for one (PlayerApi::applyForJob, SIM-23) at most once a
+// season, in this share of seasons. The workplace is picked by pickOpening
+// (Career.h): a free place first, best wage; else, with outdoWeakest, a full
+// place whose weakest worker the player outperforms. The sim decides the hire.
+struct JobHuntConfig {
+  double autopilotChance = 1.0; // Unreal: Autopilot applies in this share of seasons
+  // The sim run's scripted styles (its_history_gameplay_simrun).
+  double leanChance = 1.0;
+  double diligentChance = 1.0;
+  double slackerChance = 0.1;
+  double daredevilChance = 1.0;
+  bool outdoWeakest = true; // also try a full place when the player outperforms its weakest worker
+  template <class V> void visit(V& v) {
+    v.num("autopilotChance", autopilotChance);
+    v.num("leanChance", leanChance);
+    v.num("diligentChance", diligentChance);
+    v.num("slackerChance", slackerChance);
+    v.num("daredevilChance", daredevilChance);
+    v.boolean("outdoWeakest", outdoWeakest);
+  }
+};
+
 // Job titles per sim workplace name, level 1 first.
 struct LadderDef {
   std::string workplace;
@@ -428,6 +451,7 @@ struct GameplayConfig {
   std::vector<StanceDef> stances;
   CareerConfig career;
   std::vector<LadderDef> ladders;
+  JobHuntConfig jobHunt;
   DareConfig dare;
   std::vector<DareDef> dares;
   std::vector<HabitDef> habits;
@@ -448,6 +472,7 @@ struct GameplayConfig {
     v.array("stances", stances);
     v.object("career", career);
     v.array("ladders", ladders);
+    v.object("jobHunt", jobHunt);
     v.object("dare", dare);
     v.array("dares", dares);
     v.array("habits", habits);

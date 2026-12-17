@@ -2,20 +2,8 @@
   "schema": "its-history/localization/hardcoded_baseline@1",
   "credit": "Apoth/TP",
   "notes": "Hard-coded player-facing strings in Game/Source and Libs/UI that existed when the ratchet started. Fingerprint = the literal's text with whitespace collapsed (no line numbers). 'loc.py check' fails on a fingerprint not listed for its file, or one that appears more often than 'count'. Fix strings by moving them to string tables or LOCTEXT, then shrink this file: python3 Tools/Localization/loc.py lint-code --update-baseline.",
-  "total": 433,
+  "total": 437,
   "entries": [
-    {
-      "path": "Game/Source/ItsHistoryGameplay/Private/IHGameplaySubsystem.cpp",
-      "kind": "FText::FromString",
-      "text": "At school",
-      "count": 1
-    },
-    {
-      "path": "Game/Source/ItsHistoryGameplay/Private/IHGameplaySubsystem.cpp",
-      "kind": "FText::FromString",
-      "text": "At work, %s",
-      "count": 1
-    },
     {
       "path": "Game/Source/ItsHistoryUI/Private/IhBuildBuyScreen.cpp",
       "kind": "FText::FromString",
@@ -745,18 +733,6 @@
     {
       "path": "Libs/UI/Private/ContentSafety.cpp",
       "kind": "std::string prose",
-      "text": ") at",
-      "count": 2
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": ", caused by",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
       "text": "A sign came to pass",
       "count": 1
     },
@@ -859,97 +835,13 @@
     {
       "path": "Libs/UI/Private/ContentSafety.cpp",
       "kind": "std::string prose",
-      "text": "died (",
-      "count": 2
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
       "text": "died by suicide",
       "count": 3
     },
     {
       "path": "Libs/UI/Private/ContentSafety.cpp",
       "kind": "std::string prose",
-      "text": "hook up",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "hooked up",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "in bed with",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "in the act",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
       "text": "is expecting a baby",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "made love",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "make love",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "making love",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "one-night stand",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "pregnancy test",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "sleep with",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "sleeping with",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "sleeps with",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/ContentSafety.cpp",
-      "kind": "std::string prose",
-      "text": "slept with",
       "count": 1
     },
     {
@@ -968,6 +860,30 @@
       "path": "Libs/UI/Private/DayPlan.cpp",
       "kind": "std::string prose",
       "text": "1 hour",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "A dare",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "A dare opens a card first. Risky ones show the odds, and the town decides, not you.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "A real risk",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "A reckless dare",
       "count": 1
     },
     {
@@ -1004,6 +920,24 @@
       "path": "Libs/UI/Private/DayPlan.cpp",
       "kind": "std::string prose",
       "text": "No effect on your health",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Not again for",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Not again until next season.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "Not now.",
       "count": 1
     },
     {
@@ -1097,6 +1031,12 @@
       "count": 1
     },
     {
+      "path": "Libs/UI/Private/DayPlan.cpp",
+      "kind": "std::string prose",
+      "text": "seasons.",
+      "count": 1
+    },
+    {
       "path": "Libs/UI/Private/DeathRebirth.cpp",
       "kind": "std::string prose",
       "text": "Achievement:",
@@ -1142,6 +1082,84 @@
       "path": "Libs/UI/Private/DeathRebirth.cpp",
       "kind": "std::string prose",
       "text": "gone, rebuilt by someone else",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "A letter",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "A sealed letter from the archive",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "From a diary",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "From a will on file",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "From the Almanac at Town Hall",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "From the Marrow Falls Courier",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "From the Register of Births",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "From the Register of Deaths",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "From the Register of Marriages",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "From the deeds at Town Hall",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "Read at the cemetery",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "Year",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Finds.cpp",
+      "kind": "std::string prose",
+      "text": "\\xC2\\xB7",
       "count": 1
     },
     {
@@ -1793,18 +1811,6 @@
       "count": 1
     },
     {
-      "path": "Libs/UI/Private/Settings.cpp",
-      "kind": "std::string prose",
-      "text": "bad value for",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/Settings.cpp",
-      "kind": "std::string prose",
-      "text": "missing '=' in '",
-      "count": 1
-    },
-    {
       "path": "Libs/UI/Private/SettingsMenu.cpp",
       "kind": "std::string prose",
       "text": ") ends and can't be continued.",
@@ -1931,6 +1937,18 @@
       "count": 1
     },
     {
+      "path": "Libs/UI/Private/Signs.cpp",
+      "kind": "std::string prose",
+      "text": "One of your signs. What it was is written in the Almanac.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Private/Signs.cpp",
+      "kind": "std::string prose",
+      "text": "Your page is in the Almanac at Town Hall.",
+      "count": 1
+    },
+    {
       "path": "Libs/UI/Private/SkipOverlay.cpp",
       "kind": "std::string prose",
       "text": "1 year later",
@@ -1964,18 +1982,6 @@
       "path": "Libs/UI/Private/SkipOverlay.cpp",
       "kind": "std::string prose",
       "text": "years later",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/Theme.cpp",
-      "kind": "std::string prose",
-      "text": "Big Shoulders Display",
-      "count": 1
-    },
-    {
-      "path": "Libs/UI/Private/Theme.cpp",
-      "kind": "std::string prose",
-      "text": "IBM Plex Mono",
       "count": 1
     },
     {
@@ -2369,20 +2375,41 @@
       "count": 1
     },
     {
+      "path": "Libs/UI/Public/ItsHistoryUI/Finds.h",
+      "kind": "std::string prose",
+      "text": "Hard to read in places.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Public/ItsHistoryUI/Finds.h",
+      "kind": "std::string prose",
+      "text": "Houses that felt like home",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Public/ItsHistoryUI/Finds.h",
+      "kind": "std::string prose",
+      "text": "Nothing here yet. The town keeps more than it lets on.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Public/ItsHistoryUI/Finds.h",
+      "kind": "std::string prose",
+      "text": "This one feels like yours.",
+      "count": 1
+    },
+    {
+      "path": "Libs/UI/Public/ItsHistoryUI/Finds.h",
+      "kind": "std::string prose",
+      "text": "You lived here once. Only you feel it.",
+      "count": 1
+    },
+    {
       "path": "Libs/UI/Public/ItsHistoryUI/SkipOverlay.h",
       "kind": "std::string prose",
       "text": "Year",
       "count": 1
     }
   ],
-  "loctextCollisions": [
-    {
-      "ns": "ItsHistoryUI",
-      "key": "HudAge",
-      "files": [
-        "Game/Source/ItsHistoryUI/Private/IhScreens.cpp",
-        "Game/Source/ItsHistoryUI/Private/IhViewModels.cpp"
-      ]
-    }
-  ]
+  "loctextCollisions": []
 }

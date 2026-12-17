@@ -14,6 +14,7 @@ THIRD_PARTY_INCLUDES_START
 #include "ItsHistoryGameplay/Gameplay.h"
 #include "ItsHistory/Simulation.h"
 #include "ItsHistoryGameplay/SimSigns.h" // after the sim's headers; reads them (GPL-05)
+#include "ItsHistoryGameplay/SimJobs.h"  // same pattern: picks a workplace to ask at (GPL-12)
 THIRD_PARTY_INCLUDES_END
 
 #include <string>
@@ -39,6 +40,9 @@ THIRD_PARTY_INCLUDES_END
 #endif
 #ifndef IHG_SIM_KEEP_TO_SELF
 #define IHG_SIM_KEEP_TO_SELF 0
+#endif
+#ifndef IHG_SIM_APPLY_JOB
+#define IHG_SIM_APPLY_JOB 0
 #endif
 #ifndef IHG_SLICE_VERB_PLACE
 #define IHG_SLICE_VERB_PLACE 0
@@ -698,6 +702,30 @@ void UIHGameplaySubsystem::CloseSeason(int32 PlayedDay)
 			Sum.JobTitle = ToF(ihg::jobTitle(Cfg, S.Workplace, S.Career.level));
 		}
 	}
+
+	// Looking for work (GPL-12): on Autopilot, an unemployed adult of working age
+	// who isn't in school asks the sim for a job once a season (jobHunt in
+	// gameplay.json) at the place SimJobs.h picks. The sim decides (SIM-23);
+	// RefreshLife picks up the new workplace (and first_job) next tick.
+#if IHG_SIM_APPLY_JOB
+	if (Sim && bAutopilot && Sim->player().alive() && Sim->player().actionsLeft() > 0 &&
+	    ihg::applyThisSeason(Cfg.jobHunt.autopilotChance, S.Seed, int64_t(PlayedDay)))
+	{
+		const ih::PersonId Me = Sim->player().self().id;
+		const ih::BuildingId At = ihg::simPickWorkplace(Sim->world(), Me, Cfg.jobHunt.outdoWeakest);
+		if (At != ih::kNone)
+		{
+#if IHG_SIM_APPLY_JOB == 1
+			const bool bHired = Sim->player().applyForJob(At);
+#else
+			const bool bHired = Sim->applyForJob(At);
+#endif
+			if (bHired)
+				UE_LOG(LogItsHistory, Log, TEXT("IHG autopilot: hired at %s (age %.1f)"),
+				       *ToF(Sim->world().building(At).name), S.Age);
+		}
+	}
+#endif
 
 	const double Before = S.Health.score;
 	ihg::applyHealthSeason(Cfg, S.Health, S.Needs.miserableShare());

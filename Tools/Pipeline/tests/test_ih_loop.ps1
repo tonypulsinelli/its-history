@@ -259,6 +259,28 @@ Set-Content -Path (Join-Path $L 'queue' '1-20261216190100-slice-upgrade.txt.runn
 Move-Interrupted
 Check ((Test-Path (Join-Path $L 'queue' 'interrupted' '1-20261216190100-slice-upgrade.txt')) -and -not (Test-Path (Join-Path $L 'queue' '1-20261216190100-slice-upgrade.txt.running'))) 'leftover .running jobs are quarantined, not re-run'
 
+# 13. Daily jobs (v3.3): schedule.txt queues a job once per day inside its window; -Once never fires.
+Check (-not $script:ScheduleOn) '-Library/-Once loops do not fire the schedule by themselves'
+Set-Content -Path (Join-Path $toolsDir 'schedule.txt') -Value @('# nightly', '03:30-06:00 5 pipeline-nightly ok,after', '23:00-02:00 4 qa-late okc', 'bogus line', '04:00 3 bad-steps ok,stop_loop')
+function QCount($pat) { @(Get-ChildItem (Join-Path $L 'queue') -File -Filter $pat).Count }
+$d = Get-Date '2026-12-17'
+Check (-not (Invoke-Schedule $d.AddHours(3))) 'before the window: nothing'
+Check ((QCount '*pipeline-nightly.txt') -eq 0) 'no job before 03:30'
+Check (Invoke-Schedule $d.AddHours(3).AddMinutes(45)) 'inside the window: queued'
+$nj = Get-ChildItem (Join-Path $L 'queue') -File -Filter '5-20261217034500-pipeline-nightly.txt'
+Check ($nj -and ((Get-Content $nj.FullName) -join ',') -eq '# scheduled 2026-12-17 (03:30-06:00 5 pipeline-nightly ok,after),ok,after') 'job file has the steps one per line'
+Check (-not (Invoke-Schedule $d.AddHours(4))) 'same day again: not queued twice'
+Check ((Get-Content (Join-Path $toolsDir 'schedule-state.txt')) -contains 'pipeline-nightly=2026-12-17') 'state remembers the day'
+Check (-not (Invoke-Schedule $d.AddHours(7))) 'after the window: nothing'
+Check (Invoke-Schedule $d.AddDays(1).AddHours(1)) 'a window crossing midnight fires after midnight'
+Check ((Get-Content (Join-Path $toolsDir 'schedule-state.txt')) -contains 'qa-late=2026-12-17') 'that run counts for the day the window started'
+Check (-not (Invoke-Schedule $d.AddDays(1).AddHours(1).AddMinutes(30))) 'and only once'
+Check ((Select-String -Path (Join-Path $L 'runner.txt') -Pattern "schedule: bad line 'bogus line'" -Quiet) -and (Select-String -Path (Join-Path $L 'runner.txt') -Pattern 'schedule: bad steps' -Quiet)) 'bad lines and stop_loop are refused'
+Check ((QCount '*bad-steps.txt') -eq 0) 'refused lines queue nothing'
+$null = Invoke-Pass
+Check ((@($script:History | Where-Object { $_.job -eq '5-20261217034500-pipeline-nightly.txt' })[0]).exit -eq 0) 'the scheduled job runs like any queued job'
+Remove-Item (Join-Path $toolsDir 'schedule.txt')
+
 Remove-Item -Recurse -Force $root
 if ($script:fails) { Write-Host "$script:fails FAILED"; exit 1 }
 Write-Host 'ih_loop tests OK'

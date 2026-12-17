@@ -76,6 +76,9 @@ MOUTH = 6.0              # m a walk's or driveway's keep-out runs on toward the 
 TREE_LAWN = 0.9          # m from the curb face to a street tree's centre
 TRUNK_HALF_MAX = max(t[3] for t in TYPES.values()) * 1.15 / 2  # m: widest trunk at the largest street-tree scale
 ZONES = ("bluff_woods", "valley_woods", "riverbank", "south_fields", "orchard", "founders_green", "street_trees")
+# Zones written to wild.json but never baked: Slice's IHTownDirector places the street trees (World's
+# seasonal kit maples); the rows stay as position hints and keep the woods off the tree lawns.
+RUNTIME_ZONES = ("street_trees",)
 STREET_TREES = (("elm_street", "maple"), ("oak_avenue", "oak"))
 
 
@@ -558,6 +561,8 @@ class Wild:
     def meshes(self):
         out = {z: tm.Mesh(mesh_name(z)) for z in ZONES}
         for kind, x, y, z, yaw, scale, zone in self.instances:
+            if zone in RUNTIME_ZONES:
+                continue  # Slice's town director plants the kit street trees (TWN-16)
             tree(out[zone], kind, (x / CM, y / CM), z / CM, yaw, scale)
         return out
 

@@ -85,4 +85,20 @@ std::string jobTitle(const GameplayConfig& cfg, const std::string& workplace, in
   return l->titles[size_t(level - 1)];
 }
 
+int pickOpening(const std::vector<JobOpening>& openings, double myPerformance, bool outdoWeakest) {
+  int best = -1;
+  for (size_t i = 0; i < openings.size(); ++i)
+    if (openings[i].freeSlots > 0 && (best < 0 || openings[i].wage > openings[size_t(best)].wage)) best = int(i);
+  if (best >= 0 || !outdoWeakest || !(myPerformance >= 0.0)) return best;
+  for (size_t i = 0; i < openings.size(); ++i)
+    if (myPerformance > openings[i].weakestPerformance && (best < 0 || openings[i].wage > openings[size_t(best)].wage))
+      best = int(i);
+  return best;
+}
+
+bool applyThisSeason(double chance, uint64_t personSeed, int64_t season) {
+  if (!(chance > 0.0)) return false;
+  return chance >= 1.0 || roll01(personSeed, season, salt("job_hunt")) < chance;
+}
+
 } // namespace ihg

@@ -658,6 +658,7 @@ void visit(V& v, Tuning& t) {
   v.f("journeyBikeOverMetres", t.journeys.bikeOverMetres);
   v.f("journeyMinBikeAge", t.journeys.minBikeAge);
   v.f("journeyBikeShare", t.journeys.bikeShare);
+  v.f("journeyBoardMinutes", t.journeys.boardMinutes);
 }
 
 } // namespace

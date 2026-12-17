@@ -25,6 +25,11 @@ std::string joinFeatures(const std::vector<std::string>& f) {
   return out;
 }
 
+// The features a line names: the first three, as joinFeatures does.
+static std::vector<std::string> firstFeatures(const std::vector<std::string>& f) {
+  return std::vector<std::string>(f.begin(), f.begin() + std::ptrdiff_t(std::min<size_t>(f.size(), 3)));
+}
+
 std::string ancestorWord(Sex s, int generation) {
   std::string w = s == Sex::Female ? "grandmother" : "grandfather";
   for (int g = 2; g < generation; ++g) w = "great-" + w;
@@ -105,7 +110,13 @@ void remarkOnLikeness(World& w, PersonId newborn) {
                      (anc.alive() ? "" : "late ") + ancestorWord(anc.sex, bestGen) + " " + w.nameOf(best) + "'s " +
                      joinFeatures(bestFeatures);
   const double significance = anc.alive() ? 0.15 : 0.25; // a dead face coming back is a story
-  const FactId f = w.addFact(FactKind::Resemblance, significance, text, {newborn, best});
+  // SIM-28 moves "his"/"her" and the ancestor word into the renderer (gender + generation).
+  const TextRef ref = textKeys(simLine(anc.alive() ? "fact.resembles_ancestor" : "fact.resembles_late_ancestor",
+                                       {textPerson("name", newborn), textKey("his", possessive(baby.sex)),
+                                        textKey("relation", ancestorWord(anc.sex, bestGen)),
+                                        textNumber("generation", bestGen), textPerson("ancestor", best)}),
+                               "features", firstFeatures(bestFeatures));
+  const FactId f = w.addFact(FactKind::Resemblance, significance, ref, text, {newborn, best});
   w.witness(f);
 }
 
@@ -133,7 +144,10 @@ void yearlyRecognition(World& w) {
       if (!w.rng.chance(lc.recognitionChancePerYear)) continue;
       const std::string text =
           w.nameOf(who) + " stares at " + w.nameOf(me) + ": \"You have " + w.nameOf(past) + "'s " + joinFeatures(features) + ".\"";
-      const FactId f = w.addFact(FactKind::Resemblance, 0.3, text, {me, who, past}, w.playerSoul);
+      const TextRef ref = textKeys(
+          simLine("fact.recognized", {textPerson("name", who), textPerson("other", me), textPerson("past", past)}),
+          "features", firstFeatures(features));
+      const FactId f = w.addFact(FactKind::Resemblance, 0.3, ref, text, {me, who, past}, w.playerSoul);
       w.witness(f);
       Person& self = w.person(me);
       self.recognizedBy.push_back(who);
