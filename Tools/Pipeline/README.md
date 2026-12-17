@@ -195,3 +195,33 @@ maps each object back to its source file, and reports strong global symbols (nm 
 different source files. A lib that compiles another lib's or the sim's sources is the same source, so that is not a clash.
 A full run fails on a clash. A partial run only warns, because it can read older build dirs.
 Fix a clash with a studio-unique namespace, or make the symbol `static`/`inline`/anonymous-namespace.
+
+## Nightly package (PIP-12)
+
+The nightly package runs by itself. ih_loop v3.3 reads `tools\schedule.txt`, with lines in the form
+`HH:mm[-HH:mm] <prio> <studio>-<slug> step[,step...]`. It drops that job into the queue once per day, inside the window.
+The window defaults to start + 3 h and may cross midnight. Last fire dates are kept in `tools\schedule-state.txt`.
+`-Once` dry runs never fire it, so the loop's install check can't start a package.
+
+Install into `tools\`: `Runner/steps/nightly.bat`, `Runner/nightly_status.py`, `Runner/package_budget.json`,
+plus the updated `package.ps1` and `package_report.py`. Then add:
+
+```
+schedule.txt:  03:30-06:00 5 pipeline-nightly nightly
+caps.txt:      nightly=330
+```
+
+`nightly` does three things:
+1. It runs `package`: build, cook, the packaged shot tour, a shot diff against the last package, and budgets.
+2. If `package` passed and `pkgsmoke` is installed, it runs Slice's `pkgsmoke`.
+3. It rewrites only the Pipeline section of `Claude outputs\ItsHistory\STATUS.md`, between the PIP-12 markers. The rest of the file is kept.
+
+The section shows the verdict, package and cook minutes, the smoke results, pictures changed since the last package,
+sizes, warnings, budgets and flags. The tree label comes from the first line of `logs\tree.txt`. Slice writes the
+batch or main sha there when it syncs.
+
+Budgets are in `Runner/package_budget.json`. Each is a maximum, except `*_min`:
+`cook_minutes`, `package_minutes`, `archive_mb`, `containers_mb`, `warnings` and `smoke_pictures_min`.
+`package_report.py --budget` checks them, and anything over shows as "PASSED, over budget". Cook minutes come from
+UAT's "Took Ns to run ..." lines inside the cook phase.
+The first values are generous. Pipeline tightens them after the first passing nightly runs.
