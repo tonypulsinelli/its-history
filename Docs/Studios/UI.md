@@ -716,7 +716,7 @@ The Gameplay studio's asks (Docs/Studios/gameplay.md) are bound to `UIHGameplayS
 | Ask | Where |
 |---|---|
 | Stance picker (`OnStanceRequested`) | card: five stances, last one marked, "Same as last season" (or "Choose for me") keeps it for the season; `ChooseStance` |
-| Beat card (`OnBeatRequested`, 2nd param) | card that must be answered; `AnswerBeatChoice(i)`, then the result line on the same card |
+| Beat card (`OnBeatRequested`, 2nd param) | card that must be answered; `AnswerBeatChoice(i)`, then the result line on the same card. Kicker: Gameplay's `FIHBeatView::Kicker` (Narrative's deck header, "In retirement", "At home") when set (`IH_UI_GPL_BEAT_KICKER`), else "At <deck>" or "Today" for a quiet-season beat with no deck |
 | Dawn card (`OnSeasonEnded`) | card: report card or job outcome, how work went, health, "Start the day". None for the first season a life closes (QA-28: a life starts part-way through a season, so at birth nothing is behind you yet). Keyed on Gameplay's `FIHSeasonSummary::bPartial` (also the season a save loaded in) once #214 lands (`IH_UI_GPL_SEASON_PARTIAL`, detected in Build.cs), else the first season closed after a new run or rebirth |
 | Chapter card | when the HUD sees this life's stage change: `GetChapterTitle` / `GetChapterSubtitle` |
 | Milestones (`OnMoment`) | card with Narrative's scene text; `deathbed` is left to the death screen |
@@ -959,3 +959,60 @@ milestone moment by itself after `FIHPacingView::MilestoneSeconds`. The UI follo
   (+0.25 s) after it shows, unless the player closes it sooner. A per-card serial
   makes sure the timer closes only its own card. The UI then never calls
   `EndMoment` for it, because Gameplay already has.
+
+## 23. Finds in the Notebook: what a later life reads of an earlier one (UI-26)
+
+The Notebook's fourth tab, **Finds**, lists the papers *this* life has read
+(registers, headstones, letters, deeds, diaries, newspapers, the Almanac, wills),
+and under "Houses that felt like home" the homes a past self lived in that this life has
+stood near and felt. Words: `Libs/UI` `Finds` (tested, sim-free).
+
+| Rule | How |
+|---|---|
+| Knowledge-gated | Only records this life has read: Slice's `UIHSimSubsystem::GetReadRecords()` (SLC-25; Build.cs switches `IH_UI_SIM_READ_RECORDS` on when it appears), until then the records read through the `ReadRecord`/`VisitHeadstone` verbs this life. Both reset when a life ends (TimeSkip, Boot, Ended, a new run). A home shows only after its echo was felt nearby, and only as a feeling ("You lived here once. Only you feel it."), never as something the character can say. |
+| Echo amber | Records with `bEcho` (by or about a past self) come first, with an amber bar, an amber heading and Narrative's echo line ("This one feels like yours."). Then the most recently read. |
+| The words | `Record::text` exactly as the sim (Narrative) wrote it: line breaks kept, nothing re-cased, at most 40 lines of 600 bytes. Through `ShownString` (a suicide's method out, by subject id and past selves) and then `safeText` per line; one intimate word and the page reads only "Something private happened." |
+| Heading | Per record kind, Narrative's `notebook_record_<kind>` (snake_case: `notebook_record_death_record`), with English defaults in `Finds.cpp` until the string tables are wired. Meta: "Year 61 · Town Hall". Worn pages (condition < 40): "Hard to read in places." |
+| Narrative keys | `notebook_finds_header`, `notebook_finds_empty`, `notebook_finds_echo`, `notebook_finds_house_header` (NAR-18). |
+
+Subsystem: `GetFinds()` (BlueprintPure, `FIhFindsVM`). Screen: `FindsTabButton`,
+`FindsPage`, `FindsList`, `FindsEmptyText`, `FindsHomesHeaderText`,
+`FoundHomesList` (all optional for a designer tree), `OnFindsUpdated`.
+
+## 24. The UI's words live in string tables (UI-28, Localization LOC-07)
+
+Agreed with Localization (Docs/Studios/localization.md, asks UI-LOC-2 and UI-LOC-3).
+
+- **Where the English lives:** `Libs/UI/Strings/UI_<Area>.csv`, Unreal string-table
+  CSV (`Key,SourceString,Comment,MaxChars`, sorted by key, LF, minimal quoting).
+  Keys are `ui.<area>.<id>`, table id `ItsHistory.UI_<Area>`. Every row has a
+  translator comment. Localization copies the files byte for byte into
+  `Data/Localization/StringTables/` (gather, pseudo, budgets, translations) and
+  Slice registers them in Unreal with the other tables; ItsHistoryUI never
+  registers them itself.
+- **Patterns:** the FText::Format subset of `Libs/Localization`: `{name}` args,
+  `{n}|plural(one=...,other=...)`, `|gender` with three forms (neuter = they).
+  Names and numbers are always args. Never glue English pieces in code, and never
+  put "Apoth/TP" in a row (pass `{credit}`).
+- **Code:** `ih::ui::tr("ui.day.title")`, `tr("ui.day.dare_cooldown", {{"seasons", n}})`
+  (`ItsHistoryUI/UIText.h`). A key with no row renders as the key itself.
+  Libs/UI links four files of Libs/Localization (Plural, Parse, Format,
+  StringTable); Unreal compiles them through `Private/Lib/LocLib_<Name>.cpp`.
+- **Loading:** standalone builds (ctest; QA's LibFuzz2 from its PR #270) define `IH_UI_STRINGS_DIR`
+  and load on first use. Unreal: `IhUI::LoadUiText()` at `UIhUISubsystem::Initialize`
+  reads `Content/ItsHistory/Core/Data/UI/` (staged by ItsHistoryUI.Build.cs) or the
+  repo's `Libs/UI/Strings`, then overlays
+  `Data/Localization/Translations/<culture or language>/UI_<Area>.csv` when present,
+  and picks plurals for that culture.
+- **Tests** (`UITextTests.cpp`): every table is canonical, valid and listed in
+  `uiTextTables()`; every `"ui.*"` key in Libs/UI code has a row and every row is
+  used; plural, overlay and missing-key behaviour.
+- **Adding a line:** add the row to the area's CSV (or a new `UI_<Area>.csv` plus its
+  stem in `uiTextTables()`), use `tr()`, run the UI tests, and tell Localization
+  the file list so `loc.py lint-code --update-baseline` shrinks the ratchet.
+- **Done so far (batch 1):** DayPlan, HouseKit, SettingsMenu, SkipOverlay,
+  LifeLength, DeathRebirth, Notebook (109 rows; the plural asks of UI-LOC-3 for
+  these files, the cooldown "Not again for N seasons", and the house stage that
+  used the sim's enum text). Still to move: BuildPanels, GameplayCards,
+  AchievementCatalog, TimeSkip, Wheel, UICommon, ContentSafety's display lines,
+  Signs, HudPeople's clock.

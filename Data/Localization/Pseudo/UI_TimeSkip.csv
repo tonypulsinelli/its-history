@@ -1,0 +1,23 @@
+Key,SourceString,Comment,MaxChars
+ui.timeskip.built,[{name} ŵáš büíļŧ.~~~~~],What changed in town between two lives. {name} = the building's name (an address or a business).,220
+ui.timeskip.closed,[{name} çļöšéð ðöŵñ.~~~~~~],What changed in town between two lives. {name} = the building's name (an address or a business).,220
+ui.timeskip.fear_down,[Ŧĥé ŧöŵñ bŕéáŧĥéš éášíéŕ.~~~~~~~~],How the town's mood changed in the years between two lives.,220
+ui.timeskip.fear_up,[Þéöþļé ķééþ ŧĥéíŕ ðööŕš ļöçķéð ñöŵ.~~~~~~~~~~~],How the town's mood changed in the years between two lives.,220
+ui.timeskip.fixed_up,[{name} ŵáš ƒíxéð üþ.~~~~~~],What changed in town between two lives. {name} = the building's name (an address or a business).,220
+ui.timeskip.knew_alive,"[{name} ({relation}). Šŧíļļ ĥéŕé, {age} ñöŵ.~~~~~~~]","Someone a past life knew. {name} = full name, {relation} = e.g. ""Friend"", {age} = years.",220
+ui.timeskip.knew_died,"[{name} ({relation}). Ðíéð íñ {year}, áĝéð {age}.~~~~~~~]","Someone a past life knew. {name} = full name, {relation} = e.g. ""Friend"", {age} = years. {year} = the year label, e.g. ""Year 61"".",220
+ui.timeskip.knew_left,"[{name} ({relation}). Ļéƒŧ ŧöŵñ, áĝéð {age}.~~~~~~~]","Someone a past life knew. {name} = full name, {relation} = e.g. ""Friend"", {age} = years.",220
+ui.timeskip.memory_down,[Ŧĥé ŧöŵñ íš ƒöŕĝéŧŧíñĝ.~~~~~~~],How the town's mood changed in the years between two lives.,220
+ui.timeskip.memory_up,[Ŧĥé ŧöŵñ ķééþš íŧš šŧöŕíéš.~~~~~~~~~],How the town's mood changed in the years between two lives.,220
+ui.timeskip.old_house_rebuilt,"[Ýöüŕ öļð ĥöüšé, {name}, ŵáš ŧöŕñ ðöŵñ áñð ŕébüíļŧ.~~~~~~~~~~~~~~]","What changed in town between two lives. {name} = the building's name (an address or a business). ""Your old house"" = a home of a past life.",220
+ui.timeskip.old_house_stage_again,"[Ýöüŕ öļð ĥöüšé, {name}, íš {stage} áĝáíñ.~~~~~~~~~]","What changed in town between two lives. {name} = the building's name (an address or a business). {stage} = its state, lower case; it got better.",220
+ui.timeskip.old_house_stage_now,"[Ýöüŕ öļð ĥöüšé, {name}, íš {stage} ñöŵ.~~~~~~~~]","What changed in town between two lives. {name} = the building's name (an address or a business). {stage} = its state, lower case.",220
+ui.timeskip.opened,[{name} öþéñéð íŧš ðööŕš.~~~~~~~~],What changed in town between two lives. {name} = the building's name (an address or a business).,220
+ui.timeskip.prosperity_down,[Möñéý íš ŧíĝĥŧéŕ ŧĥáñ íŧ ŵáš.~~~~~~~~~],How the town's mood changed in the years between two lives.,220
+ui.timeskip.prosperity_up,[Ŧĥé ŧöŵñ íš ðöíñĝ ŵéļļ.~~~~~~~],How the town's mood changed in the years between two lives.,220
+ui.timeskip.rebuilt,[{name} ŵáš ŕébüíļŧ.~~~~~~],What changed in town between two lives. {name} = the building's name (an address or a business).,220
+ui.timeskip.romance_down,[Féŵéŕ þéöþļé ƒáļļ íñ ļövé ĥéŕé ñöŵ.~~~~~~~~~~~],How the town's mood changed in the years between two lives.,220
+ui.timeskip.romance_up,[Ļövé íš íñ ƒášĥíöñ.~~~~~~~~],How the town's mood changed in the years between two lives.,220
+ui.timeskip.stage_now,[{name} íš {stage} ñöŵ.~~~~],"What changed in town between two lives. {name} = the building's name (an address or a business). {stage} = its state, lower case, e.g. ""derelict"", ""a ruin"".",220
+ui.timeskip.trust_down,[Þéöþļé ŧŕüšŧ éáçĥ öŧĥéŕ ļéšš.~~~~~~~~~],How the town's mood changed in the years between two lives.,220
+ui.timeskip.trust_up,[Þéöþļé ŧŕüšŧ éáçĥ öŧĥéŕ möŕé ŧĥáñ ŧĥéý ðíð.~~~~~~~~~~~~~],How the town's mood changed in the years between two lives.,220

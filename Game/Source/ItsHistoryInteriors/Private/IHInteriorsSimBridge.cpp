@@ -346,4 +346,18 @@ uint64_t SimBridge::signature(ih::BuildingId id, int stage) const {
   return h;
 }
 
+Presence SimBridge::presence(ih::BuildingId id) const {
+  Presence out;
+  if (!exists(id)) return out;
+  const ih::Building& b = w_.building(id);
+  out.upkeep = ihi::upkeepFromCondition(b.condition);
+  const std::vector<ih::PersonId> members = b.kind == ih::BuildingKind::House ? aliveMembers(b) : staff(b);
+  out.people = !members.empty();
+  // World::stageOf is out of line in the sim (not exported to Unreal): sleepStageForAge is the same cut.
+  for (ih::PersonId m : members)
+    out.stages.push_back(ihi::sleepStageForAge(w_.person(m).ageYears(w_.today), w_.cfg.population.adultAge,
+                                               w_.cfg.population.elderAge));
+  return out;
+}
+
 } // namespace ihint

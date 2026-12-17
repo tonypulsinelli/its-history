@@ -456,7 +456,7 @@ TEST_CASE(ui_omens_match_the_soul_and_the_almanac) {
     CHECK(nb.omens[i].id == d.id && nb.omens[i].kind == d.kind && nb.omens[i].text == d.text);
     CHECK(nb.omens[i].fulfilled == s.omens[i].met);
     CHECK(!nb.omens[i].bReadInAlmanac);
-    CHECK(nb.omens[i].hint == kAlmanacHint);
+    CHECK(nb.omens[i].hint == almanacHint());
     // The Almanac record lists the same sign, and its fact names it.
     CHECK(w.records[size_t(s.almanac)].text.find(d.text) != std::string::npos);
     CHECK(nb.omens[i].almanacFact != kNone && w.fact(nb.omens[i].almanacFact).text.find(d.text) != std::string::npos);
@@ -468,7 +468,7 @@ TEST_CASE(ui_omens_match_the_soul_and_the_almanac) {
   // Reading the Almanac at the town hall inks them.
   CHECK(sim.player().readRecord(s.almanac));
   nb = buildNotebook(w, soul);
-  for (const OmenVM& o : nb.omens) CHECK(o.bReadInAlmanac && o.hint == kAlmanacReadHint);
+  for (const OmenVM& o : nb.omens) CHECK(o.bReadInAlmanac && o.hint == almanacReadHint());
   // One sign comes to pass: the meter follows the soul.
   sim.player().self().married = true;
   sim.step();
@@ -565,7 +565,7 @@ TEST_CASE(ui_wheel_pencil_is_never_selectable_and_ink_cites_a_source) {
       if (t.bGated) {
         ++gatedSeen;
         CHECK(!t.bSelectable);
-        CHECK(t.reason == kGatedTopicReason);
+        CHECK(t.reason == gatedTopicReason());
         CHECK(!w.knows(run.me(), t.fact));
         CHECK(std::binary_search(w.soul(run.soul()).pastLifeFacts.begin(), w.soul(run.soul()).pastLifeFacts.end(), t.fact));
       } else {
@@ -617,7 +617,7 @@ TEST_CASE(ui_perform_verb_respects_knowledge_gating) {
   const int before = run.sim.player().actionsLeft();
   const VerbOutcome refused = performVerb(run.sim, {Verb::Talk, target, pencil});
   CHECK(refused.result == VerbResult::Gated);
-  CHECK(refused.message == kGatedTopicReason);
+  CHECK(refused.message == gatedTopicReason());
   CHECK(run.sim.player().actionsLeft() == before);
   CHECK(!w.knows(target, pencil) || w.knowledgeOf(target, pencil)->source != KnowledgeSource::Told);
   const VerbOutcome told = performVerb(run.sim, {Verb::Talk, target, ink});

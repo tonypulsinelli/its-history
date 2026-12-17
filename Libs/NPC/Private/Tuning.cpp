@@ -212,6 +212,14 @@ Tuning Tuning::defaults() {
       fa(Activity::Yard,      Role::Home,     adults,     0.45, 0.5, 1.5, 8.0, 18.0, sm(1.6, 1.3, 1.2, 0.4), 0.05, 2.0, 0.0, 0.0, 2.2, false, 1),
       fa(Activity::Mourn,     Role::Cemetery, grown,      0.03, 0.33, 0.75, 8.0, 18.0, sm(1, 1, 1, 0.6), 0.5, 0.4, 0.0, 60.0, 1.8, false, 1),
   };
+  // After dark, outdoor free time thins out; the bar and home don't mind.
+  for (FreeActivity& f : t.free) {
+    if (f.act == Activity::Stroll || f.act == Activity::Play || f.act == Activity::Mourn) f.darkMul = 0.2;
+    else if (f.act == Activity::Yard) f.darkMul = 0.1;
+    else if (f.act == Activity::Porch) f.darkMul = 0.6;
+    else if (f.act == Activity::Socialise && f.role == Role::Park) f.darkMul = 0.25;
+  }
+  t.darkHour = sm(19.5, 20.5, 18.0, 16.75);
 
   t.events = [] {
     EventTuning f; f.kind = EventKind::Funeral; f.startHour = 10.0; f.hours = 1.25; f.minAffinity = 0.3; f.acquaintance = 0.3; f.minFamiliarity = 0.3;
@@ -574,6 +582,13 @@ void visit(V& v, Tuning& t) {
   v.f("sickTired", t.sickTired);
   v.f("happyChance", t.happyChance);
   v.f("happyMaxRain", t.happyMaxRain);
+  v.season("darkHour", t.darkHour);
+  v.f("umbrellaRain", t.umbrellaRain);
+  v.f("umbrellaShare", t.umbrellaShare);
+  v.f("hurryRain", t.hurryRain);
+  v.s("hurryAnim", t.hurryAnim);
+  v.f("hurrySpeedMul", t.hurrySpeedMul);
+  v.f("hurryMaxAge", t.hurryMaxAge);
   v.f("happyMaxSnow", t.happyMaxSnow);
   v.f("idleMoodBoost", t.idleMoodBoost);
   v.f("angryFeudChance", t.angryFeudChance);
@@ -609,7 +624,7 @@ void visit(V& v, Tuning& t) {
     w.f("minHours", a.minHours); w.f("maxHours", a.maxHours); w.f("fromHour", a.fromHour); w.f("toHour", a.toHour);
     w.season("season", a.season); w.f("rainMul", a.rainMul); w.f("snowMul", a.snowMul);
     w.f("sociability", a.sociability); w.f("grief", a.grief); w.f("restDayMul", a.restDayMul); w.b("companion", a.companion);
-    w.i("maxPerDay", a.maxPerDay);
+    w.i("maxPerDay", a.maxPerDay); w.f("darkMul", a.darkMul);
   });
   v.list("events", t.events, [](V& w, EventTuning& e) {
     w.event("kind", e.kind); w.f("startHour", e.startHour); w.f("hours", e.hours); w.f("minAffinity", e.minAffinity);
@@ -658,6 +673,7 @@ void visit(V& v, Tuning& t) {
   v.f("journeyBikeOverMetres", t.journeys.bikeOverMetres);
   v.f("journeyMinBikeAge", t.journeys.minBikeAge);
   v.f("journeyBikeShare", t.journeys.bikeShare);
+  v.f("journeyBoardMinutes", t.journeys.boardMinutes);
 }
 
 } // namespace

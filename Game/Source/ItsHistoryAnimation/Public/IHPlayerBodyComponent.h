@@ -14,6 +14,7 @@
 class AIHCharacter;
 class UAnimSequenceBase;
 class USkeletalMesh;
+class USceneComponent;
 class UStaticMeshComponent;
 
 UCLASS(ClassGroup = (ItsHistory), meta = (BlueprintSpawnableComponent))
@@ -42,6 +43,9 @@ private:
 	bool Wanted() const;
 	bool Show();
 	void Hide();
+	// ANM-13: show or remove the umbrella in hand_r to match the router's HeldProp.
+	void UpdateProp();
+	void RemoveProp();
 
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> IdleClip;
 	UPROPERTY(Transient) TObjectPtr<UAnimSequenceBase> WalkClip;
@@ -50,4 +54,7 @@ private:
 	bool bShowing = false;
 	bool bFailed = false;
 	bool bAssignedMesh = false;
+	// Umbrella: a root at hand_r kept upright (absolute rotation), shaft and canopy under it.
+	UPROPERTY(Transient) TObjectPtr<USceneComponent> PropRoot;
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> PropParts;
 };

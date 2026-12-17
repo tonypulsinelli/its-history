@@ -42,8 +42,11 @@ qa_lf2_lib(qa_lf2_gameplay Libs/Gameplay)
 qa_lf2_lib(qa_lf2_npc Libs/NPC)
 qa_lf2_lib(qa_lf2_build Libs/Build)
 qa_lf2_lib(qa_lf2_animation Libs/Animation)
+qa_lf2_lib(qa_lf2_loc Libs/Localization)
 qa_lf2_lib(qa_lf2_ui Libs/UI)
-target_link_libraries(qa_lf2_ui PUBLIC qa_lf2_sim qa_lf2_build)
+# UI-28: Libs/UI formats through Libs/Localization and loads its English from Libs/UI/Strings.
+target_link_libraries(qa_lf2_ui PUBLIC qa_lf2_sim qa_lf2_build qa_lf2_loc)
+target_compile_definitions(qa_lf2_ui PRIVATE IH_UI_STRINGS_DIR="${IH_ROOT}/Libs/UI/Strings")
 
 add_executable(qa_libfuzz2
   Source/main.cpp Source/Common.cpp

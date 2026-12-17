@@ -16,9 +16,9 @@ the Sims-style camera. This page is the design; the data is in `Data/Town/`.
 | `Data/Town/lots.json` | `towngen.py` | Every parcel (277): address, kind, building transform and footprint, parcel box, district, `sim` / `reserve` / `wren_street` flags |
 | `Data/Town/roads.json` | `towngen.py` | Street graph: 22 junction nodes with traffic controls, 27 edges with shape, class, width, sidewalk, lanes, speed |
 | `Data/Town/levels.json` | `towngen.py` | District id to Level Instance path, district camera anchors, landmark sites |
-| `Data/Town/street_dressing.json` | `streetdress.py` | Street furniture: lamps, power poles and their wires, hydrants, stop and signal posts, street-name signs, parked cars, two bus stops (type, cm, yaw, district; parked cars add rise_x/rise_y tilt angles) |
-| `Data/Town/yard_dressing.json` | `yards.py` | House-lot yards: fences, front walks, driveways, mailboxes, cars, garden beds, clotheslines, swing sets (type, cm, yaw, address, district; walk and driveway slabs and cars add rise_x/rise_y tilt angles, slabs a base height) |
-| `Data/Town/wild.json` | `wild.py` | Land outside the lots: trees, shrubs, reeds (type, cm, yaw, scale, zone) and field, meadow and orchard areas |
+| `Data/Town/street_dressing.json` | `streetdress.py` | Street furniture positions (hints since TWN-16, nothing baked): lamps, power poles and their wires, hydrants, stop and signal posts, street-name signs, parked-car spots, two bus stops (type, cm, yaw, district; parked cars add rise_x/rise_y tilt angles). Car rows are spot hints only: Vehicles parks the real fleet at runtime, so no car is baked into the meshes |
+| `Data/Town/yard_dressing.json` | `yards.py` | House-lot yards (baked, except the car rows: spot hints for Vehicles): fences, front walks, driveways, mailboxes, car spots (hints for Vehicles, not baked), garden beds, clotheslines, swing sets (type, cm, yaw, address, district; walk and driveway slabs and cars add rise_x/rise_y tilt angles, slabs a base height) |
+| `Data/Town/wild.json` | `wild.py` | Land outside the lots: trees, shrubs, reeds (type, cm, yaw, scale, zone) and field, meadow and orchard areas. Baked, except the street_trees rows (hints for Slice's town director) |
 | `SourceArt/Town/Tools/towngen.py` | Town | The generator. Pure Python, no randomness: same inputs, byte-identical outputs |
 
 Names are Narrative's (`Data/Narrative/town.json`), including the streets, paths and
@@ -214,15 +214,20 @@ lots by name; the graph only has to make that trip look right.
    `Data/Town` into `Content/ItsHistory/Core/Data/Town` for packaged builds.
 5. **Dressing beyond Wren Street** (TWN-10/11/12): `Game/Scripts/ith_town_dressing.py`
    runs `streetdress.py`, `yards.py` and `wild.py`, in that order (yards keep off street
-   pieces, trees keep off both), and places one grey-box mesh per district
-   (`SM_ITH_Town_Street_<District>`, `SM_ITH_Town_Yard_<District>`) in each district's
-   level and one per wild zone (`SM_ITH_Town_Wild_<Zone>`) in `L_Town_Terrain`. Full
-   editor only (runner step `run_script_editor`). Rules the three share:
+   pieces, trees keep off both). One owner per layer (TWN-16, agreed with World): Town
+   bakes the yards (front walks, driveways, fences, house mailboxes and back-yard props,
+   `SM_ITH_Town_Yard_<District>` in each district's level) and the wild land
+   (`SM_ITH_Town_Wild_<Zone>` in `L_Town_Terrain`). The rest is placed at runtime by its
+   owner and stays in the JSON as measured position hints: signs, poles and wires,
+   hydrants and bus stops by World's `AIHStreetDressing` (WLD-10; it also adds bins, bikes
+   and hoops to lots, and leaves lot fences to Town); lamps and street trees by Slice's
+   town director (Lighting drives the lamps); cars by Vehicles. Full editor only (runner step
+   `run_script_editor`). Rules the three share:
    - Lamps, hydrants and signs stand on the sidewalk at the curb on curbed streets (z is
      the sidewalk top); on uncurbed streets they stand just off the verge and slide off
      each house's front-walk band. No piece or parked car stands in a front walk or
      driveway mouth (`yards.drive_axis` is the shared rule). Heights come from
-     `townmesh.Surface`, a ray against the built street mesh. Parked cars sit on the road.
+     `townmesh.Surface`, a ray against the built street mesh. Parked-car spots sit on the road (hints for Vehicles, which parks the real fleet at runtime; no car is baked).
    - Yard pieces keep 0.2 m off every street piece's ground footprint (`ground_cm`: the
      post, not the lamp arm); every sim house keeps its front walk and mailbox. Walks and
      driveways are one continuous ribbon each. Each edge follows its own profile, max(the
@@ -241,8 +246,9 @@ lots by name; the graph only has to make that trip look right.
    kit meshes and dresses by Wear.
 6. **PCG, driven by the data:**
    - *Street* graph per road edge: curbs, gutters, street lights every 30 m, hydrants,
-     power poles on the Flats and outskirts (wires, not buried), parked cars
-     from the era mix (station wagons beside hatchbacks).
+     power poles on the Flats and outskirts (wires, not buried). Parked cars are
+     not dressing: Vehicles parks the town's real fleet at runtime, on the spots the
+     dressing JSON lists.
    - *Parcel* graph per lot: fence line, path to the door, driveway, yard dressing by
      zoning and by the building's Wear (mown to overgrown, toys to rust), using
      `Data/World/decay_rules.json`. Reserve parcels get gardens, garages, sheds or a

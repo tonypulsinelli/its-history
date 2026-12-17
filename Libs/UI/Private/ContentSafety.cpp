@@ -1,5 +1,7 @@
 #include "ItsHistoryUI/ContentSafety.h"
 
+#include "ItsHistoryUI/UIText.h"
+
 namespace ih {
 namespace ui {
 
@@ -41,7 +43,7 @@ bool containsIntimateWording(const std::string& text) {
 }
 
 std::string safeText(const std::string& text) {
-  return containsIntimateWording(text) ? std::string("Something private happened.") : text;
+  return containsIntimateWording(text) ? tr("ui.safety.private") : text;
 }
 
 bool isMetaFact(const Fact& f) { return f.kind == FactKind::Reincarnation || f.kind == FactKind::Achievement; }
@@ -50,8 +52,8 @@ std::string displayFactText(const World& w, const Fact& f) {
   if (f.kind == FactKind::Conception) {
     const PersonId mother = f.actors.empty() ? kNone : f.actors[0];
     if (mother >= 0 && mother < PersonId(w.people.size()))
-      return safeText(w.person(mother).fullName() + " is expecting a baby");
-    return "Someone is expecting a baby";
+      return safeText(tr("ui.safety.expecting", {{"name", w.person(mother).fullName()}}));
+    return tr("ui.safety.expecting_someone");
   }
   // The player's own death by suicide: never the method (only the player's
   // character can die by suicide; the fact's only actor is the dead person).
@@ -63,30 +65,31 @@ std::string displayFactText(const World& w, const Fact& f) {
   return safeText(f.text);
 }
 
-const char* deathKindLabel(DeathKind k) {
+std::string deathKindLabel(DeathKind k) {
   switch (k) {
-    case DeathKind::None: return "";
-    case DeathKind::Illness: return "Illness";
-    case DeathKind::OldAge: return "Old age";
-    case DeathKind::Childbirth: return "Childbirth";
-    case DeathKind::Accident: return "Accident";
-    case DeathKind::Killed: return "Killed";
-    case DeathKind::Suicide: return "Suicide";
+    case DeathKind::None: return std::string();
+    case DeathKind::Illness: return tr("ui.death.kind_illness");
+    case DeathKind::OldAge: return tr("ui.death.kind_old_age");
+    case DeathKind::Childbirth: return tr("ui.death.kind_childbirth");
+    case DeathKind::Accident: return tr("ui.death.kind_accident");
+    case DeathKind::Killed: return tr("ui.death.kind_killed");
+    case DeathKind::Suicide: return tr("ui.death.kind_suicide");
   }
-  return "";
+  return std::string();
 }
 
 std::string deathCauseText(DeathKind kind, const std::string& rawCause, const std::string& otherName) {
   switch (kind) {
-    case DeathKind::Suicide: return "Died by suicide";
-    case DeathKind::Killed: return otherName.empty() ? std::string("Killed") : safeText("Killed by " + otherName);
-    case DeathKind::Childbirth: return "Died in childbirth";
-    case DeathKind::OldAge: return "Old age";
+    case DeathKind::Suicide: return tr("ui.death.cause_suicide");
+    case DeathKind::Killed:
+      return otherName.empty() ? tr("ui.death.kind_killed") : safeText(tr("ui.death.cause_killed_by", {{"name", otherName}}));
+    case DeathKind::Childbirth: return tr("ui.death.cause_childbirth");
+    case DeathKind::OldAge: return tr("ui.death.kind_old_age");
     case DeathKind::Accident: {
-      const std::string what = rawCause.empty() ? std::string("An accident") : rawCause;
-      return safeText(otherName.empty() ? what : what + ", caused by " + otherName);
+      const std::string what = rawCause.empty() ? tr("ui.death.cause_accident") : rawCause;
+      return safeText(otherName.empty() ? what : tr("ui.death.cause_caused_by", {{"cause", what}, {"name", otherName}}));
     }
-    case DeathKind::Illness: return safeText(rawCause.empty() ? std::string("Illness") : rawCause);
+    case DeathKind::Illness: return safeText(rawCause.empty() ? tr("ui.death.kind_illness") : rawCause);
     case DeathKind::None: break;
   }
   return safeText(rawCause);
@@ -158,13 +161,11 @@ std::string withoutSuicideMethodIfPresent(const std::string& text, const std::st
   });
 }
 
-const char* const kSuicideCareNote =
-    "If this touches something in your own life, you don't have to carry it alone. "
-    "Reaching out to someone you trust, or to a local support line, can help.";
+std::string suicideCareNote() { return tr("ui.safety.care_note"); }
 
-const char* const kAlmanacPlace = "the Almanac at the town hall";
-const char* const kAlmanacHint = "Written in the Almanac at the town hall. Anyone can read it there.";
-const char* const kAlmanacReadHint = "Read in the Almanac at the town hall.";
+std::string almanacPlace() { return tr("ui.omen.almanac_place"); }
+std::string almanacHint() { return tr("ui.omen.almanac_hint"); }
+std::string almanacReadHint() { return tr("ui.omen.almanac_read_hint"); }
 
 namespace {
 const char kOmenDealt[] = "The Almanac's sign: ";
@@ -206,19 +207,19 @@ OmenToastVM omenToastFromText(FactId fact, const std::string& factText) {
   t.news = classifyOmenFact(factText, &sign);
   switch (t.news) {
     case OmenNews::Dealt:
-      t.title = "New signs in the Almanac";
+      t.title = tr("ui.omen.toast_dealt_title");
       t.text = safeText(sign);
-      t.hint = kAlmanacHint;
+      t.hint = almanacHint();
       break;
     case OmenNews::CameToPass:
-      t.title = "A sign came to pass";
+      t.title = tr("ui.omen.toast_met_title");
       t.text = safeText(sign);
-      t.hint = kAlmanacReadHint;
+      t.hint = almanacReadHint();
       break;
     case OmenNews::AllMet:
-      t.title = "Next time, you choose";
-      t.text = "Every sign of this life has come to pass. When this life ends, you will choose where you are born.";
-      t.hint = kAlmanacReadHint;
+      t.title = tr("ui.omen.toast_all_title");
+      t.text = tr("ui.omen.toast_all");
+      t.hint = almanacReadHint();
       break;
     case OmenNews::None: return t;
   }

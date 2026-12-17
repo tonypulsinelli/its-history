@@ -23,8 +23,8 @@ season. Births, deaths, omens and loops keep their exact sim days.
 
 | Path | What it is |
 |---|---|
-| `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity and bands), `SimSigns.h` (header-only: reads this life's Signs out of a running sim; only the UE glue and the sim run include it), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
-| `Libs/Gameplay/Tests/GameplayTests.cpp` | 39 tests; `./its_history_gameplay_tests [name-filter]` |
+| `Libs/Gameplay/Public/ItsHistoryGameplay/` | `SeasonClock.h` (played hour <-> sim day), `Needs.h` (six needs, moodlets, mood bands), `Actions.h` (action queue, Autopilot, obligations), `Career.h` (stances, season performance, grades, job ladder), `Health.h` (dares, habits, health score), `Pacing.h` (pacing director, Skip ahead, milestones, loop days, life-length estimate), `Omens.h` (omen progress, Sign intensity and bands), `SimSigns.h` (header-only: reads this life's Signs out of a running sim; only the UE glue and the sim run include it), `SimJobs.h` (header-only, same rule: where an unemployed player could ask the sim for work, GPL-12), `Rng.h` (stateless rolls), `Config.h` (every tunable) |
+| `Libs/Gameplay/Tests/GameplayTests.cpp` | 42 tests; `./its_history_gameplay_tests [name-filter]` |
 | `Libs/Gameplay/Tools/GameplayProto.cpp` | headless prototype: life length per preset, one Autopilot day per stage, `--dump-config` |
 | `Data/Gameplay/gameplay.json` | the shipped tuning, a dump of the C++ defaults (a test checks they match) |
 
@@ -138,11 +138,14 @@ rolls every outcome (promotions, firings, illness, accidents, death). Four
 styles: lean (Autopilot defaults: head down, Okay mood), diligent (shine in a
 good mood, exercise, eat well), slacker (coast and skip in a low mood, smoke,
 drink), daredevil (lean plus a risky dare in about a quarter of seasons when the
-cooldown allows). `--check` (ctest `gameplay_simrun`) plays each seed twice and
+cooldown allows). An unemployed adult of working age asks the sim for work
+(`applyForJob`, GPL-12 below): every season for lean, diligent and daredevil,
+in about one season in ten for the slacker. `--check` (ctest `gameplay_simrun`) plays each seed twice and
 needs the same State hash; it also reads every lever back from the sim's Person
-(it must keep what it was given), needs school seasons for every style, at
-least one sim promotion for lean and diligent workers, and a place on every
-dare death.
+(it must keep what it was given), needs school seasons for every style, a job
+in some life for every style but the slacker (FAIL, since GPL-12; it was a
+NOTE), at least one sim promotion for lean and diligent workers, and a place
+on every dare death.
 
 Who counts as a pupil: the sim teaches everyone from
 `population.schoolStartAge` to `schoolEndAge` while the school is open; pupils
@@ -165,10 +168,53 @@ An 80-year life, lean-back / skipper: Brisk 12.6 h / 9.1 h, Standard 18.2 h /
 Readings: healthy habits add years; smoking and drinking cost a few (Tony:
 "just a little"); the dare cooldown and lower odds mean a daredevil rolls
 about 24 risky dares a life and dies of one in 11 of 18 lives. Only about half
-of all lives ever hold a job: a sim job-market question, raised with Sim.
+of all lives ever held a job (the "Ever worked" column, before SIM-23); since
+SIM-23 and GPL-12 every life that reaches adulthood works (see below).
 
 The run reads the preset list from the sim config, so SIM-05's Demo is a
-column of its own (printed in minutes).
+column of its own (printed in minutes). `--pacing-report` times every player
+beat (see Pacing between beats below).
+
+### Looking for work (GPL-12)
+
+SIM-23 gave the player `PlayerApi::applyForJob(BuildingId)` and the first look
+at the yearly job market. Gameplay now asks for work as a player would:
+
+- **Who:** alive, `population.adultAge` (18) up to `retireAge` (65), no job, not
+  barred after quitting or a firing, and not of school age while the school is
+  open (`ihg::simJobSeeker`).
+- **Where:** `ihg::simJobOpenings` lists every open workplace the sim would
+  consider (schooled enough, `minEducation`), in `World::buildings` order, with
+  its free slots and its weakest staying worker's performance (the sim's
+  `performanceOf`, mirrored). `ihg::pickOpening` (pure, `Career.h`, test
+  `jobHunt`) takes a free place with the best wage, else (`jobHunt.outdoWeakest`)
+  a full place whose weakest worker the player outperforms, best wage first.
+  Ties go to the earlier building. No random draws.
+- **When:** once a season, in `jobHunt.<style>Chance` of seasons
+  (`ihg::applyThisSeason`: `roll01(person seed, season, salt("job_hunt"))`):
+  lean, diligent and daredevil 1, slacker 0.1. In Unreal only with Autopilot on,
+  `jobHunt.autopilotChance` (1).
+
+Seeds 1-6, 3 lives each, lives that ever worked of lives that reached 18
+(before SIM-23 the table above counts all lives):
+
+| Style | Before SIM-23 (all lives) | SIM-23 job market only | GPL-12 (applies) | First job, market only -> GPL-12 |
+|---|---|---|---|---|
+| lean | 8 of 18 | 18/18 | 18/18 (18 of 18 asks hired) | 19.4 -> 18.0 |
+| diligent | 11 of 18 | 18/18 | 18/18 (18/18) | 19.3 -> 18.1 |
+| slacker | 10 of 18 | 18/18 | 18/18 (17/17) | 19.1 -> 18.8 |
+| daredevil | 12 of 18 | 16/17 | 15/15 (15/15) | 19.5 -> 18.0 |
+
+The sim's yearly market already seats the player first, so asking mostly
+saves the wait for it (up to a year) and catches a life that ends before its
+first market. Asking changes State hashes (the sim hires), so they moved with
+GPL-12. The run prints a "Looking for work" line per style after the summary;
+`--config` with every `jobHunt` chance at 0 gives the "market only" column.
+
+In Unreal (`IHG_SIM_APPLY_JOB`), the season close asks once, with Autopilot on,
+at `simPickWorkplace`'s place, and logs `IHG autopilot: hired at <place>` on a
+hire. Nothing new fires for UI: the next `RefreshLife` sees the workplace and
+fires `first_job` as before.
 
 ## Economy (GPL-07)
 
@@ -283,6 +329,38 @@ it reaches tens of thousands by middle age. So Build's `renovate_min_wealth` (30
 and `rebuildHouseCost` 450 sit below the new player starter house (4,302).
 These are worth a look when Sim next tunes the economy.
 
+### Buy mode prices (GPL-07 with Build's BLD-12, 17 Dec)
+
+This pass re-measured savings on main plus GPL-12, where every adult life works. Seeds 1-6, 3 lives,
+all styles, mid-career, 105 samples. Build prices still meet both targets: a 1-room extension takes
+0.70 years of saving [0.51-1.06], and a lot plus a starter house takes 8.05 years [5.89-12.19]. The
+median mid-career take-home wage is W = 24.1 a week.
+
+Buy prices (Build's `Data/Build/catalog.csv`, `cost`) follow tiers agreed with Build, in weeks of W:
+
+| Tier | Weeks of W | Examples |
+|---|---|---|
+| Everyday | 0.5-1.5 | poster, mailbox, plant, lamp |
+| Household | 2-4 | single bed, desk, bookcase, grill |
+| Big-ticket | 5-10 | sofa, double bed, fridge, TV |
+| Heirloom | 25-50 | grandfather clock, piano, jukebox |
+
+Build is re-pricing the old furniture from x15, in its own PR after #249; until that lands, main's catalog still has the x15 prices. A fridge goes from 375 to 120, which is 5 W
+instead of 16. A furnished bedroom (double bed, bookcase, desk, armchair) goes from 705 to 290,
+against 900 for the room itself.
+
+`simrun --economy` now prints each furniture piece in W, with its tier. With `--check`, it fails if
+any of these is missed:
+- a savings target;
+- a piece priced outside 0.25-60 W;
+- a furnished bedroom that costs more than its room.
+
+Still open:
+- **No wealth sink.** The median player household holds 44k at 55. That's a question for Sim's
+  living costs or upkeep.
+- **Build's `renovate_min_wealth` (4,500).** It sits below the median player household's wealth from
+  age 25 (about 10k). Player households are the only wealth data this pass has.
+
 ## Edge inputs (QA-LF-GPL, GPL-09)
 
 QA's library sweep of 16 Dec 2026 found hangs and NaN leaks; all fixed, each
@@ -333,6 +411,8 @@ with a test (`fuzz*` in `GameplayTests.cpp`, `gameplay_simrun_rejects_*` in ctes
   `ih::WorkplaceDef` a stable `id` (e.g. `"lumber_mill"`), kept in saves, so
   gameplay.json ladders and Narrative's beat decks can key by id, not by the
   English display name.
+- **Narrative (QA-05, GPL-13):** a "Retired" deck (20 cards) and a "Home" deck
+  (15 cards); see Pacing between beats.
 - **Narrative (GPL-10):** a `name` per chapter in beats.json `chapters[]`
   ("Small Hands"), so the title isn't parsed out of "Chapter 2: Small Hands";
   and the Sign hint lines (see Signs, Asks).
@@ -422,6 +502,7 @@ compiles and runs with all of them missing.
 | `IHG_SIM_WORK_PERFORMANCE` | SIM-12 `setWorkPerformance(double)` | the gameplay ladder shows a title only |
 | `IHG_SIM_LIFESTYLE` | SIM-11 `setLifestyle(double)` (the glue passes 0..1, 1 = healthiest) | health score shown, sim health unchanged |
 | `IHG_SIM_UNBORN` | SIM-13 `unbornChildren()` | no loop-day marking for due dates |
+| `IHG_SIM_APPLY_JOB` | SIM-23 `bool applyForJob(BuildingId` (on `PlayerApi`, so 1) | Autopilot doesn't look for work; the player waits for the sim's yearly job market |
 | `IHG_SIM_KEEP_TO_SELF` | SIM-22 `keepToYourself(bool)` / `keepsToSelf()` | the habit costs Social and Autopilot avoids company, but the town still seeks you out |
 | `IHG_SLICE_PACE_SCALE` | Slice `UIHSimSubsystem::SetPaceScale(float)` (the glue passes `1 / normalScale`) | Normal runs at the raw clock (lives ~half length) |
 | `IHG_SLICE_SECONDS_PER_DAY`, `IHG_SLICE_PACE_READ` | Slice `GetSecondsPerSimDay()`, `GetPaceScale()` | the glue can't see the preset's pace: never brief cards (GPL-04) |
@@ -481,6 +562,82 @@ Narrative owns `Data/Narrative/beats.json`; Gameplay reads it (`Libs/Gameplay` `
   `labelOverride` at runtime.
 - Staging: `Content/ItsHistory/Core/Data/Narrative/beats.json`, else
   `Data/Narrative/beats.json` next to the project.
+
+## Pacing between beats (QA-05, GPL-13)
+
+QA-05 asked for no long quiet stretches. The sim cut the gaps between life
+events (about 4.5 years median); this pass looks at what Gameplay itself puts in
+front of the player at the Standard preset (18 h per 80-year life, normalScale 2).
+
+**Measure.** `its_history_gameplay_simrun --pacing-report` loads Narrative's data
+the way the game does and lays each life's **player beats** on a real-time line:
+milestones (age, sim facts through `factMilestone`, first job, the last day),
+chapter cards, the stance picker and beat card of a school or work day,
+quiet-season cards, a Sign reaching a higher band, a dare and its cooldown ending.
+Each played day takes the time `ihg::dayPace` gives it (infancy at Fast, sleep and
+the school or work block at Ultra, free hours at Normal; a Skipper column takes
+Ultra for 40% of free hours) plus its cards (dawn 2 s, beat 15 s, milestone 20 s).
+The sim's own life events are printed as a separate "+ events" column: the game
+doesn't show them yet (INTEGRATION.md), so they don't count.
+
+Seeds 1-10, 3 lives each (30 lives per style), real minutes at Standard:
+
+| Style | Beats per real hour | Longest quiet stretch, median life | Worst life | Play time in stretches over 20 min |
+|---|---|---|---|---|
+| lean, before | 25.7 | 173.8 | 568.4 (9.5 h) | 31.6% |
+| lean, after | 26.8 | **17.4** | **18.6** | 0% |
+| diligent, before / after | 23.8 / 25.1 | 213.8 / 17.9 | 393.8 / 18.6 | 37.1% / 0% |
+| slacker, before / after | 19.2 / 20.5 | 139.8 / 17.5 | 376.2 / 18.6 | 40.5% / 0% |
+| daredevil, before / after | 40.4 / 40.5 | 19.9 / 16.2 | 60.2 / 18.6 | 4.4% / 0% |
+
+Seeds 11-20 (not tuned on) after: every style's worst life 18.6 min. The
+worst stretches left are infancy (age 2 to the Child chapter at 4), the
+3-day quiet rule itself, and a few between-jobs spells.
+
+**Causes, before.** Retirement (65 on: no school or work, so no stance picker or
+beat card; only family deaths and Signs; 25 of 30 lean lives had their longest
+stretch there, up to 9.5 h); adults waiting for a first job or between jobs (up
+to 56 min); infancy between first steps (1.2) and the Child chapter (4), 26 min.
+School and work days already had a beat every played day (about 3 min apart);
+the deck's no-repeat window never ran dry (it falls back to the oldest card).
+
+**Rules** (`pacing.quiet` in gameplay.json, `dealQuietBeat` in `Beats.h`):
+- A played day **without school or work** deals a beat card at `atHour` (16:00)
+  once `afterPlayedDays` (**3**) played days have passed since the last beat.
+  Never before `minAge` (**5**): infancy keeps its milestones only.
+- Deck, the first that has a card that fits: `homeDeck` ("Home", before the Elder
+  stage) or `elderDeck` ("Retired"), once Narrative writes them; else the deck of
+  this life's last school or work day at its last level ("back at the old place",
+  `lastDeckFallback`); else, for an adult or elder, **odd jobs**: one of
+  `oddJobDecks` (Farm, Corner Store, Diner, Auto Shop, Lumber Mill) at level
+  `oddJobLevel` (1), picked with `roll01(seed, playedDay, "quiet.oddjob")`. The
+  usual no-repeat window applies. Brief cards (Demo) skip it, like the beat card.
+- Infancy: **first steps at 1, first word at 2** (were 1 and 1.2), so birth, 1, 2
+  and the Child chapter at 4 are each at most about 18 minutes apart (infancy runs
+  at Fast). Narrative's first-word scene ("It's 'no'") suits a two-year-old.
+  No new milestone id, so Narrative's validator and Cinematics' recipes don't move.
+- `targetMinutes` (**20**): `--pacing-report --check` fails if any lean life's
+  longest quiet stretch is over it (ctest `gameplay_simrun_pacing`, seeds 1-2).
+
+In Unreal, `UIHGameplaySubsystem` keeps the played day of the last beat (any
+moment it opens, a Signs change, a stage change for the chapter card) and deals
+the quiet card through `OnBeatRequested` with an empty obligation
+(`GetObligation()` is None, `Beat.Deck` names the deck); answers go through
+`AnswerBeatChoice` as usual. The choice's performance is unused (there is no
+season to score); its moodlet applies.
+
+**Ask for Narrative** (the fallbacks are stand-ins; work cards read oddly to a
+retiree): in beats.json, (1) a **"Retired"** deck, 20 cards for 65 and over
+(a long-lived retiree gets 30-45 quiet cards: garden, grandchildren, the
+bench at the Co-op, old colleagues, the clinic waiting room, the town changing);
+(2) a **"Home"** deck, 15 cards for adults with no job (waiting for a first job,
+between jobs: the want ads, odd chores, family at the table, a day with nothing
+to do), no level bounds. Both need 9+ cards per band, like the other decks, for
+the 8-day no-repeat rule. Same shape as the work decks (2-3 choices, a moodlet or none,
+performance 0). Nothing in Gameplay's code changes when they land: the own deck
+wins (the shipped-beats test already accepts the two deck names); Narrative's
+`validate.py` needs to accept `pacing.quiet.homeDeck` and `elderDeck` as deck names
+next to the ladders.
 
 ## Localization (GPL-10)
 
