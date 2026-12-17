@@ -101,6 +101,7 @@ void Simulation::weekly() {
   w.refreshLiving();
   if (w.today % kDaysPerYear == 0) {
     sys::yearlySocial(w);
+    sys::townHallFate(w);
     sys::yearlyTown(w);
     sys::yearlyLegacy(w);
     sys::yearlyCulture(w);

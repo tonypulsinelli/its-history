@@ -3135,7 +3135,14 @@ TEST_CASE(town_hall_can_burn_down_and_is_rebuilt) {
   sim.startRun(&agent);
   World& w = sim.world();
   CHECK(sys::stageOf(w, w.building(w.townHall)) != BuildingStage::EmptyLot);
-  w.cfg.buildings.townHallFireChancePerYear = 1.0; // from now on (not in the town's history)
+  {
+    SimConfig sure; // founding never rolls the fire
+    sure.buildings.townHallFireChancePerYear = 1.0;
+    Simulation founded(sure, 3);
+    founded.generateTown();
+    CHECK(founded.world().townHallLostOn == kNone);
+  }
+  w.cfg.buildings.townHallFireChancePerYear = 1.0;
   w.treasury = 1e6;
   const RecordId alm = w.soul(sim.playerSoul()).almanac;
   const RecordId deed = w.addRecord(RecordKind::Deed, kNone, kNone, w.townHall, "A deed", {});
@@ -3144,6 +3151,8 @@ TEST_CASE(town_hall_can_burn_down_and_is_rebuilt) {
   CHECK(sys::stageOf(w, w.building(w.townHall)) == BuildingStage::EmptyLot);
   CHECK(w.townHallLostOn != kNone);
   CHECK(w.record(deed).destroyed);
+  CHECK(!w.building(w.townHall).open);
+  const int gen = w.building(w.townHall).generation;
   CHECK(!w.record(alm).destroyed);
   bool told = false;
   for (const Fact& fa : w.facts)
@@ -3161,6 +3170,7 @@ TEST_CASE(town_hall_can_burn_down_and_is_rebuilt) {
   CHECK(w.townHallLostOn == kNone);
   CHECK(w.today >= lost + Day(w.cfg.buildings.townHallRebuildYears) * kDaysPerYear);
   CHECK(sys::stageOf(w, w.building(w.townHall)) == BuildingStage::Pristine);
+  CHECK(w.building(w.townHall).open && w.building(w.townHall).generation == gen + 1);
   {
     // The empty lot day survives a save and load.
     Simulation a(cfg, 3);
@@ -4429,8 +4439,10 @@ TEST_CASE(the_gone_forget_but_the_living_and_past_selves_keep_their_ties) {
   const std::vector<PersonId>& zAfter = w.contacts(z);
   CHECK(zAfter.size() >= zBefore.size());
   CHECK(std::equal(zBefore.begin(), zBefore.end(), zAfter.begin()));
+  // Everyone gone before the last new year has forgotten (later deaths wait for the next one).
+  const Day newYear = w.today - w.today % kDaysPerYear;
   for (const Person& p : w.people)
-    if (!p.alive()) CHECK(p.knowledge.empty());
+    if (!p.alive() && p.deathDay < newYear) CHECK(p.knowledge.empty());
 }
 
 TEST_CASE(the_player_can_ask_for_work_and_gets_first_look_at_openings) {

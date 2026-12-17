@@ -816,8 +816,10 @@ static void emigration(World& w) {
 }
 
 // Town Hall burns down, rarely (Allegedly, SIM-16); the town rebuilds it once the
-// lot has stood empty long enough. The archive goes with it (stageFact), not the Almanac.
-static void townHallFate(World& w) {
+// lot has stood empty long enough, however it was lost (fire, or neglect in an
+// emptied town). The archive goes with it, not the Almanac. Yearly, after the
+// town's founding (Simulation::step), never during generateTown.
+void townHallFate(World& w) {
   if (w.townHall == kNone || w.population() == 0) return;
   Building& b = w.building(w.townHall);
   const auto& bc = w.cfg.buildings;
@@ -829,6 +831,10 @@ static void townHallFate(World& w) {
       return;
     w.treasury -= cost;
     b.condition = 100.0;
+    b.open = true;
+    b.generation++; // a new building on the old site
+    b.pastOwners.clear();
+    b.builtOn = w.today;
     w.townHallLostOn = kNone;
     emitStage(w, b, before, stageOf(w, b));
     w.witness(w.addFact(FactKind::Town, 0.5, simLine("fact.town_hall_rebuilt", {textBuilding("place", int32_t(b.id))}),
@@ -839,11 +845,14 @@ static void townHallFate(World& w) {
   w.witness(w.addFact(FactKind::Town, 0.7, simLine("fact.town_hall_burned", {textBuilding("place", int32_t(b.id))}),
                       b.name + " burned down", {}));
   b.condition = 0.0;
-  stageFact(w, b, before, stageOf(w, b));
+  b.open = false;
+  w.townHallLostOn = w.today;
+  emitStage(w, b, before, stageOf(w, b)); // the fire is the fact; the archive goes with the lot
+  for (auto& r : w.records)
+    if (r.location == b.id && !r.permanent) r.destroyed = true;
 }
 
 void yearlyTown(World& w) {
-  townHallFate(w);
   openAndClose(w);
   yearlyCareers(w);
   jobMarket(w);

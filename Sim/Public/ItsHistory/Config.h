@@ -307,7 +307,8 @@ struct BuildingConfig {
   // Town Hall can burn down (a civic event, rolled yearly while anyone lives in
   // town): it becomes an empty lot and the archive kept there is lost (the
   // Almanac is kept safe). The treasury rebuilds it once the site has stood empty
-  // for townHallRebuildYears and economy.rebuildTownHallCost is in hand.
+  // for townHallRebuildYears and economy.rebuildTownHallCost is in hand (also
+  // when it fell to an empty lot from neglect).
   double townHallFireChancePerYear = 0.004;
   int townHallRebuildYears = 6;
 };
