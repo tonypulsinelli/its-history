@@ -2102,11 +2102,12 @@ void UIhUISubsystem::RefreshNearbyFromWorld()
 	// in the same house. NPC life's plan says who is in it now. Only the nearest
 	// building within reach (the one you are at), never the neighbours' through
 	// walls; they count at its distance, after anyone seen in the street.
+	const TArray<FIHBuildingView> Buildings = SimSubsystem->GetBuildings();
 	if (UIHNpcLife* Npc = GI->GetSubsystem<UIHNpcLife>())
 	{
 		int32 AtBuilding = INDEX_NONE;
-		float AtDist = Radius;
-		for (const FIHBuildingView& B : SimSubsystem->GetBuildings())
+		float AtDist = FMath::Min(Radius, UIhUISettings::Get()->NearbyAtBuildingCm);
+		for (const FIHBuildingView& B : Buildings)
 		{
 			const AIHBuildingActor* Actor = Town->FindBuilding(B.Id);
 			const float D = Actor ? FVector::Dist2D(Actor->GetActorLocation(), Here) : TNumericLimits<float>::Max();
@@ -2143,7 +2144,10 @@ void UIhUISubsystem::RefreshNearbyFromWorld()
 	}
 	// A roof a past self lived under, close by: the echo panel hums (player-only).
 	FText PlaceEcho;
-	for (const FIHBuildingView& B : SimSubsystem->GetBuildings())
+#if !IH_UI_NPC_PEOPLE_AT
+	const TArray<FIHBuildingView> Buildings = SimSubsystem->GetBuildings();
+#endif
+	for (const FIHBuildingView& B : Buildings)
 	{
 		if (!B.bPastLifeHome)
 		{
