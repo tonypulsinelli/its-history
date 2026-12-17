@@ -1056,7 +1056,7 @@
       "stage": "Adolescent",
       "ageRange": [16, 17],
       "status": "proposal",
-      "trigger": { "when": ["school.open", "self.age >= 16", "season.spring"], "cast": { "other": "someone you like" } },
+      "trigger": { "when": ["school.open", "self.age >= 16", "season.spring"], "cast": { "other": "someone you like, opposite sex" } },
       "weight": 2.0,
       "cooldownYears": 99,
       "location": "water_tower",
