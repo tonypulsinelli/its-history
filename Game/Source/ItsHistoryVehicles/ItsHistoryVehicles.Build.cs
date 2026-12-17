@@ -34,6 +34,8 @@ public class ItsHistoryVehicles : ModuleRules
 		PublicDependencyModuleNames.AddRange(new string[] {
 			"Core", "CoreUObject", "Engine", "ItsHistorySim"
 		});
+		// NPC life decides who drives (UIHNpcLife::GetJourneys). NPC never depends on Vehicles.
+		PrivateDependencyModuleNames.Add("ItsHistoryNPC");
 
 		// Packaged builds read Data/Vehicles from Content/ItsHistory/Core/Data/Vehicles/ (NonUFS,
 		// like NPC's staging; Slice already stages Data/Town). Editor builds also fall back to the repo.

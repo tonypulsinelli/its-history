@@ -1,0 +1,6 @@
+Key,SourceString,Comment,MaxChars
+ui.skip.population,"{people}|plural(one={count} person,other={count} people)","Town population. {count} = the number with digit grouping, {people} = the raw number.",
+ui.skip.run_end,Nobody left to be born as,Title when the run ends (nobody left to be reborn as).,
+ui.skip.same_day,The same day,Time-skip title when no years pass.,
+ui.skip.year,Year {year},The town's own calendar: years count from the town's founding. {year} is a plain number.,
+ui.skip.years_later,"{years}|plural(one=1 year later,other={years} years later)",Time-skip title.,

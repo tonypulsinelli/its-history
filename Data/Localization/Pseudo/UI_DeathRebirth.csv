@@ -1,0 +1,26 @@
+Key,SourceString,Comment,MaxChars
+ui.death.cause_accident,[Áñ áççíðéñŧ~~~~~],Cause line when the game names no particular accident.,220
+ui.death.cause_caused_by,"[{cause}, çáüšéð bý {name}~~~~~]","Cause line. {cause} = the game's cause, e.g. ""Car accident""; {name} = who caused it.",220
+ui.death.cause_childbirth,[Ðíéð íñ çĥíļðbíŕŧĥ~~~~~~~~],Cause line.,220
+ui.death.cause_killed_by,[Ķíļļéð bý {name}~~~~],Cause line. {name} = full name of the person who caused the death.,220
+ui.death.cause_suicide,[Ðíéð bý šüíçíðé~~~~~~],Cause line. Plain and neutral; never a method.,220
+ui.death.epilogue,[Ñöböðý íš ļéƒŧ ƒöŕ ýöü ŧö bé böŕñ áš. Ŧĥé ŧöŵñ ļívéš öüŧ íŧš ļášŧ ýéáŕš ŵíŧĥöüŧ ýöü.~~~~~~~~~~~~~~~~~~~~~~~~~~],Death screen when no rebirth is possible.,220
+ui.death.house_gone,"[ĝöñé, ŕébüíļŧ bý šöméöñé éļšé~~~~~~~~~]","The last home was torn down and rebuilt by others, lower case.",220
+ui.death.house_stage_derelict,[ðéŕéļíçŧ~~~~],"State of the character's last home, lower case.",220
+ui.death.house_stage_empty_lot,[áñ émþŧý ļöŧ~~~~~],"State of the character's last home, lower case.",220
+ui.death.house_stage_pristine,[ŵéļļ ķéþŧ~~~~],"State of the character's last home, lower case.",220
+ui.death.house_stage_ruin,[á ŕüíñ~~~],"State of the character's last home, lower case.",220
+ui.death.house_stage_shabby,[šĥábbý~~~],"State of the character's last home, lower case.",220
+ui.death.house_stage_worn,[ŵöŕñ~~],"State of the character's last home, lower case.",220
+ui.death.kind_accident,[Áççíðéñŧ~~~~],"Kind of death, a label.",220
+ui.death.kind_childbirth,[Çĥíļðbíŕŧĥ~~~~],"Kind of death, a label.",220
+ui.death.kind_illness,[Íļļñéšš~~~],"Kind of death, a label.",220
+ui.death.kind_killed,[Ķíļļéð~~~],"Kind of death, a label; also the cause line when the killer is unknown.",220
+ui.death.kind_old_age,[Öļð áĝé~~~],"Kind of death, a label; also the cause line for old age.",220
+ui.death.kind_suicide,[Šüíçíðé~~~],"Kind of death, a label. Never describe a method anywhere.",220
+ui.death.no_home,[Ñö ĥömé öƒ ŧĥéíŕ öŵñ~~~~~~~~],A birth candidate family with no house.,220
+ui.death.run_end_extinction,[Ŧĥé ļášŧ ŕéšíðéñŧ íš ĝöñé. Ŧĥéŕé íš ñöböðý ļéƒŧ ŧö bé böŕñ áš.~~~~~~~~~~~~~~~~~~~],Run end text.,220
+ui.death.run_end_extinction_title,[Éxŧíñçŧíöñ~~~~],Run end title (an achievement name).,220
+ui.death.run_end_no_births,[Éíĝĥŧý ýéáŕš þáššéð áñð ñö çĥíļð ŵáš böŕñ. Ýöüŕ šöüļ ĥáð ñöŵĥéŕé ŧö ĝö.~~~~~~~~~~~~~~~~~~~~~~],Run end text.,220
+ui.death.run_end_over,[Ŧĥé ŕüñ íš övéŕ.~~~~~~~],Run end text.,220
+ui.death.run_end_title,[Ŧĥé Éñð~~~],Run end title.,220

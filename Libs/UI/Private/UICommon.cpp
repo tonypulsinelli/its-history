@@ -1,5 +1,7 @@
 #include "UICommon.h"
 
+#include "ItsHistoryUI/UIText.h"
+
 namespace ih {
 namespace ui {
 
@@ -45,35 +47,91 @@ const char* toString(Verb v) {
   return "?";
 }
 
-const char* stageLabel(LifeStage s) {
-  switch (s) {
-    case LifeStage::Infant: return "Infancy";
-    case LifeStage::Child: return "Childhood";
-    case LifeStage::Adolescent: return "Adolescence";
-    case LifeStage::Adult: return "Adulthood";
-    case LifeStage::Elder: return "Old age";
+std::string relationLabelText(RelationLabel l) {
+  switch (l) {
+    case RelationLabel::Parent: return tr("ui.common.relation_parent");
+    case RelationLabel::Child: return tr("ui.common.relation_child");
+    case RelationLabel::Partner: return tr("ui.common.relation_partner");
+    case RelationLabel::Sibling: return tr("ui.common.relation_sibling");
+    case RelationLabel::Friend: return tr("ui.common.relation_friend");
+    case RelationLabel::Crush: return tr("ui.common.relation_crush");
+    case RelationLabel::Rival: return tr("ui.common.relation_rival");
+    case RelationLabel::Enemy: return tr("ui.common.relation_enemy");
+    case RelationLabel::Acquaintance: break;
   }
-  return "";
+  return tr("ui.common.relation_acquaintance");
 }
 
-const char* sourceStamp(KnowledgeSource s) {
-  switch (s) {
-    case KnowledgeSource::Lived: return "LIVED IT";
-    case KnowledgeSource::Told: return "TOLD";
-    case KnowledgeSource::Read: return "READ IT";
-    case KnowledgeSource::PublicRecord: return "PUBLIC RECORD";
+std::string needLabelText(NeedKind k) {
+  switch (k) {
+    case NeedKind::Hunger: return tr("ui.common.need_hunger");
+    case NeedKind::Energy: return tr("ui.common.need_energy");
+    case NeedKind::Hygiene: return tr("ui.common.need_hygiene");
+    case NeedKind::Social: return tr("ui.common.need_social");
+    case NeedKind::Fun: return tr("ui.common.need_fun");
+    case NeedKind::Purpose: return tr("ui.common.need_purpose");
   }
-  return "";
+  return std::string();
+}
+
+std::string verbLabelText(Verb v) {
+  switch (v) {
+    case Verb::Talk: return tr("ui.common.verb_talk");
+    case Verb::Joke: return tr("ui.common.verb_joke");
+    case Verb::Flirt: return tr("ui.common.verb_flirt");
+    case Verb::Comfort: return tr("ui.common.verb_comfort");
+    case Verb::Argue: return tr("ui.common.verb_argue");
+    case Verb::Gossip: return tr("ui.common.verb_gossip");
+    case Verb::Insult: return tr("ui.common.verb_insult");
+    case Verb::Introduce: return tr("ui.common.verb_introduce");
+    case Verb::Sabotage: return tr("ui.common.verb_sabotage");
+  }
+  return std::string();
+}
+
+std::string buildingStageText(BuildingStage s) {
+  switch (s) {
+    case BuildingStage::Pristine: return tr("ui.death.house_stage_pristine");
+    case BuildingStage::Worn: return tr("ui.death.house_stage_worn");
+    case BuildingStage::Shabby: return tr("ui.death.house_stage_shabby");
+    case BuildingStage::Derelict: return tr("ui.death.house_stage_derelict");
+    case BuildingStage::Ruin: return tr("ui.death.house_stage_ruin");
+    case BuildingStage::EmptyLot: return tr("ui.death.house_stage_empty_lot");
+  }
+  return tr("ui.death.house_stage_worn");
+}
+
+std::string stageLabel(LifeStage s) {
+  switch (s) {
+    case LifeStage::Infant: return tr("ui.common.stage_infant");
+    case LifeStage::Child: return tr("ui.common.stage_child");
+    case LifeStage::Adolescent: return tr("ui.common.stage_adolescent");
+    case LifeStage::Adult: return tr("ui.common.stage_adult");
+    case LifeStage::Elder: return tr("ui.common.stage_elder");
+  }
+  return std::string();
+}
+
+std::string sourceStamp(KnowledgeSource s) {
+  switch (s) {
+    case KnowledgeSource::Lived: return tr("ui.common.stamp_lived");
+    case KnowledgeSource::Told: return tr("ui.common.stamp_told");
+    case KnowledgeSource::Read: return tr("ui.common.stamp_read");
+    case KnowledgeSource::PublicRecord: return tr("ui.common.stamp_public_record");
+  }
+  return std::string();
 }
 
 std::string formatMonthYear(const World& w, Day d) {
-  static const char* const kMonths[12] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
-                                          "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  static const char* const kMonths[12] = {"ui.common.month_jan", "ui.common.month_feb", "ui.common.month_mar",
+                                          "ui.common.month_apr", "ui.common.month_may", "ui.common.month_jun",
+                                          "ui.common.month_jul", "ui.common.month_aug", "ui.common.month_sep",
+                                          "ui.common.month_oct", "ui.common.month_nov", "ui.common.month_dec"};
   if (d < 0) d = 0;
   const int dayOfYear = d % kDaysPerYear;
   int month = dayOfYear * 12 / kDaysPerYear;
   if (month > 11) month = 11;
-  return std::string(kMonths[month]) + ", " + w.yearLabel(d);
+  return tr("ui.common.month_year", {{"month", tr(kMonths[month])}, {"year", w.yearLabel(d)}});
 }
 
 RelationLabel relationLabel(const World& w, PersonId self, PersonId other) {
@@ -115,19 +173,18 @@ Day departureDay(const World& w, PersonId id, Day fallback) {
 }
 
 std::string firstNameOf(const World& w, PersonId id) {
-  return validPersonId(w, id) ? safeText(w.person(id).firstName) : std::string("someone");
+  return validPersonId(w, id) ? safeText(w.person(id).firstName) : tr("ui.common.someone");
 }
 
 std::string fullNameOf(const World& w, PersonId id) {
-  return validPersonId(w, id) ? safeText(w.person(id).fullName()) : std::string("nobody");
+  return validPersonId(w, id) ? safeText(w.person(id).fullName()) : tr("ui.common.nobody");
 }
 
 const char* sexed(const Person& p, const char* male, const char* female) { return p.sex == Sex::Male ? male : female; }
 
 std::string formatYearsLater(int years) {
-  if (years <= 0) return "No time at all";
-  if (years == 1) return "1 year later";
-  return std::to_string(years) + " years later";
+  if (years <= 0) return tr("ui.common.no_time");
+  return tr("ui.skip.years_later", {{"years", years}});
 }
 
 // Generations between p and an ancestor (1 = child), or 0.
@@ -143,13 +200,19 @@ static int echoDescentDepth(const World& w, PersonId p, PersonId ancestor, int m
   return best;
 }
 
-static std::string echoDescendantWord(const Person& p, int depth) {
+static TextGender echoGender(const Person& p) {
+  return p.sex == Sex::Male ? TextGender::Masculine : TextGender::Feminine;
+}
+
+// "<past>'s granddaughter": the whole phrase, so each language orders it.
+static std::string echoDescendant(const std::string& pastName, const Person& p, int depth) {
+  const std::vector<TextArg> args = {{"past", pastName}, {"g", echoGender(p)}, {"depth", depth}};
   switch (depth) {
-    case 1: return sexed(p, "son", "daughter");
-    case 2: return sexed(p, "grandson", "granddaughter");
-    case 3: return sexed(p, "great-grandson", "great-granddaughter");
-    case 4: return sexed(p, "great-great-grandson", "great-great-granddaughter");
-    default: return "descendant, " + std::to_string(depth) + " generations down";
+    case 1: return tr("ui.echo.child_of", args);
+    case 2: return tr("ui.echo.grandchild_of", args);
+    case 3: return tr("ui.echo.great_grandchild_of", args);
+    case 4: return tr("ui.echo.great_great_grandchild_of", args);
+    default: return tr("ui.echo.descendant_of", args);
   }
 }
 
@@ -158,7 +221,7 @@ EchoIndex buildEchoIndex(const World& w, SoulId soul) {
   if (!validSoulId(w, soul)) return out;
   const Soul& s = w.soul(soul);
   const PersonId cur = currentSelf(w, soul);
-  const std::string suffix = cur != kNone ? " " + firstNameOf(w, cur) + " can't know that." : std::string();
+  const std::string curName = cur != kNone ? firstNameOf(w, cur) : std::string();
 
   std::vector<PersonId> past; // newest first, so the most recent life wins ties
   for (size_t i = s.incarnations.size(); i-- > 0;)
@@ -190,18 +253,18 @@ EchoIndex buildEchoIndex(const World& w, SoulId soul) {
       const Person& px = w.person(x);
       const std::string xn = firstNameOf(w, x);
       const int depth = echoDescentDepth(w, id, x, 8);
-      if (depth > 0) offer(100 - depth, x, xn + "'s " + echoDescendantWord(p, depth));
-      if (px.mother == id || px.father == id) offer(95, x, xn + "'s " + sexed(p, "father", "mother"));
-      if (sharesParent(p, px)) offer(90, x, xn + "'s " + sexed(p, "brother", "sister"));
+      const std::vector<TextArg> who = {{"past", xn}, {"g", echoGender(p)}};
+      if (depth > 0) offer(100 - depth, x, echoDescendant(xn, p, depth));
+      if (px.mother == id || px.father == id) offer(95, x, tr("ui.echo.parent_of", who));
+      if (sharesParent(p, px)) offer(90, x, tr("ui.echo.sibling_of", who));
       auto pit = partnerOf.find(id);
       if (pit != partnerOf.end() && pit->second.first == x)
-        offer(pit->second.second ? 85 : 80, x,
-              pit->second.second ? xn + "'s " + sexed(p, "husband", "wife") : "Once " + xn + "'s partner");
+        offer(pit->second.second ? 85 : 80, x, tr(pit->second.second ? "ui.echo.spouse_of" : "ui.echo.former_partner_of", who));
       if (const Opinion* o = w.opinion(x, id)) {
         if (o->affinity >= w.cfg.social.friendThreshold && o->familiarity >= kKnewFamiliarity)
-          offer(60, x, xn + "'s friend");
+          offer(60, x, tr("ui.echo.friend_of", who));
         else if (o->affinity <= w.cfg.social.enemyThreshold)
-          offer(60, x, xn + "'s enemy");
+          offer(60, x, tr("ui.echo.enemy_of", who));
       }
     }
     // Memories of a past self.
@@ -213,8 +276,10 @@ EchoIndex buildEchoIndex(const World& w, SoulId soul) {
         impression = m.impression;
       }
     if (remembered != kNone) {
-      const char* how = impression > 0.3 ? "fondly" : impression < -0.3 ? "bitterly" : "vaguely";
-      offer(40, remembered, "Remembers " + firstNameOf(w, remembered) + " " + how);
+      const char* key = impression > 0.3    ? "ui.echo.remembers_fondly"
+                        : impression < -0.3 ? "ui.echo.remembers_bitterly"
+                                            : "ui.echo.remembers_vaguely";
+      offer(40, remembered, tr(key, {{"name", firstNameOf(w, remembered)}}));
     }
     if (best.score == 0) continue;
     EchoNote n;
@@ -222,7 +287,8 @@ EchoIndex buildEchoIndex(const World& w, SoulId soul) {
     n.bPlayerOnly = true;
     n.pastSelf = best.pastSelf;
     n.remembersPastSelf = remembered != kNone;
-    n.text = safeText(best.tie + "." + suffix);
+    n.text = safeText(curName.empty() ? tr("ui.echo.note", {{"tie", best.tie}})
+                                      : tr("ui.echo.note_unknowable", {{"tie", best.tie}, {"name", curName}}));
     out[id] = n;
   }
   return out;
@@ -251,12 +317,12 @@ std::string pastLifeTie(const World& w, SoulId soul, PersonId p, bool* tied) {
     if (x == s.current && w.person(x).alive()) continue;
     if (x == p) {
       *tied = true;
-      return safeText("This child would be " + firstNameOf(w, x) + "'s own. Yours, in other words.");
+      return safeText(tr("ui.echo.own_child", {{"past", firstNameOf(w, x)}}));
     }
     const int depth = echoDescentDepth(w, p, x, 8);
     if (depth > 0) {
       *tied = true;
-      return safeText(firstNameOf(w, x) + "'s " + echoDescendantWord(w.person(p), depth) + ".");
+      return safeText(tr("ui.echo.note", {{"tie", echoDescendant(firstNameOf(w, x), w.person(p), depth)}}));
     }
   }
   const Person& m = w.person(p);
@@ -266,7 +332,7 @@ std::string pastLifeTie(const World& w, SoulId soul, PersonId p, bool* tied) {
       for (const HomeRef& h : s.homes)
         if (h.building == home && h.generation == w.building(home).generation) {
           *tied = true;
-          return safeText("Lives in " + firstNameOf(w, h.incarnation) + "'s old house.");
+          return safeText(tr("ui.echo.lives_in_old_house", {{"past", firstNameOf(w, h.incarnation)}}));
         }
   }
   return std::string();

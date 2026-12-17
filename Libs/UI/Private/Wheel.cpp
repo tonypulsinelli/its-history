@@ -1,21 +1,23 @@
 // The interaction wheel and the one mutating entry point, performVerb().
 #include "UICommon.h"
 
+#include "ItsHistoryUI/UIText.h"
+
 namespace ih {
 namespace ui {
 
-const char* const kGatedTopicReason = "Only you remember this. Find a this-life source to say it.";
+std::string gatedTopicReason() { return tr("ui.wheel.gated_topic"); }
 
 namespace {
 
-const char* wheelLead(KnowledgeSource s) {
+std::string wheelLead(KnowledgeSource s) {
   switch (s) {
-    case KnowledgeSource::Lived: return "";
-    case KnowledgeSource::Told: return "I heard that...";
-    case KnowledgeSource::Read: return "I read that...";
-    case KnowledgeSource::PublicRecord: return "The records say...";
+    case KnowledgeSource::Lived: return std::string();
+    case KnowledgeSource::Told: return tr("ui.wheel.lead_told");
+    case KnowledgeSource::Read: return tr("ui.wheel.lead_read");
+    case KnowledgeSource::PublicRecord: return tr("ui.wheel.lead_public_record");
   }
-  return "";
+  return std::string();
 }
 
 bool wheelFactInvolves(const Fact& f, PersonId p) { return p != kNone && detail::containsId(f.actors, p); }
@@ -59,7 +61,7 @@ bool wheelGossipTopic(const World& w, const WheelTopicVM& t, PersonId target) {
 WheelVerbVM wheelVerb(Verb v, bool enabled, const std::string& reason, bool risky) {
   WheelVerbVM out;
   out.verb = v;
-  out.label = toString(v);
+  out.label = verbLabelText(v);
   out.enabled = enabled;
   out.reason = reason;
   out.bRisky = risky;
@@ -78,7 +80,7 @@ WheelVM buildWheel(const World& w, SoulId soul, PersonId target, int topicPage) 
   vm.target = target;
   vm.targetName = detail::fullNameOf(w, target);
   vm.label = relationLabel(w, me, target);
-  vm.labelText = w.opinion(me, target) ? toString(vm.label) : "Stranger";
+  vm.labelText = w.opinion(me, target) ? relationLabelText(vm.label) : tr("ui.common.stranger");
   vm.actionsLeft = std::max(0, w.cfg.player.actionsPerWeek - w.playerActionsUsed);
   {
     const detail::EchoIndex echoes = detail::buildEchoIndex(w, soul);
@@ -143,11 +145,11 @@ WheelVM buildWheel(const World& w, SoulId soul, PersonId target, int topicPage) 
     WheelTopicVM t;
     t.fact = f.id;
     t.text = displayFactText(w, f);
-    t.stamp = "PAST LIFE";
+    t.stamp = tr("ui.notebook.stamp_past_life");
     t.aboutTarget = wheelFactInvolves(f, target);
     t.bGated = true;
     t.bSelectable = false;
-    t.reason = kGatedTopicReason;
+    t.reason = gatedTopicReason();
     vm.topics.push_back(t);
   }
 
@@ -155,8 +157,8 @@ WheelVM buildWheel(const World& w, SoulId soul, PersonId target, int topicPage) 
   const bool infant = w.stageOf(self) == LifeStage::Infant;
   const bool noTime = vm.actionsLeft <= 0;
   std::string blocked;
-  if (infant) blocked = "You can only cry and coo.";
-  else if (noTime) blocked = "No time left this week.";
+  if (infant) blocked = tr("ui.wheel.blocked_infant");
+  else if (noTime) blocked = tr("ui.wheel.blocked_no_time");
   const bool open = blocked.empty();
   auto reasonOr = [&](const std::string& r) { return open ? r : blocked; };
 
@@ -165,23 +167,23 @@ WheelVM buildWheel(const World& w, SoulId soul, PersonId target, int topicPage) 
   const bool romanceOff = detail::isMinor(w, self) || detail::isMinor(w, them) || w.closeKin(me, target);
   if (!romanceOff) {
     const bool taken = them.partner != kNone;
-    vm.verbs.push_back(wheelVerb(Verb::Flirt, open, reasonOr(taken ? "They're with someone." : ""), taken));
+    vm.verbs.push_back(wheelVerb(Verb::Flirt, open, reasonOr(taken ? tr("ui.wheel.flirt_taken") : std::string()), taken));
   }
   vm.verbs.push_back(wheelVerb(Verb::Comfort, open, reasonOr(""), false));
-  vm.verbs.push_back(wheelVerb(Verb::Argue, open, reasonOr("They will remember this."), true));
+  vm.verbs.push_back(wheelVerb(Verb::Argue, open, reasonOr(tr("ui.wheel.remembered")), true));
   // Over every ink topic, not just this page.
   bool anyGossip = false;
   for (const auto& kf : ink) anyGossip = anyGossip || wheelGossipFact(w, *kf.second, target);
   vm.verbs.push_back(wheelVerb(Verb::Gossip, open && anyGossip,
-                               reasonOr(anyGossip ? "" : "You don't know anything worth repeating."), false));
-  vm.verbs.push_back(wheelVerb(Verb::Insult, open, reasonOr("They will remember this."), true));
-  vm.verbs.push_back(wheelVerb(Verb::Introduce, false, "Introductions aren't in the simulation yet.", false));
+                               reasonOr(anyGossip ? std::string() : tr("ui.wheel.gossip_nothing")), false));
+  vm.verbs.push_back(wheelVerb(Verb::Insult, open, reasonOr(tr("ui.wheel.remembered")), true));
+  vm.verbs.push_back(wheelVerb(Verb::Introduce, false, tr("ui.wheel.introduce_later"), false));
   vm.sabotagePartner = wheelSabotagePartner(w, me, target);
   const bool canSabotage = vm.sabotagePartner != kNone &&
                            (wheelKnowsWell(w, me, target) || wheelKnowsWell(w, me, vm.sabotagePartner));
-  std::string sabReason = "If you're caught, the whole town hears.";
-  if (vm.sabotagePartner == kNone) sabReason = "They aren't seeing anyone.";
-  else if (!canSabotage) sabReason = "You don't know them well enough.";
+  std::string sabReason = tr("ui.wheel.sabotage_risk");
+  if (vm.sabotagePartner == kNone) sabReason = tr("ui.wheel.sabotage_nobody");
+  else if (!canSabotage) sabReason = tr("ui.wheel.sabotage_not_close");
   vm.verbs.push_back(wheelVerb(Verb::Sabotage, open && canSabotage, reasonOr(sabReason), true));
   return vm;
 }
@@ -193,7 +195,7 @@ VerbOutcome performVerb(Simulation& sim, const VerbRequest& req) {
   const WheelVM wheel = buildWheel(w, soul, req.target);
   if (!wheel.valid) {
     out.result = VerbResult::NotAvailable;
-    out.message = "There's nobody to talk to.";
+    out.message = tr("ui.wheel.msg_nobody");
     return out;
   }
   const WheelVerbVM* verb = nullptr;
@@ -201,7 +203,7 @@ VerbOutcome performVerb(Simulation& sim, const VerbRequest& req) {
     if (v.verb == req.verb) verb = &v;
   if (!verb) {
     out.result = VerbResult::NotAvailable;
-    out.message = "Not an option.";
+    out.message = tr("ui.wheel.msg_not_option");
     return out;
   }
   if (!verb->enabled) {
@@ -216,7 +218,7 @@ VerbOutcome performVerb(Simulation& sim, const VerbRequest& req) {
     const bool inRange = topic >= 0 && topic < FactId(w.facts.size());
     if (!inRange || !sim.player().canDiscuss(topic) || isMetaFact(w.fact(topic))) {
       out.result = VerbResult::Gated;
-      out.message = kGatedTopicReason;
+      out.message = gatedTopicReason();
       return out;
     }
   }
@@ -232,12 +234,12 @@ VerbOutcome performVerb(Simulation& sim, const VerbRequest& req) {
       }
     } else if (wheelFactInvolves(w.fact(topic), req.target)) {
       out.result = VerbResult::Refused;
-      out.message = "That's not gossip, that's about them.";
+      out.message = tr("ui.wheel.msg_about_them");
       return out;
     } else if (!wheelGossipFact(w, w.fact(topic), req.target)) {
       // Same rule as buildWheel: only what the sim itself would spread.
       out.result = VerbResult::Refused;
-      out.message = "That's not worth repeating.";
+      out.message = tr("ui.wheel.msg_not_worth");
       return out;
     }
   }
@@ -256,7 +258,7 @@ VerbOutcome performVerb(Simulation& sim, const VerbRequest& req) {
     case Verb::Introduce: ok = false; break;
   }
   out.result = ok ? VerbResult::Done : VerbResult::Refused;
-  out.message = ok ? "" : "It didn't work.";
+  out.message = ok ? std::string() : tr("ui.wheel.msg_failed");
   return out;
 }
 

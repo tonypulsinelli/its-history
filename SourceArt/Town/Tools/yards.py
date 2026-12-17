@@ -89,7 +89,7 @@ TYPES = {
                    "note": "Back yard, by the back fence. flowers_kept dresses it while kept; shrubs_overgrown "
                            "replaces it from Wear 40."},
     "car": {"footprint_cm": [460, 180], "height_cm": 145,
-            "note": "On the driveway, nose (local +X) to the street; z is the driveway's top under it; fields 8 and 9 are rise_x_deg (raises the nose) and rise_y_deg (raises local +Y), as walk_slab. junk_car (car_on_blocks_80s) replaces it "
+            "note": "A hint only, not in the baked mesh: Vehicles (Libs/Vehicles) parks the real fleet at runtime. On the driveway, nose (local +X) to the street; z is the driveway's top under it; fields 8 and 9 are rise_x_deg (raises the nose) and rise_y_deg (raises local +Y), as walk_slab. junk_car (car_on_blocks_80s) replaces it "
                     "from Wear 45."},
 }
 
@@ -106,6 +106,12 @@ SLOTS = {
 }
 for _k, _v in SLOTS.items():
     tm.SLOTS.setdefault(_k, _v)
+
+# TWN-16: the yard is Town's: walks and driveways, fences, house mailboxes and back-yard props
+# (World's runtime lot layer has no picket fences, house mailboxes, swing sets, clotheslines or
+# garden beds; it adds bins, bikes and hoops, and World leaves lot fences to Town). Only the cars
+# are not baked: Vehicles parks the fleet; their rows stay as spot hints.
+BAKED_SLOTS = ("Concrete", "Asphalt", "Picket", "ChainLink", "Metal", "Wood", "Soil")
 
 pick = dist.pick
 GRID = 20.0
@@ -477,10 +483,8 @@ class Yards:
                     zl, zr = drive_z(car + 0.9, 0.0), drive_z(car - 0.9, 0.0)  # car's +Y (left) is the lot's +X
                     self.emit("car", b.c, yaw - 90.0, lot, b, z_at=(zf + zb) / 2,
                               rise=(math.degrees(math.atan2(zf - zb, 4.6)), math.degrees(math.atan2(zl - zr, 1.8))))
-                    corners = [drive_z(car + sx * 0.9, sy * 2.3) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-                    slanted_box(m, "CarBody", W, car, 0.0, 1.8, 4.6, corners, 0.0, 0.9)
-                    corners = [drive_z(car + sx * 0.8, 0.3 + sy * 1.1) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-                    slanted_box(m, "Glass", W, car, 0.3, 1.6, 2.2, corners, 0.9, 1.45)
+                    # No grey box: Vehicles parks the town's real fleet here at runtime (they
+                    # drive off and age across lives). The row stays as a spot hint.
                     placed.append(b)
             by0, by1 = fy / 2 + 1.5, yb - 1.0
             bx = hx - 1.5
@@ -589,6 +593,8 @@ class Yards:
         for lot in houses:
             self.lot(lot)
         self.fences()
+        for m in self.meshes.values():  # everything but the cars (TWN-16)
+            m.slots = {k: v for k, v in m.slots.items() if k in BAKED_SLOTS}
         return self
 
     # ------------------------------------------------------------------ output

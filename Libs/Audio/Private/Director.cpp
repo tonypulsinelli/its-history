@@ -61,6 +61,14 @@ BedMix bedMix(const DirectorInput& in) {
   const double kept = powerA(decay), worn = powerB(decay);
   m.stageMusic = music;
   m.timeSkipMusic = skip;
+  // Weather plays wherever the street does, and quiets the street.
+  const WeatherMix wx = weatherMix(in.weather);
+  m.rainLight = street * wx.rainLight;
+  m.rainHeavy = street * wx.rainHeavy;
+  m.wind = street * wx.wind;
+  m.drips = street * wx.drips;
+  m.snow = street * wx.snow;
+  street *= wx.streetDuck;
   m.thrivingDay = street * kept * day;
   m.thrivingNight = street * kept * nite;
   m.decayedDay = street * worn * day;
@@ -128,6 +136,130 @@ int FootstepPicker::next(Surface s) {
   }
   last_[i] = pick;
   return pick;
+}
+
+WeatherMix weatherMix(const WeatherInput& in) {
+  WeatherMix m;
+  const double rain = clamp01(in.rain), snow = clamp01(in.snow), wind = clamp01(in.wind);
+  const double wet = clamp01(in.wet);
+  // Light rain fades in first, heavy rain takes over above ~0.45 (equal power).
+  const double heavy = smoothstep(0.35, 0.75, rain);
+  const double present = smoothstep(0.02, 0.2, rain);
+  m.rainLight = present * powerA(heavy);
+  m.rainHeavy = present * powerB(heavy);
+  // Wind is audible from a breeze up; rain masks a little of it.
+  m.wind = smoothstep(0.15, 0.9, wind) * (1.0 - 0.3 * heavy);
+  // Drips: the street is still wet but the rain has stopped (or nearly).
+  m.drips = smoothstep(0.1, 0.5, wet) * (1.0 - present);
+  m.snow = smoothstep(0.05, 0.4, snow);
+  // People go in when it pours or snows; never below 35% so the town lives.
+  double duck = 1.0 - 0.55 * rain - 0.35 * m.snow - 0.15 * smoothstep(0.6, 1.0, wind);
+  m.streetDuck = duck < 0.35 ? 0.35 : duck;
+  return m;
+}
+
+Thunder thunderForStrike(uint32_t seed, int strike, double lightning) {
+  // splitmix-style hash of (seed, strike): presentation only, never World::rng.
+  uint64_t z = (uint64_t(seed) << 32) ^ uint64_t(uint32_t(strike)) ^ 0x9E3779B97F4A7C15ull;
+  z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+  z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+  z ^= z >> 31;
+  const double u = double(z >> 11) * (1.0 / 9007199254740992.0); // 0..1
+  // Stronger storms put strikes closer: distance 300 m .. 4 km.
+  const double storm = clamp01(lightning);
+  const double km = 0.3 + 3.7 * u * (1.0 - 0.5 * storm);
+  Thunder t;
+  t.isNear = km < 1.2;
+  t.variation = 1 + int((z >> 7) & 1u);
+  t.delaySeconds = km * 1000.0 / 343.0;
+  t.gain = t.isNear ? 1.0 : (1.0 - 0.12 * (km - 1.2)); // ~0.66 at 4 km
+  return t;
+}
+
+VehicleFamily vehicleFamilyFromName(const char* name) {
+  if (!name) return VehicleFamily::Unknown;
+  if ((name[0] == 'V' || name[0] == 'v') && (name[1] == 'E' || name[1] == 'e') &&
+      (name[2] == 'H' || name[2] == 'h') && name[3] == '_')
+    name += 4;
+  static const struct { const char* name; VehicleFamily f; } kMap[] = {
+    {"Car80s", VehicleFamily::Car80s}, {"Car90s", VehicleFamily::Car90s},
+    {"CarModern", VehicleFamily::CarModern}, {"EV", VehicleFamily::EV},
+    {"Truck", VehicleFamily::Truck}, {"Bus", VehicleFamily::Bus}, {"Bike", VehicleFamily::Bike},
+  };
+  for (const auto& e : kMap)
+    if (equalsNoCase(name, e.name)) return e.f;
+  return VehicleFamily::Unknown;
+}
+
+const char* vehicleFamilyName(VehicleFamily f) {
+  switch (f) {
+    case VehicleFamily::Car80s: return "Car80s";
+    case VehicleFamily::Car90s: return "Car90s";
+    case VehicleFamily::CarModern: return "CarModern";
+    case VehicleFamily::EV: return "EV";
+    case VehicleFamily::Truck: return "Truck";
+    case VehicleFamily::Bus: return "Bus";
+    case VehicleFamily::Bike: return "Bike";
+    case VehicleFamily::Unknown: break;
+  }
+  return "";
+}
+
+const char* vehicleIdleEvent(VehicleFamily f) {
+  switch (f) {
+    case VehicleFamily::Car80s: return "VEH_Car80s_Idle";
+    case VehicleFamily::Car90s: return "VEH_Car90s_Idle";
+    case VehicleFamily::CarModern: return "VEH_CarModern_Idle";
+    case VehicleFamily::Truck: return "VEH_Truck_Idle";
+    case VehicleFamily::Bus: return "VEH_Bus_Idle";
+    default: return "";
+  }
+}
+
+const char* vehicleDriveEvent(VehicleFamily f) {
+  switch (f) {
+    case VehicleFamily::Car80s: return "VEH_Car80s_Drive";
+    case VehicleFamily::Car90s: return "VEH_Car90s_Drive";
+    case VehicleFamily::CarModern: return "VEH_CarModern_Drive";
+    case VehicleFamily::EV: return "VEH_EV_Drive";
+    case VehicleFamily::Truck: return "VEH_Truck_Drive";
+    case VehicleFamily::Bus: return "VEH_Bus_Drive";
+    case VehicleFamily::Bike: return "VEH_Bike_Freewheel";
+    default: return "";
+  }
+}
+
+const char* vehicleHornEvent(VehicleFamily f) {
+  switch (f) {
+    case VehicleFamily::Car80s: case VehicleFamily::Car90s: case VehicleFamily::Truck: return "VEH_Horn_Old";
+    case VehicleFamily::CarModern: case VehicleFamily::EV: return "VEH_Horn_Modern";
+    case VehicleFamily::Bus: return "VEH_Horn_Bus";
+    case VehicleFamily::Bike: return "VEH_Bike_Bell";
+    default: return "";
+  }
+}
+
+VehicleVoice vehicleVoice(VehicleFamily f, double speedMps, bool braking, VehicleMode mode, double wear01) {
+  VehicleVoice v;
+  if (mode == VehicleMode::Parked || f == VehicleFamily::Unknown) return v;
+  const double speed = std::isfinite(speedMps) && speedMps > 0 ? speedMps : 0.0;
+  const double moving = smoothstep(1.0, 6.0, speed);
+  const bool hasIdle = vehicleIdleEvent(f)[0] != 0;
+  if (f == VehicleFamily::Bike) {
+    // A bike only ticks while it rolls.
+    v.drive = smoothstep(0.3, 2.0, speed);
+    v.pitch = 0.7 + 0.6 * smoothstep(0.0, 8.0, speed);
+    return v;
+  }
+  v.idle = hasIdle ? powerA(moving) : 0.0;
+  v.drive = hasIdle ? powerB(moving) : smoothstep(0.5, 4.0, speed); // EV: tyres and whine only when moving
+  double pitch = 0.8 + speed / 25.0;
+  v.pitch = pitch > 1.6 ? 1.6 : pitch;
+  const double wear = clamp01(wear01);
+  const double busy = (braking || mode == VehicleMode::Pulling) ? 1.25 : 1.0;
+  const double r = wear * busy * (0.5 + 0.5 * moving);
+  v.rattle = r > 1.0 ? 1.0 : r;
+  return v;
 }
 
 SkipAction skipCueAction(const char* cue) {

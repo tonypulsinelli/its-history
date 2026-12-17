@@ -134,7 +134,7 @@ struct FIHRoomLight
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float Lamps = 0.f;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") FLinearColor LampColor = FLinearColor::White;
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") bool bFluorescent = false;
-	/** Per lamp, now. */
+	/** Per lamp, now: already includes Lamps (don't multiply by Lamps again). */
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float LampCandela = 0.f;
 	/** 0 steady .. 1 badly flickering (animate it). */
 	UPROPERTY(BlueprintReadOnly, Category = "ItsHistory|Lighting") float LampFlicker = 0.f;

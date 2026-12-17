@@ -54,6 +54,9 @@ TEST_CASE(ui_gpl_beat_card_must_be_answered_then_shows_the_result) {
   CHECK(a.title == "Stay quiet" && a.body == "Nobody finds out. This time.");
   CHECK(beatAnswered(c, 0, "").body == "The day goes on.");
   CHECK(buildBeatCard("Mill", "x", {"a"}).kicker == "At Mill");
+  // The deck's own header from Narrative wins; a blank one falls back.
+  CHECK(buildBeatCard("Retired", "x", {"a"}, "In retirement").kicker == "In retirement");
+  CHECK(buildBeatCard("Home", "x", {}, "  ").kicker == "At Home");
   CHECK(buildBeatCard("", "x", {}).dismissable);
   checkClean(c);
   checkClean(a);

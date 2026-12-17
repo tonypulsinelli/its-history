@@ -1,0 +1,36 @@
+Key,SourceString,Comment,MaxChars
+ui.day.add_heading,[Áðð ŧö ýöüŕ ðáý~~~~~~],Heading over the activities you can add.,220
+ui.day.autopilot_hint_off,[Öƒƒ: öñļý ŵĥáŧ ýöü þļáñ ĥáþþéñš.~~~~~~~~~~],Autopilot toggle hint when off.,220
+ui.day.autopilot_hint_on,"[Öñ: ýöü éáŧ, šļééþ áñð ŵášĥ ŵĥéñ ýöü ñééð ŧö. Ýöüŕ þļáñš çömé ƒíŕšŧ.~~~~~~~~~~~~~~~~~~~~~]",Autopilot toggle hint when on.,220
+ui.day.autopilot_label,[Áüŧöþíļöŧ~~~~],Toggle label.,220
+ui.day.dare_cooldown,"[{seasons}|plural(one=Ñöŧ áĝáíñ üñŧíļ ñéxŧ šéášöñ.,other=Ñöŧ áĝáíñ ƒöŕ {seasons} šéášöñš.)~~~~~~~~~]",Dare cooldown. {seasons} = seasons left; one played day is one season.,220
+ui.day.dare_not_now,[Ñöŧ ñöŵ.~~~~],Why a dare is unavailable when the game gives no reason.,220
+ui.day.dare_tier_deadly,[Á ŕéáļ ŕíšķ~~~~~],Kind of dare: could be fatal.,220
+ui.day.dare_tier_reckless,[Á ŕéçķļéšš ðáŕé~~~~~~],Kind of dare: reckless.,220
+ui.day.dare_tier_thrill,[Á ðáŕé~~~],Kind of dare: harmless thrill.,220
+ui.day.dares_heading,[Ðáŕéš~~],Section heading.,220
+ui.day.dares_hint,"[Á ðáŕé öþéñš á çáŕð ƒíŕšŧ. Ŕíšķý öñéš šĥöŵ ŧĥé öððš, áñð ŧĥé ŧöŵñ ðéçíðéš, ñöŧ ýöü.~~~~~~~~~~~~~~~~~~~~~~~~~]",Dares are rolled by the game; the player never chooses the outcome.,220
+ui.day.duration_half,[ĥáļƒ áñ ĥöüŕ~~~~~],"Activity length, lower case (it can start a row hint).",220
+ui.day.duration_hours,"[{hours}|plural(one=1 ĥöüŕ,other={hours} ĥöüŕš)~~~]",Activity length in whole hours.,220
+ui.day.duration_hours_half,"[{hours}|plural(one=1 áñð á ĥáļƒ ĥöüŕš,other={hours} áñð á ĥáļƒ ĥöüŕš)~~~~~~~~]",Activity length: {hours} and a half hours.,220
+ui.day.habit_bad,[Ĥáŕð öñ ýöüŕ ĥéáļŧĥ övéŕ ŧĥé ýéáŕš~~~~~~~~~~~],"Hint on an unhealthy habit (smoking, drinking).",220
+ui.day.habit_good,[Ĥéáļŧĥíéŕ övéŕ ŧĥé ýéáŕš~~~~~~~~],Hint on a healthy habit.,220
+ui.day.habit_neutral,[Ñö éƒƒéçŧ öñ ýöüŕ ĥéáļŧĥ~~~~~~~~],Hint on a habit with no health effect.,220
+ui.day.habit_off,[Öƒƒ~~],Habit state tag.,220
+ui.day.habit_on,[Öñ~],Habit state tag.,220
+ui.day.habit_too_young,[Ñöŧ öļð éñöüĝĥ ýéŧ.~~~~~~~~],Why a habit is greyed out.,220
+ui.day.habits_heading,[Ĥábíŧš~~~],Section heading.,220
+ui.day.habits_hint,[Ĥábíŧš çĥáñĝé ýöüŕ ĥéáļŧĥ á ļíŧŧļé évéŕý šéášöñ.~~~~~~~~~~~~~~~],A played day is one season of the character's life.,220
+ui.day.hint_pair,"[{first}, {second}~]","Joins two parts of a row hint, e.g. ""1 hour, at home"" or ""A dare, at the Falls"".",220
+ui.day.place_anywhere,[áñýŵĥéŕé~~~~],"Where an activity happens, lower case, after a duration.",220
+ui.day.place_cemetery,[áŧ ŧĥé çéméŧéŕý~~~~~~],"Where an activity happens, lower case, after a duration.",220
+ui.day.place_diner,[áŧ ŧĥé ðíñéŕ~~~~~],"Where an activity happens, lower case, after a duration.",220
+ui.day.place_home,[áŧ ĥömé~~~],"Where an activity happens, lower case, after a duration.",220
+ui.day.place_park,[íñ ŧĥé þáŕķ~~~~~],"Where an activity happens, lower case, after a duration.",220
+ui.day.place_school,[áŧ šçĥööļ~~~~],"Where an activity happens, lower case, after a duration.",220
+ui.day.place_work,[áŧ ŵöŕķ~~~],"Where an activity happens, lower case, after a duration.",220
+ui.day.queue_empty_autopilot,[Ñöŧĥíñĝ þļáññéð. Áüŧöþíļöŧ ŵíļļ ļööķ áƒŧéŕ ýöüŕ ñééðš.~~~~~~~~~~~~~~~~~],"Empty plan, Autopilot on.",220
+ui.day.queue_empty_manual,"[Ñöŧĥíñĝ þļáññéð. Áðð šöméŧĥíñĝ béļöŵ, öŕ ŧüŕñ öñ Áüŧöþíļöŧ.~~~~~~~~~~~~~~~~~~]","Empty plan, Autopilot off.",220
+ui.day.queue_heading,[Ñéxŧ üþ~~~],Heading over the planned activities.,220
+ui.day.tag_autopilot,[Áüŧöþíļöŧ~~~~],Tag on a row Autopilot planned. Autopilot = the feature that looks after needs.,220
+ui.day.title,[Ýöüŕ ðáý~~~~],Title of the day planner panel.,220
