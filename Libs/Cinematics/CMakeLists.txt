@@ -63,3 +63,10 @@ target_compile_definitions(its_history_cinematics_milestone_tests PRIVATE
   IHCINE_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Cinematics"
   IHCINE_BEATS_JSON="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Narrative/beats.json")
 add_test(NAME cinematics_milestone_tests COMMAND its_history_cinematics_milestone_tests)
+
+# Sequencer bake (CIN-05): every canonical scene sampled at 30 fps into JSON for
+# SourceArt/Cinematics/Editor/ith_cine_sequences.py (Level Sequences for look-dev).
+#   its_history_cinematics_bake --out SourceArt/Cinematics/Baked
+add_executable(its_history_cinematics_bake Tools/CinematicsBake.cpp)
+target_link_libraries(its_history_cinematics_bake PRIVATE its_history_cinematics)
+ihcine_flags(its_history_cinematics_bake)
