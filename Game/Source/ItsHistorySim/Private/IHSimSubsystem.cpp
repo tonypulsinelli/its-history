@@ -1029,6 +1029,30 @@ FIHFactView UIHSimSubsystem::MakeFactView(const ih::Fact& F) const
 	return V;
 }
 
+TArray<FIHRecordView> UIHSimSubsystem::GetReadRecords() const
+{
+	TArray<FIHRecordView> Out;
+	const int32 Me = GetPlayerPerson();
+	if (Me < 0) return Out;
+	const ih::World& W = Sim->world();
+	TSet<int32> ReadFacts;
+	for (const ih::KnownFact& K : W.person(ih::PersonId(Me)).knowledge)
+	{
+		if (K.source == ih::KnowledgeSource::Read || K.source == ih::KnowledgeSource::PublicRecord) ReadFacts.Add(int32(K.fact));
+	}
+	if (ReadFacts.Num() == 0) return Out;
+	for (int32 i = int32(W.records.size()) - 1; i >= 0; --i) // newest first
+	{
+		const ih::Record& R = W.records[size_t(i)];
+		if (R.destroyed || R.condition < W.cfg.knowledge.recordLegibleBelowCondition) continue;
+		for (const ih::FactId F : R.facts)
+		{
+			if (ReadFacts.Contains(int32(F))) { Out.Add(MakeRecordView(R.id)); break; }
+		}
+	}
+	return Out;
+}
+
 TArray<FIHNotebookEntryView> UIHSimSubsystem::GetNotebook() const
 {
 	TArray<FIHNotebookEntryView> Out;

@@ -204,6 +204,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
 	bool GetRecord(int32 Id, FIHRecordView& Out) const;
 
+	// Records this incarnation has read (UI-26): legible, undestroyed records holding at least one fact
+	// the current life knows with source Read or PublicRecord. Newest first. Empty between lives.
+	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
+	TArray<FIHRecordView> GetReadRecords() const;
+
 	UFUNCTION(BlueprintPure, Category = "ItsHistory|Views")
 	TArray<FIHNotebookEntryView> GetNotebook() const;
 
