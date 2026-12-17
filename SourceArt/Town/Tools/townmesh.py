@@ -783,7 +783,7 @@ class Builder:
             if len(ends) < 2 or not real:
                 continue
             # the road fill sits a hair under the pad and under every street end and verge
-            fill_z = min(self.node_z[nid] + PAD_LIFT, min(e["z"] for e in real) - 0.02) - 0.01
+            fill_z = min(self.node_z[nid] + PAD_LIFT - 0.01, min(e["z"] for e in real) - 0.05)
 
             def under(q):
                 """A fill point: under the pad and under every street top already there."""
@@ -830,7 +830,12 @@ class Builder:
                     da = abs((q[0] - A["p"][0]) * A["d"][0] + (q[1] - A["p"][1]) * A["d"][1])
                     db = abs((q[0] - B["p"][0]) * B["d"][0] + (q[1] - B["p"][1]) * B["d"][1])
                     # squared, so the top is level for a while off each end's line
-                    return ta if da + db < 1e-6 else ta + (tb - ta) * da * da / (da * da + db * db)
+                    z = ta if da + db < 1e-6 else ta + (tb - ta) * da * da / (da * da + db * db)
+                    if not curbed:
+                        # a flush verge corner sits 1 cm under the street verges it meets,
+                        # so where it overlaps them the two never shimmer
+                        z = min(z, min(A["z"], B["z"]) - 0.03)
+                    return z
                 slot = "Sidewalk" if curbed else "Verge"
                 nc, no = len(curb), len(outer)
                 hit = _segments_meet(curb[0], outer[0], curb[-1], outer[-1])
