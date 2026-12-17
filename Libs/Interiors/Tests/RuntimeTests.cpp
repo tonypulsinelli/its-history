@@ -182,8 +182,12 @@ void testBuildingRecipes() {
     ++named;
     CHECK(config.empty() || config.find("\"name\": \"" + r.workplace + "\"") != std::string::npos);
   }
+  // Count inside town.workplaces only: town.landmarks (NAR-11) have a minPopulationToOpen too.
   int simWorkplaces = 0;
-  for (size_t at = config.find("\"minPopulationToOpen\""); at != std::string::npos; at = config.find("\"minPopulationToOpen\"", at + 1))
+  const size_t wpBegin = config.find("\"workplaces\"");
+  const size_t wpEnd = wpBegin == std::string::npos ? std::string::npos : config.find(']', wpBegin);
+  for (size_t at = config.find("\"minPopulationToOpen\"", wpBegin == std::string::npos ? 0 : wpBegin);
+       at != std::string::npos && at < wpEnd; at = config.find("\"minPopulationToOpen\"", at + 1))
     ++simWorkplaces;
   CHECK(config.empty() || named == simWorkplaces);
 
