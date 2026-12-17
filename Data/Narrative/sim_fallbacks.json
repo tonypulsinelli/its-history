@@ -126,6 +126,11 @@
       "note": "Orphans; {people} is a list of children."
     },
     {
+      "id": "fact.moved_out_of_family_home",
+      "text": "{name} moved out of the family home",
+      "note": "Leaving a parent's household (SIM-26)."
+    },
+    {
       "id": "fact.left_town",
       "text": "{name} left town"
     },

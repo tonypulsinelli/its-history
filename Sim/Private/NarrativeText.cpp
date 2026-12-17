@@ -161,6 +161,18 @@ std::string firstChild(const World& w, const Person& p) {
   return p.children.empty() ? std::string() : w.person(p.children.front()).firstName;
 }
 
+// The most recently born living child (SIM-26 {newest_child}); the newest of all if none live.
+std::string newestChild(const World& w, const Person& p) {
+  PersonId best = kNone, newest = kNone;
+  for (PersonId c : p.children) {
+    const Person& ch = w.person(c);
+    if (newest == kNone || ch.birthDay >= w.person(newest).birthDay) newest = c;
+    if (ch.alive() && (best == kNone || ch.birthDay >= w.person(best).birthDay)) best = c;
+  }
+  if (best == kNone) best = newest;
+  return best == kNone ? std::string() : w.person(best).firstName;
+}
+
 } // namespace
 
 std::string causePhrase(const World& w, const Person& dead, bool shortForm) {
@@ -244,6 +256,7 @@ std::string expandText(World& w, const std::string& tmpl, const TextCtx& c) {
     else if (t == "job") v = s && s->workplace != kNone ? w.building(s->workplace).name : "work";
     else if (t == "father") v = c.father != kNone ? w.person(c.father).fullName() : "not stated";
     else if (t == "child") v = s ? firstChild(w, *s) : "";
+    else if (t == "newest_child") v = s ? newestChild(w, *s) : "";
     else if (t == "children_count") v = s ? std::to_string(s->children.size()) : "0";
     else if (t == "gap") v = w.playerSoul != kNone ? std::to_string(w.soul(w.playerSoul).lastGapYears) : "0";
     else if (t == "he_she") v = female ? "she" : "he";
