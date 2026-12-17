@@ -265,6 +265,14 @@ void AIHCharacter::SetIndoors(bool bInside)
 	SetActorHiddenInGame(bInside);
 	SetActorEnableCollision(!bInside);
 	if (bInside) StopMoving();
+	// Without collision the capsule finds no floor, so walking movement would make a hidden
+	// character fall forever while indoors (the shot cameras that follow the player then
+	// looked at nothing from kilometres under the town: SLC-30). Park movement while inside.
+	if (UCharacterMovementComponent* Move = GetCharacterMovement())
+	{
+		if (bInside) Move->DisableMovement();
+		else Move->SetMovementMode(MOVE_Walking);
+	}
 }
 
 void AIHCharacter::SetHighlighted(bool bOn)
