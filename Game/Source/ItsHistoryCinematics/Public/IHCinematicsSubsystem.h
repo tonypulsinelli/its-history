@@ -105,7 +105,11 @@ private:
 	UFUNCTION() void HandleTimeSkipResolved(const FIHTimeSkipView& Skip);
 	UFUNCTION() void HandleMoment(FName Id, FText Label);
 	UFUNCTION() void HandleMomentWith(FName Id, FText Label, int32 OtherPersonId);
-	bool PlayMilestoneWith(FName MilestoneId, int32 OtherPersonId);
+	bool PlayMilestoneWith(FName MilestoneId, int32 OtherPersonId, const FVector* PlaceDoor = nullptr);
+	// CIN-09 recognition: the first time in a life the player finds a trace of a past self.
+	UFUNCTION() void HandleVerbDone(const FIHVerbOption& Verb, const FIHVerbResult& Result);
+	void CheckRecognition(double RealDelta);
+	bool Recognize(FName Id, int32 OtherPersonId, const FVector* Place);
 
 	// Scenes (IHCinematicsScenes.cpp).
 	void LoadSceneTuning();
@@ -145,6 +149,10 @@ private:
 	bool bPlanned = false;
 	bool bReduceMotion = false;
 	bool bSkipPending = false; // skip pressed while the gap was still resolving
+	int32 RecognizedLife = -1;  // the life Recognized belongs to
+	TSet<FName> Recognized;     // recognition scenes already played this life (each once)
+	double RecognizeTimer = 0.0;
+	bool bMilestoneNearPose = false; // the milestone started from a made-up follow pose
 	bool bPreview = false;
 	double PreRoll = 0.0;   // seconds of lift played while the sim resolved
 	double PlanTime = 0.0;
