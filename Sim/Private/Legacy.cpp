@@ -494,6 +494,8 @@ static void printNewspaper(World& w, Day yearStart) {
 static void forgetTheGone(World& w) {
   for (const Person& p : w.people) {
     if (p.alive()) continue;
+    // Died today: next year's paper still covers today (its window is inclusive).
+    if (p.deathDay != kNone && p.deathDay >= w.today) continue;
     if (!p.knowledge.empty()) w.forgetAll(p.id);
     w.dropGoneTies(p.id);
   }

@@ -204,6 +204,7 @@ size_t World::dropGoneTies(PersonId p) {
   for (PersonId c : contacts_[size_t(p)]) {
     const Person& other = people[size_t(c)];
     if (other.alive() || other.soul != kNone) continue; // the living, and past selves, keep theirs
+    if (other.deathDay != kNone && other.deathDay >= today) continue; // still due an obituary
     n += opinions_.erase(dirKey(p, c));
     n += opinions_.erase(dirKey(c, p));
   }
