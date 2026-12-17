@@ -343,9 +343,13 @@ void AIHShotDirector::BuildSmoke()
 		}, [=, this]()
 		{
 			*Clock += World ? World->GetDeltaSeconds() : 0.016f;
-			if (Sim() && Sim()->GetSpeed() == EIHSpeed::Paused) { Unblock(); Sim()->SetSpeed(EIHSpeed::Ultra); }
 			const float H = Sim() ? Sim()->GetDate().Hour : 0.f;
-			return (H >= Hour && H < Hour + 3.f) || *Clock > 90.f;
+			if ((H >= Hour && H < Hour + 3.f) || *Clock > 90.f) return true;
+			// Ultra skips a 3 h window between checks: drop to Normal for the last 3 game hours.
+			const float Ahead = FMath::Fmod(Hour - H + 24.f, 24.f);
+			const EIHSpeed Want = Ahead < 3.f ? EIHSpeed::Normal : EIHSpeed::Ultra;
+			if (Sim() && Sim()->GetSpeed() != Want) { if (Sim()->GetSpeed() == EIHSpeed::Paused) Unblock(); Sim()->SetSpeed(Want); }
+			return false;
 		});
 	}
 	Add(0.5f, TEXT("needs action"), [=, this]()
