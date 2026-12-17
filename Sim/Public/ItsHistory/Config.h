@@ -269,6 +269,8 @@ struct EconomyConfig {
   double defaultLotPrice = 800.0; // PlayerApi::buyLot when build mode gives no price
   // A fallen landmark (bar, drive-in, mall) the town has grown back into, paid by the treasury.
   double rebuildLandmarkCost = 1200.0;
+  // PlayerApi::startBusiness: reopen a closed workplace under the player's name.
+  double startBusinessCost = 800.0;
   double schoolEducationPerWeek = 0.0019; // scaled by intelligence
   double startingWealthPerHousehold = 120.0;
   double startingTreasury = 800.0;
@@ -490,6 +492,9 @@ struct NarrativeConfig {
   double weddingGuestMinFamiliarity = 0.3;
   // pet.died holds this many days after the household's pet died.
   int petDiedDays = 30;
+  // Births are attended by a clinic worker, else the eldest grown-up of this family
+  // (town.json: "Nurses and midwives"), else the mother's mother.
+  std::string midwifeFamily = "Bell";
 };
 
 // The town's calendar and weather (NAR-11). The sim owns them because they are
