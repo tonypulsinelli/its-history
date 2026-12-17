@@ -1,4 +1,7 @@
 Key,SourceString,Comment,MaxChars
+ui.notebook.finds_home_line,You lived here once. Only you feel it.,A house a past life lived in. Never name reincarnation.,220
+ui.notebook.finds_meta,{year} · {place},"Where and when a record was written. {year} = ""Year 34"", {place} = a place name.",220
+ui.notebook.finds_wear,Hard to read in places.,Under a worn record in the Notebook's Finds.,220
 ui.notebook.ink_hint_ask_around_story,Ask around. Someone who was there may tell the story.,How to learn a past-life fact again in this life (turn pencil into ink).,220
 ui.notebook.ink_hint_birth,Birth records are kept at the town hall.,How to learn a past-life fact again in this life (turn pencil into ink).,220
 ui.notebook.ink_hint_building,Go and look at the place.,How to learn a past-life fact again in this life (turn pencil into ink).,220

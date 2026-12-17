@@ -14,6 +14,7 @@ add_library(its_history_lighting STATIC
   Private/Config.cpp
   Private/Lighting.cpp
   Private/Interior.cpp
+  Private/NightLights.cpp
   Private/LifeGrades.cpp
   Private/Water.cpp)
 target_include_directories(its_history_lighting PUBLIC Public)
@@ -74,3 +75,15 @@ ihl_flags(its_history_lighting_interior_proto)
 add_executable(its_history_water_proto Tools/WaterProto.cpp)
 target_link_libraries(its_history_water_proto PRIVATE its_history_lighting)
 ihl_flags(its_history_water_proto)
+
+# LGT-06 night lights: street lamps and houses from the street.
+add_executable(its_history_nightlights_tests Tests/NightLightsTests.cpp)
+target_link_libraries(its_history_nightlights_tests PRIVATE its_history_lighting)
+ihl_flags(its_history_nightlights_tests)
+target_compile_definitions(its_history_nightlights_tests PRIVATE
+  IHL_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../../Data/Lighting")
+add_test(NAME nightlights_tests COMMAND its_history_nightlights_tests)
+# --dump-config (regenerates Data/Lighting/nightlights.json), --evening (lamps and houses hour by hour).
+add_executable(its_history_nightlights_proto Tools/NightLightsProto.cpp)
+target_link_libraries(its_history_nightlights_proto PRIVATE its_history_lighting)
+ihl_flags(its_history_nightlights_proto)

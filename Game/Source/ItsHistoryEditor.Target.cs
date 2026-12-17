@@ -7,6 +7,6 @@ public class ItsHistoryEditorTarget : TargetRules
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistoryTown", "ItsHistoryGameplay", "ItsHistoryNPC", "ItsHistoryAnimation", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI", "ItsHistoryCinematics", "ItsHistoryVFX", "ItsHistoryLighting", "ItsHistoryAudio" });
+		ExtraModuleNames.AddRange(new string[] { "ItsHistorySim", "ItsHistoryCharacters", "ItsHistoryTown", "ItsHistoryGameplay", "ItsHistoryNPC", "ItsHistoryAnimation", "ItsHistory", "ItsHistoryBuild", "ItsHistoryUI", "ItsHistoryCinematics", "ItsHistoryVFX", "ItsHistoryLighting", "ItsHistoryAudio", "ItsHistoryVehicles", "ItsHistoryInteriors", "ItsHistoryWorld", "ItsHistoryQA" });
 	}
 }

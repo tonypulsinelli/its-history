@@ -118,9 +118,14 @@ saved to `Game/Config/DefaultGame.ini`). Unset = placeholder.
   Street's district (`levels.json` anchor/height/pitch), distance scaled by
   `OverviewLensScale` (2.4, for our 40 degree lens); without a layout it frames
   the placed lots within `NeighbourhoodRadius` (12000 cm). Shots log `IH_OVERVIEW`.
-- Data staging: `ItsHistory.Build.cs` copies `Data/Narrative`, `Data/Town` and
-  `Data/Gameplay` JSON and `Data/Build` JSON/CSV into `Content/ItsHistory/Core/Data/<Studio>/` (NonUFS) on
-  every build; that folder is gitignored.
+- Data staging: `ItsHistory.Build.cs` copies the JSON/CSV of `Data/Narrative`, `Town`, `Gameplay`,
+  `Build`, `Cinematics`, `Audio`, `Characters`, `Interiors`, `VFX` and `Localization` into
+  `Content/ItsHistory/Core/Data/<Studio>/` (NonUFS) on every build; that folder is gitignored.
+  Animation, NPC, Vehicles and Lighting stage their own folders in their Build.cs, and Build stages
+  `Data/World/kit*.json`. A new studio folder must be staged by exactly one module.
+- First playable (OPS-13): a packaged game starts at `UIHSettings::PackagedLifePreset` (Demo) unless
+  `-ihpreset=` is given (`-ihshots` keeps `LifePreset`). Test keys outside Shipping: F8 skips a season
+  (13 weeks), F9 ends the life now (`IH_DEBUG` in the log).
 
 ### Pace (Gameplay)
 - `UIHSimSubsystem::SetPaceScale(float)` (0.1..16, log `IH_PACE`) multiplies SIM

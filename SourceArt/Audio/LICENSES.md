@@ -8,7 +8,7 @@ Rule (Docs/STUDIOS.md): only licences we may ship commercially. No GPL, no NC (n
 |---|---|---|
 | `Demo/index.html` (all sounds) | Synthesised in code by the Audio studio | Original work, owned by the project |
 | The Thread motif and all score sketches | Composed for It's History | Original work, owned by the project |
-| `Renders/**/*.wav` (64 slice sounds: music loops, ambience beds, stingers, UI, verbs, facts, footsteps; 19 vehicle sounds: engine and tyre loops, rattle, horns, bus brake and door, bike bell; 9 weather sounds: rain light and heavy, wind, drips, snow loops, near and far thunder) | Synthesised by `Demo/index.html`, rendered by `Tools/render.mjs` from `Data/Audio/slice_manifest.json` | Original work, owned by the project. No samples, no third-party recordings |
+| `Renders/**/*.wav` (64 slice sounds: music loops, ambience beds, stingers, UI, verbs, facts, footsteps; 19 vehicle sounds: engine and tyre loops, rattle, horns, bus brake and door, bike bell; 9 weather sounds: rain light and heavy, wind, drips, snow loops, near and far thunder; 16 scene sounds: the birth motif for each ending, the death's release, birth breath, face and Echo notes, milestone phrases and a school bell) | Synthesised by `Demo/index.html`, rendered by `Tools/render.mjs` from `Data/Audio/slice_manifest.json` | Original work, owned by the project. No samples, no third-party recordings |
 
 No third-party audio is in the repo yet.
 

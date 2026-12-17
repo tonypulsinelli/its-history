@@ -46,7 +46,7 @@ std::string formatBuildDays(int days);
 // catalog's `label`, else the id.
 std::string pieceDisplayName(const ihb::PieceDef& def);
 // "new" .. "empty_lot" (ihb::wearStage) as words: "New", "Well kept", "Worn", ...
-const char* wearStageLabel(const char* stage);
+std::string wearStageLabel(const char* stage);
 
 // --- buy catalog ---------------------------------------------------------------
 
@@ -60,7 +60,7 @@ enum class BuyTab : uint8_t {
   Count
 };
 const char* buyTabId(BuyTab t);    // "structure", "openings", ... (stable, for UE names)
-const char* buyTabLabel(BuyTab t); // "Rooms & structure", ...
+std::string buyTabLabel(BuyTab t); // "Rooms & structure", ...
 BuyTab buyTabOf(ihb::Category c);
 
 struct BuyTabVM {
@@ -164,7 +164,7 @@ struct BuildKnowledge {
   // person they know). Builders not listed are never named.
   std::map<ihb::PersonKey, std::string> knownNames;
   int startYear = 1;               // TownConfig::startYear
-  std::string yearPrefix = "Year "; // TownConfig::yearPrefix
+  std::string yearPrefix; // TownConfig::yearPrefix; empty = the UI table's "Year {year}"
   int daysPerYear = 364;           // ih::kDaysPerYear
   // The building is heritage-listed (ihb::GapInput::listed): public record,
   // so the character may know it.
