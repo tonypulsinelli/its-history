@@ -14,6 +14,7 @@ import ith_chr_mapping as M  # noqa: E402
 import ith_chr_import_fab as F  # noqa: E402
 import ith_chr_portraits as P  # noqa: E402
 import ith_chr_cast as X  # noqa: E402
+import ith_chr_texcap as T  # noqa: E402
 
 DATA = os.path.join(REPO, "Data", "Characters")
 OPT = "/MetaHumanCharacter/Optional"
@@ -523,6 +524,12 @@ class Portraits(unittest.TestCase):
         self.assertAlmostEqual(origin[2] + extent[2], 100138.0)
         self.assertEqual(P.actor_box((0, 0, 100080.0), (30, 30, 80.0), 100000.0)[2], ["actor"])
 
+    def test_transient_paths(self):
+        self.assertTrue(P.transient_path("/Engine/Transient.SkeletalMesh_12"))
+        self.assertTrue(P.transient_path(""))
+        self.assertFalse(P.transient_path("/MetaHumanCharacter/Body/IdentityTemplate/SKM_Body.SKM_Body"))
+        self.assertFalse(P.transient_path("/Game/Fab/MetaHumans/OA_Jeans/SKM_Jeans.SKM_Jeans"))
+
     def test_low_memory_shots(self):
         self.assertEqual(P.shot_size("body"), (864, 1296))
         w, h = P.shot_size("body", 0.75)
@@ -564,6 +571,20 @@ class SkinSource(unittest.TestCase):
         finally:
             X.FACE_CACHE.clear()
             X.FACE_CACHE.update(saved)
+
+
+class TexCap(unittest.TestCase):
+    def test_needs_cap(self):
+        self.assertTrue(T.needs_cap(8192, 8192, 0, 4096))
+        self.assertTrue(T.needs_cap(8192, 4096, 8192, 4096))
+        self.assertFalse(T.needs_cap(8192, 8192, 4096, 4096))     # already capped: re-runs change nothing
+        self.assertFalse(T.needs_cap(8192, 8192, 2048, 4096))
+        self.assertFalse(T.needs_cap(4096, 4096, 0, 4096))
+        self.assertFalse(T.needs_cap(None, None, None, 4096))
+
+    def test_roots(self):
+        self.assertEqual(T.roots(""), T.DEFAULT_ROOTS)
+        self.assertEqual(T.roots("/Game/A/; /Game/B;/Game/A"), ["/Game/A", "/Game/B"])
 
 
 class FabImport(unittest.TestCase):

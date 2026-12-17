@@ -77,7 +77,8 @@ target_include_directories(ItsHistoryUILib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/P
                                            PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/Private")
 target_link_libraries(ItsHistoryUILib PUBLIC ItsHistoryUISimCore ItsHistoryUIBuildCore ItsHistoryUILocCore)
 # Standalone builds read the English tables straight from the repo.
-target_compile_definitions(ItsHistoryUILib PRIVATE IH_UI_STRINGS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Strings")
+target_compile_definitions(ItsHistoryUILib PRIVATE IH_UI_STRINGS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/Strings"
+                                                   IH_UI_SHARED_STRINGS_DIR="${IH_REPO_ROOT}/Data/Localization/StringTables")
 ih_ui_core_flags(ItsHistoryUILib)
 
 # Tests: the repo's dependency-free harness and the runner's scripted policies.

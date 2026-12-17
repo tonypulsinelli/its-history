@@ -82,6 +82,8 @@ protected:
 	void OnNotebook(const FInputActionValue& Value);
 	void OnCancel(const FInputActionValue& Value);
 	void OnConfirm(const FInputActionValue& Value);
+	void OnDebugSkipSeason(const FInputActionValue& Value);
+	void OnDebugDie(const FInputActionValue& Value);
 	void UpdateHover();
 	FIHFocus FocusFromActor(AActor* Actor) const;
 

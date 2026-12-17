@@ -862,5 +862,149 @@
   "peakDb": -6,
   "rmsDb": -25.15,
   "loop": false
+ },
+ {
+  "id": "SCN_Birth_None",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Birth_None.wav",
+  "seconds": 8.187,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -18.66,
+  "loop": false
+ },
+ {
+  "id": "SCN_Birth_OldAge",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Birth_OldAge.wav",
+  "seconds": 8.139,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -18.45,
+  "loop": false
+ },
+ {
+  "id": "SCN_Birth_Illness",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Birth_Illness.wav",
+  "seconds": 8.17,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -18.33,
+  "loop": false
+ },
+ {
+  "id": "SCN_Birth_Accident",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Birth_Accident.wav",
+  "seconds": 8.166,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -18.23,
+  "loop": false
+ },
+ {
+  "id": "SCN_Birth_Violence",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Birth_Violence.wav",
+  "seconds": 8.159,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -17.58,
+  "loop": false
+ },
+ {
+  "id": "SCN_Birth_Childbirth",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Birth_Childbirth.wav",
+  "seconds": 8.157,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -16.99,
+  "loop": false
+ },
+ {
+  "id": "SCN_Birth_Loop",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Birth_Loop.wav",
+  "seconds": 8.141,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -17.27,
+  "loop": false
+ },
+ {
+  "id": "SCN_Death_Release",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Death_Release.wav",
+  "seconds": 4.904,
+  "channels": 2,
+  "peakDb": -3,
+  "rmsDb": -17.26,
+  "loop": false
+ },
+ {
+  "id": "SCN_Birth_Breath",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Birth_Breath.wav",
+  "seconds": 2.711,
+  "channels": 2,
+  "peakDb": -9,
+  "rmsDb": -25.13,
+  "loop": false
+ },
+ {
+  "id": "SCN_Birth_Face",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Birth_Face.wav",
+  "seconds": 1.895,
+  "channels": 2,
+  "peakDb": -9,
+  "rmsDb": -23.57,
+  "loop": false
+ },
+ {
+  "id": "SCN_Birth_Echo",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Birth_Echo.wav",
+  "seconds": 4.496,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -21.43,
+  "loop": false
+ },
+ {
+  "id": "SCN_Mile_Tender",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Mile_Tender.wav",
+  "seconds": 4.641,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -22.64,
+  "loop": false
+ },
+ {
+  "id": "SCN_Mile_Proud",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Mile_Proud.wav",
+  "seconds": 5.016,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -22.42,
+  "loop": false
+ },
+ {
+  "id": "SCN_Mile_Sorrow",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Mile_Sorrow.wav",
+  "seconds": 6.017,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -21.87,
+  "loop": false
+ },
+ {
+  "id": "SCN_Mile_Echo",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Mile_Echo.wav",
+  "seconds": 5.688,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -20.21,
+  "loop": false
+ },
+ {
+  "id": "SCN_Mile_SchoolBell",
+  "file": "SourceArt/Audio/Renders/Scenes/SW_ITH_SCN_Mile_SchoolBell.wav",
+  "seconds": 2.547,
+  "channels": 2,
+  "peakDb": -6,
+  "rmsDb": -24.38,
+  "loop": false
  }
 ]

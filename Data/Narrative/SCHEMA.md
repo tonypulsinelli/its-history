@@ -20,7 +20,7 @@ Every file in `Data/Narrative/` follows this spec. The validator
 | `achievements.json` | Every achievement: name, public description, condition, sim status. |
 | `causal_loops.json` | Deterministic outcomes: conditions, hints planted in the world, reveal text. |
 | `npc_lines.json` | Lines townsfolk say aloud (Libs/NPC): condolences, wedding congratulations, greetings, farewells and replies, by the speaker's feeling toward the listener. |
-| `beats.json` | Gameplay's played-day copy: school and workplace beat decks, milestone scenes, chapter cards, dare place names. Checked against `Data/Gameplay/gameplay.json`. |
+| `beats.json` | Gameplay's played-day copy: school and workplace beat decks, quiet-day decks (`Retired`, `Home`: `quiet: true`, a `kicker` header, no level bounds; named by gameplay.json `pacing.quiet`), milestone scenes, chapter cards, dare place names. Checked against `Data/Gameplay/gameplay.json`. |
 | `sim_fallbacks.json` | The sim's own lines (SIM-27): every fact or record the sim writes without a Narrative template, by id. See "Sim lines" below. |
 
 ## Common shape (checked)
@@ -64,6 +64,7 @@ other `{...}` fails validation. Each maps to sim data (`Sim/Public/ItsHistory/Mo
 | `{job}` | workplace name | `Building::name` of `Person::workplace` |
 | `{father}` | the father in a birth record | `Fact::actors[2]` of a Birth fact |
 | `{child}` | a child's first name | `Person::children` |
+| `{partner}` | the second parent on an adoption record (SIM-06) | `Fact::actors[2]` of an Adoption fact |
 | `{newest_child}` | first name of self's most recently born living child (the newest of all if none live) | SIM-26 `newestChild` |
 | `{children_count}` | number of children | |
 | `{gap}` | years since the soul's last death | `Soul::lastGapYears` |

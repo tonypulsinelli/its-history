@@ -33,6 +33,7 @@ enum class Refusal : uint8_t {
   HoldsUp,         // demolish: something rests on it (a room above, stairs)
   SignatureUsed,   // one signature piece per life
   TooSteep,        // a pool on a sloping lot
+  CantMove,        // move: not a piece that can be picked up (structure, paving, a remnant, still being built)
   Count,
   TeenOwnRoomOnly = TeenInteriorOnly // old name (before Apoth/TP's 16 Dec 2026 decision)
 };
@@ -63,18 +64,34 @@ inline int cellKey(int x, int y, int floor) { return x + y * 1000 + (floor + 1) 
 // spot is still free. The restorer becomes Piece::renovator, which is how a
 // later life sees its past work "restored by someone else" (recognise()).
 // Restoring needs the same person rules as building that piece.
+//
+// Move picks up a finished piece and sets it down at (x, y, floor, side, rot),
+// keeping its uid, builder, soul, mark, condition, renovator and builtOn, so a
+// later life still recognises it. Only loose pieces move (movable()):
+// furniture, indoors or out, and garden beds. Structure, paving, fences, porches,
+// pools and trees (rooted, and they grow) are demolished and built again
+// instead; they, remnants and pieces still being built are refused with
+// CantMove. The destination is checked exactly as placing that piece there
+// would be, on the plan without the piece itself (so a sofa can shift onto its
+// own old spot), and the person rules are those for placing it at both ends
+// (a tenant moves only within their own room). Free, instant, no permit;
+// the household's money isn't checked.
 struct Action {
-  enum class Kind : uint8_t { Place, Demolish, Restore } kind = Kind::Place;
+  enum class Kind : uint8_t { Place, Demolish, Restore, Move } kind = Kind::Place;
   std::string def;          // Place
-  int x = 0, y = 0, floor = 0;
+  int x = 0, y = 0, floor = 0; // Place, Move (the destination)
   Side side = Side::None;
   int rot = 0;
   std::string mark;         // signature text
-  uint32_t uid = 0;         // Demolish, Restore
+  uint32_t uid = 0;         // Demolish, Restore, Move
   static Action place(const std::string& def, int x, int y, int floor = 0, Side side = Side::None, int rot = 0);
   static Action demolish(uint32_t uid);
   static Action restore(uint32_t uid);
+  static Action move(uint32_t uid, int x, int y, int floor = 0, Side side = Side::None, int rot = 0);
 };
+
+// Whether pieces of this kind can be moved (Action::move): furniture and garden beds.
+bool movable(const PieceDef& d);
 
 // cost, buildDays and the permit fields are filled in whenever the piece is
 // known, even when the action is refused (UnknownPiece and NoSuchPiece leave
@@ -107,7 +124,7 @@ inline Verdict check(const Plan& plan, const Catalog& cat, const Rules& rules,
 #endif
 
 // Checks, then changes the plan. Returns the verdict; on Ok, `newUid` is the
-// placed piece (0 for demolish).
+// placed piece (0 for demolish, restore and move).
 Verdict apply(Plan& plan, const Catalog& cat, const Rules& rules,
               const Builder& who, const Action& act, uint32_t* newUid = nullptr);
 

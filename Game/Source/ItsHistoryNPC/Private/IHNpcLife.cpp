@@ -446,6 +446,18 @@ bool UIHNpcLife::GetWhereabouts(const FIHPersonView& Person, const FIHDate& Date
 			Out.LandmarkLocation = FVector(P.x * 100.0, P.y * 100.0, P.z * 100.0);
 		}
 	}
+	if (J && ihnpc::alighting(*J, Minute))
+	{
+		// Got out of the car by the kerb near where they'll stay outdoors (the park, a
+		// porch, a yard): walk the last bit to the spot, from AlightHour, where
+		// Vehicles' car stops by ToName. Nobody pops into view on arrival.
+		Out.bOutdoors = true;
+		Out.FromPlace = Out.Place;
+		Out.FromLandmarkLocation = FVector::ZeroVector;
+		Out.TravelAlpha = float(double(Minute - J->alightMinute) / double(FMath::Max(1, J->arriveMinute - J->alightMinute)));
+		Out.bEntersPlace = false;
+		Out.WalkSpeedMul = 1.f;
+	}
 	const bool bEvent = W.act == ihnpc::Activity::Funeral || W.act == ihnpc::Activity::Wedding;
 	Out.Priority = (bEvent ? S.Tuning.priorityEvent : 0) + (W.mood == ihnpc::Mood::Grieving ? S.Tuning.priorityGrieving : 0) +
 		(Out.GatheringSize > 0 ? S.Tuning.priorityGathering : 0);
@@ -754,6 +766,7 @@ void UIHNpcLife::GetJourneys(TArray<FIHNpcJourney>& Out)
 		O.BoardHour = float(J.boardHour);
 		O.CarAt = ToPlace(J.carAt);
 		O.CarAtName = UTF8_TO_TCHAR(J.carAtName.c_str());
+		O.AlightHour = float(J.alightHour);
 		O.ArriveHour = float(FMath::Fmod(J.departHour + double(J.arriveMinute - J.departMinute) / 60.0, 24.0));
 		O.Mode = S.Name(ihnpc::toString(J.mode));
 		O.Purpose = S.Name(ihnpc::toString(J.purpose));

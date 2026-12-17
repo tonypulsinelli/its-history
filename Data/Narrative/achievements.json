@@ -92,8 +92,8 @@
       "type": "causal_loop",
       "multiLife": true,
       "condition": "Causal loop haunting fires: die with a living sworn enemy, the gap rolls twenty years or less, and the soul is born into a pregnancy in that enemy's household.",
-      "simStatus": "needs_sim",
-      "simNeeds": "Keep the sworn enemy on the RebirthPlan and force an enemy-household birth in weeklyAfterlife. The sim lists Haunting as not yet built.",
+      "simStatus": "implemented",
+      "simNeeds": "Granted in code by the sim's Haunting rule (#102).",
       "status": "proposal",
       "unlockText": "You have their nose. You'd like it back.",
       "causalLoop": "loop_haunting"
@@ -107,8 +107,8 @@
       "type": "causal_loop",
       "multiLife": true,
       "condition": "Loop the_same_name fires at incarnation: a new parent strongly and fondly remembers a past self whose headstone stands legible and undefaced; the child gets that name.",
-      "simStatus": "needs_sim",
-      "simNeeds": "Naming hook in onIncarnated, middle names, headstone check.",
+      "simStatus": "implemented",
+      "simNeeds": "Granted in code by the sim's causal rule the_same_name, using Person::middleName (#119).",
       "status": "proposal",
       "unlockText": "They named you after someone wonderful. You agree, and can never say so.",
       "causalLoop": "loop_the_same_name"
@@ -137,8 +137,8 @@
       "type": "causal_loop",
       "multiLife": true,
       "condition": "Loop return_to_sender fires: die with a sealed dead letter due at least two years later; the soul takes the first birth on or after its delivery date and receives it.",
-      "simStatus": "partial",
-      "simNeeds": "Dead letters exist. Needs a gapFrom rule in causal rules and a survival check on the letter while the soul waits.",
+      "simStatus": "implemented",
+      "simNeeds": "Granted in code by the sim's causal rule return_to_sender (gapFrom dead_letter, #119).",
       "status": "proposal",
       "unlockText": "You signed for your own mail. Tip the archivist. She's seen things.",
       "causalLoop": "loop_return_to_sender"
@@ -152,8 +152,8 @@
       "type": "causal_loop",
       "multiLife": true,
       "condition": "Loop killers_cradle fires: killed by a sworn enemy (not engineered by you), the soul is born as the first child or grandchild of the killer after the minimum gap.",
-      "simStatus": "needs_sim",
-      "simNeeds": "Death by another character (cause Violence, killer id) and a killer-descendant relation in causal rules.",
+      "simStatus": "implemented",
+      "simNeeds": "Granted in code by the sim's causal rule family_resemblance (killer_child_or_grandchild, #119).",
       "status": "proposal",
       "unlockText": "The last face you saw is the first face you see. It is thrilled to meet you.",
       "causalLoop": "loop_killers_cradle"

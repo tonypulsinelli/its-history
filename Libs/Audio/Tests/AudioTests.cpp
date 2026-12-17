@@ -1,5 +1,6 @@
 // Small self-contained tests for the audio core.
 // Run: cmake -S Libs/Audio -B build/audio && cmake --build build/audio && ctest --test-dir build/audio
+#include <cstring>
 #include "ItsHistoryAudio/AudioState.h"
 #include "ItsHistoryAudio/Director.h"
 #include "ItsHistoryAudio/Motif.h"
@@ -331,6 +332,83 @@ static void vehicles() {
   CHECK(junk.idle == 1 && junk.rattle == 0 && std::isfinite(junk.pitch));
 }
 
+static void scenes() {
+  using namespace iha;
+  CHECK(sceneCueAction("death.settle") == SceneAction::DeathSettle);
+  CHECK(sceneCueAction("death.music_stop") == SceneAction::MusicStop);
+  CHECK(sceneCueAction("Death.Silence") == SceneAction::Silence);
+  CHECK(sceneCueAction("death.release") == SceneAction::Release);
+  CHECK(sceneCueAction("birth.motif") == SceneAction::BirthMotif);
+  CHECK(sceneCueAction("birth.breath") == SceneAction::Breath);
+  CHECK(sceneCueAction("birth.face") == SceneAction::Face);
+  CHECK(sceneCueAction("birth.echo") == SceneAction::Echo);
+  CHECK(sceneCueAction("birth.handoff") == SceneAction::Handoff);
+  CHECK(sceneCueAction("milestone.in") == SceneAction::MilestoneIn);
+  CHECK(sceneCueAction("milestone.out") == SceneAction::MilestoneOut);
+  CHECK(sceneCueAction("milestone.wedding") == SceneAction::MilestoneCue);
+  CHECK(sceneCueAction("milestone.") == SceneAction::None);
+  CHECK(sceneCueAction("skip.land") == SceneAction::None);
+  CHECK(sceneCueAction("") == SceneAction::None);
+  CHECK(sceneCueAction(nullptr) == SceneAction::None);
+
+  CHECK(deathKindFromSceneArg(0) == DeathKind::None);
+  CHECK(deathKindFromSceneArg(1) == DeathKind::Illness);
+  CHECK(deathKindFromSceneArg(2) == DeathKind::OldAge);
+  CHECK(deathKindFromSceneArg(3) == DeathKind::Childbirth);
+  CHECK(deathKindFromSceneArg(4) == DeathKind::Accident);
+  CHECK(deathKindFromSceneArg(5) == DeathKind::Violence);
+  CHECK(deathKindFromSceneArg(6) == DeathKind::Other); // suicide: neutral
+  CHECK(deathKindFromSceneArg(-3) == DeathKind::Other);
+  CHECK(std::strcmp(birthMotifEvent(DeathKind::Other, false), "SCN_Birth_None") == 0);
+  CHECK(std::strcmp(birthMotifEvent(DeathKind::Violence, false), "SCN_Birth_Violence") == 0);
+  CHECK(std::strcmp(birthMotifEvent(DeathKind::OldAge, true), "SCN_Birth_Loop") == 0);
+  // Suicide's tail is the same as no tail at all: the music never marks it.
+  CHECK(motifTail(DeathKind::Other, RebirthKind::Normal) == motifTail(DeathKind::None, RebirthKind::Normal));
+
+  // The motif climbs to each life's key.
+  CHECK(motifPitchForLife(0) == 1.0);
+  for (int i = 0; i < 40; ++i) {
+    const double r = motifPitchForLife(i);
+    const int n = tonicForLife(i) - tonicForLife(0);
+    // r^12 == 2^n (checked by repeated multiplication, no pow)
+    double r12 = 1.0;
+    for (int k = 0; k < 12; ++k) r12 *= r;
+    double two = 1.0;
+    for (int k = 0; k < (n < 0 ? -n : n); ++k) two *= 2.0;
+    if (n < 0) two = 1.0 / two;
+    CHECK(r12 > two * 0.999999 && r12 < two * 1.000001);
+    CHECK(r >= 0.74 && r <= 1.42);
+  }
+  CHECK(motifPitchForLife(-5) == 1.0);
+  CHECK(facePitch(0) == 1.0 && facePitch(1) > 1.0 && facePitch(2) > facePitch(1) && facePitch(3) == 1.0);
+  CHECK(facePitch(-1) == 1.0);
+
+  CHECK(std::strcmp(milestoneEvent("milestone.school_bell"), "Milestone.SchoolBell") == 0);
+  CHECK(std::strcmp(milestoneEvent("graduated"), "Milestone.Proud") == 0);
+  CHECK(std::strcmp(milestoneEvent("milestone.Loss"), "Milestone.Sorrow") == 0);
+  CHECK(std::strcmp(milestoneEvent("milestone.recognize_grave"), "Milestone.Echo") == 0);
+  CHECK(std::strcmp(milestoneEvent("milestone.omen"), "Milestone.Echo") == 0);
+  CHECK(std::strcmp(milestoneEvent("milestone.first_word"), "Milestone.Tender") == 0);
+  CHECK(std::strcmp(milestoneEvent("milestone.something_new"), "Milestone.Tender") == 0);
+  CHECK(std::strcmp(milestoneEvent(nullptr), "Milestone.Tender") == 0);
+
+  SceneDuck d;
+  d = sceneDuckAfter(SceneAction::MusicStop, d);
+  CHECK(d.music == 0.0 && d.street == 1.0);
+  d = sceneDuckAfter(SceneAction::Silence, d);
+  CHECK(d.music == 0.0 && d.street == 0.0);
+  d = sceneDuckAfter(SceneAction::Release, d); // stays silent into the time-skip
+  CHECK(d.music == 0.0 && d.street == 0.0);
+  d = sceneDuckAfter(SceneAction::Handoff, d);
+  CHECK(d.music == 1.0 && d.street == 1.0);
+  d = sceneDuckAfter(SceneAction::MilestoneIn, d);
+  CHECK(d.music == kMilestoneMusic && d.street == kMilestoneStreet);
+  d = sceneDuckAfter(SceneAction::MilestoneCue, d);
+  CHECK(d.music == kMilestoneMusic);
+  d = sceneDuckAfter(SceneAction::MilestoneOut, d);
+  CHECK(d.music == 1.0 && d.street == 1.0);
+}
+
 int main() {
   headIsInvariant();
   tailsFillOneBar();
@@ -348,6 +426,7 @@ int main() {
   edgeInputs();
   weather();
   vehicles();
+  scenes();
   std::printf("%d passed, %d failed\n", g_pass, g_fail);
   return g_fail ? 1 : 0;
 }

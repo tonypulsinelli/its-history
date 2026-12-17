@@ -33,6 +33,10 @@ public:
 	UPROPERTY(config, EditAnywhere, Category = "Run")
 	EIHLifePreset LifePreset = EIHLifePreset::Standard;
 
+	/** Preset a packaged (non-editor) game starts with when -ihpreset= is not given (first playable: Demo, one life in about 38 min). */
+	UPROPERTY(config, EditAnywhere, Category = "Run")
+	EIHLifePreset PackagedLifePreset = EIHLifePreset::Demo;
+
 	// Multipliers for Normal, Fast, Faster, Ultra.
 	UPROPERTY(config, EditAnywhere, Category = "Run")
 	TArray<float> SpeedMultipliers;

@@ -469,8 +469,9 @@ const char* toString(AchievementCategory c);
 
 struct AchievementDef {
   const char* id;          // exactly the string the sim grants
-  const char* displayName;
-  const char* description;
+  // Narrative's id: the text is the string table ItsHistory.Narrative_Achievements,
+  // rows achievements.<textKey>.name / .description / .hiddenDescription (UI-28).
+  const char* textKey;
   AchievementCategory category;
   bool bHiddenUntilEarned;
   bool bInSim;             // the sim can grant it today
@@ -478,6 +479,13 @@ struct AchievementDef {
 
 const std::vector<AchievementDef>& achievementCatalog();
 const AchievementDef* findAchievement(const std::string& id);
+// The shown text, from Narrative's table (the id when the table is missing).
+std::string achievementName(const AchievementDef& d);
+std::string achievementDescription(const AchievementDef& d);
+// Shown while a hidden achievement is not yet earned: Narrative's teaser, else
+// a plain line. achievementHiddenName() is the "???" for its name.
+std::string achievementHiddenDescription(const AchievementDef& d);
+std::string achievementHiddenName();
 
 struct AchievementVM {
   std::string id;
